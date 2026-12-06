@@ -59,5 +59,7 @@ Intention comprise → agents mobilisés → ce qui a été fait → fichiers mo
 Ne lui fais pas répéter une décision déjà notée dans `docs/DECISIONS.md`. Ne l'inonde pas de questions techniques que tu peux trancher.
 
 ## Outils de l'environnement (audit du 2026-12-06, voir `docs/INSTALLATION_REPORT.md`)
-- Claude Code 2.1.337, Git 2.52, VS Code 1.148, Node 24, Python 3.13, Blender 5.3 (hors PATH), Roblox Studio installé.
-- **Non installés** : Rokit, Rojo, StyLua, Selene, plugin Rojo pour Studio. Ne pas les supposer disponibles.
+- Claude Code 2.1.337, Git 2.52, VS Code 1.148, Node 24, Python 3.13, Blender 5.3 (hors PATH : `C:\Program Files\Blender Foundation\Blender 5.3\blender.exe`), Roblox Studio installé.
+- Rojo 7.7.1, StyLua 2.6.0, Selene 0.33.0 dans `%LOCALAPPDATA%\RobloxTools\bin` (PATH utilisateur) ; plugin Rojo installé dans Studio. Rokit 1.2.0 installé mais `rokit install` échoue (réseau).
+- Selene ne fonctionne pas encore (téléchargement de l'API Roblox impossible). Vérifier avec `Get-Command` avant usage.
+- En mode non interactif (`claude -p`), les sous-agents ne peuvent écrire que si la permission est donnée explicitement (`--allowedTools "Write(<chemin>)"`) : `--permission-mode acceptEdits` ne suffit pas (constaté le 2026-12-06).

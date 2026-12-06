@@ -95,6 +95,13 @@ Dépôt Git initialisé (branche `main`), **aucun commit** : ton identité Git n
 | Appel réel d'un agent | **Non réalisé** : la session de l'app qui a créé le studio a démarré hors du dossier et ne charge pas ses agents ; le CLI `claude` n'est pas connecté | erreur « Agent type 'game-designer' not found » |
 | Premier commit Git | **Bloqué** : aucune identité Git trouvée (`git config --list --show-origin`) | — |
 
+## 10 ter. Tests de délégation (2026-12-06)
+Après connexion du CLI et acceptation de la confiance du dossier :
+- **Agents reconnus par Claude Code** : une session lancée dans le dossier liste les 16 agents, les 12 skills et charge `CLAUDE.md` (T0).
+- T1 à T7 : routage correct, limite de 2 agents respectée, renvoi vers le propriétaire de fichier, Blender vérifié par l'agent, refus de publication. Détail dans `docs/DELEGATION_TEST_PLAN.md`.
+- Limite constatée : en mode `claude -p`, les sous-agents n'écrivent qu'avec une permission explicite par chemin.
+- Premier commit Git effectué après vérification de l'identité Git.
+
 ## 11. Prochaines étapes (après ta validation)
 1. Premier commit Git.
 2. Tests de délégation T0 à T7.

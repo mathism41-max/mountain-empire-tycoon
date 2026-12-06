@@ -21,3 +21,7 @@ Statut : acceptée (par le propriétaire)
 Contexte : le propriétaire a fourni 5 planches de références visuelles.
 Décision : elles servent de direction artistique (stockées dans `assets/references/moodboard-2026-12-06/`), pas de spécification technique. Les exigences sont dans `docs/ART_BIBLE.md` v0.1. Les assets sont des créations 3D originales.
 Conséquences : toute validation d'asset s'appuie sur les critères de l'Art Bible §18.
+
+## DEC-005 — Résultat des tests de délégation (2026-12-06)
+Statut : acceptée (Studio Director)
+Décision : routage validé (T0–T7). La limite de 2 agents simultanés est maintenue. L'écriture des sous-agents en mode non interactif passe par des permissions explicites par chemin.
