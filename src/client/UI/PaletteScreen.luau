@@ -49,6 +49,7 @@ export type Deps = {
 	build: any, -- BuildController : RequestPaint(id, c1, c2, c3), DisplayName(kind), Message
 	input: any?, -- InputController : GetDevice()
 	getUiScalePreference: (() -> number)?, -- réglage « Taille de l'interface » (MenuController / SettingsScreen)
+	uiScaleChanged: any?, -- MenuController.UiScaleChanged : suivre la taille d'interface en cours de partie
 }
 
 type Swatch = { button: TextButton, stroke: UIStroke, check: Frame }
@@ -345,7 +346,8 @@ local function footerButton(parent: Instance, name: string, text: string, order:
 end
 
 local function build(playerGui: Instance, preference: () -> number)
-	local scaled = Components.scaledScreen(playerGui, "MET_Palette", DISPLAY_ORDER, preference)
+	local changed = if deps then (deps :: any).uiScaleChanged else nil
+	local scaled = Components.scaledScreen(playerGui, "MET_Palette", DISPLAY_ORDER, preference, changed)
 	screen = scaled
 	-- Voile : la vue de construction reste visible derrière (aperçu en direct).
 	local box = Components.make("Frame", {

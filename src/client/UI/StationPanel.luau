@@ -14,6 +14,10 @@
 --   bâtiment ou d'une décoration : note et 3 jauges, gain indicatif de la pose en clair sur la jauge du lieu visé).
 --   Masqué tant que la station est fermée, pendant la pose de piste ou de téléski et pendant la conduite de la dameuse.
 -- - Jamais la couleur seule : flèche dessinée + mot (« en hausse »), critère le plus faible = contour + phrase.
+-- - Corrections du 2026-12-07 (vu en jeu) : « Pas encore de piste » n'apparaît plus deux fois dans la vue complète ;
+--   les lignes tiennent dans le cadre (écarts comptés) ; aide de la touche de bascule (deps.toggleAction, défaut
+--   ToggleStationPanel : « Croix dir. haut : détails » / « N : réduire ») ; sur tactile, le panneau passe sous la
+--   ligne de mission de l'histoire (UI/StoryHud) et suit la taille d'interface du solde.
 --
 -- API (branchement par le Lead Luau, HudController ; voir docs/ui/PHASE3_UI.md §6) :
 --   StationPanel.Mount(root: GuiObject, deps: Deps): Frame   -- crée le panneau dans la zone sûre du HUD
@@ -76,6 +80,7 @@ local gauges: { [string]: Components.Gauge } = {}
 local headerText: TextLabel? = nil
 local arrow: Components.Arrow? = nil
 local groomHint: Components.KeyHint? = nil
+local toggleHint: Components.KeyHint? = nil
 local expanded = false
 local lastBeauty: { [string]: number } = {}
 local magnificentUntil = 0
@@ -241,10 +246,11 @@ local function currentView(): View
 	return if expanded then "Full" else "Compact"
 end
 
--- Lignes visibles par vue (ordre d'affichage).
+-- Lignes visibles par vue (ordre d'affichage). « ToggleHint » : aide de la touche qui bascule la vue (retirée sur
+-- tactile, où l'on touche l'en-tête, et si l'action n'existe pas).
 local VIEW_ROWS: { [View]: { string } } = {
 	Hidden = {},
-	Compact = { "Header", "Summary", "Advice", "Groomer" },
+	Compact = { "Header", "Summary", "Advice", "Groomer", "ToggleHint" },
 	Build = { "Header", "BeautyTitle", "Base", "Rental", "Cafe", "BeautyAdvice" },
 	Full = {
 		"Header",
@@ -261,10 +267,35 @@ local VIEW_ROWS: { [View]: { string } } = {
 		"ServiceAdvice",
 		"Snow",
 		"Groomer",
+		"ToggleHint",
 	},
 }
 local ROW_UNIT = 0.034 -- hauteur d'une ligne, fraction de la zone sûre (≈ 23 px en 720 : texte ≥ 18)
 local HEADER_UNITS = 1.4
+local PAD_Y = 0.02 -- marge haute et basse (UIPadding, part de la hauteur du panneau)
+local ROW_GAP = 0.004 -- écart entre deux lignes (UIListLayout, part de la hauteur du contenu)
+local TOUCH_TOP = 0.27 -- tactile : sous le solde
+local WALLET_HEIGHT = 0.25 -- hauteur du panneau du solde (HudController.buildWallet), avant UIScale
+local STORY_LINE = "StoryLine" -- ligne de mission de UI/StoryHud (même zone sûre) : le panneau passe dessous
+
+-- Lignes réellement affichées : sans piste, la ligne de neige dit déjà « Pas encore de piste » (la ligne de la
+-- dameuse le répétait) ; l'aide de bascule n'existe ni sur tactile ni sans action liée.
+local function visibleRows(view: View): { string }
+	local out: { string } = {}
+	for _, name in VIEW_ROWS[view] do
+		local keep = true
+		if name == "Groomer" and view == "Full" and summary.slopeCount == 0 then
+			keep = false
+		elseif name == "ToggleHint" then
+			local label = call(deps.input, "GetLabel", deps.toggleAction or "ToggleStationPanel", device())
+			keep = device() ~= "Touch" and typeof(label) == "string" and label ~= "?"
+		end
+		if keep then
+			table.insert(out, name)
+		end
+	end
+	return out
+end
 
 local function layout(view: View)
 	local panel = frame
@@ -275,7 +306,7 @@ local function layout(view: View)
 		panel.Visible = false
 		return
 	end
-	local list = VIEW_ROWS[view]
+	local list = visibleRows(view)
 	local units = 0
 	for _, name in list do
 		units += if name == "Header" then HEADER_UNITS else 1
@@ -284,21 +315,37 @@ local function layout(view: View)
 		row.Visible = false
 		row.LayoutOrder = 0
 	end
+	-- Les lignes et leurs écarts tiennent exactement dans le contenu (la dernière ligne débordait : 14 lignes à
+	-- 98 % + 13 écarts de 0,4 % = 103 %, vu en jeu le 2026-12-06).
+	-- (marge de sécurité de 5 % sur les écarts et de 0,5 % au total : arrondis au pixel près).
+	local fill = 1 - math.max(#list - 1, 0) * ROW_GAP * 1.05 - 0.005
 	for order, name in list do
 		local row = rows[name]
 		if row then
 			row.Visible = true
 			row.LayoutOrder = order
 			local share = (if name == "Header" then HEADER_UNITS else 1) / units
-			row.Size = UDim2.fromScale(1, share * 0.98)
+			row.Size = UDim2.fromScale(1, share * fill)
 		end
 	end
-	panel.Size = UDim2.fromScale(0.27, units * ROW_UNIT + 0.02)
-	-- Tactile : à gauche sous le solde (la colonne de boutons tactiles occupe la droite) ; sinon en haut à droite,
-	-- sous le bouton des paramètres.
+	panel.Size = UDim2.fromScale(0.27, (units * ROW_UNIT) / (1 - 2 * PAD_Y))
+	-- Tactile : à gauche sous le solde (la colonne de boutons tactiles occupe la droite), et sous la ligne de mission
+	-- de l'histoire si elle est affichée ; sinon en haut à droite, sous le bouton des paramètres.
 	if device() == "Touch" then
+		-- Les panneaux du HUD grandissent depuis leur coin haut gauche avec la taille d'interface (UIScale posé par
+		-- HudController) : le solde occupe 0,25 × échelle.
+		local function scaleOf(object: Instance): number
+			local uiScale = object:FindFirstChildOfClass("UIScale")
+			return if uiScale then uiScale.Scale else 1
+		end
+		local top = math.max(TOUCH_TOP, WALLET_HEIGHT * scaleOf(panel) + 0.02)
+		local parent = panel.Parent
+		local storyLine = if parent then parent:FindFirstChild(STORY_LINE) else nil
+		if storyLine and storyLine:IsA("GuiObject") and storyLine.Visible then
+			top = math.max(top, storyLine.Position.Y.Scale + storyLine.Size.Y.Scale * scaleOf(storyLine) + 0.01)
+		end
 		panel.AnchorPoint = Vector2.new(0, 0)
-		panel.Position = UDim2.fromScale(0, 0.27)
+		panel.Position = UDim2.fromScale(0, top)
 	else
 		panel.AnchorPoint = Vector2.new(1, 0)
 		panel.Position = UDim2.fromScale(1, 0.075)
@@ -427,6 +474,20 @@ function StationPanel.Refresh()
 			button.BackgroundTransparency = if clickable then 0.35 else 1
 		end
 	end
+	-- Aide de bascule (deps.toggleAction, défaut ToggleStationPanel).
+	local toggle = toggleHint
+	if toggle and toggle.frame.Visible then
+		local current = device()
+		local action = deps.toggleAction or "ToggleStationPanel"
+		local word = if view == "Full" then Strings.Notes.LessHint else Strings.Notes.MoreHint
+		local image = if current == "Gamepad" then call(deps.input, "GetKeyImage", action) else nil
+		if typeof(image) == "string" and image ~= "" then
+			Components.setKeyHint(toggle, image, word)
+		else
+			local label = call(deps.input, "GetLabel", action, current)
+			Components.setKeyHint(toggle, nil, `{if typeof(label) == "string" then label else "?"} : {word}`)
+		end
+	end
 end
 
 -- Un lieu atteint 100 : « Lieu magnifique ! » (DEC-020 : visuel + son + vibration désactivable).
@@ -483,11 +544,11 @@ local function build(root: GuiObject): Frame
 		Size = UDim2.fromScale(0.27, 0.2),
 		Visible = false,
 	})
-	Components.padding(panel, 0.04, 0.02)
+	Components.padding(panel, 0.04, PAD_Y)
 	Components.make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Vertical,
 		SortOrder = Enum.SortOrder.LayoutOrder,
-		Padding = UDim.new(0.004, 0),
+		Padding = UDim.new(ROW_GAP, 0),
 	}, panel)
 
 	-- En-tête cliquable (vue complète / repliée) : texte + flèche + aide de touche manette.
@@ -558,6 +619,13 @@ local function build(root: GuiObject): Frame
 		end
 	end)
 	rows.Groomer = groomerButton
+
+	-- Aide de la touche qui bascule la vue (« Croix dir. haut : détails » ; « N : réduire »).
+	toggleHint = Components.keyHint(panel, { Name = "ToggleHint", Size = UDim2.fromScale(1, 0.1), Visible = false }, 20)
+	local toggle = toggleHint :: Components.KeyHint
+	toggle.text.TextXAlignment = Enum.TextXAlignment.Left
+	toggle.text.TextColor3 = C.Frost
+	rows.ToggleHint = toggle.frame
 	return panel
 end
 

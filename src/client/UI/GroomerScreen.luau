@@ -36,6 +36,7 @@ export type Deps = {
 	input: any?, -- InputController : GetDevice(), GetLabel(name, device), GetKeyImage(name), DeviceChanged
 	build: any?, -- BuildController : GetStatus() (mode), IsPaused() (menu, cinématique)
 	getUiScalePreference: (() -> number)?,
+	uiScaleChanged: any?, -- MenuController.UiScaleChanged : suivre la taille d'interface en cours de partie
 }
 
 local GroomerScreen = {}
@@ -226,7 +227,8 @@ local function bigButton(parent: Instance, name: string, text: string, props: { 
 end
 
 local function build(playerGui: Instance, preference: () -> number)
-	local scaled = Components.scaledScreen(playerGui, "MET_Groomer", DISPLAY_ORDER, preference)
+	local changed = if deps then (deps :: any).uiScaleChanged else nil
+	local scaled = Components.scaledScreen(playerGui, "MET_Groomer", DISPLAY_ORDER, preference, changed)
 	screen = scaled
 	local root = scaled.root
 

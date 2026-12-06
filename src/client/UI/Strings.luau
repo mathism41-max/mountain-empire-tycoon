@@ -241,6 +241,8 @@ Strings.Actions = table.freeze({
 	GroomerStart = "damer la piste",
 	StationPanel = "détails de la station",
 	RotateFine = "maintenir : au degré",
+	-- Histoire (docs/ui/PHASE3_UI_HISTOIRE.md : action ToggleJournal proposée au Lead).
+	Journal = "journal",
 })
 
 -- Boutons tactiles (texte court). Caractères ASCII seulement pour les flèches : les glyphes ← → ◀ ▶ ↺ ↻ sont
@@ -259,6 +261,8 @@ Strings.Touch = table.freeze({
 	-- Phase 3 (boutons tactiles proposés au Lead : Customize, GroomerStart).
 	Customize = "Couleurs",
 	GroomerStart = "Damer",
+	-- Histoire : sur tactile, toucher la ligne de mission du HUD ouvre le journal (UI/StoryHud).
+	Journal = "Journal",
 })
 
 -- Jalon 5 : refus propres à l'amélioration (BuildUpgrade).
@@ -658,6 +662,7 @@ Strings.Notes = deepFreeze({
 	Closed = "Ouvre ta station pour être noté",
 	WeakestTag = "à améliorer",
 	MoreHint = "détails", -- aide de touche du panneau replié
+	LessHint = "réduire", -- aide de touche du panneau complet
 })
 
 -- « Note 82 · Réputation 50 (en hausse) » ; la flèche dessinée accompagne toujours le mot (jamais la couleur seule).
@@ -807,7 +812,42 @@ Strings.Story = deepFreeze({
 		ReplayFirstGlow = "Revoir « La première Lueur »",
 		PrologueSummary = "Il y a trente ans, en pleine tempête, grand-père Émile a fermé sa station en une seule nuit. Ce soir-là, une lueur bleue s'est allumée au sommet.",
 		FirstGlowSummary = "Le soir venu, une lueur bleue a clignoté trois fois au sommet, puis s'est éteinte. Marcel n'était plus là.",
+		-- Vue complète du journal (UI/StoryJournal, docs/ui/PHASE3_UI_HISTOIRE.md §3).
+		Close = "Fermer",
+		States = {
+			Open = "En cours",
+			Done = "Réussie",
+			Locked = "À venir",
+		},
+		Secret = "Mission secrète",
+		Optional = "Facultative : quand tu veux.",
+		Steps = "Étapes",
+		StepCurrent = "en cours",
+		StepDone = "fait",
+		NextMission = "La suite de l'histoire s'ouvre quand la mission en cours est réussie.",
+		FindPending = "Une enveloppe d'Émile t'attend à la fin de cette mission.",
+		FindNone = "Réussie avant l'arrivée de l'histoire : pas d'enveloppe.",
+		SignsProgress = "Vieux panneaux dégagés : {count} / {total}",
+		SouvenirsTitle = "Souvenirs d'Émile",
+		SouvenirsIntro = "Chaque souvenir rejoint ta collection pour le futur musée de la station.",
+		SouvenirsEmpty = "Aucun souvenir pour l'instant : chaque mission réussie cache une enveloppe d'Émile.",
+		SouvenirsMore = "D'autres souvenirs d'Émile t'attendent plus loin dans l'histoire.",
+		FindsTitle = "Trouvailles d'Émile",
+		HelpTitle = "Comment ça marche",
+		NeverRequired = "L'histoire n'est jamais obligatoire : ta station tourne même si tu l'ignores.",
+		HintsGamepad = "L1 / R1 : onglets  ·  croix haut / bas : défiler  ·  Rond : fermer",
+		HintsKeyboard = "Clic ou flèches gauche / droite : onglets  ·  molette : défiler  ·  Retour arrière : fermer",
+		HintsTouch = "Touche un onglet  ·  glisse pour défiler",
 	},
+	-- Ligne de mission du HUD (UI/StoryHud) : discrète, jamais bloquante.
+	Hud = {
+		Label = "Histoire",
+		ChapterDone = "Chapitre 1 terminé : la suite arrive bientôt",
+		OpenJournal = "journal",
+	},
+	-- Bandeau « Nouvelle mission » (StoryEvent MissionOpened) ; « Mission réussie » en tête de la trouvaille.
+	MissionOpened = "Nouvelle mission",
+	MissionDone = "Mission réussie",
 	Letter = {
 		Greeting = "À toi, mon petit-enfant,",
 		Body1 = "Cette station, je l'ai construite de mes mains. Un soir, j'ai dû tout fermer. Un jour, tu sauras pourquoi.",
@@ -849,18 +889,22 @@ Strings.Story = deepFreeze({
 			"Rien de magique : un reflet sur la glace",
 			"Je ne sais pas encore…",
 		},
+		-- Goal : le « But » de chaque mission (CHAPITRE_01_HERITAGE.md §5), en une ligne du HUD (≤ 70 caractères).
 		M1 = {
 			Title = "Rouvrir la station d'Émile",
+			Goal = "Rouvre la station : plus aucun skieur ne doit repartir",
 			JournalBefore = "Grand-père Émile t'a laissé sa station, fermée depuis trente ans. Marcel, le gardien, t'attendait. Rouvre la station et accueille tes premiers skieurs.",
 			JournalAfter = "La cloche du téléski sonne à nouveau. Les skieurs louent leurs skis et ne repartent plus. Marcel a retourné le vieux panneau, et une enveloppe d'Émile t'attendait derrière le guichet.",
 		},
 		M2 = {
 			Title = "Une étoile au-dessus de la vallée",
+			Goal = "Réchauffe tes skieurs, gagne ta première étoile, fais fondre la file",
 			JournalBefore = "Les skieurs ont froid et la file s'allonge. La vieille buvette d'Émile pourrait reprendre du service.",
 			JournalAfter = "Ta station a gagné sa première étoile. Dans la vieille buvette, une page d'Émile parle d'un flocon qui « garde le chemin ». Marcel a l'air d'en savoir plus qu'il ne le dit.",
 		},
 		M3 = {
 			Title = "La première Lueur",
+			Goal = "Ce soir, regarde la montagne et fais-toi ta propre idée",
 			JournalBefore = "La nuit tombe sur ta station.",
 			JournalAfter = "Une lueur bleue a clignoté au sommet, puis s'est éteinte. Le flocon de ta carte montre le même endroit. Marcel, lui, est parti faire sa ronde… et une enveloppe t'attendait sur le quai.",
 		},
@@ -961,6 +1005,8 @@ Strings.Story = deepFreeze({
 	Find = {
 		Title = "Trouvaille d'Émile !",
 		Money = "Une enveloppe « Pour la station ». Dedans : les économies de ton grand-père.",
+		-- « {souvenir} » : nom du souvenir (Story.Souvenirs), première lettre en minuscule (Strings.StoryFindSouvenir).
+		Souvenir = "Une enveloppe « Pour la station ». Dedans : {souvenir}. Il rejoint ta collection pour le musée.",
 		Help = "Trouvailles d'Émile : 1 chance sur 2 de contenir de l'argent ; jamais deux missions de suite sans argent.",
 		Place = {
 			Ch01 = {
@@ -1008,18 +1054,33 @@ function Strings.StoryText(text: string, playerName: string): string
 	return result
 end
 
--- « Une enveloppe « Pour la station ». Dedans : {souvenir}. Il rejoint ta collection pour le musée. »
-function Strings.StoryFindSouvenir(souvenir: string): string
-	return `Une enveloppe « Pour la station ». Dedans : {string.lower(string.sub(souvenir, 1, 1))}{string.sub(
-		souvenir,
-		2
-	)}. Il rejoint ta collection pour le musée.`
+-- Remplace « {clé} » par sa valeur dans un modèle de texte (valeurs déjà mises en forme : Format.Money…).
+function Strings.Fill(template: string, values: { [string]: string | number }): string
+	local result = string.gsub(template, "{(%w+)}", function(key: string): string?
+		local value = values[key]
+		return if value ~= nil then tostring(value) else nil
+	end)
+	return result
 end
 
--- Vestiges d'Émile (GDD v1.4 §11.1 ; plan DEC-030).
+-- « Une enveloppe « Pour la station ». Dedans : {souvenir}. Il rejoint ta collection pour le musée. »
+function Strings.StoryFindSouvenir(souvenir: string): string
+	local lowered = string.lower(string.sub(souvenir, 1, 1)) .. string.sub(souvenir, 2)
+	return Strings.Fill(Strings.Story.Find.Souvenir, { souvenir = lowered })
+end
+
+-- Nom d'un souvenir par identifiant de Config/Story.Souvenirs (« PassNo1 ») ; l'identifiant si inconnu.
+function Strings.StorySouvenir(id: string): string
+	local value = (Strings.Story.Souvenirs :: any)[id]
+	return if typeof(value) == "string" then value else id
+end
+
+-- Vestiges d'Émile (GDD v1.4 §11.1 ; plan DEC-030 ; CHAPITRE_01_HERITAGE.md §7). Clés proposées par le Lead Luau
+-- (rapport des vestiges) : Heritage.Name.<Id>, Repair, RepairCost, RepairBlocked.Cap, Clear, ClearConfirm.*,
+-- WillClear, Locked.OldChairlift. Modèles : « {price} », « {missing} », « {name} », « {key} ».
 Strings.Heritage = deepFreeze({
 	-- Noms des vestiges (identifiants de Config/Heritage.Order ; displayName de la Config = repli).
-	Names = {
+	Name = {
 		OldStation = "Gare historique",
 		ClosedSign = "Panneau « Station fermée »",
 		Buvette = "Vieille buvette d'Émile",
@@ -1029,28 +1090,80 @@ Strings.Heritage = deepFreeze({
 		OldSignBlue = "Vieux panneau bleu",
 		OldSignRed = "Vieux panneau rouge",
 	},
-	Buvette = {
-		Name = "Vieille buvette d'Émile",
-		Repair = "Réparer",
-		RepairBlocked = "Un café existe déjà : une seule buvette ou un seul café par station.",
+	Repair = "Réparer",
+	RepairCost = "Réparer : {price}",
+	-- Pourquoi « Réparer » est grisé (raison + quoi faire, jamais la couleur seule).
+	RepairBlocked = {
+		Cap = "Tu as déjà un café : une seule buvette ou un seul café par station.",
+		Funds = "Il te manque {missing} pour la réparer.",
+		Closed = "Ouvre d'abord ta station, puis reviens la réparer.",
 	},
+	RepairTitle = "Impossible : ",
 	Clear = "Dégager",
-	ClearFree = "Dégager : gratuit, sans remboursement",
+	ClearFree = "gratuit, sans remboursement",
+	ClearSign = "Dégager le panneau",
+	-- Confirmation avant de dégager (irréversible) : seconde pression de la même touche.
+	ClearConfirm = {
+		Fence = "Dégager la clôture d'Émile ? C'est gratuit, mais elle ne reviendra pas.",
+		Buvette = "Dégager la vieille buvette ? Tu ne pourras plus la réparer.",
+		Sign = "Dégager ce vieux panneau ? Il ira rejoindre les pièces du futur musée.",
+	},
+	ConfirmAgain = "{key} encore : confirmer",
+	ConfirmAgainIcon = "encore : confirmer", -- après l'icône du bouton (manette)
+	ConfirmAgainTouch = "Touche encore pour confirmer",
+	ConfirmCancel = "{key} : annuler",
 	-- Aperçu d'une pose qui chevauche un vestige dégageable (dégagé à la même pression, 0 €).
-	ClearWarning = {
+	WillClear = {
 		Fence = "La clôture d'Émile sera dégagée",
 		Buvette = "La vieille buvette sera dégagée : tu ne pourras plus la réparer",
 		OldSignGreen = "Le vieux panneau vert sera dégagé",
 		OldSignBlue = "Le vieux panneau bleu sera dégagé",
 		OldSignRed = "Le vieux panneau rouge sera dégagé",
+		Default = "Un vestige d'Émile sera dégagé",
+	},
+	-- Vestige pas encore actionnable au chapitre en cours.
+	Locked = {
+		OldChairlift = "Il dort sous la rouille. Tu pourras le réparer au chapitre 3 de l'histoire.",
 	},
 	NotClearable = "Ce vestige d'Émile ne se dégage pas.",
-	ChairliftLater = "Le vieux télésiège d'Émile se réparera plus tard dans l'histoire.",
+	-- Après coup (état du vestige changé par le serveur).
+	Repaired = "La vieille buvette est réparée : c'est ton café !",
+	Cleared = "Dégagé : {name}",
+	-- Marqueur au-dessus de la vieille buvette pendant la mission 1.2 (tant qu'aucun café n'existe).
+	Marker = "Réparable : {price}",
+	-- Refus du serveur (ActionResult HeritageRepair / HeritageClear, codes Station.ActionError).
+	Errors = {
+		Locked = "Pas encore : ouvre ta station d'abord.",
+		Cap = "Tu as déjà un café : une seule buvette ou un seul café par station.",
+		TooFar = "Approche-toi du vestige.",
+		Overlap = "Quelque chose gêne : libère la place de la buvette.",
+		Busy = "Patiente une seconde…",
+		Invalid = "Impossible pour l'instant.",
+	},
 })
 
+-- Nom d'un vestige par identifiant (repli : l'identifiant).
+function Strings.HeritageName(id: string): string
+	local value = (Strings.Heritage.Name :: any)[id]
+	return if typeof(value) == "string" then value else id
+end
+
 -- « Réparer : 100,00 € » (prix déjà mis en forme par Format.Money).
-function Strings.HeritageRepair(price: string): string
-	return `{Strings.Heritage.Buvette.Repair} : {price}`
+function Strings.HeritageRepairCost(price: string): string
+	return Strings.Fill(Strings.Heritage.RepairCost, { price = price })
+end
+
+-- Avertissement d'aperçu « … sera dégagé » pour un vestige (texte générique si l'identifiant est inconnu).
+function Strings.HeritageWillClear(id: string): string
+	local value = (Strings.Heritage.WillClear :: any)[id]
+	return if typeof(value) == "string" then value else Strings.Heritage.WillClear.Default
+end
+
+-- Texte de confirmation pour dégager un vestige (les 3 vieux panneaux partagent « Sign »).
+function Strings.HeritageClearConfirm(id: string): string
+	local key = if string.sub(id, 1, 7) == "OldSign" then "Sign" else id
+	local value = (Strings.Heritage.ClearConfirm :: any)[key]
+	return if typeof(value) == "string" then value else Strings.Heritage.NotClearable
 end
 
 return table.freeze(Strings)

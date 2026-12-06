@@ -47,6 +47,15 @@ Joués par les modules de l'ui-ux (`PHASE3_UI.md`), pas par les contrôleurs. So
 
 Autres sons gratuits de Roblox repérés pour les clés vides du prototype (non écoutés, au choix du propriétaire) : `UiConfirm` 17208396156 « Roblox GUI - Select » ou 15675059323 « Roblox_UI_Bright_Click » ; `UiBack` 17208186900 « Roblox GUI - Back » ; `Purchase` 10066947742 « RBLX UI Purchase (SFX) » ou 17208380755 « Roblox GUI - Purchase » ; `Refuse` 17208353912 « Roblox GUI - Negative » ; `Gift` 17208361335 « Roblox GUI - Notification High » ; `Coin` 9113849492 « Coins Or Keys Jingle 6 » (ProSoundEffects).
 
+## 2 ter. Événements de l'histoire (GDD v1.4 §11.3 ; `PHASE3_UI_HISTOIRE.md` §5 ; 2026-12-07)
+Joués par `UI/StoryHud`. **Sons existants seulement** (clés déjà présentes, aucun nouveau fichier). Les vestiges réutilisent `Purchase` (réparation, « -100,00 € ») et `Remove` (dégagé).
+
+| Événement | Quand | Visuel | Son (clé) | Vibration | Anti-répétition |
+|---|---|---|---|---|---|
+| `StoryFindMoney` | Trouvaille d'argent (fin de mission), quand l'enveloppe s'ouvre | Pop 20 % du bandeau ; 3 pièces dessinées qui sortent ; « +104,50 € » en Or | `Reward` | Large 0,50 · 90 ms, puis 60 ms, Small 0,45 · 60, puis 50 ms, Small 0,35 · 60 | 1 s |
+| `StoryFindSouvenir` | Trouvaille souvenir | Pop 15 % ; une carte sort de l'enveloppe ; nom du souvenir | `Gift` | Small 0,35 · 60 ms, puis 70 ms, Large 0,40 · 120 | 1 s |
+| `StoryMission` | Nouvelle mission (ligne du HUD) | Pop 10 % de la ligne | `UiConfirm` | Small 0,25 · 50 ms | 0,5 s |
+
 ## 3. Réglages (écran Paramètres, voir `SETTINGS_SPEC.md`)
 | Réglage | Valeurs | Défaut | Effet dans `Feedback` |
 |---|---|---|---|

@@ -30,6 +30,33 @@ end
 
 local make = Components.make
 
+-- Appel protégé d'une fonction d'un contrôleur passé en dépendance ; nil si absente ou en erreur.
+function Components.call(target: any, name: string, ...: any): any
+	if typeof(target) ~= "table" or typeof(target[name]) ~= "function" then
+		return nil
+	end
+	local ok, result = pcall(target[name], ...)
+	return if ok then result else nil
+end
+
+-- Connexion protégée à un signal (Signal maison ou RBXScriptSignal) ; `owner` + `name`, ou le signal lui-même
+-- (name absent). Sans effet si le signal manque.
+function Components.connect(owner: any, nameOrCallback: any, maybeCallback: ((...any) -> ())?)
+	local event = owner
+	local callback = maybeCallback
+	if typeof(nameOrCallback) == "string" then
+		event = if typeof(owner) == "table" then owner[nameOrCallback] else nil
+	else
+		callback = nameOrCallback
+	end
+	if callback == nil or (typeof(event) ~= "table" and typeof(event) ~= "RBXScriptSignal") then
+		return
+	end
+	pcall(function()
+		event:Connect(callback)
+	end)
+end
+
 -- Coin arrondi : `scale` en fraction de la hauteur (0,5 = pilule).
 function Components.corner(parent: Instance, scale: number?)
 	make("UICorner", { CornerRadius = UDim.new(scale or 0.12, 0) }, parent)
@@ -317,12 +344,15 @@ local REF_W, REF_H = 1280, 720
 
 export type ScaledScreen = { gui: ScreenGui, root: Frame, scale: UIScale, refresh: () -> () }
 
--- `preference` : facteur du réglage « Taille de l'interface » (1 = 100 %), lu à chaque mise en page.
+-- `preference` : facteur du réglage « Taille de l'interface » (1 = 100 %), relu à chaque mise en page : changement
+-- de taille de l'écran, à chaque affichage de l'écran (Enabled passe à vrai) et, si `changed` est donné (signal
+-- MenuController.UiScaleChanged ou équivalent), dès que le réglage change en cours de partie.
 function Components.scaledScreen(
 	playerGui: Instance,
 	name: string,
 	displayOrder: number,
-	preference: () -> number
+	preference: () -> number,
+	changed: any?
 ): ScaledScreen
 	local gui = make("ScreenGui", {
 		Name = name,
@@ -353,6 +383,14 @@ function Components.scaledScreen(
 		root.Size = UDim2.fromScale(1 / value, 1 / value)
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh)
+	gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+		if gui.Enabled then
+			refresh()
+		end
+	end)
+	Components.connect(changed, function()
+		refresh()
+	end)
 	gui.Parent = playerGui
 	refresh()
 	return { gui = gui, root = root, scale = scale, refresh = refresh }

@@ -14,6 +14,10 @@
 -- - Bulle d'aperçu (au-dessus de la barre, à droite) pendant la pose d'un bâtiment : gain de beauté indicatif
 --   (Status.beautyApplies / beautyPlace / beautyGain), orientation au degré (Status.degrees) et, si un objet
 --   recolorable est visé, l'aide « couleurs » (action Customize, si le Lead l'a créée).
+-- - Vestiges d'Émile (GDD v1.4 §11.1) : pour toute pose qui dégagerait un vestige (Status.heritageClears), la bulle
+--   l'annonce avant la pression (« La clôture d'Émile sera dégagée »), en Lanterne avec le mot « dégagé ».
+-- - Défilement (corrigé le 2026-12-07, vu en jeu : l'arche restait coupée au bord droit) : toile calculée à la main,
+--   cases placées en fractions de la toile, marge en fin de toile.
 --
 -- API (branchement par le Lead Luau dans HudController.buildBuildBar ; voir docs/ui/PHASE3_UI.md §6) :
 --   BuildCatalog.Mount(bar: Frame, deps: Deps): Frame   -- remplace l'ancien cadre « Catalog » de la barre (caché)
@@ -41,6 +45,8 @@ local ATTR = ClientContract.PlayerAttributes
 local SLOPE_MIN_COST = EconomyRules.SlopeCost(Economy.Slope.MinLength)
 local CELL_WIDTH = 0.135 -- part de la largeur de la barre (≈ 7 entrées visibles, comme l'ancien catalogue)
 local HEADER_WIDTH = 0.085
+local GAP = 0.008 -- écart entre deux cases (part de la fenêtre)
+local EDGE = 0.012 -- marge au début et à la fin de la toile (la dernière case n'est jamais collée au bord)
 local POLL_SECONDS = 1
 local CUSTOMIZE_ACTION = "Customize" -- action proposée au Lead (manette R3, clavier C)
 
@@ -60,6 +66,7 @@ local chip: Frame? = nil
 local chipBeauty: TextLabel? = nil
 local chipRotation: TextLabel? = nil
 local chipCustomize: Components.KeyHint? = nil
+local chipHeritage: TextLabel? = nil
 local cells: { [string]: Cell } = {}
 local lastSelected = ""
 local summary: StationView.Summary = StationView.Summarize()
@@ -163,10 +170,46 @@ local function refreshChip(status: any)
 	if bubble == nil then
 		return
 	end
-	local building = typeof(status) == "table" and status.mode == "Build" and status.category == "Building"
+	local inBuild = typeof(status) == "table" and status.mode == "Build"
+	local building = inBuild and status.category == "Building"
+	-- Vestiges d'Émile que la pose visée dégagerait à la même pression (Status.heritageClears, indicatif ;
+	-- GDD v1.4 §11.1 : l'aperçu le dit avant). Montré pour toute pose (bâtiment, piste, téléski).
+	local clears = if inBuild and typeof(status.heritageClears) == "table" then status.heritageClears else {}
+	local warning = chipHeritage
+	if warning then
+		local texts: { string } = {}
+		for _, id in clears do
+			if typeof(id) == "string" then
+				table.insert(texts, Strings.HeritageWillClear(id))
+			end
+		end
+		warning.Text = table.concat(texts, " · ")
+		warning.Visible = #texts > 0
+	end
+	local warns = warning ~= nil and warning.Visible
 	if not building then
-		bubble.Visible = false
+		if warns then
+			if chipBeauty then
+				chipBeauty.Visible = false
+			end
+			if chipRotation then
+				chipRotation.Visible = false
+			end
+			if chipCustomize then
+				chipCustomize.frame.Visible = false
+			end
+			bubble.Size = UDim2.fromScale(0.36, 0.2)
+			bubble.Visible = true
+		else
+			bubble.Visible = false
+		end
 		return
+	end
+	if chipBeauty then
+		chipBeauty.Visible = true
+	end
+	if chipRotation then
+		chipRotation.Visible = true
 	end
 	-- Ligne 1 : beauté de la pose (décoration) ou objet visé recolorable.
 	local beautyLine = chipBeauty
@@ -213,7 +256,10 @@ local function refreshChip(status: any)
 			)
 		end
 	end
-	local lines = (if beautyLine and beautyLine.Text ~= "" then 1 else 0) + 1 + (if available then 1 else 0)
+	local lines = (if beautyLine and beautyLine.Text ~= "" then 1 else 0)
+		+ 1
+		+ (if available then 1 else 0)
+		+ (if warns then 1 else 0)
 	bubble.Size = UDim2.fromScale(0.36, 0.16 * lines + 0.04)
 	bubble.Visible = true
 end
@@ -250,7 +296,7 @@ end
 
 -- ===== Construction =====
 
-local function headerCell(parent: Instance, category: string, order: number)
+local function headerCell(parent: Instance, category: string, order: number): Frame
 	local cell = Components.make("Frame", {
 		Name = "Header_" .. category,
 		BackgroundTransparency = 1,
@@ -271,6 +317,7 @@ local function headerCell(parent: Instance, category: string, order: number)
 		BackgroundTransparency = 0.5,
 		BorderSizePixel = 0,
 	}, cell)
+	return cell
 end
 
 local function entryCell(parent: Instance, kind: string, order: number, build: any): Cell
@@ -348,6 +395,15 @@ local function buildChip(bar: Frame): Frame
 	chipCustomize = Components.keyHint(bubble, { LayoutOrder = 3, Size = UDim2.fromScale(1, 0.3) }, 20)
 	local hint = chipCustomize :: Components.KeyHint
 	hint.text.TextXAlignment = Enum.TextXAlignment.Left
+	-- Avertissement « … sera dégagé » (Lanterne + mot « dégagé » : jamais la couleur seule).
+	chipHeritage = Components.label(bubble, {
+		Name = "Heritage",
+		LayoutOrder = 0,
+		Size = UDim2.fromScale(1, 0.3),
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.Lantern,
+		Visible = false,
+	}, 22)
 	return bubble
 end
 
@@ -361,6 +417,11 @@ function BuildCatalog.Mount(bar: Frame, dependencies: Deps): Frame
 	if old and old:IsA("GuiObject") then
 		old.Visible = false
 	end
+	-- Défilement : la toile (CanvasSize) est calculée ici, sans AutomaticCanvasSize, UIListLayout ni UIPadding.
+	-- Vu en jeu le 2026-12-06 : avec la taille automatique, la marge droite et les écarts en Scale n'étaient pas
+	-- comptés et l'arche (dernière entrée) restait coupée au bord droit. Chaque case est placée à la main, en
+	-- fractions de la toile (les enfants d'un ScrollingFrame se mesurent sur la toile, pas sur la fenêtre) : toutes
+	-- les tailles restent relatives (UIScale du HUD compris) et la dernière case finit à EDGE de la fin de la toile.
 	local frame = Components.make("ScrollingFrame", {
 		Name = "CatalogScroll",
 		BackgroundTransparency = 1,
@@ -368,26 +429,21 @@ function BuildCatalog.Mount(bar: Frame, dependencies: Deps): Frame
 		Position = UDim2.fromScale(0, 0.22),
 		Size = UDim2.fromScale(1, 0.5),
 		ScrollingDirection = Enum.ScrollingDirection.X,
-		AutomaticCanvasSize = Enum.AutomaticSize.X,
-		CanvasSize = UDim2.fromScale(0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.None,
+		CanvasSize = UDim2.fromScale(1, 1),
 		ScrollBarThickness = 4,
 		ScrollBarImageColor3 = C.Frost,
 		ElasticBehavior = Enum.ElasticBehavior.Never,
 		Selectable = false,
 	}, bar) :: ScrollingFrame
 	frame:SetAttribute(Components.BlocksPointer, true)
-	Components.make("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal,
-		VerticalAlignment = Enum.VerticalAlignment.Center,
-		Padding = UDim.new(0.008, 0),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-	}, frame)
-	Components.make("UIPadding", { PaddingLeft = UDim.new(0.01, 0), PaddingRight = UDim.new(0.01, 0) }, frame)
 	scroll = frame
 	local entries = if typeof(dependencies.build) == "table"
 			and typeof(dependencies.build.AllEntries) == "table"
 		then dependencies.build.AllEntries
 		else {}
+	-- Cases dans l'ordre, avec leur largeur en part de la fenêtre.
+	local placed: { { item: GuiObject, width: number } } = {}
 	local order = 0
 	local lastCategory = ""
 	for _, kind in entries do
@@ -395,11 +451,26 @@ function BuildCatalog.Mount(bar: Frame, dependencies: Deps): Frame
 		if category ~= lastCategory then
 			lastCategory = category
 			order += 1
-			headerCell(frame, category, order)
+			table.insert(placed, { item = headerCell(frame, category, order), width = HEADER_WIDTH })
 		end
 		order += 1
-		cells[kind] = entryCell(frame, kind, order, dependencies.build)
+		local cell = entryCell(frame, kind, order, dependencies.build)
+		cells[kind] = cell
+		table.insert(placed, { item = cell.button, width = CELL_WIDTH })
 	end
+	local total = EDGE * 2 + math.max(#placed - 1, 0) * GAP
+	for _, entry in placed do
+		total += entry.width
+	end
+	total = math.max(total, 1)
+	local x = EDGE
+	for _, entry in placed do
+		entry.item.AnchorPoint = Vector2.new(0, 0.5)
+		entry.item.Position = UDim2.fromScale(x / total, 0.5)
+		entry.item.Size = UDim2.fromScale(entry.width / total, 0.95)
+		x += entry.width + GAP
+	end
+	frame.CanvasSize = UDim2.fromScale(total, 1)
 	chip = buildChip(bar)
 
 	local build = dependencies.build

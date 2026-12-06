@@ -1,0 +1,616 @@
+--!strict
+-- StoryHud : l'histoire dans le HUD : ligne de la mission en cours (titre + but, discrète, jamais bloquante) et révélation des trouvailles d'Émile (enveloppe qui s'ouvre, pièces ou souvenir). Propriétaire : ui-ux.
+-- Spécification : docs/ui/PHASE3_UI_HISTOIRE.md §2 et §5 ; docs/narrative/CHAPITRE_01_HERITAGE.md §2 (une seule ligne
+-- d'objectif : l'histoire ajoute le nom de la mission, petit), §4.4 (trouvailles) ; GDD v1.4 §11.3 (affichage honnête :
+-- enveloppe, pièces, son, vibration, « +104,50 € » ; souvenir montré sans faux « presque gagné ») ; D13 (l'histoire
+-- n'est jamais obligatoire) ; DEC-018 ; DEC-020.
+--
+-- Règles :
+-- - Affichage seulement : missions, trouvailles et souvenirs sont LUS dans StoryController (attributs posés par le
+--   serveur) ; les trouvailles arrivent par StoryController.EventReceived (MissionCompleted + find). Aucun appel réseau,
+--   aucun calcul d'argent (le montant affiché est celui du serveur).
+-- - Ligne de mission : sous le panneau du solde, à gauche ; un clic ou un toucher ouvre le journal (UI/StoryJournal) ;
+--   aide de la touche ToggleJournal (manette : icône ; clavier : lettre). Rien n'est sélectionnable à la manette (le
+--   HUD ne vole jamais GuiService.SelectedObject). Cachée pendant la conduite de la dameuse.
+-- - Trouvaille : bandeau en haut au centre, sous les messages du HUD, 7 à 8 s, sans aucune pression demandée (un clic ou
+--   un toucher le ferme plus tôt). File d'attente : une trouvaille à la fois ; attente pendant une cinématique, un
+--   menu ou le journal ouvert. « Réduire les mouvements » : état final direct (aucune animation).
+--
+-- API (branchement par le Lead Luau, HudController, AVANT la boucle des UIScale ; docs/ui/PHASE3_UI_HISTOIRE.md §7) :
+--   StoryHud.Mount(root: GuiObject, deps: Deps): Frame   -- crée « StoryLine » et « StoryFind » dans la zone sûre du HUD
+--   StoryHud.Refresh()
+--   StoryHud.ShowFind(missionId: string, find: { kind, cents?, souvenir? })   -- (tests en Studio) bandeau à la main
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
+local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
+local Story = require(Config:WaitForChild("Story"))
+
+local Components = require(script.Parent:WaitForChild("Components"))
+local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local Strings = require(script.Parent:WaitForChild("Strings"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
+
+local C = Theme.Colors
+local ATTR = ClientContract.PlayerAttributes
+local JOURNAL_ACTION = "ToggleJournal" -- action proposée au Lead (manette croix gauche, clavier J)
+local NEW_MISSION_SECONDS = 6
+local FIND_SECONDS_MONEY = 7
+local FIND_SECONDS_SOUVENIR = 8
+local WALLET_HEIGHT = 0.25 -- panneau du solde (HudController.buildWallet), avant UIScale
+local LINE_GAP = 0.015
+local LINE_TOP = WALLET_HEIGHT + LINE_GAP
+local PAPER = Color3.fromHex("F3E9D2") -- papier de l'enveloppe (neutre chaud, lisible sur Nuit)
+local PAPER_SHADE = Color3.fromHex("D9CBA8") -- rabat
+
+export type Deps = {
+	story: any, -- StoryController : GetMissions(), Changed, EventReceived
+	build: any?, -- BuildController : GetStatus(), IsPaused(), StateChanged
+	input: any?, -- InputController : GetDevice(), GetLabel(name, device), GetKeyImage(name), DeviceChanged
+	groomer: any?, -- GroomerController : IsDriving(), StateChanged
+	cinematic: any?, -- CinematicController : IsPlaying(), Ended
+}
+
+type Find = { kind: string, cents: number?, souvenir: number? }
+type Pending = { mission: string, find: Find }
+
+local StoryHud = {}
+
+local player = Players.LocalPlayer
+local deps: Deps? = nil
+local line: TextButton? = nil
+local lineContent: Frame? = nil
+local lineTag: TextLabel? = nil
+local lineGoal: TextLabel? = nil
+local lineHint: Components.KeyHint? = nil
+local banner: TextButton? = nil
+local newMissionUntil = 0
+local queue: { Pending } = {}
+local showing = false
+local bannerToken = 0
+
+-- Parties du bandeau.
+local parts: {
+	content: Frame?,
+	header: TextLabel?,
+	title: TextLabel?,
+	big: TextLabel?,
+	detail: TextLabel?,
+	flap: Frame?,
+	flapOpen: Frame?,
+	coins: { Frame },
+	card: Frame?,
+} =
+	{ coins = {} }
+
+local function call(target: any, name: string, ...: any): any
+	return Components.call(target, name, ...)
+end
+
+local function device(): string
+	local value = call(deps and deps.input, "GetDevice")
+	return if typeof(value) == "string" then value else "KeyboardMouse"
+end
+
+local function journalModule(): any
+	local folder = script.Parent
+	local moduleScript = folder:FindFirstChild("StoryJournal")
+	if moduleScript == nil or not moduleScript:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, moduleScript)
+	return if ok then result else nil
+end
+
+-- Mission principale en cours (la première ouverte dans l'ordre de Config/Story), sinon nil.
+local function currentMission(missions: { [string]: string }): string?
+	for _, id in Story.Order do
+		local spec = Story.Missions[id]
+		if spec and not spec.secret and missions[id] == "Open" then
+			return id
+		end
+	end
+	return nil
+end
+
+-- Toutes les missions principales du chapitre sont réussies.
+local function chapterDone(missions: { [string]: string }): boolean
+	local any = false
+	for _, id in Story.Order do
+		local spec = Story.Missions[id]
+		if spec and not spec.secret then
+			any = true
+			if missions[id] ~= "Done" then
+				return false
+			end
+		end
+	end
+	return any
+end
+
+local function missions(): { [string]: string }
+	local value = call(deps and deps.story, "GetMissions")
+	return if typeof(value) == "table" then value else {}
+end
+
+-- ===== Ligne de mission =====
+
+function StoryHud.Refresh()
+	local button = line
+	if button == nil then
+		return
+	end
+	local loaded = player:GetAttribute(ATTR.DataState) == "Loaded"
+	local driving = call(deps and deps.groomer, "IsDriving") == true
+	local states = missions()
+	local current = currentMission(states)
+	local done = current == nil and chapterDone(states)
+	local visible = loaded and not driving and (current ~= nil or done)
+	button.Visible = visible
+	if not visible then
+		return
+	end
+	local tag, goal = lineTag, lineGoal
+	local isNew = os.clock() < newMissionUntil
+	if tag and goal then
+		if current then
+			local texts = Strings.StoryMission(current) or {}
+			local title = if typeof(texts.Title) == "string" then texts.Title else current
+			local prefix = if isNew then Strings.Story.MissionOpened else Strings.Story.Hud.Label
+			tag.Text = `{prefix} · {title}`
+			tag.TextColor3 = if isNew then C.Gold else C.Lantern
+			goal.Text = if typeof(texts.Goal) == "string" then texts.Goal else ""
+			goal.Visible = goal.Text ~= ""
+		else
+			tag.Text = Strings.Story.Hud.ChapterDone
+			tag.TextColor3 = C.Frost
+			goal.Text = ""
+			goal.Visible = false
+		end
+		-- Une seule ligne (chapitre terminé) : le titre prend toute la hauteur.
+		tag.Size = UDim2.fromScale(1, if goal.Visible then 0.52 else 1)
+	end
+	-- Aide de touche du journal (rien sur tactile : on touche la ligne).
+	local hint = lineHint
+	if hint then
+		local current_ = device()
+		local label = call(deps and deps.input, "GetLabel", JOURNAL_ACTION, current_)
+		local available = current_ ~= "Touch" and typeof(label) == "string" and label ~= "?"
+		hint.frame.Visible = available
+		-- Le titre laisse la place à l'aide de touche (en haut à droite).
+		if tag then
+			tag.Size = UDim2.fromScale(if available then 0.68 else 1, tag.Size.Y.Scale)
+		end
+		if available then
+			local image = if current_ == "Gamepad"
+				then call(deps and deps.input, "GetKeyImage", JOURNAL_ACTION)
+				else nil
+			if typeof(image) == "string" and image ~= "" then
+				Components.setKeyHint(hint, image, Strings.Story.Hud.OpenJournal)
+			else
+				Components.setKeyHint(hint, nil, `{label} : {Strings.Story.Hud.OpenJournal}`)
+			end
+		end
+	end
+end
+
+-- ===== Trouvaille d'Émile =====
+
+-- Le bandeau peut-il s'afficher maintenant (pas de cinématique, de menu ni de journal ouvert, HUD visible) ?
+local function calmEnough(): boolean
+	if call(deps and deps.cinematic, "IsPlaying") == true then
+		return false
+	end
+	if call(deps and deps.build, "IsMenuOpen") == true then
+		return false
+	end
+	local journal = journalModule()
+	if journal and call(journal, "IsOpen") == true then
+		return false
+	end
+	local button = banner
+	local gui = if button then button:FindFirstAncestorOfClass("ScreenGui") else nil
+	return gui == nil or gui.Enabled
+end
+
+local function setBannerTexts(mission: string, find: Find)
+	local spec = Story.Missions[mission]
+	local texts = Strings.StoryMission(mission) or {}
+	local missionTitle = if typeof(texts.Title) == "string" then texts.Title else mission
+	local place = if spec then Strings.StoryFindPlace(spec.findPlace) else ""
+	if parts.header then
+		(parts.header :: TextLabel).Text = `{Strings.Story.MissionDone} · {missionTitle}`
+	end
+	if parts.title then
+		(parts.title :: TextLabel).Text = Strings.Story.Find.Title
+	end
+	local big, detail = parts.big, parts.detail
+	if find.kind == "Money" then
+		if big then
+			big.Text = "+" .. Format.Money(find.cents or 0)
+			big.TextColor3 = C.Gold
+		end
+		if detail then
+			detail.Text = if place ~= "" then `{Strings.Story.Find.Money} {place}` else Strings.Story.Find.Money
+		end
+	else
+		local id = Story.Souvenirs[find.souvenir or 0]
+		local name = if id then Strings.StorySouvenir(id) else ""
+		if big then
+			big.Text = name
+			big.TextColor3 = C.Snow
+		end
+		if detail then
+			local text = if name ~= "" then Strings.StoryFindSouvenir(name) else ""
+			detail.Text = if place ~= "" then `{text} {place}` else text
+		end
+	end
+end
+
+-- Enveloppe : fermée -> rabat ouvert -> pièces (argent) ou carte (souvenir) qui sortent.
+local function animateEnvelope(isMoney: boolean, token: number)
+	local flap, flapOpen, card = parts.flap, parts.flapOpen, parts.card
+	if flap == nil or flapOpen == nil or card == nil then
+		return
+	end
+	local still = Components.reducedMotion()
+	-- État de départ.
+	flap.Size = UDim2.fromScale(1, 0.5)
+	flap.Visible = true
+	flapOpen.Size = UDim2.fromScale(1, 0)
+	flapOpen.Visible = true
+	for _, coin in parts.coins do
+		coin.Visible = isMoney
+		coin.Position = UDim2.fromScale(coin.Position.X.Scale, 0.55)
+	end
+	card.Visible = not isMoney
+	card.Position = UDim2.fromScale(0.5, 0.55)
+	if still then
+		flap.Visible = false
+		flapOpen.Size = UDim2.fromScale(1, 0.32)
+		for index, coin in parts.coins do
+			coin.Position = UDim2.fromScale(coin.Position.X.Scale, -0.12 - 0.1 * ((index - 1) % 2))
+		end
+		card.Position = UDim2.fromScale(0.5, -0.05)
+		return
+	end
+	task.spawn(function()
+		task.wait(0.25)
+		if token ~= bannerToken then
+			return
+		end
+		Components.tween(flap, 0.18, { Size = UDim2.fromScale(1, 0) })
+		task.wait(0.18)
+		if token ~= bannerToken then
+			return
+		end
+		flap.Visible = false
+		Components.tween(flapOpen, 0.18, { Size = UDim2.fromScale(1, 0.32) })
+		task.wait(0.15)
+		if isMoney then
+			for index, coin in parts.coins do
+				if token ~= bannerToken then
+					return
+				end
+				Components.tween(
+					coin,
+					0.35,
+					{ Position = UDim2.fromScale(coin.Position.X.Scale, -0.12 - 0.1 * ((index - 1) % 2)) }
+				)
+				task.wait(0.08)
+			end
+		else
+			Components.tween(card, 0.4, { Position = UDim2.fromScale(0.5, -0.05) })
+		end
+	end)
+end
+
+local showNext: () -> ()
+
+local function hideBanner()
+	local button = banner
+	bannerToken += 1
+	if button then
+		button.Visible = false
+	end
+	showing = false
+	task.defer(showNext)
+end
+
+showNext = function()
+	local button = banner
+	if showing or button == nil or #queue == 0 then
+		return
+	end
+	if not calmEnough() then
+		task.delay(1, showNext)
+		return
+	end
+	local item = table.remove(queue, 1) :: Pending
+	showing = true
+	bannerToken += 1
+	local token = bannerToken
+	local isMoney = item.find.kind == "Money"
+	setBannerTexts(item.mission, item.find)
+	button.Visible = true
+	animateEnvelope(isMoney, token)
+	-- Retour DEC-020 au moment où l'enveloppe s'ouvre (son existant, vibration réglable, pop du bandeau).
+	task.delay(if Components.reducedMotion() then 0 else 0.45, function()
+		if token == bannerToken then
+			Feedback.Play(if isMoney then "StoryFindMoney" else "StoryFindSouvenir", { gui = parts.content })
+		end
+	end)
+	task.delay(if isMoney then FIND_SECONDS_MONEY else FIND_SECONDS_SOUVENIR, function()
+		if token == bannerToken then
+			hideBanner()
+		end
+	end)
+end
+
+function StoryHud.ShowFind(missionId: string, find: Find)
+	if typeof(find) ~= "table" or (find.kind ~= "Money" and find.kind ~= "Souvenir") then
+		return
+	end
+	if find.kind == "Money" and (typeof(find.cents) ~= "number" or (find.cents :: number) <= 0) then
+		return
+	end
+	table.insert(queue, { mission = missionId, find = find })
+	showNext()
+end
+
+local function onEvent(event: any)
+	if typeof(event) ~= "table" then
+		return
+	end
+	if event.kind == "MissionOpened" then
+		local spec = Story.Missions[event.mission]
+		if spec and not spec.secret then
+			newMissionUntil = os.clock() + NEW_MISSION_SECONDS
+			StoryHud.Refresh()
+			if line and (line :: TextButton).Visible then
+				Feedback.Play("StoryMission", { gui = lineContent })
+			end
+			task.delay(NEW_MISSION_SECONDS + 0.1, StoryHud.Refresh)
+		end
+	elseif event.kind == "MissionCompleted" and typeof(event.find) == "table" then
+		StoryHud.ShowFind(event.mission, event.find)
+	end
+end
+
+-- ===== Construction =====
+
+local function buildLine(root: GuiObject): TextButton
+	local button = Components.make("TextButton", {
+		Name = "StoryLine",
+		Text = "",
+		AutoButtonColor = false,
+		Selectable = false,
+		AnchorPoint = Vector2.new(0, 0),
+		Position = UDim2.fromScale(0, LINE_TOP),
+		Size = UDim2.fromScale(0.34, 0.085),
+		BackgroundColor3 = C.Night,
+		BackgroundTransparency = Components.panelTransparency(),
+		BorderSizePixel = 0,
+		Visible = false,
+	}, root) :: TextButton
+	Components.corner(button, 0.2)
+	button:SetAttribute(Components.BlocksPointer, true)
+	-- Sous le solde, qui grandit avec la taille d'interface (UIScale posé sur chaque panneau par HudController).
+	local function reposition()
+		local uiScale = button:FindFirstChildOfClass("UIScale")
+		local factor = if uiScale then uiScale.Scale else 1
+		button.Position = UDim2.fromScale(0, WALLET_HEIGHT * factor + LINE_GAP)
+	end
+	button.ChildAdded:Connect(function(child: Instance)
+		if child:IsA("UIScale") then
+			child:GetPropertyChangedSignal("Scale"):Connect(reposition)
+			reposition()
+		end
+	end)
+	local content = Components.make("Frame", {
+		Name = "Content",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+	}, button) :: Frame
+	Components.padding(content, 0.035, 0.1)
+	lineTag = Components.label(content, {
+		Name = "Tag",
+		Size = UDim2.fromScale(0.8, 0.52),
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.Lantern,
+		TextWrapped = false,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, 22)
+	lineGoal = Components.label(content, {
+		Name = "Goal",
+		Position = UDim2.fromScale(0, 0.52),
+		Size = UDim2.fromScale(1, 0.48),
+		TextColor3 = C.Frost,
+		TextWrapped = false,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, 20)
+	lineHint = Components.keyHint(content, {
+		Name = "JournalHint",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.fromScale(0.3, 0.5),
+	}, 18)
+	local hint = lineHint :: Components.KeyHint
+	hint.text.TextColor3 = C.Frost
+	hint.text.TextXAlignment = Enum.TextXAlignment.Right
+	button.Activated:Connect(function()
+		call(journalModule(), "Toggle")
+	end)
+	lineContent = content
+	return button
+end
+
+local function buildBanner(root: GuiObject): TextButton
+	local button = Components.make("TextButton", {
+		Name = "StoryFind",
+		Text = "",
+		AutoButtonColor = false,
+		Selectable = false,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.1),
+		Size = UDim2.fromScale(0.46, 0.25),
+		BackgroundColor3 = C.Night,
+		BackgroundTransparency = Components.panelTransparency(),
+		BorderSizePixel = 0,
+		Visible = false,
+	}, root) :: TextButton
+	Components.corner(button, 0.12)
+	Components.stroke(button, C.Gold, 2)
+	button:SetAttribute(Components.BlocksPointer, true)
+	button.Activated:Connect(hideBanner)
+	local content = Components.make("Frame", {
+		Name = "Content",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+	}, button) :: Frame
+	Components.padding(content, 0.03, 0.08)
+	parts.content = content
+
+	-- Enveloppe dessinée (aucune image importée) : corps papier, rabat, cachet « É ».
+	local holder = Components.make("Frame", {
+		Name = "Envelope",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromScale(0.01, 0.6),
+		Size = UDim2.fromScale(0.24, 0.62),
+	}, content) :: Frame
+	Components.make("UIAspectRatioConstraint", { AspectRatio = 1.45 }, holder)
+	-- Pièces (derrière le corps : elles n'apparaissent qu'en sortant par le haut).
+	for index = 1, 3 do
+		local coin = Components.make("Frame", {
+			Name = `Coin{index}`,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.25 + 0.25 * (index - 1), 0.55),
+			Size = UDim2.fromScale(0.26, 0.26),
+			SizeConstraint = Enum.SizeConstraint.RelativeYY,
+			BackgroundColor3 = C.Gold,
+			BorderSizePixel = 0,
+			ZIndex = 1,
+			Visible = false,
+		}, holder) :: Frame
+		Components.corner(coin, 0.5)
+		Components.stroke(coin, Color3.fromHex("C9932E"), 2)
+		table.insert(parts.coins, coin)
+	end
+	-- Souvenir : petite carte qui sort de l'enveloppe.
+	local card = Components.make("Frame", {
+		Name = "Card",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.55),
+		Size = UDim2.fromScale(0.55, 0.6),
+		BackgroundColor3 = C.Glacier,
+		BorderSizePixel = 0,
+		ZIndex = 1,
+		Visible = false,
+	}, holder) :: Frame
+	Components.corner(card, 0.1)
+	Components.stroke(card, C.Gold, 2)
+	parts.card = card
+	local body = Components.make("Frame", {
+		Name = "Body",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = PAPER,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, holder) :: Frame
+	Components.corner(body, 0.06)
+	-- Rabat fermé (bande sombre en haut) et rabat ouvert (au-dessus du bord).
+	local flap = Components.make("Frame", {
+		Name = "Flap",
+		Size = UDim2.fromScale(1, 0.5),
+		BackgroundColor3 = PAPER_SHADE,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, holder) :: Frame
+	Components.corner(flap, 0.06)
+	parts.flap = flap
+	local flapOpen = Components.make("Frame", {
+		Name = "FlapOpen",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 0),
+		Size = UDim2.fromScale(1, 0),
+		BackgroundColor3 = PAPER_SHADE,
+		BorderSizePixel = 0,
+		ZIndex = 0,
+	}, holder) :: Frame
+	Components.corner(flapOpen, 0.06)
+	parts.flapOpen = flapOpen
+	local seal = Components.make("TextLabel", {
+		Name = "Seal",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.55),
+		Size = UDim2.fromScale(0.3, 0.3),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
+		BackgroundColor3 = C.Lantern,
+		BorderSizePixel = 0,
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.NightDeep,
+		TextScaled = true,
+		Text = "É",
+		ZIndex = 4,
+	}, holder) :: TextLabel
+	Components.corner(seal, 0.5)
+
+	-- Textes à droite de l'enveloppe.
+	parts.header = Components.label(content, {
+		Name = "Header",
+		Position = UDim2.fromScale(0.3, 0),
+		Size = UDim2.fromScale(0.7, 0.16),
+		TextColor3 = C.Frost,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextWrapped = false,
+	}, 18)
+	parts.title = Components.label(content, {
+		Name = "Title",
+		Position = UDim2.fromScale(0.3, 0.17),
+		Size = UDim2.fromScale(0.7, 0.2),
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.Gold,
+	}, 28)
+	parts.big = Components.label(content, {
+		Name = "Big",
+		Position = UDim2.fromScale(0.3, 0.38),
+		Size = UDim2.fromScale(0.7, 0.26),
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.Gold,
+	}, 34)
+	parts.detail = Components.label(content, {
+		Name = "Detail",
+		Position = UDim2.fromScale(0.3, 0.66),
+		Size = UDim2.fromScale(0.7, 0.34),
+		TextColor3 = C.Snow,
+	}, 20)
+	return button
+end
+
+function StoryHud.Mount(root: GuiObject, dependencies: Deps): Frame
+	if line then
+		return line :: any
+	end
+	deps = dependencies
+	line = buildLine(root)
+	banner = buildBanner(root)
+	local current = dependencies
+	Components.connect(current.story, "Changed", StoryHud.Refresh)
+	Components.connect(current.story, "EventReceived", onEvent)
+	Components.connect(current.build, "StateChanged", StoryHud.Refresh)
+	Components.connect(current.input, "DeviceChanged", StoryHud.Refresh)
+	Components.connect(current.groomer, "StateChanged", StoryHud.Refresh)
+	Components.connect(current.cinematic, "Ended", function()
+		task.defer(showNext)
+	end)
+	player:GetAttributeChangedSignal(ATTR.DataState):Connect(StoryHud.Refresh)
+	StoryHud.Refresh()
+	return line :: any
+end
+
+return StoryHud

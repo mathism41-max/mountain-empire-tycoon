@@ -43,6 +43,10 @@ export type EventName =
 	| "GroomRumble" -- dameuse qui avance : vibration douce et régulière, sans son ni visuel
 	| "Recolor" -- couleurs d'un objet appliquées par le serveur
 	| "PlaceBeauty100" -- un lieu atteint 100 de beauté (« Lieu magnifique ! »)
+	-- Histoire (docs/ui/PHASE3_UI_HISTOIRE.md §5) :
+	| "StoryFindMoney" -- trouvaille d'Émile : argent (enveloppe ouverte, pièces, montant)
+	| "StoryFindSouvenir" -- trouvaille d'Émile : souvenir pour le musée
+	| "StoryMission" -- nouvelle mission de l'histoire (ligne du HUD)
 
 export type Context = {
 	gui: GuiObject?, -- élément d'interface qui « saute » (pop) ou se secoue (refus) ; sert aussi d'ancre au texte
@@ -349,6 +353,53 @@ local PROFILES: { [EventName]: Profile } = {
 			{ motor = "Small", intensity = 0.35, ms = 60, gapMs = 60 },
 			{ motor = "Large", intensity = 0.55, ms = 140 },
 		},
+	},
+	-- Histoire (docs/ui/PHASE3_UI_HISTOIRE.md §5, GDD v1.4 §11.3) : sons EXISTANTS seulement (aucun nouveau fichier).
+	StoryFindMoney = {
+		visual = "Pop",
+		pop = 0.2,
+		floatColor = GOLD,
+		particles = 0,
+		particleColor = GOLD,
+		sound = "Reward", -- carillon + pièces
+		group = "Effects",
+		volume = 0.85,
+		pitchJitter = 0,
+		cooldown = 1,
+		haptic = {
+			{ motor = "Large", intensity = 0.5, ms = 90, gapMs = 60 },
+			{ motor = "Small", intensity = 0.45, ms = 60, gapMs = 50 },
+			{ motor = "Small", intensity = 0.35, ms = 60 },
+		},
+	},
+	StoryFindSouvenir = {
+		visual = "Pop",
+		pop = 0.15,
+		floatColor = GOLD,
+		particles = 0,
+		particleColor = GOLD,
+		sound = "Gift", -- grelots : un trésor en soi, jamais un « dommage »
+		group = "Effects",
+		volume = 0.8,
+		pitchJitter = 0,
+		cooldown = 1,
+		haptic = {
+			{ motor = "Small", intensity = 0.35, ms = 60, gapMs = 70 },
+			{ motor = "Large", intensity = 0.4, ms = 120 },
+		},
+	},
+	StoryMission = {
+		visual = "Pop",
+		pop = 0.1,
+		floatColor = SNOW,
+		particles = 0,
+		particleColor = SNOW,
+		sound = "UiConfirm",
+		group = "Interface",
+		volume = 0.5,
+		pitchJitter = 0,
+		cooldown = 0.5,
+		haptic = { { motor = "Small", intensity = 0.25, ms = 50 } },
 	},
 }
 
@@ -813,6 +864,9 @@ Feedback.Events = table.freeze({
 	"GroomRumble",
 	"Recolor",
 	"PlaceBeauty100",
+	"StoryFindMoney",
+	"StoryFindSouvenir",
+	"StoryMission",
 })
 
 -- Joue l'effet complet d'un événement. Nom inconnu ou appel trop rapproché (cooldown) : ignoré sans erreur.

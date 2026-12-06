@@ -3,6 +3,7 @@
 Propriétaire : ui-ux · Relecteur : lead-luau-developer · Version 0.1 · 2026-12-06
 Cadre : GDD v1.3 §10.2 à §10.4, v1.4 §10.3 et §11 ; DEC-018 (quelques pressions, jamais bloquant), DEC-020 (retour à chaque action), DEC-027, DEC-030 à DEC-032. Charte : `STYLE_GUIDE.md`. Retours : `GAME_FEEL.md` §2 bis.
 Statut : **généré** (`stylua --check src/client/UI` et `rojo build` des deux projets OK). **Rien n'est branché** : les contrôleurs (Lead Luau) doivent appeler les modules (§6). Rien n'est vérifié en jeu.
+Mise à jour 2026-12-07 : branché par le Lead (TechnicalArchitecture §8 quattuordecies) ; deux défauts vus en jeu corrigés (doublon « Pas encore de piste » et débordement du panneau ; arche coupée au bout du catalogue) et aide de touche du panneau : voir `PHASE3_UI_HISTOIRE.md` §6.
 
 ## 1. Modules livrés (`src/client/UI/`)
 | Module | Rôle |
