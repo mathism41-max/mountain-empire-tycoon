@@ -1,11 +1,11 @@
 # GDD court — Mountain Empire Tycoon (prototype D3)
 
-Propriétaire : game-economy-designer · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-06 · Statut : **v1.3 proposée** (v1.1 : économie D11 validée par le propriétaire, DEC-014 ; v1.2 : longueurs réelles de la greybox, valeurs provisoires du jalon 5 validées, règle E4-03 ; **v1.3 : mécaniques de la phase 3, §10** : dameuse, notes de beauté et de service, construction plus fine ; 3 points à faire valider par le propriétaire, §10.9), à valider par le Studio Director
+Propriétaire : game-economy-designer · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-06 · Statut : **v1.4 proposée** (v1.1 : économie D11 validée par le propriétaire, DEC-014 ; v1.2 : longueurs réelles de la greybox, valeurs provisoires du jalon 5 validées, règle E4-03 ; v1.3 : mécaniques de la phase 3, §10, validées (DEC-027) ; **v1.4 : héritage d'Émile, §11** (vieille buvette, dégagement, trouvailles des missions, rythme des chapitres, DEC-028 à DEC-031) et 4 écarts de la tranche A tranchés (§10.3, §10.6) ; journal des changements §12), à valider par le Studio Director
 Cadre : `docs/Decisions.md` (D1 à D8, DEC-006, DEC-009 à DEC-016, dont **D11** : l'argent vient des clients) prime sur ce document. L'ancien modèle « station héritée à remettre en état » (`design/PHASE1_SPEC.md`, `ECONOMY_DESIGN.md`, en pause) est remplacé par celui-ci.
 Simulation : `py -I tools/validation/economy_d3_sim.py` (exécutée le 2026-12-06 après la séparation des longueurs piste / téléski, tous les contrôles passent). Le script est désormais un **miroir exact du serveur** (`VisitorRules`) : il rejoue les 3 mesures Studio du jalon 5 au centime près (85,00 € / 275,00 € / 291,50 €, réputation 42,50 / 61,33 / 67,62).
 
 ## 1. Vision
-Le joueur reçoit une vallée enneigée vierge au pied d'un grand massif et y bâtit sa station de ski, piste après piste.
+Le joueur hérite d'une vallée enneigée au pied d'un grand massif, où dorment les vestiges de la station de son grand-père Émile (D13, DEC-028 : gare, vieux télésiège, vieille buvette, panneaux ; §11), et y rebâtit sa station de ski, piste après piste.
 Il trace, construit, regarde ses skieurs vivre, corrige ce qui coince et voit sa station grandir. Hiver permanent, monnaie affichée en euros (€, sans valeur réelle).
 **Pilier dominant (D4) : construction + gestion.** Activités directes, exploration et multijoueur viennent en soutien.
 
@@ -29,7 +29,7 @@ Il trace, construit, regarde ses skieurs vivre, corrige ce qui coince et voit sa
 
 | Temps | Ce qui se passe | Action du joueur | Satisfaction |
 |---|---|---|---|
-| 0:00–0:10 | Arrivée dans sa vallée vide, solde 180,00 € | Lit l'objectif « Trace ta piste » | Panorama du massif |
+| 0:00–0:10 | Arrivée dans sa vallée (vestiges d'Émile, §11), solde 180,00 € | Lit l'objectif « Trace ta piste » | Panorama du massif |
 | 0:10–0:50 | Tracé point par point, prix affiché en direct | Pose 3 à 10 points, valide | **10–60 s** : fanions posés, piste peinte, couleur annoncée ; **1er achat à 0:50** (71,60 €) + prime 5 € |
 | 0:50–1:30 | Placement des 2 gares | Place le téléski (100 €) | **Ouverture à 1:30** (cloche, perches qui tournent) + prime 10 € ; solde 23,40 € |
 | 1:30–4:36 | Premiers skieurs : +5 € à la gare ; 1 sur 2 repart avec la bulle « Pas de skis à louer ! » ; ~10 €/min | Observe, lit l'objectif « construis la location (45 €) » | Pièces à chaque forfait ; problème lisible |
@@ -212,7 +212,8 @@ Toutes les actions passent par l'Input Action System, avec un équivalent manett
 Tranchées et retirées : vallées identiques et gains hors ligne coupés (DEC-011, DEC-013), d'où vient l'argent (D11, DEC-012), dameuse (DEC-013).
 Tranchée depuis : prix de construction symboliques (DEC-014).
 v1.2 : aucune question ouverte (les valeurs provisoires du jalon 5 et la règle E4-03 sont des choix d'équilibrage du ressort de Game & Economy).
-**v1.3 : 3 points de la phase 3 à faire valider par le propriétaire (§10.9)**, car ils modifient l'économie validée (DEC-014) ou une règle de D11.
+**v1.3 : 3 points de la phase 3 à faire valider par le propriétaire (§10.9)**, car ils modifient l'économie validée (DEC-014) ou une règle de D11. Validés (DEC-027).
+**v1.4 : 1 point pour le propriétaire (§11.7)** : au chapitre 1, les trouvailles d'argent restent presque nulles (0 à 5 €) parce que la marge D11 du début est déjà prise par les primes d'objectif ; les rendre sensibles demande de baisser une prime existante (non recommandé).
 
 ## 10. Phase 3 : dameuse, beauté et service, construction plus fine (v1.3, proposée)
 Cadre : DEC-013 (dameuse décidée), DEC-018 (jamais bloquant, peu de pressions), DEC-020 (satisfaction à chaque action), D11 (argent des clients, primes minoritaires), audit idées 3, 6 et 10. Valeurs de jeu en **mètres** (échelle du monde 2,5 studs/m, DEC-024 : conversion par le Lead). Simulation : `py -I tools/validation/economy_phase3_sim.py` (exécutée le 2026-12-06, **tous les contrôles passent**) ; elle réutilise le modèle du prototype (`economy_d3_sim.py`, miroir du serveur, inchangé, qui passe toujours).
@@ -240,16 +241,16 @@ Piliers : activités directes (conduite) + gestion (entretien). Objectif joueur 
 
 ### 10.3 Note de beauté et note de service
 Piliers : construction + gestion (D4). Objectif joueur : « décorer devient utile, pas seulement joli » (idée 3).
-- **3 lieux** : **Pied des pistes** (gare aval du téléski), **Location**, **Café**. Un lieu pas encore construit vaut 0.
-- **Chaque décoration compte pour le lieu le plus proche à moins de 30 m** (une seule fois) ; plus loin, elle est seulement jolie (0 point, ce que l'aperçu de pose doit dire).
+- **3 lieux** : **Pied des pistes** (gare aval du téléski), **Location**, **Café** (ou vieille buvette réparée, §11). Un lieu pas encore construit vaut 0.
+- **Chaque décoration compte pour le lieu le plus proche à moins de 30 m** (une seule fois) ; plus loin, elle est seulement jolie (0 point, ce que l'aperçu de pose doit dire). Distance mesurée depuis le **centre du bâtiment** pour la location et le café ; **v1.4 : pour le pied des pistes, depuis le point de la zone des bâtiments le plus proche de la gare aval** (la gare aval est toujours dans le couloir de remontée, hors de la zone des bâtiments : mesurée depuis la gare elle-même, plus aucune case décorable ne restait à moins de 30 m dès que la gare aval dépassait z ≈ 25 m ; simulé : avec ce point, au moins 1 372 m² décorables quelle que soit la gare aval, z de 0 à 282 m, `economy_vestiges_sim.py`).
 - **Beauté d'un lieu (0-100)** = points des décorations (sapin 16, banc 22, lampadaire 30) + **8 par famille différente** présente (végétation, mobilier, éclairage) + **10 si le bâtiment du lieu est personnalisé** (palette, §10.4), **plafond 100**.
 - **Beauté de la station (0-100)** = moyenne des 3 lieux. Exemples : sapin + banc + lampadaire au café → café 92, station 31 ; tout au café, rien ailleurs → station 33 au plus (il faut décorer les 3 lieux) ; beauté 100 = environ 3 à 4 décorations variées + la couleur dans chaque lieu (~50 €).
 - **Effet sur les visiteurs** :
   - **satisfaction** : terme Beauté = arrondi(beauté de la station / 10), **de 0 à +10**. Il **remplace** « +1 par décoration, plafond +10 » (même plafond) ;
   - **dépense** : au café, une part des clients prend **une 2e tasse au même prix** = 40 % × beauté du café / 100 (au plus **40 %**, compteur déterministe, pas de tirage) ; ils restent **10 s de plus en terrasse** (temps passé, visible) ; les 2es tasses comptent dans « chocolats servis » ;
   - **retour** : par la réputation, qui fixe déjà le flux d'arrivées (rien de nouveau à coder).
-- **Note de service (0-100, lecture seule)** = moyenne de 4 critères : **Attente** (100 − 2,5 × malus d'attente moyen des 20 derniers clients servis), **Accueil** (100 avec location, 50 sans), **Restauration** (0 sans café, 70 niv. 1, 100 niv. 2), **Entretien** (qualité moyenne de la neige). Le critère **Prix** est prévu mais masqué tant que le réglage des prix est hors périmètre. Elle **n'a aucun effet propre** (les mêmes termes sont déjà dans la satisfaction : pas de double compte).
-- **Note globale de la station (0-100)** = satisfaction prévue d'un visiteur moyen = 60 + piste + neige + beauté + café (+10, +15 au niv. 2, −5 sans) + 2,5 si location niv. 2 − malus d'attente moyen, bornée 0-100. **La réputation tend vers cette note** : affichage proposé « Note 82 · Réputation 50 ↗ ». Sans revenu propre (D11).
+- **Note de service (0-100, lecture seule)** = moyenne de 4 critères : **Attente** (100 − 2,5 × malus de l'**attente moyenne** des 20 derniers clients servis ; v1.4 : on prend le malus de la moyenne des attentes, comme le code et la simulation, et non la moyenne des malus ; simulé avec une file : les deux lectures diffèrent de 3 points au plus, écart négligeable), **Accueil** (100 avec location, 50 sans), **Restauration** (0 sans café, 70 niv. 1, 100 niv. 2), **Entretien** (qualité moyenne de la neige). Le critère **Prix** est prévu mais masqué tant que le réglage des prix est hors périmètre. Elle **n'a aucun effet propre** (les mêmes termes sont déjà dans la satisfaction : pas de double compte).
+- **Note globale de la station (0-100)** = satisfaction prévue d'un visiteur moyen = 60 + piste + neige + beauté + café (+10, +15 au niv. 2, −5 sans) + 2,5 si location niv. 2 − malus de l'attente moyenne (même lecture que le critère Attente), bornée 0-100. **La réputation tend vers cette note** : affichage proposé « Note 82 · Réputation 50 ↗ ». Sans revenu propre (D11).
 - **Retour (DEC-020)** : à la pose, l'aperçu affiche « +22 Beauté (Café) » ou « Hors des lieux : 0 » ; à la validation, la jauge du lieu monte avec un son ; à 100, étincelle « Lieu magnifique ! ». Le panneau de la station montre 3 jauges + la note de service et ses 4 critères, avec le plus faible en évidence (« Le pied des pistes est tout nu »).
 - **Fonctions pures à écrire** (testables) : `PlaceBeauty(decorations, place)`, `StationBeauty`, `BeautyTerm`, `SnowTerm`, `SecondCupShare`, `ServiceNote`, `GlobalNote`.
 
@@ -302,7 +303,8 @@ Toujours une prochaine chose à faire (DEC-020) : au plus 0 s sans objectif ouve
 | `Groomer.UnlockStars` | 2 | `Groomer.SpeedMps` / `BoardSeconds` | 6 / 10 |
 | `Groomer.PassCost` / `MaxPerValley` | 0 / 1 | `Notes.WaitWindow` | 20 clients |
 | `Notes.Restauration` (aucun / niv. 1 / niv. 2) | 0 / 70 / 100 | `Notes.AccueilWithoutRental` | 50 |
-| `RefundCeilings.Groomer` | 12 000 (nouveau, ne peut que monter) | `Guards.EarnedPerMinuteWarnCents` | 60 000 → **70 000** (12 primes = 590 € + 55 €/min de clients dans la même minute) |
+| `RefundCeilings.Groomer` | 12 000 (nouveau, ne peut que monter) | `Guards.EarnedPerMinuteWarnCents` | 60 000 → **70 000** (12 primes = **580 €** (v1.4, total corrigé : 5 + 10 + 15 + 30 + 40 + 40 + 50 + 60 + 50 + 80 + 90 + 110) + 55 €/min de clients dans la même minute = 635 €) |
+| `Beauty.BaseAnchor` (v1.4) | point de la zone des bâtiments le plus proche de la gare aval (§10.3) | `Beauty.Points.FlagPole` (v1.4) | **35** (au lieu de 34 : 3,5 points par euro, règle du tableau ci-dessous) |
 | `Objectives` | 13 entrées (§10.5) ; nouvelles conditions `SnowQuality` (90), `StationBeauty` (90) ; récompense « objet offert » (`reward = 0`, `gift = "WelcomeArch"`) | `Palette` (Lead : Config de construction) | 8 couleurs §10.4, `ColorSlots = 3` ; rotation : `RotationFineDegrees = 1`, `RotationFineSpeed = 90°/s`, `HoldDelay = 0,4 s` |
 
 Inchangées : toutes les valeurs du §6 (prix, primes 1 à 10, réputation, visiteurs, téléski, solde de départ).
@@ -315,7 +317,7 @@ Inchangées : toutes les valeurs du §6 (prix, primes 1 à 10, réputation, visi
 | Transat, parasol, râtelier à skis (`MET_Decor_Deckchair_A`, `_Parasol_A`, `_SkiRack_A`) | 4 / 6 / 6 € | 18 / 24 / 24 | Mobilier |
 | Borne lumineuse (`MET_Decor_BollardLight_A`) | 3 € | 13 | Éclairage |
 | Bonhomme de neige, luge en bois, tas de bois (`MET_Decor_Snowman_A`, `_SledWood_A`, `_Woodpile_A`) | 4 / 3 / 5 € | 20 / 14 / 20 | Fantaisie |
-| Mât et drapeau (`MET_Decor_FlagPole_A`) | 10 € | 34 | Repère |
+| Mât et drapeau (`MET_Decor_FlagPole_A`) | 10 € | **35** (v1.4 ; 34 donnait 3,4 points par euro, hors de la règle) | Repère |
 | Arche d'accueil (`MET_Landmark_WelcomeArch_A`) | offerte (objectif 11), 1 par vallée | 40 | Repère |
 
 Plafond de 100 par lieu inchangé : plus d'objets donnent plus de choix, jamais plus de bonus. Chapelle, tour d'observation, station météo, cairns : repères du massif (Art), non vendus en phase 3. Poubelle : avec la propreté, en alpha.
@@ -330,7 +332,7 @@ Plafond de 100 par lieu inchangé : plus d'objets donnent plus de choix, jamais 
 | Revenus clients à 10 / 25 / 40 min | 163 / 826,50 / 1 600,50 € | 165 / 897 / 1 776,50 € | +1 % / +9 % / **+11 %** |
 | Primes à 10 / 25 / 40 min (part) | 100 / 420 / 420 € (38 / 34 / 21 %) | 100 / 470 / 470 € (38 / 34 / 21 %) | +50 € (dameuse) ; 200 skieurs (+110 €) à 40:40 |
 
-Variantes (40 min, revenus clients) : ne dame jamais 1 756 € (98,8 %) ; ne décore jamais 1 607,50 € ; ni dameuse ni décor 1 587 € ; tout au café 1 690,50 € (beauté 33) ; ruée 10 sapins 1 517,50 € (4 éléments à 11:39 : pas dominante) ; décorateur pressé 1 776,50 €. **Décorer rapporte** +169 € en 40 min (+10,5 %) pour 57 € de décorations, rentabilisées en 9,6 min, **borné** (≤ +10 de satisfaction, 2e tasse ≤ 40 %, gain ≤ 25 %). Primes < 40 % des revenus à 10, 15, 20, 25 et 40 min dans 5 parcours (conseillé, sans damer, sans décor, décorateur, ruée ; maximum 39,7 % pour la ruée à 25 min et 38 % au conseillé à 20 min : **marge très faible**, aucune prime ne peut plus être ajoutée avant 25 min). Solde jamais négatif, valeur nette ≥ 180 €, au plus 23 s sans achat abordable, aucun revenu sans clients.
+Variantes (40 min, revenus clients) : ne dame jamais 1 756 € (98,8 %) ; ne décore jamais 1 607,50 € ; ni dameuse ni décor 1 587 € ; tout au café 1 690,50 € (beauté 33) ; ruée 10 sapins 1 517,50 € (4 éléments à 11:39 : pas dominante) ; décorateur pressé 1 776,50 €. **Décorer rapporte** +169 € en 40 min (+10,5 %) pour 57 € de décorations, rentabilisées en 9,6 min, **borné** (≤ +10 de satisfaction, 2e tasse ≤ 40 %, gain ≤ 25 %). Primes < 40 % des revenus à 10, 15, 20, 25 et 40 min dans 5 parcours (conseillé, sans damer, sans décor, décorateur, ruée ; maximum 39,7 % pour la ruée à 25 min et 38 % au conseillé à 20 min : **marge très faible**, aucune prime fixe ne peut plus être ajoutée avant 25 min ; v1.4 : seules les trouvailles d'Émile (§11.3), plafonnées à 5 € avant 25 min et par la règle des 35 %, s'y ajoutent ; pire cas simulé 39,97 % pour la ruée). Solde jamais négatif, valeur nette ≥ 180 €, au plus 23 s sans achat abordable, aucun revenu sans clients.
 
 ### 10.8 Critères d'acceptation de la phase 3
 1. Une piste neuve ou retracée a une neige à 0 (« Tracée ») ; station fermée 2 min, la qualité ne bouge pas ; 10 descentes la font baisser d'exactement 5 sur chaque tronçon.
@@ -361,5 +363,109 @@ Pour information (pas de validation nécessaire, dans le cadre de DEC-013) : la 
 3. Dameuse : garage (bâtiment), mode conduite sur le tracé (serveur autoritaire, intention « avancer » limitée en débit, vitesse plafonnée), mise à jour des tronçons, rendu des états de neige sur le ruban.
 4. Construction : rotation fine, 3 couleurs par objet (palette), aperçu « +N Beauté (lieu) ».
 5. Sauvegarde (migration de schéma) : tronçons de neige, garage, couleurs, rotation au degré, objectifs 11 à 13.
-6. Vérifier que la zone constructible permet de décorer à moins de 30 m de la gare aval ; sinon me le signaler (rayon ou lieu à ajuster).
+6. Vérifier que la zone constructible permet de décorer à moins de 30 m de la gare aval ; sinon me le signaler (rayon ou lieu à ajuster). **Signalé par le Lead (gare aval au-delà de z ≈ 25,8 m) ; tranché en v1.4 : lieu mesuré depuis le point de la zone des bâtiments le plus proche de la gare aval (§10.3, `Beauty.BaseAnchor`).**
 UI/UX : panneau de la station (3 jauges, note de service, note globale et flèche de réputation), aperçu de beauté, écran de conduite. Art : dameuse et garage (lot B, §26 bis), stries de velours, pièces recolorables. QA : critères du §10.8.
+
+## 11. Héritage d'Émile : vestiges, trouvailles des missions, rythme des chapitres (v1.4, proposée)
+Cadre : D13 (DEC-028), DEC-030 (plan des vestiges validé), DEC-031 (questions du chapitre 1), D11 (argent des clients, primes minoritaires), DEC-018 (station ouverte en 6 pressions au plus), DEC-020 (satisfaction à chaque action), `docs/narrative/CHAPITRE_01_HERITAGE.md` (§7 et demandes E1 à E5). Simulation : `py -I tools/validation/economy_vestiges_sim.py` (exécutée le 2026-12-06, **tous les contrôles passent**) ; elle réutilise sans les modifier `economy_phase3_sim.py` et `economy_d3_sim.py` (qui passent toujours). Rien n'est codé.
+
+### 11.1 Les vestiges au chapitre 1
+**Principe : réparer coûte le prix du neuf équivalent ; l'avantage de la réparation est l'histoire et le charme, jamais l'argent.** Dégager (remplacer) est gratuit et remboursé 0 € (DEC-030).
+
+| Vestige | Au chapitre 1 | Réparer | Dégager |
+|---|---|---|---|
+| **Vieille buvette d'Émile** (DEC-031 point 4 ; c'est l'ancien « refuge » du décor, distinct du refuge D9 du chapitre 8) | Réparable en **café niv. 1 à sa place fixe**, au choix du joueur (mission 1.2) | **100 €** (= café neuf) | Oui : 0 €, irréversible |
+| Gare historique | Rideau levé à l'ouverture (automatique, gratuit) | — | Non (lieu de l'histoire, hors des zones) |
+| **Vieux télésiège d'Émile** (DEC-031 point 1) | En ruine | Au chapitre 3 seulement (§11.4, E5) | Non avant le chapitre 3 |
+| Panneau « STATION FERMÉE » | Se retourne à l'ouverture (gratuit) | — | Non |
+| Clôture | Décor | — | Oui : 0 € |
+| 3 vieux panneaux de piste (mission 1.S) | « Dégager le panneau » | — | Oui : 0 €, c'est l'action de la mission |
+
+**Règles de la vieille buvette**
+1. Réparer la buvette **est** poser le café : objectif « Réchauffe tes skieurs » réussi (prime 30 € une seule fois, comme un café neuf). Impossible si un café existe déjà (un café par vallée au prototype) : le bouton « Réparer » est grisé avec la raison.
+2. Niv. 2 : 100 €, mêmes effets que le café (§5). Démolir le café-buvette rembourse le prix payé (100 €, plus 100 € si niv. 2) et la buvette **revient en ruine** (réparable de nouveau au même prix) ; la prime n'est jamais repayée. Genre `Cafe` : `RefundCeilings.Cafe` (200 €) inchangé.
+3. Beauté : le lieu « Café » est mesuré depuis le centre de la buvette ; la buvette se recolore comme le café (+10 de touche personnelle, pièces recolorables : Art). Placée à (60, −70) m, elle est à plus de 60 m du pied des pistes : aucun conflit de lieux.
+4. Dégager la buvette est irréversible au chapitre 1 ; l'histoire avance quand même (Marcel trouve la page « Le flocon »).
+
+**Dégager un vestige** : 0 €, remboursé 0 €, aucune prime, aucun objectif, aucune statistique (impossible de gagner quoi que ce soit en dégageant). Ce n'est **jamais nécessaire pour ouvrir** : aucun vestige sur le tracé conseillé, le téléski conseillé ni la zone d'apparition (contrainte pour le Lead et l'Art ; le vieux pylône actuel, à (70, 60) m, est dans le 1er couloir de remontée et doit être déplacé : les ruines du vieux télésiège vont le long du futur 2e couloir de remontée, DEC-029 point 3). Si une pose valide du joueur chevauche un vestige dégageable, il est **dégagé à la même pression** (0 €) et l'aperçu le dit avant (« La clôture d'Émile sera dégagée » ; pour la buvette : « La vieille buvette sera dégagée : tu ne pourras plus la réparer »).
+
+**Pressions jusqu'à l'ouverture (DEC-018, ≤ 6)** : chemin court 3, chemin départ / arrivée 5 (TechnicalArchitecture §8 sexies) ; l'histoire n'ajoute **aucune pression obligatoire** : la lettre d'Émile va au journal sans pression, l'accueil de Marcel se ferme par la pression Triangle (« Ouvre la construction ») ; seul passer le prologue coûte 1 pression, facultative. Pire cas : **6**.
+
+**Solde de départ : 180 € inchangé** (la réparation ne coûte pas moins cher que le neuf).
+
+### 11.2 Session des 10 premières minutes, avec et sans réparation (simulée)
+Parcours conseillé de la phase 3, piste 316 m, téléski 290 m ; la réparation prend le même temps que la pose du café (15 s).
+
+| Repère | Café neuf | Vieille buvette (100 €) |
+|---|---|---|
+| Piste ; ouverture | 0:50 ; 1:30 | 0:50 ; 1:30 |
+| Location ; café ou buvette (4 éléments) | 4:36 ; 8:24 | 4:36 ; 8:24 |
+| 1 étoile ; téléski niv. 2 | 9:50 ; 10:56 | 9:50 ; 10:56 |
+| Solde en fin de minute (1 à 10) | 113,40 ; 23,40 ; 33,40 ; 43,40 ; 31,40 ; 52,40 ; 70,40 ; 96,40 ; 40,40 ; 112,40 € | identique |
+| Gagné en 10 min | 165 € de clients + 100 € de primes (37,7 %) | identique |
+| Primes à 10 / 15 / 20 / 25 / 40 min | 37,7 / 35,2 / 38,0 / 34,4 / 20,9 % | identique |
+
+Dans les 5 parcours de contrôle (conseillé, sans damer, sans décor, décorateur, ruée), café neuf ou buvette : primes < 40 % à 10, 15, 20, 25 et 40 min (maximum 39,7 %, ruée à 25 min, inchangé), solde jamais négatif, valeur nette ≥ 180 €, au plus 23 s sans achat abordable. Dégager la clôture avant la location : 4 éléments toujours à 8:24, aucun gain.
+
+**Prix plus bas testés et écartés** : buvette à 80 € → 4 éléments 7:25, primes max 39,3 %, mais la buvette rapporte 15,50 € de plus que le café neuf à 25 min ; à 60 € → 6:45 et **44,7 %** ; à 50 € → 6:11 et 44,2 %. Toute réparation moins chère est **dominante** (même café, moins cher, plus tôt : anti-pattern de la skill d'équilibrage) et, sous 80 €, fait passer les primes au-dessus de 40 % (le téléski niv. 2 et sa prime tombent avant 10 min). D'où 100 €.
+
+### 11.3 Trouvailles d'Émile : l'argent des missions (DEC-031 point 2)
+Piliers : gestion + exploration. Objectif joueur : une bonne surprise à la fin d'une mission, sans jamais devenir la source principale d'argent (D11).
+- **Quand** : à la fin de **chaque** mission de l'histoire (principale ou secrète), le serveur tire une trouvaille. Les récompenses sans argent (page, morceau de carte, pièce du musée) sont toujours données en plus.
+- **Chance** : **1 sur 2** (50 %).
+- **Anti-malchance (déterministe)** : après une mission sans argent, la suivante en donne **à coup sûr**. Jamais deux missions de suite sans argent ; à long terme, 2 missions sur 3 en donnent.
+- **Montant** : **2 min du revenu clients récent** (moyenne des 5 dernières minutes de station ouverte, mesurée par le serveur), arrondi à 0,50 € en dessous. Il suit donc le niveau du joueur (≈ 100 € à 30 min au prototype, davantage en alpha).
+- **Plafonds** : (1) **5 € par trouvaille avant 25 min de station ouverte cumulée** ; (2) **plafond D11** : une trouvaille ne fait jamais passer les primes (objectifs, trouvailles et autres bonus) au-dessus de **35 %** de tout l'argent gagné depuis la création de la station ; (3) sous 1 €, pas d'argent : la trouvaille est un souvenir (pièce du musée) et compte comme « sans argent » pour l'anti-malchance.
+- **Affichage** (honnête) : journal « Trouvailles : 1 chance sur 2, jamais deux missions de suite sans trouvaille ». Retour DEC-020 : enveloppe d'Émile qui s'ouvre, pièces, son, vibration, « +104,50 € » ; souvenir : objet montré, sans faux « presque gagné ».
+- **Sécurité** : tirage et montant calculés par le serveur à la réussite de la mission, enregistrés dans la même écriture de sauvegarde (reconnecter ne retire pas) ; aucune entrée client ; aucun achat ne change la chance (D11 : rien n'est vendu en Robux).
+
+**Simulation (énumération exacte de toutes les suites de tirages, pas de hasard dans le script)** :
+- **Chapitre 1** : la marge D11 du début est déjà prise par les primes d'objectif (140 € en 11 min, 37,7 % à 10 min). Les missions 1.1 (4:36), 1.2 (10:56) et 1.3 (11:56) donnent donc un souvenir (plafond D11 atteint) ; la mission secrète 1.S donne **5 €** si elle est finie vers 16 min, rien à 12 ou 24 min. **Valeur attendue du chapitre 1 : 0 à 5 €.**
+- **Pire cas** (chanceux à chaque mission, 5 parcours × café ou buvette × 7 heures de fin de 1.S) : primes au plus **39,97 %** (ruée, 1.S à 16 min) : la règle des 40 % tient, sans marge.
+- **Chapitre 2 indicatif** (3 missions à 28, 33 et 38 min sur le contenu du prototype) : valeur attendue 52 €, 86 € et 73 € ; primes au plus 38,3 % ; toujours malchanceux : souvenir, 115 €, souvenir.
+- **Alpha** : à intégrer à `economy_alpha_sim.py` (la spécification de la phase 4 vise ≤ 30 % de primes à 1 h ; si les trouvailles la dépassent, baisser le plafond D11 à 30 %).
+
+### 11.4 Réponses aux demandes de l'histoire (chapitre 1, §9 « Game & Economy »)
+- **E1 — Réparer** : 100 €, objectif café, remboursement du prix payé, retour en ruine, beauté et place fixe : §11.1. Simulé : la session des 10 minutes ne bouge pas.
+- **E2 — Retirer (dégager)** : gratuit, remboursé 0 €, ne rapporte jamais rien (ni argent, ni prime, ni objectif) ; clôture et panneaux oui ; gare historique non ; vieux télésiège pas avant le chapitre 3 ; dégagé automatiquement (0 €) si une pose du joueur le chevauche.
+- **E3 — Repli de la mission 1.3** : **5 min** (au lieu de 8) après l'objectif « 1 étoile » si le téléski n'est pas amélioré. Simulé : dans les 5 parcours, l'amélioration vient au plus 2 min 26 s après l'étoile (le repli ne coupe jamais un joueur qui améliore) ; qui n'améliore jamais finit le chapitre à **15:50** (cible 13 à 15 min). La mission 1.2 reste réussissable ensuite.
+- **E4 — Argent des étapes** : remplacé par DEC-031 point 2 : chaque mission tire une trouvaille (§11.3) ; une étape qui reprend un objectif paie en plus la prime de cet objectif, une seule fois. Échelle des chapitres 2 et suivants : celle des trouvailles (valeur attendue ≈ 1,3 min de revenu par mission, au plus 2 min), sous le plafond D11 de 35 %. Aucune autre prime de mission.
+- **E5 — Rythme** : le chapitre 2 s'ouvre à la fin du chapitre 1 (palier « Première piste » déjà atteint) et s'appuie sur les objectifs 7 à 12 (primes existantes) puis sur les trouvailles après 25 min ; fin proposée : 2e piste ouverte (≈ 0:25 dans la spécification de la phase 4). Le chapitre 3 s'ouvre à la fin du chapitre 2 ; sa réparation du **vieux télésiège d'Émile est le télésiège de l'alpha** (DEC-029 point 3 : 2e couloir), au **prix du neuf, 1 200 €**, à place fixe, vers 0:33. Conséquence à connaître : avec le contenu de l'alpha (≈ 1 h 40), les chapitres 2 et 3 durent ≈ 20 à 30 min chacun, pas ≈ 2 h comme l'annonce l'audit ; à recaler dans la simulation alpha.
+
+### 11.5 Valeurs pour `Config/Economy` (à reporter par le Lead ; centimes)
+| Clé proposée | Valeur | Clé proposée | Valeur |
+|---|---|---|---|
+| `Heritage.BuvetteRepairCost` | 10 000 (genre `Cafe`, niv. 2 = `Cafe.Level2Cost`) | `Heritage.ClearCost` / `ClearRefund` | 0 / 0 |
+| `StoryFinds.Chance` | 0,5 | `StoryFinds.PityAfterMisses` | 1 |
+| `StoryFinds.RevenueMinutes` / `RevenueWindowSeconds` | 2 / 300 | `StoryFinds.RoundCents` / `MinCents` | 50 / 100 |
+| `StoryFinds.EarlyOpenSeconds` / `EarlyCapCents` | 1 500 / 500 | `StoryFinds.MaxBonusShare` | 0,35 |
+| `Story.Ch1GlowFallbackSeconds` (E3) | 300 | `Guards.EarnedPerMinuteWarnCents` | 70 000 inchangé (compter les trouvailles avec les primes ; à revoir en alpha) |
+Données à sauvegarder (Lead) : chaque trouvaille (mission, montant, date), compteur anti-malchance, argent gagné à vie auprès des clients et en primes (centimes), secondes de station ouverte cumulées. Profil existant sans ces compteurs : départ à 0 (le plafond D11 donne alors 0 € tant que les clients n'ont pas reconstitué la marge : prudent).
+
+### 11.6 Critères d'acceptation
+1. La vieille buvette réparée coûte exactement 100,00 €, devient un café niv. 1 à sa place fixe, réussit l'objectif café (30,00 € une seule fois) ; « Réparer » est grisé si un café existe.
+2. Démolir le café-buvette rembourse le prix payé et remet la buvette en ruine ; la réparer de nouveau ne repaie pas la prime.
+3. Dégager un vestige ne change pas le solde (0 € dans les deux sens) et ne réussit aucun objectif ; la gare historique ne peut pas être dégagée ; le vieux télésiège ne peut pas l'être avant le chapitre 3.
+4. Sur un profil neuf, la station s'ouvre en 3 pressions (chemin court) et 5 (départ / arrivée) après le prologue, sans dégager aucun vestige ; 6 au plus en passant le prologue.
+5. Une pose valide qui chevauche la clôture la dégage à la même pression, sans argent, après un avertissement dans l'aperçu.
+6. Trouvailles : sur 1 000 fins de mission simulées par le serveur (test unitaire du tirage avec une graine), aucune suite de 2 missions sans argent hors plafond ; part des missions avec argent entre 60 et 73 % ; aucune trouvaille > 5,00 € avant 25 min de station ouverte ; aucune trouvaille ne fait dépasser 35 % de primes.
+7. Une trouvaille est créditée une seule fois : reconnecter juste après la fin d'une mission ne change ni le tirage ni le montant ; aucune requête client ne peut en déclencher une.
+8. Mission 1.3 : avec 1 étoile et sans téléski niv. 2, elle s'ouvre 5 min après l'étoile (± 5 s), au prochain moment calme.
+9. Pied des pistes : avec une gare aval posée en haut du couloir de remontée, une décoration posée dans la zone des bâtiments juste en dessous compte pour le pied des pistes (aperçu « +N Beauté (Pied des pistes) »).
+
+### 11.7 Point pour le propriétaire
+Au chapitre 1, les trouvailles d'argent restent **presque nulles (0 à 5 €)** : les primes d'objectif du tutoriel (140 € en 11 min) occupent déjà la marge D11 que DEC-031 demande de respecter. Pour qu'une trouvaille se sente dès le chapitre 1 (≈ 15 à 20 €), il faudrait baisser une prime validée (par exemple « Accueille 100 skieurs » de 90 à 70 €) ou accepter plus de 40 % de primes au début. **Recommandation : garder les primes actuelles** ; le chapitre 1 donne déjà 140 € par ses objectifs, et les trouvailles prennent tout leur sens dès le chapitre 2 (≈ 50 à 115 € chacune).
+
+## 12. Journal des changements
+- **v1.0** : GDD court du prototype D3.
+- **v1.1** : économie D11 (argent des clients, primes, solde 180 €), validée (DEC-014).
+- **v1.2** : longueurs réelles de la greybox (piste 316 m, téléski 290 m), valeurs provisoires du jalon 5, règle E4-03 (remboursement au prix payé).
+- **v1.3** : phase 3 (§10) : dameuse, notes de beauté et de service, construction plus fine ; validée (DEC-027).
+- **v1.4 (2026-12-06)** :
+  - §1, §4 : la vallée démarre avec les vestiges d'Émile (D13 prime sur DEC-016).
+  - §10.3 (écart a) : critère Attente et note globale = malus de l'**attente moyenne** (comme le code et la simulation) ; l'ancienne formulation « malus moyen » est abandonnée (écart simulé ≤ 3 points).
+  - §10.6 (écart b) : mât et drapeau **35 points** (au lieu de 34) : la règle « 3,5 à 5,5 points par euro » est tenue par tous les objets.
+  - §10.6 (écart c) : total des 12 primes **580 €** (et non 590 €) ; garde `EarnedPerMinuteWarnCents` 70 000 inchangée (580 + 55 = 635 €).
+  - §10.3, §10.10 (écart d) : le pied des pistes se mesure depuis le point de la zone des bâtiments le plus proche de la gare aval (`Beauty.BaseAnchor`).
+  - §10.7 : seules les trouvailles d'Émile s'ajoutent aux primes avant 25 min.
+  - §11 (nouveau) : vieille buvette (100 €), dégagement (0 €), trouvailles des missions (1 chance sur 2, anti-malchance, 2 min de revenu, plafonds 5 € et 35 %), repli de la mission 1.3 (5 min), rythme des chapitres 2 et 3 (vieux télésiège = télésiège de l'alpha, 1 200 €).
