@@ -1,62 +1,69 @@
-> **EN PAUSE depuis le 2026-12-06 (DEC-008)** : document gardé tel quel, plus mis à jour. Les décisions D1 à D8 de `docs/Decisions.md` priment sur son contenu.
+# Charte d'interface — Mountain Empire Tycoon
 
-# Guide de style UI — Mountain Empire Tycoon
+Propriétaire : ui-ux · Relecteurs : art-blender-artist (charte), lead-luau-developer (code) · Version 0.2 · 2026-12-06
+Statut : **proposition, à valider avec l'Art puis par le propriétaire** (DEC-009, D10). Remplace la v0.1 mise en pause par DEC-008.
+Base : skill `interface-jeux-roblox` (manette PS5 d'abord), **avec une charte propre à Mountain Empire** (aucune couleur, police ni forme reprise d'un autre jeu). Style de référence : `docs/ART_BIBLE.md` §1, §2, §15.
 
-Propriétaire : ui-ux-designer · Relecteur : art-director · Version 0.1 (phase 1) · 2026-12-06
-Source unique dans le code : `src/client/UI/Theme.luau`. Style de base : `docs/ART_BIBLE.md` §2, §15, §19.
+## 1. Idée directrice : « Nuit de chalet »
+Le décor est la vedette : neige froide et bleutée. L'interface reprend le **contraste signature** de l'Art Bible : panneaux **bleu nuit translucides** (le froid) et accents **chauds de lanterne** (le bois, les fenêtres éclairées). Peu d'éléments permanents, coins arrondis, icônes blanches, textes courts lisibles à 2-3 m.
+1. **Manette PS5 d'abord**, puis PC, puis mobile. Tout se fait à la croix, aux boutons et aux sticks.
+2. **Jamais la couleur seule** : couleur + icône ou symbole + mot (refus : contour rouge + « Impossible : … »).
+3. **Toujours une prochaine chose à faire** à l'écran (DEC-018, DEC-020).
+4. **L'interface affiche, le serveur décide** : aucun calcul d'argent dans `src/client/UI`.
 
-## 1. Principes
-- **Mobile d'abord** : on conçoit pour un téléphone en paysage (≈ 760 × 360 px utiles), puis on vérifie PC et manette.
-- **Peu de HUD permanent** : le décor est la vedette. Le HUD tient en haut au centre ; les coins sont laissés aux boutons Roblox (menu, chat, saut, joystick).
-- **L'UI affiche, le serveur décide** : aucun calcul d'argent ni décision dans `src/client/UI`. Les vues reçoivent du texte prêt à afficher.
-- **La couleur n'est jamais seule** : chaque état est aussi dit par le texte (« Il manque 200 € »).
-
-## 2. Couleurs
-| Rôle | Valeur | Usage |
+## 2. Palette (`UI.Theme`, à créer)
+| Nom | Valeur | Usage |
 |---|---|---|
-| Fond de panneau | `#1B2A4E`, transparence 0,15 | Tous les panneaux (bleu nuit translucide) |
-| Contour de panneau | `#FFFFFF`, transparence 0,82, 1 px | Détache le panneau de la neige |
-| Texte principal | `#FFFFFF` | Montants, titres |
-| Texte secondaire | `#C9D6EA` | Détails, notes |
-| Succès / gains | `#6EE09A` | Revenu €/min, achat réussi |
-| Récompense | `#FFC857` | Bienvenue, gains hors ligne (or) |
-| Erreur | `#FF6B6B` | Barre d'accent des refus (jamais en petit texte) |
-| Bouton principal | `#1E7B3C`, texte blanc | Valider, Continuer |
+| Nuit | `#1B2A4E`, transparence **0,1** (panneaux avec texte), 0,2 au plus (décor) | Fond de tous les panneaux |
+| Nuit profonde | `#0E1830` | Contour des textes flottants, ombres, fond des fenêtres modales (transparence 0,1) |
+| Neige | `#F4F7FB` | Texte principal, icônes |
+| Givre | `#C9D6EA` | Texte secondaire, éléments inactifs |
+| Lanterne | `#FFB65C` | **Sélection manette** (contour), ligne d'état de la station, accent chaud |
+| Or | `#FFC857` | Récompenses, étoiles, primes |
+| Sapin clair | `#6EE09A` | Gains, validation, « Station ouverte » |
+| Signal | `#FF9A93` (texte) / `#FF6B6B` (contours) / `#C8282E` (fonds) | Refus, danger |
+| Glacier | `#8FD3FF` | Informations, aperçu de construction, guide |
+| Pistes | Verte `#2FA84F` ● · Bleue `#2F6FD6` ■ · Rouge `#D63A3A` ▲ · Noire `#1A1A1A` ◆ (contour Neige) | Toujours avec le symbole et le mot |
 
-Les accents vert, or et rouge de l'Art Bible sont **éclaircis** pour le texte afin de garder un contraste d'au moins 4,5:1 sur le panneau posé devant la neige (estimation calculée, non mesurée en jeu). Le bouton vert est **assombri** pour la même raison (texte blanc ≈ 5:1).
+Contrastes calculés (formule WCAG, non mesurés en jeu) sur le panneau Nuit à transparence 0,1 posé devant la neige `#F4F7FB` : Neige 9,8:1, Givre 7,2:1, Lanterne 6,1:1, Or 6,8:1, Sapin clair 6,4:1, Glacier 6,5:1, Signal texte 5,2:1. Plancher visé : 4,5:1. **À transparence 0,2 (HUD actuel), Signal `#FF6B6B` tombe à 2,8:1 et l'ancien Givre `#A9B8D0` à 3,8:1** : d'où ces corrections, à reporter dans `HudController` (Lead).
+**Mode daltonien** : les couleurs de pistes changent selon le type choisi (valeurs à fixer avec l'Art), les symboles ● ■ ▲ ◆ restent toujours affichés.
 
 ## 3. Typographie
-- Police : **Builder Sans** (police Roblox, aucun asset externe) — Bold pour les montants et titres, SemiBold pour le revenu, Regular pour les détails.
-- `TextScaled` + `UITextSizeConstraint` sur chaque texte. **Plancher : 14 px**. Plafonds : solde 30, revenu 20, titre de toast 22, détail 17, titre de carte 28, corps de carte 20, bouton 20.
-- Montants : toujours `Format.Euros` → `12 450 €` (espace des milliers, symbole après). Revenu : `+1 075 €/min`. Débit : `-150 €`.
-- Durées : `Strings.Duration` → `45 s`, `1 min 26 s`, `2 h 05 min`.
+- **Builder Sans** (police de Roblox, aucun import) : Bold pour montants, titres et boutons ; Medium pour le texte courant. `Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)`. Le HUD actuel utilise Gotham : à migrer au fil des écrans.
+- **Montserrat ExtraBold** (police Roblox) réservée aux grands titres (écran titre, cinématiques, paliers).
+- Tailles de référence pour 1280 × 720 (mises à l'échelle par `UIScale`) : titre 40, sous-titre 30, texte 24, petit texte 20. **Plancher 18** (lisible à 2-3 m sur télé 1080p). `TextScaled` + `UITextSizeConstraint` partout ; `GuiService.PreferredTextSize` agrandit ces valeurs.
+- Montants : toujours `Format.Money` → « 1 250,00 € ». Gains « +5,00 € » en Sapin clair, débits « -71,60 € » en Neige (un achat est une bonne nouvelle, pas une perte).
 
-## 4. Formes et espacements
-- Coins : panneau 12 px, toast 10 px, bouton 10 px.
-- Marge depuis la zone sûre : 8 px ; espace entre blocs : 8 px ; marges internes 12 × 6 px.
-- Tailles en **Scale** bornées par `UISizeConstraint` (ex. panneau du solde : 28 % × 10 % de l'écran, entre 200 × 58 et 320 × 84 px).
-- Cible tactile minimale : **44 × 44 px** (bouton principal : au moins 110 × 44 px).
+## 4. Formes, tailles, mouvement
+- Coins : `UICorner` 12 % de la hauteur pour les petits éléments, 16 px équivalents pour les panneaux.
+- Mise en page **en tailles relatives** (Scale) dessinée en 1280 × 720, puis `UIScale` global : facteur `min(largeur / 1280, hauteur / 720)`, × 1,1 quand la manette est l'entrée principale sur grand écran (`GuiService:IsTenFootInterface` est dépréciée : détection à confirmer avec le Lead).
+- Cibles : boutons tactiles ≥ 48 × 48 px réels ; boutons manette ≥ 64 px de haut en référence 720.
+- Sélection manette : contour Lanterne 3 px (`UIStroke`) + agrandissement 5 % ; jamais seulement un changement de couleur de fond.
+- Mouvement : apparitions 0,15-0,2 s (Quad Out) ; « pop » de retour d'action (`GAME_FEEL.md`) ; aucune animation en boucle sur le HUD. **Réduire les mouvements** (Roblox) : apparition directe, ni pop ni secousse.
 
-## 5. Mouvement
-- Apparitions courtes (0,18–0,22 s, Quad Out), petites mises à l'échelle (`UIScale` 0,85 → 1). Pas de clignotement.
-- Option Roblox « Réduire les animations » (`GuiService.ReducedMotionEnabled`) respectée : affichage direct sans animation.
-- Les animations d'interface plus riches seront fournies par l'animation-specialist puis intégrées ici.
+## 5. Zone sûre télévision
+- `ScreenGui.ScreenInsets = CoreUISafeInsets` (déjà fait par le HUD) **plus** une marge de 5 % par bord quand la manette est l'entrée principale (3 % sinon) : rien d'essentiel au-delà.
+- Coin haut gauche laissé libre près du bouton du menu Roblox ; pas de fenêtre de chat sur console.
+- Rien d'essentiel tout en bas sur mobile (joystick, saut) : la barre de construction reste au-dessus.
 
-## 6. Construction technique
-- Un `ScreenGui` par écran : `ResetOnSpawn = false`, `ScreenInsets = CoreUISafeInsets`, `ZIndexBehavior = Sibling`.
-- Mise en page par `UIListLayout` + `UIPadding` ; aucune position en pixels absolus sur l'écran.
-- Textes dans `src/client/UI/Strings.luau` (localisation future) avec limites de longueur en commentaire.
-- Fabriques communes dans `src/client/UI/Components.luau` (Panel, Label, PrimaryButton, Tween).
+## 6. Icônes de boutons
+| Appareil | Affichage | Source |
+|---|---|---|
+| Manette PS5 / Xbox | Icône officielle du bouton + nom en clair au début (« Croix », « R1 ») | `UserInputService:GetImageForKeyCode` (via `InputController.GetKeyImage`) ; repli : nom du bouton |
+| Clavier-souris | Touche dessinée : carré arrondi Neige 2 px, lettre en Builder Sans Bold (« B », « Clic ») | Interface du jeu |
+| Tactile | Aucune icône de touche : le bouton à l'écran porte le mot (« Valider », « Conseillé ») | Interface du jeu |
+
+Noms PS5 en français : Croix, Rond, Carré, Triangle, L1, R1, L2, R2, croix directionnelle (haut, bas, gauche, droite), stick gauche, stick droit. Aides complètes au début (guide et 3 premières sessions), puis icônes seules selon le réglage « Aides de touches ».
 
 ## 7. États standard
 | État | Traitement |
 |---|---|
-| Chargement | Texte « Chargement… » + ligne secondaire, aucune valeur fictive |
-| Succès | Toast barre verte, titre vert, 3 s |
-| Erreur / refus | Toast barre rouge, titre blanc explicite, 4,5 s |
-| Récompense | Carte avec contour or, bouton « Continuer » |
-| Vide | (phase 2+) message court qui dit quoi faire |
+| Chargement | « Chargement… », jamais de valeur inventée |
+| Succès | Message bref + retour d'action (`GAME_FEEL.md`) |
+| Refus | Contour Signal + « Impossible : » + la raison et quoi faire ; secousse légère |
+| Récompense | Or + pop + son (prime, étoile, cadeau) |
+| Vide | Une phrase qui dit quoi faire (« Rien à améliorer ici : vise ta location, ton café ou ton téléski. ») |
 
-## 8. Manette et clavier
-- Un seul panneau modal à la fois. Fermeture : bouton, **B** à la manette. Le bouton reçoit la sélection (`GuiService.SelectedObject`) si la dernière entrée est une manette.
-- Échap est réservé au menu Roblox : il ne ferme pas nos cartes (décision à revoir si un menu de jeu arrive).
+## 8. À valider
+- Avec l'Art (art-blender-artist) : palette (Lanterne et Or proches : à distinguer davantage ?), symboles de pistes, couleurs du mode daltonien, icônes blanches du futur menu latéral (Art Bible §15).
+- Par le propriétaire : nom et esprit de la charte, polices.

@@ -1,81 +1,69 @@
-> **EN PAUSE depuis le 2026-12-06 (DEC-008)** : document gardé tel quel, plus mis à jour. Les décisions D1 à D8 de `docs/Decisions.md` priment sur son contenu.
+# Écran — HUD du prototype (phase 2)
 
-# Écran — HUD de la phase 1
+Propriétaire : ui-ux · Relecteur : lead-luau-developer · Version 0.2 · 2026-12-06
+Remplace la v0.1 (HUD de l'ancienne phase 1, mise en pause par DEC-008). Charte : `STYLE_GUIDE.md`. Retours d'action : `GAME_FEEL.md`.
+Code actuel : `src/client/Controllers/HudController.luau` (propriété du Lead Luau, **non modifié** par l'UI/UX ; les changements ci-dessous sont des propositions). Contrat : `src/shared/Types/ClientContract.luau` (attributs `Cents`, `CurrentObjective`, `ObjectivesCompleted`, `StationOpen`, `Stars`, `Reputation`, `IncomePerMinute`, `VisitorCount`, `GiftsPending`, `DataState`).
 
-Propriétaire : ui-ux-designer · Version 0.1 · 2026-12-06
-Code : `src/client/Controllers/HudController.luau` (données → texte) et `src/client/UI/HudView.luau` (affichage).
-Spécification : `docs/design/PHASE1_SPEC.md` §5 · Contrat : `docs/TechnicalArchitecture.md` §8, `src/shared/Types/ClientContract.luau`.
+## 1. Objectif
+En un coup d'œil, à 2-3 m d'une télé : **combien j'ai, quoi faire maintenant, est-ce que ça marche**. Le décor reste la vedette.
 
-## Objectif
-Montrer en un coup d'œil combien le joueur possède et combien sa station rapporte, et lui répondre à chaque achat.
-
-## Données affichées (lecture seule)
-| Donnée | Source | Affichage |
+## 2. Ce qui existe (§8 quater à sexies de TechnicalArchitecture, statut « généré », vu en jeu par le propriétaire)
+| Zone | Élément | Contenu |
 |---|---|---|
-| État du chargement | attribut `DataState` | « Chargement… » tant que ≠ `"Loaded"` |
-| Solde | attribut `Euros` | `12 450 €` |
-| Revenu | attribut `IncomePerMinute` | `+1 075 €/min`, bref éclat vert quand il augmente |
-| Gain hors ligne | attributs `OfflineEarnings`, `OfflineSeconds` | carte de bienvenue, une fois par session, si > 0 |
-| Résultat d'achat | Remote `EconomyFeedback` | toast |
+| Haut gauche (34 × 21 %) | Panneau du solde | Solde (« 180,00 € »), variation (« -71,60 € », 2,5 s), objectif + prime, état de la station, ligne « ★☆☆ · Réputation 61 · 37,00 €/min · 21 skieurs » |
+| Haut centre | Message | Succès / refus / info, 3,5 s |
+| Bas centre | Ligne du guide | Étape suivante avec l'icône du bouton (tant que la station n'est pas ouverte), « Impossible : … » en rouge sur refus |
+| Bas centre (78 × 24 %) | Barre de construction | Catalogue (Piste, Téléski, Location, Café, décorations) avec prix, verrou, « Offert » ; aides de touches |
+| Bas centre | Aide d'exploration | « Triangle : construire » |
+| Centre | Réticule | Manette et tactile en construction |
+| Droite | Boutons tactiles | Poser, pivoter, démolir, améliorer, avancé, quitter |
+Marges : `CoreUISafeInsets` + 3 % par bord.
 
-Toutes les valeurs reçues sont vérifiées (type `number` fini, champs présents) ; un message mal formé est ignoré.
-
-## Actions
-Aucune action envoyée au serveur en phase 1 (l'achat passe par l'invite de proximité). Seule action locale : fermer la carte de bienvenue.
-
-## Maquette (téléphone paysage)
+## 3. Maquette cible (télévision 16:9, manette)
 ```
-+--------------------------------------------------------------+
-| [menu Roblox]        +----------------------+                |
-|                      |       12 450 €       |  <- panneau     |
-|                      |    +1 075 €/min      |     bleu nuit   |
-|                      +----------------------+                |
-|                      |▌-600 €               |  <- toast       |
-|                      |▌Guichet des forfaits…|     (succès)    |
-|                      +----------------------+                |
-|                      |▌Il manque 200 €      |  <- toast       |
-|                      |▌Disponible dans ≈ 1 m|     (refus)     |
-|              +------------------------------+                |
-|              |         Bon retour !         |  <- carte       |
-|              | Pendant ton absence, ta      |     (contour or)|
-|              | station a gagné 3 120 €.     |                 |
-|              | Absence prise en compte : 2 h|                 |
-|              |        [  Continuer  ]       |                 |
-|              +------------------------------+                |
-| (joystick)                                       (saut)      |
-+--------------------------------------------------------------+
++------------------------------------------------------------------------+
+| (menu Roblox)                                                          |
+|  +---------------------------+        +---------------------------+    |
+|  | 1 250,00 €        +5,00 € |        | Piste bleue de 316 m      |    |
+|  | ★★☆  Réputation 61        |        | tracée : -71,60 €         |    |
+|  | 37,00 €/min · 21 skieurs  |        +---------------------------+    |
+|  +---------------------------+                                         |
+|  | > Construis le café       |  <- carte d'objectif : quoi, combien,  |
+|  |   100,00 € · encore 2 min |     dans combien de temps (GDD §4)     |
+|  |   prime 30,00 €           |                                         |
+|  +---------------------------+                                         |
+|                                 (+)  réticule                          |
+|                                                                        |
+|         [X] Pose le départ en haut du couloir bleu · [R1] conseillée   |
+|   +--------------------------------------------------------------+     |
+|   | [L1] < Piste  Téléski  Location  Café  Sapin  Banc  > [R1]   |     |
+|   |        dès 55 €  100 €   45 €   100 €   3 €    5 €           |     |
+|   +--------------------------------------------------------------+     |
++------------------------------------------------------------------------+
 ```
-Le panneau et les toasts sont en haut au centre, dans la zone sûre (`CoreUISafeInsets`), loin du joystick et du bouton de saut. La carte est centrée, sans voile : la caméra et le déplacement restent utilisables.
+Changements proposés au Lead (classés) :
+1. **Carte d'objectif séparée** sous le solde, avec le **prix, ce qui manque et le temps estimé** (« encore 2 min » = manque ÷ revenu par minute, arrondi ; « prêt ! » en Sapin clair quand le solde suffit) : exigé par GDD §4 et DEC-020 (« toujours une prochaine chose à faire »).
+2. **Retours d'action** branchés (`GAME_FEEL.md` §6) : pop du solde à chaque prime, de la ligne d'étoiles à chaque étoile, secousse du message de refus.
+3. **Contrastes** : panneaux à transparence 0,1 au lieu de 0,2, texte secondaire `#C9D6EA`, rouge de texte `#FF9A93` (`STYLE_GUIDE.md` §2 : à 0,2, le rouge actuel tombe à 2,8:1).
+4. **Marge TV 5 %** quand la manette est l'entrée principale (3 % sinon) ; textes plancher 18 en référence 720 (actuellement 14).
+5. **Police Builder Sans** à la place de Gotham, au fil des retouches.
 
-## États
-| État | Panneau | Toasts | Carte |
-|---|---|---|---|
-| Chargement | « Chargement… » / « Ta station se prépare » | — | — |
-| Chargé | solde + revenu | à la demande | si gain hors ligne > 0 |
-| Erreur de chargement | le serveur renvoie le joueur (message Roblox) ; aucun état UI | — | — |
-| Remote indisponible | solde et revenu fonctionnent, pas de toasts (`warn` en console) | — | — |
+## 4. Données et règles
+- Lecture seule des attributs du joueur ; aucune Remote envoyée par le HUD ; valeurs mal typées ignorées.
+- Montants par `Format.Money` ; textes dans `src/client/UI/Strings.luau`.
+- Un seul message à la fois (le plus récent remplace) ; refus 3,5 s minimum.
+- Jamais la couleur seule : refus = contour rouge + « Impossible : » ; étoiles = ★/☆ + nombre ; station = mot « ouverte / fermée ».
 
-Toasts : 3 au maximum (le plus ancien disparaît), le plus récent en haut. Succès 3 s, refus 4,5 s. Carte : fermeture par bouton, B (manette) ou automatiquement après 15 s.
+## 5. Navigation manette
+Exploration : Triangle ouvre la construction. Construction : L1 / R1 ou croix gauche / droite pour choisir, Croix pour poser, Rond pour quitter, Carré maintenu pour démolir, croix haut pour améliorer, croix bas pour le mode avancé, sticks pour la vue. Aucun élément sélectionnable dans le HUD lui-même (pas de `SelectedObject` volé au jeu).
 
-## Navigation manette
-Rien de sélectionnable hors de la carte. Quand la carte s'ouvre et que la dernière entrée est une manette, « Continuer » reçoit la sélection ; A valide, B ferme. La sélection est rendue à la fermeture.
-
-## Limites de longueur des textes (pour le narrative-designer)
-Mesurées en caractères, espaces et montants compris (`src/client/UI/Strings.luau`).
-| Texte | Max | Actuel |
+## 6. Limites de longueur (Strings)
+| Texte | Max | Exemple |
 |---|---|---|
-| Chargement (ligne solde) | 14 | « Chargement… » |
-| Chargement (ligne revenu) | 28 | « Ta station se prépare » |
-| Titre de toast | 24 | « Il manque 200 € » |
-| Détail de toast | 48 | « Guichet des forfaits : niveau 1 », « Disponible dans ≈ 1 min 26 s » |
-| Titre de carte | 24 | « Bon retour ! » |
-| Corps de carte | 90 | « Pendant ton absence, ta station a gagné {montant}. » |
-| Note de carte | 40 | « Absence prise en compte : {durée} » |
-| Bouton | 12 | « Continuer » |
-Les noms d'éléments viennent de `Config.Economy` (`DisplayName`) : au plus 22 caractères pour tenir dans le détail d'un toast.
+| Ligne du guide | 80 | « Pose le départ en haut du couloir bleu (Croix) · piste conseillée en 1 pression : R1 » (88 : à raccourcir, proposition « Pose le départ en haut du couloir bleu · conseillée : R1 ») |
+| Message | 60 | « Piste bleue de 316 m tracée : -71,60 € » |
+| Objectif | 40 | « Construis le café » |
+| Texte flottant | 12 | « -71,60 € », « Offert », « Niv. 2 » |
 
-## Hors périmètre de cette version
-Ligne d'objectif du tutoriel (attend ProgressionService), texte flottant au-dessus de l'élément acheté (le toast « -150 € » le remplace pour l'instant), boutons Construire et Menu (phase 2).
-
-## Vérification
-Non testé dans Studio à ce jour. À faire : Device Simulator (téléphone paysage type iPhone 14, tablette, console 1080p), puis test manette (B ferme la carte), puis option « Réduire les animations ».
+## 7. Vérification
+Non vérifié en jeu par l'UI/UX. À faire par le Studio Director : simulateur d'appareils (téléphone paysage, tablette, console 1080p), puis PS5 à 2-3 m (lisibilité de chaque ligne), puis « Réduire les mouvements ».

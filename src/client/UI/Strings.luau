@@ -329,4 +329,15 @@ function Strings.LiftPlaced(meters: number, price: string): string
 	return `Téléski de {math.floor(meters + 0.5)} m posé : -{price}`
 end
 
+-- Textes flottants de la sensation de jeu (UI/Feedback, docs/ui/GAME_FEEL.md). Bloc tenu par ui-ux.
+-- Très courts (≤ 12 caractères) : ils montent au-dessus de l'objet posé.
+Strings.Feedback = table.freeze({
+	Offered = "Offert",
+})
+
+-- « Niv. 2 » au-dessus d'un objet amélioré.
+function Strings.FeedbackLevel(level: number): string
+	return `Niv. {level}`
+end
+
 return table.freeze(Strings)

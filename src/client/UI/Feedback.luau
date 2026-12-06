@@ -1,0 +1,837 @@
+--!strict
+-- Feedback : sensation de jeu (DEC-020, GDD §4, critère 19). Propriétaire : ui-ux. Spécification : docs/ui/GAME_FEEL.md.
+-- Un seul appel par événement : Feedback.Play(nom, contexte?) joue l'effet visuel (pop, secousse, texte flottant,
+-- particules), le son court (SoundService) et la vibration de la manette (HapticEffect, repli HapticService:SetMotor).
+-- Règles :
+-- - Affichage seulement : n'envoie rien au serveur, ne décide rien, ne touche ni l'argent ni la sauvegarde.
+-- - Ne plante jamais : chaque canal est protégé (pcall) ; son sans identifiant, API absente ou contexte vide = ignoré.
+-- - Respecte les réglages (SetSettings, futur écran Paramètres) et « Réduire les mouvements » de Roblox
+--   (GuiService.ReducedMotionEnabled : ni pop, ni secousse, ni montée du texte ; fondu simple).
+-- - Vibration seulement quand la manette est l'entrée active (jamais sur téléphone au prototype).
+-- Pas de Init/Start : ce module n'est pas lancé par Lifecycle ; il s'initialise au premier appel.
+
+local ContentProvider = game:GetService("ContentProvider")
+local Debris = game:GetService("Debris")
+local GuiService = game:GetService("GuiService")
+local HapticService = game:GetService("HapticService")
+local Players = game:GetService("Players")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local FeedbackSounds = require(script.Parent:WaitForChild("FeedbackSounds"))
+
+-- ===== Types publics =====
+
+export type EventName =
+	"PlacePoint" -- étape locale de pose : fanion de départ / d'arrivée, gare du bas
+	| "Place" -- pose acceptée par le serveur sans débit (décoration offerte)
+	| "Purchase" -- pose payante acceptée par le serveur (piste, téléski, bâtiment, décoration)
+	| "Refuse" -- refus (aperçu local ou réponse du serveur)
+	| "Remove" -- démolition remboursée
+	| "Upgrade" -- amélioration acceptée
+	| "ObjectiveReward" -- prime d'objectif versée
+	| "Star" -- nouvelle étoile de réputation
+	| "Gift" -- décoration offerte reçue (palier)
+	| "VisitorIncome" -- un client paie (forfait, location, chocolat)
+	| "StationOpen" -- la station vient d'ouvrir
+	| "UiConfirm" -- interface : valider (menus, Paramètres)
+	| "UiBack" -- interface : retour
+
+export type Context = {
+	gui: GuiObject?, -- élément d'interface qui « saute » (pop) ou se secoue (refus) ; sert aussi d'ancre au texte
+	worldPosition: Vector3?, -- point du monde : texte flottant et particules à cet endroit
+	text: string?, -- texte flottant déjà mis en forme par l'appelant (« −71,60 € », « Offert », « Niv. 2 »)
+	strength: number?, -- 0..1, multiplie l'effet (ex. 0,5 pour un petit achat) ; 1 par défaut
+}
+
+export type VisualLevel = "Full" | "Reduced" | "Off"
+
+export type Settings = {
+	vibration: boolean, -- vibrations de la manette
+	vibrationIntensity: number, -- 0..1 (25, 50, 75, 100 % dans les Paramètres)
+	sounds: boolean, -- sons d'action (les volumes viennent des groupes Effets et Interface)
+	effectsVolume: number, -- 0..1
+	interfaceVolume: number, -- 0..1
+	visualEffects: VisualLevel, -- Complets : tout ; Réduits : pas de particules, pop léger ; Désactivés : rien
+	reduceFlashes: boolean, -- Confort : particules sans lueur, moitié moins nombreuses
+	reduceShake: boolean, -- Confort : pas de secousse d'interface
+}
+
+export type SettingsPatch = {
+	vibration: boolean?,
+	vibrationIntensity: number?,
+	sounds: boolean?,
+	effectsVolume: number?,
+	interfaceVolume: number?,
+	visualEffects: VisualLevel?,
+	reduceFlashes: boolean?,
+	reduceShake: boolean?,
+}
+
+-- ===== Profils des événements (valeurs de docs/ui/GAME_FEEL.md §2, à régler en jeu) =====
+
+type Motor = "Large" | "Small"
+type Pulse = { motor: Motor, intensity: number, ms: number, gapMs: number? }
+type Profile = {
+	visual: "Pop" | "Shake" | "None",
+	pop: number, -- agrandissement du pop (0,12 = +12 %)
+	floatColor: Color3,
+	particles: number, -- nombre de particules au point du monde (0 = aucune)
+	particleColor: Color3,
+	sound: string, -- clé de FeedbackSounds
+	group: "Effects" | "Interface",
+	volume: number,
+	pitchJitter: number, -- variation aléatoire de hauteur (évite la répétition), ± fraction
+	cooldown: number, -- secondes minimum entre deux lectures du même événement
+	haptic: { Pulse },
+}
+
+local GOLD = Color3.fromHex("FFC857")
+local GREEN = Color3.fromHex("6EE09A")
+local RED = Color3.fromHex("FF9A93") -- Signal (texte), STYLE_GUIDE §2
+local SNOW = Color3.fromHex("F4F7FB")
+local ICE = Color3.fromHex("8FD3FF")
+
+local PROFILES: { [EventName]: Profile } = {
+	PlacePoint = {
+		visual = "Pop",
+		pop = 0.06,
+		floatColor = SNOW,
+		particles = 6,
+		particleColor = SNOW,
+		sound = "Tick",
+		group = "Effects",
+		volume = 0.5,
+		pitchJitter = 0.05,
+		cooldown = 0.05,
+		haptic = { { motor = "Small", intensity = 0.2, ms = 40 } },
+	},
+	Place = {
+		visual = "Pop",
+		pop = 0.1,
+		floatColor = GOLD,
+		particles = 14,
+		particleColor = SNOW,
+		sound = "Place",
+		group = "Effects",
+		volume = 0.7,
+		pitchJitter = 0.04,
+		cooldown = 0.1,
+		haptic = { { motor = "Large", intensity = 0.35, ms = 80 } },
+	},
+	Purchase = {
+		visual = "Pop",
+		pop = 0.12,
+		floatColor = SNOW,
+		particles = 18,
+		particleColor = SNOW,
+		sound = "Purchase",
+		group = "Effects",
+		volume = 0.8,
+		pitchJitter = 0.03,
+		cooldown = 0.1,
+		haptic = {
+			{ motor = "Large", intensity = 0.45, ms = 90, gapMs = 50 },
+			{ motor = "Small", intensity = 0.3, ms = 50 },
+		},
+	},
+	Refuse = {
+		visual = "Shake",
+		pop = 0,
+		floatColor = RED,
+		particles = 0,
+		particleColor = RED,
+		sound = "Refuse",
+		group = "Effects",
+		volume = 0.55,
+		pitchJitter = 0,
+		cooldown = 0.4,
+		haptic = {
+			{ motor = "Small", intensity = 0.3, ms = 50, gapMs = 60 },
+			{ motor = "Small", intensity = 0.3, ms = 50 },
+		},
+	},
+	Remove = {
+		visual = "Pop",
+		pop = 0.08,
+		floatColor = GREEN,
+		particles = 12,
+		particleColor = Color3.fromHex("C9D6EA"),
+		sound = "Remove",
+		group = "Effects",
+		volume = 0.7,
+		pitchJitter = 0.04,
+		cooldown = 0.15,
+		haptic = { { motor = "Large", intensity = 0.3, ms = 120 } },
+	},
+	Upgrade = {
+		visual = "Pop",
+		pop = 0.15,
+		floatColor = GOLD,
+		particles = 24,
+		particleColor = ICE,
+		sound = "Upgrade",
+		group = "Effects",
+		volume = 0.8,
+		pitchJitter = 0,
+		cooldown = 0.2,
+		haptic = {
+			{ motor = "Small", intensity = 0.3, ms = 60, gapMs = 40 },
+			{ motor = "Large", intensity = 0.5, ms = 110 },
+		},
+	},
+	ObjectiveReward = {
+		visual = "Pop",
+		pop = 0.18,
+		floatColor = GOLD,
+		particles = 20,
+		particleColor = GOLD,
+		sound = "Reward",
+		group = "Effects",
+		volume = 0.85,
+		pitchJitter = 0,
+		cooldown = 0.3,
+		haptic = {
+			{ motor = "Large", intensity = 0.5, ms = 90, gapMs = 60 },
+			{ motor = "Small", intensity = 0.4, ms = 70 },
+		},
+	},
+	Star = {
+		visual = "Pop",
+		pop = 0.22,
+		floatColor = GOLD,
+		particles = 40,
+		particleColor = GOLD,
+		sound = "Star",
+		group = "Effects",
+		volume = 0.9,
+		pitchJitter = 0,
+		cooldown = 1,
+		haptic = {
+			{ motor = "Large", intensity = 0.4, ms = 80, gapMs = 70 },
+			{ motor = "Large", intensity = 0.6, ms = 80, gapMs = 70 },
+			{ motor = "Large", intensity = 0.8, ms = 160 },
+		},
+	},
+	Gift = {
+		visual = "Pop",
+		pop = 0.15,
+		floatColor = GOLD,
+		particles = 20,
+		particleColor = GOLD,
+		sound = "Gift",
+		group = "Effects",
+		volume = 0.8,
+		pitchJitter = 0,
+		cooldown = 0.5,
+		haptic = {
+			{ motor = "Small", intensity = 0.35, ms = 60, gapMs = 50 },
+			{ motor = "Small", intensity = 0.35, ms = 60 },
+		},
+	},
+	VisitorIncome = {
+		visual = "None", -- la pièce flottante existe déjà (VisitorController) : son seul, jamais de vibration
+		pop = 0,
+		floatColor = GREEN,
+		particles = 0,
+		particleColor = GOLD,
+		sound = "Coin",
+		group = "Effects",
+		volume = 0.35,
+		pitchJitter = 0.08,
+		cooldown = 0.25,
+		haptic = {},
+	},
+	StationOpen = {
+		visual = "Pop",
+		pop = 0.2,
+		floatColor = GREEN,
+		particles = 50,
+		particleColor = SNOW,
+		sound = "StationOpen",
+		group = "Effects",
+		volume = 0.9,
+		pitchJitter = 0,
+		cooldown = 2,
+		haptic = {
+			{ motor = "Large", intensity = 0.6, ms = 200, gapMs = 100 },
+			{ motor = "Small", intensity = 0.4, ms = 120 },
+		},
+	},
+	UiConfirm = {
+		visual = "Pop",
+		pop = 0.05,
+		floatColor = SNOW,
+		particles = 0,
+		particleColor = SNOW,
+		sound = "UiConfirm",
+		group = "Interface",
+		volume = 0.5,
+		pitchJitter = 0,
+		cooldown = 0.05,
+		haptic = { { motor = "Small", intensity = 0.15, ms = 30 } },
+	},
+	UiBack = {
+		visual = "None",
+		pop = 0,
+		floatColor = SNOW,
+		particles = 0,
+		particleColor = SNOW,
+		sound = "UiBack",
+		group = "Interface",
+		volume = 0.45,
+		pitchJitter = 0,
+		cooldown = 0.05,
+		haptic = {},
+	},
+}
+
+-- ===== Constantes =====
+
+-- "Effect" : HapticEffect (API recommandée par Roblox) avec repli automatique sur SetMotor si la création échoue.
+-- "Motor" : HapticService:SetMotor seulement (API remplacée mais toujours présente). À basculer si le test PS5
+-- montre que HapticEffect ne vibre pas (problème signalé sur le DevForum).
+local HAPTIC_BACKEND: "Effect" | "Motor" = "Effect"
+local MIN_HAPTIC = 0.12 -- en dessous de 0,1, certains clients ne vibrent pas (annonce Roblox, septembre 2025)
+local HAPTIC_MIN_INTERVAL = 0.08 -- deux vibrations ne se chevauchent jamais
+local MAX_FLOATS = 6 -- textes flottants simultanés
+local FLOAT_SECONDS = 1.1
+local FLOAT_RISE_PX = 70
+local POP_SECONDS = 0.09
+local SHAKE_DEGREES = 3
+local BASE_SCALE_ATTR = "MET_FeedbackBaseScale"
+local FOLDER_NAME = "MET_Feedback"
+
+local DEFAULT_SETTINGS: Settings = table.freeze({
+	vibration = true,
+	vibrationIntensity = 1,
+	sounds = true,
+	effectsVolume = 1,
+	interfaceVolume = 1,
+	visualEffects = "Full" :: VisualLevel,
+	reduceFlashes = false,
+	reduceShake = false,
+})
+
+-- ===== État =====
+
+local Feedback = {}
+
+local settings: Settings = table.clone(DEFAULT_SETTINGS)
+local lastPlayed: { [string]: number } = {}
+local lastHaptic = 0
+local hapticToken = 0
+local effectSupported = HAPTIC_BACKEND == "Effect"
+local activeFloats = 0
+local random = Random.new()
+local sounds: { [string]: Sound } = {}
+local groups: { [string]: SoundGroup } = {}
+local screenGui: ScreenGui? = nil
+local worldFolder: Folder? = nil
+
+local function textFont(): Font
+	local ok, font = pcall(Font.new, "rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
+	return if ok then font else Font.fromEnum(Enum.Font.GothamBold)
+end
+local FONT = textFont()
+
+-- ===== Lecture de l'environnement =====
+
+local function reducedMotion(): boolean
+	local ok, value = pcall(function()
+		return (GuiService :: any).ReducedMotionEnabled
+	end)
+	return ok and value == true
+end
+
+-- Manette = entrée active (PreferredInput si disponible, sinon dernier type d'entrée).
+local function gamepadInput(): Enum.UserInputType?
+	local last = UserInputService:GetLastInputType()
+	local isPadLast = string.sub(last.Name, 1, 7) == "Gamepad"
+	local ok, preferred = pcall(function()
+		return (UserInputService :: any).PreferredInput
+	end)
+	if ok and preferred ~= nil then
+		local padPreferred = preferred == (Enum :: any).PreferredInput.Gamepad
+		if not padPreferred then
+			return nil
+		end
+		return if isPadLast then last else Enum.UserInputType.Gamepad1
+	end
+	return if isPadLast then last else nil
+end
+
+-- ===== Son =====
+
+local function soundGroup(name: "Effects" | "Interface"): SoundGroup
+	local existing = groups[name]
+	if existing then
+		return existing
+	end
+	local group = Instance.new("SoundGroup")
+	group.Name = "MET_" .. name
+	group.Volume = if name == "Effects" then settings.effectsVolume else settings.interfaceVolume
+	group.Parent = SoundService
+	groups[name] = group
+	return group
+end
+
+local function soundFor(key: string, groupName: "Effects" | "Interface"): Sound?
+	local cached = sounds[key]
+	if cached then
+		return cached
+	end
+	local id = (FeedbackSounds :: any)[key]
+	if typeof(id) ~= "string" or id == "" then
+		return nil
+	end
+	local sound = Instance.new("Sound")
+	sound.Name = "MET_" .. key
+	sound.SoundId = id
+	sound.SoundGroup = soundGroup(groupName)
+	sound.Parent = SoundService
+	sounds[key] = sound
+	return sound
+end
+
+local function playSound(profile: Profile, strength: number)
+	if not settings.sounds then
+		return
+	end
+	local sound = soundFor(profile.sound, profile.group)
+	if sound == nil then
+		return
+	end
+	sound.Volume = profile.volume * math.clamp(0.6 + 0.4 * strength, 0, 1)
+	sound.PlaybackSpeed = 1 + (random:NextNumber() * 2 - 1) * profile.pitchJitter
+	sound.TimePosition = 0
+	sound:Play()
+end
+
+-- ===== Vibration =====
+
+local function playMotors(input: Enum.UserInputType, pulses: { Pulse }, scale: number)
+	hapticToken += 1
+	local token = hapticToken
+	task.spawn(function()
+		for _, pulse in pulses do
+			if hapticToken ~= token then
+				return
+			end
+			local motor = if pulse.motor == "Large" then Enum.VibrationMotor.Large else Enum.VibrationMotor.Small
+			local value = math.clamp(pulse.intensity * scale, MIN_HAPTIC, 1)
+			pcall(HapticService.SetMotor, HapticService, input, motor, value)
+			task.wait(pulse.ms / 1000)
+			pcall(HapticService.SetMotor, HapticService, input, motor, 0)
+			if pulse.gapMs then
+				task.wait(pulse.gapMs / 1000)
+			end
+		end
+	end)
+end
+
+-- HapticEffect « Custom » : une courbe (temps en millisecondes, intensité 0..1) construite à partir des impulsions.
+-- Le choix du moteur (Large / Small) n'existe pas dans cette API : il ne sert qu'au repli SetMotor.
+local function playEffect(pulses: { Pulse }, scale: number): boolean
+	local ok = pcall(function()
+		local keys = {}
+		local t = 0
+		for index, pulse in pulses do
+			local value = math.clamp(pulse.intensity * scale, MIN_HAPTIC, 1)
+			table.insert(keys, FloatCurveKey.new(t, value, Enum.KeyInterpolationMode.Constant))
+			t += pulse.ms
+			local gap = pulse.gapMs or 0
+			if gap > 0 or index == #pulses then
+				table.insert(keys, FloatCurveKey.new(t, 0, Enum.KeyInterpolationMode.Constant))
+				t += gap
+			end
+		end
+		local effect = Instance.new("HapticEffect") :: any
+		effect.Type = (Enum :: any).HapticEffectType.Custom
+		effect:SetWaveformKeys(keys)
+		effect.Parent = Workspace
+		effect:Play()
+		Debris:AddItem(effect, t / 1000 + 0.5)
+	end)
+	return ok
+end
+
+local function playHaptic(profile: Profile, strength: number)
+	if not settings.vibration or settings.vibrationIntensity <= 0 or #profile.haptic == 0 then
+		return
+	end
+	local input = gamepadInput()
+	if input == nil then
+		return
+	end
+	local now = os.clock()
+	if now - lastHaptic < HAPTIC_MIN_INTERVAL then
+		return
+	end
+	lastHaptic = now
+	local scale = settings.vibrationIntensity * strength
+	if effectSupported and playEffect(profile.haptic, scale) then
+		return
+	end
+	effectSupported = false -- HapticEffect indisponible : repli définitif sur SetMotor pour la session
+	local supported = true
+	pcall(function()
+		supported = HapticService:IsVibrationSupported(input)
+	end)
+	if supported then
+		playMotors(input, profile.haptic, scale)
+	end
+end
+
+-- ===== Visuel : interface =====
+
+local function tween(instance: Instance, seconds: number, goal: { [string]: any }, reverses: boolean?)
+	local info = TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, reverses == true)
+	TweenService:Create(instance, info, goal):Play()
+end
+
+-- Pop : agrandit brièvement l'élément puis revient (UIScale existant réutilisé, sa valeur d'origine est gardée).
+local function pop(gui: GuiObject, amount: number)
+	local scale = gui:FindFirstChildOfClass("UIScale")
+	if scale == nil then
+		local created = Instance.new("UIScale")
+		created.Name = "MET_FeedbackScale"
+		created.Parent = gui
+		scale = created
+	end
+	local uiScale = scale :: UIScale
+	local base = uiScale:GetAttribute(BASE_SCALE_ATTR)
+	if typeof(base) ~= "number" then
+		base = uiScale.Scale
+		uiScale:SetAttribute(BASE_SCALE_ATTR, base)
+	end
+	local baseScale = base :: number
+	uiScale.Scale = baseScale
+	tween(uiScale, POP_SECONDS, { Scale = baseScale * (1 + amount) }, true)
+end
+
+-- Secousse de refus : petite rotation gauche-droite (n'interfère pas avec les UIListLayout).
+local function shake(gui: GuiObject)
+	local base = gui.Rotation
+	task.spawn(function()
+		for _, angle in { SHAKE_DEGREES, -SHAKE_DEGREES, SHAKE_DEGREES * 0.5, 0 } do
+			if gui.Parent == nil then
+				return
+			end
+			gui.Rotation = base + angle
+			task.wait(0.05)
+		end
+		gui.Rotation = base
+	end)
+end
+
+local function screen(): ScreenGui?
+	if screenGui and screenGui.Parent then
+		return screenGui
+	end
+	local player = Players.LocalPlayer
+	local playerGui = player and player:FindFirstChildOfClass("PlayerGui")
+	if playerGui == nil then
+		return nil
+	end
+	local created = Instance.new("ScreenGui")
+	created.Name = "MET_Feedback"
+	created.ResetOnSpawn = false
+	created.IgnoreGuiInset = false -- mêmes repères que MET_Hud (AbsolutePosition comparables)
+	created.DisplayOrder = 5
+	created.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	pcall(function()
+		(created :: any).ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	end)
+	created.Parent = playerGui
+	screenGui = created
+	return created
+end
+
+local function floatLabel(parent: Instance, text: string, color: Color3): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Name = "Float"
+	label.BackgroundTransparency = 1
+	label.FontFace = FONT
+	label.Text = text
+	label.TextColor3 = color
+	label.TextScaled = true
+	label.TextStrokeTransparency = 1
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromHex("0E1830")
+	stroke.Thickness = 2
+	stroke.Transparency = 0.2
+	stroke.Parent = label
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MinTextSize = 18
+	limit.MaxTextSize = 44
+	limit.Parent = label
+	label.Parent = parent
+	return label
+end
+
+local function animateFloat(label: TextLabel, still: boolean, cleanup: Instance)
+	activeFloats += 1
+	local stroke = label:FindFirstChildOfClass("UIStroke")
+	if not still then
+		local target = label.Position - UDim2.fromOffset(0, FLOAT_RISE_PX)
+		TweenService:Create(label, TweenInfo.new(FLOAT_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = target,
+		}):Play()
+	end
+	task.delay(FLOAT_SECONDS * 0.55, function()
+		local fade = TweenInfo.new(FLOAT_SECONDS * 0.45)
+		TweenService:Create(label, fade, { TextTransparency = 1 }):Play()
+		if stroke then
+			TweenService:Create(stroke, fade, { Transparency = 1 }):Play()
+		end
+	end)
+	task.delay(FLOAT_SECONDS + 0.05, function()
+		activeFloats -= 1
+		cleanup:Destroy()
+	end)
+end
+
+-- Texte flottant à l'écran, sous l'élément `gui` s'il est donné, sinon au tiers haut de l'écran.
+local function floatOnScreen(text: string, color: Color3, gui: GuiObject?, still: boolean)
+	local root = screen()
+	if root == nil then
+		return
+	end
+	local holder = Instance.new("Frame")
+	holder.Name = "FloatHolder"
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.fromScale(1, 1)
+	holder.Parent = root
+	local label = floatLabel(holder, text, color)
+	label.AnchorPoint = Vector2.new(0.5, 0)
+	label.Size = UDim2.fromScale(0.22, 0.07)
+	if gui and gui.Parent then
+		local center = gui.AbsolutePosition + gui.AbsoluteSize / 2
+		label.Position = UDim2.fromOffset(center.X, gui.AbsolutePosition.Y + gui.AbsoluteSize.Y)
+	else
+		label.Position = UDim2.fromScale(0.5, 0.3)
+	end
+	animateFloat(label, still, holder)
+end
+
+-- ===== Visuel : monde =====
+
+local function folder(): Folder
+	if worldFolder and worldFolder.Parent then
+		return worldFolder
+	end
+	local created = Instance.new("Folder")
+	created.Name = FOLDER_NAME
+	created.Parent = Workspace
+	worldFolder = created
+	return created
+end
+
+local function anchorPart(position: Vector3): Part
+	local part = Instance.new("Part")
+	part.Name = "FeedbackAnchor"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Transparency = 1
+	part.Size = Vector3.new(0.2, 0.2, 0.2)
+	part.CFrame = CFrame.new(position)
+	part.Parent = folder()
+	return part
+end
+
+-- Taille des particules proportionnelle à la distance de la caméra (la vue d'ensemble est à ~390 studs).
+local function particleSize(position: Vector3): number
+	local camera = Workspace.CurrentCamera
+	local distance = if camera then (camera.CFrame.Position - position).Magnitude else 60
+	return math.clamp(distance / 60, 0.6, 7)
+end
+
+local function burst(part: Part, profile: Profile, count: number)
+	local size = particleSize(part.Position)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Rate = 0
+	emitter.Lifetime = NumberRange.new(0.5, 0.9)
+	emitter.Speed = NumberRange.new(size * 4, size * 7)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Acceleration = Vector3.new(0, -size * 6, 0)
+	emitter.Drag = 2
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, size * 0.5),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Color = ColorSequence.new(profile.particleColor)
+	emitter.LightEmission = if settings.reduceFlashes then 0 else 0.5
+	emitter.Transparency = NumberSequence.new(0.1, 1)
+	emitter.Parent = part
+	emitter:Emit(count)
+end
+
+local function floatInWorld(part: Part, text: string, color: Color3, still: boolean)
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "FeedbackText"
+	billboard.AlwaysOnTop = true
+	billboard.LightInfluence = 0
+	billboard.MaxDistance = 1200
+	billboard.Size = UDim2.fromOffset(260, 150) -- taille fixe en pixels : lisible même en vue d'ensemble
+	billboard.Adornee = part
+	billboard.Parent = part
+	local label = floatLabel(billboard, text, color)
+	label.AnchorPoint = Vector2.new(0.5, 0)
+	label.Size = UDim2.new(1, 0, 0, 48)
+	label.Position = UDim2.new(0.5, 0, 1, -48)
+	animateFloat(label, still, billboard)
+end
+
+local function playVisual(profile: Profile, context: Context?, strength: number)
+	local level = settings.visualEffects
+	if level == "Off" then
+		return
+	end
+	local still = reducedMotion()
+	local gui = context and context.gui
+	if gui and not still then
+		if profile.visual == "Pop" then
+			local amount = profile.pop * strength * (if level == "Reduced" then 0.5 else 1)
+			if amount > 0 then
+				pop(gui, amount)
+			end
+		elseif profile.visual == "Shake" and not settings.reduceShake then
+			shake(gui)
+		end
+	end
+	local text = context and context.text
+	local position = context and context.worldPosition
+	if position then
+		local count = if level == "Reduced" then 0 else math.floor(profile.particles * strength + 0.5)
+		if settings.reduceFlashes then
+			count = math.floor(count / 2)
+		end
+		local wantsText = text ~= nil and text ~= "" and activeFloats < MAX_FLOATS
+		if count <= 0 and not wantsText then
+			return
+		end
+		local part = anchorPart(position)
+		Debris:AddItem(part, FLOAT_SECONDS + 1.2)
+		if count > 0 then
+			burst(part, profile, count)
+		end
+		if wantsText then
+			floatInWorld(part, text :: string, profile.floatColor, still)
+		end
+	elseif text and text ~= "" and activeFloats < MAX_FLOATS then
+		floatOnScreen(text, profile.floatColor, gui, still)
+	end
+end
+
+-- ===== API publique =====
+
+Feedback.Events = table.freeze({
+	"PlacePoint",
+	"Place",
+	"Purchase",
+	"Refuse",
+	"Remove",
+	"Upgrade",
+	"ObjectiveReward",
+	"Star",
+	"Gift",
+	"VisitorIncome",
+	"StationOpen",
+	"UiConfirm",
+	"UiBack",
+})
+
+-- Joue l'effet complet d'un événement. Nom inconnu ou appel trop rapproché (cooldown) : ignoré sans erreur.
+function Feedback.Play(eventName: EventName, context: Context?)
+	local profile = PROFILES[eventName]
+	if profile == nil then
+		return
+	end
+	local now = os.clock()
+	local last = lastPlayed[eventName]
+	if last and now - last < profile.cooldown then
+		return
+	end
+	lastPlayed[eventName] = now
+	local strength = 1
+	if context and typeof(context.strength) == "number" then
+		strength = math.clamp(context.strength, 0, 1)
+	end
+	local okVisual, visualError = pcall(playVisual, profile, context, strength)
+	if not okVisual then
+		warn(`[Feedback] visuel {eventName} : {visualError}`)
+	end
+	pcall(playSound, profile, strength)
+	pcall(playHaptic, profile, strength)
+end
+
+-- Applique des réglages (écran Paramètres, données du joueur). Champs absents ou mal typés : ignorés.
+function Feedback.SetSettings(patch: SettingsPatch)
+	if typeof(patch.vibration) == "boolean" then
+		settings.vibration = patch.vibration
+	end
+	if typeof(patch.vibrationIntensity) == "number" then
+		settings.vibrationIntensity = math.clamp(patch.vibrationIntensity, 0, 1)
+	end
+	if typeof(patch.sounds) == "boolean" then
+		settings.sounds = patch.sounds
+	end
+	if typeof(patch.effectsVolume) == "number" then
+		settings.effectsVolume = math.clamp(patch.effectsVolume, 0, 1)
+		if groups.Effects then
+			groups.Effects.Volume = settings.effectsVolume
+		end
+	end
+	if typeof(patch.interfaceVolume) == "number" then
+		settings.interfaceVolume = math.clamp(patch.interfaceVolume, 0, 1)
+		if groups.Interface then
+			groups.Interface.Volume = settings.interfaceVolume
+		end
+	end
+	local visual = patch.visualEffects
+	if visual == "Full" or visual == "Reduced" or visual == "Off" then
+		settings.visualEffects = visual
+	end
+	if typeof(patch.reduceFlashes) == "boolean" then
+		settings.reduceFlashes = patch.reduceFlashes
+	end
+	if typeof(patch.reduceShake) == "boolean" then
+		settings.reduceShake = patch.reduceShake
+	end
+	if not settings.vibration then
+		hapticToken += 1 -- arrête une séquence SetMotor en cours
+	end
+end
+
+function Feedback.GetSettings(): Settings
+	return table.clone(settings)
+end
+
+function Feedback.DefaultSettings(): Settings
+	return table.clone(DEFAULT_SETTINGS)
+end
+
+-- Précharge les sons renseignés (à appeler une fois au démarrage du client, hors chemin critique).
+function Feedback.Preload()
+	task.spawn(function()
+		local list: { Instance } = {}
+		for _, eventName in Feedback.Events do
+			local profile = PROFILES[eventName :: EventName]
+			local sound = soundFor(profile.sound, profile.group)
+			if sound then
+				table.insert(list, sound)
+			end
+		end
+		if #list > 0 then
+			pcall(ContentProvider.PreloadAsync, ContentProvider, list)
+		end
+	end)
+end
+
+return Feedback
