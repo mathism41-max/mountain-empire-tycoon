@@ -208,3 +208,11 @@ Restent ouvertes : les questions mineures Q7 à Q10 (`docs/narrative/CHAPITRE_01
 
 ## DEC-032 — Argent des missions au chapitre 1 : option A (2026-12-06)
 Réponse du propriétaire : « A ». Les trouvailles d'Émile restent telles que le GDD v1.4 §11 les définit : au chapitre 1, elles rapportent presque rien (0 à 5 €), car les primes du tutoriel occupent déjà la marge ; elles deviennent sensibles à partir du chapitre 2. Aucune prime validée n'est baissée.
+
+## DEC-033 — Nouvelles skills installées ; priorité des règles d'art (2026-12-06)
+Demande du propriétaire : déplacer le contenu de `skills_a_installer/` (fichiers de consignes seulement, sans script, vérifiés par lui et relus par le Studio Director) dans `.claude/skills/`, sans rien remplacer, puis supprimer le dossier.
+- Installées dans `.claude/skills/` : `realistic-style/`, `texture-workflow/`, `references/` (fichiers partagés par les deux skills Blender), `roblox-luau/`, `adaptations-roblox-realisme/`. Aucun conflit de nom ; copies vérifiées identiques (`diff -r`) avant la suppression de `skills_a_installer/`.
+- **Règle de priorité** : l'**Art Bible** (`docs/ART_BIBLE.md`) prime sur tout ; puis **`adaptations-roblox-realisme`** prime sur **`realistic-style`** et **`texture-workflow`**. Conséquences relevées à la lecture : pas de texture ORM regroupée (cartes séparées pour `SurfaceAppearance`), pas de 2K-4K par défaut, budgets de l'Art Bible §23 plutôt que ceux de `references/polycount-budgets.md`, nommage `MET_…` du projet plutôt que `SM_` / `T_`, légère stylisation des proportions permise, validation dans Studio en qualité haute **et** basse.
+- `roblox-luau` complète `roblox-luau-standards` (les deux restent). Selene reste inutilisable dans l'environnement actuel (voir INSTALLATION_REPORT).
+- L'agent `art-blender-artist` charge désormais `adaptations-roblox-realisme`, `realistic-style` et `texture-workflow`, et sa fiche suit DEC-025 (D7 levée).
+- Les skills sont chargées au prochain démarrage de la session. Ensuite : premier test avec l'Art (chalet de départ, textures Poly Haven CC0, captures avant/après dans Studio en qualité haute et basse).
