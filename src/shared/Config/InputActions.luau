@@ -4,8 +4,10 @@
 -- Jalon 3 : contextes Explore et Build (manette d'abord, puis clavier-souris ; tactile = boutons du HUD liés
 -- par InputController.BindUIButton). Touches provisoires jusqu'à la skill d'interface (phase 2).
 -- Jalon 5 : action Upgrade (Build) sur la croix haut / U.
--- Guide de prise en main (§8 sexies) : action ToggleAdvanced (Build) sur la croix bas / M : mode avancé (piste
+-- Guide de prise en main (§8 sexies) : action ToggleAdvanced (Build) sur la croix bas / V : mode avancé (piste
 -- point par point, téléski gare par gare) <-> mode simple (départ + arrivée, piste et téléski conseillés).
+-- V (« vue avancée ») plutôt que M : même position en AZERTY et en QWERTY (docs/ui/HUD.md §3 point 7 ; KeyCode.M
+-- est la touche « , » en AZERTY). À éviter pour la même raison : A, Q, Z, W, M.
 --
 -- Les touches sont données par NOM d'Enum.KeyCode (chaînes) et résolues à l'exécution sous pcall : un nom
 -- absent de la version de Roblox (ex. "MouseLeftButton", "MouseWheel", à vérifier en Studio) désactive cette
@@ -175,7 +177,7 @@ local InputActions: InputActionsConfig = deepFreeze({
 					type = "Bool",
 					bindings = {
 						{ device = "Gamepad", key = "DPadDown" },
-						{ device = "KeyboardMouse", key = "M" },
+						{ device = "KeyboardMouse", key = "V" }, -- même touche en AZERTY et QWERTY
 					},
 				},
 				{

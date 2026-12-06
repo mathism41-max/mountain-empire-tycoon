@@ -72,6 +72,7 @@ local StationRules = require(Utilities:WaitForChild("StationRules"))
 local TrackModels = require(Utilities:WaitForChild("TrackModels"))
 local World = require(Config:WaitForChild("World"))
 
+local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 
@@ -536,6 +537,15 @@ end
 local function worldAt(current: ValleyView, p: Vector2, height: number): Vector3
 	local flat = BuildGeometry.ToWorldFlat(current.originCFrame, p)
 	return Vector3.new(flat.X, height, flat.Z)
+end
+
+-- Point du monde pour la sensation de jeu (UI/Feedback) : la visée actuelle, 6 studs au-dessus du sol.
+local function feedbackPoint(): Vector3?
+	local current, aim = valley, target
+	if current == nil or aim == nil then
+		return nil
+	end
+	return worldAt(current, aim.p, aim.groundY + 6)
 end
 
 -- ===== Aperçu fantôme (bâtiments) =====
@@ -1775,6 +1785,7 @@ local function confirm()
 		if start == nil then
 			table.insert(tracePoints, current.p)
 			evaluationKey = ""
+			Feedback.Play("PlacePoint", { worldPosition = feedbackPoint() })
 			if adjusted then
 				message(Strings.Guide.StartAdjusted, "info")
 			end
@@ -1785,6 +1796,7 @@ local function confirm()
 				return
 			end
 			setRoute(route)
+			Feedback.Play("PlacePoint", { worldPosition = feedbackPoint() })
 			if refusal then
 				message(errorText(refusal, nil, "Slope"), "error")
 			else
@@ -1796,12 +1808,14 @@ local function confirm()
 		if last == nil or (current.p - last).Magnitude >= World.TrackMinSegment then
 			table.insert(tracePoints, current.p)
 			evaluationKey = ""
+			Feedback.Play("PlacePoint", { worldPosition = feedbackPoint() })
 		end
 	elseif currentCategory == "Lift" then
 		local bottom = liftBottom
 		if bottom == nil then
 			liftBottom = current.p
 			evaluationKey = ""
+			Feedback.Play("PlacePoint", { worldPosition = feedbackPoint() })
 			message(Strings.Track.LiftTopNext, "info")
 		else
 			pendingUntil = os.clock() + PENDING_TIMEOUT
@@ -1845,6 +1859,11 @@ local RESULT_KINDS: { [string]: boolean } = {
 	BuildUpgrade = true,
 }
 
+-- Sensation de jeu d'un achat accepté (docs/ui/GAME_FEEL.md §6) ; les refus sont joués par le HUD (un seul endroit).
+local function playPurchase(cost: number?)
+	Feedback.Play("Purchase", { worldPosition = feedbackPoint(), text = Format.Money(-(cost or 0)) })
+end
+
 local function onActionResult(payload: unknown)
 	if typeof(payload) ~= "table" then
 		return
@@ -1865,6 +1884,7 @@ local function onActionResult(payload: unknown)
 		routeReady = false
 		local difficulty = (Strings.Difficulty :: any)[result.difficulty or ""] or ""
 		message(Strings.SlopePlaced(result.lengthMeters or 0, Format.Money(result.cost or 0), difficulty), "success")
+		playPurchase(result.cost)
 		-- Guide : piste acceptée et pas encore de téléski -> passage direct au Téléski (une pression de moins).
 		if mode == "Build" and #placedLifts == 0 and category() == "Slope" then
 			BuildController.SelectKind("Lift")
@@ -1872,14 +1892,19 @@ local function onActionResult(payload: unknown)
 	elseif result.ok and action == "LiftPlace" then
 		liftBottom = nil
 		message(Strings.LiftPlaced(result.lengthMeters or 0, Format.Money(result.cost or 0)), "success")
+		playPurchase(result.cost)
 	elseif result.ok and action == "BuildPlace" and result.gifted then
 		message(Strings.GiftPlaced(name), "success")
+		Feedback.Play("Place", { worldPosition = feedbackPoint(), text = Strings.Feedback.Offered })
 	elseif result.ok and action == "BuildPlace" then
 		message(Strings.Placed(name, Format.Money(result.cost or 0)), "success")
+		playPurchase(result.cost)
 	elseif result.ok and action == "BuildUpgrade" then
 		message(Strings.Upgraded(name, result.level or 2, Format.Money(result.cost or 0)), "success")
+		Feedback.Play("Upgrade", { worldPosition = feedbackPoint(), text = Strings.FeedbackLevel(result.level or 2) })
 	elseif result.ok then
 		message(Strings.Removed(name, Format.Money(result.refund or 0)), "success")
+		Feedback.Play("Remove", { worldPosition = feedbackPoint(), text = "+" .. Format.Money(result.refund or 0) })
 	elseif action == "BuildUpgrade" and (Strings.UpgradeErrors :: any)[result.error or ""] then
 		message((Strings.UpgradeErrors :: any)[result.error or ""], "error")
 	else

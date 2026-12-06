@@ -9,10 +9,14 @@
 --   catalogue) ou sont liés aux actions de l'Input Action System (boutons tactiles, InputBinding.UIButton).
 -- - Aucune validation d'autorité ici. Pas de chat dans le HUD.
 -- - Manette : aucune navigation de sélection d'interface au prototype (les boutons ne sont pas
---   sélectionnables) ; le catalogue se parcourt avec ← / → (SelectPrev / SelectNext).
+--   sélectionnables) ; le catalogue se parcourt avec la croix directionnelle gauche / droite (SelectPrev / SelectNext).
 -- - Jalon 5 : ligne de station « ★★☆ · Réputation 52 · 32,00 €/min · 12 skieurs » (attributs Stars, Reputation,
 --   IncomePerMinute, VisitorCount), message au gain d'une étoile et d'une décoration offerte, décorations
 --   « Offert » au catalogue (GiftsPending), aide d'amélioration sur l'objet visé, bouton tactile « Améliorer ».
+-- - Intégration UI/UX (docs/ui/HUD.md §3, GAME_FEEL.md §6) : retours d'action (UI/Feedback : prime, étoile, cadeau,
+--   station ouverte, refus), contrastes de la charte (panneaux à 0,1, Givre #C9D6EA, Signal #FF9A93 / #FF6B6B),
+--   ligne « il te manque 21,60 € · ~1 min » sous l'objectif (GuideRules.ObjectivePrice / MinutesToAfford),
+--   « Vise le sol » seulement quand la pose en cours a besoin d'un point visé, touche tactile citée = texte du bouton.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,8 +32,10 @@ local EconomyRules = require(Utilities:WaitForChild("EconomyRules"))
 local GuideRules = require(Utilities:WaitForChild("GuideRules"))
 local Format = require(Utilities:WaitForChild("Format"))
 local InputActions = require(Config:WaitForChild("InputActions"))
+local Limits = require(Config:WaitForChild("Limits"))
 local TrackModels = require(Utilities:WaitForChild("TrackModels"))
 
+local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
@@ -37,14 +43,27 @@ local InputController = require(script.Parent:WaitForChild("InputController"))
 local ATTR = ClientContract.PlayerAttributes
 local BLOCKS_POINTER = "MET_BlocksPointer" -- attribut : la souris au-dessus de cet élément ne pose rien
 
+-- Charte docs/ui/STYLE_GUIDE.md §2 : Nuit (panneaux à transparence 0,1), Neige, Givre (texte secondaire),
+-- Signal (#FF9A93 pour le texte, #FF6B6B pour les contours).
 local COLORS = table.freeze({
 	Panel = Color3.fromHex("1B2A4E"),
 	Text = Color3.fromHex("F4F7FB"),
-	Muted = Color3.fromHex("A9B8D0"),
+	Muted = Color3.fromHex("C9D6EA"),
 	Warm = Color3.fromHex("FFB65C"),
 	Success = Color3.fromRGB(90, 210, 120),
-	Error = Color3.fromRGB(240, 90, 90),
+	Error = Color3.fromHex("FF9A93"),
+	ErrorStroke = Color3.fromHex("FF6B6B"),
 	Info = Color3.fromHex("CFE0F5"),
+})
+local PANEL_TRANSPARENCY = 0.1
+
+-- Carte d'objectif (docs/ui/HUD.md §3 point 1). Textes provisoires tenus ici en attendant leur entrée dans
+-- UI/Strings (propriété ui-ux) : « il te manque 21,60 € · ~1 min », « prêt ! ».
+local OBJECTIVE_NEED = table.freeze({
+	Missing = "il te manque ",
+	Ready = "prêt !",
+	MinutesPrefix = "~",
+	MinutesSuffix = " min",
 })
 
 local TOAST_SECONDS = 3.5
@@ -115,7 +134,7 @@ local function panel(name: string, parent: Instance, props: { [string]: any }): 
 	local frame = make("Frame", {
 		Name = name,
 		BackgroundColor3 = COLORS.Panel,
-		BackgroundTransparency = 0.2,
+		BackgroundTransparency = PANEL_TRANSPARENCY,
 		BorderSizePixel = 0,
 	}, parent) :: Frame
 	for key, value in props do
@@ -130,7 +149,7 @@ local function buildWallet(root: Frame)
 	local wallet = panel("Wallet", root, {
 		AnchorPoint = Vector2.new(0, 0),
 		Position = UDim2.fromScale(0, 0),
-		Size = UDim2.fromScale(0.34, 0.21),
+		Size = UDim2.fromScale(0.34, 0.25),
 	})
 	make("UIPadding", {
 		PaddingLeft = UDim.new(0.04, 0),
@@ -138,27 +157,33 @@ local function buildWallet(root: Frame)
 		PaddingTop = UDim.new(0.06, 0),
 		PaddingBottom = UDim.new(0.06, 0),
 	}, wallet)
-	refs.Balance = textLabel("Balance", wallet, { Size = UDim2.fromScale(0.7, 0.38) }, 60)
+	refs.Balance = textLabel("Balance", wallet, { Size = UDim2.fromScale(0.7, 0.32) }, 60)
 	refs.Delta = textLabel("Delta", wallet, {
-		Position = UDim2.fromScale(0.7, 0.06),
-		Size = UDim2.fromScale(0.3, 0.26),
+		Position = UDim2.fromScale(0.7, 0.05),
+		Size = UDim2.fromScale(0.3, 0.22),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextTransparency = 1,
 	}, 32)
 	refs.Objective = textLabel("Objective", wallet, {
-		Position = UDim2.fromScale(0, 0.41),
-		Size = UDim2.fromScale(1, 0.24),
+		Position = UDim2.fromScale(0, 0.34),
+		Size = UDim2.fromScale(1, 0.2),
 		Font = Enum.Font.Gotham,
 	}, 28)
+	refs.ObjectiveNeed = textLabel("ObjectiveNeed", wallet, {
+		Position = UDim2.fromScale(0, 0.55),
+		Size = UDim2.fromScale(1, 0.13),
+		Font = Enum.Font.GothamMedium,
+		TextColor3 = COLORS.Warm,
+	}, 22)
 	refs.StationState = textLabel("StationState", wallet, {
-		Position = UDim2.fromScale(0, 0.67),
-		Size = UDim2.fromScale(1, 0.15),
+		Position = UDim2.fromScale(0, 0.7),
+		Size = UDim2.fromScale(1, 0.13),
 		Font = Enum.Font.Gotham,
 		TextColor3 = COLORS.Muted,
 	}, 22)
 	refs.StationLine = textLabel("StationLine", wallet, {
-		Position = UDim2.fromScale(0, 0.84),
-		Size = UDim2.fromScale(1, 0.16),
+		Position = UDim2.fromScale(0, 0.85),
+		Size = UDim2.fromScale(1, 0.15),
 		Font = Enum.Font.GothamMedium,
 		TextColor3 = COLORS.Warm,
 	}, 22)
@@ -206,7 +231,7 @@ local function buildCatalog(bar: Frame)
 			AutoButtonColor = true,
 			Selectable = false,
 			BackgroundColor3 = COLORS.Panel,
-			BackgroundTransparency = 0.1,
+			BackgroundTransparency = PANEL_TRANSPARENCY,
 			Size = UDim2.fromScale(0.135, 0.95),
 		}, catalog) :: TextButton
 		button:SetAttribute(BLOCKS_POINTER, true)
@@ -269,7 +294,6 @@ local function buildGuide(root: Frame)
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.fromScale(0.5, 1),
 		Size = UDim2.fromScale(0.72, 0.075),
-		BackgroundTransparency = 0.1,
 		Visible = false,
 	})
 	guide:SetAttribute(BLOCKS_POINTER, false) -- simple texte : un clic à travers le guide pose quand même
@@ -374,7 +398,7 @@ local function buildTouchButtons(root: Frame)
 			Text = "",
 			Selectable = false,
 			BackgroundColor3 = COLORS.Panel,
-			BackgroundTransparency = 0.15,
+			BackgroundTransparency = PANEL_TRANSPARENCY,
 			Size = UDim2.fromScale(1, 0.1),
 		}, column) :: TextButton
 		button:SetAttribute(BLOCKS_POINTER, true)
@@ -442,6 +466,40 @@ local function showDelta(delta: number)
 	end)
 end
 
+local function numberAttribute(name: string): number
+	local value = player:GetAttribute(name)
+	return if typeof(value) == "number" and value == value then value else 0
+end
+
+-- Ligne sous l'objectif : ce qui manque pour l'acheter et le temps estimé au revenu actuel (€/min des clients),
+-- ou « prêt ! » quand le solde suffit. Vide si l'objectif ne s'achète pas (réputation, chocolats, skieurs).
+local function refreshObjectiveNeed()
+	local objective = EconomyRules.GetObjective(player:GetAttribute(ATTR.CurrentObjective))
+	local cents = player:GetAttribute(ATTR.Cents)
+	local status = BuildController.GetStatus()
+	local loaded = status.ready and player:GetAttribute(ATTR.DataState) == "Loaded"
+	local price = if objective
+			and loaded
+			and typeof(cents) == "number"
+		then GuideRules.ObjectivePrice(objective, { slopeCount = status.slopeCount, liftCount = status.liftCount })
+		else nil
+	if price == nil or typeof(cents) ~= "number" or price <= 0 then
+		setText("ObjectiveNeed", "")
+		return
+	end
+	local missing = price - cents
+	if missing <= 0 then
+		setText("ObjectiveNeed", OBJECTIVE_NEED.Ready, COLORS.Success)
+		return
+	end
+	local text = OBJECTIVE_NEED.Missing .. Format.Money(missing)
+	local minutes = GuideRules.MinutesToAfford(missing, numberAttribute(ATTR.IncomePerMinute))
+	if minutes then
+		text ..= `  ·  {OBJECTIVE_NEED.MinutesPrefix}{minutes}{OBJECTIVE_NEED.MinutesSuffix}`
+	end
+	setText("ObjectiveNeed", text, COLORS.Warm)
+end
+
 local function refreshWallet()
 	local cents = player:GetAttribute(ATTR.Cents)
 	local loaded = player:GetAttribute(ATTR.DataState) == "Loaded"
@@ -472,6 +530,7 @@ local function refreshWallet()
 	if typeof(completed) == "number" then
 		if lastCompleted ~= nil and completed > lastCompleted then
 			showToast(Strings.Hud.ObjectiveReached, "success")
+			Feedback.Play("ObjectiveReward", { gui = refs.Wallet })
 		end
 		lastCompleted = completed
 	end
@@ -481,11 +540,7 @@ local function refreshWallet()
 		if open then Strings.Hud.StationOpen else Strings.Hud.StationClosed,
 		if open then COLORS.Success else COLORS.Muted
 	)
-end
-
-local function numberAttribute(name: string): number
-	local value = player:GetAttribute(name)
-	return if typeof(value) == "number" then value else 0
+	refreshObjectiveNeed()
 end
 
 -- Jalon 5 : étoiles, réputation, revenu par minute (simulée), skieurs présents ; messages de palier et de cadeau.
@@ -509,13 +564,16 @@ local function refreshStation()
 	)
 	if lastStars ~= nil and stars > lastStars then
 		showToast(Strings.StarReached(stars), "success")
+		Feedback.Play("Star", { gui = refs.StationLine })
 	end
 	lastStars = if loaded then stars else nil
 	local gifts = numberAttribute(ATTR.GiftsPending)
 	if lastGifts ~= nil and gifts > lastGifts then
 		task.delay(TOAST_SECONDS, showToast, Strings.Visitors.GiftReceived, "success")
+		task.delay(TOAST_SECONDS, Feedback.Play, "Gift", { gui = refs.StationLine })
 	end
 	lastGifts = if loaded then gifts else nil
+	refreshObjectiveNeed() -- le revenu par minute change l'estimation
 end
 
 local function buildHints(device: InputController.Device, status: BuildController.Status): string
@@ -566,7 +624,7 @@ local function buildHints(device: InputController.Device, status: BuildControlle
 	local parts = table.clone(first)
 	for _, part in
 		{
-			`{key("SelectPrev")}/{key("SelectNext")} : {Strings.Actions.Select}`,
+			`{InputController.GetPairLabel("SelectPrev", "SelectNext", device)} : {Strings.Actions.Select}`,
 			`{key("Remove")} : {Strings.Actions.RemoveHold}`,
 			`{key("Upgrade")} : {Strings.Visitors.UpgradeAction}`,
 			`{key("Cancel")} : {Strings.Actions.Cancel}`,
@@ -579,9 +637,15 @@ local function buildHints(device: InputController.Device, status: BuildControlle
 	return table.concat(parts, "  ·  ")
 end
 
--- Nom du bouton d'une action pour l'appareil actif (tactile : texte du bouton à l'écran).
+-- Nom du bouton d'une action pour l'appareil actif (tactile : texte RÉELLEMENT affiché sur le bouton, qui change
+-- selon le contexte : « Conseillé », « Valider », « Retirer »… ; HUD.md §3 point 9).
 local function guideKey(name: InputActions.ActionName, device: InputController.Device): string
 	if device == "Touch" then
+		local button = touchButtons[name]
+		local label = if button then button:FindFirstChild("Label") else nil
+		if label and label:IsA("TextLabel") and label.Text ~= "" then
+			return label.Text
+		end
 		return (Strings.Touch :: any)[name] or name
 	end
 	return InputController.GetLabel(name, device)
@@ -648,7 +712,7 @@ local function refreshGuide(status: BuildController.Status, device: InputControl
 	if view.refusal then
 		text = Strings.Guide.RefusedPrefix
 			.. Strings.GuideRefusal(view.refusalCategory or "", view.refusal, keys, GUIDE_NUMBERS)
-		tone = COLORS.Error
+		tone = COLORS.ErrorStroke
 	else
 		text = Strings.GuideStep(view.step, keys, status.advanced)
 		tone = if view.step == "Opened" then COLORS.Success else COLORS.Warm
@@ -684,16 +748,7 @@ local function refreshBuild()
 	if bar then
 		bar.Visible = building
 	end
-	local guideVisible = refreshGuide(status, device)
-	local reticle = refs.Reticle
-	if reticle then
-		reticle.Visible = building and device ~= "KeyboardMouse" and not status.liftSuggested
-	end
-	local exploreHint = refs.ExploreHint
-	if exploreHint then
-		exploreHint.Visible = status.ready and status.mode == "Explore" and device ~= "Touch" and not guideVisible
-	end
-	setText("ExploreHintText", `{InputController.GetLabel("ToggleBuild", device)} : {Strings.Actions.ToggleBuild}`)
+	-- Libellés tactiles d'abord : la ligne du guide cite le texte réellement affiché sur les boutons.
 	local touchColumn = refs.TouchButtons
 	if touchColumn then
 		touchColumn.Visible = status.ready and device == "Touch"
@@ -720,6 +775,17 @@ local function refreshBuild()
 			elseif status.category == "Slope" or status.liftSuggested then Strings.Track.TouchSuggested
 			else Strings.Touch.RotateRight
 	end
+	local guideVisible = refreshGuide(status, device)
+	refreshObjectiveNeed()
+	local reticle = refs.Reticle
+	if reticle then
+		reticle.Visible = building and device ~= "KeyboardMouse" and not status.liftSuggested
+	end
+	local exploreHint = refs.ExploreHint
+	if exploreHint then
+		exploreHint.Visible = status.ready and status.mode == "Explore" and device ~= "Touch" and not guideVisible
+	end
+	setText("ExploreHintText", `{InputController.GetLabel("ToggleBuild", device)} : {Strings.Actions.ToggleBuild}`)
 	if not building then
 		return
 	end
@@ -753,7 +819,7 @@ local function refreshBuild()
 			price.Text = priceText
 			price.TextColor3 = if locked or done then COLORS.Muted elseif affordable then COLORS.Text else COLORS.Error
 		end
-		button.BackgroundTransparency = if locked or done then 0.55 else 0.1
+		button.BackgroundTransparency = if locked or done then 0.55 else PANEL_TRANSPARENCY
 	end
 	-- Ligne d'état : démolition en cours, objet visé, puis aperçu de l'action en cours.
 	local spec = Buildings.Specs[status.kind]
@@ -782,7 +848,13 @@ local function refreshBuild()
 		)
 	elseif status.pending then
 		setText("BuildStatus", Strings.Errors.Busy, COLORS.Info)
-	elseif not status.hasTarget then
+	elseif status.category == "Slope" and status.slopeCount >= Limits.MaxSlopes then
+		-- Rien à poser (HUD.md §3 point 8) : pas de « Vise le sol ».
+		setText("BuildStatus", `{name} · {Strings.Track.SlopeDone}`, COLORS.Muted)
+	elseif status.category == "Lift" and status.liftCount >= Limits.MaxLifts then
+		setText("BuildStatus", `{name} · {Strings.Track.LiftDone}`, COLORS.Muted)
+	elseif not status.hasTarget and not ((status.liftSuggested or status.routeReady) and track) then
+		-- Seulement si la pose en cours a réellement besoin d'un point visé (téléski conseillé et tracé calculé : non).
 		setText("BuildStatus", Strings.Errors.NoTarget, COLORS.Muted)
 	elseif status.category == "Slope" and track then
 		local validateKey = InputController.GetLabel("RotateRight", device)
@@ -884,7 +956,12 @@ function HudController.Start()
 	end)
 
 	BuildController.StateChanged:Connect(refreshBuild)
-	BuildController.Message:Connect(showToast)
+	BuildController.Message:Connect(function(text: string, tone: string)
+		showToast(text, tone)
+		if tone == "error" then
+			Feedback.Play("Refuse", { gui = refs.Toast })
+		end
+	end)
 	InputController.DeviceChanged:Connect(function()
 		refreshBuild()
 	end)
@@ -896,6 +973,7 @@ function HudController.Start()
 		if player:GetAttribute(ATTR.StationOpen) == true and sawClosed then
 			sawClosed = false
 			openedUntil = os.clock() + OPENED_SECONDS
+			Feedback.Play("StationOpen", { gui = refs.StationState })
 			task.delay(OPENED_SECONDS + 0.1, refreshBuild)
 		end
 		refreshWallet()
@@ -911,6 +989,7 @@ function HudController.Start()
 	refreshWallet()
 	refreshStation()
 	refreshBuild()
+	Feedback.Preload()
 end
 
 return HudController

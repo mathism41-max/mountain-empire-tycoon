@@ -6,6 +6,8 @@
 -- Aucun contrôleur n'utilise UserInputService ni ContextActionService pour LIER une action de jeu (D6).
 -- UserInputService n'est lu ici que pour l'APPAREIL préféré (aides du HUD, visée au centre de l'écran) et le
 -- nom des touches dans la disposition du joueur (GetStringForKeyCode).
+-- Aucun glyphe de flèche (← → ↑ ↓ absents de la police du HUD, vu en jeu) : noms de UI/Strings.KeyNames
+-- (docs/ui/HUD.md §3 point 6) ; l'icône de la croix directionnelle vient de GetKeyImage (ligne du guide).
 --
 -- API :
 --   InputController.GetAction(name): InputAction?        -- nil si l'action n'existe pas (ex. Debug hors Studio)
@@ -15,6 +17,7 @@
 --   InputController.GetDevice(): Device                  -- "Gamepad" | "KeyboardMouse" | "Touch"
 --   InputController.DeviceChanged : Signal<(Device)>
 --   InputController.GetLabel(name, device): string       -- touches liées, en texte (aides du HUD)
+--   InputController.GetPairLabel(a, b, device): string   -- deux actions sœurs (« Flèches gauche / droite »)
 --   InputController.GetKeyImage(name): string?           -- icône du bouton de manette (guide de prise en main)
 -- À vérifier en Studio (docs/TechnicalArchitecture.md §7) : liaisons souris (MouseLeftButton, MouseWheel),
 -- composition Up/Down pour Direction1D, InputBinding.UIButton, priorité de nos contextes face aux contrôles
@@ -27,6 +30,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local InputActions = require(Shared:WaitForChild("Config"):WaitForChild("InputActions"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
+local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 
 export type Device = "Gamepad" | "KeyboardMouse" | "Touch"
 
@@ -52,10 +56,10 @@ local GAMEPAD_LABELS: { [string]: string } = {
 	ButtonR1 = "R1",
 	ButtonL2 = "L2",
 	ButtonR2 = "R2",
-	DPadLeft = "←",
-	DPadRight = "→",
-	DPadUp = "↑",
-	DPadDown = "↓",
+	DPadLeft = Strings.KeyNames.DPadLeft,
+	DPadRight = Strings.KeyNames.DPadRight,
+	DPadUp = Strings.KeyNames.DPadUp,
+	DPadDown = Strings.KeyNames.DPadDown,
 	Thumbstick1 = "stick gauche",
 	Thumbstick2 = "stick droit",
 }
@@ -65,10 +69,15 @@ local KEY_LABELS: { [string]: string } = {
 	Return = "Entrée",
 	Delete = "Suppr",
 	Backspace = "Retour arrière",
-	Left = "←",
-	Right = "→",
-	Up = "↑",
-	Down = "↓",
+	Left = Strings.KeyNames.Left,
+	Right = Strings.KeyNames.Right,
+	Up = Strings.KeyNames.Up,
+	Down = Strings.KeyNames.Down,
+}
+-- Deux touches sœurs affichées en un seul nom (« Flèches gauche / droite » plutôt que deux noms longs).
+local PAIR_LABELS: { [string]: string } = {
+	["Left|Right"] = Strings.KeyNames.LeftRight,
+	["DPadLeft|DPadRight"] = Strings.KeyNames.DPadLeftRight,
 }
 
 local function resolveKeyCode(name: string?): Enum.KeyCode?
@@ -335,6 +344,36 @@ function InputController.GetLabel(name: InputActions.ActionName, forDevice: Devi
 		end
 	end
 	return if #parts > 0 then table.concat(parts, " / ") else "?"
+end
+
+-- Touche simple d'une action pour un appareil, si elle en a exactement une (sinon nil).
+local function singleKey(name: InputActions.ActionName, wanted: string): string?
+	local found: string? = nil
+	for _, spec in createdBindings[name] or {} do
+		if spec.device == wanted then
+			if found ~= nil or spec.key == nil then
+				return nil
+			end
+			found = spec.key
+		end
+	end
+	return found
+end
+
+-- Deux actions sœurs (SelectPrev / SelectNext) : un seul nom si leurs touches forment une paire connue
+-- (« Flèches gauche / droite », « Croix dir. gauche / droite »), sinon « A/B ».
+function InputController.GetPairLabel(
+	first: InputActions.ActionName,
+	second: InputActions.ActionName,
+	forDevice: Device
+): string
+	local wanted = if forDevice == "Gamepad" then "Gamepad" else "KeyboardMouse"
+	local a, b = singleKey(first, wanted), singleKey(second, wanted)
+	local pair = if a and b then PAIR_LABELS[`{a}|{b}`] else nil
+	if pair then
+		return pair
+	end
+	return `{InputController.GetLabel(first, forDevice)}/{InputController.GetLabel(second, forDevice)}`
 end
 
 return InputController

@@ -151,7 +151,7 @@ Organisation : la définition des actions est **déclarative** dans `src/shared/
 | `Build` | `CameraZoom` (Direction1D) | molette (à vérifier) | `ButtonL2` / `ButtonR2` | pincer (à prototyper) |
 | `Build` | `Remove` (Bool) | Suppr | `ButtonX` | bouton |
 | `Build` | `Upgrade` (Bool, jalon 5) | U | `DPadUp` (croix haut : Triangle reste « quitter ») | bouton « Améliorer » |
-| `Build` | `ToggleAdvanced` (Bool, §8 sexies) : mode simple ↔ mode avancé (piste point par point, téléski gare par gare) | M | `DPadDown` (croix bas) | bouton « Avancé » |
+| `Build` | `ToggleAdvanced` (Bool, §8 sexies) : mode simple ↔ mode avancé (piste point par point, téléski gare par gare) | V (même position AZERTY / QWERTY, ex-M) | `DPadDown` (croix bas) | bouton « Avancé » |
 | `Debug` (Studio seulement) | `DebugShowEconomy` (Bool) : affiche le solde et l'objectif **vus par le client** (attributs), n'envoie rien | F7 | — | — |
 
 Les touches sont provisoires (Q sert à la fois de rotation et de déplacement en AZERTY : à trancher avec la skill d'interface en phase 2). Le mode construction à la manette est le point délicat : il est prototypé dès la phase 2.
@@ -320,7 +320,7 @@ Ce que voit le joueur (manette PS5 ; clavier entre parenthèses) — ligne du gu
 4. « Valide la piste (Croix ou R1) · changer l'arrivée : L1 ». Envoi `SlopePlace`. Acceptée : passage automatique au **Téléski**, vue d'ensemble.
 5. « Pose le téléski conseillé (Croix) » : `LiftRules.Suggest` (gare du bas près de l'arrivée, gare du haut près du départ, ≤ 28 m, couloir rétréci de 2 studs, premier couple accepté par `Evaluate(final)`), aperçu vert du câble ; Croix ou R1 envoie `LiftPlace`.
 6. « Station ouverte ! Les skieurs arrivent » (10 s), puis la ligne disparaît.
-Refus : la même ligne affiche « Impossible : … » en rouge (contour rouge + mot, jamais la couleur seule) à partir des codes existants : « Ce point remonte : vise plus bas », « Hors du couloir bleu : vise dans le couloir », « Trop court : 150 m minimum, pose l'arrivée plus bas », « Trop long : 400 m maximum », « Gares trop loin de la piste : 30 m maximum », « Pas assez d'argent… » (bornes lues dans `Config/Economy`). **Mode avancé** (croix bas / M, bouton « Avancé ») : ancien comportement (points un par un et R1 pour valider ; gares une par une), étapes « Pose 2 ou 3 points en descendant, puis l'arrivée en bas », « Pose la gare du bas près de l'arrivée », « Pose la gare du haut près du départ ».
+Refus : la même ligne affiche « Impossible : … » en rouge (contour rouge + mot, jamais la couleur seule) à partir des codes existants : « Ce point remonte : vise plus bas », « Hors du couloir bleu : vise dans le couloir », « Trop court : 150 m minimum, pose l'arrivée plus bas », « Trop long : 400 m maximum », « Gares trop loin de la piste : 30 m maximum », « Pas assez d'argent… » (bornes lues dans `Config/Economy`). **Mode avancé** (croix bas / V, bouton « Avancé ») : ancien comportement (points un par un et R1 pour valider ; gares une par une), étapes « Pose 2 ou 3 points en descendant, puis l'arrivée en bas », « Pose la gare du bas près de l'arrivée », « Pose la gare du haut près du départ ».
 
 Décompte des pressions depuis l'apparition : Triangle (1), R1 piste conseillée (2), Croix téléski conseillé (3) ; ou Triangle, Croix départ, Croix arrivée, Croix valider, Croix téléski (5). Caméra de construction : `ZOOM_MAX` 320 → 480 ; vitesse de déplacement plafonnée à celle d'une distance de 200 (visée précise en vue d'ensemble).
 
@@ -333,7 +333,7 @@ Vérification de la logique : miroir Python de `AutoRoute` et `Suggest` sur le r
 4. Correction automatique : viser à droite hors du couloir bleu → « ajusté au couloir », marqueur dans le couloir ; poser départ et arrivée très proches → tracé prolongé à ≥ 150 m ; poser le départ en bas et l'arrivée en haut → remis dans le bon sens ; poser les deux sur le fond plat → tracé qui remonte le versant. Aucun cas ne reste bloqué (hors fonds insuffisants).
 5. Refus en clair : `D:Invoke("Debit", 12000)` (solde 60,00 €) puis Triangle, R1 → tracé conseillé affiché sans envoi, message « Pas assez d'argent. » et ligne « Impossible : Pas assez d'argent pour cette piste ». Mode avancé (croix bas) : poser un point plus haut que le précédent → « Impossible : Ce point remonte : vise plus bas » ; trois points courts → « Impossible : Trop court : 150 m minimum, pose l'arrivée plus bas ».
 6. Mode avancé du téléski : croix bas en mode Téléski → « Pose la gare du bas près de l'arrivée de la piste (Croix) », puis « …gare du haut… ». Croix bas à nouveau → téléski conseillé.
-7. Clavier-souris : mêmes étapes avec B, clic, E, M ; la ligne affiche « (B) », « (Clic gauche / Entrée) », « (E) ». Pas de réticule à la souris. Un clic à travers la ligne du guide pose quand même.
+7. Clavier-souris : mêmes étapes avec B, clic, E, V ; la ligne affiche « (B) », « (Clic gauche / Entrée) », « (E) ». Pas de réticule à la souris. Un clic à travers la ligne du guide pose quand même.
 8. Station déjà ouverte au chargement : aucune ligne de guide (au plus « Station ouverte ! » 10 s si la reconstruction l'a vue fermée).
 9. Démolir la piste (Carré maintenu) : la ligne revient, la piste conseillée est **reliée au téléski existant** (R1 → acceptée, station rouverte).
 

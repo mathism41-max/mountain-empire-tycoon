@@ -35,6 +35,7 @@ local VisitorRules = require(Utilities:WaitForChild("VisitorRules"))
 local VisitorTypes = require(Types:WaitForChild("Visitor"))
 local World = require(Config:WaitForChild("World"))
 
+local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 
@@ -496,6 +497,10 @@ local function onSnapshot(payload: unknown)
 	spawnCoin(geo, geo.liftBottom, decoded.passes * Economy.Prices.LiftPass)
 	spawnCoin(geo, geo.rentalFront, decoded.rentals * Economy.Prices.Rental)
 	spawnCoin(geo, geo.cafeFront, decoded.cocoas * decoded.cocoaPrice)
+	-- Sensation de jeu (docs/ui/GAME_FEEL.md §6) : petite pièce sonore, sans vibration (anti-répétition 0,25 s).
+	if decoded.passes + decoded.rentals + decoded.cocoas > 0 then
+		Feedback.Play("VisitorIncome")
+	end
 end
 
 local function update(dt: number)

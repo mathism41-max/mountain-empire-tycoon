@@ -1,5 +1,5 @@
 --!strict
--- Strings : textes affichés par le HUD et le mode construction (table unique, future localisation). Propriétaire : lead-luau-developer.
+-- Strings : textes affichés par le HUD et le mode construction (table unique, future localisation). Propriétaire : ui-ux.
 -- Textes courts : une ligne lisible à la télévision. Les montants sont mis en forme par Utilities/Format.Money.
 
 local Strings = {}
