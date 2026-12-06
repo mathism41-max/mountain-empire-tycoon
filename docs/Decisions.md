@@ -127,3 +127,7 @@ Exigence du propriétaire, sans changer l'ordre du plan : le jeu doit être **sa
 - Petits sons courts et agréables, originaux ou de la bibliothèque gratuite de Roblox (aucun fournisseur payant, import par le propriétaire).
 - Le moins possible de bugs de collision et de gravité : visiteurs sans physique (déjà le cas), objets ancrés, tests de collision de l'avatar à chaque porte par le QA.
 - Pris en charge par l'UI/UX dès la phase 2 ; ajouté au GDD comme critère d'acceptation.
+
+## DEC-021 — Direction artistique du kit validée ; suite de la phase 2 : écran Paramètres (2026-12-06)
+Le propriétaire valide la direction artistique du kit visuel de la phase 3 (planches `assets/references/kit-2026-12-06/kit_P1-P3.png`, Art Bible v0.2) : « oui elle me plait tu peux avancer ». Les 15 idées de l'Art Bible §26 restent à choisir par lui (pas de choix fait à sa place). Les modèles n'entrent dans le jeu qu'en phase 3, importés par lui (D7). L'écart d'échelle (0,28 m par stud dans les modèles) sera tranché à l'import.
+Suite décidée par le Studio Director (organisation, réversible) : finir la phase 2 avec l'écran **Paramètres** (D10, `docs/ui/SETTINGS_SPEC.md`) : d'abord le Lead Luau (champ `settings` du schéma de sauvegarde + Remote `SettingsSave` validée par le serveur), puis l'UI/UX (écran). En parallèle, le QA prépare le test du critère 19 et la checklist de la porte G2 (5 testeurs extérieurs, 10 minutes sans aide).
