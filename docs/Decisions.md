@@ -134,3 +134,10 @@ Suite décidée par le Studio Director (organisation, réversible) : finir la ph
 
 ## DEC-022 — Les 15 idées visuelles de l'Art sont toutes retenues (2026-12-06)
 Après lecture de l'Art Bible §26, le propriétaire garde l'ensemble : « garde toutes les idée c'est parfais ». Les 15 idées entrent dans le kit de la phase 3 (production par l'Art, import par le propriétaire selon D7), dans les budgets de triangles et de performance de l'Art Bible §23 ; leur ordre de production sera fixé par l'Art et le Studio Director au début de la phase 3.
+
+## DEC-023 — Phase 3 lancée avant la porte G2 (exception, 2026-12-06)
+Le propriétaire ne peut pas jouer maintenant mais demande de « passer à l'étape suivante quand même ». C'est une **exception** à la règle de l'audit (« aucune phase ne démarre avant que la porte précédente soit cochée » ; G2 = 5 testeurs extérieurs, 10 min sans aide), signalée au propriétaire.
+- Restent ouverts : test PS5 (croix bas, vibrations), import des sons gratuits, porte G2 (`tests/manual/PORTE_G2_TESTEURS.md`, seuils à valider par le propriétaire).
+- La porte G2 doit être passée **avant la fin de la phase 3** ; si elle échoue, on corrige la boucle de jeu avant d'ajouter du contenu (priorité de l'audit conservée).
+- Phase 3 (« prototype joli ») : vraie montagne et horizon (terrain fixe conçu à la main, D2), échelle du monde à trancher (Art Bible §25 : modèles à 0,28 m par stud, jeu à 1 m = 1 stud), pistes modélisées, intégration du kit (57 objets + 15 idées, DEC-021/022) importé par le propriétaire (D7) d'après une liste d'import fournie par l'Art.
+- Toute modification de la place dans Studio (nouveau terrain) est soumise à l'accord du propriétaire avant exécution (règle de sécurité).
