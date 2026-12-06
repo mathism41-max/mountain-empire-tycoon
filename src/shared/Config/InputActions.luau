@@ -3,6 +3,7 @@
 -- Lu par Client/Controllers/InputController, qui crée les instances au démarrage. docs/TechnicalArchitecture.md §7.
 -- Jalon 3 : contextes Explore et Build (manette d'abord, puis clavier-souris ; tactile = boutons du HUD liés
 -- par InputController.BindUIButton). Touches provisoires jusqu'à la skill d'interface (phase 2).
+-- Jalon 5 : action Upgrade (Build) sur la croix haut / U.
 --
 -- Les touches sont données par NOM d'Enum.KeyCode (chaînes) et résolues à l'exécution sous pcall : un nom
 -- absent de la version de Roblox (ex. "MouseLeftButton", "MouseWheel", à vérifier en Studio) désactive cette
@@ -21,6 +22,7 @@ export type ActionName =
 	| "SelectPrev"
 	| "SelectNext"
 	| "Remove"
+	| "Upgrade"
 	| "CameraPan"
 	| "CameraZoom"
 	| "DebugShowEconomy"
@@ -153,6 +155,15 @@ local InputActions: InputActionsConfig = deepFreeze({
 						{ device = "Gamepad", key = "ButtonX" }, -- Carré (maintenu)
 						{ device = "KeyboardMouse", key = "Delete" },
 						{ device = "KeyboardMouse", key = "Backspace" },
+					},
+				},
+				{
+					-- Jalon 5 : améliorer l'objet survolé (location, café, téléski) au niveau suivant.
+					name = "Upgrade",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "DPadUp" }, -- Triangle reste « quitter la construction »
+						{ device = "KeyboardMouse", key = "U" },
 					},
 				},
 				{

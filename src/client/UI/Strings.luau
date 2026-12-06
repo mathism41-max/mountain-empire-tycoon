@@ -22,6 +22,8 @@ Strings.Errors = table.freeze({
 	NotDownhill = "Ça ne descend pas.",
 	NotLinked = "Pas relié au téléski.",
 	TooFar = "Trop loin de ton personnage : rapproche-toi.",
+	Maintenance = "Station en maintenance : rien n'est perdu, réessaie plus tard.",
+	NoUpgradeTarget = "Vise ta location, ton café ou ton téléski pour l'améliorer.",
 })
 
 -- Refus propres à la piste (prioritaires sur Errors quand on trace la piste).
@@ -111,7 +113,32 @@ Strings.Touch = table.freeze({
 	SelectPrev = "◀",
 	SelectNext = "▶",
 	Remove = "Démolir",
+	Upgrade = "Améliorer",
 	Cancel = "Quitter",
+})
+
+-- Jalon 5 : refus propres à l'amélioration (BuildUpgrade).
+Strings.UpgradeErrors = table.freeze({
+	Cap = "Déjà au niveau maximum.",
+	Invalid = "Cet élément ne s'améliore pas.",
+})
+
+-- Jalon 5 : bulles des visiteurs (VisitorTypes.Bubbles), GDD §5.
+Strings.Bubbles = table.freeze({
+	[1] = "Pas de skis à louer !",
+	[2] = "J'ai froid, un chocolat ?",
+	[3] = "Trop d'attente…",
+	[4] = "Super piste !",
+})
+
+-- Jalon 5 : panneau de la station (étoiles, réputation, revenu, skieurs).
+Strings.Visitors = table.freeze({
+	StarOn = "★",
+	StarOff = "☆",
+	Gift = "Offert",
+	GiftReceived = "Palier atteint : une décoration offerte !",
+	UpgradeAction = "améliorer",
+	MaxLevel = "niveau max",
 })
 
 Strings.TapAgainToRemove = "Touche encore « Démolir » pour confirmer."
@@ -126,6 +153,32 @@ end
 
 function Strings.FundsNeeded(cost: string): string
 	return `Pas assez d'argent : il faut {cost}.`
+end
+
+function Strings.Upgraded(name: string, level: number, cost: string): string
+	return `{name} amélioré au niveau {level} : -{cost}`
+end
+
+function Strings.GiftPlaced(name: string): string
+	return `{name} posé : offert !`
+end
+
+function Strings.StarReached(stars: number): string
+	return `Ta station gagne sa {stars}{if stars == 1 then "re" else "e"} étoile !`
+end
+
+-- « ★★☆ · Réputation 52 · 32,00 €/min · 12 skieurs »
+function Strings.StationLine(stars: string, reputation: number, income: string, skiers: number): string
+	local plural = if skiers > 1 then "s" else ""
+	return `{stars} · Réputation {math.floor(reputation + 0.5)} · {income}/min · {skiers} skieur{plural}`
+end
+
+-- Aide de survol : « Location niv. 1 · améliorer : 120,00 € » ou « Café niv. 2 (max) ».
+function Strings.UpgradeHint(name: string, level: number, cost: string?): string
+	if cost then
+		return `{name} niv. {level} · améliorer : {cost}`
+	end
+	return `{name} niv. {level} (max)`
 end
 
 function Strings.Removing(name: string): string

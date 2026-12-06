@@ -12,7 +12,10 @@
 --     bâtiment : Croix poser, L1 / R1 pivoter ;
 --     piste    : Croix poser un point (du haut vers le bas), L1 retirer le dernier point, R1 valider le tracé ;
 --     téléski  : Croix gare du bas puis gare du haut (pose), L1 reprendre la gare du bas ;
---     partout  : Carré maintenu démolir l'objet visé (bâtiment, piste, téléski), Rond quitter.
+--     partout  : Carré maintenu démolir l'objet visé (bâtiment, piste, téléski), Rond quitter ;
+--                croix haut (U au clavier) améliorer l'objet visé (location, café, téléski ; jalon 5 :
+--                intention BuildUpgrade(id), prix et niveau décidés par le serveur).
+-- - Jalon 5 : décoration offerte en attente (attribut GiftsPending > 0) -> aperçu gratuit (fonds non vérifiés).
 -- - Visée : manette et tactile -> centre de l'écran ; clavier-souris -> position de la souris (lue, non liée).
 -- - Caméra de construction (manette, clavier-souris) : vue plongeante à 55°, déplacement CameraPan, zoom
 --   CameraZoom, bornée au gabarit de la vallée ; personnage immobilisé. Tactile (minimal) : caméra normale.
@@ -92,6 +95,9 @@ export type Status = {
 	hoverId: number?, -- objet visé (démolition)
 	hoverKind: string?, -- BuildingKind, "Slope" ou "Lift"
 	hoverRefund: number?, -- remboursement attendu (centimes), indicatif
+	hoverLevel: number?, -- niveau de l'objet visé (jalon 5)
+	hoverUpgradeCost: number?, -- prix de l'amélioration de l'objet visé, nil si impossible (indicatif)
+	gift: boolean, -- la pose de la décoration sélectionnée serait offerte
 	removeProgress: number, -- 0..1 pendant le maintien de Remove
 	pending: boolean, -- une intention attend sa réponse
 }
@@ -242,37 +248,61 @@ end
 
 -- ===== Objet visé (démolition) =====
 
--- Genre, identifiant et remboursement indicatif d'un objet posé (bâtiment, piste, téléski).
-local function describePlaced(model: Model): (string?, number?, number?)
+-- Genre, identifiant, remboursement indicatif et niveau d'un objet posé (bâtiment, piste, téléski).
+local function describePlaced(model: Model): (string?, number?, number?, number?)
 	local paid = tonumber(model:GetAttribute(BATTR.Paid)) or 0
 	local buildingId = model:GetAttribute(BATTR.BuildingId)
 	if typeof(buildingId) == "number" then
 		local buildingKind = model:GetAttribute(BATTR.Kind)
+		local level = tonumber(model:GetAttribute(BATTR.Level)) or 1
 		local refund = ConstructionRules.RefundFor({
 			kind = if typeof(buildingKind) == "string" then buildingKind else "",
-			level = 1,
+			level = level,
 			paid = paid,
 			gifted = model:GetAttribute(BATTR.Gifted) == true,
 		})
-		return if typeof(buildingKind) == "string" then buildingKind else nil, buildingId, refund
+		return if typeof(buildingKind) == "string" then buildingKind else nil, buildingId, refund, level
 	end
 	local slopeId = model:GetAttribute(SATTR.SlopeId)
 	if typeof(slopeId) == "number" then
-		return "Slope", slopeId, EconomyRules.RefundFor("Slope", 1, paid, false)
+		return "Slope", slopeId, EconomyRules.RefundFor("Slope", 1, paid, false), 1
 	end
 	local liftId = model:GetAttribute(LATTR.LiftId)
 	if typeof(liftId) == "number" then
-		return "Lift", liftId, EconomyRules.RefundFor("TBar", 1, paid, false)
+		local level = tonumber(model:GetAttribute(LATTR.Level)) or 1
+		return "Lift", liftId, EconomyRules.RefundFor("TBar", level, paid, false), level
 	end
-	return nil, nil, nil
+	return nil, nil, nil, nil
+end
+
+-- Prix indicatif de l'amélioration d'un objet posé (nil : piste, décoration, objet offert, niveau maximal).
+local function upgradeCostOf(model: Model, placedKind: string?, level: number?): number?
+	if placedKind == nil or level == nil or model:GetAttribute(BATTR.Gifted) == true then
+		return nil
+	end
+	return EconomyRules.UpgradeCost(if placedKind == "Lift" then "TBar" else placedKind, level)
+end
+
+local function giftsPending(): number
+	local value = player:GetAttribute(ATTR.GiftsPending)
+	return if typeof(value) == "number" then value else 0
+end
+
+-- La pose de cette entrée serait-elle offerte (décoration et cadeau en attente) ?
+local function isGift(entry: string): boolean
+	local spec = Buildings.Specs[entry]
+	return spec ~= nil and spec.category == "Decor" and giftsPending() > 0
 end
 
 -- ===== Statut publié au HUD =====
 
 function BuildController.GetStatus(): Status
-	local hoverKind: string?, hoverId: number?, hoverRefund: number? = nil, nil, nil
-	if hoverModel then
-		hoverKind, hoverId, hoverRefund = describePlaced(hoverModel)
+	local hoverKind: string?, hoverId: number?, hoverRefund: number?, hoverLevel: number? = nil, nil, nil, nil
+	local hoverUpgradeCost: number? = nil
+	local hovered = hoverModel
+	if hovered then
+		hoverKind, hoverId, hoverRefund, hoverLevel = describePlaced(hovered)
+		hoverUpgradeCost = upgradeCostOf(hovered, hoverKind, hoverLevel)
 	end
 	return {
 		ready = valley ~= nil,
@@ -290,6 +320,9 @@ function BuildController.GetStatus(): Status
 		hoverId = hoverId,
 		hoverKind = hoverKind,
 		hoverRefund = hoverRefund,
+		hoverLevel = hoverLevel,
+		hoverUpgradeCost = hoverUpgradeCost,
+		gift = isGift(kind()),
 		removeProgress = removeProgress,
 		pending = os.clock() < pendingUntil,
 	}
@@ -308,6 +341,8 @@ local function publishIfChanged()
 		tostring(status.reason),
 		tostring(status.cost),
 		tostring(status.hoverId),
+		tostring(status.hoverLevel),
+		tostring(status.gift),
 		string.format("%.2f", status.removeProgress),
 		tostring(status.pending),
 		tostring(status.slopeCount),
@@ -753,15 +788,16 @@ local function updateBuildingTarget(current: ValleyView, p: Vector2, groundY: nu
 		valid, reason, actionCost = false, "Invalid", nil
 		return
 	end
+	local gift = isGift(kind())
 	local ok, refusal, price = ConstructionRules.CheckPlacement({
 		zones = current.zones.Building,
 		buildings = placedCache,
 		stationOpen = player:GetAttribute(ATTR.StationOpen) == true,
-		balance = cents(),
+		balance = if gift then nil else cents(),
 		checkReach = true,
 		reachFrom = characterLocal(current),
 	}, kind(), p.X, p.Y, rot)
-	valid, reason, actionCost = ok, refusal, price
+	valid, reason, actionCost = ok, refusal, if gift then 0 else price
 	model:PivotTo(BuildGeometry.ObjectCFrame(current.originCFrame, p, rot, groundY))
 	model.Parent = Workspace
 	local highlight = ghostHighlight
@@ -945,6 +981,41 @@ local function sendRemove(model: Model)
 	else
 		Net.FireServer(Network.Names.BuildRemove, id)
 	end
+end
+
+-- Jalon 5 : intention d'amélioration de l'objet visé (le serveur vérifie propriétaire, niveau, prix, fonds).
+local function sendUpgrade()
+	if mode ~= "Build" then
+		return
+	end
+	local model = hoverModel
+	if model == nil then
+		message(Strings.Errors.NoUpgradeTarget, "error")
+		return
+	end
+	local placedKind, id, _, level = describePlaced(model)
+	if id == nil or placedKind == "Slope" then
+		message(Strings.Errors.NoUpgradeTarget, "error")
+		return
+	end
+	if os.clock() < pendingUntil then
+		message(Strings.Errors.Busy, "info")
+		return
+	end
+	local cost = upgradeCostOf(model, placedKind, level)
+	if cost == nil then
+		local spec = Buildings.Specs[placedKind or ""]
+		local isDecor = spec ~= nil and spec.category == "Decor"
+		message(if isDecor then Strings.UpgradeErrors.Invalid else Strings.UpgradeErrors.Cap, "error")
+		return
+	end
+	local balance = cents()
+	if balance ~= nil and balance < cost then
+		message(Strings.FundsNeeded(Format.Money(cost)), "error")
+		return
+	end
+	pendingUntil = os.clock() + PENDING_TIMEOUT
+	Net.FireServer(Network.Names.BuildUpgrade, id)
 end
 
 local function hoveredId(model: Model): number?
@@ -1159,6 +1230,7 @@ local RESULT_KINDS: { [string]: boolean } = {
 	SlopeRemove = true,
 	LiftPlace = true,
 	LiftRemove = true,
+	BuildUpgrade = true,
 }
 
 local function onActionResult(payload: unknown)
@@ -1183,10 +1255,16 @@ local function onActionResult(payload: unknown)
 	elseif result.ok and action == "LiftPlace" then
 		liftBottom = nil
 		message(Strings.LiftPlaced(result.lengthMeters or 0, Format.Money(result.cost or 0)), "success")
+	elseif result.ok and action == "BuildPlace" and result.gifted then
+		message(Strings.GiftPlaced(name), "success")
 	elseif result.ok and action == "BuildPlace" then
 		message(Strings.Placed(name, Format.Money(result.cost or 0)), "success")
+	elseif result.ok and action == "BuildUpgrade" then
+		message(Strings.Upgraded(name, result.level or 2, Format.Money(result.cost or 0)), "success")
 	elseif result.ok then
 		message(Strings.Removed(name, Format.Money(result.refund or 0)), "success")
+	elseif action == "BuildUpgrade" and (Strings.UpgradeErrors :: any)[result.error or ""] then
+		message((Strings.UpgradeErrors :: any)[result.error or ""], "error")
 	else
 		message(errorText(result.error, result.cost, resultKind), "error")
 	end
@@ -1262,6 +1340,7 @@ local function connectActions()
 	onPressed("SelectNext", function()
 		selectIndex(kindIndex % #ENTRIES + 1)
 	end)
+	onPressed("Upgrade", sendUpgrade)
 	onPressed("Remove", function()
 		if mode ~= "Build" then
 			return

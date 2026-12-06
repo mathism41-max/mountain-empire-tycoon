@@ -8,10 +8,10 @@
 -- - Distances en MÈTRES (conversion en studs : Config/World.MetersToStuds, jalon 4), durées en secondes.
 -- - D11 / DEC-012 : aucun revenu continu sans clients (pas d'aide de la commune), primes ponctuelles seulement,
 --   aucun bonus ni multiplicateur vendu en Robux. DEC-011 / DEC-013 : gains hors ligne à 0 jusqu'à l'alpha.
--- - Les blocs Slope, Lift, Rental, Cafe, Decor, Prices, Visitors, Satisfaction, Reputation sont reportés du GDD
---   pour les jalons suivants. Lus au jalon 4 : StartingBalance, Objectives, OfflineIncome, Guards, prix des
---   bâtiments, Demolish/GiftedRefundPercent, Slope (prix, longueurs, points, liaison, couleurs) et Lift (prix,
---   longueurs, pylônes).
+-- - Tous les blocs sont lus depuis le jalon 5 : Visitors, Satisfaction, Reputation, Prices et les temps de
+--   service par Utilities/VisitorRules (simulation des visiteurs) ; Level2Cost par EconomyRules.UpgradeCost.
+-- - Valeurs absentes du GDD ajoutées au jalon 5, marquées PROVISOIRE (à valider par game-economy) :
+--   Visitors.HappyBubbleSatisfaction, Reputation.GiftsPerStar.
 -- Cohérence vérifiée au chargement (assert) et par tests/unit/Economy.spec.
 
 local ConfigChecks = require(script.Parent.Parent.Utilities.ConfigChecks)
@@ -82,6 +82,9 @@ export type VisitorsConfig = {
 	WalkInSeconds: number,
 	WalkOutSeconds: number,
 	SkiSpeed: number, -- m/s
+	-- Jalon 5 (PROVISOIRE, à valider par game-economy) : satisfaction prévue à partir de laquelle un skieur
+	-- affiche la bulle « Super piste ! » pendant sa dernière descente (cosmétique, aucun effet sur l'argent).
+	HappyBubbleSatisfaction: number,
 }
 
 export type SatisfactionConfig = {
@@ -105,6 +108,9 @@ export type ReputationConfig = {
 	Max: number,
 	Smoothing: number,
 	Stars: { number }, -- paliers croissants (1, 2, 3 étoiles)
+	-- Jalon 5 (PROVISOIRE, à valider par game-economy) : décorations offertes à chaque palier atteint (la
+	-- prochaine décoration posée, au choix du joueur, est gratuite et marquée « offerte » : remboursement 0 €).
+	GiftsPerStar: number,
 }
 
 export type OfflineIncomeConfig = {
@@ -211,6 +217,7 @@ local Economy: EconomyConfig = deepFreeze({
 		WalkInSeconds = 20,
 		WalkOutSeconds = 15,
 		SkiSpeed = 8,
+		HappyBubbleSatisfaction = 70, -- PROVISOIRE (jalon 5), à valider par game-economy
 	},
 
 	Satisfaction = {
@@ -234,6 +241,7 @@ local Economy: EconomyConfig = deepFreeze({
 		Max = 100,
 		Smoothing = 0.05,
 		Stars = { 50, 65, 80 },
+		GiftsPerStar = 1, -- PROVISOIRE (jalon 5), à valider par game-economy : 1 décoration au choix par palier
 	},
 
 	-- GDD §5 : une seule ligne affichée (le premier objectif non réussi), validation dans n'importe quel ordre,
@@ -352,6 +360,34 @@ do
 	assert(
 		slope.CostPerMeter >= 0 and math.floor(slope.CostPerMeter) == slope.CostPerMeter,
 		"[Config.Economy] CostPerMeter"
+	)
+	-- Jalon 5 : visiteurs, prix clients, améliorations, réputation (utilisés par VisitorRules).
+	local visitors, reputation, prices = Economy.Visitors, Economy.Reputation, Economy.Prices
+	assert(
+		isPositiveInteger(visitors.MaxSimulated) and isPositiveInteger(visitors.MaxVisible),
+		"[Config.Economy] Visitors.MaxSimulated / MaxVisible"
+	)
+	assert(visitors.MaxSimulated <= 255, "[Config.Economy] Visitors.MaxSimulated > 255 (instantané sur 1 octet)")
+	assert(visitors.NoGearShare >= 0 and visitors.NoGearShare <= 1, "[Config.Economy] Visitors.NoGearShare")
+	assert(isPositiveInteger(visitors.Descents), "[Config.Economy] Visitors.Descents")
+	assert(visitors.SkiSpeed > 0 and lift.SpeedMps > 0, "[Config.Economy] vitesses")
+	for _, price in { prices.LiftPass, prices.Rental, prices.Cafe, prices.CafeLevel2 } do
+		assert(isPositiveInteger(price), "[Config.Economy] Prices : centimes entiers > 0")
+	end
+	for _, cost in { lift.Level2Cost, Economy.Rental.Level2Cost, Economy.Cafe.Level2Cost } do
+		assert(isPositiveInteger(cost), "[Config.Economy] Level2Cost : centimes entiers > 0")
+	end
+	assert(
+		reputation.Min <= reputation.Start and reputation.Start <= reputation.Max,
+		"[Config.Economy] Reputation.Start hors bornes"
+	)
+	assert(reputation.Smoothing > 0 and reputation.Smoothing <= 1, "[Config.Economy] Reputation.Smoothing")
+	for index, threshold in reputation.Stars do
+		assert(index == 1 or threshold > reputation.Stars[index - 1], "[Config.Economy] Reputation.Stars croissant")
+	end
+	assert(
+		reputation.GiftsPerStar >= 0 and math.floor(reputation.GiftsPerStar) == reputation.GiftsPerStar,
+		"[Config.Economy] Reputation.GiftsPerStar"
 	)
 end
 

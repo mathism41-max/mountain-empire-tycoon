@@ -32,8 +32,10 @@
 --   PlayerDataService.GetAnomalies(): { [string]: number } -- "stationDropped" | "encodedSize" | "sanitized"
 -- Propriété des champs de profile.Data (mutation SYNCHRONE, sans yield entre lecture et écriture, par le seul
 -- service propriétaire, suivie de MarkDirty) : cents, startingBalanceGranted, stats.totalEarned/totalSpent ->
--- EconomyService ; objectivesCompleted -> ObjectiveService ; station -> services de construction (à venir) ;
--- stats.skiersWelcomed/chocolatesServed -> VisitorService (à venir) ; le reste -> PlayerDataService.
+-- EconomyService ; objectivesCompleted -> ObjectiveService ; station -> ConstructionService, SlopeService,
+-- LiftService (chacun sa liste) ; giftsPending -> ConstructionService ; reputation, stars,
+-- stats.skiersWelcomed/chocolatesServed -> VisitorService (jalon 5 : MarkDirty seulement au gain d'une étoile ;
+-- sinon autosauvegarde 120 s) ; le reste -> PlayerDataService.
 
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")

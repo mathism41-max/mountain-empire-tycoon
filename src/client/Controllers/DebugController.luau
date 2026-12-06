@@ -31,7 +31,12 @@ local function describeEconomy(player: Player): string
 		then `{objective.id} « {objective.text} » (+{Format.Money(objective.reward)})`
 		elseif current == "" then "tous réussis"
 		else "(absent)"
-	return `solde {balance} ; objectif affiché : {objectiveText} ; réussis : {tostring(done)}`
+	local reputation = tostring(player:GetAttribute(ATTR.Reputation))
+	local stars = tostring(player:GetAttribute(ATTR.Stars))
+	local income = Format.Money(tonumber(player:GetAttribute(ATTR.IncomePerMinute)) or 0)
+	local visitors = tostring(player:GetAttribute(ATTR.VisitorCount))
+	return `solde {balance} ; objectif affiché : {objectiveText} ; réussis : {tostring(done)} ; `
+		.. `réputation {reputation}, étoiles {stars}, revenu {income}/min, visiteurs {visitors}`
 end
 
 function DebugController.Start()
@@ -51,10 +56,8 @@ function DebugController.Start()
 		)
 	end)
 
-	-- Journal de réplication : chaque changement du solde ou de l'objectif vu par le client.
-	player:GetAttributeChangedSignal(ATTR.Cents):Connect(function()
-		print(`[Debug] Client : {describeEconomy(player)}`)
-	end)
+	-- Journal de réplication : chaque changement d'objectif vu par le client. Jalon 5 : plus de ligne à chaque
+	-- changement du solde (les recettes des visiteurs arrivent chaque seconde) ; F7 pour le solde.
 	player:GetAttributeChangedSignal(ATTR.CurrentObjective):Connect(function()
 		print(`[Debug] Client : {describeEconomy(player)}`)
 	end)

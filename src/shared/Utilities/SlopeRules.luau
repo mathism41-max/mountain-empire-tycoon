@@ -127,6 +127,15 @@ function SlopeRules.ParsePoints(flat: unknown): { Vector2 }?
 	return points
 end
 
+-- Longueur À PLAT du tracé (somme des tronçons, mètres), sans échantillonnage ni terrain.
+function SlopeRules.FlatLengthMeters(points: { Vector2 }): number
+	local total = 0
+	for index = 2, #points do
+		total += (points[index] - points[index - 1]).Magnitude
+	end
+	return World.StudsToMeters(total)
+end
+
 -- Tous les échantillons du tracé sont-ils dans les zones "Slope" ?
 function SlopeRules.InZone(zones: { Zone }, points: { Vector2 }): boolean
 	local samples = BuildGeometry.SamplePath(points, World.TrackSampleStep)
@@ -204,6 +213,11 @@ function SlopeRules.Evaluate(
 	end
 	if final and context.slopeCount >= Limits.MaxSlopes then
 		return false, "Cap", nil, nil
+	end
+	-- Remarque QA jalon 4 (performance) : la longueur 3D est toujours >= la longueur à plat ; un tracé trop long
+	-- à plat est refusé avant l'échantillonnage et les rayons (zigzag hostile aux coins de ±4096).
+	if SlopeRules.FlatLengthMeters(points) > SLOPE.MaxLength then
+		return false, "TooLong", nil, nil
 	end
 	if not SlopeRules.InZone(context.zones, points) then
 		return false, "OutOfZone", nil, nil

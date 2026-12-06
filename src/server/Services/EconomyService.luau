@@ -3,11 +3,13 @@
 --
 -- Garanties (D11 / DEC-012, GDD v1.1 §5, docs/TechnicalArchitecture.md §3) :
 -- - Seul service qui modifie profile.Data.cents, startingBalanceGranted, stats.totalEarned, stats.totalSpent.
---   Mutation SYNCHRONE (aucun yield entre la vérification et l'écriture), puis attribut Cents, signal, MarkDirty.
+--   Mutation SYNCHRONE (aucun yield entre la vérification et l'écriture), puis attribut Cents, signal, MarkDirty
+--   (sauf recettes "Customer", jalon 5 : autosauvegarde 120 s, voir publish).
 -- - Montants en CENTIMES ENTIERS > 0 (EconomyRules). Le solde n'est jamais négatif (débit refusé si
 --   insuffisant, sans débit partiel) et jamais au-dessus de Limits.MaxCents.
 -- - Aucune Remote : aucun client ne peut créditer, débiter ni lire autre chose que l'attribut Cents.
--- - AUCUN revenu continu (D11) : aucune boucle de revenu ici ; gains hors ligne = 0 (DEC-013, Config
+-- - AUCUN revenu continu (D11) : aucune boucle de revenu ici (les recettes "Customer" viennent des visiteurs
+--   simulés par VisitorService, station ouverte, joueur présent) ; gains hors ligne = 0 (DEC-013, Config
 --   Economy.OfflineIncome.Rate == 0, vérifié au chargement de la Config).
 -- - Solde de départ (Config StartingBalance) versé UNE fois par sauvegarde, au premier chargement
 --   (startingBalanceGranted), y compris pour un profil migré depuis v1.
@@ -95,7 +97,12 @@ end
 local function publish(player: Player, newBalance: number, delta: number, reason: MoneyReason)
 	player:SetAttribute(ATTR.Cents, newBalance)
 	EconomyService.BalanceChanged:Fire(player, newBalance, delta, reason)
-	PlayerDataService.MarkDirty(player)
+	-- Jalon 5 : les recettes "Customer" arrivent chaque seconde (VisitorService) ; elles ne demandent pas de
+	-- sauvegarde anticipée (sinon une écriture toutes les 10 s par joueur). Elles partent avec l'autosauvegarde
+	-- (120 s), la prochaine action du joueur ou le départ : au pire 2 minutes de recettes perdues sur un crash.
+	if reason ~= "Customer" then
+		PlayerDataService.MarkDirty(player)
+	end
 end
 
 -- ===== API publique =====

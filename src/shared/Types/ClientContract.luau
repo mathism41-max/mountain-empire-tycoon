@@ -13,6 +13,13 @@ local PlayerAttributes = table.freeze({
 	ObjectivesCompleted = "ObjectivesCompleted", -- number : objectifs de la Config réussis (ObjectiveService)
 	ValleyIndex = "ValleyIndex", -- number : 1..6, vallée du joueur, 0 si aucune (ValleyService)
 	StationOpen = "StationOpen", -- boolean : station ouverte (StationService ; ouverture forcée Studio comprise)
+	-- Jalon 5 (VisitorService, au plus 1 fois par seconde, seulement si la valeur change) :
+	Reputation = "Reputation", -- number : réputation 0..100, arrondie au dixième
+	Stars = "Stars", -- number : paliers de réputation atteints 0..3 (ne redescend jamais)
+	IncomePerMinute = "IncomePerMinute", -- number : CENTIMES encaissés auprès des clients sur les 60 dernières s simulées
+	VisitorCount = "VisitorCount", -- number : visiteurs simulés dans la vallée du joueur
+	-- Jalon 5 (ConstructionService) :
+	GiftsPending = "GiftsPending", -- number : décorations offertes en attente (la prochaine décoration est gratuite)
 })
 
 -- Attributs du Model de vallée Workspace.MET_Map.Valleys.Valley_<i> (ValleyService ; OriginCFrame, BoundsMin et
@@ -44,6 +51,7 @@ local BuildingAttributes = table.freeze({
 	OwnerUserId = "OwnerUserId", -- number
 	Gifted = "Gifted", -- boolean : objet offert (démolition remboursée 0 €)
 	Paid = "Paid", -- number : centimes payés (remboursement affiché)
+	Level = "Level", -- number : niveau 1..Limits.MaxLevel (jalon 5 : amélioration de la location et du café)
 })
 
 -- Attributs du Model de la piste posée (Station/Slope_<id>, SlopeService, jalon 4). Lecture seule côté client :
@@ -58,6 +66,9 @@ local SlopeAttributes = table.freeze({
 	LengthMeters = "LengthMeters", -- number : longueur calculée par le serveur (m)
 	Difficulty = "Difficulty", -- string : "Green" | "Blue" | "Red" | "Black"
 	Paid = "Paid", -- number : centimes payés (remboursement affiché)
+	-- Jalon 5 : points de contrôle du tracé (repère local), « x1,z1;x2,z2;… » au dixième de stud, du départ (haut)
+	-- à l'arrivée (bas). Lu par VisitorController (descente des figurants). Au plus Economy.Slope.MaxPoints points.
+	Points = "Points",
 })
 
 -- Attributs du Model du téléski posé (Station/Lift_<id>, LiftService, jalon 4).
@@ -70,13 +81,21 @@ local LiftAttributes = table.freeze({
 	TopZ = "TopZ",
 	LengthMeters = "LengthMeters", -- number
 	Paid = "Paid", -- number : centimes payés
+	Level = "Level", -- number : niveau 1..Limits.MaxLevel (jalon 5 : niv. 2 = une perche toutes les 5 s)
 })
 
 export type DataState = "Loading" | "Loaded"
 export type ValleyState = "Free" | "Reserved" | "Occupied"
 
 -- Intention à laquelle répond un ActionResult (une valeur par Remote ToServer).
-export type ActionKind = "BuildPlace" | "BuildRemove" | "SlopePlace" | "SlopeRemove" | "LiftPlace" | "LiftRemove"
+export type ActionKind =
+	"BuildPlace"
+	| "BuildRemove"
+	| "SlopePlace"
+	| "SlopeRemove"
+	| "LiftPlace"
+	| "LiftRemove"
+	| "BuildUpgrade"
 
 -- Charge unique du Remote "ActionResult" (ToClient, RemoteEvent). Une réponse par intention admise.
 export type ActionResult = {
@@ -89,6 +108,8 @@ export type ActionResult = {
 	kind: string?, -- BuildingKind concerné (BuildPlace / BuildRemove) ; "Slope" ou "Lift" (jalon 4)
 	lengthMeters: number?, -- longueur calculée par le serveur (SlopePlace / LiftPlace acceptés), m
 	difficulty: string?, -- couleur de la piste posée ("Green" | "Blue" | "Red" | "Black"), SlopePlace
+	level: number?, -- niveau atteint (BuildUpgrade accepté)
+	gifted: boolean?, -- décoration offerte posée gratuitement (BuildPlace, jalon 5)
 }
 
 return table.freeze({

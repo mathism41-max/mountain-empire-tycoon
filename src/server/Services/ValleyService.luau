@@ -13,6 +13,10 @@
 --   vallée (et y réapparaît après une mort).
 -- - Zones : Parts taguées World.ZoneTag sous Zones, attribut ZoneKind ; indexées une fois à l'Init en zones
 --   orientées du plan local (BuildGeometry), test « point dans la zone » sans rayon.
+-- - Correctif QA E3-03 c (jalon 5) : chaque zone est contrôlée (BuildGeometry.ZoneProblem : taille minimale et
+--   maximale, coins dans le gabarit BoundsMin / BoundsMax de la vallée, World.DefaultBounds* à défaut) ; une
+--   zone fautive est ignorée avec un avertissement. Une vallée sans au moins une zone valide de CHAQUE genre
+--   (Building, Slope, Lift) est refusée : la revalidation des stations n'a jamais lieu sur une carte cassée.
 -- - Hauteur : ToWorld lance un rayon vertical sur Workspace.Terrain seulement (jamais une hauteur client).
 -- - Aucune Remote. Rien de sauvegardé.
 --
@@ -35,6 +39,7 @@
 --   ValleyService.GetCharacterLocal(player): Vector2?          -- personnage (HumanoidRootPart) dans le plan local de
 --                                                              -- SA vallée ; nil sans vallée ni personnage (E3-06)
 --   ValleyService.GetValleyCount(): number
+--   ValleyService.FindValleyAt(world: Vector3): number?       -- vallée dont le gabarit contient ce point (jalon 5)
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -63,6 +68,8 @@ type Valley = {
 	station: Folder,
 	dressing: Instance?,
 	zones: { [string]: { Zone } },
+	boundsMin: Vector2,
+	boundsMax: Vector2,
 	state: ValleyState,
 	owner: Player?,
 }
@@ -113,10 +120,13 @@ local function indexZones(valley: Valley, zonesContainer: Instance)
 			warn(`[Valley] Zone {descendant:GetFullName()} déclarée pour la vallée {declared}, ignorée`)
 			continue
 		end
-		table.insert(
-			valley.zones[kind],
-			table.freeze(BuildGeometry.ZoneFromPart(valley.originCFrame, descendant.CFrame, descendant.Size))
-		)
+		local zone = BuildGeometry.ZoneFromPart(valley.originCFrame, descendant.CFrame, descendant.Size)
+		local problem = BuildGeometry.ZoneProblem(zone, valley.boundsMin, valley.boundsMax)
+		if problem then
+			warn(`[Valley] Zone {descendant:GetFullName()} ignorée : {problem}`)
+			continue
+		end
+		table.insert(valley.zones[kind], table.freeze(zone))
 	end
 end
 
@@ -142,6 +152,14 @@ local function readValley(index: number, container: Instance): (Valley?, string?
 	if zonesContainer == nil then
 		return nil, `{model.Name}.{World.ZonesName} absent`
 	end
+	local boundsMin, boundsMax = model:GetAttribute(VATTR.BoundsMin), model:GetAttribute(VATTR.BoundsMax)
+	local minPlane, maxPlane = World.DefaultBoundsMin, World.DefaultBoundsMax
+	if typeof(boundsMin) == "Vector3" and typeof(boundsMax) == "Vector3" then
+		minPlane = Vector2.new(math.min(boundsMin.X, boundsMax.X), math.min(boundsMin.Z, boundsMax.Z))
+		maxPlane = Vector2.new(math.max(boundsMin.X, boundsMax.X), math.max(boundsMin.Z, boundsMax.Z))
+	else
+		warn(`[Valley] {model.Name} sans attributs BoundsMin / BoundsMax : gabarit par défaut`)
+	end
 	local valley: Valley = {
 		index = index,
 		model = model,
@@ -150,12 +168,16 @@ local function readValley(index: number, container: Instance): (Valley?, string?
 		station = station,
 		dressing = model:FindFirstChild(World.DressingName),
 		zones = { Building = {}, Slope = {}, Lift = {} },
+		boundsMin = minPlane,
+		boundsMax = maxPlane,
 		state = "Free",
 		owner = nil,
 	}
 	indexZones(valley, zonesContainer)
-	if #valley.zones.Building == 0 then
-		return nil, `{model.Name} : aucune zone "Building"`
+	for kind in ZONE_KINDS do
+		if #valley.zones[kind] == 0 then
+			return nil, `{model.Name} : aucune zone "{kind}" valide`
+		end
 	end
 	return valley, nil
 end
@@ -379,6 +401,23 @@ function ValleyService.GetCharacterLocal(player: Player): Vector2?
 		return nil
 	end
 	return BuildGeometry.ToLocal(valley.originCFrame, root.Position)
+end
+
+-- Jalon 5 : vallée dont le gabarit (plan local, sans hauteur) contient ce point du monde ; nil sinon. Sert à
+-- n'envoyer l'état des visiteurs qu'au joueur qui se trouve dans la vallée concernée.
+function ValleyService.FindValleyAt(world: Vector3): number?
+	for index, valley in valleys do
+		local p = BuildGeometry.ToLocal(valley.originCFrame, world)
+		if
+			p.X >= valley.boundsMin.X
+			and p.X <= valley.boundsMax.X
+			and p.Y >= valley.boundsMin.Y
+			and p.Y <= valley.boundsMax.Y
+		then
+			return index
+		end
+	end
+	return nil
 end
 
 function ValleyService.GetValleyCount(): number

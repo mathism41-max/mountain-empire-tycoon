@@ -8,18 +8,25 @@
 --   seul téléski, OutOfZone : couloir "Lift" et terrain, NotDownhill : la ligne doit monter (gares inversées
 --   remises dans l'ordre), TooShort / TooLong, NotLinked si une piste existe, TooFar : portée E3-06, Funds),
 --   puis StationLedger.InsertThenPay (enregistré AVANT le débit "Lift", E3-02), modèle, MarkDirty,
---   StationService.Refresh (ouverture et objectif OpenStation).
+--   StationService.SetValidObjects (ouverture et objectif OpenStation).
 -- - Démolition : remboursement de 100 % du prix payé (borné au catalogue du niveau, E3-04) ;
 --   StationLedger.RemoveThenRefund (retiré AVANT le crédit, E3-01). La station se referme si elle était ouverte.
 -- - Reconstruction (ValleyOccupied) : prix payé borné, revalidation (LiftRules.Evaluate sans liaison, sans
 --   inversion) ; téléski invalide retiré et remboursé, sauf quarantaine (E3-03) où rien n'est retiré ni écrit.
 -- - Seul service qui modifie profile.Data.station.lifts (nextId partagé, StationLedger).
 -- - Perches : fixes au prototype (animation côté client sur l'horloge serveur : plus tard, §3).
+-- - Jalon 5 : amélioration niv. 2 (Upgrade, appelé par ConstructionService pour la Remote BuildUpgrade) : prix
+--   Economy.Lift.Level2Cost, StationLedger.UpgradeThenPay (niveau et prix payé cumulé AVANT le débit "Upgrade"),
+--   remboursement borné par EconomyRules.MaxPaid du niveau ; objectif UpgradeLift (aussi à la reconstruction si
+--   le téléski sauvegardé est déjà niv. 2). Corrections QA E4-01 / E4-02 / E3-03 b : téléskis VALIDES publiés à
+--   StationService.SetValidObjects (fin de reconstruction, pose, démolition) au lieu de Refresh ; pendant une
+--   quarantaine, Place, Remove et Upgrade sont refusés ("Maintenance").
 --
 -- API publique (serveur seulement) :
 --   LiftService.LiftsChanged : Signal<(Player)>
 --   LiftService.Place(player, bx, bz, tx, tz): (boolean, ActionError?, LiftRecord?, number? cost, LiftMetrics?)
 --   LiftService.Remove(player, id): (boolean, ActionError?, number? refund, LiftRecord?)
+--   LiftService.Upgrade(player, id): (boolean, ActionError?, number? cost, LiftRecord?)  -- "Invalid" si id inconnu
 --   LiftService.Describe(player): { LiftSummary }?
 --   LiftService.GetAnomalies(): { [string]: number } -- "rebuildRemoved", "rebuildQuarantine", "paidClamped", "modelMissing"
 -- Remotes : LiftPlace, LiftRemove (Net : débit, Guard) -> ActionResult.
@@ -31,6 +38,7 @@ local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
 local ConstructionRules = require(Shared.Utilities.ConstructionRules)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
+local BuildingModels = require(Shared.Utilities.BuildingModels)
 local Format = require(Shared.Utilities.Format)
 local Guard = require(Shared.Utilities.Guard)
 local LiftRules = require(Shared.Utilities.LiftRules)
@@ -43,6 +51,7 @@ local StationLedger = require(Shared.Utilities.StationLedger)
 local TrackModels = require(Shared.Utilities.TrackModels)
 
 local EconomyService = require(script.Parent.EconomyService)
+local ObjectiveService = require(script.Parent.ObjectiveService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local StationService = require(script.Parent.StationService)
 local ValleyService = require(script.Parent.ValleyService)
@@ -63,7 +72,13 @@ export type LiftSummary = {
 	hasModel: boolean,
 }
 
-type BuiltState = { valley: number, models: { [number]: Model }, metrics: { [number]: LiftMetrics } }
+-- quarantine : raison de la quarantaine de reconstruction (E3-03), nil sinon.
+type BuiltState = {
+	valley: number,
+	models: { [number]: Model },
+	metrics: { [number]: LiftMetrics },
+	quarantine: string?,
+}
 
 local LATTR = ClientContract.LiftAttributes
 
@@ -92,6 +107,28 @@ local function ownValley(player: Player): (number?, BuiltState?)
 		return nil, nil
 	end
 	return index, state
+end
+
+-- E4-01 / E4-02 : téléskis valides (mesurés : reconstruits ou posés en jeu) publiés à StationService.
+local function publishValid(player: Player, state: BuiltState)
+	local ids: { [number]: boolean } = {}
+	for id in state.metrics do
+		ids[id] = true
+	end
+	StationService.SetValidObjects(player, "Lift", ids)
+end
+
+-- Panneau « NIV. 2 » au-dessus de la gare aval (jalon 5).
+local function applyLevel(model: Model, index: number, record: LiftRecord, metrics: LiftMetrics)
+	model:SetAttribute(LATTR.Level, record.level)
+	model:SetAttribute(LATTR.Paid, record.paid)
+	local origin = ValleyService.GetOriginCFrame(index)
+	local at: Vector3? = nil
+	if origin then
+		local flat = origin:PointToWorldSpace(Vector3.new(record.bottom.X, 0, record.bottom.Y))
+		at = Vector3.new(flat.X, metrics.bottomHeight + 14, flat.Z)
+	end
+	BuildingModels.AddLevelBadge(model, record.level, at)
 end
 
 local function spawnModel(player: Player, index: number, record: LiftRecord, metrics: LiftMetrics): Model?
@@ -124,7 +161,7 @@ local function spawnModel(player: Player, index: number, record: LiftRecord, met
 	model:SetAttribute(LATTR.TopX, record.top.X)
 	model:SetAttribute(LATTR.TopZ, record.top.Y)
 	model:SetAttribute(LATTR.LengthMeters, math.round(metrics.lengthMeters * 10) / 10)
-	model:SetAttribute(LATTR.Paid, record.paid)
+	applyLevel(model, index, record, metrics)
 	model.Parent = folder
 	return model
 end
@@ -161,6 +198,9 @@ function LiftService.Place(
 	if index == nil or state == nil then
 		return false, "NotOwner", nil, nil, nil
 	end
+	if state.quarantine ~= nil then
+		return false, "Maintenance", nil, nil, nil
+	end
 	local data = profile.Data
 	local station = data.station
 	local ok, refusal, metrics, cost = LiftRules.Check({
@@ -194,7 +234,7 @@ function LiftService.Place(
 	end
 	PlayerDataService.MarkDirty(player)
 	LiftService.LiftsChanged:Fire(player)
-	StationService.Refresh(player)
+	publishValid(player, state)
 	return true, nil, record, price, measured
 end
 
@@ -206,6 +246,9 @@ function LiftService.Remove(player: Player, id: unknown): (boolean, ActionError?
 	local index, state = ownValley(player)
 	if index == nil or state == nil then
 		return false, "NotOwner", nil, nil
+	end
+	if state.quarantine ~= nil then
+		return false, "Maintenance", nil, nil
 	end
 	if not Guard.Integer(id, 1, Limits.MaxId) then
 		return false, "Invalid", nil, nil
@@ -237,8 +280,64 @@ function LiftService.Remove(player: Player, id: unknown): (boolean, ActionError?
 	end
 	PlayerDataService.MarkDirty(player)
 	LiftService.LiftsChanged:Fire(player)
-	StationService.Refresh(player)
+	publishValid(player, state)
 	return true, nil, refund, record
+end
+
+-- Jalon 5 : amélioration du téléski au niveau suivant (niv. 2 : une perche toutes les 5 s). Synchrone. Refus :
+-- NotLoaded, NotOwner, Maintenance, Invalid (identifiant inconnu dans SA station, ou téléski en quarantaine sans
+-- métriques), Cap (niveau maximal), Funds. 3e valeur : prix débité (ou refusé).
+function LiftService.Upgrade(player: Player, id: unknown): (boolean, ActionError?, number?, LiftRecord?)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false, "NotLoaded", nil, nil
+	end
+	local index, state = ownValley(player)
+	if index == nil or state == nil then
+		return false, "NotOwner", nil, nil
+	end
+	if state.quarantine ~= nil then
+		return false, "Maintenance", nil, nil
+	end
+	if not Guard.Integer(id, 1, Limits.MaxId) then
+		return false, "Invalid", nil, nil
+	end
+	local record: LiftRecord? = nil
+	for _, candidate in profile.Data.station.lifts do
+		if candidate.id == id then
+			record = candidate
+			break
+		end
+	end
+	if record == nil or state.metrics[record.id] == nil then
+		return false, "Invalid", nil, record
+	end
+	local cost = EconomyRules.UpgradeCost(record.kind, record.level)
+	if cost == nil then
+		return false, "Cap", nil, record
+	end
+	local price: number = cost
+	if profile.Data.cents < price then
+		return false, "Funds", price, record
+	end
+	-- Niveau et prix payé posés AVANT le débit, rétablis si le débit est refusé (StationLedger).
+	local upgraded = StationLedger.UpgradeThenPay(record, price, function(): boolean
+		return EconomyService.TryDebit(player, price, "Upgrade")
+	end)
+	if not upgraded then
+		return false, "Funds", price, record
+	end
+	local model = state.models[record.id]
+	local metrics = state.metrics[record.id]
+	if model and metrics then
+		applyLevel(model, index, record, metrics)
+	end
+	PlayerDataService.MarkDirty(player)
+	LiftService.LiftsChanged:Fire(player)
+	if record.level >= 2 then
+		ObjectiveService.Complete(player, "UpgradeLift")
+	end
+	return true, nil, price, record
 end
 
 function LiftService.Describe(player: Player): { LiftSummary }?
@@ -326,6 +425,7 @@ local function rebuild(player: Player, index: number)
 		attachModel(player, index, state, record, keptMetrics[position])
 	end
 	if quarantine then
+		state.quarantine = why or "quarantine"
 		countAnomaly("rebuildQuarantine")
 		warn(
 			`[Lift] QUARANTAINE ({why}) pour {player.UserId} dans la vallée {index} : téléski(s) gardé(s) tel(s) `
@@ -348,7 +448,15 @@ local function rebuild(player: Player, index: number)
 	if dirty then
 		PlayerDataService.MarkDirty(player)
 	end
-	StationService.Refresh(player)
+	-- Objectif UpgradeLift si un téléski valide est déjà niv. 2 (aucune seconde prime).
+	for _, record in keptRecords do
+		if record.level >= 2 and not ObjectiveService.IsCompleted(player, "UpgradeLift") then
+			ObjectiveService.Complete(player, "UpgradeLift")
+		end
+	end
+	-- E4-01 : barrière de reconstruction (correctif de l'ancien Refresh, qui lisait des pistes pas encore
+	-- revalidées quand LiftService passait avant SlopeService).
+	publishValid(player, state)
 	LiftService.LiftsChanged:Fire(player)
 end
 

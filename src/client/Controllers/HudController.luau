@@ -10,6 +10,9 @@
 -- - Aucune validation d'autorité ici. Pas de chat dans le HUD.
 -- - Manette : aucune navigation de sélection d'interface au prototype (les boutons ne sont pas
 --   sélectionnables) ; le catalogue se parcourt avec ← / → (SelectPrev / SelectNext).
+-- - Jalon 5 : ligne de station « ★★☆ · Réputation 52 · 32,00 €/min · 12 skieurs » (attributs Stars, Reputation,
+--   IncomePerMinute, VisitorCount), message au gain d'une étoile et d'une décoration offerte, décorations
+--   « Offert » au catalogue (GiftsPending), aide d'amélioration sur l'objet visé, bouton tactile « Améliorer ».
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -58,6 +61,8 @@ local toastToken = 0
 local deltaToken = 0
 local lastCents: number? = nil
 local lastCompleted: number? = nil
+local lastStars: number? = nil
+local lastGifts: number? = nil
 
 -- ===== Fabrication =====
 
@@ -113,7 +118,7 @@ local function buildWallet(root: Frame)
 	local wallet = panel("Wallet", root, {
 		AnchorPoint = Vector2.new(0, 0),
 		Position = UDim2.fromScale(0, 0),
-		Size = UDim2.fromScale(0.34, 0.17),
+		Size = UDim2.fromScale(0.34, 0.21),
 	})
 	make("UIPadding", {
 		PaddingLeft = UDim.new(0.04, 0),
@@ -121,23 +126,29 @@ local function buildWallet(root: Frame)
 		PaddingTop = UDim.new(0.06, 0),
 		PaddingBottom = UDim.new(0.06, 0),
 	}, wallet)
-	refs.Balance = textLabel("Balance", wallet, { Size = UDim2.fromScale(0.7, 0.46) }, 60)
+	refs.Balance = textLabel("Balance", wallet, { Size = UDim2.fromScale(0.7, 0.38) }, 60)
 	refs.Delta = textLabel("Delta", wallet, {
-		Position = UDim2.fromScale(0.7, 0.08),
-		Size = UDim2.fromScale(0.3, 0.32),
+		Position = UDim2.fromScale(0.7, 0.06),
+		Size = UDim2.fromScale(0.3, 0.26),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextTransparency = 1,
 	}, 32)
 	refs.Objective = textLabel("Objective", wallet, {
-		Position = UDim2.fromScale(0, 0.5),
-		Size = UDim2.fromScale(1, 0.3),
+		Position = UDim2.fromScale(0, 0.41),
+		Size = UDim2.fromScale(1, 0.24),
 		Font = Enum.Font.Gotham,
 	}, 28)
 	refs.StationState = textLabel("StationState", wallet, {
-		Position = UDim2.fromScale(0, 0.82),
-		Size = UDim2.fromScale(1, 0.18),
+		Position = UDim2.fromScale(0, 0.67),
+		Size = UDim2.fromScale(1, 0.15),
 		Font = Enum.Font.Gotham,
 		TextColor3 = COLORS.Muted,
+	}, 22)
+	refs.StationLine = textLabel("StationLine", wallet, {
+		Position = UDim2.fromScale(0, 0.84),
+		Size = UDim2.fromScale(1, 0.16),
+		Font = Enum.Font.GothamMedium,
+		TextColor3 = COLORS.Warm,
 	}, 22)
 end
 
@@ -271,8 +282,17 @@ local function buildTouchButtons(root: Frame)
 		Padding = UDim.new(0.015, 0),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, column)
-	local names: { InputActions.ActionName } =
-		{ "ToggleBuild", "Confirm", "RotateLeft", "RotateRight", "SelectPrev", "SelectNext", "Remove", "Cancel" }
+	local names: { InputActions.ActionName } = {
+		"ToggleBuild",
+		"Confirm",
+		"RotateLeft",
+		"RotateRight",
+		"SelectPrev",
+		"SelectNext",
+		"Remove",
+		"Upgrade",
+		"Cancel",
+	}
 	for order, name in names do
 		local button = make("TextButton", {
 			Name = name,
@@ -281,7 +301,7 @@ local function buildTouchButtons(root: Frame)
 			Selectable = false,
 			BackgroundColor3 = COLORS.Panel,
 			BackgroundTransparency = 0.15,
-			Size = UDim2.fromScale(1, 0.115),
+			Size = UDim2.fromScale(1, 0.1),
 		}, column) :: TextButton
 		button:SetAttribute(BLOCKS_POINTER, true)
 		corner(button, 0.2)
@@ -389,6 +409,41 @@ local function refreshWallet()
 	)
 end
 
+local function numberAttribute(name: string): number
+	local value = player:GetAttribute(name)
+	return if typeof(value) == "number" then value else 0
+end
+
+-- Jalon 5 : étoiles, réputation, revenu par minute (simulée), skieurs présents ; messages de palier et de cadeau.
+local function refreshStation()
+	local stars = numberAttribute(ATTR.Stars)
+	local starText = ""
+	for index = 1, #Economy.Reputation.Stars do
+		starText ..= if index <= stars then Strings.Visitors.StarOn else Strings.Visitors.StarOff
+	end
+	local loaded = player:GetAttribute(ATTR.DataState) == "Loaded"
+	setText(
+		"StationLine",
+		if loaded
+			then Strings.StationLine(
+				starText,
+				numberAttribute(ATTR.Reputation),
+				Format.Money(numberAttribute(ATTR.IncomePerMinute)),
+				numberAttribute(ATTR.VisitorCount)
+			)
+			else ""
+	)
+	if lastStars ~= nil and stars > lastStars then
+		showToast(Strings.StarReached(stars), "success")
+	end
+	lastStars = if loaded then stars else nil
+	local gifts = numberAttribute(ATTR.GiftsPending)
+	if lastGifts ~= nil and gifts > lastGifts then
+		task.delay(TOAST_SECONDS, showToast, Strings.Visitors.GiftReceived, "success")
+	end
+	lastGifts = if loaded then gifts else nil
+end
+
 local function buildHints(device: InputController.Device, category: string): string
 	if device == "Touch" then
 		return "Vise avec le centre de l'écran"
@@ -419,6 +474,7 @@ local function buildHints(device: InputController.Device, category: string): str
 		{
 			`{key("SelectPrev")}/{key("SelectNext")} : {Strings.Actions.Select}`,
 			`{key("Remove")} : {Strings.Actions.RemoveHold}`,
+			`{key("Upgrade")} : {Strings.Visitors.UpgradeAction}`,
 			`{key("Cancel")} : {Strings.Actions.Cancel}`,
 			`{key("CameraPan")} : {Strings.Actions.Pan}`,
 			`{key("CameraZoom")} : {Strings.Actions.Zoom}`,
@@ -484,6 +540,10 @@ local function refreshBuild()
 		elseif kind == "Lift" then
 			locked, done, cost = false, status.liftCount > 0, Economy.Lift.Cost
 			priceText = if done then Strings.Track.LiftDone else Format.Money(cost)
+		elseif spec.category == "Decor" and numberAttribute(ATTR.GiftsPending) > 0 then
+			-- Décoration offerte en attente (palier de réputation) : gratuite.
+			locked, done, cost = spec.requiresOpen and not open, false, 0
+			priceText = if locked then Strings.Hud.Locked else Strings.Visitors.Gift
 		else
 			locked, done, cost = spec.requiresOpen and not open, false, spec.cost
 			priceText = if locked then Strings.Hud.Locked else Format.Money(cost)
@@ -505,9 +565,20 @@ local function refreshBuild()
 		setText("BuildStatus", `Démolition… {math.floor(status.removeProgress * 100)} %`, COLORS.Warm)
 	elseif status.hoverKind then
 		local refund = Format.Money(status.hoverRefund or 0)
+		local hoverName = BuildController.DisplayName(status.hoverKind)
+		local upgradable = status.hoverKind == "Rental" or status.hoverKind == "Cafe" or status.hoverKind == "Lift"
+		local upgradeText = ""
+		if upgradable and status.hoverLevel then
+			local cost = status.hoverUpgradeCost
+			upgradeText =
+				` · {Strings.UpgradeHint(hoverName, status.hoverLevel, if cost then Format.Money(cost) else nil)}`
+			if cost then
+				upgradeText ..= ` ({InputController.GetLabel("Upgrade", device)})`
+			end
+		end
 		setText(
 			"BuildStatus",
-			`{BuildController.DisplayName(status.hoverKind)} : {removeKey} {Strings.Actions.RemoveHold} (+{refund})`,
+			`{hoverName} : {removeKey} {Strings.Actions.RemoveHold} (+{refund}){upgradeText}`,
 			COLORS.Warm
 		)
 	elseif status.pending then
@@ -551,11 +622,8 @@ local function refreshBuild()
 			)
 		end
 	elseif status.valid then
-		setText(
-			"BuildStatus",
-			`{name} · {if spec then Format.Money(spec.cost) else ""} · {status.rot * 15}°`,
-			COLORS.Success
-		)
+		local priceText = if status.gift then Strings.Visitors.Gift elseif spec then Format.Money(spec.cost) else ""
+		setText("BuildStatus", `{name} · {priceText} · {status.rot * 15}°`, COLORS.Success)
 	else
 		setText("BuildStatus", BuildController.ErrorText(status.reason, status.cost, status.kind), COLORS.Error)
 	end
@@ -617,7 +685,15 @@ function HudController.Start()
 		refreshWallet()
 		refreshBuild()
 	end)
+	for _, attribute in { ATTR.Stars, ATTR.Reputation, ATTR.IncomePerMinute, ATTR.VisitorCount, ATTR.DataState } do
+		player:GetAttributeChangedSignal(attribute):Connect(refreshStation)
+	end
+	player:GetAttributeChangedSignal(ATTR.GiftsPending):Connect(function()
+		refreshStation()
+		refreshBuild()
+	end)
 	refreshWallet()
+	refreshStation()
 	refreshBuild()
 end
 

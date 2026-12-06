@@ -162,4 +162,29 @@ return function(test: TestKit.TestFn)
 		nearV2(BuildGeometry.SnapPoint(Vector2.new(10.26, -3.74)), Vector2.new(10.5, -3.5), "arrondi")
 		nearV2(BuildGeometry.SnapPoint(Vector2.new(-0.2, 0.2)), Vector2.new(0, 0), "vers 0")
 	end)
+
+	-- ===== Correctif QA E3-03 c (jalon 5) : contrôle minimal des zones lues sur la carte =====
+
+	test("E3-03 c : zones du gabarit acceptées ; trop petite, démesurée ou hors gabarit -> problème", function()
+		local boundsMin, boundsMax = Vector2.new(-200, -120), Vector2.new(200, 440)
+		local function zone(cx: number, cz: number, hx: number, hz: number, yaw: number?): BuildGeometry.Zone
+			return { center = Vector2.new(cx, cz), half = Vector2.new(hx, hz), yaw = yaw or 0 }
+		end
+		Equal(BuildGeometry.ZoneProblem(zone(0, -60, 150, 52), boundsMin, boundsMax), nil, "Building du gabarit")
+		Equal(BuildGeometry.ZoneProblem(zone(-65, 216, 85, 216), boundsMin, boundsMax), nil, "Slope du gabarit")
+		Equal(BuildGeometry.ZoneProblem(zone(70, 216, 30, 216), boundsMin, boundsMax), nil, "Lift du gabarit")
+		Equal(BuildGeometry.ZoneProblem(zone(0, 0, 1, 50), boundsMin, boundsMax), "zone trop petite")
+		Equal(BuildGeometry.ZoneProblem(zone(0, 0, 0 / 0, 50), boundsMin, boundsMax), "zone trop petite", "NaN")
+		Equal(BuildGeometry.ZoneProblem(zone(0, 0, 2000, 50), boundsMin, boundsMax), "zone démesurée")
+		Equal(
+			BuildGeometry.ZoneProblem(zone(0, 500, 20, 20), boundsMin, boundsMax),
+			"zone hors du gabarit de la vallée",
+			"zone déplacée hors de la vallée"
+		)
+		Equal(
+			BuildGeometry.ZoneProblem(zone(190, 0, 20, 20, math.rad(45)), boundsMin, boundsMax),
+			"zone hors du gabarit de la vallée",
+			"coin tourné qui dépasse"
+		)
+	end)
 end

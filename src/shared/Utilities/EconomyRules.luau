@@ -110,6 +110,20 @@ function EconomyRules.MaxPaid(kind: unknown, level: unknown): number?
 	return total
 end
 
+-- Jalon 5 : prix de l'amélioration d'un objet de ce genre depuis le niveau `level` vers level + 1 (Config
+-- Level2Cost), nil si le genre ne s'améliore pas (décorations, piste), si le niveau suivant n'existe pas dans la
+-- Config ou dépasse Limits.MaxLevel. Après l'amélioration, paid = MaxPaid(kind, level + 1) au plus (E3-04).
+function EconomyRules.UpgradeCost(kind: unknown, level: unknown): number?
+	local costs = if typeof(kind) == "string" and kind ~= "Slope" then LEVEL_COSTS[kind] else nil
+	if costs == nil or typeof(level) ~= "number" or level ~= level or math.floor(level) ~= level or level < 1 then
+		return nil
+	end
+	if level + 1 > Limits.MaxLevel then
+		return nil
+	end
+	return costs[level + 1]
+end
+
 -- Prix payé borné dans [0, MaxPaid(kind, level)] (entier). Renvoie (valeur bornée, corrigée ?). Genre inconnu :
 -- 0 (aucun remboursement possible pour un objet que la Config ne connaît pas).
 function EconomyRules.ClampPaid(kind: unknown, level: unknown, paid: unknown): (number, boolean)

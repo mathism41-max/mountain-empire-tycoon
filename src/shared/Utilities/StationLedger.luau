@@ -64,4 +64,27 @@ function StationLedger.RemoveThenRefund<T>(
 	return true, nil
 end
 
+-- Amélioration (jalon 5, même règle « état avant argent ») : passe l'objet au niveau suivant et ajoute `cost` à
+-- son prix payé AVANT de payer ; si `pay()` refuse, niveau et prix payé sont rétablis (seulement s'ils n'ont pas
+-- été changés entre-temps). Un appel réentrant pendant le débit voit déjà le niveau suivant (pas de double
+-- amélioration) ; une démolition réentrante rembourse le prix payé amélioration comprise, qui vient d'être
+-- débité. Renvoie (accepté, refus "Funds").
+function StationLedger.UpgradeThenPay(
+	record: { level: number, paid: number },
+	cost: number,
+	pay: () -> boolean
+): (boolean, "Funds"?)
+	local level, paid = record.level, record.paid
+	record.level = level + 1
+	record.paid = paid + cost
+	if not pay() then
+		if record.level == level + 1 and record.paid == paid + cost then
+			record.level = level
+			record.paid = paid
+		end
+		return false, "Funds"
+	end
+	return true, nil
+end
+
 return table.freeze(StationLedger)

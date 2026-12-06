@@ -30,6 +30,8 @@ export type RemoteName =
 	| "SlopeRemove"
 	| "LiftPlace"
 	| "LiftRemove"
+	| "BuildUpgrade"
+	| "VisitorState"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -44,6 +46,11 @@ local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSec
 -- - SlopePlace / SlopeRemove / LiftPlace / LiftRemove (jalon 4) : INTENTIONS seulement (points de contrôle locaux,
 --   2 gares locales ; identifiant). Longueur, hauteurs, pentes, couleur, prix et pylônes sont recalculés par
 --   SlopeService / LiftService. (L'ancien nom prévu « SlopeCommit » est remplacé par SlopePlace.)
+-- Jalon 5 : BuildUpgrade (ToServer) et VisitorState (ToClient, UnreliableRemoteEvent).
+-- - BuildUpgrade : INTENTION seulement (identifiant d'un objet de SA station : location, café ou téléski). Niveau
+--   suivant, prix (Config/Economy Level2Cost) et remboursement sont décidés par le serveur.
+-- - VisitorState : affichage seulement (figurants, bulles, pièces) ; l'argent est crédité côté serveur par
+--   VisitorService -> EconomyService.Credit("Customer") et répliqué par l'attribut Cents.
 local REMOTES: Catalog = {
 	-- Serveur -> client : résultat d'une intention (au plus un par intention). Charge : ClientContract.ActionResult.
 	-- Un FireServer client sur cette Remote est ignoré et compté (Net, rejet "direction").
@@ -98,6 +105,22 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
 		description = "Client -> serveur : démolir son téléski (identifiant)",
 	},
+	-- Client -> serveur : (id: entier 1..Limits.MaxId) d'un objet de SA station (location, café, téléski) à
+	-- améliorer au niveau suivant. Action rare et payante : débit bas. Réponse : ActionResult (cost, level).
+	BuildUpgrade = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : améliorer un de ses objets (identifiant)",
+	},
+	-- Serveur -> client : instantané compact (buffer, Utilities/VisitorCodec) des visiteurs de la vallée où se
+	-- trouve le personnage du joueur, au plus 1 par seconde et par joueur (environ 13 + 6 x visiteurs octets).
+	-- Non fiable : un instantané perdu est remplacé par le suivant (cosmétique). Un FireServer client est ignoré.
+	VisitorState = {
+		kind = "UnreliableRemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> client : visiteurs de la vallée regardée (figurants, bulles, pièces)",
+	},
 }
 
 local NAMES = table.freeze({
@@ -108,6 +131,8 @@ local NAMES = table.freeze({
 	SlopeRemove = "SlopeRemove" :: RemoteName,
 	LiftPlace = "LiftPlace" :: RemoteName,
 	LiftRemove = "LiftRemove" :: RemoteName,
+	BuildUpgrade = "BuildUpgrade" :: RemoteName,
+	VisitorState = "VisitorState" :: RemoteName,
 })
 
 for name in NAMES do

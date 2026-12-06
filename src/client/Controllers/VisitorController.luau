@@ -1,0 +1,584 @@
+--!strict
+-- VisitorController : figurants des visiteurs (au plus 15, sans Humanoid), bulles, pièces « +5,00 € » flottantes, à partir de l'instantané VisitorState. Propriétaire : lead-luau-developer.
+--
+-- Principes (GDD v1.1 §5, docs/TechnicalArchitecture.md §3 et §8 quinquies) :
+-- - AFFICHAGE seulement : le serveur simule (VisitorService) et envoie, une fois par seconde, l'état compact de
+--   la vallée où se trouve le personnage (UnreliableRemoteEvent VisitorState, VisitorCodec). Rien n'est renvoyé.
+-- - Au plus Economy.Visitors.MaxVisible figurants (10 sur appareil tactile), choisis par VisitorRules.SelectVisible :
+--   file du téléski d'abord, puis location et café, puis piste. Figurant = quelques Parts ancrées et soudées,
+--   sans collision, sans requête, sans ombre ; réutilisés (pool), jamais détruits pendant la partie.
+-- - Trajets reconstruits localement depuis les attributs répliqués de la station (gares du téléski, points de la
+--   piste, position et rotation de la location et du café) ; hauteur par rayon vertical sur le Terrain (cache).
+--   Entre deux instantanés, l'avancement d'une étape minutée est extrapolé (durée et TimeScale connus).
+-- - Bulles (Strings.Bubbles) : 4 au plus à la fois. Pièces : forfaits à la gare aval, locations devant la location,
+--   chocolats devant le café (montant cumulé de la seconde).
+-- - Aucun instantané depuis 3 s (fenêtre fermée, autre vallée, station fermée) : figurants masqués.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local Types = Shared:WaitForChild("Types")
+local Utilities = Shared:WaitForChild("Utilities")
+local BuildGeometry = require(Utilities:WaitForChild("BuildGeometry"))
+local Buildings = require(Config:WaitForChild("Buildings"))
+local ClientContract = require(Types:WaitForChild("ClientContract"))
+local Economy = require(Config:WaitForChild("Economy"))
+local Format = require(Utilities:WaitForChild("Format"))
+local Net = require(Shared:WaitForChild("Net"))
+local Network = require(Types:WaitForChild("Network"))
+local VisitorCodec = require(Utilities:WaitForChild("VisitorCodec"))
+local VisitorRules = require(Utilities:WaitForChild("VisitorRules"))
+local VisitorTypes = require(Types:WaitForChild("Visitor"))
+local World = require(Config:WaitForChild("World"))
+
+local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
+local InputController = require(script.Parent:WaitForChild("InputController"))
+
+type Snapshot = VisitorTypes.Snapshot
+type SnapshotVisitor = VisitorTypes.SnapshotVisitor
+
+-- Lieux de la station dans le plan local de la vallée (nil : objet absent ou pas encore reçu).
+type Geometry = {
+	valley: number,
+	origin: CFrame,
+	liftBottom: Vector2?,
+	liftTop: Vector2?,
+	liftAway: Vector2, -- direction de la file (du haut vers le bas, au-delà de la gare aval)
+	slope: { Vector2 }, -- points de la piste (haut -> bas)
+	rentalFront: Vector2?,
+	rentalOut: Vector2, -- direction de la file devant la location
+	cafeFront: Vector2?,
+	cafeOut: Vector2,
+}
+
+type Figure = {
+	root: Part,
+	parts: { BasePart },
+	skis: { BasePart },
+	bubble: BillboardGui,
+	bubbleText: TextLabel,
+	id: number?,
+	position: Vector3?,
+}
+
+type Coin = { part: Part, gui: BillboardGui, label: TextLabel, startedAt: number, base: Vector3, active: boolean }
+
+local S = VisitorTypes.Stages
+local SATTR = ClientContract.SlopeAttributes
+local LATTR = ClientContract.LiftAttributes
+local BATTR = ClientContract.BuildingAttributes
+local VATTR = ClientContract.ValleyAttributes
+
+local FOLDER_NAME = "MET_Visitors"
+local SNAPSHOT_TIMEOUT = 3
+local MAX_BUBBLES = 4
+local COIN_POOL = 8
+local COIN_SECONDS = 1.8
+local SNAP_DISTANCE = 60
+local FOLLOW_RATE = 8
+local QUEUE_SPACING = 2.4
+local GROUND_CACHE_MAX = 4000
+local JACKETS = {
+	Color3.fromHex("C8282E"),
+	Color3.fromHex("2F6FD6"),
+	Color3.fromHex("F2B134"),
+	Color3.fromHex("3E9B5A"),
+	Color3.fromHex("7A4FB5"),
+	Color3.fromHex("E36F2C"),
+}
+
+local VisitorController = {}
+
+local folder: Folder? = nil
+local figures: { Figure } = {}
+local coins: { Coin } = {}
+local snapshot: Snapshot? = nil
+local receivedAt = 0
+local geometry: Geometry? = nil
+local shown: { [number]: boolean } = {}
+local groundCache: { [number]: number } = {}
+local groundCacheSize = 0
+local groundValley = 0
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Include
+
+-- ===== Fabrication (pool) =====
+
+local function newPart(name: string, size: Vector3, color: Color3, parent: Instance, shape: Enum.PartType?): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.Color = color
+	part.Material = Enum.Material.SmoothPlastic
+	part.Anchored = false
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Massless = true
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	if shape then
+		part.Shape = shape
+	end
+	part.Parent = parent
+	return part
+end
+
+local function weldTo(root: Part, part: BasePart, offset: CFrame)
+	part.CFrame = root.CFrame * offset
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = root
+	weld.Part1 = part
+	weld.Parent = part
+end
+
+local function newFigure(parent: Instance, index: number): Figure
+	local model = Instance.new("Model")
+	model.Name = `Visitor{index}`
+	local jacket = JACKETS[(index - 1) % #JACKETS + 1]
+	local root = newPart("Root", Vector3.new(1.4, 2, 0.8), jacket, model)
+	root.Anchored = true
+	root.CFrame = CFrame.new(0, -500, 0)
+	local parts: { BasePart } = { root }
+	local legs = newPart("Legs", Vector3.new(1.2, 1.6, 0.7), Color3.fromHex("2A2F3A"), model)
+	weldTo(root, legs, CFrame.new(0, -1.8, 0))
+	local head = newPart("Head", Vector3.new(1.1, 1.1, 1.1), Color3.fromHex("F1C9A5"), model, Enum.PartType.Ball)
+	weldTo(root, head, CFrame.new(0, 1.6, 0))
+	local hat = newPart("Hat", Vector3.new(1.15, 0.5, 1.15), jacket:Lerp(Color3.new(1, 1, 1), 0.5), model)
+	weldTo(root, hat, CFrame.new(0, 2.15, 0))
+	table.insert(parts, legs)
+	table.insert(parts, head)
+	table.insert(parts, hat)
+	local skis: { BasePart } = {}
+	for side = -1, 1, 2 do
+		local ski = newPart(`Ski{side}`, Vector3.new(0.3, 0.12, 4.2), Color3.fromHex("1B2A4E"), model)
+		weldTo(root, ski, CFrame.new(side * 0.35, -2.6, -0.4))
+		table.insert(skis, ski)
+	end
+	local bubble = Instance.new("BillboardGui")
+	bubble.Name = "Bubble"
+	bubble.Size = UDim2.fromOffset(190, 44)
+	bubble.StudsOffset = Vector3.new(0, 4.2, 0)
+	bubble.MaxDistance = 160
+	bubble.AlwaysOnTop = false
+	bubble.Enabled = false
+	bubble.Adornee = head
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.BackgroundColor3 = Color3.fromHex("F4F7FB")
+	frame.BackgroundTransparency = 0.05
+	frame.Parent = bubble
+	local cornerShape = Instance.new("UICorner")
+	cornerShape.CornerRadius = UDim.new(0.4, 0)
+	cornerShape.Parent = frame
+	local text = Instance.new("TextLabel")
+	text.BackgroundTransparency = 1
+	text.Size = UDim2.fromScale(0.92, 0.8)
+	text.Position = UDim2.fromScale(0.04, 0.1)
+	text.Font = Enum.Font.GothamMedium
+	text.TextScaled = true
+	text.TextColor3 = Color3.fromHex("1B2A4E")
+	text.Parent = frame
+	bubble.Parent = model
+	model.PrimaryPart = root
+	model.Parent = parent
+	return { root = root, parts = parts, skis = skis, bubble = bubble, bubbleText = text, id = nil, position = nil }
+end
+
+local function newCoin(parent: Instance): Coin
+	local part = Instance.new("Part")
+	part.Name = "Coin"
+	part.Size = Vector3.new(0.2, 0.2, 0.2)
+	part.Transparency = 1
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CFrame = CFrame.new(0, -500, 0)
+	part.Parent = parent
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(120, 36)
+	gui.MaxDistance = 200
+	gui.Enabled = false
+	gui.Adornee = part
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromHex("FFD34D")
+	label.TextStrokeTransparency = 0.3
+	label.Parent = gui
+	gui.Parent = part
+	return { part = part, gui = gui, label = label, startedAt = 0, base = Vector3.zero, active = false }
+end
+
+local function visibleMax(): number
+	return if InputController.GetDevice() == "Touch"
+		then math.min(10, Economy.Visitors.MaxVisible)
+		else Economy.Visitors.MaxVisible
+end
+
+-- ===== Géométrie de la station =====
+
+local function numberAttr(instance: Instance, name: string): number?
+	local value = instance:GetAttribute(name)
+	return if typeof(value) == "number" then value else nil
+end
+
+local function parsePoints(value: unknown): { Vector2 }
+	local points: { Vector2 } = {}
+	if typeof(value) ~= "string" then
+		return points
+	end
+	for pair in string.gmatch(value, "[^;]+") do
+		local x, z = string.match(pair, "^(-?[%d%.]+),(-?[%d%.]+)$")
+		local px, pz = tonumber(x), tonumber(z)
+		if px and pz and #points < Economy.Slope.MaxPoints then
+			table.insert(points, Vector2.new(px, pz))
+		end
+	end
+	return points
+end
+
+-- Devant d'un bâtiment (porte côté -Z local) et direction de sa file.
+local function frontOf(instance: Instance, kind: string): (Vector2?, Vector2)
+	local x, z, rot = numberAttr(instance, BATTR.X), numberAttr(instance, BATTR.Z), numberAttr(instance, BATTR.Rot)
+	local spec = Buildings.Specs[kind]
+	if x == nil or z == nil or rot == nil or spec == nil then
+		return nil, Vector2.new(0, -1)
+	end
+	local yaw = BuildGeometry.YawOf(rot)
+	local out = BuildGeometry.Rotate(Vector2.new(0, -1), yaw)
+	return Vector2.new(x, z) + out * (spec.footprint.Y / 2 + 2.5), out
+end
+
+local function readGeometry(index: number): Geometry?
+	local map = Workspace:FindFirstChild(World.MapName)
+	local container = if map then map:FindFirstChild(World.ValleysFolderName) else nil
+	local model = if container then container:FindFirstChild(World.ValleyPrefix .. index) else nil
+	if model == nil then
+		return nil
+	end
+	local originAttr = model:GetAttribute(VATTR.OriginCFrame)
+	if typeof(originAttr) ~= "CFrame" then
+		return nil
+	end
+	local geo: Geometry = {
+		valley = index,
+		origin = originAttr,
+		liftBottom = nil,
+		liftTop = nil,
+		liftAway = Vector2.new(0, -1),
+		slope = {},
+		rentalFront = nil,
+		rentalOut = Vector2.new(0, -1),
+		cafeFront = nil,
+		cafeOut = Vector2.new(0, -1),
+	}
+	local station = model:FindFirstChild(World.StationName)
+	if station == nil then
+		return geo
+	end
+	for _, child in station:GetChildren() do
+		local bx, bz = numberAttr(child, LATTR.BottomX), numberAttr(child, LATTR.BottomZ)
+		local tx, tz = numberAttr(child, LATTR.TopX), numberAttr(child, LATTR.TopZ)
+		if numberAttr(child, LATTR.LiftId) and bx and bz and tx and tz then
+			local bottom, top = Vector2.new(bx, bz), Vector2.new(tx, tz)
+			geo.liftBottom, geo.liftTop = bottom, top
+			if (bottom - top).Magnitude > 1 then
+				geo.liftAway = (bottom - top).Unit
+			end
+		end
+		if numberAttr(child, SATTR.SlopeId) then
+			local points = parsePoints(child:GetAttribute(SATTR.Points))
+			if #points >= 2 then
+				geo.slope = points
+			end
+		end
+		local kind = child:GetAttribute(BATTR.Kind)
+		if numberAttr(child, BATTR.BuildingId) and (kind == "Rental" or kind == "Cafe") then
+			local front, out = frontOf(child, kind)
+			if kind == "Rental" then
+				geo.rentalFront, geo.rentalOut = front, out
+			else
+				geo.cafeFront, geo.cafeOut = front, out
+			end
+		end
+	end
+	return geo
+end
+
+-- ===== Trajets =====
+
+local function lerp2(a: Vector2, b: Vector2, t: number): Vector2
+	return a + (b - a) * math.clamp(t, 0, 1)
+end
+
+local function alongPath(points: { Vector2 }, t: number): Vector2
+	local total = 0
+	for index = 2, #points do
+		total += (points[index] - points[index - 1]).Magnitude
+	end
+	local remaining = total * math.clamp(t, 0, 1)
+	for index = 2, #points do
+		local segment = (points[index] - points[index - 1]).Magnitude
+		if remaining <= segment and segment > 0 then
+			return lerp2(points[index - 1], points[index], remaining / segment)
+		end
+		remaining -= segment
+	end
+	return points[#points]
+end
+
+local function liftQueueSpot(geo: Geometry, rank: number): Vector2
+	local bottom = geo.liftBottom or World.VisitorEntrance
+	-- File en léger zigzag au-delà de la gare aval.
+	local side = Vector2.new(-geo.liftAway.Y, geo.liftAway.X) * (if rank % 2 == 0 then 0.6 else -0.6)
+	return bottom + geo.liftAway * (4 + rank * QUEUE_SPACING) + side
+end
+
+local function serviceSpot(front: Vector2?, out: Vector2, rank: number, geo: Geometry): Vector2
+	if front == nil then
+		return liftQueueSpot(geo, 6 + rank)
+	end
+	return front + out * (rank * QUEUE_SPACING)
+end
+
+-- Position locale d'un visiteur (t : avancement 0..1 de l'étape minutée).
+local function localPosition(geo: Geometry, visitor: SnapshotVisitor, t: number): (Vector2, boolean)
+	local stage = visitor.stage
+	local rank = visitor.progress
+	local entrance, exit = World.VisitorEntrance, World.VisitorExit
+	if stage == S.WalkIn then
+		local target = if visitor.needsRental
+			then serviceSpot(geo.rentalFront, geo.rentalOut, 3, geo)
+			else liftQueueSpot(geo, 3)
+		return lerp2(entrance, target, t), false
+	elseif stage == S.RentalQueue then
+		return serviceSpot(geo.rentalFront, geo.rentalOut, rank + 1, geo), false
+	elseif stage == S.Renting then
+		return serviceSpot(geo.rentalFront, geo.rentalOut, 0, geo), false
+	elseif stage == S.LiftQueue then
+		return liftQueueSpot(geo, rank), true
+	elseif stage == S.Lift then
+		local bottom, top = geo.liftBottom, geo.liftTop
+		if bottom and top then
+			return lerp2(bottom, top, t), true
+		end
+		return liftQueueSpot(geo, 0), true
+	elseif stage == S.Descent then
+		if #geo.slope >= 2 then
+			return alongPath(geo.slope, t), true
+		end
+		return liftQueueSpot(geo, 0), true
+	elseif stage == S.CafeQueue then
+		return serviceSpot(geo.cafeFront, geo.cafeOut, rank + 1, geo), false
+	elseif stage == S.Cafe then
+		return serviceSpot(geo.cafeFront, geo.cafeOut, 0, geo), false
+	elseif stage == S.WalkOut then
+		local from = geo.cafeFront or (if #geo.slope > 0 then geo.slope[#geo.slope] else nil) or liftQueueSpot(geo, 0)
+		return lerp2(from, exit, t), false
+	end
+	-- LeaveLost : demi-tour près de l'entrée.
+	return lerp2(entrance + Vector2.new(0, 16), exit, t), false
+end
+
+local function groundHeight(geo: Geometry, p: Vector2): number
+	if groundValley ~= geo.valley or groundCacheSize > GROUND_CACHE_MAX then
+		table.clear(groundCache)
+		groundCacheSize = 0
+		groundValley = geo.valley
+	end
+	local key = math.floor(p.X / 2) * 65536 + math.floor(p.Y / 2)
+	local cached = groundCache[key]
+	if cached then
+		return cached
+	end
+	local flat = BuildGeometry.ToWorldFlat(geo.origin, p)
+	local from = Vector3.new(flat.X, geo.origin.Y + World.RaycastHeight, flat.Z)
+	local hit = Workspace:Raycast(from, Vector3.new(0, -2 * World.RaycastHeight, 0), rayParams)
+	local height = if hit then hit.Position.Y else geo.origin.Y
+	groundCache[key] = height
+	groundCacheSize += 1
+	return height
+end
+
+local function worldPosition(geo: Geometry, p: Vector2, onSkis: boolean): Vector3
+	local flat = BuildGeometry.ToWorldFlat(geo.origin, p)
+	-- Racine (torse) au-dessus du sol : jambes 1,6 + skis.
+	return Vector3.new(flat.X, groundHeight(geo, p) + (if onSkis then 2.75 else 2.6), flat.Z)
+end
+
+-- ===== Pièces flottantes =====
+
+local function spawnCoin(geo: Geometry, at: Vector2?, cents: number)
+	if at == nil or cents <= 0 then
+		return
+	end
+	for _, coin in coins do
+		if not coin.active then
+			coin.active = true
+			coin.startedAt = os.clock()
+			coin.base = worldPosition(geo, at, false) + Vector3.new(0, 5, 0)
+			coin.part.CFrame = CFrame.new(coin.base)
+			coin.label.Text = `+{Format.Money(cents)}`
+			coin.label.TextTransparency = 0
+			coin.gui.Enabled = true
+			return
+		end
+	end
+end
+
+local function updateCoins(now: number)
+	for _, coin in coins do
+		if coin.active then
+			local age = (now - coin.startedAt) / COIN_SECONDS
+			if age >= 1 then
+				coin.active = false
+				coin.gui.Enabled = false
+			else
+				coin.part.CFrame = CFrame.new(coin.base + Vector3.new(0, age * 4, 0))
+				coin.label.TextTransparency = math.max(0, age * 1.4 - 0.4)
+			end
+		end
+	end
+end
+
+-- ===== Instantanés =====
+
+local function hideAll()
+	for _, figure in figures do
+		if figure.id ~= nil then
+			figure.id = nil
+			figure.position = nil
+			figure.root.CFrame = CFrame.new(0, -500, 0)
+			figure.bubble.Enabled = false
+		end
+	end
+	table.clear(shown)
+end
+
+local function onSnapshot(payload: unknown)
+	local decoded = VisitorCodec.Decode(payload)
+	if decoded == nil then
+		return
+	end
+	snapshot = decoded
+	receivedAt = os.clock()
+	local geo = readGeometry(decoded.valley)
+	geometry = geo
+	if geo == nil then
+		return
+	end
+	spawnCoin(geo, geo.liftBottom, decoded.passes * Economy.Prices.LiftPass)
+	spawnCoin(geo, geo.rentalFront, decoded.rentals * Economy.Prices.Rental)
+	spawnCoin(geo, geo.cafeFront, decoded.cocoas * decoded.cocoaPrice)
+end
+
+local function update(dt: number)
+	local now = os.clock()
+	updateCoins(now)
+	local current, geo = snapshot, geometry
+	if current == nil or geo == nil or now - receivedAt > SNAPSHOT_TIMEOUT or not current.open then
+		hideAll()
+		return
+	end
+	local selected = VisitorRules.SelectVisible(current.visitors, math.min(visibleMax(), #figures), shown)
+	local wanted: { [number]: SnapshotVisitor } = {}
+	for _, visitor in selected do
+		wanted[visitor.id] = visitor
+	end
+	-- Libère les figurants qui ne sont plus choisis, puis attribue les autres (le même figurant garde le même id).
+	local byId: { [number]: Figure } = {}
+	local free: { Figure } = {}
+	for _, figure in figures do
+		local id = figure.id
+		if id ~= nil and wanted[id] then
+			byId[id] = figure
+		else
+			figure.id = nil
+			table.insert(free, figure)
+		end
+	end
+	table.clear(shown)
+	local bubbles = 0
+	local elapsed = now - receivedAt
+	local follow = 1 - math.exp(-FOLLOW_RATE * dt)
+	for _, visitor in selected do
+		local figure: Figure? = byId[visitor.id] or table.remove(free, 1)
+		if figure == nil then
+			break
+		end
+		if figure.id ~= visitor.id then
+			figure.id = visitor.id
+			figure.position = nil
+		end
+		shown[visitor.id] = true
+		local t = 0
+		if visitor.duration > 0 then
+			t = visitor.progress / 255 + elapsed * current.timeScale / visitor.duration
+		end
+		local p, onSkis = localPosition(geo, visitor, t)
+		local targetPosition = worldPosition(geo, p, onSkis)
+		local previous = figure.position
+		local position = if previous == nil or (targetPosition - previous).Magnitude > SNAP_DISTANCE
+			then targetPosition
+			else previous:Lerp(targetPosition, follow)
+		local heading = if previous then position - previous else Vector3.zero
+		local flatHeading = Vector3.new(heading.X, 0, heading.Z)
+		local look = if flatHeading.Magnitude > 0.02
+			then CFrame.lookAt(position, position + flatHeading)
+			else CFrame.new(position) * figure.root.CFrame.Rotation
+		figure.root.CFrame = look
+		figure.position = position
+		for _, ski in figure.skis do
+			ski.Transparency = if onSkis then 0 else 1
+		end
+		local bubbleText = if visitor.bubble ~= 0 then (Strings.Bubbles :: any)[visitor.bubble] else nil
+		if bubbleText and bubbles < MAX_BUBBLES then
+			bubbles += 1
+			figure.bubbleText.Text = bubbleText
+			figure.bubble.Enabled = true
+		else
+			figure.bubble.Enabled = false
+		end
+	end
+	for _, figure in free do
+		if figure.position ~= nil then
+			figure.position = nil
+			figure.root.CFrame = CFrame.new(0, -500, 0)
+			figure.bubble.Enabled = false
+		end
+	end
+end
+
+-- ===== Cycle de vie =====
+
+function VisitorController.Start()
+	local container = Instance.new("Folder")
+	container.Name = FOLDER_NAME
+	container.Parent = Workspace
+	folder = container
+	rayParams.FilterDescendantsInstances = { Workspace.Terrain }
+	for index = 1, Economy.Visitors.MaxVisible do
+		table.insert(figures, newFigure(container, index))
+	end
+	for _ = 1, COIN_POOL do
+		table.insert(coins, newCoin(container))
+	end
+	Net.OnClientEvent(Network.Names.VisitorState, onSnapshot)
+	RunService.Heartbeat:Connect(function(dt: number)
+		local ok, err = pcall(update, dt)
+		if not ok then
+			warn(`[Visitor] Affichage : {err}`)
+			snapshot = nil
+		end
+	end)
+end
+
+return VisitorController

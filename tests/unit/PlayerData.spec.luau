@@ -1,5 +1,5 @@
 --!strict
--- PlayerData.spec : tests du schéma v2 (défauts, codage, migration v1 -> v2, assainissement, objectifs réussis). Propriétaire : lead-luau-developer.
+-- PlayerData.spec : tests du schéma v3 (défauts, codage, migrations v1 -> v2 -> v3, assainissement, objectifs réussis, réputation et étoiles). Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -37,22 +37,28 @@ local function fieldsOf(corrections: { PlayerData.Correction }): { [string]: Pla
 end
 
 return function(test: TestKit.TestFn)
-	test("profil par défaut v2 (centimes, aucun objectif, solde de départ à verser)", function()
-		local data = PlayerData.Default(NOW)
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 2)
-		Equal(data.schemaVersion, 2)
-		Equal(data.cents, 0, "le solde de départ est versé par EconomyService")
-		Equal(data.startingBalanceGranted, false)
-		Nil(next(data.objectivesCompleted))
-		Equal(data.stats.skiersWelcomed, 0)
-		Equal(data.stats.chocolatesServed, 0)
-		Equal(data.stats.totalEarned, 0)
-		Equal(data.createdAt, NOW)
-		Equal(data.lastLogoutAt, 0)
-		Equal(data.station.nextId, 1)
-		Nil((data :: any).euros, "plus de champ euros")
-		Nil((data :: any).tutorial, "plus de champ tutorial")
-	end)
+	test(
+		"profil par défaut v3 (centimes, aucun objectif, solde de départ à verser, réputation de départ)",
+		function()
+			local data = PlayerData.Default(NOW)
+			Equal(PlayerData.CURRENT_SCHEMA_VERSION, 3)
+			Equal(data.schemaVersion, 3)
+			Equal(data.reputation, Economy.Reputation.Start)
+			Equal(data.stars, 0)
+			Equal(data.giftsPending, 0)
+			Equal(data.cents, 0, "le solde de départ est versé par EconomyService")
+			Equal(data.startingBalanceGranted, false)
+			Nil(next(data.objectivesCompleted))
+			Equal(data.stats.skiersWelcomed, 0)
+			Equal(data.stats.chocolatesServed, 0)
+			Equal(data.stats.totalEarned, 0)
+			Equal(data.createdAt, NOW)
+			Equal(data.lastLogoutAt, 0)
+			Equal(data.station.nextId, 1)
+			Nil((data :: any).euros, "plus de champ euros")
+			Nil((data :: any).tutorial, "plus de champ tutorial")
+		end
+	)
 
 	test("nil (nouveau joueur) -> profil par défaut, pas de migration signalée", function()
 		local data, err, dropped, corrections, migratedFrom = PlayerData.Migrate(nil, NOW)
@@ -73,7 +79,9 @@ return function(test: TestKit.TestFn)
 		Equal(migratedFrom, 1, "migration signalée")
 		Equal(dropped, 0)
 		Equal(#corrections, 0, "aucune anomalie 'sanitized' pour un profil v1 sain")
-		Equal(data.schemaVersion, 2)
+		Equal(data.schemaVersion, 3, "v1 -> v2 -> v3")
+		Equal(data.reputation, Economy.Reputation.Start)
+		Equal(data.stars, 0)
 		Equal(data.cents, 0)
 		Equal(data.startingBalanceGranted, false, "le solde de départ sera versé au chargement")
 		Nil(next(data.objectivesCompleted), "tutorial.step -> ensemble vide (aucun objectif réellement rempli)")
@@ -170,7 +178,7 @@ return function(test: TestKit.TestFn)
 		local again, err, dropped, corrections, migratedFrom = PlayerData.Migrate(PlayerData.Encode(data), NOW)
 		Nil(err)
 		assert(again, "profil attendu")
-		Nil(migratedFrom, "déjà en v2")
+		Nil(migratedFrom, "déjà au schéma courant")
 		Equal(dropped, 0)
 		Equal(#corrections, 0)
 		Equal(again.stats.sessionCount, 4)
@@ -404,6 +412,85 @@ return function(test: TestKit.TestFn)
 			True(trueV1 ~= nil, "v1 corrompu toujours accepté et assaini")
 		end
 	)
+
+	-- ===== Jalon 5 : schéma v3 (réputation, étoiles, décorations offertes en attente) =====
+
+	test("migration v2 -> v3 : réputation de départ, 0 étoile, 0 cadeau, sans correction", function()
+		local data, err, dropped, corrections, migratedFrom = PlayerData.Migrate({
+			schemaVersion = 2,
+			cents = 9_000,
+			startingBalanceGranted = true,
+			stats = { totalEarned = 500, skiersWelcomed = 3, chocolatesServed = 1 },
+			objectivesCompleted = { TraceSlope = NOW - 20 },
+			createdAt = NOW - 100,
+		}, NOW)
+		Nil(err)
+		assert(data, "profil attendu")
+		Equal(migratedFrom, 2)
+		Equal(dropped, 0)
+		Equal(#corrections, 0)
+		Equal(data.schemaVersion, 3)
+		Equal(data.reputation, Economy.Reputation.Start)
+		Equal(data.stars, 0)
+		Equal(data.giftsPending, 0)
+		Equal(data.cents, 9_000)
+		Equal(data.stats.skiersWelcomed, 3)
+		Equal(data.objectivesCompleted.TraceSlope, NOW - 20)
+	end)
+
+	test("migration v2 -> v3 : un v3 réétiqueté v2 (champ v3 présent) -> MigrationFailed", function()
+		for _, field in { "reputation", "stars", "giftsPending" } do
+			local record: { [string]: any } = { schemaVersion = 2, startingBalanceGranted = true }
+			record[field] = 1
+			local data, err = PlayerData.Migrate(record, NOW)
+			Nil(data, field)
+			Equal(err, "MigrationFailed", field)
+		end
+	end)
+
+	test("v3 : réputation, étoiles et cadeaux bornés, corrections listées", function()
+		local data, err, _, corrections = PlayerData.Migrate({
+			schemaVersion = 3,
+			startingBalanceGranted = true,
+			reputation = 150,
+			stars = 99,
+			giftsPending = -1,
+		}, NOW)
+		Nil(err)
+		assert(data, "profil attendu")
+		Equal(data.reputation, Economy.Reputation.Max)
+		Equal(data.stars, Limits.SchemaMaxStars)
+		Equal(data.giftsPending, 0)
+		Equal(#corrections, 3)
+		local nan = PlayerData.Migrate({ schemaVersion = 3, startingBalanceGranted = true, reputation = 0 / 0 }, NOW)
+		assert(nan, "profil attendu")
+		Equal(nan.reputation, Economy.Reputation.Start, "NaN -> réputation de départ")
+		local fraction =
+			PlayerData.Migrate({ schemaVersion = 3, startingBalanceGranted = true, reputation = 52.5 }, NOW)
+		assert(fraction, "profil attendu")
+		Equal(fraction.reputation, 52.5, "réputation non entière conservée")
+		local absent, _, _, absentCorrections =
+			PlayerData.Migrate({ schemaVersion = 3, startingBalanceGranted = true }, NOW)
+		assert(absent, "profil attendu")
+		Equal(absent.reputation, Economy.Reputation.Start)
+		Equal(#absentCorrections, 0, "champs absents : valeurs par défaut sans correction")
+	end)
+
+	test("v3 : aller-retour Encode -> Migrate (réputation, étoiles, cadeaux)", function()
+		local original = PlayerData.Default(NOW - 100)
+		original.startingBalanceGranted = true
+		original.reputation = 61.25
+		original.stars = 1
+		original.giftsPending = 1
+		local data, err, _, corrections, migratedFrom = PlayerData.Migrate(PlayerData.Encode(original), NOW)
+		Nil(err)
+		Nil(migratedFrom)
+		Equal(#corrections, 0)
+		assert(data, "profil attendu")
+		Equal(data.reputation, 61.25)
+		Equal(data.stars, 1)
+		Equal(data.giftsPending, 1)
+	end)
 
 	test("E2-03 : drapeau startingBalanceGranted absent ou corrompu dans un v2 -> true + correction", function()
 		local absent, errAbsent, _, absentCorrections = PlayerData.Migrate({ schemaVersion = 2, cents = 500 }, NOW)

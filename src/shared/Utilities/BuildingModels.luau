@@ -263,6 +263,49 @@ function BuildingModels.Create(kind: string): Model?
 	return model
 end
 
+-- Jalon 5 : panneau doré « NIV. n » au-dessus d'un objet amélioré (bâtiment, téléski). Remplace un panneau
+-- existant ; rien au niveau 1. `at` (monde) : position du panneau ; par défaut, au-dessus de la boîte du modèle.
+-- Greybox provisoire (une Part + un SurfaceGui), remplacé par l'Art.
+local BADGE_NAME = "LevelBadge"
+
+function BuildingModels.AddLevelBadge(model: Model, level: number, at: Vector3?)
+	local existing = model:FindFirstChild(BADGE_NAME)
+	if existing then
+		existing:Destroy()
+	end
+	if level < 2 then
+		return
+	end
+	local position = at
+	if position == nil then
+		local boxCFrame, boxSize = model:GetBoundingBox()
+		position = boxCFrame.Position + Vector3.new(0, boxSize.Y / 2 + 1.6, 0)
+	end
+	local badge = addPart(
+		model,
+		BADGE_NAME,
+		Vector3.new(4, 1.6, 0.3),
+		CFrame.new(position :: Vector3) * CFrame.Angles(0, math.rad(180), 0),
+		COLORS.WarmLight,
+		{ collide = false }
+	)
+	badge.CastShadow = false
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local surface = Instance.new("SurfaceGui")
+		surface.Face = face
+		surface.PixelsPerStud = 40
+		surface.Parent = badge
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Font = Enum.Font.GothamBold
+		label.TextScaled = true
+		label.TextColor3 = COLORS.Door
+		label.Text = `NIV. {level}`
+		label.Parent = surface
+	end
+end
+
 -- Transforme un modèle en aperçu fantôme LOCAL (client) : semi-transparent, sans collision ni requête ni lumière.
 function BuildingModels.MakeGhost(model: Model)
 	for _, descendant in model:GetDescendants() do

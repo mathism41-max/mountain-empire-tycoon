@@ -1,5 +1,5 @@
 --!strict
--- PlayerData : schéma v2 des données joueur (prototype D3, économie D11 en centimes), défauts, codage et migrations. Propriétaire : lead-luau-developer.
+-- PlayerData : schéma v3 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5), défauts, codage et migrations. Propriétaire : lead-luau-developer.
 -- Module PUR (aucun service ni Instance ; Vector2 seulement via StationCodec).
 -- Le solde de départ n'est PAS dans Default : EconomyService le verse une seule fois (startingBalanceGranted),
 -- ce qui couvre aussi les profils migrés depuis v1 (qui ne l'ont jamais reçu).
@@ -11,7 +11,7 @@ local Station = require(script.Parent.Station)
 local StationCodec = require(script.Parent.Parent.Utilities.StationCodec)
 
 -- Version courante du schéma. Toute modification de forme => +1 et une entrée dans MIGRATIONS (testée).
-local CURRENT_SCHEMA_VERSION = 2
+local CURRENT_SCHEMA_VERSION = 3
 
 export type Stats = {
 	totalEarned: number, -- CENTIMES gagnés auprès des clients et en primes d'objectif (entier)
@@ -34,6 +34,10 @@ export type PlayerData = {
 	station: Station.StationData,
 	stats: Stats,
 	objectivesCompleted: ObjectiveSet, -- champ d'ObjectiveService
+	-- Jalon 5 (schéma v3) :
+	reputation: number, -- 0..100, nombre fini (non entier) ; champ de VisitorService
+	stars: number, -- paliers de réputation atteints, entier 0..Limits.SchemaMaxStars ; champ de VisitorService
+	giftsPending: number, -- décorations offertes en attente, entier 0..Limits.SchemaMaxGifts ; champ de ConstructionService
 	createdAt: number, -- os.time() serveur
 	lastSavedAt: number, -- os.time() de la dernière sauvegarde réussie
 	lastLogoutAt: number, -- os.time() de la dernière déconnexion propre, 0 si jamais
@@ -48,6 +52,9 @@ export type EncodedPlayerData = {
 	station: Station.EncodedStation,
 	stats: Stats,
 	objectivesCompleted: ObjectiveSet,
+	reputation: number,
+	stars: number,
+	giftsPending: number,
 	createdAt: number,
 	lastSavedAt: number,
 	lastLogoutAt: number,
@@ -217,10 +224,32 @@ local function migrateV1ToV2(d: { [string]: any }): { [string]: any }
 	return out
 end
 
+-- ===== Migration v2 -> v3 (jalon 5 : visiteurs) =====
+-- Ajoute réputation (Economy.Reputation.Start = 40), étoiles (0) et décorations offertes en attente (0). Aucun
+-- profil v2 n'a pu gagner de réputation (aucun visiteur avant le jalon 5). Même garde que E2-02 : un
+-- enregistrement étiqueté v2 qui porte déjà un champ v3 est un v3 mal étiqueté (restauration maladroite) ; le
+-- « re-migrer » remettrait la réputation à 40 et les étoiles à 0 (cadeaux reversés) : migration REFUSÉE.
+local V3_ONLY_FIELDS = { "reputation", "stars", "giftsPending" }
+
+local function migrateV2ToV3(d: { [string]: any }): { [string]: any }
+	for _, field in V3_ONLY_FIELDS do
+		if d[field] ~= nil then
+			error(`[PlayerData] enregistrement étiqueté v2 avec le champ v3 {field} : migration refusée`)
+		end
+	end
+	local out = table.clone(d)
+	out.schemaVersion = 3
+	out.reputation = Economy.Reputation.Start
+	out.stars = 0
+	out.giftsPending = 0
+	return out
+end
+
 -- MIGRATIONS[v] : version v -> v + 1. (Le schéma brouillon de la phase 1 vivait dans un autre store : aucune
 -- migration depuis lui.)
 local MIGRATIONS: { [number]: Migration } = {
 	[1] = migrateV1ToV2,
+	[2] = migrateV2ToV3,
 }
 
 -- J1-01 : un nombre fini est BORNÉ (partie entière puis clamp dans [min, max]) au lieu d'être remis à zéro ;
@@ -240,6 +269,22 @@ local function sanitizeInteger(
 	else
 		result = fallback
 	end
+	if value ~= nil and value ~= result then
+		table.insert(corrections, { field = field, original = value, corrected = result })
+	end
+	return result
+end
+
+-- Nombre fini (non forcément entier) borné dans [min, max] ; valeur non numérique, NaN ou infinie -> repli.
+local function sanitizeNumber(
+	value: unknown,
+	min: number,
+	max: number,
+	fallback: number,
+	field: string,
+	corrections: { Correction }
+): number
+	local result = if isFinite(value) then math.clamp(value :: number, min, max) else fallback
 	if value ~= nil and value ~= result then
 		table.insert(corrections, { field = field, original = value, corrected = result })
 	end
@@ -278,6 +323,9 @@ function PlayerData.Default(now: number): PlayerData
 			chocolatesServed = 0,
 		},
 		objectivesCompleted = {},
+		reputation = Economy.Reputation.Start,
+		stars = 0,
+		giftsPending = 0,
 		createdAt = now,
 		lastSavedAt = now,
 		lastLogoutAt = 0,
@@ -410,6 +458,16 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 			chocolatesServed = stat("chocolatesServed"),
 		},
 		objectivesCompleted = sanitizeObjectives(raw.objectivesCompleted, corrections),
+		reputation = sanitizeNumber(
+			raw.reputation,
+			Economy.Reputation.Min,
+			Economy.Reputation.Max,
+			Economy.Reputation.Start,
+			"reputation",
+			corrections
+		),
+		stars = sanitizeInteger(raw.stars, 0, Limits.SchemaMaxStars, 0, "stars", corrections),
+		giftsPending = sanitizeInteger(raw.giftsPending, 0, Limits.SchemaMaxGifts, 0, "giftsPending", corrections),
 		createdAt = createdAt,
 		-- Sans lastSavedAt fiable : createdAt.
 		lastSavedAt = sanitizeInteger(raw.lastSavedAt, 0, INT_MAX, createdAt, "lastSavedAt", corrections),
@@ -468,6 +526,9 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
 		station = station,
 		stats = table.clone(data.stats),
 		objectivesCompleted = table.clone(data.objectivesCompleted),
+		reputation = data.reputation,
+		stars = data.stars,
+		giftsPending = data.giftsPending,
 		createdAt = data.createdAt,
 		lastSavedAt = data.lastSavedAt,
 		lastLogoutAt = data.lastLogoutAt,

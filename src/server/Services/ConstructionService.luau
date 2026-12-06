@@ -23,6 +23,16 @@
 --   -> rien n'est retiré, remboursé ni écrit ; anomalie "rebuildQuarantine".
 -- - Seul service qui modifie profile.Data.station.buildings. station.nextId est partagé avec SlopeService et
 --   LiftService (même séquence StationLedger, dans un pas synchrone).
+-- - Jalon 5 :
+--   * Amélioration (Remote BuildUpgrade(id), Upgrade / UpgradeAny) de la location et du café au niv. 2 (le
+--     téléski est délégué à LiftService.Upgrade) : prix Config Level2Cost (EconomyRules.UpgradeCost), refus Cap
+--     au niveau maximal ou pour une décoration, StationLedger.UpgradeThenPay (niveau et prix payé cumulé AVANT
+--     le débit "Upgrade") ; le remboursement reste borné par EconomyRules.MaxPaid du niveau (E3-04).
+--   * Décorations offertes (palier de réputation, VisitorService -> GrantGift) : champ profile.Data.giftsPending
+--     (seul propriétaire : ce service). Tant qu'il est > 0, la prochaine décoration posée est GRATUITE, marquée
+--     gifted (remboursement 0 €), et consomme un cadeau dans le même pas (InsertThenPay : objet inscrit avant).
+--   * Correctif QA E3-03 b : pendant une quarantaine de reconstruction, Place, Remove et Upgrade sont refusés
+--     ("Maintenance") : rien n'est modifié ni écrit pendant la session.
 --
 -- API publique (serveur seulement) :
 --   ConstructionService.BuildingsChanged : Signal<(Player)>
@@ -31,9 +41,16 @@
 --   ConstructionService.Remove(player, id): (boolean, ActionError?, number?, BuildingRecord?)
 --       3e valeur : remboursement en centimes
 --   ConstructionService.GetBuildings(player): { BuildingRecord }?   -- copie
+--   ConstructionService.Upgrade(player, id): (boolean, ActionError?, number? cost, BuildingRecord?)
+--   ConstructionService.UpgradeAny(player, id): (boolean, ActionError?, number? cost, string? kind, number? level)
+--       bâtiment de SA station, sinon téléski (LiftService.Upgrade) ; chemin de la Remote BuildUpgrade et de MET_Debug
+--   ConstructionService.GrantGift(player): boolean                  -- une décoration offerte de plus (VisitorService)
+--   ConstructionService.GetGiftsPending(player): number?
+--   ConstructionService.IsInMaintenance(player): boolean            -- quarantaine de reconstruction (E3-03)
 --   ConstructionService.GetAnomalies(): { [string]: number }
 --       "rebuildRemoved", "rebuildQuarantine", "paidClamped", "modelMissing"
--- Remotes : BuildPlace, BuildRemove (Net : débit 5 / 2 par s, validation Guard) -> ActionResult.
+-- Remotes : BuildPlace, BuildRemove (Net : débit 5 / 2 par s), BuildUpgrade (3 / 0,5 par s) ; validation Guard
+-- -> ActionResult. Attribut Player GiftsPending.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -42,6 +59,7 @@ local Shared = ReplicatedStorage.Shared
 local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local BuildingModels = require(Shared.Utilities.BuildingModels)
 local Buildings = require(Shared.Config.Buildings)
+local Economy = require(Shared.Config.Economy)
 local ClientContract = require(Shared.Types.ClientContract)
 local ConstructionRules = require(Shared.Utilities.ConstructionRules)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
@@ -55,6 +73,7 @@ local Station = require(Shared.Types.Station)
 local StationLedger = require(Shared.Utilities.StationLedger)
 
 local EconomyService = require(script.Parent.EconomyService)
+local LiftService = require(script.Parent.LiftService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local StationService = require(script.Parent.StationService)
@@ -63,10 +82,13 @@ local ValleyService = require(script.Parent.ValleyService)
 type ActionError = Station.ActionError
 type BuildingRecord = Station.BuildingRecord
 
--- Station construite d'un joueur : vallée et modèles par identifiant.
-type BuiltState = { valley: number, models: { [number]: Model } }
+-- Station construite d'un joueur : vallée, modèles par identifiant, raison de la quarantaine (E3-03) ou nil.
+type BuiltState = { valley: number, models: { [number]: Model }, quarantine: string? }
 
 local BATTR = ClientContract.BuildingAttributes
+local PATTR = ClientContract.PlayerAttributes
+-- Cadeaux en attente au plus (une décoration par palier et par cadeau ; bornée aussi par le format).
+local MAX_GIFTS = math.min(Limits.SchemaMaxGifts, #Economy.Reputation.Stars * Economy.Reputation.GiftsPerStar)
 
 local ConstructionService = {}
 
@@ -102,9 +124,11 @@ local function spawnModel(player: Player, index: number, record: BuildingRecord)
 	model:SetAttribute(BATTR.OwnerUserId, player.UserId)
 	model:SetAttribute(BATTR.Gifted, record.gifted)
 	model:SetAttribute(BATTR.Paid, record.paid)
+	model:SetAttribute(BATTR.Level, record.level)
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	-- Base légèrement enfoncée (0,2 stud) : pas de jour sous les murs sur une neige à peine inégale.
 	model:PivotTo(BuildGeometry.ObjectCFrame(origin, p, record.rot, ground.Y - 0.2))
+	BuildingModels.AddLevelBadge(model, record.level)
 	model.Parent = folder
 	return model
 end
@@ -150,6 +174,9 @@ function ConstructionService.Place(
 	if index == nil or state == nil then
 		return false, "NotOwner", nil, nil
 	end
+	if state.quarantine ~= nil then
+		return false, "Maintenance", nil, nil
+	end
 	if not ConstructionRules.IsValidIntent(kind, x, z, rot) then
 		return false, "Invalid", nil, nil
 	end
@@ -158,11 +185,14 @@ function ConstructionService.Place(
 	local p = BuildGeometry.SnapPoint(Vector2.new(x :: number, z :: number))
 	local data = profile.Data
 	local station = data.station
+	-- Jalon 5 : décoration offerte en attente -> pose gratuite (fonds non vérifiés), marquée gifted.
+	local useGift = spec.category == "Decor" and data.giftsPending > 0
+	local price = if useGift then 0 else spec.cost
 	local ok, refusal = ConstructionRules.CheckPlacement({
 		zones = ValleyService.GetZones(index, "Building"),
 		buildings = station.buildings :: { any },
 		stationOpen = StationService.IsOpen(player),
-		balance = data.cents,
+		balance = if useGift then nil else data.cents,
 		checkReach = true,
 		reachFrom = ValleyService.GetCharacterLocal(player),
 	}, spec.kind, p.X, p.Y, r)
@@ -172,7 +202,7 @@ function ConstructionService.Place(
 	if not hasGround(index, spec.kind, p, r) then
 		return false, "OutOfZone", nil, spec.cost
 	end
-	-- E3-02 : enregistré AVANT le débit, retiré si le débit est refusé (StationLedger).
+	-- E3-02 : enregistré AVANT le débit (ou la consommation du cadeau), retiré si refusé (StationLedger).
 	local placed, record, failure = StationLedger.InsertThenPay(station, station.buildings, function(id: number)
 		local newRecord: BuildingRecord = {
 			id = id,
@@ -181,15 +211,26 @@ function ConstructionService.Place(
 			z = p.Y,
 			rot = r,
 			level = 1,
-			paid = spec.cost,
-			gifted = false,
+			paid = price,
+			gifted = useGift,
 		}
 		return newRecord
 	end, function(): boolean
+		if useGift then
+			-- Cadeau consommé dans le même pas synchrone (aucun signal émis : pas de réentrance possible).
+			if data.giftsPending <= 0 then
+				return false
+			end
+			data.giftsPending -= 1
+			return true
+		end
 		return EconomyService.TryDebit(player, spec.cost, spec.debitReason)
 	end)
 	if not placed or record == nil then
 		return false, failure or "Funds", nil, spec.cost
+	end
+	if useGift then
+		player:SetAttribute(PATTR.GiftsPending, data.giftsPending)
 	end
 	-- Un écouteur réentrant a pu démolir l'objet pendant le débit (remboursé) : pas de modèle dans ce cas.
 	if table.find(station.buildings, record) ~= nil then
@@ -206,7 +247,7 @@ function ConstructionService.Place(
 	if spec.objective then
 		ObjectiveService.Complete(player, spec.objective)
 	end
-	return true, nil, record, spec.cost
+	return true, nil, record, price
 end
 
 function ConstructionService.Remove(player: Player, id: unknown): (boolean, ActionError?, number?, BuildingRecord?)
@@ -217,6 +258,9 @@ function ConstructionService.Remove(player: Player, id: unknown): (boolean, Acti
 	local index, state = ownValley(player)
 	if index == nil or state == nil then
 		return false, "NotOwner", nil, nil
+	end
+	if state.quarantine ~= nil then
+		return false, "Maintenance", nil, nil
 	end
 	if not Guard.Integer(id, 1, Limits.MaxId) then
 		return false, "Invalid", nil, nil
@@ -261,6 +305,102 @@ function ConstructionService.GetBuildings(player: Player): { BuildingRecord }?
 		table.insert(copy, table.clone(record))
 	end
 	return copy
+end
+
+-- Jalon 5 : amélioration d'un bâtiment de SA station au niveau suivant (location, café). Synchrone. Refus :
+-- NotLoaded, NotOwner, Maintenance, Invalid (identifiant absent de SES bâtiments), Cap (décoration, objet offert
+-- ou niveau maximal), Funds. 3e valeur : prix (débité si accepté).
+function ConstructionService.Upgrade(player: Player, id: unknown): (boolean, ActionError?, number?, BuildingRecord?)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false, "NotLoaded", nil, nil
+	end
+	local index, state = ownValley(player)
+	if index == nil or state == nil then
+		return false, "NotOwner", nil, nil
+	end
+	if state.quarantine ~= nil then
+		return false, "Maintenance", nil, nil
+	end
+	if not Guard.Integer(id, 1, Limits.MaxId) then
+		return false, "Invalid", nil, nil
+	end
+	local record: BuildingRecord? = nil
+	for _, candidate in profile.Data.station.buildings do
+		if candidate.id == id then
+			record = candidate
+			break
+		end
+	end
+	if record == nil then
+		return false, "Invalid", nil, nil
+	end
+	local cost = if record.gifted then nil else EconomyRules.UpgradeCost(record.kind, record.level)
+	if cost == nil then
+		return false, "Cap", nil, record
+	end
+	local price: number = cost
+	if profile.Data.cents < price then
+		return false, "Funds", price, record
+	end
+	-- Niveau et prix payé posés AVANT le débit, rétablis si le débit est refusé (StationLedger).
+	local upgraded = StationLedger.UpgradeThenPay(record, price, function(): boolean
+		return EconomyService.TryDebit(player, price, "Upgrade")
+	end)
+	if not upgraded then
+		return false, "Funds", price, record
+	end
+	local model = state.models[record.id]
+	if model then
+		model:SetAttribute(BATTR.Level, record.level)
+		model:SetAttribute(BATTR.Paid, record.paid)
+		BuildingModels.AddLevelBadge(model, record.level)
+	end
+	PlayerDataService.MarkDirty(player)
+	ConstructionService.BuildingsChanged:Fire(player)
+	return true, nil, price, record
+end
+
+-- Chemin unique de la Remote BuildUpgrade (et de MET_Debug "Upgrade") : bâtiment de SA station, sinon téléski.
+-- Renvoie (accepté, refus, prix, genre "Rental" | "Cafe" | "Lift", niveau atteint ou actuel).
+function ConstructionService.UpgradeAny(player: Player, id: unknown): (boolean, ActionError?, number?, string?, number?)
+	local ok, refusal, cost, record = ConstructionService.Upgrade(player, id)
+	if record ~= nil or refusal ~= "Invalid" then
+		return ok, refusal, cost, if record then record.kind else nil, if record then record.level else nil
+	end
+	local liftOk, liftRefusal, liftCost, lift = LiftService.Upgrade(player, id)
+	return liftOk, liftRefusal, liftCost, if lift then "Lift" else nil, if lift then lift.level else nil
+end
+
+-- Jalon 5 : une décoration offerte de plus (palier de réputation, appelé par VisitorService après avoir
+-- enregistré le palier). Bornée à MAX_GIFTS en attente. false si profil absent ou borne atteinte.
+function ConstructionService.GrantGift(player: Player): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false
+	end
+	local data = profile.Data
+	if data.giftsPending >= MAX_GIFTS then
+		warn(`[Construction] Cadeau non ajouté pour {player.UserId} : {data.giftsPending} déjà en attente`)
+		return false
+	end
+	data.giftsPending += 1
+	player:SetAttribute(PATTR.GiftsPending, data.giftsPending)
+	PlayerDataService.MarkDirty(player)
+	print(`[Construction] {player.UserId} reçoit une décoration offerte ({data.giftsPending} en attente)`)
+	return true
+end
+
+-- Bâtiments en quarantaine de reconstruction (E3-03) : leurs modèles n'existent pas (VisitorService ne compte
+-- alors ni location, ni café, ni décoration).
+function ConstructionService.IsInMaintenance(player: Player): boolean
+	local state = built[player]
+	return state ~= nil and state.quarantine ~= nil
+end
+
+function ConstructionService.GetGiftsPending(player: Player): number?
+	local profile = PlayerDataService.GetProfile(player)
+	return if profile then profile.Data.giftsPending else nil
 end
 
 function ConstructionService.GetAnomalies(): { [string]: number }
@@ -328,6 +468,7 @@ local function rebuild(player: Player, index: number)
 		end
 	end
 	if quarantine then
+		state.quarantine = why or "quarantine"
 		countAnomaly("rebuildQuarantine")
 		warn(
 			`[Construction] QUARANTAINE ({why}) pour {player.UserId} dans la vallée {index} : `
@@ -361,6 +502,7 @@ local function rebuild(player: Player, index: number)
 			ObjectiveService.Complete(player, spec.objective)
 		end
 	end
+	player:SetAttribute(PATTR.GiftsPending, profile.Data.giftsPending)
 	print(`[Construction] Station de {player.UserId} reconstruite dans la vallée {index} : {#grounded} objet(s)`)
 	ConstructionService.BuildingsChanged:Fire(player)
 end
@@ -391,6 +533,20 @@ local function onBuildPlace(player: Player, kind: unknown, x: unknown, z: unknow
 		cost = cost,
 		id = if record then record.id else nil,
 		kind = if typeof(kind) == "string" then kind else nil,
+		gifted = if record then record.gifted else nil,
+	})
+end
+
+local function onBuildUpgrade(player: Player, id: unknown)
+	local ok, refusal, cost, upgradedKind, level = ConstructionService.UpgradeAny(player, id)
+	sendResult(player, {
+		action = "BuildUpgrade",
+		ok = ok,
+		error = refusal,
+		cost = cost,
+		id = if typeof(id) == "number" then id else nil,
+		kind = upgradedKind,
+		level = level,
 	})
 end
 
@@ -417,6 +573,7 @@ function ConstructionService.Init() end
 function ConstructionService.Start()
 	Net.OnServerEvent(Network.Names.BuildPlace, validatePlace, onBuildPlace)
 	Net.OnServerEvent(Network.Names.BuildRemove, validateRemove, onBuildRemove)
+	Net.OnServerEvent(Network.Names.BuildUpgrade, validateRemove, onBuildUpgrade)
 	ValleyService.ValleyOccupied:Connect(rebuild)
 	ValleyService.ValleyReleased:Connect(forget)
 	Players.PlayerRemoving:Connect(forget)

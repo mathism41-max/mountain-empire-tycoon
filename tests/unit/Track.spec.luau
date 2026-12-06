@@ -92,6 +92,11 @@ local function points(flat: { number }): { Vector2 }
 	return list
 end
 
+local function refusalOfFlat(ctx: SlopeRules.SlopeContext, flat: { number }): string?
+	local _, refusal = SlopeRules.Check(ctx, flat)
+	return refusal
+end
+
 return function(test: TestKit.TestFn)
 	-- ===== Échelle =====
 
@@ -431,6 +436,104 @@ return function(test: TestKit.TestFn)
 			return true
 		end)
 		Equal(missing, "Invalid")
+	end)
+
+	-- ===== Revue QA jalon 4 (docs/reports/security-jalon4.md), corrigée au jalon 5 =====
+
+	test("E4-01 : ouverture naturelle fermée tant que pistes ET téléskis ne sont pas reconstruits", function()
+		local station: Station.StationData = {
+			nextId = 3,
+			buildings = {},
+			slopes = { { id = 1, width = 16, paid = 7_000, points = points(SLOPE_FLAT) } },
+			lifts = { { id = 2, kind = "TBar", bottom = LIFT_BOTTOM, top = LIFT_TOP, level = 1, paid = 10_000 } },
+		}
+		True(StationRules.IsOpen(station), "station brute reliée")
+		Equal(StationRules.NaturalOpen(station, {}), false, "aucune reconstruction terminée")
+		Equal(StationRules.NaturalOpen(station, { Slope = { [1] = true } }), false, "téléskis pas encore publiés")
+		Equal(StationRules.NaturalOpen(station, { Lift = { [2] = true } }), false, "pistes pas encore publiées")
+		True(StationRules.NaturalOpen(station, { Slope = { [1] = true }, Lift = { [2] = true } }), "barrière levée")
+	end)
+
+	test("E4-02 : un objet en quarantaine (non publié comme valide) ne compte pas pour l'ouverture", function()
+		local station: Station.StationData = {
+			nextId = 3,
+			buildings = {},
+			slopes = { { id = 1, width = 16, paid = 7_000, points = points(SLOPE_FLAT) } },
+			lifts = { { id = 2, kind = "TBar", bottom = LIFT_BOTTOM, top = LIFT_TOP, level = 1, paid = 10_000 } },
+		}
+		Equal(StationRules.NaturalOpen(station, { Slope = {}, Lift = { [2] = true } }), false, "piste en quarantaine")
+		Equal(
+			StationRules.NaturalOpen(station, { Slope = { [1] = true }, Lift = {} }),
+			false,
+			"téléski en quarantaine"
+		)
+		Equal(
+			StationRules.NaturalOpen(station, { Slope = { [9] = true }, Lift = { [2] = true } }),
+			false,
+			"identifiant valide d'un autre objet"
+		)
+	end)
+
+	test("remarque QA jalon 4 : tracé trop long À PLAT refusé TooLong avant tout échantillonnage", function()
+		local rays = 0
+		local counting = slopeContext({
+			heightAt = function(p: Vector2): number?
+				rays += 1
+				return greyboxHeight(p)
+			end,
+		})
+		local zigzag = { -4000, 4000, 4000, 3000, -4000, 2000, 4000, 1000 }
+		local ok, refusal, metrics = SlopeRules.Check(counting, zigzag)
+		Equal(ok, false)
+		Equal(refusal, "TooLong")
+		Nil(metrics, "aucune mesure")
+		Equal(rays, 0, "aucun rayon (hauteur) demandé")
+		Near(
+			SlopeRules.FlatLengthMeters(points(SLOPE_FLAT)),
+			310.69,
+			0.01,
+			"longueur à plat de la piste de référence"
+		)
+		Equal(refusalOfFlat(counting, { 0, 430, 0, 215, 0, 5 }), "TooLong", "~425 m à plat")
+		True(rays == 0, "toujours aucun rayon")
+	end)
+
+	test("amélioration : niveau et prix payé posés AVANT le débit, rétablis s'il est refusé", function()
+		local record = { level = 1, paid = 4_500 }
+		local seenDuringPay: { level: number, paid: number }? = nil
+		local ok, refusal = StationLedger.UpgradeThenPay(record, 12_000, function(): boolean
+			seenDuringPay = { level = record.level, paid = record.paid }
+			return true
+		end)
+		True(ok)
+		Nil(refusal)
+		Equal(record.level, 2)
+		Equal(record.paid, 16_500, "prix payé cumulé")
+		assert(seenDuringPay, "paiement appelé")
+		Equal(seenDuringPay.level, 2, "un rappel réentrant voit déjà le niveau 2")
+		Equal(seenDuringPay.paid, 16_500)
+		Equal(EconomyRules.MaxPaid("Rental", 2), 16_500, "borne de remboursement du niveau 2")
+		local refused = { level = 1, paid = 10_000 }
+		local okRefused, refusalRefused = StationLedger.UpgradeThenPay(refused, 15_000, function(): boolean
+			return false
+		end)
+		Equal(okRefused, false)
+		Equal(refusalRefused, "Funds")
+		Equal(refused.level, 1, "niveau rétabli")
+		Equal(refused.paid, 10_000, "prix payé rétabli")
+	end)
+
+	test("amélioration : prix du niveau 2 (Config) ; décoration, piste et niveau maximal -> nil", function()
+		Equal(EconomyRules.UpgradeCost("Rental", 1), Economy.Rental.Level2Cost)
+		Equal(EconomyRules.UpgradeCost("Cafe", 1), Economy.Cafe.Level2Cost)
+		Equal(EconomyRules.UpgradeCost("TBar", 1), Economy.Lift.Level2Cost)
+		Nil(EconomyRules.UpgradeCost("Rental", 2), "niveau maximal (Limits.MaxLevel = 2)")
+		Nil(EconomyRules.UpgradeCost("Bench", 1), "décoration")
+		Nil(EconomyRules.UpgradeCost("Slope", 1), "piste")
+		Nil(EconomyRules.UpgradeCost("Rental", 0))
+		Nil(EconomyRules.UpgradeCost("Rental", 1.5))
+		Nil(EconomyRules.UpgradeCost("Inconnu", 1))
+		Equal(EconomyRules.MaxPaid("TBar", 2), Economy.Lift.Cost + Economy.Lift.Level2Cost)
 	end)
 
 	test("portée E3-06 sur une ligne : distance au point le plus proche du tracé", function()

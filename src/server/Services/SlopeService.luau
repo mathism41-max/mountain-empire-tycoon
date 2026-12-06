@@ -8,13 +8,18 @@
 -- - Pose, dans un pas SYNCHRONE : profil chargé, vallée occupée par le joueur, SlopeRules.Check (Invalid, Cap :
 --   une seule piste, OutOfZone : couloir "Slope" et terrain, NotDownhill, TooShort / TooLong, NotLinked si un
 --   téléski existe, TooFar : portée E3-06, Funds), puis StationLedger.InsertThenPay (enregistrée AVANT le
---   débit "Slope", E3-02), modèle, MarkDirty, objectif TraceSlope, StationService.Refresh (ouverture).
+--   débit "Slope", E3-02), modèle, MarkDirty, objectif TraceSlope, StationService.SetValidObjects (ouverture).
 -- - Retracer = démolir (remboursement 100 % du prix payé, borné au prix de la piste la plus longue, E3-04) puis
 --   tracer à nouveau. Démolition : StationLedger.RemoveThenRefund (retirée AVANT le crédit, E3-01).
 -- - Reconstruction (ValleyOccupied) : prix payé borné (E3-04), revalidation (SlopeRules.Evaluate sans liaison
 --   ni fonds) ; piste invalide retirée et remboursée, sauf quarantaine (E3-03 : carte en erreur, aucune zone
 --   "Slope", terrain manquant) où rien n'est retiré ni écrit.
 -- - Seul service qui modifie profile.Data.station.slopes (nextId partagé, StationLedger).
+-- - Jalon 5 (corrections QA E4-01, E4-02, E3-03 b) : à la fin de la reconstruction puis après chaque pose et
+--   démolition, publie à StationService les pistes VALIDES (avec métriques et modèle) : SetValidObjects remplace
+--   les anciens Refresh (aucune ouverture calculée sur une piste brute ou en quarantaine). Pendant une
+--   quarantaine, Place et Remove sont refusés ("Maintenance") : rien n'est modifié ni écrit pendant la session.
+-- - Attribut Points du modèle (jalon 5) : points de contrôle pour la descente des figurants (client).
 --
 -- API publique (serveur seulement) :
 --   SlopeService.SlopesChanged : Signal<(Player)>
@@ -65,7 +70,13 @@ export type SlopeSummary = {
 	hasModel: boolean,
 }
 
-type BuiltState = { valley: number, models: { [number]: Model }, metrics: { [number]: SlopeMetrics } }
+-- quarantine : raison de la quarantaine de reconstruction (E3-03), nil sinon.
+type BuiltState = {
+	valley: number,
+	models: { [number]: Model },
+	metrics: { [number]: SlopeMetrics },
+	quarantine: string?,
+}
 
 local SATTR = ClientContract.SlopeAttributes
 local REFUND_KIND = "Slope" -- genre de EconomyRules.MaxPaid / RefundFor
@@ -98,6 +109,24 @@ local function ownValley(player: Player): (number?, BuiltState?)
 	return index, state
 end
 
+-- E4-01 / E4-02 : pistes valides (mesurées, donc reconstruites ou posées en jeu) publiées à StationService.
+local function publishValid(player: Player, state: BuiltState)
+	local ids: { [number]: boolean } = {}
+	for id in state.metrics do
+		ids[id] = true
+	end
+	StationService.SetValidObjects(player, "Slope", ids)
+end
+
+-- Attribut Points : « x1,z1;x2,z2;… » au dixième de stud (repère local).
+local function encodePoints(points: { Vector2 }): string
+	local parts: { string } = {}
+	for _, point in points do
+		table.insert(parts, string.format("%.1f,%.1f", point.X, point.Y))
+	end
+	return table.concat(parts, ";")
+end
+
 local function spawnModel(player: Player, index: number, record: SlopeRecord, metrics: SlopeMetrics): Model?
 	local folder = ValleyService.GetStationFolder(index)
 	local origin = ValleyService.GetOriginCFrame(index)
@@ -123,6 +152,7 @@ local function spawnModel(player: Player, index: number, record: SlopeRecord, me
 	model:SetAttribute(SATTR.LengthMeters, math.round(metrics.lengthMeters * 10) / 10)
 	model:SetAttribute(SATTR.Difficulty, metrics.difficulty)
 	model:SetAttribute(SATTR.Paid, record.paid)
+	model:SetAttribute(SATTR.Points, encodePoints(record.points))
 	model.Parent = folder
 	return model
 end
@@ -156,6 +186,9 @@ function SlopeService.Place(
 	if index == nil or state == nil then
 		return false, "NotOwner", nil, nil, nil
 	end
+	if state.quarantine ~= nil then
+		return false, "Maintenance", nil, nil, nil
+	end
 	local data = profile.Data
 	local station = data.station
 	local ok, refusal, metrics, cost = SlopeRules.Check({
@@ -188,7 +221,7 @@ function SlopeService.Place(
 	PlayerDataService.MarkDirty(player)
 	SlopeService.SlopesChanged:Fire(player)
 	ObjectiveService.Complete(player, "TraceSlope")
-	StationService.Refresh(player)
+	publishValid(player, state)
 	return true, nil, record, price, measured
 end
 
@@ -200,6 +233,9 @@ function SlopeService.Remove(player: Player, id: unknown): (boolean, ActionError
 	local index, state = ownValley(player)
 	if index == nil or state == nil then
 		return false, "NotOwner", nil, nil
+	end
+	if state.quarantine ~= nil then
+		return false, "Maintenance", nil, nil
 	end
 	if not Guard.Integer(id, 1, Limits.MaxId) then
 		return false, "Invalid", nil, nil
@@ -231,7 +267,7 @@ function SlopeService.Remove(player: Player, id: unknown): (boolean, ActionError
 	end
 	PlayerDataService.MarkDirty(player)
 	SlopeService.SlopesChanged:Fire(player)
-	StationService.Refresh(player)
+	publishValid(player, state)
 	return true, nil, refund, record
 end
 
@@ -320,6 +356,7 @@ local function rebuild(player: Player, index: number)
 		attachModel(player, index, state, record, keptMetrics[position])
 	end
 	if quarantine then
+		state.quarantine = why or "quarantine"
 		countAnomaly("rebuildQuarantine")
 		warn(
 			`[Slope] QUARANTAINE ({why}) pour {player.UserId} dans la vallée {index} : piste(s) gardée(s) telle(s) `
@@ -345,7 +382,8 @@ local function rebuild(player: Player, index: number)
 	if #keptRecords > 0 and not ObjectiveService.IsCompleted(player, "TraceSlope") then
 		ObjectiveService.Complete(player, "TraceSlope")
 	end
-	StationService.Refresh(player)
+	-- E4-01 : barrière de reconstruction (StationService n'ouvre qu'après les pistes ET les téléskis).
+	publishValid(player, state)
 	SlopeService.SlopesChanged:Fire(player)
 end
 

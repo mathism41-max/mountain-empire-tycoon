@@ -87,6 +87,33 @@ function BuildGeometry.ZoneFromPart(originCFrame: CFrame, partCFrame: CFrame, pa
 	}
 end
 
+-- Correctif QA E3-03 c (jalon 5) : contrôle minimal d'une zone lue sur la carte. Problème (texte) si la zone
+-- est dégénérée (côté < 2 * MIN_ZONE_HALF studs), démesurée (côté > 2 * MAX_ZONE_HALF) ou si un de ses coins sort
+-- du gabarit de la vallée [boundsMin, boundsMax] (plan local, tolérance 1 stud) ; nil si elle est acceptable.
+local MIN_ZONE_HALF = 2
+local MAX_ZONE_HALF = 1024
+
+function BuildGeometry.ZoneProblem(zone: Zone, boundsMin: Vector2, boundsMax: Vector2): string?
+	local half = zone.half
+	if half.X ~= half.X or half.Y ~= half.Y or half.X < MIN_ZONE_HALF or half.Y < MIN_ZONE_HALF then
+		return "zone trop petite"
+	end
+	if half.X > MAX_ZONE_HALF or half.Y > MAX_ZONE_HALF then
+		return "zone démesurée"
+	end
+	for _, corner in BuildGeometry.Corners(zone.center, half * 2, zone.yaw) do
+		if
+			corner.X < boundsMin.X - 1
+			or corner.X > boundsMax.X + 1
+			or corner.Y < boundsMin.Y - 1
+			or corner.Y > boundsMax.Y + 1
+		then
+			return "zone hors du gabarit de la vallée"
+		end
+	end
+	return nil
+end
+
 -- Point du plan local dans la zone orientée (bords compris).
 function BuildGeometry.PointInZone(zone: Zone, p: Vector2): boolean
 	local q = BuildGeometry.Unrotate(p - zone.center, zone.yaw)

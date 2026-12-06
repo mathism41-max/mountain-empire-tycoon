@@ -46,6 +46,9 @@ export type StationData = {
 --   NotDownhill        : un tronçon de piste ne descend pas, ou le téléski ne monte pas la pente
 --   NotLinked          : départ / arrivée de piste à plus de Slope.StationReach des gares (quand les deux existent)
 --   TooFar             : point visé trop loin du personnage (Limits.MaxBuildReach ; GDD §5 « distance »)
+-- Jalon 5 (correctif QA E3-03 b) :
+--   Maintenance        : objets de ce genre en quarantaine au chargement (carte en erreur) : pose, démolition et
+--                        amélioration refusées pendant la session, rien n'est modifié ni écrit
 export type ActionError =
 	"NotLoaded"
 	| "NotOwner"
@@ -60,6 +63,7 @@ export type ActionError =
 	| "NotDownhill"
 	| "NotLinked"
 	| "TooFar"
+	| "Maintenance"
 
 -- Métriques calculées par le serveur (jamais sauvegardées, jamais acceptées du client) : Utilities/SlopeRules
 -- (SlopeMetrics) et Utilities/LiftRules (LiftMetrics), jalon 4.

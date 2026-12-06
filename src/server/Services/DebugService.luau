@@ -32,6 +32,13 @@
 --   D:Invoke("Lift", bx, bz, tx, tz, cible?)       -> LiftService.Place (gare aval puis gare amont)
 --   D:Invoke("LiftRemove", cible?)                 -> LiftService.Remove de SON téléski
 --   D:Invoke("Station", cible?)                    -> ouverture, piste et téléski (métriques), écarts de liaison
+-- Jalon 5 (visiteurs, revenus, réputation, améliorations) :
+--   D:Invoke("Visitors", cible?)                   -> état agrégé de la simulation (étapes, files, réputation, €/min)
+--   D:Invoke("VisitorsReset", cible?)              -> repart d'un état vide (réputation et étoiles conservées)
+--   D:Invoke("VisitorsStep", n, cible?)            -> n pas simulés immédiats (1..3600), bilan exact (déterministe)
+--   D:Invoke("TimeScale", n?)                      -> n pas simulés par seconde réelle (0 = pause .. 20 ; sans n : valeur en cours)
+--   D:Invoke("Upgrade", id, cible?)                -> ConstructionService.UpgradeAny (même chemin que BuildUpgrade)
+--   D:Invoke("Reputation", valeur?, cible?)        -> fixe la réputation (0..100) ; sans valeur : lecture
 --   Avec des coordonnées en vararg, un nombre IMPAIR d'arguments numériques veut dire que le dernier est un UserId.
 -- cible (TOUJOURS en dernier) : UserId (number), nom (string), Player, ou nil = premier joueur présent.
 -- Montants en CENTIMES entiers (18000 = 180,00 €). Chaque réponse est une table { ok: boolean, error: string?, ... } ;
@@ -61,6 +68,7 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 local SlopeService = require(script.Parent.SlopeService)
 local StationService = require(script.Parent.StationService)
 local ValleyService = require(script.Parent.ValleyService)
+local VisitorService = require(script.Parent.VisitorService)
 
 local BINDABLE_NAME = "MET_Debug"
 
@@ -125,6 +133,12 @@ COMMANDS.Help = function(): Reply
 			"Lift <bx> <bz> <tx> <tz> [cible]",
 			"LiftRemove [cible]",
 			"Station [cible]",
+			"Visitors [cible]",
+			"VisitorsReset [cible]",
+			"VisitorsStep <n> [cible]",
+			"TimeScale [n]",
+			"Upgrade <id> [cible]",
+			"Reputation [valeur] [cible]",
 		},
 	}
 end
@@ -141,6 +155,9 @@ COMMANDS.Players = function(): Reply
 			objectivesCompleted = player:GetAttribute(ATTR.ObjectivesCompleted),
 			valleyIndex = ValleyService.GetValleyIndex(player),
 			stationOpen = StationService.IsOpen(player),
+			reputation = player:GetAttribute(ATTR.Reputation),
+			stars = player:GetAttribute(ATTR.Stars),
+			giftsPending = player:GetAttribute(ATTR.GiftsPending),
 		})
 	end
 	return { ok = true, players = list }
@@ -262,6 +279,7 @@ COMMANDS.Anomalies = function(): Reply
 		construction = ConstructionService.GetAnomalies(),
 		slope = SlopeService.GetAnomalies(),
 		lift = LiftService.GetAnomalies(),
+		visitor = VisitorService.GetAnomalies(),
 	}
 end
 
@@ -594,6 +612,105 @@ COMMANDS.Station = function(target: unknown): Reply
 		lifts = liftList,
 		character = tostring(ValleyService.GetCharacterLocal(player)),
 		currentObjective = player:GetAttribute(ATTR.CurrentObjective),
+	}
+end
+
+-- ===== Jalon 5 : visiteurs, réputation, améliorations =====
+
+COMMANDS.Visitors = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local state = VisitorService.GetDebugState(player)
+	if state == nil then
+		return { ok = false, error = "profil non chargé" }
+	end
+	state.ok = true
+	state.open = StationService.IsOpen(player)
+	state.text = Format.Money(state.cents)
+	return state
+end
+
+COMMANDS.VisitorsReset = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return { ok = VisitorService.DebugReset(player) }
+end
+
+COMMANDS.VisitorsStep = function(steps: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local before = balanceOf(player)
+	local report = VisitorService.DebugStep(player, steps)
+	if report == nil then
+		return { ok = false, error = "entier de 1 à 3600 attendu, station ouverte avec piste et téléski (Studio)" }
+	end
+	local after = balanceOf(player)
+	local reply: Reply = table.clone(report :: any)
+	reply.ok = true
+	reply.centsText = Format.Money(report.earned)
+	reply.before = before
+	reply.after = after
+	reply.state = VisitorService.GetDebugState(player)
+	return reply
+end
+
+COMMANDS.TimeScale = function(value: unknown): Reply
+	if value == nil then
+		return { ok = true, timeScale = VisitorService.GetTimeScale() }
+	end
+	local ok, current = VisitorService.SetTimeScale(value)
+	return { ok = ok, timeScale = current, error = if ok then nil else "entier de 0 (pause) à 20 attendu (Studio)" }
+end
+
+COMMANDS.Upgrade = function(id: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local before = balanceOf(player)
+	local ok, refusal, cost, kind, level = ConstructionService.UpgradeAny(player, id)
+	local after = balanceOf(player)
+	return {
+		ok = ok,
+		error = refusal,
+		kind = kind,
+		level = level,
+		cost = cost,
+		costText = if cost then Format.Money(cost) else nil,
+		before = before,
+		after = after,
+		text = if after then Format.Money(after) else nil,
+		currentObjective = player:GetAttribute(ATTR.CurrentObjective),
+	}
+end
+
+COMMANDS.Reputation = function(value: unknown, target: unknown): Reply
+	-- Un seul argument non numérique : c'est la cible (lecture).
+	if value ~= nil and typeof(value) ~= "number" and target == nil then
+		value, target = nil, value
+	end
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local ok = true
+	if value ~= nil then
+		ok = VisitorService.SetReputation(player, value)
+	end
+	return {
+		ok = ok,
+		error = if ok then nil else "nombre attendu (Studio, profil chargé)",
+		reputation = player:GetAttribute(ATTR.Reputation),
+		stars = player:GetAttribute(ATTR.Stars),
+		giftsPending = player:GetAttribute(ATTR.GiftsPending),
+		currentObjective = player:GetAttribute(ATTR.CurrentObjective),
+		cents = balanceOf(player),
 	}
 end
 

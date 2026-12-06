@@ -1,0 +1,121 @@
+--!strict
+-- Visitor : contrats de la simulation des visiteurs (étapes du cycle, bulles, état simulé d'une vallée, environnement de la station, bilan d'un pas, instantané répliqué). Propriétaire : lead-luau-developer.
+-- Module PUR (aucun service ni Instance). Règles : Utilities/VisitorRules ; codage réseau : Utilities/VisitorCodec.
+-- Référence : GDD v1.1 §5 (cycle visiteur, arrivées, satisfaction, réputation, bulles) ; docs/TechnicalArchitecture.md
+-- §3 (VisitorService) et §8 quinquies. AUCUN objet par visiteur côté serveur : un visiteur simulé est une petite
+-- table ; le client anime au plus Economy.Visitors.MaxVisible figurants à partir de l'instantané.
+
+-- Étapes du cycle (codes sur 1 octet dans l'instantané). Ordre du GDD : arrivée à pied -> location si besoin ->
+-- forfait à la gare aval -> file -> montée -> descente (x Descents) -> café (si présent et file < QueueSkip) ->
+-- départ à pied. LeaveLost : reparti faute de location (bulle « Pas de skis à louer ! »).
+local Stages = table.freeze({
+	WalkIn = 1,
+	RentalQueue = 2,
+	Renting = 3,
+	LiftQueue = 4,
+	Lift = 5,
+	Descent = 6,
+	CafeQueue = 7,
+	Cafe = 8,
+	WalkOut = 9,
+	LeaveLost = 10,
+})
+
+-- Bulles lisibles en jeu (GDD §5). Textes : client/UI/Strings.Bubbles.
+local Bubbles = table.freeze({
+	None = 0,
+	NoRental = 1, -- « Pas de skis à louer ! »
+	Cold = 2, -- « J'ai froid, un chocolat ? »
+	TooLong = 3, -- « Trop d'attente… »
+	GreatSlope = 4, -- « Super piste ! »
+})
+
+export type Stage = number -- une valeur de Stages
+export type Bubble = number -- une valeur de Bubbles
+
+-- Visiteur simulé (serveur, en mémoire seulement : jamais sauvegardé, la vallée se repeuple à l'arrivée).
+export type VisitorRecord = {
+	id: number, -- 1..65535, cyclique (identifiant d'affichage)
+	stage: Stage,
+	timer: number, -- secondes restantes de l'étape minutée en cours
+	duration: number, -- durée totale de l'étape minutée en cours (progression affichée)
+	needsRental: boolean, -- arrivé sans matériel
+	lapsLeft: number, -- descentes restantes
+	wait: number, -- secondes cumulées dans la file du téléski (malus au-delà de WaitFreeSeconds)
+	satExtra: number, -- bonus / malus acquis en route (café, location niv. 2, pas de café)
+	noCafe: boolean, -- reparti sans chocolat (bulle « J'ai froid »)
+}
+
+-- État simulé d'UNE vallée (station d'un joueur). Déterministe : mêmes entrées -> mêmes sorties.
+export type SimState = {
+	tick: number, -- pas simulés depuis la création de l'état
+	visitors: { VisitorRecord }, -- ordre d'arrivée (ordre de traitement)
+	nextVisitorId: number, -- identifiant du prochain arrivé (cyclique)
+	arrivalAcc: number, -- fraction d'arrivée accumulée
+	arrivals: number, -- arrivées depuis la création de l'état (motif « 1 sur 2 sans matériel »)
+	liftQueue: { VisitorRecord },
+	rentalQueue: { VisitorRecord },
+	cafeQueue: { VisitorRecord },
+	liftClock: number, -- secondes avant la prochaine perche
+	rentalBusy: number, -- secondes avant que le guichet de location soit libre
+	cafeBusy: number,
+	reputation: number, -- 0..100 (copie de travail ; sauvegardée par VisitorService)
+	stars: number, -- paliers atteints (ne redescend jamais)
+	recentCents: { number }, -- revenu clients des 60 derniers pas (anneau)
+	recentIndex: number,
+}
+
+-- Environnement de la station lu par la simulation (recalculé par VisitorService à chaque changement).
+export type StationEnv = {
+	open: boolean, -- StationService.IsOpen (ouverture naturelle sur objets reconstruits, ou forcée en Studio)
+	liftLevel: number, -- 0 = aucun téléski
+	liftLengthMeters: number,
+	slopeLengthMeters: number, -- 0 = aucune piste
+	rentalLevel: number, -- 0 = aucune location
+	cafeLevel: number, -- 0 = aucun café
+	decorCount: number, -- décorations posées (achetées et offertes)
+}
+
+-- Bilan cumulé d'un ou plusieurs pas (VisitorService crédite et sauvegarde à partir de ce bilan).
+export type StepReport = {
+	steps: number,
+	earned: number, -- revenu clients total (centimes)
+	passes: number, -- forfaits payés
+	rentals: number, -- locations payées
+	cocoas: number, -- chocolats servis
+	cocoaCents: number, -- dont chocolats (prix niv. 1 ou 2)
+	arrivals: number, -- skieurs accueillis (statistique et objectif « Accueille 100 skieurs »)
+	departures: number,
+	lost: number, -- repartis faute de location
+	satisfactionSum: number, -- somme des satisfactions au départ
+	starsGained: number, -- paliers franchis pendant ces pas
+}
+
+-- Visiteur dans l'instantané répliqué (6 octets).
+export type SnapshotVisitor = {
+	id: number,
+	stage: Stage,
+	progress: number, -- 0..255 : avancement de l'étape minutée, ou rang dans une file (0 = en tête)
+	duration: number, -- 0..255 s : durée de l'étape minutée (0 pour une file)
+	needsRental: boolean,
+	bubble: Bubble,
+}
+
+-- Instantané d'une vallée (serveur -> client, UnreliableRemoteEvent VisitorState, au plus 1 par seconde).
+export type Snapshot = {
+	valley: number, -- 1..6
+	open: boolean,
+	timeScale: number, -- pas simulés par seconde réelle (1 hors Studio ; 0 = pause en Studio)
+	tick: number, -- 0..65535 (cyclique)
+	passes: number, -- forfaits / locations / chocolats payés depuis l'instantané précédent (pièces affichées)
+	rentals: number,
+	cocoas: number,
+	cocoaPrice: number, -- centimes d'un chocolat (affichage)
+	visitors: { SnapshotVisitor },
+}
+
+return table.freeze({
+	Stages = Stages,
+	Bubbles = Bubbles,
+	SnapshotVersion = 1,
+})

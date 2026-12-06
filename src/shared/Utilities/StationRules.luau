@@ -47,4 +47,29 @@ function StationRules.IsOpen(station: Station.StationData, reach: number?): bool
 	return false
 end
 
+-- Identifiants des pistes et téléskis VALIDES (reconstruits ou posés en jeu), par genre. nil pour un genre =
+-- reconstruction de ce genre pas encore terminée.
+export type ValidObjects = { Slope: { [number]: boolean }?, Lift: { [number]: boolean }? }
+
+-- Corrections QA E4-01 et E4-02 (jalon 5) : ouverture NATURELLE de la station. Fermée tant que la reconstruction
+-- des pistes ET des téléskis n'est pas terminée (barrière : aucune ouverture ni prime OpenStation calculée sur la
+-- station brute relue du disque), puis ouverte seulement par une piste et un téléski valides (un objet gardé en
+-- quarantaine, sans modèle, ne compte pas).
+function StationRules.NaturalOpen(station: Station.StationData, valid: ValidObjects, reach: number?): boolean
+	local slopeIds, liftIds = valid.Slope, valid.Lift
+	if slopeIds == nil or liftIds == nil then
+		return false
+	end
+	for _, slope in station.slopes do
+		if slopeIds[slope.id] then
+			for _, lift in station.lifts do
+				if liftIds[lift.id] and StationRules.IsLinked(slope.points, lift, reach) then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
 return table.freeze(StationRules)

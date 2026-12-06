@@ -36,6 +36,12 @@ export type WorldConfig = {
 	TrackMinSegment: number, -- longueur minimale d'un tronçon de piste à plat (studs) : points confondus refusés
 	SlopeMinSegmentDrop: number, -- dénivelé minimal d'un tronçon (studs) pour qu'il « descende » (bruit du terrain)
 	LiftMinRise: number, -- dénivelé minimal entre gare aval et gare amont (studs)
+	-- Visiteurs (jalon 5, affichage client seulement ; PROVISOIRE, à placer avec l'Art) : points du repère local
+	-- par lesquels les figurants arrivent à pied et repartent (bord bas du front de neige du gabarit greybox).
+	DefaultBoundsMin: Vector2,
+	DefaultBoundsMax: Vector2,
+	VisitorEntrance: Vector2,
+	VisitorExit: Vector2,
 	MetersToStuds: (meters: number) -> number,
 	StudsToMeters: (studs: number) -> number,
 }
@@ -62,6 +68,12 @@ local World: WorldConfig = table.freeze({
 	TrackMinSegment = 8,
 	SlopeMinSegmentDrop = 0.5,
 	LiftMinRise = 4,
+	-- Gabarit (plan local X, Z) d'une vallée sans attributs BoundsMin / BoundsMax (mêmes valeurs que l'outil greybox) :
+	-- contrôle minimal des zones (E3-03 c) et recherche de la vallée d'un personnage (réplication des visiteurs).
+	DefaultBoundsMin = Vector2.new(-200, -120),
+	DefaultBoundsMax = Vector2.new(200, 440),
+	VisitorEntrance = Vector2.new(-30, -116),
+	VisitorExit = Vector2.new(30, -116),
 	MetersToStuds = function(meters: number): number
 		return meters * STUDS_PER_METER
 	end,
