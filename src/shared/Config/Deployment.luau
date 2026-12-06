@@ -23,8 +23,9 @@ local Deployment: DeploymentConfig = table.freeze({
 	DevSuffix = "_DEV",
 	-- Vide : aucune place de production n'existe encore. Format : [123456789] = true.
 	ProductionPlaceIds = table.freeze({}),
-	-- Places de test publiées (persistance, verrou entre serveurs, QA). Vide pour l'instant.
-	TestPlaceIds = table.freeze({}),
+	-- Places de test publiées (persistance, verrou entre serveurs, QA).
+	-- 128183074660709 : MET_Sandbox, place de test privée publiée par le propriétaire (DEC-013, DEC-017).
+	TestPlaceIds = table.freeze({ [128183074660709] = true }),
 })
 
 return Deployment

@@ -107,3 +107,6 @@ Recopiée depuis docs/Audit_2026-12-06.md (« Décisions du créateur » et sect
 Réponses du propriétaire (« 1. vallé vierge 2. d'accord ») aux contradictions relevées à la lecture de D12 :
 1. Le joueur reçoit une **vallée enneigée vierge** (GDD et code inchangés : le décor « station abandonnée » reste réservé aux vallées inoccupées). La cinématique d'arrivée de D12 devra être réécrite en conséquence à l'alpha (pas de station abandonnée découverte dans la vallée du joueur).
 2. Narrative Designer et Animation Specialist restent archivés et ne seront réactivés qu'à l'alpha, pour les cinématiques.
+
+## DEC-017 — Place de test ajoutée aux places autorisées (2026-12-06)
+Le propriétaire a lancé MET_Sandbox depuis l'application Roblox (serveur en ligne) et a été expulsé (« Ce serveur n'est pas configuré pour enregistrer les stations ») : règle « fermé par défaut » de `Config/Deployment`, liste des places de test vide. Le Studio Director ajoute le PlaceId de la place de test privée **128183074660709** à `TestPlaceIds` (store `MET_PlayerData_DEV`), dans le cadre de DEC-013. Aucune place de production n'est listée. Effet en ligne seulement après une nouvelle publication de la place par le propriétaire.
