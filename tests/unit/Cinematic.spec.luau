@@ -148,11 +148,11 @@ return function(test: TestKit.TestFn)
 		local south = CinematicRules.Resolve(point, context(SOUTH, nil))
 		local north = CinematicRules.Resolve(point, context(NORTH, nil))
 		local relSouth, relNorth = SOUTH:PointToObjectSpace(south), NORTH:PointToObjectSpace(north)
-		Near(relSouth.X, -40 * S, 1e-6)
-		Near(relSouth.Z, 120 * S, 1e-6)
+		Near(relSouth.X, -40 * S, 1e-3) -- Vector3 en flottants 32 bits
+		Near(relSouth.Z, 120 * S, 1e-3) -- Vector3 en flottants 32 bits
 		Near((relSouth - relNorth).Magnitude, 0, 1e-4)
 		-- Hauteur : sol du gabarit + above.
-		Near(south.Y, SOUTH.Y + ValleyTemplate.HeightMeters(-40, 120) * S + 50, 1e-6)
+		Near(south.Y, SOUTH.Y + ValleyTemplate.HeightMeters(-40, 120) * S + 50, 1e-3) -- Vector3 en flottants 32 bits
 		-- Le nord est bien de l'autre côté du massif.
 		True(north.Z > 0 and south.Z < 0)
 	end)
