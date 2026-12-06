@@ -5,7 +5,27 @@
 
 -- Catalogue des bâtiments du prototype D3 (prix : Config/Economy). Location et café ont 2 niveaux ; les
 -- décorations (sapin, banc, lampadaire) sont des bâtiments de niveau 1, éventuellement offerts (palier de réputation).
-export type BuildingKind = "Rental" | "Cafe" | "Tree" | "Bench" | "Lamp"
+-- Phase 3 (GDD v1.3 §10.6, kit importé dans ReplicatedStorage.MET_Assets) : décorations du kit (vendues) et repère
+-- offert (WelcomeArch : objectif « Station de carte postale », jamais vendu). Les noms sont SAUVEGARDÉS : ne jamais
+-- renommer un genre existant.
+export type BuildingKind =
+	"Rental"
+	| "Cafe"
+	| "Tree"
+	| "Bench"
+	| "Lamp"
+	| "FirSmall"
+	| "FirLarge"
+	| "FirSnow"
+	| "Deckchair"
+	| "Parasol"
+	| "SkiRack"
+	| "BollardLight"
+	| "Snowman"
+	| "SledWood"
+	| "Woodpile"
+	| "FlagPole"
+	| "WelcomeArch"
 export type LiftKind = "TBar"
 export type ZoneKind = "Building" | "Slope" | "Lift"
 export type Difficulty = "Green" | "Blue" | "Red" | "Black"
@@ -15,6 +35,10 @@ export type Difficulty = "Green" | "Blue" | "Red" | "Black"
 --   paid   : CENTIMES réellement payés, améliorations comprises (base du remboursement à 100 %, GDD §5)
 --   gifted : objet offert (palier de réputation) -> remboursement 0 € quel que soit `paid`
 -- rot : entier 0..Limits.RotationSteps-1 (pas de 15°).
+-- Phase 3, schéma v6 (champs OPTIONNELS : absents = valeurs d'origine ; utilisés à partir de la tranche B) :
+--   colors  : 3 emplacements de couleur (principal, secondaire, accent), entiers 0..Limits.SchemaMaxColor ;
+--             0 = couleur d'origine (palette alpine de 8 couleurs, GDD §10.4 : validée par la tranche B)
+--   fineRot : degrés AJOUTÉS au cran (0..Limits.FineRotationMax) : orientation au degré = rot x 15 + fineRot
 export type BuildingRecord = {
 	id: number,
 	kind: BuildingKind,
@@ -24,12 +48,25 @@ export type BuildingRecord = {
 	level: number,
 	paid: number,
 	gifted: boolean,
+	colors: { number }?,
+	fineRot: number?,
 }
 -- width en studs ; points de contrôle du tracé, 2..Limits.MaxSlopePoints (jeu : Economy.Slope.MinPoints..MaxPoints,
 -- du départ en haut à l'arrivée en bas). paid : centimes payés pour ce tracé.
--- LiftRecord : bottom = gare aval (en bas), top = gare amont (en haut), repère local.
-export type SlopeRecord = { id: number, width: number, paid: number, points: { Vector2 } }
-export type LiftRecord = { id: number, kind: LiftKind, bottom: Vector2, top: Vector2, level: number, paid: number }
+-- Phase 3, schéma v6 : snow = qualité de la neige de chaque tronçon de Economy.Snow.SectionLength (20 m), du départ
+-- (haut) à l'arrivée (bas), 0..100 par pas de 0,5 (Utilities/SnowRules). Absent = neige naturelle (0). Seul
+-- SlopeService l'écrit (nouvelle piste = 0, usure à chaque descente, damage en tranche B).
+-- LiftRecord : bottom = gare aval (en bas), top = gare amont (en haut), repère local. colors : comme les bâtiments.
+export type SlopeRecord = { id: number, width: number, paid: number, points: { Vector2 }, snow: { number }? }
+export type LiftRecord = {
+	id: number,
+	kind: LiftKind,
+	bottom: Vector2,
+	top: Vector2,
+	level: number,
+	paid: number,
+	colors: { number }?,
+}
 
 -- Forme en mémoire (serveur). nextId : prochain identifiant libre, partagé par tous les objets de la station.
 export type StationData = {
@@ -79,21 +116,44 @@ export type ActionError =
 -- Coordonnées quantifiées au demi-stud : x2 = arrondi(x * 2), entiers.
 -- Schéma v2 (forme v1 entre parenthèses, convertie par la migration PlayerData v1 -> v2) :
 -- Bâtiment : { id, kind, x2, z2, rot, level, paid, gifted (0 | 1) }   (v1 : { id, kind, x2, z2, rot })
+--   schéma v6 : + { c1, c2, c3, fineRot } en fin d'entrée (12 éléments) ; une entrée à 8 éléments reste lue
+--   (couleurs d'origine, aucun degré en plus) : le format v6 n'ajoute qu'à la fin, rien n'est réinterprété.
 export type EncodedBuilding = { number | string }
 -- Piste : { id, width2, paid, x2, z2, x2, z2, ... }                    (v1 : { id, width2, x2, z2, ... })
 export type EncodedSlope = { number }
 -- Téléski : { id, "TBar", bx2, bz2, tx2, tz2, level, paid }            (v1 : { id, "TBar", bx2, bz2, tx2, tz2 })
+--   schéma v6 : + { c1, c2, c3 } (11 éléments) ; 8 éléments toujours lus.
 export type EncodedLift = { number | string }
--- n : nextId ; b, s, l : listes codées.
+-- Neige (schéma v6) : { slopeId, h1, h2, ... } ; h = qualité x 2 (entier 0..200 : pas de 0,5 exact).
+export type EncodedSnow = { number }
+-- n : nextId ; b, s, l : listes codées ; q (v6, optionnelle) : neige des pistes.
 export type EncodedStation = {
 	n: number,
 	b: { EncodedBuilding },
 	s: { EncodedSlope },
 	l: { EncodedLift },
+	q: { EncodedSnow }?,
 }
 
-local BUILDING_KINDS: { [string]: boolean } =
-	table.freeze({ Rental = true, Cafe = true, Tree = true, Bench = true, Lamp = true })
+local BUILDING_KINDS: { [string]: boolean } = table.freeze({
+	Rental = true,
+	Cafe = true,
+	Tree = true,
+	Bench = true,
+	Lamp = true,
+	FirSmall = true,
+	FirLarge = true,
+	FirSnow = true,
+	Deckchair = true,
+	Parasol = true,
+	SkiRack = true,
+	BollardLight = true,
+	Snowman = true,
+	SledWood = true,
+	Woodpile = true,
+	FlagPole = true,
+	WelcomeArch = true,
+})
 local LIFT_KINDS: { [string]: boolean } = table.freeze({ TBar = true })
 
 local Station = {}
@@ -102,7 +162,25 @@ local Station = {}
 Station.BuildingKinds = BUILDING_KINDS
 Station.LiftKinds = LIFT_KINDS
 -- Liste ordonnée des genres de bâtiments (même contenu que BuildingKinds).
-Station.BuildingKindList = table.freeze({ "Rental", "Cafe", "Tree", "Bench", "Lamp" } :: { BuildingKind })
+Station.BuildingKindList = table.freeze({
+	"Rental",
+	"Cafe",
+	"Tree",
+	"Bench",
+	"Lamp",
+	"FirSmall",
+	"FirLarge",
+	"FirSnow",
+	"Deckchair",
+	"Parasol",
+	"SkiRack",
+	"BollardLight",
+	"Snowman",
+	"SledWood",
+	"Woodpile",
+	"FlagPole",
+	"WelcomeArch",
+} :: { BuildingKind })
 
 function Station.Empty(): StationData
 	return { nextId = 1, buildings = {}, slopes = {}, lifts = {} }

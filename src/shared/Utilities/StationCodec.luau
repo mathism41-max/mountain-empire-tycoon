@@ -11,6 +11,10 @@
 -- bornes ne part jamais sur disque).
 -- Format v2 (schéma PlayerData 2) : niveau, prix payé (centimes) et indicateur « offerte ». La forme v1 est
 -- convertie par la migration PlayerData v1 -> v2 AVANT le décodage : ce module ne lit que la forme v2.
+-- Format v6 (schéma PlayerData 6, phase 3) : AJOUTS EN FIN D'ENTRÉE seulement (rien n'est réinterprété) :
+-- bâtiment à 12 éléments (+ c1, c2, c3, fineRot), téléski à 11 éléments (+ c1, c2, c3), liste optionnelle `q`
+-- (neige : { slopeId, h1..hn }, h = qualité x 2). Une entrée v2 (8 éléments) reste lue : couleurs 0, fineRot 0.
+-- Encode écrit toujours la forme v6 complète.
 
 local Limits = require(script.Parent.Parent.Config.Limits)
 local Station = require(script.Parent.Parent.Types.Station)
@@ -23,6 +27,10 @@ local WIDTH2_MIN = Limits.SlopeWidthMin * 2
 local WIDTH2_MAX = Limits.SlopeWidthMax * 2
 local SLOPE_HEADER = 3 -- id, width2, paid
 local MIN_SLOPE_POINTS = 2
+local BUILDING_BASE = 8 -- { id, kind, x2, z2, rot, level, paid, gifted }
+local BUILDING_FULL = BUILDING_BASE + Limits.ColorSlots + 1 -- + c1, c2, c3, fineRot (v6)
+local LIFT_BASE = 8 -- { id, kind, bx2, bz2, tx2, tz2, level, paid }
+local LIFT_FULL = LIFT_BASE + Limits.ColorSlots -- + c1, c2, c3 (v6)
 
 local StationCodec = {}
 
@@ -54,12 +62,49 @@ local function isPaid(value: unknown): boolean
 	return isInt(value, 0, Limits.MaxCents)
 end
 
--- { id, kind, x2, z2, rot, level, paid, gifted (0 | 1) }
+-- Couleurs v6 : ColorSlots entiers 0..SchemaMaxColor à partir de l'indice `first`.
+local function checkColors(e: { any }, first: number): boolean
+	for i = first, first + Limits.ColorSlots - 1 do
+		if not isInt(e[i], 0, Limits.SchemaMaxColor) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Couleurs d'une entrée (zéros pour une entrée v2 sans couleurs).
+local function readColors(e: { any }, count: number, base: number): { number }
+	local colors = table.create(Limits.ColorSlots, 0)
+	if count > base then
+		for slot = 1, Limits.ColorSlots do
+			colors[slot] = e[base + slot]
+		end
+	end
+	return colors
+end
+
+-- Couleurs en mémoire -> 3 entiers (0 si absentes ; une valeur invalide fera écarter l'entrée par check*).
+local function writeColors(e: { any }, colors: { number }?)
+	for slot = 1, Limits.ColorSlots do
+		table.insert(e, if colors then colors[slot] or 0 else 0)
+	end
+end
+
+-- { id, kind, x2, z2, rot, level, paid, gifted (0 | 1) [, c1, c2, c3, fineRot] }
 local function checkBuilding(entry: unknown, seen: { [number]: boolean }): boolean
 	if typeof(entry) ~= "table" then
 		return false
 	end
 	local e = entry :: { any }
+	local count = #e
+	if count ~= BUILDING_BASE and count ~= BUILDING_FULL then
+		return false
+	end
+	if count == BUILDING_FULL then
+		if not checkColors(e, BUILDING_BASE + 1) or not isInt(e[BUILDING_FULL], 0, Limits.FineRotationMax) then
+			return false
+		end
+	end
 	return typeof(e[2]) == "string"
 		and Station.BuildingKinds[e[2]] == true
 		and isInt(e[3], -COORD2_LIMIT, COORD2_LIMIT)
@@ -97,6 +142,13 @@ local function checkLift(entry: unknown, seen: { [number]: boolean }): boolean
 		return false
 	end
 	local e = entry :: { any }
+	local count = #e
+	if count ~= LIFT_BASE and count ~= LIFT_FULL then
+		return false
+	end
+	if count == LIFT_FULL and not checkColors(e, LIFT_BASE + 1) then
+		return false
+	end
 	for i = 3, 6 do
 		if not isInt(e[i], -COORD2_LIMIT, COORD2_LIMIT) then
 			return false
@@ -111,6 +163,31 @@ local function checkLift(entry: unknown, seen: { [number]: boolean }): boolean
 		and isLevel(e[7])
 		and isPaid(e[8])
 		and claimId(e[1], seen)
+end
+
+-- Neige v6 : { slopeId, h1..hn }, piste connue et pas encore pourvue, 1..SchemaMaxSnowSections valeurs 0..200.
+local function checkSnow(entry: unknown, slopesById: { [number]: Station.SlopeRecord }): boolean
+	if typeof(entry) ~= "table" then
+		return false
+	end
+	local e = entry :: { any }
+	local count = #e
+	if count < 2 or count - 1 > Limits.SchemaMaxSnowSections then
+		return false
+	end
+	if not isInt(e[1], 1, Limits.MaxId) then
+		return false
+	end
+	local slope = slopesById[e[1]]
+	if slope == nil or slope.snow ~= nil then
+		return false
+	end
+	for i = 2, count do
+		if not isInt(e[i], 0, 200) then
+			return false
+		end
+	end
+	return true
 end
 
 -- ===== Décodage =====
@@ -148,6 +225,8 @@ function StationCodec.Decode(raw: unknown): (StationData, number)
 				level = e[6],
 				paid = e[7],
 				gifted = e[8] == 1,
+				colors = readColors(e, #e, BUILDING_BASE),
+				fineRot = if #e == BUILDING_FULL then e[BUILDING_FULL] else 0,
 			})
 			maxId = math.max(maxId, e[1])
 		else
@@ -179,10 +258,32 @@ function StationCodec.Decode(raw: unknown): (StationData, number)
 				top = Vector2.new(e[5] / 2, e[6] / 2),
 				level = e[7],
 				paid = e[8],
+				colors = readColors(e, #e, LIFT_BASE),
 			})
 			maxId = math.max(maxId, e[1])
 		else
 			dropped += 1
+		end
+	end
+
+	-- Neige (v6) : rattachée à une piste décodée, au plus une liste par piste ; liste invalide écartée (la piste
+	-- garde alors une neige neuve, recalée par SlopeService.rebuild).
+	local slopesById: { [number]: Station.SlopeRecord } = {}
+	for _, slope in station.slopes do
+		slopesById[slope.id] = slope
+	end
+	if r.q ~= nil then
+		for _, entry in ipairs(list(r.q)) do
+			if checkSnow(entry, slopesById) then
+				local e = entry :: { number }
+				local sections = table.create(#e - 1, 0)
+				for i = 2, #e do
+					sections[i - 1] = e[i] / 2
+				end
+				slopesById[e[1]].snow = sections
+			else
+				dropped += 1
+			end
 		end
 	end
 
@@ -199,7 +300,8 @@ end
 function StationCodec.Encode(station: StationData): (EncodedStation, number)
 	local seen: { [number]: boolean } = {}
 	local dropped = 0
-	local encoded: EncodedStation = { n = station.nextId, b = {}, s = {}, l = {} }
+	local encoded: EncodedStation = { n = station.nextId, b = {}, s = {}, l = {}, q = {} }
+	local snow: { Station.EncodedSnow } = {}
 
 	for _, building in station.buildings do
 		local e: Station.EncodedBuilding = {
@@ -212,6 +314,8 @@ function StationCodec.Encode(station: StationData): (EncodedStation, number)
 			building.paid,
 			if building.gifted == true then 1 else 0,
 		}
+		writeColors(e, building.colors)
+		table.insert(e, building.fineRot or 0)
 		if #encoded.b < Limits.SchemaMaxBuildings and checkBuilding(e, seen) then
 			table.insert(encoded.b, e)
 		else
@@ -227,6 +331,22 @@ function StationCodec.Encode(station: StationData): (EncodedStation, number)
 		end
 		if #encoded.s < Limits.SchemaMaxSlopes and checkSlope(e, seen) then
 			table.insert(encoded.s, e)
+			if slope.snow ~= nil and #slope.snow > 0 then
+				local q: Station.EncodedSnow = { slope.id }
+				for _, quality in slope.snow do
+					table.insert(
+						q,
+						if typeof(quality) == "number" and quality == quality
+							then math.clamp(math.round(quality * 2), 0, 200)
+							else 0
+					)
+				end
+				if #q - 1 <= Limits.SchemaMaxSnowSections then
+					table.insert(snow, q)
+				else
+					dropped += 1
+				end
+			end
 		else
 			dropped += 1
 		end
@@ -243,6 +363,7 @@ function StationCodec.Encode(station: StationData): (EncodedStation, number)
 			lift.level,
 			lift.paid,
 		}
+		writeColors(e, lift.colors)
 		if #encoded.l < Limits.SchemaMaxLifts and checkLift(e, seen) then
 			table.insert(encoded.l, e)
 		else
@@ -253,6 +374,7 @@ function StationCodec.Encode(station: StationData): (EncodedStation, number)
 	if not isInt(encoded.n, 1, Limits.MaxId) then
 		encoded.n = 1
 	end
+	encoded.q = snow
 	return encoded, dropped
 end
 

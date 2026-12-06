@@ -16,7 +16,8 @@ export type DebitReason = "Slope" | "Lift" | "Building" | "Decor" | "Upgrade" | 
 
 export type MoneyReason = CreditReason | DebitReason
 
--- Objectifs guidés du prototype (GDD §5, ordre d'affichage dans Config/Economy.Objectives).
+-- Objectifs guidés (GDD §5 ; phase 3 : GDD v1.3 §10.5, 13 objectifs ; ordre d'affichage dans Config/Economy.Objectives).
+-- Les identifiants sont SAUVEGARDÉS (objectivesCompleted) : ne jamais renommer un identifiant existant.
 export type ObjectiveId =
 	"TraceSlope"
 	| "OpenStation"
@@ -26,8 +27,11 @@ export type ObjectiveId =
 	| "UpgradeLift"
 	| "Serve50Chocolates"
 	| "Star2"
+	| "GroomSlope" -- phase 3 : « Dame ta piste » (qualité moyenne de la neige >= 90)
 	| "Star3"
+	| "PostcardStation" -- phase 3 : « Station de carte postale » (beauté de la station >= 90), récompense en OBJET
 	| "Welcome100Skiers"
+	| "Welcome200Skiers" -- phase 3 : « Accueille 200 skieurs »
 
 -- Condition de réussite (évaluée par le serveur ; le branchement réel arrive avec construction et visiteurs).
 --   threshold : réputation minimale (Reputation), niveau (LiftLevel), compteur (ChocolatesServed, SkiersWelcomed).
@@ -40,13 +44,19 @@ export type ObjectiveConditionKind =
 	| "LiftLevel"
 	| "ChocolatesServed"
 	| "SkiersWelcomed"
+	| "SnowQuality" -- phase 3 : qualité moyenne de la neige de la piste (0..100), évaluée par SlopeService
+	| "StationBeauty" -- phase 3 : beauté de la station (0..100), évaluée par BeautyService
 
+-- reward : prime en centimes, entier > 0, versée une seule fois par sauvegarde ; OU 0 avec `gift` (phase 3,
+-- DEC-027 point 3 : récompense en OBJET, AUCUN argent). gift : genre de bâtiment « repère » (catégorie Landmark de
+-- Config/Buildings) dont la pose gratuite devient permise (1 par vallée, remboursement 0 €, ConstructionService).
 export type ObjectiveSpec = {
 	id: ObjectiveId,
 	text: string, -- texte affiché (une ligne)
-	reward: number, -- prime en centimes, entier > 0, versée une seule fois par sauvegarde
+	reward: number,
 	condition: ObjectiveConditionKind,
 	threshold: number?,
+	gift: string?,
 }
 
 -- Refus de ObjectiveService.Complete.

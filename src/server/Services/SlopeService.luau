@@ -20,6 +20,13 @@
 --   les anciens Refresh (aucune ouverture calculée sur une piste brute ou en quarantaine). Pendant une
 --   quarantaine, Place et Remove sont refusés ("Maintenance") : rien n'est modifié ni écrit pendant la session.
 -- - Attribut Points du modèle (jalon 5) : points de contrôle pour la descente des figurants (client).
+-- - Phase 3, tranche A (GDD v1.3 §10.2, critères §10.8 n° 1 et 13) : NEIGE de chaque piste (record.snow, seul
+--   service qui l'écrit) : tronçons de Economy.Snow.SectionLength (SnowRules). Piste posée ou retracée : neige
+--   neuve (Snow.Start = 0, « Tracée »). Reconstruction : neige relue recalée sur le nombre de tronçons de la piste
+--   mesurée (SnowRules.Resize). Usure : ApplyWear(player, id, descentes), appelée par VisitorService avec le
+--   nombre de descentes terminées (station fermée : aucune descente, aucune usure). Objectif SnowQuality
+--   (« Dame ta piste ») évalué quand la neige MONTE (damage en tranche B, SetSnowForDebug en Studio) et à la
+--   reconstruction. Aucune Remote : le client ne modifie jamais la neige.
 --
 -- API publique (serveur seulement) :
 --   SlopeService.SlopesChanged : Signal<(Player)>
@@ -27,11 +34,16 @@
 --   SlopeService.Remove(player, id): (boolean, ActionError?, number? refund, SlopeRecord?)
 --   SlopeService.Describe(player): { SlopeSummary }?   -- pistes et métriques (MET_Debug, futurs visiteurs)
 --   SlopeService.ResetProfileForDebug(player): boolean  -- MET_Debug "ResetProfile" (Studio, store _DEV)
+--   SlopeService.GetMainSlope(player): (number? id, number lengthMeters, { number } snow)  -- piste des visiteurs (copie)
+--   SlopeService.ApplyWear(player, id, descents): boolean  -- usure de la neige (VisitorService)
+--   SlopeService.SetSnowForDebug(player, quality): boolean  -- Studio : toute la neige de la piste à `quality`
 --   SlopeService.GetAnomalies(): { [string]: number } -- "rebuildRemoved", "rebuildQuarantine", "paidClamped", "modelMissing"
 -- Remotes : SlopePlace, SlopeRemove (Net : débit, Guard) -> ActionResult.
+-- Attributs : SnowQuality et Snow du modèle de piste, SnowQuality du Player (piste des visiteurs).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
@@ -45,6 +57,7 @@ local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local Signal = require(Shared.Utilities.Signal)
 local SlopeRules = require(Shared.Utilities.SlopeRules)
+local SnowRules = require(Shared.Utilities.SnowRules)
 local Station = require(Shared.Types.Station)
 local StationLedger = require(Shared.Utilities.StationLedger)
 local TrackModels = require(Shared.Utilities.TrackModels)
@@ -80,6 +93,7 @@ type BuiltState = {
 }
 
 local SATTR = ClientContract.SlopeAttributes
+local PATTR = ClientContract.PlayerAttributes
 local REFUND_KIND = "Slope" -- genre de EconomyRules.MaxPaid / RefundFor
 
 local SlopeService = {}
@@ -117,6 +131,63 @@ local function publishValid(player: Player, state: BuiltState)
 		ids[id] = true
 	end
 	StationService.SetValidObjects(player, "Slope", ids)
+end
+
+-- ===== Neige (phase 3) =====
+
+-- Piste des visiteurs : la plus longue piste VALIDE (même règle que VisitorService.computeEnv). nil sans piste.
+local function mainRecord(player: Player): (SlopeRecord?, number)
+	local profile = PlayerDataService.GetProfile(player)
+	local state = built[player]
+	if profile == nil or state == nil then
+		return nil, 0
+	end
+	local best: SlopeRecord? = nil
+	local bestLength = 0
+	for _, record in profile.Data.station.slopes do
+		local metrics = state.metrics[record.id]
+		if metrics and metrics.lengthMeters > bestLength then
+			best, bestLength = record, metrics.lengthMeters
+		end
+	end
+	return best, bestLength
+end
+
+-- Attribut Snow : qualité de chaque tronçon arrondie à l'entier, séparée par des virgules.
+local function snowText(snow: { number }): string
+	local parts = table.create(#snow, "0")
+	for index, quality in snow do
+		parts[index] = tostring(math.round(quality))
+	end
+	return table.concat(parts, ",")
+end
+
+local function publishSnow(player: Player, record: SlopeRecord?)
+	local state = built[player]
+	if record and record.snow and state then
+		local model = state.models[record.id]
+		if model then
+			model:SetAttribute(SATTR.SnowQuality, math.round(SnowRules.Mean(record.snow) * 10) / 10)
+			model:SetAttribute(SATTR.Snow, snowText(record.snow))
+		end
+	end
+	local main = mainRecord(player)
+	local mean = if main and main.snow then SnowRules.Mean(main.snow) else 0
+	player:SetAttribute(PATTR.SnowQuality, math.round(mean * 10) / 10)
+end
+
+-- Objectif SnowQuality (« Dame ta piste ») : qualité moyenne de la piste des visiteurs >= seuil.
+local function checkSnowObjectives(player: Player)
+	local main = mainRecord(player)
+	if main == nil or main.snow == nil then
+		return
+	end
+	local mean = SnowRules.Mean(main.snow)
+	for _, spec in EconomyRules.ObjectivesWithCondition("SnowQuality") do
+		if mean >= (spec.threshold or 0) and not ObjectiveService.IsCompleted(player, spec.id) then
+			ObjectiveService.Complete(player, spec.id)
+		end
+	end
 end
 
 -- Attribut Points : « x1,z1;x2,z2;… » au dixième de stud (repère local).
@@ -211,7 +282,13 @@ function SlopeService.Place(
 	local placed, record, failure = StationLedger.InsertThenPay(station, station.slopes, function(id: number)
 		-- Largeur visuelle selon la couleur (Art Bible §28.1), sauvegardée avec le tracé.
 		local width = World.SlopeWidthFor(measured.difficulty)
-		local newRecord: SlopeRecord = { id = id, width = width, paid = price, points = measured.points }
+		local newRecord: SlopeRecord = {
+			id = id,
+			width = width,
+			paid = price,
+			points = measured.points,
+			snow = SnowRules.Fresh(measured.lengthMeters), -- phase 3 : piste neuve ou retracée -> neige à 0
+		}
 		return newRecord
 	end, function(): boolean
 		return EconomyService.TryDebit(player, price, "Slope")
@@ -222,6 +299,7 @@ function SlopeService.Place(
 	if table.find(station.slopes, record) ~= nil then
 		attachModel(player, index, state, record, measured)
 	end
+	publishSnow(player, record)
 	PlayerDataService.MarkDirty(player)
 	SlopeService.SlopesChanged:Fire(player)
 	ObjectiveService.Complete(player, "TraceSlope")
@@ -269,6 +347,7 @@ function SlopeService.Remove(player: Player, id: unknown): (boolean, ActionError
 	if model then
 		model:Destroy()
 	end
+	publishSnow(player, nil)
 	PlayerDataService.MarkDirty(player)
 	SlopeService.SlopesChanged:Fire(player)
 	publishValid(player, state)
@@ -298,6 +377,59 @@ function SlopeService.Describe(player: Player): { SlopeSummary }?
 	return list
 end
 
+-- Piste des visiteurs (la plus longue piste valide) : (identifiant, longueur en m, COPIE de la neige). Sans piste
+-- valide : (nil, 0, {}).
+function SlopeService.GetMainSlope(player: Player): (number?, number, { number })
+	local record, length = mainRecord(player)
+	if record == nil then
+		return nil, 0, {}
+	end
+	return record.id, length, if record.snow then table.clone(record.snow) else SnowRules.Fresh(length)
+end
+
+-- Usure de la neige de la piste `id` après `descents` descentes terminées (VisitorService, une fois par seconde
+-- réelle). Synchrone. Aucune sauvegarde anticipée : autosauvegarde ou départ (la neige n'a aucune valeur d'argent).
+function SlopeService.ApplyWear(player: Player, id: unknown, descents: unknown): boolean
+	if not Guard.Integer(descents, 1, 100_000) or not Guard.Integer(id, 1, Limits.MaxId) then
+		return false
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false
+	end
+	for _, record in profile.Data.station.slopes do
+		if record.id == id then
+			if record.snow == nil then
+				return false
+			end
+			SnowRules.WearInPlace(record.snow, descents :: number)
+			publishSnow(player, record)
+			return true
+		end
+	end
+	return false
+end
+
+-- Studio seulement (MET_Debug "SetSnow") : toute la neige de la piste des visiteurs à `quality` (0..100, demi-point).
+-- Sert aux tests du terme Neige (critère 4) et de l'objectif « Dame ta piste » avant la dameuse (tranche B).
+function SlopeService.SetSnowForDebug(player: Player, quality: unknown): boolean
+	if not RunService:IsStudio() or not Guard.NumberInRange(quality, 0, 100) then
+		return false
+	end
+	local record = mainRecord(player)
+	if record == nil or record.snow == nil then
+		return false
+	end
+	local value = math.clamp(math.round((quality :: number) * 2) / 2, 0, 100)
+	for index in record.snow do
+		record.snow[index] = value
+	end
+	publishSnow(player, record)
+	PlayerDataService.MarkDirty(player)
+	checkSnowObjectives(player)
+	return true
+end
+
 function SlopeService.GetAnomalies(): { [string]: number }
 	return table.clone(anomalies)
 end
@@ -320,6 +452,7 @@ function SlopeService.ResetProfileForDebug(player: Player): boolean
 		table.clear(state.metrics)
 		state.quarantine = nil
 	end
+	publishSnow(player, nil)
 	PlayerDataService.MarkDirty(player)
 	SlopeService.SlopesChanged:Fire(player)
 	if state then
@@ -383,8 +516,19 @@ local function rebuild(player: Player, index: number)
 		station.slopes = keptRecords -- liste mise à jour AVANT tout crédit (E3-01)
 	end
 	for position, record in keptRecords do
+		-- Phase 3 : neige recalée sur les tronçons de la piste mesurée (absente : neige neuve, profil v5).
+		local snow, resized = SnowRules.Resize(record.snow, keptMetrics[position].lengthMeters)
+		if resized and record.snow ~= nil then
+			warn(
+				`[Slope] Neige de la piste #{record.id} recalée ({#record.snow} -> {#snow} tronçons) pour {player.UserId}`
+			)
+			dirty = true
+		end
+		record.snow = snow
 		attachModel(player, index, state, record, keptMetrics[position])
+		publishSnow(player, record)
 	end
+	publishSnow(player, nil)
 	if quarantine then
 		state.quarantine = why or "quarantine"
 		countAnomaly("rebuildQuarantine")
@@ -412,6 +556,7 @@ local function rebuild(player: Player, index: number)
 	if #keptRecords > 0 and not ObjectiveService.IsCompleted(player, "TraceSlope") then
 		ObjectiveService.Complete(player, "TraceSlope")
 	end
+	checkSnowObjectives(player)
 	-- E4-01 : barrière de reconstruction (StationService n'ouvre qu'après les pistes ET les téléskis).
 	publishValid(player, state)
 	SlopeService.SlopesChanged:Fire(player)

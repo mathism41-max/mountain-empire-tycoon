@@ -26,6 +26,12 @@
 -- - Studio seulement : SetTimeScale(n) (0..MAX_TIME_SCALE pas simulés par seconde réelle ; 0 = pause),
 --   SetReputation, DebugReset, DebugStep (n pas immédiats : mesure exacte et déterministe).
 -- - Chaque simulation tourne dans un pcall : une erreur sur une station n'arrête pas les autres.
+-- - Phase 3, tranche A (GDD v1.3 §10.3, DEC-027) : l'environnement lit la beauté calculée par le SERVEUR
+--   (BeautyService : station et café) et une COPIE de la neige de la piste des visiteurs (SlopeService.GetMainSlope).
+--   Après les pas, l'usure (report.descents) est reportée sur la neige sauvegardée (SlopeService.ApplyWear) AVANT
+--   le crédit. La 2e tasse (VisitorRules) est payée par le client dans la même recette « Customer » et comptée dans
+--   stats.chocolatesServed. Notes de service et globale (NoteRules) publiées en attributs : affichage seulement,
+--   aucun argent.
 --
 -- API publique (serveur seulement) :
 --   VisitorService.GetDebugState(player): { [string]: any }?   -- état agrégé (MET_Debug "Visitors")
@@ -36,24 +42,27 @@
 --   VisitorService.DebugStep(player, n): StepReport?            -- Studio : n pas immédiats (MET_Debug "VisitorsStep")
 --   VisitorService.ResetProfileForDebug(player): boolean        -- MET_Debug "ResetProfile" (Studio, store _DEV)
 --   VisitorService.GetAnomalies(): { [string]: number }        -- "creditRefused", "simError", "starsRealigned"
--- Attributs Player : Reputation, Stars, IncomePerMinute, VisitorCount (ClientContract.PlayerAttributes).
+-- Attributs Player : Reputation, Stars, IncomePerMinute, VisitorCount, ServiceNote, GlobalNote
+-- (ClientContract.PlayerAttributes).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
-local Buildings = require(Shared.Config.Buildings)
 local ClientContract = require(Shared.Types.ClientContract)
 local Economy = require(Shared.Config.Economy)
 local Format = require(Shared.Utilities.Format)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
+local NoteRules = require(Shared.Utilities.NoteRules)
 local PlayerDataTypes = require(Shared.Types.PlayerData)
+local SnowRules = require(Shared.Utilities.SnowRules)
 local VisitorCodec = require(Shared.Utilities.VisitorCodec)
 local VisitorRules = require(Shared.Utilities.VisitorRules)
 local VisitorTypes = require(Shared.Types.Visitor)
 
+local BeautyService = require(script.Parent.BeautyService)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
 local LiftService = require(script.Parent.LiftService)
@@ -74,6 +83,7 @@ type Sim = {
 	state: SimState,
 	env: StationEnv,
 	running: boolean,
+	slopeId: number?, -- phase 3 : piste des visiteurs (usure de la neige)
 	-- Paiements depuis le dernier instantané (pièces affichées par le client).
 	passes: number,
 	rentals: number,
@@ -111,7 +121,8 @@ end
 -- ===== Environnement de la station =====
 
 -- Lu à chaque seconde réelle (quelques objets au plus) : aucun abonnement à maintenir, toujours à jour.
-local function computeEnv(player: Player): StationEnv
+-- Deuxième valeur : identifiant de la piste des visiteurs (nil sans piste valide).
+local function computeEnv(player: Player): (StationEnv, number?)
 	local env = VisitorRules.EmptyEnv()
 	env.open = StationService.IsOpen(player)
 	-- Téléski valide (mesuré à la reconstruction ou à la pose) : le premier, au niveau le plus haut.
@@ -121,27 +132,24 @@ local function computeEnv(player: Player): StationEnv
 			env.liftLengthMeters = lift.lengthMeters
 		end
 	end
-	-- Piste valide (prototype : une seule) ; plusieurs : la plus longue.
-	for _, slope in SlopeService.Describe(player) or {} do
-		local length = slope.lengthMeters
-		if length ~= nil and length > env.slopeLengthMeters then
-			env.slopeLengthMeters = length
-		end
-	end
+	-- Piste valide (prototype : une seule) ; plusieurs : la plus longue. Phase 3 : copie de sa neige.
+	local slopeId, slopeLength, snow = SlopeService.GetMainSlope(player)
+	env.slopeLengthMeters = slopeLength
+	env.snow = snow
+	-- Phase 3 : beauté calculée par le serveur (BeautyService ; 0 pendant une quarantaine de reconstruction).
+	env.stationBeauty = BeautyService.GetStation(player)
+	env.cafeBeauty = BeautyService.GetPlace(player, "Cafe")
 	-- Bâtiments : rien pendant une quarantaine de reconstruction (modèles absents).
 	if not ConstructionService.IsInMaintenance(player) then
 		for _, record in ConstructionService.GetBuildings(player) or {} do
-			local spec = Buildings.Specs[record.kind]
 			if record.kind == "Rental" then
 				env.rentalLevel = math.max(env.rentalLevel, record.level)
 			elseif record.kind == "Cafe" then
 				env.cafeLevel = math.max(env.cafeLevel, record.level)
-			elseif spec and spec.category == "Decor" then
-				env.decorCount += 1
 			end
 		end
 	end
-	return env
+	return env, slopeId
 end
 
 -- ===== Profil : réputation, étoiles, objectifs =====
@@ -153,6 +161,19 @@ local function publishAttributes(sim: Sim)
 	player:SetAttribute(PATTR.Stars, state.stars)
 	player:SetAttribute(PATTR.IncomePerMinute, VisitorRules.IncomePerMinute(state))
 	player:SetAttribute(PATTR.VisitorCount, #state.visitors)
+	-- Phase 3 : notes (affichage seulement, NoteRules ; aucun argent).
+	local env = sim.env
+	local input: NoteRules.NoteInput = {
+		open = sim.running,
+		slopeLengthMeters = env.slopeLengthMeters,
+		snowQuality = SnowRules.Mean(env.snow),
+		stationBeauty = env.stationBeauty,
+		rentalLevel = env.rentalLevel,
+		cafeLevel = env.cafeLevel,
+		meanWait = NoteRules.MeanWait(state.recentWaits),
+	}
+	player:SetAttribute(PATTR.ServiceNote, NoteRules.ServiceNote(input))
+	player:SetAttribute(PATTR.GlobalNote, NoteRules.GlobalNote(input))
 end
 
 local function checkObjectives(player: Player, data: PlayerData)
@@ -208,8 +229,9 @@ local function tickSim(sim: Sim, steps: number): StepReport?
 		return nil
 	end
 	local data = profile.Data
-	local env = computeEnv(player)
+	local env, slopeId = computeEnv(player)
 	sim.env = env
+	sim.slopeId = slopeId
 	if not VisitorRules.CanRun(env) then
 		if sim.running or #sim.state.visitors > 0 then
 			resetState(sim, data)
@@ -230,7 +252,11 @@ local function tickSim(sim: Sim, steps: number): StepReport?
 	data.stars = math.max(data.stars, state.stars)
 	local stats = data.stats
 	stats.skiersWelcomed = math.min(INT_MAX, stats.skiersWelcomed + report.arrivals)
-	stats.chocolatesServed = math.min(INT_MAX, stats.chocolatesServed + report.cocoas)
+	stats.chocolatesServed = math.min(INT_MAX, stats.chocolatesServed + report.cocoas) -- 2es tasses comprises
+	-- Phase 3 : usure de la neige sauvegardée (une par descente terminée), avant tout mouvement d'argent.
+	if report.descents > 0 and slopeId ~= nil then
+		SlopeService.ApplyWear(player, slopeId, report.descents)
+	end
 	sim.passes += report.passes
 	sim.rentals += report.rentals
 	sim.cocoas += report.cocoas

@@ -426,6 +426,15 @@ local function localPosition(geo: Geometry, visitor: SnapshotVisitor, t: number)
 		return serviceSpot(geo.cafeFront, geo.cafeOut, rank + 1, geo), false
 	elseif stage == S.Cafe then
 		return serviceSpot(geo.cafeFront, geo.cafeOut, 0, geo), false
+	elseif stage == S.Terrace then
+		-- Phase 3 : 2e tasse en terrasse, à côté de la porte du café (décalé de la file), selon l'identifiant.
+		local front = geo.cafeFront
+		if front == nil then
+			return liftQueueSpot(geo, 6), false
+		end
+		local out = geo.cafeOut
+		local side = Vector2.new(-out.Y, out.X) * (5 + (visitor.id % 4) * 2.5)
+		return front + out * (3 + (visitor.id % 3) * 2) + side, false
 	elseif stage == S.WalkOut then
 		local from = geo.cafeFront or (if #geo.slope > 0 then geo.slope[#geo.slope] else nil) or liftQueueSpot(geo, 0)
 		return lerp2(from, exit, t), false

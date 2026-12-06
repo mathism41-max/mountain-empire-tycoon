@@ -22,6 +22,12 @@ export type LimitsConfig = {
 	SchemaMaxStars: number, -- jalon 5 : étoiles sauvegardées 0..SchemaMaxStars (jeu : #Economy.Reputation.Stars)
 	SchemaMaxGifts: number, -- jalon 5 : décorations offertes en attente 0..SchemaMaxGifts
 	SchemaMaxCinematics: number, -- phase 3 : taille maximale de l'ensemble des cinématiques déjà vues (schéma v5)
+	-- Phase 3, schéma v6 :
+	SchemaMaxSnowSections: number, -- tronçons de neige par piste (400 m / 20 m = 20 au jeu)
+	SchemaMaxColor: number, -- indice de couleur sauvegardé 0..SchemaMaxColor (jeu : palette de 8, tranche B)
+	ColorSlots: number, -- emplacements de couleur par objet (principal, secondaire, accent)
+	FineRotationMax: number, -- degrés ajoutés au cran de 15° : 0..FineRotationMax (orientation au degré)
+	SchemaMaxLandmarkGifts: number, -- repères offerts (droit de pose gratuite), au plus
 	-- Bornes techniques de validation.
 	CoordinateLimit: number, -- |x|, |z| en studs, repère local de la vallée (gabarit à 2,5 : |z| <= 1 100)
 	RotationSteps: number, -- rot entier 0..RotationSteps-1 (pas de 15°)
@@ -54,6 +60,11 @@ local Limits: LimitsConfig = table.freeze({
 	SchemaMaxStars = 8,
 	SchemaMaxGifts = 32,
 	SchemaMaxCinematics = 32,
+	SchemaMaxSnowSections = 64,
+	SchemaMaxColor = 63,
+	ColorSlots = 3,
+	FineRotationMax = 14,
+	SchemaMaxLandmarkGifts = 8,
 
 	CoordinateLimit = 4096,
 	RotationSteps = 24,

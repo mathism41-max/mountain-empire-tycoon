@@ -72,6 +72,7 @@ local OBJECTIVE_FALLBACK: { [string]: string } = table.freeze({
 	Ready = "prêt !",
 	MinutesPrefix = "~",
 	MinutesSuffix = " min",
+	Gift = "cadeau :", -- phase 3 : objectif à récompense objet (Strings.Objective.Gift si l'ui-ux l'ajoute)
 })
 
 local function objectiveText(key: string): string
@@ -597,7 +598,16 @@ local function refreshWallet()
 	end
 	local current = player:GetAttribute(ATTR.CurrentObjective)
 	local objective = EconomyRules.GetObjective(current)
-	if objective then
+	if objective and objective.gift ~= nil and objective.reward == 0 then
+		-- Phase 3 : récompense OBJET (repère offert, aucun argent) : « (cadeau : Arche d'accueil) ».
+		local giftSpec = Buildings.Specs[objective.gift]
+		setText(
+			"Objective",
+			`{Strings.Hud.ObjectivePrefix}{objective.text} ({objectiveText("Gift")} {if giftSpec
+				then giftSpec.displayName
+				else objective.gift})`
+		)
+	elseif objective then
 		setText(
 			"Objective",
 			`{Strings.Hud.ObjectivePrefix}{objective.text} ({Strings.Hud.ObjectiveReward} {Format.Money(

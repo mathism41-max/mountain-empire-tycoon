@@ -44,6 +44,16 @@
 --   * R3 : sol mesuré sous le centre et les 4 coins (ConstructionRules.MeasureFooting) ; pose refusée
 --     "OutOfZone" sans terrain, "TooSteep" au-delà de World.MaxFootingDrop. Modèle : base au sol du centre et
 --     fondation de pierre jusqu'au coin le plus bas (location, café), ou base au point le plus bas (décorations).
+-- - Phase 3, tranche A (GDD v1.3 §10.5, §10.6 ; DEC-027 point 3) :
+--   * Décorations du kit (catégorie Decor) : mêmes règles que sapin, banc et lampadaire (prix, cadeaux, plafond).
+--     Modèle : copie de ReplicatedStorage.MET_Assets (BuildingModels, repli greybox).
+--   * Repère offert (catégorie Landmark : WelcomeArch). Droit de pose = profile.Data.landmarkGifts[genre] (seul
+--     propriétaire : ce service), accordé quand un objectif à récompense objet (spec.gift) est réussi
+--     (ObjectiveService.ObjectiveCompleted) et RÉPARÉ à la reconstruction à partir des objectifs réussis. Sans le
+--     droit : refus "Locked". Avec : pose gratuite (aucun débit, aucun cadeau consommé), marquée gifted,
+--     remboursement 0 € (EconomyRules.MaxPaid = 0), maxCount 1 par vallée ; le droit reste acquis (démolir puis
+--     reposer reste gratuit).
+--   * Chaque pose ou démolition émet BuildingsChanged : BeautyService recalcule la beauté (jamais le client).
 --
 -- API publique (serveur seulement) :
 --   ConstructionService.BuildingsChanged : Signal<(Player)>
@@ -58,12 +68,14 @@
 --       bâtiment de SA station, sinon téléski (LiftService.Upgrade) ; chemin de la Remote BuildUpgrade et de MET_Debug
 --   ConstructionService.GrantGift(player): boolean                  -- une décoration offerte de plus (VisitorService)
 --   ConstructionService.GetGiftsPending(player): number?
+--   ConstructionService.GrantLandmark(player, kind): boolean        -- droit de pose d'un repère (objectif à récompense objet)
+--   ConstructionService.HasLandmarkGift(player, kind): boolean
 --   ConstructionService.IsInMaintenance(player): boolean            -- quarantaine de reconstruction (E3-03)
 --   ConstructionService.ResetProfileForDebug(player): boolean       -- MET_Debug "ResetProfile" (Studio, store _DEV)
 --   ConstructionService.GetAnomalies(): { [string]: number }
 --       "rebuildRemoved", "rebuildQuarantine", "paidClamped", "modelMissing"
 -- Remotes : BuildPlace, BuildRemove (Net : débit 5 / 2 par s), BuildUpgrade (3 / 0,5 par s) ; validation Guard
--- -> ActionResult. Attribut Player GiftsPending.
+-- -> ActionResult. Attributs Player GiftsPending, LandmarkGifts.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -126,6 +138,16 @@ local function heightFn(index: number): ConstructionRules.HeightFn
 	end
 end
 
+-- Phase 3 : couleurs « c1,c2,c3 » (0 = couleur d'origine ; palette en tranche B).
+local function colorsText(colors: { number }?): string
+	local values = table.create(Limits.ColorSlots, "0")
+	for slot = 1, Limits.ColorSlots do
+		local value = if colors then colors[slot] else nil
+		values[slot] = tostring(if typeof(value) == "number" then value else 0)
+	end
+	return table.concat(values, ",")
+end
+
 local function spawnModel(player: Player, index: number, record: BuildingRecord): Model?
 	local folder = ValleyService.GetStationFolder(index)
 	local origin = ValleyService.GetOriginCFrame(index)
@@ -148,6 +170,8 @@ local function spawnModel(player: Player, index: number, record: BuildingRecord)
 	model:SetAttribute(BATTR.Gifted, record.gifted)
 	model:SetAttribute(BATTR.Paid, record.paid)
 	model:SetAttribute(BATTR.Level, record.level)
+	model:SetAttribute(BATTR.Colors, colorsText(record.colors))
+	model:SetAttribute(BATTR.FineRot, record.fineRot or 0)
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	-- R3 : sol sous le centre et les 4 coins. Bâtiment : base au centre (enfoncée de World.FootingSink) et
 	-- fondation jusqu'au coin le plus bas ; décoration : base au point le plus bas. Sans mesure complète (coin
@@ -218,14 +242,19 @@ local function place(
 	local p = BuildGeometry.SnapPoint(Vector2.new(x :: number, z :: number))
 	local data = profile.Data
 	local station = data.station
+	-- Phase 3 : repère offert (Landmark) -> seulement avec le droit acquis (objectif réussi), toujours gratuit.
+	local landmark = spec.category == "Landmark"
+	if landmark and data.landmarkGifts[spec.kind] == nil then
+		return false, "Locked", nil, 0
+	end
 	-- Jalon 5 : décoration offerte en attente -> pose gratuite (fonds non vérifiés), marquée gifted.
 	local useGift = spec.category == "Decor" and data.giftsPending > 0
-	local price = if useGift then 0 else spec.cost
+	local price = if useGift or landmark then 0 else spec.cost
 	local ok, refusal = ConstructionRules.CheckPlacement({
 		zones = ValleyService.GetZones(index, "Building"),
 		buildings = station.buildings :: { any },
 		stationOpen = StationService.IsOpen(player),
-		balance = if useGift then nil else data.cents,
+		balance = if useGift or landmark then nil else data.cents,
 		checkReach = true,
 		reachFrom = ValleyService.GetCharacterLocal(player),
 		-- Critère 19c : zone d'apparition (R1), avatars présents (R2), sol sous le centre et les 4 coins (R3).
@@ -246,10 +275,15 @@ local function place(
 			rot = r,
 			level = 1,
 			paid = price,
-			gifted = useGift,
+			gifted = useGift or landmark,
+			colors = table.create(Limits.ColorSlots, 0),
+			fineRot = 0,
 		}
 		return newRecord
 	end, function(): boolean
+		if landmark then
+			return true -- repère offert : aucun débit (droit permanent, non consommé)
+		end
 		if useGift then
 			-- Cadeau consommé dans le même pas synchrone (aucun signal émis : pas de réentrance possible).
 			if data.giftsPending <= 0 then
@@ -452,6 +486,62 @@ function ConstructionService.GrantGift(player: Player): boolean
 	return true
 end
 
+-- Phase 3 : repères offerts, attribut « genres triés séparés par des virgules ».
+local function publishLandmarkGifts(player: Player, gifts: { [string]: number })
+	local kinds: { string } = {}
+	for kind in gifts do
+		table.insert(kinds, kind)
+	end
+	table.sort(kinds)
+	player:SetAttribute(PATTR.LandmarkGifts, table.concat(kinds, ","))
+end
+
+-- Phase 3 : droit de poser gratuitement le repère `kind` (catégorie Landmark), accordé une fois pour toutes.
+-- Appelé à la réussite d'un objectif à récompense objet et à la réparation de la reconstruction. Idempotent :
+-- true si le droit est (déjà) acquis, false si profil absent ou genre qui n'est pas un repère.
+function ConstructionService.GrantLandmark(player: Player, kind: unknown): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or typeof(kind) ~= "string" then
+		return false
+	end
+	local spec = Buildings.Specs[kind]
+	if spec == nil or spec.category ~= "Landmark" then
+		warn(`[Construction] Repère offert inconnu : {kind}`)
+		return false
+	end
+	local gifts = profile.Data.landmarkGifts
+	if gifts[kind] ~= nil then
+		return true
+	end
+	gifts[kind] = os.time()
+	publishLandmarkGifts(player, gifts)
+	PlayerDataService.MarkDirty(player)
+	print(`[Construction] {player.UserId} reçoit le droit de poser {kind} (gratuit, 1 par vallée)`)
+	return true
+end
+
+function ConstructionService.HasLandmarkGift(player: Player, kind: string): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	return profile ~= nil and profile.Data.landmarkGifts[kind] ~= nil
+end
+
+-- Réparation : chaque objectif réussi à récompense objet a son droit de repère (profil migré, mal étiqueté, ou
+-- cadeau non accordé pendant une session interrompue).
+local function repairLandmarkGifts(player: Player, completed: { [string]: number })
+	for _, objective in Economy.Objectives do
+		if objective.gift ~= nil and completed[objective.id] ~= nil then
+			ConstructionService.GrantLandmark(player, objective.gift)
+		end
+	end
+end
+
+local function onObjectiveCompleted(player: Player, objectiveId: string)
+	local spec = EconomyRules.GetObjective(objectiveId)
+	if spec and spec.gift ~= nil then
+		ConstructionService.GrantLandmark(player, spec.gift)
+	end
+end
+
 -- Bâtiments en quarantaine de reconstruction (E3-03) : leurs modèles n'existent pas (VisitorService ne compte
 -- alors ni location, ni café, ni décoration).
 function ConstructionService.IsInMaintenance(player: Player): boolean
@@ -481,6 +571,8 @@ function ConstructionService.ResetProfileForDebug(player: Player): boolean
 	local data = profile.Data
 	table.clear(data.station.buildings)
 	data.giftsPending = 0
+	table.clear(data.landmarkGifts)
+	publishLandmarkGifts(player, data.landmarkGifts)
 	local state = built[player]
 	if state then
 		for _, model in state.models do
@@ -591,6 +683,8 @@ local function rebuild(player: Player, index: number)
 		end
 	end
 	player:SetAttribute(PATTR.GiftsPending, profile.Data.giftsPending)
+	repairLandmarkGifts(player, profile.Data.objectivesCompleted)
+	publishLandmarkGifts(player, profile.Data.landmarkGifts)
 	print(`[Construction] Station de {player.UserId} reconstruite dans la vallée {index} : {#grounded} objet(s)`)
 	ConstructionService.BuildingsChanged:Fire(player)
 end
@@ -675,6 +769,7 @@ function ConstructionService.Start()
 	Net.OnServerEvent(Network.Names.BuildRemove, validateRemove, onBuildRemove)
 	Net.OnServerEvent(Network.Names.BuildUpgrade, validateRemove, onBuildUpgrade)
 	ValleyService.SetSpawnResolver(resolveSpawn)
+	ObjectiveService.ObjectiveCompleted:Connect(onObjectiveCompleted)
 	ValleyService.ValleyOccupied:Connect(rebuild)
 	ValleyService.ValleyReleased:Connect(forget)
 	Players.PlayerRemoving:Connect(forget)

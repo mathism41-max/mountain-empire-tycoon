@@ -29,6 +29,16 @@ local PlayerAttributes = table.freeze({
 	-- (CinematicRules.EncodeSeen ; "" si aucune). Posé au chargement AVANT DataState = "Loaded", puis à chaque ajout.
 	-- Lu par CinematicController (arrivée longue au premier lancement, courte ensuite). Sans enjeu (aucune valeur de jeu).
 	CinematicsSeen = "CinematicsSeen",
+	-- Phase 3, tranche A (GDD v1.3 §10.3). Calculés par le SERVEUR seulement (le client ne les envoie jamais) ;
+	-- posés au chargement puis seulement si la valeur change.
+	StationBeauty = "StationBeauty", -- number : beauté de la station 0..100 (BeautyService)
+	BeautyBase = "BeautyBase", -- number : beauté du lieu « Pied des pistes » 0..100 (BeautyService)
+	BeautyRental = "BeautyRental", -- number : beauté du lieu « Location » 0..100 (BeautyService)
+	BeautyCafe = "BeautyCafe", -- number : beauté du lieu « Café » 0..100 (BeautyService)
+	SnowQuality = "SnowQuality", -- number : qualité moyenne de la neige de la piste 0..100, au dixième (SlopeService)
+	ServiceNote = "ServiceNote", -- number : note de service 0..100 (VisitorService, NoteRules ; affichage seulement)
+	GlobalNote = "GlobalNote", -- number : note globale 0..100, vers laquelle tend la réputation (VisitorService)
+	LandmarkGifts = "LandmarkGifts", -- string : repères offerts posables, genres triés séparés par des virgules (ConstructionService)
 })
 
 -- Attributs du Model de vallée Workspace.MET_Map.Valleys.Valley_<i> (ValleyService ; OriginCFrame, BoundsMin et
@@ -62,6 +72,9 @@ local BuildingAttributes = table.freeze({
 	Gifted = "Gifted", -- boolean : objet offert (démolition remboursée 0 €)
 	Paid = "Paid", -- number : centimes payés (remboursement affiché)
 	Level = "Level", -- number : niveau 1..Limits.MaxLevel (jalon 5 : amélioration de la location et du café)
+	-- Phase 3 (tranche A : posés, toujours 0 ; tranche B : palette et rotation fine) :
+	Colors = "Colors", -- string : « c1,c2,c3 », indices de palette (0 = couleur d'origine)
+	FineRot = "FineRot", -- number : degrés ajoutés au cran (0..Limits.FineRotationMax)
 })
 
 -- Attributs du Model de la piste posée (Station/Slope_<id>, SlopeService, jalon 4). Lecture seule côté client :
@@ -79,6 +92,10 @@ local SlopeAttributes = table.freeze({
 	-- Jalon 5 : points de contrôle du tracé (repère local), « x1,z1;x2,z2;… » au dixième de stud, du départ (haut)
 	-- à l'arrivée (bas). Lu par VisitorController (descente des figurants). Au plus Economy.Slope.MaxPoints points.
 	Points = "Points",
+	-- Phase 3 : neige (SlopeService). SnowQuality : qualité moyenne 0..100 au dixième ; Snow : qualité de chaque
+	-- tronçon de 20 m, du départ à l'arrivée, entiers 0..100 séparés par des virgules (rendu des états de neige).
+	SnowQuality = "SnowQuality",
+	Snow = "Snow",
 })
 
 -- Attributs du Model du téléski posé (Station/Lift_<id>, LiftService, jalon 4).

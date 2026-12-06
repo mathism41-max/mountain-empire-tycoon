@@ -83,27 +83,32 @@ function EconomyRules.SlopeCost(lengthMeters: number): number
 end
 
 -- Coût de chaque niveau (niveau 1 = prix de pose, puis améliorations), par genre d'objet sauvegardé.
--- "Slope" : la piste la plus longue autorisée (Slope.MaxLength) ; "TBar" : le téléski.
-local LEVEL_COSTS: { [string]: { number } } = table.freeze({
+-- "Slope" : la piste la plus longue autorisée (Slope.MaxLength) ; "TBar" : le téléski. Chaque décoration vendue
+-- (Economy.Decor : prototype et kit de la phase 3) a un seul niveau ; un repère offert (Landmark, phase 3) coûte 0.
+local LEVEL_COSTS: { [string]: { number } } = {
 	Rental = table.freeze({ Economy.Rental.Cost, Economy.Rental.Level2Cost }),
 	Cafe = table.freeze({ Economy.Cafe.Cost, Economy.Cafe.Level2Cost }),
-	Tree = table.freeze({ Economy.Decor.Tree }),
-	Bench = table.freeze({ Economy.Decor.Bench }),
-	Lamp = table.freeze({ Economy.Decor.Lamp }),
 	TBar = table.freeze({ Economy.Lift.Cost, Economy.Lift.Level2Cost }),
 	Slope = table.freeze({ EconomyRules.SlopeCost(Economy.Slope.MaxLength) }),
-})
+	WelcomeArch = table.freeze({ 0 }), -- repère offert (objectif PostcardStation) : jamais vendu, remboursé 0 €
+}
+for kind, price in Economy.Decor do
+	LEVEL_COSTS[kind] = table.freeze({ price })
+end
+table.freeze(LEVEL_COSTS)
 
 -- Genre sauvegardé -> clé de Config Economy.RefundCeilings (règle E4-03). Le téléski est sauvegardé "TBar".
-local CEILING_KEYS: { [string]: string } = table.freeze({
+-- Le repère offert n'a pas de plafond : MaxPaid = 0 (remboursement 0 €).
+local CEILING_KEYS: { [string]: string } = {
 	Rental = "Rental",
 	Cafe = "Cafe",
-	Tree = "Tree",
-	Bench = "Bench",
-	Lamp = "Lamp",
 	TBar = "Lift",
 	Slope = "Slope",
-})
+}
+for kind in Economy.Decor do
+	CEILING_KEYS[kind] = kind
+end
+table.freeze(CEILING_KEYS)
 
 -- Prix catalogue ACTUEL d'un objet de ce genre à ce niveau : somme des coûts des niveaux 1..level de la Config
 -- (un niveau au-delà des niveaux définis compte comme le dernier niveau défini). nil si genre inconnu.
@@ -209,7 +214,9 @@ end
 -- E2-01 (revue QA jalon 2) : l'état qui empêche un second paiement est posé AVANT le crédit. Un écouteur
 -- synchrone (signal émis pendant le crédit) qui rappelle Complete pour le même objectif reçoit
 -- "AlreadyCompleted" : la prime ne peut pas être versée deux fois.
--- `pay(objective)` verse la prime et renvoie true si elle est créditée.
+-- `pay(objective)` verse la prime et renvoie true si elle est créditée. Phase 3 : un objectif à récompense OBJET
+-- (reward = 0, gift présent : PostcardStation) ne verse rien, `pay` n'est pas appelé ; le cadeau est accordé par
+-- l'écouteur du signal ObjectiveCompleted (ConstructionService).
 -- Renvoie (réussi, refus, définition).
 function EconomyRules.CompleteObjective(
 	completed: { [string]: number },
@@ -222,7 +229,7 @@ function EconomyRules.CompleteObjective(
 		return false, refusal, objective
 	end
 	completed[objective.id] = now
-	if not pay(objective) then
+	if objective.reward > 0 and not pay(objective) then
 		completed[objective.id] = nil
 		return false, "PaymentFailed", objective
 	end
@@ -237,6 +244,17 @@ function EconomyRules.CurrentObjective(completed: { [string]: number }): Objecti
 		end
 	end
 	return nil
+end
+
+-- Phase 3 : objectifs de la Config dont la condition est `condition` (ordre de la Config).
+function EconomyRules.ObjectivesWithCondition(condition: EconomyTypes.ObjectiveConditionKind): { ObjectiveSpec }
+	local list: { ObjectiveSpec } = {}
+	for _, objective in Economy.Objectives do
+		if objective.condition == condition then
+			table.insert(list, objective)
+		end
+	end
+	return list
 end
 
 -- Nombre d'objectifs de la Config réussis (les identifiants inconnus conservés en sauvegarde ne comptent pas).

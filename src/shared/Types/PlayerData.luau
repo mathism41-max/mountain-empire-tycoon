@@ -1,5 +1,5 @@
 --!strict
--- PlayerData : schéma v5 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues en phase 3), défauts, codage et migrations. Propriétaire : lead-luau-developer.
+-- PlayerData : schéma v6 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3), défauts, codage et migrations. Propriétaire : lead-luau-developer.
 -- Module PUR (aucun service ni Instance ; Vector2 seulement via StationCodec).
 -- Le solde de départ n'est PAS dans Default : EconomyService le verse une seule fois (startingBalanceGranted),
 -- ce qui couvre aussi les profils migrés depuis v1 (qui ne l'ont jamais reçu).
@@ -14,7 +14,7 @@ local StationCodec = require(script.Parent.Parent.Utilities.StationCodec)
 local VisitorRules = require(script.Parent.Parent.Utilities.VisitorRules)
 
 -- Version courante du schéma. Toute modification de forme => +1 et une entrée dans MIGRATIONS (testée).
-local CURRENT_SCHEMA_VERSION = 5
+local CURRENT_SCHEMA_VERSION = 6
 
 export type Stats = {
 	totalEarned: number, -- CENTIMES gagnés auprès des clients et en primes d'objectif (entier)
@@ -33,6 +33,12 @@ export type ObjectiveSet = { [string]: number }
 -- première lecture. Présence = déjà vue (l'arrivée longue n'est jouée qu'une fois). Aucune valeur de jeu.
 export type SeenSet = { [string]: number }
 
+-- Phase 3 (schéma v6) : repères offerts (droit de poser gratuitement le repère d'un objectif à récompense objet,
+-- GDD v1.3 §10.5) : genre (Config/Buildings, catégorie Landmark) -> os.time() de l'octroi. Présence = droit acquis
+-- (permanent : démolir l'arche rend le droit de la reposer, toujours gratuite, 1 par vallée). Champ de
+-- ConstructionService ; réparé au chargement à partir des objectifs réussis.
+export type GiftSet = { [string]: number }
+
 -- Forme en mémoire (serveur).
 export type PlayerData = {
 	schemaVersion: number, -- CURRENT_SCHEMA_VERSION
@@ -50,6 +56,9 @@ export type PlayerData = {
 	settings: Settings.Settings,
 	-- Phase 3 (schéma v5) : cinématiques déjà vues. Champ de CinematicService. Aucun effet sur la simulation ni l'économie.
 	cinematicsSeen: SeenSet,
+	-- Phase 3 (schéma v6) : repères offerts. Champ de ConstructionService. La neige, les couleurs et la rotation au
+	-- degré sont dans la station (StationCodec, format v6).
+	landmarkGifts: GiftSet,
 	createdAt: number, -- os.time() serveur
 	lastSavedAt: number, -- os.time() de la dernière sauvegarde réussie
 	lastLogoutAt: number, -- os.time() de la dernière déconnexion propre, 0 si jamais
@@ -69,6 +78,7 @@ export type EncodedPlayerData = {
 	giftsPending: number,
 	settings: { number }, -- v4 : forme compacte SettingsRules.Encode (~100 octets en JSON)
 	cinematicsSeen: SeenSet, -- v5
+	landmarkGifts: GiftSet, -- v6
 	createdAt: number,
 	lastSavedAt: number,
 	lastLogoutAt: number,
@@ -283,6 +293,21 @@ local function migrateV4ToV5(d: { [string]: any }): { [string]: any }
 	return out
 end
 
+-- ===== Migration v5 -> v6 (phase 3, tranche A : neige, beauté, repère offert) =====
+-- Ajoute l'ensemble des repères offerts (vide). La STATION n'est pas réécrite : le format v6 de StationCodec
+-- n'ajoute qu'en fin d'entrée (bâtiment 8 -> 12 éléments : couleurs 0 et fineRot 0 ; téléski 8 -> 11 : couleurs 0)
+-- et une liste optionnelle `q` (neige) ; une entrée v5 reste lue telle quelle, rien n'est réinterprété. Une piste
+-- sans neige sauvegardée reçoit une neige naturelle (0 sur chaque tronçon, SlopeService) : c'est l'état d'une
+-- piste jamais damée, le terme Neige vaut 0, l'économie validée (v1.2) est inchangée. Objectifs 11 à 13 : rien à
+-- migrer (ensemble ouvert ; ils se valident en jeu). Pas de garde « v6 mal étiqueté » : un v6 réétiqueté v5 perd au
+-- pire son droit de repère, que ConstructionService rétablit à partir de l'objectif PostcardStation réussi.
+local function migrateV5ToV6(d: { [string]: any }): { [string]: any }
+	local out = table.clone(d)
+	out.schemaVersion = 6
+	out.landmarkGifts = {}
+	return out
+end
+
 -- MIGRATIONS[v] : version v -> v + 1. (Le schéma brouillon de la phase 1 vivait dans un autre store : aucune
 -- migration depuis lui.)
 local MIGRATIONS: { [number]: Migration } = {
@@ -290,6 +315,7 @@ local MIGRATIONS: { [number]: Migration } = {
 	[2] = migrateV2ToV3,
 	[3] = migrateV3ToV4,
 	[4] = migrateV4ToV5,
+	[5] = migrateV5ToV6,
 }
 
 -- J1-01 : un nombre fini est BORNÉ (partie entière puis clamp dans [min, max]) au lieu d'être remis à zéro ;
@@ -369,6 +395,7 @@ function PlayerData.Default(now: number): PlayerData
 		giftsPending = 0,
 		settings = SettingsRules.Defaults(),
 		cinematicsSeen = {},
+		landmarkGifts = {},
 		createdAt = now,
 		lastSavedAt = now,
 		lastLogoutAt = 0,
@@ -482,6 +509,44 @@ local function sanitizeSeen(value: unknown, corrections: { Correction }): SeenSe
 	return result
 end
 
+-- Repères offerts (v6) : clé = genre de bâtiment du catalogue Station, valeur = horodatage entier >= 0, au plus
+-- SchemaMaxLandmarkGifts entrées. Un genre inconnu est écarté (un droit de pose n'a de sens que pour un genre posable).
+local function sanitizeLandmarkGifts(value: unknown, corrections: { Correction }): GiftSet
+	local raw = subTable(value, "landmarkGifts", corrections)
+	local keys: { string } = {}
+	local invalid = 0
+	for key, grantedAt in raw do
+		if
+			typeof(key) == "string"
+			and Station.BuildingKinds[key] == true
+			and isInteger(grantedAt)
+			and grantedAt >= 0
+			and grantedAt <= INT_MAX
+		then
+			table.insert(keys, key)
+		else
+			invalid += 1
+		end
+	end
+	table.sort(keys)
+	local result: GiftSet = {}
+	for index, key in keys do
+		if index <= Limits.SchemaMaxLandmarkGifts then
+			result[key] = raw[key]
+		else
+			invalid += 1
+		end
+	end
+	if invalid > 0 then
+		table.insert(corrections, {
+			field = "landmarkGifts",
+			original = `{invalid} entrée(s) invalide(s) ou en surplus`,
+			corrected = "écartées",
+		})
+	end
+	return result
+end
+
 -- Complète et assainit une table au schéma courant (forme codée) et décode la station.
 -- Renvoie aussi le nombre d'objets de station écartés et la liste des champs corrigés (à journaliser par
 -- l'appelant).
@@ -566,6 +631,7 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 		giftsPending = sanitizeInteger(raw.giftsPending, 0, Limits.SchemaMaxGifts, 0, "giftsPending", corrections),
 		settings = settings,
 		cinematicsSeen = sanitizeSeen(raw.cinematicsSeen, corrections),
+		landmarkGifts = sanitizeLandmarkGifts(raw.landmarkGifts, corrections),
 		createdAt = createdAt,
 		-- Sans lastSavedAt fiable : createdAt.
 		lastSavedAt = sanitizeInteger(raw.lastSavedAt, 0, INT_MAX, createdAt, "lastSavedAt", corrections),
@@ -629,6 +695,7 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
 		giftsPending = data.giftsPending,
 		settings = SettingsRules.Encode(data.settings),
 		cinematicsSeen = table.clone(data.cinematicsSeen),
+		landmarkGifts = table.clone(data.landmarkGifts),
 		createdAt = data.createdAt,
 		lastSavedAt = data.lastSavedAt,
 		lastLogoutAt = data.lastLogoutAt,

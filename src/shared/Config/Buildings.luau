@@ -1,9 +1,16 @@
 --!strict
--- Buildings : catalogue des bâtiments et décorations du prototype D3 (nom affiché, prix, emprise, plafonds, déblocage). Propriétaire : lead-luau-developer (structure) ; prix et plafonds de jeu : game-economy-designer.
+-- Buildings : catalogue des bâtiments et décorations (nom affiché, prix, emprise, plafonds, déblocage, modèle du kit). Propriétaire : lead-luau-developer (structure) ; prix et plafonds de jeu : game-economy-designer.
 -- Table gelée en profondeur, lue par le serveur (ConstructionService, décision) et par le client (aperçu et
 -- HUD, affichage seulement). Les PRIX viennent de Config/Economy (centimes) : rien n'est dupliqué ici.
--- Emprises en studs (Config/World.StudsPerMeter = 1) : X = largeur, Y du Vector2 = profondeur (axe Z local).
+-- Emprises en studs (échelle de l'avatar et du kit de l'Art, 3,57 studs/m ; elles ne suivent pas
+-- World.StudsPerMeter) : X = largeur, Y du Vector2 = profondeur (axe Z local).
 -- GDD v1.1 §5 : location, café et décorations se débloquent à l'ouverture de la station (requiresOpen).
+-- Phase 3, tranche A (GDD v1.3 §10.6) : décorations du kit de l'Art (catégorie Decor, vendues) et repère offert
+-- (catégorie Landmark : WelcomeArch, jamais vendu, posé gratuitement une fois l'objectif PostcardStation réussi,
+-- 1 par vallée, remboursement 0 €). `asset` : modèle importé ReplicatedStorage.MET_Assets.<Dossier>.<Nom>
+-- (docs/reports/import-kit-phase3-2026-12-06.md) ; repli greybox si absent (Utilities/BuildingModels).
+-- Order : catalogue actuel du HUD (prototype, inchangé) ; KitOrder : décorations du kit et repère, à afficher par
+-- l'interface de la tranche B (le catalogue du HUD ne contient que 7 cases : voir rapport ui-ux).
 
 local Economy = require(script.Parent.Economy)
 local EconomyTypes = require(script.Parent.Parent.Types.Economy)
@@ -11,21 +18,25 @@ local Station = require(script.Parent.Parent.Types.Station)
 
 type BuildingKind = Station.BuildingKind
 
+export type BuildingCategory = "Service" | "Decor" | "Landmark"
+
 export type BuildingSpec = {
 	kind: BuildingKind,
 	displayName: string, -- texte du HUD (une ligne courte)
-	category: "Service" | "Decor",
-	cost: number, -- centimes (Config/Economy), prix de niveau 1
+	category: BuildingCategory,
+	cost: number, -- centimes (Config/Economy), prix de niveau 1 ; 0 pour un repère offert (Landmark)
 	debitReason: EconomyTypes.DebitReason, -- raison du débit (EconomyService.TryDebit)
 	footprint: Vector2, -- emprise au sol en studs (X, Z locaux, avant rotation)
 	height: number, -- studs (aperçu, modèle greybox)
 	maxCount: number, -- plafond par vallée (À CONFIRMER PAR GAME & ECONOMY ; plafond global : Limits.MaxBuildings)
 	requiresOpen: boolean, -- verrouillé tant que la station n'est pas ouverte (StationService)
 	objective: EconomyTypes.ObjectiveId?, -- objectif validé à la pose (GDD §5)
+	asset: string?, -- phase 3 : "<Dossier>/<Nom>" sous ReplicatedStorage.MET_Assets (repli greybox si absent)
 }
 
 export type BuildingsConfig = {
-	Order: { BuildingKind }, -- ordre du catalogue dans le HUD
+	Order: { BuildingKind }, -- ordre du catalogue dans le HUD (prototype)
+	KitOrder: { BuildingKind }, -- phase 3 : décorations du kit et repère (catalogue de la tranche B)
 	Specs: { [string]: BuildingSpec },
 }
 
@@ -39,8 +50,44 @@ local function deepFreeze<T>(value: T): T
 	return value
 end
 
+-- Décoration vendue du kit (phase 3) : même règles que sapin, banc et lampadaire (40 par vallée au plus).
+local function kitDecor(
+	kind: BuildingKind,
+	displayName: string,
+	footprint: Vector2,
+	height: number,
+	asset: string
+): BuildingSpec
+	return {
+		kind = kind,
+		displayName = displayName,
+		category = "Decor",
+		cost = Economy.Decor[kind],
+		debitReason = "Decor",
+		footprint = footprint,
+		height = height,
+		maxCount = 40,
+		requiresOpen = true,
+		asset = asset,
+	}
+end
+
 local Buildings: BuildingsConfig = deepFreeze({
 	Order = { "Rental", "Cafe", "Tree", "Bench", "Lamp" },
+	KitOrder = {
+		"FirSmall",
+		"FirLarge",
+		"FirSnow",
+		"Deckchair",
+		"Parasol",
+		"SkiRack",
+		"BollardLight",
+		"Snowman",
+		"SledWood",
+		"Woodpile",
+		"FlagPole",
+		"WelcomeArch",
+	},
 	Specs = {
 		Rental = {
 			kind = "Rental",
@@ -99,18 +146,60 @@ local Buildings: BuildingsConfig = deepFreeze({
 			maxCount = 40,
 			requiresOpen = true,
 		},
+		-- Phase 3 : kit de l'Art. Emprises arrondies depuis les tailles mesurées à l'import (assets/models/IMPORT_PHASE3.md).
+		FirSmall = kitDecor("FirSmall", "Petit sapin", Vector2.new(6, 6), 11, "Vegetation/MET_Tree_Fir_S"),
+		FirLarge = kitDecor("FirLarge", "Grand sapin", Vector2.new(14, 14), 29, "Vegetation/MET_Tree_Fir_L"),
+		FirSnow = kitDecor("FirSnow", "Sapin enneigé", Vector2.new(9, 9), 16, "Vegetation/MET_Tree_FirSnow_A"),
+		Deckchair = kitDecor("Deckchair", "Transat", Vector2.new(2.5, 4.5), 3, "Decor/MET_Decor_Deckchair_A"),
+		-- Parasol : emprise du pied seulement (la toile, en hauteur, peut couvrir un transat).
+		Parasol = kitDecor("Parasol", "Parasol", Vector2.new(3, 3), 9.5, "Decor/MET_Decor_Parasol_A"),
+		SkiRack = kitDecor("SkiRack", "Râtelier à skis", Vector2.new(9, 2.5), 6, "Decor/MET_Decor_SkiRack_A"),
+		BollardLight = kitDecor(
+			"BollardLight",
+			"Borne lumineuse",
+			Vector2.new(1, 1),
+			3,
+			"Decor/MET_Decor_BollardLight_A"
+		),
+		Snowman = kitDecor("Snowman", "Bonhomme de neige", Vector2.new(5.5, 3), 6.5, "Decor/MET_Decor_Snowman_A"),
+		SledWood = kitDecor("SledWood", "Luge en bois", Vector2.new(2, 5), 1, "Decor/MET_Decor_SledWood_A"),
+		Woodpile = kitDecor("Woodpile", "Tas de bois", Vector2.new(8, 3.5), 5.5, "Decor/MET_Decor_Woodpile_A"),
+		FlagPole = kitDecor("FlagPole", "Mât et drapeau", Vector2.new(6.5, 2), 22.5, "Decor/MET_Decor_FlagPole_A"),
+		WelcomeArch = {
+			kind = "WelcomeArch",
+			displayName = "Arche d'accueil",
+			category = "Landmark",
+			cost = 0, -- offerte (objectif PostcardStation), jamais vendue
+			debitReason = "Decor", -- jamais débitée (prix 0)
+			footprint = Vector2.new(31, 6),
+			height = 22,
+			maxCount = 1, -- GDD §10.6 : 1 par vallée
+			requiresOpen = true,
+			asset = "Landmarks/MET_Landmark_WelcomeArch_A",
+		},
 	},
 } :: BuildingsConfig)
 
--- Cohérence au chargement : chaque genre du catalogue Station a une fiche, et réciproquement.
+-- Cohérence au chargement : chaque genre du catalogue Station a une fiche, et réciproquement ; prix tirés de la
+-- Config ; chaque décoration ou repère a des points de beauté (phase 3).
 do
 	for kind in Station.BuildingKinds do
 		local spec = Buildings.Specs[kind]
 		assert(spec ~= nil and spec.kind == kind, `[Config.Buildings] Fiche absente ou incohérente : {kind}`)
-		assert(spec.cost > 0 and math.floor(spec.cost) == spec.cost, `[Config.Buildings] Prix invalide : {kind}`)
+		if spec.category == "Landmark" then
+			assert(spec.cost == 0 and Economy.Decor[kind] == nil, `[Config.Buildings] Repère vendu : {kind}`)
+		else
+			assert(spec.cost > 0 and math.floor(spec.cost) == spec.cost, `[Config.Buildings] Prix invalide : {kind}`)
+		end
+		if spec.category ~= "Service" then
+			assert(Economy.Beauty.Points[kind] ~= nil, `[Config.Buildings] Points de beauté absents : {kind}`)
+		end
 		assert(spec.footprint.X > 0 and spec.footprint.Y > 0, `[Config.Buildings] Emprise invalide : {kind}`)
 	end
-	assert(#Buildings.Order == #Station.BuildingKindList, "[Config.Buildings] Order incomplet")
+	assert(
+		#Buildings.Order + #Buildings.KitOrder == #Station.BuildingKindList,
+		"[Config.Buildings] Order + KitOrder incomplets"
+	)
 end
 
 return Buildings

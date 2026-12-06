@@ -7,10 +7,20 @@
 -- et de la piste (le script suppose téléski = piste). Écart assumé : un visiteur reparti faute de location reste
 -- 15 s simulé (étape LeaveLost, pour que sa bulle soit visible) et compte donc dans MaxSimulated ; sa
 -- satisfaction (30) et son effet sur la réputation sont appliqués dès sa décision, comme dans le script.
+-- Phase 3, tranche A (GDD v1.3 §10.3, DEC-027 ; miroir de tools/validation/economy_phase3_sim.py) :
+-- - le terme Beauté (BeautyRules.BeautyTerm(env.stationBeauty), 0..10) remplace le terme décorations ;
+-- - terme Neige (SnowRules.SnowTerm(qualité moyenne de env.snow), 0..5) ;
+-- - chaque descente terminée use tous les tronçons de env.snow (COPIE de travail ; report.descents permet au
+--   service de reporter l'usure sur la neige sauvegardée) ;
+-- - 2e tasse au café (compteur déterministe BeautyRules.SecondCupNext, beauté du lieu Café) : même prix, comptée
+--   dans les chocolats servis, puis SecondCupLingerSeconds en terrasse (étape Terrace) avant le départ ;
+-- - attentes au téléski des clients servis consignées (state.recentWaits) pour la note de service (NoteRules).
 -- Montants en CENTIMES entiers (Config/Economy).
 
+local BeautyRules = require(script.Parent.BeautyRules)
 local Economy = require(script.Parent.Parent.Config.Economy)
 local EconomyTypes = require(script.Parent.Parent.Types.Economy)
+local SnowRules = require(script.Parent.SnowRules)
 local VisitorTypes = require(script.Parent.Parent.Types.Visitor)
 
 type VisitorRecord = VisitorTypes.VisitorRecord
@@ -26,6 +36,8 @@ export type Progress = {
 	stars: number,
 	chocolatesServed: number,
 	skiersWelcomed: number,
+	snowQuality: number?, -- phase 3 : qualité moyenne de la neige de la piste (objectif SnowQuality)
+	stationBeauty: number?, -- phase 3 : beauté de la station (objectif StationBeauty)
 }
 
 local S = VisitorTypes.Stages
@@ -112,15 +124,22 @@ function VisitorRules.WaitMalus(waitSeconds: number): number
 	return math.min(SAT.WaitMalusMax, math.floor((waitSeconds - SAT.WaitFreeSeconds) / SAT.WaitStepSeconds))
 end
 
-function VisitorRules.DecorBonus(decorCount: number): number
-	return math.min(decorCount * SAT.DecorEach, SAT.MaxDecor)
+-- Phase 3 : terme Beauté (remplace le terme décorations de la v1.2) et terme Neige (bonus qui s'use).
+function VisitorRules.BeautyBonus(env: StationEnv): number
+	return BeautyRules.BeautyTerm(env.stationBeauty)
 end
 
--- Satisfaction (0..100) d'un visiteur qui repart normalement (GDD §5).
+function VisitorRules.SnowBonus(env: StationEnv): number
+	return SnowRules.SnowTerm(SnowRules.Mean(env.snow))
+end
+
+-- Satisfaction (0..100) d'un visiteur qui repart normalement (GDD §5, §10.3) :
+-- Base + piste + Beauté + Neige - attente + bonus acquis (café, location niv. 2, pas de café).
 function VisitorRules.Satisfaction(visitor: VisitorRecord, env: StationEnv): number
 	local value = SAT.Base
 		+ VisitorRules.SlopeBonus(env.slopeLengthMeters)
-		+ VisitorRules.DecorBonus(env.decorCount)
+		+ VisitorRules.BeautyBonus(env)
+		+ VisitorRules.SnowBonus(env)
 		- VisitorRules.WaitMalus(visitor.wait)
 		+ visitor.satExtra
 	return clamp(value, 0, 100)
@@ -165,6 +184,10 @@ function VisitorRules.ObjectiveMet(spec: ObjectiveSpec, progress: Progress): boo
 		return progress.chocolatesServed >= threshold
 	elseif spec.condition == "SkiersWelcomed" then
 		return progress.skiersWelcomed >= threshold
+	elseif spec.condition == "SnowQuality" then
+		return progress.snowQuality ~= nil and progress.snowQuality >= threshold
+	elseif spec.condition == "StationBeauty" then
+		return progress.stationBeauty ~= nil and progress.stationBeauty >= threshold
 	end
 	return false
 end
@@ -188,6 +211,8 @@ function VisitorRules.NewState(reputation: number, stars: number): SimState
 		stars = clamp(math.floor(stars), 0, #REP.Stars),
 		recentCents = table.create(INCOME_WINDOW, 0),
 		recentIndex = 1,
+		secondCupAcc = 0,
+		recentWaits = {},
 	}
 end
 
@@ -204,6 +229,8 @@ function VisitorRules.NewReport(): StepReport
 		lost = 0,
 		satisfactionSum = 0,
 		starsGained = 0,
+		secondCups = 0,
+		descents = 0,
 	}
 end
 
@@ -215,7 +242,9 @@ function VisitorRules.EmptyEnv(): StationEnv
 		slopeLengthMeters = 0,
 		rentalLevel = 0,
 		cafeLevel = 0,
-		decorCount = 0,
+		stationBeauty = 0,
+		cafeBeauty = 0,
+		snow = {},
 	}
 end
 
@@ -398,6 +427,9 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 		elseif stage == S.Lift then
 			setStage(visitor, S.Descent, VisitorRules.DescentSeconds(env.slopeLengthMeters))
 		elseif stage == S.Descent then
+			-- Phase 3 : chaque descente use la neige de tous les tronçons (copie de travail env.snow).
+			SnowRules.WearInPlace(env.snow, 1)
+			report.descents += 1
 			visitor.lapsLeft -= 1
 			if visitor.lapsLeft > 0 then
 				goLift(state, report, visitor, false)
@@ -412,8 +444,26 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 			report.cocoas += 1
 			report.cocoaCents += price
 			visitor.satExtra += if env.cafeLevel >= 2 then SAT.CafeServedLevel2 else SAT.CafeServed
+			-- Phase 3 (DEC-027 point 2) : 2e tasse selon la beauté du café, même prix, comptée dans les chocolats.
+			local second, accumulator = BeautyRules.SecondCupNext(state.secondCupAcc, env.cafeBeauty)
+			state.secondCupAcc = accumulator
+			if second then
+				earned += price
+				report.cocoas += 1
+				report.cocoaCents += price
+				report.secondCups += 1
+				setStage(visitor, S.Terrace, Economy.Cafe.SecondCupLingerSeconds)
+			else
+				setStage(visitor, S.WalkOut, V.WalkOutSeconds)
+			end
+		elseif stage == S.Terrace then
 			setStage(visitor, S.WalkOut, V.WalkOutSeconds)
 		elseif stage == S.WalkOut then
+			-- Attente au téléski d'un client servi (note de service : moyenne des Notes.WaitWindow derniers).
+			table.insert(state.recentWaits, visitor.wait)
+			if #state.recentWaits > Economy.Notes.WaitWindow then
+				table.remove(state.recentWaits, 1)
+			end
 			depart(state, report, VisitorRules.Satisfaction(visitor, env), false)
 			removeFrom(state.visitors, visitor)
 		elseif stage == S.LeaveLost then
@@ -498,6 +548,7 @@ function VisitorRules.DisplayPriority(stage: number): number
 		or stage == S.Renting
 		or stage == S.CafeQueue
 		or stage == S.Cafe
+		or stage == S.Terrace
 		or stage == S.LeaveLost
 	then
 		return 2

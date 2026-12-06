@@ -48,6 +48,13 @@
 --   D:Invoke("Cinematics", cible?)                 -> cinématiques déjà vues (profil) et attribut CinematicsSeen
 --   D:Invoke("CinematicsForget", cible?)           -> oublie les cinématiques vues (CinematicService) : l'arrivée du
 --                                                    premier lancement rejoue au prochain chargement (Studio)
+-- Phase 3, tranche A (beauté, neige, notes, repère offert) :
+--   D:Invoke("Beauty", cible?)                     -> beauté calculée par le serveur : lieux, station, décorations
+--                                                    comptées par lieu, attributs, terme Beauté, part de 2e tasse
+--   D:Invoke("Snow", cible?)                       -> neige de la piste des visiteurs (tronçons, moyenne, état,
+--                                                    terme Neige), notes de service et globale
+--   D:Invoke("SetSnow", qualité, cible?)           -> toute la neige de la piste à qualité 0..100 (Studio ; teste le
+--                                                    terme Neige et l'objectif « Dame ta piste » avant la dameuse)
 -- Avant le premier test du propriétaire :
 --   D:Invoke("ResetProfile", cible?)              -> profil NEUF (180 € versés une fois, station vide, objectifs
 --                                                    vides, réputation 40, 0 étoile, 0 cadeau, visiteurs vidés),
@@ -74,7 +81,10 @@ local ConstructionRules = require(ReplicatedStorage.Shared.Utilities.Constructio
 local World = require(ReplicatedStorage.Shared.Config.World)
 
 local StationRules = require(ReplicatedStorage.Shared.Utilities.StationRules)
+local BeautyRules = require(ReplicatedStorage.Shared.Utilities.BeautyRules)
+local SnowRules = require(ReplicatedStorage.Shared.Utilities.SnowRules)
 
+local BeautyService = require(script.Parent.BeautyService)
 local CinematicService = require(script.Parent.CinematicService)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
@@ -160,6 +170,9 @@ COMMANDS.Help = function(): Reply
 			"Settings [cible]",
 			"Cinematics [cible]",
 			"CinematicsForget [cible]",
+			"Beauty [cible]",
+			"Snow [cible]",
+			"SetSnow <qualité 0..100> [cible]",
 			"ResetProfile [cible]",
 		},
 	}
@@ -877,6 +890,70 @@ COMMANDS.CinematicsForget = function(target: unknown): Reply
 		attribute = player:GetAttribute(ATTR.CinematicsSeen),
 		note = "rejoindre la partie (ou relancer le test) pour revoir l'arrivée du premier lancement",
 	}
+end
+
+-- ===== Phase 3, tranche A : beauté, neige, notes =====
+
+COMMANDS.Beauty = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local result = BeautyService.Recompute(player)
+	if result == nil then
+		return { ok = false, error = "profil non chargé" }
+	end
+	return {
+		ok = true,
+		station = result.station,
+		places = table.clone(result.places),
+		assigned = table.clone(result.assigned),
+		beautyTerm = BeautyRules.BeautyTerm(result.station),
+		secondCupShare = BeautyRules.SecondCupShare(result.places.Cafe or 0),
+		radiusStuds = BeautyRules.RadiusStuds(),
+		attributes = {
+			StationBeauty = player:GetAttribute(ATTR.StationBeauty),
+			BeautyBase = player:GetAttribute(ATTR.BeautyBase),
+			BeautyRental = player:GetAttribute(ATTR.BeautyRental),
+			BeautyCafe = player:GetAttribute(ATTR.BeautyCafe),
+			LandmarkGifts = player:GetAttribute(ATTR.LandmarkGifts),
+		},
+	}
+end
+
+COMMANDS.Snow = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local id, length, snow = SlopeService.GetMainSlope(player)
+	local mean = SnowRules.Mean(snow)
+	return {
+		ok = id ~= nil,
+		error = if id then nil else "aucune piste valide",
+		slopeId = id,
+		lengthMeters = length,
+		sections = snow,
+		mean = mean,
+		state = SnowRules.StateOf(mean),
+		snowTerm = SnowRules.SnowTerm(mean),
+		attribute = player:GetAttribute(ATTR.SnowQuality),
+		serviceNote = player:GetAttribute(ATTR.ServiceNote),
+		globalNote = player:GetAttribute(ATTR.GlobalNote),
+	}
+end
+
+COMMANDS.SetSnow = function(quality: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local done = SlopeService.SetSnowForDebug(player, quality)
+	local reply = COMMANDS.Snow(player)
+	reply.ok = done
+	reply.error = if done then nil else "qualité 0..100 attendue, piste valide, Studio"
+	reply.currentObjective = player:GetAttribute(ATTR.CurrentObjective)
+	return reply
 end
 
 COMMANDS.StoreName = function(): Reply

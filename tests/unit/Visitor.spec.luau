@@ -33,7 +33,9 @@ local function env(overrides: { [string]: any }?): StationEnv
 		slopeLengthMeters = SLOPE_METERS,
 		rentalLevel = 0,
 		cafeLevel = 0,
-		decorCount = 0,
+		stationBeauty = 0, -- phase 3 : beauté calculée par le serveur (BeautyService)
+		cafeBeauty = 0,
+		snow = {}, -- phase 3 : copie de travail de la neige (vide : terme Neige 0, aucune usure)
 	}
 	if overrides then
 		for key, item in overrides do
@@ -109,7 +111,7 @@ return function(test: TestKit.TestFn)
 		Equal(VisitorRules.CafePrice(2), 250)
 	end)
 
-	test("satisfaction : base 60 + piste + décor - attente + bonus de route, bornée 0..100", function()
+	test("satisfaction : base 60 + piste + Beauté + Neige - attente + bonus de route, bornée 0..100", function()
 		Equal(VisitorRules.SlopeBonus(150), 0)
 		Equal(VisitorRules.SlopeBonus(SLOPE_METERS), 7)
 		Equal(VisitorRules.SlopeBonus(275), 5)
@@ -120,9 +122,12 @@ return function(test: TestKit.TestFn)
 		Equal(VisitorRules.WaitMalus(33), 1, "-1 par 3 s au-delà")
 		Equal(VisitorRules.WaitMalus(60), 10)
 		Equal(VisitorRules.WaitMalus(10_000), 40, "malus maximal")
-		Equal(VisitorRules.DecorBonus(3), 3)
-		Equal(VisitorRules.DecorBonus(25), 10, "décor plafonné")
-		local stationEnv = env({ decorCount = 3 })
+		-- Phase 3 : le terme Beauté (beauté de la station / 10, au plus 10) remplace « +1 par décoration ».
+		Equal(VisitorRules.BeautyBonus(env({ stationBeauty = 31 })), 3)
+		Equal(VisitorRules.BeautyBonus(env({ stationBeauty = 100 })), 10, "Beauté plafonnée")
+		Equal(VisitorRules.SnowBonus(env({ snow = { 100, 100 } })), 5)
+		Equal(VisitorRules.SnowBonus(env()), 0, "sans neige mesurée : 0")
+		local stationEnv = env({ stationBeauty = 31 })
 		Equal(VisitorRules.Satisfaction(visitor({ wait = 36, satExtra = 10 }), stationEnv), 78, "60 + 7 + 3 - 2 + 10")
 		Equal(VisitorRules.Satisfaction(visitor({ satExtra = 100 }), stationEnv), 100, "borné à 100")
 		Equal(VisitorRules.Satisfaction(visitor({ wait = 10_000, satExtra = -50 }), env()), 0, "borné à 0")
@@ -304,8 +309,10 @@ return function(test: TestKit.TestFn)
 
 	test("déterministe : deux simulations identiques donnent le même résultat", function()
 		local a, b = VisitorRules.NewState(40, 0), VisitorRules.NewState(40, 0)
-		local stationEnv = env({ rentalLevel = 1, cafeLevel = 1, decorCount = 5 })
-		local ra, rb = run(a, stationEnv, 900), run(b, stationEnv, 900)
+		local function stationEnv(): StationEnv
+			return env({ rentalLevel = 1, cafeLevel = 1, stationBeauty = 50, cafeBeauty = 80, snow = { 100, 90, 80 } })
+		end
+		local ra, rb = run(a, stationEnv(), 900), run(b, stationEnv(), 900)
 		for key, value in ra :: any do
 			Equal((rb :: any)[key], value, key)
 		end

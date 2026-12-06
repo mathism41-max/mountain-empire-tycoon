@@ -1,0 +1,181 @@
+--!strict
+-- BeautyService : note de beauté de chaque station (3 lieux et station), recalculée par le serveur à chaque pose, démolition ou reconstruction ; objectif « Station de carte postale ». Propriétaire : lead-luau-developer.
+--
+-- Garanties (GDD v1.3 §10.3, §10.5, critères §10.8 n° 6 à 8 et 15 ; DEC-027 point 1) :
+-- - AUTORITÉ SERVEUR : la beauté est calculée ici à partir de la station sauvegardée (ConstructionService et
+--   LiftService) avec BeautyRules (pur, testé). Aucune Remote : le client ne l'envoie jamais (une valeur forgée
+--   n'a aucun point d'entrée) ; il la lit dans les attributs du Player (affichage seulement).
+-- - Lieux : "Base" = gare aval du téléski valide (mesuré), "Rental" / "Cafe" = centre du bâtiment. Un lieu absent
+--   vaut 0. Station en quarantaine de reconstruction (ConstructionService.IsInMaintenance) : bâtiments ignorés.
+-- - Recalcul sur ConstructionService.BuildingsChanged et LiftService.LiftsChanged (pose, démolition, amélioration,
+--   reconstruction, reset), et au chargement du profil. Coût : quelques dizaines de décorations x 3 lieux.
+-- - Aucune écriture du profil ni d'argent ici. L'objectif StationBeauty (PostcardStation) est validé par
+--   ObjectiveService.Complete (récompense OBJET : le droit de repère est accordé par ConstructionService).
+--
+-- API publique (serveur seulement) :
+--   BeautyService.BeautyChanged : Signal<(Player, number stationBeauty)>
+--   BeautyService.Get(player): BeautyRules.BeautyResult   -- dernière valeur calculée (zéros si inconnue)
+--   BeautyService.GetStation(player): number               -- beauté de la station 0..100
+--   BeautyService.GetPlace(player, place): number          -- beauté d'un lieu 0..100
+--   BeautyService.Recompute(player): BeautyRules.BeautyResult?
+-- Attributs Player : StationBeauty, BeautyBase, BeautyRental, BeautyCafe (ClientContract.PlayerAttributes).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local BeautyRules = require(Shared.Utilities.BeautyRules)
+local Buildings = require(Shared.Config.Buildings)
+local ClientContract = require(Shared.Types.ClientContract)
+local EconomyRules = require(Shared.Utilities.EconomyRules)
+local Signal = require(Shared.Utilities.Signal)
+
+local ConstructionService = require(script.Parent.ConstructionService)
+local LiftService = require(script.Parent.LiftService)
+local ObjectiveService = require(script.Parent.ObjectiveService)
+local PlayerDataService = require(script.Parent.PlayerDataService)
+
+type BeautyResult = BeautyRules.BeautyResult
+
+local PATTR = ClientContract.PlayerAttributes
+local PLACE_ATTRIBUTES: { [string]: string } = table.freeze({
+	Base = PATTR.BeautyBase,
+	Rental = PATTR.BeautyRental,
+	Cafe = PATTR.BeautyCafe,
+})
+
+local BeautyService = {}
+
+BeautyService.BeautyChanged = Signal.new() :: Signal.Signal<Player, number>
+
+local results: { [Player]: BeautyResult } = {}
+
+local function emptyResult(): BeautyResult
+	local places: { [string]: number } = {}
+	local assigned: { [string]: { string } } = {}
+	for _, place in BeautyRules.Places do
+		places[place] = 0
+		assigned[place] = {}
+	end
+	return { places = places, station = 0, assigned = assigned }
+end
+
+-- Couleurs personnalisées d'un objet (tranche B : palette) : au moins un emplacement différent de 0.
+local function isCustomized(colors: { number }?): boolean
+	if colors == nil then
+		return false
+	end
+	for _, value in colors do
+		if value ~= 0 then
+			return true
+		end
+	end
+	return false
+end
+
+-- Lieux existants et décorations, lus dans l'état serveur (jamais dans une requête du client).
+local function gather(player: Player): ({ BeautyRules.DecorInput }, { BeautyRules.PlaceAnchor })
+	local decorations: { BeautyRules.DecorInput } = {}
+	local anchors: { BeautyRules.PlaceAnchor } = {}
+	-- Pied des pistes : gare aval du (premier) téléski mesuré.
+	for _, lift in LiftService.Describe(player) or {} do
+		if lift.lengthMeters ~= nil then
+			table.insert(anchors, { place = "Base", position = lift.bottom, customized = false })
+			break
+		end
+	end
+	if ConstructionService.IsInMaintenance(player) then
+		return decorations, anchors
+	end
+	for _, record in ConstructionService.GetBuildings(player) or {} do
+		local spec = Buildings.Specs[record.kind]
+		if spec == nil then
+			continue
+		end
+		if record.kind == "Rental" or record.kind == "Cafe" then
+			table.insert(anchors, {
+				place = record.kind,
+				position = Vector2.new(record.x, record.z),
+				customized = isCustomized(record.colors),
+			})
+		elseif spec.category ~= "Service" then
+			table.insert(decorations, { kind = record.kind, x = record.x, z = record.z })
+		end
+	end
+	return decorations, anchors
+end
+
+local function publish(player: Player, result: BeautyResult)
+	player:SetAttribute(PATTR.StationBeauty, result.station)
+	for place, attribute in PLACE_ATTRIBUTES do
+		player:SetAttribute(attribute, result.places[place] or 0)
+	end
+end
+
+local function checkObjectives(player: Player, station: number)
+	for _, spec in EconomyRules.ObjectivesWithCondition("StationBeauty") do
+		if station >= (spec.threshold or 0) and not ObjectiveService.IsCompleted(player, spec.id) then
+			ObjectiveService.Complete(player, spec.id)
+		end
+	end
+end
+
+-- Recalcule la beauté de la station du joueur (profil chargé), publie les attributs, valide l'objectif.
+function BeautyService.Recompute(player: Player): BeautyResult?
+	if PlayerDataService.GetProfile(player) == nil or player.Parent ~= Players then
+		return nil
+	end
+	local decorations, anchors = gather(player)
+	local result = BeautyRules.Compute(decorations, anchors)
+	local previous = results[player]
+	results[player] = result
+	publish(player, result)
+	if previous == nil or previous.station ~= result.station then
+		BeautyService.BeautyChanged:Fire(player, result.station)
+	end
+	checkObjectives(player, result.station)
+	return result
+end
+
+function BeautyService.Get(player: Player): BeautyResult
+	return results[player] or emptyResult()
+end
+
+function BeautyService.GetStation(player: Player): number
+	local result = results[player]
+	return if result then result.station else 0
+end
+
+function BeautyService.GetPlace(player: Player, place: string): number
+	local result = results[player]
+	return if result then result.places[place] or 0 else 0
+end
+
+-- ===== Cycle de vie =====
+
+local function safeRecompute(player: Player)
+	local ok, err = pcall(BeautyService.Recompute, player)
+	if not ok then
+		warn(`[Beauty] Recalcul impossible (joueur {player.UserId}) : {err}`)
+	end
+end
+
+function BeautyService.Init() end
+
+function BeautyService.Start()
+	ConstructionService.BuildingsChanged:Connect(safeRecompute)
+	LiftService.LiftsChanged:Connect(safeRecompute)
+	PlayerDataService.ProfileLoaded:Connect(function(player: Player)
+		safeRecompute(player)
+	end)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		results[player] = nil
+	end)
+	for _, player in Players:GetPlayers() do
+		if PlayerDataService.GetProfile(player) then
+			safeRecompute(player)
+		end
+	end
+end
+
+return BeautyService

@@ -367,7 +367,7 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test("schéma v5 : profil neuf sans cinématique vue ; v4 -> v5 marque l'arrivée vue ; aller-retour", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 5)
+		True(PlayerData.CURRENT_SCHEMA_VERSION >= 5, "schéma v5 ou suivant (v6 : phase 3, tranche A)")
 		Nil(next(PlayerData.Default(NOW).cinematicsSeen))
 		local record: { [string]: any } = {
 			schemaVersion = 4,

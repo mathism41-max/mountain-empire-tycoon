@@ -4,6 +4,11 @@
 -- (BuildController, MakeGhost). Modèles provisoires, remplacés par les assets de l'Art (3D Importer, D7).
 -- Pivot du Model = centre de l'emprise au niveau du sol, axes locaux = ceux de l'emprise (Config/Buildings).
 -- Palette : docs/ART_BIBLE.md §2. Aucun mesh, aucune texture, aucun son.
+-- Phase 3 : un genre qui a un `asset` (Config/Buildings : décorations du kit, arche d'accueil) est une COPIE du
+-- modèle de l'Art importé à ReplicatedStorage.MET_Assets.<Dossier>.<Nom> (pivot au sol, au centre de l'emprise :
+-- docs/reports/import-kit-phase3-2026-12-06.md) ; s'il n'est pas importé, repli sur une boîte greybox.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Buildings = require(script.Parent.Parent.Config.Buildings)
 local World = require(script.Parent.Parent.Config.World)
@@ -241,7 +246,62 @@ local function buildLamp(model: Model)
 	light.Parent = head
 end
 
--- Crée le modèle greybox d'un genre (nil si genre inconnu). Pivot au sol, au centre de l'emprise, non parenté.
+local ASSETS_FOLDER = "MET_Assets"
+
+-- Modèle de l'Art « Dossier/Nom » sous ReplicatedStorage.MET_Assets (Model ou BasePart), nil s'il est absent.
+function BuildingModels.FindAsset(path: string): Instance?
+	local folderName, assetName = string.match(path, "^([%w_]+)/([%w_]+)$")
+	if folderName == nil or assetName == nil then
+		return nil
+	end
+	local root = ReplicatedStorage:FindFirstChild(ASSETS_FOLDER)
+	local folder = if root then root:FindFirstChild(folderName) else nil
+	local asset = if folder then folder:FindFirstChild(assetName) else nil
+	if asset and (asset:IsA("Model") or asset:IsA("BasePart")) then
+		return asset
+	end
+	return nil
+end
+
+-- Copie d'un modèle du kit dans `model` : pièces ancrées, sans contact (collision gardée telle qu'importée).
+local function buildFromAsset(model: Model, asset: Instance)
+	local copy = asset:Clone()
+	local parts: { BasePart } = {}
+	if copy:IsA("BasePart") then
+		table.insert(parts, copy)
+	end
+	for _, descendant in copy:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			table.insert(parts, descendant)
+		end
+	end
+	for _, part in parts do
+		part.Anchored = true
+		part.CanTouch = false
+	end
+	if copy:IsA("Model") then
+		copy:PivotTo(CFrame.new())
+	elseif copy:IsA("BasePart") then
+		copy.CFrame = CFrame.new(0, copy.Size.Y / 2, 0)
+	end
+	copy.Name = "Asset"
+	copy.Parent = model
+end
+
+-- Repli greybox d'une décoration du kit non importée : une boîte de l'emprise et de la hauteur de la fiche.
+local function buildFallback(model: Model, footprint: Vector2, height: number)
+	addPart(
+		model,
+		"Box",
+		Vector3.new(footprint.X, height, footprint.Y),
+		CFrame.new(0, height / 2, 0),
+		COLORS.WoodLight,
+		{ material = Enum.Material.WoodPlanks }
+	)
+end
+
+-- Crée le modèle d'un genre (nil si genre inconnu) : greybox du prototype, ou copie du modèle de l'Art (phase 3,
+-- repli greybox). Pivot au sol, au centre de l'emprise, non parenté.
 function BuildingModels.Create(kind: string): Model?
 	local spec = Buildings.Specs[kind]
 	if spec == nil then
@@ -249,7 +309,12 @@ function BuildingModels.Create(kind: string): Model?
 	end
 	local model = Instance.new("Model")
 	model.Name = kind
-	if kind == "Rental" then
+	local asset = if spec.asset then BuildingModels.FindAsset(spec.asset) else nil
+	if asset then
+		buildFromAsset(model, asset)
+	elseif spec.asset then
+		buildFallback(model, spec.footprint, spec.height)
+	elseif kind == "Rental" then
 		buildRental(model, spec.footprint)
 	elseif kind == "Cafe" then
 		buildCafe(model, spec.footprint)

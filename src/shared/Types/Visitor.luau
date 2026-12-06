@@ -7,7 +7,8 @@
 
 -- Étapes du cycle (codes sur 1 octet dans l'instantané). Ordre du GDD : arrivée à pied -> location si besoin ->
 -- forfait à la gare aval -> file -> montée -> descente (x Descents) -> café (si présent et file < QueueSkip) ->
--- départ à pied. LeaveLost : reparti faute de location (bulle « Pas de skis à louer ! »).
+-- départ à pied. LeaveLost : reparti faute de location (bulle « Pas de skis à louer ! »). Terrace (phase 3,
+-- DEC-027 point 2) : 2e tasse servie, le client reste Cafe.SecondCupLingerSeconds en terrasse avant de repartir.
 local Stages = table.freeze({
 	WalkIn = 1,
 	RentalQueue = 2,
@@ -19,6 +20,7 @@ local Stages = table.freeze({
 	Cafe = 8,
 	WalkOut = 9,
 	LeaveLost = 10,
+	Terrace = 11,
 })
 
 -- Bulles lisibles en jeu (GDD §5). Textes : client/UI/Strings.Bubbles.
@@ -63,6 +65,8 @@ export type SimState = {
 	stars: number, -- paliers atteints (ne redescend jamais)
 	recentCents: { number }, -- revenu clients des 60 derniers pas (anneau)
 	recentIndex: number,
+	secondCupAcc: number, -- compteur entier de la 2e tasse (BeautyRules.SecondCupNext), déterministe
+	recentWaits: { number }, -- attentes au téléski des derniers clients servis (au plus Notes.WaitWindow)
 }
 
 -- Environnement de la station lu par la simulation (recalculé par VisitorService à chaque changement).
@@ -73,7 +77,10 @@ export type StationEnv = {
 	slopeLengthMeters: number, -- 0 = aucune piste
 	rentalLevel: number, -- 0 = aucune location
 	cafeLevel: number, -- 0 = aucun café
-	decorCount: number, -- décorations posées (achetées et offertes)
+	-- Phase 3 (GDD v1.3 §10.3) : beauté recalculée par BeautyService (serveur), neige de la piste (SlopeService).
+	stationBeauty: number, -- 0..100 (terme Beauté de la satisfaction)
+	cafeBeauty: number, -- 0..100, beauté du lieu Café (part de 2e tasse)
+	snow: { number }, -- COPIE de travail des tronçons (usée pendant les pas ; VisitorService reporte l'usure)
 }
 
 -- Bilan cumulé d'un ou plusieurs pas (VisitorService crédite et sauvegarde à partir de ce bilan).
@@ -89,6 +96,8 @@ export type StepReport = {
 	lost: number, -- repartis faute de location
 	satisfactionSum: number, -- somme des satisfactions au départ
 	starsGained: number, -- paliers franchis pendant ces pas
+	secondCups: number, -- phase 3 : dont 2es tasses (comprises dans cocoas et cocoaCents)
+	descents: number, -- phase 3 : descentes terminées (usure de la neige, une par descente)
 }
 
 -- Visiteur dans l'instantané répliqué (6 octets).

@@ -39,6 +39,8 @@
 -- stats.skiersWelcomed/chocolatesServed -> VisitorService (jalon 5 : MarkDirty seulement au gain d'une étoile ;
 -- sinon autosauvegarde 120 s) ; settings (schéma v4, réglages du joueur, sans effet de jeu) -> SettingsService ;
 -- cinematicsSeen (schéma v5, cinématiques déjà vues, sans effet de jeu) -> CinematicService ;
+-- landmarkGifts (schéma v6, repères offerts) -> ConstructionService ; neige des pistes (station.slopes[*].snow,
+-- schéma v6) -> SlopeService (usure : VisitorService appelle SlopeService.ApplyWear) ;
 -- le reste -> PlayerDataService.
 
 local DataStoreService = game:GetService("DataStoreService")

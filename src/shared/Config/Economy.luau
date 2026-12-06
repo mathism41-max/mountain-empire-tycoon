@@ -15,7 +15,11 @@
 -- - Règle E4-03 (GDD v1.2 §5) : RefundCeilings = plafond HISTORIQUE du prix payé par genre (ne peut que monter) ;
 --   la borne de `paid` vaut max(plafond, prix actuel) (EconomyRules.MaxPaid). Vérifié au chargement : chaque
 --   plafond >= prix complet actuel du genre (tous niveaux).
--- Cohérence vérifiée au chargement (assert) et par tests/unit/Economy.spec.
+-- - Phase 3, tranche A (GDD v1.3 §10.3, §10.5, §10.6 ; DEC-027) : Beauty, Snow, Groomer (valeurs seulement,
+--   dameuse en tranche B), Notes, Cafe.SecondCup*, Satisfaction.BeautyMax / BeautyStep / SnowMax (remplacent
+--   DecorEach / MaxDecor), décorations du kit (Decor), RefundCeilings du kit et de la dameuse, 13 objectifs
+--   (conditions SnowQuality et StationBeauty, récompense en objet `gift`), Guards.EarnedPerMinuteWarnCents.
+-- Cohérence vérifiée au chargement (assert) et par tests/unit/Economy.spec et Beauty.spec.
 
 local ConfigChecks = require(script.Parent.Parent.Utilities.ConfigChecks)
 local EconomyTypes = require(script.Parent.Parent.Types.Economy)
@@ -61,12 +65,56 @@ export type CafeConfig = {
 	ServiceSeconds: number,
 	Level2ServiceSeconds: number,
 	QueueSkip: number, -- un visiteur saute le café si la file atteint cette longueur
+	-- Phase 3 (GDD v1.3 §10.3, DEC-027 point 2) : part des clients du café qui prennent une 2e tasse au même prix
+	-- = SecondCupMax x beauté du café / 100 (compteur déterministe) ; ils restent SecondCupLingerSeconds en terrasse.
+	SecondCupMax: number,
+	SecondCupLingerSeconds: number,
 }
 
-export type DecorConfig = {
-	Tree: number, -- centimes
-	Bench: number,
-	Lamp: number,
+-- Prix (centimes) des décorations VENDUES, par genre de bâtiment (Types/Station.BuildingKind). Phase 3 : kit de
+-- l'Art (GDD v1.3 §10.6, tableau « Décorations du kit »). Le repère offert (WelcomeArch) n'a pas de prix.
+export type DecorConfig = { [string]: number }
+
+-- Phase 3 (GDD v1.3 §10.3, DEC-027 point 1) : note de beauté. Lieux : Base = pied des pistes (gare aval du
+-- téléski), Rental = location, Cafe = café. Distances en MÈTRES.
+export type BeautyConfig = {
+	Places: { string }, -- ordre fixe (départage à distance égale, affichage)
+	PlaceRadius: number, -- m : une décoration compte pour le lieu le plus proche à au plus cette distance
+	Points: { [string]: number }, -- points par genre de décoration (vendue ou offerte)
+	Families: { [string]: string }, -- famille par genre (bonus de variété)
+	FamilyNames: { string }, -- familles connues
+	FamilyPoints: number, -- par famille différente présente dans le lieu
+	CustomColorPoints: number, -- bâtiment du lieu personnalisé (tranche B)
+	PlaceCap: number, -- beauté maximale d'un lieu
+}
+
+-- Phase 3 (GDD v1.3 §10.2) : neige de la piste, par tronçons.
+export type SnowConfig = {
+	SectionLength: number, -- m
+	WearPerDescent: number, -- qualité perdue par tronçon à chaque descente d'un skieur
+	Start: number, -- qualité d'une piste neuve ou retracée (neige naturelle)
+	Groomed: number, -- qualité après le passage de la dameuse
+	GroomedLabel: number, -- affichage « Damée » à partir de cette qualité
+	TrackedLabel: number, -- affichage « Tracée » en dessous (« Marquée » entre les deux)
+}
+
+-- Phase 3 (GDD v1.3 §10.2) : dameuse. Valeurs reportées ici ; achat, garage et conduite : tranche B.
+export type GroomerConfig = {
+	Cost: number, -- centimes, garage compris
+	UnlockStars: number,
+	SpeedMps: number,
+	BoardSeconds: number,
+	PassCost: number, -- centimes par passage (0 en phase 3)
+	MaxPerValley: number,
+}
+
+-- Phase 3 (GDD v1.3 §10.3) : note de service et note globale (affichage seulement, aucun effet propre).
+export type NotesConfig = {
+	WaitWindow: number, -- clients servis pris en compte pour l'attente moyenne
+	WaitPointsPerMalus: number, -- critère Attente = 100 - WaitPointsPerMalus x malus de l'attente moyenne
+	AccueilWithRental: number,
+	AccueilWithoutRental: number,
+	Restauration: { None: number, Level1: number, Level2: number },
 }
 
 export type PricesConfig = {
@@ -94,8 +142,12 @@ export type VisitorsConfig = {
 export type SatisfactionConfig = {
 	Base: number,
 	LostVisitor: number, -- satisfaction d'un visiteur reparti faute de location
-	DecorEach: number,
-	MaxDecor: number,
+	-- Phase 3 (DEC-027 point 1) : terme Beauté = arrondi(beauté de la station / BeautyStep), 0..BeautyMax. Remplace
+	-- « +1 par décoration, plafond +10 » (anciennes clés DecorEach / MaxDecor retirées : même plafond).
+	BeautyMax: number,
+	BeautyStep: number,
+	-- Phase 3 : terme Neige = arrondi(qualité moyenne x SnowMax / 100), 0..SnowMax (bonus qui s'use, jamais un malus).
+	SnowMax: number,
 	SlopeBonusMax: number, -- de 0 (piste de MinLength) à SlopeBonusMax (piste de MaxLength)
 	CafeServed: number,
 	CafeServedLevel2: number,
@@ -118,16 +170,10 @@ export type ReputationConfig = {
 }
 
 -- Règle E4-03 : plafond historique du prix payé par genre (centimes). Valeurs qui ne peuvent QUE monter
--- (tests/unit/Economy.spec fige les minimums). Clés = genres du GDD (le téléski sauvegardé "TBar" -> Lift).
-export type RefundCeilingsConfig = {
-	Slope: number,
-	Lift: number,
-	Rental: number,
-	Cafe: number,
-	Tree: number,
-	Bench: number,
-	Lamp: number,
-}
+-- (tests/unit/Economy.spec fige les minimums). Clés = genres du GDD (le téléski sauvegardé "TBar" -> Lift ;
+-- Slope, Lift, Rental, Cafe, chaque décoration vendue ; phase 3 : Groomer). Le repère offert n'a pas de plafond
+-- (prix 0 : borne 0, aucun remboursement possible).
+export type RefundCeilingsConfig = { [string]: number }
 
 export type OfflineIncomeConfig = {
 	Rate: number, -- fraction du revenu ; 0 jusqu'à l'alpha (DEC-013)
@@ -147,6 +193,10 @@ export type EconomyConfig = {
 	Rental: ServiceBuildingConfig,
 	Cafe: CafeConfig,
 	Decor: DecorConfig,
+	Beauty: BeautyConfig, -- phase 3
+	Snow: SnowConfig, -- phase 3
+	Groomer: GroomerConfig, -- phase 3 (tranche B)
+	Notes: NotesConfig, -- phase 3
 	Prices: PricesConfig,
 	Visitors: VisitorsConfig,
 	Satisfaction: SatisfactionConfig,
@@ -209,12 +259,99 @@ local Economy: EconomyConfig = deepFreeze({
 		ServiceSeconds = 8,
 		Level2ServiceSeconds = 5,
 		QueueSkip = 6,
+		SecondCupMax = 0.40, -- phase 3 : au plus 40 % des clients (café de beauté 100)
+		SecondCupLingerSeconds = 10, -- phase 3 : 10 s de plus en terrasse
 	},
 
 	Decor = {
 		Tree = 300, -- 3,00 €
 		Bench = 500, -- 5,00 €
 		Lamp = 800, -- 8,00 €
+		-- Phase 3 : kit de l'Art (GDD v1.3 §10.6), 3,4 à 5,5 points de beauté par euro.
+		FirSmall = 200, -- 2,00 € (MET_Tree_Fir_S)
+		FirLarge = 500, -- 5,00 € (MET_Tree_Fir_L)
+		FirSnow = 400, -- 4,00 € (MET_Tree_FirSnow_A)
+		Deckchair = 400, -- 4,00 €
+		Parasol = 600, -- 6,00 €
+		SkiRack = 600, -- 6,00 €
+		BollardLight = 300, -- 3,00 €
+		Snowman = 400, -- 4,00 €
+		SledWood = 300, -- 3,00 €
+		Woodpile = 500, -- 5,00 €
+		FlagPole = 1_000, -- 10,00 €
+	},
+
+	-- Phase 3 (GDD v1.3 §10.3 et §10.6, DEC-027 point 1).
+	Beauty = {
+		Places = { "Base", "Rental", "Cafe" }, -- pied des pistes (gare aval), location, café
+		PlaceRadius = 30,
+		Points = {
+			Tree = 16,
+			Bench = 22,
+			Lamp = 30,
+			FirSmall = 11,
+			FirLarge = 24,
+			FirSnow = 20,
+			Deckchair = 18,
+			Parasol = 24,
+			SkiRack = 24,
+			BollardLight = 13,
+			Snowman = 20,
+			SledWood = 14,
+			Woodpile = 20,
+			FlagPole = 34,
+			WelcomeArch = 40, -- offerte (objectif PostcardStation), 1 par vallée
+		},
+		Families = {
+			Tree = "Vegetation",
+			Bench = "Furniture",
+			Lamp = "Lighting",
+			FirSmall = "Vegetation",
+			FirLarge = "Vegetation",
+			FirSnow = "Vegetation",
+			Deckchair = "Furniture",
+			Parasol = "Furniture",
+			SkiRack = "Furniture",
+			BollardLight = "Lighting",
+			Snowman = "Whimsy",
+			SledWood = "Whimsy",
+			Woodpile = "Whimsy",
+			FlagPole = "Landmark",
+			WelcomeArch = "Landmark",
+		},
+		FamilyNames = { "Vegetation", "Furniture", "Lighting", "Whimsy", "Landmark" },
+		FamilyPoints = 8,
+		CustomColorPoints = 10,
+		PlaceCap = 100,
+	},
+
+	-- Phase 3 (GDD v1.3 §10.2) : neige par tronçons de 20 m.
+	Snow = {
+		SectionLength = 20,
+		WearPerDescent = 0.5,
+		Start = 0,
+		Groomed = 100,
+		GroomedLabel = 60,
+		TrackedLabel = 20,
+	},
+
+	-- Phase 3 (GDD v1.3 §10.2) : reporté ici, codé en tranche B (garage, conduite).
+	Groomer = {
+		Cost = 12_000, -- 120,00 €, garage compris
+		UnlockStars = 2,
+		SpeedMps = 6,
+		BoardSeconds = 10,
+		PassCost = 0,
+		MaxPerValley = 1,
+	},
+
+	-- Phase 3 (GDD v1.3 §10.3) : notes affichées (lecture seule, aucun argent).
+	Notes = {
+		WaitWindow = 20,
+		WaitPointsPerMalus = 2.5,
+		AccueilWithRental = 100,
+		AccueilWithoutRental = 50,
+		Restauration = { None = 0, Level1 = 70, Level2 = 100 },
 	},
 
 	Prices = {
@@ -240,8 +377,9 @@ local Economy: EconomyConfig = deepFreeze({
 	Satisfaction = {
 		Base = 60,
 		LostVisitor = 30,
-		DecorEach = 1,
-		MaxDecor = 10,
+		BeautyMax = 10, -- phase 3 : remplace DecorEach / MaxDecor (même plafond +10)
+		BeautyStep = 10,
+		SnowMax = 5, -- phase 3
 		SlopeBonusMax = 10,
 		CafeServed = 10,
 		CafeServedLevel2 = 15,
@@ -263,6 +401,8 @@ local Economy: EconomyConfig = deepFreeze({
 
 	-- GDD §5 : une seule ligne affichée (le premier objectif non réussi), validation dans n'importe quel ordre,
 	-- prime versée une seule fois par sauvegarde. Primes : 5, 10, 15, 30, 40, 40, 50, 60, 80, 90 €.
+	-- Phase 3 (GDD v1.3 §10.5, DEC-027) : 13 objectifs. Ajouts : GroomSlope (50 €), PostcardStation (AUCUN argent :
+	-- l'arche d'accueil offerte), Welcome200Skiers (110 €). Total des primes : 580 €.
 	Objectives = {
 		{ id = "TraceSlope", text = "Trace ta piste", reward = 500, condition = "SlopePlaced" },
 		{
@@ -312,6 +452,13 @@ local Economy: EconomyConfig = deepFreeze({
 			threshold = 65,
 		},
 		{
+			id = "GroomSlope",
+			text = "Dame ta piste : achète la dameuse",
+			reward = 5_000,
+			condition = "SnowQuality",
+			threshold = 90,
+		},
+		{
 			id = "Star3",
 			text = "Atteins 3 étoiles de réputation",
 			reward = 8_000,
@@ -319,11 +466,26 @@ local Economy: EconomyConfig = deepFreeze({
 			threshold = 80,
 		},
 		{
+			id = "PostcardStation",
+			text = "Station de carte postale : beauté 90",
+			reward = 0, -- DEC-027 point 3 : récompense en objet, aucun argent
+			condition = "StationBeauty",
+			threshold = 90,
+			gift = "WelcomeArch",
+		},
+		{
 			id = "Welcome100Skiers",
 			text = "Accueille 100 skieurs",
 			reward = 9_000,
 			condition = "SkiersWelcomed",
 			threshold = 100,
+		},
+		{
+			id = "Welcome200Skiers",
+			text = "Accueille 200 skieurs",
+			reward = 11_000,
+			condition = "SkiersWelcomed",
+			threshold = 200,
 		},
 	},
 
@@ -339,6 +501,19 @@ local Economy: EconomyConfig = deepFreeze({
 		Tree = 300, -- 3,00 €
 		Bench = 500, -- 5,00 €
 		Lamp = 800, -- 8,00 €
+		-- Phase 3 : kit de l'Art (prix de la première publication) et dameuse (garage compris).
+		FirSmall = 200,
+		FirLarge = 500,
+		FirSnow = 400,
+		Deckchair = 400,
+		Parasol = 600,
+		SkiRack = 600,
+		BollardLight = 300,
+		Snowman = 400,
+		SledWood = 300,
+		Woodpile = 500,
+		FlagPole = 1_000,
+		Groomer = 12_000, -- 120,00 € (tranche B)
 	},
 
 	OfflineIncome = {
@@ -348,8 +523,9 @@ local Economy: EconomyConfig = deepFreeze({
 
 	Guards = {
 		LargeCreditCents = 30_000, -- 300,00 € : au-dessus du plus gros crédit légitime (remboursement téléski niv. 2 = 250 €)
-		-- 600,00 €/min : au-dessus de « revenu clients max simulé (50 €/min) + les 10 primes dans la même minute (420 €) »
-		EarnedPerMinuteWarnCents = 60_000,
+		-- Phase 3 (GDD v1.3 §10.6) : 700,00 €/min, au-dessus de « toutes les primes en argent dans la même minute
+		-- (12 primes, 580 €) + 55 €/min de clients » (avant : 600,00 € pour 10 primes, 420 €).
+		EarnedPerMinuteWarnCents = 70_000,
 	},
 } :: EconomyConfig)
 
@@ -363,8 +539,71 @@ do
 	for index, objective in Economy.Objectives do
 		assert(not seen[objective.id], `[Config.Economy] Objectif en double : {objective.id}`)
 		seen[objective.id] = true
-		assert(isPositiveInteger(objective.reward), `[Config.Economy] Prime invalide (objectif {index})`)
+		-- Prime entière > 0, ou 0 avec un repère offert (DEC-027 point 3 : récompense en objet, aucun argent).
+		local gift = objective.gift
+		if gift ~= nil then
+			assert(objective.reward == 0, `[Config.Economy] Objectif {objective.id} : objet offert ET prime`)
+			assert(
+				Economy.Beauty.Points[gift] ~= nil and Economy.Decor[gift] == nil,
+				`[Config.Economy] Objectif {objective.id} : cadeau {gift} inconnu ou vendu`
+			)
+		else
+			assert(isPositiveInteger(objective.reward), `[Config.Economy] Prime invalide (objectif {index})`)
+		end
+		if
+			objective.condition == "Reputation"
+			or objective.condition == "LiftLevel"
+			or objective.condition == "ChocolatesServed"
+			or objective.condition == "SkiersWelcomed"
+			or objective.condition == "SnowQuality"
+			or objective.condition == "StationBeauty"
+		then
+			assert(isPositiveInteger(objective.threshold or 0), `[Config.Economy] Seuil absent : {objective.id}`)
+		end
 	end
+	-- Phase 3 : beauté (GDD v1.3 §10.3, §10.6).
+	local beauty = Economy.Beauty
+	assert(#beauty.Places == 3, "[Config.Economy] Beauty.Places : 3 lieux (Base, Rental, Cafe)")
+	assert(beauty.PlaceRadius > 0 and beauty.PlaceCap > 0, "[Config.Economy] Beauty.PlaceRadius / PlaceCap")
+	assert(beauty.FamilyPoints >= 0 and beauty.CustomColorPoints >= 0, "[Config.Economy] Beauty.FamilyPoints")
+	local families: { [string]: boolean } = {}
+	for _, name in beauty.FamilyNames do
+		families[name] = true
+	end
+	for kind, points in beauty.Points do
+		assert(isPositiveInteger(points), `[Config.Economy] Beauty.Points.{kind}`)
+		assert(families[beauty.Families[kind] or ""], `[Config.Economy] Beauty.Families.{kind} inconnue`)
+	end
+	for kind, price in Economy.Decor do
+		assert(isPositiveInteger(price), `[Config.Economy] Decor.{kind} : centimes entiers > 0`)
+		local points = beauty.Points[kind]
+		assert(points ~= nil, `[Config.Economy] Decor.{kind} sans points de beauté`)
+		-- GDD §10.6 : 3,5 à 5,5 points par euro « pour qu'aucun objet ne domine » (le mât : 3,4 ; borne basse à 3).
+		local perEuro = points / (price / 100)
+		assert(perEuro >= 3 and perEuro <= 5.5 + 1e-9, `[Config.Economy] Decor.{kind} : {perEuro} points par euro`)
+	end
+	assert(
+		Economy.Satisfaction.BeautyMax > 0 and Economy.Satisfaction.BeautyStep > 0,
+		"[Config.Economy] Satisfaction.BeautyMax / BeautyStep"
+	)
+	assert(Economy.Satisfaction.SnowMax >= 0, "[Config.Economy] Satisfaction.SnowMax")
+	local cafe = Economy.Cafe
+	assert(cafe.SecondCupMax >= 0 and cafe.SecondCupMax <= 1, "[Config.Economy] Cafe.SecondCupMax dans [0, 1]")
+	assert(
+		math.abs(cafe.SecondCupMax * 10_000 - math.round(cafe.SecondCupMax * 10_000)) < 1e-6,
+		"[Config.Economy] Cafe.SecondCupMax : au plus 4 décimales (compteur entier exact)"
+	)
+	assert(cafe.SecondCupLingerSeconds >= 0, "[Config.Economy] Cafe.SecondCupLingerSeconds")
+	-- Phase 3 : neige (qualité par pas de 0,5 : sauvegarde exacte en demi-points).
+	local snow = Economy.Snow
+	assert(snow.SectionLength > 0, "[Config.Economy] Snow.SectionLength")
+	assert(
+		snow.WearPerDescent >= 0 and snow.WearPerDescent * 2 == math.floor(snow.WearPerDescent * 2),
+		"[Config.Economy] Snow.WearPerDescent : multiple de 0,5"
+	)
+	assert(snow.Start >= 0 and snow.Start <= 100 and snow.Groomed <= 100, "[Config.Economy] Snow.Start / Groomed")
+	assert(snow.TrackedLabel <= snow.GroomedLabel, "[Config.Economy] Snow.TrackedLabel <= GroomedLabel")
+	assert(Economy.Notes.WaitWindow >= 1, "[Config.Economy] Notes.WaitWindow")
 	assert(isPositiveInteger(Economy.StartingBalance), "[Config.Economy] StartingBalance invalide")
 	assert(Economy.OfflineIncome.Rate == 0, "[Config.Economy] Gains hors ligne interdits avant l'alpha (DEC-013)")
 	-- Correctif QA E3-05 : pourcentages de remboursement dans [0, 100], offert <= payé.
@@ -431,15 +670,17 @@ do
 		"[Config.Economy] Reputation.GiftsPerStar"
 	)
 	-- Règle E4-03 : chaque plafond historique >= prix complet actuel du genre (pose + améliorations).
-	local ceilingProblem = ConfigChecks.RefundCeilings(Economy.RefundCeilings :: any, {
+	local fullPrices: { [string]: number } = {
 		Slope = slope.BaseCost + slope.CostPerMeter * math.ceil(slope.MaxLength),
 		Lift = lift.Cost + lift.Level2Cost,
 		Rental = Economy.Rental.Cost + Economy.Rental.Level2Cost,
 		Cafe = Economy.Cafe.Cost + Economy.Cafe.Level2Cost,
-		Tree = Economy.Decor.Tree,
-		Bench = Economy.Decor.Bench,
-		Lamp = Economy.Decor.Lamp,
-	})
+		Groomer = Economy.Groomer.Cost, -- phase 3
+	}
+	for kind, price in Economy.Decor do -- chaque décoration vendue (prototype et kit de la phase 3)
+		fullPrices[kind] = price
+	end
+	local ceilingProblem = ConfigChecks.RefundCeilings(Economy.RefundCeilings :: any, fullPrices)
 	if ceilingProblem then
 		error(ceilingProblem)
 	end

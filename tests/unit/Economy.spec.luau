@@ -107,14 +107,18 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
-	test("Config : 10 objectifs, primes du GDD, identifiants uniques et sauvegardables", function()
-		local expected = { 500, 1_000, 1_500, 3_000, 4_000, 4_000, 5_000, 6_000, 8_000, 9_000 }
+	test("Config : 13 objectifs (GDD v1.3 §10.5), primes, identifiants uniques et sauvegardables", function()
+		local expected = { 500, 1_000, 1_500, 3_000, 4_000, 4_000, 5_000, 6_000, 5_000, 8_000, 0, 9_000, 11_000 }
 		Equal(#Economy.Objectives, #expected)
 		local seen: { [string]: boolean } = {}
 		local total = 0
 		for index, objective in Economy.Objectives do
 			Equal(objective.reward, expected[index], `prime de l'objectif {index}`)
-			True(isPositiveInteger(objective.reward))
+			if objective.gift ~= nil then
+				Equal(objective.reward, 0, "récompense objet : aucun argent (DEC-027 point 3)")
+			else
+				True(isPositiveInteger(objective.reward))
+			end
 			Nil(seen[objective.id], `identifiant en double : {objective.id}`)
 			seen[objective.id] = true
 			True(#objective.id <= Limits.ObjectiveIdMaxLength, "identifiant trop long pour la sauvegarde")
@@ -122,12 +126,23 @@ return function(test: TestKit.TestFn)
 			True(#objective.text > 0)
 			total += objective.reward
 		end
-		Equal(total, 42_000, "420,00 € de primes au total")
+		Equal(total, 58_000, "580,00 € de primes au total")
 		Equal(Economy.Objectives[1].id, "TraceSlope", "premier objectif affiché")
+		Equal(Economy.Objectives[9].id, "GroomSlope")
+		Equal(Economy.Objectives[11].id, "PostcardStation")
+		Equal(Economy.Objectives[11].gift, "WelcomeArch")
+		Equal(Economy.Objectives[13].id, "Welcome200Skiers")
 	end)
 
 	test("Config : seuils présents pour les conditions qui en ont besoin", function()
-		local needsThreshold = { Reputation = true, LiftLevel = true, ChocolatesServed = true, SkiersWelcomed = true }
+		local needsThreshold = {
+			Reputation = true,
+			LiftLevel = true,
+			ChocolatesServed = true,
+			SkiersWelcomed = true,
+			SnowQuality = true,
+			StationBeauty = true,
+		}
 		for _, objective in Economy.Objectives do
 			if needsThreshold[objective.condition] then
 				True(isPositiveInteger(objective.threshold), `{objective.id} : seuil attendu`)
@@ -250,7 +265,7 @@ return function(test: TestKit.TestFn)
 		Equal(refusal, "AlreadyCompleted")
 	end)
 
-	test("objectifs : ordre libre, chacun payé une fois, total 420,00 €", function()
+	test("objectifs : ordre libre, chacun payé une fois, total 580,00 €", function()
 		local completed: { [string]: number } = {}
 		local balance = 0
 		-- Ordre inverse de l'affichage, puis une seconde passe complète.
@@ -259,9 +274,9 @@ return function(test: TestKit.TestFn)
 				local _, newBalance = completeSim(completed, balance, Economy.Objectives[index].id)
 				balance = newBalance
 			end
-			Equal(balance, 42_000, `après la passe {pass}`)
+			Equal(balance, 58_000, `après la passe {pass}`)
 		end
-		Equal(EconomyRules.CompletedCount(completed), 10)
+		Equal(EconomyRules.CompletedCount(completed), 13)
 		Nil(EconomyRules.CurrentObjective(completed), "tous réussis : plus d'objectif affiché")
 	end)
 
@@ -392,6 +407,12 @@ return function(test: TestKit.TestFn)
 		Equal(EconomyRules.MaxPaid("TBar", 1), ceilings.Lift, "téléski sauvegardé TBar -> clé Lift")
 		Equal(EconomyRules.MaxPaid("TBar", 2), ceilings.Lift)
 		Equal(EconomyRules.MaxPaid("Slope", 1), ceilings.Slope)
+		-- Phase 3 : chaque décoration du kit a son plafond ; le repère offert n'en a pas (remboursement 0 €).
+		for kind in Economy.Decor do
+			Equal(EconomyRules.MaxPaid(kind, 1), (ceilings :: any)[kind], `{kind} : plafond du genre`)
+		end
+		Equal(EconomyRules.MaxPaid("WelcomeArch", 1), 0, "repère offert : borne 0")
+		Equal(EconomyRules.RefundFor("WelcomeArch", 1, 50_000, true), 0, "repère offert : remboursé 0 €")
 		Nil(EconomyRules.MaxPaid("Hotel", 1), "genre inconnu")
 		Nil(EconomyRules.MaxPaid(nil, 1))
 		local topLevels: { [string]: number } =
