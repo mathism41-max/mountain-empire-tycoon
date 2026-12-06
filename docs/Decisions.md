@@ -141,3 +141,9 @@ Le propriétaire ne peut pas jouer maintenant mais demande de « passer à l'ét
 - La porte G2 doit être passée **avant la fin de la phase 3** ; si elle échoue, on corrige la boucle de jeu avant d'ajouter du contenu (priorité de l'audit conservée).
 - Phase 3 (« prototype joli ») : vraie montagne et horizon (terrain fixe conçu à la main, D2), échelle du monde à trancher (Art Bible §25 : modèles à 0,28 m par stud, jeu à 1 m = 1 stud), pistes modélisées, intégration du kit (57 objets + 15 idées, DEC-021/022) importé par le propriétaire (D7) d'après une liste d'import fournie par l'Art.
 - Toute modification de la place dans Studio (nouveau terrain) est soumise à l'accord du propriétaire avant exécution (règle de sécurité).
+
+## DEC-024 — Vraie montagne : terrain remplacé, échelle 2,5, vallées du nord retournées (2026-12-06)
+Réponse du propriétaire (« oui pour tout ») aux trois demandes du Studio Director :
+1. Remplacement du terrain de la place de test par l'outil `tools/studio/BuildMountain.luau` (massif, 6 vallées, horizon, lumière). Place enregistrée avant (version 53 de la place de test) ; retour arrière : `StudsPerMeter = 1` puis `BuildGreybox`.
+2. Échelle du monde `World.StudsPerMeter = 2,5` (valeurs de jeu toujours en mètres) et **rotation de 180° des 3 vallées du nord** pour qu'elles montent vers le sommet : amende DEC-011 (« translation seule ») pour ces vallées.
+3. La piste et le téléski de test devenus trop courts sont retirés et remboursés (profil `_DEV` seulement).
