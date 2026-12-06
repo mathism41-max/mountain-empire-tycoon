@@ -157,3 +157,10 @@ Demande du propriétaire : « ne prend pas en compte la règle du D7 et fait l'i
 
 ## DEC-026 — Un 3e agent en parallèle pour préparer la phase 4 (alpha) (2026-12-06)
 Demande du propriétaire : « peut tu mettre un agent en paralele sur la phase suivante ». Exception à la règle « 2 agents en parallèle maximum », limitée à ce cas : un 3e agent (game-economy-designer, seconde instance) écrit **seulement** la spécification de la phase 4 (alpha) dans un fichier neuf, `docs/design/PHASE4_ALPHA_SPEC.md`. Il ne touche ni au GDD, ni au code, ni aux fichiers de la phase 3 en cours. Aucun code de la phase 4 avant validation de cette spécification par le propriétaire et passage des portes G2 et G3.
+
+## DEC-027 — Les 3 choix de la phase 3 sont validés (2026-12-06)
+Réponse du propriétaire : « Je dis oui pour les 3 choix. » (GDD v1.3 §10.9)
+1. **La note de beauté remplace « +1 de satisfaction par décoration »** : 3 lieux (pied des pistes, location, café), rayon 30 m, bonus de variété, plafond 100 par lieu, terme Beauté de 0 à +10 (même plafond qu'avant).
+2. **2e tasse au café** : jusqu'à 40 % des clients selon la beauté du café, au prix normal (argent payé par des clients, conforme à D11).
+3. **« Station de carte postale » (beauté 90) donne l'arche d'accueil**, sans argent (exception à « une prime par objectif »).
+Le Lead code la phase 3 d'après le GDD v1.3 §10.6 et §10.10 ; critères d'acceptation : §10.8.
