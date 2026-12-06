@@ -5,6 +5,7 @@
 -- Serveur : Net.CreateRemotes() (appelé par main.server avant Init), puis
 --   Net.OnServerEvent(name, validate, handler) / Net.OnServerInvoke(name, validate, handler)
 --   Net.FireClient(name, player, ...) / Net.FireAllClients(name, ...)
+--   Net.DebugDispatch(name, player, ...) : Studio seulement, rejoue un appel client sur la chaîne réelle
 -- Client  : Net.FireServer(name, ...) / Net.InvokeServer(name, ...) / Net.OnClientEvent(name, handler)
 -- Pas d'InvokeClient : les RemoteFunction ne vont que du client vers le serveur.
 
@@ -30,6 +31,8 @@ local folder: Folder? = nil
 local remotes: { [string]: Instance } = {}
 local limiters: { [string]: RateLimiter.RateLimiter } = {}
 local rejections: { [string]: number } = {}
+-- Chaîne complète (rate limit + validation + handler) de chaque Remote ToServer, pour Net.DebugDispatch (Studio).
+local dispatchers: { [string]: (Player, ...unknown) -> (boolean, string?) } = {}
 
 local function getSpec(name: string): RemoteSpec
 	local spec = Network.Remotes[name]
@@ -78,17 +81,18 @@ local function reject(name: string, player: Player, reason: string)
 end
 
 -- Contrôle commun à tout appel entrant : rate limit puis validation des arguments.
-local function admit(name: string, player: Player, validate: Validator, ...: unknown): boolean
+-- Renvoie (admis, raison du rejet "rate" | "invalid").
+local function admit(name: string, player: Player, validate: Validator, ...: unknown): (boolean, string?)
 	if not limiters[name]:Consume(player, name) then
 		reject(name, player, "rate")
-		return false
+		return false, "rate"
 	end
 	local ok, valid = pcall(validate, ...)
 	if not ok or valid ~= true then
 		reject(name, player, "invalid")
-		return false
+		return false, "invalid"
 	end
-	return true
+	return true, nil
 end
 
 -- ===== Serveur =====
@@ -132,11 +136,17 @@ function Net.OnServerEvent(name: string, validate: Validator, handler: (Player, 
 	local spec = getSpec(name)
 	assertDirection(spec, name, "ToServer")
 	local remote = getRemote(name)
-	local function onEvent(player: Player, ...: unknown)
-		if admit(name, player, validate, ...) then
+	local function onEvent(player: Player, ...: unknown): (boolean, string?)
+		local admitted, reason = admit(name, player, validate, ...)
+		if admitted then
 			handler(player, ...)
 		end
+		return admitted, reason
 	end
+	if dispatchers[name] ~= nil then
+		warn(`[Net] Second handler serveur pour {name} : DebugDispatch n'appellera que le dernier`)
+	end
+	dispatchers[name] = onEvent
 	if spec.kind == "UnreliableRemoteEvent" then
 		return (remote :: UnreliableRemoteEvent).OnServerEvent:Connect(onEvent)
 	end
@@ -188,6 +198,20 @@ end
 -- Copie des compteurs de rejet "<remote>:<raison>" (rate | invalid) pour diagnostic / anti-abus.
 function Net.GetRejections(): { [string]: number }
 	return table.clone(rejections)
+end
+
+-- STUDIO SEULEMENT (outil de playtest, DebugService) : rejoue un appel client sur la chaîne serveur réelle
+-- (même seau de débit, même validation, même handler), comme si `player` avait appelé FireServer.
+-- Différence connue : les arguments ne passent pas par la sérialisation réseau de Roblox.
+-- Renvoie (admis, raison : "rate" | "invalid" | "noHandler").
+function Net.DebugDispatch(name: string, player: Player, ...: unknown): (boolean, string?)
+	assert(IS_SERVER and RunService:IsStudio(), "[Net] DebugDispatch est réservé au serveur dans Studio")
+	getSpec(name)
+	local dispatch = dispatchers[name]
+	if dispatch == nil then
+		return false, "noHandler"
+	end
+	return dispatch(player, ...)
 end
 
 -- ===== Client =====

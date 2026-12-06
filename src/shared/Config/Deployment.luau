@@ -1,23 +1,29 @@
 --!strict
--- Deployment : listes blanches des places (store de production, store _DEV ou données désactivées). Propriétaire : lead-luau-developer.
+-- Deployment : noms du store joueur et listes blanches des places (production, test, ou données désactivées). Propriétaire : lead-luau-developer.
 -- Règle « fermé par défaut » (docs/TechnicalArchitecture.md §5), appliquée par PlayerDataService.Init :
---   - Studio (RunService:IsStudio())         -> TOUJOURS "PlayerData_v1_DEV", quelles que soient ces listes ;
---   - game.PlaceId dans ProductionPlaceIds    -> "PlayerData_v1" (production) ;
---   - game.PlaceId dans TestPlaceIds          -> "PlayerData_v1_DEV" (places de test publiées) ;
+--   - Studio (RunService:IsStudio())         -> TOUJOURS "MET_PlayerData_DEV", quelles que soient ces listes
+--                                                (store en mémoire si Studio n'a pas accès aux API) ;
+--   - game.PlaceId dans ProductionPlaceIds    -> "MET_PlayerData" (production) ;
+--   - game.PlaceId dans TestPlaceIds          -> "MET_PlayerData_DEV" (places de test publiées) ;
 --   - toute autre place                       -> AUCUN store : données désactivées, chaque joueur est expulsé
 --                                                avec un message clair, aucune lecture ni écriture.
 -- Un même PlaceId ne doit jamais figurer dans les deux listes (refusé au démarrage : données désactivées).
--- Ajout d'un PlaceId : uniquement sur décision du Studio Director (checklist de publication, §5).
+-- Ajout d'un PlaceId : uniquement sur décision du Studio Director (checklist de publication).
+-- La version du schéma vit dans les données (PlayerData.schemaVersion), pas dans le nom du store.
 
 export type DeploymentConfig = {
+	StoreName: string,
+	DevSuffix: string,
 	ProductionPlaceIds: { [number]: boolean },
 	TestPlaceIds: { [number]: boolean },
 }
 
 local Deployment: DeploymentConfig = table.freeze({
-	-- Vide en phase 1 : aucune place de production n'existe encore. Format : [123456789] = true.
+	StoreName = "MET_PlayerData",
+	DevSuffix = "_DEV",
+	-- Vide : aucune place de production n'existe encore. Format : [123456789] = true.
 	ProductionPlaceIds = table.freeze({}),
-	-- Places de test publiées (tests du verrou entre serveurs, QA). Vide en phase 1.
+	-- Places de test publiées (persistance, verrou entre serveurs, QA). Vide pour l'instant.
 	TestPlaceIds = table.freeze({}),
 })
 

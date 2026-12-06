@@ -1,6 +1,6 @@
 # Architecture technique — prototype D3
 
-Propriétaire : lead-luau-developer · Relecteur : qa-engineer · Dernière mise à jour : 2026-12-06 · Statut : **v2, conception (D1–D8 appliquées)**. Le code brouillon a été écrit avant D1–D8 et n'a jamais été exécuté en Studio (seuls `rojo build` et `stylua --check` passent). Ce document décrit la cible ; §8 dit ce qu'on garde.
+Propriétaire : lead-luau-developer · Relecteur : qa-engineer · Dernière mise à jour : 2026-12-06 · Statut : **v2, conception (D1–D8 appliquées) ; jalon 1 étapes (1) à (4) codées, non exécutées en Studio** (voir §8, « État »). Ce document décrit la cible ; §8 dit ce qu'on garde.
 
 ## 0. Chaîne d'outils et conventions (inchangé)
 - Studio + Rojo 7.7.1 + StyLua 2.6.0 + Git. Luau `--!strict`, format `stylua.toml`. Selene inutilisable et `luau-analyze` absent : **aucune vérification de types automatique** (seul l'éditeur de Studio contrôle `--!strict`).
@@ -26,7 +26,7 @@ Propriétaire : lead-luau-developer · Relecteur : qa-engineer · Dernière mise
 - Si `MET_Map` manque, `ValleyService` journalise une erreur explicite et expulse les joueurs (pas de génération de secours). Action manuelle : greybox de la carte dans Studio.
 
 ## 3. Services du prototype
-Socle (gardé du brouillon) : `Lifecycle`, `Net`, `Guard`, `RateLimiter`, `Signal`, `Format`, `Config/Deployment`. Nouveau socle : `ValleyService` (D1, aucun gameplay). Services D3 : PlayerData, Economy, Construction, Slope, Lift, Visitor. Rien d'autre au prototype.
+Socle (gardé du brouillon) : `Lifecycle`, `Net`, `Guard`, `RateLimiter`, `Signal`, `Format`, `Config/Deployment`. Ajouts du jalon 1 : `Config/Limits` (plafonds techniques), `Utilities/StationCodec`, `Config/InputActions`, `DebugService` (serveur) et `DebugController` (client), tous deux **inactifs hors Studio**. Nouveau socle : `ValleyService` (D1, aucun gameplay). Services D3 : PlayerData, Economy, Construction, Slope, Lift, Visitor. Rien d'autre au prototype.
 
 Types communs (`Types/Station.luau`, en mémoire ; codage sur disque en §5) :
 ```luau
@@ -149,6 +149,10 @@ Objectif : PlayerDataService fonctionnel (charger, sauvegarder, verrou, schéma 
 | `docs/design/PHASE1_SPEC.md`, `tests/manual/PHASE1_TESTS.md` | Déjà en pause : non applicables au prototype D3 |
 
 « Mettre de côté » = déplacer avec `git mv` vers `archive/phase1-brouillon/` (hors arbre Rojo, sinon `Lifecycle` chargerait encore ces services), sans rien supprimer ; le tout reste aussi sur la branche `phase1-brouillon`. Ce déplacement demande l'accord du Studio Director.
+
+**État au 2026-12-06 (étapes 1 à 4 codées, statut « généré »)** : brouillon mis de côté par `git mv` dans `archive/phase1-brouillon/` ; contrats `Types/Station`, `Types/PlayerData` v1 (station codée sur disque, `RunMigrations` testable avec des migrations factices, `IsNextTutorialStep`), `Types/Network` (`TutorialAdvance`, `ActionResult`, `Names`), `Types/ClientContract` (`ActionResult`, attributs `DataState`, `Euros`, `TutorialStep`, `ValleyIndex`) ; `Config/Limits` ; `StationCodec` ; PlayerDataService (store `MET_PlayerData` / `MET_PlayerData_DEV`, `MarkDirty` à 10 s, `GetAnomalies`, profil > 32 Ko journalisé) ; `InputController` + `DebugController` (F7, Studio). Specs : `Guard.spec` (Guard + RateLimiter), `PlayerData.spec`, `StationCodec.spec` ; `RunAll` signale une spec attendue absente. `rojo build` et `stylua --check` passent ; **rien n'a été exécuté** (ni tests unitaires, ni Studio). Solde de départ = 0 dans `PlayerData.Default` : le montant de départ sera versé par EconomyService (valeur Game & Economy).
+
+**Outil de playtest (Studio seulement)** : `ServerScriptService.MET_Debug` (BindableFunction créée par `DebugService` si `RunService:IsStudio()`), à appeler depuis le contexte serveur d'une partie lancée : `Invoke("Help" | "Players" | "GetProfile" | "TutorialAdvance" | "Save" | "Rejections" | "Anomalies" | "StoreName", cible?, step?)`. `TutorialAdvance` passe par `Net.DebugDispatch` (Studio seulement) : même seau de débit, même validation `Guard`, même handler qu'un `FireServer` (seule différence : pas de sérialisation réseau). BindableFunction plutôt que `require`, car la barre de commande et `execute_luau` tournent dans un autre contexte Luau (un `require` y donnerait une autre copie des services).
 
 Critères de fin du jalon : `rojo build` OK, `stylua --check` OK, tests unitaires exécutés dans Studio (sortie consignée), playtest MCP vert sur une place de test **publiée** avec « Enable Studio Access to API Services » (sinon le store en mémoire ne prouve pas la persistance), relecture sécurité de `TutorialAdvance` par le QA. Le verrou entre serveurs reste à valider sur une place de test publiée avec deux serveurs.
 

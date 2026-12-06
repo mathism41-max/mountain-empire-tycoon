@@ -2,9 +2,12 @@
 -- RunAll : exécute toutes les specs "<Nom>.spec" de ce dossier et affiche le bilan dans la sortie Studio. Propriétaire : lead-luau-developer.
 -- Usage (barre de commande Studio, place construite depuis test.project.json) :
 --   require(game.ServerStorage.UnitTests.RunAll)()
--- Renvoie true si tous les tests passent.
+-- Renvoie true si tous les tests passent ET si toutes les specs attendues sont présentes.
 
 local TestKit = require(script.Parent.TestKit)
+
+-- Specs attendues (premier jalon D3) : une spec absente (fichier non synchronisé, renommé) compte comme un échec.
+local EXPECTED_SPECS = { "Guard.spec", "PlayerData.spec", "StationCodec.spec" }
 
 return function(): boolean
 	local specs: { { name: string, spec: TestKit.Spec } } = {}
@@ -31,10 +34,21 @@ return function(): boolean
 		end
 	end
 
+	local missing = 0
+	for _, expected in EXPECTED_SPECS do
+		if script.Parent:FindFirstChild(expected) == nil then
+			missing += 1
+			warn(`[UnitTests] ÉCHEC spec attendue absente : {expected}`)
+		end
+	end
+
 	local result = TestKit.Run(specs)
 	for _, failure in result.failures do
 		warn(`[UnitTests] ÉCHEC {failure}`)
 	end
-	print(`[UnitTests] {#specs} spec(s) : {result.passed} réussi(s), {result.failed} échoué(s)`)
-	return result.failed == 0
+	print(
+		`[UnitTests] {#specs} spec(s) : {result.passed} réussi(s), {result.failed} échoué(s)`
+			.. (if missing > 0 then `, {missing} spec(s) attendue(s) absente(s)` else "")
+	)
+	return result.failed == 0 and missing == 0
 end

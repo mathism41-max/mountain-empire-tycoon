@@ -1,31 +1,36 @@
 --!strict
--- PlayerDataService : chargement/sauvegarde des données joueur (DataStore + verrou de session via UpdateAsync). Propriétaire : lead-luau-developer.
+-- PlayerDataService : chargement/sauvegarde du profil joueur (DataStore + verrou de session via UpdateAsync) et Remote TutorialAdvance. Propriétaire : lead-luau-developer.
 --
--- Garanties (docs/TechnicalArchitecture.md §5, spec PHASE1 §2 et §7) :
--- - Aucune écriture pour un profil non chargé : seules les sessions dont le chargement a réussi sont sauvegardées.
--- - Verrou { jobId, sessionId, lockedAt } posé au chargement, rafraîchi à chaque sauvegarde, libéré au départ.
---   Un verrou d'un autre serveur de moins de LOCK_EXPIRY_SECONDS bloque le chargement (attente puis Kick).
--- - Échec de chargement (réseau, schéma inconnu ou plus récent, verrou persistant) : Kick avec message clair (H3).
--- - Sauvegarde : périodique, à la demande (achat), à PlayerRemoving (libère le verrou) et à BindToClose.
--- - Choix du store « fermé par défaut » (Config.Deployment) : Studio -> "PlayerData_v1_DEV" ; place de
---   ProductionPlaceIds -> "PlayerData_v1" ; place de TestPlaceIds -> "_DEV" ; autre place -> AUCUN store
---   (données désactivées : Kick explicite, aucune lecture ni écriture). Le store est journalisé au démarrage.
+-- Garanties (docs/TechnicalArchitecture.md §3, §5, §8) :
+-- - Seul service qui écrit dans le DataStore. Aucune écriture pour un profil non chargé.
+-- - Verrou { jobId, sessionId, lockedAt } posé au chargement (même UpdateAsync), rafraîchi à chaque sauvegarde,
+--   libéré au départ. Un verrou d'un autre serveur de moins de LOCK_EXPIRY_SECONDS bloque le chargement
+--   (nouvel essai toutes les 5 s pendant 30 s, puis Kick).
+-- - Échec de chargement (réseau, schéma inconnu ou plus récent, verrou persistant) : Kick, aucune écriture.
+-- - Sauvegarde : toutes les 120 s, sous 10 s après MarkDirty (regroupé), à PlayerRemoving (libère le verrou),
+--   à BindToClose (≤ 25 s, tentatives réduites). Une seule écriture à la fois par joueur.
+-- - Store « fermé par défaut » (Config.Deployment) : Studio -> "MET_PlayerData_DEV" ; ProductionPlaceIds ->
+--   "MET_PlayerData" ; TestPlaceIds -> "MET_PlayerData_DEV" ; autre place -> AUCUN store (Kick explicite).
+--   Studio sans accès aux API : store EN MÉMOIRE (rien n'est persisté), avertissement dans la sortie.
 -- - Un nouveau chargement n'a jamais lieu tant que la libération locale de la session précédente du même joueur
 --   n'est pas terminée (sinon Kick) : un verrou portant notre JobId est donc forcément périmé (S1-01).
 -- - Limite connue (S1-05) : en Studio, game.JobId vaut "" pour toutes les sessions ; le verrou entre serveurs
 --   ne peut être validé que sur une place de test publiée avec deux serveurs réels.
--- - Garde-fou du solde (S1-07) : plafond MAX_EUROS, alerte sur tout crédit > LARGE_CREDIT_WARN.
+-- - Garde-fous : solde plafonné (Limits.MaxEuros), crédit > LARGE_CREDIT_WARN journalisé, profil codé de plus
+--   de Limits.MaxEncodedBytes journalisé, objets de station écartés au codage/décodage journalisés.
 --
 -- API publique :
 --   PlayerDataService.ProfileLoaded : Signal<(Player, Profile)>
 --   PlayerDataService.EurosChanged  : Signal<(Player, number newBalance, number delta, EurosReason)>
 --   PlayerDataService.GetProfile(player): Profile?       -- nil si non chargé ou en cours de départ
---   PlayerDataService.AdjustEuros(player, delta, reason): (boolean, number)
+--   PlayerDataService.AdjustEuros(player, delta, reason): (boolean, number)  -- appelé UNIQUEMENT par EconomyService
+--   PlayerDataService.MarkDirty(player)                   -- sauvegarde regroupée sous DIRTY_SAVE_DELAY s
 --   PlayerDataService.SaveAsync(player): boolean          -- yield ; sauvegarde sans libérer le verrou
 --   PlayerDataService.GetStoreName(): string             -- diagnostic ("AUCUN …" si données désactivées)
---   PlayerDataService.GetEurosAnomalies(): { [string]: number } -- compteurs "balanceCap" / "largeCredit"
+--   PlayerDataService.GetAnomalies(): { [string]: number } -- "balanceCap" | "largeCredit" | "stationDropped" | "encodedSize"
+-- Remote : TutorialAdvance(step) -> attribut TutorialStep + ActionResult + MarkDirty.
 -- Toute mutation de profile.Data se fait de façon SYNCHRONE (sans yield entre lecture et écriture) par le
--- service propriétaire du champ ; le solde ne change QUE via AdjustEuros.
+-- service propriétaire du champ, suivie de MarkDirty ; le solde ne change QUE via AdjustEuros.
 
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
@@ -36,11 +41,15 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
 local Deployment = require(Shared.Config.Deployment)
-local Economy = require(Shared.Config.Economy)
+local Guard = require(Shared.Utilities.Guard)
+local Limits = require(Shared.Config.Limits)
+local Net = require(Shared.Net)
+local Network = require(Shared.Types.Network)
 local PlayerData = require(Shared.Types.PlayerData)
 local Signal = require(Shared.Utilities.Signal)
+local Station = require(Shared.Types.Station)
 
-export type EurosReason = "Income" | "Offline" | "Purchase"
+export type EurosReason = PlayerData.EurosReason
 
 export type Profile = {
 	Player: Player,
@@ -58,6 +67,7 @@ type SessionState = {
 	released: boolean,
 	lockLost: boolean,
 	removing: boolean,
+	dirtyScheduled: boolean,
 	playMark: number, -- os.clock() à partir duquel le temps de jeu n'est pas encore compté
 	saveDone: Signal.Signal<boolean>,
 }
@@ -69,8 +79,6 @@ type Store = {
 	update: (key: string, transform: Transform) -> (),
 }
 
-local STORE_BASE_NAME = "PlayerData_v1"
-local DEV_SUFFIX = "_DEV"
 local KEY_PREFIX = "player_"
 local LOCK_EXPIRY_SECONDS = 30 * 60
 local LOCK_RETRY_INTERVAL = 5
@@ -79,6 +87,7 @@ local MAX_ATTEMPTS = 4
 local BACKOFF_SECONDS = { 1, 2, 4 }
 local BUDGET_WAIT_MAX = 10
 local AUTOSAVE_INTERVAL = 120
+local DIRTY_SAVE_DELAY = 10
 local RELEASE_ATTEMPTS = 3
 local RELEASE_RETRY_DELAY = 10
 local SHUTDOWN_TIMEOUT = 25
@@ -87,19 +96,16 @@ local SHUTDOWN_TIMEOUT = 25
 local SHUTDOWN_MAX_ATTEMPTS = 2
 local SHUTDOWN_BUDGET_WAIT_MAX = 2
 
--- Garde-fous du solde (S1-07). Indépendants de Config.Economy (valeurs de jeu : economy-designer).
--- MAX_EUROS : solde maximal accepté ; tout ajustement qui le dépasserait est refusé (reste << 2^53, donc les
--- montants restent des entiers exacts).
-local MAX_EUROS = 1e12
--- LARGE_CREDIT_WARN : un crédit unique au-delà de ce montant est journalisé comme anomalie (accepté quand même).
--- Repère phase 1 : revenu max ≈ 1 075 €/min, gain hors ligne max ≈ 32 250 €, versement de 2 s ≈ 36 € ; 100 000 €
--- laisse une marge de ~3x. À revoir avec l'economy-designer à chaque nouvelle source de crédit.
+-- Seuil d'alerte sur un crédit unique (accepté mais journalisé). Garde-fou technique, indépendant des valeurs
+-- de jeu : à revoir avec Game & Economy quand les revenus D3 seront chiffrés.
 local LARGE_CREDIT_WARN = 100_000
 
 local KICK_LOAD_FAILED = "Tes données n'ont pas pu être chargées, elles sont intactes. Réessaie dans un instant."
 local KICK_LOCK_LOST = "Ta station a été ouverte sur un autre serveur. Reconnecte-toi pour continuer."
 local KICK_DATA_DISABLED = "Ce serveur n'est pas configuré pour enregistrer les stations : tes données n'ont pas "
 	.. "été touchées. Rejoins le jeu depuis sa page officielle."
+
+local ATTR = ClientContract.PlayerAttributes
 
 local PlayerDataService = {}
 
@@ -114,8 +120,22 @@ local releasingUserIds: { [number]: boolean } = {}
 local shuttingDown = false
 local shutdownDeadline = math.huge -- os.clock() au-delà duquel aucune nouvelle tentative n'est lancée
 local dataDisabled = false -- place absente de Config.Deployment : aucun store, Kick à chaque arrivée
-local eurosAnomalies: { [string]: number } = {}
+local anomalies: { [string]: number } = {}
 local warnedAnomalies: { [number]: { [string]: boolean } } = {} -- un seul warn par joueur et par type
+
+-- Compte une anomalie ; un seul warn par joueur et par type pour ne pas inonder la console.
+local function recordAnomaly(userId: number, kind: string, message: string)
+	anomalies[kind] = (anomalies[kind] or 0) + 1
+	local warned = warnedAnomalies[userId]
+	if warned == nil then
+		warned = {}
+		warnedAnomalies[userId] = warned
+	end
+	if not warned[kind] then
+		warned[kind] = true
+		warn(`[PlayerData] Anomalie "{kind}" (joueur {userId}) : {message}`)
+	end
+end
 
 -- ===== Stockage =====
 
@@ -155,7 +175,8 @@ local function switchToMemory(reason: string)
 	store = memoryBackend()
 	warn(
 		`[PlayerData] Studio sans accès DataStore ({reason}) : données en MÉMOIRE, rien ne sera sauvegardé. `
-			.. "Activer « Enable Studio Access to API Services » pour tester la persistance (store _DEV)."
+			.. "Activer « Enable Studio Access to API Services » sur une place de test publiée pour tester "
+			.. "la persistance (store _DEV)."
 	)
 end
 
@@ -226,14 +247,16 @@ end
 type AcquireOutcome = "Acquired" | "Locked" | "Invalid" | "Error"
 
 -- Une tentative : lit, migre, pose le verrou dans la même écriture atomique.
-local function tryAcquire(userId: number, sessionId: string): (AcquireOutcome, PlayerData.PlayerData?, string?)
+-- Renvoie aussi le nombre d'objets de station écartés à l'assainissement.
+local function tryAcquire(userId: number, sessionId: string): (AcquireOutcome, PlayerData.PlayerData?, string?, number)
 	local outcome: AcquireOutcome = "Error"
 	local loaded: PlayerData.PlayerData? = nil
 	local detail: string? = nil
+	local dropped = 0
 
 	local ok, err = updateWithRetry(`chargement {keyFor(userId)}`, keyFor(userId), function(current: unknown)
 		-- Remise à zéro : la transformation peut être appelée plusieurs fois par UpdateAsync.
-		outcome, loaded, detail = "Error", nil, nil
+		outcome, loaded, detail, dropped = "Error", nil, nil, 0
 		local now = os.time()
 		if current ~= nil and typeof(current) ~= "table" then
 			outcome, detail = "Invalid", "InvalidRecord"
@@ -246,8 +269,7 @@ local function tryAcquire(userId: number, sessionId: string): (AcquireOutcome, P
 		end
 		local session = if record then record.session else nil
 		-- Verrou d'un autre serveur encore valide. Un verrou de CE serveur (même JobId) est forcément périmé :
-		-- loadProfile n'appelle tryAcquire que si la libération locale du même joueur est TERMINÉE (libérée,
-		-- verrou perdu ou abandonnée) ; si elle dure encore après LOCK_MAX_WAIT, le chargement est refusé (S1-01).
+		-- loadProfile n'appelle tryAcquire que si la libération locale du même joueur est TERMINÉE (S1-01).
 		-- Limite Studio (S1-05) : JobId == "" pour toutes les sessions, ce test ne distingue pas deux Studio.
 		if
 			typeof(session) == "table"
@@ -259,21 +281,21 @@ local function tryAcquire(userId: number, sessionId: string): (AcquireOutcome, P
 			outcome = "Locked"
 			return nil
 		end
-		local data, migrationError = PlayerData.Migrate(if record then record.data else nil, Economy, now)
-		if migrationError then
+		local data, migrationError, droppedEntries = PlayerData.Migrate(if record then record.data else nil, now)
+		if data == nil then
 			outcome, detail = "Invalid", migrationError
 			return nil
 		end
-		local finalData = data or PlayerData.Default(Economy, now)
-		outcome, loaded = "Acquired", finalData
-		local newRecord: PlayerData.StoredRecord = { data = finalData, session = newSessionLock(sessionId, now) }
+		local encoded = PlayerData.Encode(data)
+		outcome, loaded, dropped = "Acquired", data, droppedEntries
+		local newRecord: PlayerData.StoredRecord = { data = encoded, session = newSessionLock(sessionId, now) }
 		return newRecord, { userId }
 	end)
 
 	if not ok then
-		return "Error", nil, err
+		return "Error", nil, err, 0
 	end
-	return outcome, loaded, detail
+	return outcome, loaded, detail, dropped
 end
 
 -- Libère le verrou sans toucher aux données (départ pendant le chargement, arrêt du serveur).
@@ -304,15 +326,14 @@ local function loadProfile(player: Player)
 	end
 	local ticket = { cancelled = false }
 	loadTickets[player] = ticket
-	player:SetAttribute(ClientContract.PlayerAttributes.DataState, "Loading")
+	player:SetAttribute(ATTR.DataState, "Loading")
 
 	-- Même joueur qui revient sur ce serveur : attendre la fin de la libération de sa session précédente.
 	local waitStart = os.clock()
 	while releasingUserIds[userId] and not shuttingDown and os.clock() - waitStart < LOCK_MAX_WAIT do
 		task.wait(0.5)
 	end
-	-- S1-01 : libération locale toujours en cours (DataStore dégradé) -> ne JAMAIS charger, sinon le verrou de
-	-- notre JobId serait pris pour périmé et l'ancien enregistrement rechargé (retour en arrière).
+	-- S1-01 : libération locale toujours en cours (DataStore dégradé) -> ne JAMAIS charger.
 	if releasingUserIds[userId] then
 		loadTickets[player] = nil
 		warn(`[PlayerData] Libération précédente de {userId} encore en cours : chargement refusé`)
@@ -333,7 +354,7 @@ local function loadProfile(player: Player)
 			player:Kick(KICK_LOAD_FAILED)
 			return
 		end
-		local outcome, data, detail = tryAcquire(userId, sessionId)
+		local outcome, data, detail, dropped = tryAcquire(userId, sessionId)
 		if outcome == "Acquired" and data then
 			loadTickets[player] = nil
 			if ticket.cancelled or shuttingDown then
@@ -346,6 +367,13 @@ local function loadProfile(player: Player)
 				end
 				return
 			end
+			if dropped > 0 then
+				recordAnomaly(
+					userId,
+					"stationDropped",
+					`{dropped} objet(s) de station invalide(s) écarté(s) au chargement`
+				)
+			end
 			data.stats.sessionCount += 1
 			local profile: Profile = { Player = player, UserId = userId, SessionId = sessionId, Data = data }
 			sessions[player] = {
@@ -356,10 +384,13 @@ local function loadProfile(player: Player)
 				released = false,
 				lockLost = false,
 				removing = false,
+				dirtyScheduled = false,
 				playMark = os.clock(),
 				saveDone = Signal.new() :: Signal.Signal<boolean>,
 			}
-			player:SetAttribute(ClientContract.PlayerAttributes.DataState, "Loaded")
+			player:SetAttribute(ATTR.Euros, data.euros)
+			player:SetAttribute(ATTR.TutorialStep, data.tutorial.step)
+			player:SetAttribute(ATTR.DataState, "Loaded")
 			PlayerDataService.ProfileLoaded:Fire(player, profile)
 			return
 		elseif outcome == "Locked" and os.clock() < deadline then
@@ -375,6 +406,16 @@ end
 
 -- ===== Sauvegarde =====
 
+-- Taille JSON de l'enregistrement (diagnostic ; une erreur d'encodage est elle-même une anomalie).
+local function checkEncodedSize(userId: number, record: PlayerData.StoredRecord)
+	local ok, json = pcall(HttpService.JSONEncode, HttpService, record)
+	if not ok then
+		recordAnomaly(userId, "encodedSize", `encodage JSON impossible : {json}`)
+	elseif #json > Limits.MaxEncodedBytes then
+		recordAnomaly(userId, "encodedSize", `profil de {#json} octets (seuil {Limits.MaxEncodedBytes})`)
+	end
+end
+
 -- Écrit un instantané ; vérifie que le verrou est toujours le nôtre, le rafraîchit ou le libère.
 local function writeSnapshot(state: SessionState, release: boolean): boolean
 	local profile = state.profile
@@ -382,12 +423,17 @@ local function writeSnapshot(state: SessionState, release: boolean): boolean
 	local now = os.time()
 	local playedSeconds = math.max(0, math.floor(os.clock() - state.playMark))
 
-	local snapshot = PlayerData.DeepCopy(data)
+	-- Instantané synchrone : aucune mutation ultérieure du profil vivant ne modifie ce qui part sur disque.
+	local snapshot, dropped = PlayerData.Encode(data)
 	snapshot.stats.playTimeSeconds += playedSeconds
 	snapshot.lastSavedAt = now
 	if release then
 		snapshot.lastLogoutAt = now
 	end
+	if dropped > 0 then
+		recordAnomaly(profile.UserId, "stationDropped", `{dropped} objet(s) de station non codable(s) à la sauvegarde`)
+	end
+	checkEncodedSize(profile.UserId, { data = snapshot, session = newSessionLock(profile.SessionId, now) })
 
 	local lockLost = false
 	local ok, err = updateWithRetry(`sauvegarde {keyFor(profile.UserId)}`, keyFor(profile.UserId), function(current)
@@ -507,6 +553,41 @@ local function onClose()
 	end
 end
 
+-- ===== Remote TutorialAdvance =====
+
+local function sendResult(player: Player, ok: boolean, actionError: Station.ActionError?)
+	if player.Parent ~= Players then
+		return
+	end
+	local result: ClientContract.ActionResult = { action = "TutorialAdvance", ok = ok, error = actionError }
+	Net.FireClient(Network.Names.ActionResult, player, result)
+end
+
+-- Validation des arguments bruts (sous pcall dans Net) : exactement un argument, entier 1..MaxTutorialStep.
+local function validateTutorialAdvance(...: unknown): boolean
+	return select("#", ...) == 1 and Guard.Integer((...), 1, Limits.MaxTutorialStep)
+end
+
+-- Handler : profil chargé (le joueur ne modifie que SON profil), séquence respectée, mutation synchrone,
+-- réplication par attribut, retour au client, sauvegarde regroupée.
+local function onTutorialAdvance(player: Player, ...: unknown)
+	local step = ...
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		sendResult(player, false, "NotLoaded")
+		return
+	end
+	local tutorial = profile.Data.tutorial
+	if not PlayerData.IsNextTutorialStep(tutorial.step, step) then
+		sendResult(player, false, "Invalid")
+		return
+	end
+	tutorial.step = step :: number
+	player:SetAttribute(ATTR.TutorialStep, tutorial.step)
+	sendResult(player, true, nil)
+	PlayerDataService.MarkDirty(player)
+end
+
 -- ===== API publique =====
 
 function PlayerDataService.GetProfile(player: Player): Profile?
@@ -517,23 +598,9 @@ function PlayerDataService.GetProfile(player: Player): Profile?
 	return state.profile
 end
 
--- Compte une anomalie de solde (S1-07) ; un seul warn par joueur et par type pour ne pas inonder la console.
-local function recordAnomaly(userId: number, kind: string, message: string)
-	eurosAnomalies[kind] = (eurosAnomalies[kind] or 0) + 1
-	local warned = warnedAnomalies[userId]
-	if warned == nil then
-		warned = {}
-		warnedAnomalies[userId] = warned
-	end
-	if not warned[kind] then
-		warned[kind] = true
-		warn(`[PlayerData] Anomalie de solde "{kind}" (joueur {userId}) : {message}`)
-	end
-end
-
--- Seule façon de modifier le solde. Synchrone (atomique dans le modèle d'exécution Luau).
--- delta : entier non nul ; refus si le profil n'est pas chargé, si le solde deviendrait négatif ou
--- dépasserait MAX_EUROS. Un crédit > LARGE_CREDIT_WARN est accepté mais journalisé comme anomalie.
+-- Seule façon de modifier le solde, appelée UNIQUEMENT par EconomyService. Synchrone.
+-- delta : entier ; refus si le profil n'est pas chargé, si le solde deviendrait négatif ou dépasserait
+-- Limits.MaxEuros. Un crédit > LARGE_CREDIT_WARN est accepté mais journalisé comme anomalie.
 -- Renvoie (accepté, solde après l'opération).
 function PlayerDataService.AdjustEuros(player: Player, delta: number, reason: EurosReason): (boolean, number)
 	local profile = PlayerDataService.GetProfile(player)
@@ -557,7 +624,7 @@ function PlayerDataService.AdjustEuros(player: Player, delta: number, reason: Eu
 	if newBalance < 0 then
 		return false, data.euros
 	end
-	if delta > 0 and newBalance > MAX_EUROS then
+	if delta > 0 and newBalance > Limits.MaxEuros then
 		recordAnomaly(profile.UserId, "balanceCap", `crédit {reason} de {delta} refusé (solde {data.euros})`)
 		return false, data.euros
 	end
@@ -570,8 +637,25 @@ function PlayerDataService.AdjustEuros(player: Player, delta: number, reason: Eu
 	else
 		data.stats.totalSpent -= delta
 	end
+	player:SetAttribute(ATTR.Euros, newBalance)
 	PlayerDataService.EurosChanged:Fire(player, newBalance, delta, reason)
 	return true, newBalance
+end
+
+-- Demande une sauvegarde regroupée : au plus une écriture par joueur toutes les DIRTY_SAVE_DELAY secondes
+-- pour les actions (l'autosauvegarde et le départ restent indépendants). Ne yield pas.
+function PlayerDataService.MarkDirty(player: Player)
+	local state = sessions[player]
+	if state == nil or state.removing or state.released or state.lockLost or state.dirtyScheduled then
+		return
+	end
+	state.dirtyScheduled = true
+	task.delay(DIRTY_SAVE_DELAY, function()
+		state.dirtyScheduled = false
+		if sessions[player] == state and not state.removing then
+			saveSession(state, false)
+		end
+	end)
 end
 
 -- Sauvegarde immédiate (yield) sans libérer le verrou. false si non chargé ou échec.
@@ -595,9 +679,10 @@ function PlayerDataService.GetStoreName(): string
 	return if current.isMemory then `{storeName} (mémoire)` else storeName
 end
 
--- Compteurs d'anomalies de solde (S1-07) : "balanceCap" (crédit refusé), "largeCredit" (crédit journalisé).
-function PlayerDataService.GetEurosAnomalies(): { [string]: number }
-	return table.clone(eurosAnomalies)
+-- Compteurs d'anomalies : "balanceCap" (crédit refusé), "largeCredit" (crédit journalisé),
+-- "stationDropped" (objets écartés), "encodedSize" (profil trop gros ou non codable).
+function PlayerDataService.GetAnomalies(): { [string]: number }
+	return table.clone(anomalies)
 end
 
 -- ===== Cycle de vie =====
@@ -607,8 +692,9 @@ function PlayerDataService.Init()
 	local placeId = game.PlaceId
 	local isProduction = Deployment.ProductionPlaceIds[placeId] == true
 	local isTest = Deployment.TestPlaceIds[placeId] == true
+	local devName = Deployment.StoreName .. Deployment.DevSuffix
 	if RunService:IsStudio() then
-		storeName = STORE_BASE_NAME .. DEV_SUFFIX
+		storeName = devName
 	elseif isProduction and isTest then
 		dataDisabled = true
 		warn(
@@ -617,9 +703,9 @@ function PlayerDataService.Init()
 		)
 		return
 	elseif isProduction then
-		storeName = STORE_BASE_NAME
+		storeName = Deployment.StoreName
 	elseif isTest then
-		storeName = STORE_BASE_NAME .. DEV_SUFFIX
+		storeName = devName
 	else
 		dataDisabled = true
 		warn(
@@ -643,6 +729,7 @@ end
 
 function PlayerDataService.Start()
 	print(`[PlayerData] Store : {PlayerDataService.GetStoreName()}`)
+	Net.OnServerEvent(Network.Names.TutorialAdvance, validateTutorialAdvance, onTutorialAdvance)
 	Players.PlayerAdded:Connect(loadProfile)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	for _, player in Players:GetPlayers() do
