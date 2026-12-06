@@ -24,6 +24,9 @@ Strings.Errors = table.freeze({
 	TooFar = "Trop loin de ton personnage : rapproche-toi.",
 	Maintenance = "Station en maintenance : rien n'est perdu, réessaie plus tard.",
 	NoUpgradeTarget = "Vise ta location, ton café ou ton téléski pour l'améliorer.",
+	SpawnArea = "Trop près du point d'arrivée des joueurs : décale un peu.",
+	OnAvatar = "Quelqu'un se tient ici : décale la construction.",
+	TooSteep = "Sol trop en pente ici : choisis un endroit plus plat.",
 })
 
 -- Refus propres à la piste (prioritaires sur Errors quand on trace la piste).
