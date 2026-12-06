@@ -94,3 +94,11 @@ Réponses du propriétaire (« 1. oui 2. phase 2 go 3. oui ») :
 
 ## DEC-014 — Économie du prototype validée (2026-12-06)
 Le propriétaire valide l'économie D11 du GDD v1.1 (« l'économie c'est bon ») et accepte des **prix de construction symboliques** (téléski 100 €) face à des prix clients réalistes (forfait 5 €, chocolat 2 €) (« Oui sa me vas »). Solde stocké en centimes entiers.
+
+## DEC-015 — D12 : cinématiques (2026-12-06)
+Recopiée depuis docs/Audit_2026-12-06.md (« Décisions du créateur » et section « Cinématiques ») sur demande du propriétaire. Conception seulement : rien n'est codé pour D12 dans le prototype D3.
+- **D12** : cinématique d'arrivée (20 à 40 s au premier lancement : survol de la vallée dans la brume, station abandonnée, lettre d'héritage, accueil par le gardien, lancement du tutoriel ; 5 à 8 s aux retours suivants : survol de la station actuelle du joueur) et cinématiques des grands paliers (5 à 15 s : première piste, première remontée, premier hôtel, note du Guide des Neiges, nouvelle vallée, chaque chalet, site secret du sommet, visiteur légendaire, premier million puis premier milliard, fin de saison).
+- Règles : toujours passables d'une touche (PC, mobile, manette) ; jouées dans le moteur avec la vraie station ; vues seulement par le joueur concerné ; la station continue de tourner ; caméra adoucie si « réduire les mouvements » est activé dans Roblox ; réglage « Cinématiques : complètes, courtes ou désactivées » dans les Paramètres.
+- Économie : les paliers d'argent peuvent donner une prime ponctuelle, dans les règles de D11.
+- Rôles : Narrative Designer (pilote) et Animation Specialist, **activés en alpha** pour ce chantier ; Lead Luau (outil de caméra réutilisable, aussi pour le « Reportage de station ») ; UI/UX (titres, bouton passer, réglage) ; Art (cadrages).
+- Calendrier : outil de caméra et arrivée simple au prototype (phase 3 de l'audit) ; vraies cinématiques en alpha. Priorité : Important.
