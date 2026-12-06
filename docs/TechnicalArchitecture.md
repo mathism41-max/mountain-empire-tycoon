@@ -1,163 +1,170 @@
-# Architecture technique
+# Architecture technique — prototype D3
 
-Propriétaire : lead-luau-developer · Relecteurs : security-engineer, performance-engineer · Dernière mise à jour : 2026-12-06 · Statut : **phase 1 — socle + PlayerData/Plot/Economy écrits ; correctifs d'audit S1-01, 02, 04, 06, 07, 08 appliqués (docs/reports/security-phase1.md) ; build Rojo OK ; jamais exécuté en Studio**
+Propriétaire : lead-luau-developer · Relecteur : qa-engineer · Dernière mise à jour : 2026-12-06 · Statut : **v2, conception (D1–D8 appliquées)**. Le code brouillon a été écrit avant D1–D8 et n'a jamais été exécuté en Studio (seuls `rojo build` et `stylua --check` passent). Ce document décrit la cible ; §8 dit ce qu'on garde.
 
-## 1. Chaîne d'outils
-Roblox Studio + Rojo 7.7.1 + StyLua 2.6.0 (via Rokit, binaires dans `%LOCALAPPDATA%\RobloxTools\bin`) + Git + Claude Code. Code en Luau `--!strict`, format `stylua.toml` (tabulations, 120 colonnes). Selene 0.33.0 est déclaré mais actuellement inutilisable ; `luau-analyze` n'est pas installé : **aucune vérification de types automatique n'existe encore** (les annotations `--!strict` ne sont contrôlées que par l'éditeur de script de Studio).
+## 0. Chaîne d'outils et conventions (inchangé)
+- Studio + Rojo 7.7.1 + StyLua 2.6.0 + Git. Luau `--!strict`, format `stylua.toml`. Selene inutilisable et `luau-analyze` absent : **aucune vérification de types automatique** (seul l'éditeur de Studio contrôle `--!strict`).
+- Rojo : `src/shared` → `ReplicatedStorage.Shared`, `src/server` → `ServerScriptService.Server`, `src/client` → `StarterPlayer.StarterPlayerScripts.Client`, `tests/unit` → `ServerStorage.UnitTests` (seulement via `test.project.json`). Rojo ne gère **pas** `Workspace` : la carte vit dans le fichier de la place.
+- Cycle de vie (`Shared/Utilities/Lifecycle.luau`) : un Script par côté ; tout ModuleScript enfant direct de `Server/Services` ou `Client/Controllers` est chargé (ordre alphabétique), `Init()` de tous (sans yield), puis `Start()` de tous (`task.spawn`, sous `pcall`). Échec d'un module = journalisé, les autres continuent. Côté serveur, `Net.CreateRemotes()` passe avant tout `Init`.
+- Dépendances : `require` explicite du service frère, appels à partir de `Start` ; jamais de cycle (passer par un `Signal` exposé par le service amont). Chaque service tolère qu'un joueur soit déjà présent à son `Start`.
+- Contrats d'abord : tout type partagé est écrit dans `src/shared/Types` avant le code qui l'utilise.
 
-## 2. Arborescence Rojo
-| Dossier | Instance Roblox | Contenu |
-|---|---|---|
-| src/shared | ReplicatedStorage.Shared | `Net`, `Types/`, `Utilities/`, `Config/` |
-| src/server | ServerScriptService.Server | `main.server.luau`, `Services/` |
-| src/client | StarterPlayer.StarterPlayerScripts.Client | `main.client.luau`, `Controllers/` |
-| tests/unit | ServerStorage.UnitTests (**uniquement** via `test.project.json`) | specs + `TestKit` + `RunAll` |
+## 1. Modèle serveur (D1)
+- **Serveur partagé de 4 à 6 joueurs** (`Max Players = 6` dans les paramètres du jeu : action manuelle). Monde = **massif commun** au centre (explorable, skiable, non constructible) + **6 vallées**, une par joueur présent.
+- **Attribution** (`ValleyService`, socle) : à `PlayerAdded`, première vallée libre (1..6) → état `Reserved` ; profil chargé → `Occupied`, station reconstruite ; départ → nettoyage immédiat puis `Free` (la sauvegarde ne dépend pas de la vallée). Aucune vallée libre : Kick « Ce serveur est complet ». `Players.CharacterAutoLoads = false` ; apparition au `Spawn` de sa vallée après le chargement.
+- **Vallées vides** : chaque vallée contient un décor `Dressing_Abandoned` (station abandonnée) visible tant qu'elle est `Free`, rangé dans `ServerStorage` quand elle est occupée, remis au départ. Le massif ne paraît jamais vide.
+- **Gabarit unique** : la sauvegarde est en coordonnées **locales à la vallée** (repère `Origin`), et un joueur peut recevoir n'importe quelle vallée. Les 6 vallées doivent donc avoir **le même relief** (copies d'un gabarit). Point à vérifier avant de faire la carte : `Terrain:CopyRegion/PasteRegion` ne permet a priori qu'une translation (pas de rotation) ; sinon, vallées en terrain maillé (MeshPart), qu'on peut tourner. Décision à prendre avec l'Art avant la greybox.
+- **Autres joueurs** : ils peuvent visiter et skier dans toutes les vallées, jamais y construire. Pas de collision joueur-joueur (groupe de collision `Players`). Aucune fonctionnalité n'exige un autre joueur.
+- **« Jouer seul » (alpha, pas au prototype)** : un serveur réservé pour un seul joueur (`TeleportService:ReserveServer` + `TeleportOptions.ReservedServerAccessCode`, noms à vérifier à l'implémentation). Même clé de sauvegarde : sauvegarde avec libération du verrou **avant** la téléportation, le serveur d'arrivée attend le verrou (§5).
+- Collaborateur (D8) et visites encadrées : alpha. Le module unique de permissions `src/server/Permissions` arrivera à ce moment-là. Au prototype, une seule règle : on ne modifie que sa propre vallée.
 
-Instances créées à l'exécution (hors Rojo) : `ReplicatedStorage.Remotes` (par `Net.CreateRemotes`) et `Workspace.MET_Plots` (par `PlotService.Init`). Rien d'autre ne doit être créé dans `ReplicatedStorage.Shared` à l'exécution (Rojo en est la source de vérité).
+## 2. Terrain fixe et zones constructibles (D2)
+- Carte faite à la main dans Studio, enregistrée dans la place (pas dans Rojo) : `Workspace.MET_Map.Massif`, `Workspace.MET_Map.Valleys.Valley_<i>` (Model, attribut `ValleyIndex`). Le terrain n'est **jamais** modifié en jeu ni sauvegardé.
+- Contenu d'une vallée : `Origin` (Part ancrée invisible, repère local), `Spawn`, `Dressing_Abandoned`, `Station` (dossier vide où le serveur reconstruit la station), `Zones`.
+- **Zones constructibles** = Parts ancrées, `Transparency = 1`, `CanCollide = false`, `CanTouch = false`, `CanQuery = false`, taguées `MET_BuildZone` (CollectionService), avec attributs `ZoneKind` (`"Building" | "Slope" | "Lift"`) et `ValleyIndex`. Le serveur indexe les zones au `Init` (`CollectionService:GetTagged`) et teste « point dans la boîte orientée » en local, sans lancer de rayon. Une zone peut être faite de plusieurs Parts.
+- Hauteur : jamais envoyée par le client. Le serveur la calcule par lancer de rayon vertical sur `Workspace.Terrain` (et la carte), filtre `Include`.
+- Si `MET_Map` manque, `ValleyService` journalise une erreur explicite et expulse les joueurs (pas de génération de secours). Action manuelle : greybox de la carte dans Studio.
 
-## 3. Cycle de vie et chargement des modules
-- Un seul Script par côté : `src/server/main.server.luau`, `src/client/main.client.luau`.
-- Convention : **tout ModuleScript enfant direct** de `Server/Services` (serveur) ou `Client/Controllers` (client) est un service/contrôleur chargé automatiquement. Les sous-modules privés d'un service vont dans un module-dossier (`Services/BuildService/init.luau` + enfants), jamais à plat.
-- Contrat d'un module : table avec `Init: (() -> ())?` et `Start: (() -> ())?` (type `Lifecycle.Module`).
-- Ordre (implémenté dans `src/shared/Utilities/Lifecycle.luau`) :
-  1. `require` de tous les modules, ordre alphabétique (déterministe) ;
-  2. `Init()` de tous, séquentiellement, sous `pcall` : références, état local, abonnements aux Remotes via `Net`. **Ne doit pas yield** ni dépendre du `Start` d'un autre module ;
-  3. `Start()` de tous, chacun dans un `task.spawn` sous `pcall` : connexions `PlayerAdded`, boucles, appels réseau.
-- Échec : un module dont le `require` ou l'`Init` échoue est journalisé (`warn "[Server] Échec Init X : ..."`) et **n'est pas démarré** ; les autres continuent. Bilan final : `print "[Server] n/m module(s) initialisé(s) et démarré(s)"`.
-- Serveur : `Net.CreateRemotes()` est appelé **avant** tout `Init`.
-- Dépendances entre services : `require` explicite du module frère (`require(script.Parent.PlotService)`), appels autorisés à partir de `Start`. Dépendance circulaire interdite : passer par un `Signal` (`src/shared/Utilities/Signal.luau`) exposé par le service amont.
-- L'ordre relatif des `Start` et des événements (`PlayerAdded` vs `ProfileLoaded`) n'est **pas** garanti : chaque service traite aussi les joueurs déjà présents à son `Start` et tolère les deux ordres d'arrivée.
+## 3. Services du prototype
+Socle (gardé du brouillon) : `Lifecycle`, `Net`, `Guard`, `RateLimiter`, `Signal`, `Format`, `Config/Deployment`. Nouveau socle : `ValleyService` (D1, aucun gameplay). Services D3 : PlayerData, Economy, Construction, Slope, Lift, Visitor. Rien d'autre au prototype.
 
-## 4. Couche réseau
-- **Catalogue unique** : `src/shared/Types/Network.luau` (propriétaire multiplayer-engineer). Chaque entrée : `kind` (`RemoteEvent` | `UnreliableRemoteEvent` | `RemoteFunction`), `direction` (`ToServer` | `ToClient` | `Both`), `rateLimit` (seau à jetons), `description`. Phase 1 : une seule entrée, `EconomyFeedback` (ToClient).
-- **Création** : seul le serveur crée les Remotes (`Net.CreateRemotes`, dossier `ReplicatedStorage.Remotes`). Le client les récupère via `WaitForChild` avec timeout de 10 s (erreur explicite sinon). Un nom absent du catalogue lève une erreur des deux côtés.
-- **Pas d'`InvokeClient`** : `Net` ne l'expose pas et refuse au démarrage une `RemoteFunction` dont la direction n'est pas `ToServer`. `OnClientInvoke` n'est jamais assigné.
-- **Entrées serveur** : `Net.OnServerEvent(name, validate, handler)` et `Net.OnServerInvoke(name, validate, handler)`. Le `validate` est **obligatoire** (signature). Ordre imposé : (1) rate limit par joueur et par Remote (`RateLimiter`), (2) `validate(...)` sous `pcall` (prédicats de `Guard`), (3) handler. Rejet silencieux pour le client, compteur `"<remote>:rate|invalid"` (`Net.GetRejections()`) et un `warn` au premier rejet de chaque type.
-- Le handler reste responsable des vérifications **de propriété** (module `src/server/Permissions`, multiplayer-engineer, à venir) et **de faisabilité** (fonds, distance, cooldown). Aucun prix ni résultat calculé par le client n'est accepté.
-- Erreur dans un handler `OnServerInvoke` : journalisée, le client reçoit `nil` (pas de fuite de message interne).
-- Réplication serveur → client : attributs (état durable) + `Net.FireClient` / `Net.FireAllClients` (événements ponctuels) ; `UnreliableRemoteEvent` pour le cosmétique fréquent.
-- `Guard` fournit : `FiniteNumber`, `NumberInRange`, `Integer`, `Boolean`, `String` (UTF-8 valide, longueur bornée), `OneOf`, `Vector3`, `CFrame` (composantes finies, magnitude bornée), `Instance` (classe + toujours dans le DataModel).
+Types communs (`Types/Station.luau`, en mémoire ; codage sur disque en §5) :
+```luau
+export type BuildingKind = "Rental" | "Cafe"                  -- catalogue Config/Buildings
+export type BuildingRecord = { id: number, kind: BuildingKind, x: number, z: number, rot: number } -- rot 0..23 (pas de 15°)
+export type SlopeRecord = { id: number, width: number, points: { Vector2 } } -- repère local, plan XZ
+export type LiftRecord = { id: number, kind: "TBar", bottom: Vector2, top: Vector2 }
+export type StationData = { nextId: number, buildings: { BuildingRecord }, slopes: { SlopeRecord }, lifts: { LiftRecord } }
+export type ActionError = "NotLoaded" | "NotOwner" | "OutOfZone" | "Overlap" | "Cap" | "Funds" | "Invalid"
+```
 
-## 5. Données joueur (PlayerDataService — implémenté, non exécuté)
-- **Nom du store — « fermé par défaut » des deux côtés** (`src/shared/Config/Deployment.luau`, correctif S1-02) :
-  | Contexte | Store |
-  |---|---|
-  | Studio (`RunService:IsStudio()`), quelle que soit la place | `PlayerData_v1_DEV` |
-  | `game.PlaceId` dans `ProductionPlaceIds` (**vide**) | `PlayerData_v1` (production) |
-  | `game.PlaceId` dans `TestPlaceIds` (**vide**) | `PlayerData_v1_DEV` |
-  | Toute autre place, ou PlaceId présent dans les deux listes | **aucun** : données désactivées |
+**ValleyService (socle)** — attribution et repères. `GetValleyIndex(player): number?`, `GetOwner(index): Player?`, `ToLocal(index, world: Vector3): Vector2`, `ToWorld(index, p: Vector2): Vector3?` (hauteur par rayon, `nil` si hors terrain), `IsInZone(index, kind: ZoneKind, p: Vector2): boolean`, `GetStationFolder(index): Folder`, `ValleyAssigned: Signal<(Player, number)>`, `ValleyReleased: Signal<(Player, number)>`. Pas de Remote. Rien de sauvegardé.
 
-  Données désactivées : `warn "[PlayerData] ERREUR : Place <id> absente de Deployment …"` au démarrage, puis chaque joueur est expulsé avec un message explicite (« Ce serveur n'est pas configuré pour enregistrer les stations… »), **sans aucune lecture ni écriture**. Ainsi, un jeu publié sans mise à jour de la liste ne partage jamais le store `_DEV` des tests. Le store choisi est journalisé au démarrage : `print "[PlayerData] Store : <nom>"` (`GetStoreName()`). Aucun test n'écrit dans le store de production.
-- **Studio sans accès API** (place non publiée ou « Enable Studio Access to API Services » désactivé) : bascule automatique sur un store **en mémoire** du serveur, avec `warn` explicite ; rien n'est persisté. Cette bascule n'existe qu'en Studio ; hors Studio, un store indisponible = chargements refusés (Kick).
-- **Clé** : `player_<UserId>`. **Enveloppe** (`PlayerData.StoredRecord`) : `{ data: PlayerData, session: { jobId, sessionId, lockedAt }? }`. `data.schemaVersion` porte la version. Les `UserId` sont passés à `UpdateAsync` (association RGPD).
-- **Schéma v1** (`src/shared/Types/PlayerData.luau`) : `schemaVersion`, `euros` (entier ≥ 0), `stations.heritage.elements` (`elementId → niveau`), `stats.{totalEarned,totalSpent,playTimeSeconds,sessionCount}`, `createdAt`, `lastSavedAt`, `lastLogoutAt` (0 si jamais), `tutorial.step`, `processedPurchases` (`PurchaseId → os.time`, vide en phase 1).
-- **Migration** : `PlayerData.Migrate(raw, config, now)` pure. `nil` → nouveau profil (`PlayerData.Default`). Version < courante → migrations chaînées `MIGRATIONS[v]` (vide en v1). Version **plus récente** ou illisible → **échec de chargement** (spec §2 : Kick, aucune écriture). Puis assainissement : champs manquants → défaut, niveaux bornés à `[0, #Levels]`, éléments inconnus conservés, `lastSavedAt` manquant → `createdAt`.
-- **Chargement = une écriture atomique `UpdateAsync`** : la transformation lit, migre et pose le verrou `{ jobId = game.JobId, sessionId = GUID, lockedAt = os.time() }`. Elle refuse (renvoie `nil`, aucune écriture) si un verrou d'un **autre** `JobId` a moins de **30 min**. Verrou occupé : nouvel essai toutes les 5 s pendant 30 s, puis Kick. `lastSavedAt` n'est **pas** modifié au chargement (voir hors ligne).
-- **Même joueur qui revient sur le même serveur** (correctif S1-01) : le chargement attend la fin de la libération locale de sa session précédente (`releasingUserIds`) pendant au plus 30 s. Si elle est **encore en cours** après ce délai (DataStore dégradé), le chargement est **refusé** (Kick `KICK_LOAD_FAILED`, aucune écriture) : on ne recharge jamais par-dessus une sauvegarde de départ inachevée. Conséquence : quand le chargement a lieu, la session locale précédente est terminée (libérée, verrou perdu ou abandonnée), donc un verrou portant **notre** `JobId` est forcément périmé et peut être repris.
-- **Limite Studio (S1-05, non corrigée, documentée)** : en Studio, `game.JobId == ""` pour **toutes** les sessions. Deux sessions Studio (Team Create, deux fenêtres) avec le même compte chargent donc le même profil `_DEV` sans se bloquer et s'écrasent mutuellement. **Le verrou entre serveurs ne peut pas être validé en Studio** : un test réussi en Studio ne prouve rien. Il doit être testé sur une place de test publiée (`TestPlaceIds`) avec deux serveurs réels (qa-engineer).
-- **Retries** : chaque appel sous `pcall`, 4 tentatives, backoff 1, 2, 4 s ; attente (≤ 10 s) si `GetRequestBudgetForRequestType(UpdateAsync)` est à 0. **Pendant l'arrêt** (`BindToClose`, correctif S1-04) : 2 tentatives au plus, attente de budget ≤ 2 s, et aucune nouvelle tentative après l'échéance d'arrêt (25 s) ; le mode réduit s'applique aussi à une sauvegarde déjà en cours au début de l'arrêt. Un échec de libération seule du verrou est journalisé.
-- **Échec de chargement** (H3) : `Kick("Tes données n'ont pas pu être chargées, elles sont intactes. Réessaie dans un instant.")`. Aucune session n'est créée, donc **aucune sauvegarde n'est possible pour ce profil**.
-- **Départ pendant le chargement** : si le verrou a été pris, il est rendu (`session = nil`) sans toucher aux données.
-- **Sauvegardes** : toutes les **120 s** (rafraîchit aussi `lockedAt`), après chaque achat et chaque versement hors ligne, à `PlayerRemoving` (libère le verrou ; 3 essais espacés de 10 s) et à `BindToClose` (libération de toutes les sessions en parallèle ; attend aussi les **chargements en cours**, dont l'`UpdateAsync` a pu poser un verrou — un chargement pas encore verrouillé est abandonné avec Kick ; attente bornée à 25 s). Une file par session garantit une seule écriture à la fois ; les demandes pendant une écriture sont regroupées. Une erreur inattendue pendant une écriture est capturée (`pcall`, S1-06) : la file n'est jamais bloquée et les sauvegardes suivantes restent possibles.
-- Chaque sauvegarde **vérifie** que `session.sessionId` est toujours le nôtre ; sinon l'écriture est abandonnée, la session marquée « verrou perdu » et le joueur expulsé (`KICK_LOCK_LOST`).
-- Budget : 6 joueurs × 1 autosave / 120 s ≈ 3 requêtes/min + achats (≤ 11 par joueur sur toute la phase 1) ; très en dessous du budget `UpdateAsync` (60 + 10 × joueurs par minute).
-- **Garde-fous du solde** (correctif S1-07, constantes locales de `PlayerDataService`, indépendantes de `Config.Economy`) : `MAX_EUROS = 1e12` — tout crédit qui ferait dépasser ce solde est **refusé** (reste très inférieur à 2^53 : montants entiers exacts) ; `LARGE_CREDIT_WARN = 100 000 €` — un crédit unique au-delà est accepté mais journalisé (`warn "[PlayerData] Anomalie de solde …"`, une fois par joueur et par type). Repère phase 1 : revenu max ≈ 1 075 €/min, gain hors ligne max ≈ 32 250 €. Compteurs : `GetEurosAnomalies()` (`balanceCap`, `largeCredit`). Seuils à revoir avec l'economy-designer à chaque nouvelle source de crédit (quêtes, Robux, visiteurs).
-- **Achats Robux** (à venir) : `processedPurchases` permettra l'idempotence de `ProcessReceipt` (enregistré et sauvegardé avant `PurchaseGranted`).
+**PlayerDataService** — charger, verrouiller, sauvegarder le profil ; seul à écrire dans le DataStore (§5). `ProfileLoaded: Signal<(Player, Profile)>`, `GetProfile(player): Profile?`, `AdjustEuros(player, delta: number, reason: EurosReason): (boolean, number)` (appelé **uniquement** par EconomyService), `MarkDirty(player)` (sauvegarde groupée sous 10 s), `SaveAsync(player): boolean`, `GetStoreName(): string`. Remote : `TutorialAdvance` (jalon 1, §8). Sauvegarde : tout le profil.
 
-API serveur : `ProfileLoaded: Signal<(Player, Profile)>`, `EurosChanged: Signal<(Player, newBalance, delta, reason)>`, `GetProfile(player): Profile?` (nil si non chargé ou en départ), `AdjustEuros(player, delta, reason): (ok, balance)` (**seul** moyen de modifier le solde : entier, refus si résultat < 0 ou > `MAX_EUROS`, met à jour `totalEarned`/`totalSpent`), `SaveAsync(player): boolean` (yield), `GetStoreName()` (`"AUCUN (données désactivées, PlaceId …)"` si la place n'est pas en liste blanche), `GetEurosAnomalies()`.
+**EconomyService** — seul détenteur des règles d'argent : prix lus dans `Config/Economy` (valeurs : Game & Economy), revenus des visiteurs, gains hors ligne plafonnés, détection d'anomalies (gain par minute borné). `GetCost(kind: BuildingKind | "TBar" | "SlopePerStud"): number`, `TrySpend(player, amount: number, reason: SpendReason): boolean` (sans yield entre vérification et débit), `Credit(player, amount: number, reason: IncomeReason)`, `Refund(player, amount: number, reason: string)`, `GetIncomePerMinute(player): number`. Remote : aucune au départ ; `EconomySetPrice(kind, price)` seulement si la spec garde l'ajustement des prix. Sauvegarde : `euros`, `stats` (via PlayerData).
 
-### Checklist de publication (données joueur)
-À dérouler par le Studio Director **avant** chaque publication d'une place (publique ou de test) :
-1. Le `PlaceId` de la place publiée figure dans **une seule** liste de `src/shared/Config/Deployment.luau` : `ProductionPlaceIds` pour le jeu public, `TestPlaceIds` pour une place de test. Le changement est commité, puis le build Rojo est refait et synchronisé **avant** la publication.
-2. Après publication, rejoindre un serveur réel (pas Studio) et lire la console serveur (F9 → Server) : la ligne doit être exactement `[PlayerData] Store : PlayerData_v1` pour le jeu public, `[PlayerData] Store : PlayerData_v1_DEV` pour une place de test. Toute ligne `Store : AUCUN …` ou `ERREUR : Place … absente de Deployment` = publication incorrecte : corriger la liste avant d'ouvrir l'accès.
-3. Ne jamais exécuter les extraits C-2 / C-4 du plan de test (`tests/manual/PHASE1_TESTS.md`) sur un univers qui a des joueurs réels.
-Règle : toute mutation de `profile.Data` est **synchrone** (aucun yield entre lecture et écriture) et faite par le service propriétaire du champ.
+**ConstructionService** — poser et retirer location et café (construction de base). Aperçu côté client, décision côté serveur. `Place(player, kind: BuildingKind, p: Vector2, rot: number): (boolean, ActionError?)`, `Remove(player, id: number): boolean` (remboursement partiel, taux en Config), `GetBuildings(player): { BuildingRecord }`, `BuildingsChanged: Signal<(Player)>`. Contrôles de `Place` : vallée du joueur, zone `Building`, chevauchement (`GetPartBoundsInBox` limité au dossier `Station`), plafond, fonds. Remotes : `BuildPlace`, `BuildRemove`. Sauvegarde : `station.buildings`.
 
-## 6. Parcelles (PlotService — implémenté, non exécuté)
-- `Init` génère `Workspace.MET_Plots` : un socle neigeux `Base` (0,5 stud plus bas) et 6 `Model` `MET_Plot_1..6` (grille 3 × 2, 200 × 200 studs, centres espacés de 220). Chaque parcelle : sol `Ground` (Snow), 6 Parts provisoires `MET_Element_<id>` (couleur/matériau par niveau : 0 ardoise brun-gris, 1 bois, 2 rouge lisse), chacune avec un `ProximityPrompt` `PurchasePrompt` (portée 14 studs, maintien 0,4 s, texte `« Remettre en état — 100 € »` / `« Rénover — 600 € »` / `« Niveau maximal »`). Le panneau d'entrée porte un `SurfaceGui` affichant le `DisplayName` du propriétaire une fois réparé. **Tout est provisoire** en attendant les modèles de l'Art Director / 3D Artist et une carte de l'Environment Designer.
-- États : `Free` → `Reserved` (arrivée, première parcelle libre dans l'ordre 1..6) → `Occupied` (profil chargé, station reconstruite) → `Free` (départ : nettoyage immédiat, la sauvegarde ne dépend pas de la parcelle). Serveur plein (aucune parcelle libre) : Kick « Ce serveur est complet ».
-- Apparition : `Players.CharacterAutoLoads = false` ; `LoadCharacter` après chargement du profil, puis `RespawnTime` après chaque mort ; à chaque `CharacterAdded`, le personnage est placé devant le guichet de sa parcelle (regard vers l'intérieur).
-- Achats : `PlotService` ne décide rien ; `ProximityPrompt.Triggered` (serveur) → `ElementPromptTriggered: Signal<(Player, plotIndex, elementId)>` → `EconomyService`.
-- API : `GetPlotIndex(player)`, `GetOwner(plotIndex)`, `IsNearElement(player, plotIndex, elementId)` (distance à la boîte de la Part ≤ 14 + 10 studs), `SetElementLevel(player, elementId, level)`.
-- Côté client, `PlotPromptController` désactive **localement** les invites qui ne sont pas sur la parcelle du joueur ou dont l'élément est au niveau max (confort ; le serveur revalide tout).
+**SlopeService** — piste tracée par points de contrôle sur le terrain fixe ; longueur et pentes calculées par rayons ; rendu en ruban de Parts fines posées sur la neige (pas de peinture du terrain, qu'il faudrait restaurer). `Commit(player, points: { Vector2 }): (boolean, ActionError?)` (remplace la piste existante au prototype), `Remove(player, id: number): boolean`, `GetSlopes(player): { SlopeInfo }` où `SlopeInfo = { id, length, maxGradient, difficulty: "Green" | "Blue" | "Red" | "Black", startWorld: Vector3, endWorld: Vector3 }`, `SlopesChanged: Signal<(Player)>`. Remotes : `SlopeCommit`, `SlopeRemove`. Sauvegarde : `station.slopes` (tracé seul ; métriques recalculées).
 
-## 7. Économie (EconomyService — implémenté, non exécuté)
-- Formules : `src/shared/Utilities/EconomyMath.luau` (pur, testé par `tests/unit/EconomyMath.spec.luau`), règles R1–R7 de `docs/ECONOMY_DESIGN.md` §2. Tolérance d'arrondi `1e-9` avant chaque `math.floor` (évite de perdre 1 € sur `65 × 1,1 = 71,50000000000001`).
-- **Revenu** : versement toutes les `IncomeIntervalSeconds` (2 s) sur une horloge cumulée (pas de dérive ; pas de rattrapage en rafale au-delà de 5 intervalles de retard), `Payout` avec report du reste en mémoire serveur (non sauvegardé).
-- **Hors ligne** : au chargement, `gain = OfflineEarnings(revenu/min des niveaux sauvegardés, os.time() − lastSavedAt)` (taux 25 %, plafond 7 200 s), crédité via `AdjustEuros(…, "Offline")` puis sauvegarde immédiate. Comme le crédit et le nouveau `lastSavedAt` partent dans la **même** écriture, le gain ne peut être versé deux fois ; si le serveur tombe avant cette écriture, rien n'a été persisté et le gain sera recalculé une seule fois à la connexion suivante.
-- **Achat** — choix retenu : **ProximityPrompt côté serveur uniquement, aucun Remote d'achat**. Raisons : le client n'envoie aucun argument (rien à falsifier : ni élément, ni niveau, ni prix), l'identité du joueur est fournie par le moteur, et la spec impose l'achat par invite de proximité. Validation, dans l'ordre : (1) rate limit 1 achat/s par joueur (`RateLimiter(1, 1)`) — deux déclenchements simultanés n'appliquent qu'un achat ; (2) profil chargé ; (3) le joueur possède la parcelle de l'invite ; (4) élément connu de `Config.Economy` ; (5) distance serveur (`IsNearElement`) ; (6) niveau suivant existant (niveau max = `#Levels`) ; (7) fonds suffisants, **coût lu dans la Config côté serveur**. Puis, sans yield : débit (`AdjustEuros`), nouveau niveau, revenu recalculé, aspect mis à jour, `EconomyFeedback`, sauvegarde. Refus silencieux comptés dans `EconomyService.GetRejections()` (`rate`, `notLoaded`, `notOwner`, `unknownElement`, `tooFar`, `MaxLevel`, `InvalidLevel`…) ; seul le manque de fonds est signalé au client.
-- Tutoriel : `tutorial.step` est sauvegardé et répliqué (`TutorialStep`) mais **aucune logique de progression** n'existe encore (ProgressionService, à venir).
+**LiftService** — téléski généré à partir de 2 gares : pylônes espacés automatiquement, câble en `Beam`, perches animées **côté client** sur l'horloge serveur (`workspace:GetServerTimeNow()`). `Place(player, bottom: Vector2, top: Vector2): (boolean, ActionError?)`, `Remove(player, id: number): boolean`, `GetLifts(player): { LiftInfo }` où `LiftInfo = { id, length, rideSeconds, capacityPerMinute, bottomWorld: Vector3, topWorld: Vector3 }`, `LiftsChanged: Signal<(Player)>`. Remotes : `LiftPlace`, `LiftRemove`. Sauvegarde : `station.lifts`. Joueur à bord : proposé pour l'alpha (attaché, pas simulé), à confirmer par Game & Economy.
 
-## 8. Contrat client (pour le HUD — ui-ux-designer)
-Constantes de noms : `ReplicatedStorage.Shared.Types.ClientContract` (ne jamais écrire les chaînes en dur). Le client **lit** ; il n'envoie aucune intention en phase 1 (l'achat passe par l'invite de proximité standard).
+**VisitorService** — simulation **agrégée** par vallée sur un graphe (arrivée → location → café → bas du téléski → haut → départ de piste → bas), tic serveur 1 Hz : arrivées selon l'attractivité, file d'attente selon la capacité du téléski, satisfaction agrégée 0..1, paiements versés par lot via `EconomyService.Credit`. Graphe reconstruit à chaque `*Changed`. **Aucun PNJ côté serveur** : l'état est publié en attributs du Model de vallée, les clients animent ~15 figurants recyclés (sans Humanoid) le long du graphe. `GetSnapshot(index): VisitorSnapshot` (`{ total, liftQueue, satisfaction, arrivalsPerMinute, atNode: { [string]: number } }`), `SnapshotChanged: Signal<(number, VisitorSnapshot)>`. Pas de Remote. Sauvegarde : seulement `stats.visitorsServed` ; tout le reste est recalculé.
 
-**Attributs du `Player`** (posés par le serveur, répliqués ; lire avec `GetAttribute` + `GetAttributeChangedSignal`) :
-| Attribut | Type | Unité / valeurs | Mis à jour |
+Ordre de reconstruction au chargement : ValleyService (vallée) → Construction, Slope, Lift (revalident chaque objet sauvegardé : hors zone ou en chevauchement = retiré, remboursé, journalisé) → Visitor (graphe) → Economy (gain hors ligne, puis sauvegarde immédiate).
+
+## 4. Autorité serveur et Remotes
+- Le client n'envoie que des **intentions**. Le serveur recalcule hauteurs, coûts, longueurs, difficultés. Aucun prix ni résultat venant du client.
+- Catalogue unique `Types/Network.luau` (`kind`, `direction`, `rateLimit`, `description`) ; seul le serveur crée les Remotes (`ReplicatedStorage.Remotes`). Pas d'`InvokeClient`. Aucune `RemoteFunction` au prototype.
+- `Net.OnServerEvent(name, validate, handler)` impose : (1) `RateLimiter` par joueur et par Remote (seau à jetons), (2) `validate` sous `pcall` avec les prédicats de `Guard` (types, NaN/infini, bornes, longueur), (3) handler qui vérifie **propriété** (vallée du joueur) et **faisabilité** (zone, chevauchement, plafond, fonds). Rejet silencieux + compteur `Net.GetRejections()` ; le client reçoit un `ActionResult` seulement pour les refus utiles (fonds, zone).
+- État durable répliqué par attributs (`Player` et Model de vallée) et par les objets de `Station` ; événements ponctuels par `ActionResult`.
+
+| Remote | Sens | Arguments (validés par Guard) | Débit (capacité / recharge par s) |
 |---|---|---|---|
-| `DataState` | string | `"Loading"` puis `"Loaded"` (échec : Kick avec message, pas d'état) | arrivée, fin de chargement |
-| `Euros` | number | solde, euros entiers | chaque versement (2 s), achat, gain hors ligne |
-| `IncomePerMinute` | number | €/min, entier (arrondi inférieur) | chargement, chaque achat |
-| `PlotIndex` | number | 1..6 | attribution de parcelle |
-| `OfflineEarnings` | number | euros versés pour l'absence (0 si aucun) ; posé une fois par session | fin de chargement |
-| `OfflineSeconds` | number | secondes d'absence comptées (≤ 7 200) | fin de chargement |
-| `TutorialStep` | number | étape sauvegardée | fin de chargement |
+| `TutorialAdvance` | ToServer | `step` entier 1..`MAX_TUTORIAL_STEP` | 2 / 1 |
+| `BuildPlace` | ToServer | `kind` ∈ catalogue, `x`, `z` finis dans ±4 096, `rot` entier 0..23 | 5 / 2 |
+| `BuildRemove` | ToServer | `id` entier 1..2^31 | 5 / 2 |
+| `SlopeCommit` | ToServer | tableau plat `{x1, z1, …}` de nombres finis, 4 à 64 éléments, pair | 2 / 0,2 |
+| `SlopeRemove` | ToServer | `id` entier | 2 / 0,5 |
+| `LiftPlace` | ToServer | `bx`, `bz`, `tx`, `tz` finis dans ±4 096 | 2 / 0,2 |
+| `LiftRemove` | ToServer | `id` entier | 2 / 0,5 |
+| `ActionResult` | ToClient | `{ action, ok, error?: ActionError, cost?: number }` | ≤ 1 par intention |
 
-Avant `DataState == "Loaded"`, les autres attributs peuvent être absents (`nil`) : afficher « Chargement de ta station… ».
+L'ancien `EconomyFeedback` est remplacé par `ActionResult`. L'achat par `ProximityPrompt` (brouillon) disparaît avec les éléments hérités. Toute nouvelle Remote passe par une relecture sécurité (checklist du QA).
 
-**Parcelles** : `Workspace.MET_Plots.MET_Plot_<i>` (Model) — attributs `PlotIndex` (number), `OwnerUserId` (number, 0 si libre), `OwnerName` (string), `State` (`"Free"|"Reserved"|"Occupied"`). Éléments : Part `MET_Element_<id>` — `ElementId` (string), `Level` (number), `MaxLevel` (number), `NextCost` (number, euros, −1 si max). Invite : `ProximityPrompt` `PurchasePrompt` — attribut `Purchasable` (boolean). Avec le streaming activé, ces Parts peuvent apparaître/disparaître côté client : utiliser `DescendantAdded`.
+## 5. Sauvegarde (R5)
+- **Une clé par joueur** `player_<UserId>` dans un store standard, `UpdateAsync` seulement (avec `UserId` pour le RGPD). Enveloppe : `{ data: EncodedPlayerData, session: { jobId, sessionId, lockedAt }? }`.
+- **Store** (« fermé par défaut », gardé du brouillon, `Config/Deployment`) : Studio → `MET_PlayerData_DEV` ; place listée en `TestPlaceIds` → `MET_PlayerData_DEV` ; place listée en `ProductionPlaceIds` → `MET_PlayerData` ; toute autre place → aucun store, Kick explicite, aucune lecture ni écriture. Nouveau nom (au lieu de `PlayerData_v1`) : rupture nette avec le schéma brouillon, et la version vit dans les données, pas dans le nom. Studio sans accès API : store en mémoire, avec avertissement (rien n'est persisté).
+- **Schéma v1** (`Types/PlayerData.luau`, réécrit) :
+```luau
+export type PlayerData = {
+	schemaVersion: number, -- 1
+	euros: number, -- entier >= 0
+	station: Station.StationData,
+	stats: { totalEarned: number, totalSpent: number, playTimeSeconds: number, sessionCount: number, visitorsServed: number },
+	tutorial: { step: number },
+	createdAt: number, lastSavedAt: number, lastLogoutAt: number, -- os.time() serveur
+	processedPurchases: { [string]: number }, -- réservé à la boutique (hors prototype), vide
+}
+```
+- **Codage compact** (`Utilities/StationCodec.luau`, pur, testé) : coordonnées locales quantifiées au **demi-stud** (entiers), hauteur jamais stockée (recalculée sur le terrain fixe). Bâtiment = `{id, kind, x2, z2, rot}` ; piste = `{id, width2, x2, z2, x2, z2, …}` ; téléski = `{id, "TBar", bx2, bz2, tx2, tz2}`. Estimation : 60 bâtiments + 1 piste de 32 points + 1 téléski ≈ 3 Ko, très loin des 4 194 304 caractères par clé.
+- **Plafonds par vallée** (`Config/Limits.luau`, techniques ; valeurs de jeu à confirmer par Game & Economy) : 60 bâtiments, 1 piste au prototype (schéma prévu pour 8), 32 points par piste, 1 téléski (schéma prévu pour 4). Vérifiés à chaque action ; taille codée > 32 Ko = anomalie journalisée. Les chalets (D9) auront leur propre plafond, ajouté par migration.
+- **Migrations** : `PlayerData.Migrate(raw, now)` pure ; `nil` → profil neuf ; version inférieure → `MIGRATIONS[v]` chaînées et testées ; version **plus récente** ou illisible → échec de chargement (Kick, aucune écriture) ; puis assainissement (champs manquants → défaut, entiers bornés, objets invalides écartés).
+- **Verrou de session** (gardé du brouillon) : le chargement est une seule écriture `UpdateAsync` qui pose `{ jobId, sessionId, lockedAt }` et refuse si un autre `JobId` tient un verrou de moins de 30 min ; nouvel essai toutes les 5 s pendant 30 s, puis Kick. Chaque sauvegarde vérifie que `sessionId` est toujours le nôtre, sinon Kick `KICK_LOCK_LOST`. Retour sur le même serveur : on attend la fin de la libération précédente (correctif S1-01). **Limite Studio (S1-05)** : `JobId == ""` en Studio, le verrou entre serveurs ne se valide que sur une place de test publiée avec deux serveurs.
+- **Quand** : toutes les 120 s (rafraîchit `lockedAt`), sous 10 s après une action de construction (`MarkDirty`, regroupé), à `PlayerRemoving` (libère le verrou) et à `BindToClose` (≤ 25 s, tentatives réduites). Une seule écriture à la fois par joueur. Retries : 4 tentatives, backoff 1/2/4 s, attente de budget (`GetRequestBudgetForRequestType`).
+- **Quotas** (documentation Roblox consultée le 2026-12-06) : par serveur, lecture et écriture standard 60 + 40 × joueurs par minute, et `UpdateAsync` compte dans les deux. À 6 joueurs : 300/min ; notre usage visé ≤ 12/min (autosave 3/min + actions regroupées). Studio Run a ses propres limites, plus basses.
+- **Secours** : en cas de corruption, restauration manuelle via l'historique des versions des data stores standard (pas de code au prototype).
 
-**Remote `EconomyFeedback`** (RemoteEvent, ToClient ; `Net.OnClientEvent("EconomyFeedback", handler)`) — un argument, table `ClientContract.EconomyFeedback` :
-- `{ kind = "Purchased", elementId: string, level: number, cost: number }` → texte flottant « −150 € », changement d'aspect déjà fait par le serveur ;
-- `{ kind = "InsufficientFunds", elementId: string, cost: number, missing: number, secondsToAfford: number }` → « Il manque 200 € (≈ 1 min 26 s) ». `secondsToAfford` est toujours un nombre **fini** : entier ≥ 0, ou **−1** si l'estimation est impossible (revenu nul) — le serveur ne transmet jamais `math.huge` (S1-08).
-Le client doit valider la forme (`typeof`) avant affichage, comme toute donnée réseau.
+## 6. Budgets de performance (provisoires, à mesurer)
+| Budget | PC | PS5 | Mobile (entrée de gamme) |
+|---|---|---|---|
+| Images par seconde visées | 60 | 60 | 30 minimum |
+| Figurants visibles, sa vallée | 15 | 15 | 15 (10 en qualité basse) |
+| Figurants visibles, total (autres vallées comprises) | 30 | 30 | 15 |
+| Triangles par figurant / bâtiment / pylône | 2 000 / 10 000 / 1 500 | idem | idem (variantes basses si mesure défavorable) |
+| Instances par station (`Station` d'une vallée) | ≤ 2 000 | ≤ 2 000 | ≤ 2 000 |
+| Mémoire client | à mesurer | à mesurer | cible ≤ 800 Mo |
 
-**Formatage** : `Shared.Utilities.Format.Euros(n)` → `"12 450 €"` (espace des milliers, symbole après). Temps estimé : `EconomyMath.SecondsToAfford(cost, euros, rate)` côté serveur seulement ; le client peut recalculer un affichage indicatif à partir de `NextCost`, `Euros` et `IncomePerMinute`.
+- Serveur : aucun PNJ ; `VisitorService` ≤ 1 ms par tic pour 6 vallées ; aucune boucle `Heartbeat` par objet ; perches animées côté client.
+- Réseau : débit des Remotes ToServer borné par le tableau §4 ; attributs de vallée mis à jour ≤ 1 fois/s ; cible < 5 Ko/s par client en régime normal. `UnreliableRemoteEvent` réservé au cosmétique fréquent (aucun au prototype).
+- `StreamingEnabled` activé ; bâtiments en `ModelStreamingMode = Atomic` ; figurants des autres vallées masqués au-delà d'une distance (valeur à mesurer). Plafond triangles par MeshPart importée : ~20 000 (vérifier au premier import).
+- Mesures : microprofiler et console (F9) sur PC, téléphone d'entrée de gamme chaque semaine, PS5 à chaque porte (D6). Rapports dans `docs/reports/perf-*` (QA).
 
-## 9. Services serveur
-| Service | Propriétaire | État |
+## 7. Entrées : Input Action System (D6)
+API vérifiée le 2026-12-06 sur create.roblox.com (guide « Input action system » et pages de référence) :
+- `InputContext` : `Enabled`, `Priority`, `Sink` (bloque les entrées liées pour les contextes de priorité inférieure). `InputAction` : `Type` (`Enum.InputActionType` : `Bool`, `Direction1D`, `Direction2D`, `Direction3D`, `ViewportPosition`), `Enabled`, `DisplayName`, `PreferredBinding` (lecture, suit l'appareil du joueur), `GetState()`, événements `Pressed`, `Released` (type `Bool`), `StateChanged(value)` (tous types). `Fire` est déprécié sur `InputAction`. `InputBinding` : `KeyCode`, `UIButton` (bouton tactile), `PrimaryModifier`, `PressedThreshold` / `ReleasedThreshold` (gâchettes), `Up/Down/Left/Right`, `Scale`, `ResponseCurve`, `DisplayName`, `DisplayImage`.
+- `Workspace.PlayerScriptsUseInputActionSystem` (activé par défaut) fait passer les contrôles de personnage et de caméra Roblox par ce système. Entrées réservées non modifiables : Échap / `ButtonStart` (menu Roblox), F9, F11, F12, Impr. écran. `InputActionLabel` (affichage automatique des touches) est **en bêta** : pas utilisé au prototype.
+- **À vérifier en Studio** : contextes créés à l'exécution par un LocalScript (plutôt que posés dans Studio) ; réassignation de touches en changeant `InputBinding.KeyCode` en jeu ; liaison de la molette de souris ; prise en charge de ces classes par Rojo 7.7.1 en `.model.json`.
+
+Organisation : la définition des actions est **déclarative** dans `src/shared/Config/InputActions.luau` (table typée et gelée). `src/client/Controllers/InputController.luau` crée au démarrage le dossier `ReplicatedStorage.Inputs` **local au client** (contextes, actions, liaisons clavier-souris, manette, tactile) et expose `GetAction(name: ActionName): InputAction` et `SetContext(name: ContextName, enabled: boolean)`. Les autres contrôleurs s'abonnent à `Pressed` / `StateChanged` ; aucun n'utilise `UserInputService` ou `ContextActionService` pour le gameplay. Les boutons tactiles (`UIButton`) sont fournis par l'interface.
+
+| Contexte (priorité) | Action (type) | Clavier-souris | Manette | Tactile |
+|---|---|---|---|---|
+| `Explore` (1 000) | `ToggleBuild` (Bool) | B | `ButtonY` | bouton |
+| `Build` (2 000, Sink) | `Confirm` (Bool) | clic gauche | `ButtonA` | toucher / bouton |
+| `Build` | `Cancel` (Bool) | X | `ButtonB` | bouton |
+| `Build` | `RotateLeft` / `RotateRight` (Bool) | Q / E | `ButtonL1` / `ButtonR1` | boutons |
+| `Build` | `Pointer` (ViewportPosition) | souris | — (curseur au centre de l'écran) | toucher |
+| `Build` | `CameraPan` (Direction2D) | ZQSD/WASD | `Thumbstick1` | glisser (à prototyper) |
+| `Build` | `CameraZoom` (Direction1D) | molette (à vérifier) | `ButtonL2` / `ButtonR2` | pincer (à prototyper) |
+| `Build` | `Remove` (Bool) | Suppr | `ButtonX` | bouton |
+| `Debug` (Studio seulement) | `DebugTutorialAdvance` (Bool) | F7 | — | — |
+
+Les touches sont provisoires (Q sert à la fois de rotation et de déplacement en AZERTY : à trancher avec la skill d'interface en phase 2). Le mode construction à la manette est le point délicat : il est prototypé dès la phase 2.
+
+## 8. Premier jalon (Prompt 3 de l'audit)
+Objectif : PlayerDataService fonctionnel (charger, sauvegarder, verrou, schéma v1) + **un RemoteEvent validé de bout en bout** : `TutorialAdvance`. Il modifie une donnée sauvegardée sans effet sur l'argent : `step` doit valoir `tutorial.step + 1`, sinon rejet. Chaîne : `DebugTutorialAdvance` (InputController, Studio seulement) → `Net.FireServer` → rate limit → `Guard.Integer` → profil chargé et séquence respectée → mutation synchrone → attribut `TutorialStep` → `ActionResult` → `MarkDirty`.
+
+Étapes : (1) contrats `Types/Station`, `Types/PlayerData` v1, `Types/Network` (`TutorialAdvance`, `ActionResult`), `Types/ClientContract` ; (2) `StationCodec` + tests unitaires ; (3) adaptation de PlayerDataService ; (4) `Config/InputActions` + `InputController` (contexte `Debug` seul) ; (5) playtest MCP : charger → avancer le tutoriel → `SaveAsync` → arrêter → relancer → `TutorialStep` relu identique.
+
+| Fichier du brouillon | Sort |
+|---|---|
+| `Shared/Utilities/Lifecycle`, `Signal`, `Guard`, `RateLimiter`, `Format` ; `Shared/Net` ; `server/main.server`, `client/main.client` ; `tests/unit/TestKit`, `RunAll` | **Garder** tels quels |
+| `Shared/Config/Deployment` | Garder (noms de store mis à jour, §5) |
+| `Server/Services/PlayerDataService` | **Adapter** : schéma v1, `MarkDirty`, nouveau store, suppression de la dépendance à `Config.Economy`, attributs (`IncomePerMinute`, `PlotIndex` retirés) |
+| `Shared/Types/PlayerData`, `Types/Network`, `Types/ClientContract` ; `tests/unit/PlayerData.spec` | **Adapter** au schéma et au catalogue D3 |
+| `Server/Services/PlotService`, `EconomyService` ; `Shared/Utilities/EconomyMath` + `tests/unit/EconomyMath.spec` ; `Client/Controllers/PlotPromptController`, `HudController` ; `Client/UI/*` | **Mettre de côté** |
+| `Shared/Config/Economy` | Mettre de côté ; contenu à réécrire par Game & Economy pour D3 |
+| `docs/design/PHASE1_SPEC.md`, `tests/manual/PHASE1_TESTS.md` | Déjà en pause : non applicables au prototype D3 |
+
+« Mettre de côté » = déplacer avec `git mv` vers `archive/phase1-brouillon/` (hors arbre Rojo, sinon `Lifecycle` chargerait encore ces services), sans rien supprimer ; le tout reste aussi sur la branche `phase1-brouillon`. Ce déplacement demande l'accord du Studio Director.
+
+Critères de fin du jalon : `rojo build` OK, `stylua --check` OK, tests unitaires exécutés dans Studio (sortie consignée), playtest MCP vert sur une place de test **publiée** avec « Enable Studio Access to API Services » (sinon le store en mémoire ne prouve pas la persistance), relecture sécurité de `TutorialAdvance` par le QA. Le verrou entre serveurs reste à valider sur une place de test publiée avec deux serveurs.
+
+Tests : modules purs (`StationCodec`, `PlayerData.Migrate`, géométrie de zone, métriques de piste avec rayon injecté) dans `tests/unit` ; services en Studio (Test → « Clients et serveur », 2 à 6 joueurs), scénarios du QA dans `tests/manual/`. Runner hors Studio (Lune) : décision en attente.
+
+## 9. Hors périmètre
+- **Hors prototype (D3), prévu pour l'alpha** : « Jouer seul », visites encadrées et collaborateur (D8), joueur à bord du téléski, télésiège, hôtel, employés, météo et nuit, Mountain Pulse, chalets (D9), annuler/rétablir (20 actions), boutique (DEC-009).
+- **Hors périmètre du lancement** (versions complètes reportées, audit « Fonctionnalités à simplifier ou reporter ») : sculpture du terrain par le joueur, routes en tracé libre (pièces modulaires seulement), téléphérique, mémoire individuelle des visiteurs (seulement 10 à 20 habitués), gestion de stocks, permissions fines et rôle de gestionnaire, traces de neige persistantes, tempête et aurores comme systèmes complets, 3 spécialisations sur 5, reportage cinématique, musée complet, défis entre amis, Mountain Creator avancé, historique d'annulation illimité.
+
+## 10. Décisions techniques et points ouverts
+| Décision | Alternative écartée | Raison |
 |---|---|---|
-| PlayerDataService, PlotService, EconomyService | lead-luau-developer | écrits ; build Rojo OK ; **non exécutés** |
-| BuildService, ProgressionService, LiftService, ResortService, WeatherService | lead-luau-developer | non commencé |
-| VisitorService, EmployeeService | simulation-engineer | non commencé |
-| MultiplayerService, Permissions | multiplayer-engineer | non commencé (phase 1 : propriété vérifiée par `PlotService.GetPlotIndex`) |
+| Bootstrap maison `Lifecycle`, `Net` + catalogue, `Signal` maison | Knit, Flamework, Red/ByteNet, BindableEvent | Aucune dépendance tierce non décidée ; validation impossible à oublier |
+| Verrou `UpdateAsync` maison (30 min) | ProfileStore | Pas de dépendance ; à réévaluer si la complexité augmente |
+| Simulation agrégée + figurants côté client | PNJ serveur avec Humanoid et PathfindingService | Coût CPU et réseau (mobile) |
+| Tracé de piste sauvegardé, hauteur recalculée | Sauvegarde du terrain ou des positions 3D | D2 ; données compactes |
+| Ruban de Parts pour la piste | Peinture des matériaux du terrain | Rien à restaurer au départ du joueur |
 
-Contrôleurs client : `PlotPromptController` (lead-luau-developer). Interface : `src/client/UI/` (ui-ux-designer).
-
-## 10. Contrats d'interface
-Écrits dans `src/shared/Types` avant toute implémentation dépendante. Existants : `Types/Network.luau` (catalogue), `Types/PlayerData.luau` (schéma, `StoredRecord`, `SessionLock`), `Types/ClientContract.luau` (attributs, `EconomyFeedback`), `Lifecycle.Module`, `Signal.Signal<T...>`, `RateLimiter.RateLimiter`, `Net.Validator`, `EconomyMath.PurchaseEvaluation`, `PlayerDataService.Profile`.
-
-## 11. Tests
-- Unitaires (modules purs) : `tests/unit/*.spec.luau`, exécution dans Studio via `test.project.json` et la barre de commande — procédure dans `tests/unit/README.md`. **Jamais exécutés à ce jour.**
-- Les services (DataStore, parcelles, prompts) se testent en Studio (Test → « Clients et serveur », 2 à 6 joueurs) : scénarios à écrire par le qa-engineer dans `tests/manual/` à partir des critères 1–16 de la spec.
-
-## 12. Budgets de performance
-**À compléter par le performance-engineer** (skill `roblox-performance-review`), à confirmer par mesures :
-- Remotes : débit max par joueur et par domaine, taille de charge utile : _à définir_ (phase 1 : `EconomyFeedback` ≤ 1 message/s/joueur par construction)
-- Mémoire serveur / client, nombre d'instances par parcelle : _à définir_ (phase 1 : ~10 instances par parcelle)
-- Coût CPU par tick des boucles serveur (Heartbeat) : _à définir_ (phase 1 : aucune boucle Heartbeat ; versement toutes les 2 s ; 6 `SetAttribute` par versement)
-- Requêtes DataStore par minute et intervalle d'autosave : proposition 120 s (voir §5), _à valider_
-
-## 13. Décisions prises et alternatives écartées
-| Décision | Alternatives écartées | Raison |
-|---|---|---|
-| Bootstrap maison `Lifecycle` (Init/Start) | Knit, Flamework, autres frameworks | Pas de dépendance tierce non décidée ; ~70 lignes suffisent ; contrôle total des erreurs |
-| `Net` + catalogue déclaratif, Remotes créées par le serveur | Remotes posées dans Studio ou synchronisées par Rojo ; bibliothèques type Red/ByteNet | Source unique, impossible d'oublier rate limit / validation ; sérialisation optimisée inutile à ce stade |
-| Rate limit par seau à jetons par joueur et par Remote | Cooldown fixe | Autorise les rafales légitimes (placement rapide) tout en bornant le débit moyen |
-| Session locking via `UpdateAsync` maison | ProfileStore / ProfileService | Pas de dépendance tierce ; à réévaluer si la complexité augmente |
-| `Signal` maison sans Instance | `BindableEvent` | Typage des arguments, pas de copie des tables |
-| Achat par `ProximityPrompt.Triggered` serveur, sans Remote | Remote `RequestPurchase(elementId)` | Aucune entrée client à valider ; conforme à la spec (pas d'achat par menu) |
-| Réplication de l'état par attributs du `Player` + un Remote ToClient pour les retours ponctuels | Remote ToClient pour tout ; `ValueObjects` | Attributs lisibles à tout moment (pas de course au démarrage du HUD) ; un seul Remote pour les événements |
-| Schéma plus récent = échec de chargement (Kick) | Lecture seule | Spec §2 ; évite un jeu « non sauvegardé » trompeur |
-| `lastSavedAt` inchangé au chargement ; gain hors ligne persisté avec la sauvegarde suivante | Avancer `lastSavedAt` dans l'écriture de chargement | Un départ pendant le chargement ne fait pas perdre le gain ; aucun double versement possible |
-| Verrou expirant après 30 min (rafraîchi toutes les 120 s) | Expiration courte (~5–10 min) | Demande du Studio Director ; un serveur planté bloque le joueur au plus 30 min — à réévaluer après les tests |
-| Bascule en mémoire en Studio sans accès API | Kick systématique | Permet de tester parcelles/économie sans publier ; jamais active hors Studio |
-| Choix du store « fermé par défaut » : place hors listes blanches = données désactivées (audit S1-02) | Toute place inconnue sur `_DEV` | Un jeu publié sans mise à jour de `Deployment` ne mélange jamais vrais joueurs et tests dans `_DEV` |
-| Studio : verrou non distinctif (`JobId == ""`), limite documentée (S1-05) | Identifiant serveur `studio-<GUID>` | Demande du Studio Director : documenter seulement ; le verrou entre serveurs se valide sur place de test publiée |
-| Tests unitaires dans Studio via `test.project.json` + `RunAll` | Lune, Jest-Lua | Aucun runner installé ; pas de dépendance ; Lune reste la cible pour la CI |
-
-## 14. Décisions en attente
-- **Runner de tests hors Studio** : Lune (recommandé pour les modules purs ; `EconomyMath` et `PlayerData` n'utilisent `script` que pour typer la Config) vs Jest-Lua. À enregistrer dans `docs/Decisions.md`.
-- Vérification de types : installer `luau-lsp` (analyse avec sourcemap Rojo) ou `luau-analyze`, et réparer Selene.
-- Modèle de serveur pour les visites (multiplayer-engineer).
-- Durée d'expiration du verrou de session (30 min actuellement).
-- `Max Players = 6` à régler dans les paramètres du jeu (action manuelle, lien avec H1).
+Points ouverts : gabarit de vallée identique (translation seule ou terrain maillé, §1) ; Lune pour les tests hors Studio ; `luau-lsp` ou `luau-analyze` et réparation de Selene ; durée du verrou ; points « à vérifier » de §7.
