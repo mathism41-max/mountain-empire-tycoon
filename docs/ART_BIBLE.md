@@ -156,17 +156,43 @@ Couleurs en sRGB. Chaque clé est le **suffixe** d'une MeshPart (`MET_<Catégori
 | Rock / RockFar / SnowFar | #7A7D84 / #7F93B0 / #DCE6F3 | Rock / SmoothPlastic | rochers et falaises proches / roche et neige lointaines (perspective bleutée, sans texture) |
 
 Règles : le rouge `Red` est réservé à la signalétique, au secours, aux enseignes et aux remontées (pas de façade entière rouge sauf la cabane des pisteurs) ; le jaune et l'orange sont réservés aux équipements techniques ; une seule couleur vive par objet en plus du bois et de la neige.
+- **Exception (DEC-037, 2026-12-07)** : l'enseigne de la **location** est en **bois** (planche de bois clair cloutée, `WoodLight` + texture `rough_wood`), pas en rouge, à tous les niveaux. Le texte « Location » (jamais « SKI RENTAL », jamais de marque, DEC-036) est posé par le jeu en SurfaceGui sur la face avant de la pièce `_Red` ; il n'est jamais modélisé. La couleur vive de la location reste portée par les skis exposés.
 
 ## 21. Matières et pipeline (leçons du banc, `docs/MCPTestReport.md`)
 - Le 3D Importer ne garde pas les couleurs Blender : **un objet par matière** (une MeshPart par clé), matière et couleur posées dans Studio par `apply_palette_studio.luau`. Pas de texture au stade du kit : les matières Roblox (Wood, Snow, Cobblestone…) donnent le grain. SurfaceAppearance PBR plus tard, seulement pour quelques assets héros.
 - Unités en mètres, import en « Mètre » (« Compteur ») : 1 stud = 0,28 m, échelle vérifiée sur le banc (écart < 0,1 %). Origine au sol, au centre de l'emprise ; **façade côté +Y Blender = −Z Roblox** (LookVector), comme les greybox de `BuildingModels`.
 - Géométrie construite en bmesh par des scripts reproductibles (`tools/blender/build_assets.py`) : rotation passée dans la matrice de chaque primitive, rien sous le sol (coupé automatiquement), UV en projection boîte (1 UV = 2 m), arêtes vives au-delà de 40° (28 à 30° pour la roche).
 - Chaque export est **relu** dans une scène vide (triangles, dimensions, sol, limite de 2 048 studs par axe, budget) ; la fiche `_FICHE.md` est écrite à partir de cette relecture.
+- **Pipeline SurfaceAppearance validé dans Studio** (chalet de location v2, `MET_Sandbox`, captures `docs/reports/chalet-test/`) :
+  1. Textures Poly Haven CC0 en **cartes séparées** (couleur, normales OpenGL, rugosité ; pas d'ORM, pas d'AO, pas de MetalnessMap pour le bois et la pierre), originaux gardés dans `assets/textures/polyhaven/<nom>/`, crédits dans `CREDITS.md`.
+  2. Copies `_met` en **PNG 1 024 px, RVB 8 bits sans alpha** ; les originaux 16 bits restent à côté, ils ne sont pas envoyés.
+  3. Envoi en **`assetType "Image"`** (pas « Decal ») ; les IDs obtenus sont notés dans la fiche de l'asset (`rental_l1_v2_FICHE.md`) et **réutilisés** par les modèles suivants (location V3 : aucun nouvel envoi).
+  4. **UV à l'échelle réelle**, projetées par face dans le sens du fil du bois (la répétition est portée par les UV : Roblox n'a pas de réglage de répétition).
+  5. Les pièces recolorables (`_Primary`, `_Secondary`, `_Accent`) n'ont **pas** de ColorMap ; elles gardent une matière Roblox.
+  6. Vérifié dans Studio (v2, `MET_Sandbox`) : textures visibles en qualité graphique **haute et basse** ; pas encore vérifié en jeu (le jeu pose toujours la v1).
 
 ## 22. Silhouettes des bâtiments alpins
 - Corps simple et trapu, posé sur un **soubassement de pierre** (0,25 à 0,9 m) ; murs en **bois sombre** avec poteaux d'angle et lisses plus sombres ; **toit à deux pans de 32 à 38°**, débord de 0,15 à 0,35 m, **couche de neige de 16 cm** et faîtière de neige arrondie ; cheminée en pierre coiffée de neige.
 - Le toit et le débord **restent dans l'emprise** de `Config/Buildings` (le jeu teste les chevauchements sur l'emprise).
-- **La montée de niveau se lit à la silhouette**, pas seulement à la couleur : niveau 2 = pignon tourné vers l'avant, balcon ouvragé, baies plus grandes, enseigne en drapeau, terrasse, guirlande. Le niveau 2 est 15 à 25 % plus haut que le niveau 1.
+- **La montée de niveau se lit à la silhouette**, pas seulement à la couleur : chaque niveau ajoute du volume, de la pierre, du vitrage et de l'animation devant la façade. Le niveau 2 est 15 à 25 % plus haut que le niveau 1 (location : V3 → v2 = +15,5 %).
+- **Location : signatures des 3 niveaux (planche 31, `assets/references/objets/31_location-3-niveaux.jpg`, DEC-036)**. Les trois niveaux partagent l'emprise de `Config/Buildings.Rental` (20 × 14 studs) : le niveau 1 en occupe une partie, le niveau 3 la remplit.
+  - **Niveau 1, petite cabane** (`MET_Building_Rental_L1_V3`) :
+    - Pignon tourné vers l'avant, toit à deux pans de 35° très enneigé, avec stalactites.
+    - Larges planches horizontales sombres, pignon en planches verticales, poteaux d'angle.
+    - Une fenêtre à 4 carreaux, chaude ; une porte en planches avec pentures ; une lanterne murale.
+    - Paires de skis posées contre le mur (dont une paire ancienne en bois) ; soubassement de pierre discret.
+    - Enseigne en bois clair sous le faîte.
+  - **Niveau 2, chalet moyen bois et pierre** (base : v2 d'après la planche 09) :
+    - Rez-de-chaussée en pierre ; étage et pignon en bois.
+    - Guichet ouvert avec comptoir en bois et enseigne au-dessus ; une deuxième enseigne en bois.
+    - Skis croisés sur le pignon ; fenêtres de pignon chaudes.
+    - Râteliers de skis colorés ; gouttière et descente.
+    - Couronnes ou guirlande ; lanterne.
+  - **Niveau 3, grand chalet de luxe** :
+    - Grand pignon entièrement vitré ; bois et pierre massifs.
+    - Escalier extérieur et balcon ; terrasse avec brasero.
+    - Plusieurs râteliers garnis ; éclairage chaud généreux.
+  - **Constantes des 3 niveaux** : bois sombre texturé (`wood_plank_wall`), pierre `rustic_stone_wall_02`, bois clair `rough_wood` pour la charpente, les poteaux et les enseignes, skis colorés devant la façade, enseigne « Location » en bois (DEC-037).
 - Chaque service a un **signe distinctif** visible de loin : location = skis colorés et pictogramme skis croisés ; café = auvent rouge ou terrasse, pictogramme tasse ; caisse = pictogramme ticket ; secours = façade rouge et pastille à croix blanche sur le toit. **Aucun texte en géométrie** : les mots viendront de SurfaceGui (traduisibles).
 - Fenêtres chaudes (#FFB65C) sur au moins une façade visible : c'est le contraste chaud/froid de §1.
 
