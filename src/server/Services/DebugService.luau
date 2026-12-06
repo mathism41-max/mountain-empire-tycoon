@@ -39,6 +39,9 @@
 --   D:Invoke("TimeScale", n?)                      -> n pas simulés par seconde réelle (0 = pause .. 20 ; sans n : valeur en cours)
 --   D:Invoke("Upgrade", id, cible?)                -> ConstructionService.UpgradeAny (même chemin que BuildUpgrade)
 --   D:Invoke("Reputation", valeur?, cible?)        -> fixe la réputation (0..100) ; sans valeur : lecture
+-- Phase 2 (écran Paramètres) :
+--   D:Invoke("Settings", cible?)                   -> réglages enregistrés (forme lisible), attribut Settings,
+--                                                    taille compacte en octets ; lecture seule
 -- Avant le premier test du propriétaire :
 --   D:Invoke("ResetProfile", cible?)              -> profil NEUF (180 € versés une fois, station vide, objectifs
 --                                                    vides, réputation 40, 0 étoile, 0 cadeau, visiteurs vidés),
@@ -59,6 +62,7 @@ local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Format = require(ReplicatedStorage.Shared.Utilities.Format)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerData = require(ReplicatedStorage.Shared.Types.PlayerData)
+local SettingsRules = require(ReplicatedStorage.Shared.Utilities.SettingsRules)
 
 local ConstructionRules = require(ReplicatedStorage.Shared.Utilities.ConstructionRules)
 local World = require(ReplicatedStorage.Shared.Config.World)
@@ -70,6 +74,7 @@ local EconomyService = require(script.Parent.EconomyService)
 local LiftService = require(script.Parent.LiftService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local SettingsService = require(script.Parent.SettingsService)
 local SlopeService = require(script.Parent.SlopeService)
 local StationService = require(script.Parent.StationService)
 local ValleyService = require(script.Parent.ValleyService)
@@ -144,6 +149,7 @@ COMMANDS.Help = function(): Reply
 			"TimeScale [n]",
 			"Upgrade <id> [cible]",
 			"Reputation [valeur] [cible]",
+			"Settings [cible]",
 			"ResetProfile [cible]",
 		},
 	}
@@ -789,6 +795,28 @@ COMMANDS.ResetProfile = function(target: unknown): Reply
 		models = if station then #station:GetChildren() else nil,
 		stationOpen = StationService.IsOpen(player),
 		visitors = VisitorService.GetDebugState(player),
+	}
+end
+
+-- ===== Réglages du joueur (phase 2) =====
+
+-- Lecture seule : aucun réglage n'est modifiable depuis MET_Debug (passer par la Remote SettingsSave du client).
+COMMANDS.Settings = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local settings = SettingsService.Get(player)
+	if settings == nil then
+		return { ok = false, error = "profil non chargé" }
+	end
+	local encoded = SettingsRules.Encode(settings)
+	return {
+		ok = true,
+		settings = settings,
+		attribute = player:GetAttribute(ATTR.Settings),
+		encoded = encoded,
+		encodedBytes = SettingsRules.EncodedSize(encoded),
 	}
 end
 

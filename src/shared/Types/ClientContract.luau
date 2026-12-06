@@ -20,6 +20,11 @@ local PlayerAttributes = table.freeze({
 	VisitorCount = "VisitorCount", -- number : visiteurs simulés dans la vallée du joueur
 	-- Jalon 5 (ConstructionService) :
 	GiftsPending = "GiftsPending", -- number : décorations offertes en attente (la prochaine décoration est gratuite)
+	-- Phase 2 (SettingsService) : réglages du joueur, forme compacte SettingsRules.ToAttribute (entiers séparés par
+	-- des virgules, ~100 caractères). Posé au chargement AVANT DataState = "Loaded", puis après chaque SettingsSave
+	-- accepté. Lu par SettingsController (SettingsRules.FromAttribute). Répliqué à tous les clients comme tout
+	-- attribut de Player : contenu sans enjeu (préférences d'affichage), jamais lu par le jeu des autres.
+	Settings = "Settings",
 })
 
 -- Attributs du Model de vallée Workspace.MET_Map.Valleys.Valley_<i> (ValleyService ; OriginCFrame, BoundsMin et

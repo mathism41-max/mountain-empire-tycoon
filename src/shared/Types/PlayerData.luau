@@ -1,5 +1,5 @@
 --!strict
--- PlayerData : schéma v3 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5), défauts, codage et migrations. Propriétaire : lead-luau-developer.
+-- PlayerData : schéma v4 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2), défauts, codage et migrations. Propriétaire : lead-luau-developer.
 -- Module PUR (aucun service ni Instance ; Vector2 seulement via StationCodec).
 -- Le solde de départ n'est PAS dans Default : EconomyService le verse une seule fois (startingBalanceGranted),
 -- ce qui couvre aussi les profils migrés depuis v1 (qui ne l'ont jamais reçu).
@@ -7,12 +7,14 @@
 
 local Economy = require(script.Parent.Parent.Config.Economy)
 local Limits = require(script.Parent.Parent.Config.Limits)
+local Settings = require(script.Parent.Settings)
+local SettingsRules = require(script.Parent.Parent.Utilities.SettingsRules)
 local Station = require(script.Parent.Station)
 local StationCodec = require(script.Parent.Parent.Utilities.StationCodec)
 local VisitorRules = require(script.Parent.Parent.Utilities.VisitorRules)
 
 -- Version courante du schéma. Toute modification de forme => +1 et une entrée dans MIGRATIONS (testée).
-local CURRENT_SCHEMA_VERSION = 3
+local CURRENT_SCHEMA_VERSION = 4
 
 export type Stats = {
 	totalEarned: number, -- CENTIMES gagnés auprès des clients et en primes d'objectif (entier)
@@ -39,6 +41,9 @@ export type PlayerData = {
 	reputation: number, -- 0..100, nombre fini (non entier) ; champ de VisitorService
 	stars: number, -- paliers de réputation atteints, entier 0..Limits.SchemaMaxStars ; champ de VisitorService
 	giftsPending: number, -- décorations offertes en attente, entier 0..Limits.SchemaMaxGifts ; champ de ConstructionService
+	-- Phase 2 (schéma v4) : réglages du joueur (écran Paramètres), forme lisible. Champ de SettingsService. Aucun
+	-- effet sur la simulation ni l'économie.
+	settings: Settings.Settings,
 	createdAt: number, -- os.time() serveur
 	lastSavedAt: number, -- os.time() de la dernière sauvegarde réussie
 	lastLogoutAt: number, -- os.time() de la dernière déconnexion propre, 0 si jamais
@@ -56,6 +61,7 @@ export type EncodedPlayerData = {
 	reputation: number,
 	stars: number,
 	giftsPending: number,
+	settings: { number }, -- v4 : forme compacte SettingsRules.Encode (~100 octets en JSON)
 	createdAt: number,
 	lastSavedAt: number,
 	lastLogoutAt: number,
@@ -247,11 +253,23 @@ local function migrateV2ToV3(d: { [string]: any }): { [string]: any }
 	return out
 end
 
+-- ===== Migration v3 -> v4 (phase 2 : écran Paramètres) =====
+-- Ajoute les réglages du joueur à leurs valeurs par défaut (forme compacte). Pas de garde « v4 mal étiqueté »
+-- (contrairement à E2-02 / v2 -> v3) : les réglages n'ont aucune valeur de jeu ; un v4 réétiqueté v3 perd seulement
+-- ses préférences d'affichage, au lieu d'un refus de chargement (Kick).
+local function migrateV3ToV4(d: { [string]: any }): { [string]: any }
+	local out = table.clone(d)
+	out.schemaVersion = 4
+	out.settings = SettingsRules.Encode(SettingsRules.Defaults())
+	return out
+end
+
 -- MIGRATIONS[v] : version v -> v + 1. (Le schéma brouillon de la phase 1 vivait dans un autre store : aucune
 -- migration depuis lui.)
 local MIGRATIONS: { [number]: Migration } = {
 	[1] = migrateV1ToV2,
 	[2] = migrateV2ToV3,
+	[3] = migrateV3ToV4,
 }
 
 -- J1-01 : un nombre fini est BORNÉ (partie entière puis clamp dans [min, max]) au lieu d'être remis à zéro ;
@@ -329,6 +347,7 @@ function PlayerData.Default(now: number): PlayerData
 		reputation = Economy.Reputation.Start,
 		stars = 0,
 		giftsPending = 0,
+		settings = SettingsRules.Defaults(),
 		createdAt = now,
 		lastSavedAt = now,
 		lastLogoutAt = 0,
@@ -435,6 +454,15 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 	end
 	local station, dropped = StationCodec.Decode(raw.station)
 	local createdAt = sanitizeInteger(raw.createdAt, 0, INT_MAX, now, "createdAt", corrections)
+	-- v4 : réglages tolérants (valeur invalide -> bornée ou défaut) ; champ absent = défauts sans correction.
+	local settings, settingsFixed = SettingsRules.Decode(raw.settings)
+	if settingsFixed > 0 then
+		table.insert(corrections, {
+			field = "settings",
+			original = `{settingsFixed} valeur(s) invalide(s)`,
+			corrected = "défauts",
+		})
+	end
 	local function stat(field: string): number
 		return sanitizeInteger(rawStats[field], 0, INT_MAX, 0, `stats.{field}`, corrections)
 	end
@@ -483,6 +511,7 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 			true
 		),
 		giftsPending = sanitizeInteger(raw.giftsPending, 0, Limits.SchemaMaxGifts, 0, "giftsPending", corrections),
+		settings = settings,
 		createdAt = createdAt,
 		-- Sans lastSavedAt fiable : createdAt.
 		lastSavedAt = sanitizeInteger(raw.lastSavedAt, 0, INT_MAX, createdAt, "lastSavedAt", corrections),
@@ -544,6 +573,7 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
 		reputation = data.reputation,
 		stars = data.stars,
 		giftsPending = data.giftsPending,
+		settings = SettingsRules.Encode(data.settings),
 		createdAt = data.createdAt,
 		lastSavedAt = data.lastSavedAt,
 		lastLogoutAt = data.lastLogoutAt,

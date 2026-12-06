@@ -32,6 +32,7 @@ export type RemoteName =
 	| "LiftRemove"
 	| "BuildUpgrade"
 	| "VisitorState"
+	| "SettingsSave"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -51,6 +52,10 @@ local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSec
 --   suivant, prix (Config/Economy Level2Cost) et remboursement sont décidés par le serveur.
 -- - VisitorState : affichage seulement (figurants, bulles, pièces) ; l'argent est crédité côté serveur par
 --   VisitorService -> EconomyService.Credit("Customer") et répliqué par l'attribut Cents.
+-- Phase 2 : SettingsSave (ToServer). Réglages du joueur (écran Paramètres, docs/ui/SETTINGS_SPEC.md §6) : affichage,
+-- son, contrôles, confort SEULEMENT. Validés par SettingsRules.Validate (table complète, aucun champ inconnu,
+-- types, bornes, énumérations) et enregistrés tels quels par SettingsService ; aucun effet sur la simulation,
+-- l'économie ni la construction. Lecture au chargement : attribut Player "Settings" (ClientContract), pas de Remote.
 local REMOTES: Catalog = {
 	-- Serveur -> client : résultat d'une intention (au plus un par intention). Charge : ClientContract.ActionResult.
 	-- Un FireServer client sur cette Remote est ignoré et compté (Net, rejet "direction").
@@ -121,6 +126,15 @@ local REMOTES: Catalog = {
 		direction = "ToClient",
 		description = "Serveur -> client : visiteurs de la vallée regardée (figurants, bulles, pièces)",
 	},
+	-- Client -> serveur : (settings: Types/Settings.Settings) table COMPLÈTE, forme lisible. Au plus une fois toutes
+	-- les 5 s par joueur (seau de 1 jeton, recharge 0,2 / s) ; le client envoie au plus toutes les 6 s (marge de
+	-- gigue réseau). Pas de réponse : l'attribut Player "Settings" est mis à jour après acceptation.
+	SettingsSave = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 0.2 }),
+		description = "Client -> serveur : enregistrer ses réglages (affichage, son, contrôles ; sans effet de jeu)",
+	},
 }
 
 local NAMES = table.freeze({
@@ -133,6 +147,7 @@ local NAMES = table.freeze({
 	LiftRemove = "LiftRemove" :: RemoteName,
 	BuildUpgrade = "BuildUpgrade" :: RemoteName,
 	VisitorState = "VisitorState" :: RemoteName,
+	SettingsSave = "SettingsSave" :: RemoteName,
 })
 
 for name in NAMES do
