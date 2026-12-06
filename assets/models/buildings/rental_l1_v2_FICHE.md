@@ -90,3 +90,16 @@ Cartes couleur teintées (teinte calée sur la palette de l'Art Bible, gain par 
 - `porte` : porte vitrée à deux vantaux, centre x = 0, seuil z = 0.15 m, largeur 1.30 m × hauteur 2.00 m (≈ 7.1 studs)
 - `enseigne` : MeshPart `MET_Building_Rental_L1_V2_Red` seule : panneau 1.62 × 0.50 m, face avant (+Y Blender = Face Front Roblox) à z = 2.70–3.20 m ; cible du SurfaceGui « LOCATION DE SKIS » (texte non modélisé)
 - `toit` : deux pans de 33°, faîtage selon la profondeur (pignon en façade), débords : égouts 0.36 m, pignon avant 0.60 m, arrière 0.28 m
+
+## Import réel (Studio Director, 2026-12-06/07)
+Statut : **importé dans Studio** (MET_Sandbox, version de place 100), textures visibles en qualité haute et basse ; pas vérifié en jeu (pas posé par le joueur, la construction utilise encore la v1). Rangé à `ReplicatedStorage.MET_Assets.Buildings.MET_Building_Rental_L1_V2` ; copie de comparaison dans `Workspace.MET_TestCompare` (x -1224, à côté de la v1). Size mesurée 19,79 × 16,94 × 13,83 studs, 15 MeshParts, facteur 3,5726. DEC-036 : ce modèle devient la base du **niveau 2**.
+
+| Asset | ID Roblox |
+|---|---|
+| Modèle FBX | 137662813941995 |
+| wood_plank_wall couleur / normale / rugosité | 117065670730789 / 112264497717864 / 74853260293236 |
+| rough_wood couleur / normale / rugosité | 74725062607424 / 137362725913208 / 76947827820908 |
+| rustic_stone_wall_02 couleur / normale / rugosité | 130650596302026 / 133584089845373 / 82038028687924 |
+| (Decal envoyé par erreur de type, inutilisé) | 111383877592394 |
+
+Envoi : `assetType: "Image"` (donne directement un ID d'image utilisable par SurfaceAppearance). Les textures mettent environ une minute à s'afficher après l'envoi.
