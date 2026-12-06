@@ -1,0 +1,77 @@
+# Catalogue du kit visuel (généré par `tools/blender/build_assets.py`)
+
+Statut de tous les objets : **généré + exporté + FBX relu dans Blender** ; aucun n'est encore importé dans Studio (D7 : import manuel).
+Taille attendue dans Studio = X × Y (hauteur) × Z, en studs (1 stud = 0,28 m). Fiche détaillée : colonne « Fiche ». Après import : `tools/blender/apply_palette_studio.luau` (matières, couleurs, collisions).
+
+## P1 — objets du prototype (21 objets)
+
+| Objet | Modèle | Triangles / budget | MeshParts | Size Studio (studs) | Fiche | Contrôle |
+|---|---|---|---|---|---|---|
+| Café, niveau 1 | `MET_Building_Cafe_L1` | 1314 / 10000 | 14 | 21,21 × 16,51 × 14,32 | [cafe_l1_FICHE.md](buildings/cafe_l1_FICHE.md) | OK |
+| Café, niveau 2 | `MET_Building_Cafe_L2` | 2180 / 10000 | 12 | 23,93 × 15,85 × 15,94 | [cafe_l2_FICHE.md](buildings/cafe_l2_FICHE.md) | OK |
+| Location de skis, niveau 1 | `MET_Building_Rental_L1` | 1166 / 10000 | 14 | 19,29 × 17,07 × 13,8 | [rental_l1_FICHE.md](buildings/rental_l1_FICHE.md) | OK |
+| Location de skis, niveau 2 | `MET_Building_Rental_L2` | 2136 / 10000 | 16 | 19,86 × 20,27 × 13,75 | [rental_l2_FICHE.md](buildings/rental_l2_FICHE.md) | OK |
+| Caisse à forfaits | `MET_Building_TicketBooth_A` | 654 / 4000 | 13 | 10,71 × 12,44 × 9,8 | [ticket_booth_FICHE.md](buildings/ticket_booth_FICHE.md) | OK |
+| Banc alpin | `MET_Decor_Bench_A` | 472 / 1200 | 3 | 5,57 × 2,95 × 2,02 | [bench_FICHE.md](decor/bench_FICHE.md) | OK |
+| Lampadaire alpin | `MET_Decor_Lamp_A` | 280 / 1200 | 3 | 1,57 × 12,21 × 1,57 | [lamp_FICHE.md](decor/lamp_FICHE.md) | OK |
+| Téléski, pylône | `MET_Lift_Pylon_A` | 632 / 1500 | 7 | 11,79 × 21,73 × 3,21 | [lift_pylon_FICHE.md](lift/lift_pylon_FICHE.md) | OK |
+| Téléski, gare aval (motrice) | `MET_Lift_StationBottom_A` | 1020 / 10000 | 14 | 21,54 × 23,54 × 17,5 | [lift_station_bottom_FICHE.md](lift/lift_station_bottom_FICHE.md) | OK |
+| Téléski, gare amont (retour et tension) | `MET_Lift_StationTop_A` | 832 / 10000 | 12 | 21,79 × 22,21 × 19,21 | [lift_station_top_FICHE.md](lift/lift_station_top_FICHE.md) | OK |
+| Téléski, perche (archet) déployée | `MET_Lift_TBar_Extended` | 200 / 800 | 4 | 3,57 × 17,12 × 1,14 | [lift_tbar_extended_FICHE.md](lift/lift_tbar_extended_FICHE.md) | OK |
+| Téléski, perche (archet) repliée | `MET_Lift_TBar_Retracted` | 200 / 600 | 4 | 3,57 × 8,38 × 1,14 | [lift_tbar_retracted_FICHE.md](lift/lift_tbar_retracted_FICHE.md) | OK |
+| Jalon de piste | `MET_Sign_Marker_A` | 194 / 300 | 3 | 0,9 × 5,96 × 0,43 | [piste_marker_FICHE.md](signage/piste_marker_FICHE.md) | OK |
+| Fanion de piste | `MET_Sign_Pennant_A` | 112 / 300 | 2 | 1,89 × 5,59 × 0,27 | [piste_pennant_FICHE.md](signage/piste_pennant_FICHE.md) | OK |
+| Panneau de piste noire (losange) | `MET_Sign_Piste_Black` | 124 / 600 | 4 | 2,07 × 6,87 × 0,41 | [sign_piste_black_FICHE.md](signage/sign_piste_black_FICHE.md) | OK |
+| Panneau de piste bleue (carré) | `MET_Sign_Piste_Blue` | 124 / 600 | 4 | 2,07 × 6,87 × 0,41 | [sign_piste_blue_FICHE.md](signage/sign_piste_blue_FICHE.md) | OK |
+| Panneau de piste verte (cercle) | `MET_Sign_Piste_Green` | 220 / 600 | 4 | 2,07 × 6,87 × 0,41 | [sign_piste_green_FICHE.md](signage/sign_piste_green_FICHE.md) | OK |
+| Panneau de piste rouge (triangle) | `MET_Sign_Piste_Red` | 116 / 600 | 4 | 2,07 × 6,87 × 0,41 | [sign_piste_red_FICHE.md](signage/sign_piste_red_FICHE.md) | OK |
+| Sapin, grand (8 m) | `MET_Tree_Fir_L` | 468 / 1500 | 3 | 14,41 × 28,82 × 14,62 | [fir_l_FICHE.md](vegetation/fir_l_FICHE.md) | OK |
+| Sapin, moyen (5 m, référence du jeu) | `MET_Tree_Fir_M` | 336 / 1200 | 3 | 10,64 × 18,11 × 10,08 | [fir_m_FICHE.md](vegetation/fir_m_FICHE.md) | OK |
+| Sapin, petit (3 m) | `MET_Tree_Fir_S` | 270 / 1000 | 3 | 5,77 × 10,96 × 6,01 | [fir_s_FICHE.md](vegetation/fir_s_FICHE.md) | OK |
+
+## P2 — ambiance de station (29 objets)
+
+| Objet | Modèle | Triangles / budget | MeshParts | Size Studio (studs) | Fiche | Contrôle |
+|---|---|---|---|---|---|---|
+| Cabane des pisteurs-secouristes | `MET_Building_PatrolHut_A` | 728 / 6000 | 10 | 14,14 × 19,94 × 12,9 | [patrol_hut_FICHE.md](buildings/patrol_hut_FICHE.md) | OK |
+| Borne lumineuse de cheminement | `MET_Decor_BollardLight_A` | 192 / 400 | 3 | 0,93 × 3,07 × 0,93 | [bollard_light_FICHE.md](decor/bollard_light_FICHE.md) | OK |
+| Transat de terrasse | `MET_Decor_Deckchair_A` | 124 / 600 | 3 | 2,29 × 2,64 × 4,26 | [deckchair_FICHE.md](decor/deckchair_FICHE.md) | OK |
+| Mât et drapeau de la station | `MET_Decor_FlagPole_A` | 236 / 800 | 5 | 6,39 × 22,57 × 1,79 | [flag_pole_FICHE.md](decor/flag_pole_FICHE.md) | OK |
+| Parasol de terrasse | `MET_Decor_Parasol_A` | 156 / 600 | 5 | 9,71 × 9,36 × 9,71 | [parasol_FICHE.md](decor/parasol_FICHE.md) | OK |
+| Filet de sécurité rouge, module 5 m | `MET_Decor_SafetyNet_A` | 474 / 1200 | 3 | 18,21 × 7,68 × 0,43 | [safety_net_FICHE.md](decor/safety_net_FICHE.md) | OK |
+| Râtelier à skis garni | `MET_Decor_SkiRack_A` | 536 / 1500 | 9 | 8,93 × 5,94 × 2,07 | [ski_rack_FICHE.md](decor/ski_rack_FICHE.md) | OK |
+| Luge pelle en plastique rouge | `MET_Decor_SledPlastic_A` | 188 / 400 | 2 | 1,54 × 0,45 × 2,62 | [sled_plastic_FICHE.md](decor/sled_plastic_FICHE.md) | OK |
+| Luge en bois | `MET_Decor_SledWood_A` | 388 / 600 | 3 | 1,64 × 0,94 × 4,97 | [sled_wood_FICHE.md](decor/sled_wood_FICHE.md) | OK |
+| Filet à neige orange, module 4 m | `MET_Decor_SnowFenceMesh_A` | 264 / 600 | 3 | 14,29 × 4,82 × 1,79 | [snow_fence_mesh_FICHE.md](decor/snow_fence_mesh_FICHE.md) | OK |
+| Ganivelle (clôture à neige en bois), module 4 m | `MET_Decor_SnowFenceWood_A` | 524 / 1200 | 4 | 14,29 × 5,18 × 2,5 | [snow_fence_wood_FICHE.md](decor/snow_fence_wood_FICHE.md) | OK |
+| Bonhomme de neige | `MET_Decor_Snowman_A` | 884 / 1500 | 5 | 5,24 × 6,64 × 3,0 | [snowman_FICHE.md](decor/snowman_FICHE.md) | OK |
+| Poubelle habillée de bois | `MET_Decor_TrashBin_A` | 388 / 600 | 4 | 2,07 × 3,72 × 2,07 | [trash_bin_FICHE.md](decor/trash_bin_FICHE.md) | OK |
+| Tas de bois sous abri | `MET_Decor_Woodpile_A` | 1236 / 1500 | 5 | 7,86 × 5,25 × 3,18 | [woodpile_FICHE.md](decor/woodpile_FICHE.md) | OK |
+| Canon à neige (ventilateur sur châssis) | `MET_Equip_SnowCannon_A` | 536 / 2500 | 6 | 5,14 × 9,3 × 7,53 | [snow_cannon_FICHE.md](equipment/snow_cannon_FICHE.md) | OK |
+| Rocher moyen | `MET_Nature_Rock_A` | 239 / 600 | 2 | 5,32 × 3,15 × 4,48 | [rock_a_FICHE.md](nature/rock_a_FICHE.md) | OK |
+| Petit rocher | `MET_Nature_Rock_B` | 170 / 600 | 2 | 2,16 × 1,23 × 1,98 | [rock_b_FICHE.md](nature/rock_b_FICHE.md) | OK |
+| Gros bloc | `MET_Nature_Rock_C` | 278 / 600 | 2 | 10,32 × 7,43 × 8,47 | [rock_c_FICHE.md](nature/rock_c_FICHE.md) | OK |
+| Dalle rocheuse plate | `MET_Nature_Rock_D` | 183 / 600 | 2 | 8,14 × 2,04 × 5,36 | [rock_d_FICHE.md](nature/rock_d_FICHE.md) | OK |
+| Aiguille rocheuse | `MET_Nature_Rock_E` | 267 / 600 | 2 | 3,52 × 8,93 × 3,21 | [rock_e_FICHE.md](nature/rock_e_FICHE.md) | OK |
+| Souche coupée enneigée | `MET_Nature_Stump_A` | 178 / 500 | 3 | 3,72 × 2,07 × 3,56 | [stump_a_FICHE.md](nature/stump_a_FICHE.md) | OK |
+| Chandelle brisée et bûche | `MET_Nature_Stump_B` | 168 / 600 | 4 | 3,92 × 3,93 × 7,96 | [stump_b_FICHE.md](nature/stump_b_FICHE.md) | OK |
+| Portique d'arrivée | `MET_Sign_FinishArch_A` | 648 / 2500 | 5 | 22,5 × 14,89 × 2,86 | [finish_arch_FICHE.md](signage/finish_arch_FICHE.md) | OK |
+| Poteau directionnel (3 flèches à pastille de couleur) | `MET_Sign_Directions_A` | 372 / 800 | 7 | 5,95 × 9,36 × 4,52 | [signpost_FICHE.md](signage/signpost_FICHE.md) | OK |
+| Porte de slalom (piquets et banderole) | `MET_Sign_SlalomGate_A` | 136 / 500 | 2 | 5,15 × 6,43 × 0,15 | [slalom_gate_FICHE.md](signage/slalom_gate_FICHE.md) | OK |
+| Piquets de balisage (zone fermée), lot de 3 avec cordelette | `MET_Sign_Stakes_A` | 390 / 500 | 3 | 8,82 × 4,43 × 0,25 | [stake_set_FICHE.md](signage/stake_set_FICHE.md) | OK |
+| Sapin lourdement enneigé (4,5 m) | `MET_Tree_FirSnow_A` | 356 / 1200 | 4 | 8,97 × 16,32 × 9,39 | [fir_snow_a_FICHE.md](vegetation/fir_snow_a_FICHE.md) | OK |
+| Jeune sapin à demi enfoui (1,6 m) | `MET_Tree_FirSnow_B` | 244 / 800 | 3 | 5,47 × 5,96 × 5,5 | [fir_snow_b_FICHE.md](vegetation/fir_snow_b_FICHE.md) | OK |
+| Sapin de limite des arbres, couché par le vent (6 m) | `MET_Tree_FirTreeline_A` | 402 / 1000 | 3 | 6,71 × 21,68 × 7,14 | [fir_treeline_FICHE.md](vegetation/fir_treeline_FICHE.md) | OK |
+
+## P3 — sommets, horizon, falaises (phase 3) (7 objets)
+
+| Objet | Modèle | Triangles / budget | MeshParts | Size Studio (studs) | Fiche | Contrôle |
+|---|---|---|---|---|---|---|
+| Falaise modulaire A | `MET_Nature_Cliff_A` | 920 / 2000 | 2 | 42,86 × 43,63 × 28,4 | [cliff_a_FICHE.md](cliffs/cliff_a_FICHE.md) | OK |
+| Falaise modulaire B | `MET_Nature_Cliff_B` | 920 / 2000 | 2 | 42,86 × 44,28 × 27,2 | [cliff_b_FICHE.md](cliffs/cliff_b_FICHE.md) | OK |
+| Rideau de montagnes d'horizon, module A | `MET_Horizon_Curtain_A` | 1280 / 2000 | 2 | 2000,0 × 862,1 × 500,0 | [mountain_curtain_a_FICHE.md](horizon/mountain_curtain_a_FICHE.md) | OK |
+| Rideau de montagnes d'horizon, module B | `MET_Horizon_Curtain_B` | 1280 / 2000 | 2 | 2000,0 × 793,96 × 500,0 | [mountain_curtain_b_FICHE.md](horizon/mountain_curtain_b_FICHE.md) | OK |
+| Sommet lointain A : corne pyramidale | `MET_Horizon_Peak_A` | 1857 / 4000 | 2 | 1785,71 × 1264,29 × 1785,71 | [peak_a_FICHE.md](horizon/peak_a_FICHE.md) | OK |
+| Sommet lointain B : dôme glaciaire | `MET_Horizon_Peak_B` | 2574 / 4000 | 2 | 1928,57 × 956,58 × 1928,57 | [peak_b_FICHE.md](horizon/peak_b_FICHE.md) | OK |
+| Sommet lointain C : crête dentelée | `MET_Horizon_Peak_C` | 1182 / 4000 | 2 | 1928,57 × 1122,15 × 916,07 | [peak_c_FICHE.md](horizon/peak_c_FICHE.md) | OK |
+

@@ -1,6 +1,6 @@
 # Art Bible — Mountain Empire Tycoon
 
-Propriétaire : art-director · Dernière mise à jour : 2026-12-06 · Statut : **v0.1 — exigences tirées de la première série de planches du propriétaire**
+Propriétaire : art-blender-artist (D5) · Relecteur : Studio Director · Dernière mise à jour : 2026-12-06 · Statut : **v0.2 — charte du kit visuel de la phase 3** (v0.1 : exigences tirées des planches du propriétaire). Les sections 20 à 26 (palette du kit, matières, silhouettes, niveau de détail, lisibilité, kit produit, idées en plus) complètent les sections 1 à 19 sans les remplacer ; la **direction artistique globale reste à valider par le propriétaire**.
 
 > Les planches de `assets/references/moodboard-2026-12-06/` sont une **référence de direction artistique**, pas une spécification technique. On n'en reproduit aucune image : on en tire des règles, puis on crée des assets 3D originaux (Blender + Roblox Studio) optimisés pour Roblox. Aucune planche n'est intégrée dans le jeu.
 
@@ -137,3 +137,80 @@ Les planches ajoutent : « Modèles optimisés Roblox, textures haute qualité, 
 1. **Hiver permanent** : aucune saison. Les variations « Saisons & Ambiances » des planches deviennent des variations de météo et d'heure dans l'hiver.
 2. **Logo** : la version **blanche** (planches 01 à 03) sert de base au logo officiel.
 3. **Monnaie** : l'**euro (€)** est la monnaie affichée (icône et HUD), monnaie de jeu sans valeur réelle.
+## 20. Palette du kit (source unique : `tools/blender/met_kit.py`, `PALETTE`)
+Couleurs en sRGB. Chaque clé est le **suffixe** d'une MeshPart (`MET_<Catégorie>_<Nom>_<Variante>_<Clé>`) ; `tools/blender/apply_palette_studio.luau` (généré depuis la même table) pose matière et couleur dans Studio.
+
+| Clé | Couleur | Matière Roblox | Usage |
+|---|---|---|---|
+| Snow / SnowShade | #F4F7FB / #C9D6EA | Snow | toits, chapeaux de neige / congères, neige à l'ombre |
+| WoodDark / WoodLight / Timber / Bark | #6B4528 / #8A5A34 / #4A3020 / #4A3222 | WoodPlanks / Wood | bardage / balcons, cadres, mobilier / poutres, portes / troncs |
+| Stone / Concrete / Roof | #8C8C88 / #9A9A96 / #3B3F46 | Cobblestone / Concrete / Slate | soubassements, cheminées / socles / rives de toit |
+| Glass / GlassDark / Light | #FFB65C / #2B3A4F / #FFB65C | SmoothPlastic / Glass / Neon | fenêtres éclairées / vitrages éteints / ampoules |
+| Steel / Iron / Rubber | #8E959C / #2A2D33 / #1C1C1E | Metal / Metal / Rubber | pylônes (gris acier) / fer forgé / galets, pneus |
+| Red / Yellow / Orange / White | #C8282E / #F2C230 / #E8772E / #F2F2EE | SmoothPlastic | signalétique, secours / canon à neige / filets à neige / pictogrammes |
+| PisteGreen / PisteBlue / PisteRed / PisteBlack | #2FA84F / #2F6FD6 / #D63A3A / #1A1A1A | SmoothPlastic | panneaux de piste (§23) |
+| Accent | #2F6FD6 (par défaut) | SmoothPlastic | **couleur posée par le code** : jalons, fanions, portes de slalom prennent la couleur de la piste |
+| Fabric / FabricCream | #C8282E / #EDE3CF | Fabric | parasols, drapeaux, transats, auvents |
+| Fir | #1F3B2D | Grass | aiguilles de sapin |
+| Rock / RockFar / SnowFar | #7A7D84 / #7F93B0 / #DCE6F3 | Rock / SmoothPlastic | rochers et falaises proches / roche et neige lointaines (perspective bleutée, sans texture) |
+
+Règles : le rouge `Red` est réservé à la signalétique, au secours, aux enseignes et aux remontées (pas de façade entière rouge sauf la cabane des pisteurs) ; le jaune et l'orange sont réservés aux équipements techniques ; une seule couleur vive par objet en plus du bois et de la neige.
+
+## 21. Matières et pipeline (leçons du banc, `docs/MCPTestReport.md`)
+- Le 3D Importer ne garde pas les couleurs Blender : **un objet par matière** (une MeshPart par clé), matière et couleur posées dans Studio par `apply_palette_studio.luau`. Pas de texture au stade du kit : les matières Roblox (Wood, Snow, Cobblestone…) donnent le grain. SurfaceAppearance PBR plus tard, seulement pour quelques assets héros.
+- Unités en mètres, import en « Mètre » (« Compteur ») : 1 stud = 0,28 m, échelle vérifiée sur le banc (écart < 0,1 %). Origine au sol, au centre de l'emprise ; **façade côté +Y Blender = −Z Roblox** (LookVector), comme les greybox de `BuildingModels`.
+- Géométrie construite en bmesh par des scripts reproductibles (`tools/blender/build_assets.py`) : rotation passée dans la matrice de chaque primitive, rien sous le sol (coupé automatiquement), UV en projection boîte (1 UV = 2 m), arêtes vives au-delà de 40° (28 à 30° pour la roche).
+- Chaque export est **relu** dans une scène vide (triangles, dimensions, sol, limite de 2 048 studs par axe, budget) ; la fiche `_FICHE.md` est écrite à partir de cette relecture.
+
+## 22. Silhouettes des bâtiments alpins
+- Corps simple et trapu, posé sur un **soubassement de pierre** (0,25 à 0,9 m) ; murs en **bois sombre** avec poteaux d'angle et lisses plus sombres ; **toit à deux pans de 32 à 38°**, débord de 0,15 à 0,35 m, **couche de neige de 16 cm** et faîtière de neige arrondie ; cheminée en pierre coiffée de neige.
+- Le toit et le débord **restent dans l'emprise** de `Config/Buildings` (le jeu teste les chevauchements sur l'emprise).
+- **La montée de niveau se lit à la silhouette**, pas seulement à la couleur : niveau 2 = pignon tourné vers l'avant, balcon ouvragé, baies plus grandes, enseigne en drapeau, terrasse, guirlande. Le niveau 2 est 15 à 25 % plus haut que le niveau 1.
+- Chaque service a un **signe distinctif** visible de loin : location = skis colorés et pictogramme skis croisés ; café = auvent rouge ou terrasse, pictogramme tasse ; caisse = pictogramme ticket ; secours = façade rouge et pastille à croix blanche sur le toit. **Aucun texte en géométrie** : les mots viendront de SurfaceGui (traduisibles).
+- Fenêtres chaudes (#FFB65C) sur au moins une façade visible : c'est le contraste chaud/froid de §1.
+
+## 23. Niveau de détail et budgets
+| Famille | Budget triangles | Plus petit détail | Segments des cylindres |
+|---|---|---|---|
+| Bâtiment | ≤ 10 000 (kit : 650 à 2 200) | 4 cm (encadrements), 2 cm pour les pictogrammes | 8 à 12 ; poulies 24 |
+| Pylône | ≤ 1 500 (kit : 632) | 3 cm (échelle) | 10 à 12 |
+| Accessoire, décor | ≤ 2 000, viser < 600 | 1,5 à 2 cm | 6 à 12 |
+| Sapin | ≤ 1 500 (kit : 270 à 470) | couronnes dentelées 12 segments | — |
+| Horizon, falaise | ≤ 4 000 par module (kit : 900 à 2 600) | — (vu à plus de 1 500 studs) | — |
+- Mobile d'abord : moins de MeshParts vaut mieux que moins de triangles (un bâtiment = 12 à 16 MeshParts, un accessoire = 2 à 5). Limite de 2 000 instances par station (TechnicalArchitecture §6) : 40 sapins × 3 pièces = 120.
+- Pas de « low poly plat » : les rochers sont subdivisés et bosselés, les sapins ont un bord dentelé, la neige est arrondie (biseaux, faîtières).
+
+## 24. Lisibilité vue de loin (caméra de construction à 55°)
+- **Valeur avant teinte** : chaque objet posé sur la neige contient une masse sombre (bois, fer, aiguilles) ; aucun objet entièrement blanc (le portique d'arrivée a un damier noir, le bonhomme de neige un chapeau et une écharpe).
+- **Le toit est la façade vue d'en haut** : la neige couvre les toits, donc le repère d'un bâtiment doit aussi se lire depuis le dessus (cheminée, pastille du secours, auvent rouge, terrasse en bois).
+- **Pistes : couleur + symbole** (accessibilité daltonisme) : verte = cercle, bleue = carré, rouge = triangle, noire = losange. Même code à reprendre dans l'interface et la carte (skill UI/UX, phase 2). Jalons et fanions en couleur de piste, posés par le code (`Accent`).
+- Silhouettes distinctes par famille : bâtiments trapus à toit blanc, remontées en acier gris fin avec une touche rouge (carter), sapins sombres pointus, équipements jaune/orange.
+- Horizon : couleurs désaturées et bleutées (`RockFar`, `SnowFar`), aucune texture, laissées à la brume de l'`Atmosphere`.
+
+## 25. Kit produit (2026-12-06, phase 2 en préparation de la phase 3)
+57 objets **générés, exportés et relus**, aucun importé dans Studio. Index complet : `assets/models/CATALOGUE.md` ; planches : `assets/references/kit-2026-12-06/kit_P1.png`, `kit_P2.png`, `kit_P3.png`.
+- **P1 (21 objets du prototype)** : location niv. 1 et 2, café niv. 1 et 2, caisse à forfaits, gare aval et gare amont du téléski, pylône, perche déployée et repliée, sapins 3 / 5 / 8 m, banc, lampadaire, panneaux de piste vert / bleu / rouge / noir, jalon, fanion.
+- **P2 (29 objets d'ambiance)** : 5 rochers, 2 souches, 3 sapins enneigés (dont limite des arbres), ganivelle, filet à neige, filet de sécurité, porte de slalom, piquets de balisage, poteau directionnel, poubelle, râtelier, transat, parasol, borne lumineuse, bonhomme de neige, tas de bois, 2 luges, mât et drapeau, portique d'arrivée, cabane des pisteurs, canon à neige.
+- **P3 (7 modules)** : 3 sommets lointains (corne, dôme glaciaire, crête dentelée), 2 modules de rideau d'horizon raccordables, 2 modules de falaise raccordables.
+- Point d'attention d'échelle : les modèles sont à l'échelle de l'avatar (1 stud = 0,28 m), alors que le jeu compte ses distances avec `Config/World.StudsPerMeter = 1` (1 « mètre de jeu » = 1 stud). Une piste de « 316 m » mesure donc ≈ 88 m à l'échelle des bâtiments, et les pylônes « tous les 40 m » sont espacés de ≈ 11 m visuels. Cohérent à l'œil autour de l'avatar ; à trancher en phase 3 (garder, ou agrandir la greybox).
+
+## 26. Idées en plus (15 visuels non demandés, à choisir par le propriétaire)
+Classées par intérêt pour le pilier construction + gestion (D4). Coût : S (moins d'une demi-journée de script), M (une journée), L (plusieurs).
+
+| # | Visuel | Pourquoi | Coût |
+|---|---|---|---|
+| 1 | **Kit de file d'attente** : barrières à sangle, tapis, portillon de contrôle des forfaits | Rend la file du téléski (le « problème lisible » du GDD) encore plus visible | S |
+| 2 | **Télésiège 4 places** : siège, pince, gare débrayable, pylône | Prochaine remontée après le téléski ; silhouette distincte de loin | L |
+| 3 | **Dameuse rouge** (lame avant, fraise arrière) | Prévue en phase 2 (DEC-013), objet héros de la station | M |
+| 4 | **Arche d'accueil de la station** avec le logo blanc (DEC-006) | Entrée de la vallée, photo souvenir, repère visuel | S |
+| 5 | **Chapelle d'alpage** (petit oratoire à clocher) | Repère visuel de secteur (skill alpine-environment-design) | M |
+| 6 | **Refuge d'altitude** et **cabane dans les arbres** | Base visuelle des chalets personnels (D9), à valider avec Game & Economy | M |
+| 7 | **Snowpark** : kicker, box, rail, table | Ouvre la spécialisation « Sportive » ; modules à arêtes nettes | M |
+| 8 | **Matelas de protection de pylône** rouges | Détail de sécurité crédible, très lisible | S |
+| 9 | **Panneau de risque d'avalanche** avec drapeau (échelle 1 à 5) | Ambiance de haute montagne, lien avec la météo future | S |
+| 10 | **Station météo et webcam** (mât, anémomètre, panneau solaire) | Habille le sommet, annonce la météo du jeu | S |
+| 11 | **Motoneige des pisteurs** avec traîneau | Vie de la station sans PNJ supplémentaire | M |
+| 12 | **Lac gelé** : patinoire, bancs, braseros | Activité de soutien, contraste chaud/froid | M |
+| 13 | **Tour d'observation et cairns** | Découvertes cachées (§14), repères discrets | S |
+| 14 | **Décor de fête d'hiver** : sapin géant décoré, guirlandes, arche lumineuse | Événements (§13) et ski nocturne | M |
+| 15 | **Parking enneigé et navette** (abri-bus, chasse-neige) | Arrivée crédible des visiteurs (ils arrivent à pied aujourd'hui) | M |

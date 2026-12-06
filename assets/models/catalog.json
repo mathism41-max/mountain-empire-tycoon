@@ -1,0 +1,1370 @@
+{
+ "cafe_l1": {
+  "name": "MET_Building_Cafe_L1",
+  "title": "Café, niveau 1",
+  "lot": "P1",
+  "family": "buildings",
+  "triangles": 1314,
+  "budget": 10000,
+  "parts": 14,
+  "dims_m": [
+   5.94,
+   4.01,
+   4.624
+  ],
+  "dims_studs": [
+   21.21,
+   14.32,
+   16.51
+  ],
+  "fbx": "assets/models/buildings/cafe_l1.fbx",
+  "blend": "assets/blender/buildings/cafe_l1.blend",
+  "fiche": "assets/models/buildings/cafe_l1_FICHE.md",
+  "preview": "assets/models/buildings/cafe_l1_preview.png",
+  "check": "OK"
+ },
+ "cafe_l2": {
+  "name": "MET_Building_Cafe_L2",
+  "title": "Café, niveau 2",
+  "lot": "P1",
+  "family": "buildings",
+  "triangles": 2180,
+  "budget": 10000,
+  "parts": 12,
+  "dims_m": [
+   6.7,
+   4.464,
+   4.438
+  ],
+  "dims_studs": [
+   23.93,
+   15.94,
+   15.85
+  ],
+  "fbx": "assets/models/buildings/cafe_l2.fbx",
+  "blend": "assets/blender/buildings/cafe_l2.blend",
+  "fiche": "assets/models/buildings/cafe_l2_FICHE.md",
+  "preview": "assets/models/buildings/cafe_l2_preview.png",
+  "check": "OK"
+ },
+ "rental_l1": {
+  "name": "MET_Building_Rental_L1",
+  "title": "Location de skis, niveau 1",
+  "lot": "P1",
+  "family": "buildings",
+  "triangles": 1166,
+  "budget": 10000,
+  "parts": 14,
+  "dims_m": [
+   5.4,
+   3.864,
+   4.781
+  ],
+  "dims_studs": [
+   19.29,
+   13.8,
+   17.07
+  ],
+  "fbx": "assets/models/buildings/rental_l1.fbx",
+  "blend": "assets/blender/buildings/rental_l1.blend",
+  "fiche": "assets/models/buildings/rental_l1_FICHE.md",
+  "preview": "assets/models/buildings/rental_l1_preview.png",
+  "check": "OK"
+ },
+ "rental_l2": {
+  "name": "MET_Building_Rental_L2",
+  "title": "Location de skis, niveau 2",
+  "lot": "P1",
+  "family": "buildings",
+  "triangles": 2136,
+  "budget": 10000,
+  "parts": 16,
+  "dims_m": [
+   5.56,
+   3.85,
+   5.675
+  ],
+  "dims_studs": [
+   19.86,
+   13.75,
+   20.27
+  ],
+  "fbx": "assets/models/buildings/rental_l2.fbx",
+  "blend": "assets/blender/buildings/rental_l2.blend",
+  "fiche": "assets/models/buildings/rental_l2_FICHE.md",
+  "preview": "assets/models/buildings/rental_l2_preview.png",
+  "check": "OK"
+ },
+ "ticket_booth": {
+  "name": "MET_Building_TicketBooth_A",
+  "title": "Caisse à forfaits",
+  "lot": "P1",
+  "family": "buildings",
+  "triangles": 654,
+  "budget": 4000,
+  "parts": 13,
+  "dims_m": [
+   3.0,
+   2.743,
+   3.484
+  ],
+  "dims_studs": [
+   10.71,
+   9.8,
+   12.44
+  ],
+  "fbx": "assets/models/buildings/ticket_booth.fbx",
+  "blend": "assets/blender/buildings/ticket_booth.blend",
+  "fiche": "assets/models/buildings/ticket_booth_FICHE.md",
+  "preview": "assets/models/buildings/ticket_booth_preview.png",
+  "check": "OK"
+ },
+ "bench": {
+  "name": "MET_Decor_Bench_A",
+  "title": "Banc alpin",
+  "lot": "P1",
+  "family": "decor",
+  "triangles": 472,
+  "budget": 1200,
+  "parts": 3,
+  "dims_m": [
+   1.56,
+   0.565,
+   0.825
+  ],
+  "dims_studs": [
+   5.57,
+   2.02,
+   2.95
+  ],
+  "fbx": "assets/models/decor/bench.fbx",
+  "blend": "assets/blender/decor/bench.blend",
+  "fiche": "assets/models/decor/bench_FICHE.md",
+  "preview": "assets/models/decor/bench_preview.png",
+  "check": "OK"
+ },
+ "lamp": {
+  "name": "MET_Decor_Lamp_A",
+  "title": "Lampadaire alpin",
+  "lot": "P1",
+  "family": "decor",
+  "triangles": 280,
+  "budget": 1200,
+  "parts": 3,
+  "dims_m": [
+   0.44,
+   0.44,
+   3.42
+  ],
+  "dims_studs": [
+   1.57,
+   1.57,
+   12.21
+  ],
+  "fbx": "assets/models/decor/lamp.fbx",
+  "blend": "assets/blender/decor/lamp.blend",
+  "fiche": "assets/models/decor/lamp_FICHE.md",
+  "preview": "assets/models/decor/lamp_preview.png",
+  "check": "OK"
+ },
+ "lift_pylon": {
+  "name": "MET_Lift_Pylon_A",
+  "title": "Téléski, pylône",
+  "lot": "P1",
+  "family": "lift",
+  "triangles": 632,
+  "budget": 1500,
+  "parts": 7,
+  "dims_m": [
+   3.3,
+   0.9,
+   6.085
+  ],
+  "dims_studs": [
+   11.79,
+   3.21,
+   21.73
+  ],
+  "fbx": "assets/models/lift/lift_pylon.fbx",
+  "blend": "assets/blender/lift/lift_pylon.blend",
+  "fiche": "assets/models/lift/lift_pylon_FICHE.md",
+  "preview": "assets/models/lift/lift_pylon_preview.png",
+  "check": "OK"
+ },
+ "lift_station_bottom": {
+  "name": "MET_Lift_StationBottom_A",
+  "title": "Téléski, gare aval (motrice)",
+  "lot": "P1",
+  "family": "lift",
+  "triangles": 1020,
+  "budget": 10000,
+  "parts": 14,
+  "dims_m": [
+   6.03,
+   4.9,
+   6.59
+  ],
+  "dims_studs": [
+   21.54,
+   17.5,
+   23.54
+  ],
+  "fbx": "assets/models/lift/lift_station_bottom.fbx",
+  "blend": "assets/blender/lift/lift_station_bottom.blend",
+  "fiche": "assets/models/lift/lift_station_bottom_FICHE.md",
+  "preview": "assets/models/lift/lift_station_bottom_preview.png",
+  "check": "OK"
+ },
+ "lift_station_top": {
+  "name": "MET_Lift_StationTop_A",
+  "title": "Téléski, gare amont (retour et tension)",
+  "lot": "P1",
+  "family": "lift",
+  "triangles": 832,
+  "budget": 10000,
+  "parts": 12,
+  "dims_m": [
+   6.1,
+   5.38,
+   6.22
+  ],
+  "dims_studs": [
+   21.79,
+   19.21,
+   22.21
+  ],
+  "fbx": "assets/models/lift/lift_station_top.fbx",
+  "blend": "assets/blender/lift/lift_station_top.blend",
+  "fiche": "assets/models/lift/lift_station_top_FICHE.md",
+  "preview": "assets/models/lift/lift_station_top_preview.png",
+  "check": "OK"
+ },
+ "lift_tbar_extended": {
+  "name": "MET_Lift_TBar_Extended",
+  "title": "Téléski, perche (archet) déployée",
+  "lot": "P1",
+  "family": "lift",
+  "triangles": 200,
+  "budget": 800,
+  "parts": 4,
+  "dims_m": [
+   1.0,
+   0.32,
+   4.795
+  ],
+  "dims_studs": [
+   3.57,
+   1.14,
+   17.12
+  ],
+  "fbx": "assets/models/lift/lift_tbar_extended.fbx",
+  "blend": "assets/blender/lift/lift_tbar_extended.blend",
+  "fiche": "assets/models/lift/lift_tbar_extended_FICHE.md",
+  "preview": "assets/models/lift/lift_tbar_extended_preview.png",
+  "check": "OK"
+ },
+ "lift_tbar_retracted": {
+  "name": "MET_Lift_TBar_Retracted",
+  "title": "Téléski, perche (archet) repliée",
+  "lot": "P1",
+  "family": "lift",
+  "triangles": 200,
+  "budget": 600,
+  "parts": 4,
+  "dims_m": [
+   1.0,
+   0.32,
+   2.345
+  ],
+  "dims_studs": [
+   3.57,
+   1.14,
+   8.38
+  ],
+  "fbx": "assets/models/lift/lift_tbar_retracted.fbx",
+  "blend": "assets/blender/lift/lift_tbar_retracted.blend",
+  "fiche": "assets/models/lift/lift_tbar_retracted_FICHE.md",
+  "preview": "assets/models/lift/lift_tbar_retracted_preview.png",
+  "check": "OK"
+ },
+ "piste_marker": {
+  "name": "MET_Sign_Marker_A",
+  "title": "Jalon de piste",
+  "lot": "P1",
+  "family": "signage",
+  "triangles": 194,
+  "budget": 300,
+  "parts": 3,
+  "dims_m": [
+   0.253,
+   0.12,
+   1.67
+  ],
+  "dims_studs": [
+   0.9,
+   0.43,
+   5.96
+  ],
+  "fbx": "assets/models/signage/piste_marker.fbx",
+  "blend": "assets/blender/signage/piste_marker.blend",
+  "fiche": "assets/models/signage/piste_marker_FICHE.md",
+  "preview": "assets/models/signage/piste_marker_preview.png",
+  "check": "OK"
+ },
+ "piste_pennant": {
+  "name": "MET_Sign_Pennant_A",
+  "title": "Fanion de piste",
+  "lot": "P1",
+  "family": "signage",
+  "triangles": 112,
+  "budget": 300,
+  "parts": 2,
+  "dims_m": [
+   0.53,
+   0.075,
+   1.566
+  ],
+  "dims_studs": [
+   1.89,
+   0.27,
+   5.59
+  ],
+  "fbx": "assets/models/signage/piste_pennant.fbx",
+  "blend": "assets/blender/signage/piste_pennant.blend",
+  "fiche": "assets/models/signage/piste_pennant_FICHE.md",
+  "preview": "assets/models/signage/piste_pennant_preview.png",
+  "check": "OK"
+ },
+ "sign_piste_black": {
+  "name": "MET_Sign_Piste_Black",
+  "title": "Panneau de piste noire (losange)",
+  "lot": "P1",
+  "family": "signage",
+  "triangles": 124,
+  "budget": 600,
+  "parts": 4,
+  "dims_m": [
+   0.58,
+   0.115,
+   1.925
+  ],
+  "dims_studs": [
+   2.07,
+   0.41,
+   6.87
+  ],
+  "fbx": "assets/models/signage/sign_piste_black.fbx",
+  "blend": "assets/blender/signage/sign_piste_black.blend",
+  "fiche": "assets/models/signage/sign_piste_black_FICHE.md",
+  "preview": "assets/models/signage/sign_piste_black_preview.png",
+  "check": "OK"
+ },
+ "sign_piste_blue": {
+  "name": "MET_Sign_Piste_Blue",
+  "title": "Panneau de piste bleue (carré)",
+  "lot": "P1",
+  "family": "signage",
+  "triangles": 124,
+  "budget": 600,
+  "parts": 4,
+  "dims_m": [
+   0.58,
+   0.115,
+   1.925
+  ],
+  "dims_studs": [
+   2.07,
+   0.41,
+   6.87
+  ],
+  "fbx": "assets/models/signage/sign_piste_blue.fbx",
+  "blend": "assets/blender/signage/sign_piste_blue.blend",
+  "fiche": "assets/models/signage/sign_piste_blue_FICHE.md",
+  "preview": "assets/models/signage/sign_piste_blue_preview.png",
+  "check": "OK"
+ },
+ "sign_piste_green": {
+  "name": "MET_Sign_Piste_Green",
+  "title": "Panneau de piste verte (cercle)",
+  "lot": "P1",
+  "family": "signage",
+  "triangles": 220,
+  "budget": 600,
+  "parts": 4,
+  "dims_m": [
+   0.58,
+   0.115,
+   1.925
+  ],
+  "dims_studs": [
+   2.07,
+   0.41,
+   6.87
+  ],
+  "fbx": "assets/models/signage/sign_piste_green.fbx",
+  "blend": "assets/blender/signage/sign_piste_green.blend",
+  "fiche": "assets/models/signage/sign_piste_green_FICHE.md",
+  "preview": "assets/models/signage/sign_piste_green_preview.png",
+  "check": "OK"
+ },
+ "sign_piste_red": {
+  "name": "MET_Sign_Piste_Red",
+  "title": "Panneau de piste rouge (triangle)",
+  "lot": "P1",
+  "family": "signage",
+  "triangles": 116,
+  "budget": 600,
+  "parts": 4,
+  "dims_m": [
+   0.58,
+   0.115,
+   1.925
+  ],
+  "dims_studs": [
+   2.07,
+   0.41,
+   6.87
+  ],
+  "fbx": "assets/models/signage/sign_piste_red.fbx",
+  "blend": "assets/blender/signage/sign_piste_red.blend",
+  "fiche": "assets/models/signage/sign_piste_red_FICHE.md",
+  "preview": "assets/models/signage/sign_piste_red_preview.png",
+  "check": "OK"
+ },
+ "fir_l": {
+  "name": "MET_Tree_Fir_L",
+  "title": "Sapin, grand (8 m)",
+  "lot": "P1",
+  "family": "vegetation",
+  "triangles": 468,
+  "budget": 1500,
+  "parts": 3,
+  "dims_m": [
+   4.036,
+   4.093,
+   8.07
+  ],
+  "dims_studs": [
+   14.41,
+   14.62,
+   28.82
+  ],
+  "fbx": "assets/models/vegetation/fir_l.fbx",
+  "blend": "assets/blender/vegetation/fir_l.blend",
+  "fiche": "assets/models/vegetation/fir_l_FICHE.md",
+  "preview": "assets/models/vegetation/fir_l_preview.png",
+  "check": "OK"
+ },
+ "fir_m": {
+  "name": "MET_Tree_Fir_M",
+  "title": "Sapin, moyen (5 m, référence du jeu)",
+  "lot": "P1",
+  "family": "vegetation",
+  "triangles": 336,
+  "budget": 1200,
+  "parts": 3,
+  "dims_m": [
+   2.98,
+   2.823,
+   5.07
+  ],
+  "dims_studs": [
+   10.64,
+   10.08,
+   18.11
+  ],
+  "fbx": "assets/models/vegetation/fir_m.fbx",
+  "blend": "assets/blender/vegetation/fir_m.blend",
+  "fiche": "assets/models/vegetation/fir_m_FICHE.md",
+  "preview": "assets/models/vegetation/fir_m_preview.png",
+  "check": "OK"
+ },
+ "fir_s": {
+  "name": "MET_Tree_Fir_S",
+  "title": "Sapin, petit (3 m)",
+  "lot": "P1",
+  "family": "vegetation",
+  "triangles": 270,
+  "budget": 1000,
+  "parts": 3,
+  "dims_m": [
+   1.617,
+   1.683,
+   3.07
+  ],
+  "dims_studs": [
+   5.77,
+   6.01,
+   10.96
+  ],
+  "fbx": "assets/models/vegetation/fir_s.fbx",
+  "blend": "assets/blender/vegetation/fir_s.blend",
+  "fiche": "assets/models/vegetation/fir_s_FICHE.md",
+  "preview": "assets/models/vegetation/fir_s_preview.png",
+  "check": "OK"
+ },
+ "patrol_hut": {
+  "name": "MET_Building_PatrolHut_A",
+  "title": "Cabane des pisteurs-secouristes",
+  "lot": "P2",
+  "family": "buildings",
+  "triangles": 728,
+  "budget": 6000,
+  "parts": 10,
+  "dims_m": [
+   3.96,
+   3.613,
+   5.583
+  ],
+  "dims_studs": [
+   14.14,
+   12.9,
+   19.94
+  ],
+  "fbx": "assets/models/buildings/patrol_hut.fbx",
+  "blend": "assets/blender/buildings/patrol_hut.blend",
+  "fiche": "assets/models/buildings/patrol_hut_FICHE.md",
+  "preview": "assets/models/buildings/patrol_hut_preview.png",
+  "check": "OK"
+ },
+ "bollard_light": {
+  "name": "MET_Decor_BollardLight_A",
+  "title": "Borne lumineuse de cheminement",
+  "lot": "P2",
+  "family": "decor",
+  "triangles": 192,
+  "budget": 400,
+  "parts": 3,
+  "dims_m": [
+   0.26,
+   0.26,
+   0.859
+  ],
+  "dims_studs": [
+   0.93,
+   0.93,
+   3.07
+  ],
+  "fbx": "assets/models/decor/bollard_light.fbx",
+  "blend": "assets/blender/decor/bollard_light.blend",
+  "fiche": "assets/models/decor/bollard_light_FICHE.md",
+  "preview": "assets/models/decor/bollard_light_preview.png",
+  "check": "OK"
+ },
+ "deckchair": {
+  "name": "MET_Decor_Deckchair_A",
+  "title": "Transat de terrasse",
+  "lot": "P2",
+  "family": "decor",
+  "triangles": 124,
+  "budget": 600,
+  "parts": 3,
+  "dims_m": [
+   0.64,
+   1.193,
+   0.74
+  ],
+  "dims_studs": [
+   2.29,
+   4.26,
+   2.64
+  ],
+  "fbx": "assets/models/decor/deckchair.fbx",
+  "blend": "assets/blender/decor/deckchair.blend",
+  "fiche": "assets/models/decor/deckchair_FICHE.md",
+  "preview": "assets/models/decor/deckchair_preview.png",
+  "check": "OK"
+ },
+ "flag_pole": {
+  "name": "MET_Decor_FlagPole_A",
+  "title": "Mât et drapeau de la station",
+  "lot": "P2",
+  "family": "decor",
+  "triangles": 236,
+  "budget": 800,
+  "parts": 5,
+  "dims_m": [
+   1.788,
+   0.5,
+   6.32
+  ],
+  "dims_studs": [
+   6.39,
+   1.79,
+   22.57
+  ],
+  "fbx": "assets/models/decor/flag_pole.fbx",
+  "blend": "assets/blender/decor/flag_pole.blend",
+  "fiche": "assets/models/decor/flag_pole_FICHE.md",
+  "preview": "assets/models/decor/flag_pole_preview.png",
+  "check": "OK"
+ },
+ "parasol": {
+  "name": "MET_Decor_Parasol_A",
+  "title": "Parasol de terrasse",
+  "lot": "P2",
+  "family": "decor",
+  "triangles": 156,
+  "budget": 600,
+  "parts": 5,
+  "dims_m": [
+   2.72,
+   2.72,
+   2.62
+  ],
+  "dims_studs": [
+   9.71,
+   9.71,
+   9.36
+  ],
+  "fbx": "assets/models/decor/parasol.fbx",
+  "blend": "assets/blender/decor/parasol.blend",
+  "fiche": "assets/models/decor/parasol_FICHE.md",
+  "preview": "assets/models/decor/parasol_preview.png",
+  "check": "OK"
+ },
+ "safety_net": {
+  "name": "MET_Decor_SafetyNet_A",
+  "title": "Filet de sécurité rouge, module 5 m",
+  "lot": "P2",
+  "family": "decor",
+  "triangles": 474,
+  "budget": 1200,
+  "parts": 3,
+  "dims_m": [
+   5.1,
+   0.12,
+   2.15
+  ],
+  "dims_studs": [
+   18.21,
+   0.43,
+   7.68
+  ],
+  "fbx": "assets/models/decor/safety_net.fbx",
+  "blend": "assets/blender/decor/safety_net.blend",
+  "fiche": "assets/models/decor/safety_net_FICHE.md",
+  "preview": "assets/models/decor/safety_net_preview.png",
+  "check": "OK"
+ },
+ "ski_rack": {
+  "name": "MET_Decor_SkiRack_A",
+  "title": "Râtelier à skis garni",
+  "lot": "P2",
+  "family": "decor",
+  "triangles": 536,
+  "budget": 1500,
+  "parts": 9,
+  "dims_m": [
+   2.5,
+   0.58,
+   1.663
+  ],
+  "dims_studs": [
+   8.93,
+   2.07,
+   5.94
+  ],
+  "fbx": "assets/models/decor/ski_rack.fbx",
+  "blend": "assets/blender/decor/ski_rack.blend",
+  "fiche": "assets/models/decor/ski_rack_FICHE.md",
+  "preview": "assets/models/decor/ski_rack_preview.png",
+  "check": "OK"
+ },
+ "sled_plastic": {
+  "name": "MET_Decor_SledPlastic_A",
+  "title": "Luge pelle en plastique rouge",
+  "lot": "P2",
+  "family": "decor",
+  "triangles": 188,
+  "budget": 400,
+  "parts": 2,
+  "dims_m": [
+   0.43,
+   0.734,
+   0.127
+  ],
+  "dims_studs": [
+   1.54,
+   2.62,
+   0.45
+  ],
+  "fbx": "assets/models/decor/sled_plastic.fbx",
+  "blend": "assets/blender/decor/sled_plastic.blend",
+  "fiche": "assets/models/decor/sled_plastic_FICHE.md",
+  "preview": "assets/models/decor/sled_plastic_preview.png",
+  "check": "OK"
+ },
+ "sled_wood": {
+  "name": "MET_Decor_SledWood_A",
+  "title": "Luge en bois",
+  "lot": "P2",
+  "family": "decor",
+  "triangles": 388,
+  "budget": 600,
+  "parts": 3,
+  "dims_m": [
+   0.46,
+   1.392,
+   0.263
+  ],
+  "dims_studs": [
+   1.64,
+   4.97,
+   0.94
+  ],
+  "fbx": "assets/models/decor/sled_wood.fbx",
+  "blend": "assets/blender/decor/sled_wood.blend",
+  "fiche": "assets/models/decor/sled_wood_FICHE.md",
+  "preview": "assets/models/decor/sled_wood_preview.png",
+  "check": "OK"
+ },
+ "snow_fence_mesh": {
+  "name": "MET_Decor_SnowFenceMesh_A",
+  "title": "Filet à neige orange, module 4 m",
+  "lot": "P2",
+  "family": "decor",
+  "triangles": 264,
+  "budget": 600,
+  "parts": 3,
+  "dims_m": [
+   4.0,
+   0.5,
+   1.35
+  ],
+  "dims_studs": [
+   14.29,
+   1.79,
+   4.82
+  ],
+  "fbx": "assets/models/decor/snow_fence_mesh.fbx",
+  "blend": "assets/blender/decor/snow_fence_mesh.blend",
+  "fiche": "assets/models/decor/snow_fence_mesh_FICHE.md",
+  "preview": "assets/models/decor/snow_fence_mesh_preview.png",
+  "check": "OK"
+ },
+ "snow_fence_wood": {
+  "name": "MET_Decor_SnowFenceWood_A",
+  "title": "Ganivelle (clôture à neige en bois), module 4 m",
+  "lot": "P2",
+  "family": "decor",
+  "triangles": 524,
+  "budget": 1200,
+  "parts": 4,
+  "dims_m": [
+   4.0,
+   0.7,
+   1.45
+  ],
+  "dims_studs": [
+   14.29,
+   2.5,
+   5.18
+  ],
+  "fbx": "assets/models/decor/snow_fence_wood.fbx",
+  "blend": "assets/blender/decor/snow_fence_wood.blend",
+  "fiche": "assets/models/decor/snow_fence_wood_FICHE.md",
+  "preview": "assets/models/decor/snow_fence_wood_preview.png",
+  "check": "OK"
+ },
+ "snowman": {
+  "name": "MET_Decor_Snowman_A",
+  "title": "Bonhomme de neige",
+  "lot": "P2",
+  "family": "decor",
+  "triangles": 884,
+  "budget": 1500,
+  "parts": 5,
+  "dims_m": [
+   1.466,
+   0.84,
+   1.86
+  ],
+  "dims_studs": [
+   5.24,
+   3.0,
+   6.64
+  ],
+  "fbx": "assets/models/decor/snowman.fbx",
+  "blend": "assets/blender/decor/snowman.blend",
+  "fiche": "assets/models/decor/snowman_FICHE.md",
+  "preview": "assets/models/decor/snowman_preview.png",
+  "check": "OK"
+ },
+ "trash_bin": {
+  "name": "MET_Decor_TrashBin_A",
+  "title": "Poubelle habillée de bois",
+  "lot": "P2",
+  "family": "decor",
+  "triangles": 388,
+  "budget": 600,
+  "parts": 4,
+  "dims_m": [
+   0.58,
+   0.58,
+   1.042
+  ],
+  "dims_studs": [
+   2.07,
+   2.07,
+   3.72
+  ],
+  "fbx": "assets/models/decor/trash_bin.fbx",
+  "blend": "assets/blender/decor/trash_bin.blend",
+  "fiche": "assets/models/decor/trash_bin_FICHE.md",
+  "preview": "assets/models/decor/trash_bin_preview.png",
+  "check": "OK"
+ },
+ "woodpile": {
+  "name": "MET_Decor_Woodpile_A",
+  "title": "Tas de bois sous abri",
+  "lot": "P2",
+  "family": "decor",
+  "triangles": 1236,
+  "budget": 1500,
+  "parts": 5,
+  "dims_m": [
+   2.2,
+   0.891,
+   1.47
+  ],
+  "dims_studs": [
+   7.86,
+   3.18,
+   5.25
+  ],
+  "fbx": "assets/models/decor/woodpile.fbx",
+  "blend": "assets/blender/decor/woodpile.blend",
+  "fiche": "assets/models/decor/woodpile_FICHE.md",
+  "preview": "assets/models/decor/woodpile_preview.png",
+  "check": "OK"
+ },
+ "snow_cannon": {
+  "name": "MET_Equip_SnowCannon_A",
+  "title": "Canon à neige (ventilateur sur châssis)",
+  "lot": "P2",
+  "family": "equipment",
+  "triangles": 536,
+  "budget": 2500,
+  "parts": 6,
+  "dims_m": [
+   1.44,
+   2.108,
+   2.604
+  ],
+  "dims_studs": [
+   5.14,
+   7.53,
+   9.3
+  ],
+  "fbx": "assets/models/equipment/snow_cannon.fbx",
+  "blend": "assets/blender/equipment/snow_cannon.blend",
+  "fiche": "assets/models/equipment/snow_cannon_FICHE.md",
+  "preview": "assets/models/equipment/snow_cannon_preview.png",
+  "check": "OK"
+ },
+ "rock_a": {
+  "name": "MET_Nature_Rock_A",
+  "title": "Rocher moyen",
+  "lot": "P2",
+  "family": "nature",
+  "triangles": 239,
+  "budget": 600,
+  "parts": 2,
+  "dims_m": [
+   1.489,
+   1.255,
+   0.881
+  ],
+  "dims_studs": [
+   5.32,
+   4.48,
+   3.15
+  ],
+  "fbx": "assets/models/nature/rock_a.fbx",
+  "blend": "assets/blender/nature/rock_a.blend",
+  "fiche": "assets/models/nature/rock_a_FICHE.md",
+  "preview": "assets/models/nature/rock_a_preview.png",
+  "check": "OK"
+ },
+ "rock_b": {
+  "name": "MET_Nature_Rock_B",
+  "title": "Petit rocher",
+  "lot": "P2",
+  "family": "nature",
+  "triangles": 170,
+  "budget": 600,
+  "parts": 2,
+  "dims_m": [
+   0.604,
+   0.554,
+   0.343
+  ],
+  "dims_studs": [
+   2.16,
+   1.98,
+   1.23
+  ],
+  "fbx": "assets/models/nature/rock_b.fbx",
+  "blend": "assets/blender/nature/rock_b.blend",
+  "fiche": "assets/models/nature/rock_b_FICHE.md",
+  "preview": "assets/models/nature/rock_b_preview.png",
+  "check": "OK"
+ },
+ "rock_c": {
+  "name": "MET_Nature_Rock_C",
+  "title": "Gros bloc",
+  "lot": "P2",
+  "family": "nature",
+  "triangles": 278,
+  "budget": 600,
+  "parts": 2,
+  "dims_m": [
+   2.889,
+   2.373,
+   2.08
+  ],
+  "dims_studs": [
+   10.32,
+   8.47,
+   7.43
+  ],
+  "fbx": "assets/models/nature/rock_c.fbx",
+  "blend": "assets/blender/nature/rock_c.blend",
+  "fiche": "assets/models/nature/rock_c_FICHE.md",
+  "preview": "assets/models/nature/rock_c_preview.png",
+  "check": "OK"
+ },
+ "rock_d": {
+  "name": "MET_Nature_Rock_D",
+  "title": "Dalle rocheuse plate",
+  "lot": "P2",
+  "family": "nature",
+  "triangles": 183,
+  "budget": 600,
+  "parts": 2,
+  "dims_m": [
+   2.28,
+   1.502,
+   0.571
+  ],
+  "dims_studs": [
+   8.14,
+   5.36,
+   2.04
+  ],
+  "fbx": "assets/models/nature/rock_d.fbx",
+  "blend": "assets/blender/nature/rock_d.blend",
+  "fiche": "assets/models/nature/rock_d_FICHE.md",
+  "preview": "assets/models/nature/rock_d_preview.png",
+  "check": "OK"
+ },
+ "rock_e": {
+  "name": "MET_Nature_Rock_E",
+  "title": "Aiguille rocheuse",
+  "lot": "P2",
+  "family": "nature",
+  "triangles": 267,
+  "budget": 600,
+  "parts": 2,
+  "dims_m": [
+   0.985,
+   0.899,
+   2.5
+  ],
+  "dims_studs": [
+   3.52,
+   3.21,
+   8.93
+  ],
+  "fbx": "assets/models/nature/rock_e.fbx",
+  "blend": "assets/blender/nature/rock_e.blend",
+  "fiche": "assets/models/nature/rock_e_FICHE.md",
+  "preview": "assets/models/nature/rock_e_preview.png",
+  "check": "OK"
+ },
+ "stump_a": {
+  "name": "MET_Nature_Stump_A",
+  "title": "Souche coupée enneigée",
+  "lot": "P2",
+  "family": "nature",
+  "triangles": 178,
+  "budget": 500,
+  "parts": 3,
+  "dims_m": [
+   1.043,
+   0.996,
+   0.58
+  ],
+  "dims_studs": [
+   3.72,
+   3.56,
+   2.07
+  ],
+  "fbx": "assets/models/nature/stump_a.fbx",
+  "blend": "assets/blender/nature/stump_a.blend",
+  "fiche": "assets/models/nature/stump_a_FICHE.md",
+  "preview": "assets/models/nature/stump_a_preview.png",
+  "check": "OK"
+ },
+ "stump_b": {
+  "name": "MET_Nature_Stump_B",
+  "title": "Chandelle brisée et bûche",
+  "lot": "P2",
+  "family": "nature",
+  "triangles": 168,
+  "budget": 600,
+  "parts": 4,
+  "dims_m": [
+   1.098,
+   2.228,
+   1.1
+  ],
+  "dims_studs": [
+   3.92,
+   7.96,
+   3.93
+  ],
+  "fbx": "assets/models/nature/stump_b.fbx",
+  "blend": "assets/blender/nature/stump_b.blend",
+  "fiche": "assets/models/nature/stump_b_FICHE.md",
+  "preview": "assets/models/nature/stump_b_preview.png",
+  "check": "OK"
+ },
+ "finish_arch": {
+  "name": "MET_Sign_FinishArch_A",
+  "title": "Portique d'arrivée",
+  "lot": "P2",
+  "family": "signage",
+  "triangles": 648,
+  "budget": 2500,
+  "parts": 5,
+  "dims_m": [
+   6.3,
+   0.8,
+   4.17
+  ],
+  "dims_studs": [
+   22.5,
+   2.86,
+   14.89
+  ],
+  "fbx": "assets/models/signage/finish_arch.fbx",
+  "blend": "assets/blender/signage/finish_arch.blend",
+  "fiche": "assets/models/signage/finish_arch_FICHE.md",
+  "preview": "assets/models/signage/finish_arch_preview.png",
+  "check": "OK"
+ },
+ "signpost": {
+  "name": "MET_Sign_Directions_A",
+  "title": "Poteau directionnel (3 flèches à pastille de couleur)",
+  "lot": "P2",
+  "family": "signage",
+  "triangles": 372,
+  "budget": 800,
+  "parts": 7,
+  "dims_m": [
+   1.666,
+   1.267,
+   2.62
+  ],
+  "dims_studs": [
+   5.95,
+   4.52,
+   9.36
+  ],
+  "fbx": "assets/models/signage/signpost.fbx",
+  "blend": "assets/blender/signage/signpost.blend",
+  "fiche": "assets/models/signage/signpost_FICHE.md",
+  "preview": "assets/models/signage/signpost_preview.png",
+  "check": "OK"
+ },
+ "slalom_gate": {
+  "name": "MET_Sign_SlalomGate_A",
+  "title": "Porte de slalom (piquets et banderole)",
+  "lot": "P2",
+  "family": "signage",
+  "triangles": 136,
+  "budget": 500,
+  "parts": 2,
+  "dims_m": [
+   1.442,
+   0.042,
+   1.8
+  ],
+  "dims_studs": [
+   5.15,
+   0.15,
+   6.43
+  ],
+  "fbx": "assets/models/signage/slalom_gate.fbx",
+  "blend": "assets/blender/signage/slalom_gate.blend",
+  "fiche": "assets/models/signage/slalom_gate_FICHE.md",
+  "preview": "assets/models/signage/slalom_gate_preview.png",
+  "check": "OK"
+ },
+ "stake_set": {
+  "name": "MET_Sign_Stakes_A",
+  "title": "Piquets de balisage (zone fermée), lot de 3 avec cordelette",
+  "lot": "P2",
+  "family": "signage",
+  "triangles": 390,
+  "budget": 500,
+  "parts": 3,
+  "dims_m": [
+   2.47,
+   0.07,
+   1.24
+  ],
+  "dims_studs": [
+   8.82,
+   0.25,
+   4.43
+  ],
+  "fbx": "assets/models/signage/stake_set.fbx",
+  "blend": "assets/blender/signage/stake_set.blend",
+  "fiche": "assets/models/signage/stake_set_FICHE.md",
+  "preview": "assets/models/signage/stake_set_preview.png",
+  "check": "OK"
+ },
+ "fir_snow_a": {
+  "name": "MET_Tree_FirSnow_A",
+  "title": "Sapin lourdement enneigé (4,5 m)",
+  "lot": "P2",
+  "family": "vegetation",
+  "triangles": 356,
+  "budget": 1200,
+  "parts": 4,
+  "dims_m": [
+   2.513,
+   2.629,
+   4.57
+  ],
+  "dims_studs": [
+   8.97,
+   9.39,
+   16.32
+  ],
+  "fbx": "assets/models/vegetation/fir_snow_a.fbx",
+  "blend": "assets/blender/vegetation/fir_snow_a.blend",
+  "fiche": "assets/models/vegetation/fir_snow_a_FICHE.md",
+  "preview": "assets/models/vegetation/fir_snow_a_preview.png",
+  "check": "OK"
+ },
+ "fir_snow_b": {
+  "name": "MET_Tree_FirSnow_B",
+  "title": "Jeune sapin à demi enfoui (1,6 m)",
+  "lot": "P2",
+  "family": "vegetation",
+  "triangles": 244,
+  "budget": 800,
+  "parts": 3,
+  "dims_m": [
+   1.531,
+   1.54,
+   1.67
+  ],
+  "dims_studs": [
+   5.47,
+   5.5,
+   5.96
+  ],
+  "fbx": "assets/models/vegetation/fir_snow_b.fbx",
+  "blend": "assets/blender/vegetation/fir_snow_b.blend",
+  "fiche": "assets/models/vegetation/fir_snow_b_FICHE.md",
+  "preview": "assets/models/vegetation/fir_snow_b_preview.png",
+  "check": "OK"
+ },
+ "fir_treeline": {
+  "name": "MET_Tree_FirTreeline_A",
+  "title": "Sapin de limite des arbres, couché par le vent (6 m)",
+  "lot": "P2",
+  "family": "vegetation",
+  "triangles": 402,
+  "budget": 1000,
+  "parts": 3,
+  "dims_m": [
+   1.879,
+   1.999,
+   6.07
+  ],
+  "dims_studs": [
+   6.71,
+   7.14,
+   21.68
+  ],
+  "fbx": "assets/models/vegetation/fir_treeline.fbx",
+  "blend": "assets/blender/vegetation/fir_treeline.blend",
+  "fiche": "assets/models/vegetation/fir_treeline_FICHE.md",
+  "preview": "assets/models/vegetation/fir_treeline_preview.png",
+  "check": "OK"
+ },
+ "cliff_a": {
+  "name": "MET_Nature_Cliff_A",
+  "title": "Falaise modulaire A",
+  "lot": "P3",
+  "family": "cliffs",
+  "triangles": 920,
+  "budget": 2000,
+  "parts": 2,
+  "dims_m": [
+   12.0,
+   7.953,
+   12.216
+  ],
+  "dims_studs": [
+   42.86,
+   28.4,
+   43.63
+  ],
+  "fbx": "assets/models/cliffs/cliff_a.fbx",
+  "blend": "assets/blender/cliffs/cliff_a.blend",
+  "fiche": "assets/models/cliffs/cliff_a_FICHE.md",
+  "preview": "assets/models/cliffs/cliff_a_preview.png",
+  "check": "OK"
+ },
+ "cliff_b": {
+  "name": "MET_Nature_Cliff_B",
+  "title": "Falaise modulaire B",
+  "lot": "P3",
+  "family": "cliffs",
+  "triangles": 920,
+  "budget": 2000,
+  "parts": 2,
+  "dims_m": [
+   12.0,
+   7.617,
+   12.399
+  ],
+  "dims_studs": [
+   42.86,
+   27.2,
+   44.28
+  ],
+  "fbx": "assets/models/cliffs/cliff_b.fbx",
+  "blend": "assets/blender/cliffs/cliff_b.blend",
+  "fiche": "assets/models/cliffs/cliff_b_FICHE.md",
+  "preview": "assets/models/cliffs/cliff_b_preview.png",
+  "check": "OK"
+ },
+ "mountain_curtain_a": {
+  "name": "MET_Horizon_Curtain_A",
+  "title": "Rideau de montagnes d'horizon, module A",
+  "lot": "P3",
+  "family": "horizon",
+  "triangles": 1280,
+  "budget": 2000,
+  "parts": 2,
+  "dims_m": [
+   560.0,
+   140.0,
+   241.388
+  ],
+  "dims_studs": [
+   2000.0,
+   500.0,
+   862.1
+  ],
+  "fbx": "assets/models/horizon/mountain_curtain_a.fbx",
+  "blend": "assets/blender/horizon/mountain_curtain_a.blend",
+  "fiche": "assets/models/horizon/mountain_curtain_a_FICHE.md",
+  "preview": "assets/models/horizon/mountain_curtain_a_preview.png",
+  "check": "OK"
+ },
+ "mountain_curtain_b": {
+  "name": "MET_Horizon_Curtain_B",
+  "title": "Rideau de montagnes d'horizon, module B",
+  "lot": "P3",
+  "family": "horizon",
+  "triangles": 1280,
+  "budget": 2000,
+  "parts": 2,
+  "dims_m": [
+   560.0,
+   140.0,
+   222.309
+  ],
+  "dims_studs": [
+   2000.0,
+   500.0,
+   793.96
+  ],
+  "fbx": "assets/models/horizon/mountain_curtain_b.fbx",
+  "blend": "assets/blender/horizon/mountain_curtain_b.blend",
+  "fiche": "assets/models/horizon/mountain_curtain_b_FICHE.md",
+  "preview": "assets/models/horizon/mountain_curtain_b_preview.png",
+  "check": "OK"
+ },
+ "peak_a": {
+  "name": "MET_Horizon_Peak_A",
+  "title": "Sommet lointain A : corne pyramidale",
+  "lot": "P3",
+  "family": "horizon",
+  "triangles": 1857,
+  "budget": 4000,
+  "parts": 2,
+  "dims_m": [
+   500.0,
+   500.0,
+   354.001
+  ],
+  "dims_studs": [
+   1785.71,
+   1785.71,
+   1264.29
+  ],
+  "fbx": "assets/models/horizon/peak_a.fbx",
+  "blend": "assets/blender/horizon/peak_a.blend",
+  "fiche": "assets/models/horizon/peak_a_FICHE.md",
+  "preview": "assets/models/horizon/peak_a_preview.png",
+  "check": "OK"
+ },
+ "peak_b": {
+  "name": "MET_Horizon_Peak_B",
+  "title": "Sommet lointain B : dôme glaciaire",
+  "lot": "P3",
+  "family": "horizon",
+  "triangles": 2574,
+  "budget": 4000,
+  "parts": 2,
+  "dims_m": [
+   540.0,
+   540.0,
+   267.843
+  ],
+  "dims_studs": [
+   1928.57,
+   1928.57,
+   956.58
+  ],
+  "fbx": "assets/models/horizon/peak_b.fbx",
+  "blend": "assets/blender/horizon/peak_b.blend",
+  "fiche": "assets/models/horizon/peak_b_FICHE.md",
+  "preview": "assets/models/horizon/peak_b_preview.png",
+  "check": "OK"
+ },
+ "peak_c": {
+  "name": "MET_Horizon_Peak_C",
+  "title": "Sommet lointain C : crête dentelée",
+  "lot": "P3",
+  "family": "horizon",
+  "triangles": 1182,
+  "budget": 4000,
+  "parts": 2,
+  "dims_m": [
+   540.0,
+   256.5,
+   314.203
+  ],
+  "dims_studs": [
+   1928.57,
+   916.07,
+   1122.15
+  ],
+  "fbx": "assets/models/horizon/peak_c.fbx",
+  "blend": "assets/blender/horizon/peak_c.blend",
+  "fiche": "assets/models/horizon/peak_c_FICHE.md",
+  "preview": "assets/models/horizon/peak_c_preview.png",
+  "check": "OK"
+ }
+}

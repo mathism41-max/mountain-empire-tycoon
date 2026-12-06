@@ -1,0 +1,226 @@
+# assets_p3.py : lot P3, sommets lointains, rideau de montagnes d'horizon, falaise modulaire (phase 3, DEC-018).
+# Proprietaire : art-blender-artist. Maillages legers en champ de hauteur ; neige attribuee par face (altitude + pente).
+# Limite Roblox : 2 048 studs par axe et par MeshPart (= 573 m) ; tout reste en dessous, a agrandir dans Studio si besoin.
+import math, random
+from mathutils import Vector, noise
+from met_kit import asset, R, STUD
+
+def split_faces(a, grid_pts, quads, classify, flip=False):
+    """grid_pts : liste de sommets ; quads : indices ; classify(face_pts) -> cle de palette ou None (face omise)."""
+    a.recalc = False  # surface ouverte : l'ordre des sommets fixe la face visible (Roblox n'affiche qu'une face)
+    buckets = {}
+    for q in quads:
+        if flip:
+            q = tuple(reversed(q))
+        pts = [grid_pts[i] for i in q]
+        key = classify(pts)
+        if key is None:
+            continue
+        b = buckets.setdefault(key, ([], []))
+        base = len(b[0])
+        b[0].extend(pts)
+        b[1].append(tuple(range(base, base + len(q))))
+    for key, (vs, fs) in buckets.items():
+        a.faces(key, vs, fs, smooth=True)
+
+def face_normal(p):
+    a, b, c = Vector(p[0]), Vector(p[1]), Vector(p[2])
+    n = (b - a).cross(c - a)
+    return n.normalized() if n.length > 1e-9 else Vector((0, 0, 1))
+
+def tri_quads(nx, ny):
+    """Grille (nx+1) x (ny+1) -> triangles (alternance de diagonale pour des aretes plus naturelles)."""
+    out = []
+    for j in range(ny):
+        for i in range(nx):
+            a = j * (nx + 1) + i
+            b, c, d = a + 1, a + nx + 2, a + nx + 1
+            if (i + j) % 2:
+                out += [(a, b, c), (a, c, d)]
+            else:
+                out += [(a, b, d), (b, c, d)]
+    return out
+
+# =========================================================================================================
+# SOMMETS LOINTAINS (champ de hauteur = max de cones anisotropes -> aretes franches)
+def peak(a, size, cones, seed, snowline, n=40, rough=0.07):
+    a.sharp = 30
+    rnd = random.Random(seed)
+    off = Vector((rnd.uniform(0, 100), rnd.uniform(0, 100), 0))
+    pts = []
+    half = size / 2
+    for j in range(n + 1):
+        for i in range(n + 1):
+            x = -half + size * i / n
+            y = -half + size * j / n
+            h = 0.0
+            for (px, py, ph, sl, ang, an) in cones:
+                dx, dy = x - px, y - py
+                ca, sa = math.cos(ang), math.sin(ang)
+                u, v = dx * ca + dy * sa, -dx * sa + dy * ca
+                d = math.hypot(u, v * an)
+                h = max(h, ph - sl * d)
+            if h > 0:
+                q = Vector((x / size * 5, y / size * 5, 0)) + off
+                ridged = 1.0 - abs(noise.noise(q * 2.0))            # bruit en aretes (ravines et contreforts)
+                h += rough * size * (noise.noise(q) + 0.6 * ridged - 0.3) * min(1.0, h / (0.12 * size))
+            r = math.hypot(x, y) / half
+            h *= max(0.0, min(1.0, (1.0 - r) * 3.0))   # retombe a zero sur le bord (pas de mur coupe)
+            pts.append((x, y, max(0.0, h)))
+    def classify(p):
+        if all(z <= 0.001 for _, _, z in p):
+            return None
+        zc = sum(z for _, _, z in p) / 3
+        nz = face_normal(p).z
+        jitter = noise.noise(Vector((p[0][0] / size * 9, p[0][1] / size * 9, 3)) + off) * 0.08 * size
+        if zc > snowline + jitter and nz > 0.3:
+            return "SnowFar"
+        return "RockFar"
+    split_faces(a, pts, tri_quads(n, n), classify)
+
+HORIZON_NOTE = ("Décor lointain sans collision : à placer à 1 500 studs ou plus du joueur, derrière le massif, "
+                "dans la brume de l'Atmosphere (perspective bleutée). Matières `RockFar`/`SnowFar` en SmoothPlastic, couleurs "
+                "désaturées exprès : ne pas mettre Rock/Snow (bruit de texture inutile à cette distance).")
+
+@asset("peak_a", "P3", "horizon", "MET_Horizon_Peak_A", "Sommet lointain A : corne pyramidale", budget=4000, collide_all=False,
+       origin="au sol, au centre de la base", notes=[HORIZON_NOTE, "Silhouette de corne à trois arêtes, repère visuel principal de l'horizon."])
+def peak_a(a):
+    S = 500.0
+    peak(a, S, [(0, 0, 360, 2.0, 0.0, 1.0), (0, 0, 330, 1.25, R(20), 3.2), (0, 0, 330, 1.25, R(110), 3.0),
+                (60, -40, 230, 1.6, R(-30), 1.8)], 7, 70)
+
+@asset("peak_b", "P3", "horizon", "MET_Horizon_Peak_B", "Sommet lointain B : dôme glaciaire", budget=4000, collide_all=False,
+       origin="au sol, au centre de la base", notes=[HORIZON_NOTE, "Masse large et arrondie, très enneigée (glacier) : contraste avec la corne A."])
+def peak_b(a):
+    S = 540.0
+    peak(a, S, [(0, 0, 250, 0.95, 0.0, 1.0), (-70, 20, 270, 1.05, R(10), 1.6), (90, -10, 235, 1.0, R(-15), 1.4)], 13, 45, rough=0.05)
+
+@asset("peak_c", "P3", "horizon", "MET_Horizon_Peak_C", "Sommet lointain C : crête dentelée", budget=4000, collide_all=False,
+       origin="au sol, au centre de la base", notes=[HORIZON_NOTE, "Crête à plusieurs aiguilles, à placer de biais pour fermer une vallée."])
+def peak_c(a):
+    S = 540.0
+    rnd = random.Random(21)
+    cones = [(0, 0, 220, 1.0, R(0), 4.0)]
+    for k in range(6):
+        x = -200 + k * 80 + rnd.uniform(-15, 15)
+        cones.append((x, rnd.uniform(-20, 20), rnd.uniform(240, 320), 2.4, R(rnd.uniform(-20, 20)), 1.3))
+    peak(a, S, cones, 21, 90, rough=0.06)
+
+# =========================================================================================================
+# RIDEAU DE MONTAGNES (modules qui se raccordent bout a bout)
+CURTAIN_L, CURTAIN_D = 560.0, 140.0
+
+def edge_profile(y):
+    """Profil commun des extremites (raccord A-B-A-B)."""
+    t = y / CURTAIN_D
+    return 110.0 * t ** 1.5
+
+def curtain(a, seed, nx=64, ny=10):
+    a.sharp = 30
+    rnd = random.Random(seed)
+    off = Vector((rnd.uniform(0, 50), rnd.uniform(0, 50), 0))
+    cones = []
+    for k in range(15):
+        cones.append((-CURTAIN_L / 2 + (k + rnd.uniform(0.1, 0.9)) * CURTAIN_L / 15, rnd.uniform(CURTAIN_D * 0.45, CURTAIN_D * 1.0),
+                      rnd.uniform(120, 240), rnd.uniform(2.2, 3.4)))
+    pts = []
+    for j in range(ny + 1):
+        for i in range(nx + 1):
+            x = -CURTAIN_L / 2 + CURTAIN_L * i / nx
+            y = CURTAIN_D * j / ny
+            h = 30.0 * y / CURTAIN_D
+            for (px, py, ph, sl) in cones:
+                h = max(h, ph - sl * math.hypot(x - px, (y - py) * 1.3))
+            q = Vector((x / 50, y / 50, 0)) + off
+            h += 16 * noise.noise(q) + 10 * (1 - abs(noise.noise(q * 2.3)))
+            h *= min(1.0, (y / CURTAIN_D) * 2.5) ** 0.7
+            w = min(1.0, (CURTAIN_L / 2 - abs(x)) / 60.0)       # 0 aux bouts -> profil commun
+            w = w * w * (3 - 2 * w)
+            h = edge_profile(y) * (1 - w) + h * w
+            # avant (y = 0) vers +Y Blender : on retourne Y pour que la face visible regarde +Y
+            pts.append((x, CURTAIN_D - y - CURTAIN_D / 2, max(0.0, h)))
+    def classify(p):
+        zc = sum(z for _, _, z in p) / 3
+        nz = face_normal(p).z
+        if zc > 60 + 18 * noise.noise(Vector((p[0][0] / 40, p[0][1] / 40, 7)) + off) and nz > 0.3:
+            return "SnowFar"
+        return "RockFar"
+    split_faces(a, pts, tri_quads(nx, ny), classify, flip=True)
+
+CURTAIN_NOTE = ("Module de 560 m (2 000 studs) : la limite Roblox de 2 048 studs par MeshPart est respectée. Les deux bouts ont le même "
+                "profil : A et B se raccordent dans n'importe quel ordre (A-B-A-B…), en rotation 0°. Face visible vers +Y Blender (−Z Roblox).")
+
+@asset("mountain_curtain_a", "P3", "horizon", "MET_Horizon_Curtain_A", "Rideau de montagnes d'horizon, module A", budget=2000,
+       collide_all=False, origin="au sol, au centre du module", notes=[HORIZON_NOTE, CURTAIN_NOTE])
+def mountain_curtain_a(a):
+    curtain(a, 31)
+
+@asset("mountain_curtain_b", "P3", "horizon", "MET_Horizon_Curtain_B", "Rideau de montagnes d'horizon, module B", budget=2000,
+       collide_all=False, origin="au sol, au centre du module", notes=[HORIZON_NOTE, CURTAIN_NOTE])
+def mountain_curtain_b(a):
+    curtain(a, 47)
+
+# =========================================================================================================
+# FALAISE MODULAIRE (paroi verticale periodique en X : modules raccordables)
+CLIFF_W, CLIFF_H = 12.0, 10.0
+
+def cliff(a, seed, nx=20, nz=22):
+    a.sharp = 30
+    rnd = random.Random(seed)
+    ph = [rnd.uniform(0, 2 * math.pi) for _ in range(6)]
+    def depth(x, z):
+        u = 2 * math.pi * (x + CLIFF_W / 2) / CLIFF_W
+        d = 0.0
+        d += 1.9 * math.sin(2 * u + ph[0] + z * 0.35)
+        d += 1.2 * math.sin(3 * u + ph[1] - z * 0.6)
+        d += 0.8 * abs(math.sin(7 * u + ph[2] + z * 0.25))     # fissures verticales
+        strata = ((z + ph[3]) / 2.2) % 1.0
+        d += 1.5 * (1.0 - strata) ** 3                         # vires : la paroi recule vers le haut, la neige s'y pose
+        w = (math.sin(u / 2)) ** 2                            # 0 aux deux bouts -> raccord
+        return d * w + 0.25 * (1 - w) * math.sin(z * 0.9)
+    pts = []
+    for j in range(nz + 1):
+        for i in range(nx + 1):
+            x = -CLIFF_W / 2 + CLIFF_W * i / nx
+            u = 2 * math.pi * (x + CLIFF_W / 2) / CLIFF_W
+            w = math.sin(u / 2) ** 2
+            top = 1.0 + w * (0.16 * math.sin(3 * u + ph[4]) + 0.1 * math.sin(7 * u + ph[5]))   # crete dentelee
+            z = CLIFF_H * j / nz * top
+            lean = 0.12 * z                                   # paroi legerement inclinee vers l'arriere
+            pts.append((x, 1.2 - lean + depth(x, z), z))
+    quads = []
+    for j in range(nz):
+        for i in range(nx):
+            q = j * (nx + 1) + i
+            quads.append((q, q + nx + 1, q + nx + 2, q + 1))
+    # sommet : bande de neige plate vers l'arriere
+    top0 = nz * (nx + 1)
+    base = len(pts)
+    for i in range(nx + 1):
+        x, y, z = pts[top0 + i]
+        pts.append((x, y - 2.2, z + 0.15))
+    for i in range(nx):
+        quads.append((base + i, base + i + 1, top0 + i + 1, top0 + i))
+    def classify(p):
+        n = face_normal(p)
+        if n.z > 0.45:
+            return "Snow"
+        return "Rock"
+    tris = []
+    for q in quads:
+        tris += [(q[0], q[1], q[2]), (q[0], q[2], q[3])]
+    split_faces(a, pts, tris, classify)
+
+CLIFF_NOTE = ("Module de 12 m (≈ 42,9 studs) de large sur 10 m de haut : paroi périodique, A et B se raccordent sur X. Face rocheuse "
+              "vers +Y Blender (−Z Roblox), dos ouvert à enfoncer dans le Terrain. Vires horizontales où la neige se pose. "
+              "Collision : CollisionFidelity = Default (décomposition) si un avatar peut l'approcher, sinon CanCollide = false.")
+
+@asset("cliff_a", "P3", "cliffs", "MET_Nature_Cliff_A", "Falaise modulaire A", budget=2000, origin="au sol, au centre du module",
+       notes=[CLIFF_NOTE])
+def cliff_a(a):
+    cliff(a, 5)
+
+@asset("cliff_b", "P3", "cliffs", "MET_Nature_Cliff_B", "Falaise modulaire B", budget=2000, origin="au sol, au centre du module",
+       notes=[CLIFF_NOTE])
+def cliff_b(a):
+    cliff(a, 9)

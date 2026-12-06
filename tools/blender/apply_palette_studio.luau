@@ -1,0 +1,124 @@
+--!strict
+-- apply_palette_studio.luau : GÉNÉRÉ par tools/blender/build_assets.py depuis met_kit.PALETTE (ne pas éditer à la main).
+-- Propriétaire : art-blender-artist. Outil d'import, pas du code de jeu : rien ici n'est chargé par le jeu.
+-- Usage (le propriétaire, dans MET_Sandbox) : sélectionner le ou les Models importés par le 3D Importer, puis coller ce
+-- fichier dans la barre de commande de Studio et valider. Chaque MeshPart nommée <Modèle>_<Clé> reçoit Material, Color,
+-- Anchored, CanTouch = false, CanCollide et CollisionFidelity. Annulable par Ctrl+Z (un seul pas d'historique).
+-- Statut : généré, NON exécuté dans Studio à ce jour.
+local Selection = game:GetService("Selection")
+local ChangeHistoryService = game:GetService("ChangeHistoryService")
+
+type Entry = { material: string, color: string, collide: boolean }
+local PALETTE: { [string]: Entry } = {
+	Snow = { material = "Snow", color = "F4F7FB", collide = false }, -- neige au soleil : toits, chapeaux de neige
+	SnowShade = { material = "Snow", color = "C9D6EA", collide = false }, -- neige a l'ombre, congeres
+	WoodDark = { material = "WoodPlanks", color = "6B4528", collide = true }, -- bardage de chalet
+	WoodLight = { material = "Wood", color = "8A5A34", collide = true }, -- balcons, cadres, mobilier
+	Timber = { material = "Wood", color = "4A3020", collide = true }, -- poutres, portes, poteaux sombres
+	Bark = { material = "Wood", color = "4A3222", collide = true }, -- troncs, souches, buches
+	Stone = { material = "Cobblestone", color = "8C8C88", collide = true }, -- soubassements, cheminees
+	Concrete = { material = "Concrete", color = "9A9A96", collide = true }, -- socles de pylones et de gares
+	Roof = { material = "Slate", color = "3B3F46", collide = true }, -- rives et sous-faces de toit
+	Glass = { material = "SmoothPlastic", color = "FFB65C", collide = false }, -- fenetres eclairees (Neon la nuit)
+	GlassDark = { material = "Glass", color = "2B3A4F", collide = false }, -- vitrages eteints
+	Light = { material = "Neon", color = "FFB65C", collide = false }, -- ampoules, bandeaux lumineux
+	Steel = { material = "Metal", color = "8E959C", collide = true }, -- pylones, charpentes de gare (gris acier)
+	Iron = { material = "Metal", color = "2A2D33", collide = true }, -- fer forge, poulies, quincaillerie
+	Rubber = { material = "Rubber", color = "1C1C1E", collide = true }, -- pneus, galets de poulie
+	Red = { material = "SmoothPlastic", color = "C8282E", collide = true }, -- rouge signaletique : filets, secours, enseignes
+	Yellow = { material = "SmoothPlastic", color = "F2C230", collide = true }, -- canon a neige, signalisation
+	Orange = { material = "SmoothPlastic", color = "E8772E", collide = true }, -- filets a neige, carotte
+	White = { material = "SmoothPlastic", color = "F2F2EE", collide = false }, -- pictogrammes, bandes
+	Accent = { material = "SmoothPlastic", color = "2F6FD6", collide = false }, -- couleur de la piste, posee par le code
+	PisteGreen = { material = "SmoothPlastic", color = "2FA84F", collide = true }, -- panneau piste verte
+	PisteBlue = { material = "SmoothPlastic", color = "2F6FD6", collide = true }, -- panneau piste bleue
+	PisteRed = { material = "SmoothPlastic", color = "D63A3A", collide = true }, -- panneau piste rouge
+	PisteBlack = { material = "SmoothPlastic", color = "1A1A1A", collide = true }, -- panneau piste noire
+	Fabric = { material = "Fabric", color = "C8282E", collide = false }, -- toiles rouges : parasols, drapeaux, banderoles
+	FabricCream = { material = "Fabric", color = "EDE3CF", collide = false }, -- toiles claires : transats, banderoles
+	Fir = { material = "Grass", color = "1F3B2D", collide = false }, -- aiguilles de sapin
+	Rock = { material = "Rock", color = "7A7D84", collide = true }, -- rochers, falaises proches
+	RockFar = { material = "SmoothPlastic", color = "7F93B0", collide = false }, -- roche lointaine (perspective bleutee)
+	SnowFar = { material = "SmoothPlastic", color = "DCE6F3", collide = false }, -- neige lointaine
+}
+
+-- Modèles sans aucune collision (décor fin, horizon) et fidélité de collision par famille (Box sinon).
+local NO_COLLIDE: { [string]: boolean } = {
+	MET_Lift_TBar_Extended = true,
+	MET_Lift_TBar_Retracted = true,
+	MET_Sign_Marker_A = true,
+	MET_Sign_Pennant_A = true,
+	MET_Sign_SlalomGate_A = true,
+	MET_Sign_Stakes_A = true,
+	MET_Horizon_Peak_A = true,
+	MET_Horizon_Peak_B = true,
+	MET_Horizon_Peak_C = true,
+	MET_Horizon_Curtain_A = true,
+	MET_Horizon_Curtain_B = true,
+}
+local FIDELITY: { [string]: Enum.CollisionFidelity } = {
+	MET_Building_Rental_L1 = Enum.CollisionFidelity.Default,
+	MET_Building_Rental_L2 = Enum.CollisionFidelity.Default,
+	MET_Building_Cafe_L1 = Enum.CollisionFidelity.Default,
+	MET_Building_Cafe_L2 = Enum.CollisionFidelity.Default,
+	MET_Building_TicketBooth_A = Enum.CollisionFidelity.Default,
+	MET_Lift_StationBottom_A = Enum.CollisionFidelity.Default,
+	MET_Lift_StationTop_A = Enum.CollisionFidelity.Default,
+	MET_Lift_Pylon_A = Enum.CollisionFidelity.Default,
+	MET_Nature_Rock_A = Enum.CollisionFidelity.Hull,
+	MET_Nature_Rock_B = Enum.CollisionFidelity.Hull,
+	MET_Nature_Rock_C = Enum.CollisionFidelity.Hull,
+	MET_Nature_Rock_D = Enum.CollisionFidelity.Hull,
+	MET_Nature_Rock_E = Enum.CollisionFidelity.Hull,
+	MET_Nature_Stump_A = Enum.CollisionFidelity.Hull,
+	MET_Nature_Stump_B = Enum.CollisionFidelity.Hull,
+	MET_Building_PatrolHut_A = Enum.CollisionFidelity.Default,
+	MET_Equip_SnowCannon_A = Enum.CollisionFidelity.Default,
+	MET_Nature_Cliff_A = Enum.CollisionFidelity.Default,
+	MET_Nature_Cliff_B = Enum.CollisionFidelity.Default,
+}
+
+-- Matière lue par son nom (repli SmoothPlastic si une matière n'existe pas dans cette version de Studio).
+local function materialOf(name: string): Enum.Material
+	local ok, value = pcall(function()
+		return (Enum.Material :: any)[name]
+	end)
+	return if ok and value then value else Enum.Material.SmoothPlastic
+end
+
+local recording = ChangeHistoryService:TryBeginRecording("MET : palette du kit")
+local done, unknown = 0, {} :: { string }
+for _, root in Selection:Get() do
+	local parts = root:GetDescendants()
+	table.insert(parts, root)
+	for _, inst in parts do
+		if inst:IsA("MeshPart") then
+			local model, key = string.match(inst.Name, "^(.+)_(%a+)$")
+			local entry = if key then PALETTE[key] else nil
+			if entry and model then
+				inst.Material = materialOf(entry.material)
+				inst.Color = Color3.fromHex(entry.color)
+				inst.Anchored = true
+				inst.CanTouch = false
+				local collide = entry.collide and not NO_COLLIDE[model]
+				inst.CanCollide = collide
+				inst.CanQuery = collide
+				if collide then
+					inst.CollisionFidelity = FIDELITY[model] or Enum.CollisionFidelity.Box
+				end
+				done += 1
+			else
+				table.insert(unknown, inst:GetFullName())
+			end
+		elseif inst:IsA("BasePart") then
+			inst.Anchored = true
+		end
+	end
+end
+if recording then
+	ChangeHistoryService:FinishRecording(recording, Enum.FinishRecordingOperation.Commit)
+end
+print(`[MET] Palette appliquée à {done} MeshPart(s) ; sans clé reconnue : {#unknown}`)
+for _, name in unknown do
+	warn(`[MET] Clé de palette inconnue : {name}`)
+end
