@@ -1,3 +1,5 @@
+> **EN PAUSE depuis le 2026-12-06 (DEC-008)** : document gardé tel quel, plus mis à jour. Les décisions D1 à D8 de `docs/Decisions.md` priment sur son contenu.
+
 # Sécurité
 
 Propriétaire : security-engineer · Dernière mise à jour : 2026-12-06 · Statut : **phase 1 auditée par relecture statique (code jamais exécuté)**
@@ -28,7 +30,7 @@ Rapport détaillé : `docs/reports/security-phase1.md` (8 constats : 0 critique,
 | Budget | Environ 3 `UpdateAsync`/min pour 6 joueurs, retries 1/2/4 s, attente de budget ≤ 10 s. | `PlayerDataService.luau:134-173` |
 
 ### Risques acceptés
-- **Verrou de 30 min** : après un crash serveur, ou une libération impossible, le joueur ne peut pas jouer pendant 30 min au plus (décision du Studio Director, `TECHNICAL_ARCHITECTURE.md` §13).
+- **Verrou de 30 min** : après un crash serveur, ou une libération impossible, le joueur ne peut pas jouer pendant 30 min au plus (décision du Studio Director, `TechnicalArchitecture.md` §13).
 - **Distance contournable** : la position du personnage est gérée par le client. Sans conséquence en phase 1 : on n'achète que sur sa parcelle et avec ses fonds.
 - **Reste fractionnaire du revenu non sauvegardé** : moins de 1 € perdu par session.
 - **Achat ignoré sans retour** s'il suit le précédent de moins d'une seconde (UX).

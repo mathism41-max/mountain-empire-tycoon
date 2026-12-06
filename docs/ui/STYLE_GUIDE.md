@@ -1,3 +1,5 @@
+> **EN PAUSE depuis le 2026-12-06 (DEC-008)** : document gardé tel quel, plus mis à jour. Les décisions D1 à D8 de `docs/Decisions.md` priment sur son contenu.
+
 # Guide de style UI — Mountain Empire Tycoon
 
 Propriétaire : ui-ux-designer · Relecteur : art-director · Version 0.1 (phase 1) · 2026-12-06

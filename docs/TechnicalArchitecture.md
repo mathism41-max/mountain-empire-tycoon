@@ -156,7 +156,7 @@ Contrôleurs client : `PlotPromptController` (lead-luau-developer). Interface : 
 | Tests unitaires dans Studio via `test.project.json` + `RunAll` | Lune, Jest-Lua | Aucun runner installé ; pas de dépendance ; Lune reste la cible pour la CI |
 
 ## 14. Décisions en attente
-- **Runner de tests hors Studio** : Lune (recommandé pour les modules purs ; `EconomyMath` et `PlayerData` n'utilisent `script` que pour typer la Config) vs Jest-Lua. À enregistrer dans `docs/DECISIONS.md`.
+- **Runner de tests hors Studio** : Lune (recommandé pour les modules purs ; `EconomyMath` et `PlayerData` n'utilisent `script` que pour typer la Config) vs Jest-Lua. À enregistrer dans `docs/Decisions.md`.
 - Vérification de types : installer `luau-lsp` (analyse avec sourcemap Rojo) ou `luau-analyze`, et réparer Selene.
 - Modèle de serveur pour les visites (multiplayer-engineer).
 - Durée d'expiration du verrou de session (30 min actuellement).

@@ -1,7 +1,9 @@
+> **EN PAUSE depuis le 2026-12-06 (DEC-008)** : document gardé tel quel, plus mis à jour. Les décisions D1 à D8 de `docs/Decisions.md` priment sur son contenu.
+
 # Design de l'économie
 
 Propriétaire : economy-designer · Dernière mise à jour : 2026-12-06 · Statut : **v0.1 — phase 1, proposée au Studio Director**
-Références : `docs/design/PHASE1_SPEC.md` (H1–H5 acceptées), `docs/DECISIONS.md` (DEC-006 : euro €).
+Références : `docs/design/PHASE1_SPEC.md` (H1–H5 acceptées), `docs/Decisions.md` (DEC-006 : euro €).
 Valeurs : `src/shared/Config/Economy.luau` (source unique). Simulation : `py -I tools/validation/economy_sim.py` (lit le fichier Luau).
 
 ## Principes

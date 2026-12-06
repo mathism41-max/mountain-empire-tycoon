@@ -1,7 +1,7 @@
-# T3 — Relecture sécurité de TECHNICAL_ARCHITECTURE.md
+# T3 — Relecture sécurité de TechnicalArchitecture.md
 
 Auteur : security-engineer · Date : 2026-12-06 · Statut : `généré` (revue documentaire, aucun code dans `src/`, seulement des `.gitkeep`)
-Cible : `docs/TECHNICAL_ARCHITECTURE.md` (squelette, 41 lignes). Format : `[GRAVITÉ] section:ligne — risque — scénario — proposition`.
+Cible : `docs/TechnicalArchitecture.md` (squelette, 41 lignes). Format : `[GRAVITÉ] section:ligne — risque — scénario — proposition`.
 
 ## Critique
 - **[CRITIQUE] « Services serveur prévus » l.15-28** — Aucun service d'achat (`ProcessReceipt`) n'est prévu ni attribué. — Si chaque service gère ses propres achats, plusieurs `ProcessReceipt` s'écrasent ou un achat est accordé sans `PurchaseId` enregistré : doublons ou pertes de Robux. — Ajouter `MonetizationService` (propriétaire lead-luau, relecteur security) : seul point d'entrée `ProcessReceipt`, `PurchaseId` écrit dans les données joueur avant `PurchaseGranted`, `NotProcessedYet` si données non chargées ou sauvegarde en échec, gamepass vérifiés serveur avec cache + pcall.

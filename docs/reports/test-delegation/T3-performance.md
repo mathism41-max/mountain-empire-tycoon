@@ -1,4 +1,4 @@
-# T3 — Relecture performance de docs/TECHNICAL_ARCHITECTURE.md
+# T3 — Relecture performance de docs/TechnicalArchitecture.md
 
 Auteur : performance-engineer · Date : 2026-12-06 · Statut : **généré** (relecture documentaire)
 Aucune mesure effectuée : il n'existe ni code ni place. Tous les chiffres ci-dessous sont des **hypothèses** à confirmer par profilage (MicroProfiler, console F9) sur les scénarios S1-S3 (point 8).

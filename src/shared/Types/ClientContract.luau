@@ -1,7 +1,7 @@
 --!strict
 -- ClientContract : noms des attributs répliqués et types des messages serveur -> client (contrat pour le HUD). Propriétaire : lead-luau-developer.
 -- Le client LIT ces attributs et ÉCOUTE ces messages ; il n'écrit jamais rien qui fasse autorité.
--- Documentation complète (unités, moments de mise à jour) : docs/TECHNICAL_ARCHITECTURE.md §8.
+-- Documentation complète (unités, moments de mise à jour) : docs/TechnicalArchitecture.md §8.
 
 -- Attributs posés par le serveur sur l'objet Player (répliqués à tous les clients).
 local PlayerAttributes = table.freeze({

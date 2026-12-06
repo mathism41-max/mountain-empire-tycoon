@@ -6,7 +6,7 @@ description: "Architecture multijoueur Roblox : modèle de parcelles par serveur
 
 ## Modèle de serveur
 - Chaque serveur héberge N parcelles (une par joueur présent). Les stations sont sauvegardées par joueur ; une visite = charger la station d'un ami dans une parcelle du serveur où il se trouve, ou téléporter (TeleportService) vers son serveur.
-- Décision finale à enregistrer dans `docs/DECISIONS.md` avant implémentation.
+- Décision finale à enregistrer dans `docs/Decisions.md` avant implémentation.
 
 ## Permissions (matrice)
 | Rôle | Voir | Skier | Construire | Gérer finances | Inviter |

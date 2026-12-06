@@ -2,7 +2,7 @@
 -- HudController : relie les attributs répliqués du joueur et le Remote EconomyFeedback à la vue HudView. Propriétaire : ui-ux-designer (contrôleur du HUD, relecture lead-luau-developer).
 -- Lecture seule : le serveur décide de tout (solde, revenu, achats, gain hors ligne) ; ce contrôleur ne fait que
 -- valider la FORME des données reçues puis les mettre en texte. Il n'envoie aucune requête au serveur.
--- Contrat : src/shared/Types/ClientContract.luau et docs/TECHNICAL_ARCHITECTURE.md §8. Écran : docs/ui/HUD.md.
+-- Contrat : src/shared/Types/ClientContract.luau et docs/TechnicalArchitecture.md §8. Écran : docs/ui/HUD.md.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

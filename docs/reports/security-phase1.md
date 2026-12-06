@@ -3,7 +3,7 @@
 Auteur : security-engineer · Date : 2026-12-06 · Méthode : relecture statique (skill `roblox-security-review`). **Le code n'a jamais été exécuté** : aucun constat n'a été vérifié en Studio.
 
 ## Périmètre relu
-`src/server/Services/PlayerDataService.luau`, `PlotService.luau`, `EconomyService.luau`, `src/server/main.server.luau`, `src/shared/Net.luau`, `src/shared/Utilities/Guard.luau`, `RateLimiter.luau`, `EconomyMath.luau`, `Signal.luau`, `src/shared/Types/PlayerData.luau`, `Network.luau`, `ClientContract.luau`, `src/shared/Config/Deployment.luau`, `Economy.luau`, `src/client/Controllers/PlotPromptController.luau`, `docs/TECHNICAL_ARCHITECTURE.md`, `tests/manual/PHASE1_TESTS.md` (TC-P1-16 à 18, annexes B et C).
+`src/server/Services/PlayerDataService.luau`, `PlotService.luau`, `EconomyService.luau`, `src/server/main.server.luau`, `src/shared/Net.luau`, `src/shared/Utilities/Guard.luau`, `RateLimiter.luau`, `EconomyMath.luau`, `Signal.luau`, `src/shared/Types/PlayerData.luau`, `Network.luau`, `ClientContract.luau`, `src/shared/Config/Deployment.luau`, `Economy.luau`, `src/client/Controllers/PlotPromptController.luau`, `docs/TechnicalArchitecture.md`, `tests/manual/PHASE1_TESTS.md` (TC-P1-16 à 18, annexes B et C).
 
 ## Synthèse
 | Gravité | Nombre |
@@ -22,7 +22,7 @@ Aucun chemin trouvé, à la lecture, qui permette à un client de créer de l'ar
 ### S1-01
 `[GRAVITÉ: moyenne] src/server/Services/PlayerDataService.luau:259-262 et 207-218 — l'attente de la libération locale est bornée à 30 s, puis le verrou du même JobId est quand même considéré comme périmé`
 
-- **Problème.** `tryAcquire` ignore un verrou dont le `jobId` est celui du serveur courant, en partant du principe qu'un nouveau chargement « attend toujours la fin de la libération locale » (commentaire l. 207-208, et `TECHNICAL_ARCHITECTURE.md` §5). Or l'attente l. 260 s'arrête après `LOCK_MAX_WAIT` (30 s). Une libération qui échoue peut durer bien plus longtemps : 3 essais (`RELEASE_ATTEMPTS`), 10 s d'attente entre deux essais, et pour chaque essai 4 tentatives avec 1 + 2 + 4 s de backoff, plus jusqu'à 10 s d'attente de budget par tentative. Au total, plus de 40 s, et jusqu'à plusieurs minutes.
+- **Problème.** `tryAcquire` ignore un verrou dont le `jobId` est celui du serveur courant, en partant du principe qu'un nouveau chargement « attend toujours la fin de la libération locale » (commentaire l. 207-208, et `TechnicalArchitecture.md` §5). Or l'attente l. 260 s'arrête après `LOCK_MAX_WAIT` (30 s). Une libération qui échoue peut durer bien plus longtemps : 3 essais (`RELEASE_ATTEMPTS`), 10 s d'attente entre deux essais, et pour chaque essai 4 tentatives avec 1 + 2 + 4 s de backoff, plus jusqu'à 10 s d'attente de budget par tentative. Au total, plus de 40 s, et jusqu'à plusieurs minutes.
 - **Scénario.** Le DataStore répond mal (panne partielle, throttling). Le joueur quitte le serveur A : la sauvegarde de départ de la session 1 échoue et repart en essai. Il revient sur **le même serveur** (rejoindre un ami, reconnexion après une coupure). Au bout de 30 s, `loadProfile` continue : `tryAcquire` voit un verrou portant le JobId de A, le juge périmé et charge l'**ancien** enregistrement. L'essai suivant de la session 1 trouve un `sessionId` différent : `lockLost`, écriture abandonnée. Tout ce qui a été gagné ou acheté depuis la dernière sauvegarde réussie de la session 1 est perdu (retour en arrière). Il n'y a pas de duplication. Effet secondaire mineur : la session 2 reverse un gain hors ligne calculé depuis le `lastSavedAt` de la session 1, donc pour une période où le joueur était en ligne (à 25 %, ce qui reste inférieur à ce qu'il a perdu).
 - **Correctif proposé** (lead-luau-developer). Ne jamais charger tant que la libération locale n'est pas terminée. Si elle dépasse le délai, refuser le chargement :
   ```lua
@@ -34,7 +34,7 @@ Aucun chemin trouvé, à la lecture, qui permette à un client de créer de l'ar
   	return
   end
   ```
-  Avec ce garde-fou, quand `releasingUserIds[userId]` vaut `nil`, la session locale est terminée : soit libérée, soit verrou perdu, soit abandonnée après 3 essais. L'hypothèse « verrou du même JobId = périmé » devient alors vraie. Corriger aussi le commentaire l. 207-208 et `TECHNICAL_ARCHITECTURE.md` §5.
+  Avec ce garde-fou, quand `releasingUserIds[userId]` vaut `nil`, la session locale est terminée : soit libérée, soit verrou perdu, soit abandonnée après 3 essais. L'hypothèse « verrou du même JobId = périmé » devient alors vraie. Corriger aussi le commentaire l. 207-208 et `TechnicalArchitecture.md` §5.
 
 ### S1-02
 `[GRAVITÉ: moyenne] src/shared/Config/Deployment.luau:13 et src/server/Services/PlayerDataService.luau:494-495 — la liste blanche vide fait écrire un futur jeu public dans le store _DEV, partagé avec les tests`
@@ -101,7 +101,7 @@ Aucun chemin trouvé, à la lecture, qui permette à un client de créer de l'ar
 
 - **Problème.** `SecondsToAfford` renvoie `math.huge` si le revenu est nul, et cette valeur part telle quelle dans `secondsToAfford`. Avec la Config actuelle (`BaseIncomePerMinute = 10`), c'est impossible. Ça le devient si un futur malus ramène le revenu à 0.
 - **Scénario.** Le HUD affiche « inf » ou plante sur un formatage d'entier : pas de risque serveur, mais une donnée non finie qui traverse le réseau.
-- **Correctif proposé.** Côté serveur, envoyer `-1` (« inconnu ») quand la valeur n'est pas finie. Côté client (ui-ux-designer), valider `typeof` et la finitude avant affichage, comme le demande déjà `TECHNICAL_ARCHITECTURE.md` §8.
+- **Correctif proposé.** Côté serveur, envoyer `-1` (« inconnu ») quand la valeur n'est pas finie. Côté client (ui-ux-designer), valider `typeof` et la finitude avant affichage, comme le demande déjà `TechnicalArchitecture.md` §8.
 
 ---
 
@@ -119,7 +119,7 @@ Aucun chemin trouvé, à la lecture, qui permette à un client de créer de l'ar
 - **ProcessReceipt** : absent en phase 1 (aucun produit Robux). `processedPurchases` est réservé.
 
 ## Risques acceptés (décision existante, à réévaluer)
-- Verrou de 30 min : après un crash serveur, le joueur est expulsé à chaque tentative pendant 30 min au plus (`TECHNICAL_ARCHITECTURE.md` §13).
+- Verrou de 30 min : après un crash serveur, le joueur est expulsé à chaque tentative pendant 30 min au plus (`TechnicalArchitecture.md` §13).
 - La vérification de distance s'appuie sur la position du `HumanoidRootPart`, gérée par le client : un tricheur peut s'en affranchir en se téléportant, sans gain, puisqu'il ne peut acheter que sur sa parcelle et avec ses propres fonds.
 - Le revenu fractionnaire (`carries`) n'est pas sauvegardé : moins de 1 € perdu par session.
 - Un achat légitime fait moins d'une seconde après le précédent est ignoré sans retour au joueur (point d'UX, pas de sécurité).

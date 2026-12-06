@@ -17,13 +17,13 @@ Qu'un nouveau contributeur (humain ou agent) comprenne le projet sans poser de q
 
 ## Responsabilités
 - Maintenir README.md et les guides (docs/guides/).
-- Tenir docs/DECISIONS.md à jour à partir des décisions du Studio Director et du propriétaire.
+- Tenir docs/Decisions.md à jour à partir des décisions du Studio Director et du propriétaire.
 - Documenter installation, outils et procédures.
 - Signaler les documents devenus obsolètes.
 
 ## Périmètre (fichiers dont tu es propriétaire)
 - README.md
-- docs/DECISIONS.md
+- docs/Decisions.md
 - docs/guides/
 
 ## Limites

@@ -53,4 +53,11 @@ Ajustements de la phase 1 :
 - Aucun code de gameplay avant validation du rapport d'installation par le créateur.
 - Règles inchangées : rien installer, supprimer ou remplacer dans la configuration sans accord ; aucune dépense ; aucun fournisseur payant ; aucune clé ni identifiant dans les fichiers.
 
-Remarque : sous Windows, `docs/Decisions.md` et `docs/DECISIONS.md` désignent le même fichier.
+Remarque : sous Windows, `docs/Decisions.md` et `docs/Decisions.md` désignent le même fichier.
+
+## DEC-008 — Organisation à 5 rôles, documents actifs, rapport d'installation (2026-12-06)
+Statut : acceptée (par le propriétaire)
+- Agents actifs : game-economy-designer (fusion 01 + 09), lead-luau-developer, art-blender-artist (fusion 04 + 05 + 15), qa-engineer. Les 14 anciens fichiers sont déplacés, sans suppression, dans `.claude/agents-archive/` (non chargés). Les 12 skills restent.
+- Documents actifs : GDD (à raccourcir), TechnicalArchitecture (renommé depuis TECHNICAL_ARCHITECTURE), Decisions (renommé depuis DECISIONS). En référence : INSTALLATION_REPORT, Audit_2026-12-06. En pause (bandeau en tête) : NARRATIVE_BIBLE, ECONOMY_DESIGN, QA_PLAN, SECURITY, ROADMAP, DELEGATION_TEST_PLAN, design/PHASE1_SPEC, ui/. ART_BIBLE reste la référence de style.
+- Le rapport d'installation (`docs/INSTALLATION_REPORT.md`) est **validé** par le propriétaire.
+- Feu vert pour le test du pipeline sur le banc dans une place de test MET_Sandbox (jamais le vrai projet). Import par le propriétaire avec le 3D Importer (D7).

@@ -1,12 +1,14 @@
+> **EN PAUSE depuis le 2026-12-06 (DEC-008)** : document gardé tel quel, plus mis à jour. Les décisions D1 à D8 de `docs/Decisions.md` priment sur son contenu.
+
 # Plan de QA
 
 Propriétaire : qa-engineer · Dernière mise à jour : 2026-12-06 · Statut : **v0.2 — phase 1 planifiée (30 cas), aucun test exécuté**
-Références : `docs/design/PHASE1_SPEC.md` (H1–H5 acceptées), `docs/ECONOMY_DESIGN.md` v0.1, `docs/TECHNICAL_ARCHITECTURE.md` §5–§8 et §11, `docs/ui/HUD.md` v0.1, `tests/unit/README.md`, `docs/reports/security-phase1.md`, skill `qa-testing-workflow`.
+Références : `docs/design/PHASE1_SPEC.md` (H1–H5 acceptées), `docs/ECONOMY_DESIGN.md` v0.1, `docs/TechnicalArchitecture.md` §5–§8 et §11, `docs/ui/HUD.md` v0.1, `tests/unit/README.md`, `docs/reports/security-phase1.md`, skill `qa-testing-workflow`.
 
 ## Niveaux de test
 | Niveau | Dossier | Exécuté par | État |
 |---|---|---|---|
-| Unitaires (modules purs : `EconomyMath`, `Format`, `PlayerData`) | `tests/unit/` (propriétaire : lead-luau-developer) | le propriétaire, dans Studio : place locale construite par `rojo build test.project.json`, puis `RunAll` dans la barre de commande — cas **TC-P1-00** | 2 specs écrites, **jamais exécutées** ; runner hors Studio (Lune) envisagé pour la CI, décision à enregistrer dans `docs/DECISIONS.md` |
+| Unitaires (modules purs : `EconomyMath`, `Format`, `PlayerData`) | `tests/unit/` (propriétaire : lead-luau-developer) | le propriétaire, dans Studio : place locale construite par `rojo build test.project.json`, puis `RunAll` dans la barre de commande — cas **TC-P1-00** | 2 specs écrites, **jamais exécutées** ; runner hors Studio (Lune) envisagé pour la CI, décision à enregistrer dans `docs/Decisions.md` |
 | Intégration (services ensemble, en Studio) | `tests/integration/` | qa-engineer (rédaction), propriétaire (exécution) | aucun en phase 1 : couvert par les cas manuels E1/E2 |
 | Manuels (procédures pas à pas) | `tests/manual/` | le propriétaire, dans Roblox Studio | phase 1 : `tests/manual/PHASE1_TESTS.md` (30 cas : TC-P1-00 à TC-P1-29) |
 

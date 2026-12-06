@@ -1,7 +1,7 @@
 --!strict
 -- PlayerDataService : chargement/sauvegarde des données joueur (DataStore + verrou de session via UpdateAsync). Propriétaire : lead-luau-developer.
 --
--- Garanties (docs/TECHNICAL_ARCHITECTURE.md §5, spec PHASE1 §2 et §7) :
+-- Garanties (docs/TechnicalArchitecture.md §5, spec PHASE1 §2 et §7) :
 -- - Aucune écriture pour un profil non chargé : seules les sessions dont le chargement a réussi sont sauvegardées.
 -- - Verrou { jobId, sessionId, lockedAt } posé au chargement, rafraîchi à chaque sauvegarde, libéré au départ.
 --   Un verrou d'un autre serveur de moins de LOCK_EXPIRY_SECONDS bloque le chargement (attente puis Kick).

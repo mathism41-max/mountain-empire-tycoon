@@ -1,7 +1,7 @@
 # Cas de test manuels — Phase 1 (parcelles, données joueur, économie de base, HUD)
 
 Propriétaire : qa-engineer · Dernière mise à jour : 2026-12-06 · Statut : **v0.2 — rédigé, aucun cas exécuté**
-Références : `docs/design/PHASE1_SPEC.md` (critères 1 à 16), `docs/ECONOMY_DESIGN.md` v0.1, `docs/TECHNICAL_ARCHITECTURE.md` §5–§8, `docs/ui/HUD.md` v0.1, `tests/unit/README.md`, `docs/reports/security-phase1.md` (S1-03), `docs/QA_PLAN.md` (environnements E0–E4, traçabilité, risques).
+Références : `docs/design/PHASE1_SPEC.md` (critères 1 à 16), `docs/ECONOMY_DESIGN.md` v0.1, `docs/TechnicalArchitecture.md` §5–§8, `docs/ui/HUD.md` v0.1, `tests/unit/README.md`, `docs/reports/security-phase1.md` (S1-03), `docs/QA_PLAN.md` (environnements E0–E4, traçabilité, risques).
 
 Changements v0.2 : TC-P1-00 (tests unitaires) ajouté ; annexe B renseignée à partir de l'architecture et de `ClientContract.luau` ; TC-P1-16 B, 17 B et 18 réécrits (il n'existe **aucune Remote d'achat**, l'attaque réelle est le déclenchement forcé de l'invite de proximité, constat S1-03) ; nouvel extrait C-3 ; cas du HUD TC-P1-24 à 29 ; états de parcelle en anglais (`Free`/`Reserved`/`Occupied`) ; TC-P1-19 adapté au mode « mémoire » de Studio ; TC-P1-20 aligné sur l'architecture (schéma plus récent = renvoi).
 
@@ -115,7 +115,7 @@ Résultat attendu :
 - Les 6 éléments sont présents, tous au niveau 0 (attribut `Level` = 0 sur chaque `MET_Element_<id>`) ; le panneau d'entrée n'affiche pas ton nom.
 - HUD : solde **150 €**, revenu **+10 €/min** ; le solde commence à monter lentement.
 - Attributs de la parcelle : `State` = `Occupied`, `OwnerUserId` = ton UserId, `OwnerName` = ton nom d'affichage, `PlotIndex` identique à celui de ton objet Player.
-- Tutoriel « Bienvenue dans ta station héritée » avec flèche vers le guichet : **fonction non livrée** (ProgressionService absent, `TECHNICAL_ARCHITECTURE.md` §7). Noter « absent » ; ce point est Bloqué, pas Échoué, et n'empêche pas de valider les autres points.
+- Tutoriel « Bienvenue dans ta station héritée » avec flèche vers le guichet : **fonction non livrée** (ProgressionService absent, `TechnicalArchitecture.md` §7). Noter « absent » ; ce point est Bloqué, pas Échoué, et n'empêche pas de valider les autres points.
 
 Résultat obtenu :
 Preuve :
@@ -582,7 +582,7 @@ Critères couverts : 13 (partiel), risques R1 et R2
 Environnement : E0 + E1
 
 Préconditions : un profil existant pour ton compte (TC-P1-07 fait).
-Limite importante : en Studio, quand l'accès aux API est coupé, le jeu ne renvoie pas le joueur : il bascule volontairement sur un **store en mémoire** vide (`TECHNICAL_ARCHITECTURE.md` §5). Ce cas vérifie donc que ce mode ne touche jamais au vrai profil `_DEV`. Le renvoi avec message d'erreur (critère 13) est vérifié par TC-P1-20 (profil illisible) et, pour une vraie panne de DataStore, par la partie B, qui exige un interrupteur de test `[B-10]` **absent à ce jour**.
+Limite importante : en Studio, quand l'accès aux API est coupé, le jeu ne renvoie pas le joueur : il bascule volontairement sur un **store en mémoire** vide (`TechnicalArchitecture.md` §5). Ce cas vérifie donc que ce mode ne touche jamais au vrai profil `_DEV`. Le renvoi avec message d'erreur (critère 13) est vérifié par TC-P1-20 (profil illisible) et, pour une vraie panne de DataStore, par la partie B, qui exige un interrupteur de test `[B-10]` **absent à ce jour**.
 
 Étapes — partie A (accès aux API coupé) :
 1. Exécute C-1, copie la sortie dans un fichier texte (« avant »).
@@ -680,7 +680,7 @@ Statut : Non exécuté
 Critères couverts : 11 (étape du tutoriel) ; spec §6. Voir question Q4 du plan de QA.
 Environnement : E1 + E0
 
-Préconditions : profil neuf (C-4). **ProgressionService livré** : à ce jour aucune logique de tutoriel n'existe (`TECHNICAL_ARCHITECTURE.md` §7) ; tant que ce n'est pas le cas, le cas est **Bloqué**.
+Préconditions : profil neuf (C-4). **ProgressionService livré** : à ce jour aucune logique de tutoriel n'existe (`TechnicalArchitecture.md` §7) ; tant que ce n'est pas le cas, le cas est **Bloqué**.
 
 Étapes :
 1. Play Solo. Note le premier message et la flèche.
@@ -895,7 +895,7 @@ Revenus de référence : rien de réparé 10 €/min ; guichet N1 35 €/min ; g
 Hors ligne à 65 €/min : 16,25 € par minute d'absence ; 1 h → 975 € ; 2 h ou plus → 1 950 €.
 Tolérance de comparaison de soldes : ± 1 versement (revenu/min ÷ 30), + 1 € d'arrondi.
 
-## Annexe B — Repères techniques (sources : `docs/TECHNICAL_ARCHITECTURE.md` §5–§8, `src/shared/Types/ClientContract.luau`, lus le 2026-12-06)
+## Annexe B — Repères techniques (sources : `docs/TechnicalArchitecture.md` §5–§8, `src/shared/Types/ClientContract.luau`, lus le 2026-12-06)
 À reconfirmer par le lead-luau-developer s'il modifie ces points (correctifs en cours). Si Studio montre autre chose, noter l'écart et marquer le cas Bloqué.
 
 | Repère | Information | Valeur |

@@ -34,4 +34,4 @@ Fichier `tests/unit/<Nom>.spec.luau` (ModuleScript `<Nom>.spec`) qui renvoie `fu
 
 ## Statut
 Écrits le 2026-12-06, **jamais exécutés** à ce jour (ni dans Studio, ni hors Studio). Les valeurs attendues du parcours glouton (2 936 s, attente max 720 s) ont été recoupées avec `tools/validation/economy_sim.py` et un miroir JavaScript des formules, pas avec le code Luau lui-même.
-Évolution prévue : runner hors Studio (Lune) pour la CI, décision à enregistrer dans `docs/DECISIONS.md`.
+Évolution prévue : runner hors Studio (Lune) pour la CI, décision à enregistrer dans `docs/Decisions.md`.

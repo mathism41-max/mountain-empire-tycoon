@@ -28,7 +28,7 @@ function PlotService.Start() end     -- connexions d'événements, boucles
 
 return PlotService
 ```
-- Pas de framework tiers sans décision enregistrée dans `docs/DECISIONS.md`.
+- Pas de framework tiers sans décision enregistrée dans `docs/Decisions.md`.
 - Dépendances entre services : `require` explicite, jamais de dépendance circulaire. Si besoin, passer par un événement (BindableEvent / Signal maison).
 
 ## Nommage

@@ -9,13 +9,13 @@ description: "Conventions de documentation du studio : structure des docs, journ
 |---|---|
 | docs/GDD.md | Game Designer |
 | docs/NARRATIVE_BIBLE.md | Narrative Designer |
-| docs/TECHNICAL_ARCHITECTURE.md | Lead Luau Developer |
+| docs/TechnicalArchitecture.md | Lead Luau Developer |
 | docs/ART_BIBLE.md | Art Director |
 | docs/ECONOMY_DESIGN.md | Economy Designer |
 | docs/QA_PLAN.md | QA Engineer |
 | docs/SECURITY.md | Security Engineer |
 | docs/ROADMAP.md | Studio Director |
-| docs/DECISIONS.md, README.md, docs/guides/ | Technical Writer |
+| docs/Decisions.md, README.md, docs/guides/ | Technical Writer |
 
 ## Journal des décisions (format)
 ```

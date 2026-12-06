@@ -24,7 +24,7 @@ Le jeu tourne bien sur mobile d'entrée de gamme avec une station développée e
 ## Périmètre (fichiers dont tu es propriétaire)
 - docs/reports/perf-*
 - tools/validation/perf*
-- Section 'Budgets de performance' de docs/TECHNICAL_ARCHITECTURE.md (proposée au Lead Luau Developer)
+- Section 'Budgets de performance' de docs/TechnicalArchitecture.md (proposée au Lead Luau Developer)
 
 ## Limites
 - Propose les optimisations au propriétaire du module plutôt que de réécrire son code.

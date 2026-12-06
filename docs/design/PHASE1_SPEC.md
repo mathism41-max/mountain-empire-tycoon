@@ -1,7 +1,9 @@
+> **EN PAUSE depuis le 2026-12-06 (DEC-008)** : document gardé tel quel, plus mis à jour. Les décisions D1 à D8 de `docs/Decisions.md` priment sur son contenu.
+
 # Spécification fonctionnelle — Phase 1 : parcelles, données joueur, économie de base
 
 Propriétaire : game-designer · Dernière mise à jour : 2026-12-06 · Statut : **v0.1 — proposée, à valider par le Studio Director**
-Références : `docs/GDD.md`, `docs/DECISIONS.md` (DEC-006 : euro €, hiver permanent), `docs/ROADMAP.md`.
+Références : `docs/GDD.md`, `docs/Decisions.md` (DEC-006 : euro €, hiver permanent), `docs/ROADMAP.md`.
 Hors périmètre : construction libre (phase 2), pistes et remontées jouables (phase 3), visiteurs (phase 4), employés (phase 5).
 
 Les valeurs chiffrées marquées « indicatif » sont des fourchettes. Les valeurs finales sont fixées par l'economy-designer dans `docs/ECONOMY_DESIGN.md`. Tout calcul d'argent est fait par le serveur.

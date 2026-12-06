@@ -1,6 +1,6 @@
 --!strict
 -- Deployment : listes blanches des places (store de production, store _DEV ou données désactivées). Propriétaire : lead-luau-developer.
--- Règle « fermé par défaut » (docs/TECHNICAL_ARCHITECTURE.md §5), appliquée par PlayerDataService.Init :
+-- Règle « fermé par défaut » (docs/TechnicalArchitecture.md §5), appliquée par PlayerDataService.Init :
 --   - Studio (RunService:IsStudio())         -> TOUJOURS "PlayerData_v1_DEV", quelles que soient ces listes ;
 --   - game.PlaceId dans ProductionPlaceIds    -> "PlayerData_v1" (production) ;
 --   - game.PlaceId dans TestPlaceIds          -> "PlayerData_v1_DEV" (places de test publiées) ;

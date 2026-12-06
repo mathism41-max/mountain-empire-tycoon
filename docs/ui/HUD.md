@@ -1,8 +1,10 @@
+> **EN PAUSE depuis le 2026-12-06 (DEC-008)** : document gardé tel quel, plus mis à jour. Les décisions D1 à D8 de `docs/Decisions.md` priment sur son contenu.
+
 # Écran — HUD de la phase 1
 
 Propriétaire : ui-ux-designer · Version 0.1 · 2026-12-06
 Code : `src/client/Controllers/HudController.luau` (données → texte) et `src/client/UI/HudView.luau` (affichage).
-Spécification : `docs/design/PHASE1_SPEC.md` §5 · Contrat : `docs/TECHNICAL_ARCHITECTURE.md` §8, `src/shared/Types/ClientContract.luau`.
+Spécification : `docs/design/PHASE1_SPEC.md` §5 · Contrat : `docs/TechnicalArchitecture.md` §8, `src/shared/Types/ClientContract.luau`.
 
 ## Objectif
 Montrer en un coup d'œil combien le joueur possède et combien sa station rapporte, et lui répondre à chaque achat.
