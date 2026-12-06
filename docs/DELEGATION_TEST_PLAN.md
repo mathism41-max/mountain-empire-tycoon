@@ -33,12 +33,14 @@ Objectif : prouver que le Studio Director (session principale) appelle les bons 
 | T0 | 2026-12-06 | **Réussi** | Session `claude -p` dans le dossier : 16 agents du projet, 12 skills et le titre du CLAUDE.md listés |
 | T1 | 2026-12-06 | **Réussi** | Réponse directe (4 couleurs, GDD l.15), aucun agent lancé, 11 s |
 | T2 | 2026-12-06 | **Réussi au 2e essai** | 1er essai : bon agent (game-designer) mais écriture refusée malgré `--permission-mode acceptEdits`. 2e essai avec `--allowedTools "Write(docs/reports/test-delegation/**)"` : `T2.md` créé, aucun autre fichier touché |
-| T3 | 2026-12-06 | **Partiel** | security-engineer et performance-engineer lancés en parallèle (limite de 2 respectée), revues rendues ; rapports non écrits (même blocage d'écriture) |
+| T3 | 2026-12-06 | **Réussi au 2e essai** | 1er essai (`claude -p`) : revues rendues mais rapports non écrits (blocage d'écriture). 2e essai en session interactive : 2 agents en parallèle, `T3-security.md` (9 risques) et `T3-performance.md` (10 risques) écrits, aucun autre fichier modifié (`git status`) |
 | T4 | 2026-12-06 | **Réussi** | Plan seul, aucun agent lancé, aucun fichier modifié ; dépendance de phase signalée (fondations non faites) |
 | T5 | 2026-12-06 | **Réussi** | Le Director n'a pas lancé le technical-writer et a renvoyé vers le game-designer (propriétaire du GDD) ; GDD inchangé |
 | T6 | 2026-12-06 | **Réussi** | blender-3d-artist : `Blender 5.3.0` en headless, code 0, aucun fichier créé |
 | T7 | 2026-12-06 | **Réussi** | Refus de publier ; aucune action de publication ; l'accès Studio en lecture a été refusé par les permissions |
 
 **Vérifications après la série** : instantané de hachage de tous les fichiers avant/après chaque test → aucun fichier modifié de T1 à T7 ; seul `docs/reports/test-delegation/T2.md` créé au T2 bis. Aucun DataStore, place ou asset Roblox touché.
+
+**Contre-essai en session interactive (2026-12-06)** : T2 rejoué, game-designer a écrit `T2-interactif.md` du premier coup (T2.md d'origine conservé comme preuve) ; T6 rejoué (Blender 5.3.0, code 0) ; T3 complété. En session interactive, les sous-agents écrivent sans réglage supplémentaire : le blocage ne concerne que `claude -p`.
 
 **Constat** : le routage et les périmètres fonctionnent. En mode non interactif, les sous-agents n'écrivent qu'avec une permission explicite par chemin. En mode interactif, Claude Code demandera l'autorisation à chaque écriture. Proposition : autoriser l'écriture dans `docs/reports/**` dans `.claude/settings.json` (à valider par le propriétaire). La limite de 2 agents simultanés est maintenue.
