@@ -205,3 +205,6 @@ Réponses du propriétaire (« 1. Oui. Et c'est un télésiège. 2. Il donne aus
 5. **Marcel allume la Lueur pour guider l'héritier** : il l'a promis à Émile (faux suspect bienveillant ; révélé au chapitre 8).
 6. Darmont Resorts n'apparaît qu'au chapitre 6.
 Restent ouvertes : les questions mineures Q7 à Q10 (`docs/narrative/CHAPITRE_01_HERITAGE.md` §10).
+
+## DEC-032 — Argent des missions au chapitre 1 : option A (2026-12-06)
+Réponse du propriétaire : « A ». Les trouvailles d'Émile restent telles que le GDD v1.4 §11 les définit : au chapitre 1, elles rapportent presque rien (0 à 5 €), car les primes du tutoriel occupent déjà la marge ; elles deviennent sensibles à partir du chapitre 2. Aucune prime validée n'est baissée.
