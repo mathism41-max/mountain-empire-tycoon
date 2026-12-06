@@ -82,3 +82,12 @@ Pas de MetalnessMap (bois et pierre, métal = 0), pas de carte d'occlusion (rien
 - `porte` : porte en planches, centre x = -0.62 m (à droite vue de face), seuil z = 0.18 m, 0.88 × 1.96 m (≈ 7.0 studs)
 - `enseigne` : MeshPart `MET_Building_Rental_L1_V3_Red` seule : planche 1.20 × 0.34 m sur le pignon, face avant (+Y Blender = façade −Z Roblox) à z = 2.58–2.92 m ; cible du SurfaceGui « Location » (texte non modélisé)
 - `toit` : deux pans de 35°, faîtage selon la profondeur (pignon en façade), débords : égouts 0.38 m, pignon avant 0.55 m, arrière 0.30 m
+
+## Import dans MET_Sandbox (Studio Director, 2026-12-07)
+
+Accord du créateur le 2026-12-07 (« Je valide oui ») : import, et zones recolorables porte (1), encadrements (2), planches de rive (3) au lieu de murs, porte, enseigne.
+- Modèle envoyé : asset **82781857640983** ; `FinishImport` : 14 MeshParts, taille 16,48 × 14,66 × 12,46 (facteur 3,571, lien de package retiré), rangé à `ReplicatedStorage.MET_Assets.Buildings.MET_Building_Rental_L1_V3`.
+- Finition (contenu de `finish_rental_l1_v3_studio.luau`) : 14 MeshParts, 4 SurfaceAppearance avec les images de la v2 (aucun nouvel envoi).
+- Copie dans `Workspace.MET_TestCompare` à x −1276 (v1 à −1250, v2 à −1224). Captures : `docs/reports/location-n1/studio-qualite-haute.jpg`, `studio-qualite-basse.jpg`, `studio-trois-versions-qualite-haute.jpg`. Pas d'avatar sur les captures (mode Édition).
+- Statut : **importé dans Studio**. Pas encore vérifié en jeu : le niveau 1 de la location pointe encore vers la v1 (à faire par le Lead, avec le SurfaceGui « Location » et la nouvelle correspondance des zones recolorables).
+- Place sauvegardée (version 107).
