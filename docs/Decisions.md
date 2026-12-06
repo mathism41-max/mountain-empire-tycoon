@@ -43,7 +43,7 @@ Statut : acceptée (par le propriétaire). Elles priment sur toute décision ant
 - **D4** Pilier dominant : construction + gestion de la station.
 - **D5** Seulement 5 rôles pendant 3 mois : Studio Director (session principale), Game & Economy Design, Lead Luau Developer, Art & Blender Artist, QA Engineer. UI/UX arrive en skill en phase 2. Les autres agents ne sont pas utilisés pour l'instant.
 - **D6** PC, mobile et console, PS5 prioritaire. Entrées via l'Input Action System.
-- **D7** Aucun upload automatisé, aucune clé API Open Cloud. Le créateur importe les modèles avec le 3D Importer.
+- **D7** ~~Aucun upload automatisé, aucune clé API Open Cloud. Le créateur importe les modèles avec le 3D Importer.~~ **Levée par DEC-025** (audit mis à jour le 2026-12-06) : Claude importe lui-même les modèles, par Open Cloud depuis Studio avec le jeton temporaire de Studio et les droits activés par le créateur ; toujours aucune clé API dans les fichiers ni dans les logs ; modèles créés sur le compte du créateur, un seul envoi par objet, contrôle de taille et de palette après import.
 - **D8** Un collaborateur dépense l'argent du propriétaire dans une limite fixée par permission ; toutes ses actions sont journalisées.
 
 Ajustements de la phase 1 :
@@ -103,7 +103,7 @@ Recopiée depuis docs/Audit_2026-12-06.md (« Décisions du créateur » et sect
 - Rôles : Narrative Designer (pilote) et Animation Specialist, **activés en alpha** pour ce chantier ; Lead Luau (outil de caméra réutilisable, aussi pour le « Reportage de station ») ; UI/UX (titres, bouton passer, réglage) ; Art (cadrages).
 - Calendrier : outil de caméra et arrivée simple au prototype (phase 3 de l'audit) ; vraies cinématiques en alpha. Priorité : Important.
 
-## DEC-016 — Vallée vierge malgré D12 ; rôles Narration et Animation (2026-12-06)
+## DEC-016 — Vallée vierge malgré D12 ; rôles Narration et Animation (2026-12-06) — **remplacée par DEC-028 (D13)**
 Réponses du propriétaire (« 1. vallé vierge 2. d'accord ») aux contradictions relevées à la lecture de D12 :
 1. Le joueur reçoit une **vallée enneigée vierge** (GDD et code inchangés : le décor « station abandonnée » reste réservé aux vallées inoccupées). La cinématique d'arrivée de D12 devra être réécrite en conséquence à l'alpha (pas de station abandonnée découverte dans la vallée du joueur).
 2. Narrative Designer et Animation Specialist restent archivés et ne seront réactivés qu'à l'alpha, pour les cinématiques.
@@ -164,3 +164,12 @@ Réponse du propriétaire : « Je dis oui pour les 3 choix. » (GDD v1.3 §10.9)
 2. **2e tasse au café** : jusqu'à 40 % des clients selon la beauté du café, au prix normal (argent payé par des clients, conforme à D11).
 3. **« Station de carte postale » (beauté 90) donne l'arche d'accueil**, sans argent (exception à « une prime par objectif »).
 Le Lead code la phase 3 d'après le GDD v1.3 §10.6 et §10.10 ; critères d'acceptation : §10.8.
+
+## DEC-028 — D13 : histoire « L'héritage de la montagne », agent Narrative Designer créé (2026-12-06)
+Recopiée depuis `docs/Audit_2026-12-06.md` (« Décisions du créateur », sections « Histoire et missions » et « Cinématiques ») sur demande du propriétaire.
+- **D13** : histoire d'aventure en 10 chapitres, « L'héritage de la montagne », **jamais obligatoire**, environ 20 heures (missions de 5 à 15 min, environ 2 h par chapitre, dialogues de 2 à 3 lignes toujours passables, primes en argent conformes à D11, une cinématique à la fin de chaque chapitre, un nouveau chapitre par saison après le lancement). 10 cinématiques d'histoire doublées en anglais et sous-titrées.
+- **D13 prime sur DEC-016** : la vallée du joueur **démarre avec les vestiges de la station d'Émile** (gare, téléski, refuge, panneaux), en réutilisant le décor « station abandonnée » existant ; le joueur les répare ou les remplace. La « vallée enneigée vierge » de DEC-016 (point 1) est abandonnée. Le point 2 de DEC-016 (Narrative archivé jusqu'à l'alpha) est aussi remplacé : l'agent est créé maintenant.
+- **Agent `narrative-designer` créé** (`.claude/agents/narrative-designer.md`), 7e rôle actif, propriétaire de `docs/NARRATIVE_BIBLE.md` (reprise, plus en pause) et de `docs/narrative/`. Documents seulement ; aucun code.
+- Calendrier : chapitre 1 (tutoriel) écrit en phase 3 ; chapitres 2 à 7 en alpha, 8 à 10 au lancement. Animation et Audio activés en alpha.
+- Intégration en jeu des vestiges d'Émile : le Lead Luau **propose un plan au créateur avant de coder**.
+- La limite de 2 agents en parallèle reste en vigueur (DEC-002, DEC-005).

@@ -20,6 +20,7 @@ Tu restes responsable du résultat final, même délégué.
 | Art & Blender Artist | art-blender-artist | Art Bible, modèles Blender, exports, fiches d'import |
 | QA Engineer | qa-engineer | Tests, preuves, checklists sécurité et performance |
 | UI/UX (depuis la phase 2, D10) | ui-ux | Prise en main, HUD, menus, mode construction, Paramètres |
+| Narrative Designer (depuis la phase 3, D13, DEC-028) | narrative-designer | Histoire « L'héritage de la montagne » : bible, chapitres, missions, dialogues, scénarios des cinématiques (documents seulement) |
 
 Les 14 anciens fichiers d'agents sont gardés dans `.claude/agents-archive/` (non chargés). L'agent UI/UX (`.claude/agents/ui-ux.md`) a été créé au début de la phase 2 (D10, DEC-019), à partir de la skill `interface-jeux-roblox` (manette PS5 d'abord) avec une charte propre à Mountain Empire (DEC-009).
 
@@ -29,7 +30,7 @@ Les 14 anciens fichiers d'agents sont gardés dans `.claude/agents-archive/` (no
 2. Relire toute section modifiée depuis la dernière lecture : `git diff HEAD -- docs/Audit_2026-12-06.md` (après lecture, committer le fichier seul, message « Audit : lecture du <date> », pour que le prochain diff ne montre que les nouveautés).
 3. Comparer avec les autres documents du projet (Decisions, GDD, TechnicalArchitecture, agents, skills, règles). **En cas de contradiction, la signaler au propriétaire avant d'agir** sur le point concerné ; ne rien corriger de soi-même.
 
-**Décisions D1 à D8 (`docs/Decisions.md`, DEC-007) : elles priment sur tout le reste.** Documents actifs : `docs/GDD.md`, `docs/TechnicalArchitecture.md`, `docs/Decisions.md` (+ `docs/INSTALLATION_REPORT.md`, `docs/Audit_2026-12-06.md` en référence). Les autres documents sont en pause.
+**Décisions D1 à D8 (`docs/Decisions.md`, DEC-007) et les décisions du créateur ajoutées ensuite (D9 à D13) : elles priment sur tout le reste.** D7 est levée (DEC-025) ; D13 remplace DEC-016 (la vallée du joueur démarre avec les vestiges de la station d'Émile). Documents actifs : `docs/GDD.md`, `docs/TechnicalArchitecture.md`, `docs/Decisions.md` (+ `docs/INSTALLATION_REPORT.md`, `docs/Audit_2026-12-06.md` en référence). Les autres documents sont en pause.
 ## Règles de délégation
 - Ne lance jamais tous les agents pour une tâche simple. Une question simple : réponds toi-même.
 - **Maximum 2 agents en parallèle** au départ. Augmenter seulement après des tests de délégation réussis et une décision consignée.
