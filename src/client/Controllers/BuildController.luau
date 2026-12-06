@@ -56,6 +56,9 @@
 --                                                          -- la dameuse) : quitte le mode, ToggleBuild ignoré
 --   Status : degrees (0..359), fineRot, beautyApplies / beautyPlace / beautyGain (aperçu « +N Beauté (lieu) » ou
 --            « Hors des lieux : 0 », BeautyRules.PlacementPreview, indicatif), blocked.
+--   Vestiges d'Émile (GDD v1.4 §11.1) : Status.heritageClears = vestiges que la pose visée dégagerait à la même
+--   pression (HeritageRules.ClearedByPlacement sur l'attribut Player "Heritage", indicatif ; HeritageService décide),
+--   pour l'avertissement de l'ui-ux (« La clôture d'Émile sera dégagée »).
 --   Rotation : appui bref L1 / R1 = cran de 15° ; maintien > 0,4 s = rotation continue de 90°/s au degré
 --   (CustomizeRules.TapRotate / HoldRotate) ; BuildPlace(kind, x, z, cran, degrés ajoutés 0..14).
 --
@@ -75,6 +78,7 @@ local Config = Shared:WaitForChild("Config")
 local Types = Shared:WaitForChild("Types")
 local Utilities = Shared:WaitForChild("Utilities")
 local BeautyRules = require(Utilities:WaitForChild("BeautyRules"))
+local HeritageRules = require(Utilities:WaitForChild("HeritageRules"))
 local BuildGeometry = require(Utilities:WaitForChild("BuildGeometry"))
 local BuildingModels = require(Utilities:WaitForChild("BuildingModels"))
 local Buildings = require(Config:WaitForChild("Buildings"))
@@ -125,6 +129,7 @@ export type Status = {
 	beautyApplies: boolean, -- tranche B : l'entrée est une décoration notée (aperçu de beauté pertinent)
 	beautyPlace: string?, -- tranche B : lieu gagné ("Base" | "Rental" | "Cafe"), nil = hors des lieux
 	beautyGain: number, -- tranche B : gain de beauté du lieu (0 hors des lieux), indicatif
+	heritageClears: { string }, -- vestiges d'Émile dégagés par la pose visée (ordre de Config/Heritage), indicatif
 	blocked: boolean, -- tranche B : construction interdite (conduite de la dameuse)
 	hasTarget: boolean, -- le pointeur vise le sol de la vallée
 	valid: boolean, -- validité locale indicative de l'action Confirm
@@ -252,6 +257,7 @@ local rotateHold: { direction: number, base: number, startedAt: number }? = nil
 local blockReasons: { [string]: true } = {}
 local liftBase: BeautyRules.BaseInput? = nil -- pied des pistes (gare aval du premier téléski), aperçu de beauté
 local beautyApplies: boolean, beautyPlace: string?, beautyGain: number = false, nil, 0
+local heritageClears: { string } = {}
 local target: { p: Vector2, groundY: number }? = nil
 local valid = false
 local reason: string? = nil
@@ -458,6 +464,11 @@ function BuildController.GetStatus(): Status
 		beautyApplies = beautyApplies,
 		beautyPlace = beautyPlace,
 		beautyGain = beautyGain,
+		heritageClears = if target ~= nil
+				and kind() ~= "Slope"
+				and kind() ~= "Lift"
+			then table.clone(heritageClears)
+			else {},
 		blocked = next(blockReasons) ~= nil,
 		hasTarget = target ~= nil or suggestedMode,
 		valid = valid,
@@ -492,6 +503,7 @@ local function publishIfChanged()
 		tostring(status.beautyApplies),
 		tostring(status.beautyPlace),
 		tostring(status.beautyGain),
+		table.concat(status.heritageClears, "+"),
 		tostring(status.blocked),
 		tostring(status.hasTarget),
 		tostring(status.valid),
@@ -1193,6 +1205,7 @@ end
 local function updateBuildingTarget(current: ValleyView, p: Vector2, groundY: number)
 	clearPreview()
 	trackStatus = nil
+	heritageClears = {}
 	local model = ensureGhost()
 	if model == nil then
 		valid, reason, actionCost = false, "Invalid", nil
@@ -1220,6 +1233,16 @@ local function updateBuildingTarget(current: ValleyView, p: Vector2, groundY: nu
 	beautyApplies, beautyPlace, beautyGain = BeautyRules.PlacementPreview(placedInputs, liftBase, kind(), p.X, p.Y)
 	-- R3 : même appui que le serveur (base au centre ou au point le plus bas selon le genre).
 	local turn = CustomizeRules.Turn(rot, fineRot)
+	-- Vestiges d'Émile dégagés à la même pression (aperçu, seulement si la pose est valide).
+	heritageClears = if ok
+		then HeritageRules.ClearedByPlacement(
+			HeritageRules.StatesFromAttribute(player:GetAttribute(ATTR.Heritage)),
+			kind(),
+			p.X,
+			p.Y,
+			turn
+		)
+		else {}
 	local footing = ConstructionRules.MeasureFooting(kind(), p, turn, heightAt)
 	model:PivotTo(BuildGeometry.ObjectCFrame(current.originCFrame, p, turn, if footing then footing.baseY else groundY))
 	model.Parent = Workspace
@@ -1796,6 +1819,7 @@ local function exitBuild()
 	InputController.ResetStates({ "CameraPan", "CameraZoom", "Remove", "Confirm", "RotateLeft", "RotateRight" })
 	rotateHold = nil
 	beautyApplies, beautyPlace, beautyGain = false, nil, 0
+	heritageClears = {}
 	destroyGhost()
 	resetDrafts()
 	clearGuideTrail()
@@ -1828,6 +1852,7 @@ local function selectIndex(index: number)
 	kindIndex = index
 	rotateHold = nil
 	beautyApplies, beautyPlace, beautyGain = false, nil, 0
+	heritageClears = {}
 	resetDrafts()
 	if mode == "Build" and zoneOverlayCategory ~= category() then
 		showZones(true)

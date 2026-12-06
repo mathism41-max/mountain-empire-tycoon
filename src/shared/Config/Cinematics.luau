@@ -18,6 +18,7 @@
 --                 la zone Building du gabarit).
 --   "Character" : STUDS dans le repère à plat du personnage (x à sa droite, z DERRIÈRE lui) ; above = studs au-dessus
 --                 du centre du personnage (HumanoidRootPart). Repli : le Spawn de la vallée.
+--   "Vestiges"  : comme "Valley", décalé de Config/Heritage.ViewCenter (centre des vestiges d'Émile, en mètres).
 --   "Massif"    : STUDS (décalage monde) autour du sommet du massif commun (MET_Map.Massif.Summit) ; repli :
 --                 MassifFallbackLocal (repère local de la vallée, droit devant, en haut).
 -- Clés (Key) : position de la caméra et point regardé ; `duration` = secondes depuis la clé précédente (0 pour la
@@ -27,7 +28,7 @@
 -- (réglage Roblox « réduire les mouvements » ou confort du joueur) : trajets lents en ligne adoucie, et tout tronçon trop
 -- rapide (ReducedMaxSpeed, ReducedMaxTurn) devient un fondu au noir (CutFade) au lieu d'un vol.
 
-export type Anchor = "Valley" | "Station" | "Character" | "Massif"
+export type Anchor = "Valley" | "Station" | "Vestiges" | "Character" | "Massif"
 
 export type Point = {
 	anchor: Anchor,
@@ -91,6 +92,10 @@ local function station(x: number, z: number, above: number): Point
 	return { anchor = "Station", x = x, z = z, above = above }
 end
 
+local function vestiges(x: number, z: number, above: number): Point
+	return { anchor = "Vestiges", x = x, z = z, above = above }
+end
+
 local function character(x: number, z: number, above: number): Point
 	return { anchor = "Character", x = x, z = z, above = above }
 end
@@ -102,15 +107,20 @@ local MASSIF: Point = { anchor = "Massif", x = 0, z = 0, above = 0 }
 local LAND_CAMERA = character(0, 14, 5)
 local LAND_LOOK = character(0, -8, 1.5)
 
--- Premier lancement (33 s ; courte 10 s). DEC-016 : SA vallée vierge, enneigée, dans la brume ; le massif commun ;
--- puis descente vers le personnage et lancement du guide. Distances parcourues (studs, échelle 2,5) : ≈ 575, 605,
--- 460, 710, 750 ; vitesses moyennes 75 à 120 studs/s. Hauteurs 120 à 210 studs au-dessus du sol (plafond 280).
+-- Premier lancement (39 s ; courte 10 s). SA vallée, enneigée, dans la brume ; passage bas sur les vestiges d'Émile
+-- (gare historique, panneau « Station fermée », vieille buvette : DEC-030, version simple avant le prologue de 69 s du
+-- chapitre 1) ; le massif commun ; puis descente vers le personnage et lancement du guide. Distances parcourues
+-- (studs, échelle 2,5) : ≈ 200, 440, 605, 460, 710, 750 ; vitesses moyennes 33 à 120 studs/s. Hauteurs 45 à 210 studs
+-- au-dessus du sol (plafond 280).
 local ARRIVAL_FIRST: Plan = {
 	id = "ArrivalFirst",
 	seenId = "Arrival",
 	keys = {
 		-- Sous le front de neige, regard vers le haut de la vallée vierge.
 		{ camera = valley(-60, -170, 120), look = valley(0, 60, 20), duration = 0, fov = 60 },
+		-- Les vestiges d'Émile (arrêt) : la gare historique au rideau baissé et le panneau, la vieille buvette au loin.
+		-- Pas dans la version courte.
+		{ camera = vestiges(-80, -60, 45), look = vestiges(-138, -10, 8), duration = 6, stop = true, fov = 58 },
 		-- Survol du couloir de piste (encore vide).
 		{
 			camera = valley(-70, 60, 150),
@@ -168,7 +178,9 @@ local Cinematics: CinematicsConfig = deepFreeze({
 	StreamAheadMeters = { Vector2.new(-40, 150), Vector2.new(0, 400) },
 	StreamTimeout = 3,
 	WaitTimeout = 30,
-	SeenIds = { "Arrival" },
+	-- "FirstGlow" : la Lueur de la mission 1.3 (StoryService : l'accusé reçu PENDANT que la mission est ouverte la
+	-- termine ; avant, il n'a aucun effet).
+	SeenIds = { "Arrival", "FirstGlow" },
 	Plans = {
 		ArrivalFirst = ARRIVAL_FIRST,
 		ArrivalReturn = ARRIVAL_RETURN,

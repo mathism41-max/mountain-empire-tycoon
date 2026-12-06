@@ -19,7 +19,9 @@
 --   dameuse en tranche B), Notes, Cafe.SecondCup*, Satisfaction.BeautyMax / BeautyStep / SnowMax (remplacent
 --   DecorEach / MaxDecor), décorations du kit (Decor), RefundCeilings du kit et de la dameuse, 13 objectifs
 --   (conditions SnowQuality et StationBeauty, récompense en objet `gift`), Guards.EarnedPerMinuteWarnCents.
--- Cohérence vérifiée au chargement (assert) et par tests/unit/Economy.spec et Beauty.spec.
+-- - GDD v1.4 §11.5 (DEC-030 à DEC-032) : Heritage (vieille buvette 100 €, dégager 0 €), StoryFinds (trouvailles
+--   d'Émile), Story.Ch1GlowFallbackSeconds.
+-- Cohérence vérifiée au chargement (assert) et par tests/unit/Economy.spec, Beauty.spec et Story.spec.
 
 local ConfigChecks = require(script.Parent.Parent.Utilities.ConfigChecks)
 local EconomyTypes = require(script.Parent.Parent.Types.Economy)
@@ -187,7 +189,34 @@ export type OfflineIncomeConfig = {
 -- Garde-fous techniques (Lead Luau) : journalisés comme anomalies, jamais bloquants pour un crédit valide.
 export type GuardsConfig = {
 	LargeCreditCents: number, -- un crédit unique au-delà est journalisé ("largeCredit")
-	EarnedPerMinuteWarnCents: number, -- gains Customer + Objective sur une fenêtre de 60 s au-delà : "earnRate"
+	EarnedPerMinuteWarnCents: number, -- gains Customer + Objective + StoryFind sur une fenêtre de 60 s au-delà : "earnRate"
+}
+
+-- GDD v1.4 §11.1 et §11.5 (DEC-030, DEC-031) : vestiges d'Émile. Réparer la vieille buvette = poser le café niv. 1 à
+-- sa place fixe (prix du neuf, genre Cafe, niv. 2 = Cafe.Level2Cost). Dégager un vestige : gratuit, remboursé 0 €.
+export type HeritageEconomyConfig = {
+	BuvetteRepairCost: number, -- centimes
+	ClearCost: number, -- centimes (0 : jamais de débit)
+	ClearRefund: number, -- centimes (0 : dégager ne rapporte jamais rien)
+}
+
+-- GDD v1.4 §11.3 et §11.5 (DEC-031 point 2, DEC-032) : trouvailles d'Émile, tirées par le serveur à la fin de chaque
+-- mission de l'histoire (Utilities/StoryRules.DrawFind).
+export type StoryFindsConfig = {
+	Chance: number, -- chance d'argent (0..1)
+	PityAfterMisses: number, -- après N missions de suite sans argent, la suivante en donne à coup sûr
+	RevenueMinutes: number, -- montant = N minutes du revenu clients récent
+	RevenueWindowSeconds: number, -- fenêtre du revenu récent (secondes de station ouverte)
+	RoundCents: number, -- arrondi vers le bas (centimes)
+	MinCents: number, -- en dessous : pas d'argent (souvenir, compté « sans argent »)
+	EarlyOpenSeconds: number, -- avant N secondes de station ouverte cumulées :
+	EarlyCapCents: number, -- ... au plus N centimes par trouvaille
+	MaxBonusShare: number, -- plafond D11 : primes (objectifs + trouvailles) / argent gagné à vie, trouvaille comprise
+}
+
+-- GDD v1.4 §11.4 (E3) : rythme de l'histoire.
+export type StoryConfig = {
+	Ch1GlowFallbackSeconds: number, -- mission 1.3 ouverte N s après « 1 étoile » si le téléski n'est pas amélioré
 }
 
 export type EconomyConfig = {
@@ -211,6 +240,9 @@ export type EconomyConfig = {
 	RefundCeilings: RefundCeilingsConfig,
 	OfflineIncome: OfflineIncomeConfig,
 	Guards: GuardsConfig,
+	Heritage: HeritageEconomyConfig, -- GDD v1.4 §11 (vestiges d'Émile)
+	StoryFinds: StoryFindsConfig, -- GDD v1.4 §11.3 (trouvailles d'Émile)
+	Story: StoryConfig, -- GDD v1.4 §11.4
 }
 
 local function deepFreeze<T>(value: T): T
@@ -530,7 +562,32 @@ local Economy: EconomyConfig = deepFreeze({
 		LargeCreditCents = 30_000, -- 300,00 € : au-dessus du plus gros crédit légitime (remboursement téléski niv. 2 = 250 €)
 		-- Phase 3 (GDD v1.3 §10.6) : 700,00 €/min, au-dessus de « toutes les primes en argent dans la même minute
 		-- (12 primes, 580 €) + 55 €/min de clients » (avant : 600,00 € pour 10 primes, 420 €).
+		-- GDD v1.4 §11.5 : les trouvailles d'Émile sont comptées avec les primes dans cette garde (valeur inchangée, à
+		-- revoir en alpha).
 		EarnedPerMinuteWarnCents = 70_000,
+	},
+
+	-- GDD v1.4 §11.5 (validé : DEC-030, DEC-031, DEC-032).
+	Heritage = {
+		BuvetteRepairCost = 10_000, -- 100,00 € = café neuf (une réparation moins chère serait dominante, §11.2)
+		ClearCost = 0,
+		ClearRefund = 0,
+	},
+
+	StoryFinds = {
+		Chance = 0.5, -- 1 chance sur 2
+		PityAfterMisses = 1, -- jamais deux missions de suite sans argent
+		RevenueMinutes = 2,
+		RevenueWindowSeconds = 300, -- moyenne des 5 dernières minutes de station ouverte
+		RoundCents = 50, -- arrondi à 0,50 € en dessous
+		MinCents = 100, -- sous 1 € : souvenir
+		EarlyOpenSeconds = 1_500, -- 25 min de station ouverte cumulée
+		EarlyCapCents = 500, -- au plus 5 € par trouvaille avant
+		MaxBonusShare = 0.35, -- plafond D11
+	},
+
+	Story = {
+		Ch1GlowFallbackSeconds = 300, -- E3 : 5 min
 	},
 } :: EconomyConfig)
 
@@ -696,6 +753,34 @@ do
 	if ceilingProblem then
 		error(ceilingProblem)
 	end
+	-- GDD v1.4 §11 : vestiges et trouvailles d'Émile.
+	local heritage, finds = Economy.Heritage, Economy.StoryFinds
+	assert(isPositiveInteger(heritage.BuvetteRepairCost), "[Config.Economy] Heritage.BuvetteRepairCost")
+	-- La buvette réparée est un café : son prix payé reste sous le plafond de remboursement du café (règle E4-03).
+	assert(
+		heritage.BuvetteRepairCost <= Economy.RefundCeilings.Cafe,
+		"[Config.Economy] Heritage.BuvetteRepairCost > RefundCeilings.Cafe"
+	)
+	assert(
+		heritage.ClearCost == 0 and heritage.ClearRefund == 0,
+		"[Config.Economy] dégager : 0 € dans les deux sens"
+	)
+	assert(finds.Chance >= 0 and finds.Chance <= 1, "[Config.Economy] StoryFinds.Chance dans [0, 1]")
+	assert(
+		finds.PityAfterMisses >= 1 and math.floor(finds.PityAfterMisses) == finds.PityAfterMisses,
+		"[Config.Economy] StoryFinds.PityAfterMisses"
+	)
+	assert(finds.RevenueMinutes > 0 and finds.RevenueWindowSeconds >= 1, "[Config.Economy] StoryFinds.Revenue*")
+	assert(
+		isPositiveInteger(finds.RoundCents) and isPositiveInteger(finds.MinCents),
+		"[Config.Economy] StoryFinds.RoundCents / MinCents"
+	)
+	assert(
+		finds.EarlyOpenSeconds >= 0 and finds.EarlyCapCents >= 0 and finds.EarlyCapCents % finds.RoundCents == 0,
+		"[Config.Economy] StoryFinds.EarlyCapCents : multiple de RoundCents"
+	)
+	assert(finds.MaxBonusShare > 0 and finds.MaxBonusShare < 1, "[Config.Economy] StoryFinds.MaxBonusShare dans ]0, 1[")
+	assert(Economy.Story.Ch1GlowFallbackSeconds > 0, "[Config.Economy] Story.Ch1GlowFallbackSeconds")
 end
 
 return Economy

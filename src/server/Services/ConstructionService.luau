@@ -66,6 +66,15 @@
 --     sinon "Invalid" ; téléski délégué à LiftService.SetColors. Écrit record.colors, applique les couleurs au
 --     modèle (BuildingModels.ApplyColors), MarkDirty, BuildingsChanged (la « touche personnelle » de +10 est calculée
 --     par BeautyService à partir des couleurs sauvegardées, une fois par lieu).
+-- - Vestiges d'Émile (GDD v1.4 §11.1, DEC-030, DEC-031 ; état possédé par HeritageService) :
+--   * Crochets remis UNE fois par HeritageService (SetHeritageHooks, dans son Init) : `blocking` refuse ("Overlap")
+--     une pose qui toucherait un vestige non dégageable (garde-fou : ils sont hors des zones) ; `placed` est appelé
+--     dans le même pas synchrone qu'une pose acceptée, AVANT MarkDirty et BuildingsChanged : il dégage les vestiges
+--     dégageables recouverts (0 €) et renvoie leur liste (ActionResult.cleared) ; pour une réparation, il inscrit
+--     l'objet de remplacement (`replaces`).
+--   * PlaceHeritage : réparation de la vieille buvette = pose NORMALE d'un café niv. 1 à la place fixe du vestige
+--     (tous les contrôles : zone, plafond, fonds, portée, avatars), au prix Config/Economy.Heritage (payé, donc
+--     remboursé à la démolition : la buvette revient alors en ruine). Objectif BuildCafe comme une pose.
 --
 -- API publique (serveur seulement) :
 --   ConstructionService.BuildingsChanged : Signal<(Player)>
@@ -75,6 +84,9 @@
 --   ConstructionService.PaintAny(player, id, c1, c2, c3): idem, bâtiment de SA station sinon téléski (LiftService)
 --   ConstructionService.GetModel(player, id): Model?                 -- modèle d'un de ses bâtiments (GroomerService)
 --   ConstructionService.PlaceLegacyForDebug(player, kind, x, z, rot)  -- Studio : sans SpawnArea ni OnAvatar (QA C7/C8)
+--   ConstructionService.PlaceHeritage(player, vestigeId, kind, x, z, rot, fineRot, price)  -- HeritageService seulement
+--       mêmes retours que Place, plus la liste des vestiges dégagés à la même pression
+--   ConstructionService.SetHeritageHooks(hooks)                       -- une seule fois (HeritageService.Init)
 --   ConstructionService.Remove(player, id): (boolean, ActionError?, number?, BuildingRecord?)
 --       3e valeur : remboursement en centimes
 --   ConstructionService.GetBuildings(player): { BuildingRecord }?   -- copie
@@ -138,6 +150,15 @@ local ConstructionService = {}
 ConstructionService.BuildingsChanged = Signal.new() :: Signal.Signal<Player>
 
 local built: { [Player]: BuiltState } = {}
+
+-- Vestiges d'Émile : crochets remis par HeritageService (une seule fois).
+export type HeritageHooks = {
+	-- Vestige non dégageable que la pose toucherait (nil : aucun). Lecture seule.
+	blocking: (player: Player, kind: string, x: number, z: number, turn: number) -> string?,
+	-- Pose acceptée (objet inscrit, payé) : dégage les vestiges recouverts, inscrit `replaces` réparé par `record`.
+	placed: (player: Player, record: BuildingRecord, replaces: string?) -> { string },
+}
+local heritageHooks: HeritageHooks? = nil
 local anomalies: { [string]: number } = {}
 
 local function countAnomaly(kind: string)
@@ -222,8 +243,16 @@ end
 
 -- ===== API publique =====
 
+-- Options d'une pose particulière (nil : pose normale).
+type PlaceOptions = {
+	legacyClearance: boolean?, -- MET_Debug "PlaceLegacy" : sans SpawnArea ni OnAvatar
+	price: number?, -- réparation d'un vestige : prix (centimes) de Config/Economy.Heritage au lieu du catalogue
+	replaces: string?, -- réparation : vestige remplacé par l'objet posé
+}
+
 -- Pose. `legacyClearance` (MET_Debug "PlaceLegacy", Studio seulement) : SANS les contrôles SpawnArea et
 -- OnAvatar, pour reproduire une station sauvegardée avant le critère 19c (tests QA C7 / C8).
+-- 5e valeur : vestiges d'Émile dégagés à la même pression (liste vide si aucun).
 local function place(
 	player: Player,
 	kind: unknown,
@@ -231,8 +260,11 @@ local function place(
 	z: unknown,
 	rot: unknown,
 	fineRot: unknown,
-	legacyClearance: boolean
-): (boolean, ActionError?, BuildingRecord?, number?)
+	options: PlaceOptions?
+): (boolean, ActionError?, BuildingRecord?, number?, { string }?)
+	local legacyClearance = options ~= nil and options.legacyClearance == true
+	local priceOverride = if options then options.price else nil
+	local replaces = if options then options.replaces else nil
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
 		return false, "NotLoaded", nil, nil
@@ -259,14 +291,18 @@ local function place(
 		return false, "Locked", nil, 0
 	end
 	-- Jalon 5 : décoration offerte en attente -> pose gratuite (fonds non vérifiés), marquée gifted.
-	local useGift = spec.category == "Decor" and data.giftsPending > 0
-	local price = if useGift or landmark then 0 else spec.cost
+	local useGift = priceOverride == nil and spec.category == "Decor" and data.giftsPending > 0
+	local price = if priceOverride ~= nil then priceOverride elseif useGift or landmark then 0 else spec.cost
+	-- Réparation d'un vestige : fonds contrôlés au prix de la réparation (CheckPlacement lit le prix du catalogue).
+	if priceOverride ~= nil and data.cents < priceOverride then
+		return false, "Funds", nil, priceOverride
+	end
 	local ok, refusal = ConstructionRules.CheckPlacement({
 		zones = ValleyService.GetZones(index, "Building"),
 		buildings = station.buildings :: { any },
 		stationOpen = StationService.IsOpen(player),
 		stars = data.stars, -- tranche B : garage de la dameuse débloqué à Economy.Groomer.UnlockStars
-		balance = if useGift or landmark then nil else data.cents,
+		balance = if useGift or landmark or priceOverride ~= nil then nil else data.cents,
 		checkReach = true,
 		reachFrom = ValleyService.GetCharacterLocal(player),
 		-- Critère 19c : zone d'apparition (R1), avatars présents (R2), sol sous le centre et les 4 coins (R3).
@@ -275,7 +311,12 @@ local function place(
 		heightAt = heightFn(index),
 	}, spec.kind, p.X, p.Y, r, fine)
 	if not ok then
-		return false, refusal, nil, spec.cost
+		return false, refusal, nil, price
+	end
+	-- Vestige d'Émile non dégageable sous l'emprise (garde-fou : hors des zones en jeu normal).
+	local hooks = heritageHooks
+	if hooks and hooks.blocking(player, spec.kind, p.X, p.Y, CustomizeRules.Turn(r, fine)) ~= nil then
+		return false, "Overlap", nil, price
 	end
 	-- E3-02 : enregistré AVANT le débit (ou la consommation du cadeau), retiré si refusé (StationLedger).
 	local placed, record, failure = StationLedger.InsertThenPay(station, station.buildings, function(id: number)
@@ -304,16 +345,22 @@ local function place(
 			data.giftsPending -= 1
 			return true
 		end
-		return EconomyService.TryDebit(player, spec.cost, spec.debitReason)
+		return EconomyService.TryDebit(player, price, spec.debitReason)
 	end)
 	if not placed or record == nil then
-		return false, failure or "Funds", nil, spec.cost
+		return false, failure or "Funds", nil, price
 	end
 	if useGift then
 		player:SetAttribute(PATTR.GiftsPending, data.giftsPending)
 	end
 	-- Un écouteur réentrant a pu démolir l'objet pendant le débit (remboursé) : pas de modèle dans ce cas.
-	if table.find(station.buildings, record) ~= nil then
+	local present = table.find(station.buildings, record) ~= nil
+	-- Vestiges : dégagés (0 €) ou réparés dans le même pas, avant la sauvegarde et le signal.
+	local cleared: { string } = {}
+	if present and hooks then
+		cleared = hooks.placed(player, record, replaces)
+	end
+	if present then
 		local model = spawnModel(player, index, record)
 		if model then
 			state.models[record.id] = model
@@ -327,7 +374,7 @@ local function place(
 	if spec.objective then
 		ObjectiveService.Complete(player, spec.objective)
 	end
-	return true, nil, record, price
+	return true, nil, record, price, cleared
 end
 
 function ConstructionService.Place(
@@ -337,8 +384,8 @@ function ConstructionService.Place(
 	z: unknown,
 	rot: unknown,
 	fineRot: unknown?
-): (boolean, ActionError?, BuildingRecord?, number?)
-	return place(player, kind, x, z, rot, fineRot, false)
+): (boolean, ActionError?, BuildingRecord?, number?, { string }?)
+	return place(player, kind, x, z, rot, fineRot, nil)
 end
 
 -- MET_Debug "PlaceLegacy" (Studio seulement, refusé "Invalid" ailleurs) : pose comme une ancienne version, sans
@@ -353,7 +400,32 @@ function ConstructionService.PlaceLegacyForDebug(
 	if not RunService:IsStudio() then
 		return false, "Invalid", nil, nil
 	end
-	return place(player, kind, x, z, rot, nil, true)
+	local ok, refusal, record, cost = place(player, kind, x, z, rot, nil, { legacyClearance = true })
+	return ok, refusal, record, cost
+end
+
+-- Réparation d'un vestige d'Émile (HeritageService seulement, qui a vérifié le vestige avec HeritageRules) : pose
+-- normale de `kind` à la place fixe, au prix `price` (centimes > 0, Config/Economy.Heritage).
+function ConstructionService.PlaceHeritage(
+	player: Player,
+	vestigeId: string,
+	kind: string,
+	x: number,
+	z: number,
+	rot: number,
+	fineRot: number,
+	price: number
+): (boolean, ActionError?, BuildingRecord?, number?, { string }?)
+	if not EconomyRules.IsValidAmount(price) then
+		return false, "Invalid", nil, nil, nil
+	end
+	return place(player, kind, x, z, rot, fineRot, { price = price, replaces = vestigeId })
+end
+
+-- Crochets des vestiges d'Émile (HeritageService.Init, une seule fois : un second appel lève une erreur).
+function ConstructionService.SetHeritageHooks(hooks: HeritageHooks)
+	assert(heritageHooks == nil, "[Construction] SetHeritageHooks déjà appelé : réservé à HeritageService")
+	heritageHooks = hooks
 end
 
 function ConstructionService.Remove(player: Player, id: unknown): (boolean, ActionError?, number?, BuildingRecord?)
@@ -800,7 +872,7 @@ local function validateRemove(id: unknown): boolean
 end
 
 local function onBuildPlace(player: Player, kind: unknown, x: unknown, z: unknown, rot: unknown, fineRot: unknown)
-	local ok, refusal, record, cost = ConstructionService.Place(player, kind, x, z, rot, fineRot)
+	local ok, refusal, record, cost, cleared = ConstructionService.Place(player, kind, x, z, rot, fineRot)
 	sendResult(player, {
 		action = "BuildPlace",
 		ok = ok,
@@ -810,6 +882,7 @@ local function onBuildPlace(player: Player, kind: unknown, x: unknown, z: unknow
 		kind = if typeof(kind) == "string" then kind else nil,
 		gifted = if record then record.gifted else nil,
 		fineRot = if record then record.fineRot else nil,
+		cleared = if cleared and #cleared > 0 then cleared else nil,
 	})
 end
 

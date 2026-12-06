@@ -3,13 +3,15 @@
 -- Module PUR. Valeurs chiffrées : Config/Economy (Game & Economy). Règles : Utilities/EconomyRules.
 -- Monnaie (D11, GDD §5) : TOUS les montants sont des CENTIMES ENTIERS (5,00 € = 500). docs/TechnicalArchitecture.md §3.
 
--- Raison d'un crédit (EconomyService.Credit). Seules "Customer" et "Objective" comptent dans stats.totalEarned.
+-- Raison d'un crédit (EconomyService.Credit). Seules "Customer", "Objective" et "StoryFind" comptent dans
+-- stats.totalEarned (et dans la garde « gains par minute »).
 --   Starting  : solde de départ, versé une seule fois par sauvegarde (PlayerData.startingBalanceGranted)
---   Customer  : paiement d'un client (forfait, location, chocolat) — VisitorService, jalon suivant
---   Objective : prime d'objectif — ObjectiveService uniquement
+--   Customer  : paiement d'un client (forfait, location, chocolat) — VisitorService (stats.customerEarned, v7)
+--   Objective : prime d'objectif — ObjectiveService uniquement (stats.bonusEarned, v7)
+--   StoryFind : trouvaille d'Émile (GDD v1.4 §11.3) — StoryService uniquement, une fois par mission (stats.bonusEarned)
 --   Refund    : remboursement d'une démolition (prix payé, 0 pour un objet offert) — Construction/Slope/Lift
 --   Debug     : outil de playtest MET_Debug, refusé hors Studio
-export type CreditReason = "Starting" | "Customer" | "Objective" | "Refund" | "Debug"
+export type CreditReason = "Starting" | "Customer" | "Objective" | "StoryFind" | "Refund" | "Debug"
 
 -- Raison d'un débit (EconomyService.TryDebit). Toutes sauf "Debug" comptent dans stats.totalSpent.
 export type DebitReason = "Slope" | "Lift" | "Building" | "Decor" | "Upgrade" | "Debug"
@@ -66,7 +68,7 @@ export type ObjectiveRefusal = "NotLoaded" | "Unknown" | "AlreadyCompleted" | "P
 export type MoneyRefusal = "InvalidAmount" | "Insufficient" | "Cap"
 
 local CREDIT_REASONS: { [string]: boolean } =
-	table.freeze({ Starting = true, Customer = true, Objective = true, Refund = true, Debug = true })
+	table.freeze({ Starting = true, Customer = true, Objective = true, StoryFind = true, Refund = true, Debug = true })
 local DEBIT_REASONS: { [string]: boolean } =
 	table.freeze({ Slope = true, Lift = true, Building = true, Decor = true, Upgrade = true, Debug = true })
 

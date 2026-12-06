@@ -1,20 +1,24 @@
 --!strict
--- PlayerData : schéma v6 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3), défauts, codage et migrations. Propriétaire : lead-luau-developer.
+-- PlayerData : schéma v7 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7), défauts, codage et migrations. Propriétaire : lead-luau-developer.
 -- Module PUR (aucun service ni Instance ; Vector2 seulement via StationCodec).
 -- Le solde de départ n'est PAS dans Default : EconomyService le verse une seule fois (startingBalanceGranted),
 -- ce qui couvre aussi les profils migrés depuis v1 (qui ne l'ont jamais reçu).
 -- Référence : docs/TechnicalArchitecture.md §5. Stockage : PlayerDataService (enveloppe StoredRecord).
 
 local Economy = require(script.Parent.Parent.Config.Economy)
+local Heritage = require(script.Parent.Heritage)
+local HeritageRules = require(script.Parent.Parent.Utilities.HeritageRules)
 local Limits = require(script.Parent.Parent.Config.Limits)
 local Settings = require(script.Parent.Settings)
 local SettingsRules = require(script.Parent.Parent.Utilities.SettingsRules)
 local Station = require(script.Parent.Station)
 local StationCodec = require(script.Parent.Parent.Utilities.StationCodec)
+local Story = require(script.Parent.Story)
+local StoryRules = require(script.Parent.Parent.Utilities.StoryRules)
 local VisitorRules = require(script.Parent.Parent.Utilities.VisitorRules)
 
 -- Version courante du schéma. Toute modification de forme => +1 et une entrée dans MIGRATIONS (testée).
-local CURRENT_SCHEMA_VERSION = 6
+local CURRENT_SCHEMA_VERSION = 7
 
 export type Stats = {
 	totalEarned: number, -- CENTIMES gagnés auprès des clients et en primes d'objectif (entier)
@@ -23,6 +27,11 @@ export type Stats = {
 	sessionCount: number,
 	skiersWelcomed: number, -- arrivées de skieurs depuis la création (objectif « Accueille 100 skieurs »)
 	chocolatesServed: number, -- chocolats servis depuis la création (objectif « Sers 50 chocolats chauds »)
+	-- Schéma v7 (GDD v1.4 §11.3, plafonds des trouvailles d'Émile). Absents d'un profil v6 : départ à 0 (le plafond D11
+	-- donne alors 0 € tant que les clients n'ont pas reconstitué la marge : prudent, GDD §11.5).
+	customerEarned: number, -- CENTIMES gagnés à vie auprès des clients (EconomyService, raison Customer)
+	bonusEarned: number, -- CENTIMES gagnés à vie en primes d'objectif et trouvailles (EconomyService, Objective + StoryFind)
+	openSeconds: number, -- secondes de station ouverte cumulées (StoryService)
 }
 
 -- Ensemble des objectifs réussis : identifiant -> os.time() de réussite. Présence = réussi (prime déjà versée).
@@ -59,6 +68,10 @@ export type PlayerData = {
 	-- Phase 3 (schéma v6) : repères offerts. Champ de ConstructionService. La neige, les couleurs et la rotation au
 	-- degré sont dans la station (StationCodec, format v6).
 	landmarkGifts: GiftSet,
+	-- Schéma v7 (D13, DEC-030, GDD v1.4 §11) : état de chaque vestige d'Émile (champ de HeritageService) et progression
+	-- de l'histoire avec les trouvailles d'Émile (champ de StoryService). Aucune position sauvegardée.
+	heritage: Heritage.SavedStates,
+	story: Story.StoryData,
 	createdAt: number, -- os.time() serveur
 	lastSavedAt: number, -- os.time() de la dernière sauvegarde réussie
 	lastLogoutAt: number, -- os.time() de la dernière déconnexion propre, 0 si jamais
@@ -79,6 +92,8 @@ export type EncodedPlayerData = {
 	settings: { number }, -- v4 : forme compacte SettingsRules.Encode (~100 octets en JSON)
 	cinematicsSeen: SeenSet, -- v5
 	landmarkGifts: GiftSet, -- v6
+	heritage: Heritage.SavedStates, -- v7 (sans les entrées « ruine »)
+	story: Story.EncodedStory, -- v7
 	createdAt: number,
 	lastSavedAt: number,
 	lastLogoutAt: number,
@@ -308,6 +323,24 @@ local function migrateV5ToV6(d: { [string]: any }): { [string]: any }
 	return out
 end
 
+-- ===== Migration v6 -> v7 (vestiges d'Émile et histoire, D13, DEC-030, GDD v1.4 §11) =====
+-- - heritage : vestiges que touche un objet DÉJÀ construit (bâtiment, piste, téléski de la station décodée) = « dégagés »,
+--   sans argent ; les autres en ruine (HeritageRules.InitialStates). Jamais de démolition imposée, jamais de réparation
+--   supposée. (HeritageService refait la même vérification à chaque chargement : Revalidate.)
+-- - story : vide. Les missions dont les objectifs sont déjà réussis sont cochées EN SILENCE au chargement par
+--   StoryService (StoryRules.CatchUp) : aucune prime ni trouvaille rétroactive.
+-- - stats.customerEarned / bonusEarned / openSeconds : absents -> 0 à l'assainissement (aucune correction).
+-- Pas de garde « v7 mal étiqueté » : un v7 réétiqueté v6 perd au pire une buvette réparée (vue « dégagée » sous son
+-- café) et ses trouvailles déjà tirées (missions recochées en silence) : aucun gain possible.
+local function migrateV6ToV7(d: { [string]: any }): { [string]: any }
+	local out = table.clone(d)
+	out.schemaVersion = 7
+	local decoded = StationCodec.Decode(d.station)
+	out.heritage = HeritageRules.InitialStates(decoded :: any)
+	out.story = StoryRules.Encode(StoryRules.Empty())
+	return out
+end
+
 -- MIGRATIONS[v] : version v -> v + 1. (Le schéma brouillon de la phase 1 vivait dans un autre store : aucune
 -- migration depuis lui.)
 local MIGRATIONS: { [number]: Migration } = {
@@ -316,6 +349,7 @@ local MIGRATIONS: { [number]: Migration } = {
 	[3] = migrateV3ToV4,
 	[4] = migrateV4ToV5,
 	[5] = migrateV5ToV6,
+	[6] = migrateV6ToV7,
 }
 
 -- J1-01 : un nombre fini est BORNÉ (partie entière puis clamp dans [min, max]) au lieu d'être remis à zéro ;
@@ -388,6 +422,9 @@ function PlayerData.Default(now: number): PlayerData
 			sessionCount = 0,
 			skiersWelcomed = 0,
 			chocolatesServed = 0,
+			customerEarned = 0,
+			bonusEarned = 0,
+			openSeconds = 0,
 		},
 		objectivesCompleted = {},
 		reputation = Economy.Reputation.Start,
@@ -396,6 +433,8 @@ function PlayerData.Default(now: number): PlayerData
 		settings = SettingsRules.Defaults(),
 		cinematicsSeen = {},
 		landmarkGifts = {},
+		heritage = {},
+		story = StoryRules.Empty(),
 		createdAt = now,
 		lastSavedAt = now,
 		lastLogoutAt = 0,
@@ -584,6 +623,23 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 	local function stat(field: string): number
 		return sanitizeInteger(rawStats[field], 0, INT_MAX, 0, `stats.{field}`, corrections)
 	end
+	-- v7 : vestiges (identifiants du catalogue, états -1 / 0 / id d'objet) et histoire (missions, trouvailles, compteurs).
+	local heritage, heritageDropped = HeritageRules.Sanitize(raw.heritage)
+	if heritageDropped > 0 then
+		table.insert(corrections, {
+			field = "heritage",
+			original = `{heritageDropped} entrée(s) invalide(s)`,
+			corrected = "écartées",
+		})
+	end
+	local story, storyDropped = StoryRules.Sanitize(raw.story)
+	if storyDropped > 0 then
+		table.insert(corrections, {
+			field = "story",
+			original = `{storyDropped} entrée(s) invalide(s)`,
+			corrected = "écartées ou bornées",
+		})
+	end
 	local reputation = sanitizeNumber(
 		raw.reputation,
 		Economy.Reputation.Min,
@@ -613,6 +669,9 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 			sessionCount = stat("sessionCount"),
 			skiersWelcomed = stat("skiersWelcomed"),
 			chocolatesServed = stat("chocolatesServed"),
+			customerEarned = stat("customerEarned"),
+			bonusEarned = stat("bonusEarned"),
+			openSeconds = stat("openSeconds"),
 		},
 		objectivesCompleted = sanitizeObjectives(raw.objectivesCompleted, corrections),
 		reputation = reputation,
@@ -632,6 +691,8 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 		settings = settings,
 		cinematicsSeen = sanitizeSeen(raw.cinematicsSeen, corrections),
 		landmarkGifts = sanitizeLandmarkGifts(raw.landmarkGifts, corrections),
+		heritage = heritage,
+		story = story,
 		createdAt = createdAt,
 		-- Sans lastSavedAt fiable : createdAt.
 		lastSavedAt = sanitizeInteger(raw.lastSavedAt, 0, INT_MAX, createdAt, "lastSavedAt", corrections),
@@ -696,6 +757,8 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
 		settings = SettingsRules.Encode(data.settings),
 		cinematicsSeen = table.clone(data.cinematicsSeen),
 		landmarkGifts = table.clone(data.landmarkGifts),
+		heritage = HeritageRules.Encode(data.heritage),
+		story = StoryRules.Encode(data.story),
 		createdAt = data.createdAt,
 		lastSavedAt = data.lastSavedAt,
 		lastLogoutAt = data.lastLogoutAt,

@@ -16,11 +16,14 @@
 -- - Raison "Debug" refusée hors Studio.
 -- - Anomalies (journalisées, un warn par joueur et par type, crédit NON bloqué) : "largeCredit" (crédit unique
 --   > Guards.LargeCreditCents), "earnRate" (Customer + Objective > Guards.EarnedPerMinuteWarnCents sur une
---   fenêtre de 60 s), "balanceCap" (crédit refusé : plafond), "debugOutsideStudio" (refusé),
+--   fenêtre de 60 s ; StoryFind compte aussi, GDD v1.4 §11.3), "balanceCap" (crédit refusé : plafond), "debugOutsideStudio" (refusé),
 --   "reservedReason" (Credit public appelé avec "Starting" ou "Objective" : refusé, E2-04).
 -- - E2-04 : Credit PUBLIC n'accepte que "Customer", "Refund" et "Debug" (EconomyRules.IsPublicCreditReason).
 --   "Starting" n'est versé que par onProfileLoaded (drapeau startingBalanceGranted) ; "Objective" que par la
---   fonction remise UNE SEULE FOIS à ObjectiveService (IssueObjectivePayer, appelée dans son Init).
+--   fonction remise UNE SEULE FOIS à ObjectiveService (IssueObjectivePayer, appelée dans son Init) ; "StoryFind"
+--   (trouvaille d'Émile) que par celle remise UNE SEULE FOIS à StoryService (IssueStoryFindPayer).
+-- - Schéma v7 (GDD v1.4 §11.3) : stats.customerEarned (recettes "Customer" cumulées) et stats.bonusEarned (primes
+--   "Objective" + trouvailles "StoryFind" cumulées), lus par StoryRules.BonusCap pour le plafond D11 (35 %).
 --
 -- API publique (serveur seulement) :
 --   EconomyService.BalanceChanged : Signal<(Player, number newCents, number delta, MoneyReason)>
@@ -28,6 +31,7 @@
 --   EconomyService.CanAfford(player, cents): boolean
 --   EconomyService.Credit(player, cents, reason: CreditReason): boolean -- "Customer" | "Refund" | "Debug"
 --   EconomyService.IssueObjectivePayer(): (Player, number) -> boolean  -- une seule fois (ObjectiveService)
+--   EconomyService.IssueStoryFindPayer(): (Player, number) -> boolean  -- une seule fois (StoryService)
 --   EconomyService.TryDebit(player, cents, reason: DebitReason): boolean
 --   EconomyService.GetAnomalies(): { [string]: number }
 --   EconomyService.ResetProfileForDebug(player): boolean  -- MET_Debug "ResetProfile" (Studio, store _DEV)
@@ -149,6 +153,11 @@ local function credit(player: Player, cents: number, reason: CreditReason): bool
 		data.stats.totalEarned += cents
 		trackEarnRate(player, cents)
 	end
+	if reason == "Customer" then
+		data.stats.customerEarned += cents
+	elseif EconomyRules.CountsAsBonus(reason) then
+		data.stats.bonusEarned += cents
+	end
 	publish(player, newBalance, cents, reason)
 	return true
 end
@@ -176,6 +185,18 @@ function EconomyService.IssueObjectivePayer(): (Player, number) -> boolean
 	objectivePayerIssued = true
 	return function(player: Player, cents: number): boolean
 		return credit(player, cents, "Objective")
+	end
+end
+
+-- Trouvailles d'Émile (GDD v1.4 §11.3) : remet à StoryService (et à lui seul) la fonction qui verse une trouvaille.
+-- Montant, plafonds et « une trouvaille par mission » sont portés par StoryService (StoryRules.DrawFind, mission
+-- marquée réussie avant de payer).
+local storyFindPayerIssued = false
+function EconomyService.IssueStoryFindPayer(): (Player, number) -> boolean
+	assert(not storyFindPayerIssued, "[Economy] IssueStoryFindPayer déjà appelé : réservé à StoryService")
+	storyFindPayerIssued = true
+	return function(player: Player, cents: number): boolean
+		return credit(player, cents, "StoryFind")
 	end
 end
 
@@ -211,7 +232,7 @@ end
 -- MET_Debug "ResetProfile" (Studio, store _DEV ou en mémoire : PlayerDataService.CanResetProfile) : argent d'un
 -- profil NEUF après son premier chargement : solde = Economy.StartingBalance (versé une fois : drapeau
 -- startingBalanceGranted = true, il ne sera pas reversé au prochain chargement), totaux gagnés / dépensés à 0
--- (le solde de départ ne compte pas comme gagné), fenêtre "earnRate" vidée. Signal BalanceChanged (raison
+-- (le solde de départ ne compte pas comme gagné), recettes et primes cumulées (v7) à 0, fenêtre "earnRate" vidée. Signal BalanceChanged (raison
 -- "Debug"), attribut Cents, MarkDirty. Synchrone. false si refusé ou profil absent.
 function EconomyService.ResetProfileForDebug(player: Player): boolean
 	local profile = PlayerDataService.GetProfile(player)
@@ -224,6 +245,8 @@ function EconomyService.ResetProfileForDebug(player: Player): boolean
 	data.startingBalanceGranted = true
 	data.stats.totalEarned = 0
 	data.stats.totalSpent = 0
+	data.stats.customerEarned = 0
+	data.stats.bonusEarned = 0
 	earnWindows[player] = nil
 	publish(player, data.cents, data.cents - before, "Debug")
 	return true

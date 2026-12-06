@@ -55,9 +55,16 @@ function EconomyRules.ApplyDebit(balance: number, cents: unknown): (boolean, num
 	return true, balance - (cents :: number), nil
 end
 
--- Raisons comptées dans les statistiques (D11 : on mesure ce qui vient des clients et des primes).
+-- Raisons comptées dans les statistiques (D11 : on mesure ce qui vient des clients et des primes). GDD v1.4 §11.3 :
+-- les trouvailles d'Émile ("StoryFind") sont des primes.
 function EconomyRules.CountsAsEarned(reason: EconomyTypes.CreditReason): boolean
-	return reason == "Customer" or reason == "Objective"
+	return reason == "Customer" or reason == "Objective" or reason == "StoryFind"
+end
+
+-- GDD v1.4 §11.3 (plafond D11 des trouvailles) : raisons comptées comme PRIMES (stats.bonusEarned, schéma v7) ; les
+-- recettes "Customer" vont dans stats.customerEarned.
+function EconomyRules.CountsAsBonus(reason: EconomyTypes.CreditReason): boolean
+	return reason == "Objective" or reason == "StoryFind"
 end
 
 function EconomyRules.CountsAsSpent(reason: EconomyTypes.DebitReason): boolean
@@ -65,8 +72,9 @@ function EconomyRules.CountsAsSpent(reason: EconomyTypes.DebitReason): boolean
 end
 
 -- E2-04 (revue QA jalon 2) : raisons acceptées par EconomyService.Credit PUBLIC. "Starting" (solde de départ,
--- une fois par sauvegarde) et "Objective" (prime, une fois par objectif) ne passent que par leurs chemins
--- internes, qui portent la règle « une seule fois » : un autre service ne peut pas les invoquer.
+-- une fois par sauvegarde), "Objective" (prime, une fois par objectif) et "StoryFind" (trouvaille, une fois par
+-- mission, GDD v1.4 §11.3) ne passent que par leurs chemins internes, qui portent la règle « une seule fois » : un
+-- autre service ne peut pas les invoquer.
 local PUBLIC_CREDIT_REASONS: { [string]: boolean } = table.freeze({ Customer = true, Refund = true, Debug = true })
 
 function EconomyRules.IsPublicCreditReason(reason: unknown): boolean

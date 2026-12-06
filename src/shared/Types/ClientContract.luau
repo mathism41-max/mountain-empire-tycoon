@@ -43,6 +43,13 @@ local PlayerAttributes = table.freeze({
 	GroomerState = "GroomerState", -- string : "" (à pied) | "Boarding" (sortie du garage) | "Driving" | "Done" (en haut)
 	GroomerProgress = "GroomerProgress", -- number : avancement du passage 0..1 au centième (« Piste damée 45 % »)
 	GroomerThrottle = "GroomerThrottle", -- boolean : la dameuse avance (moteur, vibration douce : effets du client)
+	-- Vestiges d'Émile et histoire (schéma v7, GDD v1.4 §11). Posés au chargement AVANT DataState = "Loaded", puis à
+	-- chaque changement. Lecture par l'interface seulement (aucune autorité).
+	Heritage = "Heritage", -- string : « Id=Ruin|Repaired|Cleared » dans l'ordre de Config/Heritage (HeritageRules.ToAttribute)
+	StoryChapter = "StoryChapter", -- number : chapitre en cours (1 au prototype)
+	StoryMissions = "StoryMissions", -- string : « Mission=Locked|Open|Done » dans l'ordre de Config/Story (StoryService)
+	StoryFinds = "StoryFinds", -- string : « Mission=m<centimes> » ou « Mission=s<rang du souvenir> » (StoryRules.FindsAttribute)
+	StorySouvenirs = "StorySouvenirs", -- number : souvenirs d'Émile reçus (rangs 1..n de Config/Story.Souvenirs)
 })
 
 -- Attributs du Model de vallée Workspace.MET_Map.Valleys.Valley_<i> (ValleyService ; OriginCFrame, BoundsMin et
@@ -116,6 +123,20 @@ local LiftAttributes = table.freeze({
 	Colors = "Colors", -- string : « c1,c2,c3 » (phase 3, tranche B : couleurs des gares, CustomizeRules)
 })
 
+-- Vestiges d'Émile : Model Station/Heritage/Heritage_<Id> (HeritageService), un par vestige non dégagé. Lecture seule
+-- côté client (aperçu « sera dégagé », cible des actions Réparer / Dégager : l'intention n'envoie que l'identifiant).
+local HeritageAttributes = table.freeze({
+	HeritageId = "HeritageId", -- string : identifiant du vestige (Config/Heritage)
+	State = "HeritageState", -- string : "Ruin" | "Repaired"
+	OwnerUserId = "OwnerUserId", -- number
+	X = "X", -- number : centre de l'emprise, repère local (studs)
+	Z = "Z", -- number
+	Clearable = "Clearable", -- boolean : « Dégager » possible au chapitre en cours
+	Repairable = "Repairable", -- boolean : « Réparer » possible au chapitre en cours
+	RepairCost = "RepairCost", -- number : centimes (Config/Economy.Heritage), 0 si non réparable
+	Open = "Open", -- boolean : gare (rideau levé) et panneau (« STATION OUVERTE ») quand la station est ouverte
+})
+
 -- Phase 3, tranche B : Model de la dameuse en route (Station/Groomer_<UserId>, GroomerService). Visuel seulement.
 local GroomerAttributes = table.freeze({
 	OwnerUserId = "OwnerUserId", -- number
@@ -137,6 +158,8 @@ export type ActionKind =
 	| "BuildPaint"
 	| "GroomerStart"
 	| "GroomerExit"
+	| "HeritageRepair"
+	| "HeritageClear"
 
 -- Charge unique du Remote "ActionResult" (ToClient, RemoteEvent). Une réponse par intention admise.
 export type ActionResult = {
@@ -156,6 +179,8 @@ export type ActionResult = {
 	fineRot: number?, -- BuildPlace accepté : degrés ajoutés au cran enregistrés
 	progress: number?, -- GroomerExit : avancement du passage 0..1 au moment de la sortie
 	completed: boolean?, -- GroomerExit : piste entièrement damée pendant ce passage
+	objectId: number?, -- HeritageRepair accepté : identifiant de l'objet de station qui remplace le vestige (le café)
+	cleared: { string }?, -- BuildPlace accepté : vestiges dégagés à la même pression (GDD v1.4 §11.1, 0 €)
 	reason: string?, -- GroomerExit envoyé par le serveur : "Exit" (demande du joueur), "Completed", "GarageRemoved",
 	-- "SlopeChanged", "Character" (personnage perdu ou mort), "Maintenance"
 }
@@ -168,4 +193,5 @@ return table.freeze({
 	SlopeAttributes = SlopeAttributes,
 	LiftAttributes = LiftAttributes,
 	GroomerAttributes = GroomerAttributes,
+	HeritageAttributes = HeritageAttributes,
 })

@@ -118,7 +118,11 @@ return function(test: TestKit.TestFn)
 					if index > 1 then
 						True(key.duration > 0, `{id} #{index} : durée`)
 					end
-					if key.camera.anchor == "Valley" or key.camera.anchor == "Station" then
+					if
+						key.camera.anchor == "Valley"
+						or key.camera.anchor == "Station"
+						or key.camera.anchor == "Vestiges"
+					then
 						True(key.camera.above >= Cinematics.MinClearance, `{id} #{index} : trop bas`)
 						True(key.camera.above <= Cinematics.MaxAboveGround, `{id} #{index} : au-dessus du plafond`)
 					end
@@ -156,6 +160,29 @@ return function(test: TestKit.TestFn)
 		-- Le nord est bien de l'autre côté du massif.
 		True(north.Z > 0 and south.Z < 0)
 	end)
+
+	test(
+		"Resolve : ancre Vestiges = repère de la vallée décalé du centre des vestiges (Config/Heritage)",
+		function()
+			local Heritage = require(ReplicatedStorage.Shared.Config.Heritage)
+			local center = Heritage.ViewCenter
+			local point: Cinematics.Point = { anchor = "Vestiges", x = 10, z = -5, above = 30 }
+			local same: Cinematics.Point = { anchor = "Valley", x = center.X + 10, z = center.Y - 5, above = 30 }
+			local a = CinematicRules.Resolve(point, context(SOUTH, nil))
+			local b = CinematicRules.Resolve(same, context(SOUTH, nil))
+			Near((a - b).Magnitude, 0, 1e-3) -- Vector3 en flottants 32 bits
+			-- Le premier lancement passe par les vestiges (DEC-030), hors de la version courte.
+			local found = false
+			for _, key in Cinematics.Plans.ArrivalFirst.keys do
+				if key.camera.anchor == "Vestiges" then
+					found = true
+					Equal(key.shortDuration, nil, "survol des vestiges : version longue seulement")
+				end
+			end
+			True(found, "ArrivalFirst passe par les vestiges")
+			True(CinematicRules.IsSeenId("FirstGlow"), "FirstGlow accepté (mission 1.3)")
+		end
+	)
 
 	test(
 		"Resolve : personnage (derrière lui, à droite, au-dessus) ; repli Spawn ; centre de station ; massif de repli",

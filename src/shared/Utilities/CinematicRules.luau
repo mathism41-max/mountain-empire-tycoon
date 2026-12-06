@@ -29,6 +29,7 @@
 --   CinematicRules.IsSeenId(id): boolean ; EncodeSeen(set): string ; DecodeSeen(text): { [string]: true }
 
 local Cinematics = require(script.Parent.Parent.Config.Cinematics)
+local Heritage = require(script.Parent.Parent.Config.Heritage)
 local Settings = require(script.Parent.Parent.Types.Settings)
 
 type Plan = Cinematics.Plan
@@ -160,6 +161,9 @@ function CinematicRules.Resolve(point: Point, ctx: Context): Vector3
 	local s = ctx.studsPerMeter
 	if point.anchor == "Valley" then
 		return onGround(ctx, localFlat(ctx, point.x * s, point.z * s), point.above)
+	elseif point.anchor == "Vestiges" then
+		local center = Heritage.ViewCenter
+		return onGround(ctx, localFlat(ctx, (center.X + point.x) * s, (center.Y + point.z) * s), point.above)
 	elseif point.anchor == "Station" then
 		local center = ctx.stationCenter or ctx.stationFallback
 		return onGround(ctx, localFlat(ctx, center.X + point.x * s, center.Y + point.z * s), point.above)

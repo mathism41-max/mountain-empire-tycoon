@@ -91,10 +91,10 @@ local function sampleStation(): Station.StationData
 end
 
 return function(test: TestKit.TestFn)
-	test("schéma v6 : profil neuf sans repère offert", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 6)
+	test("schéma v6 et suivants : profil neuf sans repère offert", function()
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 7)
 		local data = PlayerData.Default(NOW)
-		Equal(data.schemaVersion, 6)
+		Equal(data.schemaVersion, 7)
 		Nil(next(data.landmarkGifts))
 	end)
 
@@ -108,7 +108,7 @@ return function(test: TestKit.TestFn)
 			Equal(migratedFrom, 5)
 			Equal(dropped, 0, "aucune entrée v5 écartée")
 			Equal(#corrections, 0, "aucune correction")
-			Equal(data.schemaVersion, 6)
+			Equal(data.schemaVersion, 7)
 			Nil(next(data.landmarkGifts), "aucun repère offert")
 			Equal(#data.station.buildings, 2)
 			local cafe = data.station.buildings[1]
@@ -144,11 +144,11 @@ return function(test: TestKit.TestFn)
 		Equal(data.objectivesCompleted.Retired, 5, "identifiant inconnu conservé")
 	end)
 
-	test("v1 -> v6 en chaîne", function()
+	test("v1 -> v7 en chaîne (par v6)", function()
 		local data, err = PlayerData.Migrate({ schemaVersion = 1, euros = 0 }, NOW)
 		Nil(err)
 		assert(data, "profil attendu")
-		Equal(data.schemaVersion, 6)
+		Equal(data.schemaVersion, 7)
 		Nil(next(data.landmarkGifts))
 	end)
 

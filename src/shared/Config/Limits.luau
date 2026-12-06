@@ -28,6 +28,10 @@ export type LimitsConfig = {
 	ColorSlots: number, -- emplacements de couleur par objet (principal, secondaire, accent)
 	FineRotationMax: number, -- degrés ajoutés au cran de 15° : 0..FineRotationMax (orientation au degré)
 	SchemaMaxLandmarkGifts: number, -- repères offerts (droit de pose gratuite), au plus
+	-- Schéma v7 (vestiges et histoire, GDD v1.4 §11) :
+	SchemaMaxMissions: number, -- missions de l'histoire sauvegardées (réussies, trouvailles), au plus
+	SchemaMaxSouvenirs: number, -- souvenirs d'Émile donnés, au plus
+	SchemaMaxPity: number, -- compteur anti-malchance sauvegardé 0..SchemaMaxPity
 	-- Bornes techniques de validation.
 	CoordinateLimit: number, -- |x|, |z| en studs, repère local de la vallée (gabarit à 2,5 : |z| <= 1 100)
 	RotationSteps: number, -- rot entier 0..RotationSteps-1 (pas de 15°)
@@ -65,6 +69,9 @@ local Limits: LimitsConfig = table.freeze({
 	ColorSlots = 3,
 	FineRotationMax = 14,
 	SchemaMaxLandmarkGifts = 8,
+	SchemaMaxMissions = 64, -- 10 chapitres x ~6 missions (D13)
+	SchemaMaxSouvenirs = 256,
+	SchemaMaxPity = 16,
 
 	CoordinateLimit = 4096,
 	RotationSteps = 24,

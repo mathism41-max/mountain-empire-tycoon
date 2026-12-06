@@ -8,10 +8,15 @@
 -- - AUCUN effet sur la simulation, l'économie, la construction ou les objectifs : seul le client lit cet indicateur
 --   (premier lancement : arrivée longue ; ensuite : arrivée courte). Un client qui ment ne gagne rien : il choisit
 --   seulement quelle cinématique il voit.
+-- - Exception narrative (DEC-031, mission 1.3) : chaque accusé VALIDE (même déjà vu) déclenche le signal SeenReceived.
+--   StoryService ne termine la mission 1.3 sur « FirstGlow » que si elle est OUVERTE à cet instant
+--   (StoryRules.AckTarget) : un accusé forgé ou en avance n'a aucun effet. La trouvaille reste tirée par le serveur ;
+--   l'accusé n'accélère que la fin d'une mission déjà ouverte par les règles du serveur.
 -- - Lecture : attribut Player "CinematicsSeen" (CinematicRules.EncodeSeen), posé au chargement avant
 --   DataState = "Loaded" (ProfileLoaded) et après chaque ajout. Aucune Remote ToClient.
 --
 -- API publique (serveur) :
+--   CinematicService.SeenReceived : Signal<(Player, string)>  -- accusé valide reçu (identifiant de Config SeenIds)
 --   CinematicService.HasSeen(player, id): boolean
 --   CinematicService.ResetProfileForDebug(player): boolean   -- Studio seulement (MET_Debug) : oublie tout
 
@@ -25,12 +30,15 @@ local ClientContract = require(Shared.Types.ClientContract)
 local Limits = require(Shared.Config.Limits)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
+local Signal = require(Shared.Utilities.Signal)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
 local ATTR = ClientContract.PlayerAttributes
 
 local CinematicService = {}
+
+CinematicService.SeenReceived = Signal.new() :: Signal.Signal<Player, string>
 
 local function publish(player: Player, set: { [string]: number })
 	player:SetAttribute(ATTR.CinematicsSeen, CinematicRules.EncodeSeen(set))
@@ -59,12 +67,12 @@ local function onSeen(player: Player, id: unknown)
 	end
 	local key = id :: string
 	local set = profile.Data.cinematicsSeen
-	if set[key] ~= nil or countOf(set) >= Limits.SchemaMaxCinematics then
-		return
+	if set[key] == nil and countOf(set) < Limits.SchemaMaxCinematics then
+		set[key] = os.time()
+		publish(player, set)
+		PlayerDataService.MarkDirty(player)
 	end
-	set[key] = os.time()
-	publish(player, set)
-	PlayerDataService.MarkDirty(player)
+	CinematicService.SeenReceived:Fire(player, key)
 end
 
 local function onProfileLoaded(player: Player, profile: PlayerDataService.Profile)

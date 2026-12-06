@@ -38,6 +38,9 @@ export type RemoteName =
 	| "GroomerStart"
 	| "GroomerDrive"
 	| "GroomerExit"
+	| "HeritageRepair"
+	| "HeritageClear"
+	| "StoryEvent"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -68,6 +71,13 @@ local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSec
 -- au cran, entier 0..Limits.FineRotationMax) ; BuildPaint, GroomerStart, GroomerDrive, GroomerExit (ToServer). Toutes
 -- portent des INTENTIONS : couleurs = indices de la palette (gratuit, refus hors palette) ; conduite = « j'appuie /
 -- je lâche » + décalage latéral visuel. Vitesse, position, tronçons damés, beauté : décidés par le serveur seulement.
+-- Vestiges d'Émile et histoire (D13, DEC-030, DEC-031, GDD v1.4 §11) : HeritageRepair, HeritageClear (ToServer) et
+-- StoryEvent (ToClient). Les deux intentions ne portent QUE l'identifiant d'un vestige du catalogue Config/Heritage
+-- (HeritageRules.IsValidRequest : un seul argument, chaîne connue) : position, prix (Config/Economy.Heritage), portée,
+-- état et chapitre sont décidés par HeritageService. Dégager ne débite ni ne crédite jamais rien. StoryEvent :
+-- affichage seulement (mission ouverte / réussie, trouvaille) ; les trouvailles sont tirées et créditées par le serveur
+-- (StoryService), aucune Remote ne permet d'en réclamer une. La mission 1.3 se termine sur l'accusé « FirstGlow » de
+-- la Remote existante CinematicSeen, seulement pendant qu'elle est ouverte (StoryRules.AckTarget).
 local REMOTES: Catalog = {
 	-- Serveur -> client : résultat d'une intention (au plus un par intention). Charge : ClientContract.ActionResult.
 	-- Un FireServer client sur cette Remote est ignoré et compté (Net, rejet "direction").
@@ -190,6 +200,30 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 1 }),
 		description = "Client -> serveur : quitter la dameuse",
 	},
+	-- Client -> serveur : (id: string) d'un vestige réparable de SA vallée (Config/Heritage : la vieille buvette). Le
+	-- serveur pose le café niv. 1 à la place fixe, au prix Config/Economy.Heritage (contrôles de ConstructionService).
+	-- Action rare et payante. Réponse : ActionResult (action "HeritageRepair", kind = id, cost, objectId).
+	HeritageRepair = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : réparer un vestige d'Émile de sa vallée (identifiant)",
+	},
+	-- Client -> serveur : (id: string) d'un vestige dégageable de SA vallée. Gratuit, remboursé 0 €, irréversible.
+	-- Réponse : ActionResult (action "HeritageClear", kind = id).
+	HeritageClear = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 1 }),
+		description = "Client -> serveur : dégager un vestige d'Émile de sa vallée (identifiant)",
+	},
+	-- Serveur -> client : événement d'histoire (Types/Story.StoryEvent) : mission ouverte, mission réussie et sa
+	-- trouvaille. Affichage seulement ; l'état durable est dans les attributs StoryMissions / StoryFinds.
+	StoryEvent = {
+		kind = "RemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> client : mission ouverte ou réussie, trouvaille d'Émile (Types/Story.StoryEvent)",
+	},
 }
 
 local NAMES = table.freeze({
@@ -208,6 +242,9 @@ local NAMES = table.freeze({
 	GroomerStart = "GroomerStart" :: RemoteName,
 	GroomerDrive = "GroomerDrive" :: RemoteName,
 	GroomerExit = "GroomerExit" :: RemoteName,
+	HeritageRepair = "HeritageRepair" :: RemoteName,
+	HeritageClear = "HeritageClear" :: RemoteName,
+	StoryEvent = "StoryEvent" :: RemoteName,
 })
 
 for name in NAMES do

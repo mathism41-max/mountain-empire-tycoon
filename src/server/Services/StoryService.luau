@@ -1,0 +1,406 @@
+--!strict
+-- StoryService : progression de l'histoire (missions du chapitre 1) et trouvailles d'Émile, côté serveur, sans interface. Propriétaire : lead-luau-developer.
+--
+-- Garanties (GDD v1.4 §11.3 à §11.6, DEC-031, DEC-032, docs/TechnicalArchitecture.md §8 terdecies) :
+-- - Seul service qui modifie profile.Data.story et profile.Data.stats.openSeconds.
+-- - Missions évaluées par le serveur seulement (StoryRules) : objectifs réussis (ObjectiveService), vestiges dégagés
+--   (HeritageService), temps (repli de la 1.3 : Economy.Story.Ch1GlowFallbackSeconds après Star1 sans UpgradeLift),
+--   accusé « FirstGlow » (CinematicService.SeenReceived) pris en compte SEULEMENT si la 1.3 est ouverte
+--   (StoryRules.AckTarget : un accusé forgé ou en avance est sans effet). Aucune Remote ne réclame une mission ni une
+--   trouvaille.
+-- - Mission réussie EN JEU : marquée réussie (done) AVANT le tirage et le crédit, dans le même pas synchrone ; une
+--   trouvaille par mission, tirée ici (Random serveur, StoryRules.DrawFind : anti-malchance, plafond des 25 premières
+--   minutes, plafond D11 de 35 %, arrondi à 0,50 €) ; argent versé par la fonction réservée
+--   EconomyService.IssueStoryFindPayer (raison "StoryFind" : comptée dans la garde de gains par minute) ; crédit
+--   refusé (plafond du solde) -> souvenir. Mission, trouvaille et argent partent dans la même sauvegarde (MarkDirty).
+-- - Chargement : missions déjà remplies cochées EN SILENCE (StoryRules.CatchUp : aucune trouvaille, DEC-030), au
+--   ProfileLoaded puis une seconde fois après les reconstructions de la vallée (objectifs validés au chargement).
+-- - Revenu clients récent : fenêtre glissante de Economy.StoryFinds.RevenueWindowSeconds secondes de station ouverte
+--   (recettes "Customer" de EconomyService.BalanceChanged), EN MÉMOIRE (non sauvegardée : après une reconnexion, la
+--   fenêtre repart vide ; une mission réussie aussitôt donne un souvenir). stats.openSeconds : +1 par seconde de station
+--   ouverte (sauvegardé avec l'autosauvegarde).
+-- - Lecture : attributs Player StoryChapter, StoryMissions, StoryFinds, StorySouvenirs (posés au ProfileLoaded, avant
+--   DataState = "Loaded", puis à chaque changement) ; Remote StoryEvent (affichage seulement).
+--
+-- API publique (serveur) :
+--   StoryService.MissionCompleted : Signal<(Player, string missionId, FindRecord?)>
+--   StoryService.GetStates(player): { [string]: MissionState }?
+--   StoryService.GetSnapshot(player): { [string]: any }?            -- MET_Debug
+--   StoryService.CompleteForDebug(player, missionId): (boolean, string?) -- Studio : réussit la mission (trouvaille tirée)
+--   StoryService.ResetProfileForDebug(player): boolean               -- Studio : histoire et secondes ouvertes à zéro
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage.Shared
+local ClientContract = require(Shared.Types.ClientContract)
+local Economy = require(Shared.Config.Economy)
+local Format = require(Shared.Utilities.Format)
+local Limits = require(Shared.Config.Limits)
+local Net = require(Shared.Net)
+local Network = require(Shared.Types.Network)
+local Signal = require(Shared.Utilities.Signal)
+local Story = require(Shared.Config.Story)
+local StoryRules = require(Shared.Utilities.StoryRules)
+local StoryTypes = require(Shared.Types.Story)
+
+local CinematicService = require(script.Parent.CinematicService)
+local EconomyService = require(script.Parent.EconomyService)
+local HeritageService = require(script.Parent.HeritageService)
+local ObjectiveService = require(script.Parent.ObjectiveService)
+local PlayerDataService = require(script.Parent.PlayerDataService)
+local StationService = require(script.Parent.StationService)
+local ValleyService = require(script.Parent.ValleyService)
+
+type MissionState = StoryTypes.MissionState
+type FindRecord = StoryTypes.FindRecord
+type StoryEvent = StoryTypes.StoryEvent
+
+-- Fenêtre de revenu : un seau par seconde de station ouverte (anneau).
+type Session = {
+	buckets: { number },
+	cursor: number,
+	filled: number, -- secondes de station ouverte dans la fenêtre (<= taille)
+	sum: number,
+	pending: number, -- recettes "Customer" de la seconde en cours
+	ready: boolean, -- false jusqu'à la fin des reconstructions : réussites cochées en silence
+	states: { [string]: MissionState }, -- derniers états publiés
+}
+
+local ATTR = ClientContract.PlayerAttributes
+local FINDS = Economy.StoryFinds
+local WINDOW = FINDS.RevenueWindowSeconds
+local STEP_SECONDS = 1
+local IS_STUDIO = RunService:IsStudio()
+
+local StoryService = {}
+
+StoryService.MissionCompleted = Signal.new() :: Signal.Signal<Player, string, FindRecord?>
+
+local sessions: { [Player]: Session } = {}
+local random = Random.new()
+local payStoryFind: ((Player, number) -> boolean)? = nil
+
+local function newSession(): Session
+	return {
+		buckets = table.create(WINDOW, 0),
+		cursor = 1,
+		filled = 0,
+		sum = 0,
+		pending = 0,
+		ready = false,
+		states = {},
+	}
+end
+
+local function inputOf(profile: PlayerDataService.Profile): StoryRules.EvalInput
+	local data = profile.Data
+	return { story = data.story, objectives = data.objectivesCompleted, heritage = data.heritage, now = os.time() }
+end
+
+local function publish(player: Player, profile: PlayerDataService.Profile, states: { [string]: MissionState })
+	local story = profile.Data.story
+	player:SetAttribute(ATTR.StoryChapter, Story.CurrentChapter)
+	player:SetAttribute(ATTR.StoryMissions, StoryRules.MissionsAttribute(states))
+	player:SetAttribute(ATTR.StoryFinds, StoryRules.FindsAttribute(story))
+	player:SetAttribute(ATTR.StorySouvenirs, story.souvenirs)
+end
+
+local function sendEvent(player: Player, event: StoryEvent)
+	Net.FireClient(Network.Names.StoryEvent, player, event)
+end
+
+-- Réussite EN JEU (mission ouverte et condition remplie, ou accusé, ou debug) : marquée, trouvaille tirée et versée.
+local function complete(player: Player, profile: PlayerDataService.Profile, session: Session, id: string)
+	local data = profile.Data
+	local story = data.story
+	if story.done[id] ~= nil then
+		return
+	end
+	local now = os.time()
+	-- Marquée AVANT le crédit : un écouteur réentrant voit la mission réussie (une seule trouvaille).
+	story.done[id] = now
+	local draw = StoryRules.DrawFind({
+		roll = random:NextNumber(),
+		pity = story.pity,
+		revenueCents = StoryRules.RecentRevenue(session.sum, session.filled),
+		openSeconds = data.stats.openSeconds,
+		customerEarned = data.stats.customerEarned,
+		bonusEarned = data.stats.bonusEarned,
+	})
+	local paid = false
+	if draw.money then
+		local pay = payStoryFind
+		paid = pay ~= nil and pay(player, draw.cents)
+		if not paid then
+			warn(
+				`[Story] Trouvaille de {Format.Money(draw.cents)} refusée pour {player.UserId} : souvenir à la place`
+			)
+		end
+	end
+	local record: FindRecord
+	if paid then
+		record = { cents = draw.cents, souvenir = 0, at = now }
+		story.pity = 0
+	else
+		story.souvenirs = math.min(story.souvenirs + 1, Limits.SchemaMaxSouvenirs)
+		record = { cents = 0, souvenir = story.souvenirs, at = now }
+		story.pity = math.min(story.pity + 1, Limits.SchemaMaxPity)
+	end
+	story.finds[id] = record
+	PlayerDataService.MarkDirty(player)
+	local spec = Story.Missions[id]
+	print(
+		`[Story] Mission {id} réussie par {player.UserId} : `
+			.. (if paid then `trouvaille {Format.Money(record.cents)}` else `souvenir n° {record.souvenir}`)
+			.. (if draw.capped then ` ({draw.capped})` else "")
+	)
+	sendEvent(player, {
+		kind = "MissionCompleted",
+		mission = id,
+		chapter = if spec then spec.chapter else Story.CurrentChapter,
+		find = if paid
+			then { kind = "Money", cents = record.cents }
+			else { kind = "Souvenir", souvenir = record.souvenir },
+	})
+	StoryService.MissionCompleted:Fire(player, id, record)
+end
+
+local onValleyOccupied: (Player, number) -> ()
+
+-- Évalue les missions : réussites (en jeu, ou en silence avant `ready`), nouvelles missions ouvertes, attributs.
+local function evaluate(player: Player)
+	local profile = PlayerDataService.GetProfile(player)
+	local session = sessions[player]
+	if profile == nil or session == nil then
+		return
+	end
+	local input = inputOf(profile)
+	if not session.ready then
+		if #StoryRules.CatchUp(input) > 0 then
+			PlayerDataService.MarkDirty(player)
+		end
+	else
+		for _ = 1, #Story.Order do
+			local id = StoryRules.NextCompletion(input)
+			if id == nil then
+				break
+			end
+			complete(player, profile, session, id)
+			input.now = os.time()
+		end
+	end
+	local states = StoryRules.States(input)
+	local changed = false
+	for _, id in Story.Order do
+		local previous = session.states[id]
+		if previous ~= states[id] then
+			changed = true
+			if session.ready and previous ~= nil and states[id] == "Open" then
+				local spec = Story.Missions[id]
+				sendEvent(player, { kind = "MissionOpened", mission = id, chapter = spec.chapter })
+			end
+		end
+	end
+	session.states = states
+	if changed then
+		publish(player, profile, states)
+	end
+end
+
+-- ===== Écouteurs =====
+
+local function onProfileLoaded(player: Player, profile: PlayerDataService.Profile)
+	if PlayerDataService.GetProfile(player) ~= profile or sessions[player] ~= nil then
+		return
+	end
+	local session = newSession()
+	sessions[player] = session
+	evaluate(player)
+	publish(player, profile, session.states)
+	-- Vallée déjà occupée (ordre des écouteurs de ProfileLoaded non garanti) : passage en jeu normal différé.
+	local index = ValleyService.GetValleyIndex(player)
+	if index and ValleyService.IsOccupiedBy(player) then
+		onValleyOccupied(player, index)
+	end
+end
+
+-- Après les reconstructions (écouteurs synchrones du même signal) : second rattrapage silencieux, puis jeu normal.
+function onValleyOccupied(player: Player, _index: number)
+	task.defer(function()
+		local session = sessions[player]
+		if session == nil or session.ready then
+			return
+		end
+		evaluate(player)
+		session.ready = true
+		evaluate(player)
+	end)
+end
+
+local function onSeen(player: Player, seenId: string)
+	local profile = PlayerDataService.GetProfile(player)
+	local session = sessions[player]
+	if profile == nil or session == nil or not session.ready then
+		return
+	end
+	local target = StoryRules.AckTarget(inputOf(profile), seenId)
+	if target == nil then
+		return -- accusé sans mission ouverte qui l'attend : sans effet
+	end
+	complete(player, profile, session, target)
+	evaluate(player)
+end
+
+local function onBalanceChanged(player: Player, _cents: number, delta: number, reason: string)
+	local session = sessions[player]
+	if session and reason == "Customer" and delta > 0 then
+		session.pending += delta
+	end
+end
+
+local function tickPlayer(player: Player)
+	local profile = PlayerDataService.GetProfile(player)
+	local session = sessions[player]
+	if profile == nil or session == nil then
+		return
+	end
+	if StationService.IsOpen(player) then
+		local stats = profile.Data.stats
+		stats.openSeconds += 1
+		local slot = session.cursor
+		session.sum += session.pending - session.buckets[slot]
+		session.buckets[slot] = session.pending
+		session.cursor = slot % WINDOW + 1
+		session.filled = math.min(session.filled + 1, WINDOW)
+	end
+	session.pending = 0
+	if session.ready then
+		evaluate(player) -- repli de la 1.3 (temps)
+	end
+end
+
+-- ===== API publique =====
+
+function StoryService.GetStates(player: Player): { [string]: MissionState }?
+	local session = sessions[player]
+	return if session then table.clone(session.states) else nil
+end
+
+function StoryService.GetSnapshot(player: Player): { [string]: any }?
+	local profile = PlayerDataService.GetProfile(player)
+	local session = sessions[player]
+	if profile == nil or session == nil then
+		return nil
+	end
+	local data = profile.Data
+	local stats = data.stats
+	local revenue = StoryRules.RecentRevenue(session.sum, session.filled)
+	return {
+		chapter = Story.CurrentChapter,
+		ready = session.ready,
+		missions = StoryRules.MissionsAttribute(session.states),
+		finds = StoryRules.FindsAttribute(data.story),
+		pity = data.story.pity,
+		souvenirs = data.story.souvenirs,
+		openSeconds = stats.openSeconds,
+		windowSeconds = session.filled,
+		windowCents = session.sum,
+		recentRevenue = revenue,
+		recentRevenueText = Format.Money(revenue),
+		customerEarned = stats.customerEarned,
+		bonusEarned = stats.bonusEarned,
+		bonusCap = StoryRules.BonusCap(stats.customerEarned, stats.bonusEarned),
+	}
+end
+
+-- MET_Debug (Studio) : réussit une mission non réussie (même verrouillée), comme en jeu (trouvaille tirée et versée).
+function StoryService.CompleteForDebug(player: Player, missionId: unknown): (boolean, string?)
+	local profile = PlayerDataService.GetProfile(player)
+	local session = sessions[player]
+	if not IS_STUDIO then
+		return false, "studioOnly"
+	end
+	if profile == nil or session == nil then
+		return false, "notLoaded"
+	end
+	local spec = StoryRules.GetMission(missionId)
+	if spec == nil then
+		return false, "unknownMission"
+	end
+	if profile.Data.story.done[spec.id] ~= nil then
+		return false, "alreadyDone"
+	end
+	complete(player, profile, session, spec.id)
+	evaluate(player)
+	return true, nil
+end
+
+-- MET_Debug "ResetProfile" (Studio, store _DEV ou en mémoire) : histoire vide, secondes ouvertes et fenêtre à zéro.
+function StoryService.ResetProfileForDebug(player: Player): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or not IS_STUDIO or not PlayerDataService.CanResetProfile() then
+		return false
+	end
+	local story = profile.Data.story
+	table.clear(story.done)
+	table.clear(story.finds)
+	story.pity = 0
+	story.souvenirs = 0
+	profile.Data.stats.openSeconds = 0
+	local session = sessions[player]
+	if session then
+		local ready = session.ready
+		local fresh = newSession()
+		fresh.ready = ready
+		sessions[player] = fresh
+	end
+	PlayerDataService.MarkDirty(player)
+	evaluate(player)
+	local current = sessions[player]
+	publish(player, profile, if current then current.states else {})
+	return true
+end
+
+-- ===== Cycle de vie =====
+
+function StoryService.Init()
+	payStoryFind = EconomyService.IssueStoryFindPayer()
+end
+
+function StoryService.Start()
+	PlayerDataService.ProfileLoaded:Connect(onProfileLoaded)
+	ValleyService.ValleyOccupied:Connect(onValleyOccupied)
+	ObjectiveService.ObjectiveCompleted:Connect(function(player: Player)
+		evaluate(player)
+	end)
+	HeritageService.StatesChanged:Connect(evaluate)
+	CinematicService.SeenReceived:Connect(onSeen)
+	EconomyService.BalanceChanged:Connect(onBalanceChanged)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		sessions[player] = nil
+	end)
+	for _, player in Players:GetPlayers() do
+		local profile = PlayerDataService.GetProfile(player)
+		if profile then
+			onProfileLoaded(player, profile)
+		end
+	end
+	-- Pas fixe d'une seconde réelle, sans accumuler de retard (comme VisitorService).
+	task.spawn(function()
+		local nextTick = os.clock() + STEP_SECONDS
+		while true do
+			task.wait(math.max(0, nextTick - os.clock()))
+			nextTick += STEP_SECONDS
+			if os.clock() - nextTick > 5 * STEP_SECONDS then
+				nextTick = os.clock() + STEP_SECONDS
+			end
+			for player in sessions do
+				tickPlayer(player)
+			end
+		end
+	end)
+end
+
+return StoryService

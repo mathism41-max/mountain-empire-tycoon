@@ -68,9 +68,23 @@
 --   Passage complet (critère 3) : SetSnow 0 ; GroomerStart ; GroomerHold 70 ; attendre ~65 s ; Groomer
 --   (lastRun.completedAfter ≈ 62,7 s pour 316 m ; Snow : tous les tronçons à 100). Garage : 2 étoiles
 --   (Reputation 80 si besoin), Place Groomer x z rot.
+-- Vestiges d'Émile et histoire (GDD v1.4 §11, schéma v7) :
+--   D:Invoke("Heritage", cible?)                   -> état de chaque vestige (Ruin / Repaired + objet / Cleared),
+--                                                    attribut Heritage, modèles présents, position du personnage
+--   D:Invoke("HeritageRepair", id, cible?)         -> « Réparer » par la VRAIE Remote HeritageRepair (Net.DebugDispatch)
+--   D:Invoke("HeritageClear", id, cible?)          -> « Dégager » par la VRAIE Remote HeritageClear (portée vérifiée)
+--   D:Invoke("HeritageSet", id, "Ruin"|"Cleared", cible?) -> force l'état d'un vestige (Studio, sans portée)
+--   D:Invoke("HeritageReset", cible?)              -> tous les vestiges en ruine (puis revalidation)
+--   D:Invoke("Story", cible?)                      -> missions, trouvailles, anti-malchance, souvenirs, secondes
+--                                                    ouvertes, revenu récent (fenêtre), plafond D11
+--   D:Invoke("StoryComplete", mission, cible?)     -> réussit une mission comme en jeu (trouvaille tirée et versée)
+--   D:Invoke("StoryAck", id?, cible?)              -> accusé de cinématique par la VRAIE Remote CinematicSeen
+--                                                    (défaut "FirstGlow" : sans effet si la 1.3 n'est pas ouverte)
+--   D:Invoke("StoryReset", cible?)                 -> histoire vide, secondes ouvertes à 0 (Studio)
 -- Avant le premier test du propriétaire :
 --   D:Invoke("ResetProfile", cible?)              -> profil NEUF (180 € versés une fois, station vide, objectifs
---                                                    vides, réputation 40, 0 étoile, 0 cadeau, visiteurs vidés),
+--                                                    vides, réputation 40, 0 étoile, 0 cadeau, visiteurs vidés,
+--                                                    vestiges en ruine, histoire vide),
 --                                                    modèles détruits, sauvegarde ; refusé si le store n'est ni
 --                                                    "_DEV" ni en mémoire (PlayerDataService.CanResetProfile)
 --   Avec des coordonnées en vararg, un nombre IMPAIR d'arguments numériques veut dire que le dernier est un UserId.
@@ -86,6 +100,9 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local ClientContract = require(ReplicatedStorage.Shared.Types.ClientContract)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Format = require(ReplicatedStorage.Shared.Utilities.Format)
+local Heritage = require(ReplicatedStorage.Shared.Config.Heritage)
+local HeritageRules = require(ReplicatedStorage.Shared.Utilities.HeritageRules)
+local Station = require(ReplicatedStorage.Shared.Types.Station)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerData = require(ReplicatedStorage.Shared.Types.PlayerData)
 local SettingsRules = require(ReplicatedStorage.Shared.Utilities.SettingsRules)
@@ -103,12 +120,14 @@ local CinematicService = require(script.Parent.CinematicService)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
 local GroomerService = require(script.Parent.GroomerService)
+local HeritageService = require(script.Parent.HeritageService)
 local LiftService = require(script.Parent.LiftService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local SettingsService = require(script.Parent.SettingsService)
 local SlopeService = require(script.Parent.SlopeService)
 local StationService = require(script.Parent.StationService)
+local StoryService = require(script.Parent.StoryService)
 local ValleyService = require(script.Parent.ValleyService)
 local VisitorService = require(script.Parent.VisitorService)
 
@@ -194,6 +213,15 @@ COMMANDS.Help = function(): Reply
 			"GroomerStart [cible]",
 			"GroomerHold <secondes> [cible]",
 			"GroomerExit [cible]",
+			"Heritage [cible]",
+			"HeritageRepair <id> [cible]",
+			"HeritageClear <id> [cible]",
+			"HeritageSet <id> <Ruin|Cleared> [cible]",
+			"HeritageReset [cible]",
+			"Story [cible]",
+			"StoryComplete <mission> [cible]",
+			"StoryAck [id = FirstGlow] [cible]",
+			"StoryReset [cible]",
 			"ResetProfile [cible]",
 		},
 	}
@@ -416,13 +444,15 @@ local function placeCommand(
 		return noPlayer(target)
 	end
 	local before = balanceOf(player)
-	local function call()
+	local function call(): (boolean, string?, Station.BuildingRecord?, number?, { string }?)
 		if legacy then
-			return ConstructionService.PlaceLegacyForDebug(player, kind, x, z, rot)
+			local okLegacy, refusalLegacy, recordLegacy, costLegacy =
+				ConstructionService.PlaceLegacyForDebug(player, kind, x, z, rot)
+			return okLegacy, refusalLegacy, recordLegacy, costLegacy, nil
 		end
 		return ConstructionService.Place(player, kind, x, z, rot, fineRot)
 	end
-	local ok, refusal, record, cost = call()
+	local ok, refusal, record, cost, cleared = call()
 	local after = balanceOf(player)
 	return {
 		ok = ok,
@@ -434,6 +464,7 @@ local function placeCommand(
 		fineRot = if record then record.fineRot else nil,
 		cost = cost,
 		costText = if cost then Format.Money(cost) else nil,
+		heritageCleared = cleared,
 		before = before,
 		after = after,
 		text = if after then Format.Money(after) else nil,
@@ -832,6 +863,8 @@ COMMANDS.ResetProfile = function(target: unknown): Reply
 		economy = EconomyService.ResetProfileForDebug(player),
 		visitors = VisitorService.ResetProfileForDebug(player),
 		cinematics = CinematicService.ResetProfileForDebug(player),
+		heritage = HeritageService.ResetProfileForDebug(player),
+		story = StoryService.ResetProfileForDebug(player),
 	}
 	local allDone = true
 	for _, done in steps do
@@ -1082,6 +1115,163 @@ COMMANDS.GroomerExit = function(target: unknown): Reply
 	end
 	local dispatched, why = Net.DebugDispatch(Network.Names.GroomerExit, player)
 	return groomerReply(player, dispatched, why)
+end
+
+-- ===== Vestiges d'Émile et histoire =====
+
+local function heritageReply(player: Player): Reply
+	local states = HeritageService.GetStates(player)
+	if states == nil then
+		return { ok = false, error = "profil non chargé" }
+	end
+	local list = {}
+	for _, id in Heritage.Order do
+		local state, objectId = HeritageRules.StateOf(states, id)
+		table.insert(list, { id = id, state = state, objectId = objectId })
+	end
+	local index = ValleyService.GetValleyIndex(player)
+	local station = if index then ValleyService.GetStationFolder(index) else nil
+	local folder = if station then station:FindFirstChild(Heritage.FolderName) else nil
+	local models = {}
+	if folder then
+		for _, child in folder:GetChildren() do
+			table.insert(models, child.Name)
+		end
+		table.sort(models)
+	end
+	local at = ValleyService.GetCharacterLocal(player)
+	return {
+		ok = true,
+		vestiges = list,
+		attribute = player:GetAttribute(ATTR.Heritage),
+		models = models,
+		character = if at then { x = round1(at.X), z = round1(at.Y) } else nil,
+		cents = balanceOf(player),
+	}
+end
+
+COMMANDS.Heritage = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return heritageReply(player)
+end
+
+local function heritageDispatch(name: string, id: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local before = balanceOf(player)
+	local dispatched, why = Net.DebugDispatch(name, player, id)
+	local reply = heritageReply(player)
+	reply.dispatched = dispatched
+	reply.dispatchError = why
+	reply.before = before
+	reply.note = "réponse au client : ActionResult (refus éventuel : NotOwner, TooFar, Cap, Funds, Locked, Invalid)"
+	return reply
+end
+
+COMMANDS.HeritageRepair = function(id: unknown, target: unknown): Reply
+	return heritageDispatch(Network.Names.HeritageRepair, id, target)
+end
+
+COMMANDS.HeritageClear = function(id: unknown, target: unknown): Reply
+	return heritageDispatch(Network.Names.HeritageClear, id, target)
+end
+
+COMMANDS.HeritageSet = function(id: unknown, state: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local done = HeritageService.SetStateForDebug(player, id, state)
+	local reply = heritageReply(player)
+	reply.ok = done
+	reply.error = if done
+		then nil
+		else "identifiant inconnu, état autre que Ruin / Cleared, vestige réparé ou hors Studio"
+	return reply
+end
+
+COMMANDS.HeritageReset = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local done = HeritageService.ResetProfileForDebug(player)
+	local reply = heritageReply(player)
+	reply.ok = done
+	reply.error = if done then nil else "refusé (Studio, store _DEV ou en mémoire seulement)"
+	return reply
+end
+
+local function storyReply(player: Player): Reply
+	local snapshot = StoryService.GetSnapshot(player)
+	if snapshot == nil then
+		return { ok = false, error = "profil non chargé" }
+	end
+	local reply: Reply = { ok = true, cents = balanceOf(player) }
+	for key, value in snapshot do
+		reply[key] = value
+	end
+	reply.attributes = {
+		missions = player:GetAttribute(ATTR.StoryMissions),
+		finds = player:GetAttribute(ATTR.StoryFinds),
+		souvenirs = player:GetAttribute(ATTR.StorySouvenirs),
+		chapter = player:GetAttribute(ATTR.StoryChapter),
+	}
+	return reply
+end
+
+COMMANDS.Story = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return storyReply(player)
+end
+
+COMMANDS.StoryComplete = function(mission: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local before = balanceOf(player)
+	local done, why = StoryService.CompleteForDebug(player, mission)
+	local reply = storyReply(player)
+	reply.ok = done
+	reply.error = why
+	reply.before = before
+	return reply
+end
+
+COMMANDS.StoryAck = function(id: unknown, target: unknown): Reply
+	local ackId: unknown = if id == nil then "FirstGlow" else id
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local before = balanceOf(player)
+	local dispatched, why = Net.DebugDispatch(Network.Names.CinematicSeen, player, ackId)
+	local reply = storyReply(player)
+	reply.dispatched = dispatched
+	reply.dispatchError = why
+	reply.before = before
+	return reply
+end
+
+COMMANDS.StoryReset = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local done = StoryService.ResetProfileForDebug(player)
+	local reply = storyReply(player)
+	reply.ok = done
+	reply.error = if done then nil else "refusé (Studio, store _DEV ou en mémoire seulement)"
+	return reply
 end
 
 COMMANDS.StoreName = function(): Reply

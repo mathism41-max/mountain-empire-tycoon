@@ -475,6 +475,9 @@ return function(test: TestKit.TestFn)
 				GroomerStart = true,
 				GroomerDrive = true,
 				GroomerExit = true,
+				-- Vestiges d'Émile : un identifiant du catalogue seulement (prix, position, portée : serveur).
+				HeritageRepair = true,
+				HeritageClear = true,
 			}
 			for name, spec in Network.Remotes do
 				if spec.direction ~= "ToClient" then

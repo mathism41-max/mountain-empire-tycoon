@@ -17,7 +17,8 @@
 --   lointains est demandé au moteur avant le départ (RequestStreamAroundAsync, écran noir au plus StreamTimeout s).
 -- - Indicateur « déjà vu » : à la fin (jouée ou passée) d'un plan qui en porte un (arrivée du premier lancement), et
 --   aussi quand le réglage la désactive, le client envoie CinematicSeen(id) ; le serveur l'enregistre (CinematicService)
---   et met à jour l'attribut Player CinematicsSeen. Aucun effet de jeu.
+--   et met à jour l'attribut Player CinematicsSeen. Aucun effet de jeu (sauf « FirstGlow » : fin de la mission 1.3,
+--   seulement si elle est ouverte côté serveur ; StoryController).
 -- - Textes : UI/Strings.Cinematic (ui-ux) s'il existe, sinon repli local (FALLBACK_TEXT, mêmes clés).
 --
 -- API publique (client) :
