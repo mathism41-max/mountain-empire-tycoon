@@ -1,6 +1,6 @@
 # Planches de référence des objets (créateur, 2026-12-06)
 
-Images faites par le créateur avec ChatGPT (01 à 20, prompt dans `PROMPT_CHATGPT.md`) et Canva (`chalet_01` à `chalet_04`).
+Images faites par le créateur avec ChatGPT (01 à 26, prompt dans `PROMPT_CHATGPT.md`) et Canva (`chalet_01` à `chalet_04`).
 **Références visuelles seulement** : aucune de ces images n'entre dans le jeu. La marque « ALPIKA » est inventée pour le jeu.
 
 | Fichier | Objet | Usage prévu |
@@ -25,4 +25,10 @@ Images faites par le créateur avec ChatGPT (01 à 20, prompt dans `PROMPT_CHATG
 | 18_banc-poubelle-bac.png | Banc, poubelle, bac à fleurs | — |
 | 19_sapins.png | Sapins enneigés (3, 6, 10 m) | — |
 | 20_panneaux-balises.png | Panneaux et balises de piste | — |
+| 21_portique-depart.png | Portique de départ de piste | — |
+| 22_filets-matelas.png | Filets et matelas de protection | — |
+| 23_snowpark.png | Modules de snowpark | — |
+| 24_decors-fete-hiver.png | Décors de fête d'hiver (arche, bonhomme, sapin décoré) | — |
+| 25_parking.png | Parking (borne, barrière, guérite) | — |
+| 26_mini-cabine-photo.png | Cabine photo en forme de télécabine | — |
 | chalet_01 à 04 | Chalet de départ (face, côté, trois-quarts, détail du balcon) | Matières et balcon du chalet de départ |
