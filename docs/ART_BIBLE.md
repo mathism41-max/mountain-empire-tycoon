@@ -223,7 +223,7 @@ Principe : d'abord ce qui rend la station et l'horizon lisibles tout de suite (r
 | Lot | Idées (n° du §26) | Objets prévus | Budget du lot | Statut |
 |---|---|---|---|---|
 | **A** | 1 file d'attente, 4 arche d'accueil, 5 chapelle, 8 matelas de pylône, 9 panneau d'avalanche, 10 station météo, 13 tour d'observation et cairn | 10 objets (+ 2 de piste, §28) | ≤ 15 000 triangles | **généré, exporté, relu** : 6 945 triangles pour les 12 objets P4 (catalogue) ; pas importé |
-| B | 7 snowpark, 3 dameuse, 11 motoneige et traîneau | kicker, box, rail, table (≤ 800 chacun), dameuse (≤ 3 000), motoneige + traîneau (≤ 1 500) | ≤ 9 000 | à faire (1 jour) |
+| B | 7 snowpark, 3 dameuse, 11 motoneige et traîneau | kicker, box, rail, table (≤ 800 chacun), dameuse (≤ 3 000), motoneige + traîneau (≤ 1 500) | ≤ 9 000 | dameuse : **modèle réaliste généré et exporté** (`MET_Vehicle_Groomer_A`, planche 01, 7 662 triangles ; budget de 8 000 **proposé, en attente d'accord du créateur**), pas importé ; le reste à faire |
 | C | 14 fête d'hiver, 12 lac gelé, 15 parking et navette | sapin géant (≤ 2 000), guirlande module (≤ 300), arche lumineuse (≤ 1 500), brasero (≤ 600), abri-bus (≤ 1 500), chasse-neige (≤ 2 500), navette (≤ 3 000) ; glace du lac en Terrain `Ice` | ≤ 12 000 | à faire (1 à 2 jours) |
 | D | 2 télésiège 4 places | siège (≤ 1 200, réutilisé), pince, pylône (≤ 1 500), gares aval et amont débrayables (≤ 10 000 chacune) | ≤ 30 000 (remontée complète) | à faire ; attend les valeurs de Game & Economy et le système d'animation du Lead |
 | E | 6 refuge d'altitude et cabane dans les arbres | 2 bâtiments (≤ 10 000 chacun) | ≤ 20 000 | **bloqué** : D9, rien avant la spécification des chalets validée par le propriétaire |
