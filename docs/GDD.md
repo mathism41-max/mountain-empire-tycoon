@@ -1,6 +1,6 @@
 # GDD court — Mountain Empire Tycoon (prototype D3)
 
-Propriétaire : game-economy-designer · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-06 · Statut : **v1.2 proposée** (v1.1 : économie D11 validée par le propriétaire, DEC-014 ; v1.2 : longueurs réelles de la greybox, valeurs provisoires du jalon 5 validées, règle E4-03), à valider par le Studio Director
+Propriétaire : game-economy-designer · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-06 · Statut : **v1.3 proposée** (v1.1 : économie D11 validée par le propriétaire, DEC-014 ; v1.2 : longueurs réelles de la greybox, valeurs provisoires du jalon 5 validées, règle E4-03 ; **v1.3 : mécaniques de la phase 3, §10** : dameuse, notes de beauté et de service, construction plus fine ; 3 points à faire valider par le propriétaire, §10.9), à valider par le Studio Director
 Cadre : `docs/Decisions.md` (D1 à D8, DEC-006, DEC-009 à DEC-016, dont **D11** : l'argent vient des clients) prime sur ce document. L'ancien modèle « station héritée à remettre en état » (`design/PHASE1_SPEC.md`, `ECONOMY_DESIGN.md`, en pause) est remplacé par celui-ci.
 Simulation : `py -I tools/validation/economy_d3_sim.py` (exécutée le 2026-12-06 après la séparation des longueurs piste / téléski, tous les contrôles passent). Le script est désormais un **miroir exact du serveur** (`VisitorRules`) : il rejoue les 3 mesures Studio du jalon 5 au centime près (85,00 € / 275,00 € / 291,50 €, réputation 42,50 / 61,33 / 67,62).
 
@@ -17,7 +17,8 @@ Il trace, construit, regarde ses skieurs vivre, corrige ce qui coince et voit sa
 
 ## 3. Périmètre du prototype (D3)
 **Dedans** : 1 piste tracée par le joueur dans le couloir autorisé ; 1 téléski (2 gares, pylônes automatiques) ; 1 location ; 1 café ; 3 décorations ; ~15 visiteurs visibles ; réputation simple ; construction de base (placer, pivoter, démolir) ; objectifs guidés (une ligne) ; sauvegarde ; manette PS5 d'abord.
-**Hors prototype** (backlog, rien de supprimé) : hôtel, employés, météo et cycle jour/nuit (beau temps de jour fixe), chalets (D9), boutique Robux, coffres, visites entre vallées et collaborateur (D8), « Jouer seul » (alpha), gains hors ligne (taux 0 jusqu'à l'alpha, DEC-011 et DEC-013), dameuse (phase 2 selon DEC-013, hors économie D3 : rien n'est chiffré ici), autres bonus D11 (Guide des Neiges, courses, cadeaux, retour, saisons, bonnes surprises, multiplicateurs), ski et luge du joueur, 2e piste, télésiège et autres remontées, usure et damage des pistes, réglage des prix, Mountain Pulse, habitués nommés, annuler/rétablir (remplacé par la démolition remboursée), aide de la commune (supprimée : D11 interdit tout revenu continu sans clients), routes, façades et couleurs, spécialisations, événements, tutoriel narratif.
+**Hors prototype** (backlog, rien de supprimé) : hôtel, employés, météo et cycle jour/nuit (beau temps de jour fixe), chalets (D9), boutique Robux, coffres, visites entre vallées et collaborateur (D8), « Jouer seul » (alpha), gains hors ligne (taux 0 jusqu'à l'alpha, DEC-011 et DEC-013), autres bonus D11 (Guide des Neiges, courses, cadeaux, retour, saisons, bonnes surprises, multiplicateurs), ski et luge du joueur, 2e piste, télésiège et autres remontées, réglage des prix, Mountain Pulse complet, habitués nommés, annuler/rétablir (remplacé par la démolition remboursée), aide de la commune (supprimée : D11 interdit tout revenu continu sans clients), routes, couleurs libres, toits et murs réglables, spécialisations, événements, tutoriel narratif.
+**Ajouté en phase 3 (§10)** : dameuse et usure des pistes (DEC-013, audit idée 6), notes de beauté et de service (idée 3), palette alpine de 3 couleurs et rotation fine (idée 10).
 
 ## 4. Boucles
 **Boucle courte (1 à 3 min)** : un problème se voit dans la vallée (visiteurs qui repartent, file au téléski, bulle « j'ai froid ») → le joueur agit (construit, améliore, décore, retrace) → l'effet est immédiat (pièces, sourires, file qui fond, €/min qui monte) → l'objectif suivant s'affiche avec son prix et le temps estimé.
@@ -73,7 +74,7 @@ Cause : la piste plus longue coûte 6,60 € de plus (le joueur attend la locati
 | Téléski | 100 € ; niv. 2 : 150 € | Ligne droite dans le couloir de remontée, 150 à 350 m, pylônes tous les ~40 m | Vitesse 4 m/s ; une perche toutes les 9 s (niv. 1) ou 5 s (niv. 2). Forfait débutant 5,00 € payé au 1er passage à la gare aval |
 | Location | 45 € ; niv. 2 : 120 € | Zone constructible du bas | Service 10 s (6 s au niv. 2) ; 3,00 € par location ; niv. 2 : +5 de satisfaction |
 | Café | 100 € ; niv. 2 : 100 € | Zone constructible du bas | Service 8 s (5 s au niv. 2) ; chocolat chaud 2,00 € (chocolat viennois 2,50 € au niv. 2) |
-| Décorations | Sapin 3 €, banc 5 €, lampadaire 8 € | Partout dans la zone constructible, pivot de 15° | +1 de satisfaction chacune, plafond +10 |
+| Décorations | Sapin 3 €, banc 5 €, lampadaire 8 € | Partout dans la zone constructible, pivot de 15° | +1 de satisfaction chacune, plafond +10 (**remplacé en phase 3** par la note de beauté par lieu, même plafond +10 : §10.3) |
 
 **Station ouverte** quand la piste est valide et reliée au téléski. Fermée = aucun visiteur.
 
@@ -210,4 +211,155 @@ Toutes les actions passent par l'Input Action System, avec un équivalent manett
 ## 9. Questions ouvertes pour le propriétaire
 Tranchées et retirées : vallées identiques et gains hors ligne coupés (DEC-011, DEC-013), d'où vient l'argent (D11, DEC-012), dameuse (DEC-013).
 Tranchée depuis : prix de construction symboliques (DEC-014).
-Aucune question ouverte pour le propriétaire dans cette version (les valeurs provisoires du jalon 5 et la règle E4-03 sont des choix d'équilibrage du ressort de Game & Economy).
+v1.2 : aucune question ouverte (les valeurs provisoires du jalon 5 et la règle E4-03 sont des choix d'équilibrage du ressort de Game & Economy).
+**v1.3 : 3 points de la phase 3 à faire valider par le propriétaire (§10.9)**, car ils modifient l'économie validée (DEC-014) ou une règle de D11.
+
+## 10. Phase 3 : dameuse, beauté et service, construction plus fine (v1.3, proposée)
+Cadre : DEC-013 (dameuse décidée), DEC-018 (jamais bloquant, peu de pressions), DEC-020 (satisfaction à chaque action), D11 (argent des clients, primes minoritaires), audit idées 3, 6 et 10. Valeurs de jeu en **mètres** (échelle du monde 2,5 studs/m, DEC-024 : conversion par le Lead). Simulation : `py -I tools/validation/economy_phase3_sim.py` (exécutée le 2026-12-06, **tous les contrôles passent**) ; elle réutilise le modèle du prototype (`economy_d3_sim.py`, miroir du serveur, inchangé, qui passe toujours).
+
+### 10.1 Ce que la phase 3 change pour le joueur
+- **De 0 à 10 min : rien ne change** (4 éléments à 8:24, 1 étoile à 9:50 au lieu de 9:49, 1re bulle « Super piste ! » à 8:46). Seule différence visible : la jauge de beauté du café monte quand on décore autour.
+- **De 10 à 25 min** : le joueur répartit ses décorations entre 3 lieux, personnalise ses bâtiments (gratuit), achète la dameuse à 2 étoiles et dame sa piste (~1 min au volant).
+- **De 25 à 40 min** : entretien (redamer toutes les ~12 min) et dernier objectif (200 skieurs). La station plafonne : limite assumée du périmètre D3 (une seule remontée).
+
+### 10.2 Dameuse
+Piliers : activités directes (conduite) + gestion (entretien). Objectif joueur : rendre sa piste « de velours » pour faire monter la note et la réputation.
+- **Déblocage** : à **2 étoiles** (13:38 au parcours conseillé). Avant : grisée dans le menu Construire avec « Débloquée à 2 étoiles ». Après tout le contenu du prototype, elle remplit le creux de 15 à 25 min.
+- **Achat** : **120 €, garage compris** (le garage se pose comme un bâtiment dans la zone constructible ; 1 par vallée). Démolir le garage rembourse 100 % du prix payé et retire la dameuse (règle commune §5). **Aucun coût par passage** en phase 3 (le carburant et le salaire d'un dameur sont des dépenses de l'alpha).
+- **Neige** : la piste est découpée en **tronçons de 20 m** ; chacun a une qualité de 0 à 100. **Nouvelle piste ou piste retracée = 0** (neige naturelle). Chaque descente d'un skieur use chaque tronçon de **0,5**. **Station fermée = aucune usure** (aucun skieur). Plancher 0.
+- **Effet** : terme de satisfaction **Neige = arrondi(qualité moyenne × 5 / 100), de 0 à +5**. C'est un **bonus qui s'use, jamais un malus** : une piste jamais damée donne exactement l'économie de la v1.2.
+- **États affichés** (ruban de piste, panneau de la station) : ≥ 60 « Damée » (stries de velours), 20 à 59 « Marquée », < 20 « Tracée » (traces de ski). Visuel seulement.
+- **Ce que fait le joueur** : action « Damer la piste » depuis le garage ou le panneau de la station (une pression) → fondu → il est dans la cabine au bas de la piste. Il **maintient l'accélérateur** (R2 ; Z/↑ au clavier ; bouton « Avancer » sur tactile) : la dameuse **monte le long du tracé** (sur rails, sans physique) à **6 m/s** ; relâcher = arrêt ; le stick gauche décale la dameuse dans la largeur (visuel). Chaque tronçon traversé passe à 100. Rond = quitter à tout moment (fondu vers le garage, le travail fait reste).
+- **Durée** : 10 s (monter, sortir du garage) + longueur / 6 m/s : **63 s pour la piste de référence (316 m)**, 35 s pour 150 m, 77 s pour 400 m.
+- **Rythme simulé** (redamer sous 40 de qualité) : 2 passages en 40 min, **toutes les ~12 min**, 9 % du temps de jeu après l'achat. Usure testée : 0,25 (1 passage, trop rare), 1,0 (toutes les 6 min, corvée) ; **0,5 retenu**.
+- **Retour (DEC-020)** : bruit du moteur, vibration douce tant qu'on avance (réglable), stries qui se dessinent derrière la dameuse, compteur « Piste damée 45 % » ; à 100 % : « Piste damée ! » + son + « +5 Neige » sur la note. Le 1er passage complet réussit l'objectif « Dame ta piste » (prime 50 €).
+- **S'il ne dame jamais** : neige « Tracée », note d'entretien à 0 (problème lisible, jamais bloquant). Simulé sur 50 min : **tous les autres objectifs sont réussis**, 3 étoiles à 16:56 comme avec la dameuse, **revenus clients à 98,8 %** du parcours conseillé.
+- **Ce que la dameuse rapporte vraiment** : +2,7 de réputation à 40 min (97,2 contre 94,5), note globale 97 contre 95, la prime de 50 €, mais **seulement +1,2 % de revenus clients** (le téléski niv. 2, 6 skieurs/min, plafonne le flux du prototype). Sa valeur en argent viendra en alpha (visiteurs légendaires « piste bien damée », critère « pistes » du Guide des Neiges, autres remontées). Assumé : en phase 3 c'est un outil de note et une activité, pas une source d'argent.
+- **Actif et gestionnaire** : en alpha, un employé « dameur » pourra damer seul (moins bien, par exemple jusqu'à 70) ; le joueur garde le bonus de l'action directe (100). Hors phase 3.
+- **Cas limites** : le joueur quitte le serveur pendant un passage → la dameuse rentre, les tronçons damés restent ; retracer la piste remet la neige à 0 (aucun gain possible) ; skieurs PNJ sans physique (la dameuse les traverse ou ils s'écartent visuellement, au choix du Lead) ; personne d'autre ne conduit la dameuse d'un joueur (D1, D8 plus tard) ; aucun avatar bloqué dans la cabine (avatar assis et ancré, test QA DEC-020).
+
+### 10.3 Note de beauté et note de service
+Piliers : construction + gestion (D4). Objectif joueur : « décorer devient utile, pas seulement joli » (idée 3).
+- **3 lieux** : **Pied des pistes** (gare aval du téléski), **Location**, **Café**. Un lieu pas encore construit vaut 0.
+- **Chaque décoration compte pour le lieu le plus proche à moins de 30 m** (une seule fois) ; plus loin, elle est seulement jolie (0 point, ce que l'aperçu de pose doit dire).
+- **Beauté d'un lieu (0-100)** = points des décorations (sapin 16, banc 22, lampadaire 30) + **8 par famille différente** présente (végétation, mobilier, éclairage) + **10 si le bâtiment du lieu est personnalisé** (palette, §10.4), **plafond 100**.
+- **Beauté de la station (0-100)** = moyenne des 3 lieux. Exemples : sapin + banc + lampadaire au café → café 92, station 31 ; tout au café, rien ailleurs → station 33 au plus (il faut décorer les 3 lieux) ; beauté 100 = environ 3 à 4 décorations variées + la couleur dans chaque lieu (~50 €).
+- **Effet sur les visiteurs** :
+  - **satisfaction** : terme Beauté = arrondi(beauté de la station / 10), **de 0 à +10**. Il **remplace** « +1 par décoration, plafond +10 » (même plafond) ;
+  - **dépense** : au café, une part des clients prend **une 2e tasse au même prix** = 40 % × beauté du café / 100 (au plus **40 %**, compteur déterministe, pas de tirage) ; ils restent **10 s de plus en terrasse** (temps passé, visible) ; les 2es tasses comptent dans « chocolats servis » ;
+  - **retour** : par la réputation, qui fixe déjà le flux d'arrivées (rien de nouveau à coder).
+- **Note de service (0-100, lecture seule)** = moyenne de 4 critères : **Attente** (100 − 2,5 × malus d'attente moyen des 20 derniers clients servis), **Accueil** (100 avec location, 50 sans), **Restauration** (0 sans café, 70 niv. 1, 100 niv. 2), **Entretien** (qualité moyenne de la neige). Le critère **Prix** est prévu mais masqué tant que le réglage des prix est hors périmètre. Elle **n'a aucun effet propre** (les mêmes termes sont déjà dans la satisfaction : pas de double compte).
+- **Note globale de la station (0-100)** = satisfaction prévue d'un visiteur moyen = 60 + piste + neige + beauté + café (+10, +15 au niv. 2, −5 sans) + 2,5 si location niv. 2 − malus d'attente moyen, bornée 0-100. **La réputation tend vers cette note** : affichage proposé « Note 82 · Réputation 50 ↗ ». Sans revenu propre (D11).
+- **Retour (DEC-020)** : à la pose, l'aperçu affiche « +22 Beauté (Café) » ou « Hors des lieux : 0 » ; à la validation, la jauge du lieu monte avec un son ; à 100, étincelle « Lieu magnifique ! ». Le panneau de la station montre 3 jauges + la note de service et ses 4 critères, avec le plus faible en évidence (« Le pied des pistes est tout nu »).
+- **Fonctions pures à écrire** (testables) : `PlaceBeauty(decorations, place)`, `StationBeauty`, `BeautyTerm`, `SnowTerm`, `SecondCupShare`, `ServiceNote`, `GlobalNote`.
+
+### 10.4 Construction plus fine (sous-ensemble de l'idée 10 pour la phase 3)
+Tout est **gratuit** (aucun passe payant, audit). Entrent en phase 3 :
+- **Rotation fine** : crans de 15° (inchangé, L1/R1) **+ rotation continue** en maintenant L1/R1 plus de 0,4 s (90°/s, enregistrée au degré). Pour tous les objets posés.
+- **Palette alpine : 3 emplacements de couleur par objet** (principal, secondaire, accent), chacun choisi parmi **8 couleurs** de la palette du kit (Art Bible §20) : bois sombre #6B4528, bois clair #8A5A34, rouge signal #C8282E, crème #EDE3CF, enduit #ECE6DA, ardoise #3B3F46, vert sapin #1F3B2D, bleu glacier #2F6FD6 ; valeur 0 = couleur d'origine. Pour location, café, gares du téléski, garage, dameuse, banc, lampadaire (pas les sapins). Liste exacte des pièces recolorables : Art + Lead.
+- **Lien avec la beauté** : « touche personnelle » = **+10 de beauté au lieu** dont le bâtiment a au moins une couleur changée (une fois par lieu ; gare aval pour le pied des pistes). Les couleurs des décorations n'ont aucun effet (pas d'optimisation de couleur imposée au joueur).
+- **Reste pour l'alpha** : couleurs libres (mode avancé), toits et murs réglables (pas de chalets modulaires avant), grille fine, multi-sélection.
+
+### 10.5 Objectifs (13) et sessions types
+Les 10 objectifs du prototype gardent leurs primes (DEC-014). Ajouts, dans l'ordre d'affichage :
+
+| # | Texte affiché | Condition | Récompense | Atteint (conseillé) |
+|---|---|---|---|---|
+| 1-6 | (inchangés : piste, ouverture, location, café, 1 étoile, téléski niv. 2) | — | 5 / 10 / 15 / 30 / 40 / 40 € | 0:50 / 1:30 / 4:36 / 8:24 / 9:50 / 10:56 |
+| 7 | Sers 50 chocolats chauds | 50 tasses | 50 € | 17:30 |
+| 8 | Atteins 2 étoiles de réputation | réputation ≥ 65 | 60 € | 13:38 |
+| 9 | **Dame ta piste : achète la dameuse** | qualité moyenne de la neige ≥ 90 | **50 €** | 18:11 |
+| 10 | Atteins 3 étoiles de réputation | réputation ≥ 80 | 80 € | 16:56 |
+| 11 | **Station de carte postale : beauté 90** | beauté de la station ≥ 90 | **une décoration repère offerte** (l'arche d'accueil si elle est importée, sinon un lampadaire ; remboursement 0 €), **pas d'argent** | 13:38 |
+| 12 | Accueille 100 skieurs | 100 arrivées | 90 € | 23:39 |
+| 13 | **Accueille 200 skieurs** | 200 arrivées | **110 €** | 40:40 |
+
+Primes testées et écartées : « beauté 50 » à 40 € et « note de station 90 » à 100 € (primes à 44 % des revenus à 25 min, 53 % à 15 min sans damer ; note 90 atteinte dès 13:41, trop facile) ; « beauté 90 » payée 30 à 50 € : un décorateur pressé l'obtient à 9:19 et les primes montent à **44-48 % des revenus à 10 min** (le piège déjà connu des objectifs de décoration, §5). D'où une récompense en objet.
+
+**Session type** (parcours conseillé phase 3, simulé) :
+
+| Repère | 10 min | 25 min | 40 min |
+|---|---|---|---|
+| Fait | 4 éléments (8:24), 3 décos au café + couleur (8:29-8:49), 1 étoile (9:50) | téléski, café et location niv. 2, 3 lieux décorés (beauté 100 à 18:16), 3 étoiles (16:56), dameuse (17:08) et 1er damage (18:11) | 2e damage (30:05), 200 skieurs (40:40) |
+| Objectif affiché ensuite | Améliore le téléski | Accueille 200 skieurs (+ « Redamer » quand la neige passe sous 60) | — (limite D3 : plus de contenu) |
+| Gagné (clients + primes) | 165 € + 100 € (primes 38 %) | 897 € + 470 € (34 %) | 1 776,50 € + 470 € (21 %) |
+| Réputation ; beauté ; neige ; note ; service | 50 ; 46 ; 0 ; 82 ; 68 | 95 ; 100 ; 63 ; 98 ; 91 | 97 ; 100 ; 42 ; 97 ; 86 |
+
+Toujours une prochaine chose à faire (DEC-020) : au plus 0 s sans objectif ouvert ni neige à redamer ni beauté à compléter sur 40 min (contrôle ≤ 8 min). La plus longue attente entre deux actions utiles est la montée vers 200 skieurs (23:39 → 40:40), coupée par le damage à 30:05 ; le contenu du prototype reste limité (D3).
+
+### 10.6 Valeurs proposées pour `Config/Economy` (à reporter par le Lead ; montants en centimes)
+
+| Clé proposée | Valeur | Clé proposée | Valeur |
+|---|---|---|---|
+| `Beauty.Places` | pied des pistes (gare aval), location, café | `Beauty.PlaceRadius` | 30 m |
+| `Beauty.Points` (sapin / banc / lampadaire) | 16 / 22 / 30 | `Beauty.Families` | Tree = Vegetation, Bench = Furniture, Lamp = Lighting |
+| `Beauty.FamilyPoints` | 8 | `Beauty.CustomColorPoints` | 10 |
+| `Beauty.PlaceCap` | 100 | `Satisfaction.BeautyMax` / `BeautyStep` | 10 / 10 (remplacent `DecorEach` / `MaxDecor` dans le calcul) |
+| `Cafe.SecondCupMax` | 0,40 | `Cafe.SecondCupLingerSeconds` | 10 |
+| `Snow.SectionLength` | 20 m | `Snow.WearPerDescent` | 0,5 |
+| `Snow.Start` / `Snow.Groomed` | 0 / 100 | `Snow.GroomedLabel` / `TrackedLabel` | 60 / 20 (affichage) |
+| `Satisfaction.SnowMax` | 5 | `Groomer.Cost` | 12 000 (120,00 €, garage compris) |
+| `Groomer.UnlockStars` | 2 | `Groomer.SpeedMps` / `BoardSeconds` | 6 / 10 |
+| `Groomer.PassCost` / `MaxPerValley` | 0 / 1 | `Notes.WaitWindow` | 20 clients |
+| `Notes.Restauration` (aucun / niv. 1 / niv. 2) | 0 / 70 / 100 | `Notes.AccueilWithoutRental` | 50 |
+| `RefundCeilings.Groomer` | 12 000 (nouveau, ne peut que monter) | `Guards.EarnedPerMinuteWarnCents` | 60 000 → **70 000** (12 primes = 590 € + 55 €/min de clients dans la même minute) |
+| `Objectives` | 13 entrées (§10.5) ; nouvelles conditions `SnowQuality` (90), `StationBeauty` (90) ; récompense « objet offert » (`reward = 0`, `gift = "WelcomeArch"`) | `Palette` (Lead : Config de construction) | 8 couleurs §10.4, `ColorSlots = 3` ; rotation : `RotationFineDegrees = 1`, `RotationFineSpeed = 90°/s`, `HoldDelay = 0,4 s` |
+
+Inchangées : toutes les valeurs du §6 (prix, primes 1 à 10, réputation, visiteurs, téléski, solde de départ).
+
+**Décorations du kit de la phase 3** (vendables dès que le propriétaire les a importées, D7 ; même règle de points : 3,5 à 5,5 points par euro, pour qu'aucun objet ne domine) :
+
+| Objet (nom final) | Prix | Points | Famille |
+|---|---|---|---|
+| Sapin petit / grand / enneigé (`MET_Tree_Fir_S`, `_L`, `MET_Tree_FirSnow_A`) | 2 / 5 / 4 € | 11 / 24 / 20 | Végétation |
+| Transat, parasol, râtelier à skis (`MET_Decor_Deckchair_A`, `_Parasol_A`, `_SkiRack_A`) | 4 / 6 / 6 € | 18 / 24 / 24 | Mobilier |
+| Borne lumineuse (`MET_Decor_BollardLight_A`) | 3 € | 13 | Éclairage |
+| Bonhomme de neige, luge en bois, tas de bois (`MET_Decor_Snowman_A`, `_SledWood_A`, `_Woodpile_A`) | 4 / 3 / 5 € | 20 / 14 / 20 | Fantaisie |
+| Mât et drapeau (`MET_Decor_FlagPole_A`) | 10 € | 34 | Repère |
+| Arche d'accueil (`MET_Landmark_WelcomeArch_A`) | offerte (objectif 11), 1 par vallée | 40 | Repère |
+
+Plafond de 100 par lieu inchangé : plus d'objets donnent plus de choix, jamais plus de bonus. Chapelle, tour d'observation, station météo, cairns : repères du massif (Art), non vendus en phase 3. Poubelle : avec la propreté, en alpha.
+
+### 10.7 Simulation avant / après (v1.2 → phase 3, parcours conseillé, piste 316 m, téléski 290 m)
+
+| Mesure | v1.2 | Phase 3 | Écart |
+|---|---|---|---|
+| 4 éléments ; 1 étoile ; 1re « Super piste ! » | 8:24 ; 9:49 ; 8:46 | 8:24 ; 9:50 ; 8:46 | aucun |
+| Téléski niv. 2 ; 2 étoiles ; 3 étoiles | 11:18 ; 13:36 ; 17:14 | 10:56 ; 13:38 ; 16:56 | −22 s ; +2 s ; −18 s |
+| 50 chocolats ; 100 skieurs | 20:29 ; 23:46 | 17:30 (2es tasses) ; 23:39 | −2:59 ; −7 s |
+| Revenus clients à 10 / 25 / 40 min | 163 / 826,50 / 1 600,50 € | 165 / 897 / 1 776,50 € | +1 % / +9 % / **+11 %** |
+| Primes à 10 / 25 / 40 min (part) | 100 / 420 / 420 € (38 / 34 / 21 %) | 100 / 470 / 470 € (38 / 34 / 21 %) | +50 € (dameuse) ; 200 skieurs (+110 €) à 40:40 |
+
+Variantes (40 min, revenus clients) : ne dame jamais 1 756 € (98,8 %) ; ne décore jamais 1 607,50 € ; ni dameuse ni décor 1 587 € ; tout au café 1 690,50 € (beauté 33) ; ruée 10 sapins 1 517,50 € (4 éléments à 11:39 : pas dominante) ; décorateur pressé 1 776,50 €. **Décorer rapporte** +169 € en 40 min (+10,5 %) pour 57 € de décorations, rentabilisées en 9,6 min, **borné** (≤ +10 de satisfaction, 2e tasse ≤ 40 %, gain ≤ 25 %). Primes < 40 % des revenus à 10, 15, 20, 25 et 40 min dans 5 parcours (conseillé, sans damer, sans décor, décorateur, ruée ; maximum 39,7 % pour la ruée à 25 min et 38 % au conseillé à 20 min : **marge très faible**, aucune prime ne peut plus être ajoutée avant 25 min). Solde jamais négatif, valeur nette ≥ 180 €, au plus 23 s sans achat abordable, aucun revenu sans clients.
+
+### 10.8 Critères d'acceptation de la phase 3
+1. Une piste neuve ou retracée a une neige à 0 (« Tracée ») ; station fermée 2 min, la qualité ne bouge pas ; 10 descentes la font baisser d'exactement 5 sur chaque tronçon.
+2. La dameuse est grisée avant 2 étoiles, coûte exactement 120,00 €, se pose une seule fois par vallée ; la démolir rembourse 120,00 €.
+3. « Damer la piste » se lance en 1 pression ; en maintenant l'accélérateur, la piste de référence est entièrement damée en 63 s ± 3 s ; relâcher arrête la dameuse ; quitter à mi-chemin garde les tronçons déjà damés à 100.
+4. Avec la neige à 100, le terme Neige vaut +5 ; à 50, +3 ; à 0, 0 ; jamais négatif.
+5. Un joueur qui ne dame jamais réussit tous les autres objectifs (test QA ou simulation) et n'a aucun message bloquant.
+6. Une décoration à plus de 30 m de tout lieu donne 0 ; à moins de 30 m de deux lieux, elle compte pour le plus proche seulement ; l'aperçu de pose affiche le gain avant validation.
+7. Sapin + banc + lampadaire à moins de 30 m du café : beauté du café = 92, beauté de la station = 31, terme Beauté = +3 ; la bulle « Super piste ! » apparaît alors avec la piste de référence (60 + 7 + 3 = 70). Elle n'apparaît pas avec 3 sapins seulement (café 56, station 19, +2).
+8. La beauté d'un lieu ne dépasse jamais 100, celle de la station jamais 100, le terme Beauté jamais +10.
+9. Avec un café à beauté 100, sur 100 clients servis, exactement 40 prennent une 2e tasse, payée au prix normal ; à beauté 0, aucun.
+10. Changer une couleur d'un bâtiment est gratuit, donne +10 de beauté à son lieu une seule fois, et reste après reconnexion ; la rotation fine est enregistrée au degré près.
+11. La note de service et la note globale s'affichent et suivent les formules du §10.3 (tests unitaires des fonctions pures) ; elles ne créditent jamais d'argent.
+12. L'objectif « Station de carte postale » donne une décoration repère offerte (remboursement 0 €) et **aucun argent** ; « Dame ta piste » verse 50 € une seule fois, « Accueille 200 skieurs » 110 €.
+13. Sauvegarde : qualité de chaque tronçon (à 1 près), garage (position, rotation, prix payé), couleurs (3 par objet), rotation au degré : identiques après reconnexion.
+14. DEC-020 : poser une décoration, changer une couleur, finir un damage et atteindre 100 de beauté dans un lieu déclenchent effet visuel + son + vibration (désactivable) ; aucun avatar coincé dans la dameuse ou le garage.
+15. Une requête forgée (damer sans dameuse, vitesse > 6 m/s, tronçon hors piste, couleur hors palette, beauté envoyée par le client) est refusée sans effet.
+
+### 10.9 Décisions à faire valider par le propriétaire (changent l'économie validée DEC-014 ou une règle D11)
+1. **La note de beauté remplace « +1 de satisfaction par décoration »** : même plafond (+10), mais seules les décorations proches d'un des 3 lieux comptent, avec un bonus de variété et un plafond par lieu. Les 10 premières minutes ne changent pas.
+2. **Nouvelle dépense des clients : la 2e tasse au café** (jusqu'à 40 % des clients si le café est très beau) : environ +10 % de revenus clients à 40 min. C'est de l'argent payé par des clients (conforme à D11).
+3. **Un objectif récompensé par un objet et non par de l'argent** (« Station de carte postale » → arche d'accueil offerte) : exception à « une prime à chaque objectif », car une prime ici rendrait les primes majoritaires à 10 min pour un joueur qui décore vite (44 à 48 % simulés).
+Pour information (pas de validation nécessaire, dans le cadre de DEC-013) : la dameuse ne donne qu'un bonus (jamais de malus) et ne rapporte presque pas d'argent en phase 3 (+1,2 %) ; son rôle est la note, la réputation et l'activité de conduite.
+
+### 10.10 Ce que le Lead doit coder (proposition de découpage)
+1. `Config/Economy` : clés du §10.6 (Beauty, Snow, Groomer, Notes, Cafe.SecondCup*, Satisfaction.BeautyMax/SnowMax, RefundCeilings.Groomer, Guards, 13 objectifs) + `assert` au chargement.
+2. Fonctions pures (Utilities, tests unitaires) : beauté par lieu et de la station, termes Neige et Beauté, part de 2e tasse (compteur déterministe), note de service, note globale, usure et damage par tronçon. `VisitorRules` : remplacer le terme décorations par le terme Beauté, ajouter le terme Neige, la 2e tasse et l'usure à chaque descente.
+3. Dameuse : garage (bâtiment), mode conduite sur le tracé (serveur autoritaire, intention « avancer » limitée en débit, vitesse plafonnée), mise à jour des tronçons, rendu des états de neige sur le ruban.
+4. Construction : rotation fine, 3 couleurs par objet (palette), aperçu « +N Beauté (lieu) ».
+5. Sauvegarde (migration de schéma) : tronçons de neige, garage, couleurs, rotation au degré, objectifs 11 à 13.
+6. Vérifier que la zone constructible permet de décorer à moins de 30 m de la gare aval ; sinon me le signaler (rayon ou lieu à ajuster).
+UI/UX : panneau de la station (3 jauges, note de service, note globale et flèche de réputation), aperçu de beauté, écran de conduite. Art : dameuse et garage (lot B, §26 bis), stries de velours, pièces recolorables. QA : critères du §10.8.
