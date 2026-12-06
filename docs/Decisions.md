@@ -173,3 +173,34 @@ Recopiée depuis `docs/Audit_2026-12-06.md` (« Décisions du créateur », sect
 - Calendrier : chapitre 1 (tutoriel) écrit en phase 3 ; chapitres 2 à 7 en alpha, 8 à 10 au lancement. Animation et Audio activés en alpha.
 - Intégration en jeu des vestiges d'Émile : le Lead Luau **propose un plan au créateur avant de coder**.
 - La limite de 2 agents en parallèle reste en vigueur (DEC-002, DEC-005).
+
+## DEC-029 — Choix de la phase 4 (alpha) validés (2026-12-06)
+Réponse du propriétaire : « Je trouve que toutes tes recommandations me conviennent. » Les 11 points de `docs/design/PHASE4_ALPHA_SPEC.md` §7 sont tranchés selon les recommandations :
+1. Porte G4 : critères du tableau du §1 de la spec validés (10 testeurs extérieurs pendant 7 jours, indicateurs, performance, sécurité, économie).
+2. Périmètre : socle (blocs A à D) seul ; visiteurs légendaires en premier extra s'il reste du temps ; contenu d'environ 1 h 40 accepté pour G4.
+3. Télésiège : 2e couloir de remontée dans le gabarit (terrain toujours fixe, D2).
+4. Jour et nuit en alpha : oui (cycle de 20 min).
+5. Gains hors ligne : 15 % + 5 % par rôle d'employé, au plus 25 %, plafond 2 h, absence minimale 5 min.
+6. Récompense de retour : 3 min de revenu + 1 coffre toutes les 20 h, cumul 3.
+7. Cabane dans les arbres : 2 400 €, dès 1 étoile, non démolissable, 3 avantages.
+8. Animation : l'Animation Specialist est réactivé à l'alpha pour les cinématiques (la narration est déjà active depuis D13, DEC-028).
+9. Coffres : apparences seulement, 24 objets, 70/22/7/1 %, éclats, aucun achat.
+10. Collaborateur (D8) : au plus 10 % du solde par session (5 000 € max), pas de démolition, permission non sauvegardée.
+11. Annuler / rétablir : démolition remboursée à 100 % conservée ; historique reporté après G4.
+Rappel : aucun code de la phase 4 avant les portes G2 et G3 (DEC-023, DEC-026).
+
+## DEC-030 — Plan des vestiges d'Émile validé (2026-12-06)
+Réponse du propriétaire : « Pour les vestiges d'Emily, je suis d'accord avec toi. On peut faire comme cela. » Le plan `docs/reports/plan-vestiges-emile-2026-12-06.md` est accepté :
+- réparer un vestige est payant (prix fixé par l'économie), le remplacer (dégager) est gratuit, remboursé 0 € ;
+- profils existants : les vestiges qui touchent un objet déjà construit sont « dégagés », sans argent ; aucune prime payée rétroactivement ;
+- l'Art fournit les modèles manquants (ruines de gare et de téléski, etc.).
+Le Lead code l'intégration (schéma v7) après la tranche B de la phase 3.
+
+## DEC-031 — Questions du chapitre 1 tranchées (2026-12-06)
+Réponse du propriétaire aux questions de l'histoire (« toutes tes recommandations me conviennent… celles que tu as mises entre parenthèses ») : recommandations retenues.
+1. Au chapitre 1, le joueur pose son propre téléski ; le téléski d'Émile reste en ruine jusqu'au chapitre 3.
+2. Les étapes purement narratives donnent des pages, un morceau de carte et des pièces du musée, pas d'argent (aucune prime nouvelle avant 25 min).
+3. Le chapitre 1 (tutoriel) dure 13 à 15 min.
+4. Le vieux refuge d'Émile peut être réparé en café, au choix du joueur ; c'est le même lieu que le chalet « refuge » de D9 (chapitre 8).
+6. Darmont Resorts n'apparaît qu'au chapitre 6.
+Restent ouvertes : Q5 (but de la promesse de Marcel, nécessaire avant le chapitre 2), le « premier siège » du chapitre 3 (téléski ou télésiège), et les questions mineures Q7 à Q10.
