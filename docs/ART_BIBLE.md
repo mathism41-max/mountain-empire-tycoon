@@ -182,7 +182,7 @@ Règles : le rouge `Red` est réservé à la signalétique, au secours, aux ense
     - Une fenêtre à 4 carreaux, chaude ; une porte en planches avec pentures ; une lanterne murale.
     - Paires de skis posées contre le mur (dont une paire ancienne en bois) ; soubassement de pierre discret.
     - Enseigne en bois clair sous le faîte.
-  - **Niveau 2, chalet moyen bois et pierre** (base : v2 d'après la planche 09) :
+  - **Niveau 2, chalet moyen bois et pierre** (`MET_Building_Rental_L2_V2`, enveloppe reprise de la v2 de la planche 09 ; le suffixe `_V2` évite d'écraser `MET_Building_Rental_L2` du kit, déjà importé) :
     - Rez-de-chaussée en pierre ; étage et pignon en bois.
     - Guichet ouvert avec comptoir en bois et enseigne au-dessus ; une deuxième enseigne en bois.
     - Skis croisés sur le pignon ; fenêtres de pignon chaudes.
