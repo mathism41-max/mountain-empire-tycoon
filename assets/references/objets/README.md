@@ -18,7 +18,8 @@ Images faites par le créateur avec ChatGPT (01 à 26, prompt dans `PROMPT_CHATG
 | 11_hotel-lodge-luxe.png | Hôtel lodge de luxe | — |
 | 12_poste-de-secours.png | Poste de secours | — |
 | 13_ecole-de-ski.png | École de ski | — |
-| 14_cabane-secrete.png | Cabane secrète | — |
+| 14_cabane-secrete.png | Cabane secrète | Rendu et lumière chaude de la cabane secrète |
+| 14b_cabane-secrete-ancienne.png | Cabane secrète vieillie, avatar Roblox pour l'échelle | **Consigne du créateur** : reprendre l'usure, la forme et l'échelle de la 14b, avec le rendu et la lumière chaude de la 14 |
 | 15_tour-observation.png | Tour d'observation | — |
 | 16_musee.png | Musée | — |
 | 17_lampadaires.png | Lampadaires (3 modèles) | — |
