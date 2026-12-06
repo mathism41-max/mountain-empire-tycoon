@@ -79,3 +79,9 @@ Recopiées depuis docs/Audit_2026-12-06.md (section « Décisions du créateur �
 Réponses du propriétaire (« 1. oui complétement 2. oui ») aux questions du GDD §9 et de TechnicalArchitecture §10 :
 1. Les 6 vallées ont **le même relief** (copies d'une même vallée greybox, placées par translation) ; la sauvegarde reste en coordonnées locales à la vallée.
 2. **Pas de gains hors ligne avant l'alpha** (taux 0) : moins de risques d'abus à tester au prototype.
+
+## DEC-012 — D11 : d'où vient l'argent (2026-12-06)
+Recopiée depuis docs/Audit_2026-12-06.md (« Décisions du créateur » et section « Règles économiques ») sur demande du propriétaire. Attention : D11 (décision du créateur) ≠ DEC-011 (entrée de ce journal).
+- **D11** : le revenu principal vient des clients de la station ; **aucun argent ne tombe automatiquement en continu**. Des bonus ponctuels en argent rythment la progression : primes d'objectif, de bonne note du Guide des Neiges, de course gagnée, cadeaux entre amis **plafonnés par jour**, récompense de retour cumulable, prime de fin de saison, « bonnes surprises ». Chaque bonus vaut environ quelques minutes des revenus actuels et reste minoritaire. Gains hors ligne possibles mais plafonnés (quelques heures, fraction du revenu). Multiplicateurs temporaires cumulables avec plafond. **Aucun bonus ni multiplicateur vendu en Robux.**
+- Monnaie unique en euros et centimes, prix crédibles au départ (chocolat chaud ~2 €, forfait débutant ~5 €) ; croissance par le nombre de clients et les services haut de gamme.
+- Chaque nouvelle idée est vérifiée contre ces règles avant d'être retenue.
