@@ -1,4 +1,4 @@
----
+﻿---
 name: tycoon-economy-balancing
 description: "Méthode d'équilibrage économique d'un tycoon : courbes de coûts et revenus, temps de rentabilité, détection de stratégies dominantes, monétisation éthique. À utiliser pour fixer ou modifier une valeur économique."
 ---
@@ -20,7 +20,9 @@ Pour chaque catégorie de bâtiment, calculer revenu/coût/espace. Si une option
 Les simulations se font en Python dans `tools/validation/economy_sim.py` (à créer) lisant les valeurs de `src/shared/Config/Economy*`. Sortie : tableau des temps d'atteinte de chaque palier.
 
 ## Monétisation éthique
-- Aucun avantage bloquant réservé aux Robux ; les achats accélèrent ou personnalisent.
+- Achats Robux **uniquement cosmétiques** (décors, thèmes, tenues, effets) : aucun accélérateur, aucun revenu doublé, aucun visiteur en plus, aucun effet sur la simulation (audit, section Boutique et fidélisation ; DEC-009).
+- Coffres : gagnables en jouant et achetables avec les mêmes chances, chances affichées (total 100 %), doublons convertis en éclats, aucun faux « presque gagné », ni échange ni revente, achat masqué si `PolicyService.ArePaidRandomItemsRestricted`.
+- Pas de série de connexion punitive, pas de compte à rebours d'achat.
 - Aucune création de produit développeur/gamepass réel sans accord du propriétaire.
 
 ## Format de proposition

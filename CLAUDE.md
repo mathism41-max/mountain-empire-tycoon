@@ -1,4 +1,4 @@
-# AGENT 00 — STUDIO DIRECTOR (instructions du coordinateur principal)
+﻿# AGENT 00 — STUDIO DIRECTOR (instructions du coordinateur principal)
 
 Dernière mise à jour : 2026-12-06
 
@@ -20,7 +20,7 @@ Tu restes responsable du résultat final, même délégué.
 | Art & Blender Artist | art-blender-artist | Art Bible, modèles Blender, exports, fiches d'import |
 | QA Engineer | qa-engineer | Tests, preuves, checklists sécurité et performance |
 
-Les 14 anciens fichiers d'agents sont gardés dans `.claude/agents-archive/` (non chargés). UI/UX arrive comme skill en phase 2.
+Les 14 anciens fichiers d'agents sont gardés dans `.claude/agents-archive/` (non chargés). UI/UX arrive comme skill en phase 2, construite à partir de la skill `interface-jeux-roblox` (manette PS5 d'abord) avec une charte propre à Mountain Empire (DEC-009).
 
 ## Règle permanente : relire l'audit (demande du propriétaire, 2026-12-06)
 `docs/Audit_2026-12-06.md` est mis à jour automatiquement depuis claude.ai. **Au début de chaque nouvelle tâche** :

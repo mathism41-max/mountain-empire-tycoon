@@ -61,3 +61,9 @@ Statut : acceptée (par le propriétaire)
 - Documents actifs : GDD (à raccourcir), TechnicalArchitecture (renommé depuis TECHNICAL_ARCHITECTURE), Decisions (renommé depuis DECISIONS). En référence : INSTALLATION_REPORT, Audit_2026-12-06. En pause (bandeau en tête) : NARRATIVE_BIBLE, ECONOMY_DESIGN, QA_PLAN, SECURITY, ROADMAP, DELEGATION_TEST_PLAN, design/PHASE1_SPEC, ui/. ART_BIBLE reste la référence de style.
 - Le rapport d'installation (`docs/INSTALLATION_REPORT.md`) est **validé** par le propriétaire.
 - Feu vert pour le test du pipeline sur le banc dans une place de test MET_Sandbox (jamais le vrai projet). Import par le propriétaire avec le 3D Importer (D7).
+
+## DEC-009 — Alignements sur l'audit (2026-12-06)
+Validé par le propriétaire (« je valide les trois alignements »), après relecture de la section « Boutique et fidélisation » de l'audit :
+1. Boutique Robux **uniquement cosmétique**, aucun accélérateur ni effet de simulation. Mis à jour : skill `tycoon-economy-balancing`, `docs/ECONOMY_DESIGN.md` (en pause).
+2. La future skill UI/UX (phase 2) part de la skill `interface-jeux-roblox` et non de `game-ui-design` (corrige DEC-008 / point du 2026-12-06).
+3. Boutique et fidélisation confiées à `game-economy-designer`, en conception seulement, jamais avant un feu vert écrit du propriétaire dans ce fichier.

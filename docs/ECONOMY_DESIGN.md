@@ -1,4 +1,4 @@
-> **EN PAUSE depuis le 2026-12-06 (DEC-008)** : document gardé tel quel, plus mis à jour. Les décisions D1 à D8 de `docs/Decisions.md` priment sur son contenu.
+﻿> **EN PAUSE depuis le 2026-12-06 (DEC-008)** : document gardé tel quel, plus mis à jour. Les décisions D1 à D8 de `docs/Decisions.md` priment sur son contenu.
 
 # Design de l'économie
 
@@ -114,7 +114,7 @@ Revenus hors ligne (absence ≥ 2 h) : départ après 5 min de jeu → 1 950 €
 - **Ratio actif/passif** (skill : 1,5–3×) : non applicable en phase 1 (aucune action directe ne rapporte d'argent). À prévoir quand les visiteurs (phase 4) arriveront.
 
 ## 6. Robux et événements
-Phase 1 : aucun. Règle pour la suite : les achats Robux accélèrent ou personnalisent, jamais d'avantage bloquant ; tout produit sera simulé ici (impact sur les temps de palier) avant d'être proposé au propriétaire.
+Phase 1 : aucun. Règle pour la suite (corrigée le 2026-12-06, DEC-009) : les achats Robux sont uniquement cosmétiques, sans aucun accélérateur ni effet de simulation ; tout produit sera simulé ici (impact sur les temps de palier) avant d'être proposé au propriétaire.
 
 ## 7. Journal des changements de valeurs
 | Date | Changement | Simulation |
