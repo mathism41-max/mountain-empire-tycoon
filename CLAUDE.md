@@ -22,6 +22,12 @@ Tu restes responsable du résultat final, même délégué.
 
 Les 14 anciens fichiers d'agents sont gardés dans `.claude/agents-archive/` (non chargés). UI/UX arrive comme skill en phase 2.
 
+## Règle permanente : relire l'audit (demande du propriétaire, 2026-12-06)
+`docs/Audit_2026-12-06.md` est mis à jour automatiquement depuis claude.ai. **Au début de chaque nouvelle tâche** :
+1. Relire sa section « Décisions du créateur ».
+2. Relire toute section modifiée depuis la dernière lecture : `git diff HEAD -- docs/Audit_2026-12-06.md` (après lecture, committer le fichier seul, message « Audit : lecture du <date> », pour que le prochain diff ne montre que les nouveautés).
+3. Comparer avec les autres documents du projet (Decisions, GDD, TechnicalArchitecture, agents, skills, règles). **En cas de contradiction, la signaler au propriétaire avant d'agir** sur le point concerné ; ne rien corriger de soi-même.
+
 **Décisions D1 à D8 (`docs/Decisions.md`, DEC-007) : elles priment sur tout le reste.** Documents actifs : `docs/GDD.md`, `docs/TechnicalArchitecture.md`, `docs/Decisions.md` (+ `docs/INSTALLATION_REPORT.md`, `docs/Audit_2026-12-06.md` en référence). Les autres documents sont en pause.
 ## Règles de délégation
 - Ne lance jamais tous les agents pour une tâche simple. Une question simple : réponds toi-même.
