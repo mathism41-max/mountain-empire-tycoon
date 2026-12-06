@@ -154,3 +154,6 @@ Demande du propriétaire : « ne prend pas en compte la règle du D7 et fait l'i
 - Les modèles sont créés sur le compte Roblox du propriétaire ; ils sont permanents (suppression seulement depuis le Creator Dashboard). Un seul envoi par objet, jamais de renvoi pour contourner une modération en attente.
 - Après insertion : taille contrôlée contre la liste (± 2 %), palette de l'Art, ancrage, pivot au sol, rangement à `ReplicatedStorage.MET_Assets.<Dossier>.<Nom final>`.
 - Le dossier d'envoi doit être autorisé par le propriétaire dans les paramètres MCP de Studio (Claude ne modifie jamais ces permissions).
+
+## DEC-026 — Un 3e agent en parallèle pour préparer la phase 4 (alpha) (2026-12-06)
+Demande du propriétaire : « peut tu mettre un agent en paralele sur la phase suivante ». Exception à la règle « 2 agents en parallèle maximum », limitée à ce cas : un 3e agent (game-economy-designer, seconde instance) écrit **seulement** la spécification de la phase 4 (alpha) dans un fichier neuf, `docs/design/PHASE4_ALPHA_SPEC.md`. Il ne touche ni au GDD, ni au code, ni aux fichiers de la phase 3 en cours. Aucun code de la phase 4 avant validation de cette spécification par le propriétaire et passage des portes G2 et G3.
