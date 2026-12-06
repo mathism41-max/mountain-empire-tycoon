@@ -10,7 +10,7 @@ Limite : 2 agents en parallèle (DEC-002). Les planches restent des références
 | # | Objet | Planches | État |
 |---|---|---|---|
 | 1 | Dameuse | 01 | En cours (Art), comparatif au créateur avant import |
-| 2 | Location de skis, 3 niveaux | 31 (+ 09, chalet_01 à 04) | La v2 (planche 09) est importée dans la sandbox, sans textures (dossier à autoriser). La planche 31 fixe les 3 niveaux : petite cabane, chalet moyen, grand chalet de luxe. Enseigne « Location » au lieu de « SKI RENTAL ». |
+| 2 | Location de skis, 3 niveaux | 31 (+ 09, chalet_01 à 04) | DEC-036 : la v2 (planche 09) devient la base du niveau 2 (importée dans la sandbox, textures à envoyer) ; le niveau 1 est refait d'après la petite cabane de la planche 31 ; niveau 3 d'après la 31. Enseigne « Location » au lieu de « SKI RENTAL ». |
 | 3 | Ruines de la station d'Émile (1962) | 30 (+ 14b pour l'usure) | Après la dameuse : gare en ruine avec poulie rouillée, panneau d'époque, lanterne. Remplace les greybox des vestiges (`MET_Assets/Heritage`). |
 | 4 | Télésiège (phase 4, lot 2) | 27, 28, 05, 06 | Gare de départ, gare d'arrivée sur éperon rocheux, pylône, siège 4 places |
 | 5 | Guichet des forfaits | 32 | Forfait domaine (lot 2) |

@@ -227,3 +227,11 @@ Réponse du propriétaire à la question « garder la règle ou la lever pour co
 - Recommandation du Studio Director, notée sans être imposée : faire quand même le test G2 (5 testeurs extérieurs, 10 min sans aide) dès que possible, car il révèle vite ce qui bloque les vrais joueurs ; il reste un critère de la porte G4.
 - Ordre de travail : lots du §6 de la spécification, chemin le plus court 1 → 2 → 3 → 6 → 7, puis 4, 5, 8 ; limite de 2 agents en parallèle inchangée (DEC-002) ; contrats `src/shared/Types` écrits par le Lead avant tout autre code ; relecture sécurité QA à chaque lot.
 - Le schéma de sauvegarde de l'alpha sera la **v8** (la v7 existe déjà, vestiges d'Émile) : la spécification parle de « v6 », numéro devenu faux.
+
+## DEC-036 — Location de skis : la planche 31 fixe les 3 niveaux (2026-12-07)
+Question du Studio Director : le chalet v2 fait d'après la planche 09 ressemble plus au niveau 2 de la planche 31 qu'à la petite cabane du niveau 1 ; le garder pour le niveau 2 et refaire le niveau 1 ? Réponse du propriétaire : « Oui, je suis d'accord avec toi, on le garde pour le niveau 2 et on refait pour le niveau 1. »
+- La planche `assets/references/objets/31_location-3-niveaux.jpg` est la référence des 3 niveaux de la location : niveau 1 petite cabane en bois, niveau 2 chalet moyen (bois et pierre), niveau 3 grand chalet de luxe.
+- Le modèle `MET_Building_Rental_L1_V2` (planche 09, importé dans MET_Sandbox) devient la **base du niveau 2** (à renommer et à recaler sur l'emprise du niveau 2 par l'Art ; la v1 du niveau 2 est gardée jusqu'à l'accord du créateur sur le comparatif).
+- Le **niveau 1 est refait** d'après le niveau 1 de la planche 31 (procédure DEC-034).
+- Enseigne : « Location », jamais « SKI RENTAL » ni marque (consigne du créateur sur la planche 31).
+- Conséquence : le point « pignon en façade + balcon = signature du niveau 2 » de l'Art Bible §22 est à réécrire par l'Art d'après la planche 31.
