@@ -238,4 +238,9 @@ Question du Studio Director : le chalet v2 fait d'après la planche 09 ressemble
 ## DEC-037 — Enseigne de la location en bois (2026-12-07)
 Question du Studio Director : l'enseigne du chalet de location (base du niveau 2, DEC-036) en bois, comme sur la capture, ou en rouge comme le demande l'Art Bible ? Réponse du propriétaire : « non comme maintenant c'est parfais ».
 - L'enseigne reste **en bois** (SurfaceAppearance `rough_wood` sur la pièce `_Red`). **Exception à l'Art Bible** (enseigne rouge) pour la location ; l'Art note l'exception dans l'Art Bible.
-- Le texte « Location » reste posé par le jeu (SurfaceGui), pas modélisé.
+- Le texte « Location » reste posé par le jeu (SurfaceGui), pas modélisé.## DEC-038 — Préréglage « Ultra » renforcé, pensé pour la PS5 (2026-12-07, backlog)
+Demande du propriétaire : « Je voudrais aussi une qualité ultra dans les paramètres du jeux pour les joueur ps5 plus tard ».
+- Le préréglage Ultra existe déjà dans l'écran Paramètres (`docs/ui/SETTINGS_SPEC.md` §2, `SettingsRules`), mais il ne diffère presque pas d'Élevé (seulement la distance du décor et le post-traitement).
+- Limite à dire au joueur : la qualité de rendu du moteur (niveau graphique 1 à 10) reste gérée par Roblox ; sur console, Roblox la règle lui-même. Le jeu ne peut régler que **son propre niveau de détail**.
+- Contenu prévu pour Ultra (à chiffrer par ui-ux et le Lead, à mesurer par le QA sur PS5) : forêt plus dense, plus de petit décor (rochers, barrières, balises, lampadaires), décor lointain plus détaillé et plus loin, traces dans la neige plus longues, flocons plus fins et plus nombreux, plus d'effets (vapeur, poudreuse soulevée par la dameuse, reflets), textures détaillées (SurfaceAppearance) sur plus de modèles, et plus de visiteurs visibles seulement si le budget D3 est relevé par le propriétaire.
+- Proposé par défaut sur PS5 si la mesure du QA tient 60 images par seconde (sinon Élevé). Pas prioritaire : après l'alpha, avec le passage console.
