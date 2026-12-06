@@ -54,11 +54,26 @@
 --     remboursement 0 € (EconomyRules.MaxPaid = 0), maxCount 1 par vallée ; le droit reste acquis (démolir puis
 --     reposer reste gratuit).
 --   * Chaque pose ou démolition émet BuildingsChanged : BeautyService recalcule la beauté (jamais le client).
+-- - Phase 3, tranche B (GDD v1.3 §10.2, §10.4 ; critères §10.8 n° 2, 10, 13, 15) :
+--   * Garage de la dameuse ("Groomer", catégorie Service) : 120 € (Economy.Groomer.Cost, dameuse comprise), 1 par
+--     vallée, refus "Locked" sous Economy.Groomer.UnlockStars étoiles (profile.Data.stars, jamais le client),
+--     remboursé à 100 % du prix payé (EconomyRules : plafond RefundCeilings.Groomer). La conduite est à
+--     GroomerService (qui écoute BuildingsChanged : démolir le garage termine le passage en cours).
+--   * Orientation au degré : BuildPlace accepte fineRot (0..14, CustomizeRules.IsFineRot, refus "Invalid" sinon) ;
+--     emprises, règles et modèle tournés de rot x 15 + fineRot degrés ; fineRot sauvegardé (schéma v6).
+--   * Couleurs (Remote BuildPaint, Paint / PaintAny) : GRATUIT, 3 indices de palette (CustomizeRules.IsValidColors :
+--     hors palette = refus, déjà au validateur Net), seulement pour un genre recolorable (CustomizeRules.CanRecolor),
+--     sinon "Invalid" ; téléski délégué à LiftService.SetColors. Écrit record.colors, applique les couleurs au
+--     modèle (BuildingModels.ApplyColors), MarkDirty, BuildingsChanged (la « touche personnelle » de +10 est calculée
+--     par BeautyService à partir des couleurs sauvegardées, une fois par lieu).
 --
 -- API publique (serveur seulement) :
 --   ConstructionService.BuildingsChanged : Signal<(Player)>
---   ConstructionService.Place(player, kind, x, z, rot): (boolean, ActionError?, BuildingRecord?, number?)
+--   ConstructionService.Place(player, kind, x, z, rot, fineRot?): (boolean, ActionError?, BuildingRecord?, number?)
 --       4e valeur : prix en centimes (débité si accepté ; prix refusé sinon, si le genre est connu)
+--   ConstructionService.Paint(player, id, c1, c2, c3): (boolean, ActionError?, string? kind, { number }? colors)
+--   ConstructionService.PaintAny(player, id, c1, c2, c3): idem, bâtiment de SA station sinon téléski (LiftService)
+--   ConstructionService.GetModel(player, id): Model?                 -- modèle d'un de ses bâtiments (GroomerService)
 --   ConstructionService.PlaceLegacyForDebug(player, kind, x, z, rot)  -- Studio : sans SpawnArea ni OnAvatar (QA C7/C8)
 --   ConstructionService.Remove(player, id): (boolean, ActionError?, number?, BuildingRecord?)
 --       3e valeur : remboursement en centimes
@@ -74,8 +89,8 @@
 --   ConstructionService.ResetProfileForDebug(player): boolean       -- MET_Debug "ResetProfile" (Studio, store _DEV)
 --   ConstructionService.GetAnomalies(): { [string]: number }
 --       "rebuildRemoved", "rebuildQuarantine", "paidClamped", "modelMissing"
--- Remotes : BuildPlace, BuildRemove (Net : débit 5 / 2 par s), BuildUpgrade (3 / 0,5 par s) ; validation Guard
--- -> ActionResult. Attributs Player GiftsPending, LandmarkGifts.
+-- Remotes : BuildPlace, BuildRemove (Net : débit 5 / 2 par s), BuildUpgrade (3 / 0,5 par s), BuildPaint (6 / 2 par
+-- s, tranche B) ; validation Guard -> ActionResult. Attributs Player GiftsPending, LandmarkGifts.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -88,6 +103,7 @@ local Buildings = require(Shared.Config.Buildings)
 local Economy = require(Shared.Config.Economy)
 local ClientContract = require(Shared.Types.ClientContract)
 local ConstructionRules = require(Shared.Utilities.ConstructionRules)
+local CustomizeRules = require(Shared.Utilities.CustomizeRules)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
 local Format = require(Shared.Utilities.Format)
 local Guard = require(Shared.Utilities.Guard)
@@ -138,16 +154,6 @@ local function heightFn(index: number): ConstructionRules.HeightFn
 	end
 end
 
--- Phase 3 : couleurs « c1,c2,c3 » (0 = couleur d'origine ; palette en tranche B).
-local function colorsText(colors: { number }?): string
-	local values = table.create(Limits.ColorSlots, "0")
-	for slot = 1, Limits.ColorSlots do
-		local value = if colors then colors[slot] else nil
-		values[slot] = tostring(if typeof(value) == "number" then value else 0)
-	end
-	return table.concat(values, ",")
-end
-
 local function spawnModel(player: Player, index: number, record: BuildingRecord): Model?
 	local folder = ValleyService.GetStationFolder(index)
 	local origin = ValleyService.GetOriginCFrame(index)
@@ -170,24 +176,27 @@ local function spawnModel(player: Player, index: number, record: BuildingRecord)
 	model:SetAttribute(BATTR.Gifted, record.gifted)
 	model:SetAttribute(BATTR.Paid, record.paid)
 	model:SetAttribute(BATTR.Level, record.level)
-	model:SetAttribute(BATTR.Colors, colorsText(record.colors))
+	model:SetAttribute(BATTR.Colors, CustomizeRules.ColorsText(record.colors))
 	model:SetAttribute(BATTR.FineRot, record.fineRot or 0)
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	-- R3 : sol sous le centre et les 4 coins. Bâtiment : base au centre (enfoncée de World.FootingSink) et
 	-- fondation jusqu'au coin le plus bas ; décoration : base au point le plus bas. Sans mesure complète (coin
 	-- hors terrain, improbable après la revalidation) : base au centre, comme avant.
-	local footing = ConstructionRules.MeasureFooting(record.kind, p, record.rot, heightFn(index))
+	-- Tranche B : orientation au degré (rot x 15 + fineRot).
+	local turn = CustomizeRules.TurnOf(record)
+	local footing = ConstructionRules.MeasureFooting(record.kind, p, turn, heightFn(index))
 	local baseY = if footing then footing.baseY else ground.Y - World.FootingSink
-	model:PivotTo(BuildGeometry.ObjectCFrame(origin, p, record.rot, baseY))
+	model:PivotTo(BuildGeometry.ObjectCFrame(origin, p, turn, baseY))
 	if footing and footing.foundationDepth > 0 then
 		BuildingModels.AddFoundation(model, record.kind, footing.foundationDepth)
 	end
 	BuildingModels.AddLevelBadge(model, record.level)
+	BuildingModels.ApplyColors(model, record.colors)
 	model.Parent = folder
 	return model
 end
 
--- Terrain présent sous le centre et les quatre coins de l'emprise (sinon : hors zone).
+-- Terrain présent sous le centre et les quatre coins de l'emprise (sinon : hors zone). `rot` : cran fractionnaire.
 local function hasGround(index: number, kind: string, p: Vector2, rot: number): boolean
 	local spec = Buildings.Specs[kind]
 	if spec == nil or ValleyService.ToWorld(index, p) == nil then
@@ -221,6 +230,7 @@ local function place(
 	x: unknown,
 	z: unknown,
 	rot: unknown,
+	fineRot: unknown,
 	legacyClearance: boolean
 ): (boolean, ActionError?, BuildingRecord?, number?)
 	local profile = PlayerDataService.GetProfile(player)
@@ -234,11 +244,12 @@ local function place(
 	if state.quarantine ~= nil then
 		return false, "Maintenance", nil, nil
 	end
-	if not ConstructionRules.IsValidIntent(kind, x, z, rot) then
+	if not ConstructionRules.IsValidIntent(kind, x, z, rot) or not CustomizeRules.IsFineRot(fineRot) then
 		return false, "Invalid", nil, nil
 	end
 	local spec = Buildings.Specs[kind :: string]
 	local r = rot :: number
+	local fine: number = if typeof(fineRot) == "number" then fineRot else 0
 	local p = BuildGeometry.SnapPoint(Vector2.new(x :: number, z :: number))
 	local data = profile.Data
 	local station = data.station
@@ -254,6 +265,7 @@ local function place(
 		zones = ValleyService.GetZones(index, "Building"),
 		buildings = station.buildings :: { any },
 		stationOpen = StationService.IsOpen(player),
+		stars = data.stars, -- tranche B : garage de la dameuse débloqué à Economy.Groomer.UnlockStars
 		balance = if useGift or landmark then nil else data.cents,
 		checkReach = true,
 		reachFrom = ValleyService.GetCharacterLocal(player),
@@ -261,7 +273,7 @@ local function place(
 		spawnPoint = if legacyClearance then nil else ValleyService.GetSpawnLocal(index),
 		avatars = if legacyClearance then nil else ValleyService.GetAvatarsLocal(index),
 		heightAt = heightFn(index),
-	}, spec.kind, p.X, p.Y, r)
+	}, spec.kind, p.X, p.Y, r, fine)
 	if not ok then
 		return false, refusal, nil, spec.cost
 	end
@@ -277,7 +289,7 @@ local function place(
 			paid = price,
 			gifted = useGift or landmark,
 			colors = table.create(Limits.ColorSlots, 0),
-			fineRot = 0,
+			fineRot = fine,
 		}
 		return newRecord
 	end, function(): boolean
@@ -323,9 +335,10 @@ function ConstructionService.Place(
 	kind: unknown,
 	x: unknown,
 	z: unknown,
-	rot: unknown
+	rot: unknown,
+	fineRot: unknown?
 ): (boolean, ActionError?, BuildingRecord?, number?)
-	return place(player, kind, x, z, rot, false)
+	return place(player, kind, x, z, rot, fineRot, false)
 end
 
 -- MET_Debug "PlaceLegacy" (Studio seulement, refusé "Invalid" ailleurs) : pose comme une ancienne version, sans
@@ -340,7 +353,7 @@ function ConstructionService.PlaceLegacyForDebug(
 	if not RunService:IsStudio() then
 		return false, "Invalid", nil, nil
 	end
-	return place(player, kind, x, z, rot, true)
+	return place(player, kind, x, z, rot, nil, true)
 end
 
 function ConstructionService.Remove(player: Player, id: unknown): (boolean, ActionError?, number?, BuildingRecord?)
@@ -454,6 +467,80 @@ function ConstructionService.Upgrade(player: Player, id: unknown): (boolean, Act
 	PlayerDataService.MarkDirty(player)
 	ConstructionService.BuildingsChanged:Fire(player)
 	return true, nil, price, record
+end
+
+-- Tranche B : couleurs d'un bâtiment de SA station (gratuit). Refus : NotLoaded, NotOwner, Invalid (identifiant
+-- absent de SES bâtiments : PaintAny essaie alors le téléski ; couleur hors palette ; genre non recolorable),
+-- Maintenance. Mêmes couleurs qu'avant : accepté sans écriture. Renvoie (accepté, refus, genre, couleurs enregistrées).
+function ConstructionService.Paint(
+	player: Player,
+	id: unknown,
+	c1: unknown,
+	c2: unknown,
+	c3: unknown
+): (boolean, ActionError?, string?, { number }?)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false, "NotLoaded", nil, nil
+	end
+	local index, state = ownValley(player)
+	if index == nil or state == nil then
+		return false, "NotOwner", nil, nil
+	end
+	if not Guard.Integer(id, 1, Limits.MaxId) or not CustomizeRules.IsValidColors(c1, c2, c3) then
+		return false, "Invalid", nil, nil
+	end
+	local record: BuildingRecord? = nil
+	for _, candidate in profile.Data.station.buildings do
+		if candidate.id == id then
+			record = candidate
+			break
+		end
+	end
+	if record == nil then
+		return false, "Invalid", nil, nil
+	end
+	if state.quarantine ~= nil then
+		return false, "Maintenance", record.kind, nil
+	end
+	if not CustomizeRules.CanRecolor(record.kind) then
+		return false, "Invalid", record.kind, nil
+	end
+	local colors = { c1 :: number, c2 :: number, c3 :: number }
+	if CustomizeRules.Equal(record.colors, colors) then
+		return true, nil, record.kind, colors
+	end
+	record.colors = colors
+	local model = state.models[record.id]
+	if model then
+		model:SetAttribute(BATTR.Colors, CustomizeRules.ColorsText(colors))
+		BuildingModels.ApplyColors(model, colors)
+	end
+	PlayerDataService.MarkDirty(player)
+	ConstructionService.BuildingsChanged:Fire(player)
+	return true, nil, record.kind, table.clone(colors)
+end
+
+-- Chemin unique de la Remote BuildPaint (et de MET_Debug "Paint") : bâtiment de SA station, sinon téléski.
+function ConstructionService.PaintAny(
+	player: Player,
+	id: unknown,
+	c1: unknown,
+	c2: unknown,
+	c3: unknown
+): (boolean, ActionError?, string?, { number }?)
+	local ok, refusal, kind, colors = ConstructionService.Paint(player, id, c1, c2, c3)
+	if kind ~= nil or refusal ~= "Invalid" or not CustomizeRules.IsValidColors(c1, c2, c3) then
+		return ok, refusal, kind, colors
+	end
+	local liftOk, liftRefusal, liftColors = LiftService.SetColors(player, id, c1, c2, c3)
+	return liftOk, liftRefusal, if liftColors then "Lift" else nil, liftColors
+end
+
+-- Modèle d'un bâtiment de SA station (nil si absent, en quarantaine sans modèle ou vallée non reconstruite).
+function ConstructionService.GetModel(player: Player, id: number): Model?
+	local state = built[player]
+	return if state then state.models[id] else nil
 end
 
 -- Chemin unique de la Remote BuildUpgrade (et de MET_Debug "Upgrade") : bâtiment de SA station, sinon téléski.
@@ -622,7 +709,7 @@ local function rebuild(player: Player, index: number)
 	local grounded: { BuildingRecord } = {}
 	local groundMissing = 0
 	for _, record in kept do
-		if hasGround(index, record.kind, Vector2.new(record.x, record.z), record.rot) then
+		if hasGround(index, record.kind, Vector2.new(record.x, record.z), CustomizeRules.TurnOf(record)) then
 			table.insert(grounded, record)
 		else
 			groundMissing += 1
@@ -695,19 +782,25 @@ local function sendResult(player: Player, result: ClientContract.ActionResult)
 	Net.FireClient(Network.Names.ActionResult, player, result)
 end
 
-local function validatePlace(kind: unknown, x: unknown, z: unknown, rot: unknown): boolean
+local function validatePlace(kind: unknown, x: unknown, z: unknown, rot: unknown, fineRot: unknown): boolean
 	return Guard.OneOf(kind, Station.BuildingKinds)
 		and Guard.NumberInRange(x, -Limits.CoordinateLimit, Limits.CoordinateLimit)
 		and Guard.NumberInRange(z, -Limits.CoordinateLimit, Limits.CoordinateLimit)
 		and Guard.Integer(rot, 0, Limits.RotationSteps - 1)
+		and CustomizeRules.IsFineRot(fineRot) -- tranche B : absent (ancien client) ou entier 0..14
+end
+
+-- Tranche B : (id, c1, c2, c3) ; indices hors palette rejetés ici, sans réponse (critère 15).
+local function validatePaint(id: unknown, c1: unknown, c2: unknown, c3: unknown): boolean
+	return Guard.Integer(id, 1, Limits.MaxId) and CustomizeRules.IsValidColors(c1, c2, c3)
 end
 
 local function validateRemove(id: unknown): boolean
 	return Guard.Integer(id, 1, Limits.MaxId)
 end
 
-local function onBuildPlace(player: Player, kind: unknown, x: unknown, z: unknown, rot: unknown)
-	local ok, refusal, record, cost = ConstructionService.Place(player, kind, x, z, rot)
+local function onBuildPlace(player: Player, kind: unknown, x: unknown, z: unknown, rot: unknown, fineRot: unknown)
+	local ok, refusal, record, cost = ConstructionService.Place(player, kind, x, z, rot, fineRot)
 	sendResult(player, {
 		action = "BuildPlace",
 		ok = ok,
@@ -716,6 +809,19 @@ local function onBuildPlace(player: Player, kind: unknown, x: unknown, z: unknow
 		id = if record then record.id else nil,
 		kind = if typeof(kind) == "string" then kind else nil,
 		gifted = if record then record.gifted else nil,
+		fineRot = if record then record.fineRot else nil,
+	})
+end
+
+local function onBuildPaint(player: Player, id: unknown, c1: unknown, c2: unknown, c3: unknown)
+	local ok, refusal, paintedKind, colors = ConstructionService.PaintAny(player, id, c1, c2, c3)
+	sendResult(player, {
+		action = "BuildPaint",
+		ok = ok,
+		error = refusal,
+		id = if typeof(id) == "number" then id else nil,
+		kind = paintedKind,
+		colors = colors,
 	})
 end
 
@@ -768,6 +874,7 @@ function ConstructionService.Start()
 	Net.OnServerEvent(Network.Names.BuildPlace, validatePlace, onBuildPlace)
 	Net.OnServerEvent(Network.Names.BuildRemove, validateRemove, onBuildRemove)
 	Net.OnServerEvent(Network.Names.BuildUpgrade, validateRemove, onBuildUpgrade)
+	Net.OnServerEvent(Network.Names.BuildPaint, validatePaint, onBuildPaint)
 	ValleyService.SetSpawnResolver(resolveSpawn)
 	ObjectiveService.ObjectiveCompleted:Connect(onObjectiveCompleted)
 	ValleyService.ValleyOccupied:Connect(rebuild)

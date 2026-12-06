@@ -3,9 +3,12 @@
 -- Aucun service ni Instance. Le serveur (ConstructionService) DÉCIDE avec ces règles ; le client (BuildController)
 -- les applique seulement pour colorer l'aperçu (indicatif). Testé par tests/unit/Construction.spec.
 -- Montants en CENTIMES. Coordonnées dans le plan local de la vallée (studs). docs/TechnicalArchitecture.md §3.
+-- Phase 3, tranche B : orientation au degré (fineRot, CustomizeRules.Turn : les fonctions qui prennent `rot`
+-- acceptent un cran fractionnaire) et déblocage par étoiles (Config/Buildings.unlockStars : garage de la dameuse).
 
 local Buildings = require(script.Parent.Parent.Config.Buildings)
 local BuildGeometry = require(script.Parent.BuildGeometry)
+local CustomizeRules = require(script.Parent.CustomizeRules)
 local EconomyRules = require(script.Parent.EconomyRules)
 local Limits = require(script.Parent.Parent.Config.Limits)
 local Station = require(script.Parent.Parent.Types.Station)
@@ -18,12 +21,23 @@ type BuildingRecord = Station.BuildingRecord
 export type HeightFn = (Vector2) -> number?
 
 -- Forme minimale d'un objet déjà posé (enregistrement serveur ou attributs d'un Model côté client).
-export type Placed = { id: number, kind: string, x: number, z: number, rot: number }
+-- fineRot (phase 3, tranche B) : degrés ajoutés au cran (absent = 0).
+-- colors : couleurs de palette (tranche B ; lues par l'aperçu de beauté, ignorées par les règles de pose).
+export type Placed = {
+	id: number,
+	kind: string,
+	x: number,
+	z: number,
+	rot: number,
+	fineRot: number?,
+	colors: { number }?,
+}
 
 export type PlacementContext = {
 	zones: { Zone }, -- zones "Building" de la vallée du joueur
 	buildings: { Placed }, -- objets déjà posés dans SA station
 	stationOpen: boolean,
+	stars: number?, -- phase 3 : étoiles de réputation du joueur (genre à unlockStars : refus Locked en dessous ; nil = 0)
 	balance: number?, -- solde en centimes ; nil = fonds non vérifiés
 	-- E3-06 : portée. checkReach = true -> refus TooFar si `reachFrom` (position locale du personnage) est nil ou
 	-- à plus de Limits.MaxBuildReach du centre. checkReach absent ou false : portée non vérifiée (tests).
@@ -54,7 +68,8 @@ local function isFiniteIn(value: unknown, limit: number): boolean
 	return typeof(value) == "number" and value == value and value >= -limit and value <= limit
 end
 
--- Intention bien formée : genre du catalogue, x et z finis dans ±CoordinateLimit, rot entier 0..23.
+-- Intention bien formée : genre du catalogue, x et z finis dans ±CoordinateLimit, rot entier 0..23 (le cran
+-- fractionnaire est réservé aux règles internes : un client envoie fineRot à part, CheckPlacement).
 function ConstructionRules.IsValidIntent(kind: unknown, x: unknown, z: unknown, rot: unknown): boolean
 	return ConstructionRules.GetSpec(kind) ~= nil
 		and isFiniteIn(x, Limits.CoordinateLimit)
@@ -116,7 +131,7 @@ function ConstructionRules.FindOverlap(
 				yaw,
 				Vector2.new(placed.x, placed.z),
 				other.footprint,
-				BuildGeometry.YawOf(placed.rot)
+				BuildGeometry.YawOf(CustomizeRules.TurnOf(placed))
 			)
 			if overlaps then
 				return placed.id
@@ -232,7 +247,7 @@ function ConstructionRules.FindSpawnPoint(
 					point,
 					Vector2.new(placed.x, placed.z),
 					spec.footprint,
-					BuildGeometry.YawOf(placed.rot)
+					BuildGeometry.YawOf(CustomizeRules.TurnOf(placed))
 				)
 				if distance < margin then
 					return false
@@ -260,8 +275,16 @@ function ConstructionRules.FindSpawnPoint(
 	return nil
 end
 
--- Contrôle complet d'une pose, dans l'ordre : Invalid, Locked, Cap, OutOfZone, SpawnArea (si spawnPoint),
--- Overlap, OnAvatar (si avatars), TooFar (si demandé), OutOfZone / TooSteep (si heightAt), Funds.
+-- Phase 3, tranche B : genre verrouillé par les étoiles (garage de la dameuse : Economy.Groomer.UnlockStars) ?
+function ConstructionRules.IsStarLocked(kind: string, stars: number?): boolean
+	local spec = Buildings.Specs[kind]
+	local needed = if spec then spec.unlockStars else nil
+	return needed ~= nil and (stars or 0) < needed
+end
+
+-- Contrôle complet d'une pose, dans l'ordre : Invalid (fineRot compris), Locked (station fermée, puis étoiles),
+-- Cap, OutOfZone, SpawnArea (si spawnPoint), Overlap, OnAvatar (si avatars), TooFar (si demandé), OutOfZone /
+-- TooSteep (si heightAt), Funds. Toutes les emprises sont tournées au degré près (rot x 15 + fineRot).
 -- (La propriété de la vallée et le débit sont vérifiés par le serveur en plus.)
 -- Renvoie (accepté, refus, prix en centimes si le genre est connu).
 function ConstructionRules.CheckPlacement(
@@ -269,15 +292,19 @@ function ConstructionRules.CheckPlacement(
 	kind: unknown,
 	x: unknown,
 	z: unknown,
-	rot: unknown
+	rot: unknown,
+	fineRot: unknown?
 ): (boolean, ActionError?, number?)
-	if not ConstructionRules.IsValidIntent(kind, x, z, rot) then
+	if not ConstructionRules.IsValidIntent(kind, x, z, rot) or not CustomizeRules.IsFineRot(fineRot) then
 		return false, "Invalid", nil
 	end
 	local spec = Buildings.Specs[kind :: string]
 	local p = Vector2.new(x :: number, z :: number)
-	local r = rot :: number
+	local r = CustomizeRules.Turn(rot :: number, fineRot :: number?)
 	if spec.requiresOpen and not context.stationOpen then
+		return false, "Locked", spec.cost
+	end
+	if ConstructionRules.IsStarLocked(spec.kind, context.stars) then
 		return false, "Locked", spec.cost
 	end
 	if ConstructionRules.AtCap(context.buildings, spec.kind) then
@@ -379,11 +406,22 @@ function ConstructionRules.Revalidate(records: { BuildingRecord }, zones: { Zone
 			reason = "Invalid"
 		elseif ConstructionRules.AtCap(kept :: { any }, record.kind) then
 			reason = "Cap"
-		elseif not ConstructionRules.InZone(zones, record.kind, Vector2.new(record.x, record.z), record.rot) then
+		elseif
+			not ConstructionRules.InZone(
+				zones,
+				record.kind,
+				Vector2.new(record.x, record.z),
+				CustomizeRules.TurnOf(record)
+			)
+		then
 			reason = "OutOfZone"
 		elseif
-			ConstructionRules.FindOverlap(kept :: { any }, record.kind, Vector2.new(record.x, record.z), record.rot)
-			~= nil
+			ConstructionRules.FindOverlap(
+				kept :: { any },
+				record.kind,
+				Vector2.new(record.x, record.z),
+				CustomizeRules.TurnOf(record)
+			) ~= nil
 		then
 			reason = "Overlap"
 		end

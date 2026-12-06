@@ -86,6 +86,9 @@ export type BeautyConfig = {
 	FamilyPoints: number, -- par famille différente présente dans le lieu
 	CustomColorPoints: number, -- bâtiment du lieu personnalisé (tranche B)
 	PlaceCap: number, -- beauté maximale d'un lieu
+	-- GDD v1.4 §10.3 : point d'où se mesure le pied des pistes. "BuildingZoneNearest" = point de la zone des
+	-- bâtiments le plus proche de la gare aval (BeautyRules.BaseAnchorPoint) ; "LiftBottom" = la gare elle-même (v1.3).
+	BaseAnchor: "BuildingZoneNearest" | "LiftBottom",
 }
 
 -- Phase 3 (GDD v1.3 §10.2) : neige de la piste, par tronçons.
@@ -98,7 +101,8 @@ export type SnowConfig = {
 	TrackedLabel: number, -- affichage « Tracée » en dessous (« Marquée » entre les deux)
 }
 
--- Phase 3 (GDD v1.3 §10.2) : dameuse. Valeurs reportées ici ; achat, garage et conduite : tranche B.
+-- Phase 3 (GDD v1.3 §10.2) : dameuse. Achat du garage (Config/Buildings "Groomer"), conduite (GroomerRules,
+-- GroomerService) : tranche B.
 export type GroomerConfig = {
 	Cost: number, -- centimes, garage compris
 	UnlockStars: number,
@@ -267,7 +271,7 @@ local Economy: EconomyConfig = deepFreeze({
 		Tree = 300, -- 3,00 €
 		Bench = 500, -- 5,00 €
 		Lamp = 800, -- 8,00 €
-		-- Phase 3 : kit de l'Art (GDD v1.3 §10.6), 3,4 à 5,5 points de beauté par euro.
+		-- Phase 3 : kit de l'Art (GDD v1.4 §10.6), 3,5 à 5,5 points de beauté par euro.
 		FirSmall = 200, -- 2,00 € (MET_Tree_Fir_S)
 		FirLarge = 500, -- 5,00 € (MET_Tree_Fir_L)
 		FirSnow = 400, -- 4,00 € (MET_Tree_FirSnow_A)
@@ -299,7 +303,7 @@ local Economy: EconomyConfig = deepFreeze({
 			Snowman = 20,
 			SledWood = 14,
 			Woodpile = 20,
-			FlagPole = 34,
+			FlagPole = 35, -- GDD v1.4 : 3,5 points par euro (34 sortait de la règle)
 			WelcomeArch = 40, -- offerte (objectif PostcardStation), 1 par vallée
 		},
 		Families = {
@@ -323,6 +327,7 @@ local Economy: EconomyConfig = deepFreeze({
 		FamilyPoints = 8,
 		CustomColorPoints = 10,
 		PlaceCap = 100,
+		BaseAnchor = "BuildingZoneNearest", -- GDD v1.4 §10.3 (écart d de la tranche A)
 	},
 
 	-- Phase 3 (GDD v1.3 §10.2) : neige par tronçons de 20 m.
@@ -335,7 +340,7 @@ local Economy: EconomyConfig = deepFreeze({
 		TrackedLabel = 20,
 	},
 
-	-- Phase 3 (GDD v1.3 §10.2) : reporté ici, codé en tranche B (garage, conduite).
+	-- Phase 3 (GDD v1.3 §10.2) : garage "Groomer" (Config/Buildings) et conduite (GroomerRules), tranche B.
 	Groomer = {
 		Cost = 12_000, -- 120,00 €, garage compris
 		UnlockStars = 2,
@@ -565,6 +570,10 @@ do
 	local beauty = Economy.Beauty
 	assert(#beauty.Places == 3, "[Config.Economy] Beauty.Places : 3 lieux (Base, Rental, Cafe)")
 	assert(beauty.PlaceRadius > 0 and beauty.PlaceCap > 0, "[Config.Economy] Beauty.PlaceRadius / PlaceCap")
+	assert(
+		beauty.BaseAnchor == "BuildingZoneNearest" or beauty.BaseAnchor == "LiftBottom",
+		"[Config.Economy] Beauty.BaseAnchor"
+	)
 	assert(beauty.FamilyPoints >= 0 and beauty.CustomColorPoints >= 0, "[Config.Economy] Beauty.FamilyPoints")
 	local families: { [string]: boolean } = {}
 	for _, name in beauty.FamilyNames do
@@ -578,9 +587,12 @@ do
 		assert(isPositiveInteger(price), `[Config.Economy] Decor.{kind} : centimes entiers > 0`)
 		local points = beauty.Points[kind]
 		assert(points ~= nil, `[Config.Economy] Decor.{kind} sans points de beauté`)
-		-- GDD §10.6 : 3,5 à 5,5 points par euro « pour qu'aucun objet ne domine » (le mât : 3,4 ; borne basse à 3).
+		-- GDD v1.4 §10.6 : 3,5 à 5,5 points par euro « pour qu'aucun objet ne domine » (mât : 35 points pour 10 €).
 		local perEuro = points / (price / 100)
-		assert(perEuro >= 3 and perEuro <= 5.5 + 1e-9, `[Config.Economy] Decor.{kind} : {perEuro} points par euro`)
+		assert(
+			perEuro >= 3.5 - 1e-9 and perEuro <= 5.5 + 1e-9,
+			`[Config.Economy] Decor.{kind} : {perEuro} points par euro`
+		)
 	end
 	assert(
 		Economy.Satisfaction.BeautyMax > 0 and Economy.Satisfaction.BeautyStep > 0,

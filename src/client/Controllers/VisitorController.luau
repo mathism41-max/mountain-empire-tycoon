@@ -298,7 +298,9 @@ local function frontOf(instance: Instance, kind: string): (Vector2?, Vector2)
 	if x == nil or z == nil or rot == nil or spec == nil then
 		return nil, Vector2.new(0, -1)
 	end
-	local yaw = BuildGeometry.YawOf(rot)
+	-- Tranche B : orientation au degré (FineRot 0..14 ajoutés au cran).
+	local fine = numberAttr(instance, BATTR.FineRot)
+	local yaw = BuildGeometry.YawOf(rot + math.clamp(fine or 0, 0, 14) / 15)
 	local out = BuildGeometry.Rotate(Vector2.new(0, -1), yaw)
 	return Vector2.new(x, z) + out * (spec.footprint.Y / 2 + 2.5), out
 end

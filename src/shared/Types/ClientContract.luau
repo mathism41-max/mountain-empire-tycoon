@@ -39,6 +39,10 @@ local PlayerAttributes = table.freeze({
 	ServiceNote = "ServiceNote", -- number : note de service 0..100 (VisitorService, NoteRules ; affichage seulement)
 	GlobalNote = "GlobalNote", -- number : note globale 0..100, vers laquelle tend la réputation (VisitorService)
 	LandmarkGifts = "LandmarkGifts", -- string : repères offerts posables, genres triés séparés par des virgules (ConstructionService)
+	-- Phase 3, tranche B (GroomerService) : passage de la dameuse du joueur.
+	GroomerState = "GroomerState", -- string : "" (à pied) | "Boarding" (sortie du garage) | "Driving" | "Done" (en haut)
+	GroomerProgress = "GroomerProgress", -- number : avancement du passage 0..1 au centième (« Piste damée 45 % »)
+	GroomerThrottle = "GroomerThrottle", -- boolean : la dameuse avance (moteur, vibration douce : effets du client)
 })
 
 -- Attributs du Model de vallée Workspace.MET_Map.Valleys.Valley_<i> (ValleyService ; OriginCFrame, BoundsMin et
@@ -72,9 +76,9 @@ local BuildingAttributes = table.freeze({
 	Gifted = "Gifted", -- boolean : objet offert (démolition remboursée 0 €)
 	Paid = "Paid", -- number : centimes payés (remboursement affiché)
 	Level = "Level", -- number : niveau 1..Limits.MaxLevel (jalon 5 : amélioration de la location et du café)
-	-- Phase 3 (tranche A : posés, toujours 0 ; tranche B : palette et rotation fine) :
+	-- Phase 3 (tranche B : palette et rotation fine, CustomizeRules) :
 	Colors = "Colors", -- string : « c1,c2,c3 », indices de palette (0 = couleur d'origine)
-	FineRot = "FineRot", -- number : degrés ajoutés au cran (0..Limits.FineRotationMax)
+	FineRot = "FineRot", -- number : degrés ajoutés au cran (0..Limits.FineRotationMax) ; orientation = Rot x 15 + FineRot
 })
 
 -- Attributs du Model de la piste posée (Station/Slope_<id>, SlopeService, jalon 4). Lecture seule côté client :
@@ -109,6 +113,13 @@ local LiftAttributes = table.freeze({
 	LengthMeters = "LengthMeters", -- number
 	Paid = "Paid", -- number : centimes payés
 	Level = "Level", -- number : niveau 1..Limits.MaxLevel (jalon 5 : niv. 2 = une perche toutes les 5 s)
+	Colors = "Colors", -- string : « c1,c2,c3 » (phase 3, tranche B : couleurs des gares, CustomizeRules)
+})
+
+-- Phase 3, tranche B : Model de la dameuse en route (Station/Groomer_<UserId>, GroomerService). Visuel seulement.
+local GroomerAttributes = table.freeze({
+	OwnerUserId = "OwnerUserId", -- number
+	Phase = "Phase", -- string : "Boarding" | "Driving" | "Done"
 })
 
 export type DataState = "Loading" | "Loaded"
@@ -123,6 +134,9 @@ export type ActionKind =
 	| "LiftPlace"
 	| "LiftRemove"
 	| "BuildUpgrade"
+	| "BuildPaint"
+	| "GroomerStart"
+	| "GroomerExit"
 
 -- Charge unique du Remote "ActionResult" (ToClient, RemoteEvent). Une réponse par intention admise.
 export type ActionResult = {
@@ -137,6 +151,13 @@ export type ActionResult = {
 	difficulty: string?, -- couleur de la piste posée ("Green" | "Blue" | "Red" | "Black"), SlopePlace
 	level: number?, -- niveau atteint (BuildUpgrade accepté)
 	gifted: boolean?, -- décoration offerte posée gratuitement (BuildPlace, jalon 5)
+	-- Phase 3, tranche B :
+	colors: { number }?, -- BuildPaint accepté : les 3 indices de palette enregistrés
+	fineRot: number?, -- BuildPlace accepté : degrés ajoutés au cran enregistrés
+	progress: number?, -- GroomerExit : avancement du passage 0..1 au moment de la sortie
+	completed: boolean?, -- GroomerExit : piste entièrement damée pendant ce passage
+	reason: string?, -- GroomerExit envoyé par le serveur : "Exit" (demande du joueur), "Completed", "GarageRemoved",
+	-- "SlopeChanged", "Character" (personnage perdu ou mort), "Maintenance"
 }
 
 return table.freeze({
@@ -146,4 +167,5 @@ return table.freeze({
 	BuildingAttributes = BuildingAttributes,
 	SlopeAttributes = SlopeAttributes,
 	LiftAttributes = LiftAttributes,
+	GroomerAttributes = GroomerAttributes,
 })

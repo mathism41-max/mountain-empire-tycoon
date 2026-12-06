@@ -105,9 +105,13 @@ return function(test: TestKit.TestFn)
 		Equal(Economy.Beauty.Points.Tree, 16)
 		Equal(Economy.Beauty.Points.Bench, 22)
 		Equal(Economy.Beauty.Points.Lamp, 30)
+		Equal(Economy.Beauty.Points.FlagPole, 35, "GDD v1.4 : 3,5 points par euro")
+		Equal(Economy.Beauty.BaseAnchor, "BuildingZoneNearest", "GDD v1.4 §10.3")
 		for kind in Economy.Decor do
 			local points = Economy.Beauty.Points[kind]
 			True(points ~= nil, `{kind} : points de beauté`)
+			local perEuro = (points or 0) / (Economy.Decor[kind] / 100)
+			True(perEuro >= 3.5 - 1e-9 and perEuro <= 5.5 + 1e-9, `{kind} : {perEuro} points par euro (3,5 à 5,5)`)
 			True(Economy.Beauty.Families[kind] ~= nil, `{kind} : famille`)
 			True(
 				Buildings.Specs[kind] ~= nil and Buildings.Specs[kind].category == "Decor",
@@ -209,6 +213,34 @@ return function(test: TestKit.TestFn)
 	)
 
 	-- ===== Critère 8 =====
+
+	test(
+		"GDD v1.4 §10.3 : pied des pistes mesuré depuis le point de la zone des bâtiments le plus proche",
+		function()
+			-- Zone des bâtiments du gabarit : X [-150, 150] x Z [-112, -8] ; gare aval dans le couloir, au-delà (z = 200).
+			local zone = { center = Vector2.new(0, -60), half = Vector2.new(150, 52), yaw = 0 }
+			local liftBottom = Vector2.new(40, 200)
+			local anchor = BeautyRules.BaseAnchorPoint(liftBottom, { zone })
+			Near(anchor.X, 40, 0.5)
+			Near(anchor.Y, -8, 0.5)
+			Equal(BeautyRules.BaseAnchorPoint(liftBottom, nil), liftBottom, "sans zone : la gare elle-même")
+			Equal(BeautyRules.BaseAnchorPoint(liftBottom, {}), liftBottom)
+			-- Critère 9 du §10.10 : une décoration posée dans la zone juste en dessous compte pour le pied des pistes.
+			local _, anchors = BeautyRules.Gather({}, { position = anchor })
+			local place, gain = BeautyRules.Preview({}, anchors, decor("Bench", 40, -20))
+			Equal(place, "Base")
+			Equal(gain, BeautyRules.PlaceBeauty({ "Bench" }))
+			local farPlace = BeautyRules.Preview(
+				{},
+				{ { place = "Base", position = liftBottom } },
+				decor("Bench", 40, -20)
+			)
+			Nil(farPlace, "mesurée depuis la gare elle-même, la même décoration ne comptait pas (écart d)")
+			local applies, previewPlace = BeautyRules.PlacementPreview({}, { position = anchor }, "Bench", 40, -20)
+			True(applies)
+			Equal(previewPlace, "Base", "aperçu « +N Beauté (Pied des pistes) »")
+		end
+	)
 
 	test("critère 8 : lieu <= 100, station <= 100, terme Beauté <= +10, jamais négatif", function()
 		local many = table.create(12, "FlagPole")
@@ -438,6 +470,11 @@ return function(test: TestKit.TestFn)
 				BuildUpgrade = true,
 				SettingsSave = true,
 				CinematicSeen = true,
+				-- Tranche B : intentions seulement (indices de palette, appuyer / lâcher), aucune beauté ni neige.
+				BuildPaint = true,
+				GroomerStart = true,
+				GroomerDrive = true,
+				GroomerExit = true,
 			}
 			for name, spec in Network.Remotes do
 				if spec.direction ~= "ToClient" then

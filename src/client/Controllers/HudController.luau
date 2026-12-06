@@ -1004,7 +1004,7 @@ local function refreshBuild()
 		end
 	elseif status.valid then
 		local priceText = if status.gift then Strings.Visitors.Gift elseif spec then Format.Money(spec.cost) else ""
-		setText("BuildStatus", `{name} · {priceText} · {status.rot * 15}°`, COLORS.Success)
+		setText("BuildStatus", `{name} · {priceText} · {status.degrees}°`, COLORS.Success)
 	else
 		setText("BuildStatus", BuildController.ErrorText(status.reason, status.cost, status.kind), COLORS.Error)
 	end

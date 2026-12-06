@@ -122,6 +122,30 @@ function SnowRules.Mean(sections: { number }): number
 	return total / count
 end
 
+-- Phase 3, tranche B (rendu du ruban) : qualité moyenne sur la portion [fromFraction, toFraction] de la piste
+-- (0 = départ en haut, 1 = arrivée), pondérée par la longueur couverte de chaque tronçon (tronçons de même
+-- longueur au rendu). 0 sans tronçon ; portion vide : tronçon qui la contient.
+function SnowRules.MeanOver(sections: { number }, fromFraction: number, toFraction: number): number
+	local count = #sections
+	if count == 0 then
+		return 0
+	end
+	local a = math.clamp(math.min(fromFraction, toFraction), 0, 1) * count
+	local b = math.clamp(math.max(fromFraction, toFraction), 0, 1) * count
+	if b - a < EPSILON then
+		local index = math.clamp(math.floor(a) + 1, 1, count)
+		return sections[index]
+	end
+	local total = 0
+	for index = math.max(1, math.floor(a) + 1), math.min(count, math.ceil(b)) do
+		local covered = math.min(b, index) - math.max(a, index - 1)
+		if covered > 0 then
+			total += sections[index] * covered
+		end
+	end
+	return total / (b - a)
+end
+
 -- Terme Neige de la satisfaction : arrondi(qualité moyenne x SnowMax / 100), 0..SnowMax, jamais négatif.
 function SnowRules.SnowTerm(meanQuality: number): number
 	if meanQuality ~= meanQuality then

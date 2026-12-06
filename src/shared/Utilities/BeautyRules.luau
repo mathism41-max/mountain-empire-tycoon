@@ -17,6 +17,8 @@
 
 local Economy = require(script.Parent.Parent.Config.Economy)
 local World = require(script.Parent.Parent.Config.World)
+local BuildGeometry = require(script.Parent.BuildGeometry)
+local CustomizeRules = require(script.Parent.CustomizeRules)
 
 local BEAUTY = Economy.Beauty
 local SAT = Economy.Satisfaction
@@ -34,6 +36,11 @@ export type PlaceAnchor = { place: PlaceName, position: Vector2, customized: boo
 
 -- Décoration vue par la règle (bâtiment de catégorie Decor ou Landmark ; les autres genres sont ignorés).
 export type DecorInput = { kind: string, x: number, z: number }
+
+-- Objet posé vu par Gather (enregistrement serveur ou attributs répliqués lus par le client).
+export type PlacedInput = { kind: string, x: number, z: number, colors: { number }? }
+-- Pied des pistes : gare aval du premier téléski mesuré et ses couleurs.
+export type BaseInput = { position: Vector2, colors: { number }? }
 
 export type BeautyResult = {
 	places: { [PlaceName]: number }, -- beauté de chaque lieu de Economy.Beauty.Places (0 si absent)
@@ -170,6 +177,62 @@ function BeautyRules.Preview(
 	table.insert(list, candidate)
 	local after = BeautyRules.Compute(list, anchors, radius)
 	return place, math.max(0, after.places[place] - before.places[place]), after.station
+end
+
+-- GDD v1.4 §10.3 (Beauty.BaseAnchor) : point d'où se mesure le pied des pistes. La gare aval est dans le couloir
+-- de remontée, hors de la zone des bâtiments : on prend le point de la zone des bâtiments (`buildingZones`, repère
+-- local) le plus proche d'elle (BuildGeometry.ClosestPointInZones, même calcul côté serveur et client). Sans zone
+-- (ou BaseAnchor = "LiftBottom") : la gare elle-même.
+function BeautyRules.BaseAnchorPoint(liftBottom: Vector2, buildingZones: { BuildGeometry.Zone }?): Vector2
+	if BEAUTY.BaseAnchor ~= "BuildingZoneNearest" or buildingZones == nil or #buildingZones == 0 then
+		return liftBottom
+	end
+	return BuildGeometry.ClosestPointInZones(buildingZones, liftBottom) or liftBottom
+end
+
+-- Lieux et décorations à partir des objets posés (même tri que BeautyService.gather) : location et café = lieux
+-- (personnalisés si au moins une couleur de palette), décorations notées = décorations, le reste est ignoré ;
+-- `base` = pied des pistes (position déjà passée par BaseAnchorPoint), personnalisé selon les couleurs du téléski.
+function BeautyRules.Gather(buildings: { PlacedInput }, base: BaseInput?): ({ DecorInput }, { PlaceAnchor })
+	local decorations: { DecorInput } = {}
+	local anchors: { PlaceAnchor } = {}
+	if base then
+		table.insert(anchors, {
+			place = "Base",
+			position = base.position,
+			customized = CustomizeRules.IsCustomized(base.colors),
+		})
+	end
+	for _, placed in buildings do
+		if placed.kind == "Rental" or placed.kind == "Cafe" then
+			table.insert(anchors, {
+				place = placed.kind,
+				position = Vector2.new(placed.x, placed.z),
+				customized = CustomizeRules.IsCustomized(placed.colors),
+			})
+		elseif BeautyRules.IsDecoration(placed.kind) then
+			table.insert(decorations, { kind = placed.kind, x = placed.x, z = placed.z })
+		end
+	end
+	return decorations, anchors
+end
+
+-- Aperçu de pose du client (tranche B, GDD §10.4 : « +N Beauté (lieu) » ou « Hors des lieux : 0 »), INDICATIF.
+-- Renvoie (genre concerné : décoration notée ?, lieu gagné ou nil hors des lieux, gain de beauté du lieu >= 0).
+-- Un genre qui n'est pas une décoration (location, café, garage) renvoie (false, nil, 0) : pas d'aperçu.
+function BeautyRules.PlacementPreview(
+	buildings: { PlacedInput },
+	base: BaseInput?,
+	kind: string,
+	x: number,
+	z: number
+): (boolean, PlaceName?, number)
+	if not BeautyRules.IsDecoration(kind) then
+		return false, nil, 0
+	end
+	local decorations, anchors = BeautyRules.Gather(buildings, base)
+	local place, gain = BeautyRules.Preview(decorations, anchors, { kind = kind, x = x, z = z })
+	return true, place, gain
 end
 
 -- ===== 2e tasse au café (DEC-027 point 2) =====

@@ -91,6 +91,7 @@ local LEVEL_COSTS: { [string]: { number } } = {
 	TBar = table.freeze({ Economy.Lift.Cost, Economy.Lift.Level2Cost }),
 	Slope = table.freeze({ EconomyRules.SlopeCost(Economy.Slope.MaxLength) }),
 	WelcomeArch = table.freeze({ 0 }), -- repère offert (objectif PostcardStation) : jamais vendu, remboursé 0 €
+	Groomer = table.freeze({ Economy.Groomer.Cost }), -- phase 3, tranche B : garage + dameuse, un seul niveau
 }
 for kind, price in Economy.Decor do
 	LEVEL_COSTS[kind] = table.freeze({ price })
@@ -104,6 +105,7 @@ local CEILING_KEYS: { [string]: string } = {
 	Cafe = "Cafe",
 	TBar = "Lift",
 	Slope = "Slope",
+	Groomer = "Groomer", -- phase 3, tranche B
 }
 for kind in Economy.Decor do
 	CEILING_KEYS[kind] = kind

@@ -6,7 +6,8 @@
 -- Conventions (docs/TechnicalArchitecture.md §2) :
 -- - Plan local de la vallée : Vector2(x, z) = coordonnées X et Z dans le repère de la Part Origin (studs).
 -- - Rotation d'un objet : cran entier rot 0..Limits.RotationSteps-1 (pas de 15°), yaw = rot * 15° autour de +Y,
---   même sens que CFrame.Angles(0, yaw, 0) : X = cos*x + sin*z ; Z = -sin*x + cos*z.
+--   même sens que CFrame.Angles(0, yaw, 0) : X = cos*x + sin*z ; Z = -sin*x + cos*z. Phase 3 (rotation fine) : les
+--   fonctions qui prennent un `rot` acceptent aussi un cran fractionnaire (rot + degrés / 15).
 -- - Zone : rectangle orienté du plan local (centre, demi-tailles, yaw), tiré d'une Part de zone (Y ignoré).
 -- - Emprise d'un objet : rectangle (taille Config/Buildings.footprint) centré sur sa position, tourné de son yaw.
 
@@ -36,8 +37,13 @@ function BuildGeometry.RotateStep(rot: number, delta: number): number
 	return BuildGeometry.NormalizeRot(rot + delta)
 end
 
+-- Yaw (radians) d'un cran. Phase 3, tranche B (rotation fine) : `rot` peut être FRACTIONNAIRE (cran + degrés / 15,
+-- CustomizeRules.Turn) ; pour un cran entier, le résultat est inchangé.
 function BuildGeometry.YawOf(rot: number): number
-	return BuildGeometry.NormalizeRot(rot) * STEP_RADIANS
+	if rot ~= rot then
+		return 0
+	end
+	return (rot % STEPS) * STEP_RADIANS
 end
 
 function BuildGeometry.DegreesOf(rot: number): number
@@ -314,7 +320,7 @@ function BuildGeometry.ToWorldFlat(originCFrame: CFrame, p: Vector2): Vector3
 	return originCFrame:PointToWorldSpace(Vector3.new(p.X, 0, p.Y))
 end
 
--- CFrame monde d'un objet posé : position locale p, cran rot, base posée à la hauteur monde groundY.
+-- CFrame monde d'un objet posé : position locale p, cran rot (fractionnaire permis), base à la hauteur monde groundY.
 function BuildGeometry.ObjectCFrame(originCFrame: CFrame, p: Vector2, rot: number, groundY: number): CFrame
 	local cframe = originCFrame * CFrame.new(p.X, 0, p.Y) * CFrame.Angles(0, BuildGeometry.YawOf(rot), 0)
 	return cframe + Vector3.new(0, groundY - cframe.Y, 0)

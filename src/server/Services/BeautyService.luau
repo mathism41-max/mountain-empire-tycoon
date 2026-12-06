@@ -5,8 +5,12 @@
 -- - AUTORITÉ SERVEUR : la beauté est calculée ici à partir de la station sauvegardée (ConstructionService et
 --   LiftService) avec BeautyRules (pur, testé). Aucune Remote : le client ne l'envoie jamais (une valeur forgée
 --   n'a aucun point d'entrée) ; il la lit dans les attributs du Player (affichage seulement).
--- - Lieux : "Base" = gare aval du téléski valide (mesuré), "Rental" / "Cafe" = centre du bâtiment. Un lieu absent
+-- - Lieux : "Base" = point de la zone des bâtiments le plus proche de la gare aval du téléski valide (GDD v1.4
+--   §10.3, Beauty.BaseAnchor, BeautyRules.BaseAnchorPoint), "Rental" / "Cafe" = centre du bâtiment. Un lieu absent
 --   vaut 0. Station en quarantaine de reconstruction (ConstructionService.IsInMaintenance) : bâtiments ignorés.
+-- - Tranche B (GDD v1.3 §10.4, critère 10) : « touche personnelle » = +Beauty.CustomColorPoints au lieu dont le
+--   bâtiment (location, café) ou la gare aval (téléski) a au moins une couleur de la palette (CustomizeRules.
+--   IsCustomized, lu dans la station sauvegardée) ; une fois par lieu. Les couleurs des décorations n'ont aucun effet.
 -- - Recalcul sur ConstructionService.BuildingsChanged et LiftService.LiftsChanged (pose, démolition, amélioration,
 --   reconstruction, reset), et au chargement du profil. Coût : quelques dizaines de décorations x 3 lieux.
 -- - Aucune écriture du profil ni d'argent ici. L'objectif StationBeauty (PostcardStation) est validé par
@@ -27,6 +31,7 @@ local Shared = ReplicatedStorage.Shared
 local BeautyRules = require(Shared.Utilities.BeautyRules)
 local Buildings = require(Shared.Config.Buildings)
 local ClientContract = require(Shared.Types.ClientContract)
+local CustomizeRules = require(Shared.Utilities.CustomizeRules)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
 local Signal = require(Shared.Utilities.Signal)
 
@@ -34,6 +39,7 @@ local ConstructionService = require(script.Parent.ConstructionService)
 local LiftService = require(script.Parent.LiftService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local ValleyService = require(script.Parent.ValleyService)
 
 type BeautyResult = BeautyRules.BeautyResult
 
@@ -60,27 +66,21 @@ local function emptyResult(): BeautyResult
 	return { places = places, station = 0, assigned = assigned }
 end
 
--- Couleurs personnalisées d'un objet (tranche B : palette) : au moins un emplacement différent de 0.
-local function isCustomized(colors: { number }?): boolean
-	if colors == nil then
-		return false
-	end
-	for _, value in colors do
-		if value ~= 0 then
-			return true
-		end
-	end
-	return false
-end
-
 -- Lieux existants et décorations, lus dans l'état serveur (jamais dans une requête du client).
 local function gather(player: Player): ({ BeautyRules.DecorInput }, { BeautyRules.PlaceAnchor })
 	local decorations: { BeautyRules.DecorInput } = {}
 	local anchors: { BeautyRules.PlaceAnchor } = {}
-	-- Pied des pistes : gare aval du (premier) téléski mesuré.
+	-- Pied des pistes : gare aval du (premier) téléski mesuré, mesurée depuis le point de la zone des bâtiments le
+	-- plus proche (GDD v1.4 §10.3, Beauty.BaseAnchor).
+	local index = ValleyService.GetValleyIndex(player)
+	local zones = if index then ValleyService.GetZones(index, "Building") else nil
 	for _, lift in LiftService.Describe(player) or {} do
 		if lift.lengthMeters ~= nil then
-			table.insert(anchors, { place = "Base", position = lift.bottom, customized = false })
+			table.insert(anchors, {
+				place = "Base",
+				position = BeautyRules.BaseAnchorPoint(lift.bottom, zones),
+				customized = CustomizeRules.IsCustomized(lift.colors),
+			})
 			break
 		end
 	end
@@ -96,7 +96,7 @@ local function gather(player: Player): ({ BeautyRules.DecorInput }, { BeautyRule
 			table.insert(anchors, {
 				place = record.kind,
 				position = Vector2.new(record.x, record.z),
-				customized = isCustomized(record.colors),
+				customized = CustomizeRules.IsCustomized(record.colors),
 			})
 		elseif spec.category ~= "Service" then
 			table.insert(decorations, { kind = record.kind, x = record.x, z = record.z })

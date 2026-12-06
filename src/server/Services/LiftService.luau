@@ -22,9 +22,14 @@
 --   des niveaux 1 et 2 : preuve minimale du paiement, correctif QA E5-01). Corrections QA E4-01 / E4-02 / E3-03 b : téléskis VALIDES publiés à
 --   StationService.SetValidObjects (fin de reconstruction, pose, démolition) au lieu de Refresh ; pendant une
 --   quarantaine, Place, Remove et Upgrade sont refusés ("Maintenance").
+-- - Phase 3, tranche B (GDD v1.3 §10.4) : couleurs des gares (SetColors, appelé par ConstructionService.PaintAny
+--   pour la Remote BuildPaint) : gratuit, indices de palette seulement (CustomizeRules), record.colors sauvegardé
+--   (schéma v6), appliqué au modèle (BuildingModels.ApplyColors), attribut Colors, LiftsChanged (BeautyService : la
+--   gare aval personnalisée donne +10 au lieu « Pied des pistes »).
 --
 -- API publique (serveur seulement) :
 --   LiftService.LiftsChanged : Signal<(Player)>
+--   LiftService.SetColors(player, id, c1, c2, c3): (boolean, ActionError?, { number }? colors)  -- tranche B
 --   LiftService.Place(player, bx, bz, tx, tz): (boolean, ActionError?, LiftRecord?, number? cost, LiftMetrics?)
 --   LiftService.Remove(player, id): (boolean, ActionError?, number? refund, LiftRecord?)
 --   LiftService.Upgrade(player, id): (boolean, ActionError?, number? cost, LiftRecord?)  -- "Invalid" si id inconnu
@@ -42,6 +47,7 @@ local ConstructionRules = require(Shared.Utilities.ConstructionRules)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
 local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local BuildingModels = require(Shared.Utilities.BuildingModels)
+local CustomizeRules = require(Shared.Utilities.CustomizeRules)
 local Format = require(Shared.Utilities.Format)
 local Guard = require(Shared.Utilities.Guard)
 local LiftRules = require(Shared.Utilities.LiftRules)
@@ -73,6 +79,7 @@ export type LiftSummary = {
 	riseMeters: number?,
 	pylons: number?,
 	hasModel: boolean,
+	colors: { number }, -- tranche B : 3 indices de palette (0 = couleur d'origine)
 }
 
 -- quarantine : raison de la quarantaine de reconstruction (E3-03), nil sinon.
@@ -175,6 +182,8 @@ local function spawnModel(player: Player, index: number, record: LiftRecord, met
 	model:SetAttribute(LATTR.TopX, record.top.X)
 	model:SetAttribute(LATTR.TopZ, record.top.Y)
 	model:SetAttribute(LATTR.LengthMeters, math.round(metrics.lengthMeters * 10) / 10)
+	model:SetAttribute(LATTR.Colors, CustomizeRules.ColorsText(record.colors))
+	BuildingModels.ApplyColors(model, record.colors)
 	applyLevel(model, index, record, metrics)
 	model.Parent = folder
 	return model
@@ -354,6 +363,54 @@ function LiftService.Upgrade(player: Player, id: unknown): (boolean, ActionError
 	return true, nil, price, record
 end
 
+-- Tranche B : couleurs des gares de SON téléski (gratuit). Refus : NotLoaded, NotOwner, Invalid (identifiant
+-- inconnu dans SA station, couleur hors palette), Maintenance. Mêmes couleurs : accepté sans écriture.
+function LiftService.SetColors(
+	player: Player,
+	id: unknown,
+	c1: unknown,
+	c2: unknown,
+	c3: unknown
+): (boolean, ActionError?, { number }?)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false, "NotLoaded", nil
+	end
+	local index, state = ownValley(player)
+	if index == nil or state == nil then
+		return false, "NotOwner", nil
+	end
+	if not Guard.Integer(id, 1, Limits.MaxId) or not CustomizeRules.IsValidColors(c1, c2, c3) then
+		return false, "Invalid", nil
+	end
+	local record: LiftRecord? = nil
+	for _, candidate in profile.Data.station.lifts do
+		if candidate.id == id then
+			record = candidate
+			break
+		end
+	end
+	if record == nil or not CustomizeRules.CanRecolor(record.kind) then
+		return false, "Invalid", nil
+	end
+	if state.quarantine ~= nil then
+		return false, "Maintenance", nil
+	end
+	local colors = { c1 :: number, c2 :: number, c3 :: number }
+	if CustomizeRules.Equal(record.colors, colors) then
+		return true, nil, colors
+	end
+	record.colors = colors
+	local model = state.models[record.id]
+	if model then
+		model:SetAttribute(LATTR.Colors, CustomizeRules.ColorsText(colors))
+		BuildingModels.ApplyColors(model, colors)
+	end
+	PlayerDataService.MarkDirty(player)
+	LiftService.LiftsChanged:Fire(player)
+	return true, nil, table.clone(colors)
+end
+
 function LiftService.Describe(player: Player): { LiftSummary }?
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
@@ -373,6 +430,7 @@ function LiftService.Describe(player: Player): { LiftSummary }?
 			riseMeters = if metrics then metrics.riseMeters else nil,
 			pylons = if metrics then #metrics.pylons else nil,
 			hasModel = state ~= nil and state.models[record.id] ~= nil,
+			colors = CustomizeRules.Normalize(record.colors),
 		})
 	end
 	return list

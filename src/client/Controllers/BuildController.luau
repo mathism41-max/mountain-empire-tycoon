@@ -48,6 +48,16 @@
 --   BuildController.SetPaused(reason, paused)              -- même gel pour d'autres raisons (phase 3 : "Cinematic",
 --                                                          -- CinematicController) ; gel tant qu'une raison reste
 --   BuildController.IsPaused(): boolean                    -- au moins une raison (menu compris)
+-- Phase 3, tranche B (GDD v1.3 §10.4 ; docs/TechnicalArchitecture.md §8 duodecies) :
+--   BuildController.AllEntries : { string }                -- Entries + Buildings.ServiceOrder + Buildings.KitOrder
+--                                                          -- (catalogue défilant de l'ui-ux ; SelectKind les accepte)
+--   BuildController.RequestPaint(id, c1, c2, c3)           -- intention BuildPaint (bâtiment ou téléski ; 0 = origine)
+--   BuildController.SetBlocked(reason, blocked)            -- construction interdite (phase 3 : "Groomer", conduite de
+--                                                          -- la dameuse) : quitte le mode, ToggleBuild ignoré
+--   Status : degrees (0..359), fineRot, beautyApplies / beautyPlace / beautyGain (aperçu « +N Beauté (lieu) » ou
+--            « Hors des lieux : 0 », BeautyRules.PlacementPreview, indicatif), blocked.
+--   Rotation : appui bref L1 / R1 = cran de 15° ; maintien > 0,4 s = rotation continue de 90°/s au degré
+--   (CustomizeRules.TapRotate / HoldRotate) ; BuildPlace(kind, x, z, cran, degrés ajoutés 0..14).
 --
 -- Critère 19c (risques QA R1 à R3, 2026-12-06) : l'aperçu applique aussi la zone d'apparition (attribut de vallée
 -- SpawnLocal), les avatars présents et la pente sous l'emprise (mêmes règles que le serveur) ; la visée de
@@ -64,11 +74,13 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Types = Shared:WaitForChild("Types")
 local Utilities = Shared:WaitForChild("Utilities")
+local BeautyRules = require(Utilities:WaitForChild("BeautyRules"))
 local BuildGeometry = require(Utilities:WaitForChild("BuildGeometry"))
 local BuildingModels = require(Utilities:WaitForChild("BuildingModels"))
 local Buildings = require(Config:WaitForChild("Buildings"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
 local ConstructionRules = require(Utilities:WaitForChild("ConstructionRules"))
+local CustomizeRules = require(Utilities:WaitForChild("CustomizeRules"))
 local Economy = require(Config:WaitForChild("Economy"))
 local EconomyRules = require(Utilities:WaitForChild("EconomyRules"))
 local Format = require(Utilities:WaitForChild("Format"))
@@ -108,6 +120,12 @@ export type Status = {
 	kind: string, -- entrée sélectionnée ("Slope", "Lift" ou BuildingKind)
 	category: Category,
 	rot: number, -- cran 0..23 (bâtiments)
+	fineRot: number, -- tranche B : degrés ajoutés au cran 0..14
+	degrees: number, -- tranche B : orientation affichée 0..359 (rot x 15 + fineRot)
+	beautyApplies: boolean, -- tranche B : l'entrée est une décoration notée (aperçu de beauté pertinent)
+	beautyPlace: string?, -- tranche B : lieu gagné ("Base" | "Rental" | "Cafe"), nil = hors des lieux
+	beautyGain: number, -- tranche B : gain de beauté du lieu (0 hors des lieux), indicatif
+	blocked: boolean, -- tranche B : construction interdite (conduite de la dameuse)
 	hasTarget: boolean, -- le pointeur vise le sol de la vallée
 	valid: boolean, -- validité locale indicative de l'action Confirm
 	reason: string?, -- ActionError (ou code local) si invalide
@@ -205,10 +223,21 @@ for _, buildingKind in Buildings.Order do
 	table.insert(ENTRIES, buildingKind)
 end
 table.freeze(ENTRIES)
+-- Tranche B : toutes les entrées (le HUD actuel n'affiche que ENTRIES ; L2 / R2 parcourent ENTRIES puis le garage).
+local ALL_ENTRIES: { string } = table.clone(ENTRIES)
+for _, buildingKind in Buildings.ServiceOrder do
+	table.insert(ALL_ENTRIES, buildingKind)
+end
+local CYCLE_COUNT = #ALL_ENTRIES
+for _, buildingKind in Buildings.KitOrder do
+	table.insert(ALL_ENTRIES, buildingKind)
+end
+table.freeze(ALL_ENTRIES)
 
 local BuildController = {}
 
 BuildController.Entries = ENTRIES
+BuildController.AllEntries = ALL_ENTRIES
 BuildController.StateChanged = Signal.new() :: Signal.Signal<()>
 BuildController.Message = Signal.new() :: Signal.Signal<string, Tone>
 
@@ -217,6 +246,12 @@ local valley: ValleyView? = nil
 local mode: Mode = "Explore"
 local kindIndex = 1
 local rot = 0
+local fineRot = 0 -- tranche B : degrés ajoutés au cran
+-- Maintien de L1 / R1 (rotation continue) : sens, orientation de départ (degrés), heure de l'appui.
+local rotateHold: { direction: number, base: number, startedAt: number }? = nil
+local blockReasons: { [string]: true } = {}
+local liftBase: BeautyRules.BaseInput? = nil -- pied des pistes (gare aval du premier téléski), aperçu de beauté
+local beautyApplies: boolean, beautyPlace: string?, beautyGain: number = false, nil, 0
 local target: { p: Vector2, groundY: number }? = nil
 local valid = false
 local reason: string? = nil
@@ -277,7 +312,7 @@ local stationParams = RaycastParams.new()
 stationParams.FilterType = Enum.RaycastFilterType.Include
 
 local function kind(): string
-	return ENTRIES[kindIndex]
+	return ALL_ENTRIES[kindIndex]
 end
 
 local function categoryOf(entry: string): Category
@@ -302,13 +337,34 @@ local FALLBACK_ERRORS: { [string]: string } = table.freeze({
 	SpawnArea = "Trop près du point d'arrivée des joueurs : décale un peu.",
 	OnAvatar = "Quelqu'un se tient ici : décale la construction.",
 	TooSteep = "Sol trop en pente ici : choisis un endroit plus plat.",
+	-- Tranche B (textes définitifs : Strings de l'ui-ux).
+	StarLocked = "Se débloque à 2 étoiles.",
+	NoGroomer = "Construis d'abord le garage de la dameuse.",
+	NoSlope = "Trace d'abord une piste.",
 })
+
+local function stars(): number
+	local value = player:GetAttribute(ATTR.Stars)
+	return if typeof(value) == "number" then value else 0
+end
 
 local function errorText(code: string?, cost: number?, forKind: string?): string
 	if code == "Funds" and cost then
 		return Strings.FundsNeeded(Format.Money(cost))
 	end
 	local key = code or "Invalid"
+	-- Tranche B : "Locked" d'un genre débloqué par les étoiles, station ouverte -> palier d'étoiles manquant.
+	if
+		key == "Locked"
+		and forKind
+		and player:GetAttribute(ATTR.StationOpen) == true
+		and ConstructionRules.IsStarLocked(forKind, stars())
+	then
+		local spec = Buildings.Specs[forKind]
+		local needed = if spec then spec.unlockStars else nil
+		return (Strings.Errors :: any).StarLocked
+			or if needed == 2 then FALLBACK_ERRORS.StarLocked else `Se débloque à {needed} étoiles.`
+	end
 	if forKind == "Slope" and (Strings.SlopeErrors :: any)[key] then
 		return (Strings.SlopeErrors :: any)[key]
 	end
@@ -397,6 +453,12 @@ function BuildController.GetStatus(): Status
 		kind = kind(),
 		category = category(),
 		rot = rot,
+		fineRot = fineRot,
+		degrees = CustomizeRules.Degrees(rot, fineRot),
+		beautyApplies = beautyApplies,
+		beautyPlace = beautyPlace,
+		beautyGain = beautyGain,
+		blocked = next(blockReasons) ~= nil,
 		hasTarget = target ~= nil or suggestedMode,
 		valid = valid,
 		reason = reason,
@@ -426,7 +488,11 @@ local function publishIfChanged()
 		tostring(status.ready),
 		status.mode,
 		status.kind,
-		tostring(status.rot),
+		tostring(status.degrees),
+		tostring(status.beautyApplies),
+		tostring(status.beautyPlace),
+		tostring(status.beautyGain),
+		tostring(status.blocked),
 		tostring(status.hasTarget),
 		tostring(status.valid),
 		tostring(status.reason),
@@ -464,6 +530,8 @@ local function refreshPlacedCache()
 	local list: { Placed } = {}
 	local slopes: { PlacedSlope } = {}
 	local lifts: { StationRules.LiftEnds } = {}
+	local base: BeautyRules.BaseInput? = nil
+	local baseId = math.huge
 	local current = valley
 	if current then
 		for _, child in current.station:GetChildren() do
@@ -471,7 +539,16 @@ local function refreshPlacedCache()
 			local childKind = child:GetAttribute(BATTR.Kind)
 			local x, z, r = numberAttr(child, BATTR.X), numberAttr(child, BATTR.Z), numberAttr(child, BATTR.Rot)
 			if id and typeof(childKind) == "string" and x and z and r then
-				table.insert(list, { id = id, kind = childKind, x = x, z = z, rot = r })
+				local fine = numberAttr(child, BATTR.FineRot)
+				table.insert(list, {
+					id = id,
+					kind = childKind,
+					x = x,
+					z = z,
+					rot = r,
+					fineRot = if CustomizeRules.IsFineRot(fine) then fine else nil,
+					colors = CustomizeRules.ParseColors(child:GetAttribute(BATTR.Colors)),
+				})
 			end
 			local slopeId = numberAttr(child, SATTR.SlopeId)
 			local sx, sz = numberAttr(child, SATTR.StartX), numberAttr(child, SATTR.StartZ)
@@ -484,10 +561,18 @@ local function refreshPlacedCache()
 			local tx, tz = numberAttr(child, LATTR.TopX), numberAttr(child, LATTR.TopZ)
 			if liftId and bx and bz and tx and tz then
 				table.insert(lifts, { bottom = Vector2.new(bx, bz), top = Vector2.new(tx, tz) })
+				-- Pied des pistes (beauté) : gare aval du premier téléski (plus petit identifiant).
+				if liftId < baseId then
+					baseId = liftId
+					base = {
+						position = BeautyRules.BaseAnchorPoint(Vector2.new(bx, bz), current.zones.Building),
+						colors = CustomizeRules.ParseColors(child:GetAttribute(LATTR.Colors)),
+					}
+				end
 			end
 		end
 	end
-	placedCache, placedSlopes, placedLifts = list, slopes, lifts
+	placedCache, placedSlopes, placedLifts, liftBase = list, slopes, lifts, base
 	evaluationKey = "" -- les règles dépendent des objets posés : réévaluer l'aperçu
 end
 
@@ -1127,11 +1212,16 @@ local function updateBuildingTarget(current: ValleyView, p: Vector2, groundY: nu
 		spawnPoint = spawnLocal(current),
 		avatars = avatarsLocal(current),
 		heightAt = heightAt,
-	}, kind(), p.X, p.Y, rot)
+		stars = stars(),
+	}, kind(), p.X, p.Y, rot, fineRot)
 	valid, reason, actionCost = ok, refusal, if gift then 0 else price
+	-- Tranche B : aperçu de beauté (indicatif ; BeautyService décide).
+	local placedInputs = placedCache :: { any }
+	beautyApplies, beautyPlace, beautyGain = BeautyRules.PlacementPreview(placedInputs, liftBase, kind(), p.X, p.Y)
 	-- R3 : même appui que le serveur (base au centre ou au point le plus bas selon le genre).
-	local footing = ConstructionRules.MeasureFooting(kind(), p, rot, heightAt)
-	model:PivotTo(BuildGeometry.ObjectCFrame(current.originCFrame, p, rot, if footing then footing.baseY else groundY))
+	local turn = CustomizeRules.Turn(rot, fineRot)
+	local footing = ConstructionRules.MeasureFooting(kind(), p, turn, heightAt)
+	model:PivotTo(BuildGeometry.ObjectCFrame(current.originCFrame, p, turn, if footing then footing.baseY else groundY))
 	model.Parent = Workspace
 	local highlight = ghostHighlight
 	if highlight then
@@ -1491,7 +1581,7 @@ local function updateTarget(current: ValleyView)
 	-- Réévalue seulement si quelque chose a changé (les pistes mesurent le terrain : ~50 rayons).
 	local key = table.concat({
 		kind(),
-		tostring(rot),
+		`{rot}:{fineRot}:{stars()}`,
 		tostring(p),
 		tostring(#tracePoints),
 		tostring(liftBottom),
@@ -1618,12 +1708,29 @@ local function updateRemoveHold()
 	end
 end
 
+-- Tranche B : maintien de L1 / R1 -> rotation continue au degré (après HoldDelaySeconds).
+local function updateRotateHold()
+	local hold = rotateHold
+	if hold == nil then
+		return
+	end
+	if category() ~= "Building" then
+		rotateHold = nil
+		return
+	end
+	local held = os.clock() - hold.startedAt
+	if CustomizeRules.IsHolding(held) then
+		rot, fineRot = CustomizeRules.Split(CustomizeRules.HoldRotate(hold.base, held, hold.direction))
+	end
+end
+
 local function step(dt: number)
 	local current = valley
 	if current == nil or mode ~= "Build" or menuOpen then
 		return
 	end
 	updateCamera(current, dt)
+	updateRotateHold()
 	suggestedMode = category() == "Lift"
 		and not advanced
 		and liftBottom == nil
@@ -1650,7 +1757,7 @@ end
 
 local function enterBuild()
 	local current = valley
-	if current == nil or mode == "Build" then
+	if current == nil or mode == "Build" or next(blockReasons) ~= nil then
 		return
 	end
 	mode = "Build"
@@ -1659,7 +1766,7 @@ local function enterBuild()
 	-- Guide : station pas encore ouverte -> l'entrée utile est déjà choisie (Piste, sinon Téléski).
 	if player:GetAttribute(ATTR.StationOpen) ~= true then
 		local wanted = if #placedSlopes == 0 then "Slope" elseif #placedLifts == 0 then "Lift" else nil
-		local wantedIndex = if wanted then table.find(ENTRIES, wanted) else nil
+		local wantedIndex = if wanted then table.find(ALL_ENTRIES, wanted) else nil
 		if wantedIndex and wantedIndex ~= kindIndex then
 			kindIndex = wantedIndex
 			resetDrafts()
@@ -1686,7 +1793,9 @@ local function exitBuild()
 	mode = "Explore"
 	RunService:UnbindFromRenderStep(RENDER_STEP_NAME)
 	InputController.SetContext("Build", false)
-	InputController.ResetStates({ "CameraPan", "CameraZoom", "Remove", "Confirm" })
+	InputController.ResetStates({ "CameraPan", "CameraZoom", "Remove", "Confirm", "RotateLeft", "RotateRight" })
+	rotateHold = nil
+	beautyApplies, beautyPlace, beautyGain = false, nil, 0
 	destroyGhost()
 	resetDrafts()
 	clearGuideTrail()
@@ -1717,6 +1826,8 @@ local function selectIndex(index: number)
 	end
 	local before = category()
 	kindIndex = index
+	rotateHold = nil
+	beautyApplies, beautyPlace, beautyGain = false, nil, 0
 	resetDrafts()
 	if mode == "Build" and zoneOverlayCategory ~= category() then
 		showZones(true)
@@ -1934,7 +2045,7 @@ local function confirm()
 		end
 	else
 		pendingUntil = os.clock() + PENDING_TIMEOUT
-		Net.FireServer(Network.Names.BuildPlace, entry, current.p.X, current.p.Y, rot)
+		Net.FireServer(Network.Names.BuildPlace, entry, current.p.X, current.p.Y, rot, fineRot)
 	end
 	publishIfChanged()
 end
@@ -1951,7 +2062,7 @@ function BuildController.SelectKind(wanted: string)
 	if menuOpen then
 		return
 	end
-	for index, candidate in ENTRIES do
+	for index, candidate in ALL_ENTRIES do
 		if candidate == wanted then
 			selectIndex(index)
 			return
@@ -1971,6 +2082,7 @@ local RESULT_KINDS: { [string]: boolean } = {
 	LiftPlace = true,
 	LiftRemove = true,
 	BuildUpgrade = true,
+	BuildPaint = true, -- tranche B
 }
 
 -- Sensation de jeu d'un achat accepté (docs/ui/GAME_FEEL.md §6) ; les refus sont joués par le HUD (un seul endroit).
@@ -2013,6 +2125,9 @@ local function onActionResult(payload: unknown)
 	elseif result.ok and action == "BuildPlace" then
 		message(Strings.Placed(name, Format.Money(result.cost or 0)), "success")
 		playPurchase(result.cost)
+	elseif result.ok and action == "BuildPaint" then
+		-- Tranche B : texte et sensation définitifs de l'ui-ux (Strings, Feedback « Recolor » proposés).
+		message((Strings :: any).Painted or "Couleurs appliquées.", "success")
 	elseif result.ok and action == "BuildUpgrade" then
 		message(Strings.Upgraded(name, result.level or 2, Format.Money(result.cost or 0)), "success")
 		Feedback.Play("Upgrade", { worldPosition = feedbackPoint(), text = Strings.FeedbackLevel(result.level or 2) })
@@ -2068,7 +2183,7 @@ local function connectActions()
 		action.Pressed:Connect(callback)
 	end
 	onPressed("ToggleBuild", function()
-		if menuOpen then
+		if menuOpen or next(blockReasons) ~= nil then
 			return
 		end
 		if mode == "Build" then
@@ -2079,20 +2194,46 @@ local function connectActions()
 	end)
 	onPressed("Cancel", exitBuild)
 	onPressed("Confirm", confirm)
-	-- L1 / R1 : rotation des bâtiments ; piste : retirer le dernier point / valider ; téléski : reprendre la gare.
-	onPressed("RotateLeft", function()
-		if category() == "Building" then
-			rot = BuildGeometry.RotateStep(rot, -1)
-			publishIfChanged()
-		else
-			undoTrackPoint()
+	-- L1 / R1 : rotation des bâtiments (appui bref : cran de 15° ; maintien : rotation continue au degré, tranche B) ;
+	-- piste : retirer le dernier point / valider ; téléski : reprendre la gare.
+	local function tapRotate(direction: number)
+		rot, fineRot = CustomizeRules.Split(CustomizeRules.TapRotate(CustomizeRules.Degrees(rot, fineRot), direction))
+		publishIfChanged()
+	end
+	-- Appui : cran, puis maintien armé dans la MÊME connexion (la rotation continue part de l'orientation obtenue
+	-- par l'appui). Le repli tactile (Trigger) ne fait que l'appui.
+	local function onRotate(name: InputActions.ActionName, direction: number, otherwise: () -> ())
+		local function pressed()
+			if category() == "Building" then
+				tapRotate(direction)
+			else
+				otherwise()
+			end
 		end
-	end)
-	onPressed("RotateRight", function()
-		if category() == "Building" then
-			rot = BuildGeometry.RotateStep(rot, 1)
-			publishIfChanged()
-		elseif category() == "Slope" and advanced then
+		handlers[name] = pressed
+		local action = InputController.GetAction(name)
+		if action == nil then
+			warn(`[Build] Action {name} absente`)
+			return
+		end
+		action.Pressed:Connect(function()
+			pressed()
+			if mode == "Build" and not menuOpen and category() == "Building" then
+				rotateHold =
+					{ direction = direction, base = CustomizeRules.Degrees(rot, fineRot), startedAt = os.clock() }
+			end
+		end)
+		action.Released:Connect(function()
+			local hold = rotateHold
+			if hold and hold.direction == direction then
+				rotateHold = nil
+				publishIfChanged()
+			end
+		end)
+	end
+	onRotate("RotateLeft", -1, undoTrackPoint)
+	onRotate("RotateRight", 1, function()
+		if category() == "Slope" and advanced then
 			validateTrace()
 		elseif category() == "Slope" then
 			slopeShortcut()
@@ -2101,11 +2242,14 @@ local function connectActions()
 		end
 	end)
 	onPressed("ToggleAdvanced", toggleAdvanced)
+	-- L2 / R2 : entrées du HUD puis garage de la dameuse (tranche B) ; les décorations du kit passent par SelectKind.
 	onPressed("SelectPrev", function()
-		selectIndex((kindIndex - 2) % #ENTRIES + 1)
+		selectIndex(
+			if kindIndex <= 1 then CYCLE_COUNT elseif kindIndex > CYCLE_COUNT then CYCLE_COUNT else kindIndex - 1
+		)
 	end)
 	onPressed("SelectNext", function()
-		selectIndex(kindIndex % #ENTRIES + 1)
+		selectIndex(if kindIndex >= CYCLE_COUNT then 1 else kindIndex + 1)
 	end)
 	onPressed("Upgrade", sendUpgrade)
 	onPressed("Remove", function()
@@ -2142,9 +2286,10 @@ local function applyPause(open: boolean)
 	local camera = Workspace.CurrentCamera
 	if open then
 		removeStartedAt, removeTargetId, removeProgress = nil, nil, 0
+		rotateHold = nil
 		if mode == "Build" then
 			InputController.SetContext("Build", false)
-			InputController.ResetStates({ "CameraPan", "CameraZoom", "Remove", "Confirm" })
+			InputController.ResetStates({ "CameraPan", "CameraZoom", "Remove", "Confirm", "RotateLeft", "RotateRight" })
 		end
 		freezeCharacter(true)
 		if not usingBuildCamera and camera then
@@ -2190,6 +2335,29 @@ end
 
 function BuildController.IsPaused(): boolean
 	return menuOpen
+end
+
+-- Tranche B : construction interdite pour une raison (ex. "Groomer" : conduite de la dameuse). Quitte le mode
+-- construction ; ToggleBuild est ignoré tant qu'une raison reste. Caméra et personnage ne sont PAS figés ici.
+function BuildController.SetBlocked(reason: string, blocked: boolean)
+	if blocked then
+		blockReasons[reason] = true
+		exitBuild()
+	else
+		blockReasons[reason] = nil
+	end
+	publishIfChanged()
+end
+
+-- Tranche B : recolorer un objet posé (bâtiment ou téléski), 3 indices de palette 0..8 (0 = couleur d'origine).
+-- Intention seulement : le serveur valide (palette, genre recolorable, propriétaire) et répond par ActionResult.
+function BuildController.RequestPaint(id: number, c1: number, c2: number, c3: number): boolean
+	if not CustomizeRules.IsValidColors(c1, c2, c3) or os.clock() < pendingUntil then
+		return false
+	end
+	pendingUntil = os.clock() + PENDING_TIMEOUT
+	Net.FireServer(Network.Names.BuildPaint, id, c1, c2, c3)
+	return true
 end
 
 -- Attend profil et vallée, puis active le contexte Explore. Rappelée si la vallée change.

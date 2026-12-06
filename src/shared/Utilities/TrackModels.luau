@@ -21,10 +21,19 @@
 --   entonnoir (bâche en couleur de piste).
 -- - Modèles de l'Art (importés par le propriétaire, D7) lus à ReplicatedStorage.MET_Assets.<Dossier>.<Nom>
 --   (assets/models/IMPORT_PHASE3.md) ; repli greybox (Parts simples) quand un modèle est absent.
+-- Phase 3, tranche B (GDD v1.3 §10.2, §10.4) :
+-- - États de neige sur le ruban (ApplySnow) : chaque bande porte sa portion de piste (attributs SnowFrom / SnowTo,
+--   0 = départ, 1 = arrivée) ; sa couleur suit la qualité moyenne des tronçons couverts (SnowRules.MeanOver) :
+--   « Damée » (blanc velours), « Marquée », « Tracée » (gris de traces). Greybox : couleur seulement ; stries de
+--   velours et traces de ski = textures demandées à l'Art. Appelé par SlopeService à chaque changement de neige.
+-- - Téléski : gares recolorables (attribut CustomizeRules.SlotAttribute : maisons = 1, toits = 2, socles = 3),
+--   couleurs appliquées par BuildingModels.ApplyColors (LiftService).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BuildGeometry = require(script.Parent.BuildGeometry)
+local CustomizeRules = require(script.Parent.CustomizeRules)
+local SnowRules = require(script.Parent.SnowRules)
 local World = require(script.Parent.Parent.Config.World)
 
 local TrackModels = {}
@@ -45,6 +54,8 @@ local COLORS = table.freeze({
 	Cable = Color3.fromHex("1E1E1E"),
 	Bar = Color3.fromHex("FFB65C"),
 	Groomed = Color3.fromHex("FAFCFF"),
+	Marked = Color3.fromHex("E8EDF4"), -- phase 3, tranche B : neige « Marquée »
+	Tracked = Color3.fromHex("D3DAE4"), -- phase 3, tranche B : neige « Tracée » (traces de ski)
 	Berm = Color3.fromHex("D6E0EE"),
 	White = Color3.fromHex("F2F2EE"),
 	Iron = Color3.fromHex("2A2D33"),
@@ -63,6 +74,10 @@ TrackModels.AssetNames = table.freeze({
 })
 local SIGNAGE_FOLDER = "Signage"
 local ACCENT_SUFFIX = "_Accent"
+-- Phase 3, tranche B : attributs des bandes du ruban (états de neige).
+local SNOW_FROM = "SnowFrom"
+local SNOW_TO = "SnowTo"
+local SNOW_STATE = "SnowState"
 
 -- Modèle de l'Art à ReplicatedStorage.MET_Assets.<folder>.<name> (Model ou BasePart), nil s'il n'est pas importé.
 function TrackModels.FindAsset(folder: string, name: string): Instance?
@@ -503,6 +518,11 @@ function TrackModels.CreateSlope(originCFrame: CFrame, shape: SlopeShape): Model
 		)
 		strip.Material = Enum.Material.Snow
 		strip.CastShadow = false
+		-- Tranche B : portion de piste couverte par la bande (rendu des états de neige, ApplySnow).
+		if total > 0 then
+			strip:SetAttribute(SNOW_FROM, lengths[segment.first] / total)
+			strip:SetAttribute(SNOW_TO, lengths[segment.last] / total)
+		end
 		for _, side in { -1, 1 } do
 			local berm = addDecor(
 				ribbon,
@@ -656,6 +676,41 @@ function TrackModels.CreateSlope(originCFrame: CFrame, shape: SlopeShape): Model
 
 	model.WorldPivot = CFrame.new(worldAt(originCFrame, shape.points[1], shape.pointHeights[1]))
 	return model
+end
+
+-- ===== Phase 3, tranche B : états de neige sur le ruban =====
+
+-- Couleur du ruban pour un état de neige (SnowRules.StateOf).
+function TrackModels.SnowColor(state: string): Color3
+	if state == "Groomed" then
+		return COLORS.Groomed
+	elseif state == "Marked" then
+		return COLORS.Marked
+	end
+	return COLORS.Tracked
+end
+
+-- Colore chaque bande du ruban de `model` selon la neige de ses tronçons (qualité de chaque tronçon de 20 m, du
+-- départ à l'arrivée). Une bande ne change que si son état change (attribut SnowState). Renvoie le nombre de bandes
+-- recolorées.
+function TrackModels.ApplySnow(model: Instance, snow: { number }): number
+	local ribbon = model:FindFirstChild("Ribbon")
+	if ribbon == nil or #snow == 0 then
+		return 0
+	end
+	local changed = 0
+	for _, strip in ribbon:GetChildren() do
+		local from, to = strip:GetAttribute(SNOW_FROM), strip:GetAttribute(SNOW_TO)
+		if strip:IsA("BasePart") and typeof(from) == "number" and typeof(to) == "number" then
+			local state = SnowRules.StateOf(SnowRules.MeanOver(snow, from, to))
+			if strip:GetAttribute(SNOW_STATE) ~= state then
+				strip:SetAttribute(SNOW_STATE, state)
+				strip.Color = TrackModels.SnowColor(state)
+				changed += 1
+			end
+		end
+	end
+	return changed
 end
 
 -- Nombre de BasePart d'un modèle (budget : tests et MET_Debug).
@@ -829,6 +884,16 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 			hangerDistance += HANGER_SPACING
 		end
 		hangerDistance -= span
+	end
+	-- Tranche B : emplacements de couleur des gares (BuildingModels.ApplyColors).
+	local slots: { [string]: number } =
+		{ BottomHouse = 1, TopHouse = 1, BottomRoof = 2, TopRoof = 2, BottomBase = 3, TopBase = 3 }
+	for _, child in model:GetChildren() do
+		local slot = slots[child.Name]
+		if slot and child:IsA("BasePart") then
+			child:SetAttribute(CustomizeRules.SlotAttribute, slot)
+			child:SetAttribute(CustomizeRules.BaseColorAttribute, child.Color)
+		end
 	end
 	model.WorldPivot = CFrame.new(worldAt(originCFrame, shape.bottom, shape.bottomHeight))
 	return model

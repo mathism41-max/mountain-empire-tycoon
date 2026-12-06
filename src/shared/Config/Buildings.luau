@@ -11,6 +11,9 @@
 -- (docs/reports/import-kit-phase3-2026-12-06.md) ; repli greybox si absent (Utilities/BuildingModels).
 -- Order : catalogue actuel du HUD (prototype, inchangé) ; KitOrder : décorations du kit et repère, à afficher par
 -- l'interface de la tranche B (le catalogue du HUD ne contient que 7 cases : voir rapport ui-ux).
+-- Phase 3, tranche B (GDD v1.3 §10.2) : ServiceOrder = garage de la dameuse ("Groomer", catégorie Service, 120 €
+-- dameuse comprise, Economy.Groomer.MaxPerValley par vallée, débloqué à Economy.Groomer.UnlockStars étoiles :
+-- champ `unlockStars`, refus "Locked" avant). Hangar ouvert sur l'avant et les côtés (aucun avatar coincé).
 
 local Economy = require(script.Parent.Economy)
 local EconomyTypes = require(script.Parent.Parent.Types.Economy)
@@ -32,11 +35,13 @@ export type BuildingSpec = {
 	requiresOpen: boolean, -- verrouillé tant que la station n'est pas ouverte (StationService)
 	objective: EconomyTypes.ObjectiveId?, -- objectif validé à la pose (GDD §5)
 	asset: string?, -- phase 3 : "<Dossier>/<Nom>" sous ReplicatedStorage.MET_Assets (repli greybox si absent)
+	unlockStars: number?, -- phase 3 (tranche B) : étoiles de réputation nécessaires à la pose (refus "Locked" avant)
 }
 
 export type BuildingsConfig = {
 	Order: { BuildingKind }, -- ordre du catalogue dans le HUD (prototype)
 	KitOrder: { BuildingKind }, -- phase 3 : décorations du kit et repère (catalogue de la tranche B)
+	ServiceOrder: { BuildingKind }, -- phase 3, tranche B : bâtiments de service ajoutés (garage de la dameuse)
 	Specs: { [string]: BuildingSpec },
 }
 
@@ -88,6 +93,7 @@ local Buildings: BuildingsConfig = deepFreeze({
 		"FlagPole",
 		"WelcomeArch",
 	},
+	ServiceOrder = { "Groomer" },
 	Specs = {
 		Rental = {
 			kind = "Rental",
@@ -177,6 +183,20 @@ local Buildings: BuildingsConfig = deepFreeze({
 			requiresOpen = true,
 			asset = "Landmarks/MET_Landmark_WelcomeArch_A",
 		},
+		-- Phase 3, tranche B : garage de la dameuse (hangar greybox : dalle, mur du fond, 4 poteaux, toit ; dameuse
+		-- garée dedans, BuildingModels). Emprise : dameuse greybox 13 x 24 studs + 3,5 studs de passage de chaque côté.
+		Groomer = {
+			kind = "Groomer",
+			displayName = "Garage de la dameuse",
+			category = "Service",
+			cost = Economy.Groomer.Cost,
+			debitReason = "Building",
+			footprint = Vector2.new(20, 28),
+			height = 12,
+			maxCount = Economy.Groomer.MaxPerValley,
+			requiresOpen = true,
+			unlockStars = Economy.Groomer.UnlockStars,
+		},
 	},
 } :: BuildingsConfig)
 
@@ -197,9 +217,16 @@ do
 		assert(spec.footprint.X > 0 and spec.footprint.Y > 0, `[Config.Buildings] Emprise invalide : {kind}`)
 	end
 	assert(
-		#Buildings.Order + #Buildings.KitOrder == #Station.BuildingKindList,
-		"[Config.Buildings] Order + KitOrder incomplets"
+		#Buildings.Order + #Buildings.KitOrder + #Buildings.ServiceOrder == #Station.BuildingKindList,
+		"[Config.Buildings] Order + KitOrder + ServiceOrder incomplets"
 	)
+	for _, spec in Buildings.Specs do
+		local stars = spec.unlockStars
+		assert(
+			stars == nil or (stars >= 0 and math.floor(stars) == stars),
+			`[Config.Buildings] unlockStars invalide : {spec.kind}`
+		)
+	end
 end
 
 return Buildings

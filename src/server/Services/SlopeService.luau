@@ -27,6 +27,11 @@
 --   nombre de descentes terminées (station fermée : aucune descente, aucune usure). Objectif SnowQuality
 --   (« Dame ta piste ») évalué quand la neige MONTE (damage en tranche B, SetSnowForDebug en Studio) et à la
 --   reconstruction. Aucune Remote : le client ne modifie jamais la neige.
+-- - Phase 3, tranche B (GDD v1.3 §10.2, critères §10.8 n° 3, 13, 15) : damage par GroomSections (appelé par
+--   GroomerService avec les tronçons que la dameuse a traversés, décidés par le serveur) : chaque indice passe par
+--   SnowRules.Groom (hors piste = refusé, rien changé) ; MarkDirty (tronçons damés gardés même si le joueur quitte
+--   à mi-chemin), objectif « Dame ta piste ». Rendu des états de neige sur le ruban (TrackModels.ApplySnow) à chaque
+--   changement de neige. GetDriveInfo : trajet de la dameuse (échantillons mesurés par le serveur).
 --
 -- API publique (serveur seulement) :
 --   SlopeService.SlopesChanged : Signal<(Player)>
@@ -37,6 +42,8 @@
 --   SlopeService.GetMainSlope(player): (number? id, number lengthMeters, { number } snow)  -- piste des visiteurs (copie)
 --   SlopeService.ApplyWear(player, id, descents): boolean  -- usure de la neige (VisitorService)
 --   SlopeService.SetSnowForDebug(player, quality): boolean  -- Studio : toute la neige de la piste à `quality`
+--   SlopeService.GetDriveInfo(player): DriveInfo?          -- tranche B : piste des visiteurs pour la dameuse
+--   SlopeService.GroomSections(player, id, indices): number -- tranche B : tronçons damés (refus hors piste)
 --   SlopeService.GetAnomalies(): { [string]: number } -- "rebuildRemoved", "rebuildQuarantine", "paidClamped", "modelMissing"
 -- Remotes : SlopePlace, SlopeRemove (Net : débit, Guard) -> ActionResult.
 -- Attributs : SnowQuality et Snow du modèle de piste, SnowQuality du Player (piste des visiteurs).
@@ -82,6 +89,16 @@ export type SlopeSummary = {
 	maxGradient: number?,
 	difficulty: string?,
 	hasModel: boolean,
+}
+
+-- Tranche B : piste suivie par la dameuse (copies ; hauteurs MONDE mesurées par le serveur).
+export type DriveInfo = {
+	id: number,
+	samples: { Vector2 }, -- du départ (haut) à l'arrivée (bas), repère local
+	heights: { number },
+	lengthMeters: number,
+	ribbonWidth: number, -- studs (largeur affichée du ruban)
+	sectionCount: number,
 }
 
 -- quarantine : raison de la quarantaine de reconstruction (E3-03), nil sinon.
@@ -169,6 +186,7 @@ local function publishSnow(player: Player, record: SlopeRecord?)
 		if model then
 			model:SetAttribute(SATTR.SnowQuality, math.round(SnowRules.Mean(record.snow) * 10) / 10)
 			model:SetAttribute(SATTR.Snow, snowText(record.snow))
+			TrackModels.ApplySnow(model, record.snow) -- tranche B : Damée / Marquée / Tracée sur le ruban
 		end
 	end
 	local main = mainRecord(player)
@@ -428,6 +446,65 @@ function SlopeService.SetSnowForDebug(player: Player, quality: unknown): boolean
 	PlayerDataService.MarkDirty(player)
 	checkSnowObjectives(player)
 	return true
+end
+
+-- Tranche B : piste des visiteurs telle que la dameuse la suit (mesure serveur). nil sans piste valide, pendant une
+-- quarantaine ou sans neige.
+function SlopeService.GetDriveInfo(player: Player): DriveInfo?
+	local state = built[player]
+	local record, length = mainRecord(player)
+	if state == nil or state.quarantine ~= nil or record == nil or record.snow == nil then
+		return nil
+	end
+	local metrics = state.metrics[record.id]
+	if metrics == nil or state.models[record.id] == nil then
+		return nil
+	end
+	return {
+		id = record.id,
+		samples = table.clone(metrics.samples),
+		heights = table.clone(metrics.heights),
+		lengthMeters = length,
+		ribbonWidth = math.max(record.width, World.SlopeMinWidth),
+		sectionCount = #record.snow,
+	}
+end
+
+-- Tranche B : damage des tronçons `indices` (1 = départ en haut) de SA piste `id`, décidés par GroomerService.
+-- Chaque indice passe par SnowRules.Groom : un indice hors piste (ou mal formé) est refusé sans effet (critère 15).
+-- Renvoie le nombre de tronçons damés. Synchrone ; MarkDirty si au moins un ; objectif « Dame ta piste ».
+function SlopeService.GroomSections(player: Player, id: unknown, indices: { unknown }): number
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or not Guard.Integer(id, 1, Limits.MaxId) or typeof(indices) ~= "table" then
+		return 0
+	end
+	local state = built[player]
+	if state == nil or state.quarantine ~= nil then
+		return 0
+	end
+	local record: SlopeRecord? = nil
+	for _, candidate in profile.Data.station.slopes do
+		if candidate.id == id then
+			record = candidate
+			break
+		end
+	end
+	local snow = if record then record.snow else nil
+	if record == nil or snow == nil or state.metrics[record.id] == nil then
+		return 0
+	end
+	local groomed = 0
+	for _, index in indices do
+		if SnowRules.Groom(snow, index) then
+			groomed += 1
+		end
+	end
+	if groomed > 0 then
+		publishSnow(player, record)
+		PlayerDataService.MarkDirty(player)
+		checkSnowObjectives(player)
+	end
+	return groomed
 end
 
 function SlopeService.GetAnomalies(): { [string]: number }

@@ -6,8 +6,9 @@
 -- Catalogue des bâtiments du prototype D3 (prix : Config/Economy). Location et café ont 2 niveaux ; les
 -- décorations (sapin, banc, lampadaire) sont des bâtiments de niveau 1, éventuellement offerts (palier de réputation).
 -- Phase 3 (GDD v1.3 §10.6, kit importé dans ReplicatedStorage.MET_Assets) : décorations du kit (vendues) et repère
--- offert (WelcomeArch : objectif « Station de carte postale », jamais vendu). Les noms sont SAUVEGARDÉS : ne jamais
--- renommer un genre existant.
+-- offert (WelcomeArch : objectif « Station de carte postale », jamais vendu). Phase 3, tranche B (GDD v1.3 §10.2) :
+-- "Groomer" = garage de la dameuse (bâtiment de service, 120 € dameuse comprise, 1 par vallée, débloqué à 2 étoiles).
+-- Les noms sont SAUVEGARDÉS : ne jamais renommer un genre existant.
 export type BuildingKind =
 	"Rental"
 	| "Cafe"
@@ -26,6 +27,7 @@ export type BuildingKind =
 	| "Woodpile"
 	| "FlagPole"
 	| "WelcomeArch"
+	| "Groomer"
 export type LiftKind = "TBar"
 export type ZoneKind = "Building" | "Slope" | "Lift"
 export type Difficulty = "Green" | "Blue" | "Red" | "Black"
@@ -35,10 +37,12 @@ export type Difficulty = "Green" | "Blue" | "Red" | "Black"
 --   paid   : CENTIMES réellement payés, améliorations comprises (base du remboursement à 100 %, GDD §5)
 --   gifted : objet offert (palier de réputation) -> remboursement 0 € quel que soit `paid`
 -- rot : entier 0..Limits.RotationSteps-1 (pas de 15°).
--- Phase 3, schéma v6 (champs OPTIONNELS : absents = valeurs d'origine ; utilisés à partir de la tranche B) :
+-- Phase 3, schéma v6 (champs OPTIONNELS : absents = valeurs d'origine ; utilisés depuis la tranche B) :
 --   colors  : 3 emplacements de couleur (principal, secondaire, accent), entiers 0..Limits.SchemaMaxColor ;
---             0 = couleur d'origine (palette alpine de 8 couleurs, GDD §10.4 : validée par la tranche B)
+--             0 = couleur d'origine ; en jeu 1..#Config/Customization.Palette (8 couleurs, GDD §10.4) : toute autre
+--             valeur est refusée par le serveur (BuildPaint) et affichée comme la couleur d'origine
 --   fineRot : degrés AJOUTÉS au cran (0..Limits.FineRotationMax) : orientation au degré = rot x 15 + fineRot
+--             (CustomizeRules.Degrees / Turn : emprises, règles et modèle tournés au degré près)
 export type BuildingRecord = {
 	id: number,
 	kind: BuildingKind,
@@ -90,6 +94,10 @@ export type StationData = {
 --   SpawnArea          : l'emprise touche la zone d'apparition (disque World.SpawnClearRadius autour du Spawn)
 --   OnAvatar           : l'emprise recouvre un avatar (le sien ou celui d'un visiteur, marge World.AvatarClearance)
 --   TooSteep           : le sol sous l'emprise (centre + 4 coins) varie de plus de World.MaxFootingDrop
+-- Phase 3, tranche B (dameuse, GDD v1.3 §10.2) :
+--   NoGroomer          : « Damer la piste » sans garage de dameuse posé (et reconstruit) dans SA station
+--   NoSlope            : « Damer la piste » sans piste valide (mesurée) dans SA station
+--   Busy               : dameuse déjà en route (un seul passage à la fois par joueur)
 export type ActionError =
 	"NotLoaded"
 	| "NotOwner"
@@ -108,6 +116,9 @@ export type ActionError =
 	| "SpawnArea"
 	| "OnAvatar"
 	| "TooSteep"
+	| "NoGroomer"
+	| "NoSlope"
+	| "Busy"
 
 -- Métriques calculées par le serveur (jamais sauvegardées, jamais acceptées du client) : Utilities/SlopeRules
 -- (SlopeMetrics) et Utilities/LiftRules (LiftMetrics), jalon 4.
@@ -153,6 +164,7 @@ local BUILDING_KINDS: { [string]: boolean } = table.freeze({
 	Woodpile = true,
 	FlagPole = true,
 	WelcomeArch = true,
+	Groomer = true,
 })
 local LIFT_KINDS: { [string]: boolean } = table.freeze({ TBar = true })
 
@@ -180,6 +192,7 @@ Station.BuildingKindList = table.freeze({
 	"Woodpile",
 	"FlagPole",
 	"WelcomeArch",
+	"Groomer",
 } :: { BuildingKind })
 
 function Station.Empty(): StationData

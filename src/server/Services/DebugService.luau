@@ -55,6 +55,19 @@
 --                                                    terme Neige), notes de service et globale
 --   D:Invoke("SetSnow", qualité, cible?)           -> toute la neige de la piste à qualité 0..100 (Studio ; teste le
 --                                                    terme Neige et l'objectif « Dame ta piste » avant la dameuse)
+-- Phase 3, tranche B (dameuse, construction plus fine) :
+--   D:Invoke("PlaceFine", kind, x, z, rot, fineRot, cible?) -> ConstructionService.Place au degré (fineRot 0..14)
+--   D:Invoke("Paint", id, c1, c2, c3, cible?)      -> couleurs (0..8) d'un bâtiment ou du téléski, par la VRAIE Remote
+--                                                    BuildPaint (Net.DebugDispatch : débit, validation, handler)
+--   D:Invoke("Groomer", cible?)                    -> passage en cours (phase, avancement, tronçons, accélérateur,
+--                                                    avatar ancré), dernier passage (raison, durée mesurée), neige
+--   D:Invoke("GroomerStart", cible?)               -> « Damer la piste » par la VRAIE Remote GroomerStart
+--   D:Invoke("GroomerHold", secondes, cible?)      -> accélérateur maintenu n s par la VRAIE Remote GroomerDrive
+--                                                    (une intention toutes les 0,2 s, puis relâché)
+--   D:Invoke("GroomerExit", cible?)                -> sortie par la VRAIE Remote GroomerExit
+--   Passage complet (critère 3) : SetSnow 0 ; GroomerStart ; GroomerHold 70 ; attendre ~65 s ; Groomer
+--   (lastRun.completedAfter ≈ 62,7 s pour 316 m ; Snow : tous les tronçons à 100). Garage : 2 étoiles
+--   (Reputation 80 si besoin), Place Groomer x z rot.
 -- Avant le premier test du propriétaire :
 --   D:Invoke("ResetProfile", cible?)              -> profil NEUF (180 € versés une fois, station vide, objectifs
 --                                                    vides, réputation 40, 0 étoile, 0 cadeau, visiteurs vidés),
@@ -83,11 +96,13 @@ local World = require(ReplicatedStorage.Shared.Config.World)
 local StationRules = require(ReplicatedStorage.Shared.Utilities.StationRules)
 local BeautyRules = require(ReplicatedStorage.Shared.Utilities.BeautyRules)
 local SnowRules = require(ReplicatedStorage.Shared.Utilities.SnowRules)
+local Network = require(ReplicatedStorage.Shared.Types.Network)
 
 local BeautyService = require(script.Parent.BeautyService)
 local CinematicService = require(script.Parent.CinematicService)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
+local GroomerService = require(script.Parent.GroomerService)
 local LiftService = require(script.Parent.LiftService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -173,6 +188,12 @@ COMMANDS.Help = function(): Reply
 			"Beauty [cible]",
 			"Snow [cible]",
 			"SetSnow <qualité 0..100> [cible]",
+			"PlaceFine <kind> <x> <z> <rot> <fineRot 0..14> [cible]",
+			"Paint <id> <c1> <c2> <c3> [cible]  (0 = couleur d'origine, 1..8 = palette)",
+			"Groomer [cible]",
+			"GroomerStart [cible]",
+			"GroomerHold <secondes> [cible]",
+			"GroomerExit [cible]",
 			"ResetProfile [cible]",
 		},
 	}
@@ -387,15 +408,21 @@ local function placeCommand(
 	x: unknown,
 	z: unknown,
 	rot: unknown,
-	target: unknown
+	target: unknown,
+	fineRot: unknown?
 ): Reply
 	local player = resolvePlayer(target)
 	if player == nil then
 		return noPlayer(target)
 	end
 	local before = balanceOf(player)
-	local placeFn = if legacy then ConstructionService.PlaceLegacyForDebug else ConstructionService.Place
-	local ok, refusal, record, cost = placeFn(player, kind, x, z, rot)
+	local function call()
+		if legacy then
+			return ConstructionService.PlaceLegacyForDebug(player, kind, x, z, rot)
+		end
+		return ConstructionService.Place(player, kind, x, z, rot, fineRot)
+	end
+	local ok, refusal, record, cost = call()
 	local after = balanceOf(player)
 	return {
 		ok = ok,
@@ -403,6 +430,8 @@ local function placeCommand(
 		id = if record then record.id else nil,
 		x = if record then record.x else nil,
 		z = if record then record.z else nil,
+		rot = if record then record.rot else nil,
+		fineRot = if record then record.fineRot else nil,
 		cost = cost,
 		costText = if cost then Format.Money(cost) else nil,
 		before = before,
@@ -418,6 +447,17 @@ end
 
 COMMANDS.PlaceLegacy = function(kind: unknown, x: unknown, z: unknown, rot: unknown, target: unknown): Reply
 	return placeCommand(true, kind, x, z, rot, target)
+end
+
+COMMANDS.PlaceFine = function(
+	kind: unknown,
+	x: unknown,
+	z: unknown,
+	rot: unknown,
+	fineRot: unknown,
+	target: unknown
+): Reply
+	return placeCommand(false, kind, x, z, rot, target, fineRot)
 end
 
 COMMANDS.Remove = function(id: unknown, target: unknown): Reply
@@ -954,6 +994,94 @@ COMMANDS.SetSnow = function(quality: unknown, target: unknown): Reply
 	reply.error = if done then nil else "qualité 0..100 attendue, piste valide, Studio"
 	reply.currentObjective = player:GetAttribute(ATTR.CurrentObjective)
 	return reply
+end
+
+-- ===== Phase 3, tranche B : couleurs et dameuse =====
+
+COMMANDS.Paint = function(id: unknown, c1: unknown, c2: unknown, c3: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local dispatched, why = Net.DebugDispatch(Network.Names.BuildPaint, player, id, c1, c2, c3)
+	local colors: { number }? = nil
+	for _, record in ConstructionService.GetBuildings(player) or {} do
+		if record.id == id then
+			colors = record.colors
+		end
+	end
+	if colors == nil then
+		for _, lift in LiftService.Describe(player) or {} do
+			if lift.id == id then
+				colors = lift.colors
+			end
+		end
+	end
+	local beauty = BeautyService.Recompute(player)
+	return {
+		ok = dispatched,
+		error = why,
+		note = "réponse ActionResult envoyée au client (refus éventuel : palette, genre, identifiant)",
+		colors = if colors then table.clone(colors) else nil,
+		beautyPlaces = if beauty then table.clone(beauty.places) else nil,
+	}
+end
+
+local function groomerReply(player: Player, dispatched: boolean?, why: string?): Reply
+	local reply: Reply = GroomerService.GetDebugState(player)
+	reply.ok = if dispatched == nil then true else dispatched
+	reply.error = why
+	reply.groomerState = player:GetAttribute(ATTR.GroomerState)
+	reply.groomerProgress = player:GetAttribute(ATTR.GroomerProgress)
+	local _, _, snow = SlopeService.GetMainSlope(player)
+	reply.snow = table.clone(snow)
+	reply.snowMean = SnowRules.Mean(snow)
+	reply.currentObjective = player:GetAttribute(ATTR.CurrentObjective)
+	return reply
+end
+
+COMMANDS.Groomer = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return groomerReply(player, nil, nil)
+end
+
+COMMANDS.GroomerStart = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local dispatched, why = Net.DebugDispatch(Network.Names.GroomerStart, player)
+	local reply = groomerReply(player, dispatched, why)
+	if dispatched and not reply.driving then
+		reply.ok = false
+		reply.error = "départ refusé (ActionResult GroomerStart : NoGroomer, NoSlope, Busy, Maintenance, Invalid…)"
+	end
+	return reply
+end
+
+COMMANDS.GroomerHold = function(seconds: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	if not GroomerService.IsDriving(player) then
+		return { ok = false, error = "aucun passage en cours (GroomerStart d'abord)" }
+	end
+	local started = GroomerService.DebugHold(player, seconds)
+	local reply = groomerReply(player, started, if started then nil else "secondes > 0 attendues (Studio)")
+	return reply
+end
+
+COMMANDS.GroomerExit = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local dispatched, why = Net.DebugDispatch(Network.Names.GroomerExit, player)
+	return groomerReply(player, dispatched, why)
 end
 
 COMMANDS.StoreName = function(): Reply

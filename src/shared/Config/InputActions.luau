@@ -26,8 +26,17 @@
 -- Phase 3 (cinématiques, D12) : contexte Cinematic (prioritaire, Sink), activé par CinematicController seulement pendant
 -- une cinématique : action SkipCinematic (passer d'une touche) sur Croix ou Rond, Espace, Entrée ou clic gauche ;
 -- tactile : bouton « Passer » de la cinématique (InputController.BindUIButton, repli CinematicController.Skip).
+-- Phase 3, tranche B (dameuse, GDD v1.3 §10.2) : contexte Groomer (prioritaire, Sink), activé par GroomerController
+-- seulement pendant un passage : GroomerThrottle (accélérateur maintenu : R2 ; Z / flèche haut au clavier, KeyCode W
+-- = position de Z en AZERTY), GroomerSteer (stick gauche ; Q / D, flèches gauche / droite : décalage latéral visuel),
+-- GroomerExit (Rond ; X ou Retour arrière). Tactile : boutons « Avancer » et « Quitter » de l'écran de conduite
+-- (ui-ux, InputController.BindUIButton ; repli GroomerController.SetThrottle / RequestExit).
+-- Départ « Damer la piste » (une pression) : action GroomerStart du contexte Explore (Carré ; E au clavier, même
+-- place en AZERTY), prise en compte par GroomerController seulement près de SON garage (sinon ignorée) ; en
+-- construction, le contexte Build (Sink) garde Carré (démolir) et E (pivoter). Tactile : bouton de l'ui-ux
+-- (repli GroomerController.RequestStart).
 
-export type ContextName = "Explore" | "Build" | "Cinematic" | "Debug"
+export type ContextName = "Explore" | "Build" | "Cinematic" | "Groomer" | "Debug"
 export type ActionName =
 	"ToggleBuild"
 	| "Confirm"
@@ -43,6 +52,10 @@ export type ActionName =
 	| "CameraPan"
 	| "CameraZoom"
 	| "SkipCinematic"
+	| "GroomerStart"
+	| "GroomerThrottle"
+	| "GroomerSteer"
+	| "GroomerExit"
 	| "DebugShowEconomy"
 -- Noms des valeurs de Enum.InputActionType.
 export type ActionType = "Bool" | "Direction1D" | "Direction2D" | "Direction3D" | "ViewportPosition"
@@ -115,6 +128,15 @@ local InputActions: InputActionsConfig = deepFreeze({
 					bindings = {
 						{ device = "Gamepad", key = "DPadDown" }, -- croix bas, exploration seulement (Options réservé)
 						{ device = "KeyboardMouse", key = "P" },
+					},
+				},
+				{
+					-- Phase 3, tranche B : « Damer la piste » près de son garage (GroomerController ; ailleurs, ignorée).
+					name = "GroomerStart",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonX" }, -- Carré
+						{ device = "KeyboardMouse", key = "E" },
 					},
 				},
 			},
@@ -239,6 +261,44 @@ local InputActions: InputActionsConfig = deepFreeze({
 						{ device = "KeyboardMouse", key = "Space" },
 						{ device = "KeyboardMouse", key = "Return" },
 						{ device = "KeyboardMouse", key = "MouseLeftButton" }, -- à vérifier en Studio
+					},
+				},
+			},
+		},
+		{
+			-- Phase 3, tranche B : pendant un passage de la dameuse seulement (GroomerController). Sink : l'accélérateur et
+			-- la sortie ne vont ni à la construction ni au personnage (assis et ancré dans la cabine par le serveur).
+			name = "Groomer",
+			priority = 2200,
+			sink = true,
+			enabledAtStart = false,
+			studioOnly = false,
+			actions = {
+				{
+					name = "GroomerThrottle",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonR2" },
+						{ device = "KeyboardMouse", key = "W" }, -- Z en AZERTY
+						{ device = "KeyboardMouse", key = "Up" },
+					},
+				},
+				{
+					name = "GroomerSteer",
+					type = "Direction2D",
+					bindings = {
+						{ device = "Gamepad", key = "Thumbstick1" },
+						{ device = "KeyboardMouse", left = "A", right = "D" }, -- Q / D en AZERTY
+						{ device = "KeyboardMouse", left = "Left", right = "Right" },
+					},
+				},
+				{
+					name = "GroomerExit",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonB" }, -- Rond
+						{ device = "KeyboardMouse", key = "X" },
+						{ device = "KeyboardMouse", key = "Backspace" },
 					},
 				},
 			},

@@ -7,10 +7,20 @@
 -- Phase 3 : un genre qui a un `asset` (Config/Buildings : décorations du kit, arche d'accueil) est une COPIE du
 -- modèle de l'Art importé à ReplicatedStorage.MET_Assets.<Dossier>.<Nom> (pivot au sol, au centre de l'emprise :
 -- docs/reports/import-kit-phase3-2026-12-06.md) ; s'il n'est pas importé, repli sur une boîte greybox.
+-- Phase 3, tranche B (GDD v1.3 §10.2, §10.4) :
+-- - Garage de la dameuse ("Groomer") : hangar OUVERT sur l'avant et les deux côtés (dalle, mur du fond, 4 poteaux,
+--   toit, bandeau), dameuse garée dedans (sous-Model "Groomer", collidable, 3,5 studs de passage de chaque côté) :
+--   un avatar ne peut pas y rester coincé. Dameuse en route : CreateGroomer(true) (sans collision : elle traverse
+--   les avatars et les figurants, rien n'est poussé ni bloqué). Modèles de l'Art attendus :
+--   MET_Assets.Vehicles.MET_Vehicle_Groomer_A et MET_Assets.Buildings.MET_Building_GroomerGarage_A (repli greybox).
+-- - Couleurs : chaque pièce recolorable porte l'attribut CustomizeRules.SlotAttribute (1 principal, 2 secondaire,
+--   3 accent) et sa couleur d'origine (BaseColorAttribute) ; un modèle de l'Art peut aussi nommer ses pièces
+--   *_Primary / *_Secondary / *_Accent. ApplyColors applique les 3 indices de palette (0 = couleur d'origine).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Buildings = require(script.Parent.Parent.Config.Buildings)
+local CustomizeRules = require(script.Parent.CustomizeRules)
 local World = require(script.Parent.Parent.Config.World)
 
 local COLORS = table.freeze({
@@ -23,6 +33,10 @@ local COLORS = table.freeze({
 	Red = Color3.fromHex("C8282E"),
 	Metal = Color3.fromHex("3A3A3A"),
 	Door = Color3.fromHex("3B2716"),
+	Cream = Color3.fromHex("EDE3CF"),
+	Glass = Color3.fromHex("2A3440"),
+	Track = Color3.fromHex("26282C"),
+	Blade = Color3.fromHex("9A9EA4"),
 })
 
 type PartOptions = {
@@ -58,6 +72,14 @@ local function addPart(
 		part.Shape = options.shape
 	end
 	part.Parent = model
+	return part
+end
+
+-- Tranche B : pièce recolorable (emplacement 1..3) ; mémorise sa couleur d'origine.
+local function slot<T>(part: T, index: number): T
+	local instance = part :: any
+	instance:SetAttribute(CustomizeRules.SlotAttribute, index)
+	instance:SetAttribute(CustomizeRules.BaseColorAttribute, instance.Color)
 	return part
 end
 
@@ -106,17 +128,20 @@ local function buildRental(model: Model, footprint: Vector2)
 		COLORS.Stone,
 		{ material = Enum.Material.Slate }
 	)
-	addPart(
-		model,
-		"Walls",
-		Vector3.new(w - 1, 6.5, d - 1),
-		CFrame.new(0, 4.75, 0),
-		COLORS.WoodDark,
-		{ material = Enum.Material.WoodPlanks }
+	slot(
+		addPart(
+			model,
+			"Walls",
+			Vector3.new(w - 1, 6.5, d - 1),
+			CFrame.new(0, 4.75, 0),
+			COLORS.WoodDark,
+			{ material = Enum.Material.WoodPlanks }
+		),
+		1
 	)
 	addGableRoof(model, w, d, 8, 28)
 	local front = -d / 2 + 0.3
-	addPart(model, "Door", Vector3.new(3.5, 5, 0.4), CFrame.new(-w / 4, 4, front - 0.3), COLORS.Door)
+	slot(addPart(model, "Door", Vector3.new(3.5, 5, 0.4), CFrame.new(-w / 4, 4, front - 0.3), COLORS.Door), 2)
 	addPart(
 		model,
 		"Window",
@@ -125,7 +150,7 @@ local function buildRental(model: Model, footprint: Vector2)
 		COLORS.WarmLight,
 		{ material = Enum.Material.Neon }
 	)
-	addPart(model, "Sign", Vector3.new(w * 0.55, 1.6, 0.4), CFrame.new(0, 7.4, front - 0.5), COLORS.Red)
+	slot(addPart(model, "Sign", Vector3.new(w * 0.55, 1.6, 0.4), CFrame.new(0, 7.4, front - 0.5), COLORS.Red), 3)
 	-- Skis exposés devant la façade.
 	for index, color in { COLORS.Red, Color3.fromHex("2F6FD6"), COLORS.Snow } do
 		addPart(
@@ -149,17 +174,20 @@ local function buildCafe(model: Model, footprint: Vector2)
 		COLORS.Stone,
 		{ material = Enum.Material.Slate }
 	)
-	addPart(
-		model,
-		"Walls",
-		Vector3.new(w - 1, 6.5, d - 1),
-		CFrame.new(0, 4.75, 0),
-		COLORS.WoodLight,
-		{ material = Enum.Material.WoodPlanks }
+	slot(
+		addPart(
+			model,
+			"Walls",
+			Vector3.new(w - 1, 6.5, d - 1),
+			CFrame.new(0, 4.75, 0),
+			COLORS.WoodLight,
+			{ material = Enum.Material.WoodPlanks }
+		),
+		1
 	)
 	addGableRoof(model, w, d, 8, 25)
 	local front = -d / 2 + 0.3
-	addPart(model, "Door", Vector3.new(3.5, 5, 0.4), CFrame.new(0, 4, front - 0.3), COLORS.Door)
+	slot(addPart(model, "Door", Vector3.new(3.5, 5, 0.4), CFrame.new(0, 4, front - 0.3), COLORS.Door), 2)
 	for index, x in { -w / 3, w / 3 } do
 		addPart(
 			model,
@@ -178,7 +206,7 @@ local function buildCafe(model: Model, footprint: Vector2)
 		COLORS.Stone,
 		{ material = Enum.Material.Slate }
 	)
-	addPart(model, "Sign", Vector3.new(w * 0.4, 1.6, 0.4), CFrame.new(0, 7.4, front - 0.5), COLORS.WarmLight)
+	slot(addPart(model, "Sign", Vector3.new(w * 0.4, 1.6, 0.4), CFrame.new(0, 7.4, front - 0.5), COLORS.WarmLight), 3)
 end
 
 local function buildTree(model: Model)
@@ -206,30 +234,36 @@ end
 
 local function buildBench(model: Model, footprint: Vector2)
 	local w = footprint.X
-	addPart(
-		model,
-		"Seat",
-		Vector3.new(w, 0.4, 1.6),
-		CFrame.new(0, 1.5, -0.3),
-		COLORS.WoodLight,
-		{ material = Enum.Material.WoodPlanks }
+	slot(
+		addPart(
+			model,
+			"Seat",
+			Vector3.new(w, 0.4, 1.6),
+			CFrame.new(0, 1.5, -0.3),
+			COLORS.WoodLight,
+			{ material = Enum.Material.WoodPlanks }
+		),
+		1
 	)
-	addPart(
-		model,
-		"Back",
-		Vector3.new(w, 1.4, 0.3),
-		CFrame.new(0, 2.5, 0.75),
-		COLORS.WoodLight,
-		{ material = Enum.Material.WoodPlanks }
+	slot(
+		addPart(
+			model,
+			"Back",
+			Vector3.new(w, 1.4, 0.3),
+			CFrame.new(0, 2.5, 0.75),
+			COLORS.WoodLight,
+			{ material = Enum.Material.WoodPlanks }
+		),
+		2
 	)
 	for index, x in { -w / 2 + 0.6, w / 2 - 0.6 } do
-		addPart(model, `Leg{index}`, Vector3.new(0.4, 1.3, 1.6), CFrame.new(x, 0.65, -0.3), COLORS.Metal)
+		slot(addPart(model, `Leg{index}`, Vector3.new(0.4, 1.3, 1.6), CFrame.new(x, 0.65, -0.3), COLORS.Metal), 3)
 	end
 end
 
 local function buildLamp(model: Model)
-	addPart(model, "Foot", Vector3.new(1.2, 0.4, 1.2), CFrame.new(0, 0.2, 0), COLORS.Metal)
-	addPart(model, "Pole", Vector3.new(0.5, 11, 0.5), CFrame.new(0, 5.9, 0), COLORS.Metal)
+	slot(addPart(model, "Foot", Vector3.new(1.2, 0.4, 1.2), CFrame.new(0, 0.2, 0), COLORS.Metal), 2)
+	slot(addPart(model, "Pole", Vector3.new(0.5, 11, 0.5), CFrame.new(0, 5.9, 0), COLORS.Metal), 1)
 	local head = addPart(
 		model,
 		"Head",
@@ -244,6 +278,105 @@ local function buildLamp(model: Model)
 	light.Brightness = 1.2
 	light.Shadows = false
 	light.Parent = head
+end
+
+-- ===== Phase 3, tranche B : dameuse et garage =====
+
+-- Dameuse greybox (échelle du kit) posée dans `model`, repère `at` (pivot au sol, avant vers -Z). Longueur 24 studs
+-- (lame à -11, fraise à +12,5), largeur 13. `ghost` : aucune collision ni rayon (dameuse en route).
+-- Attachment "DriverSeat" dans la cabine : place du conducteur (GroomerService).
+local function buildGroomer(model: Model, at: CFrame, ghost: boolean)
+	local parts: { Part } = {}
+	local function add(name: string, size: Vector3, offset: CFrame, color: Color3, extra: PartOptions?): Part
+		local merged: PartOptions = { collide = if ghost then false else true }
+		if extra then
+			merged.material = extra.material
+			merged.shape = extra.shape
+			if extra.collide ~= nil and not ghost then
+				merged.collide = extra.collide
+			end
+		end
+		local part = addPart(model, name, size, at * offset, color, merged)
+		table.insert(parts, part)
+		return part
+	end
+	for index, x in { -5, 5 } do
+		add(`Track{index}`, Vector3.new(3, 3, 18), CFrame.new(x, 1.5, 0), COLORS.Track)
+	end
+	slot(add("Body", Vector3.new(9, 3, 14), CFrame.new(0, 4.5, 2), COLORS.Red), 1)
+	local cabin = slot(add("Cabin", Vector3.new(8, 5, 7), CFrame.new(0, 8.5, -3), COLORS.Cream), 2)
+	add(
+		"WindowFront",
+		Vector3.new(7, 3, 0.2),
+		CFrame.new(0, 9, -6.55),
+		COLORS.Glass,
+		{ material = Enum.Material.Glass }
+	)
+	for index, x in { -4.05, 4.05 } do
+		add(`WindowSide{index}`, Vector3.new(0.2, 3, 5), CFrame.new(x, 9, -3), COLORS.Glass, {
+			material = Enum.Material.Glass,
+		})
+	end
+	add("Beacon", Vector3.new(4, 0.6, 1), CFrame.new(0, 11.3, -3), COLORS.WarmLight, {
+		material = Enum.Material.Neon,
+		collide = false,
+	})
+	slot(
+		add("Blade", Vector3.new(13, 3, 1), CFrame.new(0, 2.2, -10.5), COLORS.Blade, {
+			material = Enum.Material.Metal,
+		}),
+		3
+	)
+	for index, x in { -3, 3 } do
+		add(`BladeArm{index}`, Vector3.new(0.6, 0.6, 2.5), CFrame.new(x, 2.6, -9.2), COLORS.Track)
+	end
+	add("Tiller", Vector3.new(11, 2, 3), CFrame.new(0, 1.6, 11), COLORS.Track)
+	for _, part in parts do
+		part.CanTouch = false
+		if ghost then
+			part.CanQuery = false
+		end
+	end
+	local seat = Instance.new("Attachment")
+	seat.Name = "DriverSeat"
+	seat.Position = Vector3.new(0, -1, 0.5)
+	seat.Parent = cabin
+end
+
+-- Garage de la dameuse : hangar ouvert sur l'avant (-Z) et les côtés, dameuse garée dedans (sous-Model "Groomer").
+local function buildGarage(model: Model, footprint: Vector2)
+	local w, d = footprint.X, footprint.Y
+	addPart(model, "Slab", Vector3.new(w, 0.6, d), CFrame.new(0, 0.3, 0), COLORS.Stone, {
+		material = Enum.Material.Slate,
+	})
+	slot(
+		addPart(model, "BackWall", Vector3.new(w, 10, 1), CFrame.new(0, 5.6, d / 2 - 0.5), COLORS.WoodDark, {
+			material = Enum.Material.WoodPlanks,
+		}),
+		1
+	)
+	for index, corner in { Vector2.new(-1, -1), Vector2.new(1, -1), Vector2.new(-1, 1), Vector2.new(1, 1) } do
+		slot(
+			addPart(
+				model,
+				`Pillar{index}`,
+				Vector3.new(1.2, 10, 1.2),
+				CFrame.new(corner.X * (w / 2 - 0.6), 5.6, corner.Y * (d / 2 - 0.6)),
+				COLORS.WoodLight,
+				{ material = Enum.Material.WoodPlanks }
+			),
+			2
+		)
+	end
+	addPart(model, "Roof", Vector3.new(w + 2, 1, d + 2), CFrame.new(0, 11.1, 0), COLORS.Snow, {
+		material = Enum.Material.Snow,
+	})
+	slot(addPart(model, "Fascia", Vector3.new(w, 1.2, 0.6), CFrame.new(0, 10, -d / 2 + 0.3), COLORS.Red), 3)
+	local groomer = Instance.new("Model")
+	groomer.Name = "Groomer"
+	buildGroomer(groomer, CFrame.new(0, 0.6, -0.5), false)
+	groomer.WorldPivot = CFrame.new(0, 0.6, -0.5)
+	groomer.Parent = model
 end
 
 local ASSETS_FOLDER = "MET_Assets"
@@ -324,6 +457,8 @@ function BuildingModels.Create(kind: string): Model?
 		buildBench(model, spec.footprint)
 	elseif kind == "Lamp" then
 		buildLamp(model)
+	elseif kind == "Groomer" then
+		buildGarage(model, spec.footprint)
 	end
 	model.WorldPivot = CFrame.new()
 	return model
@@ -398,6 +533,57 @@ function BuildingModels.AddLevelBadge(model: Model, level: number, at: Vector3?)
 		label.Text = `NIV. {level}`
 		label.Parent = surface
 	end
+end
+
+-- Phase 3, tranche B : dameuse seule (pivot au sol, avant vers -Z). `ghost` = true pour la dameuse en route (ni
+-- collision ni rayon : elle traverse avatars et figurants). Modèle de l'Art MET_Assets.Vehicles.MET_Vehicle_Groomer_A
+-- s'il est importé (il doit contenir une Attachment "DriverSeat"), sinon greybox.
+BuildingModels.GroomerAsset = "Vehicles/MET_Vehicle_Groomer_A"
+
+function BuildingModels.CreateGroomer(ghost: boolean): Model
+	local model = Instance.new("Model")
+	model.Name = "Groomer"
+	local asset = BuildingModels.FindAsset(BuildingModels.GroomerAsset)
+	if asset and asset:FindFirstChild("DriverSeat", true) then
+		buildFromAsset(model, asset)
+		if ghost then
+			for _, descendant in model:GetDescendants() do
+				if descendant:IsA("BasePart") then
+					descendant.CanCollide = false
+					descendant.CanQuery = false
+				end
+			end
+		end
+	else
+		buildGroomer(model, CFrame.new(), ghost)
+	end
+	model.WorldPivot = CFrame.new()
+	return model
+end
+
+-- Phase 3, tranche B : applique les 3 couleurs (indices de palette, 0 = couleur d'origine) aux pièces recolorables
+-- de `model` (attribut CustomizeRules.SlotAttribute ou suffixe de nom _Primary / _Secondary / _Accent). La couleur
+-- d'origine est mémorisée sur la pièce au premier passage. Renvoie le nombre de pièces recolorables trouvées.
+function BuildingModels.ApplyColors(model: Instance, colors: { number }?): number
+	local count = 0
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			local slotValue = descendant:GetAttribute(CustomizeRules.SlotAttribute)
+			local slotIndex = if typeof(slotValue) == "number"
+				then slotValue
+				else CustomizeRules.SlotOfName(descendant.Name)
+			if slotIndex then
+				local base = descendant:GetAttribute(CustomizeRules.BaseColorAttribute)
+				if typeof(base) ~= "Color3" then
+					base = descendant.Color
+					descendant:SetAttribute(CustomizeRules.BaseColorAttribute, base)
+				end
+				descendant.Color = CustomizeRules.DisplayColor(colors, slotIndex, base :: Color3)
+				count += 1
+			end
+		end
+	end
+	return count
 end
 
 -- Transforme un modèle en aperçu fantôme LOCAL (client) : semi-transparent, sans collision ni requête ni lumière.

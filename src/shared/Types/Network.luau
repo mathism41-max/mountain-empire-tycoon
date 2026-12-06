@@ -34,6 +34,10 @@ export type RemoteName =
 	| "VisitorState"
 	| "SettingsSave"
 	| "CinematicSeen"
+	| "BuildPaint"
+	| "GroomerStart"
+	| "GroomerDrive"
+	| "GroomerExit"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -60,6 +64,10 @@ local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSec
 -- Phase 3 : CinematicSeen (ToServer). Indicateur « déjà vu » d'une cinématique (D12) : identifiant de
 -- Config/Cinematics.SeenIds seulement (CinematicRules.IsSeenId), enregistré une fois par CinematicService ; aucun effet
 -- sur la simulation, l'économie ni la construction. Lecture : attribut Player "CinematicsSeen", pas de réponse.
+-- Phase 3, tranche B (GDD v1.3 §10.2, §10.4) : BuildPlace accepte un 5e argument optionnel `fineRot` (degrés ajoutés
+-- au cran, entier 0..Limits.FineRotationMax) ; BuildPaint, GroomerStart, GroomerDrive, GroomerExit (ToServer). Toutes
+-- portent des INTENTIONS : couleurs = indices de la palette (gratuit, refus hors palette) ; conduite = « j'appuie /
+-- je lâche » + décalage latéral visuel. Vitesse, position, tronçons damés, beauté : décidés par le serveur seulement.
 local REMOTES: Catalog = {
 	-- Serveur -> client : résultat d'une intention (au plus un par intention). Charge : ClientContract.ActionResult.
 	-- Un FireServer client sur cette Remote est ignoré et compté (Net, rejet "direction").
@@ -68,8 +76,9 @@ local REMOTES: Catalog = {
 		direction = "ToClient",
 		description = "Serveur -> client : résultat d'une intention (ClientContract.ActionResult)",
 	},
-	-- Client -> serveur : (kind: BuildingKind, x: number, z: number, rot: entier 0..23).
-	-- x, z : repère LOCAL de la vallée du joueur, finis, |v| <= Limits.CoordinateLimit. Réponse : ActionResult.
+	-- Client -> serveur : (kind: BuildingKind, x: number, z: number, rot: entier 0..23, fineRot: entier 0..14 ?).
+	-- x, z : repère LOCAL de la vallée du joueur, finis, |v| <= Limits.CoordinateLimit. fineRot (phase 3, tranche B,
+	-- optionnel, absent = 0) : degrés ajoutés au cran (orientation au degré). Réponse : ActionResult.
 	BuildPlace = {
 		kind = "RemoteEvent",
 		direction = "ToServer",
@@ -147,6 +156,40 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.1 }),
 		description = "Client -> serveur : cinématique vue (indicateur « déjà vu », sans effet de jeu)",
 	},
+	-- Client -> serveur : (id: entier 1..Limits.MaxId, c1, c2, c3: entiers 0..#Config/Customization.Palette) d'un
+	-- objet recolorable de SA station (bâtiment ou téléski). Gratuit ; hors palette = rejet silencieux (Net,
+	-- "invalid"). Réponse : ActionResult (kind, colors).
+	BuildPaint = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 6, refillPerSecond = 2 }),
+		description = "Client -> serveur : changer les 3 couleurs d'un de ses objets (indices de palette)",
+	},
+	-- Client -> serveur : () « Damer la piste » (une pression, depuis le garage ou le panneau de la station). Le
+	-- serveur vérifie garage, piste valide, personnage ; réponse : ActionResult. Rare : seau de 2, recharge 0,5 / s.
+	GroomerStart = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : monter dans sa dameuse et damer sa piste",
+	},
+	-- Client -> serveur : (throttle: boolean, lateral: nombre -1..1). Envoyé au changement et toutes les 0,2 s tant que
+	-- l'accélérateur est maintenu (GroomerRules.ResendSeconds) ; une intention tient l'accélérateur au plus 0,5 s.
+	-- Vitesse et progression décidées par le serveur (horloge serveur, 6 m/s au plus). Pas de réponse.
+	GroomerDrive = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 12, refillPerSecond = 8 }),
+		description = "Client -> serveur : accélérateur de la dameuse (appuyé / relâché) et décalage latéral visuel",
+	},
+	-- Client -> serveur : () quitter la dameuse (Rond) : retour au garage, les tronçons damés restent. Réponse :
+	-- ActionResult (progress, completed).
+	GroomerExit = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 1 }),
+		description = "Client -> serveur : quitter la dameuse",
+	},
 }
 
 local NAMES = table.freeze({
@@ -161,6 +204,10 @@ local NAMES = table.freeze({
 	VisitorState = "VisitorState" :: RemoteName,
 	SettingsSave = "SettingsSave" :: RemoteName,
 	CinematicSeen = "CinematicSeen" :: RemoteName,
+	BuildPaint = "BuildPaint" :: RemoteName,
+	GroomerStart = "GroomerStart" :: RemoteName,
+	GroomerDrive = "GroomerDrive" :: RemoteName,
+	GroomerExit = "GroomerExit" :: RemoteName,
 })
 
 for name in NAMES do
