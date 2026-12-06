@@ -52,7 +52,6 @@ local GAMEPAD_LABELS: { [string]: string } = {
 	ButtonB = "Rond",
 	ButtonX = "Carré",
 	ButtonY = "Triangle",
-	ButtonStart = "Options",
 	ButtonL1 = "L1",
 	ButtonR1 = "R1",
 	ButtonL2 = "L2",

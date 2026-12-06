@@ -12,8 +12,9 @@
 --
 -- Ouvert : BuildController.SetMenuOpen(true) (construction, caméra et personnage figés) ; fermé : false. L'état
 -- est relu aussi après chaque Toggle (au cas où un signal manquerait).
--- Manette : quand l'écran est ouvert, OpenSettings (Options) venant de la manette est IGNORÉ : l'écran se ferme
--- avec Rond ou son bouton Fermer. Clavier (P) et engrenage restent des bascules.
+-- Manette (croix bas) : OpenSettings venant de la manette est IGNORÉ en construction (la croix bas y est
+-- ToggleAdvanced) et quand l'écran est ouvert (la croix y sert à naviguer ; fermeture par Rond ou Fermer, gérés
+-- par l'écran). Clavier (P) et engrenage restent des bascules partout.
 -- Ordre : SettingsScreen.Init(SettingsController) APRÈS le Start de SettingsController (Lifecycle lance les Start
 -- dans l'ordre alphabétique, MenuController avant SettingsController) : loadScreen attend une image d'abord.
 -- Signaux de l'écran suivis : Opened, Closed (gel / dégel) et UiScaleChanged (échelle du HUD).
@@ -173,8 +174,9 @@ function MenuController.Start()
 	local action = InputController.GetAction("OpenSettings")
 	if action then
 		action.Pressed:Connect(function()
-			-- Manette, écran ouvert : fermeture par Rond ou le bouton Fermer (gérés par l'écran).
-			if open and InputController.GetDevice() == "Gamepad" then
+			-- Manette : jamais en construction (croix bas = ToggleAdvanced), ni écran ouvert (navigation ; fermeture
+			-- par Rond ou le bouton Fermer, gérés par l'écran).
+			if InputController.GetDevice() == "Gamepad" and (open or BuildController.GetStatus().mode == "Build") then
 				return
 			end
 			MenuController.Toggle()

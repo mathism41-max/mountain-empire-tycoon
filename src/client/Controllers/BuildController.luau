@@ -891,6 +891,14 @@ local function humanoid(): Humanoid?
 	return found
 end
 
+-- Une sélection d'interface restée active (GuiService.SelectedObject, laissée par un menu) capte Entrée / Croix
+-- avant le jeu : le premier appui serait perdu. Le HUD n'a aucun élément sélectionnable : on l'efface.
+local function clearStaleSelection()
+	if GuiService.SelectedObject ~= nil then
+		GuiService.SelectedObject = nil
+	end
+end
+
 local function freezeCharacter(freeze: boolean)
 	local h = humanoid()
 	if freeze then
@@ -1614,6 +1622,7 @@ local function enterBuild()
 		return
 	end
 	mode = "Build"
+	clearStaleSelection()
 	refreshPlacedCache()
 	-- Guide : station pas encore ouverte -> l'entrée utile est déjà choisie (Piste, sinon Téléski).
 	if player:GetAttribute(ATTR.StationOpen) ~= true then
@@ -1819,7 +1828,10 @@ local function toggleAdvanced()
 end
 
 local function confirm()
-	if mode ~= "Build" or pointerOverInterface() then
+	-- Seul un CLIC sur un panneau du HUD est ignoré : la touche Entrée ne vise rien avec la souris (constat du
+	-- 2026-12-06 : un Entrée perdu quand le curseur restait sur un panneau après un menu).
+	local byKey = UserInputService:IsKeyDown(Enum.KeyCode.Return)
+	if mode ~= "Build" or (not byKey and pointerOverInterface()) then
 		return
 	end
 	if os.clock() < pendingUntil then
@@ -2114,6 +2126,7 @@ function BuildController.SetMenuOpen(open: boolean)
 		if not (mode == "Build" and usingBuildCamera) then
 			freezeCharacter(false)
 		end
+		clearStaleSelection()
 		local saved = menuCamera
 		menuCamera = nil
 		if saved and camera and not usingBuildCamera then

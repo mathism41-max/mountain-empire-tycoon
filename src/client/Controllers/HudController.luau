@@ -18,7 +18,7 @@
 --   ligne « il te manque 21,60 € · ~1 min » sous l'objectif (GuideRules.ObjectivePrice / MinutesToAfford),
 --   « Vise le sol » seulement quand la pose en cours a besoin d'un point visé, touche tactile citée = texte du bouton.
 -- - Phase 2 (écran Paramètres) : bouton engrenage en haut à droite (tactile et clavier-souris ; la manette passe
---   par Options), lié à l'action OpenSettings (repli : MenuController.Toggle) ; échelle d'interface
+--   par la croix bas en exploration), lié à l'action OpenSettings (repli : MenuController.Toggle) ; échelle d'interface
 --   (UIScale) = MenuController.GetUiScale() ; textes de la carte d'objectif lus dans Strings.Objective (repli
 --   local si la clé manque) ; aide d'exploration « B : construire · P : paramètres ».
 
@@ -436,7 +436,7 @@ local function buildTouchButtons(root: Frame)
 end
 
 -- Bouton engrenage (écran Paramètres) en haut à droite : icône dessinée en Frames (aucune image importée, aucun
--- glyphe de police). Visible sur tactile et clavier-souris une fois le profil chargé (manette : Options, les
+-- glyphe de police). Visible sur tactile et clavier-souris une fois le profil chargé (manette : croix bas, les
 -- boutons du HUD ne sont pas sélectionnables). Lié à OpenSettings ; repli : MenuController.Toggle.
 local function buildSettingsButton(root: Frame)
 	local button = make("TextButton", {
