@@ -124,8 +124,8 @@ COMMANDS.TutorialAdvance = function(target: unknown, step: unknown): Reply
 	local after = if profileAfter then profileAfter.Data.tutorial.step else nil
 	return {
 		ok = admitted and after == sent,
-		admitted = admitted, -- false : rejet par Net (débit ou validation)
-		rejection = reason, -- "rate" | "invalid" | "noHandler" | nil
+		admitted = admitted, -- false : rejet par Net (débit, validation) ou erreur du handler
+		rejection = reason, -- "rate" | "invalid" | "error" | "noHandler" | nil
 		stepSent = sent,
 		stepBefore = before,
 		stepAfter = after,

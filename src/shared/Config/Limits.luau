@@ -16,6 +16,7 @@ export type LimitsConfig = {
 	SchemaMaxBuildings: number,
 	SchemaMaxSlopes: number,
 	SchemaMaxLifts: number,
+	SchemaMaxTutorialStep: number, -- borne de l'étape du tutoriel au chargement (assainissement, J1-01)
 	-- Bornes techniques de validation.
 	CoordinateLimit: number, -- |x|, |z| en studs, repère local de la vallée
 	RotationSteps: number, -- rot entier 0..RotationSteps-1 (pas de 15°)
@@ -36,6 +37,7 @@ local Limits: LimitsConfig = table.freeze({
 	SchemaMaxBuildings = 60,
 	SchemaMaxSlopes = 8,
 	SchemaMaxLifts = 4,
+	SchemaMaxTutorialStep = 255,
 
 	CoordinateLimit = 4096,
 	RotationSteps = 24,

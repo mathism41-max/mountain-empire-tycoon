@@ -25,7 +25,9 @@ export type PlayerData = {
 	euros: number, -- entier, 0..Limits.MaxEuros
 	station: Station.StationData,
 	stats: Stats,
-	tutorial: { step: number }, -- 0 = tutoriel non commencé ; 1..Limits.MaxTutorialStep
+	-- 0 = tutoriel non commencé ; 1..Limits.MaxTutorialStep ; au-delà (jusqu'à SchemaMaxTutorialStep, après une
+	-- baisse du nombre d'étapes) = tutoriel terminé.
+	tutorial: { step: number },
 	createdAt: number, -- os.time() serveur
 	lastSavedAt: number, -- os.time() de la dernière sauvegarde réussie
 	lastLogoutAt: number, -- os.time() de la dernière déconnexion propre, 0 si jamais
@@ -63,6 +65,11 @@ export type EurosReason = "Starting" | "Income" | "Offline" | "Spend" | "Refund"
 
 export type MigrationError = "InvalidRecord" | "UnknownVersion" | "NewerVersion" | "MigrationFailed"
 
+-- Champ corrigé à l'assainissement du chargement (J1-01) : l'appelant le journalise comme anomalie "sanitized".
+-- `original` : valeur lue (quelconque) ; `corrected` : valeur retenue. Un champ ABSENT complété par sa valeur
+-- par défaut n'est pas une correction (cas normal après une migration qui ajoute un champ).
+export type Correction = { field: string, original: unknown, corrected: unknown }
+
 -- Une migration transforme une table de version v en table de version v + 1 (pure, testée).
 export type Migration = ({ [string]: any }) -> { [string]: any }
 
@@ -82,15 +89,35 @@ local function isInteger(value: unknown): boolean
 		and math.floor(value) == value
 end
 
--- Entier dans [min, max], sinon valeur de repli.
-local function sanitizeInteger(value: unknown, min: number, max: number, fallback: number): number
-	if isInteger(value) and (value :: number) >= min and (value :: number) <= max then
-		return value :: number
-	end
-	return fallback
+local INT_MAX = 2 ^ 53
+
+-- Nombre fini (ni NaN ni ±infini).
+local function isFinite(value: unknown): boolean
+	return typeof(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
 end
 
-local INT_MAX = 2 ^ 53
+-- J1-01 : un nombre fini est BORNÉ (partie entière puis clamp dans [min, max]) au lieu d'être remis à zéro ;
+-- seule une valeur qui n'est pas un nombre fini prend la valeur de repli. Toute valeur présente et modifiée
+-- est ajoutée à `corrections`.
+local function sanitizeInteger(
+	value: unknown,
+	min: number,
+	max: number,
+	fallback: number,
+	field: string,
+	corrections: { Correction }
+): number
+	local result: number
+	if isFinite(value) then
+		result = math.clamp(math.floor(value :: number), min, max)
+	else
+		result = fallback
+	end
+	if value ~= nil and value ~= result then
+		table.insert(corrections, { field = field, original = value, corrected = result })
+	end
+	return result
+end
 
 function PlayerData.Default(now: number): PlayerData
 	return {
@@ -136,61 +163,102 @@ function PlayerData.RunMigrations(
 	return data, nil
 end
 
+-- Sous-table attendue : une valeur présente mais qui n'est pas une table est une correction (remplacée par {}).
+local function subTable(value: unknown, field: string, corrections: { Correction }): { [any]: any }
+	if typeof(value) == "table" then
+		return value :: any
+	end
+	if value ~= nil then
+		table.insert(corrections, { field = field, original = value, corrected = "{}" })
+	end
+	return {}
+end
+
 -- Complète et assainit une table au schéma courant (forme codée) et décode la station.
--- Renvoie aussi le nombre d'objets de station écartés (à journaliser par l'appelant).
-local function reconcile(raw: { [string]: any }, now: number): (PlayerData, number)
-	local rawStats = if typeof(raw.stats) == "table" then raw.stats else {}
-	local rawTutorial = if typeof(raw.tutorial) == "table" then raw.tutorial else {}
+-- Renvoie aussi le nombre d'objets de station écartés et la liste des champs corrigés (à journaliser par
+-- l'appelant).
+local function reconcile(raw: { [string]: any }, now: number): (PlayerData, number, { Correction })
+	local corrections: { Correction } = {}
+	local rawStats = subTable(raw.stats, "stats", corrections)
+	local rawTutorial = subTable(raw.tutorial, "tutorial", corrections)
+	local rawPurchases = subTable(raw.processedPurchases, "processedPurchases", corrections)
 	local purchases: { [string]: number } = {}
-	if typeof(raw.processedPurchases) == "table" then
-		for key, value in raw.processedPurchases do
-			if typeof(key) == "string" and isInteger(value) then
-				purchases[key] = value
-			end
+	local droppedPurchases = 0
+	for key, value in rawPurchases do
+		if typeof(key) == "string" and isInteger(value) then
+			purchases[key] = value
+		else
+			droppedPurchases += 1
 		end
 	end
+	if droppedPurchases > 0 then
+		table.insert(corrections, {
+			field = "processedPurchases",
+			original = `{droppedPurchases} entrée(s) invalide(s)`,
+			corrected = "écartées",
+		})
+	end
 	local station, dropped = StationCodec.Decode(raw.station)
-	local createdAt = sanitizeInteger(raw.createdAt, 0, INT_MAX, now)
-	return {
+	local createdAt = sanitizeInteger(raw.createdAt, 0, INT_MAX, now, "createdAt", corrections)
+	local data: PlayerData = {
 		schemaVersion = CURRENT_SCHEMA_VERSION,
-		euros = sanitizeInteger(raw.euros, 0, Limits.MaxEuros, 0),
+		euros = sanitizeInteger(raw.euros, 0, Limits.MaxEuros, 0, "euros", corrections),
 		station = station,
 		stats = {
-			totalEarned = sanitizeInteger(rawStats.totalEarned, 0, INT_MAX, 0),
-			totalSpent = sanitizeInteger(rawStats.totalSpent, 0, INT_MAX, 0),
-			playTimeSeconds = sanitizeInteger(rawStats.playTimeSeconds, 0, INT_MAX, 0),
-			sessionCount = sanitizeInteger(rawStats.sessionCount, 0, INT_MAX, 0),
-			visitorsServed = sanitizeInteger(rawStats.visitorsServed, 0, INT_MAX, 0),
+			totalEarned = sanitizeInteger(rawStats.totalEarned, 0, INT_MAX, 0, "stats.totalEarned", corrections),
+			totalSpent = sanitizeInteger(rawStats.totalSpent, 0, INT_MAX, 0, "stats.totalSpent", corrections),
+			playTimeSeconds = sanitizeInteger(
+				rawStats.playTimeSeconds,
+				0,
+				INT_MAX,
+				0,
+				"stats.playTimeSeconds",
+				corrections
+			),
+			sessionCount = sanitizeInteger(rawStats.sessionCount, 0, INT_MAX, 0, "stats.sessionCount", corrections),
+			visitorsServed = sanitizeInteger(
+				rawStats.visitorsServed,
+				0,
+				INT_MAX,
+				0,
+				"stats.visitorsServed",
+				corrections
+			),
 		},
-		tutorial = { step = sanitizeInteger(rawTutorial.step, 0, Limits.MaxTutorialStep, 0) },
+		-- Borne de FORMAT (SchemaMaxTutorialStep), plus large que la borne de jeu : baisser MaxTutorialStep ne
+		-- réécrit pas la progression ; une étape au-delà de MaxTutorialStep = tutoriel terminé.
+		tutorial = {
+			step = sanitizeInteger(rawTutorial.step, 0, Limits.SchemaMaxTutorialStep, 0, "tutorial.step", corrections),
+		},
 		createdAt = createdAt,
 		-- Sans lastSavedAt fiable : createdAt (au pire, pas de gain hors ligne indu).
-		lastSavedAt = sanitizeInteger(raw.lastSavedAt, 0, INT_MAX, createdAt),
-		lastLogoutAt = sanitizeInteger(raw.lastLogoutAt, 0, INT_MAX, 0),
+		lastSavedAt = sanitizeInteger(raw.lastSavedAt, 0, INT_MAX, createdAt, "lastSavedAt", corrections),
+		lastLogoutAt = sanitizeInteger(raw.lastLogoutAt, 0, INT_MAX, 0, "lastLogoutAt", corrections),
 		processedPurchases = purchases,
-	},
-		dropped
+	}
+	return data, dropped, corrections
 end
 
 -- Convertit la donnée brute lue dans le DataStore (EncodedPlayerData d'une version quelconque) en PlayerData
 -- au schéma courant.
---   raw == nil (nouveau joueur)  -> (Default(now), nil, 0)
---   illisible / version inconnue / plus récente / migration en échec -> (nil, raison, 0) :
+--   raw == nil (nouveau joueur)  -> (Default(now), nil, 0, {})
+--   illisible / version inconnue / plus récente / migration en échec -> (nil, raison, 0, {}) :
 --   l'appelant NE DOIT PAS écrire (Kick, aucune écriture).
 --   Troisième valeur : nombre d'objets de station écartés à l'assainissement.
-function PlayerData.Migrate(raw: unknown, now: number): (PlayerData?, MigrationError?, number)
+--   Quatrième valeur : champs corrigés à l'assainissement (J1-01), à journaliser comme anomalies.
+function PlayerData.Migrate(raw: unknown, now: number): (PlayerData?, MigrationError?, number, { Correction })
 	if raw == nil then
-		return PlayerData.Default(now), nil, 0
+		return PlayerData.Default(now), nil, 0, {}
 	end
 	if typeof(raw) ~= "table" then
-		return nil, "InvalidRecord", 0
+		return nil, "InvalidRecord", 0, {}
 	end
 	local migrated, migrationError = PlayerData.RunMigrations(raw :: any, MIGRATIONS, CURRENT_SCHEMA_VERSION)
 	if migrated == nil then
-		return nil, migrationError, 0
+		return nil, migrationError, 0, {}
 	end
-	local data, dropped = reconcile(migrated, now)
-	return data, nil, dropped
+	local data, dropped, corrections = reconcile(migrated, now)
+	return data, nil, dropped, corrections
 end
 
 -- Copie profonde (tables sans cycles ; Vector2 et autres valeurs immuables partagées) : instantané pour l'écriture.

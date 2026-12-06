@@ -141,11 +141,11 @@ return function(test: TestKit.TestFn)
 		}, NOW)
 		Nil(err)
 		assert(data, "profil attendu")
-		Equal(data.euros, 0, "solde négatif -> 0")
-		Equal(data.stats.totalEarned, 0, "non entier -> 0")
+		Equal(data.euros, 0, "solde négatif borné à 0")
+		Equal(data.stats.totalEarned, 1, "non entier -> partie entière")
 		Equal(data.stats.sessionCount, 4)
 		Equal(data.stats.visitorsServed, 0, "champ manquant -> 0")
-		Equal(data.tutorial.step, 0, "étape hors bornes -> 0")
+		Equal(data.tutorial.step, Limits.MaxTutorialStep + 1, "au-delà de la borne de jeu : gardé (borne de format)")
 		Equal(#data.station.buildings, 1)
 		Equal(dropped, 1, "bâtiment hors catalogue écarté et compté")
 		Equal(data.processedPurchases.ok, 5)
@@ -153,10 +153,67 @@ return function(test: TestKit.TestFn)
 		Equal(data.lastSavedAt, NOW - 10, "lastSavedAt manquant -> createdAt")
 	end)
 
-	test("solde au-delà de MaxEuros -> 0 (garde-fou)", function()
+	test("solde au-delà de MaxEuros -> borné à MaxEuros (garde-fou)", function()
 		local data = PlayerData.Migrate({ schemaVersion = 1, euros = Limits.MaxEuros + 1 }, NOW)
 		assert(data, "profil attendu")
-		Equal(data.euros, 0)
+		Equal(data.euros, Limits.MaxEuros)
+	end)
+
+	-- J1-01 : bornage au lieu de remise à zéro, et chaque champ corrigé est renvoyé (journalisé par le service).
+	test("J1-01 : valeurs hors bornes bornées, corrections listées", function()
+		local data, err, _, corrections = PlayerData.Migrate({
+			schemaVersion = 1,
+			euros = 12.5,
+			stats = { totalEarned = 100, sessionCount = -3, playTimeSeconds = 0 / 0 },
+			tutorial = { step = 1000 },
+			createdAt = NOW - 10,
+			lastSavedAt = "abc",
+		}, NOW)
+		Nil(err)
+		assert(data, "profil attendu")
+		Equal(data.euros, 12, "12,5 -> 12")
+		Equal(data.tutorial.step, Limits.SchemaMaxTutorialStep, "étape bornée à la borne de format")
+		Equal(data.stats.totalEarned, 100, "valeur valide inchangée")
+		Equal(data.stats.sessionCount, 0, "négatif borné à 0")
+		Equal(data.stats.playTimeSeconds, 0, "NaN -> repli 0")
+		Equal(data.lastSavedAt, NOW - 10, "chaîne -> repli createdAt")
+		local byField: { [string]: PlayerData.Correction } = {}
+		for _, correction in corrections do
+			byField[correction.field] = correction
+		end
+		Equal(#corrections, 5, "euros, tutorial.step, stats.sessionCount, stats.playTimeSeconds, lastSavedAt")
+		Equal(byField["euros"].original, 12.5)
+		Equal(byField["euros"].corrected, 12)
+		Equal(byField["tutorial.step"].original, 1000)
+		Equal(byField["tutorial.step"].corrected, Limits.SchemaMaxTutorialStep)
+		Equal(byField["stats.sessionCount"].corrected, 0)
+		Equal(byField["lastSavedAt"].original, "abc")
+		Equal(byField["lastSavedAt"].corrected, NOW - 10)
+		Nil(byField["stats.totalEarned"], "valeur valide : pas de correction")
+		Nil(byField["stats.visitorsServed"], "champ absent : complété sans correction")
+	end)
+
+	test("J1-01 : étape > MaxTutorialStep gardée, chaîne -> 0, sous-table invalide signalée", function()
+		local kept, _, _, keptCorrections = PlayerData.Migrate({ schemaVersion = 1, tutorial = { step = 40 } }, NOW)
+		assert(kept, "profil attendu")
+		Equal(kept.tutorial.step, 40, "baisse future de MaxTutorialStep sans perte")
+		Equal(#keptCorrections, 0)
+		local fixed, _, _, fixedCorrections =
+			PlayerData.Migrate({ schemaVersion = 1, tutorial = { step = "abc" }, stats = "corrompu" }, NOW)
+		assert(fixed, "profil attendu")
+		Equal(fixed.tutorial.step, 0, "chaîne -> repli 0")
+		Equal(fixed.stats.sessionCount, 0)
+		Equal(#fixedCorrections, 2, "tutorial.step et stats")
+	end)
+
+	test("J1-01 : profil sain (aller-retour Encode) -> aucune correction", function()
+		local original = PlayerData.Default(NOW - 100)
+		original.euros = 4321
+		original.tutorial.step = 3
+		local _, _, _, corrections = PlayerData.Migrate(PlayerData.Encode(original), NOW)
+		Equal(#corrections, 0)
+		local _, _, _, newPlayer = PlayerData.Migrate(nil, NOW)
+		Equal(#newPlayer, 0)
 	end)
 
 	test("règle TutorialAdvance : exactement étape actuelle + 1", function()

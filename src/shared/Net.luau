@@ -121,6 +121,19 @@ function Net.CreateRemotes()
 		remote.Name = name
 		remote.Parent = newFolder
 		remotes[name] = remote
+		-- J1-05 : un événement ToClient n'a pas de handler serveur. Sans écouteur, les FireServer d'un client
+		-- s'accumuleraient en file (avertissements Roblox). Puits : appel ignoré et compté ("direction"), sans
+		-- journal par appel (reject ne journalise que le premier rejet de chaque clé).
+		if spec.direction == "ToClient" then
+			local function sink(player: Player)
+				reject(name, player, "direction")
+			end
+			if spec.kind == "UnreliableRemoteEvent" then
+				(remote :: UnreliableRemoteEvent).OnServerEvent:Connect(sink)
+			else
+				(remote :: RemoteEvent).OnServerEvent:Connect(sink)
+			end
+		end
 	end
 	newFolder.Parent = ReplicatedStorage
 	folder = newFolder
@@ -132,16 +145,42 @@ function Net.CreateRemotes()
 	end)
 end
 
+-- J1-08 : erreur d'un handler (OnServerEvent / OnServerInvoke). Comptée comme rejet "error" ; trace complète
+-- à CHAQUE erreur en Studio (rien n'est masqué pendant le développement), à la première erreur de chaque
+-- Remote seulement hors Studio (pas d'inondation de la sortie). Le client ne reçoit aucun détail.
+local IS_STUDIO = RunService:IsStudio()
+local handlerErrorWarned: { [string]: boolean } = {}
+
+local function onHandlerError(name: string, player: Player, trace: unknown)
+	reject(name, player, "error")
+	if IS_STUDIO or not handlerErrorWarned[name] then
+		handlerErrorWarned[name] = true
+		local suffix = if IS_STUDIO then "" else " (erreurs suivantes de cette Remote : comptées seulement)"
+		warn(`[Net] Erreur handler {name} (joueur {player.UserId}){suffix} : {trace}`)
+	end
+end
+
+-- Gestionnaire d'erreur de xpcall : message + pile d'appels (ne yield pas).
+local function withTraceback(err: unknown): string
+	return debug.traceback(tostring(err), 2)
+end
+
 function Net.OnServerEvent(name: string, validate: Validator, handler: (Player, ...unknown) -> ()): RBXScriptConnection
 	local spec = getSpec(name)
 	assertDirection(spec, name, "ToServer")
 	local remote = getRemote(name)
+	-- Renvoie (admis et exécuté sans erreur, raison : "rate" | "invalid" | "error").
 	local function onEvent(player: Player, ...: unknown): (boolean, string?)
 		local admitted, reason = admit(name, player, validate, ...)
-		if admitted then
-			handler(player, ...)
+		if not admitted then
+			return false, reason
 		end
-		return admitted, reason
+		local ok, trace = xpcall(handler, withTraceback, player, ...)
+		if not ok then
+			onHandlerError(name, player, trace)
+			return false, "error"
+		end
+		return true, nil
 	end
 	if dispatchers[name] ~= nil then
 		warn(`[Net] Second handler serveur pour {name} : DebugDispatch n'appellera que le dernier`)
@@ -154,8 +193,8 @@ function Net.OnServerEvent(name: string, validate: Validator, handler: (Player, 
 	return (remote :: RemoteEvent).OnServerEvent:Connect(onEvent)
 end
 
--- Le handler renvoie la réponse. Une erreur du handler est journalisée et le client reçoit nil
--- (aucun détail interne ne fuit). Un appel rejeté renvoie aussi nil.
+-- Le handler renvoie la réponse. Une erreur du handler est comptée et journalisée (onHandlerError) et le client
+-- reçoit nil (aucun détail interne ne fuit). Un appel rejeté renvoie aussi nil.
 function Net.OnServerInvoke(name: string, validate: Validator, handler: (Player, ...unknown) -> unknown)
 	local spec = getSpec(name)
 	assert(spec.kind == "RemoteFunction", `[Net] {name} n'est pas une RemoteFunction`)
@@ -164,9 +203,9 @@ function Net.OnServerInvoke(name: string, validate: Validator, handler: (Player,
 		if not admit(name, player, validate, ...) then
 			return nil
 		end
-		local ok, result = pcall(handler, player, ...)
+		local ok, result = xpcall(handler, withTraceback, player, ...)
 		if not ok then
-			warn(`[Net] Erreur handler {name} : {result}`)
+			onHandlerError(name, player, result)
 			return nil
 		end
 		return result
@@ -195,7 +234,8 @@ function Net.FireAllClients(name: string, ...: unknown)
 	end
 end
 
--- Copie des compteurs de rejet "<remote>:<raison>" (rate | invalid) pour diagnostic / anti-abus.
+-- Copie des compteurs de rejet "<remote>:<raison>" pour diagnostic / anti-abus. Raisons : "rate" (débit),
+-- "invalid" (arguments), "error" (erreur du handler, J1-08), "direction" (FireServer sur une Remote ToClient, J1-05).
 function Net.GetRejections(): { [string]: number }
 	return table.clone(rejections)
 end
@@ -203,7 +243,7 @@ end
 -- STUDIO SEULEMENT (outil de playtest, DebugService) : rejoue un appel client sur la chaîne serveur réelle
 -- (même seau de débit, même validation, même handler), comme si `player` avait appelé FireServer.
 -- Différence connue : les arguments ne passent pas par la sérialisation réseau de Roblox.
--- Renvoie (admis, raison : "rate" | "invalid" | "noHandler").
+-- Renvoie (admis et exécuté sans erreur, raison : "rate" | "invalid" | "error" | "noHandler").
 function Net.DebugDispatch(name: string, player: Player, ...: unknown): (boolean, string?)
 	assert(IS_SERVER and RunService:IsStudio(), "[Net] DebugDispatch est réservé au serveur dans Studio")
 	getSpec(name)
