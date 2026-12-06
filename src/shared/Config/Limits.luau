@@ -4,6 +4,19 @@
 -- Game & Economy). Les plafonds de jeu (nombre de bâtiments, de pistes, de téléskis) sont provisoires :
 -- À CONFIRMER PAR GAME & ECONOMY.
 
+-- Plafonds de jeu de l'alpha (spec phase 4 §4, validés par DEC-029). Le nombre de visiteurs simulés de l'alpha est dans
+-- Config/EconomyAlpha.Visitors.MaxSimulated (clé de la spec), pas ici.
+export type AlphaLimits = {
+	MaxSlopes: number, -- 3 pistes (2e : objectif Welcome100Skiers ; 3e : télésiège ouvert)
+	MaxLifts: number, -- 2 remontées (téléski + télésiège)
+	MaxChairlifts: number, -- 1 télésiège par vallée
+	MaxHotels: number, -- 1 hôtel par vallée
+	MaxChaletItems: number, -- 30 objets intérieurs dans la cabane
+	MaxStoredDecor: number, -- 20 décorations rangées dans le coffre de la cabane (format : SchemaMaxStoredDecor)
+	MaxStaffGrade: number, -- 3 niveaux d'employé
+	MaxCollabLog: number, -- 50 dernières actions du collaborateur (mémoire, non sauvegardé)
+}
+
 export type LimitsConfig = {
 	-- Plafonds de jeu vérifiés à chaque action (à confirmer par Game & Economy).
 	MaxBuildings: number,
@@ -32,6 +45,28 @@ export type LimitsConfig = {
 	SchemaMaxMissions: number, -- missions de l'histoire sauvegardées (réussies, trouvailles), au plus
 	SchemaMaxSouvenirs: number, -- souvenirs d'Émile donnés, au plus
 	SchemaMaxPity: number, -- compteur anti-malchance sauvegardé 0..SchemaMaxPity
+	-- Schéma v8 (alpha, Types/Alpha, Utilities/AlphaSave) : plafonds du FORMAT, plus larges que ceux du jeu.
+	SchemaMaxStaffGrade: number, -- grade d'un employé sauvegardé 1..SchemaMaxStaffGrade (jeu : Alpha.MaxStaffGrade)
+	SchemaMaxChaletItems: number, -- objets intérieurs de la cabane (jeu : Alpha.MaxChaletItems)
+	SchemaMaxStoredDecor: number, -- décorations rangées dans le coffre de la cabane
+	SchemaMaxCosmetics: number, -- objets de collection possédés (alpha : 24)
+	SchemaMaxApplied: number, -- variantes appliquées à des objets de la station (au plus un par bâtiment)
+	SchemaMaxDiscoveries: number, -- découvertes trouvées (alpha : 12)
+	SchemaMaxChests: number, -- coffres gagnés non ouverts
+	SchemaMaxShards: number, -- éclats
+	SchemaMaxFlakes: number, -- note du Guide des Neiges 0..SchemaMaxFlakes
+	SchemaMaxGuideSeconds: number, -- secondes ouvertes avant visite / de multiplicateur restantes, au plus
+	SchemaMaxBoostPct: number, -- multiplicateur du Guide sauvegardé, points de pourcentage 0..SchemaMaxBoostPct
+	SchemaMaxLikesGiven: number, -- « j'aime » donnés mémorisés (1 par station et par jour)
+	SchemaMaxLikes: number, -- « j'aime » reçus, au plus
+	SchemaMaxReturnStack: number, -- récompenses de retour non montrées, au plus
+	CatalogIdMaxLength: number, -- longueur d'un identifiant de catalogue sauvegardé (collection, découverte, mobilier)
+	ChaletCoordinateLimit: number, -- |x|, |y|, |z| en studs, repère LOCAL de la cabane
+	MaxOfflineRefCents: number, -- revenu de référence hors ligne, centimes PAR MINUTE, au plus
+	-- Plafonds de JEU de l'alpha (docs/design/PHASE4_ALPHA_SPEC.md §4, DEC-029). Lus seulement par le code de l'alpha
+	-- (lots 2 à 7) : les plafonds du prototype ci-dessus (MaxSlopes = 1, MaxLifts = 1) restent ceux du jeu en cours
+	-- tant que le lot 2 n'a pas branché le domaine agrandi.
+	Alpha: AlphaLimits,
 	-- Bornes techniques de validation.
 	CoordinateLimit: number, -- |x|, |z| en studs, repère local de la vallée (gabarit à 2,5 : |z| <= 1 100)
 	RotationSteps: number, -- rot entier 0..RotationSteps-1 (pas de 15°)
@@ -72,6 +107,34 @@ local Limits: LimitsConfig = table.freeze({
 	SchemaMaxMissions = 64, -- 10 chapitres x ~6 missions (D13)
 	SchemaMaxSouvenirs = 256,
 	SchemaMaxPity = 16,
+	-- Schéma v8 (alpha) :
+	SchemaMaxStaffGrade = 8,
+	SchemaMaxChaletItems = 40,
+	SchemaMaxStoredDecor = 40,
+	SchemaMaxCosmetics = 64,
+	SchemaMaxApplied = 60, -- = SchemaMaxBuildings
+	SchemaMaxDiscoveries = 32,
+	SchemaMaxChests = 99,
+	SchemaMaxShards = 1_000_000,
+	SchemaMaxFlakes = 5,
+	SchemaMaxGuideSeconds = 4 * 3600,
+	SchemaMaxBoostPct = 100,
+	SchemaMaxLikesGiven = 32,
+	SchemaMaxLikes = 1_000_000_000,
+	SchemaMaxReturnStack = 3,
+	CatalogIdMaxLength = 16, -- budget de taille v8 (< 16 Ko au pire cas de l'alpha, test SaveV8.spec)
+	ChaletCoordinateLimit = 128,
+	MaxOfflineRefCents = 200_000, -- 2 000 €/min (≈ 5 x le revenu simulé à 3 h, 390 €/min)
+	Alpha = table.freeze({
+		MaxSlopes = 3,
+		MaxLifts = 2,
+		MaxChairlifts = 1,
+		MaxHotels = 1,
+		MaxChaletItems = 30,
+		MaxStoredDecor = 20,
+		MaxStaffGrade = 3,
+		MaxCollabLog = 50,
+	}),
 
 	CoordinateLimit = 4096,
 	RotationSteps = 24,

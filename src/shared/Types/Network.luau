@@ -41,6 +41,28 @@ export type RemoteName =
 	| "HeritageRepair"
 	| "HeritageClear"
 	| "StoryEvent"
+	| "StaffHire"
+	| "StaffFire"
+	| "StaffTrain"
+	| "DomainPurchase"
+	| "ChaletBuy"
+	| "ChaletPlace"
+	| "ChaletRemove"
+	| "SpawnChoose"
+	| "DecorStore"
+	| "DecorRestore"
+	| "CosmeticApply"
+	| "ChestOpen"
+	| "ShardCraft"
+	| "SoloPlay"
+	| "PublicJoin"
+	| "VisitTeleport"
+	| "StationLike"
+	| "CollabGrant"
+	| "CollabRespond"
+	| "CollabRevoke"
+	| "Notice"
+	| "PulseState"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -224,6 +246,165 @@ local REMOTES: Catalog = {
 		direction = "ToClient",
 		description = "Serveur -> client : mission ouverte ou réussie, trouvaille d'Émile (Types/Story.StoryEvent)",
 	},
+	-- ===== Alpha (phase 4, lot 1 : DEC-035) =====
+	-- Intentions seulement (R3) ; schéma des arguments : Utilities/AlphaRequests (validateurs Guard, nombre exact
+	-- d'arguments). Tant que le lot d'une fonctionnalité n'est pas branché, Services/AlphaGateService répond
+	-- ActionResult { ok = false, error = "Unavailable" } sans rien modifier. AUCUNE Remote pour les primes, les gains hors
+	-- ligne, la récompense de retour, les découvertes ni les notes du Guide (décisions serveur seulement).
+	-- Client -> serveur : (role: "SnowGroomer" | "Waiter" | "Cashier") embaucher (lot 4). Gratuit ; salaire prélevé par le serveur.
+	StaffHire = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : embaucher un employé (rôle)",
+	},
+	-- Client -> serveur : (role) renvoyer, gratuit, formation gardée (lot 4).
+	StaffFire = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : renvoyer un employé (rôle)",
+	},
+	-- Client -> serveur : (role) former au grade suivant, prix Config/EconomyAlpha.Staff.TrainCost (lot 4).
+	StaffTrain = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : former un employé (rôle)",
+	},
+	-- Client -> serveur : (item: "NightLights") achat unique pour le domaine, prix serveur (lot 3).
+	DomainPurchase = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : acheter l'éclairage nocturne des pistes",
+	},
+	-- Client -> serveur : () acheter la cabane (2 400 €, 1 étoile, une seule fois) (lot 6).
+	ChaletBuy = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 0.2 }),
+		description = "Client -> serveur : acheter sa cabane dans les arbres",
+	},
+	-- Client -> serveur : (item: id du catalogue de mobilier, x, y, z: locaux à la cabane, |v| <= Limits.ChaletCoordinateLimit, rot: 0..23) (lot 6). Propriétaire seulement.
+	ChaletPlace = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 4, refillPerSecond = 1 }),
+		description = "Client -> serveur : poser un objet dans sa cabane",
+	},
+	-- Client -> serveur : (id: entier 1..MaxId) d'un objet intérieur de SA cabane (lot 6).
+	ChaletRemove = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 4, refillPerSecond = 1 }),
+		description = "Client -> serveur : retirer un objet de sa cabane",
+	},
+	-- Client -> serveur : (choice: "Base" | "Chalet") point d'apparition (lot 6).
+	SpawnChoose = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.2 }),
+		description = "Client -> serveur : choisir son point d'apparition",
+	},
+	-- Client -> serveur : (id: entier) d'une décoration de SA station rangée dans le coffre de la cabane, prix payé conservé (lot 6).
+	DecorStore = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 1 }),
+		description = "Client -> serveur : ranger une décoration dans le coffre de la cabane",
+	},
+	-- Client -> serveur : (slot: 1..SchemaMaxStoredDecor, x, z: locaux, rot: 0..23, fineRot: 0..14 ?) repose gratuite (lot 6).
+	DecorRestore = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 1 }),
+		description = "Client -> serveur : reposer une décoration rangée",
+	},
+	-- Client -> serveur : (objectId: entier, variant: id possédé ou "") apparence d'un objet de SA station, sans effet de jeu (lot 6).
+	CosmeticApply = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 4, refillPerSecond = 1 }),
+		description = "Client -> serveur : appliquer une variante de collection à un objet",
+	},
+	-- Client -> serveur : () ouvrir un coffre en stock ; tirage serveur AVANT l'animation, résultat par Notice (lot 6).
+	ChestOpen = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : ouvrir un coffre gagné en jouant",
+	},
+	-- Client -> serveur : (itemId: id du catalogue) atelier : objet manquant contre des éclats (lot 6). Aucun achat.
+	ShardCraft = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : obtenir un objet manquant contre des éclats",
+	},
+	-- Client -> serveur : () « Jouer seul » : sauvegarde, libération du verrou, téléportation vers un serveur réservé (lot 7).
+	SoloPlay = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 1 / 60 }),
+		description = "Client -> serveur : partir jouer seul sur un serveur privé",
+	},
+	-- Client -> serveur : () retour vers un serveur public (lot 7).
+	PublicJoin = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 1 / 60 }),
+		description = "Client -> serveur : rejoindre un serveur public",
+	},
+	-- Client -> serveur : (valleyIndex: 1..World.ValleyCount) entrée d'une vallée du serveur (lot 7).
+	VisitTeleport = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 1 / 30 }),
+		description = "Client -> serveur : aller visiter une station du serveur",
+	},
+	-- Client -> serveur : (valleyIndex) « j'aime » d'une station, 1 par station et par jour, sans argent (lot 7).
+	StationLike = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.1 }),
+		description = "Client -> serveur : aimer une station",
+	},
+	-- Client -> serveur : (userId) proposer la collaboration à un joueur présent (lot 7, D8).
+	CollabGrant = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 0.1 }),
+		description = "Client -> serveur : proposer à un joueur de collaborer",
+	},
+	-- Client -> serveur : (ownerUserId, accept: boolean) répondre à une proposition (lot 7).
+	CollabRespond = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.2 }),
+		description = "Client -> serveur : accepter ou refuser une collaboration",
+	},
+	-- Client -> serveur : () mettre fin à la collaboration en cours (propriétaire ou collaborateur) (lot 7).
+	CollabRevoke = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.2 }),
+		description = "Client -> serveur : mettre fin à la collaboration",
+	},
+	-- Serveur -> client : carte ou bannière de l'alpha (Types/Alpha.Notice : gains hors ligne, récompense de retour,
+	-- coffre ouvert, découverte, visite du Guide, employé en pause, collaboration). Affichage seulement.
+	Notice = {
+		kind = "RemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> client : carte de l'alpha (Types/Alpha.Notice), affichage seulement",
+	},
+	-- Serveur -> client : résumé Mountain Pulse (lot 5), toutes les 5 s, <= 200 octets, seulement au joueur présent dans
+	-- sa vallée. Non fiable (cosmétique : le résumé suivant remplace un résumé perdu).
+	PulseState = {
+		kind = "UnreliableRemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> client : résumé Mountain Pulse (lot 5), affichage seulement",
+	},
 }
 
 local NAMES = table.freeze({
@@ -245,6 +426,28 @@ local NAMES = table.freeze({
 	HeritageRepair = "HeritageRepair" :: RemoteName,
 	HeritageClear = "HeritageClear" :: RemoteName,
 	StoryEvent = "StoryEvent" :: RemoteName,
+	StaffHire = "StaffHire" :: RemoteName,
+	StaffFire = "StaffFire" :: RemoteName,
+	StaffTrain = "StaffTrain" :: RemoteName,
+	DomainPurchase = "DomainPurchase" :: RemoteName,
+	ChaletBuy = "ChaletBuy" :: RemoteName,
+	ChaletPlace = "ChaletPlace" :: RemoteName,
+	ChaletRemove = "ChaletRemove" :: RemoteName,
+	SpawnChoose = "SpawnChoose" :: RemoteName,
+	DecorStore = "DecorStore" :: RemoteName,
+	DecorRestore = "DecorRestore" :: RemoteName,
+	CosmeticApply = "CosmeticApply" :: RemoteName,
+	ChestOpen = "ChestOpen" :: RemoteName,
+	ShardCraft = "ShardCraft" :: RemoteName,
+	SoloPlay = "SoloPlay" :: RemoteName,
+	PublicJoin = "PublicJoin" :: RemoteName,
+	VisitTeleport = "VisitTeleport" :: RemoteName,
+	StationLike = "StationLike" :: RemoteName,
+	CollabGrant = "CollabGrant" :: RemoteName,
+	CollabRespond = "CollabRespond" :: RemoteName,
+	CollabRevoke = "CollabRevoke" :: RemoteName,
+	Notice = "Notice" :: RemoteName,
+	PulseState = "PulseState" :: RemoteName,
 })
 
 for name in NAMES do

@@ -53,6 +53,33 @@ local PlayerAttributes = table.freeze({
 	StoryMissions = "StoryMissions", -- string : « Mission=Locked|Open|Done » dans l'ordre de Config/Story (StoryService)
 	StoryFinds = "StoryFinds", -- string : « Mission=m<centimes> » ou « Mission=s<rang du souvenir> » (StoryRules.FindsAttribute)
 	StorySouvenirs = "StorySouvenirs", -- number : souvenirs d'Émile reçus (rangs 1..n de Config/Story.Souvenirs)
+	-- Alpha (Types/Alpha) : NOMS réservés au lot 1 (contrat pour l'ui-ux), posés par le service de chaque lot à partir
+	-- de son branchement ; absents tant que la fonctionnalité n'existe pas (l'interface doit tolérer nil).
+	Flakes = "Flakes", -- number : note du Guide des Neiges 0..5 (lot 5, GuideService)
+	BestFlakes = "BestFlakes", -- number : meilleur niveau du Guide atteint (lot 5)
+	GuideVisitUntil = "GuideVisitUntil", -- number : os.time() de fin de la visite en cours, 0 sinon (lot 5)
+	ArrivalBoost = "ArrivalBoost", -- number : multiplicateur temporaire d'arrivées en points de % (plafond 50) (lot 5)
+	Staff = "Staff", -- string : « Rôle=grade:Hired|Fired|Paused » (lot 4, StaffService)
+	ChaletOwned = "ChaletOwned", -- boolean : cabane achetée (lot 6, ChaletService)
+	SpawnChoice = "SpawnChoice", -- string : "Base" | "Chalet" (lot 6)
+	Chests = "Chests", -- number : coffres non ouverts (lot 6, ChestService)
+	Shards = "Shards", -- number : éclats (lot 6)
+	Collection = "Collection", -- string : identifiants possédés, triés, séparés par des virgules (lot 6)
+	Discoveries = "Discoveries", -- number : découvertes trouvées (lot 6, DiscoveryService)
+	NightLights = "NightLights", -- boolean : éclairage nocturne acheté (lot 3)
+	Collaborator = "Collaborator", -- number : UserId du collaborateur actuel (propriétaire) ou du propriétaire aidé, 0 sinon (lot 7)
+	Solo = "Solo", -- boolean : serveur « Jouer seul » (lot 7)
+})
+
+-- Attributs de Workspace (cycle jour / nuit de l'alpha, DayCycleService). Le client recalcule l'heure exacte avec
+-- Utilities/DayCycleRules à partir de workspace:GetServerTimeNow() + DayCycleOffset : aucune réplication par seconde.
+local WorldAttributes = table.freeze({
+	DayCycleAnchor = "DayCycleAnchor", -- number : repère du cycle (os.time() de l'aube du jour 0)
+	DayLengthSeconds = "DayLengthSeconds", -- number : durée du jour (900)
+	NightLengthSeconds = "NightLengthSeconds", -- number : durée de la nuit (300)
+	DayCycleOffset = "DayCycleOffset", -- number : décalage d'horloge (0 ; Studio : MET_Debug DayCycleSkip)
+	DayPhase = "DayPhase", -- string : "Day" | "Night" (mis à jour au changement de phase)
+	DayIndex = "DayIndex", -- number : numéro du jour de jeu
 })
 
 -- Attributs du Model de vallée Workspace.MET_Map.Valleys.Valley_<i> (ValleyService ; OriginCFrame, BoundsMin et
@@ -163,6 +190,27 @@ export type ActionKind =
 	| "GroomerExit"
 	| "HeritageRepair"
 	| "HeritageClear"
+	-- Alpha (Utilities/AlphaRequests ; refusées "Unavailable" tant que leur lot n'est pas branché) :
+	| "StaffHire"
+	| "StaffFire"
+	| "StaffTrain"
+	| "DomainPurchase"
+	| "ChaletBuy"
+	| "ChaletPlace"
+	| "ChaletRemove"
+	| "SpawnChoose"
+	| "DecorStore"
+	| "DecorRestore"
+	| "CosmeticApply"
+	| "ChestOpen"
+	| "ShardCraft"
+	| "SoloPlay"
+	| "PublicJoin"
+	| "VisitTeleport"
+	| "StationLike"
+	| "CollabGrant"
+	| "CollabRespond"
+	| "CollabRevoke"
 
 -- Charge unique du Remote "ActionResult" (ToClient, RemoteEvent). Une réponse par intention admise.
 export type ActionResult = {
@@ -197,4 +245,5 @@ return table.freeze({
 	LiftAttributes = LiftAttributes,
 	GroomerAttributes = GroomerAttributes,
 	HeritageAttributes = HeritageAttributes,
+	WorldAttributes = WorldAttributes,
 })

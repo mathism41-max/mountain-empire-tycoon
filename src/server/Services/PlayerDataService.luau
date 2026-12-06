@@ -16,6 +16,12 @@
 --   n'est pas terminée (sinon Kick) : un verrou portant notre JobId est donc forcément périmé (S1-01).
 -- - Limite connue (S1-05) : en Studio, game.JobId vaut "" pour toutes les sessions ; le verrou entre serveurs
 --   ne peut être validé que sur une place de test publiée avec deux serveurs réels.
+-- - Alpha, lot 1 (« Jouer seul », téléportations ; Utilities/SessionRelease) : libération accélérée par MessagingService
+--   (sujet propre au store). Au départ, une fois le verrou libéré : message "Released" (un serveur qui attend ce joueur
+--   réessaie aussitôt). Profil verrouillé par un autre serveur : message "Request" ; le serveur détenteur n'efface que
+--   son verrou PÉRIMÉ (aucune session, aucun chargement, aucune libération en cours pour ce joueur), jamais une session
+--   vivante. Repli : MessagingService en échec ou serveur planté -> expiration habituelle (LOCK_EXPIRY_SECONDS).
+--   Désactivé sans JobId (Studio) : aucune erreur, une ligne dans la sortie.
 -- - Garde-fous : profil codé de plus de Limits.MaxEncodedBytes journalisé, objets de station écartés au
 --   codage/décodage journalisés, champ corrigé à l'assainissement du chargement journalisé (J1-01, anomalie
 --   "sanitized", valeur d'origine en warn). Profil migré depuis un schéma antérieur : une ligne dans la sortie
@@ -32,6 +38,8 @@
 --   PlayerDataService.CanResetProfile(): boolean          -- MET_Debug "ResetProfile" permis ? (Studio ET store
 --                                                         -- en mémoire ou suffixé Deployment.DevSuffix)
 --   PlayerDataService.GetAnomalies(): { [string]: number } -- "stationDropped" | "encodedSize" | "sanitized"
+--   PlayerDataService.GetReleaseStats(): { [string]: any } -- MessagingService : activé, sujet, compteurs (diagnostic)
+--   PlayerDataService.ResetAlphaForDebug(player): boolean  -- Studio : champs v8 (alpha) remis à neuf
 -- Propriété des champs de profile.Data (mutation SYNCHRONE, sans yield entre lecture et écriture, par le seul
 -- service propriétaire, suivie de MarkDirty) : cents, startingBalanceGranted, stats.totalEarned/totalSpent ->
 -- EconomyService ; objectivesCompleted -> ObjectiveService ; station -> ConstructionService, SlopeService,
@@ -41,10 +49,13 @@
 -- cinematicsSeen (schéma v5, cinématiques déjà vues, sans effet de jeu) -> CinematicService ;
 -- landmarkGifts (schéma v6, repères offerts) -> ConstructionService ; neige des pistes (station.slopes[*].snow,
 -- schéma v6) -> SlopeService (usure : VisitorService appelle SlopeService.ApplyWear) ;
+-- champs v8 de l'alpha (domain, staff, away, returnReward, chalet, collection, discoveries, guide, social) ->
+-- PlayerDataService au lot 1 (remise à zéro Studio seulement), puis le service de chaque lot (Types/Alpha) ;
 -- le reste -> PlayerDataService.
 
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
+local MessagingService = game:GetService("MessagingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -53,7 +64,9 @@ local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
 local Deployment = require(Shared.Config.Deployment)
 local Limits = require(Shared.Config.Limits)
+local AlphaSave = require(Shared.Utilities.AlphaSave)
 local PlayerData = require(Shared.Types.PlayerData)
+local SessionRelease = require(Shared.Utilities.SessionRelease)
 local Signal = require(Shared.Utilities.Signal)
 
 export type Profile = {
@@ -127,6 +140,13 @@ local dataDisabled = false -- place absente de Config.Deployment : aucun store, 
 local anomalies: { [string]: number } = {}
 local warnedAnomalies: { [number]: { [string]: boolean } } = {} -- un seul warn par joueur et par type
 
+-- Libération par MessagingService (alpha, lot 1). Désactivée sans JobId (Studio) ou si l'abonnement échoue.
+local releaseTopic = ""
+local releaseEnabled = false
+local waitingUserIds: { [number]: number } = {} -- chargements de ce serveur qui attendent un verrou étranger
+local releaseHeard: { [number]: boolean } = {} -- message "Released" reçu pendant l'attente
+local releaseStats = { published = 0, publishErrors = 0, received = 0, ignored = 0, wakes = 0, cleared = 0 }
+local releaseErrorWarned = false
 -- Compte une anomalie ; un seul warn par joueur et par type pour ne pas inonder la console.
 local function recordAnomaly(userId: number, kind: string, message: string)
 	anomalies[kind] = (anomalies[kind] or 0) + 1
@@ -316,7 +336,7 @@ local function tryAcquire(
 			and typeof(session.lockedAt) == "number"
 			and now - session.lockedAt < LOCK_EXPIRY_SECONDS
 		then
-			outcome = "Locked"
+			outcome, detail = "Locked", tostring(session.jobId)
 			return nil
 		end
 		local data, migrationError, droppedEntries, fixed, fromVersion =
@@ -337,6 +357,140 @@ local function tryAcquire(
 	return outcome, loaded, detail, dropped, corrections, migratedFrom
 end
 
+-- ===== Libération par MessagingService (alpha, lot 1) =====
+
+-- Publie un message (sans yield pour l'appelant). Échec : compté, un seul warn ; le repli reste l'expiration du verrou.
+local function publishRelease(kind: SessionRelease.Kind, userId: number, holderJobId: string)
+	if not releaseEnabled then
+		return
+	end
+	local message = SessionRelease.Encode(kind, userId, holderJobId, game.JobId)
+	if message == nil then
+		return
+	end
+	task.spawn(function()
+		local ok, err = pcall(function()
+			MessagingService:PublishAsync(releaseTopic, message)
+		end)
+		if ok then
+			releaseStats.published += 1
+		else
+			releaseStats.publishErrors += 1
+			if not releaseErrorWarned then
+				releaseErrorWarned = true
+				warn(
+					`[PlayerData] MessagingService : publication impossible ({err}) ; repli sur l'expiration du verrou`
+				)
+			end
+		end
+	end)
+end
+
+-- Contexte local de ce serveur pour un joueur (SessionRelease.Context).
+local function releaseContext(userId: number): SessionRelease.Context
+	local hasSession, loading = false, false
+	for _, state in sessions do
+		if state.profile.UserId == userId and not state.released and not state.lockLost then
+			hasSession = true
+		end
+	end
+	for player in loadTickets do
+		if player.UserId == userId then
+			loading = true
+		end
+	end
+	return {
+		jobId = game.JobId,
+		hasSession = hasSession,
+		loading = loading,
+		releasing = releasingUserIds[userId] == true,
+		waiting = (waitingUserIds[userId] or 0) > 0,
+	}
+end
+
+-- Efface NOTRE verrou périmé (libération ratée plus tôt) à la demande d'un autre serveur, puis publie "Released".
+-- Le contexte est revérifié DANS la transformation (UpdateAsync rend la main : un chargement a pu commencer).
+local function clearStaleLock(userId: number)
+	local cleared = false
+	local ok, err = updateWithRetry(`verrou périmé {keyFor(userId)}`, keyFor(userId), function(current: unknown)
+		cleared = false
+		if typeof(current) ~= "table" then
+			return nil
+		end
+		local record = current :: { [string]: any }
+		if
+			SessionRelease.Decide(
+					{ v = SessionRelease.Version, k = "Request", u = userId, h = game.JobId, f = "?" },
+					releaseContext(userId)
+				)
+				~= "ClearStale"
+			or not SessionRelease.CanClear(record.session, game.JobId)
+		then
+			return nil
+		end
+		record.session = nil
+		cleared = true
+		return record, { userId }
+	end)
+	if ok and cleared then
+		releaseStats.cleared += 1
+		print(`[PlayerData] Verrou périmé de {userId} effacé à la demande d'un autre serveur`)
+		publishRelease("Released", userId, game.JobId)
+	elseif not ok then
+		warn(`[PlayerData] Effacement du verrou périmé de {userId} impossible : {err}`)
+	end
+end
+
+local function onReleaseMessage(packet: unknown)
+	local data = if typeof(packet) == "table" then (packet :: { [string]: any }).Data else nil
+	local message = SessionRelease.Decode(data)
+	if message == nil then
+		releaseStats.ignored += 1
+		return
+	end
+	releaseStats.received += 1
+	local decision = SessionRelease.Decide(message, releaseContext(message.u))
+	if decision == "Wake" then
+		releaseStats.wakes += 1
+		releaseHeard[message.u] = true
+	elseif decision == "ClearStale" then
+		task.spawn(clearStaleLock, message.u)
+	elseif decision == "Ignore" then
+		releaseStats.ignored += 1
+	end
+	-- "AwaitRelease" : notre libération en cours publiera "Released" à la fin.
+end
+
+-- Attend au plus `seconds`, ou moins si le détenteur annonce la libération du verrou de ce joueur.
+local function waitForRelease(userId: number, seconds: number)
+	local deadline = os.clock() + seconds
+	while os.clock() < deadline and not releaseHeard[userId] and not shuttingDown do
+		task.wait(0.25)
+	end
+	releaseHeard[userId] = nil
+end
+
+local function startReleaseMessaging()
+	if dataDisabled or store == nil then
+		return
+	end
+	if not SessionRelease.IsEnabled(game.JobId) then
+		print(
+			"[PlayerData] Libération du verrou par MessagingService désactivée (pas de JobId : Studio ou serveur local)"
+		)
+		return
+	end
+	releaseTopic = SessionRelease.TopicFor(storeName)
+	local ok, err = pcall(function()
+		MessagingService:SubscribeAsync(releaseTopic, onReleaseMessage)
+	end)
+	if ok then
+		releaseEnabled = true
+	else
+		warn(`[PlayerData] MessagingService indisponible ({err}) : libération par expiration du verrou seulement`)
+	end
+end
+
 -- Libère le verrou sans toucher aux données (départ pendant le chargement, arrêt du serveur).
 local function releaseLockOnly(userId: number, sessionId: string)
 	local ok, err = updateWithRetry(`libération verrou {keyFor(userId)}`, keyFor(userId), function(current: unknown)
@@ -355,6 +509,8 @@ local function releaseLockOnly(userId: number, sessionId: string)
 		warn(
 			`[PlayerData] Libération du verrou impossible pour {userId} : {err} (verrou laissé, expire en {LOCK_EXPIRY_SECONDS // 60} min)`
 		)
+	else
+		publishRelease("Released", userId, game.JobId)
 	end
 end
 
@@ -384,18 +540,32 @@ local function loadProfile(player: Player)
 
 	local sessionId = HttpService:GenerateGUID(false)
 	local deadline = os.clock() + LOCK_MAX_WAIT
+	local requestedFrom: string? = nil -- détenteur à qui la libération a déjà été demandée
+	waitingUserIds[userId] = (waitingUserIds[userId] or 0) + 1
+	local function stopWaiting()
+		local count = (waitingUserIds[userId] or 1) - 1
+		waitingUserIds[userId] = if count > 0 then count else nil
+		releaseHeard[userId] = nil
+	end
 	while true do
 		if ticket.cancelled then
 			loadTickets[player] = nil
+			stopWaiting()
 			return
 		end
 		if shuttingDown then
 			-- Arrêt du serveur avant la prise du verrou : rien n'a été posé, on n'essaie plus (S1-04).
 			loadTickets[player] = nil
+			stopWaiting()
 			player:Kick(KICK_LOAD_FAILED)
 			return
 		end
 		local outcome, data, detail, dropped, corrections, migratedFrom = tryAcquire(userId, sessionId)
+		-- Une seule lecture de l'horloge : la branche choisie et l'arrêt de l'attente restent cohérents.
+		local keepWaiting = outcome == "Locked" and os.clock() < deadline
+		if not keepWaiting then
+			stopWaiting()
+		end
 		if outcome == "Acquired" and data then
 			loadTickets[player] = nil
 			if ticket.cancelled or shuttingDown then
@@ -441,8 +611,14 @@ local function loadProfile(player: Player)
 			PlayerDataService.ProfileLoaded:Fire(player, profile)
 			player:SetAttribute(ATTR.DataState, "Loaded")
 			return
-		elseif outcome == "Locked" and os.clock() < deadline then
-			task.wait(LOCK_RETRY_INTERVAL)
+		elseif keepWaiting then
+			-- Alpha, lot 1 : demander une fois au détenteur d'effacer son verrou s'il est périmé chez lui, puis attendre
+			-- la tentative suivante (5 s) ou, plus tôt, son message "Released".
+			if detail ~= nil and detail ~= requestedFrom and detail ~= game.JobId then
+				requestedFrom = detail
+				publishRelease("Request", userId, detail)
+			end
+			waitForRelease(userId, LOCK_RETRY_INTERVAL)
 		else
 			loadTickets[player] = nil
 			warn(`[PlayerData] Chargement refusé pour {userId} : {outcome} {detail or ""}`)
@@ -584,6 +760,10 @@ local function onPlayerRemoving(player: Player)
 	end
 	sessions[player] = nil
 	releasingUserIds[userId] = nil
+	if state.released then
+		-- Alpha, lot 1 : un serveur qui attend ce joueur (« Jouer seul », retour public, reconnexion) réessaie aussitôt.
+		publishRelease("Released", userId, game.JobId)
+	end
 	warnedAnomalies[userId] = nil
 end
 
@@ -671,6 +851,52 @@ function PlayerDataService.GetAnomalies(): { [string]: number }
 	return table.clone(anomalies)
 end
 
+-- Diagnostic de la libération par MessagingService (MET_Debug "SessionRelease").
+function PlayerDataService.GetReleaseStats(): { [string]: any }
+	local waiting = 0
+	for _ in waitingUserIds do
+		waiting += 1
+	end
+	return {
+		enabled = releaseEnabled,
+		topic = releaseTopic,
+		jobId = game.JobId,
+		waiting = waiting,
+		published = releaseStats.published,
+		publishErrors = releaseStats.publishErrors,
+		received = releaseStats.received,
+		ignored = releaseStats.ignored,
+		wakes = releaseStats.wakes,
+		cleared = releaseStats.cleared,
+		lockExpirySeconds = LOCK_EXPIRY_SECONDS,
+	}
+end
+
+-- MET_Debug "ResetProfile" (Studio, store _DEV ou en mémoire) : champs v8 de l'alpha remis à leurs défauts. Au lot 1,
+-- PlayerDataService est le seul propriétaire de ces champs ; chaque lot reprendra la remise à zéro de son champ.
+function PlayerDataService.ResetAlphaForDebug(player: Player): boolean
+	if not PlayerDataService.CanResetProfile() then
+		return false
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false
+	end
+	local defaults = AlphaSave.Defaults()
+	local data = profile.Data
+	data.domain = defaults.domain
+	data.staff = defaults.staff
+	data.away = defaults.away
+	data.returnReward = defaults.returnReward
+	data.chalet = defaults.chalet
+	data.collection = defaults.collection
+	data.discoveries = defaults.discoveries
+	data.guide = defaults.guide
+	data.social = defaults.social
+	PlayerDataService.MarkDirty(player)
+	return true
+end
+
 -- ===== Cycle de vie =====
 
 function PlayerDataService.Init()
@@ -715,6 +941,8 @@ end
 
 function PlayerDataService.Start()
 	print(`[PlayerData] Store : {PlayerDataService.GetStoreName()}`)
+	-- Abonnement en tâche séparée (SubscribeAsync rend la main) : les chargements ne l'attendent pas.
+	task.spawn(startReleaseMessaging)
 	Players.PlayerAdded:Connect(loadProfile)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	for _, player in Players:GetPlayers() do

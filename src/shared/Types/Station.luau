@@ -98,6 +98,8 @@ export type StationData = {
 --   NoGroomer          : « Damer la piste » sans garage de dameuse posé (et reconstruit) dans SA station
 --   NoSlope            : « Damer la piste » sans piste valide (mesurée) dans SA station
 --   Busy               : dameuse déjà en route (un seul passage à la fois par joueur)
+-- Alpha, lot 1 (Utilities/AlphaRequests, AlphaGateService) :
+--   Unavailable        : intention de l'alpha déclarée mais pas encore branchée (refus propre, rien n'est modifié)
 export type ActionError =
 	"NotLoaded"
 	| "NotOwner"
@@ -119,6 +121,7 @@ export type ActionError =
 	| "NoGroomer"
 	| "NoSlope"
 	| "Busy"
+	| "Unavailable"
 
 -- Métriques calculées par le serveur (jamais sauvegardées, jamais acceptées du client) : Utilities/SlopeRules
 -- (SlopeMetrics) et Utilities/LiftRules (LiftMetrics), jalon 4.

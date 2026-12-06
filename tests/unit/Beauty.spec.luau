@@ -503,6 +503,28 @@ return function(test: TestKit.TestFn)
 				-- Vestiges d'Émile : un identifiant du catalogue seulement (prix, position, portée : serveur).
 				HeritageRepair = true,
 				HeritageClear = true,
+				-- Alpha, lot 1 : intentions seulement, refusées "Unavailable" tant que leur lot n'est pas branché ; aucune
+				-- ne transporte de beauté, de note ni de prix (Utilities/AlphaRequests, AlphaSocle.spec).
+				StaffHire = true,
+				StaffFire = true,
+				StaffTrain = true,
+				DomainPurchase = true,
+				ChaletBuy = true,
+				ChaletPlace = true,
+				ChaletRemove = true,
+				SpawnChoose = true,
+				DecorStore = true,
+				DecorRestore = true,
+				CosmeticApply = true,
+				ChestOpen = true,
+				ShardCraft = true,
+				SoloPlay = true,
+				PublicJoin = true,
+				VisitTeleport = true,
+				StationLike = true,
+				CollabGrant = true,
+				CollabRespond = true,
+				CollabRevoke = true,
 			}
 			for name, spec in Network.Remotes do
 				if spec.direction ~= "ToClient" then

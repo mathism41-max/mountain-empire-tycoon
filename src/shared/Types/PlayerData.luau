@@ -1,10 +1,12 @@
 --!strict
--- PlayerData : schéma v7 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7), défauts, codage et migrations. Propriétaire : lead-luau-developer.
+-- PlayerData : schéma v8 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7 ; champs de l'alpha en v8), défauts, codage et migrations. Propriétaire : lead-luau-developer.
 -- Module PUR (aucun service ni Instance ; Vector2 seulement via StationCodec).
 -- Le solde de départ n'est PAS dans Default : EconomyService le verse une seule fois (startingBalanceGranted),
 -- ce qui couvre aussi les profils migrés depuis v1 (qui ne l'ont jamais reçu).
 -- Référence : docs/TechnicalArchitecture.md §5. Stockage : PlayerDataService (enveloppe StoredRecord).
 
+local Alpha = require(script.Parent.Alpha)
+local AlphaSave = require(script.Parent.Parent.Utilities.AlphaSave)
 local Economy = require(script.Parent.Parent.Config.Economy)
 local Heritage = require(script.Parent.Heritage)
 local HeritageRules = require(script.Parent.Parent.Utilities.HeritageRules)
@@ -18,7 +20,7 @@ local StoryRules = require(script.Parent.Parent.Utilities.StoryRules)
 local VisitorRules = require(script.Parent.Parent.Utilities.VisitorRules)
 
 -- Version courante du schéma. Toute modification de forme => +1 et une entrée dans MIGRATIONS (testée).
-local CURRENT_SCHEMA_VERSION = 7
+local CURRENT_SCHEMA_VERSION = 8
 
 export type Stats = {
 	totalEarned: number, -- CENTIMES gagnés auprès des clients et en primes d'objectif (entier)
@@ -72,6 +74,18 @@ export type PlayerData = {
 	-- de l'histoire avec les trouvailles d'Émile (champ de StoryService). Aucune position sauvegardée.
 	heritage: Heritage.SavedStates,
 	story: Story.StoryData,
+	-- Schéma v8 (alpha, docs/design/PHASE4_ALPHA_SPEC.md, DEC-029, DEC-035) : contrats dans Types/Alpha, codage dans
+	-- Utilities/AlphaSave. Lot 1 : valeurs par défaut seulement, aucun service ne les modifie encore (propriétaires
+	-- prévus dans Types/Alpha ; d'ici là, PlayerDataService : remise à zéro Studio seulement).
+	domain: Alpha.DomainData, -- éclairage nocturne, dernière aube payée (hôtel)
+	staff: Alpha.StaffData, -- employés (rôle -> grade, en poste)
+	away: Alpha.AwayData, -- référence des gains hors ligne, consommée au chargement suivant
+	returnReward: Alpha.ReturnData, -- récompense de retour (repère des tranches de 20 h)
+	chalet: Alpha.ChaletData, -- cabane dans les arbres (achat, intérieur, coffre de rangement, point d'apparition)
+	collection: Alpha.CollectionData, -- objets de collection, variantes appliquées, coffres, éclats
+	discoveries: Alpha.DiscoverySet, -- découvertes cachées trouvées
+	guide: Alpha.GuideData, -- Guide des Neiges (note, meilleur niveau, prochaine visite, multiplicateur)
+	social: Alpha.SocialData, -- « j'aime » reçus et donnés
 	createdAt: number, -- os.time() serveur
 	lastSavedAt: number, -- os.time() de la dernière sauvegarde réussie
 	lastLogoutAt: number, -- os.time() de la dernière déconnexion propre, 0 si jamais
@@ -94,6 +108,16 @@ export type EncodedPlayerData = {
 	landmarkGifts: GiftSet, -- v6
 	heritage: Heritage.SavedStates, -- v7 (sans les entrées « ruine »)
 	story: Story.EncodedStory, -- v7
+	-- v8 (formes compactes, Types/Alpha.Encoded*) :
+	domain: Alpha.EncodedDomain,
+	staff: Alpha.EncodedStaff,
+	away: Alpha.EncodedAway,
+	returnReward: Alpha.EncodedReturn,
+	chalet: Alpha.EncodedChalet,
+	collection: Alpha.EncodedCollection,
+	discoveries: Alpha.DiscoverySet,
+	guide: Alpha.EncodedGuide,
+	social: Alpha.EncodedSocial,
 	createdAt: number,
 	lastSavedAt: number,
 	lastLogoutAt: number,
@@ -341,6 +365,30 @@ local function migrateV6ToV7(d: { [string]: any }): { [string]: any }
 	return out
 end
 
+-- ===== Migration v7 -> v8 (alpha, DEC-035 ; spec phase 4 §3, risque R7) =====
+-- Ajoute les champs de l'alpha à leurs valeurs par défaut (AlphaSave.Defaults, forme codée). AUCUN gain rétroactif :
+-- away.departedAt = 0 (aucun gain hors ligne au premier chargement de l'alpha), returnReward.anchorAt = 0 (repère posé
+-- au premier chargement par le lot 4 : la première récompense vient 20 h plus tard), aucun coffre, aucune découverte,
+-- Guide jamais venu. Rien d'autre n'est touché (station, argent, objectifs, histoire identiques).
+-- Garde contre la re-migration (même principe que E2-02) : un enregistrement étiqueté v7 qui porte déjà un champ v8 est
+-- un v8 mal étiqueté (restauration maladroite) ; le « re-migrer » effacerait la cabane payée 2 400 €, la collection, les
+-- coffres, les éclats et le meilleur niveau du Guide (primes reversées) : migration REFUSÉE (MigrationFailed, Kick,
+-- aucune écriture ; restauration manuelle par l'historique des versions).
+local function migrateV7ToV8(d: { [string]: any }): { [string]: any }
+	for _, field in Alpha.V8Fields do
+		if d[field] ~= nil then
+			error(`[PlayerData] enregistrement étiqueté v7 avec le champ v8 {field} : migration refusée`)
+		end
+	end
+	local out = table.clone(d)
+	out.schemaVersion = 8
+	local defaults = AlphaSave.Encode(AlphaSave.Defaults()) :: any
+	for _, field in Alpha.V8Fields do
+		out[field] = defaults[field]
+	end
+	return out
+end
+
 -- MIGRATIONS[v] : version v -> v + 1. (Le schéma brouillon de la phase 1 vivait dans un autre store : aucune
 -- migration depuis lui.)
 local MIGRATIONS: { [number]: Migration } = {
@@ -350,6 +398,7 @@ local MIGRATIONS: { [number]: Migration } = {
 	[4] = migrateV4ToV5,
 	[5] = migrateV5ToV6,
 	[6] = migrateV6ToV7,
+	[7] = migrateV7ToV8,
 }
 
 -- J1-01 : un nombre fini est BORNÉ (partie entière puis clamp dans [min, max]) au lieu d'être remis à zéro ;
@@ -410,6 +459,7 @@ local function sanitizeBoolean(
 end
 
 function PlayerData.Default(now: number): PlayerData
+	local alpha = AlphaSave.Defaults()
 	return {
 		schemaVersion = CURRENT_SCHEMA_VERSION,
 		cents = 0,
@@ -435,6 +485,15 @@ function PlayerData.Default(now: number): PlayerData
 		landmarkGifts = {},
 		heritage = {},
 		story = StoryRules.Empty(),
+		domain = alpha.domain,
+		staff = alpha.staff,
+		away = alpha.away,
+		returnReward = alpha.returnReward,
+		chalet = alpha.chalet,
+		collection = alpha.collection,
+		discoveries = alpha.discoveries,
+		guide = alpha.guide,
+		social = alpha.social,
 		createdAt = now,
 		lastSavedAt = now,
 		lastLogoutAt = 0,
@@ -640,6 +699,15 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 			corrected = "écartées ou bornées",
 		})
 	end
+	-- v8 : champs de l'alpha (AlphaSave.Decode : absents -> défauts sans correction ; invalides bornés ou écartés).
+	local alpha, alphaFixes = AlphaSave.Decode(raw)
+	for _, fix in alphaFixes do
+		table.insert(corrections, {
+			field = fix.field,
+			original = `{fix.fixed} valeur(s) invalide(s) ou en surplus`,
+			corrected = "bornées ou écartées",
+		})
+	end
 	local reputation = sanitizeNumber(
 		raw.reputation,
 		Economy.Reputation.Min,
@@ -693,6 +761,15 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 		landmarkGifts = sanitizeLandmarkGifts(raw.landmarkGifts, corrections),
 		heritage = heritage,
 		story = story,
+		domain = alpha.domain,
+		staff = alpha.staff,
+		away = alpha.away,
+		returnReward = alpha.returnReward,
+		chalet = alpha.chalet,
+		collection = alpha.collection,
+		discoveries = alpha.discoveries,
+		guide = alpha.guide,
+		social = alpha.social,
 		createdAt = createdAt,
 		-- Sans lastSavedAt fiable : createdAt.
 		lastSavedAt = sanitizeInteger(raw.lastSavedAt, 0, INT_MAX, createdAt, "lastSavedAt", corrections),
@@ -744,6 +821,7 @@ end
 -- au codage (0 en fonctionnement normal ; > 0 = anomalie à journaliser).
 function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
 	local station, dropped = StationCodec.Encode(data.station)
+	local alpha = AlphaSave.Encode(data)
 	return {
 		schemaVersion = data.schemaVersion,
 		cents = data.cents,
@@ -759,6 +837,15 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
 		landmarkGifts = table.clone(data.landmarkGifts),
 		heritage = HeritageRules.Encode(data.heritage),
 		story = StoryRules.Encode(data.story),
+		domain = alpha.domain,
+		staff = alpha.staff,
+		away = alpha.away,
+		returnReward = alpha.returnReward,
+		chalet = alpha.chalet,
+		collection = alpha.collection,
+		discoveries = alpha.discoveries,
+		guide = alpha.guide,
+		social = alpha.social,
 		createdAt = data.createdAt,
 		lastSavedAt = data.lastSavedAt,
 		lastLogoutAt = data.lastLogoutAt,

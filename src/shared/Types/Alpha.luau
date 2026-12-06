@@ -1,0 +1,307 @@
+--!strict
+-- Alpha (types) : contrats de la phase 4 (alpha) : tout ce que l'alpha sauvegarde (schéma v8) ou échange entre client et serveur. Propriétaire : lead-luau-developer.
+-- Module PUR (aucun service ni Instance). Écrit AVANT tout code de gameplay de l'alpha (DEC-035, lot 1 « Socle technique »).
+-- Références : docs/design/PHASE4_ALPHA_SPEC.md §3 et §4 (valeurs validées par DEC-029), docs/TechnicalArchitecture.md
+-- §8 quindecies. Valeurs chiffrées : Config/EconomyAlpha. Plafonds : Config/Limits (SchemaMax* et Limits.Alpha).
+-- Codage disque et assainissement : Utilities/AlphaSave. Intentions client : Utilities/AlphaRequests.
+--
+-- Règles communes :
+-- - Montants en CENTIMES entiers (D11). Horodatages = os.time() du SERVEUR (R4 : jamais une heure du client).
+-- - Identifiants SAUVEGARDÉS (rôles, objets de collection, découvertes, objets de cabane) : ne jamais renommer.
+-- - Lot 1 : ces champs existent dans la sauvegarde avec leurs valeurs par défaut ; AUCUN service ne les modifie
+--   encore (propriétaires prévus indiqués pour chaque champ, à confirmer lot par lot).
+
+-- ===== Domaine agrandi (bloc A1, A2 ; lots 2 et 3) =====
+
+-- Remontée de l'alpha : télésiège 4 places (1 par vallée). Le téléski reste "TBar" (Types/Station.LiftKind).
+-- Lot 2 : ajouter "Chair" à Station.LiftKind / Station.LiftKinds (format StationCodec inchangé : le genre est déjà
+-- une chaîne dans l'entrée codée).
+export type AlphaLiftKind = "Chair"
+
+-- Bâtiments de service de l'alpha (lot 3, Config/Buildings + Station.BuildingKind) : école de ski (front de neige),
+-- bar d'altitude (zone « Altitude »), hôtel (front de neige, 1 par vallée). Niveau 2 = BuildingRecord.level.
+export type AlphaBuildingKind = "School" | "AltitudeBar" | "Hotel"
+
+-- Achat « une fois pour le domaine » (Remote DomainPurchase) : éclairage nocturne des pistes.
+export type DomainItem = "NightLights"
+
+-- Champ v8 `domain` (propriétaire prévu : ConstructionService ou service du lot 3).
+export type DomainData = {
+	nightLightsPaid: number, -- centimes payés pour l'éclairage, 0 = non acheté (remboursement à 100 % de ce prix)
+	lastDawnPaid: number, -- indice du dernier jour de jeu (DayCycleRules.DayIndex) dont les nuitées d'hôtel ont été
+	-- payées ; 0 = jamais. Empêche un second paiement de la même aube après un changement de serveur (R4).
+}
+
+-- ===== Employés (bloc A3 ; lot 4) =====
+
+-- Rôles (1 employé par rôle) : dameur, serveur (café et bar), guichetier (location).
+export type StaffRole = "SnowGroomer" | "Waiter" | "Cashier"
+
+-- grade : 1..Limits.Alpha.MaxStaffGrade (3) ; formation gardée si l'employé est renvoyé puis réembauché.
+-- hired : employé en poste. « En pause » (solde insuffisant) n'est PAS sauvegardé : recalculé chaque minute.
+export type StaffRecord = { grade: number, hired: boolean }
+
+-- Champ v8 `staff` (propriétaire prévu : StaffService) : rôle -> fiche ; absent = jamais embauché.
+export type StaffData = { [string]: StaffRecord }
+
+-- ===== Gains hors ligne (bloc B1 ; lot 4) =====
+
+-- Champ v8 `away` (propriétaire prévu : service du lot 4 ; écrit au départ, CONSOMMÉ au chargement suivant).
+-- departedAt = 0 : rien à verser (déjà versé, téléportation, ou profil migré : aucun gain rétroactif).
+export type AwayData = {
+	departedAt: number, -- os.time() serveur du départ ; date future au chargement = 0 € (R4)
+	refCents: number, -- revenu clients de référence, CENTIMES PAR MINUTE (10 dernières min ouvertes), borné
+	roles: number, -- rôles d'employé occupés au départ (0..3) : +5 % chacun, au plus 25 %
+	wasOpen: boolean, -- station ouverte au départ (sinon 0 €)
+	teleport: boolean, -- départ par téléportation (« Jouer seul ») : ce n'est pas une absence (0 €)
+}
+
+-- ===== Récompense de retour (bloc B2 ; lot 4) =====
+
+-- Champ v8 `returnReward`. anchorAt = 0 : pas encore démarrée (posée à os.time() au premier chargement de l'alpha :
+-- aucune récompense rétroactive). Une récompense par tranche de 20 h depuis anchorAt, cumul 3, jamais perdue.
+-- unseen : récompenses versées dont la carte n'a pas encore été montrée (0..MaxStack), pour l'afficher après une
+-- cinématique ou une reconnexion.
+export type ReturnData = { anchorAt: number, unseen: number }
+
+-- ===== Cabane dans les arbres (bloc B3 ; lot 6) =====
+
+-- Point d'apparition choisi : front de neige (défaut) ou cabane (si possédée).
+export type SpawnChoice = "Base" | "Chalet"
+
+-- Objet intérieur (mobilier cosmétique, sans effet de simulation). Coordonnées LOCALES à la cabane (studs, demi-stud),
+-- y = hauteur (étages) ; rot 0..23 (15°). item : identifiant du catalogue de mobilier (format Limits.CatalogIdMaxLength).
+-- variant : objet de collection appliqué ("" = apparence d'origine).
+export type ChaletItem = {
+	id: number,
+	item: string,
+	x: number,
+	y: number,
+	z: number,
+	rot: number,
+	paid: number, -- centimes payés (remboursement de la démolition)
+	variant: string,
+}
+
+-- Décoration de la station rangée dans le coffre de la cabane (prix payé conservé, repose gratuite, ni argent créé ni
+-- détruit). kind : BuildingKind d'une décoration. colors : 3 indices de palette (0 = origine).
+export type StoredDecor = { kind: string, paid: number, gifted: boolean, variant: string, colors: { number } }
+
+-- Champ v8 `chalet` (propriétaire prévu : ChaletService). ownedAt = 0 : non achetée (non démolissable une fois
+-- achetée ; jamais en Robux). nextId : identifiants des objets intérieurs (indépendants de la station).
+export type ChaletData = {
+	ownedAt: number,
+	paid: number, -- centimes payés (2 400 € ; jamais remboursés : non démolissable)
+	spawn: SpawnChoice,
+	nextId: number,
+	items: { ChaletItem },
+	stored: { StoredDecor },
+}
+
+-- ===== Collection : coffres, éclats, variantes (bloc B4 ; lot 6) =====
+
+-- Rareté d'un objet de collection (chances 70 / 22 / 7 / 1 %, Config/EconomyAlpha.Chests).
+export type CosmeticRarity = "Common" | "Rare" | "Epic" | "Legendary"
+
+-- Variante appliquée à un objet de la station (identifiant d'objet de Station ; une variante a exactement l'effet et
+-- le plafond de l'objet gratuit). Liste et non table indexée par nombre (le DataStore refuse les clés numériques
+-- creuses).
+export type AppliedVariant = { objectId: number, variant: string }
+
+-- Champ v8 `collection` (propriétaire prévu : ChestService). owned : identifiants possédés (ensemble). chests : coffres
+-- gagnés non ouverts. shards : éclats. coopDay : indice du jour (os.time() // 86 400) du dernier coffre de
+-- coopération (au plus 1 par jour, D1). Aucun achat (DEC-009).
+export type CollectionData = {
+	owned: { [string]: boolean },
+	applied: { AppliedVariant },
+	chests: number,
+	shards: number,
+	coopDay: number,
+}
+
+-- Découverte cachée (12 en alpha, positions fixes : Config du lot 6). Champ v8 `discoveries` : identifiant ->
+-- os.time() de la découverte (présence = trouvée, coffre déjà donné). Propriétaire prévu : DiscoveryService.
+-- Détection SERVEUR seulement : aucune Remote de réclamation (R3).
+export type DiscoverySet = { [string]: number }
+
+-- ===== Guide des Neiges (bloc A5 ; lot 5) =====
+
+-- Champ v8 `guide` (propriétaire prévu : GuideService ; aucune Remote). flakes : note actuelle 0..5 (0 = jamais
+-- visité) ; best : meilleur niveau atteint (prime et coffre une seule fois par niveau) ; nextVisitIn : secondes de
+-- station OUVERTE avant la prochaine visite ; boostLeft : secondes ouvertes restantes du multiplicateur ; boostPct :
+-- multiplicateur d'arrivées en points de pourcentage (10 par flocon au-delà de 2).
+export type GuideData = { flakes: number, best: number, nextVisitIn: number, boostLeft: number, boostPct: number }
+
+-- ===== Social : « j'aime » (bloc C2 ; lot 7) =====
+
+-- Champ v8 `social` (propriétaire prévu : service du lot 7). likesGiven : "u" .. UserId de la station aimée -> indice
+-- du jour (os.time() // 86 400) ; 1 par station et par jour ; au plus Limits.SchemaMaxLikesGiven entrées (les plus
+-- anciennes oubliées). Sans effet d'argent.
+export type SocialData = { likesReceived: number, likesGiven: { [string]: number } }
+
+-- ===== Cycle jour / nuit (bloc A2 ; lot 1 : état seulement) =====
+
+-- Commun à tous les serveurs (horloge os.time() du serveur, repère Config/EconomyAlpha.DayCycle.AnchorOffset). Rien
+-- n'est sauvegardé.
+export type DayPhase = "Day" | "Night"
+
+-- État calculé par Utilities/DayCycleRules (serveur et client, même formule).
+export type DayCycleState = {
+	dayIndex: number, -- numéro du jour de jeu (une aube par jour) ; sert à payer les nuitées une seule fois
+	phase: DayPhase,
+	secondsIntoPhase: number,
+	secondsLeft: number, -- avant la fin de la phase
+	progress: number, -- 0..1 dans le jour de jeu complet (jour puis nuit)
+	clockTime: number, -- heure affichable 0..24 (point d'accroche Lighting.ClockTime côté client)
+}
+
+-- ===== Permissions de visite et de collaborateur (bloc C2, D8 ; lot 7) =====
+-- RIEN n'est sauvegardé (DEC-029 point 10 : la permission cesse quand l'un des deux part).
+
+-- Rôle d'un joueur dans la vallée d'un autre (module serveur unique src/server/Permissions au lot 7).
+export type ValleyRole = "Owner" | "Collaborator" | "Visitor"
+
+-- Action soumise à permission. Collaborateur : Build, Upgrade seulement (ni démolition, ni employés, ni cabane, ni
+-- inventaire). Visiteur : aucune (il peut skier et regarder).
+export type PermissionAction = "Build" | "Upgrade" | "Remove" | "Staff" | "Chalet" | "Inventory" | "Finance"
+
+-- Une ligne du journal du collaborateur (50 dernières, visible par le propriétaire).
+export type CollabLogEntry = {
+	at: number, -- os.time()
+	userId: number, -- collaborateur
+	action: string, -- ActionKind
+	kind: string?, -- genre posé ou amélioré
+	cents: number, -- montant débité au PROPRIÉTAIRE (centimes)
+}
+
+-- Accord en cours (mémoire du serveur seulement).
+export type CollabGrant = {
+	ownerUserId: number,
+	collaboratorUserId: number,
+	grantedAt: number,
+	spendCapCents: number, -- min(10 % du solde au moment de l'accord, 5 000 €)
+	spentCents: number,
+	actions: number, -- actions faites (bonus de coopération après 5)
+	log: { CollabLogEntry },
+}
+
+-- Demande en attente de réponse du collaborateur (Remote CollabRespond).
+export type CollabRequest = { ownerUserId: number, collaboratorUserId: number, requestedAt: number }
+
+-- ===== Messages serveur -> client (Remote Notice, affichage seulement) =====
+
+-- Carte ou bannière à montrer (UI/UX). Aucune autorité : l'état durable est dans les attributs et la sauvegarde.
+export type NoticeKind =
+	"OfflineIncome" -- « Pendant ton absence, tes skieurs ont rapporté X € » (cents, minutes)
+	| "ReturnReward" -- récompense de retour (cents, count = récompenses, chests)
+	| "ChestOpened" -- résultat tiré AVANT l'animation (item, rarity, duplicate, shards)
+	| "ShardCraft" -- objet obtenu à l'atelier (item, shards = coût)
+	| "Discovery" -- découverte trouvée (item = identifiant, chests = 1)
+	| "GuideVisit" -- visite du Guide terminée (flakes, cents = prime éventuelle, chests)
+	| "StaffPaused" -- employé en pause faute de fonds (role)
+	| "CollabRequest" -- un propriétaire propose de collaborer (fromUserId)
+	| "CollabChanged" -- accord accepté, refusé ou terminé (fromUserId, accepted)
+	| "Teleport" -- « Jouer seul » / retour public : étape ou échec (reason)
+
+export type Notice = {
+	kind: NoticeKind,
+	cents: number?,
+	minutes: number?,
+	count: number?,
+	chests: number?,
+	item: string?,
+	rarity: CosmeticRarity?,
+	duplicate: boolean?,
+	shards: number?,
+	flakes: number?,
+	role: StaffRole?,
+	fromUserId: number?,
+	accepted: boolean?,
+	reason: string?,
+}
+
+-- ===== Données v8 regroupées (forme en mémoire, champs de PlayerData) =====
+
+export type AlphaFields = {
+	domain: DomainData,
+	staff: StaffData,
+	away: AwayData,
+	returnReward: ReturnData,
+	chalet: ChaletData,
+	collection: CollectionData,
+	discoveries: DiscoverySet,
+	guide: GuideData,
+	social: SocialData,
+}
+
+-- ===== Formes codées sur disque (Utilities/AlphaSave) =====
+-- Clés courtes ; listes en tableaux positionnels ; aucune clé numérique creuse (limite du DataStore).
+export type EncodedDomain = { l: number, d: number } -- nightLightsPaid, lastDawnPaid
+export type EncodedStaff = { [string]: number } -- +grade = en poste ; -grade = renvoyé (formation gardée)
+export type EncodedAway = { t: number, r: number, n: number, o: number, p: number } -- departedAt, refCents, roles, wasOpen 0|1, teleport 0|1
+export type EncodedReturn = { a: number, u: number }
+-- Objet intérieur : { id, item, x2, y2, z2, rot, paid, variant } ; décoration rangée : { kind, paid, gifted 0|1, variant, c1, c2, c3 }.
+export type EncodedChalet = {
+	o: number,
+	p: number,
+	s: number, -- 0 = Base, 1 = Chalet
+	n: number,
+	i: { { number | string } },
+	r: { { number | string } },
+}
+export type EncodedCollection = {
+	o: { string }, -- identifiants possédés, triés
+	a: { [string]: { number } }, -- variante -> identifiants des objets de la station qui la portent
+	c: number,
+	s: number,
+	k: number,
+}
+export type EncodedGuide = { f: number, b: number, v: number, l: number, p: number }
+export type EncodedSocial = { r: number, g: { [string]: number } }
+
+export type EncodedAlphaFields = {
+	domain: EncodedDomain,
+	staff: EncodedStaff,
+	away: EncodedAway,
+	returnReward: EncodedReturn,
+	chalet: EncodedChalet,
+	collection: EncodedCollection,
+	discoveries: DiscoverySet,
+	guide: EncodedGuide,
+	social: EncodedSocial,
+}
+
+-- ===== Ensembles fermés (Guard.OneOf, décodage) =====
+
+local STAFF_ROLES: { [string]: boolean } = table.freeze({ SnowGroomer = true, Waiter = true, Cashier = true })
+local STAFF_ROLE_LIST: { StaffRole } = table.freeze({ "SnowGroomer", "Waiter", "Cashier" } :: { StaffRole })
+local DOMAIN_ITEMS: { [string]: boolean } = table.freeze({ NightLights = true })
+local SPAWN_CHOICES: { [string]: boolean } = table.freeze({ Base = true, Chalet = true })
+local RARITIES: { [string]: boolean } = table.freeze({ Common = true, Rare = true, Epic = true, Legendary = true })
+local RARITY_LIST: { CosmeticRarity } = table.freeze({ "Common", "Rare", "Epic", "Legendary" } :: { CosmeticRarity })
+local ALPHA_LIFT_KINDS: { [string]: boolean } = table.freeze({ Chair = true })
+local ALPHA_BUILDING_KINDS: { [string]: boolean } = table.freeze({ School = true, AltitudeBar = true, Hotel = true })
+-- Champs ajoutés par le schéma v8 (garde contre la re-migration : PlayerData.migrateV7ToV8).
+local V8_FIELDS: { string } = table.freeze({
+	"domain",
+	"staff",
+	"away",
+	"returnReward",
+	"chalet",
+	"collection",
+	"discoveries",
+	"guide",
+	"social",
+})
+
+return table.freeze({
+	StaffRoles = STAFF_ROLES,
+	StaffRoleList = STAFF_ROLE_LIST,
+	DomainItems = DOMAIN_ITEMS,
+	SpawnChoices = SPAWN_CHOICES,
+	Rarities = RARITIES,
+	RarityList = RARITY_LIST,
+	AlphaLiftKinds = ALPHA_LIFT_KINDS,
+	AlphaBuildingKinds = ALPHA_BUILDING_KINDS,
+	V8Fields = V8_FIELDS,
+})

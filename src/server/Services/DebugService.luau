@@ -81,6 +81,13 @@
 --   D:Invoke("StoryAck", id?, cible?)              -> accusé de cinématique par la VRAIE Remote CinematicSeen
 --                                                    (défaut "FirstGlow" : sans effet si la 1.3 n'est pas ouverte)
 --   D:Invoke("StoryReset", cible?)                 -> histoire vide, secondes ouvertes à 0 (Studio)
+-- Alpha, lot 1 (socle technique : schéma v8, cycle jour / nuit, verrou, Remotes de l'alpha) :
+--   D:Invoke("Alpha", cible?)                      -> champs v8 du profil (forme disque), taille JSON du profil
+--   D:Invoke("DayCycle")                           -> état du cycle (jour, phase, secondes restantes, heure), attributs
+--   D:Invoke("DayCycleSkip", secondes)             -> décale l'horloge du cycle (Studio ; 0 = heure réelle)
+--   D:Invoke("SessionRelease")                     -> libération du verrou par MessagingService (activée ?, compteurs)
+--   D:Invoke("AlphaGate", nom?, args..., cible?)   -> refus "Unavailable" : compteurs ; avec un nom, appelle la VRAIE
+--                                                    Remote (Net.DebugDispatch : débit, validation, refus)
 -- Avant le premier test du propriétaire :
 --   D:Invoke("ResetProfile", cible?)              -> profil NEUF (180 € versés une fois, station vide, objectifs
 --                                                    vides, réputation 40, 0 étoile, 0 cadeau, visiteurs vidés,
@@ -92,10 +99,12 @@
 -- Montants en CENTIMES entiers (18000 = 180,00 €). Chaque réponse est une table { ok: boolean, error: string?, ... } ;
 -- aucune erreur n'est levée vers l'appelant.
 
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
+local Workspace = game:GetService("Workspace")
 
 local ClientContract = require(ReplicatedStorage.Shared.Types.ClientContract)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
@@ -115,9 +124,11 @@ local BeautyRules = require(ReplicatedStorage.Shared.Utilities.BeautyRules)
 local SnowRules = require(ReplicatedStorage.Shared.Utilities.SnowRules)
 local Network = require(ReplicatedStorage.Shared.Types.Network)
 
+local AlphaGateService = require(script.Parent.AlphaGateService)
 local BeautyService = require(script.Parent.BeautyService)
 local CinematicService = require(script.Parent.CinematicService)
 local ConstructionService = require(script.Parent.ConstructionService)
+local DayCycleService = require(script.Parent.DayCycleService)
 local EconomyService = require(script.Parent.EconomyService)
 local GroomerService = require(script.Parent.GroomerService)
 local HeritageService = require(script.Parent.HeritageService)
@@ -222,6 +233,11 @@ COMMANDS.Help = function(): Reply
 			"StoryComplete <mission> [cible]",
 			"StoryAck [id = FirstGlow] [cible]",
 			"StoryReset [cible]",
+			"Alpha [cible]",
+			"DayCycle",
+			"DayCycleSkip <secondes>",
+			"SessionRelease",
+			"AlphaGate [nom] [arguments...] [cible]",
 			"ResetProfile [cible]",
 		},
 	}
@@ -865,6 +881,7 @@ COMMANDS.ResetProfile = function(target: unknown): Reply
 		cinematics = CinematicService.ResetProfileForDebug(player),
 		heritage = HeritageService.ResetProfileForDebug(player),
 		story = StoryService.ResetProfileForDebug(player),
+		alpha = PlayerDataService.ResetAlphaForDebug(player),
 	}
 	local allDone = true
 	for _, done in steps do
@@ -1272,6 +1289,111 @@ COMMANDS.StoryReset = function(target: unknown): Reply
 	reply.ok = done
 	reply.error = if done then nil else "refusé (Studio, store _DEV ou en mémoire seulement)"
 	return reply
+end
+
+-- ===== Alpha, lot 1 (socle technique) =====
+
+-- Lecture seule : champs v8 tels qu'ils partent sur disque, et taille JSON du profil complet (budget < 16 Ko).
+COMMANDS.Alpha = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return { ok = false, error = "profil non chargé" }
+	end
+	local encoded = PlayerData.Encode(profile.Data)
+	local okJson, json = pcall(function()
+		return HttpService:JSONEncode(encoded)
+	end)
+	local fields: { [string]: any } = {}
+	for _, field in
+		{ "domain", "staff", "away", "returnReward", "chalet", "collection", "discoveries", "guide", "social" }
+	do
+		fields[field] = (encoded :: any)[field]
+	end
+	return {
+		ok = true,
+		schemaVersion = profile.Data.schemaVersion,
+		fields = fields,
+		jsonBytes = if okJson then #json else nil,
+		budgetBytes = 16 * 1024,
+	}
+end
+
+COMMANDS.DayCycle = function(): Reply
+	local state = DayCycleService.GetState()
+	local attributes: { [string]: any } = {}
+	for _, name in ClientContract.WorldAttributes do
+		attributes[name] = Workspace:GetAttribute(name)
+	end
+	return {
+		ok = true,
+		dayIndex = state.dayIndex,
+		phase = state.phase,
+		secondsIntoPhase = state.secondsIntoPhase,
+		secondsLeft = state.secondsLeft,
+		progress = math.round(state.progress * 1000) / 1000,
+		clockTime = math.round(state.clockTime * 100) / 100,
+		offset = DayCycleService.GetOffset(),
+		arrivalFactorNoLights = DayCycleService.ArrivalFactor(false),
+		attributes = attributes,
+	}
+end
+
+COMMANDS.DayCycleSkip = function(seconds: unknown): Reply
+	if typeof(seconds) ~= "number" then
+		return {
+			ok = false,
+			error = "secondes attendues (ex. 900 = passer à la nuit depuis l'aube ; 0 = heure réelle)",
+		}
+	end
+	local done = DayCycleService.SetOffsetForDebug(seconds)
+	local reply = COMMANDS.DayCycle()
+	reply.ok = done
+	reply.error = if done then nil else "refusé (Studio seulement, |décalage| <= 30 jours)"
+	return reply
+end
+
+COMMANDS.SessionRelease = function(): Reply
+	local stats = PlayerDataService.GetReleaseStats()
+	stats.ok = true
+	stats.note = "désactivée en Studio (JobId vide) : à vérifier sur la place de test publiée, deux serveurs"
+	return stats
+end
+
+-- Sans nom : compteurs de refus. Avec un nom de Remote de l'alpha : appel par la VRAIE chaîne (débit, validation,
+-- gestionnaire de refus) ; la réponse ActionResult part au client (error = "Unavailable").
+COMMANDS.AlphaGate = function(name: unknown, ...: unknown): Reply
+	if name == nil then
+		return { ok = true, refusals = AlphaGateService.GetRefusals(), rejections = Net.GetRejections() }
+	end
+	if typeof(name) ~= "string" or not AlphaGateService.IsGated(name) then
+		return { ok = false, error = `Remote de l'alpha non bloquée ou inconnue : {tostring(name)}` }
+	end
+	local args = table.pack(...)
+	local player: Player? = nil
+	-- Dernier argument : cible si c'est un joueur, un nom de joueur présent ou un UserId présent.
+	local last = if args.n > 0 then args[args.n] else nil
+	local candidate = if last ~= nil then resolvePlayer(last) else nil
+	if candidate ~= nil and (typeof(last) ~= "number" or Players:GetPlayerByUserId(last :: number) ~= nil) then
+		player = candidate
+		args.n -= 1
+	else
+		player = resolvePlayer(nil)
+	end
+	if player == nil then
+		return noPlayer(nil)
+	end
+	local dispatched, why = Net.DebugDispatch(name, player, table.unpack(args, 1, args.n))
+	return {
+		ok = true,
+		dispatched = dispatched,
+		dispatchError = why,
+		refusals = AlphaGateService.GetRefusals()[name] or 0,
+		note = 'réponse au client : ActionResult { ok = false, error = "Unavailable" } si admise',
+	}
 end
 
 COMMANDS.StoreName = function(): Reply

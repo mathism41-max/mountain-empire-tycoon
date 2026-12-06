@@ -1,0 +1,597 @@
+--!strict
+-- SaveV8.spec : tests du schéma de sauvegarde v8 (alpha, lot 1) : migration v7 -> v8 sans perte (profil v7 réel type, profil vide), garde contre la re-migration, défauts, plafonds par champ, aller-retour, taille au pire cas < 16 Ko. Propriétaire : lead-luau-developer.
+-- Références : DEC-035 (schéma v8), docs/design/PHASE4_ALPHA_SPEC.md §9 R7, docs/TechnicalArchitecture.md §8 quindecies.
+
+local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Alpha = require(ReplicatedStorage.Shared.Types.Alpha)
+local AlphaSave = require(ReplicatedStorage.Shared.Utilities.AlphaSave)
+local Heritage = require(ReplicatedStorage.Shared.Config.Heritage)
+local HeritageTypes = require(ReplicatedStorage.Shared.Types.Heritage)
+local Limits = require(ReplicatedStorage.Shared.Config.Limits)
+local PlayerData = require(ReplicatedStorage.Shared.Types.PlayerData)
+local SettingsRules = require(ReplicatedStorage.Shared.Utilities.SettingsRules)
+local Station = require(ReplicatedStorage.Shared.Types.Station)
+local StationCodec = require(ReplicatedStorage.Shared.Utilities.StationCodec)
+local StoryRules = require(ReplicatedStorage.Shared.Utilities.StoryRules)
+local TestKit = require(script.Parent.TestKit)
+
+local Equal, True, Nil = TestKit.Equal, TestKit.True, TestKit.Nil
+
+local NOW = 1_800_000_000
+local BUDGET_BYTES = 16 * 1024
+
+-- Égalité profonde (tables sans cycle) ; renvoie le chemin de la première différence.
+local function diff(a: unknown, b: unknown, path: string): string?
+	if typeof(a) ~= typeof(b) then
+		return `{path} : type {typeof(a)} ~= {typeof(b)}`
+	end
+	if typeof(a) ~= "table" then
+		return if a == b then nil else `{path} : {tostring(a)} ~= {tostring(b)}`
+	end
+	local ta, tb = a :: { [any]: any }, b :: { [any]: any }
+	for key, value in ta do
+		local found = diff(value, tb[key], `{path}.{tostring(key)}`)
+		if found then
+			return found
+		end
+	end
+	for key in tb do
+		if ta[key] == nil then
+			return `{path}.{tostring(key)} : absent à gauche`
+		end
+	end
+	return nil
+end
+
+local function SameDeep(a: unknown, b: unknown, label: string)
+	local found = diff(a, b, label)
+	if found then
+		error(found, 2)
+	end
+end
+
+-- Station d'un joueur avancé de la phase 3 : café réparé de la buvette, sapin coloré et tourné, piste avec neige,
+-- téléski niv. 2 coloré.
+local function v7Station(): Station.StationData
+	return {
+		nextId = 6,
+		buildings = {
+			{
+				id = 1,
+				kind = "Rental",
+				x = -60,
+				z = -150,
+				rot = 2,
+				level = 2,
+				paid = 30_000,
+				gifted = false,
+				colors = { 1, 2, 3 },
+				fineRot = 5,
+			},
+			{
+				id = 2,
+				kind = "Cafe",
+				x = 150,
+				z = -175,
+				rot = 0,
+				level = 1,
+				paid = 10_000,
+				gifted = false,
+				colors = { 0, 0, 0 },
+				fineRot = 0,
+			},
+			{
+				id = 5,
+				kind = "Tree",
+				x = 10.5,
+				z = -120,
+				rot = 23,
+				level = 1,
+				paid = 0,
+				gifted = true,
+				colors = { 0, 0, 0 },
+				fineRot = 14,
+			},
+		},
+		slopes = {
+			{
+				id = 3,
+				width = 40,
+				paid = 7_160,
+				points = { Vector2.new(45, 750), Vector2.new(60.5, 400), Vector2.new(45, 40) },
+				snow = { 100, 99.5, 80, 60, 20.5, 0 },
+			},
+		},
+		lifts = {
+			{
+				id = 4,
+				kind = "TBar",
+				bottom = Vector2.new(170, 40),
+				top = Vector2.new(170, 750),
+				level = 2,
+				paid = 25_000,
+				colors = { 4, 5, 6 },
+			},
+		},
+	}
+end
+
+-- Profil v7 tel qu'écrit sur disque par la version de la phase 3 (vestiges et histoire).
+local function v7Record(): { [string]: any }
+	return {
+		schemaVersion = 7,
+		cents = 123_456,
+		startingBalanceGranted = true,
+		station = StationCodec.Encode(v7Station()),
+		stats = {
+			totalEarned = 250_000,
+			totalSpent = 140_000,
+			playTimeSeconds = 5_400,
+			sessionCount = 6,
+			skiersWelcomed = 420,
+			chocolatesServed = 230,
+			customerEarned = 210_000,
+			bonusEarned = 40_000,
+			openSeconds = 3_900,
+		},
+		objectivesCompleted = {
+			TraceSlope = NOW - 5_000,
+			OpenStation = NOW - 4_900,
+			BuildRental = NOW - 4_800,
+			BuildCafe = NOW - 4_700,
+			Star1 = NOW - 4_000,
+			UpgradeLift = NOW - 3_000,
+			Welcome100Skiers = NOW - 100,
+		},
+		reputation = 88.25,
+		stars = 3,
+		giftsPending = 1,
+		settings = SettingsRules.Encode(SettingsRules.Defaults()),
+		cinematicsSeen = { Arrival = NOW - 5_000 },
+		landmarkGifts = { WelcomeArch = NOW - 300 },
+		heritage = { Fence = HeritageTypes.CLEARED, Buvette = 2 },
+		story = StoryRules.Encode({
+			done = { Ch01M1 = NOW - 4_000, Ch01M2 = NOW - 3_000 },
+			finds = {
+				Ch01M1 = { cents = 450, souvenir = 0, at = NOW - 4_000 },
+				Ch01M2 = { cents = 0, souvenir = 1, at = NOW - 3_000 },
+			},
+			pity = 1,
+			souvenirs = 1,
+		}),
+		createdAt = NOW - 10_000,
+		lastSavedAt = NOW - 60,
+		lastLogoutAt = NOW - 60,
+		processedPurchases = {},
+	}
+end
+
+local function assertAlphaDefaults(data: PlayerData.PlayerData)
+	SameDeep(
+		AlphaSave.Encode(data),
+		AlphaSave.Encode(AlphaSave.Defaults()),
+		"champs v8 = défauts (aucun gain rétroactif)"
+	)
+	Equal(data.away.departedAt, 0, "aucun gain hors ligne au premier chargement de l'alpha")
+	Equal(data.returnReward.anchorAt, 0, "repère de retour posé au premier chargement (lot 4)")
+	Equal(data.collection.chests, 0)
+	Equal(data.chalet.ownedAt, 0)
+	Equal(data.chalet.spawn, "Base")
+	Equal(data.guide.best, 0)
+end
+
+-- Champs v8 remplis (valeurs valides) pour l'aller-retour.
+local function richAlpha(data: PlayerData.PlayerData)
+	data.domain = { nightLightsPaid = 30_000, lastDawnPaid = 1_500_000 }
+	data.staff = { SnowGroomer = { grade = 3, hired = true }, Waiter = { grade = 2, hired = false } }
+	data.away = { departedAt = NOW - 3_600, refCents = 12_345, roles = 2, wasOpen = true, teleport = false }
+	data.returnReward = { anchorAt = NOW - 50_000, unseen = 2 }
+	data.collection = {
+		owned = { FirLights = true, BenchCarved = true, LampLantern = true },
+		applied = { { objectId = 5, variant = "FirLights" } },
+		chests = 4,
+		shards = 135,
+		coopDay = 20_833,
+	}
+	data.chalet = {
+		ownedAt = NOW - 2_000,
+		paid = 240_000,
+		spawn = "Chalet",
+		nextId = 3,
+		items = {
+			{ id = 1, item = "Sofa", x = 1.5, y = 0, z = -2, rot = 6, paid = 12_000, variant = "" },
+			{ id = 2, item = "Lantern", x = -3, y = 8.5, z = 4, rot = 0, paid = 5_000, variant = "LampLantern" },
+		},
+		stored = { { kind = "Bench", paid = 1_500, gifted = false, variant = "BenchCarved", colors = { 1, 0, 2 } } },
+	}
+	data.discoveries = { OldBell = NOW - 700, FrozenSled = NOW - 600 }
+	data.guide = { flakes = 3, best = 4, nextVisitIn = 1_200, boostLeft = 900, boostPct = 10 }
+	data.social = { likesReceived = 7, likesGiven = { u123456 = 20_833, u98765 = 20_832 } }
+end
+
+local function fieldsOf(corrections: { PlayerData.Correction }): { [string]: number }
+	local out: { [string]: number } = {}
+	for _, correction in corrections do
+		out[correction.field] = (out[correction.field] or 0) + 1
+	end
+	return out
+end
+
+return function(test: TestKit.TestFn)
+	test("schéma v8 : version 8, profil neuf avec les champs de l'alpha à leurs défauts", function()
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 8)
+		local data = PlayerData.Default(NOW)
+		Equal(data.schemaVersion, 8)
+		assertAlphaDefaults(data)
+		Equal(#Alpha.V8Fields, 9)
+	end)
+
+	test("migration v7 -> v8 : profil v7 réel type chargé SANS PERTE, champs de l'alpha par défaut", function()
+		local record = v7Record()
+		local data, err, dropped, corrections, migratedFrom = PlayerData.Migrate(record, NOW)
+		Nil(err)
+		assert(data, "profil attendu")
+		Equal(migratedFrom, 7)
+		Equal(dropped, 0, "aucun objet de station écarté")
+		Equal(#corrections, 0, "aucune correction")
+		Equal(data.schemaVersion, 8)
+		-- Tout ce que le v7 contenait repart identique sur disque.
+		local encoded = PlayerData.Encode(data) :: any
+		for key, value in record do
+			if key ~= "schemaVersion" then
+				SameDeep(encoded[key], value, `v7.{key}`)
+			end
+		end
+		Equal(data.cents, 123_456)
+		Equal(data.reputation, 88.25)
+		Equal(#data.station.buildings, 3)
+		Equal(data.heritage.Buvette, 2, "buvette réparée conservée")
+		Equal(data.story.finds.Ch01M1.cents, 450, "trouvaille conservée")
+		assertAlphaDefaults(data)
+		Equal(record.schemaVersion, 7, "table lue non modifiée")
+		Nil(record.chalet)
+	end)
+
+	test("migration v7 -> v8 : profil vide (nil, v7 minimal) sans erreur", function()
+		local fresh, freshErr = PlayerData.Migrate(nil, NOW)
+		Nil(freshErr)
+		assert(fresh, "profil neuf attendu")
+		Equal(fresh.schemaVersion, 8)
+		assertAlphaDefaults(fresh)
+		local minimal, err, dropped, _, migratedFrom = PlayerData.Migrate({ schemaVersion = 7 }, NOW)
+		Nil(err)
+		assert(minimal, "profil attendu")
+		Equal(migratedFrom, 7)
+		Equal(dropped, 0)
+		Equal(minimal.startingBalanceGranted, true, "E2-03 inchangé : absent = déjà versé")
+		assertAlphaDefaults(minimal)
+		-- v1 -> v8 en chaîne.
+		local fromV1, errV1 = PlayerData.Migrate({ schemaVersion = 1, euros = 0 }, NOW)
+		Nil(errV1)
+		assert(fromV1, "profil attendu")
+		Equal(fromV1.schemaVersion, 8)
+		assertAlphaDefaults(fromV1)
+	end)
+
+	test(
+		"garde contre la re-migration : un v8 réétiqueté v7 est REFUSÉ (cabane, coffres, Guide protégés)",
+		function()
+			local original = PlayerData.Default(NOW - 100)
+			original.startingBalanceGranted = true
+			richAlpha(original)
+			local relabeled = PlayerData.Encode(original) :: any
+			relabeled.schemaVersion = 7
+			local data, err = PlayerData.Migrate(relabeled, NOW)
+			Nil(data, "aucun profil : aucune écriture, Kick")
+			Equal(err, "MigrationFailed")
+			-- Un seul champ v8 suffit.
+			for _, field in Alpha.V8Fields do
+				local record = v7Record()
+				record[field] = {}
+				local _, fieldErr = PlayerData.Migrate(record, NOW)
+				Equal(fieldErr, "MigrationFailed", `champ v8 {field} dans un v7`)
+			end
+			-- Un v8 relu n'est pas re-migré : identique à lui-même.
+			local encoded = PlayerData.Encode(original)
+			local again, againErr, _, corrections, migratedFrom = PlayerData.Migrate(PlayerData.DeepCopy(encoded), NOW)
+			Nil(againErr)
+			assert(again, "profil attendu")
+			Nil(migratedFrom, "aucune migration pour un v8")
+			Equal(#corrections, 0)
+			SameDeep(PlayerData.Encode(again), encoded, "v8 stable")
+		end
+	)
+
+	test("aller-retour v8 : champs de l'alpha identiques après reconnexion", function()
+		local original = PlayerData.Default(NOW - 100)
+		original.startingBalanceGranted = true
+		richAlpha(original)
+		local encoded = PlayerData.Encode(original)
+		local data, err, _, corrections = PlayerData.Migrate(PlayerData.DeepCopy(encoded), NOW)
+		Nil(err)
+		assert(data, "profil attendu")
+		Equal(#corrections, 0)
+		Equal(data.staff.SnowGroomer.grade, 3)
+		Equal(data.staff.SnowGroomer.hired, true)
+		Equal(data.staff.Waiter.hired, false, "renvoyé, formation gardée")
+		Equal(data.staff.Waiter.grade, 2)
+		Nil(data.staff.Cashier)
+		Equal(data.away.refCents, 12_345)
+		Equal(data.away.wasOpen, true)
+		Equal(data.chalet.spawn, "Chalet")
+		Equal(#data.chalet.items, 2)
+		Equal(data.chalet.items[2].y, 8.5)
+		Equal(data.chalet.items[2].variant, "LampLantern")
+		Equal(data.chalet.stored[1].colors[3], 2)
+		Equal(data.collection.owned.BenchCarved, true)
+		Equal(data.collection.applied[1].objectId, 5)
+		Equal(data.collection.shards, 135)
+		Equal(data.discoveries.OldBell, NOW - 700)
+		Equal(data.guide.best, 4)
+		Equal(data.social.likesGiven.u123456, 20_833)
+		SameDeep(AlphaSave.Encode(data), AlphaSave.Encode(original), "champs v8")
+	end)
+
+	test("plafonds par champ : valeurs bornées, entrées écartées, cohérence prudente (jamais de gain)", function()
+		local record = PlayerData.Encode(PlayerData.Default(NOW)) :: any
+		record.startingBalanceGranted = true
+		local items = {}
+		for i = 1, Limits.SchemaMaxChaletItems + 5 do
+			table.insert(items, { i, "Chair", 0, 0, 0, 0, 5_000, "" })
+		end
+		table.insert(items, { 999, "Chair", 9_999, 0, 0, 0, 5_000, "" }) -- hors de la cabane
+		record.chalet = { o = NOW - 10, p = 240_000, s = 1, n = 1, i = items, r = { { "Hotel", 100, 0, "", 0, 0, 0 } } }
+		local owned = {}
+		for i = 1, Limits.SchemaMaxCosmetics + 3 do
+			table.insert(owned, `Item{i}`)
+		end
+		table.insert(owned, "Item1") -- doublon
+		table.insert(owned, "1bad") -- format invalide
+		record.collection = {
+			o = owned,
+			a = { Item2 = { 7 }, Item3 = { 7 }, NotOwned = { 8 } },
+			c = 500,
+			s = 0 / 0,
+			k = -4,
+		}
+		record.staff = { SnowGroomer = 2, Waiter = 9, Cashier = 0, Janitor = 1 }
+		record.away = { t = NOW - 60, r = Limits.MaxOfflineRefCents * 10, n = 7, o = 2, p = 1 }
+		record.returnReward = { a = NOW, u = 9 }
+		record.domain = { l = -5, d = 12.7 }
+		record.guide = { f = 4, b = 2, v = 1e9, l = -1, p = 250 }
+		local discoveries = {}
+		for i = 1, Limits.SchemaMaxDiscoveries + 4 do
+			discoveries[`Find{string.format("%02d", i)}`] = NOW
+		end
+		discoveries["bad key"] = NOW
+		record.discoveries = discoveries
+		local given = {}
+		for i = 1, Limits.SchemaMaxLikesGiven + 8 do
+			given[`u{1000 + i}`] = i
+		end
+		given["123"] = 5 -- sans préfixe
+		record.social = { r = 3, g = given }
+		local data, err, _, corrections = PlayerData.Migrate(record, NOW)
+		Nil(err)
+		assert(data, "profil attendu")
+		local fixed = fieldsOf(corrections)
+		-- Cabane : au plus SchemaMaxChaletItems objets, objet hors de la cabane et genre rangé inconnu écartés.
+		Equal(#data.chalet.items, Limits.SchemaMaxChaletItems)
+		Equal(#data.chalet.stored, 0, "Hotel n'est pas une décoration du catalogue")
+		Equal(data.chalet.nextId, Limits.SchemaMaxChaletItems + 1, "nextId réparé au-delà du plus grand identifiant")
+		Equal(data.chalet.spawn, "Chalet")
+		True((fixed.chalet or 0) > 0, "correction chalet")
+		-- Collection.
+		local ownedCount = 0
+		for _ in data.collection.owned do
+			ownedCount += 1
+		end
+		Equal(ownedCount, Limits.SchemaMaxCosmetics)
+		Equal(#data.collection.applied, 1, "un seul objet 7, variante non possédée écartée")
+		Equal(data.collection.applied[1].variant, "Item2")
+		Equal(data.collection.chests, Limits.SchemaMaxChests, "coffres bornés")
+		Equal(data.collection.shards, 0, "NaN -> 0")
+		Equal(data.collection.coopDay, 0)
+		True((fixed.collection or 0) > 0)
+		-- Employés : rôle inconnu, grade 0 ou hors format écartés.
+		Equal(data.staff.SnowGroomer.grade, 2)
+		Nil(data.staff.Waiter)
+		Nil(data.staff.Cashier)
+		Nil((data.staff :: any).Janitor)
+		-- Absence et retour bornés.
+		Equal(data.away.refCents, Limits.MaxOfflineRefCents)
+		Equal(data.away.roles, #Alpha.StaffRoleList)
+		Equal(data.away.wasOpen, false, "valeur inconnue -> station fermée (0 €)")
+		Equal(data.away.teleport, true)
+		Equal(data.returnReward.unseen, Limits.SchemaMaxReturnStack)
+		Equal(data.domain.nightLightsPaid, 0)
+		Equal(data.domain.lastDawnPaid, 12)
+		-- Guide : meilleur niveau relevé au niveau actuel (déjà récompensé), secondes et % bornés.
+		Equal(data.guide.flakes, 4)
+		Equal(data.guide.best, 4)
+		Equal(data.guide.nextVisitIn, Limits.SchemaMaxGuideSeconds)
+		Equal(data.guide.boostLeft, 0)
+		Equal(data.guide.boostPct, Limits.SchemaMaxBoostPct)
+		-- Découvertes et « j'aime ».
+		local found = 0
+		for _ in data.discoveries do
+			found += 1
+		end
+		Equal(found, Limits.SchemaMaxDiscoveries)
+		local likes = 0
+		for _ in data.social.likesGiven do
+			likes += 1
+		end
+		Equal(likes, Limits.SchemaMaxLikesGiven)
+		Equal(
+			data.social.likesGiven[`u{1000 + Limits.SchemaMaxLikesGiven + 8}`],
+			Limits.SchemaMaxLikesGiven + 8,
+			"les plus récents gardés"
+		)
+		Nil(data.social.likesGiven["123"])
+		for _, field in { "staff", "away", "returnReward", "domain", "guide", "discoveries", "social" } do
+			True((fixed[field] or 0) > 0, `correction {field}`)
+		end
+	end)
+
+	test("cohérence prudente : cabane non achetée -> objets écartés et apparition au front de neige", function()
+		local record = PlayerData.Encode(PlayerData.Default(NOW)) :: any
+		record.startingBalanceGranted = true
+		record.chalet = { o = 0, p = 0, s = 1, n = 1, i = { { 1, "Sofa", 0, 0, 0, 0, 100, "" } }, r = {} }
+		local data = PlayerData.Migrate(record, NOW)
+		assert(data, "profil attendu")
+		Equal(data.chalet.spawn, "Base")
+		Equal(#data.chalet.items, 0)
+		-- Valeurs de forme inattendue : défauts, sans erreur.
+		local broken = PlayerData.Encode(PlayerData.Default(NOW)) :: any
+		broken.startingBalanceGranted = true
+		broken.chalet = "x"
+		broken.collection = 5
+		broken.guide = { f = "x" }
+		local repaired, err = PlayerData.Migrate(broken, NOW)
+		Nil(err)
+		assert(repaired, "profil attendu")
+		Equal(repaired.chalet.ownedAt, 0)
+		Equal(repaired.collection.chests, 0)
+		Equal(repaired.guide.flakes, 0)
+	end)
+
+	test("taille : profil au pire cas de l'alpha (plafonds de jeu, identifiants les plus longs) < 16 Ko", function()
+		local data = PlayerData.Default(NOW)
+		data.startingBalanceGranted = true
+		data.cents = 1_000_000_000_000
+		local buildings: { Station.BuildingRecord } = {}
+		for i = 1, Limits.MaxBuildings do
+			table.insert(buildings, {
+				id = 100_000 + i,
+				kind = "BollardLight",
+				x = -1234.5,
+				z = 2345.5,
+				rot = 23,
+				level = 2,
+				paid = 150_000,
+				gifted = false,
+				colors = { 8, 8, 8 },
+				fineRot = 14,
+			})
+		end
+		local slopes: { Station.SlopeRecord } = {}
+		for k = 1, Limits.Alpha.MaxSlopes do
+			local points = {}
+			for _ = 1, 10 do
+				table.insert(points, Vector2.new(-1234.5, 2345.5))
+			end
+			table.insert(
+				slopes,
+				{ id = 200_000 + k, width = 40, paid = 8_000, points = points, snow = table.create(20, 99.5) }
+			)
+		end
+		local lifts: { Station.LiftRecord } = {}
+		for k = 1, Limits.Alpha.MaxLifts do
+			table.insert(lifts, {
+				id = 300_000 + k,
+				kind = "TBar",
+				bottom = Vector2.new(-1234.5, 2345.5),
+				top = Vector2.new(-1234.5, 2000.5),
+				level = 2,
+				paid = 150_000,
+				colors = { 8, 8, 8 },
+			})
+		end
+		data.station = { nextId = 400_000, buildings = buildings, slopes = slopes, lifts = lifts }
+		-- 13 objectifs de la phase 3 + 13 de l'alpha + marge : 30 identifiants de 24 caractères.
+		for i = 1, 30 do
+			data.objectivesCompleted[string.format("Objective%015d", i)] = NOW
+		end
+		for i = 1, 20 do
+			data.cinematicsSeen[string.format("Cinematic%011d", i)] = NOW
+		end
+		for _, id in Heritage.Order do
+			data.heritage[id] = HeritageTypes.CLEARED
+		end
+		-- Histoire de l'alpha : chapitres 1 à 7 (D13 : 8 à 10 au lancement), 6 missions par chapitre au plus.
+		for i = 1, 42 do
+			local mission = string.format("Ch%02dM%d", (i - 1) // 6 + 1, (i - 1) % 6 + 1)
+			data.story.done[mission] = NOW
+			data.story.finds[mission] = { cents = 123_450, souvenir = 0, at = NOW }
+		end
+		-- Identifiant de longueur maximale (préfixe + chiffres, tous distincts).
+		local function id(prefix: string, i: number): string
+			local digits = Limits.CatalogIdMaxLength - #prefix
+			return prefix .. string.format(`%0{digits}d`, i)
+		end
+		data.staff = {
+			SnowGroomer = { grade = 3, hired = true },
+			Waiter = { grade = 3, hired = true },
+			Cashier = { grade = 3, hired = true },
+		}
+		data.domain = { nightLightsPaid = 30_000, lastDawnPaid = 1_500_000 }
+		data.away =
+			{ departedAt = NOW, refCents = Limits.MaxOfflineRefCents, roles = 3, wasOpen = true, teleport = false }
+		data.returnReward = { anchorAt = NOW, unseen = 3 }
+		local owned: { [string]: boolean } = {}
+		for i = 1, 24 do
+			owned[id("Variant", i)] = true
+		end
+		local applied: { Alpha.AppliedVariant } = {}
+		for i = 1, Limits.MaxBuildings do
+			table.insert(applied, { objectId = 100_000 + i, variant = id("Variant", (i - 1) % 24 + 1) })
+		end
+		data.collection =
+			{ owned = owned, applied = applied, chests = Limits.SchemaMaxChests, shards = 999_999, coopDay = 20_833 }
+		local items: { Alpha.ChaletItem } = {}
+		for i = 1, Limits.Alpha.MaxChaletItems do
+			table.insert(items, {
+				id = 50_000 + i,
+				item = id("Furniture", i),
+				x = -127.5,
+				y = 127.5,
+				z = -127.5,
+				rot = 23,
+				paid = 50_000,
+				variant = id("Variant", i % 24 + 1),
+			})
+		end
+		local stored: { Alpha.StoredDecor } = {}
+		for i = 1, Limits.Alpha.MaxStoredDecor do
+			table.insert(stored, {
+				kind = "BollardLight",
+				paid = 150_000,
+				gifted = false,
+				variant = id("Variant", i),
+				colors = { 8, 8, 8 },
+			})
+		end
+		data.chalet =
+			{ ownedAt = NOW, paid = 240_000, spawn = "Chalet", nextId = 60_000, items = items, stored = stored }
+		for i = 1, 12 do
+			data.discoveries[id("Discovery", i)] = NOW
+		end
+		data.guide = { flakes = 5, best = 5, nextVisitIn = 14_400, boostLeft = 14_400, boostPct = 50 }
+		for i = 1, Limits.SchemaMaxLikesGiven do
+			data.social.likesGiven[`u{9_000_000_000 + i}`] = 20_833
+		end
+		data.social.likesReceived = 1_000_000
+		local encoded, droppedOnEncode = PlayerData.Encode(data)
+		Equal(droppedOnEncode, 0)
+		local record = {
+			data = encoded,
+			session = { jobId = string.rep("0", 36), sessionId = string.rep("0", 38), lockedAt = NOW },
+		}
+		local bytes = #HttpService:JSONEncode(record)
+		True(bytes < BUDGET_BYTES, `profil au pire cas : {bytes} octets (budget {BUDGET_BYTES})`)
+		True(bytes < Limits.MaxEncodedBytes, "sous le seuil d'anomalie")
+		-- Le pire cas de jeu tient dans les plafonds du FORMAT : rien n'est écarté ni corrigé à la relecture.
+		local reread, err, dropped, corrections = PlayerData.Migrate(PlayerData.DeepCopy(encoded), NOW)
+		Nil(err)
+		assert(reread, "profil attendu")
+		Equal(dropped, 0)
+		local fixed = fieldsOf(corrections)
+		for _, field in Alpha.V8Fields do
+			Nil(fixed[field], `aucune correction {field} au pire cas de jeu`)
+		end
+		print(`[SaveV8] Profil au pire cas de l'alpha : {bytes} octets (budget {BUDGET_BYTES})`)
+	end)
+end
