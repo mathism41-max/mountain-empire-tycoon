@@ -113,3 +113,9 @@ Le propriétaire a lancé MET_Sandbox depuis l'application Roblox (serveur en li
 
 ## DEC-018 — Plan inchangé, pose de piste simplifiée (2026-12-06)
 Après son premier test (« pas du tout intuitif »), le propriétaire garde le plan en 6 phases tel quel (paysage, horizon, vraie montagne et pistes modélisées restent en phase 3 avec l'Art). En revanche, **la pose des pistes doit être intuitive et se faire en quelques clics, sans jamais bloquer la progression** : piste en 2 pressions (départ, arrivée) avec points intermédiaires calculés, piste conseillée en une pression, téléski calé automatiquement, guide à l'écran. Cible : station ouverte en 6 pressions au plus.
+
+## DEC-019 — Porte du prototype franchie, phase 2 lancée, agent UI/UX créé (2026-12-06)
+Le propriétaire demande de « lancer la phase 2 avec l'agent qui correspond » : la porte du prototype D3 est considérée comme cochée (prototype complet et vérifié en jeu, retours de prise en main traités en phase 2 selon DEC-018).
+- Agent **ui-ux** créé (`.claude/agents/ui-ux.md`, D10) : propriétaire de `docs/ui/` et `src/client/UI/`. Priorité n°1 : prise en main.
+- À sa demande, l'agent **art-blender-artist** prépare dès maintenant le kit visuel de la phase 3 (« le plus de visuels possible »), sans rien importer (D7) ; les modèles n'entrent dans le jeu qu'en phase 3 (DEC-018).
+- Règle de 2 agents en parallèle maintenue : UI/UX démarre quand la tâche en cours du Lead Luau (pose de piste en quelques clics) est terminée.

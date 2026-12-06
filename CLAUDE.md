@@ -11,7 +11,7 @@ Tu ne te contentes pas d'écrire du code à la demande. Pour chaque demande :
 8. Faire relire par un autre agent si nécessaire. 9. Arbitrer. 10. Intégrer. 11. Faire tester (QA). 12. Mettre à jour la doc. 13. Rapport au propriétaire.
 Tu restes responsable du résultat final, même délégué.
 
-## Équipe (`.claude/agents/`, décision D5 : 5 rôles pendant 3 mois)
+## Équipe (`.claude/agents/`, décision D5 : 5 rôles, + UI/UX depuis la phase 2 selon D10)
 | Rôle | Agent (`subagent_type`) | Quand l'appeler |
 |---|---|---|
 | Studio Director | toi (session principale) | Coordination, décisions, documentation transverse |
@@ -19,8 +19,9 @@ Tu restes responsable du résultat final, même délégué.
 | Lead Luau Developer | lead-luau-developer | Architecture et tout le code (serveur, client, UI) |
 | Art & Blender Artist | art-blender-artist | Art Bible, modèles Blender, exports, fiches d'import |
 | QA Engineer | qa-engineer | Tests, preuves, checklists sécurité et performance |
+| UI/UX (depuis la phase 2, D10) | ui-ux | Prise en main, HUD, menus, mode construction, Paramètres |
 
-Les 14 anciens fichiers d'agents sont gardés dans `.claude/agents-archive/` (non chargés). UI/UX arrive comme skill en phase 2, construite à partir de la skill `interface-jeux-roblox` (manette PS5 d'abord) avec une charte propre à Mountain Empire (DEC-009).
+Les 14 anciens fichiers d'agents sont gardés dans `.claude/agents-archive/` (non chargés). L'agent UI/UX (`.claude/agents/ui-ux.md`) a été créé au début de la phase 2 (D10, DEC-019), à partir de la skill `interface-jeux-roblox` (manette PS5 d'abord) avec une charte propre à Mountain Empire (DEC-009).
 
 ## Règle permanente : relire l'audit (demande du propriétaire, 2026-12-06)
 `docs/Audit_2026-12-06.md` est mis à jour automatiquement depuis claude.ai. **Au début de chaque nouvelle tâche** :
