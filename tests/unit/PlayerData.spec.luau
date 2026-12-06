@@ -285,7 +285,7 @@ return function(test: TestKit.TestFn)
 		Nil(err)
 		assert(data, "profil attendu")
 		Equal(data.cents, 1_250, "partie entière")
-		Equal(data.startingBalanceGranted, false, "non booléen -> repli false")
+		Equal(data.startingBalanceGranted, true, "E2-03 : non booléen -> repli true (déjà versé)")
 		Equal(data.stats.totalEarned, 100, "valeur valide inchangée")
 		Equal(data.stats.sessionCount, 0, "négatif borné à 0")
 		Equal(data.stats.playTimeSeconds, 0, "NaN -> repli 0")
@@ -337,7 +337,7 @@ return function(test: TestKit.TestFn)
 			local byField = fieldsOf(corrections)
 			True(byField["objectivesCompleted"] ~= nil, "une correction globale")
 			local notTable, _, _, notTableCorrections =
-				PlayerData.Migrate({ schemaVersion = 2, objectivesCompleted = 5 }, NOW)
+				PlayerData.Migrate({ schemaVersion = 2, startingBalanceGranted = true, objectivesCompleted = 5 }, NOW)
 			assert(notTable, "profil attendu")
 			Nil(next(notTable.objectivesCompleted))
 			Equal(#notTableCorrections, 1)
@@ -349,7 +349,8 @@ return function(test: TestKit.TestFn)
 		for i = 1, Limits.SchemaMaxObjectives + 6 do
 			set[string.format("Obj%03d", i)] = NOW
 		end
-		local data, _, _, corrections = PlayerData.Migrate({ schemaVersion = 2, objectivesCompleted = set }, NOW)
+		local data, _, _, corrections =
+			PlayerData.Migrate({ schemaVersion = 2, startingBalanceGranted = true, objectivesCompleted = set }, NOW)
 		assert(data, "profil attendu")
 		local count = 0
 		for _ in data.objectivesCompleted do
@@ -377,5 +378,48 @@ return function(test: TestKit.TestFn)
 		Equal(original.stats.totalSpent, 0)
 		Nil(original.objectivesCompleted.TraceSlope)
 		True(copy ~= original and copy.station ~= original.station)
+	end)
+
+	-- ===== Revue QA jalon 2 (docs/reports/security-jalon2.md) =====
+
+	test(
+		"E2-02 : enregistrement v2 réétiqueté schemaVersion = 1 -> MigrationFailed (aucune re-migration)",
+		function()
+			local original = PlayerData.Default(NOW - 100)
+			original.cents = 69_500
+			original.startingBalanceGranted = true
+			original.objectivesCompleted = { BuildRental = NOW - 50 }
+			local relabeled = PlayerData.Encode(original) :: any
+			relabeled.schemaVersion = 1
+			local data, err = PlayerData.Migrate(relabeled, NOW)
+			Nil(data, "aucun profil : le service n'écrit rien et expulse")
+			Equal(err, "MigrationFailed")
+			-- Un seul champ v2 suffit à refuser, même avec un champ euros.
+			local mixed = jalon1Record()
+			mixed.cents = 100
+			local _, errMixed = PlayerData.Migrate(mixed, NOW)
+			Equal(errMixed, "MigrationFailed")
+			-- Un vrai v1 (champ euros présent, même corrompu) migre toujours.
+			local trueV1 = PlayerData.Migrate({ schemaVersion = 1, euros = "abc" }, NOW)
+			True(trueV1 ~= nil, "v1 corrompu toujours accepté et assaini")
+		end
+	)
+
+	test("E2-03 : drapeau startingBalanceGranted absent ou corrompu dans un v2 -> true + correction", function()
+		local absent, errAbsent, _, absentCorrections = PlayerData.Migrate({ schemaVersion = 2, cents = 500 }, NOW)
+		Nil(errAbsent)
+		assert(absent, "profil attendu")
+		Equal(absent.startingBalanceGranted, true, "jamais un second versement des 180 €")
+		local byField = fieldsOf(absentCorrections)
+		True(byField["startingBalanceGranted"] ~= nil, "champ absent journalisé")
+		Equal(#absentCorrections, 1)
+		local corrupt = PlayerData.Migrate({ schemaVersion = 2, startingBalanceGranted = 0 }, NOW)
+		assert(corrupt, "profil attendu")
+		Equal(corrupt.startingBalanceGranted, true)
+		-- v1 migré : false posé explicitement par la migration, sans correction.
+		local migrated, _, _, migratedCorrections = PlayerData.Migrate(jalon1Record(), NOW)
+		assert(migrated, "profil attendu")
+		Equal(migrated.startingBalanceGranted, false)
+		Equal(#migratedCorrections, 0)
 	end)
 end

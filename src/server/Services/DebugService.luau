@@ -18,6 +18,13 @@
 --   D:Invoke("Objectives", cible?)                -> liste ordonnée { id, reward, done, completedAt } + current
 --   D:Invoke("Save", cible?)                      -> { ok, storeName } (PlayerDataService.SaveAsync, yield)
 --   D:Invoke("Rejections") / D:Invoke("Anomalies") / D:Invoke("StoreName")
+-- Jalon 3 (construction) :
+--   D:Invoke("Valley", cible?)                     -> vallée du joueur : index, état, origine, zones, spawn
+--   D:Invoke("Valleys")                            -> état des 6 vallées
+--   D:Invoke("ForceOpen", on?, cible?)             -> ouverture forcée de la station (Studio ; on = true par défaut)
+--   D:Invoke("Place", kind, x, z, rot, cible?)     -> ConstructionService.Place (mêmes contrôles que BuildPlace)
+--   D:Invoke("Remove", id, cible?)                 -> ConstructionService.Remove (remboursement réel)
+--   D:Invoke("Buildings", cible?)                  -> bâtiments sauvegardés + modèles présents dans Station
 -- cible (TOUJOURS en dernier) : UserId (number), nom (string), Player, ou nil = premier joueur présent.
 -- Montants en CENTIMES entiers (18000 = 180,00 €). Chaque réponse est une table { ok: boolean, error: string?, ... } ;
 -- aucune erreur n'est levée vers l'appelant.
@@ -33,9 +40,15 @@ local Format = require(ReplicatedStorage.Shared.Utilities.Format)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerData = require(ReplicatedStorage.Shared.Types.PlayerData)
 
+local ConstructionRules = require(ReplicatedStorage.Shared.Utilities.ConstructionRules)
+local World = require(ReplicatedStorage.Shared.Config.World)
+
+local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local StationService = require(script.Parent.StationService)
+local ValleyService = require(script.Parent.ValleyService)
 
 local BINDABLE_NAME = "MET_Debug"
 
@@ -89,6 +102,12 @@ COMMANDS.Help = function(): Reply
 			"Rejections",
 			"Anomalies",
 			"StoreName",
+			"Valley [cible]",
+			"Valleys",
+			"ForceOpen [true|false] [cible]",
+			"Place <kind> <x> <z> <rot> [cible]",
+			"Remove <id> [cible]",
+			"Buildings [cible]",
 		},
 	}
 end
@@ -103,6 +122,8 @@ COMMANDS.Players = function(): Reply
 			cents = player:GetAttribute(ATTR.Cents),
 			currentObjective = player:GetAttribute(ATTR.CurrentObjective),
 			objectivesCompleted = player:GetAttribute(ATTR.ObjectivesCompleted),
+			valleyIndex = ValleyService.GetValleyIndex(player),
+			stationOpen = StationService.IsOpen(player),
 		})
 	end
 	return { ok = true, players = list }
@@ -221,6 +242,148 @@ COMMANDS.Anomalies = function(): Reply
 		ok = true,
 		playerData = PlayerDataService.GetAnomalies(),
 		economy = EconomyService.GetAnomalies(),
+		construction = ConstructionService.GetAnomalies(),
+	}
+end
+
+-- ===== Jalon 3 : vallées et construction =====
+
+local function describeValley(index: number): Reply
+	local origin = ValleyService.GetOriginCFrame(index)
+	local spawn = ValleyService.GetSpawnCFrame(index)
+	local owner = ValleyService.GetOwner(index)
+	local station = ValleyService.GetStationFolder(index)
+	return {
+		index = index,
+		state = ValleyService.GetState(index),
+		owner = if owner then owner.Name else nil,
+		origin = if origin then tostring(origin.Position) else nil,
+		spawn = if spawn then tostring(spawn.Position) else nil,
+		zones = {
+			Building = #ValleyService.GetZones(index, "Building"),
+			Slope = #ValleyService.GetZones(index, "Slope"),
+			Lift = #ValleyService.GetZones(index, "Lift"),
+		},
+		stationChildren = if station then #station:GetChildren() else nil,
+	}
+end
+
+COMMANDS.Valley = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local index = ValleyService.GetValleyIndex(player)
+	if index == nil then
+		return { ok = false, error = "aucune vallée attribuée", mapError = ValleyService.GetMapError() }
+	end
+	local reply = describeValley(index)
+	reply.ok = true
+	reply.occupiedByPlayer = ValleyService.IsOccupiedBy(player)
+	return reply
+end
+
+COMMANDS.Valleys = function(): Reply
+	local list = {}
+	for index = 1, World.ValleyCount do
+		if ValleyService.GetState(index) ~= nil then
+			table.insert(list, describeValley(index))
+		end
+	end
+	return { ok = ValleyService.GetMapError() == nil, mapError = ValleyService.GetMapError(), valleys = list }
+end
+
+-- ForceOpen(on?, cible?) : `on` booléen facultatif (true par défaut) ; sinon le premier argument est la cible.
+COMMANDS.ForceOpen = function(first: unknown, second: unknown): Reply
+	local on = true
+	local target = first
+	if typeof(first) == "boolean" then
+		on = first
+		target = second
+	end
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local ok = StationService.SetForceOpen(player, on)
+	return { ok = ok, open = StationService.IsOpen(player), forced = StationService.IsForced(player) }
+end
+
+COMMANDS.Place = function(kind: unknown, x: unknown, z: unknown, rot: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local before = balanceOf(player)
+	local ok, refusal, record, cost = ConstructionService.Place(player, kind, x, z, rot)
+	local after = balanceOf(player)
+	return {
+		ok = ok,
+		error = refusal,
+		id = if record then record.id else nil,
+		x = if record then record.x else nil,
+		z = if record then record.z else nil,
+		cost = cost,
+		costText = if cost then Format.Money(cost) else nil,
+		before = before,
+		after = after,
+		text = if after then Format.Money(after) else nil,
+		currentObjective = player:GetAttribute(ATTR.CurrentObjective),
+	}
+end
+
+COMMANDS.Remove = function(id: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local before = balanceOf(player)
+	local ok, refusal, refund, record = ConstructionService.Remove(player, id)
+	local after = balanceOf(player)
+	return {
+		ok = ok,
+		error = refusal,
+		kind = if record then record.kind else nil,
+		refund = refund,
+		refundText = if refund then Format.Money(refund) else nil,
+		before = before,
+		after = after,
+		text = if after then Format.Money(after) else nil,
+	}
+end
+
+COMMANDS.Buildings = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local buildings = ConstructionService.GetBuildings(player)
+	if buildings == nil then
+		return { ok = false, error = "profil non chargé" }
+	end
+	local list = {}
+	for _, record in buildings do
+		table.insert(list, {
+			id = record.id,
+			kind = record.kind,
+			x = record.x,
+			z = record.z,
+			rot = record.rot,
+			level = record.level,
+			paid = record.paid,
+			gifted = record.gifted,
+			refund = ConstructionRules.RefundFor(record),
+		})
+	end
+	local index = ValleyService.GetValleyIndex(player)
+	local station = if index then ValleyService.GetStationFolder(index) else nil
+	return {
+		ok = true,
+		valley = index,
+		count = #list,
+		models = if station then #station:GetChildren() else nil,
+		stationOpen = StationService.IsOpen(player),
+		buildings = list,
 	}
 end
 

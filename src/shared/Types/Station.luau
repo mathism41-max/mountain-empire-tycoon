@@ -37,8 +37,9 @@ export type StationData = {
 	lifts: { LiftRecord },
 }
 
--- Refus d'une action (ActionResult.error).
-export type ActionError = "NotLoaded" | "NotOwner" | "OutOfZone" | "Overlap" | "Cap" | "Funds" | "Invalid"
+-- Refus d'une action (ActionResult.error). "Locked" (jalon 3) : élément verrouillé tant que la station n'est
+-- pas ouverte (GDD §5 : location, café et décorations se débloquent à l'ouverture).
+export type ActionError = "NotLoaded" | "NotOwner" | "OutOfZone" | "Overlap" | "Cap" | "Funds" | "Invalid" | "Locked"
 
 -- Métriques calculées par le serveur (jamais sauvegardées, jamais acceptées du client).
 export type SlopeInfo = {
@@ -84,6 +85,8 @@ local Station = {}
 -- Ensembles fermés pour Guard.OneOf et le décodage.
 Station.BuildingKinds = BUILDING_KINDS
 Station.LiftKinds = LIFT_KINDS
+-- Liste ordonnée des genres de bâtiments (même contenu que BuildingKinds).
+Station.BuildingKindList = table.freeze({ "Rental", "Cafe", "Tree", "Bench", "Lamp" } :: { BuildingKind })
 
 function Station.Empty(): StationData
 	return { nextId = 1, buildings = {}, slopes = {}, lifts = {} }

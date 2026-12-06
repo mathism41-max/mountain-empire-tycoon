@@ -1,0 +1,431 @@
+--!strict
+-- ValleyService : attribution des 6 vallées, apparition au Spawn, décor des vallées libres, repère local et zones constructibles. Propriétaire : lead-luau-developer.
+--
+-- Garanties (D1, D2, DEC-011 ; docs/TechnicalArchitecture.md §1, §2) :
+-- - La carte vit dans la place (Workspace.MET_Map, outil tools/studio/BuildGreybox.luau), jamais dans Rojo,
+--   jamais modifiée en jeu (le terrain n'est ni modifié ni sauvegardé). MET_Map absente ou sans vallée
+--   valide : erreur explicite dans la sortie et chaque joueur est expulsé (pas de génération de secours).
+-- - Attribution : à l'arrivée, première vallée libre (1..6) -> "Reserved" ; profil chargé -> "Occupied",
+--   décor Dressing_Abandoned rangé dans ServerStorage, signal ValleyOccupied (ConstructionService reconstruit
+--   la station), puis apparition au Spawn ; départ -> Station vidée, décor remis, "Free". Aucune vallée libre :
+--   Kick « serveur complet ». La sauvegarde ne dépend pas de la vallée (coordonnées locales, DEC-011).
+-- - Players.CharacterAutoLoads = false : le personnage n'apparaît qu'après le chargement, au Spawn de SA
+--   vallée (et y réapparaît après une mort).
+-- - Zones : Parts taguées World.ZoneTag sous Zones, attribut ZoneKind ; indexées une fois à l'Init en zones
+--   orientées du plan local (BuildGeometry), test « point dans la zone » sans rayon.
+-- - Hauteur : ToWorld lance un rayon vertical sur Workspace.Terrain seulement (jamais une hauteur client).
+-- - Aucune Remote. Rien de sauvegardé.
+--
+-- API publique (serveur seulement) :
+--   ValleyService.ValleyAssigned : Signal<(Player, number)>   -- vallée réservée (arrivée)
+--   ValleyService.ValleyOccupied : Signal<(Player, number)>   -- profil chargé, vallée occupée
+--   ValleyService.ValleyReleased : Signal<(Player, number)>   -- départ, vallée libérée
+--   ValleyService.GetValleyIndex(player): number?
+--   ValleyService.IsOccupiedBy(player): boolean               -- vallée occupée (profil chargé) par ce joueur
+--   ValleyService.GetOwner(index): Player?
+--   ValleyService.GetState(index): ValleyState?
+--   ValleyService.GetOriginCFrame(index): CFrame?
+--   ValleyService.ToLocal(index, world: Vector3): Vector2
+--   ValleyService.ToWorld(index, p: Vector2): Vector3?        -- point du terrain, nil si aucun terrain
+--   ValleyService.IsInZone(index, kind: ZoneKind, p: Vector2): boolean
+--   ValleyService.GetZones(index, kind: ZoneKind): { Zone }
+--   ValleyService.GetStationFolder(index): Folder?
+--   ValleyService.GetSpawnCFrame(index): CFrame?
+--   ValleyService.GetMapError(): string?
+--   ValleyService.GetValleyCount(): number
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage.Shared
+local BuildGeometry = require(Shared.Utilities.BuildGeometry)
+local ClientContract = require(Shared.Types.ClientContract)
+local Signal = require(Shared.Utilities.Signal)
+local Station = require(Shared.Types.Station)
+local World = require(Shared.Config.World)
+
+local PlayerDataService = require(script.Parent.PlayerDataService)
+
+type Zone = BuildGeometry.Zone
+type ZoneKind = Station.ZoneKind
+type ValleyState = ClientContract.ValleyState
+
+type Valley = {
+	index: number,
+	model: Model,
+	originCFrame: CFrame,
+	spawn: BasePart,
+	station: Folder,
+	dressing: Instance?,
+	zones: { [string]: { Zone } },
+	state: ValleyState,
+	owner: Player?,
+}
+
+type PlayerState = {
+	index: number,
+	connections: { RBXScriptConnection },
+}
+
+local KICK_FULL = "Ce serveur est complet (6 stations au plus). Rejoins un autre serveur."
+local KICK_NO_MAP = "La carte du jeu est absente de ce serveur. Réessaie dans un instant."
+
+local ZONE_KINDS: { [string]: boolean } = table.freeze({ Building = true, Slope = true, Lift = true })
+
+local VATTR = ClientContract.ValleyAttributes
+local PATTR = ClientContract.PlayerAttributes
+local ZATTR = ClientContract.ZoneAttributes
+
+local ValleyService = {}
+
+ValleyService.ValleyAssigned = Signal.new() :: Signal.Signal<Player, number>
+ValleyService.ValleyOccupied = Signal.new() :: Signal.Signal<Player, number>
+ValleyService.ValleyReleased = Signal.new() :: Signal.Signal<Player, number>
+
+local valleys: { [number]: Valley } = {}
+local players: { [Player]: PlayerState } = {}
+local mapError: string? = nil
+local dressingStore: Folder? = nil
+local raycastParams = RaycastParams.new()
+
+-- ===== Indexation de la carte =====
+
+local function indexZones(valley: Valley, zonesContainer: Instance)
+	for _, descendant in zonesContainer:GetDescendants() do
+		if not descendant:IsA("BasePart") then
+			continue
+		end
+		local kind = descendant:GetAttribute(ZATTR.ZoneKind)
+		if typeof(kind) ~= "string" or not ZONE_KINDS[kind] then
+			warn(`[Valley] Zone ignorée {descendant:GetFullName()} : attribut ZoneKind absent ou invalide`)
+			continue
+		end
+		if not CollectionService:HasTag(descendant, World.ZoneTag) then
+			warn(`[Valley] Zone {descendant:GetFullName()} sans le tag {World.ZoneTag} (indexée quand même)`)
+		end
+		local declared = descendant:GetAttribute(ZATTR.ValleyIndex)
+		if declared ~= nil and declared ~= valley.index then
+			warn(`[Valley] Zone {descendant:GetFullName()} déclarée pour la vallée {declared}, ignorée`)
+			continue
+		end
+		table.insert(
+			valley.zones[kind],
+			table.freeze(BuildGeometry.ZoneFromPart(valley.originCFrame, descendant.CFrame, descendant.Size))
+		)
+	end
+end
+
+-- Lit une vallée ; renvoie nil et la raison si elle est incomplète.
+local function readValley(index: number, container: Instance): (Valley?, string?)
+	local model = container:FindFirstChild(World.ValleyPrefix .. index)
+	if model == nil or not model:IsA("Model") then
+		return nil, `{World.ValleyPrefix}{index} absente (Model attendu)`
+	end
+	local origin = model:FindFirstChild(World.OriginName)
+	local spawn = model:FindFirstChild(World.SpawnName)
+	local station = model:FindFirstChild(World.StationName)
+	local zonesContainer = model:FindFirstChild(World.ZonesName)
+	if origin == nil or not origin:IsA("BasePart") then
+		return nil, `{model.Name}.{World.OriginName} absente (Part attendue)`
+	end
+	if spawn == nil or not spawn:IsA("BasePart") then
+		return nil, `{model.Name}.{World.SpawnName} absente (Part attendue)`
+	end
+	if station == nil or not station:IsA("Folder") then
+		return nil, `{model.Name}.{World.StationName} absent (Folder attendu)`
+	end
+	if zonesContainer == nil then
+		return nil, `{model.Name}.{World.ZonesName} absent`
+	end
+	local valley: Valley = {
+		index = index,
+		model = model,
+		originCFrame = origin.CFrame,
+		spawn = spawn,
+		station = station,
+		dressing = model:FindFirstChild(World.DressingName),
+		zones = { Building = {}, Slope = {}, Lift = {} },
+		state = "Free",
+		owner = nil,
+	}
+	indexZones(valley, zonesContainer)
+	if #valley.zones.Building == 0 then
+		return nil, `{model.Name} : aucune zone "Building"`
+	end
+	return valley, nil
+end
+
+local function publishValley(valley: Valley)
+	local model = valley.model
+	local owner = valley.owner
+	model:SetAttribute(VATTR.ValleyIndex, valley.index)
+	model:SetAttribute(VATTR.State, valley.state)
+	model:SetAttribute(VATTR.OwnerUserId, if owner then owner.UserId else 0)
+	model:SetAttribute(VATTR.OwnerName, if owner then owner.DisplayName else "")
+	model:SetAttribute(VATTR.OriginCFrame, valley.originCFrame)
+end
+
+-- ===== Attribution =====
+
+local function ensureAssigned(player: Player): number?
+	local existing = players[player]
+	if existing then
+		return existing.index
+	end
+	if mapError ~= nil then
+		return nil
+	end
+	for index = 1, World.ValleyCount do
+		local valley = valleys[index]
+		if valley and valley.state == "Free" then
+			valley.state = "Reserved"
+			valley.owner = player
+			players[player] = { index = index, connections = {} }
+			publishValley(valley)
+			player:SetAttribute(PATTR.ValleyIndex, index)
+			ValleyService.ValleyAssigned:Fire(player, index)
+			return index
+		end
+	end
+	return nil
+end
+
+local function placeCharacter(player: Player, character: Model)
+	local state = players[player]
+	if state == nil then
+		return
+	end
+	local valley = valleys[state.index]
+	local root = character:WaitForChild("HumanoidRootPart", 5)
+	if valley == nil or root == nil or players[player] ~= state then
+		return
+	end
+	character:PivotTo(valley.spawn.CFrame + Vector3.new(0, 4, 0))
+end
+
+local function loadCharacter(player: Player)
+	local ok, err = pcall(function()
+		player:LoadCharacter()
+	end)
+	if not ok then
+		warn(`[Valley] LoadCharacter impossible pour {player.UserId} : {err}`)
+	end
+end
+
+local function spawnPlayer(player: Player, state: PlayerState)
+	table.insert(
+		state.connections,
+		player.CharacterAdded:Connect(function(character: Model)
+			task.defer(placeCharacter, player, character)
+			local humanoid = character:WaitForChild("Humanoid", 5)
+			if humanoid and humanoid:IsA("Humanoid") then
+				humanoid.Died:Once(function()
+					task.wait(World.RespawnDelay)
+					if players[player] == state and player.Parent == Players then
+						loadCharacter(player)
+					end
+				end)
+			end
+		end)
+	)
+	task.spawn(loadCharacter, player)
+end
+
+local function onPlayerAdded(player: Player)
+	if mapError ~= nil then
+		warn(`[Valley] Joueur {player.UserId} expulsé : {mapError}`)
+		player:Kick(KICK_NO_MAP)
+		return
+	end
+	if ensureAssigned(player) == nil then
+		player:Kick(KICK_FULL)
+	end
+end
+
+local function onProfileLoaded(player: Player, profile: PlayerDataService.Profile)
+	if PlayerDataService.GetProfile(player) ~= profile or player.Parent ~= Players then
+		return
+	end
+	local index = ensureAssigned(player)
+	if index == nil then
+		return -- carte absente ou serveur complet : l'expulsion est déjà demandée par onPlayerAdded
+	end
+	local valley = valleys[index]
+	local state = players[player]
+	if valley == nil or state == nil or valley.state == "Occupied" then
+		return
+	end
+	valley.state = "Occupied"
+	publishValley(valley)
+	local dressing = valley.dressing
+	if dressing and dressingStore then
+		dressing.Parent = dressingStore
+	end
+	-- Écouteurs synchrones (ConstructionService : reconstruction) AVANT l'apparition du personnage.
+	ValleyService.ValleyOccupied:Fire(player, index)
+	spawnPlayer(player, state)
+end
+
+local function onPlayerRemoving(player: Player)
+	local state = players[player]
+	if state == nil then
+		return
+	end
+	players[player] = nil
+	for _, connection in state.connections do
+		connection:Disconnect()
+	end
+	local valley = valleys[state.index]
+	if valley and valley.owner == player then
+		valley.station:ClearAllChildren()
+		if valley.dressing then
+			valley.dressing.Parent = valley.model
+		end
+		valley.state = "Free"
+		valley.owner = nil
+		publishValley(valley)
+	end
+	ValleyService.ValleyReleased:Fire(player, state.index)
+end
+
+-- ===== API publique =====
+
+function ValleyService.GetValleyIndex(player: Player): number?
+	local state = players[player]
+	return if state then state.index else nil
+end
+
+function ValleyService.IsOccupiedBy(player: Player): boolean
+	local state = players[player]
+	if state == nil then
+		return false
+	end
+	local valley = valleys[state.index]
+	return valley ~= nil and valley.owner == player and valley.state == "Occupied"
+end
+
+function ValleyService.GetOwner(index: number): Player?
+	local valley = valleys[index]
+	return if valley then valley.owner else nil
+end
+
+function ValleyService.GetState(index: number): ValleyState?
+	local valley = valleys[index]
+	return if valley then valley.state else nil
+end
+
+function ValleyService.GetOriginCFrame(index: number): CFrame?
+	local valley = valleys[index]
+	return if valley then valley.originCFrame else nil
+end
+
+function ValleyService.GetSpawnCFrame(index: number): CFrame?
+	local valley = valleys[index]
+	return if valley then valley.spawn.CFrame else nil
+end
+
+function ValleyService.ToLocal(index: number, world: Vector3): Vector2
+	local valley = valleys[index]
+	assert(valley, `[Valley] Vallée {index} inconnue`)
+	return BuildGeometry.ToLocal(valley.originCFrame, world)
+end
+
+-- Point du terrain sous la position locale p (rayon vertical sur Workspace.Terrain seulement), nil si rien.
+function ValleyService.ToWorld(index: number, p: Vector2): Vector3?
+	local valley = valleys[index]
+	if valley == nil then
+		return nil
+	end
+	local flat = BuildGeometry.ToWorldFlat(valley.originCFrame, p)
+	local origin = Vector3.new(flat.X, valley.originCFrame.Y + World.RaycastHeight, flat.Z)
+	local result = Workspace:Raycast(origin, Vector3.new(0, -2 * World.RaycastHeight, 0), raycastParams)
+	return if result then result.Position else nil
+end
+
+function ValleyService.GetZones(index: number, kind: ZoneKind): { Zone }
+	local valley = valleys[index]
+	if valley == nil then
+		return {}
+	end
+	return valley.zones[kind] or {}
+end
+
+function ValleyService.IsInZone(index: number, kind: ZoneKind, p: Vector2): boolean
+	return BuildGeometry.PointInAnyZone(ValleyService.GetZones(index, kind), p)
+end
+
+function ValleyService.GetStationFolder(index: number): Folder?
+	local valley = valleys[index]
+	return if valley then valley.station else nil
+end
+
+function ValleyService.GetMapError(): string?
+	return mapError
+end
+
+function ValleyService.GetValleyCount(): number
+	local count = 0
+	for _ in valleys do
+		count += 1
+	end
+	return count
+end
+
+-- ===== Cycle de vie =====
+
+function ValleyService.Init()
+	Players.CharacterAutoLoads = false
+	raycastParams.FilterType = Enum.RaycastFilterType.Include
+	raycastParams.FilterDescendantsInstances = { Workspace.Terrain }
+
+	local map = Workspace:FindFirstChild(World.MapName)
+	local container = if map then map:FindFirstChild(World.ValleysFolderName) else nil
+	if map == nil or container == nil then
+		mapError = `Workspace.{World.MapName}.{World.ValleysFolderName} absent : lancer une fois `
+			.. "tools/studio/BuildGreybox.luau en mode Édition (execute_luau), puis enregistrer la place"
+		warn(`[Valley] ERREUR : {mapError}. Chaque joueur sera expulsé.`)
+		return
+	end
+	local problems: { string } = {}
+	for index = 1, World.ValleyCount do
+		local valley, problem = readValley(index, container)
+		if valley then
+			valleys[index] = valley
+			publishValley(valley)
+		else
+			table.insert(problems, problem or `vallée {index} invalide`)
+		end
+	end
+	if #problems > 0 then
+		warn(`[Valley] {#problems} vallée(s) inutilisable(s) : {table.concat(problems, " ; ")}`)
+	end
+	if next(valleys) == nil then
+		mapError = `aucune vallée valide dans {World.MapName} ({table.concat(problems, " ; ")})`
+		warn(`[Valley] ERREUR : {mapError}. Chaque joueur sera expulsé.`)
+		return
+	end
+	local store = Instance.new("Folder")
+	store.Name = World.DressingStoreName
+	store.Parent = ServerStorage
+	dressingStore = store
+end
+
+function ValleyService.Start()
+	print(`[Valley] {ValleyService.GetValleyCount()}/{World.ValleyCount} vallée(s) prête(s)`)
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	PlayerDataService.ProfileLoaded:Connect(onProfileLoaded)
+	-- Rattrapage : joueurs arrivés (et peut-être déjà chargés) avant cette connexion.
+	for _, player in Players:GetPlayers() do
+		onPlayerAdded(player)
+		local profile = PlayerDataService.GetProfile(player)
+		if profile then
+			onProfileLoaded(player, profile)
+		end
+	end
+end
+
+return ValleyService

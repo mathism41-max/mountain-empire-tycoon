@@ -36,18 +36,16 @@ local function isDeepFrozen(value: unknown): boolean
 	return true
 end
 
--- Reproduit la séquence d'ObjectiveService.Complete (vérifier, payer, marquer) sur les règles pures.
+-- Séquence d'ObjectiveService.Complete (EconomyRules.CompleteObjective : vérifier, marquer, payer) avec un
+-- paiement simulé par EconomyRules.ApplyCredit.
 local function completeSim(completed: { [string]: number }, balance: number, id: unknown): (boolean, number, string?)
-	local possible, refusal, objective = EconomyRules.CanCompleteObjective(completed, id)
-	if not possible or objective == nil then
-		return false, balance, refusal
-	end
-	local ok, newBalance = EconomyRules.ApplyCredit(balance, objective.reward)
-	if not ok then
-		return false, balance, "PaymentFailed"
-	end
-	completed[objective.id] = NOW
-	return true, newBalance, nil
+	local newBalance = balance
+	local ok, refusal = EconomyRules.CompleteObjective(completed, id, NOW, function(objective)
+		local credited, after = EconomyRules.ApplyCredit(newBalance, objective.reward)
+		newBalance = after
+		return credited
+	end)
+	return ok, newBalance, refusal
 end
 
 return function(test: TestKit.TestFn)
@@ -289,6 +287,57 @@ return function(test: TestKit.TestFn)
 		Equal(EconomyRules.CompletedCount(completed), 3)
 		completed.RetiredObjective = NOW
 		Equal(EconomyRules.CompletedCount(completed), 3, "identifiant hors Config non compté")
+	end)
+
+	-- ===== Revue QA jalon 2 (docs/reports/security-jalon2.md) =====
+
+	test("E2-01 : réentrance pendant le paiement -> AlreadyCompleted, prime versée une seule fois", function()
+		local completed: { [string]: number } = {}
+		local balance = 0
+		local reentrantRefusal: string? = "pas appelé"
+		local payments = 0
+		local function pay(objective: any): boolean
+			payments += 1
+			local ok, after = EconomyRules.ApplyCredit(balance, objective.reward)
+			balance = after
+			-- Écouteur synchrone (comme BalanceChanged) qui rappelle Complete pour le même objectif.
+			if payments == 1 then
+				local again, refusal = EconomyRules.CompleteObjective(completed, "BuildCafe", NOW, pay)
+				Equal(again, false, "l'appel réentrant ne doit pas réussir")
+				reentrantRefusal = refusal
+			end
+			return ok
+		end
+		local ok = EconomyRules.CompleteObjective(completed, "BuildCafe", NOW, pay)
+		True(ok)
+		Equal(reentrantRefusal, "AlreadyCompleted")
+		Equal(payments, 1, "un seul paiement")
+		Equal(balance, 3_000, "30,00 € une seule fois")
+		Equal(completed.BuildCafe, NOW)
+	end)
+
+	test("E2-01 : paiement refusé -> objectif démarqué (pourra être validé plus tard)", function()
+		local completed: { [string]: number } = {}
+		local ok, refusal = EconomyRules.CompleteObjective(completed, "Star1", NOW, function()
+			return false
+		end)
+		Equal(ok, false)
+		Equal(refusal, "PaymentFailed")
+		Nil(completed.Star1, "marquage annulé")
+		local _, newBalance = completeSim(completed, Limits.MaxCents - 100, "Star1")
+		Equal(newBalance, Limits.MaxCents - 100, "plafond : prime refusée, solde inchangé")
+		Nil(completed.Star1)
+	end)
+
+	test("E2-04 : Credit public refuse Starting et Objective, accepte Customer, Refund et Debug", function()
+		Equal(EconomyRules.IsPublicCreditReason("Starting"), false)
+		Equal(EconomyRules.IsPublicCreditReason("Objective"), false)
+		True(EconomyRules.IsPublicCreditReason("Customer"))
+		True(EconomyRules.IsPublicCreditReason("Refund"))
+		True(EconomyRules.IsPublicCreditReason("Debug"))
+		Equal(EconomyRules.IsPublicCreditReason("Slope"), false, "raison de débit")
+		Equal(EconomyRules.IsPublicCreditReason(nil), false)
+		Equal(EconomyRules.IsPublicCreditReason(42), false)
 	end)
 
 	-- ===== Affichage =====

@@ -1,0 +1,281 @@
+--!strict
+-- BuildingModels : modèles greybox des bâtiments et décorations, générés en code (Parts simples, ancrées). Propriétaire : lead-luau-developer.
+-- Partagé : le serveur crée les vrais bâtiments (ConstructionService), le client crée l'aperçu fantôme
+-- (BuildController, MakeGhost). Modèles provisoires, remplacés par les assets de l'Art (3D Importer, D7).
+-- Pivot du Model = centre de l'emprise au niveau du sol, axes locaux = ceux de l'emprise (Config/Buildings).
+-- Palette : docs/ART_BIBLE.md §2. Aucun mesh, aucune texture, aucun son.
+
+local Buildings = require(script.Parent.Parent.Config.Buildings)
+
+local COLORS = table.freeze({
+	Snow = Color3.fromHex("F4F7FB"),
+	WoodDark = Color3.fromHex("6B4528"),
+	WoodLight = Color3.fromHex("8A5A34"),
+	Stone = Color3.fromHex("8C8C88"),
+	WarmLight = Color3.fromHex("FFB65C"),
+	Fir = Color3.fromHex("1F3B2D"),
+	Red = Color3.fromHex("C8282E"),
+	Metal = Color3.fromHex("3A3A3A"),
+	Door = Color3.fromHex("3B2716"),
+})
+
+type PartOptions = {
+	material: Enum.Material?,
+	collide: boolean?,
+	shape: Enum.PartType?,
+}
+
+local BuildingModels = {}
+
+BuildingModels.Colors = COLORS
+
+local function addPart(
+	model: Model,
+	name: string,
+	size: Vector3,
+	cframe: CFrame,
+	color: Color3,
+	options: PartOptions?
+): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.Size = size
+	part.CFrame = cframe
+	part.Color = color
+	part.Material = if options and options.material then options.material else Enum.Material.SmoothPlastic
+	part.CanCollide = if options and options.collide ~= nil then options.collide else true
+	part.CanTouch = false
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	if options and options.shape then
+		part.Shape = options.shape
+	end
+	part.Parent = model
+	return part
+end
+
+-- Toit à deux pans (faîtage le long de X) au-dessus de murs de hauteur wallTop, emprise (width, depth).
+local function addGableRoof(model: Model, width: number, depth: number, wallTop: number, pitchDegrees: number)
+	local pitch = math.rad(pitchDegrees)
+	local halfSpan = depth / 2 + 1 -- débord de 1 stud
+	local length = halfSpan / math.cos(pitch)
+	local rise = math.tan(pitch) * halfSpan
+	local size = Vector3.new(width + 2, 0.8, length)
+	local y = wallTop + rise / 2 + 0.4
+	-- Pan avant (z < 0) : son bord +Z (faîtage) est le plus haut -> rotation négative autour de X.
+	addPart(
+		model,
+		"RoofFront",
+		size,
+		CFrame.new(0, y, -halfSpan / 2) * CFrame.Angles(-pitch, 0, 0),
+		COLORS.Snow,
+		{ material = Enum.Material.Snow }
+	)
+	addPart(
+		model,
+		"RoofBack",
+		size,
+		CFrame.new(0, y, halfSpan / 2) * CFrame.Angles(pitch, 0, 0),
+		COLORS.Snow,
+		{ material = Enum.Material.Snow }
+	)
+	-- Pignons : remplissage simple sous le toit.
+	addPart(
+		model,
+		"Gable",
+		Vector3.new(width - 1, rise * 0.9, depth * 0.45),
+		CFrame.new(0, wallTop + rise * 0.45, 0),
+		COLORS.WoodDark
+	)
+end
+
+local function buildRental(model: Model, footprint: Vector2)
+	local w, d = footprint.X, footprint.Y
+	addPart(
+		model,
+		"Base",
+		Vector3.new(w, 1.5, d),
+		CFrame.new(0, 0.75, 0),
+		COLORS.Stone,
+		{ material = Enum.Material.Slate }
+	)
+	addPart(
+		model,
+		"Walls",
+		Vector3.new(w - 1, 6.5, d - 1),
+		CFrame.new(0, 4.75, 0),
+		COLORS.WoodDark,
+		{ material = Enum.Material.WoodPlanks }
+	)
+	addGableRoof(model, w, d, 8, 28)
+	local front = -d / 2 + 0.3
+	addPart(model, "Door", Vector3.new(3.5, 5, 0.4), CFrame.new(-w / 4, 4, front - 0.3), COLORS.Door)
+	addPart(
+		model,
+		"Window",
+		Vector3.new(5, 2.5, 0.3),
+		CFrame.new(w / 5, 5, front - 0.3),
+		COLORS.WarmLight,
+		{ material = Enum.Material.Neon }
+	)
+	addPart(model, "Sign", Vector3.new(w * 0.55, 1.6, 0.4), CFrame.new(0, 7.4, front - 0.5), COLORS.Red)
+	-- Skis exposés devant la façade.
+	for index, color in { COLORS.Red, Color3.fromHex("2F6FD6"), COLORS.Snow } do
+		addPart(
+			model,
+			`Ski{index}`,
+			Vector3.new(0.4, 5, 0.2),
+			CFrame.new(w / 2 - 1 - index * 0.8, 2.6, front - 1.2) * CFrame.Angles(math.rad(-12), 0, 0),
+			color,
+			{ collide = false }
+		)
+	end
+end
+
+local function buildCafe(model: Model, footprint: Vector2)
+	local w, d = footprint.X, footprint.Y
+	addPart(
+		model,
+		"Base",
+		Vector3.new(w, 1.5, d),
+		CFrame.new(0, 0.75, 0),
+		COLORS.Stone,
+		{ material = Enum.Material.Slate }
+	)
+	addPart(
+		model,
+		"Walls",
+		Vector3.new(w - 1, 6.5, d - 1),
+		CFrame.new(0, 4.75, 0),
+		COLORS.WoodLight,
+		{ material = Enum.Material.WoodPlanks }
+	)
+	addGableRoof(model, w, d, 8, 25)
+	local front = -d / 2 + 0.3
+	addPart(model, "Door", Vector3.new(3.5, 5, 0.4), CFrame.new(0, 4, front - 0.3), COLORS.Door)
+	for index, x in { -w / 3, w / 3 } do
+		addPart(
+			model,
+			`Window{index}`,
+			Vector3.new(4.5, 3, 0.3),
+			CFrame.new(x, 5, front - 0.3),
+			COLORS.WarmLight,
+			{ material = Enum.Material.Neon }
+		)
+	end
+	addPart(
+		model,
+		"Chimney",
+		Vector3.new(2, 8, 2),
+		CFrame.new(w / 3, 12, d / 4),
+		COLORS.Stone,
+		{ material = Enum.Material.Slate }
+	)
+	addPart(model, "Sign", Vector3.new(w * 0.4, 1.6, 0.4), CFrame.new(0, 7.4, front - 0.5), COLORS.WarmLight)
+end
+
+local function buildTree(model: Model)
+	addPart(model, "Trunk", Vector3.new(1.2, 3.5, 1.2), CFrame.new(0, 1.75, 0), COLORS.WoodDark)
+	local layers = { { 6, 4, 5 }, { 4.6, 4, 8.5 }, { 3.2, 3.6, 11.8 }, { 1.8, 3, 14.8 } }
+	for index, layer in layers do
+		addPart(
+			model,
+			`Foliage{index}`,
+			Vector3.new(layer[1], layer[2], layer[1]),
+			CFrame.new(0, layer[3], 0) * CFrame.Angles(0, math.rad(if index % 2 == 0 then 45 else 0), 0),
+			COLORS.Fir,
+			{ collide = false }
+		)
+	end
+	addPart(
+		model,
+		"SnowCap",
+		Vector3.new(1.4, 0.6, 1.4),
+		CFrame.new(0, 16.6, 0),
+		COLORS.Snow,
+		{ collide = false, material = Enum.Material.Snow }
+	)
+end
+
+local function buildBench(model: Model, footprint: Vector2)
+	local w = footprint.X
+	addPart(
+		model,
+		"Seat",
+		Vector3.new(w, 0.4, 1.6),
+		CFrame.new(0, 1.5, -0.3),
+		COLORS.WoodLight,
+		{ material = Enum.Material.WoodPlanks }
+	)
+	addPart(
+		model,
+		"Back",
+		Vector3.new(w, 1.4, 0.3),
+		CFrame.new(0, 2.5, 0.75),
+		COLORS.WoodLight,
+		{ material = Enum.Material.WoodPlanks }
+	)
+	for index, x in { -w / 2 + 0.6, w / 2 - 0.6 } do
+		addPart(model, `Leg{index}`, Vector3.new(0.4, 1.3, 1.6), CFrame.new(x, 0.65, -0.3), COLORS.Metal)
+	end
+end
+
+local function buildLamp(model: Model)
+	addPart(model, "Foot", Vector3.new(1.2, 0.4, 1.2), CFrame.new(0, 0.2, 0), COLORS.Metal)
+	addPart(model, "Pole", Vector3.new(0.5, 11, 0.5), CFrame.new(0, 5.9, 0), COLORS.Metal)
+	local head = addPart(
+		model,
+		"Head",
+		Vector3.new(1.4, 0.8, 1.4),
+		CFrame.new(0, 11.6, 0),
+		COLORS.WarmLight,
+		{ material = Enum.Material.Neon, collide = false }
+	)
+	local light = Instance.new("PointLight")
+	light.Color = COLORS.WarmLight
+	light.Range = 18
+	light.Brightness = 1.2
+	light.Shadows = false
+	light.Parent = head
+end
+
+-- Crée le modèle greybox d'un genre (nil si genre inconnu). Pivot au sol, au centre de l'emprise, non parenté.
+function BuildingModels.Create(kind: string): Model?
+	local spec = Buildings.Specs[kind]
+	if spec == nil then
+		return nil
+	end
+	local model = Instance.new("Model")
+	model.Name = kind
+	if kind == "Rental" then
+		buildRental(model, spec.footprint)
+	elseif kind == "Cafe" then
+		buildCafe(model, spec.footprint)
+	elseif kind == "Tree" then
+		buildTree(model)
+	elseif kind == "Bench" then
+		buildBench(model, spec.footprint)
+	elseif kind == "Lamp" then
+		buildLamp(model)
+	end
+	model.WorldPivot = CFrame.new()
+	return model
+end
+
+-- Transforme un modèle en aperçu fantôme LOCAL (client) : semi-transparent, sans collision ni requête ni lumière.
+function BuildingModels.MakeGhost(model: Model)
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.Transparency = math.max(descendant.Transparency, 0.45)
+			descendant.CanCollide = false
+			descendant.CanQuery = false
+			descendant.CanTouch = false
+			descendant.CastShadow = false
+		elseif descendant:IsA("Light") then
+			descendant:Destroy()
+		end
+	end
+end
+
+return table.freeze(BuildingModels)

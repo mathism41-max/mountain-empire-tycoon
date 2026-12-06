@@ -177,7 +177,26 @@ local function migrateStationV1(raw: unknown): unknown
 	return station
 end
 
+-- E2-02 (revue QA jalon 2) : un enregistrement sans champ `euros`, ou qui porte déjà un champ propre au v2
+-- (`cents`, `objectivesCompleted`, `startingBalanceGranted`), est un v2 mal étiqueté (restauration maladroite).
+-- Le « re-migrer » effacerait le solde et les objectifs et reverserait le solde de départ : la migration
+-- ÉCHOUE (RunMigrations -> MigrationFailed -> Kick, aucune écriture). Un champ `euros` présent mais non
+-- numérique reste un v1 corrompu, assaini après conversion (comportement J1-01 inchangé).
+local V2_ONLY_FIELDS = { "cents", "objectivesCompleted", "startingBalanceGranted" }
+
+local function assertV1Shape(d: { [string]: any })
+	if d.euros == nil then
+		error("[PlayerData] enregistrement étiqueté v1 sans champ euros (v2 mal étiqueté ?) : migration refusée")
+	end
+	for _, field in V2_ONLY_FIELDS do
+		if d[field] ~= nil then
+			error(`[PlayerData] enregistrement étiqueté v1 avec le champ v2 {field} : migration refusée`)
+		end
+	end
+end
+
 local function migrateV1ToV2(d: { [string]: any }): { [string]: any }
+	assertV1Shape(d)
 	local out = table.clone(d)
 	out.schemaVersion = 2
 	out.cents = eurosToCents(d.euros)
@@ -227,11 +246,18 @@ local function sanitizeInteger(
 	return result
 end
 
-local function sanitizeBoolean(value: unknown, fallback: boolean, field: string, corrections: { Correction }): boolean
+-- countAbsent : un champ ABSENT compte aussi comme correction (champ obligatoire du schéma courant, E2-03).
+local function sanitizeBoolean(
+	value: unknown,
+	fallback: boolean,
+	field: string,
+	corrections: { Correction },
+	countAbsent: boolean?
+): boolean
 	if typeof(value) == "boolean" then
 		return value
 	end
-	if value ~= nil then
+	if value ~= nil or countAbsent == true then
 		table.insert(corrections, { field = field, original = value, corrected = fallback })
 	end
 	return fallback
@@ -364,11 +390,15 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 	local data: PlayerData = {
 		schemaVersion = CURRENT_SCHEMA_VERSION,
 		cents = sanitizeInteger(raw.cents, 0, Limits.MaxCents, 0, "cents", corrections),
+		-- E2-03 : repli TRUE (« déjà versé »), champ absent compris et journalisé. Seule la migration v1 -> v2 pose
+		-- explicitement false (aucun profil v1 n'a reçu de solde de départ). Un profil v2 dont le drapeau est
+		-- absent ou corrompu ne reçoit donc jamais une seconde fois les 180 € (D11 : pas d'argent hors clients).
 		startingBalanceGranted = sanitizeBoolean(
 			raw.startingBalanceGranted,
-			false,
+			true,
 			"startingBalanceGranted",
-			corrections
+			corrections,
+			true
 		),
 		station = station,
 		stats = {

@@ -1,17 +1,41 @@
 --!strict
 -- InputActions : définition déclarative des contextes, actions et liaisons de l'Input Action System (D6). Propriétaire : lead-luau-developer.
 -- Lu par Client/Controllers/InputController, qui crée les instances au démarrage. docs/TechnicalArchitecture.md §7.
--- Jalons 1-2 : seul le contexte Debug (Studio seulement) est déclaré (F7 : afficher solde et objectif répliqués). Explore et Build (tableau du §7) seront
--- ajoutés avec la construction ; les touches restent provisoires jusqu'à la skill d'interface (phase 2).
+-- Jalon 3 : contextes Explore et Build (manette d'abord, puis clavier-souris ; tactile = boutons du HUD liés
+-- par InputController.BindUIButton). Touches provisoires jusqu'à la skill d'interface (phase 2).
+--
+-- Les touches sont données par NOM d'Enum.KeyCode (chaînes) et résolues à l'exécution sous pcall : un nom
+-- absent de la version de Roblox (ex. "MouseLeftButton", "MouseWheel", à vérifier en Studio) désactive cette
+-- seule liaison (avertissement), jamais tout le module. Les KeyCode clavier désignent la POSITION de la touche
+-- (disposition QWERTY) : le HUD affiche la lettre de la disposition du joueur (UserInputService:GetStringForKeyCode).
+-- Le pointeur (position de la souris ou du toucher) n'est pas une action : BuildController le LIT
+-- (UserInputService:GetMouseLocation), sans liaison de gameplay ; la manette vise le centre de l'écran.
 
-export type ContextName = "Debug"
-export type ActionName = "DebugShowEconomy"
+export type ContextName = "Explore" | "Build" | "Debug"
+export type ActionName =
+	"ToggleBuild"
+	| "Confirm"
+	| "Cancel"
+	| "RotateLeft"
+	| "RotateRight"
+	| "SelectPrev"
+	| "SelectNext"
+	| "Remove"
+	| "CameraPan"
+	| "CameraZoom"
+	| "DebugShowEconomy"
 -- Noms des valeurs de Enum.InputActionType.
 export type ActionType = "Bool" | "Direction1D" | "Direction2D" | "Direction3D" | "ViewportPosition"
 
--- Une liaison. Manette et tactile (UIButton fourni par l'interface) arriveront avec les contextes de jeu.
+-- Une liaison : soit `key` (touche, bouton ou stick), soit une composition up/down/left/right (Direction1D :
+-- up/down ; Direction2D : les quatre). `device` sert à l'affichage des aides et aux tests.
 export type BindingSpec = {
-	keyCode: Enum.KeyCode,
+	device: "Gamepad" | "KeyboardMouse",
+	key: string?,
+	up: string?,
+	down: string?,
+	left: string?,
+	right: string?,
 }
 
 export type ActionSpec = {
@@ -31,6 +55,7 @@ export type ContextSpec = {
 
 export type InputActionsConfig = {
 	FolderName: string, -- dossier local au client sous ReplicatedStorage
+	RemoveHoldSeconds: number, -- démolir = maintenir Remove (GDD §7 : Carré maintenu)
 	Contexts: { ContextSpec },
 }
 
@@ -46,7 +71,109 @@ end
 
 local InputActions: InputActionsConfig = deepFreeze({
 	FolderName = "Inputs",
+	RemoveHoldSeconds = 0.6,
 	Contexts = {
+		{
+			name = "Explore",
+			priority = 1000,
+			sink = false,
+			enabledAtStart = false, -- activé par BuildController quand le profil est chargé
+			studioOnly = false,
+			actions = {
+				{
+					name = "ToggleBuild",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonY" }, -- Triangle
+						{ device = "KeyboardMouse", key = "B" },
+					},
+				},
+			},
+		},
+		{
+			name = "Build",
+			priority = 2000,
+			sink = true, -- bloque saut (Croix) et déplacement du personnage pendant la construction
+			enabledAtStart = false,
+			studioOnly = false,
+			actions = {
+				{
+					name = "Confirm",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonA" }, -- Croix
+						{ device = "KeyboardMouse", key = "MouseLeftButton" }, -- à vérifier en Studio
+						{ device = "KeyboardMouse", key = "Return" },
+					},
+				},
+				{
+					name = "Cancel",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonB" }, -- Rond
+						{ device = "KeyboardMouse", key = "X" },
+					},
+				},
+				{
+					name = "RotateLeft",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonL1" },
+						{ device = "KeyboardMouse", key = "Q" }, -- « A » en AZERTY
+					},
+				},
+				{
+					name = "RotateRight",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonR1" },
+						{ device = "KeyboardMouse", key = "E" },
+					},
+				},
+				{
+					name = "SelectPrev",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "DPadLeft" },
+						{ device = "KeyboardMouse", key = "Left" },
+					},
+				},
+				{
+					name = "SelectNext",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "DPadRight" },
+						{ device = "KeyboardMouse", key = "Right" },
+					},
+				},
+				{
+					name = "Remove",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonX" }, -- Carré (maintenu)
+						{ device = "KeyboardMouse", key = "Delete" },
+						{ device = "KeyboardMouse", key = "Backspace" },
+					},
+				},
+				{
+					name = "CameraPan",
+					type = "Direction2D",
+					bindings = {
+						{ device = "Gamepad", key = "Thumbstick1" },
+						{ device = "KeyboardMouse", up = "W", down = "S", left = "A", right = "D" }, -- ZQSD en AZERTY
+					},
+				},
+				{
+					name = "CameraZoom",
+					type = "Direction1D",
+					bindings = {
+						{ device = "Gamepad", up = "ButtonR2", down = "ButtonL2" },
+						{ device = "KeyboardMouse", up = "R", down = "F" },
+						{ device = "KeyboardMouse", key = "MouseWheel" }, -- à vérifier en Studio
+					},
+				},
+			},
+		},
 		{
 			name = "Debug",
 			priority = 3000,
@@ -57,7 +184,7 @@ local InputActions: InputActionsConfig = deepFreeze({
 				{
 					name = "DebugShowEconomy",
 					type = "Bool",
-					bindings = { { keyCode = Enum.KeyCode.F7 } },
+					bindings = { { device = "KeyboardMouse", key = "F7" } },
 				},
 			},
 		},

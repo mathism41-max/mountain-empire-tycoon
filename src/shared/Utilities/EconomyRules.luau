@@ -64,6 +64,15 @@ function EconomyRules.CountsAsSpent(reason: EconomyTypes.DebitReason): boolean
 	return reason ~= "Debug"
 end
 
+-- E2-04 (revue QA jalon 2) : raisons acceptées par EconomyService.Credit PUBLIC. "Starting" (solde de départ,
+-- une fois par sauvegarde) et "Objective" (prime, une fois par objectif) ne passent que par leurs chemins
+-- internes, qui portent la règle « une seule fois » : un autre service ne peut pas les invoquer.
+local PUBLIC_CREDIT_REASONS: { [string]: boolean } = table.freeze({ Customer = true, Refund = true, Debug = true })
+
+function EconomyRules.IsPublicCreditReason(reason: unknown): boolean
+	return typeof(reason) == "string" and PUBLIC_CREDIT_REASONS[reason] == true
+end
+
 -- ===== Objectifs =====
 
 function EconomyRules.GetObjective(id: unknown): ObjectiveSpec?
@@ -85,6 +94,31 @@ function EconomyRules.CanCompleteObjective(
 	end
 	if completed[objective.id] ~= nil then
 		return false, "AlreadyCompleted", objective
+	end
+	return true, nil, objective
+end
+
+-- Séquence complète de validation d'un objectif (appliquée par ObjectiveService.Complete) :
+-- vérifier, MARQUER réussi, puis payer ; si le paiement échoue, le marquage est annulé.
+-- E2-01 (revue QA jalon 2) : l'état qui empêche un second paiement est posé AVANT le crédit. Un écouteur
+-- synchrone (signal émis pendant le crédit) qui rappelle Complete pour le même objectif reçoit
+-- "AlreadyCompleted" : la prime ne peut pas être versée deux fois.
+-- `pay(objective)` verse la prime et renvoie true si elle est créditée.
+-- Renvoie (réussi, refus, définition).
+function EconomyRules.CompleteObjective(
+	completed: { [string]: number },
+	id: unknown,
+	now: number,
+	pay: (ObjectiveSpec) -> boolean
+): (boolean, ("Unknown" | "AlreadyCompleted" | "PaymentFailed")?, ObjectiveSpec?)
+	local possible, refusal, objective = EconomyRules.CanCompleteObjective(completed, id)
+	if not possible or objective == nil then
+		return false, refusal, objective
+	end
+	completed[objective.id] = now
+	if not pay(objective) then
+		completed[objective.id] = nil
+		return false, "PaymentFailed", objective
 	end
 	return true, nil, objective
 end

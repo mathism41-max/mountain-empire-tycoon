@@ -1,0 +1,534 @@
+--!strict
+-- HudController : HUD minimal du prototype (solde, objectif et sa prime, état de la station, catalogue de construction avec prix, aides de commandes, messages, boutons tactiles). Propriétaire : lead-luau-developer.
+--
+-- Règles (skill game-ui-design, D6 PS5 d'abord ; docs/TechnicalArchitecture.md §7) :
+-- - Tailles relatives (Scale) et texte borné (UITextSizeConstraint) ; zone sûre : ScreenInsets CoreUISafeInsets
+--   + marge de 3 % (télévision). Lisible à 3 m : solde en grand, une seule ligne d'objectif.
+-- - L'interface AFFICHE seulement : elle lit les attributs répliqués (Cents, CurrentObjective, StationOpen…) et
+--   le statut de BuildController ; ses boutons émettent des intentions vers BuildController (sélection du
+--   catalogue) ou sont liés aux actions de l'Input Action System (boutons tactiles, InputBinding.UIButton).
+-- - Aucune validation d'autorité ici. Pas de chat dans le HUD.
+-- - Manette : aucune navigation de sélection d'interface au prototype (les boutons ne sont pas
+--   sélectionnables) ; le catalogue se parcourt avec ← / → (SelectPrev / SelectNext).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local Types = Shared:WaitForChild("Types")
+local Utilities = Shared:WaitForChild("Utilities")
+local Buildings = require(Config:WaitForChild("Buildings"))
+local ClientContract = require(Types:WaitForChild("ClientContract"))
+local EconomyRules = require(Utilities:WaitForChild("EconomyRules"))
+local Format = require(Utilities:WaitForChild("Format"))
+local InputActions = require(Config:WaitForChild("InputActions"))
+
+local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
+local BuildController = require(script.Parent:WaitForChild("BuildController"))
+local InputController = require(script.Parent:WaitForChild("InputController"))
+
+local ATTR = ClientContract.PlayerAttributes
+local BLOCKS_POINTER = "MET_BlocksPointer" -- attribut : la souris au-dessus de cet élément ne pose rien
+
+local COLORS = table.freeze({
+	Panel = Color3.fromHex("1B2A4E"),
+	Text = Color3.fromHex("F4F7FB"),
+	Muted = Color3.fromHex("A9B8D0"),
+	Warm = Color3.fromHex("FFB65C"),
+	Success = Color3.fromRGB(90, 210, 120),
+	Error = Color3.fromRGB(240, 90, 90),
+	Info = Color3.fromHex("CFE0F5"),
+})
+
+local TOAST_SECONDS = 3.5
+local DELTA_SECONDS = 2.5
+
+local HudController = {}
+
+local player = Players.LocalPlayer
+local gui: ScreenGui? = nil
+local refs: { [string]: GuiObject } = {}
+local catalogButtons: { [string]: TextButton } = {}
+local touchButtons: { [string]: TextButton } = {}
+local toastToken = 0
+local deltaToken = 0
+local lastCents: number? = nil
+local lastCompleted: number? = nil
+
+-- ===== Fabrication =====
+
+local function make(className: string, props: { [string]: any }, parent: Instance?): any
+	local instance = Instance.new(className)
+	for key, value in props do
+		(instance :: any)[key] = value
+	end
+	if parent then
+		instance.Parent = parent
+	end
+	return instance
+end
+
+local function corner(parent: Instance, scale: number?)
+	make("UICorner", { CornerRadius = UDim.new(scale or 0.12, 0) }, parent)
+end
+
+local function textLabel(name: string, parent: Instance, props: { [string]: any }, maxSize: number): TextLabel
+	local label = make("TextLabel", {
+		Name = name,
+		BackgroundTransparency = 1,
+		TextColor3 = COLORS.Text,
+		Font = Enum.Font.GothamBold,
+		TextScaled = true,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "",
+	}, parent) :: TextLabel
+	for key, value in props do
+		(label :: any)[key] = value
+	end
+	make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = maxSize }, label)
+	return label
+end
+
+local function panel(name: string, parent: Instance, props: { [string]: any }): Frame
+	local frame = make("Frame", {
+		Name = name,
+		BackgroundColor3 = COLORS.Panel,
+		BackgroundTransparency = 0.2,
+		BorderSizePixel = 0,
+	}, parent) :: Frame
+	for key, value in props do
+		(frame :: any)[key] = value
+	end
+	corner(frame)
+	frame:SetAttribute(BLOCKS_POINTER, true)
+	return frame
+end
+
+local function buildWallet(root: Frame)
+	local wallet = panel("Wallet", root, {
+		AnchorPoint = Vector2.new(0, 0),
+		Position = UDim2.fromScale(0, 0),
+		Size = UDim2.fromScale(0.34, 0.17),
+	})
+	make("UIPadding", {
+		PaddingLeft = UDim.new(0.04, 0),
+		PaddingRight = UDim.new(0.04, 0),
+		PaddingTop = UDim.new(0.06, 0),
+		PaddingBottom = UDim.new(0.06, 0),
+	}, wallet)
+	refs.Balance = textLabel("Balance", wallet, { Size = UDim2.fromScale(0.7, 0.46) }, 60)
+	refs.Delta = textLabel("Delta", wallet, {
+		Position = UDim2.fromScale(0.7, 0.08),
+		Size = UDim2.fromScale(0.3, 0.32),
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextTransparency = 1,
+	}, 32)
+	refs.Objective = textLabel("Objective", wallet, {
+		Position = UDim2.fromScale(0, 0.5),
+		Size = UDim2.fromScale(1, 0.3),
+		Font = Enum.Font.Gotham,
+	}, 28)
+	refs.StationState = textLabel("StationState", wallet, {
+		Position = UDim2.fromScale(0, 0.82),
+		Size = UDim2.fromScale(1, 0.18),
+		Font = Enum.Font.Gotham,
+		TextColor3 = COLORS.Muted,
+	}, 22)
+end
+
+local function buildToast(root: Frame)
+	local toast = panel("Toast", root, {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.fromScale(0.42, 0.075),
+		Visible = false,
+	})
+	refs.Toast = toast
+	refs.ToastText = textLabel("Text", toast, {
+		Position = UDim2.fromScale(0.04, 0.12),
+		Size = UDim2.fromScale(0.92, 0.76),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, 34)
+end
+
+local function buildCatalog(bar: Frame)
+	local catalog = make("Frame", {
+		Name = "Catalog",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromScale(0, 0.22),
+		Size = UDim2.fromScale(1, 0.5),
+	}, bar) :: Frame
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0.012, 0),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, catalog)
+	for order, kind in Buildings.Order do
+		local spec = Buildings.Specs[kind]
+		local button = make("TextButton", {
+			Name = kind,
+			LayoutOrder = order,
+			Text = "",
+			AutoButtonColor = true,
+			Selectable = false,
+			BackgroundColor3 = COLORS.Panel,
+			BackgroundTransparency = 0.1,
+			Size = UDim2.fromScale(0.185, 0.95),
+		}, catalog) :: TextButton
+		button:SetAttribute(BLOCKS_POINTER, true)
+		corner(button)
+		make("UIStroke", {
+			Name = "Selection",
+			Color = COLORS.Warm,
+			Thickness = 3,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Enabled = false,
+		}, button)
+		textLabel("Name", button, {
+			Position = UDim2.fromScale(0.05, 0.08),
+			Size = UDim2.fromScale(0.9, 0.48),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Text = spec.displayName,
+		}, 26)
+		textLabel("Price", button, {
+			Position = UDim2.fromScale(0.05, 0.58),
+			Size = UDim2.fromScale(0.9, 0.36),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Font = Enum.Font.Gotham,
+			Text = Format.Money(spec.cost),
+		}, 24)
+		button.Activated:Connect(function()
+			BuildController.SelectKind(kind)
+		end)
+		catalogButtons[kind] = button
+	end
+end
+
+local function buildBuildBar(root: Frame)
+	local bar = panel("BuildBar", root, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 1),
+		Size = UDim2.fromScale(0.78, 0.24),
+		Visible = false,
+	})
+	refs.BuildBar = bar
+	refs.BuildStatus = textLabel("Status", bar, {
+		Position = UDim2.fromScale(0.03, 0.03),
+		Size = UDim2.fromScale(0.94, 0.17),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, 30)
+	buildCatalog(bar)
+	refs.BuildHints = textLabel("Hints", bar, {
+		Position = UDim2.fromScale(0.03, 0.75),
+		Size = UDim2.fromScale(0.94, 0.22),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Font = Enum.Font.Gotham,
+		TextColor3 = COLORS.Muted,
+	}, 22)
+end
+
+local function buildExploreHint(root: Frame)
+	local hint = panel("ExploreHint", root, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 1),
+		Size = UDim2.fromScale(0.3, 0.06),
+		Visible = false,
+	})
+	refs.ExploreHint = hint
+	refs.ExploreHintText = textLabel("Text", hint, {
+		Position = UDim2.fromScale(0.05, 0.15),
+		Size = UDim2.fromScale(0.9, 0.7),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, 28)
+end
+
+-- Boutons tactiles (visibles seulement sur un appareil tactile), liés aux actions de l'Input Action System.
+-- Repli si la liaison UIButton est refusée : clic -> BuildController.Trigger (même effet que l'action).
+local function buildTouchButtons(root: Frame)
+	local column = make("Frame", {
+		Name = "TouchButtons",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.fromScale(1, 0.45),
+		Size = UDim2.fromScale(0.13, 0.62),
+		Visible = false,
+	}, root) :: Frame
+	refs.TouchButtons = column
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Vertical,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0.015, 0),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, column)
+	local names: { InputActions.ActionName } =
+		{ "ToggleBuild", "Confirm", "RotateLeft", "RotateRight", "SelectPrev", "SelectNext", "Remove", "Cancel" }
+	for order, name in names do
+		local button = make("TextButton", {
+			Name = name,
+			LayoutOrder = order,
+			Text = "",
+			Selectable = false,
+			BackgroundColor3 = COLORS.Panel,
+			BackgroundTransparency = 0.15,
+			Size = UDim2.fromScale(1, 0.115),
+		}, column) :: TextButton
+		button:SetAttribute(BLOCKS_POINTER, true)
+		corner(button, 0.2)
+		make("UISizeConstraint", { MinSize = Vector2.new(64, 44) }, button)
+		textLabel("Label", button, {
+			Size = UDim2.fromScale(1, 1),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Text = (Strings.Touch :: any)[name] or name,
+		}, 28)
+		if not InputController.BindUIButton(name, button) then
+			button.Activated:Connect(function()
+				BuildController.Trigger(name)
+			end)
+		end
+		touchButtons[name] = button
+	end
+end
+
+-- ===== Rafraîchissement =====
+
+local function setText(name: string, text: string, color: Color3?)
+	local label = refs[name] :: TextLabel?
+	if label then
+		label.Text = text
+		if color then
+			label.TextColor3 = color
+		end
+	end
+end
+
+local function toneColor(tone: string): Color3
+	return if tone == "success" then COLORS.Success elseif tone == "error" then COLORS.Error else COLORS.Info
+end
+
+local function showToast(text: string, tone: string)
+	toastToken += 1
+	local token = toastToken
+	local toast = refs.Toast
+	setText("ToastText", text, toneColor(tone))
+	if toast then
+		toast.Visible = true
+	end
+	task.delay(TOAST_SECONDS, function()
+		if toastToken == token and toast then
+			toast.Visible = false
+		end
+	end)
+end
+
+local function showDelta(delta: number)
+	deltaToken += 1
+	local token = deltaToken
+	local label = refs.Delta :: TextLabel?
+	if label == nil then
+		return
+	end
+	label.Text = (if delta > 0 then "+" else "") .. Format.Money(delta)
+	label.TextColor3 = if delta > 0 then COLORS.Success else COLORS.Error
+	label.TextTransparency = 0
+	task.delay(DELTA_SECONDS, function()
+		if deltaToken == token then
+			label.TextTransparency = 1
+		end
+	end)
+end
+
+local function refreshWallet()
+	local cents = player:GetAttribute(ATTR.Cents)
+	local loaded = player:GetAttribute(ATTR.DataState) == "Loaded"
+	if not loaded or typeof(cents) ~= "number" then
+		setText("Balance", Strings.Hud.Loading, COLORS.Muted)
+	else
+		setText("Balance", Format.Money(cents), COLORS.Text)
+		if lastCents ~= nil and cents ~= lastCents then
+			showDelta(cents - lastCents)
+		end
+		lastCents = cents
+	end
+	local current = player:GetAttribute(ATTR.CurrentObjective)
+	local objective = EconomyRules.GetObjective(current)
+	if objective then
+		setText(
+			"Objective",
+			`{Strings.Hud.ObjectivePrefix}{objective.text} ({Strings.Hud.ObjectiveReward} {Format.Money(
+				objective.reward
+			)})`
+		)
+	elseif current == "" then
+		setText("Objective", Strings.Hud.ObjectivesDone)
+	else
+		setText("Objective", "")
+	end
+	local completed = player:GetAttribute(ATTR.ObjectivesCompleted)
+	if typeof(completed) == "number" then
+		if lastCompleted ~= nil and completed > lastCompleted then
+			showToast(Strings.Hud.ObjectiveReached, "success")
+		end
+		lastCompleted = completed
+	end
+	local open = player:GetAttribute(ATTR.StationOpen) == true
+	setText(
+		"StationState",
+		if open then Strings.Hud.StationOpen else Strings.Hud.StationClosed,
+		if open then COLORS.Success else COLORS.Muted
+	)
+end
+
+local function buildHints(device: InputController.Device): string
+	if device == "Touch" then
+		return "Vise avec le centre de l'écran"
+	end
+	local function key(name: InputActions.ActionName): string
+		return InputController.GetLabel(name, device)
+	end
+	local parts = {
+		`{key("Confirm")} : {Strings.Actions.Confirm}`,
+		`{key("RotateLeft")}/{key("RotateRight")} : {Strings.Actions.Rotate}`,
+		`{key("SelectPrev")}/{key("SelectNext")} : {Strings.Actions.Select}`,
+		`{key("Remove")} : {Strings.Actions.RemoveHold}`,
+		`{key("Cancel")} : {Strings.Actions.Cancel}`,
+		`{key("CameraPan")} : {Strings.Actions.Pan}`,
+		`{key("CameraZoom")} : {Strings.Actions.Zoom}`,
+	}
+	return table.concat(parts, "  ·  ")
+end
+
+local function refreshBuild()
+	local status = BuildController.GetStatus()
+	local device = InputController.GetDevice()
+	local building = status.ready and status.mode == "Build"
+	local bar = refs.BuildBar
+	if bar then
+		bar.Visible = building
+	end
+	local exploreHint = refs.ExploreHint
+	if exploreHint then
+		exploreHint.Visible = status.ready and status.mode == "Explore" and device ~= "Touch"
+	end
+	setText("ExploreHintText", `{InputController.GetLabel("ToggleBuild", device)} : {Strings.Actions.ToggleBuild}`)
+	local touchColumn = refs.TouchButtons
+	if touchColumn then
+		touchColumn.Visible = status.ready and device == "Touch"
+	end
+	for name, button in touchButtons do
+		button.Visible = if name == "ToggleBuild" then status.mode == "Explore" else status.mode == "Build"
+	end
+	if not building then
+		return
+	end
+	-- Catalogue : sélection, verrou (ouverture), fonds.
+	local open = player:GetAttribute(ATTR.StationOpen) == true
+	local cents = player:GetAttribute(ATTR.Cents)
+	for kind, button in catalogButtons do
+		local spec = Buildings.Specs[kind]
+		local stroke = button:FindFirstChild("Selection") :: UIStroke?
+		if stroke then
+			stroke.Enabled = kind == status.kind
+		end
+		local locked = spec.requiresOpen and not open
+		local affordable = typeof(cents) == "number" and cents >= spec.cost
+		local price = button:FindFirstChild("Price") :: TextLabel?
+		if price then
+			price.Text = if locked then Strings.Hud.Locked else Format.Money(spec.cost)
+			price.TextColor3 = if locked then COLORS.Muted elseif affordable then COLORS.Text else COLORS.Error
+		end
+		button.BackgroundTransparency = if locked then 0.55 else 0.1
+	end
+	-- Ligne d'état : démolition en cours, bâtiment visé, validité de l'emplacement.
+	local spec = Buildings.Specs[status.kind]
+	local name = if spec then spec.displayName else status.kind
+	local removeKey = InputController.GetLabel("Remove", device)
+	if status.removeProgress > 0 then
+		setText("BuildStatus", `Démolition… {math.floor(status.removeProgress * 100)} %`, COLORS.Warm)
+	elseif status.hoverKind then
+		local hovered = Buildings.Specs[status.hoverKind]
+		local refund = Format.Money(status.hoverRefund or 0)
+		setText(
+			"BuildStatus",
+			`{if hovered then hovered.displayName else "?"} : {removeKey} {Strings.Actions.RemoveHold} (+{refund})`,
+			COLORS.Warm
+		)
+	elseif status.pending then
+		setText("BuildStatus", Strings.Errors.Busy, COLORS.Info)
+	elseif not status.hasTarget then
+		setText("BuildStatus", Strings.Errors.NoTarget, COLORS.Muted)
+	elseif status.valid then
+		setText(
+			"BuildStatus",
+			`{name} · {if spec then Format.Money(spec.cost) else ""} · {status.rot * 15}°`,
+			COLORS.Success
+		)
+	else
+		setText("BuildStatus", BuildController.ErrorText(status.reason, if spec then spec.cost else nil), COLORS.Error)
+	end
+	setText("BuildHints", buildHints(device))
+end
+
+-- ===== Cycle de vie =====
+
+function HudController.Start()
+	local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
+	local screen = make("ScreenGui", {
+		Name = "MET_Hud",
+		ResetOnSpawn = false,
+		IgnoreGuiInset = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	}) :: ScreenGui
+	pcall(function()
+		(screen :: any).ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	end)
+	local root = make("Frame", {
+		Name = "Safe",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+	}, screen) :: Frame
+	-- Marge de sécurité télévision (zone d'action ~ 3 % par bord).
+	make("UIPadding", {
+		PaddingLeft = UDim.new(0.03, 0),
+		PaddingRight = UDim.new(0.03, 0),
+		PaddingTop = UDim.new(0.03, 0),
+		PaddingBottom = UDim.new(0.03, 0),
+	}, root)
+	buildWallet(root)
+	buildToast(root)
+	buildBuildBar(root)
+	buildExploreHint(root)
+	buildTouchButtons(root)
+	screen.Parent = playerGui
+	gui = screen
+
+	-- La souris au-dessus d'un élément du HUD ne pose rien (BuildController ignore Confirm).
+	BuildController.SetPointerBlocker(function(position: Vector2): boolean
+		for _, object in playerGui:GetGuiObjectsAtPosition(position.X, position.Y) do
+			if gui and object:IsDescendantOf(gui) and object.Visible and object:GetAttribute(BLOCKS_POINTER) then
+				return true
+			end
+		end
+		return false
+	end)
+
+	BuildController.StateChanged:Connect(refreshBuild)
+	BuildController.Message:Connect(showToast)
+	InputController.DeviceChanged:Connect(function()
+		refreshBuild()
+	end)
+	for _, attribute in { ATTR.Cents, ATTR.CurrentObjective, ATTR.ObjectivesCompleted, ATTR.DataState } do
+		player:GetAttributeChangedSignal(attribute):Connect(refreshWallet)
+	end
+	player:GetAttributeChangedSignal(ATTR.StationOpen):Connect(function()
+		refreshWallet()
+		refreshBuild()
+	end)
+	refreshWallet()
+	refreshBuild()
+end
+
+return HudController

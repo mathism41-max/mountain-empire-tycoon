@@ -14,13 +14,18 @@
 -- - Raison "Debug" refusée hors Studio.
 -- - Anomalies (journalisées, un warn par joueur et par type, crédit NON bloqué) : "largeCredit" (crédit unique
 --   > Guards.LargeCreditCents), "earnRate" (Customer + Objective > Guards.EarnedPerMinuteWarnCents sur une
---   fenêtre de 60 s), "balanceCap" (crédit refusé : plafond), "debugOutsideStudio" (refusé).
+--   fenêtre de 60 s), "balanceCap" (crédit refusé : plafond), "debugOutsideStudio" (refusé),
+--   "reservedReason" (Credit public appelé avec "Starting" ou "Objective" : refusé, E2-04).
+-- - E2-04 : Credit PUBLIC n'accepte que "Customer", "Refund" et "Debug" (EconomyRules.IsPublicCreditReason).
+--   "Starting" n'est versé que par onProfileLoaded (drapeau startingBalanceGranted) ; "Objective" que par la
+--   fonction remise UNE SEULE FOIS à ObjectiveService (IssueObjectivePayer, appelée dans son Init).
 --
 -- API publique (serveur seulement) :
 --   EconomyService.BalanceChanged : Signal<(Player, number newCents, number delta, MoneyReason)>
 --   EconomyService.GetBalance(player): number?                         -- nil si profil non chargé
 --   EconomyService.CanAfford(player, cents): boolean
---   EconomyService.Credit(player, cents, reason: CreditReason): boolean
+--   EconomyService.Credit(player, cents, reason: CreditReason): boolean -- "Customer" | "Refund" | "Debug"
+--   EconomyService.IssueObjectivePayer(): (Player, number) -> boolean  -- une seule fois (ObjectiveService)
 --   EconomyService.TryDebit(player, cents, reason: DebitReason): boolean
 --   EconomyService.GetAnomalies(): { [string]: number }
 
@@ -105,9 +110,9 @@ function EconomyService.CanAfford(player: Player, cents: number): boolean
 	return balance ~= nil and EconomyRules.IsValidAmount(cents) and cents <= balance
 end
 
--- Crédite `cents` (entier > 0). Synchrone. false si profil non chargé, montant invalide, raison inconnue,
--- plafond Limits.MaxCents atteint, ou raison "Debug" hors Studio.
-function EconomyService.Credit(player: Player, cents: number, reason: CreditReason): boolean
+-- Crédit interne (toutes les raisons). Synchrone. false si profil non chargé, montant invalide, raison
+-- inconnue, plafond Limits.MaxCents atteint, ou raison "Debug" hors Studio.
+local function credit(player: Player, cents: number, reason: CreditReason): boolean
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil or EconomyTypes.CreditReasons[reason] ~= true then
 		return false
@@ -140,6 +145,32 @@ function EconomyService.Credit(player: Player, cents: number, reason: CreditReas
 	return true
 end
 
+-- Crédit PUBLIC (E2-04) : "Customer", "Refund", "Debug" seulement. "Starting" et "Objective" sont refusés
+-- (anomalie "reservedReason") : ils ne passent que par leurs chemins internes « une seule fois ».
+function EconomyService.Credit(player: Player, cents: number, reason: CreditReason): boolean
+	if not EconomyRules.IsPublicCreditReason(reason) then
+		recordAnomaly(
+			player.UserId,
+			"reservedReason",
+			`Credit public appelé avec la raison {tostring(reason)} : refusé`
+		)
+		return false
+	end
+	return credit(player, cents, reason)
+end
+
+-- E2-04 : remet à ObjectiveService (et à lui seul : un second appel lève une erreur) la fonction qui verse
+-- une prime d'objectif. La règle « une prime par objectif » est portée par ObjectiveService
+-- (EconomyRules.CompleteObjective : marquer avant de payer, E2-01).
+local objectivePayerIssued = false
+function EconomyService.IssueObjectivePayer(): (Player, number) -> boolean
+	assert(not objectivePayerIssued, "[Economy] IssueObjectivePayer déjà appelé : réservé à ObjectiveService")
+	objectivePayerIssued = true
+	return function(player: Player, cents: number): boolean
+		return credit(player, cents, "Objective")
+	end
+end
+
 -- Débite `cents` (entier > 0) si le solde suffit. Synchrone (vérification et débit sans yield). false si profil
 -- non chargé, montant invalide, raison inconnue, "Debug" hors Studio, ou solde insuffisant (solde inchangé).
 function EconomyService.TryDebit(player: Player, cents: number, reason: DebitReason): boolean
@@ -164,7 +195,7 @@ function EconomyService.TryDebit(player: Player, cents: number, reason: DebitRea
 	return true
 end
 
--- Compteurs d'anomalies : "largeCredit", "earnRate", "balanceCap", "debugOutsideStudio".
+-- Compteurs d'anomalies : "largeCredit", "earnRate", "balanceCap", "debugOutsideStudio", "reservedReason".
 function EconomyService.GetAnomalies(): { [string]: number }
 	return table.clone(anomalies)
 end
@@ -181,7 +212,7 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 	if not data.startingBalanceGranted then
 		-- Drapeau posé dans le même pas synchrone que le crédit : solde et drapeau partent dans le même instantané.
 		data.startingBalanceGranted = true
-		if not EconomyService.Credit(player, Economy.StartingBalance, "Starting") then
+		if not credit(player, Economy.StartingBalance, "Starting") then
 			data.startingBalanceGranted = false
 			warn(`[Economy] Solde de départ non versé pour {player.UserId}`)
 		end

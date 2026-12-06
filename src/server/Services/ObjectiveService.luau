@@ -4,8 +4,12 @@
 -- Garanties (GDD v1.1 §5, critères 7 et 16 ; docs/TechnicalArchitecture.md §3) :
 -- - Complete(player, id) est appelé UNIQUEMENT par le serveur (services de jeu, outil MET_Debug en Studio).
 --   AUCUNE Remote : un client ne peut ni réclamer un objectif ni déclencher une prime.
--- - Seul service qui modifie profile.Data.objectivesCompleted. Vérification, prime (EconomyService.Credit,
---   raison "Objective") et ajout à l'ensemble dans le même pas SYNCHRONE : impossible de payer deux fois.
+-- - Seul service qui modifie profile.Data.objectivesCompleted. Vérification, marquage puis prime, dans le même
+--   pas SYNCHRONE (EconomyRules.CompleteObjective). E2-01 : l'objectif est marqué réussi AVANT le crédit et
+--   démarqué si le crédit échoue : un écouteur réentrant (signal émis pendant le crédit) reçoit
+--   "AlreadyCompleted", la prime ne peut pas être versée deux fois.
+-- - E2-04 : la prime passe par la fonction remise une seule fois par EconomyService.IssueObjectivePayer (Init) ;
+--   EconomyService.Credit public refuse la raison "Objective".
 -- - Un objectif réussi le reste pour toujours (démolir puis reconstruire ne repaie pas) ; tout objectif peut
 --   être validé même s'il n'est pas celui affiché.
 -- - Le déclenchement réel (conditions de la Config : piste posée, station ouverte, réputation…) arrive avec
@@ -39,6 +43,9 @@ local ATTR = ClientContract.PlayerAttributes
 
 local ObjectiveService = {}
 
+-- Versement d'une prime (raison "Objective"), obtenu dans Init (E2-04).
+local payObjective: ((Player, number) -> boolean)? = nil
+
 ObjectiveService.ObjectiveCompleted = Signal.new() :: Signal.Signal<Player, ObjectiveId, number>
 
 local function publish(player: Player, completed: { [string]: number })
@@ -55,15 +62,17 @@ function ObjectiveService.Complete(player: Player, objectiveId: unknown): (boole
 	if profile == nil then
 		return false, "NotLoaded"
 	end
-	local completed = profile.Data.objectivesCompleted
-	local possible, refusal, objective = EconomyRules.CanCompleteObjective(completed, objectiveId)
-	if not possible or objective == nil then
-		return false, refusal
-	end
-	if not EconomyService.Credit(player, objective.reward, "Objective") then
+	local pay = payObjective
+	if pay == nil then
 		return false, "PaymentFailed"
 	end
-	completed[objective.id] = os.time()
+	local completed = profile.Data.objectivesCompleted
+	local ok, refusal, objective = EconomyRules.CompleteObjective(completed, objectiveId, os.time(), function(spec)
+		return pay(player, spec.reward)
+	end)
+	if not ok or objective == nil then
+		return false, refusal
+	end
 	publish(player, completed)
 	PlayerDataService.MarkDirty(player)
 	print(`[Objective] {player.UserId} a réussi {objective.id} : +{Format.Money(objective.reward)}`)
@@ -99,7 +108,9 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 	publish(player, profile.Data.objectivesCompleted)
 end
 
-function ObjectiveService.Init() end
+function ObjectiveService.Init()
+	payObjective = EconomyService.IssueObjectivePayer()
+end
 
 function ObjectiveService.Start()
 	PlayerDataService.ProfileLoaded:Connect(onProfileLoaded)
