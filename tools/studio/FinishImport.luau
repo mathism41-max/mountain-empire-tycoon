@@ -77,7 +77,22 @@ return function(args: Args): { [string]: any }
 		inst.Parent = model
 	end
 	model.Name = args.name
-	report.isPackage = model:FindFirstChildWhichIsA("PackageLink", true) ~= nil
+	-- insert_asset pose un lien de paquet : on garde une copie locale (sinon une mise à jour du paquet
+	-- effacerait l'échelle et la palette posées ici).
+	local link = model:FindFirstChildWhichIsA("PackageLink", true)
+	report.packageUnlinked = link ~= nil
+	if link then
+		link:Destroy()
+	end
+	-- L'insertion tourne le modèle d'un angle quelconque autour de la verticale : on remet le repère
+	-- du pivot (qui suit les axes du fichier) aligné sur les axes du monde.
+	local pivot = model:GetPivot()
+	local _, yaw = pivot:ToOrientation()
+	report.yawRemoved = math.floor(math.deg(yaw) * 100 + 0.5) / 100
+	-- Constaté le 2026-12-06 sur les 73 objets : après insertion, la façade est côté +Z ; demi-tour pour
+	-- la mettre côté -Z (convention de l'Art Bible et de Roblox).
+	model:PivotTo(CFrame.new(pivot.Position) * CFrame.Angles(0, math.pi, 0))
+	model:SetAttribute("MET_FacadeFix", "180")
 
 	local meshCount = 0
 	for _, d in model:GetDescendants() do
