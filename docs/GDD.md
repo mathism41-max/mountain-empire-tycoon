@@ -84,7 +84,7 @@ Cause : la piste plus longue coûte 6,60 € de plus (le joueur attend la locati
 - **Cadeau de palier (validé)** : **1 décoration offerte par étoile**, la prochaine décoration posée, au choix du joueur (sapin, banc ou lampadaire), marquée « offerte » (remboursement 0 €) ; les cadeaux en attente ne périment jamais. Valeur symbolique (3 à 8 €, moins d'une minute de revenu) mais visible dans la vallée ; aucun gain d'argent possible (rembourse 0 €).
 - **Bulles lisibles en jeu** (pas seulement dans un menu) : « Pas de skis à louer ! », « J'ai froid, un chocolat ? », « Trop d'attente… », « Super piste ! ».
 - **Seuil de « Super piste ! » = 70 (validé)** : la bulle s'affiche pendant la dernière descente si la satisfaction prévue (sans le café) atteint 70. Elle est **méritée** : 60 + piste de référence (+7) = 67, il faut donc au moins 3 décorations, une piste plus longue, ou la location niv. 2 ; elle disparaît quand l'attente au téléski coûte des points. Simulation : 0 % des descentes avant 5 min, 1re bulle à 8:46 (juste après les 3 décorations), 100 % après 10 min station améliorée, 0 % de 15 à 25 min si le téléski n'est jamais amélioré. Écartés : 65 (bulle dès 5:12 sans rien faire), 75 (pas de bulle avant 13:39, hors des 10 premières minutes).
-- **Figurants affichés** : 15 au plus (PC, console) ; **10 sur appareil tactile** (validé comme budget provisoire de performance, à confirmer par une mesure QA sur mobile ; revenir à 15 si la mesure le permet). La file du téléski reste prioritaire : avec 10 figurants, une file se voit toujours.
+- **Figurants affichés** (décision D3 du propriétaire : ~15 visibles) : **15 au plus sur tous les appareils** ; **10 seulement sur tactile en qualité graphique basse** (réglage 1 à 3), mesure de performance mobile à faire par le QA. La file du téléski reste prioritaire : même avec 10 figurants, une file se voit toujours.
 
 **Objectifs guidés et primes (D11, audit idée 5)** : une seule ligne affichée, le premier objectif non réussi de la liste. Chaque objectif est validé **dès que sa condition est remplie, dans n'importe quel ordre** (même s'il n'est pas affiché), verse sa prime une seule fois par sauvegarde (démolir puis reconstruire ne repaie pas) et s'annonce en jeu (son, pièces, texte « +15,00 € »).
 
@@ -141,7 +141,7 @@ Supprimé : `CommuneIncomePerMinute` (D11). Distances en mètres (conversion en 
 | Bulle « Super piste ! » (`Config/Economy.Visitors.HappyBubbleSatisfaction`) | 70 | **Validée** | Voir §5 (simulation 65 / 70 / 75). |
 | Cadeau de palier (`Config/Economy.Reputation.GiftsPerStar`) | 1 | **Validée** | Voir §5. |
 | Étoiles jamais perdues (code `VisitorRules.StarsFor`) | — | **Validée** | Voir §5 ; « un palier récompense, il ne bloque jamais rien ». |
-| Figurants sur tactile (code client) | 10 | **Validée comme budget provisoire** | Voir §5 ; mesure de performance mobile à faire par le QA. |
+| Figurants affichés (code client) | 15 partout ; 10 seulement sur tactile en qualité graphique basse (réglage 1 à 3) | **Validée (décision D3 du propriétaire : ~15 visibles)** | La file du téléski reste prioritaire, donc visible même à 10 ; mesure de performance mobile à faire par le QA. |
 
 **Nouvelle clé proposée (règle E4-03, §5)** : `Config/Economy.RefundCeilings` (centimes), plafond historique du prix payé par genre, **valeurs qui ne peuvent que monter** (un test unitaire fige ces nombres et échoue si l'un baisse ; un `assert` au chargement vérifie que chaque plafond ≥ prix complet actuel) :
 
@@ -192,7 +192,7 @@ Toutes les actions passent par l'Input Action System, avec un équivalent manett
 5. Forfait (5,00 €), location (3,00 €) et chocolat chaud (2,00 €, 2,50 € au niv. 2) sont crédités au bon moment ; sans location, 1 visiteur sur 2 repart avec la bulle « Pas de skis à louer ! ».
 6. **Aucun revenu sans clients** : station fermée pendant 2 min chronométrées, le solde ne bouge pas ; après une déconnexion de 10 min, le solde est identique (gains hors ligne = 0).
 7. Chaque objectif du §5 verse exactement sa prime, une seule fois, au moment où sa condition est remplie, même s'il n'est pas l'objectif affiché ; démolir puis reconstruire la location ne repaie pas la prime ; après reconnexion, un objectif réussi reste réussi.
-8. Jamais plus de 15 PNJ visibles par vallée (10 sur appareil tactile) ; quand une file existe au téléski, elle est visible.
+8. 15 PNJ visibles au plus par vallée sur tous les appareils, 10 au plus sur tactile en qualité graphique basse (réglage 1 à 3) ; quand une file existe au téléski, elle est visible.
 9. La réputation est visible ; à 50, le joueur reçoit une étoile, une décoration offerte (la prochaine posée, au choix) et la prime de 40 € ; si la réputation redescend sous 50, l'étoile reste et rien n'est repayé en repassant 50.
 10. Démolir rembourse 100 % du prix payé (améliorations comprises) ; une décoration offerte rembourse 0 € ; le solde n'est jamais négatif. **E4-03** : après une baisse d'un prix dans la Config, un objet posé avant la baisse rembourse toujours son ancien prix payé (test : poser à 100 €, baisser à 80 €, recharger, démolir → +100,00 €, aucune anomalie `paidClamped`).
 11. **Anti-blocage** : un testeur ouvre avec une piste de 150 m, dépense tout son solde en décorations, démolit sa piste et peut rouvrir (piste plus courte, ou après démolition de décorations), sans aucune aide.

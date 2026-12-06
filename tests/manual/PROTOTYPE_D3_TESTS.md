@@ -1,6 +1,6 @@
 # Prototype D3 : checklist du propriétaire (manette PS5, puis clavier) · QA, 2026-12-06, commit 1a1e7b2
 Place de test privée MET_Sandbox seulement. Coche [x], note ce qui gêne. Les numéros (C1…C16) renvoient au GDD §8. Durée : ~25 min manette, ~10 min clavier.
-**Repartir de zéro** : aucune commande de remise à zéro n'existe (demandée au développeur). Contournement, non essayé par le QA : Paramètres du jeu > Sécurité > décocher « Enable Studio Access to API Services », puis Play. La sortie doit afficher « données en MÉMOIRE » et le solde 180,00 € : rien n'est sauvegardé, ta station `_DEV` reste intacte. Recoche la case avant la partie C.
+**Repartir de zéro** : ton profil `_DEV` a été remis à neuf (180,00 €, vallée vide) le 2026-12-06 après la vérification du Studio Director. Pour recommencer plus tard : Play, puis dans la barre de commande en contexte Server : `game.ServerScriptService.MET_Debug:Invoke("ResetProfile")` (Studio et store `_DEV` seulement).
 **A. Manette PS5 seule, partie neuve** (chronomètre lancé à l'apparition)
 1. [ ] Arrivée : « 180,00 € » et « Trace ta piste » se lisent sans effort ; location, café, décorations grisés (C1, C12).
 2. [ ] Triangle ouvre/ferme Construire, croix gauche/droite change d'élément, Rond quitte ; caméra de construction : stick gauche, zoom L2/R2 (C15).

@@ -23,3 +23,8 @@ Capture : `docs/reports/img/jalon5-visiteurs.jpg`.
 - Figurants en Parts (pas d'Humanoid), perches fixes : greybox.
 - Valeurs provisoires du développeur à valider par game-economy (seuil de bulle 70, 1 cadeau par étoile, étoiles jamais perdues, 10 figurants sur tactile).
 - Revue sécurité QA de `BuildUpgrade`, `VisitorState`, cadeaux et migration v3 : à faire.
+
+## Corrections finales (commit 7835c6a), vérifiées en jeu
+- Sources de Studio identiques aux fichiers ; `[UnitTests] 8 spec(s) : 142 réussi(s), 0 échoué(s)`.
+- `ResetProfile` (Studio, store `_DEV`) : 1 190,90 € → 180,00 €, station, objectifs, réputation (40) et visiteurs remis à neuf, sauvegardé. Après relance : 180,00 €, **pas de second versement**, aucune anomalie.
+- Profil `_DEV` du propriétaire laissé à neuf pour son premier test (checklist `tests/manual/PROTOTYPE_D3_TESTS.md`).
