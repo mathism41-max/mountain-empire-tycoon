@@ -4,17 +4,23 @@
 -- Une BindableFunction (et non un require) parce que la barre de commande et execute_luau tournent dans un
 -- autre contexte Luau que les scripts du jeu : un require y donnerait une AUTRE copie des services.
 -- ServerScriptService n'est pas répliqué : aucun client ne voit ni n'appelle cet objet.
+-- Les commandes passent par le MÊME chemin que le jeu : EconomyService.Credit / TryDebit (raison "Debug",
+-- refusée hors Studio) et ObjectiveService.Complete (prime réelle, une seule fois).
 --
 -- Usage (contexte Server, partie lancée) : local D = game:GetService("ServerScriptService").MET_Debug
---   D:Invoke("Help")                          -> liste des commandes
---   D:Invoke("Players")                       -> { { name, userId, dataState, tutorialStep } }
---   D:Invoke("GetProfile", cible?)            -> { ok, storeName, sessionId, data = profil codé (forme disque) }
---   D:Invoke("TutorialAdvance", cible?, step?) -> rejoue l'intention client via Net.DebugDispatch (même débit,
---                                                même validation, même handler) ; step par défaut = actuel + 1
---   D:Invoke("Save", cible?)                  -> { ok, storeName } (PlayerDataService.SaveAsync, yield)
+--   D:Invoke("Help")                              -> liste des commandes
+--   D:Invoke("Players")                           -> { { name, userId, dataState, cents, currentObjective, ... } }
+--   D:Invoke("GetProfile", cible?)                -> { ok, storeName, sessionId, data = profil codé (forme disque) }
+--   D:Invoke("Cents", cible?)                     -> { ok, cents, text = "180,00 €", attribute }
+--   D:Invoke("Credit", centimes, cible?)          -> EconomyService.Credit(..., "Debug") ; { ok, before, after }
+--   D:Invoke("Debit", centimes, cible?)           -> EconomyService.TryDebit(..., "Debug") ; { ok, before, after }
+--   D:Invoke("CompleteObjective", id, cible?)     -> ObjectiveService.Complete ; { ok, refusal, before, after }
+--   D:Invoke("Objectives", cible?)                -> liste ordonnée { id, reward, done, completedAt } + current
+--   D:Invoke("Save", cible?)                      -> { ok, storeName } (PlayerDataService.SaveAsync, yield)
 --   D:Invoke("Rejections") / D:Invoke("Anomalies") / D:Invoke("StoreName")
--- cible : UserId (number), nom (string), Player, ou nil = premier joueur présent.
--- Chaque réponse est une table { ok: boolean, error: string? , ... } ; aucune erreur n'est levée vers l'appelant.
+-- cible (TOUJOURS en dernier) : UserId (number), nom (string), Player, ou nil = premier joueur présent.
+-- Montants en CENTIMES entiers (18000 = 180,00 €). Chaque réponse est une table { ok: boolean, error: string?, ... } ;
+-- aucune erreur n'est levée vers l'appelant.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,10 +28,13 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local ClientContract = require(ReplicatedStorage.Shared.Types.ClientContract)
+local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local Format = require(ReplicatedStorage.Shared.Utilities.Format)
 local Net = require(ReplicatedStorage.Shared.Net)
-local Network = require(ReplicatedStorage.Shared.Types.Network)
 local PlayerData = require(ReplicatedStorage.Shared.Types.PlayerData)
 
+local EconomyService = require(script.Parent.EconomyService)
+local ObjectiveService = require(script.Parent.ObjectiveService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
 local BINDABLE_NAME = "MET_Debug"
@@ -58,6 +67,10 @@ local function noPlayer(target: unknown): Reply
 	return { ok = false, error = `joueur introuvable : {tostring(target)}` }
 end
 
+local function balanceOf(player: Player): number?
+	return EconomyService.GetBalance(player)
+end
+
 local COMMANDS: { [string]: (...unknown) -> Reply } = {}
 
 COMMANDS.Help = function(): Reply
@@ -67,7 +80,11 @@ COMMANDS.Help = function(): Reply
 			"Help",
 			"Players",
 			"GetProfile [cible]",
-			"TutorialAdvance [cible] [step]",
+			"Cents [cible]",
+			"Credit <centimes> [cible]",
+			"Debit <centimes> [cible]",
+			"CompleteObjective <id> [cible]",
+			"Objectives [cible]",
 			"Save [cible]",
 			"Rejections",
 			"Anomalies",
@@ -83,7 +100,9 @@ COMMANDS.Players = function(): Reply
 			name = player.Name,
 			userId = player.UserId,
 			dataState = player:GetAttribute(ATTR.DataState),
-			tutorialStep = player:GetAttribute(ATTR.TutorialStep),
+			cents = player:GetAttribute(ATTR.Cents),
+			currentObjective = player:GetAttribute(ATTR.CurrentObjective),
+			objectivesCompleted = player:GetAttribute(ATTR.ObjectivesCompleted),
 		})
 	end
 	return { ok = true, players = list }
@@ -108,29 +127,81 @@ COMMANDS.GetProfile = function(target: unknown): Reply
 	}
 end
 
-COMMANDS.TutorialAdvance = function(target: unknown, step: unknown): Reply
+COMMANDS.Cents = function(target: unknown): Reply
 	local player = resolvePlayer(target)
 	if player == nil then
 		return noPlayer(target)
 	end
-	local profile = PlayerDataService.GetProfile(player)
-	local before = if profile then profile.Data.tutorial.step else nil
-	local sent = step
-	if sent == nil then
-		sent = (before or 0) + 1
+	local cents = balanceOf(player)
+	if cents == nil then
+		return { ok = false, error = "profil non chargé" }
 	end
-	local admitted, reason = Net.DebugDispatch(Network.Names.TutorialAdvance, player, sent)
-	local profileAfter = PlayerDataService.GetProfile(player)
-	local after = if profileAfter then profileAfter.Data.tutorial.step else nil
+	return { ok = true, cents = cents, text = Format.Money(cents), attribute = player:GetAttribute(ATTR.Cents) }
+end
+
+COMMANDS.Credit = function(amount: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local before = balanceOf(player)
+	-- Montant transmis tel quel : la validation (entier > 0) est celle d'EconomyService.
+	local ok = EconomyService.Credit(player, amount :: any, "Debug")
+	local after = balanceOf(player)
+	return { ok = ok, before = before, after = after, text = if after then Format.Money(after) else nil }
+end
+
+COMMANDS.Debit = function(amount: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local before = balanceOf(player)
+	local ok = EconomyService.TryDebit(player, amount :: any, "Debug")
+	local after = balanceOf(player)
+	return { ok = ok, before = before, after = after, text = if after then Format.Money(after) else nil }
+end
+
+COMMANDS.CompleteObjective = function(objectiveId: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local before = balanceOf(player)
+	local ok, refusal = ObjectiveService.Complete(player, objectiveId)
+	local after = balanceOf(player)
 	return {
-		ok = admitted and after == sent,
-		admitted = admitted, -- false : rejet par Net (débit, validation) ou erreur du handler
-		rejection = reason, -- "rate" | "invalid" | "error" | "noHandler" | nil
-		stepSent = sent,
-		stepBefore = before,
-		stepAfter = after,
-		attribute = player:GetAttribute(ATTR.TutorialStep),
+		ok = ok,
+		refusal = refusal, -- "NotLoaded" | "Unknown" | "AlreadyCompleted" | "PaymentFailed" | nil
+		objective = objectiveId,
+		before = before,
+		after = after,
+		currentObjective = player:GetAttribute(ATTR.CurrentObjective),
+		objectivesCompleted = player:GetAttribute(ATTR.ObjectivesCompleted),
 	}
+end
+
+COMMANDS.Objectives = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local completed = ObjectiveService.GetCompleted(player)
+	if completed == nil then
+		return { ok = false, error = "profil non chargé" }
+	end
+	local list = {}
+	for index, objective in Economy.Objectives do
+		table.insert(list, {
+			order = index,
+			id = objective.id,
+			reward = objective.reward,
+			rewardText = Format.Money(objective.reward),
+			done = completed[objective.id] ~= nil,
+			completedAt = completed[objective.id],
+		})
+	end
+	return { ok = true, current = ObjectiveService.GetCurrent(player), objectives = list, saved = completed }
 end
 
 COMMANDS.Save = function(target: unknown): Reply
@@ -146,7 +217,11 @@ COMMANDS.Rejections = function(): Reply
 end
 
 COMMANDS.Anomalies = function(): Reply
-	return { ok = true, anomalies = PlayerDataService.GetAnomalies() }
+	return {
+		ok = true,
+		playerData = PlayerDataService.GetAnomalies(),
+		economy = EconomyService.GetAnomalies(),
+	}
 end
 
 COMMANDS.StoreName = function(): Reply

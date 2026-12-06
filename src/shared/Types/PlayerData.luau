@@ -1,33 +1,39 @@
 --!strict
--- PlayerData : schéma v1 des données joueur (prototype D3), valeurs par défaut, codage et migrations. Propriétaire : lead-luau-developer.
--- Module PUR (aucun service ni Instance ; Vector2 seulement via StationCodec). Aucune valeur économique :
--- le solde de départ est 0 ici, le montant de départ sera versé par EconomyService (valeur Game & Economy).
+-- PlayerData : schéma v2 des données joueur (prototype D3, économie D11 en centimes), défauts, codage et migrations. Propriétaire : lead-luau-developer.
+-- Module PUR (aucun service ni Instance ; Vector2 seulement via StationCodec).
+-- Le solde de départ n'est PAS dans Default : EconomyService le verse une seule fois (startingBalanceGranted),
+-- ce qui couvre aussi les profils migrés depuis v1 (qui ne l'ont jamais reçu).
 -- Référence : docs/TechnicalArchitecture.md §5. Stockage : PlayerDataService (enveloppe StoredRecord).
 
+local Economy = require(script.Parent.Parent.Config.Economy)
 local Limits = require(script.Parent.Parent.Config.Limits)
 local Station = require(script.Parent.Station)
 local StationCodec = require(script.Parent.Parent.Utilities.StationCodec)
 
 -- Version courante du schéma. Toute modification de forme => +1 et une entrée dans MIGRATIONS (testée).
-local CURRENT_SCHEMA_VERSION = 1
+local CURRENT_SCHEMA_VERSION = 2
 
 export type Stats = {
-	totalEarned: number, -- euros gagnés, entier
-	totalSpent: number, -- euros dépensés, entier
+	totalEarned: number, -- CENTIMES gagnés auprès des clients et en primes d'objectif (entier)
+	totalSpent: number, -- CENTIMES dépensés (hors outil de debug), entier
 	playTimeSeconds: number, -- temps de jeu cumulé, entier
 	sessionCount: number,
-	visitorsServed: number,
+	skiersWelcomed: number, -- arrivées de skieurs depuis la création (objectif « Accueille 100 skieurs »)
+	chocolatesServed: number, -- chocolats servis depuis la création (objectif « Sers 50 chocolats chauds »)
 }
+
+-- Ensemble des objectifs réussis : identifiant -> os.time() de réussite. Présence = réussi (prime déjà versée).
+-- Clé `string` (et non ObjectiveId) : un identifiant retiré de la Config reste conservé, jamais repayé.
+export type ObjectiveSet = { [string]: number }
 
 -- Forme en mémoire (serveur).
 export type PlayerData = {
 	schemaVersion: number, -- CURRENT_SCHEMA_VERSION
-	euros: number, -- entier, 0..Limits.MaxEuros
+	cents: number, -- solde en CENTIMES, entier 0..Limits.MaxCents (champ d'EconomyService)
+	startingBalanceGranted: boolean, -- solde de départ déjà versé (EconomyService)
 	station: Station.StationData,
 	stats: Stats,
-	-- 0 = tutoriel non commencé ; 1..Limits.MaxTutorialStep ; au-delà (jusqu'à SchemaMaxTutorialStep, après une
-	-- baisse du nombre d'étapes) = tutoriel terminé.
-	tutorial: { step: number },
+	objectivesCompleted: ObjectiveSet, -- champ d'ObjectiveService
 	createdAt: number, -- os.time() serveur
 	lastSavedAt: number, -- os.time() de la dernière sauvegarde réussie
 	lastLogoutAt: number, -- os.time() de la dernière déconnexion propre, 0 si jamais
@@ -37,10 +43,11 @@ export type PlayerData = {
 -- Forme sur disque : identique sauf la station, codée par StationCodec.
 export type EncodedPlayerData = {
 	schemaVersion: number,
-	euros: number,
+	cents: number,
+	startingBalanceGranted: boolean,
 	station: Station.EncodedStation,
 	stats: Stats,
-	tutorial: { step: number },
+	objectivesCompleted: ObjectiveSet,
 	createdAt: number,
 	lastSavedAt: number,
 	lastLogoutAt: number,
@@ -60,9 +67,6 @@ export type StoredRecord = {
 	session: SessionLock?,
 }
 
--- Raison d'un mouvement de solde (PlayerDataService.AdjustEuros, appelé uniquement par EconomyService).
-export type EurosReason = "Starting" | "Income" | "Offline" | "Spend" | "Refund"
-
 export type MigrationError = "InvalidRecord" | "UnknownVersion" | "NewerVersion" | "MigrationFailed"
 
 -- Champ corrigé à l'assainissement du chargement (J1-01) : l'appelant le journalise comme anomalie "sanitized".
@@ -77,9 +81,7 @@ local PlayerData = {}
 
 PlayerData.CURRENT_SCHEMA_VERSION = CURRENT_SCHEMA_VERSION
 
--- MIGRATIONS[v] : version v -> v + 1. Vide tant que seul le schéma 1 existe.
--- (Le schéma brouillon de la phase 1 vivait dans un autre store : aucune migration depuis lui.)
-local MIGRATIONS: { [number]: Migration } = {}
+local INT_MAX = 2 ^ 53
 
 local function isInteger(value: unknown): boolean
 	return typeof(value) == "number"
@@ -89,12 +91,118 @@ local function isInteger(value: unknown): boolean
 		and math.floor(value) == value
 end
 
-local INT_MAX = 2 ^ 53
-
 -- Nombre fini (ni NaN ni ±infini).
 local function isFinite(value: unknown): boolean
 	return typeof(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
 end
+
+-- Identifiant d'objectif sauvegardable : lettre puis lettres/chiffres/_, 1..ObjectiveIdMaxLength caractères.
+local function isObjectiveKey(value: unknown): boolean
+	return typeof(value) == "string"
+		and #value >= 1
+		and #value <= Limits.ObjectiveIdMaxLength
+		and string.match(value, "^%a[%w_]*$") ~= nil
+end
+
+-- ===== Migration v1 -> v2 (jalon 2, économie D11) =====
+-- v1 : euros entiers, tutorial.step, stats.visitorsServed, objets de station sans niveau ni prix payé.
+-- Règles (docs/TechnicalArchitecture.md §5) :
+-- - euros -> cents = euros x 100 (valeur non numérique recopiée telle quelle : l'assainissement la traitera).
+-- - stats.totalEarned / totalSpent : euros -> centimes (x 100). stats.visitorsServed -> stats.skiersWelcomed
+--   (même sens : visiteurs accueillis ; jamais incrémenté en v1). stats.chocolatesServed = 0.
+-- - tutorial.step -> objectivesCompleted = {} (ensemble VIDE) : en v1 l'étape n'était qu'un compteur de test
+--   (F7 / MET_Debug), sans condition de jeu ni prime. La convertir en objectifs réussis déclarerait réussis des
+--   objectifs dont la condition n'a jamais été remplie et priverait le joueur de leurs primes.
+-- - startingBalanceGranted = false : aucun profil v1 n'a reçu de solde de départ (Default v1 = 0 €, aucun
+--   EconomyService en v1) ; EconomyService le versera au premier chargement en v2.
+-- - Station : forme codée v1 -> v2. Niveau 1, non offert, prix payé = prix de niveau 1 de la Config (piste :
+--   prix minimal, 150 m) : aucune perte de valeur au remboursement. (En pratique aucun profil v1 ne contient
+--   d'objet : aucun service de construction n'existait.) Une entrée de forme inattendue est laissée telle
+--   quelle : StationCodec.Decode l'écartera et la comptera.
+
+local SLOPE_MIN_PAID_V1 = Economy.Slope.BaseCost + Economy.Slope.CostPerMeter * Economy.Slope.MinLength
+
+local BUILDING_PAID_V1: { [string]: number } = table.freeze({
+	Rental = Economy.Rental.Cost,
+	Cafe = Economy.Cafe.Cost,
+	Tree = Economy.Decor.Tree,
+	Bench = Economy.Decor.Bench,
+	Lamp = Economy.Decor.Lamp,
+})
+
+local function eurosToCents(value: unknown): unknown
+	if isFinite(value) then
+		return (value :: number) * 100
+	end
+	return value
+end
+
+local function migrateStationV1(raw: unknown): unknown
+	if typeof(raw) ~= "table" then
+		return raw
+	end
+	local station = table.clone(raw :: { [string]: any })
+	local function mapList(list: unknown, convert: ({ any }) -> { any }?): unknown
+		if typeof(list) ~= "table" then
+			return list
+		end
+		local out = {}
+		for index, entry in ipairs(list :: { any }) do
+			local converted = if typeof(entry) == "table" then convert(entry :: { any }) else nil
+			out[index] = if converted ~= nil then converted else entry
+		end
+		return out
+	end
+	station.b = mapList(station.b, function(e: { any }): { any }?
+		if #e ~= 5 then
+			return nil
+		end
+		local paid = if typeof(e[2]) == "string" then BUILDING_PAID_V1[e[2]] else nil
+		return { e[1], e[2], e[3], e[4], e[5], 1, paid or 0, 0 }
+	end)
+	station.s = mapList(station.s, function(e: { any }): { any }?
+		if #e < 2 then
+			return nil
+		end
+		local out = table.clone(e)
+		table.insert(out, 3, SLOPE_MIN_PAID_V1)
+		return out
+	end)
+	station.l = mapList(station.l, function(e: { any }): { any }?
+		if #e ~= 6 then
+			return nil
+		end
+		return { e[1], e[2], e[3], e[4], e[5], e[6], 1, Economy.Lift.Cost }
+	end)
+	return station
+end
+
+local function migrateV1ToV2(d: { [string]: any }): { [string]: any }
+	local out = table.clone(d)
+	out.schemaVersion = 2
+	out.cents = eurosToCents(d.euros)
+	out.euros = nil
+	out.startingBalanceGranted = false
+	if typeof(d.stats) == "table" then
+		local stats = table.clone(d.stats)
+		stats.totalEarned = eurosToCents(stats.totalEarned)
+		stats.totalSpent = eurosToCents(stats.totalSpent)
+		stats.skiersWelcomed = stats.visitorsServed
+		stats.visitorsServed = nil
+		stats.chocolatesServed = 0
+		out.stats = stats
+	end
+	out.tutorial = nil
+	out.objectivesCompleted = {}
+	out.station = migrateStationV1(d.station)
+	return out
+end
+
+-- MIGRATIONS[v] : version v -> v + 1. (Le schéma brouillon de la phase 1 vivait dans un autre store : aucune
+-- migration depuis lui.)
+local MIGRATIONS: { [number]: Migration } = {
+	[1] = migrateV1ToV2,
+}
 
 -- J1-01 : un nombre fini est BORNÉ (partie entière puis clamp dans [min, max]) au lieu d'être remis à zéro ;
 -- seule une valeur qui n'est pas un nombre fini prend la valeur de repli. Toute valeur présente et modifiée
@@ -119,13 +227,31 @@ local function sanitizeInteger(
 	return result
 end
 
+local function sanitizeBoolean(value: unknown, fallback: boolean, field: string, corrections: { Correction }): boolean
+	if typeof(value) == "boolean" then
+		return value
+	end
+	if value ~= nil then
+		table.insert(corrections, { field = field, original = value, corrected = fallback })
+	end
+	return fallback
+end
+
 function PlayerData.Default(now: number): PlayerData
 	return {
 		schemaVersion = CURRENT_SCHEMA_VERSION,
-		euros = 0,
+		cents = 0,
+		startingBalanceGranted = false,
 		station = Station.Empty(),
-		stats = { totalEarned = 0, totalSpent = 0, playTimeSeconds = 0, sessionCount = 0, visitorsServed = 0 },
-		tutorial = { step = 0 },
+		stats = {
+			totalEarned = 0,
+			totalSpent = 0,
+			playTimeSeconds = 0,
+			sessionCount = 0,
+			skiersWelcomed = 0,
+			chocolatesServed = 0,
+		},
+		objectivesCompleted = {},
 		createdAt = now,
 		lastSavedAt = now,
 		lastLogoutAt = 0,
@@ -174,13 +300,45 @@ local function subTable(value: unknown, field: string, corrections: { Correction
 	return {}
 end
 
+-- Ensemble des objectifs réussis : clés au format d'identifiant, valeurs = horodatage entier >= 0. Entrées
+-- invalides écartées (une correction globale) ; au-delà de SchemaMaxObjectives, les clés en surplus (ordre
+-- alphabétique) sont écartées. Les identifiants inconnus de la Config sont CONSERVÉS (jamais repayés).
+local function sanitizeObjectives(value: unknown, corrections: { Correction }): ObjectiveSet
+	local raw = subTable(value, "objectivesCompleted", corrections)
+	local keys: { string } = {}
+	local invalid = 0
+	for key, completedAt in raw do
+		if isObjectiveKey(key) and isInteger(completedAt) and completedAt >= 0 and completedAt <= INT_MAX then
+			table.insert(keys, key)
+		else
+			invalid += 1
+		end
+	end
+	table.sort(keys)
+	local result: ObjectiveSet = {}
+	for index, key in keys do
+		if index <= Limits.SchemaMaxObjectives then
+			result[key] = raw[key]
+		else
+			invalid += 1
+		end
+	end
+	if invalid > 0 then
+		table.insert(corrections, {
+			field = "objectivesCompleted",
+			original = `{invalid} entrée(s) invalide(s) ou en surplus`,
+			corrected = "écartées",
+		})
+	end
+	return result
+end
+
 -- Complète et assainit une table au schéma courant (forme codée) et décode la station.
 -- Renvoie aussi le nombre d'objets de station écartés et la liste des champs corrigés (à journaliser par
 -- l'appelant).
 local function reconcile(raw: { [string]: any }, now: number): (PlayerData, number, { Correction })
 	local corrections: { Correction } = {}
 	local rawStats = subTable(raw.stats, "stats", corrections)
-	local rawTutorial = subTable(raw.tutorial, "tutorial", corrections)
 	local rawPurchases = subTable(raw.processedPurchases, "processedPurchases", corrections)
 	local purchases: { [string]: number } = {}
 	local droppedPurchases = 0
@@ -200,38 +358,30 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 	end
 	local station, dropped = StationCodec.Decode(raw.station)
 	local createdAt = sanitizeInteger(raw.createdAt, 0, INT_MAX, now, "createdAt", corrections)
+	local function stat(field: string): number
+		return sanitizeInteger(rawStats[field], 0, INT_MAX, 0, `stats.{field}`, corrections)
+	end
 	local data: PlayerData = {
 		schemaVersion = CURRENT_SCHEMA_VERSION,
-		euros = sanitizeInteger(raw.euros, 0, Limits.MaxEuros, 0, "euros", corrections),
+		cents = sanitizeInteger(raw.cents, 0, Limits.MaxCents, 0, "cents", corrections),
+		startingBalanceGranted = sanitizeBoolean(
+			raw.startingBalanceGranted,
+			false,
+			"startingBalanceGranted",
+			corrections
+		),
 		station = station,
 		stats = {
-			totalEarned = sanitizeInteger(rawStats.totalEarned, 0, INT_MAX, 0, "stats.totalEarned", corrections),
-			totalSpent = sanitizeInteger(rawStats.totalSpent, 0, INT_MAX, 0, "stats.totalSpent", corrections),
-			playTimeSeconds = sanitizeInteger(
-				rawStats.playTimeSeconds,
-				0,
-				INT_MAX,
-				0,
-				"stats.playTimeSeconds",
-				corrections
-			),
-			sessionCount = sanitizeInteger(rawStats.sessionCount, 0, INT_MAX, 0, "stats.sessionCount", corrections),
-			visitorsServed = sanitizeInteger(
-				rawStats.visitorsServed,
-				0,
-				INT_MAX,
-				0,
-				"stats.visitorsServed",
-				corrections
-			),
+			totalEarned = stat("totalEarned"),
+			totalSpent = stat("totalSpent"),
+			playTimeSeconds = stat("playTimeSeconds"),
+			sessionCount = stat("sessionCount"),
+			skiersWelcomed = stat("skiersWelcomed"),
+			chocolatesServed = stat("chocolatesServed"),
 		},
-		-- Borne de FORMAT (SchemaMaxTutorialStep), plus large que la borne de jeu : baisser MaxTutorialStep ne
-		-- réécrit pas la progression ; une étape au-delà de MaxTutorialStep = tutoriel terminé.
-		tutorial = {
-			step = sanitizeInteger(rawTutorial.step, 0, Limits.SchemaMaxTutorialStep, 0, "tutorial.step", corrections),
-		},
+		objectivesCompleted = sanitizeObjectives(raw.objectivesCompleted, corrections),
 		createdAt = createdAt,
-		-- Sans lastSavedAt fiable : createdAt (au pire, pas de gain hors ligne indu).
+		-- Sans lastSavedAt fiable : createdAt.
 		lastSavedAt = sanitizeInteger(raw.lastSavedAt, 0, INT_MAX, createdAt, "lastSavedAt", corrections),
 		lastLogoutAt = sanitizeInteger(raw.lastLogoutAt, 0, INT_MAX, 0, "lastLogoutAt", corrections),
 		processedPurchases = purchases,
@@ -241,24 +391,28 @@ end
 
 -- Convertit la donnée brute lue dans le DataStore (EncodedPlayerData d'une version quelconque) en PlayerData
 -- au schéma courant.
---   raw == nil (nouveau joueur)  -> (Default(now), nil, 0, {})
---   illisible / version inconnue / plus récente / migration en échec -> (nil, raison, 0, {}) :
+--   raw == nil (nouveau joueur)  -> (Default(now), nil, 0, {}, nil)
+--   illisible / version inconnue / plus récente / migration en échec -> (nil, raison, 0, {}, nil) :
 --   l'appelant NE DOIT PAS écrire (Kick, aucune écriture).
 --   Troisième valeur : nombre d'objets de station écartés à l'assainissement.
 --   Quatrième valeur : champs corrigés à l'assainissement (J1-01), à journaliser comme anomalies.
-function PlayerData.Migrate(raw: unknown, now: number): (PlayerData?, MigrationError?, number, { Correction })
+--   Cinquième valeur : version lue sur disque si elle était ANTÉRIEURE à la version courante (profil migré),
+--   nil sinon (diagnostic).
+function PlayerData.Migrate(raw: unknown, now: number): (PlayerData?, MigrationError?, number, { Correction }, number?)
 	if raw == nil then
-		return PlayerData.Default(now), nil, 0, {}
+		return PlayerData.Default(now), nil, 0, {}, nil
 	end
 	if typeof(raw) ~= "table" then
-		return nil, "InvalidRecord", 0, {}
+		return nil, "InvalidRecord", 0, {}, nil
 	end
+	local fromVersion = (raw :: any).schemaVersion
 	local migrated, migrationError = PlayerData.RunMigrations(raw :: any, MIGRATIONS, CURRENT_SCHEMA_VERSION)
 	if migrated == nil then
-		return nil, migrationError, 0, {}
+		return nil, migrationError, 0, {}, nil
 	end
 	local data, dropped, corrections = reconcile(migrated, now)
-	return data, nil, dropped, corrections
+	local migratedFrom = if fromVersion < CURRENT_SCHEMA_VERSION then fromVersion :: number else nil
+	return data, nil, dropped, corrections, migratedFrom
 end
 
 -- Copie profonde (tables sans cycles ; Vector2 et autres valeurs immuables partagées) : instantané pour l'écriture.
@@ -279,25 +433,17 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
 	local station, dropped = StationCodec.Encode(data.station)
 	return {
 		schemaVersion = data.schemaVersion,
-		euros = data.euros,
+		cents = data.cents,
+		startingBalanceGranted = data.startingBalanceGranted,
 		station = station,
 		stats = table.clone(data.stats),
-		tutorial = { step = data.tutorial.step },
+		objectivesCompleted = table.clone(data.objectivesCompleted),
 		createdAt = data.createdAt,
 		lastSavedAt = data.lastSavedAt,
 		lastLogoutAt = data.lastLogoutAt,
 		processedPurchases = table.clone(data.processedPurchases),
 	},
 		dropped
-end
-
--- Règle de TutorialAdvance : l'étape demandée doit être un entier valant exactement currentStep + 1 et ne pas
--- dépasser Limits.MaxTutorialStep (pas de saut, pas de retour, pas de rejeu).
-function PlayerData.IsNextTutorialStep(currentStep: number, requested: unknown): boolean
-	return isInteger(requested)
-		and requested == currentStep + 1
-		and (requested :: number) >= 1
-		and (requested :: number) <= Limits.MaxTutorialStep
 end
 
 return table.freeze(PlayerData)

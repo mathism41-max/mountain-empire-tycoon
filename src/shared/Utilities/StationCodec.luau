@@ -9,6 +9,8 @@
 -- (SchemaMax*). Les plafonds de JEU, les zones et les chevauchements sont revérifiés par les services.
 -- Encode(station) quantifie puis repasse chaque entrée par les mêmes contrôles (une valeur NaN ou hors
 -- bornes ne part jamais sur disque).
+-- Format v2 (schéma PlayerData 2) : niveau, prix payé (centimes) et indicateur « offerte ». La forme v1 est
+-- convertie par la migration PlayerData v1 -> v2 AVANT le décodage : ce module ne lit que la forme v2.
 
 local Limits = require(script.Parent.Parent.Config.Limits)
 local Station = require(script.Parent.Parent.Types.Station)
@@ -19,7 +21,7 @@ type EncodedStation = Station.EncodedStation
 local COORD2_LIMIT = Limits.CoordinateLimit * 2
 local WIDTH2_MIN = Limits.SlopeWidthMin * 2
 local WIDTH2_MAX = Limits.SlopeWidthMax * 2
-local SLOPE_HEADER = 2 -- id, width2
+local SLOPE_HEADER = 3 -- id, width2, paid
 local MIN_SLOPE_POINTS = 2
 
 local StationCodec = {}
@@ -43,6 +45,16 @@ end
 
 -- ===== Contrôle d'une entrée codée (commun à Decode et Encode) =====
 
+-- Niveau et prix payé (centimes), communs aux bâtiments et téléskis.
+local function isLevel(value: unknown): boolean
+	return isInt(value, 1, Limits.SchemaMaxLevel)
+end
+
+local function isPaid(value: unknown): boolean
+	return isInt(value, 0, Limits.MaxCents)
+end
+
+-- { id, kind, x2, z2, rot, level, paid, gifted (0 | 1) }
 local function checkBuilding(entry: unknown, seen: { [number]: boolean }): boolean
 	if typeof(entry) ~= "table" then
 		return false
@@ -53,6 +65,9 @@ local function checkBuilding(entry: unknown, seen: { [number]: boolean }): boole
 		and isInt(e[3], -COORD2_LIMIT, COORD2_LIMIT)
 		and isInt(e[4], -COORD2_LIMIT, COORD2_LIMIT)
 		and isInt(e[5], 0, Limits.RotationSteps - 1)
+		and isLevel(e[6])
+		and isPaid(e[7])
+		and (e[8] == 0 or e[8] == 1)
 		and claimId(e[1], seen)
 end
 
@@ -66,7 +81,7 @@ local function checkSlope(entry: unknown, seen: { [number]: boolean }): boolean
 	if coords < MIN_SLOPE_POINTS * 2 or coords % 2 ~= 0 or coords / 2 > Limits.MaxSlopePoints then
 		return false
 	end
-	if not isInt(e[2], WIDTH2_MIN, WIDTH2_MAX) then
+	if not isInt(e[2], WIDTH2_MIN, WIDTH2_MAX) or not isPaid(e[3]) then
 		return false
 	end
 	for i = SLOPE_HEADER + 1, count do
@@ -91,7 +106,11 @@ local function checkLift(entry: unknown, seen: { [number]: boolean }): boolean
 	if e[3] == e[5] and e[4] == e[6] then
 		return false
 	end
-	return typeof(e[2]) == "string" and Station.LiftKinds[e[2]] == true and claimId(e[1], seen)
+	return typeof(e[2]) == "string"
+		and Station.LiftKinds[e[2]] == true
+		and isLevel(e[7])
+		and isPaid(e[8])
+		and claimId(e[1], seen)
 end
 
 -- ===== Décodage =====
@@ -120,7 +139,16 @@ function StationCodec.Decode(raw: unknown): (StationData, number)
 	for _, entry in ipairs(list(r.b)) do
 		if #station.buildings < Limits.SchemaMaxBuildings and checkBuilding(entry, seen) then
 			local e = entry :: { any }
-			table.insert(station.buildings, { id = e[1], kind = e[2], x = e[3] / 2, z = e[4] / 2, rot = e[5] })
+			table.insert(station.buildings, {
+				id = e[1],
+				kind = e[2],
+				x = e[3] / 2,
+				z = e[4] / 2,
+				rot = e[5],
+				level = e[6],
+				paid = e[7],
+				gifted = e[8] == 1,
+			})
 			maxId = math.max(maxId, e[1])
 		else
 			dropped += 1
@@ -134,7 +162,7 @@ function StationCodec.Decode(raw: unknown): (StationData, number)
 			for i = SLOPE_HEADER + 1, #e, 2 do
 				table.insert(points, Vector2.new(e[i] / 2, e[i + 1] / 2))
 			end
-			table.insert(station.slopes, { id = e[1], width = e[2] / 2, points = points })
+			table.insert(station.slopes, { id = e[1], width = e[2] / 2, paid = e[3], points = points })
 			maxId = math.max(maxId, e[1])
 		else
 			dropped += 1
@@ -149,6 +177,8 @@ function StationCodec.Decode(raw: unknown): (StationData, number)
 				kind = e[2],
 				bottom = Vector2.new(e[3] / 2, e[4] / 2),
 				top = Vector2.new(e[5] / 2, e[6] / 2),
+				level = e[7],
+				paid = e[8],
 			})
 			maxId = math.max(maxId, e[1])
 		else
@@ -172,8 +202,16 @@ function StationCodec.Encode(station: StationData): (EncodedStation, number)
 	local encoded: EncodedStation = { n = station.nextId, b = {}, s = {}, l = {} }
 
 	for _, building in station.buildings do
-		local e: Station.EncodedBuilding =
-			{ building.id, building.kind, quantize(building.x), quantize(building.z), building.rot }
+		local e: Station.EncodedBuilding = {
+			building.id,
+			building.kind,
+			quantize(building.x),
+			quantize(building.z),
+			building.rot,
+			building.level,
+			building.paid,
+			if building.gifted == true then 1 else 0,
+		}
 		if #encoded.b < Limits.SchemaMaxBuildings and checkBuilding(e, seen) then
 			table.insert(encoded.b, e)
 		else
@@ -182,7 +220,7 @@ function StationCodec.Encode(station: StationData): (EncodedStation, number)
 	end
 
 	for _, slope in station.slopes do
-		local e: { number } = { slope.id, quantize(slope.width) }
+		local e: { number } = { slope.id, quantize(slope.width), slope.paid }
 		for _, point in slope.points do
 			table.insert(e, quantize(point.X))
 			table.insert(e, quantize(point.Y))
@@ -202,6 +240,8 @@ function StationCodec.Encode(station: StationData): (EncodedStation, number)
 			quantize(lift.bottom.Y),
 			quantize(lift.top.X),
 			quantize(lift.top.Y),
+			lift.level,
+			lift.paid,
 		}
 		if #encoded.l < Limits.SchemaMaxLifts and checkLift(e, seen) then
 			table.insert(encoded.l, e)

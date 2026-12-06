@@ -6,9 +6,10 @@ Tests des modules **purs** (aucun service ni Instance Roblox utilisé) :
 
 | Spec | Module testé |
 |---|---|
-| `Guard.spec.luau` | `src/shared/Utilities/Guard.luau` (entiers, NaN, infini, chaînes) et `Utilities/RateLimiter.luau` (débit de `TutorialAdvance`, horloge injectée) |
-| `PlayerData.spec.luau` | `src/shared/Types/PlayerData.luau` v1 (défauts, `Encode`/`Migrate` aller-retour, migrations chaînées factices, assainissement, règle `IsNextTutorialStep`) |
-| `StationCodec.spec.luau` | `src/shared/Utilities/StationCodec.luau` (aller-retour au demi-stud, forme codée du §5, entrées invalides écartées, plafonds, `nextId` réparé) |
+| `Economy.spec.luau` | `src/shared/Config/Economy.luau` (gelée, prix en centimes entiers > 0, valeurs du GDD §6, solde de départ = piste max + téléski, 10 primes = 420 €, D11 / DEC-013), `Utilities/EconomyRules.luau` (montant valide, débit refusé si insuffisant, jamais de solde négatif, plafond, objectif payé une seule fois, ordre libre, objectif affiché) et `Utilities/Format.luau` (`Format.Money`) |
+| `Guard.spec.luau` | `src/shared/Utilities/Guard.luau` (entiers, NaN, infini, chaînes) et `Utilities/RateLimiter.luau` (seau 2 / 1 par s, horloge injectée) |
+| `PlayerData.spec.luau` | `src/shared/Types/PlayerData.luau` v2 (défauts, migration v1 -> v2 dont le profil de test du jalon 1, `Encode`/`Migrate` aller-retour, migrations chaînées factices, assainissement du solde et des objectifs réussis) |
+| `StationCodec.spec.luau` | `src/shared/Utilities/StationCodec.luau` format v2 (aller-retour au demi-stud, niveau / prix payé / offerte, entrées invalides écartées, plafonds, `nextId` réparé) |
 
 `TestKit.luau` fournit les assertions (`Equal`, `Near`, `True`, `Nil`) ; `RunAll.luau` exécute toutes les specs du dossier.
 
@@ -26,7 +27,7 @@ Les tests ne sont **pas** dans `default.project.json` (ils ne doivent pas partir
    ```lua
    require(game.ServerStorage.UnitTests.RunAll)()
    ```
-5. Résultat attendu dans la sortie : `[UnitTests] 3 spec(s) : N réussi(s), 0 échoué(s)` (une spec listée dans `EXPECTED_SPECS` de `RunAll` mais absente compte comme un échec). Chaque échec est affiché en orange avec `[UnitTests] ÉCHEC [spec] test : message`.
+5. Résultat attendu dans la sortie : `[UnitTests] 4 spec(s) : N réussi(s), 0 échoué(s)` (une spec listée dans `EXPECTED_SPECS` de `RunAll` mais absente compte comme un échec). Chaque échec est affiché en orange avec `[UnitTests] ÉCHEC [spec] test : message`.
 
 Variante en synchronisation continue : `rojo serve test.project.json`, connecter le plugin Rojo à une place vide, puis étape 4. Après une modification synchronisée, relancer l'étape 4 (Rojo recrée les ModuleScripts modifiés, le cache de `require` ne gêne pas). Si un module n'est pas recréé, fermer/rouvrir la place.
 
@@ -34,5 +35,5 @@ Variante en synchronisation continue : `rojo serve test.project.json`, connecter
 Fichier `tests/unit/<Nom>.spec.luau` (ModuleScript `<Nom>.spec`) qui renvoie `function(test: TestKit.TestFn)` ; chaque `test(nom, fonction)` est exécuté sous `pcall`. N'y tester que du code pur (pas de DataStore, pas de Players).
 
 ## Statut
-Specs du premier jalon D3 écrites le 2026-12-06, **jamais exécutées** à ce jour (ni dans Studio, ni hors Studio) ; seule leur syntaxe est contrôlée (`stylua --check`). `EconomyMath.spec` (brouillon phase 1) est rangée dans `archive/phase1-brouillon/tests/unit/`.
+Jalon 1 : 30/30 exécutés dans Studio (commit `c9d0185`). Jalon 2 (schéma v2, `Economy.spec`) : specs écrites le 2026-12-06, **non exécutées** à la livraison ; seule leur syntaxe est contrôlée (`stylua --check`, `rojo build test.project.json`). `EconomyMath.spec` (brouillon phase 1) est rangée dans `archive/phase1-brouillon/tests/unit/`.
 Évolution prévue : runner hors Studio (Lune) pour la CI, décision à enregistrer dans `docs/Decisions.md`.

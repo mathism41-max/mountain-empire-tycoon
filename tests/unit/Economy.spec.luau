@@ -1,0 +1,307 @@
+--!strict
+-- Economy.spec : tests de Config/Economy (cohérence GDD v1.1, D11), EconomyRules (débit, crédit, objectifs) et Format.Money. Propriétaire : lead-luau-developer.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local EconomyRules = require(ReplicatedStorage.Shared.Utilities.EconomyRules)
+local Format = require(ReplicatedStorage.Shared.Utilities.Format)
+local Limits = require(ReplicatedStorage.Shared.Config.Limits)
+local TestKit = require(script.Parent.TestKit)
+
+local Equal, True, Nil = TestKit.Equal, TestKit.True, TestKit.Nil
+
+local NOW = 1_800_000_000
+
+local function isPositiveInteger(value: unknown): boolean
+	return typeof(value) == "number"
+		and value == value
+		and value > 0
+		and value ~= math.huge
+		and math.floor(value) == value
+end
+
+local function isDeepFrozen(value: unknown): boolean
+	if typeof(value) ~= "table" then
+		return true
+	end
+	if not table.isfrozen(value :: any) then
+		return false
+	end
+	for _, item in value :: any do
+		if not isDeepFrozen(item) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Reproduit la séquence d'ObjectiveService.Complete (vérifier, payer, marquer) sur les règles pures.
+local function completeSim(completed: { [string]: number }, balance: number, id: unknown): (boolean, number, string?)
+	local possible, refusal, objective = EconomyRules.CanCompleteObjective(completed, id)
+	if not possible or objective == nil then
+		return false, balance, refusal
+	end
+	local ok, newBalance = EconomyRules.ApplyCredit(balance, objective.reward)
+	if not ok then
+		return false, balance, "PaymentFailed"
+	end
+	completed[objective.id] = NOW
+	return true, newBalance, nil
+end
+
+return function(test: TestKit.TestFn)
+	-- ===== Config =====
+
+	test("Config gelée en profondeur", function()
+		True(isDeepFrozen(Economy))
+		local ok = pcall(function()
+			(Economy :: any).StartingBalance = 1
+		end)
+		Equal(ok, false, "écriture refusée")
+	end)
+
+	test("Config : tous les prix sont des centimes entiers > 0 (valeurs du GDD §6)", function()
+		local prices = {
+			StartingBalance = Economy.StartingBalance,
+			SlopeBase = Economy.Slope.BaseCost,
+			SlopePerMeter = Economy.Slope.CostPerMeter,
+			Lift = Economy.Lift.Cost,
+			Lift2 = Economy.Lift.Level2Cost,
+			Rental = Economy.Rental.Cost,
+			Rental2 = Economy.Rental.Level2Cost,
+			Cafe = Economy.Cafe.Cost,
+			Cafe2 = Economy.Cafe.Level2Cost,
+			Tree = Economy.Decor.Tree,
+			Bench = Economy.Decor.Bench,
+			Lamp = Economy.Decor.Lamp,
+			LiftPass = Economy.Prices.LiftPass,
+			RentalPrice = Economy.Prices.Rental,
+			CafePrice = Economy.Prices.Cafe,
+			CafePrice2 = Economy.Prices.CafeLevel2,
+		}
+		for name, value in prices do
+			True(isPositiveInteger(value), `{name} doit être un entier > 0`)
+		end
+		Equal(Economy.StartingBalance, 18_000, "180,00 €")
+		Equal(Economy.Slope.BaseCost, 4_000)
+		Equal(Economy.Slope.CostPerMeter, 10)
+		Equal(Economy.Lift.Cost, 10_000)
+		Equal(Economy.Lift.Level2Cost, 15_000)
+		Equal(Economy.Rental.Cost, 4_500)
+		Equal(Economy.Rental.Level2Cost, 12_000)
+		Equal(Economy.Cafe.Cost, 10_000)
+		Equal(Economy.Cafe.Level2Cost, 10_000)
+		Equal(Economy.Prices.LiftPass, 500)
+		Equal(Economy.Prices.Rental, 300)
+		Equal(Economy.Prices.Cafe, 200)
+		Equal(Economy.Prices.CafeLevel2, 250)
+		Equal(Economy.Decor.Tree + Economy.Decor.Bench + Economy.Decor.Lamp, 1_600)
+	end)
+
+	test(
+		"Config : le solde de départ couvre la piste la plus longue + le téléski (anti-blocage, GDD §5)",
+		function()
+			local longestSlope = Economy.Slope.BaseCost + Economy.Slope.CostPerMeter * Economy.Slope.MaxLength
+			Equal(longestSlope, 8_000, "80,00 €")
+			Equal(Economy.StartingBalance, longestSlope + Economy.Lift.Cost)
+		end
+	)
+
+	test("Config : 10 objectifs, primes du GDD, identifiants uniques et sauvegardables", function()
+		local expected = { 500, 1_000, 1_500, 3_000, 4_000, 4_000, 5_000, 6_000, 8_000, 9_000 }
+		Equal(#Economy.Objectives, #expected)
+		local seen: { [string]: boolean } = {}
+		local total = 0
+		for index, objective in Economy.Objectives do
+			Equal(objective.reward, expected[index], `prime de l'objectif {index}`)
+			True(isPositiveInteger(objective.reward))
+			Nil(seen[objective.id], `identifiant en double : {objective.id}`)
+			seen[objective.id] = true
+			True(#objective.id <= Limits.ObjectiveIdMaxLength, "identifiant trop long pour la sauvegarde")
+			True(string.match(objective.id, "^%a[%w_]*$") ~= nil, "identifiant hors format de sauvegarde")
+			True(#objective.text > 0)
+			total += objective.reward
+		end
+		Equal(total, 42_000, "420,00 € de primes au total")
+		Equal(Economy.Objectives[1].id, "TraceSlope", "premier objectif affiché")
+	end)
+
+	test("Config : seuils présents pour les conditions qui en ont besoin", function()
+		local needsThreshold = { Reputation = true, LiftLevel = true, ChocolatesServed = true, SkiersWelcomed = true }
+		for _, objective in Economy.Objectives do
+			if needsThreshold[objective.condition] then
+				True(isPositiveInteger(objective.threshold), `{objective.id} : seuil attendu`)
+			else
+				Nil(objective.threshold, `{objective.id} : pas de seuil`)
+			end
+		end
+		local stars = Economy.Reputation.Stars
+		Equal((EconomyRules.GetObjective("Star1") :: any).threshold, stars[1])
+		Equal((EconomyRules.GetObjective("Star2") :: any).threshold, stars[2])
+		Equal((EconomyRules.GetObjective("Star3") :: any).threshold, stars[3])
+	end)
+
+	test("Config D11 / DEC-013 : aucun revenu continu, gains hors ligne à 0", function()
+		Equal(Economy.OfflineIncome.Rate, 0)
+		Equal(Economy.OfflineIncome.MaxHours, 0)
+		Nil((Economy :: any).CommuneIncomePerMinute, "aide de la commune supprimée (D11)")
+		Equal(Economy.DemolishRefundPercent, 100)
+		Equal(Economy.GiftedRefundPercent, 0)
+	end)
+
+	test("Config : le seuil « gros crédit » dépasse tout crédit légitime unique", function()
+		local largest = Economy.StartingBalance
+		for _, objective in Economy.Objectives do
+			largest = math.max(largest, objective.reward)
+		end
+		largest = math.max(largest, Economy.Lift.Cost + Economy.Lift.Level2Cost) -- remboursement téléski niv. 2
+		True(Economy.Guards.LargeCreditCents > largest)
+	end)
+
+	-- ===== Argent =====
+
+	test("montant valide : entier > 0, fini, <= MaxCents", function()
+		True(EconomyRules.IsValidAmount(1))
+		True(EconomyRules.IsValidAmount(Limits.MaxCents))
+		Equal(EconomyRules.IsValidAmount(0), false, "zéro")
+		Equal(EconomyRules.IsValidAmount(-500), false, "négatif")
+		Equal(EconomyRules.IsValidAmount(2.5), false, "non entier")
+		Equal(EconomyRules.IsValidAmount(0 / 0), false, "NaN")
+		Equal(EconomyRules.IsValidAmount(math.huge), false, "infini")
+		Equal(EconomyRules.IsValidAmount("500"), false, "chaîne")
+		Equal(EconomyRules.IsValidAmount(nil), false, "nil")
+		Equal(EconomyRules.IsValidAmount(Limits.MaxCents + 1), false, "au-delà du plafond")
+	end)
+
+	test("débit refusé si solde insuffisant, solde inchangé (pas de débit partiel)", function()
+		local ok, balance, refusal = EconomyRules.ApplyDebit(1_000, 1_001)
+		Equal(ok, false)
+		Equal(balance, 1_000)
+		Equal(refusal, "Insufficient")
+		local okZero, balanceZero = EconomyRules.ApplyDebit(0, 1)
+		Equal(okZero, false)
+		Equal(balanceZero, 0)
+	end)
+
+	test("débit exact du solde -> 0 ; montant invalide refusé", function()
+		local ok, balance = EconomyRules.ApplyDebit(1_000, 1_000)
+		True(ok)
+		Equal(balance, 0)
+		local okNeg, balanceNeg, refusal = EconomyRules.ApplyDebit(1_000, -500)
+		Equal(okNeg, false, "un débit négatif ne crédite pas")
+		Equal(balanceNeg, 1_000)
+		Equal(refusal, "InvalidAmount")
+		local okNaN = EconomyRules.ApplyDebit(1_000, 0 / 0)
+		Equal(okNaN, false)
+	end)
+
+	test("pas de solde négatif : 200 débits pseudo-aléatoires depuis 180,00 €", function()
+		local rng = Random.new(42)
+		local balance = Economy.StartingBalance
+		local accepted = 0
+		for _ = 1, 200 do
+			local amount = rng:NextInteger(1, 9_000)
+			local ok, newBalance = EconomyRules.ApplyDebit(balance, amount)
+			if ok then
+				Equal(newBalance, balance - amount)
+				accepted += 1
+			else
+				Equal(newBalance, balance, "refus : solde inchangé")
+				True(amount > balance, "refus seulement si insuffisant")
+			end
+			balance = newBalance
+			True(balance >= 0, "solde jamais négatif")
+		end
+		True(accepted > 0)
+	end)
+
+	test("crédit : exact au centime, plafond MaxCents refusé sans modification", function()
+		local ok, balance = EconomyRules.ApplyCredit(14_800, 250)
+		True(ok)
+		Equal(balance, 15_050)
+		local okCap, balanceCap, refusal = EconomyRules.ApplyCredit(Limits.MaxCents - 10, 11)
+		Equal(okCap, false)
+		Equal(balanceCap, Limits.MaxCents - 10)
+		Equal(refusal, "Cap")
+		local okInvalid = EconomyRules.ApplyCredit(0, 0)
+		Equal(okInvalid, false)
+	end)
+
+	test("statistiques : seuls clients et primes comptent comme gagnés ; debug jamais compté", function()
+		True(EconomyRules.CountsAsEarned("Customer"))
+		True(EconomyRules.CountsAsEarned("Objective"))
+		Equal(EconomyRules.CountsAsEarned("Starting"), false)
+		Equal(EconomyRules.CountsAsEarned("Refund"), false)
+		Equal(EconomyRules.CountsAsEarned("Debug"), false)
+		True(EconomyRules.CountsAsSpent("Building"))
+		Equal(EconomyRules.CountsAsSpent("Debug"), false)
+	end)
+
+	-- ===== Objectifs =====
+
+	test("objectif : prime versée une seule fois", function()
+		local completed: { [string]: number } = {}
+		local ok, balance = completeSim(completed, 0, "BuildRental")
+		True(ok)
+		Equal(balance, 1_500)
+		local again, balanceAgain, refusal = completeSim(completed, balance, "BuildRental")
+		Equal(again, false)
+		Equal(balanceAgain, 1_500, "aucune seconde prime")
+		Equal(refusal, "AlreadyCompleted")
+	end)
+
+	test("objectifs : ordre libre, chacun payé une fois, total 420,00 €", function()
+		local completed: { [string]: number } = {}
+		local balance = 0
+		-- Ordre inverse de l'affichage, puis une seconde passe complète.
+		for pass = 1, 2 do
+			for index = #Economy.Objectives, 1, -1 do
+				local _, newBalance = completeSim(completed, balance, Economy.Objectives[index].id)
+				balance = newBalance
+			end
+			Equal(balance, 42_000, `après la passe {pass}`)
+		end
+		Equal(EconomyRules.CompletedCount(completed), 10)
+		Nil(EconomyRules.CurrentObjective(completed), "tous réussis : plus d'objectif affiché")
+	end)
+
+	test("objectif inconnu ou mal typé refusé (Unknown)", function()
+		local completed: { [string]: number } = {}
+		for _, bad in { "Foo", "", 1, true, "traceslope" } :: { any } do
+			local possible, refusal = EconomyRules.CanCompleteObjective(completed, bad)
+			Equal(possible, false)
+			Equal(refusal, "Unknown")
+		end
+		local possibleNil, refusalNil = EconomyRules.CanCompleteObjective(completed, nil)
+		Equal(possibleNil, false)
+		Equal(refusalNil, "Unknown")
+	end)
+
+	test("objectif affiché : premier non réussi dans l'ordre de la Config", function()
+		local completed: { [string]: number } = {}
+		Equal((EconomyRules.CurrentObjective(completed) :: any).id, "TraceSlope")
+		completed.Star3 = NOW -- réussi hors ordre : ne change pas l'affichage
+		Equal((EconomyRules.CurrentObjective(completed) :: any).id, "TraceSlope")
+		completed.TraceSlope = NOW
+		completed.OpenStation = NOW
+		Equal((EconomyRules.CurrentObjective(completed) :: any).id, "BuildRental")
+		Equal(EconomyRules.CompletedCount(completed), 3)
+		completed.RetiredObjective = NOW
+		Equal(EconomyRules.CompletedCount(completed), 3, "identifiant hors Config non compté")
+	end)
+
+	-- ===== Affichage =====
+
+	test("Format.Money : euros et centimes (GDD §8 critère 12)", function()
+		Equal(Format.Money(18_000), "180,00 €")
+		Equal(Format.Money(14_800), "148,00 €")
+		Equal(Format.Money(250), "2,50 €")
+		Equal(Format.Money(5), "0,05 €")
+		Equal(Format.Money(0), "0,00 €")
+		Equal(Format.Money(1_245_050), "12 450,50 €")
+		Equal(Format.Money(100_000_000), "1 000 000,00 €")
+		Equal(Format.Money(-300), "-3,00 €")
+		Equal(Format.Money(0 / 0), "? €")
+	end)
+end

@@ -1,5 +1,5 @@
 --!strict
--- PlayerDataService : chargement/sauvegarde du profil joueur (DataStore + verrou de session via UpdateAsync) et Remote TutorialAdvance. Propriétaire : lead-luau-developer.
+-- PlayerDataService : chargement/sauvegarde du profil joueur (DataStore + verrou de session via UpdateAsync). Propriétaire : lead-luau-developer.
 --
 -- Garanties (docs/TechnicalArchitecture.md §3, §5, §8) :
 -- - Seul service qui écrit dans le DataStore. Aucune écriture pour un profil non chargé.
@@ -16,23 +16,24 @@
 --   n'est pas terminée (sinon Kick) : un verrou portant notre JobId est donc forcément périmé (S1-01).
 -- - Limite connue (S1-05) : en Studio, game.JobId vaut "" pour toutes les sessions ; le verrou entre serveurs
 --   ne peut être validé que sur une place de test publiée avec deux serveurs réels.
--- - Garde-fous : solde plafonné (Limits.MaxEuros), crédit > LARGE_CREDIT_WARN journalisé, profil codé de plus
---   de Limits.MaxEncodedBytes journalisé, objets de station écartés au codage/décodage journalisés, champ
---   corrigé à l'assainissement du chargement journalisé (J1-01, anomalie "sanitized", valeur d'origine en warn).
+-- - Garde-fous : profil codé de plus de Limits.MaxEncodedBytes journalisé, objets de station écartés au
+--   codage/décodage journalisés, champ corrigé à l'assainissement du chargement journalisé (J1-01, anomalie
+--   "sanitized", valeur d'origine en warn). Profil migré depuis un schéma antérieur : une ligne dans la sortie
+--   (le profil migré est réécrit par l'UpdateAsync même du chargement).
+-- - Aucune Remote (jalon 2 : TutorialAdvance supprimée).
 --
 -- API publique :
---   PlayerDataService.ProfileLoaded : Signal<(Player, Profile)>
---   PlayerDataService.EurosChanged  : Signal<(Player, number newBalance, number delta, EurosReason)>
+--   PlayerDataService.ProfileLoaded : Signal<(Player, Profile)>  -- écouteurs exécutés AVANT DataState = "Loaded"
+--                                                                 -- (s'ils ne yield pas : Signal = task.spawn)
 --   PlayerDataService.GetProfile(player): Profile?       -- nil si non chargé ou en cours de départ
---   PlayerDataService.AdjustEuros(player, delta, reason): (boolean, number)  -- appelé UNIQUEMENT par EconomyService
 --   PlayerDataService.MarkDirty(player)                   -- sauvegarde regroupée sous DIRTY_SAVE_DELAY s
 --   PlayerDataService.SaveAsync(player): boolean          -- yield ; sauvegarde sans libérer le verrou
 --   PlayerDataService.GetStoreName(): string             -- diagnostic ("AUCUN …" si données désactivées)
---   PlayerDataService.GetAnomalies(): { [string]: number } -- "balanceCap" | "largeCredit" | "stationDropped" |
---                                                           "encodedSize" | "sanitized"
--- Remote : TutorialAdvance(step) -> attribut TutorialStep + ActionResult + MarkDirty.
--- Toute mutation de profile.Data se fait de façon SYNCHRONE (sans yield entre lecture et écriture) par le
--- service propriétaire du champ, suivie de MarkDirty ; le solde ne change QUE via AdjustEuros.
+--   PlayerDataService.GetAnomalies(): { [string]: number } -- "stationDropped" | "encodedSize" | "sanitized"
+-- Propriété des champs de profile.Data (mutation SYNCHRONE, sans yield entre lecture et écriture, par le seul
+-- service propriétaire, suivie de MarkDirty) : cents, startingBalanceGranted, stats.totalEarned/totalSpent ->
+-- EconomyService ; objectivesCompleted -> ObjectiveService ; station -> services de construction (à venir) ;
+-- stats.skiersWelcomed/chocolatesServed -> VisitorService (à venir) ; le reste -> PlayerDataService.
 
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
@@ -43,15 +44,9 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
 local Deployment = require(Shared.Config.Deployment)
-local Guard = require(Shared.Utilities.Guard)
 local Limits = require(Shared.Config.Limits)
-local Net = require(Shared.Net)
-local Network = require(Shared.Types.Network)
 local PlayerData = require(Shared.Types.PlayerData)
 local Signal = require(Shared.Utilities.Signal)
-local Station = require(Shared.Types.Station)
-
-export type EurosReason = PlayerData.EurosReason
 
 export type Profile = {
 	Player: Player,
@@ -100,10 +95,6 @@ local SHUTDOWN_TIMEOUT = 25
 local SHUTDOWN_MAX_ATTEMPTS = 2
 local SHUTDOWN_BUDGET_WAIT_MAX = 2
 
--- Seuil d'alerte sur un crédit unique (accepté mais journalisé). Garde-fou technique, indépendant des valeurs
--- de jeu : à revoir avec Game & Economy quand les revenus D3 seront chiffrés.
-local LARGE_CREDIT_WARN = 100_000
-
 local KICK_LOAD_FAILED = "Tes données n'ont pas pu être chargées, elles sont intactes. Réessaie dans un instant."
 local KICK_LOCKED = "Ta station est encore ouverte sur un autre serveur, elle est intacte. "
 	.. "Réessaie dans quelques minutes."
@@ -116,7 +107,6 @@ local ATTR = ClientContract.PlayerAttributes
 local PlayerDataService = {}
 
 PlayerDataService.ProfileLoaded = Signal.new() :: Signal.Signal<Player, Profile>
-PlayerDataService.EurosChanged = Signal.new() :: Signal.Signal<Player, number, number, EurosReason>
 
 local store: Store? = nil
 local storeName = ""
@@ -281,20 +271,22 @@ end
 type AcquireOutcome = "Acquired" | "Locked" | "Invalid" | "Error"
 
 -- Une tentative : lit, migre, pose le verrou dans la même écriture atomique.
--- Renvoie aussi le nombre d'objets de station écartés et les champs corrigés à l'assainissement.
+-- Renvoie aussi le nombre d'objets de station écartés, les champs corrigés à l'assainissement et la version
+-- d'origine si le profil a été migré.
 local function tryAcquire(
 	userId: number,
 	sessionId: string
-): (AcquireOutcome, PlayerData.PlayerData?, string?, number, { PlayerData.Correction })
+): (AcquireOutcome, PlayerData.PlayerData?, string?, number, { PlayerData.Correction }, number?)
 	local outcome: AcquireOutcome = "Error"
 	local loaded: PlayerData.PlayerData? = nil
 	local detail: string? = nil
 	local dropped = 0
 	local corrections: { PlayerData.Correction } = {}
+	local migratedFrom: number? = nil
 
 	local ok, err = updateWithRetry(`chargement {keyFor(userId)}`, keyFor(userId), function(current: unknown)
 		-- Remise à zéro : la transformation peut être appelée plusieurs fois par UpdateAsync.
-		outcome, loaded, detail, dropped, corrections = "Error", nil, nil, 0, {}
+		outcome, loaded, detail, dropped, corrections, migratedFrom = "Error", nil, nil, 0, {}, nil
 		local now = os.time()
 		if current ~= nil and typeof(current) ~= "table" then
 			outcome, detail = "Invalid", "InvalidRecord"
@@ -319,21 +311,22 @@ local function tryAcquire(
 			outcome = "Locked"
 			return nil
 		end
-		local data, migrationError, droppedEntries, fixed = PlayerData.Migrate(if record then record.data else nil, now)
+		local data, migrationError, droppedEntries, fixed, fromVersion =
+			PlayerData.Migrate(if record then record.data else nil, now)
 		if data == nil then
 			outcome, detail = "Invalid", migrationError
 			return nil
 		end
 		local encoded = PlayerData.Encode(data)
-		outcome, loaded, dropped, corrections = "Acquired", data, droppedEntries, fixed
+		outcome, loaded, dropped, corrections, migratedFrom = "Acquired", data, droppedEntries, fixed, fromVersion
 		local newRecord: PlayerData.StoredRecord = { data = encoded, session = newSessionLock(sessionId, now) }
 		return newRecord, { userId }
 	end)
 
 	if not ok then
-		return "Error", nil, err, 0, {}
+		return "Error", nil, err, 0, {}, nil
 	end
-	return outcome, loaded, detail, dropped, corrections
+	return outcome, loaded, detail, dropped, corrections, migratedFrom
 end
 
 -- Libère le verrou sans toucher aux données (départ pendant le chargement, arrêt du serveur).
@@ -394,7 +387,7 @@ local function loadProfile(player: Player)
 			player:Kick(KICK_LOAD_FAILED)
 			return
 		end
-		local outcome, data, detail, dropped, corrections = tryAcquire(userId, sessionId)
+		local outcome, data, detail, dropped, corrections, migratedFrom = tryAcquire(userId, sessionId)
 		if outcome == "Acquired" and data then
 			loadTickets[player] = nil
 			if ticket.cancelled or shuttingDown then
@@ -415,6 +408,12 @@ local function loadProfile(player: Player)
 				)
 			end
 			recordCorrections(userId, corrections)
+			if migratedFrom ~= nil then
+				print(
+					`[PlayerData] Profil {userId} migré du schéma v{migratedFrom} au v{PlayerData.CURRENT_SCHEMA_VERSION} `
+						.. "(réécrit au chargement)"
+				)
+			end
 			data.stats.sessionCount += 1
 			local profile: Profile = { Player = player, UserId = userId, SessionId = sessionId, Data = data }
 			sessions[player] = {
@@ -429,10 +428,10 @@ local function loadProfile(player: Player)
 				playMark = os.clock(),
 				saveDone = Signal.new() :: Signal.Signal<boolean>,
 			}
-			player:SetAttribute(ATTR.Euros, data.euros)
-			player:SetAttribute(ATTR.TutorialStep, data.tutorial.step)
-			player:SetAttribute(ATTR.DataState, "Loaded")
+			-- Les écouteurs (EconomyService : solde de départ et attribut Cents ; ObjectiveService : attributs des
+			-- objectifs) tournent AVANT DataState = "Loaded" : un client qui voit "Loaded" voit aussi ces attributs.
 			PlayerDataService.ProfileLoaded:Fire(player, profile)
+			player:SetAttribute(ATTR.DataState, "Loaded")
 			return
 		elseif outcome == "Locked" and os.clock() < deadline then
 			task.wait(LOCK_RETRY_INTERVAL)
@@ -596,41 +595,6 @@ local function onClose()
 	end
 end
 
--- ===== Remote TutorialAdvance =====
-
-local function sendResult(player: Player, ok: boolean, actionError: Station.ActionError?)
-	if player.Parent ~= Players then
-		return
-	end
-	local result: ClientContract.ActionResult = { action = "TutorialAdvance", ok = ok, error = actionError }
-	Net.FireClient(Network.Names.ActionResult, player, result)
-end
-
--- Validation des arguments bruts (sous pcall dans Net) : exactement un argument, entier 1..MaxTutorialStep.
-local function validateTutorialAdvance(...: unknown): boolean
-	return select("#", ...) == 1 and Guard.Integer((...), 1, Limits.MaxTutorialStep)
-end
-
--- Handler : profil chargé (le joueur ne modifie que SON profil), séquence respectée, mutation synchrone,
--- réplication par attribut, retour au client, sauvegarde regroupée.
-local function onTutorialAdvance(player: Player, ...: unknown)
-	local step = ...
-	local profile = PlayerDataService.GetProfile(player)
-	if profile == nil then
-		sendResult(player, false, "NotLoaded")
-		return
-	end
-	local tutorial = profile.Data.tutorial
-	if not PlayerData.IsNextTutorialStep(tutorial.step, step) then
-		sendResult(player, false, "Invalid")
-		return
-	end
-	tutorial.step = step :: number
-	player:SetAttribute(ATTR.TutorialStep, tutorial.step)
-	sendResult(player, true, nil)
-	PlayerDataService.MarkDirty(player)
-end
-
 -- ===== API publique =====
 
 function PlayerDataService.GetProfile(player: Player): Profile?
@@ -639,50 +603,6 @@ function PlayerDataService.GetProfile(player: Player): Profile?
 		return nil
 	end
 	return state.profile
-end
-
--- Seule façon de modifier le solde, appelée UNIQUEMENT par EconomyService. Synchrone.
--- delta : entier ; refus si le profil n'est pas chargé, si le solde deviendrait négatif ou dépasserait
--- Limits.MaxEuros. Un crédit > LARGE_CREDIT_WARN est accepté mais journalisé comme anomalie.
--- Renvoie (accepté, solde après l'opération).
-function PlayerDataService.AdjustEuros(player: Player, delta: number, reason: EurosReason): (boolean, number)
-	local profile = PlayerDataService.GetProfile(player)
-	if profile == nil then
-		return false, 0
-	end
-	local data = profile.Data
-	if
-		typeof(delta) ~= "number"
-		or delta ~= delta
-		or delta == math.huge
-		or delta == -math.huge
-		or math.floor(delta) ~= delta
-	then
-		return false, data.euros
-	end
-	if delta == 0 then
-		return true, data.euros
-	end
-	local newBalance = data.euros + delta
-	if newBalance < 0 then
-		return false, data.euros
-	end
-	if delta > 0 and newBalance > Limits.MaxEuros then
-		recordAnomaly(profile.UserId, "balanceCap", `crédit {reason} de {delta} refusé (solde {data.euros})`)
-		return false, data.euros
-	end
-	if delta > LARGE_CREDIT_WARN then
-		recordAnomaly(profile.UserId, "largeCredit", `crédit {reason} de {delta} (seuil {LARGE_CREDIT_WARN})`)
-	end
-	data.euros = newBalance
-	if delta > 0 then
-		data.stats.totalEarned += delta
-	else
-		data.stats.totalSpent -= delta
-	end
-	player:SetAttribute(ATTR.Euros, newBalance)
-	PlayerDataService.EurosChanged:Fire(player, newBalance, delta, reason)
-	return true, newBalance
 end
 
 -- Demande une sauvegarde regroupée : au plus une écriture par joueur toutes les DIRTY_SAVE_DELAY secondes
@@ -722,8 +642,7 @@ function PlayerDataService.GetStoreName(): string
 	return if current.isMemory then `{storeName} (mémoire)` else storeName
 end
 
--- Compteurs d'anomalies : "balanceCap" (crédit refusé), "largeCredit" (crédit journalisé),
--- "stationDropped" (objets écartés), "encodedSize" (profil trop gros ou non codable),
+-- Compteurs d'anomalies : "stationDropped" (objets écartés), "encodedSize" (profil trop gros ou non codable),
 -- "sanitized" (un compte par champ corrigé à l'assainissement du chargement, J1-01).
 function PlayerDataService.GetAnomalies(): { [string]: number }
 	return table.clone(anomalies)
@@ -773,7 +692,6 @@ end
 
 function PlayerDataService.Start()
 	print(`[PlayerData] Store : {PlayerDataService.GetStoreName()}`)
-	Net.OnServerEvent(Network.Names.TutorialAdvance, validateTutorialAdvance, onTutorialAdvance)
 	Players.PlayerAdded:Connect(loadProfile)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	for _, player in Players:GetPlayers() do

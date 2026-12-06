@@ -1,8 +1,9 @@
 --!strict
--- PlayerData.spec : tests du schéma v1 (défauts, codage, migrations, assainissement, règle du tutoriel). Propriétaire : lead-luau-developer.
+-- PlayerData.spec : tests du schéma v2 (défauts, codage, migration v1 -> v2, assainissement, objectifs réussis). Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
 local PlayerData = require(ReplicatedStorage.Shared.Types.PlayerData)
 local TestKit = require(script.Parent.TestKit)
@@ -11,66 +12,213 @@ local Equal, True, Nil = TestKit.Equal, TestKit.True, TestKit.Nil
 
 local NOW = 1_800_000_000
 
+-- Enregistrement v1 tel qu'écrit par le jalon 1 (PlayerData.Encode v1) : forme du profil de test réel de
+-- MET_PlayerData_DEV (étape 3 du tutoriel, 0 €, station vide).
+local function jalon1Record(): { [string]: any }
+	return {
+		schemaVersion = 1,
+		euros = 0,
+		station = { n = 1, b = {}, s = {}, l = {} },
+		stats = { totalEarned = 0, totalSpent = 0, playTimeSeconds = 431, sessionCount = 4, visitorsServed = 0 },
+		tutorial = { step = 3 },
+		createdAt = NOW - 3_600,
+		lastSavedAt = NOW - 600,
+		lastLogoutAt = NOW - 600,
+		processedPurchases = {},
+	}
+end
+
+local function fieldsOf(corrections: { PlayerData.Correction }): { [string]: PlayerData.Correction }
+	local byField: { [string]: PlayerData.Correction } = {}
+	for _, correction in corrections do
+		byField[correction.field] = correction
+	end
+	return byField
+end
+
 return function(test: TestKit.TestFn)
-	test("profil par défaut v1 (aucune valeur économique)", function()
+	test("profil par défaut v2 (centimes, aucun objectif, solde de départ à verser)", function()
 		local data = PlayerData.Default(NOW)
-		Equal(data.schemaVersion, 1)
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 1)
-		Equal(data.euros, 0)
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 2)
+		Equal(data.schemaVersion, 2)
+		Equal(data.cents, 0, "le solde de départ est versé par EconomyService")
+		Equal(data.startingBalanceGranted, false)
+		Nil(next(data.objectivesCompleted))
+		Equal(data.stats.skiersWelcomed, 0)
+		Equal(data.stats.chocolatesServed, 0)
+		Equal(data.stats.totalEarned, 0)
 		Equal(data.createdAt, NOW)
-		Equal(data.lastSavedAt, NOW)
 		Equal(data.lastLogoutAt, 0)
-		Equal(data.tutorial.step, 0)
-		Equal(data.stats.sessionCount, 0)
-		Equal(data.stats.visitorsServed, 0)
 		Equal(data.station.nextId, 1)
-		Equal(#data.station.buildings + #data.station.slopes + #data.station.lifts, 0)
-		Nil(next(data.processedPurchases))
+		Nil((data :: any).euros, "plus de champ euros")
+		Nil((data :: any).tutorial, "plus de champ tutorial")
 	end)
 
-	test("nil (nouveau joueur) -> profil par défaut, pas d'erreur", function()
-		local data, err, dropped = PlayerData.Migrate(nil, NOW)
+	test("nil (nouveau joueur) -> profil par défaut, pas de migration signalée", function()
+		local data, err, dropped, corrections, migratedFrom = PlayerData.Migrate(nil, NOW)
 		Nil(err)
 		assert(data, "profil attendu")
 		Equal(data.createdAt, NOW)
 		Equal(dropped, 0)
+		Equal(#corrections, 0)
+		Nil(migratedFrom)
 	end)
 
-	test("aller-retour Encode -> Migrate à l'identique", function()
+	-- ===== Migration v1 -> v2 =====
+
+	test("migration v1 -> v2 : profil de test du jalon 1 (étape 3, 0 €) sans erreur ni correction", function()
+		local data, err, dropped, corrections, migratedFrom = PlayerData.Migrate(jalon1Record(), NOW)
+		Nil(err)
+		assert(data, "profil attendu")
+		Equal(migratedFrom, 1, "migration signalée")
+		Equal(dropped, 0)
+		Equal(#corrections, 0, "aucune anomalie 'sanitized' pour un profil v1 sain")
+		Equal(data.schemaVersion, 2)
+		Equal(data.cents, 0)
+		Equal(data.startingBalanceGranted, false, "le solde de départ sera versé au chargement")
+		Nil(next(data.objectivesCompleted), "tutorial.step -> ensemble vide (aucun objectif réellement rempli)")
+		Equal(data.stats.playTimeSeconds, 431)
+		Equal(data.stats.sessionCount, 4)
+		Equal(data.stats.skiersWelcomed, 0)
+		Equal(data.stats.chocolatesServed, 0)
+		Equal(data.createdAt, NOW - 3_600)
+		Equal(data.lastSavedAt, NOW - 600)
+		Equal(data.lastLogoutAt, NOW - 600)
+		Nil((data :: any).tutorial)
+		Nil((data :: any).euros)
+	end)
+
+	test("migration v1 -> v2 : euros -> centimes (x 100), visitorsServed -> skiersWelcomed", function()
+		local record = jalon1Record()
+		record.euros = 4_321
+		record.stats.totalEarned = 9_999
+		record.stats.totalSpent = 50
+		record.stats.visitorsServed = 42
+		record.tutorial = { step = 7 }
+		record.processedPurchases = { abc = NOW - 50 }
+		local data, err, _, corrections = PlayerData.Migrate(record, NOW)
+		Nil(err)
+		assert(data, "profil attendu")
+		Equal(#corrections, 0)
+		Equal(data.cents, 432_100)
+		Equal(data.stats.totalEarned, 999_900)
+		Equal(data.stats.totalSpent, 5_000)
+		Equal(data.stats.skiersWelcomed, 42)
+		Equal(data.processedPurchases["abc"], NOW - 50)
+		Nil(next(data.objectivesCompleted), "étape 7 -> ensemble vide aussi")
+	end)
+
+	test("migration v1 -> v2 : la migration ne modifie pas la table lue", function()
+		local record = jalon1Record()
+		PlayerData.Migrate(record, NOW)
+		Equal(record.schemaVersion, 1)
+		Equal(record.euros, 0)
+		Equal(record.tutorial.step, 3)
+		Equal(record.stats.visitorsServed, 0)
+	end)
+
+	test("migration v1 -> v2 : objets de station v1 -> niveau 1, prix payé de la Config, non offerts", function()
+		local record = jalon1Record()
+		record.station = {
+			n = 5,
+			b = { { 1, "Cafe", 25, -6, 6 }, { 4, "Hotel", 0, 0, 0 } },
+			s = { { 3, 20, 0, 0, 10, -10 } },
+			l = { { 2, "TBar", 0, -100, 0, 100 } },
+		}
+		local data, err, dropped = PlayerData.Migrate(record, NOW)
+		Nil(err)
+		assert(data, "profil attendu")
+		Equal(dropped, 1, "bâtiment hors catalogue écarté et compté")
+		local cafe = data.station.buildings[1]
+		Equal(cafe.kind, "Cafe")
+		Equal(cafe.x, 12.5)
+		Equal(cafe.level, 1)
+		Equal(cafe.paid, Economy.Cafe.Cost)
+		Equal(cafe.gifted, false)
+		local slope = data.station.slopes[1]
+		Equal(slope.width, 10)
+		Equal(slope.paid, Economy.Slope.BaseCost + Economy.Slope.CostPerMeter * Economy.Slope.MinLength)
+		Equal(#slope.points, 2)
+		Equal(slope.points[2], Vector2.new(5, -5))
+		local lift = data.station.lifts[1]
+		Equal(lift.level, 1)
+		Equal(lift.paid, Economy.Lift.Cost)
+		Equal(lift.top, Vector2.new(0, 50))
+		Equal(data.station.nextId, 5)
+	end)
+
+	test("migration v1 -> v2 : valeurs v1 corrompues assainies après conversion", function()
+		local record = jalon1Record()
+		record.euros = -50
+		record.stats = "corrompu"
+		local data, err, _, corrections = PlayerData.Migrate(record, NOW)
+		Nil(err)
+		assert(data, "profil attendu")
+		Equal(data.cents, 0, "-50 € -> -5000 c -> borné à 0")
+		Equal(data.stats.sessionCount, 0)
+		local byField = fieldsOf(corrections)
+		Equal(byField["cents"].original, -5_000)
+		True(byField["stats"] ~= nil, "sous-table stats invalide signalée")
+		local fromString = PlayerData.Migrate({ schemaVersion = 1, euros = "abc" }, NOW)
+		assert(fromString, "profil attendu")
+		Equal(fromString.cents, 0, "chaîne -> repli 0")
+	end)
+
+	test("migration v1 -> v2 puis aller-retour v2 : stable, plus aucune migration", function()
+		local data = PlayerData.Migrate(jalon1Record(), NOW)
+		assert(data, "profil attendu")
+		local again, err, dropped, corrections, migratedFrom = PlayerData.Migrate(PlayerData.Encode(data), NOW)
+		Nil(err)
+		assert(again, "profil attendu")
+		Nil(migratedFrom, "déjà en v2")
+		Equal(dropped, 0)
+		Equal(#corrections, 0)
+		Equal(again.stats.sessionCount, 4)
+	end)
+
+	-- ===== Schéma v2 =====
+
+	test("aller-retour Encode -> Migrate v2 à l'identique", function()
 		local original = PlayerData.Default(NOW - 100)
-		original.euros = 4321
-		original.stats.totalEarned = 9999
-		original.stats.visitorsServed = 42
-		original.tutorial.step = 3
+		original.cents = 14_800
+		original.startingBalanceGranted = true
+		original.stats.totalEarned = 28_900
+		original.stats.skiersWelcomed = 42
+		original.stats.chocolatesServed = 7
+		original.objectivesCompleted = { TraceSlope = NOW - 90, Star3 = NOW - 10 }
 		original.processedPurchases["abc"] = NOW - 50
 		original.station.nextId = 3
-		original.station.buildings = { { id = 1, kind = "Cafe", x = 12.5, z = -3, rot = 6 } }
-		original.station.lifts = { { id = 2, kind = "TBar", bottom = Vector2.new(0, -50), top = Vector2.new(0, 50) } }
+		original.station.buildings =
+			{ { id = 1, kind = "Bench", x = 12.5, z = -3, rot = 6, level = 1, paid = 0, gifted = true } }
+		original.station.lifts = {
+			{ id = 2, kind = "TBar", bottom = Vector2.new(0, -50), top = Vector2.new(0, 50), level = 2, paid = 25_000 },
+		}
 		local encoded, droppedEncode = PlayerData.Encode(original)
 		Equal(droppedEncode, 0)
-		local data, err, dropped = PlayerData.Migrate(PlayerData.DeepCopy(encoded), NOW)
+		local data, err, dropped, corrections = PlayerData.Migrate(PlayerData.DeepCopy(encoded), NOW)
 		Nil(err)
 		Equal(dropped, 0)
+		Equal(#corrections, 0)
 		assert(data, "profil attendu")
-		Equal(data.euros, 4321)
-		Equal(data.stats.totalEarned, 9999)
-		Equal(data.stats.visitorsServed, 42)
-		Equal(data.tutorial.step, 3)
-		Equal(data.createdAt, NOW - 100)
-		Equal(data.lastSavedAt, NOW - 100)
+		Equal(data.cents, 14_800)
+		Equal(data.startingBalanceGranted, true)
+		Equal(data.stats.totalEarned, 28_900)
+		Equal(data.stats.skiersWelcomed, 42)
+		Equal(data.stats.chocolatesServed, 7)
+		Equal(data.objectivesCompleted.TraceSlope, NOW - 90)
+		Equal(data.objectivesCompleted.Star3, NOW - 10)
 		Equal(data.processedPurchases["abc"], NOW - 50)
-		Equal(data.station.nextId, 3)
-		Equal(data.station.buildings[1].x, 12.5)
-		Equal(data.station.lifts[1].top, Vector2.new(0, 50))
+		Equal(data.station.buildings[1].gifted, true)
+		Equal(data.station.lifts[1].paid, 25_000)
 	end)
 
 	test("Encode produit une copie indépendante du profil vivant", function()
 		local original = PlayerData.Default(NOW)
 		local encoded = PlayerData.Encode(original)
 		encoded.stats.playTimeSeconds = 500
-		encoded.tutorial.step = 9
+		encoded.objectivesCompleted.TraceSlope = NOW
 		Equal(original.stats.playTimeSeconds, 0)
-		Equal(original.tutorial.step, 0)
+		Nil(original.objectivesCompleted.TraceSlope)
 	end)
 
 	test("schéma plus récent -> échec NewerVersion (aucune écriture côté service)", function()
@@ -82,7 +230,7 @@ return function(test: TestKit.TestFn)
 	test("enregistrement invalide ou sans version -> échec", function()
 		local _, errString = PlayerData.Migrate("corrompu", NOW)
 		Equal(errString, "InvalidRecord")
-		local _, errNoVersion = PlayerData.Migrate({ euros = 10 }, NOW)
+		local _, errNoVersion = PlayerData.Migrate({ cents = 10 }, NOW)
 		Equal(errNoVersion, "UnknownVersion")
 		local _, errBadVersion = PlayerData.Migrate({ schemaVersion = 0.5 }, NOW)
 		Equal(errBadVersion, "UnknownVersion")
@@ -106,10 +254,6 @@ return function(test: TestKit.TestFn)
 		assert(result, "résultat attendu")
 		Equal(result.schemaVersion, 3)
 		Equal(result.added, "v2+v3")
-		local same, errSame = PlayerData.RunMigrations({ schemaVersion = 3 }, migrations, 3)
-		Nil(errSame)
-		assert(same, "résultat attendu")
-		Equal(same.schemaVersion, 3)
 	end)
 
 	test("migration manquante, en erreur ou mal versionnée -> MigrationFailed", function()
@@ -129,116 +273,109 @@ return function(test: TestKit.TestFn)
 		Equal(errVersion, "MigrationFailed")
 	end)
 
-	test("champs manquants complétés, valeurs invalides assainies", function()
-		local data, err, dropped = PlayerData.Migrate({
-			schemaVersion = 1,
-			euros = -50,
-			stats = { totalEarned = 1.5, sessionCount = 4 },
-			tutorial = { step = Limits.MaxTutorialStep + 1 },
-			station = { n = 2, b = { { 1, "Cafe", 0, 0, 0 }, { 2, "Hotel", 0, 0, 0 } } },
-			processedPurchases = { ok = 5, [3] = 7, bad = "x" },
-			createdAt = NOW - 10,
-		}, NOW)
-		Nil(err)
-		assert(data, "profil attendu")
-		Equal(data.euros, 0, "solde négatif borné à 0")
-		Equal(data.stats.totalEarned, 1, "non entier -> partie entière")
-		Equal(data.stats.sessionCount, 4)
-		Equal(data.stats.visitorsServed, 0, "champ manquant -> 0")
-		Equal(data.tutorial.step, Limits.MaxTutorialStep + 1, "au-delà de la borne de jeu : gardé (borne de format)")
-		Equal(#data.station.buildings, 1)
-		Equal(dropped, 1, "bâtiment hors catalogue écarté et compté")
-		Equal(data.processedPurchases.ok, 5)
-		Nil(data.processedPurchases.bad)
-		Equal(data.lastSavedAt, NOW - 10, "lastSavedAt manquant -> createdAt")
-	end)
-
-	test("solde au-delà de MaxEuros -> borné à MaxEuros (garde-fou)", function()
-		local data = PlayerData.Migrate({ schemaVersion = 1, euros = Limits.MaxEuros + 1 }, NOW)
-		assert(data, "profil attendu")
-		Equal(data.euros, Limits.MaxEuros)
-	end)
-
-	-- J1-01 : bornage au lieu de remise à zéro, et chaque champ corrigé est renvoyé (journalisé par le service).
-	test("J1-01 : valeurs hors bornes bornées, corrections listées", function()
+	test("J1-01 v2 : solde borné, booléen et compteurs assainis, corrections listées", function()
 		local data, err, _, corrections = PlayerData.Migrate({
-			schemaVersion = 1,
-			euros = 12.5,
-			stats = { totalEarned = 100, sessionCount = -3, playTimeSeconds = 0 / 0 },
-			tutorial = { step = 1000 },
+			schemaVersion = 2,
+			cents = 1_250.7,
+			startingBalanceGranted = "oui",
+			stats = { totalEarned = 100, sessionCount = -3, playTimeSeconds = 0 / 0, chocolatesServed = 12 },
 			createdAt = NOW - 10,
 			lastSavedAt = "abc",
 		}, NOW)
 		Nil(err)
 		assert(data, "profil attendu")
-		Equal(data.euros, 12, "12,5 -> 12")
-		Equal(data.tutorial.step, Limits.SchemaMaxTutorialStep, "étape bornée à la borne de format")
+		Equal(data.cents, 1_250, "partie entière")
+		Equal(data.startingBalanceGranted, false, "non booléen -> repli false")
 		Equal(data.stats.totalEarned, 100, "valeur valide inchangée")
 		Equal(data.stats.sessionCount, 0, "négatif borné à 0")
 		Equal(data.stats.playTimeSeconds, 0, "NaN -> repli 0")
+		Equal(data.stats.chocolatesServed, 12)
+		Equal(data.stats.skiersWelcomed, 0, "champ absent -> 0 sans correction")
 		Equal(data.lastSavedAt, NOW - 10, "chaîne -> repli createdAt")
-		local byField: { [string]: PlayerData.Correction } = {}
-		for _, correction in corrections do
-			byField[correction.field] = correction
+		local byField = fieldsOf(corrections)
+		Equal(#corrections, 5, "cents, startingBalanceGranted, sessionCount, playTimeSeconds, lastSavedAt")
+		Equal(byField["cents"].corrected, 1_250)
+		Equal(byField["startingBalanceGranted"].original, "oui")
+		Nil(byField["stats.skiersWelcomed"])
+	end)
+
+	test("solde : négatif -> 0, au-delà de MaxCents -> MaxCents (jamais de solde négatif chargé)", function()
+		local negative = PlayerData.Migrate({ schemaVersion = 2, cents = -1 }, NOW)
+		assert(negative, "profil attendu")
+		Equal(negative.cents, 0)
+		local huge = PlayerData.Migrate({ schemaVersion = 2, cents = Limits.MaxCents + 1 }, NOW)
+		assert(huge, "profil attendu")
+		Equal(huge.cents, Limits.MaxCents)
+	end)
+
+	test(
+		"objectifs réussis : entrées invalides écartées, identifiant inconnu mais bien formé conservé",
+		function()
+			local data, _, _, corrections = PlayerData.Migrate({
+				schemaVersion = 2,
+				objectivesCompleted = {
+					TraceSlope = NOW - 5,
+					RetiredObjective = NOW - 9, -- retiré de la Config : conservé (jamais repayé)
+					["1bad"] = NOW, -- ne commence pas par une lettre
+					["has space"] = NOW,
+					Star1 = -5, -- horodatage négatif
+					Star2 = "x",
+					[7] = NOW, -- clé non chaîne
+					[string.rep("A", Limits.ObjectiveIdMaxLength + 1)] = NOW,
+				},
+			}, NOW)
+			assert(data, "profil attendu")
+			Equal(data.objectivesCompleted.TraceSlope, NOW - 5)
+			Equal(data.objectivesCompleted.RetiredObjective, NOW - 9)
+			Nil(data.objectivesCompleted.Star1)
+			Nil(data.objectivesCompleted.Star2)
+			local count = 0
+			for _ in data.objectivesCompleted do
+				count += 1
+			end
+			Equal(count, 2)
+			local byField = fieldsOf(corrections)
+			True(byField["objectivesCompleted"] ~= nil, "une correction globale")
+			local notTable, _, _, notTableCorrections =
+				PlayerData.Migrate({ schemaVersion = 2, objectivesCompleted = 5 }, NOW)
+			assert(notTable, "profil attendu")
+			Nil(next(notTable.objectivesCompleted))
+			Equal(#notTableCorrections, 1)
 		end
-		Equal(#corrections, 5, "euros, tutorial.step, stats.sessionCount, stats.playTimeSeconds, lastSavedAt")
-		Equal(byField["euros"].original, 12.5)
-		Equal(byField["euros"].corrected, 12)
-		Equal(byField["tutorial.step"].original, 1000)
-		Equal(byField["tutorial.step"].corrected, Limits.SchemaMaxTutorialStep)
-		Equal(byField["stats.sessionCount"].corrected, 0)
-		Equal(byField["lastSavedAt"].original, "abc")
-		Equal(byField["lastSavedAt"].corrected, NOW - 10)
-		Nil(byField["stats.totalEarned"], "valeur valide : pas de correction")
-		Nil(byField["stats.visitorsServed"], "champ absent : complété sans correction")
+	)
+
+	test("objectifs réussis : plafond SchemaMaxObjectives", function()
+		local set = {}
+		for i = 1, Limits.SchemaMaxObjectives + 6 do
+			set[string.format("Obj%03d", i)] = NOW
+		end
+		local data, _, _, corrections = PlayerData.Migrate({ schemaVersion = 2, objectivesCompleted = set }, NOW)
+		assert(data, "profil attendu")
+		local count = 0
+		for _ in data.objectivesCompleted do
+			count += 1
+		end
+		Equal(count, Limits.SchemaMaxObjectives)
+		Equal(data.objectivesCompleted.Obj001, NOW, "ordre alphabétique : les premiers sont gardés")
+		Nil(data.objectivesCompleted[string.format("Obj%03d", Limits.SchemaMaxObjectives + 1)])
+		Equal(#corrections, 1)
 	end)
 
-	test("J1-01 : étape > MaxTutorialStep gardée, chaîne -> 0, sous-table invalide signalée", function()
-		local kept, _, _, keptCorrections = PlayerData.Migrate({ schemaVersion = 1, tutorial = { step = 40 } }, NOW)
-		assert(kept, "profil attendu")
-		Equal(kept.tutorial.step, 40, "baisse future de MaxTutorialStep sans perte")
-		Equal(#keptCorrections, 0)
-		local fixed, _, _, fixedCorrections =
-			PlayerData.Migrate({ schemaVersion = 1, tutorial = { step = "abc" }, stats = "corrompu" }, NOW)
-		assert(fixed, "profil attendu")
-		Equal(fixed.tutorial.step, 0, "chaîne -> repli 0")
-		Equal(fixed.stats.sessionCount, 0)
-		Equal(#fixedCorrections, 2, "tutorial.step et stats")
-	end)
-
-	test("J1-01 : profil sain (aller-retour Encode) -> aucune correction", function()
+	test("profil sain (aller-retour Encode) -> aucune correction", function()
 		local original = PlayerData.Default(NOW - 100)
-		original.euros = 4321
-		original.tutorial.step = 3
+		original.cents = 4_321
+		original.objectivesCompleted = { OpenStation = NOW - 1 }
 		local _, _, _, corrections = PlayerData.Migrate(PlayerData.Encode(original), NOW)
 		Equal(#corrections, 0)
-		local _, _, _, newPlayer = PlayerData.Migrate(nil, NOW)
-		Equal(#newPlayer, 0)
-	end)
-
-	test("règle TutorialAdvance : exactement étape actuelle + 1", function()
-		True(PlayerData.IsNextTutorialStep(0, 1))
-		True(PlayerData.IsNextTutorialStep(4, 5))
-		Equal(PlayerData.IsNextTutorialStep(0, 2), false, "saut")
-		Equal(PlayerData.IsNextTutorialStep(3, 3), false, "rejeu")
-		Equal(PlayerData.IsNextTutorialStep(3, 2), false, "retour")
-		Equal(PlayerData.IsNextTutorialStep(0, 1.5), false, "non entier")
-		Equal(PlayerData.IsNextTutorialStep(0, "1"), false, "chaîne")
-		Equal(PlayerData.IsNextTutorialStep(0, 0 / 0), false, "NaN")
-		Equal(
-			PlayerData.IsNextTutorialStep(Limits.MaxTutorialStep, Limits.MaxTutorialStep + 1),
-			false,
-			"au-delà du max"
-		)
 	end)
 
 	test("copie profonde indépendante de l'original", function()
 		local original = PlayerData.Default(NOW)
 		local copy = PlayerData.DeepCopy(original)
 		copy.stats.totalSpent = 100
-		copy.tutorial.step = 2
+		copy.objectivesCompleted.TraceSlope = NOW
 		Equal(original.stats.totalSpent, 0)
-		Equal(original.tutorial.step, 0)
+		Nil(original.objectivesCompleted.TraceSlope)
 		True(copy ~= original and copy.station ~= original.station)
 	end)
 end

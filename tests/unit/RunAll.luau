@@ -6,8 +6,8 @@
 
 local TestKit = require(script.Parent.TestKit)
 
--- Specs attendues (premier jalon D3) : une spec absente (fichier non synchronisé, renommé) compte comme un échec.
-local EXPECTED_SPECS = { "Guard.spec", "PlayerData.spec", "StationCodec.spec" }
+-- Specs attendues (jalons 1-2 D3) : une spec absente (fichier non synchronisé, renommé) compte comme un échec.
+local EXPECTED_SPECS = { "Economy.spec", "Guard.spec", "PlayerData.spec", "StationCodec.spec" }
 
 return function(): boolean
 	local specs: { { name: string, spec: TestKit.Spec } } = {}

@@ -1,8 +1,8 @@
 --!strict
--- DebugController : raccourcis de test réservés à Studio (F7 = TutorialAdvance) et journal des ActionResult. Propriétaire : lead-luau-developer.
--- Inactif hors Studio. Le client n'envoie qu'une intention (« étape actuelle + 1 ») ; le serveur décide.
--- Chaîne du premier jalon : DebugTutorialAdvance (InputController) -> Net.FireServer("TutorialAdvance")
--- -> serveur (débit, Guard, séquence) -> attribut TutorialStep -> ActionResult (journalisé ici).
+-- DebugController : raccourci de test réservé à Studio (F7 = afficher le solde et l'objectif répliqués) et journal des ActionResult. Propriétaire : lead-luau-developer.
+-- Inactif hors Studio. AUCUNE intention envoyée au serveur : le client lit seulement les attributs posés par
+-- EconomyService (Cents) et ObjectiveService (CurrentObjective, ObjectivesCompleted). Les primes et le solde
+-- se pilotent côté serveur (MET_Debug), jamais depuis le client (GDD §8 critère 16).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,20 +10,32 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
+local EconomyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("EconomyRules"))
+local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
 
 local InputController = require(script.Parent:WaitForChild("InputController"))
 
+local ATTR = ClientContract.PlayerAttributes
+
 local DebugController = {}
+
+local function describeEconomy(player: Player): string
+	local cents = player:GetAttribute(ATTR.Cents)
+	local current = player:GetAttribute(ATTR.CurrentObjective)
+	local done = player:GetAttribute(ATTR.ObjectivesCompleted)
+	local balance = if typeof(cents) == "number" then Format.Money(cents) else "(absent)"
+	local objective = EconomyRules.GetObjective(current)
+	local objectiveText = if objective
+		then `{objective.id} « {objective.text} » (+{Format.Money(objective.reward)})`
+		elseif current == "" then "tous réussis"
+		else "(absent)"
+	return `solde {balance} ; objectif affiché : {objectiveText} ; réussis : {tostring(done)}`
+end
 
 function DebugController.Start()
 	if not RunService:IsStudio() then
-		return
-	end
-	local action = InputController.GetAction("DebugTutorialAdvance")
-	if action == nil then
-		warn("[Debug] Action DebugTutorialAdvance absente : raccourci F7 inactif")
 		return
 	end
 	local player = Players.LocalPlayer
@@ -36,19 +48,26 @@ function DebugController.Start()
 		print(
 			`[Debug] ActionResult {result.action} : {if result.ok then "accepté" else "refusé"}`
 				.. (if result.error then ` ({result.error})` else "")
-				.. ` ; TutorialStep = {player:GetAttribute(ClientContract.PlayerAttributes.TutorialStep)}`
 		)
 	end)
 
-	action.Pressed:Connect(function()
-		local current = player:GetAttribute(ClientContract.PlayerAttributes.TutorialStep)
-		if typeof(current) ~= "number" then
-			warn("[Debug] Profil pas encore chargé (attribut TutorialStep absent)")
-			return
-		end
-		Net.FireServer(Network.Names.TutorialAdvance, current + 1)
+	-- Journal de réplication : chaque changement du solde ou de l'objectif vu par le client.
+	player:GetAttributeChangedSignal(ATTR.Cents):Connect(function()
+		print(`[Debug] Client : {describeEconomy(player)}`)
 	end)
-	print("[Debug] Studio : F7 = avancer le tutoriel (TutorialAdvance)")
+	player:GetAttributeChangedSignal(ATTR.CurrentObjective):Connect(function()
+		print(`[Debug] Client : {describeEconomy(player)}`)
+	end)
+
+	local action = InputController.GetAction("DebugShowEconomy")
+	if action == nil then
+		warn("[Debug] Action DebugShowEconomy absente : raccourci F7 inactif")
+		return
+	end
+	action.Pressed:Connect(function()
+		print(`[Debug] Client (F7) : {describeEconomy(player)}`)
+	end)
+	print("[Debug] Studio : F7 = afficher le solde et l'objectif vus par le client")
 end
 
 return DebugController

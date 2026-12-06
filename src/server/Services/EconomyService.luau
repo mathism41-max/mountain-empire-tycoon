@@ -1,0 +1,209 @@
+--!strict
+-- EconomyService : seule porte d'entrée de l'argent (crédit, débit, solde de départ, journal des anomalies). Propriétaire : lead-luau-developer.
+--
+-- Garanties (D11 / DEC-012, GDD v1.1 §5, docs/TechnicalArchitecture.md §3) :
+-- - Seul service qui modifie profile.Data.cents, startingBalanceGranted, stats.totalEarned, stats.totalSpent.
+--   Mutation SYNCHRONE (aucun yield entre la vérification et l'écriture), puis attribut Cents, signal, MarkDirty.
+-- - Montants en CENTIMES ENTIERS > 0 (EconomyRules). Le solde n'est jamais négatif (débit refusé si
+--   insuffisant, sans débit partiel) et jamais au-dessus de Limits.MaxCents.
+-- - Aucune Remote : aucun client ne peut créditer, débiter ni lire autre chose que l'attribut Cents.
+-- - AUCUN revenu continu (D11) : aucune boucle de revenu ici ; gains hors ligne = 0 (DEC-013, Config
+--   Economy.OfflineIncome.Rate == 0, vérifié au chargement de la Config).
+-- - Solde de départ (Config StartingBalance) versé UNE fois par sauvegarde, au premier chargement
+--   (startingBalanceGranted), y compris pour un profil migré depuis v1.
+-- - Raison "Debug" refusée hors Studio.
+-- - Anomalies (journalisées, un warn par joueur et par type, crédit NON bloqué) : "largeCredit" (crédit unique
+--   > Guards.LargeCreditCents), "earnRate" (Customer + Objective > Guards.EarnedPerMinuteWarnCents sur une
+--   fenêtre de 60 s), "balanceCap" (crédit refusé : plafond), "debugOutsideStudio" (refusé).
+--
+-- API publique (serveur seulement) :
+--   EconomyService.BalanceChanged : Signal<(Player, number newCents, number delta, MoneyReason)>
+--   EconomyService.GetBalance(player): number?                         -- nil si profil non chargé
+--   EconomyService.CanAfford(player, cents): boolean
+--   EconomyService.Credit(player, cents, reason: CreditReason): boolean
+--   EconomyService.TryDebit(player, cents, reason: DebitReason): boolean
+--   EconomyService.GetAnomalies(): { [string]: number }
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage.Shared
+local ClientContract = require(Shared.Types.ClientContract)
+local Economy = require(Shared.Config.Economy)
+local EconomyRules = require(Shared.Utilities.EconomyRules)
+local EconomyTypes = require(Shared.Types.Economy)
+local Format = require(Shared.Utilities.Format)
+local Signal = require(Shared.Utilities.Signal)
+
+local PlayerDataService = require(script.Parent.PlayerDataService)
+
+type CreditReason = EconomyTypes.CreditReason
+type DebitReason = EconomyTypes.DebitReason
+type MoneyReason = EconomyTypes.MoneyReason
+
+local EARN_WINDOW_SECONDS = 60
+local IS_STUDIO = RunService:IsStudio()
+
+local ATTR = ClientContract.PlayerAttributes
+
+local EconomyService = {}
+
+EconomyService.BalanceChanged = Signal.new() :: Signal.Signal<Player, number, number, MoneyReason>
+
+local anomalies: { [string]: number } = {}
+local warnedAnomalies: { [number]: { [string]: boolean } } = {}
+-- Fenêtre de gains par joueur (détection "earnRate").
+local earnWindows: { [Player]: { startedAt: number, earned: number } } = {}
+
+local function recordAnomaly(userId: number, kind: string, message: string)
+	anomalies[kind] = (anomalies[kind] or 0) + 1
+	local warned = warnedAnomalies[userId]
+	if warned == nil then
+		warned = {}
+		warnedAnomalies[userId] = warned
+	end
+	if not warned[kind] then
+		warned[kind] = true
+		warn(`[Economy] Anomalie "{kind}" (joueur {userId}) : {message}`)
+	end
+end
+
+local function trackEarnRate(player: Player, cents: number)
+	local now = os.clock()
+	local window = earnWindows[player]
+	if window == nil or now - window.startedAt >= EARN_WINDOW_SECONDS then
+		window = { startedAt = now, earned = 0 }
+		earnWindows[player] = window
+	end
+	window.earned += cents
+	if window.earned > Economy.Guards.EarnedPerMinuteWarnCents then
+		recordAnomaly(
+			player.UserId,
+			"earnRate",
+			`{Format.Money(window.earned)} gagnés en moins de {EARN_WINDOW_SECONDS} s `
+				.. `(seuil {Format.Money(Economy.Guards.EarnedPerMinuteWarnCents)})`
+		)
+	end
+end
+
+local function publish(player: Player, newBalance: number, delta: number, reason: MoneyReason)
+	player:SetAttribute(ATTR.Cents, newBalance)
+	EconomyService.BalanceChanged:Fire(player, newBalance, delta, reason)
+	PlayerDataService.MarkDirty(player)
+end
+
+-- ===== API publique =====
+
+function EconomyService.GetBalance(player: Player): number?
+	local profile = PlayerDataService.GetProfile(player)
+	return if profile then profile.Data.cents else nil
+end
+
+function EconomyService.CanAfford(player: Player, cents: number): boolean
+	local balance = EconomyService.GetBalance(player)
+	return balance ~= nil and EconomyRules.IsValidAmount(cents) and cents <= balance
+end
+
+-- Crédite `cents` (entier > 0). Synchrone. false si profil non chargé, montant invalide, raison inconnue,
+-- plafond Limits.MaxCents atteint, ou raison "Debug" hors Studio.
+function EconomyService.Credit(player: Player, cents: number, reason: CreditReason): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or EconomyTypes.CreditReasons[reason] ~= true then
+		return false
+	end
+	if reason == "Debug" and not IS_STUDIO then
+		recordAnomaly(profile.UserId, "debugOutsideStudio", `crédit Debug de {tostring(cents)} refusé`)
+		return false
+	end
+	local data = profile.Data
+	local ok, newBalance, refusal = EconomyRules.ApplyCredit(data.cents, cents)
+	if not ok then
+		if refusal == "Cap" then
+			recordAnomaly(profile.UserId, "balanceCap", `crédit {reason} de {cents} refusé (solde {data.cents})`)
+		end
+		return false
+	end
+	if cents > Economy.Guards.LargeCreditCents then
+		recordAnomaly(
+			profile.UserId,
+			"largeCredit",
+			`crédit {reason} de {Format.Money(cents)} (seuil {Format.Money(Economy.Guards.LargeCreditCents)})`
+		)
+	end
+	data.cents = newBalance
+	if EconomyRules.CountsAsEarned(reason) then
+		data.stats.totalEarned += cents
+		trackEarnRate(player, cents)
+	end
+	publish(player, newBalance, cents, reason)
+	return true
+end
+
+-- Débite `cents` (entier > 0) si le solde suffit. Synchrone (vérification et débit sans yield). false si profil
+-- non chargé, montant invalide, raison inconnue, "Debug" hors Studio, ou solde insuffisant (solde inchangé).
+function EconomyService.TryDebit(player: Player, cents: number, reason: DebitReason): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or EconomyTypes.DebitReasons[reason] ~= true then
+		return false
+	end
+	if reason == "Debug" and not IS_STUDIO then
+		recordAnomaly(profile.UserId, "debugOutsideStudio", `débit Debug de {tostring(cents)} refusé`)
+		return false
+	end
+	local data = profile.Data
+	local ok, newBalance = EconomyRules.ApplyDebit(data.cents, cents)
+	if not ok then
+		return false
+	end
+	data.cents = newBalance
+	if EconomyRules.CountsAsSpent(reason) then
+		data.stats.totalSpent += cents
+	end
+	publish(player, newBalance, -cents, reason)
+	return true
+end
+
+-- Compteurs d'anomalies : "largeCredit", "earnRate", "balanceCap", "debugOutsideStudio".
+function EconomyService.GetAnomalies(): { [string]: number }
+	return table.clone(anomalies)
+end
+
+-- ===== Cycle de vie =====
+
+-- Au chargement : solde de départ (une fois par sauvegarde) puis attribut Cents. Idempotent (appelé par
+-- ProfileLoaded et par le rattrapage du Start).
+local function onProfileLoaded(player: Player, profile: PlayerDataService.Profile)
+	if PlayerDataService.GetProfile(player) ~= profile then
+		return
+	end
+	local data = profile.Data
+	if not data.startingBalanceGranted then
+		-- Drapeau posé dans le même pas synchrone que le crédit : solde et drapeau partent dans le même instantané.
+		data.startingBalanceGranted = true
+		if not EconomyService.Credit(player, Economy.StartingBalance, "Starting") then
+			data.startingBalanceGranted = false
+			warn(`[Economy] Solde de départ non versé pour {player.UserId}`)
+		end
+	end
+	player:SetAttribute(ATTR.Cents, data.cents)
+end
+
+function EconomyService.Init() end
+
+function EconomyService.Start()
+	PlayerDataService.ProfileLoaded:Connect(onProfileLoaded)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		earnWindows[player] = nil
+		warnedAnomalies[player.UserId] = nil
+	end)
+	-- Rattrapage : profils déjà chargés avant cette connexion (ordre des Start non garanti).
+	for _, player in Players:GetPlayers() do
+		local profile = PlayerDataService.GetProfile(player)
+		if profile then
+			onProfileLoaded(player, profile)
+		end
+	end
+end
+
+return EconomyService

@@ -21,24 +21,21 @@ export type RemoteSpec = {
 
 export type Catalog = { [string]: RemoteSpec }
 
--- Noms des Remotes déclarées (évite les fautes de frappe : Net.FireServer(Network.Names.TutorialAdvance, ...)).
-export type RemoteName = "TutorialAdvance" | "ActionResult"
+-- Noms des Remotes déclarées (évite les fautes de frappe : Net.FireClient(Network.Names.ActionResult, ...)).
+export type RemoteName = "ActionResult"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
 
--- Catalogue du prototype D3, premier jalon. Les Remotes BuildPlace, BuildRemove, SlopeCommit, SlopeRemove,
--- LiftPlace, LiftRemove (§4) seront ajoutées avec leurs services, pas avant.
+-- Catalogue du prototype D3, jalon 2 : AUCUNE Remote ToServer.
+-- - TutorialAdvance (jalon 1) est SUPPRIMÉE : les objectifs sont validés uniquement par le serveur
+--   (ObjectiveService.Complete) ; aucune Remote ne permet au client de réclamer une prime ni de créditer
+--   (GDD §8 critère 16).
+-- - BuildPlace, BuildRemove, SlopeCommit, SlopeRemove, LiftPlace, LiftRemove (§4) seront ajoutées avec leurs
+--   services, pas avant.
 local REMOTES: Catalog = {
-	-- Client -> serveur : un seul argument `step`, entier 1..Limits.MaxTutorialStep, qui doit valoir
-	-- tutorial.step + 1 (vérifié par PlayerDataService). Aucun effet sur l'argent.
-	TutorialAdvance = {
-		kind = "RemoteEvent",
-		direction = "ToServer",
-		rateLimit = { capacity = 2, refillPerSecond = 1 },
-		description = "Client -> serveur : passer à l'étape suivante du tutoriel (step = étape actuelle + 1)",
-	},
 	-- Serveur -> client : résultat d'une intention (au plus un par intention). Charge : ClientContract.ActionResult.
+	-- Un FireServer client sur cette Remote est ignoré et compté (Net, rejet "direction").
 	ActionResult = {
 		kind = "RemoteEvent",
 		direction = "ToClient",
@@ -47,7 +44,6 @@ local REMOTES: Catalog = {
 }
 
 local NAMES = table.freeze({
-	TutorialAdvance = "TutorialAdvance" :: RemoteName,
 	ActionResult = "ActionResult" :: RemoteName,
 })
 

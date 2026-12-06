@@ -7,9 +7,10 @@ local Station = require(script.Parent.Station)
 
 -- Attributs posés par le serveur sur l'objet Player (répliqués à tous les clients).
 local PlayerAttributes = table.freeze({
-	DataState = "DataState", -- string : "Loading" | "Loaded" (posé par PlayerDataService)
-	Euros = "Euros", -- number : solde entier en euros (posé par PlayerDataService au chargement et à chaque mouvement)
-	TutorialStep = "TutorialStep", -- number : étape sauvegardée du tutoriel, 0 = non commencé (PlayerDataService)
+	DataState = "DataState", -- string : "Loading" | "Loaded" (PlayerDataService)
+	Cents = "Cents", -- number : solde en CENTIMES entiers (EconomyService, au chargement et à chaque mouvement)
+	CurrentObjective = "CurrentObjective", -- string : ObjectiveId affiché, "" si tous réussis (ObjectiveService)
+	ObjectivesCompleted = "ObjectivesCompleted", -- number : objectifs de la Config réussis (ObjectiveService)
 	ValleyIndex = "ValleyIndex", -- number : 1..6, vallée du joueur (ValleyService, à venir)
 })
 
@@ -24,22 +25,15 @@ local ValleyAttributes = table.freeze({
 export type DataState = "Loading" | "Loaded"
 export type ValleyState = "Free" | "Reserved" | "Occupied"
 
--- Intention à laquelle répond un ActionResult (une valeur par Remote ToServer, présente ou à venir).
-export type ActionKind =
-	"TutorialAdvance"
-	| "BuildPlace"
-	| "BuildRemove"
-	| "SlopeCommit"
-	| "SlopeRemove"
-	| "LiftPlace"
-	| "LiftRemove"
+-- Intention à laquelle répond un ActionResult (une valeur par Remote ToServer à venir).
+export type ActionKind = "BuildPlace" | "BuildRemove" | "SlopeCommit" | "SlopeRemove" | "LiftPlace" | "LiftRemove"
 
 -- Charge unique du Remote "ActionResult" (ToClient, RemoteEvent).
 export type ActionResult = {
 	action: ActionKind,
 	ok: boolean,
 	error: Station.ActionError?, -- présent si ok == false
-	cost: number?, -- euros débités (actions payantes), entier
+	cost: number?, -- CENTIMES débités (actions payantes), entier
 }
 
 return table.freeze({

@@ -32,24 +32,24 @@ return function(test: TestKit.TestFn)
 		Equal(Guard.String("\255", 1, 3), false, "UTF-8 invalide")
 	end)
 
-	test("RateLimiter : rafale de 2 puis recharge de 1 jeton par seconde (débit de TutorialAdvance)", function()
+	test("RateLimiter : rafale de 2 puis recharge de 1 jeton par seconde (seau 2 / 1 par s)", function()
 		local t = 0
 		local limiter = RateLimiter.new(2, 1, function()
 			return t
 		end)
 		-- `any` : un joueur factice suffit (le limiteur n'utilise que l'identité de la clé).
 		local owner = {} :: any
-		True(limiter:Consume(owner, "TutorialAdvance"))
-		True(limiter:Consume(owner, "TutorialAdvance"))
-		Equal(limiter:Consume(owner, "TutorialAdvance"), false, "seau vide")
+		True(limiter:Consume(owner, "SomeRemote"))
+		True(limiter:Consume(owner, "SomeRemote"))
+		Equal(limiter:Consume(owner, "SomeRemote"), false, "seau vide")
 		t = 0.5
-		Equal(limiter:Consume(owner, "TutorialAdvance"), false, "demi-jeton seulement")
+		Equal(limiter:Consume(owner, "SomeRemote"), false, "demi-jeton seulement")
 		t = 1.0
-		True(limiter:Consume(owner, "TutorialAdvance"), "un jeton rechargé")
+		True(limiter:Consume(owner, "SomeRemote"), "un jeton rechargé")
 		t = 100
-		True(limiter:Consume(owner, "TutorialAdvance"))
-		True(limiter:Consume(owner, "TutorialAdvance"))
-		Equal(limiter:Consume(owner, "TutorialAdvance"), false, "plafonné à la capacité")
+		True(limiter:Consume(owner, "SomeRemote"))
+		True(limiter:Consume(owner, "SomeRemote"))
+		Equal(limiter:Consume(owner, "SomeRemote"), false, "plafonné à la capacité")
 	end)
 
 	test("RateLimiter : seaux séparés par joueur et par clé, Clear", function()

@@ -1,11 +1,11 @@
 --!strict
 -- InputActions : définition déclarative des contextes, actions et liaisons de l'Input Action System (D6). Propriétaire : lead-luau-developer.
 -- Lu par Client/Controllers/InputController, qui crée les instances au démarrage. docs/TechnicalArchitecture.md §7.
--- Premier jalon : seul le contexte Debug (Studio seulement) est déclaré. Explore et Build (tableau du §7) seront
+-- Jalons 1-2 : seul le contexte Debug (Studio seulement) est déclaré (F7 : afficher solde et objectif répliqués). Explore et Build (tableau du §7) seront
 -- ajoutés avec la construction ; les touches restent provisoires jusqu'à la skill d'interface (phase 2).
 
 export type ContextName = "Debug"
-export type ActionName = "DebugTutorialAdvance"
+export type ActionName = "DebugShowEconomy"
 -- Noms des valeurs de Enum.InputActionType.
 export type ActionType = "Bool" | "Direction1D" | "Direction2D" | "Direction3D" | "ViewportPosition"
 
@@ -55,7 +55,7 @@ local InputActions: InputActionsConfig = deepFreeze({
 			studioOnly = true,
 			actions = {
 				{
-					name = "DebugTutorialAdvance",
+					name = "DebugShowEconomy",
 					type = "Bool",
 					bindings = { { keyCode = Enum.KeyCode.F7 } },
 				},
