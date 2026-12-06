@@ -4,7 +4,8 @@ Proprietaire : qa-engineer. Origine : docs/reports/security-jalon2.md (E2-05), s
 Lancement (racine du depot) :  py -I tests/integration/check_field_ownership.py   (voir README.md)
 
 Echoue (code 1) si du code dans src/ ECRIT le solde (cents, totaux, solde de depart, objectifs reussis),
-les champs de la station, ou remplace un profil entier, hors des fichiers autorises ci-dessous.
+les champs de la station, la reputation / les etoiles / les statistiques de visiteurs et les decorations
+offertes en attente (jalon 5), ou remplace un profil entier, hors des fichiers autorises ci-dessous.
 Codes de sortie : 0 = conforme, 1 = ecriture interdite trouvee, 2 = erreur du script (auto-test, chemin).
 """
 
@@ -31,6 +32,20 @@ ALLOWED = {
         "client/Controllers/BuildController.luau",  # copie locale pour l'apercu, aucun effet serveur
         # A decommenter seulement quand le service ecrit reellement la station :
         # "server/Services/StationService.luau",
+    ],
+    # Jalon 5 (ajoute par le QA, docs/reports/security-prototype-d3.md, E5-04) : reputation, etoiles et
+    # statistiques de visiteurs (skiersWelcomed, chocolatesServed). Proprietaire : VisitorService.
+    "visitor": [
+        "server/Services/VisitorService.luau",
+        "shared/Types/PlayerData.luau",  # defauts, migrations v1 -> v2 (stats) et v2 -> v3
+        # Module PUR : ecrit state.reputation / state.stars de la COPIE DE TRAVAIL (SimState), jamais le profil ;
+        # VisitorService la recopie ensuite dans profile.Data. Relu par le QA au jalon 5.
+        "shared/Utilities/VisitorRules.luau",
+    ],
+    # Jalon 5 : decorations offertes en attente. Seul proprietaire : ConstructionService (GrantGift, Place).
+    "gifts": [
+        "server/Services/ConstructionService.luau",
+        "shared/Types/PlayerData.luau",  # defaut, migration v2 -> v3
     ],
     # Profil entier : remplacer profile.Data contourne toutes les regles ci-dessus.
     "profile": [
@@ -62,6 +77,8 @@ def field_rules(group, fields):
 
 MONEY_FIELDS = ["cents", "totalEarned", "totalSpent", "startingBalanceGranted", "objectivesCompleted"]
 STATION_FIELDS = ["station", "nextId", "buildings", "slopes", "lifts", "paid", "gifted", "level"]
+VISITOR_FIELDS = ["reputation", "stars", "skiersWelcomed", "chocolatesServed"]
+GIFT_FIELDS = ["giftsPending"]
 
 RULES = (
     field_rules("money", MONEY_FIELDS)
@@ -75,6 +92,8 @@ RULES = (
         ("station", "table.* sur une liste de station",
          re.compile(rf"{TABLE_MUTATORS}(?:[\w]+\.)*(?:buildings|slopes|lifts)\s*[,)]")),
     ]
+    + field_rules("visitor", VISITOR_FIELDS)
+    + field_rules("gifts", GIFT_FIELDS)
     + [("profile", "remplacement de .Data", re.compile(rf"\.Data\b{ASSIGN}"))]
 )
 
@@ -150,6 +169,12 @@ SELF_TEST_MUST_HIT = {
     "record.paid = 0": "station",
     "record.gifted = true": "station",
     "profile.Data = newData": "profile",
+    "profile.Data.reputation = 100": "visitor",
+    "data.stars += 1": "visitor",
+    "stats.skiersWelcomed = 1e9": "visitor",
+    "data[\"chocolatesServed\"] = 0": "visitor",
+    "data.giftsPending += 1": "gifts",
+    "rawset(data, 'giftsPending', 32)": "gifts",
 }
 SELF_TEST_MUST_PASS = [
     "if data.cents == 0 then end",
@@ -162,6 +187,8 @@ SELF_TEST_MUST_PASS = [
     "table.insert(list, record)",
     "data.centsLabel = 'x'",
     "warn(\"--\") local ok = data.cents",
+    "if data.giftsPending > 0 and data.stars >= 1 then end",
+    "local reputation = VisitorRules.ClampReputation(value)",
 ]
 
 
@@ -233,7 +260,8 @@ def main():
             print(f"  INTERDIT [{group}] src/{rel}:{line} ({label})  {excerpt}")
         print("  -> passer par le service proprietaire, ou faire valider un ajout a ALLOWED (en tete du script).")
         return 1
-    print("[E2-05] OK : aucune ecriture d'argent, de station ou de profil hors des fichiers autorises")
+    print("[E2-05] OK : aucune ecriture d'argent, de station, de visiteurs, de cadeaux ou de profil "
+          "hors des fichiers autorises")
     return 0
 
 
