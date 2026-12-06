@@ -11,8 +11,13 @@ Modèle (identique aux règles du GDD) :
 - pas de temps de 1 s ; visiteurs simulés un par un (au plus sim_cap = 40 présents ; 15 au plus sont affichés) ;
 - cycle : arrivée -> location (1 visiteur sur 2 n'a pas de matériel) -> forfait payé à la gare
   -> file du téléski -> montée -> descente (laps = 2 fois) -> café -> départ ;
-- simplification : le téléski a la même longueur que la piste ; aucun déplacement du joueur
-  n'est compté en dehors des temps d'action (ACTION_TIME) ;
+- longueurs séparées (2026-12-06, jalon 5) : montée = longueur du téléski / 4 m/s, descente = longueur de la
+  piste / 8 m/s. Référence = greybox vérifiée en jeu (piste ≈ 315,8 m, téléski ≈ 290 m, docs/TechnicalArchitecture.md
+  §8 quater) ; l'ancien modèle « téléski = piste = 250 m » reste calculé pour comparaison ;
+- miroir de src/shared/Utilities/VisitorRules.luau : arrondis identiques (floor(x + 0,5), ceil), visiteur reparti
+  faute de location gardé 15 s (il compte dans les 40), bulle « Super piste ! » pendant la dernière descente si la
+  satisfaction prévue >= 70 ; contrôle : les 3 mesures Studio du jalon 5 (85 € / 275 € / 291,50 €) sont rejouées ;
+- aucun déplacement du joueur n'est compté en dehors des temps d'action (ACTION_TIME) ;
 - sans location, un visiteur sans matériel repart déçu ; sans café, satisfaction réduite ;
 - réputation = moyenne glissante des satisfactions au départ ; elle fixe le flux d'arrivées ;
 - objectifs guidés séquentiels (un seul affiché à la fois) ; chacun verse une prime à sa réussite ;
@@ -63,7 +68,9 @@ V = {
     "sat_cafe_ok": 10, "sat_no_cafe": -5, "sat_up_bonus": 5,
     "wait_free": 30, "wait_step": 3, "wait_malus_max": 40,  # -1 par 3 s au-delà de 30 s
     "cafe_queue_skip": 6,
-    "rep_stars": (50, 65, 80),      # paliers de réputation (récompense, jamais une porte)
+    "rep_stars": (50, 65, 80),      # paliers de réputation (récompense, jamais une porte, jamais perdus)
+    "gifts_per_star": 1,            # décoration offerte par palier (la prochaine posée, au choix)
+    "happy_bubble": 70,             # bulle « Super piste ! » si satisfaction prévue >= 70 (dernière descente)
     "demolish_refund": 1.0,         # part du prix payé rendue à la démolition
     "offline_rate": 0.0,            # DEC-011 / DEC-013 : aucun gain hors ligne avant l'alpha
 }
@@ -90,10 +97,19 @@ ACTION_TIME = {  # secondes de jeu pour réaliser l'action une fois décidée
     "lift_up": 5, "rental_up": 5, "cafe_up": 5, "deco": 5,
 }
 INTRO = 10  # arrivée + première consigne avant de pouvoir agir
+# Greybox de référence (tracés vérifiés en jeu au jalon 4-5) ; ancien modèle : téléski = piste = 250 m.
+REF_PISTE, REF_LIFT = 315.8, 290.0
+OLD_PISTE, OLD_LIFT = 250.0, 250.0
+EPS = 1e-9
 
 
-def piste_cost(length: int) -> int:
-    return V["piste_base"] + V["piste_per_m"] * math.ceil(length)
+def half_up(x: float) -> int:
+    """Arrondi de VisitorRules (math.floor(x + 0.5)), pas l'arrondi bancaire de Python."""
+    return math.floor(x + 0.5)
+
+
+def piste_cost(length: float) -> int:
+    return V["piste_base"] + V["piste_per_m"] * math.ceil(length - EPS)
 
 
 def fmt(cents: int) -> str:
@@ -120,17 +136,21 @@ class Visitor:
 
 
 class Sim:
-    def __init__(self, plan: list[str], piste_len: int = 250, label: str = ""):
+    def __init__(self, plan: list[str], piste_len: float = REF_PISTE, label: str = "",
+                 lift_len: float = REF_LIFT, built: dict[str, int] | None = None, rep: float | None = None,
+                 stars: int = 0, auto_gift: bool = True):
         self.label = label
         self.plan = list(plan)
         self.piste_len = piste_len
+        self.lift_len = lift_len
+        self.auto_gift = auto_gift           # le joueur pose aussitôt la décoration offerte
         self.t = 0
         self.balance = V["start_balance"]
-        self.built: dict[str, int] = {}
+        self.built: dict[str, int] = dict(built or {})
         self.paid: dict[str, int] = {}       # prix payé par élément (remboursable à 100 %)
         self.decor = 0                       # décorations posées (achetées + offertes)
         self.decor_prices: list[int] = []    # prix payé de chaque décoration achetée (remboursable)
-        self.rep = V["rep_start"]
+        self.rep = V["rep_start"] if rep is None else rep
         self.visitors: list[Visitor] = []
         self.arrival_acc = 0.0
         self.arrivals = 0
@@ -149,7 +169,11 @@ class Sim:
         self.income_bonus = 0
         self.lost = 0
         self.served = 0
-        self.stars = 0
+        self.stars = stars
+        self.first_too_long: int | None = None
+        self.max_lift_queue = 0
+        self.happy_log: list[tuple[int, bool]] = []  # (t, bulle « Super piste ! ») à chaque dernière descente
+        self.queue_wait_log: list[tuple[int, int]] = []  # (t, attente cumulée au téléski) à chaque départ servi
         self.obj_done: set[str] = set()      # objectifs réussis (chacun paie une seule fois)
         self.obj_log: list[tuple[int, str, int, int]] = []  # (t, id, prime, revenu clients des 2 dernières min)
         self.action_until = INTRO
@@ -240,7 +264,7 @@ class Sim:
             self.decor += 1
             self.decor_prices.append(cost)
         elif item.startswith("retrace:"):
-            self.piste_len = int(item[8:])
+            self.piste_len = float(item[8:])
             self.built["piste"] = 1
             self.paid["piste"] = cost
             self.events.append((self.t, "RÉOUVERTURE de la station"))
@@ -303,20 +327,23 @@ class Sim:
 
     # --- visiteurs ---------------------------------------------------------
     def satisfaction(self, v: Visitor) -> int:
-        piste_bonus = round(10 * (self.piste_len - V["piste_len_min"])
-                            / (V["piste_len_max"] - V["piste_len_min"]))
+        piste_bonus = half_up(10 * (self.piste_len - V["piste_len_min"])
+                              / (V["piste_len_max"] - V["piste_len_min"]))
+        piste_bonus = max(0, min(10, piste_bonus))
         malus = 0
         if v.wait > V["wait_free"]:
             malus = min(V["wait_malus_max"], (v.wait - V["wait_free"]) // V["wait_step"])
         sat = V["sat_base"] + piste_bonus + min(self.decor, V["deco_sat_max"]) - malus + v.sat_extra
         return max(0, min(100, sat))
 
-    def depart(self, v: Visitor, sat: int) -> None:
-        self.rep += (sat - self.rep) * V["rep_alpha"]
-        self.visitors.remove(v)
+    def depart(self, v: Visitor, sat: int, remove: bool = True) -> None:
+        self.rep = max(0.0, min(100.0, self.rep + (sat - self.rep) * V["rep_alpha"]))
+        if remove:
+            self.visitors.remove(v)
         while self.stars < len(V["rep_stars"]) and self.rep >= V["rep_stars"][self.stars]:
             self.stars += 1
-            self.decor += 1  # palier : une décoration offerte (remboursée 0 € si démolie)
+            if self.auto_gift:
+                self.decor += V["gifts_per_star"]  # palier : décoration offerte (remboursée 0 € si démolie)
             self.events.append((self.t, f"palier de réputation {self.stars} étoile(s) + décoration offerte"))
 
     def tick_visitors(self) -> None:
@@ -335,7 +362,7 @@ class Sim:
             self.lift_clock -= 1
         if self.lift_clock == 0 and self.lift_q:
             v = self.lift_q.pop(0)
-            v.stage, v.timer = "lift", math.ceil(self.piste_len / V["lift_speed"])
+            v.stage, v.timer = "lift", max(1, math.ceil(self.lift_len / V["lift_speed"] - EPS))
             self.lift_clock = V["lift_interval"][self.built["lift"]]
         # Location et café : un guichet chacun, temps de service fixe.
         self.rental_busy, self.cafe_busy = max(0, self.rental_busy - 1), max(0, self.cafe_busy - 1)
@@ -352,14 +379,19 @@ class Sim:
             if v.stage in ("lift_queue", "rental_queue", "cafe_queue"):
                 if v.stage == "lift_queue":
                     v.wait += 1
+                    if v.wait > V["wait_free"] and self.first_too_long is None:
+                        self.first_too_long = self.t  # 1re bulle « Trop d'attente… »
                 continue
             v.timer -= 1
             if v.timer > 0:
                 continue
             if v.stage == "walk_in":
                 if v.needs_rental and "rental" not in self.built:
+                    # Comme VisitorRules : effet immédiat sur la réputation, puis 15 s de marche avec la bulle
+                    # « Pas de skis à louer ! » (le visiteur compte encore dans les 40 simulés).
                     self.lost += 1
-                    self.depart(v, V["sat_lost"])
+                    self.depart(v, V["sat_lost"], remove=False)
+                    v.stage, v.timer = "leave_lost", V["walk_out"]
                 elif v.needs_rental:
                     v.stage = "rental_queue"
                     self.rental_q.append(v)
@@ -371,7 +403,9 @@ class Sim:
                     v.sat_extra += V["sat_up_bonus"]
                 self.go_lift(v, first=True)
             elif v.stage == "lift":
-                v.stage, v.timer = "descent", math.ceil(self.piste_len / V["ski_speed"])
+                v.stage, v.timer = "descent", max(1, math.ceil(self.piste_len / V["ski_speed"] - EPS))
+                if v.laps <= 1:  # dernière descente : bulle « Super piste ! » si satisfaction prévue >= seuil
+                    self.happy_log.append((self.t, self.satisfaction(v) >= V["happy_bubble"]))
             elif v.stage == "descent":
                 v.laps -= 1
                 if v.laps > 0:
@@ -389,7 +423,10 @@ class Sim:
                 v.stage, v.timer = "walk_out", V["walk_out"]
             elif v.stage == "walk_out":
                 self.served += 1
+                self.queue_wait_log.append((self.t, v.wait))
                 self.depart(v, self.satisfaction(v))
+            elif v.stage == "leave_lost":
+                self.visitors.remove(v)
 
     def go_lift(self, v: Visitor, first: bool) -> None:
         if first:
@@ -406,6 +443,7 @@ class Sim:
             self.client_history.append(self.second_clients)
             self.tick_objectives()
             self.track_blocking()
+            self.max_lift_queue = max(self.max_lift_queue, len(self.lift_q))
             self.min_balance = min(self.min_balance, self.balance)
             self.min_net_worth = min(self.min_net_worth, self.net_worth())
             if self.t % 60 == 0:
@@ -418,6 +456,21 @@ class Sim:
         if self.unaffordable_since is not None:
             self.max_unaffordable = max(self.max_unaffordable, self.t - self.unaffordable_since)
         return self
+
+    def happy_share(self, t0: int, t1: int) -> tuple[float, int]:
+        """Part des dernières descentes avec la bulle « Super piste ! » entre t0 et t1 (secondes)."""
+        window = [h for t, h in self.happy_log if t0 < t <= t1]
+        return (sum(window) / len(window) if window else 0.0), len(window)
+
+    def mean_wait(self, t0: int, t1: int) -> float:
+        window = [w for t, w in self.queue_wait_log if t0 < t <= t1]
+        return sum(window) / len(window) if window else 0.0
+
+    def rep_at(self, minute: int) -> float:
+        return self.minute_rows[minute - 1][7]
+
+    def time_of_event(self, prefix: str) -> int | None:
+        return next((t for t, e in self.events if e.startswith(prefix)), None)
 
     def time_of(self, item: str) -> int | None:
         return next((t for t, i, _ in self.purchases if i == item), None)
@@ -484,6 +537,39 @@ def summary(sim: Sim) -> str:
             f"primes {fmt(bon)}")
 
 
+class patched:
+    """Change temporairement des valeurs de V (variantes de sensibilité), puis les remet."""
+
+    def __init__(self, **values):
+        self.values, self.saved = values, {}
+
+    def __enter__(self):
+        for k, v in self.values.items():
+            self.saved[k], V[k] = V[k], v
+
+    def __exit__(self, *exc):
+        V.update(self.saved)
+
+
+# Mesures Studio du jalon 5 (docs/reports/point-jalon5-2026-12-06.md, TechnicalArchitecture §8 quinquies) :
+# réputation 40, état vidé, 600 pas, piste ≈ 315,8 m et téléski ≈ 290 m, aucune décoration posée.
+STUDIO_CASES = [
+    ("sans location ni café", {"piste": 1, "lift": 1}, 0, 8500, 42.50, 0),
+    ("location + café niv. 1", {"piste": 1, "lift": 1, "rental": 1, "cafe": 1}, 0, 27500, 61.33, 1),
+    ("tout au niv. 2 (1 étoile)", {"piste": 1, "lift": 2, "rental": 2, "cafe": 2}, 1, 29150, 67.62, 1),
+]
+
+
+def studio_replay() -> list[tuple[str, bool]]:
+    res = []
+    for name, built, stars, cents, rep, gained in STUDIO_CASES:
+        s = Sim([], label=name, built=built, rep=40.0, stars=stars, auto_gift=False).run(10)
+        ok = s.income_clients == cents and abs(s.rep - rep) < 0.005 and s.stars - stars == gained
+        res.append((f"Miroir du serveur, mesure Studio « {name} » : {fmt(s.income_clients)} (Studio {fmt(cents)}), "
+                    f"réputation {s.rep:.2f} (Studio {rep:.2f}), étoiles gagnées {s.stars - stars}", ok))
+    return res
+
+
 # ---------------------------------------------------------------------------
 # Scénarios
 # ---------------------------------------------------------------------------
@@ -494,6 +580,8 @@ PLAN_CAFE_FIRST = ["piste", "lift", "cafe", "rental", "deco:sapin", "deco:banc",
 PLAN_DECO_SPENDER = ["piste", "lift"] + ["deco:lampadaire"] * 4 + ["deco:banc"] * 4 + \
     ["rental", "cafe", "lift_up", "cafe_up", "rental_up"]
 PLAN_PASSIVE = ["piste", "lift"]
+# Le joueur n'améliore jamais le téléski : la file doit se voir, la 1re étoile rester atteignable.
+PLAN_NO_LIFT_UP = [i for i in PLAN_TUTO if i != "lift_up"]
 # Ruée sur les décorations : 10 sapins dès l'ouverture. Avec un objectif « 10 décorations » à 50 €, cette
 # ouverture battait le parcours conseillé (plus rapide ET plus rentable) : l'objectif a été remplacé par
 # « Sers 50 chocolats chauds », limité par le flux de clients. Le contrôle plus bas garde ce cas sous surveillance.
@@ -568,13 +656,49 @@ def checks(main: Sim, ext: Sim, others: list[Sim], passive: Sim, retrace: Sim) -
     return res
 
 
+def jalon5_checks(ext: Sim, nolift: Sim) -> list[tuple[str, bool]]:
+    """Valeurs provisoires du jalon 5 et « problème lisible » du téléski niv. 1 (GDD §4 et §5)."""
+    res = studio_replay()
+    star1, up = ext.time_of_event("palier de réputation 1"), ext.time_of("lift_up")
+    res.append((f"Téléski niv. 1 (3,3 skieurs/min) : la file apparaît avant l'amélioration "
+                f"(file max {nolift.max_lift_queue} sans amélioration, 1re bulle « Trop d'attente… » "
+                f"{mmss(ext.first_too_long)}, amélioration {mmss(up)})",
+                ext.first_too_long is not None and nolift.max_lift_queue >= 10 and up is not None))
+    first_star_nolift = nolift.time_of_event("palier de réputation 1")
+    res.append((f"Sans amélioration, la 1re étoile reste atteignable ({mmss(first_star_nolift)}) et la réputation "
+                f"se stabilise sans s'effondrer (40 min : {nolift.rep_at(40):.1f} >= 50)",
+                first_star_nolift is not None and nolift.rep_at(40) >= 50))
+    res.append((f"Amélioration du téléski au plus 3 min après l'objectif affiché (1 étoile {mmss(star1)}, "
+                f"amélioration {mmss(up)})", star1 is not None and up is not None and up - star1 <= 180))
+    first_happy = next((t for t, h in ext.happy_log if h), None)
+    early = ext.happy_share(0, 300)[0]
+    res.append((f"Bulle « Super piste ! » (seuil {V['happy_bubble']}) : méritée, absente des 5 premières minutes "
+                f"({early:.0%}), 1re apparition dans les 10 min ({mmss(first_happy)})",
+                early == 0 and first_happy is not None and first_happy <= 600))
+    late = nolift.happy_share(900, 1500)[0]
+    res.append((f"Bulle « Super piste ! » : disparaît quand la file s'allonge (sans amélioration, 15-25 min : "
+                f"{late:.0%})", late <= 0.1))
+    return res
+
+
+def compare_models() -> None:
+    print("\n=== Ancien modèle (téléski = piste = 250 m) contre greybox de référence (piste 315,8 m, téléski 290 m) ===")
+    for name, pl, ll in (("ancien 250/250", OLD_PISTE, OLD_LIFT), ("référence 316/290", REF_PISTE, REF_LIFT)):
+        s = Sim(PLAN_TUTO, piste_len=pl, lift_len=ll).run(25)
+        cli, bon = s.earned_at(10)
+        print(f"  {name:<18} piste {fmt(piste_cost(pl))} | location {mmss(s.time_of('rental'))} | 4 éléments "
+              f"{mmss(s.core_done())} | 1 étoile {mmss(s.time_of_event('palier de réputation 1'))} | "
+              f"téléski niv. 2 {mmss(s.time_of('lift_up'))} | 1re « Trop d'attente » {mmss(s.first_too_long)} | "
+              f"10 min : clients {fmt(cli)} + primes {fmt(bon)} | 25 min : clients {fmt(s.earned_at(25)[0])}")
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     print("Prototype D3 — simulation des premières minutes, règles D11 (valeurs : docs/GDD.md section 6)")
     print(f"Départ {fmt(V['start_balance'])} | aucune aide continue | forfait {fmt(V['price_pass'])} | "
-          f"location {fmt(V['price_rental'])} | chocolat {fmt(V['price_cafe'][1])} | piste 250 m "
-          f"= {fmt(piste_cost(250))} | téléski {fmt(V['lift_cost'])} | location {fmt(V['rental_cost'])} | "
+          f"location {fmt(V['price_rental'])} | chocolat {fmt(V['price_cafe'][1])} | piste {REF_PISTE} m "
+          f"= {fmt(piste_cost(REF_PISTE))} | téléski {REF_LIFT} m | téléski {fmt(V['lift_cost'])} | location {fmt(V['rental_cost'])} | "
           f"café {fmt(V['cafe_cost'])}")
 
     tuto = Sim(PLAN_TUTO, label="Parcours conseillé (tutoriel)").run(10)
@@ -609,9 +733,14 @@ def main() -> int:
               f"réputation {row[7]:.1f} | cumul clients {fmt(cli)}, primes {fmt(bon)} "
               f"(part des primes {ext.bonus_share_at(m):.0%})")
 
+    nolift = Sim(PLAN_NO_LIFT_UP, label="Sans amélioration du téléski").run(40)
+    print("\n=== Sans amélioration du téléski (minute:file/réputation) ===")
+    print("  " + " ".join(f"{r[0]}:{r[6]}/{r[7]:.0f}" for r in nolift.minute_rows))
+    compare_models()
+
     print("\n=== Contrôles ===")
     ok_all = True
-    for text, ok in checks(tuto, ext, others, passive, retrace):
+    for text, ok in checks(tuto, ext, others, passive, retrace) + jalon5_checks(ext, nolift):
         ok_all &= ok
         print(f"  [{'OK' if ok else 'ÉCHEC'}] {text}")
     print("\nRésultat :", "tous les contrôles passent" if ok_all else "au moins un contrôle échoue")

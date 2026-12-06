@@ -1,8 +1,8 @@
 # GDD court — Mountain Empire Tycoon (prototype D3)
 
-Propriétaire : game-economy-designer · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-06 · Statut : **v1.1 proposée (économie recalée sur D11), à valider par le Studio Director**
-Cadre : `docs/Decisions.md` (D1 à D8, DEC-006, DEC-009 à DEC-013, dont **D11** : l'argent vient des clients) prime sur ce document. L'ancien modèle « station héritée à remettre en état » (`design/PHASE1_SPEC.md`, `ECONOMY_DESIGN.md`, en pause) est remplacé par celui-ci.
-Simulation : `py -I tools/validation/economy_d3_sim.py` (exécutée le 2026-12-06 après le recalage D11, tous les contrôles passent).
+Propriétaire : game-economy-designer · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-06 · Statut : **v1.2 proposée** (v1.1 : économie D11 validée par le propriétaire, DEC-014 ; v1.2 : longueurs réelles de la greybox, valeurs provisoires du jalon 5 validées, règle E4-03), à valider par le Studio Director
+Cadre : `docs/Decisions.md` (D1 à D8, DEC-006, DEC-009 à DEC-016, dont **D11** : l'argent vient des clients) prime sur ce document. L'ancien modèle « station héritée à remettre en état » (`design/PHASE1_SPEC.md`, `ECONOMY_DESIGN.md`, en pause) est remplacé par celui-ci.
+Simulation : `py -I tools/validation/economy_d3_sim.py` (exécutée le 2026-12-06 après la séparation des longueurs piste / téléski, tous les contrôles passent). Le script est désormais un **miroir exact du serveur** (`VisitorRules`) : il rejoue les 3 mesures Studio du jalon 5 au centime près (85,00 € / 275,00 € / 291,50 €, réputation 42,50 / 61,33 / 67,62).
 
 ## 1. Vision
 Le joueur reçoit une vallée enneigée vierge au pied d'un grand massif et y bâtit sa station de ski, piste après piste.
@@ -22,25 +22,44 @@ Il trace, construit, regarde ses skieurs vivre, corrige ce qui coince et voit sa
 ## 4. Boucles
 **Boucle courte (1 à 3 min)** : un problème se voit dans la vallée (visiteurs qui repartent, file au téléski, bulle « j'ai froid ») → le joueur agit (construit, améliore, décore, retrace) → l'effet est immédiat (pièces, sourires, file qui fond, €/min qui monte) → l'objectif suivant s'affiche avec son prix et le temps estimé.
 
-**Session type des 10 premières minutes** (temps issus de la simulation, parcours conseillé, piste de 250 m) :
+**Session type des 10 premières minutes** (temps issus de la simulation, parcours conseillé, **greybox de référence vérifiée en jeu** : piste ≈ 315,8 m bleue = 71,60 €, téléski ≈ 290 m ; montée 73 s, descente 40 s, bonus de piste +7) :
 
 | Temps | Ce qui se passe | Action du joueur | Satisfaction |
 |---|---|---|---|
 | 0:00–0:10 | Arrivée dans sa vallée vide, solde 180,00 € | Lit l'objectif « Trace ta piste » | Panorama du massif |
-| 0:10–0:50 | Tracé point par point, prix affiché en direct | Pose 3 à 10 points, valide | **10–60 s** : fanions posés, piste peinte, couleur annoncée ; **1er achat à 0:50** (65 €) + prime 5 € |
-| 0:50–1:30 | Placement des 2 gares | Place le téléski (100 €) | **Ouverture à 1:30** (cloche, perches qui tournent) + prime 10 € ; solde 30 € |
-| 1:30–3:28 | Premiers skieurs : +5 € à la gare ; 1 sur 2 repart avec la bulle « Pas de skis à louer ! » ; ~10 €/min | Observe, lit l'objectif « construis la location (45 €) » | Pièces à chaque forfait ; problème lisible |
-| 3:28 | Location construite + prime 15 € | Place la location | Plus personne ne repart : revenu ×2 (10 → 20–26 €/min) |
-| 3:28–7:16 | Bulles « J'ai froid, un chocolat ? », solde qui monte | Épargne pour le café (100 €) | Visiteurs qui sourient à la location |
-| 7:16 | Café construit + prime 30 € : **les 4 éléments sont financés** | Place le café, puis 2 sapins et un banc (7:21–7:31) | Chocolats servis, satisfaction en hausse |
-| 7:30–8:56 | La réputation monte, une file se forme au téléski (2–3 visiteurs) | Regarde la file, voit l'objectif suivant | Nouveau problème lisible |
-| 8:56 | **Palier 1 étoile** + décoration offerte + prime 40 € | Place le cadeau | Palier ; objectif « Améliore le téléski (150 €) », atteint à 10:13 (+ prime 40 €) |
+| 0:10–0:50 | Tracé point par point, prix affiché en direct | Pose 3 à 10 points, valide | **10–60 s** : fanions posés, piste peinte, couleur annoncée ; **1er achat à 0:50** (71,60 €) + prime 5 € |
+| 0:50–1:30 | Placement des 2 gares | Place le téléski (100 €) | **Ouverture à 1:30** (cloche, perches qui tournent) + prime 10 € ; solde 23,40 € |
+| 1:30–4:36 | Premiers skieurs : +5 € à la gare ; 1 sur 2 repart avec la bulle « Pas de skis à louer ! » ; ~10 €/min | Observe, lit l'objectif « construis la location (45 €) » | Pièces à chaque forfait ; problème lisible |
+| 4:36 | Location construite + prime 15 € | Place la location | Plus personne ne repart : revenu ×2 (10 → 18–26 €/min) |
+| 4:36–8:24 | Bulles « J'ai froid, un chocolat ? », solde qui monte | Épargne pour le café (100 €) | Visiteurs qui sourient à la location |
+| 8:24 | Café construit + prime 30 € : **les 4 éléments sont financés** | Place le café, puis 2 sapins et un banc (8:29–8:39) | Chocolats servis ; **1re bulle « Super piste ! » à 8:46** (60 + piste 7 + 3 décorations = 70) |
+| 8:00–9:49 | La réputation monte (43 → 50), une file de 2 se forme au téléski | Regarde la file, voit l'objectif suivant | Nouveau problème lisible |
+| 9:49 | **Palier 1 étoile** + décoration offerte + prime 40 € | Place le cadeau | Palier ; objectif « Fais fondre la file : améliore le téléski (150 €) » ; 1re bulle « Trop d'attente… » à 10:40 ; amélioration à 11:18 (+ prime 40 €) |
 
-Solde en fin de minute : 120, 30, 40, 28, 54, 75, 93, 42, 116, 148 €. Gagné en 10 min : **189 € auprès des clients + 100 € de primes**.
-Au-delà (simulation, 40 min) : café niv. 2 à 12:09, 2 étoiles à 12:46, location niv. 2 à 13:52, 3 étoiles à 17:17, 50 chocolats à 19:05, 100 skieurs à 23:34. Tout le contenu du prototype est acheté vers 14 min ; ensuite le joueur décore et vise les étoiles (limite assumée du périmètre D3).
+Solde en fin de minute : 113,40 ; 23,40 ; 33,40 ; 43,40 ; 31,40 ; 52,40 ; 70,40 ; 96,40 ; 45,40 ; 115,40 €. Gagné en 10 min : **163 € auprès des clients + 100 € de primes** (primes 38 %).
+Au-delà (simulation, 40 min) : téléski niv. 2 à 11:18, café niv. 2 à 13:15, 2 étoiles à 13:36, location niv. 2 à 14:56, 3 étoiles à 17:14, 50 chocolats à 20:29, 100 skieurs à 23:46. Tout le contenu du prototype est acheté vers 15 min ; ensuite le joueur décore et vise les étoiles (limite assumée du périmètre D3).
+
+**Écart avec la v1.1 (modèle « téléski = piste = 250 m »)**, même plan d'achats, valeurs inchangées :
+
+| Repère | v1.1 (250 / 250 m) | v1.2 (316 / 290 m) | Écart |
+|---|---|---|---|
+| Prix de la piste ; solde à l'ouverture | 65,00 € ; 30,00 € | 71,60 € ; 23,40 € | +6,60 € |
+| Location (fin de la phase « sans location ») | 3:28 | 4:36 | +1:08 |
+| 4 éléments financés | 7:16 | 8:24 | +1:08 (cible 7–10 min tenue) |
+| Palier 1 étoile | 8:56 | 9:49 | +0:53 (reste dans les 10 min) |
+| 1re bulle « Trop d'attente… » | 8:07 | 10:40 | +2:33 |
+| Amélioration du téléski | 10:13 | 11:18 | +1:05 |
+| Gagné en 10 min (clients + primes) | 189 + 100 € | 163 + 100 € | −26 € |
+| Clients cumulés à 25 min | 859,50 € | 826,50 € | −4 % |
+
+Cause : la piste plus longue coûte 6,60 € de plus (le joueur attend la location 1 min de plus, à ~10 €/min) ; la montée plus longue retarde le premier forfait et la remise en file. **Aucune valeur n'est changée** : tous les contrôles passent, la session reste dans ses cibles. Levier connu si le playtest juge la phase « sans location » trop longue (3 min 06 s) : location à 40 € → location 4:02, 4 éléments 7:51, amélioration 10:43 (simulé, non retenu).
+
+**Le téléski niv. 1 est le « problème lisible » voulu** (question du jalon 5). Capacité : une perche toutes les 9 s = 6,7 montées/min, soit **3,3 skieurs/min** pour 2 descentes ; arrivées : 3,6/min à réputation 40, 4,0 à 50, 4,6 à 65, 5,2 à 80. Sans location, la moitié des arrivées repart (1,8/min) : pas de file. Avec la location, les arrivées dépassent la capacité : la file grandit (2 dès 8 min) puis l'attente coûte de la satisfaction. Le niv. 2 (5 s : 6 skieurs/min) absorbe toutes les réputations du prototype (file ≤ 1 ensuite). Joueur qui **n'améliore jamais** (simulé 40 min) : 1 étoile à 9:49 et 2 étoiles à 12:55 quand même, puis la file monte à 25 (affichée en priorité), la réputation redescend de 72 à 54 et se stabilise : c'est une autorégulation lisible, jamais un blocage, et l'objectif affiché dit quoi faire.
 
 ## 5. Règles des éléments
 **Règles communes** : le serveur valide tout (zone, chevauchement, fonds, distance) et lit les prix dans la Config ; le client n'envoie que des intentions. Pas de temps de construction (pose immédiate + animation de 2 à 3 s). **Démolir rembourse 100 % du prix payé** (améliorations comprises) ; un objet offert (palier de réputation) rembourse 0 €. Location, café et décorations se débloquent **à l'ouverture**.
+
+**Changement de prix et remboursement (règle E4-03, validée le 2026-12-06)** : le remboursement d'un objet déjà posé est **le prix réellement payé, enregistré à l'achat** (`paid`), quelle que soit l'évolution de la Config. **Une baisse de prix ne réduit jamais un remboursement dû ; une hausse ne l'augmente pas.** La borne anti-corruption de `paid` (QA E3-04) ne suit donc jamais le prix actuel : elle est un **plafond historique par genre** qui ne peut que monter (`Economy.RefundCeilings`, §6), et la borne appliquée vaut `max(plafond historique, prix complet actuel)`. Au-delà, `paid` est ramené à la borne (anomalie `paidClamped`, cas d'une sauvegarde corrompue seulement). Conséquence assumée : après une baisse de prix, un joueur qui démolit puis reconstruit gagne une fois la différence (c'est son propre argent) ; la prime d'objectif n'est jamais repayée.
 
 **Monnaie (D11)** : euros et centimes, affichés « 148,00 € ». **Proposition : stocker le solde en centimes entiers** (aujourd'hui des euros entiers) : le chocolat viennois à 2,50 € et la piste à 0,10 €/m en ont besoin dès le prototype, et la migration ne coûte presque rien tant que la persistance réelle n'est pas en service. Toutes les valeurs ci-dessous sont des montants exacts en centimes.
 
@@ -61,7 +80,11 @@ Au-delà (simulation, 40 min) : café niv. 2 à 12:09, 2 étoiles à 12:46, loca
 - **Affichage** : 40 visiteurs simulés au plus par vallée, **15 PNJ visibles au plus**, choisis en priorité dans la file du téléski, puis location et café, puis piste. Le client n'affiche que les PNJ de la vallée où il se trouve.
 - **Satisfaction** (0–100), calculée au départ : 60 + bonus piste (0 à +10, de 150 m à 400 m) + décorations (+1 chacune, max +10) + café (+10, +15 au niv. 2 ; −5 si pas de café ou file trop longue) + location niv. 2 (+5) − attente au téléski (−1 par 3 s au-delà de 30 s cumulées, max −40). Visiteur reparti faute de location : 30.
 - **Réputation** (0–100, départ 40, sauvegardée) : à chaque départ, réputation += (satisfaction − réputation) × 0,05. Paliers 50 / 65 / 80 : une étoile + une décoration offerte. **Un palier récompense, il ne bloque jamais rien.**
+- **Étoiles jamais perdues (validé)** : une étoile est le meilleur palier atteint ; la réputation, elle, peut redescendre et s'affiche en direct à côté (« ★★☆ · Réputation 54 »). Retomber sous un palier ne retire ni étoile, ni cadeau, ni prime, et le repasser ne redonne rien.
+- **Cadeau de palier (validé)** : **1 décoration offerte par étoile**, la prochaine décoration posée, au choix du joueur (sapin, banc ou lampadaire), marquée « offerte » (remboursement 0 €) ; les cadeaux en attente ne périment jamais. Valeur symbolique (3 à 8 €, moins d'une minute de revenu) mais visible dans la vallée ; aucun gain d'argent possible (rembourse 0 €).
 - **Bulles lisibles en jeu** (pas seulement dans un menu) : « Pas de skis à louer ! », « J'ai froid, un chocolat ? », « Trop d'attente… », « Super piste ! ».
+- **Seuil de « Super piste ! » = 70 (validé)** : la bulle s'affiche pendant la dernière descente si la satisfaction prévue (sans le café) atteint 70. Elle est **méritée** : 60 + piste de référence (+7) = 67, il faut donc au moins 3 décorations, une piste plus longue, ou la location niv. 2 ; elle disparaît quand l'attente au téléski coûte des points. Simulation : 0 % des descentes avant 5 min, 1re bulle à 8:46 (juste après les 3 décorations), 100 % après 10 min station améliorée, 0 % de 15 à 25 min si le téléski n'est jamais amélioré. Écartés : 65 (bulle dès 5:12 sans rien faire), 75 (pas de bulle avant 13:39, hors des 10 premières minutes).
+- **Figurants affichés** : 15 au plus (PC, console) ; **10 sur appareil tactile** (validé comme budget provisoire de performance, à confirmer par une mesure QA sur mobile ; revenir à 15 si la mesure le permet). La file du téléski reste prioritaire : avec 10 figurants, une file se voit toujours.
 
 **Objectifs guidés et primes (D11, audit idée 5)** : une seule ligne affichée, le premier objectif non réussi de la liste. Chaque objectif est validé **dès que sa condition est remplie, dans n'importe quel ordre** (même s'il n'est pas affiché), verse sa prime une seule fois par sauvegarde (démolir puis reconstruire ne repaie pas) et s'annonce en jeu (son, pièces, texte « +15,00 € »).
 
@@ -108,6 +131,28 @@ Montants en euros, à stocker en centimes entiers (ex. 5,00 € = 500).
 
 Supprimé : `CommuneIncomePerMinute` (D11). Distances en mètres (conversion en studs par le Lead Luau). L'ancien `Economy.luau` de phase 1 (guichet, buvette, parking…) ne fait plus référence.
 
+**Valeurs provisoires du jalon 5 : statut (revue Game & Economy du 2026-12-06)**
+
+| Valeur (fichier, clé) | Valeur | Statut | Justification |
+|---|---|---|---|
+| Portée de construction (`Config/Limits.MaxBuildReach`) | 300 studs, à plat, pose seulement | **Validée (prototype)** | Depuis le front de neige (300 × 104), tout le front de neige et le bas de la piste et du téléski sont à portée : la boucle des 10 min se joue sans marcher. Ce n'est pas une barrière de sécurité (QA E3-06). À revoir au premier test manette si la caméra de construction s'éloigne du personnage. |
+| Dénivelé minimal du téléski (`Config/World.LiftMinRise`) | 4 studs | **Validée (garde-fou technique)** | Refuse seulement un téléski plat ou inversé. Sur la greybox (versant ≈ 17 %), un téléski de 150 m monte toujours bien plus : la valeur ne contraint jamais un joueur normal. La vraie règle de jeu reste « chaque segment de piste descend ». |
+| Échelle (`Config/World.StudsPerMeter`) | 1 m = 1 stud | **Validée pour l'économie**, visuel à confirmer par l'Art | Les longueurs de jeu (150–400 m) tiennent dans le versant de 400 m et toute l'économie est en mètres : changer l'échelle ne change aucun chiffre si la greybox est agrandie du même facteur. Point d'attention visuel : les figurants skient à 8 studs/s, moitié de la marche d'un avatar (16 studs/s). Simulé : `SkiSpeed` 16 m/s ne change presque rien (4 éléments 8:23 au lieu de 8:24, +0,8 % de revenu à 25 min) ; **ne pas le changer avant le playtest**, car cela invaliderait les mesures Studio du jalon 5. |
+| Bulle « Super piste ! » (`Config/Economy.Visitors.HappyBubbleSatisfaction`) | 70 | **Validée** | Voir §5 (simulation 65 / 70 / 75). |
+| Cadeau de palier (`Config/Economy.Reputation.GiftsPerStar`) | 1 | **Validée** | Voir §5. |
+| Étoiles jamais perdues (code `VisitorRules.StarsFor`) | — | **Validée** | Voir §5 ; « un palier récompense, il ne bloque jamais rien ». |
+| Figurants sur tactile (code client) | 10 | **Validée comme budget provisoire** | Voir §5 ; mesure de performance mobile à faire par le QA. |
+
+**Nouvelle clé proposée (règle E4-03, §5)** : `Config/Economy.RefundCeilings` (centimes), plafond historique du prix payé par genre, **valeurs qui ne peuvent que monter** (un test unitaire fige ces nombres et échoue si l'un baisse ; un `assert` au chargement vérifie que chaque plafond ≥ prix complet actuel) :
+
+| Genre | Plafond | Calcul (prix les plus hauts jamais publiés) |
+|---|---|---|
+| `Slope` | 8 000 (80,00 €) | 40 € + 0,10 €/m × 400 m |
+| `Lift` | 25 000 (250,00 €) | 100 € + niv. 2 150 € |
+| `Rental` | 16 500 (165,00 €) | 45 € + 120 € |
+| `Cafe` | 20 000 (200,00 €) | 100 € + 100 € |
+| `Tree` / `Bench` / `Lamp` | 300 / 500 / 800 | 3 / 5 / 8 € |
+
 **Avant / après le recalage D11 (même simulation, parcours conseillé, piste 250 m)** :
 
 | Mesure | Avant (v1.0) | Après (v1.1, D11) |
@@ -121,12 +166,12 @@ Supprimé : `CommuneIncomePerMinute` (D11). Distances en mètres (conversion en 
 | Revenu à 10 min | ~165 €/min | 32 €/min de clients |
 | Gagné en 10 min / 25 min | — | 289 € / 1 280 € (dont primes 35 % / 33 %) |
 
-**Résultats de la simulation (2026-12-06, après recalage)**, modèle déterministe au pas de 1 s, temps d'action du joueur inclus (tracé 40 s, téléski 40 s, bâtiment 15 s) :
-- Revenu clients : 0 avant l'ouverture, ~10 €/min sans location, 20–26 €/min avec, ~32 €/min à 10 min (café), 45–50 €/min de 15 à 40 min. Une session rapporte **quelques centaines d'euros** (289 € en 10 min, 1 280 € en 25 min), conforme à l'ordre de grandeur « station abandonnée » de D11.
-- Variantes (4 éléments financés) : piste 150 m 6:07 ; piste 400 m 9:01 ; café avant location 11:17 ; joueur qui achète 8 décorations d'abord 13:06 ; 10 sapins d'abord 10:30 ; retraçage 150 → 400 m après avoir tout dépensé 11:20 ; joueur passif : les clients rapportent encore 10 €/min. Solde jamais négatif, valeur nette jamais sous 180 €, jamais plus de 10 s sans achat abordable : **aucun blocage**.
-- Compromis D11 : sans aide continue, la phase « sans location » est plus lente qu'avant. Le joueur qui ignore la location attend 8 min entre téléski et café (café avant location), et le dépensier finit à 13:06 au lieu de 12:16 (seuil de contrôle relevé de 13 à 14 min). Les deux ont toujours un achat possible et voient la bulle « Pas de skis à louer ! ».
-- Déséquilibre connu, non corrigé : une piste courte est moins chère et rapporte un peu plus (+4 % de revenu clients sur 40 min pour 150 m contre 400 m). À traiter en alpha (clients attirés par la couleur ou la longueur de piste) ; sans effet sur le rythme du prototype.
-- Pic de 26 visiteurs simulés pour 15 affichés : la sélection des PNJ visibles est nécessaire dès le prototype.
+**Résultats de la simulation (2026-12-06, v1.2 : piste 315,8 m, téléski 290 m)**, modèle déterministe au pas de 1 s, miroir exact de `VisitorRules`, temps d'action du joueur inclus (tracé 40 s, téléski 40 s, bâtiment 15 s) :
+- Revenu clients : 0 avant l'ouverture, ~10 €/min sans location, 18–26 €/min avec, 30 €/min à 10 min (café), 41–54 €/min de 15 à 40 min. Une session rapporte **quelques centaines d'euros** (263 € en 10 min dont 100 € de primes ; 1 246,50 € en 25 min), conforme à l'ordre de grandeur « station abandonnée » de D11. Primes : 38 % des revenus à 10 min, 34 % à 25 min, 21 % à 40 min (seuil de contrôle 40 % : marge réduite, à surveiller si une prime est ajoutée).
+- Variantes (4 éléments financés, téléski 290 m) : piste 150 m 6:08 ; piste 400 m 8:58 ; café avant location 11:51 ; joueur qui achète 8 décorations d'abord 13:07 ; 10 sapins d'abord 11:28 ; retraçage 150 → 400 m après avoir tout dépensé 11:15 (rouvre en 40 s) ; joueur passif : les clients rapportent encore 10 €/min. Solde jamais négatif, valeur nette jamais sous 180 €, au plus 29 s sans achat abordable : **aucun blocage**.
+- Compromis D11 : sans aide continue, la phase « sans location » est la plus lente (3 min 06 s au parcours conseillé). Le joueur qui ignore la location attend 9 min entre téléski et café, le dépensier finit à 13:07 (seuil 14 min). Les deux ont toujours un achat possible et voient la bulle « Pas de skis à louer ! ».
+- Déséquilibre connu, non corrigé : une piste courte est moins chère et rapporte un peu plus (+1,6 % de revenu clients sur 40 min pour 150 m contre 400 m, téléski fixe à 290 m ; +4 % dans l'ancien modèle). À traiter en alpha (clients attirés par la couleur ou la longueur de piste) ; sans effet sur le rythme du prototype.
+- Pic de 24 visiteurs simulés pour 15 affichés (26 sans amélioration du téléski) : la sélection des PNJ visibles est nécessaire dès le prototype.
 
 ## 7. Entrées (D6 : PS5 d'abord, Input Action System)
 Toutes les actions passent par l'Input Action System, avec un équivalent manette, clavier-souris et tactile. Touches PS5 proposées, à confirmer par l'UI/UX.
@@ -147,16 +192,19 @@ Toutes les actions passent par l'Input Action System, avec un équivalent manett
 5. Forfait (5,00 €), location (3,00 €) et chocolat chaud (2,00 €, 2,50 € au niv. 2) sont crédités au bon moment ; sans location, 1 visiteur sur 2 repart avec la bulle « Pas de skis à louer ! ».
 6. **Aucun revenu sans clients** : station fermée pendant 2 min chronométrées, le solde ne bouge pas ; après une déconnexion de 10 min, le solde est identique (gains hors ligne = 0).
 7. Chaque objectif du §5 verse exactement sa prime, une seule fois, au moment où sa condition est remplie, même s'il n'est pas l'objectif affiché ; démolir puis reconstruire la location ne repaie pas la prime ; après reconnexion, un objectif réussi reste réussi.
-8. Jamais plus de 15 PNJ visibles par vallée ; quand une file existe au téléski, elle est visible.
-9. La réputation est visible ; à 50, le joueur reçoit une étoile, une décoration offerte et la prime de 40 €.
-10. Démolir rembourse 100 % du prix payé (améliorations comprises) ; une décoration offerte rembourse 0 € ; le solde n'est jamais négatif.
+8. Jamais plus de 15 PNJ visibles par vallée (10 sur appareil tactile) ; quand une file existe au téléski, elle est visible.
+9. La réputation est visible ; à 50, le joueur reçoit une étoile, une décoration offerte (la prochaine posée, au choix) et la prime de 40 € ; si la réputation redescend sous 50, l'étoile reste et rien n'est repayé en repassant 50.
+10. Démolir rembourse 100 % du prix payé (améliorations comprises) ; une décoration offerte rembourse 0 € ; le solde n'est jamais négatif. **E4-03** : après une baisse d'un prix dans la Config, un objet posé avant la baisse rembourse toujours son ancien prix payé (test : poser à 100 €, baisser à 80 €, recharger, démolir → +100,00 €, aucune anomalie `paidClamped`).
 11. **Anti-blocage** : un testeur ouvre avec une piste de 150 m, dépense tout son solde en décorations, démolit sa piste et peut rouvrir (piste plus courte, ou après démolition de décorations), sans aucune aide.
 12. Le solde s'affiche en euros et centimes (« 148,00 € ») ; tous les débits et crédits sont exacts au centime.
 13. Après déconnexion et reconnexion : solde, points de piste (à 0,1 m près), gares, bâtiments (position, rotation, niveau), décorations, réputation et objectifs réussis sont identiques.
-14. En suivant les objectifs, un testeur achète la piste en moins de 1 min et possède piste + téléski + location + café en 10 min au plus (cible : 7 min 16 s).
+14. En suivant les objectifs, un testeur achète la piste en moins de 1 min et possède piste + téléski + location + café en 10 min au plus (cible : 8 min 24 s avec la piste et le téléski de référence ; 7 min 16 s dans l'ancien modèle 250 / 250 m).
 15. Les 10 premières minutes se jouent entièrement à la manette PS5, sans clavier ni souris, et entièrement seul sur le serveur.
 16. Une requête forgée (prix, position hors zone, élément inconnu, niveau déjà possédé, prime réclamée par le client) est refusée sans modifier le solde ; aucun produit Robux n'existe et aucune prime ni multiplicateur n'est vendu.
+17. Sans amélioration du téléski, une file d'au moins 5 skieurs se forme au plus tard 15 min après l'ouverture de la location, visible avec la bulle « Trop d'attente… » ; après l'amélioration, la file retombe à 1 au plus en 2 min.
+18. La bulle « Super piste ! » n'apparaît jamais avec la piste de référence (≈ 316 m) sans décoration, sans attente et location niv. 1 ; elle apparaît dès la 3e décoration posée (attente au téléski ≤ 30 s).
 
 ## 9. Questions ouvertes pour le propriétaire
 Tranchées et retirées : vallées identiques et gains hors ligne coupés (DEC-011, DEC-013), d'où vient l'argent (D11, DEC-012), dameuse (DEC-013).
-1. **Prix de construction symboliques** : avec des prix clients crédibles (forfait 5 €, chocolat 2 €), une construction ne peut pas coûter son prix réel (un vrai téléski vaut des centaines de milliers d'euros) ; le prototype vend le téléski 100 € et le café 100 €. Accepter cette convention de jeu ?
+Tranchée depuis : prix de construction symboliques (DEC-014).
+Aucune question ouverte pour le propriétaire dans cette version (les valeurs provisoires du jalon 5 et la règle E4-03 sont des choix d'équilibrage du ressort de Game & Economy).
