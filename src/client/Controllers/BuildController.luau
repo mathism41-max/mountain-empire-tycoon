@@ -142,17 +142,25 @@ type PlacedSlope = { id: number, points: { Vector2 } } -- départ et arrivée se
 
 local RENDER_STEP_NAME = "MET_Build"
 local PITCH = math.rad(55)
-local ZOOM_MIN, ZOOM_MAX, ZOOM_START = 30, 480, 110
+-- Distances de caméra liées à la TAILLE DE LA CARTE : en mètres de jeu x World.StudsPerMeter (phase 3, §8 nonies ;
+-- identiques à l'échelle 1). Le zoom minimal et le départ restent à l'échelle de l'avatar (studs).
+local MAP = World.StudsPerMeter
+local ZOOM_MIN, ZOOM_MAX, ZOOM_START = 30, 480 * MAP, 110
 local PAN_SPEED = 1.2 -- fraction de la distance de caméra par seconde
-local PAN_DISTANCE_CAP = 200 -- distance prise en compte pour la vitesse (vue d'ensemble : visée manette précise)
+local PAN_DISTANCE_CAP = 200 * MAP -- distance prise en compte pour la vitesse (vue d'ensemble : visée manette précise)
 local CAMERA_BLEND = 5 -- vitesse du glissement vers la vue d'ensemble (1/s)
 -- Vue d'ensemble (§8 sexies) : couloirs Slope + Lift entiers au-dessus de la barre de construction (calcul :
--- vue à 55°, champ vertical 70°, gabarit greybox Z [0, 432] -> foyer à z ≈ 60, distance ≈ 390 : bas des
+-- vue à 55°, champ vertical 70°, gabarit Z [0, 432 m] -> foyer à z ≈ 60 m, distance ≈ 390 m : bas des
 -- couloirs à ~60 % de la hauteur d'écran, au-dessus de la barre de construction et du guide ; haut à ~5 %).
 local OVERVIEW_FOCUS_FRACTION = 0.14
 local OVERVIEW_DISTANCE_FACTOR = 0.9
-local OVERVIEW_DISTANCE_MIN = 200
-local ZOOM_SPEED = 160 -- studs par seconde
+local OVERVIEW_DISTANCE_MIN = 200 * MAP
+local ZOOM_SPEED = 160 * MAP -- studs par seconde
+-- Streaming (phase 3) : la vallée mesure ~1 400 studs de long à l'échelle 2,5 ; en construction, on demande au
+-- moteur de charger le terrain autour du centre des couloirs (le personnage reste au front de neige). Sans effet si
+-- StreamingEnabled est coupé. Au plus une demande tous les STREAM_REQUEST_INTERVAL secondes.
+local STREAM_REQUEST_INTERVAL = 5
+local STREAM_REQUEST_TIMEOUT = 3
 local PENDING_TIMEOUT = 3
 local GHOST_VALID = Color3.fromRGB(70, 210, 110)
 local GHOST_INVALID = Color3.fromRGB(230, 70, 70)
@@ -161,22 +169,18 @@ local ZONE_COLORS: { [string]: Color3 } = {
 	Slope = Color3.fromRGB(120, 180, 255),
 	Lift = Color3.fromRGB(255, 190, 110),
 }
-local ZONE_TILE = 24 -- studs : tuiles d'aperçu de zone posées sur le relief
+local ZONE_TILE = 24 * MAP -- studs : tuiles d'aperçu de zone posées sur le relief (nombre de tuiles constant)
 local PREVIEW_LINE_WIDTH = 2
 local CABLE_PREVIEW_HEIGHT = 8
 local GHOST_AUTO = Color3.fromRGB(255, 182, 92) -- aperçu que le tracé automatique corrigera
 
 -- Tracé conseillé de la première piste (repère local, client seulement) : piste de référence vérifiée en jeu
--- (§8 quater, ≈ 316 m, bleue). Les 6 vallées ont le même relief (DEC-011). Affiché seulement s'il est dans le
--- couloir de la vallée ; jamais envoyé tel quel sans Evaluate (le serveur revalide).
-local GUIDE_SLOPE: { Vector2 } = table.freeze({
-	Vector2.new(18, 300),
-	Vector2.new(-40, 200),
-	Vector2.new(-20, 100),
-	Vector2.new(18, 15),
-})
-local GUIDE_SNAP = 10 -- studs : la visée s'aimante à un fanion du tracé conseillé
-local GUIDE_DASH_STEP, GUIDE_DASH_LENGTH, GUIDE_DASH_WIDTH = 12, 6, 2.5
+-- (§8 quater, ≈ 316 m, bleue), tirée du gabarit (Config/ValleyTemplate via World.GuideSlope). Les 6 vallées ont
+-- le même relief (DEC-011). Affiché seulement s'il est dans le couloir de la vallée ; jamais envoyé tel quel sans
+-- Evaluate (le serveur revalide).
+local GUIDE_SLOPE: { Vector2 } = World.GuideSlope
+local GUIDE_SNAP = 10 * MAP -- studs : la visée s'aimante à un fanion du tracé conseillé
+local GUIDE_DASH_STEP, GUIDE_DASH_LENGTH, GUIDE_DASH_WIDTH = 12 * MAP, 6 * MAP, 2.5
 local GUIDE_POLE_HEIGHT = 14
 local GUIDE_COLOR = Color3.fromRGB(245, 247, 251)
 local GUIDE_FLAG_COLOR = Color3.fromRGB(255, 182, 92)
@@ -972,6 +976,25 @@ local function overviewGoal(current: ValleyView): (Vector3, number)
 	return clampFocus(current, worldAt(current, focusLocal, current.originCFrame.Y)), goalDistance
 end
 
+-- Phase 3 : demande au moteur de charger le terrain autour du centre des couloirs (streaming), pour l'aperçu des
+-- tracés (hauteurs lues par rayon sur le client). Sans effet sans StreamingEnabled ; erreurs ignorées (indicatif).
+local lastStreamRequest = -math.huge
+local function requestStreamAround(current: ValleyView)
+	if not Workspace.StreamingEnabled or os.clock() - lastStreamRequest < STREAM_REQUEST_INTERVAL then
+		return
+	end
+	lastStreamRequest = os.clock()
+	local goalFocus = overviewGoal(current)
+	task.spawn(function()
+		local ok, err = pcall(function()
+			player:RequestStreamAroundAsync(goalFocus, STREAM_REQUEST_TIMEOUT)
+		end)
+		if not ok then
+			warn(`[Build] Chargement du terrain autour des couloirs non demandé : {err}`)
+		end
+	end)
+end
+
 -- Glisse la caméra de construction vers la vue d'ensemble (interrompu dès que le joueur déplace ou zoome).
 local function startOverview(current: ValleyView)
 	if not usingBuildCamera then
@@ -1642,6 +1665,7 @@ local function enterBuild()
 		end
 	end
 	showZones(true)
+	requestStreamAround(current)
 	RunService:BindToRenderStep(RENDER_STEP_NAME, Enum.RenderPriority.Camera.Value + 1, step)
 	publishIfChanged()
 end

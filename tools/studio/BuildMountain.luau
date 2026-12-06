@@ -1,0 +1,1075 @@
+--!strict
+-- BuildMountain : outil Studio (mode Édition) qui crée la carte de la phase 3, Workspace.MET_Map (massif commun, 6 vallées, contreforts, horizon) et son terrain, puis règle la lumière. Propriétaire : lead-luau-developer.
+--
+-- USAGE (accord du propriétaire requis : modification de la place, .claude/rules/safety-and-permissions.md) :
+--   place de test MET_Sandbox ouverte en mode Édition (pas en Play), coller TOUT ce fichier dans execute_luau
+--   (contexte plugin). Par défaut l'outil travaille en arrière-plan (RUN_IN_BACKGROUND) : l'appel rend la main
+--   tout de suite, la progression et le résumé final sont dans la Sortie (« [BuildMountain] ») et dans l'attribut
+--   Workspace.MET_BuildMountainStatus. Quand il vaut « terminé : … », ENREGISTRER la place (Ctrl + S).
+--   Contrôle : execute_luau `return workspace:GetAttribute("MET_BuildMountainStatus")`.
+-- Retour arrière : remettre Config/World.StudsPerMeter = 1 puis lancer tools/studio/BuildGreybox.luau (il efface
+--   cette carte grâce aux attributs TerrainMin / TerrainMax). La lumière d'origine est gardée en attributs
+--   MET_Backup_<Propriété> sur Lighting (voir docs/TechnicalArchitecture.md §8 nonies pour la restaurer).
+--
+-- Autonome : aucun require des modules du jeu. Les noms recopient src/shared/Config/World.luau et
+-- src/shared/Types/ClientContract.luau ; le bloc « RELIEF » recopie src/shared/Config/ValleyTemplate.luau à
+-- l'identique (contrôle : py -I tools/studio/check_relief_sync.py). Si ReplicatedStorage.Shared.Config.World
+-- existe (Rojo connecté), son StudsPerMeter est comparé à SCALE et l'outil s'arrête s'ils diffèrent.
+-- Sûreté : refuse de tourner en Play ; refuse si une Station de l'ancienne carte contient quelque chose (les
+-- stations des joueurs ne sont jamais touchées) ; aucun DataStore. Seuls MET_Map, la région de terrain de
+-- TERRAIN_MIN..TERRAIN_MAX (et celle de l'ancienne MET_Map), la lumière (si APPLY_LIGHTING) et les couleurs des
+-- matières du terrain sont modifiés. Tout terrain qui se trouvait dans ces régions est remplacé.
+-- Déterministe : aucun hasard (bruit math.noise et graines fixes) ; deux exécutions donnent la même carte.
+--
+-- ===== Disposition (mètres de jeu ; studs = mètres x SCALE, 2,5 : docs/TechnicalArchitecture.md §8 nonies) =====
+-- - Massif commun au centre : arête est-ouest décalée de 40 m vers le nord, face nord raide et rocheuse, face sud
+--   plus douce ; sommet principal (≈ 330 m au-dessus des fronts de neige, x ≈ -150 m) asymétrique (face ouest
+--   raide), sommet secondaire (≈ 275 m), épaule ouest, deux cols ; côtes et couloirs sur les faces (Art §27.2).
+-- - 6 vallées identiques (gabarit ValleyTemplate, DEC-011) en 2 rangées de 3 (colonnes x = -400, 0, 400 m) :
+--   vallées 1 à 3 au sud (Origin z ≈ -621 m), 4 à 6 au nord (z ≈ +621 m) TOURNÉES DE 180° : chaque versant monte
+--   vers le massif. Relief identique au voxel près (origines sur la grille de 4 studs, demi-tour exact).
+-- - Hors des gabarits : raccord doux (60 m) au massif (maximum adouci), bruit de relief ; au bord de la carte,
+--   contreforts qui remontent (+45 m environ) et cachent le bord du terrain (Art §27.2.7).
+-- - Horizon (Model Persistent, sans collision ni ombre) : un anneau proche (14 sommets, 250 à 450 m au-delà du
+--   bord) et un anneau lointain (18 chaînes, 1 300 à 1 900 m au-delà) ; modèles de l'Art
+--   ReplicatedStorage.MET_Assets.Horizon.<Nom> s'ils sont importés, sinon formes simples (blocs tournés).
+-- - Terrain : voxels de 4 studs, croûte de CRUST studs sous la plus basse des colonnes voisines (intérieur vide :
+--   mémoire ; parois raides sans trou), matières selon la pente et l'altitude (Art §27.3) : Snow, Slate (taches
+--   30-42°), Rock (42-55°), Basalt (> 55°), Glacier (> 75 % de la hauteur du massif, < 30°) ; fronts de neige et
+--   couloirs toujours en Snow. Pas de sapins ni de limite des arbres (Art §27.2.6) : ils viendront du kit importé.
+
+local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+-- ===== Réglages =====
+local SCALE = 2.5 -- = Config/World.StudsPerMeter (STUDS_PER_METER), à garder aligné
+local RUN_IN_BACKGROUND = true -- false : l'appel attend la fin et renvoie le résumé
+local APPLY_LIGHTING = true -- lumière, atmosphère, ciel et effets de l'Art Bible §27.4 (propriétés seulement)
+-- Rayon de streaming : nil = ne pas toucher. Recommandé 3072 (le massif et la vallée entière chargés), À VALIDER par
+-- le QA (mémoire mobile) avant de le régler ici.
+local STREAMING_TARGET_RADIUS: number? = nil
+
+-- ===== Noms (alignés sur Config/World et ClientContract) =====
+local MAP_NAME = "MET_Map"
+local VALLEYS_FOLDER = "Valleys"
+local VALLEY_PREFIX = "Valley_"
+local ZONE_TAG = "MET_BuildZone"
+local SCALE_ATTRIBUTE = "StudsPerMeter"
+local STATUS_ATTRIBUTE = "MET_BuildMountainStatus"
+local VERSION = "mountain-1"
+local ASSETS_FOLDER, HORIZON_FOLDER = "MET_Assets", "Horizon"
+
+-- ===== Terrain =====
+local GROUND_Y = 4 -- hauteur monde des fronts de neige (au-dessus d'une Baseplate par défaut)
+local RES = 4 -- studs par voxel
+local CHUNK = 32 -- voxels par côté d'un bloc d'écriture (128 studs)
+local CRUST = 20 -- studs de croûte sous la surface
+local YIELD_BUDGET = 0.03 -- secondes de calcul entre deux task.wait()
+
+-- >>> RELIEF (bloc recopié à l'identique dans tools/studio/BuildMountain.luau ; tools/studio/check_relief_sync.py)
+local TEMPLATE = {
+	BoundsMin = Vector2.new(-200, -120),
+	BoundsMax = Vector2.new(200, 440),
+	Spawn = Vector2.new(0, -100),
+	VisitorEntrance = Vector2.new(-30, -116),
+	VisitorExit = Vector2.new(30, -116),
+	-- Rectangles du plan local (min, max). Building : contient l'ancien front de neige de la greybox (studs à
+	-- l'échelle 1) pour qu'une ancienne sauvegarde de test ne parte pas en quarantaine.
+	Zones = {
+		{ kind = "Building", min = Vector2.new(-150, -112), max = Vector2.new(150, -3) },
+		{ kind = "Slope", min = Vector2.new(-150, 0), max = Vector2.new(20, 432) },
+		{ kind = "Lift", min = Vector2.new(40, 0), max = Vector2.new(100, 432) },
+	},
+	-- Profil en long du fond (z, hauteur) en mètres, interpolé linéairement puis adouci (ProfileFillet).
+	Profile = { { -120, 0 }, { 40, 0 }, { 160, 16 }, { 300, 52 }, { 400, 68 }, { 440, 68 } },
+	ProfileFillet = 20,
+	-- Tracé conseillé de la première piste (≈ 316 m, bleue) : celui de la greybox, vérifié en jeu (§8 quater).
+	GuideSlope = { Vector2.new(18, 300), Vector2.new(-40, 200), Vector2.new(-20, 100), Vector2.new(18, 15) },
+	FlatMargin = 8,
+	NoiseRamp = 30,
+	NoiseAmplitude = 9,
+	CrestLeftInner = -165,
+	CrestRightInnerFront = 160,
+	CrestRightInnerSlope = 120,
+	CrestRightBlendFrom = 0,
+	CrestRightBlendTo = 40,
+	CrestHeightFront = 30,
+	CrestHeightTop = 72,
+	HeadwallHeight = 55,
+	HeadwallRun = 130,
+	SkirtDrop = 25,
+	SkirtRun = 170,
+	NoiseSeed = 17.31,
+}
+
+local function reliefSmooth(t: number): number
+	t = math.clamp(t, 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+-- Primitive du profil linéaire par morceaux (prolongé par des constantes), pour l'adoucir par moyenne glissante.
+local function profilePrimitive(z: number): number
+	local profile = TEMPLATE.Profile
+	local first, last = profile[1], profile[#profile]
+	if z <= first[1] then
+		return first[2] * (z - first[1])
+	end
+	local total = 0
+	for index = 2, #profile do
+		local z0, h0 = profile[index - 1][1], profile[index - 1][2]
+		local z1, h1 = profile[index][1], profile[index][2]
+		if z <= z1 then
+			local t = z - z0
+			return total + h0 * t + (h1 - h0) * t * t / (2 * (z1 - z0))
+		end
+		total += (h0 + h1) * (z1 - z0) / 2
+	end
+	return total + last[2] * (z - last[1])
+end
+
+-- Hauteur du fond (mètres) à la cote z (mètres) : profil adouci + mur de cirque en haut + descente en bas.
+local function reliefFloor(z: number): number
+	local r = TEMPLATE.ProfileFillet
+	local h = (profilePrimitive(z + r) - profilePrimitive(z - r)) / (2 * r)
+	local top, bottom = TEMPLATE.BoundsMax.Y, TEMPLATE.BoundsMin.Y
+	if z > top then
+		h += TEMPLATE.HeadwallHeight * reliefSmooth((z - top) / TEMPLATE.HeadwallRun)
+	elseif z < bottom then
+		h -= TEMPLATE.SkirtDrop * reliefSmooth((bottom - z) / TEMPLATE.SkirtRun)
+	end
+	return h
+end
+
+-- Crêtes latérales (mètres) : 0 dans le fond, hauteur pleine au bord du gabarit (et au-delà).
+local function reliefCrest(x: number, z: number): number
+	local minX, maxX = TEMPLATE.BoundsMin.X, TEMPLATE.BoundsMax.X
+	local bottom, top = TEMPLATE.BoundsMin.Y, TEMPLATE.BoundsMax.Y
+	local height = TEMPLATE.CrestHeightFront
+		+ (TEMPLATE.CrestHeightTop - TEMPLATE.CrestHeightFront) * math.clamp((z - bottom) / (top - bottom), 0, 1)
+	if z < bottom then
+		height *= 1 - 0.5 * reliefSmooth((bottom - z) / 200)
+	end
+	local left = TEMPLATE.CrestLeftInner
+	local blend =
+		reliefSmooth((z - TEMPLATE.CrestRightBlendFrom) / (TEMPLATE.CrestRightBlendTo - TEMPLATE.CrestRightBlendFrom))
+	local right = TEMPLATE.CrestRightInnerFront
+		+ (TEMPLATE.CrestRightInnerSlope - TEMPLATE.CrestRightInnerFront) * blend
+	if x < left then
+		return height * reliefSmooth((left - x) / (left - minX))
+	elseif x > right then
+		return height * reliefSmooth((x - right) / (maxX - right))
+	end
+	return 0
+end
+
+-- Distance (mètres, à plat) au rectangle [min, max] ; 0 dedans.
+local function reliefRectDistance(x: number, z: number, min: Vector2, max: Vector2): number
+	local dx = math.max(min.X - x, 0, x - max.X)
+	local dz = math.max(min.Y - z, 0, z - max.Y)
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+-- Distance à la partie protégée (zones + FlatMargin) : plate en travers et sans bruit.
+local function reliefProtectedDistance(x: number, z: number): number
+	local best = math.huge
+	local margin = TEMPLATE.FlatMargin
+	for _, zone in TEMPLATE.Zones do
+		local d = reliefRectDistance(x, z, zone.min, zone.max) - margin
+		if d < best then
+			best = d
+		end
+	end
+	-- Bande entre le couloir de piste et celui de remontée (même profil que les couloirs).
+	local gap = reliefRectDistance(x, z, Vector2.new(20, 0), Vector2.new(40, 432)) - margin
+	return math.max(0, math.min(best, gap))
+end
+
+local function reliefFbm(x: number, z: number): number
+	local total, amplitude, frequency = 0, 1, 1 / 70
+	for octave = 1, 3 do
+		total += amplitude * math.noise(
+			x * frequency + 0.37 * octave,
+			z * frequency - 0.71 * octave,
+			TEMPLATE.NoiseSeed
+		)
+		amplitude *= 0.5
+		frequency *= 2.1
+	end
+	return total
+end
+
+-- Bruit périodique en X (période = largeur du gabarit) : deux vallées voisines se raccordent exactement.
+local function reliefTiledNoise(x: number, z: number): number
+	local width = TEMPLATE.BoundsMax.X - TEMPLATE.BoundsMin.X
+	local u = math.clamp(x - TEMPLATE.BoundsMin.X, 0, width)
+	return ((width - u) * reliefFbm(u, z) + u * reliefFbm(u - width, z)) / width
+end
+
+-- Hauteur locale (mètres) au point (x, z) du repère de la vallée (mètres), définie partout (gabarit et au-delà).
+local function reliefHeightMeters(x: number, z: number): number
+	local mask = reliefSmooth(reliefProtectedDistance(x, z) / TEMPLATE.NoiseRamp)
+	local noise = if mask > 0 then TEMPLATE.NoiseAmplitude * mask * reliefTiledNoise(x, z) else 0
+	return reliefFloor(z) + reliefCrest(x, z) + noise
+end
+-- <<< RELIEF
+
+-- ===== Disposition du monde (mètres) =====
+local VALLEY_WIDTH = TEMPLATE.BoundsMax.X - TEMPLATE.BoundsMin.X -- 400 m : pas des colonnes
+local MASSIF_HALF = 180 -- m entre le haut d'un gabarit et l'axe z = 0
+local SIDE_MARGIN = 260 -- m au-delà des colonnes extérieures
+local END_MARGIN = 400 -- m au-delà du bas des vallées
+local BLEND = 60 -- m : raccord gabarit -> massif
+local SMAX_K = 25 -- m : adoucissement du maximum vallée / massif
+local WORLD_NOISE = 10 -- m
+local EDGE_BAND = 150 -- m : contreforts au bord de la carte
+local RIM_HEIGHT = 45 -- m au-dessus des fronts de neige
+local MASSIF_REF = 330 -- m : hauteur de référence du massif (matières par altitude)
+
+local function toGrid(studs: number): number
+	return math.floor(studs / RES + 0.5) * RES
+end
+
+local COLUMN_X: { number } = {} -- studs, sur la grille de 4
+for k = -1, 1 do
+	table.insert(COLUMN_X, toGrid(k * VALLEY_WIDTH * SCALE))
+end
+local ROW_Z = toGrid((TEMPLATE.BoundsMax.Y + MASSIF_HALF) * SCALE) -- studs ; sud : -ROW_Z, nord : +ROW_Z
+local EXTENT_X = COLUMN_X[3] / SCALE + VALLEY_WIDTH / 2 + SIDE_MARGIN -- m
+local EXTENT_Z = ROW_Z / SCALE - TEMPLATE.BoundsMin.Y + END_MARGIN -- m
+
+local function alignUp(studs: number, step: number): number
+	return math.ceil(studs / step) * step
+end
+local BLOCK = RES * CHUNK
+local TERRAIN_HALF_X = alignUp(EXTENT_X * SCALE, BLOCK)
+local TERRAIN_HALF_Z = alignUp(EXTENT_Z * SCALE, BLOCK)
+local TERRAIN_MIN = Vector3.new(-TERRAIN_HALF_X, GROUND_Y - alignUp(60 * SCALE, RES), -TERRAIN_HALF_Z)
+local TERRAIN_MAX = Vector3.new(TERRAIN_HALF_X, GROUND_Y + alignUp(460 * SCALE, RES), TERRAIN_HALF_Z)
+
+-- Les 6 vallées : 1-3 au sud (versant vers +Z, le massif), 4-6 au nord tournées de 180° (versant vers -Z).
+type ValleyPlace = { index: number, origin: Vector3, north: boolean }
+local VALLEYS: { ValleyPlace } = {}
+for k = 1, 3 do
+	table.insert(VALLEYS, { index = k, origin = Vector3.new(COLUMN_X[k], GROUND_Y, -ROW_Z), north = false })
+end
+for k = 1, 3 do
+	table.insert(VALLEYS, { index = 3 + k, origin = Vector3.new(COLUMN_X[k], GROUND_Y, ROW_Z), north = true })
+end
+
+local function originCFrameOf(place: ValleyPlace): CFrame
+	return CFrame.new(place.origin) * (if place.north then CFrame.Angles(0, math.pi, 0) else CFrame.identity)
+end
+
+local function bump(x: number, center: number, width: number): number
+	local u = (x - center) / width
+	return math.exp(-u * u)
+end
+
+local function smoothMax(a: number, b: number, k: number): number
+	local h = math.clamp(0.5 + 0.5 * (b - a) / k, 0, 1)
+	return a + (b - a) * h + k * h * (1 - h)
+end
+
+local function worldFbm(x: number, z: number): number
+	local total, amplitude, frequency = 0, 1, 1 / 120
+	for octave = 1, 3 do
+		total += amplitude * math.noise(x * frequency - 0.53 * octave, z * frequency + 0.29 * octave, 29.17)
+		amplitude *= 0.5
+		frequency *= 2.2
+	end
+	return total
+end
+
+-- Massif commun (mètres, monde) : arête est-ouest décalée vers le nord, crête brisée (sommets, épaule, cols).
+local function massifCrest(x: number): number
+	local westSide = if x < -150 then 95 else 230 -- sommet principal asymétrique : face ouest raide
+	local crest = 190
+		+ 140 * bump(x, -150, westSide)
+		+ 85 * bump(x, 260, 120)
+		+ 55 * bump(x, -520, 110)
+		- 45 * bump(x, 70, 70)
+		- 30 * bump(x, -360, 60)
+	return crest * (1 - 0.5 * reliefSmooth((math.abs(x) - 620) / 260))
+end
+
+local function massifHeight(x: number, z: number): number
+	local ridge = 40 + 25 * math.sin(x / 170 + 0.6)
+	local crest = massifCrest(x)
+	local dz = z - ridge
+	local half = if dz > 0 then 260 else 400
+	local u = math.abs(dz) / half
+	if u >= 1 then
+		return 0
+	end
+	local base = crest * (1 - u) ^ (if dz > 0 then 1.15 else 1.6)
+	local f = base / math.max(crest, 1)
+	-- Côtes et couloirs : bruit « en arêtes » allongé dans le sens de la pente ; bosses ; aiguilles près des crêtes.
+	local ribs = 1 - 2 * math.abs(math.noise(x / 14 + 3.1, z / 55 - 1.7, 7.9))
+	local bumps = math.noise(x / 90 + 0.4, z / 90 + 0.8, 11.3)
+	local spires = math.max(0, math.noise(x / 40 - 2.2, z / 40 + 5.1, 19.7))
+	return base + f * (12 * ribs + 20 * bumps) + f ^ 3 * 40 * spires
+end
+
+-- Hauteur (mètres au-dessus des fronts de neige) au point monde (x, z) en mètres, et « zone protégée » (zones de
+-- construction + marge : toujours Snow).
+local function worldHeight(x: number, z: number): (number, boolean)
+	local north = z >= 0
+	local bestX, bestGap = COLUMN_X[1], math.huge
+	for _, columnX in COLUMN_X do
+		local gap = math.abs(x * SCALE - columnX)
+		if gap < bestGap then
+			bestX, bestGap = columnX, gap
+		end
+	end
+	local ox, oz = bestX / SCALE, (if north then ROW_Z else -ROW_Z) / SCALE
+	local lx, lz = x - ox, z - oz
+	if north then
+		lx, lz = -lx, -lz
+	end
+	local height = reliefHeightMeters(lx, lz)
+	local outside = reliefRectDistance(lx, lz, TEMPLATE.BoundsMin, TEMPLATE.BoundsMax)
+	local protected = false
+	if outside <= 0 then
+		protected = reliefProtectedDistance(lx, lz) <= 0
+	else
+		local t = reliefSmooth(outside / BLEND)
+		local target = smoothMax(height, massifHeight(x, z), SMAX_K) + WORLD_NOISE * worldFbm(x, z)
+		height += (target - height) * t
+	end
+	local edge = math.min(EXTENT_X - math.abs(x), EXTENT_Z - math.abs(z))
+	if edge < EDGE_BAND then
+		local rise = RIM_HEIGHT * (0.7 + 0.6 * (0.5 + math.noise(x / 160 + 4.4, z / 160 - 2.6, 41.7)))
+		local w = reliefSmooth(1 - edge / EDGE_BAND)
+		height += math.max(0, rise - height) * w
+	end
+	return height, protected
+end
+
+-- Matière d'une colonne (Art §27.3) selon la pente (degrés) et l'altitude (mètres au-dessus des fronts de neige).
+local function materialAt(slope: number, altitude: number, protected: boolean, x: number, z: number): Enum.Material
+	if protected then
+		return Enum.Material.Snow
+	end
+	local jitter = 4 * math.noise(x / 18 + 0.7, z / 18 - 0.9, 13.1)
+	local s = slope + jitter
+	if s > 55 then
+		return Enum.Material.Basalt
+	elseif s > 42 then
+		return Enum.Material.Rock
+	elseif s > 30 then
+		return if math.noise(x / 22 - 1.3, z / 22 + 2.9, 23.3) > 0.12 then Enum.Material.Slate else Enum.Material.Snow
+	elseif altitude > 0.9 * MASSIF_REF and s > 18 then
+		return Enum.Material.Slate
+	elseif altitude > 0.75 * MASSIF_REF then
+		return Enum.Material.Glacier
+	end
+	return Enum.Material.Snow
+end
+
+local MATERIAL_COLORS: { [Enum.Material]: Color3 } = {
+	[Enum.Material.Snow] = Color3.fromHex("E3EAF4"),
+	[Enum.Material.Slate] = Color3.fromHex("69707C"),
+	[Enum.Material.Rock] = Color3.fromHex("7A7D84"),
+	[Enum.Material.Basalt] = Color3.fromHex("4E535C"),
+	[Enum.Material.Glacier] = Color3.fromHex("CFE0F2"),
+}
+
+-- ===== Écriture du terrain =====
+
+local lastYield = os.clock()
+local function maybeYield()
+	if os.clock() - lastYield > YIELD_BUDGET then
+		task.wait()
+		lastYield = os.clock()
+	end
+end
+
+local function setStatus(text: string)
+	Workspace:SetAttribute(STATUS_ATTRIBUTE, text)
+end
+
+local function clearRegion(terrain: Terrain, min: Vector3, max: Vector3)
+	local step = 256
+	local x = min.X
+	while x < max.X do
+		local z = min.Z
+		while z < max.Z do
+			local region = Region3.new(
+				Vector3.new(x, min.Y, z),
+				Vector3.new(math.min(x + step, max.X), max.Y, math.min(z + step, max.Z))
+			)
+			terrain:FillRegion(region:ExpandToGrid(RES), RES, Enum.Material.Air)
+			maybeYield()
+			z += step
+		end
+		x += step
+	end
+end
+
+type ChunkStats = { filled: number, rock: number, columns: number }
+
+-- Un bloc de CHUNK x CHUNK colonnes : hauteurs (avec une bordure pour la pente), plage verticale utile, voxels.
+local function writeChunk(terrain: Terrain, x0: number, z0: number, stats: ChunkStats)
+	local size = CHUNK + 2
+	local heights: { { number } } = table.create(size)
+	local protectedGrid: { { boolean } } = table.create(size)
+	for i = 1, size do
+		local row: { number } = table.create(size)
+		local prow: { boolean } = table.create(size)
+		local cx = (x0 + (i - 1.5) * RES) / SCALE
+		for j = 1, size do
+			local cz = (z0 + (j - 1.5) * RES) / SCALE
+			local h, protected = worldHeight(cx, cz)
+			row[j] = GROUND_Y + h * SCALE
+			prow[j] = protected
+		end
+		heights[i] = row
+		protectedGrid[i] = prow
+	end
+	-- Plage verticale : la croûte d'une colonne descend sous la plus basse de ses voisines (parois raides sans trou).
+	local low, high = math.huge, -math.huge
+	for i = 1, size do
+		for j = 1, size do
+			low = math.min(low, heights[i][j])
+			if i > 1 and i < size and j > 1 and j < size then
+				high = math.max(high, heights[i][j])
+			end
+		end
+	end
+	local yMin = math.max(TERRAIN_MIN.Y, math.floor((low - CRUST - RES) / RES) * RES)
+	local yMax = math.min(TERRAIN_MAX.Y, math.ceil((high + RES) / RES) * RES)
+	local sy = math.floor((yMax - yMin) / RES + 0.5)
+	if sy <= 0 then
+		return
+	end
+	local materials: { { { Enum.Material } } } = table.create(CHUNK)
+	local occupancy: { { { number } } } = table.create(CHUNK)
+	for ix = 1, CHUNK do
+		local matX: { { Enum.Material } } = table.create(sy)
+		local occX: { { number } } = table.create(sy)
+		for iy = 1, sy do
+			matX[iy] = table.create(CHUNK, Enum.Material.Air)
+			occX[iy] = table.create(CHUNK, 0)
+		end
+		for iz = 1, CHUNK do
+			local i, j = ix + 1, iz + 1
+			local surface = heights[i][j]
+			local gx = (heights[i + 1][j] - heights[i - 1][j]) / (2 * RES)
+			local gz = (heights[i][j + 1] - heights[i][j - 1]) / (2 * RES)
+			local slope = math.deg(math.atan(math.sqrt(gx * gx + gz * gz)))
+			local wx, wz = (x0 + (ix - 0.5) * RES) / SCALE, (z0 + (iz - 0.5) * RES) / SCALE
+			local material = materialAt(slope, (surface - GROUND_Y) / SCALE, protectedGrid[i][j], wx, wz)
+			local bottom = math.min(surface, heights[i + 1][j], heights[i - 1][j], heights[i][j + 1], heights[i][j - 1])
+				- CRUST
+			stats.columns += 1
+			if material ~= Enum.Material.Snow and material ~= Enum.Material.Glacier then
+				stats.rock += 1
+			end
+			for iy = 1, sy do
+				local y0 = yMin + (iy - 1) * RES
+				if y0 + RES > bottom then
+					local value = math.clamp((surface - y0) / RES, 0, 1)
+					if value > 0 then
+						occX[iy][iz] = value
+						matX[iy][iz] = material
+						stats.filled += 1
+					end
+				end
+			end
+		end
+		materials[ix] = matX
+		occupancy[ix] = occX
+	end
+	local region = Region3.new(Vector3.new(x0, yMin, z0), Vector3.new(x0 + CHUNK * RES, yMax, z0 + CHUNK * RES))
+	terrain:WriteVoxels(region, RES, materials, occupancy)
+end
+
+-- ===== Instances =====
+
+local function newPart(name: string, size: Vector3, cframe: CFrame, parent: Instance, props: { [string]: any }?): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.Size = size
+	part.CFrame = cframe
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.CanTouch = false
+	if props then
+		for key, value in props do
+			(part :: any)[key] = value
+		end
+	end
+	part.Parent = parent
+	return part
+end
+
+local INVISIBLE = { Transparency = 1, CanCollide = false, CanQuery = false, CastShadow = false }
+
+-- Décor « station abandonnée » (vallées libres) : celui de la greybox, positions x SCALE (tailles de l'avatar).
+local function buildDressing(parent: Model, origin: CFrame)
+	local dressing = Instance.new("Model")
+	dressing.Name = "Dressing_Abandoned"
+	local wood = { Color = Color3.fromHex("5A4A3C"), Material = Enum.Material.WoodPlanks }
+	local metal = { Color = Color3.fromHex("6E6A66"), Material = Enum.Material.CorrodedMetal }
+	local function at(x: number, y: number, z: number): CFrame
+		return origin * CFrame.new(x * SCALE, y, z * SCALE)
+	end
+	newPart("HutFloor", Vector3.new(16, 1, 12), at(60, 0.5, -70), dressing, wood)
+	newPart("HutBack", Vector3.new(16, 8, 1), at(60, 4, -70) * CFrame.new(0, 0, 5.5), dressing, wood)
+	newPart("HutSide", Vector3.new(1, 8, 12), at(60, 4, -70) * CFrame.new(-7.5, 0, 0), dressing, wood)
+	newPart("HutBroken", Vector3.new(1, 4, 6), at(60, 2, -70) * CFrame.new(7.5, 0, 3), dressing, wood)
+	newPart(
+		"HutRoof",
+		Vector3.new(18, 0.8, 9),
+		at(60, 5.5, -70) * CFrame.new(0, 0, -1) * CFrame.Angles(0.15, 0, 0.35),
+		dressing,
+		wood
+	)
+	newPart("OldPylon", Vector3.new(2, 28, 2), at(70, 14, 60) * CFrame.Angles(0, 0, math.rad(8)), dressing, metal)
+	newPart(
+		"OldPylonArm",
+		Vector3.new(10, 1, 1),
+		at(70, 27.5, 60) * CFrame.new(-2, 0, 0) * CFrame.Angles(0, 0, math.rad(8)),
+		dressing,
+		metal
+	)
+	for i = 0, 4 do
+		local tilt = if i % 2 == 0 then 0 else math.rad(25)
+		newPart(
+			`FencePost{i + 1}`,
+			Vector3.new(0.6, 3, 0.6),
+			at(-60, 1.5, -20) * CFrame.new((i - 2) * 10, 0, 0) * CFrame.Angles(tilt, 0, 0),
+			dressing,
+			wood
+		)
+	end
+	newPart("FenceRail", Vector3.new(42, 0.4, 0.4), at(-60, 2.2, -20), dressing, wood)
+	newPart("SignPost", Vector3.new(0.6, 5, 0.6), at(-20, 2.5, -100), dressing, wood)
+	local board = newPart("SignBoard", Vector3.new(9, 3, 0.4), at(-20, 5.5, -100) * CFrame.new(0, 0, -0.4), dressing, {
+		Color = Color3.fromHex("8E3B3B"),
+		Material = Enum.Material.WoodPlanks,
+	})
+	local surface = Instance.new("SurfaceGui")
+	surface.Face = Enum.NormalId.Front
+	surface.CanvasSize = Vector2.new(300, 100)
+	surface.Parent = board
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = "STATION FERMÉE"
+	label.TextScaled = true
+	label.Font = Enum.Font.GothamBold
+	label.TextColor3 = Color3.fromHex("F4F7FB")
+	label.Parent = surface
+	dressing.Parent = parent
+end
+
+-- Zones : hauteur (studs) de la boîte, au centre et en taille (le jeu ne lit que le plan X, Z).
+local ZONE_HEIGHTS: { [string]: { center: number, size: number } } = {
+	Building = { center = 8, size = 30 },
+	Slope = { center = 40, size = 110 },
+	Lift = { center = 40, size = 110 },
+}
+
+local function buildValley(place: ValleyPlace, parent: Folder)
+	local valley = Instance.new("Model")
+	valley.Name = VALLEY_PREFIX .. place.index
+	local originCFrame = originCFrameOf(place)
+	local origin = newPart("Origin", Vector3.new(2, 2, 2), originCFrame, valley, INVISIBLE)
+	local spawnLocal = TEMPLATE.Spawn * SCALE
+	-- Spawn : regard vers +Z local (le versant), comme la greybox.
+	newPart(
+		"Spawn",
+		Vector3.new(6, 1, 6),
+		originCFrame * CFrame.new(spawnLocal.X, 3, spawnLocal.Y) * CFrame.Angles(0, math.pi, 0),
+		valley,
+		INVISIBLE
+	)
+	local station = Instance.new("Folder")
+	station.Name = "Station"
+	station.Parent = valley
+	local zones = Instance.new("Model")
+	zones.Name = "Zones"
+	zones.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- le client lit les zones (aperçu)
+	for _, zone in TEMPLATE.Zones do
+		local heights = ZONE_HEIGHTS[zone.kind]
+		local center = (zone.min + zone.max) / 2 * SCALE
+		local size = (zone.max - zone.min) * SCALE
+		local part = newPart(
+			`{zone.kind}_1`,
+			Vector3.new(size.X, heights.size * SCALE, size.Y),
+			originCFrame * CFrame.new(center.X, heights.center * SCALE, center.Y),
+			zones,
+			INVISIBLE
+		)
+		part:SetAttribute("ZoneKind", zone.kind)
+		part:SetAttribute("ValleyIndex", place.index)
+		CollectionService:AddTag(part, ZONE_TAG)
+	end
+	zones.Parent = valley
+	buildDressing(valley, originCFrame)
+	valley.PrimaryPart = origin
+	valley:SetAttribute("ValleyIndex", place.index)
+	valley:SetAttribute("OriginCFrame", originCFrame)
+	local boundsMin, boundsMax = TEMPLATE.BoundsMin * SCALE, TEMPLATE.BoundsMax * SCALE
+	valley:SetAttribute("BoundsMin", Vector3.new(boundsMin.X, 0, boundsMin.Y))
+	valley:SetAttribute("BoundsMax", Vector3.new(boundsMax.X, 0, boundsMax.Y))
+	valley:SetAttribute("State", "Free")
+	valley:SetAttribute("OwnerUserId", 0)
+	valley:SetAttribute("OwnerName", "")
+	valley.Parent = parent
+end
+
+-- ===== Horizon =====
+
+local ROCK_FAR, SNOW_FAR = Color3.fromHex("7F93B0"), Color3.fromHex("DCE6F3")
+local FAR_PROPS: { [string]: any } = {
+	Material = Enum.Material.SmoothPlastic,
+	CanCollide = false,
+	CanQuery = false,
+	CastShadow = false,
+}
+local MAX_PART = 2040
+local LOWEST_CENTER = -480 -- au-dessus de FallenPartsDestroyHeight (-500 par défaut)
+
+local function hash(i: number, salt: number): number
+	local v = math.sin(i * 12.9898 + salt * 78.233) * 43758.5453
+	return v - math.floor(v)
+end
+
+-- Sommet de repli : bloc (s, 0,6 s, s) dont la grande diagonale est verticale (un coin en haut), enterré ; calotte
+-- de neige = même bloc réduit, coin 0,5 % plus haut. Renvoie le nombre de pièces.
+local function fallbackPeak(parent: Instance, base: Vector3, height: number, yaw: number): number
+	local sink = 0.35 * height
+	local halfDiagonal = height + sink
+	local dims = Vector3.new(1, 0.6, 1)
+	local s = math.min(MAX_PART, 2 * halfDiagonal / dims.Magnitude)
+	halfDiagonal = s * dims.Magnitude / 2
+	local top = base + Vector3.new(0, height, 0)
+	if top.Y - halfDiagonal < LOWEST_CENTER then
+		top = Vector3.new(top.X, LOWEST_CENTER + halfDiagonal, top.Z)
+	end
+	local diagonal = dims.Unit
+	local axis = diagonal:Cross(Vector3.yAxis)
+	local angle = math.acos(math.clamp(diagonal:Dot(Vector3.yAxis), -1, 1))
+	local rotation = CFrame.Angles(0, yaw, 0) * CFrame.fromAxisAngle(axis.Unit, angle)
+	local rock = table.clone(FAR_PROPS)
+	rock.Color = ROCK_FAR
+	newPart("Peak", dims * s, rotation + (top - Vector3.new(0, halfDiagonal, 0)), parent, rock)
+	local capScale = 0.42
+	local capHalf = halfDiagonal * capScale
+	local snow = table.clone(FAR_PROPS)
+	snow.Color = SNOW_FAR
+	local capTop = top + Vector3.new(0, height * 0.005 + 0.5, 0)
+	newPart("PeakSnow", dims * s * capScale, rotation + (capTop - Vector3.new(0, capHalf, 0)), parent, snow)
+	return 2
+end
+
+-- Chaîne de repli : prisme (bloc tourné de 45° autour de sa longueur), arête horizontale en haut, + 2 sommets.
+local function fallbackRange(parent: Instance, base: Vector3, height: number, yaw: number, salt: number): number
+	local section = math.min(MAX_PART, (height * 0.75 + 0.3 * height) * math.sqrt(2))
+	local halfDiagonal = section / math.sqrt(2)
+	local ridgeTop = math.max(base.Y + height * 0.75, LOWEST_CENTER + halfDiagonal)
+	local frame = CFrame.new(base.X, ridgeTop - halfDiagonal, base.Z) * CFrame.Angles(0, yaw, 0)
+	local rock = table.clone(FAR_PROPS)
+	rock.Color = ROCK_FAR
+	newPart("Range", Vector3.new(MAX_PART, section, section), frame * CFrame.Angles(math.rad(45), 0, 0), parent, rock)
+	local count = 1
+	for k = -1, 1, 2 do
+		local offset = (frame * CFrame.new(k * (300 + 300 * hash(salt, k)), 0, 0)).Position
+		count += fallbackPeak(
+			parent,
+			Vector3.new(offset.X, base.Y, offset.Z),
+			height * (0.85 + 0.15 * hash(salt, k + 5)),
+			yaw + k
+		)
+	end
+	return count
+end
+
+-- Modèle de l'Art : copie, échelle (hauteur visée, pièces <= 2 040 studs), pied à `base`, face vers le centre.
+local function placeHorizonAsset(asset: Model, parent: Instance, base: Vector3, height: number, yaw: number): number
+	local copy = asset:Clone()
+	local extents = copy:GetExtentsSize()
+	local factor = height / math.max(extents.Y, 1)
+	local largest = 0
+	for _, descendant in copy:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			largest = math.max(largest, descendant.Size.X, descendant.Size.Y, descendant.Size.Z)
+		end
+	end
+	if largest > 0 then
+		factor = math.min(factor, MAX_PART / largest)
+	end
+	if math.abs(factor - 1) > 1e-3 then
+		copy:ScaleTo(copy:GetScale() * factor)
+	end
+	local count = 0
+	for _, descendant in copy:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.Anchored = true
+			descendant.CanCollide = false
+			descendant.CanQuery = false
+			descendant.CanTouch = false
+			descendant.CastShadow = false
+			if descendant:IsA("MeshPart") then
+				pcall(function()
+					descendant.RenderFidelity = Enum.RenderFidelity.Performance
+				end)
+			end
+			count += 1
+		end
+	end
+	copy:PivotTo(CFrame.new(base) * CFrame.Angles(0, yaw, 0))
+	copy.Parent = parent
+	return count
+end
+
+type HorizonStats = { parts: number, assets: number, fallbacks: number }
+
+local function buildHorizon(parent: Instance): HorizonStats
+	local stats: HorizonStats = { parts = 0, assets = 0, fallbacks = 0 }
+	local root = ReplicatedStorage:FindFirstChild(ASSETS_FOLDER)
+	local folder = if root then root:FindFirstChild(HORIZON_FOLDER) else nil
+	local function asset(name: string): Model?
+		local found = if folder then folder:FindFirstChild(name) else nil
+		return if found and found:IsA("Model") then found else nil
+	end
+	local baseY = GROUND_Y - 40 * SCALE -- pieds cachés derrière les contreforts
+	local rings = {
+		{
+			count = 14,
+			gap = 250,
+			spread = 200,
+			height = 230,
+			heightSpread = 90,
+			names = {
+				"MET_Horizon_Peak_A",
+				"MET_Horizon_Peak_B",
+				"MET_Horizon_Peak_C",
+				"MET_Horizon_Peak_D",
+				"MET_Horizon_Peak_E",
+			},
+		},
+		{
+			count = 18,
+			gap = 1300,
+			spread = 600,
+			height = 340,
+			heightSpread = 110,
+			names = {
+				"MET_Horizon_FarRange_A",
+				"MET_Horizon_Curtain_A",
+				"MET_Horizon_FarRange_B",
+				"MET_Horizon_Curtain_B",
+			},
+		},
+	}
+	for ringIndex, ring in rings do
+		for i = 1, ring.count do
+			local salt = ringIndex * 100 + i
+			local angle = (i - 1 + 0.4 * hash(salt, 1)) / ring.count * 2 * math.pi
+			local dx, dz = math.sin(angle), math.cos(angle)
+			local gap = ring.gap + ring.spread * hash(salt, 2)
+			local t = math.min(
+				(EXTENT_X + gap) / math.max(math.abs(dx), 1e-6),
+				(EXTENT_Z + gap) / math.max(math.abs(dz), 1e-6)
+			)
+			local base = Vector3.new(dx * t * SCALE, baseY, dz * t * SCALE)
+			local height = (ring.height + ring.heightSpread * hash(salt, 3)) * SCALE + (GROUND_Y - baseY)
+			local yaw = math.atan2(dx, dz) + (hash(salt, 4) - 0.5) * 0.6 -- face avant (-Z) tournée vers le centre
+			local name = ring.names[(i - 1) % #ring.names + 1]
+			local model = asset(name)
+			if model then
+				stats.parts += placeHorizonAsset(model, parent, base, height, yaw)
+				stats.assets += 1
+			elseif ringIndex == 1 then
+				stats.parts += fallbackPeak(parent, base, height, yaw)
+				stats.fallbacks += 1
+			else
+				stats.parts += fallbackRange(parent, base, height, yaw, salt)
+				stats.fallbacks += 1
+			end
+		end
+		maybeYield()
+	end
+	return stats
+end
+
+-- ===== Lumière (Art Bible §27.4, jour de référence ; propriétés seulement, aucune image importée) =====
+
+local function backup(instance: Instance, property: string)
+	local key = "MET_Backup_" .. property
+	if instance:GetAttribute(key) == nil then
+		local ok, value = pcall(function()
+			return (instance :: any)[property]
+		end)
+		if ok and value ~= nil then
+			pcall(function()
+				instance:SetAttribute(key, if typeof(value) == "EnumItem" then value.Name else value)
+			end)
+		end
+	end
+end
+
+local function setProps(instance: Instance, props: { [string]: any }, notes: { string })
+	for property, value in props do
+		backup(instance, property)
+		local ok = pcall(function()
+			(instance :: any)[property] = value
+		end)
+		if not ok then
+			table.insert(notes, `{instance.ClassName}.{property} non modifiable`)
+		end
+	end
+end
+
+local function findOrCreate(className: string, name: string): Instance
+	local existing = Lighting:FindFirstChildOfClass(className)
+	if existing then
+		return existing
+	end
+	local created = Instance.new(className)
+	created.Name = name
+	created.Parent = Lighting
+	return created
+end
+
+local function applyLighting(notes: { string })
+	setProps(Lighting, {
+		Technology = Enum.Technology.Future,
+		ClockTime = 13.5,
+		GeographicLatitude = 46,
+		Brightness = 2.6,
+		ExposureCompensation = -0.2,
+		Ambient = Color3.fromHex("4B5568"),
+		OutdoorAmbient = Color3.fromHex("8E9CB4"),
+		ColorShift_Top = Color3.fromHex("FFE6C4"),
+		ColorShift_Bottom = Color3.fromHex("9DB4D6"),
+		EnvironmentDiffuseScale = 0.7,
+		EnvironmentSpecularScale = 0.6,
+		GlobalShadows = true,
+		ShadowSoftness = 0.15,
+	}, notes)
+	setProps(findOrCreate("Atmosphere", "MET_Atmosphere"), {
+		Density = 0.32,
+		Offset = 0.3,
+		Color = Color3.fromHex("C9D6EA"),
+		Decay = Color3.fromHex("7F93B0"),
+		Glare = 0.25,
+		Haze = 1,
+	}, notes)
+	setProps(findOrCreate("Sky", "MET_Sky"), {
+		CelestialBodiesShown = true,
+		SunAngularSize = 14,
+		MoonAngularSize = 9,
+		StarCount = 3000,
+	}, notes)
+	setProps(findOrCreate("ColorCorrectionEffect", "MET_ColorCorrection"), {
+		Contrast = 0.08,
+		Saturation = 0.06,
+		TintColor = Color3.fromHex("F6F9FF"),
+	}, notes)
+	setProps(findOrCreate("BloomEffect", "MET_Bloom"), { Intensity = 0.35, Size = 24, Threshold = 1.8 }, notes)
+	setProps(findOrCreate("SunRaysEffect", "MET_SunRays"), { Intensity = 0.04, Spread = 0.5 }, notes)
+end
+
+-- ===== Exécution =====
+
+local function checkScale(): string?
+	local shared = ReplicatedStorage:FindFirstChild("Shared")
+	local config = if shared then shared:FindFirstChild("Config") else nil
+	local worldModule = if config then config:FindFirstChild("World") else nil
+	if worldModule == nil or not worldModule:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, world = pcall(require, worldModule)
+	if ok and typeof(world) == "table" and typeof((world :: any).StudsPerMeter) == "number" then
+		local codeScale = (world :: any).StudsPerMeter
+		if math.abs(codeScale - SCALE) > 1e-6 then
+			return `Config/World.StudsPerMeter = {codeScale} mais SCALE = {SCALE} dans l'outil : aligner les deux`
+		end
+	end
+	return nil
+end
+
+local function run(): string
+	local startedAt = os.clock()
+	if RunService:IsRunning() then
+		error("[BuildMountain] à lancer en mode Édition seulement (pas en Play) : rien n'a été modifié")
+	end
+	local scaleProblem = checkScale()
+	if scaleProblem then
+		error(`[BuildMountain] {scaleProblem} : rien n'a été modifié`)
+	end
+	local old = Workspace:FindFirstChild(MAP_NAME)
+	if old then
+		local valleysFolder = old:FindFirstChild(VALLEYS_FOLDER)
+		for _, valley in (if valleysFolder then valleysFolder:GetChildren() else {}) do
+			local station = valley:FindFirstChild("Station")
+			if station and #station:GetChildren() > 0 then
+				error(
+					`[BuildMountain] {valley.Name}.Station n'est pas vide (station de joueur ?) : rien n'a été modifié`
+				)
+			end
+		end
+	end
+
+	local terrain = Workspace.Terrain
+	local notes: { string } = {}
+	setStatus("en cours : effacement")
+	if old then
+		local oldMin, oldMax = old:GetAttribute("TerrainMin"), old:GetAttribute("TerrainMax")
+		if typeof(oldMin) == "Vector3" and typeof(oldMax) == "Vector3" then
+			clearRegion(terrain, oldMin, oldMax)
+			table.insert(notes, `ancienne carte {old:GetAttribute("Version") or "?"} remplacée`)
+		end
+		old:Destroy()
+	end
+	clearRegion(terrain, TERRAIN_MIN, TERRAIN_MAX)
+
+	for material, color in MATERIAL_COLORS do
+		terrain:SetMaterialColor(material, color)
+	end
+
+	local stats: ChunkStats = { filled = 0, rock = 0, columns = 0 }
+	local blocksX = math.floor((TERRAIN_MAX.X - TERRAIN_MIN.X) / BLOCK + 0.5)
+	local blocksZ = math.floor((TERRAIN_MAX.Z - TERRAIN_MIN.Z) / BLOCK + 0.5)
+	local total = blocksX * blocksZ
+	local done = 0
+	local lastReport = 0
+	for bx = 0, blocksX - 1 do
+		for bz = 0, blocksZ - 1 do
+			writeChunk(terrain, TERRAIN_MIN.X + bx * BLOCK, TERRAIN_MIN.Z + bz * BLOCK, stats)
+			done += 1
+			maybeYield()
+		end
+		local percent = math.floor(done / total * 100)
+		if percent >= lastReport + 10 then
+			lastReport = percent
+			setStatus(`en cours : terrain {percent} %`)
+			print(`[BuildMountain] terrain {percent} % ({done}/{total} blocs, {os.clock() - startedAt} s)`)
+		end
+	end
+
+	setStatus("en cours : vallées et horizon")
+	local map = Instance.new("Model")
+	map.Name = MAP_NAME
+	map:SetAttribute("Version", VERSION)
+	map:SetAttribute("TerrainMin", TERRAIN_MIN)
+	map:SetAttribute("TerrainMax", TERRAIN_MAX)
+	map:SetAttribute(SCALE_ATTRIBUTE, SCALE)
+	map:SetAttribute("GroundY", GROUND_Y)
+	map:SetAttribute("Layout", "2x3, nord tourné de 180°")
+
+	local massif = Instance.new("Model")
+	massif.Name = "Massif"
+	local summit, summitHeight = Vector3.zero, -math.huge
+	for x = -700, 700, 10 do
+		for z = -200, 280, 10 do
+			local h = worldHeight(x, z)
+			if h > summitHeight then
+				summit, summitHeight = Vector3.new(x, h, z), h
+			end
+		end
+		maybeYield()
+	end
+	newPart(
+		"Summit",
+		Vector3.new(4, 4, 4),
+		CFrame.new(summit.X * SCALE, GROUND_Y + summitHeight * SCALE, summit.Z * SCALE),
+		massif,
+		INVISIBLE
+	)
+	massif:SetAttribute("SummitMeters", math.floor(summitHeight + 0.5))
+	massif.Parent = map
+
+	local valleysFolder = Instance.new("Folder")
+	valleysFolder.Name = VALLEYS_FOLDER
+	valleysFolder.Parent = map
+	for _, place in VALLEYS do
+		buildValley(place, valleysFolder)
+		maybeYield()
+	end
+
+	local horizon = Instance.new("Model")
+	horizon.Name = "Horizon"
+	horizon.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- toujours visible sous streaming
+	local horizonStats = buildHorizon(horizon)
+	horizon.Parent = map
+	map.Parent = Workspace
+
+	if APPLY_LIGHTING then
+		applyLighting(notes)
+	end
+	if STREAMING_TARGET_RADIUS ~= nil then
+		local ok = pcall(function()
+			Workspace.StreamingTargetRadius = STREAMING_TARGET_RADIUS :: number
+		end)
+		table.insert(
+			notes,
+			if ok then `StreamingTargetRadius = {STREAMING_TARGET_RADIUS}` else "rayon de streaming non modifiable"
+		)
+	end
+	if Workspace:FindFirstChild("Baseplate") then
+		table.insert(notes, "Baseplate présente (cachée sous le massif, à supprimer si gênante)")
+	end
+	local okStreaming, streaming = pcall(function()
+		return Workspace.StreamingEnabled
+	end)
+	if okStreaming then
+		if streaming then
+			table.insert(
+				notes,
+				`StreamingEnabled, rayon cible {Workspace.StreamingTargetRadius} (recommandé : 3072, à valider par le QA)`
+			)
+		else
+			table.insert(notes, "StreamingEnabled désactivé (§6 : à activer, avec un rayon couvrant le massif)")
+		end
+	end
+
+	local summary = string.format(
+		"MET_Map %s créée (échelle %g studs/m) : 6 vallées %dx%d studs + massif (sommet %d m = %d studs) ; terrain X[%d,%d] Z[%d,%d] Y[%d,%d], %d blocs, %d colonnes, %d voxels, roche %.0f %% ; horizon %d pièces (%d modèles de l'Art, %d replis) ; %.1f s%s",
+		VERSION,
+		SCALE,
+		VALLEY_WIDTH * SCALE,
+		(TEMPLATE.BoundsMax.Y - TEMPLATE.BoundsMin.Y) * SCALE,
+		math.floor(summitHeight + 0.5),
+		math.floor(summitHeight * SCALE + 0.5),
+		TERRAIN_MIN.X,
+		TERRAIN_MAX.X,
+		TERRAIN_MIN.Z,
+		TERRAIN_MAX.Z,
+		TERRAIN_MIN.Y,
+		TERRAIN_MAX.Y,
+		total,
+		stats.columns,
+		stats.filled,
+		stats.rock / math.max(stats.columns, 1) * 100,
+		horizonStats.parts,
+		horizonStats.assets,
+		horizonStats.fallbacks,
+		os.clock() - startedAt,
+		if #notes > 0 then " ; " .. table.concat(notes, " ; ") else ""
+	)
+	setStatus("terminé : " .. summary)
+	print("[BuildMountain] " .. summary)
+	return summary
+end
+
+if RUN_IN_BACKGROUND then
+	setStatus("en cours : démarrage")
+	task.spawn(function()
+		local ok, result = pcall(run)
+		if not ok then
+			setStatus("échec : " .. tostring(result))
+			warn("[BuildMountain] échec : " .. tostring(result))
+		end
+	end)
+	return "BuildMountain lancé en arrière-plan : suivre Workspace.MET_BuildMountainStatus (puis enregistrer la place)"
+end
+return run()

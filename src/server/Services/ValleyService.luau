@@ -2,9 +2,11 @@
 -- ValleyService : attribution des 6 vallées, apparition au Spawn, décor des vallées libres, repère local et zones constructibles. Propriétaire : lead-luau-developer.
 --
 -- Garanties (D1, D2, DEC-011 ; docs/TechnicalArchitecture.md §1, §2) :
--- - La carte vit dans la place (Workspace.MET_Map, outil tools/studio/BuildGreybox.luau), jamais dans Rojo,
+-- - La carte vit dans la place (Workspace.MET_Map, outil tools/studio/BuildMountain.luau ; ancienne greybox :
+--   BuildGreybox.luau), jamais dans Rojo,
 --   jamais modifiée en jeu (le terrain n'est ni modifié ni sauvegardé). MET_Map absente ou sans vallée
---   valide : erreur explicite dans la sortie et chaque joueur est expulsé (pas de génération de secours).
+--   valide, ou d'une autre échelle que Config/World.StudsPerMeter (attribut StudsPerMeter de MET_Map, phase 3) :
+--   erreur explicite dans la sortie et chaque joueur est expulsé (pas de génération de secours).
 -- - Attribution : à l'arrivée, première vallée libre (1..6) -> "Reserved" ; profil chargé -> "Occupied",
 --   décor Dressing_Abandoned rangé dans ServerStorage, signal ValleyOccupied (ConstructionService reconstruit
 --   la station), puis apparition au Spawn ; départ -> Station vidée, décor remis, "Free". Aucune vallée libre :
@@ -503,9 +505,21 @@ function ValleyService.Init()
 	local container = if map then map:FindFirstChild(World.ValleysFolderName) else nil
 	if map == nil or container == nil then
 		mapError = `Workspace.{World.MapName}.{World.ValleysFolderName} absent : lancer une fois `
-			.. "tools/studio/BuildGreybox.luau en mode Édition (execute_luau), puis enregistrer la place"
+			.. "tools/studio/BuildMountain.luau en mode Édition (execute_luau), puis enregistrer la place"
 		warn(`[Valley] ERREUR : {mapError}. Chaque joueur sera expulsé.`)
 		return
+	end
+	-- Phase 3 : la carte porte son échelle ; une carte à une autre échelle que le code rendrait les longueurs fausses
+	-- (pistes trop courtes, portée, gabarit). Pas de conversion : refus explicite.
+	local mapScale = map:GetAttribute(World.ScaleAttribute)
+	if typeof(mapScale) == "number" and math.abs(mapScale - World.StudsPerMeter) > 1e-6 then
+		mapError = `échelle de la carte ({mapScale} studs/m) différente de Config/World.StudsPerMeter `
+			.. `({World.StudsPerMeter}) : lancer tools/studio/BuildMountain.luau (ou, pour revenir à la greybox, `
+			.. "remettre StudsPerMeter = 1 et lancer tools/studio/BuildGreybox.luau)"
+		warn(`[Valley] ERREUR : {mapError}. Chaque joueur sera expulsé.`)
+		return
+	elseif mapScale == nil then
+		warn(`[Valley] {World.MapName} sans attribut {World.ScaleAttribute} : échelle de la carte non vérifiée`)
 	end
 	local problems: { string } = {}
 	for index = 1, World.ValleyCount do

@@ -156,12 +156,13 @@ end
 
 -- ===== Téléski conseillé (guide de prise en main, CLIENT seulement ; docs/TechnicalArchitecture.md §8 sexies) =====
 -- Gare du bas près de l'arrivée de la piste, gare du haut près de son départ, à au plus StationReach - 2 m, dans
--- le couloir de remontée rétréci de SUGGEST_MARGIN studs ; candidats triés par distance à l'extrémité, premier
+-- le couloir de remontée rétréci de SUGGEST_MARGIN ; candidats triés par distance à l'extrémité, premier
 -- couple accepté par Evaluate(final) avec le contexte donné (le client passe balance = nil et checkReach = false :
 -- fonds et portée sont affichés ensuite comme refus). Le SERVEUR revalide tout (LiftPlace).
-local SUGGEST_MARGIN = 2 -- studs à l'intérieur du couloir (= SlopeRules.LiftStationMargin)
-local SUGGEST_LINK_MARGIN = 2 -- studs sous StationReach
-local SUGGEST_RING_STEP = 2 -- studs entre deux cercles de candidats
+-- Marges en mètres de jeu converties en studs (même comportement à toute échelle, §8 nonies).
+local SUGGEST_MARGIN = World.MetersToStuds(2) -- à l'intérieur du couloir (= SlopeRules.LiftStationMargin)
+local SUGGEST_LINK_MARGIN = World.MetersToStuds(2) -- sous StationReach
+local SUGGEST_RING_STEP = World.MetersToStuds(2) -- entre deux cercles de candidats
 local SUGGEST_DIRECTIONS = 24
 local SUGGEST_KEEP = 6 -- candidats gardés par gare
 

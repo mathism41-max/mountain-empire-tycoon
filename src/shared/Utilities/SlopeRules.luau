@@ -268,18 +268,21 @@ end
 -- rapprochée), puis courbe douce et nombre de points essayés jusqu'à un tracé accepté par Evaluate(final). Le
 -- SERVEUR revalide tout (SlopePlace) : ce calcul ne fait que proposer des points.
 
-SlopeRules.AutoMargin = 2 -- studs : marge à l'intérieur du couloir pour les points calculés
-SlopeRules.LiftStationMargin = 2 -- studs : marge des gares conseillées dans le couloir de remontée (LiftRules.Suggest)
-local AUTO_LINK_MARGIN = 1 -- studs sous StationReach pour la liaison au téléski existant
--- Sans téléski : extrémités à au plus ReachStuds - 4 du couloir de remontée (rétréci de LiftStationMargin), pour
+-- Marges et pas en MÈTRES de jeu convertis en studs (World.MetersToStuds) : le tracé automatique se comporte de la
+-- même façon à toute échelle (phase 3, §8 nonies ; valeurs identiques à l'échelle 1).
+local toStuds = World.MetersToStuds
+SlopeRules.AutoMargin = toStuds(2) -- marge à l'intérieur du couloir pour les points calculés
+SlopeRules.LiftStationMargin = toStuds(2) -- marge des gares conseillées dans le couloir de remontée (LiftRules.Suggest)
+local AUTO_LINK_MARGIN = toStuds(1) -- sous StationReach pour la liaison au téléski existant
+-- Sans téléski : extrémités à au plus ReachStuds - 4 m du couloir de remontée (rétréci de LiftStationMargin), pour
 -- que le téléski conseillé puisse ensuite être relié (sinon la piste bloquerait l'ouverture).
-local AUTO_LINKABLE_MARGIN = 4
-local AUTO_STEP = 8 -- studs : pas de prolongement / raccourcissement
+local AUTO_LINKABLE_MARGIN = toStuds(4)
+local AUTO_STEP = toStuds(8) -- pas de prolongement / raccourcissement
 local AUTO_MAX_STEPS = 80
-local AUTO_SHORT_SLACK = 12 -- studs au-dessus de MinLength (la corde est plus courte que le tracé sur le relief)
-local AUTO_LONG_SLACK = 25 -- studs sous MaxLength (le tracé courbé est plus long que la corde)
-local AUTO_LIFT_SLACK = 15 -- studs sous Lift.MaxLength (gares décalées latéralement des extrémités)
-local AUTO_BEND_MAX = 18 -- studs : écart latéral maximal des points intermédiaires (courbe en S douce)
+local AUTO_SHORT_SLACK = toStuds(12) -- au-dessus de MinLength (la corde est plus courte que le tracé sur le relief)
+local AUTO_LONG_SLACK = toStuds(25) -- sous MaxLength (le tracé courbé est plus long que la corde)
+local AUTO_LIFT_SLACK = toStuds(15) -- sous Lift.MaxLength (gares décalées latéralement des extrémités)
+local AUTO_BEND_MAX = toStuds(18) -- écart latéral maximal des points intermédiaires (courbe en S douce)
 local AUTO_BEND_RATIO = 0.08
 
 local function insideShrunk(zones: { Zone }, p: Vector2): boolean

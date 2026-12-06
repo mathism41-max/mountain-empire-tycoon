@@ -140,7 +140,8 @@ local function spawnModel(player: Player, index: number, record: SlopeRecord, me
 		points = metrics.points,
 		pointHeights = metrics.pointHeights,
 		difficulty = metrics.difficulty,
-		width = record.width,
+		width = record.width, -- rendu : au moins World.SlopeMinWidth (anciens tracés à 16 studs)
+		heightAt = heightFn(index), -- ruban rééchantillonné et incliné sur le vrai terrain (phase 3)
 	})
 	local first, last = record.points[1], record.points[#record.points]
 	model.Name = `Slope_{record.id}`
@@ -208,7 +209,9 @@ function SlopeService.Place(
 	local price: number = cost
 	-- E3-02 : enregistrée AVANT le débit, retirée si le débit est refusé.
 	local placed, record, failure = StationLedger.InsertThenPay(station, station.slopes, function(id: number)
-		local newRecord: SlopeRecord = { id = id, width = World.SlopeWidth, paid = price, points = measured.points }
+		-- Largeur visuelle selon la couleur (Art Bible §28.1), sauvegardée avec le tracé.
+		local width = World.SlopeWidthFor(measured.difficulty)
+		local newRecord: SlopeRecord = { id = id, width = width, paid = price, points = measured.points }
 		return newRecord
 	end, function(): boolean
 		return EconomyService.TryDebit(player, price, "Slope")

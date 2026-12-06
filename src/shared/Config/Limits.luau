@@ -22,7 +22,7 @@ export type LimitsConfig = {
 	SchemaMaxStars: number, -- jalon 5 : étoiles sauvegardées 0..SchemaMaxStars (jeu : #Economy.Reputation.Stars)
 	SchemaMaxGifts: number, -- jalon 5 : décorations offertes en attente 0..SchemaMaxGifts
 	-- Bornes techniques de validation.
-	CoordinateLimit: number, -- |x|, |z| en studs, repère local de la vallée
+	CoordinateLimit: number, -- |x|, |z| en studs, repère local de la vallée (gabarit à 2,5 : |z| <= 1 100)
 	RotationSteps: number, -- rot entier 0..RotationSteps-1 (pas de 15°)
 	SlopeWidthMin: number, -- studs (borne de validation, largeur de jeu à définir)
 	SlopeWidthMax: number, -- studs (borne de validation, largeur de jeu à définir)
@@ -32,8 +32,10 @@ export type LimitsConfig = {
 	-- Portée de construction (correctif QA E3-06, GDD §5 « le serveur valide ... distance ») : distance maximale,
 	-- À PLAT dans le plan local de la vallée, entre le personnage (HumanoidRootPart) et le point le plus proche
 	-- de l'objet posé (centre d'un bâtiment, tracé de piste, ligne du téléski). Sans personnage : refus TooFar.
-	MaxBuildReach: number, -- studs
+	MaxBuildReach: number, -- studs (300 m de jeu x World.StudsPerMeter)
 }
+
+local World = require(script.Parent.World)
 
 local Limits: LimitsConfig = table.freeze({
 	MaxBuildings = 60, -- à confirmer par Game & Economy (location, café et décorations)
@@ -58,12 +60,13 @@ local Limits: LimitsConfig = table.freeze({
 	MaxId = 2 ^ 31 - 1,
 	MaxCents = 1e14, -- = l'ancien MaxEuros (1e12) x 100 : une valeur v1 bornée reste bornée à l'identique
 	MaxEncodedBytes = 32 * 1024,
-	-- 300 studs (= 300 m à l'échelle provisoire) : généreux. Le front de neige mesure 300 studs de large et la
-	-- caméra de construction se déplace sans le personnage : depuis n'importe quel point du front de neige, tout
-	-- le front de neige et le bas de la piste et du téléski restent à portée. Depuis le haut du versant, il faut
+	-- 300 m de jeu (750 studs à l'échelle 2,5 ; suit World.StudsPerMeter comme le gabarit) : généreux. Le front de
+	-- neige mesure 300 m de large et la caméra de construction se déplace sans le personnage : depuis n'importe quel
+	-- point du front de neige, tout le front de neige et le bas de la piste et du téléski restent à portée. Depuis
+	-- le haut du versant, il faut
 	-- redescendre pour construire en bas (et inversement). Bloque la construction « à distance » (depuis le
 	-- massif ou le fond d'une autre vallée). À ajuster en playtest (Game & Economy).
-	MaxBuildReach = 300,
+	MaxBuildReach = World.MetersToStuds(300),
 })
 
 return Limits

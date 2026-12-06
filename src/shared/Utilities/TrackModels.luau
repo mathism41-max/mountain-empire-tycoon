@@ -1,22 +1,40 @@
 --!strict
--- TrackModels : modèles greybox de la piste (ruban de Parts posé sur la neige + fanions) et du téléski (gares, pylônes, câbles, perches fixes), générés en code. Propriétaire : lead-luau-developer.
+-- TrackModels : modèles de la piste (ruban damé qui épouse le terrain, bourrelets, jalons, portiques de départ et d'arrivée, panneau) et du téléski (gares, pylônes, câbles, perches fixes), générés en code. Propriétaire : lead-luau-developer.
 -- Partagé : le serveur crée les vrais modèles (SlopeService, LiftService) ; le client lit DifficultyColors pour
--- l'aperçu et le HUD. Aucun mesh, aucune texture, aucun son (provisoire, remplacé par l'Art, D7).
--- Ruban (TechnicalArchitecture §10) : des Parts fines posées sur le terrain, jamais de peinture du terrain (rien à
--- restaurer au départ du joueur). Ruban non collidable (on skie sur la neige du terrain), interrogeable par rayon
--- (visée de la démolition côté client). Toutes les Parts sont ancrées.
+-- l'aperçu et le HUD. Ruban (TechnicalArchitecture §10) : des Parts posées sur le terrain, jamais de peinture du
+-- terrain (rien à restaurer au départ du joueur). Ruban non collidable (on skie sur la neige du terrain),
+-- interrogeable par rayon (visée de la démolition côté client). Toutes les Parts sont ancrées, sans contact.
 -- Entrées en coordonnées LOCALES (plan de la vallée) + hauteurs MONDE (rayon vertical du serveur).
+--
+-- Phase 3 (Art Bible §28, docs/TechnicalArchitecture.md §8 nonies) :
+-- - Ruban : Snow #FAFCFF, 0,1 stud au-dessus du terrain, largeur max(largeur sauvegardée, World.SlopeMinWidth),
+--   élargi à 1,25 fois sur les 24 premiers studs (aire de départ) et à 1,5 fois sur les 40 derniers (arrivée).
+--   Avec `heightAt` (serveur), le tracé est rééchantillonné tous les RIBBON_STEP studs et chaque bande est
+--   inclinée en travers selon le terrain ; des échantillons consécutifs sont fusionnés en une seule bande tant que
+--   le terrain reste à moins de RIBBON_TOLERANCE sous elle (RibbonSegments, pur et testé) : jamais sous la neige,
+--   jamais plus de RIBBON_TOLERANCE + RIBBON_LIFT au-dessus.
+-- - Bourrelets (bords damés) : cylindres couchés de 2 studs, #D6E0EE, 0,6 stud au-dessus du ruban.
+-- - Jalons : à 1 stud à l'extérieur du bourrelet, en quinconce, tous les 24 studs de chaque côté (16 dans les
+--   virages) ; couleur de la piste sur les pièces « Accent » (MarkerPlacements, pur et testé).
+-- - Départ : portique (face avant vers l'amont) + panneau à droite dans le sens de la descente (couleur +
+--   symbole : cercle, carré, triangle, losange). Arrivée : portique à damier 12 studs avant la fin + barrières en
+--   entonnoir (bâche en couleur de piste).
+-- - Modèles de l'Art (importés par le propriétaire, D7) lus à ReplicatedStorage.MET_Assets.<Dossier>.<Nom>
+--   (assets/models/IMPORT_PHASE3.md) ; repli greybox (Parts simples) quand un modèle est absent.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BuildGeometry = require(script.Parent.BuildGeometry)
+local World = require(script.Parent.Parent.Config.World)
 
 local TrackModels = {}
 
--- Couleurs des pistes (convention des stations : verte, bleue, rouge, noire), lisibles sur la neige.
+-- Couleurs des pistes (palette de l'Art Bible §20 : PisteGreen, PisteBlue, PisteRed, PisteBlack).
 TrackModels.DifficultyColors = table.freeze({
-	Green = Color3.fromRGB(46, 160, 67),
-	Blue = Color3.fromRGB(36, 110, 220),
-	Red = Color3.fromRGB(210, 45, 45),
-	Black = Color3.fromRGB(30, 30, 34),
+	Green = Color3.fromHex("2FA84F"),
+	Blue = Color3.fromHex("2F6FD6"),
+	Red = Color3.fromHex("D63A3A"),
+	Black = Color3.fromHex("1A1A1A"),
 })
 
 local COLORS = table.freeze({
@@ -26,17 +44,105 @@ local COLORS = table.freeze({
 	Metal = Color3.fromHex("5A5F66"),
 	Cable = Color3.fromHex("1E1E1E"),
 	Bar = Color3.fromHex("FFB65C"),
+	Groomed = Color3.fromHex("FAFCFF"),
+	Berm = Color3.fromHex("D6E0EE"),
+	White = Color3.fromHex("F2F2EE"),
+	Iron = Color3.fromHex("2A2D33"),
+	Wood = Color3.fromHex("6B4528"),
 })
 
-local RIBBON_LIFT = 0.25 -- le ruban flotte de 0,25 stud au-dessus de la neige
-local RIBBON_THICKNESS = 0.3
-local FLAG_HEIGHT = 6
+-- ===== Modèles de l'Art (D7 : importés par le propriétaire) =====
+
+TrackModels.AssetsFolderName = "MET_Assets"
+TrackModels.AssetNames = table.freeze({
+	Marker = "MET_Sign_Marker_A",
+	StartGate = "MET_Sign_StartGate_A",
+	FinishArch = "MET_Sign_FinishArch_A",
+	FinishFence = "MET_Sign_FinishFence_A",
+	PisteSignPrefix = "MET_Sign_Piste_", -- + Green / Blue / Red / Black
+})
+local SIGNAGE_FOLDER = "Signage"
+local ACCENT_SUFFIX = "_Accent"
+
+-- Modèle de l'Art à ReplicatedStorage.MET_Assets.<folder>.<name> (Model ou BasePart), nil s'il n'est pas importé.
+function TrackModels.FindAsset(folder: string, name: string): Instance?
+	local root = ReplicatedStorage:FindFirstChild(TrackModels.AssetsFolderName)
+	local family = if root then root:FindFirstChild(folder) else nil
+	local asset = if family then family:FindFirstChild(name) else nil
+	if asset and (asset:IsA("Model") or asset:IsA("BasePart")) then
+		return asset
+	end
+	return nil
+end
+
+-- Copie d'un modèle de l'Art posée au pivot `cframe` (pivot = au sol, au centre de l'emprise, Art Bible §21) :
+-- ancrée, sans collision ni contact ni rayon, ombre gardée ; pièces « _Accent » à la couleur donnée.
+local function placeAsset(asset: Instance, cframe: CFrame, accent: Color3?, parent: Instance): Instance
+	local copy = asset:Clone()
+	local parts: { BasePart } = {}
+	if copy:IsA("BasePart") then
+		table.insert(parts, copy)
+	end
+	for _, descendant in copy:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			table.insert(parts, descendant)
+		end
+	end
+	for _, part in parts do
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+		if accent and part.Name:sub(-#ACCENT_SUFFIX) == ACCENT_SUFFIX then
+			part.Color = accent
+		end
+	end
+	if copy:IsA("Model") then
+		copy:PivotTo(cframe)
+	elseif copy:IsA("BasePart") then
+		copy.CFrame = cframe
+	end
+	copy.Parent = parent
+	return copy
+end
+
+local RIBBON_LIFT = 0.1 -- le ruban est posé 0,1 stud au-dessus de la neige (Art Bible §28.1)
+local RIBBON_THICKNESS = 0.6
+local RIBBON_STEP = 6 -- studs : rééchantillonnage du tracé quand le terrain est connu (heightAt)
+local RIBBON_TOLERANCE = 0.15 -- studs : écart maximal toléré entre une bande et le terrain sous elle
+local RIBBON_PLAN_TOLERANCE = 0.75 -- studs : écart maximal en plan entre une bande et le tracé échantillonné
+local RIBBON_MAX_LENGTH = 96 -- studs : longueur maximale d'une bande (inclinaison en travers mesurée par bande)
+local RIBBON_OVERLAP = 0.3 -- studs : recouvrement entre deux bandes (pas de jour aux coudes)
+local RIBBON_MAX_ROLL = math.rad(20)
+local RIBBON_MAX_RAISE = 3 -- studs : relevage maximal d'une bande dont un bord passerait sous la neige
+local BERM_DIAMETER = 2
+local BERM_RISE = 0.6 -- haut du bourrelet au-dessus du ruban
+local START_APRON, START_WIDEN = 24, 1.25
+local FINISH_APRON, FINISH_WIDEN = 40, 1.5
+local MARKER_SPACING, MARKER_TURN_SPACING = 24, 16 -- par côté ; quinconce : un jalon tous les 12 (8) studs
+local MARKER_TURN_ANGLE = math.rad(20) -- virage : changement de direction sur ±MARKER_SPACING studs
+local MARKER_OUTSIDE = BERM_DIAMETER / 2 + 1 -- 1 stud à l'extérieur du bourrelet
+local MARKER_END_CLEAR = 6
+local GATE_OFFSET = 6 -- studs après le départ
+local FINISH_ARCH_BEFORE = 12 -- studs avant la fin
 local CABLE_OFFSET = 2.5 -- demi-écart entre câble montant et descendant
 local CABLE_HEIGHT = 12 -- hauteur du câble au-dessus du sol aux pylônes
 local STATION_CABLE_HEIGHT = 8
 local HANGER_SPACING = 24 -- une perche fixe tous les N studs sur le câble montant
 
-local function addPart(model: Model, name: string, size: Vector3, cframe: CFrame, color: Color3, collide: boolean): Part
+TrackModels.RibbonTolerance = RIBBON_TOLERANCE
+TrackModels.RibbonLift = RIBBON_LIFT
+TrackModels.MarkerSpacing = MARKER_SPACING
+TrackModels.MarkerTurnSpacing = MARKER_TURN_SPACING
+
+local function addPart(
+	model: Instance,
+	name: string,
+	size: Vector3,
+	cframe: CFrame,
+	color: Color3,
+	collide: boolean
+): Part
 	local part = Instance.new("Part")
 	part.Name = name
 	part.Anchored = true
@@ -50,6 +156,14 @@ local function addPart(model: Model, name: string, size: Vector3, cframe: CFrame
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Parent = model
+	return part
+end
+
+-- Pièce décorative de la piste : ni collision ni rayon (la visée de démolition passe par le ruban).
+local function addDecor(model: Instance, name: string, size: Vector3, cframe: CFrame, color: Color3): Part
+	local part = addPart(model, name, size, cframe, color, false)
+	part.CanQuery = false
+	part.CastShadow = true
 	return part
 end
 
@@ -85,6 +199,138 @@ local function lateral(along: Vector2): Vector2
 	return Vector2.new(-unit.Y, unit.X)
 end
 
+-- ===== Géométrie pure du ruban et des jalons (tests/unit/Track.spec) =====
+
+export type RibbonSegment = {
+	first: number, -- indice du premier échantillon de la bande
+	last: number, -- indice du dernier
+	raise: number, -- relevage (studs) : la bande passe par first et last relevés de `raise`, jamais sous le terrain
+}
+
+-- Découpe un tracé échantillonné (points du plan, hauteurs) en bandes droites : on prolonge une bande tant que
+-- chaque échantillon intermédiaire reste à moins de planTolerance du segment en plan, que l'écart de hauteur
+-- (terrain - segment) varie de moins de `tolerance`, et que la bande ne dépasse pas maxLength à plat. Une bande
+-- ne franchit jamais un indice de `breaks` (début ou fin d'une aire élargie). Couvre 1..#points sans trou.
+function TrackModels.RibbonSegments(
+	points: { Vector2 },
+	heights: { number },
+	tolerance: number,
+	maxLength: number,
+	breaks: { [number]: boolean }?,
+	planTolerance: number?
+): { RibbonSegment }
+	local segments: { RibbonSegment } = {}
+	local count = #points
+	local planTol = planTolerance or RIBBON_PLAN_TOLERANCE
+	local first = 1
+	while first < count do
+		local best = first + 1
+		local bestRaise = 0
+		local last = first + 1
+		while last <= count do
+			local a, b = points[first], points[last]
+			local axis = b - a
+			local length = axis.Magnitude
+			if length > maxLength and last > first + 1 then
+				break
+			end
+			local ok = true
+			local high, low = 0, 0
+			for k = first + 1, last - 1 do
+				local t = if length > 1e-9 then math.clamp((points[k] - a):Dot(axis) / (length * length), 0, 1) else 0
+				local onLine = a + axis * t
+				if (points[k] - onLine).Magnitude > planTol then
+					ok = false
+					break
+				end
+				local deviation = heights[k] - (heights[first] + (heights[last] - heights[first]) * t)
+				high, low = math.max(high, deviation), math.min(low, deviation)
+				if high - low > tolerance then
+					ok = false
+					break
+				end
+			end
+			if not ok then
+				break
+			end
+			best, bestRaise = last, high
+			if breaks and breaks[last] then
+				break
+			end
+			last += 1
+		end
+		table.insert(segments, { first = first, last = best, raise = bestRaise })
+		first = best
+	end
+	return segments
+end
+
+-- Abscisses curvilignes (studs, à plat) des points d'une ligne brisée.
+local function arcLengths(points: { Vector2 }): { number }
+	local lengths = { 0 }
+	for index = 2, #points do
+		lengths[index] = lengths[index - 1] + (points[index] - points[index - 1]).Magnitude
+	end
+	return lengths
+end
+
+-- Point et direction (unitaire) de la ligne brisée à l'abscisse s.
+local function pointAt(points: { Vector2 }, lengths: { number }, s: number): (Vector2, Vector2)
+	local count = #points
+	for index = 2, count do
+		if s <= lengths[index] or index == count then
+			local a, b = points[index - 1], points[index]
+			local span = lengths[index] - lengths[index - 1]
+			local t = if span > 1e-9 then math.clamp((s - lengths[index - 1]) / span, 0, 1) else 0
+			local direction = if (b - a).Magnitude > 1e-9 then (b - a).Unit else Vector2.new(0, -1)
+			return a + (b - a) * t, direction
+		end
+	end
+	return points[1], Vector2.new(0, -1)
+end
+
+export type MarkerPlacement = {
+	position: Vector2, -- pied du jalon (plan local)
+	side: number, -- -1 = gauche, 1 = droite (dans le sens de la descente)
+	distance: number, -- abscisse le long du tracé (studs)
+}
+
+-- Jalons en quinconce le long des deux bords : un jalon tous les MARKER_SPACING / 2 studs (MARKER_TURN_SPACING / 2
+-- dans les virages), côtés alternés, à `offset(s)` studs de l'axe ; aucun dans les MARKER_END_CLEAR premiers et
+-- derniers studs. `offset` reçoit l'abscisse (largeur variable des aires de départ et d'arrivée).
+function TrackModels.MarkerPlacements(points: { Vector2 }, offset: (number) -> number): { MarkerPlacement }
+	local list: { MarkerPlacement } = {}
+	if #points < 2 then
+		return list
+	end
+	local lengths = arcLengths(points)
+	local total = lengths[#lengths]
+	local s = MARKER_END_CLEAR
+	local side = -1
+	while s <= total - MARKER_END_CLEAR do
+		local p, direction = pointAt(points, lengths, s)
+		local _, before = pointAt(points, lengths, math.max(0, s - MARKER_SPACING))
+		local _, after = pointAt(points, lengths, math.min(total, s + MARKER_SPACING))
+		local turning = math.acos(math.clamp(before:Dot(after), -1, 1)) > MARKER_TURN_ANGLE
+		-- Droite dans le sens de la descente : (-dz, dx) (même convention que CFrame.RightVector).
+		local right = Vector2.new(-direction.Y, direction.X)
+		table.insert(list, { position = p + right * (offset(s) * side), side = side, distance = s })
+		side = -side
+		s += (if turning then MARKER_TURN_SPACING else MARKER_SPACING) / 2
+	end
+	return list
+end
+
+-- Largeur du ruban à l'abscisse s (aires de départ et d'arrivée élargies).
+function TrackModels.RibbonWidth(baseWidth: number, s: number, total: number): number
+	if s >= total - FINISH_APRON then
+		return baseWidth * FINISH_WIDEN
+	elseif s <= START_APRON then
+		return baseWidth * START_WIDEN
+	end
+	return baseWidth
+end
+
 export type SlopeShape = {
 	samples: { Vector2 },
 	heights: { number },
@@ -92,54 +338,335 @@ export type SlopeShape = {
 	pointHeights: { number },
 	difficulty: string,
 	width: number,
+	-- Facultatif (serveur) : hauteur MONDE du terrain sous un point local (rayon vertical). Sans elle, le ruban suit
+	-- les échantillons de la mesure (hauteurs du centre seulement) et les jalons prennent la hauteur du centre.
+	heightAt: ((Vector2) -> number?)?,
 }
 
--- Ruban + fanions de part et d'autre de chaque point de contrôle. Pivot du Model : premier point (départ).
+local SYMBOLS: { [string]: string } = { Green = "Circle", Blue = "Square", Red = "Triangle", Black = "Diamond" }
+
+-- Panneau de piste de repli : poteau, panneau en couleur de piste, symbole blanc (Art Bible §24 : daltonisme).
+local function addFallbackSign(parent: Instance, base: CFrame, difficulty: string, color: Color3)
+	addDecor(parent, "SignPost", Vector3.new(0.4, 5, 0.4), base * CFrame.new(0, 2.5, 0), COLORS.Iron)
+	addDecor(parent, "SignBoard", Vector3.new(2.4, 2.4, 0.3), base * CFrame.new(0, 5.6, 0), color)
+	local face = base * CFrame.new(0, 5.6, -0.2)
+	local symbol = SYMBOLS[difficulty] or "Square"
+	if symbol == "Circle" then
+		local disc = addDecor(
+			parent,
+			"Symbol",
+			Vector3.new(0.1, 1.4, 1.4),
+			face * CFrame.Angles(0, math.pi / 2, 0),
+			COLORS.White
+		)
+		disc.Shape = Enum.PartType.Cylinder
+	elseif symbol == "Triangle" then
+		local wedge = Instance.new("WedgePart")
+		wedge.Name = "Symbol"
+		wedge.Anchored = true
+		wedge.CanCollide = false
+		wedge.CanTouch = false
+		wedge.CanQuery = false
+		wedge.Material = Enum.Material.SmoothPlastic
+		wedge.Color = COLORS.White
+		wedge.Size = Vector3.new(0.1, 1.3, 1.4)
+		wedge.CFrame = face * CFrame.Angles(0, math.pi / 2, 0)
+		wedge.Parent = parent
+	elseif symbol == "Diamond" then
+		addDecor(parent, "Symbol", Vector3.new(1, 1, 0.1), face * CFrame.Angles(0, 0, math.rad(45)), COLORS.White)
+	else
+		addDecor(parent, "Symbol", Vector3.new(1.2, 1.2, 0.1), face, COLORS.White)
+	end
+end
+
+-- Piste : ruban, bourrelets, jalons, départ, arrivée. Pivot du Model : premier point (départ).
 function TrackModels.CreateSlope(originCFrame: CFrame, shape: SlopeShape): Model
 	local model = Instance.new("Model")
 	model.Name = "Slope"
 	local color = (TrackModels.DifficultyColors :: any)[shape.difficulty] or TrackModels.DifficultyColors.Green
+	local baseWidth = math.max(shape.width, World.SlopeMinWidth)
+	local heightAt = shape.heightAt
+
+	-- Axe du ruban : échantillons de la mesure, ou rééchantillonnage fin sur le vrai terrain (serveur).
+	local axis: { Vector2 } = shape.samples
+	local axisHeights: { number } = shape.heights
+	local fineGround = heightAt
+	if fineGround then
+		local fine = BuildGeometry.SamplePath(shape.points, RIBBON_STEP)
+		local fineHeights: { number } = {}
+		local coarseLengths = arcLengths(shape.samples)
+		local fineLengths = arcLengths(fine)
+		local cursor = 2
+		for index, p in fine do
+			local measured = fineGround(p)
+			if measured == nil then
+				-- Trou de terrain : hauteur interpolée sur la mesure du serveur.
+				local s = fineLengths[index]
+				while cursor < #coarseLengths and coarseLengths[cursor] < s do
+					cursor += 1
+				end
+				local s0, s1 = coarseLengths[cursor - 1] or 0, coarseLengths[cursor] or 0
+				local h0, h1 = shape.heights[cursor - 1] or shape.heights[1], shape.heights[cursor] or shape.heights[1]
+				local t = if s1 - s0 > 1e-9 then math.clamp((s - s0) / (s1 - s0), 0, 1) else 0
+				measured = h0 + (h1 - h0) * t
+			end
+			fineHeights[index] = measured :: number
+		end
+		axis, axisHeights = fine, fineHeights
+	end
+	local lengths = arcLengths(axis)
+	local total = lengths[#lengths] or 0
+
+	-- Coupures aux limites des aires élargies (départ, arrivée).
+	local breaks: { [number]: boolean } = {}
+	local function breakNear(s: number)
+		local bestIndex, bestGap = 0, math.huge
+		for index, value in lengths do
+			if math.abs(value - s) < bestGap then
+				bestIndex, bestGap = index, math.abs(value - s)
+			end
+		end
+		if bestIndex > 1 and bestIndex < #axis then
+			breaks[bestIndex] = true
+		end
+	end
+	breakNear(START_APRON)
+	breakNear(total - FINISH_APRON)
+
 	local ribbon = Instance.new("Model")
 	ribbon.Name = "Ribbon"
 	ribbon.Parent = model
-	for index = 2, #shape.samples do
-		local a = worldAt(originCFrame, shape.samples[index - 1], shape.heights[index - 1] + RIBBON_LIFT)
-		local b = worldAt(originCFrame, shape.samples[index], shape.heights[index] + RIBBON_LIFT)
-		addBeam(ribbon, `Strip_{index - 1}`, a, b, shape.width, RIBBON_THICKNESS, color)
-	end
-	local flags = Instance.new("Model")
-	flags.Name = "Flags"
-	flags.Parent = model
-	local count = #shape.points
-	for index, point in shape.points do
-		local before = shape.points[math.max(1, index - 1)]
-		local after = shape.points[math.min(count, index + 1)]
-		local side = lateral(after - before) * (shape.width / 2 + 1.5)
-		for sign = -1, 1, 2 do
-			local base = point + side * sign
-			local foot = worldAt(originCFrame, base, shape.pointHeights[index])
-			addPart(
-				flags,
-				`Pole_{index}`,
-				Vector3.new(0.4, FLAG_HEIGHT, 0.4),
-				CFrame.new(foot + Vector3.new(0, FLAG_HEIGHT / 2, 0)),
-				COLORS.Pole,
-				false
+	local tolerance = if heightAt then RIBBON_TOLERANCE else 0.5
+	for index, segment in TrackModels.RibbonSegments(axis, axisHeights, tolerance, RIBBON_MAX_LENGTH, breaks) do
+		local pa, pb = axis[segment.first], axis[segment.last]
+		local width = TrackModels.RibbonWidth(baseWidth, (lengths[segment.first] + lengths[segment.last]) / 2, total)
+		local raise = segment.raise + RIBBON_LIFT
+		local a = worldAt(originCFrame, pa, axisHeights[segment.first] + raise)
+		local b = worldAt(originCFrame, pb, axisHeights[segment.last] + raise)
+		if (b - a).Magnitude < 1e-3 then
+			continue
+		end
+		local frame = CFrame.lookAt((a + b) / 2, b)
+		local roll = 0
+		local ground = heightAt
+		if ground then
+			-- Inclinaison en travers : pente moyenne entre les bords, aux deux bouts et au milieu de la bande.
+			local right = Vector3.new(frame.RightVector.X, 0, frame.RightVector.Z)
+			right = if right.Magnitude > 1e-6 then right.Unit else Vector3.xAxis
+			local slopeSum, slopeCount = 0, 0
+			local edgeSamples: { { center: Vector3, left: number?, right: number? } } = {}
+			local function groundAt(world: Vector3): number?
+				local relative = originCFrame:PointToObjectSpace(world)
+				return ground(Vector2.new(relative.X, relative.Z))
+			end
+			for _, t in { 0, 0.5, 1 } do
+				local center = a:Lerp(b, t)
+				local hl = groundAt(center - right * (width / 2))
+				local hr = groundAt(center + right * (width / 2))
+				table.insert(edgeSamples, { center = center, left = hl, right = hr })
+				if hl and hr then
+					slopeSum += (hr - hl) / width
+					slopeCount += 1
+				end
+			end
+			if slopeCount > 0 then
+				roll = math.clamp(math.atan(slopeSum / slopeCount), -RIBBON_MAX_ROLL, RIBBON_MAX_ROLL)
+			end
+			-- Un bord qui passerait sous la neige relève toute la bande (borné).
+			local excess = 0
+			local edgeRise = math.tan(roll) * width / 2
+			for _, sample in edgeSamples do
+				local top = sample.center.Y - RIBBON_LIFT
+				if sample.left then
+					excess = math.max(excess, sample.left - (top - edgeRise))
+				end
+				if sample.right then
+					excess = math.max(excess, sample.right - (top + edgeRise))
+				end
+			end
+			if excess > 0 then
+				local lift = Vector3.new(0, math.min(excess, RIBBON_MAX_RAISE), 0)
+				a += lift
+				b += lift
+				frame = CFrame.lookAt((a + b) / 2, b)
+			end
+		end
+		local top = frame * CFrame.Angles(0, 0, roll)
+		local length = (b - a).Magnitude + RIBBON_OVERLAP
+		local strip = addPart(
+			ribbon,
+			`Strip_{index}`,
+			Vector3.new(width, RIBBON_THICKNESS, length),
+			top * CFrame.new(0, -RIBBON_THICKNESS / 2, 0),
+			COLORS.Groomed,
+			false
+		)
+		strip.Material = Enum.Material.Snow
+		strip.CastShadow = false
+		for _, side in { -1, 1 } do
+			local berm = addDecor(
+				ribbon,
+				"Berm",
+				Vector3.new(length, BERM_DIAMETER, BERM_DIAMETER),
+				top * CFrame.new(side * width / 2, BERM_RISE - BERM_DIAMETER / 2, 0) * CFrame.Angles(0, math.pi / 2, 0),
+				COLORS.Berm
 			)
-			addPart(
-				flags,
-				`Flag_{index}`,
-				Vector3.new(0.15, 1.4, 2.2),
-				CFrame.new(foot + Vector3.new(0, FLAG_HEIGHT - 0.8, 0))
-					* CFrame.Angles(0, BuildGeometry.YawOfCFrame(originCFrame), 0)
-					* CFrame.new(0, 0, 1.1),
-				color,
-				false
-			)
+			berm.Shape = Enum.PartType.Cylinder
+			berm.Material = Enum.Material.Snow
+			berm.CastShadow = false
 		end
 	end
+
+	local function axisHeightAt(s: number): number
+		for index = 2, #lengths do
+			if s <= lengths[index] or index == #lengths then
+				local span = lengths[index] - lengths[index - 1]
+				local t = if span > 1e-9 then math.clamp((s - lengths[index - 1]) / span, 0, 1) else 0
+				return axisHeights[index - 1] + (axisHeights[index] - axisHeights[index - 1]) * t
+			end
+		end
+		return axisHeights[1]
+	end
+	local function groundOf(p: Vector2, s: number): number
+		local measured: number? = nil
+		if heightAt ~= nil then
+			measured = (heightAt :: (Vector2) -> number?)(p)
+		end
+		return measured or axisHeightAt(s)
+	end
+
+	-- Jalons en quinconce.
+	local markers = Instance.new("Model")
+	markers.Name = "Markers"
+	markers.Parent = model
+	local yaw = BuildGeometry.YawOfCFrame(originCFrame)
+	local markerAsset = TrackModels.FindAsset(SIGNAGE_FOLDER, TrackModels.AssetNames.Marker)
+	local placements = TrackModels.MarkerPlacements(axis, function(s: number): number
+		return TrackModels.RibbonWidth(baseWidth, s, total) / 2 + MARKER_OUTSIDE
+	end)
+	for index, placement in placements do
+		local foot = worldAt(originCFrame, placement.position, groundOf(placement.position, placement.distance))
+		local base = CFrame.new(foot) * CFrame.Angles(0, yaw, 0)
+		if markerAsset then
+			local copy = placeAsset(markerAsset, base, color, markers)
+			copy.Name = `Marker_{index}`
+		else
+			addDecor(markers, `Marker_{index}`, Vector3.new(0.4, 5.6, 0.4), base * CFrame.new(0, 2.6, 0), color)
+		end
+	end
+
+	-- Départ : portique en travers (face avant vers l'amont) et panneau à droite dans le sens de la descente.
+	local ends = Instance.new("Model")
+	ends.Name = "Ends"
+	ends.Parent = model
+	local function frameAt(s: number, lateralOffset: number): (CFrame, Vector2)
+		local p, direction = pointAt(axis, lengths, s)
+		local right = Vector2.new(-direction.Y, direction.X)
+		local at = p + right * lateralOffset
+		local foot = worldAt(originCFrame, at, groundOf(at, s))
+		local downhill = originCFrame:VectorToWorldSpace(Vector3.new(direction.X, 0, direction.Y))
+		return CFrame.lookAt(foot, foot - downhill), direction -- LookVector vers l'amont
+	end
+	if total > GATE_OFFSET * 2 then
+		local gateFrame = frameAt(GATE_OFFSET, 0)
+		local gate = TrackModels.FindAsset(SIGNAGE_FOLDER, TrackModels.AssetNames.StartGate)
+		if gate then
+			placeAsset(gate, gateFrame, color, ends).Name = "StartGate"
+		else
+			for _, side in { -1, 1 } do
+				addDecor(
+					ends,
+					"StartPost",
+					Vector3.new(0.8, 12, 0.8),
+					gateFrame * CFrame.new(side * 9, 6, 0),
+					COLORS.Iron
+				)
+			end
+			addDecor(ends, "StartBanner", Vector3.new(18.8, 2, 0.4), gateFrame * CFrame.new(0, 11, 0), color)
+		end
+		local startWidth = TrackModels.RibbonWidth(baseWidth, GATE_OFFSET, total)
+		-- Panneau à droite dans le sens de la descente = côté -X du portique (dont le LookVector regarde l'amont).
+		local signFrame = frameAt(GATE_OFFSET, startWidth / 2 + MARKER_OUTSIDE + 2)
+		local signName = TrackModels.AssetNames.PisteSignPrefix .. shape.difficulty
+		local sign = TrackModels.FindAsset(SIGNAGE_FOLDER, signName)
+		if sign then
+			placeAsset(sign, signFrame, nil, ends).Name = "PisteSign"
+		else
+			local signModel = Instance.new("Model")
+			signModel.Name = "PisteSign"
+			signModel.Parent = ends
+			addFallbackSign(signModel, signFrame, shape.difficulty, color)
+		end
+	end
+
+	-- Arrivée : portique à damier et barrières en entonnoir (bâche en couleur de piste), ouvertes à 30°.
+	if total > FINISH_ARCH_BEFORE * 2 then
+		local archS = total - FINISH_ARCH_BEFORE
+		local archFrame = frameAt(archS, 0)
+		local arch = TrackModels.FindAsset(SIGNAGE_FOLDER, TrackModels.AssetNames.FinishArch)
+		if arch then
+			placeAsset(arch, archFrame, nil, ends).Name = "FinishArch"
+		else
+			for _, side in { -1, 1 } do
+				addDecor(
+					ends,
+					"FinishPost",
+					Vector3.new(1, 14, 1),
+					archFrame * CFrame.new(side * 10.5, 7, 0),
+					COLORS.Iron
+				)
+			end
+			addDecor(ends, "FinishBanner", Vector3.new(20, 2.4, 0.4), archFrame * CFrame.new(0, 13, 0), COLORS.White)
+			for _, offset in { -6, 0, 6 } do
+				addDecor(
+					ends,
+					"FinishChecker",
+					Vector3.new(2.4, 2.4, 0.5),
+					archFrame * CFrame.new(offset, 13, 0),
+					COLORS.Iron
+				)
+			end
+		end
+		local fence = TrackModels.FindAsset(SIGNAGE_FOLDER, TrackModels.AssetNames.FinishFence)
+		local fenceLength = 14.3
+		for _, side in { -1, 1 } do
+			for module = 0, 1 do
+				-- Depuis le pied du portique, vers l'aval (-LookVector), en s'écartant de 30° de l'axe.
+				local outward = math.rad(30) * side
+				local start = archFrame * CFrame.new(side * 11, 0, 0)
+				local along = start * CFrame.Angles(0, outward, 0)
+				local center = along * CFrame.new(0, 0, (module + 0.5) * fenceLength)
+				local fenceFrame = center * CFrame.Angles(0, math.pi / 2, 0)
+				local footY = groundOf(BuildGeometry.ToLocal(originCFrame, center.Position), archS)
+				fenceFrame = fenceFrame + Vector3.new(0, footY - fenceFrame.Y, 0)
+				if fence then
+					placeAsset(fence, fenceFrame, color, ends).Name = "FinishFence"
+				else
+					addDecor(
+						ends,
+						"FinishFence",
+						Vector3.new(fenceLength, 3.6, 0.3),
+						fenceFrame * CFrame.new(0, 2, 0),
+						color
+					)
+				end
+			end
+		end
+	end
+
 	model.WorldPivot = CFrame.new(worldAt(originCFrame, shape.points[1], shape.pointHeights[1]))
 	return model
+end
+
+-- Nombre de BasePart d'un modèle (budget : tests et MET_Debug).
+function TrackModels.CountParts(model: Instance): number
+	local count = 0
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			count += 1
+		end
+	end
+	return count
 end
 
 -- Côté des socles carrés des gares (studs) : gare aval 12, gare amont 9. Lu par LiftService pour mesurer le sol
