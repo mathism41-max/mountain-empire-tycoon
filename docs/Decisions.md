@@ -197,10 +197,11 @@ Réponse du propriétaire : « Pour les vestiges d'Emily, je suis d'accord avec 
 Le Lead code l'intégration (schéma v7) après la tranche B de la phase 3.
 
 ## DEC-031 — Questions du chapitre 1 tranchées (2026-12-06)
-Réponse du propriétaire aux questions de l'histoire (« toutes tes recommandations me conviennent… celles que tu as mises entre parenthèses ») : recommandations retenues.
-1. Au chapitre 1, le joueur pose son propre téléski ; le téléski d'Émile reste en ruine jusqu'au chapitre 3.
-2. Les étapes purement narratives donnent des pages, un morceau de carte et des pièces du musée, pas d'argent (aucune prime nouvelle avant 25 min).
-3. Le chapitre 1 (tutoriel) dure 13 à 15 min.
-4. Le vieux refuge d'Émile peut être réparé en café, au choix du joueur ; c'est le même lieu que le chalet « refuge » de D9 (chapitre 8).
+Réponses du propriétaire (« 1. Oui. Et c'est un télésiège. 2. Il donne aussi de l'argent. Selon une probabilité que tu vas créer. 3 Oui… 4. Je ne sais pas. Peux-tu faire en sorte qu'il y ait une cohérence et faire un choix? 5. La lueur est pour guider l'héritier. 6. Oui, au chapitre 6. ») :
+1. Au chapitre 1, le joueur pose son propre téléski ; le téléski d'Émile reste en ruine jusqu'au chapitre 3. Le « premier siège qui repart » du chapitre 3 est un **télésiège** : la vieille remontée d'Émile est un télésiège.
+2. Les missions de l'histoire **donnent aussi de l'argent, selon une probabilité** (pages, morceau de carte et pièces du musée en plus). Le game-economy-designer crée la règle (chance, montant proportionné au niveau du joueur, plafond) dans le respect de D11 et de la marge des primes du début (GDD §10.7).
+3. Le chapitre 1 dure 13 à 15 min et sert de tutoriel.
+4. Choix du Studio Director, à la demande du propriétaire, pour la cohérence : ce sont **deux lieux distincts**. Le vestige de la vallée devient **« la vieille buvette d'Émile »**, réparable en café au choix du joueur (chapitre 1). Le **refuge** de D9 est un autre bâtiment d'Émile, plus haut sur la montagne, en ruine, que le joueur rebâtit comme chalet d'altitude (chapitre 8). Ainsi le café ne se confond pas avec un chalet personnel, et le refuge garde son rôle dans l'histoire.
+5. **Marcel allume la Lueur pour guider l'héritier** : il l'a promis à Émile (faux suspect bienveillant ; révélé au chapitre 8).
 6. Darmont Resorts n'apparaît qu'au chapitre 6.
-Restent ouvertes : Q5 (but de la promesse de Marcel, nécessaire avant le chapitre 2), le « premier siège » du chapitre 3 (téléski ou télésiège), et les questions mineures Q7 à Q10.
+Restent ouvertes : les questions mineures Q7 à Q10 (`docs/narrative/CHAPITRE_01_HERITAGE.md` §10).
