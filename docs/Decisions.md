@@ -123,7 +123,7 @@ Le propriétaire demande de « lancer la phase 2 avec l'agent qui correspond » 
 ## DEC-020 — Critère de qualité : la satisfaction en jouant (2026-12-06)
 Exigence du propriétaire, sans changer l'ordre du plan : le jeu doit être **satisfaisant à chaque action**.
 - Chaque pose, achat, amélioration, prime et palier donne un retour **visuel + sonore + vibration manette** (HapticService ; réglable et désactivable dans les Paramètres, D10).
-- Toujours une prochaine chose à faire, visible à l'écran (objectif suivant, problème lisible, prix et temps estimé : GDD §2).
+- Toujours une prochaine chose à faire, visible à l'écran (objectif suivant, problème lisible, prix et temps estimé : GDD §4).
 - Petits sons courts et agréables, originaux ou de la bibliothèque gratuite de Roblox (aucun fournisseur payant, import par le propriétaire).
 - Le moins possible de bugs de collision et de gravité : visiteurs sans physique (déjà le cas), objets ancrés, tests de collision de l'avatar à chaque porte par le QA.
 - Pris en charge par l'UI/UX dès la phase 2 ; ajouté au GDD comme critère d'acceptation.

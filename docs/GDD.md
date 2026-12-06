@@ -22,6 +22,8 @@ Il trace, construit, regarde ses skieurs vivre, corrige ce qui coince et voit sa
 ## 4. Boucles
 **Boucle courte (1 à 3 min)** : un problème se voit dans la vallée (visiteurs qui repartent, file au téléski, bulle « j'ai froid ») → le joueur agit (construit, améliore, décore, retrace) → l'effet est immédiat (pièces, sourires, file qui fond, €/min qui monte) → l'objectif suivant s'affiche avec son prix et le temps estimé.
 
+**Sensation de jeu (DEC-020)** : chaque action doit faire plaisir. Chaque pose, achat, amélioration, prime et palier donne un retour **visuel + sonore + vibration manette** (HapticService, réglable et désactivable dans les Paramètres). Il y a **toujours une prochaine chose à faire**, visible à l'écran : objectif suivant, problème lisible dans la vallée, prix et temps estimé. Les sons sont courts et agréables, originaux ou tirés de la bibliothèque gratuite de Roblox (aucun fournisseur payant, import par le propriétaire). Collisions et gravité ne doivent jamais gêner : visiteurs sans physique, objets ancrés, collision de l'avatar testée à chaque porte.
+
 **Session type des 10 premières minutes** (temps issus de la simulation, parcours conseillé, **greybox de référence vérifiée en jeu** : piste ≈ 315,8 m bleue = 71,60 €, téléski ≈ 290 m ; montée 73 s, descente 40 s, bonus de piste +7) :
 
 | Temps | Ce qui se passe | Action du joueur | Satisfaction |
@@ -203,6 +205,7 @@ Toutes les actions passent par l'Input Action System, avec un équivalent manett
 16. Une requête forgée (prix, position hors zone, élément inconnu, niveau déjà possédé, prime réclamée par le client) est refusée sans modifier le solde ; aucun produit Robux n'existe et aucune prime ni multiplicateur n'est vendu.
 17. Sans amélioration du téléski, une file d'au moins 5 skieurs se forme au plus tard 15 min après l'ouverture de la location, visible avec la bulle « Trop d'attente… » ; après l'amélioration, la file retombe à 1 au plus en 2 min.
 18. La bulle « Super piste ! » n'apparaît jamais avec la piste de référence (≈ 316 m) sans décoration, sans attente et location niv. 1 ; elle apparaît dès la 3e décoration posée (attente au téléski ≤ 30 s).
+19. **Sensation de jeu (DEC-020)** : chaque pose, achat, amélioration, prime et palier déclenche à la fois un effet visuel, un son court et une vibration de la manette PS5 (vibration désactivable dans les Paramètres, sans effet sur le jeu une fois coupée) ; à tout instant des 10 premières minutes, un objectif ou une action suivante est affiché à l'écran ; sur une session de 10 min, aucun avatar bloqué dans un objet ni aucun objet qui tombe ou traverse le terrain.
 
 ## 9. Questions ouvertes pour le propriétaire
 Tranchées et retirées : vallées identiques et gains hors ligne coupés (DEC-011, DEC-013), d'où vient l'argent (D11, DEC-012), dameuse (DEC-013).
