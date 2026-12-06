@@ -25,6 +25,8 @@
 --   MenuController.IsAvailable(): boolean   -- l'écran Paramètres est chargé
 --   MenuController.GetUiScale(): number     -- échelle du HUD : 1 à 100 % et tant que l'écran n'est pas chargé ; borné 0,5..2
 --   MenuController.UiScaleChanged : Signal<(number)>
+--   MenuController.SetGamepadSuppressed(reason, on)  -- OpenSettings venant de la MANETTE ignoré tant qu'une raison reste
+--                                                     (ex. "Journal" : la croix bas y fait défiler ; UiController)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -51,6 +53,7 @@ MenuController.UiScaleChanged = Signal.new() :: Signal.Signal<number>
 local screen: Screen? = nil
 local open = false
 local lastScale = 1
+local gamepadSuppressed: { [string]: true } = {}
 
 local function hasContract(candidate: any): boolean
 	if typeof(candidate) ~= "table" then
@@ -128,6 +131,16 @@ function MenuController.GetUiScale(): number
 	return lastScale
 end
 
+-- PHASE3_UI_HISTOIRE §7 point 4 : un autre écran utilise la croix bas (journal ouvert). Clavier (P) et engrenage
+-- restent actifs. Les raisons se cumulent (comme BuildController.SetPaused).
+function MenuController.SetGamepadSuppressed(reason: string, suppressed: boolean)
+	if suppressed then
+		gamepadSuppressed[reason] = true
+	else
+		gamepadSuppressed[reason] = nil
+	end
+end
+
 local function connectSignal(candidate: any, name: string)
 	local event = candidate[name]
 	if typeof(event) ~= "table" and typeof(event) ~= "RBXScriptSignal" then
@@ -182,7 +195,12 @@ function MenuController.Start()
 		action.Pressed:Connect(function()
 			-- Manette : jamais en construction (croix bas = ToggleAdvanced), ni écran ouvert (navigation ; fermeture
 			-- par Rond ou le bouton Fermer, gérés par l'écran).
-			if InputController.GetDevice() == "Gamepad" and (open or BuildController.GetStatus().mode == "Build") then
+			-- Journal ouvert (SetGamepadSuppressed) : la croix bas y fait défiler.
+			local suppressed = next(gamepadSuppressed) ~= nil
+			if
+				InputController.GetDevice() == "Gamepad"
+				and (open or suppressed or BuildController.GetStatus().mode == "Build")
+			then
 				return
 			end
 			MenuController.Toggle()

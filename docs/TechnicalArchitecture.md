@@ -184,6 +184,8 @@ Organisation : la définition des actions est **déclarative** dans `src/shared/
 | `Explore` | `OpenSettings` (Bool, phase 2, §8 octies) : ouvre / ferme l'écran Paramètres | P (même place AZERTY / QWERTY), aussi en construction | `DPadDown` (croix bas), **exploration seulement** (en construction : `ToggleAdvanced`) ; `ButtonStart` réservé : constaté en Studio le 2026-12-06, il ouvre le menu Roblox | engrenage du HUD |
 | `Explore` | `ToggleStationPanel` (Bool, phase 3, §8 quattuordecies) : panneau de la station replié ↔ complet | N (même place AZERTY / QWERTY ; Tab pris par Roblox) | `DPadUp` (croix haut), exploration seulement (en construction : `Upgrade`) | toucher l'en-tête du panneau |
 | `Build` | `Customize` (Bool, phase 3, §8 quattuordecies) : nuancier de l'objet visé | C (même place AZERTY / QWERTY) | `ButtonR3` (clic du stick droit) | bouton « Couleurs » (visible si l'objet visé est recolorable) |
+| `Explore` | `ToggleJournal` (Bool, phase 3, histoire, §8 sexdecies) : journal de l'histoire | J (même place AZERTY / QWERTY) | `DPadLeft` (croix gauche), exploration seulement (en construction : `SelectPrev`) | toucher la ligne de mission du HUD |
+| `Heritage` (1 500, Sink, inactif au départ, §8 sexdecies) | `HeritageAction` (Bool) : réparer / dégager le vestige proposé par l'invite | E | `ButtonX` (Carré) ; le Sink retient `GroomerStart` (mêmes touches) près d'un vestige | l'invite elle-même |
 | `Cinematic` (2 500, Sink, inactif au départ, phase 3, §8 decies) | `SkipCinematic` (Bool) : passe le plan de caméra en cours | Espace, Entrée, clic gauche (à vérifier) | `ButtonA` (Croix), `ButtonB` (Rond) | bouton « Passer » |
 | `Debug` (Studio seulement) | `DebugShowEconomy` (Bool) : affiche le solde et l'objectif **vus par le client** (attributs), n'envoie rien | F7 | — | — |
 
@@ -532,6 +534,17 @@ Statut : **généré, non exécuté** (ni Studio ni tests). Vérifié : `stylua 
 - **Debug (Studio)** : `Alpha [cible]`, `DayCycle`, `DayCycleSkip <s>`, `SessionRelease`, `AlphaGate [nom] [args…] [cible]` ; `ResetProfile` remet aussi les champs v8 à leurs défauts.
 - **Tests** : `SaveV8.spec`, `DayCycle.spec`, `AlphaSocle.spec` ; versions 8 dans `PlayerData.spec`, `SaveV6.spec`, `SaveV7.spec`, `Settings.spec` ; liste blanche des Remotes dans `Beauty.spec`.
 - **À faire par les lots suivants** : `"Chair"` dans `Station.LiftKinds` et `School`, `AltitudeBar`, `Hotel` dans les genres de bâtiment (publication avec arrêt de tous les serveurs : un ancien serveur écarterait les genres inconnus) ; plafond de visiteurs paramétrable dans `VisitorRules` (40 au prototype, 80 en alpha, mesure R1) ; objectifs 11 à 23 branchés dans `Config/Economy.Objectives`.
+
+## 8 sexdecies. Phase 3 : branchement de l'interface de l'histoire et des vestiges (2026-12-07)
+Statut : **généré, non exécuté** (ni Studio ni tests). Vérifié : `stylua --check`, `rojo build` (default et test), `check_field_ownership.py`. Référence : `docs/ui/PHASE3_UI_HISTOIRE.md` §7 (points 1 à 8).
+
+- **Entrées** (`Config/InputActions`) : `ToggleJournal` (Explore : croix gauche / J) ; contexte `Heritage` (1 500, Sink, inactif au départ) avec `HeritageAction` (Carré / E).
+- **UiController** : `UI/StoryJournal.Init` (story, heritage, input, taille d'interface) ; `ToggleJournal` → fermer toujours, ouvrir en exploration hors gel, cinématique et conduite ; journal ouvert → `BuildController.SetPaused("Journal")` et `MenuController.SetGamepadSuppressed("Journal")`, levés à la fermeture une fois Rond / croix gauche / J / Retour arrière relâchés (même garde que le nuancier, généralisée par raison) ; cinématique → journal fermé. `UI/HeritagePrompt.Init` ; `TargetChanged` → `InputController.SetContext("Heritage", id ~= nil)` (coupé au début d'une cinématique, resynchronisé à la fin par `GetTarget`) ; `HeritageAction` → `HeritagePrompt.Activate()`. `uiScaleChanged = MenuController.UiScaleChanged` passé à GroomerScreen, PaletteScreen, StoryJournal et HeritagePrompt.
+- **MenuController** : `SetGamepadSuppressed(reason, on)` ; `OpenSettings` venant de la manette ignoré tant qu'une raison reste (clavier P et engrenage inchangés).
+- **HudController** : `UI/StoryHud.Mount(root, { story, build, input, groomer, cinematic })` après `StationPanel`, avant la boucle des `UIScale` ; en échec, `StoryLine` / `StoryFind` partiels détruits.
+- **HeritageController** : signal `ResultReceived : Signal<(ActionResult)>` (copie de la réponse `HeritageRepair` / `HeritageClear`, acceptée ou refusée), écouté par HeritagePrompt.
+- **Attribut `ObjectivesDone`** (point 7, serveur) : `ObjectiveService` publie les identifiants réussis dans l'ordre de la Config (`EconomyRules.CompletedList`, « a,b », "" si aucun) ; lecture méfiante `EconomyRules.ParseCompletedList` (identifiants connus seulement). L'ui-ux doit encore le lire dans `StoryJournal` (étapes « fait » exactes dans l'ordre libre).
+- **Tests** : `Customize.spec` (ToggleJournal, contexte Heritage, Sink couvrant GroomerStart, aucune touche en double), `Economy.spec` (`CompletedList` / `ParseCompletedList`).
 
 ## 9. Hors périmètre
 - **Hors prototype (D3), prévu pour l'alpha** : « Jouer seul », visites encadrées et collaborateur (D8), joueur à bord du téléski, télésiège, hôtel, employés, météo et nuit, Mountain Pulse, chalets (D9), annuler/rétablir (20 actions), boutique (DEC-009).

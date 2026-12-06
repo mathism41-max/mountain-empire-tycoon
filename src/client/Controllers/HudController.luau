@@ -31,6 +31,9 @@
 --   UiController.Customize) ; « Avancé » seulement pour la piste et le téléski ; aide d'exploration masquée pendant
 --   la conduite de la dameuse (GroomerController.IsDriving), boutons tactiles aussi (l'écran de conduite a les siens) ;
 --   « N : détails de la station » dans l'aide d'exploration quand le panneau est monté et la station ouverte.
+-- - Phase 3, histoire (docs/ui/PHASE3_UI_HISTOIRE.md §7 point 5) : UI/StoryHud (ligne de mission sous le solde,
+--   révélation des trouvailles) monté juste après StationPanel, AVANT la boucle des UIScale ; en échec, ses cadres
+--   partiels « StoryLine » et « StoryFind » sont détruits et le HUD continue sans eux.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -57,6 +60,7 @@ local CinematicController = require(script.Parent:WaitForChild("CinematicControl
 local GroomerController = require(script.Parent:WaitForChild("GroomerController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local MenuController = require(script.Parent:WaitForChild("MenuController"))
+local StoryController = require(script.Parent:WaitForChild("StoryController"))
 local UiController = require(script.Parent:WaitForChild("UiController"))
 
 local ATTR = ClientContract.PlayerAttributes
@@ -1124,6 +1128,26 @@ function HudController.Start()
 			local partial = root:FindFirstChild("StationPanel")
 			if partial then
 				partial:Destroy()
+			end
+		end
+	end
+	-- Histoire (PHASE3_UI_HISTOIRE §7 point 5) : ligne de mission et trouvailles, AVANT la boucle des UIScale.
+	local storyHud = UiController.Load("StoryHud", { "Mount" })
+	if storyHud then
+		local ok, err = pcall(storyHud.Mount, root, {
+			story = StoryController,
+			build = BuildController,
+			input = InputController,
+			groomer = GroomerController,
+			cinematic = CinematicController,
+		})
+		if not ok then
+			warn(`[Hud] StoryHud.Mount : {err}`)
+			for _, name in { "StoryLine", "StoryFind" } do
+				local partial = root:FindFirstChild(name)
+				if partial then
+					partial:Destroy()
+				end
 			end
 		end
 	end

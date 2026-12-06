@@ -166,6 +166,52 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
+	test(
+		"entrées de l'histoire : ToggleJournal (Explore, croix gauche / J), HeritageAction (contexte Heritage)",
+		function()
+			local contextOf: { [string]: InputActions.ContextSpec } = {}
+			local actionContext: { [string]: string } = {}
+			local bindings: { [string]: { [string]: boolean } } = {}
+			for _, context in InputActions.Contexts do
+				contextOf[context.name] = context
+				for _, action in context.actions do
+					actionContext[action.name] = context.name
+					local set: { [string]: boolean } = {}
+					for _, binding in action.bindings do
+						set[`{binding.device}:{binding.key}`] = true
+					end
+					bindings[action.name] = set
+				end
+			end
+			Equal(actionContext.ToggleJournal, "Explore")
+			Equal(actionContext.HeritageAction, "Heritage")
+			True(
+				bindings.ToggleJournal["Gamepad:DPadLeft"] and bindings.ToggleJournal["KeyboardMouse:J"],
+				"croix gauche / J"
+			)
+			True(
+				bindings.HeritageAction["Gamepad:ButtonX"] and bindings.HeritageAction["KeyboardMouse:E"],
+				"Carré / E"
+			)
+			local heritage = contextOf.Heritage
+			assert(heritage, "contexte Heritage attendu")
+			Equal(heritage.priority, 1500)
+			Equal(heritage.sink, true, "Carré / E ne lancent pas aussi GroomerStart")
+			Equal(heritage.enabledAtStart, false, "actif seulement près d'un vestige")
+			Equal(heritage.studioOnly, false)
+			True(heritage.priority > contextOf.Explore.priority and heritage.priority < contextOf.Build.priority)
+			-- Le Sink couvre exactement les touches de GroomerStart (même action en exploration).
+			for key in bindings.GroomerStart do
+				True(bindings.HeritageAction[key], `GroomerStart {key} non retenu par le contexte Heritage`)
+			end
+			-- La croix gauche est SelectPrev en construction (contexte Build prioritaire) : journal en exploration seulement.
+			True(bindings.SelectPrev["Gamepad:DPadLeft"])
+			for _, avoided in { "A", "Q", "Z", "W", "M", "Tab" } do
+				Nil(bindings.ToggleJournal[`KeyboardMouse:{avoided}`])
+			end
+		end
+	)
+
 	-- ===== Beauté : +10 une fois par lieu =====
 
 	test("+10 beauté au lieu dont le bâtiment a au moins une couleur changée, une seule fois par lieu", function()

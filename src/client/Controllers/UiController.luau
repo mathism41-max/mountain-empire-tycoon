@@ -1,5 +1,5 @@
 --!strict
--- UiController : branche les écrans de la phase 3 de l'ui-ux (UI/GroomerScreen, UI/PaletteScreen) sur les contrôleurs, lie les actions Customize et ToggleStationPanel, et charge sous protection tout module d'interface (StationPanel et BuildCatalog sont montés par HudController). Propriétaire : lead-luau-developer.
+-- UiController : branche les écrans de la phase 3 de l'ui-ux (UI/GroomerScreen, UI/PaletteScreen, UI/StoryJournal, UI/HeritagePrompt) sur les contrôleurs, lie les actions Customize, ToggleStationPanel, ToggleJournal et HeritageAction, et charge sous protection tout module d'interface (StationPanel, BuildCatalog et StoryHud sont montés par HudController). Propriétaire : lead-luau-developer.
 --
 -- Référence : docs/ui/PHASE3_UI.md §6 (points 3, 5, 6, 8) ; GDD v1.3 §10.2 à §10.4 ; D6 (Input Action System).
 -- - Chargement PROTÉGÉ (comme SettingsScreen dans MenuController) : module absent, require en erreur, contrat
@@ -16,11 +16,21 @@
 --   aucune action de jeu n'y est liée (D6).
 -- - ToggleStationPanel (Explore : croix haut / N) : StationPanel.Toggle, en exploration seulement, hors gel (menu,
 --   nuancier, cinématique) et hors conduite de la dameuse.
+-- - Histoire et vestiges (docs/ui/PHASE3_UI_HISTOIRE.md §7 points 2 et 3) :
+--   - ToggleJournal (Explore : croix gauche / J) : StoryJournal.Toggle ; ouverture en exploration seulement, hors gel,
+--     hors cinématique et hors conduite ; fermeture toujours permise. Journal ouvert : construction, caméra et
+--     personnage gelés (BuildController.SetPaused("Journal")) et croix bas de la manette sans Paramètres
+--     (MenuController.SetGamepadSuppressed("Journal")) ; à la fermeture, levée une fois Rond (ou la touche
+--     d'ouverture) relâché, comme le nuancier. Une cinématique ferme le journal.
+--   - Contexte Heritage (Sink) actif seulement quand HeritagePrompt propose un vestige actionnable (TargetChanged) ;
+--     coupé au début d'une cinématique, resynchronisé à la fin. HeritageAction (Carré / E) -> HeritagePrompt.Activate.
+--   - Taille de l'interface suivie en direct : uiScaleChanged = MenuController.UiScaleChanged passé aux 4 écrans.
 --
 -- API :
 --   UiController.Load(name, contract?): any?   -- module UI/<name> chargé une fois, nil si absent ou en erreur
 --   UiController.Customize()                   -- repli du bouton tactile « Couleurs » (BindUIButton refusé)
 --   UiController.ToggleStationPanel()
+--   UiController.ToggleJournal()               -- repli (tactile : la ligne de mission ouvre le journal elle-même)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -33,19 +43,23 @@ local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("St
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 local GroomerController = require(script.Parent:WaitForChild("GroomerController"))
+local HeritageController = require(script.Parent:WaitForChild("HeritageController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local MenuController = require(script.Parent:WaitForChild("MenuController"))
+local StoryController = require(script.Parent:WaitForChild("StoryController"))
 
 -- `any` : modules de l'ui-ux chargés dynamiquement ; chaque fonction est contrôlée avant usage (contrat).
 type UiModule = any
 
 local PAUSE_REASON = "Palette"
+local JOURNAL_REASON = "Journal"
 local RELEASE_TIMEOUT = 1.5 -- s : levée du gel forcée même si une touche reste tenue
 local RELEASE_KEYS_GAMEPAD = {
 	Enum.KeyCode.ButtonA,
 	Enum.KeyCode.ButtonB,
 	Enum.KeyCode.ButtonX,
 	Enum.KeyCode.ButtonR3,
+	Enum.KeyCode.DPadLeft, -- ToggleJournal
 }
 local RELEASE_KEYS_KEYBOARD = {
 	Enum.KeyCode.Return,
@@ -54,6 +68,7 @@ local RELEASE_KEYS_KEYBOARD = {
 	Enum.KeyCode.C,
 	Enum.KeyCode.X,
 	Enum.KeyCode.Delete,
+	Enum.KeyCode.J, -- ToggleJournal
 }
 
 -- Textes de repli si une clé manque dans Strings.Palette.
@@ -66,7 +81,9 @@ local UiController = {}
 
 local cache: { [string]: UiModule | false } = {}
 local palette: UiModule? = nil
-local releaseToken = 0
+local journal: UiModule? = nil
+local heritagePrompt: UiModule? = nil
+local releaseTokens: { [string]: number } = {}
 
 local function paletteText(key: string): string
 	local source = (Strings :: any).Palette
@@ -167,26 +184,39 @@ local function releaseKeyHeld(): boolean
 	return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
 end
 
-local function onPaletteOpened()
-	releaseToken += 1
-	BuildController.SetPaused(PAUSE_REASON, true)
+-- Nouveau jeton pour une raison de gel : invalide une levée en attente (réouverture pendant l'attente).
+local function bumpToken(reason: string): number
+	local token = (releaseTokens[reason] or 0) + 1
+	releaseTokens[reason] = token
+	return token
 end
 
-local function onPaletteClosed()
-	releaseToken += 1
-	local token = releaseToken
+-- Lève le gel `reason` une fois les touches relâchées (au plus RELEASE_TIMEOUT s), si l'écran est resté fermé.
+local function releaseWhenKeysUp(reason: string, stillOpen: () -> boolean, onRelease: () -> ())
+	local token = bumpToken(reason)
 	task.spawn(function()
 		local deadline = os.clock() + RELEASE_TIMEOUT
-		while token == releaseToken and os.clock() < deadline do
+		while releaseTokens[reason] == token and os.clock() < deadline do
 			local ok, held = pcall(releaseKeyHeld)
 			if not ok or not held then
 				break
 			end
 			task.wait()
 		end
-		if token == releaseToken and not paletteOpen() then
-			BuildController.SetPaused(PAUSE_REASON, false)
+		if releaseTokens[reason] == token and not stillOpen() then
+			onRelease()
 		end
+	end)
+end
+
+local function onPaletteOpened()
+	bumpToken(PAUSE_REASON)
+	BuildController.SetPaused(PAUSE_REASON, true)
+end
+
+local function onPaletteClosed()
+	releaseWhenKeysUp(PAUSE_REASON, paletteOpen, function()
+		BuildController.SetPaused(PAUSE_REASON, false)
 	end)
 end
 
@@ -238,9 +268,87 @@ function UiController.ToggleStationPanel()
 	safeCall("StationPanel", panel, "Toggle")
 end
 
+-- ===== Journal de l'histoire =====
+
+local function journalOpen(): boolean
+	local screen = journal
+	if screen == nil then
+		return false
+	end
+	local ok, value = safeCall("StoryJournal", screen, "IsOpen")
+	return ok and value == true
+end
+
+local function onJournalOpened()
+	bumpToken(JOURNAL_REASON)
+	BuildController.SetPaused(JOURNAL_REASON, true)
+	MenuController.SetGamepadSuppressed(JOURNAL_REASON, true)
+end
+
+local function onJournalClosed()
+	releaseWhenKeysUp(JOURNAL_REASON, journalOpen, function()
+		BuildController.SetPaused(JOURNAL_REASON, false)
+		MenuController.SetGamepadSuppressed(JOURNAL_REASON, false)
+	end)
+end
+
+local function closeJournal()
+	local screen = journal
+	if screen and journalOpen() then
+		safeCall("StoryJournal", screen, "Close")
+	end
+end
+
+-- ToggleJournal : fermer est toujours permis ; ouvrir en exploration seulement, hors gel (menu, nuancier,
+-- cinématique), hors cinématique et hors conduite de la dameuse.
+function UiController.ToggleJournal()
+	local screen = journal
+	if screen == nil then
+		return
+	end
+	if journalOpen() then
+		safeCall("StoryJournal", screen, "Close")
+		return
+	end
+	if BuildController.IsPaused() or GroomerController.IsDriving() or CinematicController.IsPlaying() then
+		return
+	end
+	if BuildController.GetStatus().mode ~= "Explore" then
+		return
+	end
+	safeCall("StoryJournal", screen, "Open")
+end
+
+-- ===== Vestiges =====
+
+-- Contexte Heritage actif seulement si l'invite propose un vestige actionnable (jamais pendant une cinématique).
+local function syncHeritageContext(target: unknown)
+	local active = typeof(target) == "string" and not CinematicController.IsPlaying()
+	InputController.SetContext("Heritage", active)
+end
+
+local function heritageTarget(): string?
+	local prompt = heritagePrompt
+	if prompt == nil then
+		return nil
+	end
+	local ok, value = safeCall("HeritagePrompt", prompt, "GetTarget")
+	return if ok and typeof(value) == "string" then value else nil
+end
+
+local function activateHeritage()
+	local prompt = heritagePrompt
+	if prompt then
+		safeCall("HeritagePrompt", prompt, "Activate")
+	end
+end
+
 -- ===== Cycle de vie =====
 
-local function bindAction(name: "Customize" | "ToggleStationPanel", callback: () -> ())
+local function bindAction(
+	name: "Customize" | "ToggleStationPanel" | "ToggleJournal" | "HeritageAction",
+	callback: () -> ()
+)
 	local action = InputController.GetAction(name)
 	if action == nil then
 		warn(`[Ui] Action {name} absente (Config/InputActions)`)
@@ -260,6 +368,7 @@ function UiController.Start()
 			input = InputController,
 			build = BuildController,
 			getUiScalePreference = MenuController.GetUiScale,
+			uiScaleChanged = MenuController.UiScaleChanged,
 		})
 		GroomerController.SetScreenAttached(ok)
 	end
@@ -271,6 +380,7 @@ function UiController.Start()
 			build = BuildController,
 			input = InputController,
 			getUiScalePreference = MenuController.GetUiScale,
+			uiScaleChanged = MenuController.UiScaleChanged,
 		})
 		if ok then
 			palette = paletteScreen
@@ -284,12 +394,56 @@ function UiController.Start()
 			closePalette()
 		end
 	end)
+	-- Journal de l'histoire (PHASE3_UI_HISTOIRE §7 point 3) : lecture seule, gel pendant qu'il est ouvert.
+	local storyJournal = UiController.Load("StoryJournal", { "Init", "Open", "Close", "Toggle", "IsOpen" })
+	if storyJournal then
+		local ok = safeCall("StoryJournal", storyJournal, "Init", {
+			story = StoryController,
+			heritage = HeritageController,
+			input = InputController,
+			getUiScalePreference = MenuController.GetUiScale,
+			uiScaleChanged = MenuController.UiScaleChanged,
+		})
+		if ok then
+			journal = storyJournal
+			connectSignal("StoryJournal", storyJournal, "Opened", onJournalOpened)
+			connectSignal("StoryJournal", storyJournal, "Closed", onJournalClosed)
+		end
+	end
+
+	-- Invite des vestiges (§7 point 2) : contexte Heritage suivi sur TargetChanged.
+	local prompt = UiController.Load("HeritagePrompt", { "Init", "Activate", "GetTarget" })
+	if prompt then
+		local ok = safeCall("HeritagePrompt", prompt, "Init", {
+			heritage = HeritageController,
+			build = BuildController,
+			input = InputController,
+			story = StoryController,
+			groomer = GroomerController,
+			cinematic = CinematicController,
+			getUiScalePreference = MenuController.GetUiScale,
+			uiScaleChanged = MenuController.UiScaleChanged,
+		})
+		if ok then
+			heritagePrompt = prompt
+			connectSignal("HeritagePrompt", prompt, "TargetChanged", syncHeritageContext)
+			syncHeritageContext(heritageTarget())
+		end
+	end
+
 	CinematicController.Started:Connect(function()
 		closePalette()
+		closeJournal()
+		InputController.SetContext("Heritage", false)
+	end)
+	CinematicController.Ended:Connect(function()
+		syncHeritageContext(heritageTarget())
 	end)
 
 	bindAction("Customize", UiController.Customize)
 	bindAction("ToggleStationPanel", UiController.ToggleStationPanel)
+	bindAction("ToggleJournal", UiController.ToggleJournal)
+	bindAction("HeritageAction", activateHeritage)
 end
 
 return UiController

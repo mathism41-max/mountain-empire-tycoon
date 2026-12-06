@@ -11,6 +11,9 @@ local PlayerAttributes = table.freeze({
 	Cents = "Cents", -- number : solde en CENTIMES entiers (EconomyService, au chargement et à chaque mouvement)
 	CurrentObjective = "CurrentObjective", -- string : ObjectiveId affiché, "" si tous réussis (ObjectiveService)
 	ObjectivesCompleted = "ObjectivesCompleted", -- number : objectifs de la Config réussis (ObjectiveService)
+	-- string : identifiants des objectifs de la Config réussis, ordre de la Config, « a,b » ; "" si aucun
+	-- (ObjectiveService ; lecture : EconomyRules.ParseCompletedList). Journal de l'histoire exact dans l'ordre libre.
+	ObjectivesDone = "ObjectivesDone",
 	ValleyIndex = "ValleyIndex", -- number : 1..6, vallée du joueur, 0 si aucune (ValleyService)
 	StationOpen = "StationOpen", -- boolean : station ouverte (StationService ; ouverture forcée Studio comprise)
 	-- Jalon 5 (VisitorService, au plus 1 fois par seconde, seulement si la valeur change) :

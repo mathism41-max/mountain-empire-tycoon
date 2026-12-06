@@ -11,6 +11,8 @@
 --   HeritageController.Nearest(): Target?                              -- vestige actionnable le plus proche, à portée
 --   HeritageController.RequestRepair(id): boolean                      -- false si une intention attend déjà sa réponse
 --   HeritageController.RequestClear(id): boolean
+--   HeritageController.ResultReceived : Signal<(ActionResult)>     -- réponse du serveur (HeritageRepair / HeritageClear),
+--                                                                     acceptée ou refusée ; UI/HeritagePrompt affiche les refus
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -50,6 +52,7 @@ local player = Players.LocalPlayer
 local HeritageController = {}
 
 HeritageController.StatesChanged = Signal.new() :: Signal.Signal<{ [string]: VestigeState }>
+HeritageController.ResultReceived = Signal.new() :: Signal.Signal<ClientContract.ActionResult>
 
 local states: { [string]: VestigeState } = HeritageRules.FromAttribute(nil)
 local pendingUntil = 0
@@ -133,6 +136,8 @@ function HeritageController.Start()
 			local action = (result :: { [string]: unknown }).action
 			if action == "HeritageRepair" or action == "HeritageClear" then
 				pendingUntil = 0
+				-- Copie : un écouteur (interface) ne modifie jamais la table reçue des autres contrôleurs.
+				HeritageController.ResultReceived:Fire(table.clone(result :: any) :: ClientContract.ActionResult)
 			end
 		end
 	end)

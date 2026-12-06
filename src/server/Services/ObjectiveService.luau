@@ -22,7 +22,8 @@
 --   ObjectiveService.GetCompleted(player): { [string]: number }?   -- copie id -> os.time(), nil si non chargé
 --   ObjectiveService.GetCurrent(player): ObjectiveId?               -- objectif affiché, nil si tous réussis
 --   ObjectiveService.ResetProfileForDebug(player): boolean          -- MET_Debug "ResetProfile" (Studio, store _DEV)
--- Attributs Player : CurrentObjective (string, "" si tous réussis), ObjectivesCompleted (number).
+-- Attributs Player : CurrentObjective (string, "" si tous réussis), ObjectivesCompleted (number), ObjectivesDone
+-- (string « a,b » : objectifs réussis dans l'ordre de la Config, PHASE3_UI_HISTOIRE §7 point 7).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -53,6 +54,7 @@ local function publish(player: Player, completed: { [string]: number })
 	local current = EconomyRules.CurrentObjective(completed)
 	player:SetAttribute(ATTR.CurrentObjective, if current then current.id else "")
 	player:SetAttribute(ATTR.ObjectivesCompleted, EconomyRules.CompletedCount(completed))
+	player:SetAttribute(ATTR.ObjectivesDone, EconomyRules.CompletedList(completed))
 end
 
 -- Valide un objectif et verse sa prime (une seule fois par sauvegarde). Synchrone.

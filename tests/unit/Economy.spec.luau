@@ -517,4 +517,34 @@ return function(test: TestKit.TestFn)
 		Equal(Format.Money(-300), "-3,00 €")
 		Equal(Format.Money(0 / 0), "? €")
 	end)
+
+	-- ===== Attribut ObjectivesDone (journal de l'histoire, PHASE3_UI_HISTOIRE §7 point 7) =====
+
+	test("ObjectivesDone : réussis dans l'ordre de la Config, exact dans le désordre, lecture méfiante", function()
+		Equal(EconomyRules.CompletedList({}), "")
+		local first, third = Economy.Objectives[1].id, Economy.Objectives[3].id
+		-- Réussis dans le désordre (3e avant le 1er) et un identifiant retiré de la Config conservé en sauvegarde.
+		local completed = { [third] = NOW, [first] = NOW + 5, OldRemovedObjective = NOW }
+		local text = EconomyRules.CompletedList(completed)
+		Equal(text, `{first},{third}`, "ordre de la Config, identifiant inconnu ignoré")
+		local parsed = EconomyRules.ParseCompletedList(text)
+		True(parsed[first] and parsed[third], "les deux réussis")
+		Nil(parsed[Economy.Objectives[2].id], "le 2e n'est pas réussi alors que le 3e l'est")
+		local all: { [string]: number } = {}
+		for _, objective in Economy.Objectives do
+			all[objective.id] = NOW
+		end
+		local full = EconomyRules.CompletedList(all)
+		True(#full <= 200_000, "attribut de taille raisonnable")
+		local count = 0
+		for _ in EconomyRules.ParseCompletedList(full) do
+			count += 1
+		end
+		Equal(count, #Economy.Objectives)
+		Nil(next(EconomyRules.ParseCompletedList(nil)), "nil")
+		for _, garbage in { 42, "", ",,,", "Inconnu,TraceSlope2", string.rep("x", 5000) } :: { any } do
+			Nil(next(EconomyRules.ParseCompletedList(garbage)), tostring(garbage))
+		end
+		True(EconomyRules.ParseCompletedList(`,{first},,Inconnu`)[first], "séparateurs vides tolérés")
+	end)
 end

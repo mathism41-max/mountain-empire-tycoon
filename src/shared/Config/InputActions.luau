@@ -43,8 +43,17 @@
 --   AZERTY et QWERTY ; Tab est pris par la liste des joueurs de Roblox). Tactile : toucher l'en-tête du panneau.
 -- - Customize (contexte Build) : nuancier de l'objet visé ; manette R3 (clic du stick droit, libre), clavier C (même
 --   place en AZERTY et QWERTY). Tactile : bouton « Couleurs » du HUD (repli UiController.Customize).
+-- Phase 3, histoire et vestiges (docs/ui/PHASE3_UI_HISTOIRE.md §7 points 1 et 2) :
+-- - ToggleJournal (contexte Explore) : journal de l'histoire (UiController -> UI/StoryJournal.Toggle) ; manette croix
+--   gauche (libre en exploration ; en construction, le contexte Build la garde pour SelectPrev : journal en
+--   exploration seulement, comme les Paramètres), clavier J (même place en AZERTY et QWERTY). Tactile : toucher la
+--   ligne de mission du HUD (UI/StoryHud).
+-- - Contexte Heritage (priorité 1 500, entre Explore et Build, Sink, inactif au départ) : activé par UiController
+--   seulement quand UI/HeritagePrompt propose un vestige actionnable (TargetChanged). Action HeritageAction : manette
+--   Carré, clavier E (mêmes touches que GroomerStart, que le Sink retient : un appui près d'un vestige ne lance pas
+--   aussi la dameuse). Tactile : l'invite elle-même est un bouton.
 
-export type ContextName = "Explore" | "Build" | "Cinematic" | "Groomer" | "Debug"
+export type ContextName = "Explore" | "Heritage" | "Build" | "Cinematic" | "Groomer" | "Debug"
 export type ActionName =
 	"ToggleBuild"
 	| "Confirm"
@@ -66,6 +75,8 @@ export type ActionName =
 	| "GroomerExit"
 	| "ToggleStationPanel"
 	| "Customize"
+	| "ToggleJournal"
+	| "HeritageAction"
 	| "DebugShowEconomy"
 -- Noms des valeurs de Enum.InputActionType.
 export type ActionType = "Bool" | "Direction1D" | "Direction2D" | "Direction3D" | "ViewportPosition"
@@ -156,6 +167,34 @@ local InputActions: InputActionsConfig = deepFreeze({
 					bindings = {
 						{ device = "Gamepad", key = "DPadUp" }, -- croix haut, exploration seulement
 						{ device = "KeyboardMouse", key = "N" }, -- même place en AZERTY et QWERTY
+					},
+				},
+				{
+					-- Phase 3, histoire : journal (UiController -> UI/StoryJournal.Toggle), exploration seulement.
+					name = "ToggleJournal",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "DPadLeft" }, -- croix gauche (SelectPrev en construction)
+						{ device = "KeyboardMouse", key = "J" }, -- même place en AZERTY et QWERTY
+					},
+				},
+			},
+		},
+		{
+			-- Phase 3, vestiges d'Émile : actif seulement quand UI/HeritagePrompt propose un vestige (UiController).
+			-- Sink : Carré / E ne lancent pas aussi GroomerStart (contexte Explore, même touches).
+			name = "Heritage",
+			priority = 1500,
+			sink = true,
+			enabledAtStart = false,
+			studioOnly = false,
+			actions = {
+				{
+					name = "HeritageAction",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonX" }, -- Carré
+						{ device = "KeyboardMouse", key = "E" }, -- même place en AZERTY et QWERTY
 					},
 				},
 			},

@@ -278,4 +278,32 @@ function EconomyRules.CompletedCount(completed: { [string]: number }): number
 	return count
 end
 
+-- Attribut Player ObjectivesDone (PHASE3_UI_HISTOIRE §7 point 7) : identifiants des objectifs de la Config réussis,
+-- dans l'ordre de la Config, séparés par des virgules (« TraceSlope,OpenStation » ; "" si aucun). Exact dans l'ordre
+-- libre (le journal ne déduit plus « fait » de CurrentObjective). Taille : <= 24 objectifs x 33 caractères.
+function EconomyRules.CompletedList(completed: { [string]: number }): string
+	local ids: { string } = {}
+	for _, objective in Economy.Objectives do
+		if completed[objective.id] ~= nil then
+			table.insert(ids, objective.id)
+		end
+	end
+	return table.concat(ids, ",")
+end
+
+-- Lecture méfiante de l'attribut ObjectivesDone (client) : ensemble des identifiants CONNUS de la Config ; toute
+-- autre valeur (type, identifiant inconnu, texte trop long) est ignorée.
+function EconomyRules.ParseCompletedList(value: unknown): { [string]: boolean }
+	local done: { [string]: boolean } = {}
+	if typeof(value) ~= "string" or #value > 4096 then
+		return done
+	end
+	for id in string.gmatch(value, "[^,]+") do
+		if EconomyRules.GetObjective(id) ~= nil then
+			done[id] = true
+		end
+	end
+	return done
+end
+
 return table.freeze(EconomyRules)
