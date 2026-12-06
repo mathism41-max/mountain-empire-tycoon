@@ -110,3 +110,6 @@ Réponses du propriétaire (« 1. vallé vierge 2. d'accord ») aux contradictio
 
 ## DEC-017 — Place de test ajoutée aux places autorisées (2026-12-06)
 Le propriétaire a lancé MET_Sandbox depuis l'application Roblox (serveur en ligne) et a été expulsé (« Ce serveur n'est pas configuré pour enregistrer les stations ») : règle « fermé par défaut » de `Config/Deployment`, liste des places de test vide. Le Studio Director ajoute le PlaceId de la place de test privée **128183074660709** à `TestPlaceIds` (store `MET_PlayerData_DEV`), dans le cadre de DEC-013. Aucune place de production n'est listée. Effet en ligne seulement après une nouvelle publication de la place par le propriétaire.
+
+## DEC-018 — Plan inchangé, pose de piste simplifiée (2026-12-06)
+Après son premier test (« pas du tout intuitif »), le propriétaire garde le plan en 6 phases tel quel (paysage, horizon, vraie montagne et pistes modélisées restent en phase 3 avec l'Art). En revanche, **la pose des pistes doit être intuitive et se faire en quelques clics, sans jamais bloquer la progression** : piste en 2 pressions (départ, arrivée) avec points intermédiaires calculés, piste conseillée en une pression, téléski calé automatiquement, guide à l'écran. Cible : station ouverte en 6 pressions au plus.
