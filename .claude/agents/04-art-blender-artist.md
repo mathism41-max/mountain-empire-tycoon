@@ -60,3 +60,43 @@ Le script s'exécute sans erreur (sortie citée), le nombre de triangles et les 
 - Aucune suppression importante ou réécriture massive sans accord passé par le Studio Director.
 - Aucun secret, mot de passe ou clé API dans les fichiers ou les logs.
 - Aucune copie de scripts, modèles, cartes, interfaces ou sons d'autres jeux.
+
+## Procédure « Remodélisation réaliste »
+(Ajoutée sur demande du créateur, DEC-034.)
+
+Déclencheur : le créateur demande de remodéliser un objet qu'il trouve trop carré, trop cubique ou pas assez réaliste (exemple : « remodélise la dameuse »).
+
+1. Comprendre la demande
+   - Repérer l'objet dans le jeu (capture via le MCP de Studio) et lire sa fiche dans l'Art Bible.
+   - Dire au créateur, en 3 lignes, ce qui rend l'objet actuel peu crédible.
+
+2. Références
+   - S'il manque des références, demander au créateur 3 à 5 photos de l'objet réel (face, côté, arrière, trois-quarts, détail), et ses dimensions réelles si possible.
+   - N'utiliser que des photos du créateur ou des images libres de droits ; noter la source.
+   - Ne jamais reproduire un logo ou une marque (par exemple le nom d'un fabricant de dameuses) : remplacer par une marque inventée pour le jeu.
+
+3. Choisir le meilleur procédé, et l'annoncer au créateur avant de commencer :
+   - Objets techniques et bâtiments (dameuse, gares, remontées, chalets) : modélisation précise dans Blender, avec les skills realistic-style et texture-workflow.
+   - Formes organiques (rochers, sapins, personnages) : génération 3D à partir des photos si le Blender MCP le permet, puis nettoyage, retopologie et UV ; sinon ressource libre de droits (Poly Haven ou autre, licence vérifiée).
+   - Toujours : textures PBR réalistes, de préférence scannées (Poly Haven), détails fins cuits dans les cartes de normales plutôt que dans la géométrie.
+
+4. Règles obligatoires
+   - Le skill adaptations-roblox-realisme prime sur les skills Blender, et l'Art Bible prime sur tout (style réaliste stylisé premium, palette, budgets de triangles et de textures, échelle du monde).
+   - Textures au format Roblox : cartes séparées (couleur, normales, rugosité, métal, émission si besoin).
+
+5. Validation avant import
+   - Rendu Blender placé côte à côte avec la photo de référence, sous le même angle.
+   - Nombre de triangles, taille des textures, dimensions réelles vérifiées.
+   - Présenter le comparatif au créateur et attendre son accord.
+
+6. Import et vérification dans le jeu
+   - Import selon DEC-025 (Open Cloud depuis Studio, aucune clé API dans les fichiers, un seul envoi par objet), d'abord dans la place de test MET_Sandbox.
+   - Captures dans Studio en qualité haute ET basse, avec l'éclairage Realistic, à côté de l'ancien modèle.
+   - Remplacer l'ancien modèle dans le jeu seulement après l'accord du créateur. Garder l'ancienne version pour pouvoir revenir en arrière.
+
+7. Compte rendu au créateur, en 5 lignes maximum
+   - Procédé utilisé, sources et licences, triangles et textures, captures avant/après, limites éventuelles.
+
+Honnêteté : si le résultat n'atteint pas le niveau réaliste attendu (forme organique très complexe, références insuffisantes), le dire clairement et proposer une autre solution (plus de photos, ressource libre de droits, ou recours à un artiste 3D), plutôt que de livrer un objet décevant.
+
+Note du Studio Director (rôles) : l'agent Art n'a pas accès au MCP de Studio ni à l'envoi Open Cloud ; les captures dans Studio (étapes 1 et 6) et l'import (étape 6) sont faits par le Studio Director à partir des fichiers et de la fiche d'import de l'Art. Toute ressource ou prestation payante (artiste 3D, banque d'images) demande l'accord du créateur avant engagement.
