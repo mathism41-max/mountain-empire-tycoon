@@ -48,6 +48,12 @@ Changements proposés au Lead (classés) :
 4. **Marge TV 5 %** quand la manette est l'entrée principale (3 % sinon) ; textes plancher 18 en référence 720 (actuellement 14).
 5. **Police Builder Sans** à la place de Gotham, au fil des retouches.
 
+### Défauts vus en jeu (rapport `docs/reports/point-phase2-priseenmain-2026-12-06.md`) : corrections proposées au Lead
+6. **Flèches affichées « +/+ »** : les glyphes ← → ↑ ↓ (et ◀ ▶ ↺ ↻) manquent dans la police. `Strings.Touch` est corrigé (ASCII : « < Pivoter », « Pivoter > », « < », « > »). Pour les aides de touches, `InputController` (tables `KEY_LABELS` et `GAMEPAD_LABELS`) doit prendre les noms de `Strings.KeyNames` (« Flèche gauche », « Flèches gauche / droite »…), et de préférence l'icône `GetImageForKeyCode` pour la croix directionnelle. Les étoiles ★ ☆ s'affichent correctement (capture `phase2-guide-3.jpg`).
+7. **« , » affiché pour M sur AZERTY** : `keyLabel` utilise déjà `GetStringForKeyCode`. Les `KeyCode` de Roblox désignent la **position physique QWERTY** : sur AZERTY, `KeyCode.M` est la touche « , », donc l'affichage est exact (le joueur doit bien presser « , »). C'est le choix de la touche qui gêne : lier `ToggleAdvanced` à une lettre placée au même endroit en AZERTY et en QWERTY (proposition : **V**, « vue avancée » ; à éviter : A, Q, Z, W, M). Q / E (pivoter) s'affichent « A / E » sur AZERTY : exact et pratique, à garder.
+8. **« Vise le sol de ta vallée. » alors qu'une action conseillée est prête** : dans `refreshBuild`, la branche `not status.hasTarget` doit passer **après** les cas « téléski conseillé » (`status.liftSuggested`), « tracé prêt » (`status.routeReady`) et « station ouverte, rien à poser » ; dans ces cas, afficher l'action conseillée (même texte que la ligne du guide) ou rien. Ce message ne s'affiche que si la pose en cours a réellement besoin d'un point visé. Aucune correction possible dans `Strings` seul.
+9. `guideKey` en tactile cite `Strings.Touch[action]`, alors que le texte du bouton change selon le contexte (« Conseillé », « Valider ») : citer le texte réellement affiché sur le bouton.
+
 ## 4. Données et règles
 - Lecture seule des attributs du joueur ; aucune Remote envoyée par le HUD ; valeurs mal typées ignorées.
 - Montants par `Format.Money` ; textes dans `src/client/UI/Strings.luau`.

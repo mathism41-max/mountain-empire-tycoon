@@ -225,14 +225,15 @@ Strings.Actions = table.freeze({
 	UndoStation = "reprendre la gare",
 })
 
--- Boutons tactiles (texte court).
+-- Boutons tactiles (texte court). Caractères ASCII seulement pour les flèches : les glyphes ← → ◀ ▶ ↺ ↻ sont
+-- absents de la police du HUD (vu en jeu le 2026-12-06 : « ← / → » affiché « +/+ »).
 Strings.Touch = table.freeze({
 	ToggleBuild = "Construire",
 	Confirm = "Poser",
-	RotateLeft = "↺",
-	RotateRight = "↻",
-	SelectPrev = "◀",
-	SelectNext = "▶",
+	RotateLeft = "< Pivoter",
+	RotateRight = "Pivoter >",
+	SelectPrev = "<",
+	SelectNext = ">",
 	Remove = "Démolir",
 	Upgrade = "Améliorer",
 	ToggleAdvanced = "Avancé",
@@ -328,6 +329,21 @@ end
 function Strings.LiftPlaced(meters: number, price: string): string
 	return `Téléski de {math.floor(meters + 0.5)} m posé : -{price}`
 end
+
+-- Noms de touches sans glyphe de flèche (à utiliser par InputController.GetLabel à la place de ← → ↑ ↓,
+-- absents de la police). Clés = noms d'Enum.KeyCode. Composite gauche + droite : KeyNames.LeftRight / DPadLeftRight.
+Strings.KeyNames = table.freeze({
+	Left = "Flèche gauche",
+	Right = "Flèche droite",
+	Up = "Flèche haut",
+	Down = "Flèche bas",
+	LeftRight = "Flèches gauche / droite",
+	DPadLeft = "Croix dir. gauche",
+	DPadRight = "Croix dir. droite",
+	DPadUp = "Croix dir. haut",
+	DPadDown = "Croix dir. bas",
+	DPadLeftRight = "Croix dir. gauche / droite",
+})
 
 -- Textes flottants de la sensation de jeu (UI/Feedback, docs/ui/GAME_FEEL.md). Bloc tenu par ui-ux.
 -- Très courts (≤ 12 caractères) : ils montent au-dessus de l'objet posé.
