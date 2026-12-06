@@ -6,7 +6,7 @@
 --   SettingsScreen.Open() / Close() / Toggle()
 --   SettingsScreen.IsOpen(): boolean
 --   SettingsScreen.Opened, SettingsScreen.Closed : signaux (Connect)
---   SettingsScreen.GetUiScale(): number  -- échelle d'interface choisie (1 = normale) ; signal UiScaleChanged
+--   SettingsScreen.GetUiScalePreference(): number  -- facteur du réglage « Taille de l'interface » (1 = 100 %), signal UiScaleChanged
 -- Chargement PROTÉGÉ : module absent (pas encore livré), require en erreur ou contrat incomplet -> un seul
 -- avertissement, OpenSettings ne fait rien, aucun autre contrôleur n'est touché.
 --
@@ -23,7 +23,7 @@
 --   MenuController.Toggle()                 -- repli du bouton engrenage si InputBinding.UIButton est refusé
 --   MenuController.IsOpen(): boolean
 --   MenuController.IsAvailable(): boolean   -- l'écran Paramètres est chargé
---   MenuController.GetUiScale(): number     -- 1 tant que l'écran n'est pas chargé ; borné 0,5..2
+--   MenuController.GetUiScale(): number     -- échelle du HUD : 1 à 100 % et tant que l'écran n'est pas chargé ; borné 0,5..2
 --   MenuController.UiScaleChanged : Signal<(number)>
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -63,12 +63,16 @@ local function hasContract(candidate: any): boolean
 	return true
 end
 
+-- Échelle du HUD = SEUL facteur du réglage « Taille de l'interface » (GetUiScalePreference : 1 à 100 %). Le HUD
+-- est en tailles relatives et s'adapte déjà à l'écran : GetUiScale (qui contient aussi l'ajustement à 1280 x 720,
+-- 0,85 sur un écran de 1734 x 612) le rétrécissait et faisait se chevaucher ses lignes (constat du 2026-12-06).
+-- Écran sans GetUiScalePreference : 1 (HUD inchangé).
 local function readScale(): number
 	local current = screen
-	if current == nil or typeof(current.GetUiScale) ~= "function" then
+	if current == nil or typeof(current.GetUiScalePreference) ~= "function" then
 		return 1
 	end
-	local ok, value = pcall(current.GetUiScale)
+	local ok, value = pcall(current.GetUiScalePreference)
 	if not ok or typeof(value) ~= "number" or value ~= value then
 		return 1
 	end

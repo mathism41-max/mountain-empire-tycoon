@@ -33,8 +33,10 @@
 -- - Horizon (Model Persistent, sans collision ni ombre) : un anneau proche (14 sommets, 250 à 450 m au-delà du
 --   bord) et un anneau lointain (18 chaînes, 1 300 à 1 900 m au-delà) ; modèles de l'Art
 --   ReplicatedStorage.MET_Assets.Horizon.<Nom> s'ils sont importés, sinon formes simples (blocs tournés).
--- - Terrain : voxels de 4 studs, croûte de CRUST studs sous la plus basse des colonnes voisines (intérieur vide :
---   mémoire ; parois raides sans trou), matières selon la pente et l'altitude (Art §27.3) : Snow, Slate (taches
+-- - Terrain : voxels de 4 studs, PLEIN de la surface jusqu'au bas de la région (correctif du 2026-12-06 : une
+--   croûte creuse disparaissait aux niveaux de détail lointains du moteur, massif troué et caméra de construction
+--   face au vide) ; dans chaque bloc, WriteVoxels de CRUST studs sous la colonne la plus basse jusqu'au sommet,
+--   puis FillRegion en roche en dessous (intérieur uniforme, bien compressé par le moteur). Matières selon la pente et l'altitude (Art §27.3) : Snow, Slate (taches
 --   30-42°), Rock (42-55°), Basalt (> 55°), Glacier (> 75 % de la hauteur du massif, < 30°) ; fronts de neige et
 --   couloirs toujours en Snow. Pas de sapins ni de limite des arbres (Art §27.2.6) : ils viendront du kit importé.
 
@@ -42,6 +44,7 @@ local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Stats = game:GetService("Stats")
 local Workspace = game:GetService("Workspace")
 
 -- ===== Réglages =====
@@ -66,7 +69,8 @@ local ASSETS_FOLDER, HORIZON_FOLDER = "MET_Assets", "Horizon"
 local GROUND_Y = 4 -- hauteur monde des fronts de neige (au-dessus d'une Baseplate par défaut)
 local RES = 4 -- studs par voxel
 local CHUNK = 32 -- voxels par côté d'un bloc d'écriture (128 studs)
-local CRUST = 20 -- studs de croûte sous la surface
+local CRUST = 20 -- studs écrits par WriteVoxels sous la colonne la plus basse d'un bloc (en dessous : FillRegion)
+local INTERIOR = Enum.Material.Rock -- intérieur plein, jamais visible
 local YIELD_BUDGET = 0.03 -- secondes de calcul entre deux task.wait()
 
 -- >>> RELIEF (bloc recopié à l'identique dans tools/studio/BuildMountain.luau ; tools/studio/check_relief_sync.py)
@@ -409,7 +413,7 @@ local function clearRegion(terrain: Terrain, min: Vector3, max: Vector3)
 	end
 end
 
-type ChunkStats = { filled: number, rock: number, columns: number }
+type ChunkStats = { filled: number, interior: number, rock: number, columns: number }
 
 -- Un bloc de CHUNK x CHUNK colonnes : hauteurs (avec une bordure pour la pente), plage verticale utile, voxels.
 local function writeChunk(terrain: Terrain, x0: number, z0: number, stats: ChunkStats)
@@ -429,7 +433,7 @@ local function writeChunk(terrain: Terrain, x0: number, z0: number, stats: Chunk
 		heights[i] = row
 		protectedGrid[i] = prow
 	end
-	-- Plage verticale : la croûte d'une colonne descend sous la plus basse de ses voisines (parois raides sans trou).
+	-- Plage verticale écrite voxel par voxel : de CRUST sous la colonne la plus basse (bordure comprise) au sommet.
 	local low, high = math.huge, -math.huge
 	for i = 1, size do
 		for j = 1, size do
@@ -462,21 +466,17 @@ local function writeChunk(terrain: Terrain, x0: number, z0: number, stats: Chunk
 			local slope = math.deg(math.atan(math.sqrt(gx * gx + gz * gz)))
 			local wx, wz = (x0 + (ix - 0.5) * RES) / SCALE, (z0 + (iz - 0.5) * RES) / SCALE
 			local material = materialAt(slope, (surface - GROUND_Y) / SCALE, protectedGrid[i][j], wx, wz)
-			local bottom = math.min(surface, heights[i + 1][j], heights[i - 1][j], heights[i][j + 1], heights[i][j - 1])
-				- CRUST
 			stats.columns += 1
 			if material ~= Enum.Material.Snow and material ~= Enum.Material.Glacier then
 				stats.rock += 1
 			end
 			for iy = 1, sy do
 				local y0 = yMin + (iy - 1) * RES
-				if y0 + RES > bottom then
-					local value = math.clamp((surface - y0) / RES, 0, 1)
-					if value > 0 then
-						occX[iy][iz] = value
-						matX[iy][iz] = material
-						stats.filled += 1
-					end
+				local value = math.clamp((surface - y0) / RES, 0, 1)
+				if value > 0 then
+					occX[iy][iz] = value
+					matX[iy][iz] = material
+					stats.filled += 1
 				end
 			end
 		end
@@ -485,6 +485,13 @@ local function writeChunk(terrain: Terrain, x0: number, z0: number, stats: Chunk
 	end
 	local region = Region3.new(Vector3.new(x0, yMin, z0), Vector3.new(x0 + CHUNK * RES, yMax, z0 + CHUNK * RES))
 	terrain:WriteVoxels(region, RES, materials, occupancy)
+	-- Intérieur plein sous la plage écrite (yMin et TERRAIN_MIN.Y sont sur la grille de 4 studs).
+	if yMin > TERRAIN_MIN.Y then
+		local below =
+			Region3.new(Vector3.new(x0, TERRAIN_MIN.Y, z0), Vector3.new(x0 + CHUNK * RES, yMin, z0 + CHUNK * RES))
+		terrain:FillRegion(below, RES, INTERIOR)
+		stats.interior += CHUNK * CHUNK * math.floor((yMin - TERRAIN_MIN.Y) / RES + 0.5)
+	end
 end
 
 -- ===== Instances =====
@@ -936,7 +943,7 @@ local function run(): string
 		terrain:SetMaterialColor(material, color)
 	end
 
-	local stats: ChunkStats = { filled = 0, rock = 0, columns = 0 }
+	local stats: ChunkStats = { filled = 0, interior = 0, rock = 0, columns = 0 }
 	local blocksX = math.floor((TERRAIN_MAX.X - TERRAIN_MIN.X) / BLOCK + 0.5)
 	local blocksZ = math.floor((TERRAIN_MAX.Z - TERRAIN_MIN.Z) / BLOCK + 0.5)
 	local total = blocksX * blocksZ
@@ -1015,8 +1022,24 @@ local function run(): string
 			if ok then `StreamingTargetRadius = {STREAMING_TARGET_RADIUS}` else "rayon de streaming non modifiable"
 		)
 	end
-	if Workspace:FindFirstChild("Baseplate") then
-		table.insert(notes, "Baseplate présente (cachée sous le massif, à supprimer si gênante)")
+	-- Baseplate du modèle de place vide : utilisée nulle part (code, tests, outils), cachée sous le massif.
+	local baseplate = Workspace:FindFirstChild("Baseplate")
+	if baseplate and baseplate:IsA("BasePart") then
+		baseplate:Destroy()
+		table.insert(notes, "Baseplate supprimée (inutilisée)")
+	end
+	-- Mesures réelles du moteur (indicatives en mode Édition).
+	local okCells, cells = pcall(function()
+		return terrain:CountCells()
+	end)
+	if okCells then
+		table.insert(notes, `cellules de terrain non vides : {cells}`)
+	end
+	local okMemory, memory = pcall(function()
+		return Stats:GetMemoryUsageMbForTag(Enum.DeveloperMemoryTag.TerrainVoxels)
+	end)
+	if okMemory then
+		table.insert(notes, string.format("mémoire TerrainVoxels (Studio) : %.0f Mo", memory))
 	end
 	local okStreaming, streaming = pcall(function()
 		return Workspace.StreamingEnabled
@@ -1033,7 +1056,7 @@ local function run(): string
 	end
 
 	local summary = string.format(
-		"MET_Map %s créée (échelle %g studs/m) : 6 vallées %dx%d studs + massif (sommet %d m = %d studs) ; terrain X[%d,%d] Z[%d,%d] Y[%d,%d], %d blocs, %d colonnes, %d voxels, roche %.0f %% ; horizon %d pièces (%d modèles de l'Art, %d replis) ; %.1f s%s",
+		"MET_Map %s créée (échelle %g studs/m) : 6 vallées %dx%d studs + massif (sommet %d m = %d studs) ; terrain X[%d,%d] Z[%d,%d] Y[%d,%d], %d blocs, %d colonnes, %d voxels écrits + %d d'intérieur plein, roche %.0f %% ; horizon %d pièces (%d modèles de l'Art, %d replis) ; %.1f s%s",
 		VERSION,
 		SCALE,
 		VALLEY_WIDTH * SCALE,
@@ -1049,6 +1072,7 @@ local function run(): string
 		total,
 		stats.columns,
 		stats.filled,
+		stats.interior,
 		stats.rock / math.max(stats.columns, 1) * 100,
 		horizonStats.parts,
 		horizonStats.assets,

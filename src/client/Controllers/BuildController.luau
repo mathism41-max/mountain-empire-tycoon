@@ -155,6 +155,11 @@ local CAMERA_BLEND = 5 -- vitesse du glissement vers la vue d'ensemble (1/s)
 local OVERVIEW_FOCUS_FRACTION = 0.14
 local OVERVIEW_DISTANCE_FACTOR = 0.9
 local OVERVIEW_DISTANCE_MIN = 200 * MAP
+-- Plafond en studs (échelle de l'avatar et des bâtiments, pas de la carte) : à 2,5 studs par mètre, 0,9 x 1 080
+-- donnait ≈ 970 studs (constat du 2026-12-06 : bâtiments minuscules, terrain lointain). À 650 studs, vue à 55° :
+-- sol visible d'environ 370 studs avant le foyer (haut du front de neige) jusqu'au haut des couloirs. Sans effet à
+-- l'échelle 1 (≈ 390).
+local OVERVIEW_DISTANCE_MAX = 650
 local ZOOM_SPEED = 160 * MAP -- studs par seconde
 -- Streaming (phase 3) : la vallée mesure ~1 400 studs de long à l'échelle 2,5 ; en construction, on demande au
 -- moteur de charger le terrain autour du centre des couloirs (le personnage reste au front de neige). Sans effet si
@@ -972,7 +977,11 @@ local function overviewGoal(current: ValleyView): (Vector3, number)
 	end
 	local spanZ = maxZ - minZ
 	local focusLocal = Vector2.new((minX + maxX) / 2, minZ + spanZ * OVERVIEW_FOCUS_FRACTION)
-	local goalDistance = math.clamp(spanZ * OVERVIEW_DISTANCE_FACTOR, OVERVIEW_DISTANCE_MIN, ZOOM_MAX)
+	local goalDistance = math.clamp(
+		spanZ * OVERVIEW_DISTANCE_FACTOR,
+		math.min(OVERVIEW_DISTANCE_MIN, OVERVIEW_DISTANCE_MAX),
+		math.min(ZOOM_MAX, OVERVIEW_DISTANCE_MAX)
+	)
 	return clampFocus(current, worldAt(current, focusLocal, current.originCFrame.Y)), goalDistance
 end
 
