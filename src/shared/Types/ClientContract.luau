@@ -37,6 +37,7 @@ local ValleyAttributes = table.freeze({
 	OriginCFrame = "OriginCFrame", -- CFrame : repère local de la vallée (= Origin.CFrame)
 	BoundsMin = "BoundsMin", -- Vector3 : coin min du gabarit, repère local (caméra de construction)
 	BoundsMax = "BoundsMax", -- Vector3 : coin max du gabarit, repère local
+	SpawnLocal = "SpawnLocal", -- Vector2 : Spawn dans le plan local (zone interdite à la construction, R1)
 })
 
 -- Attributs d'une Part de zone (Zones/*, tag World.ZoneTag), posés par l'outil greybox.

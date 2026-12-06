@@ -49,6 +49,10 @@ export type StationData = {
 -- Jalon 5 (correctif QA E3-03 b) :
 --   Maintenance        : objets de ce genre en quarantaine au chargement (carte en erreur) : pose, démolition et
 --                        amélioration refusées pendant la session, rien n'est modifié ni écrit
+-- Critère 19c (collisions, risques QA R1 à R3, 2026-12-06), bâtiments seulement :
+--   SpawnArea          : l'emprise touche la zone d'apparition (disque World.SpawnClearRadius autour du Spawn)
+--   OnAvatar           : l'emprise recouvre un avatar (le sien ou celui d'un visiteur, marge World.AvatarClearance)
+--   TooSteep           : le sol sous l'emprise (centre + 4 coins) varie de plus de World.MaxFootingDrop
 export type ActionError =
 	"NotLoaded"
 	| "NotOwner"
@@ -64,6 +68,9 @@ export type ActionError =
 	| "NotLinked"
 	| "TooFar"
 	| "Maintenance"
+	| "SpawnArea"
+	| "OnAvatar"
+	| "TooSteep"
 
 -- Métriques calculées par le serveur (jamais sauvegardées, jamais acceptées du client) : Utilities/SlopeRules
 -- (SlopeMetrics) et Utilities/LiftRules (LiftMetrics), jalon 4.

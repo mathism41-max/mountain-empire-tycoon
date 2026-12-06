@@ -40,6 +40,14 @@
 --                                                              -- SA vallée ; nil sans vallée ni personnage (E3-06)
 --   ValleyService.GetValleyCount(): number
 --   ValleyService.FindValleyAt(world: Vector3): number?       -- vallée dont le gabarit contient ce point (jalon 5)
+--   ValleyService.GetSpawnLocal(index): Vector2?               -- Spawn dans le plan local (zone interdite, R1)
+--   ValleyService.GetAvatarsLocal(index): { Vector2 }          -- personnages de TOUS les joueurs, plan local (R2)
+--   ValleyService.SetSpawnResolver(resolver)                   -- point d'apparition libre (ConstructionService, R1)
+--
+-- Critère 19c (risques QA R1, R2, 2026-12-06) : attribut de vallée SpawnLocal (Vector2) pour l'aperçu client ;
+-- à chaque apparition (arrivée, mort, Reset), le résolveur enregistré (ConstructionService) peut proposer un
+-- point libre si un bâtiment sauvegardé avant la zone interdite recouvre le Spawn. Sans résolveur, ou s'il
+-- échoue : Spawn. Aucun bâtiment n'est déplacé ni supprimé.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -79,6 +87,9 @@ type PlayerState = {
 	connections: { RBXScriptConnection },
 }
 
+-- (joueur, vallée, Spawn local) -> point local où faire apparaître le personnage (nil = le Spawn).
+export type SpawnResolver = (Player, number, Vector2) -> Vector2?
+
 local KICK_FULL = "Ce serveur est complet (6 stations au plus). Rejoins un autre serveur."
 local KICK_NO_MAP = "La carte du jeu est absente de ce serveur. Réessaie dans un instant."
 
@@ -99,6 +110,9 @@ local players: { [Player]: PlayerState } = {}
 local mapError: string? = nil
 local dressingStore: Folder? = nil
 local raycastParams = RaycastParams.new()
+local spawnResolver: SpawnResolver? = nil
+-- Hauteur de la racine du personnage au-dessus du sol d'un point d'apparition de repli (pieds au sol, sans chute).
+local FALLBACK_SPAWN_LIFT = 5
 
 -- ===== Indexation de la carte =====
 
@@ -190,6 +204,7 @@ local function publishValley(valley: Valley)
 	model:SetAttribute(VATTR.OwnerUserId, if owner then owner.UserId else 0)
 	model:SetAttribute(VATTR.OwnerName, if owner then owner.DisplayName else "")
 	model:SetAttribute(VATTR.OriginCFrame, valley.originCFrame)
+	model:SetAttribute(VATTR.SpawnLocal, BuildGeometry.ToLocal(valley.originCFrame, valley.spawn.Position))
 end
 
 -- ===== Attribution =====
@@ -227,7 +242,25 @@ local function placeCharacter(player: Player, character: Model)
 	if valley == nil or root == nil or players[player] ~= state then
 		return
 	end
-	character:PivotTo(valley.spawn.CFrame + Vector3.new(0, 4, 0))
+	local spawnCFrame = valley.spawn.CFrame + Vector3.new(0, 4, 0)
+	-- R1 : un bâtiment sauvegardé avant la zone interdite peut recouvrir le Spawn -> point libre le plus proche.
+	local resolver = spawnResolver
+	if resolver then
+		local spawnLocal = BuildGeometry.ToLocal(valley.originCFrame, valley.spawn.Position)
+		local ok, result = pcall(resolver, player, state.index, spawnLocal)
+		if not ok then
+			warn(`[Valley] Point d'apparition libre non calculé pour {player.UserId} : {result}`)
+		elseif typeof(result) == "Vector2" and (result - spawnLocal).Magnitude > 0.25 then
+			local ground = ValleyService.ToWorld(state.index, result)
+			if ground then
+				spawnCFrame = CFrame.new(ground + Vector3.new(0, FALLBACK_SPAWN_LIFT, 0)) * valley.spawn.CFrame.Rotation
+				print(
+					`[Valley] {player.UserId} apparaît en ({result.X}, {result.Y}) : Spawn recouvert par un bâtiment`
+				)
+			end
+		end
+	end
+	character:PivotTo(spawnCFrame)
 end
 
 local function loadCharacter(player: Player)
@@ -418,6 +451,37 @@ function ValleyService.FindValleyAt(world: Vector3): number?
 		end
 	end
 	return nil
+end
+
+-- R1 : Spawn de la vallée dans le plan local (zone interdite à la construction) ; nil si vallée inconnue.
+function ValleyService.GetSpawnLocal(index: number): Vector2?
+	local valley = valleys[index]
+	return if valley then BuildGeometry.ToLocal(valley.originCFrame, valley.spawn.Position) else nil
+end
+
+-- R2 : positions (plan local de la vallée `index`) des personnages de TOUS les joueurs présents, propriétaire et
+-- visiteurs : aucune pose ne doit enfermer un avatar. Les joueurs d'autres vallées sont loin dans ce plan et
+-- n'interviennent jamais dans le contrôle (distance à l'emprise).
+function ValleyService.GetAvatarsLocal(index: number): { Vector2 }
+	local valley = valleys[index]
+	local list: { Vector2 } = {}
+	if valley == nil then
+		return list
+	end
+	for _, other in Players:GetPlayers() do
+		local character = other.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if root and root:IsA("BasePart") then
+			table.insert(list, BuildGeometry.ToLocal(valley.originCFrame, root.Position))
+		end
+	end
+	return list
+end
+
+-- R1 : enregistre le calcul du point d'apparition libre (ConstructionService.Start ; un seul résolveur, le
+-- dernier gagne). Inversion de dépendance : ValleyService ne requiert pas ConstructionService (pas de cycle).
+function ValleyService.SetSpawnResolver(resolver: SpawnResolver?)
+	spawnResolver = resolver
 end
 
 function ValleyService.GetValleyCount(): number

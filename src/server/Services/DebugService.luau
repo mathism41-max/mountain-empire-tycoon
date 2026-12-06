@@ -23,6 +23,8 @@
 --   D:Invoke("Valleys")                            -> état des 6 vallées
 --   D:Invoke("ForceOpen", on?, cible?)             -> ouverture forcée de la station (Studio ; on = true par défaut)
 --   D:Invoke("Place", kind, x, z, rot, cible?)     -> ConstructionService.Place (mêmes contrôles que BuildPlace)
+--   D:Invoke("PlaceLegacy", kind, x, z, rot, cible?) -> idem SANS zone d'apparition ni contrôle d'avatar (critère
+--                                                    19c : reproduit une station sauvegardée avant la règle, QA C7/C8)
 --   D:Invoke("Remove", id, cible?)                 -> ConstructionService.Remove (remboursement réel)
 --   D:Invoke("Buildings", cible?)                  -> bâtiments sauvegardés + modèles présents dans Station
 -- Jalon 4 (piste, téléski, ouverture) :
@@ -136,6 +138,7 @@ COMMANDS.Help = function(): Reply
 			"Valleys",
 			"ForceOpen [true|false] [cible]",
 			"Place <kind> <x> <z> <rot> [cible]",
+			"PlaceLegacy <kind> <x> <z> <rot> [cible] (sans zone d'apparition ni avatar : ancienne sauvegarde)",
 			"Remove <id> [cible]",
 			"Buildings [cible]",
 			"Slope <x1> <z1> <x2> <z2> <x3> <z3> ... [cible]  (ou Slope {x1, z1, ...} [cible])",
@@ -358,13 +361,21 @@ COMMANDS.ForceOpen = function(first: unknown, second: unknown): Reply
 	return { ok = ok, open = StationService.IsOpen(player), forced = StationService.IsForced(player) }
 end
 
-COMMANDS.Place = function(kind: unknown, x: unknown, z: unknown, rot: unknown, target: unknown): Reply
+local function placeCommand(
+	legacy: boolean,
+	kind: unknown,
+	x: unknown,
+	z: unknown,
+	rot: unknown,
+	target: unknown
+): Reply
 	local player = resolvePlayer(target)
 	if player == nil then
 		return noPlayer(target)
 	end
 	local before = balanceOf(player)
-	local ok, refusal, record, cost = ConstructionService.Place(player, kind, x, z, rot)
+	local placeFn = if legacy then ConstructionService.PlaceLegacyForDebug else ConstructionService.Place
+	local ok, refusal, record, cost = placeFn(player, kind, x, z, rot)
 	local after = balanceOf(player)
 	return {
 		ok = ok,
@@ -379,6 +390,14 @@ COMMANDS.Place = function(kind: unknown, x: unknown, z: unknown, rot: unknown, t
 		text = if after then Format.Money(after) else nil,
 		currentObjective = player:GetAttribute(ATTR.CurrentObjective),
 	}
+end
+
+COMMANDS.Place = function(kind: unknown, x: unknown, z: unknown, rot: unknown, target: unknown): Reply
+	return placeCommand(false, kind, x, z, rot, target)
+end
+
+COMMANDS.PlaceLegacy = function(kind: unknown, x: unknown, z: unknown, rot: unknown, target: unknown): Reply
+	return placeCommand(true, kind, x, z, rot, target)
 end
 
 COMMANDS.Remove = function(id: unknown, target: unknown): Reply

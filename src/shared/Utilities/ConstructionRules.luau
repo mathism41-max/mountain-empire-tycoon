@@ -1,5 +1,5 @@
 --!strict
--- ConstructionRules : règles PURES de la construction de base (intention valide, déblocage, plafonds, zone, chevauchement, portée, fonds, remboursement, revalidation et quarantaine au chargement). Propriétaire : lead-luau-developer.
+-- ConstructionRules : règles PURES de la construction de base (intention valide, déblocage, plafonds, zone, zone d'apparition, chevauchement, avatars, portée, appui au sol, fonds, remboursement, revalidation et quarantaine au chargement, point d'apparition libre). Propriétaire : lead-luau-developer.
 -- Aucun service ni Instance. Le serveur (ConstructionService) DÉCIDE avec ces règles ; le client (BuildController)
 -- les applique seulement pour colorer l'aperçu (indicatif). Testé par tests/unit/Construction.spec.
 -- Montants en CENTIMES. Coordonnées dans le plan local de la vallée (studs). docs/TechnicalArchitecture.md §3.
@@ -9,10 +9,13 @@ local BuildGeometry = require(script.Parent.BuildGeometry)
 local EconomyRules = require(script.Parent.EconomyRules)
 local Limits = require(script.Parent.Parent.Config.Limits)
 local Station = require(script.Parent.Parent.Types.Station)
+local World = require(script.Parent.Parent.Config.World)
 
 type Zone = BuildGeometry.Zone
 type ActionError = Station.ActionError
 type BuildingRecord = Station.BuildingRecord
+
+export type HeightFn = (Vector2) -> number?
 
 -- Forme minimale d'un objet déjà posé (enregistrement serveur ou attributs d'un Model côté client).
 export type Placed = { id: number, kind: string, x: number, z: number, rot: number }
@@ -26,7 +29,15 @@ export type PlacementContext = {
 	-- à plus de Limits.MaxBuildReach du centre. checkReach absent ou false : portée non vérifiée (tests).
 	checkReach: boolean?,
 	reachFrom: Vector2?,
+	-- Critère 19c (risques QA R1 à R3). Champs absents : contrôle non fait (tests anciens).
+	spawnPoint: Vector2?, -- R1 : Spawn de la vallée (plan local) -> refus SpawnArea dans World.SpawnClearRadius
+	avatars: { Vector2 }?, -- R2 : avatars présents (plan local) -> refus OnAvatar à moins de World.AvatarClearance
+	heightAt: HeightFn?, -- R3 : sol sous le centre et les 4 coins -> OutOfZone (sans terrain), TooSteep
 }
+
+-- Appui d'un bâtiment sur le sol (R3). baseY : hauteur monde du pivot (base du modèle) ; foundationDepth :
+-- profondeur de la fondation visuelle sous baseY (0 = aucune) ; drop : écart plus haut - plus bas du sol.
+export type Footing = { baseY: number, foundationDepth: number, drop: number }
 
 export type Removal = { record: BuildingRecord, reason: ActionError }
 
@@ -115,8 +126,143 @@ function ConstructionRules.FindOverlap(
 	return nil
 end
 
--- Contrôle complet d'une pose, dans l'ordre : Invalid, Locked, Cap, OutOfZone, Overlap, TooFar (si demandé), Funds.
--- (La hauteur du terrain, la propriété de la vallée et le débit sont vérifiés par le serveur en plus.)
+-- ===== Critère 19c : apparition, avatars, appui au sol (risques QA R1 à R3) =====
+
+-- R1 : l'emprise touche-t-elle le disque d'apparition (centre `spawn`, rayon World.SpawnClearRadius) ?
+function ConstructionRules.TouchesSpawn(kind: string, p: Vector2, rot: number, spawn: Vector2, radius: number?): boolean
+	local spec = Buildings.Specs[kind]
+	if spec == nil then
+		return false
+	end
+	local distance = BuildGeometry.DistanceToRect(spawn, p, spec.footprint, BuildGeometry.YawOf(rot))
+	return distance < (radius or World.SpawnClearRadius)
+end
+
+-- R2 : l'emprise recouvre-t-elle un avatar (à moins de World.AvatarClearance de son bord) ?
+function ConstructionRules.CoversAvatar(
+	kind: string,
+	p: Vector2,
+	rot: number,
+	avatars: { Vector2 },
+	clearance: number?
+): boolean
+	local spec = Buildings.Specs[kind]
+	if spec == nil then
+		return false
+	end
+	local margin = clearance or World.AvatarClearance
+	local yaw = BuildGeometry.YawOf(rot)
+	for _, avatar in avatars do
+		if BuildGeometry.DistanceToRect(avatar, p, spec.footprint, yaw) < margin then
+			return true
+		end
+	end
+	return false
+end
+
+-- R2 : distance (studs, entière) devant l'avatar où démarre la visée de construction : demi-diagonale de la plus
+-- grande emprise (vraie à tout cran de rotation) + World.AvatarClearance + 2 de marge. Un bâtiment posé là sans
+-- bouger la visée ne recouvre jamais l'avatar (testé).
+function ConstructionRules.AimStartDistance(): number
+	local largest = 0
+	for _, spec in Buildings.Specs do
+		largest = math.max(largest, spec.footprint.Magnitude / 2)
+	end
+	return math.ceil(largest + World.AvatarClearance + 2)
+end
+
+-- R3 : points d'appui d'un bâtiment (centre puis 4 coins de l'emprise orientée) ; {} si genre inconnu.
+function ConstructionRules.FootingSamples(kind: string, p: Vector2, rot: number): { Vector2 }
+	local spec = Buildings.Specs[kind]
+	if spec == nil then
+		return {}
+	end
+	return BuildGeometry.FootprintSamples(p, spec.footprint, BuildGeometry.YawOf(rot))
+end
+
+-- R3 : appui d'un bâtiment à partir du sol au centre et des extrêmes (plus bas, plus haut) des 5 points.
+-- - Service (location, café, socle de pierre) : base au sol du CENTRE (moins World.FootingSink) ; si un coin
+--   aval descend plus bas, fondation visuelle jusqu'au point le plus bas (+ 0,3 stud enterré) : jamais de jour.
+--   Côté amont, la base s'enfonce d'au plus (plus haut - centre), borné par World.MaxFootingDrop à la pose.
+-- - Décoration (sapin, banc, lampadaire : petits pieds) : base au point le PLUS BAS, sans fondation : rien ne
+--   flotte, le pied amont s'enfonce un peu dans la neige.
+function ConstructionRules.FootingFrom(kind: string, center: number, low: number, high: number): Footing
+	local spec = Buildings.Specs[kind]
+	local drop = math.max(0, high - low)
+	if spec ~= nil and spec.category == "Service" then
+		local baseY = center - World.FootingSink
+		local gap = baseY - low
+		return { baseY = baseY, foundationDepth = if gap > 0.05 then gap + 0.3 else 0, drop = drop }
+	end
+	return { baseY = low - World.FootingSink, foundationDepth = 0, drop = drop }
+end
+
+-- R3 : mesure l'appui avec la hauteur injectée. nil si le genre est inconnu ou si un des 5 points n'a pas de
+-- terrain (l'appelant refuse alors OutOfZone).
+function ConstructionRules.MeasureFooting(kind: string, p: Vector2, rot: number, heightAt: HeightFn): Footing?
+	local samples = ConstructionRules.FootingSamples(kind, p, rot)
+	if #samples == 0 then
+		return nil
+	end
+	local low, high, missing = BuildGeometry.HeightRange(samples, heightAt)
+	local center = heightAt(samples[1])
+	if missing > 0 or low == nil or high == nil or center == nil then
+		return nil
+	end
+	return ConstructionRules.FootingFrom(kind, center, low, high)
+end
+
+-- R1 (stations sauvegardées avant la zone interdite) : point d'apparition libre le plus proche du Spawn. Le
+-- Spawn lui-même s'il est à au moins `clearance` (World.AvatarClearance) de toute emprise ; sinon, anneaux de
+-- World.SpawnSearchStep studs jusqu'à World.SpawnSearchRadius, en commençant vers -Z (le bas du front de neige,
+-- loin du versant). `isAllowed` (facultatif) écarte un candidat (ex. sans terrain). nil si rien n'est libre :
+-- l'appelant garde le Spawn. Ne déplace ni ne supprime aucun bâtiment.
+function ConstructionRules.FindSpawnPoint(
+	spawn: Vector2,
+	buildings: { Placed },
+	isAllowed: ((Vector2) -> boolean)?,
+	clearance: number?
+): Vector2?
+	local margin = clearance or World.AvatarClearance
+	local function isFree(point: Vector2): boolean
+		for _, placed in buildings do
+			local spec = Buildings.Specs[placed.kind]
+			if spec ~= nil then
+				local distance = BuildGeometry.DistanceToRect(
+					point,
+					Vector2.new(placed.x, placed.z),
+					spec.footprint,
+					BuildGeometry.YawOf(placed.rot)
+				)
+				if distance < margin then
+					return false
+				end
+			end
+		end
+		return true
+	end
+	if isFree(spawn) then
+		return spawn
+	end
+	local step = math.max(World.SpawnSearchStep, 1)
+	local radius = step
+	while radius <= World.SpawnSearchRadius do
+		local count = math.max(8, math.ceil(2 * math.pi * radius / step))
+		for k = 0, count - 1 do
+			local angle = -math.pi / 2 + 2 * math.pi * k / count
+			local candidate = BuildGeometry.SnapPoint(spawn + Vector2.new(math.cos(angle), math.sin(angle)) * radius)
+			if isFree(candidate) and (isAllowed == nil or isAllowed(candidate)) then
+				return candidate
+			end
+		end
+		radius += step
+	end
+	return nil
+end
+
+-- Contrôle complet d'une pose, dans l'ordre : Invalid, Locked, Cap, OutOfZone, SpawnArea (si spawnPoint),
+-- Overlap, OnAvatar (si avatars), TooFar (si demandé), OutOfZone / TooSteep (si heightAt), Funds.
+-- (La propriété de la vallée et le débit sont vérifiés par le serveur en plus.)
 -- Renvoie (accepté, refus, prix en centimes si le genre est connu).
 function ConstructionRules.CheckPlacement(
 	context: PlacementContext,
@@ -140,11 +286,29 @@ function ConstructionRules.CheckPlacement(
 	if not ConstructionRules.InZone(context.zones, spec.kind, p, r) then
 		return false, "OutOfZone", spec.cost
 	end
+	local spawn = context.spawnPoint
+	if spawn ~= nil and ConstructionRules.TouchesSpawn(spec.kind, p, r, spawn) then
+		return false, "SpawnArea", spec.cost
+	end
 	if ConstructionRules.FindOverlap(context.buildings, spec.kind, p, r, nil) ~= nil then
 		return false, "Overlap", spec.cost
 	end
+	local avatars = context.avatars
+	if avatars ~= nil and ConstructionRules.CoversAvatar(spec.kind, p, r, avatars) then
+		return false, "OnAvatar", spec.cost
+	end
 	if context.checkReach and not ConstructionRules.WithinReach(context.reachFrom, { p }) then
 		return false, "TooFar", spec.cost
+	end
+	local heightAt = context.heightAt
+	if heightAt ~= nil then
+		local footing = ConstructionRules.MeasureFooting(spec.kind, p, r, heightAt)
+		if footing == nil then
+			return false, "OutOfZone", spec.cost
+		end
+		if footing.drop > World.MaxFootingDrop then
+			return false, "TooSteep", spec.cost
+		end
 	end
 	if context.balance ~= nil and spec.cost > context.balance then
 		return false, "Funds", spec.cost
@@ -203,7 +367,9 @@ end
 -- Revalidation des bâtiments relus au chargement (D2 : terrain fixe, mais la carte ou les règles peuvent
 -- changer entre deux versions). Dans l'ordre de la liste : genre inconnu -> Invalid ; plafond -> Cap ; hors
 -- zone -> OutOfZone ; chevauchement d'un objet déjà gardé -> Overlap. Le déblocage (station ouverte) n'est pas
--- revérifié : un objet posé le reste. Renvoie (gardés, retirés avec leur raison) ; ne modifie pas `records`.
+-- revérifié : un objet posé le reste. Zone d'apparition, avatars et pente (critère 19c) ne sont PAS revérifiés :
+-- un bâtiment sauvegardé sur le Spawn est gardé, l'avatar apparaît ailleurs (FindSpawnPoint).
+-- Renvoie (gardés, retirés avec leur raison) ; ne modifie pas `records`.
 function ConstructionRules.Revalidate(records: { BuildingRecord }, zones: { Zone }): ({ BuildingRecord }, { Removal })
 	local kept: { BuildingRecord } = {}
 	local removed: { Removal } = {}

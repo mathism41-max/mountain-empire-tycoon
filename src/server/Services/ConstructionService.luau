@@ -33,11 +33,23 @@
 --     gifted (remboursement 0 €), et consomme un cadeau dans le même pas (InsertThenPay : objet inscrit avant).
 --   * Correctif QA E3-03 b : pendant une quarantaine de reconstruction, Place, Remove et Upgrade sont refusés
 --     ("Maintenance") : rien n'est modifié ni écrit pendant la session.
+-- - Critère 19c (risques QA R1 à R3, 2026-12-06), décidés ici par les règles pures (ConstructionRules) :
+--   * R1 : pose refusée "SpawnArea" si l'emprise touche le disque World.SpawnClearRadius autour du Spawn ; à
+--     chaque apparition, résolveur ValleyService.SetSpawnResolver -> ConstructionRules.FindSpawnPoint : si un
+--     bâtiment sauvegardé AVANT cette règle recouvre le Spawn, l'avatar apparaît au point libre le plus proche
+--     (le bâtiment est gardé, jamais supprimé ni remboursé d'office).
+--   * R2 : pose refusée "OnAvatar" si l'emprise passe à moins de World.AvatarClearance d'un personnage (le sien
+--     ou celui d'un visiteur : ValleyService.GetAvatarsLocal). Refus plutôt que déplacement de l'avatar : aucune
+--     téléportation (qui pourrait elle-même tomber dans un objet ou hors du terrain), règle pure et testable.
+--   * R3 : sol mesuré sous le centre et les 4 coins (ConstructionRules.MeasureFooting) ; pose refusée
+--     "OutOfZone" sans terrain, "TooSteep" au-delà de World.MaxFootingDrop. Modèle : base au sol du centre et
+--     fondation de pierre jusqu'au coin le plus bas (location, café), ou base au point le plus bas (décorations).
 --
 -- API publique (serveur seulement) :
 --   ConstructionService.BuildingsChanged : Signal<(Player)>
 --   ConstructionService.Place(player, kind, x, z, rot): (boolean, ActionError?, BuildingRecord?, number?)
 --       4e valeur : prix en centimes (débité si accepté ; prix refusé sinon, si le genre est connu)
+--   ConstructionService.PlaceLegacyForDebug(player, kind, x, z, rot)  -- Studio : sans SpawnArea ni OnAvatar (QA C7/C8)
 --   ConstructionService.Remove(player, id): (boolean, ActionError?, number?, BuildingRecord?)
 --       3e valeur : remboursement en centimes
 --   ConstructionService.GetBuildings(player): { BuildingRecord }?   -- copie
@@ -55,6 +67,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local BuildGeometry = require(Shared.Utilities.BuildGeometry)
@@ -72,6 +85,7 @@ local Network = require(Shared.Types.Network)
 local Signal = require(Shared.Utilities.Signal)
 local Station = require(Shared.Types.Station)
 local StationLedger = require(Shared.Utilities.StationLedger)
+local World = require(Shared.Config.World)
 
 local EconomyService = require(script.Parent.EconomyService)
 local LiftService = require(script.Parent.LiftService)
@@ -104,6 +118,14 @@ end
 
 -- ===== Modèles =====
 
+-- Hauteur du terrain (rayon vertical de ValleyService) sous un point local de la vallée, nil sans terrain.
+local function heightFn(index: number): ConstructionRules.HeightFn
+	return function(p: Vector2): number?
+		local ground = ValleyService.ToWorld(index, p)
+		return if ground then ground.Y else nil
+	end
+end
+
 local function spawnModel(player: Player, index: number, record: BuildingRecord): Model?
 	local folder = ValleyService.GetStationFolder(index)
 	local origin = ValleyService.GetOriginCFrame(index)
@@ -127,8 +149,15 @@ local function spawnModel(player: Player, index: number, record: BuildingRecord)
 	model:SetAttribute(BATTR.Paid, record.paid)
 	model:SetAttribute(BATTR.Level, record.level)
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	-- Base légèrement enfoncée (0,2 stud) : pas de jour sous les murs sur une neige à peine inégale.
-	model:PivotTo(BuildGeometry.ObjectCFrame(origin, p, record.rot, ground.Y - 0.2))
+	-- R3 : sol sous le centre et les 4 coins. Bâtiment : base au centre (enfoncée de World.FootingSink) et
+	-- fondation jusqu'au coin le plus bas ; décoration : base au point le plus bas. Sans mesure complète (coin
+	-- hors terrain, improbable après la revalidation) : base au centre, comme avant.
+	local footing = ConstructionRules.MeasureFooting(record.kind, p, record.rot, heightFn(index))
+	local baseY = if footing then footing.baseY else ground.Y - World.FootingSink
+	model:PivotTo(BuildGeometry.ObjectCFrame(origin, p, record.rot, baseY))
+	if footing and footing.foundationDepth > 0 then
+		BuildingModels.AddFoundation(model, record.kind, footing.foundationDepth)
+	end
 	BuildingModels.AddLevelBadge(model, record.level)
 	model.Parent = folder
 	return model
@@ -160,12 +189,15 @@ end
 
 -- ===== API publique =====
 
-function ConstructionService.Place(
+-- Pose. `legacyClearance` (MET_Debug "PlaceLegacy", Studio seulement) : SANS les contrôles SpawnArea et
+-- OnAvatar, pour reproduire une station sauvegardée avant le critère 19c (tests QA C7 / C8).
+local function place(
 	player: Player,
 	kind: unknown,
 	x: unknown,
 	z: unknown,
-	rot: unknown
+	rot: unknown,
+	legacyClearance: boolean
 ): (boolean, ActionError?, BuildingRecord?, number?)
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
@@ -196,12 +228,13 @@ function ConstructionService.Place(
 		balance = if useGift then nil else data.cents,
 		checkReach = true,
 		reachFrom = ValleyService.GetCharacterLocal(player),
+		-- Critère 19c : zone d'apparition (R1), avatars présents (R2), sol sous le centre et les 4 coins (R3).
+		spawnPoint = if legacyClearance then nil else ValleyService.GetSpawnLocal(index),
+		avatars = if legacyClearance then nil else ValleyService.GetAvatarsLocal(index),
+		heightAt = heightFn(index),
 	}, spec.kind, p.X, p.Y, r)
 	if not ok then
 		return false, refusal, nil, spec.cost
-	end
-	if not hasGround(index, spec.kind, p, r) then
-		return false, "OutOfZone", nil, spec.cost
 	end
 	-- E3-02 : enregistré AVANT le débit (ou la consommation du cadeau), retiré si refusé (StationLedger).
 	local placed, record, failure = StationLedger.InsertThenPay(station, station.buildings, function(id: number)
@@ -249,6 +282,31 @@ function ConstructionService.Place(
 		ObjectiveService.Complete(player, spec.objective)
 	end
 	return true, nil, record, price
+end
+
+function ConstructionService.Place(
+	player: Player,
+	kind: unknown,
+	x: unknown,
+	z: unknown,
+	rot: unknown
+): (boolean, ActionError?, BuildingRecord?, number?)
+	return place(player, kind, x, z, rot, false)
+end
+
+-- MET_Debug "PlaceLegacy" (Studio seulement, refusé "Invalid" ailleurs) : pose comme une ancienne version, sans
+-- zone d'apparition ni contrôle d'avatar (tout le reste est vérifié, prix débité). Sert à tester R1 au retour.
+function ConstructionService.PlaceLegacyForDebug(
+	player: Player,
+	kind: unknown,
+	x: unknown,
+	z: unknown,
+	rot: unknown
+): (boolean, ActionError?, BuildingRecord?, number?)
+	if not RunService:IsStudio() then
+		return false, "Invalid", nil, nil
+	end
+	return place(player, kind, x, z, rot, true)
 end
 
 function ConstructionService.Remove(player: Player, id: unknown): (boolean, ActionError?, number?, BuildingRecord?)
@@ -598,12 +656,25 @@ local function forget(player: Player)
 	built[player] = nil
 end
 
+-- R1 : point d'apparition libre si un bâtiment sauvegardé recouvre le Spawn (ConstructionRules.FindSpawnPoint) ;
+-- candidat seulement s'il a du terrain. nil -> ValleyService garde le Spawn.
+local function resolveSpawn(player: Player, index: number, spawnLocal: Vector2): Vector2?
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or ValleyService.GetValleyIndex(player) ~= index then
+		return nil
+	end
+	return ConstructionRules.FindSpawnPoint(spawnLocal, profile.Data.station.buildings :: { any }, function(p: Vector2)
+		return ValleyService.ToWorld(index, p) ~= nil
+	end)
+end
+
 function ConstructionService.Init() end
 
 function ConstructionService.Start()
 	Net.OnServerEvent(Network.Names.BuildPlace, validatePlace, onBuildPlace)
 	Net.OnServerEvent(Network.Names.BuildRemove, validateRemove, onBuildRemove)
 	Net.OnServerEvent(Network.Names.BuildUpgrade, validateRemove, onBuildUpgrade)
+	ValleyService.SetSpawnResolver(resolveSpawn)
 	ValleyService.ValleyOccupied:Connect(rebuild)
 	ValleyService.ValleyReleased:Connect(forget)
 	Players.PlayerRemoving:Connect(forget)

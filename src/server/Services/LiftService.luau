@@ -40,6 +40,7 @@ local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
 local ConstructionRules = require(Shared.Utilities.ConstructionRules)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
+local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local BuildingModels = require(Shared.Utilities.BuildingModels)
 local Format = require(Shared.Utilities.Format)
 local Guard = require(Shared.Utilities.Guard)
@@ -147,6 +148,15 @@ local function spawnModel(player: Player, index: number, record: LiftRecord, met
 		pylonHeights[position] = heightAt(pylon)
 			or (metrics.bottomHeight + (metrics.topHeight - metrics.bottomHeight) * t)
 	end
+	-- Critère 19c (R3) : sol le plus bas sous les 4 coins de chaque socle -> fondation jusqu'au sol (jamais de
+	-- gare qui flotte en pente). Les mesures de jeu (longueur, dénivelé, liaison) restent prises au centre.
+	local along = record.top - record.bottom
+	local bottomLow = BuildGeometry.HeightRange(
+		LiftRules.StationSamples(record.bottom, along, TrackModels.StationSizes.Bottom),
+		heightAt
+	)
+	local topLow =
+		BuildGeometry.HeightRange(LiftRules.StationSamples(record.top, along, TrackModels.StationSizes.Top), heightAt)
 	local model = TrackModels.CreateLift(origin, {
 		bottom = record.bottom,
 		top = record.top,
@@ -154,6 +164,8 @@ local function spawnModel(player: Player, index: number, record: LiftRecord, met
 		topHeight = metrics.topHeight,
 		pylons = metrics.pylons,
 		pylonHeights = pylonHeights,
+		bottomLow = bottomLow,
+		topLow = topLow,
 	})
 	model.Name = `Lift_{record.id}`
 	model:SetAttribute(LATTR.LiftId, record.id)

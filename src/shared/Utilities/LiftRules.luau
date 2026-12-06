@@ -213,6 +213,14 @@ function LiftRules.Suggest(context: LiftContext, slopeStart: Vector2, slopeEnd: 
 	return nil, nil
 end
 
+-- Critère 19c (R3) : points d'appui du socle carré d'une gare (côté `side` studs, orienté selon la ligne
+-- `along` = haut - bas) : centre puis 4 coins. Le serveur y mesure le sol le plus bas (fondation visuelle,
+-- TrackModels.CreateLift) ; la longueur, le dénivelé et la liaison restent mesurés au CENTRE (inchangés).
+function LiftRules.StationSamples(p: Vector2, along: Vector2, side: number): { Vector2 }
+	local yaw = if along.Magnitude > 1e-6 then math.atan2(along.X, along.Y) else 0
+	return BuildGeometry.FootprintSamples(p, Vector2.new(side, side), yaw)
+end
+
 -- Contrôle complet d'une intention LiftPlace (nombres venant du client ou de MET_Debug).
 function LiftRules.Check(
 	context: LiftContext,

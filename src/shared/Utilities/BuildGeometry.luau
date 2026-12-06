@@ -203,6 +203,43 @@ function BuildGeometry.RectsOverlap(
 	return true
 end
 
+-- ===== Dégagements et appuis au sol (critère 19c, risques QA R1 à R3) =====
+
+-- Distance à plat du point p au rectangle orienté (centre, taille complète, yaw) ; 0 si p est dedans.
+function BuildGeometry.DistanceToRect(p: Vector2, center: Vector2, size: Vector2, yaw: number): number
+	local q = BuildGeometry.Unrotate(p - center, yaw)
+	local dx = math.max(math.abs(q.X) - size.X / 2, 0)
+	local dz = math.max(math.abs(q.Y) - size.Y / 2, 0)
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+-- Points d'appui d'une emprise : centre d'abord, puis les quatre coins (BuildGeometry.Corners).
+function BuildGeometry.FootprintSamples(center: Vector2, size: Vector2, yaw: number): { Vector2 }
+	local samples = { center }
+	for _, corner in BuildGeometry.Corners(center, size, yaw) do
+		table.insert(samples, corner)
+	end
+	return samples
+end
+
+-- Hauteurs du sol sous des points (heightAt injectée, nil = pas de terrain). Renvoie (plus basse, plus haute,
+-- nombre de points sans terrain) ; (nil, nil, n) si aucun point n'a de terrain.
+function BuildGeometry.HeightRange(points: { Vector2 }, heightAt: (Vector2) -> number?): (number?, number?, number)
+	local low: number? = nil
+	local high: number? = nil
+	local missing = 0
+	for _, point in points do
+		local height = heightAt(point)
+		if height == nil or height ~= height then
+			missing += 1
+		else
+			low = if low == nil then height else math.min(low, height)
+			high = if high == nil then height else math.max(high, height)
+		end
+	end
+	return low, high, missing
+end
+
 -- ===== Lignes (piste, téléski, portée ; jalon 4) =====
 
 -- Distance du point p au segment [a, b] du plan.

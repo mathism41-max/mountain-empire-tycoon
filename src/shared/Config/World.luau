@@ -42,6 +42,14 @@ export type WorldConfig = {
 	DefaultBoundsMax: Vector2,
 	VisitorEntrance: Vector2,
 	VisitorExit: Vector2,
+	-- Critère 19c (collisions, risques QA R1 à R3, 2026-12-06) : constantes techniques en studs.
+	SpawnClearRadius: number, -- rayon de la zone interdite à la construction autour du Spawn (R1)
+	AvatarClearance: number, -- marge autour d'un avatar : aucune emprise posée à moins de cette distance (R2)
+	SpawnSearchStep: number, -- pas des anneaux de la recherche d'un point d'apparition libre (R1, stations anciennes)
+	SpawnSearchRadius: number, -- rayon maximal de cette recherche
+	MaxFootingDrop: number, -- écart de hauteur maximal du sol sous une emprise (centre + 4 coins) à la pose (R3)
+	FootingSink: number, -- enfoncement de la base sous le sol du centre (pas de jour sous les murs)
+	FoundationOverlap: number, -- la fondation remonte de N studs DANS la base (aucun joint visible)
 	MetersToStuds: (meters: number) -> number,
 	StudsToMeters: (studs: number) -> number,
 }
@@ -74,6 +82,19 @@ local World: WorldConfig = table.freeze({
 	DefaultBoundsMax = Vector2.new(200, 440),
 	VisitorEntrance = Vector2.new(-30, -116),
 	VisitorExit = Vector2.new(30, -116),
+	-- R1 : le Spawn de la greybox, (0, -100) local, est DANS la zone Building. Un disque de 12 studs autour de lui
+	-- reste libre : l'avatar (2 studs de large) en sort sans toucher un mur, la caméra n'est pas dans un toit.
+	SpawnClearRadius = 12,
+	-- R2 : un avatar R15 tient dans un cercle de ~1,5 stud ; 3 studs couvrent aussi le léger décalage entre la
+	-- position vue par le serveur et celle du client.
+	AvatarClearance = 3,
+	SpawnSearchStep = 4,
+	SpawnSearchRadius = 80,
+	-- R3 : au-delà de 3 studs d'écart sous l'emprise, la pose est refusée (TooSteep) ; en deçà, la fondation
+	-- visuelle reste courte et le côté amont s'enfonce de 1,5 stud au plus. Front de neige de la greybox : plat.
+	MaxFootingDrop = 3,
+	FootingSink = 0.2,
+	FoundationOverlap = 0.5,
 	MetersToStuds = function(meters: number): number
 		return meters * STUDS_PER_METER
 	end,

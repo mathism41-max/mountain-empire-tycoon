@@ -8,6 +8,12 @@
 -- point par point, téléski gare par gare) <-> mode simple (départ + arrivée, piste et téléski conseillés).
 -- V (« vue avancée ») plutôt que M : même position en AZERTY et en QWERTY (docs/ui/HUD.md §3 point 7 ; KeyCode.M
 -- est la touche « , » en AZERTY). À éviter pour la même raison : A, Q, Z, W, M.
+-- Phase 2 (écran Paramètres) : action OpenSettings (contexte Explore, actif aussi pendant la construction) :
+-- manette Options / Start (ButtonStart, demande de l'ui-ux et du Studio Director : la croix directionnelle sert à
+-- naviguer dans l'écran) ; clavier P (même place en AZERTY et QWERTY ; Échap est réservé à Roblox) ; tactile :
+-- bouton engrenage du HUD (InputController.BindUIButton, repli MenuController.Toggle).
+-- À VÉRIFIER EN STUDIO ET SUR PS5 : Roblox ouvre aussi son propre menu avec Options / Start (SETTINGS_SPEC §4) ;
+-- si l'appui ouvre les deux menus ou n'arrive jamais au jeu, changer cette seule liaison.
 --
 -- Les touches sont données par NOM d'Enum.KeyCode (chaînes) et résolues à l'exécution sous pcall : un nom
 -- absent de la version de Roblox (ex. "MouseLeftButton", "MouseWheel", à vérifier en Studio) désactive cette
@@ -28,6 +34,7 @@ export type ActionName =
 	| "Remove"
 	| "Upgrade"
 	| "ToggleAdvanced"
+	| "OpenSettings"
 	| "CameraPan"
 	| "CameraZoom"
 	| "DebugShowEconomy"
@@ -93,6 +100,15 @@ local InputActions: InputActionsConfig = deepFreeze({
 					bindings = {
 						{ device = "Gamepad", key = "ButtonY" }, -- Triangle
 						{ device = "KeyboardMouse", key = "B" },
+					},
+				},
+				{
+					-- Phase 2 : ouvrir / fermer l'écran Paramètres (MenuController).
+					name = "OpenSettings",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonStart" }, -- Options (PS5) / Start : à vérifier en Studio
+						{ device = "KeyboardMouse", key = "P" },
 					},
 				},
 			},

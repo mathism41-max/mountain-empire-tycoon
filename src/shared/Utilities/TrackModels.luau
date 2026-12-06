@@ -142,6 +142,10 @@ function TrackModels.CreateSlope(originCFrame: CFrame, shape: SlopeShape): Model
 	return model
 end
 
+-- Côté des socles carrés des gares (studs) : gare aval 12, gare amont 9. Lu par LiftService pour mesurer le sol
+-- sous les 4 coins (critère 19c, R3).
+TrackModels.StationSizes = table.freeze({ Bottom = 12, Top = 9 })
+
 export type LiftShape = {
 	bottom: Vector2,
 	top: Vector2,
@@ -149,7 +153,14 @@ export type LiftShape = {
 	topHeight: number,
 	pylons: { Vector2 },
 	pylonHeights: { number },
+	-- R3 (facultatif) : sol le plus bas sous le centre et les 4 coins du socle de chaque gare. S'il est plus bas
+	-- que le dessous du socle, une fondation de métal descend jusqu'à lui (la gare ne flotte jamais en pente).
+	bottomLow: number?,
+	topLow: number?,
 }
+
+local FOUNDATION_TOP = 0.3 -- = centre du socle (posé à height + 0,3, épaisseur 1) : remonte dans le socle
+local FOUNDATION_BURY = 0.3 -- enterrée sous le point le plus bas
 
 -- Gares, pylônes, deux câbles (montée / descente) et perches fixes sur le câble montant (animation : plus tard,
 -- côté client). Pivot du Model : gare aval.
@@ -164,11 +175,31 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 		local world = worldAt(originCFrame, p, height + y)
 		return CFrame.lookAt(world, world + direction)
 	end
+	-- Fondation sous un socle (R3) : du centre du socle jusqu'à 0,3 stud sous le sol le plus bas, si le dessous du
+	-- socle (height - 0,2) est au-dessus de ce sol. 0,2 stud en retrait de chaque bord (pas de scintillement).
+	local function addFoundation(name: string, p: Vector2, height: number, low: number?, side: number)
+		if low == nil or low >= height - 0.25 then
+			return
+		end
+		local bottom = low - FOUNDATION_BURY
+		local size = height + FOUNDATION_TOP - bottom
+		addPart(
+			model,
+			name,
+			Vector3.new(side - 0.4, size, side - 0.4),
+			stationCFrame(p, height, FOUNDATION_TOP - size / 2),
+			COLORS.Metal,
+			true
+		)
+	end
+	local bottomSide, topSide = TrackModels.StationSizes.Bottom, TrackModels.StationSizes.Top
+	addFoundation("BottomFoundation", shape.bottom, shape.bottomHeight, shape.bottomLow, bottomSide)
+	addFoundation("TopFoundation", shape.top, shape.topHeight, shape.topLow, topSide)
 	-- Gare aval (plus grande, avec moteur) et gare amont.
 	addPart(
 		model,
 		"BottomBase",
-		Vector3.new(12, 1, 12),
+		Vector3.new(bottomSide, 1, bottomSide),
 		stationCFrame(shape.bottom, shape.bottomHeight, 0.3),
 		COLORS.Metal,
 		true
@@ -189,7 +220,14 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 		COLORS.Roof,
 		true
 	)
-	addPart(model, "TopBase", Vector3.new(9, 1, 9), stationCFrame(shape.top, shape.topHeight, 0.3), COLORS.Metal, true)
+	addPart(
+		model,
+		"TopBase",
+		Vector3.new(topSide, 1, topSide),
+		stationCFrame(shape.top, shape.topHeight, 0.3),
+		COLORS.Metal,
+		true
+	)
 	addPart(
 		model,
 		"TopHouse",

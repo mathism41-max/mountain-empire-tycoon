@@ -14,6 +14,10 @@
 -- - Bulles (Strings.Bubbles) : 4 au plus à la fois. Pièces : forfaits à la gare aval, locations devant la location,
 --   chocolats devant le café (montant cumulé de la seconde).
 -- - Aucun instantané depuis 3 s (fenêtre fermée, autre vallée, station fermée) : figurants masqués.
+-- - Critère 19c (risque QA R3, 2026-12-06) : un figurant ou une pièce inutilisé est RANGÉ HORS du Workspace
+--   (Parent = nil, référence gardée dans le pool) au lieu d'être déplacé à Y = -500, qui est la hauteur de
+--   destruction par défaut (Workspace.FallenPartsDestroyHeight) : rien ne dépend plus de cette valeur, et un
+--   figurant rangé ne coûte ni rendu ni physique.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -57,6 +61,7 @@ type Geometry = {
 }
 
 type Figure = {
+	model: Model,
 	root: Part,
 	parts: { BasePart },
 	skis: { BasePart },
@@ -138,13 +143,12 @@ local function weldTo(root: Part, part: BasePart, offset: CFrame)
 	weld.Parent = part
 end
 
-local function newFigure(parent: Instance, index: number): Figure
+local function newFigure(index: number): Figure
 	local model = Instance.new("Model")
 	model.Name = `Visitor{index}`
 	local jacket = JACKETS[(index - 1) % #JACKETS + 1]
 	local root = newPart("Root", Vector3.new(1.4, 2, 0.8), jacket, model)
 	root.Anchored = true
-	root.CFrame = CFrame.new(0, -500, 0)
 	local parts: { BasePart } = { root }
 	local legs = newPart("Legs", Vector3.new(1.2, 1.6, 0.7), Color3.fromHex("2A2F3A"), model)
 	weldTo(root, legs, CFrame.new(0, -1.8, 0))
@@ -187,11 +191,35 @@ local function newFigure(parent: Instance, index: number): Figure
 	text.Parent = frame
 	bubble.Parent = model
 	model.PrimaryPart = root
-	model.Parent = parent
-	return { root = root, parts = parts, skis = skis, bubble = bubble, bubbleText = text, id = nil, position = nil }
+	-- Créé rangé (hors du Workspace) : showFigure le sort à sa première attribution. Les soudures gardent les
+	-- décalages posés par weldTo.
+	return {
+		model = model,
+		root = root,
+		parts = parts,
+		skis = skis,
+		bubble = bubble,
+		bubbleText = text,
+		id = nil,
+		position = nil,
+	}
 end
 
-local function newCoin(parent: Instance): Coin
+-- Range un figurant hors du Workspace (critère 19c : aucune dépendance à FallenPartsDestroyHeight).
+local function parkFigure(figure: Figure)
+	figure.bubble.Enabled = false
+	figure.model.Parent = nil
+end
+
+-- Remet un figurant rangé dans le dossier des visiteurs (avant de le placer).
+local function showFigure(figure: Figure)
+	local container = folder
+	if container and figure.model.Parent ~= container then
+		figure.model.Parent = container
+	end
+end
+
+local function newCoin(): Coin
 	local part = Instance.new("Part")
 	part.Name = "Coin"
 	part.Size = Vector3.new(0.2, 0.2, 0.2)
@@ -200,8 +228,6 @@ local function newCoin(parent: Instance): Coin
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
-	part.CFrame = CFrame.new(0, -500, 0)
-	part.Parent = parent
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromOffset(120, 36)
 	gui.MaxDistance = 200
@@ -216,6 +242,7 @@ local function newCoin(parent: Instance): Coin
 	label.TextStrokeTransparency = 0.3
 	label.Parent = gui
 	gui.Parent = part
+	-- Rangée hors du Workspace tant qu'elle ne sert pas (critère 19c) : spawnCoin la sort.
 	return { part = part, gui = gui, label = label, startedAt = 0, base = Vector3.zero, active = false }
 end
 
@@ -445,6 +472,7 @@ local function spawnCoin(geo: Geometry, at: Vector2?, cents: number)
 			coin.startedAt = os.clock()
 			coin.base = worldPosition(geo, at, false) + Vector3.new(0, 5, 0)
 			coin.part.CFrame = CFrame.new(coin.base)
+			coin.part.Parent = folder
 			coin.label.Text = `+{Format.Money(cents)}`
 			coin.label.TextTransparency = 0
 			coin.gui.Enabled = true
@@ -460,6 +488,7 @@ local function updateCoins(now: number)
 			if age >= 1 then
 				coin.active = false
 				coin.gui.Enabled = false
+				coin.part.Parent = nil
 			else
 				coin.part.CFrame = CFrame.new(coin.base + Vector3.new(0, age * 4, 0))
 				coin.label.TextTransparency = math.max(0, age * 1.4 - 0.4)
@@ -475,8 +504,7 @@ local function hideAll()
 		if figure.id ~= nil then
 			figure.id = nil
 			figure.position = nil
-			figure.root.CFrame = CFrame.new(0, -500, 0)
-			figure.bubble.Enabled = false
+			parkFigure(figure)
 		end
 	end
 	table.clear(shown)
@@ -557,6 +585,7 @@ local function update(dt: number)
 		local look = if flatHeading.Magnitude > 0.02
 			then CFrame.lookAt(position, position + flatHeading)
 			else CFrame.new(position) * figure.root.CFrame.Rotation
+		showFigure(figure)
 		figure.root.CFrame = look
 		figure.position = position
 		for _, ski in figure.skis do
@@ -574,8 +603,7 @@ local function update(dt: number)
 	for _, figure in free do
 		if figure.position ~= nil then
 			figure.position = nil
-			figure.root.CFrame = CFrame.new(0, -500, 0)
-			figure.bubble.Enabled = false
+			parkFigure(figure)
 		end
 	end
 end
@@ -589,10 +617,10 @@ function VisitorController.Start()
 	folder = container
 	rayParams.FilterDescendantsInstances = { Workspace.Terrain }
 	for index = 1, Economy.Visitors.MaxVisible do
-		table.insert(figures, newFigure(container, index))
+		table.insert(figures, newFigure(index))
 	end
 	for _ = 1, COIN_POOL do
-		table.insert(coins, newCoin(container))
+		table.insert(coins, newCoin())
 	end
 	Net.OnClientEvent(Network.Names.VisitorState, onSnapshot)
 	RunService.Heartbeat:Connect(function(dt: number)

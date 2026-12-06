@@ -1,8 +1,8 @@
 # Écran Paramètres — spécification
 
-Propriétaire : ui-ux · Relecteurs : lead-luau-developer (sauvegarde, performance), qa-engineer · Version 0.1 · 2026-12-06
+Propriétaire : ui-ux · Relecteurs : lead-luau-developer (sauvegarde, performance), qa-engineer · Version 0.2 · 2026-12-06
 Source : `docs/Audit_2026-12-06.md`, section « Interface en jeu et paramètres » (D10, DEC-010), plus D12 (cinématiques, DEC-015) et DEC-020 (vibrations et sons d'action, `GAME_FEEL.md`).
-Statut : **spécification**, rien n'est codé (sauf la partie retours d'action, déjà dans `src/client/UI/Feedback.luau`). Charte : `STYLE_GUIDE.md`.
+Statut : **en cours de code** (2026-12-06). Sauvegarde et validation serveur : faites par le Lead Luau (`SettingsService`, `SettingsController`, statut « vérifié en jeu » non encore atteint pour l'écran). Écran : `src/client/UI/SettingsScreen.luau` (statut « généré », voir §8). Charte : `STYLE_GUIDE.md`.
 
 ## 1. Règles
 - **Aucun réglage ne donne d'avantage de jeu.** Tous agissent sur l'affichage, le son, les contrôles et le confort, jamais sur la simulation, l'économie ou la portée de construction.
@@ -31,7 +31,7 @@ Bas, Moyen, Élevé, Ultra, Personnalisé. Au premier lancement, le préréglage
 En haut de l'écran : bouton **Mode performance** (un appui = Bas + effets visuels d'action « Réduits » ; un second appui rétablit le préréglage précédent).
 
 ## 3. Catégories et réglages
-Onglets dans cet ordre (L1 / R1) : Général, Graphismes, Interface, Contrôles, Audio, Confort, Infos techniques (mode geek).
+Onglets dans cet ordre (L1 / R1), version du prototype : **Graphismes** (préréglage, mode performance, détails), **Contrôles**, **Audio**, **Interface**, **Confort**, **Cinématiques**, **Mode geek** (infos techniques). Les réglages de l'ancien onglet « Général » sont répartis : préréglage et mode performance en tête de Graphismes, cinématiques dans leur propre onglet.
 
 | Catégorie | Réglage | Valeurs (défaut en gras) | Phrase d'explication | Faisabilité |
 |---|---|---|---|---|
@@ -76,14 +76,40 @@ Réglages de Roblox lus et respectés (jamais dupliqués) : `GuiService.ReducedM
 ## 5. Assistant automatique de performance
 Si la moyenne d'images par seconde reste sous 25 (mobile) ou 45 (PC, PS5) pendant 20 s hors chargement, une carte propose une fois par session : « Le jeu rame ? Active le mode performance. » [Activer] [Plus tard]. « Plus tard » deux fois = ne plus proposer (enregistré).
 
-## 6. Sauvegarde (proposition pour le Lead Luau, propriétaire du schéma)
-Champ proposé `settings` dans `Types/PlayerData` (version suivante du schéma) : `{ v = 1, preset, perf, cinematics, graphics = {...}, ui = { scale (par appareil), keyHints, notifications, colorblind }, controls = { vibration, vibrationIntensity, buildSensitivity (par appareil), invertY }, audio = { music, ambience, effects, interface, actionSounds, visualAlerts }, comfort = { visualEffects, reduceShake, reduceFlashes }, geek }`. Valeurs courtes (énumérations en petits entiers, pourcentages entiers) : moins de 300 octets.
-- Une Remote `SettingsSave` (ToServer) au plus une fois toutes les 5 s, validée par le serveur (types, bornes, énumérations ; tout champ inconnu rejeté), sans effet sur la simulation.
-- Lecture au chargement par un attribut ou une Remote ToClient ; à défaut, valeurs par défaut.
-- Les réglages de sensation de jeu passent par `Feedback.SetSettings` (`GAME_FEEL.md` §3).
+## 6. Sauvegarde (forme finale du Lead Luau, schéma v4 du profil)
+Contrat : `src/shared/Types/Settings.luau` ; règles pures : `src/shared/Utilities/SettingsRules.luau` (propriétaire : lead-luau-developer). Champ `settings` du profil (schéma v4), forme lisible :
+`{ v = 1, preset, perf, cinematics, geek, perfDeclines, graphics = { shadows, post, snow, distance, tracks, visitors, aurora, materials, fov, brightness }, ui = { scale = { Gamepad, KeyboardMouse, Touch }, keyHints, notifications, colorblind }, controls = { vibration, vibrationIntensity, buildSensitivity = { Gamepad, KeyboardMouse, Touch }, invertY }, audio = { music, ambience, effects, interface, actionSounds, visualAlerts }, comfort = { visualEffects, reduceShake, reduceFlashes } }`.
+
+| Champ | Valeurs (défaut en gras) |
+|---|---|
+| `preset` | `Proposed` = **0** (pas encore choisi : le client propose d'après le niveau Roblox, §2), Low 1, Medium 2, High 3, Ultra 4, Custom 5 |
+| `perf` | booléen, **faux** (Mode performance : Bas + effets Réduits appliqués par le client ; `preset` et `graphics` gardés) |
+| `cinematics` | Full **0**, Short 1, Off 2 |
+| `geek` | Off **0**, Compact 1, Detailed 2 |
+| `perfDeclines` | 0..2, **0** : nombre de « Plus tard » de l'assistant (§5) ; 2 = ne plus proposer |
+| `graphics` | énumérations de §2 ; `snow` % 0..100 ; `visitors` 0..15 ; `fov` 60..90 (**70**) ; `brightness` -20..20 (**0**). Défauts = Moyen. Font foi seulement si `preset` = Custom |
+| `ui.scale` | par appareil : Auto **0**, TV 1, PC 2, Mobile 3 |
+| `ui.keyHints` / `notifications` / `colorblind` | Always 0, **Start 1**, Never 2 / **Top 0**, Bottom 1 / **None 0**, Protanopia 1, Deuteranopia 2, Tritanopia 3 |
+| `controls` | `vibration` **vrai** ; `vibrationIntensity` 25, 50, 75, **100** ; `buildSensitivity` 1..10 par appareil (**5**) ; `invertY` **faux** |
+| `audio` | volumes % : **80 / 80 / 100 / 100** ; `actionSounds` **vrai** ; `visualAlerts` **vrai** |
+| `comfort` | `visualEffects` Full **0**, Reduced 1, Off 2 ; `reduceShake` **faux** ; `reduceFlashes` **faux** |
+
+- Disque et attribut Player `Settings` : forme **compacte** (37 entiers, environ 100 octets, plafond 300). Lecture tolérante (`Decode`) côté disque ; validation **stricte** (`Validate`) de la charge venant du client : table complète, aucun champ inconnu, types, bornes, énumérations.
+- Remote `SettingsSave` (ToServer) : serveur limité à un envoi toutes les 5 s ; le client (`SettingsController`) regroupe ses envois (au plus un toutes les 6 s, le dernier état part toujours). Aucun effet sur la simulation.
+- Client : `SettingsController.Get()`, `IsLoaded()`, `Set(patch) -> (ok, raison?)`, signal `Changed`. Lecture de l'attribut une seule fois au chargement ; repli sur les défauts 5 s après `DataState = "Loaded"` si l'attribut manque.
+- Les réglages de sensation de jeu passent par `Feedback.SetSettings` (appliqués par `SettingsController`, `GAME_FEEL.md` §3).
 
 ## 7. Veille (6 décembre 2026, rien de copié)
 Repris de l'audit : réglages séparés plutôt qu'un curseur unique ; bouton Mode performance ; assistant automatique (la plupart des joueurs n'ouvrent jamais les réglages) ; silhouette du décor toujours visible ; respect des réglages d'accessibilité de Roblox ; mode daltonien avec symboles ; luminosité, alertes visuelles, touches personnalisables. Ajouts retenus : champ de vision, Mode performance, assistant, luminosité, alertes visuelles, masquer l'interface, symboles de pistes, accessibilité Roblox, cinématiques.
+
+## 8. Code de l'écran (prototype, statut « généré », non vu en jeu)
+Module `src/client/UI/SettingsScreen.luau` (ui-ux), charte dans `src/client/UI/Theme.luau`, textes dans `Strings.Settings`.
+- API : `Init(controller)`, `Open()`, `Close()`, `Toggle()`, `IsOpen()`, signaux `Opened` et `Closed` ; `GetUiScale()` (facteur pour une interface dessinée en 1280 × 720 de référence) et `UiScaleChanged` ; `GetUiScalePreference()` (facteur seul du réglage : 1 ; 1,1 ; 1,2 ; 1,3, pour une interface en Scale comme le HUD) ; `GetEffectiveGraphics()` (préréglage, Personnalisé ou Bas en Mode performance).
+- Taille de l'interface : Auto = 1,1 à la manette, 1,3 en tactile, 1 au clavier-souris ; Télévision 1,2 ; PC 1 ; Mobile 1,3 ; multiplié par `min(largeur / 1280, hauteur / 720)`, borné à 0,5..3.
+- Préréglage : tant que `preset` = Proposed, l'écran affiche le préréglage conseillé (« Élevé (conseillé) ») sans rien écrire ; changer un détail graphique écrit `preset = Custom` avec la table complète ; choisir un préréglage ou un détail quitte le Mode performance. Champ de vision et luminosité ne font pas partie des préréglages.
+- Manette : seules les lignes sont sélectionnables (groupe fermé aux bords) ; Croix fait défiler la valeur (en boucle), croix gauche / droite règle (maintien = répétition sur les curseurs), L1 / R1 onglets, Carré deux fois en 3 s réinitialise l'onglet (réglages par appareil : appareil actif seulement), Rond ferme. Clavier-souris : clic, flèches de la ligne, survol + flèches du clavier. Tactile : toucher la ligne ou ses flèches.
+- Mode geek : infos (images par seconde, ping, mémoire, niveau Roblox) mesurées seulement quand elles sont affichées ; Compact = une ligne en haut à droite, Détaillé = petit panneau.
+- Pas encore appliqués en jeu (aucun module ne les lit) : détails graphiques, champ de vision, luminosité, aides de touches, daltonisme, sensibilité et inversion de la caméra de construction, volumes Musique et Ambiance, alertes visuelles, cinématiques. Non affichés au prototype : position des notifications, masquer l'interface, réassignation des touches, assistant de performance (§5).
 
 ## Précisions du créateur
 _(à compléter par le propriétaire au fil de l'eau)_

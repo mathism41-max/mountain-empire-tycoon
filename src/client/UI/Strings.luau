@@ -356,4 +356,174 @@ function Strings.FeedbackLevel(level: number): string
 	return `Niv. {level}`
 end
 
+-- Carte d'objectif du HUD : « il te manque 40,00 € · ~3 min » ou « prêt ! » (HudController, Lead Luau).
+Strings.Objective = table.freeze({
+	Missing = "il te manque ",
+	Ready = "prêt !",
+	MinutesPrefix = "~",
+	MinutesSuffix = " min",
+})
+
+-- Écran Paramètres (UI/SettingsScreen, docs/ui/SETTINGS_SPEC.md). Explications : 90 caractères au plus.
+-- Valeurs des énumérations indexées par leur numéro (Types/Settings.Enums). Flèches en ASCII (« < », « > ») :
+-- les glyphes de flèche manquent dans certaines polices (HUD.md §3 point 6).
+Strings.Settings = table.freeze({
+	Title = "Paramètres",
+	Loading = "Chargement de tes réglages…",
+	Tabs = table.freeze({
+		Graphics = "Graphismes",
+		Controls = "Contrôles",
+		Audio = "Audio",
+		Interface = "Interface",
+		Comfort = "Confort",
+		Cinematics = "Cinématiques",
+		Geek = "Mode geek",
+	}),
+	-- Libellé et explication de chaque réglage (id = nom de la ligne dans SettingsScreen).
+	Rows = table.freeze({
+		robloxLevel = { label = "Niveau graphique Roblox", help = "Réglé dans le menu Roblox, pas ici." },
+		preset = {
+			label = "Préréglage",
+			help = "Règle tous les graphismes d'un coup. Changer un détail passe en Personnalisé.",
+		},
+		perf = {
+			label = "Mode performance",
+			help = "Plus fluide sur les appareils modestes : graphismes Bas et effets réduits.",
+		},
+		shadows = { label = "Ombres", help = "Ombres du décor et des bâtiments. Désactivées : plus fluide." },
+		post = { label = "Effets de lumière", help = "Lueur, rayons du soleil et flou de profondeur." },
+		snow = { label = "Flocons et météo", help = "Quantité de flocons et de météo affichée." },
+		distance = {
+			label = "Décor lointain",
+			help = "Jusqu'où le décor est détaillé. La silhouette de la montagne reste visible.",
+		},
+		tracks = { label = "Traces dans la neige", help = "Traces laissées par les skieurs sur les pistes." },
+		visitors = {
+			label = "Skieurs affichés",
+			help = "Skieurs dessinés dans ta vallée. Le jeu compte toujours tout le monde.",
+		},
+		aurora = {
+			label = "Aurores et feux d'artifice",
+			help = "Détail des aurores boréales et des feux d'artifice.",
+		},
+		materials = { label = "Matériaux", help = "Simplifiés : plus léger pour la mémoire." },
+		fov = { label = "Champ de vision", help = "Plus large : on voit plus, mais plus petit." },
+		brightness = { label = "Luminosité", help = "Éclaircit ou assombrit l'image du jeu." },
+		uiScale = {
+			label = "Taille de l'interface",
+			help = "Auto s'adapte à ton écran. Réglé pour cet appareil seulement.",
+		},
+		keyHints = {
+			label = "Aides de touches",
+			help = "Au début : icônes de touches pendant les premières sessions.",
+		},
+		colorblind = {
+			label = "Mode daltonien",
+			help = "Couleurs de pistes adaptées ; les symboles restent toujours.",
+		},
+		vibration = { label = "Vibrations", help = "La manette vibre à chaque pose, achat et récompense." },
+		vibrationIntensity = { label = "Force des vibrations", help = "Force des vibrations de la manette." },
+		buildSensitivity = {
+			label = "Vitesse de la vue de construction",
+			help = "Vitesse de déplacement de la vue de construction, pour cet appareil.",
+		},
+		invertY = { label = "Inverser l'axe vertical", help = "Inverse haut et bas de la caméra." },
+		music = { label = "Musique", help = "Volume de la musique." },
+		ambience = { label = "Ambiance", help = "Volume des bruits de la montagne : vent, remontées, foule." },
+		effects = { label = "Effets", help = "Volume des sons de construction et de récompense." },
+		interface = { label = "Interface", help = "Volume des clics des menus." },
+		actionSounds = { label = "Sons d'action", help = "Petits sons à chaque pose, achat et récompense." },
+		visualAlerts = {
+			label = "Alertes visuelles",
+			help = "Affiche une icône quand un son important retentit (panne, file).",
+		},
+		visualEffects = {
+			label = "Effets visuels d'action",
+			help = "Particules et textes qui s'affichent quand tu agis.",
+		},
+		reduceShake = { label = "Réduire les secousses", help = "Moins de secousses de caméra et d'interface." },
+		reduceFlashes = { label = "Réduire les flashs", help = "Adoucit feux d'artifice, aurores et étincelles." },
+		cinematics = { label = "Cinématiques", help = "Courtes : quelques secondes. Toujours passables d'une touche." },
+		geek = { label = "Infos techniques", help = "Pour les curieux : fluidité, réseau, mémoire." },
+		fps = { label = "Images par seconde", help = "Moyenne sur la dernière seconde." },
+		ping = { label = "Ping", help = "Délai du réseau vers le serveur." },
+		memory = { label = "Mémoire utilisée", help = "Mémoire utilisée par Roblox sur cet appareil." },
+	}),
+	Values = table.freeze({
+		Preset = { [1] = "Bas", [2] = "Moyen", [3] = "Élevé", [4] = "Ultra", [5] = "Personnalisé" },
+		Shadows = { [0] = "Désactivées", [1] = "Simples", [2] = "Complètes" },
+		Post = { [0] = "Aucun", [1] = "Lueur", [2] = "Lueur + rayons", [3] = "Tout" },
+		Distance = { [0] = "Courte", [1] = "Moyenne", [2] = "Longue", [3] = "Maximale" },
+		Tracks = { [0] = "Désactivées", [1] = "Courtes", [2] = "Normales", [3] = "Longues" },
+		Detail = { [0] = "Simplifiés", [1] = "Détaillés" },
+		UiScale = { [0] = "Auto", [1] = "Télévision", [2] = "PC", [3] = "Mobile" },
+		KeyHints = { [0] = "Toujours", [1] = "Au début", [2] = "Jamais" },
+		Colorblind = { [0] = "Aucun", [1] = "Protanopie", [2] = "Deutéranopie", [3] = "Tritanopie" },
+		VisualEffects = { [0] = "Complets", [1] = "Réduits", [2] = "Désactivés" },
+		Cinematics = { [0] = "Complètes", [1] = "Courtes", [2] = "Désactivées" },
+		Geek = { [0] = "Désactivé", [1] = "Compact (coin)", [2] = "Détaillé (panneau)" },
+	}),
+	-- Paires Oui / Non accordées au libellé.
+	Toggles = table.freeze({
+		YesNo = { on = "Oui", off = "Non" },
+		Masculine = { on = "Activé", off = "Désactivé" },
+		MasculinePlural = { on = "Activés", off = "Désactivés" },
+		FemininePlural = { on = "Activées", off = "Désactivées" },
+	}),
+	Suggested = " (conseillé)",
+	Auto = "Auto",
+	Measuring = "mesure…",
+	-- Famille d'appareils des réglages propres à un appareil : « Taille de l'interface (manette) ».
+	Devices = table.freeze({
+		Gamepad = "manette",
+		KeyboardMouse = "clavier-souris",
+		Touch = "tactile",
+	}),
+	-- Pied de l'écran.
+	Close = "Fermer",
+	Reset = "Réinitialiser l'onglet",
+	ResetConfirm = "Appuie encore pour réinitialiser cet onglet.",
+	ResetDone = "Onglet réinitialisé.",
+	TabHint = "Onglet",
+	AdjustHint = "Régler",
+	KeyboardHint = "Clic ou flèches gauche / droite : régler",
+	TouchHint = "Touche une option pour la changer.",
+	RefusedPrefix = "Impossible : ",
+	NotLoaded = "réglages en cours de chargement, réessaie dans un instant.",
+	Invalid = "valeur refusée.",
+	-- Nom des boutons quand l'icône de la manette est indisponible.
+	Keys = table.freeze({
+		L1 = "L1",
+		R1 = "R1",
+		Square = "Carré",
+		Circle = "Rond",
+		DPad = "Croix dir.",
+	}),
+})
+
+-- « 7 sur 10 » ou « Auto » (niveau graphique lu dans les réglages de Roblox).
+function Strings.SettingsRobloxLevel(level: number?): string
+	if level == nil then
+		return Strings.Settings.Auto
+	end
+	return `{level} sur 10`
+end
+
+-- Infos techniques en une ligne (coin de l'écran) : « 60 img/s · 45 ms · 812 Mo ».
+function Strings.SettingsGeekLine(fps: string, ping: string, memory: string): string
+	return `{fps} · {ping} · {memory}`
+end
+
+function Strings.SettingsFps(fps: number): string
+	return `{fps} img/s`
+end
+
+function Strings.SettingsPing(milliseconds: number): string
+	return `{milliseconds} ms`
+end
+
+function Strings.SettingsMemory(megabytes: number): string
+	return `{megabytes} Mo`
+end
+
 return table.freeze(Strings)

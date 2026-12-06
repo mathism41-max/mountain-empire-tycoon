@@ -17,6 +17,10 @@
 --   station ouverte, refus), contrastes de la charte (panneaux à 0,1, Givre #C9D6EA, Signal #FF9A93 / #FF6B6B),
 --   ligne « il te manque 21,60 € · ~1 min » sous l'objectif (GuideRules.ObjectivePrice / MinutesToAfford),
 --   « Vise le sol » seulement quand la pose en cours a besoin d'un point visé, touche tactile citée = texte du bouton.
+-- - Phase 2 (écran Paramètres) : bouton engrenage en haut à droite (tactile et clavier-souris ; la manette passe
+--   par Options), lié à l'action OpenSettings (repli : MenuController.Toggle) ; échelle d'interface
+--   (UIScale) = MenuController.GetUiScale() ; textes de la carte d'objectif lus dans Strings.Objective (repli
+--   local si la clé manque) ; aide d'exploration « B : construire · P : paramètres ».
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -39,6 +43,7 @@ local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("F
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
+local MenuController = require(script.Parent:WaitForChild("MenuController"))
 
 local ATTR = ClientContract.PlayerAttributes
 local BLOCKS_POINTER = "MET_BlocksPointer" -- attribut : la souris au-dessus de cet élément ne pose rien
@@ -57,14 +62,26 @@ local COLORS = table.freeze({
 })
 local PANEL_TRANSPARENCY = 0.1
 
--- Carte d'objectif (docs/ui/HUD.md §3 point 1). Textes provisoires tenus ici en attendant leur entrée dans
--- UI/Strings (propriété ui-ux) : « il te manque 21,60 € · ~1 min », « prêt ! ».
-local OBJECTIVE_NEED = table.freeze({
+-- Carte d'objectif (docs/ui/HUD.md §3 point 1) : « il te manque 21,60 € · ~1 min », « prêt ! ». Textes de
+-- UI/Strings.Objective (ui-ux) ; repli local si la table ou une clé manque (même forme).
+local OBJECTIVE_FALLBACK: { [string]: string } = table.freeze({
 	Missing = "il te manque ",
 	Ready = "prêt !",
 	MinutesPrefix = "~",
 	MinutesSuffix = " min",
 })
+
+local function objectiveText(key: string): string
+	local source = (Strings :: any).Objective
+	local value = if typeof(source) == "table" then source[key] else nil
+	return if typeof(value) == "string" then value else OBJECTIVE_FALLBACK[key]
+end
+
+-- Libellé de l'aide d'exploration pour OpenSettings (Strings.Actions.OpenSettings si l'ui-ux l'ajoute).
+local function openSettingsLabel(): string
+	local value = (Strings.Actions :: any).OpenSettings
+	return if typeof(value) == "string" then value else "paramètres"
+end
 
 local TOAST_SECONDS = 3.5
 local SLOPE_MIN_COST = EconomyRules.SlopeCost(Economy.Slope.MinLength) -- piste la plus courte (55,00 €)
@@ -350,7 +367,7 @@ local function buildExploreHint(root: Frame)
 	local hint = panel("ExploreHint", root, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.fromScale(0.5, 1),
-		Size = UDim2.fromScale(0.3, 0.06),
+		Size = UDim2.fromScale(0.42, 0.06),
 		Visible = false,
 	})
 	refs.ExploreHint = hint
@@ -416,6 +433,69 @@ local function buildTouchButtons(root: Frame)
 		end
 		touchButtons[name] = button
 	end
+end
+
+-- Bouton engrenage (écran Paramètres) en haut à droite : icône dessinée en Frames (aucune image importée, aucun
+-- glyphe de police). Visible sur tactile et clavier-souris une fois le profil chargé (manette : Options, les
+-- boutons du HUD ne sont pas sélectionnables). Lié à OpenSettings ; repli : MenuController.Toggle.
+local function buildSettingsButton(root: Frame)
+	local button = make("TextButton", {
+		Name = "SettingsButton",
+		Text = "",
+		Selectable = false,
+		AutoButtonColor = true,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.fromScale(0.05, 0.05),
+		BackgroundColor3 = COLORS.Panel,
+		BackgroundTransparency = PANEL_TRANSPARENCY,
+		BorderSizePixel = 0,
+		Visible = false,
+	}, root) :: TextButton
+	button:SetAttribute(BLOCKS_POINTER, true)
+	corner(button, 0.5)
+	make("UIAspectRatioConstraint", { AspectRatio = 1 }, button)
+	make("UISizeConstraint", { MinSize = Vector2.new(44, 44) }, button)
+	-- Engrenage : 4 barres croisées (8 dents), un disque, un moyeu de la couleur du panneau.
+	for index = 0, 3 do
+		local tooth = make("Frame", {
+			Name = `Tooth{index}`,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.7, 0.16),
+			Rotation = index * 45,
+			BackgroundColor3 = COLORS.Text,
+			BorderSizePixel = 0,
+			Active = false,
+		}, button)
+		corner(tooth, 0.2)
+	end
+	local disc = make("Frame", {
+		Name = "Disc",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.48, 0.48),
+		BackgroundColor3 = COLORS.Text,
+		BorderSizePixel = 0,
+		Active = false,
+	}, button)
+	corner(disc, 0.5)
+	local hub = make("Frame", {
+		Name = "Hub",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.45, 0.45),
+		BackgroundColor3 = COLORS.Panel,
+		BorderSizePixel = 0,
+		Active = false,
+	}, disc)
+	corner(hub, 0.5)
+	if not InputController.BindUIButton("OpenSettings", button) then
+		button.Activated:Connect(function()
+			MenuController.Toggle()
+		end)
+	end
+	refs.SettingsButton = button
 end
 
 -- ===== Rafraîchissement =====
@@ -489,13 +569,13 @@ local function refreshObjectiveNeed()
 	end
 	local missing = price - cents
 	if missing <= 0 then
-		setText("ObjectiveNeed", OBJECTIVE_NEED.Ready, COLORS.Success)
+		setText("ObjectiveNeed", objectiveText("Ready"), COLORS.Success)
 		return
 	end
-	local text = OBJECTIVE_NEED.Missing .. Format.Money(missing)
+	local text = objectiveText("Missing") .. Format.Money(missing)
 	local minutes = GuideRules.MinutesToAfford(missing, numberAttribute(ATTR.IncomePerMinute))
 	if minutes then
-		text ..= `  ·  {OBJECTIVE_NEED.MinutesPrefix}{minutes}{OBJECTIVE_NEED.MinutesSuffix}`
+		text ..= `  ·  {objectiveText("MinutesPrefix")}{minutes}{objectiveText("MinutesSuffix")}`
 	end
 	setText("ObjectiveNeed", text, COLORS.Warm)
 end
@@ -785,7 +865,15 @@ local function refreshBuild()
 	if exploreHint then
 		exploreHint.Visible = status.ready and status.mode == "Explore" and device ~= "Touch" and not guideVisible
 	end
-	setText("ExploreHintText", `{InputController.GetLabel("ToggleBuild", device)} : {Strings.Actions.ToggleBuild}`)
+	local settingsButton = refs.SettingsButton
+	if settingsButton then
+		settingsButton.Visible = status.ready and device ~= "Gamepad"
+	end
+	setText(
+		"ExploreHintText",
+		`{InputController.GetLabel("ToggleBuild", device)} : {Strings.Actions.ToggleBuild}  ·  `
+			.. `{InputController.GetLabel("OpenSettings", device)} : {openSettingsLabel()}`
+	)
 	if not building then
 		return
 	end
@@ -942,6 +1030,21 @@ function HudController.Start()
 	buildGuide(root)
 	buildReticle(root)
 	buildTouchButtons(root)
+	buildSettingsButton(root)
+	-- Taille de l'interface (écran Paramètres) : un UIScale par panneau de premier niveau. Chaque panneau grandit
+	-- autour de son point d'ancrage (coin ou bord de l'écran) et reste dans la zone sûre ; un UIScale sur la zone
+	-- sûre entière la ferait déborder à droite et en bas.
+	local scales: { UIScale } = {}
+	for _, child in root:GetChildren() do
+		if child:IsA("GuiObject") then
+			table.insert(scales, make("UIScale", { Scale = MenuController.GetUiScale() }, child) :: UIScale)
+		end
+	end
+	MenuController.UiScaleChanged:Connect(function(scale: number)
+		for _, uiScale in scales do
+			uiScale.Scale = scale
+		end
+	end)
 	screen.Parent = playerGui
 	gui = screen
 

@@ -6,6 +6,7 @@
 -- Palette : docs/ART_BIBLE.md §2. Aucun mesh, aucune texture, aucun son.
 
 local Buildings = require(script.Parent.Parent.Config.Buildings)
+local World = require(script.Parent.Parent.Config.World)
 
 local COLORS = table.freeze({
 	Snow = Color3.fromHex("F4F7FB"),
@@ -261,6 +262,34 @@ function BuildingModels.Create(kind: string): Model?
 	end
 	model.WorldPivot = CFrame.new()
 	return model
+end
+
+-- Critère 19c (R3) : fondation de pierre sous un bâtiment posé en léger dévers (ConstructionRules.FootingFrom).
+-- `depth` : profondeur sous le pivot (studs) ; rien si depth <= 0. La fondation remonte de
+-- World.FoundationOverlap DANS la base (aucun joint visible) et reste 0,2 stud en retrait de chaque bord (pas de
+-- scintillement avec les faces du socle). Ancrée, collidable comme le socle. Remplace une fondation existante.
+local FOUNDATION_NAME = "Foundation"
+local FOUNDATION_OVERLAP = World.FoundationOverlap
+
+function BuildingModels.AddFoundation(model: Model, kind: string, depth: number)
+	local existing = model:FindFirstChild(FOUNDATION_NAME)
+	if existing then
+		existing:Destroy()
+	end
+	local spec = Buildings.Specs[kind]
+	if spec == nil or not (depth > 0) then
+		return
+	end
+	local pivot = model:GetPivot()
+	local height = depth + FOUNDATION_OVERLAP
+	addPart(
+		model,
+		FOUNDATION_NAME,
+		Vector3.new(math.max(spec.footprint.X - 0.4, 0.4), height, math.max(spec.footprint.Y - 0.4, 0.4)),
+		pivot * CFrame.new(0, FOUNDATION_OVERLAP - height / 2, 0),
+		COLORS.Stone,
+		{ material = Enum.Material.Slate }
+	)
 end
 
 -- Jalon 5 : panneau doré « NIV. n » au-dessus d'un objet amélioré (bâtiment, téléski). Remplace un panneau

@@ -42,6 +42,13 @@
 --   BuildController.ErrorText(code, cost, kind?): string
 --   BuildController.SetPointerBlocker(predicate)           -- le HUD dit si la souris est sur l'interface
 --   BuildController.Trigger(actionName)                    -- repli tactile
+--   BuildController.SetMenuOpen(open)                      -- menu (Paramètres) ouvert : construction, caméra et
+--                                                          -- personnage figés (MenuController)
+--   BuildController.IsMenuOpen(): boolean
+--
+-- Critère 19c (risques QA R1 à R3, 2026-12-06) : l'aperçu applique aussi la zone d'apparition (attribut de vallée
+-- SpawnLocal), les avatars présents et la pente sous l'emprise (mêmes règles que le serveur) ; la visée de
+-- construction démarre DEVANT l'avatar, hors de l'emprise du plus grand bâtiment (R2).
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -244,6 +251,12 @@ local guideState: "none" | "shown" | "failed" = "none"
 local liftSuggestion: { bottom: Vector2, top: Vector2 }? = nil
 local liftSuggestionKey = ""
 local liftSuggestionRetryAt = 0
+-- Menu (écran Paramètres) ouvert : rien ne bouge (MenuController -> SetMenuOpen).
+local menuOpen = false
+local menuCamera: { cameraType: Enum.CameraType }? = nil
+-- R2 : la visée de construction démarre à cette distance devant l'avatar (ConstructionRules.AimStartDistance :
+-- le plus grand bâtiment, à n'importe quel cran, plus la marge d'avatar, reste hors de lui).
+local AIM_START_AHEAD = ConstructionRules.AimStartDistance()
 
 local terrainParams = RaycastParams.new()
 terrainParams.FilterType = Enum.RaycastFilterType.Include
@@ -271,6 +284,13 @@ local function message(text: string, tone: Tone)
 	BuildController.Message:Fire(text, tone)
 end
 
+-- Critère 19c : textes de repli des refus SpawnArea, OnAvatar, TooSteep tant que UI/Strings (ui-ux) ne les a pas.
+local FALLBACK_ERRORS: { [string]: string } = table.freeze({
+	SpawnArea = "Trop près du point d'arrivée des joueurs : décale un peu.",
+	OnAvatar = "Quelqu'un se tient ici : décale la construction.",
+	TooSteep = "Sol trop en pente ici : choisis un endroit plus plat.",
+})
+
 local function errorText(code: string?, cost: number?, forKind: string?): string
 	if code == "Funds" and cost then
 		return Strings.FundsNeeded(Format.Money(cost))
@@ -282,7 +302,7 @@ local function errorText(code: string?, cost: number?, forKind: string?): string
 	if forKind == "Lift" and (Strings.LiftErrors :: any)[key] then
 		return (Strings.LiftErrors :: any)[key]
 	end
-	return (Strings.Errors :: any)[key] or Strings.Errors.Invalid
+	return (Strings.Errors :: any)[key] or FALLBACK_ERRORS[key] or Strings.Errors.Invalid
 end
 
 local function cents(): number?
@@ -532,6 +552,25 @@ local function characterLocal(current: ValleyView): Vector2?
 		return nil
 	end
 	return BuildGeometry.ToLocal(current.originCFrame, root.Position)
+end
+
+-- R2 : personnages de tous les joueurs (soi et visiteurs) dans le plan local, comme le serveur.
+local function avatarsLocal(current: ValleyView): { Vector2 }
+	local list: { Vector2 } = {}
+	for _, other in Players:GetPlayers() do
+		local character = other.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if root and root:IsA("BasePart") then
+			table.insert(list, BuildGeometry.ToLocal(current.originCFrame, root.Position))
+		end
+	end
+	return list
+end
+
+-- R1 : Spawn de la vallée (attribut publié par ValleyService), nil si absent.
+local function spawnLocal(current: ValleyView): Vector2?
+	local value = current.model:GetAttribute(VATTR.SpawnLocal)
+	return if typeof(value) == "Vector2" then value else nil
 end
 
 local function worldAt(current: ValleyView, p: Vector2, height: number): Vector3
@@ -887,7 +926,16 @@ local function startBuildCamera(current: ValleyView)
 	local camera = Workspace.CurrentCamera
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-	local start = if root and root:IsA("BasePart") then root.Position else current.originCFrame.Position
+	local start = current.originCFrame.Position
+	if root and root:IsA("BasePart") then
+		-- R2 : visée DEVANT l'avatar (hors de l'emprise du plus grand bâtiment) : poser aussitôt ne l'enferme pas.
+		local look = root.CFrame.LookVector
+		local flat = Vector3.new(look.X, 0, look.Z)
+		local ahead = if flat.Magnitude > 1e-3
+			then flat.Unit
+			else current.originCFrame:VectorToWorldSpace(Vector3.zAxis)
+		start = root.Position + ahead * AIM_START_AHEAD
+	end
 	focus = clampFocus(current, start)
 	distance = ZOOM_START
 	camera.CameraType = Enum.CameraType.Scriptable
@@ -1026,6 +1074,9 @@ local function updateBuildingTarget(current: ValleyView, p: Vector2, groundY: nu
 		return
 	end
 	local gift = isGift(kind())
+	local function heightAt(point: Vector2): number?
+		return groundAt(current, point)
+	end
 	local ok, refusal, price = ConstructionRules.CheckPlacement({
 		zones = current.zones.Building,
 		buildings = placedCache,
@@ -1033,9 +1084,14 @@ local function updateBuildingTarget(current: ValleyView, p: Vector2, groundY: nu
 		balance = if gift then nil else cents(),
 		checkReach = true,
 		reachFrom = characterLocal(current),
+		spawnPoint = spawnLocal(current),
+		avatars = avatarsLocal(current),
+		heightAt = heightAt,
 	}, kind(), p.X, p.Y, rot)
 	valid, reason, actionCost = ok, refusal, if gift then 0 else price
-	model:PivotTo(BuildGeometry.ObjectCFrame(current.originCFrame, p, rot, groundY))
+	-- R3 : même appui que le serveur (base au centre ou au point le plus bas selon le genre).
+	local footing = ConstructionRules.MeasureFooting(kind(), p, rot, heightAt)
+	model:PivotTo(BuildGeometry.ObjectCFrame(current.originCFrame, p, rot, if footing then footing.baseY else groundY))
 	model.Parent = Workspace
 	local highlight = ghostHighlight
 	if highlight then
@@ -1359,6 +1415,15 @@ local function adjustAim(current: ValleyView, p: Vector2): (Vector2, boolean)
 	return p, false
 end
 
+-- R2 : signature des avatars (au stud près) : l'aperçu d'un bâtiment est réévalué quand quelqu'un bouge.
+local function avatarsKey(current: ValleyView): string
+	local parts: { string } = {}
+	for _, avatar in avatarsLocal(current) do
+		table.insert(parts, `{math.round(avatar.X)},{math.round(avatar.Y)}`)
+	end
+	return table.concat(parts, ";")
+end
+
 local function updateTarget(current: ValleyView)
 	local suggestion = liftSuggestion
 	if suggestedMode and suggestion then
@@ -1393,6 +1458,7 @@ local function updateTarget(current: ValleyView)
 		tostring(cents()),
 		tostring(player:GetAttribute(ATTR.StationOpen)),
 		tostring(characterLocal(current)),
+		if category() == "Building" then avatarsKey(current) else "",
 		tostring(advanced),
 		tostring(routeReady),
 		tostring(#placedSlopes),
@@ -1514,7 +1580,7 @@ end
 
 local function step(dt: number)
 	local current = valley
-	if current == nil or mode ~= "Build" then
+	if current == nil or mode ~= "Build" or menuOpen then
 		return
 	end
 	updateCamera(current, dt)
@@ -1837,6 +1903,9 @@ function BuildController.ErrorText(code: string?, cost: number?, forKind: string
 end
 
 function BuildController.SelectKind(wanted: string)
+	if menuOpen then
+		return
+	end
 	for index, candidate in ENTRIES do
 		if candidate == wanted then
 			selectIndex(index)
@@ -1917,6 +1986,9 @@ end
 -- Repli tactile (si InputBinding.UIButton est refusé) : le HUD appelle Trigger(nom) au clic d'un bouton.
 -- Démolir au toucher : deux appuis sur le même objet en moins de TAP_REMOVE_WINDOW s (confirmation).
 function BuildController.Trigger(name: InputActions.ActionName)
+	if menuOpen then
+		return
+	end
 	if name == "Remove" then
 		local model = hoverModel
 		local id = if model then hoveredId(model) else nil
@@ -1951,6 +2023,9 @@ local function connectActions()
 		action.Pressed:Connect(callback)
 	end
 	onPressed("ToggleBuild", function()
+		if menuOpen then
+			return
+		end
 		if mode == "Build" then
 			exitBuild()
 		else
@@ -2008,6 +2083,50 @@ local function connectActions()
 	end
 end
 
+-- Menu ouvert (écran Paramètres, MenuController) : comme un menu de jeu, plus rien ne bouge derrière.
+-- - Construction : contexte Build désactivé (aucune pose, rotation, démolition), états remis à zéro, aperçu et
+--   caméra de construction figés (step ne tourne plus).
+-- - Exploration : personnage immobilisé (WalkSpeed / saut à 0, comme en construction) et caméra figée
+--   (Scriptable à sa position actuelle), rendus à la fermeture. Le contexte Explore reste actif : la touche
+--   OpenSettings referme le menu ; ToggleBuild est ignoré tant que le menu est ouvert.
+function BuildController.SetMenuOpen(open: boolean)
+	if open == menuOpen then
+		return
+	end
+	menuOpen = open
+	local camera = Workspace.CurrentCamera
+	if open then
+		removeStartedAt, removeTargetId, removeProgress = nil, nil, 0
+		if mode == "Build" then
+			InputController.SetContext("Build", false)
+			InputController.ResetStates({ "CameraPan", "CameraZoom", "Remove", "Confirm" })
+		end
+		freezeCharacter(true)
+		if not usingBuildCamera and camera then
+			menuCamera = { cameraType = camera.CameraType }
+			camera.CameraType = Enum.CameraType.Scriptable
+		end
+	else
+		if mode == "Build" then
+			InputController.SetContext("Build", true)
+		end
+		-- Le personnage reste immobile seulement si la construction l'avait figé (caméra de construction).
+		if not (mode == "Build" and usingBuildCamera) then
+			freezeCharacter(false)
+		end
+		local saved = menuCamera
+		menuCamera = nil
+		if saved and camera and not usingBuildCamera then
+			camera.CameraType = saved.cameraType
+		end
+	end
+	publishIfChanged()
+end
+
+function BuildController.IsMenuOpen(): boolean
+	return menuOpen
+end
+
 -- Attend profil et vallée, puis active le contexte Explore. Rappelée si la vallée change.
 local function bindValley()
 	local index = player:GetAttribute(ATTR.ValleyIndex)
@@ -2048,7 +2167,7 @@ function BuildController.Start()
 	player.CharacterAdded:Connect(function()
 		-- Nouveau personnage (réapparition) : ses valeurs de déplacement sont neuves.
 		savedHumanoid = nil
-		if mode == "Build" and usingBuildCamera then
+		if (mode == "Build" and usingBuildCamera) or menuOpen then
 			freezeCharacter(true)
 		end
 	end)
