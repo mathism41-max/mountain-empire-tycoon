@@ -2,15 +2,20 @@
 -- GroomerController : côté client du passage de la dameuse (départ près de son garage, accélérateur maintenu, décalage latéral, sortie) ; n'envoie que des intentions. Propriétaire : lead-luau-developer.
 --
 -- Principes (GDD v1.3 §10.2 ; docs/TechnicalArchitecture.md §8 duodecies) :
--- - Intentions seulement : GroomerStart() (une pression, près de SON garage), GroomerDrive(appuyé, latéral -1..1)
+-- - Intentions seulement : GroomerStart() (une pression), GroomerDrive(appuyé, latéral -1..1)
 --   au changement et toutes les GroomerRules.ResendSeconds tant que l'accélérateur est tenu, GroomerExit(). Le
 --   serveur (GroomerService) décide de tout : progression sur SON horloge, 6 m/s au plus, tronçons damés, avatar.
 -- - Entrées par l'Input Action System (D6) : GroomerStart (contexte Explore : Carré / E), puis contexte Groomer
 --   activé pendant le passage seulement (GroomerThrottle, GroomerSteer, GroomerExit).
 -- - État lu dans les attributs du joueur (ClientContract.PlayerAttributes : GroomerState, GroomerProgress,
 --   GroomerThrottle). Pendant le passage : construction interdite (BuildController.SetBlocked("Groomer")).
--- - Textes et sensations PROVISOIRES (repli) : l'écran de conduite, les textes définitifs (UI/Strings) et les
---   événements Feedback propres à la dameuse sont à l'ui-ux (points d'accroche ci-dessous).
+-- - Textes : UI/Strings.Groomer (ui-ux), repli local seulement si une clé manque. Écran de conduite, bouton « Damer la
+--   piste » et retours propres à la dameuse : UI/GroomerScreen (ui-ux), initialisé par UiController.
+-- - Phase 3 (docs/ui/PHASE3_UI.md §6 point 8 ; GDD v1.3 §10.2 « depuis le garage ou le panneau de la station, une
+--   pression ») : GroomerStart (Carré / E) est accepté PARTOUT en exploration dès que le garage existe (le panneau de
+--   la station l'affiche, groomAnywhere) ; sans garage, ignoré. Le serveur revalide tout (garage, piste, personnage).
+-- - Fin d'un passage complet : le retour « GroomDone » est joué par UI/GroomerScreen ; le retour de repli « Place »
+--   n'est joué ici que si l'écran n'est pas chargé (SetScreenAttached), jamais les deux.
 --
 -- API (pour l'ui-ux : écran de conduite, bouton « Damer la piste », boutons tactiles) :
 --   GroomerController.StateChanged : Signal<()>       -- relire GetStatus() (état, avancement, accélérateur, proximité)
@@ -20,6 +25,7 @@
 --   GroomerController.RequestExit(): boolean           -- bouton « Quitter »
 --   GroomerController.SetThrottle(held: boolean)       -- bouton tactile « Avancer » maintenu (repli de BindUIButton)
 --   GroomerController.IsDriving(): boolean
+--   GroomerController.SetScreenAttached(attached)       -- UiController : UI/GroomerScreen chargé (il joue GroomDone)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -40,6 +46,7 @@ local Signal = require(Utilities:WaitForChild("Signal"))
 local World = require(Config:WaitForChild("World"))
 
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
+local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 
@@ -64,8 +71,8 @@ local MIN_SEND = 0.1 -- s entre deux envois provoqués par un changement
 local PENDING_TIMEOUT = 3
 local BLOCK_REASON = "Groomer"
 
--- Textes de REPLI (définitifs : UI/Strings de l'ui-ux, clés proposées dans le rapport tranche B).
-local FALLBACK = table.freeze({
+-- Textes de REPLI (définitifs : UI/Strings.Groomer de l'ui-ux, mêmes clés), si une clé manque.
+local FALLBACK: { [string]: string } = table.freeze({
 	Done = "Piste damée !",
 	Stopped = "Passage terminé : les tronçons déjà damés le restent.",
 	Refused = "Impossible de démarrer la dameuse.",
@@ -88,6 +95,14 @@ local nearGarage = false
 local hasGarage = false
 local nextNearCheck = 0
 local lastSignature = ""
+local screenAttached = false
+
+-- Texte de UI/Strings.Groomer (repli local si la table ou la clé manque).
+local function text(key: string): string
+	local source = (Strings :: any).Groomer
+	local value = if typeof(source) == "table" then source[key] else nil
+	return if typeof(value) == "string" then value else FALLBACK[key]
+end
 
 local function state(): string
 	local value = player:GetAttribute(ATTR.GroomerState)
@@ -196,6 +211,10 @@ function GroomerController.RequestExit(): boolean
 	return true
 end
 
+function GroomerController.SetScreenAttached(attached: boolean)
+	screenAttached = attached == true
+end
+
 function GroomerController.SetThrottle(held: boolean)
 	touchThrottle = held == true
 end
@@ -250,7 +269,8 @@ local function onActionResult(payload: unknown)
 		pendingUntil = 0
 		if not result.ok then
 			local code = result.error or ""
-			message((FALLBACK :: any)[code] or BuildController.ErrorText(code, nil, nil) or FALLBACK.Refused, "error")
+			local own = if FALLBACK[code] ~= nil then text(code) else nil
+			message(own or BuildController.ErrorText(code, nil, nil) or text("Refused"), "error")
 		end
 		publishIfChanged()
 	elseif result.action == "GroomerExit" then
@@ -258,15 +278,18 @@ local function onActionResult(payload: unknown)
 			return
 		end
 		if result.completed then
-			message(FALLBACK.Done, "success")
-			local character = player.Character
-			local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-			Feedback.Play("Place", {
-				worldPosition = if root and root:IsA("BasePart") then root.Position else nil,
-				text = FALLBACK.Done,
-			})
+			message(text("Done"), "success")
+			if not screenAttached then
+				-- Repli : UI/GroomerScreen absent (il joue « GroomDone » sinon ; jamais deux effets).
+				local character = player.Character
+				local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+				Feedback.Play("Place", {
+					worldPosition = if root and root:IsA("BasePart") then root.Position else nil,
+					text = text("Done"),
+				})
+			end
 		elseif result.reason ~= "Exit" then
-			message(FALLBACK.Stopped, "info")
+			message(text("Stopped"), "info")
 		end
 		GroomerController.Ended:Fire(result)
 		publishIfChanged()
@@ -281,8 +304,10 @@ function GroomerController.Start()
 	local startAction = InputController.GetAction("GroomerStart")
 	if startAction then
 		startAction.Pressed:Connect(function()
-			-- Ignorée loin de son garage (Carré / E ne servent à rien d'autre en exploration).
-			if nearGarage and not driving then
+			-- Partout dès que le garage existe (GDD §10.2 : depuis le garage ou le panneau de la station) ; sans garage,
+			-- ignorée (Carré / E ne servent à rien d'autre en exploration). Gel (menu, nuancier, cinématique) :
+			-- RequestStart refuse.
+			if (nearGarage or hasGarage) and not driving then
 				GroomerController.RequestStart()
 			end
 		end)

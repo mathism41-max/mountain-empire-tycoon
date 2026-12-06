@@ -23,6 +23,14 @@
 --   local si la clé manque) ; aide d'exploration « B : construire · P : paramètres ».
 -- - Phase 3 (cinématiques, D12) : HUD masqué entre CinematicController.Started et Ended ; après l'arrivée du premier
 --   lancement, message de bienvenue (le guide de prise en main est alors à l'écran).
+-- - Phase 3 (écrans de l'ui-ux, docs/ui/PHASE3_UI.md §6 points 1, 2, 5, 10), chargés sous protection par
+--   UiController.Load (absent ou en erreur : un avertissement, le HUD garde son comportement d'avant) :
+--   UI/BuildCatalog monté dans la barre de construction (catalogue défilant, bulle d'aperçu ; l'ancien catalogue à
+--   7 cases n'est construit qu'en repli) ; UI/StationPanel monté dans la zone sûre AVANT les UIScale (il reçoit le
+--   sien) ; bouton tactile « Couleurs » (action Customize, visible si l'objet visé est recolorable ; repli
+--   UiController.Customize) ; « Avancé » seulement pour la piste et le téléski ; aide d'exploration masquée pendant
+--   la conduite de la dameuse (GroomerController.IsDriving), boutons tactiles aussi (l'écran de conduite a les siens) ;
+--   « N : détails de la station » dans l'aide d'exploration quand le panneau est monté et la station ouverte.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33,6 +41,7 @@ local Types = Shared:WaitForChild("Types")
 local Utilities = Shared:WaitForChild("Utilities")
 local Buildings = require(Config:WaitForChild("Buildings"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
+local CustomizeRules = require(Utilities:WaitForChild("CustomizeRules"))
 local Economy = require(Config:WaitForChild("Economy"))
 local EconomyRules = require(Utilities:WaitForChild("EconomyRules"))
 local GuideRules = require(Utilities:WaitForChild("GuideRules"))
@@ -45,8 +54,10 @@ local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("F
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
+local GroomerController = require(script.Parent:WaitForChild("GroomerController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local MenuController = require(script.Parent:WaitForChild("MenuController"))
+local UiController = require(script.Parent:WaitForChild("UiController"))
 
 local ATTR = ClientContract.PlayerAttributes
 local BLOCKS_POINTER = "MET_BlocksPointer" -- attribut : la souris au-dessus de cet élément ne pose rien
@@ -87,6 +98,12 @@ local function openSettingsLabel(): string
 	return if typeof(value) == "string" then value else "paramètres"
 end
 
+-- Libellé de l'aide d'exploration pour ToggleStationPanel (Strings.Actions.StationPanel).
+local function stationPanelLabel(): string
+	local value = (Strings.Actions :: any).StationPanel
+	return if typeof(value) == "string" then value else "détails de la station"
+end
+
 local TOAST_SECONDS = 3.5
 local SLOPE_MIN_COST = EconomyRules.SlopeCost(Economy.Slope.MinLength) -- piste la plus courte (55,00 €)
 local DELTA_SECONDS = 2.5
@@ -97,6 +114,8 @@ local player = Players.LocalPlayer
 local gui: ScreenGui? = nil
 local refs: { [string]: GuiObject } = {}
 local catalogButtons: { [string]: TextButton } = {}
+local catalogMounted = false -- UI/BuildCatalog monté (sinon : ancien catalogue à 7 cases)
+local stationPanelMounted = false -- UI/StationPanel monté
 local touchButtons: { [string]: TextButton } = {}
 local toastToken = 0
 local deltaToken = 0
@@ -297,7 +316,23 @@ local function buildBuildBar(root: Frame)
 		Size = UDim2.fromScale(0.94, 0.17),
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, 30)
-	buildCatalog(bar)
+	-- Phase 3 (§6 point 1) : catalogue défilant de l'ui-ux ; l'ancien catalogue seulement en repli.
+	local catalog = UiController.Load("BuildCatalog", { "Mount" })
+	if catalog then
+		local ok, err = pcall(catalog.Mount, bar, { build = BuildController, input = InputController })
+		if ok then
+			catalogMounted = true
+		else
+			warn(`[Hud] BuildCatalog.Mount : {err}`)
+			local partial = bar:FindFirstChild("CatalogScroll")
+			if partial then
+				partial:Destroy()
+			end
+		end
+	end
+	if not catalogMounted then
+		buildCatalog(bar)
+	end
 	refs.BuildHints = textLabel("Hints", bar, {
 		Position = UDim2.fromScale(0.03, 0.75),
 		Size = UDim2.fromScale(0.94, 0.22),
@@ -409,6 +444,7 @@ local function buildTouchButtons(root: Frame)
 		"SelectNext",
 		"Remove",
 		"Upgrade",
+		"Customize", -- phase 3 : nuancier de l'objet visé (visible si recolorable)
 		"ToggleAdvanced",
 		"Cancel",
 	}
@@ -420,7 +456,7 @@ local function buildTouchButtons(root: Frame)
 			Selectable = false,
 			BackgroundColor3 = COLORS.Panel,
 			BackgroundTransparency = PANEL_TRANSPARENCY,
-			Size = UDim2.fromScale(1, 0.1),
+			Size = UDim2.fromScale(1, 0.09),
 		}, column) :: TextButton
 		button:SetAttribute(BLOCKS_POINTER, true)
 		corner(button, 0.2)
@@ -432,7 +468,11 @@ local function buildTouchButtons(root: Frame)
 		}, 28)
 		if not InputController.BindUIButton(name, button) then
 			button.Activated:Connect(function()
-				BuildController.Trigger(name)
+				if name == "Customize" then
+					UiController.Customize()
+				else
+					BuildController.Trigger(name)
+				end
 			end)
 		end
 		touchButtons[name] = button
@@ -842,12 +882,25 @@ local function refreshBuild()
 		bar.Visible = building
 	end
 	-- Libellés tactiles d'abord : la ligne du guide cite le texte réellement affiché sur les boutons.
+	local driving = GroomerController.IsDriving()
 	local touchColumn = refs.TouchButtons
 	if touchColumn then
-		touchColumn.Visible = status.ready and device == "Touch"
+		-- Conduite de la dameuse : l'écran de conduite (UI/GroomerScreen) a ses propres boutons.
+		touchColumn.Visible = status.ready and device == "Touch" and not driving
 	end
+	local recolorable = status.hoverKind ~= nil
+		and CustomizeRules.CanRecolor(if status.hoverKind == "Lift" then "TBar" else status.hoverKind)
 	for name, button in touchButtons do
-		button.Visible = if name == "ToggleBuild" then status.mode == "Explore" else status.mode == "Build"
+		if name == "ToggleBuild" then
+			button.Visible = status.mode == "Explore"
+		elseif name == "Customize" then
+			button.Visible = status.mode == "Build" and recolorable
+		elseif name == "ToggleAdvanced" then
+			-- Mode simple / avancé : piste et téléski seulement (rien à basculer pour un bâtiment).
+			button.Visible = status.mode == "Build" and status.category ~= "Building"
+		else
+			button.Visible = status.mode == "Build"
+		end
 	end
 	-- L1 / R1 changent de sens selon l'entrée (pivoter / retirer, valider / reprendre).
 	local function touchLabel(name: string): TextLabel?
@@ -876,17 +929,28 @@ local function refreshBuild()
 	end
 	local exploreHint = refs.ExploreHint
 	if exploreHint then
-		exploreHint.Visible = status.ready and status.mode == "Explore" and device ~= "Touch" and not guideVisible
+		exploreHint.Visible = status.ready
+			and status.mode == "Explore"
+			and device ~= "Touch"
+			and not guideVisible
+			and not driving
 	end
 	local settingsButton = refs.SettingsButton
 	if settingsButton then
 		settingsButton.Visible = status.ready and device ~= "Gamepad"
 	end
-	setText(
-		"ExploreHintText",
-		`{InputController.GetLabel("ToggleBuild", device)} : {Strings.Actions.ToggleBuild}  ·  `
-			.. `{InputController.GetLabel("OpenSettings", device)} : {openSettingsLabel()}`
-	)
+	local exploreText = `{InputController.GetLabel("ToggleBuild", device)} : {Strings.Actions.ToggleBuild}  ·  `
+		.. `{InputController.GetLabel("OpenSettings", device)} : {openSettingsLabel()}`
+	local panelKey = InputController.GetLabel("ToggleStationPanel", device)
+	local withPanel = stationPanelMounted and panelKey ~= "?" and player:GetAttribute(ATTR.StationOpen) == true
+	if withPanel then
+		exploreText ..= `  ·  {panelKey} : {stationPanelLabel()}`
+	end
+	setText("ExploreHintText", exploreText)
+	if exploreHint then
+		-- Trois aides : bandeau plus large (texte lisible à 3 m, jamais sous MinTextSize).
+		exploreHint.Size = UDim2.fromScale(if withPanel then 0.6 else 0.42, 0.06)
+	end
 	if not building then
 		return
 	end
@@ -1044,6 +1108,25 @@ function HudController.Start()
 	buildReticle(root)
 	buildTouchButtons(root)
 	buildSettingsButton(root)
+	-- Phase 3 (§6 point 2) : panneau de la station, monté AVANT la boucle des UIScale (il reçoit le sien).
+	local stationPanel = UiController.Load("StationPanel", { "Mount" })
+	if stationPanel then
+		local ok, err = pcall(stationPanel.Mount, root, {
+			build = BuildController,
+			groomer = GroomerController,
+			input = InputController,
+			groomAnywhere = true, -- GroomerStart accepté partout dès que le garage existe (GDD §10.2)
+		})
+		if ok then
+			stationPanelMounted = true
+		else
+			warn(`[Hud] StationPanel.Mount : {err}`)
+			local partial = root:FindFirstChild("StationPanel")
+			if partial then
+				partial:Destroy()
+			end
+		end
+	end
 	-- Taille de l'interface (écran Paramètres) : un UIScale par panneau de premier niveau. Chaque panneau grandit
 	-- autour de son point d'ancrage (coin ou bord de l'écran) et reste dans la zone sûre ; un UIScale sur la zone
 	-- sûre entière la ferait déborder à droite et en bas.
@@ -1091,6 +1174,16 @@ function HudController.Start()
 	end)
 	InputController.DeviceChanged:Connect(function()
 		refreshBuild()
+	end)
+	-- Dameuse : aide d'exploration et boutons tactiles masqués pendant la conduite (relu seulement quand l'état
+	-- « au volant » change, pas à chaque centième d'avancement).
+	local wasDriving = GroomerController.IsDriving()
+	GroomerController.StateChanged:Connect(function()
+		local driving = GroomerController.IsDriving()
+		if driving ~= wasDriving then
+			wasDriving = driving
+			refreshBuild()
+		end
 	end)
 	for _, attribute in { ATTR.Cents, ATTR.CurrentObjective, ATTR.ObjectivesCompleted, ATTR.DataState } do
 		player:GetAttributeChangedSignal(attribute):Connect(refreshWallet)

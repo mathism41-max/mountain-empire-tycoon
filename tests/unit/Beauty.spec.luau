@@ -361,6 +361,31 @@ return function(test: TestKit.TestFn)
 		Equal(NoteRules.ServiceDetail(noteInput({ meanWait = 10_000 })).wait, 0, "attente : jamais négative")
 	end)
 
+	test(
+		"critère 11 : attribut ServiceDetail « attente,accueil,restauration,entretien » en entiers bornés",
+		function()
+			local detail = NoteRules.ServiceDetail(noteInput({ meanWait = 60, rentalLevel = 1, cafeLevel = 1 }))
+			Equal(NoteRules.ServiceDetailAttribute(detail), "75,100,70,0")
+			Equal(
+				NoteRules.ServiceDetailAttribute(NoteRules.ServiceDetail(noteInput({ snowQuality = 37.5 }))),
+				"100,50,0,38",
+				"entretien au dixième arrondi à l'entier"
+			)
+			Equal(
+				NoteRules.ServiceDetailAttribute({ wait = 0 / 0, welcome = -5, food = 250, upkeep = 99.4, note = 0 }),
+				"0,0,100,99",
+				"NaN -> 0, bornes 0..100"
+			)
+			-- Le panneau de l'ui-ux relit 4 nombres séparés par des virgules.
+			local parts = string.split(NoteRules.ServiceDetailAttribute(detail), ",")
+			Equal(#parts, 4)
+			for _, text in parts do
+				local value = tonumber(text)
+				True(value ~= nil and value == math.floor(value :: number), "entier")
+			end
+		end
+	)
+
 	test("critère 11 : note globale = satisfaction prévue d'un visiteur moyen ; 0 station fermée", function()
 		Equal(NoteRules.GlobalNote(noteInput({ open = false, stationBeauty = 100 })), 0)
 		-- 60 + piste 7 + neige 5 + beauté 10 + café niv. 2 15 + location niv. 2 (5 x 0,5) = 99,5 -> 100 (borné).

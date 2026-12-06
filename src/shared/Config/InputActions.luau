@@ -35,6 +35,14 @@
 -- place en AZERTY), prise en compte par GroomerController seulement près de SON garage (sinon ignorée) ; en
 -- construction, le contexte Build (Sink) garde Carré (démolir) et E (pivoter). Tactile : bouton de l'ui-ux
 -- (repli GroomerController.RequestStart).
+-- Phase 3 (branchement des écrans de l'ui-ux, docs/ui/PHASE3_UI.md §6) :
+-- - GroomerStart est accepté loin du garage dès que le garage existe (GDD v1.3 §10.2 : « depuis le garage ou le
+--   panneau de la station, une pression ») ; sans garage, il reste ignoré.
+-- - ToggleStationPanel (contexte Explore) : panneau de la station replié <-> complet ; manette croix haut (libre en
+--   exploration ; en construction le contexte Build garde la croix haut pour Upgrade), clavier N (même place en
+--   AZERTY et QWERTY ; Tab est pris par la liste des joueurs de Roblox). Tactile : toucher l'en-tête du panneau.
+-- - Customize (contexte Build) : nuancier de l'objet visé ; manette R3 (clic du stick droit, libre), clavier C (même
+--   place en AZERTY et QWERTY). Tactile : bouton « Couleurs » du HUD (repli UiController.Customize).
 
 export type ContextName = "Explore" | "Build" | "Cinematic" | "Groomer" | "Debug"
 export type ActionName =
@@ -56,6 +64,8 @@ export type ActionName =
 	| "GroomerThrottle"
 	| "GroomerSteer"
 	| "GroomerExit"
+	| "ToggleStationPanel"
+	| "Customize"
 	| "DebugShowEconomy"
 -- Noms des valeurs de Enum.InputActionType.
 export type ActionType = "Bool" | "Direction1D" | "Direction2D" | "Direction3D" | "ViewportPosition"
@@ -131,12 +141,21 @@ local InputActions: InputActionsConfig = deepFreeze({
 					},
 				},
 				{
-					-- Phase 3, tranche B : « Damer la piste » près de son garage (GroomerController ; ailleurs, ignorée).
+					-- Phase 3, tranche B : « Damer la piste » (GroomerController : partout dès que le garage existe).
 					name = "GroomerStart",
 					type = "Bool",
 					bindings = {
 						{ device = "Gamepad", key = "ButtonX" }, -- Carré
 						{ device = "KeyboardMouse", key = "E" },
+					},
+				},
+				{
+					-- Phase 3 : panneau de la station replié <-> complet (UiController -> UI/StationPanel.Toggle).
+					name = "ToggleStationPanel",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "DPadUp" }, -- croix haut, exploration seulement
+						{ device = "KeyboardMouse", key = "N" }, -- même place en AZERTY et QWERTY
 					},
 				},
 			},
@@ -222,6 +241,15 @@ local InputActions: InputActionsConfig = deepFreeze({
 					bindings = {
 						{ device = "Gamepad", key = "DPadDown" },
 						{ device = "KeyboardMouse", key = "V" }, -- même touche en AZERTY et QWERTY
+					},
+				},
+				{
+					-- Phase 3 : nuancier de l'objet visé (UiController -> UI/PaletteScreen.Open).
+					name = "Customize",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonR3" }, -- clic du stick droit
+						{ device = "KeyboardMouse", key = "C" }, -- même place en AZERTY et QWERTY
 					},
 				},
 				{

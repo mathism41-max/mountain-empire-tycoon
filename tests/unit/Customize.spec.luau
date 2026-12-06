@@ -12,6 +12,7 @@ local ConstructionRules = require(ReplicatedStorage.Shared.Utilities.Constructio
 local Customization = require(ReplicatedStorage.Shared.Config.Customization)
 local CustomizeRules = require(ReplicatedStorage.Shared.Utilities.CustomizeRules)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local InputActions = require(ReplicatedStorage.Shared.Config.InputActions)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
 local Network = require(ReplicatedStorage.Shared.Types.Network)
 local Station = require(ReplicatedStorage.Shared.Types.Station)
@@ -117,6 +118,53 @@ return function(test: TestKit.TestFn)
 		Nil(CustomizeRules.SlotOfName("_Primary"))
 		Nil(CustomizeRules.SlotOfName("Wall"))
 	end)
+
+	test(
+		"entrées phase 3 : Customize (Build, R3 / C), ToggleStationPanel (Explore, croix haut / N), sans doublon",
+		function()
+			local found: { [string]: string } = {}
+			for _, context in InputActions.Contexts do
+				-- Aucune touche liée deux fois dans un même contexte (un appui = une seule action).
+				local seen: { [string]: string } = {}
+				for _, action in context.actions do
+					found[action.name] = context.name
+					for _, binding in action.bindings do
+						for _, field in { "key", "up", "down", "left", "right" } do
+							local key = (binding :: any)[field]
+							if key ~= nil then
+								local id = `{binding.device}:{key}`
+								Nil(seen[id], `{context.name} : {id} lié à {seen[id]} et {action.name}`)
+								seen[id] = action.name
+							end
+						end
+					end
+				end
+			end
+			Equal(found.Customize, "Build")
+			Equal(found.ToggleStationPanel, "Explore")
+			local function keys(name: string): { [string]: boolean }
+				local result: { [string]: boolean } = {}
+				for _, context in InputActions.Contexts do
+					for _, action in context.actions do
+						if action.name == name then
+							for _, binding in action.bindings do
+								result[`{binding.device}:{binding.key}`] = true
+							end
+						end
+					end
+				end
+				return result
+			end
+			local customize, panel = keys("Customize"), keys("ToggleStationPanel")
+			True(customize["Gamepad:ButtonR3"] and customize["KeyboardMouse:C"], "R3 / C")
+			True(panel["Gamepad:DPadUp"] and panel["KeyboardMouse:N"], "croix haut / N")
+			-- Touches à éviter (position différente en AZERTY) : A, Q, Z, W, M ; Tab est pris par Roblox.
+			for _, avoided in { "A", "Q", "Z", "W", "M", "Tab" } do
+				Nil(customize[`KeyboardMouse:{avoided}`])
+				Nil(panel[`KeyboardMouse:{avoided}`])
+			end
+		end
+	)
 
 	-- ===== Beauté : +10 une fois par lieu =====
 

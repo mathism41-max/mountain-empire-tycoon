@@ -228,16 +228,18 @@ for _, buildingKind in Buildings.Order do
 	table.insert(ENTRIES, buildingKind)
 end
 table.freeze(ENTRIES)
--- Tranche B : toutes les entrées (le HUD actuel n'affiche que ENTRIES ; L2 / R2 parcourent ENTRIES puis le garage).
+-- Tranche B : toutes les entrées (catalogue défilant de l'ui-ux, UI/BuildCatalog). Phase 3 (branchement,
+-- docs/ui/PHASE3_UI.md §6 point 4) : SelectPrev / SelectNext (croix gauche / droite) parcourent TOUTES les entrées,
+-- décorations du kit et arche comprises (sinon inaccessibles à la manette).
 local ALL_ENTRIES: { string } = table.clone(ENTRIES)
 for _, buildingKind in Buildings.ServiceOrder do
 	table.insert(ALL_ENTRIES, buildingKind)
 end
-local CYCLE_COUNT = #ALL_ENTRIES
 for _, buildingKind in Buildings.KitOrder do
 	table.insert(ALL_ENTRIES, buildingKind)
 end
 table.freeze(ALL_ENTRIES)
+local CYCLE_COUNT = #ALL_ENTRIES
 
 local BuildController = {}
 
@@ -338,28 +340,20 @@ local function message(text: string, tone: Tone)
 	BuildController.Message:Fire(text, tone)
 end
 
--- Critère 19c : textes de repli des refus SpawnArea, OnAvatar, TooSteep tant que UI/Strings (ui-ux) ne les a pas.
-local FALLBACK_ERRORS: { [string]: string } = table.freeze({
-	SpawnArea = "Trop près du point d'arrivée des joueurs : décale un peu.",
-	OnAvatar = "Quelqu'un se tient ici : décale la construction.",
-	TooSteep = "Sol trop en pente ici : choisis un endroit plus plat.",
-	-- Tranche B (textes définitifs : Strings de l'ui-ux).
-	StarLocked = "Se débloque à 2 étoiles.",
-	NoGroomer = "Construis d'abord le garage de la dameuse.",
-	NoSlope = "Trace d'abord une piste.",
-})
-
 local function stars(): number
 	local value = player:GetAttribute(ATTR.Stars)
 	return if typeof(value) == "number" then value else 0
 end
 
+-- Textes des refus : UI/Strings (ui-ux) seulement (phase 3, docs/ui/PHASE3_UI.md §6 point 9 : SpawnArea, OnAvatar,
+-- TooSteep, StarLocked, NoGroomer, NoSlope y sont ; l'ancien repli local est retiré). Code inconnu -> Errors.Invalid.
 local function errorText(code: string?, cost: number?, forKind: string?): string
 	if code == "Funds" and cost then
 		return Strings.FundsNeeded(Format.Money(cost))
 	end
 	local key = code or "Invalid"
-	-- Tranche B : "Locked" d'un genre débloqué par les étoiles, station ouverte -> palier d'étoiles manquant.
+	-- Tranche B : "Locked" d'un genre débloqué par les étoiles, station ouverte -> palier d'étoiles manquant
+	-- (« Se débloque à 2 étoiles de réputation. », Strings.StarLocked(n)).
 	if
 		key == "Locked"
 		and forKind
@@ -367,9 +361,8 @@ local function errorText(code: string?, cost: number?, forKind: string?): string
 		and ConstructionRules.IsStarLocked(forKind, stars())
 	then
 		local spec = Buildings.Specs[forKind]
-		local needed = if spec then spec.unlockStars else nil
-		return (Strings.Errors :: any).StarLocked
-			or if needed == 2 then FALLBACK_ERRORS.StarLocked else `Se débloque à {needed} étoiles.`
+		local needed = if spec and spec.unlockStars then spec.unlockStars else nil
+		return if needed then Strings.StarLocked(needed) else Strings.Errors.StarLocked
 	end
 	if forKind == "Slope" and (Strings.SlopeErrors :: any)[key] then
 		return (Strings.SlopeErrors :: any)[key]
@@ -377,7 +370,7 @@ local function errorText(code: string?, cost: number?, forKind: string?): string
 	if forKind == "Lift" and (Strings.LiftErrors :: any)[key] then
 		return (Strings.LiftErrors :: any)[key]
 	end
-	return (Strings.Errors :: any)[key] or FALLBACK_ERRORS[key] or Strings.Errors.Invalid
+	return (Strings.Errors :: any)[key] or Strings.Errors.Invalid
 end
 
 local function cents(): number?
@@ -2267,7 +2260,7 @@ local function connectActions()
 		end
 	end)
 	onPressed("ToggleAdvanced", toggleAdvanced)
-	-- L2 / R2 : entrées du HUD puis garage de la dameuse (tranche B) ; les décorations du kit passent par SelectKind.
+	-- Croix gauche / droite : toutes les entrées du catalogue (piste, téléski, bâtiments, garage, kit, arche).
 	onPressed("SelectPrev", function()
 		selectIndex(
 			if kindIndex <= 1 then CYCLE_COUNT elseif kindIndex > CYCLE_COUNT then CYCLE_COUNT else kindIndex - 1

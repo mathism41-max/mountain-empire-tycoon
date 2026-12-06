@@ -42,7 +42,7 @@
 --   VisitorService.DebugStep(player, n): StepReport?            -- Studio : n pas immédiats (MET_Debug "VisitorsStep")
 --   VisitorService.ResetProfileForDebug(player): boolean        -- MET_Debug "ResetProfile" (Studio, store _DEV)
 --   VisitorService.GetAnomalies(): { [string]: number }        -- "creditRefused", "simError", "starsRealigned"
--- Attributs Player : Reputation, Stars, IncomePerMinute, VisitorCount, ServiceNote, GlobalNote
+-- Attributs Player : Reputation, Stars, IncomePerMinute, VisitorCount, ServiceNote, ServiceDetail (4 critères), GlobalNote
 -- (ClientContract.PlayerAttributes).
 
 local Players = game:GetService("Players")
@@ -172,7 +172,10 @@ local function publishAttributes(sim: Sim)
 		cafeLevel = env.cafeLevel,
 		meanWait = NoteRules.MeanWait(state.recentWaits),
 	}
-	player:SetAttribute(PATTR.ServiceNote, NoteRules.ServiceNote(input))
+	local detail = NoteRules.ServiceDetail(input)
+	player:SetAttribute(PATTR.ServiceNote, detail.note)
+	-- Phase 3 (panneau de la station) : critère Attente exact, sans nouvelle Remote (attribut répliqué, lecture seule).
+	player:SetAttribute(PATTR.ServiceDetail, NoteRules.ServiceDetailAttribute(detail))
 	player:SetAttribute(PATTR.GlobalNote, NoteRules.GlobalNote(input))
 end
 

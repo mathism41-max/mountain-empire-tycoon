@@ -84,6 +84,17 @@ function NoteRules.ServiceNote(input: NoteInput): number
 	return NoteRules.ServiceDetail(input).note
 end
 
+-- Attribut Player « ServiceDetail » (affichage seulement, panneau de la station de l'ui-ux) : les 4 critères en
+-- entiers 0..100 arrondis, « attente,accueil,restauration,entretien » (ex. « 90,100,70,0 »).
+function NoteRules.ServiceDetailAttribute(detail: ServiceDetail): string
+	local parts: { string } = {}
+	for _, value in { detail.wait, detail.welcome, detail.food, detail.upkeep } do
+		local safe = if value == value then value else 0
+		table.insert(parts, tostring(math.clamp(halfUp(safe), 0, 100)))
+	end
+	return table.concat(parts, ",")
+end
+
 -- Note globale (0..100) = satisfaction prévue d'un visiteur moyen : Base + piste + neige + beauté + café (+10, +15
 -- au niv. 2, NoCafe sans café) + RentalLevel2Bonus x part des clients qui louent (location niv. 2) - malus de
 -- l'attente moyenne ; 0 station fermée. La réputation tend vers cette note.

@@ -37,6 +37,9 @@ local PlayerAttributes = table.freeze({
 	BeautyCafe = "BeautyCafe", -- number : beauté du lieu « Café » 0..100 (BeautyService)
 	SnowQuality = "SnowQuality", -- number : qualité moyenne de la neige de la piste 0..100, au dixième (SlopeService)
 	ServiceNote = "ServiceNote", -- number : note de service 0..100 (VisitorService, NoteRules ; affichage seulement)
+	-- string : les 4 critères de la note de service en entiers 0..100, « attente,accueil,restauration,entretien »
+	-- (VisitorService, NoteRules.ServiceDetailAttribute ; posé avec ServiceNote ; affichage seulement : UI/StationPanel).
+	ServiceDetail = "ServiceDetail",
 	GlobalNote = "GlobalNote", -- number : note globale 0..100, vers laquelle tend la réputation (VisitorService)
 	LandmarkGifts = "LandmarkGifts", -- string : repères offerts posables, genres triés séparés par des virgules (ConstructionService)
 	-- Phase 3, tranche B (GroomerService) : passage de la dameuse du joueur.
