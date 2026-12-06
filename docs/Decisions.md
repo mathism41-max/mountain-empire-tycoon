@@ -102,3 +102,8 @@ Recopiée depuis docs/Audit_2026-12-06.md (« Décisions du créateur » et sect
 - Économie : les paliers d'argent peuvent donner une prime ponctuelle, dans les règles de D11.
 - Rôles : Narrative Designer (pilote) et Animation Specialist, **activés en alpha** pour ce chantier ; Lead Luau (outil de caméra réutilisable, aussi pour le « Reportage de station ») ; UI/UX (titres, bouton passer, réglage) ; Art (cadrages).
 - Calendrier : outil de caméra et arrivée simple au prototype (phase 3 de l'audit) ; vraies cinématiques en alpha. Priorité : Important.
+
+## DEC-016 — Vallée vierge malgré D12 ; rôles Narration et Animation (2026-12-06)
+Réponses du propriétaire (« 1. vallé vierge 2. d'accord ») aux contradictions relevées à la lecture de D12 :
+1. Le joueur reçoit une **vallée enneigée vierge** (GDD et code inchangés : le décor « station abandonnée » reste réservé aux vallées inoccupées). La cinématique d'arrivée de D12 devra être réécrite en conséquence à l'alpha (pas de station abandonnée découverte dans la vallée du joueur).
+2. Narrative Designer et Animation Specialist restent archivés et ne seront réactivés qu'à l'alpha, pour les cinématiques.
