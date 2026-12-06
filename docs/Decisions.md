@@ -91,3 +91,6 @@ Réponses du propriétaire (« 1. oui 2. phase 2 go 3. oui ») :
 1. Gains hors ligne **coupés jusqu'à l'alpha** (confirmé malgré D11 qui les autorise plafonnés plus tard).
 2. **Dameuse en phase 2**, pas dans le prototype D3.
 3. Accord pour **publier MET_Sandbox en place de test privée** (expérience séparée, jamais le vrai jeu), avec « Enable Studio Access to API Services », pour tester la persistance réelle (store `MET_PlayerData_DEV`). Publication faite par le propriétaire.
+
+## DEC-014 — Économie du prototype validée (2026-12-06)
+Le propriétaire valide l'économie D11 du GDD v1.1 (« l'économie c'est bon ») et accepte des **prix de construction symboliques** (téléski 100 €) face à des prix clients réalistes (forfait 5 €, chocolat 2 €) (« Oui sa me vas »). Solde stocké en centimes entiers.
