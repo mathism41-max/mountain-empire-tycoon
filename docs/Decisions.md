@@ -147,3 +147,10 @@ Réponse du propriétaire (« oui pour tout ») aux trois demandes du Studio Dir
 1. Remplacement du terrain de la place de test par l'outil `tools/studio/BuildMountain.luau` (massif, 6 vallées, horizon, lumière). Place enregistrée avant (version 53 de la place de test) ; retour arrière : `StudsPerMeter = 1` puis `BuildGreybox`.
 2. Échelle du monde `World.StudsPerMeter = 2,5` (valeurs de jeu toujours en mètres) et **rotation de 180° des 3 vallées du nord** pour qu'elles montent vers le sommet : amende DEC-011 (« translation seule ») pour ces vallées.
 3. La piste et le téléski de test devenus trop courts sont retirés et remboursés (profil `_DEV` seulement).
+
+## DEC-025 — D7 levée : Claude importe lui-même les modèles (2026-12-06)
+Demande du propriétaire : « ne prend pas en compte la règle du D7 et fait l'import des modèles toi-même. » **D7 est amendée** : le Studio Director importe le kit (73 objets, `assets/models/IMPORT_PHASE3.md`) dans la place de test MET_Sandbox.
+- Moyen : envoi par Open Cloud depuis Studio (`open_cloud_invoke` de l'Assistant MCP, jeton temporaire de Studio, droits `asset:read` et `asset:write` activés par le propriétaire). **Toujours aucune clé API dans les fichiers ni dans les logs** (règle Partie 9 inchangée).
+- Les modèles sont créés sur le compte Roblox du propriétaire ; ils sont permanents (suppression seulement depuis le Creator Dashboard). Un seul envoi par objet, jamais de renvoi pour contourner une modération en attente.
+- Après insertion : taille contrôlée contre la liste (± 2 %), palette de l'Art, ancrage, pivot au sol, rangement à `ReplicatedStorage.MET_Assets.<Dossier>.<Nom final>`.
+- Le dossier d'envoi doit être autorisé par le propriétaire dans les paramètres MCP de Studio (Claude ne modifie jamais ces permissions).
