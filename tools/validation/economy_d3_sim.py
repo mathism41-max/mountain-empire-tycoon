@@ -1,18 +1,22 @@
-"""Simulation des 10 premières minutes du prototype D3 (Mountain Empire Tycoon).
+"""Simulation des premières minutes du prototype D3 (Mountain Empire Tycoon), règles D11.
 
-Propriétaire : game-economy-designer. Référence : docs/GDD.md (sections 5 et 6).
+Propriétaire : game-economy-designer. Référence : docs/GDD.md (sections 5 et 6), docs/Decisions.md (DEC-011 à DEC-013).
 Usage (depuis n'importe quel dossier) : py -I tools/validation/economy_d3_sim.py
 Python 3 standard, sans dépendance externe. Résultat déterministe (aucun tirage aléatoire).
 
 Modèle (identique aux règles du GDD) :
-- pas de temps de 1 s ; aide de la commune versée en continu (partie entière, reste reporté) ;
-- visiteurs simulés un par un (au plus sim_cap = 40 présents ; 15 au plus sont affichés en jeu) ;
+- montants en CENTIMES ENTIERS (proposition : le solde est stocké en centimes entiers, D11 « euros et centimes ») ;
+- D11 : aucun revenu continu sans clients (plus d'aide de la commune) ; l'argent vient des clients
+  (forfait, location, chocolat chaud) et de primes d'objectif ponctuelles ; gains hors ligne = 0 (DEC-011, DEC-013) ;
+- pas de temps de 1 s ; visiteurs simulés un par un (au plus sim_cap = 40 présents ; 15 au plus sont affichés) ;
 - cycle : arrivée -> location (1 visiteur sur 2 n'a pas de matériel) -> forfait payé à la gare
   -> file du téléski -> montée -> descente (laps = 2 fois) -> café -> départ ;
 - simplification : le téléski a la même longueur que la piste ; aucun déplacement du joueur
   n'est compté en dehors des temps d'action (ACTION_TIME) ;
 - sans location, un visiteur sans matériel repart déçu ; sans café, satisfaction réduite ;
 - réputation = moyenne glissante des satisfactions au départ ; elle fixe le flux d'arrivées ;
+- objectifs guidés séquentiels (un seul affiché à la fois) ; chacun verse une prime à sa réussite ;
+- démolir rembourse 100 % du prix payé (0 € pour un objet offert) ; pendant un retraçage la station est fermée ;
 - le joueur suit un plan d'achats ; chaque action prend un temps de réalisation (placement).
 Les valeurs ci-dessous sont la proposition pour src/shared/Config/Economy (report par le Lead Luau).
 """
@@ -22,26 +26,32 @@ from __future__ import annotations
 import math
 import sys
 
+
+def eur(x: float) -> int:
+    """Euros -> centimes entiers."""
+    return round(x * 100)
+
+
 # ---------------------------------------------------------------------------
-# Valeurs proposées (GDD, section 6). Montants en euros entiers.
+# Valeurs proposées (GDD, section 6). Montants en centimes entiers.
 # ---------------------------------------------------------------------------
 V = {
-    "start_balance": 1000,
-    "commune_per_min": 10,          # aide de la commune : jamais nulle (anti-blocage)
-    "piste_base": 200,              # coût piste = base + par_metre x longueur (275 à 400 €)
-    "piste_per_m": 0.5,
+    "start_balance": eur(180),      # couvre exactement piste la plus longue + téléski (80 + 100 = 180 €)
+    "piste_base": eur(40),          # coût piste = base + par_mètre x longueur (55 à 80 €)
+    "piste_per_m": 10,              # centimes par mètre (longueur arrondie au mètre supérieur)
     "piste_len_min": 150, "piste_len_max": 400,
-    "lift_cost": 500,               # téléski niveau 1 (prix fixe, longueur 150 à 350 m)
+    "lift_cost": eur(100),          # téléski niveau 1 (prix fixe, longueur 150 à 350 m)
     "lift_speed": 4.0,              # m/s (accéléré par rapport au réel)
     "lift_interval": {1: 9, 2: 5},  # secondes entre deux perches
-    "lift_up_cost": 600,            # téléski niveau 2
-    "rental_cost": 300, "rental_up_cost": 450,
+    "lift_up_cost": eur(150),       # téléski niveau 2
+    "rental_cost": eur(45), "rental_up_cost": eur(120),
     "rental_service": {1: 10, 2: 6},
-    "cafe_cost": 450, "cafe_up_cost": 400,
+    "cafe_cost": eur(100), "cafe_up_cost": eur(100),
     "cafe_service": {1: 8, 2: 5},
-    "price_pass": 25, "price_rental": 15,
-    "price_cafe": {1: 8, 2: 12},
-    "deco": {"sapin": 15, "banc": 25, "lampadaire": 40},
+    "price_pass": eur(5),           # forfait débutant
+    "price_rental": eur(3),         # location de skis
+    "price_cafe": {1: eur(2), 2: eur(2.5)},  # chocolat chaud, puis chocolat viennois (niv. 2)
+    "deco": {"sapin": eur(3), "banc": eur(5), "lampadaire": eur(8)},
     "deco_sat_max": 10,             # +1 satisfaction par décoration, plafonné
     "ski_speed": 8.0,               # m/s en descente (PNJ)
     "walk_in": 20, "walk_out": 15,  # secondes
@@ -54,7 +64,26 @@ V = {
     "wait_free": 30, "wait_step": 3, "wait_malus_max": 40,  # -1 par 3 s au-delà de 30 s
     "cafe_queue_skip": 6,
     "rep_stars": (50, 65, 80),      # paliers de réputation (récompense, jamais une porte)
+    "demolish_refund": 1.0,         # part du prix payé rendue à la démolition
+    "offline_rate": 0.0,            # DEC-011 / DEC-013 : aucun gain hors ligne avant l'alpha
 }
+
+# Objectifs guidés : un seul affiché à la fois (le premier non réussi de la liste), mais chacun est validé
+# dès que sa condition est remplie, dans n'importe quel ordre (audit, idée 5 : pas d'ordre strict).
+# Chaque objectif ne paie qu'une fois par sauvegarde. (identifiant, texte affiché, prime en centimes).
+# Règle de taille : prime ≈ 1 à 3 min du revenu clients au moment où le parcours conseillé l'atteint.
+OBJECTIVES = [
+    ("piste", "Trace ta piste", eur(5)),
+    ("open", "Installe le téléski et ouvre ta station", eur(10)),
+    ("rental", "Plus personne ne repart : construis la location", eur(15)),
+    ("cafe", "Réchauffe tes skieurs : construis le café", eur(30)),
+    ("star1", "Atteins 1 étoile de réputation", eur(40)),
+    ("lift_up", "Fais fondre la file : améliore le téléski", eur(40)),
+    ("cocoa50", "Sers 50 chocolats chauds", eur(50)),
+    ("star2", "Atteins 2 étoiles de réputation", eur(60)),
+    ("star3", "Atteins 3 étoiles de réputation", eur(80)),
+    ("guests100", "Accueille 100 skieurs", eur(90)),
+]
 
 ACTION_TIME = {  # secondes de jeu pour réaliser l'action une fois décidée
     "piste": 40, "lift": 40, "rental": 15, "cafe": 15,
@@ -64,14 +93,22 @@ INTRO = 10  # arrivée + première consigne avant de pouvoir agir
 
 
 def piste_cost(length: int) -> int:
-    return math.ceil(V["piste_base"] + V["piste_per_m"] * length)
+    return V["piste_base"] + V["piste_per_m"] * math.ceil(length)
+
+
+def fmt(cents: int) -> str:
+    """Affichage français : 1 234,50 €."""
+    sign = "-" if cents < 0 else ""
+    cents = abs(cents)
+    whole = f"{cents // 100:,}".replace(",", " ")
+    return f"{sign}{whole},{cents % 100:02d} €"
 
 
 # ---------------------------------------------------------------------------
 # Simulation
 # ---------------------------------------------------------------------------
 class Visitor:
-    __slots__ = ("stage", "timer", "needs_rental", "laps", "wait", "sat_extra", "served_cafe")
+    __slots__ = ("stage", "timer", "needs_rental", "laps", "wait", "sat_extra")
 
     def __init__(self, needs_rental: bool):
         self.stage = "walk_in"
@@ -80,19 +117,19 @@ class Visitor:
         self.laps = V["laps"]
         self.wait = 0
         self.sat_extra = 0
-        self.served_cafe = False
 
 
 class Sim:
-    def __init__(self, plan: list[tuple], piste_len: int = 250, label: str = ""):
+    def __init__(self, plan: list[str], piste_len: int = 250, label: str = ""):
         self.label = label
         self.plan = list(plan)
         self.piste_len = piste_len
         self.t = 0
         self.balance = V["start_balance"]
-        self.carry = 0.0
         self.built: dict[str, int] = {}
-        self.decor = 0
+        self.paid: dict[str, int] = {}       # prix payé par élément (remboursable à 100 %)
+        self.decor = 0                       # décorations posées (achetées + offertes)
+        self.decor_prices: list[int] = []    # prix payé de chaque décoration achetée (remboursable)
         self.rep = V["rep_start"]
         self.visitors: list[Visitor] = []
         self.arrival_acc = 0.0
@@ -103,23 +140,33 @@ class Sim:
         self.rental_busy = 0
         self.cafe_q: list[Visitor] = []
         self.cafe_busy = 0
+        self.cocoa = 0
         self.events: list[tuple[int, str]] = []
         self.minute_rows: list[tuple] = []
-        self.minute_income = 0
+        self.minute_clients = 0
+        self.minute_bonus = 0
+        self.income_clients = 0
+        self.income_bonus = 0
         self.lost = 0
         self.served = 0
         self.stars = 0
+        self.obj_done: set[str] = set()      # objectifs réussis (chacun paie une seule fois)
+        self.obj_log: list[tuple[int, str, int, int]] = []  # (t, id, prime, revenu clients des 2 dernières min)
         self.action_until = INTRO
-        self.pending: tuple | None = None
+        self.pending: str | None = None
         self.purchases: list[tuple[int, str, int]] = []
         self.unaffordable_since: int | None = None
         self.max_unaffordable = 0
         self.min_balance = self.balance
+        self.min_net_worth = self.balance
+        self.client_history: list[int] = []  # revenu clients par seconde
 
     # --- coûts -------------------------------------------------------------
     def cost_of(self, item: str) -> int:
         if item == "piste":
             return piste_cost(self.piste_len)
+        if item.startswith("retrace:"):
+            return piste_cost(int(item[8:]))
         if item.startswith("deco:"):
             return V["deco"][item[5:]]
         return V[f"{item}_cost"]
@@ -142,41 +189,99 @@ class Sim:
                     items.append(f"{b}_up")
         return items
 
-    # --- argent ------------------------------------------------------------
-    def credit(self, amount: int) -> None:
-        self.balance += amount
-        self.minute_income += amount
+    def net_worth(self) -> int:
+        """Solde + tout ce que le joueur récupérerait en démolissant tout (100 % du prix payé)."""
+        return self.balance + sum(self.paid.values()) + sum(self.decor_prices)
 
-    def tick_commune(self) -> None:
-        exact = V["commune_per_min"] / 60.0 + self.carry
-        gained = math.floor(exact)
-        self.carry = exact - gained
-        if gained:
-            self.credit(gained)
+    # --- argent ------------------------------------------------------------
+    def credit_client(self, amount: int) -> None:
+        self.balance += amount
+        self.minute_clients += amount
+        self.income_clients += amount
+        self.second_clients += amount
+
+    def credit_bonus(self, amount: int) -> None:
+        self.balance += amount
+        self.minute_bonus += amount
+        self.income_bonus += amount
+
+    # --- objectifs ---------------------------------------------------------
+    def objective_done(self, oid: str) -> bool:
+        return {
+            "piste": "piste" in self.built,
+            "open": self.opened(),
+            "rental": "rental" in self.built,
+            "cafe": "cafe" in self.built,
+            "cocoa50": self.cocoa >= 50,
+            "star1": self.stars >= 1,
+            "lift_up": self.built.get("lift") == 2,
+            "guests100": self.arrivals >= 100,
+            "star2": self.stars >= 2,
+            "star3": self.stars >= 3,
+        }[oid]
+
+    def tick_objectives(self) -> None:
+        for oid, text, prime in OBJECTIVES:
+            if oid in self.obj_done or not self.objective_done(oid):
+                continue
+            self.obj_done.add(oid)
+            recent = sum(self.client_history[-120:])  # revenu clients des 2 dernières minutes
+            self.credit_bonus(prime)
+            self.obj_log.append((self.t, oid, prime, recent))
+            self.events.append((self.t, f"objectif « {text} » réussi : prime +{fmt(prime)}"))
 
     # --- joueur ------------------------------------------------------------
+    def apply(self, item: str) -> None:
+        cost = self.cost_of(item)
+        assert self.balance >= cost, (self.label, item, self.balance, cost)
+        self.balance -= cost
+        self.purchases.append((self.t, item, cost))
+        if item.startswith("deco:"):
+            self.decor += 1
+            self.decor_prices.append(cost)
+        elif item.startswith("retrace:"):
+            self.piste_len = int(item[8:])
+            self.built["piste"] = 1
+            self.paid["piste"] = cost
+            self.events.append((self.t, "RÉOUVERTURE de la station"))
+        elif item.endswith("_up"):
+            self.built[item[:-3]] = 2
+            self.paid[item[:-3]] += cost
+        else:
+            self.built[item] = 1
+            self.paid[item] = cost
+            if self.opened() and item in ("piste", "lift"):
+                self.events.append((self.t, "OUVERTURE de la station"))
+        self.events.append((self.t, f"achat {label(item)} (-{fmt(cost)})"))
+
     def tick_player(self) -> None:
         if self.t < self.action_until:
             return
         if self.pending is not None:
-            item = self.pending
-            self.pending = None
-            cost = self.cost_of(item)
-            assert self.balance >= cost
-            self.balance -= cost
-            self.purchases.append((self.t, item, cost))
-            if item.startswith("deco:"):
-                self.decor += 1
-            elif item.endswith("_up"):
-                self.built[item[:-3]] = 2
-            else:
-                self.built[item] = 1
-                if self.opened() and item in ("piste", "lift"):
-                    self.events.append((self.t, "OUVERTURE de la station"))
-            self.events.append((self.t, f"achat {label(item)} (-{cost} €)"))
+            item, self.pending = self.pending, None
+            self.apply(item)
         if not self.plan:
             return
         item = self.plan[0]
+        if item.startswith("retrace:"):
+            if not self.opened():
+                return
+            # Démolition de la piste : remboursement immédiat de 100 % du prix payé, station fermée.
+            refund = round(self.paid.pop("piste") * V["demolish_refund"])
+            del self.built["piste"]
+            self.balance += refund
+            self.events.append((self.t, f"démolition piste, remboursement +{fmt(refund)} (station fermée)"))
+            # Si le solde ne suffit pas pour la nouvelle piste, le joueur démolit des décorations achetées
+            # (remboursées à 100 %) : la valeur nette garantit qu'il peut toujours rouvrir.
+            while self.balance < self.cost_of(item) and self.decor_prices:
+                back = round(self.decor_prices.pop() * V["demolish_refund"])
+                self.decor -= 1
+                self.balance += back
+                self.events.append((self.t, f"démolition d'une décoration, remboursement +{fmt(back)}"))
+            self.plan.pop(0)
+            self.pending = item
+            self.action_until = self.t + ACTION_TIME["piste"]
+            return
         if item not in self.available_items():
             return
         if self.balance >= self.cost_of(item):
@@ -189,7 +294,7 @@ class Sim:
         """Durée max pendant laquelle aucun achat proposé n'est abordable."""
         items = self.available_items()
         affordable = any(self.balance >= self.cost_of(i) for i in items) or not items
-        if affordable:
+        if affordable or self.pending is not None:
             if self.unaffordable_since is not None:
                 self.max_unaffordable = max(self.max_unaffordable, self.t - self.unaffordable_since)
             self.unaffordable_since = None
@@ -211,12 +316,12 @@ class Sim:
         self.visitors.remove(v)
         while self.stars < len(V["rep_stars"]) and self.rep >= V["rep_stars"][self.stars]:
             self.stars += 1
-            self.decor += 1  # palier : une décoration offerte
+            self.decor += 1  # palier : une décoration offerte (remboursée 0 € si démolie)
             self.events.append((self.t, f"palier de réputation {self.stars} étoile(s) + décoration offerte"))
 
     def tick_visitors(self) -> None:
         if not self.opened():
-            return
+            return  # station fermée : aucun visiteur, donc aucun revenu (D11)
         rate = V["arrival_base"] + V["arrival_per_rep"] * self.rep
         self.arrival_acc += rate / 60.0
         while self.arrival_acc >= 1.0:
@@ -261,7 +366,7 @@ class Sim:
                 else:
                     self.go_lift(v, first=True)
             elif v.stage == "renting":
-                self.credit(V["price_rental"])
+                self.credit_client(V["price_rental"])
                 if self.built["rental"] == 2:
                     v.sat_extra += V["sat_up_bonus"]
                 self.go_lift(v, first=True)
@@ -278,7 +383,8 @@ class Sim:
                     v.sat_extra += V["sat_no_cafe"]
                     v.stage, v.timer = "walk_out", V["walk_out"]
             elif v.stage == "cafe":
-                self.credit(V["price_cafe"][self.built["cafe"]])
+                self.credit_client(V["price_cafe"][self.built["cafe"]])
+                self.cocoa += 1
                 v.sat_extra += V["sat_cafe_ok"] + (V["sat_up_bonus"] if self.built["cafe"] == 2 else 0)
                 v.stage, v.timer = "walk_out", V["walk_out"]
             elif v.stage == "walk_out":
@@ -287,24 +393,28 @@ class Sim:
 
     def go_lift(self, v: Visitor, first: bool) -> None:
         if first:
-            self.credit(V["price_pass"])  # forfait payé à la gare aval
+            self.credit_client(V["price_pass"])  # forfait payé à la gare aval
         v.stage = "lift_queue"
         self.lift_q.append(v)
 
     # --- boucle ------------------------------------------------------------
     def run(self, minutes: int) -> "Sim":
         for self.t in range(1, minutes * 60 + 1):
-            self.tick_commune()
+            self.second_clients = 0
             self.tick_visitors()
             self.tick_player()
+            self.client_history.append(self.second_clients)
+            self.tick_objectives()
             self.track_blocking()
             self.min_balance = min(self.min_balance, self.balance)
+            self.min_net_worth = min(self.min_net_worth, self.net_worth())
             if self.t % 60 == 0:
                 self.minute_rows.append((
-                    self.t // 60, self.balance, self.minute_income, len(self.visitors),
+                    self.t // 60, self.balance, self.minute_clients, self.minute_bonus, len(self.visitors),
                     min(len(self.visitors), V["visible_cap"]), len(self.lift_q), self.rep, self.lost,
                 ))
-                self.minute_income = 0
+                self.minute_clients = 0
+                self.minute_bonus = 0
         if self.unaffordable_since is not None:
             self.max_unaffordable = max(self.max_unaffordable, self.t - self.unaffordable_since)
         return self
@@ -321,6 +431,16 @@ class Sim:
         times = [self.time_of(i) for i in ("piste", "lift", "rental", "cafe")]
         return None if None in times else max(times)
 
+    def bonus_share_at(self, minute: int) -> float:
+        rows = self.minute_rows[:minute]
+        clients = sum(r[2] for r in rows)
+        bonus = sum(r[3] for r in rows)
+        return bonus / (clients + bonus) if clients + bonus else 0.0
+
+    def earned_at(self, minute: int) -> tuple[int, int]:
+        rows = self.minute_rows[:minute]
+        return sum(r[2] for r in rows), sum(r[3] for r in rows)
+
 
 # ---------------------------------------------------------------------------
 # Affichage
@@ -330,7 +450,11 @@ NAMES = {"piste": "piste", "lift": "téléski", "rental": "location", "cafe": "c
 
 
 def label(item: str) -> str:
-    return item[5:] if item.startswith("deco:") else NAMES[item]
+    if item.startswith("deco:"):
+        return item[5:]
+    if item.startswith("retrace:"):
+        return f"piste retracée ({item[8:]} m)"
+    return NAMES[item]
 
 
 def mmss(seconds: int | None) -> str:
@@ -340,11 +464,11 @@ def mmss(seconds: int | None) -> str:
 
 
 def print_minutes(sim: Sim) -> None:
-    print(f"\n=== {sim.label} : solde minute par minute ===")
-    print(f"{'min':>3} {'solde':>8} {'gagné/min':>10} {'visiteurs':>9} {'affichés':>8} "
-          f"{'file téléski':>12} {'réput.':>6} {'repartis':>8}")
-    for m, bal, inc, pres, vis, q, rep, lost in sim.minute_rows:
-        print(f"{m:>3} {bal:>6} € {inc:>8} € {pres:>9} {vis:>8} {q:>12} {rep:>6.1f} {lost:>8}")
+    print(f"\n=== {sim.label} : minute par minute ===")
+    print(f"{'min':>3} {'solde':>11} {'clients/min':>12} {'primes/min':>11} {'visiteurs':>9} {'affichés':>8} "
+          f"{'file':>4} {'réput.':>6} {'repartis':>8}")
+    for m, bal, cli, bon, pres, vis, q, rep, lost in sim.minute_rows:
+        print(f"{m:>3} {fmt(bal):>11} {fmt(cli):>12} {fmt(bon):>11} {pres:>9} {vis:>8} {q:>4} {rep:>6.1f} {lost:>8}")
     print("Événements :")
     for t, text in sim.events:
         print(f"  {mmss(t)}  {text}")
@@ -352,24 +476,34 @@ def print_minutes(sim: Sim) -> None:
 
 def summary(sim: Sim) -> str:
     first = sim.purchases[0][0] if sim.purchases else None
-    return (f"{sim.label:<34} 1er achat {mmss(first)} | ouverture {mmss(sim.time_of('lift'))} | "
-            f"4 éléments {mmss(sim.core_done())} | solde min {sim.min_balance:>4} € | "
-            f"attente max entre 2 achats structurants {mmss(sim.max_structural_gap())} | "
-            f"rien d'abordable max {mmss(sim.max_unaffordable)} | solde à 10 min {sim.minute_rows[9][1]:>5} €")
+    cli, bon = sim.earned_at(10)
+    return (f"{sim.label:<36} 1er achat {mmss(first)} | ouverture {mmss(sim.time_of('lift'))} | "
+            f"4 éléments {mmss(sim.core_done())} | solde min {fmt(sim.min_balance):>9} | "
+            f"attente max structurante {mmss(sim.max_structural_gap())} | "
+            f"rien d'abordable max {mmss(sim.max_unaffordable)} | gagné en 10 min : clients {fmt(cli)}, "
+            f"primes {fmt(bon)}")
 
 
 # ---------------------------------------------------------------------------
 # Scénarios
 # ---------------------------------------------------------------------------
-PLAN_TUTO = ["piste", "lift", "rental", "cafe", "deco:sapin", "deco:banc", "lift_up",
-             "cafe_up", "rental_up", "deco:lampadaire", "deco:sapin"]
-PLAN_CAFE_FIRST = ["piste", "lift", "cafe", "rental", "deco:sapin", "lift_up", "cafe_up", "rental_up"]
+PLAN_TUTO = ["piste", "lift", "rental", "cafe", "deco:sapin", "deco:banc", "deco:sapin", "lift_up",
+             "deco:lampadaire", "deco:sapin", "deco:banc", "cafe_up", "rental_up", "deco:lampadaire"]
+PLAN_CAFE_FIRST = ["piste", "lift", "cafe", "rental", "deco:sapin", "deco:banc", "deco:sapin", "lift_up",
+                   "cafe_up", "rental_up"]
 PLAN_DECO_SPENDER = ["piste", "lift"] + ["deco:lampadaire"] * 4 + ["deco:banc"] * 4 + \
     ["rental", "cafe", "lift_up", "cafe_up", "rental_up"]
 PLAN_PASSIVE = ["piste", "lift"]
+# Ruée sur les décorations : 10 sapins dès l'ouverture. Avec un objectif « 10 décorations » à 50 €, cette
+# ouverture battait le parcours conseillé (plus rapide ET plus rentable) : l'objectif a été remplacé par
+# « Sers 50 chocolats chauds », limité par le flux de clients. Le contrôle plus bas garde ce cas sous surveillance.
+PLAN_DECO_RUSH = ["piste", "lift"] + ["deco:sapin"] * 10 + ["rental", "cafe", "lift_up", "cafe_up", "rental_up"]
+# Retraçage : à l'ouverture, le joueur dépense tout en décorations, puis démolit sa piste de 150 m
+# pour la retracer à 400 m (le cas le plus cher) : il doit toujours pouvoir rouvrir.
+PLAN_RETRACE = ["piste", "lift"] + ["deco:sapin"] * 6 + ["retrace:400", "rental", "cafe"]
 
 
-def checks(main: Sim, ext: Sim, others: list[Sim], passive: Sim) -> list[tuple[str, bool]]:
+def checks(main: Sim, ext: Sim, others: list[Sim], passive: Sim, retrace: Sim) -> list[tuple[str, bool]]:
     res = []
     first = main.purchases[0][0]
     res.append((f"Premier achat < 1 min (parcours conseillé : {mmss(first)})", first < 60))
@@ -377,23 +511,58 @@ def checks(main: Sim, ext: Sim, others: list[Sim], passive: Sim) -> list[tuple[s
     res.append((f"Parcours conseillé : piste + téléski + location + café entre 7 et 10 min ({mmss(done)})",
                 done is not None and 7 * 60 <= done <= 10 * 60))
     gap = ext.max_structural_gap()
-    res.append((f"Parcours conseillé (25 min) : au plus 4 min entre deux achats structurants ({mmss(gap)})",
+    res.append((f"Parcours conseillé (40 min) : au plus 4 min entre deux achats structurants ({mmss(gap)})",
                 gap <= 240))
     for s in others:
         d = s.core_done()
-        limit = 13 if s.label.startswith("Dépensier") else 12
+        # Dépensier : 14 min (13 avant D11). Sans aide continue, le joueur qui dépense tout en décorations
+        # avant la location vit plus longtemps avec la moitié des clients ; il n'est jamais bloqué.
+        limit = 14 if s.label.startswith("Dépensier") else 12
         res.append((f"[{s.label}] 4 éléments en {limit} min au plus ({mmss(d)})",
                     d is not None and d <= limit * 60))
-    for s in [main, passive] + others:
-        res.append((f"[{s.label}] solde jamais négatif (min {s.min_balance} €)", s.min_balance >= 0))
+    for s in [main, passive, retrace] + others:
+        res.append((f"[{s.label}] solde jamais négatif (min {fmt(s.min_balance)})", s.min_balance >= 0))
         res.append((f"[{s.label}] jamais plus de 3 min sans achat abordable ({mmss(s.max_unaffordable)})",
                     s.max_unaffordable <= 180))
+        need = piste_cost(V["piste_len_max"]) + V["lift_cost"]
+        res.append((f"[{s.label}] valeur nette (solde + remboursements) >= piste max + téléski "
+                    f"(min {fmt(s.min_net_worth)} >= {fmt(need)})", s.min_net_worth >= need))
     last = passive.minute_rows[9][2]
-    res.append((f"[{passive.label}] la station continue de rapporter à 10 min ({last} €/min >= 40)", last >= 40))
+    res.append((f"[{passive.label}] sans aucune aide, les clients rapportent encore à 10 min "
+                f"({fmt(last)}/min >= 5,00 €)", last >= eur(5)))
+    res.append((f"[{retrace.label}] la station rouvre après le retraçage ({mmss(retrace.time_of('retrace:400'))})",
+                retrace.time_of("retrace:400") is not None))
     res.append((f"Solde de départ couvre piste max + téléski "
-                f"({piste_cost(V['piste_len_max'])} + {V['lift_cost']} <= {V['start_balance']})",
+                f"({fmt(piste_cost(V['piste_len_max']))} + {fmt(V['lift_cost'])} <= {fmt(V['start_balance'])})",
                 piste_cost(V["piste_len_max"]) + V["lift_cost"] <= V["start_balance"]))
-    peak = max(r[3] for s in [main, passive] + others for r in s.minute_rows)
+    # D11 : bonus minoritaires.
+    for m in (10, 15, 20, 25, 40):
+        share = ext.bonus_share_at(m)
+        res.append((f"D11 : primes minoritaires dans les revenus à {m} min ({share:.0%} < 40 %)", share < 0.40))
+    # D11 : chaque prime ≈ quelques minutes de revenu clients (de 1 à 3,5 min du revenu des 2 dernières minutes).
+    for t, oid, prime, recent in ext.obj_log:
+        if oid in ("piste", "open"):
+            continue  # avant l'ouverture il n'y a pas encore de revenu de référence
+        per_min = recent / 2
+        ratio = prime / per_min if per_min else float("inf")
+        res.append((f"Prime « {oid} » à {mmss(t)} : {fmt(prime)} = {ratio:.1f} min de revenu clients "
+                    f"({fmt(round(per_min))}/min) — entre 1 et 3,5 min", 1.0 <= ratio <= 3.5))
+    sims = [main, passive, retrace] + others
+    res.append(("D11 : aucune source continue sans clients (pas d'aide de la commune ; 1re minute, station "
+                "fermée : 0 € de clients dans tous les scénarios ; gains hors ligne = 0)",
+                not any("commune" in k for k in V) and V["offline_rate"] == 0
+                and all(s.minute_rows[0][2] == 0 for s in sims)))
+    rush = next(s for s in others if s.label.startswith("Ruée"))
+    rush_ext = Sim(PLAN_DECO_RUSH).run(25)
+    adv_ext = Sim(PLAN_TUTO).run(25)
+    faster = rush.core_done() is not None and rush.core_done() < main.core_done()
+    richer = rush_ext.earned_at(25)[0] > adv_ext.earned_at(25)[0]
+    res.append((f"Pas d'ouverture dominante : la ruée sur les décorations n'est pas à la fois plus rapide "
+                f"({mmss(rush.core_done())} contre {mmss(main.core_done())}) et plus rentable à 25 min "
+                f"(clients {fmt(rush_ext.earned_at(25)[0])} contre {fmt(adv_ext.earned_at(25)[0])})",
+                not (faster and richer)))
+    res.append((f"Chocolats servis en 10 min, parcours conseillé : {main.cocoa} (statistique)", True))
+    peak = max(r[4] for s in [main, passive, retrace] + others for r in s.minute_rows)
     res.append((f"Visiteurs simulés <= {V['sim_cap']} (pic {peak}) ; affichés <= {V['visible_cap']}",
                 peak <= V["sim_cap"]))
     return res
@@ -402,40 +571,47 @@ def checks(main: Sim, ext: Sim, others: list[Sim], passive: Sim) -> list[tuple[s
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    print("Prototype D3 — simulation des 10 premières minutes (valeurs : docs/GDD.md section 6)")
-    print(f"Départ {V['start_balance']} € | aide commune {V['commune_per_min']} €/min | forfait "
-          f"{V['price_pass']} € | location {V['price_rental']} € | café {V['price_cafe'][1]} € | piste 250 m "
-          f"= {piste_cost(250)} € | téléski {V['lift_cost']} € | location {V['rental_cost']} € | "
-          f"café {V['cafe_cost']} €")
+    print("Prototype D3 — simulation des premières minutes, règles D11 (valeurs : docs/GDD.md section 6)")
+    print(f"Départ {fmt(V['start_balance'])} | aucune aide continue | forfait {fmt(V['price_pass'])} | "
+          f"location {fmt(V['price_rental'])} | chocolat {fmt(V['price_cafe'][1])} | piste 250 m "
+          f"= {fmt(piste_cost(250))} | téléski {fmt(V['lift_cost'])} | location {fmt(V['rental_cost'])} | "
+          f"café {fmt(V['cafe_cost'])}")
 
     tuto = Sim(PLAN_TUTO, label="Parcours conseillé (tutoriel)").run(10)
-    # Les autres scénarios tournent 13 min pour mesurer l'heure du 4e élément s'il dépasse 10 min.
+    # Les autres scénarios tournent 16 min pour mesurer l'heure du 4e élément s'il dépasse 10 min.
     others = [
-        Sim(PLAN_CAFE_FIRST, label="Café avant location").run(13),
-        Sim(PLAN_DECO_SPENDER, label="Dépensier (8 décos d'abord)").run(13),
-        Sim(PLAN_TUTO, piste_len=150, label="Conseillé, piste 150 m").run(13),
-        Sim(PLAN_TUTO, piste_len=400, label="Conseillé, piste 400 m").run(13),
+        Sim(PLAN_CAFE_FIRST, label="Café avant location").run(16),
+        Sim(PLAN_DECO_SPENDER, label="Dépensier (8 décos d'abord)").run(16),
+        Sim(PLAN_DECO_RUSH, label="Ruée (10 sapins d'abord)").run(16),
+        Sim(PLAN_TUTO, piste_len=150, label="Conseillé, piste 150 m").run(16),
+        Sim(PLAN_TUTO, piste_len=400, label="Conseillé, piste 400 m").run(16),
     ]
-    passive = Sim(PLAN_PASSIVE, label="Passif (ouvre puis n'achète rien)").run(13)
+    passive = Sim(PLAN_PASSIVE, label="Passif (ouvre puis n'achète rien)").run(16)
+    retrace = Sim(PLAN_RETRACE, piste_len=150, label="Retraçage 150 -> 400 m à sec").run(16)
 
     print_minutes(tuto)
-    print("\n=== Comparaison des scénarios (solde relevé à 10 min) ===")
-    for s in [tuto, passive] + others:
+    print("\n=== Comparaison des scénarios ===")
+    for s in [tuto, passive, retrace] + others:
         print(summary(s))
+    print(f"\nRetraçage : événements")
+    for t, text in retrace.events:
+        print(f"  {mmss(t)}  {text}")
 
-    ext = Sim(PLAN_TUTO, label="Parcours conseillé prolongé").run(25)
-    print("\n=== Au-delà de 10 min (parcours conseillé prolongé à 25 min) ===")
+    ext = Sim(PLAN_TUTO, label="Parcours conseillé prolongé").run(40)
+    print("\n=== Au-delà de 10 min (parcours conseillé prolongé à 40 min) ===")
     for t, text in ext.events:
         if t > 600:
             print(f"  {mmss(t)}  {text}")
-    for m in (10, 15, 20, 25):
+    for m in (10, 15, 20, 25, 40):
         row = ext.minute_rows[m - 1]
-        print(f"  minute {m:2d} : solde {row[1]:>5} €, gagné {row[2]:>4} €/min, file téléski {row[5]:>2}, "
-              f"réputation {row[6]:.1f}")
+        cli, bon = ext.earned_at(m)
+        print(f"  minute {m:2d} : solde {fmt(row[1]):>10}, clients {fmt(row[2]):>9}/min, file {row[6]:>2}, "
+              f"réputation {row[7]:.1f} | cumul clients {fmt(cli)}, primes {fmt(bon)} "
+              f"(part des primes {ext.bonus_share_at(m):.0%})")
 
     print("\n=== Contrôles ===")
     ok_all = True
-    for text, ok in checks(tuto, ext, others, passive):
+    for text, ok in checks(tuto, ext, others, passive, retrace):
         ok_all &= ok
         print(f"  [{'OK' if ok else 'ÉCHEC'}] {text}")
     print("\nRésultat :", "tous les contrôles passent" if ok_all else "au moins un contrôle échoue")
