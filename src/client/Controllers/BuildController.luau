@@ -141,26 +141,25 @@ type ValleyView = {
 type PlacedSlope = { id: number, points: { Vector2 } } -- départ et arrivée seulement (attributs)
 
 local RENDER_STEP_NAME = "MET_Build"
-local PITCH = math.rad(55)
--- Distances de caméra liées à la TAILLE DE LA CARTE : en mètres de jeu x World.StudsPerMeter (phase 3, §8 nonies ;
--- identiques à l'échelle 1). Le zoom minimal et le départ restent à l'échelle de l'avatar (studs).
+-- Caméra de construction BORNÉE PAR LE RENDU (constat du 2026-12-06, client Studio en qualité Automatique) : le
+-- moteur n'affiche le terrain qu'à une distance limitée de la caméra, qui dépend de la qualité graphique (un mobile
+-- sera au moins aussi limité) ; à 450 studs de hauteur, plus aucun terrain, à 250-350 il s'arrête net. Constante
+-- unique : BUILD_CAMERA_MAX_HEIGHT (studs au-dessus du sol visé, avec marge). La vue ne cadre donc plus toute la
+-- vallée : on se déplace (pan) le long des couloirs. Valeurs en studs, indépendantes de World.StudsPerMeter.
+local BUILD_CAMERA_MAX_HEIGHT = 260
+local PITCH_NEAR = math.rad(55) -- regard vers le bas au zoom de départ
+local PITCH_FAR = math.rad(62) -- au zoom maximal : moins de ciel et de terrain lointain en haut de l'écran
 local MAP = World.StudsPerMeter
-local ZOOM_MIN, ZOOM_MAX, ZOOM_START = 30, 480 * MAP, 110
+local ZOOM_MIN, ZOOM_START = 30, 110
+local ZOOM_MAX = BUILD_CAMERA_MAX_HEIGHT / math.sin(PITCH_FAR) -- ≈ 294 studs
 local PAN_SPEED = 1.2 -- fraction de la distance de caméra par seconde
-local PAN_DISTANCE_CAP = 200 * MAP -- distance prise en compte pour la vitesse (vue d'ensemble : visée manette précise)
+local PAN_DISTANCE_CAP = 200 -- distance prise en compte pour la vitesse (vue d'ensemble : visée manette précise)
 local CAMERA_BLEND = 5 -- vitesse du glissement vers la vue d'ensemble (1/s)
--- Vue d'ensemble (§8 sexies) : couloirs Slope + Lift entiers au-dessus de la barre de construction (calcul :
--- vue à 55°, champ vertical 70°, gabarit Z [0, 432 m] -> foyer à z ≈ 60 m, distance ≈ 390 m : bas des
--- couloirs à ~60 % de la hauteur d'écran, au-dessus de la barre de construction et du guide ; haut à ~5 %).
-local OVERVIEW_FOCUS_FRACTION = 0.14
-local OVERVIEW_DISTANCE_FACTOR = 0.9
-local OVERVIEW_DISTANCE_MIN = 200 * MAP
--- Plafond en studs (échelle de l'avatar et des bâtiments, pas de la carte) : à 2,5 studs par mètre, 0,9 x 1 080
--- donnait ≈ 970 studs (constat du 2026-12-06 : bâtiments minuscules, terrain lointain). À 650 studs, vue à 55° :
--- sol visible d'environ 370 studs avant le foyer (haut du front de neige) jusqu'au haut des couloirs. Sans effet à
--- l'échelle 1 (≈ 390).
-local OVERVIEW_DISTANCE_MAX = 650
-local ZOOM_SPEED = 160 * MAP -- studs par seconde
+-- Vue d'ensemble (§8 sexies, revue en phase 3) : zoom maximal, foyer OVERVIEW_FOCUS_AHEAD studs au-dessus du bas
+-- des couloirs. À 62° et 260 studs de hauteur, champ vertical 70° : sol visible d'environ 170 studs avant le foyer
+-- (haut du front de neige) à environ 370 studs après (bas de la piste et du téléski) ; le haut se rejoint en pan.
+local OVERVIEW_FOCUS_AHEAD = 120
+local ZOOM_SPEED = 160 -- studs par seconde
 -- Streaming (phase 3) : la vallée mesure ~1 400 studs de long à l'échelle 2,5 ; en construction, on demande au
 -- moteur de charger le terrain autour du centre des couloirs (le personnage reste au front de neige). Sans effet si
 -- StreamingEnabled est coupé. Au plus une demande tous les STREAM_REQUEST_INTERVAL secondes.
@@ -975,14 +974,8 @@ local function overviewGoal(current: ValleyView): (Vector3, number)
 		minX, maxX = current.boundsMin.X, current.boundsMax.X
 		minZ, maxZ = current.boundsMin.Z, current.boundsMax.Z
 	end
-	local spanZ = maxZ - minZ
-	local focusLocal = Vector2.new((minX + maxX) / 2, minZ + spanZ * OVERVIEW_FOCUS_FRACTION)
-	local goalDistance = math.clamp(
-		spanZ * OVERVIEW_DISTANCE_FACTOR,
-		math.min(OVERVIEW_DISTANCE_MIN, OVERVIEW_DISTANCE_MAX),
-		math.min(ZOOM_MAX, OVERVIEW_DISTANCE_MAX)
-	)
-	return clampFocus(current, worldAt(current, focusLocal, current.originCFrame.Y)), goalDistance
+	local focusLocal = Vector2.new((minX + maxX) / 2, math.min(minZ + OVERVIEW_FOCUS_AHEAD, maxZ))
+	return clampFocus(current, worldAt(current, focusLocal, current.originCFrame.Y)), ZOOM_MAX
 end
 
 -- Phase 3 : demande au moteur de charger le terrain autour du centre des couloirs (streaming), pour l'aperçu des
@@ -1069,7 +1062,9 @@ local function updateCamera(current: ValleyView, dt: number)
 	end
 	-- Vue fixe tournée vers le haut de la vallée (+Z local, le versant) : même cap pour les 6 vallées.
 	local uphill = current.originCFrame:VectorToWorldSpace(Vector3.zAxis)
-	local offset = -uphill * math.cos(PITCH) * distance + Vector3.yAxis * math.sin(PITCH) * distance
+	local t = math.clamp((distance - ZOOM_START) / (ZOOM_MAX - ZOOM_START), 0, 1)
+	local pitch = PITCH_NEAR + (PITCH_FAR - PITCH_NEAR) * t
+	local offset = -uphill * math.cos(pitch) * distance + Vector3.yAxis * math.sin(pitch) * distance
 	camera.CFrame = CFrame.lookAt(currentFocus + offset, currentFocus)
 end
 

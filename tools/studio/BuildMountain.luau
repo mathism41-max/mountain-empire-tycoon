@@ -54,6 +54,10 @@ local APPLY_LIGHTING = true -- lumière, atmosphère, ciel et effets de l'Art Bi
 -- Rayon de streaming : nil = ne pas toucher. Recommandé 3072 (le massif et la vallée entière chargés), À VALIDER par
 -- le QA (mémoire mobile) avant de le régler ici.
 local STREAMING_TARGET_RADIUS: number? = nil
+-- Silhouette du massif en Parts (WedgePart) juste SOUS le terrain : invisible quand le terrain est affiché, elle
+-- garde le massif visible quand le client n'affiche pas le terrain lointain (distance de rendu du terrain limitée
+-- selon la qualité graphique, constat du 2026-12-06). false : pas de silhouette.
+local MASSIF_SILHOUETTE = true
 
 -- ===== Noms (alignés sur Config/World et ClientContract) =====
 local MAP_NAME = "MET_Map"
@@ -807,6 +811,125 @@ local function buildHorizon(parent: Instance): HorizonStats
 	return stats
 end
 
+-- ===== Silhouette du massif (rendu lointain) =====
+
+local SILHOUETTE_CELL = 80 -- m : maille de la silhouette
+local SILHOUETTE_MIN = Vector2.new(-680, -200) -- m : massif commun et murs de cirque des 6 vallées
+local SILHOUETTE_MAX = Vector2.new(680, 200)
+local SILHOUETTE_SINK = 8 -- studs sous le terrain aux sommets de la maille
+local SILHOUETTE_MARGIN = 4 -- studs : marge sous chaque point échantillonné (lissage des voxels)
+local SILHOUETTE_SAMPLES = 16 -- subdivisions par triangle pour le contrôle « toujours sous le terrain » (5 m)
+local SILHOUETTE_THICKNESS = 1
+local SILHOUETTE_ROCK_SLOPE = math.cos(math.rad(42)) -- normale plus couchée : couleur de roche
+
+local function terrainY(x: number, z: number): number
+	local h = worldHeight(x, z)
+	return GROUND_Y + h * SCALE
+end
+
+-- Triangle 3D en deux WedgePart (méthode classique : sommet `a` opposé au plus long côté).
+local function addTriangle(a: Vector3, b: Vector3, c: Vector3, parent: Instance, color: Color3): number
+	local ab, ac, bc = b - a, c - a, c - b
+	local abd, acd, bcd = ab:Dot(ab), ac:Dot(ac), bc:Dot(bc)
+	if abd > acd and abd > bcd then
+		c, a = a, c
+	elseif acd > bcd and acd > abd then
+		a, b = b, a
+	end
+	ab, ac, bc = b - a, c - a, c - b
+	local cross = ac:Cross(ab)
+	if cross.Magnitude < 1e-6 then
+		return 0
+	end
+	local right = cross.Unit
+	local up = bc:Cross(right).Unit
+	local back = bc.Unit
+	local height = math.abs(ab:Dot(up))
+	local count = 0
+	for k = 1, 2 do
+		local depth = if k == 1 then math.abs(ab:Dot(back)) else math.abs(ac:Dot(back))
+		if height > 0.05 and depth > 0.05 then
+			local wedge = Instance.new("WedgePart")
+			wedge.Name = "Silhouette"
+			wedge.Anchored = true
+			wedge.CanCollide = false
+			wedge.CanQuery = false
+			wedge.CanTouch = false
+			wedge.CastShadow = false
+			wedge.Material = Enum.Material.SmoothPlastic
+			wedge.Color = color
+			wedge.Size = Vector3.new(SILHOUETTE_THICKNESS, height, depth)
+			wedge.CFrame = if k == 1
+				then CFrame.fromMatrix((a + b) / 2, right, up, back)
+				else CFrame.fromMatrix((a + c) / 2, -right, up, -back)
+			wedge.Parent = parent
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Maillage grossier du massif. Garantie « toujours sous le terrain » : chaque triangle est échantillonné (pas de
+-- 5 m) ; son déficit (plan au-dessus du terrain - marge) abaisse ses 3 sommets ; un sommet prend le plus grand
+-- déficit de ses triangles, donc chaque plan descend d'au moins son déficit partout (combinaison convexe).
+type Corner = { number }
+
+local function buildSilhouette(parent: Instance): number
+	local nx = math.floor((SILHOUETTE_MAX.X - SILHOUETTE_MIN.X) / SILHOUETTE_CELL + 0.5)
+	local nz = math.floor((SILHOUETTE_MAX.Y - SILHOUETTE_MIN.Y) / SILHOUETTE_CELL + 0.5)
+	local vertices: { { Vector3 } } = {}
+	for i = 0, nx do
+		local column: { Vector3 } = {}
+		for j = 0, nz do
+			local x = SILHOUETTE_MIN.X + i * SILHOUETTE_CELL
+			local z = SILHOUETTE_MIN.Y + j * SILHOUETTE_CELL
+			column[j + 1] = Vector3.new(x * SCALE, terrainY(x, z) - SILHOUETTE_SINK, z * SCALE)
+		end
+		vertices[i + 1] = column
+		maybeYield()
+	end
+	-- Triangles : chaque maille coupée en deux (indices de sommets {i, j}).
+	local triangles: { { Corner } } = {}
+	for i = 1, nx do
+		for j = 1, nz do
+			table.insert(triangles, { { i, j }, { i + 1, j }, { i + 1, j + 1 } })
+			table.insert(triangles, { { i, j }, { i + 1, j + 1 }, { i, j + 1 } })
+		end
+	end
+	local lower: { [number]: number } = {}
+	local function key(corner: Corner): number
+		return corner[1] * 1000 + corner[2]
+	end
+	for _, tri in triangles do
+		local a, b, c = vertices[tri[1][1]][tri[1][2]], vertices[tri[2][1]][tri[2][2]], vertices[tri[3][1]][tri[3][2]]
+		local deficit = 0
+		for u = 0, SILHOUETTE_SAMPLES do
+			for v = 0, SILHOUETTE_SAMPLES - u do
+				local wa, wb = u / SILHOUETTE_SAMPLES, v / SILHOUETTE_SAMPLES
+				local p = a * wa + b * wb + c * (1 - wa - wb)
+				local ground = terrainY(p.X / SCALE, p.Z / SCALE) - SILHOUETTE_MARGIN
+				deficit = math.max(deficit, p.Y - ground)
+			end
+		end
+		for _, corner in tri do
+			lower[key(corner)] = math.max(lower[key(corner)] or 0, deficit)
+		end
+		maybeYield()
+	end
+	local count = 0
+	for _, tri in triangles do
+		local points: { Vector3 } = {}
+		for index, corner in tri do
+			points[index] = vertices[corner[1]][corner[2]] - Vector3.new(0, lower[key(corner)] or 0, 0)
+		end
+		local normal = (points[2] - points[1]):Cross(points[3] - points[1])
+		local steep = normal.Magnitude > 0 and math.abs(normal.Unit.Y) < SILHOUETTE_ROCK_SLOPE
+		local color = if steep then MATERIAL_COLORS[Enum.Material.Rock] else MATERIAL_COLORS[Enum.Material.Snow]
+		count += addTriangle(points[1], points[2], points[3], parent, color)
+	end
+	return count
+end
+
 -- ===== Lumière (Art Bible §27.4, jour de référence ; propriétés seulement, aucune image importée) =====
 
 local function backup(instance: Instance, property: string)
@@ -1006,7 +1129,19 @@ local function run(): string
 	local horizon = Instance.new("Model")
 	horizon.Name = "Horizon"
 	horizon.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- toujours visible sous streaming
+	pcall(function()
+		horizon.LevelOfDetail = Enum.ModelLevelOfDetail.Disabled -- jamais remplacé par un maillage simplifié
+	end)
 	local horizonStats = buildHorizon(horizon)
+	if MASSIF_SILHOUETTE then
+		setStatus("en cours : silhouette du massif")
+		local silhouette = Instance.new("Model")
+		silhouette.Name = "MassifSilhouette"
+		local silhouetteParts = buildSilhouette(silhouette)
+		silhouette.Parent = horizon
+		horizonStats.parts += silhouetteParts
+		table.insert(notes, `silhouette du massif : {silhouetteParts} pièces sous le terrain`)
+	end
 	horizon.Parent = map
 	map.Parent = Workspace
 
