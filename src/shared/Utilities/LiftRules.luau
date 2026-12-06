@@ -154,6 +154,65 @@ function LiftRules.Evaluate(
 	return true, nil, metrics, cost
 end
 
+-- ===== Téléski conseillé (guide de prise en main, CLIENT seulement ; docs/TechnicalArchitecture.md §8 sexies) =====
+-- Gare du bas près de l'arrivée de la piste, gare du haut près de son départ, à au plus StationReach - 2 m, dans
+-- le couloir de remontée rétréci de SUGGEST_MARGIN studs ; candidats triés par distance à l'extrémité, premier
+-- couple accepté par Evaluate(final) avec le contexte donné (le client passe balance = nil et checkReach = false :
+-- fonds et portée sont affichés ensuite comme refus). Le SERVEUR revalide tout (LiftPlace).
+local SUGGEST_MARGIN = 2 -- studs à l'intérieur du couloir (= SlopeRules.LiftStationMargin)
+local SUGGEST_LINK_MARGIN = 2 -- studs sous StationReach
+local SUGGEST_RING_STEP = 2 -- studs entre deux cercles de candidats
+local SUGGEST_DIRECTIONS = 24
+local SUGGEST_KEEP = 6 -- candidats gardés par gare
+
+local function suggestCandidates(context: LiftContext, anchor: Vector2, limit: number): { Vector2 }
+	local list: { Vector2 } = {}
+	local radius = 0
+	while radius <= limit do
+		local count = if radius == 0 then 1 else SUGGEST_DIRECTIONS
+		for k = 0, count - 1 do
+			local angle = 2 * math.pi * k / count
+			local p = BuildGeometry.SnapPoint(anchor + Vector2.new(math.cos(angle), math.sin(angle)) * radius)
+			local inside = BuildGeometry.ClosestPointInZones(context.zones, p, SUGGEST_MARGIN)
+			if
+				(p - anchor).Magnitude <= limit
+				and inside ~= nil
+				and (inside - p).Magnitude < 0.75
+				and context.heightAt(p) ~= nil
+			then
+				table.insert(list, p)
+			end
+		end
+		if #list >= SUGGEST_KEEP then
+			break
+		end
+		radius += SUGGEST_RING_STEP
+	end
+	table.sort(list, function(u: Vector2, v: Vector2): boolean
+		return (u - anchor).Magnitude < (v - anchor).Magnitude
+	end)
+	while #list > SUGGEST_KEEP do
+		table.remove(list)
+	end
+	return list
+end
+
+-- Renvoie (gare du bas, gare du haut) ou nil si aucun couple n'est accepté.
+function LiftRules.Suggest(context: LiftContext, slopeStart: Vector2, slopeEnd: Vector2): (Vector2?, Vector2?)
+	local limit = StationRules.ReachStuds - SUGGEST_LINK_MARGIN
+	local bottoms = suggestCandidates(context, slopeEnd, limit)
+	local tops = suggestCandidates(context, slopeStart, limit)
+	for _, bottom in bottoms do
+		for _, top in tops do
+			local ok, _, metrics = LiftRules.Evaluate(context, bottom, top, true)
+			if ok and metrics then
+				return metrics.bottom, metrics.top
+			end
+		end
+	end
+	return nil, nil
+end
+
 -- Contrôle complet d'une intention LiftPlace (nombres venant du client ou de MET_Debug).
 function LiftRules.Check(
 	context: LiftContext,

@@ -187,4 +187,38 @@ return function(test: TestKit.TestFn)
 			"coin tourné qui dépasse"
 		)
 	end)
+
+	-- ===== Guide de prise en main (§8 sexies) =====
+
+	test(
+		"point le plus proche dans une zone rétrécie : dedans inchangé, dehors ramené, zone tournée, aucune zone",
+		function()
+			local slope: BuildGeometry.Zone = { center = Vector2.new(-65, 216), half = Vector2.new(85, 216), yaw = 0 }
+			nearV2(
+				BuildGeometry.ClosestPointInZones({ slope }, Vector2.new(-40, 200), 2) :: Vector2,
+				Vector2.new(-40, 200),
+				"dedans"
+			)
+			nearV2(
+				BuildGeometry.ClosestPointInZones({ slope }, Vector2.new(60, 300), 2) :: Vector2,
+				Vector2.new(18, 300),
+				"à droite"
+			)
+			nearV2(
+				BuildGeometry.ClosestPointInZones({ slope }, Vector2.new(19.5, 300), 2) :: Vector2,
+				Vector2.new(18, 300),
+				"bande de marge"
+			)
+			nearV2(
+				BuildGeometry.ClosestPointInZones({ slope }, Vector2.new(-300, -50), 2) :: Vector2,
+				Vector2.new(-148, 2),
+				"coin"
+			)
+			local turned: BuildGeometry.Zone = { center = Vector2.zero, half = Vector2.new(10, 10), yaw = math.rad(90) }
+			local inside = BuildGeometry.ClosestPointInZones({ turned }, Vector2.new(50, 0), 1) :: Vector2
+			True(BuildGeometry.PointInZone(turned, inside), "zone tournée : résultat dans la zone")
+			Near(inside.X, 9, 1e-4, "zone tournée : X ramené à 10 - 1")
+			Equal(BuildGeometry.ClosestPointInZones({}, Vector2.zero, 2), nil, "aucune zone")
+		end
+	)
 end

@@ -4,6 +4,8 @@
 -- Jalon 3 : contextes Explore et Build (manette d'abord, puis clavier-souris ; tactile = boutons du HUD liés
 -- par InputController.BindUIButton). Touches provisoires jusqu'à la skill d'interface (phase 2).
 -- Jalon 5 : action Upgrade (Build) sur la croix haut / U.
+-- Guide de prise en main (§8 sexies) : action ToggleAdvanced (Build) sur la croix bas / M : mode avancé (piste
+-- point par point, téléski gare par gare) <-> mode simple (départ + arrivée, piste et téléski conseillés).
 --
 -- Les touches sont données par NOM d'Enum.KeyCode (chaînes) et résolues à l'exécution sous pcall : un nom
 -- absent de la version de Roblox (ex. "MouseLeftButton", "MouseWheel", à vérifier en Studio) désactive cette
@@ -23,6 +25,7 @@ export type ActionName =
 	| "SelectNext"
 	| "Remove"
 	| "Upgrade"
+	| "ToggleAdvanced"
 	| "CameraPan"
 	| "CameraZoom"
 	| "DebugShowEconomy"
@@ -164,6 +167,15 @@ local InputActions: InputActionsConfig = deepFreeze({
 					bindings = {
 						{ device = "Gamepad", key = "DPadUp" }, -- Triangle reste « quitter la construction »
 						{ device = "KeyboardMouse", key = "U" },
+					},
+				},
+				{
+					-- Guide de prise en main : mode avancé (points un par un) <-> mode simple (tracé calculé).
+					name = "ToggleAdvanced",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "DPadDown" },
+						{ device = "KeyboardMouse", key = "M" },
 					},
 				},
 				{

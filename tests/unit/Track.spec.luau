@@ -542,4 +542,129 @@ return function(test: TestKit.TestFn)
 		True(ConstructionRules.WithinReach(SPAWN, path), "depuis le Spawn, le bas de la piste est à ~116 studs")
 		Equal(ConstructionRules.WithinReach(Vector2.new(0, 2000), path), false)
 	end)
+
+	-- ===== Guide de prise en main : tracé automatique et téléski conseillé (§8 sexies) =====
+	-- Valeurs vérifiées par un miroir Python de AutoRoute / Suggest sur ce même relief (1 000 tirages au hasard :
+	-- tracé trouvé par la chaîne de replis du client et téléski conseillé trouvé à chaque fois).
+
+	local function autoContext(overrides: { [string]: any }?): SlopeRules.SlopeContext
+		local ctx: { [string]: any } = { liftZones = { LIFT_ZONE } }
+		if overrides then
+			for key, value in overrides do
+				ctx[key] = value
+			end
+		end
+		return slopeContext(ctx)
+	end
+
+	local function allInSlopeZone(list: { Vector2 }): boolean
+		return BuildGeometry.AllInZones({ SLOPE_ZONE }, BuildGeometry.SamplePath(list, World.TrackSampleStep))
+	end
+
+	test(
+		"tracé automatique : extrémités du tracé de référence -> 3 points intermédiaires, accepté, non corrigé",
+		function()
+			local route, refusal, corrected =
+				SlopeRules.AutoRoute(autoContext(), Vector2.new(18, 300), Vector2.new(18, 15))
+			Nil(refusal)
+			True(route ~= nil, "tracé trouvé")
+			local list = route :: { Vector2 }
+			Equal(#list, 5, "départ + 3 points + arrivée")
+			Equal(list[1], Vector2.new(18, 300))
+			Equal(list[#list], Vector2.new(18, 15))
+			Equal(corrected, false)
+			local ok = SlopeRules.Evaluate(autoContext(), list, true)
+			True(ok, "Evaluate(final) accepte le tracé calculé")
+			True(allInSlopeZone(list), "dans le couloir")
+		end
+	)
+
+	test("tracé automatique : trop court -> arrivée prolongée vers le bas (>= 150 m), corrigé", function()
+		local route, refusal, corrected = SlopeRules.AutoRoute(autoContext(), Vector2.new(0, 300), Vector2.new(0, 250))
+		Nil(refusal)
+		local list = route :: { Vector2 }
+		True(corrected, "corrigé")
+		local metrics = SlopeRules.Measure(list, greyboxHeight) :: SlopeRules.SlopeMetrics
+		True(metrics.lengthMeters >= Economy.Slope.MinLength, "longueur >= MinLength")
+		True(metrics.descending, "chaque tronçon descend")
+	end)
+
+	test(
+		"tracé automatique : départ hors du couloir ramené ; départ et arrivée inversés remis dans le bon sens",
+		function()
+			local route, refusal, corrected =
+				SlopeRules.AutoRoute(autoContext(), Vector2.new(60, 300), Vector2.new(-20, 40))
+			Nil(refusal)
+			True(corrected)
+			True(allInSlopeZone(route :: { Vector2 }), "dans le couloir")
+			local reversed, reversedRefusal =
+				SlopeRules.AutoRoute(autoContext(), Vector2.new(18, 15), Vector2.new(18, 300))
+			Nil(reversedRefusal)
+			local list = reversed :: { Vector2 }
+			True(
+				(greyboxHeight(list[1]) :: number) > (greyboxHeight(list[#list]) :: number),
+				"départ plus haut que l'arrivée"
+			)
+		end
+	)
+
+	test(
+		"tracé automatique : piste gardée à portée du couloir de remontée puis téléski conseillé trouvé",
+		function()
+			local route, refusal = SlopeRules.AutoRoute(autoContext(), Vector2.new(-60, 200), Vector2.new(-60, 60))
+			Nil(refusal)
+			local list = route :: { Vector2 }
+			True(list[1].X >= 14 and list[#list].X >= 14, "extrémités ramenées vers le couloir de remontée")
+			local bottom, top = LiftRules.Suggest(liftContext({ slopes = { { points = list } } }), list[1], list[#list])
+			True(bottom ~= nil and top ~= nil, "téléski conseillé trouvé")
+		end
+	)
+
+	test(
+		"tracé automatique : plat -> remonté et accepté ; point unique -> aucun tracé ; fonds -> tracé + Funds",
+		function()
+			local flat, flatRefusal = SlopeRules.AutoRoute(autoContext(), Vector2.new(-100, 10), Vector2.new(0, 20))
+			Nil(flatRefusal, "départ et arrivée sur le plat : le tracé remonte le versant")
+			local flatList = flat :: { Vector2 }
+			True(
+				(greyboxHeight(flatList[1]) :: number) > (greyboxHeight(flatList[#flatList]) :: number),
+				"haut en premier"
+			)
+			local route, refusal = SlopeRules.AutoRoute(autoContext(), Vector2.new(-100, 10), Vector2.new(-100, 10))
+			Nil(route)
+			Equal(refusal, "Invalid")
+			local poor, poorRefusal =
+				SlopeRules.AutoRoute(autoContext({ balance = 5_000 }), Vector2.new(18, 300), Vector2.new(18, 15))
+			True(poor ~= nil, "tracé géométrique rendu")
+			Equal(poorRefusal, "Funds")
+		end
+	)
+
+	test("tracé automatique avec un téléski existant : extrémités ramenées à portée des gares", function()
+		local lift = { bottom = LIFT_BOTTOM, top = LIFT_TOP }
+		local route, refusal, corrected =
+			SlopeRules.AutoRoute(autoContext({ lifts = { lift } }), Vector2.new(-100, 350), Vector2.new(-100, 60))
+		Nil(refusal)
+		True(corrected)
+		True(StationRules.IsLinked(route :: { Vector2 }, lift), "relié au téléski")
+	end)
+
+	test(
+		"téléski conseillé : gares près de l'arrivée et du départ de la piste de référence, acceptées",
+		function()
+			local slope = points(SLOPE_FLAT)
+			local ctx = liftContext({ slopes = { { points = slope } }, balance = nil, checkReach = false })
+			local bottom, top = LiftRules.Suggest(ctx, slope[1], slope[#slope])
+			True(bottom ~= nil and top ~= nil, "conseil trouvé")
+			local b, t = bottom :: Vector2, top :: Vector2
+			True(BuildGeometry.PointInZone(LIFT_ZONE, b) and BuildGeometry.PointInZone(LIFT_ZONE, t), "dans le couloir")
+			local startGap, endGap = StationRules.LinkGaps(slope, { bottom = b, top = t })
+			True(startGap <= StationRules.ReachStuds and endGap <= StationRules.ReachStuds, "reliées (<= 30 m)")
+			local ok = LiftRules.Evaluate(liftContext({ slopes = { { points = slope } } }), b, t, true)
+			True(ok, "Evaluate(final) accepte le téléski conseillé (fonds et portée compris)")
+			local far = points({ -100, 300, -100, 200, -100, 15 })
+			local none = LiftRules.Suggest(liftContext({ slopes = { { points = far } } }), far[1], far[#far])
+			Nil(none, "piste trop loin du couloir de remontée : aucun conseil")
+		end
+	)
 end

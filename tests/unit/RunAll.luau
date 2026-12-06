@@ -12,6 +12,7 @@ local EXPECTED_SPECS = {
 	"Construction.spec",
 	"Economy.spec",
 	"Guard.spec",
+	"Guide.spec",
 	"PlayerData.spec",
 	"StationCodec.spec",
 	"Track.spec",

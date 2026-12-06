@@ -15,6 +15,7 @@
 --   InputController.GetDevice(): Device                  -- "Gamepad" | "KeyboardMouse" | "Touch"
 --   InputController.DeviceChanged : Signal<(Device)>
 --   InputController.GetLabel(name, device): string       -- touches liées, en texte (aides du HUD)
+--   InputController.GetKeyImage(name): string?           -- icône du bouton de manette (guide de prise en main)
 -- À vérifier en Studio (docs/TechnicalArchitecture.md §7) : liaisons souris (MouseLeftButton, MouseWheel),
 -- composition Up/Down pour Direction1D, InputBinding.UIButton, priorité de nos contextes face aux contrôles
 -- du personnage.
@@ -282,6 +283,28 @@ local function keyLabel(name: string): string
 		end
 	end
 	return name
+end
+
+-- Icône du premier bouton de manette lié à une action (UserInputService:GetImageForKeyCode : glyphe PS5 ou Xbox
+-- selon la manette branchée). nil si aucune liaison manette simple ou si le moteur ne fournit pas d'image.
+function InputController.GetKeyImage(name: InputActions.ActionName): string?
+	local bindings = createdBindings[name]
+	if bindings == nil then
+		return nil
+	end
+	for _, spec in bindings do
+		local keyCode = if spec.device == "Gamepad" then resolveKeyCode(spec.key) else nil
+		if keyCode then
+			local ok, image = pcall(function(): string
+				return UserInputService:GetImageForKeyCode(keyCode)
+			end)
+			if ok and typeof(image) == "string" and image ~= "" then
+				return image
+			end
+			return nil
+		end
+	end
+	return nil
 end
 
 -- Touches liées à une action pour un appareil, en texte (« Croix », « Clic gauche / Entrée », « R / F »).

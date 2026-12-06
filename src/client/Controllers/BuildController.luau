@@ -19,6 +19,18 @@
 -- - Visée : manette et tactile -> centre de l'écran ; clavier-souris -> position de la souris (lue, non liée).
 -- - Caméra de construction (manette, clavier-souris) : vue plongeante à 55°, déplacement CameraPan, zoom
 --   CameraZoom, bornée au gabarit de la vallée ; personnage immobilisé. Tactile (minimal) : caméra normale.
+-- - Guide de prise en main (§8 sexies, « en quelques pressions, sans jamais bloquer ») :
+--     piste, mode simple (par défaut) : Croix pose le départ, Croix pose l'arrivée -> le client calcule 1 à 3
+--       points intermédiaires (SlopeRules.AutoRoute : couloir, descente, 150-400 m, liaison au téléski) et corrige
+--       au lieu de refuser ; Croix (3e) ou R1 valide. R1 sans point = piste conseillée (tracé de référence) ;
+--       R1 avec le départ seul = arrivée automatique et envoi. Point visé hors du couloir : ramené dans le couloir.
+--     téléski, mode simple : si la piste existe, téléski conseillé (LiftRules.Suggest) ; Croix ou R1 l'envoie.
+--     croix bas / M : mode avancé (ancien comportement : points un par un, gares une par une).
+--     tracé conseillé (pointillés et fanions « Départ » / « Arrivée », client seulement) tant qu'il n'y a pas de
+--       piste ; la visée s'aimante aux fanions (GUIDE_SNAP).
+--     vue d'ensemble de la vallée quand on choisit Piste ou Téléski ; entrée en construction : Piste si aucune
+--       piste, sinon Téléski si aucun téléski ; après une piste acceptée, passage automatique au Téléski.
+--   Aucune nouvelle Remote : SlopePlace et LiftPlace, revalidées entièrement par le serveur.
 --
 -- API (pour HudController) :
 --   BuildController.Entries : { string }                   -- "Slope", "Lift", puis Config/Buildings.Order
@@ -100,6 +112,11 @@ export type Status = {
 	gift: boolean, -- la pose de la décoration sélectionnée serait offerte
 	removeProgress: number, -- 0..1 pendant le maintien de Remove
 	pending: boolean, -- une intention attend sa réponse
+	-- Guide de prise en main (§8 sexies).
+	advanced: boolean, -- mode avancé (piste point par point, téléski gare par gare)
+	routeReady: boolean, -- piste, mode simple : tracé calculé, prêt à valider
+	liftSuggested: boolean, -- téléski conseillé proposé (Croix / R1 l'envoie)
+	adjusted: boolean, -- le point visé a été ramené dans le couloir de piste
 }
 
 type ValleyView = {
@@ -117,8 +134,16 @@ type PlacedSlope = { id: number, points: { Vector2 } } -- départ et arrivée se
 
 local RENDER_STEP_NAME = "MET_Build"
 local PITCH = math.rad(55)
-local ZOOM_MIN, ZOOM_MAX, ZOOM_START = 30, 320, 110
+local ZOOM_MIN, ZOOM_MAX, ZOOM_START = 30, 480, 110
 local PAN_SPEED = 1.2 -- fraction de la distance de caméra par seconde
+local PAN_DISTANCE_CAP = 200 -- distance prise en compte pour la vitesse (vue d'ensemble : visée manette précise)
+local CAMERA_BLEND = 5 -- vitesse du glissement vers la vue d'ensemble (1/s)
+-- Vue d'ensemble (§8 sexies) : couloirs Slope + Lift entiers au-dessus de la barre de construction (calcul :
+-- vue à 55°, champ vertical 70°, gabarit greybox Z [0, 432] -> foyer à z ≈ 60, distance ≈ 390 : bas des
+-- couloirs à ~60 % de la hauteur d'écran, au-dessus de la barre de construction et du guide ; haut à ~5 %).
+local OVERVIEW_FOCUS_FRACTION = 0.14
+local OVERVIEW_DISTANCE_FACTOR = 0.9
+local OVERVIEW_DISTANCE_MIN = 200
 local ZOOM_SPEED = 160 -- studs par seconde
 local PENDING_TIMEOUT = 3
 local GHOST_VALID = Color3.fromRGB(70, 210, 110)
@@ -131,6 +156,23 @@ local ZONE_COLORS: { [string]: Color3 } = {
 local ZONE_TILE = 24 -- studs : tuiles d'aperçu de zone posées sur le relief
 local PREVIEW_LINE_WIDTH = 2
 local CABLE_PREVIEW_HEIGHT = 8
+local GHOST_AUTO = Color3.fromRGB(255, 182, 92) -- aperçu que le tracé automatique corrigera
+
+-- Tracé conseillé de la première piste (repère local, client seulement) : piste de référence vérifiée en jeu
+-- (§8 quater, ≈ 316 m, bleue). Les 6 vallées ont le même relief (DEC-011). Affiché seulement s'il est dans le
+-- couloir de la vallée ; jamais envoyé tel quel sans Evaluate (le serveur revalide).
+local GUIDE_SLOPE: { Vector2 } = table.freeze({
+	Vector2.new(18, 300),
+	Vector2.new(-40, 200),
+	Vector2.new(-20, 100),
+	Vector2.new(18, 15),
+})
+local GUIDE_SNAP = 10 -- studs : la visée s'aimante à un fanion du tracé conseillé
+local GUIDE_DASH_STEP, GUIDE_DASH_LENGTH, GUIDE_DASH_WIDTH = 12, 6, 2.5
+local GUIDE_POLE_HEIGHT = 14
+local GUIDE_COLOR = Color3.fromRGB(245, 247, 251)
+local GUIDE_FLAG_COLOR = Color3.fromRGB(255, 182, 92)
+local SUGGESTION_RETRY = 2 -- s : nouvel essai de téléski conseillé (terrain pas encore chargé)
 
 local ATTR = ClientContract.PlayerAttributes
 local VATTR = ClientContract.ValleyAttributes
@@ -190,6 +232,17 @@ local pointerBlocker: ((Vector2) -> boolean)? = nil
 local tapRemoveArmed: { id: number, at: number }? = nil
 local TAP_REMOVE_WINDOW = 3
 local handlers: { [string]: () -> () } = {}
+-- Guide de prise en main.
+local advanced = false
+local routeReady = false
+local adjusted = false
+local suggestedMode = false
+local cameraGoal: { focus: Vector3, distance: number }? = nil
+local guideParts: { Instance } = {}
+local guideState: "none" | "shown" | "failed" = "none"
+local liftSuggestion: { bottom: Vector2, top: Vector2 }? = nil
+local liftSuggestionKey = ""
+local liftSuggestionRetryAt = 0
 
 local terrainParams = RaycastParams.new()
 terrainParams.FilterType = Enum.RaycastFilterType.Include
@@ -310,7 +363,7 @@ function BuildController.GetStatus(): Status
 		kind = kind(),
 		category = category(),
 		rot = rot,
-		hasTarget = target ~= nil,
+		hasTarget = target ~= nil or suggestedMode,
 		valid = valid,
 		reason = reason,
 		cost = actionCost,
@@ -325,6 +378,10 @@ function BuildController.GetStatus(): Status
 		gift = isGift(kind()),
 		removeProgress = removeProgress,
 		pending = os.clock() < pendingUntil,
+		advanced = advanced,
+		routeReady = routeReady,
+		liftSuggested = suggestedMode,
+		adjusted = adjusted,
 	}
 end
 
@@ -347,6 +404,11 @@ local function publishIfChanged()
 		tostring(status.pending),
 		tostring(status.slopeCount),
 		tostring(status.liftCount),
+		tostring(status.advanced),
+		tostring(status.routeReady),
+		tostring(status.liftSuggested),
+		tostring(status.adjusted),
+		tostring(status.track and status.track.readyReason),
 		if track
 			then `{track.placedPoints}:{math.floor((track.lengthMeters or 0) + 0.5)}:{track.cost}:{track.difficulty}:{track.ready}`
 			else "-",
@@ -635,6 +697,120 @@ local function showZones(visible: boolean)
 	end
 end
 
+-- ===== Tracé conseillé de la première piste (pointillés et fanions, client seulement) =====
+
+local function clearGuideTrail()
+	for _, instance in guideParts do
+		instance:Destroy()
+	end
+	table.clear(guideParts)
+	guideState = "none"
+end
+
+local function guidePart(size: Vector3, cframe: CFrame, color: Color3, transparency: number): Part
+	local part = Instance.new("Part")
+	part.Name = "MET_GuideTrail"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.Neon
+	part.Color = color
+	part.Transparency = transparency
+	part.Size = size
+	part.CFrame = cframe
+	part.Parent = ensurePreviewFolder()
+	table.insert(guideParts, part)
+	return part
+end
+
+-- Étiquette lisible de loin (taille fixe à l'écran) au-dessus d'un fanion.
+local function guideLabel(pole: BasePart, text: string)
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "Label"
+	billboard.Size = UDim2.fromOffset(160, 42)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, GUIDE_POLE_HEIGHT / 2 + 5, 0)
+	billboard.AlwaysOnTop = true
+	billboard.LightInfluence = 0
+	billboard.MaxDistance = 2000
+	billboard.Adornee = pole
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundColor3 = Color3.fromHex("1B2A4E")
+	label.BackgroundTransparency = 0.2
+	label.TextColor3 = Color3.fromHex("F4F7FB")
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.Text = text
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.25, 0)
+	round.Parent = label
+	label.Parent = billboard
+	billboard.Parent = pole
+end
+
+local function drawGuideTrail(current: ValleyView)
+	clearGuideTrail()
+	local checkSamples = BuildGeometry.SamplePath(GUIDE_SLOPE, World.TrackSampleStep)
+	if not BuildGeometry.AllInZones(current.zones.Slope, checkSamples) then
+		guideState = "failed" -- carte différente du gabarit : pas de tracé conseillé affiché
+		return
+	end
+	local samples = BuildGeometry.SamplePath(GUIDE_SLOPE, GUIDE_DASH_STEP)
+	for index = 1, #samples - 1 do
+		local a, b = samples[index], samples[index + 1]
+		local along = b - a
+		if along.Magnitude > 1 then
+			local tip = a + along.Unit * math.min(GUIDE_DASH_LENGTH, along.Magnitude)
+			local ya, yb = groundAt(current, a), groundAt(current, tip)
+			if ya and yb then
+				local wa, wb = worldAt(current, a, ya + 0.5), worldAt(current, tip, yb + 0.5)
+				guidePart(
+					Vector3.new(GUIDE_DASH_WIDTH, 0.3, (wb - wa).Magnitude),
+					CFrame.lookAt((wa + wb) / 2, wb),
+					GUIDE_COLOR,
+					0.2
+				)
+			end
+		end
+	end
+	for index, point in GUIDE_SLOPE do
+		local y = groundAt(current, point)
+		if y then
+			local base = worldAt(current, point, y)
+			local pole = guidePart(
+				Vector3.new(0.6, GUIDE_POLE_HEIGHT, 0.6),
+				CFrame.new(base + Vector3.new(0, GUIDE_POLE_HEIGHT / 2, 0)),
+				GUIDE_COLOR,
+				0.1
+			)
+			guidePart(
+				Vector3.new(0.3, 3, 5),
+				CFrame.new(base + Vector3.new(0, GUIDE_POLE_HEIGHT - 1.5, 2.5)),
+				GUIDE_FLAG_COLOR,
+				0.1
+			)
+			if index == 1 then
+				guideLabel(pole, Strings.Guide.FlagStart)
+			elseif index == #GUIDE_SLOPE then
+				guideLabel(pole, Strings.Guide.FlagFinish)
+			end
+		end
+	end
+	guideState = "shown"
+end
+
+-- Affiché en mode Piste tant que le joueur n'a pas de piste.
+local function updateGuideTrail(current: ValleyView)
+	local wanted = mode == "Build" and category() == "Slope" and #placedSlopes == 0
+	if wanted and guideState == "none" then
+		drawGuideTrail(current)
+	elseif not wanted and guideState ~= "none" then
+		clearGuideTrail()
+	end
+end
+
 -- ===== Objet visé =====
 
 local function setHover(model: Model?)
@@ -708,7 +884,39 @@ local function startBuildCamera(current: ValleyView)
 	usingBuildCamera = true
 end
 
+-- Vue d'ensemble : foyer et distance qui montrent les couloirs de piste et de remontée en entier (vue tournée
+-- vers +Z local, le haut du versant). Repli : gabarit de la vallée.
+local function overviewGoal(current: ValleyView): (Vector3, number)
+	local minX, minZ, maxX, maxZ = math.huge, math.huge, -math.huge, -math.huge
+	for _, zoneKind in { "Slope", "Lift" } do
+		for _, zone in current.zones[zoneKind] do
+			for _, corner in BuildGeometry.Corners(zone.center, zone.half * 2, zone.yaw) do
+				minX, maxX = math.min(minX, corner.X), math.max(maxX, corner.X)
+				minZ, maxZ = math.min(minZ, corner.Y), math.max(maxZ, corner.Y)
+			end
+		end
+	end
+	if minX > maxX then
+		minX, maxX = current.boundsMin.X, current.boundsMax.X
+		minZ, maxZ = current.boundsMin.Z, current.boundsMax.Z
+	end
+	local spanZ = maxZ - minZ
+	local focusLocal = Vector2.new((minX + maxX) / 2, minZ + spanZ * OVERVIEW_FOCUS_FRACTION)
+	local goalDistance = math.clamp(spanZ * OVERVIEW_DISTANCE_FACTOR, OVERVIEW_DISTANCE_MIN, ZOOM_MAX)
+	return clampFocus(current, worldAt(current, focusLocal, current.originCFrame.Y)), goalDistance
+end
+
+-- Glisse la caméra de construction vers la vue d'ensemble (interrompu dès que le joueur déplace ou zoome).
+local function startOverview(current: ValleyView)
+	if not usingBuildCamera then
+		return
+	end
+	local goalFocus, goalDistance = overviewGoal(current)
+	cameraGoal = { focus = goalFocus, distance = goalDistance }
+end
+
 local function stopBuildCamera()
+	cameraGoal = nil
 	if not usingBuildCamera then
 		return
 	end
@@ -729,16 +937,34 @@ local function updateCamera(current: ValleyView, dt: number)
 	local camera = Workspace.CurrentCamera
 	local pan = InputController.GetState("CameraPan")
 	local zoom = InputController.GetState("CameraZoom")
-	if typeof(zoom) == "number" and zoom ~= 0 then
+	local panning = typeof(pan) == "Vector2" and pan.Magnitude > 0.05
+	local zooming = typeof(zoom) == "number" and zoom ~= 0
+	local goal = cameraGoal
+	if goal and (panning or zooming) then
+		cameraGoal, goal = nil, nil -- le joueur reprend la main
+	end
+	if goal then
+		local alpha = 1 - math.exp(-CAMERA_BLEND * dt)
+		currentFocus = currentFocus:Lerp(goal.focus, alpha)
+		focus = currentFocus
+		distance += (goal.distance - distance) * alpha
+		if (currentFocus - goal.focus).Magnitude < 0.5 and math.abs(goal.distance - distance) < 0.5 then
+			cameraGoal = nil
+		end
+	end
+	if zooming then
 		distance = math.clamp(distance - zoom * ZOOM_SPEED * dt, ZOOM_MIN, ZOOM_MAX)
 	end
-	if typeof(pan) == "Vector2" and pan.Magnitude > 0.05 then
+	if panning then
 		local look = camera.CFrame.LookVector
 		local forward = Vector3.new(look.X, 0, look.Z)
 		local right = camera.CFrame.RightVector
 		right = Vector3.new(right.X, 0, right.Z)
 		if forward.Magnitude > 1e-3 and right.Magnitude > 1e-3 then
-			local move = (right.Unit * pan.X + forward.Unit * pan.Y) * distance * PAN_SPEED * dt
+			local move = (right.Unit * pan.X + forward.Unit * pan.Y)
+				* math.min(distance, PAN_DISTANCE_CAP)
+				* PAN_SPEED
+				* dt
 			currentFocus = clampFocus(current, currentFocus + move)
 			focus = currentFocus
 		end
@@ -762,6 +988,7 @@ local function slopeContext(current: ValleyView): SlopeRules.SlopeContext
 		balance = cents(),
 		checkReach = true,
 		reachFrom = characterLocal(current),
+		liftZones = current.zones.Lift, -- tracé automatique : piste reliable au futur téléski
 	}
 end
 
@@ -808,8 +1035,201 @@ local function updateBuildingTarget(current: ValleyView, p: Vector2, groundY: nu
 	end
 end
 
--- Piste : aperçu = points posés + point visé ; « valide » = le point visé peut être ajouté.
+-- ===== Piste conseillée, tracé automatique et téléski conseillé (guide de prise en main) =====
+
+local NOT_GEOMETRIC: { [string]: boolean } = { Funds = true, TooFar = true, Cap = true }
+
+-- Piste conseillée : le tracé de référence s'il est accepté tel quel, sinon un tracé automatique entre ses
+-- extrémités (relié au téléski s'il existe). Renvoie (points, refus).
+local function suggestedSlope(current: ValleyView): ({ Vector2 }?, string?)
+	local context = slopeContext(current)
+	local ok, refusal = SlopeRules.Evaluate(context, GUIDE_SLOPE, true)
+	if ok then
+		return table.clone(GUIDE_SLOPE), nil
+	end
+	if refusal == "Funds" then
+		return table.clone(GUIDE_SLOPE), refusal -- tracé montré avec son refus (prix affiché)
+	end
+	if refusal and NOT_GEOMETRIC[refusal] then
+		return nil, refusal
+	end
+	local points, autoRefusal = SlopeRules.AutoRoute(context, GUIDE_SLOPE[1], GUIDE_SLOPE[#GUIDE_SLOPE])
+	if points and autoRefusal == nil then
+		return points, nil
+	end
+	return nil, autoRefusal or refusal
+end
+
+-- Tracé automatique départ -> arrivée, avec replis : même départ vers l'arrivée conseillée, puis piste conseillée.
+-- Renvoie (points, refus, corrigé) ; refus "Funds" : points rendus quand même (tracé montré, refus expliqué).
+local function autoRoute(current: ValleyView, start: Vector2, finish: Vector2): ({ Vector2 }?, string?, boolean)
+	local context = slopeContext(current)
+	local points, refusal, corrected = SlopeRules.AutoRoute(context, start, finish)
+	if points and (refusal == nil or refusal == "Funds") then
+		return points, refusal, corrected
+	end
+	if refusal == "Cap" then
+		return nil, refusal, corrected -- TooFar, lui, peut se régler par une arrivée plus basse (repli)
+	end
+	local fallback, fallbackRefusal = SlopeRules.AutoRoute(context, start, GUIDE_SLOPE[#GUIDE_SLOPE])
+	if fallback and fallbackRefusal == nil then
+		return fallback, nil, true
+	end
+	local suggested, suggestedRefusal = suggestedSlope(current)
+	if suggested then
+		return suggested, suggestedRefusal, true
+	end
+	return nil, refusal or suggestedRefusal, corrected
+end
+
+-- Téléski conseillé pour la piste posée (calculé une fois par piste ; nouvel essai si le terrain manquait).
+local function liftSuggestionFor(current: ValleyView): { bottom: Vector2, top: Vector2 }?
+	local slope = placedSlopes[1]
+	if slope == nil or #placedLifts > 0 or #slope.points < 2 then
+		return nil
+	end
+	local key = `{slope.id}|{slope.points[1]}|{slope.points[#slope.points]}`
+	if key == liftSuggestionKey and (liftSuggestion ~= nil or os.clock() < liftSuggestionRetryAt) then
+		return liftSuggestion
+	end
+	liftSuggestionKey = key
+	liftSuggestionRetryAt = os.clock() + SUGGESTION_RETRY
+	local context = liftContext(current)
+	context.balance = nil -- fonds et portée affichés ensuite comme refus, pas comme absence de conseil
+	context.checkReach = false
+	local bottom, top = LiftRules.Suggest(context, slope.points[1], slope.points[#slope.points])
+	liftSuggestion = if bottom and top then { bottom = bottom, top = top } else nil
+	return liftSuggestion
+end
+
+-- Aperçu du téléski conseillé (indépendant de la visée).
+local function updateLiftSuggestion(current: ValleyView, suggestion: { bottom: Vector2, top: Vector2 })
+	destroyGhost()
+	local key = table.concat({
+		"Suggest",
+		tostring(suggestion.bottom),
+		tostring(suggestion.top),
+		tostring(cents()),
+		tostring(characterLocal(current)),
+		tostring(#placedLifts),
+	}, "|")
+	if key == evaluationKey then
+		return
+	end
+	evaluationKey = key
+	local ok, refusal, metrics, price =
+		LiftRules.Evaluate(liftContext(current), suggestion.bottom, suggestion.top, true)
+	valid, reason, actionCost = ok, refusal, price or Economy.Lift.Cost
+	trackStatus = {
+		category = "Lift",
+		placedPoints = 0,
+		lengthMeters = if metrics then metrics.lengthMeters else nil,
+		cost = actionCost,
+		difficulty = nil,
+		ready = ok,
+		readyReason = refusal,
+	}
+	local ends = { suggestion.bottom, suggestion.top }
+	drawPreview(
+		groundPoints(current, ends, CABLE_PREVIEW_HEIGHT),
+		groundPoints(current, ends, 0),
+		if ok then GHOST_VALID else GHOST_INVALID,
+		PREVIEW_LINE_WIDTH
+	)
+end
+
+-- Dessine un tracé de piste (mesuré si possible) dans la couleur de sa difficulté, ou `fallbackColor`.
+local function drawSlopePreview(
+	current: ValleyView,
+	draft: { Vector2 },
+	metrics: SlopeRules.SlopeMetrics?,
+	ok: boolean,
+	fallbackColor: Color3?
+)
+	local color = if ok and metrics
+		then (TrackModels.DifficultyColors :: any)[metrics.difficulty] or GHOST_VALID
+		elseif ok then GHOST_VALID
+		else fallbackColor or GHOST_INVALID
+	local path: { Vector3 }
+	if metrics then
+		path = {}
+		for index, sample in metrics.samples do
+			table.insert(path, worldAt(current, sample, metrics.heights[index] + 0.4))
+		end
+	else
+		path = groundPoints(current, draft, 0.4)
+	end
+	drawPreview(path, groundPoints(current, draft, 0), color, PREVIEW_LINE_WIDTH)
+end
+
+-- Piste, mode simple : départ, puis arrivée visée (le tracé sera calculé à la pression), puis tracé calculé.
+local function updateSimpleSlopeTarget(current: ValleyView, p: Vector2)
+	destroyGhost()
+	local context = slopeContext(current)
+	if #placedSlopes >= 1 then
+		valid, reason, actionCost = false, "Cap", nil
+		trackStatus = { category = "Slope", placedPoints = #tracePoints, ready = false, readyReason = "Cap" }
+		drawPreview({}, groundPoints(current, { p }, 0), GHOST_INVALID, PREVIEW_LINE_WIDTH)
+		return
+	end
+	if routeReady then
+		local ok, refusal, metrics, price = SlopeRules.Evaluate(context, tracePoints, true)
+		valid, reason, actionCost = ok, refusal, price
+		trackStatus = {
+			category = "Slope",
+			placedPoints = #tracePoints,
+			lengthMeters = if metrics then metrics.lengthMeters else nil,
+			cost = price,
+			difficulty = if metrics then metrics.difficulty else nil,
+			ready = ok,
+			readyReason = refusal,
+		}
+		drawSlopePreview(current, tracePoints, metrics, ok)
+		return
+	end
+	local start = tracePoints[1]
+	if start == nil then
+		local inZone = BuildGeometry.PointInAnyZone(context.zones, p) and groundAt(current, p) ~= nil
+		local inReach = ConstructionRules.WithinReach(context.reachFrom, { p })
+		valid = inZone and inReach
+		reason = if not inZone then "OutOfZone" elseif not inReach then "TooFar" else nil
+		actionCost = nil
+		trackStatus = { category = "Slope", placedPoints = 0, ready = false, readyReason = nil }
+		drawPreview(
+			{},
+			groundPoints(current, { p }, 0),
+			if valid then GHOST_VALID else GHOST_INVALID,
+			PREVIEW_LINE_WIDTH
+		)
+		return
+	end
+	-- Arrivée visée : aperçu en ligne droite ; un défaut géométrique sera corrigé à la pression (orange).
+	local draft = { start, p }
+	local ok: boolean, refusal: string?, metrics: SlopeRules.SlopeMetrics?, price: number? = false, "Invalid", nil, nil
+	if (p - start).Magnitude >= World.TrackMinSegment then
+		ok, refusal, metrics, price = SlopeRules.Evaluate(context, draft, false)
+	end
+	-- Seule la limite d'une piste bloque ici : le reste (couloir, pente, longueur, portée) est corrigé à la pression.
+	local blocking = refusal == "Cap"
+	valid, reason, actionCost = not blocking, if blocking then refusal else nil, price
+	trackStatus = {
+		category = "Slope",
+		placedPoints = 1,
+		lengthMeters = if metrics then metrics.lengthMeters else nil,
+		cost = price,
+		difficulty = if metrics then metrics.difficulty else nil,
+		ready = false,
+		readyReason = nil,
+	}
+	drawSlopePreview(current, draft, metrics, ok, if blocking then GHOST_INVALID else GHOST_AUTO)
+end
+
+-- Piste, mode avancé : aperçu = points posés + point visé ; « valide » = le point visé peut être ajouté.
 local function updateSlopeTarget(current: ValleyView, p: Vector2)
+	if not advanced then
+		updateSimpleSlopeTarget(current, p)
+		return
+	end
 	destroyGhost()
 	local context = slopeContext(current)
 	local draft = table.clone(tracePoints)
@@ -901,18 +1321,56 @@ local function updateLiftTarget(current: ValleyView, p: Vector2)
 	drawPreview(cable, markers, color, PREVIEW_LINE_WIDTH)
 end
 
+-- Visée de la piste : aimantée aux fanions du tracé conseillé ; en mode simple, ramenée dans le couloir.
+-- Renvoie (point, ramené dans le couloir ?).
+local function adjustAim(current: ValleyView, p: Vector2): (Vector2, boolean)
+	if category() ~= "Slope" or #placedSlopes > 0 or routeReady then
+		return p, false
+	end
+	if guideState == "shown" then
+		local best: Vector2? = nil
+		local bestDistance = GUIDE_SNAP
+		for _, point in GUIDE_SLOPE do
+			local gap = (point - p).Magnitude
+			if gap <= bestDistance then
+				best, bestDistance = point, gap
+			end
+		end
+		if best then
+			return best, false
+		end
+	end
+	if not advanced and not BuildGeometry.PointInAnyZone(current.zones.Slope, p) then
+		local inside = BuildGeometry.ClosestPointInZones(current.zones.Slope, p, SlopeRules.AutoMargin)
+		if inside then
+			return inside, true
+		end
+	end
+	return p, false
+end
+
 local function updateTarget(current: ValleyView)
+	local suggestion = liftSuggestion
+	if suggestedMode and suggestion then
+		target = nil
+		updateLiftSuggestion(current, suggestion)
+		return
+	end
 	local hit = castFromPointer(terrainParams)
 	if hit == nil then
 		target, valid, reason, actionCost = nil, false, "NoTarget", nil
 		if ghost then
 			ghost.Parent = nil
 		end
-		clearPreview()
+		if not routeReady then
+			clearPreview() -- un tracé calculé reste affiché même si la visée quitte le sol
+		end
 		evaluationKey = ""
 		return
 	end
-	local p = BuildGeometry.SnapPoint(BuildGeometry.ToLocal(current.originCFrame, hit.Position))
+	local p, wasAdjusted =
+		adjustAim(current, BuildGeometry.SnapPoint(BuildGeometry.ToLocal(current.originCFrame, hit.Position)))
+	adjusted = wasAdjusted
 	local groundY = groundAt(current, p) or hit.Position.Y
 	target = { p = p, groundY = groundY }
 	-- Réévalue seulement si quelque chose a changé (les pistes mesurent le terrain : ~50 rayons).
@@ -925,6 +1383,9 @@ local function updateTarget(current: ValleyView)
 		tostring(cents()),
 		tostring(player:GetAttribute(ATTR.StationOpen)),
 		tostring(characterLocal(current)),
+		tostring(advanced),
+		tostring(routeReady),
+		tostring(#placedSlopes),
 	}, "|")
 	if key == evaluationKey then
 		return
@@ -1047,6 +1508,12 @@ local function step(dt: number)
 		return
 	end
 	updateCamera(current, dt)
+	suggestedMode = category() == "Lift"
+		and not advanced
+		and liftBottom == nil
+		and #placedLifts == 0
+		and liftSuggestionFor(current) ~= nil
+	updateGuideTrail(current)
 	updateTarget(current)
 	updateHover(current)
 	updateRemoveHold()
@@ -1058,6 +1525,8 @@ end
 local function resetDrafts()
 	table.clear(tracePoints)
 	liftBottom = nil
+	routeReady = false
+	adjusted = false
 	trackStatus = nil
 	evaluationKey = ""
 	clearPreview()
@@ -1070,10 +1539,22 @@ local function enterBuild()
 	end
 	mode = "Build"
 	refreshPlacedCache()
+	-- Guide : station pas encore ouverte -> l'entrée utile est déjà choisie (Piste, sinon Téléski).
+	if player:GetAttribute(ATTR.StationOpen) ~= true then
+		local wanted = if #placedSlopes == 0 then "Slope" elseif #placedLifts == 0 then "Lift" else nil
+		local wantedIndex = if wanted then table.find(ENTRIES, wanted) else nil
+		if wantedIndex and wantedIndex ~= kindIndex then
+			kindIndex = wantedIndex
+			resetDrafts()
+		end
+	end
 	InputController.SetContext("Build", true)
 	if InputController.GetDevice() ~= "Touch" then
 		freezeCharacter(true)
 		startBuildCamera(current)
+		if category() ~= "Building" then
+			startOverview(current)
+		end
 	end
 	showZones(true)
 	RunService:BindToRenderStep(RENDER_STEP_NAME, Enum.RenderPriority.Camera.Value + 1, step)
@@ -1090,6 +1571,8 @@ local function exitBuild()
 	InputController.ResetStates({ "CameraPan", "CameraZoom", "Remove", "Confirm" })
 	destroyGhost()
 	resetDrafts()
+	clearGuideTrail()
+	suggestedMode = false
 	setHover(nil)
 	showZones(false)
 	stopBuildCamera()
@@ -1114,10 +1597,16 @@ local function selectIndex(index: number)
 	if index == kindIndex then
 		return
 	end
+	local before = category()
 	kindIndex = index
 	resetDrafts()
 	if mode == "Build" and zoneOverlayCategory ~= category() then
 		showZones(true)
+	end
+	-- Guide : vue d'ensemble de la vallée quand on choisit Piste ou Téléski.
+	local current = valley
+	if mode == "Build" and current and category() ~= "Building" and category() ~= before then
+		startOverview(current)
 	end
 	publishIfChanged()
 end
@@ -1149,14 +1638,107 @@ local function validateTrace()
 	publishIfChanged()
 end
 
--- Piste : retirer le dernier point (L1) ; téléski : reprendre la gare du bas.
+-- Piste : retirer le dernier point (L1 ; mode simple : retirer l'arrivée et le tracé calculé) ; téléski :
+-- reprendre la gare du bas.
 local function undoTrackPoint()
-	if category() == "Slope" and #tracePoints > 0 then
+	if category() == "Slope" and routeReady then
+		local start = tracePoints[1]
+		table.clear(tracePoints)
+		if start then
+			table.insert(tracePoints, start)
+		end
+		routeReady = false
+	elseif category() == "Slope" and #tracePoints > 0 then
 		table.remove(tracePoints)
 	elseif category() == "Lift" then
 		liftBottom = nil
 	end
 	evaluationKey = ""
+	publishIfChanged()
+end
+
+-- Remplace le tracé en cours par un tracé calculé (mode simple).
+local function setRoute(points: { Vector2 })
+	table.clear(tracePoints)
+	for _, point in points do
+		table.insert(tracePoints, point)
+	end
+	routeReady = true
+	evaluationKey = ""
+end
+
+-- Téléski conseillé : une pression (Croix ou R1) envoie LiftPlace avec les gares conseillées.
+local function placeSuggestedLift()
+	local suggestion = liftSuggestion
+	if mode ~= "Build" or not suggestedMode or suggestion == nil then
+		return
+	end
+	if os.clock() < pendingUntil then
+		message(Strings.Errors.Busy, "info")
+		return
+	end
+	if not valid then
+		message(errorText(reason, actionCost, "Lift"), "error")
+		return
+	end
+	pendingUntil = os.clock() + PENDING_TIMEOUT
+	Net.FireServer(
+		Network.Names.LiftPlace,
+		suggestion.bottom.X,
+		suggestion.bottom.Y,
+		suggestion.top.X,
+		suggestion.top.Y
+	)
+	publishIfChanged()
+end
+
+-- R1 en mode simple, piste : sans point -> piste conseillée envoyée ; départ seul -> arrivée automatique et envoi ;
+-- tracé calculé -> validation.
+local function slopeShortcut()
+	local current = valley
+	if mode ~= "Build" or current == nil then
+		return
+	end
+	if routeReady then
+		validateTrace()
+		return
+	end
+	if os.clock() < pendingUntil then
+		message(Strings.Errors.Busy, "info")
+		return
+	end
+	if #placedSlopes >= 1 then
+		message(errorText("Cap", nil, "Slope"), "error")
+		return
+	end
+	local route: { Vector2 }?, refusal: string? = nil, nil
+	local start = tracePoints[1]
+	if start then
+		route, refusal = autoRoute(current, start, GUIDE_SLOPE[#GUIDE_SLOPE])
+	else
+		route, refusal = suggestedSlope(current)
+	end
+	if route == nil then
+		message(errorText(refusal, nil, "Slope"), "error")
+		return
+	end
+	setRoute(route)
+	if refusal then
+		message(errorText(refusal, nil, "Slope"), "error") -- tracé montré, refus expliqué dans le guide
+		return
+	end
+	message(if start then Strings.Guide.RouteAuto else Strings.Guide.SuggestedSlopeSent, "info")
+	validateTrace()
+end
+
+-- Croix / M : mode avancé (points un par un, gares une par une) <-> mode simple.
+local function toggleAdvanced()
+	if mode ~= "Build" then
+		return
+	end
+	advanced = not advanced
+	resetDrafts()
+	message(if advanced then Strings.Guide.AdvancedOn else Strings.Guide.AdvancedOff, "info")
 	publishIfChanged()
 end
 
@@ -1166,6 +1748,14 @@ local function confirm()
 	end
 	if os.clock() < pendingUntil then
 		message(Strings.Errors.Busy, "info")
+		return
+	end
+	if category() == "Lift" and suggestedMode then
+		placeSuggestedLift()
+		return
+	end
+	if category() == "Slope" and not advanced and routeReady then
+		validateTrace() -- 3e pression : valider le tracé calculé
 		return
 	end
 	local current = target
@@ -1179,7 +1769,29 @@ local function confirm()
 		return
 	end
 	local currentCategory = category()
-	if currentCategory == "Slope" then
+	local currentValley = valley
+	if currentCategory == "Slope" and not advanced and currentValley then
+		local start = tracePoints[1]
+		if start == nil then
+			table.insert(tracePoints, current.p)
+			evaluationKey = ""
+			if adjusted then
+				message(Strings.Guide.StartAdjusted, "info")
+			end
+		else
+			local route, refusal, corrected = autoRoute(currentValley, start, current.p)
+			if route == nil then
+				message(errorText(refusal, nil, "Slope"), "error")
+				return
+			end
+			setRoute(route)
+			if refusal then
+				message(errorText(refusal, nil, "Slope"), "error")
+			else
+				message(if corrected then Strings.Guide.RouteAdjusted else Strings.Guide.RouteReady, "info")
+			end
+		end
+	elseif currentCategory == "Slope" then
 		local last = tracePoints[#tracePoints]
 		if last == nil or (current.p - last).Magnitude >= World.TrackMinSegment then
 			table.insert(tracePoints, current.p)
@@ -1250,8 +1862,13 @@ local function onActionResult(payload: unknown)
 	local name = BuildController.DisplayName(resultKind)
 	if result.ok and action == "SlopePlace" then
 		table.clear(tracePoints)
+		routeReady = false
 		local difficulty = (Strings.Difficulty :: any)[result.difficulty or ""] or ""
 		message(Strings.SlopePlaced(result.lengthMeters or 0, Format.Money(result.cost or 0), difficulty), "success")
+		-- Guide : piste acceptée et pas encore de téléski -> passage direct au Téléski (une pression de moins).
+		if mode == "Build" and #placedLifts == 0 and category() == "Slope" then
+			BuildController.SelectKind("Lift")
+		end
 	elseif result.ok and action == "LiftPlace" then
 		liftBottom = nil
 		message(Strings.LiftPlaced(result.lengthMeters or 0, Format.Money(result.cost or 0)), "success")
@@ -1330,10 +1947,15 @@ local function connectActions()
 		if category() == "Building" then
 			rot = BuildGeometry.RotateStep(rot, 1)
 			publishIfChanged()
-		elseif category() == "Slope" then
+		elseif category() == "Slope" and advanced then
 			validateTrace()
+		elseif category() == "Slope" then
+			slopeShortcut()
+		elseif suggestedMode then
+			placeSuggestedLift()
 		end
 	end)
+	onPressed("ToggleAdvanced", toggleAdvanced)
 	onPressed("SelectPrev", function()
 		selectIndex((kindIndex - 2) % #ENTRIES + 1)
 	end)

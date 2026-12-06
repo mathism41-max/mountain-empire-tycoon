@@ -28,7 +28,7 @@ Strings.Errors = table.freeze({
 
 -- Refus propres à la piste (prioritaires sur Errors quand on trace la piste).
 Strings.SlopeErrors = table.freeze({
-	OutOfZone = "Hors du couloir de piste (zone verte du versant).",
+	OutOfZone = "Hors du couloir de piste (couloir bleu du versant).",
 	Cap = "Une seule piste : démolis-la pour la retracer (remboursée à 100 %).",
 	TooShort = "Piste trop courte : 150 m au moins.",
 	TooLong = "Piste trop longue : 400 m au plus.",
@@ -72,7 +72,128 @@ Strings.Track = table.freeze({
 	TouchUndoPoint = "Retirer",
 	TouchValidate = "Valider",
 	TouchUndoStation = "Reprendre",
+	TouchSuggested = "Conseillé", -- R1 en mode simple : piste ou téléski conseillé
+	SuggestedLiftName = "Téléski conseillé",
 })
+
+-- Guide de prise en main (§8 sexies) : une ligne en bas de l'écran tant que la station n'est pas ouverte.
+Strings.Guide = table.freeze({
+	FlagStart = "Départ",
+	FlagFinish = "Arrivée",
+	StartAdjusted = "Départ ramené dans le couloir bleu.",
+	RouteReady = "Tracé calculé : valide-le !",
+	RouteAdjusted = "Tracé ajusté automatiquement : valide-le !",
+	RouteAuto = "Arrivée choisie automatiquement.",
+	SuggestedSlopeSent = "Piste conseillée : envoi…",
+	AdvancedOn = "Mode avancé : pose les points un par un.",
+	AdvancedOff = "Mode simple : départ, arrivée, le tracé se calcule.",
+	RefusedPrefix = "Impossible : ",
+	AdvancedAction = "mode avancé",
+	SimpleAction = "mode simple",
+	SuggestedAction = "conseillé",
+	AutoNote = "ajusté au couloir",
+	TouchAdvanced = "Avancé",
+})
+
+-- Touches à citer dans une étape du guide (nom du bouton selon l'appareil actif).
+export type GuideKeys = {
+	toggle: string,
+	select: string,
+	confirm: string,
+	validate: string,
+	undo: string,
+	cancel: string,
+}
+
+-- Texte d'une étape (GuideRules.StepId). `advanced` : mode avancé (points un par un).
+function Strings.GuideStep(step: string, keys: GuideKeys, advanced: boolean): string
+	if step == "OpenBuild" then
+		return `Ouvre la construction ({keys.toggle})`
+	elseif step == "SelectSlope" then
+		return `Choisis « Piste » ({keys.select})`
+	elseif step == "SlopeStart" then
+		if advanced then
+			return `Mode avancé : pose le départ en haut du couloir bleu ({keys.confirm})`
+		end
+		return `Pose le départ en haut du couloir bleu ({keys.confirm}) · piste conseillée en 1 pression : {keys.validate}`
+	elseif step == "SlopeFinish" then
+		return `Pose l'arrivée en bas du couloir ({keys.confirm}) : le tracé se calcule tout seul`
+	elseif step == "SlopePoints" then
+		return `Pose 2 ou 3 points en descendant, puis l'arrivée en bas ({keys.confirm})`
+	elseif step == "SlopeValidate" then
+		if advanced then
+			return `Valide la piste ({keys.validate}) ou pose un point plus bas ({keys.confirm})`
+		end
+		return `Valide la piste ({keys.confirm} ou {keys.validate}) · changer l'arrivée : {keys.undo}`
+	elseif step == "SelectLift" then
+		return `Piste tracée ! Choisis « Téléski » ({keys.select})`
+	elseif step == "LiftSuggested" then
+		return `Pose le téléski conseillé ({keys.confirm})`
+	elseif step == "LiftBottom" then
+		return `Pose la gare du bas près de l'arrivée de la piste ({keys.confirm})`
+	elseif step == "LiftTop" then
+		return `Pose la gare du haut près du départ de la piste ({keys.confirm})`
+	elseif step == "Finish" then
+		return "Relie la piste et le téléski : gares près du départ et de l'arrivée"
+	elseif step == "Opened" then
+		return "Station ouverte ! Les skieurs arrivent"
+	end
+	return ""
+end
+
+-- Bornes citées dans les refus du guide (lues dans Config/Economy par le HUD).
+export type GuideNumbers = {
+	slopeMin: number,
+	slopeMax: number,
+	liftMin: number,
+	liftMax: number,
+	reach: number,
+}
+
+-- Refus expliqué en clair dans la ligne du guide (code ActionError ou local), selon la piste ou le téléski.
+function Strings.GuideRefusal(category: string, code: string, keys: GuideKeys, numbers: GuideNumbers): string
+	if category == "Slope" then
+		if code == "OutOfZone" then
+			return "Hors du couloir bleu : vise dans le couloir"
+		elseif code == "NotDownhill" then
+			return "Ce point remonte : vise plus bas"
+		elseif code == "TooShort" then
+			return `Trop court : {numbers.slopeMin} m minimum, pose l'arrivée plus bas`
+		elseif code == "TooLong" then
+			return `Trop long : {numbers.slopeMax} m maximum (retirer : {keys.undo})`
+		elseif code == "NotLinked" then
+			return `Trop loin du téléski : départ et arrivée à {numbers.reach} m des gares`
+		elseif code == "Funds" then
+			return "Pas assez d'argent pour cette piste"
+		elseif code == "Invalid" then
+			return "Point trop proche du précédent"
+		elseif code == "Cap" then
+			return "Une seule piste : démolis-la pour la retracer"
+		end
+	elseif category == "Lift" then
+		if code == "OutOfZone" then
+			return "Hors du couloir orange"
+		elseif code == "NotDownhill" then
+			return "La gare du haut doit être plus haut que celle du bas"
+		elseif code == "TooShort" then
+			return `Trop court : {numbers.liftMin} m minimum`
+		elseif code == "TooLong" then
+			return `Trop long : {numbers.liftMax} m maximum`
+		elseif code == "NotLinked" then
+			return `Gares trop loin de la piste : {numbers.reach} m maximum`
+		elseif code == "Funds" then
+			return "Pas assez d'argent pour le téléski"
+		elseif code == "Invalid" then
+			return "Gares trop proches"
+		elseif code == "Cap" then
+			return "Un seul téléski : démolis-le pour le déplacer"
+		end
+	end
+	if code == "TooFar" then
+		return `Trop loin de ton personnage : quitte ({keys.cancel}) et rapproche-toi`
+	end
+	return (Strings.Errors :: any)[code] or Strings.Errors.Invalid
+end
 
 Strings.Hud = table.freeze({
 	Loading = "Chargement de ta station…",
@@ -114,6 +235,7 @@ Strings.Touch = table.freeze({
 	SelectNext = "▶",
 	Remove = "Démolir",
 	Upgrade = "Améliorer",
+	ToggleAdvanced = "Avancé",
 	Cancel = "Quitter",
 })
 
@@ -192,6 +314,11 @@ end
 
 function Strings.LiftStatus(meters: number, price: string): string
 	return `Téléski · {math.floor(meters + 0.5)} m · {price}`
+end
+
+-- Ligne d'état du téléski conseillé : « Téléski conseillé · 290 m · 100,00 € ».
+function Strings.SuggestedLiftStatus(meters: number, price: string): string
+	return `Téléski conseillé · {math.floor(meters + 0.5)} m · {price}`
 end
 
 function Strings.SlopePlaced(meters: number, price: string, difficulty: string): string

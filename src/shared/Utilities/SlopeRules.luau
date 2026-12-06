@@ -48,6 +48,9 @@ export type SlopeContext = {
 	balance: number?, -- solde en centimes ; nil = fonds non vérifiés
 	checkReach: boolean?, -- E3-06 : vérifier la portée depuis reachFrom (nil = hors de portée)
 	reachFrom: Vector2?,
+	-- Client seulement (AutoRoute, §8 sexies) : zones "Lift", pour garder une piste reliable au futur téléski.
+	-- Ignoré par Evaluate (le serveur ne le fournit pas).
+	liftZones: { Zone }?,
 }
 
 local SLOPE = Economy.Slope
@@ -255,6 +258,210 @@ function SlopeRules.Evaluate(
 		return false, "Funds", metrics, cost
 	end
 	return true, nil, metrics, cost
+end
+
+-- ===== Tracé automatique (guide de prise en main, CLIENT seulement ; docs/TechnicalArchitecture.md §8 sexies) =====
+-- Le joueur pose le départ et l'arrivée ; le client calcule 1 à 3 points intermédiaires et corrige le tracé au
+-- lieu d'afficher un refus : extrémités ramenées dans le couloir (marge AutoMargin), départ et arrivée inversés si
+-- le départ est plus bas, liaison au téléski existant (extrémités ramenées à <= StationReach - 3 m des gares),
+-- longueur ajustée dans [MinLength, MaxLength] (arrivée prolongée vers le bas ou départ remonté, ou arrivée
+-- rapprochée), puis courbe douce et nombre de points essayés jusqu'à un tracé accepté par Evaluate(final). Le
+-- SERVEUR revalide tout (SlopePlace) : ce calcul ne fait que proposer des points.
+
+SlopeRules.AutoMargin = 2 -- studs : marge à l'intérieur du couloir pour les points calculés
+SlopeRules.LiftStationMargin = 2 -- studs : marge des gares conseillées dans le couloir de remontée (LiftRules.Suggest)
+local AUTO_LINK_MARGIN = 1 -- studs sous StationReach pour la liaison au téléski existant
+-- Sans téléski : extrémités à au plus ReachStuds - 4 du couloir de remontée (rétréci de LiftStationMargin), pour
+-- que le téléski conseillé puisse ensuite être relié (sinon la piste bloquerait l'ouverture).
+local AUTO_LINKABLE_MARGIN = 4
+local AUTO_STEP = 8 -- studs : pas de prolongement / raccourcissement
+local AUTO_MAX_STEPS = 80
+local AUTO_SHORT_SLACK = 12 -- studs au-dessus de MinLength (la corde est plus courte que le tracé sur le relief)
+local AUTO_LONG_SLACK = 25 -- studs sous MaxLength (le tracé courbé est plus long que la corde)
+local AUTO_LIFT_SLACK = 15 -- studs sous Lift.MaxLength (gares décalées latéralement des extrémités)
+local AUTO_BEND_MAX = 18 -- studs : écart latéral maximal des points intermédiaires (courbe en S douce)
+local AUTO_BEND_RATIO = 0.08
+
+local function insideShrunk(zones: { Zone }, p: Vector2): boolean
+	local closest = BuildGeometry.ClosestPointInZones(zones, p, SlopeRules.AutoMargin)
+	return closest ~= nil and (closest - p).Magnitude < 0.75
+end
+
+local function chordLength(heightAt: HeightFn, a: Vector2, b: Vector2): number?
+	local ha, hb = heightAt(a), heightAt(b)
+	if ha == nil or hb == nil then
+		return nil
+	end
+	local flat = (b - a).Magnitude
+	return math.sqrt(flat * flat + (ha - hb) * (ha - hb))
+end
+
+-- Point du couloir à <= reach du point d'ancrage (gare), le plus proche de `from`. nil si impossible.
+local function linkPoint(zones: { Zone }, anchor: Vector2, from: Vector2, reach: number): Vector2?
+	local offset = from - anchor
+	local wanted = if offset.Magnitude > 1e-6 then anchor + offset.Unit * reach else anchor
+	local candidate = BuildGeometry.ClosestPointInZones(zones, wanted, SlopeRules.AutoMargin)
+	if candidate and (candidate - anchor).Magnitude <= reach then
+		return candidate
+	end
+	local nearest = BuildGeometry.ClosestPointInZones(zones, anchor, SlopeRules.AutoMargin)
+	if nearest and (nearest - anchor).Magnitude <= reach then
+		return nearest
+	end
+	return nil
+end
+
+-- Ajuste la longueur de la corde départ -> arrivée : prolonge l'arrivée (ou remonte le départ) si trop court,
+-- rapproche l'arrivée si trop long. Renvoie (départ, arrivée, modifié ?).
+local function fitLength(context: SlopeContext, a: Vector2, b: Vector2): (Vector2, Vector2, boolean)
+	local heightAt = context.heightAt
+	local minStuds = World.MetersToStuds(SLOPE.MinLength) + AUTO_SHORT_SLACK
+	local maxStuds = World.MetersToStuds(SLOPE.MaxLength) - AUTO_LONG_SLACK
+	local liftZones = context.liftZones
+	if liftZones and #liftZones > 0 then
+		-- Le téléski conseillé relie les deux extrémités : sa longueur suit la corde et doit rester <= Lift.MaxLength.
+		maxStuds = math.min(maxStuds, World.MetersToStuds(Economy.Lift.MaxLength) - AUTO_LIFT_SLACK)
+	end
+	local axis = b - a
+	if axis.Magnitude < 1 then
+		return a, b, false
+	end
+	local dir = axis.Unit
+	local changed = false
+	local function usable(p: Vector2): boolean
+		return insideShrunk(context.zones, p) and heightAt(p) ~= nil
+	end
+	for _ = 1, AUTO_MAX_STEPS do
+		local length = chordLength(heightAt, a, b)
+		if length == nil or length >= minStuds then
+			break
+		end
+		local nextB = BuildGeometry.SnapPoint(b + dir * AUTO_STEP)
+		local nextA = BuildGeometry.SnapPoint(a - dir * AUTO_STEP)
+		if usable(nextB) then
+			b = nextB
+		elseif usable(nextA) then
+			a = nextA
+		else
+			break
+		end
+		changed = true
+	end
+	for _ = 1, AUTO_MAX_STEPS do
+		local length = chordLength(heightAt, a, b)
+		if length == nil or length <= maxStuds or (b - a).Magnitude <= AUTO_STEP * 2 then
+			break
+		end
+		b = BuildGeometry.SnapPoint(b - dir * AUTO_STEP)
+		changed = true
+	end
+	return a, b, changed
+end
+
+-- Points intermédiaires régulièrement répartis sur la corde, légèrement décalés de part et d'autre (bend).
+local function buildRoute(zones: { Zone }, a: Vector2, b: Vector2, count: number, bend: boolean): { Vector2 }
+	local axis = b - a
+	local normal = if axis.Magnitude > 1e-6 then Vector2.new(-axis.Y, axis.X).Unit else Vector2.zero
+	local amplitude = if bend then math.min(AUTO_BEND_MAX, axis.Magnitude * AUTO_BEND_RATIO) else 0
+	local points: { Vector2 } = { a }
+	for k = 1, count do
+		local side = if k % 2 == 1 then 1 else -1
+		local p = a + axis * (k / (count + 1)) + normal * (amplitude * side)
+		table.insert(
+			points,
+			BuildGeometry.ClosestPointInZones(zones, p, SlopeRules.AutoMargin) or BuildGeometry.SnapPoint(p)
+		)
+	end
+	table.insert(points, b)
+	return points
+end
+
+-- Tracé automatique entre un départ et une arrivée choisis par le joueur. Renvoie (points, refus, corrigé) :
+-- points non nil et refus nil = tracé accepté par Evaluate(final) ; points non nil et refus = tracé géométrique
+-- valable mais refusé pour une raison que la géométrie ne corrige pas (Funds, TooFar, Cap) ; points nil = aucun
+-- tracé trouvé (refus du dernier essai). `corrigé` = les extrémités ont été déplacées (message au joueur).
+function SlopeRules.AutoRoute(
+	context: SlopeContext,
+	start: Vector2,
+	finish: Vector2
+): ({ Vector2 }?, ActionError?, boolean)
+	local zones = context.zones
+	local a = BuildGeometry.ClosestPointInZones(zones, start, SlopeRules.AutoMargin)
+	local b = BuildGeometry.ClosestPointInZones(zones, finish, SlopeRules.AutoMargin)
+	if a == nil or b == nil then
+		return nil, "OutOfZone", false
+	end
+	local corrected = not BuildGeometry.PointInAnyZone(zones, start) or not BuildGeometry.PointInAnyZone(zones, finish)
+	local ha, hb = context.heightAt(a), context.heightAt(b)
+	if ha == nil or hb == nil then
+		return nil, "OutOfZone", corrected
+	end
+	if hb > ha then
+		a, b = b, a
+		corrected = true
+	end
+	local lift = context.lifts[1]
+	if lift then
+		local reach = StationRules.ReachStuds - AUTO_LINK_MARGIN
+		if (a - lift.top).Magnitude > reach then
+			local linked = linkPoint(zones, lift.top, a, reach)
+			if linked == nil then
+				return nil, "NotLinked", corrected
+			end
+			a, corrected = linked, true
+		end
+		if (b - lift.bottom).Magnitude > reach then
+			local linked = linkPoint(zones, lift.bottom, b, reach)
+			if linked == nil then
+				return nil, "NotLinked", corrected
+			end
+			b, corrected = linked, true
+		end
+	else
+		local liftZones = context.liftZones
+		local function linkable(p: Vector2): Vector2
+			if liftZones == nil or #liftZones == 0 then
+				return p
+			end
+			local station = BuildGeometry.ClosestPointInZones(liftZones, p, SlopeRules.LiftStationMargin)
+			local reach = StationRules.ReachStuds - AUTO_LINKABLE_MARGIN
+			if station == nil or (p - station).Magnitude <= reach then
+				return p
+			end
+			local moved = linkPoint(zones, station, p, reach)
+			if moved then
+				corrected = true
+				return moved
+			end
+			return p
+		end
+		a, b = linkable(a), linkable(b)
+		local changed
+		a, b, changed = fitLength(context, a, b)
+		corrected = corrected or changed
+		a, b = linkable(a), linkable(b)
+		-- Le prolongement a pu remonter l'arrivée (départ et arrivée sur le plat) : remettre le haut en premier.
+		local newA, newB = context.heightAt(a), context.heightAt(b)
+		if newA and newB and newB > newA then
+			a, b = b, a
+			corrected = true
+		end
+	end
+	local lastRefusal: ActionError? = "Invalid"
+	for _, bend in { true, false } do
+		for count = 3, 1, -1 do
+			local points = buildRoute(zones, a, b, count, bend)
+			local ok, refusal = SlopeRules.Evaluate(context, points, true)
+			if ok then
+				return points, nil, corrected
+			end
+			if refusal == "Funds" or refusal == "TooFar" or refusal == "Cap" then
+				return points, refusal, corrected
+			end
+			lastRefusal = refusal
+		end
+	end
+	return nil, lastRefusal, corrected
 end
 
 -- Contrôle complet d'une intention SlopePlace (tableau plat venant du client) : ParsePoints puis Evaluate final.

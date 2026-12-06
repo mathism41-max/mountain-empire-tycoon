@@ -25,6 +25,7 @@ local Buildings = require(Config:WaitForChild("Buildings"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
 local Economy = require(Config:WaitForChild("Economy"))
 local EconomyRules = require(Utilities:WaitForChild("EconomyRules"))
+local GuideRules = require(Utilities:WaitForChild("GuideRules"))
 local Format = require(Utilities:WaitForChild("Format"))
 local InputActions = require(Config:WaitForChild("InputActions"))
 local TrackModels = require(Utilities:WaitForChild("TrackModels"))
@@ -63,6 +64,17 @@ local lastCents: number? = nil
 local lastCompleted: number? = nil
 local lastStars: number? = nil
 local lastGifts: number? = nil
+-- Guide : la station s'est-elle ouverte pendant la session (message final pendant OPENED_SECONDS) ?
+local OPENED_SECONDS = 10
+local sawClosed = false
+local openedUntil = 0
+local GUIDE_NUMBERS: Strings.GuideNumbers = {
+	slopeMin = Economy.Slope.MinLength,
+	slopeMax = Economy.Slope.MaxLength,
+	liftMin = Economy.Lift.MinLength,
+	liftMax = Economy.Lift.MaxLength,
+	reach = Economy.Slope.StationReach,
+}
 
 -- ===== Fabrication =====
 
@@ -249,6 +261,67 @@ local function buildBuildBar(root: Frame)
 	}, 22)
 end
 
+-- Guide de prise en main (§8 sexies) : une ligne en bas de l'écran (au-dessus de la barre de construction en
+-- mode construction), icône du bouton de manette à gauche, texte de l'étape ou du refus. Jamais la couleur seule :
+-- un refus commence par « Impossible : » et le contour change de couleur.
+local function buildGuide(root: Frame)
+	local guide = panel("Guide", root, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 1),
+		Size = UDim2.fromScale(0.72, 0.075),
+		BackgroundTransparency = 0.1,
+		Visible = false,
+	})
+	guide:SetAttribute(BLOCKS_POINTER, false) -- simple texte : un clic à travers le guide pose quand même
+	refs.Guide = guide
+	make("UIStroke", {
+		Name = "Tone",
+		Color = COLORS.Warm,
+		Thickness = 3,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, guide)
+	local icon = make("ImageLabel", {
+		Name = "KeyIcon",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromScale(0.012, 0.5),
+		Size = UDim2.fromScale(0.75, 0.75),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
+		ScaleType = Enum.ScaleType.Fit,
+		Visible = false,
+	}, guide) :: ImageLabel
+	refs.GuideIcon = icon
+	refs.GuideText = textLabel("Text", guide, {
+		Position = UDim2.fromScale(0.07, 0.14),
+		Size = UDim2.fromScale(0.91, 0.72),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, 34)
+end
+
+-- Réticule au centre de l'écran (manette et tactile : la visée est le centre de l'écran).
+local function buildReticle(root: Frame)
+	local reticle = make("Frame", {
+		Name = "Reticle",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.028, 0.028),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
+		BackgroundTransparency = 1,
+		Visible = false,
+	}, root) :: Frame
+	corner(reticle, 0.5)
+	make("UIStroke", { Color = COLORS.Text, Thickness = 3, Transparency = 0.1 }, reticle)
+	local dot = make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.22, 0.22),
+		BackgroundColor3 = COLORS.Warm,
+		BorderSizePixel = 0,
+	}, reticle)
+	corner(dot, 0.5)
+	refs.Reticle = reticle
+end
+
 local function buildExploreHint(root: Frame)
 	local hint = panel("ExploreHint", root, {
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -291,6 +364,7 @@ local function buildTouchButtons(root: Frame)
 		"SelectNext",
 		"Remove",
 		"Upgrade",
+		"ToggleAdvanced",
 		"Cancel",
 	}
 	for order, name in names do
@@ -444,24 +518,44 @@ local function refreshStation()
 	lastGifts = if loaded then gifts else nil
 end
 
-local function buildHints(device: InputController.Device, category: string): string
+local function buildHints(device: InputController.Device, status: BuildController.Status): string
 	if device == "Touch" then
 		return "Vise avec le centre de l'écran"
 	end
+	local category = status.category
 	local function key(name: InputActions.ActionName): string
 		return InputController.GetLabel(name, device)
 	end
+	local modeHint = `{key("ToggleAdvanced")} : {if status.advanced
+		then Strings.Guide.SimpleAction
+		else Strings.Guide.AdvancedAction}`
 	local first: { string }
-	if category == "Slope" then
+	if category == "Slope" and not status.advanced then
+		first = {
+			`{key("Confirm")} : {Strings.Actions.Confirm}`,
+			`{key("RotateLeft")} : {Strings.Actions.UndoPoint}`,
+			`{key("RotateRight")} : {if status.routeReady
+				then Strings.Actions.ValidateTrace
+				else Strings.Guide.SuggestedAction}`,
+			modeHint,
+		}
+	elseif category == "Slope" then
 		first = {
 			`{key("Confirm")} : {Strings.Actions.AddPoint}`,
 			`{key("RotateLeft")} : {Strings.Actions.UndoPoint}`,
 			`{key("RotateRight")} : {Strings.Actions.ValidateTrace}`,
+			modeHint,
+		}
+	elseif category == "Lift" and status.liftSuggested then
+		first = {
+			`{key("Confirm")} / {key("RotateRight")} : {Strings.Actions.Confirm}`,
+			modeHint,
 		}
 	elseif category == "Lift" then
 		first = {
 			`{key("Confirm")} : {Strings.Actions.PlaceStation}`,
 			`{key("RotateLeft")} : {Strings.Actions.UndoStation}`,
+			modeHint,
 		}
 	else
 		first = {
@@ -485,6 +579,103 @@ local function buildHints(device: InputController.Device, category: string): str
 	return table.concat(parts, "  ·  ")
 end
 
+-- Nom du bouton d'une action pour l'appareil actif (tactile : texte du bouton à l'écran).
+local function guideKey(name: InputActions.ActionName, device: InputController.Device): string
+	if device == "Touch" then
+		return (Strings.Touch :: any)[name] or name
+	end
+	return InputController.GetLabel(name, device)
+end
+
+-- Action dont l'icône de manette illustre l'étape (bouton à presser).
+local GUIDE_ICON_ACTION: { [string]: InputActions.ActionName } = {
+	OpenBuild = "ToggleBuild",
+	SelectSlope = "SelectNext",
+	SlopeStart = "Confirm",
+	SlopeFinish = "Confirm",
+	SlopePoints = "Confirm",
+	SlopeValidate = "RotateRight",
+	SelectLift = "SelectNext",
+	LiftSuggested = "Confirm",
+	LiftBottom = "Confirm",
+	LiftTop = "Confirm",
+}
+
+-- Ligne du guide de prise en main ; renvoie true si elle est visible.
+local function refreshGuide(status: BuildController.Status, device: InputController.Device): boolean
+	local guide = refs.Guide
+	if guide == nil then
+		return false
+	end
+	local loaded = status.ready and player:GetAttribute(ATTR.DataState) == "Loaded"
+	local open = player:GetAttribute(ATTR.StationOpen) == true
+	if loaded and not open and (status.slopeCount == 0 or status.liftCount == 0) then
+		sawClosed = true -- station incomplète vue pendant la session : son ouverture sera saluée
+	end
+	local track = status.track
+	local view = GuideRules.View({
+		loaded = loaded,
+		open = open,
+		justOpened = os.clock() < openedUntil,
+		mode = status.mode,
+		category = status.category,
+		advanced = status.advanced,
+		slopeCount = status.slopeCount,
+		liftCount = status.liftCount,
+		tracePoints = if track and track.category == "Slope" then track.placedPoints else 0,
+		traceReady = track ~= nil and track.category == "Slope" and track.ready,
+		traceReason = if track and track.category == "Slope" then track.readyReason else nil,
+		liftSuggested = status.liftSuggested,
+		liftBottomPlaced = track ~= nil and track.category == "Lift" and track.placedPoints > 0,
+		hasTarget = status.hasTarget,
+		valid = status.valid,
+		reason = status.reason,
+		pending = status.pending,
+	})
+	if view.step == "Hidden" then
+		guide.Visible = false
+		return false
+	end
+	local keys: Strings.GuideKeys = {
+		toggle = guideKey("ToggleBuild", device),
+		select = guideKey("SelectNext", device),
+		confirm = guideKey("Confirm", device),
+		validate = guideKey("RotateRight", device),
+		undo = guideKey("RotateLeft", device),
+		cancel = guideKey("Cancel", device),
+	}
+	local text: string, tone: Color3
+	if view.refusal then
+		text = Strings.Guide.RefusedPrefix
+			.. Strings.GuideRefusal(view.refusalCategory or "", view.refusal, keys, GUIDE_NUMBERS)
+		tone = COLORS.Error
+	else
+		text = Strings.GuideStep(view.step, keys, status.advanced)
+		tone = if view.step == "Opened" then COLORS.Success else COLORS.Warm
+	end
+	setText("GuideText", text, if view.refusal then COLORS.Error else COLORS.Text)
+	local stroke = guide:FindFirstChild("Tone") :: UIStroke?
+	if stroke then
+		stroke.Color = tone
+	end
+	-- Icône du bouton (manette seulement ; texte du bouton conservé dans la phrase).
+	local icon = refs.GuideIcon :: ImageLabel?
+	if icon then
+		local action = GUIDE_ICON_ACTION[view.step]
+		local image = if device == "Gamepad"
+				and action
+				and not view.refusal
+			then InputController.GetKeyImage(action)
+			else nil
+		icon.Image = image or ""
+		icon.Visible = image ~= nil
+	end
+	-- En construction : au-dessus de la barre de construction ; sinon en bas de l'écran.
+	guide.Position = if status.mode == "Build" then UDim2.fromScale(0.5, 0.745) else UDim2.fromScale(0.5, 1)
+	guide.Visible = true
+	return true
+end
+
 local function refreshBuild()
 	local status = BuildController.GetStatus()
 	local device = InputController.GetDevice()
@@ -493,9 +684,14 @@ local function refreshBuild()
 	if bar then
 		bar.Visible = building
 	end
+	local guideVisible = refreshGuide(status, device)
+	local reticle = refs.Reticle
+	if reticle then
+		reticle.Visible = building and device ~= "KeyboardMouse" and not status.liftSuggested
+	end
 	local exploreHint = refs.ExploreHint
 	if exploreHint then
-		exploreHint.Visible = status.ready and status.mode == "Explore" and device ~= "Touch"
+		exploreHint.Visible = status.ready and status.mode == "Explore" and device ~= "Touch" and not guideVisible
 	end
 	setText("ExploreHintText", `{InputController.GetLabel("ToggleBuild", device)} : {Strings.Actions.ToggleBuild}`)
 	local touchColumn = refs.TouchButtons
@@ -519,7 +715,10 @@ local function refreshBuild()
 			else Strings.Touch.RotateLeft
 	end
 	if rightLabel then
-		rightLabel.Text = if status.category == "Slope" then Strings.Track.TouchValidate else Strings.Touch.RotateRight
+		rightLabel.Text = if status.category == "Slope" and (status.advanced or status.routeReady)
+			then Strings.Track.TouchValidate
+			elseif status.category == "Slope" or status.liftSuggested then Strings.Track.TouchSuggested
+			else Strings.Touch.RotateRight
 	end
 	if not building then
 		return
@@ -599,18 +798,27 @@ local function refreshBuild()
 			setText(
 				"BuildStatus",
 				Strings.SlopeStatus(
-					track.placedPoints + 1,
+					if status.routeReady then track.placedPoints else track.placedPoints + 1,
 					track.lengthMeters,
 					Format.Money(track.cost),
 					(Strings.Difficulty :: any)[difficulty] or ""
-				) .. suffix,
+				)
+					.. suffix
+					.. (if status.adjusted then ` · {Strings.Guide.AutoNote}` else ""),
 				(TrackModels.DifficultyColors :: any)[difficulty] or COLORS.Success
 			)
 		else
-			setText("BuildStatus", Strings.Track.SlopeStart, COLORS.Success)
+			local note = if status.adjusted then ` · {Strings.Guide.AutoNote}` else ""
+			setText("BuildStatus", Strings.Track.SlopeStart .. note, COLORS.Success)
 		end
 	elseif status.category == "Lift" and track then
-		if not status.valid then
+		if status.liftSuggested and status.valid then
+			setText(
+				"BuildStatus",
+				Strings.SuggestedLiftStatus(track.lengthMeters or 0, Format.Money(track.cost or Economy.Lift.Cost)),
+				COLORS.Success
+			)
+		elseif not status.valid then
 			setText("BuildStatus", BuildController.ErrorText(status.reason, status.cost, "Lift"), COLORS.Error)
 		elseif track.placedPoints == 0 then
 			setText("BuildStatus", `{Strings.Track.LiftBottom} · {Format.Money(Economy.Lift.Cost)}`, COLORS.Success)
@@ -627,7 +835,7 @@ local function refreshBuild()
 	else
 		setText("BuildStatus", BuildController.ErrorText(status.reason, status.cost, status.kind), COLORS.Error)
 	end
-	setText("BuildHints", buildHints(device, status.category))
+	setText("BuildHints", buildHints(device, status))
 end
 
 -- ===== Cycle de vie =====
@@ -659,6 +867,8 @@ function HudController.Start()
 	buildToast(root)
 	buildBuildBar(root)
 	buildExploreHint(root)
+	buildGuide(root)
+	buildReticle(root)
 	buildTouchButtons(root)
 	screen.Parent = playerGui
 	gui = screen
@@ -682,6 +892,12 @@ function HudController.Start()
 		player:GetAttributeChangedSignal(attribute):Connect(refreshWallet)
 	end
 	player:GetAttributeChangedSignal(ATTR.StationOpen):Connect(function()
+		-- Guide : « Station ouverte ! » pendant OPENED_SECONDS si on l'a vue fermée pendant la session.
+		if player:GetAttribute(ATTR.StationOpen) == true and sawClosed then
+			sawClosed = false
+			openedUntil = os.clock() + OPENED_SECONDS
+			task.delay(OPENED_SECONDS + 0.1, refreshBuild)
+		end
 		refreshWallet()
 		refreshBuild()
 	end)

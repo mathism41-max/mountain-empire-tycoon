@@ -129,6 +129,27 @@ function BuildGeometry.PointInAnyZone(zones: { Zone }, p: Vector2): boolean
 	return false
 end
 
+-- Guide de prise en main : point le plus proche de p dans les zones, chaque zone étant d'abord RÉTRÉCIE de
+-- `margin` studs vers l'intérieur (un point au bord d'une zone ne doit pas en sortir par un arrondi). Arrondi au
+-- demi-stud (SnapPoint) : garder margin >= 1. nil si la liste de zones est vide. Un point déjà dans une zone
+-- rétrécie est renvoyé tel quel (arrondi).
+function BuildGeometry.ClosestPointInZones(zones: { Zone }, p: Vector2, margin: number?): Vector2?
+	local inset = math.max(0, margin or 0)
+	local best: Vector2? = nil
+	local bestDistance = math.huge
+	for _, zone in zones do
+		local q = BuildGeometry.Unrotate(p - zone.center, zone.yaw)
+		local hx, hz = math.max(0, zone.half.X - inset), math.max(0, zone.half.Y - inset)
+		local clamped = Vector2.new(math.clamp(q.X, -hx, hx), math.clamp(q.Y, -hz, hz))
+		local candidate = zone.center + BuildGeometry.Rotate(clamped, zone.yaw)
+		local distance = (candidate - p).Magnitude
+		if distance < bestDistance then
+			best, bestDistance = candidate, distance
+		end
+	end
+	return if best then BuildGeometry.SnapPoint(best) else nil
+end
+
 -- Emprise entièrement constructible : son centre et chacun de ses coins sont dans au moins une zone.
 -- (Exact pour une zone unique, convexe ; pour plusieurs Parts accolées, suffisant au prototype.)
 function BuildGeometry.FootprintInZones(zones: { Zone }, center: Vector2, size: Vector2, yaw: number): boolean
