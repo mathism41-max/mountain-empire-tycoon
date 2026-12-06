@@ -25,3 +25,10 @@ Statut : **vérifié en jeu dans Studio** (MET_Sandbox.rbxl, local), sauf la per
 - Types `--!strict` non analysés (pas de luau-analyze, Selene cassé).
 - Petit défaut de journal : le premier `ActionResult` affiche `TutorialStep = 2` au lieu de 1 (lecture de l'attribut avant réplication). Sans effet sur les données.
 - F7 non testé au clavier (l'outil `MET_Debug` a suffi).
+
+## Persistance réelle (13 h 55, place de test publiée en privé, PlaceId de test 128183074660709)
+- Place publiée par le propriétaire (contient MCP_Test et le banc : c'est bien la sandbox, pas le vrai jeu), accès API activé.
+- Partie 1 : `Store = MET_PlayerData_DEV` (vrai DataStore, plus « mémoire ») ; profil neuf `tutorialStep = 0` ; deux `TutorialAdvance` acceptés (0 → 1 → 2) ; `Save` OK.
+- Arrêt du playtest, puis nouvelle partie : profil relu `tutorialStep = 2`, aucune anomalie. **Persistance vérifiée en jeu.**
+- Version testée : code du commit d1c6a03 (avant les corrections QA de 8cfb3f2). Les corrections seront retestées après synchronisation par Rojo (le transfert par HTTP local est refusé par la liste blanche HTTP de l'assistant sur la place publiée).
+- Reste : verrou entre deux serveurs et cas en ligne de `tests/manual/JALON1_TESTS.md`.
