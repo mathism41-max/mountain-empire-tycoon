@@ -1,0 +1,626 @@
+--!strict
+-- StationPanel : panneau de la station (phase 3) : note globale et flèche de réputation, 3 jauges de beauté, note de service et ses 4 critères (le plus faible en évidence), neige et départ de la dameuse. Propriétaire : ui-ux.
+-- Spécification : docs/ui/PHASE3_UI.md §2 ; GDD v1.3 §10.3 (« Note 82 · Réputation 50 ↗ », 3 jauges, 4 critères, le
+-- plus faible en évidence) ; DEC-018 (jamais bloquant, toujours quoi faire) ; DEC-020 (« Lieu magnifique ! »).
+--
+-- Règles :
+-- - Affichage seulement : lit les attributs du joueur posés par le SERVEUR (StationBeauty, BeautyBase, BeautyRental,
+--   BeautyCafe, ServiceNote, GlobalNote, Reputation, SnowQuality, Stars) et la station répliquée (UI/StationView).
+--   Le critère Attente n'est pas publié : il est lu dans l'attribut « ServiceDetail » s'il existe (proposé au Lead,
+--   « attente,accueil,restauration,entretien »), sinon déduit de la note de service et des 3 autres critères
+--   (écart de 2 points au plus, dû à l'arrondi de la moyenne).
+-- - Trois vues : repliée (exploration : note, résumé, la prochaine chose à faire), complète (bascule : clic ou
+--   toucher sur le panneau, ou StationPanel.Toggle lié par le Lead à une action manette), construction (pose d'un
+--   bâtiment ou d'une décoration : note et 3 jauges, gain indicatif de la pose en clair sur la jauge du lieu visé).
+--   Masqué tant que la station est fermée, pendant la pose de piste ou de téléski et pendant la conduite de la dameuse.
+-- - Jamais la couleur seule : flèche dessinée + mot (« en hausse »), critère le plus faible = contour + phrase.
+--
+-- API (branchement par le Lead Luau, HudController ; voir docs/ui/PHASE3_UI.md §6) :
+--   StationPanel.Mount(root: GuiObject, deps: Deps): Frame   -- crée le panneau dans la zone sûre du HUD
+--   StationPanel.Toggle()                                    -- vue complète <-> repliée
+--   StationPanel.SetExpanded(expanded: boolean)
+--   StationPanel.IsExpanded(): boolean
+--   StationPanel.Refresh()
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
+local Economy = require(Config:WaitForChild("Economy"))
+local SnowRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SnowRules"))
+
+local Components = require(script.Parent:WaitForChild("Components"))
+local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local StationView = require(script.Parent:WaitForChild("StationView"))
+local Strings = require(script.Parent:WaitForChild("Strings"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
+
+local C = Theme.Colors
+local ATTR = ClientContract.PlayerAttributes
+local NOTES = Economy.Notes
+local PLACES = Economy.Beauty.Places -- { "Base", "Rental", "Cafe" }
+local PLACE_ATTR: { [string]: string } = {
+	Base = ATTR.BeautyBase,
+	Rental = ATTR.BeautyRental,
+	Cafe = ATTR.BeautyCafe,
+}
+local CRITERIA = { "Wait", "Welcome", "Food", "Upkeep" }
+-- Ordre de priorité à égalité (le plus facile à corriger d'abord).
+local CRITERIA_PRIORITY = { "Welcome", "Food", "Upkeep", "Wait" }
+local SERVICE_DETAIL_ATTR = "ServiceDetail" -- proposé au Lead : « attente,accueil,restauration,entretien »
+local TREND_EPSILON = 1 -- points d'écart note / réputation sous lesquels la tendance est « stable »
+local GOOD_CRITERION = 90 -- tous les critères au-dessus : « Service impeccable ! »
+local MAGNIFICENT_SECONDS = 4
+local POLL_SECONDS = 1 -- relecture de la station répliquée (niveaux, objets posés)
+
+-- Contrat minimal des contrôleurs (Lead Luau), vérifié à l'exécution.
+export type Deps = {
+	build: any?, -- BuildController : GetStatus(), StateChanged
+	groomer: any?, -- GroomerController : GetStatus(), RequestStart(), StateChanged
+	input: any?, -- InputController : GetDevice(), GetLabel(name, device), GetKeyImage(name), DeviceChanged
+	groomAnywhere: boolean?, -- GroomerStart accepté loin du garage (proposition au Lead) : aide « Carré » partout
+	toggleAction: string?, -- action liée à Toggle (aide de touche) ; défaut "ToggleStationPanel"
+}
+
+type View = "Hidden" | "Compact" | "Full" | "Build"
+
+local StationPanel = {}
+
+local player = Players.LocalPlayer
+local deps: Deps = {}
+local frame: Frame? = nil
+local rows: { [string]: GuiObject } = {}
+local gauges: { [string]: Components.Gauge } = {}
+local headerText: TextLabel? = nil
+local arrow: Components.Arrow? = nil
+local groomHint: Components.KeyHint? = nil
+local expanded = false
+local lastBeauty: { [string]: number } = {}
+local magnificentUntil = 0
+local magnificentPlace = ""
+local summary: StationView.Summary = StationView.Summarize()
+
+-- ===== Lecture =====
+
+local function num(name: string): number
+	local value = player:GetAttribute(name)
+	return if typeof(value) == "number" and value == value then value else 0
+end
+
+local function call(target: any, name: string, ...: any): any
+	if typeof(target) ~= "table" or typeof(target[name]) ~= "function" then
+		return nil
+	end
+	local ok, result = pcall(target[name], ...)
+	return if ok then result else nil
+end
+
+local function device(): string
+	local value = call(deps.input, "GetDevice")
+	return if typeof(value) == "string" then value else "KeyboardMouse"
+end
+
+local function buildStatus(): any
+	return call(deps.build, "GetStatus")
+end
+
+local function groomerStatus(): any
+	return call(deps.groomer, "GetStatus")
+end
+
+-- Critères de service : { Wait, Welcome, Food, Upkeep } (0..100).
+local function serviceCriteria(): { [string]: number }
+	local detail = player:GetAttribute(SERVICE_DETAIL_ATTR)
+	if typeof(detail) == "string" then
+		local values = string.split(detail, ",")
+		local parsed: { number } = {}
+		for _, text in values do
+			local value = tonumber(text)
+			if value == nil then
+				break
+			end
+			table.insert(parsed, math.clamp(value, 0, 100))
+		end
+		if #parsed == 4 then
+			return { Wait = parsed[1], Welcome = parsed[2], Food = parsed[3], Upkeep = parsed[4] }
+		end
+	end
+	local welcome = if (summary.counts.Rental or 0) > 0 then NOTES.AccueilWithRental else NOTES.AccueilWithoutRental
+	local cafeLevel = if (summary.counts.Cafe or 0) > 0 then summary.levels.Cafe or 1 else 0
+	local food = if cafeLevel >= 2
+		then NOTES.Restauration.Level2
+		elseif cafeLevel >= 1 then NOTES.Restauration.Level1
+		else NOTES.Restauration.None
+	local upkeep = math.clamp(num(ATTR.SnowQuality), 0, 100)
+	-- Attente déduite : moyenne arrondie de 4 critères -> écart de 2 points au plus.
+	local wait = math.clamp(math.floor(4 * num(ATTR.ServiceNote) - (welcome + food + upkeep) + 0.5), 0, 100)
+	return { Wait = wait, Welcome = welcome, Food = food, Upkeep = upkeep }
+end
+
+local function weakestCriterion(criteria: { [string]: number }): string?
+	local best: string? = nil
+	for _, name in CRITERIA_PRIORITY do
+		if best == nil or criteria[name] < criteria[best :: string] then
+			best = name
+		end
+	end
+	if best and criteria[best] >= GOOD_CRITERION then
+		return nil
+	end
+	return best
+end
+
+local function placeExists(place: string): boolean
+	if place == "Base" then
+		return summary.liftCount > 0
+	end
+	return (summary.counts[place] or 0) > 0
+end
+
+-- Lieu à décorer en priorité (lieu construit le plus faible, sinon lieu manquant) et phrase associée.
+local function beautyAdvice(): (string?, string)
+	local weakest: string? = nil
+	for _, place in PLACES do
+		if placeExists(place) and num(PLACE_ATTR[place]) < 100 then
+			if weakest == nil or num(PLACE_ATTR[place]) < num(PLACE_ATTR[weakest :: string]) then
+				weakest = place
+			end
+		end
+	end
+	if weakest then
+		return weakest, (Strings.Beauty.Weakest :: any)[weakest]
+	end
+	for _, place in PLACES do
+		if not placeExists(place) then
+			return place, (Strings.Beauty.Missing :: any)[place]
+		end
+	end
+	return nil, Strings.Beauty.AllMax
+end
+
+local function snowState(): string
+	return SnowRules.StateOf(num(ATTR.SnowQuality))
+end
+
+local function trend(): string
+	local diff = num(ATTR.GlobalNote) - num(ATTR.Reputation)
+	return if diff >= TREND_EPSILON then "Up" elseif diff <= -TREND_EPSILON then "Down" else "Flat"
+end
+
+-- Aide de la dameuse : (icône, texte, cliquable).
+local function groomerLine(): (string?, string, boolean)
+	if summary.slopeCount == 0 then
+		return nil, Strings.Snow.NoSlope, false
+	end
+	local groomer = groomerStatus()
+	local hasGarage = (summary.counts.Groomer or 0) > 0 or (typeof(groomer) == "table" and groomer.hasGarage == true)
+	if not hasGarage then
+		local spec = Economy.Groomer
+		if num(ATTR.Stars) < spec.UnlockStars then
+			return nil, Strings.Groomer.Locked, false
+		end
+		return nil, Strings.Groomer.NotBuilt, false
+	end
+	local current = device()
+	if current == "Touch" or current == "KeyboardMouse" then
+		-- Clic ou toucher : départ d'ici (le serveur vérifie tout).
+		local label = if current == "KeyboardMouse" then call(deps.input, "GetLabel", "GroomerStart", current) else nil
+		local prefix = if typeof(label) == "string" and label ~= "?" then `{label} : ` else ""
+		return nil, prefix .. Strings.Groomer.Start, true
+	end
+	local near = typeof(groomer) == "table" and groomer.nearGarage == true
+	if not near and not deps.groomAnywhere then
+		return nil, Strings.Groomer.GoToGarage, false
+	end
+	local image = call(deps.input, "GetKeyImage", "GroomerStart")
+	local label = call(deps.input, "GetLabel", "GroomerStart", current)
+	local keyText = if typeof(label) == "string" and label ~= "?" then label else ""
+	if typeof(image) == "string" and image ~= "" then
+		return image, Strings.Actions.GroomerStart, false
+	end
+	return nil, `{keyText} : {Strings.Actions.GroomerStart}`, false
+end
+
+-- ===== Vue =====
+
+local function currentView(): View
+	local loaded = player:GetAttribute(ATTR.DataState) == "Loaded"
+	if not loaded or player:GetAttribute(ATTR.StationOpen) ~= true then
+		return "Hidden"
+	end
+	local groomer = groomerStatus()
+	if typeof(groomer) == "table" and typeof(groomer.state) == "string" and groomer.state ~= "" then
+		return "Hidden"
+	end
+	local status = buildStatus()
+	if typeof(status) == "table" and status.mode == "Build" then
+		return if status.category == "Building" then "Build" else "Hidden"
+	end
+	return if expanded then "Full" else "Compact"
+end
+
+-- Lignes visibles par vue (ordre d'affichage).
+local VIEW_ROWS: { [View]: { string } } = {
+	Hidden = {},
+	Compact = { "Header", "Summary", "Advice", "Groomer" },
+	Build = { "Header", "BeautyTitle", "Base", "Rental", "Cafe", "BeautyAdvice" },
+	Full = {
+		"Header",
+		"BeautyTitle",
+		"Base",
+		"Rental",
+		"Cafe",
+		"BeautyAdvice",
+		"ServiceTitle",
+		"Wait",
+		"Welcome",
+		"Food",
+		"Upkeep",
+		"ServiceAdvice",
+		"Snow",
+		"Groomer",
+	},
+}
+local ROW_UNIT = 0.034 -- hauteur d'une ligne, fraction de la zone sûre (≈ 23 px en 720 : texte ≥ 18)
+local HEADER_UNITS = 1.4
+
+local function layout(view: View)
+	local panel = frame
+	if panel == nil then
+		return
+	end
+	if view == "Hidden" then
+		panel.Visible = false
+		return
+	end
+	local list = VIEW_ROWS[view]
+	local units = 0
+	for _, name in list do
+		units += if name == "Header" then HEADER_UNITS else 1
+	end
+	for _, row in rows do
+		row.Visible = false
+		row.LayoutOrder = 0
+	end
+	for order, name in list do
+		local row = rows[name]
+		if row then
+			row.Visible = true
+			row.LayoutOrder = order
+			local share = (if name == "Header" then HEADER_UNITS else 1) / units
+			row.Size = UDim2.fromScale(1, share * 0.98)
+		end
+	end
+	panel.Size = UDim2.fromScale(0.27, units * ROW_UNIT + 0.02)
+	-- Tactile : à gauche sous le solde (la colonne de boutons tactiles occupe la droite) ; sinon en haut à droite,
+	-- sous le bouton des paramètres.
+	if device() == "Touch" then
+		panel.AnchorPoint = Vector2.new(0, 0)
+		panel.Position = UDim2.fromScale(0, 0.27)
+	else
+		panel.AnchorPoint = Vector2.new(1, 0)
+		panel.Position = UDim2.fromScale(1, 0.075)
+	end
+	panel.Visible = true
+end
+
+local function setRowText(name: string, text: string, color: Color3?)
+	local row = rows[name]
+	if row and row:IsA("TextLabel") then
+		row.Text = text
+		if color then
+			row.TextColor3 = color
+		end
+	end
+end
+
+function StationPanel.Refresh()
+	local panel = frame
+	if panel == nil then
+		return
+	end
+	local view = currentView()
+	layout(view)
+	if view == "Hidden" then
+		return
+	end
+	-- En-tête : note globale, réputation, tendance (flèche dessinée + mot).
+	local direction = trend()
+	local trendColor = if direction == "Up" then C.Pine elseif direction == "Down" then C.SignalText else C.Frost
+	local header = headerText
+	if header then
+		header.Text = Strings.NotesLine(num(ATTR.GlobalNote), num(ATTR.Reputation), direction)
+	end
+	local trendArrow = arrow
+	if trendArrow then
+		Components.setArrow(trendArrow, direction, trendColor)
+	end
+	-- Beauté : 3 jauges, aperçu indicatif de la pose en cours.
+	local status = buildStatus()
+	local previewPlace = if typeof(status) == "table"
+			and status.mode == "Build"
+			and status.beautyApplies
+		then status.beautyPlace
+		else nil
+	local previewGain = if previewPlace and typeof(status.beautyGain) == "number" then status.beautyGain else 0
+	local now = os.clock()
+	for _, place in PLACES do
+		local gauge = gauges[place]
+		if gauge then
+			local exists = placeExists(place)
+			local value = num(PLACE_ATTR[place])
+			local preview = if place == previewPlace then previewGain else nil
+			local text = if not exists
+				then "—"
+				elseif preview and preview > 0 then `{math.floor(value + 0.5)} +{math.floor(preview + 0.5)}`
+				else nil
+			Components.setGauge(gauge, value, preview, text, if value >= 100 then C.Gold else C.Pine)
+			gauge.focus.Enabled = place == previewPlace
+			gauge.name.TextColor3 = if place == previewPlace then C.Lantern else C.Frost
+		end
+	end
+	setRowText("BeautyTitle", `{Strings.Beauty.Title} {math.floor(num(ATTR.StationBeauty) + 0.5)}`)
+	local weakPlace, beautyText = beautyAdvice()
+	if now < magnificentUntil then
+		setRowText("BeautyAdvice", Strings.BeautyMagnificent(magnificentPlace), C.Gold)
+	else
+		setRowText("BeautyAdvice", beautyText, if weakPlace then C.Lantern else C.Pine)
+	end
+	-- Service : 4 critères, le plus faible en évidence (contour + phrase).
+	local criteria = serviceCriteria()
+	local weakest = weakestCriterion(criteria)
+	for _, name in CRITERIA do
+		local gauge = gauges[name]
+		if gauge then
+			Components.setGauge(gauge, criteria[name], nil, nil, if name == weakest then C.Lantern else C.Glacier)
+			gauge.focus.Enabled = name == weakest
+			gauge.name.TextColor3 = if name == weakest then C.Lantern else C.Frost
+		end
+	end
+	setRowText("ServiceTitle", `{Strings.Notes.Service} {math.floor(num(ATTR.ServiceNote) + 0.5)}`)
+	setRowText(
+		"ServiceAdvice",
+		if weakest then (Strings.Notes.Advice :: any)[weakest] else Strings.Notes.AllGood,
+		if weakest then C.Lantern else C.Pine
+	)
+	-- Neige.
+	local state = snowState()
+	if summary.slopeCount == 0 then
+		setRowText("Snow", Strings.Snow.NoSlope, C.Frost)
+	else
+		setRowText(
+			"Snow",
+			Strings.SnowLine(state, num(ATTR.SnowQuality)),
+			if state == "Groomed" then C.Pine elseif state == "Marked" then C.Glacier else C.Frost
+		)
+	end
+	-- Résumé (vue repliée) et prochaine chose à faire : beauté, puis service, puis neige.
+	setRowText("Summary", Strings.StationSummary(num(ATTR.StationBeauty), num(ATTR.ServiceNote), state), C.Frost)
+	local advice: string
+	local adviceColor = C.Lantern
+	if now < magnificentUntil then
+		advice, adviceColor = Strings.BeautyMagnificent(magnificentPlace), C.Gold
+	elseif weakest == "Welcome" or weakest == "Food" then
+		advice = (Strings.Notes.Advice :: any)[weakest]
+	elseif weakPlace then
+		advice = beautyText
+	elseif weakest then
+		advice = (Strings.Notes.Advice :: any)[weakest]
+	elseif summary.slopeCount > 0 and state ~= "Groomed" then
+		advice = if num(ATTR.SnowQuality) > 0 then Strings.Snow.Regroom else Strings.Snow.NeverGroomed
+	else
+		advice, adviceColor = Strings.Notes.AllGood, C.Pine
+	end
+	setRowText("Advice", advice, adviceColor)
+	-- Dameuse.
+	local hint = groomHint
+	if hint then
+		local image, text, clickable = groomerLine()
+		Components.setKeyHint(hint, image, text)
+		hint.text.TextColor3 = if clickable or image then C.Snow else C.Frost
+		local button = rows.Groomer
+		if button and button:IsA("TextButton") then
+			button.Active = clickable
+			button.AutoButtonColor = clickable
+			button.BackgroundTransparency = if clickable then 0.35 else 1
+		end
+	end
+end
+
+-- Un lieu atteint 100 : « Lieu magnifique ! » (DEC-020 : visuel + son + vibration désactivable).
+local function onBeautyChanged(place: string)
+	local value = num(PLACE_ATTR[place])
+	local previous = lastBeauty[place]
+	lastBeauty[place] = value
+	if previous ~= nil and previous < 100 and value >= 100 then
+		magnificentUntil = os.clock() + MAGNIFICENT_SECONDS
+		magnificentPlace = place
+		local gauge = gauges[place]
+		Feedback.Play("PlaceBeauty100", {
+			gui = if gauge and gauge.frame.Visible then gauge.frame else frame,
+			worldPosition = StationView.PlacePosition(place),
+			text = Strings.Feedback.Magnificent,
+		})
+		task.delay(MAGNIFICENT_SECONDS + 0.1, StationPanel.Refresh)
+	end
+end
+
+function StationPanel.Toggle()
+	StationPanel.SetExpanded(not expanded)
+end
+
+function StationPanel.SetExpanded(value: boolean)
+	expanded = value == true
+	StationPanel.Refresh()
+end
+
+function StationPanel.IsExpanded(): boolean
+	return expanded
+end
+
+-- ===== Construction =====
+
+local function textRow(parent: Instance, name: string, props: { [string]: any }?): TextLabel
+	local label = Components.label(parent, {
+		Name = name,
+		Size = UDim2.fromScale(1, 0.1),
+		Visible = false,
+	}, 22)
+	for key, value in props or {} do
+		(label :: any)[key] = value
+	end
+	rows[name] = label
+	return label
+end
+
+local function build(root: GuiObject): Frame
+	local panel = Components.panel(root, {
+		Name = "StationPanel",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0.075),
+		Size = UDim2.fromScale(0.27, 0.2),
+		Visible = false,
+	})
+	Components.padding(panel, 0.04, 0.02)
+	Components.make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Vertical,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0.004, 0),
+	}, panel)
+
+	-- En-tête cliquable (vue complète / repliée) : texte + flèche + aide de touche manette.
+	local header = Components.make("TextButton", {
+		Name = "Header",
+		Text = "",
+		AutoButtonColor = false,
+		Selectable = false,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 0.15),
+		Visible = false,
+	}, panel) :: TextButton
+	header:SetAttribute(Components.BlocksPointer, true)
+	headerText = Components.label(header, {
+		Name = "Text",
+		Size = UDim2.fromScale(0.86, 1),
+		FontFace = Theme.Fonts.Bold,
+	}, 26)
+	arrow = Components.arrow(header, {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.fromScale(1, 0.5),
+		Size = UDim2.fromScale(0.7, 0.7),
+	})
+	header.Activated:Connect(StationPanel.Toggle)
+	rows.Header = header
+
+	textRow(panel, "Summary")
+	textRow(panel, "Advice", { FontFace = Theme.Fonts.Bold })
+	textRow(panel, "BeautyTitle", { FontFace = Theme.Fonts.Bold })
+	for order, place in PLACES do
+		local gauge = Components.gauge(panel, place, order)
+		gauge.name.Text = (Strings.Beauty.Places :: any)[place] or place
+		gauge.frame.Visible = false
+		gauges[place] = gauge
+		rows[place] = gauge.frame
+	end
+	textRow(panel, "BeautyAdvice")
+	textRow(panel, "ServiceTitle", { FontFace = Theme.Fonts.Bold })
+	for order, name in CRITERIA do
+		local gauge = Components.gauge(panel, name, order)
+		gauge.name.Text = (Strings.Notes.Criteria :: any)[name] or name
+		gauge.frame.Visible = false
+		gauges[name] = gauge
+		rows[name] = gauge.frame
+	end
+	textRow(panel, "ServiceAdvice")
+	textRow(panel, "Snow")
+
+	-- Dameuse : bouton (souris, tactile) ou aide de touche (manette, clavier).
+	local groomerButton = Components.make("TextButton", {
+		Name = "Groomer",
+		Text = "",
+		Selectable = false,
+		AutoButtonColor = false,
+		BackgroundColor3 = C.NightDeep,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 0.1),
+		Visible = false,
+	}, panel) :: TextButton
+	Components.corner(groomerButton, 0.3)
+	groomerButton:SetAttribute(Components.BlocksPointer, true)
+	groomHint = Components.keyHint(groomerButton, { Size = UDim2.fromScale(1, 1) }, 22)
+	local hint = groomHint :: Components.KeyHint
+	hint.text.TextXAlignment = Enum.TextXAlignment.Left
+	groomerButton.Activated:Connect(function()
+		if groomerButton.Active then
+			call(deps.groomer, "RequestStart")
+		end
+	end)
+	rows.Groomer = groomerButton
+	return panel
+end
+
+local function connectSignal(target: any, name: string, callback: (...any) -> ())
+	if typeof(target) ~= "table" then
+		return
+	end
+	local event = target[name]
+	if typeof(event) == "table" or typeof(event) == "RBXScriptSignal" then
+		pcall(function()
+			event:Connect(callback)
+		end)
+	end
+end
+
+function StationPanel.Mount(root: GuiObject, dependencies: Deps?): Frame
+	if frame then
+		return frame :: Frame
+	end
+	deps = dependencies or {}
+	local panel = build(root)
+	frame = panel
+	for _, place in PLACES do
+		lastBeauty[place] = nil
+		player:GetAttributeChangedSignal(PLACE_ATTR[place]):Connect(function()
+			onBeautyChanged(place)
+			StationPanel.Refresh()
+		end)
+	end
+	for _, name in
+		{
+			ATTR.StationBeauty,
+			ATTR.ServiceNote,
+			ATTR.GlobalNote,
+			ATTR.Reputation,
+			ATTR.SnowQuality,
+			ATTR.Stars,
+			ATTR.StationOpen,
+			ATTR.DataState,
+			SERVICE_DETAIL_ATTR,
+		}
+	do
+		player:GetAttributeChangedSignal(name):Connect(StationPanel.Refresh)
+	end
+	connectSignal(deps.build, "StateChanged", StationPanel.Refresh)
+	connectSignal(deps.groomer, "StateChanged", StationPanel.Refresh)
+	connectSignal(deps.input, "DeviceChanged", StationPanel.Refresh)
+	-- Valeur de départ des jauges : le palier 100 ne se fête qu'en jeu, jamais au chargement.
+	task.spawn(function()
+		while frame ~= nil do
+			if player:GetAttribute(ATTR.DataState) == "Loaded" then
+				for _, place in PLACES do
+					if lastBeauty[place] == nil then
+						lastBeauty[place] = num(PLACE_ATTR[place])
+					end
+				end
+			end
+			summary = StationView.Summarize()
+			StationPanel.Refresh()
+			task.wait(POLL_SECONDS)
+		end
+	end)
+	return panel
+end
+
+return StationPanel

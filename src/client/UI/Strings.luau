@@ -27,7 +27,16 @@ Strings.Errors = table.freeze({
 	SpawnArea = "Trop près du point d'arrivée des joueurs : décale un peu.",
 	OnAvatar = "Quelqu'un se tient ici : décale la construction.",
 	TooSteep = "Sol trop en pente ici : choisis un endroit plus plat.",
+	-- Phase 3, tranche B (BuildController.ErrorText, GroomerController).
+	StarLocked = "Se débloque à 2 étoiles de réputation.",
+	NoGroomer = "Construis d'abord le garage de la dameuse.",
+	NoSlope = "Trace d'abord une piste.",
 })
+
+-- Phase 3 : « Se débloque à 3 étoiles de réputation. » (genre débloqué par les étoiles, Buildings.unlockStars).
+function Strings.StarLocked(stars: number): string
+	return `Se débloque à {stars} étoile{if stars > 1 then "s" else ""} de réputation.`
+end
 
 -- Refus propres à la piste (prioritaires sur Errors quand on trace la piste).
 Strings.SlopeErrors = table.freeze({
@@ -226,6 +235,12 @@ Strings.Actions = table.freeze({
 	ValidateTrace = "valider la piste",
 	PlaceStation = "poser la gare",
 	UndoStation = "reprendre la gare",
+	-- Phase 2 et 3 (HudController, BuildCatalog, GroomerScreen).
+	OpenSettings = "paramètres",
+	Customize = "couleurs",
+	GroomerStart = "damer la piste",
+	StationPanel = "détails de la station",
+	RotateFine = "maintenir : au degré",
 })
 
 -- Boutons tactiles (texte court). Caractères ASCII seulement pour les flèches : les glyphes ← → ◀ ▶ ↺ ↻ sont
@@ -241,6 +256,9 @@ Strings.Touch = table.freeze({
 	Upgrade = "Améliorer",
 	ToggleAdvanced = "Avancé",
 	Cancel = "Quitter",
+	-- Phase 3 (boutons tactiles proposés au Lead : Customize, GroomerStart).
+	Customize = "Couleurs",
+	GroomerStart = "Damer",
 })
 
 -- Jalon 5 : refus propres à l'amélioration (BuildUpgrade).
@@ -352,6 +370,11 @@ Strings.KeyNames = table.freeze({
 -- Très courts (≤ 12 caractères) : ils montent au-dessus de l'objet posé.
 Strings.Feedback = table.freeze({
 	Offered = "Offert",
+	-- Phase 3 (GAME_FEEL.md §2 bis).
+	Recolor = "Couleurs !",
+	Groomed = "Damée !",
+	Magnificent = "Magnifique !",
+	SnowGain = "+5 Neige",
 })
 
 -- « Niv. 2 » au-dessus d'un objet amélioré.
@@ -365,6 +388,7 @@ Strings.Objective = table.freeze({
 	Ready = "prêt !",
 	MinutesPrefix = "~",
 	MinutesSuffix = " min",
+	Gift = "cadeau :", -- phase 3 : objectif récompensé par un objet (« (cadeau : Arche d'accueil) »)
 })
 
 -- Écran Paramètres (UI/SettingsScreen, docs/ui/SETTINGS_SPEC.md). Explications : 90 caractères au plus.
@@ -527,6 +551,506 @@ end
 
 function Strings.SettingsMemory(megabytes: number): string
 	return `{megabytes} Mo`
+end
+
+-- ===== Phase 3 (GDD v1.3 §10 et v1.4 ; docs/ui/PHASE3_UI.md) =====
+
+local function deepFreeze<T>(value: T): T
+	if typeof(value) == "table" and not table.isfrozen(value :: any) then
+		for _, item in value :: any do
+			deepFreeze(item)
+		end
+		table.freeze(value :: any)
+	end
+	return value
+end
+
+-- Cinématiques (CinematicController, D12) : clés lues par CinematicController.Text(key) (chaînes seulement au
+-- premier niveau) ; sous-tables pour les cinématiques d'histoire du chapitre 1 (CHAPITRE_01_HERITAGE.md §6).
+Strings.Cinematic = deepFreeze({
+	Skip = "Passer",
+	SkipHintPrefix = "Passer : ",
+	KeyGamepad = "Croix",
+	KeyKeyboard = "Espace",
+	ArrivalTitle = "Ta vallée t'attend",
+	ReturnTitle = "Bon retour dans ta station",
+	Welcome = "Bienvenue ! Suis le guide en bas de l'écran.",
+	Prologue = {
+		ThirtyYearsAgo = "Il y a trente ans…",
+		Today = "Aujourd'hui",
+		EmileLine = "Ce soir, on ferme. Pour toujours… ou presque.",
+		Title = "Mountain Empire Tycoon",
+		Subtitle = "L'héritage de la montagne",
+	},
+	FirstGlow = {
+		ThatEvening = "Le soir venu…",
+		EmileLine = "Quand la Lueur brille, quelqu'un te montre le chemin.",
+		End = "Fin du chapitre 1 — L'héritage",
+	},
+	ResortReopens = {
+		Title = "La station rouvre !",
+	},
+})
+
+-- Lieux de beauté (Economy.Beauty.Places : Base, Rental, Cafe) et textes de la beauté.
+Strings.Beauty = deepFreeze({
+	Title = "Beauté",
+	Places = {
+		Base = "Pied des pistes",
+		Rental = "Location",
+		Cafe = "Café",
+	},
+	-- Lieu le plus faible (panneau de la station) : ce qu'il manque, en une phrase.
+	Weakest = {
+		Base = "Le pied des pistes est tout nu : décore près de la gare du bas",
+		Rental = "La location manque de charme : décore autour",
+		Cafe = "Le café manque de charme : décore autour",
+	},
+	-- Lieu pas encore construit (vaut 0).
+	Missing = {
+		Base = "Pose un téléski pour avoir un pied des pistes",
+		Rental = "Construis la location pour la décorer",
+		Cafe = "Construis le café pour le décorer",
+	},
+	AllMax = "Les 3 lieux sont magnifiques !",
+	OutOfPlaces = "Hors des lieux : 0", -- aperçu de pose d'une décoration à plus de 30 m de tout lieu
+	Magnificent = "Lieu magnifique !",
+	PointsSuffix = " beauté", -- « +16 beauté » sous une décoration du catalogue
+})
+
+-- « +22 Beauté (Café) » : aperçu de pose d'une décoration (BeautyRules.PlacementPreview, indicatif).
+function Strings.BeautyPreview(gain: number, place: string): string
+	local name = (Strings.Beauty.Places :: any)[place] or place
+	return `+{math.floor(gain + 0.5)} Beauté ({name})`
+end
+
+-- « Lieu magnifique ! Café » (toast du palier 100 d'un lieu).
+function Strings.BeautyMagnificent(place: string): string
+	local name = (Strings.Beauty.Places :: any)[place] or place
+	return `{Strings.Beauty.Magnificent} {name} : 100`
+end
+
+-- Notes de la station (affichage seulement, aucun argent ; NoteRules).
+Strings.Notes = deepFreeze({
+	PanelTitle = "Ta station",
+	Global = "Note",
+	Reputation = "Réputation",
+	Service = "Service",
+	Trend = {
+		Up = "en hausse",
+		Down = "en baisse",
+		Flat = "stable",
+	},
+	Criteria = {
+		Wait = "Attente",
+		Welcome = "Accueil",
+		Food = "Restauration",
+		Upkeep = "Entretien",
+	},
+	-- Critère le plus faible : quoi faire.
+	Advice = {
+		Wait = "Attente : la file est longue, améliore le téléski",
+		Welcome = "Accueil : construis la location",
+		Food = "Restauration : construis ou améliore le café",
+		Upkeep = "Entretien : dame ta piste",
+	},
+	AllGood = "Service impeccable !",
+	Closed = "Ouvre ta station pour être noté",
+	WeakestTag = "à améliorer",
+	MoreHint = "détails", -- aide de touche du panneau replié
+})
+
+-- « Note 82 · Réputation 50 (en hausse) » ; la flèche dessinée accompagne toujours le mot (jamais la couleur seule).
+function Strings.NotesLine(note: number, reputation: number, trend: string): string
+	local word = (Strings.Notes.Trend :: any)[trend] or Strings.Notes.Trend.Flat
+	return `{Strings.Notes.Global} {math.floor(note + 0.5)} · {Strings.Notes.Reputation} {math.floor(reputation + 0.5)} ({word})`
+end
+
+-- Neige de la piste (SnowRules.StateOf : Groomed ≥ 60, Marked ≥ 20, Tracked).
+Strings.Snow = deepFreeze({
+	Title = "Neige",
+	States = {
+		Groomed = "Damée",
+		Marked = "Marquée",
+		Tracked = "Tracée",
+	},
+	NoSlope = "Pas encore de piste",
+	Regroom = "Neige marquée : redame ta piste",
+	NeverGroomed = "Neige tracée : dame ta piste pour la note",
+})
+
+-- « Beauté 31 · Service 68 · Neige Tracée » (panneau replié).
+function Strings.StationSummary(beauty: number, service: number, snowState: string): string
+	local snow = (Strings.Snow.States :: any)[snowState] or snowState
+	return `{Strings.Beauty.Title} {math.floor(beauty + 0.5)} · {Strings.Notes.Service} {math.floor(service + 0.5)} · {Strings.Snow.Title} {snow}`
+end
+
+-- « Neige : Damée (82 %) ».
+function Strings.SnowLine(state: string, quality: number): string
+	local name = (Strings.Snow.States :: any)[state] or state
+	return `{Strings.Snow.Title} : {name} ({math.floor(quality + 0.5)} %)`
+end
+
+-- Dameuse (GroomerController, UI/GroomerScreen). Les clés Done, Stopped, Refused, NoGroomer, NoSlope, Busy
+-- reprennent celles du repli de GroomerController (même sens).
+Strings.Groomer = deepFreeze({
+	Title = "Dameuse",
+	Start = "Damer la piste",
+	Done = "Piste damée !",
+	Stopped = "Passage terminé : les tronçons déjà damés le restent.",
+	Refused = "Impossible de démarrer la dameuse.",
+	NoGroomer = "Construis d'abord le garage de la dameuse.",
+	NoSlope = "Trace d'abord une piste.",
+	Busy = "La dameuse est déjà en route.",
+	Boarding = "La dameuse sort du garage…",
+	Arrived = "En haut ! Le passage se termine…",
+	Throttle = "avancer (maintenir)",
+	Steer = "décaler",
+	Exit = "quitter",
+	TouchThrottle = "Avancer",
+	TouchExit = "Quitter",
+	Idle = "Maintiens l'accélérateur pour monter la piste",
+	GoToGarage = "Va devant ton garage pour damer",
+	Locked = "Garage de la dameuse : à 2 étoiles",
+	NotBuilt = "Construis le garage de la dameuse (catalogue)",
+})
+
+-- « Piste damée 45 % ».
+function Strings.GroomerProgress(progress: number): string
+	return `Piste damée {math.floor(math.clamp(progress, 0, 1) * 100)} %`
+end
+
+-- Palette alpine (Config/Customization.Palette, ids stables ; 0 = couleur d'origine).
+Strings.Palette = deepFreeze({
+	Title = "Couleurs",
+	Slots = { [1] = "Principale", [2] = "Secondaire", [3] = "Accent" },
+	Original = "D'origine",
+	Colors = {
+		WoodDark = "Bois sombre",
+		WoodLight = "Bois clair",
+		SignalRed = "Rouge signal",
+		Cream = "Crème",
+		Render = "Enduit",
+		Slate = "Ardoise",
+		FirGreen = "Vert sapin",
+		GlacierBlue = "Bleu glacier",
+	},
+	Apply = "Appliquer",
+	Close = "Fermer",
+	Free = "Gratuit",
+	BeautyHint = "1re couleur d'une location, d'un café ou d'une gare : +10 Beauté au lieu",
+	NotRecolorable = "Cet objet ne se recolore pas.",
+	NoTarget = "Vise ta location, ton café, ton téléski, ton garage, un banc ou un lampadaire.",
+	Unchanged = "Aucune couleur changée.",
+	HintsGamepad = "Croix : choisir  ·  Carré : appliquer  ·  Rond : fermer",
+	HintsKeyboard = "Clic : choisir  ·  Entrée : appliquer  ·  Retour arrière : fermer",
+})
+
+-- « Principale : Bois sombre ».
+function Strings.PaletteSlot(slot: number, colorName: string): string
+	local name = (Strings.Palette.Slots :: any)[slot] or tostring(slot)
+	return `{name} : {colorName}`
+end
+
+-- Réponse acceptée de BuildPaint (BuildController lit Strings.Painted).
+Strings.Painted = "Couleurs appliquées !"
+
+-- Catalogue défilant (UI/BuildCatalog) : catégories, états.
+Strings.Catalog = deepFreeze({
+	Categories = {
+		Track = "Piste et remontée",
+		Service = "Bâtiments",
+		Decor = "Décorations",
+		Landmark = "Repères",
+	},
+	Built = "Construit",
+	ArchLocked = "Objectif carte postale",
+	ArchReady = "Offerte",
+	Orientation = "Orientation",
+})
+
+-- « 2 étoiles » sous une entrée verrouillée par la réputation.
+function Strings.CatalogStars(stars: number): string
+	return `{stars} étoile{if stars > 1 then "s" else ""}`
+end
+
+-- « Orientation 135° ».
+function Strings.Orientation(degrees: number): string
+	return `{Strings.Catalog.Orientation} {math.floor(degrees + 0.5) % 360}°`
+end
+
+-- ===== Histoire : chapitre 1 « L'héritage » (docs/narrative/CHAPITRE_01_HERITAGE.md v1.1, DEC-030 à DEC-032) =====
+-- Texte de référence du narrative-designer, recopié sans réécriture. « {player} » = nom affiché du joueur
+-- (Strings.StoryText). Dialogues : listes de répliques de Marcel (2 à 3 lignes chacune), dans l'ordre.
+Strings.Story = deepFreeze({
+	Speakers = {
+		Marcel = "Marcel",
+		Emile = "Émile",
+	},
+	Dialogue = {
+		Advance = "Suivant",
+		SkipAll = "Tout passer",
+	},
+	Journal = {
+		Title = "Journal",
+		Tabs = {
+			Story = "Histoire",
+			Letter = "Lettre",
+			Pages = "Journal",
+			Map = "Carte",
+			Souvenirs = "Souvenirs",
+			Cinematics = "Cinématiques",
+		},
+		New = "Nouveau",
+		NewPrologue = "Nouveau : le prologue",
+		ReplayPrologue = "Revoir le prologue",
+		ReplayFirstGlow = "Revoir « La première Lueur »",
+		PrologueSummary = "Il y a trente ans, en pleine tempête, grand-père Émile a fermé sa station en une seule nuit. Ce soir-là, une lueur bleue s'est allumée au sommet.",
+		FirstGlowSummary = "Le soir venu, une lueur bleue a clignoté trois fois au sommet, puis s'est éteinte. Marcel n'était plus là.",
+	},
+	Letter = {
+		Greeting = "À toi, mon petit-enfant,",
+		Body1 = "Cette station, je l'ai construite de mes mains. Un soir, j'ai dû tout fermer. Un jour, tu sauras pourquoi.",
+		Body2 = "Elle est à toi maintenant. Suis la Lueur bleue. Ne laisse personne l'atteindre avant toi.",
+		Signature = "— Grand-père Émile",
+	},
+	LetterBanner = "Une lettre d'Émile : « Suis la Lueur bleue. Ne laisse personne l'atteindre avant toi. »",
+	JournalPages = {
+		Slope = {
+			Title = "La piste",
+			Text = "Une bonne piste descend toujours, sans jamais se presser. Commence simple : un départ, une arrivée. La montagne fait le reste.",
+		},
+		Skiers = {
+			Title = "Les skieurs",
+			Text = "Un skieur sans skis repart aussitôt. Un skieur qui a froid ne revient pas. Soigne les deux.",
+		},
+		Flake = {
+			Title = "Le flocon",
+			Text = "Le flocon garde le chemin. Six branches, six…",
+		},
+		Queue = {
+			Title = "La file",
+			Text = "Quand la file s'allonge, la montagne s'impatiente. Une perche plus rapide, et tout le monde sourit.",
+		},
+		SlopeNames = {
+			Title = "Les noms des pistes",
+			Text = "La Douce pour apprendre, la Sapinière pour flâner, le Rouge-Gorge pour les braves.",
+		},
+	},
+	Ch01 = {
+		Title = "Chapitre 1 — L'héritage",
+		End = "Fin du chapitre 1 — L'héritage. La suite de l'histoire arrive bientôt.",
+		MapReveal = "Le flocon de la carte… il est exactement là où la Lueur s'est allumée.",
+		QuestionTitle = "Et toi, qu'en penses-tu ?",
+		Question = "Qui a allumé la Lueur bleue ce soir ?",
+		Answers = {
+			"Marcel, le gardien",
+			"Quelqu'un d'autre, qui cherche la même chose que moi",
+			"Rien de magique : un reflet sur la glace",
+			"Je ne sais pas encore…",
+		},
+		M1 = {
+			Title = "Rouvrir la station d'Émile",
+			JournalBefore = "Grand-père Émile t'a laissé sa station, fermée depuis trente ans. Marcel, le gardien, t'attendait. Rouvre la station et accueille tes premiers skieurs.",
+			JournalAfter = "La cloche du téléski sonne à nouveau. Les skieurs louent leurs skis et ne repartent plus. Marcel a retourné le vieux panneau, et une enveloppe d'Émile t'attendait derrière le guichet.",
+		},
+		M2 = {
+			Title = "Une étoile au-dessus de la vallée",
+			JournalBefore = "Les skieurs ont froid et la file s'allonge. La vieille buvette d'Émile pourrait reprendre du service.",
+			JournalAfter = "Ta station a gagné sa première étoile. Dans la vieille buvette, une page d'Émile parle d'un flocon qui « garde le chemin ». Marcel a l'air d'en savoir plus qu'il ne le dit.",
+		},
+		M3 = {
+			Title = "La première Lueur",
+			JournalBefore = "La nuit tombe sur ta station.",
+			JournalAfter = "Une lueur bleue a clignoté au sommet, puis s'est éteinte. Le flocon de ta carte montre le même endroit. Marcel, lui, est parti faire sa ronde… et une enveloppe t'attendait sur le quai.",
+		},
+		-- Mission secrète : titre et but du chapitre ; textes de journal à écrire par le narrative-designer.
+		MS = {
+			Title = "Les vieux panneaux d'Émile",
+			Goal = "Trouve les 3 vieux panneaux de piste d'Émile sous la neige",
+			ClearSign = "Dégager le panneau",
+		},
+		-- Répliques par étape (Intro : à l'ouverture de l'étape ; Done : à sa réussite).
+		Welcome = {
+			Intro = {
+				"Te voilà enfin, {player} ! Je suis Marcel, le gardien de la station de ton grand-père.",
+				"Elle dort, mais elle n'est pas morte. Une piste, un téléski, et elle se réveille !",
+			},
+		},
+		TraceSlope = {
+			Done = {
+				"Belle trace ! Émile aurait dit : « Elle a du caractère, celle-là. »",
+				"Maintenant, il faut monter les skieurs là-haut.",
+			},
+		},
+		OpenStation = {
+			Done = {
+				"Tu entends ? La cloche du téléski… Trente ans que je n'avais pas entendu ça.",
+				"Hum. Bon ! Les skieurs arrivent. Va les accueillir.",
+			},
+		},
+		BuildRental = {
+			Intro = {
+				"Tu as vu ? Celui-là est reparti. Pas de skis, pas de ski !",
+				"Ton grand-père louait des skis juste à côté de la gare. Construis une location.",
+			},
+			Done = {
+				"Plus personne ne repart. Émile serait fier de toi.",
+				"Tiens, j'ai trouvé ça derrière le vieux guichet. C'est l'écriture d'Émile.",
+			},
+		},
+		BuildCafe = {
+			Intro = {
+				"Brr. Tes skieurs ont froid. Autrefois, la vieille buvette d'Émile servait le meilleur chocolat de la vallée.",
+				"Tu peux la remettre en état… ou construire un café tout neuf. C'est toi qui choisis.",
+			},
+		},
+		BuvetteRepaired = {
+			Done = { "La vieille buvette revit ! Attends… il y a quelque chose sous le comptoir." },
+		},
+		CafeNew = {
+			Done = { "Joli café ! Tiens, j'ai trouvé ça dans la vieille buvette. C'est l'écriture d'Émile." },
+		},
+		BuvetteCleared = {
+			Done = {
+				"Joli café ! Tiens, j'ai trouvé ça dans les planches de la vieille buvette. C'est l'écriture d'Émile.",
+			},
+		},
+		FlakePage = {
+			Intro = {
+				"Un flocon ? Hum. Ton grand-père dessinait partout.",
+				"Ne te casse pas la tête avec ça. Tes skieurs ont soif.",
+			},
+		},
+		Star1 = {
+			Intro = {
+				"Au village, on parle déjà de ta station. Continue comme ça, et tu auras ta première étoile !",
+			},
+			Done = {
+				"Une étoile ! La première depuis trente ans.",
+				"Pose ta décoration offerte où tu veux. Les jolis coins attirent du monde.",
+			},
+		},
+		UpgradeLift = {
+			Intro = {
+				"Regarde cette file… Tes skieurs s'impatientent.",
+				"Un téléski plus rapide ferait fondre tout ça.",
+			},
+			Done = {
+				"Voilà qui tourne rond ! Quelle journée…",
+				"Ce soir, si tu ne dors pas, regarde un peu la montagne. Enfin… elle est jolie, la nuit. Hum.",
+			},
+		},
+		AfterGlow = {
+			Done = {
+				"Une lueur ? Là-haut ? Hum. Au village, certains disent que c'est la lune sur la glace.",
+				"Il est tard. Moi, je vais faire ma ronde.",
+			},
+		},
+	},
+	-- Répliques au hasard quand on parle à Marcel (conditions : CHAPITRE_01_HERITAGE.md §5.1).
+	MarcelIdle = {
+		"Ton grand-père parlait à sa montagne. Et parfois, j'avais l'impression qu'elle lui répondait.",
+		"Ma lanterne ? Elle est vieille comme moi. Mais elle éclaire encore, c'est l'essentiel.",
+		"Les vieux panneaux d'Émile traînent encore quelque part sous la neige…",
+		"J'ai promis de… de garder la station propre, voilà. Hum.",
+		"Le vieux télésiège d'Émile ? Il dort. On le réveillera un jour.",
+		"Tout là-haut, sous la neige, il y a le refuge d'Émile. Il y montait les nuits de tempête.",
+	},
+	-- Trouvailles d'Émile (GDD §11.3) : bannière non bloquante.
+	Find = {
+		Title = "Trouvaille d'Émile !",
+		Money = "Une enveloppe « Pour la station ». Dedans : les économies de ton grand-père.",
+		Help = "Trouvailles d'Émile : 1 chance sur 2 de contenir de l'argent ; jamais deux missions de suite sans argent.",
+		Place = {
+			Ch01 = {
+				M1 = "Marcel l'a trouvée derrière le vieux guichet.",
+				M2 = "Elle était coincée dans un vieux siège du télésiège d'Émile.",
+				M3 = "Elle t'attendait sur le quai de la gare. Qui l'a posée là ?",
+				MS = "Elle était glissée sous le vieux panneau.",
+			},
+		},
+	},
+	-- Souvenirs d'Émile par identifiant (Config/Story.Souvenirs : le rang sauvegardé donne l'identifiant).
+	Souvenirs = {
+		PassNo1 = "Le forfait n° 1 de la station, en carton, poinçonné",
+		ChippedMug = "Une tasse ébréchée de la vieille buvette",
+		BrassCompass = "Une boussole en laiton à l'aiguille un peu tordue",
+		StationBadge = "L'écusson cousu de la station d'Émile",
+	},
+})
+
+-- Textes d'une mission par identifiant de Config/Story (« Ch01M1 » -> Strings.Story.Ch01.M1), nil si inconnue.
+function Strings.StoryMission(missionId: string): { [string]: any }?
+	local chapter, mission = string.match(missionId, "^(Ch%d%d)(M%w+)$")
+	if chapter == nil or mission == nil then
+		return nil
+	end
+	local chapterTable = (Strings.Story :: any)[chapter]
+	local value = if typeof(chapterTable) == "table" then chapterTable[mission] else nil
+	return if typeof(value) == "table" then value else nil
+end
+
+-- Lieu de l'enveloppe (Config/Story findPlace « Ch01.M1 » -> Strings.Story.Find.Place.Ch01.M1), "" si inconnu.
+function Strings.StoryFindPlace(findPlace: string): string
+	local node: any = Strings.Story.Find.Place
+	for _, part in string.split(findPlace, ".") do
+		node = if typeof(node) == "table" then node[part] else nil
+	end
+	return if typeof(node) == "string" then node else ""
+end
+
+-- Remplace « {player} » par le nom affiché du joueur.
+function Strings.StoryText(text: string, playerName: string): string
+	local result = string.gsub(text, "{player}", function()
+		return playerName
+	end)
+	return result
+end
+
+-- « Une enveloppe « Pour la station ». Dedans : {souvenir}. Il rejoint ta collection pour le musée. »
+function Strings.StoryFindSouvenir(souvenir: string): string
+	return `Une enveloppe « Pour la station ». Dedans : {string.lower(string.sub(souvenir, 1, 1))}{string.sub(
+		souvenir,
+		2
+	)}. Il rejoint ta collection pour le musée.`
+end
+
+-- Vestiges d'Émile (GDD v1.4 §11.1 ; plan DEC-030).
+Strings.Heritage = deepFreeze({
+	-- Noms des vestiges (identifiants de Config/Heritage.Order ; displayName de la Config = repli).
+	Names = {
+		OldStation = "Gare historique",
+		ClosedSign = "Panneau « Station fermée »",
+		Buvette = "Vieille buvette d'Émile",
+		Fence = "Clôture d'Émile",
+		OldChairlift = "Vieux télésiège d'Émile",
+		OldSignGreen = "Vieux panneau vert",
+		OldSignBlue = "Vieux panneau bleu",
+		OldSignRed = "Vieux panneau rouge",
+	},
+	Buvette = {
+		Name = "Vieille buvette d'Émile",
+		Repair = "Réparer",
+		RepairBlocked = "Un café existe déjà : une seule buvette ou un seul café par station.",
+	},
+	Clear = "Dégager",
+	ClearFree = "Dégager : gratuit, sans remboursement",
+	-- Aperçu d'une pose qui chevauche un vestige dégageable (dégagé à la même pression, 0 €).
+	ClearWarning = {
+		Fence = "La clôture d'Émile sera dégagée",
+		Buvette = "La vieille buvette sera dégagée : tu ne pourras plus la réparer",
+		OldSignGreen = "Le vieux panneau vert sera dégagé",
+		OldSignBlue = "Le vieux panneau bleu sera dégagé",
+		OldSignRed = "Le vieux panneau rouge sera dégagé",
+	},
+	NotClearable = "Ce vestige d'Émile ne se dégage pas.",
+	ChairliftLater = "Le vieux télésiège d'Émile se réparera plus tard dans l'histoire.",
+})
+
+-- « Réparer : 100,00 € » (prix déjà mis en forme par Format.Money).
+function Strings.HeritageRepair(price: string): string
+	return `{Strings.Heritage.Buvette.Repair} : {price}`
 end
 
 return table.freeze(Strings)

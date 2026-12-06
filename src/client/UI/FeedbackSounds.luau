@@ -1,6 +1,6 @@
 --!strict
 -- FeedbackSounds : identifiants des sons courts de la sensation de jeu (DEC-020). Propriétaire : ui-ux.
--- À REMPLIR PAR LE PROPRIÉTAIRE après import (Toolbox > Audio, sons gratuits de Roblox, ou sons originaux importés).
+-- Clés du prototype : À REMPLIR PAR LE PROPRIÉTAIRE après import (Toolbox > Audio, sons gratuits de Roblox, ou sons originaux importés).
 -- Format : "rbxassetid://123456789". Une chaîne vide = pas de son pour cet événement (aucune erreur).
 -- Recherches conseillées et durée visée par son : docs/ui/GAME_FEEL.md §4. Un son ne doit jamais dépasser 2 s.
 
@@ -18,4 +18,10 @@ return table.freeze({
 	StationOpen = "", -- station ouverte (cloche de remontée), ≤ 2 s
 	UiConfirm = "", -- interface : valider, ≤ 0,1 s
 	UiBack = "", -- interface : retour, ≤ 0,1 s
+	-- Phase 3 : sons de la bibliothèque gratuite de Roblox (Creator Store, créateurs « Roblox » et « ProSoundEffects »,
+	-- prix 0), rien à importer. Identifiants relevés le 2026-12-06 par la recherche du Creator Store ; NON ÉCOUTÉS en jeu
+	-- (à valider à l'oreille par le propriétaire ; une chaîne vide coupe le son sans erreur).
+	GroomDone = "rbxassetid://15675043410", -- « Roblox_UI_Tonal_Stinger » (Roblox, ≈ 1 s) : piste damée
+	Recolor = "rbxassetid://17208402198", -- « Roblox GUI - Spraypaint » (Roblox, ≈ 1 s) : couleurs appliquées
+	PlaceBeauty100 = "rbxassetid://9126073001", -- « Synth Sparkle Tone High Pitch Bell Tone Ding » (ProSoundEffects, ≈ 1 s)
 })

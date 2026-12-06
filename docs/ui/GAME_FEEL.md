@@ -35,6 +35,18 @@ Intensité de vibration : 0 à 1 avant le réglage du joueur (plancher appliqué
 
 Règles communes : deux vibrations ne se chevauchent jamais (80 ms minimum entre deux) ; au plus 6 textes flottants à la fois ; textes flottants de taille fixe en pixels (lisibles même en vue d'ensemble de construction, caméra à ~390 studs) ; particules à taille proportionnelle à la distance de la caméra ; parties d'ancrage invisibles, ancrées, sans collision ni requête, détruites après 2,3 s.
 
+## 2 bis. Événements de la phase 3 (GDD v1.3 §10.2 à §10.4, critère 14 ; 2026-12-06)
+Joués par les modules de l'ui-ux (`PHASE3_UI.md`), pas par les contrôleurs. Sons de la **bibliothèque gratuite de Roblox** (Creator Store, créateurs « Roblox » et « ProSoundEffects », prix 0 : rien à importer), identifiants relevés par la recherche du Creator Store le 2026-12-06, **non écoutés** : à valider à l'oreille (vider la clé coupe le son).
+
+| Événement | Quand (qui le joue) | Visuel | Son (clé : identifiant) | Vibration | Anti-répétition |
+|---|---|---|---|---|---|
+| `GroomDone` | Passage terminé avec la piste entièrement damée (`GroomerScreen`, `GroomerController.Ended`, `completed`) | 40 flocons sur l'avatar ; texte glacier « +5 Neige » | `GroomDone` : 15675043410 « Roblox_UI_Tonal_Stinger » (Roblox) | Large 0,45 · 120 ms, puis 80 ms, Small 0,45 · 90 ms | 2 s |
+| `GroomRumble` | Dameuse qui avance (`GroomerScreen`, état `Driving` + accélérateur) | — | aucun (le moteur appartient au modèle de la dameuse : à faire par l'Art ou le Lead) | Large 0,15 · 160 ms, toutes les 0,45 s | 0,45 s |
+| `Recolor` | Attribut `Colors` du modèle changé après « Appliquer » (`PaletteScreen`) | 16 étincelles glacier sur l'objet ; texte or « Couleurs ! » | `Recolor` : 17208402198 « Roblox GUI - Spraypaint » (Roblox) | Small 0,30 · 70 ms | 0,2 s |
+| `PlaceBeauty100` | Beauté d'un lieu de < 100 à 100 en jeu (`StationPanel`) | Pop 22 % de la jauge ; 36 étincelles d'or au lieu ; « Magnifique ! » | `PlaceBeauty100` : 9126073001 « Synth Sparkle Tone High Pitch Bell Tone Ding » (ProSoundEffects) | Small 0,35 · 60 ms, puis 60 ms, Large 0,55 · 140 ms | 1 s |
+
+Autres sons gratuits de Roblox repérés pour les clés vides du prototype (non écoutés, au choix du propriétaire) : `UiConfirm` 17208396156 « Roblox GUI - Select » ou 15675059323 « Roblox_UI_Bright_Click » ; `UiBack` 17208186900 « Roblox GUI - Back » ; `Purchase` 10066947742 « RBLX UI Purchase (SFX) » ou 17208380755 « Roblox GUI - Purchase » ; `Refuse` 17208353912 « Roblox GUI - Negative » ; `Gift` 17208361335 « Roblox GUI - Notification High » ; `Coin` 9113849492 « Coins Or Keys Jingle 6 » (ProSoundEffects).
+
 ## 3. Réglages (écran Paramètres, voir `SETTINGS_SPEC.md`)
 | Réglage | Valeurs | Défaut | Effet dans `Feedback` |
 |---|---|---|---|

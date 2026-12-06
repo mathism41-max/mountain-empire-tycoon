@@ -2,6 +2,7 @@
 
 Propriétaire : ui-ux · Relecteur : lead-luau-developer · Version 0.2 · 2026-12-06
 Remplace la v0.1 (HUD de l'ancienne phase 1, mise en pause par DEC-008). Charte : `STYLE_GUIDE.md`. Retours d'action : `GAME_FEEL.md`.
+**Phase 3** (2026-12-06) : panneau de la station, catalogue défilant, nuancier et écran de la dameuse sont des modules de l'ui-ux à brancher dans le HUD : voir `PHASE3_UI.md` (§6 : branchements à faire par le Lead).
 Code actuel : `src/client/Controllers/HudController.luau` (propriété du Lead Luau, **non modifié** par l'UI/UX ; les changements ci-dessous sont des propositions). Contrat : `src/shared/Types/ClientContract.luau` (attributs `Cents`, `CurrentObjective`, `ObjectivesCompleted`, `StationOpen`, `Stars`, `Reputation`, `IncomePerMinute`, `VisitorCount`, `GiftsPending`, `DataState`).
 
 ## 1. Objectif

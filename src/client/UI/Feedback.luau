@@ -38,6 +38,11 @@ export type EventName =
 	| "StationOpen" -- la station vient d'ouvrir
 	| "UiConfirm" -- interface : valider (menus, Paramètres)
 	| "UiBack" -- interface : retour
+	-- Phase 3 (GDD v1.3 §10.2 à §10.4, critère 14 ; docs/ui/GAME_FEEL.md §2 bis) :
+	| "GroomDone" -- piste entièrement damée (fin d'un passage complet)
+	| "GroomRumble" -- dameuse qui avance : vibration douce et régulière, sans son ni visuel
+	| "Recolor" -- couleurs d'un objet appliquées par le serveur
+	| "PlaceBeauty100" -- un lieu atteint 100 de beauté (« Lieu magnifique ! »)
 
 export type Context = {
 	gui: GuiObject?, -- élément d'interface qui « saute » (pop) ou se secoue (refus) ; sert aussi d'ancre au texte
@@ -285,6 +290,65 @@ local PROFILES: { [EventName]: Profile } = {
 		pitchJitter = 0,
 		cooldown = 0.05,
 		haptic = {},
+	},
+	-- Phase 3.
+	GroomDone = {
+		visual = "Pop",
+		pop = 0.2,
+		floatColor = ICE,
+		particles = 40,
+		particleColor = SNOW,
+		sound = "GroomDone",
+		group = "Effects",
+		volume = 0.85,
+		pitchJitter = 0,
+		cooldown = 2,
+		haptic = {
+			{ motor = "Large", intensity = 0.45, ms = 120, gapMs = 80 },
+			{ motor = "Small", intensity = 0.45, ms = 90 },
+		},
+	},
+	GroomRumble = {
+		visual = "None",
+		pop = 0,
+		floatColor = SNOW,
+		particles = 0,
+		particleColor = SNOW,
+		sound = "", -- moteur : aucun son court ici (le bruit du moteur appartient au modèle de la dameuse)
+		group = "Effects",
+		volume = 0,
+		pitchJitter = 0,
+		cooldown = 0.45,
+		haptic = { { motor = "Large", intensity = 0.15, ms = 160 } },
+	},
+	Recolor = {
+		visual = "Pop",
+		pop = 0.1,
+		floatColor = GOLD,
+		particles = 16,
+		particleColor = ICE,
+		sound = "Recolor",
+		group = "Effects",
+		volume = 0.7,
+		pitchJitter = 0.03,
+		cooldown = 0.2,
+		haptic = { { motor = "Small", intensity = 0.3, ms = 70 } },
+	},
+	PlaceBeauty100 = {
+		visual = "Pop",
+		pop = 0.22,
+		floatColor = GOLD,
+		particles = 36,
+		particleColor = GOLD,
+		sound = "PlaceBeauty100",
+		group = "Effects",
+		volume = 0.85,
+		pitchJitter = 0,
+		cooldown = 1,
+		haptic = {
+			{ motor = "Small", intensity = 0.35, ms = 60, gapMs = 60 },
+			{ motor = "Large", intensity = 0.55, ms = 140 },
+		},
 	},
 }
 
@@ -745,6 +809,10 @@ Feedback.Events = table.freeze({
 	"StationOpen",
 	"UiConfirm",
 	"UiBack",
+	"GroomDone",
+	"GroomRumble",
+	"Recolor",
+	"PlaceBeauty100",
 })
 
 -- Joue l'effet complet d'un événement. Nom inconnu ou appel trop rapproché (cooldown) : ignoré sans erreur.
