@@ -16,7 +16,7 @@ Un seul agent propriétaire par zone. Un autre agent **propose** une modificatio
 | src/server/Services/VisitorService*, EmployeeService*, src/server/Simulation/ | simulation-engineer | lead-luau-developer, performance-engineer |
 | src/server/Services/MultiplayerService*, src/server/Permissions/ | multiplayer-engineer | security-engineer |
 | src/client/ (bootstrap, contrôleurs) | lead-luau-developer | — |
-| src/client/UI/, docs/ui/ | ui-ux-designer | art-director |
+| src/client/UI/, src/client/Controllers/Hud*, docs/ui/ | ui-ux-designer | art-director, lead-luau-developer |
 | src/client/Animation/, assets/animations/ | animation-specialist | performance-engineer |
 | assets/blender/ (hors environment), assets/models/, assets/textures/, tools/blender/ | blender-3d-artist | art-director, performance-engineer |
 | assets/blender/environment/, docs/world/ | environment-designer | art-director |

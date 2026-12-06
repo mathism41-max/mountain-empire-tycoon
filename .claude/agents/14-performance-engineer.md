@@ -3,6 +3,7 @@ name: performance-engineer
 description: "Performance : budgets (frame time, mémoire, triangles, instances, réseau), profilage MicroProfiler, optimisation des scripts, visiteurs, modèles, textures, effets et chargements. À utiliser pour fixer des budgets ou diagnostiquer une baisse de performance."
 tools: Read, Write, Edit, Glob, Grep, Bash
 model: inherit
+effort: high
 skills:
   - roblox-performance-review
 ---

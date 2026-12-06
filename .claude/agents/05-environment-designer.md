@@ -3,6 +3,7 @@ name: environment-designer
 description: "Conception du monde : montagnes, vallées, forêts, villages, zones constructibles, tracés de pistes, panoramas, transitions entre secteurs et lieux cachés, avec Roblox Terrain et/ou Blender. À utiliser pour la géographie et la mise en scène du domaine skiable."
 tools: Read, Write, Edit, Glob, Grep, Bash
 model: inherit
+effort: high
 skills:
   - alpine-environment-design
   - blender-asset-pipeline

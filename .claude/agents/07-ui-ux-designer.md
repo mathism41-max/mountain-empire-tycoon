@@ -3,6 +3,7 @@ name: ui-ux-designer
 description: "Expérience utilisateur et interfaces Roblox : menu principal, construction, gestion, tableau de bord économique, Mountain Pulse, personnel, achats, adaptation mobile/PC/manette. À utiliser pour toute maquette ou code d'interface."
 tools: Read, Write, Edit, Glob, Grep, Bash
 model: inherit
+effort: high
 skills:
   - game-ui-design
   - roblox-luau-standards

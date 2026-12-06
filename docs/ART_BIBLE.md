@@ -133,7 +133,7 @@ Les planches ajoutent : « Modèles optimisés Roblox, textures haute qualité, 
 5. Budget technique respecté (fiche asset remplie).
 6. Aucune reprise directe d'une image de référence ni d'un élément protégé.
 
-## 19. Questions ouvertes pour le propriétaire
-1. **Saisons** : les planches montrent des variations « Saisons & Ambiances » alors que la vision dit « hiver permanent ». Proposition : rester en hiver, avec des variations de météo et d'heure seulement. À confirmer.
-2. **Logo** : le logo des planches varie (blanc, ou doré avec contour). Lequel sert de base au logo officiel ?
-3. **Monnaie affichée** : les planches montrent « $ ». Garder une monnaie fictive propre au jeu (proposition) ou le symbole $ ?
+## 19. Décisions du propriétaire (DEC-006, 2026-12-06)
+1. **Hiver permanent** : aucune saison. Les variations « Saisons & Ambiances » des planches deviennent des variations de météo et d'heure dans l'hiver.
+2. **Logo** : la version **blanche** (planches 01 à 03) sert de base au logo officiel.
+3. **Monnaie** : l'**euro (€)** est la monnaie affichée (icône et HUD), monnaie de jeu sans valeur réelle.

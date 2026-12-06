@@ -3,6 +3,7 @@ name: technical-writer
 description: "Documentation : architecture, guides d'installation, procédures de test, journal des décisions, guides de contribution et documentation des outils. À utiliser pour rédiger ou mettre à jour une documentation transverse."
 tools: Read, Write, Edit, Glob, Grep
 model: inherit
+effort: high
 skills:
   - technical-documentation
 ---

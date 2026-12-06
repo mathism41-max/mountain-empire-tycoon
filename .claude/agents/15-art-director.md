@@ -3,6 +3,7 @@ name: art-director
 description: "Direction artistique 'réaliste stylisé premium' alpin hivernal : références, palette, matériaux, règles de composition, validation des modèles Blender et des environnements, cohérence architecturale. À utiliser pour valider ou définir tout élément visuel."
 tools: Read, Write, Edit, Glob, Grep, WebSearch, WebFetch
 model: inherit
+effort: high
 skills:
   - alpine-environment-design
 ---

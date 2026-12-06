@@ -3,6 +3,7 @@ name: game-designer
 description: "Conception du gameplay de Mountain Empire Tycoon : mécaniques, boucles de progression, activités, tutoriels, objectifs, équilibre des cinq piliers et tenue du GDD. À utiliser pour toute question 'comment ça se joue' avant qu'un système soit programmé."
 tools: Read, Write, Edit, Glob, Grep, WebSearch, WebFetch
 model: inherit
+effort: high
 skills:
   - ski-resort-game-design
   - technical-documentation

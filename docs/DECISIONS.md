@@ -23,5 +23,34 @@ Décision : elles servent de direction artistique (stockées dans `assets/refere
 Conséquences : toute validation d'asset s'appuie sur les critères de l'Art Bible §18.
 
 ## DEC-005 — Résultat des tests de délégation (2026-12-06)
-Statut : acceptée (Studio Director)
+Statut : acceptée (Studio Director), limite de 2 agents confirmée par le propriétaire le 2026-12-06
 Décision : routage validé (T0–T7). La limite de 2 agents simultanés est maintenue. L'écriture des sous-agents en mode non interactif passe par des permissions explicites par chemin.
+
+## DEC-006 — Réponses du propriétaire (2026-12-06)
+Statut : acceptée (par le propriétaire)
+- Les agents écrivent leurs rapports dans `docs/reports/` sans demander (règle ajoutée dans `.claude/settings.json`).
+- **Hiver permanent** : pas de saisons ; seules la météo et l'heure varient.
+- **Logo** : version blanche (planches 01 à 03) comme base du logo officiel.
+- **Monnaie** : l'euro (€) est la monnaie affichée du jeu (monnaie de jeu, sans valeur réelle).
+- Feu vert pour la **phase 1** (fondations, architecture, parcelles, données joueurs, économie de base).
+- Consommation : agents en effort « high » au maximum.
+
+## DEC-007 — Décisions du créateur D1 à D8 (2026-12-06)
+Statut : acceptée (par le propriétaire). Elles priment sur toute décision antérieure qui les contredit. Référence : `docs/Audit_2026-12-06.md` (référence, pas liste d'ordres).
+- **D1** Serveur partagé de 4 à 6 joueurs, une vallée constructible par joueur autour d'un massif commun explorable. Bouton « Jouer seul » (serveur privé) dès l'alpha. Aucune fonctionnalité ne doit exiger un autre joueur.
+- **D2** Terrain fixe, conçu à la main, avec des zones constructibles. On sauvegarde les tracés de pistes, jamais le terrain.
+- **D3** Prototype limité à : 1 piste, 1 téléski, location + café, environ 15 visiteurs visibles, construction de base, sauvegarde.
+- **D4** Pilier dominant : construction + gestion de la station.
+- **D5** Seulement 5 rôles pendant 3 mois : Studio Director (session principale), Game & Economy Design, Lead Luau Developer, Art & Blender Artist, QA Engineer. UI/UX arrive en skill en phase 2. Les autres agents ne sont pas utilisés pour l'instant.
+- **D6** PC, mobile et console, PS5 prioritaire. Entrées via l'Input Action System.
+- **D7** Aucun upload automatisé, aucune clé API Open Cloud. Le créateur importe les modèles avec le 3D Importer.
+- **D8** Un collaborateur dépense l'argent du propriétaire dans une limite fixée par permission ; toutes ses actions sont journalisées.
+
+Ajustements de la phase 1 :
+- Ne rien supprimer : lister les agents et documents en trop et proposer quoi garder.
+- Documents de départ : GDD court, TechnicalArchitecture, Decisions. Les autres attendront.
+- Test du pipeline sur un seul asset (le banc), dans une place de test MET_Sandbox, jamais dans le vrai projet.
+- Aucun code de gameplay avant validation du rapport d'installation par le créateur.
+- Règles inchangées : rien installer, supprimer ou remplacer dans la configuration sans accord ; aucune dépense ; aucun fournisseur payant ; aucune clé ni identifiant dans les fichiers.
+
+Remarque : sous Windows, `docs/Decisions.md` et `docs/DECISIONS.md` désignent le même fichier.

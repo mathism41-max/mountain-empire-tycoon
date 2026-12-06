@@ -3,6 +3,7 @@ name: security-engineer
 description: "Sécurité Roblox : audit des RemoteEvents/RemoteFunctions, achats (ProcessReceipt), permissions, sauvegardes DataStore, manipulation client, abus économiques, limites de requêtes, protection des données des joueurs. À utiliser en revue de tout code réseau, achat ou sauvegarde."
 tools: Read, Write, Glob, Grep, Bash
 model: inherit
+effort: high
 skills:
   - roblox-security-review
 ---

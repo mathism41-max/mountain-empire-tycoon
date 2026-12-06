@@ -3,6 +3,7 @@ name: lead-luau-developer
 description: "Architecture logicielle et programmation principale en Luau (Rojo) : services serveur, contrôleurs client, contrats d'interface entre modules, API internes. Propriétaire de src/shared et des services cœur (PlayerData, Plot, Economy, Build, Progression, Lift, Resort, Weather). À utiliser pour toute conception ou écriture de code Luau structurant."
 tools: Read, Write, Edit, Glob, Grep, Bash
 model: inherit
+effort: high
 skills:
   - roblox-luau-standards
   - roblox-security-review

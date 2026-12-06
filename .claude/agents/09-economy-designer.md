@@ -3,6 +3,7 @@ name: economy-designer
 description: "Économie du tycoon : prix, revenus, dépenses, coûts de construction, salaires, améliorations, courbe de progression, récompenses et impact des événements. À utiliser pour fixer ou rééquilibrer des valeurs chiffrées."
 tools: Read, Write, Edit, Glob, Grep, WebSearch, WebFetch, Bash
 model: inherit
+effort: high
 skills:
   - tycoon-economy-balancing
 ---

@@ -3,6 +3,7 @@ name: audio-designer
 description: "Identité et ambiance sonore : neige, remontées, villages, commerces, transitions musicales, optimisation de la lecture audio, vérification des licences. À utiliser pour toute sélection ou conception sonore."
 tools: Read, Write, Edit, Glob, Grep, WebSearch, WebFetch
 model: inherit
+effort: high
 skills:
   - roblox-performance-review
 ---

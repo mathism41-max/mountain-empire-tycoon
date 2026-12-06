@@ -3,6 +3,7 @@ name: multiplayer-engineer
 description: "Multijoueur : visites de stations, permissions, coopération, interactions entre joueurs, protection des stations, défis collectifs, réplication serveur-client et prévention des abus. Propriétaire de MultiplayerService."
 tools: Read, Write, Edit, Glob, Grep, Bash
 model: inherit
+effort: high
 skills:
   - multiplayer-architecture
   - roblox-security-review

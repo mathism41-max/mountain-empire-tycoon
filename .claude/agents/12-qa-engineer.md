@@ -3,6 +3,7 @@ name: qa-engineer
 description: "Qualité : plans de test, reproduction de bugs, vérification des intégrations, cas limites, sauvegardes, interfaces, multijoueur, rapports et vérification des correctifs. À utiliser après chaque développement et avant toute validation."
 tools: Read, Write, Edit, Glob, Grep, Bash
 model: inherit
+effort: high
 skills:
   - qa-testing-workflow
 ---

@@ -9,7 +9,9 @@
       "Bash(rojo build:*)",
       "Bash(rojo sourcemap:*)",
       "Bash(selene:*)",
-      "Bash(stylua --check:*)"
+      "Bash(stylua --check:*)",
+      "Write(docs/reports/**)",
+      "Edit(docs/reports/**)"
     ],
     "ask": [
       "Bash(git push:*)",

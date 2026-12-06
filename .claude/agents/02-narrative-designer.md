@@ -3,6 +3,7 @@ name: narrative-designer
 description: "Histoire et univers de Mountain Empire Tycoon : station abandonnée, origine de la montagne, personnages, dialogues, missions narratives, secrets et identité des secteurs. À utiliser pour tout texte narratif ou élément de lore."
 tools: Read, Write, Edit, Glob, Grep, WebSearch, WebFetch
 model: inherit
+effort: high
 skills:
   - technical-documentation
 ---

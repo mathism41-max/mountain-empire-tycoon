@@ -3,6 +3,7 @@ name: blender-3d-artist
 description: "Modèles 3D pour Roblox avec Blender 5.3 (installé, scriptable en Python en mode headless) : bâtiments alpins, chalets, hôtels, restaurants, remontées, véhicules, accessoires, UV, textures, optimisation et export FBX/OBJ. À utiliser pour toute création ou préparation d'asset 3D."
 tools: Read, Write, Edit, Glob, Grep, Bash
 model: inherit
+effort: high
 skills:
   - blender-asset-pipeline
 ---

@@ -3,6 +3,7 @@ name: simulation-engineer
 description: "Simulation de la station : visiteurs (besoins, préférences, déplacements, files d'attente, satisfaction, mémoire), comportements des employés et simulation à distance optimisée. Propriétaire de VisitorService et EmployeeService."
 tools: Read, Write, Edit, Glob, Grep, Bash
 model: inherit
+effort: high
 skills:
   - npc-simulation-design
   - roblox-luau-standards

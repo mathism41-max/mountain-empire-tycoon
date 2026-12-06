@@ -3,6 +3,7 @@ name: animation-specialist
 description: "Animations Roblox : visiteurs, employés, ski, remontées mécaniques, machines, interactions et animations d'interface. À utiliser pour concevoir ou préparer une animation et son intégration."
 tools: Read, Write, Edit, Glob, Grep, Bash
 model: inherit
+effort: high
 skills:
   - roblox-luau-standards
   - roblox-performance-review
