@@ -38,7 +38,19 @@
 --   face au vide) ; dans chaque bloc, WriteVoxels de CRUST studs sous la colonne la plus basse jusqu'au sommet,
 --   puis FillRegion en roche en dessous (intérieur uniforme, bien compressé par le moteur). Matières selon la pente et l'altitude (Art §27.3) : Snow, Slate (taches
 --   30-42°), Rock (42-55°), Basalt (> 55°), Glacier (> 75 % de la hauteur du massif, < 30°) ; fronts de neige et
---   couloirs toujours en Snow. Pas de sapins ni de limite des arbres (Art §27.2.6) : ils viendront du kit importé.
+--   couloirs toujours en Snow.
+-- - Forêt (VEGETATION, phase 3) : sapins sur les versants, règles du bloc « FOREST » recopié à l'identique de
+--   src/shared/Utilities/ForestRules.luau (testé par tests/unit/Forest.spec) : densité selon l'altitude et la pente,
+--   limite des arbres à 57,5 % de la hauteur du massif (Art §27.2.6) avec une bande de sapins couchés par le vent,
+--   jamais dans les fronts de neige, les couloirs de piste et de téléski (zones + marge) ni à moins de 70 m d'un Spawn.
+--   Modèles de l'Art ReplicatedStorage.MET_Assets.Vegetation.MET_Tree_<Genre> s'ils sont importés, sinon repli léger
+--   (3 pièces : tronc, étage, pointe). Un Model par sapin en ModelStreamingMode Atomic (pas Persistent : chargé avec le
+--   rayon de streaming, jamais à moitié), dans MET_Map.Forest. Collisions : seul le tronc (pièces *_Bark du kit, tronc
+--   du repli) bloque l'avatar (TREE_TRUNK_COLLISION) ; aiguilles et neige sans collision ni requête (critère 19).
+--   Budget : au plus MAX_TREES sapins (3 pièces chacun), compte, pièces et triangles estimés dans le résumé.
+--   Décor des vallées libres (Dressing_Abandoned) : 6 sapins enneigés autour de la cabane et du panneau.
+-- - Relancer SANS refaire le terrain : VEGETATION_ONLY = true remplace seulement MET_Map.Forest et les sapins des
+--   décors (la carte, le terrain, l'horizon et la lumière ne sont pas touchés ; carte de même échelle exigée).
 
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -58,6 +70,12 @@ local STREAMING_TARGET_RADIUS: number? = nil
 -- garde le massif visible quand le client n'affiche pas le terrain lointain (distance de rendu du terrain limitée
 -- selon la qualité graphique, constat du 2026-12-06). false : pas de silhouette.
 local MASSIF_SILHOUETTE = true
+-- Forêt de sapins (règles FOREST). VEGETATION_ONLY : ne refait QUE la forêt et les sapins des décors, sur la carte
+-- existante (même échelle) ; le terrain n'est pas réécrit.
+local VEGETATION = true
+local VEGETATION_ONLY = false
+local MAX_TREES = 3500 -- budget : 3 pièces par sapin (kit ou repli), ≤ 10 500 pièces
+local TREE_TRUNK_COLLISION = true -- le tronc bloque l'avatar ; false : aucun sapin ne bloque
 
 -- ===== Noms (alignés sur Config/World et ClientContract) =====
 local MAP_NAME = "MET_Map"
@@ -68,6 +86,8 @@ local SCALE_ATTRIBUTE = "StudsPerMeter"
 local STATUS_ATTRIBUTE = "MET_BuildMountainStatus"
 local VERSION = "mountain-1"
 local ASSETS_FOLDER, HORIZON_FOLDER = "MET_Assets", "Horizon"
+local VEGETATION_FOLDER, FOREST_NAME, DRESSING_TREES_NAME = "Vegetation", "Forest", "Trees"
+local FOREST_VERSION = "forest-1"
 
 -- ===== Terrain =====
 local GROUND_Y = 4 -- hauteur monde des fronts de neige (au-dessus d'une Baseplate par défaut)
@@ -224,6 +244,195 @@ local function reliefHeightMeters(x: number, z: number): number
 end
 -- <<< RELIEF
 
+-- >>> FOREST (bloc recopié à l'identique dans tools/studio/BuildMountain.luau ; tools/studio/check_relief_sync.py)
+local FOREST = {
+	Cell = 13,
+	Jitter = 0.85,
+	MassifHeight = 330,
+	TreeLineFraction = 0.575,
+	FadeBelowLine = 20,
+	TreelineBand = 16,
+	ForestDensity = 0.85,
+	TreelineDensity = 0.16,
+	SlopeFull = 32,
+	SlopeMax = 44,
+	ZoneClearance = 6,
+	ZoneFade = 14,
+	SpawnClearance = 70,
+	FarStart = 100,
+	FarRun = 120,
+	FarDensity = 0.15,
+	ClumpScale = 85,
+	ClumpLow = -0.2,
+	ClumpHigh = 0.25,
+	SlopeStep = 2,
+	NoiseSeed = 7.77,
+	Salt = 1913,
+}
+
+-- Échantillonneur : (x, z) mètres monde -> hauteur (m au-dessus des fronts de neige), distance (m) à la partie protégée
+-- de la vallée la plus proche (0 dedans), distance (m) au Spawn le plus proche, distance (m) hors du gabarit de la
+-- vallée la plus proche (0 dedans).
+type ForestSampler = (x: number, z: number) -> (number, number, number, number)
+
+type ForestTreeData = {
+	x: number, -- mètres, monde
+	z: number,
+	height: number, -- mètres au-dessus des fronts de neige (indicatif : l'outil pose le pied sur le vrai terrain)
+	kind: string, -- "Fir_S" | "Fir_M" | "Fir_L" | "FirSnow_A" | "FirSnow_B" | "Treeline"
+	scale: number,
+	yaw: number, -- radians
+	rank: number, -- 0..1, ordre de garde quand le budget est dépassé
+}
+
+local function forestSmooth(t: number): number
+	t = math.clamp(t, 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+-- Produit modulo 2^32 sans perte de précision (nombres Luau = doubles, exacts jusqu'à 2^53).
+local function forestMul(a: number, b: number): number
+	local lo = a % 65536
+	local hi = (a - lo) / 65536
+	return ((hi * b) % 65536 * 65536 + lo * b) % 4294967296
+end
+
+-- Hachage entier de (i, j, sel) -> [0, 1[, identique sur toutes les machines.
+local function forestHash(i: number, j: number, salt: number): number
+	local h = (i * 73856093 + j * 19349663 + salt * 83492791) % 4294967296
+	h = bit32.bxor(h, bit32.rshift(h, 16))
+	h = forestMul(h, 0x045D9F3B)
+	h = bit32.bxor(h, bit32.rshift(h, 16))
+	h = forestMul(h, 0x045D9F3B)
+	h = bit32.bxor(h, bit32.rshift(h, 16))
+	return h / 4294967296
+end
+
+local function forestTreeLine(): number
+	return FOREST.TreeLineFraction * FOREST.MassifHeight
+end
+
+-- Densité 0..1 d'un candidat et sa bande ("Forest" | "Treeline" | nil = jamais d'arbre ici).
+local function forestDensity(
+	height: number,
+	slope: number,
+	protected: number,
+	spawn: number,
+	clump: number,
+	outside: number
+): (number, string?)
+	if spawn < FOREST.SpawnClearance or protected < FOREST.ZoneClearance or slope >= FOREST.SlopeMax then
+		return 0, nil
+	end
+	local line = forestTreeLine()
+	if height > line + FOREST.TreelineBand then
+		return 0, nil
+	end
+	local slopeFactor = 1 - forestSmooth((slope - FOREST.SlopeFull) / (FOREST.SlopeMax - FOREST.SlopeFull))
+	local edge = forestSmooth((protected - FOREST.ZoneClearance) / FOREST.ZoneFade)
+	if height > line then
+		return FOREST.TreelineDensity * slopeFactor * edge, "Treeline"
+	end
+	local below = forestSmooth((line - height) / FOREST.FadeBelowLine)
+	local base = FOREST.TreelineDensity + (FOREST.ForestDensity - FOREST.TreelineDensity) * below
+	local clumpFactor = forestSmooth((clump - FOREST.ClumpLow) / (FOREST.ClumpHigh - FOREST.ClumpLow))
+	local far = 1 - (1 - FOREST.FarDensity) * forestSmooth((outside - FOREST.FarStart) / FOREST.FarRun)
+	return base * slopeFactor * edge * clumpFactor * far, "Forest"
+end
+
+-- Genre d'un sapin selon sa bande et son altitude (r : tirage 0..1).
+local function forestKind(band: string, height: number, r: number): string
+	if band == "Treeline" then
+		return "Treeline"
+	end
+	local f = math.clamp(height / forestTreeLine(), 0, 1)
+	local large = 0.35 * (1 - f)
+	local snowA = large + 0.1 + 0.25 * f
+	local small = snowA + 0.15 + 0.15 * f
+	local snowB = small + 0.05 * f
+	if r < large then
+		return "Fir_L"
+	elseif r < snowA then
+		return "FirSnow_A"
+	elseif r < small then
+		return "Fir_S"
+	elseif r < snowB then
+		return "FirSnow_B"
+	end
+	return "Fir_M"
+end
+
+-- Pente (degrés) au point (x, z) par différences centrées.
+local function forestSlope(sampler: ForestSampler, x: number, z: number): number
+	local d = FOREST.SlopeStep
+	local hx1 = sampler(x + d, z)
+	local hx0 = sampler(x - d, z)
+	local hz1 = sampler(x, z + d)
+	local hz0 = sampler(x, z - d)
+	local gx, gz = (hx1 - hx0) / (2 * d), (hz1 - hz0) / (2 * d)
+	return math.deg(math.atan(math.sqrt(gx * gx + gz * gz)))
+end
+
+-- Sapins du rectangle [minX, maxX] x [minZ, maxZ] (mètres monde). Renvoie la liste et le nombre de candidats.
+local function forestPlan(
+	minX: number,
+	minZ: number,
+	maxX: number,
+	maxZ: number,
+	sampler: ForestSampler,
+	maxTrees: number,
+	onCell: (() -> ())?
+): ({ ForestTreeData }, number)
+	local cell = FOREST.Cell
+	local line = forestTreeLine()
+	local trees: { ForestTreeData } = {}
+	local candidates = 0
+	for i = math.floor(minX / cell), math.ceil(maxX / cell) - 1 do
+		for j = math.floor(minZ / cell), math.ceil(maxZ / cell) - 1 do
+			candidates += 1
+			local x = (i + 0.5 + (forestHash(i, j, FOREST.Salt) - 0.5) * FOREST.Jitter) * cell
+			local z = (j + 0.5 + (forestHash(i, j, FOREST.Salt + 1) - 0.5) * FOREST.Jitter) * cell
+			if x >= minX and x <= maxX and z >= minZ and z <= maxZ then
+				local height, protected, spawn, outside = sampler(x, z)
+				if
+					spawn >= FOREST.SpawnClearance
+					and protected >= FOREST.ZoneClearance
+					and height <= line + FOREST.TreelineBand
+				then
+					local slope = forestSlope(sampler, x, z)
+					local clump = math.noise(x / FOREST.ClumpScale, z / FOREST.ClumpScale, FOREST.NoiseSeed)
+					local density, band = forestDensity(height, slope, protected, spawn, clump, outside)
+					if band ~= nil and forestHash(i, j, FOREST.Salt + 2) < density then
+						local r = forestHash(i, j, FOREST.Salt + 4)
+						table.insert(trees, {
+							x = x,
+							z = z,
+							height = height,
+							kind = forestKind(band, height, forestHash(i, j, FOREST.Salt + 3)),
+							scale = if band == "Treeline" then 0.9 + 0.3 * r else 1 + 0.5 * r,
+							yaw = forestHash(i, j, FOREST.Salt + 5) * 2 * math.pi,
+							rank = forestHash(i, j, FOREST.Salt + 6),
+						})
+					end
+				end
+			end
+			if onCell then
+				onCell()
+			end
+		end
+	end
+	if #trees > maxTrees then
+		table.sort(trees, function(a, b)
+			return a.rank < b.rank
+		end)
+		for index = #trees, maxTrees + 1, -1 do
+			trees[index] = nil
+		end
+	end
+	return trees, candidates
+end
+-- <<< FOREST
+
 -- ===== Disposition du monde (mètres) =====
 local VALLEY_WIDTH = TEMPLATE.BoundsMax.X - TEMPLATE.BoundsMin.X -- 400 m : pas des colonnes
 local MASSIF_HALF = 180 -- m entre le haut d'un gabarit et l'axe z = 0
@@ -321,9 +530,9 @@ local function massifHeight(x: number, z: number): number
 	return base + f * (12 * ribs + 20 * bumps) + f ^ 3 * 40 * spires
 end
 
--- Hauteur (mètres au-dessus des fronts de neige) au point monde (x, z) en mètres, et « zone protégée » (zones de
--- construction + marge : toujours Snow).
-local function worldHeight(x: number, z: number): (number, boolean)
+-- Coordonnées (mètres) du point monde (x, z) dans le repère local de la vallée la plus proche (colonne la plus
+-- proche, rangée selon le signe de z ; vallées du nord tournées de 180°).
+local function nearestValleyLocal(x: number, z: number): (number, number)
 	local north = z >= 0
 	local bestX, bestGap = COLUMN_X[1], math.huge
 	for _, columnX in COLUMN_X do
@@ -337,6 +546,13 @@ local function worldHeight(x: number, z: number): (number, boolean)
 	if north then
 		lx, lz = -lx, -lz
 	end
+	return lx, lz
+end
+
+-- Hauteur (mètres au-dessus des fronts de neige) au point monde (x, z) en mètres, et « zone protégée » (zones de
+-- construction + marge : toujours Snow).
+local function worldHeight(x: number, z: number): (number, boolean)
+	local lx, lz = nearestValleyLocal(x, z)
 	local height = reliefHeightMeters(lx, lz)
 	local outside = reliefRectDistance(lx, lz, TEMPLATE.BoundsMin, TEMPLATE.BoundsMax)
 	local protected = false
@@ -520,6 +736,244 @@ end
 
 local INVISIBLE = { Transparency = 1, CanCollide = false, CanQuery = false, CastShadow = false }
 
+-- ===== Forêt (règles du bloc FOREST ; MET_Map.Forest et sapins des décors) =====
+
+-- Kit de l'Art (assets/models/catalog.json) : hauteur et largeur (studs), triangles par sapin (résumé).
+type TreeSpec = { asset: string, height: number, width: number, triangles: number, snow: boolean }
+local TREE_SPECS: { [string]: TreeSpec } = {
+	Fir_S = { asset = "MET_Tree_Fir_S", height = 10.96, width = 5.9, triangles = 270, snow = false },
+	Fir_M = { asset = "MET_Tree_Fir_M", height = 18.11, width = 10.4, triangles = 336, snow = false },
+	Fir_L = { asset = "MET_Tree_Fir_L", height = 28.82, width = 14.5, triangles = 468, snow = false },
+	FirSnow_A = { asset = "MET_Tree_FirSnow_A", height = 16.32, width = 9.2, triangles = 356, snow = true },
+	FirSnow_B = { asset = "MET_Tree_FirSnow_B", height = 5.96, width = 5.5, triangles = 244, snow = true },
+	Treeline = { asset = "MET_Tree_FirTreeline_A", height = 21.68, width = 6.9, triangles = 402, snow = false },
+}
+local FALLBACK_TREE_PARTS, FALLBACK_TREE_TRIANGLES = 3, 36 -- tronc, étage, pointe : 3 blocs de 12 triangles
+local TREE_SINK = 0.08 -- part de la hauteur enfoncée dans la neige (pied jamais en l'air sur une pente < 44°)
+local FIR_COLOR, BARK_COLOR, SNOW_COLOR = Color3.fromHex("1F3B2D"), Color3.fromHex("4A3222"), Color3.fromHex("F4F7FB")
+-- Pointe du repli : cube dont la grande diagonale est verticale (même procédé que les sommets de repli).
+local DIAMOND = (function(): CFrame
+	local diagonal = Vector3.new(1, 1, 1).Unit
+	local axis = diagonal:Cross(Vector3.yAxis).Unit
+	return CFrame.fromAxisAngle(axis, math.acos(diagonal:Dot(Vector3.yAxis)))
+end)()
+
+-- Sapins du décor des vallées libres (mètres locaux) : autour de la cabane (60, -70) et du panneau (-20, -100),
+-- à plus de 35 studs du Spawn (0, -100).
+local DRESSING_TREES = {
+	{ x = 52, z = -76, kind = "FirSnow_A", scale = 1.1 },
+	{ x = 69, z = -78, kind = "FirSnow_B", scale = 1 },
+	{ x = 54, z = -61, kind = "Fir_S", scale = 1.2 },
+	{ x = 71, z = -62, kind = "FirSnow_A", scale = 0.9 },
+	{ x = -27, z = -97, kind = "FirSnow_B", scale = 1 },
+	{ x = -15, z = -96, kind = "Fir_S", scale = 1 },
+}
+
+type TreeStats = {
+	trees: number,
+	parts: number,
+	assets: number,
+	fallbacks: number,
+	triangles: number,
+	missed: number, -- pied posé sur le relief calculé (rayon sans terrain)
+	candidates: number,
+	byKind: { [string]: number },
+}
+
+local function newTreeStats(): TreeStats
+	return { trees = 0, parts = 0, assets = 0, fallbacks = 0, triangles = 0, missed = 0, candidates = 0, byKind = {} }
+end
+
+local function vegetationAssets(): Instance?
+	local root = ReplicatedStorage:FindFirstChild(ASSETS_FOLDER)
+	return if root then root:FindFirstChild(VEGETATION_FOLDER) else nil
+end
+
+local treeRayParams = RaycastParams.new()
+treeRayParams.FilterType = Enum.RaycastFilterType.Include
+
+-- Sol sous (x, z) studs monde : rayon sur le terrain écrit ; repli : relief calculé (même fonction que le terrain).
+local function groundStuds(x: number, z: number): (number, boolean)
+	treeRayParams.FilterDescendantsInstances = { Workspace.Terrain }
+	local top = TERRAIN_MAX.Y + 20
+	local hit = Workspace:Raycast(Vector3.new(x, top, z), Vector3.new(0, TERRAIN_MIN.Y - top - 20, 0), treeRayParams)
+	if hit then
+		return hit.Position.Y, true
+	end
+	return GROUND_Y + worldHeight(x / SCALE, z / SCALE) * SCALE, false
+end
+
+local function treePartProps(part: BasePart)
+	part.Anchored = true
+	part.CanTouch = false
+	part.CanQuery = false
+	local isBark = string.sub(part.Name, -5) == "_Bark" or part.Name == "Bark"
+	part.CanCollide = TREE_TRUNK_COLLISION and isBark
+	if isBark then
+		part.CastShadow = false
+	end
+	if part:IsA("MeshPart") then
+		pcall(function()
+			part.RenderFidelity = Enum.RenderFidelity.Automatic
+		end)
+	end
+end
+
+-- Un sapin (Model Atomic) au point (x, z) studs monde, pied enfoncé de TREE_SINK x hauteur.
+local function placeTree(
+	parent: Instance,
+	kind: string,
+	x: number,
+	z: number,
+	scale: number,
+	yaw: number,
+	stats: TreeStats,
+	assets: Instance?
+)
+	local spec = TREE_SPECS[kind] or TREE_SPECS.Fir_M
+	local groundY, onTerrain = groundStuds(x, z)
+	if not onTerrain then
+		stats.missed += 1
+	end
+	local height = spec.height * scale
+	local baseY = groundY - TREE_SINK * height
+	local asset = if assets then assets:FindFirstChild(spec.asset) else nil
+	local model: Model
+	if asset and asset:IsA("Model") then
+		model = asset:Clone()
+		if math.abs(scale - 1) > 1e-3 then
+			model:ScaleTo(model:GetScale() * scale)
+		end
+		model:PivotTo(CFrame.new(x, baseY, z) * CFrame.Angles(0, yaw, 0))
+		local box, size = model:GetBoundingBox()
+		model:TranslateBy(Vector3.new(x - box.Position.X, baseY - (box.Position.Y - size.Y / 2), z - box.Position.Z))
+		for _, descendant in model:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				treePartProps(descendant)
+				stats.parts += 1
+			end
+		end
+		stats.assets += 1
+		stats.triangles += spec.triangles
+	else
+		model = Instance.new("Model")
+		local width = spec.width * scale * (if kind == "Treeline" then 0.75 else 1)
+		local frame = CFrame.new(x, baseY, z) * CFrame.Angles(0, yaw, 0)
+		local trunk = newPart(
+			"Bark",
+			Vector3.new(width * 0.14, height * 0.32, width * 0.14),
+			frame * CFrame.new(0, height * 0.16, 0),
+			model,
+			{ Color = BARK_COLOR, Material = Enum.Material.Wood }
+		)
+		treePartProps(trunk)
+		local tier = newPart(
+			"Fir",
+			Vector3.new(width * 0.72, height * 0.42, width * 0.72),
+			frame * CFrame.new(0, height * 0.41, 0) * CFrame.Angles(0, math.rad(45), 0),
+			model,
+			{ Color = FIR_COLOR, Material = Enum.Material.Grass }
+		)
+		treePartProps(tier)
+		local side = height * 0.5 / math.sqrt(3)
+		local top =
+			newPart("Top", Vector3.new(side, side, side), frame * CFrame.new(0, height * 0.75, 0) * DIAMOND, model, {
+				Color = if spec.snow then SNOW_COLOR else FIR_COLOR,
+				Material = if spec.snow then Enum.Material.Snow else Enum.Material.Grass,
+			})
+		treePartProps(top)
+		stats.parts += FALLBACK_TREE_PARTS
+		stats.fallbacks += 1
+		stats.triangles += FALLBACK_TREE_TRIANGLES
+	end
+	model.Name = "Tree_" .. kind
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- jamais un tronc sans aiguilles
+	model.Parent = parent
+	stats.trees += 1
+	stats.byKind[kind] = (stats.byKind[kind] or 0) + 1
+end
+
+-- Sapins du décor d'une vallée libre (remplace ceux d'une exécution précédente).
+local function addDressingTrees(dressing: Instance, origin: CFrame, stats: TreeStats)
+	local old = dressing:FindFirstChild(DRESSING_TREES_NAME)
+	if old then
+		old:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = DRESSING_TREES_NAME
+	local assets = vegetationAssets()
+	for index, tree in DRESSING_TREES do
+		local p = (origin * CFrame.new(tree.x * SCALE, 0, tree.z * SCALE)).Position
+		placeTree(folder, tree.kind, p.X, p.Z, tree.scale, index * 1.37, stats, assets)
+	end
+	folder.Parent = dressing
+end
+
+-- Échantillonneur des règles FOREST : hauteur (m), distance à la partie protégée de la vallée la plus proche (m),
+-- distance à son Spawn (m), distance hors de son gabarit (m).
+local function forestSampler(x: number, z: number): (number, number, number, number)
+	local height = worldHeight(x, z)
+	local lx, lz = nearestValleyLocal(x, z)
+	return height,
+		reliefProtectedDistance(lx, lz),
+		(Vector2.new(lx, lz) - TEMPLATE.Spawn).Magnitude,
+		reliefRectDistance(lx, lz, TEMPLATE.BoundsMin, TEMPLATE.BoundsMax)
+end
+
+-- Forêt de toute la carte (remplace MET_Map.Forest).
+local function buildForest(map: Instance): TreeStats
+	local old = map:FindFirstChild(FOREST_NAME)
+	if old then
+		old:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = FOREST_NAME
+	local margin = 8 -- m : pas de sapin coupé par le bord du terrain
+	local trees, candidates = forestPlan(
+		-EXTENT_X + margin,
+		-EXTENT_Z + margin,
+		EXTENT_X - margin,
+		EXTENT_Z - margin,
+		forestSampler,
+		MAX_TREES,
+		maybeYield
+	)
+	local stats = newTreeStats()
+	stats.candidates = candidates
+	local assets = vegetationAssets()
+	for _, tree in trees do
+		placeTree(folder, tree.kind, tree.x * SCALE, tree.z * SCALE, tree.scale, tree.yaw, stats, assets)
+		maybeYield()
+	end
+	folder:SetAttribute("Version", FOREST_VERSION)
+	folder:SetAttribute("Trees", stats.trees)
+	folder.Parent = map
+	return stats
+end
+
+local function treeSummary(label: string, stats: TreeStats): string
+	local kinds: { string } = {}
+	for kind, count in stats.byKind do
+		table.insert(kinds, `{kind} {count}`)
+	end
+	table.sort(kinds)
+	return string.format(
+		"%s : %d sapins (%d candidats ; %d modèles de l'Art, %d replis), %d pièces, ≈ %d triangles, %d pied(s) hors terrain [%s]",
+		label,
+		stats.trees,
+		stats.candidates,
+		stats.assets,
+		stats.fallbacks,
+		stats.parts,
+		stats.triangles,
+		stats.missed,
+		table.concat(kinds, ", ")
+	)
+end
+
+-- Sapins des décors de l'exécution en cours (remis à zéro au début de run / runVegetationOnly).
+local dressingTreeStats: TreeStats = newTreeStats()
+
 -- Décor « station abandonnée » (vallées libres) : celui de la greybox, positions x SCALE (tailles de l'avatar).
 local function buildDressing(parent: Model, origin: CFrame)
 	local dressing = Instance.new("Model")
@@ -576,6 +1030,9 @@ local function buildDressing(parent: Model, origin: CFrame)
 	label.Font = Enum.Font.GothamBold
 	label.TextColor3 = Color3.fromHex("F4F7FB")
 	label.Parent = surface
+	if VEGETATION then
+		addDressingTrees(dressing, origin, dressingTreeStats)
+	end
 	dressing.Parent = parent
 end
 
@@ -1027,6 +1484,51 @@ local function checkScale(): string?
 	return nil
 end
 
+-- VEGETATION_ONLY : remplace seulement la forêt et les sapins des décors sur la carte existante (terrain, vallées,
+-- horizon et lumière intacts). Exige une carte de cette version et de cette échelle (même relief).
+local function runVegetationOnly(startedAt: number): string
+	local map = Workspace:FindFirstChild(MAP_NAME)
+	if map == nil then
+		error(
+			"[BuildMountain] VEGETATION_ONLY : MET_Map absente, lancer d'abord l'outil complet : rien n'a été modifié"
+		)
+	end
+	local mapScale = map:GetAttribute(SCALE_ATTRIBUTE)
+	if typeof(mapScale) ~= "number" or math.abs(mapScale - SCALE) > 1e-6 then
+		error(
+			`[BuildMountain] VEGETATION_ONLY : carte à l'échelle {mapScale}, outil à {SCALE} : rien n'a été modifié`
+		)
+	end
+	local mapVersion = map:GetAttribute("Version")
+	if mapVersion ~= VERSION then
+		error(
+			`[BuildMountain] VEGETATION_ONLY : carte {mapVersion}, outil {VERSION} (relief peut-être différent) : relancer l'outil complet`
+		)
+	end
+	dressingTreeStats = newTreeStats()
+	setStatus("en cours : forêt (carte conservée)")
+	local stats = buildForest(map)
+	local valleysFolder = map:FindFirstChild(VALLEYS_FOLDER)
+	for _, valley in (if valleysFolder then valleysFolder:GetChildren() else {}) do
+		local dressing = valley:FindFirstChild("Dressing_Abandoned")
+		local origin = valley:GetAttribute("OriginCFrame")
+		if dressing and typeof(origin) == "CFrame" then
+			addDressingTrees(dressing, origin, dressingTreeStats)
+		end
+	end
+	local summary = string.format(
+		"forêt %s remplacée sur MET_Map %s (terrain non modifié) ; %s ; %s ; %.1f s",
+		FOREST_VERSION,
+		VERSION,
+		treeSummary("forêt", stats),
+		treeSummary("décors", dressingTreeStats),
+		os.clock() - startedAt
+	)
+	setStatus("terminé : " .. summary)
+	print("[BuildMountain] " .. summary)
+	return summary
+end
+
 local function run(): string
 	local startedAt = os.clock()
 	if RunService:IsRunning() then
@@ -1036,6 +1538,10 @@ local function run(): string
 	if scaleProblem then
 		error(`[BuildMountain] {scaleProblem} : rien n'a été modifié`)
 	end
+	if VEGETATION_ONLY then
+		return runVegetationOnly(startedAt)
+	end
+	dressingTreeStats = newTreeStats()
 	local old = Workspace:FindFirstChild(MAP_NAME)
 	if old then
 		local valleysFolder = old:FindFirstChild(VALLEYS_FOLDER)
@@ -1143,6 +1649,12 @@ local function run(): string
 		table.insert(notes, `silhouette du massif : {silhouetteParts} pièces sous le terrain`)
 	end
 	horizon.Parent = map
+	if VEGETATION then
+		setStatus("en cours : forêt")
+		local forestStats = buildForest(map)
+		table.insert(notes, treeSummary("forêt", forestStats))
+		table.insert(notes, treeSummary("décors", dressingTreeStats))
+	end
 	map.Parent = Workspace
 
 	if APPLY_LIGHTING then

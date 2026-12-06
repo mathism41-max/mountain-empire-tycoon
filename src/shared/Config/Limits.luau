@@ -21,6 +21,7 @@ export type LimitsConfig = {
 	ObjectiveIdMaxLength: number, -- longueur maximale d'un identifiant d'objectif sauvegardé
 	SchemaMaxStars: number, -- jalon 5 : étoiles sauvegardées 0..SchemaMaxStars (jeu : #Economy.Reputation.Stars)
 	SchemaMaxGifts: number, -- jalon 5 : décorations offertes en attente 0..SchemaMaxGifts
+	SchemaMaxCinematics: number, -- phase 3 : taille maximale de l'ensemble des cinématiques déjà vues (schéma v5)
 	-- Bornes techniques de validation.
 	CoordinateLimit: number, -- |x|, |z| en studs, repère local de la vallée (gabarit à 2,5 : |z| <= 1 100)
 	RotationSteps: number, -- rot entier 0..RotationSteps-1 (pas de 15°)
@@ -52,6 +53,7 @@ local Limits: LimitsConfig = table.freeze({
 	ObjectiveIdMaxLength = 32,
 	SchemaMaxStars = 8,
 	SchemaMaxGifts = 32,
+	SchemaMaxCinematics = 32,
 
 	CoordinateLimit = 4096,
 	RotationSteps = 24,

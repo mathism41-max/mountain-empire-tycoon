@@ -25,6 +25,10 @@ local PlayerAttributes = table.freeze({
 	-- accepté. Lu par SettingsController (SettingsRules.FromAttribute). Répliqué à tous les clients comme tout
 	-- attribut de Player : contenu sans enjeu (préférences d'affichage), jamais lu par le jeu des autres.
 	Settings = "Settings",
+	-- Phase 3 (CinematicService) : cinématiques déjà vues (D12), identifiants triés séparés par des virgules
+	-- (CinematicRules.EncodeSeen ; "" si aucune). Posé au chargement AVANT DataState = "Loaded", puis à chaque ajout.
+	-- Lu par CinematicController (arrivée longue au premier lancement, courte ensuite). Sans enjeu (aucune valeur de jeu).
+	CinematicsSeen = "CinematicsSeen",
 })
 
 -- Attributs du Model de vallée Workspace.MET_Map.Valleys.Valley_<i> (ValleyService ; OriginCFrame, BoundsMin et

@@ -23,8 +23,11 @@
 -- (disposition QWERTY) : le HUD affiche la lettre de la disposition du joueur (UserInputService:GetStringForKeyCode).
 -- Le pointeur (position de la souris ou du toucher) n'est pas une action : BuildController le LIT
 -- (UserInputService:GetMouseLocation), sans liaison de gameplay ; la manette vise le centre de l'écran.
+-- Phase 3 (cinématiques, D12) : contexte Cinematic (prioritaire, Sink), activé par CinematicController seulement pendant
+-- une cinématique : action SkipCinematic (passer d'une touche) sur Croix ou Rond, Espace, Entrée ou clic gauche ;
+-- tactile : bouton « Passer » de la cinématique (InputController.BindUIButton, repli CinematicController.Skip).
 
-export type ContextName = "Explore" | "Build" | "Debug"
+export type ContextName = "Explore" | "Build" | "Cinematic" | "Debug"
 export type ActionName =
 	"ToggleBuild"
 	| "Confirm"
@@ -39,6 +42,7 @@ export type ActionName =
 	| "OpenSettings"
 	| "CameraPan"
 	| "CameraZoom"
+	| "SkipCinematic"
 	| "DebugShowEconomy"
 -- Noms des valeurs de Enum.InputActionType.
 export type ActionType = "Bool" | "Direction1D" | "Direction2D" | "Direction3D" | "ViewportPosition"
@@ -213,6 +217,28 @@ local InputActions: InputActionsConfig = deepFreeze({
 						{ device = "Gamepad", up = "ButtonR2", down = "ButtonL2" },
 						{ device = "KeyboardMouse", up = "R", down = "F" },
 						{ device = "KeyboardMouse", key = "MouseWheel" }, -- à vérifier en Studio
+					},
+				},
+			},
+		},
+		{
+			-- Phase 3 : pendant une cinématique seulement (CinematicController). Sink : Croix, Espace, Entrée et clic ne
+			-- vont ni à la construction ni au personnage (figé de toute façon).
+			name = "Cinematic",
+			priority = 2500,
+			sink = true,
+			enabledAtStart = false,
+			studioOnly = false,
+			actions = {
+				{
+					name = "SkipCinematic",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonA" }, -- Croix
+						{ device = "Gamepad", key = "ButtonB" }, -- Rond
+						{ device = "KeyboardMouse", key = "Space" },
+						{ device = "KeyboardMouse", key = "Return" },
+						{ device = "KeyboardMouse", key = "MouseLeftButton" }, -- à vérifier en Studio
 					},
 				},
 			},

@@ -33,6 +33,7 @@ export type RemoteName =
 	| "BuildUpgrade"
 	| "VisitorState"
 	| "SettingsSave"
+	| "CinematicSeen"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -56,6 +57,9 @@ local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSec
 -- son, contrôles, confort SEULEMENT. Validés par SettingsRules.Validate (table complète, aucun champ inconnu,
 -- types, bornes, énumérations) et enregistrés tels quels par SettingsService ; aucun effet sur la simulation,
 -- l'économie ni la construction. Lecture au chargement : attribut Player "Settings" (ClientContract), pas de Remote.
+-- Phase 3 : CinematicSeen (ToServer). Indicateur « déjà vu » d'une cinématique (D12) : identifiant de
+-- Config/Cinematics.SeenIds seulement (CinematicRules.IsSeenId), enregistré une fois par CinematicService ; aucun effet
+-- sur la simulation, l'économie ni la construction. Lecture : attribut Player "CinematicsSeen", pas de réponse.
 local REMOTES: Catalog = {
 	-- Serveur -> client : résultat d'une intention (au plus un par intention). Charge : ClientContract.ActionResult.
 	-- Un FireServer client sur cette Remote est ignoré et compté (Net, rejet "direction").
@@ -135,6 +139,14 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 0.2 }),
 		description = "Client -> serveur : enregistrer ses réglages (affichage, son, contrôles ; sans effet de jeu)",
 	},
+	-- Client -> serveur : (id: string) d'une cinématique jouée, passée ou désactivée (Config/Cinematics.SeenIds, ex.
+	-- "Arrival"). Rare : seau de 2 jetons rechargé de 0,1 / s. Déjà vue : rien n'est écrit. Pas de réponse.
+	CinematicSeen = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.1 }),
+		description = "Client -> serveur : cinématique vue (indicateur « déjà vu », sans effet de jeu)",
+	},
 }
 
 local NAMES = table.freeze({
@@ -148,6 +160,7 @@ local NAMES = table.freeze({
 	BuildUpgrade = "BuildUpgrade" :: RemoteName,
 	VisitorState = "VisitorState" :: RemoteName,
 	SettingsSave = "SettingsSave" :: RemoteName,
+	CinematicSeen = "CinematicSeen" :: RemoteName,
 })
 
 for name in NAMES do

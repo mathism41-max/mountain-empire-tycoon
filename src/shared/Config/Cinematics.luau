@@ -1,0 +1,178 @@
+--!strict
+-- Cinematics : plans de caméra des cinématiques (D12 ; phase 3 : outil de caméra et arrivée simple) et constantes de l'outil. Propriétaire : lead-luau-developer.
+--
+-- Origine : DEC-015 (D12), DEC-016 (vallée VIERGE : aucune station abandonnée chez le joueur), audit « Cinématiques ».
+-- Lu par Utilities/CinematicRules (pur, testé : tests/unit/Cinematic.spec) et Client/Controllers/CinematicController.
+-- Les scénarios et cadrages définitifs viendront de la Narrative et de l'Animation à l'alpha (DEC-016) ; ceux-ci sont
+-- une version simple, réglable sans toucher au code.
+--
+-- Contrainte de rendu (constat du 2026-12-06, TechnicalArchitecture §8 nonies « Rendu lointain ») : en qualité
+-- graphique réduite, rien n'est dessiné au-delà d'environ 700 studs de la caméra, et une caméra à plus de ~300 studs
+-- du sol ne voit plus le terrain. Donc : caméra au plus MaxAboveGround studs au-dessus du sol (vérifié à chaque image),
+-- cibles à moins de ~650 studs de la caméra (le massif est regardé depuis le haut de la vallée), aucun plan « vu du ciel ».
+--
+-- Points d'un plan (Point) : `anchor` dit dans quel repère lire x, z et above.
+--   "Valley"    : x, z en MÈTRES dans le repère local de la vallée du joueur (comme Config/ValleyTemplate : x en travers,
+--                 z vers le haut du versant, 0 = front de neige) ; above = STUDS au-dessus du sol en ce point.
+--   "Station"   : comme "Valley", décalé du centre de la station du joueur (moyenne des objets posés ; repli : centre de
+--                 la zone Building du gabarit).
+--   "Character" : STUDS dans le repère à plat du personnage (x à sa droite, z DERRIÈRE lui) ; above = studs au-dessus
+--                 du centre du personnage (HumanoidRootPart). Repli : le Spawn de la vallée.
+--   "Massif"    : STUDS (décalage monde) autour du sommet du massif commun (MET_Map.Massif.Summit) ; repli :
+--                 MassifFallbackLocal (repère local de la vallée, droit devant, en haut).
+-- Clés (Key) : position de la caméra et point regardé ; `duration` = secondes depuis la clé précédente (0 pour la
+-- première) ; `shortDuration` : présente = la clé fait partie de la version COURTE (réglage « courtes »), avec cette
+-- durée ; `stop` : la caméra marque l'arrêt sur cette clé (vitesse nulle) au lieu de passer en courbe ; `fov` en degrés.
+-- Entre les clés : courbe d'Hermite à vitesses continues (départ et arrivée à vitesse nulle). Mouvements réduits
+-- (réglage Roblox « réduire les mouvements » ou confort du joueur) : trajets lents en ligne adoucie, et tout tronçon trop
+-- rapide (ReducedMaxSpeed, ReducedMaxTurn) devient un fondu au noir (CutFade) au lieu d'un vol.
+
+export type Anchor = "Valley" | "Station" | "Character" | "Massif"
+
+export type Point = {
+	anchor: Anchor,
+	x: number,
+	z: number,
+	above: number,
+}
+
+export type Key = {
+	camera: Point,
+	look: Point,
+	duration: number,
+	shortDuration: number?,
+	stop: boolean?,
+	fov: number?,
+}
+
+export type Plan = {
+	id: string,
+	seenId: string?, -- indicateur « déjà vu » enregistré dans le profil quand le plan a été joué (CinematicSeen)
+	keys: { Key },
+}
+
+-- Genre de cinématique demandé par le jeu (CinematicRules.Choose). Paliers (alpha) : à ajouter ici.
+export type Kind = "Arrival"
+
+export type CinematicsConfig = {
+	DefaultFov: number, -- degrés
+	MaxAboveGround: number, -- studs : plafond de la caméra au-dessus du sol (contrainte de rendu)
+	MinClearance: number, -- studs : la caméra ne descend jamais plus près du sol
+	FadeIn: number, -- secondes : fondu depuis le noir au début
+	SkipFade: number, -- secondes : fondu au noir quand le joueur passe
+	CutFade: number, -- secondes : fondu d'un tronçon remplacé par un « cut » (mouvements réduits)
+	SkipGrace: number, -- secondes pendant lesquelles un appui ne passe pas encore (touche restée enfoncée)
+	ReducedMaxSpeed: number, -- studs/s : vitesse de pointe tolérée en mouvements réduits
+	ReducedMaxTurn: number, -- degrés/s : rotation de pointe tolérée en mouvements réduits
+	Letterbox: number, -- part de la hauteur de l'écran par bande noire (haut et bas)
+	MassifFallbackLocal: Vector3, -- studs, repère local de la vallée : point regardé si le sommet n'est pas chargé
+	StreamAheadMeters: { Vector2 }, -- points (mètres locaux) à charger avant l'arrivée (StreamingEnabled)
+	StreamTimeout: number, -- secondes d'attente au plus pour ce chargement (écran noir)
+	WaitTimeout: number, -- secondes d'attente au plus du profil, de la vallée et du personnage
+	SeenIds: { string }, -- identifiants « déjà vu » acceptés par le serveur (Remote CinematicSeen)
+	Plans: { [string]: Plan },
+}
+
+local function deepFreeze<T>(value: T): T
+	if typeof(value) == "table" and not table.isfrozen(value :: any) then
+		for _, item in value :: any do
+			deepFreeze(item)
+		end
+		table.freeze(value :: any)
+	end
+	return value
+end
+
+local function valley(x: number, z: number, above: number): Point
+	return { anchor = "Valley", x = x, z = z, above = above }
+end
+
+local function station(x: number, z: number, above: number): Point
+	return { anchor = "Station", x = x, z = z, above = above }
+end
+
+local function character(x: number, z: number, above: number): Point
+	return { anchor = "Character", x = x, z = z, above = above }
+end
+
+local MASSIF: Point = { anchor = "Massif", x = 0, z = 0, above = 0 }
+
+-- Fin commune des arrivées : derrière le personnage, un peu au-dessus, à la place de la caméra de jeu (~14 studs),
+-- regard sur lui : la caméra Roblox reprend la main sans saut.
+local LAND_CAMERA = character(0, 14, 5)
+local LAND_LOOK = character(0, -8, 1.5)
+
+-- Premier lancement (33 s ; courte 10 s). DEC-016 : SA vallée vierge, enneigée, dans la brume ; le massif commun ;
+-- puis descente vers le personnage et lancement du guide. Distances parcourues (studs, échelle 2,5) : ≈ 575, 605,
+-- 460, 710, 750 ; vitesses moyennes 75 à 120 studs/s. Hauteurs 120 à 210 studs au-dessus du sol (plafond 280).
+local ARRIVAL_FIRST: Plan = {
+	id = "ArrivalFirst",
+	seenId = "Arrival",
+	keys = {
+		-- Sous le front de neige, regard vers le haut de la vallée vierge.
+		{ camera = valley(-60, -170, 120), look = valley(0, 60, 20), duration = 0, fov = 60 },
+		-- Survol du couloir de piste (encore vide).
+		{
+			camera = valley(-70, 60, 150),
+			look = valley(-20, 260, 40),
+			duration = 7,
+			shortDuration = 0,
+			fov = 62,
+		},
+		-- Haut du versant.
+		{ camera = valley(-30, 300, 170), look = valley(20, 470, 60), duration = 7, fov = 64 },
+		-- Mur du cirque (au-delà du gabarit) : le massif commun apparaît (arrêt). Sommet à ≈ 650-750 studs.
+		{ camera = valley(0, 480, 200), look = MASSIF, duration = 6, stop = true, fov = 58 },
+		-- Demi-tour : toute la vallée en contrebas, « c'est la tienne ».
+		{
+			camera = valley(40, 200, 200),
+			look = valley(0, -60, 0),
+			duration = 6,
+			shortDuration = 4.5,
+			fov = 66,
+		},
+		-- Descente vers le personnage.
+		{ camera = LAND_CAMERA, look = LAND_LOOK, duration = 7, shortDuration = 5.5, fov = 70 },
+	},
+}
+
+-- Retours suivants (≈ 6,5 s ; courte ≈ 3 s) : survol de SA station telle qu'elle est aujourd'hui.
+local ARRIVAL_RETURN: Plan = {
+	id = "ArrivalReturn",
+	keys = {
+		{ camera = station(-80, 90, 150), look = station(0, 0, 10), duration = 0, fov = 62 },
+		{
+			camera = station(70, 30, 110),
+			look = station(0, 0, 10),
+			duration = 3.5,
+			shortDuration = 0,
+			fov = 66,
+		},
+		{ camera = LAND_CAMERA, look = LAND_LOOK, duration = 3, shortDuration = 3, fov = 70 },
+	},
+}
+
+local Cinematics: CinematicsConfig = deepFreeze({
+	DefaultFov = 70,
+	MaxAboveGround = 280,
+	MinClearance = 4,
+	FadeIn = 0.8,
+	SkipFade = 0.35,
+	CutFade = 0.8,
+	SkipGrace = 0.6,
+	ReducedMaxSpeed = 45,
+	ReducedMaxTurn = 30,
+	Letterbox = 0.08,
+	-- Vallée du sud : sommet du massif ≈ 670 m devant et ≈ 330 m au-dessus des fronts de neige (BuildMountain).
+	MassifFallbackLocal = Vector3.new(0, 800, 1680),
+	StreamAheadMeters = { Vector2.new(-40, 150), Vector2.new(0, 400) },
+	StreamTimeout = 3,
+	WaitTimeout = 30,
+	SeenIds = { "Arrival" },
+	Plans = {
+		ArrivalFirst = ARRIVAL_FIRST,
+		ArrivalReturn = ARRIVAL_RETURN,
+	},
+} :: CinematicsConfig)
+
+return Cinematics

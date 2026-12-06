@@ -14,7 +14,7 @@
 -- est relu aussi après chaque Toggle (au cas où un signal manquerait).
 -- Manette (croix bas) : OpenSettings venant de la manette est IGNORÉ en construction (la croix bas y est
 -- ToggleAdvanced) et quand l'écran est ouvert (la croix y sert à naviguer ; fermeture par Rond ou Fermer, gérés
--- par l'écran). Clavier (P) et engrenage restent des bascules partout.
+-- par l'écran). Clavier (P) et engrenage restent des bascules partout, sauf pendant une cinématique (aucune ouverture).
 -- Ordre : SettingsScreen.Init(SettingsController) APRÈS le Start de SettingsController (Lifecycle lance les Start
 -- dans l'ordre alphabétique, MenuController avant SettingsController) : loadScreen attend une image d'abord.
 -- Signaux de l'écran suivis : Opened, Closed (gel / dégel) et UiScaleChanged (échelle du HUD).
@@ -32,6 +32,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
+local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 
@@ -104,7 +105,8 @@ end
 
 function MenuController.Toggle()
 	local current = screen
-	if current == nil then
+	-- Phase 3 : pas d'écran Paramètres par-dessus une cinématique (D12 ; elle se passe d'une touche).
+	if current == nil or (CinematicController.IsPlaying() and not open) then
 		return
 	end
 	local ok, err = pcall(current.Toggle)

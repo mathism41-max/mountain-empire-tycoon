@@ -1,5 +1,5 @@
 --!strict
--- PlayerData : schéma v4 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2), défauts, codage et migrations. Propriétaire : lead-luau-developer.
+-- PlayerData : schéma v5 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues en phase 3), défauts, codage et migrations. Propriétaire : lead-luau-developer.
 -- Module PUR (aucun service ni Instance ; Vector2 seulement via StationCodec).
 -- Le solde de départ n'est PAS dans Default : EconomyService le verse une seule fois (startingBalanceGranted),
 -- ce qui couvre aussi les profils migrés depuis v1 (qui ne l'ont jamais reçu).
@@ -14,7 +14,7 @@ local StationCodec = require(script.Parent.Parent.Utilities.StationCodec)
 local VisitorRules = require(script.Parent.Parent.Utilities.VisitorRules)
 
 -- Version courante du schéma. Toute modification de forme => +1 et une entrée dans MIGRATIONS (testée).
-local CURRENT_SCHEMA_VERSION = 4
+local CURRENT_SCHEMA_VERSION = 5
 
 export type Stats = {
 	totalEarned: number, -- CENTIMES gagnés auprès des clients et en primes d'objectif (entier)
@@ -28,6 +28,10 @@ export type Stats = {
 -- Ensemble des objectifs réussis : identifiant -> os.time() de réussite. Présence = réussi (prime déjà versée).
 -- Clé `string` (et non ObjectiveId) : un identifiant retiré de la Config reste conservé, jamais repayé.
 export type ObjectiveSet = { [string]: number }
+
+-- Phase 3 (schéma v5) : cinématiques déjà vues (D12) : identifiant (Config/Cinematics.SeenIds) -> os.time() de la
+-- première lecture. Présence = déjà vue (l'arrivée longue n'est jouée qu'une fois). Aucune valeur de jeu.
+export type SeenSet = { [string]: number }
 
 -- Forme en mémoire (serveur).
 export type PlayerData = {
@@ -44,6 +48,8 @@ export type PlayerData = {
 	-- Phase 2 (schéma v4) : réglages du joueur (écran Paramètres), forme lisible. Champ de SettingsService. Aucun
 	-- effet sur la simulation ni l'économie.
 	settings: Settings.Settings,
+	-- Phase 3 (schéma v5) : cinématiques déjà vues. Champ de CinematicService. Aucun effet sur la simulation ni l'économie.
+	cinematicsSeen: SeenSet,
 	createdAt: number, -- os.time() serveur
 	lastSavedAt: number, -- os.time() de la dernière sauvegarde réussie
 	lastLogoutAt: number, -- os.time() de la dernière déconnexion propre, 0 si jamais
@@ -62,6 +68,7 @@ export type EncodedPlayerData = {
 	stars: number,
 	giftsPending: number,
 	settings: { number }, -- v4 : forme compacte SettingsRules.Encode (~100 octets en JSON)
+	cinematicsSeen: SeenSet, -- v5
 	createdAt: number,
 	lastSavedAt: number,
 	lastLogoutAt: number,
@@ -264,12 +271,25 @@ local function migrateV3ToV4(d: { [string]: any }): { [string]: any }
 	return out
 end
 
+-- ===== Migration v4 -> v5 (phase 3 : cinématiques, D12) =====
+-- Ajoute l'ensemble des cinématiques déjà vues. Tout profil v4 a DÉJÀ été chargé au moins une fois : son arrivée est
+-- marquée vue (horodatage 0 = « avant le suivi ») et il voit la version courte des retours, pas l'arrivée longue du
+-- premier lancement (MET_Debug « Cinematics forget » pour la rejouer en Studio). Pas de garde « v5 mal étiqueté » :
+-- aucune valeur de jeu (même raison que v3 -> v4).
+local function migrateV4ToV5(d: { [string]: any }): { [string]: any }
+	local out = table.clone(d)
+	out.schemaVersion = 5
+	out.cinematicsSeen = { Arrival = 0 }
+	return out
+end
+
 -- MIGRATIONS[v] : version v -> v + 1. (Le schéma brouillon de la phase 1 vivait dans un autre store : aucune
 -- migration depuis lui.)
 local MIGRATIONS: { [number]: Migration } = {
 	[1] = migrateV1ToV2,
 	[2] = migrateV2ToV3,
 	[3] = migrateV3ToV4,
+	[4] = migrateV4ToV5,
 }
 
 -- J1-01 : un nombre fini est BORNÉ (partie entière puis clamp dans [min, max]) au lieu d'être remis à zéro ;
@@ -348,6 +368,7 @@ function PlayerData.Default(now: number): PlayerData
 		stars = 0,
 		giftsPending = 0,
 		settings = SettingsRules.Defaults(),
+		cinematicsSeen = {},
 		createdAt = now,
 		lastSavedAt = now,
 		lastLogoutAt = 0,
@@ -422,6 +443,38 @@ local function sanitizeObjectives(value: unknown, corrections: { Correction }): 
 	if invalid > 0 then
 		table.insert(corrections, {
 			field = "objectivesCompleted",
+			original = `{invalid} entrée(s) invalide(s) ou en surplus`,
+			corrected = "écartées",
+		})
+	end
+	return result
+end
+
+-- Cinématiques déjà vues (v5) : mêmes règles de forme que les objectifs (identifiant, horodatage entier >= 0), au plus
+-- SchemaMaxCinematics entrées. Les identifiants inconnus de la Config sont conservés (sans effet).
+local function sanitizeSeen(value: unknown, corrections: { Correction }): SeenSet
+	local raw = subTable(value, "cinematicsSeen", corrections)
+	local keys: { string } = {}
+	local invalid = 0
+	for key, seenAt in raw do
+		if isObjectiveKey(key) and isInteger(seenAt) and seenAt >= 0 and seenAt <= INT_MAX then
+			table.insert(keys, key)
+		else
+			invalid += 1
+		end
+	end
+	table.sort(keys)
+	local result: SeenSet = {}
+	for index, key in keys do
+		if index <= Limits.SchemaMaxCinematics then
+			result[key] = raw[key]
+		else
+			invalid += 1
+		end
+	end
+	if invalid > 0 then
+		table.insert(corrections, {
+			field = "cinematicsSeen",
 			original = `{invalid} entrée(s) invalide(s) ou en surplus`,
 			corrected = "écartées",
 		})
@@ -512,6 +565,7 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 		),
 		giftsPending = sanitizeInteger(raw.giftsPending, 0, Limits.SchemaMaxGifts, 0, "giftsPending", corrections),
 		settings = settings,
+		cinematicsSeen = sanitizeSeen(raw.cinematicsSeen, corrections),
 		createdAt = createdAt,
 		-- Sans lastSavedAt fiable : createdAt.
 		lastSavedAt = sanitizeInteger(raw.lastSavedAt, 0, INT_MAX, createdAt, "lastSavedAt", corrections),
@@ -574,6 +628,7 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
 		stars = data.stars,
 		giftsPending = data.giftsPending,
 		settings = SettingsRules.Encode(data.settings),
+		cinematicsSeen = table.clone(data.cinematicsSeen),
 		createdAt = data.createdAt,
 		lastSavedAt = data.lastSavedAt,
 		lastLogoutAt = data.lastLogoutAt,

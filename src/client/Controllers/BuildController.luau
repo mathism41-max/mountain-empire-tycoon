@@ -45,6 +45,9 @@
 --   BuildController.SetMenuOpen(open)                      -- menu (Paramètres) ouvert : construction, caméra et
 --                                                          -- personnage figés (MenuController)
 --   BuildController.IsMenuOpen(): boolean
+--   BuildController.SetPaused(reason, paused)              -- même gel pour d'autres raisons (phase 3 : "Cinematic",
+--                                                          -- CinematicController) ; gel tant qu'une raison reste
+--   BuildController.IsPaused(): boolean                    -- au moins une raison (menu compris)
 --
 -- Critère 19c (risques QA R1 à R3, 2026-12-06) : l'aperçu applique aussi la zone d'apparition (attribut de vallée
 -- SpawnLocal), les avatars présents et la pente sous l'emprise (mêmes règles que le serveur) ; la visée de
@@ -259,8 +262,10 @@ local guideState: "none" | "shown" | "failed" = "none"
 local liftSuggestion: { bottom: Vector2, top: Vector2 }? = nil
 local liftSuggestionKey = ""
 local liftSuggestionRetryAt = 0
--- Menu (écran Paramètres) ouvert : rien ne bouge (MenuController -> SetMenuOpen).
+-- Menu (écran Paramètres) ouvert ou cinématique en cours : rien ne bouge (SetMenuOpen, SetPaused). `menuOpen` = au
+-- moins une raison de gel active (nom historique, gardé pour ne pas toucher aux nombreuses gardes).
 local menuOpen = false
+local pauseReasons: { [string]: true } = {}
 local menuCamera: { cameraType: Enum.CameraType }? = nil
 -- R2 : la visée de construction démarre à cette distance devant l'avatar (ConstructionRules.AimStartDistance :
 -- le plus grand bâtiment, à n'importe quel cran, plus la marge d'avatar, reste hors de lui).
@@ -2129,7 +2134,7 @@ end
 -- - Exploration : personnage immobilisé (WalkSpeed / saut à 0, comme en construction) et caméra figée
 --   (Scriptable à sa position actuelle), rendus à la fermeture. Le contexte Explore reste actif : la touche
 --   OpenSettings referme le menu ; ToggleBuild est ignoré tant que le menu est ouvert.
-function BuildController.SetMenuOpen(open: boolean)
+local function applyPause(open: boolean)
 	if open == menuOpen then
 		return
 	end
@@ -2164,7 +2169,26 @@ function BuildController.SetMenuOpen(open: boolean)
 	publishIfChanged()
 end
 
+-- Gel par raison (phase 3) : "Menu" (écran Paramètres), "Cinematic" (CinematicController). Les raisons se cumulent :
+-- la construction, la caméra et le personnage ne sont rendus qu'à la levée de la dernière.
+function BuildController.SetPaused(reason: string, paused: boolean)
+	if paused then
+		pauseReasons[reason] = true
+	else
+		pauseReasons[reason] = nil
+	end
+	applyPause(next(pauseReasons) ~= nil)
+end
+
+function BuildController.SetMenuOpen(open: boolean)
+	BuildController.SetPaused("Menu", open)
+end
+
 function BuildController.IsMenuOpen(): boolean
+	return pauseReasons.Menu == true
+end
+
+function BuildController.IsPaused(): boolean
 	return menuOpen
 end
 

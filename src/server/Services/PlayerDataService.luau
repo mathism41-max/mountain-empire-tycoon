@@ -38,6 +38,7 @@
 -- LiftService (chacun sa liste) ; giftsPending -> ConstructionService ; reputation, stars,
 -- stats.skiersWelcomed/chocolatesServed -> VisitorService (jalon 5 : MarkDirty seulement au gain d'une étoile ;
 -- sinon autosauvegarde 120 s) ; settings (schéma v4, réglages du joueur, sans effet de jeu) -> SettingsService ;
+-- cinematicsSeen (schéma v5, cinématiques déjà vues, sans effet de jeu) -> CinematicService ;
 -- le reste -> PlayerDataService.
 
 local DataStoreService = game:GetService("DataStoreService")

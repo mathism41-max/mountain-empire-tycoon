@@ -44,6 +44,10 @@
 -- Phase 2 (écran Paramètres) :
 --   D:Invoke("Settings", cible?)                   -> réglages enregistrés (forme lisible), attribut Settings,
 --                                                    taille compacte en octets ; lecture seule
+-- Phase 3 (cinématiques, D12) :
+--   D:Invoke("Cinematics", cible?)                 -> cinématiques déjà vues (profil) et attribut CinematicsSeen
+--   D:Invoke("CinematicsForget", cible?)           -> oublie les cinématiques vues (CinematicService) : l'arrivée du
+--                                                    premier lancement rejoue au prochain chargement (Studio)
 -- Avant le premier test du propriétaire :
 --   D:Invoke("ResetProfile", cible?)              -> profil NEUF (180 € versés une fois, station vide, objectifs
 --                                                    vides, réputation 40, 0 étoile, 0 cadeau, visiteurs vidés),
@@ -71,6 +75,7 @@ local World = require(ReplicatedStorage.Shared.Config.World)
 
 local StationRules = require(ReplicatedStorage.Shared.Utilities.StationRules)
 
+local CinematicService = require(script.Parent.CinematicService)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
 local LiftService = require(script.Parent.LiftService)
@@ -153,6 +158,8 @@ COMMANDS.Help = function(): Reply
 			"Upgrade <id> [cible]",
 			"Reputation [valeur] [cible]",
 			"Settings [cible]",
+			"Cinematics [cible]",
+			"CinematicsForget [cible]",
 			"ResetProfile [cible]",
 		},
 	}
@@ -771,6 +778,7 @@ COMMANDS.ResetProfile = function(target: unknown): Reply
 		objectives = ObjectiveService.ResetProfileForDebug(player),
 		economy = EconomyService.ResetProfileForDebug(player),
 		visitors = VisitorService.ResetProfileForDebug(player),
+		cinematics = CinematicService.ResetProfileForDebug(player),
 	}
 	local allDone = true
 	for _, done in steps do
@@ -836,6 +844,38 @@ COMMANDS.Settings = function(target: unknown): Reply
 		attribute = player:GetAttribute(ATTR.Settings),
 		encoded = encoded,
 		encodedBytes = SettingsRules.EncodedSize(encoded),
+	}
+end
+
+-- ===== Cinématiques (phase 3) =====
+
+COMMANDS.Cinematics = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return { ok = false, error = "profil non chargé" }
+	end
+	return {
+		ok = true,
+		seen = table.clone(profile.Data.cinematicsSeen),
+		attribute = player:GetAttribute(ATTR.CinematicsSeen),
+	}
+end
+
+COMMANDS.CinematicsForget = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local done = CinematicService.ResetProfileForDebug(player)
+	return {
+		ok = done,
+		error = if done then nil else "profil non chargé ou hors Studio",
+		attribute = player:GetAttribute(ATTR.CinematicsSeen),
+		note = "rejoindre la partie (ou relancer le test) pour revoir l'arrivée du premier lancement",
 	}
 end
 

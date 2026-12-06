@@ -21,6 +21,8 @@
 --   par la croix bas en exploration), lié à l'action OpenSettings (repli : MenuController.Toggle) ; échelle d'interface
 --   (UIScale) = MenuController.GetUiScale() ; textes de la carte d'objectif lus dans Strings.Objective (repli
 --   local si la clé manque) ; aide d'exploration « B : construire · P : paramètres ».
+-- - Phase 3 (cinématiques, D12) : HUD masqué entre CinematicController.Started et Ended ; après l'arrivée du premier
+--   lancement, message de bienvenue (le guide de prise en main est alors à l'écran).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -42,6 +44,7 @@ local TrackModels = require(Utilities:WaitForChild("TrackModels"))
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
+local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local MenuController = require(script.Parent:WaitForChild("MenuController"))
 
@@ -1047,6 +1050,17 @@ function HudController.Start()
 	end)
 	screen.Parent = playerGui
 	gui = screen
+	-- Cinématique (D12) : rien du HUD à l'écran ; au retour, le guide reprend (bienvenue au premier lancement).
+	CinematicController.Started:Connect(function()
+		screen.Enabled = false
+	end)
+	CinematicController.Ended:Connect(function(info: CinematicController.Info)
+		screen.Enabled = true
+		refreshBuild()
+		if info.first then
+			showToast(CinematicController.Text("Welcome"), "info")
+		end
+	end)
 
 	-- La souris au-dessus d'un élément du HUD ne pose rien (BuildController ignore Confirm).
 	BuildController.SetPointerBlocker(function(position: Vector2): boolean
