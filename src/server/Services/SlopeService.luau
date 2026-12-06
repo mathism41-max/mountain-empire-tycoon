@@ -26,6 +26,7 @@
 --   SlopeService.Place(player, flat): (boolean, ActionError?, SlopeRecord?, number? cost, SlopeMetrics?)
 --   SlopeService.Remove(player, id): (boolean, ActionError?, number? refund, SlopeRecord?)
 --   SlopeService.Describe(player): { SlopeSummary }?   -- pistes et métriques (MET_Debug, futurs visiteurs)
+--   SlopeService.ResetProfileForDebug(player): boolean  -- MET_Debug "ResetProfile" (Studio, store _DEV)
 --   SlopeService.GetAnomalies(): { [string]: number } -- "rebuildRemoved", "rebuildQuarantine", "paidClamped", "modelMissing"
 -- Remotes : SlopePlace, SlopeRemove (Net : débit, Guard) -> ActionResult.
 
@@ -296,6 +297,32 @@ end
 
 function SlopeService.GetAnomalies(): { [string]: number }
 	return table.clone(anomalies)
+end
+
+-- MET_Debug "ResetProfile" (Studio, store _DEV ou en mémoire : PlayerDataService.CanResetProfile) : retire TOUTES
+-- les pistes SANS remboursement (solde remis à neuf par EconomyService), détruit leurs modèles, lève une
+-- éventuelle quarantaine, puis publie la liste vide à StationService (station fermée). Synchrone.
+function SlopeService.ResetProfileForDebug(player: Player): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or not PlayerDataService.CanResetProfile() then
+		return false
+	end
+	table.clear(profile.Data.station.slopes)
+	local state = built[player]
+	if state then
+		for _, model in state.models do
+			model:Destroy()
+		end
+		table.clear(state.models)
+		table.clear(state.metrics)
+		state.quarantine = nil
+	end
+	PlayerDataService.MarkDirty(player)
+	SlopeService.SlopesChanged:Fire(player)
+	if state then
+		publishValid(player, state)
+	end
+	return true
 end
 
 -- ===== Reconstruction au chargement =====

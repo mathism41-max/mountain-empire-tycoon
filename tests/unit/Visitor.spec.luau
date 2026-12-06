@@ -366,6 +366,34 @@ return function(test: TestKit.TestFn)
 		end
 	end)
 
+	test("E5-02 : taille maximale de l'instantané sous la limite d'un UnreliableRemoteEvent", function()
+		Equal(VisitorCodec.MaxBytes, 900)
+		Equal(VisitorCodec.MaxVisitors, 255)
+		True(
+			VisitorCodec.HeaderBytes + VisitorCodec.VisitorBytes * Economy.Visitors.MaxSimulated
+				<= VisitorCodec.MaxBytes,
+			"MaxSimulated de la Config : instantané <= MaxBytes"
+		)
+	end)
+
+	test(
+		"E5-01 : étoiles relues réalignées sur la réputation, écart compté (aucun cadeau au chargement)",
+		function()
+			local stars, realigned = VisitorRules.AlignLoadedStars(85, 0)
+			Equal(stars, 3)
+			Equal(realigned, 3, "écart signalé (anomalie starsRealigned), jamais récompensé")
+			local same, none = VisitorRules.AlignLoadedStars(61.3, 1)
+			Equal(same, 1)
+			Equal(none, 0, "profil cohérent : aucun écart")
+			local kept, zero = VisitorRules.AlignLoadedStars(30, 2)
+			Equal(kept, 2, "étoiles jamais perdues")
+			Equal(zero, 0)
+			local start, startGap = VisitorRules.AlignLoadedStars(Economy.Reputation.Start, 0)
+			Equal(start, 0)
+			Equal(startGap, 0, "profil neuf")
+		end
+	)
+
 	test("instantané : charge invalide refusée (type, taille, version, nombre de visiteurs)", function()
 		Nil(VisitorCodec.Decode(nil))
 		Nil(VisitorCodec.Decode("abc"))

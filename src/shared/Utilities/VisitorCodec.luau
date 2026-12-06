@@ -18,6 +18,10 @@ type SnapshotVisitor = VisitorTypes.SnapshotVisitor
 local HEADER_BYTES = 13
 local VISITOR_BYTES = 6
 local MAX_VISITORS = 255
+-- Correctif QA E5-02 : charge utile maximale d'un UnreliableRemoteEvent (environ 900 octets selon la documentation
+-- Roblox, à confirmer par une mesure ; au-delà, l'événement est jeté sans erreur). Config/Economy vérifie au
+-- chargement que HEADER_BYTES + VISITOR_BYTES x Visitors.MaxSimulated <= MaxBytes (ConfigChecks.SnapshotSize).
+local MAX_BYTES = 900
 local MAX_STAGE = VisitorTypes.Stages.LeaveLost
 local MAX_BUBBLE = VisitorTypes.Bubbles.GreatSlope
 
@@ -25,6 +29,8 @@ local VisitorCodec = {}
 
 VisitorCodec.HeaderBytes = HEADER_BYTES
 VisitorCodec.VisitorBytes = VISITOR_BYTES
+VisitorCodec.MaxVisitors = MAX_VISITORS
+VisitorCodec.MaxBytes = MAX_BYTES
 
 local function u8(value: number): number
 	return math.clamp(math.floor(value), 0, 255)

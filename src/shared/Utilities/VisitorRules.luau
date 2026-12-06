@@ -140,6 +140,16 @@ function VisitorRules.StarsFor(reputation: number, current: number): number
 	return stars
 end
 
+-- Correctif QA E5-01 : étoiles d'un profil RELU. Renvoie (étoiles alignées sur la réputation, jamais moins que
+-- celles sauvegardées ; nombre d'étoiles ajoutées par l'alignement). Au chargement, cet écart n'est PAS récompensé
+-- (aucune décoration offerte) : en jeu, réputation et étoiles sont toujours écrites ensemble, un écart ne vient que
+-- d'une sauvegarde corrompue ou éditée (VisitorService journalise l'anomalie "starsRealigned").
+function VisitorRules.AlignLoadedStars(reputation: number, saved: number): (number, number)
+	local stars = VisitorRules.StarsFor(reputation, saved)
+	local savedClamped = clamp(math.floor(saved), 0, #REP.Stars)
+	return stars, math.max(0, stars - savedClamped)
+end
+
 -- Objectif de visiteurs rempli ? (conditions Reputation, ChocolatesServed, SkiersWelcomed ; les autres
 -- conditions sont évaluées par les services de construction et renvoient false ici). Une étoile atteinte vaut
 -- condition remplie pour le palier correspondant, même si la réputation est redescendue depuis.

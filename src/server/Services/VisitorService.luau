@@ -16,6 +16,10 @@
 -- - Paliers : chaque étoile gagnée donne Economy.Reputation.GiftsPerStar décoration(s) offerte(s)
 --   (ConstructionService.GrantGift, seul propriétaire de giftsPending). Objectifs Star1/2/3,
 --   Serve50Chocolates, Welcome100Skiers via ObjectiveService.Complete (idempotent).
+-- - Correctif QA E5-01 : AU CHARGEMENT, les étoiles sont seulement réalignées sur la réputation relue
+--   (VisitorRules.AlignLoadedStars), SANS décoration offerte : réputation et étoiles sont toujours écrites ensemble,
+--   un écart ne vient que d'une sauvegarde corrompue ou éditée (anomalie "starsRealigned"). Les cadeaux ne sont
+--   versés que sur un gain pendant la simulation, ou par SetReputation en Studio.
 -- - Réplication : Remote ToClient VisitorState (UnreliableRemoteEvent), une fois par seconde réelle, envoyée
 --   seulement au joueur dont le personnage se trouve dans la vallée (ValleyService.FindValleyAt) : 13 octets
 --   + 6 par visiteur (<= 253 octets). Le client choisit au plus MaxVisible figurants (VisitorRules.SelectVisible).
@@ -30,7 +34,8 @@
 --   VisitorService.SetReputation(player, value): boolean        -- Studio (MET_Debug "Reputation")
 --   VisitorService.DebugReset(player): boolean                  -- Studio : état vide (MET_Debug "VisitorsReset")
 --   VisitorService.DebugStep(player, n): StepReport?            -- Studio : n pas immédiats (MET_Debug "VisitorsStep")
---   VisitorService.GetAnomalies(): { [string]: number }        -- "creditRefused", "simError"
+--   VisitorService.ResetProfileForDebug(player): boolean        -- MET_Debug "ResetProfile" (Studio, store _DEV)
+--   VisitorService.GetAnomalies(): { [string]: number }        -- "creditRefused", "simError", "starsRealigned"
 -- Attributs Player : Reputation, Stars, IncomePerMinute, VisitorCount (ClientContract.PlayerAttributes).
 
 local Players = game:GetService("Players")
@@ -305,10 +310,20 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 		return
 	end
 	local data = profile.Data
-	-- Paliers cohérents avec la réputation relue (jamais moins que ceux déjà sauvegardés).
-	local stars = VisitorRules.StarsFor(data.reputation, data.stars)
-	local gained = stars - data.stars
-	data.stars = stars
+	-- Paliers cohérents avec la réputation relue (jamais moins que ceux déjà sauvegardés). E5-01 : aucun cadeau ici.
+	local stars, realigned = VisitorRules.AlignLoadedStars(data.reputation, data.stars)
+	if stars ~= data.stars then
+		data.stars = stars
+		PlayerDataService.MarkDirty(player)
+	end
+	if realigned > 0 then
+		countAnomaly(
+			"starsRealigned",
+			player,
+			`{realigned} étoile(s) réalignée(s) au chargement sans cadeau (réputation {data.reputation}, sauvegarde `
+				.. "corrompue ou éditée ?)"
+		)
+	end
 	local sim: Sim = {
 		player = player,
 		state = VisitorRules.NewState(data.reputation, data.stars),
@@ -321,7 +336,6 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 		totals = VisitorRules.NewReport(),
 	}
 	sims[player] = sim
-	rewardStars(player, gained, stars)
 	checkObjectives(player, data)
 	publishAttributes(sim)
 end
@@ -448,6 +462,34 @@ function VisitorService.SetReputation(player: Player, value: unknown): boolean
 	rewardStars(player, gained, stars)
 	checkObjectives(player, data)
 	publishAttributes(sim)
+	return true
+end
+
+-- MET_Debug "ResetProfile" (Studio, store _DEV ou en mémoire : PlayerDataService.CanResetProfile) : réputation de
+-- départ (Economy.Reputation.Start), 0 étoile, statistiques de visiteurs à 0, simulation vidée (plus aucun
+-- visiteur ni bilan). Aucun cadeau ni objectif évalué. Synchrone. false si refusé ou profil absent.
+function VisitorService.ResetProfileForDebug(player: Player): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or not IS_STUDIO or not PlayerDataService.CanResetProfile() then
+		return false
+	end
+	local data = profile.Data
+	data.reputation = Economy.Reputation.Start
+	data.stars = 0
+	data.stats.skiersWelcomed = 0
+	data.stats.chocolatesServed = 0
+	local sim = sims[player]
+	if sim then
+		resetState(sim, data)
+		sim.running = false
+		sim.env = VisitorRules.EmptyEnv()
+		sim.packet = nil
+		publishAttributes(sim)
+	else
+		player:SetAttribute(PATTR.Reputation, data.reputation)
+		player:SetAttribute(PATTR.Stars, 0)
+	end
+	PlayerDataService.MarkDirty(player)
 	return true
 end
 

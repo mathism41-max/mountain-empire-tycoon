@@ -473,8 +473,39 @@ return function(test: TestKit.TestFn)
 			PlayerData.Migrate({ schemaVersion = 3, startingBalanceGranted = true }, NOW)
 		assert(absent, "profil attendu")
 		Equal(absent.reputation, Economy.Reputation.Start)
-		Equal(#absentCorrections, 0, "champs absents : valeurs par défaut sans correction")
+		Equal(absent.stars, 0)
+		Equal(#absentCorrections, 1, "champs absents : valeurs par défaut ; seul stars absent est journalisé (E5-01)")
+		Equal(absentCorrections[1].field, "stars")
 	end)
+
+	test(
+		"E5-01 : étoiles absentes ou corrompues -> paliers déjà atteints par la réputation, journalisé",
+		function()
+			local absent, err, _, corrections =
+				PlayerData.Migrate({ schemaVersion = 3, startingBalanceGranted = true, reputation = 85 }, NOW)
+			Nil(err)
+			assert(absent, "profil attendu")
+			Equal(
+				absent.stars,
+				#Economy.Reputation.Stars,
+				"réputation 85 : 3 étoiles déjà acquises (aucun cadeau reversé)"
+			)
+			local byField = fieldsOf(corrections)
+			True(byField["stars"] ~= nil, "champ absent journalisé")
+			local corrupt = PlayerData.Migrate(
+				{ schemaVersion = 3, startingBalanceGranted = true, reputation = 66, stars = "x" },
+				NOW
+			)
+			assert(corrupt, "profil attendu")
+			Equal(corrupt.stars, 2, "réputation 66 : 2 étoiles")
+			local present = PlayerData.Migrate(
+				{ schemaVersion = 3, startingBalanceGranted = true, reputation = 85, stars = 1 },
+				NOW
+			)
+			assert(present, "profil attendu")
+			Equal(present.stars, 1, "valeur présente gardée (VisitorService réaligne au chargement, sans cadeau)")
+		end
+	)
 
 	test("v3 : aller-retour Encode -> Migrate (réputation, étoiles, cadeaux)", function()
 		local original = PlayerData.Default(NOW - 100)

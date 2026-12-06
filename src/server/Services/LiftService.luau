@@ -17,8 +17,9 @@
 -- - Perches : fixes au prototype (animation côté client sur l'horloge serveur : plus tard, §3).
 -- - Jalon 5 : amélioration niv. 2 (Upgrade, appelé par ConstructionService pour la Remote BuildUpgrade) : prix
 --   Economy.Lift.Level2Cost, StationLedger.UpgradeThenPay (niveau et prix payé cumulé AVANT le débit "Upgrade"),
---   remboursement borné par EconomyRules.MaxPaid du niveau ; objectif UpgradeLift (aussi à la reconstruction si
---   le téléski sauvegardé est déjà niv. 2). Corrections QA E4-01 / E4-02 / E3-03 b : téléskis VALIDES publiés à
+--   remboursement borné par EconomyRules.MaxPaid (plafond historique E4-03) ; objectif UpgradeLift (aussi à la
+--   reconstruction si le téléski sauvegardé est déjà niv. 2 ET que son prix payé couvre le prix complet actuel
+--   des niveaux 1 et 2 : preuve minimale du paiement, correctif QA E5-01). Corrections QA E4-01 / E4-02 / E3-03 b : téléskis VALIDES publiés à
 --   StationService.SetValidObjects (fin de reconstruction, pose, démolition) au lieu de Refresh ; pendant une
 --   quarantaine, Place, Remove et Upgrade sont refusés ("Maintenance").
 --
@@ -28,6 +29,7 @@
 --   LiftService.Remove(player, id): (boolean, ActionError?, number? refund, LiftRecord?)
 --   LiftService.Upgrade(player, id): (boolean, ActionError?, number? cost, LiftRecord?)  -- "Invalid" si id inconnu
 --   LiftService.Describe(player): { LiftSummary }?
+--   LiftService.ResetProfileForDebug(player): boolean  -- MET_Debug "ResetProfile" (Studio, store _DEV)
 --   LiftService.GetAnomalies(): { [string]: number } -- "rebuildRemoved", "rebuildQuarantine", "paidClamped", "modelMissing"
 -- Remotes : LiftPlace, LiftRemove (Net : débit, Guard) -> ActionResult.
 
@@ -368,6 +370,32 @@ function LiftService.GetAnomalies(): { [string]: number }
 	return table.clone(anomalies)
 end
 
+-- MET_Debug "ResetProfile" (Studio, store _DEV ou en mémoire : PlayerDataService.CanResetProfile) : retire TOUS
+-- les téléskis SANS remboursement (solde remis à neuf par EconomyService), détruit leurs modèles, lève une
+-- éventuelle quarantaine, puis publie la liste vide à StationService (station fermée). Synchrone.
+function LiftService.ResetProfileForDebug(player: Player): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or not PlayerDataService.CanResetProfile() then
+		return false
+	end
+	table.clear(profile.Data.station.lifts)
+	local state = built[player]
+	if state then
+		for _, model in state.models do
+			model:Destroy()
+		end
+		table.clear(state.models)
+		table.clear(state.metrics)
+		state.quarantine = nil
+	end
+	PlayerDataService.MarkDirty(player)
+	LiftService.LiftsChanged:Fire(player)
+	if state then
+		publishValid(player, state)
+	end
+	return true
+end
+
 -- ===== Reconstruction au chargement =====
 
 local function rebuild(player: Player, index: number)
@@ -448,9 +476,17 @@ local function rebuild(player: Player, index: number)
 	if dirty then
 		PlayerDataService.MarkDirty(player)
 	end
-	-- Objectif UpgradeLift si un téléski valide est déjà niv. 2 (aucune seconde prime).
+	-- Objectif UpgradeLift si un téléski valide est déjà niv. 2 (aucune seconde prime). Correctif QA E5-01 : seulement
+	-- si son prix payé couvre le prix complet actuel des niveaux 1 et 2 (un niveau 2 injecté dans une sauvegarde
+	-- corrompue ne donne pas la prime). Limite : après une HAUSSE du prix du téléski, un ancien niv. 2 ne valide plus
+	-- l'objectif à la reconstruction (il l'a normalement déjà validé au moment de l'amélioration).
+	local upgradedPrice = EconomyRules.FullPrice("TBar", 2) or math.huge
 	for _, record in keptRecords do
-		if record.level >= 2 and not ObjectiveService.IsCompleted(player, "UpgradeLift") then
+		if
+			record.level >= 2
+			and record.paid >= upgradedPrice
+			and not ObjectiveService.IsCompleted(player, "UpgradeLift")
+		then
 			ObjectiveService.Complete(player, "UpgradeLift")
 		end
 	end

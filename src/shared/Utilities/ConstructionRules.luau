@@ -154,7 +154,8 @@ end
 
 -- Remboursement d'une démolition (GDD §5) : DemolishRefundPercent (100 %) du prix payé, améliorations
 -- comprises ; objet offert : GiftedRefundPercent (0 %). Entier, arrondi au centime inférieur. Correctif QA
--- E3-04 : le prix payé est d'abord borné au prix catalogue du genre et du niveau (EconomyRules.ClampPaid).
+-- E3-04 : le prix payé est d'abord borné (EconomyRules.ClampPaid : max(plafond historique du genre, prix actuel),
+-- règle E4-03).
 -- `kind` : BuildingKind, "Slope" ou "TBar".
 function ConstructionRules.RefundFor(record: { kind: string, level: number, paid: number, gifted: boolean }): number
 	return EconomyRules.RefundFor(record.kind, record.level, record.paid, record.gifted)

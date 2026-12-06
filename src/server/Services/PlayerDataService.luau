@@ -29,6 +29,8 @@
 --   PlayerDataService.MarkDirty(player)                   -- sauvegarde regroupée sous DIRTY_SAVE_DELAY s
 --   PlayerDataService.SaveAsync(player): boolean          -- yield ; sauvegarde sans libérer le verrou
 --   PlayerDataService.GetStoreName(): string             -- diagnostic ("AUCUN …" si données désactivées)
+--   PlayerDataService.CanResetProfile(): boolean          -- MET_Debug "ResetProfile" permis ? (Studio ET store
+--                                                         -- en mémoire ou suffixé Deployment.DevSuffix)
 --   PlayerDataService.GetAnomalies(): { [string]: number } -- "stationDropped" | "encodedSize" | "sanitized"
 -- Propriété des champs de profile.Data (mutation SYNCHRONE, sans yield entre lecture et écriture, par le seul
 -- service propriétaire, suivie de MarkDirty) : cents, startingBalanceGranted, stats.totalEarned/totalSpent ->
@@ -642,6 +644,21 @@ function PlayerDataService.GetStoreName(): string
 		return `{storeName} (indisponible)`
 	end
 	return if current.isMemory then `{storeName} (mémoire)` else storeName
+end
+
+-- MET_Debug "ResetProfile" : permis seulement en Studio ET si le store est en mémoire ou est le store de test
+-- (nom suffixé Deployment.DevSuffix, "_DEV"). Chaque service propriétaire le revérifie avant d'écrire. Jamais
+-- vrai sur un serveur publié, ni avec des données désactivées ou un store indisponible.
+function PlayerDataService.CanResetProfile(): boolean
+	local current = store
+	if not RunService:IsStudio() or dataDisabled or current == nil then
+		return false
+	end
+	if current.isMemory then
+		return true
+	end
+	local suffix = Deployment.DevSuffix
+	return #suffix > 0 and #storeName > #suffix and storeName:sub(-#suffix) == suffix
 end
 
 -- Compteurs d'anomalies : "stationDropped" (objets écartés), "encodedSize" (profil trop gros ou non codable),

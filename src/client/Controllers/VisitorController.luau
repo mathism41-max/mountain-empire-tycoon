@@ -4,7 +4,8 @@
 -- Principes (GDD v1.1 §5, docs/TechnicalArchitecture.md §3 et §8 quinquies) :
 -- - AFFICHAGE seulement : le serveur simule (VisitorService) et envoie, une fois par seconde, l'état compact de
 --   la vallée où se trouve le personnage (UnreliableRemoteEvent VisitorState, VisitorCodec). Rien n'est renvoyé.
--- - Au plus Economy.Visitors.MaxVisible figurants (10 sur appareil tactile), choisis par VisitorRules.SelectVisible :
+-- - Au plus Economy.Visitors.MaxVisible figurants (15 sur tous les appareils, D3 ; 10 sur appareil tactile en
+--   qualité graphique basse, budget §6 de TechnicalArchitecture), choisis par VisitorRules.SelectVisible :
 --   file du téléski d'abord, puis location et café, puis piste. Figurant = quelques Parts ancrées et soudées,
 --   sans collision, sans requête, sans ombre ; réutilisés (pool), jamais détruits pendant la partie.
 -- - Trajets reconstruits localement depuis les attributs répliqués de la station (gares du téléski, points de la
@@ -217,10 +218,27 @@ local function newCoin(parent: Instance): Coin
 	return { part = part, gui = gui, label = label, startedAt = 0, base = Vector3.zero, active = false }
 end
 
+-- Budget §6 de docs/TechnicalArchitecture.md : Economy.Visitors.MaxVisible (15) sur PC, console ET tactile (D3 :
+-- « ~15 visiteurs visibles ») ; LOW_QUALITY_MAX_VISIBLE seulement sur appareil tactile réglé en qualité graphique
+-- basse (niveau enregistré 1 à LOW_QUALITY_LEVEL ; « automatique » compte comme normal).
+local LOW_QUALITY_MAX_VISIBLE = 10
+local LOW_QUALITY_LEVEL = 3
+
+local function isLowQuality(): boolean
+	local ok, level = pcall(function()
+		return UserSettings():GetService("UserGameSettings").SavedQualityLevel
+	end)
+	if not ok or typeof(level) ~= "EnumItem" or level == Enum.SavedQualitySetting.Automatic then
+		return false
+	end
+	return level.Value >= 1 and level.Value <= LOW_QUALITY_LEVEL
+end
+
 local function visibleMax(): number
-	return if InputController.GetDevice() == "Touch"
-		then math.min(10, Economy.Visitors.MaxVisible)
-		else Economy.Visitors.MaxVisible
+	if InputController.GetDevice() == "Touch" and isLowQuality() then
+		return math.min(LOW_QUALITY_MAX_VISIBLE, Economy.Visitors.MaxVisible)
+	end
+	return Economy.Visitors.MaxVisible
 end
 
 -- ===== Géométrie de la station =====

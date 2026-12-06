@@ -9,6 +9,7 @@ local Economy = require(script.Parent.Parent.Config.Economy)
 local Limits = require(script.Parent.Parent.Config.Limits)
 local Station = require(script.Parent.Station)
 local StationCodec = require(script.Parent.Parent.Utilities.StationCodec)
+local VisitorRules = require(script.Parent.Parent.Utilities.VisitorRules)
 
 -- Version courante du schéma. Toute modification de forme => +1 et une entrée dans MIGRATIONS (testée).
 local CURRENT_SCHEMA_VERSION = 3
@@ -78,7 +79,8 @@ export type MigrationError = "InvalidRecord" | "UnknownVersion" | "NewerVersion"
 
 -- Champ corrigé à l'assainissement du chargement (J1-01) : l'appelant le journalise comme anomalie "sanitized".
 -- `original` : valeur lue (quelconque) ; `corrected` : valeur retenue. Un champ ABSENT complété par sa valeur
--- par défaut n'est pas une correction (cas normal après une migration qui ajoute un champ).
+-- par défaut n'est pas une correction (cas normal après une migration qui ajoute un champ), sauf les champs
+-- obligatoires dont l'absence peut redonner un avantage : startingBalanceGranted (E2-03) et stars (E5-01).
 export type Correction = { field: string, original: unknown, corrected: unknown }
 
 -- Une migration transforme une table de version v en table de version v + 1 (pure, testée).
@@ -254,14 +256,15 @@ local MIGRATIONS: { [number]: Migration } = {
 
 -- J1-01 : un nombre fini est BORNÉ (partie entière puis clamp dans [min, max]) au lieu d'être remis à zéro ;
 -- seule une valeur qui n'est pas un nombre fini prend la valeur de repli. Toute valeur présente et modifiée
--- est ajoutée à `corrections`.
+-- est ajoutée à `corrections`. countAbsent : un champ ABSENT compte aussi comme correction (E2-03, E5-01).
 local function sanitizeInteger(
 	value: unknown,
 	min: number,
 	max: number,
 	fallback: number,
 	field: string,
-	corrections: { Correction }
+	corrections: { Correction },
+	countAbsent: boolean?
 ): number
 	local result: number
 	if isFinite(value) then
@@ -269,7 +272,7 @@ local function sanitizeInteger(
 	else
 		result = fallback
 	end
-	if value ~= nil and value ~= result then
+	if (value ~= nil or countAbsent == true) and value ~= result then
 		table.insert(corrections, { field = field, original = value, corrected = result })
 	end
 	return result
@@ -435,6 +438,14 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 	local function stat(field: string): number
 		return sanitizeInteger(rawStats[field], 0, INT_MAX, 0, `stats.{field}`, corrections)
 	end
+	local reputation = sanitizeNumber(
+		raw.reputation,
+		Economy.Reputation.Min,
+		Economy.Reputation.Max,
+		Economy.Reputation.Start,
+		"reputation",
+		corrections
+	)
 	local data: PlayerData = {
 		schemaVersion = CURRENT_SCHEMA_VERSION,
 		cents = sanitizeInteger(raw.cents, 0, Limits.MaxCents, 0, "cents", corrections),
@@ -458,15 +469,19 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 			chocolatesServed = stat("chocolatesServed"),
 		},
 		objectivesCompleted = sanitizeObjectives(raw.objectivesCompleted, corrections),
-		reputation = sanitizeNumber(
-			raw.reputation,
-			Economy.Reputation.Min,
-			Economy.Reputation.Max,
-			Economy.Reputation.Start,
-			"reputation",
-			corrections
+		reputation = reputation,
+		-- Correctif QA E5-01 : repli = paliers DÉJÀ atteints par la réputation relue (« déjà récompensés », même
+		-- logique qu'E2-03), champ absent compris et journalisé. Un repli à 0 ferait reverser les décorations
+		-- offertes des paliers au prochain gain.
+		stars = sanitizeInteger(
+			raw.stars,
+			0,
+			Limits.SchemaMaxStars,
+			VisitorRules.StarsFor(reputation, 0),
+			"stars",
+			corrections,
+			true
 		),
-		stars = sanitizeInteger(raw.stars, 0, Limits.SchemaMaxStars, 0, "stars", corrections),
 		giftsPending = sanitizeInteger(raw.giftsPending, 0, Limits.SchemaMaxGifts, 0, "giftsPending", corrections),
 		createdAt = createdAt,
 		-- Sans lastSavedAt fiable : createdAt.

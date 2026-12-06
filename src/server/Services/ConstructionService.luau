@@ -47,6 +47,7 @@
 --   ConstructionService.GrantGift(player): boolean                  -- une décoration offerte de plus (VisitorService)
 --   ConstructionService.GetGiftsPending(player): number?
 --   ConstructionService.IsInMaintenance(player): boolean            -- quarantaine de reconstruction (E3-03)
+--   ConstructionService.ResetProfileForDebug(player): boolean       -- MET_Debug "ResetProfile" (Studio, store _DEV)
 --   ConstructionService.GetAnomalies(): { [string]: number }
 --       "rebuildRemoved", "rebuildQuarantine", "paidClamped", "modelMissing"
 -- Remotes : BuildPlace, BuildRemove (Net : débit 5 / 2 par s), BuildUpgrade (3 / 0,5 par s) ; validation Guard
@@ -319,9 +320,6 @@ function ConstructionService.Upgrade(player: Player, id: unknown): (boolean, Act
 	if index == nil or state == nil then
 		return false, "NotOwner", nil, nil
 	end
-	if state.quarantine ~= nil then
-		return false, "Maintenance", nil, nil
-	end
 	if not Guard.Integer(id, 1, Limits.MaxId) then
 		return false, "Invalid", nil, nil
 	end
@@ -332,8 +330,13 @@ function ConstructionService.Upgrade(player: Player, id: unknown): (boolean, Act
 			break
 		end
 	end
+	-- Remarque QA E5-03 : identifiant absent des bâtiments -> "Invalid" AVANT le contrôle de quarantaine, pour
+	-- que UpgradeAny essaie le téléski (sain) même si les bâtiments sont en maintenance.
 	if record == nil then
 		return false, "Invalid", nil, nil
+	end
+	if state.quarantine ~= nil then
+		return false, "Maintenance", nil, record
 	end
 	local cost = if record.gifted then nil else EconomyRules.UpgradeCost(record.kind, record.level)
 	if cost == nil then
@@ -405,6 +408,33 @@ end
 
 function ConstructionService.GetAnomalies(): { [string]: number }
 	return table.clone(anomalies)
+end
+
+-- MET_Debug "ResetProfile" (Studio, store _DEV ou en mémoire : PlayerDataService.CanResetProfile) : retire TOUS
+-- les bâtiments de la station SANS remboursement (le solde est remis à neuf par EconomyService), détruit leurs
+-- modèles, lève une éventuelle quarantaine (liste vide : plus rien à protéger) et remet les décorations offertes
+-- en attente à 0. station.nextId n'est PAS remis à 1 : les identifiants restent uniques dans la session (une
+-- intention en vol vers un ancien identifiant reçoit "Invalid"). Synchrone. false si refusé ou profil absent.
+function ConstructionService.ResetProfileForDebug(player: Player): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or not PlayerDataService.CanResetProfile() then
+		return false
+	end
+	local data = profile.Data
+	table.clear(data.station.buildings)
+	data.giftsPending = 0
+	local state = built[player]
+	if state then
+		for _, model in state.models do
+			model:Destroy()
+		end
+		table.clear(state.models)
+		state.quarantine = nil
+	end
+	player:SetAttribute(PATTR.GiftsPending, 0)
+	PlayerDataService.MarkDirty(player)
+	ConstructionService.BuildingsChanged:Fire(player)
+	return true
 end
 
 -- ===== Reconstruction au chargement =====

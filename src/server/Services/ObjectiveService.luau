@@ -21,6 +21,7 @@
 --   ObjectiveService.IsCompleted(player, objectiveId): boolean
 --   ObjectiveService.GetCompleted(player): { [string]: number }?   -- copie id -> os.time(), nil si non chargé
 --   ObjectiveService.GetCurrent(player): ObjectiveId?               -- objectif affiché, nil si tous réussis
+--   ObjectiveService.ResetProfileForDebug(player): boolean          -- MET_Debug "ResetProfile" (Studio, store _DEV)
 -- Attributs Player : CurrentObjective (string, "" si tous réussis), ObjectivesCompleted (number).
 
 local Players = game:GetService("Players")
@@ -97,6 +98,20 @@ function ObjectiveService.GetCurrent(player: Player): ObjectiveId?
 	end
 	local current = EconomyRules.CurrentObjective(profile.Data.objectivesCompleted)
 	return if current then current.id else nil
+end
+
+-- MET_Debug "ResetProfile" (Studio, store _DEV ou en mémoire : PlayerDataService.CanResetProfile) : vide
+-- l'ensemble des objectifs réussis (profil neuf : toutes les primes redeviennent gagnables une fois). Synchrone.
+function ObjectiveService.ResetProfileForDebug(player: Player): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or not PlayerDataService.CanResetProfile() then
+		return false
+	end
+	local completed = profile.Data.objectivesCompleted
+	table.clear(completed)
+	publish(player, completed)
+	PlayerDataService.MarkDirty(player)
+	return true
 end
 
 -- ===== Cycle de vie =====

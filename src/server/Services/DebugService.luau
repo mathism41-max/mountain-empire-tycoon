@@ -39,6 +39,11 @@
 --   D:Invoke("TimeScale", n?)                      -> n pas simulés par seconde réelle (0 = pause .. 20 ; sans n : valeur en cours)
 --   D:Invoke("Upgrade", id, cible?)                -> ConstructionService.UpgradeAny (même chemin que BuildUpgrade)
 --   D:Invoke("Reputation", valeur?, cible?)        -> fixe la réputation (0..100) ; sans valeur : lecture
+-- Avant le premier test du propriétaire :
+--   D:Invoke("ResetProfile", cible?)              -> profil NEUF (180 € versés une fois, station vide, objectifs
+--                                                    vides, réputation 40, 0 étoile, 0 cadeau, visiteurs vidés),
+--                                                    modèles détruits, sauvegarde ; refusé si le store n'est ni
+--                                                    "_DEV" ni en mémoire (PlayerDataService.CanResetProfile)
 --   Avec des coordonnées en vararg, un nombre IMPAIR d'arguments numériques veut dire que le dernier est un UserId.
 -- cible (TOUJOURS en dernier) : UserId (number), nom (string), Player, ou nil = premier joueur présent.
 -- Montants en CENTIMES entiers (18000 = 180,00 €). Chaque réponse est une table { ok: boolean, error: string?, ... } ;
@@ -139,6 +144,7 @@ COMMANDS.Help = function(): Reply
 			"TimeScale [n]",
 			"Upgrade <id> [cible]",
 			"Reputation [valeur] [cible]",
+			"ResetProfile [cible]",
 		},
 	}
 end
@@ -711,6 +717,78 @@ COMMANDS.Reputation = function(value: unknown, target: unknown): Reply
 		giftsPending = player:GetAttribute(ATTR.GiftsPending),
 		currentObjective = player:GetAttribute(ATTR.CurrentObjective),
 		cents = balanceOf(player),
+	}
+end
+
+-- ===== Remise à zéro du profil (Studio, store _DEV ou en mémoire) =====
+
+-- Chaque champ est remis à neuf par SON service propriétaire (règle E2-05) : DebugService n'écrit rien dans le
+-- profil. Ordre : station d'abord (sans remboursement ; la station se ferme), puis objectifs, argent, réputation
+-- et visiteurs, ouverture forcée retirée ; tout dans le même pas synchrone (aucune seconde de simulation ne
+-- s'intercale), puis une sauvegarde (yield). Compteurs de session (temps de jeu, sessions, dates) conservés.
+COMMANDS.ResetProfile = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local storeName = PlayerDataService.GetStoreName()
+	if not RunService:IsStudio() or not PlayerDataService.CanResetProfile() then
+		return { ok = false, error = `refusé : store "{storeName}" (seulement Studio, store _DEV ou en mémoire)` }
+	end
+	if PlayerDataService.GetProfile(player) == nil then
+		return { ok = false, error = "profil non chargé" }
+	end
+	local before = balanceOf(player)
+	local steps: { [string]: boolean } = {
+		slopes = SlopeService.ResetProfileForDebug(player),
+		lifts = LiftService.ResetProfileForDebug(player),
+		buildings = ConstructionService.ResetProfileForDebug(player),
+		objectives = ObjectiveService.ResetProfileForDebug(player),
+		economy = EconomyService.ResetProfileForDebug(player),
+		visitors = VisitorService.ResetProfileForDebug(player),
+	}
+	local allDone = true
+	for _, done in steps do
+		allDone = allDone and done
+	end
+	if StationService.IsForced(player) then
+		StationService.SetForceOpen(player, false)
+	else
+		StationService.Refresh(player)
+	end
+	local saved = PlayerDataService.SaveAsync(player)
+	local profile = PlayerDataService.GetProfile(player)
+	local index = ValleyService.GetValleyIndex(player)
+	local station = if index then ValleyService.GetStationFolder(index) else nil
+	local after = balanceOf(player)
+	print(
+		`[Debug] Studio : profil de {player.UserId} remis à neuf (store {storeName}) : `
+			.. `{if allDone then "complet" else "INCOMPLET"}, sauvegarde {if saved then "faite" else "échouée"}`
+	)
+	return {
+		ok = allDone and saved,
+		error = if not allDone
+			then "remise à zéro incomplète (voir steps)"
+			elseif not saved then "sauvegarde échouée (voir la sortie)"
+			else nil,
+		storeName = storeName,
+		steps = steps,
+		saved = saved,
+		before = before,
+		cents = after,
+		text = if after then Format.Money(after) else nil,
+		startingBalanceGranted = if profile then profile.Data.startingBalanceGranted else nil,
+		objectivesCompleted = player:GetAttribute(ATTR.ObjectivesCompleted),
+		currentObjective = player:GetAttribute(ATTR.CurrentObjective),
+		reputation = player:GetAttribute(ATTR.Reputation),
+		stars = player:GetAttribute(ATTR.Stars),
+		giftsPending = player:GetAttribute(ATTR.GiftsPending),
+		buildings = if profile then #profile.Data.station.buildings else nil,
+		slopes = if profile then #profile.Data.station.slopes else nil,
+		lifts = if profile then #profile.Data.station.lifts else nil,
+		models = if station then #station:GetChildren() else nil,
+		stationOpen = StationService.IsOpen(player),
+		visitors = VisitorService.GetDebugState(player),
 	}
 end
 

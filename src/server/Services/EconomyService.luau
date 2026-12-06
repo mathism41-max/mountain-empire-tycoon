@@ -30,6 +30,7 @@
 --   EconomyService.IssueObjectivePayer(): (Player, number) -> boolean  -- une seule fois (ObjectiveService)
 --   EconomyService.TryDebit(player, cents, reason: DebitReason): boolean
 --   EconomyService.GetAnomalies(): { [string]: number }
+--   EconomyService.ResetProfileForDebug(player): boolean  -- MET_Debug "ResetProfile" (Studio, store _DEV)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -205,6 +206,27 @@ end
 -- Compteurs d'anomalies : "largeCredit", "earnRate", "balanceCap", "debugOutsideStudio", "reservedReason".
 function EconomyService.GetAnomalies(): { [string]: number }
 	return table.clone(anomalies)
+end
+
+-- MET_Debug "ResetProfile" (Studio, store _DEV ou en mémoire : PlayerDataService.CanResetProfile) : argent d'un
+-- profil NEUF après son premier chargement : solde = Economy.StartingBalance (versé une fois : drapeau
+-- startingBalanceGranted = true, il ne sera pas reversé au prochain chargement), totaux gagnés / dépensés à 0
+-- (le solde de départ ne compte pas comme gagné), fenêtre "earnRate" vidée. Signal BalanceChanged (raison
+-- "Debug"), attribut Cents, MarkDirty. Synchrone. false si refusé ou profil absent.
+function EconomyService.ResetProfileForDebug(player: Player): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or not IS_STUDIO or not PlayerDataService.CanResetProfile() then
+		return false
+	end
+	local data = profile.Data
+	local before = data.cents
+	data.cents = Economy.StartingBalance
+	data.startingBalanceGranted = true
+	data.stats.totalEarned = 0
+	data.stats.totalSpent = 0
+	earnWindows[player] = nil
+	publish(player, data.cents, data.cents - before, "Debug")
+	return true
 end
 
 -- ===== Cycle de vie =====

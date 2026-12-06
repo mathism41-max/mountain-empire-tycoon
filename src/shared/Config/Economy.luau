@@ -10,12 +10,16 @@
 --   aucun bonus ni multiplicateur vendu en Robux. DEC-011 / DEC-013 : gains hors ligne à 0 jusqu'à l'alpha.
 -- - Tous les blocs sont lus depuis le jalon 5 : Visitors, Satisfaction, Reputation, Prices et les temps de
 --   service par Utilities/VisitorRules (simulation des visiteurs) ; Level2Cost par EconomyRules.UpgradeCost.
--- - Valeurs absentes du GDD ajoutées au jalon 5, marquées PROVISOIRE (à valider par game-economy) :
---   Visitors.HappyBubbleSatisfaction, Reputation.GiftsPerStar.
+-- - Valeurs ajoutées au jalon 5 et validées par game-economy (GDD v1.2) : Visitors.HappyBubbleSatisfaction,
+--   Reputation.GiftsPerStar.
+-- - Règle E4-03 (GDD v1.2 §5) : RefundCeilings = plafond HISTORIQUE du prix payé par genre (ne peut que monter) ;
+--   la borne de `paid` vaut max(plafond, prix actuel) (EconomyRules.MaxPaid). Vérifié au chargement : chaque
+--   plafond >= prix complet actuel du genre (tous niveaux).
 -- Cohérence vérifiée au chargement (assert) et par tests/unit/Economy.spec.
 
 local ConfigChecks = require(script.Parent.Parent.Utilities.ConfigChecks)
 local EconomyTypes = require(script.Parent.Parent.Types.Economy)
+local VisitorCodec = require(script.Parent.Parent.Utilities.VisitorCodec)
 
 type ObjectiveSpec = EconomyTypes.ObjectiveSpec
 
@@ -82,8 +86,8 @@ export type VisitorsConfig = {
 	WalkInSeconds: number,
 	WalkOutSeconds: number,
 	SkiSpeed: number, -- m/s
-	-- Jalon 5 (PROVISOIRE, à valider par game-economy) : satisfaction prévue à partir de laquelle un skieur
-	-- affiche la bulle « Super piste ! » pendant sa dernière descente (cosmétique, aucun effet sur l'argent).
+	-- Jalon 5 (validé GDD v1.2) : satisfaction prévue à partir de laquelle un skieur affiche la bulle
+	-- « Super piste ! » pendant sa dernière descente (cosmétique, aucun effet sur l'argent).
 	HappyBubbleSatisfaction: number,
 }
 
@@ -108,9 +112,21 @@ export type ReputationConfig = {
 	Max: number,
 	Smoothing: number,
 	Stars: { number }, -- paliers croissants (1, 2, 3 étoiles)
-	-- Jalon 5 (PROVISOIRE, à valider par game-economy) : décorations offertes à chaque palier atteint (la
-	-- prochaine décoration posée, au choix du joueur, est gratuite et marquée « offerte » : remboursement 0 €).
+	-- Jalon 5 (validé GDD v1.2) : décorations offertes à chaque palier atteint (la prochaine décoration posée,
+	-- au choix du joueur, est gratuite et marquée « offerte » : remboursement 0 €).
 	GiftsPerStar: number,
+}
+
+-- Règle E4-03 : plafond historique du prix payé par genre (centimes). Valeurs qui ne peuvent QUE monter
+-- (tests/unit/Economy.spec fige les minimums). Clés = genres du GDD (le téléski sauvegardé "TBar" -> Lift).
+export type RefundCeilingsConfig = {
+	Slope: number,
+	Lift: number,
+	Rental: number,
+	Cafe: number,
+	Tree: number,
+	Bench: number,
+	Lamp: number,
 }
 
 export type OfflineIncomeConfig = {
@@ -138,6 +154,7 @@ export type EconomyConfig = {
 	Objectives: { ObjectiveSpec }, -- ordre = ordre d'affichage
 	DemolishRefundPercent: number, -- % du prix payé (améliorations comprises)
 	GiftedRefundPercent: number, -- objet offert (palier de réputation)
+	RefundCeilings: RefundCeilingsConfig,
 	OfflineIncome: OfflineIncomeConfig,
 	Guards: GuardsConfig,
 }
@@ -217,7 +234,7 @@ local Economy: EconomyConfig = deepFreeze({
 		WalkInSeconds = 20,
 		WalkOutSeconds = 15,
 		SkiSpeed = 8,
-		HappyBubbleSatisfaction = 70, -- PROVISOIRE (jalon 5), à valider par game-economy
+		HappyBubbleSatisfaction = 70, -- validé (GDD v1.2)
 	},
 
 	Satisfaction = {
@@ -241,7 +258,7 @@ local Economy: EconomyConfig = deepFreeze({
 		Max = 100,
 		Smoothing = 0.05,
 		Stars = { 50, 65, 80 },
-		GiftsPerStar = 1, -- PROVISOIRE (jalon 5), à valider par game-economy : 1 décoration au choix par palier
+		GiftsPerStar = 1, -- validé (GDD v1.2) : 1 décoration au choix par palier
 	},
 
 	-- GDD §5 : une seule ligne affichée (le premier objectif non réussi), validation dans n'importe quel ordre,
@@ -313,6 +330,17 @@ local Economy: EconomyConfig = deepFreeze({
 	DemolishRefundPercent = 100,
 	GiftedRefundPercent = 0,
 
+	-- Règle E4-03 (GDD v1.2 §5, §6) : prix les plus hauts jamais publiés, tous niveaux compris. NE JAMAIS BAISSER.
+	RefundCeilings = {
+		Slope = 8_000, -- 80,00 € : 40 € + 0,10 €/m x 400 m
+		Lift = 25_000, -- 250,00 € : 100 € + niv. 2 150 €
+		Rental = 16_500, -- 165,00 € : 45 € + 120 €
+		Cafe = 20_000, -- 200,00 € : 100 € + 100 €
+		Tree = 300, -- 3,00 €
+		Bench = 500, -- 5,00 €
+		Lamp = 800, -- 8,00 €
+	},
+
 	OfflineIncome = {
 		Rate = 0, -- DEC-013 : coupé jusqu'à l'alpha
 		MaxHours = 0,
@@ -367,7 +395,20 @@ do
 		isPositiveInteger(visitors.MaxSimulated) and isPositiveInteger(visitors.MaxVisible),
 		"[Config.Economy] Visitors.MaxSimulated / MaxVisible"
 	)
-	assert(visitors.MaxSimulated <= 255, "[Config.Economy] Visitors.MaxSimulated > 255 (instantané sur 1 octet)")
+	assert(
+		visitors.MaxSimulated <= VisitorCodec.MaxVisitors,
+		"[Config.Economy] Visitors.MaxSimulated > 255 (instantané sur 1 octet)"
+	)
+	-- Correctif QA E5-02 : l'instantané VisitorState doit tenir dans un UnreliableRemoteEvent (sinon jeté sans erreur).
+	local snapshotProblem = ConfigChecks.SnapshotSize(
+		visitors.MaxSimulated,
+		VisitorCodec.HeaderBytes,
+		VisitorCodec.VisitorBytes,
+		VisitorCodec.MaxBytes
+	)
+	if snapshotProblem then
+		error(snapshotProblem)
+	end
 	assert(visitors.NoGearShare >= 0 and visitors.NoGearShare <= 1, "[Config.Economy] Visitors.NoGearShare")
 	assert(isPositiveInteger(visitors.Descents), "[Config.Economy] Visitors.Descents")
 	assert(visitors.SkiSpeed > 0 and lift.SpeedMps > 0, "[Config.Economy] vitesses")
@@ -389,6 +430,19 @@ do
 		reputation.GiftsPerStar >= 0 and math.floor(reputation.GiftsPerStar) == reputation.GiftsPerStar,
 		"[Config.Economy] Reputation.GiftsPerStar"
 	)
+	-- Règle E4-03 : chaque plafond historique >= prix complet actuel du genre (pose + améliorations).
+	local ceilingProblem = ConfigChecks.RefundCeilings(Economy.RefundCeilings :: any, {
+		Slope = slope.BaseCost + slope.CostPerMeter * math.ceil(slope.MaxLength),
+		Lift = lift.Cost + lift.Level2Cost,
+		Rental = Economy.Rental.Cost + Economy.Rental.Level2Cost,
+		Cafe = Economy.Cafe.Cost + Economy.Cafe.Level2Cost,
+		Tree = Economy.Decor.Tree,
+		Bench = Economy.Decor.Bench,
+		Lamp = Economy.Decor.Lamp,
+	})
+	if ceilingProblem then
+		error(ceilingProblem)
+	end
 end
 
 return Economy

@@ -1,5 +1,5 @@
 --!strict
--- Economy.spec : tests de Config/Economy (cohérence GDD v1.1, D11), ConfigChecks (E3-05), EconomyRules (débit, crédit, objectifs, prix de piste, prix payé borné E3-04) et Format.Money. Propriétaire : lead-luau-developer.
+-- Economy.spec : tests de Config/Economy (cohérence GDD v1.1, D11), ConfigChecks (E3-05, E5-02, E4-03), EconomyRules (débit, crédit, objectifs, prix de piste, prix payé borné E3-04 / E4-03) et Format.Money. Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -367,20 +367,93 @@ return function(test: TestKit.TestFn)
 		Equal(Economy.StartingBalance, EconomyRules.SlopeCost(Economy.Slope.MaxLength) + Economy.Lift.Cost)
 	end)
 
-	test("E3-04 : prix payé maximal légitime par genre et niveau", function()
-		Equal(EconomyRules.MaxPaid("Rental", 1), Economy.Rental.Cost)
-		Equal(EconomyRules.MaxPaid("Rental", 2), Economy.Rental.Cost + Economy.Rental.Level2Cost)
-		Equal(EconomyRules.MaxPaid("Rental", 8), Economy.Rental.Cost + Economy.Rental.Level2Cost, "niveau > définis")
-		Equal(EconomyRules.MaxPaid("Rental", 0), Economy.Rental.Cost, "niveau < 1 : niveau 1")
-		Equal(EconomyRules.MaxPaid("Cafe", 2), Economy.Cafe.Cost + Economy.Cafe.Level2Cost)
-		Equal(EconomyRules.MaxPaid("Tree", 3), Economy.Decor.Tree, "décoration : un seul niveau")
-		Equal(EconomyRules.MaxPaid("Bench", 1), Economy.Decor.Bench)
-		Equal(EconomyRules.MaxPaid("Lamp", 1), Economy.Decor.Lamp)
-		Equal(EconomyRules.MaxPaid("TBar", 1), Economy.Lift.Cost)
-		Equal(EconomyRules.MaxPaid("TBar", 2), Economy.Lift.Cost + Economy.Lift.Level2Cost)
-		Equal(EconomyRules.MaxPaid("Slope", 1), 8_000, "piste la plus longue")
+	test("prix catalogue actuel par genre et niveau (FullPrice)", function()
+		Equal(EconomyRules.FullPrice("Rental", 1), Economy.Rental.Cost)
+		Equal(EconomyRules.FullPrice("Rental", 2), Economy.Rental.Cost + Economy.Rental.Level2Cost)
+		Equal(EconomyRules.FullPrice("Rental", 8), Economy.Rental.Cost + Economy.Rental.Level2Cost, "niveau > définis")
+		Equal(EconomyRules.FullPrice("Rental", 0), Economy.Rental.Cost, "niveau < 1 : niveau 1")
+		Equal(EconomyRules.FullPrice("Cafe", 2), Economy.Cafe.Cost + Economy.Cafe.Level2Cost)
+		Equal(EconomyRules.FullPrice("Tree", 3), Economy.Decor.Tree, "décoration : un seul niveau")
+		Equal(EconomyRules.FullPrice("TBar", 1), Economy.Lift.Cost)
+		Equal(EconomyRules.FullPrice("TBar", 2), Economy.Lift.Cost + Economy.Lift.Level2Cost)
+		Equal(EconomyRules.FullPrice("Slope", 1), 8_000, "piste la plus longue")
+		Nil(EconomyRules.FullPrice("Hotel", 1), "genre inconnu")
+		Nil(EconomyRules.FullPrice(nil, 1))
+	end)
+
+	test("E3-04 + E4-03 : prix payé maximal = max(plafond historique du genre, prix actuel)", function()
+		local ceilings = Economy.RefundCeilings
+		Equal(EconomyRules.MaxPaid("Rental", 1), ceilings.Rental, "plafond du genre, quel que soit le niveau")
+		Equal(EconomyRules.MaxPaid("Rental", 2), ceilings.Rental)
+		Equal(EconomyRules.MaxPaid("Cafe", 2), ceilings.Cafe)
+		Equal(EconomyRules.MaxPaid("Tree", 3), ceilings.Tree)
+		Equal(EconomyRules.MaxPaid("Bench", 1), ceilings.Bench)
+		Equal(EconomyRules.MaxPaid("Lamp", 1), ceilings.Lamp)
+		Equal(EconomyRules.MaxPaid("TBar", 1), ceilings.Lift, "téléski sauvegardé TBar -> clé Lift")
+		Equal(EconomyRules.MaxPaid("TBar", 2), ceilings.Lift)
+		Equal(EconomyRules.MaxPaid("Slope", 1), ceilings.Slope)
 		Nil(EconomyRules.MaxPaid("Hotel", 1), "genre inconnu")
 		Nil(EconomyRules.MaxPaid(nil, 1))
+		local topLevels: { [string]: number } =
+			{ Rental = 2, Cafe = 2, Tree = 1, Bench = 1, Lamp = 1, TBar = 2, Slope = 1 }
+		for kind, level in topLevels do
+			True(
+				(EconomyRules.MaxPaid(kind, level) :: number) >= (EconomyRules.FullPrice(kind, level) :: number),
+				`{kind} : borne >= prix complet actuel`
+			)
+		end
+	end)
+
+	test("E4-03 : plafonds historiques figés (ils ne peuvent que monter) et contrôlés au chargement", function()
+		-- Valeurs validées (GDD v1.2 §6). Si ce test échoue parce qu'un plafond a BAISSÉ : interdit (règle E4-03).
+		-- Un plafond qui MONTE est permis : relever alors le minimum ci-dessous.
+		local minimums: { [string]: number } =
+			{ Slope = 8_000, Lift = 25_000, Rental = 16_500, Cafe = 20_000, Tree = 300, Bench = 500, Lamp = 800 }
+		local ceilings = Economy.RefundCeilings :: any
+		for kind, minimum in minimums do
+			True(typeof(ceilings[kind]) == "number" and ceilings[kind] >= minimum, `{kind} : plafond >= {minimum}`)
+		end
+		local full: { [string]: number } = {
+			Slope = EconomyRules.SlopeCost(Economy.Slope.MaxLength),
+			Lift = Economy.Lift.Cost + Economy.Lift.Level2Cost,
+			Rental = Economy.Rental.Cost + Economy.Rental.Level2Cost,
+			Cafe = Economy.Cafe.Cost + Economy.Cafe.Level2Cost,
+			Tree = Economy.Decor.Tree,
+			Bench = Economy.Decor.Bench,
+			Lamp = Economy.Decor.Lamp,
+		}
+		Nil(ConfigChecks.RefundCeilings(ceilings, full), "Config actuelle")
+		True(ConfigChecks.RefundCeilings({ Slope = 8_000 }, { Slope = 9_000 }) ~= nil, "plafond < prix complet")
+		True(ConfigChecks.RefundCeilings({}, { Lift = 25_000 }) ~= nil, "plafond absent")
+		True(ConfigChecks.RefundCeilings({ Lift = 0 / 0 }, { Lift = 1 }) ~= nil, "NaN")
+		True(ConfigChecks.RefundCeilings({ Lift = 2.5 }, { Lift = 1 }) ~= nil, "non entier")
+		True(ConfigChecks.RefundCeilings({ Lift = "25000" }, { Lift = 1 }) ~= nil, "chaîne")
+		Nil(ConfigChecks.RefundCeilings({ Lift = 30_000 }, { Lift = 25_000 }), "plafond au-dessus : permis")
+	end)
+
+	test("E4-03 (GDD §8 critère 10) : après une baisse de prix, le prix payé reste remboursé en entier", function()
+		-- Objet posé à 100 € (paid = 10 000), plafond historique 100 €, prix baissé à 80 € dans la Config.
+		local bound = EconomyRules.RefundBound(10_000, 8_000)
+		Equal(bound, 10_000, "la borne ne suit pas la baisse")
+		local kept, corrected = EconomyRules.ClampToBound(10_000, bound)
+		Equal(kept, 10_000, "démolir -> +100,00 €")
+		Equal(corrected, false, "aucune anomalie paidClamped")
+		Equal(EconomyRules.RefundBound(10_000, 12_000), 12_000, "hausse au-delà du plafond : prix actuel")
+		Equal(EconomyRules.RefundBound(nil, 8_000), 8_000, "sans plafond : prix actuel")
+		local clipped, clippedFlag = EconomyRules.ClampToBound(999_999, bound)
+		Equal(clipped, 10_000, "sauvegarde corrompue : bornée")
+		Equal(clippedFlag, true)
+		local nan, nanFlag = EconomyRules.ClampToBound(0 / 0, bound)
+		Equal(nan, 0)
+		Equal(nanFlag, true)
+	end)
+
+	test("E5-02 : l'instantané des visiteurs tient dans un UnreliableRemoteEvent", function()
+		Nil(ConfigChecks.SnapshotSize(Economy.Visitors.MaxSimulated, 13, 6, 900), "Config actuelle (253 octets)")
+		Nil(ConfigChecks.SnapshotSize(147, 13, 6, 900), "147 visiteurs : 895 octets")
+		True(ConfigChecks.SnapshotSize(148, 13, 6, 900) ~= nil, "148 visiteurs : 901 octets, jeté par Roblox")
+		True(ConfigChecks.SnapshotSize(0, 13, 6, 900) ~= nil, "zéro")
+		True(ConfigChecks.SnapshotSize(0 / 0, 13, 6, 900) ~= nil, "NaN")
 	end)
 
 	test("E3-04 : remboursement d'un prix payé corrompu borné au catalogue", function()
@@ -390,14 +463,18 @@ return function(test: TestKit.TestFn)
 			"banc à 100 000 € -> 5 €"
 		)
 		Equal(EconomyRules.RefundFor("Slope", 1, Limits.MaxCents, false), 8_000, "piste -> 80 € au plus")
-		Equal(EconomyRules.RefundFor("TBar", 1, 25_000, false), Economy.Lift.Cost, "téléski niv. 1 : 100 €")
+		Equal(
+			EconomyRules.RefundFor("TBar", 1, 99_999, false),
+			Economy.RefundCeilings.Lift,
+			"téléski : plafond du genre (E4-03 : 250 €, niveau ignoré)"
+		)
 		Equal(EconomyRules.RefundFor("Cafe", 1, 7_000, false), 7_000, "prix payé légitime inférieur : gardé")
 		Equal(EconomyRules.RefundFor("Cafe", 1, -50, false), 0, "négatif -> 0")
 		Equal(EconomyRules.RefundFor("Cafe", 1, 0 / 0, false), 0, "NaN -> 0")
 		Equal(EconomyRules.RefundFor("Cafe", 1, Economy.Cafe.Cost, true), 0, "offert -> 0")
 		Equal(EconomyRules.RefundFor("Hotel", 1, 5_000, false), 0, "genre inconnu -> 0")
 		local fixed, corrected = EconomyRules.ClampPaid("Lamp", 1, 999_999)
-		Equal(fixed, Economy.Decor.Lamp)
+		Equal(fixed, Economy.RefundCeilings.Lamp)
 		Equal(corrected, true)
 		local same, untouched = EconomyRules.ClampPaid("Lamp", 1, Economy.Decor.Lamp)
 		Equal(same, Economy.Decor.Lamp)
