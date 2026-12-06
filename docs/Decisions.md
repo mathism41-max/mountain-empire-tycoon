@@ -85,3 +85,9 @@ Recopiée depuis docs/Audit_2026-12-06.md (« Décisions du créateur » et sect
 - **D11** : le revenu principal vient des clients de la station ; **aucun argent ne tombe automatiquement en continu**. Des bonus ponctuels en argent rythment la progression : primes d'objectif, de bonne note du Guide des Neiges, de course gagnée, cadeaux entre amis **plafonnés par jour**, récompense de retour cumulable, prime de fin de saison, « bonnes surprises ». Chaque bonus vaut environ quelques minutes des revenus actuels et reste minoritaire. Gains hors ligne possibles mais plafonnés (quelques heures, fraction du revenu). Multiplicateurs temporaires cumulables avec plafond. **Aucun bonus ni multiplicateur vendu en Robux.**
 - Monnaie unique en euros et centimes, prix crédibles au départ (chocolat chaud ~2 €, forfait débutant ~5 €) ; croissance par le nombre de clients et les services haut de gamme.
 - Chaque nouvelle idée est vérifiée contre ces règles avant d'être retenue.
+
+## DEC-013 — Hors ligne, dameuse, place de test publiée (2026-12-06)
+Réponses du propriétaire (« 1. oui 2. phase 2 go 3. oui ») :
+1. Gains hors ligne **coupés jusqu'à l'alpha** (confirmé malgré D11 qui les autorise plafonnés plus tard).
+2. **Dameuse en phase 2**, pas dans le prototype D3.
+3. Accord pour **publier MET_Sandbox en place de test privée** (expérience séparée, jamais le vrai jeu), avec « Enable Studio Access to API Services », pour tester la persistance réelle (store `MET_PlayerData_DEV`). Publication faite par le propriétaire.
