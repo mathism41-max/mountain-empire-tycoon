@@ -119,3 +119,11 @@ Le propriétaire demande de « lancer la phase 2 avec l'agent qui correspond » 
 - Agent **ui-ux** créé (`.claude/agents/ui-ux.md`, D10) : propriétaire de `docs/ui/` et `src/client/UI/`. Priorité n°1 : prise en main.
 - À sa demande, l'agent **art-blender-artist** prépare dès maintenant le kit visuel de la phase 3 (« le plus de visuels possible »), sans rien importer (D7) ; les modèles n'entrent dans le jeu qu'en phase 3 (DEC-018).
 - Règle de 2 agents en parallèle maintenue : UI/UX démarre quand la tâche en cours du Lead Luau (pose de piste en quelques clics) est terminée.
+
+## DEC-020 — Critère de qualité : la satisfaction en jouant (2026-12-06)
+Exigence du propriétaire, sans changer l'ordre du plan : le jeu doit être **satisfaisant à chaque action**.
+- Chaque pose, achat, amélioration, prime et palier donne un retour **visuel + sonore + vibration manette** (HapticService ; réglable et désactivable dans les Paramètres, D10).
+- Toujours une prochaine chose à faire, visible à l'écran (objectif suivant, problème lisible, prix et temps estimé : GDD §2).
+- Petits sons courts et agréables, originaux ou de la bibliothèque gratuite de Roblox (aucun fournisseur payant, import par le propriétaire).
+- Le moins possible de bugs de collision et de gravité : visiteurs sans physique (déjà le cas), objets ancrés, tests de collision de l'avatar à chaque porte par le QA.
+- Pris en charge par l'UI/UX dès la phase 2 ; ajouté au GDD comme critère d'acceptation.
