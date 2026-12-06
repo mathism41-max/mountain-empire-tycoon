@@ -94,3 +94,13 @@ Nombre d'images à envoyer : **3**. Réglages : `AlphaMode = Overlay` (défaut),
 - Forme : chenilles larges à crampons transversaux et 5 galets visibles, roue tendeuse avant surélevée, barbotin arrière denté ; cabine avancée à grand pare-brise légèrement incliné vers l'avant, montants noirs, toit à visière avec 6 phares de travail et 2 gyrophares, rétroviseurs sur bras, poignées ; compartiment moteur en coin avec grille latérale et échappement ; plateau arrière à rambarde tubulaire ; lame en U (moule concave, ailes repliées à 28°, couteau d'usure, rambarde) sur bras et vérins ; fraise arrière (attelage, carter en arc, tambour à 5 couronnes de dents, peigne de finition en caoutchouc à 22 dents).
 - Proportions : calées sur l'emprise du greybox (13 × 23,5 studs), donc plus compactes qu'une vraie dameuse (≈ 5,5 × 9 m) ; la cabine est dimensionnée pour un avatar Roblox assis (Art Bible §1 : échelle de l'avatar, pas l'échelle humaine).
 - La couleur de repli (Color) est ignorée par Roblox quand une SurfaceAppearance avec ColorMap est présente (seulement `_Iron`).
+
+## Import dans MET_Sandbox (Studio Director, 2026-12-07)
+
+Accord du créateur le 2026-12-07 (« Oui pour tout ») : import, budget porté à 8 000 triangles, couleurs carrosserie / toit / lame personnalisables.
+- Modèle envoyé : asset **103723839286343** ; `insert_asset` puis `FinishImport` : 9 MeshParts, taille 13,60 × 11,11 × 25,55 (facteur 3,5723, lien de package retiré), rangé à `ReplicatedStorage.MET_Assets.Vehicles.MET_Vehicle_Groomer_A`. Lame (`_Accent`) côté −Z : contrôlé.
+- Finition (contenu de `finish_groomer_studio.luau`) exécutée : 9 MeshParts finies, `DriverSeat` à (0 ; 7,29 ; −5,02) dans le repère du pivot.
+- Images `blue_metal_plate` (assetType Image) : couleur **139268169430696**, normale **103084138398873**, rugosité **93232989096008** ; SurfaceAppearance posée sur `_Iron`.
+- Captures (copie dans `Workspace.MET_TestCompare`, à côté du garage greybox) : `docs/reports/dameuse-test/studio-qualite-haute.jpg`, `studio-profil-qualite-haute.jpg`, `studio-qualite-basse.jpg`, `studio-vue-large-qualite-haute.jpg`. Chenilles posées au sol. La barre noire à gauche des vues larges est la clôture du décor (`Dressing_Abandoned`), pas la dameuse.
+- Statut : **importé dans Studio**. Pas encore vérifié en jeu : `BuildingModels.CreateGroomer` (dameuse en route) prend déjà ce modèle ; le garage pose encore le greybox en dur (`buildGarage`, à changer par le Lead), puis test de conduite et de la palette en Play.
+- Place sauvegardée (version 105).
