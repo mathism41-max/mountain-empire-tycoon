@@ -5,7 +5,7 @@
 -- - IsOpen(player) est la SEULE source de « station ouverte » côté serveur : ConstructionService (déblocage de
 --   la location, du café et des décorations) et, aux jalons suivants, VisitorService la lisent.
 -- - Calcul : StationRules.IsOpen(profile.Data.station) (piste reliée au téléski) OU ouverture forcée.
---   SlopeService et LiftService (jalons suivants) appelleront Refresh(player) après chaque modification.
+--   SlopeService et LiftService (jalon 4) appellent Refresh(player) après chaque pose, démolition et reconstruction.
 -- - Ouverture forcée : Studio SEULEMENT (MET_Debug "ForceOpen"), jamais sauvegardée, refusée hors Studio. Elle
 --   ne valide PAS l'objectif « OpenStation » (aucune prime pour une ouverture de test).
 -- - Passage naturel à « ouverte » : ObjectiveService.Complete(player, "OpenStation") (une seule prime).

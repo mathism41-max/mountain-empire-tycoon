@@ -24,10 +24,13 @@ ALLOWED = {
         "server/Services/ConstructionService.luau",
         "shared/Utilities/StationCodec.luau",
         "shared/Types/PlayerData.luau",  # migration v1 -> v2 (out.station = ...)
+        # Jalon 4 (valide par le Studio Director, 2026-12-06) :
+        "server/Services/SlopeService.luau",
+        "server/Services/LiftService.luau",
+        "shared/Utilities/StationLedger.luau",  # InsertThenPay / RemoveThenRefund (E3-01, E3-02)
+        "client/Controllers/BuildController.luau",  # copie locale pour l'apercu, aucun effet serveur
         # A decommenter seulement quand le service ecrit reellement la station :
         # "server/Services/StationService.luau",
-        # "server/Services/SlopeService.luau",
-        # "server/Services/LiftService.luau",
     ],
     # Profil entier : remplacer profile.Data contourne toutes les regles ci-dessus.
     "profile": [

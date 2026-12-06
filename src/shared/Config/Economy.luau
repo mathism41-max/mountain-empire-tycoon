@@ -5,13 +5,16 @@
 --
 -- Conventions :
 -- - MONTANTS en CENTIMES ENTIERS (5,00 € = 500). Affichage : Utilities/Format.Money.
--- - Distances en MÈTRES (conversion en studs à la construction, jalon suivant), durées en secondes.
+-- - Distances en MÈTRES (conversion en studs : Config/World.MetersToStuds, jalon 4), durées en secondes.
 -- - D11 / DEC-012 : aucun revenu continu sans clients (pas d'aide de la commune), primes ponctuelles seulement,
 --   aucun bonus ni multiplicateur vendu en Robux. DEC-011 / DEC-013 : gains hors ligne à 0 jusqu'à l'alpha.
 -- - Les blocs Slope, Lift, Rental, Cafe, Decor, Prices, Visitors, Satisfaction, Reputation sont reportés du GDD
---   pour les jalons suivants ; au jalon 2, seuls StartingBalance, Objectives, OfflineIncome et Guards sont lus.
+--   pour les jalons suivants. Lus au jalon 4 : StartingBalance, Objectives, OfflineIncome, Guards, prix des
+--   bâtiments, Demolish/GiftedRefundPercent, Slope (prix, longueurs, points, liaison, couleurs) et Lift (prix,
+--   longueurs, pylônes).
 -- Cohérence vérifiée au chargement (assert) et par tests/unit/Economy.spec.
 
+local ConfigChecks = require(script.Parent.Parent.Utilities.ConfigChecks)
 local EconomyTypes = require(script.Parent.Parent.Types.Economy)
 
 type ObjectiveSpec = EconomyTypes.ObjectiveSpec
@@ -328,6 +331,28 @@ do
 	end
 	assert(isPositiveInteger(Economy.StartingBalance), "[Config.Economy] StartingBalance invalide")
 	assert(Economy.OfflineIncome.Rate == 0, "[Config.Economy] Gains hors ligne interdits avant l'alpha (DEC-013)")
+	-- Correctif QA E3-05 : pourcentages de remboursement dans [0, 100], offert <= payé.
+	local refundProblem = ConfigChecks.RefundPercents(Economy.DemolishRefundPercent, Economy.GiftedRefundPercent)
+	if refundProblem then
+		error(refundProblem)
+	end
+	-- Jalon 4 : bornes de la piste et du téléski utilisables par SlopeRules / LiftRules.
+	local slope, lift = Economy.Slope, Economy.Lift
+	assert(
+		slope.MinPoints >= 2 and slope.MaxPoints >= slope.MinPoints,
+		"[Config.Economy] Slope.Min/MaxPoints invalides"
+	)
+	assert(slope.MinLength > 0 and slope.MaxLength >= slope.MinLength, "[Config.Economy] Slope.Min/MaxLength invalides")
+	assert(lift.MinLength > 0 and lift.MaxLength >= lift.MinLength, "[Config.Economy] Lift.Min/MaxLength invalides")
+	assert(slope.StationReach > 0 and lift.PylonSpacing > 0, "[Config.Economy] StationReach / PylonSpacing invalides")
+	assert(
+		isPositiveInteger(slope.BaseCost) and isPositiveInteger(lift.Cost),
+		"[Config.Economy] prix piste / téléski"
+	)
+	assert(
+		slope.CostPerMeter >= 0 and math.floor(slope.CostPerMeter) == slope.CostPerMeter,
+		"[Config.Economy] CostPerMeter"
+	)
 end
 
 return Economy

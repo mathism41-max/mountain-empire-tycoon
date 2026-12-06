@@ -22,18 +22,28 @@ export type RemoteSpec = {
 export type Catalog = { [string]: RemoteSpec }
 
 -- Noms des Remotes déclarées (évite les fautes de frappe : Net.FireClient(Network.Names.ActionResult, ...)).
-export type RemoteName = "ActionResult" | "BuildPlace" | "BuildRemove"
+export type RemoteName =
+	"ActionResult"
+	| "BuildPlace"
+	| "BuildRemove"
+	| "SlopePlace"
+	| "SlopeRemove"
+	| "LiftPlace"
+	| "LiftRemove"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
 
--- Catalogue du prototype D3, jalon 3 : ActionResult (ToClient), BuildPlace et BuildRemove (ToServer).
+-- Catalogue du prototype D3, jalon 4 : ActionResult (ToClient) ; BuildPlace, BuildRemove (jalon 3) ; SlopePlace,
+-- SlopeRemove, LiftPlace, LiftRemove (jalon 4) (ToServer).
 -- - TutorialAdvance (jalon 1) est SUPPRIMÉE : les objectifs sont validés uniquement par le serveur
 --   (ObjectiveService.Complete) ; aucune Remote ne permet au client de réclamer une prime ni de créditer
 --   (GDD §8 critère 16).
 -- - BuildPlace / BuildRemove : INTENTIONS seulement (genre, position locale 2D, cran de rotation ; identifiant).
 --   Aucun prix, aucune hauteur, aucun résultat n'est accepté du client : ConstructionService recalcule tout.
--- - SlopeCommit, SlopeRemove, LiftPlace, LiftRemove (§4) arriveront avec leurs services, pas avant.
+-- - SlopePlace / SlopeRemove / LiftPlace / LiftRemove (jalon 4) : INTENTIONS seulement (points de contrôle locaux,
+--   2 gares locales ; identifiant). Longueur, hauteurs, pentes, couleur, prix et pylônes sont recalculés par
+--   SlopeService / LiftService. (L'ancien nom prévu « SlopeCommit » est remplacé par SlopePlace.)
 local REMOTES: Catalog = {
 	-- Serveur -> client : résultat d'une intention (au plus un par intention). Charge : ClientContract.ActionResult.
 	-- Un FireServer client sur cette Remote est ignoré et compté (Net, rejet "direction").
@@ -57,12 +67,47 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 5, refillPerSecond = 2 }),
 		description = "Client -> serveur : démolir un de ses bâtiments (identifiant)",
 	},
+	-- Client -> serveur : (points: { number }) tableau PLAT { x1, z1, x2, z2, ... } de 2 x (Economy.Slope.MinPoints
+	-- .. MaxPoints) nombres finis, |v| <= Limits.CoordinateLimit, repère LOCAL, du départ (haut) à l'arrivée (bas).
+	-- Débit bas : un tracé est une action rare (le client vérifie d'abord l'aperçu). Réponse : ActionResult.
+	SlopePlace = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : tracer la piste (points de contrôle locaux)",
+	},
+	-- Client -> serveur : (id: entier 1..Limits.MaxId) de SA piste. Réponse : ActionResult (remboursement).
+	SlopeRemove = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : démolir sa piste (identifiant)",
+	},
+	-- Client -> serveur : (bx, bz, tx, tz) gares aval puis amont, repère LOCAL, finis, |v| <= CoordinateLimit.
+	-- Le serveur inverse les gares si la « gare amont » est plus basse. Réponse : ActionResult.
+	LiftPlace = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : poser le téléski (2 gares locales)",
+	},
+	-- Client -> serveur : (id: entier 1..Limits.MaxId) de SON téléski. Réponse : ActionResult (remboursement).
+	LiftRemove = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : démolir son téléski (identifiant)",
+	},
 }
 
 local NAMES = table.freeze({
 	ActionResult = "ActionResult" :: RemoteName,
 	BuildPlace = "BuildPlace" :: RemoteName,
 	BuildRemove = "BuildRemove" :: RemoteName,
+	SlopePlace = "SlopePlace" :: RemoteName,
+	SlopeRemove = "SlopeRemove" :: RemoteName,
+	LiftPlace = "LiftPlace" :: RemoteName,
+	LiftRemove = "LiftRemove" :: RemoteName,
 })
 
 for name in NAMES do

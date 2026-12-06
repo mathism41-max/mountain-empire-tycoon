@@ -1,5 +1,5 @@
 --!strict
--- HudController : HUD minimal du prototype (solde, objectif et sa prime, état de la station, catalogue de construction avec prix, aides de commandes, messages, boutons tactiles). Propriétaire : lead-luau-developer.
+-- HudController : HUD minimal du prototype (solde, objectif et sa prime, état de la station, catalogue de construction avec prix — piste, téléski, bâtiments —, prix et longueur de la piste en direct, aides de commandes, messages, boutons tactiles). Propriétaire : lead-luau-developer.
 --
 -- Règles (skill game-ui-design, D6 PS5 d'abord ; docs/TechnicalArchitecture.md §7) :
 -- - Tailles relatives (Scale) et texte borné (UITextSizeConstraint) ; zone sûre : ScreenInsets CoreUISafeInsets
@@ -20,9 +20,11 @@ local Types = Shared:WaitForChild("Types")
 local Utilities = Shared:WaitForChild("Utilities")
 local Buildings = require(Config:WaitForChild("Buildings"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
+local Economy = require(Config:WaitForChild("Economy"))
 local EconomyRules = require(Utilities:WaitForChild("EconomyRules"))
 local Format = require(Utilities:WaitForChild("Format"))
 local InputActions = require(Config:WaitForChild("InputActions"))
+local TrackModels = require(Utilities:WaitForChild("TrackModels"))
 
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
@@ -42,6 +44,7 @@ local COLORS = table.freeze({
 })
 
 local TOAST_SECONDS = 3.5
+local SLOPE_MIN_COST = EconomyRules.SlopeCost(Economy.Slope.MinLength) -- piste la plus courte (55,00 €)
 local DELTA_SECONDS = 2.5
 
 local HudController = {}
@@ -167,8 +170,12 @@ local function buildCatalog(bar: Frame)
 		Padding = UDim.new(0.012, 0),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, catalog)
-	for order, kind in Buildings.Order do
+	for order, kind in BuildController.Entries do
 		local spec = Buildings.Specs[kind]
+		local price = if kind == "Slope"
+			then Strings.Track.PriceFrom .. Format.Money(SLOPE_MIN_COST)
+			elseif kind == "Lift" then Format.Money(Economy.Lift.Cost)
+			else Format.Money(spec.cost)
 		local button = make("TextButton", {
 			Name = kind,
 			LayoutOrder = order,
@@ -177,7 +184,7 @@ local function buildCatalog(bar: Frame)
 			Selectable = false,
 			BackgroundColor3 = COLORS.Panel,
 			BackgroundTransparency = 0.1,
-			Size = UDim2.fromScale(0.185, 0.95),
+			Size = UDim2.fromScale(0.135, 0.95),
 		}, catalog) :: TextButton
 		button:SetAttribute(BLOCKS_POINTER, true)
 		corner(button)
@@ -192,14 +199,14 @@ local function buildCatalog(bar: Frame)
 			Position = UDim2.fromScale(0.05, 0.08),
 			Size = UDim2.fromScale(0.9, 0.48),
 			TextXAlignment = Enum.TextXAlignment.Center,
-			Text = spec.displayName,
+			Text = BuildController.DisplayName(kind),
 		}, 26)
 		textLabel("Price", button, {
 			Position = UDim2.fromScale(0.05, 0.58),
 			Size = UDim2.fromScale(0.9, 0.36),
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Font = Enum.Font.Gotham,
-			Text = Format.Money(spec.cost),
+			Text = price,
 		}, 24)
 		button.Activated:Connect(function()
 			BuildController.SelectKind(kind)
@@ -382,22 +389,43 @@ local function refreshWallet()
 	)
 end
 
-local function buildHints(device: InputController.Device): string
+local function buildHints(device: InputController.Device, category: string): string
 	if device == "Touch" then
 		return "Vise avec le centre de l'écran"
 	end
 	local function key(name: InputActions.ActionName): string
 		return InputController.GetLabel(name, device)
 	end
-	local parts = {
-		`{key("Confirm")} : {Strings.Actions.Confirm}`,
-		`{key("RotateLeft")}/{key("RotateRight")} : {Strings.Actions.Rotate}`,
-		`{key("SelectPrev")}/{key("SelectNext")} : {Strings.Actions.Select}`,
-		`{key("Remove")} : {Strings.Actions.RemoveHold}`,
-		`{key("Cancel")} : {Strings.Actions.Cancel}`,
-		`{key("CameraPan")} : {Strings.Actions.Pan}`,
-		`{key("CameraZoom")} : {Strings.Actions.Zoom}`,
-	}
+	local first: { string }
+	if category == "Slope" then
+		first = {
+			`{key("Confirm")} : {Strings.Actions.AddPoint}`,
+			`{key("RotateLeft")} : {Strings.Actions.UndoPoint}`,
+			`{key("RotateRight")} : {Strings.Actions.ValidateTrace}`,
+		}
+	elseif category == "Lift" then
+		first = {
+			`{key("Confirm")} : {Strings.Actions.PlaceStation}`,
+			`{key("RotateLeft")} : {Strings.Actions.UndoStation}`,
+		}
+	else
+		first = {
+			`{key("Confirm")} : {Strings.Actions.Confirm}`,
+			`{key("RotateLeft")}/{key("RotateRight")} : {Strings.Actions.Rotate}`,
+		}
+	end
+	local parts = table.clone(first)
+	for _, part in
+		{
+			`{key("SelectPrev")}/{key("SelectNext")} : {Strings.Actions.Select}`,
+			`{key("Remove")} : {Strings.Actions.RemoveHold}`,
+			`{key("Cancel")} : {Strings.Actions.Cancel}`,
+			`{key("CameraPan")} : {Strings.Actions.Pan}`,
+			`{key("CameraZoom")} : {Strings.Actions.Zoom}`,
+		}
+	do
+		table.insert(parts, part)
+	end
 	return table.concat(parts, "  ·  ")
 end
 
@@ -421,6 +449,22 @@ local function refreshBuild()
 	for name, button in touchButtons do
 		button.Visible = if name == "ToggleBuild" then status.mode == "Explore" else status.mode == "Build"
 	end
+	-- L1 / R1 changent de sens selon l'entrée (pivoter / retirer, valider / reprendre).
+	local function touchLabel(name: string): TextLabel?
+		local button = touchButtons[name]
+		local label = if button then button:FindFirstChild("Label") else nil
+		return if label and label:IsA("TextLabel") then label else nil
+	end
+	local leftLabel, rightLabel = touchLabel("RotateLeft"), touchLabel("RotateRight")
+	if leftLabel then
+		leftLabel.Text = if status.category == "Slope"
+			then Strings.Track.TouchUndoPoint
+			elseif status.category == "Lift" then Strings.Track.TouchUndoStation
+			else Strings.Touch.RotateLeft
+	end
+	if rightLabel then
+		rightLabel.Text = if status.category == "Slope" then Strings.Track.TouchValidate else Strings.Touch.RotateRight
+	end
 	if not building then
 		return
 	end
@@ -433,33 +477,79 @@ local function refreshBuild()
 		if stroke then
 			stroke.Enabled = kind == status.kind
 		end
-		local locked = spec.requiresOpen and not open
-		local affordable = typeof(cents) == "number" and cents >= spec.cost
+		local locked, done, cost, priceText = false, false, 0, ""
+		if kind == "Slope" then
+			locked, done, cost = false, status.slopeCount > 0, SLOPE_MIN_COST
+			priceText = if done then Strings.Track.SlopeDone else Strings.Track.PriceFrom .. Format.Money(cost)
+		elseif kind == "Lift" then
+			locked, done, cost = false, status.liftCount > 0, Economy.Lift.Cost
+			priceText = if done then Strings.Track.LiftDone else Format.Money(cost)
+		else
+			locked, done, cost = spec.requiresOpen and not open, false, spec.cost
+			priceText = if locked then Strings.Hud.Locked else Format.Money(cost)
+		end
+		local affordable = typeof(cents) == "number" and cents >= cost
 		local price = button:FindFirstChild("Price") :: TextLabel?
 		if price then
-			price.Text = if locked then Strings.Hud.Locked else Format.Money(spec.cost)
-			price.TextColor3 = if locked then COLORS.Muted elseif affordable then COLORS.Text else COLORS.Error
+			price.Text = priceText
+			price.TextColor3 = if locked or done then COLORS.Muted elseif affordable then COLORS.Text else COLORS.Error
 		end
-		button.BackgroundTransparency = if locked then 0.55 else 0.1
+		button.BackgroundTransparency = if locked or done then 0.55 else 0.1
 	end
-	-- Ligne d'état : démolition en cours, bâtiment visé, validité de l'emplacement.
+	-- Ligne d'état : démolition en cours, objet visé, puis aperçu de l'action en cours.
 	local spec = Buildings.Specs[status.kind]
-	local name = if spec then spec.displayName else status.kind
+	local name = BuildController.DisplayName(status.kind)
 	local removeKey = InputController.GetLabel("Remove", device)
+	local track = status.track
 	if status.removeProgress > 0 then
 		setText("BuildStatus", `Démolition… {math.floor(status.removeProgress * 100)} %`, COLORS.Warm)
 	elseif status.hoverKind then
-		local hovered = Buildings.Specs[status.hoverKind]
 		local refund = Format.Money(status.hoverRefund or 0)
 		setText(
 			"BuildStatus",
-			`{if hovered then hovered.displayName else "?"} : {removeKey} {Strings.Actions.RemoveHold} (+{refund})`,
+			`{BuildController.DisplayName(status.hoverKind)} : {removeKey} {Strings.Actions.RemoveHold} (+{refund})`,
 			COLORS.Warm
 		)
 	elseif status.pending then
 		setText("BuildStatus", Strings.Errors.Busy, COLORS.Info)
 	elseif not status.hasTarget then
 		setText("BuildStatus", Strings.Errors.NoTarget, COLORS.Muted)
+	elseif status.category == "Slope" and track then
+		local validateKey = InputController.GetLabel("RotateRight", device)
+		local suffix = if track.ready then ` · {validateKey} : {Strings.Track.ReadyToValidate}` else ""
+		if not status.valid then
+			setText(
+				"BuildStatus",
+				BuildController.ErrorText(status.reason, status.cost, "Slope") .. suffix,
+				COLORS.Error
+			)
+		elseif track.lengthMeters and track.cost then
+			local difficulty = track.difficulty or "Green"
+			setText(
+				"BuildStatus",
+				Strings.SlopeStatus(
+					track.placedPoints + 1,
+					track.lengthMeters,
+					Format.Money(track.cost),
+					(Strings.Difficulty :: any)[difficulty] or ""
+				) .. suffix,
+				(TrackModels.DifficultyColors :: any)[difficulty] or COLORS.Success
+			)
+		else
+			setText("BuildStatus", Strings.Track.SlopeStart, COLORS.Success)
+		end
+	elseif status.category == "Lift" and track then
+		if not status.valid then
+			setText("BuildStatus", BuildController.ErrorText(status.reason, status.cost, "Lift"), COLORS.Error)
+		elseif track.placedPoints == 0 then
+			setText("BuildStatus", `{Strings.Track.LiftBottom} · {Format.Money(Economy.Lift.Cost)}`, COLORS.Success)
+		else
+			setText(
+				"BuildStatus",
+				Strings.LiftStatus(track.lengthMeters or 0, Format.Money(track.cost or Economy.Lift.Cost)),
+				COLORS.Success
+			)
+		end
 	elseif status.valid then
 		setText(
 			"BuildStatus",
@@ -467,9 +557,9 @@ local function refreshBuild()
 			COLORS.Success
 		)
 	else
-		setText("BuildStatus", BuildController.ErrorText(status.reason, if spec then spec.cost else nil), COLORS.Error)
+		setText("BuildStatus", BuildController.ErrorText(status.reason, status.cost, status.kind), COLORS.Error)
 	end
-	setText("BuildHints", buildHints(device))
+	setText("BuildHints", buildHints(device, status.category))
 end
 
 -- ===== Cycle de vie =====

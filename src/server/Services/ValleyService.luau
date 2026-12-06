@@ -32,6 +32,8 @@
 --   ValleyService.GetStationFolder(index): Folder?
 --   ValleyService.GetSpawnCFrame(index): CFrame?
 --   ValleyService.GetMapError(): string?
+--   ValleyService.GetCharacterLocal(player): Vector2?          -- personnage (HumanoidRootPart) dans le plan local de
+--                                                              -- SA vallée ; nil sans vallée ni personnage (E3-06)
 --   ValleyService.GetValleyCount(): number
 
 local CollectionService = game:GetService("CollectionService")
@@ -364,6 +366,19 @@ end
 
 function ValleyService.GetMapError(): string?
 	return mapError
+end
+
+-- Correctif QA E3-06 : position du personnage (HumanoidRootPart) dans le plan local de la vallée du joueur, pour
+-- le contrôle de portée de la construction. nil si le joueur n'a pas de vallée ou pas de personnage.
+function ValleyService.GetCharacterLocal(player: Player): Vector2?
+	local state = players[player]
+	local valley = if state then valleys[state.index] else nil
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if valley == nil or root == nil or not root:IsA("BasePart") then
+		return nil
+	end
+	return BuildGeometry.ToLocal(valley.originCFrame, root.Position)
 end
 
 function ValleyService.GetValleyCount(): number

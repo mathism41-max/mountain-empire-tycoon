@@ -155,6 +155,67 @@ function BuildGeometry.RectsOverlap(
 	return true
 end
 
+-- ===== Lignes (piste, téléski, portée ; jalon 4) =====
+
+-- Distance du point p au segment [a, b] du plan.
+function BuildGeometry.DistanceToSegment(p: Vector2, a: Vector2, b: Vector2): number
+	local ab = b - a
+	local lengthSquared = ab:Dot(ab)
+	if lengthSquared < 1e-12 then
+		return (p - a).Magnitude
+	end
+	local t = math.clamp((p - a):Dot(ab) / lengthSquared, 0, 1)
+	return (p - (a + ab * t)).Magnitude
+end
+
+-- Distance du point p à une ligne brisée (un seul point : distance à ce point). math.huge si la liste est vide.
+function BuildGeometry.DistanceToPolyline(p: Vector2, path: { Vector2 }): number
+	if #path == 0 then
+		return math.huge
+	end
+	if #path == 1 then
+		return (p - path[1]).Magnitude
+	end
+	local best = math.huge
+	for index = 1, #path - 1 do
+		best = math.min(best, BuildGeometry.DistanceToSegment(p, path[index], path[index + 1]))
+	end
+	return best
+end
+
+-- Échantillons d'une ligne brisée : chaque tronçon est découpé en parts égales d'au plus `step` studs ; les
+-- points de contrôle sont tous inclus, sans doublon. Renvoie aussi, pour chaque point de contrôle, l'indice de
+-- son échantillon (controlIndex[i]).
+function BuildGeometry.SamplePath(path: { Vector2 }, step: number): ({ Vector2 }, { number })
+	local samples: { Vector2 } = {}
+	local controlIndex: { number } = {}
+	if #path == 0 then
+		return samples, controlIndex
+	end
+	local safeStep = math.max(step, 0.5)
+	for index = 1, #path - 1 do
+		local a, b = path[index], path[index + 1]
+		local count = math.max(1, math.ceil((b - a).Magnitude / safeStep))
+		table.insert(controlIndex, #samples + 1)
+		for k = 0, count - 1 do
+			table.insert(samples, a + (b - a) * (k / count))
+		end
+	end
+	table.insert(controlIndex, #samples + 1)
+	table.insert(samples, path[#path])
+	return samples, controlIndex
+end
+
+-- Tous les points sont-ils dans au moins une zone ?
+function BuildGeometry.AllInZones(zones: { Zone }, points: { Vector2 }): boolean
+	for _, point in points do
+		if not BuildGeometry.PointInAnyZone(zones, point) then
+			return false
+		end
+	end
+	return true
+end
+
 -- ===== Repère de la vallée =====
 
 -- Point du monde -> plan local de la vallée (X, Z dans le repère Origin).

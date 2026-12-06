@@ -25,7 +25,9 @@ export type BuildingRecord = {
 	paid: number,
 	gifted: boolean,
 }
--- width en studs ; points de contrôle du tracé, 2..Limits.MaxSlopePoints. paid : centimes payés pour ce tracé.
+-- width en studs ; points de contrôle du tracé, 2..Limits.MaxSlopePoints (jeu : Economy.Slope.MinPoints..MaxPoints,
+-- du départ en haut à l'arrivée en bas). paid : centimes payés pour ce tracé.
+-- LiftRecord : bottom = gare aval (en bas), top = gare amont (en haut), repère local.
 export type SlopeRecord = { id: number, width: number, paid: number, points: { Vector2 } }
 export type LiftRecord = { id: number, kind: LiftKind, bottom: Vector2, top: Vector2, level: number, paid: number }
 
@@ -39,25 +41,28 @@ export type StationData = {
 
 -- Refus d'une action (ActionResult.error). "Locked" (jalon 3) : élément verrouillé tant que la station n'est
 -- pas ouverte (GDD §5 : location, café et décorations se débloquent à l'ouverture).
-export type ActionError = "NotLoaded" | "NotOwner" | "OutOfZone" | "Overlap" | "Cap" | "Funds" | "Invalid" | "Locked"
+-- Jalon 4 (piste, téléski ; correctif QA E3-06) :
+--   TooShort / TooLong : longueur hors bornes (piste 150-400 m, téléski 150-350 m : Config/Economy)
+--   NotDownhill        : un tronçon de piste ne descend pas, ou le téléski ne monte pas la pente
+--   NotLinked          : départ / arrivée de piste à plus de Slope.StationReach des gares (quand les deux existent)
+--   TooFar             : point visé trop loin du personnage (Limits.MaxBuildReach ; GDD §5 « distance »)
+export type ActionError =
+	"NotLoaded"
+	| "NotOwner"
+	| "OutOfZone"
+	| "Overlap"
+	| "Cap"
+	| "Funds"
+	| "Invalid"
+	| "Locked"
+	| "TooShort"
+	| "TooLong"
+	| "NotDownhill"
+	| "NotLinked"
+	| "TooFar"
 
--- Métriques calculées par le serveur (jamais sauvegardées, jamais acceptées du client).
-export type SlopeInfo = {
-	id: number,
-	length: number,
-	maxGradient: number,
-	difficulty: Difficulty,
-	startWorld: Vector3,
-	endWorld: Vector3,
-}
-export type LiftInfo = {
-	id: number,
-	length: number,
-	rideSeconds: number,
-	capacityPerMinute: number,
-	bottomWorld: Vector3,
-	topWorld: Vector3,
-}
+-- Métriques calculées par le serveur (jamais sauvegardées, jamais acceptées du client) : Utilities/SlopeRules
+-- (SlopeMetrics) et Utilities/LiftRules (LiftMetrics), jalon 4.
 
 -- ===== Forme codée sur disque (Utilities/StationCodec) =====
 -- Coordonnées quantifiées au demi-stud : x2 = arrondi(x * 2), entiers.

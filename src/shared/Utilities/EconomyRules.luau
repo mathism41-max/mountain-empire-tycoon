@@ -73,6 +73,63 @@ function EconomyRules.IsPublicCreditReason(reason: unknown): boolean
 	return typeof(reason) == "string" and PUBLIC_CREDIT_REASONS[reason] == true
 end
 
+-- ===== Prix calculés et remboursements (jalon 4, correctif QA E3-04) =====
+
+-- Prix d'une piste (GDD §5) : Slope.BaseCost + Slope.CostPerMeter par mètre, longueur arrondie au mètre
+-- SUPÉRIEUR (la tolérance de 1e-6 m évite qu'un bruit de calcul, 150.0000001 m, coûte un mètre de plus).
+function EconomyRules.SlopeCost(lengthMeters: number): number
+	local meters = math.max(0, math.ceil(lengthMeters - 1e-6))
+	return Economy.Slope.BaseCost + Economy.Slope.CostPerMeter * meters
+end
+
+-- Coût de chaque niveau (niveau 1 = prix de pose, puis améliorations), par genre d'objet sauvegardé.
+-- "Slope" : la piste la plus longue autorisée (Slope.MaxLength) ; "TBar" : le téléski.
+local LEVEL_COSTS: { [string]: { number } } = table.freeze({
+	Rental = table.freeze({ Economy.Rental.Cost, Economy.Rental.Level2Cost }),
+	Cafe = table.freeze({ Economy.Cafe.Cost, Economy.Cafe.Level2Cost }),
+	Tree = table.freeze({ Economy.Decor.Tree }),
+	Bench = table.freeze({ Economy.Decor.Bench }),
+	Lamp = table.freeze({ Economy.Decor.Lamp }),
+	TBar = table.freeze({ Economy.Lift.Cost, Economy.Lift.Level2Cost }),
+	Slope = table.freeze({ EconomyRules.SlopeCost(Economy.Slope.MaxLength) }),
+})
+
+-- E3-04 : prix payé MAXIMAL légitime d'un objet de ce genre à ce niveau (somme des coûts des niveaux 1..level
+-- de la Config ; un niveau au-delà des niveaux définis compte comme le dernier niveau défini). nil si genre
+-- inconnu. Sert à borner `paid` relu d'une sauvegarde (corrompue ou éditée à la main).
+function EconomyRules.MaxPaid(kind: unknown, level: unknown): number?
+	local costs = if typeof(kind) == "string" then LEVEL_COSTS[kind] else nil
+	if costs == nil then
+		return nil
+	end
+	local levelNumber = if typeof(level) == "number" and level == level then math.floor(level) else 1
+	local total = 0
+	for index = 1, math.clamp(levelNumber, 1, #costs) do
+		total += costs[index]
+	end
+	return total
+end
+
+-- Prix payé borné dans [0, MaxPaid(kind, level)] (entier). Renvoie (valeur bornée, corrigée ?). Genre inconnu :
+-- 0 (aucun remboursement possible pour un objet que la Config ne connaît pas).
+function EconomyRules.ClampPaid(kind: unknown, level: unknown, paid: unknown): (number, boolean)
+	local max = EconomyRules.MaxPaid(kind, level) or 0
+	if typeof(paid) ~= "number" or paid ~= paid then
+		return 0, true
+	end
+	local clamped = math.clamp(math.floor(paid), 0, max)
+	return clamped, clamped ~= paid
+end
+
+-- Remboursement d'une démolition (GDD §5) : DemolishRefundPercent (100 %) du prix payé, améliorations comprises ;
+-- objet offert : GiftedRefundPercent (0 %). Prix payé borné par ClampPaid (E3-04). Entier, arrondi au centime
+-- inférieur, jamais négatif.
+function EconomyRules.RefundFor(kind: unknown, level: unknown, paid: unknown, gifted: boolean): number
+	local base = EconomyRules.ClampPaid(kind, level, paid)
+	local percent = if gifted then Economy.GiftedRefundPercent else Economy.DemolishRefundPercent
+	return math.max(0, math.floor(base * percent / 100))
+end
+
 -- ===== Objectifs =====
 
 function EconomyRules.GetObjective(id: unknown): ObjectiveSpec?

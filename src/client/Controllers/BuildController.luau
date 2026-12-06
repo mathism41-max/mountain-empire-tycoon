@@ -1,23 +1,32 @@
 --!strict
--- BuildController : mode construction côté client (aperçu fantôme, rotation par crans, caméra de construction, pose, démolition maintenue) ; n'envoie que des intentions. Propriétaire : lead-luau-developer.
+-- BuildController : mode construction côté client (bâtiments : fantôme, rotation ; piste : tracé point par point ; téléski : 2 gares ; caméra de construction, démolition maintenue) ; n'envoie que des intentions. Propriétaire : lead-luau-developer.
 --
--- Principes (D6, GDD §5 et §7 ; docs/TechnicalArchitecture.md §4 et §7) :
--- - Le client n'envoie que des INTENTIONS : BuildPlace(kind, x, z locaux, cran) et BuildRemove(id). Le serveur
---   décide (ConstructionService) et répond par ActionResult. La validité affichée (vert / rouge) est INDICATIVE :
---   mêmes règles pures (ConstructionRules) appliquées aux données répliquées (zones, bâtiments, solde, ouverture).
--- - Entrées par l'Input Action System seulement (InputController) : contexte Explore (ToggleBuild) et Build
---   (Confirm, Cancel, RotateLeft/Right, SelectPrev/Next, Remove maintenu, CameraPan, CameraZoom).
+-- Principes (D6, GDD §5 et §7 ; docs/TechnicalArchitecture.md §4, §7, §8 quater) :
+-- - Le client n'envoie que des INTENTIONS : BuildPlace(kind, x, z, cran), BuildRemove(id), SlopePlace(points
+--   locaux à plat), SlopeRemove(id), LiftPlace(bx, bz, tx, tz), LiftRemove(id). Le serveur décide et répond par
+--   ActionResult. La validité affichée (vert / couleur de piste / rouge) est INDICATIVE : mêmes règles pures
+--   (ConstructionRules, SlopeRules, LiftRules) appliquées aux données répliquées (zones, objets, solde,
+--   ouverture, personnage) et au même terrain (rayon vertical local).
+-- - Entrées par l'Input Action System seulement (InputController). Catalogue : Piste, Téléski, puis bâtiments
+--   (SelectPrev / SelectNext). Sens des boutons selon l'entrée choisie (manette PS5 d'abord) :
+--     bâtiment : Croix poser, L1 / R1 pivoter ;
+--     piste    : Croix poser un point (du haut vers le bas), L1 retirer le dernier point, R1 valider le tracé ;
+--     téléski  : Croix gare du bas puis gare du haut (pose), L1 reprendre la gare du bas ;
+--     partout  : Carré maintenu démolir l'objet visé (bâtiment, piste, téléski), Rond quitter.
 -- - Visée : manette et tactile -> centre de l'écran ; clavier-souris -> position de la souris (lue, non liée).
 -- - Caméra de construction (manette, clavier-souris) : vue plongeante à 55°, déplacement CameraPan, zoom
---   CameraZoom, bornée au gabarit de la vallée ; personnage immobilisé. Tactile (minimal) : caméra normale,
---   le joueur marche avec le stick à l'écran et vise au centre.
+--   CameraZoom, bornée au gabarit de la vallée ; personnage immobilisé. Tactile (minimal) : caméra normale.
 --
 -- API (pour HudController) :
+--   BuildController.Entries : { string }                   -- "Slope", "Lift", puis Config/Buildings.Order
 --   BuildController.StateChanged : Signal<()>             -- relire GetStatus()
 --   BuildController.Message : Signal<(string, Tone)>       -- texte à afficher (succès, refus, info)
 --   BuildController.GetStatus(): Status
 --   BuildController.SelectKind(kind)                       -- clic sur le catalogue du HUD
+--   BuildController.DisplayName(kind): string
+--   BuildController.ErrorText(code, cost, kind?): string
 --   BuildController.SetPointerBlocker(predicate)           -- le HUD dit si la souris est sur l'interface
+--   BuildController.Trigger(actionName)                    -- repli tactile
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -35,11 +44,17 @@ local BuildingModels = require(Utilities:WaitForChild("BuildingModels"))
 local Buildings = require(Config:WaitForChild("Buildings"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
 local ConstructionRules = require(Utilities:WaitForChild("ConstructionRules"))
+local Economy = require(Config:WaitForChild("Economy"))
+local EconomyRules = require(Utilities:WaitForChild("EconomyRules"))
 local Format = require(Utilities:WaitForChild("Format"))
 local InputActions = require(Config:WaitForChild("InputActions"))
+local LiftRules = require(Utilities:WaitForChild("LiftRules"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Types:WaitForChild("Network"))
 local Signal = require(Utilities:WaitForChild("Signal"))
+local SlopeRules = require(Utilities:WaitForChild("SlopeRules"))
+local StationRules = require(Utilities:WaitForChild("StationRules"))
+local TrackModels = require(Utilities:WaitForChild("TrackModels"))
 local World = require(Config:WaitForChild("World"))
 
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
@@ -50,17 +65,33 @@ type Placed = ConstructionRules.Placed
 
 export type Mode = "Explore" | "Build"
 export type Tone = "success" | "error" | "info"
+export type Category = "Building" | "Slope" | "Lift"
+-- Aperçu de la piste ou du téléski en cours (indicatif).
+export type TrackStatus = {
+	category: "Slope" | "Lift",
+	placedPoints: number, -- points posés (piste) ou gares posées (téléski : 0 ou 1)
+	lengthMeters: number?, -- longueur de l'aperçu (points posés + point visé)
+	cost: number?, -- prix de l'aperçu (centimes)
+	difficulty: string?, -- couleur de l'aperçu (piste)
+	ready: boolean, -- piste : le tracé posé peut être validé (R1) ; téléski : la 2e gare peut être posée
+	readyReason: string?, -- refus du tracé posé (piste)
+}
 export type Status = {
 	ready: boolean, -- profil chargé et vallée connue
 	mode: Mode,
-	kind: string, -- genre sélectionné
-	rot: number, -- cran 0..23
+	kind: string, -- entrée sélectionnée ("Slope", "Lift" ou BuildingKind)
+	category: Category,
+	rot: number, -- cran 0..23 (bâtiments)
 	hasTarget: boolean, -- le pointeur vise le sol de la vallée
-	valid: boolean, -- validité locale indicative
-	reason: string?, -- ActionError local si invalide
-	hoverId: number?, -- bâtiment visé (démolition)
-	hoverKind: string?,
-	hoverRefund: number?, -- remboursement attendu (centimes) du bâtiment visé, indicatif
+	valid: boolean, -- validité locale indicative de l'action Confirm
+	reason: string?, -- ActionError (ou code local) si invalide
+	cost: number?, -- prix indicatif de l'action en cours (centimes)
+	track: TrackStatus?,
+	slopeCount: number, -- pistes déjà posées (répliqué)
+	liftCount: number, -- téléskis déjà posés (répliqué)
+	hoverId: number?, -- objet visé (démolition)
+	hoverKind: string?, -- BuildingKind, "Slope" ou "Lift"
+	hoverRefund: number?, -- remboursement attendu (centimes), indicatif
 	removeProgress: number, -- 0..1 pendant le maintien de Remove
 	pending: boolean, -- une intention attend sa réponse
 }
@@ -69,30 +100,48 @@ type ValleyView = {
 	index: number,
 	model: Model,
 	originCFrame: CFrame,
-	zones: { Zone },
-	zoneParts: { BasePart },
+	zones: { [string]: { Zone } }, -- par ZoneKind
+	zoneParts: { [string]: { BasePart } },
 	station: Folder,
 	boundsMin: Vector3,
 	boundsMax: Vector3,
 }
 
+type PlacedSlope = { id: number, points: { Vector2 } } -- départ et arrivée seulement (attributs)
+
 local RENDER_STEP_NAME = "MET_Build"
 local PITCH = math.rad(55)
-local ZOOM_MIN, ZOOM_MAX, ZOOM_START = 30, 260, 110
+local ZOOM_MIN, ZOOM_MAX, ZOOM_START = 30, 320, 110
 local PAN_SPEED = 1.2 -- fraction de la distance de caméra par seconde
 local ZOOM_SPEED = 160 -- studs par seconde
 local PENDING_TIMEOUT = 3
 local GHOST_VALID = Color3.fromRGB(70, 210, 110)
 local GHOST_INVALID = Color3.fromRGB(230, 70, 70)
-local ZONE_COLOR = Color3.fromRGB(120, 220, 150)
+local ZONE_COLORS: { [string]: Color3 } = {
+	Building = Color3.fromRGB(120, 220, 150),
+	Slope = Color3.fromRGB(120, 180, 255),
+	Lift = Color3.fromRGB(255, 190, 110),
+}
+local ZONE_TILE = 24 -- studs : tuiles d'aperçu de zone posées sur le relief
+local PREVIEW_LINE_WIDTH = 2
+local CABLE_PREVIEW_HEIGHT = 8
 
 local ATTR = ClientContract.PlayerAttributes
 local VATTR = ClientContract.ValleyAttributes
 local BATTR = ClientContract.BuildingAttributes
+local SATTR = ClientContract.SlopeAttributes
+local LATTR = ClientContract.LiftAttributes
 local ZATTR = ClientContract.ZoneAttributes
+
+local ENTRIES: { string } = { "Slope", "Lift" }
+for _, buildingKind in Buildings.Order do
+	table.insert(ENTRIES, buildingKind)
+end
+table.freeze(ENTRIES)
 
 local BuildController = {}
 
+BuildController.Entries = ENTRIES
 BuildController.StateChanged = Signal.new() :: Signal.Signal<()>
 BuildController.Message = Signal.new() :: Signal.Signal<string, Tone>
 
@@ -104,6 +153,8 @@ local rot = 0
 local target: { p: Vector2, groundY: number }? = nil
 local valid = false
 local reason: string? = nil
+local actionCost: number? = nil
+local trackStatus: TrackStatus? = nil
 local hoverModel: Model? = nil
 local hoverHighlight: Highlight? = nil
 local removeStartedAt: number? = nil
@@ -114,7 +165,16 @@ local ghost: Model? = nil
 local ghostKind: string? = nil
 local ghostHighlight: Highlight? = nil
 local zoneOverlays: { BasePart } = {}
+local zoneOverlayCategory: Category? = nil
 local placedCache: { Placed } = {}
+local placedSlopes: { PlacedSlope } = {}
+local placedLifts: { StationRules.LiftEnds } = {}
+local tracePoints: { Vector2 } = {} -- piste : points posés (du haut vers le bas)
+local liftBottom: Vector2? = nil -- téléski : gare du bas posée
+local evaluationKey = ""
+local previewFolder: Folder? = nil
+local previewSegments: { Part } = {}
+local previewMarkers: { Part } = {}
 local focus: Vector3? = nil
 local distance = ZOOM_START
 local savedHumanoid: { walkSpeed: number, jumpPower: number, jumpHeight: number }? = nil
@@ -131,39 +191,105 @@ local stationParams = RaycastParams.new()
 stationParams.FilterType = Enum.RaycastFilterType.Include
 
 local function kind(): string
-	return Buildings.Order[kindIndex]
+	return ENTRIES[kindIndex]
+end
+
+local function categoryOf(entry: string): Category
+	if entry == "Slope" then
+		return "Slope"
+	elseif entry == "Lift" then
+		return "Lift"
+	end
+	return "Building"
+end
+
+local function category(): Category
+	return categoryOf(kind())
 end
 
 local function message(text: string, tone: Tone)
 	BuildController.Message:Fire(text, tone)
 end
 
-local function errorText(code: string?, cost: number?): string
+local function errorText(code: string?, cost: number?, forKind: string?): string
 	if code == "Funds" and cost then
 		return Strings.FundsNeeded(Format.Money(cost))
 	end
-	return (Strings.Errors :: any)[code or "Invalid"] or Strings.Errors.Invalid
+	local key = code or "Invalid"
+	if forKind == "Slope" and (Strings.SlopeErrors :: any)[key] then
+		return (Strings.SlopeErrors :: any)[key]
+	end
+	if forKind == "Lift" and (Strings.LiftErrors :: any)[key] then
+		return (Strings.LiftErrors :: any)[key]
+	end
+	return (Strings.Errors :: any)[key] or Strings.Errors.Invalid
+end
+
+local function cents(): number?
+	local value = player:GetAttribute(ATTR.Cents)
+	return if typeof(value) == "number" then value else nil
+end
+
+function BuildController.DisplayName(entry: string?): string
+	if entry == "Slope" then
+		return Strings.Track.SlopeName
+	elseif entry == "Lift" then
+		return Strings.Track.LiftName
+	end
+	local spec = ConstructionRules.GetSpec(entry)
+	return if spec then spec.displayName else "?"
+end
+
+-- ===== Objet visé (démolition) =====
+
+-- Genre, identifiant et remboursement indicatif d'un objet posé (bâtiment, piste, téléski).
+local function describePlaced(model: Model): (string?, number?, number?)
+	local paid = tonumber(model:GetAttribute(BATTR.Paid)) or 0
+	local buildingId = model:GetAttribute(BATTR.BuildingId)
+	if typeof(buildingId) == "number" then
+		local buildingKind = model:GetAttribute(BATTR.Kind)
+		local refund = ConstructionRules.RefundFor({
+			kind = if typeof(buildingKind) == "string" then buildingKind else "",
+			level = 1,
+			paid = paid,
+			gifted = model:GetAttribute(BATTR.Gifted) == true,
+		})
+		return if typeof(buildingKind) == "string" then buildingKind else nil, buildingId, refund
+	end
+	local slopeId = model:GetAttribute(SATTR.SlopeId)
+	if typeof(slopeId) == "number" then
+		return "Slope", slopeId, EconomyRules.RefundFor("Slope", 1, paid, false)
+	end
+	local liftId = model:GetAttribute(LATTR.LiftId)
+	if typeof(liftId) == "number" then
+		return "Lift", liftId, EconomyRules.RefundFor("TBar", 1, paid, false)
+	end
+	return nil, nil, nil
 end
 
 -- ===== Statut publié au HUD =====
 
 function BuildController.GetStatus(): Status
+	local hoverKind: string?, hoverId: number?, hoverRefund: number? = nil, nil, nil
+	if hoverModel then
+		hoverKind, hoverId, hoverRefund = describePlaced(hoverModel)
+	end
 	return {
 		ready = valley ~= nil,
 		mode = mode,
 		kind = kind(),
+		category = category(),
 		rot = rot,
 		hasTarget = target ~= nil,
 		valid = valid,
 		reason = reason,
-		hoverId = if hoverModel then hoverModel:GetAttribute(BATTR.BuildingId) :: number? else nil,
-		hoverKind = if hoverModel then hoverModel:GetAttribute(BATTR.Kind) :: string? else nil,
-		hoverRefund = if hoverModel
-			then ConstructionRules.RefundFor({
-				paid = tonumber(hoverModel:GetAttribute(BATTR.Paid)) or 0,
-				gifted = hoverModel:GetAttribute(BATTR.Gifted) == true,
-			})
-			else nil,
+		cost = actionCost,
+		track = trackStatus,
+		slopeCount = #placedSlopes,
+		liftCount = #placedLifts,
+		hoverId = hoverId,
+		hoverKind = hoverKind,
+		hoverRefund = hoverRefund,
 		removeProgress = removeProgress,
 		pending = os.clock() < pendingUntil,
 	}
@@ -171,6 +297,7 @@ end
 
 local function publishIfChanged()
 	local status = BuildController.GetStatus()
+	local track = status.track
 	local signature = table.concat({
 		tostring(status.ready),
 		status.mode,
@@ -179,9 +306,15 @@ local function publishIfChanged()
 		tostring(status.hasTarget),
 		tostring(status.valid),
 		tostring(status.reason),
+		tostring(status.cost),
 		tostring(status.hoverId),
 		string.format("%.2f", status.removeProgress),
 		tostring(status.pending),
+		tostring(status.slopeCount),
+		tostring(status.liftCount),
+		if track
+			then `{track.placedPoints}:{math.floor((track.lengthMeters or 0) + 0.5)}:{track.cost}:{track.difficulty}:{track.ready}`
+			else "-",
 	}, "|")
 	if signature ~= lastSignature then
 		lastSignature = signature
@@ -191,26 +324,40 @@ end
 
 -- ===== Vallée du joueur (données répliquées) =====
 
+local function numberAttr(instance: Instance, name: string): number?
+	local value = instance:GetAttribute(name)
+	return if typeof(value) == "number" then value else nil
+end
+
 local function refreshPlacedCache()
 	local list: { Placed } = {}
+	local slopes: { PlacedSlope } = {}
+	local lifts: { StationRules.LiftEnds } = {}
 	local current = valley
 	if current then
 		for _, child in current.station:GetChildren() do
-			local id = child:GetAttribute(BATTR.BuildingId)
+			local id = numberAttr(child, BATTR.BuildingId)
 			local childKind = child:GetAttribute(BATTR.Kind)
-			local x, z, r = child:GetAttribute(BATTR.X), child:GetAttribute(BATTR.Z), child:GetAttribute(BATTR.Rot)
-			if
-				typeof(id) == "number"
-				and typeof(childKind) == "string"
-				and typeof(x) == "number"
-				and typeof(z) == "number"
-				and typeof(r) == "number"
-			then
+			local x, z, r = numberAttr(child, BATTR.X), numberAttr(child, BATTR.Z), numberAttr(child, BATTR.Rot)
+			if id and typeof(childKind) == "string" and x and z and r then
 				table.insert(list, { id = id, kind = childKind, x = x, z = z, rot = r })
+			end
+			local slopeId = numberAttr(child, SATTR.SlopeId)
+			local sx, sz = numberAttr(child, SATTR.StartX), numberAttr(child, SATTR.StartZ)
+			local ex, ez = numberAttr(child, SATTR.EndX), numberAttr(child, SATTR.EndZ)
+			if slopeId and sx and sz and ex and ez then
+				table.insert(slopes, { id = slopeId, points = { Vector2.new(sx, sz), Vector2.new(ex, ez) } })
+			end
+			local liftId = numberAttr(child, LATTR.LiftId)
+			local bx, bz = numberAttr(child, LATTR.BottomX), numberAttr(child, LATTR.BottomZ)
+			local tx, tz = numberAttr(child, LATTR.TopX), numberAttr(child, LATTR.TopZ)
+			if liftId and bx and bz and tx and tz then
+				table.insert(lifts, { bottom = Vector2.new(bx, bz), top = Vector2.new(tx, tz) })
 			end
 		end
 	end
-	placedCache = list
+	placedCache, placedSlopes, placedLifts = list, slopes, lifts
+	evaluationKey = "" -- les règles dépendent des objets posés : réévaluer l'aperçu
 end
 
 local function loadValley(index: number): ValleyView?
@@ -233,12 +380,13 @@ local function loadValley(index: number): ValleyView?
 		warn(`[Build] Vallée {index} incomplète côté client (Station, Zones ou OriginCFrame)`)
 		return nil
 	end
-	local zones: { Zone } = {}
-	local zoneParts: { BasePart } = {}
+	local zones: { [string]: { Zone } } = { Building = {}, Slope = {}, Lift = {} }
+	local zoneParts: { [string]: { BasePart } } = { Building = {}, Slope = {}, Lift = {} }
 	for _, descendant in zonesContainer:GetDescendants() do
-		if descendant:IsA("BasePart") and descendant:GetAttribute(ZATTR.ZoneKind) == "Building" then
-			table.insert(zones, BuildGeometry.ZoneFromPart(originCFrame, descendant.CFrame, descendant.Size))
-			table.insert(zoneParts, descendant)
+		local zoneKind = if descendant:IsA("BasePart") then descendant:GetAttribute(ZATTR.ZoneKind) else nil
+		if descendant:IsA("BasePart") and (zoneKind == "Building" or zoneKind == "Slope" or zoneKind == "Lift") then
+			table.insert(zones[zoneKind], BuildGeometry.ZoneFromPart(originCFrame, descendant.CFrame, descendant.Size))
+			table.insert(zoneParts[zoneKind], descendant)
 		end
 	end
 	local boundsMin = model:GetAttribute(VATTR.BoundsMin)
@@ -279,7 +427,21 @@ local function groundAt(current: ValleyView, p: Vector2): number?
 	return if result then result.Position.Y else nil
 end
 
--- ===== Aperçu fantôme =====
+local function characterLocal(current: ValleyView): Vector2?
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if root == nil or not root:IsA("BasePart") then
+		return nil
+	end
+	return BuildGeometry.ToLocal(current.originCFrame, root.Position)
+end
+
+local function worldAt(current: ValleyView, p: Vector2, height: number): Vector3
+	local flat = BuildGeometry.ToWorldFlat(current.originCFrame, p)
+	return Vector3.new(flat.X, height, flat.Z)
+end
+
+-- ===== Aperçu fantôme (bâtiments) =====
 
 local function destroyGhost()
 	if ghost then
@@ -309,6 +471,137 @@ local function ensureGhost(): Model?
 	return model
 end
 
+-- ===== Aperçu de la piste et du téléski (Parts recyclées, locales au client) =====
+
+local function ensurePreviewFolder(): Folder
+	local folder = previewFolder
+	if folder == nil or folder.Parent == nil then
+		local newFolder = Instance.new("Folder")
+		newFolder.Name = "MET_TrackPreview"
+		newFolder.Parent = Workspace
+		previewFolder = newFolder
+		return newFolder
+	end
+	return folder
+end
+
+local function previewPart(pool: { Part }, index: number): Part
+	local part = pool[index]
+	if part == nil then
+		local newPart = Instance.new("Part")
+		newPart.Name = "Preview"
+		newPart.Anchored = true
+		newPart.CanCollide = false
+		newPart.CanQuery = false
+		newPart.CanTouch = false
+		newPart.CastShadow = false
+		newPart.Material = Enum.Material.Neon
+		newPart.Transparency = 0.35
+		pool[index] = newPart
+		part = newPart
+	end
+	part.Parent = ensurePreviewFolder()
+	return part
+end
+
+local function hidePool(pool: { Part }, fromIndex: number)
+	for index = fromIndex, #pool do
+		pool[index].Parent = nil
+	end
+end
+
+local function clearPreview()
+	hidePool(previewSegments, 1)
+	hidePool(previewMarkers, 1)
+end
+
+-- Dessine une ligne brisée (monde) et des repères verticaux aux points donnés.
+local function drawPreview(path: { Vector3 }, markers: { Vector3 }, color: Color3, width: number)
+	local used = 0
+	for index = 2, #path do
+		local a, b = path[index - 1], path[index]
+		local length = (b - a).Magnitude
+		if length > 1e-3 then
+			used += 1
+			local part = previewPart(previewSegments, used)
+			part.Color = color
+			part.Size = Vector3.new(width, 0.4, length + 0.3)
+			part.CFrame = CFrame.lookAt((a + b) / 2, b)
+		end
+	end
+	hidePool(previewSegments, used + 1)
+	for index, position in markers do
+		local part = previewPart(previewMarkers, index)
+		part.Color = color
+		part.Size = Vector3.new(1, 6, 1)
+		part.CFrame = CFrame.new(position + Vector3.new(0, 3, 0))
+	end
+	hidePool(previewMarkers, #markers + 1)
+end
+
+-- Points au sol (monde) d'une liste de points locaux ; hauteur de l'Origin si le terrain manque.
+local function groundPoints(current: ValleyView, points: { Vector2 }, lift: number): { Vector3 }
+	local list: { Vector3 } = {}
+	for _, point in points do
+		local height = groundAt(current, point) or current.originCFrame.Y
+		table.insert(list, worldAt(current, point, height + lift))
+	end
+	return list
+end
+
+-- ===== Zones (tuiles posées sur le relief, seulement la zone de l'entrée choisie) =====
+
+local function showZones(visible: boolean)
+	for _, overlay in zoneOverlays do
+		overlay:Destroy()
+	end
+	table.clear(zoneOverlays)
+	zoneOverlayCategory = nil
+	local current = valley
+	if not visible or current == nil then
+		return
+	end
+	local zoneKind: string = category()
+	zoneOverlayCategory = category()
+	local color = ZONE_COLORS[zoneKind]
+	for _, zonePart in current.zoneParts[zoneKind] do
+		local size = zonePart.Size
+		local countX = math.max(1, math.ceil(size.X / ZONE_TILE))
+		local countZ = math.max(1, math.ceil(size.Z / ZONE_TILE))
+		local tileX, tileZ = size.X / countX, size.Z / countZ
+		for i = 0, countX - 1 do
+			for j = 0, countZ - 1 do
+				local offsetX = -size.X / 2 + tileX * (i + 0.5)
+				local offsetZ = -size.Z / 2 + tileZ * (j + 0.5)
+				local back = zonePart.CFrame:PointToWorldSpace(Vector3.new(offsetX, 0, offsetZ - tileZ / 2))
+				local front = zonePart.CFrame:PointToWorldSpace(Vector3.new(offsetX, 0, offsetZ + tileZ / 2))
+				local backY = groundAt(current, BuildGeometry.ToLocal(current.originCFrame, back))
+				local frontY = groundAt(current, BuildGeometry.ToLocal(current.originCFrame, front))
+				if backY and frontY then
+					local a = Vector3.new(back.X, backY + 0.3, back.Z)
+					local b = Vector3.new(front.X, frontY + 0.3, front.Z)
+					local overlay = Instance.new("Part")
+					overlay.Name = "MET_ZoneOverlay"
+					overlay.Anchored = true
+					overlay.CanCollide = false
+					overlay.CanQuery = false
+					overlay.CanTouch = false
+					overlay.CastShadow = false
+					overlay.Material = Enum.Material.SmoothPlastic
+					overlay.Color = color
+					overlay.Transparency = 0.78
+					overlay.Size = Vector3.new(math.max(1, tileX - 1), 0.2, math.max(1, (b - a).Magnitude - 1))
+					overlay.CFrame = CFrame.lookAt((a + b) / 2, b)
+					overlay.Parent = Workspace
+					table.insert(zoneOverlays, overlay)
+				end
+			end
+		end
+	end
+end
+
+-- ===== Objet visé =====
+
 local function setHover(model: Model?)
 	if hoverModel == model then
 		return
@@ -327,37 +620,6 @@ local function setHover(model: Model?)
 		highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 		highlight.Parent = model
 		hoverHighlight = highlight
-	end
-end
-
-local function showZones(visible: boolean)
-	for _, overlay in zoneOverlays do
-		overlay:Destroy()
-	end
-	table.clear(zoneOverlays)
-	local current = valley
-	if not visible or current == nil then
-		return
-	end
-	-- Surfaces translucides LOCALES au ras de la neige (les Parts de zone, invisibles, ne changent pas).
-	for _, zonePart in current.zoneParts do
-		local center = BuildGeometry.ToLocal(current.originCFrame, zonePart.Position)
-		local groundY = groundAt(current, center) or current.originCFrame.Y
-		local overlay = Instance.new("Part")
-		overlay.Name = "MET_ZoneOverlay"
-		overlay.Anchored = true
-		overlay.CanCollide = false
-		overlay.CanQuery = false
-		overlay.CanTouch = false
-		overlay.CastShadow = false
-		overlay.Material = Enum.Material.SmoothPlastic
-		overlay.Color = ZONE_COLOR
-		overlay.Transparency = 0.8
-		overlay.Size = Vector3.new(zonePart.Size.X, 0.2, zonePart.Size.Z)
-		overlay.CFrame = zonePart.CFrame.Rotation
-			+ Vector3.new(zonePart.Position.X, groundY + 0.15, zonePart.Position.Z)
-		overlay.Parent = Workspace
-		table.insert(zoneOverlays, overlay)
 	end
 end
 
@@ -446,36 +708,60 @@ local function updateCamera(current: ValleyView, dt: number)
 			focus = currentFocus
 		end
 	end
-	-- Vue fixe tournée vers le haut de la vallée (+Z local, la future piste) : la vallée est placée par
-	-- translation seule, ce cap est le même pour les 6 vallées.
+	-- Vue fixe tournée vers le haut de la vallée (+Z local, le versant) : même cap pour les 6 vallées.
 	local uphill = current.originCFrame:VectorToWorldSpace(Vector3.zAxis)
 	local offset = -uphill * math.cos(PITCH) * distance + Vector3.yAxis * math.sin(PITCH) * distance
 	camera.CFrame = CFrame.lookAt(currentFocus + offset, currentFocus)
 end
 
--- ===== Boucle du mode construction =====
+-- ===== Évaluation de l'action en cours =====
 
-local function updateTarget(current: ValleyView)
-	local hit = castFromPointer(terrainParams)
+local function slopeContext(current: ValleyView): SlopeRules.SlopeContext
+	return {
+		zones = current.zones.Slope,
+		slopeCount = #placedSlopes,
+		lifts = placedLifts,
+		heightAt = function(p: Vector2): number?
+			return groundAt(current, p)
+		end,
+		balance = cents(),
+		checkReach = true,
+		reachFrom = characterLocal(current),
+	}
+end
+
+local function liftContext(current: ValleyView): LiftRules.LiftContext
+	return {
+		zones = current.zones.Lift,
+		liftCount = #placedLifts,
+		slopes = placedSlopes,
+		heightAt = function(p: Vector2): number?
+			return groundAt(current, p)
+		end,
+		balance = cents(),
+		allowSwap = true,
+		checkReach = true,
+		reachFrom = characterLocal(current),
+	}
+end
+
+local function updateBuildingTarget(current: ValleyView, p: Vector2, groundY: number)
+	clearPreview()
+	trackStatus = nil
 	local model = ensureGhost()
-	if hit == nil or model == nil then
-		target, valid, reason = nil, false, "NoTarget"
-		if model then
-			model.Parent = nil
-		end
+	if model == nil then
+		valid, reason, actionCost = false, "Invalid", nil
 		return
 	end
-	local p = BuildGeometry.SnapPoint(BuildGeometry.ToLocal(current.originCFrame, hit.Position))
-	local groundY = groundAt(current, p) or hit.Position.Y
-	target = { p = p, groundY = groundY }
-	local cents = player:GetAttribute(ATTR.Cents)
-	local ok, refusal = ConstructionRules.CheckPlacement({
-		zones = current.zones,
+	local ok, refusal, price = ConstructionRules.CheckPlacement({
+		zones = current.zones.Building,
 		buildings = placedCache,
 		stationOpen = player:GetAttribute(ATTR.StationOpen) == true,
-		balance = if typeof(cents) == "number" then cents else nil,
+		balance = cents(),
+		checkReach = true,
+		reachFrom = characterLocal(current),
 	}, kind(), p.X, p.Y, rot)
-	valid, reason = ok, refusal
+	valid, reason, actionCost = ok, refusal, price
 	model:PivotTo(BuildGeometry.ObjectCFrame(current.originCFrame, p, rot, groundY))
 	model.Parent = Workspace
 	local highlight = ghostHighlight
@@ -486,6 +772,138 @@ local function updateTarget(current: ValleyView)
 	end
 end
 
+-- Piste : aperçu = points posés + point visé ; « valide » = le point visé peut être ajouté.
+local function updateSlopeTarget(current: ValleyView, p: Vector2)
+	destroyGhost()
+	local context = slopeContext(current)
+	local draft = table.clone(tracePoints)
+	local last = tracePoints[#tracePoints]
+	if last == nil or (p - last).Magnitude >= World.TrackMinSegment then
+		table.insert(draft, p)
+	end
+	local ok: boolean, refusal: string?, metrics: SlopeRules.SlopeMetrics?, price: number? = false, nil, nil, nil
+	if #placedSlopes >= 1 then
+		ok, refusal, metrics, price = false, "Cap", nil, nil
+	elseif #draft >= 2 then
+		ok, refusal, metrics, price = SlopeRules.Evaluate(context, draft, false)
+	else
+		-- Premier point : dans le couloir, sur le terrain, à portée.
+		local inZone = BuildGeometry.PointInAnyZone(context.zones, p) and groundAt(current, p) ~= nil
+		local inReach = ConstructionRules.WithinReach(context.reachFrom, { p })
+		ok = inZone and inReach
+		refusal = if not inZone then "OutOfZone" elseif not inReach then "TooFar" else nil
+	end
+	if #draft > Economy.Slope.MaxPoints then
+		ok, refusal = false, "Invalid"
+	end
+	-- Tracé déjà posé (sans le point visé) : peut-il être validé ?
+	local readyOk: boolean, readyReason: string? = false, "TooFewPoints"
+	if #tracePoints >= Economy.Slope.MinPoints then
+		local finalOk, finalReason = SlopeRules.Evaluate(context, tracePoints, true)
+		readyOk, readyReason = finalOk, finalReason
+	end
+	valid, reason, actionCost = ok, refusal, price
+	trackStatus = {
+		category = "Slope",
+		placedPoints = #tracePoints,
+		lengthMeters = if metrics then metrics.lengthMeters else nil,
+		cost = price,
+		difficulty = if metrics then metrics.difficulty else nil,
+		ready = readyOk,
+		readyReason = readyReason,
+	}
+	local color = if ok and metrics
+		then (TrackModels.DifficultyColors :: any)[metrics.difficulty] or GHOST_VALID
+		elseif ok then GHOST_VALID
+		else GHOST_INVALID
+	local path: { Vector3 }
+	if metrics then
+		path = {}
+		for index, sample in metrics.samples do
+			table.insert(path, worldAt(current, sample, metrics.heights[index] + 0.4))
+		end
+	else
+		path = groundPoints(current, draft, 0.4)
+	end
+	drawPreview(path, groundPoints(current, draft, 0), color, PREVIEW_LINE_WIDTH)
+end
+
+-- Téléski : avant la gare du bas, aperçu d'une gare ; ensuite, ligne gare du bas -> point visé.
+local function updateLiftTarget(current: ValleyView, p: Vector2)
+	destroyGhost()
+	local context = liftContext(current)
+	local bottom = liftBottom
+	local ok: boolean, refusal: string?, metrics: LiftRules.LiftMetrics?, price: number? = false, nil, nil, nil
+	if #placedLifts >= 1 then
+		ok, refusal, price = false, "Cap", Economy.Lift.Cost
+	elseif bottom == nil then
+		local inZone = BuildGeometry.PointInAnyZone(context.zones, p) and groundAt(current, p) ~= nil
+		local inReach = ConstructionRules.WithinReach(context.reachFrom, { p })
+		ok = inZone and inReach
+		refusal = if not inZone then "OutOfZone" elseif not inReach then "TooFar" else nil
+		price = Economy.Lift.Cost
+	else
+		ok, refusal, metrics, price = LiftRules.Evaluate(context, bottom, p, true)
+	end
+	valid, reason, actionCost = ok, refusal, price
+	trackStatus = {
+		category = "Lift",
+		placedPoints = if bottom then 1 else 0,
+		lengthMeters = if metrics then metrics.lengthMeters else nil,
+		cost = price,
+		difficulty = nil,
+		ready = bottom ~= nil and ok,
+		readyReason = refusal,
+	}
+	local color = if ok then GHOST_VALID else GHOST_INVALID
+	local ends = if bottom then { bottom, p } else { p }
+	local markers = groundPoints(current, ends, 0)
+	local cable: { Vector3 } = {}
+	if bottom then
+		cable = groundPoints(current, ends, CABLE_PREVIEW_HEIGHT)
+	end
+	drawPreview(cable, markers, color, PREVIEW_LINE_WIDTH)
+end
+
+local function updateTarget(current: ValleyView)
+	local hit = castFromPointer(terrainParams)
+	if hit == nil then
+		target, valid, reason, actionCost = nil, false, "NoTarget", nil
+		if ghost then
+			ghost.Parent = nil
+		end
+		clearPreview()
+		evaluationKey = ""
+		return
+	end
+	local p = BuildGeometry.SnapPoint(BuildGeometry.ToLocal(current.originCFrame, hit.Position))
+	local groundY = groundAt(current, p) or hit.Position.Y
+	target = { p = p, groundY = groundY }
+	-- Réévalue seulement si quelque chose a changé (les pistes mesurent le terrain : ~50 rayons).
+	local key = table.concat({
+		kind(),
+		tostring(rot),
+		tostring(p),
+		tostring(#tracePoints),
+		tostring(liftBottom),
+		tostring(cents()),
+		tostring(player:GetAttribute(ATTR.StationOpen)),
+		tostring(characterLocal(current)),
+	}, "|")
+	if key == evaluationKey then
+		return
+	end
+	evaluationKey = key
+	local currentCategory = category()
+	if currentCategory == "Slope" then
+		updateSlopeTarget(current, p)
+	elseif currentCategory == "Lift" then
+		updateLiftTarget(current, p)
+	else
+		updateBuildingTarget(current, p, groundY)
+	end
+end
+
 local function updateHover(current: ValleyView)
 	stationParams.FilterDescendantsInstances = { current.station }
 	local hit = castFromPointer(stationParams)
@@ -493,7 +911,14 @@ local function updateHover(current: ValleyView)
 	if hit then
 		local instance: Instance? = hit.Instance
 		while instance and instance ~= current.station do
-			if instance:IsA("Model") and instance:GetAttribute(BATTR.BuildingId) ~= nil then
+			if
+				instance:IsA("Model")
+				and (
+					instance:GetAttribute(BATTR.BuildingId) ~= nil
+					or instance:GetAttribute(SATTR.SlopeId) ~= nil
+					or instance:GetAttribute(LATTR.LiftId) ~= nil
+				)
+			then
 				found = instance
 				break
 			end
@@ -507,14 +932,24 @@ local function updateHover(current: ValleyView)
 end
 
 local function sendRemove(model: Model)
-	local id = model:GetAttribute(BATTR.BuildingId)
-	if typeof(id) ~= "number" then
+	local placedKind, id = describePlaced(model)
+	if id == nil then
 		return
 	end
-	local spec = ConstructionRules.GetSpec(model:GetAttribute(BATTR.Kind))
 	pendingUntil = os.clock() + PENDING_TIMEOUT
-	message(Strings.Removing(if spec then spec.displayName else "?"), "info")
-	Net.FireServer(Network.Names.BuildRemove, id)
+	message(Strings.Removing(BuildController.DisplayName(placedKind)), "info")
+	if placedKind == "Slope" then
+		Net.FireServer(Network.Names.SlopeRemove, id)
+	elseif placedKind == "Lift" then
+		Net.FireServer(Network.Names.LiftRemove, id)
+	else
+		Net.FireServer(Network.Names.BuildRemove, id)
+	end
+end
+
+local function hoveredId(model: Model): number?
+	local _, id = describePlaced(model)
+	return id
 end
 
 local function updateRemoveHold()
@@ -524,7 +959,7 @@ local function updateRemoveHold()
 		removeProgress = 0
 		return
 	end
-	if model:GetAttribute(BATTR.BuildingId) ~= removeTargetId then
+	if hoveredId(model) ~= removeTargetId then
 		removeStartedAt, removeTargetId, removeProgress = nil, nil, 0
 		return
 	end
@@ -548,6 +983,14 @@ local function step(dt: number)
 end
 
 -- ===== Entrée / sortie du mode =====
+
+local function resetDrafts()
+	table.clear(tracePoints)
+	liftBottom = nil
+	trackStatus = nil
+	evaluationKey = ""
+	clearPreview()
+end
 
 local function enterBuild()
 	local current = valley
@@ -575,6 +1018,7 @@ local function exitBuild()
 	InputController.SetContext("Build", false)
 	InputController.ResetStates({ "CameraPan", "CameraZoom", "Remove", "Confirm" })
 	destroyGhost()
+	resetDrafts()
 	setHover(nil)
 	showZones(false)
 	stopBuildCamera()
@@ -595,6 +1039,56 @@ local function pointerOverInterface(): boolean
 	return blocker(UserInputService:GetMouseLocation() - inset)
 end
 
+local function selectIndex(index: number)
+	if index == kindIndex then
+		return
+	end
+	kindIndex = index
+	resetDrafts()
+	if mode == "Build" and zoneOverlayCategory ~= category() then
+		showZones(true)
+	end
+	publishIfChanged()
+end
+
+-- Piste : valider le tracé posé (R1).
+local function validateTrace()
+	if mode ~= "Build" or category() ~= "Slope" then
+		return
+	end
+	local current = valley
+	if current == nil then
+		return
+	end
+	if os.clock() < pendingUntil then
+		message(Strings.Errors.Busy, "info")
+		return
+	end
+	if #tracePoints < Economy.Slope.MinPoints then
+		message(Strings.SlopeErrors.TooFewPoints, "error")
+		return
+	end
+	local ok, refusal, _, price = SlopeRules.Evaluate(slopeContext(current), tracePoints, true)
+	if not ok then
+		message(errorText(refusal, price, "Slope"), "error")
+		return
+	end
+	pendingUntil = os.clock() + PENDING_TIMEOUT
+	Net.FireServer(Network.Names.SlopePlace, SlopeRules.ToFlat(tracePoints))
+	publishIfChanged()
+end
+
+-- Piste : retirer le dernier point (L1) ; téléski : reprendre la gare du bas.
+local function undoTrackPoint()
+	if category() == "Slope" and #tracePoints > 0 then
+		table.remove(tracePoints)
+	elseif category() == "Lift" then
+		liftBottom = nil
+	end
+	evaluationKey = ""
+	publishIfChanged()
+end
+
 local function confirm()
 	if mode ~= "Build" or pointerOverInterface() then
 		return
@@ -608,28 +1102,47 @@ local function confirm()
 		message(Strings.Errors.NoTarget, "error")
 		return
 	end
+	local entry = kind()
 	if not valid then
-		local spec = Buildings.Specs[kind()]
-		message(errorText(reason, if spec then spec.cost else nil), "error")
+		message(errorText(reason, actionCost, entry), "error")
 		return
 	end
-	pendingUntil = os.clock() + PENDING_TIMEOUT
-	Net.FireServer(Network.Names.BuildPlace, kind(), current.p.X, current.p.Y, rot)
+	local currentCategory = category()
+	if currentCategory == "Slope" then
+		local last = tracePoints[#tracePoints]
+		if last == nil or (current.p - last).Magnitude >= World.TrackMinSegment then
+			table.insert(tracePoints, current.p)
+			evaluationKey = ""
+		end
+	elseif currentCategory == "Lift" then
+		local bottom = liftBottom
+		if bottom == nil then
+			liftBottom = current.p
+			evaluationKey = ""
+			message(Strings.Track.LiftTopNext, "info")
+		else
+			pendingUntil = os.clock() + PENDING_TIMEOUT
+			Net.FireServer(Network.Names.LiftPlace, bottom.X, bottom.Y, current.p.X, current.p.Y)
+		end
+	else
+		pendingUntil = os.clock() + PENDING_TIMEOUT
+		Net.FireServer(Network.Names.BuildPlace, entry, current.p.X, current.p.Y, rot)
+	end
 	publishIfChanged()
 end
 
 -- ===== API =====
 
--- Texte lisible d'un refus (ActionError ou code local), avec le prix pour "Funds".
-function BuildController.ErrorText(code: string?, cost: number?): string
-	return errorText(code, cost)
+-- Texte lisible d'un refus (ActionError ou code local), avec le prix pour "Funds" ; textes propres à la piste et
+-- au téléski si `forKind` vaut "Slope" ou "Lift".
+function BuildController.ErrorText(code: string?, cost: number?, forKind: string?): string
+	return errorText(code, cost, forKind)
 end
 
 function BuildController.SelectKind(wanted: string)
-	for index, candidate in Buildings.Order do
+	for index, candidate in ENTRIES do
 		if candidate == wanted then
-			kindIndex = index
-			publishIfChanged()
+			selectIndex(index)
 			return
 		end
 	end
@@ -639,34 +1152,55 @@ function BuildController.SetPointerBlocker(predicate: (Vector2) -> boolean)
 	pointerBlocker = predicate
 end
 
+local RESULT_KINDS: { [string]: boolean } = {
+	BuildPlace = true,
+	BuildRemove = true,
+	SlopePlace = true,
+	SlopeRemove = true,
+	LiftPlace = true,
+	LiftRemove = true,
+}
+
 local function onActionResult(payload: unknown)
 	if typeof(payload) ~= "table" then
 		return
 	end
 	local result = payload :: ClientContract.ActionResult
-	if result.action ~= "BuildPlace" and result.action ~= "BuildRemove" then
+	if not RESULT_KINDS[result.action] then
 		return
 	end
 	pendingUntil = 0
-	local spec = ConstructionRules.GetSpec(result.kind)
-	local name = if spec then spec.displayName else "?"
-	if result.ok and result.action == "BuildPlace" then
+	local action = result.action
+	local resultKind = if action == "SlopePlace" or action == "SlopeRemove"
+		then "Slope"
+		elseif action == "LiftPlace" or action == "LiftRemove" then "Lift"
+		else result.kind
+	local name = BuildController.DisplayName(resultKind)
+	if result.ok and action == "SlopePlace" then
+		table.clear(tracePoints)
+		local difficulty = (Strings.Difficulty :: any)[result.difficulty or ""] or ""
+		message(Strings.SlopePlaced(result.lengthMeters or 0, Format.Money(result.cost or 0), difficulty), "success")
+	elseif result.ok and action == "LiftPlace" then
+		liftBottom = nil
+		message(Strings.LiftPlaced(result.lengthMeters or 0, Format.Money(result.cost or 0)), "success")
+	elseif result.ok and action == "BuildPlace" then
 		message(Strings.Placed(name, Format.Money(result.cost or 0)), "success")
 	elseif result.ok then
 		message(Strings.Removed(name, Format.Money(result.refund or 0)), "success")
 	else
-		message(errorText(result.error, result.cost), "error")
+		message(errorText(result.error, result.cost, resultKind), "error")
 	end
+	evaluationKey = ""
 	publishIfChanged()
 end
 
 -- Repli tactile (si InputBinding.UIButton est refusé) : le HUD appelle Trigger(nom) au clic d'un bouton.
--- Démolir au toucher : deux appuis sur le même bâtiment en moins de TAP_REMOVE_WINDOW s (confirmation).
+-- Démolir au toucher : deux appuis sur le même objet en moins de TAP_REMOVE_WINDOW s (confirmation).
 function BuildController.Trigger(name: InputActions.ActionName)
 	if name == "Remove" then
 		local model = hoverModel
-		local id = if model then model:GetAttribute(BATTR.BuildingId) else nil
-		if model == nil or typeof(id) ~= "number" then
+		local id = if model then hoveredId(model) else nil
+		if model == nil or id == nil then
 			message(Strings.Errors.NoRemoveTarget, "error")
 			return
 		end
@@ -705,21 +1239,28 @@ local function connectActions()
 	end)
 	onPressed("Cancel", exitBuild)
 	onPressed("Confirm", confirm)
+	-- L1 / R1 : rotation des bâtiments ; piste : retirer le dernier point / valider ; téléski : reprendre la gare.
 	onPressed("RotateLeft", function()
-		rot = BuildGeometry.RotateStep(rot, -1)
-		publishIfChanged()
+		if category() == "Building" then
+			rot = BuildGeometry.RotateStep(rot, -1)
+			publishIfChanged()
+		else
+			undoTrackPoint()
+		end
 	end)
 	onPressed("RotateRight", function()
-		rot = BuildGeometry.RotateStep(rot, 1)
-		publishIfChanged()
+		if category() == "Building" then
+			rot = BuildGeometry.RotateStep(rot, 1)
+			publishIfChanged()
+		elseif category() == "Slope" then
+			validateTrace()
+		end
 	end)
 	onPressed("SelectPrev", function()
-		kindIndex = (kindIndex - 2) % #Buildings.Order + 1
-		publishIfChanged()
+		selectIndex((kindIndex - 2) % #ENTRIES + 1)
 	end)
 	onPressed("SelectNext", function()
-		kindIndex = kindIndex % #Buildings.Order + 1
-		publishIfChanged()
+		selectIndex(kindIndex % #ENTRIES + 1)
 	end)
 	onPressed("Remove", function()
 		if mode ~= "Build" then
@@ -731,7 +1272,7 @@ local function connectActions()
 			return
 		end
 		removeStartedAt = os.clock()
-		removeTargetId = model:GetAttribute(BATTR.BuildingId) :: number?
+		removeTargetId = hoveredId(model)
 	end)
 	local removeAction = InputController.GetAction("Remove")
 	if removeAction then

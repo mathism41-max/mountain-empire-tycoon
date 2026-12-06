@@ -8,17 +8,21 @@
 -- - Pose, dans le même pas SYNCHRONE (aucun yield entre contrôle et écriture) : profil chargé, vallée occupée
 --   par le joueur (on ne construit que dans SA vallée), intention valide, déblocage (StationService.IsOpen :
 --   GDD « à l'ouverture »), plafonds, emprise dans la zone "Building", terrain sous l'emprise, chevauchement
---   2D, puis EconomyService.TryDebit (refus sans débit partiel) ; enregistrement (position arrondie au
---   demi-stud = ce que la sauvegarde garde), modèle, MarkDirty ; objectif BuildRental / BuildCafe
---   (ObjectiveService.Complete, une seule prime par sauvegarde).
--- - Démolition : remboursement de 100 % du prix payé (améliorations comprises), 0 € pour un objet offert
---   (ConstructionRules.RefundFor) ; crédit d'abord (raison "Refund"), retrait ensuite ; refus si le crédit est
---   refusé (plafond) : l'objet reste.
--- - Reconstruction (vallée occupée après le chargement) : revalidation de chaque objet sauvegardé
---   (ConstructionRules.Revalidate + terrain) ; un objet invalide (hors zone, chevauchement, plafond) est
---   retiré, remboursé de son prix payé et journalisé.
--- - Seul service qui modifie profile.Data.station.buildings et station.nextId (les pistes et téléskis des
---   jalons suivants partageront nextId : ils l'incrémenteront de la même façon).
+--   2D, portée depuis le personnage (E3-06, Limits.MaxBuildReach), puis StationLedger.InsertThenPay :
+--   enregistrement (position arrondie au demi-stud = ce que la sauvegarde garde) AVANT EconomyService.TryDebit,
+--   retiré si le débit est refusé (E3-02 : un appel réentrant pendant le débit voit l'objet : plafond et
+--   chevauchement respectés) ; modèle, MarkDirty ; objectif BuildRental / BuildCafe (une seule prime).
+-- - Démolition : remboursement de 100 % du prix payé (améliorations comprises), 0 € pour un objet offert,
+--   prix payé borné au catalogue (E3-04, ConstructionRules.RefundFor) ; StationLedger.RemoveThenRefund : objet
+--   RETIRÉ d'abord, remboursement ensuite (raison "Refund"), remis en place si le crédit est refusé (E3-01 : un
+--   appel réentrant pendant le crédit ne trouve plus l'objet, un seul remboursement).
+-- - Reconstruction (vallée occupée après le chargement) : prix payés bornés (E3-04, anomalie "paidClamped"),
+--   revalidation de chaque objet sauvegardé (ConstructionRules.Revalidate + terrain) ; un objet invalide (hors
+--   zone, chevauchement, plafond) est retiré, remboursé de son prix payé et journalisé. Quarantaine (E3-03,
+--   ConstructionRules.ShouldQuarantine) : carte en erreur, aucune zone, terrain manquant ou démolition en masse
+--   -> rien n'est retiré, remboursé ni écrit ; anomalie "rebuildQuarantine".
+-- - Seul service qui modifie profile.Data.station.buildings. station.nextId est partagé avec SlopeService et
+--   LiftService (même séquence StationLedger, dans un pas synchrone).
 --
 -- API publique (serveur seulement) :
 --   ConstructionService.BuildingsChanged : Signal<(Player)>
@@ -27,7 +31,8 @@
 --   ConstructionService.Remove(player, id): (boolean, ActionError?, number?, BuildingRecord?)
 --       3e valeur : remboursement en centimes
 --   ConstructionService.GetBuildings(player): { BuildingRecord }?   -- copie
---   ConstructionService.GetAnomalies(): { [string]: number }       -- "rebuildRemoved", "modelMissing"
+--   ConstructionService.GetAnomalies(): { [string]: number }
+--       "rebuildRemoved", "rebuildQuarantine", "paidClamped", "modelMissing"
 -- Remotes : BuildPlace, BuildRemove (Net : débit 5 / 2 par s, validation Guard) -> ActionResult.
 
 local Players = game:GetService("Players")
@@ -39,6 +44,7 @@ local BuildingModels = require(Shared.Utilities.BuildingModels)
 local Buildings = require(Shared.Config.Buildings)
 local ClientContract = require(Shared.Types.ClientContract)
 local ConstructionRules = require(Shared.Utilities.ConstructionRules)
+local EconomyRules = require(Shared.Utilities.EconomyRules)
 local Format = require(Shared.Utilities.Format)
 local Guard = require(Shared.Utilities.Guard)
 local Limits = require(Shared.Config.Limits)
@@ -46,6 +52,7 @@ local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local Signal = require(Shared.Utilities.Signal)
 local Station = require(Shared.Types.Station)
+local StationLedger = require(Shared.Utilities.StationLedger)
 
 local EconomyService = require(script.Parent.EconomyService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
@@ -156,6 +163,8 @@ function ConstructionService.Place(
 		buildings = station.buildings :: { any },
 		stationOpen = StationService.IsOpen(player),
 		balance = data.cents,
+		checkReach = true,
+		reachFrom = ValleyService.GetCharacterLocal(player),
 	}, spec.kind, p.X, p.Y, r)
 	if not ok then
 		return false, refusal, nil, spec.cost
@@ -163,30 +172,34 @@ function ConstructionService.Place(
 	if not hasGround(index, spec.kind, p, r) then
 		return false, "OutOfZone", nil, spec.cost
 	end
-	if station.nextId > Limits.MaxId then
-		return false, "Cap", nil, spec.cost
+	-- E3-02 : enregistré AVANT le débit, retiré si le débit est refusé (StationLedger).
+	local placed, record, failure = StationLedger.InsertThenPay(station, station.buildings, function(id: number)
+		local newRecord: BuildingRecord = {
+			id = id,
+			kind = spec.kind,
+			x = p.X,
+			z = p.Y,
+			rot = r,
+			level = 1,
+			paid = spec.cost,
+			gifted = false,
+		}
+		return newRecord
+	end, function(): boolean
+		return EconomyService.TryDebit(player, spec.cost, spec.debitReason)
+	end)
+	if not placed or record == nil then
+		return false, failure or "Funds", nil, spec.cost
 	end
-	if not EconomyService.TryDebit(player, spec.cost, spec.debitReason) then
-		return false, "Funds", nil, spec.cost
-	end
-	local record: BuildingRecord = {
-		id = station.nextId,
-		kind = spec.kind,
-		x = p.X,
-		z = p.Y,
-		rot = r,
-		level = 1,
-		paid = spec.cost,
-		gifted = false,
-	}
-	station.nextId += 1
-	table.insert(station.buildings, record)
-	local model = spawnModel(player, index, record)
-	if model then
-		state.models[record.id] = model
-	else
-		countAnomaly("modelMissing")
-		warn(`[Construction] Modèle non créé pour {record.kind} #{record.id} (joueur {player.UserId})`)
+	-- Un écouteur réentrant a pu démolir l'objet pendant le débit (remboursé) : pas de modèle dans ce cas.
+	if table.find(station.buildings, record) ~= nil then
+		local model = spawnModel(player, index, record)
+		if model then
+			state.models[record.id] = model
+		else
+			countAnomaly("modelMissing")
+			warn(`[Construction] Modèle non créé pour {record.kind} #{record.id} (joueur {player.UserId})`)
+		end
 	end
 	PlayerDataService.MarkDirty(player)
 	ConstructionService.BuildingsChanged:Fire(player)
@@ -210,22 +223,24 @@ function ConstructionService.Remove(player: Player, id: unknown): (boolean, Acti
 	end
 	-- Recherche dans SA station seulement : l'identifiant d'un objet d'un autre joueur n'y est jamais.
 	local buildings = profile.Data.station.buildings
-	local position: number? = nil
-	for i, record in buildings do
-		if record.id == id then
-			position = i
+	local record: BuildingRecord? = nil
+	for _, candidate in buildings do
+		if candidate.id == id then
+			record = candidate
 			break
 		end
 	end
-	if position == nil then
+	if record == nil then
 		return false, "Invalid", nil, nil
 	end
-	local record = buildings[position]
+	-- E3-01 : retiré AVANT le crédit, remis en place si le crédit est refusé (StationLedger).
 	local refund = ConstructionRules.RefundFor(record)
-	if refund > 0 and not EconomyService.Credit(player, refund, "Refund") then
-		return false, "Cap", nil, record
+	local removed, failure = StationLedger.RemoveThenRefund(buildings, record, refund, function(amount: number): boolean
+		return EconomyService.Credit(player, amount, "Refund")
+	end)
+	if not removed then
+		return false, failure, nil, record
 	end
-	table.remove(buildings, position)
 	local model = state.models[record.id]
 	state.models[record.id] = nil
 	if model then
@@ -254,6 +269,25 @@ end
 
 -- ===== Reconstruction au chargement =====
 
+-- E3-04 : borne le prix payé de chaque bâtiment relu au prix catalogue de son genre et de son niveau.
+-- Renvoie true si au moins une valeur a été corrigée (journalisée, à réécrire sur disque).
+local function clampPaid(player: Player, records: { BuildingRecord }): boolean
+	local changed = false
+	for _, record in records do
+		local fixed, corrected = EconomyRules.ClampPaid(record.kind, record.level, record.paid)
+		if corrected then
+			countAnomaly("paidClamped")
+			warn(
+				`[Construction] Prix payé de {record.kind} #{record.id} borné pour {player.UserId} : `
+					.. `{record.paid} -> {fixed} centimes (sauvegarde corrompue ?)`
+			)
+			record.paid = fixed
+			changed = true
+		end
+	end
+	return changed
+end
+
 local function rebuild(player: Player, index: number)
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil or built[player] ~= nil then
@@ -262,43 +296,72 @@ local function rebuild(player: Player, index: number)
 	local state: BuiltState = { valley = index, models = {} }
 	built[player] = state
 	local station = profile.Data.station
-	local kept, removed = ConstructionRules.Revalidate(station.buildings, ValleyService.GetZones(index, "Building"))
-	local final: { BuildingRecord } = {}
+	local dirty = clampPaid(player, station.buildings)
+	local zones = ValleyService.GetZones(index, "Building")
+	local kept, removed = ConstructionRules.Revalidate(station.buildings, zones)
+	local grounded: { BuildingRecord } = {}
+	local groundMissing = 0
 	for _, record in kept do
-		local model = if hasGround(index, record.kind, Vector2.new(record.x, record.z), record.rot)
-			then spawnModel(player, index, record)
-			else nil
-		if model then
-			state.models[record.id] = model
-			table.insert(final, record)
+		if hasGround(index, record.kind, Vector2.new(record.x, record.z), record.rot) then
+			table.insert(grounded, record)
 		else
-			table.insert(removed, { record = record, reason = "OutOfZone" })
+			groundMissing += 1
 		end
 	end
-	station.buildings = final
-	for _, removal in removed do
-		local record = removal.record
-		local refund = ConstructionRules.RefundFor(record)
-		local credited = refund == 0 or EconomyService.Credit(player, refund, "Refund")
-		countAnomaly("rebuildRemoved")
-		warn(
-			`[Construction] {record.kind} #{record.id} ({record.x}, {record.z}) retiré au chargement `
-				.. `({removal.reason}) pour {player.UserId} : remboursé {Format.Money(if credited then refund else 0)}`
-				.. (if credited then "" else " (crédit refusé)")
-		)
+	-- E3-03 : quarantaine -> aucun retrait, aucun remboursement ; seuls les objets valides ont un modèle.
+	local quarantine, why = ConstructionRules.ShouldQuarantine({
+		mapError = ValleyService.GetMapError() ~= nil,
+		zoneCount = #zones,
+		total = #station.buildings,
+		removed = #removed,
+		groundMissing = groundMissing,
+	})
+	if not quarantine then
+		station.buildings = grounded -- liste mise à jour AVANT tout crédit (E3-01)
 	end
-	if #removed > 0 then
+	for _, record in grounded do
+		local model = spawnModel(player, index, record)
+		if model then
+			state.models[record.id] = model
+		else
+			countAnomaly("modelMissing")
+		end
+	end
+	if quarantine then
+		countAnomaly("rebuildQuarantine")
+		warn(
+			`[Construction] QUARANTAINE ({why}) pour {player.UserId} dans la vallée {index} : `
+				.. `{#removed + groundMissing} objet(s) invalide(s) gardé(s) tels quels, sans modèle, rien remboursé `
+				.. "ni retiré (vérifier la carte : zones, terrain, Origin)"
+		)
+	else
+		for _, removal in removed do
+			local record = removal.record
+			local refund = ConstructionRules.RefundFor(record)
+			local credited = refund == 0 or EconomyService.Credit(player, refund, "Refund")
+			countAnomaly("rebuildRemoved")
+			warn(
+				`[Construction] {record.kind} #{record.id} ({record.x}, {record.z}) retiré au chargement `
+					.. `({removal.reason}) pour {player.UserId} : remboursé {Format.Money(
+						if credited then refund else 0
+					)}`
+					.. (if credited then "" else " (crédit refusé)")
+			)
+		end
+		dirty = dirty or #removed > 0
+	end
+	if dirty then
 		PlayerDataService.MarkDirty(player)
 	end
 	-- Objectifs dont la condition est remplie (GDD §5 : validés dès que la condition l'est). Sans effet si
 	-- déjà réussis (aucune seconde prime).
-	for _, record in final do
+	for _, record in grounded do
 		local spec = Buildings.Specs[record.kind]
 		if spec and spec.objective and not ObjectiveService.IsCompleted(player, spec.objective) then
 			ObjectiveService.Complete(player, spec.objective)
 		end
 	end
-	print(`[Construction] Station de {player.UserId} reconstruite dans la vallée {index} : {#final} objet(s)`)
+	print(`[Construction] Station de {player.UserId} reconstruite dans la vallée {index} : {#grounded} objet(s)`)
 	ConstructionService.BuildingsChanged:Fire(player)
 end
 

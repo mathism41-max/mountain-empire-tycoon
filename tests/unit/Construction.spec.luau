@@ -1,5 +1,5 @@
 --!strict
--- Construction.spec : tests des règles pures de construction (ordre des refus, déblocage, plafonds, zone, chevauchement, fonds, remboursement, revalidation au chargement), du codage d'un bâtiment posé et de la règle d'ouverture de la station. Propriétaire : lead-luau-developer.
+-- Construction.spec : tests des règles pures de construction (ordre des refus, déblocage, plafonds, zone, chevauchement, portée E3-06, fonds, remboursement, revalidation et quarantaine au chargement E3-03), du codage d'un bâtiment posé et de la règle d'ouverture de la station. Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -138,13 +138,45 @@ return function(test: TestKit.TestFn)
 		True((ConstructionRules.CheckPlacement(unknownBalance, "Cafe", 0, -60, 0)), "fonds non vérifiés")
 	end)
 
+	test("portée (E3-06) : TooFar au-delà de Limits.MaxBuildReach, sans personnage, avant Funds", function()
+		local near = context({ checkReach = true, reachFrom = Vector2.new(0, -100) })
+		True((ConstructionRules.CheckPlacement(near, "Rental", 0, -60, 0)), "à 40 studs")
+		local far = context({ checkReach = true, reachFrom = Vector2.new(0, -60 + Limits.MaxBuildReach + 1) })
+		local ok, refusal = ConstructionRules.CheckPlacement(far, "Rental", 0, -60, 0)
+		Equal(ok, false)
+		Equal(refusal, "TooFar")
+		local _, noCharacter = ConstructionRules.CheckPlacement(context({ checkReach = true }), "Rental", 0, -60, 0)
+		Equal(noCharacter, "TooFar", "pas de personnage : hors de portée")
+		local _, poorAndFar = ConstructionRules.CheckPlacement(
+			context({ checkReach = true, reachFrom = Vector2.new(0, 2000), balance = 0 }),
+			"Rental",
+			0,
+			-60,
+			0
+		)
+		Equal(poorAndFar, "TooFar", "TooFar avant Funds")
+		local _, unchecked =
+			ConstructionRules.CheckPlacement(context({ reachFrom = Vector2.new(0, 4000) }), "Rental", 0, -60, 0)
+		Nil(unchecked, "checkReach absent : portée non vérifiée")
+		True(ConstructionRules.WithinReach(Vector2.new(0, 0), { Vector2.new(0, 500), Vector2.new(0, 10) }, 20), "ligne")
+		Equal(ConstructionRules.WithinReach(nil, { Vector2.new(0, 0) }), false)
+	end)
+
 	-- ===== Démolition =====
 
 	test("remboursement : 100 % du prix payé (améliorations comprises), 0 pour un objet offert", function()
-		Equal(ConstructionRules.RefundFor({ paid = 4_500, gifted = false }), 4_500)
-		Equal(ConstructionRules.RefundFor({ paid = 16_500, gifted = false }), 16_500, "location niv. 2 : 45 + 120 €")
-		Equal(ConstructionRules.RefundFor({ paid = 500, gifted = true }), 0, "décoration offerte")
-		Equal(ConstructionRules.RefundFor({ paid = 0, gifted = false }), 0)
+		Equal(ConstructionRules.RefundFor({ kind = "Rental", level = 1, paid = 4_500, gifted = false }), 4_500)
+		Equal(
+			ConstructionRules.RefundFor({ kind = "Rental", level = 2, paid = 16_500, gifted = false }),
+			16_500,
+			"location niv. 2 : 45 + 120 €"
+		)
+		Equal(
+			ConstructionRules.RefundFor({ kind = "Tree", level = 1, paid = 500, gifted = true }),
+			0,
+			"décoration offerte"
+		)
+		Equal(ConstructionRules.RefundFor({ kind = "Bench", level = 1, paid = 0, gifted = false }), 0)
 		-- Poser puis démolir ne crée ni ne détruit de valeur (GDD §5 : valeur nette constante).
 		for _, kind in Buildings.Order do
 			local spec = Buildings.Specs[kind]
@@ -180,6 +212,36 @@ return function(test: TestKit.TestFn)
 		local none = ConstructionRules.Revalidate({ record(1, "Cafe", 0, -60, 0) }, {})
 		Equal(#none, 0, "aucune zone (carte changée) : tout est retiré")
 	end)
+
+	test(
+		"quarantaine au chargement (E3-03) : carte en erreur, aucune zone, terrain manquant, démolition en masse",
+		function()
+			local base = { mapError = false, zoneCount = 1, total = 5, removed = 0, groundMissing = 0 }
+			local function with(overrides: { [string]: any }): ConstructionRules.QuarantineInput
+				local input = table.clone(base) :: { [string]: any }
+				for key, value in overrides do
+					input[key] = value
+				end
+				return input :: any
+			end
+			Equal((ConstructionRules.ShouldQuarantine(with({}))), false, "rien à retirer")
+			Equal(
+				(ConstructionRules.ShouldQuarantine(with({ removed = 1 }))),
+				false,
+				"1 objet invalide : retrait normal"
+			)
+			Equal((ConstructionRules.ShouldQuarantine(with({ removed = 2 }))), false, "2 sur 5 : retrait normal")
+			local _, mass = ConstructionRules.ShouldQuarantine(with({ removed = 3 }))
+			Equal(mass, "massRemoval", "3 sur 5")
+			local _, mapError = ConstructionRules.ShouldQuarantine(with({ mapError = true }))
+			Equal(mapError, "mapError")
+			local _, noZones = ConstructionRules.ShouldQuarantine(with({ zoneCount = 0 }))
+			Equal(noZones, "noZones")
+			Equal((ConstructionRules.ShouldQuarantine(with({ zoneCount = 0, total = 0 }))), false, "station vide")
+			local _, noGround = ConstructionRules.ShouldQuarantine(with({ groundMissing = 1 }))
+			Equal(noGround, "noGround")
+		end
+	)
 
 	-- ===== Codage =====
 

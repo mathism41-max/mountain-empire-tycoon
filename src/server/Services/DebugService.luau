@@ -25,6 +25,14 @@
 --   D:Invoke("Place", kind, x, z, rot, cible?)     -> ConstructionService.Place (mêmes contrôles que BuildPlace)
 --   D:Invoke("Remove", id, cible?)                 -> ConstructionService.Remove (remboursement réel)
 --   D:Invoke("Buildings", cible?)                  -> bâtiments sauvegardés + modèles présents dans Station
+-- Jalon 4 (piste, téléski, ouverture) :
+--   D:Invoke("Slope", x1, z1, x2, z2, x3, z3, ..., cible?) -> SlopeService.Place (points locaux, du haut vers le bas)
+--   D:Invoke("Slope", { x1, z1, ... }, cible?)     -> idem avec un tableau plat
+--   D:Invoke("SlopeRemove", cible?)                -> SlopeService.Remove de SA piste (remboursement réel)
+--   D:Invoke("Lift", bx, bz, tx, tz, cible?)       -> LiftService.Place (gare aval puis gare amont)
+--   D:Invoke("LiftRemove", cible?)                 -> LiftService.Remove de SON téléski
+--   D:Invoke("Station", cible?)                    -> ouverture, piste et téléski (métriques), écarts de liaison
+--   Avec des coordonnées en vararg, un nombre IMPAIR d'arguments numériques veut dire que le dernier est un UserId.
 -- cible (TOUJOURS en dernier) : UserId (number), nom (string), Player, ou nil = premier joueur présent.
 -- Montants en CENTIMES entiers (18000 = 180,00 €). Chaque réponse est une table { ok: boolean, error: string?, ... } ;
 -- aucune erreur n'est levée vers l'appelant.
@@ -43,10 +51,14 @@ local PlayerData = require(ReplicatedStorage.Shared.Types.PlayerData)
 local ConstructionRules = require(ReplicatedStorage.Shared.Utilities.ConstructionRules)
 local World = require(ReplicatedStorage.Shared.Config.World)
 
+local StationRules = require(ReplicatedStorage.Shared.Utilities.StationRules)
+
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
+local LiftService = require(script.Parent.LiftService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local SlopeService = require(script.Parent.SlopeService)
 local StationService = require(script.Parent.StationService)
 local ValleyService = require(script.Parent.ValleyService)
 
@@ -108,6 +120,11 @@ COMMANDS.Help = function(): Reply
 			"Place <kind> <x> <z> <rot> [cible]",
 			"Remove <id> [cible]",
 			"Buildings [cible]",
+			"Slope <x1> <z1> <x2> <z2> <x3> <z3> ... [cible]  (ou Slope {x1, z1, ...} [cible])",
+			"SlopeRemove [cible]",
+			"Lift <bx> <bz> <tx> <tz> [cible]",
+			"LiftRemove [cible]",
+			"Station [cible]",
 		},
 	}
 end
@@ -243,6 +260,8 @@ COMMANDS.Anomalies = function(): Reply
 		playerData = PlayerDataService.GetAnomalies(),
 		economy = EconomyService.GetAnomalies(),
 		construction = ConstructionService.GetAnomalies(),
+		slope = SlopeService.GetAnomalies(),
+		lift = LiftService.GetAnomalies(),
 	}
 end
 
@@ -384,6 +403,197 @@ COMMANDS.Buildings = function(target: unknown): Reply
 		models = if station then #station:GetChildren() else nil,
 		stationOpen = StationService.IsOpen(player),
 		buildings = list,
+	}
+end
+
+-- ===== Jalon 4 : piste, téléski, ouverture =====
+
+local function round1(value: number?): number?
+	return if value then math.round(value * 10) / 10 else nil
+end
+
+-- Sépare des arguments « coordonnées puis cible ». Un premier argument table = tableau plat de coordonnées.
+-- Sinon : tous les nombres en tête ; s'ils sont en nombre impair, le dernier est la cible (UserId) ; un
+-- argument non numérique qui suit est la cible.
+local function splitCoordinates(...: unknown): ({ number }, unknown)
+	local args = table.pack(...)
+	if typeof(args[1]) == "table" then
+		return args[1] :: { number }, args[2]
+	end
+	local numbers: { number } = {}
+	local index = 1
+	while index <= args.n and typeof(args[index]) == "number" do
+		table.insert(numbers, args[index] :: number)
+		index += 1
+	end
+	local target = args[index]
+	if target == nil and #numbers % 2 == 1 then
+		target = table.remove(numbers)
+	end
+	return numbers, target
+end
+
+COMMANDS.Slope = function(...: unknown): Reply
+	local flat, target = splitCoordinates(...)
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local before = balanceOf(player)
+	local ok, refusal, record, cost, metrics = SlopeService.Place(player, flat)
+	local after = balanceOf(player)
+	return {
+		ok = ok,
+		error = refusal,
+		id = if record then record.id else nil,
+		cost = cost,
+		costText = if cost then Format.Money(cost) else nil,
+		lengthMeters = round1(if metrics then metrics.lengthMeters else nil),
+		averageGradientPercent = round1(if metrics then metrics.averageGradient * 100 else nil),
+		maxGradientPercent = round1(if metrics then metrics.maxGradient * 100 else nil),
+		difficulty = if metrics then metrics.difficulty else nil,
+		descending = if metrics then metrics.descending else nil,
+		before = before,
+		after = after,
+		text = if after then Format.Money(after) else nil,
+		stationOpen = StationService.IsOpen(player),
+		currentObjective = player:GetAttribute(ATTR.CurrentObjective),
+	}
+end
+
+COMMANDS.SlopeRemove = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local slopes = SlopeService.Describe(player)
+	if slopes == nil or #slopes == 0 then
+		return { ok = false, error = "aucune piste" }
+	end
+	local before = balanceOf(player)
+	local ok, refusal, refund = SlopeService.Remove(player, slopes[1].id)
+	local after = balanceOf(player)
+	return {
+		ok = ok,
+		error = refusal,
+		id = slopes[1].id,
+		refund = refund,
+		refundText = if refund then Format.Money(refund) else nil,
+		before = before,
+		after = after,
+		stationOpen = StationService.IsOpen(player),
+	}
+end
+
+COMMANDS.Lift = function(...: unknown): Reply
+	local coords, target = splitCoordinates(...)
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local before = balanceOf(player)
+	local ok, refusal, record, cost, metrics = LiftService.Place(player, coords[1], coords[2], coords[3], coords[4])
+	local after = balanceOf(player)
+	return {
+		ok = ok,
+		error = refusal,
+		id = if record then record.id else nil,
+		bottom = if metrics then tostring(metrics.bottom) else nil,
+		top = if metrics then tostring(metrics.top) else nil,
+		swapped = if metrics then metrics.swapped else nil,
+		lengthMeters = round1(if metrics then metrics.lengthMeters else nil),
+		riseMeters = round1(if metrics then metrics.riseMeters else nil),
+		pylons = if metrics then #metrics.pylons else nil,
+		cost = cost,
+		costText = if cost then Format.Money(cost) else nil,
+		before = before,
+		after = after,
+		text = if after then Format.Money(after) else nil,
+		stationOpen = StationService.IsOpen(player),
+		currentObjective = player:GetAttribute(ATTR.CurrentObjective),
+	}
+end
+
+COMMANDS.LiftRemove = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local lifts = LiftService.Describe(player)
+	if lifts == nil or #lifts == 0 then
+		return { ok = false, error = "aucun téléski" }
+	end
+	local before = balanceOf(player)
+	local ok, refusal, refund = LiftService.Remove(player, lifts[1].id)
+	local after = balanceOf(player)
+	return {
+		ok = ok,
+		error = refusal,
+		id = lifts[1].id,
+		refund = refund,
+		refundText = if refund then Format.Money(refund) else nil,
+		before = before,
+		after = after,
+		stationOpen = StationService.IsOpen(player),
+	}
+end
+
+COMMANDS.Station = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local slopes = SlopeService.Describe(player)
+	local lifts = LiftService.Describe(player)
+	if slopes == nil or lifts == nil then
+		return { ok = false, error = "profil non chargé" }
+	end
+	local slopeList, liftList = {}, {}
+	for _, slope in slopes do
+		local points = {}
+		for _, point in slope.points do
+			table.insert(points, `({point.X}, {point.Y})`)
+		end
+		table.insert(slopeList, {
+			id = slope.id,
+			points = table.concat(points, " "),
+			paid = slope.paid,
+			lengthMeters = round1(slope.lengthMeters),
+			averageGradientPercent = round1(if slope.averageGradient then slope.averageGradient * 100 else nil),
+			difficulty = slope.difficulty,
+			hasModel = slope.hasModel,
+		})
+	end
+	for _, lift in lifts do
+		table.insert(liftList, {
+			id = lift.id,
+			bottom = tostring(lift.bottom),
+			top = tostring(lift.top),
+			level = lift.level,
+			paid = lift.paid,
+			lengthMeters = round1(lift.lengthMeters),
+			riseMeters = round1(lift.riseMeters),
+			pylons = lift.pylons,
+			hasModel = lift.hasModel,
+		})
+	end
+	-- Écarts de liaison (studs, à comparer à StationRules.ReachStuds) de la première piste au premier téléski.
+	local startGap: number?, endGap: number? = nil, nil
+	if #slopes > 0 and #lifts > 0 then
+		startGap, endGap = StationRules.LinkGaps(slopes[1].points, { bottom = lifts[1].bottom, top = lifts[1].top })
+	end
+	return {
+		ok = true,
+		open = StationService.IsOpen(player),
+		forced = StationService.IsForced(player),
+		attribute = player:GetAttribute(ATTR.StationOpen),
+		reach = StationRules.ReachStuds,
+		startGap = round1(startGap),
+		endGap = round1(endGap),
+		slopes = slopeList,
+		lifts = liftList,
+		character = tostring(ValleyService.GetCharacterLocal(player)),
+		currentObjective = player:GetAttribute(ATTR.CurrentObjective),
 	}
 end
 

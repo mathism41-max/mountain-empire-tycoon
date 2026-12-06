@@ -35,6 +35,32 @@ function Guard.String(value: unknown, minLength: number, maxLength: number): boo
 	return length ~= nil and length >= minLength and length <= maxLength
 end
 
+-- Tableau de nombres (jalon 4, SlopePlace) : table de `minCount` à `maxCount` entrées, clés exactement 1..n
+-- (aucune clé chaîne ni trou), chaque valeur finie dans [-limit, limit]. Le parcours s'arrête dès que maxCount
+-- est dépassé (une table énorme n'est pas parcourue en entier).
+function Guard.NumberList(value: unknown, minCount: number, maxCount: number, limit: number): boolean
+	if typeof(value) ~= "table" then
+		return false
+	end
+	local list = value :: { [any]: any }
+	local count = 0
+	for key, item in list do
+		count += 1
+		if count > maxCount or typeof(key) ~= "number" or not Guard.NumberInRange(item, -limit, limit) then
+			return false
+		end
+	end
+	if count < minCount then
+		return false
+	end
+	for index = 1, count do
+		if list[index] == nil then
+			return false
+		end
+	end
+	return true
+end
+
 -- Valeur appartenant à un ensemble fermé (ex. identifiants de catalogue) : set = { [valeur] = true }.
 function Guard.OneOf(value: unknown, set: { [any]: boolean }): boolean
 	return value ~= nil and set[value :: any] == true

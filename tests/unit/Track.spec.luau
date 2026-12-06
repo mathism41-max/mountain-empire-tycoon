@@ -1,0 +1,442 @@
+--!strict
+-- Track.spec : tests de la piste (SlopeRules), du téléski (LiftRules), de la liaison (StationRules), de la conversion mètres <-> studs (Config/World), de la validation réseau d'un tracé (Guard.NumberList) et des séquences argent / objet (StationLedger, corrections QA E3-01 et E3-02). Propriétaire : lead-luau-developer.
+-- Terrain INJECTÉ : profil du gabarit greybox (tools/studio/BuildGreybox.luau, hauteur selon z local seulement :
+-- plat jusqu'à z = 40, puis 16 studs à z = 160, 52 à z = 300, 68 à z = 400 et au-delà). Zones du gabarit :
+-- Slope X [-150, 20] x Z [0, 432], Lift X [40, 100] x Z [0, 432]. Échelle 1 m = 1 stud.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local BuildGeometry = require(ReplicatedStorage.Shared.Utilities.BuildGeometry)
+local ConstructionRules = require(ReplicatedStorage.Shared.Utilities.ConstructionRules)
+local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local EconomyRules = require(ReplicatedStorage.Shared.Utilities.EconomyRules)
+local Guard = require(ReplicatedStorage.Shared.Utilities.Guard)
+local LiftRules = require(ReplicatedStorage.Shared.Utilities.LiftRules)
+local Limits = require(ReplicatedStorage.Shared.Config.Limits)
+local SlopeRules = require(ReplicatedStorage.Shared.Utilities.SlopeRules)
+local Station = require(ReplicatedStorage.Shared.Types.Station)
+local StationCodec = require(ReplicatedStorage.Shared.Utilities.StationCodec)
+local StationLedger = require(ReplicatedStorage.Shared.Utilities.StationLedger)
+local StationRules = require(ReplicatedStorage.Shared.Utilities.StationRules)
+local TestKit = require(script.Parent.TestKit)
+local World = require(ReplicatedStorage.Shared.Config.World)
+
+local Equal, Near, True, Nil = TestKit.Equal, TestKit.Near, TestKit.True, TestKit.Nil
+
+local SLOPE_ZONE: BuildGeometry.Zone = { center = Vector2.new(-65, 216), half = Vector2.new(85, 216), yaw = 0 }
+local LIFT_ZONE: BuildGeometry.Zone = { center = Vector2.new(70, 216), half = Vector2.new(30, 216), yaw = 0 }
+local PROFILE = { { 40, 0 }, { 160, 16 }, { 300, 52 }, { 400, 68 } }
+
+local function greyboxHeight(p: Vector2): number?
+	local z = p.Y
+	if z <= PROFILE[1][1] then
+		return PROFILE[1][2]
+	end
+	for index = 2, #PROFILE do
+		local z0, h0 = PROFILE[index - 1][1], PROFILE[index - 1][2]
+		local z1, h1 = PROFILE[index][1], PROFILE[index][2]
+		if z <= z1 then
+			return h0 + (h1 - h0) * (z - z0) / (z1 - z0)
+		end
+	end
+	return PROFILE[#PROFILE][2]
+end
+
+-- Piste de référence de la procédure MET_Debug (TechnicalArchitecture §8 quater) et téléski relié.
+local SLOPE_FLAT = { 18, 300, -40, 200, -20, 100, 18, 15 }
+local LIFT_BOTTOM, LIFT_TOP = Vector2.new(45, 15), Vector2.new(45, 300)
+local SPAWN = Vector2.new(0, -100)
+
+local function slopeContext(overrides: { [string]: any }?): SlopeRules.SlopeContext
+	local ctx: { [string]: any } = {
+		zones = { SLOPE_ZONE },
+		slopeCount = 0,
+		lifts = {},
+		heightAt = greyboxHeight,
+		balance = Economy.StartingBalance,
+		checkReach = true,
+		reachFrom = SPAWN,
+	}
+	if overrides then
+		for key, value in overrides do
+			ctx[key] = value
+		end
+	end
+	return ctx :: any
+end
+
+local function liftContext(overrides: { [string]: any }?): LiftRules.LiftContext
+	local ctx: { [string]: any } = {
+		zones = { LIFT_ZONE },
+		liftCount = 0,
+		slopes = {},
+		heightAt = greyboxHeight,
+		balance = Economy.StartingBalance,
+		allowSwap = true,
+		checkReach = true,
+		reachFrom = SPAWN,
+	}
+	if overrides then
+		for key, value in overrides do
+			ctx[key] = value
+		end
+	end
+	return ctx :: any
+end
+
+local function points(flat: { number }): { Vector2 }
+	local list: { Vector2 } = {}
+	for index = 1, #flat, 2 do
+		table.insert(list, Vector2.new(flat[index], flat[index + 1]))
+	end
+	return list
+end
+
+return function(test: TestKit.TestFn)
+	-- ===== Échelle =====
+
+	test("conversion mètres <-> studs (Config/World)", function()
+		Equal(World.MetersToStuds(150), 150 * World.StudsPerMeter)
+		Equal(World.StudsToMeters(World.MetersToStuds(237)), 237)
+		Equal(StationRules.ReachStuds, World.MetersToStuds(Economy.Slope.StationReach))
+		True(Limits.MaxBuildReach > 0)
+	end)
+
+	-- ===== Piste =====
+
+	test("piste : couleur selon la pente moyenne (verte < 15 %, bleue, rouge, noire > 40 %)", function()
+		Equal(SlopeRules.DifficultyOf(0.10), "Green")
+		Equal(SlopeRules.DifficultyOf(0.15), "Blue")
+		Equal(SlopeRules.DifficultyOf(0.249), "Blue")
+		Equal(SlopeRules.DifficultyOf(0.25), "Red")
+		Equal(SlopeRules.DifficultyOf(0.40), "Black")
+	end)
+
+	test(
+		"piste : décodage du tableau plat (parité, 3 à 10 points, NaN, bornes, points confondus, demi-stud)",
+		function()
+			local parsed = SlopeRules.ParsePoints({ 18.2, 300, -40, 200.3, -20, 100 })
+			True(parsed ~= nil)
+			local list = parsed :: { Vector2 }
+			Equal(#list, 3)
+			Equal(list[1].X, 18, "18,2 -> 18 (demi-stud)")
+			Equal(list[2].Y, 200.5, "200,3 -> 200,5")
+			Nil(SlopeRules.ParsePoints({ 0, 300, 0, 200 }), "2 points")
+			Nil(SlopeRules.ParsePoints({ 0, 300, 0, 200, 0 }), "impair")
+			local eleven = {}
+			for index = 0, 10 do
+				table.insert(eleven, 0)
+				table.insert(eleven, 400 - index * 30)
+			end
+			Nil(SlopeRules.ParsePoints(eleven), "11 points")
+			Nil(SlopeRules.ParsePoints({ 0, 300, 0 / 0, 200, 0, 100 }), "NaN")
+			Nil(SlopeRules.ParsePoints({ 0, 300, math.huge, 200, 0, 100 }), "infini")
+			Nil(SlopeRules.ParsePoints({ 0, 300, Limits.CoordinateLimit + 1, 200, 0, 100 }), "hors bornes")
+			Nil(SlopeRules.ParsePoints({ 0, 300, 0, 299, 0, 100 }), "points confondus (< TrackMinSegment)")
+			Nil(SlopeRules.ParsePoints({ 0, "300", 0, 200, 0, 100 }), "chaîne")
+			Nil(SlopeRules.ParsePoints("0,300"), "pas une table")
+		end
+	)
+
+	test("piste de référence : acceptée, ~315,8 m, bleue, 71,60 € (40 € + 0,10 €/m arrondi)", function()
+		local ok, refusal, metrics, cost = SlopeRules.Check(slopeContext(), SLOPE_FLAT)
+		True(ok, `refus : {refusal}`)
+		local m = metrics :: SlopeRules.SlopeMetrics
+		True(m.lengthMeters > 300 and m.lengthMeters < 330, `longueur {m.lengthMeters}`)
+		Near(m.dropMeters, 52, 1e-4, "dénivelé")
+		Equal(m.difficulty, "Blue")
+		True(m.descending)
+		Equal(cost, EconomyRules.SlopeCost(m.lengthMeters))
+		Equal(cost, Economy.Slope.BaseCost + Economy.Slope.CostPerMeter * math.ceil(m.lengthMeters - 1e-6))
+		Equal(cost, 7_160, "315,78 m -> 316 m -> 71,60 € (calcul Python de contrôle)")
+		Equal(#m.points, 4)
+		Equal(m.samples[1], m.points[1], "échantillons : premier point")
+		Equal(m.samples[#m.samples], m.points[4], "échantillons : dernier point")
+		True(#m.samples > 30, "échantillonné tous les ~8 studs")
+	end)
+
+	test("piste : ordre des refus Cap, OutOfZone, NotDownhill, TooShort / TooLong, NotLinked, TooFar, Funds", function()
+		local function refusalOf(ctx: SlopeRules.SlopeContext, flat: { number }): string?
+			local _, refusal = SlopeRules.Check(ctx, flat)
+			return refusal
+		end
+		Equal(refusalOf(slopeContext({ slopeCount = 1 }), SLOPE_FLAT), "Cap", "une seule piste")
+		Equal(
+			refusalOf(slopeContext(), { 18, 300, 70, 200, -20, 100 }),
+			"OutOfZone",
+			"point dans le couloir du téléski"
+		)
+		Equal(refusalOf(slopeContext(), { 18, 300, -40, 200, -20, 250 }), "NotDownhill", "tronçon qui remonte")
+		Equal(refusalOf(slopeContext(), { 0, 35, 0, 20, 0, 5 }), "NotDownhill", "sur le plat")
+		Equal(refusalOf(slopeContext(), { 0, 200, 0, 150, 0, 100 }), "TooShort", "~100 m")
+		Equal(refusalOf(slopeContext(), { 0, 430, 0, 215, 0, 5 }), "TooLong", "~430 m")
+		local farLift = { bottom = Vector2.new(95, 15), top = Vector2.new(95, 300) }
+		Equal(refusalOf(slopeContext({ lifts = { farLift } }), SLOPE_FLAT), "NotLinked", "téléski à 77 studs")
+		local nearLift = { bottom = LIFT_BOTTOM, top = LIFT_TOP }
+		Nil(refusalOf(slopeContext({ lifts = { nearLift } }), SLOPE_FLAT), "téléski relié (27 studs)")
+		Equal(refusalOf(slopeContext({ reachFrom = Vector2.new(0, 2000) }), SLOPE_FLAT), "TooFar")
+		local noCharacter = slopeContext() :: any
+		noCharacter.reachFrom = nil
+		Equal(refusalOf(noCharacter, SLOPE_FLAT), "TooFar", "pas de personnage")
+		Nil(refusalOf(slopeContext({ checkReach = false, reachFrom = Vector2.new(0, 2000) }), SLOPE_FLAT))
+		Equal(refusalOf(slopeContext({ balance = 1_000 }), SLOPE_FLAT), "Funds")
+		Equal(refusalOf(slopeContext({ balance = 0, reachFrom = Vector2.new(0, 2000) }), SLOPE_FLAT), "TooFar")
+		Equal(refusalOf(slopeContext(), { 0, 300 }), "Invalid")
+	end)
+
+	test(
+		"piste : terrain manquant -> OutOfZone (le tracé reste dans le couloir : quarantaine possible, E3-03)",
+		function()
+			local holed = slopeContext({
+				heightAt = function(p: Vector2): number?
+					return if p.Y > 250 then nil else greyboxHeight(p)
+				end,
+			})
+			local ok, refusal, metrics = SlopeRules.Check(holed, SLOPE_FLAT)
+			Equal(ok, false)
+			Equal(refusal, "OutOfZone")
+			Nil(metrics)
+			True(
+				SlopeRules.InZone({ SLOPE_ZONE }, points(SLOPE_FLAT)),
+				"dans le couloir : erreur de carte, pas du joueur"
+			)
+		end
+	)
+
+	test("piste : aperçu en cours de tracé (final = false) : 2 points, ni TooShort ni NotLinked ni Funds", function()
+		local draft = { Vector2.new(18, 300), Vector2.new(-40, 200) }
+		local ok, refusal = SlopeRules.Evaluate(
+			slopeContext({
+				balance = 0,
+				reachFrom = Vector2.new(0, 150),
+				lifts = { { bottom = Vector2.new(95, 15), top = Vector2.new(95, 300) } },
+			}),
+			draft,
+			false
+		)
+		True(ok, `refus : {refusal}`)
+		local _, final = SlopeRules.Evaluate(slopeContext(), draft, true)
+		Equal(final, "Invalid", "2 points ne suffisent pas pour valider")
+	end)
+
+	test("piste : codage aller-retour (points au demi-stud, largeur, prix payé)", function()
+		local parsed = SlopeRules.ParsePoints(SLOPE_FLAT) :: { Vector2 }
+		local slope: Station.SlopeRecord = { id = 3, width = World.SlopeWidth, paid = 7_160, points = parsed }
+		local encoded = StationCodec.Encode({ nextId = 4, buildings = {}, slopes = { slope }, lifts = {} })
+		local decoded, dropped = StationCodec.Decode(encoded)
+		Equal(dropped, 0)
+		local back = decoded.slopes[1]
+		Equal(back.width, World.SlopeWidth)
+		Equal(back.paid, 7_160)
+		Equal(#back.points, 4)
+		Equal(back.points[2], Vector2.new(-40, 200))
+	end)
+
+	-- ===== Téléski =====
+
+	test("téléski de référence : accepté, ~290 m, 6 pylônes, 100 €", function()
+		local ok, refusal, metrics, cost = LiftRules.Evaluate(liftContext(), LIFT_BOTTOM, LIFT_TOP, true)
+		True(ok, `refus : {refusal}`)
+		local m = metrics :: LiftRules.LiftMetrics
+		Near(m.lengthMeters, math.sqrt(285 ^ 2 + 52 ^ 2), 1e-3)
+		Near(m.riseMeters, 52, 1e-4)
+		Equal(#m.pylons, 6, "tous les ~40 m")
+		Equal(m.swapped, false)
+		Equal(cost, Economy.Lift.Cost)
+		local okCheck = LiftRules.Check(liftContext(), 45, 15, 45, 300)
+		True(okCheck, "Check (nombres) = Evaluate")
+	end)
+
+	test("téléski : gares inversées remises dans l'ordre à la pose, refusées au chargement", function()
+		local ok, _, metrics = LiftRules.Evaluate(liftContext(), LIFT_TOP, LIFT_BOTTOM, true)
+		True(ok)
+		local m = metrics :: LiftRules.LiftMetrics
+		True(m.swapped)
+		Equal(m.bottom, LIFT_BOTTOM)
+		Equal(m.top, LIFT_TOP)
+		local _, refusal = LiftRules.Evaluate(liftContext({ allowSwap = false }), LIFT_TOP, LIFT_BOTTOM, true)
+		Equal(refusal, "NotDownhill")
+	end)
+
+	test(
+		"téléski : ordre des refus Invalid, Cap, OutOfZone, NotDownhill, TooShort / TooLong, NotLinked, TooFar, Funds",
+		function()
+			local function refusalOf(ctx: LiftRules.LiftContext, a: Vector2, b: Vector2): string?
+				local _, refusal = LiftRules.Evaluate(ctx, a, b, true)
+				return refusal
+			end
+			Equal(refusalOf(liftContext(), LIFT_BOTTOM, LIFT_BOTTOM + Vector2.new(0, 2)), "Invalid", "gares confondues")
+			Equal(refusalOf(liftContext({ liftCount = 1 }), LIFT_BOTTOM, LIFT_TOP), "Cap")
+			Equal(refusalOf(liftContext(), Vector2.new(10, 15), Vector2.new(10, 300)), "OutOfZone", "couloir de piste")
+			Equal(refusalOf(liftContext(), Vector2.new(45, 5), Vector2.new(45, 35)), "NotDownhill", "sur le plat")
+			Equal(refusalOf(liftContext(), Vector2.new(45, 100), Vector2.new(45, 200)), "TooShort")
+			Equal(refusalOf(liftContext(), Vector2.new(45, 5), Vector2.new(45, 430)), "TooLong")
+			local slope = { points = points(SLOPE_FLAT) }
+			Nil(refusalOf(liftContext({ slopes = { slope } }), LIFT_BOTTOM, LIFT_TOP), "relié à la piste")
+			Equal(
+				refusalOf(liftContext({ slopes = { slope } }), Vector2.new(95, 15), Vector2.new(95, 300)),
+				"NotLinked"
+			)
+			Equal(refusalOf(liftContext({ reachFrom = Vector2.new(0, 2000) }), LIFT_BOTTOM, LIFT_TOP), "TooFar")
+			Equal(refusalOf(liftContext({ balance = 9_999 }), LIFT_BOTTOM, LIFT_TOP), "Funds")
+			local _, invalid = LiftRules.Check(liftContext(), 45, 0 / 0, 45, 300)
+			Equal(invalid, "Invalid", "NaN")
+		end
+	)
+
+	test("liaison : écarts départ <-> gare amont et arrivée <-> gare aval (30 m)", function()
+		local startGap, endGap = StationRules.LinkGaps(points(SLOPE_FLAT), { bottom = LIFT_BOTTOM, top = LIFT_TOP })
+		Near(startGap, 27, 1e-4)
+		Near(endGap, 27, 1e-4)
+		True(StationRules.IsLinked(points(SLOPE_FLAT), { bottom = LIFT_BOTTOM, top = LIFT_TOP }))
+		Equal(
+			StationRules.IsLinked(points(SLOPE_FLAT), { bottom = LIFT_TOP, top = LIFT_BOTTOM }),
+			false,
+			"gares inversées"
+		)
+		local station: Station.StationData = {
+			nextId = 3,
+			buildings = {},
+			slopes = { { id = 1, width = 16, paid = 7_000, points = points(SLOPE_FLAT) } },
+			lifts = { { id = 2, kind = "TBar", bottom = LIFT_BOTTOM, top = LIFT_TOP, level = 1, paid = 10_000 } },
+		}
+		True(StationRules.IsOpen(station), "station ouverte")
+	end)
+
+	-- ===== Réseau =====
+
+	test("Guard.NumberList : tableau plat SlopePlace (taille, trous, clés chaîne, NaN)", function()
+		local min, max, limit = Economy.Slope.MinPoints * 2, Economy.Slope.MaxPoints * 2, Limits.CoordinateLimit
+		True(Guard.NumberList(SLOPE_FLAT, min, max, limit))
+		Equal(Guard.NumberList({ 1, 2, 3, 4 }, min, max, limit), false, "trop court")
+		local long = {}
+		for index = 1, max + 2 do
+			long[index] = index
+		end
+		Equal(Guard.NumberList(long, min, max, limit), false, "trop long")
+		Equal(Guard.NumberList({ 1, 2, 3, 4, 5, 0 / 0 }, min, max, limit), false, "NaN")
+		Equal(Guard.NumberList({ 1, 2, 3, 4, 5, limit + 1 }, min, max, limit), false, "hors bornes")
+		local holed: { [number]: number } = { [1] = 1, [2] = 2, [3] = 3, [4] = 4, [5] = 5, [7] = 7 }
+		Equal(Guard.NumberList(holed, min, max, limit), false, "trou")
+		local keyed: { [any]: any } = { 1, 2, 3, 4, 5, 6, x = 1 }
+		Equal(Guard.NumberList(keyed, min, max, limit), false, "clé chaîne")
+		Equal(Guard.NumberList("1,2,3", min, max, limit), false)
+	end)
+
+	-- ===== Argent et objets : ordre des opérations (E3-01, E3-02) =====
+
+	test(
+		"E3-02 : pose enregistrée AVANT le débit ; un appel réentrant pendant le débit voit l'objet (plafond)",
+		function()
+			local station = { nextId = 5 }
+			local list: { { id: number } } = {}
+			local nestedOk: boolean? = nil
+			local sawRecordDuringPay = false
+			local ok, record = StationLedger.InsertThenPay(station, list, function(id: number)
+				return { id = id }
+			end, function(): boolean
+				sawRecordDuringPay = #list == 1 and list[1].id == 5
+				-- Écouteur réentrant : « une seule piste » -> refusé car l'objet est déjà enregistré.
+				nestedOk = #list < Limits.MaxSlopes
+				return true
+			end)
+			True(ok)
+			Equal((record :: { id: number }).id, 5)
+			True(sawRecordDuringPay, "objet visible pendant le débit")
+			Equal(nestedOk, false, "appel imbriqué : plafond atteint")
+			Equal(station.nextId, 6)
+			-- Réentrance réelle : une seconde pose pendant le débit reçoit un autre identifiant, jamais le même.
+			local nestedRecord: { id: number }? = nil
+			StationLedger.InsertThenPay(station, list, function(id: number)
+				return { id = id }
+			end, function(): boolean
+				local _, inner = StationLedger.InsertThenPay(station, list, function(id: number)
+					return { id = id }
+				end, function(): boolean
+					return true
+				end)
+				nestedRecord = inner
+				return true
+			end)
+			Equal((nestedRecord :: { id: number }).id, 7)
+			Equal(#list, 3)
+			Equal(station.nextId, 8)
+		end
+	)
+
+	test("E3-02 : débit refusé -> objet retiré, identifiant rendu ; identifiants épuisés -> Cap", function()
+		local station = { nextId = 9 }
+		local list: { { id: number } } = { { id = 1 } }
+		local ok, record, refusal = StationLedger.InsertThenPay(station, list, function(id: number)
+			return { id = id }
+		end, function(): boolean
+			return false
+		end)
+		Equal(ok, false)
+		Nil(record)
+		Equal(refusal, "Funds")
+		Equal(#list, 1)
+		Equal(station.nextId, 9, "identifiant rendu")
+		local full = { nextId = Limits.MaxId + 1 }
+		local okFull, _, refusalFull = StationLedger.InsertThenPay(full, list, function(id: number)
+			return { id = id }
+		end, function(): boolean
+			return true
+		end)
+		Equal(okFull, false)
+		Equal(refusalFull, "Cap")
+	end)
+
+	test("E3-01 : démolition RETIRÉE avant le crédit ; un rappel réentrant ne rembourse pas deux fois", function()
+		local a, b, c = { id = 1 }, { id = 2 }, { id = 3 }
+		local list = { a, b, c }
+		local credited = 0
+		local nestedOk: boolean? = nil
+		local nestedRefusal: string? = nil
+		local ok = StationLedger.RemoveThenRefund(list, b, 10_000, function(amount: number): boolean
+			credited += amount
+			-- Écouteur réentrant de BalanceChanged qui redemande la démolition du même objet.
+			nestedOk, nestedRefusal = StationLedger.RemoveThenRefund(list, b, 10_000, function(again: number): boolean
+				credited += again
+				return true
+			end)
+			return true
+		end)
+		True(ok)
+		Equal(credited, 10_000, "un seul remboursement")
+		Equal(nestedOk, false)
+		Equal(nestedRefusal, "Invalid")
+		Equal(#list, 2)
+		Equal(list[1], a)
+		Equal(list[2], c)
+	end)
+
+	test("E3-01 : crédit refusé -> objet remis à sa place ; remboursement nul -> aucun crédit", function()
+		local a, b, c = { id = 1 }, { id = 2 }, { id = 3 }
+		local list = { a, b, c }
+		local ok, refusal = StationLedger.RemoveThenRefund(list, b, 500, function(): boolean
+			return false
+		end)
+		Equal(ok, false)
+		Equal(refusal, "Cap")
+		Equal(list[2], b, "remis à la même position")
+		Equal(#list, 3)
+		local calls = 0
+		True(StationLedger.RemoveThenRefund(list, c, 0, function(): boolean
+			calls += 1
+			return true
+		end))
+		Equal(calls, 0, "objet offert : aucun crédit")
+		local _, missing = StationLedger.RemoveThenRefund(list, { id = 9 }, 100, function(): boolean
+			return true
+		end)
+		Equal(missing, "Invalid")
+	end)
+
+	test("portée E3-06 sur une ligne : distance au point le plus proche du tracé", function()
+		local path = points(SLOPE_FLAT)
+		Near(BuildGeometry.DistanceToPolyline(Vector2.new(18, 0), path), 15, 1e-4)
+		True(ConstructionRules.WithinReach(SPAWN, path), "depuis le Spawn, le bas de la piste est à ~116 studs")
+		Equal(ConstructionRules.WithinReach(Vector2.new(0, 2000), path), false)
+	end)
+end

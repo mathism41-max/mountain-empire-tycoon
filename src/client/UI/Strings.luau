@@ -16,7 +16,60 @@ Strings.Errors = table.freeze({
 	Locked = "Se débloque à l'ouverture de la station.",
 	Busy = "Patiente une seconde…",
 	NoTarget = "Vise le sol de ta vallée.",
-	NoRemoveTarget = "Vise un de tes bâtiments pour le démolir.",
+	NoRemoveTarget = "Vise un de tes bâtiments, ta piste ou ton téléski pour le démolir.",
+	TooShort = "Trop court.",
+	TooLong = "Trop long.",
+	NotDownhill = "Ça ne descend pas.",
+	NotLinked = "Pas relié au téléski.",
+	TooFar = "Trop loin de ton personnage : rapproche-toi.",
+})
+
+-- Refus propres à la piste (prioritaires sur Errors quand on trace la piste).
+Strings.SlopeErrors = table.freeze({
+	OutOfZone = "Hors du couloir de piste (zone verte du versant).",
+	Cap = "Une seule piste : démolis-la pour la retracer (remboursée à 100 %).",
+	TooShort = "Piste trop courte : 150 m au moins.",
+	TooLong = "Piste trop longue : 400 m au plus.",
+	NotDownhill = "Chaque tronçon doit descendre : trace du haut vers le bas.",
+	NotLinked = "Le départ doit être à 30 m de la gare du haut et l'arrivée à 30 m de celle du bas.",
+	Invalid = "Tracé invalide : 3 à 10 points, bien espacés.",
+	TooFewPoints = "Pose au moins 3 points.",
+})
+
+-- Refus propres au téléski.
+Strings.LiftErrors = table.freeze({
+	OutOfZone = "Hors du couloir de remontée.",
+	Cap = "Un seul téléski : démolis-le pour le déplacer (remboursé à 100 %).",
+	TooShort = "Téléski trop court : 150 m au moins.",
+	TooLong = "Téléski trop long : 350 m au plus.",
+	NotDownhill = "Le téléski doit monter la pente.",
+	NotLinked = "Les gares doivent être à 30 m du départ et de l'arrivée de ta piste.",
+	Invalid = "Gares trop proches.",
+})
+
+-- Noms des couleurs de piste (Station.Difficulty).
+Strings.Difficulty = table.freeze({
+	Green = "verte",
+	Blue = "bleue",
+	Red = "rouge",
+	Black = "noire",
+})
+
+-- Catalogue : entrées piste et téléski (avant les bâtiments).
+Strings.Track = table.freeze({
+	SlopeName = "Piste",
+	LiftName = "Téléski",
+	PriceFrom = "dès ", -- « dès 55,00 € » (prix de la piste la plus courte, calculé depuis la Config)
+	SlopeDone = "Tracée",
+	LiftDone = "Posé",
+	SlopeStart = "Piste : pose le départ en haut du couloir bleu",
+	LiftBottom = "Téléski : pose la gare du bas dans le couloir orange",
+	LiftTopNext = "Vise la gare du haut.",
+	ReadyToValidate = "prêt à valider",
+	-- Boutons tactiles L1 / R1 selon l'entrée choisie.
+	TouchUndoPoint = "Retirer",
+	TouchValidate = "Valider",
+	TouchUndoStation = "Reprendre",
 })
 
 Strings.Hud = table.freeze({
@@ -42,6 +95,11 @@ Strings.Actions = table.freeze({
 	Cancel = "quitter",
 	Pan = "déplacer la vue",
 	Zoom = "zoom",
+	AddPoint = "poser un point",
+	UndoPoint = "retirer le point",
+	ValidateTrace = "valider la piste",
+	PlaceStation = "poser la gare",
+	UndoStation = "reprendre la gare",
 })
 
 -- Boutons tactiles (texte court).
@@ -72,6 +130,23 @@ end
 
 function Strings.Removing(name: string): string
 	return `Démolition : {name}…`
+end
+
+-- Ligne d'état pendant le tracé : « Piste · 4 points · 248 m · 64,80 € · bleue ».
+function Strings.SlopeStatus(points: number, meters: number, price: string, difficulty: string): string
+	return `Piste · {points} point{if points > 1 then "s" else ""} · {math.floor(meters + 0.5)} m · {price} · {difficulty}`
+end
+
+function Strings.LiftStatus(meters: number, price: string): string
+	return `Téléski · {math.floor(meters + 0.5)} m · {price}`
+end
+
+function Strings.SlopePlaced(meters: number, price: string, difficulty: string): string
+	return `Piste {difficulty} de {math.floor(meters + 0.5)} m tracée : -{price}`
+end
+
+function Strings.LiftPlaced(meters: number, price: string): string
+	return `Téléski de {math.floor(meters + 0.5)} m posé : -{price}`
 end
 
 return table.freeze(Strings)

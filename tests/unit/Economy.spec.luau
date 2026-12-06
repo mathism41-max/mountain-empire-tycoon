@@ -1,8 +1,9 @@
 --!strict
--- Economy.spec : tests de Config/Economy (cohérence GDD v1.1, D11), EconomyRules (débit, crédit, objectifs) et Format.Money. Propriétaire : lead-luau-developer.
+-- Economy.spec : tests de Config/Economy (cohérence GDD v1.1, D11), ConfigChecks (E3-05), EconomyRules (débit, crédit, objectifs, prix de piste, prix payé borné E3-04) et Format.Money. Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ConfigChecks = require(ReplicatedStorage.Shared.Utilities.ConfigChecks)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local EconomyRules = require(ReplicatedStorage.Shared.Utilities.EconomyRules)
 local Format = require(ReplicatedStorage.Shared.Utilities.Format)
@@ -338,6 +339,69 @@ return function(test: TestKit.TestFn)
 		Equal(EconomyRules.IsPublicCreditReason("Slope"), false, "raison de débit")
 		Equal(EconomyRules.IsPublicCreditReason(nil), false)
 		Equal(EconomyRules.IsPublicCreditReason(42), false)
+	end)
+
+	-- ===== Jalon 4 : prix de piste, remboursements bornés (E3-04), pourcentages (E3-05) =====
+
+	test("E3-05 : pourcentages de remboursement de la Config dans [0, 100], offert <= payé", function()
+		Nil(ConfigChecks.RefundPercents(Economy.DemolishRefundPercent, Economy.GiftedRefundPercent), "Config actuelle")
+		Equal(Economy.DemolishRefundPercent, 100, "GDD §5 : démolir rembourse 100 %")
+		Equal(Economy.GiftedRefundPercent, 0, "GDD §5 : objet offert : 0 €")
+		Nil(ConfigChecks.RefundPercents(0, 0))
+		Nil(ConfigChecks.RefundPercents(50, 50))
+		True(ConfigChecks.RefundPercents(110, 0) ~= nil, "110 % : argent infini par poser / démolir")
+		True(ConfigChecks.RefundPercents(-1, 0) ~= nil, "négatif")
+		True(ConfigChecks.RefundPercents(100, 101) ~= nil, "offert > 100 %")
+		True(ConfigChecks.RefundPercents(50, 60) ~= nil, "offert > payé")
+		True(ConfigChecks.RefundPercents(0 / 0, 0) ~= nil, "NaN")
+		True(ConfigChecks.RefundPercents("100", 0) ~= nil, "chaîne")
+		True(ConfigChecks.RefundPercents(100, nil) ~= nil, "absent")
+	end)
+
+	test("prix de piste : 40 € + 0,10 €/m, arrondi au mètre supérieur (GDD §5)", function()
+		Equal(EconomyRules.SlopeCost(150), 5_500, "150 m = 55 €")
+		Equal(EconomyRules.SlopeCost(150.0000001), 5_500, "bruit de calcul : pas de mètre en plus")
+		Equal(EconomyRules.SlopeCost(150.2), 5_510, "150,2 m -> 151 m")
+		Equal(EconomyRules.SlopeCost(250), 6_500, "250 m = 65 € (parcours conseillé)")
+		Equal(EconomyRules.SlopeCost(400), 8_000, "400 m = 80 €")
+		Equal(Economy.StartingBalance, EconomyRules.SlopeCost(Economy.Slope.MaxLength) + Economy.Lift.Cost)
+	end)
+
+	test("E3-04 : prix payé maximal légitime par genre et niveau", function()
+		Equal(EconomyRules.MaxPaid("Rental", 1), Economy.Rental.Cost)
+		Equal(EconomyRules.MaxPaid("Rental", 2), Economy.Rental.Cost + Economy.Rental.Level2Cost)
+		Equal(EconomyRules.MaxPaid("Rental", 8), Economy.Rental.Cost + Economy.Rental.Level2Cost, "niveau > définis")
+		Equal(EconomyRules.MaxPaid("Rental", 0), Economy.Rental.Cost, "niveau < 1 : niveau 1")
+		Equal(EconomyRules.MaxPaid("Cafe", 2), Economy.Cafe.Cost + Economy.Cafe.Level2Cost)
+		Equal(EconomyRules.MaxPaid("Tree", 3), Economy.Decor.Tree, "décoration : un seul niveau")
+		Equal(EconomyRules.MaxPaid("Bench", 1), Economy.Decor.Bench)
+		Equal(EconomyRules.MaxPaid("Lamp", 1), Economy.Decor.Lamp)
+		Equal(EconomyRules.MaxPaid("TBar", 1), Economy.Lift.Cost)
+		Equal(EconomyRules.MaxPaid("TBar", 2), Economy.Lift.Cost + Economy.Lift.Level2Cost)
+		Equal(EconomyRules.MaxPaid("Slope", 1), 8_000, "piste la plus longue")
+		Nil(EconomyRules.MaxPaid("Hotel", 1), "genre inconnu")
+		Nil(EconomyRules.MaxPaid(nil, 1))
+	end)
+
+	test("E3-04 : remboursement d'un prix payé corrompu borné au catalogue", function()
+		Equal(
+			EconomyRules.RefundFor("Bench", 1, 10_000_000, false),
+			Economy.Decor.Bench,
+			"banc à 100 000 € -> 5 €"
+		)
+		Equal(EconomyRules.RefundFor("Slope", 1, Limits.MaxCents, false), 8_000, "piste -> 80 € au plus")
+		Equal(EconomyRules.RefundFor("TBar", 1, 25_000, false), Economy.Lift.Cost, "téléski niv. 1 : 100 €")
+		Equal(EconomyRules.RefundFor("Cafe", 1, 7_000, false), 7_000, "prix payé légitime inférieur : gardé")
+		Equal(EconomyRules.RefundFor("Cafe", 1, -50, false), 0, "négatif -> 0")
+		Equal(EconomyRules.RefundFor("Cafe", 1, 0 / 0, false), 0, "NaN -> 0")
+		Equal(EconomyRules.RefundFor("Cafe", 1, Economy.Cafe.Cost, true), 0, "offert -> 0")
+		Equal(EconomyRules.RefundFor("Hotel", 1, 5_000, false), 0, "genre inconnu -> 0")
+		local fixed, corrected = EconomyRules.ClampPaid("Lamp", 1, 999_999)
+		Equal(fixed, Economy.Decor.Lamp)
+		Equal(corrected, true)
+		local same, untouched = EconomyRules.ClampPaid("Lamp", 1, Economy.Decor.Lamp)
+		Equal(same, Economy.Decor.Lamp)
+		Equal(untouched, false)
 	end)
 
 	-- ===== Affichage =====

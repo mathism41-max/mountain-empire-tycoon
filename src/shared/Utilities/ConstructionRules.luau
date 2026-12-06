@@ -1,12 +1,12 @@
 --!strict
--- ConstructionRules : règles PURES de la construction de base (intention valide, déblocage, plafonds, zone, chevauchement, fonds, remboursement, revalidation au chargement). Propriétaire : lead-luau-developer.
+-- ConstructionRules : règles PURES de la construction de base (intention valide, déblocage, plafonds, zone, chevauchement, portée, fonds, remboursement, revalidation et quarantaine au chargement). Propriétaire : lead-luau-developer.
 -- Aucun service ni Instance. Le serveur (ConstructionService) DÉCIDE avec ces règles ; le client (BuildController)
 -- les applique seulement pour colorer l'aperçu (indicatif). Testé par tests/unit/Construction.spec.
 -- Montants en CENTIMES. Coordonnées dans le plan local de la vallée (studs). docs/TechnicalArchitecture.md §3.
 
 local Buildings = require(script.Parent.Parent.Config.Buildings)
 local BuildGeometry = require(script.Parent.BuildGeometry)
-local Economy = require(script.Parent.Parent.Config.Economy)
+local EconomyRules = require(script.Parent.EconomyRules)
 local Limits = require(script.Parent.Parent.Config.Limits)
 local Station = require(script.Parent.Parent.Types.Station)
 
@@ -22,6 +22,10 @@ export type PlacementContext = {
 	buildings: { Placed }, -- objets déjà posés dans SA station
 	stationOpen: boolean,
 	balance: number?, -- solde en centimes ; nil = fonds non vérifiés
+	-- E3-06 : portée. checkReach = true -> refus TooFar si `reachFrom` (position locale du personnage) est nil ou
+	-- à plus de Limits.MaxBuildReach du centre. checkReach absent ou false : portée non vérifiée (tests).
+	checkReach: boolean?,
+	reachFrom: Vector2?,
 }
 
 export type Removal = { record: BuildingRecord, reason: ActionError }
@@ -111,7 +115,7 @@ function ConstructionRules.FindOverlap(
 	return nil
 end
 
--- Contrôle complet d'une pose, dans l'ordre : Invalid, Locked, Cap, OutOfZone, Overlap, Funds.
+-- Contrôle complet d'une pose, dans l'ordre : Invalid, Locked, Cap, OutOfZone, Overlap, TooFar (si demandé), Funds.
 -- (La hauteur du terrain, la propriété de la vallée et le débit sont vérifiés par le serveur en plus.)
 -- Renvoie (accepté, refus, prix en centimes si le genre est connu).
 function ConstructionRules.CheckPlacement(
@@ -139,6 +143,9 @@ function ConstructionRules.CheckPlacement(
 	if ConstructionRules.FindOverlap(context.buildings, spec.kind, p, r, nil) ~= nil then
 		return false, "Overlap", spec.cost
 	end
+	if context.checkReach and not ConstructionRules.WithinReach(context.reachFrom, { p }) then
+		return false, "TooFar", spec.cost
+	end
 	if context.balance ~= nil and spec.cost > context.balance then
 		return false, "Funds", spec.cost
 	end
@@ -146,10 +153,50 @@ function ConstructionRules.CheckPlacement(
 end
 
 -- Remboursement d'une démolition (GDD §5) : DemolishRefundPercent (100 %) du prix payé, améliorations
--- comprises ; objet offert : GiftedRefundPercent (0 %). Entier, arrondi au centime inférieur.
-function ConstructionRules.RefundFor(record: { paid: number, gifted: boolean }): number
-	local percent = if record.gifted then Economy.GiftedRefundPercent else Economy.DemolishRefundPercent
-	return math.max(0, math.floor(record.paid * percent / 100))
+-- comprises ; objet offert : GiftedRefundPercent (0 %). Entier, arrondi au centime inférieur. Correctif QA
+-- E3-04 : le prix payé est d'abord borné au prix catalogue du genre et du niveau (EconomyRules.ClampPaid).
+-- `kind` : BuildingKind, "Slope" ou "TBar".
+function ConstructionRules.RefundFor(record: { kind: string, level: number, paid: number, gifted: boolean }): number
+	return EconomyRules.RefundFor(record.kind, record.level, record.paid, record.gifted)
+end
+
+-- Correctif QA E3-06 : le point visé est-il à portée du personnage ? `from` = position locale du personnage
+-- (nil = pas de personnage : hors de portée). Distance À PLAT au point le plus proche de `path` (1 point pour
+-- un bâtiment, la ligne brisée d'une piste, le segment d'un téléski). reach par défaut : Limits.MaxBuildReach.
+function ConstructionRules.WithinReach(from: Vector2?, path: { Vector2 }, reach: number?): boolean
+	if from == nil or #path == 0 then
+		return false
+	end
+	return BuildGeometry.DistanceToPolyline(from, path) <= (reach or Limits.MaxBuildReach)
+end
+
+-- Correctif QA E3-03 : faut-il mettre la revalidation au chargement en QUARANTAINE (ne rien retirer, ne rien
+-- rembourser, ne rien écrire) ? Oui si la carte est en erreur, si la station a des objets mais que la vallée n'a
+-- aucune zone du genre concerné, si le terrain manque sous un objet (erreur de carte, D2 : terrain fixe), ou si
+-- la revalidation retirerait plus de la moitié des objets (au moins 2) : une démolition en masse signale une
+-- carte modifiée par erreur plutôt que des objets invalides. Renvoie (quarantaine ?, raison).
+export type QuarantineInput = {
+	mapError: boolean,
+	zoneCount: number,
+	total: number, -- objets sauvegardés de ce genre
+	removed: number, -- objets que les règles retireraient (hors terrain manquant)
+	groundMissing: number, -- objets sans terrain sous eux
+}
+
+function ConstructionRules.ShouldQuarantine(input: QuarantineInput): (boolean, string?)
+	if input.mapError then
+		return true, "mapError"
+	end
+	if input.total > 0 and input.zoneCount == 0 then
+		return true, "noZones"
+	end
+	if input.groundMissing > 0 then
+		return true, "noGround"
+	end
+	if input.removed >= 2 and input.removed * 2 > input.total then
+		return true, "massRemoval"
+	end
+	return false, nil
 end
 
 -- Revalidation des bâtiments relus au chargement (D2 : terrain fixe, mais la carte ou les règles peuvent

@@ -46,11 +46,37 @@ local BuildingAttributes = table.freeze({
 	Paid = "Paid", -- number : centimes payés (remboursement affiché)
 })
 
+-- Attributs du Model de la piste posée (Station/Slope_<id>, SlopeService, jalon 4). Lecture seule côté client :
+-- aperçu du téléski (liaison aux extrémités), cible de la démolition (SlopeRemove envoie seulement l'id), HUD.
+local SlopeAttributes = table.freeze({
+	SlopeId = "SlopeId", -- number
+	OwnerUserId = "OwnerUserId", -- number
+	StartX = "StartX", -- number : départ (premier point, en haut), repère local
+	StartZ = "StartZ",
+	EndX = "EndX", -- number : arrivée (dernier point, en bas), repère local
+	EndZ = "EndZ",
+	LengthMeters = "LengthMeters", -- number : longueur calculée par le serveur (m)
+	Difficulty = "Difficulty", -- string : "Green" | "Blue" | "Red" | "Black"
+	Paid = "Paid", -- number : centimes payés (remboursement affiché)
+})
+
+-- Attributs du Model du téléski posé (Station/Lift_<id>, LiftService, jalon 4).
+local LiftAttributes = table.freeze({
+	LiftId = "LiftId", -- number
+	OwnerUserId = "OwnerUserId", -- number
+	BottomX = "BottomX", -- number : gare aval, repère local
+	BottomZ = "BottomZ",
+	TopX = "TopX", -- number : gare amont, repère local
+	TopZ = "TopZ",
+	LengthMeters = "LengthMeters", -- number
+	Paid = "Paid", -- number : centimes payés
+})
+
 export type DataState = "Loading" | "Loaded"
 export type ValleyState = "Free" | "Reserved" | "Occupied"
 
 -- Intention à laquelle répond un ActionResult (une valeur par Remote ToServer).
-export type ActionKind = "BuildPlace" | "BuildRemove" | "SlopeCommit" | "SlopeRemove" | "LiftPlace" | "LiftRemove"
+export type ActionKind = "BuildPlace" | "BuildRemove" | "SlopePlace" | "SlopeRemove" | "LiftPlace" | "LiftRemove"
 
 -- Charge unique du Remote "ActionResult" (ToClient, RemoteEvent). Une réponse par intention admise.
 export type ActionResult = {
@@ -60,7 +86,9 @@ export type ActionResult = {
 	cost: number?, -- CENTIMES débités (actions payantes) ou prix refusé (error = "Funds"), entier
 	refund: number?, -- CENTIMES remboursés (démolition), entier >= 0
 	id: number?, -- identifiant de l'objet posé ou retiré
-	kind: string?, -- BuildingKind concerné (BuildPlace / BuildRemove)
+	kind: string?, -- BuildingKind concerné (BuildPlace / BuildRemove) ; "Slope" ou "Lift" (jalon 4)
+	lengthMeters: number?, -- longueur calculée par le serveur (SlopePlace / LiftPlace acceptés), m
+	difficulty: string?, -- couleur de la piste posée ("Green" | "Blue" | "Red" | "Black"), SlopePlace
 }
 
 return table.freeze({
@@ -68,4 +96,6 @@ return table.freeze({
 	ValleyAttributes = ValleyAttributes,
 	ZoneAttributes = ZoneAttributes,
 	BuildingAttributes = BuildingAttributes,
+	SlopeAttributes = SlopeAttributes,
+	LiftAttributes = LiftAttributes,
 })
