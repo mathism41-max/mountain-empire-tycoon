@@ -235,3 +235,7 @@ Question du Studio Director : le chalet v2 fait d'après la planche 09 ressemble
 - Le **niveau 1 est refait** d'après le niveau 1 de la planche 31 (procédure DEC-034).
 - Enseigne : « Location », jamais « SKI RENTAL » ni marque (consigne du créateur sur la planche 31).
 - Conséquence : le point « pignon en façade + balcon = signature du niveau 2 » de l'Art Bible §22 est à réécrire par l'Art d'après la planche 31.
+## DEC-037 — Enseigne de la location en bois (2026-12-07)
+Question du Studio Director : l'enseigne du chalet de location (base du niveau 2, DEC-036) en bois, comme sur la capture, ou en rouge comme le demande l'Art Bible ? Réponse du propriétaire : « non comme maintenant c'est parfais ».
+- L'enseigne reste **en bois** (SurfaceAppearance `rough_wood` sur la pièce `_Red`). **Exception à l'Art Bible** (enseigne rouge) pour la location ; l'Art note l'exception dans l'Art Bible.
+- Le texte « Location » reste posé par le jeu (SurfaceGui), pas modélisé.
