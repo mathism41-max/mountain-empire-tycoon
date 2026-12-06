@@ -32,3 +32,10 @@ Statut : **vérifié en jeu dans Studio** (MET_Sandbox.rbxl, local), sauf la per
 - Arrêt du playtest, puis nouvelle partie : profil relu `tutorialStep = 2`, aucune anomalie. **Persistance vérifiée en jeu.**
 - Version testée : code du commit d1c6a03 (avant les corrections QA de 8cfb3f2). Les corrections seront retestées après synchronisation par Rojo (le transfert par HTTP local est refusé par la liste blanche HTTP de l'assistant sur la place publiée).
 - Reste : verrou entre deux serveurs et cas en ligne de `tests/manual/JALON1_TESTS.md`.
+
+## Retest après corrections QA (14 h 00, code 8cfb3f2 synchronisé par Rojo)
+- Tests unitaires : `[UnitTests] 3 spec(s) : 30 réussi(s), 0 échoué(s)` (3 tests J1-01 ajoutés).
+- Profil relu depuis le DataStore : `tutorialStep = 2` (persistance conservée après mise à jour du code), puis `TutorialAdvance` 2 → 3 accepté, `Save` OK.
+- J1-05 : 50 appels client sur `ActionResult` → `ActionResult:direction = 50`, **un seul** message `[Net] Premier rejet direction`.
+- Anomalies : aucune.
+- **Jalon 1 terminé** sauf les cas en ligne (verrou entre deux serveurs, BindToClose) de `tests/manual/JALON1_TESTS.md`, qui demandent d'ajouter le PlaceId de test à `Config/Deployment` et un serveur en ligne.
