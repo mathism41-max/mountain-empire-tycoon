@@ -67,3 +67,10 @@ Validé par le propriétaire (« je valide les trois alignements »), après rel
 1. Boutique Robux **uniquement cosmétique**, aucun accélérateur ni effet de simulation. Mis à jour : skill `tycoon-economy-balancing`, `docs/ECONOMY_DESIGN.md` (en pause).
 2. La future skill UI/UX (phase 2) part de la skill `interface-jeux-roblox` et non de `game-ui-design` (corrige DEC-008 / point du 2026-12-06).
 3. Boutique et fidélisation confiées à `game-economy-designer`, en conception seulement, jamais avant un feu vert écrit du propriétaire dans ce fichier.
+
+## DEC-010 — Complément de D1, D9 et D10 (2026-12-06)
+Recopiées depuis docs/Audit_2026-12-06.md (section « Décisions du créateur ») sur demande du propriétaire. Conception seulement : rien n'est codé pour D9 ni D10.
+- **D1 (complément)** : tout le jeu reste jouable sans amis ; aucune fonctionnalité ni progression n'exige un autre joueur (la coopération donne des bonus, jamais un accès). Bouton « Jouer seul » (serveur privé) dès l'alpha, avec la même sauvegarde qu'en serveur partagé. Vallées inoccupées habillées en stations abandonnées.
+- **D9 — Chalets personnels d'altitude** : cabane dans les arbres, refuge, grand chalet de luxe au sommet, achetés avec l'argent du jeu, chacun avec de petits avantages modestes (jamais en Robux). Les trois restent visitables ; le site du sommet est secret jusqu'à sa découverte. Personnalisation en Robux uniquement cosmétique, avec la boutique en fin de projet. Cabane en alpha (phase 4). Pilote : Game & Economy Design. Rien n'est développé avant validation de la spécification par le propriétaire.
+- **D10 — Agent UI/UX dédié** : 6e rôle du noyau pour toute l'interface en jeu (HUD, menus, construction, boutique, chalets, écran Paramètres complet avec mode geek). **Créé au début de la phase 2**, pas avant ; d'ici là, les précisions du propriétaire s'accumulent dans la section Interface de l'audit. Base : skill interface-jeux-roblox. Veille régulière des interfaces d'autres jeux, sans rien copier.
+- Game & Economy Design pilote la boutique, la fidélisation et les chalets.
