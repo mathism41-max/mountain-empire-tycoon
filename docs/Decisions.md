@@ -74,3 +74,8 @@ Recopiées depuis docs/Audit_2026-12-06.md (section « Décisions du créateur �
 - **D9 — Chalets personnels d'altitude** : cabane dans les arbres, refuge, grand chalet de luxe au sommet, achetés avec l'argent du jeu, chacun avec de petits avantages modestes (jamais en Robux). Les trois restent visitables ; le site du sommet est secret jusqu'à sa découverte. Personnalisation en Robux uniquement cosmétique, avec la boutique en fin de projet. Cabane en alpha (phase 4). Pilote : Game & Economy Design. Rien n'est développé avant validation de la spécification par le propriétaire.
 - **D10 — Agent UI/UX dédié** : 6e rôle du noyau pour toute l'interface en jeu (HUD, menus, construction, boutique, chalets, écran Paramètres complet avec mode geek). **Créé au début de la phase 2**, pas avant ; d'ici là, les précisions du propriétaire s'accumulent dans la section Interface de l'audit. Base : skill interface-jeux-roblox. Veille régulière des interfaces d'autres jeux, sans rien copier.
 - Game & Economy Design pilote la boutique, la fidélisation et les chalets.
+
+## DEC-011 — Gabarit de vallée et gains hors ligne (2026-12-06)
+Réponses du propriétaire (« 1. oui complétement 2. oui ») aux questions du GDD §9 et de TechnicalArchitecture §10 :
+1. Les 6 vallées ont **le même relief** (copies d'une même vallée greybox, placées par translation) ; la sauvegarde reste en coordonnées locales à la vallée.
+2. **Pas de gains hors ligne avant l'alpha** (taux 0) : moins de risques d'abus à tester au prototype.
