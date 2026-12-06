@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import met_kit as K
-for mod in ("assets_p1", "assets_p2", "assets_p3"):
+for mod in ("assets_p1", "assets_p2", "assets_p3", "assets_p4"):
     if os.path.exists(os.path.join(HERE, mod + ".py")):
         __import__(mod)
 
@@ -26,7 +26,7 @@ ids = []
 for s in sel:
     if s == "all":
         ids += list(K.REGISTRY)
-    elif s in ("P1", "P2", "P3"):
+    elif s in ("P1", "P2", "P3", "P4"):
         ids += [k for k, v in K.REGISTRY.items() if v["lot"] == s]
     elif s in K.REGISTRY:
         ids.append(s)
@@ -35,7 +35,7 @@ for s in sel:
 ids = list(dict.fromkeys(ids))
 
 D = "Default (décomposition convexe : une MeshPart par matière regroupe des éléments éloignés, une boîte englobante bloquerait les passages)"
-FAMILY_FIDELITY = {"nature": "Hull", "cliffs": D, "buildings": D, "lift": D, "equipment": D, "horizon": "(CanCollide false)"}
+FAMILY_FIDELITY = {"nature": "Hull", "cliffs": D, "buildings": D, "lift": D, "equipment": D, "landmarks": D, "horizon": "(CanCollide false)"}
 
 def measure(objs):
     mn, mx = K.world_bbox(objs)
@@ -188,13 +188,14 @@ with open(catalog_path, "w", encoding="utf-8") as f:
 K.write_luau(os.path.join(HERE, "apply_palette_studio.luau"))
 
 # Index lisible du catalogue (genere, ne pas editer a la main)
-LOT_TXT = {"P1": "P1 — objets du prototype", "P2": "P2 — ambiance de station", "P3": "P3 — sommets, horizon, falaises (phase 3)"}
+LOT_TXT = {"P1": "P1 — objets du prototype", "P2": "P2 — ambiance de station", "P3": "P3 — sommets, horizon, falaises (phase 3)",
+           "P4": "P4 — idées de l'Art Bible §26, lot A, et compléments de piste (phase 3)"}
 NL = chr(10)
 rows = ["# Catalogue du kit visuel (généré par `tools/blender/build_assets.py`)" + NL,
         "Statut de tous les objets : **généré + exporté + FBX relu dans Blender** ; aucun n'est encore importé dans Studio (D7 : import manuel).",
         "Taille attendue dans Studio = X × Y (hauteur) × Z, en studs (1 stud = 0,28 m). Fiche détaillée : colonne « Fiche ». "
         "Après import : `tools/blender/apply_palette_studio.luau` (matières, couleurs, collisions)." + NL]
-for lt in ("P1", "P2", "P3"):
+for lt in ("P1", "P2", "P3", "P4"):
     items_l = [(k, v) for k, v in catalog.items() if v["lot"] == lt]
     if not items_l:
         continue

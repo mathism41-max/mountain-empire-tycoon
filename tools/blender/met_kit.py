@@ -23,6 +23,7 @@ PALETTE = {
     "Timber":     ("4A3020", "Wood",         0.80, 0.0, True,  "poutres, portes, poteaux sombres"),
     "Bark":       ("4A3222", "Wood",         0.90, 0.0, True,  "troncs, souches, buches"),
     "Stone":      ("8C8C88", "Cobblestone",  0.90, 0.0, True,  "soubassements, cheminees"),
+    "Plaster":    ("ECE6DA", "Plaster",      0.90, 0.0, True,  "enduit blanc casse : chapelle, murs crepis"),
     "Concrete":   ("9A9A96", "Concrete",     0.90, 0.0, True,  "socles de pylones et de gares"),
     "Roof":       ("3B3F46", "Slate",        0.80, 0.0, True,  "rives et sous-faces de toit"),
     "Glass":      ("FFB65C", "SmoothPlastic",0.20, 0.0, False, "fenetres eclairees (Neon la nuit)"),
@@ -426,7 +427,8 @@ def render_to(scene, path):
     bpy.ops.render.render(write_still=True)
 
 # ---------------------------------------------------------------------------------------------------------
-FAMILY_FIDELITY_LUAU = {"nature": "Hull", "cliffs": "Default", "buildings": "Default", "lift": "Default", "equipment": "Default"}
+FAMILY_FIDELITY_LUAU = {"nature": "Hull", "cliffs": "Default", "buildings": "Default", "lift": "Default", "equipment": "Default",
+                        "landmarks": "Default"}
 
 def write_luau(path):
     """Genere tools/blender/apply_palette_studio.luau a partir de PALETTE et REGISTRY (source unique)."""

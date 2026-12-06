@@ -224,3 +224,71 @@ def cliff_a(a):
        notes=[CLIFF_NOTE])
 def cliff_b(a):
     cliff(a, 9)
+
+# =========================================================================================================
+# PHASE 3 (2026-12-06) : deux sommets de plus (5 silhouettes au total) et chaines lointaines tres bas poly.
+@asset("peak_d", "P3", "horizon", "MET_Horizon_Peak_D", "Sommet lointain D : dents jumelles", budget=4000, collide_all=False,
+       origin="au sol, au centre de la base",
+       notes=[HORIZON_NOTE, "Deux pointes presque égales séparées par un col : se lit de loin comme une « porte » entre deux sommets. "
+              "Grille 30 × 30 (plus léger que A à C)."])
+def peak_d(a):
+    peak(a, 520.0, [(-95, 0, 335, 2.1, R(10), 1.4), (100, 12, 305, 2.0, R(-12), 1.5), (0, 0, 215, 0.95, 0.0, 2.6),
+                    (-30, -90, 180, 1.2, R(40), 1.6)], 33, 85, n=30, rough=0.06)
+
+@asset("peak_e", "P3", "horizon", "MET_Horizon_Peak_E", "Sommet lointain E : massif à épaule glaciaire", budget=4000, collide_all=False,
+       origin="au sol, au centre de la base",
+       notes=[HORIZON_NOTE, "Épaule large et enneigée (glacier suspendu) dominée par une pyramide décalée : silhouette asymétrique, "
+              "à tourner pour varier (aucune face arrière visible). Grille 30 × 30."])
+def peak_e(a):
+    peak(a, 540.0, [(0, 0, 205, 0.75, 0.0, 1.7), (95, -30, 340, 1.9, R(25), 1.2), (-130, 40, 235, 1.3, R(-20), 2.0)],
+         57, 60, n=30, rough=0.05)
+
+FAR_L, FAR_D = 560.0, 130.0
+
+def far_range(a, seed, peaks, nx=48, ny=6, snowline=110.0):
+    """Silhouette de chaine lointaine : crete a 75 % de la profondeur, bouts ramenes a zero (modules superposables)."""
+    a.sharp = 30
+    rnd = random.Random(seed)
+    off = Vector((rnd.uniform(0, 50), rnd.uniform(0, 50), 0))
+    pts = []
+    for j in range(ny + 1):
+        for i in range(nx + 1):
+            x = -FAR_L / 2 + FAR_L * i / nx
+            t = j / ny
+            ridge = 60.0
+            for (px, ph, sl) in peaks:
+                ridge = max(ridge, ph - sl * abs(x - px))
+            q = Vector((x / 45, 0.0, 0)) + off
+            ridge += 14 * noise.noise(q) + 9 * (1 - abs(noise.noise(q * 2.7)))
+            prof = math.sin(0.5 * math.pi * min(1.0, t / 0.75)) ** 1.3 if t <= 0.75 else 1.0 - 0.45 * (t - 0.75) / 0.25
+            w = min(1.0, (FAR_L / 2 - abs(x)) / 110.0)
+            w = w * w * (3 - 2 * w)
+            h = max(0.0, ridge * prof * w)
+            pts.append((x, FAR_D - FAR_D * t - FAR_D / 2, h))
+    def classify(p):
+        if all(z <= 0.001 for _, _, z in p):
+            return None
+        zc = sum(z for _, _, z in p) / 3
+        nz = face_normal(p).z
+        if zc > snowline + 20 * noise.noise(Vector((p[0][0] / 35, p[0][1] / 35, 5)) + off) and nz > 0.25:
+            return "SnowFar"
+        # couloirs enneiges sur la face avant (bandes verticales), cotes rocheuses entre eux
+        xc = sum(q[0] for q in p) / 3
+        if zc > 25 and nz > 0.2 and noise.noise(Vector((xc / 16, 0.0, 9)) + off) > 0.05:
+            return "SnowFar"
+        return "RockFar"
+    split_faces(a, pts, tri_quads(nx, ny), classify, flip=True)
+
+FAR_NOTE = ("Chaîne lointaine très bas poly, vue de face seulement (face visible vers +Y Blender = −Z Roblox, dos ouvert). "
+            "Module de 560 m (2 000 studs, sous la limite de 2 048) ; les deux bouts retombent à zéro : on peut superposer et "
+            "chevaucher les modules librement, sur deux rangs (3 000 et 5 000 studs), en alternant A et B et en les tournant de ±15°.")
+
+@asset("far_range_a", "P3", "horizon", "MET_Horizon_FarRange_A", "Chaîne lointaine A : cinq pics", budget=1000, collide_all=False,
+       origin="au sol, au centre du module", notes=[HORIZON_NOTE, FAR_NOTE])
+def far_range_a(a):
+    far_range(a, 71, [(-200, 230, 1.6), (-95, 290, 2.2), (10, 215, 1.5), (120, 300, 2.0), (215, 205, 1.7)])
+
+@asset("far_range_b", "P3", "horizon", "MET_Horizon_FarRange_B", "Chaîne lointaine B : trois pics larges", budget=1000, collide_all=False,
+       origin="au sol, au centre du module", notes=[HORIZON_NOTE, FAR_NOTE])
+def far_range_b(a):
+    far_range(a, 89, [(-150, 250, 1.3), (40, 320, 1.6), (190, 220, 1.2)], snowline=120.0)

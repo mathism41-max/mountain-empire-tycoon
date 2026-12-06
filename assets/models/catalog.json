@@ -1247,6 +1247,54 @@
   "preview": "assets/models/cliffs/cliff_b_preview.png",
   "check": "OK"
  },
+ "far_range_a": {
+  "name": "MET_Horizon_FarRange_A",
+  "title": "Chaîne lointaine A : cinq pics",
+  "lot": "P3",
+  "family": "horizon",
+  "triangles": 574,
+  "budget": 1000,
+  "parts": 2,
+  "dims_m": [
+   560.0,
+   130.0,
+   293.923
+  ],
+  "dims_studs": [
+   2000.0,
+   464.29,
+   1049.72
+  ],
+  "fbx": "assets/models/horizon/far_range_a.fbx",
+  "blend": "assets/blender/horizon/far_range_a.blend",
+  "fiche": "assets/models/horizon/far_range_a_FICHE.md",
+  "preview": "assets/models/horizon/far_range_a_preview.png",
+  "check": "OK"
+ },
+ "far_range_b": {
+  "name": "MET_Horizon_FarRange_B",
+  "title": "Chaîne lointaine B : trois pics larges",
+  "lot": "P3",
+  "family": "horizon",
+  "triangles": 574,
+  "budget": 1000,
+  "parts": 2,
+  "dims_m": [
+   560.0,
+   130.0,
+   316.273
+  ],
+  "dims_studs": [
+   2000.0,
+   464.29,
+   1129.55
+  ],
+  "fbx": "assets/models/horizon/far_range_b.fbx",
+  "blend": "assets/blender/horizon/far_range_b.blend",
+  "fiche": "assets/models/horizon/far_range_b_FICHE.md",
+  "preview": "assets/models/horizon/far_range_b_preview.png",
+  "check": "OK"
+ },
  "mountain_curtain_a": {
   "name": "MET_Horizon_Curtain_A",
   "title": "Rideau de montagnes d'horizon, module A",
@@ -1365,6 +1413,342 @@
   "blend": "assets/blender/horizon/peak_c.blend",
   "fiche": "assets/models/horizon/peak_c_FICHE.md",
   "preview": "assets/models/horizon/peak_c_preview.png",
+  "check": "OK"
+ },
+ "peak_d": {
+  "name": "MET_Horizon_Peak_D",
+  "title": "Sommet lointain D : dents jumelles",
+  "lot": "P3",
+  "family": "horizon",
+  "triangles": 845,
+  "budget": 4000,
+  "parts": 2,
+  "dims_m": [
+   520.0,
+   346.667,
+   323.891
+  ],
+  "dims_studs": [
+   1857.14,
+   1238.1,
+   1156.75
+  ],
+  "fbx": "assets/models/horizon/peak_d.fbx",
+  "blend": "assets/blender/horizon/peak_d.blend",
+  "fiche": "assets/models/horizon/peak_d_FICHE.md",
+  "preview": "assets/models/horizon/peak_d_preview.png",
+  "check": "OK"
+ },
+ "peak_e": {
+  "name": "MET_Horizon_Peak_E",
+  "title": "Sommet lointain E : massif à épaule glaciaire",
+  "lot": "P3",
+  "family": "horizon",
+  "triangles": 989,
+  "budget": 4000,
+  "parts": 2,
+  "dims_m": [
+   540.0,
+   360.0,
+   328.319
+  ],
+  "dims_studs": [
+   1928.57,
+   1285.71,
+   1172.57
+  ],
+  "fbx": "assets/models/horizon/peak_e.fbx",
+  "blend": "assets/blender/horizon/peak_e.blend",
+  "fiche": "assets/models/horizon/peak_e_FICHE.md",
+  "preview": "assets/models/horizon/peak_e_preview.png",
+  "check": "OK"
+ },
+ "weather_station": {
+  "name": "MET_Equip_WeatherStation_A",
+  "title": "Station météo et webcam du sommet",
+  "lot": "P4",
+  "family": "equipment",
+  "triangles": 870,
+  "budget": 1500,
+  "parts": 7,
+  "dims_m": [
+   1.17,
+   0.963,
+   4.65
+  ],
+  "dims_studs": [
+   4.18,
+   3.44,
+   16.61
+  ],
+  "fbx": "assets/models/equipment/weather_station.fbx",
+  "blend": "assets/blender/equipment/weather_station.blend",
+  "fiche": "assets/models/equipment/weather_station_FICHE.md",
+  "preview": "assets/models/equipment/weather_station_preview.png",
+  "check": "OK"
+ },
+ "cairn": {
+  "name": "MET_Landmark_Cairn_A",
+  "title": "Cairn de pierres",
+  "lot": "P4",
+  "family": "landmarks",
+  "triangles": 357,
+  "budget": 800,
+  "parts": 3,
+  "dims_m": [
+   1.115,
+   1.047,
+   1.142
+  ],
+  "dims_studs": [
+   3.98,
+   3.74,
+   4.08
+  ],
+  "fbx": "assets/models/landmarks/cairn.fbx",
+  "blend": "assets/blender/landmarks/cairn.blend",
+  "fiche": "assets/models/landmarks/cairn_FICHE.md",
+  "preview": "assets/models/landmarks/cairn_preview.png",
+  "check": "OK"
+ },
+ "chapel": {
+  "name": "MET_Landmark_Chapel_A",
+  "title": "Chapelle d'alpage à clocher",
+  "lot": "P4",
+  "family": "landmarks",
+  "triangles": 1502,
+  "budget": 6000,
+  "parts": 10,
+  "dims_m": [
+   4.291,
+   6.531,
+   9.3
+  ],
+  "dims_studs": [
+   15.32,
+   23.32,
+   33.21
+  ],
+  "fbx": "assets/models/landmarks/chapel.fbx",
+  "blend": "assets/blender/landmarks/chapel.blend",
+  "fiche": "assets/models/landmarks/chapel_FICHE.md",
+  "preview": "assets/models/landmarks/chapel_preview.png",
+  "check": "OK"
+ },
+ "watchtower": {
+  "name": "MET_Landmark_Watchtower_A",
+  "title": "Tour d'observation en bois",
+  "lot": "P4",
+  "family": "landmarks",
+  "triangles": 1084,
+  "budget": 4000,
+  "parts": 8,
+  "dims_m": [
+   3.0,
+   4.643,
+   8.02
+  ],
+  "dims_studs": [
+   10.71,
+   16.58,
+   28.64
+  ],
+  "fbx": "assets/models/landmarks/watchtower.fbx",
+  "blend": "assets/blender/landmarks/watchtower.blend",
+  "fiche": "assets/models/landmarks/watchtower_FICHE.md",
+  "preview": "assets/models/landmarks/watchtower_preview.png",
+  "check": "OK"
+ },
+ "welcome_arch": {
+  "name": "MET_Landmark_WelcomeArch_A",
+  "title": "Arche d'accueil de la station",
+  "lot": "P4",
+  "family": "landmarks",
+  "triangles": 828,
+  "budget": 4000,
+  "parts": 9,
+  "dims_m": [
+   8.7,
+   1.65,
+   6.219
+  ],
+  "dims_studs": [
+   31.07,
+   5.89,
+   22.21
+  ],
+  "fbx": "assets/models/landmarks/welcome_arch.fbx",
+  "blend": "assets/blender/landmarks/welcome_arch.blend",
+  "fiche": "assets/models/landmarks/welcome_arch_FICHE.md",
+  "preview": "assets/models/landmarks/welcome_arch_preview.png",
+  "check": "OK"
+ },
+ "pylon_pad": {
+  "name": "MET_Lift_PylonPad_A",
+  "title": "Matelas de protection de pylône",
+  "lot": "P4",
+  "family": "lift",
+  "triangles": 264,
+  "budget": 600,
+  "parts": 4,
+  "dims_m": [
+   0.872,
+   0.872,
+   2.06
+  ],
+  "dims_studs": [
+   3.11,
+   3.11,
+   7.36
+  ],
+  "fbx": "assets/models/lift/pylon_pad.fbx",
+  "blend": "assets/blender/lift/pylon_pad.blend",
+  "fiche": "assets/models/lift/pylon_pad_FICHE.md",
+  "preview": "assets/models/lift/pylon_pad_preview.png",
+  "check": "OK"
+ },
+ "queue_barrier": {
+  "name": "MET_Lift_QueueBarrier_A",
+  "title": "File d'attente : barrière à sangle, module 2 m",
+  "lot": "P4",
+  "family": "lift",
+  "triangles": 280,
+  "budget": 600,
+  "parts": 4,
+  "dims_m": [
+   2.32,
+   0.32,
+   0.88
+  ],
+  "dims_studs": [
+   8.29,
+   1.14,
+   3.14
+  ],
+  "fbx": "assets/models/lift/queue_barrier.fbx",
+  "blend": "assets/blender/lift/queue_barrier.blend",
+  "fiche": "assets/models/lift/queue_barrier_FICHE.md",
+  "preview": "assets/models/lift/queue_barrier_preview.png",
+  "check": "OK"
+ },
+ "queue_gate": {
+  "name": "MET_Lift_QueueGate_A",
+  "title": "File d'attente : portillon de contrôle des forfaits",
+  "lot": "P4",
+  "family": "lift",
+  "triangles": 472,
+  "budget": 1200,
+  "parts": 6,
+  "dims_m": [
+   1.505,
+   1.0,
+   1.134
+  ],
+  "dims_studs": [
+   5.37,
+   3.57,
+   4.05
+  ],
+  "fbx": "assets/models/lift/queue_gate.fbx",
+  "blend": "assets/blender/lift/queue_gate.blend",
+  "fiche": "assets/models/lift/queue_gate_FICHE.md",
+  "preview": "assets/models/lift/queue_gate_preview.png",
+  "check": "OK"
+ },
+ "queue_mat": {
+  "name": "MET_Lift_QueueMat_A",
+  "title": "File d'attente : tapis d'embarquement",
+  "lot": "P4",
+  "family": "lift",
+  "triangles": 164,
+  "budget": 400,
+  "parts": 2,
+  "dims_m": [
+   1.2,
+   3.0,
+   0.039
+  ],
+  "dims_studs": [
+   4.29,
+   10.71,
+   0.14
+  ],
+  "fbx": "assets/models/lift/queue_mat.fbx",
+  "blend": "assets/blender/lift/queue_mat.blend",
+  "fiche": "assets/models/lift/queue_mat_FICHE.md",
+  "preview": "assets/models/lift/queue_mat_preview.png",
+  "check": "OK"
+ },
+ "avalanche_sign": {
+  "name": "MET_Sign_Avalanche_A",
+  "title": "Panneau de risque d'avalanche et drapeau à damier",
+  "lot": "P4",
+  "family": "signage",
+  "triangles": 396,
+  "budget": 1000,
+  "parts": 8,
+  "dims_m": [
+   2.55,
+   0.448,
+   3.22
+  ],
+  "dims_studs": [
+   9.11,
+   1.6,
+   11.5
+  ],
+  "fbx": "assets/models/signage/avalanche_sign.fbx",
+  "blend": "assets/blender/signage/avalanche_sign.blend",
+  "fiche": "assets/models/signage/avalanche_sign_FICHE.md",
+  "preview": "assets/models/signage/avalanche_sign_preview.png",
+  "check": "OK"
+ },
+ "finish_fence": {
+  "name": "MET_Sign_FinishFence_A",
+  "title": "Barrière d'aire d'arrivée, module 4 m",
+  "lot": "P4",
+  "family": "signage",
+  "triangles": 284,
+  "budget": 800,
+  "parts": 6,
+  "dims_m": [
+   4.3,
+   0.45,
+   1.14
+  ],
+  "dims_studs": [
+   15.36,
+   1.61,
+   4.07
+  ],
+  "fbx": "assets/models/signage/finish_fence.fbx",
+  "blend": "assets/blender/signage/finish_fence.blend",
+  "fiche": "assets/models/signage/finish_fence_FICHE.md",
+  "preview": "assets/models/signage/finish_fence_preview.png",
+  "check": "OK"
+ },
+ "start_gate": {
+  "name": "MET_Sign_StartGate_A",
+  "title": "Portique de départ de piste",
+  "lot": "P4",
+  "family": "signage",
+  "triangles": 444,
+  "budget": 1500,
+  "parts": 5,
+  "dims_m": [
+   5.9,
+   0.5,
+   3.5
+  ],
+  "dims_studs": [
+   21.07,
+   1.79,
+   12.5
+  ],
+  "fbx": "assets/models/signage/start_gate.fbx",
+  "blend": "assets/blender/signage/start_gate.blend",
+  "fiche": "assets/models/signage/start_gate_FICHE.md",
+  "preview": "assets/models/signage/start_gate_preview.png",
   "check": "OK"
  }
 }

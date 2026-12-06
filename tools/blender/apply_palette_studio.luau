@@ -17,6 +17,7 @@ local PALETTE: { [string]: Entry } = {
 	Timber = { material = "Wood", color = "4A3020", collide = true }, -- poutres, portes, poteaux sombres
 	Bark = { material = "Wood", color = "4A3222", collide = true }, -- troncs, souches, buches
 	Stone = { material = "Cobblestone", color = "8C8C88", collide = true }, -- soubassements, cheminees
+	Plaster = { material = "Plaster", color = "ECE6DA", collide = true }, -- enduit blanc casse : chapelle, murs crepis
 	Concrete = { material = "Concrete", color = "9A9A96", collide = true }, -- socles de pylones et de gares
 	Roof = { material = "Slate", color = "3B3F46", collide = true }, -- rives et sous-faces de toit
 	Glass = { material = "SmoothPlastic", color = "FFB65C", collide = false }, -- fenetres eclairees (Neon la nuit)
@@ -55,6 +56,10 @@ local NO_COLLIDE: { [string]: boolean } = {
 	MET_Horizon_Peak_C = true,
 	MET_Horizon_Curtain_A = true,
 	MET_Horizon_Curtain_B = true,
+	MET_Horizon_Peak_D = true,
+	MET_Horizon_Peak_E = true,
+	MET_Horizon_FarRange_A = true,
+	MET_Horizon_FarRange_B = true,
 }
 local FIDELITY: { [string]: Enum.CollisionFidelity } = {
 	MET_Building_Rental_L1 = Enum.CollisionFidelity.Default,
@@ -76,6 +81,15 @@ local FIDELITY: { [string]: Enum.CollisionFidelity } = {
 	MET_Equip_SnowCannon_A = Enum.CollisionFidelity.Default,
 	MET_Nature_Cliff_A = Enum.CollisionFidelity.Default,
 	MET_Nature_Cliff_B = Enum.CollisionFidelity.Default,
+	MET_Lift_QueueBarrier_A = Enum.CollisionFidelity.Default,
+	MET_Lift_QueueGate_A = Enum.CollisionFidelity.Default,
+	MET_Lift_QueueMat_A = Enum.CollisionFidelity.Default,
+	MET_Lift_PylonPad_A = Enum.CollisionFidelity.Default,
+	MET_Equip_WeatherStation_A = Enum.CollisionFidelity.Default,
+	MET_Landmark_Cairn_A = Enum.CollisionFidelity.Default,
+	MET_Landmark_Watchtower_A = Enum.CollisionFidelity.Default,
+	MET_Landmark_Chapel_A = Enum.CollisionFidelity.Default,
+	MET_Landmark_WelcomeArch_A = Enum.CollisionFidelity.Default,
 }
 
 -- Matière lue par son nom (repli SmoothPlastic si une matière n'existe pas dans cette version de Studio).

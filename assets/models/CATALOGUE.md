@@ -63,15 +63,36 @@ Taille attendue dans Studio = X × Y (hauteur) × Z, en studs (1 stud = 0,28 m).
 | Jeune sapin à demi enfoui (1,6 m) | `MET_Tree_FirSnow_B` | 244 / 800 | 3 | 5,47 × 5,96 × 5,5 | [fir_snow_b_FICHE.md](vegetation/fir_snow_b_FICHE.md) | OK |
 | Sapin de limite des arbres, couché par le vent (6 m) | `MET_Tree_FirTreeline_A` | 402 / 1000 | 3 | 6,71 × 21,68 × 7,14 | [fir_treeline_FICHE.md](vegetation/fir_treeline_FICHE.md) | OK |
 
-## P3 — sommets, horizon, falaises (phase 3) (7 objets)
+## P3 — sommets, horizon, falaises (phase 3) (11 objets)
 
 | Objet | Modèle | Triangles / budget | MeshParts | Size Studio (studs) | Fiche | Contrôle |
 |---|---|---|---|---|---|---|
 | Falaise modulaire A | `MET_Nature_Cliff_A` | 920 / 2000 | 2 | 42,86 × 43,63 × 28,4 | [cliff_a_FICHE.md](cliffs/cliff_a_FICHE.md) | OK |
 | Falaise modulaire B | `MET_Nature_Cliff_B` | 920 / 2000 | 2 | 42,86 × 44,28 × 27,2 | [cliff_b_FICHE.md](cliffs/cliff_b_FICHE.md) | OK |
+| Chaîne lointaine A : cinq pics | `MET_Horizon_FarRange_A` | 574 / 1000 | 2 | 2000,0 × 1049,72 × 464,29 | [far_range_a_FICHE.md](horizon/far_range_a_FICHE.md) | OK |
+| Chaîne lointaine B : trois pics larges | `MET_Horizon_FarRange_B` | 574 / 1000 | 2 | 2000,0 × 1129,55 × 464,29 | [far_range_b_FICHE.md](horizon/far_range_b_FICHE.md) | OK |
 | Rideau de montagnes d'horizon, module A | `MET_Horizon_Curtain_A` | 1280 / 2000 | 2 | 2000,0 × 862,1 × 500,0 | [mountain_curtain_a_FICHE.md](horizon/mountain_curtain_a_FICHE.md) | OK |
 | Rideau de montagnes d'horizon, module B | `MET_Horizon_Curtain_B` | 1280 / 2000 | 2 | 2000,0 × 793,96 × 500,0 | [mountain_curtain_b_FICHE.md](horizon/mountain_curtain_b_FICHE.md) | OK |
 | Sommet lointain A : corne pyramidale | `MET_Horizon_Peak_A` | 1857 / 4000 | 2 | 1785,71 × 1264,29 × 1785,71 | [peak_a_FICHE.md](horizon/peak_a_FICHE.md) | OK |
 | Sommet lointain B : dôme glaciaire | `MET_Horizon_Peak_B` | 2574 / 4000 | 2 | 1928,57 × 956,58 × 1928,57 | [peak_b_FICHE.md](horizon/peak_b_FICHE.md) | OK |
 | Sommet lointain C : crête dentelée | `MET_Horizon_Peak_C` | 1182 / 4000 | 2 | 1928,57 × 1122,15 × 916,07 | [peak_c_FICHE.md](horizon/peak_c_FICHE.md) | OK |
+| Sommet lointain D : dents jumelles | `MET_Horizon_Peak_D` | 845 / 4000 | 2 | 1857,14 × 1156,75 × 1238,1 | [peak_d_FICHE.md](horizon/peak_d_FICHE.md) | OK |
+| Sommet lointain E : massif à épaule glaciaire | `MET_Horizon_Peak_E` | 989 / 4000 | 2 | 1928,57 × 1172,57 × 1285,71 | [peak_e_FICHE.md](horizon/peak_e_FICHE.md) | OK |
+
+## P4 — idées de l'Art Bible §26, lot A, et compléments de piste (phase 3) (12 objets)
+
+| Objet | Modèle | Triangles / budget | MeshParts | Size Studio (studs) | Fiche | Contrôle |
+|---|---|---|---|---|---|---|
+| Station météo et webcam du sommet | `MET_Equip_WeatherStation_A` | 870 / 1500 | 7 | 4,18 × 16,61 × 3,44 | [weather_station_FICHE.md](equipment/weather_station_FICHE.md) | OK |
+| Cairn de pierres | `MET_Landmark_Cairn_A` | 357 / 800 | 3 | 3,98 × 4,08 × 3,74 | [cairn_FICHE.md](landmarks/cairn_FICHE.md) | OK |
+| Chapelle d'alpage à clocher | `MET_Landmark_Chapel_A` | 1502 / 6000 | 10 | 15,32 × 33,21 × 23,32 | [chapel_FICHE.md](landmarks/chapel_FICHE.md) | OK |
+| Tour d'observation en bois | `MET_Landmark_Watchtower_A` | 1084 / 4000 | 8 | 10,71 × 28,64 × 16,58 | [watchtower_FICHE.md](landmarks/watchtower_FICHE.md) | OK |
+| Arche d'accueil de la station | `MET_Landmark_WelcomeArch_A` | 828 / 4000 | 9 | 31,07 × 22,21 × 5,89 | [welcome_arch_FICHE.md](landmarks/welcome_arch_FICHE.md) | OK |
+| Matelas de protection de pylône | `MET_Lift_PylonPad_A` | 264 / 600 | 4 | 3,11 × 7,36 × 3,11 | [pylon_pad_FICHE.md](lift/pylon_pad_FICHE.md) | OK |
+| File d'attente : barrière à sangle, module 2 m | `MET_Lift_QueueBarrier_A` | 280 / 600 | 4 | 8,29 × 3,14 × 1,14 | [queue_barrier_FICHE.md](lift/queue_barrier_FICHE.md) | OK |
+| File d'attente : portillon de contrôle des forfaits | `MET_Lift_QueueGate_A` | 472 / 1200 | 6 | 5,37 × 4,05 × 3,57 | [queue_gate_FICHE.md](lift/queue_gate_FICHE.md) | OK |
+| File d'attente : tapis d'embarquement | `MET_Lift_QueueMat_A` | 164 / 400 | 2 | 4,29 × 0,14 × 10,71 | [queue_mat_FICHE.md](lift/queue_mat_FICHE.md) | OK |
+| Panneau de risque d'avalanche et drapeau à damier | `MET_Sign_Avalanche_A` | 396 / 1000 | 8 | 9,11 × 11,5 × 1,6 | [avalanche_sign_FICHE.md](signage/avalanche_sign_FICHE.md) | OK |
+| Barrière d'aire d'arrivée, module 4 m | `MET_Sign_FinishFence_A` | 284 / 800 | 6 | 15,36 × 4,07 × 1,61 | [finish_fence_FICHE.md](signage/finish_fence_FICHE.md) | OK |
+| Portique de départ de piste | `MET_Sign_StartGate_A` | 444 / 1500 | 5 | 21,07 × 12,5 × 1,79 | [start_gate_FICHE.md](signage/start_gate_FICHE.md) | OK |
 

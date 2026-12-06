@@ -1,6 +1,6 @@
 # Art Bible — Mountain Empire Tycoon
 
-Propriétaire : art-blender-artist (D5) · Relecteur : Studio Director · Dernière mise à jour : 2026-12-06 · Statut : **v0.2 — charte du kit visuel de la phase 3** (v0.1 : exigences tirées des planches du propriétaire). Les sections 20 à 26 (palette du kit, matières, silhouettes, niveau de détail, lisibilité, kit produit, idées en plus) complètent les sections 1 à 19 sans les remplacer ; la **direction artistique globale reste à valider par le propriétaire**.
+Propriétaire : art-blender-artist (D5) · Relecteur : Studio Director · Dernière mise à jour : 2026-12-06 · Statut : **v0.3 — phase 3 : horizon, montagne, lumière et pistes** (v0.2 : charte du kit, direction artistique validée par le propriétaire, DEC-021 ; v0.1 : exigences tirées des planches). Les sections 20 à 28 complètent les sections 1 à 19 sans les remplacer. Les 15 idées du §26 sont toutes retenues (DEC-022) ; leur ordre de production est au §26 bis. Les valeurs de lumière et de terrain du §27 sont des **valeurs de départ, non testées en jeu**.
 
 > Les planches de `assets/references/moodboard-2026-12-06/` sont une **référence de direction artistique**, pas une spécification technique. On n'en reproduit aucune image : on en tire des règles, puis on crée des assets 3D originaux (Blender + Roblox Studio) optimisés pour Roblox. Aucune planche n'est intégrée dans le jeu.
 
@@ -152,6 +152,7 @@ Couleurs en sRGB. Chaque clé est le **suffixe** d'une MeshPart (`MET_<Catégori
 | Accent | #2F6FD6 (par défaut) | SmoothPlastic | **couleur posée par le code** : jalons, fanions, portes de slalom prennent la couleur de la piste |
 | Fabric / FabricCream | #C8282E / #EDE3CF | Fabric | parasols, drapeaux, transats, auvents |
 | Fir | #1F3B2D | Grass | aiguilles de sapin |
+| Plaster | #ECE6DA | Plaster | enduit blanc cassé (chapelle, murs crépis) ; ajouté en v0.3 |
 | Rock / RockFar / SnowFar | #7A7D84 / #7F93B0 / #DCE6F3 | Rock / SmoothPlastic | rochers et falaises proches / roche et neige lointaines (perspective bleutée, sans texture) |
 
 Règles : le rouge `Red` est réservé à la signalétique, au secours, aux enseignes et aux remontées (pas de façade entière rouge sauf la cabane des pisteurs) ; le jaune et l'orange sont réservés aux équipements techniques ; une seule couleur vive par objet en plus du bois et de la neige.
@@ -192,9 +193,10 @@ Règles : le rouge `Red` est réservé à la signalétique, au secours, aux ense
 - **P1 (21 objets du prototype)** : location niv. 1 et 2, café niv. 1 et 2, caisse à forfaits, gare aval et gare amont du téléski, pylône, perche déployée et repliée, sapins 3 / 5 / 8 m, banc, lampadaire, panneaux de piste vert / bleu / rouge / noir, jalon, fanion.
 - **P2 (29 objets d'ambiance)** : 5 rochers, 2 souches, 3 sapins enneigés (dont limite des arbres), ganivelle, filet à neige, filet de sécurité, porte de slalom, piquets de balisage, poteau directionnel, poubelle, râtelier, transat, parasol, borne lumineuse, bonhomme de neige, tas de bois, 2 luges, mât et drapeau, portique d'arrivée, cabane des pisteurs, canon à neige.
 - **P3 (7 modules)** : 3 sommets lointains (corne, dôme glaciaire, crête dentelée), 2 modules de rideau d'horizon raccordables, 2 modules de falaise raccordables.
+- **Phase 3 (v0.3, 2026-12-06)** : +16 objets **générés, exportés et relus**, aucun importé. P3 : sommets lointains D (dents jumelles) et E (épaule glaciaire), chaînes lointaines A et B (574 triangles chacune). P4 (12 objets) : lot A des idées du §26 et compléments de piste (§28). Total du kit : **73 objets**. Planches : `assets/references/kit-phase3-2026-12-06/kit_P4.png` et `kit_HORIZON.png`. Liste d'import pas à pas pour le propriétaire : `assets/models/IMPORT_PHASE3.md`.
 - Point d'attention d'échelle : les modèles sont à l'échelle de l'avatar (1 stud = 0,28 m), alors que le jeu compte ses distances avec `Config/World.StudsPerMeter = 1` (1 « mètre de jeu » = 1 stud). Une piste de « 316 m » mesure donc ≈ 88 m à l'échelle des bâtiments, et les pylônes « tous les 40 m » sont espacés de ≈ 11 m visuels. Cohérent à l'œil autour de l'avatar ; à trancher en phase 3 (garder, ou agrandir la greybox).
 
-## 26. Idées en plus (15 visuels non demandés, à choisir par le propriétaire)
+## 26. Idées en plus (15 visuels, toutes retenues par le propriétaire, DEC-022)
 Classées par intérêt pour le pilier construction + gestion (D4). Coût : S (moins d'une demi-journée de script), M (une journée), L (plusieurs).
 
 | # | Visuel | Pourquoi | Coût |
@@ -214,3 +216,112 @@ Classées par intérêt pour le pilier construction + gestion (D4). Coût : S (m
 | 13 | **Tour d'observation et cairns** | Découvertes cachées (§14), repères discrets | S |
 | 14 | **Décor de fête d'hiver** : sapin géant décoré, guirlandes, arche lumineuse | Événements (§13) et ski nocturne | M |
 | 15 | **Parking enneigé et navette** (abri-bus, chasse-neige) | Arrivée crédible des visiteurs (ils arrivent à pied aujourd'hui) | M |
+
+## 26 bis. Ordre de production des 15 idées (DEC-022, fixé au début de la phase 3)
+Principe : d'abord ce qui rend la station et l'horizon lisibles tout de suite (repères, abords du téléski), puis ce qui ouvre du jeu, puis l'ambiance, enfin ce qui dépend d'une spécification encore ouverte. Budgets du §23.
+
+| Lot | Idées (n° du §26) | Objets prévus | Budget du lot | Statut |
+|---|---|---|---|---|
+| **A** | 1 file d'attente, 4 arche d'accueil, 5 chapelle, 8 matelas de pylône, 9 panneau d'avalanche, 10 station météo, 13 tour d'observation et cairn | 10 objets (+ 2 de piste, §28) | ≤ 15 000 triangles | **généré, exporté, relu** : 6 945 triangles pour les 12 objets P4 (catalogue) ; pas importé |
+| B | 7 snowpark, 3 dameuse, 11 motoneige et traîneau | kicker, box, rail, table (≤ 800 chacun), dameuse (≤ 3 000), motoneige + traîneau (≤ 1 500) | ≤ 9 000 | à faire (1 jour) |
+| C | 14 fête d'hiver, 12 lac gelé, 15 parking et navette | sapin géant (≤ 2 000), guirlande module (≤ 300), arche lumineuse (≤ 1 500), brasero (≤ 600), abri-bus (≤ 1 500), chasse-neige (≤ 2 500), navette (≤ 3 000) ; glace du lac en Terrain `Ice` | ≤ 12 000 | à faire (1 à 2 jours) |
+| D | 2 télésiège 4 places | siège (≤ 1 200, réutilisé), pince, pylône (≤ 1 500), gares aval et amont débrayables (≤ 10 000 chacune) | ≤ 30 000 (remontée complète) | à faire ; attend les valeurs de Game & Economy et le système d'animation du Lead |
+| E | 6 refuge d'altitude et cabane dans les arbres | 2 bâtiments (≤ 10 000 chacun) | ≤ 20 000 | **bloqué** : D9, rien avant la spécification des chalets validée par le propriétaire |
+
+## 27. Horizon, montagne et lumière (phase 3)
+Retours du propriétaire à corriger : carte trop petite, montagne qui ne ressemble pas à une montagne, pas de sensation d'horizon. Cause principale vue sur la greybox : un relief lisse et entièrement blanc, sans arrière-plan. Trois leviers : la **silhouette** du massif (générateur du Lead, `tools/studio/BuildMountain.luau`), la **profondeur** (plans successifs de plus en plus bleutés), la **lumière** (ombres bleutées, soleil chaud).
+
+### 27.1 Trois plans de profondeur
+| Plan | Distance du point d'apparition | Contenu | Modèles |
+|---|---|---|---|
+| Premier plan | 0 à 600 studs | vallée jouable, station, forêt | kit P1, P2, P4 |
+| Massif commun | 600 à 1 500 studs | relief en Roblox Terrain (D2), pistes, crêtes | falaises `MET_Nature_Cliff_A/B`, rochers |
+| Horizon proche | 1 500 à 3 000 studs | 3 à 5 sommets isolés, tournés pour varier | `MET_Horizon_Peak_A` à `_E` |
+| Horizon lointain | 3 000 à 6 000 studs | rideau continu + chaînes lointaines sur 2 rangs | `MET_Horizon_Curtain_A/B`, `MET_Horizon_FarRange_A/B` |
+
+- Tout l'horizon de la planche `kit_HORIZON.png` (9 chaînes, 7 rideaux, 5 sommets) pèse environ 21 600 triangles en 42 MeshParts : léger. Pièces sans collision, `CastShadow = false`, `RenderFidelity = Performance`, couleurs `RockFar` / `SnowFar` en SmoothPlastic.
+- **Streaming** (à vérifier par le Lead) : avec `StreamingEnabled`, un modèle hors du rayon de streaming disparaît. Les modèles d'horizon doivent être dans un Model en `ModelStreamingMode = Persistent` (comme le dossier `Zones`), et le rayon de streaming doit couvrir le massif commun. Rendu à grande distance sur mobile en qualité graphique basse : **non vérifié**, à tester par le QA.
+- Limite Roblox de 2 048 studs par pièce et par axe : les modules font au plus 2 000 studs ; pour plus large, en poser plusieurs, chevauchés (les chaînes lointaines retombent à zéro aux deux bouts).
+
+### 27.2 Lisibilité de la silhouette (ce que le générateur de montagne doit viser)
+1. **Un sommet principal dominant**, le repère du massif, **asymétrique** : une face raide et rocheuse (plus de 45°, au nord du décor) et une face plus douce où descendent les pistes (vers la vallée). Hauteur ≈ 0,6 à 0,9 fois sa demi-largeur de base. Jamais un cône régulier, jamais un dôme.
+2. **Une ligne de crête brisée** : 2 ou 3 épaules ou sommets secondaires à 60–85 % de la hauteur du principal, séparés par des cols. Pas de crête plate, pas de dents régulières.
+3. **De la roche visible** : 15 à 25 % de la surface vue depuis la vallée en roche sombre (arêtes, faces raides, barres rocheuses). C'est ce contraste de valeur qui fait lire « montagne » ; un relief tout blanc se lit comme une colline.
+4. **Côtes et couloirs** : des sillons qui descendent des crêtes tous les 40 à 80 studs ; les côtes en roche, les couloirs remplis de neige.
+5. **Des combes pour les pistes** : vallons concaves de 60 à 120 studs de large, bordés d'épaulements convexes boisés. Les pistes restent visibles depuis le village.
+6. **Une limite des arbres nette** à 55–60 % de la hauteur du massif : forêt sombre en dessous (elle donne l'échelle), sapins clairsemés et couchés par le vent (`MET_Tree_FirTreeline_A`) juste au-dessus, plus rien ensuite.
+7. **Pas de bord du monde visible** : au-delà de la zone jouable, le terrain remonte en contreforts jusqu'au pied de l'horizon ; aucun plateau plat qui s'arrête net.
+8. **Depuis le point d'apparition**, le sommet principal se détache sur le ciel (rien derrière lui de plus haut à l'écran) ; les sommets d'horizon remplissent les côtés et les cols.
+9. Ordres de grandeur proposés, à trancher par le Lead avec `StudsPerMeter` : sommet du massif 500 à 800 studs au-dessus du fond de vallée, fond de vallée de 400 à 600 studs de large, sommet à 900 à 1 400 studs du point d'apparition.
+
+### 27.3 Matériaux du terrain par altitude et par pente (Roblox Terrain)
+Couleurs posées par `Terrain:SetMaterialColor` (une couleur par matière pour tout le terrain). H = hauteur du massif au-dessus du fond de vallée.
+
+| Zone | Condition | Matière Terrain | Couleur |
+|---|---|---|---|
+| Neige (partout par défaut, hiver permanent) | pente < 30° | `Snow` | #E3EAF4 (un peu plus sombre que le ruban de piste, §28) |
+| Neige et roche mêlées | pente 30 à 42°, par taches de bruit (≈ 30 % de roche) | `Snow` + `Slate` | #E3EAF4 / #69707C |
+| Roche | pente 42 à 55°, neige seulement sur les replats | `Rock` | #7A7D84 (comme `Rock` du kit) |
+| Paroi | pente > 55° | `Basalt` | #4E535C |
+| Névé, glacier | altitude > 75 % de H et pente < 30°, face nord | `Glacier` | #CFE0F2 |
+| Crêtes | altitude > 90 % de H | `Rock` / `Slate`, neige sur les replats | voir ci-dessus |
+| Lac gelé (lot C) | fond de vallée | `Ice` | #BFD3E8 |
+| Chemins et parvis du village | zones de construction | `Snow` (pas de sol nu : hiver permanent) | #E3EAF4 |
+
+### 27.4 Palette de lumière (valeurs de départ, à régler en jeu)
+**Jour (référence)**
+
+| Objet | Propriété | Valeur |
+|---|---|---|
+| Lighting | Technology | `Future` (§17), repli `ShadowMap` si le QA le demande sur mobile |
+| Lighting | ClockTime / GeographicLatitude | 13,5 / 46 (Alpes) |
+| Lighting | Brightness / ExposureCompensation | 2,6 / −0,2 (la neige ne doit pas « brûler ») |
+| Lighting | Ambient / OutdoorAmbient | #4B5568 / #8E9CB4 (ombres bleutées) |
+| Lighting | ColorShift_Top / ColorShift_Bottom | #FFE6C4 (soleil chaud) / #9DB4D6 |
+| Lighting | EnvironmentDiffuseScale / EnvironmentSpecularScale | 0,7 / 0,6 |
+| Lighting | GlobalShadows / ShadowSoftness | true / 0,15 |
+| Atmosphere | Density / Offset | 0,32 / 0,30 |
+| Atmosphere | Color / Decay | #C9D6EA / #7F93B0 (même bleu que `RockFar`) |
+| Atmosphere | Glare / Haze | 0,25 / 1,0 |
+| Sky | textures | celles par défaut de Roblox (aucune image importée) ; CelestialBodiesShown true, SunAngularSize 14, MoonAngularSize 9, StarCount 3 000 |
+| ColorCorrectionEffect | Contrast / Saturation / TintColor | 0,08 / 0,06 / #F6F9FF |
+| BloomEffect | Intensity / Size / Threshold | 0,35 / 24 / 1,8 (seules les lumières `Neon` brillent, pas la neige) |
+| SunRaysEffect | Intensity / Spread | 0,04 / 0,5 |
+
+**Variantes** (mêmes propriétés, seules celles qui changent)
+
+| Ambiance | ClockTime | OutdoorAmbient | ColorShift_Top | Atmosphere Color / Decay / Density | Autres |
+|---|---|---|---|---|---|
+| Coucher de soleil | 17,6 | #8A8FB0 | #FFB65C | #F2C9A8 / #8A7FB5 / 0,36 | Brightness 2,0 |
+| Nuit | 21 | #3C4A6E | #9FB4E8 (lune) | #1B2A4E / #2A3A66 / 0,36 | Brightness 1,0, BloomEffect Threshold 1,2 (fenêtres et lampadaires), StarCount 5 000 |
+| Neige qui tombe | 13,5 | #9AA6BA | #E6ECF5 | #D5DEEA / #9AA8BE / 0,45 | SunRays 0, Haze 2,0 |
+
+Règle : la nuit, le contraste chaud/froid du §1 vient des matières `Glass` passées en `Neon` et des `Light` (code du Lead). Aucune lumière dynamique par fenêtre (coût) : au plus une `PointLight` par bâtiment, désactivable dans les Paramètres.
+
+## 28. Pistes : rendu visuel
+Objectif : une piste se lit depuis la caméra de construction (55°) et depuis le télésiège par trois signes : une **bande plus claire et lisse**, des **points de couleur réguliers** sur ses bords, un **portique** à chaque bout.
+
+### 28.1 Ruban de piste
+| Élément | Valeur proposée (studs) | Remarque |
+|---|---|---|
+| Largeur visuelle du ruban | verte 48, bleue 40, rouge 36, noire 32 ; **jamais moins de 32** | `World.SlopeWidth` vaut 16 aujourd'hui : il se lit comme un chemin, pas comme une piste (16 avatars de front à 32 studs) |
+| Surface damée | Material `Snow`, Color #FAFCFF, posée 0,05 à 0,1 stud au-dessus du terrain | plus claire que le terrain (#E3EAF4, §27.3) ; pas de marche visible au bord |
+| Bords damés (bourrelets) | 2 studs de large de chaque côté, 0,4 à 0,8 stud de haut, arrondis, Color #D6E0EE | le cordon de neige repoussée par la dameuse dessine le bord |
+| Tracé | courbes douces, rayon ≥ 2 fois la largeur, aucun angle vif | la piste suit les combes (§27.2) |
+| Matériau du terrain sous la piste | inchangé (D2 : on ne sauvegarde pas le terrain) | le ruban est un objet posé par le jeu, pas une peinture du terrain |
+
+### 28.2 Jalons et couleurs
+- `MET_Sign_Marker_A` à 1 stud à l'extérieur du bourrelet, **tous les 24 studs**, en quinconce (gauche et droite décalés de 12) ; tous les 16 studs dans les virages.
+- Couleur `Accent` posée par le code, **avec le symbole** (daltonisme, §24) : verte #2FA84F cercle, bleue #2F6FD6 carré, rouge #D63A3A triangle, noire #1A1A1A losange. Les panneaux `MET_Sign_Piste_<Couleur>` portent le symbole.
+- Filets rouges `MET_Decor_SafetyNet_A` et matelas `MET_Lift_PylonPad_A` partout où le ruban passe à moins de 8 studs d'un pylône, d'un bâtiment ou d'une falaise.
+
+### 28.3 Aire de départ
+- Replat de 24 × 24 studs (pente < 5°) où le ruban s'élargit.
+- `MET_Sign_StartGate_A` en travers de la piste, **face avant (LookVector) vers l'amont** : les skieurs arrivent de la gare amont et passent dessous. Passage de 17,9 studs ; bandeau et fanions en couleur de piste (`Accent`).
+- Panneau `MET_Sign_Piste_<Couleur>` à droite du portique dans le sens de la descente ; `MET_Sign_Directions_A` à la sortie de la gare amont quand il y a plusieurs pistes.
+
+### 28.4 Aire d'arrivée
+- Le ruban s'évase à 1,5 fois sa largeur sur les 40 derniers studs, puis replat de 40 × 32 studs.
+- `MET_Sign_FinishArch_A` en travers de la piste, 8 à 16 studs avant le replat (damier noir et blanc lisible de loin).
+- `MET_Sign_FinishFence_A` en entonnoir : 2 ou 3 modules de 4 m de chaque côté, ouverts à 30°, bâche en couleur de piste.
+- Ski de nuit (plus tard) : bornes `MET_Decor_BollardLight_A` le long des bords, tous les 48 studs.
