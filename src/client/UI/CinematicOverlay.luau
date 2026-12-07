@@ -19,6 +19,7 @@
 --   CinematicOverlay.SetSkipHint(device, text)        -- "Touch" : bouton ; sinon texte en bas à droite
 --   CinematicOverlay.SetVisible(visible)
 --   CinematicOverlay.Banner(text, seconds)            -- bannière non bloquante (réglage « désactivées »)
+--   CinematicOverlay.BannerFrame(): Frame?             -- cadre de la bannière (file des messages, UI/Notices)
 --   CinematicOverlay.SkipButton(): TextButton?        -- à lier à l'action SkipCinematic (InputController)
 
 local TextService = game:GetService("TextService")
@@ -231,6 +232,11 @@ end
 
 function CinematicOverlay.SkipButton(): TextButton?
 	return skipButton
+end
+
+-- Cadre de la bannière (UI/Notices : le message d'une ligne se place dessous pendant qu'elle est visible).
+function CinematicOverlay.BannerFrame(): Frame?
+	return banner
 end
 
 function CinematicOverlay.SetVisible(visible: boolean)

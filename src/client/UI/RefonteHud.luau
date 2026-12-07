@@ -31,10 +31,12 @@ local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("Client
 local DailyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DailyRules"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local HudLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("HudLayout"))
+local NoticeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("NoticeRules"))
 
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
+local Notices = require(script.Parent:WaitForChild("Notices"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
@@ -50,6 +52,8 @@ local MARGIN_X = HudLayout.MarginX -- 64 px, tous appareils (zone sûre TV 5 %)
 local MARGIN_Y = HudLayout.MarginY -- 36 px
 local TILE = HudLayout.Tile
 local TOAST_SECONDS = 2.5
+local TOAST_TOP = MARGIN_Y + 112 -- place du message (sous le prochain achat) ; plus bas si une carte est affichée
+local TOAST_GAP = 12 -- écart sous la carte (UI/Notices, NoticeRules.ToastTop)
 local NAME_SECONDS = 2 -- nom affiché à côté d'une icône la première fois (REFONTE §3)
 -- Colonne droite (étoiles, niveau, boosts) : même bord droit que tout le HUD ; étiquette d'une ligne sous la tuile,
 -- alignée sur son bord droit.
@@ -126,8 +130,6 @@ local promptPrice: TextLabel
 local promptHold: Frame
 local currentPrompt: Prompt? = nil
 
-local toastQueue: { string } = {}
-local toastBusy = false
 local lastLevel = 0
 local lastSkiers = -1
 local visible = true
@@ -409,22 +411,28 @@ local function refreshGiftDot()
 	RefonteKit.SetDot(tiles.Gift, if known and readyAt <= RefonteView.ServerNow() then 1 else 0)
 end
 
--- ===== Message d'une ligne (≤ 30 caractères, 2,5 s, file d'attente) =====
+-- ===== Message d'une ligne (≤ 30 caractères, 2,5 s) : vue de la file unique UI/Notices =====
 
-local function nextToast()
-	if toastBusy or #toastQueue == 0 then
+-- Une seule file pour tout l'écran (UI/Notices) : ce module ne fait qu'afficher le message choisi, sous la carte
+-- visible s'il y en a une (« Mission réussie », chapitre…).
+local function showToast(text: string, tone: Notices.Tone?)
+	toast.Text = text
+	toast.TextColor3 = if tone == "error" then C.SignalText else C.Snow
+	toast.Visible = true
+	Feedback.Play("HudPop", { gui = toast })
+end
+
+local function placeToast(cardBottom: number?)
+	local current = screen
+	if current == nil then
 		return
 	end
-	toastBusy = true
-	local text = table.remove(toastQueue, 1) :: string
-	toast.Text = text
-	toast.Visible = visible
-	Feedback.Play("HudPop", { gui = toast })
-	task.delay(TOAST_SECONDS, function()
-		toast.Visible = false
-		toastBusy = false
-		nextToast()
-	end)
+	local bottom: number? = nil
+	if cardBottom then
+		local scale = math.max(current.scale.Scale, 0.01)
+		bottom = (cardBottom - current.root.AbsolutePosition.Y) / scale
+	end
+	toast.Position = UDim2.new(0.5, 0, 0, NoticeRules.ToastTop(TOAST_TOP, bottom, TOAST_GAP))
 end
 
 -- ===== Planche : largeur selon la largeur utile (constat 1) =====
@@ -687,7 +695,7 @@ local function build(playerGui: Instance)
 	toast = Components.label(parent, {
 		Name = "Toast",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, MARGIN_Y + 112),
+		Position = UDim2.new(0.5, 0, 0, TOAST_TOP),
 		Size = UDim2.fromOffset(420, 48),
 		BackgroundColor3 = C.Night,
 		BackgroundTransparency = 0.1,
@@ -837,6 +845,13 @@ function RefonteHud.Init(dependencies: Deps)
 	local scaled = screen :: Components.ScaledScreen
 	local gui = scaled.gui
 	gui.Enabled = true
+	Notices.SetToastView({
+		show = showToast,
+		hide = function()
+			toast.Visible = false
+		end,
+		place = placeToast,
+	})
 	-- Planche recalculée quand l'écran ou la Taille d'interface change (UIScale).
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutBoard)
 	scaled.scale:GetPropertyChangedSignal("Scale"):Connect(layoutBoard)
@@ -931,12 +946,21 @@ function RefonteHud.ShakePrompt()
 	Feedback.Play("Refuse", { gui = promptButton })
 end
 
-function RefonteHud.Toast(text: string)
-	if #toastQueue >= 3 then
-		table.remove(toastQueue, 1)
-	end
-	table.insert(toastQueue, text)
-	nextToast()
+-- Message d'une ligne. Sans `options` : réponse à une action du joueur (achat, construction, refus) affichée sur-le-
+-- champ (UI/Notices, `immediate`). Les informations passent par RefonteHud.Info.
+function RefonteHud.Toast(text: string, options: Notices.ToastOptions?)
+	Notices.Toast(text, options or { immediate = true, duration = TOAST_SECONDS })
+end
+
+-- Information (arrivées, palier, boost terminé…) : attend son tour dans la file ; fusionnée avec la précédente de
+-- même `key` ; abandonnée après `maxWait` s d'attente (nil : jamais).
+function RefonteHud.Info(text: string, key: string, priority: number?, maxWait: number?)
+	Notices.Toast(text, {
+		key = key,
+		priority = priority or Notices.Priority.Progress,
+		duration = TOAST_SECONDS,
+		maxWait = maxWait,
+	})
 end
 
 -- Prochain achat conseillé (guidage permanent), nil : caché.
@@ -1050,10 +1074,33 @@ function RefonteHud.LevelUp(level: number, points: number?)
 	refreshLevel()
 	lastLevel = math.max(lastLevel, level)
 	Feedback.Play("LevelUp", { gui = levelFrame })
-	local text = if points and points > 0
-		then Strings.Fill(S.Hud.LevelUp, { level = level, points = points })
-		else Strings.Fill(S.Hud.LevelUpPlain, { level = level })
-	RefonteHud.Toast(text)
+	-- Niveaux enchaînés pendant qu'un autre message est à l'écran : un seul « Niveau 5 ! +4 ❄ » (dernier niveau,
+	-- points cumulés).
+	local function levelText(data: { level: number, points: number }): string
+		return if data.points > 0
+			then Strings.Fill(S.Hud.LevelUp, { level = data.level, points = data.points })
+			else Strings.Fill(S.Hud.LevelUpPlain, { level = data.level })
+	end
+	local data = { level = level, points = if points and points > 0 then points else 0 }
+	Notices.Toast(levelText(data), {
+		key = "LevelUp",
+		priority = Notices.Priority.Level,
+		duration = TOAST_SECONDS,
+		data = data,
+		merge = function(old, incoming)
+			local a = (old.data :: any).payload
+			local b = (incoming.data :: any).payload
+			if typeof(a) == "table" and typeof(b) == "table" then
+				local merged = { level = math.max(a.level, b.level), points = a.points + b.points }
+				old.data = incoming.data
+				old.data.payload = merged
+				old.text = levelText(merged)
+			else
+				old.text = incoming.text
+				old.data = incoming.data
+			end
+		end,
+	})
 end
 
 return RefonteHud

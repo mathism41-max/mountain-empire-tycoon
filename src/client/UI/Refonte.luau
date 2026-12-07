@@ -46,6 +46,7 @@ local CounterPrompt = require(script.Parent:WaitForChild("CounterPrompt"))
 local DailyGift = require(script.Parent:WaitForChild("DailyGift"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local MarcelLine = require(script.Parent:WaitForChild("MarcelLine"))
+local Notices = require(script.Parent:WaitForChild("Notices"))
 local PadGuide = require(script.Parent:WaitForChild("PadGuide"))
 local RefonteHud = require(script.Parent:WaitForChild("RefonteHud"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
@@ -60,6 +61,9 @@ local S = Strings.Refonte
 local ATTR = ClientContract.PlayerAttributes
 
 local TICK = 0.2 -- s : choix de l'invite, état « bloqué »
+-- File des messages (UI/Notices) : informations de fréquentation, abandonnées après 6 s d'attente (périmées).
+local INFO = Notices.Priority.Info
+local INFO_WAIT = 6
 
 export type Deps = {
 	send: ((name: string, ...any) -> any)?,
@@ -282,11 +286,11 @@ local function onProgress(event: any)
 		RefonteHud.FloatXp(event.xp)
 	elseif kind == "Arrivals" and typeof(event.perMinute) == "number" then
 		local perMinute = string.gsub(string.format("%.1f", event.perMinute), "%.", ",")
-		RefonteHud.Toast(Strings.Fill(S.Hud.Arrivals, { perMinute = perMinute }))
+		RefonteHud.Info(Strings.Fill(S.Hud.Arrivals, { perMinute = perMinute }), "Arrivals", INFO, INFO_WAIT)
 	elseif kind == "Group" and typeof(event.count) == "number" then
-		RefonteHud.Toast(Strings.Fill(S.Hud.Group, { count = event.count }))
+		RefonteHud.Info(Strings.Fill(S.Hud.Group, { count = event.count }), "Group", INFO, INFO_WAIT)
 	elseif kind == "Left" then
-		RefonteHud.Toast(S.Hud.Left)
+		RefonteHud.Info(S.Hud.Left, "Left", INFO, INFO_WAIT)
 	elseif kind == "SmallSales" and typeof(event.sales) == "table" then
 		showSmallSales(table.clone(event.sales))
 	elseif kind == "Coin" and typeof(event.cents) == "number" then
@@ -296,13 +300,18 @@ local function onProgress(event: any)
 		Feedback.Play("BoostOff")
 		local text = (S.Hud.BoostEnded :: any)[event.boost]
 		if typeof(text) == "string" then
-			RefonteHud.Toast(text)
+			RefonteHud.Info(text, `BoostEnded:{event.boost}`, Notices.Priority.Progress, 15)
 		end
 	elseif kind == "Milestone" and typeof(event.cents) == "number" then
-		RefonteHud.Toast(Strings.Fill(S.Hud.Milestone, { amount = Format.Money(event.cents) }))
+		RefonteHud.Info(
+			Strings.Fill(S.Hud.Milestone, { amount = Format.Money(event.cents) }),
+			"Milestone",
+			Notices.Priority.Progress,
+			20
+		)
 	elseif kind == "FreeBuildUnlocked" then
 		Feedback.Play("Star", { gui = RefonteHud.TileGui("Station") })
-		RefonteHud.Toast(S.Hud.FreeBuild)
+		RefonteHud.Info(S.Hud.FreeBuild, "FreeBuild", Notices.Priority.Star)
 		-- La tuile « Construire » apparaît (phase FreeBuild) avec son nom et la pastille « ! » jusqu'à la 1re ouverture.
 		RefonteHud.SetDot("Build", -1)
 		RefonteHud.Introduce("Build")
@@ -331,7 +340,9 @@ local function tryAutoDaily()
 		ready = readyKnown and RefonteView.Number(ATTR.DailyReadyAt) <= RefonteView.ServerNow(),
 		arrivalDone = arrivalDone(),
 		playing = playing,
-		busy = blockedCache or target ~= nil, -- sur un bouton ou au guichet : on n'interrompt pas l'action en cours
+		-- Sur un bouton ou au guichet : on n'interrompt pas l'action en cours ; carte à l'écran ou en attente
+		-- (trouvaille, chapitre) : le cadeau attend qu'elle soit passée (file unique, UI/Notices).
+		busy = blockedCache or target ~= nil or Notices.CardBusy(),
 		awakening = RefonteView.Phase() == "Awakening",
 		padsBought = RefonteView.Number(ATTR.PadsBought),
 		sinceLastPurchase = if lastPurchaseAt then os.clock() - lastPurchaseAt else nil,
@@ -450,6 +461,15 @@ function Refonte.Init(dependencies: Deps)
 	UpgradePanel.Init(common :: any)
 	SpotPads.Init(common :: any)
 	MarcelLine.Init({ getUiScalePreference = deps.getUiScalePreference, uiScaleChanged = deps.uiScaleChanged })
+
+	-- File unique des messages (UI/Notices) : rien de nouveau pendant une cinématique ; aucune carte pendant une
+	-- fenêtre de la refonte (cadeau, Ma station, amélioration…). Les retours d'action passent toujours.
+	Notices.AddGate("Toast", function(): boolean
+		return playing
+	end)
+	Notices.AddGate("Card", function(): boolean
+		return playing or windowOpen
+	end)
 
 	Components.connect(deps.results, onResult)
 	Components.connect(deps.progress, onProgress)

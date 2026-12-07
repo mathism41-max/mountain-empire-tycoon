@@ -41,7 +41,11 @@ local function stage(): ShotRules.Stage
 			Emile = CFrame.new(-395, 4, -1700),
 			Summit = CFrame.new(0, 700, -500),
 			Sign = CFrame.new(-390, 4, -1790),
-			Seat = CFrame.new(-200, 4, -1750),
+			Seat = CFrame.new(-200, 26, -1750),
+			-- Plan 3 (E2) : le long de la vieille ligne, puis vers le quai de Marcel.
+			Line1 = CFrame.new(-150, 4, -1740),
+			Line2 = CFrame.new(-100, 4, -1730),
+			Line3 = CFrame.new(-40, 4, -1715),
 			Marcel = facing(Vector3.new(20, 4, -1700), -Vector3.zAxis),
 			Pad = facing(FOCUS + FORWARD * 90, FORWARD),
 			Rental = CFrame.new(-12, 4, -1665),

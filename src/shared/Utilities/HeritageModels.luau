@@ -13,6 +13,11 @@
 --       vieux télésiège) ; nil = sol plat.
 --   HeritageModels.SetOpen(model, open)                       -- gare : rideau levé ; panneau : « STATION OUVERTE »
 --   HeritageModels.SignText(open): string                      -- texte greybox du panneau (repli, l'Art fournira le sien)
+--   HeritageModels.HangingChairPivot(groundOffset?): (CFrame?, Vector3?, Vector3?)
+--       vieux télésiège : point d'accroche du siège qui pend (repère du modèle, sur le câble +X de la 2e portée, face le
+--       long du câble) et les deux sommets de cette portée. Le modèle greybox porte ce siège dans le sous-modèle
+--       « HangingChair » (PrimaryPart invisible « ChairPivot » à ce point ; siège de l'Art Lift/MET_Lift_ChairSeat_A
+--       si présent). Un futur modèle de l'Art du vestige suit la même convention pour la cinématique (E2).
 
 local Heritage = require(script.Parent.Parent.Config.Heritage)
 local BuildingModels = require(script.Parent.BuildingModels)
@@ -319,22 +324,133 @@ end
 -- ===== Vieux télésiège (bande 8 x 500 le long de Z locale) =====
 
 local PYLON_SPACING = 100
+local CHAIR_SPAN = 2 -- portée du siège qui pend : entre le 2e et le 3e pylône (depuis le bas, -Z local)
+local CHAIR_SEAT_ASSET = "Lift/MET_Lift_ChairSeat_A" -- siège de l'Art (P7), pivot sur le câble, face le long du câble
+local CHAIR_TILT = math.rad(-6) -- siège abandonné, un peu penché le long du câble
 
-local function buildChairlift(model: Model, size: Vector2, height: number, groundOffset: GroundOffset)
+HeritageModels.HangingChairName = "HangingChair"
+HeritageModels.ChairPivotName = "ChairPivot"
+
+-- Pylônes du vieux télésiège : pied (repère du modèle) et sommet de chacun, du bas (-Z) vers le haut (+Z).
+local function chairPylons(
+	size: Vector2,
+	height: number,
+	groundOffset: GroundOffset
+): { { base: CFrame, top: Vector3 } }
 	local count = math.max(2, math.floor(size.Y / PYLON_SPACING) + 1)
 	local step = size.Y / (count - 1)
-	local tops: { Vector3 } = {}
+	local pylons: { { base: CFrame, top: Vector3 } } = {}
 	for index = 0, count - 1 do
 		local z = -size.Y / 2 + index * step
 		local ground = groundOffset(0, z)
 		-- Un pylône sur trois légèrement penché (rouillé, abandonné).
 		local lean = if index % 3 == 1 then math.rad(4) else 0
-		local pylon = CFrame.new(0, ground, z) * CFrame.Angles(lean, 0, 0)
+		local base = CFrame.new(0, ground, z) * CFrame.Angles(lean, 0, 0)
+		table.insert(pylons, { base = base, top = (base * CFrame.new(0, height - 1.2, 0)).Position })
+	end
+	return pylons
+end
+
+-- Point d'accroche du siège qui pend (repère du modèle) : milieu du câble côté +X sur la portée CHAIR_SPAN, face le
+-- long du câble (+Z local, vers le haut de la ligne). Renvoie aussi les deux sommets de la portée (câble).
+local function chairPivot(size: Vector2, pylons: { { base: CFrame, top: Vector3 } }): (CFrame?, Vector3?, Vector3?)
+	local lower, upper = pylons[CHAIR_SPAN], pylons[CHAIR_SPAN + 1]
+	if lower == nil or upper == nil then
+		return nil, nil, nil
+	end
+	local offset = Vector3.new(size.X / 2 - 0.6, 0, 0)
+	local a, b = lower.top + offset, upper.top + offset
+	local middle = (a + b) / 2
+	local along = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
+	local facing = if along.Magnitude > 1e-6 then along.Unit else Vector3.zAxis
+	return CFrame.lookAt(middle, middle + facing), a, b
+end
+
+-- Point d'accroche du siège du vieux télésiège dans le repère du modèle (Config/Heritage.OldChairlift) et les deux
+-- sommets de sa portée. `groundOffset` comme Create (nil : sol plat). Sert à la cinématique d'ouverture (plan 3, E2)
+-- quand le vrai vestige n'est pas encore chargé chez le client.
+function HeritageModels.HangingChairPivot(groundOffset: GroundOffset?): (CFrame?, Vector3?, Vector3?)
+	local spec = Heritage.Specs.OldChairlift
+	if spec == nil then
+		return nil, nil, nil
+	end
+	local offsetFn: GroundOffset = groundOffset or function(_: number, _: number): number
+		return 0
+	end
+	return chairPivot(spec.size, chairPylons(spec.size, spec.height, offsetFn))
+end
+
+-- Siège qui pend : sous-modèle « HangingChair » dont la PrimaryPart invisible « ChairPivot » est posée sur le câble
+-- (pivot du balancement de la cinématique d'ouverture, qui le balance localement puis le remet en place). Siège de
+-- l'Art si présent (MET_Assets.Lift.MET_Lift_ChairSeat_A), sinon suspente et assise greybox.
+local function buildHangingChair(model: Model, pivot: CFrame)
+	local chair = Instance.new("Model")
+	chair.Name = HeritageModels.HangingChairName
+	local anchor = addPart(chair, HeritageModels.ChairPivotName, Vector3.new(0.2, 0.2, 0.2), pivot, COLORS.Cable)
+	anchor.Transparency = 1
+	chair.PrimaryPart = anchor
+	local rest = pivot * CFrame.Angles(CHAIR_TILT, 0, 0)
+	local asset = BuildingModels.FindAsset(CHAIR_SEAT_ASSET)
+	local copied = false
+	if asset then
+		local ok, copy = pcall(function(): Instance
+			return asset:Clone()
+		end)
+		if ok and copy then
+			local parts: { BasePart } = {}
+			if copy:IsA("BasePart") then
+				table.insert(parts, copy)
+			end
+			for _, descendant in copy:GetDescendants() do
+				if descendant:IsA("BasePart") then
+					table.insert(parts, descendant)
+				end
+			end
+			for _, part in parts do
+				part.Anchored = true
+				part.CanCollide = false
+				part.CanTouch = false
+				part.CanQuery = false
+			end
+			if copy:IsA("Model") then
+				copy:PivotTo(rest)
+			elseif copy:IsA("BasePart") then
+				copy.CFrame = rest * CFrame.new(0, -copy.Size.Y / 2, 0)
+			end
+			copy.Name = "Seat"
+			copy.Parent = chair
+			copied = true
+		end
+	end
+	if not copied then
+		addPart(
+			chair,
+			"ChairHanger",
+			Vector3.new(0.25, 6, 0.25),
+			rest * CFrame.new(0, -3, 0),
+			COLORS.Rust,
+			Enum.Material.CorrodedMetal
+		)
+		addPart(
+			chair,
+			"ChairSeat",
+			Vector3.new(3, 0.4, 1.6),
+			rest * CFrame.new(0, -6, 0) * CFrame.Angles(0, 0, math.rad(8)),
+			COLORS.Rust,
+			Enum.Material.CorrodedMetal
+		)
+	end
+	chair.Parent = model
+end
+
+local function buildChairlift(model: Model, size: Vector2, height: number, groundOffset: GroundOffset)
+	local pylons = chairPylons(size, height, groundOffset)
+	for _, pylon in pylons do
 		addPart(
 			model,
 			"Pylon",
 			Vector3.new(1.4, height, 1.4),
-			pylon * CFrame.new(0, height / 2, 0),
+			pylon.base * CFrame.new(0, height / 2, 0),
 			COLORS.Rust,
 			Enum.Material.CorrodedMetal
 		)
@@ -342,23 +458,23 @@ local function buildChairlift(model: Model, size: Vector2, height: number, groun
 			model,
 			"Crossbar",
 			Vector3.new(size.X, 0.8, 0.8),
-			pylon * CFrame.new(0, height - 0.6, 0),
+			pylon.base * CFrame.new(0, height - 0.6, 0),
 			COLORS.Rust,
 			Enum.Material.CorrodedMetal
 		)
+		local base = pylon.base.Position
 		addPart(
 			model,
 			"Footing",
 			Vector3.new(3, 1, 3),
-			CFrame.new(0, ground + 0.3, z),
+			CFrame.new(0, base.Y + 0.3, base.Z),
 			COLORS.Stone,
 			Enum.Material.Concrete
 		)
-		table.insert(tops, (pylon * CFrame.new(0, height - 1.2, 0)).Position)
 	end
-	-- Câbles (deux brins) entre les sommets, avec un siège qui pend sur la deuxième portée.
-	for index = 2, #tops do
-		local a, b = tops[index - 1], tops[index]
+	-- Câbles (deux brins) entre les sommets.
+	for index = 2, #pylons do
+		local a, b = pylons[index - 1].top, pylons[index].top
 		for _, side in { -1, 1 } do
 			local offset = Vector3.new(side * (size.X / 2 - 0.6), 0, 0)
 			local from, to = a + offset, b + offset
@@ -372,25 +488,11 @@ local function buildChairlift(model: Model, size: Vector2, height: number, groun
 				Enum.Material.Metal
 			)
 		end
-		if index == 3 then
-			local mid = (a + b) / 2 + Vector3.new(size.X / 2 - 0.6, 0, 0)
-			addPart(
-				model,
-				"ChairHanger",
-				Vector3.new(0.25, 6, 0.25),
-				CFrame.new(mid - Vector3.new(0, 3, 0)) * CFrame.Angles(0, 0, math.rad(10)),
-				COLORS.Rust,
-				Enum.Material.CorrodedMetal
-			)
-			addPart(
-				model,
-				"ChairSeat",
-				Vector3.new(3, 0.4, 1.6),
-				CFrame.new(mid - Vector3.new(0.6, 6, 0)) * CFrame.Angles(math.rad(-8), 0, math.rad(14)),
-				COLORS.Rust,
-				Enum.Material.CorrodedMetal
-			)
-		end
+	end
+	-- Le siège qui pend (portée CHAIR_SPAN, câble +X).
+	local pivot = chairPivot(size, pylons)
+	if pivot then
+		buildHangingChair(model, pivot)
 	end
 end
 

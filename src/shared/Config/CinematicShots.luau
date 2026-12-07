@@ -6,7 +6,9 @@
 -- "Valley" en MÈTRES (y = studs au-dessus du sol), "GameCamera" / "GameFocus" = caméra de jeu de fin.
 -- Sujets fournis par les scènes client (client/Cinematic/OpeningScene, NotebookScene) :
 --   Emile (devant le rideau de la gare historique, face au rideau), Sign (panneau « STATION FERMÉE », face avant),
---   Seat (sol sous le vieux siège suspendu), Marcel (sur le quai, face à la vallée), Summit (sommet du massif),
+--   Seat (pince du siège du vrai vestige du vieux télésiège, sur le câble, face au bas de la ligne ; E2),
+--   Line1 / Line2 / Line3 (sol le long de la vieille ligne côté +X puis vers le quai, plan 3),
+--   Marcel (sur le quai, face à la vallée), Summit (sommet du massif),
 --   Pad (1re plaque, face à l'aval), Rental (devant la cabane de location), Counter (copie de l'avatar derrière le
 --   comptoir, face aux clients), Land (point regardé par la caméra de jeu, face à la 1re plaque) ;
 --   carnet : Marcel (à côté de l'avatar, face à lui), Book (pupitre du carnet ouvert), Front (centre du front de neige).
@@ -113,28 +115,35 @@ local OPENING: Sequence = {
 				line(2.8, 3.0, FIXE, {}, {}, { continues = true, fov = ramp(40) }),
 			},
 		},
-		-- 3 Aujourd'hui : travelling rapide (panneau, siège suspendu, virage) et long freinage face à Marcel.
+		-- 3 Aujourd'hui (E2, 2026-12-07) : s'ouvre sur le siège du VRAI vestige du vieux télésiège (x ≈ -125 m) qui se
+		-- balance à son câble (dérive de 0,25 s, côté +X), puis travelling rapide le long de la vieille ligne (Line1 à
+		-- Line3), virage vers le quai (le panneau « STATION FERMÉE » passe dans le regard) et long freinage face à
+		-- Marcel. Même plan de 2 s (3,0 -> 5,0).
 		{
 			name = "3 Aujourd'hui",
 			start = 3.0,
 			cut = true,
-			restAt = 4.5,
+			restAt = 4.75,
 			reducedFade = 0.25,
 			moves = {
-				line(3.0, 4.5, { name = "Coup", share = 0.85, at = 0.5 }, {
-					valley(-110, -125, 40),
-					at("Sign", 0, 8, -12),
-					at("Seat", 0, 7, 0),
-					at("Marcel", -5, 6, -16),
+				line(3.0, 3.25, DERIVE, { at("Seat", 10, -2.5, 12), at("Seat", 8, -3.5, 5) }, { at("Seat", 0, -4, 0) }),
+				line(3.25, 4.75, { name = "Coup", share = 0.85, at = 0.5 }, {
+					at("Line1", 0, 16, 0),
+					at("Line2", 0, 12, 0),
+					at("Line3", 0, 9, 0),
+					at("Marcel", 14, 8, -24),
 					at("Marcel", 0, 5, -7),
 				}, {
-					at("Sign", 0, 6, 0),
-					at("Seat", 0, 11, 0),
+					at("Line2", 0, 8, 0),
+					at("Sign", 0, 5, 0),
+					at("Marcel", 0, 5, 0),
 					at("Marcel", 0, 4.5, 0),
 					at("Marcel", 0, 4.5, 0),
-					at("Marcel", 0, 4.5, 0),
-				}, { roll = { { p = 0, v = 0 }, { p = 0.55, v = 8 }, { p = 0.8, v = 3 }, { p = 1, v = 0 } } }),
-				line(4.5, 5.0, FIXE, { at("Marcel", 0, 5, -7) }, { at("Marcel", 0, 4.5, 0) }),
+				}, {
+					continues = true,
+					roll = { { p = 0, v = 0 }, { p = 0.55, v = 8 }, { p = 0.8, v = 3 }, { p = 1, v = 0 } },
+				}),
+				line(4.75, 5.0, FIXE, { at("Marcel", 0, 5, -7) }, { at("Marcel", 0, 4.5, 0) }),
 			},
 		},
 		-- 4a Achète ! : au ras du sol, contre-plongée sur la botte de la copie de l'avatar.

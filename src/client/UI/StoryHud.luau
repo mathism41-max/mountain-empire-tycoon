@@ -12,14 +12,18 @@
 -- - Ligne de mission : sous le panneau du solde, à gauche ; un clic ou un toucher ouvre le journal (UI/StoryJournal) ;
 --   aide de la touche ToggleJournal (manette : icône ; clavier : lettre). Rien n'est sélectionnable à la manette (le
 --   HUD ne vole jamais GuiService.SelectedObject). Cachée pendant la conduite de la dameuse.
--- - Trouvaille : bandeau en haut au centre, sous les messages du HUD, 7 à 8 s, sans aucune pression demandée (un clic ou
---   un toucher le ferme plus tôt). File d'attente : une trouvaille à la fois ; attente pendant une cinématique, un
---   menu ou le journal ouvert. « Réduire les mouvements » : état final direct (aucune animation).
+-- - Trouvaille : bandeau en haut au centre, 7 à 8 s, sans aucune pression demandée (un clic ou un toucher le ferme plus
+--   tôt). File d'attente UNIQUE de l'écran (UI/Notices, 2026-12-07) : une carte à la fois (trouvaille, ouverture de
+--   chapitre), le message d'une ligne se décale dessous ; attente pendant une cinématique, un menu ou le journal ouvert
+--   (garde de la file). « Réduire les mouvements » : état final direct (aucune animation).
+-- - Ouverture de chapitre (DEC-053, StoryEvent ChapterOpened) : carte « Chapitre 2 : Les premiers clients » dans la
+--   même file (la ligne de mission est cachée par la refonte : sans cette carte, le chapitre s'ouvrait sans rien dire).
 --
 -- API (branchement par le Lead Luau, HudController, AVANT la boucle des UIScale ; docs/ui/PHASE3_UI_HISTOIRE.md §7) :
 --   StoryHud.Mount(root: GuiObject, deps: Deps): Frame   -- crée « StoryLine » et « StoryFind » dans la zone sûre du HUD
 --   StoryHud.Refresh()
 --   StoryHud.ShowFind(missionId: string, find: { kind, cents?, souvenir? })   -- (tests en Studio) bandeau à la main
+--   StoryHud.ShowChapter(chapter: number)       -- carte « Chapitre n : … » (file UI/Notices)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -32,6 +36,7 @@ local Story = require(Config:WaitForChild("Story"))
 
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local Notices = require(script.Parent:WaitForChild("Notices"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -41,6 +46,7 @@ local JOURNAL_ACTION = "ToggleJournal" -- action proposée au Lead (manette croi
 local NEW_MISSION_SECONDS = 6
 local FIND_SECONDS_MONEY = 7
 local FIND_SECONDS_SOUVENIR = 8
+local CHAPTER_SECONDS = 5
 local WALLET_HEIGHT = 0.25 -- panneau du solde (HudController.buildWallet), avant UIScale
 local LINE_GAP = 0.015
 local LINE_TOP = WALLET_HEIGHT + LINE_GAP
@@ -56,7 +62,6 @@ export type Deps = {
 }
 
 type Find = { kind: string, cents: number?, souvenir: number? }
-type Pending = { mission: string, find: Find }
 
 local StoryHud = {}
 
@@ -68,11 +73,13 @@ local lineTag: TextLabel? = nil
 local lineGoal: TextLabel? = nil
 local lineHint: Components.KeyHint? = nil
 local banner: TextButton? = nil
+local chapterCard: TextButton? = nil
+local chapterTitle: TextLabel? = nil
+local chapterLine: TextLabel? = nil
 local newMissionUntil = 0
 local newChapterUntil = 0 -- DEC-053 : « Chapitre 2 : Les premiers clients » (StoryEvent ChapterOpened)
-local queue: { Pending } = {}
-local showing = false
 local bannerToken = 0
+local bannerKey: string? = nil -- clé de la trouvaille affichée (UI/Notices)
 
 -- Parties du bandeau.
 local parts: {
@@ -320,33 +327,26 @@ local function animateEnvelope(isMoney: boolean, token: number)
 	end)
 end
 
-local showNext: () -> ()
-
 local function hideBanner()
-	local button = banner
 	bannerToken += 1
+	bannerKey = nil
+	local button = banner
 	if button then
 		button.Visible = false
 	end
-	showing = false
-	task.defer(showNext)
 end
 
-showNext = function()
+-- Carte de la trouvaille (appelée par UI/Notices quand c'est son tour) : texte, enveloppe, retour DEC-020.
+local function showFindCard(key: string, mission: string, find: Find): GuiObject?
 	local button = banner
-	if showing or button == nil or #queue == 0 then
-		return
+	if button == nil then
+		return nil
 	end
-	if not calmEnough() then
-		task.delay(1, showNext)
-		return
-	end
-	local item = table.remove(queue, 1) :: Pending
-	showing = true
 	bannerToken += 1
+	bannerKey = key
 	local token = bannerToken
-	local isMoney = item.find.kind == "Money"
-	setBannerTexts(item.mission, item.find)
+	local isMoney = find.kind == "Money"
+	setBannerTexts(mission, find)
 	button.Visible = true
 	animateEnvelope(isMoney, token)
 	-- Retour DEC-020 au moment où l'enveloppe s'ouvre (son existant, vibration réglable, pop du bandeau).
@@ -355,11 +355,7 @@ showNext = function()
 			Feedback.Play(if isMoney then "StoryFindMoney" else "StoryFindSouvenir", { gui = parts.content })
 		end
 	end)
-	task.delay(if isMoney then FIND_SECONDS_MONEY else FIND_SECONDS_SOUVENIR, function()
-		if token == bannerToken then
-			hideBanner()
-		end
-	end)
+	return button
 end
 
 function StoryHud.ShowFind(missionId: string, find: Find)
@@ -369,8 +365,50 @@ function StoryHud.ShowFind(missionId: string, find: Find)
 	if find.kind == "Money" and (typeof(find.cents) ~= "number" or (find.cents :: number) <= 0) then
 		return
 	end
-	table.insert(queue, { mission = missionId, find = find })
-	showNext()
+	local key = `Find:{missionId}`
+	Notices.Card({
+		key = key,
+		priority = Notices.Priority.Story,
+		duration = if find.kind == "Money" then FIND_SECONDS_MONEY else FIND_SECONDS_SOUVENIR,
+		show = function(): GuiObject?
+			return showFindCard(key, missionId, find)
+		end,
+		hide = hideBanner,
+	})
+end
+
+-- Carte d'ouverture de chapitre (DEC-053) : titre en Or et une ligne ; textes Strings.Story.Ch0<n> (sans texte :
+-- aucune carte).
+function StoryHud.ShowChapter(chapter: number)
+	if typeof(chapter) ~= "number" or chapter ~= chapter or chapter < 1 or chapter > 99 then
+		return
+	end
+	local texts = (Strings.Story :: any)[string.format("Ch%02d", math.floor(chapter))]
+	if typeof(texts) ~= "table" or typeof(texts.Opened) ~= "string" then
+		return
+	end
+	Notices.Card({
+		key = `Chapter:{chapter}`,
+		priority = Notices.Priority.Story,
+		duration = CHAPTER_SECONDS,
+		show = function(): GuiObject?
+			local card, title, detail = chapterCard, chapterTitle, chapterLine
+			if card and title and detail then
+				title.Text = texts.Opened
+				detail.Text = if typeof(texts.Soon) == "string" then texts.Soon else ""
+				card.Visible = true
+				Feedback.Play("StoryMission", { gui = card })
+				return card
+			end
+			return nil
+		end,
+		hide = function()
+			local card = chapterCard
+			if card then
+				card.Visible = false
+			end
+		end,
+	})
 end
 
 local function onEvent(event: any)
@@ -394,6 +432,7 @@ local function onEvent(event: any)
 			Feedback.Play("StoryMission", { gui = lineContent })
 		end
 		task.delay(NEW_MISSION_SECONDS + 0.1, StoryHud.Refresh)
+		StoryHud.ShowChapter(if typeof(event.chapter) == "number" then event.chapter else 2)
 	elseif event.kind == "MissionCompleted" and typeof(event.find) == "table" then
 		StoryHud.ShowFind(event.mission, event.find)
 	end
@@ -484,7 +523,10 @@ local function buildBanner(root: GuiObject): TextButton
 	Components.corner(button, 0.12)
 	Components.stroke(button, C.Gold, 2)
 	button:SetAttribute(Components.BlocksPointer, true)
-	button.Activated:Connect(hideBanner)
+	-- Un clic ou un toucher ferme la carte plus tôt ; la file passe à la suite (UI/Notices).
+	button.Activated:Connect(function()
+		Notices.Dismiss("Card", bannerKey)
+	end)
 	local content = Components.make("Frame", {
 		Name = "Content",
 		BackgroundTransparency = 1,
@@ -610,6 +652,50 @@ local function buildBanner(root: GuiObject): TextButton
 	return button
 end
 
+-- Carte d'ouverture de chapitre : même place que la trouvaille, plus basse (titre + une ligne).
+local function buildChapterCard(root: GuiObject): TextButton
+	local button = Components.make("TextButton", {
+		Name = "StoryChapter",
+		Text = "",
+		AutoButtonColor = false,
+		Selectable = false,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.1),
+		Size = UDim2.fromScale(0.46, 0.14),
+		BackgroundColor3 = C.Night,
+		BackgroundTransparency = Components.panelTransparency(),
+		BorderSizePixel = 0,
+		Visible = false,
+	}, root) :: TextButton
+	Components.corner(button, 0.2)
+	Components.stroke(button, C.Gold, 2)
+	button:SetAttribute(Components.BlocksPointer, true)
+	button.Activated:Connect(function()
+		Notices.Dismiss("Card")
+	end)
+	local content = Components.make("Frame", {
+		Name = "Content",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+	}, button) :: Frame
+	Components.padding(content, 0.04, 0.12)
+	chapterTitle = Components.label(content, {
+		Name = "Title",
+		Size = UDim2.fromScale(1, 0.55),
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.Gold,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, 30)
+	chapterLine = Components.label(content, {
+		Name = "Detail",
+		Position = UDim2.fromScale(0, 0.58),
+		Size = UDim2.fromScale(1, 0.42),
+		TextColor3 = C.Snow,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, 20)
+	return button
+end
+
 function StoryHud.Mount(root: GuiObject, dependencies: Deps): Frame
 	if line then
 		return line :: any
@@ -617,15 +703,18 @@ function StoryHud.Mount(root: GuiObject, dependencies: Deps): Frame
 	deps = dependencies
 	line = buildLine(root)
 	banner = buildBanner(root)
+	chapterCard = buildChapterCard(root)
 	local current = dependencies
 	Components.connect(current.story, "Changed", StoryHud.Refresh)
 	Components.connect(current.story, "EventReceived", onEvent)
 	Components.connect(current.build, "StateChanged", StoryHud.Refresh)
 	Components.connect(current.input, "DeviceChanged", StoryHud.Refresh)
 	Components.connect(current.groomer, "StateChanged", StoryHud.Refresh)
-	Components.connect(current.cinematic, "Ended", function()
-		task.defer(showNext)
+	-- Cartes de la file (UI/Notices) : rien de nouveau pendant une cinématique, un menu, le journal ou HUD caché.
+	Notices.AddGate("Card", function(): boolean
+		return not calmEnough()
 	end)
+	Components.connect(current.cinematic, "Ended", Notices.Poke)
 	player:GetAttributeChangedSignal(ATTR.DataState):Connect(StoryHud.Refresh)
 	StoryHud.Refresh()
 	return line :: any

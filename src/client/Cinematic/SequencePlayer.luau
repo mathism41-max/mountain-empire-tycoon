@@ -24,6 +24,7 @@ local ShotRules = require(Shared:WaitForChild("Utilities"):WaitForChild("ShotRul
 local UI = script.Parent.Parent:WaitForChild("UI")
 local CinematicOverlay = require(UI:WaitForChild("CinematicOverlay"))
 local FeedbackSounds = require(UI:WaitForChild("FeedbackSounds"))
+local Notices = require(UI:WaitForChild("Notices"))
 local Strings = require(UI:WaitForChild("Strings"))
 
 local Props = require(script.Parent:WaitForChild("Props"))
@@ -403,16 +404,28 @@ function SequencePlayer.FadeBack()
 	end)
 end
 
--- Version « désactivée » : fondu depuis le noir et bannière non bloquante (aucune prise de caméra).
+-- Version « désactivée » : fondu depuis le noir et bannière non bloquante (aucune prise de caméra). La bannière est une
+-- carte de la file unique des messages (UI/Notices, 2026-12-07) : jamais par-dessus une trouvaille ou un chapitre déjà
+-- à l'écran (elle passe juste après) ; le message d'une ligne se décale dessous.
 function SequencePlayer.ShowBanner(text: string, seconds: number, fadeFromBlack: boolean)
 	CinematicOverlay.Mount(player:WaitForChild("PlayerGui"))
-	CinematicOverlay.SetVisible(true)
 	CinematicOverlay.SetSkipHint("None", "")
 	if fadeFromBlack then
+		CinematicOverlay.SetVisible(true)
 		CinematicOverlay.SetCover(1)
 		SequencePlayer.FadeBack()
 	end
-	CinematicOverlay.Banner(text, seconds)
+	Notices.Card({
+		key = `CinematicBanner:{text}`,
+		priority = Notices.Priority.Story + 5,
+		duration = seconds,
+		show = function(): GuiObject?
+			CinematicOverlay.SetVisible(true)
+			CinematicOverlay.Banner(text, seconds)
+			return CinematicOverlay.BannerFrame()
+		end,
+		hide = function() end, -- la bannière s'efface seule (fondu de 0,3 s à la fin de `seconds`)
+	})
 end
 
 function SequencePlayer.SkipButton(): TextButton?

@@ -68,6 +68,7 @@ local Limits = require(Config:WaitForChild("Limits"))
 local TrackModels = require(Utilities:WaitForChild("TrackModels"))
 
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
+local Notices = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Notices"))
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
@@ -581,7 +582,19 @@ local function toneColor(tone: string): Color3
 	return if tone == "success" then COLORS.Success elseif tone == "error" then COLORS.Error else COLORS.Info
 end
 
-local function showToast(text: string, tone: string)
+-- Refonte montée : un seul message d'une ligne à l'écran, celui de la file unique (UI/Notices, sous la carte visible) ;
+-- sans `options`, c'est la réponse à une action du joueur (affichée sur-le-champ). Sinon : ancien message du HUD.
+local function showToast(text: string, tone: string, options: Notices.ToastOptions?)
+	if refonteLayout then
+		local noticeTone: Notices.Tone = if tone == "error"
+			then "error"
+			elseif tone == "success" then "success"
+			else "info"
+		local chosen: Notices.ToastOptions = options or { immediate = true }
+		chosen.tone = noticeTone
+		Notices.Toast(text, chosen)
+		return
+	end
 	toastToken += 1
 	local token = toastToken
 	local toast = refs.Toast
@@ -720,13 +733,17 @@ local function refreshStation()
 			else ""
 	)
 	if lastStars ~= nil and stars > lastStars then
-		showToast(Strings.StarReached(stars), "success")
+		showToast(Strings.StarReached(stars), "success", { key = "Star", priority = Notices.Priority.Star })
 		Feedback.Play("Star", { gui = refs.StationLine })
 	end
 	lastStars = if loaded then stars else nil
 	local gifts = numberAttribute(ATTR.GiftsPending)
 	if lastGifts ~= nil and gifts > lastGifts then
-		task.delay(TOAST_SECONDS, showToast, Strings.Visitors.GiftReceived, "success")
+		if refonteLayout then
+			showToast(Strings.Visitors.GiftReceived, "success", { key = "Gift", priority = Notices.Priority.Progress })
+		else
+			task.delay(TOAST_SECONDS, showToast, Strings.Visitors.GiftReceived, "success")
+		end
 		task.delay(TOAST_SECONDS, Feedback.Play, "Gift", { gui = refs.StationLine })
 	end
 	lastGifts = if loaded then gifts else nil

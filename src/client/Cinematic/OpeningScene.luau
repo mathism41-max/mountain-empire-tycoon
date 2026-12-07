@@ -7,11 +7,15 @@
 -- localement et rendues à la fin : rideau de la gare (plan 1), plaques Pad_* (plans 1 à 4).
 -- Positions : vrais modèles quand ils existent (rideau de Station.Heritage.Heritage_OldStation, plaque du chantier,
 -- Massif.Summit), sinon gabarit (Config/Heritage, Config/ValleyTemplate.Spots, Cinematics.MassifFallbackLocal).
--- Écarts assumés (rapport B4) : le travelling du plan 3 passe par le panneau, puis un vieux siège suspendu près de la
--- gare (accessoire), et freine sur Marcel ; la vraie buvette (à 218 m) n'est pas sur son trajet. La plaque est là où
--- le serveur la pose : ≈ 12,6 m du point d'apparition depuis DEC-053 (Spawn recalé ; 36 m avant), la caméra de fin
--- (Landing) se recalcule sur l'avatar et la plaque. Marcel n'existe pas encore dans le monde : il
--- n'apparaît qu'au plan 3 (pas de « Marcel lève la main » au plan 5).
+-- Plan 3 (E2, CINEMATIQUE_OUVERTURE_V2 v2.2 §8, 2026-12-07) : le siège montré est CELUI DU VRAI VESTIGE du vieux
+-- télésiège (Config/Heritage.OldChairlift, x ≈ -125 m, sous-modèle « HangingChair » de HeritageModels), sur son câble :
+-- le plan s'ouvre sur ce siège qui se balance (balancé localement, remis en place à la fin), puis le travelling longe
+-- la vieille ligne côté +X, vire vers le quai (le panneau « STATION FERMÉE » passe dans le regard) et freine sur
+-- Marcel ; même durée (3,0 -> 5,0 s). Vestige pas encore chargé chez le client : même point calculé sur le gabarit
+-- (HeritageModels.HangingChairPivot) et siège-accessoire avec son câble. La vraie buvette n'est pas sur le trajet.
+-- La plaque est là où le serveur la pose : ≈ 12,6 m du point d'apparition depuis DEC-053 (Spawn recalé ; 36 m
+-- avant), la caméra de fin (Landing) se recalcule sur l'avatar et la plaque. Marcel n'existe pas encore dans le monde :
+-- il n'apparaît qu'au plan 3 (pas de « Marcel lève la main » au plan 5).
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,8 +30,11 @@ local EconomyProgression = require(Config:WaitForChild("EconomyProgression"))
 local Heritage = require(Config:WaitForChild("Heritage"))
 local ValleyTemplate = require(Config:WaitForChild("ValleyTemplate"))
 local Utilities = Shared:WaitForChild("Utilities")
+local BuildGeometry = require(Utilities:WaitForChild("BuildGeometry"))
 local BuildingModels = require(Utilities:WaitForChild("BuildingModels"))
 local Format = require(Utilities:WaitForChild("Format"))
+local HeritageModels = require(Utilities:WaitForChild("HeritageModels"))
+local HeritageRules = require(Utilities:WaitForChild("HeritageRules"))
 local ShotRules = require(Utilities:WaitForChild("ShotRules"))
 
 local UI = script.Parent.Parent:WaitForChild("UI")
@@ -148,6 +155,70 @@ local function findGare(ctx: SceneContext): Gare
 	}
 end
 
+-- Vieux télésiège d'Émile (E2) : point d'accroche du siège qui pend, sur le câble, face le long de la ligne (vers le
+-- haut). `real` : sous-modèle « HangingChair » du vrai vestige (balancé localement pendant le plan 3, remis en place) ;
+-- sinon (vestige pas encore chargé, ou modèle de l'Art sans ce sous-modèle) : point du gabarit et sommets de la portée
+-- pour le siège-accessoire.
+type Chair = {
+	pivot: CFrame,
+	base: CFrame, -- repère du vestige (pivot du modèle : centre de l'emprise au sol)
+	real: Model?,
+	topA: Vector3,
+	topB: Vector3,
+	groundA: number,
+}
+
+local function chairTemplateBase(ctx: SceneContext): CFrame
+	local spec = Heritage.Specs.OldChairlift
+	local ground = ctx.toWorld(spec.x, spec.z)
+	return BuildGeometry.ObjectCFrame(ctx.world.origin, HeritageRules.Center(spec), spec.rotDeg / 15, ground.Y)
+end
+
+local function findChair(ctx: SceneContext): Chair
+	local spec = Heritage.Specs.OldChairlift
+	local station = ctx.world.station
+	local folder = if station then station:FindFirstChild(Heritage.FolderName) else nil
+	local model = if folder then folder:FindFirstChild(`Heritage_{spec.id}`) else nil
+	if model and model:IsA("Model") then
+		local hanging = model:FindFirstChild(HeritageModels.HangingChairName, true)
+		if hanging and hanging:IsA("Model") then
+			local pivot = hanging:GetPivot()
+			return {
+				pivot = pivot,
+				base = model:GetPivot(),
+				real = hanging,
+				topA = pivot.Position,
+				topB = pivot.Position,
+				groundA = pivot.Position.Y,
+			}
+		end
+	end
+	local base = chairTemplateBase(ctx)
+	local function groundOffset(lx: number, lz: number): number
+		local p = base * Vector3.new(lx, 0, lz)
+		local y = ctx.world.groundAt(p.X, p.Z)
+		return if typeof(y) == "number" then y - base.Y else 0
+	end
+	local localPivot, localA, localB = HeritageModels.HangingChairPivot(groundOffset)
+	local pivot = if localPivot then base * localPivot else base * CFrame.new(0, spec.height - 1.2, 0)
+	local topA = if localA then base * localA else pivot.Position - pivot.LookVector * 50
+	local topB = if localB then base * localB else pivot.Position + pivot.LookVector * 50
+	local groundA = ctx.world.groundAt(topA.X, topA.Z)
+	return {
+		pivot = pivot,
+		base = base,
+		real = nil,
+		topA = topA,
+		topB = topB,
+		groundA = if typeof(groundA) == "number" then groundA else topA.Y - (spec.height - 1.2),
+	}
+end
+
+-- Point d'un sujet comme ShotRules.Resolve (x à droite, y en haut, z DERRIÈRE le sujet).
+local function pointOf(subject: CFrame, x: number, y: number, z: number): Vector3
+	return subject.Position + subject.RightVector * x + subject.UpVector * y - subject.LookVector * z
+end
+
 local function summitPosition(ctx: SceneContext): Vector3
 	local map = Workspace:FindFirstChild("MET_Map")
 	local massif = if map then map:FindFirstChild("Massif") else nil
@@ -180,10 +251,15 @@ end
 function OpeningScene.StreamPoints(ctx: SceneContext): { Vector3 }
 	local gare = Heritage.Specs.OldStation
 	local counter = ValleyTemplate.Spots.Counter
+	-- Plan 3 (E2) : le vrai siège du vieux télésiège (x ≈ -125 m) doit être chargé pour être montré.
+	local localPivot = HeritageModels.HangingChairPivot()
+	local base = chairTemplateBase(ctx)
+	local chair = if localPivot then (base * localPivot).Position else base.Position
 	return {
 		ctx.toWorld(gare.x, gare.z),
 		ctx.toWorld(0, 480),
 		ctx.toWorld(counter.x, counter.z),
+		chair,
 	}
 end
 
@@ -251,7 +327,18 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 	local marcelPos = onGround(ctx, gare.center + outward * 5 - right * 6)
 	local signSpec = Heritage.Specs.ClosedSign
 	local signPos = ctx.toWorld(signSpec.x, signSpec.z)
-	local seatPos = onGround(ctx, signPos + (marcelPos - signPos) * 0.55 + outward * 14)
+	-- Plan 3 (E2) : siège du vrai vestige ; trajet le long de la vieille ligne, côté +X (hors des pylônes et des
+	-- câbles : 8 puis 6 studs du câble), puis virage vers le quai. Line1 : 40 m sous le siège ; Line2 : 20 m sous le
+	-- pylône du bas ; Line3 : à mi-chemin du point d'approche de Marcel (Marcel(14, _, -24) de Config/CinematicShots).
+	local chair = findChair(ctx)
+	local chairSpec = Heritage.Specs.OldChairlift
+	local downLine = -flat(chair.pivot.LookVector)
+	local chairLocal = chair.base:PointToObjectSpace(chair.pivot.Position)
+	local marcelCF = facing(marcelPos, outward)
+	local approach = onGround(ctx, pointOf(marcelCF, 14, 0, -24))
+	local line1 = onGround(ctx, chair.base * Vector3.new(chairLocal.X + 8, 0, chairLocal.Z - 100))
+	local line2 = onGround(ctx, chair.base * Vector3.new(chairLocal.X + 6, 0, -chairSpec.size.Y / 2 - 50))
+	local line3 = onGround(ctx, line2:Lerp(approach, 0.5))
 	local summit = summitPosition(ctx)
 	local padCF = facing(plate.position, downhill)
 	local rentalSpot = ValleyTemplate.Emplacements.Rental_A -- place de la location du Réveil (B6)
@@ -263,9 +350,12 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 	local counterPos = onGround(ctx, ctx.toWorld(counterSpot.x, counterSpot.z) + valleyZ * 3)
 	local subjects: { [string]: CFrame } = {
 		Emile = facing(emilePos, -outward),
-		Marcel = facing(marcelPos, outward),
+		Marcel = marcelCF,
 		Sign = facing(signPos, outward),
-		Seat = facing(seatPos, outward),
+		Seat = facing(chair.pivot.Position, downLine), -- point d'accroche sur le câble, face au bas de la ligne
+		Line1 = facing(line1, line2 - line1),
+		Line2 = facing(line2, line3 - line2),
+		Line3 = facing(line3, approach - line3),
 		Summit = facing(summit, -valleyZ),
 		Pad = padCF,
 		Rental = facing(rentalFront, downhill),
@@ -344,15 +434,44 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 	Props.Place(marcel, subjects.Marcel)
 	local letter = Props.Letter(ctx.text("Letter"))
 	local letterCamera = marcelPos + up * 5 + outward * 7
-	local anchorA = seatPos + outward * 10 + up * 16
-	local anchorB = seatPos - outward * 16 + up * 17
-	local seatModel, _, seatMiddle = Props.HangingSeat(anchorA, anchorB, seatPos.Y)
-	local seatFrame = CFrame.lookAt(seatMiddle, seatMiddle + outward)
-	-- Tout ce qui pend se balance (remplaçant : Seat, Hanger ; modèle P7 : Seat, Hanger, Frame, SeatSnow).
-	local swinging: { { part: BasePart, rel: CFrame } } = {}
-	for _, part in seatModel:GetDescendants() do
-		if part:IsA("BasePart") and part.Name ~= "Cable" and part.Name ~= "Pylon" then
-			table.insert(swinging, { part = part, rel = seatFrame:ToObjectSpace(part.CFrame) })
+	-- Le siège du vrai vestige se balance autour de sa pince (axe en travers du câble) : ses pièces sont déplacées
+	-- LOCALEMENT (rien n'est répliqué) et remises à leur place à la fin du plan 3 ou au nettoyage. Repli : siège-
+	-- accessoire pendu entre les deux sommets de la portée (Props.HangingSeat : câble, pylône, siège).
+	local seatModel: Model? = nil
+	local seatFrame = chair.pivot
+	local swinging: { { part: BasePart, rel: CFrame, home: CFrame } } = {}
+	local function addSwinging(part: BasePart)
+		table.insert(swinging, { part = part, rel = seatFrame:ToObjectSpace(part.CFrame), home = part.CFrame })
+	end
+	local realChair = chair.real
+	if realChair then
+		for _, part in realChair:GetDescendants() do
+			if part:IsA("BasePart") and part.Name ~= HeritageModels.ChairPivotName then
+				addSwinging(part)
+			end
+		end
+	else
+		local model, _, middle = Props.HangingSeat(chair.topA, chair.topB, chair.groundA)
+		seatModel = model
+		seatFrame = CFrame.lookAt(middle, middle + flat(chair.pivot.LookVector))
+		-- Tout ce qui pend se balance (remplaçant : Seat, Hanger ; modèle P7 : Seat, Hanger, Frame, SeatSnow).
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") and part.Name ~= "Cable" and part.Name ~= "Pylon" then
+				addSwinging(part)
+			end
+		end
+	end
+	local function restoreChair()
+		for _, entry in swinging do
+			if entry.part.Parent then
+				entry.part.CFrame = entry.home
+			end
+		end
+		table.clear(swinging)
+		local prop = seatModel
+		seatModel = nil
+		if prop then
+			prop:Destroy()
 		end
 	end
 
@@ -578,7 +697,9 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 			local swing = math.rad(12) * math.sin(ShotRules.PropTime(slows, t) * 3.2)
 			local pivot = seatFrame * CFrame.Angles(swing, 0, 0)
 			for _, entry in swinging do
-				entry.part.CFrame = pivot * entry.rel
+				if entry.part.Parent then
+					entry.part.CFrame = pivot * entry.rel
+				end
 			end
 			local u = ShotRules.PropProgress(slows, t, beats.LetterFrom, beats.LetterTo)
 			local arm = 15 + 65 * u
@@ -591,7 +712,7 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 		elseif marcel.model.Parent then
 			marcel.model:Destroy()
 			letter:Destroy()
-			seatModel:Destroy()
+			restoreChair()
 		end
 		-- Plan 4 : « demain », couleurs chaudes ; le vrai personnage est masqué localement (sa copie joue).
 		local inFuture = t >= beats.FutureFrom and t < beats.FutureEnd
@@ -668,6 +789,7 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 		setLocalHidden(realCurtain, false)
 		setLocalHidden(plate.parts, false)
 		setLocalHidden(realCharacter, false)
+		restoreChair()
 	end
 
 	return {

@@ -28,6 +28,7 @@ local EXPECTED_SPECS = {
 	"Guide.spec",
 	"Heritage.spec",
 	"Mountain.spec",
+	"Notices.spec",
 	"PadP5.spec",
 	"PlayerData.spec",
 	"Refonte.spec",
