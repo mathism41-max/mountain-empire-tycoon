@@ -11,18 +11,18 @@ Modèle (hypothèses écrites, ce n'est PAS un miroir du serveur) :
 - Les plaques d'apparence n'existent qu'APRÈS le carnet d'Émile (12:41) : le Réveil (43 boutons) est inchangé.
 - Chaque objet devient disponible quand il existe dans la station (heure du parcours conseillé v4 ou hypothèse).
 - Le joueur met une part `share` de ses recettes dans l'apparence (porte-monnaie séparé) et achète la plaque la
-  moins chère disponible dès qu'il peut (3 plaques visibles = les 3 moins chères : il prend la moins chère).
-  Version 3 seulement après la version 2 du même objet.
+  moins chère disponible dès qu'il peut (3 plaques visibles : les versions 2 restantes d'abord, puis les moins
+  chères ; il prend la moins chère). Version 3 seulement après la version 2 du même objet.
 - Politique « pressé » : 100 % des recettes vont à l'apparence tant qu'il reste une version 2 à acheter, puis 20 %
   (pire cas pour le retard du reste de la progression).
 
 Contrôles :
 1. Aucune plaque d'apparence avant le carnet (12:41) : les 10 premières minutes ne bougent pas.
-2. Scénario central, part 10 % : toutes les versions 2 avant 40 min ; tout en version 3 entre 2 h et 4 h.
+2. Scénario central, part 10 % : toutes les versions 2 avant 40 min ; tout en version 3 entre 1 h 30 et 3 h.
 3. Scénario prudent, part 10 % : tout en version 3 avant 6 h. Scénario rapide : pas avant 1 h 30.
 4. Retard maximal imposé au reste de la progression (argent détourné / recette par minute) <= 1,5 min à 15, 20,
    25 et 30 min avec la part de 10 %, et <= 4 min avec le joueur « pressé ».
-5. Prix : v3 = 20 × v2 pour chaque objet, centimes entiers, v2 < v3 ; somme des v3 <= 12 % des recettes
+5. Prix : v3 = 10 × v2 pour chaque objet, centimes entiers, v2 < v3 ; somme des v3 <= 12 % des recettes
    cumulées du scénario central à 3 h.
 6. Beauté : bonus de 4 points par version (v3 = +8) ; la beauté d'un lieu reste plafonnée à 100 (mêmes
    plafonds de satisfaction qu'aujourd'hui : aucun gain au-delà de ce que le décor donne déjà).
@@ -40,7 +40,7 @@ import skilltree_xp_sim as SIM  # noqa: E402
 
 VERBOSE = "-v" in sys.argv
 CARNET = SIM.CARNET_AT  # 761 s
-V3_FACTOR = 20
+V3_FACTOR = 10  # 2026-12-07 : 20 -> 10 (créateur : « un peu moins long pour réaliste »)
 LOOK_BEAUTY_POINTS = 4  # par version au-dessus de 1, au lieu où se trouve l'objet (plafond du lieu : 100)
 PLACE_CAP = 100
 
@@ -113,14 +113,15 @@ def run(scn_name: str, share: float, eager: bool = False, horizon_s: int = 8 * 3
         if t in (15 * 60, 20 * 60, 25 * 60, 30 * 60):
             diverted_at[t] = (diverted, income_per_minute(t / 60.0, scn) * 100)
         while True:
+            # 3 plaques visibles : les versions 2 d'abord (station d'abord toute en bois), puis les moins chères.
             offers = [
-                (v2[o] * (1 if owned[o] == 1 else V3_FACTOR), o)
+                (owned[o] >= 2, v2[o] * (1 if owned[o] == 1 else V3_FACTOR), o)
                 for o in owned
                 if avail[o] <= t and t >= CARNET and owned[o] < 3
             ]
             if not offers:
                 break
-            price, o = min(offers)
+            _, price, o = min(offers)
             if wallet + 1e-9 < price:
                 break
             wallet -= price
@@ -141,7 +142,7 @@ def main():
         checks.append(("OK " if cond else "ÉCHEC ") + name + (f" ({detail})" if detail else ""))
 
     print("Paliers visuels (DEC-056) : simulation, modèle v4 + scénarios après 25 min\n")
-    print("Objets et prix (v3 = 20 × v2) :")
+    print(f"Objets et prix (v3 = {V3_FACTOR} × v2) :")
     total_v2 = sum(p for *_, p in OBJECTS)
     for oid, name, grp, at, p in OBJECTS:
         print(f"  {name:<40} {grp:<14} dispo {mmss(at):>6}  v2 {p / 100:>7.2f} €  v3 {p * V3_FACTOR / 100:>8.2f} €")
@@ -188,8 +189,8 @@ def main():
           all(r[0] is not None and r[0] >= CARNET for r in results.values()))
     c10 = results["central, part 10 %"]
     check("2. central 10 % : toutes les v2 avant 40 min", c10[1] is not None and c10[1] <= 40 * 60, mmss(c10[1] or 0))
-    check("2. central 10 % : tout en v3 entre 2 h et 4 h",
-          c10[3] is not None and 2 * 3600 <= c10[3] <= 4 * 3600, mmss(c10[3] or 0))
+    check("2. central 10 % : tout en v3 entre 1 h 30 et 3 h",
+          c10[3] is not None and 90 * 60 <= c10[3] <= 3 * 3600, mmss(c10[3] or 0))
     p10 = results["prudent, part 10 %"]
     check("3. prudent 10 % : tout en v3 avant 6 h", p10[3] is not None and p10[3] <= 6 * 3600, mmss(p10[3] or 0))
     r10 = results["rapide, part 10 %"]

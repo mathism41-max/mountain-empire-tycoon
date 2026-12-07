@@ -1,14 +1,14 @@
 # Paliers visuels achetés objet par objet (DEC-056)
 
-Propriétaire : game-economy-designer · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-07 · Statut : **proposée**
+Propriétaire : game-economy-designer · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-07 · Statut : **proposée, v1.1** (v3 = 10 × v2 et exceptions confirmées par le créateur, 19h24 UTC)
 Cadre : DEC-056 (3 versions, achat objet par objet, sortie de neige) ; précision du créateur du 2026-12-07 (19h03 UTC) : **chaque passage de version s'achète par une plaque payante devant l'objet**, qui fait ressortir l'objet de la neige comme un achat. D11 (argent des skieurs), DEC-043 (rythme constant), DEC-050 (plaques carrées, lueur verte), DEC-055 (remboursement). Aucun Robux : tout s'achète avec l'argent du jeu.
-Simulation : `py -3 -I -X utf8 tools/validation/economy_visual_tiers_sim.py` (exécutée le 2026-12-07 : **10 contrôles sur 10 passent**).
+Simulation : `py -3 -I -X utf8 tools/validation/economy_visual_tiers_sim.py` (PYTHONPATH=tools/validation ; exécutée le 2026-12-07 après le passage à v3 = 10 × v2 : **10 contrôles sur 10 passent**).
 
 ## 0. En bref
 - **3 versions** par objet : **1 = blocs** (greybox actuelle), **2 = bois et détails** (style du kit de la phase 3, couleurs de la palette, sans texture photo), **3 = réaliste** (niveau des lots P8 et P9, textures PBR).
 - **Une plaque d'apparence** (payante) devant l'objet fait passer à la version suivante. L'objet s'enfonce dans la neige et ressort dans sa nouvelle version, avec le son et les pièces d'un achat.
 - **Rien ne change pendant le Réveil** (0 à 12:41) : les plaques d'apparence apparaissent avec le carnet d'Émile. Les 10 premières minutes restent identiques.
-- **Prix** : version 2 de 10 à 150 €, version 3 = **20 × la version 2**. Simulé : toutes les versions 2 vers **33 min**, tout en réaliste vers **2 h 30** (scénario central).
+- **Prix** : version 2 de 10 à 150 €, version 3 = **10 × la version 2** (le créateur : « un peu moins long pour réaliste »). Simulé : toutes les versions 2 vers **33 min**, tout en réaliste vers **1 h 48** (scénario central).
 - **Effet** : surtout visuel, plus un **petit bonus de beauté** (+4 au lieu par version, plafond 100 inchangé) et l'XP d'une pastille.
 - **Techniquement** : une ligne « Apparence » de 2 pastilles dans les sous-améliorations existantes, pas un 2e système (§2.2).
 
@@ -17,7 +17,7 @@ Simulation : `py -3 -I -X utf8 tools/validation/economy_visual_tiers_sim.py` (ex
 **Exceptions, réalistes dès le départ** (pas de plaque d'apparence) :
 - **La location de skis, à tous ses niveaux**. C'est la lecture retenue pour « le grand chalet » : c'est le seul chalet du Réveil, et il est déjà réaliste (niv. 1 `MET_Building_Rental_L1_V3`, niv. 2 `MET_Building_Rental_L2_V2`). Ses niveaux changent la taille du bâtiment (DEC-036), pas sa finition. Le niveau 3 (grand chalet de luxe, planche 31) sera fait directement en réaliste.
 - **Le grand chalet du sommet (D9, après l'alpha)** : réaliste lui aussi. Les deux lectures du mot « grand chalet » donnent donc le même résultat.
-- **La dameuse** (véhicule déjà réaliste, importé, conduit par le joueur) et **Marcel et Émile** (personnages de l'histoire, déjà réalistes dans les cinématiques). Ces exceptions sont proposées ; elles sont réversibles.
+- **La dameuse** (véhicule déjà réaliste, importé, conduit par le joueur) : **confirmé par le créateur** (« garde la dameuse », 2026-12-07). **Marcel et Émile** (personnages des cinématiques, déjà réalistes) : confirmés par le Studio Director.
 - **Hors périmètre pour l'instant** : les vestiges d'Émile (ils ont déjà leur passage « ruine → restauré »), les pistes, la forêt et l'horizon (décor du monde, jamais acheté).
 
 Légende : ✓ = existe (importé dans Studio sauf mention) ; **à faire** = à produire par l'Art.
@@ -50,7 +50,7 @@ Définition des versions pour l'Art (à confirmer dans l'Art Bible) : la v2 gard
 - **Où** : une plaque carrée (DEC-050 : 6 × 6 studs pour le décor et les PNJ, 8 × 8 pour les bâtiments et les remontées) posée **devant l'objet**, sur le côté de la façade, jamais sur une allée. Pour un genre de décor : devant le plus ancien exemplaire. Pour Léa : devant le guichet. Pour les visiteurs : à l'entrée de la vallée, près du panneau d'accueil.
 - **Ce qu'elle affiche** : en petit au-dessus, « Bois · 25 € » ou « Réaliste · 500 € », et l'aperçu de l'effet « +4 Beauté (Café) ». Lueur verte quand le joueur peut payer (DEC-050). Rester 0,5 s sur la plaque au-delà de 50 €, comme pendant le Réveil.
 - **Quand** : à partir du carnet d'Émile (12:41), jamais pendant le Réveil ni pendant une cinématique.
-- **Combien à la fois** : **3 plaques d'apparence visibles au plus** dans la vallée : les 3 moins chères. Le menu « Ma station » liste tous les objets avec leur version et leur prix ; « Montrer » fait apparaître la plaque de cet objet (elle remplace la 3e) et pose la flèche de guidage. Le menu ne vend rien : on achète sur la plaque, comme l'a choisi le créateur.
+- **Combien à la fois** : **3 plaques d'apparence visibles au plus** dans la vallée : **les versions 2 restantes d'abord** (la station passe d'abord toute en bois), puis les moins chères. Le menu « Ma station » liste tous les objets avec leur version et leur prix ; « Montrer » fait apparaître la plaque de cet objet (elle remplace la 3e) et pose la flèche de guidage. Le menu ne vend rien : on achète sur la plaque, comme l'a choisi le créateur.
 - **L'achat** : l'objet s'enfonce dans la neige et ressort dans sa nouvelle version (même effet, même son et mêmes vibrations qu'un bâtiment acheté sur une plaque du Réveil). Pour un genre de décor, tous les exemplaires ressortent l'un après l'autre (0,1 s d'écart). Pour les visiteurs : petite bouffée de neige sur chaque visiteur visible, puis nouveau modèle.
 - **Ordre** : version 3 seulement après la version 2 du même objet. **Une plaque n'est jamais proposée si le modèle de la version visée n'est pas importé** (on ne vend jamais un changement invisible).
 - **Objet par objet** : chaque bâtiment, remontée, employé a sa propre plaque. **Le décor s'achète par genre** (« Bancs en bois » : tous les bancs, ceux d'aujourd'hui et ceux posés ensuite), sinon 40 bancs feraient 80 plaques. Les visiteurs s'achètent en une fois.
@@ -79,59 +79,60 @@ Ce que le Lead doit ajouter (proposition, il tranche) :
 
 ## 3. Prix et moment
 
-### 3.1 Tableau des prix (centimes entiers pour la Config ; version 3 = 20 × version 2)
+### 3.1 Tableau des prix (centimes entiers pour la Config ; version 3 = 10 × version 2)
 
 | Objet | Disponible | Version 2 | Version 3 |
 |---|---|---|---|
-| Guichet d'Émile | carnet (12:41) | 25 € | 500 € |
-| Panneau d'accueil | carnet | 20 € | 400 € |
-| Téléski d'Émile | carnet | 60 € | 1 200 € |
-| Vieille buvette | carnet | 50 € | 1 000 € |
-| Garage de la dameuse | carnet | 40 € | 800 € |
-| Point photo | construit (≈ 14:01) | 30 € | 600 € |
-| Casiers à skis | construit (≈ 14:14) | 20 € | 400 € |
-| Piste de luge des enfants | construite (≈ 14:36) | 40 € | 800 € |
-| Stand de vin chaud | construit (≈ 15:54) | 60 € | 1 200 € |
-| Télésiège d'Émile | 3 sections réparées (≈ 26 min) | 150 € | 3 000 € |
-| Chaque genre de décor (sapins, bancs, fanions, lanternes, luges, mâts, transats et parasols ; plus tard les autres décors du kit) | dès qu'un exemplaire existe | 10 € | 200 € |
-| Léa, puis chaque employé | embauché | 30 € | 600 € |
-| Visiteurs (tous) | carnet | 100 € | 2 000 € |
-| **Total des objets du Réveil et du carnet (21 objets, 42 plaques)** | | **755 €** | **15 100 €** |
+| Guichet d'Émile | carnet (12:41) | 25 € | 250 € |
+| Panneau d'accueil | carnet | 20 € | 200 € |
+| Téléski d'Émile | carnet | 60 € | 600 € |
+| Vieille buvette | carnet | 50 € | 500 € |
+| Garage de la dameuse | carnet | 40 € | 400 € |
+| Point photo | construit (≈ 14:01) | 30 € | 300 € |
+| Casiers à skis | construit (≈ 14:14) | 20 € | 200 € |
+| Piste de luge des enfants | construite (≈ 14:36) | 40 € | 400 € |
+| Stand de vin chaud | construit (≈ 15:54) | 60 € | 600 € |
+| Télésiège d'Émile | 3 sections réparées (≈ 26 min) | 150 € | 1 500 € |
+| Chaque genre de décor (sapins, bancs, fanions, lanternes, luges, mâts, transats et parasols ; plus tard les autres décors du kit) | dès qu'un exemplaire existe | 10 € | 100 € |
+| Léa, puis chaque employé | embauché | 30 € | 300 € |
+| Visiteurs (tous) | carnet | 100 € | 1 000 € |
+| **Total des objets du Réveil et du carnet (21 objets, 42 plaques)** | | **755 €** | **7 550 €** |
 
 ### 3.2 Simulation (exécutée localement le 2026-12-07)
-Modèle : recettes des skieurs de la courbe v4 (0 à 25 min), puis les 3 scénarios d'`ARBRE_COMPETENCES_XP.md` §4 ; primes et boosts non comptés ; le joueur met une part de ses recettes dans l'apparence et prend la plaque la moins chère. Ce n'est pas un miroir du serveur.
+Modèle : recettes des skieurs de la courbe v4 (0 à 25 min), puis les 3 scénarios d'`ARBRE_COMPETENCES_XP.md` §4 ; primes et boosts non comptés ; le joueur met une part de ses recettes dans l'apparence et prend la moins chère des plaques visibles (versions 2 d'abord). Ce n'est pas un miroir du serveur.
 
 | Cas | 1re plaque | Toutes les versions 2 | 1re version 3 | Tout en réaliste | Retard imposé au reste de la progression à 15 / 20 / 25 / 30 min |
 |---|---|---|---|---|---|
-| **Central, 10 % des recettes** | 13:21 | **33:28** | 37:12 | **2 h 32** | 0,2 / 0,5 / 1,0 / 1,3 min |
-| Central, 20 % | 13:03 | 30:00 | 25:23 | 1 h 46 | 0,4 / 1,0 / 1,9 / 2,5 min |
-| Central, joueur « pressé » (tout dans l'apparence jusqu'aux v2) | 12:45 | 30:00 | 19:25 | 1 h 44 | 1,9 / 2,2 / 3,0 / 3,6 min |
-| Prudent, 10 % | 13:21 | 33:43 | 37:41 | 2 h 56 | 0,2 / 0,5 / 1,0 / 1,3 min |
-| Rapide, 10 % | 13:21 | 33:14 | 36:45 | 2 h 14 | 0,2 / 0,5 / 1,0 / 1,2 min |
+| **Central, 10 % des recettes** | 13:21 | **33:28** | 35:22 | **1 h 48** | 0,2 / 0,5 / 1,0 / 1,3 min |
+| Central, 20 % | 13:03 | 30:00 | 24:07 | 1 h 16 | 0,4 / 1,0 / 1,9 / 2,5 min |
+| Central, joueur « pressé » (tout dans l'apparence jusqu'aux v2) | 12:45 | 30:00 | 17:53 | 1 h 13 | 1,9 / 2,2 / 3,0 / 3,6 min |
+| Prudent, 10 % | 13:21 | 33:43 | 35:44 | 2 h 01 | 0,2 / 0,5 / 1,0 / 1,3 min |
+| Rapide, 10 % | 13:21 | 33:14 | 35:03 | 1 h 38 | 0,2 / 0,5 / 1,0 / 1,2 min |
 
 - **Les 10 premières minutes ne bougent pas** : aucune plaque d'apparence avant 12:41 (contrôle 1). Les 43 boutons, leurs prix, Léa à 5:10 et le carnet à 12:42 restent ceux d'ARBRE §3.3.
-- **Rythme** : une plaque d'apparence toutes les 0,5 à 3 min de 13 à 33 min (les versions 2, petits prix), puis une toutes les **5,7 min** en moyenne (au plus 15,8) jusqu'à 2 h 32. Elles s'ajoutent aux autres achats sans les remplacer.
-- **Ordre simulé (central)** : décors (13 à 16 min), casiers, panneau, guichet, point photo, employés, garage, luge, buvette, vin chaud, téléski, visiteurs (≈ 30 min), télésiège (33 min) ; puis les versions 3 dans le même ordre, de 37 min (bancs) à 2 h 16 (visiteurs) et 2 h 32 (télésiège).
-- **Coût** : les 15 100 € de versions 3 valent **6,9 %** des recettes du scénario central sur 3 h.
-- **Réglage possible** : avec version 3 = 40 × version 2, tout en réaliste à 3 h 35 (central) et 4 h 20 (prudent). Je garde 20 × : le réaliste reste un but de la 1re grande soirée, et l'Art ne pourra de toute façon pas livrer toutes les versions 3 tout de suite (une plaque n'apparaît que si le modèle existe).
+- **Rythme** : une plaque d'apparence toutes les 0,5 à 3 min de 13 à 33 min (les versions 2, petits prix), puis une toutes les **3,6 min** en moyenne (au plus 10,6) jusqu'à 1 h 48. Elles s'ajoutent aux autres achats sans les remplacer.
+- **Ordre simulé (central)** : décors (13 à 16 min), casiers, panneau, guichet, point photo, employés, garage, luge, buvette, vin chaud, téléski, visiteurs (≈ 30 min), télésiège (33 min) ; puis les versions 3 dans le même ordre, de 35 min (bancs) à 1 h 38 (visiteurs) et 1 h 48 (télésiège).
+- **Coût** : les 7 550 € de versions 3 valent **3,4 %** des recettes du scénario central sur 3 h.
+- **Réglage retenu** : version 3 = 10 × version 2 (créateur : « un peu moins long pour réaliste » ; essais du Studio Director à 8, 10 et 12 ×). Avec 20 ×, tout en réaliste arrivait à 2 h 32 (central) ; avec 10 ×, 1 h 48. Une plaque n'apparaît que si le modèle existe : le vrai rythme dépendra aussi des livraisons de l'Art.
+- **Changement de règle avec 10 ×** : les versions 3 du décor (100 €) devenaient moins chères que la version 2 du télésiège (150 €). Avec « les 3 moins chères », la dernière version 2 arrivait à 45 min et le joueur pressé perdait 4,7 min de progression. D'où la règle « versions 2 d'abord » (§2.1) : 33:28 et 3,6 min.
 
 ## 4. PNJ
-- **Visiteurs : un achat global** sur une plaque à l'entrée de la vallée (« Visiteurs mieux équipés », 100 €, puis « Visiteurs réalistes », 2 000 €), dans le même ordre que le reste (pas lié aux étoiles : une seule règle pour tout, celle de DEC-056). Les 4 types (skieur, enfant, touriste, expert) changent ensemble. Chaque vallée montre la version de son propriétaire.
-- **Léa et chaque employé** : une plaque par employé, devant son poste (30 € puis 600 €). Les couvre-chefs du lot P5 restent posés sur les 3 versions.
-- **Marcel et Émile** : réalistes dès le départ (exception, §1).
+- **Visiteurs : un achat global** sur une plaque à l'entrée de la vallée (« Visiteurs mieux équipés », 100 €, puis « Visiteurs réalistes », 1 000 €), dans le même ordre que le reste (pas lié aux étoiles : une seule règle pour tout, celle de DEC-056). Les 4 types (skieur, enfant, touriste, expert) changent ensemble. Chaque vallée montre la version de son propriétaire.
+- **Léa et chaque employé** : une plaque par employé, devant son poste (30 € puis 300 €). Les couvre-chefs du lot P5 restent posés sur les 3 versions.
+- **Marcel et Émile** : réalistes dès le départ (exception confirmée, §1).
 - **Performance (QA, à mesurer)** : 15 visiteurs visibles en réaliste ≈ 15 × 2 100 à 2 500 triangles ≈ 37 000 triangles. Proposition : un appareil en qualité graphique basse affiche la version 2 même si la version 3 est achetée (simple choix d'affichage côté client, aucun effet de jeu).
 
 ## 5. Ordre de production proposé
 1. **Lead, sans attendre l'Art** : ligne « Apparence », voie de plaques `Look` après le carnet, sortie de neige, bonus de beauté, versions 1 en blocs pour tous les genres (dont fanions, luges, mâts, transats et les décors du kit qui n'ont qu'une boîte de repli), versions 2 branchées sur les modèles du kit déjà importés (guichet, téléski, buvette, sapin, banc, lanterne, luge, mât, transat), versions 3 des 4 petits endroits (P8). Valeurs : les prix du §3.1, à reporter dans `EconomyProgression` (je peux les écrire dès que le Lead a posé la structure).
 2. **Art, lot V1** (ce que le joueur achète entre 13 et 25 min) : versions 2 des 4 petits endroits (partir de P8), du panneau d'accueil et du garage ; fanions v1 à v3. Avis sur la v2 du kit pour le guichet et la buvette.
 3. **Studio Director, puis Art, lot V2** : import de P9 (Léa et 4 visiteurs = versions 3) ; versions 2 de Léa et des visiteurs (partir de P9).
-4. **Art, lot V3** (versions 3 dans l'ordre d'achat simulé, de 37 min à 2 h) : bancs, fanions, transats, sapins, mâts, lanternes, luges, panneau, guichet (planche 32), garage, buvette, téléski. Puis le télésiège d'Émile (v2 et v3) et la location niv. 3 (réaliste).
+4. **Art, lot V3** (versions 3 dans l'ordre d'achat simulé, de 35 min à 1 h 48) : bancs, fanions, transats, sapins, mâts, lanternes, luges, panneau, guichet (planche 32), garage, buvette, téléski. Puis le télésiège d'Émile (v2 et v3) et la location niv. 3 (réaliste).
 5. **QA** : mesure de performance des visiteurs en version 3 sur PS5 et sur un mobile d'entrée de gamme ; relecture sécurité de l'achat par plaque (prix lu par le serveur, version suivante seulement, modèle présent).
 
 ## 6. Critères d'acceptation (testables)
 - [ ] Aucune plaque d'apparence n'apparaît avant la fin du carnet d'Émile ; les 43 boutons du Réveil et leurs prix sont inchangés.
-- [ ] Un objet neuf apparaît en version 1 (sauf les exceptions du §1 : location, dameuse, Marcel, Émile).
-- [ ] Au plus 3 plaques d'apparence sont visibles à la fois dans la vallée : les 3 moins chères ; « Montrer » dans « Ma station » fait apparaître celle de l'objet choisi.
+- [ ] Un objet neuf apparaît en version 1 (sauf les exceptions du §1 : location, grand chalet du sommet, dameuse, Marcel, Émile).
+- [ ] Au plus 3 plaques d'apparence sont visibles à la fois dans la vallée : les versions 2 restantes d'abord, puis les moins chères ; « Montrer » dans « Ma station » fait apparaître celle de l'objet choisi.
 - [ ] La plaque est devant l'objet, hors des allées, et indique la version visée, le prix et le gain de beauté.
 - [ ] L'achat débite exactement le prix de la Config (prix lu par le serveur), passe l'objet à la version suivante, joue la sortie de neige, donne l'XP d'une pastille.
 - [ ] La version 3 n'est jamais proposée avant la version 2 ; aucune plaque n'est proposée si le modèle visé n'est pas importé.
@@ -142,5 +143,9 @@ Modèle : recettes des skieurs de la courbe v4 (0 à 25 min), puis les 3 scénar
 - [ ] Les 3 versions d'un objet ont la même emprise : aucun emplacement accepté en version 1 n'est refusé en version 3.
 - [ ] La simulation `economy_visual_tiers_sim.py` passe (10 contrôles) après tout changement de prix.
 
-## 7. Question pour le créateur (une seule)
-« Grand chalet réaliste dès l'étape 1 » : je l'ai lu comme **le chalet de location** (déjà réaliste, à tous ses niveaux) **et** le grand chalet du sommet. Est-ce bien ça ? Et d'accord pour garder aussi **la dameuse, Marcel et Émile** réalistes dès le départ ?
+## 7. Question pour le créateur (une seule, non bloquante)
+Dameuse, Marcel et Émile : confirmés réalistes dès le départ (2026-12-07). Reste à confirmer la lecture de « grand chalet réaliste dès l'étape 1 » : **le chalet de location** (déjà réaliste, à tous ses niveaux) **et** le grand chalet du sommet. Sans réponse, cette lecture est appliquée.
+
+## 8. Journal
+- **v1.0 (2026-12-07)** : spec initiale (v3 = 20 × v2, tout en réaliste à 2 h 32).
+- **v1.1 (2026-12-07)** : v3 = 10 × v2 (1 h 48) ; règle des plaques visibles « versions 2 d'abord » ; contrôle 2 ramené à 1 h 30 - 3 h ; dameuse, Marcel et Émile confirmés réalistes dès le départ. Simulation avant / après : §3.2.
