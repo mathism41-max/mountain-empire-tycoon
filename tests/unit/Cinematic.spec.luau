@@ -67,20 +67,25 @@ return function(test: TestKit.TestFn)
 	-- ===== Choix selon le réglage =====
 
 	test("Choose : complètes / courtes / désactivées, premier lancement ou retour", function()
+		-- Premier lancement : séquence v2 « Opening » (B4) ; retours : ancien plan court ArrivalReturn.
 		local id, short = CinematicRules.Choose("Arrival", true, ENUM.Full)
-		Equal(id, "ArrivalFirst")
+		Equal(id, "Opening")
 		Equal(short, false)
 		id, short = CinematicRules.Choose("Arrival", false, ENUM.Full)
 		Equal(id, "ArrivalReturn")
 		Equal(short, false)
 		id, short = CinematicRules.Choose("Arrival", true, ENUM.Short)
-		Equal(id, "ArrivalFirst")
+		Equal(id, "Opening")
 		Equal(short, true)
 		id, short = CinematicRules.Choose("Arrival", false, ENUM.Short)
 		Equal(id, "ArrivalReturn")
 		Equal(short, true)
 		Nil((CinematicRules.Choose("Arrival", true, ENUM.Off)))
 		Nil((CinematicRules.Choose("Arrival", false, ENUM.Off)))
+		-- Carnet d'Émile : 8 s en complètes, 3,5 s en courtes, rien en désactivées.
+		Equal((CinematicRules.Choose("Notebook", true, ENUM.Full)), "Notebook")
+		Equal((CinematicRules.Choose("Notebook", true, ENUM.Short)), "NotebookShort")
+		Nil((CinematicRules.Choose("Notebook", true, ENUM.Off)))
 		-- Réglage par défaut du joueur : complètes.
 		Equal(SettingsRules.Defaults().cinematics, ENUM.Full)
 	end)

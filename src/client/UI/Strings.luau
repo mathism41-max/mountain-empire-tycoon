@@ -657,6 +657,53 @@ Strings.Cinematic = deepFreeze({
 	ResortReopens = {
 		Title = "La station rouvre !",
 	},
+	-- Cinématiques v2 (tâche B4, CINEMATIQUE_OUVERTURE_V2.md v2.1 §1.3, §1.5, §2.2, §2.3 ; DEC-049). Écrit par le Lead
+	-- (exception accordée par le Studio Director, ui-ux absent) : À RELIRE par ui-ux. Anglais : Strings.CinematicEnglish.
+	Opening = {
+		Line1 = "Il y a trente ans, Émile a fermé sa station.",
+		Line2 = "Aujourd'hui, elle est à toi.",
+		WordBuy = "Achète !",
+		WordBuild = "Construis !",
+		WordCash = "Encaisse !",
+		Title = "Mountain Empire Tycoon", -- logo (titre et sous-titre dessinés ensemble)
+		Subtitle = "L'héritage de la montagne",
+		Letter = "Suis la Lueur bleue", -- écrit sur la lettre (texte du monde)
+		DisabledBanner = "Une lettre d'Émile : « Suis la Lueur bleue. »",
+		SkipGlyph = "◯", -- indice « ◯ Passer » (manette)
+	},
+	Notebook = {
+		Page = "Chaque bâtiment a plusieurs places. À toi de choisir !", -- écrit sur la page (texte du monde)
+		Title = "Nouveaux emplacements débloqués !",
+		Banner = "Le carnet d'Émile : nouveaux emplacements débloqués !",
+		BuildHint = "Construire",
+		BuildKeyGamepad = "△",
+		BuildKeyKeyboard = "B",
+	},
+})
+
+-- Textes anglais des cinématiques v2 (mêmes clés que Strings.Cinematic.Opening / Notebook). Choisis par
+-- Config/CinematicShots.Language (« FR » tant que le jeu n'est pas traduit).
+Strings.CinematicEnglish = deepFreeze({
+	Opening = {
+		Line1 = "Thirty years ago, Émile closed his resort.",
+		Line2 = "Today, it's yours.",
+		WordBuy = "Buy!",
+		WordBuild = "Build!",
+		WordCash = "Cash in!",
+		Title = "Mountain Empire Tycoon",
+		Subtitle = "The Mountain's Legacy",
+		Letter = "Follow the blue Glow",
+		DisabledBanner = "A letter from Émile: “Follow the blue Glow.”",
+		SkipGlyph = "◯",
+	},
+	Notebook = {
+		Page = "Every building has several spots. You choose!",
+		Title = "New building spots unlocked!",
+		Banner = "Émile's notebook: new building spots unlocked!",
+		BuildHint = "Build",
+		BuildKeyGamepad = "△",
+		BuildKeyKeyboard = "B",
+	},
 })
 
 -- Lieux de beauté (Economy.Beauty.Places : Base, Rental, Cafe) et textes de la beauté.

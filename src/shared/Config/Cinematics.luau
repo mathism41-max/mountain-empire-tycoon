@@ -53,7 +53,9 @@ export type Plan = {
 }
 
 -- Genre de cinématique demandé par le jeu (CinematicRules.Choose). Paliers (alpha) : à ajouter ici.
-export type Kind = "Arrival"
+-- Arrival : premier lancement -> séquence v2 « Opening » (Config/CinematicShots, B4) ; retour -> ArrivalReturn.
+-- Notebook : carnet d'Émile (séquences v2 « Notebook » / « NotebookShort »).
+export type Kind = "Arrival" | "Notebook"
 
 export type CinematicsConfig = {
 	DefaultFov: number, -- degrés

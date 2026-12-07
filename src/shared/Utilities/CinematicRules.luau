@@ -16,7 +16,8 @@
 -- entre les clés, le contrôleur applique ClampHeight à chaque image avec le sol réel.
 --
 -- API :
---   CinematicRules.Choose(kind, firstTime, setting): (planId?, short)   -- setting = Settings.Enums.Cinematics
+--   CinematicRules.Choose(kind, firstTime, setting): (planId?, short)   -- setting = Settings.Enums.Cinematics ;
+--     planId peut désigner une séquence v2 de Config/CinematicShots (« Opening », « Notebook », « NotebookShort »)
 --   CinematicRules.IsReduced(robloxReducedMotion, settings?): boolean
 --   CinematicRules.Variant(plan, short): { VariantKey }                 -- clés gardées et leur durée effective
 --   CinematicRules.Duration(plan, short): number
@@ -100,7 +101,11 @@ function CinematicRules.Choose(kind: Cinematics.Kind, firstTime: boolean, settin
 	end
 	local short = setting == ENUM.Short
 	if kind == "Arrival" then
-		return if firstTime then "ArrivalFirst" else "ArrivalReturn", short
+		-- Premier lancement : séquence v2 de 8 s (B4), la même en réglage « courtes » (ArrivalFirst reste en Config).
+		return if firstTime then "Opening" else "ArrivalReturn", short
+	end
+	if kind == "Notebook" then
+		return if short then "NotebookShort" else "Notebook", short
 	end
 	return nil, false
 end

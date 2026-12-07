@@ -32,6 +32,20 @@
 --   CinematicController.IsArrivalDone(): boolean   -- arrivée du chargement finie (jouée, passée, désactivée ou
 --                                                   -- impossible) : le cadeau du jour attend ce moment (2026-12-07)
 --   CinematicController.ArrivalDone : Signal<()>
+--   CinematicController.SetNotebookSpotsProvider(fonction?)  -- B6 : groupes d'emplacements surlignés par le carnet
+--
+-- Cinématiques v2 (tâche B4, DEC-043, DEC-049 ; CINEMATIQUE_OUVERTURE_V2.md v2.1) : séquences de
+-- Config/CinematicShots jouées par client/Cinematic/SequencePlayer (moteur pur Utilities/ShotRules) :
+-- - « Opening » (8 s) remplace l'ancienne arrivée de 39 s au PREMIER lancement (identifiant « déjà vu » Arrival
+--   inchangé) ; elle finit exactement sur la caméra de jeu, derrière l'avatar, regard vers la 1re plaque. Les retours
+--   gardent ArrivalReturn (ancien outil). Réglage « courtes » = même version de 8 s ; « désactivées » : fondu depuis
+--   le noir sur l'avatar tourné vers la plaque + bannière « Une lettre d'Émile » (3 s, non bloquante).
+-- - « Notebook » (8 s ; « NotebookShort » 3,5 s en réglage « courtes » ; « désactivées » : contours en fondu +
+--   bannière) : déclenchée par le ProgressEvent « FreeBuildUnlocked » (achat de la plaque du carnet, PadService),
+--   jamais à moins de CinematicShots.MinGapSeconds d'une autre cinématique ni pendant une fenêtre (gel).
+-- - Studio seulement (aucun effet hors Studio, rien envoyé au serveur) : attribut LOCAL du joueur
+--   « MET_DebugCinematic » = "Opening" | "OpeningOff" | "Notebook" | "NotebookShort" | "NotebookOff" (barre de
+--   commande en mode Client : game.Players.LocalPlayer:SetAttribute("MET_DebugCinematic", "Notebook")).
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -52,7 +66,13 @@ local Signal = require(Utilities:WaitForChild("Signal"))
 local ValleyTemplate = require(Config:WaitForChild("ValleyTemplate"))
 local World = require(Config:WaitForChild("World"))
 
+local CinematicShots = require(Config:WaitForChild("CinematicShots"))
+
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
+local CinematicFolder = script.Parent.Parent:WaitForChild("Cinematic")
+local NotebookScene = require(CinematicFolder:WaitForChild("NotebookScene"))
+local OpeningScene = require(CinematicFolder:WaitForChild("OpeningScene"))
+local SequencePlayer = require(CinematicFolder:WaitForChild("SequencePlayer"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
@@ -120,6 +140,22 @@ type Playback = {
 local playing: Playback? = nil
 local starting = false
 local arrivalDone = false -- arrivée du chargement terminée (ou abandonnée)
+
+-- Cinématique v2 en cours (SequencePlayer).
+type SequencePlayback = {
+	info: Info,
+	sequence: any, -- ShotRules.Sequence (Config/CinematicShots)
+	session: SequencePlayer.Session?,
+	finished: boolean,
+}
+local sequencePlaying: SequencePlayback? = nil
+local lastEndedAt = -math.huge -- os.clock() de la fin de la dernière cinématique (écart de 60 s)
+local notebookPending = false
+local inBuildMode = false
+local skipButtonBound = false
+local SEQUENCE_STEP_NAME = "MET_CinematicV2"
+local NOTEBOOK_WAIT_MAX = 180 -- secondes : au-delà, le carnet se joue en version « désactivée »
+local DEBUG_ATTRIBUTE = "MET_DebugCinematic"
 
 type Overlay = {
 	gui: ScreenGui,
@@ -455,6 +491,7 @@ local function finish(playback: Playback, skipped: boolean)
 	end
 	BuildController.SetPaused(PAUSE_REASON, false)
 	playing = nil
+	lastEndedAt = os.clock()
 	local seenId = playback.timeline.seenId
 	if seenId and playback.info.first then
 		Net.FireServer(Network.Names.CinematicSeen, seenId)
@@ -531,10 +568,18 @@ local function step(_dt: number)
 end
 
 function CinematicController.IsPlaying(): boolean
-	return playing ~= nil or starting
+	return playing ~= nil or starting or sequencePlaying ~= nil
 end
 
 function CinematicController.Skip()
+	local sequence = sequencePlaying
+	if sequence then
+		local session = sequence.session
+		if session and not sequence.finished and os.clock() - session.startedAt >= Cinematics.SkipGrace then
+			SequencePlayer.RequestSkip(session)
+		end
+		return
+	end
 	local playback = playing
 	if playback == nil or playback.finished or playback.skipAt ~= nil then
 		return
@@ -582,8 +627,218 @@ local function run(planId: string, options: PlayOptions?): boolean
 	return true
 end
 
+-- ===== Cinématiques v2 (séquences de Config/CinematicShots) =====
+
+local function sceneFor(sequenceId: string): SequencePlayer.SceneModule
+	if sequenceId == "Opening" then
+		return OpeningScene :: any
+	end
+	return NotebookScene :: any
+end
+
+-- Monde de la vallée du joueur (nil si la vallée ou le personnage manquent).
+local function worldContext(): SequencePlayer.WorldContext?
+	local refs = valleyRefs()
+	local character = player.Character
+	local root = rootPart()
+	if refs == nil or character == nil or root == nil then
+		return nil
+	end
+	return {
+		valley = refs.model,
+		station = refs.model:FindFirstChild(World.StationName),
+		origin = refs.origin,
+		studsPerMeter = World.StudsPerMeter,
+		groundAt = makeGroundAt(refs.origin),
+		character = character,
+		root = root,
+	}
+end
+
+local function sceneContext(sequenceId: string): SequencePlayer.SceneContext?
+	local world = worldContext()
+	if world == nil then
+		return nil
+	end
+	local gameCamera, gameFocus, fov = SequencePlayer.CaptureGameCamera(world.root)
+	return SequencePlayer.MakeContext(
+		sequenceId,
+		world,
+		gameCamera,
+		gameFocus,
+		fov,
+		CinematicController.IsReducedMotion()
+	)
+end
+
+local function refreshSequenceHint()
+	SequencePlayer.SetSkipHint(InputController.GetDevice(), text("Skip"))
+end
+
+local function finishSequence(playback: SequencePlayback, skipped: boolean)
+	if playback.finished then
+		return
+	end
+	playback.finished = true
+	RunService:UnbindFromRenderStep(SEQUENCE_STEP_NAME)
+	local session = playback.session
+	if session then
+		SequencePlayer.Stop(session, skipped)
+	end
+	InputController.SetContext("Cinematic", false)
+	InputController.ResetStates({ "SkipCinematic" })
+	BuildController.SetPaused(PAUSE_REASON, false)
+	sequencePlaying = nil
+	lastEndedAt = os.clock()
+	local seenId = playback.sequence.seenId
+	if seenId and playback.info.first then
+		Net.FireServer(Network.Names.CinematicSeen, seenId)
+	end
+	if skipped then
+		SequencePlayer.FadeBack()
+	end
+	local info = table.clone(playback.info)
+	info.skipped = skipped
+	CinematicController.Ended:Fire(info)
+end
+
+local function stepSequence(_dt: number)
+	local playback = sequencePlaying
+	local session = if playback then playback.session else nil
+	if playback == nil or session == nil or playback.finished then
+		return
+	end
+	local ok, status = pcall(SequencePlayer.Step, session)
+	if not ok then
+		warn(`[Cinematic] {playback.info.id} : {status}`)
+		finishSequence(playback, false)
+	elseif status == "Done" then
+		finishSequence(playback, false)
+	elseif status == "Skipped" then
+		finishSequence(playback, true)
+	end
+end
+
+local function runSequence(sequenceId: string, options: PlayOptions?): boolean
+	local sequence = CinematicShots.Sequences[sequenceId]
+	local ctx = sceneContext(sequenceId)
+	if sequence == nil or ctx == nil then
+		warn(`[Cinematic] {sequenceId} non jouée : séquence inconnue, vallée ou personnage absent`)
+		return false
+	end
+	local first = options ~= nil and options.first == true
+	local playback: SequencePlayback = {
+		info = {
+			id = sequenceId,
+			short = sequenceId == "NotebookShort",
+			reduced = ctx.reduced,
+			first = first,
+			skipped = false,
+		},
+		sequence = sequence,
+		session = nil,
+		finished = false,
+	}
+	sequencePlaying = playback
+	local ok, result = pcall(
+		SequencePlayer.Begin,
+		ctx,
+		sceneFor(sequenceId),
+		ctx.defaultFov,
+		InputController.GetDevice(),
+		function()
+			BuildController.SetPaused(PAUSE_REASON, true)
+		end
+	)
+	if not ok then
+		warn(`[Cinematic] {sequenceId} : préparation impossible : {result}`)
+		sequencePlaying = nil
+		SequencePlayer.Abort(ctx.defaultFov)
+		BuildController.SetPaused(PAUSE_REASON, false)
+		return false
+	end
+	playback.session = result
+	local button = SequencePlayer.SkipButton()
+	if button and not skipButtonBound then
+		skipButtonBound = true
+		button.Activated:Connect(function()
+			CinematicController.Skip()
+		end)
+		InputController.BindUIButton("SkipCinematic", button)
+	end
+	refreshSequenceHint()
+	InputController.ResetStates({ "SkipCinematic" })
+	InputController.SetContext("Cinematic", true)
+	CinematicController.Started:Fire(table.clone(playback.info))
+	result.startedAt = os.clock()
+	RunService:BindToRenderStep(SEQUENCE_STEP_NAME, Enum.RenderPriority.Camera.Value + 2, stepSequence)
+	return true
+end
+
+-- Version « désactivée » d'une séquence (aucune prise de caméra).
+local function playDisabled(sequenceId: string)
+	local ctx = sceneContext(sequenceId)
+	if ctx == nil then
+		return
+	end
+	local module = sceneFor(sequenceId)
+	local disabled = module.Disabled
+	if disabled then
+		local ok, err = pcall(disabled, ctx)
+		if not ok then
+			warn(`[Cinematic] {sequenceId} désactivée : {err}`)
+		end
+	end
+end
+
+-- Carnet d'Émile : attend la fin de toute autre cinématique (et 60 s après elle) et la fermeture des fenêtres.
+local function requestNotebook(ignoreGap: boolean)
+	if notebookPending then
+		return
+	end
+	notebookPending = true
+	task.spawn(function()
+		local deadline = os.clock() + NOTEBOOK_WAIT_MAX
+		while os.clock() < deadline do
+			local gapOk = ignoreGap or os.clock() - lastEndedAt >= CinematicShots.MinGapSeconds
+			if gapOk and not CinematicController.IsPlaying() and not BuildController.IsPaused() then
+				break
+			end
+			task.wait(0.5)
+		end
+		notebookPending = false
+		local setting = if SettingsController.IsLoaded() then SettingsController.Get().cinematics else 0
+		local planId = CinematicRules.Choose("Notebook", true, setting)
+		if planId == nil or os.clock() >= deadline then
+			playDisabled("Notebook")
+		elseif not CinematicController.Play(planId) then
+			playDisabled("Notebook")
+		end
+	end)
+end
+
+function CinematicController.SetNotebookSpotsProvider(provider: (() -> { { NotebookScene.Spot } })?)
+	NotebookScene.SetSpotsProvider(provider)
+end
+
 function CinematicController.Play(planId: string, options: PlayOptions?): boolean
-	if playing ~= nil or starting or Cinematics.Plans[planId] == nil then
+	if playing ~= nil or starting or sequencePlaying ~= nil then
+		return false
+	end
+	if CinematicShots.Sequences[planId] ~= nil then
+		starting = true
+		task.spawn(function()
+			local ok, result = pcall(runSequence, planId, options)
+			starting = false
+			if not ok then
+				warn(`[Cinematic] {planId} : {result}`)
+				sequencePlaying = nil
+				BuildController.SetPaused(PAUSE_REASON, false)
+			end
+		end)
+		return true
+	end
+	if Cinematics.Plans[planId] == nil then
 		return false
 	end
 	starting = true
@@ -645,9 +900,11 @@ local function playArrival()
 	local first = seen.Arrival == nil
 	local planId, short = CinematicRules.Choose("Arrival", first, SettingsController.Get().cinematics)
 	if planId == nil then
-		-- Désactivées : l'arrivée du premier lancement est considérée comme vue (pas de rattrapage plus tard).
+		-- Désactivées : l'arrivée du premier lancement est considérée comme vue (pas de rattrapage plus tard) ; v2 :
+		-- fondu depuis le noir sur l'avatar tourné vers la 1re plaque + bannière « Une lettre d'Émile ».
 		if first then
 			Net.FireServer(Network.Names.CinematicSeen, "Arrival")
+			playDisabled("Opening")
 		end
 		return
 	end
@@ -677,7 +934,48 @@ function CinematicController.Start()
 		if current and playing ~= nil then
 			refreshSkipHint(current)
 		end
+		if sequencePlaying ~= nil then
+			refreshSequenceHint()
+		end
 	end)
+	-- Mode construction : les contours du carnet laissés à l'écran s'effacent dès que le joueur construit.
+	NotebookScene.SetBuildModeCheck(function()
+		return inBuildMode
+	end)
+	BuildController.StateChanged:Connect(function()
+		inBuildMode = BuildController.GetStatus().mode == "Build"
+	end)
+	-- Carnet d'Émile : achat de la plaque du carnet (PadService -> ProgressEvent existant, aucune Remote ajoutée).
+	local okEvent, errEvent = pcall(Net.OnClientEvent, Network.Names.ProgressEvent, function(payload: unknown)
+		if typeof(payload) == "table" and (payload :: any).kind == "FreeBuildUnlocked" then
+			requestNotebook(false)
+		end
+	end)
+	if not okEvent then
+		warn(`[Cinematic] ProgressEvent non suivi : {errEvent}`)
+	end
+	-- Studio seulement : rejouer une séquence v2 sans rien changer au profil (attribut LOCAL, jamais envoyé).
+	if RunService:IsStudio() then
+		player:GetAttributeChangedSignal(DEBUG_ATTRIBUTE):Connect(function()
+			local wanted = player:GetAttribute(DEBUG_ATTRIBUTE)
+			if typeof(wanted) ~= "string" or wanted == "" then
+				return
+			end
+			player:SetAttribute(DEBUG_ATTRIBUTE, nil)
+			if wanted == "OpeningOff" then
+				playDisabled("Opening")
+			elseif wanted == "NotebookOff" then
+				playDisabled("Notebook")
+			elseif wanted == "Opening" or wanted == "Notebook" or wanted == "NotebookShort" then
+				-- Sans `first` : aucun CinematicSeen envoyé.
+				if not CinematicController.Play(wanted) then
+					warn(`[Cinematic] débogage : {wanted} refusée (une cinématique joue déjà ?)`)
+				end
+			else
+				warn(`[Cinematic] débogage : valeur inconnue {wanted}`)
+			end
+		end)
+	end
 	task.spawn(function()
 		local ok, err = pcall(playArrival)
 		if not ok then

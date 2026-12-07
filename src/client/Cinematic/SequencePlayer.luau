@@ -1,0 +1,422 @@
+--!strict
+-- SequencePlayer : lecture d'une cinématique v2 (Config/CinematicShots) image par image : caméra locale, calques d'écran, accessoires de la scène, sons des repères, passage ; et versions « désactivées ». Propriétaire : lead-luau-developer.
+--
+-- Appelé par Controllers/CinematicController (qui gère le gel du jeu, le contexte d'entrée, les signaux Started /
+-- Ended et l'accusé « déjà vu »). Ce module ne touche ni au réseau ni au vrai personnage (copies locales seulement).
+-- Ordre d'un lancement (Begin) : capture de la caméra de jeu AVANT le gel -> noir -> chargement des points lointains
+-- (RequestStreamAroundAsync, au plus Cinematics.StreamTimeout s) -> construction de la scène (sujets, accessoires
+-- cachés) -> construction des trajets (ShotRules.Build) -> 1re image sans fondu (« ouverture sèche »).
+-- À chaque image (Step) : caméra (ShotRules.Sample, plafond Cinematics.MaxAboveGround et plancher
+-- CinematicShots.MinClearance au-dessus du sol réel), calques (ShotRules.Overlay, TextFrame), scène, sons.
+-- Fin (Stop) : scène nettoyée (accessoires retirés, vraies pièces et éclairage rendus), caméra posée EXACTEMENT sur la
+-- caméra de jeu de la séquence, angle de vue du jeu rendu.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CinematicShots = require(Shared:WaitForChild("Config"):WaitForChild("CinematicShots"))
+local Cinematics = require(Shared:WaitForChild("Config"):WaitForChild("Cinematics"))
+local ShotRules = require(Shared:WaitForChild("Utilities"):WaitForChild("ShotRules"))
+
+local UI = script.Parent.Parent:WaitForChild("UI")
+local CinematicOverlay = require(UI:WaitForChild("CinematicOverlay"))
+local FeedbackSounds = require(UI:WaitForChild("FeedbackSounds"))
+local Strings = require(UI:WaitForChild("Strings"))
+
+local Props = require(script.Parent:WaitForChild("Props"))
+
+local player = Players.LocalPlayer
+
+-- Données du monde fournies par CinematicController.
+export type WorldContext = {
+	valley: Model,
+	station: Instance?,
+	origin: CFrame,
+	studsPerMeter: number,
+	groundAt: (x: number, z: number) -> number?,
+	character: Model,
+	root: BasePart,
+}
+
+-- Contexte d'une scène (WorldContext + caméra de jeu capturée, textes, réglages).
+export type SceneContext = {
+	world: WorldContext,
+	gameCamera: CFrame,
+	gameFocus: Vector3,
+	defaultFov: number,
+	sequence: ShotRules.Sequence,
+	reduced: boolean,
+	text: (key: string) -> string,
+	toWorld: (xMeters: number, zMeters: number) -> Vector3, -- point au sol (repère de la vallée, mètres)
+}
+
+export type Scene = {
+	subjects: { [string]: CFrame },
+	gameCamera: CFrame?, -- caméra de fin imposée par la scène (ouverture : regard vers la 1re plaque)
+	gameFocus: Vector3?,
+	update: (t: number) -> (),
+	finish: (skipped: boolean) -> (),
+	cleanup: () -> (),
+}
+
+export type SceneModule = {
+	StreamPoints: (ctx: SceneContext) -> { Vector3 },
+	Build: (ctx: SceneContext) -> Scene,
+	Disabled: ((ctx: SceneContext) -> ())?,
+}
+
+export type Session = {
+	id: string,
+	sequence: ShotRules.Sequence,
+	built: ShotRules.Built,
+	scene: Scene,
+	ctx: SceneContext,
+	stage: ShotRules.Stage,
+	reduced: boolean,
+	startedAt: number,
+	skipAt: number?,
+	cuesFired: { [number]: boolean },
+	textCounts: { [string]: number },
+	savedFov: number,
+	stopped: boolean,
+}
+
+local SequencePlayer = {}
+
+local SKIP_FADE = Cinematics.SkipFade
+local FOCUS_MAX_OFFSET = 6 -- studs : au-delà, le point regardé capturé n'est pas celui du personnage
+local DEFAULT_FOCUS = Vector3.new(0, 1.5, 0)
+
+-- ===== Textes =====
+
+local function textGroup(sequenceId: string): string
+	return if sequenceId == "Opening" then "Opening" else "Notebook"
+end
+
+local function makeText(group: string): (key: string) -> string
+	local french = (Strings.Cinematic :: any)[group]
+	local english = ((Strings :: any).CinematicEnglish or {})[group]
+	local source = if CinematicShots.Language == "EN" and typeof(english) == "table" then english else french
+	return function(key: string): string
+		local value = if typeof(source) == "table" then source[key] else nil
+		if typeof(value) ~= "string" and typeof(french) == "table" then
+			value = french[key]
+		end
+		return if typeof(value) == "string" then value else key
+	end
+end
+
+-- ===== Sons (seulement ceux déjà relevés dans UI/FeedbackSounds) =====
+
+local function playCue(name: string)
+	local keys = CinematicShots.Sounds[name]
+	if keys == nil then
+		return
+	end
+	for _, key in keys do
+		local id = (FeedbackSounds :: any)[key]
+		if typeof(id) == "string" and id ~= "" then
+			local sound = Instance.new("Sound")
+			sound.SoundId = id
+			sound.Volume = 0.6
+			sound.Parent = SoundService
+			sound:Play()
+			sound.Ended:Once(function()
+				sound:Destroy()
+			end)
+			task.delay(6, function()
+				if sound.Parent then
+					sound:Destroy()
+				end
+			end)
+			return
+		end
+	end
+end
+
+-- ===== Caméra de jeu =====
+
+-- Capture la caméra de jeu (à faire AVANT le gel) : repère, point regardé (Camera.Focus s'il est près du personnage),
+-- angle de vue.
+function SequencePlayer.CaptureGameCamera(root: BasePart): (CFrame, Vector3, number)
+	local camera = Workspace.CurrentCamera
+	local focus = root.Position + DEFAULT_FOCUS
+	if camera == nil then
+		local fallback = CFrame.lookAt(focus - root.CFrame.LookVector * 12 + Vector3.new(0, 3, 0), focus)
+		return fallback, focus, Cinematics.DefaultFov
+	end
+	local captured = camera.Focus.Position
+	if (captured - root.Position).Magnitude <= FOCUS_MAX_OFFSET then
+		focus = captured
+	end
+	local cf = camera.CFrame
+	if (cf.Position - focus).Magnitude < 1 then
+		cf = CFrame.lookAt(focus - root.CFrame.LookVector * 12 + Vector3.new(0, 3, 0), focus)
+	end
+	return cf, focus, camera.FieldOfView
+end
+
+-- ===== Lancement =====
+
+local function streamAround(points: { Vector3 })
+	if not Workspace.StreamingEnabled or #points == 0 then
+		return
+	end
+	local pending = #points
+	for _, point in points do
+		task.spawn(function()
+			pcall(function()
+				player:RequestStreamAroundAsync(point, Cinematics.StreamTimeout)
+			end)
+			pending -= 1
+		end)
+	end
+	local deadline = os.clock() + Cinematics.StreamTimeout
+	while pending > 0 and os.clock() < deadline do
+		task.wait(0.1)
+	end
+end
+
+local function makeToWorld(world: WorldContext): (number, number) -> Vector3
+	return function(xMeters: number, zMeters: number): Vector3
+		local s = world.studsPerMeter
+		local flatPoint = (world.origin * CFrame.new(xMeters * s, 0, zMeters * s)).Position
+		local y = world.groundAt(flatPoint.X, flatPoint.Z)
+		return Vector3.new(flatPoint.X, if typeof(y) == "number" then y else world.origin.Y, flatPoint.Z)
+	end
+end
+
+-- Contexte d'une scène (sans rien créer) : sert au lancement et aux versions « désactivées ».
+function SequencePlayer.MakeContext(
+	sequenceId: string,
+	world: WorldContext,
+	gameCamera: CFrame,
+	gameFocus: Vector3,
+	defaultFov: number,
+	reduced: boolean
+): SceneContext?
+	local sequence = CinematicShots.Sequences[sequenceId]
+	if sequence == nil then
+		return nil
+	end
+	return {
+		world = world,
+		gameCamera = gameCamera,
+		gameFocus = gameFocus,
+		defaultFov = defaultFov,
+		sequence = sequence,
+		reduced = reduced,
+		text = makeText(textGroup(sequenceId)),
+		toWorld = makeToWorld(world),
+	}
+end
+
+-- Prépare et démarre une séquence (yield : chargement). `cover()` est appelé dès que le noir doit être posé (le
+-- contrôleur gèle le jeu à ce moment). Erreur levée si la scène ne se construit pas (le contrôleur se replie).
+function SequencePlayer.Begin(
+	ctx: SceneContext,
+	sceneModule: SceneModule,
+	savedFov: number,
+	device: string,
+	cover: () -> ()
+): Session
+	CinematicOverlay.Mount(player:WaitForChild("PlayerGui"))
+	CinematicOverlay.SetVisible(true)
+	CinematicOverlay.SetCover(1)
+	CinematicOverlay.Render(ShotRules.Overlay(ctx.sequence, 0, ctx.reduced), {})
+	cover()
+	streamAround(sceneModule.StreamPoints(ctx))
+	local scene = sceneModule.Build(ctx)
+	local stage: ShotRules.Stage = {
+		subjects = scene.subjects,
+		origin = ctx.world.origin,
+		studsPerMeter = ctx.world.studsPerMeter,
+		groundAt = ctx.world.groundAt,
+		gameCamera = scene.gameCamera or ctx.gameCamera,
+		gameFocus = scene.gameFocus or ctx.gameFocus,
+		defaultFov = ctx.defaultFov,
+	}
+	local built = ShotRules.Build(ctx.sequence, stage)
+	-- Textes d'écran de la séquence (logo : titre et sous-titre ensemble).
+	local defs: { CinematicOverlay.TextDef } = {}
+	for _, event in ctx.sequence.texts do
+		local text = ctx.text(event.key)
+		if event.slot == "Hint" then
+			local keyName = if device == "Gamepad" then "BuildKeyGamepad" else "BuildKeyKeyboard"
+			text = `{ctx.text(keyName)} {text}`
+		end
+		table.insert(defs, {
+			id = event.id,
+			style = event.style,
+			slot = event.slot,
+			text = text,
+			subtitle = if event.slot == "Logo" then ctx.text("Subtitle") else nil,
+		})
+	end
+	CinematicOverlay.Prepare(defs)
+	local counts: { [string]: number } = {}
+	for _, event in ctx.sequence.texts do
+		counts[event.id] = CinematicOverlay.UnitCount(event.id)
+	end
+	return {
+		id = ctx.sequence.id,
+		sequence = ctx.sequence,
+		built = built,
+		scene = scene,
+		ctx = ctx,
+		stage = stage,
+		reduced = ctx.reduced,
+		startedAt = os.clock(),
+		skipAt = nil,
+		cuesFired = {},
+		textCounts = counts,
+		savedFov = savedFov,
+		stopped = false,
+	}
+end
+
+function SequencePlayer.SetSkipHint(device: string, label: string)
+	local glyph = (Strings.Cinematic :: any).Opening
+	local keyboardKey = (Strings.Cinematic :: any).KeyKeyboard
+	local key = if device == "Gamepad" and typeof(glyph) == "table"
+		then glyph.SkipGlyph
+		elseif typeof(keyboardKey) == "string" then keyboardKey
+		else label
+	CinematicOverlay.SetSkipHint(device, if device == "Touch" then label else `{key}  {label}`)
+end
+
+function SequencePlayer.RequestSkip(session: Session): boolean
+	if session.stopped or session.skipAt ~= nil then
+		return false
+	end
+	session.skipAt = os.clock()
+	return true
+end
+
+-- Une image. Renvoie "Playing", "Done" (fin normale) ou "Skipped" (noir complet atteint après un passage).
+function SequencePlayer.Step(session: Session): "Playing" | "Done" | "Skipped"
+	if session.stopped then
+		return "Done"
+	end
+	local now = os.clock()
+	local t = now - session.startedAt
+	local skipAt = session.skipAt
+	if skipAt then
+		local alpha = math.clamp((now - skipAt) / SKIP_FADE, 0, 1)
+		CinematicOverlay.SetCover(alpha)
+		if alpha >= 1 then
+			return "Skipped"
+		end
+	else
+		CinematicOverlay.SetCover(0)
+	end
+	local sequence = session.sequence
+	local frame = ShotRules.Sample(session.built, t, session.reduced)
+	local ground = session.stage.groundAt(frame.position.X, frame.position.Z)
+	frame.position =
+		ShotRules.ClampHeight(frame.position, ground, CinematicShots.MinClearance, Cinematics.MaxAboveGround)
+	local camera = Workspace.CurrentCamera
+	if camera then
+		camera.CameraType = Enum.CameraType.Scriptable
+		camera.CFrame = ShotRules.CameraCFrame(frame)
+		camera.FieldOfView = frame.fov
+	end
+	local words: { [string]: { ShotRules.WordState }? } = {}
+	for _, event in sequence.texts do
+		words[event.id] = ShotRules.TextFrame(event, t, session.textCounts[event.id] or 1, session.reduced)
+	end
+	CinematicOverlay.Render(ShotRules.Overlay(sequence, t, session.reduced), words)
+	local ok, err = pcall(session.scene.update, t)
+	if not ok then
+		warn(`[Cinematic] scène {session.id} : {err}`)
+	end
+	for index, cue in sequence.cues do
+		if t >= cue.at and not session.cuesFired[index] and skipAt == nil then
+			session.cuesFired[index] = true
+			playCue(cue.sound)
+		end
+	end
+	if t >= sequence.duration then
+		return "Done"
+	end
+	return "Playing"
+end
+
+-- Fin : scène nettoyée, caméra EXACTEMENT sur la caméra de jeu, angle de vue rendu, calques retirés (sauf le noir
+-- d'un passage, que le contrôleur relève en fondu).
+function SequencePlayer.Stop(session: Session, skipped: boolean)
+	if session.stopped then
+		return
+	end
+	session.stopped = true
+	local ok, err = pcall(session.scene.finish, skipped)
+	if not ok then
+		warn(`[Cinematic] fin de scène {session.id} : {err}`)
+	end
+	local cleaned, cleanErr = pcall(session.scene.cleanup)
+	if not cleaned then
+		warn(`[Cinematic] nettoyage {session.id} : {cleanErr}`)
+	end
+	Props.ClearAll()
+	local camera = Workspace.CurrentCamera
+	if camera then
+		camera.CFrame = session.stage.gameCamera
+		camera.FieldOfView = session.savedFov
+	end
+	CinematicOverlay.SetVisible(false)
+	if skipped then
+		CinematicOverlay.SetVisible(true)
+		CinematicOverlay.SetCover(1)
+		CinematicOverlay.SetSkipHint("None", "")
+	end
+end
+
+-- Échec de préparation : accessoires et effets de couleur retirés, calques cachés, angle de vue rendu (la caméra de
+-- jeu n'a pas encore bougé : rien d'autre à rendre).
+function SequencePlayer.Abort(savedFov: number)
+	Props.ClearAll()
+	local camera = Workspace.CurrentCamera
+	if camera then
+		camera.FieldOfView = savedFov
+		for _, child in camera:GetChildren() do
+			if child:IsA("ColorCorrectionEffect") and string.sub(child.Name, 1, 13) == "MET_Cinematic" then
+				child:Destroy()
+			end
+		end
+	end
+	CinematicOverlay.SetVisible(false)
+end
+
+-- Relève le noir d'un passage en fondu (après Stop), puis cache les calques.
+function SequencePlayer.FadeBack()
+	task.spawn(function()
+		local from = os.clock()
+		while os.clock() - from < SKIP_FADE do
+			CinematicOverlay.SetCover(1 - (os.clock() - from) / SKIP_FADE)
+			task.wait()
+		end
+		CinematicOverlay.SetCover(0)
+		CinematicOverlay.SetVisible(false)
+	end)
+end
+
+-- Version « désactivée » : fondu depuis le noir et bannière non bloquante (aucune prise de caméra).
+function SequencePlayer.ShowBanner(text: string, seconds: number, fadeFromBlack: boolean)
+	CinematicOverlay.Mount(player:WaitForChild("PlayerGui"))
+	CinematicOverlay.SetVisible(true)
+	CinematicOverlay.SetSkipHint("None", "")
+	if fadeFromBlack then
+		CinematicOverlay.SetCover(1)
+		SequencePlayer.FadeBack()
+	end
+	CinematicOverlay.Banner(text, seconds)
+end
+
+function SequencePlayer.SkipButton(): TextButton?
+	return CinematicOverlay.SkipButton()
+end
+
+return SequencePlayer
