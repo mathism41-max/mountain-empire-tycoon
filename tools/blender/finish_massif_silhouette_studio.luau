@@ -1,18 +1,29 @@
 --!strict
--- finish_massif_silhouette_studio.luau : GÉNÉRÉ par tools/blender/model_massif_silhouette.py (ne pas éditer à la main).
+-- finish_massif_silhouette_studio.luau : GÉNÉRÉ par tools/blender/model_massif_silhouette.py (ne pas éditer à la main ;
+-- régénérer seul avec : blender --background --factory-startup --python tools/blender/model_massif_silhouette.py -- . --finish-only).
 -- Propriétaire : art-blender-artist. Outil d'import (contexte plugin / barre de commande), jamais chargé par le jeu.
 -- Usage (Studio Director, MET_Sandbox, mode Édition, ACCORD DU CRÉATEUR requis : modifie la place) :
 --   1. importer assets/models/horizon/massif_silhouette.fbx (un seul envoi, DEC-025) ; le Model importé s'appelle
 --      massif_silhouette (ou le renommer) et contient 20 MeshParts MET_Horizon_Massif_R?C?_SnowFar / _RockFar ;
 --   2. le sélectionner, coller ce fichier dans la barre de commande : chaque MeshPart reçoit Size et Position exactes
---      (repère monde de BuildMountain), couleurs, SmoothPlastic, aucune collision ni ombre, RenderFidelity Precise ;
---      le Model est renommé MassifSilhouetteMesh, ModelStreamingMode Persistent, LevelOfDetail Disabled, et rangé
---      dans Workspace.MET_Map.Horizon s'il existe. Annulable par Ctrl+Z.
+--      (repère monde de BuildMountain, abaissées de STUDIO_SINK), le demi-tour autour de Y, couleurs, SmoothPlastic,
+--      aucune collision ni ombre, RenderFidelity Precise ; le Model est renommé MassifSilhouetteMesh,
+--      ModelStreamingMode Persistent, LevelOfDetail Disabled, et rangé dans Workspace.MET_Map.Horizon s'il existe.
+--      Annulable par Ctrl+Z.
 -- La silhouette en WedgePart de BuildMountain (MET_Map.Horizon.MassifSilhouette) fait double emploi : ce script la
 -- SIGNALE seulement (la retirer = décision du Studio Director, MASSIF_SILHOUETTE = false côté Lead).
--- Statut : généré, NON exécuté dans Studio à ce jour.
+-- Statut : FBX importé le 2026-12-07 dans MET_Sandbox (asset 125932037538758, Studio Director) ;
+--   silhouette déjà en place dans Workspace.MET_Map.Horizon.MassifSilhouetteMesh (demi-tour Y et abaissement de
+--   STUDIO_SINK studs posés à l'import). Cette version du script (régénérée le 2026-12-07) les intègre ; elle n'a pas
+--   encore été exécutée dans Studio sous cette forme. Relancée sur la place actuelle, elle repose les mêmes valeurs.
 local Selection = game:GetService("Selection")
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
+
+-- Constats de l'import du 2026-12-07 (MET_Sandbox, vérifiés par capture) :
+-- l'importeur 3D retourne chaque pièce -> demi-tour autour de Y ;
+-- avec RockFar foncé (#4E596B, DEC-046), des bords (jupe sud du bord de carte) perçaient la neige -> abaissement.
+local TURN = CFrame.Angles(0, math.pi, 0)
+local STUDIO_SINK = 12 -- studs, retirés au Y de chaque pièce (en plus de la marge du maillage)
 
 type Placement = { position: Vector3, size: Vector3 }
 local PARTS: { [string]: Placement } = {
@@ -39,7 +50,7 @@ local PARTS: { [string]: Placement } = {
 }
 local COLORS: { [string]: Color3 } = {
 	SnowFar = Color3.fromHex("DCE6F3"),
-	RockFar = Color3.fromHex("7F93B0"),
+	RockFar = Color3.fromHex("4E596B"),
 }
 
 local selected = Selection:Get()[1]
@@ -64,7 +75,7 @@ for _, inst in selected:GetDescendants() do
 				inst.RenderFidelity = Enum.RenderFidelity.Precise
 			end)
 			inst.Size = placement.size
-			inst.CFrame = CFrame.new(placement.position)
+			inst.CFrame = CFrame.new(placement.position - Vector3.new(0, STUDIO_SINK, 0)) * TURN
 			done += 1
 		else
 			table.insert(extra, inst.Name)

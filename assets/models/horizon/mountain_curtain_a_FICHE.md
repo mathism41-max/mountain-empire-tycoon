@@ -21,7 +21,7 @@ Statut : **généré** et **exporté** (Blender 5.3 headless) ; FBX **relu** dan
 
 | MeshPart | Triangles | Material Roblox | Color | CanCollide | Usage |
 |---|---|---|---|---|---|
-| `MET_Horizon_Curtain_A_RockFar` | 1398 | SmoothPlastic | #7F93B0 | non | roche lointaine (perspective bleutee) |
+| `MET_Horizon_Curtain_A_RockFar` | 1398 | SmoothPlastic | #4E596B | non | roche lointaine (ardoise bleutee, DEC-046) |
 | `MET_Horizon_Curtain_A_SnowFar` | 336 | SmoothPlastic | #DCE6F3 | non | neige lointaine |
 
 ## Collisions

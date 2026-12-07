@@ -45,7 +45,7 @@ PALETTE = {
     "FabricCream":("EDE3CF", "Fabric",       0.95, 0.0, False, "toiles claires : transats, banderoles"),
     "Fir":        ("1F3B2D", "Grass",        0.90, 0.0, False, "aiguilles de sapin"),
     "Rock":       ("7A7D84", "Rock",         0.90, 0.0, True,  "rochers, falaises proches"),
-    "RockFar":    ("7F93B0", "SmoothPlastic",0.95, 0.0, False, "roche lointaine (perspective bleutee)"),
+    "RockFar":    ("4E596B", "SmoothPlastic",0.95, 0.0, False, "roche lointaine (ardoise bleutee, DEC-046)"),
     "SnowFar":    ("DCE6F3", "SmoothPlastic",0.95, 0.0, False, "neige lointaine"),
 }
 

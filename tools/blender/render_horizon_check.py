@@ -20,7 +20,7 @@ IDS = ["peak_a", "peak_b", "peak_c", "peak_d", "peak_e", "mountain_curtain_a", "
 ANGLES = [0, 45, 90, 180]
 W, H = 320, 180
 SKY = (0.55, 0.70, 0.90)
-COLORS = {"RockFar": (0.50, 0.58, 0.69, 1), "SnowFar": (0.86, 0.90, 0.95, 1)}
+COLORS = {"RockFar": (0.31, 0.35, 0.42, 1), "SnowFar": (0.86, 0.90, 0.95, 1)}
 
 
 def hexlin(c):
