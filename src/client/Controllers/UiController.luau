@@ -79,6 +79,7 @@ local InputController = require(script.Parent:WaitForChild("InputController"))
 local MenuController = require(script.Parent:WaitForChild("MenuController"))
 local GuidedBuildController = require(script.Parent:WaitForChild("GuidedBuildController"))
 local StoryController = require(script.Parent:WaitForChild("StoryController"))
+local SummitController = require(script.Parent:WaitForChild("SummitController"))
 
 -- `any` : modules de l'ui-ux chargés dynamiquement ; chaque fonction est contrôlée avant usage (contrat).
 type UiModule = any
@@ -575,6 +576,7 @@ local function mountRefonte()
 		onBoard = toggleBoard,
 		onBuild = GuidedBuildController.Toggle,
 		guided = GuidedBuildController,
+		summit = SummitController,
 		onColors = UiController.OpenColors,
 		getUiScalePreference = MenuController.GetUiScale,
 		uiScaleChanged = MenuController.UiScaleChanged,

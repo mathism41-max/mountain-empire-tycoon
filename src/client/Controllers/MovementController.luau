@@ -47,7 +47,7 @@ local touchHeld = false
 local touchBound = false
 
 local function touchLabel(): string
-	local value = (Strings.Actions :: any).Sprint
+	local value = (Strings.Touch :: any).Sprint
 	return if typeof(value) == "string" then value else TOUCH_LABEL_FALLBACK
 end
 
