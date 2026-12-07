@@ -21,6 +21,8 @@
 --   (conditions SnowQuality et StationBeauty, récompense en objet `gift`), Guards.EarnedPerMinuteWarnCents.
 -- - GDD v1.4 §11.5 (DEC-030 à DEC-032) : Heritage (vieille buvette 100 €, dégager 0 €), StoryFinds (trouvailles
 --   d'Émile), Story.Ch1GlowFallbackSeconds.
+-- - B6 (2026-12-07, CONSTRUCTION_ENCADREE §5.5) : RefundCeilings des 4 petits endroits (PhotoSpot, SkiLockers,
+--   KidsSledRun, MulledWineStand) et du télésiège (Chair).
 -- Cohérence vérifiée au chargement (assert) et par tests/unit/Economy.spec, Beauty.spec et Story.spec.
 
 local ConfigChecks = require(script.Parent.Parent.Utilities.ConfigChecks)
@@ -551,6 +553,14 @@ local Economy: EconomyConfig = deepFreeze({
 		Woodpile = 500,
 		FlagPole = 1_000,
 		Groomer = 12_000, -- 120,00 € (tranche B)
+		-- B6 (2026-12-07) : petits endroits construits sur un emplacement (1 seul niveau ; EconomyProgression.SmallSpots).
+		-- Les pastilles Common ne sont pas un prix payé de l'objet (jamais remboursées) : plafond = prix de construction.
+		PhotoSpot = 6_000, -- 60,00 €
+		SkiLockers = 4_000, -- 40,00 €
+		KidsSledRun = 8_000, -- 80,00 €
+		MulledWineStand = 30_000, -- 300,00 €
+		-- Alpha, lot 2 : télésiège (EconomyAlpha.Chair.Cost, 1 seul niveau ; EconomyRules : « à ajouter »).
+		Chair = 120_000, -- 1 200,00 €
 	},
 
 	OfflineIncome = {

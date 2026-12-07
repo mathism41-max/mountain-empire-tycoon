@@ -62,6 +62,15 @@ export type DailyConfig = {
 	RoundDownCents: number, -- arrondi à 0,50 € en dessous
 }
 
+-- B6 (construction encadrée, CONSTRUCTION_ENCADREE §5.5) : un petit endroit construit sur un emplacement. SOURCE UNIQUE
+-- de son prix de construction et de ses effets en jeu (parts et recettes, à appliquer par VisitorRules).
+export type SmallSpotSpec = {
+	Line: string, -- ancienne ligne « Opens » de Upgrades.SmallSpots (miroir de prix neutralisé, à retirer, §5.5)
+	Cost: number, -- centimes : prix de construction (Config/Buildings, BuildAtSpot), 1 seul niveau
+	SharePoints: number, -- part de base : % des clients ENCAISSÉS qui achètent ici (avant pastilles Common et arbre)
+	PriceCents: number, -- prix d'un achat, centimes (× (1 + SmallPrice de l'arbre), × Fête)
+}
+
 export type ProgressionConfig = {
 	Xp: XpConfig,
 	Level: LevelConfig,
@@ -74,6 +83,8 @@ export type ProgressionConfig = {
 	StaffLevelMax: number, -- niveau affiché maximal d'un employé (7)
 	Pads: { Refonte.PadSpec }, -- 43 boutons du Réveil (game-economy-designer)
 	Upgrades: { [string]: Refonte.UpgradeTargetSpec }, -- UpgradeTargetKind -> lignes (game-economy-designer)
+	SmallSpots: { [string]: SmallSpotSpec }, -- B6 : genre (BuildingKind) -> construction et effets
+	SmallSpotShareMax: number, -- part maximale d'un petit endroit, points (base + Common + arbre, bornée)
 }
 
 local function e(stat: SkillStat, amount: number, scope: string?): SkillEffect
@@ -872,9 +883,11 @@ local EconomyProgression: ProgressionConfig = {
 	--   LiftPatience, CounterPatience : secondes ajoutées ; LiftRate : skieurs/min ajoutés ;
 	--   RentalPrice : centimes ajoutés au prix de la location ; BarShare, SmallShare : points de part ajoutés ;
 	--   Opens : ouvre un service ; perStep = part de clients ouverte, en points (Cafe : crêpes 15 à la restauration,
-	--     comptoir 40 + chocolat 2,00 € + poste Bar ; SmallSpots : luge 30 %, photo 20 %, casiers 50 %, vin chaud 25 %).
-	--   Prix payés par visite des petits endroits (le type ne les porte pas, à placer par le Lead) : luge 100,
-	--   photo 200, casiers 50, vin chaud 400 centimes.
+	--     comptoir 40 + chocolat 2,00 € + poste Bar).
+	--   B6 (2026-12-07) : les 4 petits endroits se CONSTRUISENT sur un emplacement (prix, parts et recettes :
+	--     EconomyProgression.SmallSpots ci-dessous). Leurs 4 anciennes lignes « Opens » de SmallSpots sont NEUTRALISÉES
+	--     (minLevel = 99 : refus "Locked", jamais achetables) et ne servent plus que de miroir de prix à Config/Buildings
+	--     jusqu'à ce qu'il lise SmallSpots[kind].Cost ; ensuite, les retirer (seule la ligne Common reste).
 	-- Arrivals : les 10 premières pastilles des 3 lignes (achetées par les boutons) valent +28 %, les 5 suivantes +15 %.
 	-- Niveaux : `effect` = texte technique (clé=valeur ; « + » = ajouté).
 	Upgrades = {
@@ -1009,11 +1022,43 @@ local EconomyProgression: ProgressionConfig = {
 			kind = "SmallSpots",
 			family = "Services",
 			lines = {
-				{ id = "Sled", steps = { 8000 }, effect = "Opens", perStep = { 30 }, countsForLevel = false },
-				{ id = "Photo", steps = { 6000 }, effect = "Opens", perStep = { 20 }, countsForLevel = false },
-				{ id = "Lockers", steps = { 4000 }, effect = "Opens", perStep = { 50 }, countsForLevel = false },
-				{ id = "MulledWine", steps = { 30000 }, effect = "Opens", perStep = { 25 }, countsForLevel = false },
-				-- améliorations communes : 70 € × 1,4ⁿ, +3 points de part à chaque petit endroit ouvert.
+				-- NEUTRALISÉES (B6, double emploi avec la construction) : miroir de SmallSpots[kind].Cost pour
+				-- Config/Buildings seulement ; minLevel = 99 = jamais achetables. À retirer (CONSTRUCTION_ENCADREE §5.5).
+				{
+					id = "Sled",
+					steps = { 8000 },
+					effect = "Opens",
+					perStep = { 30 },
+					minLevel = 99,
+					countsForLevel = false,
+				},
+				{
+					id = "Photo",
+					steps = { 6000 },
+					effect = "Opens",
+					perStep = { 20 },
+					minLevel = 99,
+					countsForLevel = false,
+				},
+				{
+					id = "Lockers",
+					steps = { 4000 },
+					effect = "Opens",
+					perStep = { 50 },
+					minLevel = 99,
+					countsForLevel = false,
+				},
+				{
+					id = "MulledWine",
+					steps = { 30000 },
+					effect = "Opens",
+					perStep = { 25 },
+					minLevel = 99,
+					countsForLevel = false,
+				},
+				-- améliorations communes : 70 € × 1,4ⁿ, +3 points de part à chaque petit endroit construit. Une seule
+				-- progression pour la station (pas une par objet : sinon 4 × l'effet), achetable dès qu'un petit endroit
+				-- existe (§5.5).
 				{
 					id = "Common",
 					steps = { 7000, 9800, 13720, 19210, 26890, 37650, 52710, 73790, 103310, 144630 },
@@ -1048,6 +1093,18 @@ local EconomyProgression: ProgressionConfig = {
 			levels = {},
 		},
 	},
+	-- B6 (CONSTRUCTION_ENCADREE §5.5, valeurs de l'étude §4.4 inchangées) : petits endroits construits sur un emplacement
+	-- (famille Shop : photo, casiers, vin chaud ; famille Sled : luge des enfants), 1 par vallée, 1 seul niveau.
+	-- Effet : à chaque client ENCAISSÉ au guichet (simulé ou agrégé), chaque petit endroit construit vend un achat avec
+	-- la part (base + 3 points par pastille Common + arbre SmallShare, au plus SmallSpotShareMax) : accumulateur
+	-- déterministe, prix × (1 + arbre SmallPrice) × Fête. Contrôle : tools/validation/economy_small_spots_sim.py.
+	SmallSpots = {
+		KidsSledRun = { Line = "Sled", Cost = 8000, SharePoints = 30, PriceCents = 100 }, -- 80 € ; 1,00 € ; 30 %
+		PhotoSpot = { Line = "Photo", Cost = 6000, SharePoints = 20, PriceCents = 200 }, -- 60 € ; 2,00 € ; 20 %
+		SkiLockers = { Line = "Lockers", Cost = 4000, SharePoints = 50, PriceCents = 50 }, -- 40 € ; 0,50 € ; 50 %
+		MulledWineStand = { Line = "MulledWine", Cost = 30000, SharePoints = 25, PriceCents = 400 }, -- 300 € ; 4,00 € ; 25 %
+	},
+	SmallSpotShareMax = 100,
 }
 
 -- Contrôles au chargement (structure ; les plafonds de l'arbre sont vérifiés par tests/unit/Refonte.spec).
@@ -1089,6 +1146,34 @@ do
 	end
 	-- D11 / DEC-041 : la Fête double, jamais plus.
 	assert(p.Boosts.Party.Multiplier == 2, "[Config.EconomyProgression] Fête : ×2, jamais ×3")
+	-- B6 (§5.5) : petits endroits. Prix et recettes entiers > 0 ; part maximale atteignable <= SmallSpotShareMax <= 100 ;
+	-- ancienne ligne « Opens » : absente, ou miroir exact du prix ET neutralisée (jamais achetable : pas de double achat).
+	local commonPoints = 0
+	local smallLines: { [string]: Refonte.UpgradeLineSpec } = {}
+	for _, line in p.Upgrades.SmallSpots.lines do
+		smallLines[line.id] = line
+		if line.effect == "SmallShare" then
+			for _, points in line.perStep do
+				commonPoints += points
+			end
+		end
+	end
+	assert(p.SmallSpotShareMax > 0 and p.SmallSpotShareMax <= 100, "[Config.EconomyProgression] SmallSpotShareMax")
+	for kind, spot in p.SmallSpots do
+		assert(
+			isPositiveInteger(spot.Cost) and isPositiveInteger(spot.PriceCents),
+			`[Config.EconomyProgression] SmallSpots.{kind} : centimes entiers > 0`
+		)
+		assert(
+			spot.SharePoints > 0 and spot.SharePoints + commonPoints + p.Tree.Caps.SmallShare <= p.SmallSpotShareMax,
+			`[Config.EconomyProgression] SmallSpots.{kind} : part maximale > SmallSpotShareMax`
+		)
+		local mirror = smallLines[spot.Line]
+		assert(
+			mirror == nil or (mirror.steps[1] == spot.Cost and #mirror.steps == 1 and (mirror.minLevel or 0) >= 99),
+			`[Config.EconomyProgression] Upgrades.SmallSpots.{spot.Line} : miroir de prix faux ou achetable`
+		)
+	end
 end
 
 return deepFreeze(EconomyProgression)

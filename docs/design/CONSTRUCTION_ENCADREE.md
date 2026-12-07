@@ -2,7 +2,7 @@
 
 Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (contrats, gabarit), ui-ux (menu), art-blender-artist (repères au sol) · Dernière mise à jour : 2026-12-07 · Statut : **retenue par le Studio Director (DEC-051, 2026-12-07)** ; points du §8 tranchés (vestige du télésiège à x ≈ −125, une seule ligne par remontée jusqu'à l'alpha, plan K3, pas de café neuf) ; reporté dans le GDD v1.5
 Cadre : DEC-048 (emplacements au choix ; pistes en tracé libre par points de contrôle ; petit décor libre dans une zone ; « tout au maximum simplifié et extrêmement intuitif »), DEC-040 à DEC-047, DEC-049 (carnet d'Émile, plan K3), DEC-050 (plaques carrées), D1, D2, D6, D11, DEC-011 (même relief pour les 6 vallées), DEC-018, DEC-020.
-Contrôle : `py -I -X utf8 tools/validation/economy_construction_spots_check.py` (**exécuté le 2026-12-07 : 53 contrôles, tous passent**). Aucun prix ne change : `economy_progression_check.py` relancé, **39 contrôles, tous passent** (§5.4).
+Contrôle : `py -I -X utf8 tools/validation/economy_construction_spots_check.py` (**exécuté le 2026-12-07 : 53 contrôles, puis 57 une fois les emplacements lus dans la Config, tous passent**). Aucun prix ne change : `economy_progression_check.py` relancé, **39 puis 44 contrôles, tous passent** (§5.4) ; petits endroits : `economy_small_spots_sim.py`, **6 contrôles** (§5.5).
 
 ## 0. En bref
 - Les **bâtiments et les chalets** se construisent sur des **emplacements prédéfinis** : 2 à 4 par famille, le joueur en choisit un. Aucune grille, aucune rotation, aucune position envoyée par le client.
@@ -237,7 +237,7 @@ Clavier : B ouvre, clic sur une carte, clic sur un contour ou son numéro, clic 
   - `LiftPlace` libre : retirée du client (MET_Debug seulement) ; les lignes sont posées par les services (bouton, vestige).
 - **Nouveaux refus** (`ActionResult.error`) : `SpotInvalid` (emplacement inconnu ou d'une autre famille), `SpotTaken`. Réutilisés : `Phase`, `Locked`, `Cap`, `Funds`, `Maintenance`.
 - **PadService** : `spot = "RentalCabin"` devient `Rental_A`, `spot = "Garage"` devient `Groomer_A` (`Config/EconomyProgression.Pads`, noms seulement). Les plaques d'emplacement réutilisent `PadRules` (mêmes états).
-- **Petits endroits** : les lignes `Opens` de `Upgrades.SmallSpots` (luge, photo, casiers, vin chaud) deviennent la **construction** des 4 genres, aux mêmes prix et avec les mêmes effets. La ligne `Common` reste une ligne de sous-améliorations, disponible dès qu'un petit endroit existe.
+- **Petits endroits** : les lignes `Opens` de `Upgrades.SmallSpots` (luge, photo, casiers, vin chaud) deviennent la **construction** des 4 genres, aux mêmes prix et avec les mêmes effets (source unique `EconomyProgression.SmallSpots`, lignes `Opens` neutralisées puis retirées : §5.5). La ligne `Common` reste une ligne de sous-améliorations, une seule pour la station, disponible dès qu'un petit endroit existe.
 
 ### 5.2 Validation serveur (dans un pas synchrone, comme aujourd'hui)
 `BuildAtSpot(kind, spotId)` :
@@ -277,6 +277,71 @@ Clavier : B ouvre, clic sur une carte, clic sur un contour ou son numéro, clic 
 **Simulations exécutées le 2026-12-07** :
 - `py -I -X utf8 tools/validation/economy_progression_check.py` : « TOUS LES CONTRÔLES PASSENT (39) », inchangé, aucun prix modifié.
 - `py -I -X utf8 tools/validation/economy_construction_spots_check.py` : « TOUS LES CONTRÔLES PASSENT (53) ». Plus petit écart entre deux emplacements : 4,2 m (`School_B` / `Hotel_B`). Surface décorable : 25 931 m² sur 32 700 m² (79 %). Beauté de la location : 2 411 / 2 425 / 2 134 m² (A / B / C). 432 configurations dès le carnet, 15 552 avec l'alpha.
+- **Après le report dans la Config (2026-12-07, demande du Lead)** : le script lit maintenant `ValleyTemplate.Emplacements`, `EmplacementFamilies`, `Alleys`, `Lines.EmileChair`, les vestiges de `Heritage` (vieux télésiège à x = −125) et les boutons « Build » de `EconomyProgression.Pads` (avec `PadService.SPOT_ALIAS`) : **57 contrôles, tous passent**. Surface décorable 25 959 m² (emprises des vestiges lues dans la Config au lieu des rectangles recopiés).
+
+### 5.5 Petits endroits : construction, effets en jeu, remboursement (2026-12-07)
+Constat du Lead après B6 : les 4 genres se construisent, mais (1) les lignes `Opens` de `Upgrades.SmallSpots` les vendaient aussi en pastilles (double achat possible dès qu'un objet serait relié à cette cible), (2) ils n'avaient pas de plafond de remboursement, (3) ils ne rapportaient rien (`VisitorRules` ne les connaît pas).
+
+**Source unique : `Config/EconomyProgression.SmallSpots`** (valeurs de l'étude §4.4, **inchangées**) :
+
+| Genre | Famille | Prix | Part de base | Recette par achat | € par client encaissé | Rentable en (24 / 31 clients/min) |
+|---|---|---|---|---|---|---|
+| `KidsSledRun` luge des enfants | Sled | 80 € | 30 % | 1,00 € | 0,300 € | 11,1 / 8,6 min |
+| `PhotoSpot` point photo | Shop | 60 € | 20 % | 2,00 € | 0,400 € | 6,2 / 4,8 min |
+| `SkiLockers` casiers à skis | Shop | 40 € | 50 % | 0,50 € | 0,250 € | 6,7 / 5,2 min |
+| `MulledWineStand` vin chaud | Shop | 300 € | 25 % | 4,00 € | 1,000 € | 12,5 / 9,7 min |
+
+`SmallSpotShareMax = 100` (part maximale atteignable : 50 + 30 + 12 = 92 points pour les casiers). `Economy.RefundCeilings` : `PhotoSpot` 6 000, `SkiLockers` 4 000, `KidsSledRun` 8 000, `MulledWineStand` 30 000 centimes (et `Chair` 120 000, signalé manquant dans `EconomyRules`).
+
+**Règles :**
+1. **Construction** : prix = `SmallSpots[kind].Cost`, un seul niveau, 1 par vallée. Démolir rembourse le prix payé (100 %, borné par le plafond). Les pastilles `Common` ne font **pas** partie du prix payé de l'objet : jamais remboursées.
+2. **Anciennes lignes `Opens`** (`Sled`, `Photo`, `Lockers`, `MulledWine`) : **neutralisées** (`minLevel = 99`, refus `Locked`), gardées seulement comme miroir de prix tant que `Config/Buildings` les lit ; ensuite **retirées**. Il ne reste que la ligne `Common`.
+3. **Ligne `Common`** (70 € × 1,4ⁿ, 10 pastilles, +3 points à **chaque** petit endroit construit) : **une seule progression pour la station**, achetable depuis le panneau de n'importe quel petit endroit dès qu'il en existe un. Elle ne doit pas être comptée par objet : sinon 4 petits endroits donneraient 4 × l'effet.
+4. **Effet en jeu, au guichet** : à chaque client **encaissé** (par le joueur ou un employé, client simulé ou agrégé), chaque petit endroit construit ajoute `part / 100` à un accumulateur propre à son genre ; dès que l'accumulateur atteint 1, le client achète (accumulateur − 1). Aucun hasard : exactement ⌊N × part⌋ achats sur N clients.
+   - part = min(`SmallSpotShareMax`, `SharePoints` + effet `SmallShare` des pastilles `Common` + arbre `SmallShare`, plafond 12) ;
+   - recette = arrondi(`PriceCents` × (1 + arbre `SmallPrice`, plafond 0,10) × multiplicateur de la Fête), ajoutée au paiement du client (même crédit « Customer », même XP par client : aucune XP en plus).
+5. **Visible dans le monde** (anti-pattern « visible seulement dans un menu ») : chaque vente est comptée par genre dans le rapport du pas ; le service affiche « +2,00 € » au-dessus du petit endroit et, si un figurant est visible, il fait un détour par le petit endroit (cosmétique, côté client).
+6. **Rien d'autre** : aucun effet sur la satisfaction, la réputation ni la beauté (catégorie Service). Un genre présent 2 fois (profil corrompu) ne compte qu'une fois. Station fermée : aucun encaissement, donc aucune vente.
+
+**Code proposé au Lead** (`Utilities/VisitorRules`, appelé dans `serveFront` après `TicketPrice` ; `env.counter.smallSpots` calculé par `VisitorService` à partir des bâtiments vivants, de `UpgradeService.GetTotals` et de `ProgressService.GetTreeTotals`) :
+```lua
+-- B6 (CONSTRUCTION_ENCADREE §5.5) : achats aux petits endroits d'un client encaissé (simulé ou agrégé).
+-- env.counter.smallSpots = { { kind = "PhotoSpot", sharePoints = 23, priceCents = 200 }, ... } (part déjà plafonnée).
+function VisitorRules.SmallSpotSales(state: SimState, env: StationEnv, report: StepReport): number
+	local counter = env.counter
+	local spots = if counter then counter.smallSpots else nil
+	if counter == nil or spots == nil then
+		return 0
+	end
+	local total = 0
+	for _, spot in spots do
+		local credit = (state.smallCredit[spot.kind] or 0) + math.clamp(spot.sharePoints, 0, 100) / 100
+		if credit >= 1 - EPSILON then
+			credit -= 1
+			local cents = math.floor(spot.priceCents * counter.spendMultiplier + 0.5)
+			total += cents
+			report.smallSales[spot.kind] = (report.smallSales[spot.kind] or 0) + 1
+		end
+		state.smallCredit[spot.kind] = credit
+	end
+	return total
+end
+-- dans serveFront : local paid = VisitorRules.TicketPrice(env, visitor.needsRental) + VisitorRules.SmallSpotSales(state, env, report)
+-- VisitorService, par genre construit (un seul par genre) :
+--   sharePoints = math.min(P.SmallSpotShareMax, spec.SharePoints + UpgradeRules.Effect(upgrades, "SmallShare") + tree.SmallShare)
+--   priceCents = math.floor(spec.PriceCents * (1 + tree.SmallPrice) + 0.5)
+```
+Types à ajouter par le Lead : `CounterEnv.smallSpots`, `SimState.smallCredit`, `StepReport.smallSales` (`Types/Visitor`).
+
+**Simulation** : `py -3 -I -X utf8 tools/validation/economy_small_spots_sim.py` (**exécutée le 2026-12-07 : 6 contrôles, tous passent**). Avant (code B6) : 0 €, jamais rentables. Après : rentables en 6 à 13 min à 24 clients/min (cible milieu de partie 10-30 min) ; aucun genre dominant dans la famille Shop ; les 4 petits endroits pèsent +1,95 € par client (20 % du paiement) sans pastille, +5,61 € au maximum. Observation : les pastilles `Common` 7 à 10 dépassent 60 min de rentabilité au débit de 25 min (valeurs de l'étude, à revoir avec la simulation de l'alpha).
+
+**Critères d'acceptation (testables)** :
+1. `EconomyRules.UpgradeCost` / `UpgradeRules.CheckStep` refusent toute pastille `Opens` de `SmallSpots` (`Locked`), et après leur retrait `Config/Buildings` lit `SmallSpots[kind].Cost` (même prix : 60, 40, 80, 300 €).
+2. `EconomyRules.MaxPaid("PhotoSpot", 1)` = 6 000 (idem 4 000, 8 000, 30 000) ; démolir rembourse le prix payé.
+3. Avec un point photo construit et 100 clients encaissés à part 20 : exactement 20 ventes et 40,00 € de plus (test Luau de `SmallSpotSales`) ; part 20 puis 23 au 51e client : 21 ventes.
+4. Pendant la Fête, une vente rapporte le double ; station sans petit endroit : paiement inchangé (tests existants de `TicketPrice` inchangés).
+5. Acheter les 10 pastilles `Common` depuis 2 petits endroits différents ne dépasse jamais 30 points ajoutés (une seule progression).
+6. En Play : construire le point photo, encaisser au guichet : « +2,00 € » apparaît au-dessus du point photo environ 1 client sur 5.
 
 ## 6. Besoins Art et UI
 ### 6.1 Art (art-blender-artist)

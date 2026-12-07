@@ -13,6 +13,9 @@ Contrôles :
    avec « un bouton visible par voie » : chaque achat est la tête de sa voie au moment où il a lieu.
 4. Cohérence boutons <-> sous-améliorations <-> employés (prix identiques, pastilles prises dans l'ordre).
 5. Sous-améliorations : longueurs, centimes entiers, prix croissants par ligne, barres de niveau réalisables.
+6. Petits endroits construits (B6, CONSTRUCTION_ENCADREE §5.5) : SmallSpots = valeurs de l'étude §4.4 (prix, part,
+   recette) ; anciennes lignes « Opens » de Upgrades.SmallSpots absentes ou neutralisées (miroir de prix, minLevel
+   >= 99 : aucun double achat) ; part maximale <= SmallSpotShareMax <= 100 ; Economy.RefundCeilings >= prix.
 """
 
 from __future__ import annotations
@@ -25,6 +28,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 CONFIG = os.path.join(ROOT, "src", "shared", "Config", "EconomyProgression.luau")
+ECONOMY = os.path.join(ROOT, "src", "shared", "Config", "Economy.luau")
 sys.path.insert(0, HERE)  # -I retire le dossier du script : on l'ajoute pour relire la simulation voisine
 import skilltree_xp_sim as SIM  # noqa: E402
 
@@ -322,6 +326,37 @@ def main():
         for k in ups:
             for ln in ups[k]["lines"]:
                 print(f"   {k}.{ln['id']} : {sum(ln['steps']) / 100:,.2f} € en {len(ln['steps'])} pastilles".replace(",", " "))
+
+    # 6. Petits endroits construits (B6) ------------------------------------------------------------------------
+    print("\n=== 6. Petits endroits construits (B6, CONSTRUCTION_ENCADREE §5.5) ===")
+    spots = cfg.get("SmallSpots") or {}
+    # Étude §4.4 / ARBRE §3.4 : (ancienne ligne, prix de construction, part en points, recette par achat), centimes.
+    study = {"KidsSledRun": ("Sled", 8000, 30, 100), "PhotoSpot": ("Photo", 6000, 20, 200),
+             "SkiLockers": ("Lockers", 4000, 50, 50), "MulledWineStand": ("MulledWine", 30000, 25, 400)}
+    chk("SmallSpots = 4 genres de l'étude (luge 80 €, photo 60 €, casiers 40 €, vin chaud 300 € ; parts et recettes)",
+        {k: (v["Line"], v["Cost"], v["SharePoints"], v["PriceCents"]) for k, v in spots.items()} == study)
+    small_lines = {ln["id"]: ln for ln in ups["SmallSpots"]["lines"]}
+    bad6 = []
+    for kind, v in spots.items():
+        ln = small_lines.get(v["Line"])
+        if ln is not None and not (ln["steps"] == [v["Cost"]] and (ln.get("minLevel") or 0) >= 99):
+            bad6.append(f"{v['Line']} (prix {ln['steps']}, minLevel {ln.get('minLevel')})")
+    chk("anciennes lignes « Opens » : absentes, ou miroir du prix et jamais achetables (minLevel >= 99)", not bad6,
+        ", ".join(bad6))
+    chk("aucune ligne « Opens » achetable dans Upgrades.SmallSpots", all(
+        (ln.get("minLevel") or 0) >= 99 for ln in ups["SmallSpots"]["lines"] if ln["effect"] == "Opens"))
+    common = sum(sum(ln["perStep"]) for ln in ups["SmallSpots"]["lines"] if ln["effect"] == "SmallShare")
+    tree_cap = tree["Caps"]["SmallShare"]
+    share_max = cfg.get("SmallSpotShareMax", 0)
+    worst = max((v["SharePoints"] for v in spots.values()), default=0) + common + tree_cap
+    chk(f"part maximale atteignable {worst} points (base + Common {common} + arbre {tree_cap}) <= SmallSpotShareMax "
+        f"{share_max} <= 100", bool(spots) and worst <= share_max <= 100)
+    eco = open(ECONOMY, encoding="utf-8").read()
+    block = eco[eco.index("RefundCeilings = {"):]
+    block = block[:block.index("}")]
+    ceilings = {k: int(v.replace("_", "")) for k, v in re.findall(r"(\w+)\s*=\s*([\d_]+)", block)}
+    chk("Economy.RefundCeilings >= prix de construction des 4 petits endroits", all(
+        ceilings.get(k, 0) >= v["Cost"] for k, v in spots.items()), f"{ {k: ceilings.get(k) for k in spots} }")
 
     print("\nRésultat :", f"TOUS LES CONTRÔLES PASSENT ({len(results)})" if all(results) else
           f"AU MOINS UN CONTRÔLE ÉCHOUE ({results.count(False)} sur {len(results)})")

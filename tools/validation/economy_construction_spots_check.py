@@ -2,12 +2,21 @@
 
 Propriétaire : game-economy-designer. Référence : docs/design/CONSTRUCTION_ENCADREE.md (§3, §5.4).
 Usage (depuis n'importe quel dossier) : py -I -X utf8 tools/validation/economy_construction_spots_check.py [-v] [--table]
-Python 3 standard, sans dépendance. Lit src/shared/Config/ValleyTemplate.luau (lecture seule) pour les zones, le Spawn
-et les emplacements fixes du Réveil (`Spots`) ; les emplacements proposés sont recopiés ci-dessous (miroir du §3 de la
-spec : à reporter par le Lead dans Config/ValleyTemplate, puis ce script lira la Config).
+Python 3 standard, sans dépendance. Tout est LU dans la Config (lecture seule, aucune copie) :
+- src/shared/Config/ValleyTemplate.luau : zones, Spawn, limites, places fixes du Réveil (`Spots`), `Emplacements`
+  (liste `spot(...)`), `EmplacementFamilies` (genres acceptés, plafond, étape), `Alleys`, `AlleyHalfWidth`,
+  `SpotStudsPerMeter`, `Lines.EmileChair` (gare aval du vieux télésiège) ;
+- src/shared/Config/Heritage.luau : vestiges d'Émile (position, emprise en studs) ; le vieux télésiège est à x = -125
+  depuis DEC-051 ;
+- src/shared/Config/EconomyProgression.luau : boutons « Build » du Réveil (location, garage) ;
+- src/server/Services/PadService.luau : table SPOT_ALIAS (ancien nom de place -> emplacement), contrôle 9.
+Restent propres au script : noms affichés des familles, repère de façade de chaque famille, réserves qui ne sont pas
+des objets de la Config (guichet, file, pied des pistes, terrasse de la buvette, Spawn) et lieux de beauté.
+2026-12-07 (B6, demande du Lead) : lecture des emplacements dans la Config au lieu d'une copie ; contrôle 9 sur la
+chaîne réelle bouton -> emplacement ; réserve du vieux télésiège lue dans Heritage (x = -125).
 
 Unités : positions en MÈTRES du repère local de la vallée (comme ValleyTemplate) ; tailles d'emplacement en STUDS
-(comme Config/Buildings, échelle de l'avatar), converties ici avec StudsPerMeter = 2,5 (Config/World).
+(comme Config/Buildings, échelle de l'avatar), converties avec ValleyTemplate.SpotStudsPerMeter (2,5 = Config/World).
 Orientation : cran 0..23 de 15° ; seuls 0, 6, 12, 18 sont utilisés (façade vers -Z, -X, +Z, +X ; convention de
 Config/Heritage.ClosedSign : -90° = façade vers +X).
 
@@ -24,7 +33,8 @@ Contrôles (« toujours harmonieux » = vrai pour TOUTES les combinaisons de cho
 8. Décor libre : surface décorable du front de neige (hors emplacements, allées, réserves) >= 70 % de la zone ;
    beauté : pour chaque emplacement de la location, >= 600 m² décorables comptés pour la location (lieu le plus
    proche à moins de 30 m, GDD §10.3).
-9. Réveil : les emplacements « A » de la location et du garage sont aux places des boutons (ValleyTemplate.Spots).
+9. Réveil : chaque bouton « Build » de la location et du garage pose sur l'emplacement « A » de sa famille (étape
+   Awakening), via PadService.SPOT_ALIAS si le bouton porte encore un ancien nom de place.
 10. Nombre de configurations différentes de la station (produit des choix).
 """
 
@@ -39,86 +49,45 @@ from itertools import combinations
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 TEMPLATE = os.path.join(ROOT, "src", "shared", "Config", "ValleyTemplate.luau")
+HERITAGE = os.path.join(ROOT, "src", "shared", "Config", "Heritage.luau")
+PROGRESSION = os.path.join(ROOT, "src", "shared", "Config", "EconomyProgression.luau")
+PAD_SERVICE = os.path.join(ROOT, "src", "server", "Services", "PadService.luau")
 VERBOSE = "-v" in sys.argv
 TABLE = "--table" in sys.argv
-STUDS_PER_METER = 2.5
+NUM = r"(-?[\d.]+)"
 
 # ---------------------------------------------------------------------------
-# Familles d'emplacements (spec §3.2). maxCount = objets de la famille posés en même temps au plus.
+# Familles d'emplacements (spec §3.2) : genres acceptés, plafond et étape LUS dans EmplacementFamilies ; ici seulement
+# le nom affiché et le repère vers lequel la façade doit regarder ("place" = place du guichet, "up" = vers les pistes,
+# "down" = vers la vallée, "slopes" = vers le milieu du domaine).
 # ---------------------------------------------------------------------------
-FAMILIES = {
-    "Rental": dict(name="Location", accepts=["Rental"], maxCount=1, stage="Réveil (A) puis carnet"),
-    "Groomer": dict(name="Garage de la dameuse", accepts=["Groomer"], maxCount=1, stage="Réveil (A) puis carnet"),
-    "Shop": dict(name="Petit commerce", accepts=["PhotoSpot", "SkiLockers", "MulledWineStand"], maxCount=3,
-                 stage="carnet"),
-    "Sled": dict(name="Piste de luge des enfants", accepts=["KidsSledRun"], maxCount=1, stage="carnet"),
-    "School": dict(name="École de ski", accepts=["SkiSchool"], maxCount=1, stage="alpha"),
-    "Hotel": dict(name="Hôtel", accepts=["Hotel"], maxCount=1, stage="alpha"),
-    "AltBar": dict(name="Bar d'altitude", accepts=["AltitudeBar"], maxCount=1, stage="alpha (provisoire)"),
-    "Treehouse": dict(name="Cabane dans les arbres", accepts=["Treehouse"], maxCount=1, stage="alpha (provisoire)"),
-    "Summit": dict(name="Grand chalet du sommet", accepts=["SummitChalet"], maxCount=1,
-                   stage="après l'alpha (provisoire, secret)"),
+FAMILY_INFO = {
+    "Rental": ("Location", "place"),
+    "Groomer": ("Garage de la dameuse", "up"),
+    "Shop": ("Petit commerce", "place"),
+    "Sled": ("Piste de luge des enfants", "down"),
+    "School": ("École de ski", "place"),
+    "Hotel": ("Hôtel", "down"),
+    "AltBar": ("Bar d'altitude", "slopes"),
+    "Treehouse": ("Cabane dans les arbres", "slopes"),
+    "Summit": ("Grand chalet du sommet", "down"),
 }
-
-# (id, famille, x m, z m, rot cran, taille X studs, taille Z studs, lieu, repère de façade (x, z) en m)
-# lieu : "Front" (front de neige, zone Building) ; "Altitude" (hors zones, terrasse à modeler) ; "Outside" (hors gabarit)
 PLACE = (20.0, -70.0)  # place du guichet (devant le comptoir, la file)
-SPOTS = [
-    ("Rental_A", "Rental", -5, -45, 0, 32, 26, "Front", PLACE),
-    ("Rental_B", "Rental", -30, -68, 18, 32, 26, "Front", PLACE),
-    ("Rental_C", "Rental", 90, -50, 6, 32, 26, "Front", PLACE),
-    ("Groomer_A", "Groomer", -40, -40, 12, 24, 32, "Front", "up"),
-    ("Groomer_B", "Groomer", -85, -30, 12, 24, 32, "Front", "up"),
-    ("Groomer_C", "Groomer", 125, -30, 12, 24, 32, "Front", "up"),
-    ("Shop_1", "Shop", 0, -25, 0, 16, 16, "Front", PLACE),
-    ("Shop_2", "Shop", 72, -30, 6, 16, 16, "Front", PLACE),
-    ("Shop_3", "Shop", 25, -95, 12, 16, 16, "Front", PLACE),
-    ("Shop_4", "Shop", -25, -45, 18, 16, 16, "Front", PLACE),
-    ("Sled_A", "Sled", -105, -50, 0, 20, 60, "Front", "down"),
-    ("Sled_B", "Sled", 140, -60, 0, 20, 60, "Front", "down"),
-    ("School_A", "School", -75, -75, 18, 48, 40, "Front", PLACE),
-    ("School_B", "School", 100, -85, 6, 48, 40, "Front", PLACE),
-    ("Hotel_A", "Hotel", -100, -100, 0, 64, 44, "Front", "down"),
-    ("Hotel_B", "Hotel", 125, -98, 0, 64, 44, "Front", "down"),
-    ("AltBar_A", "AltBar", -164, 345, 18, 32, 24, "Altitude", "slopes"),
-    ("AltBar_B", "AltBar", -164, 310, 18, 32, 24, "Altitude", "slopes"),
-    ("AltBar_C", "AltBar", -164, 275, 18, 32, 24, "Altitude", "slopes"),
-    ("Treehouse_A", "Treehouse", -182, 90, 18, 24, 24, "Altitude", "slopes"),
-    ("Treehouse_B", "Treehouse", -182, 150, 18, 24, 24, "Altitude", "slopes"),
-    ("Treehouse_C", "Treehouse", 150, 120, 6, 24, 24, "Altitude", "slopes"),
-    ("Summit_A", "Summit", -60, 520, 0, 64, 48, "Outside", "down"),
-    ("Summit_B", "Summit", 60, 520, 0, 64, 48, "Outside", "down"),
-]
 
-# Objets fixes et réserves (rectangles min x, min z, max x, max z en m). Spec §3.1.
+# Réserves qui ne sont pas des objets de la Config (rectangles min x, min z, max x, max z en m). Spec §3.1.
+# Les vestiges d'Émile (Heritage) et la gare aval du télésiège (Lines.EmileChair) sont ajoutés à la lecture.
 RESERVES = {
     "guichet (2 comptoirs + tapis)": (12, -62, 28, -54),
     "file du guichet (12 visibles)": (16, -78, 24, -62),
     "panneau d'accueil": (-25, -93, -15, -87),
     "vieille buvette + terrasse": (53, -78, 67, -64),
     "Spawn (disque 8 m)": (-8, -108, 8, -92),
-    "clôture d'Émile": (-67, -21.5, -53, -18.5),
     "pied des pistes (arrivées, file du téléski)": (0, -18, 60, -3),
-    "gare aval du télésiège (couloir gauche, recommandé)": (-135, -15, -115, -3),
-    "gare historique": (-163, -67.2, -153, -52.8),
-    "panneau « Station fermée »": (-158, -97, -154, -93),
-    "vieux télésiège d'Émile (vestige actuel x = 112)": (110, 40, 114, 240),
-    "vieux panneau vert": (-165, 38, -161, 42),
-    "vieux panneau bleu": (-165, 198, -161, 202),
-    "vieux panneau rouge": (114, 318, 118, 322),
 }
+HERITAGE_MARGIN = 1.0  # m autour de l'emprise d'un vestige (panneau de 1,6 × 0,8 m tourné : réserve ≈ 3,8 × 3,2 m)
+CHAIR_FOOT_HALF = 10.0  # m : gare aval du télésiège = x ± 10 m, z de -15 à -3 m (front de neige, sous la ligne)
 # Décors posés par les boutons du Réveil (ValleyTemplate.Spots), lus dans la Config : réserve de 1,5 m autour.
 PAD_DECOR = ["Fir1", "Bench1", "Lantern1", "Bunting1", "Sled1", "FlagPole1", "Deckchair1"]
-
-# Allées des skieurs (segments, m) : 6 m de large, ni emplacement ni décor. Spec §3.1.
-ALLEYS = {
-    "A1 entrée -> file du guichet": ((-30, -112), (20, -78)),
-    "A2 guichet -> téléski": ((30, -58), (42, -3)),
-    "A3 arrivée des pistes -> buvette": ((18, -3), (55, -64)),
-    "A4 buvette -> sortie": ((60, -78), (30, -112)),
-    "A5 pied des pistes -> télésiège": ((0, -12), (-125, -12)),
-}
-ALLEY_HALF = 3.0
 
 # Lieux de beauté (GDD §10.3) : café = buvette ; pied des pistes = point de la zone le plus proche de la gare aval
 # du téléski conseillé (≈ (45, 12) m).
@@ -144,13 +113,76 @@ def read_template():
     spawn = re.search(r'Spawn\s*=\s*Vector2\.new\((-?[\d.]+),\s*(-?[\d.]+)\)', src)
     bmin = re.search(r'BoundsMin\s*=\s*Vector2\.new\((-?[\d.]+),\s*(-?[\d.]+)\)', src)
     bmax = re.search(r'BoundsMax\s*=\s*Vector2\.new\((-?[\d.]+),\s*(-?[\d.]+)\)', src)
+    # Emplacements : appels spot("Id", "Famille", x, z, rot, tailleX, tailleZ, "Lieu") de la liste SPOT_LIST.
+    emplacements = [
+        (i, fam, float(x), float(z), int(rot), float(sx), float(sz), place)
+        for i, fam, x, z, rot, sx, sz, place in re.findall(
+            r'spot\(\s*"(\w+)",\s*"(\w+)",\s*' + NUM + r',\s*' + NUM + r',\s*(\d+),\s*' + NUM + r',\s*' + NUM
+            + r',\s*"(\w+)"\s*\)', src)]
+    fam_block = src[src.index("ValleyTemplate.EmplacementFamilies"):src.index("ValleyTemplate.AlleyHalfWidth")]
+    families = {}
+    for name, accepts, max_count, stage in re.findall(
+            r'(\w+)\s*=\s*table\.freeze\(\{\s*accepts\s*=\s*table\.freeze\(\{([^}]*)\}\),\s*maxCount\s*=\s*(\d+),'
+            r'\s*stage\s*=\s*"(\w+)"', fam_block):
+        families[name] = dict(accepts=re.findall(r'"(\w+)"', accepts), maxCount=int(max_count), stage=stage)
+    alleys = {}
+    for i, a1, a2, b1, b2 in re.findall(
+            r'id\s*=\s*"(\w+)",\s*a\s*=\s*Vector2\.new\(' + NUM + r',\s*' + NUM + r'\),\s*b\s*=\s*Vector2\.new\('
+            + NUM + r',\s*' + NUM + r'\)', src):
+        a, b = (float(a1), float(a2)), (float(b1), float(b2))
+        alleys[f"{i} ({a[0]:g} ; {a[1]:g}) -> ({b[0]:g} ; {b[1]:g})"] = (a, b)
+    half = float(re.search(r'ValleyTemplate\.AlleyHalfWidth\s*=\s*' + NUM, src)[1])
+    spm = float(re.search(r'ValleyTemplate\.SpotStudsPerMeter\s*=\s*' + NUM, src)[1])
+    chair = re.search(r'EmileChair\s*=\s*table\.freeze\(\{[^}]*?bottom\s*=\s*Vector2\.new\(' + NUM + r',\s*' + NUM
+                      + r'\)', src, re.S)
     return dict(zones=zones, spots=spots, spawn=(float(spawn[1]), float(spawn[2])),
-                bounds=(float(bmin[1]), float(bmin[2]), float(bmax[1]), float(bmax[2])))
+                bounds=(float(bmin[1]), float(bmin[2]), float(bmax[1]), float(bmax[2])),
+                emplacements=emplacements, families=families, alleys=alleys, alley_half=half, studs_per_meter=spm,
+                chair_bottom=(float(chair[1]), float(chair[2])) if chair else None)
 
 
-def rect_of(spot):
-    _, _, x, z, rot, sx, sz, _, _ = spot
-    w, d = sx / STUDS_PER_METER, sz / STUDS_PER_METER
+def read_heritage(studs_per_meter):
+    """Vestiges d'Émile : rectangle englobant (m) de l'emprise en studs, tournée de rotDeg ; marge HERITAGE_MARGIN."""
+    src = open(HERITAGE, encoding="utf-8").read()
+    out = {}
+    for block in re.findall(r'\n\t\t(\w+) = \{\n(.*?)\n\t\t\},', src, re.S):
+        name, body = block
+        name_m = re.search(r'displayName\s*=\s*"([^"]+)"', body)
+        x, z = re.search(r'\bx\s*=\s*' + NUM, body), re.search(r'\bz\s*=\s*' + NUM, body)
+        size = re.search(r'size\s*=\s*Vector2\.new\(' + NUM + r',\s*' + NUM + r'\)', body)
+        if size is None:  # constante locale (ex. size = SIGN_SIZE)
+            const = re.search(r'size\s*=\s*([A-Z_]+)\s*,', body)
+            size = const and re.search(r'local\s+' + const[1] + r'\s*=\s*Vector2\.new\(' + NUM + r',\s*' + NUM + r'\)',
+                                       src)
+        if not (x and z and size):
+            continue  # ex. la buvette (emprise du café) : réserve « vieille buvette + terrasse » du script
+        rot = re.search(r'rotDeg\s*=\s*' + NUM, body)
+        a = math.radians(float(rot[1]) if rot else 0.0)
+        w, d = float(size[1]) / studs_per_meter, float(size[2]) / studs_per_meter
+        hw = (abs(math.cos(a)) * w + abs(math.sin(a)) * d) / 2 + HERITAGE_MARGIN
+        hd = (abs(math.sin(a)) * w + abs(math.cos(a)) * d) / 2 + HERITAGE_MARGIN
+        cx, cz = float(x[1]), float(z[1])
+        label = f"{name_m[1] if name_m else name} (Heritage.{name}, x = {cx:g})"
+        out[label] = (cx - hw, cz - hd, cx + hw, cz + hd)
+    return out
+
+
+def read_build_pads():
+    """Boutons « Build » du Réveil (EconomyProgression.Pads) : (id, cible, place) ; table SPOT_ALIAS de PadService."""
+    src = open(PROGRESSION, encoding="utf-8").read()
+    pads = re.findall(r'id\s*=\s*"(\w+)",\s*lane\s*=\s*"\w+",\s*price\s*=\s*\d+,\s*effect\s*=\s*"Build",\s*'
+                      r'target\s*=\s*"(\w+)",\s*spot\s*=\s*"(\w+)"', src)
+    alias = {}
+    if os.path.exists(PAD_SERVICE):
+        m = re.search(r'SPOT_ALIAS[^=]*=\s*table\.freeze\(\{([^}]*)\}', open(PAD_SERVICE, encoding="utf-8").read())
+        if m:
+            alias = dict(re.findall(r'(\w+)\s*=\s*"(\w+)"', m[1]))
+    return pads, alias
+
+
+def rect_of(spot, studs_per_meter):
+    _, _, x, z, rot, sx, sz, _ = spot
+    w, d = sx / studs_per_meter, sz / studs_per_meter
     if rot in (6, 18):
         w, d = d, w
     return (x - w / 2, z - d / 2, x + w / 2, z + d / 2)
@@ -200,9 +232,18 @@ def main():
 
     building = tpl["zones"]["Building"][0]
     corridors = tpl["zones"].get("Slope", []) + tpl["zones"].get("Lift", [])
+    SPOTS, FAMILIES, ALLEYS = tpl["emplacements"], tpl["families"], tpl["alleys"]
+    ALLEY_HALF, SPM = tpl["alley_half"], tpl["studs_per_meter"]
     print(f"Gabarit lu : {os.path.relpath(TEMPLATE, ROOT)} ; zone Building {building} ; {len(corridors)} couloirs ; "
           f"Spawn {tpl['spawn']}")
-    rects = {s[0]: rect_of(s) for s in SPOTS}
+    print(f"Config lue : {len(SPOTS)} emplacements, {len(FAMILIES)} familles, {len(ALLEYS)} allées "
+          f"(demi-largeur {ALLEY_HALF:g} m), {SPM:g} studs/m ; ligne EmileChair, gare aval {tpl['chair_bottom']}")
+    chk("Config lue : au moins 1 emplacement, 1 famille, 1 allée, la ligne EmileChair",
+        SPOTS and FAMILIES and ALLEYS and tpl["chair_bottom"] is not None)
+    chk("chaque famille a un nom et un repère de façade dans le script",
+        set(FAMILIES) <= set(FAMILY_INFO) and all(s[1] in FAMILIES for s in SPOTS),
+        f"{sorted(set(FAMILIES) - set(FAMILY_INFO))} {[s[0] for s in SPOTS if s[1] not in FAMILIES]}")
+    rects = {s[0]: rect_of(s, SPM) for s in SPOTS}
     by_family = {}
     for s in SPOTS:
         by_family.setdefault(s[1], []).append(s)
@@ -210,7 +251,7 @@ def main():
     print("\n=== 1. Familles : 2 à 4 choix, et le dernier objet garde 2 choix ===")
     for fam, spec in FAMILIES.items():
         n = len(by_family.get(fam, []))
-        chk(f"{spec['name']} ({fam}) : {n} emplacements, plafond {spec['maxCount']}",
+        chk(f"{FAMILY_INFO.get(fam, (fam,))[0]} ({fam}) : {n} emplacements, plafond {spec['maxCount']}",
             2 <= n <= 4 and n >= spec["maxCount"] + 1)
     ids = [s[0] for s in SPOTS]
     chk("identifiants uniques, ≤ 16 caractères, forme Famille_X", len(set(ids)) == len(ids) and all(
@@ -242,6 +283,13 @@ def main():
 
     print("\n=== 4. Objets fixes et réserves (écart ≥ 2 m) ===")
     reserves = dict(RESERVES)
+    reserves.update(read_heritage(SPM))
+    cx = tpl["chair_bottom"][0]
+    reserves[f"gare aval du télésiège (Lines.EmileChair, x = {cx:g})"] = (cx - CHAIR_FOOT_HALF, -15, cx + CHAIR_FOOT_HALF, -3)
+    chair_res = [k for k in reserves if k.startswith("Vieux télésiège")]
+    chk("vieux télésiège d'Émile lu dans Heritage, sur la ligne EmileChair (DEC-051, x = -125)", len(chair_res) == 1 and
+        abs((reserves[chair_res[0]][0] + reserves[chair_res[0]][2]) / 2 - cx) < 0.5 and abs(cx + 125) < 0.5,
+        f"{chair_res} ; ligne x = {cx:g}")
     for name in PAD_DECOR:
         x, z, _ = tpl["spots"][name]
         reserves[f"décor du Réveil {name}"] = (x - 1.5, z - 1.5, x + 1.5, z + 1.5)
@@ -273,7 +321,8 @@ def main():
     bad = []
     for s in SPOTS:
         fx, fz = FACADE[s[4]]
-        look = s[8]
+        look = FAMILY_INFO[s[1]][1]
+        look = PLACE if look == "place" else look
         if look == "up":
             tx, tz = 0, 1
         elif look == "down":
@@ -323,19 +372,39 @@ def main():
                 n += 1
         chk(f"beauté de la location en {s[0]} : {n} m² décorables comptés pour elle", n >= 600)
 
-    print("\n=== 9. Réveil : emplacements A = places des boutons ===")
-    for spot_id, pad_spot in (("Rental_A", "RentalCabin"), ("Groomer_A", "Garage")):
-        s = next(t for t in SPOTS if t[0] == spot_id)
-        px, pz, prot = tpl["spots"][pad_spot]
-        chk(f"{spot_id} = ValleyTemplate.Spots.{pad_spot} ({px:g}, {pz:g})", (s[2], s[3]) == (px, pz))
-        if s[4] != prot:
-            print(f"   note : orientation proposée {s[4]} (Config actuelle {prot}) : à reporter par le Lead")
+    print("\n=== 9. Réveil : boutons « Build » -> emplacement A de la famille ===")
+    pads, alias = read_build_pads()
+    by_id = {t[0]: t for t in SPOTS}
+    targets = {"Rental", "Groomer"}
+    seen = set()
+    for pad_id, target, place in pads:
+        if target not in targets:
+            continue
+        spot_id = place if place in by_id else alias.get(place)
+        s = by_id.get(spot_id)
+        fam = FAMILIES.get(s[1]) if s else None
+        ok = (s is not None and fam is not None and target in fam["accepts"] and spot_id.endswith("_A")
+              and fam["stage"] == "Awakening")
+        seen.add(target)
+        via = f" via SPOT_ALIAS.{place}" if place != spot_id else ""
+        chk(f"bouton {pad_id} ({target}) -> {spot_id}{via}", ok, f"place {place}, emplacement {s}")
+    chk("un bouton « Build » pour la location et pour le garage", seen == targets, f"{sorted(seen)}")
+    legacy = [k for k in ("RentalCabin", "Garage") if k in tpl["spots"]]
+    if legacy:
+        print(f"   note : ValleyTemplate.Spots.{', .'.join(legacy)} ne sont plus lus par ce script (redondants avec "
+              "Emplacements ; encore lus ailleurs : voir le rapport au Lead)")
 
     print("\n=== 10. Configurations ===")
     def arrangements(n_spots, n_items):
         return math.perm(n_spots, n_items)
-    now = arrangements(3, 1) * arrangements(3, 1) * arrangements(4, 3) * arrangements(2, 1)
-    alpha = now * 2 * 2 * 3 * 3
+    now, alpha = 1, 1
+    for fam, spec in FAMILIES.items():
+        n = arrangements(len(by_family.get(fam, [])), spec["maxCount"])
+        if spec["stage"] in ("Awakening", "Notebook"):
+            now *= n
+        elif spec["stage"] == "Alpha":
+            alpha *= n
+    alpha *= now
     print(f"   à 15 min (location × garage × 3 petits commerces × luge) : {now} stations différentes")
     print(f"   avec l'alpha (× école × hôtel × bar d'altitude × cabane) : {alpha}")
     chk("au moins 100 configurations dès le carnet", now >= 100)
@@ -345,8 +414,8 @@ def main():
         print("|---|---|---|---|---|---|---|---|")
         names = {0: "-Z (bas)", 6: "-X (gauche)", 12: "+Z (pistes)", 18: "+X (droite)"}
         for s in SPOTS:
-            print(f"| `{s[0]}` | {FAMILIES[s[1]]['name']} | {s[2]:g} ; {s[3]:g} | {s[2] * 2.5:g} ; {s[3] * 2.5:g} | {s[4]} "
-                  f"| {names[s[4]]} | {s[5]} × {s[6]} | {s[5] / 2.5:.1f} × {s[6] / 2.5:.1f} |".replace(".", ","))
+            print(f"| `{s[0]}` | {FAMILY_INFO[s[1]][0]} | {s[2]:g} ; {s[3]:g} | {s[2] * SPM:g} ; {s[3] * SPM:g} | {s[4]} "
+                  f"| {names[s[4]]} | {s[5]} × {s[6]} | {s[5] / SPM:.1f} × {s[6] / SPM:.1f} |".replace(".", ","))
 
     print("\nRésultat :", f"TOUS LES CONTRÔLES PASSENT ({len(results)})" if all(results) else
           f"AU MOINS UN CONTRÔLE ÉCHOUE ({results.count(False)} sur {len(results)})")
