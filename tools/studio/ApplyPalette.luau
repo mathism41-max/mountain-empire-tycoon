@@ -39,7 +39,7 @@ local PALETTE: { [string]: Entry } = {
 	FabricCream = { material = "Fabric", color = "EDE3CF", collide = false }, -- toiles claires : transats, banderoles
 	Fir = { material = "Grass", color = "1F3B2D", collide = false }, -- aiguilles de sapin
 	Rock = { material = "Rock", color = "7A7D84", collide = true }, -- rochers, falaises proches
-	RockFar = { material = "SmoothPlastic", color = "7F93B0", collide = false }, -- roche lointaine (perspective bleutee)
+	RockFar = { material = "SmoothPlastic", color = "4E596B", collide = false }, -- roche lointaine (DEC-046 : #4E596B, se detache de la brume)
 	SnowFar = { material = "SmoothPlastic", color = "DCE6F3", collide = false }, -- neige lointaine
 }
 

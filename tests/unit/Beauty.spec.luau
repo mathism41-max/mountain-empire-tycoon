@@ -525,6 +525,19 @@ return function(test: TestKit.TestFn)
 				CollabGrant = true,
 				CollabRespond = true,
 				CollabRevoke = true,
+				-- Refonte (B1) : intentions seulement (identifiant, poste, qualité, genre de boost), refusées "Unavailable"
+				-- tant que B2 ne les a pas branchées ; aucune ne transporte de beauté, de note, de prix ni d'XP
+				-- (Utilities/RefonteRequests, Refonte.spec).
+				PadBuy = true,
+				StepBuy = true,
+				PostHire = true,
+				PostTrain = true,
+				CounterServe = true,
+				SkillUnlock = true,
+				SkillRespec = true,
+				MasteryBuy = true,
+				BoostActivate = true,
+				DailyGiftOpen = true,
 			}
 			for name, spec in Network.Remotes do
 				if spec.direction ~= "ToClient" then

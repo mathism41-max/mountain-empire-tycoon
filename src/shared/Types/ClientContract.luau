@@ -3,6 +3,7 @@
 -- Le client LIT ces attributs et ÉCOUTE ces messages ; il n'écrit jamais rien qui fasse autorité.
 -- Référence : docs/TechnicalArchitecture.md §3 et §4.
 
+local Refonte = require(script.Parent.Refonte)
 local Station = require(script.Parent.Station)
 
 -- Attributs posés par le serveur sur l'objet Player (répliqués à tous les clients).
@@ -76,6 +77,59 @@ local PlayerAttributes = table.freeze({
 	LiftPassPrice = "LiftPassPrice", -- number : CENTIMES du forfait domaine en vigueur (500 : 1 remontée, 800 : 2)
 	Attractiveness = "Attractiveness", -- number : multiplicateur d'arrivées du domaine (1 = aucun bonus), au centième
 	OperatingLifts = "OperatingLifts", -- number : remontées en service (valides et reliées à une piste valide)
+	-- Refonte des 10 premières minutes (DEC-040 à DEC-046, Types/Refonte ; posés par les services de B2 au chargement
+	-- AVANT DataState = "Loaded", puis seulement si la valeur change ; absents avant B2 : l'interface tolère nil).
+	Phase = "Phase", -- string : "Awakening" (boutons au sol) | "FreeBuild" (carnet d'Émile acheté)
+	PadsVisible = "PadsVisible", -- string : « idChantier,idPetitPlus » (Work puis Small ; "" pour une voie vide)
+	PadsBought = "PadsBought", -- number : boutons achetés (planche d'avancement « 9 / 43 »)
+	PadsTotal = "PadsTotal", -- number : boutons de la phase du Réveil (Config)
+	ArrivalsPerMinute = "ArrivalsPerMinute", -- number : skieurs/min qui arrivent, au dixième (calcul serveur)
+	SkiersPresent = "SkiersPresent", -- number : skieurs présents (servis récents + files), affichage du HUD
+	Level = "Level", -- number : niveau du joueur (1..)
+	Xp = "Xp", -- number : XP dans le niveau en cours
+	XpNeeded = "XpNeeded", -- number : R(niveau), XP du niveau en cours (barre fine)
+	SkillPoints = "SkillPoints", -- number : ❄ disponibles (dérivés, SkillTreeRules.AvailablePoints)
+	Skills = "Skills", -- string : compétences acquises, identifiants triés séparés par des virgules
+	Mastery = "Mastery", -- string : « BRANCHE=n » séparés par des virgules (maîtrises, cosmétique)
+	Crew = "Crew", -- string : « Poste=embauché(0|1):Speed:Kindness:Extra » séparés par des virgules (ex. « Tickets=1:2:1:0 »)
+	BoostStock = "BoostStock", -- string : « Party=n,Speed=n » (boosts gratuits en réserve)
+	PartyEndsAt = "PartyEndsAt", -- number : fin de la Fête (secondes UNIX serveur ; comparer à workspace:GetServerTimeNow()), 0 = aucune
+	SpeedEndsAt = "SpeedEndsAt", -- number : fin du boost Vitesse, 0 = aucun
+	PartyLeftToday = "PartyLeftToday", -- number : secondes de Fête encore activables ce jour réel
+	DailyNextDay = "DailyNextDay", -- number : prochain jour du cadeau (1..7)
+	DailyStreak = "DailyStreak", -- number : jours récupérés au total (« Série : 12 jours »)
+	DailyReadyAt = "DailyReadyAt", -- number : secondes UNIX serveur où le cadeau sera prêt (0 ou passé = prêt)
+	DecorsOwed = "DecorsOwed", -- string : décorations offertes à poser (genres séparés par des virgules)
+})
+
+-- Refonte : bouton au sol (Model Station/Pad_<PadId>, PadService, B2). Lecture seule côté client : l'état « trop cher /
+-- disponible », le remplissage de l'anneau et « encore 18 s » se calculent avec Cents et IncomePerMinute ; l'achat
+-- n'envoie que l'identifiant (PadBuy). La position vient du gabarit (spot), jamais du client.
+local PadAttributes = table.freeze({
+	PadId = "PadId", -- string : identifiant de Config/EconomyProgression.Pads
+	OwnerUserId = "OwnerUserId", -- number
+	Lane = "Lane", -- string : "Work" | "Small"
+	Price = "Price", -- number : CENTIMES (prix serveur)
+	State = "PadState", -- string : "Locked" | "Open" (Types/Refonte.PadServerState)
+	Condition = "Condition", -- string : condition affichée si Locked (ex. "Stars2"), "" sinon
+	HoldSeconds = "HoldSeconds", -- number : 0 ou 0,5 (confort client au-delà de 50 €)
+	Icon = "Icon", -- string : clé d'icône pour l'ui-ux (genre de l'objet construit)
+})
+
+-- Refonte : comptoir d'un poste (Model Station/Counter_<Post>, CounterService, B2). Mis à jour au changement seulement
+-- (arrivée ou départ d'un client, embauche) : le client anime l'anneau de patience avec FrontAt + PatienceSeconds.
+local CounterAttributes = table.freeze({
+	Post = "Post", -- string : "Tickets" | "Rental" | "Bar"
+	OwnerUserId = "OwnerUserId", -- number
+	QueueLength = "QueueLength", -- number : clients dans la file (le 1er compris)
+	FrontAt = "FrontAt", -- number : secondes UNIX serveur où le 1er client est arrivé au comptoir, 0 = personne
+	FrontWant = "FrontWant", -- string : "Pass" | "Pack" | "Snack" (bulle), "" = personne
+	FrontPrice = "FrontPrice", -- number : CENTIMES que paiera le 1er client (Fête comprise), 0 = personne
+	PatienceSeconds = "PatienceSeconds", -- number : patience du 1er client, 0 = infinie (avant la 1re embauche, ACC_SB)
+	Staffed = "Staffed", -- boolean : un employé tient le poste
+	StaffCount = "StaffCount", -- number : employés au poste (1 + Renfort)
+	MatX = "MatX", -- number : tapis de service, repère local (studs) : invite « [Carré] Encaisser »
+	MatZ = "MatZ",
 })
 
 -- Attributs de Workspace (cycle jour / nuit de l'alpha, DayCycleService). Le client recalcule l'heure exacte avec
@@ -123,6 +177,9 @@ local BuildingAttributes = table.freeze({
 	-- Phase 3 (tranche B : palette et rotation fine, CustomizeRules) :
 	Colors = "Colors", -- string : « c1,c2,c3 », indices de palette (0 = couleur d'origine)
 	FineRot = "FineRot", -- number : degrés ajoutés au cran (0..Limits.FineRotationMax) ; orientation = Rot x 15 + FineRot
+	-- Refonte (UpgradeService, B2) : pastilles achetées, « ligne=n » séparés par des virgules (ex. « Poles=2,Motor=1 ») ;
+	-- aussi posé sur le Model d'une remontée. Absent = aucune pastille.
+	Steps = "Steps",
 })
 
 -- Attributs du Model de la piste posée (Station/Slope_<id>, SlopeService, jalon 4). Lecture seule côté client :
@@ -220,6 +277,17 @@ export type ActionKind =
 	| "CollabGrant"
 	| "CollabRespond"
 	| "CollabRevoke"
+	-- Refonte (Utilities/RefonteRequests ; refusées "Unavailable" tant que B2 ne les a pas branchées) :
+	| "PadBuy"
+	| "StepBuy"
+	| "PostHire"
+	| "PostTrain"
+	| "CounterServe"
+	| "SkillUnlock"
+	| "SkillRespec"
+	| "MasteryBuy"
+	| "BoostActivate"
+	| "DailyGiftOpen"
 
 -- Charge unique du Remote "ActionResult" (ToClient, RemoteEvent). Une réponse par intention admise.
 export type ActionResult = {
@@ -243,6 +311,19 @@ export type ActionResult = {
 	cleared: { string }?, -- BuildPlace accepté : vestiges dégagés à la même pression (GDD v1.4 §11.1, 0 €)
 	reason: string?, -- GroomerExit envoyé par le serveur : "Exit" (demande du joueur), "Completed", "GarageRemoved",
 	-- "SlopeChanged", "Character" (personnage perdu ou mort), "Maintenance"
+	-- Refonte (B2) : valeurs CALCULÉES PAR LE SERVEUR, affichage seulement.
+	xp: number?, -- XP gagnée par cette action (0 si record déjà atteint)
+	padId: string?, -- PadBuy : bouton acheté
+	line: string?, -- StepBuy : ligne ; PostTrain : qualité
+	steps: number?, -- StepBuy / PostTrain : pastilles de la ligne après l'achat
+	post: Refonte.StaffPost?, -- PostHire, PostTrain, CounterServe
+	paid: number?, -- CounterServe : CENTIMES payés par le client servi (Fête comprise)
+	skill: string?, -- SkillUnlock : compétence acquise
+	points: number?, -- SkillUnlock / SkillRespec / MasteryBuy : ❄ disponibles après l'action
+	boost: Refonte.BoostKind?, -- BoostActivate
+	endsAt: number?, -- BoostActivate : nouvelle fin du boost (secondes UNIX serveur)
+	gift: Refonte.DailyGiftResult?, -- DailyGiftOpen : contenu de la carte qui s'ouvre
+	refusal: Refonte.SkillRefusal?, -- SkillUnlock refusé : raison précise (error = "Locked" | "Points")
 }
 
 return table.freeze({
@@ -255,4 +336,6 @@ return table.freeze({
 	GroomerAttributes = GroomerAttributes,
 	HeritageAttributes = HeritageAttributes,
 	WorldAttributes = WorldAttributes,
+	PadAttributes = PadAttributes,
+	CounterAttributes = CounterAttributes,
 })

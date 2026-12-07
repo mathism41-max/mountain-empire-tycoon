@@ -108,6 +108,7 @@ export type StationData = {
 --   Busy               : dameuse déjà en route (un seul passage à la fois par joueur)
 -- Alpha, lot 1 (Utilities/AlphaRequests, AlphaGateService) :
 --   Unavailable        : intention de l'alpha déclarée mais pas encore branchée (refus propre, rien n'est modifié)
+--   Phase, Owned, NotReady, NoStock, Points : refonte des 10 premières minutes (Types/Refonte, Utilities/RefonteRequests)
 export type ActionError =
 	"NotLoaded"
 	| "NotOwner"
@@ -130,6 +131,12 @@ export type ActionError =
 	| "NoSlope"
 	| "Busy"
 	| "Unavailable"
+	-- Refonte (Types/Refonte, B2) :
+	| "Phase" -- action d'une autre phase (bouton au sol après le carnet d'Émile, arbre pendant le Réveil)
+	| "Owned" -- déjà acheté (bouton, embauche, compétence)
+	| "NotReady" -- cadeau du jour pas encore prêt (20 h)
+	| "NoStock" -- aucun boost gratuit en réserve
+	| "Points" -- pas assez de ❄
 
 -- Métriques calculées par le serveur (jamais sauvegardées, jamais acceptées du client) : Utilities/SlopeRules
 -- (SlopeMetrics) et Utilities/LiftRules (LiftMetrics), jalon 4.

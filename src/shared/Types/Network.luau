@@ -63,6 +63,17 @@ export type RemoteName =
 	| "CollabRevoke"
 	| "Notice"
 	| "PulseState"
+	| "PadBuy"
+	| "StepBuy"
+	| "PostHire"
+	| "PostTrain"
+	| "CounterServe"
+	| "SkillUnlock"
+	| "SkillRespec"
+	| "MasteryBuy"
+	| "BoostActivate"
+	| "DailyGiftOpen"
+	| "ProgressEvent"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -406,6 +417,88 @@ local REMOTES: Catalog = {
 		direction = "ToClient",
 		description = "Serveur -> client : résumé Mountain Pulse (lot 5), affichage seulement",
 	},
+	-- ===== Refonte des 10 premières minutes (DEC-040 à DEC-046, étape B1 : contrats) =====
+	-- Intentions seulement ; schéma des arguments et vérifications serveur : Utilities/RefonteRequests. Tant que B2 ne
+	-- les a pas branchées, Services/AlphaGateService répond ActionResult { ok = false, error = "Unavailable" }.
+	-- Aucune ne transporte de prix, de montant, d'XP, de durée ni de position (Types/Refonte).
+	-- Client -> serveur : (padId: identifiant de Config/EconomyProgression.Pads) acheter un bouton au sol visible.
+	PadBuy = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 4, refillPerSecond = 2 }),
+		description = "Client -> serveur : acheter un bouton au sol (identifiant)",
+	},
+	-- Client -> serveur : (objectId: entier 1..MaxId, line: identifiant de ligne) pastille suivante d'un objet de SA station.
+	StepBuy = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 6, refillPerSecond = 3 }),
+		description = "Client -> serveur : acheter la pastille suivante d'une ligne d'amélioration",
+	},
+	-- Client -> serveur : (post: "Tickets" | "Rental" | "Bar") embaucher l'employé d'un poste.
+	PostHire = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : embaucher l'employé d'un poste",
+	},
+	-- Client -> serveur : (post, trait: "Speed" | "Kindness" | "Extra") pastille suivante d'une qualité d'employé.
+	PostTrain = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 4, refillPerSecond = 2 }),
+		description = "Client -> serveur : améliorer une qualité d'un employé",
+	},
+	-- Client -> serveur : (post) « servir » le client au comptoir (une pression = un client). Anti-répétition ≈ 0,25 s.
+	-- Réponse : ActionResult seulement si un client a été servi (aucune réponse sur un comptoir vide).
+	CounterServe = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 4 }),
+		description = "Client -> serveur : encaisser le client au comptoir (poste)",
+	},
+	-- Client -> serveur : (skillId) acheter une compétence de l'arbre avec des ❄.
+	SkillUnlock = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 4, refillPerSecond = 2 }),
+		description = "Client -> serveur : acheter une compétence (identifiant)",
+	},
+	-- Client -> serveur : () rendre tous ses ❄ des branches (gratuit, confirmation côté interface).
+	SkillRespec = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 0.2 }),
+		description = "Client -> serveur : réattribuer ses points de compétence",
+	},
+	-- Client -> serveur : (branch) 1 ❄ de maîtrise d'une branche complète (cosmétique).
+	MasteryBuy = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 4, refillPerSecond = 2 }),
+		description = "Client -> serveur : acheter une maîtrise (branche complète, cosmétique)",
+	},
+	-- Client -> serveur : (kind: "Party" | "Speed") utiliser un boost gratuit du stock.
+	BoostActivate = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : utiliser un boost gratuit (genre)",
+	},
+	-- Client -> serveur : () ouvrir le cadeau du jour quand le serveur l'a rendu prêt (contenu décidé par le serveur).
+	DailyGiftOpen = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 0.2 }),
+		description = "Client -> serveur : ouvrir le cadeau du jour prêt",
+	},
+	-- Serveur -> client : Types/Refonte.ProgressEvent (niveau, XP regroupée, « Nouveau : X skieurs/min », groupe,
+	-- client reparti, fin de boost, palier, boutons). Affichage seulement ; l'état durable est dans les attributs.
+	ProgressEvent = {
+		kind = "RemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> client : événement de progression (Types/Refonte.ProgressEvent), affichage seulement",
+	},
 }
 
 local NAMES = table.freeze({
@@ -449,6 +542,17 @@ local NAMES = table.freeze({
 	CollabRevoke = "CollabRevoke" :: RemoteName,
 	Notice = "Notice" :: RemoteName,
 	PulseState = "PulseState" :: RemoteName,
+	PadBuy = "PadBuy" :: RemoteName,
+	StepBuy = "StepBuy" :: RemoteName,
+	PostHire = "PostHire" :: RemoteName,
+	PostTrain = "PostTrain" :: RemoteName,
+	CounterServe = "CounterServe" :: RemoteName,
+	SkillUnlock = "SkillUnlock" :: RemoteName,
+	SkillRespec = "SkillRespec" :: RemoteName,
+	MasteryBuy = "MasteryBuy" :: RemoteName,
+	BoostActivate = "BoostActivate" :: RemoteName,
+	DailyGiftOpen = "DailyGiftOpen" :: RemoteName,
+	ProgressEvent = "ProgressEvent" :: RemoteName,
 })
 
 for name in NAMES do

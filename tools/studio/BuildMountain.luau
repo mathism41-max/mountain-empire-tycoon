@@ -1115,7 +1115,7 @@ end
 
 -- ===== Horizon =====
 
-local ROCK_FAR, SNOW_FAR = Color3.fromHex("7F93B0"), Color3.fromHex("DCE6F3")
+local ROCK_FAR, SNOW_FAR = Color3.fromHex("4E596B"), Color3.fromHex("DCE6F3") -- RockFar #4E596B (DEC-046, Art Bible §27.5)
 local FAR_PROPS: { [string]: any } = {
 	Material = Enum.Material.SmoothPlastic,
 	CanCollide = false,
