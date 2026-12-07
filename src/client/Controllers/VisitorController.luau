@@ -22,6 +22,16 @@
 --   piste) ; file du télésiège par rangées de 4 devant sa gare aval, skieurs assis à la hauteur des sièges pendant la
 --   montée, descente de la piste du télésiège. Pièce du forfait : prix du forfait domaine du propriétaire de la vallée
 --   (attribut LiftPassPrice, 5 € ou 8 €).
+-- - DEC-056 / DEC-057 (paliers visuels des visiteurs, docs/design/PALIERS_VISUELS.md) : chaque vallée montre la
+--   version achetée par son PROPRIÉTAIRE (attribut de Player VisitorLook). Version montrée = CharacterLooks
+--   .DisplayVersion : plafonnée à Config/Characters.LowQualityMaxVersion (2) si la qualité graphique enregistrée est
+--   basse (niveaux 1 à 3, tous appareils ; « automatique » = normal), puis descendue jusqu'à une version dont les 4
+--   modèles existent sous MET_Assets ; 1 = blocs. Versions 1 et 2 (aucun modèle v2 au 2026-12-07) : blocs actuels.
+--   Version 3 : modèle P9 de l'archétype du visiteur (CharacterLooks.ArchetypeOf : identifiant et location,
+--   déterministe), copié une fois puis gardé dans un pool par modèle (au plus un corps par figurant) ; racine Jacket
+--   ancrée, autres pièces soudées ; veste, casque ou bonnet et skis recolorés par visiteur. À pied : skis et bâtons
+--   masqués, modèle abaissé de SoleHeight, jambes balancées autour de la hanche (C0 des soudures) ; sur les skis :
+--   glisse, jambes droites. Pivot au sol porté par Jacket.PivotOffset : GetPivot seulement, jamais WorldPivot.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33,7 +43,9 @@ local Config = Shared:WaitForChild("Config")
 local Types = Shared:WaitForChild("Types")
 local Utilities = Shared:WaitForChild("Utilities")
 local BuildGeometry = require(Utilities:WaitForChild("BuildGeometry"))
+local BuildingModels = require(Utilities:WaitForChild("BuildingModels"))
 local Buildings = require(Config:WaitForChild("Buildings"))
+local CharacterLooks = require(Utilities:WaitForChild("CharacterLooks"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
 local DomainRules = require(Utilities:WaitForChild("DomainRules"))
 local Economy = require(Config:WaitForChild("Economy"))
@@ -72,17 +84,41 @@ type Geometry = {
 	chairAway: Vector2,
 	chairSlope: { Vector2 },
 	passPrice: number,
+	-- DEC-057 : version des visiteurs montrée dans cette vallée (achetée par le propriétaire, attribut VisitorLook ;
+	-- plafonnée en qualité graphique basse ; modèle présent ; CharacterLooks.DisplayVersion). 1 = blocs.
+	visitorVersion: number,
+}
+
+-- Jambe d'un modèle de l'Art : soudure à la racine, balancée autour de la hanche (haut de la boîte de la jambe).
+-- C0 = before * rotation * after (before : racine -> hanche ; after : hanche -> jambe au repos).
+type Leg = { weld: Weld, before: CFrame, after: CFrame, sign: number }
+
+-- Corps d'un figurant : blocs (un par figurant, couleurs fixes) ou copie d'un modèle de l'Art (P9, pool par modèle).
+type Body = {
+	key: string, -- BLOCKS ou chemin du modèle (Config/Characters)
+	model: Model,
+	root: BasePart, -- seule pièce ancrée ; les autres y sont soudées
+	rootOffset: CFrame, -- pivot (au sol sous les skis, LookVector = face) -> racine
+	sole: number, -- studs retirés à pied (skis masqués) : attribut SoleHeight du modèle
+	gear: { BasePart }, -- skis et bâtons : masqués à pied
+	gearShown: boolean,
+	legs: { Leg },
+	legAngle: number,
+	jacket: BasePart?, -- recolorés par visiteur (modèles de l'Art)
+	hat: BasePart?,
+	skis: BasePart?,
+	colorId: number?, -- visiteur dont les couleurs sont posées
+	bubble: BillboardGui,
+	bubbleText: TextLabel,
 }
 
 type Figure = {
-	model: Model,
-	root: Part,
-	parts: { BasePart },
-	skis: { BasePart },
-	bubble: BillboardGui,
-	bubbleText: TextLabel,
+	block: Body, -- corps en blocs de ce figurant (toujours prêt)
+	body: Body, -- corps montré : `block` ou un corps de l'Art emprunté au pool
 	id: number?,
-	position: Vector3?,
+	position: Vector3?, -- point au sol (dessous des skis), lissé
+	facing: CFrame, -- orientation seule (LookVector = sens de la marche)
+	stride: number, -- studs parcourus à pied (balancement des jambes)
 }
 
 type Coin = { part: Part, gui: BillboardGui, label: TextLabel, startedAt: number, base: Vector3, active: boolean }
@@ -110,11 +146,21 @@ local JACKETS = {
 	Color3.fromHex("7A4FB5"),
 	Color3.fromHex("E36F2C"),
 }
+-- Modèles de l'Art (fiches npc_*) : casque blanc ou anthracite, skis Nuit, rouges ou blancs.
+local HELMETS = { Color3.fromHex("F2F2EE"), Color3.fromHex("3B3F46") }
+local SKIS = { Color3.fromHex("1B2A4E"), Color3.fromHex("C8282E"), Color3.fromHex("F2F2EE") }
+local BLOCKS = "Blocks" -- clé du corps en blocs
+local BLOCK_ROOT_HEIGHT = 2.75 -- racine (torse) des blocs au-dessus du sol, sur les skis
+local BLOCK_SOLE = 0.15 -- à pied : racine à 2,6
+local WALK_SPEED_MIN = 0.5 -- studs/s : en dessous, jambes au repos
+local BUBBLE_ABOVE_TOP = 3.2 -- studs entre le haut du modèle de l'Art et sa bulle
 
 local VisitorController = {}
 
 local folder: Folder? = nil
 local figures: { Figure } = {}
+local artPools: { [string]: { Body } } = {} -- corps de l'Art libres, par modèle
+local artBroken: { [string]: boolean } = {} -- modèle illisible (pas de racine) : blocs, signalé une fois
 local coins: { Coin } = {}
 local snapshot: Snapshot? = nil
 local receivedAt = 0
@@ -157,36 +203,15 @@ local function weldTo(root: Part, part: BasePart, offset: CFrame)
 	weld.Parent = part
 end
 
-local function newFigure(index: number): Figure
-	local model = Instance.new("Model")
-	model.Name = `Visitor{index}`
-	local jacket = JACKETS[(index - 1) % #JACKETS + 1]
-	local root = newPart("Root", Vector3.new(1.4, 2, 0.8), jacket, model)
-	root.Anchored = true
-	local parts: { BasePart } = { root }
-	local legs = newPart("Legs", Vector3.new(1.2, 1.6, 0.7), Color3.fromHex("2A2F3A"), model)
-	weldTo(root, legs, CFrame.new(0, -1.8, 0))
-	local head = newPart("Head", Vector3.new(1.1, 1.1, 1.1), Color3.fromHex("F1C9A5"), model, Enum.PartType.Ball)
-	weldTo(root, head, CFrame.new(0, 1.6, 0))
-	local hat = newPart("Hat", Vector3.new(1.15, 0.5, 1.15), jacket:Lerp(Color3.new(1, 1, 1), 0.5), model)
-	weldTo(root, hat, CFrame.new(0, 2.15, 0))
-	table.insert(parts, legs)
-	table.insert(parts, head)
-	table.insert(parts, hat)
-	local skis: { BasePart } = {}
-	for side = -1, 1, 2 do
-		local ski = newPart(`Ski{side}`, Vector3.new(0.3, 0.12, 4.2), Color3.fromHex("1B2A4E"), model)
-		weldTo(root, ski, CFrame.new(side * 0.35, -2.6, -0.4))
-		table.insert(skis, ski)
-	end
+local function newBubble(model: Model, adornee: BasePart, offsetY: number): (BillboardGui, TextLabel)
 	local bubble = Instance.new("BillboardGui")
 	bubble.Name = "Bubble"
 	bubble.Size = UDim2.fromOffset(190, 44)
-	bubble.StudsOffset = Vector3.new(0, 4.2, 0)
+	bubble.StudsOffset = Vector3.new(0, offsetY, 0)
 	bubble.MaxDistance = 160
 	bubble.AlwaysOnTop = false
 	bubble.Enabled = false
-	bubble.Adornee = head
+	bubble.Adornee = adornee
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.fromScale(1, 1)
 	frame.BackgroundColor3 = Color3.fromHex("F4F7FB")
@@ -204,32 +229,251 @@ local function newFigure(index: number): Figure
 	text.TextColor3 = Color3.fromHex("1B2A4E")
 	text.Parent = frame
 	bubble.Parent = model
+	return bubble, text
+end
+
+-- Corps en blocs (versions 1 et 2 des visiteurs, et repli) : couleurs fixes par figurant.
+local function newBlockBody(index: number): Body
+	local model = Instance.new("Model")
+	model.Name = `Visitor{index}`
+	local jacket = JACKETS[(index - 1) % #JACKETS + 1]
+	local root = newPart("Root", Vector3.new(1.4, 2, 0.8), jacket, model)
+	root.Anchored = true
+	local legs = newPart("Legs", Vector3.new(1.2, 1.6, 0.7), Color3.fromHex("2A2F3A"), model)
+	weldTo(root, legs, CFrame.new(0, -1.8, 0))
+	local head = newPart("Head", Vector3.new(1.1, 1.1, 1.1), Color3.fromHex("F1C9A5"), model, Enum.PartType.Ball)
+	weldTo(root, head, CFrame.new(0, 1.6, 0))
+	local hat = newPart("Hat", Vector3.new(1.15, 0.5, 1.15), jacket:Lerp(Color3.new(1, 1, 1), 0.5), model)
+	weldTo(root, hat, CFrame.new(0, 2.15, 0))
+	local skis: { BasePart } = {}
+	for side = -1, 1, 2 do
+		local ski = newPart(`Ski{side}`, Vector3.new(0.3, 0.12, 4.2), Color3.fromHex("1B2A4E"), model)
+		weldTo(root, ski, CFrame.new(side * 0.35, -2.6, -0.4))
+		table.insert(skis, ski)
+	end
+	local bubble, text = newBubble(model, head, 4.2)
 	model.PrimaryPart = root
 	-- Créé rangé (hors du Workspace) : showFigure le sort à sa première attribution. Les soudures gardent les
 	-- décalages posés par weldTo.
 	return {
+		key = BLOCKS,
 		model = model,
 		root = root,
-		parts = parts,
-		skis = skis,
+		rootOffset = CFrame.new(0, BLOCK_ROOT_HEIGHT, 0),
+		sole = BLOCK_SOLE,
+		gear = skis,
+		gearShown = true,
+		legs = {},
+		legAngle = 0,
+		jacket = nil,
+		hat = nil,
+		skis = nil,
+		colorId = nil,
 		bubble = bubble,
 		bubbleText = text,
-		id = nil,
-		position = nil,
 	}
 end
 
--- Range un figurant hors du Workspace (critère 19c : aucune dépendance à FallenPartsDestroyHeight).
-local function parkFigure(figure: Figure)
-	figure.bubble.Enabled = false
-	figure.model.Parent = nil
+-- Boîte d'une pièce dans le repère du pivot (alignée sur ses axes) : (min, max).
+local function boundsIn(pivot: CFrame, part: BasePart): (Vector3, Vector3)
+	local half = part.Size / 2
+	local low, high = Vector3.one * math.huge, -Vector3.one * math.huge
+	for _, sx in { -1, 1 } do
+		for _, sy in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				local corner = pivot:PointToObjectSpace(
+					part.CFrame:PointToWorldSpace(Vector3.new(half.X * sx, half.Y * sy, half.Z * sz))
+				)
+				low = low:Min(corner)
+				high = high:Max(corner)
+			end
+		end
+	end
+	return low, high
 end
 
--- Remet un figurant rangé dans le dossier des visiteurs (avant de le placer).
+-- Corps copié d'un modèle de l'Art (P9 : MeshParts ancrées, PrimaryPart = Jacket, pivot au sol entre les pieds porté
+-- par Jacket.PivotOffset : GetPivot seulement, jamais WorldPivot). Racine ancrée, autres pièces soudées (Weld), jambes
+-- balancées par leur C0. nil si le modèle est absent ou sans racine.
+local function newArtBody(path: string): Body?
+	local asset = BuildingModels.FindAsset(path)
+	if asset == nil or not asset:IsA("Model") then
+		return nil
+	end
+	local model = (asset :: Model):Clone()
+	local primary = model.PrimaryPart or model:FindFirstChild("Jacket")
+	if primary == nil or not primary:IsA("BasePart") then
+		model:Destroy()
+		return nil
+	end
+	local root = primary :: BasePart
+	local pivot = model:GetPivot()
+	local gear: { BasePart } = {}
+	local legs: { Leg } = {}
+	local top = 0
+	for _, descendant in model:GetDescendants() do
+		if not descendant:IsA("BasePart") then
+			continue
+		end
+		local part = descendant :: BasePart
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		local low, high = boundsIn(pivot, part)
+		top = math.max(top, high.Y)
+		if part.Name == "Skis" or part.Name == "Poles" then
+			table.insert(gear, part)
+		end
+		if part == root then
+			part.Anchored = true
+			continue
+		end
+		local weld = Instance.new("Weld")
+		weld.Part0 = root
+		weld.Part1 = part
+		weld.C0 = root.CFrame:ToObjectSpace(part.CFrame)
+		weld.Parent = part
+		part.Anchored = false
+		part.Massless = true
+		if part.Name == "LeftLeg" or part.Name == "RightLeg" then
+			local hip = Vector3.new((low.X + high.X) / 2, high.Y, (low.Z + high.Z) / 2)
+			table.insert(legs, {
+				weld = weld,
+				before = root.CFrame:ToObjectSpace(pivot * CFrame.new(hip)),
+				after = CFrame.new(-hip) * pivot:ToObjectSpace(part.CFrame),
+				sign = if part.Name == "LeftLeg" then 1 else -1,
+			})
+		end
+	end
+	local rootOffset = pivot:ToObjectSpace(root.CFrame)
+	local sole = model:GetAttribute("SoleHeight")
+	local hat = model:FindFirstChild("Helmet") or model:FindFirstChild("Beanie")
+	local jacket = model:FindFirstChild("Jacket")
+	local skis = model:FindFirstChild("Skis")
+	local bubble, text = newBubble(model, root, top - rootOffset.Position.Y + BUBBLE_ABOVE_TOP)
+	model.Name = `Visitor_{model:GetAttribute("Archetype") or "Art"}`
+	model.PrimaryPart = root
+	return {
+		key = path,
+		model = model,
+		root = root,
+		rootOffset = rootOffset,
+		sole = if typeof(sole) == "number" and sole == sole then math.clamp(sole, 0, 1) else 0,
+		gear = gear,
+		gearShown = true,
+		legs = legs,
+		legAngle = 0,
+		jacket = if jacket and jacket:IsA("BasePart") then jacket :: BasePart else nil,
+		hat = if hat and hat:IsA("BasePart") then hat :: BasePart else nil,
+		skis = if skis and skis:IsA("BasePart") then skis :: BasePart else nil,
+		colorId = nil,
+		bubble = bubble,
+		bubbleText = text,
+	}
+end
+
+-- Corps de l'Art libre pour ce modèle (pool ; créé au besoin, au plus un par figurant).
+local function takeArtBody(path: string): Body?
+	local pool = artPools[path]
+	if pool == nil then
+		pool = {}
+		artPools[path] = pool
+	end
+	local body = table.remove(pool)
+	if body then
+		return body
+	end
+	if artBroken[path] then
+		return nil
+	end
+	local made = newArtBody(path)
+	if made == nil then
+		artBroken[path] = true
+		warn(`[Visitor] Modèle de visiteur illisible ({path}) : figurants en blocs`)
+	end
+	return made
+end
+
+local function newFigure(index: number): Figure
+	local block = newBlockBody(index)
+	return { block = block, body = block, id = nil, position = nil, facing = CFrame.identity, stride = 0 }
+end
+
+-- Range un figurant hors du Workspace (critère 19c : aucune dépendance à FallenPartsDestroyHeight). Un corps de
+-- l'Art retourne au pool ; le figurant reprend son corps en blocs (rangé).
+local function parkFigure(figure: Figure)
+	local body = figure.body
+	body.bubble.Enabled = false
+	body.model.Parent = nil
+	if body ~= figure.block then
+		local pool = artPools[body.key]
+		if pool then
+			table.insert(pool, body)
+		end
+		figure.body = figure.block
+	end
+end
+
+-- Donne au figurant le corps voulu (BLOCKS ou chemin d'un modèle de l'Art ; blocs si le modèle manque).
+local function setBody(figure: Figure, key: string)
+	if figure.body.key == key then
+		return
+	end
+	parkFigure(figure)
+	if key ~= BLOCKS then
+		local art = takeArtBody(key)
+		if art then
+			figure.body = art
+		end
+	end
+end
+
+-- Remet le corps du figurant dans le dossier des visiteurs (avant de le placer).
 local function showFigure(figure: Figure)
 	local container = folder
-	if container and figure.model.Parent ~= container then
-		figure.model.Parent = container
+	local model = figure.body.model
+	if container and model.Parent ~= container then
+		model.Parent = container
+	end
+end
+
+-- Couleurs d'un corps de l'Art pour ce visiteur (veste, casque ou bonnet, skis), posées seulement au changement.
+local function paintFor(body: Body, id: number)
+	if body.colorId == id then
+		return
+	end
+	body.colorId = id
+	local jacketColor = JACKETS[id % #JACKETS + 1]
+	if body.jacket then
+		body.jacket.Color = jacketColor
+	end
+	local hat = body.hat
+	if hat then
+		hat.Color = if hat.Name == "Beanie"
+			then jacketColor:Lerp(Color3.new(1, 1, 1), 0.35)
+			else HELMETS[(id // #JACKETS) % #HELMETS + 1]
+	end
+	if body.skis then
+		body.skis.Color = SKIS[(id // 3) % #SKIS + 1]
+	end
+end
+
+-- Pose le corps : pivot au sol (abaissé de la semelle à pied), skis et bâtons masqués à pied, jambes balancées.
+local function poseBody(body: Body, pivot: CFrame, onSkis: boolean, legAngle: number)
+	local ground = if onSkis then pivot else pivot * CFrame.new(0, -body.sole, 0)
+	body.root.CFrame = ground * body.rootOffset
+	if body.gearShown ~= onSkis then
+		body.gearShown = onSkis
+		for _, part in body.gear do
+			part.Transparency = if onSkis then 0 else 1
+		end
+	end
+	if math.abs(body.legAngle - legAngle) > 0.002 then
+		body.legAngle = legAngle
+		for _, leg in body.legs do
+			leg.weld.C0 = leg.before * CFrame.Angles(legAngle * leg.sign, 0, 0) * leg.after
+		end
 	end
 end
 
@@ -262,7 +506,8 @@ end
 
 -- Budget §6 de docs/TechnicalArchitecture.md : Economy.Visitors.MaxVisible (15) sur PC, console ET tactile (D3 :
 -- « ~15 visiteurs visibles ») ; LOW_QUALITY_MAX_VISIBLE seulement sur appareil tactile réglé en qualité graphique
--- basse (niveau enregistré 1 à LOW_QUALITY_LEVEL ; « automatique » compte comme normal).
+-- basse (niveau enregistré 1 à LOW_QUALITY_LEVEL ; « automatique » compte comme normal). La même qualité basse, sur
+-- tous les appareils, plafonne la version des visiteurs montrée (DEC-057, PALIERS_VISUELS §perf).
 local LOW_QUALITY_MAX_VISIBLE = 10
 local LOW_QUALITY_LEVEL = 3
 
@@ -274,6 +519,11 @@ local function isLowQuality(): boolean
 		return false
 	end
 	return level.Value >= 1 and level.Value <= LOW_QUALITY_LEVEL
+end
+
+-- DEC-057 : modèles des 4 archétypes présents sous MET_Assets à cette version (lu une fois par instantané).
+local function visitorModelsPresent(version: number): boolean
+	return CharacterLooks.VisitorsAvailable(version, BuildingModels.HasAsset)
 end
 
 local function visibleMax(): number
@@ -346,6 +596,7 @@ local function readGeometry(index: number): Geometry?
 		chairAway = Vector2.new(0, -1),
 		chairSlope = {},
 		passPrice = Economy.Prices.LiftPass,
+		visitorVersion = 1,
 	}
 	-- Lot 2 : forfait domaine du propriétaire (attribut répliqué du Player ; affichage seulement).
 	local ownerId = model:GetAttribute(VATTR.OwnerUserId)
@@ -354,6 +605,9 @@ local function readGeometry(index: number): Geometry?
 	if typeof(pass) == "number" and pass >= 0 then
 		geo.passPrice = pass
 	end
+	-- DEC-057 : version des visiteurs du propriétaire, montrée selon la qualité graphique et les modèles présents.
+	local bought = if owner then owner:GetAttribute(ClientContract.PlayerAttributes.VisitorLook) else nil
+	geo.visitorVersion = CharacterLooks.DisplayVersion(bought, isLowQuality(), visitorModelsPresent)
 	local station = model:FindFirstChild(World.StationName)
 	if station == nil then
 		return geo
@@ -581,10 +835,10 @@ local function groundHeight(geo: Geometry, p: Vector2): number
 	return height
 end
 
-local function worldPosition(geo: Geometry, p: Vector2, onSkis: boolean): Vector3
+-- Point au sol (dessous des skis) : le corps y pose son pivot (Body.rootOffset, abaissé de la semelle à pied).
+local function groundPosition(geo: Geometry, p: Vector2): Vector3
 	local flat = BuildGeometry.ToWorldFlat(geo.origin, p)
-	-- Racine (torse) au-dessus du sol : jambes 1,6 + skis.
-	return Vector3.new(flat.X, groundHeight(geo, p) + (if onSkis then 2.75 else 2.6), flat.Z)
+	return Vector3.new(flat.X, groundHeight(geo, p), flat.Z)
 end
 
 -- ===== Pièces flottantes =====
@@ -598,7 +852,7 @@ local function spawnCoin(geo: Geometry, at: Vector2?, cents: number)
 		if not coin.active then
 			coin.active = true
 			coin.startedAt = os.clock()
-			coin.base = worldPosition(geo, at, false) + Vector3.new(0, 5, 0)
+			coin.base = groundPosition(geo, at) + Vector3.new(0, 7.6, 0)
 			coin.part.CFrame = CFrame.new(coin.base)
 			coin.part.Parent = folder
 			coin.label.Text = `+{Format.Money(cents)}`
@@ -697,15 +951,28 @@ local function update(dt: number)
 		if figure.id ~= visitor.id then
 			figure.id = visitor.id
 			figure.position = nil
+			figure.stride = 0
 		end
 		shown[visitor.id] = true
+		-- DEC-057 : modèle de l'Art de l'archétype du visiteur à la version montrée, sinon blocs.
+		local key = BLOCKS
+		if geo.visitorVersion >= 2 then
+			local archetype = CharacterLooks.ArchetypeOf(visitor.id, visitor.needsRental)
+			key = CharacterLooks.VisitorAsset(geo.visitorVersion, archetype) or BLOCKS
+		end
+		setBody(figure, key)
+		local body = figure.body
+		if body ~= figure.block then
+			paintFor(body, visitor.id)
+		end
 		local t = 0
 		if visitor.duration > 0 then
 			t = visitor.progress / 255 + elapsed * current.timeScale / visitor.duration
 		end
 		local p, onSkis = localPosition(geo, visitor, t)
-		local targetPosition = worldPosition(geo, p, onSkis)
-		if visitor.stage == S.Chair and geo.chairBottom ~= nil then
+		local targetPosition = groundPosition(geo, p)
+		local seated = visitor.stage == S.Chair and geo.chairBottom ~= nil
+		if seated then
 			targetPosition += Vector3.new(0, chairSeatHeight(math.clamp(t, 0, 1)), 0) -- lot 2 : assis sur le siège
 		end
 		local previous = figure.position
@@ -714,22 +981,24 @@ local function update(dt: number)
 			else previous:Lerp(targetPosition, follow)
 		local heading = if previous then position - previous else Vector3.zero
 		local flatHeading = Vector3.new(heading.X, 0, heading.Z)
-		local look = if flatHeading.Magnitude > 0.02
-			then CFrame.lookAt(position, position + flatHeading)
-			else CFrame.new(position) * figure.root.CFrame.Rotation
-		showFigure(figure)
-		figure.root.CFrame = look
-		figure.position = position
-		for _, ski in figure.skis do
-			ski.Transparency = if onSkis then 0 else 1
+		if flatHeading.Magnitude > 0.02 then
+			figure.facing = CFrame.lookAt(Vector3.zero, flatHeading)
 		end
+		-- Jambes : balancement à pied quand il marche (CharacterLooks.LegAngle), au repos sinon ; glisse sur les skis.
+		local walking = not onSkis and not seated and dt > 0 and flatHeading.Magnitude / dt > WALK_SPEED_MIN
+		if walking then
+			figure.stride += flatHeading.Magnitude
+		end
+		showFigure(figure)
+		poseBody(body, CFrame.new(position) * figure.facing, onSkis, CharacterLooks.LegAngle(walking, figure.stride))
+		figure.position = position
 		local bubbleText = if visitor.bubble ~= 0 then (Strings.Bubbles :: any)[visitor.bubble] else nil
 		if bubbleText and bubbles < MAX_BUBBLES then
 			bubbles += 1
-			figure.bubbleText.Text = bubbleText
-			figure.bubble.Enabled = true
+			body.bubbleText.Text = bubbleText
+			body.bubble.Enabled = true
 		else
-			figure.bubble.Enabled = false
+			body.bubble.Enabled = false
 		end
 	end
 	for _, figure in free do

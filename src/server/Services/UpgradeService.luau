@@ -28,10 +28,12 @@
 --   UpgradeService.GetLines(player, key): { [string]: number }?
 --   UpgradeService.FirstOfKind(player, kind): number?        -- identifiant de l'objet le plus ancien de ce genre
 --   UpgradeService.StepsChanged : Signal<(Player, string key)>
+--   UpgradeService.DebugSetLook(player, key, version): (ok, error?)  -- Studio seulement (MET_Debug "LookSet")
 -- Remote : StepBuy. Attribut de bâtiment : Steps.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
@@ -296,6 +298,39 @@ function UpgradeService.BuyLook(
 	UpgradeService.StepsChanged:Fire(player, key)
 	local xp = ProgressService.Refresh(player)
 	return true, nil, xp
+end
+
+-- MET_Debug (Studio SEULEMENT, DebugService "LookSet") : force la version d'apparence d'une clé PARTAGÉE (genre,
+-- employé, visiteurs) ou d'une installation fixe, sans prix ni plaque, pour voir un modèle en Play avant que la
+-- version d'en dessous existe. Refusé hors Studio. Les objets ("o<id>") gardent le chemin normal (plaque).
+function UpgradeService.DebugSetLook(player: Player, key: string, version: number): (boolean, string?)
+	if not RunService:IsStudio() then
+		return false, "StudioOnly"
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false, "NotLoaded"
+	end
+	if not LookRules.IsSharedKey(key) and UpgradeRules.FixtureIds[key] == nil then
+		return false, "Invalid"
+	end
+	if
+		typeof(version) ~= "number"
+		or version ~= math.floor(version)
+		or version < 1
+		or version > LookRules.MaxVersion
+	then
+		return false, "Invalid"
+	end
+	local data = profile.Data
+	local before = data.upgrades[key]
+	local newLines = if before then table.clone(before) else {}
+	newLines[LookRules.Line] = if version > 1 then version - 1 else nil
+	setLines(data, key, if next(newLines) ~= nil then newLines else nil)
+	cache[player] = nil
+	PlayerDataService.MarkDirty(player)
+	UpgradeService.StepsChanged:Fire(player, key)
+	return true, nil
 end
 
 local function onStepBuy(player: Player, objectIdArg: unknown, lineArg: unknown)

@@ -82,6 +82,9 @@
 --   D:Invoke("HeritageClear", id, cible?)          -> « Dégager » par la VRAIE Remote HeritageClear (portée vérifiée)
 --   D:Invoke("HeritageSet", id, "Ruin"|"Cleared", cible?) -> force l'état d'un vestige (Studio, sans portée)
 --   D:Invoke("HeritageReset", cible?)              -> tous les vestiges en ruine (puis revalidation)
+--   D:Invoke("LookSet", clé, version, cible?)      -> DEC-057 (Studio) : version d'apparence forcée d'une clé partagée
+--                                                    ("Visitors", "StaffTickets", genre de décor) ou d'une installation
+--                                                    fixe, sans prix ni plaque (UpgradeService.DebugSetLook)
 --   D:Invoke("Story", cible?)                      -> missions, trouvailles, anti-malchance, souvenirs, secondes
 --                                                    ouvertes, revenu récent (fenêtre), plafond D11
 --   D:Invoke("StoryComplete", mission, cible?)     -> réussit une mission comme en jeu (trouvaille tirée et versée)
@@ -156,6 +159,8 @@ local ValleyService = require(script.Parent.ValleyService)
 local VisitorService = require(script.Parent.VisitorService)
 local ProgressService = require(script.Parent.ProgressService)
 local PadService = require(script.Parent.PadService)
+local UpgradeService = require(script.Parent.UpgradeService)
+local LookRules = require(ReplicatedStorage.Shared.Utilities.LookRules)
 
 local BINDABLE_NAME = "MET_Debug"
 
@@ -244,6 +249,7 @@ COMMANDS.Help = function(): Reply
 			"HeritageClear <id> [cible]",
 			"HeritageSet <id> <Ruin|Cleared> [cible]",
 			"HeritageReset [cible]",
+			"LookSet <clé> <version 1..3> [cible]",
 			"Story [cible]",
 			"StoryComplete <mission> [cible]",
 			"StoryAck [id = FirstGlow] [cible]",
@@ -1536,6 +1542,42 @@ COMMANDS.HeritageReset = function(target: unknown): Reply
 	reply.ok = done
 	reply.error = if done then nil else "refusé (Studio, store _DEV ou en mémoire seulement)"
 	return reply
+end
+
+-- DEC-057 : version d'apparence forcée (Studio) d'une clé partagée ou d'une installation fixe ; un genre de décor :
+-- tous ses exemplaires refaits ; beauté recalculée. Visiteurs : attribut VisitorLook (LookService) ; Léa :
+-- CounterService (StepsChanged).
+COMMANDS.LookSet = function(key: unknown, version: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	if typeof(key) ~= "string" or typeof(version) ~= "number" then
+		return { ok = false, error = "usage : LookSet <clé> <version 1..3> [cible]" }
+	end
+	local done, refusal = UpgradeService.DebugSetLook(player, key, version)
+	if not done then
+		return { ok = false, error = refusal }
+	end
+	local refreshed = 0
+	local lookTarget = LookRules.Target(key)
+	local profile = PlayerDataService.GetProfile(player)
+	if lookTarget and lookTarget.scope == "Genre" and profile then
+		for _, object in LookRules.ObjectsOf(profile.Data.station) do
+			if table.find(lookTarget.kinds or {}, object.kind) ~= nil then
+				ConstructionService.RefreshLook(player, object.id)
+				refreshed += 1
+			end
+		end
+	end
+	pcall(BeautyService.Recompute, player)
+	return {
+		ok = true,
+		key = key,
+		version = version,
+		refreshed = refreshed,
+		visitorLook = player:GetAttribute(ATTR.VisitorLook),
+	}
 end
 
 local function storyReply(player: Player): Reply

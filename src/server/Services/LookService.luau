@@ -13,6 +13,8 @@
 -- - Effet : modèle refait à sa nouvelle version (ConstructionService.RefreshLook ; un genre de décor : tous ses
 --   exemplaires, 0,1 s d'écart), beauté recalculée (BeautyService.Recompute), XP d'une pastille (record).
 -- - Les plaques sont posées par PadService (mêmes modèles Station/Pad_<PadId> et même Remote PadBuy que le Réveil).
+-- - DEC-057 : attribut de Player VisitorLook (version achetée des visiteurs) posé au chargement et à chaque achat ;
+--   les figurants (VisitorController) et Léa (CounterService) suivent leur version (Config/Characters).
 --
 -- API publique (serveur) :
 --   LookService.Shown(player): { ShownLook }                 -- plaques à poser (offre + place), vide avant le carnet
@@ -24,6 +26,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local BuildingModels = require(Shared.Utilities.BuildingModels)
+local ClientContract = require(Shared.Types.ClientContract)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
 local CrewRules = require(Shared.Utilities.CrewRules)
 local LookRules = require(Shared.Utilities.LookRules)
@@ -41,6 +44,8 @@ export type ShownLook = { offer: LookRules.LookOffer, place: PadPlaces.PadPlace 
 local PAD_REACH = World.MetersToStuds(6) -- personnage -> centre de la plaque (studs), comme les plaques du Réveil
 local STAGGER = 0.1 -- s entre deux exemplaires d'un genre qui changent de modèle
 local PLACE_LOOKAHEAD = 6 -- offres de réserve dont la place est calculée (une place peut chevaucher une autre)
+local PATTR = ClientContract.PlayerAttributes
+local VISITORS_KEY = "Visitors" -- cible Looks de portée Visitors (Config/EconomyProgression)
 
 local LookService = {}
 
@@ -185,9 +190,31 @@ function LookService.Buy(player: Player, padId: string, skipReach: boolean?): (b
 	return true, nil, offer.price, xp
 end
 
+-- DEC-057 : version achetée des visiteurs, répliquée sur le Player (VisitorController la lit sur le propriétaire de
+-- la vallée). Écrite seulement si elle change.
+local function publishVisitorLook(player: Player)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return
+	end
+	local version = LookRules.Version(profile.Data.upgrades, VISITORS_KEY)
+	if player:GetAttribute(PATTR.VisitorLook) ~= version then
+		player:SetAttribute(PATTR.VisitorLook, version)
+	end
+end
+
 function LookService.Init() end
 
 function LookService.Start()
+	PlayerDataService.ProfileLoaded:Connect(publishVisitorLook)
+	UpgradeService.StepsChanged:Connect(function(player: Player, key: string)
+		if key == VISITORS_KEY then
+			publishVisitorLook(player)
+		end
+	end)
+	for _, player in Players:GetPlayers() do
+		publishVisitorLook(player)
+	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		pinned[player] = nil
 	end)

@@ -22,6 +22,7 @@
 
 local BuildGeometry = require(script.Parent.BuildGeometry)
 local Buildings = require(script.Parent.Parent.Config.Buildings)
+local CharacterLooks = require(script.Parent.CharacterLooks)
 local CustomizeRules = require(script.Parent.CustomizeRules)
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
 local PadPlaces = require(script.Parent.PadPlaces)
@@ -225,11 +226,19 @@ end
 
 -- Modèle de la version `version` importé ET branché pour cette cible. Branchés aujourd'hui : bâtiments et décors
 -- (Config/Buildings `lookAssets`, ConstructionService) ; chaque genre de la cible présent au catalogue doit avoir un
--- modèle importé (`hasAsset`) à cette version ; installations fixes listées dans FixtureAssets (CounterService).
--- Remontées, guichet, employés et visiteurs : pas encore branchés (faux : aucune plaque, jamais un achat invisible).
+-- modèle importé (`hasAsset`) à cette version ; installations fixes listées dans FixtureAssets (CounterService) ;
+-- visiteurs (les 4 archétypes, VisitorController) et employés (CounterService : Léa au guichet) d'après
+-- Config/Characters (CharacterLooks), version 3 seulement au 2026-12-07. Remontées et guichet : pas encore branchés
+-- (faux : aucune plaque, jamais un achat invisible).
 function LookRules.ModelAvailable(target: LookTargetSpec, version: number, hasAsset: (path: string) -> boolean): boolean
 	if version < 2 or version > LookRules.MaxVersion then
 		return false
+	end
+	if target.scope == "Visitors" then
+		return CharacterLooks.VisitorsAvailable(version, hasAsset)
+	elseif target.scope == "Staff" then
+		local post = target.post
+		return post ~= nil and CharacterLooks.StaffAvailable(post, version, hasAsset)
 	end
 	if target.scope == "Fixture" then
 		local byVersion = LookRules.FixtureAssets[target.id]

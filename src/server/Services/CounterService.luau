@@ -13,6 +13,11 @@
 -- - DEC-056, lot V1 : le panneau d'accueil suit sa version d'apparence (ligne "Look" de la clé "WelcomeSign", achetée
 --   sur une plaque, LookService) : version 1 = greybox, version 2 ou 3 = modèle de l'Art (LookRules.FixtureAssets,
 --   repli sur la version d'en dessous, puis greybox). Refait quand la version change (UpgradeService.StepsChanged).
+-- - DEC-057 : Léa (employée du poste "Tickets") est montrée derrière le comptoir quand elle est embauchée ET que sa
+--   version d'apparence (clé "StaffTickets") a un modèle de l'Art (Config/Characters : version 3 = MET_Char_Lea_A ;
+--   Utilities/CharacterLooks.StaffFigure). Versions 1 et 2 : aucun figurant (il n'en existait pas avant). Modèle
+--   ancré, sans collision ni rayon, Station/StaffFigure_Tickets, SANS attribut Post (ce n'est pas un comptoir).
+--   Revu à l'embauche (CrewChanged), à l'achat (StepsChanged) et à chaque rafraîchissement (1 fois par seconde).
 --
 -- API publique (serveur) :
 --   CounterService.GetModel(player): Model?
@@ -24,7 +29,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local BuildingModels = require(Shared.Utilities.BuildingModels)
+local CharacterLooks = require(Shared.Utilities.CharacterLooks)
+local Characters = require(Shared.Config.Characters)
 local ClientContract = require(Shared.Types.ClientContract)
+local CrewRules = require(Shared.Utilities.CrewRules)
 local LookRules = require(Shared.Utilities.LookRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
@@ -33,6 +41,7 @@ local UpgradeRules = require(Shared.Utilities.UpgradeRules)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
 
+local CrewService = require(script.Parent.CrewService)
 local PadService = require(script.Parent.PadService)
 local ProgressService = require(script.Parent.ProgressService)
 local UpgradeService = require(script.Parent.UpgradeService)
@@ -49,7 +58,11 @@ local SIGN_BOARDS = {
 	{ part = "MET_Sign_Welcome_A_Look2_Sign_WoodLight", text = "Bienvenue", facing = Vector3.new(0, 0, -1) },
 }
 
-type Built = { index: number, counter: Model, sign: Model }
+local STAFF_POST = "Tickets"
+local STAFF_KEY = "StaffTickets" -- cible Looks de Léa (Config/EconomyProgression)
+
+-- `lea` : figurant de Léa posé (nil : aucun) ; `leaPath` : modèle de l'Art qu'il copie.
+type Built = { index: number, counter: Model, sign: Model, lea: Model?, leaPath: string? }
 
 local CounterService = {}
 
@@ -147,12 +160,78 @@ local function makeModel(player: Player, index: number, name: string, spot: Vall
 	return model
 end
 
+-- ===== Léa au guichet (DEC-057) =====
+
+-- Modèle de l'Art à montrer pour Léa (nil : aucun figurant) : valeurs du SERVEUR (profil, équipe).
+local function leaPathOf(player: Player): string?
+	local crew = CrewService.GetCrew(player)
+	local hired = crew ~= nil and CrewRules.IsHired(crew[STAFF_POST])
+	local lines = UpgradeService.GetLines(player, STAFF_KEY)
+	local bought = if lines then LookRules.Version({ [STAFF_KEY] = lines }, STAFF_KEY) else 1
+	return CharacterLooks.StaffFigure(STAFF_POST, bought, hired, BuildingModels.HasAsset)
+end
+
+-- Copie ancrée, sans collision ni rayon, posée derrière le comptoir (Config/Characters.StaffPlaces), face aux clients.
+local function makeLea(index: number, path: string): Model?
+	local place = Characters.StaffPlaces[STAFF_POST]
+	local anchor = if place then ValleyTemplate.Spots[place.anchor] else nil
+	local asset = BuildingModels.FindAsset(path)
+	local folder = ValleyService.GetStationFolder(index)
+	local origin = ValleyService.GetOriginCFrame(index)
+	if place == nil or anchor == nil or asset == nil or not asset:IsA("Model") or folder == nil or origin == nil then
+		return nil
+	end
+	local offset = BuildGeometry.Rotate(place.offset, BuildGeometry.YawOf(anchor.rot)) * World.StudsPerMeter
+	local at = studs(anchor) + offset
+	local ground = ValleyService.ToWorld(index, at)
+	if ground == nil then
+		return nil
+	end
+	local model = (asset :: Model):Clone()
+	model.Name = `StaffFigure_{STAFF_POST}`
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.Anchored = true
+			descendant.CanCollide = false
+			descendant.CanQuery = false
+			descendant.CanTouch = false
+		end
+	end
+	-- Pivot au sol entre les pieds, LookVector = face (fiche npc_lea) : GetPivot / PivotTo seulement.
+	model:PivotTo(BuildGeometry.ObjectCFrame(origin, at, anchor.rot + place.rot, ground.Y))
+	model.Parent = folder
+	return model
+end
+
+-- Pose, change ou retire Léa selon l'embauche et la version (rien si rien n'a changé ; un échec de pose n'est
+-- signalé qu'une fois, retenté au prochain changement ou à la prochaine reconstruction du guichet).
+local function updateLea(player: Player, state: Built)
+	local path = leaPathOf(player)
+	if path == state.leaPath then
+		return
+	end
+	if state.lea then
+		state.lea:Destroy()
+		state.lea = nil
+	end
+	state.leaPath = path
+	if path then
+		state.lea = makeLea(state.index, path)
+		if state.lea == nil then
+			warn(`[Counter] Léa non posée (joueur {player.UserId}, {path})`)
+		end
+	end
+end
+
 local function destroy(player: Player)
 	local state = built[player]
 	built[player] = nil
 	if state then
 		state.counter:Destroy()
 		state.sign:Destroy()
+		if state.lea then
+			state.lea:Destroy()
+		end
 	end
 end
 
@@ -163,7 +242,9 @@ local function build(player: Player, index: number)
 	local sign = makeModel(player, index, "WelcomeSign", ValleyTemplate.Spots.WelcomeSign, ids.WelcomeSign)
 	if counter and sign then
 		counter.Name = "Counter_Tickets"
-		built[player] = { index = index, counter = counter, sign = sign }
+		local state: Built = { index = index, counter = counter, sign = sign, lea = nil, leaPath = nil }
+		built[player] = state
+		updateLea(player, state)
 	else
 		warn(`[Counter] Terrain introuvable sous le guichet (joueur {player.UserId}, vallée {index})`)
 		if counter then
@@ -205,6 +286,7 @@ local function refresh()
 		setIfChanged(model, CATTR.PatienceSeconds, if view then view.patience else 0)
 		setIfChanged(model, CATTR.StaffCount, if view then view.staffCount else 0)
 		setIfChanged(model, CATTR.Staffed, view ~= nil and view.staffCount > 0)
+		updateLea(player, state)
 	end
 end
 
@@ -265,6 +347,16 @@ function CounterService.Start()
 				state.sign:Destroy()
 				state.sign = fresh
 			end
+		end
+		-- DEC-057 : apparence de Léa achetée -> figurant refait.
+		if state and key == STAFF_KEY then
+			updateLea(player, state)
+		end
+	end)
+	CrewService.CrewChanged:Connect(function(player: Player)
+		local state = built[player]
+		if state then
+			updateLea(player, state)
 		end
 	end)
 	for _, player in Players:GetPlayers() do
