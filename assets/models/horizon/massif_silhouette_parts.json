@@ -1,106 +1,282 @@
 {
  "report": {
-  "total": 24747,
+  "total": 25019,
   "parts": 20,
-  "max_module": 3783,
+  "max_module": 3507,
   "budget_ok": true,
   "size_ok": true,
   "tris_ok": true,
   "flipped": 0,
   "under_ok": true,
-  "fbx_kb": 621,
+  "fbx_kb": 632,
   "ratio": 0.13,
-  "rocky_columns_pct": 14.6,
-  "seconds": 32.8
+  "rocky_columns_pct": 14.3,
+  "seconds": 119.7,
+  "relief": "relief-3",
+  "summit": [
+   -470.0,
+   813.7,
+   62.0
+  ],
+  "zones_ok": true,
+  "zones_before": {
+   "replat": 441.97,
+   "rampe": 254.0,
+   "village": 54.19,
+   "portail ouest": 50.15,
+   "portail est": 56.09
+  }
  },
  "check_snow": {
   "points": 60000,
   "hits": 60000,
   "miss": 0,
-  "worst": -6.014,
+  "worst": -6.012,
   "need": -6.0
  },
  "check_rock": {
   "points": 60000,
-  "hits": 8711,
-  "miss": 51289,
-  "worst": -4.041,
+  "hits": 8520,
+  "miss": 51480,
+  "worst": -4.025,
   "need": -4.0
+ },
+ "zones": {
+  "replat": {
+   "points": 158166,
+   "miss": 0,
+   "snow_cols": -17.99,
+   "rock_cols": -16.04,
+   "snow_exact": -17.32,
+   "rock_exact": -15.59,
+   "prudent": -10.16,
+   "worst_at": {
+    "valley": 4,
+    "local_m": [
+     29.6,
+     478.0
+    ],
+    "world_studs": [
+     -1074.0,
+     357.0
+    ],
+    "surface": 245.18,
+    "lowest_near": 237.47,
+    "top_in_studio": 227.32
+   },
+   "by_valley": {
+    "1": -12.32,
+    "2": -12.02,
+    "3": -11.91,
+    "4": -10.16,
+    "5": -11.51,
+    "6": -11.53
+   },
+   "ok": true
+  },
+  "rampe": {
+   "points": 65154,
+   "miss": 0,
+   "snow_cols": -17.95,
+   "rock_cols": -16.21,
+   "snow_exact": -17.36,
+   "rock_exact": -15.6,
+   "prudent": -11.97,
+   "worst_at": {
+    "valley": 6,
+    "local_m": [
+     -10.8,
+     466.4
+    ],
+    "world_studs": [
+     1027.0,
+     386.0
+    ],
+    "surface": 226.99,
+    "lowest_near": 220.6,
+    "top_in_studio": 208.63
+   },
+   "by_valley": {
+    "1": -13.9,
+    "2": -12.48,
+    "3": -13.95,
+    "4": -12.54,
+    "5": -13.29,
+    "6": -11.97
+   },
+   "ok": true
+  },
+  "village": {
+   "points": 236430,
+   "miss": 0,
+   "snow_cols": -18.03,
+   "rock_cols": -16.07,
+   "snow_exact": -17.97,
+   "rock_exact": -15.97,
+   "prudent": -10.64,
+   "worst_at": {
+    "valley": 2,
+    "local_m": [
+     -170.0,
+     -375.8
+    ],
+    "world_studs": [
+     -425.0,
+     -2491.5
+    ],
+    "surface": -38.88,
+    "lowest_near": -44.42,
+    "top_in_studio": -55.06
+   },
+   "by_valley": {
+    "1": -10.64,
+    "2": -10.64,
+    "3": -12.64,
+    "4": -13.86,
+    "5": -13.15,
+    "6": -13.21
+   },
+   "ok": true
+  },
+  "portail ouest": {
+   "points": 25704,
+   "miss": 0,
+   "snow_cols": -18.01,
+   "rock_cols": -16.01,
+   "snow_exact": -17.98,
+   "rock_exact": -15.98,
+   "prudent": -5.8,
+   "worst_at": {
+    "valley": 2,
+    "local_m": [
+     -186.4,
+     -346.2
+    ],
+    "world_studs": [
+     -466.0,
+     -2417.5
+    ],
+    "surface": -10.07,
+    "lowest_near": -50.59,
+    "top_in_studio": -56.4
+   },
+   "by_valley": {
+    "1": -6.53,
+    "2": -5.8,
+    "3": -8.84,
+    "4": -7.62,
+    "5": -8.55,
+    "6": -8.56
+   },
+   "ok": true
+  },
+  "portail est": {
+   "points": 25704,
+   "miss": 0,
+   "snow_cols": -18.04,
+   "rock_cols": -16.52,
+   "snow_exact": -17.99,
+   "rock_exact": -16.35,
+   "prudent": -6.66,
+   "worst_at": {
+    "valley": 4,
+    "local_m": [
+     186.2,
+     -345.4
+    ],
+    "world_studs": [
+     -1465.5,
+     2415.5
+    ],
+    "surface": -11.35,
+    "lowest_near": -50.2,
+    "top_in_studio": -56.86
+   },
+   "by_valley": {
+    "1": -9.06,
+    "2": -9.06,
+    "3": -9.06,
+    "4": -6.66,
+    "5": -9.27,
+    "6": -6.83
+   },
+   "ok": true
+  }
  },
  "parts": [
   {
    "name": "MET_Horizon_Massif_R1C1_RockFar",
-   "tris": 82,
+   "tris": 150,
    "pos": [
-    -1545.11,
-    111.205,
-    -1813.399
+    -1449.333,
+    75.166,
+    -1841.868
    ],
    "size": [
-    1257.779,
-    230.483,
-    1665.464
+    1449.333,
+    302.69,
+    1722.403
    ]
   },
   {
    "name": "MET_Horizon_Massif_R1C1_SnowFar",
-   "tris": 1703,
+   "tris": 1657,
    "pos": [
     -1449.333,
-    41.488,
+    41.527,
     -1961.333
    ],
    "size": [
     1449.333,
-    374.977,
+    375.055,
     1961.333
    ]
   },
   {
    "name": "MET_Horizon_Massif_R1C2_RockFar",
-   "tris": 290,
+   "tris": 432,
    "pos": [
-    -42.872,
-    107.52,
+    0.0,
+    68.027,
     -1866.034
    ],
    "size": [
-    1259.977,
-    225.754,
+    1449.333,
+    307.385,
     1770.735
    ]
   },
   {
    "name": "MET_Horizon_Massif_R1C2_SnowFar",
-   "tris": 1737,
+   "tris": 1557,
    "pos": [
     0.0,
-    36.199,
+    36.86,
     -1961.333
    ],
    "size": [
     1449.333,
-    364.398,
+    365.72,
     1961.333
    ]
   },
   {
    "name": "MET_Horizon_Massif_R1C3_RockFar",
-   "tris": 75,
+   "tris": 133,
    "pos": [
-    1741.749,
-    100.404,
-    -1547.285
+    1449.333,
+    60.76,
+    -1832.913
    ],
    "size": [
-    864.501,
-    209.305,
-    1133.236
+    1449.333,
+    292.85,
+    1704.493
    ]
   },
   {
    "name": "MET_Horizon_Massif_R1C3_SnowFar",
-   "tris": 1755,
+   "tris": 1772,
    "pos": [
     1449.333,
     41.487,
@@ -114,197 +290,197 @@
   },
   {
    "name": "MET_Horizon_Massif_R2C1_RockFar",
-   "tris": 765,
+   "tris": 733,
    "pos": [
     -1630.5,
-    385.177,
+    351.632,
     -0.0
    ],
    "size": [
     1087.0,
-    612.758,
+    545.408,
     1961.333
    ]
   },
   {
    "name": "MET_Horizon_Massif_R2C1_SnowFar",
-   "tris": 2255,
+   "tris": 2590,
    "pos": [
     -1630.5,
-    271.778,
+    238.168,
     -0.0
    ],
    "size": [
     1087.0,
-    835.556,
+    768.336,
     1961.333
    ]
   },
   {
    "name": "MET_Horizon_Massif_R2C2_RockFar",
-   "tris": 1626,
+   "tris": 1392,
    "pos": [
     -543.5,
-    481.106,
+    433.868,
     -0.0
    ],
    "size": [
     1087.0,
-    804.311,
+    710.546,
     1961.333
    ]
   },
   {
    "name": "MET_Horizon_Massif_R2C2_SnowFar",
-   "tris": 2157,
+   "tris": 2115,
    "pos": [
     -543.5,
-    479.106,
+    431.868,
     -0.0
    ],
    "size": [
     1087.0,
-    804.311,
+    710.546,
     1961.333
    ]
   },
   {
    "name": "MET_Horizon_Massif_R2C3_RockFar",
-   "tris": 1573,
+   "tris": 1317,
    "pos": [
     543.5,
-    424.807,
+    396.459,
     -0.0
    ],
    "size": [
     1087.0,
-    683.994,
+    635.727,
     1961.333
    ]
   },
   {
    "name": "MET_Horizon_Massif_R2C3_SnowFar",
-   "tris": 2170,
+   "tris": 2104,
    "pos": [
     543.5,
-    420.887,
+    394.459,
     -0.0
    ],
    "size": [
     1087.0,
-    687.834,
+    635.727,
     1961.333
    ]
   },
   {
    "name": "MET_Horizon_Massif_R2C4_RockFar",
-   "tris": 628,
+   "tris": 680,
    "pos": [
     1630.5,
-    319.83,
+    298.123,
     -0.0
    ],
    "size": [
     1087.0,
-    473.0,
+    430.382,
     1961.333
    ]
   },
   {
    "name": "MET_Horizon_Massif_R2C4_SnowFar",
-   "tris": 2203,
+   "tris": 2537,
    "pos": [
     1630.5,
-    204.165,
+    185.067,
     -0.0
    ],
    "size": [
     1087.0,
-    700.33,
+    662.134,
     1961.333
    ]
   },
   {
    "name": "MET_Horizon_Massif_R3C1_RockFar",
-   "tris": 81,
+   "tris": 152,
    "pos": [
-    -1702.326,
-    108.236,
-    1893.342
+    -1449.333,
+    74.282,
+    1893.947
    ],
    "size": [
-    943.348,
-    227.635,
-    1825.351
+    1449.333,
+    296.566,
+    1826.56
    ]
   },
   {
    "name": "MET_Horizon_Massif_R3C1_SnowFar",
-   "tris": 1768,
+   "tris": 1779,
    "pos": [
     -1449.333,
-    38.991,
+    38.962,
     1961.333
    ],
    "size": [
     1449.333,
-    369.982,
+    369.923,
     1961.333
    ]
   },
   {
    "name": "MET_Horizon_Massif_R3C2_RockFar",
-   "tris": 285,
+   "tris": 450,
    "pos": [
-    36.996,
-    105.858,
-    1491.115
+    0.0,
+    64.946,
+    1882.576
    ],
    "size": [
-    1261.845,
-    222.879,
-    1020.897
+    1449.333,
+    305.204,
+    1803.818
    ]
   },
   {
    "name": "MET_Horizon_Massif_R3C2_SnowFar",
-   "tris": 1757,
+   "tris": 1589,
    "pos": [
     0.0,
-    37.38,
+    37.535,
     1961.333
    ],
    "size": [
     1449.333,
-    366.76,
+    367.069,
     1961.333
    ]
   },
   {
    "name": "MET_Horizon_Massif_R3C3_RockFar",
-   "tris": 85,
+   "tris": 145,
    "pos": [
-    1790.094,
-    106.494,
+    1449.333,
+    66.383,
     1865.108
    ],
    "size": [
-    767.812,
-    215.473,
+    1449.333,
+    296.133,
     1768.882
    ]
   },
   {
    "name": "MET_Horizon_Massif_R3C3_SnowFar",
-   "tris": 1752,
+   "tris": 1735,
    "pos": [
     1449.333,
-    45.476,
+    45.996,
     1961.333
    ],
    "size": [
     1449.333,
-    382.951,
+    383.992,
     1961.333
    ]
   }
@@ -318,6 +494,8 @@
    3,
    4,
    3
-  ]
+  ],
+  "RELIEF": "relief-3",
+  "STUDIO_SINK": 12
  }
 }

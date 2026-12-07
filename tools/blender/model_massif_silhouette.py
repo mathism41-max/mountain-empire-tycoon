@@ -24,6 +24,10 @@
 #   tools/blender/finish_massif_silhouette_studio.luau (placement exact et proprietes dans Studio).
 # Option --finish-only : reecrit SEULEMENT le script de finition et la fiche a partir de massif_silhouette_parts.json
 #   (aucun .blend, FBX ni apercu touche) ; utilise apres un changement de palette ou de reglage Studio (STUDIO_SINK).
+# Relief : la version du relief (massif_relief.T["ReliefVersion"], ex. "relief-3") est ecrite dans le JSON des pieces et
+#   posee par le script de finition en attribut ReliefVersion du Model (le jeu cesse alors de masquer la silhouette pres
+#   des zones modelees : SilhouetteRules.MaskZones). 2026-12-08 : regeneration sur relief-3 (replat, rampe, village,
+#   tranchee et portails), sonde des zones par check_massif_silhouette_zones.py.
 import bpy, bmesh, sys, os, json, math, time, datetime
 import numpy as np
 from mathutils import Vector
@@ -55,68 +59,163 @@ FINISH_ONLY = "--finish-only" in argv   # reecrire seulement le script de finiti
 #  - une fois RockFar fonce (#4E596B, DEC-046), des bords (surtout la jupe sud du bord de carte) percaient la neige :
 #    silhouette abaissee de STUDIO_SINK studs dans la place, sans perte visible en qualite moyenne.
 STUDIO_SINK = 12              # studs : abaissement applique dans Studio (Y de chaque piece - STUDIO_SINK), en plus de SINK
+# Dernier import connu dans Studio (version du relief de CE FBX-la) ; le JSON des pieces relief-1 est garde dans
+# massif_silhouette_relief1_parts.json (Y d'origine : le script de finition y mesure l'abaissement reellement applique).
 IMPORT = dict(date="2026-12-07", place="MET_Sandbox", asset_id="125932037538758",
-              path="Workspace.MET_Map.Horizon.MassifSilhouetteMesh")
+              path="Workspace.MET_Map.Horizon.MassifSilhouetteMesh", relief="relief-1")
+RELIEF = M.T["ReliefVersion"]
+# --old-fbx=<chemin> (facultatif) : ancien FBX a sonder avec la meme methode, pour le tableau avant / apres de la fiche
+OLD_FBX = next((a.split("=", 1)[1] for a in argv if a.startswith("--old-fbx=")), "")
+OLD_PARTS_JSON = os.path.join(ROOT, "assets", "models", "horizon", "massif_silhouette_relief1_parts.json")
 t0 = time.time()
 
 # ---------------------------------------------------------------------------------------------------------------
 # Script de finition Studio (placement exact, proprietes) et fiche. Appele en fin de generation, ou seul avec
 # --finish-only (relit massif_silhouette_parts.json ; ne touche ni au .blend, ni au FBX, ni aux apercus).
-def write_studio_outputs(parts, report, chk_snow, chk_rock, imported):
+def write_studio_outputs(parts, report, chk_snow, chk_rock, zones, relief, imported):
     """Ecrit tools/blender/finish_massif_silhouette_studio.luau et massif_silhouette_FICHE.md.
-    imported=True : FBX deja importe (IMPORT ci-dessus), cas de --finish-only ; False : FBX tout neuf, a importer."""
+    imported=True : ce FBX est celui du dernier import (IMPORT ci-dessus) ; False : FBX tout neuf, a importer."""
     def fr(v, n=1):
         return f"{v:,.{n}f}".replace(",", " ").replace(".", ",")
 
     today = datetime.date.today().isoformat()
     rock_hex = K.PALETTE["RockFar"][0]
     snow_hex = K.PALETTE["SnowFar"][0]
+    with open(OLD_PARTS_JSON, encoding="utf-8") as f:
+        old_parts = json.load(f)["parts"]
     if imported:
-        status = [f"-- Statut : FBX importé le {IMPORT['date']} dans {IMPORT['place']} (asset {IMPORT['asset_id']}, Studio Director) ;",
-                  f"--   silhouette déjà en place dans {IMPORT['path']} (demi-tour Y et abaissement de",
-                  f"--   STUDIO_SINK studs posés à l'import). Cette version du script (régénérée le {today}) les intègre ; elle n'a pas",
-                  "--   encore été exécutée dans Studio sous cette forme. Relancée sur la place actuelle, elle repose les mêmes valeurs."]
+        status = [f"-- Statut : FBX importé le {IMPORT['date']} dans {IMPORT['place']} (asset {IMPORT['asset_id']}, Studio Director)."]
     else:
-        status = ["-- Statut : généré, NON exécuté dans Studio (FBX tout neuf : à importer)."]
+        status = [f"-- Statut : généré le {today}, NON exécuté dans Studio (FBX {relief} tout neuf : à importer). Remplace la",
+                  f"--   silhouette {IMPORT['relief']} (asset {IMPORT['asset_id']}), qui dépasse du terrain au replat, à la rampe, au village et aux",
+                  "--   portails depuis le relief modelé."]
     L = ["--!strict",
          "-- finish_massif_silhouette_studio.luau : GÉNÉRÉ par tools/blender/model_massif_silhouette.py (ne pas éditer à la main ;",
          "-- régénérer seul avec : blender --background --factory-startup --python tools/blender/model_massif_silhouette.py -- . --finish-only).",
          "-- Propriétaire : art-blender-artist. Outil d'import (contexte plugin / barre de commande), jamais chargé par le jeu.",
          "-- Usage (Studio Director, MET_Sandbox, mode Édition, ACCORD DU CRÉATEUR requis : modifie la place) :",
-         "--   1. importer assets/models/horizon/massif_silhouette.fbx (un seul envoi, DEC-025) ; le Model importé s'appelle",
-         f"--      massif_silhouette (ou le renommer) et contient {len(parts)} MeshParts MET_Horizon_Massif_R?C?_SnowFar / _RockFar ;",
-         "--   2. le sélectionner, coller ce fichier dans la barre de commande : chaque MeshPart reçoit Size et Position exactes",
-         "--      (repère monde de BuildMountain, abaissées de STUDIO_SINK), le demi-tour autour de Y, couleurs, SmoothPlastic,",
-         "--      aucune collision ni ombre, RenderFidelity Precise ; le Model est renommé MassifSilhouetteMesh,",
-         "--      ModelStreamingMode Persistent, LevelOfDetail Disabled, et rangé dans Workspace.MET_Map.Horizon s'il existe.",
-         "--      Annulable par Ctrl+Z.",
+         "--   1. importer assets/models/horizon/massif_silhouette.fbx (un seul envoi, DEC-025) ; le Model importé contient",
+         f"--      {len(parts)} MeshParts MET_Horizon_Massif_R?C?_SnowFar / _RockFar ;",
+         "--   2. le sélectionner, coller ce fichier dans la barre de commande. Le script :",
+         f"--      - refuse de tourner si MET_Map.ReliefVersion n'est pas « {relief} » (rien n'est modifié) ;",
+         "--      - mesure l'abaissement réellement appliqué à l'ancienne silhouette (Workspace.MET_Map.Horizon.MassifSilhouetteMesh)",
+         "--        et garde le plus grand de STUDIO_SINK et de cette mesure (si toutes les pièces sont d'accord à 0,5 stud près) ;",
+         "--      - pose Size et Position exactes (repère monde de BuildMountain, Y abaissé), le demi-tour autour de Y, puis les",
+         "--        réglages par défaut (couleurs, SmoothPlastic, aucune collision ni ombre, RenderFidelity Precise) ;",
+         "--      - RECOPIE ensuite depuis l'ancienne silhouette, pièce par pièce (même nom) : Color, Material, MaterialVariant,",
+         "--        Transparency, Reflectance, CastShadow, CanCollide, CanQuery, CanTouch, Anchored, Locked, RenderFidelity,",
+         "--        CollisionFidelity, attributs et tags ; et pour le Model : ModelStreamingMode, LevelOfDetail, attributs, tags ;",
+         f"--      - pose l'attribut ReliefVersion = « {relief} » sur le Model (le jeu cesse de masquer la silhouette, SilhouetteRules) ;",
+         "--      - range l'ancienne silhouette dans ServerStorage.MET_Backup (retour arrière), nomme la nouvelle",
+         "--        MassifSilhouetteMesh et la range dans Workspace.MET_Map.Horizon. Annulable en une fois par Ctrl+Z.",
          "-- La silhouette en WedgePart de BuildMountain (MET_Map.Horizon.MassifSilhouette) fait double emploi : ce script la",
          "-- SIGNALE seulement (la retirer = décision du Studio Director, MASSIF_SILHOUETTE = false côté Lead).",
          *status,
          "local Selection = game:GetService(\"Selection\")",
          "local ChangeHistoryService = game:GetService(\"ChangeHistoryService\")",
+         "local ServerStorage = game:GetService(\"ServerStorage\")",
          "",
          f"-- Constats de l'import du {IMPORT['date']} ({IMPORT['place']}, vérifiés par capture) :",
          "-- l'importeur 3D retourne chaque pièce -> demi-tour autour de Y ;",
          f"-- avec RockFar foncé (#{rock_hex}, DEC-046), des bords (jupe sud du bord de carte) perçaient la neige -> abaissement.",
+         f"local RELIEF_VERSION = \"{relief}\"",
+         "local RELIEF_ATTRIBUTE = \"ReliefVersion\" -- = Config/World.ReliefVersionAttribute",
          "local TURN = CFrame.Angles(0, math.pi, 0)",
          f"local STUDIO_SINK = {STUDIO_SINK} -- studs, retirés au Y de chaque pièce (en plus de la marge du maillage)",
+         f"local EXPECTED = {len(parts)}",
          "",
          "type Placement = { position: Vector3, size: Vector3 }",
+         f"-- Pièces du FBX {relief} : centre de la boîte englobante (avant abaissement) et taille, mesurés sur le FBX relu.",
          "local PARTS: { [string]: Placement } = {"]
     for p in parts:
         L.append(f"\t{p['name']} = {{ position = Vector3.new({p['pos'][0]}, {p['pos'][1]}, {p['pos'][2]}), "
                  f"size = Vector3.new({p['size'][0]}, {p['size'][1]}, {p['size'][2]}) }},")
     L += ["}",
+          f"-- Y d'origine (avant abaissement) des pièces de l'ancienne silhouette {IMPORT['relief']} (asset {IMPORT['asset_id']},",
+          "-- massif_silhouette_relief1_parts.json) : sert seulement à mesurer l'abaissement appliqué dans la place.",
+          "local OLD_Y: { [string]: number } = {"]
+    for p in old_parts:
+        L.append(f"\t{p['name']} = {p['pos'][1]},")
+    L += ["}",
           "local COLORS: { [string]: Color3 } = {",
           f"\tSnowFar = Color3.fromHex(\"{snow_hex}\"),",
           f"\tRockFar = Color3.fromHex(\"{rock_hex}\"),",
           "}",
+          "local PART_PROPERTIES = {",
+          "\t\"Color\", \"Material\", \"MaterialVariant\", \"Transparency\", \"Reflectance\", \"CastShadow\", \"CanCollide\",",
+          "\t\"CanQuery\", \"CanTouch\", \"Anchored\", \"Locked\", \"RenderFidelity\", \"CollisionFidelity\",",
+          "}",
+          "local MODEL_PROPERTIES = { \"ModelStreamingMode\", \"LevelOfDetail\" }",
+          "",
+          "local failures: { string } = {}",
+          "local function copyProperty(source: Instance, target: Instance, property: string)",
+          "\tlocal ok, err = pcall(function()",
+          "\t\t(target :: any)[property] = (source :: any)[property]",
+          "\tend)",
+          "\tif not ok then",
+          "\t\ttable.insert(failures, `{target.Name}.{property} : {err}`)",
+          "\tend",
+          "end",
+          "local function copyAttributesAndTags(source: Instance, target: Instance)",
+          "\tfor key, value in source:GetAttributes() do",
+          "\t\tif key ~= RELIEF_ATTRIBUTE then",
+          "\t\t\ttarget:SetAttribute(key, value)",
+          "\t\tend",
+          "\tend",
+          "\tfor _, tag in source:GetTags() do",
+          "\t\ttarget:AddTag(tag)",
+          "\tend",
+          "end",
           "",
           "local selected = Selection:Get()[1]",
           "assert(selected and selected:IsA(\"Model\"), \"Sélectionner le Model importé (massif_silhouette)\")",
-          "local recording = ChangeHistoryService:TryBeginRecording(\"MET : silhouette du massif\")",
-          "local done, missing, extra = 0, {} :: { string }, {} :: { string }",
+          "local map = workspace:FindFirstChild(\"MET_Map\")",
+          "local horizon = if map then map:FindFirstChild(\"Horizon\") else nil",
+          "local mapRelief = if map then map:GetAttribute(RELIEF_ATTRIBUTE) else nil",
+          "if mapRelief ~= RELIEF_VERSION then",
+          "\terror(`[MET] MET_Map.ReliefVersion = {tostring(mapRelief)}, attendu {RELIEF_VERSION} : silhouette non posée, rien n'a été modifié`)",
+          "end",
+          "local old: Model? = nil",
+          "if horizon then",
+          "\tlocal found = horizon:FindFirstChild(\"MassifSilhouetteMesh\")",
+          "\tif found and found ~= selected and found:IsA(\"Model\") then",
+          "\t\told = found",
+          "\tend",
+          "end",
+          "",
+          "-- 1. Abaissement réellement appliqué à l'ancienne silhouette (Y d'origine - Y dans la place)",
+          "local sink = STUDIO_SINK",
+          "local oldParts: { [string]: MeshPart } = {}",
+          "if old then",
+          "\tlocal sinks: { number } = {}",
+          "\tfor _, inst in old:GetDescendants() do",
+          "\t\tif inst:IsA(\"MeshPart\") then",
+          "\t\t\toldParts[inst.Name] = inst",
+          "\t\t\tlocal y = OLD_Y[inst.Name]",
+          "\t\t\tif y then",
+          "\t\t\t\ttable.insert(sinks, y - inst.Position.Y)",
+          "\t\t\tend",
+          "\t\tend",
+          "\tend",
+          "\ttable.sort(sinks)",
+          "\tif #sinks > 0 then",
+          "\t\tlocal lo, hi = sinks[1], sinks[#sinks]",
+          "\t\tprint(`[MET] Ancienne silhouette : abaissement mesuré {string.format(\"%.2f\", lo)} à {string.format(\"%.2f\", hi)} studs sur {#sinks} pièce(s) (script : {STUDIO_SINK})`)",
+          "\t\tif hi - lo <= 0.5 and lo > STUDIO_SINK + 0.25 then",
+          "\t\t\tsink = lo",
+          "\t\t\twarn(`[MET] Abaissement plus fort dans la place : {string.format(\"%.2f\", sink)} studs repris pour la nouvelle silhouette`)",
+          "\t\telseif hi - lo > 0.5 then",
+          "\t\t\twarn(\"[MET] Abaissements différents d'une pièce à l'autre : STUDIO_SINK gardé ; vérifier l'ancienne silhouette\")",
+          "\t\tend",
+          "\telse",
+          "\t\twarn(\"[MET] Ancienne silhouette sans pièce reconnue : STUDIO_SINK gardé\")",
+          "\tend",
+          "else",
+          "\twarn(\"[MET] Pas d'ancienne MET_Map.Horizon.MassifSilhouetteMesh : réglages par défaut seulement\")",
+          "end",
+          "",
+          "local recording = ChangeHistoryService:TryBeginRecording(`MET : silhouette du massif {RELIEF_VERSION}`)",
+          "local done, copied, missing, extra = 0, 0, {} :: { string }, {} :: { string }",
           "local seen: { [string]: boolean } = {}",
           "for _, inst in selected:GetDescendants() do",
           "\tif inst:IsA(\"MeshPart\") then",
@@ -124,6 +223,7 @@ def write_studio_outputs(parts, report, chk_snow, chk_rock, imported):
           "\t\tif placement then",
           "\t\t\tseen[inst.Name] = true",
           "\t\t\tlocal key = string.match(inst.Name, \"_(%a+)$\") :: string",
+          "\t\t\t-- 2. réglages par défaut (ceux de l'import du " + IMPORT['date'] + ")",
           "\t\t\tinst.Anchored = true",
           "\t\t\tinst.CanCollide = false",
           "\t\t\tinst.CanQuery = false",
@@ -134,8 +234,20 @@ def write_studio_outputs(parts, report, chk_snow, chk_rock, imported):
           "\t\t\tpcall(function()",
           "\t\t\t\tinst.RenderFidelity = Enum.RenderFidelity.Precise",
           "\t\t\tend)",
+          "\t\t\t-- 3. recopie depuis la pièce de même nom de l'ancienne silhouette (réglages faits à la main compris)",
+          "\t\t\tlocal source = oldParts[inst.Name]",
+          "\t\t\tif source then",
+          "\t\t\t\tfor _, property in PART_PROPERTIES do",
+          "\t\t\t\t\tcopyProperty(source, inst, property)",
+          "\t\t\t\tend",
+          "\t\t\t\tcopyAttributesAndTags(source, inst)",
+          "\t\t\t\tif source.DoubleSided ~= inst.DoubleSided then",
+          "\t\t\t\t\twarn(`[MET] {inst.Name} : DoubleSided {inst.DoubleSided} (ancienne : {source.DoubleSided}) ; se règle à l'import seulement`)",
+          "\t\t\t\tend",
+          "\t\t\t\tcopied += 1",
+          "\t\t\tend",
           "\t\t\tinst.Size = placement.size",
-          "\t\t\tinst.CFrame = CFrame.new(placement.position - Vector3.new(0, STUDIO_SINK, 0)) * TURN",
+          "\t\t\tinst.CFrame = CFrame.new(placement.position - Vector3.new(0, sink, 0)) * TURN",
           "\t\t\tdone += 1",
           "\t\telse",
           "\t\t\ttable.insert(extra, inst.Name)",
@@ -147,13 +259,31 @@ def write_studio_outputs(parts, report, chk_snow, chk_rock, imported):
           "\t\ttable.insert(missing, name)",
           "\tend",
           "end",
-          "selected.Name = \"MassifSilhouetteMesh\"",
           "selected.ModelStreamingMode = Enum.ModelStreamingMode.Persistent",
           "pcall(function()",
           "\t(selected :: any).LevelOfDetail = Enum.ModelLevelOfDetail.Disabled",
           "end)",
-          "local map = workspace:FindFirstChild(\"MET_Map\")",
-          "local horizon = if map then map:FindFirstChild(\"Horizon\") else nil",
+          "local backupPath = \"(aucune)\"",
+          "if old then",
+          "\tfor _, property in MODEL_PROPERTIES do",
+          "\t\tcopyProperty(old, selected, property)",
+          "\tend",
+          "\tcopyAttributesAndTags(old, selected)",
+          "\t-- 4. ancienne silhouette gardée pour le retour arrière",
+          "\tlocal backup = ServerStorage:FindFirstChild(\"MET_Backup\")",
+          "\tif not backup then",
+          "\t\tlocal folder = Instance.new(\"Folder\")",
+          "\t\tfolder.Name = \"MET_Backup\"",
+          "\t\tfolder.Parent = ServerStorage",
+          "\t\tbackup = folder",
+          "\tend",
+          "\tlocal oldRelief = old:GetAttribute(RELIEF_ATTRIBUTE)",
+          f"\told.Name = `MassifSilhouetteMesh_{{if typeof(oldRelief) == \"string\" then oldRelief else \"{IMPORT['relief']}\"}}`",
+          "\told.Parent = backup",
+          "\tbackupPath = `ServerStorage.MET_Backup.{old.Name}`",
+          "end",
+          "selected:SetAttribute(RELIEF_ATTRIBUTE, RELIEF_VERSION)",
+          "selected.Name = \"MassifSilhouetteMesh\"",
           "if horizon then",
           "\tselected.Parent = horizon",
           "\tif horizon:FindFirstChild(\"MassifSilhouette\") then",
@@ -165,80 +295,109 @@ def write_studio_outputs(parts, report, chk_snow, chk_rock, imported):
           "if recording then",
           "\tChangeHistoryService:FinishRecording(recording, Enum.FinishRecordingOperation.Commit)",
           "end",
-          f"print(`[MET] Silhouette du massif : {{done}} MeshPart(s) placées (attendu {len(parts)}), manquantes {{#missing}}, inconnues {{#extra}}`)",
+          "print(`[MET] Silhouette du massif {RELIEF_VERSION} : {done} MeshPart(s) placées (attendu {EXPECTED}), réglages recopiés sur {copied}, manquantes {#missing}, inconnues {#extra}, abaissement {string.format(\"%.2f\", sink)} studs`)",
+          "print(`[MET] Attribut {RELIEF_ATTRIBUTE} = {tostring(selected:GetAttribute(RELIEF_ATTRIBUTE))} ; ancienne silhouette : {backupPath}`)",
           "for _, name in missing do",
           "\twarn(`[MET] MeshPart manquante : {name}`)",
           "end",
           "for _, name in extra do",
           "\twarn(`[MET] MeshPart inattendue : {name}`)",
           "end",
+          "for _, line in failures do",
+          "\twarn(`[MET] Propriété non recopiée : {line}`)",
+          "end",
           ""]
     with open(os.path.join(HERE, "finish_massif_silhouette_studio.luau"), "w", encoding="utf-8") as f:
         f.write("\n".join(L))
 
+    total_sink_snow, total_sink_rock = SINK + STUDIO_SINK, MARGIN + STUDIO_SINK
     F = []
-    F.append("# Fiche d'import — Silhouette du massif (`MET_Horizon_Massif_*`)\n")
+    F.append(f"# Fiche d'import — Silhouette du massif {relief} (`MET_Horizon_Massif_*`)\n")
     if imported:
-        F.append(f"Fiche régénérée le {today} par `tools/blender/model_massif_silhouette.py --finish-only` (FBX, .blend et aperçus "
-                 "inchangés ; triangles, positions et tailles ci-dessous mesurés sur le FBX relu dans une scène vide). "
-                 f"Statut : **importé dans Studio** — {IMPORT['place']}, {IMPORT['date']}, asset id **{IMPORT['asset_id']}** "
-                 f"(Studio Director) ; silhouette **déjà en place** dans `{IMPORT['path']}`, contrôlée par captures en Édition "
-                 "(orientation, abaissement, qualité moyenne). Pas vérifié en jeu (playtest).\n")
+        F.append(f"Fiche régénérée le {today} (`--finish-only`). Statut : **importé dans Studio** — {IMPORT['place']}, "
+                 f"{IMPORT['date']}, asset id **{IMPORT['asset_id']}**, `{IMPORT['path']}`. Pas vérifié en jeu.\n")
     else:
-        F.append(f"Généré le {today} par `tools/blender/model_massif_silhouette.py` (Blender 5.3 headless). "
-                 "Statut : **généré et exporté** ; FBX **relu** dans une scène vide (triangles, positions et tailles ci-dessous mesurés "
-                 "sur le FBX relu). **Ce FBX n'est pas importé** (l'import du "
-                 f"{IMPORT['date']}, asset {IMPORT['asset_id']}, concerne la version précédente).\n")
+        F.append(f"Généré le {today} par `tools/blender/model_massif_silhouette.py` (Blender 5.3 headless) sur le relief "
+                 f"**{relief}** (`tools/blender/massif_relief.py`, contrôlé par `py -I tools/studio/check_relief_sync.py`). "
+                 "Statut : **généré et exporté** ; FBX **relu** dans une scène vide (triangles, positions, tailles et sondes "
+                 f"ci-dessous mesurés sur le FBX relu). **Pas importé** : la silhouette en place dans `{IMPORT['path']}` est "
+                 f"l'ancienne ({IMPORT['relief']}, asset {IMPORT['asset_id']}, importée le {IMPORT['date']}).\n")
     F.append("## But\n")
     F.append("En qualité graphique moyenne et basse, le moteur ne dessine plus le terrain au-delà d'environ 700 à 1 500 studs : "
-             "depuis le bas d'une vallée, le massif (sommet ≈ 2 000 studs du spawn) disparaît et l'on voit une crête coupée nette. "
-             "Ce maillage reproduit le relief de **toute la carte** (massif, 6 vallées, cirques, contreforts) et reste **partout sous "
-             f"la surface du terrain** (dans le maillage : neige ≥ {SINK:g} studs, roche ≥ {MARGIN:g} studs dessous ; dans Studio, "
-             f"abaissé en plus de {STUDIO_SINK} studs : neige ≥ {SINK + STUDIO_SINK:g}, roche ≥ {MARGIN + STUDIO_SINK:g}) : "
-             "invisible quand le terrain est dessiné (qualité maximale), il prend le relais quand il ne l'est plus.\n")
+             "le massif disparaît et l'on voit une crête coupée nette. Ce maillage reproduit le relief de **toute la carte** "
+             f"et reste **partout sous la surface du terrain** (dans le maillage : neige ≥ {SINK:g} studs, roche ≥ {MARGIN:g} studs "
+             f"dessous ; dans Studio, abaissé en plus de {STUDIO_SINK} studs : neige ≥ {total_sink_snow:g}, roche ≥ {total_sink_rock:g}). "
+             f"Depuis le relief modelé (replat du grand chalet, rampe, village, tranchée et portails), l'ancienne silhouette "
+             f"{IMPORT['relief']} dépasse du terrain (mesuré ci-dessous) et le jeu la masque près de ces zones ; celle-ci suit "
+             f"le relief {relief} : avec l'attribut `ReliefVersion = \"{relief}\"` sur le Model, le jeu ne la masque plus "
+             "(`SilhouetteRules.MaskZones`).\n")
     F.append("| Élément | Valeur |\n|---|---|")
     F.append("| Source | `assets/blender/horizon/massif_silhouette.blend` (régénérable, aucun réglage à la main) |")
     F.append(f"| Export | `assets/models/horizon/massif_silhouette.fbx` ({report['fbx_kb']} Ko) — aperçus `massif_silhouette_valley1.png` (vue du spawn de la vallée 1 vers le sommet), `massif_silhouette_top.png` (vue de dessus) |")
-    F.append("| Reproduire | `blender --background --factory-startup --python tools/blender/model_massif_silhouette.py -- .` (tout) ; ajouter `--finish-only` pour ne réécrire que cette fiche et le script de finition |")
-    F.append(f"| Relief | `tools/blender/massif_relief.py` : miroir exact de BuildMountain (RELIEF + massif + bord), bruit `math.noise` porté (Perlin amélioré de référence). Contrôle : sommet calculé 895,2 studs à (−425, 75), mesuré dans Studio 895 (Studio Director). |")
+    F.append("| Reproduire | `blender --background --factory-startup --python tools/blender/model_massif_silhouette.py -- .` (tout) ; `--finish-only` : seulement cette fiche et le script de finition ; sonde seule : `tools/blender/check_massif_silhouette_zones.py -- . <fbx>` |")
+    F.append(f"| Relief | `tools/blender/massif_relief.py` ({relief}) : miroir de BuildMountain (RELIEF + Sculpt des 6 vallées + massif + bord), bruit `math.noise` porté. Sommet de la carte calculé : **{fr(report['summit'][1], 1)} studs** en ({fr(report['summit'][0], 0)} ; {fr(report['summit'][2], 0)}) |")
     F.append(f"| Triangles (FBX relu) | **{report['total']}** au total, {len(parts)} MeshParts ; **max {report['max_module']} par module** (budget {BUDGET}, Art Bible §23) — {'OK' if report['budget_ok'] else 'DÉPASSÉ'} |")
     F.append(f"| Taille | {sum(COLS_BY_ROW)} modules (3 rangées de 3, 4 et 3) ; plus grande pièce {fr(max(max(p['size']) for p in parts))} studs (limite 2 048) — {'OK' if report['size_ok'] else 'DÉPASSÉ'} |")
-    F.append(f"| Sous le terrain (contrôle indépendant dans Blender, 60 000 rayons verticaux tirés au hasard, avant l'abaissement Studio) | neige : écart max {fr(chk_snow['worst'], 2)} studs (exigé ≤ −{SINK:g}) ; roche : {fr(chk_rock['worst'], 2)} studs (exigé ≤ −{MARGIN:g}) ; points sans maillage : {chk_snow['miss']} — {'OK' if report['under_ok'] else 'ÉCHEC'} |")
+    F.append(f"| Sous le terrain, toute la carte (60 000 rayons verticaux au hasard, avant l'abaissement Studio) | neige : écart max {fr(chk_snow['worst'], 2)} studs (exigé ≤ −{SINK:g}) ; roche : {fr(chk_rock['worst'], 2)} studs (exigé ≤ −{MARGIN:g}) ; points sans maillage : {chk_snow['miss']} — {'OK' if report['under_ok'] else 'ÉCHEC'} |")
     F.append(f"| Roche | surcouche `RockFar` relevée de {LIFT:g} studs sur les triangles dont plus de {int(ROCK_SHARE * 100)} % des colonnes sont en Rock, Slate ou Basalt (règle `materialAt`) ; {fr(report['rocky_columns_pct'])} % des colonnes de la carte sont rocheuses |")
     F.append("| Orientation | toutes les faces vers le haut (vers l'extérieur pour la jupe du bord de carte) ; un seul côté visible, comme le terrain |")
     F.append("")
+    F.append("## Sonde des zones modelées (hors Studio, `check_massif_silhouette_zones.py`)\n")
+    F.append("Grille fine dans les 6 vallées (pas 0,8 m ; 1,6 m au village), rayons verticaux sur le FBX relu ; dessus du "
+             f"maillage **abaissé de {STUDIO_SINK} studs comme dans la place**. Valeurs en studs, négatif = sous le terrain. "
+             "« Colonnes » = comparé à la surface interpolée entre les centres de colonnes de voxels (valeurs écrites par "
+             f"BuildMountain ; exigé ≤ −{total_sink_snow:g} neige, ≤ −{total_sink_rock:g} roche) ; « formule » = comparé à la formule "
+             "continue du relief (information : entre deux colonnes elle peut passer un peu sous l'interpolation) ; "
+             "« prudent » = comparé à la surface la plus basse à 4 studs autour (lissage des voxels, pied des façades) : "
+             "doit rester **négatif**.\n")
+    F.append("| Zone (6 vallées) | Points | Neige colonnes / formule | Roche colonnes / formule | Prudent | Pire vallée (prudent) | Résultat |\n|---|---|---|---|---|---|---|")
+    for name, z in zones.items():
+        worst_v = max(z["by_valley"], key=lambda k: z["by_valley"][k])
+        rock = f"{fr(z['rock_cols'], 2)} / {fr(z['rock_exact'], 2)}" if z["rock_cols"] > -1e8 else "—"
+        F.append(f"| {name} | {z['points']} | {fr(z['snow_cols'], 2)} / {fr(z['snow_exact'], 2)} | {rock} | {fr(z['prudent'], 2)} | {worst_v} ({fr(z['by_valley'][worst_v], 2)}) | {'OK' if z['ok'] else 'DÉPASSE'} |")
+    if report.get("zones_before"):
+        F.append("")
+        F.append(f"Pour comparaison, l'ancienne silhouette {IMPORT['relief']} (asset {IMPORT['asset_id']}) sur le même relief {relief}, "
+                 "même sonde (prudent, studs ; positif = au-dessus du terrain) : "
+                 + " ; ".join(f"{k} **+{fr(v, 0)}**" if v > 0 else f"{k} {fr(v, 0)}" for k, v in report["zones_before"].items()) + ".")
+    F.append("")
     F.append("## Pièces et placement exact (studs, repère monde de BuildMountain)\n")
-    F.append("**Position** = centre de la boîte englobante mesuré sur le FBX relu. Dans Studio, le script de finition pose "
-             f"`CFrame.new(Position − (0, STUDIO_SINK, 0)) * CFrame.Angles(0, math.pi, 0)` : **Y abaissé de {STUDIO_SINK} studs** "
-             "(colonne « Y dans Studio ») et **demi-tour autour de Y** (l'importeur 3D retourne chaque pièce, constaté par capture "
-             f"le {IMPORT['date']}). Le demi-tour se fait autour du centre : X, Z et Size sont inchangés.\n")
+    F.append("**Position** = centre de la boîte englobante mesuré sur le FBX relu. Le script de finition pose "
+             f"`CFrame.new(Position − (0, sink, 0)) * CFrame.Angles(0, math.pi, 0)` avec sink = {STUDIO_SINK} studs (colonne "
+             "« Y dans Studio »), ou l'abaissement plus fort mesuré sur l'ancienne silhouette s'il a été augmenté à la main. "
+             "Le demi-tour se fait autour du centre : X, Z et Size sont inchangés.\n")
     F.append("| MeshPart | Triangles | Position (X, Y, Z) | Y dans Studio | Size (X, Y, Z) |\n|---|---|---|---|---|")
     for p in parts:
         F.append(f"| `{p['name']}` | {p['tris']} | {fr(p['pos'][0])} ; {fr(p['pos'][1])} ; {fr(p['pos'][2])} | {fr(p['pos'][1] - STUDIO_SINK)} | {fr(p['size'][0])} × {fr(p['size'][1])} × {fr(p['size'][2])} |")
     F.append("")
     F.append("## Réglages dans Studio (posés par `tools/blender/finish_massif_silhouette_studio.luau`)\n")
-    F.append("- Model `MassifSilhouetteMesh` dans `Workspace.MET_Map.Horizon` : **ModelStreamingMode = Persistent**, **LevelOfDetail = Disabled**.")
-    F.append(f"- Chaque MeshPart : Anchored, **CanCollide / CanQuery / CanTouch = false**, **CastShadow = false**, **RenderFidelity = Precise**, SmoothPlastic, `SnowFar` #{snow_hex} / `RockFar` #{rock_hex} (validé DEC-046, Art Bible §27.5).")
-    F.append(f"- **Size et Position exactes** depuis le tableau, Y − `STUDIO_SINK` ({STUDIO_SINK}), **demi-tour autour de Y** (la mise à l'échelle par l'unité « Mètre » de l'importeur n'est pas utilisée pour le placement).")
+    F.append(f"- Model `MassifSilhouetteMesh` dans `Workspace.MET_Map.Horizon`, **attribut `ReliefVersion = \"{relief}\"`** (le script refuse de tourner si `MET_Map.ReliefVersion` est différent).")
+    F.append("- **Recopié depuis l'actuel `Horizon.MassifSilhouetteMesh`** (pièce par pièce, même nom) : `Color`, `Material`, `MaterialVariant`, `Transparency`, `Reflectance`, `CastShadow`, `CanCollide`, `CanQuery`, `CanTouch`, `Anchored`, `Locked`, `RenderFidelity`, `CollisionFidelity`, attributs, tags ; sur le Model : `ModelStreamingMode`, `LevelOfDetail`, attributs (sauf `ReliefVersion`), tags. `DoubleSided` ne se règle qu'à l'import : un écart est seulement signalé.")
+    F.append(f"- Valeurs attendues (celles de l'import du {IMPORT['date']}, posées par défaut avant la recopie) : Model **ModelStreamingMode = Persistent**, **LevelOfDetail = Disabled** ; chaque MeshPart Anchored, **CanCollide / CanQuery / CanTouch = false**, **CastShadow = false**, **RenderFidelity = Precise**, SmoothPlastic, `SnowFar` #{snow_hex} / `RockFar` #{rock_hex} (DEC-046, Art Bible §27.5).")
+    F.append(f"- **Abaissement** : {STUDIO_SINK} studs, ou celui mesuré sur l'ancienne silhouette s'il est plus fort et identique sur toutes ses pièces (Y d'origine dans `massif_silhouette_relief1_parts.json`).")
+    F.append("- L'ancienne silhouette part dans **`ServerStorage.MET_Backup.MassifSilhouetteMesh_" + IMPORT['relief'] + "`** (retour arrière) ; à supprimer après l'accord du créateur.")
     F.append("")
-    F.append("## Import (Studio Director, DEC-025, accord du créateur requis)\n")
-    if imported:
-        F.append(f"**Fait le {IMPORT['date']}** dans {IMPORT['place']} : asset id **{IMPORT['asset_id']}**, Model en place dans "
-                 f"`{IMPORT['path']}`, pièces retournées d'un demi-tour autour de Y et abaissées de {STUDIO_SINK} studs "
-                 "(les deux corrections sont maintenant dans le script de finition). Rien à refaire pour ce FBX. "
-                 "Procédure pour un **nouvel** FBX (relief modifié) :\n")
-    F.append("1. **Avant import**, dans la barre de commande (lecture seule) : coller `tools/blender/probe_massif_relief_studio.luau` ; il compare le relief calculé ici à la vraie surface du terrain (rayons). Écart attendu ≤ 2 studs partout ; sinon **ne pas importer** et me renvoyer la sortie.")
-    F.append("2. Dans **MET_Sandbox** : importer `massif_silhouette.fbx` (un seul envoi), unité Mètre, « Fusionner » décoché, Anchored.")
-    F.append("3. Sélectionner le Model importé, coller `tools/blender/finish_massif_silhouette_studio.luau` (pose aussi le demi-tour Y et l'abaissement).")
-    F.append("4. Retirer la silhouette en WedgePart (`MET_Map.Horizon.MassifSilhouette`, option `MASSIF_SILHOUETTE` de BuildMountain, propriétaire Lead) : double emploi.")
-    F.append("5. Captures depuis le spawn de la vallée 1 vers le sommet, en qualité **maximale** (le maillage ne doit jamais se voir), **moyenne (10)** et **basse** (le massif doit apparaître à la place de la crête coupée), éclairage Realistic, avant/après ; vérifier l'orientation (relief à l'endroit) et qu'aucun bord ne perce la neige.")
+    F.append("## Import pas à pas (Studio Director, DEC-025, accord du créateur requis)\n")
+    F.append(f"1. **MET_Sandbox**, mode Édition, carte régénérée en {relief} : enregistrer une copie de la place (ou noter la version).")
+    F.append(f"2. **Sonde (lecture seule)** : coller `tools/blender/probe_massif_relief_studio.luau` dans la barre de commande. Attendu : `ReliefVersion {relief}`, bruit < 1e-6, aucun point hors tolérance (3 studs sur terrain doux, un peu plus sur pente, fixé point par point ; 138 points dont replat, rampe, village, tranchée, parvis et crête des portails des 6 vallées), puis « Relief conforme ». Le point historique du sommet (−425 ; 75) est attendu à **701,9** studs (et non plus 895 : voir Limites). Sinon **ne pas importer**, renvoyer la sortie à l'Art.")
+    F.append(f"3. **Import** Open Cloud de `assets/models/horizon/massif_silhouette.fbx` (un seul envoi), puis insertion dans la place ; le Model doit contenir **{len(parts)} MeshParts** `MET_Horizon_Massif_R?C?_SnowFar / _RockFar` (unité Mètre, pièces non fusionnées).")
+    F.append("4. **Finition** : sélectionner le Model importé, coller `tools/blender/finish_massif_silhouette_studio.luau`. Attendu dans la sortie : "
+             f"« {len(parts)} MeshPart(s) placées (attendu {len(parts)}), réglages recopiés sur {len(parts)}, manquantes 0, inconnues 0, abaissement 12,00 studs » "
+             f"(ou plus si l'ancienne était plus basse), « Attribut ReliefVersion = {relief} ; ancienne silhouette : ServerStorage.MET_Backup.MassifSilhouetteMesh_{IMPORT['relief']} », aucune ligne « Propriété non recopiée » (si `RenderFidelity` ou `CollisionFidelity` y figure, la régler à la main comme sur l'ancienne).")
+    F.append(f"5. **Contrôle** : `workspace.MET_Map.Horizon.MassifSilhouetteMesh:GetAttribute(\"ReliefVersion\")` = `\"{relief}\"` ; une seule `MassifSilhouetteMesh` dans `Horizon`. Ctrl + S.")
+    F.append("6. **Captures** (éclairage Realistic), qualité **maximale** (le maillage ne doit jamais se voir), **moyenne** et **basse** : spawn de la vallée 1 vers le sommet ; replat du grand chalet ; haut de la rampe ; village vers la tranchée et un portail ; vérifier qu'aucune pièce ne perce la neige et que le relief est à l'endroit. En Play, le masque local ne doit plus rien cacher (attributs égaux).")
+    F.append("7. **Retour arrière** : Ctrl + Z juste après le script ; sinon remettre `ServerStorage.MET_Backup.MassifSilhouetteMesh_" + IMPORT['relief'] + "` dans `Horizon` sous le nom `MassifSilhouetteMesh` et retirer la nouvelle.")
     F.append("")
     F.append("## Limites\n")
-    F.append("- Le relief est recopié de `BuildMountain.luau` : **toute modification du relief par le Lead impose de relancer ce script** (et de ré-importer).")
-    F.append("- La surface rendue par le moteur (lissage des voxels) peut s'écarter de quelques studs des hauteurs de colonnes sur les arêtes vives : marge de 4 studs dans le maillage, insuffisante une fois la roche foncée (des bords, surtout la jupe sud du bord de carte, perçaient la neige le "
-             f"{IMPORT['date']}) ; d'où l'abaissement de {STUDIO_SINK} studs dans Studio (`STUDIO_SINK`), sans perte visible en qualité moyenne. "
-             "Non mesuré en qualité basse. Si un bord perce encore, augmenter `STUDIO_SINK` (Studio seulement) ou `MARGIN` (nouvel export).")
-    F.append("- Le demi-tour Y compense l'importeur 3D, pas une erreur du maillage : un nouvel export avec d'autres axes FBX imposerait de revérifier l'orientation par capture avant de poser.")
+    F.append("- Le relief est recopié de `BuildMountain.luau` : **toute modification du relief impose de relancer ce script** (et de ré-importer) ; `check_relief_sync.py` doit être vert avant.")
+    F.append("- La surface rendue par le moteur (lissage des voxels) peut s'écarter de quelques studs des hauteurs de colonnes sur les arêtes vives et au pied des façades des portails : la sonde « prudent » en tient compte (4 studs autour), la marge totale est de "
+             f"{total_sink_snow:g} studs pour la neige. Non mesuré dans Studio en qualité basse.")
+    if relief != "relief-1":
+        F.append(f"- Constat sur le miroir du relief ({relief}) : le sommet naturel du massif, {fr(M.surface_studs(-425, 75, natural=True), 1)} studs en "
+                 f"(−425 ; 75), est ramené à **{fr(M.surface_studs(-425, 75), 1)} studs** par le relief modelé (talus de déblai autour du replat de la vallée 5, au nord ; plafond calculé 279,2 m au-dessus des fronts de neige) ; "
+                 f"le point le plus haut de la carte devient {fr(report['summit'][1], 1)} studs en ({fr(report['summit'][0], 0)} ; {fr(report['summit'][2], 0)}). "
+                 "La silhouette suit ce relief ; la sonde Studio le confirme ou l'infirme (point « carte (-425, 75) »).")
+    F.append("- Le demi-tour Y compense l'importeur 3D (constaté le " + IMPORT['date'] + ") : mêmes axes FBX que l'export précédent, à revérifier par capture.")
     F.append("- Couleurs plates (pas de texture) : la transition terrain → silhouette se fait là où le moteur arrête le terrain ; l'`Atmosphere` adoucit l'écart.")
     with open(os.path.join(ROOT, "assets", "models", "horizon", "massif_silhouette_FICHE.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(F) + "\n")
@@ -250,7 +409,9 @@ if FINISH_ONLY:
         _js = json.load(f)
     _pm = _js["params"]
     assert (_pm["MARGIN"], _pm["LIFT"], _pm["SINK"]) == (MARGIN, LIFT, SINK), "constantes differentes du dernier export"
-    write_studio_outputs(_js["parts"], _js["report"], _js["check_snow"], _js["check_rock"], imported=True)
+    _relief = _pm.get("RELIEF", "relief-1")
+    write_studio_outputs(_js["parts"], _js["report"], _js["check_snow"], _js["check_rock"], _js.get("zones", {}), _relief,
+                         imported=(_relief == IMPORT["relief"]))
     print(f"MASSIF_FINISH_ONLY ok parts={len(_js['parts'])} RockFar={K.PALETTE['RockFar'][0]} STUDIO_SINK={STUDIO_SINK}", flush=True)
     sys.exit(0)
 
@@ -263,6 +424,9 @@ zs = np.arange(-M.TERRAIN_HALF_Z + R / 2, M.TERRAIN_HALF_Z, R)
 XX, ZZ = np.meshgrid(xs, zs)                       # [iz, ix]
 HH = M.surface_studs_np(XX, ZZ)                    # Y monde de la surface (studs)
 NZ, NX = HH.shape
+_k = int(np.argmax(HH))
+SUMMIT = (float(XX.flat[_k]), float(HH.flat[_k]), float(ZZ.flat[_k]))   # studs monde (X, Y, Z)
+print(f"[massif] relief {RELIEF} ; sommet calcule {SUMMIT[1]:.1f} studs en ({SUMMIT[0]:.0f}, {SUMMIT[2]:.0f})", flush=True)
 print(f"[massif] surface : {NX} x {NZ} colonnes, Y {HH.min():.1f} .. {HH.max():.1f} studs ({time.time() - t0:.1f} s)", flush=True)
 
 # matiere de chaque colonne (regle materialAt de BuildMountain, zones protegees ignorees : elles sont planes et en neige)
@@ -556,7 +720,7 @@ def render_views():
     cd = bpy.data.cameras.new("Cam"); cd.lens = 24; cd.clip_start = 1; cd.clip_end = 5000
     cam = bpy.data.objects.new("Cam", cd); sc.collection.objects.link(cam); sc.camera = cam
     spawn = Vector((-1000, 1802, 10 + 6))          # studs (x, -z, y) : spawn de la vallee 1 + hauteur d'yeux
-    summit = Vector((-425, -75, 895))
+    summit = Vector((SUMMIT[0], -SUMMIT[2], SUMMIT[1]))   # sommet calcule (studs : x, -z, y)
     cam.location = spawn * STUD
     cam.rotation_euler = ((summit - spawn) * STUD).to_track_quat("-Z", "Y").to_euler()
     K.render_to(sc, os.path.join(ROOT, "assets", "models", "horizon", "massif_silhouette_valley1.png"))
@@ -584,20 +748,35 @@ for p in parts:
     by_module.setdefault(p["name"].rsplit("_", 1)[0], 0)
     by_module[p["name"].rsplit("_", 1)[0]] += p["tris"]
 total = sum(p["tris"] for p in parts)
+# Sonde des zones modelees (replat, rampe, village, portails des 6 vallees) sur les pieces relues, abaissees comme dans Studio
+import check_massif_silhouette_zones as ZC
+zones = ZC.zone_check(back, STUDIO_SINK, SINK, MARGIN, log=lambda m: print(m, flush=True))
+zones_before = None
+if OLD_FBX and os.path.exists(OLD_FBX):
+    K.reset_scene()
+    bpy.ops.import_scene.fbx(filepath=OLD_FBX, axis_forward="-Z", axis_up="Y")
+    _old = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    print(f"[massif] meme sonde sur l'ancienne silhouette ({IMPORT['relief']}) :", flush=True)
+    zones_before = {k: v["prudent"] for k, v in ZC.zone_check(_old, STUDIO_SINK, SINK, MARGIN,
+                                                               log=lambda m: print(m, flush=True)).items()}
+ok_zones = all(z["ok"] for z in zones.values())
 ok_budget = max(by_module.values()) <= BUDGET
 ok_size = max(max(p["size"]) for p in parts) <= 2048
 ok_tris = total == sum(m["tris"] for m in modules) and FLIPPED == 0
 ok_under = chk_snow["worst"] <= -SINK + 0.05 and chk_rock["worst"] <= -MARGIN + 0.05 and chk_snow["miss"] == 0
 report = dict(total=total, parts=len(parts), max_module=max(by_module.values()), budget_ok=ok_budget, size_ok=ok_size,
               tris_ok=ok_tris, flipped=FLIPPED, under_ok=ok_under, fbx_kb=os.path.getsize(fbx) // 1024, ratio=RATIO,
-              rocky_columns_pct=round(100 * float(ROCKY.mean()), 1), seconds=round(time.time() - t0, 1))
+              rocky_columns_pct=round(100 * float(ROCKY.mean()), 1), seconds=round(time.time() - t0, 1),
+              relief=RELIEF, summit=[round(v, 1) for v in SUMMIT], zones_ok=ok_zones, zones_before=zones_before)
 print("MASSIF_REPORT " + json.dumps(report), flush=True)
 with open(os.path.join(ROOT, "assets", "models", "horizon", "massif_silhouette_parts.json"), "w", encoding="utf-8") as f:
-    json.dump(dict(report=report, check_snow=chk_snow, check_rock=chk_rock, parts=parts,
-                   params=dict(MARGIN=MARGIN, LIFT=LIFT, SINK=SINK, COARSE_STUDS=COARSE * R, COLS_BY_ROW=list(COLS_BY_ROW))),
+    json.dump(dict(report=report, check_snow=chk_snow, check_rock=chk_rock, zones=zones, parts=parts,
+                   params=dict(MARGIN=MARGIN, LIFT=LIFT, SINK=SINK, COARSE_STUDS=COARSE * R, COLS_BY_ROW=list(COLS_BY_ROW),
+                               RELIEF=RELIEF, STUDIO_SINK=STUDIO_SINK)),
               f, indent=1, ensure_ascii=False)
 
 # ---------------------------------------------------------------------------------------------------------------
 # Script de finition Studio et fiche (FBX tout neuf : pas encore importe)
-write_studio_outputs(parts, report, chk_snow, chk_rock, imported=False)
-print(f"MASSIF_DONE ok={ok_budget and ok_size and ok_tris and ok_under} ({time.time() - t0:.1f} s)", flush=True)
+write_studio_outputs(parts, report, chk_snow, chk_rock, zones, RELIEF, imported=(RELIEF == IMPORT["relief"]))
+print(f"MASSIF_DONE ok={ok_budget and ok_size and ok_tris and ok_under and ok_zones} relief={RELIEF} ({time.time() - t0:.1f} s)",
+      flush=True)
