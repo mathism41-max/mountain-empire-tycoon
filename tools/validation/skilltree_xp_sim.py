@@ -100,9 +100,11 @@ V4_EUR = [6.50, 26.00, 26.00, 33.25, 40.50, 41.10, 50.85, 75.50, 76.82, 87.64, 1
 V4_MANUAL_CUM = [1, 5, 9, 14, 20, 21, 21, 21, 22, 23, 23, 23, 23, 23, 23, 23, 23, 23, 24, 24, 25, 25, 26, 26, 27]
 # (heure "m:ss", catégorie) des 67 achats. small = petit plus ; step = palier/pastille ; build = nouvel objet ;
 # lvl = niveau de bâtiment ; free = carnet (aucune XP d'achat).
+# 2026-12-07 : catégories alignées sur Config/EconomyProgression.Pads (crêpes 5:38 = buvette restaurée, nouvel objet ;
+# comptoir 6:32 = pastille de la buvette). Contrôle : tools/validation/economy_progression_check.py.
 V4_PURCHASES = """0:10 build;0:14 build;0:18 build;0:22 step;0:26 small;0:30 step;0:34 step;0:38 small;0:48 step;
 1:07 small;1:25 step;1:42 step;2:14 step;2:18 small;2:41 step;3:21 step;3:47 step;4:19 step;4:23 small;
-5:09 build;5:38 step;6:08 step;6:32 build;6:36 step;6:40 small;6:55 step;7:21 step;7:57 step;8:33 lvl;
+5:09 build;5:38 build;6:08 step;6:32 step;6:36 step;6:40 small;6:55 step;7:21 step;7:57 step;8:33 lvl;
 8:45 small;9:25 step;9:37 lvl;10:00 step;10:04 small;10:31 build;10:56 step;11:21 step;11:30 small;
 11:55 build;11:59 small;12:33 step;12:37 step;12:41 free;13:44 build;14:01 build;14:14 build;14:36 build;
 14:49 step;15:54 build;16:11 step;16:26 step;17:34 build;17:54 step;18:11 step;18:27 build;18:52 step;

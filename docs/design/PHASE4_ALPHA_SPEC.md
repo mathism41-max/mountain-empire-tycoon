@@ -1,6 +1,6 @@
 # Spécification de la phase 4 — Alpha
 
-Propriétaire : game-economy-designer (seconde instance, DEC-026) · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-06
+Propriétaire : game-economy-designer (seconde instance, DEC-026) · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-07 (A3 et B2 marqués remplacés, DEC-047)
 Statut : **validée par le propriétaire (DEC-029)** ; mise à jour le 2026-12-06 pour DEC-028 à DEC-031 (vestiges d'Émile, rôles Narration et Animation). Rien n'est codé. Aucun code de la phase 4 avant le passage des portes G2 et G3 (DEC-026, DEC-023, DEC-029).
 Cadre : `docs/Decisions.md` (D1 à D8 priment ; D9 à D12, DEC-007 à DEC-026), `docs/GDD.md` v1.2 (v1.3 en cours d'écriture par une autre instance : dameuse, usure des pistes, notes de beauté et de service), `docs/TechnicalArchitecture.md` v2.2, `docs/Audit_2026-12-06.md`.
 Toutes les valeurs chiffrées de ce document sont **proposées**. Elles ne sont pas reportées dans `src/shared/Config/Economy*` (fichier en cours de modification par la phase 3).
@@ -98,6 +98,8 @@ Pour chaque fonctionnalité : piliers, but, règles, valeurs proposées, dépend
   - [ ] Démolir rembourse 100 % du prix payé (règle E4-03 inchangée).
 
 #### A3. Employés : dameur, serveur, guichetier (Socle)
+> **Remplacé le 2026-12-07 par la refonte (DEC-047).** Les employés sont désormais ceux de `docs/design/ARBRE_COMPETENCES_XP.md` §3.5 et §3.6 : postes Guichet / Location / Buvette, embauche payante, qualités Rapidité / Amabilité / Renfort en pastilles, **pas de salaire au prototype**, contrats `PostHire` / `PostTrain` et champ `crew` (`src/shared/Types/Refonte.luau`) au lieu de `StaffHire` / `StaffFire` / `StaffTrain`. Les métiers « dameur, moniteur, pisteur » reviendront sur ce modèle, chiffrés avec la simulation de l'alpha (le lot 4 sera réécrit à partir de la refonte). Le texte ci-dessous est gardé pour l'historique ; ne pas le coder.
+
 - **Piliers** : gestion, activités directes. **But** : déléguer ce que le joueur fait lui-même, sans rendre l'action directe inutile (skill : « actif et gestionnaire »).
 - **Règles.** 3 rôles, 1 employé par rôle, 3 niveaux (audit : « recruter, affecter, 3 niveaux »). Embauche gratuite ; **salaire** prélevé chaque minute de station ouverte (D11 : « dépenses qui équilibrent »). Solde insuffisant → l'employé se met en pause (effet coupé), **jamais de dette ni de licenciement**. Renvoyer est gratuit.
   - **Dameur** : entretient les pistes à la place du joueur. Qualité obtenue : 70 % (niv. 1), 80 %, 90 % de celle d'un damage fait par le joueur, qui reste la meilleure (bonus de l'action directe). Valeurs exactes **à recaler sur l'usure du GDD v1.3**.
@@ -178,6 +180,8 @@ Pour chaque fonctionnalité : piliers, but, règles, valeurs proposées, dépend
   - [ ] Station fermée au départ : 0 €.
 
 #### B2. Récompense de retour, cumulable et jamais perdue (Socle)
+> **Remplacé le 2026-12-07 par le cadeau du jour sur 7 jours (DEC-047)** : `docs/design/ARBRE_COMPETENCES_XP.md` §3.1 (rien n'est perdu si un jour est manqué, 20 h entre deux cadeaux, Remote `DailyGiftOpen`). Il n'y a pas de récompense de retour en plus. Le texte ci-dessous est gardé pour l'historique ; ne pas le coder.
+
 - **Règles (proposé).** Une récompense par tranche de 20 h réelles depuis la dernière, **cumul jusqu'à 3**, jamais perdue, sans série ni compte à rebours (audit). Chacune : 3 min du revenu de référence (minimum 15 €) + 1 coffre. Remise par le gardien (texte court) ou par une carte du HUD avant l'achat de la cabane.
 - **Simulé** : 3 jours d'absence = 30 min (hors ligne) + 9 min (retour) de revenu ; reste minoritaire face au jeu actif.
 - **CA**
@@ -313,7 +317,7 @@ Règles : 2 agents en parallèle au plus (DEC-002) ; contrats `src/shared/Types`
 | 1. Socle technique | Schéma de sauvegarde de l'alpha (v6 : la phase 3 passe déjà à la v5 dans la copie de travail) + migration v5 → v6 ; Config alpha ; plafonds ; `DayCycleService` ; libération du verrou par `MessagingService` ; catalogue des nouvelles Remotes | Après G2 + G3 | Lead, puis QA |
 | 2. Domaine agrandi | 2e et 3e piste, télésiège, forfait domaine, attractivité, objectifs 11 à 13, extension de la simulation détaillée | Après le lot 1 | Lead + Game & Economy (simulation) |
 | 3. Services | École, bar, éclairage, hôtel, jour et nuit, objectifs 14 à 17 et 20 à 23 | Après le lot 2 | Lead, UI/UX (fiches) |
-| 4. Employés et retour | `StaffService`, gains hors ligne, récompense de retour | Après le lot 3 et la v1.3 codée (dameuse) | Lead, QA (abus) |
+| 4. Employés et retour | ~~`StaffService`~~, gains hors ligne, ~~récompense de retour~~ (**employés et cadeau du jour : remplacés par la refonte, DEC-047** ; reste : gains hors ligne) | Après le lot 3 et la v1.3 codée (dameuse) | Lead, QA (abus) |
 | 5. Guide et Pulse | `GuideService`, Mountain Pulse, chute de neige | Après le lot 4 et les notes de beauté et de service codées (v1.3) | Lead, UI/UX |
 | 6. Cabane et coffres | `ChaletService`, découvertes, coffres, éclats, atelier | Après le lot 1 (indépendant des lots 2 à 5) et les forêts | Lead, UI/UX, Art |
 | 7. Serveurs et social | « Jouer seul », visites, collaborateur, module `Permissions` | Après le lot 1 ; test sur la place publiée (action du propriétaire) | Lead, QA (sécurité) |

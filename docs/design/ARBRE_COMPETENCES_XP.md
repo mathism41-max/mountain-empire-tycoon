@@ -1,8 +1,9 @@
 # Arbre de compétences, XP du joueur et chiffres des maquettes (DEC-045)
 
-Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (faisabilité, Config), ui-ux (écran de l'arbre) · Dernière mise à jour : 2026-12-07 · Statut : **validé par le créateur le 2026-12-07 (DEC-046)**. Aucun code écrit, aucune valeur de `Config` modifiée.
+Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (faisabilité, Config), ui-ux (écran de l'arbre) · Dernière mise à jour : 2026-12-07 (2e passage : DEC-047) · Statut : **validé par le créateur le 2026-12-07 (DEC-046)** ; points laissés à l'économie par DEC-047 tranchés au §3.8. Valeurs reportées dans `src/shared/Config/EconomyProgression.luau` (squelette du Lead confirmé, `Pads` et `Upgrades` remplis) ; aucun code de jeu écrit.
 Cadre : D1 à D14, DEC-040 à DEC-045 (`docs/Decisions.md`) ; maquettes validées `docs/ui/REFONTE_UI.md` et `docs/ui/maquettes/` ; étude `docs/design/ETUDE_TYCOONS_ROBLOX.md` (ce document **remplace son §4.11** et son calendrier de 5 jours du §4.10 d).
 Simulation : `py -I -X utf8 tools/validation/skilltree_xp_sim.py` (ajouter `-v` pour le détail). **Exécutée localement le 2026-12-07 : « TOUS LES CONTRÔLES PASSENT ».**
+Contrôle de la Config : `py -I -X utf8 tools/validation/economy_progression_check.py` (relit le fichier Luau et le compare à la simulation et à la timeline v4). **Exécuté localement le 2026-12-07 : « TOUS LES CONTRÔLES PASSENT (39) ».**
 
 ---
 
@@ -128,6 +129,7 @@ Effets petits et bornés : chaque chiffre a un plafond que l'arbre entier ne dé
 | Durée d'une Fête · durée du boost Vitesse | +60 s · +2 min | **+60 s · +2 min** |
 | Stock de boosts · Fêtes gratuites par jour · plafond quotidien de Fête | +2 · +1 · +10 min | **+2 · +1 · +10 min** |
 | Village : arrivées du village | +24 % | **+25 %** |
+| Village (provisoire, DEC-047) : part des boutiques · marche village → pistes · satisfaction · satisfaction pendant une Fête · beauté | +10 points · −10 % · +1 · +2 · +5 % | **+12 points · −15 % · +3 · +2 · +10 %** (alignés sur les chiffres voisins) |
 
 Aucun chiffre « argent gagné », « XP gagnée » ou « multiplicateur de la Fête » n'existe dans l'arbre (la Fête reste ×2, jamais ×3).
 
@@ -330,6 +332,7 @@ Ajouter du contenu plus tard (saisons, chapitres) : une **nouvelle branche de 16
 - **Jour manqué : rien n'est perdu, rien ne repart à zéro** : on reprend au jour suivant du cycle. La lanterne compte les **jours récupérés** (« Série : 12 jours »), qui ne baisse jamais. Après le jour 7, un nouveau cycle commence avec 5 nouveaux décors (les décors rares ne se répètent qu'après épuisement de la liste).
 - **D11** : argent d'un cycle = **23 min de RR** pour 7 jours. Simulé : **9,9 %** des revenus d'une semaine à 30 min par jour (< 18 %). Exemples de J7 : 60 € au 1er cycle, 3 930 € après 25 min de jeu (RR 393 €/min), 68 640,50 € après 10 h.
 - Pas d'XP, pas de « passer un jour », pas d'achat (D11, DEC-009).
+- **Remplace la récompense de retour** de DEC-029 point 6 (spécification de l'alpha, B2) : DEC-047. Il n'y a pas de récompense de retour en plus du cadeau du jour.
 
 ### 3.2 Boosts (maquette c)
 | | Fête de la station (×2 argent) | Vitesse |
@@ -337,14 +340,67 @@ Ajouter du contenu plus tard (saisons, chapitres) : une **nouvelle branche de 16
 | Effet | les skieurs dépensent **×2** (forfait, location, buvette, petits endroits) ; jamais ×3 ; rien si la station est fermée ou si personne n'encaisse | l'avatar se déplace **×1,5** (à pied, puis à ski) ; aucun effet d'argent (réponse à la question 3 de REFONTE §13) |
 | Durée d'un boost | **3 min** (+60 s au plus par l'arbre) | **5 min** (+2 min au plus par l'arbre) |
 | Reprendre un boost actif | prolonge ; **reste au plus 9 min** | prolonge ; **reste au plus 15 min** |
-| Plafond par jour réel | **30 min de Fête active** (+10 min au plus par l'arbre) | aucun |
-| Stock « Gratuit ×N » | **5** au plus (+2 par l'arbre) | **5** au plus (+2) |
+| Plafond par jour réel (jour UTC du serveur, §3.8) | **30 min de Fête active** (+10 min au plus par l'arbre) | aucun |
+| Stock « Gratuit ×N » | **5** au plus (+2 par l'arbre) ; stock plein : le boost offert est lancé tout de suite (§3.8) | **5** au plus (+2) ; idem |
 | Sources | cadeau J2 et J6, 1re et 3e étoile, 1 objectif du journal sur 3, fin de chapitre, compétences Fêtes | cadeau J4, 2e étoile, fin de chapitre, EVE-08 |
 
 Toujours gratuits ; aucune version Robux (D11 maintenue, DEC-041).
 
 ### 3.3 Boutons au sol : ordre et prix
-L'ordre et les prix sont ceux de l'étude §4.3 a (43 boutons, deux visibles à la fois : un chantier et un petit plus). **Prix qui manquaient** : fanions **2,00 €** · lanterne **2,00 €** · luge en bois **3,00 €** · transat et parasol **10,00 €** (déduits des totaux de l'étude). Chaque bouton est en fait **une pastille du bâtiment** auquel il appartient (§3.4) : après le carnet d'Émile, les mêmes achats se font depuis le panneau de sous-améliorations. Le bouton « Embaucher un caissier » = embauche du poste Guichet (30 €) ; « 2e guichet et 2e caissier » = **Renfort 1** (60 €).
+L'ordre et les prix sont ceux de l'étude §4.3 a (43 boutons). **Prix qui manquaient** : fanions **2,00 €** · lanterne **2,00 €** · luge en bois **3,00 €** · transat et parasol **10,00 €** (déduits des totaux de l'étude). Chaque bouton est en fait **une pastille du bâtiment** auquel il appartient (§3.4) : après le carnet d'Émile, les mêmes achats se font depuis le panneau de sous-améliorations. Le bouton « Embaucher un caissier » = embauche du poste Guichet (30 €) ; « 2e guichet et 2e caissier » = **Renfort 1** (60 €).
+
+**Deux voies, un bouton visible par voie** (contrat du Lead, `PadSpec.lane`) : la voie **Chantier** (`Work`, 33 boutons dans l'ordre) et la voie **Petit plus** (`Small`, 10 décors et vestiges de 2 à 15 €). Un petit plus n'apparaît qu'après le chantier indiqué (« après »), c'est-à-dire au moment où il devenait visible dans la simulation v4. Rester 0,5 s sur le bouton au-delà de 50 €. Total : **1 101,40 €** (somme des 13 tranches de l'étude).
+
+| Voie | Ordre | Identifiant | Bouton | Prix | Effet (Config) |
+|---|---|---|---|---|---|
+| Chantier | 1 | `OpenSlope` | Rouvrir la piste d'Émile | 71,60 € | Build `Slope` |
+| | 2 | `OpenTBar` | Remettre le téléski en route (station ouverte) | 100,00 € | Build `TBar` |
+| | 3 | `RentalCabin` | Cabane de location d'Émile | 8,00 € | Build `Rental` |
+| | 4 | `Welcome1` | Venir 1 : affiche | 3,00 € | Step `WelcomeSign` / `Ads` |
+| | 5 | `Welcome2` | Venir 2 : panneau sur la route du col | 4,30 € | Step `WelcomeSign` / `Ads` |
+| | 6 | `TBar1` | Téléski 1 : perches rapprochées | 5,00 € | Step `TBar` / `Poles` |
+| | 7 | `Welcome3` | Venir 3 : radio locale | 6,00 € | Step `WelcomeSign` / `Ads` |
+| | 8 | `TBar2` | Téléski 2 : moteur révisé | 7,20 € | Step `TBar` / `Motor` |
+| | 9 | `TBar3` | Téléski 3 : câble neuf | 10,50 € | Step `TBar` / `Cable` |
+| | 10 | `Welcome4` | Venir 4 : navette du village | 8,60 € | Step `WelcomeSign` / `Transport` |
+| | 11 | `TBar4` | Téléski 4 : perches doubles | 15,20 € | Step `TBar` / `Poles` |
+| | 12 | `NewSkis` | Skis neufs (location 3,50 €) | 15,00 € | Step `Rental` / `NewSkis` |
+| | 13 | `Welcome5` | Venir 5 : forfait famille | 12,20 € | Step `WelcomeSign` / `Partners` |
+| | 14 | `TBar5` | Téléski 5 : poulies graissées | 22,10 € | Step `TBar` / `Motor` |
+| | 15 | `HireTickets` | Embaucher Léa, caissière du guichet | 30,00 € | Hire `Tickets` |
+| | 16 | `CafeCrepes` | Crêpes à la vieille buvette (buvette restaurée) | 25,00 € | Build `Cafe` |
+| | 17 | `Welcome6` | Venir 6 : parking | 17,30 € | Step `WelcomeSign` / `Transport` |
+| | 18 | `CafeCounter` | Comptoir de la buvette réparé (chocolat 2 €, poste Buvette) | 35,00 € | Step `Cafe` / `ServiceCounter` |
+| | 19 | `CashRegister` | Caisse enregistreuse | 15,00 € | Step `Counter` / `Equipment` |
+| | 20 | `Welcome7` | Venir 7 : car des écoles | 24,60 € | Step `WelcomeSign` / `Transport` |
+| | 21 | `TBar6` | Téléski 6 : départ automatique | 32,00 € | Step `TBar` / `Motor` |
+| | 22 | `TBar7` | Téléski 7 : archets biplaces | 46,50 € | Step `TBar` / `Poles` |
+| | 23 | `CafeStove` | Poêle de la buvette (niv. 2) | 45,00 € | LevelUp `Cafe` |
+| | 24 | `SecondCounter` | 2e guichet et 2e caissier | 60,00 € | Renfort `Tickets` |
+| | 25 | `RentalLevel2` | Agrandir la location (niv. 2) | 55,00 € | LevelUp `Rental` |
+| | 26 | `Welcome8` | Venir 8 : site de la station | 34,90 € | Step `WelcomeSign` / `Ads` |
+| | 27 | `Garage` | Garage d'Émile | 50,00 € | Build `Groomer` |
+| | 28 | `Welcome9` | Venir 9 : navette de la gare | 49,60 € | Step `WelcomeSign` / `Transport` |
+| | 29 | `PayTerminal` | Terminal de paiement | 45,00 € | Step `Counter` / `Equipment` |
+| | 30 | `GroomerRestart` | Dameuse remise en route | 50,00 € | Build `GroomerMachine` |
+| | 31 | `TBar8` | Téléski 8 : deuxième voie | 67,40 € | Step `TBar` / `Cable` |
+| | 32 | `Welcome10` | Venir 10 : partenariat avec les hôtels | 70,40 € | Step `WelcomeSign` / `Partners` |
+| | 33 | `Notebook` | Le carnet de plans d'Émile | gratuit | Notebook |
+| Petit plus | 1 (après `RentalCabin`) | `DecorFir` | Sapin du pied des pistes | 3,00 € | Decor `FirSmall` |
+| | 2 (après `TBar1`) | `DecorBench` | Banc | 5,00 € | Decor `Bench` |
+| | 3 (après `Welcome3`) | `DecorBunting` | Fanions de la piste | 2,00 € | Decor `Bunting` |
+| | 4 (après `Welcome4`) | `DecorLantern` | Lanterne | 2,00 € | Decor `Lamp` |
+| | 5 (après `TBar5`) | `DecorSled` | Luge en bois | 3,00 € | Decor `SledWood` |
+| | 6 (après `CashRegister`) | `DecorFlagPole` | Mât et drapeau d'Émile | 10,00 € | Decor `FlagPole` |
+| | 7 (après `CafeStove`) | `DecorDeckchair` | Transat et parasol | 10,00 € | Decor `Deckchair` |
+| | 8 (après `Welcome8`) | `OldSign1` | Vieux panneau d'Émile n° 1 | 5,00 € | Decor `OldSignGreen` (vestige) |
+| | 9 (après `PayTerminal`) | `StationFacade` | Façade de la gare d'Émile | 15,00 € | Decor `OldStation` (vestige) |
+| | 10 (après `GroomerRestart`) | `OldSign2` | Vieux panneau n° 2 | 5,00 € | Decor `OldSignBlue` (vestige) |
+
+- **Changement par rapport à l'étude** : la crêpe (5:38) **restaure la buvette** (nouvel objet, XP « nouvel objet ») et le comptoir (6:32) est sa **1re pastille** (XP « pastille ») ; l'étude comptait l'inverse. Simulation de l'arbre avant / après : niveaux, ❄ et arbre complet **identiques** (niveau 6 / 13 / 24 / 60 / 168 ; arbre complet à 6 h 48) ; seuls des écarts de quelques secondes changent (plus long écart entre deux niveaux de 0 à 25 min : 3,3 → 3,2 min).
+- **Vérification du modèle à deux voies** (fichier de travail hors dépôt, variante de `flow4.py` qui lit la Config, exécutée localement le 2026-12-07, patience de DEC-046) : Léa à **5:10** (5:09 dans l'étude), carnet à **12:42** (12:41), **9 / 19 / 32 / 67** achats à 1 / 5 / 10 / 25 min (9 / 19 / 33 / 67), plus longue attente sans achat abordable **14 s** (32 s), mêmes recettes à 25 min (4 497,84 €), aucun client parti sans payer. Seul changement d'ordre : sapin avant l'affiche (0:22 / 0:26). Joueur lent : Léa 6:01, carnet 13:56 ; sans cadeau du jour 1 : Léa 6:44, carnet 14:03.
+- **Après le carnet** : le Réveil est fini ; un petit plus pas encore acheté (joueur qui a sauté un décor) reste à poser depuis le menu de construction au même prix (proposition au Lead et à l'UI/UX).
+- **Genres à créer en B2** (Lead, Art) : `Slope` (piste d'Émile au tracé conseillé), `Bunting` (fanions), `GroomerMachine` (la dameuse seule, 50 €, le garage `Groomer` passant à 50 € au lieu de 120 € dameuse comprise : GDD §10 à reprendre). Emplacements `spot` : noms proposés, à fixer avec le Lead dans `Config/ValleyTemplate`.
 
 ### 3.4 Sous-améliorations (maquette c)
 **Règle commune** : un panneau par bâtiment, 3 ou 4 lignes, des pastilles ●○○ ; chaque pastille a un prix fixe ; la barre « Niveau 2 : x / N » compte les pastilles du niveau ; quand elle est pleine, la ligne dorée « Passer au niveau 2 » apparaît. Prix calculés arrondis à 0,10 €. **Démolir rembourse le prix payé** (pastilles comprises) ; l'XP n'est pas rendue mais ne revient pas non plus (record).
@@ -364,13 +420,15 @@ L'ordre et les prix sont ceux de l'étude §4.3 a (43 boutons, deux visibles à 
 | **Location** | Skis neufs (1) | 15 € | location 3,00 → 3,50 € |
 | | **Niveau 2 « Agrandir la location »** | 55 € | location 4,00 € ; ouvre le poste Location (§3.5) |
 | | Guichets et matériel (6, niv. 2) | 60 € × 1,4ⁿ : 60 · 84 · 117,60 · 164,60 · 230,50 · 322,70 € | +0,25 € par location |
-| **Buvette d'Émile** | Crêpes (1) · Comptoir (1) | 25 € · 35 € (chocolat 2,00 €) | ouvre la buvette ; le comptoir ouvre le poste Buvette |
-| | **Niveau 2 « Poêle »** | 45 € | chocolat 2,50 € |
+| **Buvette d'Émile** | Crêpes : **restaure la buvette** (bouton `CafeCrepes`, nouvel objet) · Comptoir (1) | 25 € · 35 € (chocolat 2,00 €) | crêpes : part de la buvette 15 points ; comptoir : part 40 points, chocolat 2 €, ouvre le poste Buvette |
+| | **Niveau 2 « Poêle »** (barre 1 / 1 : le comptoir) | 45 € | chocolat 2,50 €, part +5 points (simulation v4) |
 | | Service et terrasse (8) | 50 € × 1,4ⁿ : 50 · 70 · 98 · 137,20 · 192,10 · 268,90 · 376,50 · 527,10 € | part de la buvette +4 points |
 | **Petits endroits** | Luge des enfants · point photo · casiers · vin chaud | 80 · 60 · 40 · 300 € | 1 € (30 %) · 2 € (20 %) · 0,50 € (50 %) · 4 € (25 %) |
 | | Améliorations communes (10) | 70 € × 1,4ⁿ | part +3 points |
 | **Télésiège d'Émile** | Sections (3) | 200 · 400 · 600 € | +5 skieurs/min |
-| | Sièges et vitesse (8) | 120 € × 1,3ⁿ : 120 · 156 · 202,80 · 263,60 · 342,70 · 445,60 · 579,20 · 753 € | +2 skieurs/min |
+| | Sièges et vitesse (8, quand les 3 sections sont réparées) | 120 € × 1,3ⁿ : 120 · 156 · 202,80 · 263,60 · 342,70 · 445,60 · 579,20 · 753 € | +2 skieurs/min |
+
+Précisions pour le code (Config `Upgrades`, DEC-047) : les effets d'arrivées, de capacité du téléski et d'encaissement sont **multiplicatifs** (× 1,28, × 1,25, × 4/3 par pastille : 1,5 → 1,9 skieur/min ; 7,5 → 10 clients/min) ; patience, skieurs/min, centimes de location et points de part sont **ajoutés**. Identifiants de lignes : `WelcomeSign` : `Ads`, `Transport`, `Partners` · `TBar` : `Poles`, `Motor`, `Cable`, `HeatedStation` · `Counter` : `Equipment`, `QueueComfort` · `Rental` : `NewSkis`, `Gear` · `Cafe` : `ServiceCounter`, `Terrace` · `SmallSpots` : `Sled`, `Photo`, `Lockers`, `MulledWine`, `Common` · `Chair` : `Sections`, `Seats`. Familles de remise : remontées (`TBar`, `Chair`), services (`Rental`, `Cafe`, `SmallSpots`), aucune (`WelcomeSign`, `Counter`).
 
 La location niv. 3 (grand chalet, planche 31, DEC-036) et les remontées de l'alpha sont **à chiffrer avec la simulation de l'alpha**.
 
@@ -424,8 +482,8 @@ Proposition : un module `Config/EconomyProgression` (nom à choisir par le Lead)
 | `Daily.FirstEverDay1` · `Daily.CooldownHours` · `Daily.ResetOnMiss` · `Daily.RefWindowSeconds` | 2 000 · 20 · faux · 300 |
 | `Boost.Party` | ×2 · 180 s · reste max 540 s · 1 800 s par jour réel · stock 5 |
 | `Boost.Speed` | ×1,5 · 300 s · reste max 900 s · pas de plafond quotidien · stock 5 |
-| `Pads` (fanions, lanterne, luge, transat) | 200 · 200 · 300 · 1 000 ; les autres : étude §4.3 a |
-| `Upgrades` | tableau §3.4 |
+| `Pads` | tableau §3.3 (43 boutons, 2 voies) ; **reporté dans la Config le 2026-12-07** |
+| `Upgrades` | tableau §3.4 ; **reporté dans la Config le 2026-12-07** |
 | `Staff.Ticket` | embauche 3 000 · 8 s par client · Rapidité +15 % (8 000 × 1,4ⁿ) · Amabilité +10 s et +1 (4 000 × 1,5ⁿ) · Renfort 6 000 / 15 000 / 24 000 |
 | `Staff.Rental` | embauche 6 000 · 6 /min · pack 200 · 50 % · Rapidité 9 000 × 1,4ⁿ · Amabilité +4 pts (5 000 × 1,5ⁿ) · Renfort 12 000 / 24 000 / 40 000 |
 | `Staff.Bar` | embauche 4 500 · 6 /min · offre 150 · 50 % · Rapidité 7 000 × 1,4ⁿ · Amabilité +4 pts (4 000 × 1,5ⁿ) · Renfort 10 000 / 20 000 / 35 000 |
@@ -434,6 +492,19 @@ Proposition : un module `Config/EconomyProgression` (nom à choisir par le Lead)
 Les prix d'employés sont arrondis à l'euro ; tous les prix calculés à 0,10 €.
 
 ---
+
+### 3.8 Règles laissées à l'économie par DEC-047 (tranchées le 2026-12-07)
+| Point | Règle | Pourquoi |
+|---|---|---|
+| **Jour réel** (plafond quotidien de Fête, Fête du samedi EVE-SA, Grande Fête EVE-SB) | **jour UTC du serveur** : `math.floor(os.time() / 86400)`. Le cadeau du jour n'en dépend pas (20 h après la dernière ouverture, §3.1). | le serveur ne connaît pas le fuseau du joueur ; une seule horloge, impossible à tricher ; le changement de jour tombe à 1 h (hiver) ou 2 h (été) en France, la nuit |
+| **Rang d'une copie** (règle du record des pastilles et des niveaux) | position de l'objet parmi les objets **encore posés** de son genre, **triés par identifiant croissant** (1 = le plus ancien ; les identifiants ne décroissent jamais) ; rang > 3 : aucune XP de pastille ni de niveau | aucun champ à sauvegarder ; les records ne baissent jamais, donc aucune XP ne peut être créée ; si l'on démolit la 1re copie, la 2e prend le rang 1 et ne repaie qu'au-delà du record : perte bornée, acceptée |
+| **Plafonds du Village** | part des boutiques +12 points · marche −15 % · satisfaction +3 · satisfaction pendant une Fête +2 · beauté +10 % (§2.2) | alignés sur les chiffres voisins ; branche verrouillée tant que le village n'existe pas ; à revoir avec sa conception (aucun effet simulé aujourd'hui) |
+| **Boost offert quand le stock est plein** | il n'est **jamais perdu en silence** : il est **activé tout de suite** (prolonge le boost en cours), dans la limite du reste maximal (9 min Fête, 15 min Vitesse) et, pour la Fête, du plafond quotidien (30 min + arbre) ; seule la partie au-delà de ces limites est perdue ; toast « Réserve pleine : Fête lancée ! » | aucune récompense perdue sans le savoir (anti-frustration) ; aucun nouveau champ sauvegardé (`partyEndsAt`, `partyUsedToday` suffisent) ; la Fête reste ×2 et bornée (D11) |
+
+Critères d'acceptation ajoutés :
+- [ ] Deux joueurs de fuseaux différents voient le plafond quotidien de Fête repartir à zéro au même instant (minuit UTC, horloge serveur).
+- [ ] Deux buvettes : démolir la 1re puis acheter des pastilles sur la 2e ne donne de l'XP qu'au-delà du record du rang 1 ; une 4e buvette ne donne aucune XP de pastille.
+- [ ] Stock de Fêtes à 5 / 5 : une étoile gagnée lance une Fête de 3 min tout de suite (ou prolonge celle en cours, reste ≤ 9 min) ; plafond quotidien atteint : rien n'est lancé et le toast le dit.
 
 ## 4. Simulation (exécutée localement le 2026-12-07)
 

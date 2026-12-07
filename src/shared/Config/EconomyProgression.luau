@@ -1,11 +1,21 @@
 --!strict
 -- EconomyProgression (Config) : valeurs de la refonte des 10 premières minutes (XP, niveaux, ❄, arbre de 128 compétences, cadeau du jour, boosts, patience, employés ; boutons au sol et sous-améliorations à remplir). Propriétaire : lead-luau-developer (structure) ; valeurs : game-economy-designer.
 --
--- ⚠ SQUELETTE : VALEURS DE L'ÉTUDE, À CONFIRMER PAR L'ÉCONOMIE. Recopiées par le Lead (étape B1, 2026-12-07) depuis
--- docs/design/ARBRE_COMPETENCES_XP.md §1.2, §1.4, §2.1 à §2.3, §3.1, §3.2, §3.5, §3.6, §3.7 (validé DEC-046), sans
--- aucun changement de chiffre. Le game-economy-designer relit et devient le seul à modifier les valeurs.
--- `Pads` (43 boutons, étude §4.3 a) et `Upgrades` (ARBRE §3.4) sont VIDES : à remplir par le game-economy-designer
--- (emplacements `spot` à fixer avec le Lead en B2). Aucun service ne lit ce module avant B2.
+-- VALEURS CONFIRMÉES par le game-economy-designer le 2026-12-07 (ARBRE_COMPETENCES_XP.md, validé DEC-046 ; DEC-047) :
+-- le squelette du Lead (étape B1) est gardé sans changement de chiffre ; ajoutés : `Pads` (43 boutons, étude §4.3 a,
+-- ARBRE §3.3), `Upgrades` (ARBRE §3.4), plafonds du Village. Contrôle : py -I -X utf8
+-- tools/validation/economy_progression_check.py (relit ce fichier et le compare à skilltree_xp_sim.py et à la
+-- timeline v4). Emplacements `spot` : noms proposés, à fixer avec le Lead en B2. Aucun service ne lit ce module avant B2.
+--
+-- Règles tranchées par l'économie (DEC-047, ARBRE §3.8) :
+-- - Jour réel = jour UTC du serveur : math.floor(os.time() / 86400) (Fête : plafond quotidien, EVE_SA, EVE_SB).
+--   Le cadeau du jour ne dépend pas du jour réel (20 h après la dernière ouverture).
+-- - Rang d'une copie = position de l'objet parmi les objets VIVANTS de son genre dans la station, triés par id croissant
+--   (nextId ne décroît jamais : 1 = le plus ancien) ; rang > MaxCopiesPerType : aucune XP de pastille ni de niveau.
+--   Démolir décale les rangs : aucune XP n'est créée (records), la perte éventuelle est bornée et acceptée.
+-- - Boost offert quand le stock est plein : il n'est jamais perdu en silence ; il est ACTIVÉ tout de suite (prolonge
+--   le boost en cours), dans la limite de MaxRemainingSeconds et, pour la Fête, de DailyCapSeconds (+ arbre) ; seule
+--   la partie au-delà de ces limites est perdue (toast « Réserve pleine : Fête lancée ! »).
 --
 -- Conventions (comme Config/Economy) : MONTANTS en CENTIMES ENTIERS, durées en SECONDES, parts en fractions
 -- (0,02 = +2 %), points de part ou de note en unités. Table gelée en profondeur. Contrôles : tests/unit/Refonte.spec.
@@ -62,8 +72,8 @@ export type ProgressionConfig = {
 	Patience: Refonte.PatienceConfig,
 	Staff: { [string]: Refonte.StaffPostConfig }, -- StaffPost -> poste
 	StaffLevelMax: number, -- niveau affiché maximal d'un employé (7)
-	Pads: { Refonte.PadSpec }, -- À REMPLIR (game-economy-designer)
-	Upgrades: { [string]: Refonte.UpgradeTargetSpec }, -- UpgradeTargetKind -> lignes ; À REMPLIR (game-economy-designer)
+	Pads: { Refonte.PadSpec }, -- 43 boutons du Réveil (game-economy-designer)
+	Upgrades: { [string]: Refonte.UpgradeTargetSpec }, -- UpgradeTargetKind -> lignes (game-economy-designer)
 }
 
 local function e(stat: SkillStat, amount: number, scope: string?): SkillEffect
@@ -351,17 +361,17 @@ local EconomyProgression: ProgressionConfig = {
 			FreePartiesPerDay = 1,
 			PartyDailyCap = 600,
 			VillageArrivals = 0.25,
-			-- Village : l'ARBRE §2.2 ne donne pas de plafond pour ces chiffres provisoires ; plafond = total actuel,
-			-- à fixer par le game-economy-designer quand le village sera conçu.
-			VillageShopShare = 10,
-			VillageWalk = 0.10,
-			VillageSatisfaction = 1,
+			-- Village (DEC-047, ARBRE §2.2) : alignés sur les chiffres voisins (parts 12 points, beauté 10 %,
+			-- satisfaction de Fête 2) ; branche verrouillée tant que VillageAvailable est faux.
+			VillageShopShare = 12,
+			VillageWalk = 0.15,
+			VillageSatisfaction = 3,
 			VillagePartySatisfaction = 2,
-			VillageBeauty = 0.05,
+			VillageBeauty = 0.10,
 		},
 		Nodes = NODES,
 	},
-	-- ARBRE §3.1.
+	-- ARBRE §3.1. Remplace la récompense de retour de DEC-029 point 6 (DEC-047) ; jour manqué : rien n'est perdu.
 	Daily = {
 		Days = {
 			{ day = 1, moneyMinutes = 3, moneyMinCents = 2000 },
@@ -378,7 +388,8 @@ local EconomyProgression: ProgressionConfig = {
 		RefWindowSeconds = 300,
 		RoundDownCents = 50,
 	},
-	-- ARBRE §3.2 : toujours gratuits, aucune version Robux (D11, DEC-041).
+	-- ARBRE §3.2 : toujours gratuits, aucune version Robux (D11, DEC-041). Jour réel = jour UTC du serveur ; stock plein :
+	-- le boost offert est activé tout de suite, dans les limites (en-tête, DEC-047).
 	Boosts = {
 		Party = {
 			Multiplier = 2,
@@ -429,8 +440,614 @@ local EconomyProgression: ProgressionConfig = {
 		},
 	},
 	StaffLevelMax = 7,
-	Pads = {}, -- À REMPLIR : étude §4.3 a (43 boutons, ordre et prix) + ARBRE §3.3 (fanions, lanterne, luge, transat)
-	Upgrades = {}, -- À REMPLIR : ARBRE §3.4 (téléski, panneau d'accueil, guichet, location, buvette, petits endroits, télésiège)
+	-- Boutons au sol du Réveil (étude §4.3 a, ARBRE §3.3) : 33 chantiers (voie Work, dans l'ordre) + 10 petits plus
+	-- (voie Small, dans l'ordre) = 43 boutons, carnet compris. Un bouton de chaque voie visible à la fois ; un petit plus
+	-- n'apparaît qu'après le chantier de `requires` (moment où il devenait visible dans la simulation v4). Le parcours
+	-- conseillé achète les 43 dans l'ordre de la timeline (vérifié : tools/validation/economy_progression_check.py).
+	-- Chaque bouton est une pastille d'un objet (ARBRE §3.3) : Step = pastille suivante de Upgrades[target] ligne `line`
+	-- (prix identique, vérifié) ; LevelUp = Upgrades[target].levels[1] ; Hire / Renfort = Staff[post].
+	-- `target` des Build et Decor = genre d'objet posé (existant : Rental, Cafe = vieille buvette restaurée, TBar, Groomer,
+	-- FirSmall, Bench, Lamp, SledWood, FlagPole, Deckchair ; vestiges d'Émile : OldSignGreen, OldSignBlue, OldStation ;
+	-- NOUVEAUX à créer en B2 : Slope = piste d'Émile au tracé conseillé, Bunting = fanions, GroomerMachine = dameuse seule
+	-- à 50 €, le garage Groomer passant à 50 €). `spot` : noms PROPOSÉS, à fixer avec le Lead (Config/ValleyTemplate, B2).
+	-- holdSeconds = 0,5 au-delà de 50 € (prix > 5 000 centimes), sinon 0.
+	Pads = {
+		{
+			id = "OpenSlope",
+			lane = "Work",
+			price = 7160,
+			effect = "Build",
+			target = "Slope",
+			spot = "EmileSlope",
+			holdSeconds = 0.5,
+		},
+		{
+			id = "OpenTBar",
+			lane = "Work",
+			price = 10000,
+			effect = "Build",
+			target = "TBar",
+			spot = "EmileTBar",
+			holdSeconds = 0.5,
+		},
+		{
+			id = "RentalCabin",
+			lane = "Work",
+			price = 800,
+			effect = "Build",
+			target = "Rental",
+			spot = "RentalCabin",
+			holdSeconds = 0,
+		},
+		{
+			id = "Welcome1",
+			lane = "Work",
+			price = 300,
+			effect = "Step",
+			target = "WelcomeSign",
+			line = "Ads",
+			spot = "WelcomeSign",
+			holdSeconds = 0,
+		},
+		{
+			id = "Welcome2",
+			lane = "Work",
+			price = 430,
+			effect = "Step",
+			target = "WelcomeSign",
+			line = "Ads",
+			spot = "WelcomeSign",
+			holdSeconds = 0,
+		},
+		{
+			id = "TBar1",
+			lane = "Work",
+			price = 500,
+			effect = "Step",
+			target = "TBar",
+			line = "Poles",
+			spot = "EmileTBar",
+			holdSeconds = 0,
+		},
+		{
+			id = "Welcome3",
+			lane = "Work",
+			price = 600,
+			effect = "Step",
+			target = "WelcomeSign",
+			line = "Ads",
+			spot = "WelcomeSign",
+			holdSeconds = 0,
+		},
+		{
+			id = "TBar2",
+			lane = "Work",
+			price = 720,
+			effect = "Step",
+			target = "TBar",
+			line = "Motor",
+			spot = "EmileTBar",
+			holdSeconds = 0,
+		},
+		{
+			id = "TBar3",
+			lane = "Work",
+			price = 1050,
+			effect = "Step",
+			target = "TBar",
+			line = "Cable",
+			spot = "EmileTBar",
+			holdSeconds = 0,
+		},
+		{
+			id = "Welcome4",
+			lane = "Work",
+			price = 860,
+			effect = "Step",
+			target = "WelcomeSign",
+			line = "Transport",
+			spot = "WelcomeSign",
+			holdSeconds = 0,
+		},
+		{
+			id = "TBar4",
+			lane = "Work",
+			price = 1520,
+			effect = "Step",
+			target = "TBar",
+			line = "Poles",
+			spot = "EmileTBar",
+			holdSeconds = 0,
+		},
+		{
+			id = "NewSkis",
+			lane = "Work",
+			price = 1500,
+			effect = "Step",
+			target = "Rental",
+			line = "NewSkis",
+			spot = "RentalCabin",
+			holdSeconds = 0,
+		},
+		{
+			id = "Welcome5",
+			lane = "Work",
+			price = 1220,
+			effect = "Step",
+			target = "WelcomeSign",
+			line = "Partners",
+			spot = "WelcomeSign",
+			holdSeconds = 0,
+		},
+		{
+			id = "TBar5",
+			lane = "Work",
+			price = 2210,
+			effect = "Step",
+			target = "TBar",
+			line = "Motor",
+			spot = "EmileTBar",
+			holdSeconds = 0,
+		},
+		{
+			id = "HireTickets",
+			lane = "Work",
+			price = 3000,
+			effect = "Hire",
+			post = "Tickets",
+			spot = "Counter",
+			holdSeconds = 0,
+		},
+		{
+			id = "CafeCrepes",
+			lane = "Work",
+			price = 2500,
+			effect = "Build",
+			target = "Cafe",
+			spot = "Cafe",
+			holdSeconds = 0,
+		},
+		{
+			id = "Welcome6",
+			lane = "Work",
+			price = 1730,
+			effect = "Step",
+			target = "WelcomeSign",
+			line = "Transport",
+			spot = "WelcomeSign",
+			holdSeconds = 0,
+		},
+		{
+			id = "CafeCounter",
+			lane = "Work",
+			price = 3500,
+			effect = "Step",
+			target = "Cafe",
+			line = "ServiceCounter",
+			spot = "Cafe",
+			holdSeconds = 0,
+		},
+		{
+			id = "CashRegister",
+			lane = "Work",
+			price = 1500,
+			effect = "Step",
+			target = "Counter",
+			line = "Equipment",
+			spot = "Counter",
+			holdSeconds = 0,
+		},
+		{
+			id = "Welcome7",
+			lane = "Work",
+			price = 2460,
+			effect = "Step",
+			target = "WelcomeSign",
+			line = "Transport",
+			spot = "WelcomeSign",
+			holdSeconds = 0,
+		},
+		{
+			id = "TBar6",
+			lane = "Work",
+			price = 3200,
+			effect = "Step",
+			target = "TBar",
+			line = "Motor",
+			spot = "EmileTBar",
+			holdSeconds = 0,
+		},
+		{
+			id = "TBar7",
+			lane = "Work",
+			price = 4650,
+			effect = "Step",
+			target = "TBar",
+			line = "Poles",
+			spot = "EmileTBar",
+			holdSeconds = 0,
+		},
+		{
+			id = "CafeStove",
+			lane = "Work",
+			price = 4500,
+			effect = "LevelUp",
+			target = "Cafe",
+			spot = "Cafe",
+			holdSeconds = 0,
+		},
+		{
+			id = "SecondCounter",
+			lane = "Work",
+			price = 6000,
+			effect = "Renfort",
+			post = "Tickets",
+			spot = "Counter",
+			holdSeconds = 0.5,
+		},
+		{
+			id = "RentalLevel2",
+			lane = "Work",
+			price = 5500,
+			effect = "LevelUp",
+			target = "Rental",
+			spot = "RentalCabin",
+			holdSeconds = 0.5,
+		},
+		{
+			id = "Welcome8",
+			lane = "Work",
+			price = 3490,
+			effect = "Step",
+			target = "WelcomeSign",
+			line = "Ads",
+			spot = "WelcomeSign",
+			holdSeconds = 0,
+		},
+		{
+			id = "Garage",
+			lane = "Work",
+			price = 5000,
+			effect = "Build",
+			target = "Groomer",
+			spot = "Garage",
+			holdSeconds = 0,
+		},
+		{
+			id = "Welcome9",
+			lane = "Work",
+			price = 4960,
+			effect = "Step",
+			target = "WelcomeSign",
+			line = "Transport",
+			spot = "WelcomeSign",
+			holdSeconds = 0,
+		},
+		{
+			id = "PayTerminal",
+			lane = "Work",
+			price = 4500,
+			effect = "Step",
+			target = "Counter",
+			line = "Equipment",
+			spot = "Counter",
+			holdSeconds = 0,
+		},
+		{
+			id = "GroomerRestart",
+			lane = "Work",
+			price = 5000,
+			effect = "Build",
+			target = "GroomerMachine",
+			spot = "Garage",
+			holdSeconds = 0,
+		},
+		{
+			id = "TBar8",
+			lane = "Work",
+			price = 6740,
+			effect = "Step",
+			target = "TBar",
+			line = "Cable",
+			spot = "EmileTBar",
+			holdSeconds = 0.5,
+		},
+		{
+			id = "Welcome10",
+			lane = "Work",
+			price = 7040,
+			effect = "Step",
+			target = "WelcomeSign",
+			line = "Partners",
+			spot = "WelcomeSign",
+			holdSeconds = 0.5,
+		},
+		{ id = "Notebook", lane = "Work", price = 0, effect = "Notebook", spot = "Notebook", holdSeconds = 0 },
+		{
+			id = "DecorFir",
+			lane = "Small",
+			price = 300,
+			effect = "Decor",
+			target = "FirSmall",
+			spot = "Fir1",
+			holdSeconds = 0,
+			requires = { "RentalCabin" },
+		},
+		{
+			id = "DecorBench",
+			lane = "Small",
+			price = 500,
+			effect = "Decor",
+			target = "Bench",
+			spot = "Bench1",
+			holdSeconds = 0,
+			requires = { "TBar1" },
+		},
+		{
+			id = "DecorBunting",
+			lane = "Small",
+			price = 200,
+			effect = "Decor",
+			target = "Bunting",
+			spot = "Bunting1",
+			holdSeconds = 0,
+			requires = { "Welcome3" },
+		},
+		{
+			id = "DecorLantern",
+			lane = "Small",
+			price = 200,
+			effect = "Decor",
+			target = "Lamp",
+			spot = "Lantern1",
+			holdSeconds = 0,
+			requires = { "Welcome4" },
+		},
+		{
+			id = "DecorSled",
+			lane = "Small",
+			price = 300,
+			effect = "Decor",
+			target = "SledWood",
+			spot = "Sled1",
+			holdSeconds = 0,
+			requires = { "TBar5" },
+		},
+		{
+			id = "DecorFlagPole",
+			lane = "Small",
+			price = 1000,
+			effect = "Decor",
+			target = "FlagPole",
+			spot = "FlagPole1",
+			holdSeconds = 0,
+			requires = { "CashRegister" },
+		},
+		{
+			id = "DecorDeckchair",
+			lane = "Small",
+			price = 1000,
+			effect = "Decor",
+			target = "Deckchair",
+			spot = "Deckchair1",
+			holdSeconds = 0,
+			requires = { "CafeStove" },
+		},
+		{
+			id = "OldSign1",
+			lane = "Small",
+			price = 500,
+			effect = "Decor",
+			target = "OldSignGreen",
+			spot = "OldSignGreen",
+			holdSeconds = 0,
+			requires = { "Welcome8" },
+		},
+		{
+			id = "StationFacade",
+			lane = "Small",
+			price = 1500,
+			effect = "Decor",
+			target = "OldStation",
+			spot = "OldStation",
+			holdSeconds = 0,
+			requires = { "PayTerminal" },
+		},
+		{
+			id = "OldSign2",
+			lane = "Small",
+			price = 500,
+			effect = "Decor",
+			target = "OldSignBlue",
+			spot = "OldSignBlue",
+			holdSeconds = 0,
+			requires = { "GroomerRestart" },
+		},
+	},
+	-- Sous-améliorations (ARBRE §3.4) : genre d'objet -> lignes de pastilles. Prix en centimes (arrondis à 0,10 €), dans
+	-- l'ordre d'achat ; les pastilles achetées par les boutons du Réveil sont les premières de leur ligne (mêmes prix).
+	-- Effets (lecture par UpgradeService, B2) :
+	--   Arrivals, LiftCapacity, CounterSpeed : MULTIPLICATIFS (débit × (1 + perStep) par pastille ; étude §4.3 d :
+	--     1,5 skieur/min × 1,28 par palier ; téléski 3,0 × 1,25 ; guichet 7,5 -> 10 -> (Renfort ×2) 20 -> 26,7) ;
+	--   LiftPatience, CounterPatience : secondes ajoutées ; LiftRate : skieurs/min ajoutés ;
+	--   RentalPrice : centimes ajoutés au prix de la location ; BarShare, SmallShare : points de part ajoutés ;
+	--   Opens : ouvre un service ; perStep = part de clients ouverte, en points (Cafe : crêpes 15 à la restauration,
+	--     comptoir 40 + chocolat 2,00 € + poste Bar ; SmallSpots : luge 30 %, photo 20 %, casiers 50 %, vin chaud 25 %).
+	--   Prix payés par visite des petits endroits (le type ne les porte pas, à placer par le Lead) : luge 100,
+	--   photo 200, casiers 50, vin chaud 400 centimes.
+	-- Arrivals : les 10 premières pastilles des 3 lignes (achetées par les boutons) valent +28 %, les 5 suivantes +15 %.
+	-- Niveaux : `effect` = texte technique (clé=valeur ; « + » = ajouté).
+	Upgrades = {
+		WelcomeSign = {
+			kind = "WelcomeSign",
+			family = "None",
+			lines = {
+				{
+					id = "Ads",
+					steps = { 300, 430, 600, 3490, 10900 },
+					effect = "Arrivals",
+					perStep = { 0.28, 0.28, 0.28, 0.28, 0.15 },
+					countsForLevel = false,
+				},
+				{
+					id = "Transport",
+					steps = { 860, 1730, 2460, 4960, 16900 },
+					effect = "Arrivals",
+					perStep = { 0.28, 0.28, 0.28, 0.28, 0.15 },
+					countsForLevel = false,
+				},
+				{
+					id = "Partners",
+					steps = { 1220, 7040, 26200, 40600, 63000 },
+					effect = "Arrivals",
+					perStep = { 0.28, 0.28, 0.15, 0.15, 0.15 },
+					countsForLevel = false,
+				},
+			},
+			levels = {},
+		},
+		TBar = {
+			kind = "TBar",
+			family = "Lifts",
+			lines = {
+				{
+					id = "Poles",
+					steps = { 500, 1520, 4650 },
+					effect = "LiftCapacity",
+					perStep = { 0.25, 0.25, 0.25 },
+					countsForLevel = true,
+				},
+				{
+					id = "Motor",
+					steps = { 720, 2210, 3200, 9770 },
+					effect = "LiftCapacity",
+					perStep = { 0.25, 0.25, 0.25, 0.25 },
+					countsForLevel = true,
+				},
+				{
+					id = "Cable",
+					steps = { 1050, 6740 },
+					effect = "LiftCapacity",
+					perStep = { 0.25, 0.25 },
+					countsForLevel = true,
+				},
+				{
+					id = "HeatedStation",
+					steps = { 4000, 6000, 9000 },
+					effect = "LiftPatience",
+					perStep = { 10, 10, 10 },
+					stars = 2,
+					countsForLevel = true,
+				},
+			},
+			-- « Téléski rénové » : satisfaction +1 et nouvelle apparence, aucune capacité en plus (remplace le niv. 2
+			-- de Config/Economy, 150 € « 9 s -> 5 s », pour la refonte).
+			levels = { { level = 2, price = 15000, stepsRequired = 12, effect = "Satisfaction+1;Look=Renovated" } },
+		},
+		Counter = {
+			kind = "Counter",
+			family = "None",
+			lines = {
+				-- caisse enregistreuse 15 €, terminal de paiement 45 € : +33 % chacun (7,5 -> 10 clients/min).
+				{
+					id = "Equipment",
+					steps = { 1500, 4500 },
+					effect = "CounterSpeed",
+					perStep = { 1 / 3, 1 / 3 },
+					countsForLevel = false,
+				},
+				-- auvent, chaufferette, bancs (comptent dès la 1re embauche ; avant, la patience est infinie).
+				{
+					id = "QueueComfort",
+					steps = { 3000, 6000, 9000 },
+					effect = "CounterPatience",
+					perStep = { 10, 10, 10 },
+					countsForLevel = false,
+				},
+			},
+			levels = {},
+		},
+		Rental = {
+			kind = "Rental",
+			family = "Services",
+			lines = {
+				-- skis neufs : location 3,00 -> 3,50 €.
+				{ id = "NewSkis", steps = { 1500 }, effect = "RentalPrice", perStep = { 50 }, countsForLevel = true },
+				-- guichets et matériel : 60 € × 1,4ⁿ, +0,25 € par location, après « Agrandir la location ».
+				{
+					id = "Gear",
+					steps = { 6000, 8400, 11760, 16460, 23050, 32270 },
+					effect = "RentalPrice",
+					perStep = { 25, 25, 25, 25, 25, 25 },
+					minLevel = 2,
+					countsForLevel = false,
+				},
+			},
+			-- « Agrandir la location » (chalet en pierre) : location à 4,00 € et poste Location ouvert. Le niv. 3 (grand
+			-- chalet, DEC-036) est à chiffrer avec la simulation de l'alpha.
+			levels = { { level = 2, price = 5500, stepsRequired = 1, effect = "RentalPrice=400;OpensPost=Rental" } },
+		},
+		Cafe = {
+			kind = "Cafe",
+			family = "Services",
+			lines = {
+				-- comptoir réparé : chocolat 2,00 €, part de la buvette 40 points, poste Bar ouvert (Staff.Bar.Unlock).
+				{ id = "ServiceCounter", steps = { 3500 }, effect = "Opens", perStep = { 40 }, countsForLevel = true },
+				-- service et terrasse : 50 € × 1,4ⁿ.
+				{
+					id = "Terrace",
+					steps = { 5000, 7000, 9800, 13720, 19210, 26890, 37650, 52710 },
+					effect = "BarShare",
+					perStep = { 4, 4, 4, 4, 4, 4, 4, 4 },
+					countsForLevel = false,
+				},
+			},
+			-- « Poêle » : chocolat 2,50 € et +5 points de part (simulation v4).
+			levels = { { level = 2, price = 4500, stepsRequired = 1, effect = "BarPrice=250;BarShare+5" } },
+		},
+		SmallSpots = {
+			kind = "SmallSpots",
+			family = "Services",
+			lines = {
+				{ id = "Sled", steps = { 8000 }, effect = "Opens", perStep = { 30 }, countsForLevel = false },
+				{ id = "Photo", steps = { 6000 }, effect = "Opens", perStep = { 20 }, countsForLevel = false },
+				{ id = "Lockers", steps = { 4000 }, effect = "Opens", perStep = { 50 }, countsForLevel = false },
+				{ id = "MulledWine", steps = { 30000 }, effect = "Opens", perStep = { 25 }, countsForLevel = false },
+				-- améliorations communes : 70 € × 1,4ⁿ, +3 points de part à chaque petit endroit ouvert.
+				{
+					id = "Common",
+					steps = { 7000, 9800, 13720, 19210, 26890, 37650, 52710, 73790, 103310, 144630 },
+					effect = "SmallShare",
+					perStep = { 3, 3, 3, 3, 3, 3, 3, 3, 3, 3 },
+					countsForLevel = false,
+				},
+			},
+			levels = {},
+		},
+		Chair = {
+			kind = "Chair",
+			family = "Lifts",
+			lines = {
+				-- télésiège d'Émile réparé en 3 sections (200 + 400 + 600 € = 1 200 €, prix total de EconomyAlpha inchangé).
+				{
+					id = "Sections",
+					steps = { 20000, 40000, 60000 },
+					effect = "LiftRate",
+					perStep = { 5, 5, 5 },
+					countsForLevel = false,
+				},
+				-- sièges et vitesse : 120 € × 1,3ⁿ ; ouverts quand les 3 sections sont réparées (règle à porter par le service).
+				{
+					id = "Seats",
+					steps = { 12000, 15600, 20280, 26360, 34270, 44560, 57920, 75300 },
+					effect = "LiftRate",
+					perStep = { 2, 2, 2, 2, 2, 2, 2, 2 },
+					countsForLevel = false,
+				},
+			},
+			levels = {},
+		},
+	},
 }
 
 -- Contrôles au chargement (structure ; les plafonds de l'arbre sont vérifiés par tests/unit/Refonte.spec).
