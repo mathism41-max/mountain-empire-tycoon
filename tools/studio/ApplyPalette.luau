@@ -39,8 +39,12 @@ local PALETTE: { [string]: Entry } = {
 	FabricCream = { material = "Fabric", color = "EDE3CF", collide = false }, -- toiles claires : transats, banderoles
 	Fir = { material = "Grass", color = "1F3B2D", collide = false }, -- aiguilles de sapin
 	Rock = { material = "Rock", color = "7A7D84", collide = true }, -- rochers, falaises proches
-	RockFar = { material = "SmoothPlastic", color = "4E596B", collide = false }, -- roche lointaine (DEC-046 : #4E596B, se detache de la brume)
+	RockFar = { material = "SmoothPlastic", color = "4E596B", collide = false }, -- roche lointaine (ardoise bleutee, DEC-046)
 	SnowFar = { material = "SmoothPlastic", color = "DCE6F3", collide = false }, -- neige lointaine
+	Ring = { material = "Neon", color = "6EE09A", collide = false }, -- anneau d'etat des plaques d'achat (couleur posee par le code)
+	Cage = { material = "Metal", color = "2A2D33", collide = false }, -- cage de lanterne (fer, sans collision)
+	Glow = { material = "Neon", color = "6FD0FF", collide = false }, -- Lueur de la charte : empreintes et fleche de guidage
+	Night = { material = "SmoothPlastic", color = "1B2A4E", collide = false }, -- contour Nuit des empreintes (transparence 0,4 posee par le code)
 }
 
 -- Modèles sans aucune collision (décor fin, horizon) et fidélité de collision par famille (Box sinon).
@@ -60,6 +64,11 @@ local NO_COLLIDE: { [string]: boolean } = {
 	MET_Horizon_Peak_E = true,
 	MET_Horizon_FarRange_A = true,
 	MET_Horizon_FarRange_B = true,
+	MET_Pad_Footprint_A = true,
+	MET_Pad_GuideArrow_A = true,
+	MET_Char_Helmet_A = true,
+	MET_Char_Goggles_A = true,
+	MET_Char_Beanie_A = true,
 }
 local FIDELITY: { [string]: Enum.CollisionFidelity } = {
 	MET_Building_Rental_L1 = Enum.CollisionFidelity.Default,
@@ -90,6 +99,8 @@ local FIDELITY: { [string]: Enum.CollisionFidelity } = {
 	MET_Landmark_Watchtower_A = Enum.CollisionFidelity.Default,
 	MET_Landmark_Chapel_A = Enum.CollisionFidelity.Default,
 	MET_Landmark_WelcomeArch_A = Enum.CollisionFidelity.Default,
+	MET_Pad_Small = Enum.CollisionFidelity.Default,
+	MET_Pad_Work = Enum.CollisionFidelity.Default,
 }
 
 -- Matière lue par son nom (repli SmoothPlastic si une matière n'existe pas dans cette version de Studio).
