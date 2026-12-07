@@ -460,8 +460,8 @@ return function(test: TestKit.TestFn)
 			True(typeof(Strings.Summit.Blocks[block.id]) == "string", `nom du bloc {block.id}`)
 			Equal(Strings.Summit.BlockPerks[block.id], block.perk, `avantage du bloc {block.id}`)
 		end
-		Equal(Strings.PadName("Summit_Ground_A"), "Rez-de-chaussée et entrée · apparition au sommet")
-		Equal(Strings.PadName("Summit_Frame_B"), "Plancher et charpente")
+		Equal(Strings.PadName("Summit_Ground_A"), "Rez · apparition")
+		Equal(Strings.PadName("Summit_Frame_B"), "Charpente")
 		True(typeof(Strings.Story.Marcel.Hint.Summit) == "string", "réplique de Marcel")
 	end)
 end

@@ -6,6 +6,8 @@
 -- - Station (clé "Board") : UI/StationBoardView, le panneau de la station (note, réputation, beauté, service, neige,
 --   dameuse) DANS la fenêtre. Retour PS5 du créateur (2026-12-07) : l'ancien onglet fermait la fenêtre et laissait le
 --   panneau ouvert en permanence au centre-droit du HUD (rappel `onBoard`, plus appelé).
+-- - Chalet (clé "Summit", grand chalet, DEC-059) : UI/SummitView ; onglet présent seulement après la découverte du
+--   replat (secret, D9) : L1 / R1 le sautent tant qu'il est caché.
 -- Affichage et intentions seulement ; le serveur décide de chaque achat.
 
 local GuiService = game:GetService("GuiService")
@@ -22,6 +24,7 @@ local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local SkillTreeView = require(script.Parent:WaitForChild("SkillTreeView"))
 local StationBoardView = require(script.Parent:WaitForChild("StationBoardView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
+local SummitView = require(script.Parent:WaitForChild("SummitView"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local C = Theme.Colors
@@ -30,7 +33,8 @@ local ATTR = ClientContract.PlayerAttributes
 local make = Components.make
 
 local DISPLAY_ORDER = 12
-local TABS = { "Board", "Tree", "Crew" } -- 2026-12-07 : « Station » en premier (retour du créateur)
+local TABS = { "Board", "Tree", "Crew", "Summit" } -- 2026-12-07 : « Station » en premier (retour du créateur)
+local TAB_W, TAB_STEP, TAB_X = 160, 170, 44
 local GROOM_DELAY = 0.35 -- s : la fenêtre fermée libère le gel (boucle de UI/Refonte à 5 Hz) avant le départ
 local BOARD_POLL = 1 -- s : relecture de l'onglet Station pendant qu'il est affiché
 
@@ -39,6 +43,7 @@ export type Deps = {
 	hud: any?,
 	input: any?,
 	groomer: any?, -- GroomerController : RequestStart() (bouton « Damer la piste » de l'onglet Station)
+	summitUi: any?, -- UI/SummitView : onglet Chalet (UI/SummitUi : GetInfo, IsOnSummit, Travel, Move)
 	onBoard: (() -> ())?, -- obsolète (2026-12-07) : l'onglet Station est dans la fenêtre
 	getUiScalePreference: (() -> number)?,
 	uiScaleChanged: any?,
@@ -61,6 +66,8 @@ local function refreshPage(name: string)
 		SkillTreeView.Refresh()
 	elseif name == "Crew" then
 		CrewView.Refresh()
+	elseif name == "Summit" then
+		SummitView.Refresh()
 	else
 		StationBoardView.Refresh()
 	end
@@ -71,13 +78,55 @@ local function firstSelectable(name: string): GuiObject?
 		return SkillTreeView.FirstSelectable()
 	elseif name == "Crew" then
 		return CrewView.FirstSelectable()
+	elseif name == "Summit" then
+		return SummitView.FirstSelectable()
 	end
 	return StationBoardView.FirstSelectable()
 end
 
+-- Onglet affiché ? (Chalet : seulement après la découverte du replat, secret D9.)
+local function tabShown(name: string): boolean
+	if name == "Summit" then
+		return SummitView.IsAvailable()
+	end
+	return true
+end
+
+-- Place les onglets visibles côte à côte et la pastille R1 après le dernier.
+local function layoutTabs()
+	local slot = 0
+	for index, key in TABS do
+		local label = tabLabels[index]
+		local shown = tabShown(key)
+		label.Visible = shown
+		if shown then
+			label.Position = UDim2.fromOffset(TAB_X + slot * TAB_STEP, 8)
+			slot += 1
+		end
+	end
+	r1.frame.Position = UDim2.fromOffset(TAB_X + slot * TAB_STEP, 10)
+end
+
+-- Onglet voisin visible dans la direction (L1 / R1), en boucle ; l'onglet courant s'il est seul.
+local function neighbour(direction: number): number
+	local count = #TABS
+	local index = tab
+	for _ = 1, count do
+		index = ((index - 1 + direction) % count) + 1
+		if tabShown(TABS[index]) then
+			return index
+		end
+	end
+	return tab
+end
+
 local function showTab(index: number, select: boolean)
 	tab = math.clamp(index, 1, #TABS)
+	if not tabShown(TABS[tab]) then
+		tab = 1
+	end
 	local name = TABS[tab]
+	layoutTabs()
 	for position, label in tabLabels do
 		local active = position == tab
 		label.BackgroundColor3 = if active then C.Lantern else C.NightDeep
@@ -118,7 +167,7 @@ local function build(playerGui: Instance)
 	local win = RefonteKit.Window(screen.root, "Station", Vector2.new(1120, 600), {
 		onTab = function(direction: number)
 			Feedback.Play("UiTab")
-			showTab(tab + direction, true)
+			showTab(neighbour(direction), true)
 		end,
 		onShift = function(direction: number)
 			if TABS[tab] == "Tree" then
@@ -143,13 +192,13 @@ local function build(playerGui: Instance)
 	for index, key in TABS do
 		local label = Components.label(body, {
 			Name = "Tab" .. key,
-			Position = UDim2.fromOffset(44 + (index - 1) * 170, 8),
-			Size = UDim2.fromOffset(160, 40),
+			Position = UDim2.fromOffset(TAB_X + (index - 1) * TAB_STEP, 8),
+			Size = UDim2.fromOffset(TAB_W, 40),
 			BackgroundColor3 = C.NightDeep,
 			BackgroundTransparency = 0,
 			FontFace = Theme.Fonts.Bold,
 			TextXAlignment = Enum.TextXAlignment.Center,
-			Text = (T.Tabs :: any)[key],
+			Text = (T.Tabs :: any)[key] or (if key == "Summit" then Strings.Summit.Tab else key),
 			ZIndex = 23,
 		}, 24)
 		Components.corner(label, 0.3)
@@ -168,7 +217,7 @@ local function build(playerGui: Instance)
 		tabLabels[index] = label
 	end
 	r1 = RefonteKit.KeyBadge(body, Enum.KeyCode.ButtonR1, nil, {
-		Position = UDim2.fromOffset(44 + #TABS * 170, 10),
+		Position = UDim2.fromOffset(TAB_X + #TABS * TAB_STEP, 10),
 		Size = UDim2.fromOffset(36, 36),
 		ZIndex = 23,
 	})
@@ -181,6 +230,14 @@ local function build(playerGui: Instance)
 			Visible = false,
 			ZIndex = 21,
 		}, body) :: Frame
+	end
+	if deps.summitUi then
+		SummitView.Build(pages.Summit, {
+			summitUi = deps.summitUi,
+			onBefore = function()
+				StationMenu.Close()
+			end,
+		})
 	end
 	SkillTreeView.Build(pages.Tree, { send = deps.send, hud = deps.hud, input = deps.input })
 	CrewView.Build(pages.Crew, { send = deps.send, hud = deps.hud, input = deps.input })
@@ -221,6 +278,8 @@ function StationMenu.Init(dependencies: Deps)
 			ATTR.ServiceNote,
 			ATTR.SnowQuality,
 			ATTR.StationOpen,
+			ATTR.SummitState,
+			ATTR.SummitVipAt,
 		}
 	do
 		player:GetAttributeChangedSignal(name):Connect(function()
@@ -236,8 +295,8 @@ function StationMenu.Init(dependencies: Deps)
 		while window ~= nil do
 			task.wait(BOARD_POLL)
 			local win = window
-			if win and win.isOpen() and TABS[tab] == "Board" then
-				local ok, err = pcall(StationBoardView.Refresh)
+			if win and win.isOpen() and (TABS[tab] == "Board" or TABS[tab] == "Summit") then
+				local ok, err = pcall(refreshPage, TABS[tab])
 				if not ok then
 					warn(`[StationMenu] {err}`)
 				end

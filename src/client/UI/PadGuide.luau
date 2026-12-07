@@ -36,6 +36,10 @@
 --   depuis le canapé).
 -- - Flèche de bord : bornée hors des colonnes du HUD (icônes à gauche, boosts à droite), sous la planche et le prochain
 --   achat, au-dessus du solde et des skieurs (marges de UI/RefonteHud via Utilities/HudLayout).
+-- Grand chalet (DEC-059, lot 2, 2026-12-07) : une plaque du sommet n'est JAMAIS choisie comme cible du guidage
+-- (empreintes, chevron, flèche de bord, prochain achat) quand SummitController.GuideAllows(id, position) est faux
+-- (rien avant la découverte, rien depuis la vallée : secret, D9). Sans contrôleur : jamais guidée. Icône « Chalet ».
+-- Plaques d'apparence : « +4 beauté » dans la ligne d'état quand la plaque est prête (le nom reste court).
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -52,6 +56,7 @@ local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local HudLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("HudLayout"))
 local PadModels = require(Shared:WaitForChild("Utilities"):WaitForChild("PadModels"))
 local PadRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PadRules"))
+local SummitRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SummitRules"))
 
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
@@ -101,6 +106,8 @@ export type Deps = {
 	guideToCounterSeconds: number?,
 	input: any?, -- InputController : GetDevice() (statut « Carré ou fais un pas »)
 	getUiScalePreference: (() -> number)?, -- réglage « Taille de l'interface » (panneaux flottants)
+	-- Grand chalet : SummitController.GuideAllows (faux : la plaque n'est pas une cible du guidage).
+	guideAllows: ((padId: string, position: Vector3) -> boolean)?,
 }
 
 export type Offer = { id: string, price: number, ready: boolean, position: Vector3 }
@@ -198,6 +205,9 @@ local function invisiblePart(name: string, position: Vector3): Part
 end
 
 local function iconFor(info: RefonteView.PadInfo): string
+	if SummitRules.IsPadId(info.id) then
+		return "Chalet"
+	end
 	if info.icon ~= "" then
 		return info.icon
 	end
@@ -418,7 +428,8 @@ local function renderView(view: PadView, cents: number, income: number, holding:
 		local eta = RefonteView.EtaSeconds(info.price, cents, income)
 		status = if eta then Strings.Fill(S.Pads.Eta, { time = RefonteView.Clock(eta) }) else S.Pads.EtaUnknown
 	elseif state == "Ready" then
-		status = if rearm then Strings.Fill(S.Pads.StepOff, { key = buyKeyName() }) else S.Pads.Ready
+		local beauty = Strings.LookBeauty(info.id, EconomyProgression.Looks.BeautyPerVersion)
+		status = if rearm then Strings.Fill(S.Pads.StepOff, { key = buyKeyName() }) else beauty or S.Pads.Ready
 	else
 		status = S.Pads.Hold
 	end
@@ -745,13 +756,28 @@ local function hideGuide()
 	Components.call(deps.hud, "SetNext", nil)
 end
 
+-- Plaque du sommet : guidée seulement si SummitController.GuideAllows le permet (secret, D9) ; sans contrôleur ou en
+-- erreur : jamais. Les autres plaques : toujours.
+local function guideAllowed(info: RefonteView.PadInfo): boolean
+	if not SummitRules.IsPadId(info.id) then
+		return true
+	end
+	local allows = deps.guideAllows
+	if allows == nil then
+		return false
+	end
+	local ok, value = pcall(allows, info.id, info.position)
+	return ok and value == true
+end
+
 -- Choix de la cible : bouton abordable (chantier d'abord) > client qui attend au guichet > bouton le plus tôt abordable.
 local function chooseTarget(states: { [string]: string }, cents: number, income: number)
 	local ready: PadView? = nil
 	local soonest: PadView? = nil
 	local soonestEta = math.huge
 	for id, view in views do
-		local state = states[id]
+		-- Plaque non guidable : jamais une cible (empreintes, flèche, prochain achat).
+		local state: string? = if guideAllowed(view.info) then states[id] else nil
 		if state == "Ready" or state == "Holding" then
 			if ready == nil or view.info.lane == "Work" then
 				ready = view

@@ -283,6 +283,9 @@ Strings.Actions = table.freeze({
 	RotateFine = "maintenir : au degré",
 	-- Histoire (docs/ui/PHASE3_UI_HISTOIRE.md : action ToggleJournal proposée au Lead).
 	Journal = "journal",
+	-- DEC-061 : sprint maintenu (L3 manette, Maj gauche PC). Majuscule : MovementController s'en sert aussi comme texte
+	-- du bouton tactile (Strings.Touch.Sprint est la clé visée, à lire par le Lead).
+	Sprint = "Courir",
 })
 
 -- Boutons tactiles (texte court). Caractères ASCII seulement pour les flèches : les glyphes ← → ◀ ▶ ↺ ↻ sont
@@ -303,6 +306,8 @@ Strings.Touch = table.freeze({
 	GroomerStart = "Damer",
 	-- Histoire : sur tactile, toucher la ligne de mission du HUD ouvre le journal (UI/StoryHud).
 	Journal = "Journal",
+	-- DEC-061 : bouton tactile du sprint (maintenu ; MovementController).
+	Sprint = "Courir",
 })
 
 -- Jalon 5 : refus propres à l'amélioration (BuildUpgrade).
@@ -1446,7 +1451,14 @@ Strings.Refonte = table.freeze({
 		Minutes = "{n} min",
 		Seconds = "{n} s",
 		BoostEnded = table.freeze({ Party = "Fête terminée", Speed = "Vitesse terminée" }),
-		BoostOn = table.freeze({ Party = "Fête ! Les skieurs dépensent ×2", Speed = "Tu cours plus vite !" }),
+		BoostOn = table.freeze({
+			Party = "Fête ! Les skieurs dépensent ×2",
+			Speed = "Vitesse ×2 : tu cours plus vite !",
+		}),
+		-- DEC-061 : astuce du sprint (UI/Refonte : 2 fois par session au plus, jamais après une 1re course). {key} :
+		-- touche du sprint selon l'appareil.
+		SprintTip = "Maintiens {key} pour courir",
+		SprintKey = table.freeze({ Gamepad = "L3", KeyboardMouse = "Maj", Touch = "« Courir »" }),
 	}),
 	Prompt = table.freeze({
 		Buy = "Acheter",
@@ -1512,11 +1524,12 @@ Strings.Refonte = table.freeze({
 			StationFacade = "Façade de la gare",
 			OldSign2 = "Vieux panneau n° 2",
 		}),
-		-- DEC-056 (branchement minimal du Lead, à reprendre par l'ui-ux) : plaques d'apparence « Look_<cible>_<version> » :
-		-- « <objet> · <version> », la version 2 rappelant le gain de beauté (PALIERS_VISUELS §2.1).
+		-- DEC-056 : plaques d'apparence « Look_<cible>_<version> » : nom « <objet> · <version> » (≤ 20 caractères,
+		-- panneau de 150 px) ; le gain de beauté (PALIERS_VISUELS §2.1, « +4 Beauté ») s'écrit dans la ligne d'état de
+		-- la plaque quand elle est prête (UI/PadGuide ; valeur : Config EconomyProgression.Looks.BeautyPerVersion).
 		Look = table.freeze({
 			Format = "{name} · {version}",
-			Beauty = " · +{points} beauté",
+			Beauty = "+{points} beauté",
 			Versions = table.freeze({ [2] = "Bois", [3] = "Réaliste" }),
 			Names = table.freeze({
 				Counter = "Guichet",
@@ -1566,6 +1579,10 @@ Strings.Refonte = table.freeze({
 		NextIn = "Prochain cadeau dans {time}",
 		Party = "Fête · {min} min",
 		Speed = "Vitesse · {min} min",
+		-- Jour avec argent ET boost (DEC-061 : jour 1 = argent + Vitesse ; jour 6 = argent + Fête). Carte de 110 px.
+		MoneyPlus = "Argent + {boost}",
+		PartyShort = "Fête",
+		SpeedShort = "Vitesse",
 		Decor = "Déco offerte",
 		DecorRare = "Déco rare",
 		Money = "Argent",
@@ -1868,14 +1885,19 @@ function Strings.RefonteError(code: string?): string
 	return if typeof(common) == "string" then common else Strings.Errors.Invalid
 end
 
--- Grand chalet du sommet (GRAND_CHALET v1.1, DEC-059 ; lead-luau-developer, lot 1 : strict nécessaire, à relire par
--- l'ui-ux). Noms des 11 blocs (Config/EconomySummit) et avantages (affichés sur la plaque).
+-- Grand chalet du sommet (GRAND_CHALET v1.1, DEC-059, DEC-060 ; relu par l'ui-ux le 2026-12-07, docs/ui/GRAND_CHALET_UI.md).
+-- Écrans : UI/SummitUi (invites, ligne d'objectif, longue-vue, trajets), UI/SummitView (onglet « Chalet » de Ma
+-- station), UI/StoryJournal (ligne du journal), UI/PadGuide (nom court des plaques).
 -- Bloc -> avantage : copie de Config/EconomySummit.Blocks[].perk (Strings ne requiert aucun module ; test Summit.spec).
 local SUMMIT_PERKS: { [string]: string } =
 	table.freeze({ Ground = "Spawn", Terrace = "Spyglass", Lounge = "Party", Glass = "Complete", Suite = "Vip" })
 Strings.Summit = deepFreeze({
+	-- Après la cinématique de découverte (SummitController, 4 s), puis une ligne dans le journal.
 	Discovered = "Le replat d'Émile : ton grand chalet peut naître ici.",
 	Format = "{name} · {perk}",
+	Title = "Grand chalet",
+	Tab = "Chalet", -- onglet de Ma station (visible seulement après la découverte : secret, D9)
+	-- Noms complets (menu, ligne d'objectif, journal).
 	Blocks = {
 		Found = "Fondations en pierre",
 		Frame = "Plancher et charpente",
@@ -1889,6 +1911,20 @@ Strings.Summit = deepFreeze({
 		Glass = "Grande baie vitrée",
 		Suite = "Mezzanine et suite VIP",
 	},
+	-- Noms des plaques (panneau flottant de 150 px : 18 caractères au plus ; l'avantage tient dans le nom).
+	Plates = {
+		Found = "Fondations",
+		Frame = "Charpente",
+		Ground = "Rez · apparition",
+		Terrace = "Terrasse · longue-vue",
+		Floors = "Étages et balcons",
+		Roof = "Toit enneigé",
+		Spa = "Bain nordique",
+		Chimneys = "Deux cheminées",
+		Lounge = "Salon · soirées",
+		Glass = "Baie · chalet fini",
+		Suite = "Suite VIP",
+	},
 	Perks = {
 		Spawn = "apparition au sommet",
 		Spyglass = "longue-vue",
@@ -1896,10 +1932,91 @@ Strings.Summit = deepFreeze({
 		Complete = "chalet achevé",
 		Vip = "suite VIP louée",
 	},
+	-- Ce que l'avantage fait (onglet Chalet, une ligne).
+	PerkHelp = {
+		Spawn = "Tu peux apparaître au sommet",
+		Spyglass = "Regarde toute ta station de là-haut",
+		Party = "+3 réputation, une fois par jour",
+		Complete = "Absence comptée jusqu'à 2 h 30",
+		Vip = "Un hôte VIP paie toutes les 40 min",
+	},
+	-- Message juste après l'achat du bloc qui débloque l'avantage (le bloc « Complete » a sa cinématique, puis Done).
+	Unlocked = {
+		Spawn = "Le chalet se visite ! Tu peux apparaître au sommet.",
+		Spyglass = "Longue-vue prête, au bout de la terrasse !",
+		Party = "Salon prêt : lance une soirée au coin du feu !",
+		Vip = "Suite VIP prête : un hôte viendra toutes les 40 min.",
+	},
 	Step = "Grand chalet {count} / {total}",
+	BlockBuilt = "{name} : {count} / {total} !",
+	Done = "Ton grand chalet est achevé !",
 	Travel = { Up = "Y aller", Down = "Redescendre" },
+	-- Onglet « Chalet » de Ma station (UI/SummitView).
+	Next = "Prochaines étapes",
+	Spine = "Gros œuvre",
+	Annex = "Aménagement",
+	Missing = "encore {amount}",
+	Ready = "Prête : va sur la plaque !",
+	BuyOnSite = "On achète sur place, en marchant sur la plaque.",
+	Perked = "Avantages",
+	NoPerk = "Le rez-de-chaussée donne le 1er avantage.",
+	Site = "Emplacement {site}",
+	Move = "Déplacer le chalet · gratuit",
+	Moved = "Chalet déplacé !",
+	Here = "Tu es au sommet",
+	-- Ligne d'objectif en haut de l'écran (au sommet seulement) et journal.
+	Goal = "{name} · {have} / {price}",
+	GoalReady = "{name} · à toi de jouer !",
+	Affordable = "Grand chalet : {name} à ta portée !",
+	Journal = "Grand chalet : {count} / {total}",
+	JournalNext = "Prochaine étape : {name} · {price}",
+	JournalHelp = "« Y aller » : Ma station, onglet Chalet.",
+	-- Invites (Carré / E) près du poteau, de la longue-vue et du feu du salon.
+	Prompt = {
+		Down = "Redescendre",
+		Spyglass = "Longue-vue",
+		Party = "Lancer la soirée",
+		PartyDone = "Demain",
+		PartyOn = "En cours",
+	},
+	SpyglassExit = "Quitter",
+	SpyglassHint = "{key} : quitter la longue-vue",
+	SpyglassKey = { Gamepad = "Rond", KeyboardMouse = "Espace", Touch = "Quitter" },
+	PartyStarted = "Soirée au coin du feu ! +3 réputation",
+	Vip = "Un hôte VIP loue ta suite : +{amount}",
+	VipLast = "Dernier hôte VIP : il y a {time}",
+	VipSoon = "Le premier hôte VIP arrive bientôt",
+	-- Refus lisibles (ActionResult.error) ; repli : Strings.RefonteError.
+	Errors = {
+		Travel = {
+			Busy = "Un instant : réessaie dans quelques secondes.",
+			NotOwner = "Le chalet se rejoint depuis ta propre vallée.",
+			Locked = "Trouve d'abord le replat d'Émile.",
+		},
+		Party = {
+			Locked = "Construis d'abord le salon.",
+			TooFar = "Entre dans le salon, près du feu.",
+			Owned = "Soirée déjà faite aujourd'hui : reviens demain !",
+			NotOwner = "Seul le propriétaire du chalet lance la soirée.",
+		},
+		Move = {
+			Locked = "Construis d'abord les fondations.",
+			Busy = "Un instant : réessaie dans quelques secondes.",
+			Invalid = "Le chalet est déjà à cet emplacement.",
+			NotOwner = "Seulement dans ta propre vallée.",
+		},
+	},
 	BlockPerks = SUMMIT_PERKS,
 })
+
+-- Refus d'une action du sommet (`kind` : "Travel", "Party", "Move") : texte propre, sinon Strings.RefonteError.
+function Strings.SummitError(kind: string, code: string?): string
+	local own = ((Strings.Summit.Errors :: any)[kind] or {})[code or ""]
+	if typeof(own) == "string" then
+		return own
+	end
+	return Strings.RefonteError(code)
+end
 
 -- Nom court d'un bouton au sol (repli : l'identifiant).
 function Strings.PadName(id: string): string
@@ -1907,33 +2024,35 @@ function Strings.PadName(id: string): string
 	if typeof(value) == "string" then
 		return value
 	end
-	-- DEC-059 : plaque du grand chalet « Summit_<bloc>_<A|B> » (Utilities/SummitRules.ParsePadId).
-	local block = string.match(id, "^Summit_(%a+)_[AB]$")
+	-- DEC-059 : plaque du grand chalet « Summit_<bloc>_<A|B> » (Utilities/SummitRules.ParsePadId) : nom court qui
+	-- dit l'avantage (« Salon · soirées ») ; repli : nom complet, puis l'identifiant du bloc.
+	local block = string.match(id, "^Summit_(%a%w*)_[AB]$")
 	if block then
-		local name = (Strings.Summit.Blocks :: any)[block]
-		local perk = SUMMIT_PERKS[block]
-		local text = if typeof(name) == "string" then name else block
-		local perkText = if perk then (Strings.Summit.Perks :: any)[perk] else nil
-		return if typeof(perkText) == "string"
-			then Strings.Fill(Strings.Summit.Format, { name = text, perk = perkText })
-			else text
+		local short = (Strings.Summit.Plates :: any)[block]
+		local full = (Strings.Summit.Blocks :: any)[block]
+		return if typeof(short) == "string" then short elseif typeof(full) == "string" then full else block
 	end
-	-- DEC-056 : plaque d'apparence « Look_<cible>_<version>[_<id>] » (Utilities/LookRules.ParsePadId).
+	-- DEC-056 : plaque d'apparence « Look_<cible>_<version>[_<id>] » (Utilities/LookRules.ParsePadId). Le gain de
+	-- beauté est écrit à part, dans la ligne d'état (Strings.LookBeauty, UI/PadGuide).
 	local target, version = string.match(id, "^Look_(%a%w*)_(%d)")
 	if target and version then
 		local look = Strings.Refonte.Pads.Look
 		local name = (look.Names :: any)[target]
-		local text = Strings.Fill(look.Format, {
+		return Strings.Fill(look.Format, {
 			name = if typeof(name) == "string" then name else target,
 			version = (look.Versions :: any)[tonumber(version)] or version,
 		})
-		local staff = string.sub(target, 1, 5) == "Staff" or target == "Visitors"
-		if not staff then
-			text ..= Strings.Fill(look.Beauty, { points = 4 }) -- = Config EconomyProgression.Looks.BeautyPerVersion
-		end
-		return text
 	end
 	return id
+end
+
+-- « +4 beauté » d'une plaque d'apparence (nil : pas une plaque d'apparence, ou plaque sans beauté).
+function Strings.LookBeauty(id: string, points: number): string?
+	local target = string.match(id, "^Look_(%a%w*)_%d")
+	if target == nil or string.sub(target, 1, 5) == "Staff" or target == "Visitors" or points <= 0 then
+		return nil
+	end
+	return Strings.Fill(Strings.Refonte.Pads.Look.Beauty, { points = points })
 end
 
 -- { nom, effet } d'une compétence (repli : identifiant, "").

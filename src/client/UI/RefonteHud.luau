@@ -25,6 +25,10 @@
 --   derrière la planche du haut. RefonteHud.Covers dit si un rectangle de l'écran touche un élément fixe du HUD
 --   (UI/PadGuide cache alors le panneau) ; RefonteHud.TopBandBottom donne le bas de la planche et du prochain achat
 --   (UI/StoryHud y place ses cartes au lieu de les poser dessus).
+-- - Grand chalet (ui-ux, 2026-12-07) : ligne d'objectif long en haut au centre (RefonteHud.SetGoal), à la place de
+--   la planche, jamais en même temps qu'elle (UI/SummitUi la pose au sommet seulement). Message d'une ligne à largeur
+--   automatique (26 px fixes, 2 lignes au plus, 760 px) : les messages longs (« Le replat d'Émile : … ») restaient
+--   réduits sous 20 px dans 420 px. Invite sans prix : le verbe prend toute la largeur (« Lancer la soirée »).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -95,6 +99,16 @@ export type Prompt = {
 
 export type NextInfo = { icon: string, name: string, price: number?, ready: boolean }
 
+-- Ligne d'objectif long (grand chalet) : titre (« Grand chalet 4 / 11 »), détail (« Toit enneigé · 9 400 / 24 000 € »),
+-- remplissage 0..1, prêt (détail en Sapin).
+export type GoalInfo = { icon: string, title: string, detail: string, share: number, ready: boolean }
+
+local GOAL_W = 520
+local GOAL_H = 64
+local TOAST_MAX_W = 760
+local PROMPT_VERB_W = 180
+local PROMPT_VERB_WIDE = 320
+
 local player = Players.LocalPlayer
 
 local RefonteHud = {}
@@ -121,6 +135,12 @@ local boardGoal: Frame
 local nextChip: Frame
 local nextIcon: Frame
 local nextText: TextLabel
+local goalChip: Frame
+local goalIcon: Frame
+local goalTitle: TextLabel
+local goalDetail: TextLabel
+local goalFill: Frame
+local goalInfo: GoalInfo? = nil
 local toast: TextLabel
 local levelFrame: Frame
 local levelText: TextLabel
@@ -316,6 +336,9 @@ local function refreshBoard()
 	local awakening = RefonteView.Phase() == "Awakening" and total > 0
 	board.Visible = awakening and visible
 	nextChip.Visible = nextChip.Visible and awakening
+	if goalChip then
+		goalChip.Visible = goalInfo ~= nil and visible and not board.Visible
+	end
 	if not awakening then
 		return
 	end
@@ -696,18 +719,70 @@ local function build(playerGui: Instance)
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, 22)
 
-	-- Message d'une ligne (sous le prochain achat).
-	toast = Components.label(parent, {
+	-- Ligne d'objectif long (grand chalet, au sommet) : place de la planche, jamais en même temps qu'elle.
+	goalChip = Components.panel(parent, {
+		Name = "Goal",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, MARGIN_Y),
+		Size = UDim2.fromOffset(GOAL_W, GOAL_H),
+		Visible = false,
+	})
+	RefonteKit.Wood(goalChip)
+	goalIcon = Icons.Make(goalChip, "Chalet", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(44, 44) })
+	goalTitle = Components.label(goalChip, {
+		Name = "Title",
+		Position = UDim2.fromOffset(64, 4),
+		Size = UDim2.new(1, -76, 0, 28),
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.Gold,
+	}, 24)
+	goalDetail = Components.label(goalChip, {
+		Name = "Detail",
+		Position = UDim2.fromOffset(64, 31),
+		Size = UDim2.new(1, -76, 0, 22),
+		FontFace = Theme.Fonts.Bold,
+	}, 20)
+	local goalTrack = make("Frame", {
+		Name = "Track",
+		Position = UDim2.new(0, 64, 1, -9),
+		Size = UDim2.new(1, -76, 0, 5),
+		BackgroundColor3 = C.NightDeep,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+	}, goalChip) :: Frame
+	Components.corner(goalTrack, 0.5)
+	goalFill = make("Frame", {
+		Name = "Fill",
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = C.Gold,
+		BorderSizePixel = 0,
+	}, goalTrack) :: Frame
+	Components.corner(goalFill, 0.5)
+
+	-- Message d'une ligne (sous le prochain achat) : largeur automatique, 26 px fixes, 2 lignes au plus.
+	toast = make("TextLabel", {
 		Name = "Toast",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, TOAST_TOP),
-		Size = UDim2.fromOffset(420, 48),
+		Size = UDim2.fromOffset(0, 0),
+		AutomaticSize = Enum.AutomaticSize.XY,
 		BackgroundColor3 = C.Night,
 		BackgroundTransparency = 0.1,
 		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.Snow,
+		TextSize = 26,
+		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = "",
 		Visible = false,
-	}, 30)
+	}, parent) :: TextLabel
+	make("UISizeConstraint", { MinSize = Vector2.new(240, 48), MaxSize = Vector2.new(TOAST_MAX_W, 96) }, toast)
+	make("UIPadding", {
+		PaddingLeft = UDim.new(0, 20),
+		PaddingRight = UDim.new(0, 20),
+		PaddingTop = UDim.new(0, 9),
+		PaddingBottom = UDim.new(0, 9),
+	}, toast)
 	Components.corner(toast, 0.3)
 	Components.stroke(toast, C.Gold, 2, "Gold")
 
@@ -941,6 +1016,10 @@ function RefonteHud.SetPrompt(prompt: Prompt?)
 	else
 		promptPrice.Text = ""
 	end
+	-- Sans prix ni détail : le verbe prend toute la largeur (« Lancer la soirée » lisible en 32 px).
+	local wide = promptPrice.Text == ""
+	promptVerb.Size = UDim2.fromOffset(if wide then PROMPT_VERB_WIDE else PROMPT_VERB_W, 52)
+	promptPrice.Visible = not wide
 	promptPrice.TextColor3 = if prompt.ready then C.Pine else C.Frost
 	promptVerb.TextColor3 = if prompt.ready then C.Snow else C.Frost
 	promptHold.Size = UDim2.fromScale(math.clamp(prompt.hold or 0, 0, 1), 1)
@@ -987,6 +1066,23 @@ function RefonteHud.SetNext(info: NextInfo?)
 	nextChip.Visible = visible
 end
 
+-- Ligne d'objectif long en haut au centre (grand chalet au sommet), nil : cachée. Jamais avec la planche du Réveil.
+function RefonteHud.SetGoal(info: GoalInfo?)
+	goalInfo = info
+	if goalChip == nil then
+		return
+	end
+	if info then
+		Icons.Set(goalIcon, info.icon)
+		goalTitle.Text = info.title
+		goalDetail.Text = info.detail
+		goalDetail.TextColor3 = if info.ready then C.Pine else C.Snow
+		goalFill.BackgroundColor3 = if info.ready then C.Pine else C.Gold
+		goalFill.Size = UDim2.fromScale(math.clamp(info.share, 0, 1), 1)
+	end
+	goalChip.Visible = info ~= nil and visible and not board.Visible
+end
+
 function RefonteHud.SetDot(key: string, count: number)
 	local entry = tiles[key]
 	if entry then
@@ -1002,7 +1098,7 @@ end
 -- message, étoiles, niveau, colonnes d'icônes et étiquettes des boosts. Le bas de l'écran (solde, invite) n'en fait
 -- pas partie : le panneau du bouton tout proche y passe sans gêner.
 local function obstacles(): { GuiObject }
-	local list: { GuiObject } = { board, nextChip, toast, starsFrame, levelFrame }
+	local list: { GuiObject } = { board, nextChip, goalChip, toast, starsFrame, levelFrame }
 	for _, entry in tiles do
 		table.insert(list, entry.button)
 	end

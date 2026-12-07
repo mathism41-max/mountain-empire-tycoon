@@ -30,6 +30,14 @@
 -- - Cadeau du jour (retour du 2026-12-07) : ouvert tout seul une fois par session, après la cinématique d'arrivée
 --   (CinematicController.IsArrivalDone), après le 1er bouton acheté au premier lancement et la fin de son effet
 --   (DailyRules.ShouldAutoOpen) ; ensuite, badge seulement. ProgressEvent « Coin » : pièce des employés (CounterPrompt).
+-- - Grand chalet (DEC-059, lot 2, ui-ux 2026-12-07) : UI/SummitUi (invites du sommet, trajets, longue-vue, messages)
+--   et onglet « Chalet » de Ma station (UI/SummitView). Contrôleur : `deps.summit` (à transmettre par UiController),
+--   sinon Controllers/SummitController retrouvé et requis ici (déjà chargé par Lifecycle ; il ne requiert pas Refonte).
+--   Priorité de l'invite : guichet > bouton au sol (s'il est à moins de 6 studs quand une invite du sommet existe) >
+--   emplacement > sommet (Redescendre, Longue-vue, Lancer la soirée) > bâtiment. PadGuide reçoit `guideAllows`
+--   (SummitController.GuideAllows : jamais de guidage vers une plaque du sommet avant la découverte ni depuis la vallée).
+-- - Astuce du sprint (DEC-061) : après 8 s de marche continue sans jamais avoir couru, « Maintiens L3 pour courir »
+--   (2 fois par session au plus, 2 min d'écart ; plus jamais après une 1re course).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -39,6 +47,7 @@ local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("Client
 local DailyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DailyRules"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local MarcelRules = require(Shared:WaitForChild("Utilities"):WaitForChild("MarcelRules"))
+local Movement = require(Shared:WaitForChild("Config"):WaitForChild("Movement"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 
 local Components = require(script.Parent:WaitForChild("Components"))
@@ -55,12 +64,18 @@ local SpotPads = require(script.Parent:WaitForChild("SpotPads"))
 local StationMenu = require(script.Parent:WaitForChild("StationMenu"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
+local SummitUi = require(script.Parent:WaitForChild("SummitUi"))
 local UpgradePanel = require(script.Parent:WaitForChild("UpgradePanel"))
 
 local S = Strings.Refonte
 local ATTR = ClientContract.PlayerAttributes
 
 local TICK = 0.2 -- s : choix de l'invite, état « bloqué »
+local PAD_FIRST_STUDS = 6 -- invite du sommet présente : le bouton au sol ne passe devant qu'à cette distance
+-- Astuce du sprint (DEC-061).
+local SPRINT_TIP_WALK = 8 -- s de marche continue à la vitesse de base
+local SPRINT_TIP_MAX = 2
+local SPRINT_TIP_GAP = 120 -- s entre deux astuces
 -- File des messages (UI/Notices) : informations de fréquentation, abandonnées après 6 s d'attente (périmées).
 local INFO = Notices.Priority.Info
 local INFO_WAIT = 6
@@ -84,6 +99,7 @@ export type Deps = {
 	onColors: ((id: number, kind: string) -> boolean)?,
 	getUiScalePreference: (() -> number)?,
 	uiScaleChanged: any?,
+	summit: any?, -- Controllers/SummitController (grand chalet) ; absent : retrouvé par Refonte.Init
 }
 
 local player = Players.LocalPlayer
@@ -102,6 +118,11 @@ local dailyShown = false
 local lastPurchaseAt: number? = nil -- os.clock() du dernier bouton acheté pendant la session
 local lastPadsBought = 0
 local marcelMemory: MarcelRules.Memory? = nil -- répliques de Marcel (créée au 1er passage de la boucle)
+local summit: any? = nil -- Controllers/SummitController
+local sprintUsed = false
+local sprintTips = 0
+local sprintTipAt = -math.huge
+local walkSince: number? = nil
 
 -- ===== Intentions =====
 
@@ -149,40 +170,74 @@ end
 
 -- ===== Invite contextuelle =====
 
+-- Invite choisie (même ordre pour l'affichage et pour Carré) : "Serve" | "Pad" | "Spot" | "Summit" | "Upgrade" | nil.
+local function chooseKind(): string?
+	if blockedCache then
+		return nil
+	end
+	if CounterPrompt.GetOffer() then
+		return "Serve"
+	end
+	local pad = PadGuide.GetOffer()
+	local summitOffer = SummitUi.GetOffer()
+	if pad then
+		local feet = RefonteView.CharacterPosition()
+		local close = feet == nil or RefonteView.Flat(feet, pad.position) <= PAD_FIRST_STUDS
+		if summitOffer == nil or close then
+			return "Pad"
+		end
+	end
+	if SpotPads.GetOffer() then
+		return "Spot"
+	end
+	if summitOffer then
+		return "Summit"
+	end
+	if UpgradePanel.GetOffer() then
+		return "Upgrade"
+	end
+	return nil
+end
+
 local function refreshPrompt()
-	local kind: string? = nil
-	if not blockedCache then
+	local kind: string? = chooseKind()
+	if kind ~= nil then
 		local serve = CounterPrompt.GetOffer()
 		local pad = PadGuide.GetOffer()
 		local spot = SpotPads.GetOffer()
-		local building = UpgradePanel.GetOffer()
-		if serve then
-			kind = "Serve"
+		local summitOffer = SummitUi.GetOffer()
+		if kind == "Serve" and serve then
 			RefonteHud.SetPrompt({
 				verb = S.Prompt.Serve,
 				ready = serve.ready,
 				detail = if serve.ready then nil else S.Prompt.Waiting,
 				onPress = Refonte.Interact,
 			})
-		elseif pad then
-			kind = "Pad"
+		elseif kind == "Pad" and pad then
 			RefonteHud.SetPrompt({
 				verb = S.Prompt.Buy,
 				price = pad.price,
 				ready = pad.ready,
 				onPress = Refonte.Interact,
 			})
-		elseif spot then
-			kind = "Spot"
+		elseif kind == "Spot" and spot then
 			RefonteHud.SetPrompt({
 				verb = Strings.Spots.BuildHere,
 				price = spot.price,
 				ready = RefonteView.Number(ATTR.Cents) >= spot.price,
 				onPress = Refonte.Interact,
 			})
-		elseif building then
-			kind = "Upgrade"
+		elseif kind == "Summit" and summitOffer then
+			RefonteHud.SetPrompt({
+				verb = summitOffer.verb,
+				ready = summitOffer.ready,
+				detail = summitOffer.detail,
+				onPress = Refonte.Interact,
+			})
+		elseif kind == "Upgrade" then
 			RefonteHud.SetPrompt({ verb = S.Prompt.Upgrade, ready = true, onPress = Refonte.Interact })
+		else
+			kind = nil
 		end
 	end
 	if kind == nil then
@@ -418,6 +473,61 @@ local function tickMarcel()
 	end
 end
 
+-- ===== Astuce du sprint (DEC-061 : L3 / Maj / bouton « Courir ») =====
+
+-- Lu à 5 Hz. Vitesse lue sur le Humanoid (le serveur seul la fixe) : à la vitesse du sprint, le joueur sait courir
+-- (plus jamais d'astuce) ; au-dessus (boost Vitesse) ou à l'arrêt, le compteur repart.
+local function tickSprintTip()
+	if sprintUsed or sprintTips >= SPRINT_TIP_MAX then
+		return
+	end
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if humanoid == nil then
+		walkSince = nil
+		return
+	end
+	local speed = humanoid.WalkSpeed
+	if math.abs(speed - Movement.SprintSpeed) < 0.5 and humanoid.MoveDirection.Magnitude > 0.1 then
+		sprintUsed = true
+		return
+	end
+	local walking = humanoid.MoveDirection.Magnitude > 0.5 and math.abs(speed - Movement.BaseWalkSpeed) < 0.5
+	if not walking or blockedCache or playing or not arrivalDone() then
+		walkSince = nil
+		return
+	end
+	local now = os.clock()
+	local since = walkSince or now
+	walkSince = since
+	if now - since >= SPRINT_TIP_WALK and now - sprintTipAt >= SPRINT_TIP_GAP then
+		sprintTips += 1
+		sprintTipAt = now
+		walkSince = nil
+		local key = (S.Hud.SprintKey :: any)[RefonteKit.Device(deps.input)] or S.Hud.SprintKey.Gamepad
+		RefonteHud.Info(Strings.Fill(S.Hud.SprintTip, { key = key }), "SprintTip", Notices.Priority.Info, 5)
+	end
+end
+
+-- Contrôleur du grand chalet : fourni par UiController (`summit`), sinon retrouvé (déjà chargé par Lifecycle).
+local function findSummitController(): any?
+	if deps.summit ~= nil then
+		return deps.summit
+	end
+	local client = script.Parent.Parent
+	local controllers = if client then client:FindFirstChild("Controllers") else nil
+	local module = if controllers then controllers:FindFirstChild("SummitController") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module)
+	if not ok then
+		warn(`[Refonte] SummitController : {result}`)
+		return nil
+	end
+	return result
+end
+
 -- ===== API =====
 
 function Refonte.Init(dependencies: Deps)
@@ -426,6 +536,7 @@ function Refonte.Init(dependencies: Deps)
 	end
 	started = true
 	deps = dependencies
+	summit = findSummitController()
 	local common = {
 		send = send,
 		isBlocked = isBlocked,
@@ -434,6 +545,10 @@ function Refonte.Init(dependencies: Deps)
 		getUiScalePreference = deps.getUiScalePreference,
 		uiScaleChanged = deps.uiScaleChanged,
 		onColors = deps.onColors,
+		-- PadGuide : plaque du sommet guidée seulement si le contrôleur le permet (secret, D9).
+		guideAllows = function(padId: string, position: Vector3): boolean
+			return Components.call(summit, "GuideAllows", padId, position) == true
+		end,
 	}
 	RefonteHud.Init({
 		input = deps.input,
@@ -450,17 +565,39 @@ function Refonte.Init(dependencies: Deps)
 	PadGuide.Init(common :: any)
 	CounterPrompt.Init(common :: any)
 	DailyGift.Init(common :: any)
+	SummitUi.Init({
+		summit = summit,
+		hud = RefonteHud,
+		build = deps.build,
+		input = deps.input,
+		isPlaying = function(): boolean
+			return playing
+		end,
+		closeWindows = function()
+			DailyGift.Close()
+			StationMenu.Close()
+			UpgradePanel.Close()
+			SpotPads.Close()
+		end,
+		getUiScalePreference = deps.getUiScalePreference,
+		uiScaleChanged = deps.uiScaleChanged,
+	})
 	StationMenu.Init({
 		send = send,
 		hud = RefonteHud,
 		input = deps.input,
 		groomer = deps.groomer, -- onglet Station : bouton « Damer la piste »
+		summitUi = if summit then SummitUi else nil, -- onglet Chalet (grand chalet, après la découverte)
 		getUiScalePreference = deps.getUiScalePreference,
 		uiScaleChanged = deps.uiScaleChanged,
 	})
 	UpgradePanel.Init(common :: any)
 	SpotPads.Init(common :: any)
 	MarcelLine.Init({ getUiScalePreference = deps.getUiScalePreference, uiScaleChanged = deps.uiScaleChanged })
+	-- Réplique demandée pendant une cinématique, une fenêtre ou un gel (indice du sommet) : dite dès que c'est libre.
+	MarcelLine.SetGate(function(): boolean
+		return playing or blockedCache
+	end)
 
 	-- File unique des messages (UI/Notices) : rien de nouveau pendant une cinématique ; aucune carte pendant une
 	-- fenêtre de la refonte (cadeau, Ma station, amélioration…). Les retours d'action passent toujours.
@@ -500,9 +637,11 @@ function Refonte.Init(dependencies: Deps)
 			local ok, err = pcall(function()
 				blockedCache = computeBlocked()
 				syncWindows()
+				SummitUi.Tick(blockedCache) -- avant refreshPrompt : invite du sommet à jour
 				refreshPrompt()
 				tryAutoDaily() -- après refreshPrompt : `busy` vient de blockedCache, relu juste avant
 				tickMarcel()
+				tickSprintTip()
 			end)
 			if not ok then
 				warn(`[Refonte] {err}`)
@@ -512,18 +651,18 @@ function Refonte.Init(dependencies: Deps)
 	end)
 end
 
--- Action Interact (Carré / E) : encaisser > acheter le bouton > améliorer le bâtiment.
+-- Action Interact (Carré / E) : encaisser > acheter le bouton > emplacement > sommet > améliorer le bâtiment.
 function Refonte.Interact()
-	if blockedCache then
-		return
-	end
-	if CounterPrompt.GetOffer() then
+	local kind = chooseKind()
+	if kind == "Serve" then
 		CounterPrompt.Activate()
-	elseif PadGuide.GetOffer() then
+	elseif kind == "Pad" then
 		PadGuide.Activate()
-	elseif SpotPads.GetOffer() then
+	elseif kind == "Spot" then
 		SpotPads.OpenOffer()
-	elseif UpgradePanel.GetOffer() then
+	elseif kind == "Summit" then
+		SummitUi.Activate()
+	elseif kind == "Upgrade" then
 		UpgradePanel.OpenOffer()
 	end
 end
@@ -556,7 +695,8 @@ function Refonte.ToggleStation()
 	else
 		DailyGift.Close()
 		UpgradePanel.Close()
-		StationMenu.Open()
+		-- Juste après la découverte du replat : ouverture sur le nouvel onglet « Chalet » (« Y aller »).
+		StationMenu.Open(if SummitUi.TakeStationDot() then "Summit" else nil)
 	end
 end
 

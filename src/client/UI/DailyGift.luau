@@ -65,12 +65,13 @@ local function dayContent(spec: any): (string, string)
 		local text = if spec.decor == "Rare" then D.DecorRare else D.Decor
 		return "Gift", if hasMoney then `{text} + {D.Money}` else text
 	elseif spec.partySeconds ~= nil and hasMoney then
-		return "Party", `{D.Money} + ×2`
+		return "Party", Strings.Fill(D.MoneyPlus, { boost = D.PartyShort })
 	elseif spec.partySeconds ~= nil then
 		return "Party", Strings.Fill(D.Party, { min = math.floor(spec.partySeconds / 60) })
 	elseif spec.speedSeconds ~= nil and hasMoney then
-		-- DEC-061 : jour 1 = argent + boost Vitesse (modification minimale du Lead, à revoir par l'ui-ux).
-		return "Speed", `{D.Money} + {Strings.Fill(D.Speed, { min = math.floor(spec.speedSeconds / 60) })}`
+		-- DEC-061 : jour 1 = argent + boost Vitesse. Carte de 110 px : « Argent + Vitesse » (2 lignes au plus) ; la
+		-- durée est écrite dans « Tes boosts gratuits » une fois reçu.
+		return "Speed", Strings.Fill(D.MoneyPlus, { boost = D.SpeedShort })
 	elseif spec.speedSeconds ~= nil then
 		return "Speed", Strings.Fill(D.Speed, { min = math.floor(spec.speedSeconds / 60) })
 	end

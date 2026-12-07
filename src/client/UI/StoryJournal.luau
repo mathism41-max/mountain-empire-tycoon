@@ -14,6 +14,8 @@
 --   « Fermer » cliquables, glisser pour défiler.
 -- - Missions secrètes : affichées seulement une fois ouvertes. Mission à venir : une ligne « À venir », sans titre.
 -- - Souvenirs : seuls ceux obtenus sont montrés (jamais de case vide « ratée ») + une phrase « d'autres t'attendent ».
+-- - Grand chalet (DEC-059, 2026-12-07) : carte « Grand chalet : n / 11 » en tête de l'onglet Histoire, seulement après
+--   la découverte du replat (secret, D9) ; prochaine étape et son prix ; « Y aller » est dans Ma station.
 --
 -- API (branchement par le Lead Luau, UiController ; docs/ui/PHASE3_UI_HISTOIRE.md §7) :
 --   StoryJournal.Init(deps: Deps)
@@ -33,6 +35,7 @@ local Economy = require(Config:WaitForChild("Economy"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 local Story = require(Config:WaitForChild("Story"))
+local SummitRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SummitRules"))
 
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
@@ -264,7 +267,47 @@ end
 
 -- ===== Onglets =====
 
+-- Grand chalet (DEC-059) : une carte en tête du journal APRÈS la découverte du replat (rien avant : secret, D9) :
+-- « Grand chalet : 4 / 11 », prochaine étape et son prix, où trouver « Y aller ». Lecture de l'attribut SummitState.
+local function fillSummit(frame: ScrollingFrame)
+	local value = player:GetAttribute(ATTR.SummitState)
+	local gc = if typeof(value) == "number" then value else 0
+	if not SummitRules.IsDiscovered(gc) then
+		return
+	end
+	local T = Strings.Summit
+	local box = card(frame)
+	local count = SummitRules.Count(gc)
+	local complete = SummitRules.IsComplete(gc)
+	text(
+		box,
+		Strings.Fill(T.Journal, { count = count, total = SummitRules.BlockCount }),
+		24,
+		if complete then C.Pine else C.Lantern,
+		true
+	)
+	if complete then
+		text(box, T.Done, 20, C.Pine)
+		return
+	end
+	local upcoming = SummitRules.Cheapest(gc)
+	if upcoming then
+		local name = (T.Blocks :: any)[upcoming.block.id]
+		text(
+			box,
+			Strings.Fill(T.JournalNext, {
+				name = if typeof(name) == "string" then name else upcoming.block.id,
+				price = Format.Money(upcoming.block.price),
+			}),
+			20,
+			C.Snow
+		)
+	end
+	text(box, T.JournalHelp, 18, C.Frost)
+end
+
 local function fillStory(frame: ScrollingFrame)
+	fillSummit(frame)
 	local states = missions()
 	-- DEC-053 : dès la fin du carnet, le chapitre 2 est le chapitre EN COURS (en tête) ; le chapitre 1 reste listé
 	-- dessous avec son épilogue 1.3 (« Ce soir… »).
@@ -670,6 +713,7 @@ function StoryJournal.Init(dependencies: Deps)
 	Components.connect(dependencies.story, "Changed", StoryJournal.Refresh)
 	Components.connect(dependencies.heritage, "StatesChanged", StoryJournal.Refresh)
 	player:GetAttributeChangedSignal(ATTR.CurrentObjective):Connect(StoryJournal.Refresh)
+	player:GetAttributeChangedSignal(ATTR.SummitState):Connect(StoryJournal.Refresh)
 end
 
 function StoryJournal.IsOpen(): boolean

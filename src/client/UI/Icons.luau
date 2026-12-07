@@ -70,6 +70,10 @@ local ICONS: { [string]: IconSpec } = {
 	OldSignBlue = icon("📋"),
 	OldStation = icon("🏠"), -- 🏚 à risque (constat 4) ; image dessinée à venir
 	Hire = icon("🙋"),
+	-- Grand chalet du sommet (DEC-059) : plaques, onglet Chalet, ligne d'objectif, invites.
+	Chalet = icon("🏡"),
+	Spyglass = icon("🔭"),
+	Hearth = icon("🔥"),
 	-- Demandes au comptoir
 	Pass = icon("🎫"),
 	Pack = icon("⛑\u{FE0F}"),
