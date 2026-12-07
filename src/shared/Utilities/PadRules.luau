@@ -110,4 +110,35 @@ function PadRules.BoughtCount(onboarding: OnboardingData, config: ProgressionCon
 	return count
 end
 
+-- ===== Réarmement de l'achat côté client (affichage et intention seulement ; vu en Play le 2026-12-07) =====
+-- Le bouton suivant peut apparaître EXACTEMENT sous les pieds du joueur : un changement d'identifiant ne réarme plus.
+-- Après chaque tentative d'achat (en marchant, en maintenant ou par Carré / E), il faut :
+-- - pour acheter en marchant ou en maintenant : sortir de la zone (aucun bouton sous les pieds ET loin de l'endroit
+--   de la tentative) pendant au moins un passage ;
+-- - pour acheter par la touche : la relâcher (aucun achat répété en la gardant enfoncée).
+-- À la création, la marche est DÉSARMÉE (un joueur qui apparaît sur un bouton doit d'abord en sortir).
+
+export type PadArming = { walk: boolean, key: boolean }
+
+function PadRules.NewArming(): PadArming
+	return { walk = false, key = true }
+end
+
+-- Un passage de la boucle : `inZone` = un bouton sous les pieds ou encore près de l'endroit de la dernière tentative
+-- (personnage absent : compter comme dans la zone) ; `keyHeld` = touche d'achat encore enfoncée.
+function PadRules.UpdateArming(state: PadArming, inZone: boolean, keyHeld: boolean)
+	if not inZone then
+		state.walk = true
+	end
+	if not keyHeld then
+		state.key = true
+	end
+end
+
+-- Tentative d'achat envoyée (quelle que soit la manière) : les deux voies sont désarmées.
+function PadRules.Disarm(state: PadArming)
+	state.walk = false
+	state.key = false
+end
+
 return table.freeze(PadRules)

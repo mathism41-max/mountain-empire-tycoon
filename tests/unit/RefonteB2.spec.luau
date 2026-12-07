@@ -482,6 +482,29 @@ return function(test: TestKit.TestFn)
 		Nil((DailyRules.GiftsUntilBoost(1, "Party", none)))
 	end)
 
+	test("PadRules (réarmement) : sortir de la zone et relâcher la touche entre deux achats", function()
+		local arming = PadRules.NewArming()
+		True(not arming.walk, "apparu sur un bouton : il faut d'abord en sortir")
+		True(arming.key)
+		PadRules.UpdateArming(arming, true, false)
+		True(not arming.walk, "toujours sur la plaque")
+		PadRules.UpdateArming(arming, false, false)
+		True(arming.walk, "sorti de la zone")
+		-- Achat en marchant ; le bouton suivant apparaît au MÊME endroit : rien ne se réarme sans sortir.
+		PadRules.Disarm(arming)
+		True(not arming.walk and not arming.key)
+		for _ = 1, 50 do
+			PadRules.UpdateArming(arming, true, true)
+		end
+		True(not arming.walk, "nouveau bouton sous les pieds : pas d'achat en chaîne")
+		True(not arming.key, "touche gardée enfoncée : pas d'achat répété")
+		PadRules.UpdateArming(arming, true, false)
+		True(arming.key, "touche relâchée")
+		True(not arming.walk, "relâcher la touche ne réarme pas la marche")
+		PadRules.UpdateArming(arming, false, true)
+		True(arming.walk, "une sortie d'un passage suffit")
+	end)
+
 	-- ===== Mode guichet de la simulation =====
 
 	test("VisitorRules (guichet) : file au comptoir, arrivées en pause à 12 avant la 1re embauche", function()

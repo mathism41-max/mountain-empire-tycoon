@@ -9,6 +9,10 @@
 --   serveur revérifie tout (portée, prix, ordre).
 -- - Achat en marchant : ≤ 50 € immédiat ; au-delà, rester HoldSeconds (0,5 s) sur le bouton (anneau Lanterne). Une
 --   seule tentative par passage sur le bouton (il faut en ressortir). Carré face au bouton (Refonte.Interact) : immédiat.
+--   Correctif du 2026-12-07 (achats en chaîne : le bouton suivant apparaît sous les pieds) : après TOUTE tentative,
+--   il faut quitter la zone (aucune plaque sous les pieds et loin de l'endroit acheté) pour racheter en marchant, et
+--   relâcher Carré / E pour racheter à la touche (PadRules.NewArming / UpdateArming / Disarm). Le serveur ignore en
+--   plus un 2e achat à moins de 0,4 s (PadService).
 -- - Guidage : cible = bouton abordable (chantier d'abord), sinon guichet où un client attend depuis 10 s sans
 --   personne pour le servir, sinon le bouton abordable le plus tôt (empreintes plus pâles). Recalcul 2 fois par
 --   seconde ; boucle à 10 Hz (maintien, flèche de bord) ; aucune boucle par image.
@@ -19,11 +23,13 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local EconomyProgression = require(Shared:WaitForChild("Config"):WaitForChild("EconomyProgression"))
+local InputActions = require(Shared:WaitForChild("Config"):WaitForChild("InputActions"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local PadRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PadRules"))
 
@@ -89,7 +95,10 @@ local firstSync = true
 local pending: { [string]: number } = {}
 local standingOn: string? = nil
 local holdTime = 0
-local entryUsed = false
+-- Réarmement (PadRules.UpdateArming) : sortir de la zone après une tentative pour acheter en marchant, relâcher la
+-- touche pour acheter par Carré / E. Un nouveau bouton apparu sous les pieds ne se réarme plus tout seul.
+local arming = PadRules.NewArming()
+local attemptAt: Vector3? = nil -- position du bouton de la dernière tentative
 local holdSoundPlayed = false
 local lastPurchase = os.clock()
 local hintPlayed = false
@@ -314,6 +323,53 @@ local function buy(id: string): boolean
 		Components.call(deps.hud, "Toast", Strings.Errors.Unavailable)
 	end
 	return sent
+end
+
+-- Tentative d'achat (marche, maintien ou touche) : désarme les deux voies jusqu'à la sortie de la zone et au
+-- relâchement de la touche.
+local function attempt(id: string, position: Vector3)
+	PadRules.Disarm(arming)
+	attemptAt = position
+	holdTime = 0
+	buy(id)
+end
+
+-- Touches de l'action Interact (Config/InputActions : Carré, E), lues une fois.
+local keyboardKeys: { Enum.KeyCode } = {}
+local gamepadKeys: { Enum.KeyCode } = {}
+for _, context in InputActions.Contexts do
+	for _, action in context.actions do
+		if action.name == "Interact" then
+			for _, binding in action.bindings do
+				local key = binding.key
+				local ok, code = pcall(function(): any
+					return (Enum.KeyCode :: any)[key :: string]
+				end)
+				if key and ok and typeof(code) == "EnumItem" then
+					table.insert(
+						if binding.device == "Gamepad" then gamepadKeys else keyboardKeys,
+						code :: Enum.KeyCode
+					)
+				end
+			end
+		end
+	end
+end
+
+local function interactKeyHeld(): boolean
+	for _, code in keyboardKeys do
+		if UserInputService:IsKeyDown(code) then
+			return true
+		end
+	end
+	for _, gamepad in UserInputService:GetConnectedGamepads() do
+		for _, code in gamepadKeys do
+			if UserInputService:IsGamepadButtonDown(gamepad, code) then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 -- ===== Guidage : empreintes, chevron, flèche de bord =====
@@ -628,37 +684,41 @@ local function step()
 	local income = RefonteView.Income()
 	local feet = RefonteView.CharacterPosition()
 
-	-- Bouton sous les pieds et maintien.
-	local under: PadView? = nil
+	-- Bouton sous les pieds (même quand l'interface bloque : la sortie de zone se mesure toujours) et maintien.
+	local underRaw: PadView? = nil
 	local nearest: PadView? = nil
 	local nearestDistance = OFFER_RADIUS
-	if feet and not blocked then
+	if feet then
 		for _, view in views do
 			local distance = RefonteView.Flat(feet, view.info.position)
 			if distance < PAD_RADIUS and math.abs(feet.Y - view.info.position.Y) < PAD_HEIGHT then
-				under = view
+				underRaw = view
 			end
-			if distance < nearestDistance and view.info.serverState == "Open" then
+			if not blocked and distance < nearestDistance and view.info.serverState == "Open" then
 				nearest, nearestDistance = view, distance
 			end
 		end
 	end
+	local under = if blocked then nil else underRaw
+	-- Réarmement : hors de toute plaque ET loin de l'endroit de la dernière tentative (le bouton acheté peut
+	-- disparaître une image avant que le suivant apparaisse au même endroit) ; touche relâchée.
+	local lastSpot = attemptAt
+	local inZone = feet == nil or underRaw ~= nil or (lastSpot ~= nil and RefonteView.Flat(feet, lastSpot) < PAD_RADIUS)
+	PadRules.UpdateArming(arming, inZone, interactKeyHeld())
 	local underId = if under then under.info.id else nil
 	if underId ~= standingOn then
 		standingOn = underId
 		holdTime = 0
-		entryUsed = false
 		holdSoundPlayed = false
 	end
 	local states: { [string]: string } = {}
 	for id, view in views do
 		local holding: number? = nil
-		if under == view and not entryUsed then
+		if under == view and arming.walk then
 			local info = view.info
 			if RefonteView.PadClientState(info.serverState, info.price, cents) == "Ready" then
 				if info.holdSeconds <= 0 then
-					entryUsed = true
-					buy(id)
+					attempt(id, info.position)
 				else
 					holdTime += TICK
 					if not holdSoundPlayed then
@@ -667,8 +727,7 @@ local function step()
 					end
 					holding = holdTime / info.holdSeconds
 					if holdTime >= info.holdSeconds then
-						entryUsed = true
-						buy(id)
+						attempt(id, info.position)
 					end
 				end
 			end
@@ -738,7 +797,10 @@ function PadGuide.Activate()
 		return
 	end
 	if current.ready then
-		buy(current.id)
+		-- Une pression = un achat : la touche doit être relâchée avant le suivant (PadRules.UpdateArming).
+		if arming.key then
+			attempt(current.id, current.position)
+		end
 		return
 	end
 	local missing = current.price - RefonteView.Number(ATTR.Cents)

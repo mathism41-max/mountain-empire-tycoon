@@ -6,7 +6,8 @@
 --   si la Config a des boutons).
 -- - PadBuy(padId) : profil chargé ; vallée OCCUPÉE ; Réveil en cours ("Phase") ; bouton de la Config visible et
 --   ouvert ("Locked"), pas déjà acheté ("Owned") ; personnage à portée de la plaque de sa voie (distance SERVEUR,
---   "TooFar") ; prix de la Config ("Funds") ; aucun prix ni position ne vient du client.
+--   "TooFar") ; prix de la Config ("Funds") ; aucun prix ni position ne vient du client. Deux achats acceptés
+--   sont séparés d'au moins 0,4 s (le second, trop tôt, est ignoré sans réponse ni compteur de triche).
 -- - « État avant argent » : le bouton est inscrit AVANT l'effet (qui débite), désinscrit si l'effet échoue.
 -- - Effets (fiche Config) : Build / Decor -> pose à l'emplacement fixe (Config/ValleyTemplate.Spots ; piste =
 --   tracé conseillé, téléski = gares conseillées, buvette = réparation du vestige) par les services propriétaires,
@@ -57,6 +58,10 @@ type OnboardingData = Refonte.OnboardingData
 local PATTR = ClientContract.PlayerAttributes
 local PADATTR = ClientContract.PadAttributes
 local PAD_REACH = World.MetersToStuds(6) -- personnage -> centre de la plaque (studs, plan local)
+-- Achats en chaîne (vu en Play le 2026-12-07 : le bouton suivant apparaît sous les pieds) : un 2e achat accepté moins
+-- de MIN_BUY_INTERVAL s après le précédent est ignoré sans réponse. Ce n'est pas une triche (aucun compteur).
+local MIN_BUY_INTERVAL = 0.4
+local lastBuyAt: { [Player]: number } = {}
 -- Genre du catalogue Config/Buildings posé pour un genre de bouton (noms de la Config économique).
 local KIND_ALIAS: { [string]: string } = table.freeze({ FirSmall = "Tree" })
 local LANE_SPOT: { [string]: string } = table.freeze({ Work = "PadWork", Small = "PadSmall" })
@@ -317,7 +322,15 @@ end
 
 local function onPadBuy(player: Player, padIdArg: unknown)
 	local padId = padIdArg :: string -- schéma déjà vérifié par Net (RefonteRequests)
+	local now = os.clock()
+	local last = lastBuyAt[player]
+	if last ~= nil and now - last < MIN_BUY_INTERVAL then
+		return -- trop tôt après un achat : ignoré, sans réponse (le client relâche son attente après 2,5 s)
+	end
 	local ok, refusal, cost, xp = buy(player, padId)
+	if ok then
+		lastBuyAt[player] = now
+	end
 	Net.FireClient(
 		Network.Names.ActionResult,
 		player,
@@ -346,7 +359,10 @@ function PadService.Start()
 	ValleyService.ValleyReleased:Connect(function(player: Player)
 		clearPlaques(player)
 	end)
-	Players.PlayerRemoving:Connect(clearPlaques)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		clearPlaques(player)
+		lastBuyAt[player] = nil
+	end)
 	for _, player in Players:GetPlayers() do
 		local profile = PlayerDataService.GetProfile(player)
 		if profile then
