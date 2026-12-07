@@ -541,6 +541,8 @@ return function(test: TestKit.TestFn)
 				-- Construction encadrée (B6) : identifiants d'emplacement et de bâtiment seulement (SpotRules, Spots.spec).
 				BuildAtSpot = true,
 				BuildMove = true,
+				-- DEC-061 : sprint maintenu ou relâché (un booléen ; vitesse décidée par MovementService, Movement.spec).
+				SprintSet = true,
 			}
 			for name, spec in Network.Remotes do
 				if spec.direction ~= "ToClient" then

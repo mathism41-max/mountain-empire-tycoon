@@ -1,5 +1,5 @@
 --!strict
--- BoostRules : règles PURES des boosts gratuits (Fête de la station ×2 sur la dépense des clients, Vitesse ×1,5 de l'avatar ; ARBRE §3.2, D11 : aucun Robux) : jour réel, durée, stock, plafonds, activation, attributs. Propriétaire : lead-luau-developer.
+-- BoostRules : règles PURES des boosts gratuits (Fête de la station ×2 sur la dépense des clients, Vitesse ×2 de l'avatar, DEC-061 ; ARBRE §3.2, D11 : aucun Robux) : jour réel, durée, stock, plafonds, activation, attributs. Propriétaire : lead-luau-developer.
 -- Aucun service ni Instance : testé par tests/unit/RefonteB2.spec. Appliqué par BoostService (horloge SERVEUR seulement).
 -- Jour réel = jour UTC du serveur (math.floor(os.time() / 86400)) : proposition DEC-047, à confirmer par l'économie.
 -- Aucune fonction ne crée d'argent ni d'XP : la Fête multiplie seulement ce que paient les clients servis.

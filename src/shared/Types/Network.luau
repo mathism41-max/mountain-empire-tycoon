@@ -76,6 +76,7 @@ export type RemoteName =
 	| "ProgressEvent"
 	| "BuildAtSpot"
 	| "BuildMove"
+	| "SprintSet"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -444,6 +445,17 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 1 }),
 		description = "Client -> serveur : déplacer un de ses bâtiments vers un emplacement (identifiant, emplacement)",
 	},
+	-- DEC-061 : client -> serveur : (on: boolean) touche de sprint maintenue (true) ou relâchée (false). INTENTION
+	-- seulement : la vitesse (marche 20, sprint 28, boost 40) est décidée et appliquée par Services/MovementService,
+	-- qui ignore le sprint en conduite de la dameuse ou assis (MovementRules). Le client n'envoie qu'un CHANGEMENT d'état,
+	-- au plus toutes les Config/Movement.SprintSendInterval s (4 / s) : le seau (6, 4 / s) ne rejette jamais un client
+	-- honnête. Aucune réponse. Aucun effet sur l'économie, la simulation ou la construction.
+	SprintSet = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 6, refillPerSecond = 4 }),
+		description = "Client -> serveur : sprint maintenu ou relâché (intention ; vitesse décidée par le serveur)",
+	},
 	-- Client -> serveur : (padId: identifiant de Config/EconomyProgression.Pads) acheter un bouton au sol visible.
 	PadBuy = {
 		kind = "RemoteEvent",
@@ -578,6 +590,7 @@ local NAMES = table.freeze({
 	ProgressEvent = "ProgressEvent" :: RemoteName,
 	BuildAtSpot = "BuildAtSpot" :: RemoteName,
 	BuildMove = "BuildMove" :: RemoteName,
+	SprintSet = "SprintSet" :: RemoteName,
 })
 
 for name in NAMES do

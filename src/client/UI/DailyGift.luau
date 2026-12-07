@@ -68,6 +68,9 @@ local function dayContent(spec: any): (string, string)
 		return "Party", `{D.Money} + ×2`
 	elseif spec.partySeconds ~= nil then
 		return "Party", Strings.Fill(D.Party, { min = math.floor(spec.partySeconds / 60) })
+	elseif spec.speedSeconds ~= nil and hasMoney then
+		-- DEC-061 : jour 1 = argent + boost Vitesse (modification minimale du Lead, à revoir par l'ui-ux).
+		return "Speed", `{D.Money} + {Strings.Fill(D.Speed, { min = math.floor(spec.speedSeconds / 60) })}`
 	elseif spec.speedSeconds ~= nil then
 		return "Speed", Strings.Fill(D.Speed, { min = math.floor(spec.speedSeconds / 60) })
 	end

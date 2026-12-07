@@ -463,7 +463,7 @@ return function(test: TestKit.TestFn)
 	)
 
 	test("DailyRules.GiftsUntilBoost : prochain cadeau qui donne la Fête ou la Vitesse (cycle de 7 jours)", function()
-		-- Cycle : J2 Fête, J4 Vitesse, J6 argent + Fête.
+		-- Cycle : J1 argent + Vitesse (DEC-061), J2 Fête, J4 Vitesse, J6 argent + Fête.
 		local offset, day = DailyRules.GiftsUntilBoost(1, "Party")
 		Equal(offset, 1)
 		Equal(day, 2)
@@ -477,11 +477,14 @@ return function(test: TestKit.TestFn)
 		Equal(offset, 2, "tour du cycle : J7 puis J1, puis J2")
 		Equal(day, 2)
 		offset, day = DailyRules.GiftsUntilBoost(5, "Speed")
-		Equal(offset, 6)
+		Equal(offset, 3, "DEC-061 : J5, J6, J7 puis J1 (Vitesse dès le jour 1)")
+		Equal(day, 1)
+		offset, day = DailyRules.GiftsUntilBoost(2, "Speed")
+		Equal(offset, 2, "J2, J3 puis J4")
 		Equal(day, 4)
 		offset, day = DailyRules.GiftsUntilBoost(0 / 0, "Speed")
-		Equal(offset, 3, "jour illisible : jour 1")
-		Equal(day, 4)
+		Equal(offset, 0, "jour illisible : jour 1, qui donne la Vitesse (DEC-061)")
+		Equal(day, 1)
 		local none = table.clone(CONFIG) :: any
 		none.Daily = { Days = { { day = 1, moneyMinutes = 1 } } }
 		Nil((DailyRules.GiftsUntilBoost(1, "Party", none)))

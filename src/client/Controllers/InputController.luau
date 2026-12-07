@@ -71,6 +71,7 @@ local KEY_LABELS: { [string]: string } = {
 	Return = "Entrée",
 	Delete = "Suppr",
 	Backspace = "Retour arrière",
+	LeftShift = "Maj", -- DEC-061 : sprint
 	Left = Strings.KeyNames.Left,
 	Right = Strings.KeyNames.Right,
 	Up = Strings.KeyNames.Up,

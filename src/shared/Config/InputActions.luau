@@ -72,6 +72,12 @@
 --   gauche / droite, flèches · TrayTabPrev / TrayTabNext L1 / R1, Q / E (onglets ; retirer / ajouter un virage en mode
 --   Modifier) · TrayModify Carré / F (mode Modifier des tracés ; même place en AZERTY et QWERTY) · TrayStick stick gauche,
 --   WASD (ZQSD en AZERTY) : cartes et emplacements (répétition), virage choisi en mode Modifier.
+-- DEC-061 : Sprint (contexte Explore, maintenu) : manette L3 (clic du stick gauche, libre), clavier Maj gauche
+-- (LeftShift ; même place en AZERTY et QWERTY). Lu par Client/Controllers/MovementController, qui n'envoie l'intention
+-- SprintSet qu'à pied (ni construction, ni menu, ni dameuse, ni assis, ni cinématique : Utilities/MovementRules).
+-- Tactile : bouton créé par ContextActionService dans MovementController (exception à D6 demandée par le Studio
+-- Director : pas de nouvel écran de l'ui-ux). À vérifier en Studio : Maj gauche est aussi la touche du « verrouillage
+-- Maj » de Roblox (Shift Lock) quand le joueur l'a activé dans ses paramètres Roblox.
 
 export type ContextName = "Explore" | "Heritage" | "Interact" | "Build" | "Tray" | "Cinematic" | "Groomer" | "Debug"
 export type ActionName =
@@ -108,6 +114,7 @@ export type ActionName =
 	| "TrayTabNext"
 	| "TrayModify"
 	| "TrayStick"
+	| "Sprint"
 	| "DebugShowEconomy"
 -- Noms des valeurs de Enum.InputActionType.
 export type ActionType = "Bool" | "Direction1D" | "Direction2D" | "Direction3D" | "ViewportPosition"
@@ -216,6 +223,15 @@ local InputActions: InputActionsConfig = deepFreeze({
 					bindings = {
 						{ device = "Gamepad", key = "DPadRight" }, -- croix droite (SelectNext en construction)
 						{ device = "KeyboardMouse", key = "R" }, -- même place en AZERTY et QWERTY
+					},
+				},
+				{
+					-- DEC-061 : sprint maintenu (MovementController -> intention SprintSet ; vitesse décidée par le serveur).
+					name = "Sprint",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonL3" }, -- clic du stick gauche
+						{ device = "KeyboardMouse", key = "LeftShift" }, -- Maj gauche
 					},
 				},
 			},

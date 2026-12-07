@@ -30,6 +30,7 @@ local EXPECTED_SPECS = {
 	"Heritage.spec",
 	"Look.spec",
 	"Mountain.spec",
+	"Movement.spec",
 	"Notices.spec",
 	"PadP5.spec",
 	"PadPlaces.spec",

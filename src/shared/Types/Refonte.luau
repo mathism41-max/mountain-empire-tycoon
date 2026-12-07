@@ -366,11 +366,11 @@ export type XpGain = {
 
 -- "Party" : Fête de la station, les skieurs dépensent ×2 (forfait, location, buvette, petits endroits ; jamais ×3,
 -- rien si la station est fermée ou si personne n'encaisse ; l'XP n'est PAS doublée).
--- "Speed" : l'avatar se déplace ×1,5 ; aucun effet d'argent.
+-- "Speed" : l'avatar se déplace ×2 (DEC-061 ; 40 au lieu de 20) ; aucun effet d'argent.
 export type BoostKind = "Party" | "Speed"
 
 export type BoostConfig = {
-	Multiplier: number, -- Party 2 ; Speed 1,5
+	Multiplier: number, -- Party 2 ; Speed 2 (DEC-061)
 	DurationSeconds: number, -- Party 180 ; Speed 300 (+ arbre, plafonné)
 	MaxRemainingSeconds: number, -- reste au plus : Party 540 ; Speed 900 (reprendre un boost actif prolonge)
 	DailyCapSeconds: number?, -- Party : 1 800 s de Fête active par jour réel (+ arbre) ; Speed : nil

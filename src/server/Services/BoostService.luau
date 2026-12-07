@@ -1,5 +1,5 @@
 --!strict
--- BoostService : boosts GRATUITS de la refonte (Fête de la station ×2 sur la dépense des clients, Vitesse ×1,5 de l'avatar) : stock, activation, fin, plafond quotidien (refonte B2, ARBRE §3.2). Propriétaire : lead-luau-developer.
+-- BoostService : boosts GRATUITS de la refonte (Fête de la station ×2 sur la dépense des clients, Vitesse ×2 de l'avatar, DEC-061) : stock, activation, fin, plafond quotidien (refonte B2, ARBRE §3.2). Propriétaire : lead-luau-developer.
 --
 -- Garanties (D11, DEC-009, DEC-041 ; docs/TechnicalArchitecture.md §8 novodecies) :
 -- - Aucun Robux, aucun achat : les boosts viennent du cadeau du jour (DailyGiftService) et de l'arbre.
@@ -9,7 +9,9 @@
 -- - Boost offert quand la réserve est pleine : ACTIVÉ tout de suite (prolonge le boost en cours) dans les limites
 --   MaxRemainingSeconds et, pour la Fête, du plafond quotidien ; seule la partie au-delà est perdue (règle de
 --   l'économie, en-tête de Config/EconomyProgression).
--- - Vitesse : WalkSpeed de l'humanoïde × Multiplier pendant le boost, rétabli à la fin et à chaque réapparition.
+-- - Vitesse : l'état du boost est transmis à MovementService (SetSpeedBoost), SEUL écrivain de Humanoid.WalkSpeed :
+--   base (Config/Movement, 20) × Multiplier (borné 1..2) pendant le boost, sprint sans effet ; rétabli à la fin ; la
+--   réapparition est gérée par MovementService (état du boost redonné à chaque seconde par tick).
 --
 -- API publique (serveur) :
 --   BoostService.GetSpendMultiplier(player): number   -- 2 pendant une Fête, 1 sinon
@@ -23,23 +25,21 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local BoostRules = require(Shared.Utilities.BoostRules)
 local ClientContract = require(Shared.Types.ClientContract)
-local EconomyProgression = require(Shared.Config.EconomyProgression)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local Refonte = require(Shared.Types.Refonte)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 
+local MovementService = require(script.Parent.MovementService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 
 type BoostData = Refonte.BoostData
 
 local PATTR = ClientContract.PlayerAttributes
-local BASE_WALK_SPEED = 16
 
 local BoostService = {}
 
-local speedApplied: { [Player]: boolean } = {}
 local lastActive: { [Player]: { [string]: boolean } } = {}
 
 local function boostsOf(player: Player): (BoostData?, any)
@@ -61,22 +61,11 @@ local function publish(player: Player, boosts: BoostData)
 	)
 end
 
-local function applySpeed(player: Player, active: boolean)
-	local character = player.Character
-	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
-	if humanoid == nil then
-		return
-	end
-	local multiplier = EconomyProgression.Boosts.Speed.Multiplier
-	humanoid.WalkSpeed = if active then BASE_WALK_SPEED * math.clamp(multiplier, 1, 2) else BASE_WALK_SPEED
-	speedApplied[player] = active
-end
-
 local function store(player: Player, data: any, boosts: BoostData)
 	data.boosts = boosts
 	PlayerDataService.MarkDirty(player)
 	publish(player, boosts)
-	applySpeed(player, BoostRules.IsActive(boosts, "Speed", os.time()))
+	MovementService.SetSpeedBoost(player, BoostRules.IsActive(boosts, "Speed", os.time()))
 end
 
 function BoostService.GetSpendMultiplier(player: Player): number
@@ -161,10 +150,8 @@ local function tick()
 			end
 			seen[kind] = active
 		end
-		local speed = BoostRules.IsActive(boosts, "Speed", now)
-		if speedApplied[player] ~= speed then
-			applySpeed(player, speed)
-		end
+		-- Sans écriture si rien ne change (MovementService compare) ; couvre aussi la réapparition et le siège quitté.
+		MovementService.SetSpeedBoost(player, BoostRules.IsActive(boosts, "Speed", now))
 	end
 end
 
@@ -181,18 +168,7 @@ function BoostService.Start()
 			publish(player, profile.Data.boosts)
 		end
 	end
-	Players.PlayerAdded:Connect(function(player: Player)
-		player.CharacterAdded:Connect(function()
-			speedApplied[player] = nil
-		end)
-	end)
-	for _, player in Players:GetPlayers() do
-		player.CharacterAdded:Connect(function()
-			speedApplied[player] = nil
-		end)
-	end
 	Players.PlayerRemoving:Connect(function(player: Player)
-		speedApplied[player] = nil
 		lastActive[player] = nil
 	end)
 	task.spawn(function()

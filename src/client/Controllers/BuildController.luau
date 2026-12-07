@@ -48,6 +48,7 @@
 --   BuildController.SetPaused(reason, paused)              -- même gel pour d'autres raisons (phase 3 : "Cinematic",
 --                                                          -- CinematicController) ; gel tant qu'une raison reste
 --   BuildController.IsPaused(): boolean                    -- au moins une raison (menu compris)
+--   BuildController.IsBuilding(): boolean                  -- DEC-061 : mode construction (MovementController)
 -- Phase 3, tranche B (GDD v1.3 §10.4 ; docs/TechnicalArchitecture.md §8 duodecies) :
 --   BuildController.AllEntries : { string }                -- Entries + Buildings.ServiceOrder + Buildings.KitOrder
 --                                                          -- (catalogue défilant de l'ui-ux ; SelectKind les accepte)
@@ -97,6 +98,7 @@ local EconomyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("Econ
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local InputActions = require(Shared:WaitForChild("Config"):WaitForChild("InputActions"))
 local LiftRules = require(Shared:WaitForChild("Utilities"):WaitForChild("LiftRules"))
+local Movement = require(Shared:WaitForChild("Config"):WaitForChild("Movement"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
@@ -310,6 +312,7 @@ type BuildState = {
 	previewSegments: { Part },
 	previewMarkers: { Part },
 	savedHumanoid: { walkSpeed: number, jumpPower: number, jumpHeight: number }?,
+	freezeWatch: RBXScriptConnection?, -- DEC-061 : WalkSpeed changée par le serveur pendant le gel
 	usingBuildCamera: boolean,
 	lastSignature: string,
 	pointerBlocker: ((Vector2) -> boolean)?,
@@ -344,6 +347,7 @@ local st: BuildState = {
 	previewSegments = {},
 	previewMarkers = {},
 	savedHumanoid = nil,
+	freezeWatch = nil,
 	usingBuildCamera = false,
 	lastSignature = "",
 	pointerBlocker = nil,
@@ -1160,6 +1164,18 @@ local function clearStaleSelection()
 	end
 end
 
+local function stopFreezeWatch()
+	local watch = st.freezeWatch
+	st.freezeWatch = nil
+	if watch then
+		watch:Disconnect()
+	end
+end
+
+-- Gel du personnage (construction, menu, cinématique) : WalkSpeed et saut à 0 CHEZ CE CLIENT, valeurs rendues au dégel.
+-- DEC-061 : la vitesse de marche est décidée par le serveur (Services/MovementService : 20, sprint 28, boost 40). Une
+-- nouvelle valeur du serveur pendant le gel (fin du sprint en entrant en construction, début ou fin d'un boost)
+-- arrive par réplication et écraserait le 0 : elle devient la valeur à rendre, et le personnage reste figé.
 local function freezeCharacter(freeze: boolean)
 	local h = humanoid()
 	if freeze then
@@ -1168,11 +1184,22 @@ local function freezeCharacter(freeze: boolean)
 			h.WalkSpeed = 0
 			h.JumpPower = 0
 			h.JumpHeight = 0
+			stopFreezeWatch()
+			local frozen = h
+			st.freezeWatch = frozen:GetPropertyChangedSignal("WalkSpeed"):Connect(function()
+				local saved = st.savedHumanoid
+				if saved and frozen.WalkSpeed ~= 0 then
+					saved.walkSpeed = frozen.WalkSpeed
+					frozen.WalkSpeed = 0
+				end
+			end)
 		end
 	else
+		stopFreezeWatch()
 		local saved = st.savedHumanoid
 		if h and saved then
-			h.WalkSpeed = saved.walkSpeed
+			-- Valeur absurde (0 ou moins : gel enregistré par erreur) : marche de base de Config/Movement.
+			h.WalkSpeed = if saved.walkSpeed > 0 then saved.walkSpeed else Movement.BaseWalkSpeed
 			h.JumpPower = saved.jumpPower
 			h.JumpHeight = saved.jumpHeight
 		end
@@ -2584,6 +2611,11 @@ function BuildController.IsPaused(): boolean
 	return menuOpen
 end
 
+-- DEC-061 : mode construction actif (MovementController : pas de sprint en construction).
+function BuildController.IsBuilding(): boolean
+	return mode == "Build"
+end
+
 -- Tranche B : construction interdite pour une raison (ex. "Groomer" : conduite de la dameuse). Quitte le mode
 -- construction ; ToggleBuild est ignoré tant qu'une raison reste. Caméra et personnage ne sont PAS figés ici.
 function BuildController.SetBlocked(reason: string, blocked: boolean)
@@ -2701,6 +2733,7 @@ function BuildController.Start()
 	end)
 	player.CharacterAdded:Connect(function()
 		-- Nouveau personnage (réapparition) : ses valeurs de déplacement sont neuves.
+		stopFreezeWatch()
 		st.savedHumanoid = nil
 		if (mode == "Build" and st.usingBuildCamera) or menuOpen then
 			freezeCharacter(true)

@@ -425,7 +425,7 @@ local EconomyProgression: ProgressionConfig = {
 	-- ARBRE §3.1. Remplace la récompense de retour de DEC-029 point 6 (DEC-047) ; jour manqué : rien n'est perdu.
 	Daily = {
 		Days = {
-			{ day = 1, moneyMinutes = 3, moneyMinCents = 2000 },
+			{ day = 1, moneyMinutes = 3, moneyMinCents = 2000, speedSeconds = 300 }, -- DEC-061 : + boost Vitesse dès le jour 1
 			{ day = 2, partySeconds = 180 },
 			{ day = 3, moneyMinutes = 5, moneyMinCents = 3000 },
 			{ day = 4, speedSeconds = 300 },
@@ -449,7 +449,8 @@ local EconomyProgression: ProgressionConfig = {
 			DailyCapSeconds = 1800,
 			StockMax = 5,
 		},
-		Speed = { Multiplier = 1.5, DurationSeconds = 300, MaxRemainingSeconds = 900, StockMax = 5 },
+		-- DEC-061 : ×1,5 -> ×2 (marche 20 -> 40 ; le sprint n'ajoute rien pendant le boost, Utilities/MovementRules).
+		Speed = { Multiplier = 2, DurationSeconds = 300, MaxRemainingSeconds = 900, StockMax = 5 },
 	},
 	-- ARBRE §3.6 (DEC-046 point 1).
 	Patience = { QueueVisibleMax = 12, AfterHireSeconds = 60, OfferSeconds = 15, GuideToCounterSeconds = 10 },
@@ -1172,6 +1173,11 @@ do
 	end
 	-- D11 / DEC-041 : la Fête double, jamais plus.
 	assert(p.Boosts.Party.Multiplier == 2, "[Config.EconomyProgression] Fête : ×2, jamais ×3")
+	-- DEC-061 : Vitesse ×2 au plus (MovementRules borne aussi à 1..2).
+	assert(
+		p.Boosts.Speed.Multiplier >= 1 and p.Boosts.Speed.Multiplier <= 2,
+		"[Config.EconomyProgression] Vitesse : ×1 à ×2"
+	)
 	-- B6 (§5.5) : petits endroits. Prix et recettes entiers > 0 ; part maximale atteignable <= SmallSpotShareMax <= 100 ;
 	-- ancienne ligne « Opens » : absente, ou miroir exact du prix ET neutralisée (jamais achetable : pas de double achat).
 	local commonPoints = 0

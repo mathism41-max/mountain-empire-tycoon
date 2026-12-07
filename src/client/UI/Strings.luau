@@ -1574,7 +1574,7 @@ Strings.Refonte = table.freeze({
 		Stock = "En réserve : {n}",
 		Active = "En cours · {time}",
 		PartyHelp = "Les skieurs dépensent ×2",
-		SpeedHelp = "Tu cours ×1,5",
+		SpeedHelp = "Tu cours ×2",
 		PartyLeft = "Fête possible aujourd'hui : {time}",
 	}),
 	Crew = table.freeze({
