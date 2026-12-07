@@ -124,6 +124,75 @@ function PadRules.NewArming(): PadArming
 	return { walk = false, key = true }
 end
 
+-- ===== Plaques carrées (DEC-050, Art Bible §29 ; relecture ui-ux du 2026-12-07, constat 10) =====
+-- Deux modèles de l'Art (lot P5) : MET_Pad_Small (dalle 6 × 6 studs, « petit plus » et achats simples ≤ 50 €) et
+-- MET_Pad_Work (dalle 8 × 8 studs, chantier : construction, remontées, achats > 50 €). Le choix est fait par le
+-- serveur (PadService, attribut PadSize) ; le client teste « sur la plaque » dans le REPÈRE de la plaque : carré de
+-- demi-côté + ZoneMargin (1 stud), et non plus un cercle de 5 studs.
+
+export type PadModelKind = "Small" | "Work"
+
+local SIDE: { [string]: number } = { Small = 6, Work = 8 } -- studs : côté de la dalle
+PadRules.Side = table.freeze(SIDE)
+PadRules.ZoneMargin = 1 -- studs ajoutés au demi-côté pour « sur la plaque »
+PadRules.WorkPriceAbove = 5000 -- centimes : au-delà de 50 €, plaque de chantier (achat maintenu 0,5 s)
+
+-- Effets et cibles qui sont un chantier (construction, remontées) : grande plaque.
+local WORK_EFFECTS: { [string]: boolean } = table.freeze({ Build = true, LevelUp = true, Notebook = true })
+local WORK_TARGETS: { [string]: boolean } = table.freeze({ Slope = true, TBar = true, Chair = true })
+
+-- Modèle de plaque d'un bouton : "Small" pour la voie du petit plus et les achats simples ≤ 50 € de la voie du
+-- chantier (affiches, étapes) ; "Work" pour une construction, une remontée ou un achat > 50 €.
+function PadRules.ModelKind(spec: PadSpec): PadModelKind
+	if spec.lane == "Small" then
+		return "Small"
+	end
+	if WORK_EFFECTS[spec.effect] or WORK_TARGETS[spec.target or ""] or spec.price > PadRules.WorkPriceAbove then
+		return "Work"
+	end
+	return "Small"
+end
+
+-- Demi-côté (studs) d'une plaque de côté `side` (attribut PadSize) ; côté absent ou invalide : celui du genre.
+function PadRules.HalfSide(side: unknown, kind: PadModelKind?): number
+	if typeof(side) == "number" and side == side and side > 0 and side < 64 then
+		return side / 2
+	end
+	return PadRules.Side[kind or "Small"] / 2
+end
+
+-- Point (x, z) DANS LE REPÈRE DE LA PLAQUE (centre de la dalle à l'origine) : sur la plaque si |x| et |z| ≤
+-- demi-côté + marge. NaN ou infini : jamais sur la plaque.
+function PadRules.InSquare(x: number, z: number, halfSide: number, margin: number?): boolean
+	local limit = halfSide + (margin or PadRules.ZoneMargin)
+	if x ~= x or z ~= z or limit ~= limit then
+		return false
+	end
+	return math.abs(x) <= limit and math.abs(z) <= limit
+end
+
+-- Aspect local d'une plaque selon l'état d'AFFICHAGE (RefonteView.PadClientState + "Holding") ; fiche de l'Art
+-- pad_small / pad_work : anneau `_Ring` (Neon), bois `_WoodLight`, lanterne `_Light` (+ une PointLight).
+-- `breathe` : l'anneau respire entre `transparency` et 0,35 (1,6 s), sauf mouvements réduits.
+export type RingLook = {
+	ring: string, -- couleur hexadécimale de l'anneau
+	transparency: number, -- 1 = anneau masqué
+	breathe: boolean,
+	wood: string, -- couleur du bois
+	lit: boolean, -- lanterne allumée (Neon + PointLight) ou éteinte (verre sombre)
+}
+
+local LOOKS: { [string]: RingLook } = table.freeze({
+	Locked = table.freeze({ ring = "7C879B", transparency = 1, breathe = false, wood = "7C879B", lit = false }),
+	TooExpensive = table.freeze({ ring = "FFC857", transparency = 0.6, breathe = false, wood = "8A5A34", lit = false }),
+	Ready = table.freeze({ ring = "6EE09A", transparency = 0.1, breathe = true, wood = "8A5A34", lit = true }),
+	Holding = table.freeze({ ring = "FFB65C", transparency = 0, breathe = false, wood = "8A5A34", lit = true }),
+})
+
+function PadRules.RingLook(state: string): RingLook
+	return LOOKS[state] or LOOKS.Locked
+end
+
 -- Un passage de la boucle : `inZone` = un bouton sous les pieds ou encore près de l'endroit de la dernière tentative
 -- (personnage absent : compter comme dans la zone) ; `keyHeld` = touche d'achat encore enfoncée.
 function PadRules.UpdateArming(state: PadArming, inZone: boolean, keyHeld: boolean)

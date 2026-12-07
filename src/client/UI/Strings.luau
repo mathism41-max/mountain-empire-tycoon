@@ -672,8 +672,8 @@ Strings.Cinematic = deepFreeze({
 		SkipGlyph = "◯", -- indice « ◯ Passer » (manette)
 	},
 	Notebook = {
-		Page = "Chaque bâtiment a plusieurs places. À toi de choisir !", -- écrit sur la page (texte du monde)
-		Title = "Nouveaux emplacements débloqués !",
+		Page = "Chaque bâtiment a plusieurs emplacements. À toi de choisir !", -- écrit sur la page (texte du monde)
+		Title = "Nouveaux emplacements !", -- ≤ 30 caractères (spec B6 §6.2, relecture ui-ux constat 16)
 		Banner = "Le carnet d'Émile : nouveaux emplacements débloqués !",
 		BuildHint = "Construire",
 		BuildKeyGamepad = "△",
@@ -698,7 +698,7 @@ Strings.CinematicEnglish = deepFreeze({
 	},
 	Notebook = {
 		Page = "Every building has several spots. You choose!",
-		Title = "New building spots unlocked!",
+		Title = "New building spots!",
 		Banner = "Émile's notebook: new building spots unlocked!",
 		BuildHint = "Build",
 		BuildKeyGamepad = "△",
@@ -1299,10 +1299,10 @@ Strings.Refonte = table.freeze({
 		FreeBuild = "Le carnet d'Émile est à toi !",
 		NewPads = "Nouveau bouton !",
 		StockFree = "Gratuit ×{n}", -- seulement si n ≥ 1 (jamais « ×0 », retour du 2026-12-07)
-		-- Boost épuisé : quand il revient (cadeau du jour qui le contient). Texte sur 2 lignes de la largeur d'une icône.
+		-- Boost épuisé : quand il revient (cadeau du jour qui le contient). Une ligne de 120 px sous la tuile.
 		BoostInGift = "Dans le cadeau",
 		BoostIn = "Dans {time}",
-		BoostDay = "Cadeau jour {day}",
+		BoostDay = "Jour {day}", -- précédé du pictogramme cadeau (étiquette d'une ligne, relecture ui-ux constat 7)
 		Hours = "{n} h",
 		Minutes = "{n} min",
 		Seconds = "{n} s",
@@ -1323,6 +1323,9 @@ Strings.Refonte = table.freeze({
 		Eta = "encore {time}",
 		EtaUnknown = "encaisse des clients",
 		Hold = "Reste dessus…",
+		-- Bouton apparu sous les pieds (marche désarmée, relecture ui-ux constat 11) : {key} = touche d'achat.
+		StepOff = "{key} ou fais un pas",
+		KeyName = table.freeze({ Gamepad = "Carré", KeyboardMouse = "E", Touch = "Acheter" }),
 		Condition = table.freeze({ Stars1 = "★", Stars2 = "★★", Stars3 = "★★★", Requires = "Bientôt" }),
 		-- Noms courts (≤ 24 caractères) des 43 boutons de Config/EconomyProgression.Pads (repli : l'identifiant).
 		Names = table.freeze({
@@ -1654,6 +1657,14 @@ Strings.Refonte = table.freeze({
 		TooFar = "Approche-toi.",
 		Funds = "Pas assez d'argent.",
 	}),
+})
+
+-- Planche de contrôle des icônes (UI/IconSheet, débogage Studio et place de test seulement, jamais en production).
+Strings.IconSheet = table.freeze({
+	Title = "Icônes : {count} pictogrammes (capture pour la PS5)",
+	Close = "L3 + R3 ou attribut MET_DebugIcons = false pour fermer",
+	Drawn = "(dessiné)",
+	Image = "(image)",
 })
 
 -- Texte d'erreur d'une action de la refonte : Strings.Refonte.Errors, puis Strings.Errors, puis un repli.

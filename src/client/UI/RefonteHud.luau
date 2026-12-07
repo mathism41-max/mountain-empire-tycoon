@@ -14,6 +14,13 @@
 -- - Retour du Studio Director (2026-12-07, corrigé par le Lead Luau) : colonne des boosts dans la zone sûre TV (5 %),
 --   jamais « Gratuit ×0 » (boost épuisé : icône grisée + « Dans 19 h » / « Cadeau jour 6 ») ; tout gain du solde
 --   se voit : pièce du guichet ou des employés (FlyCoin), sinon « +x € » au solde (Explain évite le doublon).
+-- - Passe PS5 du Lead (relecture ui-ux du 2026-12-07, constats 1, 2, 3, 7, 8, 9, 13, 14 ; Utilities/HudLayout) :
+--   marges uniques 64 / 36 sur tous les appareils ; colonne droite unique (étoiles, niveau DESSOUS, boosts) alignée
+--   sur le bord droit ; planche du Réveil rétrécie au-delà de 110 % (jamais de chevauchement jusqu'à 120 %) ; plus de
+--   pastilles de boosts actifs en bas (anneau doré + minuteur sur la tuile) ; étiquette de boost d'une ligne (120 px,
+--   20 px, « Jour 2 » avec le cadeau) ; glyphe croix droite sur la tuile d'un boost en stock ; gains sans pièce du
+--   joueur cumulés en un « +x € » toutes les 3 s au plus (pièces d'employés muettes) ; cadenas du carnet dans le cadre ;
+--   XP en 20 px Neige.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,6 +30,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local DailyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DailyRules"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
+local HudLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("HudLayout"))
 
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
@@ -38,21 +46,22 @@ local ATTR = ClientContract.PlayerAttributes
 local make = Components.make
 
 local DISPLAY_ORDER = 7 -- au-dessus de MET_Hud, sous les fenêtres modales (Refonte : 12)
-local MARGIN_X = 40
-local MARGIN_Y = 24
-local TILE = 72
+local MARGIN_X = HudLayout.MarginX -- 64 px, tous appareils (zone sûre TV 5 %)
+local MARGIN_Y = HudLayout.MarginY -- 36 px
+local TILE = HudLayout.Tile
 local TOAST_SECONDS = 2.5
 local NAME_SECONDS = 2 -- nom affiché à côté d'une icône la première fois (REFONTE §3)
--- Colonne des boosts : zone sûre TV de 5 % par bord (REFONTE §3 : 64 px en 1280), étiquette sous l'icône, de la même
--- largeur (jamais au-delà du bord ; vu coupé au bord droit le 2026-12-07).
-local BOOST_MARGIN_X = 64
-local BOOST_TOP = 220
-local BOOST_STEP = 132 -- icône 72 + écart 4 + étiquette 44 (2 lignes) + 12
-local BOOST_LABEL_H = 44
+-- Colonne droite (étoiles, niveau, boosts) : même bord droit que tout le HUD ; étiquette d'une ligne sous la tuile,
+-- alignée sur son bord droit.
+local RIGHT_W = HudLayout.RightColumn
+local BOOST_LABEL_W = HudLayout.BoostLabelWidth
+local BOOST_LABEL_H = HudLayout.BoostLabelHeight
 local BOOST_KINDS: { "Party" | "Speed" } = { "Party", "Speed" }
--- Gains du solde sans pièce dédiée (revenu de la seconde, primes…) : « +x € » au solde, une fois les pièces du
--- guichet, des employés et du cadeau arrivées (l'attribut Cents arrive AVANT l'événement qui l'explique).
-local GAIN_SETTLE_SECONDS = 0.6
+local BOOST_WARN_SECONDS = 10 -- dernières secondes d'un boost : anneau et minuteur en Lanterne
+-- Gains du solde sans pièce du joueur (revenu, employés, primes…) : un seul « +x € » cumulé au solde, au plus toutes
+-- les 3 s (relecture ui-ux constat 9 ; D11 / DEC-041 : pas d'effet « revenu par seconde »). L'attribut Cents arrive
+-- AVANT l'événement qui l'explique : la fenêtre laisse le temps à Explain d'arriver.
+local GAIN_SETTLE_SECONDS = 3
 
 export type Deps = {
 	input: any?, -- InputController : GetDevice(), DeviceChanged
@@ -92,11 +101,14 @@ local balanceValue: NumberValue
 local skiersFrame: Frame
 local skiersText: TextLabel
 local skiersDelta: TextLabel
-local boostPills: { [string]: { frame: Frame, time: TextLabel } } = {}
 local boostLabels: { [string]: TextLabel } = {}
+local boostGifts: { [string]: Frame } = {}
 local board: Frame
+local boardTitle: TextLabel
+local boardTrack: Frame
 local boardFill: Frame
 local boardCount: TextLabel
+local boardGoal: Frame
 local nextChip: Frame
 local nextIcon: Frame
 local nextText: TextLabel
@@ -170,12 +182,28 @@ local function introduce(key: string)
 	end)
 end
 
+-- Glyphe croix droite sur la tuile d'un boost : seulement s'il est en stock (constat 8).
+local function refreshBoostKeys()
+	local current = device()
+	local stock = RefonteView.BoostStock()
+	for _, kind in BOOST_KINDS do
+		local entry = tiles[kind]
+		if entry then
+			entry.key.set(current)
+			if (stock[kind] or 0) <= 0 then
+				entry.key.frame.Visible = false
+			end
+		end
+	end
+end
+
 local function refreshKeys()
 	local current = device()
 	for _, entry in tiles do
 		entry.key.set(current)
 	end
 	promptKey.set(current)
+	refreshBoostKeys()
 end
 
 -- ===== Solde (montant qui roule, rebond à chaque gain) =====
@@ -301,47 +329,61 @@ local function shortWait(seconds: number): string
 end
 
 -- Boost épuisé : quand il revient, d'après le cycle du cadeau du jour (DailyRules.GiftsUntilBoost) ; vide si le
--- cadeau n'est pas encore publié par le serveur (on ne promet rien).
-local function emptyBoostText(kind: "Party" | "Speed"): string
+-- cadeau n'est pas encore publié par le serveur (on ne promet rien). 2e valeur : vrai pour « Jour 2 » (pictogramme
+-- cadeau devant, constat 7).
+local function emptyBoostText(kind: "Party" | "Speed"): (string, boolean)
 	if player:GetAttribute(ATTR.DailyNextDay) == nil or player:GetAttribute(ATTR.DailyReadyAt) == nil then
-		return ""
+		return "", false
 	end
 	local offset, day = DailyRules.GiftsUntilBoost(RefonteView.Number(ATTR.DailyNextDay), kind)
 	if offset == nil or day == nil then
-		return ""
+		return "", false
 	end
 	if offset > 0 then
-		return Strings.Fill(S.Hud.BoostDay, { day = day })
+		return Strings.Fill(S.Hud.BoostDay, { day = day }), true
 	end
 	local wait = RefonteView.Number(ATTR.DailyReadyAt) - RefonteView.ServerNow()
 	if wait <= 0 then
-		return S.Hud.BoostInGift
+		return S.Hud.BoostInGift, false
 	end
-	return Strings.Fill(S.Hud.BoostIn, { time = shortWait(wait) })
+	return Strings.Fill(S.Hud.BoostIn, { time = shortWait(wait) }), false
 end
 
 local function refreshBoosts()
 	local stock = RefonteView.BoostStock()
 	for _, kind in BOOST_KINDS do
 		local left = RefonteView.BoostLeft(kind)
-		local pill = boostPills[kind]
-		pill.frame.Visible = left > 0
-		pill.time.Text = RefonteView.Clock(left)
-		pill.time.TextColor3 = if left <= 10 then C.Lantern else C.Snow
 		local count = stock[kind] or 0
 		local available = count > 0 or left > 0
 		local label = boostLabels[kind]
+		local dayText = false
 		if left > 0 then
-			label.Text = RefonteView.Clock(left)
+			label.Text = RefonteView.Clock(left) -- pendant l'effet : minuteur (plus de pastille en bas, constat 3)
 		elseif count > 0 then
 			label.Text = Strings.Fill(S.Hud.StockFree, { n = count })
 		else
-			label.Text = emptyBoostText(kind) -- jamais « Gratuit ×0 »
+			label.Text, dayText = emptyBoostText(kind) -- jamais « Gratuit ×0 »
 		end
 		label.Visible = label.Text ~= ""
-		label.TextColor3 = if available then C.Gold else C.Frost
-		-- Épuisé : icône grisée (fond plus clair, image estompée), en plus du texte « quand il revient ».
+		label.TextColor3 = if left > 0 and left <= BOOST_WARN_SECONDS
+			then C.Lantern
+			elseif available then C.Gold
+			else C.Frost
+		boostGifts[kind].Visible = dayText
+		local padding = label:FindFirstChildOfClass("UIPadding")
+		if padding then
+			padding.PaddingLeft = UDim.new(0, if dayText then 28 else 6) -- place du pictogramme cadeau
+		end
+		-- Pendant l'effet : anneau doré sur la tuile (Lanterne les 10 dernières secondes), sinon cadre bois.
 		local entry = tiles[kind]
+		local ring = entry.button:FindFirstChild("Wood") :: UIStroke?
+		if ring then
+			ring.Color = if left > 0 and left <= BOOST_WARN_SECONDS
+				then C.Lantern
+				elseif left > 0 then C.Gold
+				else C.Wood
+		end
+		-- Épuisé : icône grisée (fond plus clair, image estompée), en plus du texte « quand il revient ».
 		entry.button.BackgroundTransparency = if available then Components.panelTransparency() else 0.4
 		local faded = if available then 0 else 0.55
 		for _, child in entry.icon:GetChildren() do
@@ -352,6 +394,7 @@ local function refreshBoosts()
 			end
 		end
 	end
+	refreshBoostKeys()
 	-- Fête : contour doré du solde pendant l'effet (REFONTE §7).
 	local stroke = balanceFrame:FindFirstChild("Wood") :: UIStroke?
 	if stroke then
@@ -383,6 +426,28 @@ local function nextToast()
 	end)
 end
 
+-- ===== Planche : largeur selon la largeur utile (constat 1) =====
+
+local function layoutBoard()
+	local current = screen
+	if current == nil then
+		return
+	end
+	local size = current.gui.AbsoluteSize
+	local scale = math.max(current.scale.Scale, 0.01)
+	if size.X <= 0 then
+		return
+	end
+	local layout = HudLayout.Board(size.X / scale)
+	board.Size = UDim2.fromOffset(layout.width, 56)
+	boardTitle.Size = UDim2.fromOffset(layout.title, 36)
+	boardTrack.Position = UDim2.fromOffset(layout.trackX, 20)
+	boardTrack.Size = UDim2.fromOffset(layout.bar, 16)
+	boardCount.Position = UDim2.fromOffset(layout.countX, 10)
+	boardCount.Size = UDim2.fromOffset(layout.count, 36)
+	boardGoal.Position = UDim2.fromOffset(layout.goalX, 8)
+end
+
 -- ===== Construction =====
 
 local function build(playerGui: Instance)
@@ -411,7 +476,7 @@ local function build(playerGui: Instance)
 		Name = "Balance",
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, MARGIN_X, 1, -MARGIN_Y),
-		Size = UDim2.fromOffset(280, 72),
+		Size = UDim2.fromOffset(260, 72), -- 64 -> 324 : libre de l'invite jusqu'à 120 % (relecture §2)
 	})
 	RefonteKit.Wood(balanceFrame)
 	Icons.Make(balanceFrame, "Coin", {
@@ -456,33 +521,16 @@ local function build(playerGui: Instance)
 		Visible = false,
 	}, 24)
 
-	-- Pastilles des boosts actifs (à droite du solde) : icône + minuteur.
-	for index, kind in { "Party", "Speed" } do
-		local pill = Components.panel(parent, {
-			Name = kind .. "Active",
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, MARGIN_X + 280 + 12 + (index - 1) * 76, 1, -MARGIN_Y),
-			Size = UDim2.fromOffset(68, 72),
-			Visible = false,
-		})
-		Components.stroke(pill, C.Gold, 2, "Ring")
-		Icons.Make(pill, kind, { Position = UDim2.fromOffset(16, 4), Size = UDim2.fromOffset(36, 36) })
-		local time = Components.label(pill, {
-			Name = "Time",
-			Position = UDim2.fromOffset(2, 42),
-			Size = UDim2.fromOffset(64, 26),
-			FontFace = Theme.Fonts.Bold,
-			TextXAlignment = Enum.TextXAlignment.Center,
-		}, 22)
-		boostPills[kind] = { frame = pill, time = time }
-	end
+	-- Plus de pastilles de boosts actifs en bas (elles passaient sous l'invite, constat 3) : la tuile du boost à droite
+	-- porte l'anneau doré et le minuteur.
 
 	-- Colonne droite : boosts gratuits (Fête ×2 et Vitesse) ; toucher = utiliser un boost du stock.
 	for index, kind in BOOST_KINDS do
-		local y = BOOST_TOP + (index - 1) * BOOST_STEP
-		local entry = RefonteKit.IconTile(parent, kind, nil, nil, {
+		local y = HudLayout.BoostY(index)
+		-- Glyphe croix droite / R (même touche que le cadeau) : montré seulement si le boost est en stock (constat 8).
+		local entry = RefonteKit.IconTile(parent, kind, Enum.KeyCode.DPadRight, "R", {
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -BOOST_MARGIN_X, 0, y),
+			Position = UDim2.new(1, -MARGIN_X, 0, y),
 			Size = UDim2.fromOffset(TILE, TILE),
 		})
 		entry.name.AnchorPoint = Vector2.new(1, 0.5)
@@ -500,41 +548,55 @@ local function build(playerGui: Instance)
 			entry.name.Visible = false
 		end)
 		tiles[kind] = entry
-		-- Étiquette exactement sous l'icône (même bord droit, même largeur), 2 lignes au plus.
+		-- Étiquette d'une ligne sous l'icône (120 × 26, 20 px), alignée sur son bord droit (constat 7) ; pictogramme
+		-- cadeau devant « Jour 2 ».
 		local label = Components.label(parent, {
 			Name = kind .. "Stock",
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -BOOST_MARGIN_X, 0, y + TILE + 4),
-			Size = UDim2.fromOffset(TILE, BOOST_LABEL_H),
+			Position = UDim2.new(1, -MARGIN_X, 0, y + TILE + 4),
+			Size = UDim2.fromOffset(BOOST_LABEL_W, BOOST_LABEL_H),
 			BackgroundColor3 = C.NightDeep,
 			BackgroundTransparency = 0.15,
 			FontFace = Theme.Fonts.Bold,
-			TextXAlignment = Enum.TextXAlignment.Center,
-		}, 18)
-		Components.padding(label, 0.04, 0.04)
+			TextWrapped = false,
+			TextXAlignment = Enum.TextXAlignment.Right,
+		}, 20)
+		make("UIPadding", {
+			PaddingLeft = UDim.new(0, 28),
+			PaddingRight = UDim.new(0, 8),
+			PaddingTop = UDim.new(0, 2),
+			PaddingBottom = UDim.new(0, 2),
+		}, label)
 		Components.corner(label, 0.4)
+		boostGifts[kind] = Icons.Make(label, "Gift", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, -24, 0.5, 0),
+			Size = UDim2.fromOffset(20, 20),
+			Visible = false,
+		})
 		boostLabels[kind] = label
 	end
 
 	-- Planche « Réveil de la station » (haut centre) + prochain achat (guidage permanent).
+	-- Largeur et positions internes posées par layoutBoard (HudLayout.Board : 600 px jusqu'à 110 %, puis plus étroite).
 	board = Components.panel(parent, {
 		Name = "Board",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, MARGIN_Y),
-		Size = UDim2.fromOffset(600, 56),
+		Size = UDim2.fromOffset(HudLayout.BoardMax, 56),
 		BackgroundColor3 = C.Wood,
 		Visible = false,
 	})
 	RefonteKit.Wood(board)
 	Icons.Make(board, "Lantern", { Position = UDim2.fromOffset(12, 10), Size = UDim2.fromOffset(36, 36) })
-	Components.label(board, {
+	boardTitle = Components.label(board, {
 		Name = "Title",
 		Position = UDim2.fromOffset(54, 10),
 		Size = UDim2.fromOffset(220, 36),
 		FontFace = Theme.Fonts.Bold,
 		Text = S.Hud.Awakening,
 	}, 24)
-	local track = make("Frame", {
+	boardTrack = make("Frame", {
 		Name = "Track",
 		Position = UDim2.fromOffset(284, 20),
 		Size = UDim2.fromOffset(170, 16),
@@ -542,13 +604,13 @@ local function build(playerGui: Instance)
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, board) :: Frame
-	Components.corner(track, 0.5)
+	Components.corner(boardTrack, 0.5)
 	boardFill = make("Frame", {
 		Name = "Fill",
 		Size = UDim2.fromScale(0, 1),
 		BackgroundColor3 = C.Gold,
 		BorderSizePixel = 0,
-	}, track) :: Frame
+	}, boardTrack) :: Frame
 	Components.corner(boardFill, 0.5)
 	boardCount = Components.label(board, {
 		Name = "Count",
@@ -557,12 +619,18 @@ local function build(playerGui: Instance)
 		FontFace = Theme.Fonts.Bold,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, 24)
-	local goal = Icons.Make(board, "Notebook", { Position = UDim2.fromOffset(548, 8), Size = UDim2.fromOffset(40, 40) })
-	Icons.Make(goal, "Lock", {
+	boardGoal = Icons.Make(board, "Notebook", { Position = UDim2.fromOffset(548, 8), Size = UDim2.fromOffset(40, 40) })
+	-- Cadenas DANS le cadre du carnet, sur un rond Nuit cerclé (constat 13) : il dit « le carnet est le but ».
+	local lock = Icons.Make(boardGoal, "Lock", {
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.fromScale(1.1, 1.1),
+		Position = UDim2.fromScale(0.95, 0.95),
 		Size = UDim2.fromScale(0.5, 0.5),
+		BackgroundColor3 = C.NightDeep,
+		BackgroundTransparency = 0,
+		ZIndex = 2,
 	})
+	Components.corner(lock, 0.5)
+	Components.stroke(lock, C.Night, 2, "Outline")
 
 	nextChip = Components.panel(parent, {
 		Name = "Next",
@@ -596,12 +664,12 @@ local function build(playerGui: Instance)
 	Components.corner(toast, 0.3)
 	Components.stroke(toast, C.Gold, 2, "Gold")
 
-	-- Haut droite : niveau (badge + barre d'XP fine) puis étoiles.
+	-- Haut droite : une seule colonne (constats 1 et 2) : étoiles, puis niveau (badge + barre d'XP) juste dessous.
 	local stars = Components.panel(parent, {
 		Name = "Stars",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -MARGIN_X, 0, MARGIN_Y),
-		Size = UDim2.fromOffset(140, 56),
+		Size = UDim2.fromOffset(RIGHT_W, 56),
 	})
 	RefonteKit.Wood(stars)
 	starsText = Components.label(stars, {
@@ -614,8 +682,8 @@ local function build(playerGui: Instance)
 	levelFrame = Components.panel(parent, {
 		Name = "Level",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -(MARGIN_X + 140 + 12), 0, MARGIN_Y),
-		Size = UDim2.fromOffset(190, 56),
+		Position = UDim2.new(1, -MARGIN_X, 0, HudLayout.LevelTop()),
+		Size = UDim2.fromOffset(RIGHT_W, 56),
 		Visible = false,
 	})
 	RefonteKit.Wood(levelFrame)
@@ -645,10 +713,11 @@ local function build(playerGui: Instance)
 	xpText = Components.label(levelFrame, {
 		Name = "Xp",
 		Position = UDim2.fromOffset(100, 4),
-		Size = UDim2.fromOffset(82, 22),
-		TextColor3 = C.Frost,
+		Size = UDim2.fromOffset(82, 24),
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.Snow,
 		TextXAlignment = Enum.TextXAlignment.Right,
-	}, 18)
+	}, 20) -- 20 px Neige (constat 14 : 18 px Givre illisible à 2-3 m)
 	local xpTrack = make("Frame", {
 		Name = "XpTrack",
 		Position = UDim2.fromOffset(62, 32),
@@ -731,8 +800,13 @@ function RefonteHud.Init(dependencies: Deps)
 	deps = dependencies
 	local playerGui = player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui")
 	build(playerGui)
-	local gui = (screen :: Components.ScaledScreen).gui
+	local scaled = screen :: Components.ScaledScreen
+	local gui = scaled.gui
 	gui.Enabled = true
+	-- Planche recalculée quand l'écran ou la Taille d'interface change (UIScale).
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutBoard)
+	scaled.scale:GetPropertyChangedSignal("Scale"):Connect(layoutBoard)
+	layoutBoard()
 
 	local watched: { [string]: () -> () } = {
 		[ATTR.Cents] = refreshBalance,
@@ -765,7 +839,7 @@ function RefonteHud.Init(dependencies: Deps)
 	refreshGiftDot()
 	refreshKeys()
 	Components.connect(deps.input, "DeviceChanged", refreshKeys)
-	for _, key in { "Gift", "Journal", "Station", "Settings" } do
+	for _, key in { "Gift", "Journal", "Station", "Settings", "Party", "Speed" } do
 		introduce(key)
 	end
 	-- Minuteurs (boosts, cadeau prêt) : 1 fois par seconde, pas de boucle par image.
@@ -876,9 +950,12 @@ function RefonteHud.Explain(cents: number)
 end
 
 -- Pièce qui saute de `from` (pixels écran absolus) vers le solde, puis « +5,00 € » en Or sous le solde.
--- `small` : pièce d'un employé (plus petite, même montant à l'arrivée).
+-- `small` : pièce d'un employé (plus petite et MUETTE : son montant rejoint le « +x € » cumulé toutes les 3 s au
+-- plus, relecture ui-ux constat 9).
 function RefonteHud.FlyCoin(from: Vector2, cents: number, small: boolean?)
-	RefonteHud.Explain(cents)
+	if not small then
+		RefonteHud.Explain(cents)
+	end
 	local parent = root()
 	if parent == nil or not visible then
 		return
@@ -900,7 +977,7 @@ function RefonteHud.FlyCoin(from: Vector2, cents: number, small: boolean?)
 	})
 	local function land()
 		coin:Destroy()
-		Feedback.Play("CoinLand", { gui = balanceFrame, text = `+{Format.Money(cents)}` })
+		Feedback.Play("CoinLand", { gui = balanceFrame, text = if small then nil else `+{Format.Money(cents)}` })
 	end
 	if Components.reducedMotion() then
 		land()

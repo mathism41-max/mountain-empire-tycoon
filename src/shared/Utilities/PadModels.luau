@@ -1,0 +1,179 @@
+--!strict
+-- PadModels : modèles 3D des plaques d'Émile et du guidage (lot P5 de l'Art, DEC-050) : copie de MET_Pad_Small / MET_Pad_Work posée au centre de la dalle (serveur), empreintes et flèche de la Lueur (client), avec repli greybox si l'Art est absent (tests, place sans assets). Propriétaire : lead-luau-developer.
+-- Modèles attendus sous ReplicatedStorage.MET_Assets.Pads (docs/reports/import-p5-2026-12-07.md) ; pièces nommées
+-- d'après la fiche de l'Art (`<Modèle>_<Clé>` : _WoodLight, _Ring, _Light, _Iron, _Cage, _Timber ; _Glow, _Night).
+-- Règles (skill roblox-performance-review) :
+-- - UNE copie par plaque (au plus 2 plaques visibles par joueur), aucune boucle par objet ni par image ici.
+-- - Le pivot de la copie est ramené au CENTRE DE LA DALLE, au niveau du sol : RefonteView.Pads (position) et le test
+--   « sur la plaque » (PadRules.InSquare dans le repère du pivot) restent justes alors que l'emprise du modèle
+--   inclut la lanterne (7 × 7 studs pour une dalle de 6 × 6). Le bas du modèle est 0,25 stud sous la neige (fiche).
+-- - Couleurs d'état : jamais ici (le client les pose localement, PadGuide + PadRules.RingLook).
+-- - Aucun texte « ALPIKA » : le modèle n'en porte pas ; le panneau flottant du client affiche le prix (DEC-050).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local PadRules = require(script.Parent.PadRules)
+
+local PadModels = {}
+
+PadModels.AssetsFolder = "MET_Assets"
+local PAD_ASSETS: { [string]: string } = { Small = "Pads/MET_Pad_Small", Work = "Pads/MET_Pad_Work" }
+PadModels.PadAssets = table.freeze(PAD_ASSETS)
+PadModels.FootprintAsset = "Pads/MET_Pad_Footprint_A"
+PadModels.ArrowAsset = "Pads/MET_Pad_GuideArrow_A"
+PadModels.Sink = 0.25 -- studs : bas du modèle sous la neige (fiche pad_small / pad_work, « Pose »)
+PadModels.NightTransparency = 0.4 -- contour Nuit des empreintes (posé par le code, fiche pad_footprint)
+
+local GLOW = Color3.fromHex("6FD0FF") -- Lueur de la charte (repli des empreintes)
+local FALLBACK_COLORS: { [string]: Color3 } = {
+	Work = Color3.fromRGB(80, 170, 90),
+	Small = Color3.fromRGB(230, 190, 70),
+}
+
+-- Modèle de l'Art « Dossier/Nom » sous ReplicatedStorage.MET_Assets, nil s'il est absent ou n'est pas un Model.
+function PadModels.FindAsset(path: string): Model?
+	local folderName, assetName = string.match(path, "^([%w_]+)/([%w_]+)$")
+	if folderName == nil or assetName == nil then
+		return nil
+	end
+	local root = ReplicatedStorage:FindFirstChild(PadModels.AssetsFolder)
+	local folder = if root then root:FindFirstChild(folderName) else nil
+	local asset = if folder then folder:FindFirstChild(assetName) else nil
+	if asset and asset:IsA("Model") then
+		return asset
+	end
+	return nil
+end
+
+-- Pièce d'un modèle de l'Art par sa clé : nom exact (`Ring`) ou suffixe `_Ring` (`MET_Pad_Small_Ring`).
+function PadModels.FindPiece(root: Instance, key: string): BasePart?
+	local suffix = "_" .. key
+	for _, descendant in root:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			local name = descendant.Name
+			if name == key or string.sub(name, -#suffix) == suffix then
+				return descendant
+			end
+		end
+	end
+	return nil
+end
+
+-- ===== Plaque (serveur) =====
+
+-- Plaque posée : `ground` = CFrame du centre de la dalle au niveau de la neige (yaw de la vallée et du gabarit).
+-- Renvoie le Model (pivot = `ground`) et vrai si c'est le modèle de l'Art (faux : repli greybox carré).
+function PadModels.CreatePad(kind: PadRules.PadModelKind, ground: CFrame): (Model, boolean)
+	local asset = PadModels.FindAsset(PadModels.PadAssets[kind])
+	if asset then
+		local model = asset:Clone()
+		model.PrimaryPart = nil
+		local pivot = model:GetPivot()
+		local wood = PadModels.FindPiece(model, "WoodLight")
+		local offset = if wood then pivot:PointToObjectSpace(wood.Position) else Vector3.zero
+		for _, descendant in model:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				descendant.Anchored = true
+				descendant.CanTouch = false
+				if not descendant.CanCollide then
+					descendant.CanQuery = false
+				end
+			end
+		end
+		model:PivotTo(ground * CFrame.new(-offset.X, -PadModels.Sink, -offset.Z))
+		model.WorldPivot = ground
+		return model, true
+	end
+	-- Repli (Art absent) : dalle carrée plate de la taille de la plaque, sans collision.
+	local side = PadRules.Side[kind]
+	local model = Instance.new("Model")
+	local part = Instance.new("Part")
+	part.Name = "Plate"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.Size = Vector3.new(side, 0.1, side)
+	part.Color = FALLBACK_COLORS[kind]
+	part.Material = Enum.Material.SmoothPlastic
+	part.CFrame = ground * CFrame.new(0, 0.05, 0)
+	part.Parent = model
+	model.WorldPivot = ground
+	return model, false
+end
+
+-- ===== Empreintes et flèche du guidage (client) =====
+
+export type MarkerKind = "Footprint" | "Arrow"
+export type Marker = {
+	root: Instance, -- Model de l'Art ou Part de repli
+	glow: { BasePart },
+	night: { BasePart },
+	art: boolean,
+}
+
+-- Une empreinte (ou la flèche de fin) dans `parent` : copie du modèle de l'Art, sinon pièce Neon de repli.
+-- Toutes les pièces : ancrées, sans collision, ni contact, ni rayon, sans ombre. Créée cachée.
+function PadModels.NewMarker(kind: MarkerKind, parent: Instance): Marker
+	local asset = PadModels.FindAsset(if kind == "Arrow" then PadModels.ArrowAsset else PadModels.FootprintAsset)
+	local marker: Marker
+	if asset then
+		local model = asset:Clone()
+		model.PrimaryPart = nil
+		model.Name = kind
+		local glow: { BasePart } = {}
+		local night: { BasePart } = {}
+		for _, descendant in model:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				descendant.Anchored = true
+				descendant.CanCollide = false
+				descendant.CanQuery = false
+				descendant.CanTouch = false
+				descendant.CastShadow = false
+				if string.sub(descendant.Name, -6) == "_Night" then
+					table.insert(night, descendant)
+				else
+					table.insert(glow, descendant)
+				end
+			end
+		end
+		marker = { root = model, glow = glow, night = night, art = true }
+	else
+		local part = Instance.new("Part")
+		part.Name = kind
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Material = Enum.Material.Neon
+		part.Color = GLOW
+		part.Size = if kind == "Arrow" then Vector3.new(1.6, 0.08, 1.9) else Vector3.new(0.9, 0.08, 1.5)
+		marker = { root = part, glow = { part }, night = {}, art = false }
+	end
+	PadModels.SetMarkerTransparency(marker, 1)
+	marker.root.Parent = parent
+	return marker
+end
+
+-- Pose : `cframe` au sol (pointe vers son LookVector, -Z).
+function PadModels.PlaceMarker(marker: Marker, cframe: CFrame)
+	local root = marker.root
+	if root:IsA("Model") then
+		root:PivotTo(cframe)
+	elseif root:IsA("BasePart") then
+		root.CFrame = cframe
+	end
+end
+
+-- Transparence de la Lueur (1 = cachée) ; le contour Nuit garde au moins 0,4 et se cache avec elle.
+function PadModels.SetMarkerTransparency(marker: Marker, transparency: number)
+	for _, part in marker.glow do
+		part.Transparency = transparency
+	end
+	local outline = if transparency >= 1 then 1 else math.max(transparency, PadModels.NightTransparency)
+	for _, part in marker.night do
+		part.Transparency = outline
+	end
+end
+
+return table.freeze(PadModels)

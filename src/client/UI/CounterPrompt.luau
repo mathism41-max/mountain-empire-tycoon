@@ -10,7 +10,10 @@
 -- - Patience : anneau animé par UN Tween à chaque changement d'attribut (aucune boucle par image) ; 0 = infinie
 --   (barre pleine, fixe). Joueur loin et poste sans employé : la bulle passe en « … ».
 -- - Lecture du tapis 5 fois par seconde (distance horizontale au repère MatX / MatZ).
--- - Employés (ProgressEvent « Coin », 2026-12-07) : petite pièce depuis le comptoir + montant, au plus ≈ 1 par seconde.
+-- - Employés (ProgressEvent « Coin », 2026-12-07) : petite pièce MUETTE depuis le comptoir (relecture ui-ux constat 9 :
+--   leur montant est cumulé au solde, un « +x € » au plus toutes les 3 s, RefonteHud) ; l'encaissement du joueur garde
+--   son « +5,00 € » immédiat.
+-- - Bulle mise à l'échelle de l'écran (constat 12, Components.worldScale) : lisible sur une télé 1080p.
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -38,11 +41,13 @@ local CHAIN_SECONDS = 1.5 -- encaissements enchaînés : la hauteur du son monte
 local CHAIN_STEP = 0.03
 local CHAIN_MAX = 8
 local FOLDER_NAME = "MET_RefonteClient"
+local BUBBLE_SIZE = Vector2.new(200, 84) -- pixels de référence 720 (mis à l'échelle de l'écran, constat 12)
 
 export type Deps = {
 	send: (name: string, ...any) -> boolean,
 	isBlocked: () -> boolean,
 	hud: any?, -- RefonteHud : FlyCoin, Explain, BalanceGui, Toast
+	getUiScalePreference: (() -> number)?, -- réglage « Taille de l'interface » (bulles flottantes)
 }
 
 export type Offer = { post: string, ready: boolean, position: Vector3, staffed: boolean }
@@ -50,6 +55,7 @@ export type Offer = { post: string, ready: boolean, position: Vector3, staffed: 
 type BubbleView = {
 	anchor: Part,
 	gui: BillboardGui,
+	content: Frame,
 	icon: Frame,
 	price: TextLabel,
 	queue: TextLabel,
@@ -67,6 +73,7 @@ local positions: { [string]: Vector3 } = {}
 local offer: Offer? = nil
 local chain = 0
 local lastServe = 0
+local bubbleScale = 1
 
 local function clientFolder(): Folder
 	local existing = Workspace:FindFirstChild(FOLDER_NAME)
@@ -97,16 +104,23 @@ local function createBubble(post: string, position: Vector3): BubbleView
 		AlwaysOnTop = true,
 		LightInfluence = 0,
 		MaxDistance = 160,
-		Size = UDim2.fromOffset(200, 84),
+		Size = UDim2.fromOffset(BUBBLE_SIZE.X * bubbleScale, BUBBLE_SIZE.Y * bubbleScale),
 		StudsOffsetWorldSpace = Vector3.new(0, 10, 0),
 		Enabled = false,
 	}, anchor) :: BillboardGui
+	-- Cadre dessiné en pixels de référence, mis à l'échelle de l'écran par un UIScale (Components.scaleBillboard).
+	local content = make("Frame", {
+		Name = "Content",
+		Size = UDim2.fromOffset(BUBBLE_SIZE.X, BUBBLE_SIZE.Y),
+		BackgroundTransparency = 1,
+	}, gui) :: Frame
+	Components.scaleBillboard(gui, content, BUBBLE_SIZE, bubbleScale)
 	local panel = make("Frame", {
 		Name = "Panel",
 		Size = UDim2.new(1, 0, 0, 70),
 		BackgroundColor3 = C.Snow,
 		BorderSizePixel = 0,
-	}, gui) :: Frame
+	}, content) :: Frame
 	Components.corner(panel, 0.3)
 	Components.stroke(panel, C.NightDeep, 2, "Outline")
 	local icon = Icons.Make(panel, "Pass", { Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(46, 46) })
@@ -156,11 +170,12 @@ local function createBubble(post: string, position: Vector3): BubbleView
 		BackgroundColor3 = C.Snow,
 		BorderSizePixel = 0,
 		ZIndex = 0,
-	}, gui)
+	}, content)
 	tip.ZIndex = 0
 	return {
 		anchor = anchor,
 		gui = gui,
+		content = content,
 		icon = icon,
 		price = price,
 		queue = queue,
@@ -213,6 +228,13 @@ end
 local function step()
 	local blocked = deps.isBlocked()
 	local feet = RefonteView.CharacterPosition()
+	local scale = Components.worldScale(deps.getUiScalePreference)
+	if math.abs(scale - bubbleScale) >= 0.01 then
+		bubbleScale = scale
+		for _, view in bubbles do
+			Components.scaleBillboard(view.gui, view.content, BUBBLE_SIZE, scale)
+		end
+	end
 	local seen: { [string]: boolean } = {}
 	local best: Offer? = nil
 	for _, counter in RefonteView.Counters() do
@@ -283,7 +305,8 @@ function CounterPrompt.Activate()
 end
 
 -- Pièce qui saute du comptoir `post` vers le solde (« +5,00 € » à l'arrivée) ; comptoir hors de l'écran ou inconnu :
--- « +5,00 € » directement sur le solde. `small` : pièce d'un employé (plus petite, son discret).
+-- « +5,00 € » directement sur le solde. `small` : pièce d'un employé (plus petite, muette ; hors de l'écran : rien,
+-- son montant apparaît dans le « +x € » cumulé du solde).
 local function flyFromCounter(post: string?, cents: number, small: boolean)
 	local position = if post then positions[post] else nil
 	local camera = Workspace.CurrentCamera
@@ -297,7 +320,7 @@ local function flyFromCounter(post: string?, cents: number, small: boolean)
 	end
 	if from and deps.hud then
 		Components.call(deps.hud, "FlyCoin", from, cents, small)
-	else
+	elseif not small then
 		Components.call(deps.hud, "Explain", cents)
 		Feedback.Play("CoinLand", {
 			gui = Components.call(deps.hud, "BalanceGui"),

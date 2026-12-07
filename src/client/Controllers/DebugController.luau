@@ -1,5 +1,5 @@
 --!strict
--- DebugController : raccourci de test réservé à Studio (F7 = afficher le solde et l'objectif répliqués) et journal des ActionResult. Propriétaire : lead-luau-developer.
+-- DebugController : raccourci de test réservé à Studio (F7 = afficher le solde et l'objectif répliqués), journal des ActionResult et planche des icônes (UI/IconSheet, aussi en place de test). Propriétaire : lead-luau-developer.
 -- Inactif hors Studio. AUCUNE intention envoyée au serveur : le client lit seulement les attributs posés par
 -- EconomyService (Cents) et ObjectiveService (CurrentObjective, ObjectivesCompleted). Les primes et le solde
 -- se pilotent côté serveur (MET_Debug), jamais depuis le client (GDD §8 critère 16).
@@ -15,6 +15,7 @@ local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
 
+local IconSheet = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("IconSheet"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 
 local ATTR = ClientContract.PlayerAttributes
@@ -40,6 +41,9 @@ local function describeEconomy(player: Player): string
 end
 
 function DebugController.Start()
+	-- Planche des icônes (constat 4 de la relecture ui-ux) : Studio ET places de test publiées (capture sur PS5) ;
+	-- IconSheet.Bind ne fait rien ailleurs.
+	IconSheet.Bind()
 	if not RunService:IsStudio() then
 		return
 	end

@@ -3,6 +3,9 @@
 -- En attendant les images 512 x 512 dessinées pour Mountain Empire par l'Art (REFONTE_UI §2, « icônes ») : chaque
 -- clé a un `image` (vide pour l'instant) et un pictogramme de repli (emoji rendu par Roblox). Renseigner `image`
 -- ("rbxassetid://…") suffit pour passer à l'image, sans toucher aux écrans. Aucune icône copiée d'un autre jeu.
+-- Passe PS5 (relecture ui-ux du 2026-12-07, constats 4 et 6) : emoji récents remplacés par des anciens (💺, 🍩, 🏡,
+-- 🏠) ; U+FE0F (présentation emoji) ajouté aux glyphes « texte par défaut » (⚙ ⛷ ❄ ⏱ ✔ ⛱ ⛑ ❤) ; pictogrammes
+-- dessinés par table (DRAWN), genre inconnu -> étoile. Contrôle : UI/IconSheet (planche de toutes les clés, débogage).
 
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -25,20 +28,20 @@ local ICONS: { [string]: IconSpec } = {
 	Gift = icon("🎁"),
 	Journal = icon("📖"),
 	Station = icon("🌲"),
-	Settings = icon("⚙"),
+	Settings = icon("⚙\u{FE0F}"),
 	Party = icon("🎉"),
 	Speed = icon("👟"),
 	Coin = drawn("Coin"), -- pièce d'or « € » (l'emoji 🪙 n'est pas rendu par Roblox)
-	Skier = icon("⛷"),
+	Skier = icon("⛷\u{FE0F}"),
 	Star = icon("⭐"),
 	Lock = icon("🔒"),
-	Flake = icon("❄"),
-	Clock = icon("⏱"),
-	Check = icon("✔"),
+	Flake = icon("❄\u{FE0F}"),
+	Clock = icon("⏱\u{FE0F}"),
+	Check = icon("✔\u{FE0F}"),
 	Notebook = icon("📒"),
 	Lantern = icon("🏮"),
 	-- Genres d'objets (boutons au sol, sous-améliorations)
-	Slope = icon("⛷"),
+	Slope = icon("⛷\u{FE0F}"),
 	TBar = icon("🎿"),
 	Chair = icon("🚠"),
 	Rental = icon("🏠"),
@@ -49,20 +52,20 @@ local ICONS: { [string]: IconSpec } = {
 	Groomer = icon("🚜"),
 	GroomerMachine = icon("🚜"),
 	FirSmall = icon("🌲"),
-	Bench = icon("🪑"),
+	Bench = icon("💺"), -- 🪑 (emoji 12.0) absent de la police Roblox (relecture ui-ux constat 4)
 	Bunting = icon("🎏"),
 	Lamp = icon("🏮"),
 	SledWood = icon("🛷"),
 	FlagPole = icon("🚩"),
-	Deckchair = icon("⛱"),
+	Deckchair = icon("⛱\u{FE0F}"),
 	OldSignGreen = icon("📋"),
 	OldSignBlue = icon("📋"),
-	OldStation = icon("🏚"),
+	OldStation = icon("🏠"), -- 🏚 à risque (constat 4) ; image dessinée à venir
 	Hire = icon("🙋"),
 	-- Demandes au comptoir
 	Pass = icon("🎫"),
-	Pack = icon("⛑"),
-	Snack = icon("🥞"),
+	Pack = icon("⛑\u{FE0F}"),
+	Snack = icon("🍩"), -- 🥞 absent de la police Roblox (constat 4)
 	-- Branches de l'arbre
 	ACC = icon("🎫"),
 	REM = icon("🚡"),
@@ -71,10 +74,10 @@ local ICONS: { [string]: IconSpec } = {
 	EQU = icon("👥"),
 	EVE = icon("🎏"),
 	REP = icon("⭐"),
-	VIL = icon("🏘"),
+	VIL = icon("🏡"), -- 🏘 absent de la police Roblox (constat 4)
 	-- Qualités des employés
-	TraitSpeed = icon("⏱"),
-	TraitKindness = icon("❤"),
+	TraitSpeed = icon("⏱\u{FE0F}"),
+	TraitKindness = icon("❤\u{FE0F}"),
 	TraitExtra = icon("👥"),
 }
 
@@ -98,6 +101,16 @@ local Icons = {}
 function Icons.Get(key: string?): IconSpec
 	local spec = if key then ICONS[key] else nil
 	return spec or ICONS.Star
+end
+
+-- Toutes les clés, triées (planche de contrôle UI/IconSheet).
+function Icons.Keys(): { string }
+	local keys: { string } = {}
+	for key in ICONS do
+		table.insert(keys, key)
+	end
+	table.sort(keys)
+	return keys
 end
 
 function Icons.ForEffect(effect: string): string
@@ -156,15 +169,31 @@ local function makeCoin(frame: Frame): Frame
 	return disc
 end
 
+-- Pictogrammes dessinés en cadres Roblox, par genre (`drawn`).
+local DRAWN: { [string]: (Frame) -> Frame } = {
+	Coin = makeCoin,
+}
+
 -- Change le pictogramme d'un cadre créé par Icons.Make.
 function Icons.Set(frame: Frame, key: string?)
 	local spec = Icons.Get(key)
 	local image = frame:FindFirstChild("Image") :: ImageLabel?
 	local glyph = frame:FindFirstChild("Glyph") :: TextLabel?
 	local drawnFrame = frame:FindFirstChild("Drawn") :: Frame?
-	if spec.image == "" and spec.drawn ~= nil then
+	local maker = if spec.image == "" and spec.drawn ~= nil then DRAWN[spec.drawn :: string] else nil
+	if spec.image == "" and spec.drawn ~= nil and maker == nil then
+		spec = ICONS.Star -- genre dessiné inconnu : étoile (jamais une pièce par défaut)
+	end
+	if maker ~= nil and spec.drawn ~= nil then
+		-- Un cadre déjà dessiné d'un autre genre est refait (attribut DrawnKind).
+		if drawnFrame and drawnFrame:GetAttribute("DrawnKind") ~= spec.drawn then
+			drawnFrame:Destroy()
+			drawnFrame = nil
+		end
 		if drawnFrame == nil then
-			drawnFrame = makeCoin(frame) -- seul pictogramme dessiné pour l'instant (« Coin »)
+			local created = maker(frame)
+			created:SetAttribute("DrawnKind", spec.drawn)
+			drawnFrame = created
 		end
 		(drawnFrame :: Frame).Visible = true
 		if glyph then

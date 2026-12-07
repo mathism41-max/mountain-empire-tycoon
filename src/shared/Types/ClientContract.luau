@@ -114,6 +114,7 @@ local PadAttributes = table.freeze({
 	Condition = "Condition", -- string : condition affichée si Locked (ex. "Stars2"), "" sinon
 	HoldSeconds = "HoldSeconds", -- number : 0 ou 0,5 (confort client au-delà de 50 €)
 	Icon = "Icon", -- string : clé d'icône pour l'ui-ux (genre de l'objet construit)
+	Size = "PadSize", -- number : côté de la dalle carrée en studs (6 petit plus, 8 chantier ; PadRules.ModelKind)
 })
 
 -- Refonte : comptoir d'un poste (Model Station/Counter_<Post>, CounterService, B2). Mis à jour au changement seulement

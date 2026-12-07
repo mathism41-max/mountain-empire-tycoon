@@ -84,10 +84,9 @@ local function findPlate(ctx: SceneContext): Plate
 					end
 				end
 				if child:GetAttribute(PADATTR.Lane) == "Work" then
-					local primary = child.PrimaryPart or child:FindFirstChildWhichIsA("BasePart")
-					if primary then
-						plate.position = onGround(ctx, primary.Position)
-					end
+					-- Pivot = centre de la dalle au sol (PadModels.CreatePad, modèle P5 ou repli) ; la 1re pièce
+					-- du modèle de l'Art peut être la lanterne, à 4 studs du centre.
+					plate.position = onGround(ctx, child:GetPivot().Position)
 					plate.padId = padId
 					local price = child:GetAttribute(PADATTR.Price)
 					plate.price = if typeof(price) == "number" then price else 0

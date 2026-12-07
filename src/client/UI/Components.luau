@@ -7,6 +7,7 @@
 local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
 
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -343,6 +344,38 @@ end
 local REF_W, REF_H = 1280, 720
 
 export type ScaledScreen = { gui: ScreenGui, root: Frame, scale: UIScale, refresh: () -> () }
+
+-- Facteur des panneaux flottants (BillboardGui dessinés en pixels de référence 720) : hauteur de l'écran / 720 ×
+-- réglage « Taille de l'interface ». Relecture ui-ux du 2026-12-07 (constat 12) : sans lui, 18 px fixes ne font que
+-- 12 px de référence sur une télé 1080p ; avec lui, 18 px de référence = 27 px réels à 1080p (nom ≥ 24 px, prix
+-- ≥ 40 px). Le panneau garde une taille fixe à l'écran jusqu'à 40 m (REFONTE_UI §6), à l'échelle de l'écran.
+function Components.worldScale(preference: (() -> number)?): number
+	local camera = Workspace.CurrentCamera
+	local height = if camera then camera.ViewportSize.Y else REF_H
+	local factor = 1
+	if preference then
+		local ok, value = pcall(preference)
+		if ok and typeof(value) == "number" and value == value then
+			factor = math.clamp(value, 0.5, 2)
+		end
+	end
+	return math.clamp(height / REF_H * factor, 0.75, 3)
+end
+
+-- Met un BillboardGui à l'échelle `scale` : taille (`base` en pixels de référence) × scale, et UIScale du cadre
+-- intérieur `content` (dessiné en pixels de référence, Position 0,0). Ne touche à rien si l'échelle n'a pas changé.
+function Components.scaleBillboard(gui: BillboardGui, content: GuiObject, base: Vector2, scale: number)
+	local uiScale = content:FindFirstChildOfClass("UIScale")
+	if uiScale == nil then
+		uiScale = make("UIScale", { Name = "WorldScale", Scale = 0 }, content)
+	end
+	local current = uiScale :: UIScale
+	if math.abs(current.Scale - scale) < 0.01 then
+		return
+	end
+	current.Scale = scale
+	gui.Size = UDim2.fromOffset(base.X * scale, base.Y * scale)
+end
 
 -- `preference` : facteur du réglage « Taille de l'interface » (1 = 100 %), relu à chaque mise en page : changement
 -- de taille de l'écran, à chaque affichage de l'écran (Enabled passe à vrai) et, si `changed` est donné (signal

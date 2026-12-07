@@ -21,18 +21,22 @@
 -- API publique (serveur) :
 --   PadService.IsAwakening(player): boolean
 --   PadService.CountServedByHand(player)          -- CounterService : client encaissé par le joueur
--- Remote : PadBuy. Attributs Player : Phase, PadsVisible, PadsBought, PadsTotal. Modèles Station/Pad_<PadId>.
+-- Remote : PadBuy. Attributs Player : Phase, PadsVisible, PadsBought, PadsTotal. Modèles Station/Pad_<PadId> : copie de
+-- MET_Assets.Pads.MET_Pad_Small ou MET_Pad_Work (PadRules.ModelKind, attribut PadSize = côté en studs), repli greybox
+-- carré si l'Art est absent ; pivot au centre de la dalle, au sol (PadModels.CreatePad). Aucun texte ALPIKA (DEC-050).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local Buildings = require(Shared.Config.Buildings)
 local ClientContract = require(Shared.Types.ClientContract)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
 local LiftRules = require(Shared.Utilities.LiftRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
+local PadModels = require(Shared.Utilities.PadModels)
 local PadRules = require(Shared.Utilities.PadRules)
 local Refonte = require(Shared.Types.Refonte)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
@@ -97,7 +101,7 @@ function PadService.CountServedByHand(player: Player)
 	end
 end
 
--- ===== Plaques (greybox serveur, repli en attendant l'Art et l'ui-ux) =====
+-- ===== Plaques (modèles P5 de l'Art, repli greybox carré : PadModels) =====
 
 local function clearPlaques(player: Player)
 	for _, model in plaques[player] or {} do
@@ -108,28 +112,25 @@ end
 
 local function makePlaque(player: Player, index: number, spec: PadSpec): Model?
 	local folder = ValleyService.GetStationFolder(index)
-	local ground = ValleyService.ToWorld(index, studs(ValleyTemplate.Spots[LANE_SPOT[spec.lane]]))
-	if folder == nil or ground == nil then
+	local spot = ValleyTemplate.Spots[LANE_SPOT[spec.lane]]
+	local at = studs(spot)
+	local ground = ValleyService.ToWorld(index, at)
+	local origin = ValleyService.GetOriginCFrame(index)
+	if folder == nil or ground == nil or origin == nil then
 		return nil
 	end
-	local model = Instance.new("Model")
+	-- Plaque carrée de l'Art (DEC-050) : petit plus 6 × 6 ou chantier 8 × 8, une seule copie par plaque, centre de la
+	-- dalle au sol, orientée comme la vallée et le gabarit ; repli greybox carré si l'Art est absent (PadModels).
+	local kind = PadRules.ModelKind(spec)
+	local model = PadModels.CreatePad(kind, BuildGeometry.ObjectCFrame(origin, at, spot.rot, ground.Y))
 	model.Name = `Pad_{spec.id}`
-	local part = Instance.new("Part")
-	part.Name = "Plate"
-	part.Anchored = true
-	part.CanCollide = false
-	part.Size = Vector3.new(2, 0.1, 2) * World.StudsPerMeter
-	part.Color = if spec.lane == "Work" then Color3.fromRGB(80, 170, 90) else Color3.fromRGB(230, 190, 70)
-	part.Material = Enum.Material.SmoothPlastic
-	part.CFrame = CFrame.new(ground + Vector3.new(0, 0.05, 0))
-	part.Parent = model
-	model.PrimaryPart = part
 	model:SetAttribute(PADATTR.PadId, spec.id)
 	model:SetAttribute(PADATTR.OwnerUserId, player.UserId)
 	model:SetAttribute(PADATTR.Lane, spec.lane)
 	model:SetAttribute(PADATTR.Price, spec.price)
 	model:SetAttribute(PADATTR.HoldSeconds, spec.holdSeconds)
 	model:SetAttribute(PADATTR.Icon, spec.target or spec.post or spec.effect)
+	model:SetAttribute(PADATTR.Size, PadRules.Side[kind])
 	model.Parent = folder
 	return model
 end

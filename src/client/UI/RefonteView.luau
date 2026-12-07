@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
+local PadRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PadRules"))
 
 local StationView = require(script.Parent:WaitForChild("StationView"))
 
@@ -37,6 +38,8 @@ export type PadInfo = {
 	holdSeconds: number,
 	icon: string,
 	position: Vector3,
+	cframe: CFrame, -- pivot de la plaque : centre de la dalle au sol (PadModels), repère du test « sur la plaque »
+	half: number, -- demi-côté de la dalle carrée (studs, attribut PadSize ; repli PadRules.Side)
 }
 
 export type CounterInfo = {
@@ -210,6 +213,16 @@ local function pivotOf(model: Instance): Vector3?
 	return nil
 end
 
+-- Repère complet (position et orientation) d'une plaque : pivot du Model, ou CFrame d'une pièce.
+local function frameOf(model: Instance): CFrame?
+	if model:IsA("Model") then
+		return model:GetPivot()
+	elseif model:IsA("BasePart") then
+		return model.CFrame
+	end
+	return nil
+end
+
 local function owned(model: Instance): boolean
 	local owner = model:GetAttribute(PATTR.OwnerUserId)
 	return owner == nil or owner == player.UserId
@@ -225,8 +238,9 @@ function RefonteView.Pads(): { PadInfo }
 	for _, child in station:GetChildren() do
 		local id = child:GetAttribute(PATTR.PadId)
 		if typeof(id) == "string" and owned(child) then
-			local position = pivotOf(child)
-			if position then
+			local frame = frameOf(child)
+			if frame then
+				local position = frame.Position
 				local price = child:GetAttribute(PATTR.Price)
 				local hold = child:GetAttribute(PATTR.HoldSeconds)
 				local state = child:GetAttribute(PATTR.State)
@@ -243,6 +257,11 @@ function RefonteView.Pads(): { PadInfo }
 					holdSeconds = if typeof(hold) == "number" then hold else 0,
 					icon = if typeof(icon) == "string" then icon else "",
 					position = position,
+					cframe = frame,
+					half = PadRules.HalfSide(
+						child:GetAttribute(PATTR.Size),
+						if lane == "Small" then "Small" else "Work"
+					),
 				})
 			end
 		end

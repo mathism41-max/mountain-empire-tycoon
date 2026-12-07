@@ -19,6 +19,15 @@
 -- - Caché pendant une fenêtre, une cinématique, la construction ou la conduite (deps.isBlocked). Mouvements réduits :
 --   chevron fixe, pièces sans animation.
 -- - Rien n'existe (attributs ou boutons absents, serveur B2 pas branché) : rien n'est affiché, aucune erreur.
+-- Passe PS5 du Lead (2026-12-07, relecture ui-ux constats 10, 11, 12 ; modèles P5 de l'Art, DEC-050) :
+-- - « Sur la plaque » = CARRÉ dans le repère de la plaque : |x| et |z| ≤ demi-côté + 1 stud (PadRules.InSquare ;
+--   demi-côté 3 ou 4 lu dans l'attribut PadSize), au lieu d'un cercle de 5 studs. Même test pour le réarmement.
+-- - Anneau `_Ring` de la plaque de l'Art coloré LOCALEMENT selon l'état (PadRules.RingLook) : vert Sapin #6EE09A
+--   qui respire (1 Tween par plaque) si abordable, Or faible si trop cher, Lanterne pendant le maintien, masqué si
+--   verrouillé ; bois et lanterne (une PointLight par plaque) suivent. Repli greybox : rien à colorer.
+-- - Empreintes MET_Pad_Footprint_A et flèche MET_Pad_GuideArrow_A (dernier pas avant la plaque) ; repli : pièces Neon.
+-- - Panneaux flottants mis à l'échelle de l'écran (Components.worldScale : hauteur / 720 × Taille d'interface).
+-- - Bouton suivant apparu sous les pieds (marche désarmée) : statut « Carré ou fais un pas ».
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,11 +40,13 @@ local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("Client
 local EconomyProgression = require(Shared:WaitForChild("Config"):WaitForChild("EconomyProgression"))
 local InputActions = require(Shared:WaitForChild("Config"):WaitForChild("InputActions"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
+local PadModels = require(Shared:WaitForChild("Utilities"):WaitForChild("PadModels"))
 local PadRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PadRules"))
 
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
+local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -47,10 +58,11 @@ local make = Components.make
 
 local TICK = 0.1 -- s : maintien, flèche de bord
 local GUIDE_EVERY = 5 -- ticks : recalcul du guidage (2 fois par seconde)
-local PAD_RADIUS = 5 -- studs : « sur le bouton » (plaque ≈ 3 m de diamètre, 2,5 studs par mètre)
 local PAD_HEIGHT = 8 -- studs : écart vertical toléré
+local MAT_RADIUS = 5 -- studs : joueur « sur le tapis » d'un guichet (choix de la cible du guidage)
 local OFFER_RADIUS = 14 -- studs : invite « [Carré] Acheter » face au bouton
 local CARD_MAX_DISTANCE = 100 -- studs : panneau visible jusqu'à 40 m (REFONTE §6)
+local CARD_SIZE = Vector2.new(240, 96) -- pixels de référence 720 (mis à l'échelle de l'écran)
 local FOOT_STEP = 3.5 -- studs entre deux empreintes
 local FOOT_MAX = 18
 local CLOSE_ENOUGH = 7.5 -- studs (3 m) : les empreintes s'effacent, le bouton suffit
@@ -58,15 +70,32 @@ local HINT_SECONDS = 10 -- sans achat alors qu'un bouton est abordable : indice 
 local PENDING_SECONDS = 2.5 -- attente de la réponse du serveur
 local EDGE_MARGIN = 0.07 -- part de l'écran : flèche de bord dans la zone sûre de la télévision
 local FOLDER_NAME = "MET_RefonteClient"
+local BREATHE_LOW = 0.35 -- transparence basse de la respiration de l'anneau (fiche pad_small : 0,1 <-> 0,35, 1,6 s)
+local BREATHE_SECONDS = 0.8 -- demi-période
+local LANTERN_ON = Color3.fromHex("FFB65C")
+local LANTERN_OFF = Color3.fromHex("2B3A4F")
 
 export type Deps = {
 	send: (name: string, ...any) -> boolean, -- intention vers le serveur ; faux si la Remote n'est pas branchée
 	isBlocked: () -> boolean, -- fenêtre, cinématique, construction, conduite
 	hud: any?, -- RefonteHud : SetNext, Toast, ShakePrompt
 	guideToCounterSeconds: number?,
+	input: any?, -- InputController : GetDevice() (statut « Carré ou fais un pas »)
+	getUiScalePreference: (() -> number)?, -- réglage « Taille de l'interface » (panneaux flottants)
 }
 
 export type Offer = { id: string, price: number, ready: boolean, position: Vector3 }
+
+-- Pièces de la plaque de l'Art (nil : repli greybox ou pièce absente), retrouvées si le modèle est recréé.
+type PadArt = {
+	model: Instance,
+	ring: BasePart?,
+	wood: BasePart?,
+	light: BasePart?,
+	pointLight: PointLight?,
+	breathe: Tween?,
+	look: string, -- dernier état appliqué
+}
 
 type PadView = {
 	info: RefonteView.PadInfo,
@@ -81,6 +110,7 @@ type PadView = {
 	stroke: UIStroke,
 	state: string,
 	shown: string,
+	art: PadArt?,
 }
 
 local player = Players.LocalPlayer
@@ -98,12 +128,14 @@ local holdTime = 0
 -- Réarmement (PadRules.UpdateArming) : sortir de la zone après une tentative pour acheter en marchant, relâcher la
 -- touche pour acheter par Carré / E. Un nouveau bouton apparu sous les pieds ne se réarme plus tout seul.
 local arming = PadRules.NewArming()
-local attemptAt: Vector3? = nil -- position du bouton de la dernière tentative
+local attemptFrame: CFrame? = nil -- repère du bouton de la dernière tentative (zone carrée de réarmement)
+local attemptHalf = 0
 local holdSoundPlayed = false
 local lastPurchase = os.clock()
 local hintPlayed = false
 local offer: Offer? = nil
 local tickCount = 0
+local cardScale = 1
 
 -- Guidage
 local guideTarget: Vector3? = nil
@@ -111,7 +143,8 @@ local guideIcon = "Star"
 local guidePale = false
 local chevron: BillboardGui? = nil
 local chevronAnchor: Part? = nil
-local footprints: { Part } = {}
+local footprints: { PadModels.Marker } = {}
+local arrowMarker: PadModels.Marker? = nil
 local edgeGui: ScreenGui? = nil
 local edgeArrow: Frame? = nil
 local edgeIcon: Frame? = nil
@@ -160,7 +193,7 @@ local function iconFor(info: RefonteView.PadInfo): string
 	return "Star"
 end
 
--- ===== Panneau flottant d'un bouton (BillboardGui à taille fixe à l'écran) =====
+-- ===== Panneau flottant d'un bouton (BillboardGui à taille fixe à l'écran, à l'échelle de l'écran) =====
 
 local function createView(info: RefonteView.PadInfo): PadView
 	local anchor = invisiblePart("PadAnchor_" .. info.id, info.position)
@@ -170,19 +203,20 @@ local function createView(info: RefonteView.PadInfo): PadView
 		AlwaysOnTop = true,
 		LightInfluence = 0,
 		MaxDistance = CARD_MAX_DISTANCE,
-		Size = UDim2.fromOffset(240, 96),
+		Size = UDim2.fromOffset(CARD_SIZE.X * cardScale, CARD_SIZE.Y * cardScale),
 		StudsOffsetWorldSpace = Vector3.new(0, 8, 0),
 		ResetOnSpawn = false,
 	}, anchor) :: BillboardGui
 	local panel = make("Frame", {
 		Name = "Panel",
-		Size = UDim2.fromScale(1, 1),
+		Size = UDim2.fromOffset(CARD_SIZE.X, CARD_SIZE.Y), -- pixels de référence ; UIScale WorldScale
 		BackgroundColor3 = C.Night,
 		BackgroundTransparency = Components.panelTransparency(),
 		BorderSizePixel = 0,
 	}, card) :: Frame
 	Components.corner(panel, 0.16)
 	local stroke = Components.stroke(panel, C.Pine, 3, "State")
+	Components.scaleBillboard(card, panel, CARD_SIZE, cardScale)
 	local iconBox = make("Frame", {
 		Name = "IconBox",
 		Position = UDim2.fromOffset(8, 8),
@@ -258,8 +292,98 @@ local function conditionText(condition: string): string
 	return if typeof(value) == "string" then value else S.Pads.Condition.Requires
 end
 
--- Met à jour un panneau ; renvoie l'état d'affichage (Locked, TooExpensive, Ready, Holding).
-local function renderView(view: PadView, cents: number, income: number, holding: number?): string
+-- ===== Plaque de l'Art : anneau, bois et lanterne colorés localement (PadRules.RingLook) =====
+
+local function stopBreathe(art: PadArt)
+	local tween = art.breathe
+	if tween then
+		tween:Cancel()
+		art.breathe = nil
+	end
+end
+
+-- Pièces de la plaque (une recherche par copie du modèle, pas à chaque passage).
+local function artOf(view: PadView): PadArt?
+	local model = view.info.model
+	local art = view.art
+	if art and art.model == model and model.Parent ~= nil then
+		return art
+	end
+	if art then
+		stopBreathe(art)
+	end
+	local fresh: PadArt = {
+		model = model,
+		ring = PadModels.FindPiece(model, "Ring"),
+		wood = PadModels.FindPiece(model, "WoodLight"),
+		light = PadModels.FindPiece(model, "Light"),
+		pointLight = nil,
+		breathe = nil,
+		look = "",
+	}
+	view.art = fresh
+	return fresh
+end
+
+local function applyArt(view: PadView, state: string)
+	local art = artOf(view)
+	if art == nil or art.look == state then
+		return
+	end
+	art.look = state
+	stopBreathe(art)
+	local look = PadRules.RingLook(state)
+	local ring = art.ring
+	if ring then
+		ring.Color = Color3.fromHex(look.ring)
+		ring.Material = Enum.Material.Neon
+		ring.Transparency = look.transparency
+		if look.breathe and not Components.reducedMotion() then
+			local tween = TweenService:Create(
+				ring,
+				TweenInfo.new(BREATHE_SECONDS, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+				{ Transparency = BREATHE_LOW }
+			)
+			tween:Play()
+			art.breathe = tween
+		end
+	end
+	local wood = art.wood
+	if wood then
+		wood.Color = Color3.fromHex(look.wood)
+	end
+	local light = art.light
+	if light then
+		light.Material = if look.lit then Enum.Material.Neon else Enum.Material.Glass
+		light.Color = if look.lit then LANTERN_ON else LANTERN_OFF
+		-- Une seule PointLight par plaque (fiche : #FFB65C, portée 12, luminosité 1,5), créée à la 1re lumière.
+		local point = art.pointLight
+		if point == nil and look.lit then
+			point = make("PointLight", {
+				Name = "MET_PadLight",
+				Color = LANTERN_ON,
+				Range = 12,
+				Brightness = 1.5,
+				Shadows = false,
+			}, light) :: PointLight
+			art.pointLight = point
+		end
+		if point then
+			point.Enabled = look.lit
+		end
+	end
+end
+
+-- Touche d'achat écrite dans le statut « Carré ou fais un pas » (selon l'appareil actif).
+local function buyKeyName(): string
+	local names = S.Pads.KeyName :: any
+	local value = names[RefonteKit.Device(deps.input)]
+	return if typeof(value) == "string" then value else names.Gamepad
+end
+
+-- Met à jour un panneau ; renvoie l'état d'affichage (Locked, TooExpensive, Ready, Holding). `rearm` : le joueur est
+-- sur ce bouton mais la marche est désarmée (bouton apparu sous ses pieds) : « Carré ou fais un pas ».
+local function renderView(view: PadView, cents: number, income: number, holding: number?, rearm: boolean): string
 	local info = view.info
 	local state: string = RefonteView.PadClientState(info.serverState, info.price, cents)
 	if holding and state == "Ready" then
@@ -273,7 +397,7 @@ local function renderView(view: PadView, cents: number, income: number, holding:
 		local eta = RefonteView.EtaSeconds(info.price, cents, income)
 		status = if eta then Strings.Fill(S.Pads.Eta, { time = RefonteView.Clock(eta) }) else S.Pads.EtaUnknown
 	elseif state == "Ready" then
-		status = S.Pads.Ready
+		status = if rearm then Strings.Fill(S.Pads.StepOff, { key = buyKeyName() }) else S.Pads.Ready
 	else
 		status = S.Pads.Hold
 	end
@@ -292,7 +416,10 @@ local function renderView(view: PadView, cents: number, income: number, holding:
 		elseif state == "Holding" then C.Lantern
 		elseif state == "TooExpensive" then C.Gold
 		else C.Locked
-	view.status.TextColor3 = if state == "Ready" then C.Pine elseif state == "Locked" then C.Frost else C.Gold
+	view.status.TextColor3 = if state == "Ready" and not rearm
+		then C.Pine
+		elseif state == "Locked" then C.Frost
+		else C.Gold
 	if state == "Locked" then
 		Icons.Set(view.icon, "Lock")
 	else
@@ -329,7 +456,9 @@ end
 -- relâchement de la touche.
 local function attempt(id: string, position: Vector3)
 	PadRules.Disarm(arming)
-	attemptAt = position
+	local view = views[id]
+	attemptFrame = if view then view.info.cframe else CFrame.new(position)
+	attemptHalf = if view then view.info.half else PadRules.Side.Small / 2
 	holdTime = 0
 	buy(id)
 end
@@ -386,29 +515,35 @@ local function groundY(x: number, z: number, fallback: number): number
 	return if result then result.Position.Y else fallback
 end
 
-local function footprint(index: number): Part
+-- Empreinte n° index (MET_Pad_Footprint_A ou repli Neon), créée une fois puis réutilisée.
+local function footprint(index: number): PadModels.Marker
 	local existing = footprints[index]
-	if existing then
+	if existing and existing.root.Parent then
 		return existing
 	end
-	local part = Instance.new("Part")
-	part.Name = "Footprint"
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
-	part.Material = Enum.Material.Neon
-	part.Color = C.Glow
-	part.Size = Vector3.new(0.9, 0.08, 1.5)
-	part.Parent = clientFolder()
-	footprints[index] = part
-	return part
+	local created = PadModels.NewMarker("Footprint", clientFolder())
+	footprints[index] = created
+	return created
 end
 
-local function hideFootprints(from: number)
+-- Flèche de fin (MET_Pad_GuideArrow_A ou repli Neon) : remplace la dernière empreinte avant la plaque.
+local function arrow(): PadModels.Marker
+	local existing = arrowMarker
+	if existing and existing.root.Parent then
+		return existing
+	end
+	local created = PadModels.NewMarker("Arrow", clientFolder())
+	arrowMarker = created
+	return created
+end
+
+-- Cache les empreintes à partir de `from` ; et la flèche, sauf si `keepArrow`.
+local function hideFootprints(from: number, keepArrow: boolean?)
 	for index = from, #footprints do
-		footprints[index].Transparency = 1
+		PadModels.SetMarkerTransparency(footprints[index], 1)
+	end
+	if not keepArrow and arrowMarker then
+		PadModels.SetMarkerTransparency(arrowMarker, 1)
 	end
 end
 
@@ -428,17 +563,20 @@ local function drawFootprints(target: Vector3?, hint: boolean)
 	local side = direction:Cross(Vector3.yAxis)
 	local count = math.min(FOOT_MAX, math.floor((distance - CLOSE_ENOUGH * 0.5) / FOOT_STEP))
 	local transparency = if hint then 0.05 elseif guidePale then 0.65 else 0.3
+	-- La dernière position est la flèche (centrée, sans quinconce) ; les autres sont des empreintes.
+	local steps = math.max(count - 1, 0)
 	for index = 1, count do
 		local along = 2.5 + (index - 1) * FOOT_STEP
-		local offset = side * (if index % 2 == 0 then 0.6 else -0.6)
+		local isArrow = index == count
+		local offset = if isArrow then Vector3.zero else side * (if index % 2 == 0 then 0.6 else -0.6)
 		local point = feet + direction * along + offset
 		local y = groundY(point.X, point.Z, feet.Y - 2.5)
-		local part = footprint(index)
-		part.CFrame =
-			CFrame.lookAt(Vector3.new(point.X, y + 0.05, point.Z), Vector3.new(point.X, y + 0.05, point.Z) + direction)
-		part.Transparency = transparency
+		local base = Vector3.new(point.X, y + 0.05, point.Z)
+		local marker = if isArrow then arrow() else footprint(index)
+		PadModels.PlaceMarker(marker, CFrame.lookAt(base, base + direction))
+		PadModels.SetMarkerTransparency(marker, transparency)
 	end
-	hideFootprints(count + 1)
+	hideFootprints(steps + 1, count > 0)
 end
 
 local function ensureChevron(): BillboardGui
@@ -603,7 +741,7 @@ local function chooseTarget(states: { [string]: string }, cents: number, income:
 		local feet = RefonteView.CharacterPosition()
 		for _, counter in RefonteView.Counters() do
 			local mat = counter.mat or counter.position
-			local onMat = feet ~= nil and RefonteView.Flat(feet, mat) < PAD_RADIUS
+			local onMat = feet ~= nil and RefonteView.Flat(feet, mat) < MAT_RADIUS
 			if counter.frontAt > 0 and not counter.staffed and not onMat and now - counter.frontAt >= wait then
 				counterTarget = mat
 				break
@@ -667,6 +805,9 @@ local function sync(): { RefonteView.PadInfo }
 	end
 	for id, view in views do
 		if not seen[id] then
+			if view.art then
+				stopBreathe(view.art)
+			end
 			view.anchor:Destroy()
 			views[id] = nil
 			pending[id] = nil
@@ -676,6 +817,13 @@ local function sync(): { RefonteView.PadInfo }
 	return list
 end
 
+-- Pieds sur la plaque : carré de demi-côté + 1 stud dans le repère de la plaque (PadRules.InSquare), écart
+-- vertical toléré PAD_HEIGHT.
+local function onPlate(frame: CFrame, half: number, feet: Vector3): boolean
+	local relative = frame:PointToObjectSpace(feet)
+	return math.abs(relative.Y) < PAD_HEIGHT and PadRules.InSquare(relative.X, relative.Z, half)
+end
+
 local function step()
 	tickCount += 1
 	sync()
@@ -683,6 +831,14 @@ local function step()
 	local cents = RefonteView.Number(ATTR.Cents)
 	local income = RefonteView.Income()
 	local feet = RefonteView.CharacterPosition()
+	-- Panneaux flottants à l'échelle de l'écran (constat 12) : recalcul seulement si le facteur change.
+	local scale = Components.worldScale(deps.getUiScalePreference)
+	if math.abs(scale - cardScale) >= 0.01 then
+		cardScale = scale
+		for _, view in views do
+			Components.scaleBillboard(view.card, view.panel, CARD_SIZE, scale)
+		end
+	end
 
 	-- Bouton sous les pieds (même quand l'interface bloque : la sortie de zone se mesure toujours) et maintien.
 	local underRaw: PadView? = nil
@@ -691,7 +847,7 @@ local function step()
 	if feet then
 		for _, view in views do
 			local distance = RefonteView.Flat(feet, view.info.position)
-			if distance < PAD_RADIUS and math.abs(feet.Y - view.info.position.Y) < PAD_HEIGHT then
+			if onPlate(view.info.cframe, view.info.half, feet) then
 				underRaw = view
 			end
 			if not blocked and distance < nearestDistance and view.info.serverState == "Open" then
@@ -702,8 +858,10 @@ local function step()
 	local under = if blocked then nil else underRaw
 	-- Réarmement : hors de toute plaque ET loin de l'endroit de la dernière tentative (le bouton acheté peut
 	-- disparaître une image avant que le suivant apparaisse au même endroit) ; touche relâchée.
-	local lastSpot = attemptAt
-	local inZone = feet == nil or underRaw ~= nil or (lastSpot ~= nil and RefonteView.Flat(feet, lastSpot) < PAD_RADIUS)
+	local lastFrame = attemptFrame
+	local inZone = feet == nil
+		or underRaw ~= nil
+		or (lastFrame ~= nil and onPlate(lastFrame, attemptHalf, feet :: Vector3))
 	PadRules.UpdateArming(arming, inZone, interactKeyHeld())
 	local underId = if under then under.info.id else nil
 	if underId ~= standingOn then
@@ -733,7 +891,9 @@ local function step()
 			end
 		end
 		local previous = view.state
-		local state = renderView(view, cents, income, holding)
+		local rearm = under == view and not arming.walk and pending[id] == nil
+		local state = renderView(view, cents, income, holding, rearm)
+		applyArt(view, state)
 		if previous == "TooExpensive" and state == "Ready" then
 			Feedback.Play("PadReady", { worldPosition = view.info.position })
 		end
