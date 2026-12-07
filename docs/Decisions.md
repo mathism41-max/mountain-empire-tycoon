@@ -250,3 +250,10 @@ Décision du créateur, ajoutée à l'audit (section « Feuille de route Fable �
 - **Exception** : si Opus échoue deux fois sur un système critique, le Studio Director peut **proposer** Fable au créateur pour ce seul problème (accord et budget requis).
 - Le Studio Director et les agents **ne lancent jamais Fable d'eux-mêmes**. La règle permanente « aucune dépense, aucun fournisseur payant » reste vraie en dehors de ces chantiers autorisés un par un.
 - Sauvegardes de l'alpha publique : avant le lancement, le créateur choisira entre remise à zéro et conversion vers le nouveau réglage de l'économie.
+## DEC-040 — Refonte des 10 premières minutes, formule « boutons puis construction libre » (2026-12-07)
+Contexte : 1er test du créateur sur PS5 (lot 2 de la phase 4) : 5 minutes sans savoir quoi faire, interface et menu de construction qui ne donnent pas envie, cinématique d'ouverture trop lente, pas de PNJ modélisés ni de sons, et un début qui « ne ressemble pas au gameplay de base » des tycoons Roblox. Réponse du créateur à la proposition : « Oui, je trouve l'idée du début où l'on appuie sur des boutons, puis le menu constructible vient un peu plus tard pour modifier la station, c'est très intéressant. »
+- **Formule hybride** : les 10 à 15 premières minutes se jouent avec des boutons d'achat au sol (chaque achat fait apparaître l'objet dans le monde) ; ensuite, la construction libre se débloque, avec un nouveau menu de construction, pour modifier et agrandir la station.
+- **Pause** des lots suivants de la phase 4 (le lot 2 commité reste en place).
+- La refonte comprend : interface repensée, nouveau menu de construction, cinématique courte et rythmée qui raconte une histoire, PNJ modélisés, sons et **musique d'ambiance** (libre de droits).
+- **Économie à revoir** (le créateur trouve que l'argent rentre peut-être trop lentement) : à traiter avec la refonte, après l'étude.
+- Ordre : étude des tycoons Roblox (`docs/design/ETUDE_TYCOONS_ROBLOX.md`), puis maquettes validées par le créateur, puis seulement le code, puis le test des 5 proches (porte G2) **avant** de reprendre la phase 4.
