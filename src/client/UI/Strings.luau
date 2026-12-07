@@ -16,11 +16,11 @@ Strings.Errors = table.freeze({
 	Locked = "Se débloque à l'ouverture de la station.",
 	Busy = "Patiente une seconde…",
 	NoTarget = "Vise le sol de ta vallée.",
-	NoRemoveTarget = "Vise un de tes bâtiments, ta piste ou ton téléski pour le démolir.",
+	NoRemoveTarget = "Vise un de tes bâtiments, une piste ou une remontée pour le démolir.",
 	TooShort = "Trop court.",
 	TooLong = "Trop long.",
 	NotDownhill = "Ça ne descend pas.",
-	NotLinked = "Pas relié au téléski.",
+	NotLinked = "Pas relié à une remontée.",
 	TooFar = "Trop loin de ton personnage : rapproche-toi.",
 	Maintenance = "Station en maintenance : rien n'est perdu, réessaie plus tard.",
 	NoUpgradeTarget = "Vise ta location, ton café ou ton téléski pour l'améliorer.",
@@ -31,6 +31,8 @@ Strings.Errors = table.freeze({
 	StarLocked = "Se débloque à 2 étoiles de réputation.",
 	NoGroomer = "Construis d'abord le garage de la dameuse.",
 	NoSlope = "Trace d'abord une piste.",
+	-- Alpha (Utilities/AlphaRequests) : fonctionnalité pas encore branchée.
+	Unavailable = "Pas encore disponible : ça arrive bientôt !",
 })
 
 -- Phase 3 : « Se débloque à 3 étoiles de réputation. » (genre débloqué par les étoiles, Buildings.unlockStars).
@@ -41,7 +43,7 @@ end
 -- Refus propres à la piste (prioritaires sur Errors quand on trace la piste).
 Strings.SlopeErrors = table.freeze({
 	OutOfZone = "Hors du couloir de piste (couloir bleu du versant).",
-	Cap = "Une seule piste : démolis-la pour la retracer (remboursée à 100 %).",
+	Cap = "Plus de piste possible : démolis-en une pour la retracer (remboursée à 100 %).",
 	TooShort = "Piste trop courte : 150 m au moins.",
 	TooLong = "Piste trop longue : 400 m au plus.",
 	NotDownhill = "Chaque tronçon doit descendre : trace du haut vers le bas.",
@@ -61,6 +63,35 @@ Strings.LiftErrors = table.freeze({
 	Invalid = "Gares trop proches.",
 })
 
+-- Refus propres au télésiège (alpha, lot 2 ; valeurs : Config/EconomyAlpha.Chair). À brancher par le Lead dans
+-- BuildController.errorText quand l'entrée choisie est "Chair" (prioritaires sur LiftErrors).
+Strings.ChairErrors = table.freeze({
+	OutOfZone = "Hors du couloir du télésiège.",
+	Cap = "Un seul télésiège : démolis-le pour le déplacer (remboursé à 100 %).",
+	TooShort = "Télésiège trop court : 150 m au moins.",
+	TooLong = "Télésiège trop long : 400 m au plus.",
+	NotDownhill = "Le télésiège doit monter la pente.",
+	NotLinked = "Les gares doivent être à 30 m du départ et de l'arrivée d'une piste.",
+	Invalid = "Gares trop proches.",
+})
+
+-- Domaine agrandi (alpha, lot 2) : ce qu'il faut faire pour débloquer la pose (Types/Alpha.DomainNeed).
+-- Phrases complètes : message de refus (BuildController.errorText) et bulle d'aperçu du catalogue (UI/BuildCatalog).
+Strings.DomainNeeds = table.freeze({
+	Welcome100Skiers = "Accueille 100 skieurs pour tracer une 2e piste.",
+	SecondSlope = "Trace une 2e piste pour débloquer le télésiège.",
+	Chairlift = "Pose le télésiège pour tracer une 3e piste.",
+	AlphaOff = "Le télésiège arrive bientôt.",
+})
+
+-- Version courte, sous le nom de l'entrée dans une case étroite du catalogue.
+Strings.DomainNeedsShort = table.freeze({
+	Welcome100Skiers = "100 skieurs",
+	SecondSlope = "2 pistes",
+	Chairlift = "Télésiège",
+	AlphaOff = "Bientôt",
+})
+
 -- Noms des couleurs de piste (Station.Difficulty).
 Strings.Difficulty = table.freeze({
 	Green = "verte",
@@ -73,9 +104,12 @@ Strings.Difficulty = table.freeze({
 Strings.Track = table.freeze({
 	SlopeName = "Piste",
 	LiftName = "Téléski",
+	ChairName = "Télésiège", -- alpha, lot 2 (entrée "Chair" du catalogue)
 	PriceFrom = "dès ", -- « dès 55,00 € » (prix de la piste la plus courte, calculé depuis la Config)
 	SlopeDone = "Tracée",
 	LiftDone = "Posé",
+	SlopesDone = "Toutes tracées", -- plafond de pistes atteint (alpha : 3)
+	ChairBottom = "Télésiège : pose la gare du bas dans le 2e couloir de remontée",
 	SlopeStart = "Piste : pose le départ en haut du couloir bleu",
 	LiftBottom = "Téléski : pose la gare du bas dans le couloir orange",
 	LiftTopNext = "Vise la gare du haut.",
@@ -353,6 +387,35 @@ end
 
 function Strings.LiftPlaced(meters: number, price: string): string
 	return `Téléski de {math.floor(meters + 0.5)} m posé : -{price}`
+end
+
+-- Alpha, lot 2 : ligne d'état et confirmation du télésiège (« Télésiège de 320 m posé : -1 200,00 € »).
+function Strings.ChairStatus(meters: number, price: string): string
+	return `Télésiège · {math.floor(meters + 0.5)} m · {price}`
+end
+
+function Strings.ChairPlaced(meters: number, price: string): string
+	return `Télésiège de {math.floor(meters + 0.5)} m posé : -{price}`
+end
+
+-- Panneau de la station (alpha, lot 2) : forfait domaine et attractivité (« Forfait 8,00 € · Attrait ×1,80 »).
+-- `price` déjà mis en forme par Format.Money ; `attract` : multiplicateur d'arrivées (1 = aucun bonus).
+function Strings.DomainLine(price: string, attract: number): string
+	local value = string.gsub(string.format("%.2f", attract), "%.", ",")
+	return `Forfait {price} · Attrait ×{value}`
+end
+
+-- Remontées en service (« 2 remontées en service ») ; `placed` : remontées posées. Une remontée posée mais hors
+-- service : quoi faire (DEC-018).
+function Strings.OperatingLifts(count: number, placed: number): string
+	if count < placed then
+		local idle = placed - count
+		return `{idle} remontée{if idle > 1 then "s" else ""} à l'arrêt : relie-{if idle > 1 then "les" else "la"} à une piste`
+	end
+	if count <= 0 then
+		return "Aucune remontée en service"
+	end
+	return `{count} remontée{if count > 1 then "s" else ""} en service`
 end
 
 -- Noms de touches sans glyphe de flèche (à utiliser par InputController.GetLabel à la place de ← → ↑ ↓,

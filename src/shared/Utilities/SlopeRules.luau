@@ -51,6 +51,9 @@ export type SlopeContext = {
 	-- Client seulement (AutoRoute, §8 sexies) : zones "Lift", pour garder une piste reliable au futur téléski.
 	-- Ignoré par Evaluate (le serveur ne le fournit pas).
 	liftZones: { Zone }?,
+	-- Alpha, lot 2 (Utilities/DomainRules ; nil = prototype, plafond Limits.MaxSlopes) :
+	maxSlopes: number?, -- plafond de pistes de SA station (DomainRules.MaxSlopes / RebuildMaxSlopes)
+	unlockRefusal: ActionError?, -- refus de plafond ou de déblocage (DomainRules.SlopeRefusal), rendu à la place de Cap
 }
 
 local SLOPE = Economy.Slope
@@ -201,7 +204,7 @@ function SlopeRules.Measure(points: { Vector2 }, heightAt: HeightFn): SlopeMetri
 	}
 end
 
--- Contrôle d'un tracé décodé, dans l'ordre : Invalid, Cap, OutOfZone (couloir puis terrain), NotDownhill,
+-- Contrôle d'un tracé décodé, dans l'ordre : Invalid, Cap (ou unlockRefusal : Locked, lot 2), OutOfZone (couloir puis terrain), NotDownhill,
 -- TooShort / TooLong, NotLinked (si un téléski existe), TooFar (si demandé), Funds.
 -- `final = false` (aperçu client pendant le tracé) : 2 points suffisent, et ni TooShort, ni NotLinked, ni Funds
 -- ne sont vérifiés (le tracé n'est pas fini) ; TooLong l'est (ajouter un point ne raccourcit pas la piste).
@@ -214,7 +217,10 @@ function SlopeRules.Evaluate(
 	if not wellFormed(points, if final then SLOPE.MinPoints else 2) then
 		return false, "Invalid", nil, nil
 	end
-	if final and context.slopeCount >= Limits.MaxSlopes then
+	if final and context.unlockRefusal ~= nil then
+		return false, context.unlockRefusal, nil, nil
+	end
+	if final and context.slopeCount >= (context.maxSlopes or Limits.MaxSlopes) then
 		return false, "Cap", nil, nil
 	end
 	-- Remarque QA jalon 4 (performance) : la longueur 3D est toujours >= la longueur à plat ; un tracé trop long
@@ -381,7 +387,7 @@ end
 
 -- Tracé automatique entre un départ et une arrivée choisis par le joueur. Renvoie (points, refus, corrigé) :
 -- points non nil et refus nil = tracé accepté par Evaluate(final) ; points non nil et refus = tracé géométrique
--- valable mais refusé pour une raison que la géométrie ne corrige pas (Funds, TooFar, Cap) ; points nil = aucun
+-- valable mais refusé pour une raison que la géométrie ne corrige pas (Funds, TooFar, Cap, Locked) ; points nil = aucun
 -- tracé trouvé (refus du dernier essai). `corrigé` = les extrémités ont été déplacées (message au joueur).
 function SlopeRules.AutoRoute(
 	context: SlopeContext,
@@ -458,7 +464,7 @@ function SlopeRules.AutoRoute(
 			if ok then
 				return points, nil, corrected
 			end
-			if refusal == "Funds" or refusal == "TooFar" or refusal == "Cap" then
+			if refusal == "Funds" or refusal == "TooFar" or refusal == "Cap" or refusal == "Locked" then
 				return points, refusal, corrected
 			end
 			lastRefusal = refusal

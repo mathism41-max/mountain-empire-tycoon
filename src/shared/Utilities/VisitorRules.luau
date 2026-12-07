@@ -15,10 +15,19 @@
 -- - 2e tasse au café (compteur déterministe BeautyRules.SecondCupNext, beauté du lieu Café) : même prix, comptée
 --   dans les chocolats servis, puis SecondCupLingerSeconds en terrasse (étape Terrace) avant le départ ;
 -- - attentes au téléski des clients servis consignées (state.recentWaits) pour la note de service (NoteRules).
+-- Alpha, lot 2 (spec §3 A1, Utilities/DomainRules ; RIEN ne change si les champs alpha de l'environnement sont nil) :
+-- - plafond env.maxSimulated (80), arrivées x env.attract (attractivité du domaine), forfait env.passPrice (5 € / 8 €) ;
+-- - ligne du télésiège (env.chair) : file ChairQueue, un siège de Chair.Capacity places toutes les IntervalSeconds,
+--   montée longueur / SpeedMps, descente de SA piste (ChairDescent, usure de env.chair.snow, report.chairDescents) ;
+-- - à chaque passage en gare, le skieur prend la ligne à la plus courte attente estimée (ChooseLine, égalité : le
+--   télésiège) ; une ligne qui disparaît renvoie ses skieurs vers l'autre ;
+-- - bonus de piste de la satisfaction = longueur MOYENNE des pistes réellement descendues (identique au prototype
+--   avec une seule piste).
 -- Montants en CENTIMES entiers (Config/Economy).
 
 local BeautyRules = require(script.Parent.BeautyRules)
 local Economy = require(script.Parent.Parent.Config.Economy)
+local EconomyAlpha = require(script.Parent.Parent.Config.EconomyAlpha)
 local EconomyTypes = require(script.Parent.Parent.Types.Economy)
 local SnowRules = require(script.Parent.SnowRules)
 local VisitorTypes = require(script.Parent.Parent.Types.Visitor)
@@ -48,6 +57,7 @@ local REP = Economy.Reputation
 local PRICES = Economy.Prices
 local LIFT = Economy.Lift
 local SLOPE = Economy.Slope
+local CHAIR = EconomyAlpha.Chair
 
 local INCOME_WINDOW = 60 -- pas (secondes simulées) du revenu « par minute »
 local MAX_VISITOR_ID = 65535 -- identifiants sur 2 octets dans l'instantané
@@ -88,6 +98,11 @@ end
 
 function VisitorRules.LiftRideSeconds(lengthMeters: number): number
 	return math.max(1, math.ceil(lengthMeters / LIFT.SpeedMps - EPSILON))
+end
+
+-- Alpha, lot 2 : montée du télésiège (longueur / Chair.SpeedMps, arrondie à la seconde supérieure).
+function VisitorRules.ChairRideSeconds(lengthMeters: number): number
+	return math.max(1, math.ceil(lengthMeters / CHAIR.SpeedMps - EPSILON))
 end
 
 function VisitorRules.DescentSeconds(lengthMeters: number): number
@@ -133,11 +148,26 @@ function VisitorRules.SnowBonus(env: StationEnv): number
 	return SnowRules.SnowTerm(SnowRules.Mean(env.snow))
 end
 
+-- Longueur de piste de la satisfaction. Une seule ligne (prototype, ou alpha sans télésiège) : la piste du téléski,
+-- comme avant. Avec le télésiège (lot 2) : moyenne des pistes descendues par ce skieur ; avant sa première descente,
+-- la piste du téléski (ou, sans elle, celle du télésiège).
+function VisitorRules.SkiedLength(visitor: VisitorRecord, env: StationEnv): number
+	local chair = env.chair
+	if chair == nil then
+		return env.slopeLengthMeters
+	end
+	local runs = visitor.runs or 0
+	if runs > 0 then
+		return (visitor.skiedMeters or 0) / runs
+	end
+	return if env.slopeLengthMeters > 0 then env.slopeLengthMeters else chair.slopeLengthMeters
+end
+
 -- Satisfaction (0..100) d'un visiteur qui repart normalement (GDD §5, §10.3) :
 -- Base + piste + Beauté + Neige - attente + bonus acquis (café, location niv. 2, pas de café).
 function VisitorRules.Satisfaction(visitor: VisitorRecord, env: StationEnv): number
 	local value = SAT.Base
-		+ VisitorRules.SlopeBonus(env.slopeLengthMeters)
+		+ VisitorRules.SlopeBonus(VisitorRules.SkiedLength(visitor, env))
 		+ VisitorRules.BeautyBonus(env)
 		+ VisitorRules.SnowBonus(env)
 		- VisitorRules.WaitMalus(visitor.wait)
@@ -213,6 +243,8 @@ function VisitorRules.NewState(reputation: number, stars: number): SimState
 		recentIndex = 1,
 		secondCupAcc = 0,
 		recentWaits = {},
+		chairQueue = {},
+		chairClock = 0,
 	}
 end
 
@@ -231,6 +263,7 @@ function VisitorRules.NewReport(): StepReport
 		starsGained = 0,
 		secondCups = 0,
 		descents = 0,
+		chairDescents = 0,
 	}
 end
 
@@ -248,10 +281,43 @@ function VisitorRules.EmptyEnv(): StationEnv
 	}
 end
 
--- La simulation tourne seulement station ouverte, avec un téléski et une piste mesurés (une ouverture forcée en
--- Studio sans piste ni téléski ne fait venir personne).
+-- Ligne du téléski utilisable (téléski et sa piste mesurés) ; ligne du télésiège (lot 2).
+local function tbarRunnable(env: StationEnv): boolean
+	return env.liftLevel > 0 and env.liftLengthMeters > 0 and env.slopeLengthMeters > 0
+end
+
+local function chairRunnable(env: StationEnv): boolean
+	local chair = env.chair
+	return chair ~= nil and chair.lengthMeters > 0 and chair.slopeLengthMeters > 0
+end
+
+-- La simulation tourne seulement station ouverte, avec au moins une ligne (remontée et piste mesurées) : une
+-- ouverture forcée en Studio sans piste ni remontée ne fait venir personne.
 function VisitorRules.CanRun(env: StationEnv): boolean
-	return env.open and env.liftLevel > 0 and env.liftLengthMeters > 0 and env.slopeLengthMeters > 0
+	return env.open and (tbarRunnable(env) or chairRunnable(env))
+end
+
+-- Attentes estimées (secondes) avant de monter : file x intervalle, plus l'horloge en cours.
+function VisitorRules.TBarWait(state: SimState, env: StationEnv): number
+	return #state.liftQueue * VisitorRules.LiftInterval(env.liftLevel) + state.liftClock
+end
+
+function VisitorRules.ChairWait(state: SimState): number
+	return math.floor(#state.chairQueue / CHAIR.Capacity) * CHAIR.IntervalSeconds + state.chairClock
+end
+
+-- Ligne choisie par un skieur en gare (déterministe) : la plus courte attente estimée, égalité au télésiège ; nil si
+-- aucune ligne n'est utilisable.
+function VisitorRules.ChooseLine(state: SimState, env: StationEnv): ("TBar" | "Chair")?
+	local tbar, chair = tbarRunnable(env), chairRunnable(env)
+	if tbar and chair then
+		return if VisitorRules.ChairWait(state) <= VisitorRules.TBarWait(state, env) then "Chair" else "TBar"
+	elseif chair then
+		return "Chair"
+	elseif tbar then
+		return "TBar"
+	end
+	return nil
 end
 
 -- Revenu clients (centimes) des IncomeWindow derniers pas : « €/min » affiché.
@@ -310,14 +376,62 @@ local function skipCafe(visitor: VisitorRecord)
 	setStage(visitor, S.WalkOut, V.WalkOutSeconds)
 end
 
--- Vers la file du téléski ; forfait payé au premier passage à la gare aval. Renvoie les centimes encaissés.
-local function goLift(state: SimState, report: StepReport, visitor: VisitorRecord, first: boolean): number
-	enterQueue(visitor, S.LiftQueue, state.liftQueue)
+-- Vers la file de la ligne choisie (téléski au prototype) ; forfait payé au premier passage en gare (forfait domaine
+-- env.passPrice en alpha). Renvoie les centimes encaissés.
+local function goLift(
+	state: SimState,
+	env: StationEnv,
+	report: StepReport,
+	visitor: VisitorRecord,
+	first: boolean
+): number
+	if VisitorRules.ChooseLine(state, env) == "Chair" then
+		enterQueue(visitor, S.ChairQueue, state.chairQueue)
+	else
+		enterQueue(visitor, S.LiftQueue, state.liftQueue)
+	end
 	if first then
 		report.passes += 1
-		return PRICES.LiftPass
+		return env.passPrice or PRICES.LiftPass
 	end
 	return 0
+end
+
+-- Lot 2 : une ligne disparue (remontée démolie, piste retirée) renvoie ses skieurs vers l'autre : file et montée
+-- -> file de l'autre ligne (attente gardée), descente -> descente de l'autre piste (temps restant gardé).
+local function hasStage(state: SimState, a: number, b: number, c: number): boolean
+	for _, visitor in state.visitors do
+		local stage = visitor.stage
+		if stage == a or stage == b or stage == c then
+			return true
+		end
+	end
+	return false
+end
+
+local function rerouteLines(state: SimState, env: StationEnv, report: StepReport)
+	if not chairRunnable(env) and hasStage(state, S.ChairQueue, S.Chair, S.ChairDescent) then
+		for _, visitor in table.clone(state.visitors) do
+			if visitor.stage == S.ChairQueue or visitor.stage == S.Chair then
+				goLift(state, env, report, visitor, false)
+			elseif visitor.stage == S.ChairDescent then
+				visitor.stage = S.Descent
+			end
+		end
+		table.clear(state.chairQueue)
+		state.chairClock = 0
+	end
+	if not tbarRunnable(env) and chairRunnable(env) and hasStage(state, S.LiftQueue, S.Lift, S.Descent) then
+		for _, visitor in table.clone(state.visitors) do
+			if visitor.stage == S.LiftQueue or visitor.stage == S.Lift then
+				removeFrom(state.liftQueue, visitor)
+				goLift(state, env, report, visitor, false)
+			elseif visitor.stage == S.Descent then
+				visitor.stage = S.ChairDescent
+			end
+		end
+		table.clear(state.liftQueue)
+	end
 end
 
 -- Location ou café démoli pendant que des visiteurs y attendent : la location perdue fait repartir ses clients
@@ -343,15 +457,48 @@ local function handleRemovedServices(state: SimState, env: StationEnv, report: S
 	end
 end
 
+-- Fin d'une descente (téléski ou télésiège) : usure de la neige de la piste, mètres skiés, puis nouveau tour, café
+-- ou départ.
+local function finishDescent(
+	state: SimState,
+	env: StationEnv,
+	report: StepReport,
+	visitor: VisitorRecord,
+	onChair: boolean
+)
+	local chair = env.chair
+	-- Phase 3 : chaque descente use la neige de tous les tronçons (copie de travail de la piste descendue).
+	if onChair and chair then
+		SnowRules.WearInPlace(chair.snow, 1)
+		report.chairDescents += 1
+		visitor.skiedMeters = (visitor.skiedMeters or 0) + chair.slopeLengthMeters
+	else
+		SnowRules.WearInPlace(env.snow, 1)
+		visitor.skiedMeters = (visitor.skiedMeters or 0) + env.slopeLengthMeters
+	end
+	visitor.runs = (visitor.runs or 0) + 1
+	report.descents += 1
+	visitor.lapsLeft -= 1
+	if visitor.lapsLeft > 0 then
+		goLift(state, env, report, visitor, false)
+	elseif env.cafeLevel > 0 and #state.cafeQueue < Economy.Cafe.QueueSkip then
+		enterQueue(visitor, S.CafeQueue, state.cafeQueue)
+	else
+		skipCafe(visitor)
+	end
+end
+
 local function runStep(state: SimState, env: StationEnv, report: StepReport): number
 	local earned = 0
 	handleRemovedServices(state, env, report)
+	rerouteLines(state, env, report)
 
-	-- 1. Arrivées (seulement si moins de MaxSimulated visiteurs simulés).
-	state.arrivalAcc += VisitorRules.ArrivalsPerMinute(state.reputation) / 60
+	-- 1. Arrivées (seulement si moins de MaxSimulated visiteurs simulés ; lot 2 : x attractivité, plafond alpha).
+	state.arrivalAcc += VisitorRules.ArrivalsPerMinute(state.reputation) * (env.attract or 1) / 60
+	local maxSimulated = env.maxSimulated or V.MaxSimulated
 	while state.arrivalAcc >= 1 do
 		state.arrivalAcc -= 1
-		if #state.visitors < V.MaxSimulated then
+		if #state.visitors < maxSimulated then
 			state.arrivals += 1
 			local visitor: VisitorRecord = {
 				id = state.nextVisitorId,
@@ -380,6 +527,17 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 		state.liftClock = VisitorRules.LiftInterval(env.liftLevel)
 	end
 
+	-- 2 bis. Télésiège (lot 2) : un siège de Chair.Capacity places toutes les Chair.IntervalSeconds secondes.
+	state.chairClock = math.max(0, state.chairClock - 1)
+	local chair = env.chair
+	if chair and state.chairClock <= 0 and #state.chairQueue > 0 then
+		local ride = VisitorRules.ChairRideSeconds(chair.lengthMeters)
+		for _ = 1, math.min(CHAIR.Capacity, #state.chairQueue) do
+			setStage(table.remove(state.chairQueue, 1) :: VisitorRecord, S.Chair, ride)
+		end
+		state.chairClock = CHAIR.IntervalSeconds
+	end
+
 	-- 3. Location et café : un guichet chacun, temps de service selon le niveau.
 	state.rentalBusy = math.max(0, state.rentalBusy - 1)
 	state.cafeBusy = math.max(0, state.cafeBusy - 1)
@@ -399,7 +557,7 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 	-- 4. Chaque visiteur, dans l'ordre d'arrivée.
 	for _, visitor in table.clone(state.visitors) do
 		local stage = visitor.stage
-		if stage == S.LiftQueue then
+		if stage == S.LiftQueue or stage == S.ChairQueue then
 			visitor.wait += 1
 			continue
 		elseif stage == S.RentalQueue or stage == S.CafeQueue then
@@ -415,7 +573,7 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 			elseif visitor.needsRental then
 				enterQueue(visitor, S.RentalQueue, state.rentalQueue)
 			else
-				earned += goLift(state, report, visitor, true)
+				earned += goLift(state, env, report, visitor, true)
 			end
 		elseif stage == S.Renting then
 			earned += PRICES.Rental
@@ -423,21 +581,15 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 			if env.rentalLevel >= 2 then
 				visitor.satExtra += SAT.RentalLevel2Bonus
 			end
-			earned += goLift(state, report, visitor, true)
+			earned += goLift(state, env, report, visitor, true)
 		elseif stage == S.Lift then
 			setStage(visitor, S.Descent, VisitorRules.DescentSeconds(env.slopeLengthMeters))
+		elseif stage == S.Chair then
+			setStage(visitor, S.ChairDescent, VisitorRules.DescentSeconds(if chair then chair.slopeLengthMeters else 0))
 		elseif stage == S.Descent then
-			-- Phase 3 : chaque descente use la neige de tous les tronçons (copie de travail env.snow).
-			SnowRules.WearInPlace(env.snow, 1)
-			report.descents += 1
-			visitor.lapsLeft -= 1
-			if visitor.lapsLeft > 0 then
-				goLift(state, report, visitor, false)
-			elseif env.cafeLevel > 0 and #state.cafeQueue < Economy.Cafe.QueueSkip then
-				enterQueue(visitor, S.CafeQueue, state.cafeQueue)
-			else
-				skipCafe(visitor)
-			end
+			finishDescent(state, env, report, visitor, false)
+		elseif stage == S.ChairDescent then
+			finishDescent(state, env, report, visitor, true)
 		elseif stage == S.Cafe then
 			local price = VisitorRules.CafePrice(env.cafeLevel)
 			earned += price
@@ -491,12 +643,12 @@ function VisitorRules.BubbleOf(visitor: VisitorRecord, env: StationEnv): number
 	local stage = visitor.stage
 	if stage == S.LeaveLost then
 		return B.NoRental
-	elseif stage == S.LiftQueue and visitor.wait > SAT.WaitFreeSeconds then
+	elseif (stage == S.LiftQueue or stage == S.ChairQueue) and visitor.wait > SAT.WaitFreeSeconds then
 		return B.TooLong
 	elseif stage == S.WalkOut and visitor.noCafe then
 		return B.Cold
 	elseif
-		stage == S.Descent
+		(stage == S.Descent or stage == S.ChairDescent)
 		and visitor.lapsLeft <= 1
 		and VisitorRules.Satisfaction(visitor, env) >= V.HappyBubbleSatisfaction
 	then
@@ -508,6 +660,7 @@ end
 local function queueRank(state: SimState, visitor: VisitorRecord): number
 	local queue = if visitor.stage == S.LiftQueue
 		then state.liftQueue
+		elseif visitor.stage == S.ChairQueue then state.chairQueue
 		elseif visitor.stage == S.RentalQueue then state.rentalQueue
 		else state.cafeQueue
 	return (table.find(queue, visitor) or 1) - 1
@@ -519,7 +672,7 @@ function VisitorRules.SnapshotVisitors(state: SimState, env: StationEnv): { Snap
 	local list: { SnapshotVisitor } = {}
 	for _, visitor in state.visitors do
 		local stage = visitor.stage
-		local queued = stage == S.LiftQueue or stage == S.RentalQueue or stage == S.CafeQueue
+		local queued = stage == S.LiftQueue or stage == S.ChairQueue or stage == S.RentalQueue or stage == S.CafeQueue
 		local progress = 0
 		if queued then
 			progress = math.min(255, queueRank(state, visitor))
@@ -539,12 +692,14 @@ function VisitorRules.SnapshotVisitors(state: SimState, env: StationEnv): { Snap
 end
 
 -- Classe d'affichage (GDD §5 : file du téléski d'abord, puis location et café, puis piste ; marche en dernier).
--- Un visiteur reparti faute de location passe avec la location et le café : sa bulle doit se voir.
+-- Un visiteur reparti faute de location passe avec la location et le café : sa bulle doit se voir. Lot 2 : la file
+-- du télésiège passe avec la location (la file du téléski reste en tête, spec A1), sièges et descentes avec la piste.
 function VisitorRules.DisplayPriority(stage: number): number
 	if stage == S.LiftQueue then
 		return 1
 	elseif
 		stage == S.RentalQueue
+		or stage == S.ChairQueue
 		or stage == S.Renting
 		or stage == S.CafeQueue
 		or stage == S.Cafe
@@ -552,7 +707,7 @@ function VisitorRules.DisplayPriority(stage: number): number
 		or stage == S.LeaveLost
 	then
 		return 2
-	elseif stage == S.Lift or stage == S.Descent then
+	elseif stage == S.Lift or stage == S.Descent or stage == S.Chair or stage == S.ChairDescent then
 		return 3
 	end
 	return 4

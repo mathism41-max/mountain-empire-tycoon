@@ -16,6 +16,7 @@ local EXPECTED_SPECS = {
 	"Construction.spec",
 	"Customize.spec",
 	"DayCycle.spec",
+	"Domain.spec",
 	"Economy.spec",
 	"Forest.spec",
 	"Groomer.spec",

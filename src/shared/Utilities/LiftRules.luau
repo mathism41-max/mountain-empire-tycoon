@@ -7,9 +7,14 @@
 -- de la gare aval). Le joueur pose d'abord la gare aval (en bas) puis la gare amont : si elles sont inversées,
 -- le serveur les remet dans le bon sens (allowSwap) ; un téléski sur le plat (dénivelé < World.LiftMinRise) est
 -- refusé (NotDownhill). Longueur = distance 3D entre les deux gares posées sur le terrain.
+-- Alpha, lot 2 (spec §3 A1, Utilities/DomainRules) : genre de remontée (context.kind, "TBar" par défaut) : prix et
+-- longueurs du genre (DomainRules.LiftSpec ; télésiège 1 200 €, 150-400 m) ; plafond et déblocage calculés par
+-- l'appelant (context.maxLifts, context.unlockRefusal) ; deux remontées trop proches (context.others, lignes à moins
+-- de MinSeparation) : "Overlap". Sans ces champs : comportement du prototype, inchangé.
 
 local BuildGeometry = require(script.Parent.BuildGeometry)
 local ConstructionRules = require(script.Parent.ConstructionRules)
+local DomainRules = require(script.Parent.DomainRules)
 local Economy = require(script.Parent.Parent.Config.Economy)
 local Limits = require(script.Parent.Parent.Config.Limits)
 local Station = require(script.Parent.Parent.Types.Station)
@@ -30,7 +35,8 @@ export type LiftMetrics = {
 	lengthMeters: number, -- distance 3D entre les gares
 	riseMeters: number, -- dénivelé
 	pylons: { Vector2 }, -- positions des pylônes intermédiaires (plan local)
-	cost: number, -- centimes (Economy.Lift.Cost, niveau 1)
+	cost: number, -- centimes (prix niv. 1 du genre : Economy.Lift.Cost, EconomyAlpha.Chair.Cost)
+	kind: string, -- genre mesuré ("TBar" | "Chair")
 }
 
 export type LiftContext = {
@@ -42,18 +48,64 @@ export type LiftContext = {
 	allowSwap: boolean?, -- inverser des gares envoyées dans le mauvais ordre (pose) ; false au chargement
 	checkReach: boolean?, -- E3-06
 	reachFrom: Vector2?,
+	-- Alpha, lot 2 (nil = prototype : téléski, plafond Limits.MaxLifts, aucune séparation vérifiée) :
+	kind: string?, -- genre de remontée ("TBar" | "Chair")
+	maxLifts: number?, -- plafond de remontées de SA station (DomainRules.MaxLifts / RebuildMaxLifts)
+	unlockRefusal: ActionError?, -- refus de plafond ou de déblocage (DomainRules.LiftRefusal), rendu à la place de Cap
+	others: { { bottom: Vector2, top: Vector2 } }?, -- autres remontées (séparation : refus "Overlap")
 }
 
 local LIFT = Economy.Lift
 
 local LiftRules = {}
 
+-- Distance minimale (studs) entre deux lignes de remontée (gares et câbles ne se touchent pas : socle du télésiège
+-- 16 studs + 4 de marge).
+LiftRules.MinSeparation = World.MetersToStuds(8)
+
+-- Distance (studs) entre deux segments du plan (0 s'ils se coupent).
+function LiftRules.SegmentDistance(a1: Vector2, a2: Vector2, b1: Vector2, b2: Vector2): number
+	local function cross(o: Vector2, p: Vector2, q: Vector2): number
+		return (p.X - o.X) * (q.Y - o.Y) - (p.Y - o.Y) * (q.X - o.X)
+	end
+	local d1, d2 = cross(b1, b2, a1), cross(b1, b2, a2)
+	local d3, d4 = cross(a1, a2, b1), cross(a1, a2, b2)
+	if ((d1 > 0 and d2 < 0) or (d1 < 0 and d2 > 0)) and ((d3 > 0 and d4 < 0) or (d3 < 0 and d4 > 0)) then
+		return 0
+	end
+	local function pointToSegment(p: Vector2, s1: Vector2, s2: Vector2): number
+		local span = s2 - s1
+		local lengthSquared = span:Dot(span)
+		if lengthSquared < 1e-12 then
+			return (p - s1).Magnitude
+		end
+		local t = math.clamp((p - s1):Dot(span) / lengthSquared, 0, 1)
+		return (p - (s1 + span * t)).Magnitude
+	end
+	return math.min(
+		pointToSegment(a1, b1, b2),
+		pointToSegment(a2, b1, b2),
+		pointToSegment(b1, a1, a2),
+		pointToSegment(b2, a1, a2)
+	)
+end
+
+-- Une ligne trop proche d'une autre remontée ?
+function LiftRules.TooClose(bottom: Vector2, top: Vector2, others: { { bottom: Vector2, top: Vector2 } }?): boolean
+	for _, other in others or {} do
+		if LiftRules.SegmentDistance(bottom, top, other.bottom, other.top) < LiftRules.MinSeparation then
+			return true
+		end
+	end
+	return false
+end
+
 local function isFiniteIn(value: unknown, limit: number): boolean
 	return typeof(value) == "number" and value == value and value >= -limit and value <= limit
 end
 
 -- Pylônes intermédiaires régulièrement espacés d'environ Lift.PylonSpacing mètres entre les deux gares (aucun
--- pour une ligne plus courte que 1,5 espacement). Positions à plat sur la ligne.
+-- pour une ligne plus courte que 1,5 espacement). Positions à plat sur la ligne. Même espacement pour le télésiège.
 function LiftRules.PylonPositions(bottom: Vector2, top: Vector2, lengthMeters: number): { Vector2 }
 	local intervals = math.max(1, math.floor(lengthMeters / LIFT.PylonSpacing + 0.5))
 	local pylons: { Vector2 } = {}
@@ -68,9 +120,10 @@ function LiftRules.LineInZone(zones: { Zone }, bottom: Vector2, top: Vector2): b
 	return BuildGeometry.AllInZones(zones, BuildGeometry.SamplePath({ bottom, top }, World.TrackSampleStep))
 end
 
--- Contrôle de deux gares (repère local), dans l'ordre : Invalid, Cap, OutOfZone (couloir puis terrain),
--- NotDownhill (après inversion éventuelle), TooShort / TooLong, NotLinked (si une piste existe), TooFar (si
--- demandé), Funds. `final = false` (aperçu pendant la visée de la 2e gare) : NotLinked et Funds ignorés.
+-- Contrôle de deux gares (repère local), dans l'ordre : Invalid (aussi genre inconnu), Cap ou unlockRefusal,
+-- OutOfZone (couloir puis terrain), Overlap (alpha : autre remontée trop proche), NotDownhill (après inversion
+-- éventuelle), TooShort / TooLong (bornes du genre), NotLinked (si une piste est fournie), TooFar (si demandé), Funds.
+-- `final = false` (aperçu pendant la visée de la 2e gare) : Cap, NotLinked et Funds ignorés.
 -- Renvoie (accepté, refus, métriques si mesurées, prix en centimes).
 function LiftRules.Evaluate(
 	context: LiftContext,
@@ -78,7 +131,12 @@ function LiftRules.Evaluate(
 	second: Vector2,
 	final: boolean
 ): (boolean, ActionError?, LiftMetrics?, number?)
-	local cost = LIFT.Cost
+	local kind = context.kind or "TBar"
+	local spec = DomainRules.LiftSpec(kind)
+	if spec == nil then
+		return false, "Invalid", nil, nil
+	end
+	local cost = spec.cost
 	if
 		not isFiniteIn(first.X, Limits.CoordinateLimit)
 		or not isFiniteIn(first.Y, Limits.CoordinateLimit)
@@ -91,7 +149,10 @@ function LiftRules.Evaluate(
 	if (top - bottom).Magnitude < World.TrackMinSegment then
 		return false, "Invalid", nil, cost
 	end
-	if final and context.liftCount >= Limits.MaxLifts then
+	if final and context.unlockRefusal ~= nil then
+		return false, context.unlockRefusal, nil, cost
+	end
+	if final and context.liftCount >= (context.maxLifts or Limits.MaxLifts) then
 		return false, "Cap", nil, cost
 	end
 	local samples = BuildGeometry.SamplePath({ bottom, top }, World.TrackSampleStep)
@@ -102,6 +163,9 @@ function LiftRules.Evaluate(
 		if context.heightAt(sample) == nil then
 			return false, "OutOfZone", nil, cost
 		end
+	end
+	if LiftRules.TooClose(bottom, top, context.others) then
+		return false, "Overlap", nil, cost
 	end
 	local bottomHeight, topHeight = context.heightAt(bottom) :: number, context.heightAt(top) :: number
 	local swapped = false
@@ -123,14 +187,15 @@ function LiftRules.Evaluate(
 		riseMeters = World.StudsToMeters(rise),
 		pylons = LiftRules.PylonPositions(bottom, top, lengthMeters),
 		cost = cost,
+		kind = kind,
 	}
 	if rise < World.LiftMinRise then
 		return false, "NotDownhill", metrics, cost
 	end
-	if lengthMeters < LIFT.MinLength then
+	if lengthMeters < spec.minLength then
 		return false, "TooShort", metrics, cost
 	end
-	if lengthMeters > LIFT.MaxLength then
+	if lengthMeters > spec.maxLength then
 		return false, "TooLong", metrics, cost
 	end
 	if final and #context.slopes > 0 then

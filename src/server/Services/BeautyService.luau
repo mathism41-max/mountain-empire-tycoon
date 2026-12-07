@@ -71,18 +71,22 @@ local function gather(player: Player): ({ BeautyRules.DecorInput }, { BeautyRule
 	local decorations: { BeautyRules.DecorInput } = {}
 	local anchors: { BeautyRules.PlaceAnchor } = {}
 	-- Pied des pistes : gare aval du (premier) téléski mesuré, mesurée depuis le point de la zone des bâtiments le
-	-- plus proche (GDD v1.4 §10.3, Beauty.BaseAnchor).
+	-- plus proche (GDD v1.4 §10.3, Beauty.BaseAnchor). Lot 2 : le téléski d'abord ; sans téléski valide, la première
+	-- remontée valide (télésiège).
 	local index = ValleyService.GetValleyIndex(player)
 	local zones = if index then ValleyService.GetZones(index, "Building") else nil
+	local base: LiftService.LiftSummary? = nil
 	for _, lift in LiftService.Describe(player) or {} do
-		if lift.lengthMeters ~= nil then
-			table.insert(anchors, {
-				place = "Base",
-				position = BeautyRules.BaseAnchorPoint(lift.bottom, zones),
-				customized = CustomizeRules.IsCustomized(lift.colors),
-			})
-			break
+		if lift.lengthMeters ~= nil and (base == nil or (lift.kind == "TBar" and base.kind ~= "TBar")) then
+			base = lift
 		end
+	end
+	if base then
+		table.insert(anchors, {
+			place = "Base",
+			position = BeautyRules.BaseAnchorPoint(base.bottom, zones),
+			customized = CustomizeRules.IsCustomized(base.colors),
+		})
 	end
 	if ConstructionService.IsInMaintenance(player) then
 		return decorations, anchors

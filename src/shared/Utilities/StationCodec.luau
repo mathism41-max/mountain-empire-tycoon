@@ -15,6 +15,14 @@
 -- bâtiment à 12 éléments (+ c1, c2, c3, fineRot), téléski à 11 éléments (+ c1, c2, c3), liste optionnelle `q`
 -- (neige : { slopeId, h1..hn }, h = qualité x 2). Une entrée v2 (8 éléments) reste lue : couleurs 0, fineRot 0.
 -- Encode écrit toujours la forme v6 complète.
+-- Alpha, lot 2 (garde de publication) : une entrée de bâtiment ou de remontée BIEN FORMÉE mais d'un genre INCONNU de
+-- ce code (ajouté par une version plus récente) n'est plus écartée : elle est gardée telle quelle dans
+-- station.foreign (aucun service ne la lit), son identifiant reste réservé (nextId au-delà) et Encode la réécrit à
+-- l'identique, dans la limite des plafonds du format (SchemaMax*, entrées connues d'abord). Bien formée : 8 à
+-- FOREIGN_MAX_LENGTH éléments, identifiant valide et unique, genre = nom court (lettre puis lettres, chiffres ou _),
+-- tous les autres éléments entiers dans [-MaxCents, MaxCents]. Limite : seul un serveur qui a CE code protège ainsi
+-- les genres futurs ; un serveur plus ancien efface encore ce qu'il ne connaît pas (arrêter les anciens serveurs à la
+-- publication, docs/TechnicalArchitecture.md).
 
 local Limits = require(script.Parent.Parent.Config.Limits)
 local Station = require(script.Parent.Parent.Types.Station)
@@ -31,6 +39,9 @@ local BUILDING_BASE = 8 -- { id, kind, x2, z2, rot, level, paid, gifted }
 local BUILDING_FULL = BUILDING_BASE + Limits.ColorSlots + 1 -- + c1, c2, c3, fineRot (v6)
 local LIFT_BASE = 8 -- { id, kind, bx2, bz2, tx2, tz2, level, paid }
 local LIFT_FULL = LIFT_BASE + Limits.ColorSlots -- + c1, c2, c3 (v6)
+local FOREIGN_MIN_LENGTH = 8 -- = BUILDING_BASE = LIFT_BASE
+local FOREIGN_MAX_LENGTH = 32
+local FOREIGN_KIND_MAX = 24
 
 local StationCodec = {}
 
@@ -165,6 +176,34 @@ local function checkLift(entry: unknown, seen: { [number]: boolean }): boolean
 		and claimId(e[1], seen)
 end
 
+-- Lot 2 : entrée bien formée d'un genre ABSENT de `catalog` (genre ajouté par une version plus récente du jeu).
+-- Marque l'identifiant comme vu si elle est acceptée.
+local function checkForeign(entry: unknown, catalog: { [string]: boolean }, seen: { [number]: boolean }): boolean
+	if typeof(entry) ~= "table" then
+		return false
+	end
+	local e = entry :: { any }
+	local count = #e
+	if count < FOREIGN_MIN_LENGTH or count > FOREIGN_MAX_LENGTH then
+		return false
+	end
+	local kind = e[2]
+	if
+		typeof(kind) ~= "string"
+		or #kind > FOREIGN_KIND_MAX
+		or string.match(kind, "^%a[%w_]*$") == nil
+		or catalog[kind] == true
+	then
+		return false
+	end
+	for i = 3, count do
+		if not isInt(e[i], -Limits.MaxCents, Limits.MaxCents) then
+			return false
+		end
+	end
+	return claimId(e[1], seen)
+end
+
 -- Neige v6 : { slopeId, h1..hn }, piste connue et pas encore pourvue, 1..SchemaMaxSnowSections valeurs 0..200.
 local function checkSnow(entry: unknown, slopesById: { [number]: Station.SlopeRecord }): boolean
 	if typeof(entry) ~= "table" then
@@ -202,6 +241,8 @@ function StationCodec.Decode(raw: unknown): (StationData, number)
 	local seen: { [number]: boolean } = {}
 	local dropped = 0
 	local maxId = 0
+	local foreignBuildings: { { any } } = {}
+	local foreignLifts: { { any } } = {}
 
 	local function list(value: unknown): { any }
 		if typeof(value) == "table" then
@@ -214,7 +255,13 @@ function StationCodec.Decode(raw: unknown): (StationData, number)
 	end
 
 	for _, entry in ipairs(list(r.b)) do
-		if #station.buildings < Limits.SchemaMaxBuildings and checkBuilding(entry, seen) then
+		if #station.buildings + #foreignBuildings >= Limits.SchemaMaxBuildings then
+			dropped += 1
+		elseif checkForeign(entry, Station.BuildingKinds, seen) then
+			local e = entry :: { any }
+			table.insert(foreignBuildings, table.clone(e))
+			maxId = math.max(maxId, e[1])
+		elseif checkBuilding(entry, seen) then
 			local e = entry :: { any }
 			table.insert(station.buildings, {
 				id = e[1],
@@ -249,7 +296,13 @@ function StationCodec.Decode(raw: unknown): (StationData, number)
 	end
 
 	for _, entry in ipairs(list(r.l)) do
-		if #station.lifts < Limits.SchemaMaxLifts and checkLift(entry, seen) then
+		if #station.lifts + #foreignLifts >= Limits.SchemaMaxLifts then
+			dropped += 1
+		elseif checkForeign(entry, Station.LiftKinds, seen) then
+			local e = entry :: { any }
+			table.insert(foreignLifts, table.clone(e))
+			maxId = math.max(maxId, e[1])
+		elseif checkLift(entry, seen) then
 			local e = entry :: { any }
 			table.insert(station.lifts, {
 				id = e[1],
@@ -285,6 +338,10 @@ function StationCodec.Decode(raw: unknown): (StationData, number)
 				dropped += 1
 			end
 		end
+	end
+
+	if #foreignBuildings > 0 or #foreignLifts > 0 then
+		station.foreign = { buildings = foreignBuildings, lifts = foreignLifts }
 	end
 
 	-- nextId : valeur sauvegardée si valide, jamais inférieure au plus grand identifiant + 1.
@@ -368,6 +425,26 @@ function StationCodec.Encode(station: StationData): (EncodedStation, number)
 			table.insert(encoded.l, e)
 		else
 			dropped += 1
+		end
+	end
+
+	-- Lot 2 : entrées de genre inconnu relues, réécrites à l'identique après les entrées connues (même contrôle qu'à
+	-- la lecture : un identifiant repris entre-temps par un objet connu fait écarter l'entrée étrangère).
+	local foreign = station.foreign
+	if foreign ~= nil then
+		for _, entry in foreign.buildings do
+			if #encoded.b < Limits.SchemaMaxBuildings and checkForeign(entry, Station.BuildingKinds, seen) then
+				table.insert(encoded.b, table.clone(entry))
+			else
+				dropped += 1
+			end
+		end
+		for _, entry in foreign.lifts do
+			if #encoded.l < Limits.SchemaMaxLifts and checkForeign(entry, Station.LiftKinds, seen) then
+				table.insert(encoded.l, table.clone(entry))
+			else
+				dropped += 1
+			end
 		end
 	end
 

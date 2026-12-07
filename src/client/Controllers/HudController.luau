@@ -45,6 +45,7 @@ local Utilities = Shared:WaitForChild("Utilities")
 local Buildings = require(Config:WaitForChild("Buildings"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
 local CustomizeRules = require(Utilities:WaitForChild("CustomizeRules"))
+local DomainRules = require(Utilities:WaitForChild("DomainRules"))
 local Economy = require(Config:WaitForChild("Economy"))
 local EconomyRules = require(Utilities:WaitForChild("EconomyRules"))
 local GuideRules = require(Utilities:WaitForChild("GuideRules"))
@@ -1061,6 +1062,19 @@ local function refreshBuild()
 			)
 		elseif not status.valid then
 			setText("BuildStatus", BuildController.ErrorText(status.reason, status.cost, "Lift"), COLORS.Error)
+		elseif status.kind == "Chair" then
+			-- Alpha, lot 2 : télésiège (gare du bas, puis longueur et prix du télésiège).
+			local chairSpec = DomainRules.LiftSpec("Chair")
+			local chairCost = if chairSpec then chairSpec.cost else Economy.Lift.Cost
+			if track.placedPoints == 0 then
+				setText("BuildStatus", `{Strings.Track.ChairBottom} · {Format.Money(chairCost)}`, COLORS.Success)
+			else
+				setText(
+					"BuildStatus",
+					Strings.ChairStatus(track.lengthMeters or 0, Format.Money(track.cost or chairCost)),
+					COLORS.Success
+				)
+			end
 		elseif track.placedPoints == 0 then
 			setText("BuildStatus", `{Strings.Track.LiftBottom} · {Format.Money(Economy.Lift.Cost)}`, COLORS.Success)
 		else

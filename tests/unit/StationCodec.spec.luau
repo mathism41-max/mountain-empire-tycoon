@@ -138,7 +138,7 @@ return function(test: TestKit.TestFn)
 			n = 10,
 			b = {
 				{ 1, "Rental", 0, 0, 0, 1, 4_500, 0 }, -- valide
-				{ 2, "Hotel", 0, 0, 0, 1, 0, 0 }, -- type hors catalogue
+				{ 2, "Hôtel !", 0, 0, 0, 1, 0, 0 }, -- genre hors catalogue et mal formé (pas un genre futur gardé, lot 2)
 				{ 3, "Cafe", nan, 0, 0, 1, 0, 0 }, -- NaN
 				{ 4, "Cafe", 0, 8193, 0, 1, 0, 0 }, -- hors bornes (±4096 studs)
 				{ 5, "Cafe", 0, 0, 24, 1, 0, 0 }, -- rot hors 0..23
@@ -159,7 +159,7 @@ return function(test: TestKit.TestFn)
 			},
 			l = {
 				{ 11, "TBar", 4, 4, 4, 4, 1, 0 }, -- gares confondues
-				{ 12, "Chair", 0, 0, 10, 10, 1, 0 }, -- type inconnu
+				{ 12, "Gondola-1", 0, 0, 10, 10, 1, 0 }, -- genre inconnu mal formé (lot 2 : "Chair" est connu)
 				{ 13, "TBar", 0, 0, 10, 10, 1, 10_000 }, -- valide
 				{ 18, "TBar", 0, 0, 20, 20, 9, 0 }, -- niveau > SchemaMaxLevel
 			},

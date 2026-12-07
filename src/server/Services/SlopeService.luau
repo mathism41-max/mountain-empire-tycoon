@@ -6,7 +6,7 @@
 --   (rayon vertical sur le terrain fixe), longueur, pentes, couleur, liaison aux gares et prix sont recalculés
 --   ici avec SlopeRules (pur, testé). Aucun montant ni aucune métrique venant du client.
 -- - Pose, dans un pas SYNCHRONE : profil chargé, vallée occupée par le joueur, SlopeRules.Check (Invalid, Cap :
---   une seule piste, OutOfZone : couloir "Slope" et terrain, NotDownhill, TooShort / TooLong, NotLinked si un
+--   plafond de pistes, OutOfZone : couloir "Slope" et terrain, NotDownhill, TooShort / TooLong, NotLinked si un
 --   téléski existe, TooFar : portée E3-06, Funds), puis StationLedger.InsertThenPay (enregistrée AVANT le
 --   débit "Slope", E3-02), modèle, MarkDirty, objectif TraceSlope, StationService.SetValidObjects (ouverture).
 -- - Retracer = démolir (remboursement 100 % du prix payé, borné au prix de la piste la plus longue, E3-04) puis
@@ -32,6 +32,11 @@
 --   SnowRules.Groom (hors piste = refusé, rien changé) ; MarkDirty (tronçons damés gardés même si le joueur quitte
 --   à mi-chemin), objectif « Dame ta piste ». Rendu des états de neige sur le ruban (TrackModels.ApplySnow) à chaque
 --   changement de neige. GetDriveInfo : trajet de la dameuse (échantillons mesurés par le serveur).
+-- - Alpha, lot 2 (spec §3 A1, Utilities/DomainRules) : jusqu'à 3 pistes. Plafond et déblocage à la pose
+--   (DomainRules.SlopeRefusal : 2e piste après l'objectif Welcome100Skiers, 3e après la pose du télésiège ; refus
+--   "Locked" ou "Cap" sans débit). Reconstruction : plafond DomainRules.RebuildMaxSlopes (3, quel que soit
+--   Config/Features). Chaque piste se relie à une remontée existante (téléski ou télésiège). GetValidSlopes : pistes
+--   valides et COPIES de leur neige (lignes des visiteurs, VisitorService).
 --
 -- API publique (serveur seulement) :
 --   SlopeService.SlopesChanged : Signal<(Player)>
@@ -40,6 +45,7 @@
 --   SlopeService.Describe(player): { SlopeSummary }?   -- pistes et métriques (MET_Debug, futurs visiteurs)
 --   SlopeService.ResetProfileForDebug(player): boolean  -- MET_Debug "ResetProfile" (Studio, store _DEV)
 --   SlopeService.GetMainSlope(player): (number? id, number lengthMeters, { number } snow)  -- piste des visiteurs (copie)
+--   SlopeService.GetValidSlopes(player): { ValidSlope }    -- lot 2 : pistes valides, ordre de la station (copies)
 --   SlopeService.ApplyWear(player, id, descents): boolean  -- usure de la neige (VisitorService)
 --   SlopeService.SetSnowForDebug(player, quality): boolean  -- Studio : toute la neige de la piste à `quality`
 --   SlopeService.GetDriveInfo(player): DriveInfo?          -- tranche B : piste des visiteurs pour la dameuse
@@ -55,6 +61,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
 local ConstructionRules = require(Shared.Utilities.ConstructionRules)
+local DomainRules = require(Shared.Utilities.DomainRules)
 local Economy = require(Shared.Config.Economy)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
 local Format = require(Shared.Utilities.Format)
@@ -99,6 +106,15 @@ export type DriveInfo = {
 	lengthMeters: number,
 	ribbonWidth: number, -- studs (largeur affichée du ruban)
 	sectionCount: number,
+}
+
+-- Lot 2 : piste valide (mesurée) avec une COPIE de sa neige (VisitorService : lignes de ski, usure).
+export type ValidSlope = {
+	id: number,
+	points: { Vector2 },
+	lengthMeters: number,
+	difficulty: string,
+	snow: { number },
 }
 
 -- quarantine : raison de la quarantaine de reconstruction (E3-03), nil sinon.
@@ -282,9 +298,16 @@ function SlopeService.Place(
 	end
 	local data = profile.Data
 	local station = data.station
+	-- Lot 2 : plafond et déblocage du domaine (2e piste : objectif 10 ; 3e : télésiège posé).
+	local _, chairs = DomainRules.CountKinds(station.lifts)
+	local unlockRefusal = DomainRules.SlopeRefusal(#station.slopes, chairs, function(id: string): boolean
+		return ObjectiveService.IsCompleted(player, id)
+	end)
 	local ok, refusal, metrics, cost = SlopeRules.Check({
 		zones = ValleyService.GetZones(index, "Slope"),
 		slopeCount = #station.slopes,
+		maxSlopes = DomainRules.MaxSlopes(),
+		unlockRefusal = unlockRefusal,
 		lifts = station.lifts :: { any },
 		heightAt = heightFn(index),
 		balance = data.cents,
@@ -403,6 +426,30 @@ function SlopeService.GetMainSlope(player: Player): (number?, number, { number }
 		return nil, 0, {}
 	end
 	return record.id, length, if record.snow then table.clone(record.snow) else SnowRules.Fresh(length)
+end
+
+-- Lot 2 : pistes VALIDES (mesurées), dans l'ordre de la station, avec une COPIE de leur neige. Liste vide sans
+-- profil ou avant la reconstruction.
+function SlopeService.GetValidSlopes(player: Player): { ValidSlope }
+	local profile = PlayerDataService.GetProfile(player)
+	local state = built[player]
+	local list: { ValidSlope } = {}
+	if profile == nil or state == nil then
+		return list
+	end
+	for _, record in profile.Data.station.slopes do
+		local metrics = state.metrics[record.id]
+		if metrics then
+			table.insert(list, {
+				id = record.id,
+				points = table.clone(record.points),
+				lengthMeters = metrics.lengthMeters,
+				difficulty = metrics.difficulty,
+				snow = if record.snow then table.clone(record.snow) else SnowRules.Fresh(metrics.lengthMeters),
+			})
+		end
+	end
+	return list
 end
 
 -- Usure de la neige de la piste `id` après `descents` descentes terminées (VisitorService, une fois par seconde
@@ -570,6 +617,7 @@ local function rebuild(player: Player, index: number)
 		local ok, reason, metrics = SlopeRules.Evaluate({
 			zones = zones,
 			slopeCount = #keptRecords,
+			maxSlopes = DomainRules.RebuildMaxSlopes, -- lot 2 : jamais de destruction si l'interrupteur repasse à false
 			lifts = {},
 			heightAt = heightAt,
 		}, record.points, true)

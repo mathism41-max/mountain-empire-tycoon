@@ -26,11 +26,19 @@
 --   pour la Remote BuildPaint) : gratuit, indices de palette seulement (CustomizeRules), record.colors sauvegardé
 --   (schéma v6), appliqué au modèle (BuildingModels.ApplyColors), attribut Colors, LiftsChanged (BeautyService : la
 --   gare aval personnalisée donne +10 au lieu « Pied des pistes »).
+-- - Alpha, lot 2 (spec §3 A1, Utilities/DomainRules) : genre de remontée "TBar" (téléski) ou "Chair" (télésiège 4
+--   places, 1 200 €, 150-400 m, greybox TrackModels en attendant l'Art). LiftPlace accepte un 5e argument optionnel
+--   (genre validé par Guard.OneOf(Station.LiftKinds), défaut "TBar" : un ancien client reste compris). Pose : plafond
+--   et déblocage DomainRules.LiftRefusal (2 remontées dont 1 téléski et 1 télésiège ; télésiège après 2 pistes ;
+--   "Locked" ou "Cap" sans débit), séparation des lignes ("Overlap" à moins de LiftRules.MinSeparation), liaison à une
+--   piste existante seulement si aucune autre remontée n'existe (DomainRules.LiftNeedsLink). Reconstruction : plafonds
+--   DomainRules.RebuildMaxLifts / RebuildMaxOfKind (jamais de destruction si Config/Features repasse à false).
+--   Attribut LiftKind du modèle.
 --
 -- API publique (serveur seulement) :
 --   LiftService.LiftsChanged : Signal<(Player)>
 --   LiftService.SetColors(player, id, c1, c2, c3): (boolean, ActionError?, { number }? colors)  -- tranche B
---   LiftService.Place(player, bx, bz, tx, tz): (boolean, ActionError?, LiftRecord?, number? cost, LiftMetrics?)
+--   LiftService.Place(player, bx, bz, tx, tz, kind?): (boolean, ActionError?, LiftRecord?, number? cost, LiftMetrics?)
 --   LiftService.Remove(player, id): (boolean, ActionError?, number? refund, LiftRecord?)
 --   LiftService.Upgrade(player, id): (boolean, ActionError?, number? cost, LiftRecord?)  -- "Invalid" si id inconnu
 --   LiftService.Describe(player): { LiftSummary }?
@@ -44,6 +52,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
 local ConstructionRules = require(Shared.Utilities.ConstructionRules)
+local DomainRules = require(Shared.Utilities.DomainRules)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
 local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local BuildingModels = require(Shared.Utilities.BuildingModels)
@@ -71,6 +80,7 @@ type LiftMetrics = LiftRules.LiftMetrics
 
 export type LiftSummary = {
 	id: number,
+	kind: string, -- lot 2 : "TBar" | "Chair"
 	bottom: Vector2,
 	top: Vector2,
 	level: number,
@@ -158,12 +168,9 @@ local function spawnModel(player: Player, index: number, record: LiftRecord, met
 	-- Critère 19c (R3) : sol le plus bas sous les 4 coins de chaque socle -> fondation jusqu'au sol (jamais de
 	-- gare qui flotte en pente). Les mesures de jeu (longueur, dénivelé, liaison) restent prises au centre.
 	local along = record.top - record.bottom
-	local bottomLow = BuildGeometry.HeightRange(
-		LiftRules.StationSamples(record.bottom, along, TrackModels.StationSizes.Bottom),
-		heightAt
-	)
-	local topLow =
-		BuildGeometry.HeightRange(LiftRules.StationSamples(record.top, along, TrackModels.StationSizes.Top), heightAt)
+	local sizes = TrackModels.StationSizesFor(record.kind)
+	local bottomLow = BuildGeometry.HeightRange(LiftRules.StationSamples(record.bottom, along, sizes.Bottom), heightAt)
+	local topLow = BuildGeometry.HeightRange(LiftRules.StationSamples(record.top, along, sizes.Top), heightAt)
 	local model = TrackModels.CreateLift(origin, {
 		bottom = record.bottom,
 		top = record.top,
@@ -173,9 +180,11 @@ local function spawnModel(player: Player, index: number, record: LiftRecord, met
 		pylonHeights = pylonHeights,
 		bottomLow = bottomLow,
 		topLow = topLow,
+		chair = record.kind == "Chair",
 	})
 	model.Name = `Lift_{record.id}`
 	model:SetAttribute(LATTR.LiftId, record.id)
+	model:SetAttribute(LATTR.LiftKind, record.kind)
 	model:SetAttribute(LATTR.OwnerUserId, player.UserId)
 	model:SetAttribute(LATTR.BottomX, record.bottom.X)
 	model:SetAttribute(LATTR.BottomZ, record.bottom.Y)
@@ -211,8 +220,15 @@ function LiftService.Place(
 	bx: unknown,
 	bz: unknown,
 	tx: unknown,
-	tz: unknown
+	tz: unknown,
+	kindArg: unknown?
 ): (boolean, ActionError?, LiftRecord?, number?, LiftMetrics?)
+	-- Lot 2 : genre optionnel (défaut "TBar"), dans le catalogue fermé Station.LiftKinds.
+	local kindValue: unknown = if kindArg == nil then "TBar" else kindArg
+	if not Guard.OneOf(kindValue, Station.LiftKinds) then
+		return false, "Invalid", nil, nil, nil
+	end
+	local kind = kindValue :: Station.LiftKind
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
 		return false, "NotLoaded", nil, nil, nil
@@ -226,10 +242,16 @@ function LiftService.Place(
 	end
 	local data = profile.Data
 	local station = data.station
+	local tbars, chairs = DomainRules.CountKinds(station.lifts)
 	local ok, refusal, metrics, cost = LiftRules.Check({
 		zones = ValleyService.GetZones(index, "Lift"),
 		liftCount = #station.lifts,
-		slopes = station.slopes :: { any },
+		kind = kind,
+		maxLifts = DomainRules.MaxLifts(),
+		unlockRefusal = DomainRules.LiftRefusal(kind, #station.slopes, tbars, chairs),
+		others = station.lifts :: { any },
+		-- Liaison exigée seulement pour la première remontée (le télésiège précède souvent sa piste).
+		slopes = if DomainRules.LiftNeedsLink(#station.lifts) then station.slopes :: { any } else {},
 		heightAt = heightFn(index),
 		balance = data.cents,
 		allowSwap = true,
@@ -244,7 +266,7 @@ function LiftService.Place(
 	-- E3-02 : enregistré AVANT le débit, retiré si le débit est refusé.
 	local placed, record, failure = StationLedger.InsertThenPay(station, station.lifts, function(id: number)
 		local newRecord: LiftRecord =
-			{ id = id, kind = "TBar", bottom = measured.bottom, top = measured.top, level = 1, paid = price }
+			{ id = id, kind = kind, bottom = measured.bottom, top = measured.top, level = 1, paid = price }
 		return newRecord
 	end, function(): boolean
 		return EconomyService.TryDebit(player, price, "Lift")
@@ -422,6 +444,7 @@ function LiftService.Describe(player: Player): { LiftSummary }?
 		local metrics = if state then state.metrics[record.id] else nil
 		table.insert(list, {
 			id = record.id,
+			kind = record.kind,
 			bottom = record.bottom,
 			top = record.top,
 			level = record.level,
@@ -493,9 +516,17 @@ local function rebuild(player: Player, index: number)
 	local removed: { { record: LiftRecord, reason: ActionError } } = {}
 	local groundMissing = 0
 	for _, record in station.lifts do
+		-- Lot 2 : plafonds de reconstruction (alpha, quel que soit Config/Features), par genre puis au total.
+		local keptTBars, keptChairs = DomainRules.CountKinds(keptRecords)
+		local keptOfKind = if record.kind == "Chair" then keptChairs else keptTBars
 		local ok, reason, metrics = LiftRules.Evaluate({
 			zones = zones,
 			liftCount = #keptRecords,
+			kind = record.kind,
+			maxLifts = DomainRules.RebuildMaxLifts,
+			unlockRefusal = if keptOfKind >= DomainRules.RebuildMaxOfKind(record.kind)
+				then "Cap" :: ActionError
+				else nil,
 			slopes = {},
 			heightAt = heightAt,
 			allowSwap = false,
@@ -553,7 +584,8 @@ local function rebuild(player: Player, index: number)
 	local upgradedPrice = EconomyRules.FullPrice("TBar", 2) or math.huge
 	for _, record in keptRecords do
 		if
-			record.level >= 2
+			record.kind == "TBar"
+			and record.level >= 2
 			and record.paid >= upgradedPrice
 			and not ObjectiveService.IsCompleted(player, "UpgradeLift")
 		then
@@ -572,20 +604,23 @@ local function sendResult(player: Player, result: ClientContract.ActionResult)
 	Net.FireClient(Network.Names.ActionResult, player, result)
 end
 
-local function validatePlace(bx: unknown, bz: unknown, tx: unknown, tz: unknown): boolean
+-- Lot 2 : 5e argument optionnel = genre de remontée (absent : téléski), rien au-delà.
+local function validatePlace(bx: unknown, bz: unknown, tx: unknown, tz: unknown, kind: unknown, ...: unknown): boolean
 	local limit = Limits.CoordinateLimit
 	return Guard.NumberInRange(bx, -limit, limit)
 		and Guard.NumberInRange(bz, -limit, limit)
 		and Guard.NumberInRange(tx, -limit, limit)
 		and Guard.NumberInRange(tz, -limit, limit)
+		and (kind == nil or Guard.OneOf(kind, Station.LiftKinds))
+		and select("#", ...) == 0
 end
 
 local function validateRemove(id: unknown): boolean
 	return Guard.Integer(id, 1, Limits.MaxId)
 end
 
-local function onLiftPlace(player: Player, bx: unknown, bz: unknown, tx: unknown, tz: unknown)
-	local ok, refusal, record, cost, metrics = LiftService.Place(player, bx, bz, tx, tz)
+local function onLiftPlace(player: Player, bx: unknown, bz: unknown, tx: unknown, tz: unknown, kind: unknown)
+	local ok, refusal, record, cost, metrics = LiftService.Place(player, bx, bz, tx, tz, kind)
 	sendResult(player, {
 		action = "LiftPlace",
 		ok = ok,

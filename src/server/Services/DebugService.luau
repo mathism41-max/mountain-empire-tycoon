@@ -31,8 +31,9 @@
 --   D:Invoke("Slope", x1, z1, x2, z2, x3, z3, ..., cible?) -> SlopeService.Place (points locaux, du haut vers le bas)
 --   D:Invoke("Slope", { x1, z1, ... }, cible?)     -> idem avec un tableau plat
 --   D:Invoke("SlopeRemove", cible?)                -> SlopeService.Remove de SA piste (remboursement réel)
---   D:Invoke("Lift", bx, bz, tx, tz, cible?)       -> LiftService.Place (gare aval puis gare amont)
---   D:Invoke("LiftRemove", cible?)                 -> LiftService.Remove de SON téléski
+--   D:Invoke("Lift", bx, bz, tx, tz, genre?, cible?) -> LiftService.Place (gare aval puis gare amont) ; genre "TBar"
+--                                                    (défaut) | "Chair" (alpha, lot 2 : télésiège)
+--   D:Invoke("LiftRemove", genre?, cible?)         -> LiftService.Remove de SA première remontée (du genre donné)
 --   D:Invoke("Station", cible?)                    -> ouverture, piste et téléski (métriques), écarts de liaison
 -- Jalon 5 (visiteurs, revenus, réputation, améliorations) :
 --   D:Invoke("Visitors", cible?)                   -> état agrégé de la simulation (étapes, files, réputation, €/min)
@@ -88,6 +89,10 @@
 --   D:Invoke("SessionRelease")                     -> libération du verrou par MessagingService (activée ?, compteurs)
 --   D:Invoke("AlphaGate", nom?, args..., cible?)   -> refus "Unavailable" : compteurs ; avec un nom, appelle la VRAIE
 --                                                    Remote (Net.DebugDispatch : débit, validation, refus)
+-- Alpha, lot 2 (domaine agrandi) :
+--   D:Invoke("Domain", cible?)                     -> pistes et remontées valides, déblocages (refus de la prochaine
+--                                                    piste, du téléski, du télésiège et condition manquante), lignes
+--                                                    de ski, attractivité, forfait, plafond de visiteurs, files
 -- Avant le premier test du propriétaire :
 --   D:Invoke("ResetProfile", cible?)              -> profil NEUF (180 € versés une fois, station vide, objectifs
 --                                                    vides, réputation 40, 0 étoile, 0 cadeau, visiteurs vidés,
@@ -107,6 +112,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
 local ClientContract = require(ReplicatedStorage.Shared.Types.ClientContract)
+local DomainRules = require(ReplicatedStorage.Shared.Utilities.DomainRules)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Format = require(ReplicatedStorage.Shared.Utilities.Format)
 local Heritage = require(ReplicatedStorage.Shared.Config.Heritage)
@@ -642,18 +648,34 @@ COMMANDS.SlopeRemove = function(target: unknown): Reply
 end
 
 COMMANDS.Lift = function(...: unknown): Reply
-	local coords, target = splitCoordinates(...)
+	-- Lot 2 : un genre ("TBar" | "Chair") peut suivre les 4 coordonnées, avant la cible.
+	local args = table.pack(...)
+	local kind: unknown = nil
+	local rest: { unknown } = {}
+	local count = 0
+	for index = 1, args.n do
+		local value = args[index]
+		if kind == nil and typeof(value) == "string" and Station.LiftKinds[value] then
+			kind = value
+		else
+			count += 1
+			rest[count] = value
+		end
+	end
+	local coords, target = splitCoordinates(table.unpack(rest, 1, count))
 	local player = resolvePlayer(target)
 	if player == nil then
 		return noPlayer(target)
 	end
 	local before = balanceOf(player)
-	local ok, refusal, record, cost, metrics = LiftService.Place(player, coords[1], coords[2], coords[3], coords[4])
+	local ok, refusal, record, cost, metrics =
+		LiftService.Place(player, coords[1], coords[2], coords[3], coords[4], kind)
 	local after = balanceOf(player)
 	return {
 		ok = ok,
 		error = refusal,
 		id = if record then record.id else nil,
+		kind = if record then record.kind else kind,
 		bottom = if metrics then tostring(metrics.bottom) else nil,
 		top = if metrics then tostring(metrics.top) else nil,
 		swapped = if metrics then metrics.swapped else nil,
@@ -670,22 +692,33 @@ COMMANDS.Lift = function(...: unknown): Reply
 	}
 end
 
-COMMANDS.LiftRemove = function(target: unknown): Reply
+COMMANDS.LiftRemove = function(kindOrTarget: unknown, maybeTarget: unknown): Reply
+	-- Lot 2 : genre optionnel en premier ("TBar" | "Chair").
+	local kind = if typeof(kindOrTarget) == "string" and Station.LiftKinds[kindOrTarget] then kindOrTarget else nil
+	local target = if kind then maybeTarget else kindOrTarget
 	local player = resolvePlayer(target)
 	if player == nil then
 		return noPlayer(target)
 	end
 	local lifts = LiftService.Describe(player)
-	if lifts == nil or #lifts == 0 then
-		return { ok = false, error = "aucun téléski" }
+	local chosen: LiftService.LiftSummary? = nil
+	for _, lift in lifts or {} do
+		if kind == nil or lift.kind == kind then
+			chosen = lift
+			break
+		end
+	end
+	if chosen == nil then
+		return { ok = false, error = "aucune remontée" .. (if kind then ` de genre {kind}` else "") }
 	end
 	local before = balanceOf(player)
-	local ok, refusal, refund = LiftService.Remove(player, lifts[1].id)
+	local ok, refusal, refund = LiftService.Remove(player, chosen.id)
 	local after = balanceOf(player)
 	return {
 		ok = ok,
 		error = refusal,
-		id = lifts[1].id,
+		id = chosen.id,
+		kind = chosen.kind,
 		refund = refund,
 		refundText = if refund then Format.Money(refund) else nil,
 		before = before,
@@ -723,6 +756,7 @@ COMMANDS.Station = function(target: unknown): Reply
 	for _, lift in lifts do
 		table.insert(liftList, {
 			id = lift.id,
+			kind = lift.kind,
 			bottom = tostring(lift.bottom),
 			top = tostring(lift.top),
 			level = lift.level,
@@ -768,6 +802,78 @@ COMMANDS.Visitors = function(target: unknown): Reply
 	state.open = StationService.IsOpen(player)
 	state.text = Format.Money(state.cents)
 	return state
+end
+
+-- Lot 2 : domaine agrandi (lecture seule).
+COMMANDS.Domain = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return { ok = false, error = "profil non chargé" }
+	end
+	local station = profile.Data.station
+	local tbars, chairs = DomainRules.CountKinds(station.lifts)
+	local function done(id: string): boolean
+		return ObjectiveService.IsCompleted(player, id)
+	end
+	local slopeRefusal, slopeNeed = DomainRules.SlopeRefusal(#station.slopes, chairs, done)
+	local tbarRefusal, tbarNeed = DomainRules.LiftRefusal("TBar", #station.slopes, tbars, chairs)
+	local chairRefusal, chairNeed = DomainRules.LiftRefusal("Chair", #station.slopes, tbars, chairs)
+	local domain = VisitorService.GetDomain(player)
+	-- Copies d'affichage (noms distincts des listes de la station : tests/integration/check_field_ownership.py).
+	local slopeRows, liftRows = {}, {}
+	local lines: { [string]: string } = {}
+	if domain then
+		for _, slope in domain.slopes do
+			table.insert(
+				slopeRows,
+				{ id = slope.id, lengthMeters = round1(slope.lengthMeters), color = slope.difficulty }
+			)
+		end
+		for _, lift in domain.lifts do
+			table.insert(
+				liftRows,
+				{ id = lift.id, kind = lift.kind, level = lift.level, lengthMeters = round1(lift.lengthMeters) }
+			)
+		end
+		local computed = DomainRules.Lines(domain)
+		local tbarLine, chairLine = computed.tbar, computed.chair
+		if tbarLine then
+			lines.tbar = `téléski #{tbarLine.lift.id} -> piste #{tbarLine.slope.id}`
+		end
+		if chairLine then
+			lines.chair = `télésiège #{chairLine.lift.id} -> piste #{chairLine.slope.id}`
+		end
+	end
+	local visitors = VisitorService.GetDebugState(player)
+	return {
+		ok = true,
+		alpha = DomainRules.Enabled(),
+		saved = { slopes = #station.slopes, tbars = tbars, chairs = chairs, foreign = station.foreign ~= nil },
+		validSlopes = slopeRows,
+		validLifts = liftRows,
+		nextSlope = { refusal = slopeRefusal, need = slopeNeed },
+		nextTBar = { refusal = tbarRefusal, need = tbarNeed },
+		nextChair = { refusal = chairRefusal, need = chairNeed },
+		lines = lines,
+		operatingLifts = if domain then DomainRules.OperatingLifts(domain) else 0,
+		attractiveness = if domain then DomainRules.Attractiveness(domain) else 1,
+		passPrice = if domain then DomainRules.PassPrice(DomainRules.OperatingLifts(domain)) else nil,
+		maxSimulated = DomainRules.MaxSimulated(),
+		attributes = {
+			LiftPassPrice = player:GetAttribute(ATTR.LiftPassPrice),
+			Attractiveness = player:GetAttribute(ATTR.Attractiveness),
+			OperatingLifts = player:GetAttribute(ATTR.OperatingLifts),
+		},
+		visitors = if visitors then visitors.visitors else nil,
+		liftQueue = if visitors then visitors.liftQueue else nil,
+		chairQueue = if visitors then visitors.chairQueue else nil,
+		stages = if visitors then visitors.stages else nil,
+		open = StationService.IsOpen(player),
+	}
 end
 
 COMMANDS.VisitorsReset = function(target: unknown): Reply

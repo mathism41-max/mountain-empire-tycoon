@@ -9,6 +9,8 @@
 -- forfait à la gare aval -> file -> montée -> descente (x Descents) -> café (si présent et file < QueueSkip) ->
 -- départ à pied. LeaveLost : reparti faute de location (bulle « Pas de skis à louer ! »). Terrace (phase 3,
 -- DEC-027 point 2) : 2e tasse servie, le client reste Cafe.SecondCupLingerSeconds en terrasse avant de repartir.
+-- Alpha, lot 2 (spec §3 A1) : ligne du télésiège (file, montée, descente de SA piste). Le skieur choisit, à chaque
+-- passage en gare, la ligne à la plus courte attente estimée (VisitorRules.ChooseLine).
 local Stages = table.freeze({
 	WalkIn = 1,
 	RentalQueue = 2,
@@ -21,6 +23,9 @@ local Stages = table.freeze({
 	WalkOut = 9,
 	LeaveLost = 10,
 	Terrace = 11,
+	ChairQueue = 12,
+	Chair = 13,
+	ChairDescent = 14,
 })
 
 -- Bulles lisibles en jeu (GDD §5). Textes : client/UI/Strings.Bubbles.
@@ -46,6 +51,10 @@ export type VisitorRecord = {
 	wait: number, -- secondes cumulées dans la file du téléski (malus au-delà de WaitFreeSeconds)
 	satExtra: number, -- bonus / malus acquis en route (café, location niv. 2, pas de café)
 	noCafe: boolean, -- reparti sans chocolat (bulle « J'ai froid »)
+	-- Alpha, lot 2 (absents au prototype) : mètres skiés et descentes terminées (bonus de piste = longueur MOYENNE
+	-- des pistes réellement descendues, deux lignes possibles).
+	skiedMeters: number?,
+	runs: number?,
 }
 
 -- État simulé d'UNE vallée (station d'un joueur). Déterministe : mêmes entrées -> mêmes sorties.
@@ -67,6 +76,17 @@ export type SimState = {
 	recentIndex: number,
 	secondCupAcc: number, -- compteur entier de la 2e tasse (BeautyRules.SecondCupNext), déterministe
 	recentWaits: { number }, -- attentes au téléski des derniers clients servis (au plus Notes.WaitWindow)
+	-- Alpha, lot 2 : file et horloge du télésiège (un siège de Chair.Capacity places toutes les IntervalSeconds).
+	chairQueue: { VisitorRecord },
+	chairClock: number,
+}
+
+-- Alpha, lot 2 : ligne du télésiège dans l'environnement (nil = pas de télésiège en service).
+export type ChairEnv = {
+	lengthMeters: number, -- longueur du télésiège
+	slopeLengthMeters: number, -- piste descendue par ses skieurs
+	snow: { number }, -- COPIE de travail de la neige de cette piste (peut être la même table que StationEnv.snow si
+	-- les deux remontées partagent la piste)
 }
 
 -- Environnement de la station lu par la simulation (recalculé par VisitorService à chaque changement).
@@ -81,6 +101,11 @@ export type StationEnv = {
 	stationBeauty: number, -- 0..100 (terme Beauté de la satisfaction)
 	cafeBeauty: number, -- 0..100, beauté du lieu Café (part de 2e tasse)
 	snow: { number }, -- COPIE de travail des tronçons (usée pendant les pas ; VisitorService reporte l'usure)
+	-- Alpha, lot 2 (DomainRules ; nil = valeurs du prototype : 40 visiteurs, forfait Prices.LiftPass, aucun bonus) :
+	maxSimulated: number?, -- plafond de visiteurs simulés (80 en alpha)
+	attract: number?, -- multiplicateur d'arrivées du domaine (1 = aucun bonus)
+	passPrice: number?, -- forfait domaine en centimes (5 € : 1 remontée, 8 € : 2)
+	chair: ChairEnv?,
 }
 
 -- Bilan cumulé d'un ou plusieurs pas (VisitorService crédite et sauvegarde à partir de ce bilan).
@@ -98,6 +123,7 @@ export type StepReport = {
 	starsGained: number, -- paliers franchis pendant ces pas
 	secondCups: number, -- phase 3 : dont 2es tasses (comprises dans cocoas et cocoaCents)
 	descents: number, -- phase 3 : descentes terminées (usure de la neige, une par descente)
+	chairDescents: number, -- alpha, lot 2 : dont descentes de la piste du télésiège (usure de SA neige)
 }
 
 -- Visiteur dans l'instantané répliqué (6 octets).

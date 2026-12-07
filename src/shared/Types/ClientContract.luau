@@ -72,6 +72,10 @@ local PlayerAttributes = table.freeze({
 	NightLights = "NightLights", -- boolean : éclairage nocturne acheté (lot 3)
 	Collaborator = "Collaborator", -- number : UserId du collaborateur actuel (propriétaire) ou du propriétaire aidé, 0 sinon (lot 7)
 	Solo = "Solo", -- boolean : serveur « Jouer seul » (lot 7)
+	-- Alpha, lot 2 (VisitorService, DomainRules ; posés au chargement puis seulement si la valeur change) :
+	LiftPassPrice = "LiftPassPrice", -- number : CENTIMES du forfait domaine en vigueur (500 : 1 remontée, 800 : 2)
+	Attractiveness = "Attractiveness", -- number : multiplicateur d'arrivées du domaine (1 = aucun bonus), au centième
+	OperatingLifts = "OperatingLifts", -- number : remontées en service (valides et reliées à une piste valide)
 })
 
 -- Attributs de Workspace (cycle jour / nuit de l'alpha, DayCycleService). Le client recalcule l'heure exacte avec
@@ -154,6 +158,8 @@ local LiftAttributes = table.freeze({
 	Paid = "Paid", -- number : centimes payés
 	Level = "Level", -- number : niveau 1..Limits.MaxLevel (jalon 5 : niv. 2 = une perche toutes les 5 s)
 	Colors = "Colors", -- string : « c1,c2,c3 » (phase 3, tranche B : couleurs des gares, CustomizeRules)
+	-- Alpha, lot 2 : genre de remontée, "TBar" (téléski) | "Chair" (télésiège). Absent sur un ancien serveur : "TBar".
+	LiftKind = "LiftKind",
 })
 
 -- Vestiges d'Émile : Model Station/Heritage/Heritage_<Id> (HeritageService), un par vestige non dégagé. Lecture seule

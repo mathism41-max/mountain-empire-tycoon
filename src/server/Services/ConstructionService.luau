@@ -183,7 +183,7 @@ local function spawnModel(player: Player, index: number, record: BuildingRecord)
 	if folder == nil or origin == nil or ground == nil then
 		return nil
 	end
-	local model = BuildingModels.Create(record.kind)
+	local model = BuildingModels.Create(record.kind, record.level)
 	if model == nil then
 		return nil
 	end
@@ -215,6 +215,26 @@ local function spawnModel(player: Player, index: number, record: BuildingRecord)
 	BuildingModels.ApplyColors(model, record.colors)
 	model.Parent = folder
 	return model
+end
+
+-- 2026-12-07 : modèle propre au nouveau niveau (location niv. 2, Config/Buildings `levelAssets`) : nouveau modèle
+-- monté, attributs et tags posés par d'autres services (HeritageId…) recopiés, puis l'ancien détruit. Échec : on
+-- garde l'ancien (niveau et badge mis à jour par l'appelant).
+local function replaceModel(player: Player, index: number, record: BuildingRecord, old: Model): Model
+	local fresh = spawnModel(player, index, record)
+	if fresh == nil then
+		return old
+	end
+	for name, value in old:GetAttributes() do
+		if fresh:GetAttribute(name) == nil then
+			fresh:SetAttribute(name, value)
+		end
+	end
+	for _, tag in old:GetTags() do
+		fresh:AddTag(tag)
+	end
+	old:Destroy()
+	return fresh
 end
 
 -- Terrain présent sous le centre et les quatre coins de l'emprise (sinon : hors zone). `rot` : cran fractionnaire.
@@ -523,6 +543,7 @@ function ConstructionService.Upgrade(player: Player, id: unknown): (boolean, Act
 	if profile.Data.cents < price then
 		return false, "Funds", price, record
 	end
+	local assetBefore = BuildingModels.AssetPathFor(record.kind, record.level)
 	-- Niveau et prix payé posés AVANT le débit, rétablis si le débit est refusé (StationLedger).
 	local upgraded = StationLedger.UpgradeThenPay(record, price, function(): boolean
 		return EconomyService.TryDebit(player, price, "Upgrade")
@@ -531,6 +552,10 @@ function ConstructionService.Upgrade(player: Player, id: unknown): (boolean, Act
 		return false, "Funds", price, record
 	end
 	local model = state.models[record.id]
+	if model and BuildingModels.AssetPathFor(record.kind, record.level) ~= assetBefore then
+		model = replaceModel(player, index, record, model)
+		state.models[record.id] = model
+	end
 	if model then
 		model:SetAttribute(BATTR.Level, record.level)
 		model:SetAttribute(BATTR.Paid, record.paid)

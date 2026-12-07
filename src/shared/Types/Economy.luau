@@ -48,6 +48,11 @@ export type ObjectiveConditionKind =
 	| "SkiersWelcomed"
 	| "SnowQuality" -- phase 3 : qualité moyenne de la neige de la piste (0..100), évaluée par SlopeService
 	| "StationBeauty" -- phase 3 : beauté de la station (0..100), évaluée par BeautyService
+	-- Alpha, lot 2 (accroche des objectifs 11 et 13 de la spec, DomainRules.ObjectiveMet, évaluée par VisitorService) :
+	-- AUCUN objectif de la Config ne les utilise encore (valeurs et numérotation : game-economy-designer).
+	| "SlopeCount" -- pistes valides reliées à une remontée >= threshold
+	| "SlopeColors" -- couleurs différentes parmi ces pistes >= threshold (« 2e piste d'une autre couleur » : 2)
+	| "ChairOpen" -- télésiège valide relié à au moins une piste valide
 
 -- reward : prime en centimes, entier > 0, versée une seule fois par sauvegarde ; OU 0 avec `gift` (phase 3,
 -- DEC-027 point 3 : récompense en OBJET, AUCUN argent). gift : genre de bâtiment « repère » (catégorie Landmark de

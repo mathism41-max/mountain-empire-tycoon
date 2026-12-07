@@ -140,13 +140,14 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
 		description = "Client -> serveur : démolir sa piste (identifiant)",
 	},
-	-- Client -> serveur : (bx, bz, tx, tz) gares aval puis amont, repère LOCAL, finis, |v| <= CoordinateLimit.
+	-- Client -> serveur : (bx, bz, tx, tz [, kind]) gares aval puis amont, repère LOCAL, finis, |v| <= CoordinateLimit ;
+	-- kind (alpha, lot 2) : "TBar" (défaut) | "Chair", Guard.OneOf(Station.LiftKinds).
 	-- Le serveur inverse les gares si la « gare amont » est plus basse. Réponse : ActionResult.
 	LiftPlace = {
 		kind = "RemoteEvent",
 		direction = "ToServer",
 		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 0.5 }),
-		description = "Client -> serveur : poser le téléski (2 gares locales)",
+		description = "Client -> serveur : poser une remontée (2 gares locales, genre optionnel TBar | Chair)",
 	},
 	-- Client -> serveur : (id: entier 1..Limits.MaxId) de SON téléski. Réponse : ActionResult (remboursement).
 	LiftRemove = {

@@ -54,6 +54,10 @@ local TEMPLATE = {
 		{ kind = "Building", min = Vector2.new(-150, -112), max = Vector2.new(150, -3) },
 		{ kind = "Slope", min = Vector2.new(-150, 0), max = Vector2.new(20, 432) },
 		{ kind = "Lift", min = Vector2.new(40, 0), max = Vector2.new(100, 432) },
+		-- Alpha, lot 2 (DEC-029 point 3) : 2e couloir de remontée (télésiège), côté gauche, ENTIÈREMENT dans la zone
+		-- Slope (déjà plate en travers et sans bruit) : le relief ne change pas (terrain déjà généré inchangé). Le
+		-- télésiège passe au-dessus des pistes ; une piste peut y être tracée.
+		{ kind = "Lift", min = Vector2.new(-150, 0), max = Vector2.new(-100, 432) },
 	},
 	-- Profil en long du fond (z, hauteur) en mètres, interpolé linéairement puis adouci (ProfileFillet).
 	Profile = { { -120, 0 }, { 40, 0 }, { 160, 16 }, { 300, 52 }, { 400, 68 }, { 440, 68 } },

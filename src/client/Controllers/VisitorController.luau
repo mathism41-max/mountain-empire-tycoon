@@ -18,7 +18,12 @@
 --   (Parent = nil, référence gardée dans le pool) au lieu d'être déplacé à Y = -500, qui est la hauteur de
 --   destruction par défaut (Workspace.FallenPartsDestroyHeight) : rien ne dépend plus de cette valeur, et un
 --   figurant rangé ne coûte ni rendu ni physique.
+-- - Alpha, lot 2 : deux lignes (DomainRules.Lines sur les attributs répliqués : téléski et sa piste, télésiège et sa
+--   piste) ; file du télésiège par rangées de 4 devant sa gare aval, skieurs assis à la hauteur des sièges pendant la
+--   montée, descente de la piste du télésiège. Pièce du forfait : prix du forfait domaine du propriétaire de la vallée
+--   (attribut LiftPassPrice, 5 € ou 8 €).
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -30,6 +35,7 @@ local Utilities = Shared:WaitForChild("Utilities")
 local BuildGeometry = require(Utilities:WaitForChild("BuildGeometry"))
 local Buildings = require(Config:WaitForChild("Buildings"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
+local DomainRules = require(Utilities:WaitForChild("DomainRules"))
 local Economy = require(Config:WaitForChild("Economy"))
 local Format = require(Utilities:WaitForChild("Format"))
 local Net = require(Shared:WaitForChild("Net"))
@@ -37,6 +43,7 @@ local Network = require(Types:WaitForChild("Network"))
 local VisitorCodec = require(Utilities:WaitForChild("VisitorCodec"))
 local VisitorRules = require(Utilities:WaitForChild("VisitorRules"))
 local VisitorTypes = require(Types:WaitForChild("Visitor"))
+local AlphaTypes = require(Types:WaitForChild("Alpha"))
 local World = require(Config:WaitForChild("World"))
 
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
@@ -58,6 +65,12 @@ type Geometry = {
 	rentalOut: Vector2, -- direction de la file devant la location
 	cafeFront: Vector2?,
 	cafeOut: Vector2,
+	-- Lot 2 : ligne du télésiège (nil : pas de télésiège en service) et forfait du propriétaire (centimes).
+	chairBottom: Vector2?,
+	chairTop: Vector2?,
+	chairAway: Vector2,
+	chairSlope: { Vector2 },
+	passPrice: number,
 }
 
 type Figure = {
@@ -327,25 +340,60 @@ local function readGeometry(index: number): Geometry?
 		rentalOut = Vector2.new(0, -1),
 		cafeFront = nil,
 		cafeOut = Vector2.new(0, -1),
+		chairBottom = nil,
+		chairTop = nil,
+		chairAway = Vector2.new(0, -1),
+		chairSlope = {},
+		passPrice = Economy.Prices.LiftPass,
 	}
+	-- Lot 2 : forfait domaine du propriétaire (attribut répliqué du Player ; affichage seulement).
+	local ownerId = model:GetAttribute(VATTR.OwnerUserId)
+	local owner = if typeof(ownerId) == "number" and ownerId > 0 then Players:GetPlayerByUserId(ownerId) else nil
+	local pass = if owner then owner:GetAttribute(ClientContract.PlayerAttributes.LiftPassPrice) else nil
+	if typeof(pass) == "number" and pass >= 0 then
+		geo.passPrice = pass
+	end
 	local station = model:FindFirstChild(World.StationName)
 	if station == nil then
 		return geo
 	end
+	-- Listes du DOMAINE lues sur les attributs (noms distincts des listes de la station : check_field_ownership.py).
+	local domainSlopes: { AlphaTypes.DomainSlope } = {}
+	local domainLifts: { AlphaTypes.DomainLift } = {}
 	for _, child in station:GetChildren() do
 		local bx, bz = numberAttr(child, LATTR.BottomX), numberAttr(child, LATTR.BottomZ)
 		local tx, tz = numberAttr(child, LATTR.TopX), numberAttr(child, LATTR.TopZ)
-		if numberAttr(child, LATTR.LiftId) and bx and bz and tx and tz then
+		local liftId = numberAttr(child, LATTR.LiftId)
+		if liftId and bx and bz and tx and tz then
 			local bottom, top = Vector2.new(bx, bz), Vector2.new(tx, tz)
-			geo.liftBottom, geo.liftTop = bottom, top
-			if (bottom - top).Magnitude > 1 then
-				geo.liftAway = (bottom - top).Unit
+			local liftKind = child:GetAttribute(LATTR.LiftKind)
+			table.insert(domainLifts, {
+				id = liftId,
+				kind = if liftKind == "Chair" then "Chair" else "TBar",
+				bottom = bottom,
+				top = top,
+				level = numberAttr(child, LATTR.Level) or 1,
+				lengthMeters = numberAttr(child, LATTR.LengthMeters) or 0,
+			})
+			if liftKind ~= "Chair" then
+				geo.liftBottom, geo.liftTop = bottom, top
+				if (bottom - top).Magnitude > 1 then
+					geo.liftAway = (bottom - top).Unit
+				end
 			end
 		end
-		if numberAttr(child, SATTR.SlopeId) then
+		local slopeId = numberAttr(child, SATTR.SlopeId)
+		if slopeId then
 			local points = parsePoints(child:GetAttribute(SATTR.Points))
 			if #points >= 2 then
 				geo.slope = points
+				local difficulty = child:GetAttribute(SATTR.Difficulty)
+				table.insert(domainSlopes, {
+					id = slopeId,
+					points = points,
+					lengthMeters = numberAttr(child, SATTR.LengthMeters) or 0,
+					difficulty = if typeof(difficulty) == "string" then difficulty else "",
+				})
 			end
 		end
 		local kind = child:GetAttribute(BATTR.Kind)
@@ -356,6 +404,31 @@ local function readGeometry(index: number): Geometry?
 			else
 				geo.cafeFront, geo.cafeOut = front, out
 			end
+		end
+	end
+	-- Lot 2 : mêmes lignes que le serveur (identifiants triés : ordre de la station).
+	if DomainRules.Enabled() then
+		table.sort(domainSlopes, function(a: AlphaTypes.DomainSlope, b: AlphaTypes.DomainSlope): boolean
+			return a.id < b.id
+		end)
+		table.sort(domainLifts, function(a: AlphaTypes.DomainLift, b: AlphaTypes.DomainLift): boolean
+			return a.id < b.id
+		end)
+		local lines = DomainRules.Lines({ slopes = domainSlopes, lifts = domainLifts })
+		local tbar, chair = lines.tbar, lines.chair
+		if tbar then
+			geo.liftBottom, geo.liftTop = tbar.lift.bottom, tbar.lift.top
+			if (tbar.lift.bottom - tbar.lift.top).Magnitude > 1 then
+				geo.liftAway = (tbar.lift.bottom - tbar.lift.top).Unit
+			end
+			geo.slope = tbar.slope.points
+		end
+		if chair then
+			geo.chairBottom, geo.chairTop = chair.lift.bottom, chair.lift.top
+			if (chair.lift.bottom - chair.lift.top).Magnitude > 1 then
+				geo.chairAway = (chair.lift.bottom - chair.lift.top).Unit
+			end
+			geo.chairSlope = chair.slope.points
 		end
 	end
 	return geo
@@ -390,6 +463,25 @@ local function liftQueueSpot(geo: Geometry, rank: number): Vector2
 	return bottom + geo.liftAway * (4 + rank * QUEUE_SPACING) + side
 end
 
+-- Lot 2 : file du télésiège, par rangées de 4 (un siège) au-delà de sa gare aval.
+local function chairQueueSpot(geo: Geometry, rank: number): Vector2
+	local bottom = geo.chairBottom
+	if bottom == nil then
+		return liftQueueSpot(geo, rank)
+	end
+	local row, seat = rank // 4, rank % 4
+	local side = Vector2.new(-geo.chairAway.Y, geo.chairAway.X) * ((seat - 1.5) * 1.6)
+	return bottom + geo.chairAway * (6 + row * QUEUE_SPACING) + side
+end
+
+-- Lot 2 : hauteur (studs) d'un skieur assis au-dessus du sol pendant la montée : bas aux gares, sièges ensuite.
+local CHAIR_SEAT_LOW, CHAIR_SEAT_HIGH = 6, 13
+
+local function chairSeatHeight(t: number): number
+	local ramp = math.clamp(math.min(t, 1 - t) * 8, 0, 1)
+	return CHAIR_SEAT_LOW + (CHAIR_SEAT_HIGH - CHAIR_SEAT_LOW) * ramp
+end
+
 local function serviceSpot(front: Vector2?, out: Vector2, rank: number, geo: Geometry): Vector2
 	if front == nil then
 		return liftQueueSpot(geo, 6 + rank)
@@ -402,6 +494,22 @@ local function localPosition(geo: Geometry, visitor: SnapshotVisitor, t: number)
 	local stage = visitor.stage
 	local rank = visitor.progress
 	local entrance, exit = World.VisitorEntrance, World.VisitorExit
+	-- Lot 2 : ligne du télésiège.
+	if stage == S.ChairQueue then
+		return chairQueueSpot(geo, rank), true
+	elseif stage == S.Chair then
+		local bottom, top = geo.chairBottom, geo.chairTop
+		if bottom and top then
+			return lerp2(bottom, top, t), true
+		end
+		return chairQueueSpot(geo, 0), true
+	elseif stage == S.ChairDescent then
+		local path = if #geo.chairSlope >= 2 then geo.chairSlope else geo.slope
+		if #path >= 2 then
+			return alongPath(path, t), true
+		end
+		return chairQueueSpot(geo, 0), true
+	end
 	if stage == S.WalkIn then
 		local target = if visitor.needsRental
 			then serviceSpot(geo.rentalFront, geo.rentalOut, 3, geo)
@@ -533,7 +641,7 @@ local function onSnapshot(payload: unknown)
 	if geo == nil then
 		return
 	end
-	spawnCoin(geo, geo.liftBottom, decoded.passes * Economy.Prices.LiftPass)
+	spawnCoin(geo, geo.liftBottom or geo.chairBottom, decoded.passes * geo.passPrice) -- lot 2 : forfait domaine
 	spawnCoin(geo, geo.rentalFront, decoded.rentals * Economy.Prices.Rental)
 	spawnCoin(geo, geo.cafeFront, decoded.cocoas * decoded.cocoaPrice)
 	-- Sensation de jeu (docs/ui/GAME_FEEL.md §6) : petite pièce sonore, sans vibration (anti-répétition 0,25 s).
@@ -587,6 +695,9 @@ local function update(dt: number)
 		end
 		local p, onSkis = localPosition(geo, visitor, t)
 		local targetPosition = worldPosition(geo, p, onSkis)
+		if visitor.stage == S.Chair and geo.chairBottom ~= nil then
+			targetPosition += Vector3.new(0, chairSeatHeight(math.clamp(t, 0, 1)), 0) -- lot 2 : assis sur le siège
+		end
 		local previous = figure.position
 		local position = if previous == nil or (targetPosition - previous).Magnitude > SNAP_DISTANCE
 			then targetPosition

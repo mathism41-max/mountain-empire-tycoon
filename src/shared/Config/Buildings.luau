@@ -14,6 +14,9 @@
 -- Phase 3, tranche B (GDD v1.3 §10.2) : ServiceOrder = garage de la dameuse ("Groomer", catégorie Service, 120 €
 -- dameuse comprise, Economy.Groomer.MaxPerValley par vallée, débloqué à Economy.Groomer.UnlockStars étoiles :
 -- champ `unlockStars`, refus "Locked" avant). Hangar ouvert sur l'avant et les côtés (aucun avatar coincé).
+-- 2026-12-07 (accord du créateur) : location niveau 1 réaliste (`assets` : V3 d'abord, v1 en repli, puis greybox),
+-- niveau 2 réaliste (`levelAssets[2]` : L2_V2, repli sur `assets`) et enseignes écrites par le jeu (`signs` :
+-- SurfaceGui « Location » sur la face de la planche qui regarde la direction voulue, calculée au montage).
 
 local Economy = require(script.Parent.Economy)
 local EconomyTypes = require(script.Parent.Parent.Types.Economy)
@@ -22,6 +25,8 @@ local Station = require(script.Parent.Parent.Types.Station)
 type BuildingKind = Station.BuildingKind
 
 export type BuildingCategory = "Service" | "Decor" | "Landmark"
+
+export type BuildingSign = { part: string, text: string, facing: Vector3 }
 
 export type BuildingSpec = {
 	kind: BuildingKind,
@@ -35,6 +40,16 @@ export type BuildingSpec = {
 	requiresOpen: boolean, -- verrouillé tant que la station n'est pas ouverte (StationService)
 	objective: EconomyTypes.ObjectiveId?, -- objectif validé à la pose (GDD §5)
 	asset: string?, -- phase 3 : "<Dossier>/<Nom>" sous ReplicatedStorage.MET_Assets (repli greybox si absent)
+	-- Modèles de l'Art essayés DANS L'ORDRE (le premier importé gagne) ; aucun importé : greybox du genre (pas la
+	-- boîte de repli de `asset`). Badge « NIV. n » au-dessus à partir du niveau 2.
+	assets: { string }?,
+	-- Modèles propres à un niveau (clé = niveau, essayés dans l'ordre) ; niveau sans entrée ou aucun importé : celui du
+	-- niveau inférieur, puis `assets`. Le serveur remplace le modèle à l'amélioration (ConstructionService).
+	levelAssets: { [number]: { string } }?,
+	-- Enseignes écrites par le jeu sur un modèle de l'Art : SurfaceGui sur la pièce nommée `part` (ignorée si absente
+	-- du modèle choisi), face dont la normale s'aligne le mieux sur `facing` (repère du Model : -Z = façade, +X = mur
+	-- de gauche vu de face). Texte du jeu, jamais une marque ni un texte anglais (DEC-036).
+	signs: { BuildingSign }?,
 	unlockStars: number?, -- phase 3 (tranche B) : étoiles de réputation nécessaires à la pose (refus "Locked" avant)
 }
 
@@ -102,10 +117,19 @@ local Buildings: BuildingsConfig = deepFreeze({
 			cost = Economy.Rental.Cost,
 			debitReason = "Building",
 			footprint = Vector2.new(20, 14),
-			height = 13,
+			height = 15, -- boîte de repli ; V3 (niv. 1) 16,48 x 14,66 x 12,46 studs, L2_V2 (niv. 2) 19,68 x 17,82 x 13,90
 			maxCount = 1, -- prototype D3 : 1 location (GDD §3)
 			requiresOpen = true,
 			objective = "BuildRental",
+			assets = { "Buildings/MET_Building_Rental_L1_V3", "Buildings/MET_Building_Rental_L1" },
+			-- Niveau 2 : L2_V2 (19,68 x 17,82 x 13,90 studs, tient dans l'emprise) ; repli : modèle du niveau 1.
+			levelAssets = { [2] = { "Buildings/MET_Building_Rental_L2_V2" } },
+			-- Planches _Red tournées d'un demi-tour à l'import (face Back) : face calculée, pas codée en dur.
+			signs = {
+				{ part = "MET_Building_Rental_L1_V3_Red", text = "Location", facing = Vector3.new(0, 0, -1) },
+				{ part = "MET_Building_Rental_L2_V2_Red", text = "Location", facing = Vector3.new(0, 0, -1) },
+				{ part = "MET_Building_Rental_L2_V2_SignSide", text = "Location", facing = Vector3.new(1, 0, 0) },
+			},
 		},
 		Cafe = {
 			kind = "Cafe",
@@ -185,6 +209,8 @@ local Buildings: BuildingsConfig = deepFreeze({
 		},
 		-- Phase 3, tranche B : garage de la dameuse (hangar greybox : dalle, mur du fond, 4 poteaux, toit ; dameuse
 		-- garée dedans, BuildingModels). Emprise : dameuse greybox 13 x 24 studs + 3,5 studs de passage de chaque côté.
+		-- Dameuse de l'Art (13,60 x 25,55) : 3,2 studs de passage, emprise inchangée (une emprise plus grande pourrait
+		-- faire refuser à la reconstruction un garage déjà posé contre un voisin). Hauteur 14 (toit relevé).
 		Groomer = {
 			kind = "Groomer",
 			displayName = "Garage de la dameuse",
@@ -192,7 +218,7 @@ local Buildings: BuildingsConfig = deepFreeze({
 			cost = Economy.Groomer.Cost,
 			debitReason = "Building",
 			footprint = Vector2.new(20, 28),
-			height = 12,
+			height = 14,
 			maxCount = Economy.Groomer.MaxPerValley,
 			requiresOpen = true,
 			unlockStars = Economy.Groomer.UnlockStars,

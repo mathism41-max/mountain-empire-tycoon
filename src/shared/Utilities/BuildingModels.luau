@@ -16,6 +16,11 @@
 -- - Couleurs : chaque pièce recolorable porte l'attribut CustomizeRules.SlotAttribute (1 principal, 2 secondaire,
 --   3 accent) et sa couleur d'origine (BaseColorAttribute) ; un modèle de l'Art peut aussi nommer ses pièces
 --   *_Primary / *_Secondary / *_Accent. ApplyColors applique les 3 indices de palette (0 = couleur d'origine).
+-- 2026-12-07 (accord du créateur) : dameuse garée = CreateGroomer(false) (modèle de l'Art, repli greybox), toit du
+-- garage relevé ; location = premier modèle importé de Config/Buildings `levelAssets[niveau]` puis `assets` (niv. 2 :
+-- L2_V2 ; niv. 1 : V3, puis v1, puis greybox), enseignes « Location » écrites par le jeu (`signs`, face calculée),
+-- vitres *_Glass marquées NightGlowTag (Neon la nuit : pas encore branché).
+-- Les pièces texturées (SurfaceAppearance) ne portent aucun suffixe d'emplacement : jamais recolorées.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -344,13 +349,21 @@ local function buildGroomer(model: Model, at: CFrame, ghost: boolean)
 end
 
 -- Garage de la dameuse : hangar ouvert sur l'avant (-Z) et les côtés, dameuse garée dedans (sous-Model "Groomer").
+-- Dameuse garée (ajoutée par BuildingModels.Create, en GARAGE_PARK) = BuildingModels.CreateGroomer(false) : modèle
+-- de l'Art s'il est importé (13,60 x 11,11 x 25,55 studs, collisions telles qu'importées), sinon greybox (13 x 11,6
+-- x 23,5). Poteaux et mur de 12 studs : le toit (dessous à 12,6) passe au-dessus de la cabine de l'Art (haut à
+-- 0,6 + 11,11 = 11,71 ; avec les anciens 10 studs, il la traversait).
+local GARAGE_WALL = 12
+local GARAGE_PARK = CFrame.new(0, 0.6, -0.5)
+
 local function buildGarage(model: Model, footprint: Vector2)
 	local w, d = footprint.X, footprint.Y
+	local wallY = 0.6 + GARAGE_WALL / 2
 	addPart(model, "Slab", Vector3.new(w, 0.6, d), CFrame.new(0, 0.3, 0), COLORS.Stone, {
 		material = Enum.Material.Slate,
 	})
 	slot(
-		addPart(model, "BackWall", Vector3.new(w, 10, 1), CFrame.new(0, 5.6, d / 2 - 0.5), COLORS.WoodDark, {
+		addPart(model, "BackWall", Vector3.new(w, GARAGE_WALL, 1), CFrame.new(0, wallY, d / 2 - 0.5), COLORS.WoodDark, {
 			material = Enum.Material.WoodPlanks,
 		}),
 		1
@@ -360,23 +373,19 @@ local function buildGarage(model: Model, footprint: Vector2)
 			addPart(
 				model,
 				`Pillar{index}`,
-				Vector3.new(1.2, 10, 1.2),
-				CFrame.new(corner.X * (w / 2 - 0.6), 5.6, corner.Y * (d / 2 - 0.6)),
+				Vector3.new(1.2, GARAGE_WALL, 1.2),
+				CFrame.new(corner.X * (w / 2 - 0.6), wallY, corner.Y * (d / 2 - 0.6)),
 				COLORS.WoodLight,
 				{ material = Enum.Material.WoodPlanks }
 			),
 			2
 		)
 	end
-	addPart(model, "Roof", Vector3.new(w + 2, 1, d + 2), CFrame.new(0, 11.1, 0), COLORS.Snow, {
+	local roofY = 0.6 + GARAGE_WALL + 0.5
+	addPart(model, "Roof", Vector3.new(w + 2, 1, d + 2), CFrame.new(0, roofY, 0), COLORS.Snow, {
 		material = Enum.Material.Snow,
 	})
-	slot(addPart(model, "Fascia", Vector3.new(w, 1.2, 0.6), CFrame.new(0, 10, -d / 2 + 0.3), COLORS.Red), 3)
-	local groomer = Instance.new("Model")
-	groomer.Name = "Groomer"
-	buildGroomer(groomer, CFrame.new(0, 0.6, -0.5), false)
-	groomer.WorldPivot = CFrame.new(0, 0.6, -0.5)
-	groomer.Parent = model
+	slot(addPart(model, "Fascia", Vector3.new(w, 1.2, 0.6), CFrame.new(0, roofY - 1.1, -d / 2 + 0.3), COLORS.Red), 3)
 end
 
 local ASSETS_FOLDER = "MET_Assets"
@@ -421,6 +430,139 @@ local function buildFromAsset(model: Model, asset: Instance)
 	copy.Parent = model
 end
 
+-- Phase 3, tranche B : dameuse seule (pivot au sol, avant vers -Z). `ghost` = true pour la dameuse en route (ni
+-- collision ni rayon : elle traverse avatars et figurants). Modèle de l'Art MET_Assets.Vehicles.MET_Vehicle_Groomer_A
+-- s'il est importé (il doit contenir une Attachment "DriverSeat"), sinon greybox.
+BuildingModels.GroomerAsset = "Vehicles/MET_Vehicle_Groomer_A"
+
+function BuildingModels.CreateGroomer(ghost: boolean): Model
+	local model = Instance.new("Model")
+	model.Name = "Groomer"
+	local asset = BuildingModels.FindAsset(BuildingModels.GroomerAsset)
+	if asset and asset:FindFirstChild("DriverSeat", true) then
+		buildFromAsset(model, asset)
+		if ghost then
+			for _, descendant in model:GetDescendants() do
+				if descendant:IsA("BasePart") then
+					descendant.CanCollide = false
+					descendant.CanQuery = false
+				end
+			end
+		end
+	else
+		buildGroomer(model, CFrame.new(), ghost)
+	end
+	model.WorldPivot = CFrame.new()
+	return model
+end
+
+-- Enseignes écrites par le jeu (Config/Buildings `signs`) : SurfaceGui sur la pièce nommée, texte crème sur le bois,
+-- à l'échelle de la planche. Face calculée : celle dont la normale (après montage, repère du Model) s'aligne le mieux
+-- sur `facing` (les planches importées peuvent être tournées d'un demi-tour : face Back, ou Left pour l'enseigne du
+-- guichet du niveau 2). Pièce absente (autre modèle, repli) : rien.
+local SIGN_GUI = "SignText"
+local SIGN_TEXT_COLOR = Color3.fromHex("F4E9D8")
+local SIGN_STROKE_COLOR = Color3.fromHex("3A2616")
+local SIGN_FACES = {
+	Enum.NormalId.Front,
+	Enum.NormalId.Back,
+	Enum.NormalId.Left,
+	Enum.NormalId.Right,
+	Enum.NormalId.Top,
+	Enum.NormalId.Bottom,
+}
+
+-- Face d'une pièce dont la normale monde s'aligne le mieux sur `direction` (monde).
+function BuildingModels.FaceToward(part: BasePart, direction: Vector3): Enum.NormalId
+	local best, bestDot = Enum.NormalId.Front, -math.huge
+	for _, face in SIGN_FACES do
+		local dot = part.CFrame:VectorToWorldSpace(Vector3.FromNormalId(face)):Dot(direction)
+		if dot > bestDot then
+			best, bestDot = face, dot
+		end
+	end
+	return best
+end
+
+local function addSign(model: Model, sign: Buildings.BuildingSign)
+	local part = model:FindFirstChild(sign.part, true)
+	if part == nil or not part:IsA("BasePart") or part:FindFirstChild(SIGN_GUI) then
+		return
+	end
+	-- Appelé avant tout PivotTo du Model (copie de l'Art pivotée sur CFrame.new()) : repère du Model = repère monde.
+	local surface = Instance.new("SurfaceGui")
+	surface.Name = SIGN_GUI
+	surface.Face = BuildingModels.FaceToward(part, sign.facing)
+	surface.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	surface.PixelsPerStud = 50
+	surface.LightInfluence = 1
+	surface.Parent = part
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(0.9, 0.8)
+	label.Position = UDim2.fromScale(0.05, 0.1)
+	label.Font = Enum.Font.SourceSansBold
+	label.TextScaled = true
+	label.TextColor3 = SIGN_TEXT_COLOR
+	label.TextStrokeColor3 = SIGN_STROKE_COLOR
+	label.TextStrokeTransparency = 0.4
+	label.Text = sign.text
+	label.Parent = surface
+end
+
+-- Vitres chaudes d'un modèle de l'Art (pièce *_Glass) : marquées pour l'éclairage de nuit (Neon la nuit). Le cycle
+-- jour / nuit ne modifie pas encore l'éclairage (DayCycleController, lot 1) : rien ne lit ce tag pour l'instant.
+BuildingModels.NightGlowTag = "MET_NightGlow"
+
+local function tagNightGlow(model: Model)
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") and string.sub(descendant.Name, -6) == "_Glass" then
+			descendant:AddTag(BuildingModels.NightGlowTag)
+		end
+	end
+end
+
+-- Premier modèle de l'Art importé parmi `paths` (ordre de la liste) et son chemin, nil si aucun.
+local function findFirstAsset(paths: { string }?): (Instance?, string?)
+	for _, path in paths or {} do
+		local asset = BuildingModels.FindAsset(path)
+		if asset then
+			return asset, path
+		end
+	end
+	return nil, nil
+end
+
+-- Modèle de l'Art d'un genre à un niveau et son chemin « Dossier/Nom » (nil, nil : greybox). Ordre : `asset`, puis
+-- `levelAssets[niveau]`, `levelAssets[niveau - 1]`… jusqu'au niveau 2, puis `assets`.
+local function assetFor(spec: Buildings.BuildingSpec, level: number?): (Instance?, string?)
+	if spec.asset then
+		local asset = BuildingModels.FindAsset(spec.asset)
+		return asset, if asset then spec.asset else nil
+	end
+	local byLevel = spec.levelAssets
+	if byLevel and level then
+		for wanted = math.floor(level), 2, -1 do
+			local asset, path = findFirstAsset(byLevel[wanted])
+			if asset then
+				return asset, path
+			end
+		end
+	end
+	return findFirstAsset(spec.assets)
+end
+
+-- Chemin du modèle de l'Art qu'aurait ce genre à ce niveau (nil : greybox ou genre inconnu). Le serveur compare
+-- avant / après une amélioration pour savoir s'il doit remplacer le modèle (ConstructionService).
+function BuildingModels.AssetPathFor(kind: string, level: number?): string?
+	local spec = Buildings.Specs[kind]
+	if spec == nil then
+		return nil
+	end
+	local _, path = assetFor(spec, level)
+	return path
+end
+
 -- Repli greybox d'une décoration du kit non importée : une boîte de l'emprise et de la hauteur de la fiche.
 local function buildFallback(model: Model, footprint: Vector2, height: number)
 	addPart(
@@ -434,17 +576,22 @@ local function buildFallback(model: Model, footprint: Vector2, height: number)
 end
 
 -- Crée le modèle d'un genre (nil si genre inconnu) : greybox du prototype, ou copie du modèle de l'Art (phase 3,
--- repli greybox). Pivot au sol, au centre de l'emprise, non parenté.
-function BuildingModels.Create(kind: string): Model?
+-- repli greybox). `level` (nil = 1) : modèle propre au niveau s'il existe (Config/Buildings `levelAssets`). Pivot au
+-- sol, au centre de l'emprise, non parenté.
+function BuildingModels.Create(kind: string, level: number?): Model?
 	local spec = Buildings.Specs[kind]
 	if spec == nil then
 		return nil
 	end
 	local model = Instance.new("Model")
 	model.Name = kind
-	local asset = if spec.asset then BuildingModels.FindAsset(spec.asset) else nil
+	local asset = assetFor(spec, level)
 	if asset then
 		buildFromAsset(model, asset)
+		for _, sign in spec.signs or {} do
+			addSign(model, sign)
+		end
+		tagNightGlow(model)
 	elseif spec.asset then
 		buildFallback(model, spec.footprint, spec.height)
 	elseif kind == "Rental" then
@@ -459,6 +606,9 @@ function BuildingModels.Create(kind: string): Model?
 		buildLamp(model)
 	elseif kind == "Groomer" then
 		buildGarage(model, spec.footprint)
+		local groomer = BuildingModels.CreateGroomer(false)
+		groomer:PivotTo(GARAGE_PARK)
+		groomer.Parent = model
 	end
 	model.WorldPivot = CFrame.new()
 	return model
@@ -533,32 +683,6 @@ function BuildingModels.AddLevelBadge(model: Model, level: number, at: Vector3?)
 		label.Text = `NIV. {level}`
 		label.Parent = surface
 	end
-end
-
--- Phase 3, tranche B : dameuse seule (pivot au sol, avant vers -Z). `ghost` = true pour la dameuse en route (ni
--- collision ni rayon : elle traverse avatars et figurants). Modèle de l'Art MET_Assets.Vehicles.MET_Vehicle_Groomer_A
--- s'il est importé (il doit contenir une Attachment "DriverSeat"), sinon greybox.
-BuildingModels.GroomerAsset = "Vehicles/MET_Vehicle_Groomer_A"
-
-function BuildingModels.CreateGroomer(ghost: boolean): Model
-	local model = Instance.new("Model")
-	model.Name = "Groomer"
-	local asset = BuildingModels.FindAsset(BuildingModels.GroomerAsset)
-	if asset and asset:FindFirstChild("DriverSeat", true) then
-		buildFromAsset(model, asset)
-		if ghost then
-			for _, descendant in model:GetDescendants() do
-				if descendant:IsA("BasePart") then
-					descendant.CanCollide = false
-					descendant.CanQuery = false
-				end
-			end
-		end
-	else
-		buildGroomer(model, CFrame.new(), ghost)
-	end
-	model.WorldPivot = CFrame.new()
-	return model
 end
 
 -- Phase 3, tranche B : applique les 3 couleurs (indices de palette, 0 = couleur d'origine) aux pièces recolorables

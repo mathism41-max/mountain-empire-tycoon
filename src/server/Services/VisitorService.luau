@@ -32,6 +32,14 @@
 --   le crédit. La 2e tasse (VisitorRules) est payée par le client dans la même recette « Customer » et comptée dans
 --   stats.chocolatesServed. Notes de service et globale (NoteRules) publiées en attributs : affichage seulement,
 --   aucun argent.
+-- - Alpha, lot 2 (spec §3 A1, Utilities/DomainRules, interrupteur Config/Features.AlphaDomain) : domaine construit
+--   chaque seconde à partir des objets VALIDES (SlopeService.GetValidSlopes, LiftService.Describe) ; lignes de ski
+--   (DomainRules.Lines : téléski et sa piste, télésiège et sa piste) ; plafond 80 visiteurs, attractivité, forfait
+--   domaine (5 € / 8 € selon les remontées en service). L'usure est reportée sur la piste de chaque ligne (descents -
+--   chairDescents pour le téléski, chairDescents pour le télésiège ; même piste : total). Attributs LiftPassPrice,
+--   Attractiveness, OperatingLifts (affichage). Accroche des objectifs du domaine (conditions SlopeCount, SlopeColors,
+--   ChairOpen : DomainRules.ObjectiveMet ; AUCUN objectif de la Config ne les utilise encore). Sans ligne (ouverture
+--   forcée en Studio sans liaison) : environnement du prototype (téléski du niveau le plus haut, piste la plus longue).
 --
 -- API publique (serveur seulement) :
 --   VisitorService.GetDebugState(player): { [string]: any }?   -- état agrégé (MET_Debug "Visitors")
@@ -42,6 +50,7 @@
 --   VisitorService.DebugStep(player, n): StepReport?            -- Studio : n pas immédiats (MET_Debug "VisitorsStep")
 --   VisitorService.ResetProfileForDebug(player): boolean        -- MET_Debug "ResetProfile" (Studio, store _DEV)
 --   VisitorService.GetAnomalies(): { [string]: number }        -- "creditRefused", "simError", "starsRealigned"
+--   VisitorService.GetDomain(player): DomainState?              -- lot 2 : domaine de la dernière seconde (MET_Debug "Domain")
 -- Attributs Player : Reputation, Stars, IncomePerMinute, VisitorCount, ServiceNote, ServiceDetail (4 critères), GlobalNote
 -- (ClientContract.PlayerAttributes).
 
@@ -51,6 +60,8 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
+local AlphaTypes = require(Shared.Types.Alpha)
+local DomainRules = require(Shared.Utilities.DomainRules)
 local Economy = require(Shared.Config.Economy)
 local Format = require(Shared.Utilities.Format)
 local Net = require(Shared.Net)
@@ -76,6 +87,7 @@ type SimState = VisitorTypes.SimState
 type StationEnv = VisitorTypes.StationEnv
 type StepReport = VisitorTypes.StepReport
 type PlayerData = PlayerDataTypes.PlayerData
+type DomainState = AlphaTypes.DomainState
 
 -- Simulation d'UNE station (joueur propriétaire chargé).
 type Sim = {
@@ -84,6 +96,8 @@ type Sim = {
 	env: StationEnv,
 	running: boolean,
 	slopeId: number?, -- phase 3 : piste des visiteurs (usure de la neige)
+	chairSlopeId: number?, -- lot 2 : piste de la ligne du télésiège
+	domain: DomainState?, -- lot 2 : domaine de la dernière seconde (diagnostic, objectifs)
 	-- Paiements depuis le dernier instantané (pièces affichées par le client).
 	passes: number,
 	rentals: number,
@@ -120,22 +134,85 @@ end
 
 -- ===== Environnement de la station =====
 
--- Lu à chaque seconde réelle (quelques objets au plus) : aucun abonnement à maintenir, toujours à jour.
--- Deuxième valeur : identifiant de la piste des visiteurs (nil sans piste valide).
-local function computeEnv(player: Player): (StationEnv, number?)
-	local env = VisitorRules.EmptyEnv()
-	env.open = StationService.IsOpen(player)
-	-- Téléski valide (mesuré à la reconstruction ou à la pose) : le premier, au niveau le plus haut.
+-- Lot 2 : domaine (objets VALIDES seulement) et neige de chaque piste valide (copies).
+local function domainOf(player: Player): (DomainState, { [number]: { number } })
+	-- Listes du DOMAINE (copies), pas celles de la station (tests/integration/check_field_ownership.py).
+	local domainSlopes: { AlphaTypes.DomainSlope } = {}
+	local domainLifts: { AlphaTypes.DomainLift } = {}
+	local snowById: { [number]: { number } } = {}
+	for _, slope in SlopeService.GetValidSlopes(player) do
+		table.insert(domainSlopes, {
+			id = slope.id,
+			points = slope.points,
+			lengthMeters = slope.lengthMeters,
+			difficulty = slope.difficulty,
+		})
+		snowById[slope.id] = slope.snow
+	end
 	for _, lift in LiftService.Describe(player) or {} do
-		if lift.lengthMeters ~= nil and lift.level > env.liftLevel then
-			env.liftLevel = lift.level
-			env.liftLengthMeters = lift.lengthMeters
+		local length = lift.lengthMeters
+		if length ~= nil then
+			table.insert(domainLifts, {
+				id = lift.id,
+				kind = lift.kind,
+				bottom = lift.bottom,
+				top = lift.top,
+				level = lift.level,
+				lengthMeters = length,
+			})
 		end
 	end
-	-- Piste valide (prototype : une seule) ; plusieurs : la plus longue. Phase 3 : copie de sa neige.
-	local slopeId, slopeLength, snow = SlopeService.GetMainSlope(player)
-	env.slopeLengthMeters = slopeLength
-	env.snow = snow
+	return { slopes = domainSlopes, lifts = domainLifts }, snowById
+end
+
+-- Lu à chaque seconde réelle (quelques objets au plus) : aucun abonnement à maintenir, toujours à jour.
+-- Valeurs suivantes : piste du téléski (nil sans piste valide), piste du télésiège (lot 2), domaine.
+local function computeEnv(player: Player): (StationEnv, number?, number?, DomainState)
+	local env = VisitorRules.EmptyEnv()
+	env.open = StationService.IsOpen(player)
+	local domain, snowById = domainOf(player)
+	local slopeId: number? = nil
+	local chairSlopeId: number? = nil
+	local lines: AlphaTypes.DomainLines = if DomainRules.Enabled() then DomainRules.Lines(domain) else {}
+	if lines.tbar or lines.chair then
+		-- Lot 2 : une ligne par remontée en service, chacune avec SA piste (copie de sa neige).
+		local tbar = lines.tbar
+		if tbar then
+			env.liftLevel = tbar.lift.level
+			env.liftLengthMeters = tbar.lift.lengthMeters
+			env.slopeLengthMeters = tbar.slope.lengthMeters
+			env.snow = snowById[tbar.slope.id] or {}
+			slopeId = tbar.slope.id
+		end
+		local chair = lines.chair
+		if chair then
+			chairSlopeId = chair.slope.id
+			env.chair = {
+				lengthMeters = chair.lift.lengthMeters,
+				slopeLengthMeters = chair.slope.lengthMeters,
+				-- Piste partagée avec le téléski : la même copie (une seule usure cumulée).
+				snow = if chairSlopeId == slopeId then env.snow else snowById[chair.slope.id] or {},
+			}
+		end
+	else
+		-- Prototype (et ouverture forcée en Studio sans liaison) : téléski valide du niveau le plus haut.
+		for _, lift in domain.lifts do
+			if lift.kind == "TBar" and lift.level > env.liftLevel then
+				env.liftLevel = lift.level
+				env.liftLengthMeters = lift.lengthMeters
+			end
+		end
+		-- Piste valide (prototype : une seule) ; plusieurs : la plus longue. Phase 3 : copie de sa neige.
+		local mainId, slopeLength, snow = SlopeService.GetMainSlope(player)
+		slopeId = mainId
+		env.slopeLengthMeters = slopeLength
+		env.snow = snow
+	end
+	if DomainRules.Enabled() then
+		env.maxSimulated = DomainRules.MaxSimulated()
+		env.attract = DomainRules.Attractiveness(domain)
+		env.passPrice = DomainRules.PassPrice(DomainRules.OperatingLifts(domain))
+	end
 	-- Phase 3 : beauté calculée par le serveur (BeautyService ; 0 pendant une quarantaine de reconstruction).
 	env.stationBeauty = BeautyService.GetStation(player)
 	env.cafeBeauty = BeautyService.GetPlace(player, "Cafe")
@@ -149,7 +226,7 @@ local function computeEnv(player: Player): (StationEnv, number?)
 			end
 		end
 	end
-	return env, slopeId
+	return env, slopeId, chairSlopeId, domain
 end
 
 -- ===== Profil : réputation, étoiles, objectifs =====
@@ -163,10 +240,13 @@ local function publishAttributes(sim: Sim)
 	player:SetAttribute(PATTR.VisitorCount, #state.visitors)
 	-- Phase 3 : notes (affichage seulement, NoteRules ; aucun argent).
 	local env = sim.env
+	-- Lot 2 : sans ligne de téléski, la note lit la piste du télésiège.
+	local chair = env.chair
+	local noteChair = env.slopeLengthMeters <= 0 and chair ~= nil
 	local input: NoteRules.NoteInput = {
 		open = sim.running,
-		slopeLengthMeters = env.slopeLengthMeters,
-		snowQuality = SnowRules.Mean(env.snow),
+		slopeLengthMeters = if noteChair and chair then chair.slopeLengthMeters else env.slopeLengthMeters,
+		snowQuality = SnowRules.Mean(if noteChair and chair then chair.snow else env.snow),
 		stationBeauty = env.stationBeauty,
 		rentalLevel = env.rentalLevel,
 		cafeLevel = env.cafeLevel,
@@ -177,6 +257,28 @@ local function publishAttributes(sim: Sim)
 	-- Phase 3 (panneau de la station) : critère Attente exact, sans nouvelle Remote (attribut répliqué, lecture seule).
 	player:SetAttribute(PATTR.ServiceDetail, NoteRules.ServiceDetailAttribute(detail))
 	player:SetAttribute(PATTR.GlobalNote, NoteRules.GlobalNote(input))
+	-- Lot 2 : forfait domaine, attractivité, remontées en service (affichage seulement ; aucune autorité).
+	local domain = sim.domain
+	player:SetAttribute(PATTR.LiftPassPrice, env.passPrice or Economy.Prices.LiftPass)
+	player:SetAttribute(PATTR.Attractiveness, math.round((env.attract or 1) * 100) / 100)
+	player:SetAttribute(PATTR.OperatingLifts, if domain then DomainRules.OperatingLifts(domain) else 0)
+end
+
+-- Lot 2 : accroche des objectifs du domaine (conditions SlopeCount, SlopeColors, ChairOpen). Aucun objectif de la
+-- Config ne les utilise encore : sans effet tant que le game-economy-designer n'en ajoute pas.
+local function checkDomainObjectives(player: Player, domain: DomainState?)
+	if domain == nil then
+		return
+	end
+	for _, spec in Economy.Objectives do
+		if
+			DomainRules.ObjectiveConditions[spec.condition]
+			and not ObjectiveService.IsCompleted(player, spec.id)
+			and DomainRules.ObjectiveMet(spec, domain)
+		then
+			ObjectiveService.Complete(player, spec.id)
+		end
+	end
 end
 
 local function checkObjectives(player: Player, data: PlayerData)
@@ -232,9 +334,12 @@ local function tickSim(sim: Sim, steps: number): StepReport?
 		return nil
 	end
 	local data = profile.Data
-	local env, slopeId = computeEnv(player)
+	local env, slopeId, chairSlopeId, domain = computeEnv(player)
 	sim.env = env
 	sim.slopeId = slopeId
+	sim.chairSlopeId = chairSlopeId
+	sim.domain = domain
+	checkDomainObjectives(player, domain)
 	if not VisitorRules.CanRun(env) then
 		if sim.running or #sim.state.visitors > 0 then
 			resetState(sim, data)
@@ -257,8 +362,15 @@ local function tickSim(sim: Sim, steps: number): StepReport?
 	stats.skiersWelcomed = math.min(INT_MAX, stats.skiersWelcomed + report.arrivals)
 	stats.chocolatesServed = math.min(INT_MAX, stats.chocolatesServed + report.cocoas) -- 2es tasses comprises
 	-- Phase 3 : usure de la neige sauvegardée (une par descente terminée), avant tout mouvement d'argent.
-	if report.descents > 0 and slopeId ~= nil then
-		SlopeService.ApplyWear(player, slopeId, report.descents)
+	-- Lot 2 : descentes du télésiège sur SA piste ; même piste que le téléski : une seule usure cumulée.
+	local tbarDescents = report.descents - report.chairDescents
+	if chairSlopeId ~= nil and chairSlopeId == slopeId then
+		tbarDescents = report.descents
+	elseif chairSlopeId ~= nil and report.chairDescents > 0 then
+		SlopeService.ApplyWear(player, chairSlopeId, report.chairDescents)
+	end
+	if tbarDescents > 0 and slopeId ~= nil then
+		SlopeService.ApplyWear(player, slopeId, tbarDescents)
 	end
 	sim.passes += report.passes
 	sim.rentals += report.rentals
@@ -403,6 +515,12 @@ function VisitorService.GetDebugState(player: Player): { [string]: any }?
 		visitors = #state.visitors,
 		stages = stages,
 		liftQueue = #state.liftQueue,
+		chairQueue = #state.chairQueue, -- lot 2
+		slopeId = sim.slopeId,
+		chairSlopeId = sim.chairSlopeId,
+		attractiveness = sim.env.attract or 1,
+		passPrice = sim.env.passPrice or Economy.Prices.LiftPass,
+		maxSimulated = sim.env.maxSimulated or Economy.Visitors.MaxSimulated,
 		rentalQueue = #state.rentalQueue,
 		cafeQueue = #state.cafeQueue,
 		arrivals = state.arrivals,
@@ -520,6 +638,12 @@ function VisitorService.ResetProfileForDebug(player: Player): boolean
 	end
 	PlayerDataService.MarkDirty(player)
 	return true
+end
+
+-- Lot 2 : domaine calculé à la dernière seconde (objets valides), nil avant la première seconde.
+function VisitorService.GetDomain(player: Player): DomainState?
+	local sim = sims[player]
+	return if sim then sim.domain else nil
 end
 
 function VisitorService.GetAnomalies(): { [string]: number }

@@ -18,6 +18,38 @@
 -- une chaîne dans l'entrée codée).
 export type AlphaLiftKind = "Chair"
 
+-- Lot 2 (spec §3 A1) : domaine vu par les règles PURES Utilities/DomainRules (déblocages, attractivité, forfait,
+-- lignes des visiteurs). Construit par le serveur (VisitorService, à chaque seconde) à partir des objets VALIDES
+-- (mesurés à la pose ou à la reconstruction) ; le client le construit à l'identique depuis les modèles posés (aperçu,
+-- grisés : indicatif, le serveur revalide). Rien n'est sauvegardé ni envoyé par le client.
+export type DomainSlope = {
+	id: number,
+	points: { Vector2 }, -- tracé (repère local), du départ (haut) à l'arrivée (bas) : liaison aux gares
+	lengthMeters: number,
+	difficulty: string, -- "Green" | "Blue" | "Red" | "Black" (couleur : terme « autre couleur » de l'attractivité)
+}
+export type DomainLift = {
+	id: number,
+	kind: string, -- Station.LiftKind
+	bottom: Vector2,
+	top: Vector2,
+	level: number,
+	lengthMeters: number,
+}
+export type DomainState = { slopes: { DomainSlope }, lifts: { DomainLift } }
+
+-- Ligne de ski : une remontée et la piste reliée que ses skieurs descendent (la plus longue ; pour le télésiège, une
+-- autre piste que celle du téléski s'il en a une). Calculée par DomainRules.Lines.
+export type DomainLine = { lift: DomainLift, slope: DomainSlope }
+export type DomainLines = { tbar: DomainLine?, chair: DomainLine? }
+
+-- Condition qui manque pour poser (refus "Locked", affichée grisée par l'interface) :
+--   "Welcome100Skiers" : 2e piste, objectif 10 du prototype (« Accueille 100 skieurs ») ;
+--   "SecondSlope"      : télésiège, 2 pistes posées ;
+--   "Chairlift"        : 3e piste, télésiège construit ;
+--   "AlphaOff"         : télésiège avec Config/Features.AlphaDomain = false.
+export type DomainNeed = "Welcome100Skiers" | "SecondSlope" | "Chairlift" | "AlphaOff"
+
 -- Bâtiments de service de l'alpha (lot 3, Config/Buildings + Station.BuildingKind) : école de ski (front de neige),
 -- bar d'altitude (zone « Altitude »), hôtel (front de neige, 1 par vallée). Niveau 2 = BuildingRecord.level.
 export type AlphaBuildingKind = "School" | "AltitudeBar" | "Hotel"

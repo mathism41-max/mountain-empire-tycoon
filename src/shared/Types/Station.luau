@@ -28,7 +28,8 @@ export type BuildingKind =
 	| "FlagPole"
 	| "WelcomeArch"
 	| "Groomer"
-export type LiftKind = "TBar"
+-- Alpha, lot 2 (spec phase 4 §3 A1) : "Chair" = télésiège 4 places (1 par vallée, 2e couloir de remontée).
+export type LiftKind = "TBar" | "Chair"
 export type ZoneKind = "Building" | "Slope" | "Lift"
 export type Difficulty = "Green" | "Blue" | "Red" | "Black"
 
@@ -72,12 +73,19 @@ export type LiftRecord = {
 	colors: { number }?,
 }
 
+-- Entrées d'un genre INCONNU de ce code (ajouté par une version plus récente du jeu), relues bien formées et gardées
+-- TELLES QUELLES pour être réécrites à l'identique (Utilities/StationCodec, garde de publication du lot 2 : un serveur
+-- resté sur une ancienne version ne détruit plus les objets qu'il ne connaît pas). Aucun service ne les lit.
+export type ForeignEntries = { buildings: { { any } }, lifts: { { any } } }
+
 -- Forme en mémoire (serveur). nextId : prochain identifiant libre, partagé par tous les objets de la station.
+-- foreign : entrées de genre inconnu (nil si aucune) ; leurs identifiants restent réservés (nextId au-delà).
 export type StationData = {
 	nextId: number,
 	buildings: { BuildingRecord },
 	slopes: { SlopeRecord },
 	lifts: { LiftRecord },
+	foreign: ForeignEntries?,
 }
 
 -- Refus d'une action (ActionResult.error). "Locked" (jalon 3) : élément verrouillé tant que la station n'est
@@ -169,7 +177,7 @@ local BUILDING_KINDS: { [string]: boolean } = table.freeze({
 	WelcomeArch = true,
 	Groomer = true,
 })
-local LIFT_KINDS: { [string]: boolean } = table.freeze({ TBar = true })
+local LIFT_KINDS: { [string]: boolean } = table.freeze({ TBar = true, Chair = true })
 
 local Station = {}
 

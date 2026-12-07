@@ -94,3 +94,10 @@ Chargement protégé conseillé (comme `SettingsScreen` dans `MenuController`) :
 6. Devant le garage : « Damer la piste » ; Carré : fondu, écran de conduite ; R2 maintenu : % qui monte, vibration douce ; Rond : fondu, retour devant le garage. Passage complet : « +5 Neige », son, vibration.
 7. Paramètres : vibrations désactivées → aucune vibration ; sons d'action désactivés → aucun son ; « Réduire les mouvements » de Roblox → ni pop ni défilement animé, fondus gardés.
 8. Tactile (simulateur) : panneau à gauche, nuancier au toucher, « Avancer » maintenu, « Quitter ».
+
+## 9. Alpha, lot 2 : domaine agrandi (2026-12-07, ui-ux)
+Statut : `généré` (stylua et rojo build passent ; pas encore vu en jeu).
+- **Catalogue** (`BuildCatalog`) : entrée « Télésiège » (`"Chair"`, déjà ajoutée par le Lead dans `BuildController.AllEntries`) rangée dans « Piste et remontée ». Les cases Piste, Téléski, Télésiège lisent `Status.slopeRefusal/slopeNeed`, `tbarRefusal/tbarNeed`, `chairRefusal/chairNeed` : `"Cap"` → « Tracée » / « Toutes tracées » / « Posé » ; `"Locked"` → condition courte grisée (« 100 skieurs », « 2 pistes », « Télésiège ») ; sinon prix (télésiège : `DomainRules.LiftSpec("Chair").cost`, 1 200,00 €). Entrée verrouillée choisie : la bulle d'aperçu dit la phrase complète (Lanterne, `Strings.DomainNeeds`). Contrôleur sans ces champs : règle du prototype.
+- **Panneau de la station** (`StationPanel`) : ligne « Forfait 8,00 € · Attrait ×1,80 » (vues repliée et complète) et « 2 remontées en service » / « 1 remontée à l'arrêt : relie-la à une piste » (vue complète), seulement si l'attribut `LiftPassPrice` existe.
+- **Textes** (`Strings`) : `Track.ChairName`, `Track.ChairBottom`, `Track.SlopesDone`, `DomainNeeds`, `DomainNeedsShort`, `ChairErrors`, `ChairStatus(m, prix)`, `ChairPlaced(m, prix)`, `DomainLine`, `OperatingLifts`, `Errors.Unavailable`. Textes généralisés : `Errors.NotLinked`, `Errors.NoRemoveTarget`, `SlopeErrors.Cap` (plus « une seule piste »).
+- **À brancher par le Lead** : `BuildController` (confirmation `ChairPlaced`, refus `ChairErrors`) et `HudController` (ligne d'état `ChairBottom` / `ChairStatus` au prix du télésiège).

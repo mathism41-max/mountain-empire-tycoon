@@ -33,6 +33,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local Economy = require(Config:WaitForChild("Economy"))
+local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local SnowRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SnowRules"))
 
 local Components = require(script.Parent:WaitForChild("Components"))
@@ -250,10 +251,12 @@ end
 -- tactile, où l'on touche l'en-tête, et si l'action n'existe pas).
 local VIEW_ROWS: { [View]: { string } } = {
 	Hidden = {},
-	Compact = { "Header", "Summary", "Advice", "Groomer", "ToggleHint" },
+	Compact = { "Header", "Summary", "Domain", "Advice", "Groomer", "ToggleHint" },
 	Build = { "Header", "BeautyTitle", "Base", "Rental", "Cafe", "BeautyAdvice" },
 	Full = {
 		"Header",
+		"Domain",
+		"Lifts",
 		"BeautyTitle",
 		"Base",
 		"Rental",
@@ -286,6 +289,9 @@ local function visibleRows(view: View): { string }
 		local keep = true
 		if name == "Groomer" and view == "Full" and summary.slopeCount == 0 then
 			keep = false
+		elseif name == "Domain" or name == "Lifts" then
+			-- Alpha, lot 2 : forfait domaine et remontées en service, seulement si le serveur les publie.
+			keep = typeof(player:GetAttribute(ATTR.LiftPassPrice)) == "number"
 		elseif name == "ToggleHint" then
 			local label = call(deps.input, "GetLabel", deps.toggleAction or "ToggleStationPanel", device())
 			keep = device() ~= "Touch" and typeof(label) == "string" and label ~= "?"
@@ -384,6 +390,16 @@ function StationPanel.Refresh()
 	if trendArrow then
 		Components.setArrow(trendArrow, direction, trendColor)
 	end
+	-- Domaine (alpha, lot 2) : forfait en vigueur, attractivité (1 si l'attribut manque), remontées en service.
+	local attractValue = player:GetAttribute(ATTR.Attractiveness)
+	local attract = if typeof(attractValue) == "number" and attractValue == attractValue then attractValue else 1
+	setRowText("Domain", Strings.DomainLine(Format.Money(num(ATTR.LiftPassPrice)), attract), C.Glacier)
+	local operating = num(ATTR.OperatingLifts)
+	setRowText(
+		"Lifts",
+		Strings.OperatingLifts(operating, summary.liftCount),
+		if operating < summary.liftCount then C.Lantern else C.Frost
+	)
 	-- Beauté : 3 jauges, aperçu indicatif de la pose en cours.
 	local status = buildStatus()
 	local previewPlace = if typeof(status) == "table"
@@ -576,6 +592,8 @@ local function build(root: GuiObject): Frame
 	rows.Header = header
 
 	textRow(panel, "Summary")
+	textRow(panel, "Domain")
+	textRow(panel, "Lifts")
 	textRow(panel, "Advice", { FontFace = Theme.Fonts.Bold })
 	textRow(panel, "BeautyTitle", { FontFace = Theme.Fonts.Bold })
 	for order, place in PLACES do
@@ -666,6 +684,9 @@ function StationPanel.Mount(root: GuiObject, dependencies: Deps?): Frame
 			ATTR.StationOpen,
 			ATTR.DataState,
 			SERVICE_DETAIL_ATTR,
+			ATTR.LiftPassPrice,
+			ATTR.Attractiveness,
+			ATTR.OperatingLifts,
 		}
 	do
 		player:GetAttributeChangedSignal(name):Connect(StationPanel.Refresh)

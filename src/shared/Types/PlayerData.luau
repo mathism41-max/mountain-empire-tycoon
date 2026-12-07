@@ -229,7 +229,12 @@ local function migrateStationV1(raw: unknown): unknown
 			return nil
 		end
 		local paid = if typeof(e[2]) == "string" then BUILDING_PAID_V1[e[2]] else nil
-		return { e[1], e[2], e[3], e[4], e[5], 1, paid or 0, 0 }
+		-- Lot 2 : un genre hors du catalogue v1 (fermé) reste à 5 éléments et sera écarté par le décodage (sinon la
+		-- garde de publication de StationCodec le garderait comme « genre futur »).
+		if paid == nil then
+			return nil
+		end
+		return { e[1], e[2], e[3], e[4], e[5], 1, paid, 0 }
 	end)
 	station.s = mapList(station.s, function(e: { any }): { any }?
 		if #e < 2 then
@@ -240,7 +245,7 @@ local function migrateStationV1(raw: unknown): unknown
 		return out
 	end)
 	station.l = mapList(station.l, function(e: { any }): { any }?
-		if #e ~= 6 then
+		if #e ~= 6 or e[2] ~= "TBar" then -- v1 : téléski seulement (lot 2 : un autre genre reste écarté)
 			return nil
 		end
 		return { e[1], e[2], e[3], e[4], e[5], e[6], 1, Economy.Lift.Cost }

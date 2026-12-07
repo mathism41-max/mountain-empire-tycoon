@@ -89,14 +89,22 @@ return function(test: TestKit.TestFn)
 	-- ===== Gabarit =====
 
 	test(
-		"gabarit : 3 zones valides (ZoneProblem), Spawn dans le front de neige, entrée et sortie dans le gabarit",
+		"gabarit : 4 zones valides (ZoneProblem), Spawn dans le front de neige, entrée et sortie dans le gabarit",
 		function()
-			Equal(#scaled.zones, 3)
-			for _, kind in { "Building", "Slope", "Lift" } do
+			-- Alpha, lot 2 : 2e couloir Lift (télésiège, DEC-029 point 3) entièrement DANS la zone Slope (relief inchangé).
+			Equal(#scaled.zones, 4)
+			for kind, count in { Building = 1, Slope = 1, Lift = 2 } :: { [string]: number } do
 				local zones = zonesOf(kind)
-				Equal(#zones, 1, kind)
-				Nil(BuildGeometry.ZoneProblem(zones[1], scaled.boundsMin, scaled.boundsMax), kind)
+				Equal(#zones, count, kind)
+				for _, zone in zones do
+					Nil(BuildGeometry.ZoneProblem(zone, scaled.boundsMin, scaled.boundsMax), kind)
+				end
 			end
+			local slopeZone = templateZone("Slope")
+			local chairZone = ValleyTemplate.Zones[4]
+			Equal(chairZone.kind, "Lift")
+			True(chairZone.min.X >= slopeZone.min.X and chairZone.max.X <= slopeZone.max.X, "2e couloir : X dans Slope")
+			True(chairZone.min.Y >= slopeZone.min.Y and chairZone.max.Y <= slopeZone.max.Y, "2e couloir : Z dans Slope")
 			True(BuildGeometry.PointInAnyZone(zonesOf("Building"), scaled.spawn), "Spawn dans la zone Building")
 			for _, p in { scaled.visitorEntrance, scaled.visitorExit } do
 				True(p.X >= scaled.boundsMin.X and p.X <= scaled.boundsMax.X, "entrée/sortie : X")

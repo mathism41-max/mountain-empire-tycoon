@@ -4,6 +4,7 @@
 -- tests/unit/Economy.spec. Montants en CENTIMES ENTIERS. Valeurs : Config/Economy.
 
 local Economy = require(script.Parent.Parent.Config.Economy)
+local EconomyAlpha = require(script.Parent.Parent.Config.EconomyAlpha)
 local EconomyTypes = require(script.Parent.Parent.Types.Economy)
 local Limits = require(script.Parent.Parent.Config.Limits)
 
@@ -100,6 +101,9 @@ local LEVEL_COSTS: { [string]: { number } } = {
 	Slope = table.freeze({ EconomyRules.SlopeCost(Economy.Slope.MaxLength) }),
 	WelcomeArch = table.freeze({ 0 }), -- repère offert (objectif PostcardStation) : jamais vendu, remboursé 0 €
 	Groomer = table.freeze({ Economy.Groomer.Cost }), -- phase 3, tranche B : garage + dameuse, un seul niveau
+	-- Alpha, lot 2 : télésiège (EconomyAlpha.Chair.Cost), un seul niveau en alpha. Pas encore de plafond historique
+	-- (Economy.RefundCeilings.Chair, à ajouter par le game-economy-designer) : borne = prix actuel.
+	Chair = table.freeze({ EconomyAlpha.Chair.Cost }),
 }
 for kind, price in Economy.Decor do
 	LEVEL_COSTS[kind] = table.freeze({ price })

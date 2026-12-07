@@ -10,6 +10,7 @@ export type AlphaLimits = {
 	MaxSlopes: number, -- 3 pistes (2e : objectif Welcome100Skiers ; 3e : télésiège ouvert)
 	MaxLifts: number, -- 2 remontées (téléski + télésiège)
 	MaxChairlifts: number, -- 1 télésiège par vallée
+	MaxTBars: number, -- 1 téléski par vallée (le 2e appareil est le télésiège, 2e couloir : DEC-029 point 3)
 	MaxHotels: number, -- 1 hôtel par vallée
 	MaxChaletItems: number, -- 30 objets intérieurs dans la cabane
 	MaxStoredDecor: number, -- 20 décorations rangées dans le coffre de la cabane (format : SchemaMaxStoredDecor)
@@ -129,6 +130,7 @@ local Limits: LimitsConfig = table.freeze({
 		MaxSlopes = 3,
 		MaxLifts = 2,
 		MaxChairlifts = 1,
+		MaxTBars = 1,
 		MaxHotels = 1,
 		MaxChaletItems = 30,
 		MaxStoredDecor = 20,

@@ -367,30 +367,45 @@ return function(test: TestKit.TestFn)
 		model:Destroy()
 	end)
 
-	test("critère 14 : garage greybox ouvert à l'avant, dans son emprise, dameuse garée à l'intérieur", function()
-		local spec = Buildings.Specs.Groomer
-		local model = BuildingModels.Create("Groomer")
-		assert(model, "modèle du garage")
-		local w, d = spec.footprint.X, spec.footprint.Y
-		True(model:FindFirstChild("Groomer") ~= nil, "dameuse garée")
-		local frontEdge = -d / 2
-		for _, descendant in model:GetDescendants() do
-			if descendant:IsA("BasePart") then
-				local p, size = descendant.Position, descendant.Size
-				-- Dans l'emprise (le toit déborde de 1 stud).
-				True(math.abs(p.X) + size.X / 2 <= w / 2 + 1 + 1e-3, `{descendant.Name} en X`)
-				True(math.abs(p.Z) + size.Z / 2 <= d / 2 + 1 + 1e-3, `{descendant.Name} en Z`)
-				-- Ouverture : aucune pièce solide à hauteur d'avatar dans la bande avant, hors des piliers.
-				local bottom, top = p.Y - size.Y / 2, p.Y + size.Y / 2
-				local blocksAvatar = descendant.CanCollide and top > 1 and bottom < 6
-				local inFrontBand = p.Z - size.Z / 2 < frontEdge + 2
-				local inPillarColumn = math.abs(p.X) - size.X / 2 >= w / 2 - 1.2 - 1e-3
-				if blocksAvatar and inFrontBand then
-					True(inPillarColumn, `{descendant.Name} obstrue l'ouverture`)
+	test(
+		"critère 14 : garage ouvert à l'avant, dans son emprise, dameuse garée à l'intérieur sans dépasser",
+		function()
+			local spec = Buildings.Specs.Groomer
+			local model = BuildingModels.Create("Groomer")
+			assert(model, "modèle du garage")
+			local w, d = spec.footprint.X, spec.footprint.Y
+			local parked = model:FindFirstChild("Groomer")
+			True(parked ~= nil, "dameuse garée")
+			local frontEdge = -d / 2
+			for _, descendant in model:GetDescendants() do
+				if descendant:IsA("BasePart") then
+					local p, size = descendant.Position, descendant.Size
+					-- Dans l'emprise (le toit déborde de 1 stud).
+					True(math.abs(p.X) + size.X / 2 <= w / 2 + 1 + 1e-3, `{descendant.Name} en X`)
+					True(math.abs(p.Z) + size.Z / 2 <= d / 2 + 1 + 1e-3, `{descendant.Name} en Z`)
+					local bottom, top = p.Y - size.Y / 2, p.Y + size.Y / 2
+					local blocksAvatar = descendant.CanCollide and top > 1 and bottom < 6
+					if parked and descendant:IsDescendantOf(parked) then
+						-- Dameuse garée (2026-12-07, modèle réaliste de 25,55 studs : la lame arrive à ~0,7 stud du bord
+						-- avant). Le hangar n'a ni mur latéral ni mur avant (mur du fond et 4 piliers d'angle) : un véhicule
+						-- garé n'enferme jamais l'avatar ; on vérifie seulement qu'il ne dépasse pas le bord avant ni ne
+						-- traverse le mur du fond.
+						if blocksAvatar then
+							True(p.Z - size.Z / 2 >= frontEdge - 1e-3, `{descendant.Name} dépasse le bord avant`)
+							True(p.Z + size.Z / 2 <= d / 2 - 1 + 1e-3, `{descendant.Name} traverse le mur du fond`)
+						end
+					else
+						-- Ouverture : aucune pièce solide du GARAGE à hauteur d'avatar dans la bande avant, hors des piliers.
+						local inFrontBand = p.Z - size.Z / 2 < frontEdge + 2
+						local inPillarColumn = math.abs(p.X) - size.X / 2 >= w / 2 - 1.2 - 1e-3
+						if blocksAvatar and inFrontBand then
+							True(inPillarColumn, `{descendant.Name} obstrue l'ouverture`)
+						end
+					end
 				end
 			end
+			True(BuildingModels.ApplyColors(model, { 1, 2, 3 }) >= 3, "garage recolorable")
+			model:Destroy()
 		end
-		True(BuildingModels.ApplyColors(model, { 1, 2, 3 }) >= 3, "garage recolorable")
-		model:Destroy()
-	end)
+	)
 end

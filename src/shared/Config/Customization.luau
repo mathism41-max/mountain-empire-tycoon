@@ -56,6 +56,7 @@ local Customization: CustomizationConfig = deepFreeze({
 		Lamp = true,
 		Groomer = true, -- garage et dameuse (mêmes 3 emplacements)
 		TBar = true, -- gares du téléski
+		Chair = true, -- alpha, lot 2 : gares du télésiège (mêmes emplacements que le téléski)
 	},
 	FineStepDegrees = 1,
 	FineSpeedDegreesPerSecond = 90,

@@ -727,6 +727,44 @@ end
 -- Côté des socles carrés des gares (studs) : gare aval 12, gare amont 9. Lu par LiftService pour mesurer le sol
 -- sous les 4 coins (critère 19c, R3).
 TrackModels.StationSizes = table.freeze({ Bottom = 12, Top = 9 })
+-- Alpha, lot 2 : gares du télésiège (greybox en attendant le modèle de l'Art, lot D).
+TrackModels.ChairStationSizes = table.freeze({ Bottom = 16, Top = 12 })
+
+-- Côtés des socles des gares d'une remontée de ce genre ("Chair" : télésiège ; sinon téléski).
+function TrackModels.StationSizesFor(kind: string?): { Bottom: number, Top: number }
+	return if kind == "Chair" then TrackModels.ChairStationSizes else TrackModels.StationSizes
+end
+
+-- Dimensions du greybox selon le genre (studs). Téléski : valeurs du prototype, inchangées.
+type LiftLook = {
+	sizes: { Bottom: number, Top: number },
+	cableOffset: number,
+	cableHeight: number,
+	stationCableHeight: number,
+	bottomHouse: Vector3,
+	topHouse: Vector3,
+	hangerSpacing: number,
+}
+local TBAR_LOOK: LiftLook = {
+	sizes = TrackModels.StationSizes,
+	cableOffset = CABLE_OFFSET,
+	cableHeight = CABLE_HEIGHT,
+	stationCableHeight = STATION_CABLE_HEIGHT,
+	bottomHouse = Vector3.new(7, 6, 7),
+	topHouse = Vector3.new(5, 5, 5),
+	hangerSpacing = HANGER_SPACING,
+}
+-- Télésiège 4 places : câbles plus hauts et plus écartés, gares plus grandes, sièges fixes sur les deux câbles (montée
+-- et descente) tous les 40 studs (animation : plus tard, côté client sur l'horloge serveur).
+local CHAIR_LOOK: LiftLook = {
+	sizes = TrackModels.ChairStationSizes,
+	cableOffset = 3.5,
+	cableHeight = 20,
+	stationCableHeight = 12,
+	bottomHouse = Vector3.new(11, 9, 11),
+	topHouse = Vector3.new(8, 8, 8),
+	hangerSpacing = 40,
+}
 
 export type LiftShape = {
 	bottom: Vector2,
@@ -739,14 +777,17 @@ export type LiftShape = {
 	-- que le dessous du socle, une fondation de métal descend jusqu'à lui (la gare ne flotte jamais en pente).
 	bottomLow: number?,
 	topLow: number?,
+	chair: boolean?, -- alpha, lot 2 : télésiège (greybox plus grand, sièges 4 places) ; nil = téléski
 }
 
 local FOUNDATION_TOP = 0.3 -- = centre du socle (posé à height + 0,3, épaisseur 1) : remonte dans le socle
 local FOUNDATION_BURY = 0.3 -- enterrée sous le point le plus bas
 
 -- Gares, pylônes, deux câbles (montée / descente) et perches fixes sur le câble montant (animation : plus tard,
--- côté client). Pivot du Model : gare aval.
+-- côté client). Télésiège (shape.chair) : sièges 4 places fixes sur les deux câbles. Pivot du Model : gare aval.
 function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
+	local look = if shape.chair then CHAIR_LOOK else TBAR_LOOK
+	local cableOffset, cableHeight, stationCableHeight = look.cableOffset, look.cableHeight, look.stationCableHeight
 	local model = Instance.new("Model")
 	model.Name = "Lift"
 	local along = shape.top - shape.bottom
@@ -774,7 +815,8 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 			true
 		)
 	end
-	local bottomSide, topSide = TrackModels.StationSizes.Bottom, TrackModels.StationSizes.Top
+	local bottomSide, topSide = look.sizes.Bottom, look.sizes.Top
+	local bottomHouse, topHouse = look.bottomHouse, look.topHouse
 	addFoundation("BottomFoundation", shape.bottom, shape.bottomHeight, shape.bottomLow, bottomSide)
 	addFoundation("TopFoundation", shape.top, shape.topHeight, shape.topLow, topSide)
 	-- Gare aval (plus grande, avec moteur) et gare amont.
@@ -789,16 +831,16 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 	addPart(
 		model,
 		"BottomHouse",
-		Vector3.new(7, 6, 7),
-		stationCFrame(shape.bottom, shape.bottomHeight, 3.8),
+		bottomHouse,
+		stationCFrame(shape.bottom, shape.bottomHeight, 0.8 + bottomHouse.Y / 2),
 		COLORS.Station,
 		true
 	)
 	addPart(
 		model,
 		"BottomRoof",
-		Vector3.new(8.5, 0.8, 8.5),
-		stationCFrame(shape.bottom, shape.bottomHeight, 7.2),
+		Vector3.new(bottomHouse.X + 1.5, 0.8, bottomHouse.Z + 1.5),
+		stationCFrame(shape.bottom, shape.bottomHeight, 1.2 + bottomHouse.Y),
 		COLORS.Roof,
 		true
 	)
@@ -813,48 +855,48 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 	addPart(
 		model,
 		"TopHouse",
-		Vector3.new(5, 5, 5),
-		stationCFrame(shape.top, shape.topHeight, 3.3),
+		topHouse,
+		stationCFrame(shape.top, shape.topHeight, 0.8 + topHouse.Y / 2),
 		COLORS.Station,
 		true
 	)
 	addPart(
 		model,
 		"TopRoof",
-		Vector3.new(6.5, 0.8, 6.5),
-		stationCFrame(shape.top, shape.topHeight, 6.2),
+		Vector3.new(topHouse.X + 1.5, 0.8, topHouse.Z + 1.5),
+		stationCFrame(shape.top, shape.topHeight, 1.2 + topHouse.Y),
 		COLORS.Roof,
 		true
 	)
 	-- Points d'appui du câble : gare aval, pylônes, gare amont.
 	local supports: { { p: Vector2, y: number } } =
-		{ { p = shape.bottom, y = shape.bottomHeight + STATION_CABLE_HEIGHT } }
+		{ { p = shape.bottom, y = shape.bottomHeight + stationCableHeight } }
 	for index, pylon in shape.pylons do
 		local ground = shape.pylonHeights[index]
 		addPart(
 			model,
 			`Pylon_{index}`,
-			Vector3.new(1.2, CABLE_HEIGHT + 1, 1.2),
-			stationCFrame(pylon, ground, (CABLE_HEIGHT + 1) / 2),
+			Vector3.new(if shape.chair then 1.6 else 1.2, cableHeight + 1, if shape.chair then 1.6 else 1.2),
+			stationCFrame(pylon, ground, (cableHeight + 1) / 2),
 			COLORS.Metal,
 			true
 		)
 		addPart(
 			model,
 			`Crossbar_{index}`,
-			Vector3.new(CABLE_OFFSET * 2 + 1.5, 0.6, 0.6),
-			stationCFrame(pylon, ground, CABLE_HEIGHT + 0.6),
+			Vector3.new(cableOffset * 2 + 1.5, 0.6, 0.6),
+			stationCFrame(pylon, ground, cableHeight + 0.6),
 			COLORS.Metal,
 			false
 		)
-		table.insert(supports, { p = pylon, y = ground + CABLE_HEIGHT + 0.3 })
+		table.insert(supports, { p = pylon, y = ground + cableHeight + 0.3 })
 	end
-	table.insert(supports, { p = shape.top, y = shape.topHeight + STATION_CABLE_HEIGHT })
+	table.insert(supports, { p = shape.top, y = shape.topHeight + stationCableHeight })
 	local hangerDistance = 0
 	for index = 2, #supports do
 		local a, b = supports[index - 1], supports[index]
 		for sign = -1, 1, 2 do
-			local offset = side * CABLE_OFFSET * sign
+			local offset = side * cableOffset * sign
 			addBeam(
 				model,
 				if sign < 0 then "CableUp" else "CableDown",
@@ -865,23 +907,54 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 				COLORS.Cable
 			)
 		end
-		-- Perches fixes sur le câble montant (côté -side).
+		-- Perches fixes sur le câble montant (côté -side) ; télésiège : sièges sur les deux câbles.
 		local span = (b.p - a.p).Magnitude
 		while hangerDistance < span do
 			local t = hangerDistance / span
-			local p = a.p + (b.p - a.p) * t - side * CABLE_OFFSET
 			local y = a.y + (b.y - a.y) * t
-			local head = worldAt(originCFrame, p, y)
-			addPart(
-				model,
-				"Hanger",
-				Vector3.new(0.2, 5, 0.2),
-				CFrame.new(head - Vector3.new(0, 2.5, 0)),
-				COLORS.Pole,
-				false
-			)
-			addPart(model, "Bar", Vector3.new(1.8, 0.25, 0.25), stationCFrame(p, y - 5, 0), COLORS.Bar, false)
-			hangerDistance += HANGER_SPACING
+			if shape.chair then
+				for sign = -1, 1, 2 do
+					local p = a.p + (b.p - a.p) * t + side * cableOffset * sign
+					local head = worldAt(originCFrame, p, y)
+					addPart(
+						model,
+						"ChairHanger",
+						Vector3.new(0.25, 6, 0.25),
+						CFrame.new(head - Vector3.new(0, 3, 0)),
+						COLORS.Pole,
+						false
+					)
+					addPart(
+						model,
+						"ChairSeat",
+						Vector3.new(4.4, 0.4, 1.6),
+						stationCFrame(p, y - 6, 0),
+						COLORS.Bar,
+						false
+					)
+					addPart(
+						model,
+						"ChairBack",
+						Vector3.new(4.4, 1.8, 0.3),
+						stationCFrame(p, y - 6, 1.1) * CFrame.new(0, 0, -0.8 * sign), -- dos du siège à l'arrière du sens de marche
+						COLORS.Bar,
+						false
+					)
+				end
+			else
+				local p = a.p + (b.p - a.p) * t - side * cableOffset
+				local head = worldAt(originCFrame, p, y)
+				addPart(
+					model,
+					"Hanger",
+					Vector3.new(0.2, 5, 0.2),
+					CFrame.new(head - Vector3.new(0, 2.5, 0)),
+					COLORS.Pole,
+					false
+				)
+				addPart(model, "Bar", Vector3.new(1.8, 0.25, 0.25), stationCFrame(p, y - 5, 0), COLORS.Bar, false)
+			end
+			hangerDistance += look.hangerSpacing
 		end
 		hangerDistance -= span
 	end

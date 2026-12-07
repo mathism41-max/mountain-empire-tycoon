@@ -1,5 +1,5 @@
 --!strict
--- BuildCatalog : catalogue défilant du mode construction (piste, téléski, bâtiments, garage de la dameuse, décorations du kit, arche offerte) et bulle d'aperçu de la pose (« +22 Beauté (Café) » / « Hors des lieux : 0 », orientation au degré, couleurs). Propriétaire : ui-ux.
+-- BuildCatalog : catalogue défilant du mode construction (piste, téléski, télésiège, bâtiments, garage de la dameuse, décorations du kit, arche offerte) et bulle d'aperçu de la pose (« +22 Beauté (Café) » / « Hors des lieux : 0 », orientation au degré, couleurs). Propriétaire : ui-ux.
 -- Spécification : docs/ui/PHASE3_UI.md §3 ; GDD v1.3 §10.3 (aperçu de pose), §10.4 (rotation fine, palette), §10.6
 -- (kit), Buildings.KitOrder ; DEC-018 (une prochaine chose claire), DEC-020.
 --
@@ -16,6 +16,11 @@
 --   recolorable est visé, l'aide « couleurs » (action Customize, si le Lead l'a créée).
 -- - Vestiges d'Émile (GDD v1.4 §11.1) : pour toute pose qui dégagerait un vestige (Status.heritageClears), la bulle
 --   l'annonce avant la pression (« La clôture d'Émile sera dégagée »), en Lanterne avec le mot « dégagé ».
+-- - Alpha, lot 2 (domaine agrandi, DomainRules) : entrée « Télésiège » ("Chair", catégorie piste et remontée). Les
+--   grisés des pistes et remontées suivent Status.slopeRefusal/slopeNeed, tbarRefusal, chairRefusal/chairNeed
+--   (BuildController.GetStatus, indicatif) : « Cap » -> « Tracée(s) » / « Posé », « Locked » -> condition courte
+--   (Strings.DomainNeedsShort) et, si l'entrée est choisie, la phrase complète dans la bulle (Strings.DomainNeeds).
+--   Ancien BuildController sans ces champs : repli sur le nombre d'objets posés (1 piste, 1 téléski).
 -- - Défilement (corrigé le 2026-12-07, vu en jeu : l'arche restait coupée au bord droit) : toile calculée à la main,
 --   cases placées en fractions de la toile, marge en fin de toile.
 --
@@ -31,6 +36,7 @@ local Config = Shared:WaitForChild("Config")
 local Buildings = require(Config:WaitForChild("Buildings"))
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local CustomizeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CustomizeRules"))
+local DomainRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DomainRules"))
 local Economy = require(Config:WaitForChild("Economy"))
 local EconomyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("EconomyRules"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
@@ -43,6 +49,8 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 local C = Theme.Colors
 local ATTR = ClientContract.PlayerAttributes
 local SLOPE_MIN_COST = EconomyRules.SlopeCost(Economy.Slope.MinLength)
+local CHAIR_SPEC = DomainRules.LiftSpec("Chair")
+local CHAIR_COST = if CHAIR_SPEC then CHAIR_SPEC.cost else 0
 local CELL_WIDTH = 0.135 -- part de la largeur de la barre (≈ 7 entrées visibles, comme l'ancien catalogue)
 local HEADER_WIDTH = 0.085
 local GAP = 0.008 -- écart entre deux cases (part de la fenêtre)
@@ -67,6 +75,7 @@ local chipBeauty: TextLabel? = nil
 local chipRotation: TextLabel? = nil
 local chipCustomize: Components.KeyHint? = nil
 local chipHeritage: TextLabel? = nil
+local chipNeed: TextLabel? = nil
 local cells: { [string]: Cell } = {}
 local lastSelected = ""
 local summary: StationView.Summary = StationView.Summarize()
@@ -85,7 +94,7 @@ local function num(name: string): number
 end
 
 local function categoryOf(kind: string): string
-	if kind == "Slope" or kind == "Lift" then
+	if kind == "Slope" or kind == "Lift" or kind == "Chair" then
 		return "Track"
 	end
 	local spec = Buildings.Specs[kind]
@@ -105,22 +114,54 @@ local function landmarkReady(kind: string): boolean
 	return false
 end
 
+-- Refus de pose (lot 2) d'une entrée piste ou remontée lu dans le statut de BuildController : (refus, condition,
+-- champs présents). Champs absents (ancien contrôleur) : known = false, le catalogue garde la règle du prototype.
+local function trackRefusal(kind: string, status: any): (string?, string?, boolean)
+	if typeof(status) ~= "table" then
+		return nil, nil, false
+	end
+	local refusalKey, needKey = "slopeRefusal", "slopeNeed"
+	if kind == "Lift" then
+		refusalKey, needKey = "tbarRefusal", "tbarNeed"
+	elseif kind == "Chair" then
+		refusalKey, needKey = "chairRefusal", "chairNeed"
+	end
+	-- Le contrôleur du lot 2 expose toujours chairCount ; ses refus valent nil quand la pose est permise.
+	local known = typeof(status.chairCount) == "number"
+	local refusal = status[refusalKey]
+	local need = status[needKey]
+	return if typeof(refusal) == "string" then refusal else nil, if typeof(need) == "string" then need else nil, known
+end
+
+-- Texte court d'une condition de déblocage (case du catalogue).
+local function needShort(need: string?): string
+	local value = if need then (Strings.DomainNeedsShort :: any)[need] else nil
+	return if typeof(value) == "string" then value else Strings.Hud.Locked
+end
+
 -- État affiché d'une entrée : texte du prix ou de l'état, couleur, grisée.
-local function entryState(kind: string, open: boolean, cents: number?): (string, Color3, boolean)
-	if kind == "Slope" then
-		if summary.slopeCount > 0 then
-			return Strings.Track.SlopeDone, C.Frost, true
+local function entryState(kind: string, open: boolean, cents: number?, status: any): (string, Color3, boolean)
+	if kind == "Slope" or kind == "Lift" or kind == "Chair" then
+		local refusal, need, known = trackRefusal(kind, status)
+		if not known then
+			-- Prototype (BuildController sans champs du lot 2) : 1 piste, 1 téléski, pas de télésiège.
+			local count = if kind == "Slope" then summary.slopeCount else summary.liftCount
+			refusal = if kind == "Chair" then "Locked" elseif count > 0 then "Cap" else nil
 		end
-		local affordable = cents ~= nil and cents >= SLOPE_MIN_COST
-		return Strings.Track.PriceFrom .. Format.Money(SLOPE_MIN_COST),
-			if affordable then C.Snow else C.SignalText,
-			false
-	elseif kind == "Lift" then
-		if summary.liftCount > 0 then
+		if refusal == "Cap" then
+			if kind == "Slope" then
+				return if summary.slopeCount > 1 then Strings.Track.SlopesDone else Strings.Track.SlopeDone,
+					C.Frost,
+					true
+			end
 			return Strings.Track.LiftDone, C.Frost, true
+		elseif refusal ~= nil then
+			return needShort(need), C.Frost, true
 		end
-		local affordable = cents ~= nil and cents >= Economy.Lift.Cost
-		return Format.Money(Economy.Lift.Cost), if affordable then C.Snow else C.SignalText, false
+		local cost = if kind == "Slope" then SLOPE_MIN_COST elseif kind == "Chair" then CHAIR_COST else Economy.Lift.Cost
+		local affordable = cents ~= nil and cents >= cost
+		local text = if kind == "Slope" then Strings.Track.PriceFrom .. Format.Money(cost) else Format.Money(cost)
+		return text, if affordable then C.Snow else C.SignalText, false
 	end
 	local spec = Buildings.Specs[kind]
 	if spec == nil then
@@ -187,8 +228,34 @@ local function refreshChip(status: any)
 		warning.Visible = #texts > 0
 	end
 	local warns = warning ~= nil and warning.Visible
+	-- Lot 2 : entrée piste ou remontée verrouillée -> ce qu'il faut faire pour la débloquer (DEC-018).
+	local needLine = chipNeed
+	local needs = false
+	if needLine then
+		local text = ""
+		if inBuild and typeof(status.kind) == "string" and categoryOf(status.kind) == "Track" then
+			local refusal, need = trackRefusal(status.kind, status)
+			local sentence = if refusal == "Locked" and need then (Strings.DomainNeeds :: any)[need] else nil
+			text = if typeof(sentence) == "string" then sentence else ""
+		end
+		needLine.Text = text
+		needLine.Visible = text ~= ""
+		needs = needLine.Visible
+	end
 	if not building then
-		if warns then
+		if needs then
+			bubble.Size = UDim2.fromScale(0.36, if warns then 0.36 else 0.2)
+			bubble.Visible = true
+			if chipBeauty then
+				chipBeauty.Visible = false
+			end
+			if chipRotation then
+				chipRotation.Visible = false
+			end
+			if chipCustomize then
+				chipCustomize.frame.Visible = false
+			end
+		elseif warns then
 			if chipBeauty then
 				chipBeauty.Visible = false
 			end
@@ -278,7 +345,7 @@ function BuildCatalog.Refresh()
 	local centsValue = player:GetAttribute(ATTR.Cents)
 	local cents = if typeof(centsValue) == "number" then centsValue else nil
 	for kind, cell in cells do
-		local text, color, dimmed = entryState(kind, open, cents)
+		local text, color, dimmed = entryState(kind, open, cents, status)
 		cell.price.Text = text
 		cell.price.TextColor3 = color
 		cell.button.BackgroundTransparency = if dimmed then 0.55 else Components.panelTransparency()
@@ -404,6 +471,15 @@ local function buildChip(bar: Frame): Frame
 		TextColor3 = C.Lantern,
 		Visible = false,
 	}, 22)
+	-- Lot 2 : condition de déblocage de la piste ou de la remontée choisie (Lanterne + phrase, jamais la couleur seule).
+	chipNeed = Components.label(bubble, {
+		Name = "DomainNeed",
+		LayoutOrder = -1,
+		Size = UDim2.fromScale(1, 0.4),
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.Lantern,
+		Visible = false,
+	}, 22)
 	return bubble
 end
 
@@ -481,7 +557,9 @@ function BuildCatalog.Mount(bar: Frame, dependencies: Deps): Frame
 	if typeof(input) == "table" and typeof(input.DeviceChanged) == "table" then
 		input.DeviceChanged:Connect(BuildCatalog.Refresh)
 	end
-	for _, name in { ATTR.Cents, ATTR.StationOpen, ATTR.Stars, ATTR.GiftsPending, ATTR.LandmarkGifts } do
+	for _, name in
+		{ ATTR.Cents, ATTR.StationOpen, ATTR.Stars, ATTR.GiftsPending, ATTR.LandmarkGifts, ATTR.ObjectivesDone }
+	do
 		player:GetAttributeChangedSignal(name):Connect(BuildCatalog.Refresh)
 	end
 	task.spawn(function()

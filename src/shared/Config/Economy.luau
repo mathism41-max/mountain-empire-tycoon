@@ -619,6 +619,8 @@ do
 			or objective.condition == "SkiersWelcomed"
 			or objective.condition == "SnowQuality"
 			or objective.condition == "StationBeauty"
+			or objective.condition == "SlopeCount" -- alpha, lot 2 (accroche, aucun objectif encore)
+			or objective.condition == "SlopeColors"
 		then
 			assert(isPositiveInteger(objective.threshold or 0), `[Config.Economy] Seuil absent : {objective.id}`)
 		end

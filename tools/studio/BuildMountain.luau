@@ -110,6 +110,10 @@ local TEMPLATE = {
 		{ kind = "Building", min = Vector2.new(-150, -112), max = Vector2.new(150, -3) },
 		{ kind = "Slope", min = Vector2.new(-150, 0), max = Vector2.new(20, 432) },
 		{ kind = "Lift", min = Vector2.new(40, 0), max = Vector2.new(100, 432) },
+		-- Alpha, lot 2 (DEC-029 point 3) : 2e couloir de remontée (télésiège), côté gauche, ENTIÈREMENT dans la zone
+		-- Slope (déjà plate en travers et sans bruit) : le relief ne change pas (terrain déjà généré inchangé). Le
+		-- télésiège passe au-dessus des pistes ; une piste peut y être tracée.
+		{ kind = "Lift", min = Vector2.new(-150, 0), max = Vector2.new(-100, 432) },
 	},
 	-- Profil en long du fond (z, hauteur) en mètres, interpolé linéairement puis adouci (ProfileFillet).
 	Profile = { { -120, 0 }, { 40, 0 }, { 160, 16 }, { 300, 52 }, { 400, 68 }, { 440, 68 } },
@@ -1063,12 +1067,15 @@ local function buildValley(place: ValleyPlace, parent: Folder)
 	local zones = Instance.new("Model")
 	zones.Name = "Zones"
 	zones.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- le client lit les zones (aperçu)
+	local zoneCounts: { [string]: number } = {}
 	for _, zone in TEMPLATE.Zones do
 		local heights = ZONE_HEIGHTS[zone.kind]
 		local center = (zone.min + zone.max) / 2 * SCALE
 		local size = (zone.max - zone.min) * SCALE
+		-- Alpha, lot 2 : plusieurs zones d'un même genre (2e couloir de remontée) : Lift_1, Lift_2.
+		zoneCounts[zone.kind] = (zoneCounts[zone.kind] or 0) + 1
 		local part = newPart(
-			`{zone.kind}_1`,
+			`{zone.kind}_{zoneCounts[zone.kind]}`,
 			Vector3.new(size.X, heights.size * SCALE, size.Y),
 			originCFrame * CFrame.new(center.X, heights.center * SCALE, center.Y),
 			zones,
