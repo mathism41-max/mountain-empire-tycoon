@@ -2110,5 +2110,125 @@
   "fiche": "assets/models/buildings/sled_run_FICHE.md",
   "preview": "assets/models/buildings/sled_run_preview.png",
   "check": "OK"
+ },
+ "npc_child": {
+  "name": "MET_NPC_Child_A",
+  "title": "Visiteur : enfant (casque, masque, petits skis)",
+  "lot": "P9",
+  "family": "characters",
+  "triangles": 2144,
+  "budget": 2500,
+  "parts": 8,
+  "dims_m": [
+   0.514,
+   0.876,
+   1.077
+  ],
+  "dims_studs": [
+   1.84,
+   3.13,
+   3.85
+  ],
+  "fbx": "assets/models/characters/npc_child.fbx",
+  "blend": "assets/blender/characters/npc_child.blend",
+  "fiche": "assets/models/characters/npc_child_FICHE.md",
+  "preview": "assets/models/characters/npc_child_preview.png",
+  "check": "OK"
+ },
+ "npc_expert": {
+  "name": "MET_NPC_Expert_A",
+  "title": "Visiteur : expert (veste coque, sac à dos, skis longs)",
+  "lot": "P9",
+  "family": "characters",
+  "triangles": 2480,
+  "budget": 2500,
+  "parts": 9,
+  "dims_m": [
+   0.832,
+   1.68,
+   1.515
+  ],
+  "dims_studs": [
+   2.97,
+   6.0,
+   5.41
+  ],
+  "fbx": "assets/models/characters/npc_expert.fbx",
+  "blend": "assets/blender/characters/npc_expert.blend",
+  "fiche": "assets/models/characters/npc_expert_FICHE.md",
+  "preview": "assets/models/characters/npc_expert_preview.png",
+  "check": "OK"
+ },
+ "npc_lea": {
+  "name": "MET_Char_Lea_A",
+  "title": "Léa, l'accueil (doudoune Nuit, bonnet rouge, crayon)",
+  "lot": "P9",
+  "family": "characters",
+  "triangles": 3970,
+  "budget": 4000,
+  "parts": 15,
+  "dims_m": [
+   0.697,
+   0.336,
+   1.568
+  ],
+  "dims_studs": [
+   2.49,
+   1.2,
+   5.6
+  ],
+  "fbx": "assets/models/characters/npc_lea.fbx",
+  "blend": "assets/blender/characters/npc_lea.blend",
+  "fiche": "assets/models/characters/npc_lea_FICHE.md",
+  "preview": "assets/models/characters/npc_lea_preview.png",
+  "check": "OK"
+ },
+ "npc_skier": {
+  "name": "MET_NPC_Skier_A",
+  "title": "Visiteur : skieur adulte (casque, masque, skis, bâtons)",
+  "lot": "P9",
+  "family": "characters",
+  "triangles": 2292,
+  "budget": 2500,
+  "parts": 9,
+  "dims_m": [
+   0.849,
+   1.568,
+   1.515
+  ],
+  "dims_studs": [
+   3.03,
+   5.6,
+   5.41
+  ],
+  "fbx": "assets/models/characters/npc_skier.fbx",
+  "blend": "assets/blender/characters/npc_skier.blend",
+  "fiche": "assets/models/characters/npc_skier_FICHE.md",
+  "preview": "assets/models/characters/npc_skier_preview.png",
+  "check": "OK"
+ },
+ "npc_tourist": {
+  "name": "MET_NPC_Tourist_A",
+  "title": "Visiteur : touriste / parent (doudoune, bonnet, écharpe)",
+  "lot": "P9",
+  "family": "characters",
+  "triangles": 2420,
+  "budget": 2500,
+  "parts": 8,
+  "dims_m": [
+   0.849,
+   1.484,
+   1.593
+  ],
+  "dims_studs": [
+   3.03,
+   5.3,
+   5.69
+  ],
+  "fbx": "assets/models/characters/npc_tourist.fbx",
+  "blend": "assets/blender/characters/npc_tourist.blend",
+  "fiche": "assets/models/characters/npc_tourist_FICHE.md",
+  "preview": "assets/models/characters/npc_tourist_preview.png",
+  "check": "OK"
  }
 }

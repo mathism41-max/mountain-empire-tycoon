@@ -157,6 +157,9 @@ Couleurs en sRGB. Chaque clé est le **suffixe** d'une MeshPart (`MET_<Catégori
 | Skin / Hair / HairGrey | #DEB296 / #D2CFC8 / #8F8B84 | SmoothPlastic | personnages (lot P7) : peau / moustache et sourcils blancs / cheveux gris vus de dos |
 | WoolCharcoal / WoolBrown / WoolNavy / Leather | #3A3A40 / #6B4528 / #2B3A55 / #3B2A20 | Fabric / Fabric / Fabric / Leather | tenues d'Émile et de Marcel (lot P7) : laines, cuir des bottes, gants, ceinture, carnet |
 | PaintFir / Rust | #3C6B4E / #8B4A2B | Wood / CorrodedMetal | objets d'époque d'Émile (1962, §29) : lattes peintes vert sapin / fer rouillé (pince, suspente) |
+| Jacket / Helmet / Beanie / SkiBase | #2F6FD6 / #F2F2EE / #C8282E / #1B2A4E | Fabric / SmoothPlastic / Fabric / SmoothPlastic | visiteurs (lot P9, §31) : **couleurs posées par le code** (valeurs ci-contre = défaut) |
+| Gear / Lens | #2B2D33 / #2E3F66 | Fabric / SmoothPlastic | visiteurs (lot P9) : pantalon, chaussures, gants, sangles, sac / écran du masque de ski |
+| DownNight / HairBrown | #1B2A4E / #5B3A29 | Fabric / SmoothPlastic | Léa (lot P9) : doudoune Nuit / cheveux châtains |
 
 **Lot P7 (2026-12-07, généré et exporté, pas encore importé)** : `MET_Char_Emile_A` (2 972 triangles, 10 MeshParts), `MET_Char_Marcel_A` (3 984, 15), `MET_Lift_ChairSeat_A` (1 124, 4). Personnages découpés en pièces nommées (`<Modèle>_<Pièce>_<Clé>` : `Body`, `LeftArm`, `RightArm`, `Lantern`, `Notebook`, `Cord`) pour les poses de `Props.PoseArm` ; finition Studio par `tools/blender/finish_cinematic_p7_studio.luau`. Planche : `assets/models/characters/p7_sheet.png`.
 
@@ -387,3 +390,28 @@ Générés, exportés et relus dans Blender ; **pas encore importés dans Studio
 - `MET_Bld_SledRun_A` (2 706) : butte de neige damée à couloir creusé, départ en haut à l'arrière (+Z Roblox), plate-forme sur échafaudage avec escalier, portique, barrières, matelas rouges, 2 luges.
 - `MET_Bld_MulledWine_A` (2 694) : chalet-comptoir à pignon vers l'allée, volet en auvent avec lambrequin rouge, guirlandes, chaudron pendu à un trépied sur un feu de bûches devant le stand.
 - **Nouvelles clés de palette** : `SnowPack` #EEF3FA (matière Snow, **collision activée** : neige sur laquelle on marche, la clé `Snow` reste sans collision) et `Wine` #5A1A26 (surface du vin).
+
+## 31. PNJ modélisés : visiteurs et Léa (lot P9, 2026-12-07)
+Demande du créateur après son 2e test PS5 (« PNJ non modélisés »). Générés, exportés et relus dans Blender ; **pas encore importés dans Studio**. Script `tools/blender/assets_p9.py`, fiches `assets/models/characters/npc_*_FICHE.md`, planche `assets/models/characters/p9_sheet.png`, finition Studio `tools/blender/finish_p9_studio.luau` (généré par `make_finish_p9.py`), contrôle des faces `check_normals_p9.py` (0 anomalie).
+
+### 31.1 Décision technique : figurants en MeshParts, sans Humanoid
+- **Constat dans le code** : les visiteurs ne sont **pas** des rigs R15 animés. `VisitorController` crée au plus `Economy.Visitors.MaxVisible` (15, D3) figurants **sans Humanoid** (6 Parts soudées à une racine ancrée, déplacée par CFrame à chaque image, skis masqués à pied). L'audit (risque R6) a retenu « PNJ visibles recyclés, sans Humanoid complet ».
+- **Retenu** : garder ce principe et remplacer les Parts par **un modèle de MeshParts par archétype**, cloné dans le pool : même coût CPU qu'aujourd'hui (une CFrame par visiteur et par image, aucune physique, aucun Animator), maillages identiques partagés entre clones. Pas de rig R15 + accessoires : un Humanoid par visiteur coûte cher (×15 à ×40), et les vêtements classiques ne donnent pas la silhouette de skieur.
+- **Vie sans animation** : les **jambes sont des pièces à part** dont le haut de la boîte est la hanche (même convention que les bras de P7 pour `Props.PoseArm`) : balancement à pied (±25°) et pose assise sur le télésiège (70°) par une simple rotation, les skis suivant la position du pied (spatules baissées de 15°). Planche : colonnes « à pied » et « assis ».
+- **Variété** : `Jacket`, `Helmet` / `Beanie` et `SkiBase` sont recolorés par le code (les 6 couleurs de `JACKETS` du contrôleur) ; 4 archétypes × 6 couleurs suffisent pour une foule variée.
+
+### 31.2 Archétypes (une couleur vive par visiteur : la veste)
+| Modèle | Silhouette | Triangles | MeshParts | Taille (studs, L × H × P) |
+|---|---|---|---|---|
+| `MET_NPC_Skier_A` | veste de ski à bande de poitrine sombre, casque + masque, skis 5,6, bâtons | 2 292 | 9 | 3,03 × 5,41 × 5,60 |
+| `MET_NPC_Child_A` | 0,68 × l'adulte, tête 1,22 fois plus grosse, casque + masque, pas de bâtons | 2 144 | 8 | 1,84 × 3,85 × 3,13 |
+| `MET_NPC_Tourist_A` | doudoune matelassée mi-cuisse, bonnet à pompon et écharpe assortis, lunettes de soleil | 2 420 | 8 | 3,03 × 5,69 × 5,30 |
+| `MET_NPC_Expert_A` | veste coque ajustée, casque à visière, sac à dos, skis longs 6,0 | 2 480 | 9 | 2,97 × 5,41 × 6,00 |
+
+- **Budget visiteur : ≤ 2 500 triangles et ≤ 9 MeshParts** (≈ un avatar R15 simple). 15 visibles ≈ 36 000 triangles ; 40 visibles ≈ 100 000 au pire, ramenés par `RenderFidelity = Automatic` au loin. À mesurer en jeu (QA), non vérifié.
+- Pièces après finition : `Jacket`, `Helmet` ou `Beanie`, `Skin`, `Gear`, `Lens`, `LeftLeg`, `RightLeg`, `Skis` (`HeldBy = LeftLeg`), `Poles`. Pivot au sol sous les skis, entre les pieds ; attribut `SoleHeight` (0,13 stud, 0,09 pour l'enfant) à retirer à pied ; `PrimaryPart = Jacket` ; aucune collision, `CastShadow = false`.
+- Couleurs conseillées : skieur veste des 6 couleurs + casque blanc ou anthracite ; enfant couleurs vives ; touriste doudoune plus douce (crème, rouge, bleu nuit) ; expert orange ou rouge, casque anthracite.
+- Restent à faire (non demandés dans ce lot) : moniteur `PisteBlue`, pisteur `Red` à croix blanche, perchman, conducteur de dameuse (§29), et la valise des touristes (§9) si le code montre une arrivée à pied.
+
+### 31.3 Léa (accueil, même finition qu'Émile et Marcel)
+`MET_Char_Lea_A` : 3 970 triangles (budget 4 000), 15 MeshParts, 2,49 × 5,60 × 1,20 studs. Doudoune matelassée `DownNight`, bonnet rouge à revers et pompon, crayon jaune dans le revers au-dessus de l'oreille droite, natte basse au lien rouge, badge vierge sur cordon rouge (prénom par SurfaceGui), après-ski à revers de fourrure crème, porte-bloc dans la main gauche. Bras séparés pour `Props.PoseArm` (`LeftArm`, `RightArm`), mains et porte-bloc tenus (`HeldBy`). Visage tourné vers le joueur (yeux, sourcils, nez, sourire).

@@ -131,3 +131,13 @@ Taille attendue dans Studio = X × Y (hauteur) × Z, en studs (1 stud = 0,28 m).
 | Casiers à skis : banque de casiers bois et fer sous auvent | `MET_Bld_SkiLockers_A` | 1482 / 3000 | 11 | 12,0 × 8,42 × 6,0 | [ski_lockers_FICHE.md](buildings/ski_lockers_FICHE.md) | OK |
 | Piste de luge des enfants : butte, départ en bois, barrières | `MET_Bld_SledRun_A` | 2706 / 3000 | 12 | 16,0 × 11,47 × 56,0 | [sled_run_FICHE.md](buildings/sled_run_FICHE.md) | OK |
 
+## P9 — PNJ modélisés : 4 archétypes de visiteurs (skieur, enfant, touriste, expert) et Léa à l'accueil (5 objets)
+
+| Objet | Modèle | Triangles / budget | MeshParts | Size Studio (studs) | Fiche | Contrôle |
+|---|---|---|---|---|---|---|
+| Visiteur : enfant (casque, masque, petits skis) | `MET_NPC_Child_A` | 2144 / 2500 | 8 | 1,84 × 3,85 × 3,13 | [npc_child_FICHE.md](characters/npc_child_FICHE.md) | OK |
+| Visiteur : expert (veste coque, sac à dos, skis longs) | `MET_NPC_Expert_A` | 2480 / 2500 | 9 | 2,97 × 5,41 × 6,0 | [npc_expert_FICHE.md](characters/npc_expert_FICHE.md) | OK |
+| Léa, l'accueil (doudoune Nuit, bonnet rouge, crayon) | `MET_Char_Lea_A` | 3970 / 4000 | 15 | 2,49 × 5,6 × 1,2 | [npc_lea_FICHE.md](characters/npc_lea_FICHE.md) | OK |
+| Visiteur : skieur adulte (casque, masque, skis, bâtons) | `MET_NPC_Skier_A` | 2292 / 2500 | 9 | 3,03 × 5,41 × 5,6 | [npc_skier_FICHE.md](characters/npc_skier_FICHE.md) | OK |
+| Visiteur : touriste / parent (doudoune, bonnet, écharpe) | `MET_NPC_Tourist_A` | 2420 / 2500 | 8 | 3,03 × 5,69 × 5,3 | [npc_tourist_FICHE.md](characters/npc_tourist_FICHE.md) | OK |
+

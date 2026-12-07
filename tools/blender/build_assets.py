@@ -2,7 +2,7 @@
 # Proprietaire : art-blender-artist.
 # Usage (headless) :
 #   blender --background --factory-startup --python tools/blender/build_assets.py -- <racine_projet> [selection...] [--no-render]
-#   selection : identifiants (ex. rental_l1 fir_m), lots (P1 a P8) ou "all" (defaut : all).
+#   selection : identifiants (ex. rental_l1 fir_m), lots (P1 a P9) ou "all" (defaut : all).
 # Pour chaque asset : assets/blender/<famille>/<id>.blend, assets/models/<famille>/<id>.fbx,
 #   <id>_preview.png, <id>_FICHE.md, puis relecture du FBX dans une scene vide (triangles, dimensions).
 # Sortie : une ligne "ASSET_REPORT {json}" par asset et assets/models/catalog.json (fusionne).
@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import met_kit as K
-for mod in ("assets_p1", "assets_p2", "assets_p3", "assets_p4", "assets_p5", "assets_p6", "assets_p7", "assets_p8"):
+for mod in ("assets_p1", "assets_p2", "assets_p3", "assets_p4", "assets_p5", "assets_p6", "assets_p7", "assets_p8", "assets_p9"):
     if os.path.exists(os.path.join(HERE, mod + ".py")):
         __import__(mod)
 
@@ -26,7 +26,7 @@ ids = []
 for s in sel:
     if s == "all":
         ids += list(K.REGISTRY)
-    elif s in ("P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"):
+    elif s in ("P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9"):
         ids += [k for k, v in K.REGISTRY.items() if v["lot"] == s]
     elif s in K.REGISTRY:
         ids.append(s)
@@ -193,13 +193,14 @@ LOT_TXT = {"P1": "P1 — objets du prototype", "P2": "P2 — ambiance de station
            "P5": "P5 — refonte : plaques d'achat d'Émile, guidage et couvre-chefs du personnel (DEC-050, Art Bible §29)",
            "P6": "P6 — construction encadrée : plaque d'emplacement au plan d'Émile (DEC-051, Art Bible §29)",
            "P7": "P7 — cinématiques v2 : Émile, Marcel et le vieux siège du télésiège d'Émile (écarts E2 et E4)",
-           "P8": "P8 — construction encadrée B6 : les 4 petits endroits (point photo, casiers, luge des enfants, vin chaud)"}
+           "P8": "P8 — construction encadrée B6 : les 4 petits endroits (point photo, casiers, luge des enfants, vin chaud)",
+           "P9": "P9 — PNJ modélisés : 4 archétypes de visiteurs (skieur, enfant, touriste, expert) et Léa à l'accueil"}
 NL = chr(10)
 rows = ["# Catalogue du kit visuel (généré par `tools/blender/build_assets.py`)" + NL,
         "Statut de tous les objets : **généré + exporté + FBX relu dans Blender** ; aucun n'est encore importé dans Studio (D7 : import manuel).",
         "Taille attendue dans Studio = X × Y (hauteur) × Z, en studs (1 stud = 0,28 m). Fiche détaillée : colonne « Fiche ». "
         "Après import : `tools/blender/apply_palette_studio.luau` (matières, couleurs, collisions)." + NL]
-for lt in ("P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"):
+for lt in ("P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9"):
     items_l = [(k, v) for k, v in catalog.items() if v["lot"] == lt]
     if not items_l:
         continue

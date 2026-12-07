@@ -68,6 +68,16 @@ PALETTE = {
     # Lot P8 (construction encadree B6) : les 4 petits endroits
     "SnowPack":   ("EEF3FA", "Snow",         0.85, 0.0, True,  "neige damee SOLIDE : butte de la piste de luge (on marche dessus)"),
     "Wine":       ("5A1A26", "SmoothPlastic",0.25, 0.0, False, "vin chaud dans le chaudron"),
+    # Lot P9 (PNJ modelises, 2e test PS5) : visiteurs par archetype (Jacket / Helmet / Beanie / SkiBase recolores par le
+    # code, couleur par defaut ci-dessous) et Lea a l'accueil
+    "Jacket":     ("2F6FD6", "Fabric",       0.85, 0.0, False, "veste des visiteurs (couleur posee par le code)"),
+    "Helmet":     ("F2F2EE", "SmoothPlastic",0.35, 0.0, False, "casque des visiteurs (couleur posee par le code)"),
+    "Beanie":     ("C8282E", "Fabric",       0.95, 0.0, False, "bonnet et echarpe tricotes des visiteurs (couleur posee par le code)"),
+    "Gear":       ("2B2D33", "Fabric",       0.80, 0.0, False, "pantalon de ski, chaussures, gants, sangles, sac (sombre)"),
+    "Lens":       ("2E3F66", "SmoothPlastic",0.10, 0.0, False, "ecran du masque de ski (bleu nuit reflechissant)"),
+    "SkiBase":    ("1B2A4E", "SmoothPlastic",0.40, 0.0, False, "skis et fixations (couleur posee par le code)"),
+    "DownNight":  ("1B2A4E", "Fabric",       0.75, 0.0, False, "doudoune Nuit de Lea (accueil)"),
+    "HairBrown":  ("5B3A29", "SmoothPlastic",0.80, 0.0, False, "cheveux chatains (Lea)"),
 }
 
 def hex_rgb(h):
