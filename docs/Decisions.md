@@ -398,3 +398,13 @@ Décision du Studio Director (réglages réversibles) :
 - **Sprint** maintenu (L3 manette, Maj PC, bouton mobile) : **28**, sans jauge.
 - Boost Vitesse : **×1,5 → ×2** (40 pendant le boost ; le sprint n'ajoute rien pendant le boost), toujours gratuit (D11, DEC-041 : pas de Robux, à rediscuter avant le lancement).
 - Plus tôt : un boost Vitesse (5 min) offert **dès le cadeau du jour 1** (en plus de l'argent du jour 1), en plus du jour 4.
+
+## DEC-062 — Village de montagne : spec v1.0 et sommet aux pentes douces (2026-12-07)
+Spec `docs/design/VILLAGE.md` v1.0 (simulation `tools/validation/economy_village_sim.py`, 25/25). Recommandations du game designer appliquées par le Studio Director (carte blanche du créateur, réversible ; le créateur peut revenir dessus) :
+- Déblocage au **1 000e client (≈ 40 min)** au lieu de 20-30 min (DEC-043 précisée) : comble le creux entre la découverte du site du chalet (≈ 34 min) et ses fondations (≈ 50 min), sans s'empiler avec la réparation du télésiège d'Émile.
+- **24 plaques** (150 € à 5 250 €, total 58 600 €), village complet ≈ 2 h 54 (joueur central), un achat toutes les 2 à 8 min ; chaque étape rapporte dès son achat (satisfaction).
+- Village **réaliste dès la 1re étape**, sans plaques « Apparence » (comme DEC-058 pour les PNJ).
+- **Village endormi** visible dès le début, qui se réveille maison par maison.
+- La buvette d'Émile reste le seul café **du front de neige** (DEC-052 précisée) ; l'auberge du village et l'hôtel de l'alpha sont distincts.
+- Sauvegarde : un entier `vg` (≤ 16 octets).
+- Sommet du grand chalet : accord du créateur (« oui fait ca », 2026-12-07) pour régénérer la carte avec le replat intégré à BuildMountain (pentes douces) et ajuster la silhouette lointaine. Version de départ du place : **v215**. La régénération inclura aussi le relief du village (une seule régénération).
