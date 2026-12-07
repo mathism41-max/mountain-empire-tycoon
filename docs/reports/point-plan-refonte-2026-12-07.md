@@ -25,6 +25,7 @@ Règles qui s'appliquent : 2 agents au plus en même temps ; aucun code de la re
 | B3 | Interface : HUD à icônes, flèche de guidage, écrans récompense et boosts, nouveau menu de construction | ui-ux |
 | B4 | Cinématique, sons, musique, PNJ dans le jeu | lead-luau-developer + art-blender-artist |
 | B5 | Tests, sécurité (boosts, récompense quotidienne), performance avec beaucoup de skieurs | qa-engineer |
+| B6 | **Construction encadrée (DEC-048)** : spec des emplacements au choix par construction et par vallée (économie + Art pour les repères), contrats et serveur par emplacement (Lead), menu « choisir un emplacement » (ui-ux), migration des objets déjà posés | game-economy-designer, lead-luau-developer, ui-ux, art-blender-artist |
 
 ## Étape C : tests
 
