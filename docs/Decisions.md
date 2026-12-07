@@ -343,3 +343,8 @@ Décision du créateur : « Je veux pas qu'on soit complètement libre sur où o
 - Le chapitre 2 s'ouvre à la fin du carnet (≈ 12:41, DEC-052) ; la Première Lueur devient l'épilogue du chapitre 1 (≈ 13:45 à 15 min). Pendant ce chevauchement, le journal montre le chapitre 2 comme chapitre en cours. Aucun prix ni temps d'économie ne bouge.
 - `docs/narrative/CINEMATIQUE_OUVERTURE_V2.md` v2.2 : K3 limité aux emplacements achetables au carnet (Shop_1-4, Sled_A/B, Rental_B/C) ; plus de choix « café neuf » ; écarts du code B4 acceptés (§8). Les croquis d'Émile en K2 restent (ses idées, sans mot ni prix).
 - À reprendre après B6 (Lead) : point d'apparition à 10-15 m de la 1re plaque au lieu de ≈ 36 m ; siège du plan 3 rattaché au vestige à x ≈ −125 ; bulles de Marcel sur la ligne du bas tant qu'il n'est pas dans le monde ; `Config/Story` chapitre 2.
+
+## DEC-054 — Plafond de remboursement calculé avec les boutons du Réveil (2026-12-07)
+- Tranché par le Studio Director (autonomie du créateur du 2026-12-07). Réversible. Suite de la relecture sécurité B6 (S6-01, `docs/reports/security-b6-2026-12-07.md`).
+- Les boutons au sol payés pour un objet (ex. téléski : 30 590 c) restent dans `paid` et sont remboursables comme le reste ; le plafond n'est plus une constante mais une règle : prix de base + somme des boutons de cet objet dans `EconomyProgression.Pads`. Un joueur sain n'est plus signalé « sauvegarde corrompue ». Aucun gain possible (remboursement ≤ payé, ≤ plafond calculé).
+- Le déplacement du garage est refusé pendant une session de damage (S6-03) ; le rattachement des emplacements se fait hors quarantaine et garde l'objet si le crédit est refusé (S6-04).
