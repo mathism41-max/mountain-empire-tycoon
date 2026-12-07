@@ -285,3 +285,9 @@ Mission du créateur : « corriger les bugs d'affichage à longue distance ». M
 - Horizon : 64 MeshParts en `RenderFidelity.Precise` (au lieu de Performance).
 - Limites du moteur constatées (non réglables) : terrain non dessiné au-delà d'environ 1 400-1 500 studs en qualité max et d'environ 700 studs en qualité basse. Réponse prévue : maillage silhouette du massif (Art) et brume selon le préréglage graphique (Lead).
 - Changements faits dans le place ouvert (Édition), **non enregistrés** tant que le créateur n'a pas fait Ctrl+S ou autorisé l'enregistrement.
+## DEC-045 — Maquettes validées ; arbre de compétences agrandi, débloqué par l'XP (2026-12-07)
+Réponse du créateur aux maquettes (`docs/ui/REFONTE_UI.md`, `docs/ui/maquettes/`) : « Je trouve que l'interface est très bien. [...] pour le moment, on garde celle-ci et on peut la coder. Avant tout, je veux qu'on pense à revisiter l'arbre de compétences en ajoutant le plus de compétences possible à pouvoir rajouter. Ces compétences se débloquent avec de l'XP. Cet XP se gagne en faisant de l'argent. En construisant des bâtiments, etc. »
+- **Maquettes A2 validées** : l'interface de la refonte peut être codée (DEC-040). Les retouches viendront des tests avec les proches.
+- **Avant le code** : l'arbre de compétences est revu et **agrandi** (le plus de compétences possible, sur la durée du jeu).
+- **XP** : les compétences se débloquent avec de l'**XP** (remplace les « points gagnés aux paliers de skieurs » de l'étude §4.11). L'XP se gagne en jouant : argent gagné grâce aux skieurs, constructions, améliorations, etc. Le créateur laisse le game-economy-designer définir les sources et les montants d'XP.
+- L'XP n'est pas de l'argent (D11 intacte) ; elle ne s'achète jamais avec des Robux.
