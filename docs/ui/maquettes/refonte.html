@@ -228,6 +228,55 @@ ul.notes b{color:var(--neige)}
 .future .ft svg{width:36px;height:36px}
 .future .ft svg.l{width:20px;height:20px}
 
+
+/* construction encadrée (v0.3) */
+.tray2{position:absolute;left:64px;right:64px;bottom:36px;height:236px;border-radius:22px;
+  background:linear-gradient(180deg,rgba(31,48,92,.96),rgba(18,28,58,.97));border:5px solid var(--bois);box-shadow:0 6px 0 var(--boisf),0 18px 40px rgba(0,0,0,.5)}
+.tray2 .tabs{top:10px;left:14px}
+.tray2 .cards{top:64px;left:14px}
+.card2{position:relative;width:150px;height:150px;border-radius:16px;background:linear-gradient(180deg,#2E4886,#1E2F5C);border:3px solid #3E5590;
+  display:flex;flex-direction:column;align-items:center;padding-top:6px}
+.card2 .th{width:128px;height:70px;border-radius:12px;background:linear-gradient(180deg,#9CC7EC,#E6F0FA 70%,#FFFFFF);display:grid;place-items:center}
+.card2 .th svg{width:58px;height:58px}
+.card2 .cn{margin-top:5px;font:800 20px var(--f);text-align:center;line-height:1.05}
+.card2 .cp{margin-top:4px;font:900 24px var(--ft);padding:0 10px;border-radius:10px}
+.card2 .cp.ok{background:var(--sapin);color:#0E1830}
+.card2 .cp.no{color:var(--givre);font-size:22px}
+.card2 .eta{display:flex;align-items:center;gap:4px;font:800 17px var(--f);color:var(--lanterne)}
+.card2 .eta svg{width:18px;height:18px}
+.card2.sel{border:4px solid var(--lanterne);transform:translateY(-8px) scale(1.05);box-shadow:0 0 24px rgba(255,182,92,.55)}
+.card2.soon{border:3px dashed #5B6A88;background:rgba(30,40,66,.9)}
+.card2 .reco{position:absolute;top:-14px;left:50%;transform:translateX(-50%);padding:1px 10px;border-radius:9px;background:#0E1830;border:2px solid var(--lueur);
+  color:var(--lueur);font:900 15px var(--f);white-space:nowrap;box-shadow:0 0 12px rgba(111,208,255,.6)}
+.effline{position:absolute;left:14px;right:14px;bottom:12px;display:flex;align-items:center;gap:18px;font:800 20px var(--f);color:var(--glacier);white-space:nowrap}
+.effline svg{width:26px;height:26px}
+.effline .k{margin-left:auto;display:flex;gap:18px;color:var(--givre)}
+.effline .k span{display:inline-flex;align-items:center;gap:6px}
+.effline .k svg{width:30px;height:30px}
+.effline .k svg.w{width:40px}
+.dotlueur{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--lueur);box-shadow:0 0 8px var(--lueur);margin-left:4px}
+.bandeau{position:absolute;bottom:36px;left:50%;transform:translateX(-50%);height:64px;display:flex;align-items:center;gap:22px;padding:0 24px 0 16px;border-radius:18px;
+  background:rgba(14,24,48,.94);border:4px solid var(--bois);font:800 22px var(--f);color:var(--givre);white-space:nowrap;box-shadow:0 6px 0 var(--boisf)}
+.bandeau span{display:inline-flex;align-items:center;gap:8px}
+.bandeau svg{width:34px;height:34px}
+.bandeau svg.w{width:44px}
+.bandeau b{font:900 24px var(--ft);color:var(--neige)}
+.bandeau .pr{font:900 24px var(--ft);color:#0E1830;background:var(--sapin);padding:2px 10px;border-radius:10px}
+.spotnum{position:absolute;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;display:grid;place-items:center;
+  background:#1B2A4E;border:4px solid var(--lueur);font:900 40px var(--ft);color:var(--neige);box-shadow:0 0 16px rgba(111,208,255,.7)}
+.spotnum.sel{width:80px;height:80px;background:var(--lanterne);border-color:#FFF0C8;color:#3A2008;font-size:48px;box-shadow:0 0 26px rgba(255,182,92,.9)}
+.effchip{position:absolute;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 14px;border-radius:14px;background:rgba(14,24,48,.92);
+  border:3px solid var(--glacier);font:800 20px var(--f);color:var(--glacier);white-space:nowrap}
+.effchip svg{width:26px;height:26px}
+.routelab{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:12px;background:rgba(14,24,48,.92);
+  border:3px solid #5B6A88;font:800 20px var(--f);color:var(--givre);white-space:nowrap}
+.routelab b{font:900 22px var(--ft);color:var(--neige)}
+.routelab.sel{border-color:var(--lanterne);font-size:24px;box-shadow:0 0 18px rgba(255,182,92,.6)}
+.routelab.sel b{font-size:26px}
+.diff{display:inline-block;width:18px;height:18px}
+.mission{position:absolute;top:36px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:6px 18px 6px 10px;border-radius:14px;
+  background:rgba(14,24,48,.92);border:3px solid var(--lueur);font:900 22px var(--ft);color:var(--neige);white-space:nowrap}
+.mission svg{width:34px;height:34px}
 /* animations (désactivées si « réduire les animations ») */
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(8px)}}
 @keyframes breathe{0%,100%{opacity:.55}50%{opacity:1}}
@@ -325,6 +374,13 @@ ul.notes b{color:var(--neige)}
   <symbol id="i-pouf" viewBox="0 0 48 48"><circle cx="16" cy="28" r="10" fill="#F4F7FB"/><circle cx="28" cy="22" r="12" fill="#FFFFFF"/><circle cx="35" cy="31" r="8" fill="#E6EEF8"/><ellipse cx="24" cy="38" rx="20" ry="5" fill="#DCE7F3"/></symbol>
   <symbol id="i-arrowleft" viewBox="0 0 48 48"><path d="M30 8 L12 24 L30 40" fill="none" stroke="#6FD0FF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 
+  <!-- ===== Construction encadrée (v0.3, 2026-12-07) ===== -->
+  <symbol id="i-photo" viewBox="0 0 48 48"><rect x="5" y="14" width="38" height="26" rx="5" fill="#3A4660" stroke="#0E1830" stroke-width="2"/><rect x="15" y="9" width="12" height="7" rx="2" fill="#3A4660" stroke="#0E1830" stroke-width="2"/><circle cx="24" cy="27" r="9" fill="#8FD3FF" stroke="#F4F7FB" stroke-width="3"/><circle cx="24" cy="27" r="3.5" fill="#1B2A4E"/><rect x="34" y="17" width="5" height="3" rx="1" fill="#FFC857"/></symbol>
+  <symbol id="i-lockers" viewBox="0 0 48 48"><rect x="7" y="8" width="34" height="34" rx="3" fill="#56658A" stroke="#0E1830" stroke-width="2"/><path d="M18.5 8 V42 M29.5 8 V42" stroke="#0E1830" stroke-width="2"/><g fill="#C9D6EA"><rect x="10" y="12" width="6" height="2"/><rect x="21" y="12" width="6" height="2"/><rect x="32" y="12" width="6" height="2"/></g><g fill="#FFC857"><circle cx="15" cy="27" r="1.8"/><circle cx="26" cy="27" r="1.8"/><circle cx="37" cy="27" r="1.8"/></g><path d="M44 4 L40 44" stroke="#C8282E" stroke-width="3.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-wine" viewBox="0 0 48 48"><path d="M17 12 c-2 -3 2 -5 0 -8 M24 12 c-2 -3 2 -5 0 -8" stroke="#C9D6EA" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M11 16 H33 V34 a8 8 0 0 1 -8 8 H19 a8 8 0 0 1 -8 -8Z" fill="#8A2430" stroke="#F4F7FB" stroke-width="2.5"/><path d="M33 20 h3 a5 5 0 0 1 0 10 h-3" fill="none" stroke="#F4F7FB" stroke-width="3"/><circle cx="18" cy="24" r="2.5" fill="#FFB65C"/><path d="M24 26 l3 -4 l1 5z" fill="#3FA36B"/></symbol>
+  <symbol id="i-sled" viewBox="0 0 48 48"><path d="M6 34 H38 Q45 34 44 27" fill="none" stroke="#5A3A20" stroke-width="3.5" stroke-linecap="round"/><rect x="10" y="20" width="26" height="7" rx="2" fill="#C8282E" stroke="#7A1418" stroke-width="1.5"/><path d="M14 27 V34 M32 27 V34" stroke="#5A3A20" stroke-width="3"/><path d="M4 44 L44 40" stroke="#F4F7FB" stroke-width="3" stroke-linecap="round"/></symbol>
+  <symbol id="i-plan" viewBox="0 0 48 48"><rect x="7" y="6" width="34" height="38" rx="2" fill="#5D7699" stroke="#2A3A52" stroke-width="2"/><g stroke="#C9D6EA" stroke-width="1" opacity=".55"><path d="M7 16 H41 M7 26 H41 M7 36 H41 M17 6 V44 M29 6 V44"/></g><path d="M14 34 V22 L24 14 L34 22 V34Z" fill="none" stroke="#F4F7FB" stroke-width="2.6" stroke-linejoin="round"/><path d="M21 34 V27 H27 V34" fill="none" stroke="#F4F7FB" stroke-width="2.2"/><circle cx="24" cy="9" r="2" fill="#8A8F99"/></symbol>
+
   <!-- ===== Décor ===== -->
   <symbol id="fir" viewBox="0 0 40 80"><path d="M20 0 L34 26 H27 L38 46 H29 L40 66 H0 L11 46 H2 L13 26 H6Z" fill="#2F4D42"/><path d="M13 26 L20 20 L27 26 M11 46 L20 38 L29 46 M9 66 L20 57 L31 66" fill="none" stroke="#F4F7FB" stroke-width="2.4" stroke-linecap="round" opacity=".8"/><rect x="17" y="66" width="6" height="12" fill="#4A3524"/></symbol>
   <symbol id="miniskier" viewBox="0 0 20 30"><circle cx="11" cy="4" r="3.4" fill="#F4E0C8"/><rect x="7" y="8" width="8" height="10" rx="2" fill="currentColor"/><path d="M8 18 L6 26 M14 18 L14 26" stroke="#2B3442" stroke-width="3" stroke-linecap="round"/><path d="M1 27 L19 29" stroke="#1B1F2B" stroke-width="2" stroke-linecap="round"/></symbol>
@@ -377,6 +433,7 @@ ul.notes b{color:var(--neige)}
 <div class="page">
 <div class="intro">
   <h1>Mountain Empire Tycoon - la nouvelle interface des 10 premières minutes</h1>
+  <p>Version 0.3 (2026-12-07) : les cadres d, d2, d3 et d4 remplacent l'ancien menu de construction (construction encadrée, DEC-048 et DEC-051) ; les pastilles de boosts actifs du bas sont supprimées (le minuteur est sous la tuile du boost, à droite).</p>
   <p>Maquettes à valider par le créateur (DEC-040, DEC-041, DEC-042). Chaque cadre est un écran de télévision 1280 × 720, vu à la manette PS5.</p>
   <p>Les prix montrés viennent de l'étude économie A1 (non définitifs). Un <span class="q">?</span> marque un chiffre que l'économie doit encore fixer. Icônes et glyphes dessinés pour le jeu, rien n'est copié d'un autre jeu.</p>
   <div class="legend">
@@ -626,8 +683,7 @@ ul.notes b{color:var(--neige)}
   </div>
   <div class="skiers"><svg><use href="#i-skier"/></svg><span>14</span></div>
   <div class="money x2"><svg><use href="#i-coin"/></svg><span>48,40 €</span></div>
-  <div class="boostchip" style="left:330px"><div class="ring"><svg viewBox="0 0 58 58"><circle cx="29" cy="29" r="25" fill="none" stroke="#3A4A70" stroke-width="5"/><circle cx="29" cy="29" r="25" fill="none" stroke="#FFC857" stroke-width="5" pathLength="100" stroke-dasharray="72 100" stroke-linecap="round" transform="rotate(-90 29 29)"/></svg><svg class="in"><use href="#i-x2"/></svg></div><b style="color:var(--or)">2:41</b></div>
-  <div class="boostchip sp" style="left:478px"><div class="ring"><svg viewBox="0 0 58 58"><circle cx="29" cy="29" r="25" fill="none" stroke="#3A4A70" stroke-width="5"/><circle cx="29" cy="29" r="25" fill="none" stroke="#8FD3FF" stroke-width="5" pathLength="100" stroke-dasharray="30 100" stroke-linecap="round" transform="rotate(-90 29 29)"/></svg><svg class="in"><use href="#i-speed"/></svg></div><b style="color:var(--glacier)">0:58</b></div>
+
 
   <div class="win" style="left:744px;top:122px;width:472px;height:562px;padding:44px 18px 0">
     <div class="sign" style="font-size:26px"><svg><use href="#i-lift"/></svg>Téléski · Niv. 1</div>
@@ -643,7 +699,7 @@ ul.notes b{color:var(--neige)}
   </div>
 </div></div>
 <ul class="notes">
-  <li><b>Boosts actifs</b> en bas à gauche, collés à l'argent : un anneau qui se vide et le temps restant. Pendant le ×2, le solde a un contour doré et chaque pièce dit « +10,00 € ×2 ». Boosts <b>gratuits seulement</b>, gagnés en jouant (version Robux suspendue, D11).</li>
+  <li><b>Boost actif</b> (v0.3) : la tuile du boost, dans la colonne de droite, prend un anneau doré et son minuteur ; plus de pastille en bas à gauche (elle passait sous l'invite). Ici la colonne de droite est cachée par le panneau ; le contour doré du solde reste. Pendant le ×2, le solde a un contour doré et chaque pièce dit « +10,00 € ×2 ». Boosts <b>gratuits seulement</b>, gagnés en jouant (version Robux suspendue, D11).</li>
   <li><b>Sous-améliorations</b> : le panneau s'ouvre à droite pour laisser voir le bâtiment. Chaque ligne = icône, nom, pastilles de progression, effet en pictogramme, prix. Croix achète : la pastille se remplit, arpège, étincelles sur la gare.</li>
   <li>En bas, la barre « Niveau 2 » : quand toutes les pastilles sont pleines, le bâtiment passe au niveau suivant (grand moment avec fanfare). Prix : étude A1 (téléski en 3 étapes de 40, 40 et 50 €), le reste à fixer.</li>
 </ul>
@@ -651,49 +707,182 @@ ul.notes b{color:var(--neige)}
 
 <!-- ======================= (d) ======================= -->
 <section class="board">
-<h2>(d) Nouveau menu de construction <small>après le carnet d'Émile (vers 12 min), Triangle</small></h2>
+<h2>(d) Construction encadrée, écran 1 : le plateau <small>après le carnet d'Émile (12 min 40), Triangle ; v0.3, DEC-048 / DEC-051</small></h2>
 <div class="stage"><div class="frame">
   <svg class="world" viewBox="0 0 1280 720"><use href="#scene" width="1280" height="720"/>
-    <g transform="translate(150 250)"><rect x="0" y="40" width="130" height="90" fill="url(#gWood)" stroke="#5A3A20" stroke-width="2"/><path d="M-14 46 L65 0 L144 46 L134 52 L65 12 L-4 52Z" fill="#F4F7FB" stroke="#9FB0C8" stroke-width="1.5"/><rect x="50" y="80" width="28" height="50" fill="#5A3A20"/><rect x="12" y="66" width="26" height="20" fill="#FFD98A"/><rect x="92" y="66" width="26" height="20" fill="#FFD98A"/></g>
-    <ellipse cx="660" cy="372" rx="190" ry="34" fill="rgba(110,224,154,.16)" stroke="#6EE09A" stroke-width="4" stroke-dasharray="14 10"/>
-    <g transform="translate(560 196)" fill="rgba(143,211,255,.3)" stroke="#8FD3FF" stroke-width="3" stroke-linejoin="round">
-      <rect x="0" y="60" width="200" height="118"/><path d="M-22 66 L100 0 L222 66Z"/><rect x="80" y="110" width="40" height="68"/><rect x="20" y="90" width="40" height="30"/><rect x="140" y="90" width="40" height="30"/>
-    </g>
-    <g stroke="#F4F7FB" stroke-width="3" fill="none"><circle cx="660" cy="296" r="16"/><path d="M660 270 V282 M660 310 V322 M634 296 H646 M674 296 H686"/></g>
+    <g transform="translate(560 300)"><rect x="0" y="34" width="150" height="80" fill="url(#gWood)" stroke="#5A3A20" stroke-width="2"/><path d="M-14 40 L75 0 L164 40 L154 46 L75 12 L-4 46Z" fill="#F4F7FB" stroke="#9FB0C8" stroke-width="1.5"/><rect x="30" y="56" width="90" height="22" rx="3" fill="#C8282E"/><rect x="60" y="84" width="30" height="30" fill="#5A3A20"/></g>
+    <g transform="translate(330 330)"><rect x="0" y="30" width="110" height="64" fill="url(#gWood)" stroke="#5A3A20" stroke-width="2"/><path d="M-12 36 L55 0 L122 36 L112 42 L55 10 L-2 42Z" fill="#F4F7FB" stroke="#9FB0C8" stroke-width="1.5"/><rect x="40" y="60" width="26" height="34" fill="#5A3A20"/></g>
+    <use href="#miniskier" x="470" y="400" width="22" height="34" style="color:#2F6FD6"/><use href="#miniskier" x="760" y="410" width="22" height="34" style="color:#C8282E"/>
   </svg>
-  <div class="money" style="top:36px;bottom:auto"><svg><use href="#i-coin"/></svg><span>212,90 €</span></div>
-  <div class="toast" style="top:36px;border-color:var(--lanterne);color:var(--neige)"><svg style="color:var(--lanterne)"><use href="#i-hammer"/></svg>Construction<span style="display:inline-flex;align-items:center;gap:6px;margin-left:14px;font:800 20px var(--f);color:var(--givre)"><svg style="width:32px;height:32px"><use href="#g-triangle"/></svg>Fermer</span></div>
-  <div class="stars"><svg><use href="#i-staron"/></svg><svg><use href="#i-staron"/></svg><svg><use href="#i-staroff"/></svg></div>
-  <div class="tray">
+  <div class="money" style="top:36px;bottom:auto"><svg><use href="#i-coin"/></svg><span>74,20 €</span></div>
+  <div class="mission"><svg><use href="#i-photo"/></svg>Installe le point photo</div>
+  <div class="stars"><svg><use href="#i-staron"/></svg><svg><use href="#i-staroff"/></svg><svg><use href="#i-staroff"/></svg></div>
+  <div class="tray2">
     <div class="tabs">
       <svg class="k" viewBox="0 0 44 32"><use href="#g-l1"/></svg>
+      <div class="tab on"><svg><use href="#i-chalet"/></svg>Bâtir<span class="dotlueur"></span></div>
       <div class="tab"><svg><use href="#i-slope"/></svg>Pistes</div>
-      <div class="tab"><svg><use href="#i-lift"/></svg>Remontées</div>
-      <div class="tab on"><svg><use href="#i-chalet"/></svg>Bâtiments</div>
       <div class="tab"><svg><use href="#i-tree"/></svg>Décor</div>
-      <div class="tab"><svg style="color:var(--givre)"><use href="#i-hammer"/></svg>Outils</div>
       <svg class="k" viewBox="0 0 44 32"><use href="#g-r1"/></svg>
     </div>
     <div class="cards">
       <svg class="k"><use href="#g-dleft"/></svg>
-      <div class="card"><div class="th"><svg><use href="#i-chalet"/></svg></div><div class="cn">Location</div><div class="cp" style="display:flex;align-items:center;gap:4px;color:var(--sapin);font-size:19px"><svg style="width:22px;height:22px"><use href="#i-check"/></svg>Posée</div></div>
-      <div class="card sel"><div class="th"><svg><use href="#i-cup"/></svg></div><div class="cn">Vieille buvette</div><div class="cp">35 €</div></div>
-      <div class="card"><div class="new">Nouveau</div><div class="th"><svg><use href="#i-garage"/></svg></div><div class="cn">Garage</div><div class="cp">50 €</div></div>
-      <div class="card lock"><div class="th"><svg><use href="#i-hotel"/></svg></div><div class="cn">Hôtel</div><div class="cp" style="display:flex;align-items:center;gap:4px;font-size:19px;color:var(--givre)"><svg style="width:22px;height:22px;color:var(--givre)"><use href="#i-lock"/></svg>★★★</div></div>
-      <div class="card lock"><div class="th"><svg><use href="#i-groomer"/></svg></div><div class="cn">Dameuse</div><div class="cp" style="display:flex;align-items:center;gap:4px;font-size:19px;color:var(--givre)"><svg style="width:22px;height:22px;color:var(--givre)"><use href="#i-lock"/></svg>Garage</div></div>
+      <div class="card2 sel"><div class="reco">Conseillé</div><div class="th"><svg><use href="#i-photo"/></svg></div><div class="cn">Point photo</div><div class="cp ok">60 €</div></div>
+      <div class="card2"><div class="th"><svg><use href="#i-lockers"/></svg></div><div class="cn">Casiers à skis</div><div class="cp ok">40 €</div></div>
+      <div class="card2"><div class="th"><svg><use href="#i-sled"/></svg></div><div class="cn">Luge enfants</div><div class="cp no">80 €</div><div class="eta"><svg><use href="#i-clock"/></svg>encore 1 min</div></div>
+      <div class="card2 soon"><div class="th" style="background:#2A3550"><svg style="color:#7D8AA3"><use href="#i-lock"/></svg></div><div class="cn" style="color:var(--givre)">Bientôt</div><div class="eta" style="color:var(--givre)">École · ★★★</div></div>
       <svg class="k"><use href="#g-dright"/></svg>
     </div>
-    <div class="detail">
-      <div class="dn">Vieille buvette</div>
-      <div class="st"><span><svg><use href="#i-cup"/></svg>+ chocolat chaud</span><span><svg><use href="#i-skier"/></svg>+ clients contents</span><span><svg><use href="#i-sparkle"/></svg>+ beauté</span></div>
-      <div style="display:flex;align-items:center;gap:10px;font:900 20px var(--ft)"><svg style="width:34px;height:34px"><use href="#g-cross"/></svg>Prendre</div>
+    <div class="detail" style="top:12px;width:350px">
+      <div class="dn">Point photo</div>
+      <div class="st"><span><svg><use href="#i-coin"/></svg>+ € par client</span><span><svg><use href="#i-sparkle"/></svg>+ beauté</span><span style="color:var(--neige)"><svg style="color:var(--lueur)"><use href="#i-move"/></svg>4 emplacements libres</span></div>
+      <div class="hints" style="position:static;gap:14px;font-size:19px;flex-wrap:wrap"><span><svg><use href="#g-cross"/></svg>Choisir la place</span><span><svg><use href="#g-circle"/></svg>Fermer</span></div>
     </div>
   </div>
 </div></div>
 <ul class="notes">
-  <li><b>Temps 1, choisir</b> : 5 onglets avec L1 / R1 (Pistes, Remontées, Bâtiments, Décor, Outils), de grandes cartes avec la croix gauche / droite, une fiche en 3 pictogrammes. 5 cartes visibles au plus, lisibles à 3 m.</li>
-  <li><b>Temps 2, poser</b> (après Croix) : le plateau se replie en une ligne d'aides ; le fantôme bleu suit le réticule, cercle vert = possible. Croix pose, L1 / R1 tourne, Rond revient au plateau, Carré maintenu démolit.</li>
-  <li><b>Outils</b> : Déplacer, Améliorer (ouvre le panneau du cadre c), Couleurs, Démolir. « Nouveau » en rouge d'enseigne sur ce qui vient de se débloquer ; cadenas + condition sur le reste.</li>
+  <li><b>3 onglets seulement</b> (Bâtir · Pistes · Décor, L1 / R1), <b>4 cartes visibles</b> (croix ← →, la liste boucle). Le plateau s'ouvre <b>sur la carte conseillée</b> (ruban Lueur « Conseillé ») : 3 pressions en tout pour construire le conseillé (Triangle, Croix, Croix).</li>
+  <li>Ordre : conseillé, disponibles (prix sur fond vert), trop chers (prix gris + « encore 1 min »), déjà construits (« Construit · Déplacer gratuit »), et <b>une seule carte « Bientôt »</b> au lieu d'une rangée de cadenas.</li>
+  <li>À droite, la fiche courte : nom, 2 ou 3 pictogrammes d'effet, nombre d'emplacements libres, aides. Pas d'outils à choisir : améliorer, couleurs, déplacer et démolir se font sur l'objet (Carré devant).</li>
+</ul>
+</section>
+
+<!-- ======================= (d2) ======================= -->
+<section class="board">
+<h2>(d2) Écran 2 : choisir l'emplacement <small>Croix sur une carte ; la caméra monte et cadre les emplacements libres</small></h2>
+<div class="stage"><div class="frame">
+  <svg class="world" viewBox="0 0 1280 720">
+    <rect width="1280" height="720" fill="#E7EFF8"/>
+    <g fill="#FFFFFF" opacity=".75"><ellipse cx="260" cy="200" rx="220" ry="40"/><ellipse cx="980" cy="520" rx="260" ry="46"/><ellipse cx="560" cy="640" rx="300" ry="40"/></g>
+    <!-- pistes en haut -->
+    <path d="M0 0 H1280 V96 C980 120 300 120 0 96Z" fill="#F7FAFE" stroke="#C9D6EA" stroke-width="2"/>
+    <g stroke="#2F6FD6" stroke-width="6" fill="none" opacity=".5"><path d="M520 0 C540 40 600 70 640 100"/></g>
+    <use href="#fir" x="40" y="130" width="30" height="60"/><use href="#fir" x="70" y="150" width="26" height="52"/><use href="#fir" x="1180" y="150" width="30" height="60"/><use href="#fir" x="1214" y="170" width="26" height="52"/>
+    <!-- allées des skieurs (pointillés) -->
+    <g stroke="#9FB0C8" stroke-width="16" stroke-dasharray="2 14" stroke-linecap="round" fill="none" opacity=".9">
+      <path d="M520 720 L610 440"/><path d="M690 330 L700 110"/><path d="M720 440 L1000 720"/></g>
+    <!-- guichet (vu de dessus) -->
+    <g transform="translate(640 380)"><rect x="-70" y="-40" width="140" height="80" fill="#B9824F" stroke="#5A3A20" stroke-width="3"/><path d="M-70 0 H70" stroke="#5A3A20" stroke-width="3"/><rect x="-46" y="40" width="92" height="12" fill="#C8282E"/></g>
+    <!-- location déjà construite -->
+    <g transform="translate(300 330)"><rect x="-56" y="-38" width="112" height="76" fill="#9A6238" stroke="#5A3A20" stroke-width="3"/><path d="M-56 0 H56" stroke="#5A3A20" stroke-width="3"/></g>
+    <!-- emplacements libres (contours de la Lueur) -->
+    <g fill="rgba(111,208,255,.12)" stroke="#6FD0FF" stroke-width="5" filter="url(#fGlow)">
+      <rect x="800" y="190" width="92" height="92"/>
+      <rect x="1034" y="234" width="92" height="92"/>
+      <rect x="200" y="470" width="92" height="92"/>
+    </g>
+    <!-- emplacement 1 choisi : contour épais Lanterne + fantôme -->
+    <rect x="430" y="230" width="100" height="100" fill="rgba(255,182,92,.16)" stroke="#FFB65C" stroke-width="8" class="breathe"/>
+    <g transform="translate(480 280)" fill="rgba(143,211,255,.55)" stroke="#8FD3FF" stroke-width="3"><rect x="-30" y="-24" width="60" height="44" rx="4"/><circle cx="0" cy="-2" r="13" fill="rgba(244,247,251,.7)"/><rect x="-6" y="20" width="12" height="18"/></g>
+  </svg>
+  <div class="spotnum sel" style="left:480px;top:216px">1</div>
+  <div class="spotnum" style="left:846px;top:236px">2</div>
+  <div class="spotnum" style="left:246px;top:516px">3</div>
+  <div class="spotnum" style="left:1080px;top:280px">4</div>
+  <div class="money" style="top:36px;bottom:auto"><svg><use href="#i-coin"/></svg><span>74,20 €</span></div>
+  <div class="mission"><svg><use href="#i-photo"/></svg>Point photo : choisis sa place</div>
+  <div class="effchip" style="left:640px;bottom:112px"><svg><use href="#i-sparkle"/></svg>+12 Beauté (Location)</div>
+  <div class="bandeau"><span><svg><use href="#g-dlr"/></svg><b>Place 1 / 4</b></span><span><svg><use href="#g-cross"/></svg>Construire <span class="pr">60 €</span></span><span><svg><use href="#g-circle"/></svg>Retour</span></div>
+</div></div>
+<ul class="notes">
+  <li><b>Seuls les emplacements libres</b> de la famille s'allument (contour bleu de la Lueur à la taille de l'emplacement), avec un <b>grand numéro</b> : 1 = le plus proche du guichet, présélectionné, l'objet fantôme déjà posé dedans.</li>
+  <li><b>Croix ← →</b> : emplacement suivant (la caméra glisse, la liste boucle). <b>Croix</b> construit tout de suite, sans confirmation : rien n'est définitif (déplacer est gratuit, démolir rembourse). <b>Rond</b> revient au plateau.</li>
+  <li>Une seule pastille d'effet propre à la place (la beauté du lieu le plus proche) : les places se valent en argent. Mode Déplacer : même écran, l'emplacement actuel en gris pointillé marqué « Ici ».</li>
+</ul>
+</section>
+
+<!-- ======================= (d3) ======================= -->
+<section class="board">
+<h2>(d3) Pistes : 3 tracés proposés <small>onglet Pistes, Croix sur « Nouvelle piste » ; Carré pour modifier</small></h2>
+<div class="stage"><div class="frame">
+  <svg class="world" viewBox="0 0 1280 720">
+    <rect width="1280" height="720" fill="#DCE7F3"/>
+    <path d="M240 0 H1040 L1120 720 H160Z" fill="#F7FAFE" stroke="#C9D6EA" stroke-width="3"/>
+    <g><use href="#fir" x="120" y="60" width="40" height="80"/><use href="#fir" x="150" y="220" width="36" height="72"/><use href="#fir" x="110" y="400" width="40" height="80"/><use href="#fir" x="1100" y="90" width="40" height="80"/><use href="#fir" x="1130" y="300" width="36" height="72"/><use href="#fir" x="1150" y="500" width="40" height="80"/></g>
+    <!-- téléski -->
+    <g stroke="#3A4660" stroke-width="3"><path d="M930 640 L930 90"/><path d="M944 640 L944 90"/></g>
+    <!-- gares -->
+    <g transform="translate(640 80)"><rect x="-40" y="-20" width="80" height="40" fill="#B9824F" stroke="#5A3A20" stroke-width="3"/><text x="0" y="7" text-anchor="middle" font-family="Arial Black,Arial" font-size="15" fill="#FFF6E4">DÉPART</text></g>
+    <g transform="translate(640 600)"><rect x="-44" y="-20" width="88" height="40" fill="#B9824F" stroke="#5A3A20" stroke-width="3"/><text x="0" y="7" text-anchor="middle" font-family="Arial Black,Arial" font-size="15" fill="#FFF6E4">ARRIVÉE</text></g>
+    <!-- rubans : court et long (pâles) -->
+    <path d="M640 100 C660 260 610 420 640 590" fill="none" stroke="#2F6FD6" stroke-width="22" stroke-linecap="round" opacity=".35"/>
+    <path d="M640 100 C300 160 300 300 520 360 C820 440 900 520 640 590" fill="none" stroke="#2FA84F" stroke-width="22" stroke-linecap="round" opacity=".35"/>
+    <!-- ruban conseillé (choisi) -->
+    <path d="M640 100 C820 180 820 300 680 380 C540 460 560 560 640 590" fill="none" stroke="#FFB65C" stroke-width="34" stroke-linecap="round"/>
+    <path d="M640 100 C820 180 820 300 680 380 C540 460 560 560 640 590" fill="none" stroke="#2F6FD6" stroke-width="22" stroke-linecap="round"/>
+  </svg>
+  <div class="routelab" style="left:640px;top:250px"><b>Court</b><svg class="diff" viewBox="0 0 18 18"><rect x="2" y="2" width="14" height="14" fill="#2F6FD6" stroke="#F4F7FB" stroke-width="1.5"/></svg>Bleue · 310 m · 29 €</div>
+  <div class="routelab sel" style="left:740px;top:470px"><b>Conseillé</b><svg class="diff" viewBox="0 0 18 18"><rect x="2" y="2" width="14" height="14" fill="#2F6FD6" stroke="#F4F7FB" stroke-width="1.5"/></svg>Bleue · 420 m · 38 €</div>
+  <div class="routelab" style="left:360px;top:300px"><b>Long</b><svg class="diff" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7.5" fill="#2FA84F" stroke="#F4F7FB" stroke-width="1.5"/></svg>Verte · 640 m · 57 €</div>
+  <div class="money" style="top:36px;bottom:auto"><svg><use href="#i-coin"/></svg><span>74,20 €</span></div>
+  <div class="mission" style="left:auto;right:64px;transform:none"><svg><use href="#i-slope"/></svg>Nouvelle piste : choisis un tracé</div>
+  <!-- encart : mode Modifier -->
+  <div class="win" style="right:64px;left:auto;top:120px;width:280px;height:262px;border-style:dashed;padding:12px">
+    <div style="font:900 20px var(--ft);display:flex;align-items:center;gap:8px"><svg style="width:30px;height:30px"><use href="#g-square"/></svg>Modifier</div>
+    <svg viewBox="0 0 280 150" style="width:250px;height:140px">
+      <path d="M140 6 C220 30 220 60 160 80 C100 100 110 130 140 146" fill="none" stroke="#2F6FD6" stroke-width="12" stroke-linecap="round"/>
+      <circle cx="196" cy="40" r="15" fill="#1B2A4E" stroke="#6FD0FF" stroke-width="3"/><text x="196" y="46" text-anchor="middle" font-family="Arial Black,Arial" font-size="16" fill="#F4F7FB">1</text>
+      <circle cx="150" cy="84" r="19" fill="#FFB65C" stroke="#FFF0C8" stroke-width="3"/><text x="150" y="91" text-anchor="middle" font-family="Arial Black,Arial" font-size="20" fill="#3A2008">2</text>
+      <g stroke="#FFB65C" stroke-width="3" fill="none" stroke-linecap="round"><path d="M112 84 h-14 M188 84 h14 M150 54 v-8 M150 114 v8"/></g>
+      <circle cx="124" cy="126" r="15" fill="#1B2A4E" stroke="#6FD0FF" stroke-width="3"/><text x="124" y="132" text-anchor="middle" font-family="Arial Black,Arial" font-size="16" fill="#F4F7FB">3</text>
+    </svg>
+    <div style="font:800 16px var(--f);color:var(--givre);line-height:1.3">←→ virage · stick : déplacer · R1 ajouter · L1 retirer</div>
+  </div>
+  <div class="bandeau"><span><svg><use href="#g-dlr"/></svg><b>Tracé</b></span><span><svg><use href="#g-cross"/></svg>Tracer <span class="pr">38 €</span></span><span><svg><use href="#g-square"/></svg>Modifier</span><span><svg><use href="#g-circle"/></svg>Retour</span></div>
+</div></div>
+<ul class="notes">
+  <li>Départ calé sur la gare du haut, arrivée sur la gare du bas. <b>Trois tracés proposés</b> : Court · Conseillé · Long ; le <b>Conseillé est présélectionné</b> au milieu. Croix trace : 3 pressions depuis le jeu.</li>
+  <li>Chaque ruban dit sa <b>vraie couleur en mot et en pictogramme</b> (rond vert, carré bleu, losange rouge), sa longueur et son prix : jamais la couleur seule. Sur ce relief, une rouge n'est pas proposée.</li>
+  <li><b>Modifier (Carré)</b>, encart à droite : virages numérotés, ← → pour en choisir un, stick pour le déplacer (aimanté au couloir, prix et couleur mis à jour en direct), R1 / L1 pour en ajouter ou en retirer. Un virage hors du couloir est ramené dedans avec une ligne d'explication.</li>
+</ul>
+</section>
+
+<!-- ======================= (d4) ======================= -->
+<section class="board">
+<h2>(d4) Plaque d'emplacement et fenêtre « Construire ici » <small>dans le monde, Carré sur la plaque ; même geste que pendant le Réveil</small></h2>
+<div class="stage"><div class="frame">
+  <svg class="world" viewBox="0 0 1280 720"><use href="#scene" width="1280" height="720"/>
+    <!-- plaque carrée 8 x 8 studs, vue en perspective -->
+    <g transform="translate(360 590)">
+      <path d="M-150 0 L0 -60 L150 0 L0 60Z" fill="url(#gGlowGreen)" transform="scale(1.25)" class="breathe"/>
+      <path d="M-120 8 L0 -40 L120 8 L0 56Z" fill="#2A2D33"/>
+      <path d="M-120 0 L0 -48 L120 0 L0 48Z" fill="url(#gWood)" stroke="#2A2D33" stroke-width="7"/>
+      <g stroke="#6E4527" stroke-width="2" opacity=".6"><path d="M-80 -16 L40 32 M-40 -32 L80 16 M-100 -8 L20 40 M-60 -24 L60 24"/></g>
+      <path d="M-100 0 L0 -40 L100 0 L0 40Z" fill="none" stroke="#6EE09A" stroke-width="6"/>
+      <g fill="#2A2D33"><rect x="-126" y="-5" width="12" height="10"/><rect x="114" y="-5" width="12" height="10"/><rect x="-6" y="-54" width="12" height="10"/><rect x="-6" y="44" width="12" height="10"/></g>
+      <!-- pupitre au plan d'Émile -->
+      <rect x="-4" y="-34" width="8" height="40" fill="#5A3A20"/>
+      <g transform="translate(0 -52) skewY(-8)"><rect x="-30" y="-24" width="60" height="40" fill="#5D7699" stroke="#3E2614" stroke-width="3"/><use href="#i-plan" x="-20" y="-22" width="40" height="36"/></g>
+      <!-- lanterne -->
+      <g transform="translate(140 -20)"><circle cx="0" cy="-86" r="32" fill="url(#gGlowWarm)"/><rect x="-3" y="-70" width="6" height="74" fill="#5A3A20"/><use href="#i-lantern" x="-18" y="-106" width="36" height="36"/></g>
+    </g>
+    <use href="#avatar" x="440" y="430" width="92" height="184"/>
+  </svg>
+  <div class="bb ready" style="left:360px;top:388px"><div class="ic"><svg><use href="#i-plan"/></svg></div><div><div class="nm" style="color:var(--neige);font-size:20px">Construire ici</div><div class="pr" style="font-size:24px">dès 40 €</div></div></div>
+  <div class="col-left">
+    <div class="tile"><svg class="ic"><use href="#i-gift"/></svg><svg class="key"><use href="#g-dright"/></svg></div>
+    <div class="tile"><svg class="ic"><use href="#i-journal"/></svg><svg class="key"><use href="#g-dleft"/></svg></div>
+    <div class="tile"><svg class="ic"><use href="#i-tree"/></svg><svg class="key"><use href="#g-dup"/></svg></div>
+    <div class="tile"><svg class="ic"><use href="#i-gear"/></svg><svg class="key"><use href="#g-ddown"/></svg></div>
+  </div>
+  <div class="stars"><svg><use href="#i-staron"/></svg><svg><use href="#i-staroff"/></svg><svg><use href="#i-staroff"/></svg></div>
+  <div class="money"><svg><use href="#i-coin"/></svg><span>74,20 €</span></div>
+  <div class="tile" style="right:64px;bottom:36px"><svg class="ic"><use href="#i-hammer"/></svg><div class="badge" style="font-size:13px;padding:0 6px">Nouveau</div><svg class="key"><use href="#g-triangle"/></svg></div>
+  <div class="win" style="left:700px;top:150px;width:516px;height:370px;padding:56px 20px 0">
+    <div class="sign" style="font-size:26px"><svg><use href="#i-plan"/></svg>Construire ici</div>
+    <div style="display:flex;gap:16px;justify-content:center;margin-top:16px">
+      <div class="card2 sel"><div class="reco">Conseillé</div><div class="th"><svg><use href="#i-photo"/></svg></div><div class="cn">Point photo</div><div class="cp ok">60 €</div></div>
+      <div class="card2"><div class="th"><svg><use href="#i-lockers"/></svg></div><div class="cn">Casiers à skis</div><div class="cp ok">40 €</div></div>
+      <div class="card2"><div class="th"><svg><use href="#i-wine"/></svg></div><div class="cn">Vin chaud</div><div class="cp no">300 €</div><div class="eta"><svg><use href="#i-clock"/></svg>encore 4 min</div></div>
+    </div>
+    <div style="margin-top:22px;text-align:center;font:800 20px var(--f);color:var(--glacier)">+ € par client · + beauté</div>
+    <div class="hints" style="left:24px;bottom:18px;gap:18px"><span><svg><use href="#g-dlr"/></svg>Autre</span><span><svg><use href="#g-cross"/></svg>Construire</span><span><svg><use href="#g-circle"/></svg>Fermer</span></div>
+  </div>
+</div></div>
+<ul class="notes">
+  <li>Après le carnet, chaque emplacement libre où l'on peut construire a une <b>plaque carrée</b> (bois cerclé de fer, anneau et lanterne comme les plaques d'achat, DEC-050) avec, au centre, <b>le plan d'Émile sur un pupitre</b> : c'est ce qui la distingue d'une plaque d'achat.</li>
+  <li><b>Marcher dessus n'achète rien</b> (il y a un objet à choisir) : l'invite dit « [Carré] Construire ici ». Carré ouvre cette petite fenêtre (1 à 3 cartes, le conseillé choisi), Croix construit : <b>2 pressions</b>. La plaque s'enfonce, l'objet sort de la neige.</li>
+  <li>En bas à droite, la tuile <b>Construire</b> (Triangle) apparue au carnet, avec « Nouveau » jusqu'à la 1re ouverture.</li>
 </ul>
 </section>
 
