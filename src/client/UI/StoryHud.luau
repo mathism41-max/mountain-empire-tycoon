@@ -20,6 +20,8 @@
 --   ligne) : le détail entier s'affiche (il était coupé sur 2 lignes en Play).
 -- - Ouverture de chapitre (DEC-053, StoryEvent ChapterOpened) : carte « Chapitre 2 : Les premiers clients » dans la
 --   même file (la ligne de mission est cachée par la refonte : sans cette carte, le chapitre s'ouvrait sans rien dire).
+-- - Retour PS5 du créateur (2026-12-07 soir) : trouvaille et ouverture de chapitre = petit message d'une ligne
+--   (Notices.Toast, 4 s, avec le son) au lieu de la grande carte ; les cartes ci-dessous ne sont plus affichées.
 -- - Retour PS5 du créateur (2026-12-07) : avec le HUD de la refonte, les cartes (trouvaille, chapitre) se posent SOUS
 --   la planche « Réveil de la station » et la place du prochain achat (RefonteHud.TopBandBottom) : à 10 % de la zone
 --   sûre, elles passaient sous la planche, dessinée par-dessus.
@@ -50,9 +52,7 @@ local C = Theme.Colors
 local ATTR = ClientContract.PlayerAttributes
 local JOURNAL_ACTION = "ToggleJournal" -- action proposée au Lead (manette croix gauche, clavier J)
 local NEW_MISSION_SECONDS = 6
-local FIND_SECONDS_MONEY = 7
-local FIND_SECONDS_SOUVENIR = 8
-local CHAPTER_SECONDS = 5
+local SMALL_NOTICE_SECONDS = 4 -- trouvaille et chapitre en message d'une ligne (retour PS5, 2026-12-07 soir)
 local WALLET_HEIGHT = 0.25 -- panneau du solde (HudController.buildWallet), avant UIScale
 local LINE_GAP = 0.015
 local LINE_TOP = WALLET_HEIGHT + LINE_GAP
@@ -418,16 +418,26 @@ function StoryHud.ShowFind(missionId: string, find: Find)
 	if find.kind == "Money" and (typeof(find.cents) ~= "number" or (find.cents :: number) <= 0) then
 		return
 	end
-	local key = `Find:{missionId}`
-	Notices.Card({
-		key = key,
+	-- Retour PS5 du créateur (2026-12-07 soir) : la grande carte (enveloppe, titre de mission) prenait trop de place ;
+	-- simple message d'une ligne dans la file unique (UI/Notices), avec le son de la trouvaille. La carte reste dans le
+	-- module (showFindCard) mais n'est plus appelée ; le détail complet reste dans le journal.
+	local text
+	if find.kind == "Money" then
+		text = `{Strings.Story.Find.Title} +{Format.Money(find.cents or 0)}`
+	else
+		local id = Story.Souvenirs[find.souvenir or 0]
+		local name = if id then Strings.StorySouvenir(id) else ""
+		text = if name ~= "" then `{Strings.Story.Find.Title} {name}` else Strings.Story.Find.Title
+	end
+	local result = Notices.Toast(text, {
+		key = `Find:{missionId}`,
 		priority = Notices.Priority.Story,
-		duration = if find.kind == "Money" then FIND_SECONDS_MONEY else FIND_SECONDS_SOUVENIR,
-		show = function(): GuiObject?
-			return showFindCard(key, missionId, find)
-		end,
-		hide = hideBanner,
+		duration = SMALL_NOTICE_SECONDS,
+		tone = "success",
 	})
+	if result ~= "Dropped" then
+		Feedback.Play(if find.kind == "Money" then "StoryFindMoney" else "StoryFindSouvenir")
+	end
 end
 
 -- Carte d'ouverture de chapitre (DEC-053) : titre en Or et une ligne ; textes Strings.Story.Ch0<n> (sans texte :
@@ -440,29 +450,15 @@ function StoryHud.ShowChapter(chapter: number)
 	if typeof(texts) ~= "table" or typeof(texts.Opened) ~= "string" then
 		return
 	end
-	Notices.Card({
+	-- Retour PS5 du créateur (2026-12-07 soir) : petit message d'une ligne au lieu de la carte.
+	local result = Notices.Toast(texts.Opened, {
 		key = `Chapter:{chapter}`,
 		priority = Notices.Priority.Story,
-		duration = CHAPTER_SECONDS,
-		show = function(): GuiObject?
-			local card, title, detail = chapterCard, chapterTitle, chapterLine
-			if card and title and detail then
-				title.Text = texts.Opened
-				detail.Text = if typeof(texts.Soon) == "string" then texts.Soon else ""
-				placeCard(card)
-				card.Visible = true
-				Feedback.Play("StoryMission", { gui = card })
-				return card
-			end
-			return nil
-		end,
-		hide = function()
-			local card = chapterCard
-			if card then
-				card.Visible = false
-			end
-		end,
+		duration = SMALL_NOTICE_SECONDS,
 	})
+	if result ~= "Dropped" then
+		Feedback.Play("StoryMission")
+	end
 end
 
 local function onEvent(event: any)
