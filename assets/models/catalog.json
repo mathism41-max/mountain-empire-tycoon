@@ -2236,9 +2236,9 @@
   "title": "Garage de la dameuse, version 3 (réaliste)",
   "lot": "V1",
   "family": "buildings",
-  "triangles": 2048,
+  "triangles": 2836,
   "budget": 6000,
-  "parts": 13,
+  "parts": 16,
   "dims_m": [
    5.6,
    7.84,
@@ -2260,9 +2260,9 @@
   "title": "Garage de la dameuse, version 2 (bois et détails)",
   "lot": "V1",
   "family": "buildings",
-  "triangles": 676,
+  "triangles": 1096,
   "budget": 3000,
-  "parts": 12,
+  "parts": 14,
   "dims_m": [
    5.6,
    7.84,

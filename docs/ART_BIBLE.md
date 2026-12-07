@@ -417,7 +417,7 @@ Demande du créateur après son 2e test PS5 (« PNJ non modélisés »). Génér
 `MET_Char_Lea_A` : 3 970 triangles (budget 4 000), 15 MeshParts, 2,49 × 5,60 × 1,20 studs. Doudoune matelassée `DownNight`, bonnet rouge à revers et pompon, crayon jaune dans le revers au-dessus de l'oreille droite, natte basse au lien rouge, badge vierge sur cordon rouge (prénom par SurfaceGui), après-ski à revers de fourrure crème, porte-bloc dans la main gauche. Bras séparés pour `Props.PoseArm` (`LeftArm`, `RightArm`), mains et porte-bloc tenus (`HeldBy`). Visage tourné vers le joueur (yeux, sourcils, nez, sourire).
 
 ## 32. Trois versions par objet (paliers visuels, DEC-056, lot V1, 2026-12-07)
-Décision du créateur : chaque objet existe en 3 versions et le passage à la suivante s'achète (plaque « Apparence », `docs/design/PALIERS_VISUELS.md`). **Référence des 3 versions : planche 64** (`assets/references/objets/64_guichet-3-paliers.png`, guichet des forfaits). La planche 64b (location) sert pour les versions 2 et 3 ; son palier 1 est déjà en bois : **pour la version 1, on suit toujours la logique « blocs » de la planche 64**. On ne reprend aucun texte ni logo des planches (aucun nom de marque en jeu, DEC-050) : les mots viennent des SurfaceGui.
+Décision du créateur : chaque objet existe en 3 versions et le passage à la suivante s'achète (plaque « Apparence », `docs/design/PALIERS_VISUELS.md`). **Référence des 3 versions : planche 64** (`assets/references/objets/64_guichet-3-paliers.png`, guichet des forfaits). Planches par objet pour les versions 2 et 3 : 64b et 64c (location), 65 (garage d'Émile, utilisée au lot V1), 65b (atelier de réparation), 66 (téléski), 67b (télécabine). Sur ces planches le palier 1 est en bois simple : **la version 1 se déduit de la silhouette, toujours selon la logique « blocs » de la planche 64**. On ne reprend aucun texte ni logo des planches (aucun nom de marque en jeu, DEC-050) : les mots viennent des SurfaceGui.
 
 ### 32.1 Ce qui distingue les versions (la version se lit à 30 m et depuis la caméra de construction)
 | | Version 1 « blocs » | Version 2 « bois et détails » | Version 3 « réaliste » |
@@ -442,9 +442,10 @@ Script `tools/blender/assets_v1.py` (lot `V1` de `build_assets.py`), contrôles 
 | Piste de luge | greybox | `MET_Bld_SledRun_A_Look2` 1 406 (butte identique) | `MET_Bld_SledRun_A` 2 706 (P8) |
 | Vin chaud | greybox | `MET_Bld_MulledWine_A_Look2` 920 | `MET_Bld_MulledWine_A` 2 694 (P8) |
 | Panneau d'accueil | greybox | `MET_Sign_Welcome_A_Look2` 478 | lot V3 (`MET_Sign_Welcome_A`) |
-| Garage de la dameuse | greybox | `MET_Building_GroomerGarage_A_Look2` 676 | `MET_Building_GroomerGarage_A` 2 048 (UV prêtes pour les textures, finition `tools/blender/finish_garage_v3_studio.luau`) |
+| Garage de la dameuse (planche 65) | greybox | `MET_Building_GroomerGarage_A_Look2` 1 096 | `MET_Building_GroomerGarage_A` 2 836, 16 MeshParts (UV prêtes pour les textures, finition `tools/blender/finish_garage_v3_studio.luau`) |
 | Fanions (emprise proposée 12 × 2) | `MET_Decor_Bunting_A_Look1` 168 | `MET_Decor_Bunting_A_Look2` 272 | `MET_Decor_Bunting_A` 592 |
 
+- Garage, écart assumé avec la planche 65 : la planche ferme les côtés ; le modèle les garde **ouverts** (exigence du code : aucun avatar coincé à côté de la dameuse). Repris de la planche : coffre à outils rouge, étagères, panneau à outils, pneus, jerricans, clé plate blanche (pictogramme, sans texte) sur le bandeau rouge ; en version 3, piliers de pierre, cheminée, fenêtre chaude dans le pignon.
 - Nouvelles clés de palette : `FabricBlue` #2F6FD6 et `FabricGreen` #2FA84F (matière Fabric, fanions de toile de la version 3).
 - Limite constatée : les versions 3 du lot P8 sont en matières Roblox, sans texture ; l'écart entre leurs versions 2 et 3 tient donc aux détails seulement. Pour l'élargir comme sur la planche 64, le lot V3 posera des SurfaceAppearance (images déjà envoyées) sur leurs pièces `_WoodDark` et `_Stone`, après un recalage des UV à l'échelle réelle (même méthode que le garage : `Asset.uv_scale` de `met_kit`).
 

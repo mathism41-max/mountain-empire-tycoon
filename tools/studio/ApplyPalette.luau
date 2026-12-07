@@ -58,6 +58,16 @@ local PALETTE: { [string]: Entry } = {
 	Rust = { material = "CorrodedMetal", color = "8B4A2B", collide = false }, -- fer rouille : pince et suspente du vieux siege
 	SnowPack = { material = "Snow", color = "EEF3FA", collide = true }, -- neige damee SOLIDE : butte de la piste de luge (on marche dessus)
 	Wine = { material = "SmoothPlastic", color = "5A1A26", collide = false }, -- vin chaud dans le chaudron
+	Jacket = { material = "Fabric", color = "2F6FD6", collide = false }, -- veste des visiteurs (couleur posee par le code)
+	Helmet = { material = "SmoothPlastic", color = "F2F2EE", collide = false }, -- casque des visiteurs (couleur posee par le code)
+	Beanie = { material = "Fabric", color = "C8282E", collide = false }, -- bonnet et echarpe tricotes des visiteurs (couleur posee par le code)
+	Gear = { material = "Fabric", color = "2B2D33", collide = false }, -- pantalon de ski, chaussures, gants, sangles, sac (sombre)
+	Lens = { material = "SmoothPlastic", color = "2E3F66", collide = false }, -- ecran du masque de ski (bleu nuit reflechissant)
+	SkiBase = { material = "SmoothPlastic", color = "1B2A4E", collide = false }, -- skis et fixations (couleur posee par le code)
+	DownNight = { material = "Fabric", color = "1B2A4E", collide = false }, -- doudoune Nuit de Lea (accueil)
+	HairBrown = { material = "SmoothPlastic", color = "5B3A29", collide = false }, -- cheveux chatains (Lea)
+	FabricBlue = { material = "Fabric", color = "2F6FD6", collide = false }, -- fanions en toile bleus (version 3)
+	FabricGreen = { material = "Fabric", color = "2FA84F", collide = false }, -- fanions en toile verts (version 3)
 }
 
 -- Modèles sans aucune collision (décor fin, horizon) et fidélité de collision par famille (Box sinon).
@@ -85,6 +95,11 @@ local NO_COLLIDE: { [string]: boolean } = {
 	MET_Char_Emile_A = true,
 	MET_Char_Marcel_A = true,
 	MET_Lift_ChairSeat_A = true,
+	MET_NPC_Skier_A = true,
+	MET_NPC_Child_A = true,
+	MET_NPC_Tourist_A = true,
+	MET_NPC_Expert_A = true,
+	MET_Char_Lea_A = true,
 }
 local FIDELITY: { [string]: Enum.CollisionFidelity } = {
 	MET_Building_Rental_L1 = Enum.CollisionFidelity.Default,
@@ -122,6 +137,12 @@ local FIDELITY: { [string]: Enum.CollisionFidelity } = {
 	MET_Bld_SkiLockers_A = Enum.CollisionFidelity.Default,
 	MET_Bld_SledRun_A = Enum.CollisionFidelity.Default,
 	MET_Bld_MulledWine_A = Enum.CollisionFidelity.Default,
+	MET_Bld_PhotoSpot_A_Look2 = Enum.CollisionFidelity.Default,
+	MET_Bld_SkiLockers_A_Look2 = Enum.CollisionFidelity.Default,
+	MET_Bld_SledRun_A_Look2 = Enum.CollisionFidelity.Default,
+	MET_Bld_MulledWine_A_Look2 = Enum.CollisionFidelity.Default,
+	MET_Building_GroomerGarage_A = Enum.CollisionFidelity.Default,
+	MET_Building_GroomerGarage_A_Look2 = Enum.CollisionFidelity.Default,
 }
 
 -- Matière lue par son nom (repli SmoothPlastic si une matière n'existe pas dans cette version de Studio).

@@ -283,6 +283,8 @@ GWT = 13.2                  # dessus des sablieres = dessous du toit au droit de
 GPITCH = 32
 
 GARAGE_NOTES = [
+    "Référence : planche 65 (garage d'Émile en 3 paliers). Écart assumé : la planche ferme les côtés ; ici ils restent **ouverts** "
+    "comme le demande le code (`BuildingModels`, aucun avatar coincé) ; à rouvrir si le Lead et le Studio Director l'acceptent.",
     "Garage de la dameuse (`Config/Buildings.Groomer`, emprise 20 × 28 studs) : hangar **ouvert devant (−Z) et sur les deux "
     "côtés**, seulement 4 poteaux d'angle (aucun poteau intermédiaire : le passage de 3,2 studs de chaque côté de la dameuse reste "
     "libre). Mur du fond plein.",
@@ -322,7 +324,7 @@ def garage(a, v3):
     else:
         a.box("WoodDark", (2 * PX, wt, GWT - SLAB), (0, wy, SLAB + (GWT - SLAB) / 2))
     # fenetres chaudes du mur du fond (vitre traversante : visible dedans et dehors)
-    wins = (-4.6, 4.6) if v3 else (0.0,)
+    wins = (-4.6, 4.6) if v3 else (4.6,)
     for x in wins:
         a.box("Glass", (2.6, wt + 0.06, 1.8), (x, wy, 7.4))
         for sy in ((-1, 1) if v3 else (-1,)):
@@ -368,7 +370,6 @@ def garage(a, v3):
         for sx in (-1, 1):
             beam(a, "Timber", (sx * 7.8, gy, GWT + 0.15), (sx * 3.2, gy, GWT + 3.0), 0.3, 0.2)
         a.box("Timber", (6.8, 0.2, 0.3), (0, gy, GWT + 3.15))
-        a.box("Timber", (0.35, 0.2, 2.0), (0, gy, GWT + 4.3))
         # abouts de chevrons sous les debords lateraux et stalactites de glace
         p = R(GPITCH)
         for sx in (-1, 1):
@@ -380,19 +381,62 @@ def garage(a, v3):
                 y = -12.5 + k * 2.5 + 0.4 * math.sin(k * 2.1)
                 ln = 0.45 + 0.35 * (0.5 + 0.5 * math.sin(k * 1.3 + sx))
                 a.cone("SnowShade", 0.12, ln, (sx * 9.72, y, GWT - 0.32), rot=(R(180), 0, 0), seg=4, smooth=False)
+    # --- planche 65 (garage d'Emile) : equipement d'atelier, v2 et v3 ------------------------------------------
+    # pictogramme de cle plate blanc sur le bandeau rouge (aucun texte)
+    wy2 = PY + 0.51 + 0.08
+    a.box("White", (1.2, 0.04, 0.16), (-0.15, wy2, GWT - 0.45))
+    a.prism("White", [(0.45, -0.24), (0.78, -0.24), (0.9, -0.08), (0.64, -0.07), (0.64, 0.07), (0.9, 0.08), (0.78, 0.24),
+                      (0.45, 0.24)], 0.04, (0, wy2, GWT - 0.45))
+    a.cyl("White", 0.17, 0.04, (-0.8, wy2 - 0.02, GWT - 0.45), rot=(R(-90), 0, 0), seg=8, smooth=False)
+    # coffre a outils rouge (coin arriere gauche, hors de la dameuse : |x| > 6,8)
+    cx0 = -7.35   # entre le sabot du poteau arriere (x <= -7,9) et la dameuse (|x| <= 6,8)
+    a.box("Red", (1.1, 0.9, 1.7), (cx0, -12.7, SLAB + 0.15 + 0.85), bevel=0.04 if v3 else 0.0)
+    for k in range(4):
+        a.box("Iron", (0.9, 0.05, 0.06), (cx0, -12.24, SLAB + 0.5 + k * 0.38))
+    for dx in (-0.4, 0.4):
+        a.cyl("Rubber", 0.12, 0.12, (cx0 + dx, -12.7, SLAB), seg=6, smooth=False)
+    # etageres d'atelier (coin arriere droit) : montants, tablettes, bidons et pots
+    sx0, nsh = 7.2, (3 if v3 else 2)
+    for dx in (-0.7, 0.7):
+        for dy in (-0.15, 0.55):
+            a.box("Iron" if v3 else "Timber", (0.08, 0.08, 1.0 + 1.3 * nsh), (sx0 + dx, -13.15 + dy, SLAB + (1.0 + 1.3 * nsh) / 2))
+    for k in range(nsh):
+        z = SLAB + 0.9 + k * 1.3
+        a.box("WoodLight", (1.5, 0.8, 0.1), (sx0, -12.8, z))
+        for j, (dx, key) in enumerate(((-0.45, "Red"), (0.0, "Orange"), (0.45, "Red"))):
+            if v3 or j != 1:
+                a.box(key, (0.36, 0.3, 0.5), (sx0 + dx, -12.8, z + 0.3))
+    # panneau a outils au mur du fond (ne depasse pas de 0,2 stud : la dameuse s'arrete 0,93 stud devant le mur)
+    tx = 0.0 if v3 else -4.0
+    a.box("WoodLight", (3.0, 0.08, 2.0), (tx, -13.16, 4.6))
+    for k, dx in enumerate((-1.1, -0.55, 0.0, 0.55, 1.1)):
+        ln = (0.9, 0.6, 1.1, 0.7, 0.8)[k]
+        a.box("Iron", (0.1, 0.06, ln), (tx + dx, -13.08, 4.9 - ln / 2 + 0.3))
+        a.box("Iron", (0.3, 0.06, 0.14), (tx + dx, -13.08, 4.9 + 0.3))
     if v3:
-        # interieur : etagere et outils accroches au mur du fond, cote gauche (hors de la dameuse : x > 6,8)
-        ix = -7.7
-        a.box("WoodLight", (1.6, 0.55, 0.12), (ix, -12.9, 5.0))
-        for dx, key in ((-0.4, "Red"), (0.35, "Red")):
-            a.box(key, (0.5, 0.35, 0.75), (ix + dx, -12.9, 5.44), bevel=0.04)
-        a.box("WoodLight", (1.6, 0.55, 0.12), (ix, -12.9, 7.6))
-        a.cyl("Iron", 0.22, 0.6, (ix - 0.4, -12.9, 7.66), seg=8)
-        for k, dx in enumerate((-0.5, 0.0, 0.5)):   # pelles a neige
-            x = 7.75 + dx
-            a.box("WoodLight", (0.1, 0.1, 3.4), (x, -13.05, 3.9), rot=(0, R(4 * (k - 1)), 0))
-            a.box("Iron", (0.4, 0.06, 0.55), (x, -13.05, 2.0))
-        # neige : petites congeres le long des cotes, faitieres de neige sur les sabots arriere
+        # pelles a neige, pneus debout, jerricans (coin arriere gauche, au-dessus du coffre)
+        for k, dx in enumerate((-0.5, 0.0, 0.5)):
+            x = -5.4 + dx
+            a.box("WoodLight", (0.1, 0.1, 3.4), (x, -13.08, 4.3), rot=(0, R(4 * (k - 1)), 0))
+            a.box("Iron", (0.4, 0.06, 0.55), (x, -13.08, 2.4))
+        for x in (-3.4, 3.4):
+            a.cyl("Rubber", 1.0, 0.8, (x, -13.15, SLAB + 1.0), rot=(R(-90), 0, 0), seg=12)
+            a.cyl("Iron", 0.5, 0.82, (x, -13.16, SLAB + 1.0), rot=(R(-90), 0, 0), seg=8, smooth=False)
+        a.box("WoodLight", (1.4, 0.55, 0.12), (-7.2, -12.9, 6.0))
+        for dx in (-0.35, 0.35):
+            a.box("Red", (0.5, 0.35, 0.75), (-7.2 + dx, -12.9, 6.44), bevel=0.04)
+        # fenetre chaude dans le pignon avant (au-dessus de l'entrait retrousse)
+        gy = PY + 0.19
+        a.box("Glass", (1.5, 0.12, 1.3), (0, gy + 0.06, GWT + 4.15))
+        for dz in (-0.72, 0.72):
+            a.box("WoodLight", (1.8, 0.16, 0.14), (0, gy + 0.1, GWT + 4.15 + dz))
+        for dx in (-0.82, 0.0, 0.82):
+            a.box("WoodLight", (0.14 if dx else 0.08, 0.16, 1.3), (dx, gy + 0.1, GWT + 4.15))
+        # cheminee de pierre du poele (pan droit, vers l'arriere), chapeau de neige
+        a.box("Stone", (1.4, 1.4, 5.2), (5.2, -9.0, 15.9), bevel=0.05)   # de 13,3 (au-dessus du plafond) a 18,5
+        a.box("Concrete", (1.7, 1.7, 0.25), (5.2, -9.0, 18.62))
+        a.box("Snow", (1.6, 1.6, 0.25), (5.2, -9.0, 18.87), bevel=0.08, smooth=True)
+        # neige : petites congeres le long des cotes
         for sx in (-1, 1):
             dome(a, "SnowShade", (sx * 9.4, -10.5, 0.6), 0.55, 2.4, 0.4, seg=8, rings=2)
             dome(a, "Snow", (sx * 9.5, 11.0, 0.6), 0.45, 1.6, 0.3, seg=8, rings=2)
@@ -401,10 +445,11 @@ def garage(a, v3):
 @asset("groomer_garage", "V1", "buildings", "MET_Building_GroomerGarage_A", "Garage de la dameuse, version 3 (réaliste)",
        budget=6000, footprint_studs=(20, 28), notes=GARAGE_NOTES + [
            "**Version 3** (nom attendu par `BuildingModels` : `MET_Assets.Buildings.MET_Building_GroomerGarage_A` ; référence des "
-           "paliers : planche 64) : piliers de pierre massifs en façade, soubassement de pierre au fond, charpente apparente sur le "
+           "paliers : planches 64 et 65) : piliers de pierre massifs en façade, cheminée de pierre, fenêtre chaude dans le pignon, soubassement de pierre au fond, charpente apparente sur le "
            "pignon (jambes en A, entrait, poinçon), abouts de chevrons et stalactites sous les débords, deux fenêtres chaudes "
-           "à meneau, trois entraits, jambes de force sur la façade et les côtés, deux lanternes ouvragées, étagère avec bidons "
-           "rouges et pelles à neige, congères, arêtes biseautées.",
+           "à meneau, trois entraits, jambes de force sur la façade et les côtés, deux lanternes ouvragées, atelier complet "
+           "(coffre à outils rouge, étagères métalliques à 3 tablettes, panneau à outils, pelles à neige, deux pneus, "
+           "jerricans), congères, arêtes biseautées.",
            "**Prêt pour les textures PBR** (Art Bible §21, sans nouvel envoi) : UV de `_WoodDark` à l'échelle de `wood_plank_wall` "
            "(1 image = 1,553 m, planches horizontales) et de `_Stone` à l'échelle de `rustic_stone_wall_02` (1,50 m). "
            "Finition facultative : `tools/blender/finish_garage_v3_studio.luau` (SurfaceAppearance avec les images déjà envoyées "
@@ -419,9 +464,10 @@ def groomer_garage(a):
 
 @asset("groomer_garage_look2", "V1", "buildings", "MET_Building_GroomerGarage_A_Look2", "Garage de la dameuse, version 2 (bois et détails)",
        budget=3000, footprint_studs=(20, 28), notes=GARAGE_NOTES + [
-           "**Version 2** (planche 64, palier 2) : même structure que la version 3, poteaux de bois sur sabots de pierre, mur "
-           "du fond tout en planches, une fenêtre, un seul entrait, jambes de force sur la façade seulement, deux lanternes "
-           "simples ; ni piliers de pierre, ni charpente apparente, ni outils, ni congères, ni biseaux.",
+           "**Version 2** (planches 64 et 65, palier 2 « garage fonctionnel ») : même structure que la version 3, poteaux de bois "
+           "sur sabots de pierre, mur du fond tout en planches, une fenêtre, un seul entrait, jambes de force sur la façade, "
+           "deux lanternes simples, coffre à outils rouge, étagère à 2 tablettes, panneau à outils, clé plate blanche sur le "
+           "bandeau ; ni piliers de pierre, ni charpente apparente, ni cheminée, ni congères, ni biseaux.",
            "Branchement (Lead) : `lookAssets[2] = { \"Buildings/MET_Building_GroomerGarage_A_Look2\" }`, version 3 = "
            "`Buildings/MET_Building_GroomerGarage_A`."])
 def groomer_garage_look2(a):

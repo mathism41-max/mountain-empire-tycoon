@@ -145,8 +145,8 @@ Taille attendue dans Studio = X × Y (hauteur) × Z, en studs (1 stud = 0,28 m).
 
 | Objet | Modèle | Triangles / budget | MeshParts | Size Studio (studs) | Fiche | Contrôle |
 |---|---|---|---|---|---|---|
-| Garage de la dameuse, version 3 (réaliste) | `MET_Building_GroomerGarage_A` | 2048 / 6000 | 13 | 20,0 × 20,0 × 28,0 | [groomer_garage_FICHE.md](buildings/groomer_garage_FICHE.md) | OK |
-| Garage de la dameuse, version 2 (bois et détails) | `MET_Building_GroomerGarage_A_Look2` | 676 / 3000 | 12 | 20,0 × 20,0 × 28,0 | [groomer_garage_look2_FICHE.md](buildings/groomer_garage_look2_FICHE.md) | OK |
+| Garage de la dameuse, version 3 (réaliste) | `MET_Building_GroomerGarage_A` | 2836 / 6000 | 16 | 20,0 × 20,0 × 28,0 | [groomer_garage_FICHE.md](buildings/groomer_garage_FICHE.md) | OK |
+| Garage de la dameuse, version 2 (bois et détails) | `MET_Building_GroomerGarage_A_Look2` | 1096 / 3000 | 14 | 20,0 × 20,0 × 28,0 | [groomer_garage_look2_FICHE.md](buildings/groomer_garage_look2_FICHE.md) | OK |
 | Stand de vin chaud, version 2 (bois et détails) | `MET_Bld_MulledWine_A_Look2` | 920 / 2000 | 12 | 14,0 × 10,36 × 12,0 | [mulled_wine_look2_FICHE.md](buildings/mulled_wine_look2_FICHE.md) | OK |
 | Point photo, version 2 (bois et détails) | `MET_Bld_PhotoSpot_A_Look2` | 518 / 1500 | 10 | 12,0 × 9,85 × 10,0 | [photo_spot_look2_FICHE.md](buildings/photo_spot_look2_FICHE.md) | OK |
 | Casiers à skis, version 2 (bois et détails) | `MET_Bld_SkiLockers_A_Look2` | 674 / 1200 | 11 | 12,0 × 8,45 × 6,0 | [ski_lockers_look2_FICHE.md](buildings/ski_lockers_look2_FICHE.md) | OK |
