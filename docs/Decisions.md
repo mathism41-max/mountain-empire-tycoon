@@ -400,7 +400,7 @@ Décision du Studio Director (réglages réversibles) :
 - Plus tôt : un boost Vitesse (5 min) offert **dès le cadeau du jour 1** (en plus de l'argent du jour 1), en plus du jour 4.
 
 ## DEC-062 — Village de montagne : spec v1.0 et sommet aux pentes douces (2026-12-07)
-Spec `docs/design/VILLAGE.md` v1.0 (simulation `tools/validation/economy_village_sim.py`, 25/25). Recommandations du game designer appliquées par le Studio Director (carte blanche du créateur, réversible ; le créateur peut revenir dessus) :
+Spec `docs/design/VILLAGE.md` v1.0 (simulation `tools/validation/economy_village_sim.py`, 25/25). Recommandations du game designer appliquées par le Studio Director, puis **validées par le créateur** (« Non tu peux continuer c'est parfais », 2026-12-07 22:07) :
 - Déblocage au **1 000e client (≈ 40 min)** au lieu de 20-30 min (DEC-043 précisée) : comble le creux entre la découverte du site du chalet (≈ 34 min) et ses fondations (≈ 50 min), sans s'empiler avec la réparation du télésiège d'Émile.
 - **24 plaques** (150 € à 5 250 €, total 58 600 €), village complet ≈ 2 h 54 (joueur central), un achat toutes les 2 à 8 min ; chaque étape rapporte dès son achat (satisfaction).
 - Village **réaliste dès la 1re étape**, sans plaques « Apparence » (comme DEC-058 pour les PNJ).
