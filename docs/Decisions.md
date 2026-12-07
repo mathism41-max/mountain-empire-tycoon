@@ -293,3 +293,9 @@ Réponse du créateur aux maquettes (`docs/ui/REFONTE_UI.md`, `docs/ui/maquettes
 - **XP** : les compétences se débloquent avec de l'**XP** (remplace les « points gagnés aux paliers de skieurs » de l'étude §4.11). L'XP se gagne en jouant : argent gagné grâce aux skieurs, constructions, améliorations, etc. Le créateur laisse le game-economy-designer définir les sources et les montants d'XP.
 - L'XP n'est pas de l'argent (D11 intacte) ; elle ne s'achète jamais avec des Robux.
 - **Accord d'avance du créateur (2026-12-07)** : « Je te donne mon accord d'avance » pour importer dans MET_Sandbox la silhouette du massif et remplacer les modèles d'horizon troués par leurs versions corrigées (envoi Open Cloud, un envoi par objet, contrôle après import, captures avant/après).
+## DEC-046 — Arbre de compétences validé, roche lointaine plus foncée, caissière Léa (2026-12-07)
+Réponses du créateur aux 5 questions (via la conversation du projet) : « 1. Oui 2. Oui 3. Je trouve cela raisonnable et toi 4. Oui 5. Léa ».
+- **Roche lointaine** : `RockFar` passe de #7F93B0 à **#4E596B** (Art Bible §27.5), pour qu'elle ne se fonde plus dans la brume. Appliqué dans MET_Sandbox le 2026-12-07 (51 pièces d'horizon et de la silhouette, plus les modèles source de `ReplicatedStorage`) ; silhouette du massif abaissée de 12 studs (des bords perçaient la neige une fois foncés). À reporter dans la palette de l'Art et dans `BuildMountain` (Lead).
+- **Arbre de compétences** (`docs/design/ARBRE_COMPETENCES_XP.md`) validé avec les trois recommandations : clients patients sans limite au guichet tant qu'il n'y a pas d'employé, puis 60 s ; arbre ouvert au niveau 3 (≈ 4 min) ; arbre « rapide » (fini vers 7 h), complété à chaque saison.
+- **Caissière : Léa** partout (maquette, étude, chapitre 1) ; « Lucie » et « Zoé » abandonnés.
+- Suite : la refonte peut être codée (DEC-040, DEC-045) : contrats et serveur (Lead), interface (UI/UX).

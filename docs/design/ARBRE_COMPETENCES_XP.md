@@ -1,6 +1,6 @@
 # Arbre de compétences, XP du joueur et chiffres des maquettes (DEC-045)
 
-Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (faisabilité, Config), ui-ux (écran de l'arbre) · Dernière mise à jour : 2026-12-07 · Statut : **généré, à valider par le créateur**. Aucun code écrit, aucune valeur de `Config` modifiée.
+Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (faisabilité, Config), ui-ux (écran de l'arbre) · Dernière mise à jour : 2026-12-07 · Statut : **validé par le créateur le 2026-12-07 (DEC-046)**. Aucun code écrit, aucune valeur de `Config` modifiée.
 Cadre : D1 à D14, DEC-040 à DEC-045 (`docs/Decisions.md`) ; maquettes validées `docs/ui/REFONTE_UI.md` et `docs/ui/maquettes/` ; étude `docs/design/ETUDE_TYCOONS_ROBLOX.md` (ce document **remplace son §4.11** et son calendrier de 5 jours du §4.10 d).
 Simulation : `py -I -X utf8 tools/validation/skilltree_xp_sim.py` (ajouter `-v` pour le détail). **Exécutée localement le 2026-12-07 : « TOUS LES CONTRÔLES PASSENT ».**
 
@@ -387,10 +387,10 @@ La location niv. 3 (grand chalet, planche 31, DEC-036) et les remontées de l'al
 | **Renfort** (3 pastilles) | **+1 employé** au poste (le 1er = « 2e guichet et 2e caissier ») · **60 · 150 · 240 €** | +1 employé · **120 · 240 · 400 €** | +1 employé · **100 · 200 · 350 €** |
 | Débit (rappel de l'étude) | 7,5 → 10 (caisse) → 20 (Renfort 1) → 26,7 (terminal) → 30,7 (Rapidité 1) /min | — | — |
 
-- **Niveau affiché** de l'employé (« Lucie Niv. 2 ») = 1 + (pastilles achetées ÷ 2, arrondi en dessous) ; maximum Niv. 7.
+- **Niveau affiché** de l'employé (« Léa Niv. 2 ») = 1 + (pastilles achetées ÷ 2, arrondi en dessous) ; maximum Niv. 7.
 - **Rentabilité simulée** (poste Location / Buvette) : à 10 min, +5,5 / +3,7 €/min (embauche remboursée en 11 / 12 min) ; à 25 min et après, +12 / +9 €/min (5 min). Milieu de partie : dans la cible (10 à 30 min au plus).
 - **Métiers « Bientôt »** (moniteur ★★★, pisteur 2e piste, dameur garage) : mêmes trois qualités, prix et effets **à chiffrer avec l'alpha**.
-- Pas de salaire au prototype (étude, question 10). Le prénom (« Lucie » sur la maquette, « Léa » dans l'étude et le chapitre 1) est à aligner par le Studio Director avec la narration.
+- Pas de salaire au prototype (étude, question 10). Prénom de la caissière : **Léa** partout (DEC-046).
 
 ### 3.6 Patience des clients (REFONTE §6 bis et §13 point 1)
 | Moment | Règle | Valeur |
@@ -486,7 +486,7 @@ Les prix d'employés sont arrondis à l'euro ; tous les prix calculés à 0,10 �
 - [ ] Fête : ×2 sur les dépenses des skieurs seulement, jamais ×3 ; reste au plus 9 min ; 30 min au plus par jour réel. Vitesse : ×1,5, sans effet d'argent.
 - [ ] Avant la 1re embauche, aucun client ne quitte la file du guichet ; après, un client parti au bout de 60 s (+ Amabilité, + arbre) n'a rien payé.
 
-## 6. Questions pour le créateur (3, avec recommandation)
+## 6. Questions pour le créateur : tranchées le 2026-12-07 (DEC-046), les trois recommandations sont retenues
 1. **Patience au guichet** : je propose que les clients **attendent sans fin tant que tu n'as pas d'employé** (aucune punition au début), puis **60 s** ensuite (ils repartent sans payer si la file déborde, ce qui montre qu'il faut améliorer l'équipe). D'accord ? *Recommandé : oui.*
 2. **Quand ouvrir l'arbre** : je propose de l'ouvrir **au niveau 3 (≈ 4 min)**, une branche à la fois, pour qu'une compétence s'achète toutes les 1 à 2 min dès le début ; le carnet d'Émile (≈ 12 min 40) garde la construction libre. L'autre choix : tout ouvrir au carnet, avec ≈ 7 ❄ à dépenser d'un coup. *Recommandé : niveau 3.*
 3. **Longueur de l'arbre** : 128 compétences, une toutes les **3 à 4 min**, arbre fini vers **7 h** de jeu, puis maîtrise (cosmétique) et nouvelles branches aux saisons. Ou plus long (**8 h 20**), mais une compétence toutes les **4 à 5 min**. *Recommandé : la version rapide (DEC-043 : rapide et constant), et on ajoute des compétences à chaque saison.*
@@ -494,5 +494,5 @@ Les prix d'employés sont arrondis à l'euro ; tous les prix calculés à 0,10 �
 ## 7. Ce que ça demande aux autres
 - **Lead Luau** : contrats `src/shared/Types` (XP, niveau, ❄, compétences, records), module de Config des valeurs (§3.7), règle du record côté serveur, test unitaire des plafonds, actions d'entrée L2 / R2 et Triangle dans l'arbre.
 - **UI/UX** : badge de niveau et barre d'XP, écran des 8 sapins (§2.5), fiche des compétences, son `LevelUp`.
-- **Narration** : prénom de la caissière (Lucie sur la maquette, Léa ailleurs), noms des compétences d'Émile à relire.
+- **Narration** : noms des compétences d'Émile à relire.
 - **QA** : critères du §5, test des plafonds, essai manette de la navigation entre 8 branches.
