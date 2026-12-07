@@ -72,3 +72,8 @@ Images faites par le créateur avec ChatGPT (01 à 26, prompt dans `PROMPT_CHATG
 | 63_inspecteur-guide-neiges.png | L'inspecteur du Guide des neiges (manteau marine, chapeau, carnet, stylo) | Histoire |
 | 64_guichet-3-paliers.png | Guichet des forfaits en 3 paliers : blocs, bois et détails, réaliste | **DEC-056** : référence des 3 versions |
 | 64b_location-materiel-3-paliers.png | Location de matériel en 3 paliers (stand, chalet, magasin) | **DEC-056**. Le palier 1 de cette planche est déjà en bois : pour le palier 1, suivre la logique « blocs » de la planche 64 |
+| 64c_location-ski-3-paliers.png | Location de ski en 3 paliers (stand, chalet, magasin) | **DEC-056**. Deuxième version de 64b : garder la meilleure de chaque palier. Palier 1 « blocs » à déduire de la silhouette (logique de 64) |
+| 65_garage-emile-3-paliers.png | Garage d'Émile en 3 paliers (abri, garage fonctionnel, garage complet ; motoneige, servante, pneus) | **DEC-056** : garage de la dameuse. Palier 1 « blocs » à déduire de la silhouette |
+| 65b_atelier-reparation-3-paliers.png | Atelier de réparation en 3 paliers (simple, amélioré, complet) | **DEC-056**. Palier 1 « blocs » à déduire de la silhouette |
+| 66_teleski-3-paliers.png | Téléski en 3 paliers (installation simple, station améliorée, grand téléski) | **DEC-056**. Palier 1 « blocs » à déduire de la silhouette |
+| 67b_telecabine-3-paliers.png | Télécabine en 3 paliers (station simple, améliorée, grand téléphérique) | **DEC-056** (après l'alpha). Palier 1 « blocs » à déduire de la silhouette |
