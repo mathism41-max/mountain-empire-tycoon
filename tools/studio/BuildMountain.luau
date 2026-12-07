@@ -32,8 +32,9 @@
 --   contreforts qui remontent (+45 m environ) et cachent le bord du terrain (Art §27.2.7).
 -- - Horizon (Model Persistent, sans collision ni ombre) : un anneau proche (14 sommets, 250 à 450 m au-delà du
 --   bord) et un anneau lointain (18 chaînes, 1 300 à 1 900 m au-delà) ; modèles de l'Art
---   ReplicatedStorage.MET_Assets.Horizon.<Nom> s'ils sont importés (MeshParts en RenderFidelity Precise), sinon
---   formes simples (blocs tournés).
+--   ReplicatedStorage.MET_Assets.Horizon.<Nom> s'ils sont importés (MeshParts en RenderFidelity Precise, chaque
+--   Model en LevelOfDetail Disabled), sinon formes simples (blocs tournés). La silhouette maillée du massif
+--   (Horizon.MassifSilhouetteMesh, posée par l'Art) est conservée telle quelle à chaque reconstruction.
 -- - Terrain : voxels de 4 studs, PLEIN de la surface jusqu'au bas de la région (correctif du 2026-12-06 : une
 --   croûte creuse disparaissait aux niveaux de détail lointains du moteur, massif troué et caméra de construction
 --   face au vide) ; dans chaque bloc, WriteVoxels de CRUST studs sous la colonne la plus basse jusqu'au sommet,
@@ -76,7 +77,13 @@ local STREAMING_TARGET_RADIUS: number? = 3072
 -- Silhouette du massif en Parts (WedgePart) juste SOUS le terrain : invisible quand le terrain est affiché, elle
 -- garde le massif visible quand le client n'affiche pas le terrain lointain (distance de rendu du terrain limitée
 -- selon la qualité graphique, constat du 2026-12-06). false : pas de silhouette.
-local MASSIF_SILHOUETTE = true
+-- false depuis le 2026-12-07 (DEC-044) : remplacée par la silhouette MAILLÉE de l'Art, Model
+-- MET_Map.Horizon.MassifSilhouetteMesh (20 MeshParts, asset 125932037538758, posée par
+-- tools/blender/finish_massif_silhouette_studio.luau puis pièces tournées de 180° autour de Y dans Studio). Ce Model
+-- n'est PAS construit par l'outil : une reconstruction de la carte le met de côté et le replace tel quel (même
+-- position) dans le nouvel Horizon (voir run()). Remettre true seulement si ce Model est retiré de la place.
+local MASSIF_SILHOUETTE = false
+local MASSIF_SILHOUETTE_MESH = "MassifSilhouetteMesh" -- Model de l'Art conservé à chaque reconstruction
 -- Forêt de sapins (règles FOREST). VEGETATION_ONLY : ne refait QUE la forêt et les sapins des décors, sur la carte
 -- existante (même échelle) ; le terrain n'est pas réécrit.
 local VEGETATION = true
@@ -1173,9 +1180,27 @@ local function fallbackRange(parent: Instance, base: Vector3, height: number, ya
 	return count
 end
 
+-- LevelOfDetail Disabled sur le Model ET sur chaque Model descendant (2026-12-07, DEC-044, capture 10 de
+-- docs/reports/rendu-lointain/) : le réglage du seul parent Horizon ne suffit pas, le moteur simplifiait les
+-- sous-modèles copiés (trous du sommet C) ; après réglage des 33 Models de MET_Map.Horizon, plus aucun trou.
+local function disableLevelOfDetail(model: Model)
+	local models: { Model } = { model }
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("Model") then
+			table.insert(models, descendant)
+		end
+	end
+	for _, each in models do
+		pcall(function()
+			each.LevelOfDetail = Enum.ModelLevelOfDetail.Disabled
+		end)
+	end
+end
+
 -- Modèle de l'Art : copie, échelle (hauteur visée, pièces <= 2 040 studs), pied à `base`, face vers le centre.
 local function placeHorizonAsset(asset: Model, parent: Instance, base: Vector3, height: number, yaw: number): number
 	local copy = asset:Clone()
+	disableLevelOfDetail(copy)
 	local extents = copy:GetExtentsSize()
 	local factor = height / math.max(extents.Y, 1)
 	local largest = 0
@@ -1574,6 +1599,22 @@ local function run(): string
 	local terrain = Workspace.Terrain
 	local notes: { string } = {}
 	setStatus("en cours : effacement")
+	-- Silhouette maillée de l'Art (MASSIF_SILHOUETTE_MESH) : mise de côté AVANT la destruction de l'ancienne carte,
+	-- garée dans Workspace (même position monde, toujours visible) puis replacée dans le nouvel Horizon. Si l'outil
+	-- échoue entre-temps, elle reste dans Workspace.MassifSilhouetteMesh (à replacer à la main dans MET_Map.Horizon).
+	-- Cherchée aussi dans Workspace (reste d'une exécution interrompue).
+	local silhouetteMesh: Model? = nil
+	do
+		local oldHorizon = if old then old:FindFirstChild("Horizon") else nil
+		local found = if oldHorizon then oldHorizon:FindFirstChild(MASSIF_SILHOUETTE_MESH) else nil
+		if found == nil then
+			found = Workspace:FindFirstChild(MASSIF_SILHOUETTE_MESH)
+		end
+		if found and found:IsA("Model") then
+			silhouetteMesh = found
+			found.Parent = Workspace
+		end
+	end
 	if old then
 		local oldMin, oldMax = old:GetAttribute("TerrainMin"), old:GetAttribute("TerrainMax")
 		if typeof(oldMin) == "Vector3" and typeof(oldMax) == "Vector3" then
@@ -1663,6 +1704,17 @@ local function run(): string
 		silhouette.Parent = horizon
 		horizonStats.parts += silhouetteParts
 		table.insert(notes, `silhouette du massif : {silhouetteParts} pièces sous le terrain`)
+	end
+	if silhouetteMesh then
+		-- Replacée telle quelle (pièces déjà tournées de 180° dans Studio : ne pas la déplacer ni la re-pivoter).
+		disableLevelOfDetail(silhouetteMesh)
+		silhouetteMesh.Parent = horizon
+		table.insert(notes, `{MASSIF_SILHOUETTE_MESH} conservée dans Horizon`)
+	else
+		table.insert(
+			notes,
+			`{MASSIF_SILHOUETTE_MESH} absente : la poser avec tools/blender/finish_massif_silhouette_studio.luau`
+		)
 	end
 	horizon.Parent = map
 	if VEGETATION then
