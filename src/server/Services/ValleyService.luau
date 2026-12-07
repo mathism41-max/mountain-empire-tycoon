@@ -4,7 +4,9 @@
 -- Garanties (D1, D2, DEC-011 ; docs/TechnicalArchitecture.md §1, §2) :
 -- - La carte vit dans la place (Workspace.MET_Map, outil tools/studio/BuildMountain.luau ; ancienne greybox :
 --   BuildGreybox.luau), jamais dans Rojo,
---   jamais modifiée en jeu (le terrain n'est ni modifié ni sauvegardé). MET_Map absente ou sans vallée
+--   jamais modifiée en jeu (le terrain n'est ni modifié ni sauvegardé ; seule exception : le replat et la rampe du
+--   sentier du sommet, modelés AU DÉMARRAGE par SummitService hors du gabarit, Config/Summit.Relief, jamais
+--   sauvegardés). MET_Map absente ou sans vallée
 --   valide, ou d'une autre échelle que Config/World.StudsPerMeter (attribut StudsPerMeter de MET_Map, phase 3) :
 --   erreur explicite dans la sortie et chaque joueur est expulsé (pas de génération de secours).
 -- - Attribution : à l'arrivée, première vallée libre (1..6) -> "Reserved" ; profil chargé -> "Occupied",
@@ -45,6 +47,7 @@
 --   ValleyService.GetSpawnLocal(index): Vector2?               -- Spawn dans le plan local (zone interdite, R1)
 --   ValleyService.GetAvatarsLocal(index): { Vector2 }          -- personnages de TOUS les joueurs, plan local (R2)
 --   ValleyService.SetSpawnResolver(resolver)                   -- point d'apparition libre (ConstructionService, R1)
+--   ValleyService.SetSpawnOverride(override)                   -- point d'apparition choisi (SummitService : « Sommet »)
 --
 -- Critère 19c (risques QA R1, R2, 2026-12-06) : attribut de vallée SpawnLocal (Vector2) pour l'aperçu client ;
 -- à chaque apparition (arrivée, mort, Reset), le résolveur enregistré (ConstructionService) peut proposer un
@@ -92,6 +95,8 @@ type PlayerState = {
 
 -- (joueur, vallée, Spawn local) -> point local où faire apparaître le personnage (nil = le Spawn).
 export type SpawnResolver = (Player, number, Vector2) -> Vector2?
+-- (joueur, vallée) -> CFrame monde où faire apparaître le personnage (nil = règle normale : Spawn, puis résolveur R1).
+export type SpawnOverride = (Player, number) -> CFrame?
 
 local KICK_FULL = "Ce serveur est complet (6 stations au plus). Rejoins un autre serveur."
 local KICK_NO_MAP = "La carte du jeu est absente de ce serveur. Réessaie dans un instant."
@@ -114,6 +119,7 @@ local mapError: string? = nil
 local dressingStore: Folder? = nil
 local raycastParams = RaycastParams.new()
 local spawnResolver: SpawnResolver? = nil
+local spawnOverride: SpawnOverride? = nil
 -- Hauteur de la racine du personnage au-dessus du sol d'un point d'apparition de repli (pieds au sol, sans chute).
 local FALLBACK_SPAWN_LIFT = 5
 
@@ -250,6 +256,17 @@ local function placeCharacter(player: Player, character: Model)
 	local root = character:WaitForChild("HumanoidRootPart", 5)
 	if valley == nil or root == nil or players[player] ~= state then
 		return
+	end
+	-- Point d'apparition choisi par le joueur (grand chalet : « Sommet »), contrôlé par le service qui l'enregistre.
+	local override = spawnOverride
+	if override then
+		local ok, chosen = pcall(override, player, state.index)
+		if not ok then
+			warn(`[Valley] Point d'apparition choisi non calculé pour {player.UserId} : {chosen}`)
+		elseif typeof(chosen) == "CFrame" then
+			character:PivotTo(chosen)
+			return
+		end
 	end
 	local spawnCFrame = valley.spawn.CFrame + Vector3.new(0, 4, 0)
 	-- R1 : un bâtiment sauvegardé avant la zone interdite peut recouvrir le Spawn -> point libre le plus proche.
@@ -491,6 +508,12 @@ end
 -- dernier gagne). Inversion de dépendance : ValleyService ne requiert pas ConstructionService (pas de cycle).
 function ValleyService.SetSpawnResolver(resolver: SpawnResolver?)
 	spawnResolver = resolver
+end
+
+-- Point d'apparition choisi (SummitService.Start ; un seul, le dernier gagne). Inversion de dépendance : ValleyService
+-- ne requiert pas SummitService (pas de cycle). nil : retiré.
+function ValleyService.SetSpawnOverride(override: SpawnOverride?)
+	spawnOverride = override
 end
 
 function ValleyService.GetValleyCount(): number

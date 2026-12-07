@@ -32,9 +32,14 @@ end
 -- ProgressService, BoostService, DailyGiftService) : plus aucune n'est refusée ici. Garde : une Remote de la refonte
 -- sans service serait signalée par Net (aucun gestionnaire), pas refusée en silence.
 local REFONTE_WIRED = #RefonteRequests.Names
+-- Branchées ailleurs (le service propriétaire enregistre son gestionnaire) : SpawnChoose -> SummitService (grand
+-- chalet, DEC-059 : "Base" et "Summit" ; "Chalet" refusé "Unavailable" tant que la cabane n'est pas branchée).
+local WIRED_ELSEWHERE: { [string]: boolean } = table.freeze({ SpawnChoose = true })
 local GATED: { [string]: boolean } = {}
 for name in VALIDATORS do
-	GATED[name] = true
+	if not WIRED_ELSEWHERE[name] then
+		GATED[name] = true
+	end
 end
 
 local AlphaGateService = {}
@@ -60,6 +65,8 @@ function AlphaGateService.Start()
 				refusals[name] = (refusals[name] or 0) + 1
 				Net.FireClient(Network.Names.ActionResult, player, AlphaRequests.GatedReply(name))
 			end)
+		elseif not GATED[name] then
+			continue
 		elseif Network.Remotes[name] == nil then
 			warn(`[AlphaGate] {name} absente du catalogue Types/Network`)
 		end

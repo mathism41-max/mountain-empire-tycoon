@@ -1153,6 +1153,8 @@ Strings.Story = deepFreeze({
 			M7 = "Quelqu'un attend au guichet !",
 			M8 = "Ça fait la queue ! Au comptoir, {player} !",
 			M10 = "Tu cours partout ! Embauche donc quelqu'un au guichet.",
+			-- Grand chalet (GRAND_CHALET §2.3, DEC-059) : 20 min sentier ouvert sans découverte (SummitService).
+			Summit = "Émile montait souvent au-dessus de la gare du haut. Il disait que la plus belle vue de la vallée était là-haut.",
 		},
 	},
 	-- Trouvailles d'Émile (GDD §11.3) : bannière non bloquante.
@@ -1866,11 +1868,55 @@ function Strings.RefonteError(code: string?): string
 	return if typeof(common) == "string" then common else Strings.Errors.Invalid
 end
 
+-- Grand chalet du sommet (GRAND_CHALET v1.1, DEC-059 ; lead-luau-developer, lot 1 : strict nécessaire, à relire par
+-- l'ui-ux). Noms des 11 blocs (Config/EconomySummit) et avantages (affichés sur la plaque).
+-- Bloc -> avantage : copie de Config/EconomySummit.Blocks[].perk (Strings ne requiert aucun module ; test Summit.spec).
+local SUMMIT_PERKS: { [string]: string } =
+	table.freeze({ Ground = "Spawn", Terrace = "Spyglass", Lounge = "Party", Glass = "Complete", Suite = "Vip" })
+Strings.Summit = deepFreeze({
+	Discovered = "Le replat d'Émile : ton grand chalet peut naître ici.",
+	Format = "{name} · {perk}",
+	Blocks = {
+		Found = "Fondations en pierre",
+		Frame = "Plancher et charpente",
+		Ground = "Rez-de-chaussée et entrée",
+		Terrace = "Terrasse et belvédère",
+		Floors = "Étages et balcons",
+		Roof = "Toit enneigé",
+		Spa = "Bain nordique",
+		Chimneys = "Deux cheminées de pierre",
+		Lounge = "Salon",
+		Glass = "Grande baie vitrée",
+		Suite = "Mezzanine et suite VIP",
+	},
+	Perks = {
+		Spawn = "apparition au sommet",
+		Spyglass = "longue-vue",
+		Party = "soirée au coin du feu",
+		Complete = "chalet achevé",
+		Vip = "suite VIP louée",
+	},
+	Step = "Grand chalet {count} / {total}",
+	Travel = { Up = "Y aller", Down = "Redescendre" },
+	BlockPerks = SUMMIT_PERKS,
+})
+
 -- Nom court d'un bouton au sol (repli : l'identifiant).
 function Strings.PadName(id: string): string
 	local value = (Strings.Refonte.Pads.Names :: any)[id]
 	if typeof(value) == "string" then
 		return value
+	end
+	-- DEC-059 : plaque du grand chalet « Summit_<bloc>_<A|B> » (Utilities/SummitRules.ParsePadId).
+	local block = string.match(id, "^Summit_(%a+)_[AB]$")
+	if block then
+		local name = (Strings.Summit.Blocks :: any)[block]
+		local perk = SUMMIT_PERKS[block]
+		local text = if typeof(name) == "string" then name else block
+		local perkText = if perk then (Strings.Summit.Perks :: any)[perk] else nil
+		return if typeof(perkText) == "string"
+			then Strings.Fill(Strings.Summit.Format, { name = text, perk = perkText })
+			else text
 	end
 	-- DEC-056 : plaque d'apparence « Look_<cible>_<version>[_<id>] » (Utilities/LookRules.ParsePadId).
 	local target, version = string.match(id, "^Look_(%a%w*)_(%d)")

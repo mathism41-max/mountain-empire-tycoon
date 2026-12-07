@@ -46,6 +46,7 @@
 --   VisitorService.SetTimeScale(n): (boolean, number)           -- Studio ; renvoie (accepté, valeur en cours)
 --   VisitorService.GetTimeScale(): number
 --   VisitorService.SetReputation(player, value): boolean        -- Studio (MET_Debug "Reputation")
+--   VisitorService.RaiseReputation(player, target): boolean   -- grand chalet : soirée au salon (hausse seulement, bornée)
 --   VisitorService.DebugReset(player): boolean                  -- Studio : état vide (MET_Debug "VisitorsReset")
 --   VisitorService.DebugStep(player, n): StepReport?            -- Studio : n pas immédiats (MET_Debug "VisitorsStep")
 --   VisitorService.ResetProfileForDebug(player): boolean        -- MET_Debug "ResetProfile" (Studio, store _DEV)
@@ -774,6 +775,33 @@ function VisitorService.SetReputation(player: Player, value: unknown): boolean
 	end
 	local data = profile.Data
 	local reputation = VisitorRules.ClampReputation(value)
+	local stars = VisitorRules.StarsFor(reputation, data.stars)
+	local gained = stars - data.stars
+	data.reputation = reputation
+	data.stars = stars
+	sim.state.reputation = reputation
+	sim.state.stars = stars
+	PlayerDataService.MarkDirty(player)
+	rewardStars(player, gained, stars)
+	checkObjectives(player, data)
+	publishAttributes(sim)
+	return true
+end
+
+-- Grand chalet (SummitService, soirée au salon, DEC-059) : réputation portée à `target` (bornée 0..100) si c'est une
+-- HAUSSE ; jamais de baisse. Les paliers atteints, cadeaux et objectifs suivent, comme une hausse de la simulation.
+-- false si la simulation du joueur n'existe pas (profil non chargé ou vallée non occupée) ou si rien ne monte.
+function VisitorService.RaiseReputation(player: Player, target: number): boolean
+	local sim = sims[player]
+	local profile = PlayerDataService.GetProfile(player)
+	if sim == nil or profile == nil or typeof(target) ~= "number" or target ~= target then
+		return false
+	end
+	local data = profile.Data
+	local reputation = VisitorRules.ClampReputation(target)
+	if reputation <= data.reputation then
+		return false
+	end
 	local stars = VisitorRules.StarsFor(reputation, data.stars)
 	local gained = stars - data.stars
 	data.reputation = reputation

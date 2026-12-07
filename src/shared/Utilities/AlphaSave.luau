@@ -248,6 +248,8 @@ local function decodeChalet(raw: unknown, owned: { [string]: boolean }, tally: T
 	local spawn: Alpha.SpawnChoice = "Base"
 	if r.s == 1 and isOwned then
 		spawn = "Chalet"
+	elseif r.s == 2 then
+		spawn = "Summit" -- grand chalet : validé contre `gc` par PlayerData (sans le rez : front de neige)
 	elseif r.s ~= nil and r.s ~= 0 then
 		tally.count += 1 -- « Chalet » sans cabane, ou valeur inconnue : front de neige
 	end
@@ -492,7 +494,7 @@ function AlphaSave.Encode(fields: AlphaFields): EncodedAlphaFields
 		chalet = {
 			o = fields.chalet.ownedAt,
 			p = fields.chalet.paid,
-			s = if fields.chalet.spawn == "Chalet" then 1 else 0,
+			s = if fields.chalet.spawn == "Chalet" then 1 elseif fields.chalet.spawn == "Summit" then 2 else 0,
 			n = fields.chalet.nextId,
 			i = items,
 			r = stored,

@@ -38,6 +38,7 @@ local Network = require(Shared.Types.Network)
 local Refonte = require(Shared.Types.Refonte)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 local SkillTreeRules = require(Shared.Utilities.SkillTreeRules)
+local SummitRules = require(Shared.Utilities.SummitRules)
 local UpgradeRules = require(Shared.Utilities.UpgradeRules)
 local XpRules = require(Shared.Utilities.XpRules)
 
@@ -220,6 +221,9 @@ local function scan(player: Player, silent: boolean): number
 			steps += XpRules.RecordSteps(records, `Crew#{post}/{trait}`, count)
 		end
 	end
+	-- Grand chalet (GRAND_CHALET §4.1) : chaque bloc paie l'XP d'un nouvel objet, une seule fois (record « Summit » =
+	-- blocs possédés ; aucun bloc ne se démolit). Une seule clé de record (12 octets au pire dans la sauvegarde).
+	builds += XpRules.Bump(records.copies, "Summit", SummitRules.Count(data.gc), SummitRules.BlockCount)
 	local milestones = XpRules.RecordRevenue(records, data.stats.customerEarned)
 	if silent then
 		return 0

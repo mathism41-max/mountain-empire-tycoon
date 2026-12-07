@@ -98,8 +98,9 @@ export type ReturnData = { anchorAt: number, unseen: number }
 
 -- ===== Cabane dans les arbres (bloc B3 ; lot 6) =====
 
--- Point d'apparition choisi : front de neige (défaut) ou cabane (si possédée).
-export type SpawnChoice = "Base" | "Chalet"
+-- Point d'apparition choisi : front de neige (défaut), cabane (si possédée) ou sommet (grand chalet : rez construit,
+-- GRAND_CHALET §7.3 ; même champ, valeur de plus, 0 octet de plus).
+export type SpawnChoice = "Base" | "Chalet" | "Summit"
 
 -- Objet intérieur (mobilier cosmétique, sans effet de simulation). Coordonnées LOCALES à la cabane (studs, demi-stud),
 -- y = hauteur (étages) ; rot 0..23 (15°). item : identifiant du catalogue de mobilier (format Limits.CatalogIdMaxLength).
@@ -308,7 +309,7 @@ export type EncodedAlphaFields = {
 local STAFF_ROLES: { [string]: boolean } = table.freeze({ SnowGroomer = true, Waiter = true, Cashier = true })
 local STAFF_ROLE_LIST: { StaffRole } = table.freeze({ "SnowGroomer", "Waiter", "Cashier" } :: { StaffRole })
 local DOMAIN_ITEMS: { [string]: boolean } = table.freeze({ NightLights = true })
-local SPAWN_CHOICES: { [string]: boolean } = table.freeze({ Base = true, Chalet = true })
+local SPAWN_CHOICES: { [string]: boolean } = table.freeze({ Base = true, Chalet = true, Summit = true })
 local RARITIES: { [string]: boolean } = table.freeze({ Common = true, Rare = true, Epic = true, Legendary = true })
 local RARITY_LIST: { CosmeticRarity } = table.freeze({ "Common", "Rare", "Epic", "Legendary" } :: { CosmeticRarity })
 local ALPHA_LIFT_KINDS: { [string]: boolean } = table.freeze({ Chair = true })

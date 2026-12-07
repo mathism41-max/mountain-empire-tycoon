@@ -77,6 +77,10 @@ export type RemoteName =
 	| "BuildAtSpot"
 	| "BuildMove"
 	| "SprintSet"
+	| "SummitBuy"
+	| "SummitTravel"
+	| "SummitMove"
+	| "SummitParty"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -456,6 +460,41 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 6, refillPerSecond = 4 }),
 		description = "Client -> serveur : sprint maintenu ou relâché (intention ; vitesse décidée par le serveur)",
 	},
+	-- ===== Grand chalet du sommet (DEC-059, docs/design/GRAND_CHALET.md §7.3 ; Services/SummitService) =====
+	-- Intentions seulement ; schéma : Utilities/SummitRequests (nombre exact d'arguments, Guard). Aucun prix, aucune
+	-- position, aucune distance ne vient du client. Réponse : ActionResult. Pas de Remote pour la découverte (le serveur
+	-- regarde la position du personnage) ni pour la longue-vue (caméra du client).
+	-- Client -> serveur : (block: entier 1..11, site: entier 1..2, lu seulement pour la fondation) acheter un bloc sur sa
+	-- plaque (même achat que PadBuy("Summit_<bloc>_<A|B>")). Serveur : profil, SA vallée, site découvert, bloc non
+	-- possédé, prérequis, plaque visible, portée, prix de la Config, état avant argent.
+	SummitBuy = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : acheter un bloc du grand chalet (bloc, site)",
+	},
+	-- Client -> serveur : (dir: "Up" | "Down") « Y aller » / « Redescendre ». Serveur : site découvert, SA vallée, délai
+	-- de 10 s, pas pendant un damage ; point d'arrivée fixe (Config/Summit).
+	SummitTravel = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.2 }),
+		description = "Client -> serveur : aller au sommet ou redescendre (sens)",
+	},
+	-- Client -> serveur : (site: entier 1..2) déplacer tout le chalet vers l'autre emplacement, gratuitement.
+	SummitMove = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 0.1 }),
+		description = "Client -> serveur : déplacer le grand chalet (site)",
+	},
+	-- Client -> serveur : () soirée au salon (une par jour UTC, personnage dans le salon, +3 de réputation).
+	SummitParty = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 0.1 }),
+		description = "Client -> serveur : lancer la soirée au salon du grand chalet",
+	},
 	-- Client -> serveur : (padId: identifiant de Config/EconomyProgression.Pads) acheter un bouton au sol visible.
 	PadBuy = {
 		kind = "RemoteEvent",
@@ -591,6 +630,10 @@ local NAMES = table.freeze({
 	BuildAtSpot = "BuildAtSpot" :: RemoteName,
 	BuildMove = "BuildMove" :: RemoteName,
 	SprintSet = "SprintSet" :: RemoteName,
+	SummitBuy = "SummitBuy" :: RemoteName,
+	SummitTravel = "SummitTravel" :: RemoteName,
+	SummitMove = "SummitMove" :: RemoteName,
+	SummitParty = "SummitParty" :: RemoteName,
 })
 
 for name in NAMES do

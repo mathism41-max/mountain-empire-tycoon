@@ -38,6 +38,8 @@
 -- partir des cibles d'apparence, sans toucher à `Pads`) : mêmes modèles Station/Pad_<PadId> (PadId
 -- « Look_<cible>_<version>[_<id>] »), même Remote PadBuy ; un identifiant de ce format est acheté par LookService.Buy
 -- (aucune inscription dans `onboarding`).
+-- Grand chalet (DEC-059) : plaques « Summit_<bloc>_<A|B> » posées par SummitService (Station/Pad_Summit_…), même Remote
+-- PadBuy : un identifiant de ce format est acheté par SummitService.BuyPad (aucune inscription dans `onboarding`).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -60,6 +62,7 @@ local PadRules = require(Shared.Utilities.PadRules)
 local Refonte = require(Shared.Types.Refonte)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 local SlopeRules = require(Shared.Utilities.SlopeRules)
+local SummitRules = require(Shared.Utilities.SummitRules)
 local UpgradeRules = require(Shared.Utilities.UpgradeRules)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
@@ -73,6 +76,7 @@ local LookService = require(script.Parent.LookService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 local SlopeService = require(script.Parent.SlopeService)
+local SummitService = require(script.Parent.SummitService)
 local UpgradeService = require(script.Parent.UpgradeService)
 local ValleyService = require(script.Parent.ValleyService)
 
@@ -462,6 +466,11 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 			Net.FireClient(Network.Names.ProgressEvent, player, { kind = "PadsChanged" })
 		end
 		return bought, failure, price, lookXp
+	end
+	-- Grand chalet : plaque « Summit_<bloc>_<A|B> » (SummitService : mêmes contrôles que la Remote SummitBuy).
+	if SummitRules.IsPadId(padId) then
+		local bought, failure, price, summitXp = SummitService.BuyPad(player, padId, skipReach)
+		return bought, failure, price, summitXp
 	end
 	local ok, refusal, spec = PadRules.CanBuy(padId, data.onboarding, data.stars)
 	if not ok or spec == nil then

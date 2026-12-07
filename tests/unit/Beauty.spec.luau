@@ -543,6 +543,12 @@ return function(test: TestKit.TestFn)
 				BuildMove = true,
 				-- DEC-061 : sprint maintenu ou relâché (un booléen ; vitesse décidée par MovementService, Movement.spec).
 				SprintSet = true,
+				-- DEC-059 : grand chalet (bloc et site, direction, site, aucun argument ; prix, portée, beauté : serveur ;
+				-- SummitRequests, Summit.spec).
+				SummitBuy = true,
+				SummitTravel = true,
+				SummitMove = true,
+				SummitParty = true,
 			}
 			for name, spec in Network.Remotes do
 				if spec.direction ~= "ToClient" then

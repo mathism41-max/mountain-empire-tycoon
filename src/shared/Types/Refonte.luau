@@ -446,6 +446,10 @@ export type ProgressEventKind =
 	| "PadsChanged" -- nouveaux boutons visibles (pop + carillon) ; le détail est dans les attributs
 	| "FreeBuildUnlocked" -- carnet d'Émile : construction libre
 	| "SmallSales" -- sales : achats aux petits endroits de la seconde (genre -> centimes) : « +2,00 € » au-dessus (B6)
+	-- Grand chalet (SummitService, DEC-059) : affichage seulement ; l'état durable est l'attribut SummitState.
+	| "SummitDiscovered" -- site du sommet découvert : message d'une ligne (4 s) et plaques des fondations
+	| "SummitHint" -- réplique de Marcel (une fois par session, 20 min après l'ouverture du sentier)
+	| "SummitBlock" -- count : bloc posé (count = blocs possédés), pour le journal « Grand chalet : n / 11 »
 
 export type ProgressEvent = {
 	kind: ProgressEventKind,

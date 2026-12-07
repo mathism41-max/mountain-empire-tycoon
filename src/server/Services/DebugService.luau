@@ -86,6 +86,17 @@
 --                                                    ("Bench"...) ou d'une installation fixe ("WelcomeSign"), sans prix
 --                                                    ni plaque (UpgradeService.DebugSetLook). DEC-058 : plus de clé PNJ
 --                                                    ("Visitors", "StaffTickets" -> refus "Invalid")
+-- Grand chalet du sommet (DEC-059, lot 1) :
+--   D:Invoke("Summit", cible?)                     -> `gc` décodé (découvert, site, blocs, plaques visibles, soirée),
+--                                                    sentier ouvert, secondes ouvertes, indice, distance à la pierre
+--   D:Invoke("SummitDiscover", cible?)             -> découverte forcée (Studio, sans sentier ni pierre)
+--   D:Invoke("SummitBlocks", n, site?, cible?)     -> pose les n premiers blocs SANS débit (Studio ; site 1 = A)
+--   D:Invoke("SummitReset", cible?)                -> grand chalet SEUL remis à zéro (gc = 0, apparition « Base »)
+--   D:Invoke("SummitHint", cible?)                 -> réplique de Marcel envoyée tout de suite (Studio)
+--   D:Invoke("SummitTrail", "on"|"off", cible?)    -> sentier ouvert sans le télésiège d'Émile (Studio)
+--   D:Invoke("SummitOpenSeconds", s, cible?)       -> secondes « sentier ouvert » de la session (indice à 1 200 s)
+--   D:Invoke("SummitBuy" | "SummitTravel" | "SummitMove" | "SummitParty" | "SpawnChoose", args..., cible?)
+--                                                  -> VRAIE Remote (Net.DebugDispatch : débit, validation, contrôles)
 --   D:Invoke("Story", cible?)                      -> missions, trouvailles, anti-malchance, souvenirs, secondes
 --                                                    ouvertes, revenu récent (fenêtre), plafond D11
 --   D:Invoke("StoryComplete", mission, cible?)     -> réussit une mission comme en jeu (trouvaille tirée et versée)
@@ -161,6 +172,7 @@ local VisitorService = require(script.Parent.VisitorService)
 local ProgressService = require(script.Parent.ProgressService)
 local PadService = require(script.Parent.PadService)
 local UpgradeService = require(script.Parent.UpgradeService)
+local SummitService = require(script.Parent.SummitService)
 local LookRules = require(ReplicatedStorage.Shared.Utilities.LookRules)
 
 local BINDABLE_NAME = "MET_Debug"
@@ -251,6 +263,18 @@ COMMANDS.Help = function(): Reply
 			"HeritageSet <id> <Ruin|Cleared> [cible]",
 			"HeritageReset [cible]",
 			"LookSet <clé> <version 1..3> [cible]",
+			"Summit [cible]",
+			"SummitDiscover [cible]",
+			"SummitBlocks <n 0..11> [site 1|2] [cible]",
+			"SummitReset [cible]",
+			"SummitHint [cible]",
+			"SummitTrail <on|off> [cible]",
+			"SummitOpenSeconds <secondes> [cible]",
+			"SummitBuy <bloc 1..11> <site 1|2> [cible]",
+			"SummitTravel <Up|Down> [cible]",
+			"SummitMove <site 1|2> [cible]",
+			"SummitParty [cible]",
+			"SpawnChoose <Base|Summit|Chalet> [cible]",
 			"Story [cible]",
 			"StoryComplete <mission> [cible]",
 			"StoryAck [id = FirstGlow] [cible]",
@@ -1595,6 +1619,124 @@ local function storyReply(player: Player): Reply
 		chapter = player:GetAttribute(ATTR.StoryChapter),
 	}
 	return reply
+end
+
+-- ===== Grand chalet du sommet (DEC-059, lot 1) =====
+
+local function summitReply(player: Player, done: boolean?, why: string?): Reply
+	local reply = SummitService.GetDebugState(player)
+	if done ~= nil then
+		reply.ok = reply.ok and done
+		reply.error = if done then reply.error else (why or "refusé")
+	end
+	return reply
+end
+
+COMMANDS.Summit = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return summitReply(player)
+end
+
+COMMANDS.SummitDiscover = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return summitReply(
+		player,
+		SummitService.DiscoverForDebug(player),
+		"déjà découvert, pas de vallée ou hors Studio"
+	)
+end
+
+COMMANDS.SummitBlocks = function(n: unknown, site: unknown, target: unknown): Reply
+	if target == nil and site ~= nil and site ~= 1 and site ~= 2 then
+		site, target = nil, site -- deux arguments dont le second n'est pas un site : c'est la cible
+	end
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	if typeof(n) ~= "number" then
+		return { ok = false, error = "usage : SummitBlocks <n 0..11> [site 1|2] [cible]" }
+	end
+	local chosen: number? = if site == 2 then 2 else 1
+	return summitReply(player, SummitService.SetBlocksForDebug(player, n, chosen), "hors Studio ou profil absent")
+end
+
+COMMANDS.SummitReset = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return summitReply(player, SummitService.ResetForDebug(player), "hors Studio ou profil absent")
+end
+
+COMMANDS.SummitHint = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return summitReply(player, SummitService.HintForDebug(player), "hors Studio ou pas de vallée")
+end
+
+COMMANDS.SummitTrail = function(on: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local value = on == true or on == "on" or on == 1
+	return summitReply(player, SummitService.ForceTrailForDebug(player, value), "hors Studio ou pas de vallée")
+end
+
+COMMANDS.SummitOpenSeconds = function(seconds: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	if typeof(seconds) ~= "number" then
+		return { ok = false, error = "usage : SummitOpenSeconds <secondes> [cible]" }
+	end
+	return summitReply(player, SummitService.SetOpenSecondsForDebug(player, seconds), "hors Studio ou pas de vallée")
+end
+
+-- Intention par la VRAIE Remote (débit, schéma, contrôles du serveur) ; le résultat part en ActionResult au client.
+local function summitDispatch(name: string, args: { unknown }, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local before = balanceOf(player)
+	local dispatched, why = Net.DebugDispatch(name, player, table.unpack(args))
+	local reply = summitReply(player)
+	reply.dispatched = dispatched
+	reply.dispatchError = why
+	reply.before = before
+	reply.after = balanceOf(player)
+	return reply
+end
+
+COMMANDS.SummitBuy = function(block: unknown, site: unknown, target: unknown): Reply
+	return summitDispatch(Network.Names.SummitBuy, { block, site }, target)
+end
+
+COMMANDS.SummitTravel = function(dir: unknown, target: unknown): Reply
+	return summitDispatch(Network.Names.SummitTravel, { dir }, target)
+end
+
+COMMANDS.SummitMove = function(site: unknown, target: unknown): Reply
+	return summitDispatch(Network.Names.SummitMove, { site }, target)
+end
+
+COMMANDS.SummitParty = function(target: unknown): Reply
+	return summitDispatch(Network.Names.SummitParty, {}, target)
+end
+
+COMMANDS.SpawnChoose = function(choice: unknown, target: unknown): Reply
+	return summitDispatch(Network.Names.SpawnChoose, { choice }, target)
 end
 
 COMMANDS.Story = function(target: unknown): Reply

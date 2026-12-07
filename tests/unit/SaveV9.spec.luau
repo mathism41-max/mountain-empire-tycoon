@@ -19,12 +19,13 @@ local function v8Record(): { [string]: any }
 	for _, field in RefonteSave.V9Fields do
 		record[field] = nil
 	end
+	record.gc = nil -- champ v11 (grand chalet)
 	return record
 end
 
 return function(test: TestKit.TestFn)
 	test("schéma v9 : version 9, profil neuf au Réveil, niveau 1, personne d'embauché, cadeau prêt", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 10)
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 11)
 		local data = PlayerData.Default(NOW)
 		Equal(data.onboarding.phase, "Awakening")
 		Equal(data.onboarding.servedByHand, 0)
@@ -40,7 +41,7 @@ return function(test: TestKit.TestFn)
 		Nil(err)
 		assert(data, "profil attendu")
 		Equal(migratedFrom, 8)
-		Equal(data.schemaVersion, 10)
+		Equal(data.schemaVersion, 11)
 		Equal(data.onboarding.phase, "FreeBuild")
 		local lea = data.crew.Tickets
 		assert(lea, "Léa attendue")
@@ -96,7 +97,7 @@ return function(test: TestKit.TestFn)
 		local data, err, _, corrections, migratedFrom = PlayerData.Migrate(PlayerData.DeepCopy(encoded), NOW)
 		Nil(err)
 		assert(data, "profil attendu")
-		Nil(migratedFrom, "aucune migration pour un v9")
+		Nil(migratedFrom, "aucune migration pour un profil à jour")
 		Equal(#corrections, 0, "aucune correction")
 		Equal(data.onboarding.pads.Welcome1, NOW - 40)
 		Equal(data.onboarding.servedByHand, 7)

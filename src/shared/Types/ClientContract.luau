@@ -104,6 +104,11 @@ local PlayerAttributes = table.freeze({
 	DailyReadyAt = "DailyReadyAt", -- number : secondes UNIX serveur où le cadeau sera prêt (0 ou passé = prêt)
 	DecorsOwed = "DecorsOwed", -- string : décorations offertes à poser (genres séparés par des virgules)
 	-- DEC-058 : plus d'attribut VisitorLook (les visiteurs n'ont pas de version d'apparence : modèles P9 dès le départ).
+	-- Grand chalet du sommet (SummitService, DEC-059 ; posé au chargement puis à chaque changement) : `gc` de la
+	-- sauvegarde (Utilities/SummitRules.Decode : blocs, site, découverte, jour de soirée). Lecture seule côté client.
+	SummitState = "SummitState",
+	-- boolean : sentier du sommet ouvert (télésiège d'Émile réparé), aucune indication du site (D9).
+	SummitTrailOpen = "SummitTrailOpen",
 })
 
 -- Refonte : bouton au sol (Model Station/Pad_<PadId>, PadService, B2). Lecture seule côté client : l'état « trop cher /
@@ -330,6 +335,11 @@ export type ActionKind =
 	-- Construction encadrée (B6) :
 	| "BuildAtSpot"
 	| "BuildMove"
+	-- Grand chalet du sommet (SummitService, DEC-059) :
+	| "SummitBuy"
+	| "SummitTravel"
+	| "SummitMove"
+	| "SummitParty"
 
 -- Charge unique du Remote "ActionResult" (ToClient, RemoteEvent). Une réponse par intention admise.
 export type ActionResult = {
@@ -367,7 +377,20 @@ export type ActionResult = {
 	gift: Refonte.DailyGiftResult?, -- DailyGiftOpen : contenu de la carte qui s'ouvre
 	refusal: Refonte.SkillRefusal?, -- SkillUnlock refusé : raison précise (error = "Locked" | "Points")
 	spot: string?, -- BuildAtSpot / BuildMove : emplacement visé (accepté ou refusé)
+	block: string?, -- SummitBuy : identifiant du bloc (Config/EconomySummit)
+	site: number?, -- SummitBuy / SummitMove : site du chalet (1 = A, 2 = B)
 }
+
+-- Grand chalet du sommet (SummitService) : Models posés dans Station/Summit. Bloc : Model « Block_<id> » (pivot =
+-- origine du chalet) ; plaque : Model Station/Pad_Summit_<bloc>_<A|B> (mêmes attributs que PadAttributes, achat par
+-- PadBuy ou SummitBuy). Lecture seule côté client (effet d'apparition : Controllers/SummitController).
+local SummitAttributes = table.freeze({
+	Block = "SummitBlock", -- string : identifiant du bloc (Config/EconomySummit)
+	Appear = "SummitAppear", -- string : "Rise" | "Drop" | "Fade" (Config/Summit)
+	AppearAt = "SummitAppearAt", -- number : workspace:GetServerTimeNow() de l'achat (0 = reconstruction : pas d'effet)
+	Placeholder = "SummitPlaceholder", -- boolean : bloc de secours (modèle de l'Art absent)
+	OwnerUserId = "OwnerUserId", -- number
+})
 
 return table.freeze({
 	PlayerAttributes = PlayerAttributes,
@@ -383,4 +406,5 @@ return table.freeze({
 	PadPreviewAttributes = PadPreviewAttributes,
 	SpotPadAttributes = SpotPadAttributes,
 	CounterAttributes = CounterAttributes,
+	SummitAttributes = SummitAttributes,
 })

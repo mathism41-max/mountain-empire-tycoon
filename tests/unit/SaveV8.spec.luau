@@ -15,6 +15,7 @@ local SettingsRules = require(ReplicatedStorage.Shared.Utilities.SettingsRules)
 local Station = require(ReplicatedStorage.Shared.Types.Station)
 local StationCodec = require(ReplicatedStorage.Shared.Utilities.StationCodec)
 local StoryRules = require(ReplicatedStorage.Shared.Utilities.StoryRules)
+local SummitRules = require(ReplicatedStorage.Shared.Utilities.SummitRules)
 local TestKit = require(script.Parent.TestKit)
 local ValleyTemplate = require(ReplicatedStorage.Shared.Config.ValleyTemplate)
 
@@ -222,9 +223,9 @@ end
 
 return function(test: TestKit.TestFn)
 	test("schéma v8 : version 8, profil neuf avec les champs de l'alpha à leurs défauts", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 10)
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 11)
 		local data = PlayerData.Default(NOW)
-		Equal(data.schemaVersion, 10)
+		Equal(data.schemaVersion, 11)
 		assertAlphaDefaults(data)
 		Equal(#Alpha.V8Fields, 9)
 	end)
@@ -237,7 +238,7 @@ return function(test: TestKit.TestFn)
 		Equal(migratedFrom, 7)
 		Equal(dropped, 0, "aucun objet de station écarté")
 		Equal(#corrections, 0, "aucune correction")
-		Equal(data.schemaVersion, 10)
+		Equal(data.schemaVersion, 11)
 		-- Tout ce que le v7 contenait repart identique sur disque.
 		local encoded = PlayerData.Encode(data) :: any
 		for key, value in record do
@@ -259,7 +260,7 @@ return function(test: TestKit.TestFn)
 		local fresh, freshErr = PlayerData.Migrate(nil, NOW)
 		Nil(freshErr)
 		assert(fresh, "profil neuf attendu")
-		Equal(fresh.schemaVersion, 10)
+		Equal(fresh.schemaVersion, 11)
 		assertAlphaDefaults(fresh)
 		local minimal, err, dropped, _, migratedFrom = PlayerData.Migrate({ schemaVersion = 7 }, NOW)
 		Nil(err)
@@ -272,7 +273,7 @@ return function(test: TestKit.TestFn)
 		local fromV1, errV1 = PlayerData.Migrate({ schemaVersion = 1, euros = 0 }, NOW)
 		Nil(errV1)
 		assert(fromV1, "profil attendu")
-		Equal(fromV1.schemaVersion, 10)
+		Equal(fromV1.schemaVersion, 11)
 		assertAlphaDefaults(fromV1)
 	end)
 
@@ -582,6 +583,15 @@ return function(test: TestKit.TestFn)
 			data.social.likesGiven[`u{9_000_000_000 + i}`] = 20_833
 		end
 		data.social.likesReceived = 1_000_000
+		-- Grand chalet (v11, DEC-059) : 11 blocs, site B, découvert, soirée aujourd'hui (pire cas réaliste : 9 chiffres ;
+		-- le plafond du format SummitRules.GcMax n'en a que 10, soit 1 octet de plus, vérifié ci-dessous).
+		local gc =
+			SummitRules.WithPartyDay(SummitRules.WithSite(SummitRules.WithDiscovered(0), 2), SummitRules.UtcDay(NOW))
+		for index = 1, SummitRules.BlockCount do
+			gc = SummitRules.WithBlock(gc, index)
+		end
+		data.gc = gc
+		data.progress.records.copies.Summit = SummitRules.BlockCount
 		local encoded, droppedOnEncode = PlayerData.Encode(data)
 		Equal(droppedOnEncode, 0)
 		local record = {
@@ -591,6 +601,8 @@ return function(test: TestKit.TestFn)
 		local bytes = #HttpService:JSONEncode(record)
 		True(bytes < BUDGET_BYTES, `profil au pire cas : {bytes} octets (budget {BUDGET_BYTES})`)
 		True(bytes < Limits.MaxEncodedBytes, "sous le seuil d'anomalie")
+		local gcSlack = #tostring(SummitRules.GcMax) - #tostring(gc)
+		True(bytes + gcSlack < BUDGET_BYTES, "gc au plafond du format : toujours sous le budget")
 		-- Le pire cas de jeu tient dans les plafonds du FORMAT : rien n'est écarté ni corrigé à la relecture.
 		local reread, err, dropped, corrections = PlayerData.Migrate(PlayerData.DeepCopy(encoded), NOW)
 		Nil(err)
@@ -600,6 +612,8 @@ return function(test: TestKit.TestFn)
 		for _, field in Alpha.V8Fields do
 			Nil(fixed[field], `aucune correction {field} au pire cas de jeu`)
 		end
+		Nil(fixed.gc, "aucune correction gc au pire cas de jeu")
+		Equal(reread.gc, gc, "grand chalet relu à l'identique")
 		print(`[SaveV8] Profil au pire cas de l'alpha : {bytes} octets (budget {BUDGET_BYTES})`)
 	end)
 end

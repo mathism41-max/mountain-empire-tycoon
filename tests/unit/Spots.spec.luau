@@ -534,13 +534,14 @@ return function(test: TestKit.TestFn)
 		data.station.nextId = 2
 		local v9 = PlayerData.Encode(data) :: any
 		v9.schemaVersion = 9
+		v9.gc = nil -- champ v11 (grand chalet)
 		local migrated, err, dropped, _, from = PlayerData.Migrate(v9, NOW)
 		Nil(err)
 		assert(migrated, "profil attendu")
 		Equal(from, 9)
 		Equal(dropped, 0)
-		Equal(migrated.schemaVersion, 10)
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 10)
+		Equal(migrated.schemaVersion, 11, "v9 -> v10 -> v11")
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 11)
 		Equal(migrated.station.buildings[1].x, -12.5)
 		Nil(migrated.station.buildings[1].spot, "rattaché par ConstructionService au chargement")
 	end)

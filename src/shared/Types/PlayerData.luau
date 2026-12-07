@@ -1,5 +1,5 @@
 --!strict
--- PlayerData : schéma v10 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7 ; champs de l'alpha en v8 ; refonte des 10 premières minutes en v9 ; emplacement des bâtiments en v10, construction encadrée), défauts, codage et migrations. Propriétaire : lead-luau-developer.
+-- PlayerData : schéma v11 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7 ; champs de l'alpha en v8 ; refonte des 10 premières minutes en v9 ; emplacement des bâtiments en v10, construction encadrée ; grand chalet du sommet en v11), défauts, codage et migrations. Propriétaire : lead-luau-developer.
 -- Module PUR (aucun service ni Instance ; Vector2 seulement via StationCodec).
 -- Le solde de départ n'est PAS dans Default : EconomyService le verse une seule fois (startingBalanceGranted),
 -- ce qui couvre aussi les profils migrés depuis v1 (qui ne l'ont jamais reçu).
@@ -19,10 +19,11 @@ local Station = require(script.Parent.Station)
 local StationCodec = require(script.Parent.Parent.Utilities.StationCodec)
 local Story = require(script.Parent.Story)
 local StoryRules = require(script.Parent.Parent.Utilities.StoryRules)
+local SummitRules = require(script.Parent.Parent.Utilities.SummitRules)
 local VisitorRules = require(script.Parent.Parent.Utilities.VisitorRules)
 
 -- Version courante du schéma. Toute modification de forme => +1 et une entrée dans MIGRATIONS (testée).
-local CURRENT_SCHEMA_VERSION = 10
+local CURRENT_SCHEMA_VERSION = 11
 
 export type Stats = {
 	totalEarned: number, -- CENTIMES gagnés auprès des clients et en primes d'objectif (entier)
@@ -97,6 +98,9 @@ export type PlayerData = {
 	progress: Refonte.ProgressData,
 	boosts: Refonte.BoostData,
 	daily: Refonte.DailyData,
+	-- Schéma v11 (grand chalet du sommet, DEC-059, docs/design/GRAND_CHALET.md §7.2) : un seul entier (blocs, site,
+	-- découverte, jour de la dernière soirée ; Utilities/SummitRules). Champ de SummitService.
+	gc: number,
 	createdAt: number, -- os.time() serveur
 	lastSavedAt: number, -- os.time() de la dernière sauvegarde réussie
 	lastLogoutAt: number, -- os.time() de la dernière déconnexion propre, 0 si jamais
@@ -136,6 +140,7 @@ export type EncodedPlayerData = {
 	progress: { [string]: any },
 	boosts: { [string]: any },
 	daily: { [string]: any },
+	gc: number, -- v11 : entier 0..2^31 - 1 (SummitRules)
 	createdAt: number,
 	lastSavedAt: number,
 	lastLogoutAt: number,
@@ -449,6 +454,21 @@ local function migrateV9ToV10(d: { [string]: any }): { [string]: any }
 	return out
 end
 
+-- ===== Migration v10 -> v11 (grand chalet du sommet, DEC-059 ; GRAND_CHALET §7.2) =====
+-- Ajoute `gc = 0` : site non découvert, aucun bloc, aucune soirée (AUCUN gain rétroactif). Rien d'autre n'est touché.
+-- Garde contre la re-migration (comme v8 et v9) : un enregistrement étiqueté v10 qui porte déjà `gc` est un v11 mal
+-- étiqueté ; le re-migrer effacerait des blocs payés (jusqu'à 255 000 €, jamais remboursés) : migration REFUSÉE
+-- (MigrationFailed, Kick, aucune écriture ; restauration manuelle par l'historique des versions).
+local function migrateV10ToV11(d: { [string]: any }): { [string]: any }
+	if d.gc ~= nil then
+		error("[PlayerData] enregistrement étiqueté v10 avec le champ v11 gc : migration refusée")
+	end
+	local out = table.clone(d)
+	out.schemaVersion = 11
+	out.gc = 0
+	return out
+end
+
 -- MIGRATIONS[v] : version v -> v + 1. (Le schéma brouillon de la phase 1 vivait dans un autre store : aucune
 -- migration depuis lui.)
 local MIGRATIONS: { [number]: Migration } = {
@@ -461,6 +481,7 @@ local MIGRATIONS: { [number]: Migration } = {
 	[7] = migrateV7ToV8,
 	[8] = migrateV8ToV9,
 	[9] = migrateV9ToV10,
+	[10] = migrateV10ToV11,
 }
 
 -- J1-01 : un nombre fini est BORNÉ (partie entière puis clamp dans [min, max]) au lieu d'être remis à zéro ;
@@ -563,6 +584,7 @@ function PlayerData.Default(now: number): PlayerData
 		progress = refonte.progress,
 		boosts = refonte.boosts,
 		daily = refonte.daily,
+		gc = 0,
 		createdAt = now,
 		lastSavedAt = now,
 		lastLogoutAt = 0,
@@ -786,6 +808,21 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 			corrected = "bornées ou écartées",
 		})
 	end
+	-- v11 : grand chalet (SummitRules.Sanitize : absent -> 0 sans correction ; un bloc sans ses prérequis est GARDÉ et
+	-- signalé "summitOrphan" ; jamais de remboursement).
+	local gc, summitIssues = SummitRules.Sanitize(raw.gc, now)
+	for _, issue in summitIssues do
+		table.insert(corrections, {
+			field = "gc",
+			original = if issue == "orphan" then "summitOrphan" else `{issue} ({tostring(raw.gc)})`,
+			corrected = if issue == "orphan" then "gardé" else gc,
+		})
+	end
+	-- Point d'apparition « Sommet » sans le rez du grand chalet : front de neige (champ de la cabane, codage AlphaSave).
+	if alpha.chalet.spawn == "Summit" and not SummitRules.SpawnAllowed(gc) then
+		alpha.chalet.spawn = "Base"
+		table.insert(corrections, { field = "chalet.spawn", original = "Summit", corrected = "Base" })
+	end
 	local reputation = sanitizeNumber(
 		raw.reputation,
 		Economy.Reputation.Min,
@@ -854,6 +891,7 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 		progress = refonte.progress,
 		boosts = refonte.boosts,
 		daily = refonte.daily,
+		gc = gc,
 		createdAt = createdAt,
 		-- Sans lastSavedAt fiable : createdAt.
 		lastSavedAt = sanitizeInteger(raw.lastSavedAt, 0, INT_MAX, createdAt, "lastSavedAt", corrections),
@@ -937,6 +975,7 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
 		progress = refonte.progress,
 		boosts = refonte.boosts,
 		daily = refonte.daily,
+		gc = data.gc,
 		createdAt = data.createdAt,
 		lastSavedAt = data.lastSavedAt,
 		lastLogoutAt = data.lastLogoutAt,
