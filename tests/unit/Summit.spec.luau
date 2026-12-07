@@ -357,11 +357,13 @@ return function(test: TestKit.TestFn)
 	test(
 		"relief : aucune opération dans le gabarit (z > 432 m), replat qui contient sites, pierre et arrivée",
 		function()
-			local ops = SummitGeometry.ReliefOps(S)
-			True(#ops > 0, "relief activé")
-			for _, op in ops do
-				for _, corner in SummitGeometry.FootprintCorners(op) do
-					True(corner.Y / S > TEMPLATE_TOP_METERS, `{op.tag} : z = {corner.Y / S} m`)
+			for valley = 1, World.ValleyCount do
+				local ops = SummitGeometry.ReliefOps(S, valley)
+				True(#ops > 0, "relief activé")
+				for _, op in ops do
+					for _, corner in SummitGeometry.FootprintCorners(op) do
+						True(corner.Y / S > TEMPLATE_TOP_METERS, `V{valley} {op.tag} : z = {corner.Y / S} m`)
+					end
 				end
 			end
 			local relief = Summit.Relief
@@ -388,12 +390,14 @@ return function(test: TestKit.TestFn)
 
 	test("sentier : rampe de 10 studs de large au moins, pente <= 20 %, jalons réguliers", function()
 		True(Summit.Relief.TrailWidthStuds >= 10)
-		local grade = SummitGeometry.RampGrade()
-		True(grade > 0, "le sentier monte")
-		True(grade <= Summit.Relief.MaxGrade, `pente {grade}`)
+		for valley = 1, World.ValleyCount do
+			local grade = SummitGeometry.RampGrade(valley)
+			True(grade > 0, "le sentier monte")
+			True(grade <= Summit.Relief.MaxGrade, `V{valley} : pente {grade}`)
+		end
 		local total, ramp = SummitGeometry.TrailLength()
 		True(total > ramp and ramp > 0)
-		local poles = SummitGeometry.Poles(S)
+		local poles = SummitGeometry.Poles(S, 1)
 		True(#poles >= 12 and #poles <= 30, `{#poles} jalons`)
 		for k = 2, #poles do
 			local gap = (poles[k].at - poles[k - 1].at).Magnitude

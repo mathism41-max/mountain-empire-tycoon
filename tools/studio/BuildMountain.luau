@@ -53,15 +53,17 @@
 --   Décor des vallées libres (Dressing_Abandoned) : 6 sapins enneigés autour de la cabane et du panneau.
 -- - Relancer SANS refaire le terrain : VEGETATION_ONLY = true remplace seulement MET_Map.Forest et les sapins des
 --   décors (la carte, le terrain, l'horizon et la lumière ne sont pas touchés ; carte de même échelle exigée).
--- - Relief modelé (RELIEF_VERSION « relief-2 », DEC-062, bloc RELIEF : TEMPLATE.Sculpt) : replat du grand chalet
---   (96 m), rampe du sentier, village de montagne (terrasses, Grand-Rue <= 13 %, voie ferrée à -22 m). Appliqué EN
+-- - Relief modelé (RELIEF_VERSION « relief-3 », DEC-062, bloc RELIEF : TEMPLATE.Sculpt) : replat du grand chalet
+--   (hauteur PAR VALLÉE, Sculpt.PlateauHeights[place.index]), rampe du sentier, village de montagne (terrasses,
+--   Grand-Rue <= 13 %, voie ferrée à -22 m arrêtée aux façades des portails, parvis, crête au-dessus des tunnels). Appliqué EN
 --   DERNIER (après le massif et les contreforts) avec les formes des 6 vallées (raccord continu entre vallées et entre
 --   rangées) ; le terrain naturel n'est que borné par les talus (rien ne bouge ailleurs ; contrôle des emprises :
 --   py -I tools/studio/check_relief_footprints.py). Dans les formes : toujours Snow ; forêt écartée (ZoneClearance).
 --   Attribut MET_Map.ReliefVersion (absent = « relief-1 ») : lu par SummitService (modelage provisoire au démarrage
 --   seulement si la carte est plus ancienne).
--- - RELIEF_ONLY = true : sur la carte existante (mountain-1, relief-1 ou relief-2), réécrit SEULEMENT les blocs de
---   terrain que le relief modelé change (comparaison relief naturel / modelé, bordure comprise), puis la forêt et les
+-- - RELIEF_ONLY = true : sur la carte existante (mountain-1, relief-1, relief-2 ou relief-3), réécrit SEULEMENT les blocs
+--   de terrain qui changent (relief de la version de la carte, naturel ou PREVIOUS_SCULPTS, contre relief du code,
+--   bordure comprise), puis la forêt et les
 --   sapins des décors. Vallées, Stations, décors, horizon (dont MassifSilhouetteMesh), lumière, rayon de streaming :
 --   intacts. Procédure : docs/TechnicalArchitecture.md §8 octovicies (« Relief intégré à la carte »).
 
@@ -166,8 +168,9 @@ local TEMPLATE = {
 	SkirtRun = 170,
 	NoiseSeed = 17.31,
 	-- Version du relief (attribut ReliefVersion de MET_Map, posé par BuildMountain). « relief-1 » (ou absent) : carte
-	-- d'origine ; « relief-2 » (DEC-062) : replat du grand chalet, rampe du sentier et village modelés ci-dessous.
-	ReliefVersion = "relief-2",
+	-- d'origine ; « relief-2 » (DEC-062) : replat du grand chalet à 96 m, rampe du sentier et village modelés ;
+	-- « relief-3 » : hauteur du replat PAR VALLÉE, talus du sommet <= 50°, tranchée de la voie arrêtée aux portails.
+	ReliefVersion = "relief-3",
 	-- Relief MODELÉ hors du gabarit (mètres, repère de la vallée). Chaque forme impose sa hauteur dedans ; autour, le
 	-- terrain naturel est seulement BORNÉ par deux talus (déblai au-dessus, remblai au-dessous) : rien ne bouge là où il
 	-- est déjà entre les deux. Talus = liste { début (m depuis le bord de la forme), pente (m/m) } : la pente change à
@@ -178,7 +181,11 @@ local TEMPLATE = {
 		-- Grand chalet (= Config/Summit.Relief et Config/Summit.Trail[RampFrom..], test Relief.spec).
 		PlateauMin = Vector2.new(-84, 498),
 		PlateauMax = Vector2.new(84, 538),
-		PlateauHeight = 96,
+		-- relief-3 : hauteur du replat (m) de CHAQUE vallée (index de MET_Map.Valleys.Valley_<i>, 1 à 3 au sud, 4 à 6 au
+		-- nord tournées de 180°). Équité entre vallées : même replat, même rampe (même axe, même longueur), pente de la
+		-- rampe à ±1 point de celle de relief-2 (17,15 %) ; dans cette fenêtre, la hauteur qui réduit le plus le déblai et
+		-- le remblai de la vallée (choix : py -I tools/studio/choose_plateau_heights.py).
+		PlateauHeights = { 97.6, 97.6, 97.6, 97.6, 97.6, 97.6 },
 		Ramp = { Vector2.new(-156, 442), Vector2.new(-30, 470), Vector2.new(-10, 500) },
 		RampHalfWidth = 3, -- m : 15 studs praticables (Summit.Relief.TrailWidthStuds) à 2,5 studs/m
 		BermWidth = 3, -- m : bourrelet de neige douce de chaque côté du sentier
@@ -190,27 +197,46 @@ local TEMPLATE = {
 		VillageMax = Vector2.new(150, -120),
 		VillageProfile = { { -375, -22 }, { -330, -22 }, { -236, -10 }, { -200, -10 }, { -122, 0 } },
 		VillageFillet = 4,
-		-- Voie ferrée (VILLAGE.md §2.2) : tranchée à -22 m, tunnels (modèles de l'Art) à x = ±185 m.
+		-- Voie ferrée (VILLAGE.md §2.2) : tranchée à -22 m entre les plans des façades des portails de tunnel
+		-- (RailFrom.X et RailTo.X, ±185 m) ; RailEnds = "Portal" : rien au-delà de ces plans (relief-2 : "Round", bouts
+		-- arrondis qui rejoignaient la tranchée de la vallée voisine). Fiche de l'Art :
+		-- assets/models/village/tunnel_portal_FICHE.md (parvis entre les murs en aile, 12,4 m de haut).
 		RailFrom = Vector2.new(-185, -358),
 		RailTo = Vector2.new(185, -358),
 		RailHalfWidth = 4,
 		RailHeight = -22,
+		RailEnds = "Portal",
+		-- Parvis plat au niveau du rail devant chaque façade : demi-largeur PortalApronHalf contre la façade,
+		-- PortalApronHalfFront à PortalApronDepth m devant (faces intérieures des murs en aile).
+		PortalApronDepth = 8.8,
+		PortalApronHalf = 8.4,
+		PortalApronHalfFront = 11.9,
+		-- Derrière chaque façade : remblai seul (jamais de déblai) à PortalCover m au-dessus du rail sur PortalBackDepth m
+		-- de profondeur et PortalBackHalf m de part et d'autre du rail (crête d'environ 15 m, VILLAGE.md §2.2) ; sans
+		-- effet à plus de PortalBackLimit m derrière la façade (milieu de la crête entre deux vallées voisines : le
+		-- remblai d'une vallée ne déborde jamais dans la tranchée de sa voisine).
+		PortalBackDepth = 10,
+		PortalBackHalf = 13.4,
+		PortalBackLimit = 15,
+		PortalCover = 15,
 		Shoulder = 8,
-		-- Sommet : tablier de neige à 27° (18 m), puis 50°, paroi de cirque à 70° au-delà de 32 m, 79° au-delà de 60 m
-		-- (seulement sous l'arête, vallées 4 à 6 surtout : le massif y est à moins de 40 m du replat).
-		SummitCut = { { 0, 0.5 }, { 18, 1.2 }, { 32, 2.75 }, { 60, 5 } },
+		-- Sommet (relief-3) : tablier de neige à 27° (15 m), 42° jusqu'à 30 m, 58° jusqu'à 45 m, puis roche à 70° : avec la
+		-- rugosité, aucune paroi de déblai au-dessus de ≈ 73° (roche naturelle du massif : 72 à 78°) ; relief-2 : 81°.
+		-- Des parois <= 50° partout ({ { 0, 0.5 }, { 15, 0.8 } }) creusent l'arête de 120 à 175 m et rasent le sommet
+		-- principal (357 -> 208 m) : arbitrage du créateur (check_relief_footprints.py donne les chiffres).
+		SummitCut = { { 0, 0.5 }, { 15, 0.9 }, { 30, 1.6 }, { 45, 2.75 } },
 		SummitFill = { { 0, 0.5 }, { 20, 0.9 } },
 		VillageCut = { { 0, 0.5 }, { 40, 1 } },
 		VillageFill = { { 0, 0.5 }, { 20, 0.9 } },
 		RailCut = { { 0, 1 } },
-		Roughness = 0.2,
+		Roughness = 0.1,
 		RoughScale = 35,
 		RoughSeed = 5.43,
 		-- Garde (sommet seulement) : l'effet des formes du sommet s'efface de GuardStart à GuardStart + GuardRun m des
 		-- zones du gabarit (remblai de la rampe qui déborderait sur le haut des pistes) ; nul à moins de GuardStart m.
 		GuardStart = 1,
 		GuardRun = 8,
-		Reach = 170,
+		Reach = 300,
 		ReachRun = 40,
 		ReachRise = 600,
 	},
@@ -326,9 +352,12 @@ local function reliefHeightMeters(x: number, z: number): number
 	return reliefFloor(z) + reliefCrest(x, z) + noise
 end
 
--- ----- Relief modelé (relief-2) : replat du grand chalet, rampe du sentier, village (TEMPLATE.Sculpt) -----
+-- ----- Relief modelé : replat du grand chalet, rampe du sentier, village (TEMPLATE.Sculpt) -----
+-- Toutes les fonctions prennent le jeu de formes `sculpt` (TEMPLATE.Sculpt, ou une version plus ancienne recopiée
+-- par BuildMountain pour comparer la carte existante au relief du code : RELIEF_ONLY).
 
-local SCULPT = TEMPLATE.Sculpt
+type ReliefSculpt = typeof(TEMPLATE.Sculpt)
+local SCULPT: ReliefSculpt = TEMPLATE.Sculpt
 
 -- Enveloppe des talus en un point : la hauteur finale est bornée par cut (au-dessus) et fill (au-dessous) ; near =
 -- distance (m) à la forme la plus proche (0 dedans, math.huge si aucune n'agit ici) ; guard : une forme du sommet agit
@@ -337,9 +366,10 @@ local SCULPT = TEMPLATE.Sculpt
 type ReliefEnvelope = { cut: number, fill: number, near: number, guard: boolean, pin: number, pinRank: number }
 
 -- Fond du village (m) à la cote z : VillageProfile adouci (moyenne glissante sur 2 × VillageFillet m).
-local function reliefVillageFloor(z: number): number
-	local r = SCULPT.VillageFillet
-	return (reliefPrimitive(SCULPT.VillageProfile, z + r) - reliefPrimitive(SCULPT.VillageProfile, z - r)) / (2 * r)
+local function reliefVillageFloor(z: number, sculpt: ReliefSculpt?): number
+	local sc = sculpt or SCULPT
+	local r = sc.VillageFillet
+	return (reliefPrimitive(sc.VillageProfile, z + r) - reliefPrimitive(sc.VillageProfile, z - r)) / (2 * r)
 end
 
 local function reliefInRect(p: Vector2, min: Vector2, max: Vector2): boolean
@@ -364,15 +394,15 @@ local function reliefRectEntry(a: Vector2, b: Vector2, min: Vector2, max: Vector
 	return best
 end
 
--- Axe de la rampe (Sculpt.Ramp + le point où il entre dans le replat) et hauteurs (m) de ses points : départ sur le
--- relief du gabarit, pente constante sur la longueur à plat jusqu'au BORD du replat, puis PlateauHeight (la règle de
--- Utilities/SummitGeometry.TrailHeights, qui atteint le replat au dernier point du sentier, 2,4 m plus loin : écart
--- <= 0,5 m, test Relief.spec).
-local function reliefRampPath(): ({ Vector2 }, { number })
-	local points = SCULPT.Ramp
+-- Axe de la rampe (Sculpt.Ramp + le point où il entre dans le replat) et hauteurs (m) de ses points pour un replat à
+-- `plateauHeight` : départ sur le relief du gabarit, pente constante sur la longueur à plat jusqu'au BORD du replat,
+-- puis plateauHeight (la règle de Utilities/SummitGeometry.TrailHeights, qui atteint le replat au dernier point du
+-- sentier, 2,4 m plus loin : écart <= 0,5 m, test Relief.spec). Même axe dans les 6 vallées.
+local function reliefRampPath(sculpt: ReliefSculpt, plateauHeight: number): ({ Vector2 }, { number })
+	local points = sculpt.Ramp
 	local path = { points[1] }
 	for index = 2, #points do
-		local entry = reliefRectEntry(points[index - 1], points[index], SCULPT.PlateauMin, SCULPT.PlateauMax)
+		local entry = reliefRectEntry(points[index - 1], points[index], sculpt.PlateauMin, sculpt.PlateauMax)
 		if entry and entry > 0 and entry < 1 then
 			table.insert(path, points[index - 1]:Lerp(points[index], entry))
 		end
@@ -382,7 +412,7 @@ local function reliefRampPath(): ({ Vector2 }, { number })
 	local toPlateau: number? = nil
 	for index = 2, #path do
 		lengths[index] = lengths[index - 1] + (path[index] - path[index - 1]).Magnitude
-		if toPlateau == nil and reliefInRect(path[index], SCULPT.PlateauMin, SCULPT.PlateauMax) then
+		if toPlateau == nil and reliefInRect(path[index], sculpt.PlateauMin, sculpt.PlateauMax) then
 			toPlateau = lengths[index]
 		end
 	end
@@ -390,15 +420,32 @@ local function reliefRampPath(): ({ Vector2 }, { number })
 	local h0 = reliefHeightMeters(points[1].X, points[1].Y)
 	local heights: { number } = {}
 	for index = 1, #path do
-		heights[index] = h0 + (SCULPT.PlateauHeight - h0) * math.min(lengths[index] / run, 1)
+		heights[index] = h0 + (plateauHeight - h0) * math.min(lengths[index] / run, 1)
 	end
 	return path, heights
 end
-local RELIEF_RAMP_PATH, RELIEF_RAMP_HEIGHTS = reliefRampPath()
+
+-- Rampes d'un jeu de formes : axe commun et hauteurs de ses points par vallée (calculées une fois par jeu).
+type ReliefRamps = { path: { Vector2 }, heights: { { number } } }
+local reliefRampCache: { [ReliefSculpt]: ReliefRamps } = {}
+local function reliefRamps(sculpt: ReliefSculpt): ReliefRamps
+	local cached = reliefRampCache[sculpt]
+	if cached then
+		return cached
+	end
+	local path: { Vector2 } = {}
+	local heights: { { number } } = {}
+	for valley, plateauHeight in sculpt.PlateauHeights do
+		path, heights[valley] = reliefRampPath(sculpt, plateauHeight)
+	end
+	local ramps = { path = path, heights = heights }
+	reliefRampCache[sculpt] = ramps
+	return ramps
+end
 
 -- Montée (m) d'un changement de pente `grade` qui commence à la distance 0 : raccord parabolique sur Shoulder m.
-local function reliefShoulder(d: number, grade: number): number
-	local a = SCULPT.Shoulder
+local function reliefShoulder(sculpt: ReliefSculpt, d: number, grade: number): number
+	local a = sculpt.Shoulder
 	if d <= 0 then
 		return 0
 	elseif d < a then
@@ -408,14 +455,14 @@ local function reliefShoulder(d: number, grade: number): number
 end
 
 -- Hauteur (m) d'un talus à la distance d (m) du bord de sa forme.
-local function reliefTalus(d: number, talus: { { number } }): number
+local function reliefTalus(sculpt: ReliefSculpt, d: number, talus: { { number } }): number
 	local rise, previous = 0, 0
 	for _, step in talus do
-		rise += reliefShoulder(d - step[1], step[2] - previous)
+		rise += reliefShoulder(sculpt, d - step[1], step[2] - previous)
 		previous = step[2]
 	end
-	if d > SCULPT.Reach then
-		rise += SCULPT.ReachRise * reliefSmooth((d - SCULPT.Reach) / SCULPT.ReachRun)
+	if d > sculpt.Reach then
+		rise += sculpt.ReachRise * reliefSmooth((d - sculpt.Reach) / sculpt.ReachRun)
 	end
 	return rise
 end
@@ -430,23 +477,27 @@ local function reliefSegment(x: number, z: number, a: Vector2, b: Vector2): (num
 	return math.sqrt(dx * dx + dz * dz), u
 end
 
--- Une forme : hauteur imposée `target` (+ `bump`) à la distance d, talus `cut` et `fill` (× `rough`) ; `rank` > 0 :
--- hauteur exacte dedans (d = 0), prioritaire selon le rang (à rang égal, la plus haute).
+-- Une forme : hauteur imposée `target` (+ `bump`) à la distance d, talus `cut` (nil : remblai seul, jamais de déblai)
+-- et `fill` (× `rough`) ; `rank` > 0 : hauteur exacte dedans (d = 0), prioritaire selon le rang (à rang égal, la plus
+-- haute).
 local function reliefShape(
+	sculpt: ReliefSculpt,
 	env: ReliefEnvelope,
 	d: number,
 	target: number,
-	cut: { { number } },
+	cut: { { number } }?,
 	fill: { { number } },
 	bump: number,
 	rough: number,
 	rank: number
 )
-	if d > SCULPT.Reach + SCULPT.ReachRun then
+	if d > sculpt.Reach + sculpt.ReachRun then
 		return
 	end
-	env.cut = math.min(env.cut, target + bump + reliefTalus(d, cut) * rough)
-	env.fill = math.max(env.fill, target + bump - reliefTalus(d, fill) * rough)
+	if cut then
+		env.cut = math.min(env.cut, target + bump + reliefTalus(sculpt, d, cut) * rough)
+	end
+	env.fill = math.max(env.fill, target + bump - reliefTalus(sculpt, d, fill) * rough)
 	env.near = math.min(env.near, d)
 	if rank > 0 and d <= 0 then
 		if rank > env.pinRank then
@@ -470,11 +521,56 @@ local function reliefZoneDistance(x: number, z: number): number
 	return best
 end
 
--- Ajoute à `env` les formes modelées d'UNE vallée au point (x, z) de son repère (mètres).
-local function reliefSculptInto(env: ReliefEnvelope, x: number, z: number)
-	local reach = SCULPT.Reach + SCULPT.ReachRun
-	local rough = 1 + SCULPT.Roughness * math.noise(x / SCULPT.RoughScale, z / SCULPT.RoughScale, SCULPT.RoughSeed)
-	local pMin, pMax, ramp = SCULPT.PlateauMin, SCULPT.PlateauMax, RELIEF_RAMP_PATH
+-- Distance (m) au parvis d'un portail dans le repère du rail : `t` = distance au plan de la façade vers l'intérieur
+-- (>= 0), `lateral` = distance à l'axe du rail (>= 0). Parvis : trapèze de demi-largeur PortalApronHalf (t = 0) à
+-- PortalApronHalfFront (t = PortalApronDepth).
+local function reliefApronDistance(sculpt: ReliefSculpt, t: number, lateral: number): number
+	local depth, near, far = sculpt.PortalApronDepth, sculpt.PortalApronHalf, sculpt.PortalApronHalfFront
+	if t <= depth and lateral <= near + (far - near) * t / depth then
+		return 0
+	end
+	local p = Vector2.new(t, lateral)
+	local slanted = reliefSegment(p.X, p.Y, Vector2.new(0, near), Vector2.new(depth, far))
+	local front = reliefSegment(p.X, p.Y, Vector2.new(depth, 0), Vector2.new(depth, far))
+	return math.min(slanted, front)
+end
+
+-- Voie ferrée : tranchée (bande + parvis) entre les plans des façades ; derrière chaque façade, remblai seul (crête au-
+-- dessus du tunnel). RailEnds = "Round" (relief-2) : bouts arrondis, ni parvis ni remblai.
+local function reliefRailInto(sculpt: ReliefSculpt, env: ReliefEnvelope, x: number, z: number, rough: number)
+	local from, to = sculpt.RailFrom, sculpt.RailTo
+	local distance, u = reliefSegment(x, z, from, to)
+	if sculpt.RailEnds ~= "Portal" then
+		local d = math.max(0, distance - sculpt.RailHalfWidth)
+		reliefShape(sculpt, env, d, sculpt.RailHeight, sculpt.RailCut, sculpt.VillageFill, 0, rough, 0)
+		return
+	end
+	local length = (to - from).Magnitude
+	local axis = (to - from) / length
+	local lateral = math.abs((x - from.X) * axis.Y - (z - from.Y) * axis.X) -- distance à la droite du rail
+	if u >= 0 and u <= 1 then
+		local d = math.max(0, lateral - sculpt.RailHalfWidth)
+		d = math.min(d, reliefApronDistance(sculpt, u * length, lateral))
+		d = math.min(d, reliefApronDistance(sculpt, (1 - u) * length, lateral))
+		reliefShape(sculpt, env, d, sculpt.RailHeight, sculpt.RailCut, sculpt.VillageFill, 0, rough, 0)
+	else
+		local behind = if u < 0 then -u * length else (u - 1) * length
+		if behind > sculpt.PortalBackLimit then
+			return
+		end
+		local dx = math.max(0, behind - sculpt.PortalBackDepth)
+		local dz = math.max(0, lateral - sculpt.PortalBackHalf)
+		local d = math.sqrt(dx * dx + dz * dz)
+		reliefShape(sculpt, env, d, sculpt.RailHeight + sculpt.PortalCover, nil, sculpt.VillageFill, 0, rough, 0)
+	end
+end
+
+-- Ajoute à `env` les formes modelées de la vallée `valley` (1 à 6) au point (x, z) de son repère (mètres).
+local function reliefSculptInto(sculpt: ReliefSculpt, env: ReliefEnvelope, x: number, z: number, valley: number)
+	local reach = sculpt.Reach + sculpt.ReachRun
+	local rough = 1 + sculpt.Roughness * math.noise(x / sculpt.RoughScale, z / sculpt.RoughScale, sculpt.RoughSeed)
+	local ramps = reliefRamps(sculpt)
+	local pMin, pMax, ramp = sculpt.PlateauMin, sculpt.PlateauMax, ramps.path
 	local sMinX, sMaxX, sMinZ = pMin.X, pMax.X, pMin.Y
 	for _, point in ramp do
 		sMinX, sMaxX, sMinZ = math.min(sMinX, point.X), math.max(sMaxX, point.X), math.min(sMinZ, point.Y)
@@ -482,47 +578,57 @@ local function reliefSculptInto(env: ReliefEnvelope, x: number, z: number)
 	if x >= sMinX - reach and x <= sMaxX + reach and z >= sMinZ - reach and z <= pMax.Y + reach then
 		env.guard = true
 		local plateau = reliefRectDistance(x, z, pMin, pMax)
-		reliefShape(env, plateau, SCULPT.PlateauHeight, SCULPT.SummitCut, SCULPT.SummitFill, 0, rough, 2)
+		local plateauHeight = sculpt.PlateauHeights[valley]
+		reliefShape(sculpt, env, plateau, plateauHeight, sculpt.SummitCut, sculpt.SummitFill, 0, rough, 2)
+		local rampHeights = ramps.heights[valley]
 		for index = 2, #ramp do
 			local a, b = ramp[index - 1], ramp[index]
 			local distance, u = reliefSegment(x, z, a, b)
-			local h0, h1 = RELIEF_RAMP_HEIGHTS[index - 1], RELIEF_RAMP_HEIGHTS[index]
+			local h0, h1 = rampHeights[index - 1], rampHeights[index]
 			local target = h0 + (h1 - h0) * math.clamp(u, 0, 1)
-			local lateral = distance - SCULPT.RampHalfWidth
+			local lateral = distance - sculpt.RampHalfWidth
 			local berm = 0
-			if u > 0 and u < 1 and lateral > 0 and lateral < SCULPT.BermWidth then
-				local fade = reliefSmooth(math.min(u, 1 - u) * (b - a).Magnitude / SCULPT.BermFade)
-				berm = SCULPT.BermHeight * fade * math.sin(math.pi * lateral / SCULPT.BermWidth) ^ 2
+			if u > 0 and u < 1 and lateral > 0 and lateral < sculpt.BermWidth then
+				local fade = reliefSmooth(math.min(u, 1 - u) * (b - a).Magnitude / sculpt.BermFade)
+				berm = sculpt.BermHeight * fade * math.sin(math.pi * lateral / sculpt.BermWidth) ^ 2
 			end
 			-- Hauteur exacte seulement en face du tronçon (pas dans les bouts arrondis : aucune marche aux virages).
 			local rank = if u >= 0 and u <= 1 then 1 else 0
-			reliefShape(env, math.max(0, lateral), target, SCULPT.SummitCut, SCULPT.SummitFill, berm, rough, rank)
+			reliefShape(
+				sculpt,
+				env,
+				math.max(0, lateral),
+				target,
+				sculpt.SummitCut,
+				sculpt.SummitFill,
+				berm,
+				rough,
+				rank
+			)
 		end
 	end
-	local vMin, vMax = SCULPT.VillageMin, SCULPT.VillageMax
-	local rFrom, rTo = SCULPT.RailFrom, SCULPT.RailTo
+	local vMin, vMax = sculpt.VillageMin, sculpt.VillageMax
+	local rFrom, rTo = sculpt.RailFrom, sculpt.RailTo
 	local vMinX, vMaxX = math.min(vMin.X, rFrom.X, rTo.X), math.max(vMax.X, rFrom.X, rTo.X)
 	local vMinZ, vMaxZ = math.min(vMin.Y, rFrom.Y, rTo.Y), math.max(vMax.Y, rFrom.Y, rTo.Y)
 	if x >= vMinX - reach and x <= vMaxX + reach and z >= vMinZ - reach and z <= vMaxZ + reach then
-		local floor = reliefVillageFloor(math.clamp(z, vMin.Y, vMax.Y))
+		local floor = reliefVillageFloor(math.clamp(z, vMin.Y, vMax.Y), sculpt)
 		local village = reliefRectDistance(x, z, vMin, vMax)
-		reliefShape(env, village, floor, SCULPT.VillageCut, SCULPT.VillageFill, 0, rough, 0)
-		local rail = reliefSegment(x, z, rFrom, rTo)
-		local d = math.max(0, rail - SCULPT.RailHalfWidth)
-		reliefShape(env, d, SCULPT.RailHeight, SCULPT.RailCut, SCULPT.VillageFill, 0, rough, 0)
+		reliefShape(sculpt, env, village, floor, sculpt.VillageCut, sculpt.VillageFill, 0, rough, 0)
+		reliefRailInto(sculpt, env, x, z, rough)
 	end
 end
 
 -- Hauteur finale (m) : dans une forme prioritaire, sa hauteur exacte ; sinon `h` (relief naturel) bornée par
 -- l'enveloppe, le remblai l'emportant en cas de conflit. `zoneDistance` : reliefZoneDistance dans le repère de la
 -- vallée la plus proche (garde des formes du sommet).
-local function reliefSculptApply(h: number, env: ReliefEnvelope, zoneDistance: number): number
+local function reliefSculptApply(sculpt: ReliefSculpt, h: number, env: ReliefEnvelope, zoneDistance: number): number
 	if env.near == math.huge then
 		return h
 	end
 	local sculpted = if env.pinRank > 0 then env.pin else math.max(math.min(h, env.cut), env.fill)
 	if env.guard then
-		sculpted = h + (sculpted - h) * reliefSmooth((zoneDistance - SCULPT.GuardStart) / SCULPT.GuardRun)
+		sculpted = h + (sculpted - h) * reliefSmooth((zoneDistance - sculpt.GuardStart) / sculpt.GuardRun)
 	end
 	return sculpted
 end
@@ -835,15 +941,40 @@ end
 
 local RELIEF_VERSION: string = TEMPLATE.ReliefVersion
 
--- Enveloppe du relief modelé au point monde (x, z) en mètres : formes des 6 vallées (chacune dans son repère).
-local function worldSculpt(x: number, z: number): ReliefEnvelope
+-- Jeux de formes des versions PRÉCÉDENTES du relief modelé, recopiés ici (hors bloc RELIEF) : RELIEF_ONLY compare la
+-- carte existante (attribut ReliefVersion) au relief du code et ne réécrit que les blocs qui changent. Seules les
+-- valeurs différentes de TEMPLATE.Sculpt sont données (contrôle : py -I tools/studio/check_relief_footprints.py, qui
+-- relit cette table et la compare au miroir Python de relief-2, commit dd46f14).
+local function previousSculpt(overrides: { [string]: any }): ReliefSculpt
+	local sculpt = table.clone(SCULPT) :: any
+	for key, value in overrides do
+		sculpt[key] = value
+	end
+	return sculpt :: ReliefSculpt
+end
+local PREVIOUS_SCULPTS: { [string]: ReliefSculpt } = {
+	-- >>> PREVIOUS relief-2
+	["relief-2"] = previousSculpt({
+		PlateauHeights = { 96, 96, 96, 96, 96, 96 },
+		SummitCut = { { 0, 0.5 }, { 18, 1.2 }, { 32, 2.75 }, { 60, 5 } },
+		RailEnds = "Round",
+		Roughness = 0.2,
+		Reach = 170,
+	}),
+	-- <<< PREVIOUS relief-2
+}
+
+-- Enveloppe du relief modelé au point monde (x, z) en mètres : formes des 6 vallées (chacune dans son repère, avec la
+-- hauteur de replat de SA vallée) pour le jeu de formes `sculpt` (nil : celui du code).
+local function worldSculpt(x: number, z: number, sculpt: ReliefSculpt?): ReliefEnvelope
+	local sc = sculpt or SCULPT
 	local env = reliefNewEnvelope()
 	for _, place in VALLEYS do
 		local lx, lz = x - place.origin.X / SCALE, z - place.origin.Z / SCALE
 		if place.north then
 			lx, lz = -lx, -lz
 		end
-		reliefSculptInto(env, lx, lz)
+		reliefSculptInto(sc, env, lx, lz, place.index)
 	end
 	return env
 end
@@ -872,16 +1003,17 @@ end
 
 -- Hauteur (mètres au-dessus des fronts de neige) au point monde (x, z) en mètres, et « zone protégée » (zones de
 -- construction + marge, formes du relief modelé : toujours Snow). natural = true : relief d'avant le modelage
--- (relief-1), pour RELIEF_ONLY.
-local function worldHeight(x: number, z: number, natural: boolean?): (number, boolean)
+-- (relief-1), pour RELIEF_ONLY. `sculpt` : jeu de formes (nil : celui du code ; PREVIOUS_SCULPTS pour RELIEF_ONLY).
+local function worldHeight(x: number, z: number, natural: boolean?, sculpt: ReliefSculpt?): (number, boolean)
 	local height, protected = worldHeightNatural(x, z)
 	if natural then
 		return height, protected
 	end
-	local env = worldSculpt(x, z)
+	local sc = sculpt or SCULPT
+	local env = worldSculpt(x, z, sc)
 	if env.near < math.huge then
 		local lx, lz = nearestValleyLocal(x, z)
-		height = reliefSculptApply(height, env, reliefZoneDistance(lx, lz))
+		height = reliefSculptApply(sc, height, env, reliefZoneDistance(lx, lz))
 		protected = protected or env.near <= 0
 	end
 	return height, protected
@@ -952,9 +1084,17 @@ type ChunkStats = { filled: number, interior: number, rock: number, columns: num
 
 -- Un bloc de CHUNK x CHUNK colonnes : hauteurs (avec une bordure pour la pente), plage verticale utile, voxels.
 -- onlyIfChanged (RELIEF_ONLY) : rien n'est écrit si aucune colonne (bordure comprise) n'a une hauteur ou une
--- protection différente entre le relief naturel et le relief modelé ; sinon la colonne entière du bloc est d'abord
--- vidée (le terrain abaissé ne garde aucun voxel au-dessus). Renvoie true si le bloc a été écrit.
-local function writeChunk(terrain: Terrain, x0: number, z0: number, stats: ChunkStats, onlyIfChanged: boolean?): boolean
+-- protection différente entre le relief de la carte existante (`previous` : jeu de formes de sa version, nil = relief
+-- naturel) et le relief du code ; sinon la colonne entière du bloc est d'abord vidée (le terrain abaissé ne garde aucun
+-- voxel au-dessus). Renvoie true si le bloc a été écrit.
+local function writeChunk(
+	terrain: Terrain,
+	x0: number,
+	z0: number,
+	stats: ChunkStats,
+	onlyIfChanged: boolean?,
+	previous: ReliefSculpt?
+): boolean
 	local size = CHUNK + 2
 	local heights: { { number } } = table.create(size)
 	local protectedGrid: { { boolean } } = table.create(size)
@@ -969,7 +1109,7 @@ local function writeChunk(terrain: Terrain, x0: number, z0: number, stats: Chunk
 			row[j] = GROUND_Y + h * SCALE
 			prow[j] = protected
 			if not changed then
-				local h0, protected0 = worldHeight(cx, cz, true)
+				local h0, protected0 = worldHeight(cx, cz, previous == nil, previous)
 				changed = math.abs(h - h0) * SCALE > 1e-3 or protected ~= protected0
 			end
 		end
@@ -1907,13 +2047,15 @@ local function runVegetationOnly(startedAt: number): string
 	return summary
 end
 
--- RELIEF_ONLY : réécrit les blocs de terrain que le relief modelé change (comparaison naturel / modelé) puis la forêt.
--- Accepté sur une carte relief-1 (ou sans attribut) ou déjà RELIEF_VERSION (idempotent) ; refusé sur une autre version
--- (ses blocs modelés ne seraient pas tous réécrits : lancer l'outil complet).
+-- RELIEF_ONLY : réécrit les blocs de terrain que le relief modelé change puis la forêt. Carte relief-1 (ou sans
+-- attribut) ou déjà RELIEF_VERSION (idempotent) : comparaison relief naturel / relief du code. Carte d'une version
+-- précédente connue (PREVIOUS_SCULPTS, relief-2) : comparaison relief de cette version / relief du code (les blocs
+-- modelés autrefois et rendus au naturel sont aussi réécrits). Autre version : refusé (lancer l'outil complet).
 local function runReliefOnly(startedAt: number): string
 	local map = existingMap("RELIEF_ONLY")
 	local before = mapReliefVersion(map)
-	if before ~= RELIEF_LEGACY and before ~= RELIEF_VERSION then
+	local previous: ReliefSculpt? = if before == RELIEF_VERSION then nil else PREVIOUS_SCULPTS[before]
+	if before ~= RELIEF_LEGACY and before ~= RELIEF_VERSION and previous == nil then
 		error(
 			`[BuildMountain] RELIEF_ONLY : relief de la carte {before}, outil {RELIEF_VERSION} : lancer l'outil complet : rien n'a été modifié`
 		)
@@ -1926,7 +2068,7 @@ local function runReliefOnly(startedAt: number): string
 	local done, written, lastReport = 0, 0, 0
 	for bx = 0, blocksX - 1 do
 		for bz = 0, blocksZ - 1 do
-			if writeChunk(terrain, TERRAIN_MIN.X + bx * BLOCK, TERRAIN_MIN.Z + bz * BLOCK, stats, true) then
+			if writeChunk(terrain, TERRAIN_MIN.X + bx * BLOCK, TERRAIN_MIN.Z + bz * BLOCK, stats, true, previous) then
 				written += 1
 			end
 			done += 1

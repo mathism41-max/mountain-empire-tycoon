@@ -27,9 +27,10 @@
 -- Lighting.MET_SilhouetteMaskOff = true -> tout est rendu (comparaison avant / après).
 -- Compteurs sur ce module : SilhouetteParts, SilhouetteZones, SilhouetteHidden, SilhouetteNear (zones proches,
 -- « V1:Plateau,V1:Ramp3 »).
--- Relief modelé relief-2 (DEC-062) : zones choisies par SilhouetteRules.MaskZones d'après l'attribut ReliefVersion de
--- MET_Map et celui du Model de la silhouette (relus à chaque recherche) : carte relief-2 -> le village et la tranchée
--- de la voie ferrée s'ajoutent ; silhouette régénérée par l'Art sur le même relief -> plus aucun masquage.
+-- Relief modelé relief-2 et relief-3 (DEC-062) : zones choisies PAR VALLÉE (hauteur de replat propre à chacune) par
+-- SilhouetteRules.MaskZones d'après l'attribut ReliefVersion de MET_Map et celui du Model de la silhouette (relus à
+-- chaque recherche) : carte modelée -> le village et la tranchée de la voie ferrée s'ajoutent ; silhouette régénérée
+-- par l'Art sur le même relief -> plus aucun masquage.
 -- Compteur : SilhouetteRelief (« carte|silhouette »).
 
 local CollectionService = game:GetService("CollectionService")
@@ -180,7 +181,7 @@ local maskModel: Instance? = nil
 local maskParts: { MaskPart } = {}
 local maskZones: { MaskZone } = {}
 local maskValleys: { [number]: boolean } = {}
-local localZones: { SilhouetteRules.Zone } = {}
+local localZones: { [number]: { SilhouetteRules.Zone } } = {} -- par vallée (relief-3 : planchers propres à chacune)
 local maskReliefKey: string? = nil -- « version de la carte|version de la silhouette » des zones en cours
 
 local function maskOff(): boolean
@@ -249,7 +250,11 @@ local function rescanMask()
 	local key = `{mapRelief or World.ReliefLegacyVersion}|{meshRelief or "-"}`
 	if key ~= maskReliefKey then
 		maskReliefKey = key
-		localZones = SilhouetteRules.MaskZones(World.StudsPerMeter, MASK.MarginStuds, mapRelief, meshRelief)
+		localZones = {}
+		for index = 1, World.ValleyCount do
+			localZones[index] =
+				SilhouetteRules.MaskZones(World.StudsPerMeter, MASK.MarginStuds, mapRelief, meshRelief, index)
+		end
 		table.clear(maskZones)
 		table.clear(maskValleys)
 		script:SetAttribute("SilhouetteRelief", key)
@@ -259,7 +264,7 @@ local function rescanMask()
 			local origin = valleyOrigin(index)
 			if origin then
 				maskValleys[index] = true
-				for _, zone in localZones do
+				for _, zone in localZones[index] or {} do
 					table.insert(maskZones, {
 						label = `V{index}:{zone.name}`,
 						box = SilhouetteRules.WorldBox(origin, zone, MASK.HeightStuds, MASK.BelowStuds),

@@ -9,9 +9,10 @@
 -- modelée (replat ou rampe du sentier, dans n'importe laquelle des 6 vallées) dont la boîte recoupe la sienne ; elle
 -- revient au-delà de ShowRadius (hystérésis). Valeurs : Config/DistantView.SilhouetteMask. Appliqué par
 -- Controllers/DistantViewController. Testé par tests/unit/SummitLot2.spec et tests/unit/Relief.spec.
--- Relief modelé relief-2 (DEC-062, ValleyTemplate.Sculpt) : le replat, la rampe ET le village (terrasses, tranchée de la
--- voie ferrée) sont creusés dans la carte ; tant que la silhouette n'est pas régénérée par l'Art (attribut
+-- Relief modelé relief-2 / relief-3 (DEC-062, ValleyTemplate.Sculpt) : le replat, la rampe ET le village (terrasses,
+-- tranchée de la voie ferrée) sont creusés dans la carte ; tant que la silhouette n'est pas régénérée par l'Art (attribut
 -- ReliefVersion du Model MassifSilhouetteMesh égal à celui de MET_Map), le village est masqué lui aussi (MaskZones).
+-- relief-3 : plancher du replat et de la rampe PAR VALLÉE (zones calculées pour une vallée, `valley` 1 à 6).
 --
 -- Pourquoi c'est sans trou : à moins de ShowRadius (600) studs d'une zone, le moteur dessine toujours le VRAI terrain de
 -- cette zone (coupure à ≈ 700 studs en qualité basse, ≈ 1 400 en qualité maximale) ; le reste des pièces masquées est
@@ -35,9 +36,10 @@ local function rectOf(a: Vector2, b: Vector2, half: number): (Vector2, Vector2)
 		Vector2.new(math.max(a.X, b.X) + half, math.max(a.Y, b.Y) + half)
 end
 
--- Zones modelées (repère local, studs) pour `s` studs par mètre : le replat (élargi de `margin`) et chaque tronçon de la
--- rampe (largeur praticable + bourrelets + `margin`). Relief coupé : aucune zone.
-function SilhouetteRules.LocalZones(s: number, margin: number, config: Summit.SummitConfig?): { Zone }
+-- Zones modelées de la vallée `valley` (repère local, studs) pour `s` studs par mètre : le replat (élargi de `margin`)
+-- et chaque tronçon de la rampe (largeur praticable + bourrelets + `margin`). Relief coupé : aucune zone. Les
+-- rectangles sont les mêmes dans les 6 vallées ; seuls les planchers changent.
+function SilhouetteRules.LocalZones(s: number, margin: number, valley: number, config: Summit.SummitConfig?): { Zone }
 	local c = config or Summit
 	local relief = c.Relief
 	local zones: { Zone } = {}
@@ -49,10 +51,10 @@ function SilhouetteRules.LocalZones(s: number, margin: number, config: Summit.Su
 		name = "Plateau",
 		min = relief.PlateauMin * s - Vector2.new(m, m),
 		max = relief.PlateauMax * s + Vector2.new(m, m),
-		floor = relief.PlateauHeightMeters * s,
+		floor = SummitGeometry.PlateauHeight(valley, c) * s,
 	})
 	local points = c.Trail
-	local heights = SummitGeometry.TrailHeights(c)
+	local heights = SummitGeometry.TrailHeights(valley, c)
 	local half = relief.TrailWidthStuds / 2 + relief.BermStuds + m
 	for index = c.RampFrom, #points - 1 do
 		local ha, hb = heights[index], heights[index + 1]
@@ -64,8 +66,9 @@ function SilhouetteRules.LocalZones(s: number, margin: number, config: Summit.Su
 	return zones
 end
 
--- Zones du village (relief-2, repère local, studs) pour `s` studs par mètre : le cœur en terrasses (plancher = sa
--- terrasse la plus basse) et la tranchée de la voie ferrée (jusqu'aux tunnels), élargis de `margin`.
+-- Zones du village (relief-2 et relief-3, repère local, studs) pour `s` studs par mètre : le cœur en terrasses
+-- (plancher = sa terrasse la plus basse) et la tranchée de la voie ferrée (jusqu'aux façades des tunnels, parvis
+-- compris), élargis de `margin`.
 function SilhouetteRules.VillageZones(s: number, margin: number): { Zone }
 	local sculpt = ValleyTemplate.Sculpt
 	local m = math.max(0, margin)
@@ -73,7 +76,8 @@ function SilhouetteRules.VillageZones(s: number, margin: number): { Zone }
 	for _, point in sculpt.VillageProfile do
 		lowest = math.min(lowest, point[2])
 	end
-	local railLo, railHi = rectOf(sculpt.RailFrom * s, sculpt.RailTo * s, sculpt.RailHalfWidth * s + m)
+	local railHalf = math.max(sculpt.RailHalfWidth, sculpt.PortalApronHalfFront)
+	local railLo, railHi = rectOf(sculpt.RailFrom * s, sculpt.RailTo * s, railHalf * s + m)
 	return {
 		{
 			name = "Village",
@@ -85,22 +89,24 @@ function SilhouetteRules.VillageZones(s: number, margin: number): { Zone }
 	}
 end
 
--- Zones à masquer selon la carte et la silhouette : `mapRelief` = attribut World.ReliefVersionAttribute de MET_Map,
--- `meshRelief` = même attribut sur le Model de la silhouette (posé par l'Art quand elle est régénérée sur ce relief).
--- Silhouette régénérée pour cette carte : aucune zone (plus rien ne dépasse). Sinon : replat et rampe (LocalZones),
--- plus le village si la carte est en relief modelé du code (ValleyTemplate.ReliefVersion).
+-- Zones à masquer dans la vallée `valley` selon la carte et la silhouette : `mapRelief` = attribut
+-- World.ReliefVersionAttribute de MET_Map, `meshRelief` = même attribut sur le Model de la silhouette (posé par l'Art
+-- quand elle est régénérée sur ce relief). Silhouette régénérée pour cette carte : aucune zone (plus rien ne dépasse).
+-- Sinon : replat et rampe (LocalZones), plus le village si la carte contient le relief modelé
+-- (ValleyTemplate.IsSculptedRelief : relief-2 ou relief-3).
 function SilhouetteRules.MaskZones(
 	s: number,
 	margin: number,
 	mapRelief: unknown,
 	meshRelief: unknown,
+	valley: number,
 	config: Summit.SummitConfig?
 ): { Zone }
 	if meshRelief ~= nil and meshRelief == mapRelief then
 		return {}
 	end
-	local zones = SilhouetteRules.LocalZones(s, margin, config)
-	if mapRelief == ValleyTemplate.ReliefVersion then
+	local zones = SilhouetteRules.LocalZones(s, margin, valley, config)
+	if ValleyTemplate.IsSculptedRelief(mapRelief) then
 		for _, zone in SilhouetteRules.VillageZones(s, margin) do
 			table.insert(zones, zone)
 		end

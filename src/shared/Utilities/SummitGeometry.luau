@@ -52,13 +52,21 @@ function SummitGeometry.RampStartHeight(config: Summit.SummitConfig?): number
 	return ValleyTemplate.HeightMeters(start.X, start.Y)
 end
 
--- Hauteur prévue de la surface (mètres) à chaque point du sentier : nil avant RampFrom (terrain existant), puis
--- interpolée sur la longueur cumulée jusqu'au replat (dernier point = PlateauHeightMeters).
-function SummitGeometry.TrailHeights(config: Summit.SummitConfig?, startHeight: number?): { number? }
+-- Hauteur (mètres au-dessus de l'Origin) du replat de la vallée `valley` (1 à 6 ; relief-3 : une par vallée).
+function SummitGeometry.PlateauHeight(valley: number, config: Summit.SummitConfig?): number
+	local heights = (config or Summit).Relief.PlateauHeightsMeters
+	local h = if typeof(valley) == "number" then heights[valley] else nil
+	assert(h ~= nil, "[SummitGeometry] vallée 1 à " .. #heights .. " attendue")
+	return h
+end
+
+-- Hauteur prévue de la surface (mètres) à chaque point du sentier de la vallée `valley` : nil avant RampFrom (terrain
+-- existant), puis interpolée sur la longueur cumulée jusqu'au replat (dernier point = PlateauHeight(valley)).
+function SummitGeometry.TrailHeights(valley: number, config: Summit.SummitConfig?, startHeight: number?): { number? }
 	local c = config or Summit
 	local points = c.Trail
 	local h0 = startHeight or SummitGeometry.RampStartHeight(c)
-	local h1 = c.Relief.PlateauHeightMeters
+	local h1 = SummitGeometry.PlateauHeight(valley, c)
 	local total = lengthOf(points, c.RampFrom, #points)
 	local heights: { number? } = {}
 	local walked = 0
@@ -75,12 +83,12 @@ function SummitGeometry.TrailHeights(config: Summit.SummitConfig?, startHeight: 
 	return heights
 end
 
--- Pente moyenne de la rampe (dénivelé / longueur à plat).
-function SummitGeometry.RampGrade(config: Summit.SummitConfig?, startHeight: number?): number
+-- Pente moyenne de la rampe de la vallée `valley` (dénivelé / longueur à plat).
+function SummitGeometry.RampGrade(valley: number, config: Summit.SummitConfig?, startHeight: number?): number
 	local c = config or Summit
 	local _, ramp = SummitGeometry.TrailLength(c)
 	local h0 = startHeight or SummitGeometry.RampStartHeight(c)
-	return if ramp > 0 then (c.Relief.PlateauHeightMeters - h0) / ramp else math.huge
+	return if ramp > 0 then (SummitGeometry.PlateauHeight(valley, c) - h0) / ramp else math.huge
 end
 
 local function v3(p: Vector2, h: number, s: number): Vector3
@@ -93,18 +101,24 @@ local function yawFrame(center: Vector3, dir: Vector2): CFrame
 end
 
 -- Vrai si le serveur doit encore modeler le replat et la rampe au démarrage (mode provisoire) : replat actif, repli
--- autorisé et carte plus ancienne que le relief modelé du code (`mapReliefVersion` = attribut
--- World.ReliefVersionAttribute de MET_Map, nil = « relief-1 »). Carte relief-2 : le replat est déjà dans le terrain.
+-- autorisé et carte SANS relief modelé (`mapReliefVersion` = attribut World.ReliefVersionAttribute de MET_Map, nil =
+-- « relief-1 »). Carte relief-2 ou relief-3 (ValleyTemplate.SculptedReliefVersions) : le replat est déjà dans le
+-- terrain (relief-2 : à 96 m au lieu de la hauteur de la vallée, jusqu'à RELIEF_ONLY ; tout est posé par rayon).
 function SummitGeometry.NeedsRuntimeRelief(mapReliefVersion: unknown, config: Summit.SummitConfig?): boolean
 	local relief = (config or Summit).Relief
 	if not relief.Enabled or not relief.RuntimeFallback then
 		return false
 	end
-	return mapReliefVersion ~= ValleyTemplate.ReliefVersion
+	return not ValleyTemplate.IsSculptedRelief(mapReliefVersion)
 end
 
--- Opérations de relief (repère LOCAL de la vallée, studs) pour `s` studs par mètre.
-function SummitGeometry.ReliefOps(s: number, config: Summit.SummitConfig?, startHeight: number?): { ReliefOp }
+-- Opérations de relief (repère LOCAL de la vallée `valley`, studs) pour `s` studs par mètre.
+function SummitGeometry.ReliefOps(
+	s: number,
+	valley: number,
+	config: Summit.SummitConfig?,
+	startHeight: number?
+): { ReliefOp }
 	local c = config or Summit
 	local relief = c.Relief
 	local ops: { ReliefOp } = {}
@@ -118,7 +132,7 @@ function SummitGeometry.ReliefOps(s: number, config: Summit.SummitConfig?, start
 	local air = relief.AirHeightMeters * s
 	local width = relief.TrailWidthStuds
 	local fillWidth = width + 2 * relief.BermStuds
-	local plateauH = relief.PlateauHeightMeters * s
+	local plateauH = SummitGeometry.PlateauHeight(valley, c) * s
 
 	-- Replat : remblai sous la surface, déblai au-dessus (rectangle aligné sur le repère de la vallée).
 	local pMin, pMax = relief.PlateauMin, relief.PlateauMax
@@ -141,7 +155,7 @@ function SummitGeometry.ReliefOps(s: number, config: Summit.SummitConfig?, start
 
 	-- Rampe : un remblai incliné par tronçon (dessus = surface), déblai par tranches verticales, paliers aux virages.
 	local points = c.Trail
-	local heights = SummitGeometry.TrailHeights(c, startHeight)
+	local heights = SummitGeometry.TrailHeights(valley, c, startHeight)
 	for index = c.RampFrom, #points - 1 do
 		local a2, b2 = points[index], points[index + 1]
 		local ha, hb = heights[index] :: number, heights[index + 1] :: number
@@ -232,11 +246,12 @@ function SummitGeometry.FootprintCorners(op: ReliefOp): { Vector2 }
 end
 
 -- Jalons (spec §2.2 point 2) : tous les PoleSpacingMeters le long du sentier à partir de PoleFirstIndex, décalés de
--- PoleSideStuds sur le bord gauche du sens de la montée. Hauteur prévue sur la rampe, nil ailleurs (terrain existant).
-function SummitGeometry.Poles(s: number, config: Summit.SummitConfig?, startHeight: number?): { Pole }
+-- PoleSideStuds sur le bord gauche du sens de la montée. Hauteur prévue sur la rampe de la vallée `valley`, nil
+-- ailleurs (terrain existant).
+function SummitGeometry.Poles(s: number, valley: number, config: Summit.SummitConfig?, startHeight: number?): { Pole }
 	local c = config or Summit
 	local points = c.Trail
-	local heights = SummitGeometry.TrailHeights(c, startHeight)
+	local heights = SummitGeometry.TrailHeights(valley, c, startHeight)
 	local poles: { Pole } = {}
 	local spacing = c.PoleSpacingMeters
 	local side = c.PoleSideStuds / s

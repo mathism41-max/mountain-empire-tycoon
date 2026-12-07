@@ -13,14 +13,16 @@
 --   Summit_B, au sol du replat ; façade vers −Z ; tous les blocs sont posés au MÊME CFrame (pivot = origine).
 --
 -- Relief (D2 : terrain fixe fait main ; hors du gabarit de la vallée, CONSTRUCTION_ENCADREE §8 point 4) : depuis
--- DEC-062, le replat et la rampe du sentier sont INTÉGRÉS À LA CARTE (relief modelé « relief-2 » du bloc RELIEF,
+-- DEC-062, le replat et la rampe du sentier sont INTÉGRÉS À LA CARTE (relief modelé du bloc RELIEF,
 -- ValleyTemplate.Sculpt, écrit par tools/studio/BuildMountain.luau, talus naturels) dans les 6 vallées (DEC-011).
--- Sculpt reprend ces valeurs (replat, hauteur, Trail[RampFrom..]) : test Relief.spec. `Relief.Enabled` dit que le
--- replat existe (zones du masque de la silhouette, visiteurs vus depuis le sommet). `Relief.RuntimeFallback` : sur une
--- carte PLUS ANCIENNE (attribut MET_Map.ReliefVersion absent ou différent, World.ReliefVersionAttribute), le serveur
--- modèle encore le replat et la rampe AU DÉMARRAGE (Terrain:FillBlock / FillCylinder, neige dessous, air dessus,
--- parois verticales), sans rien écrire dans la place ; sur une carte relief-2, il ne touche plus au terrain
--- (SummitGeometry.NeedsRuntimeRelief). Le relief ne touche AUCUNE zone du gabarit (pistes, remontées, front de neige) :
+-- Sculpt reprend ces valeurs (replat, hauteurs, Trail[RampFrom..]) : test Relief.spec. relief-3 : la hauteur du replat
+-- dépend de la VALLÉE (Relief.PlateauHeightsMeters = ValleyTemplate.Sculpt.PlateauHeights, index 1 à 6 ; lire
+-- SummitGeometry.PlateauHeight(valley)) ; replat, rampe, emplacements et sentier sont les mêmes partout (équité).
+-- `Relief.Enabled` dit que le replat existe (zones du masque de la silhouette, visiteurs vus depuis le sommet).
+-- `Relief.RuntimeFallback` : sur une carte SANS relief modelé (attribut MET_Map.ReliefVersion absent ou « relief-1 »,
+-- ValleyTemplate.IsSculptedRelief), le serveur modèle encore le replat et la rampe AU DÉMARRAGE (Terrain:FillBlock /
+-- FillCylinder, neige dessous, air dessus, parois verticales), sans rien écrire dans la place ; sur une carte relief-2
+-- ou relief-3, il ne touche plus au terrain (SummitGeometry.NeedsRuntimeRelief). Le relief ne touche AUCUNE zone du gabarit (pistes, remontées, front de neige) :
 -- la rampe commence au-dessus du gabarit (z >= 436 m, test SummitGeometry ; carte : check_relief_footprints.py).
 
 export type SummitBox = { center: Vector3, size: Vector3 } -- repère du chalet, studs
@@ -38,9 +40,9 @@ export type SummitBlockGeometry = {
 export type SummitTemporary = { asset: string, cframe: CFrame, size: Vector3 }
 
 export type SummitReliefConfig = {
-	Enabled: boolean, -- le replat existe (carte relief-2, ou modelage provisoire)
-	RuntimeFallback: boolean, -- carte plus ancienne que relief-2 : modelage provisoire au démarrage du serveur
-	PlateauHeightMeters: number, -- hauteur du replat au-dessus de l'Origin (même dans les 6 vallées)
+	Enabled: boolean, -- le replat existe (carte relief-2 ou relief-3, ou modelage provisoire)
+	RuntimeFallback: boolean, -- carte sans relief modelé (relief-1) : modelage provisoire au démarrage du serveur
+	PlateauHeightsMeters: { number }, -- hauteur du replat au-dessus de l'Origin, PAR VALLÉE (index 1 à 6)
 	PlateauMin: Vector2, -- rectangle du replat (mètres, repère de la vallée)
 	PlateauMax: Vector2,
 	FillDepthMeters: number, -- neige ajoutée sous la surface (remblai)
@@ -82,6 +84,8 @@ export type SummitConfig = {
 	VipGuestSize: Vector3, -- repli greybox de l'hôte (studs)
 	GuideRadiusStuds: number, -- PadGuide : une plaque du sommet n'est guidée qu'à cette distance à plat (secret, D9)
 }
+
+local ValleyTemplate = require(script.Parent.ValleyTemplate)
 
 local function box(cx: number, cy: number, cz: number, sx: number, sy: number, sz: number): SummitBox
 	return table.freeze({ center = Vector3.new(cx, cy, cz), size = Vector3.new(sx, sy, sz) })
@@ -234,8 +238,8 @@ local Summit: SummitConfig = {
 	CairnSize = Vector3.new(4, 5, 4),
 	-- Sentier (≈ 260 m depuis le portillon, ≈ 35 s de marche) : la gare du haut du télésiège d'Émile
 	-- (ValleyTemplate.Lines.EmileChair, -125 ; 330), le long du bord gauche du couloir (x = -156 m : marge plate du
-	-- gabarit, hors de toute zone, sans bruit), puis une rampe en deux tronçons (virage ouvert, pente ≈ 17 %) dans le
-	-- mur du cirque jusqu'au bord avant du replat, devant la pierre d'Émile.
+	-- gabarit, hors de toute zone, sans bruit), puis une rampe en deux tronçons (virage ouvert, pente ≈ 18 %, la même
+	-- dans les 6 vallées) dans le mur du cirque jusqu'au bord avant du replat, devant la pierre d'Émile.
 	Trail = {
 		Vector2.new(-132, 338), -- portillon, à côté de la gare du haut
 		Vector2.new(-156, 346),
@@ -258,7 +262,7 @@ local Summit: SummitConfig = {
 	Relief = {
 		Enabled = true,
 		RuntimeFallback = true,
-		PlateauHeightMeters = 96,
+		PlateauHeightsMeters = ValleyTemplate.Sculpt.PlateauHeights, -- relief-3 : une par vallée (gelée)
 		PlateauMin = Vector2.new(-84, 498),
 		PlateauMax = Vector2.new(84, 538),
 		FillDepthMeters = 40,

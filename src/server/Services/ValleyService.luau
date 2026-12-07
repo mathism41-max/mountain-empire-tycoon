@@ -128,7 +128,11 @@ local spawnOverride: SpawnOverride? = nil
 local FALLBACK_SPAWN_LIFT = 5
 -- SUM-02 : zones du sommet (replat, rampe) vues comme appartenant à leur vallée ; 40 studs de marge (chalet, belvédère).
 local VIEW_SUMMIT_MARGIN = 40
-local SUMMIT_VIEW_ZONES = SilhouetteRules.LocalZones(World.StudsPerMeter, VIEW_SUMMIT_MARGIN)
+-- Par vallée (relief-3 : planchers propres à chaque vallée ; seuls les rectangles à plat servent ici).
+local SUMMIT_VIEW_ZONES: { [number]: { SilhouetteRules.Zone } } = {}
+for index = 1, World.ValleyCount do
+	SUMMIT_VIEW_ZONES[index] = SilhouetteRules.LocalZones(World.StudsPerMeter, VIEW_SUMMIT_MARGIN, index)
+end
 
 -- ===== Indexation de la carte =====
 
@@ -506,7 +510,8 @@ function ValleyService.FindViewValleyAt(world: Vector3): number?
 		return index
 	end
 	for candidate, valley in valleys do
-		if SilhouetteRules.InAnyZone(BuildGeometry.ToLocal(valley.originCFrame, world), SUMMIT_VIEW_ZONES) then
+		local zones = SUMMIT_VIEW_ZONES[candidate]
+		if zones and SilhouetteRules.InAnyZone(BuildGeometry.ToLocal(valley.originCFrame, world), zones) then
 			return candidate
 		end
 	end

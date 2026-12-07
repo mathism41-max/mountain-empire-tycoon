@@ -88,7 +88,6 @@ local PADATTR = ClientContract.PadAttributes
 local SATTR = ClientContract.SummitAttributes
 local S = World.StudsPerMeter
 local IS_STUDIO = RunService:IsStudio()
-local PLATEAU_Y = Summit.Relief.PlateauHeightMeters * S -- studs au-dessus de l'Origin (hauteur prévue du replat)
 local RAY_ABOVE = 160 -- studs au-dessus de la hauteur prévue d'où part un rayon vers le sol
 local RAY_LENGTH = 420
 local ROOT_LIFT = 5 -- studs : racine du personnage au-dessus du sol à l'arrivée d'un trajet
@@ -139,6 +138,12 @@ end
 
 local function fireProgress(player: Player, event: { [string]: any })
 	Net.FireClient(Network.Names.ProgressEvent, player, event)
+end
+
+-- Hauteur prévue du replat de la vallée `index` (studs au-dessus de son Origin ; relief-3 : une par vallée). Sert de
+-- départ aux rayons et de repli sans terrain.
+local function plateauLocalY(index: number): number
+	return SummitGeometry.PlateauHeight(index) * S
 end
 
 -- Rayon vertical sur le TERRAIN seulement, au point local `p` (studs) de la vallée, à partir de `hintY` + RAY_ABOVE.
@@ -249,7 +254,8 @@ local function chaletLocal(session: Session, site: number): CFrame?
 	end
 	local ground = session.groundY[site]
 	if ground == nil then
-		ground = groundLocalY(session.index, Vector2.new(spot.x * S, spot.z * S), PLATEAU_Y) or PLATEAU_Y
+		local plateauY = plateauLocalY(session.index)
+		ground = groundLocalY(session.index, Vector2.new(spot.x * S, spot.z * S), plateauY) or plateauY
 		session.groundY[site] = ground
 	end
 	return SummitGeometry.ChaletLocalFrame(site, ground, S)
@@ -270,7 +276,8 @@ local function cairnWorld(index: number): Vector3?
 		return nil
 	end
 	local p = Summit.Cairn * S
-	local y = groundLocalY(index, p, PLATEAU_Y) or PLATEAU_Y
+	local plateauY = plateauLocalY(index)
+	local y = groundLocalY(index, p, plateauY) or plateauY
 	return origin:PointToWorldSpace(Vector3.new(p.X, y, p.Y))
 end
 
@@ -281,7 +288,8 @@ local function arrivalCFrame(index: number): CFrame?
 		return nil
 	end
 	local p = Summit.Arrival * S
-	local y = groundLocalY(index, p, PLATEAU_Y) or PLATEAU_Y
+	local plateauY = plateauLocalY(index)
+	local y = groundLocalY(index, p, plateauY) or plateauY
 	local at = Vector3.new(p.X, y + ROOT_LIFT, p.Y)
 	local facing = Vector3.new(Summit.ArrivalFacing.X, 0, Summit.ArrivalFacing.Y)
 	return origin * CFrame.lookAt(at, at + facing)
@@ -386,9 +394,10 @@ local function buildTrail(session: Session)
 	props.Name = "Trail"
 	props.Parent = session.folder
 	-- Jalons (≈ 20, tête rouge) : visibles avant la découverte, ils invitent à monter (§2.2).
-	for k, pole in SummitGeometry.Poles(S) do
+	local plateauY = plateauLocalY(session.index)
+	for k, pole in SummitGeometry.Poles(S, session.index) do
 		local p = pole.at * S
-		local hint = if pole.height then pole.height * S else PLATEAU_Y
+		local hint = if pole.height then pole.height * S else plateauY
 		local y = groundLocalY(session.index, p, hint)
 		if y then
 			local cf = origin * CFrame.new(p.X, y - 0.5, p.Y)
@@ -404,7 +413,7 @@ local function buildTrail(session: Session)
 	end
 	-- Pierre d'Émile (cairn) : s'en approcher suffit (aucun bouton).
 	local cairn = Summit.Cairn * S
-	local cairnY = groundLocalY(session.index, cairn, PLATEAU_Y) or PLATEAU_Y
+	local cairnY = groundLocalY(session.index, cairn, plateauY) or plateauY
 	local cairnModel = placeProp(
 		Summit.CairnAsset,
 		"Cairn",
@@ -479,7 +488,8 @@ local function ensureSignpost(session: Session, discovered: boolean)
 		return
 	end
 	local p = (Summit.Arrival + Summit.SignpostOffset) * S
-	local y = groundLocalY(session.index, p, PLATEAU_Y) or PLATEAU_Y
+	local plateauY = plateauLocalY(session.index)
+	local y = groundLocalY(session.index, p, plateauY) or plateauY
 	local cf = origin * CFrame.new(p.X, y, p.Y)
 	local post = Instance.new("Model")
 	post.Name = "Signpost"
@@ -1116,9 +1126,9 @@ end
 local RELIEF_OPS_PER_FRAME = 10
 
 local function applyRelief()
-	local ops = SummitGeometry.ReliefOps(S)
 	local terrain = Workspace.Terrain
 	local count = 0
+	local opCount = 0
 	local totalWork = 0
 	local worstSlice = 0
 	local perValley: { string } = {}
@@ -1126,6 +1136,8 @@ local function applyRelief()
 	for index = 1, World.ValleyCount do
 		local origin = ValleyService.GetOriginCFrame(index)
 		if origin then
+			local ops = SummitGeometry.ReliefOps(S, index) -- relief-3 : hauteur du replat de CETTE vallée
+			opCount = #ops
 			local valleyWork = 0
 			local sliceStart = os.clock()
 			for opIndex, op in ops do
@@ -1159,7 +1171,7 @@ local function applyRelief()
 		return math.floor(seconds * 1000 + 0.5)
 	end
 	print(
-		`[Summit] Relief du sommet modelé dans {count} vallée(s) ({#ops} opérations chacune), jamais sauvegardé : `
+		`[Summit] Relief du sommet modelé dans {count} vallée(s) ({opCount} opérations chacune), jamais sauvegardé : `
 			.. `calcul {ms(totalWork)} ms, pire tranche de {RELIEF_OPS_PER_FRAME} opérations {ms(worstSlice)} ms, `
 			.. `durée totale {ms(os.clock() - startedAt)} ms ({table.concat(perValley, ", ")})`
 	)
@@ -1424,7 +1436,7 @@ function SummitService.Start()
 	UpgradeService.StepsChanged:Connect(function(player: Player)
 		refreshTrail(player)
 	end)
-	-- DEC-062 : le replat et la rampe sont dans la carte (relief-2, BuildMountain). Le modelage au démarrage ne sert
+	-- DEC-062 : le replat et la rampe sont dans la carte (relief-2 puis relief-3, BuildMountain). Le modelage au démarrage ne sert
 	-- plus que de repli sur une carte plus ancienne (SummitGeometry.NeedsRuntimeRelief).
 	local map = Workspace:FindFirstChild(World.MapName)
 	local mapRelief = if map then map:GetAttribute(World.ReliefVersionAttribute) else nil
@@ -1438,7 +1450,15 @@ function SummitService.Start()
 			reliefDone = true
 		end
 	else
-		if Summit.Relief.Enabled and mapRelief == ValleyTemplate.ReliefVersion then
+		if
+			Summit.Relief.Enabled
+			and mapRelief ~= ValleyTemplate.ReliefVersion
+			and ValleyTemplate.IsSculptedRelief(mapRelief)
+		then
+			warn(
+				`[Summit] Carte en {mapRelief} (code : {ValleyTemplate.ReliefVersion}) : replat déjà modelé (ancienne hauteur), aucun modelage au démarrage. Régénérer la carte : BuildMountain RELIEF_ONLY.`
+			)
+		elseif Summit.Relief.Enabled and mapRelief == ValleyTemplate.ReliefVersion then
 			print(`[Summit] Replat intégré à la carte ({mapRelief}) : aucun modelage au démarrage`)
 		end
 		reliefDone = true

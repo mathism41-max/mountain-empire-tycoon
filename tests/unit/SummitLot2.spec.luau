@@ -14,6 +14,7 @@ local Settings = require(Shared.Types.Settings)
 local ShotRules = require(Shared.Utilities.ShotRules)
 local SilhouetteRules = require(Shared.Utilities.SilhouetteRules)
 local Summit = require(Shared.Config.Summit)
+local SummitGeometry = require(Shared.Utilities.SummitGeometry)
 local SummitRules = require(Shared.Utilities.SummitRules)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
@@ -40,9 +41,9 @@ local R2C2_SNOW = silhouettePart(Vector3.new(-543.5, 479.106, 0), Vector3.new(10
 local R2C3_SNOW = silhouettePart(Vector3.new(543.5, 420.887, 0), Vector3.new(1087, 687.834, 1961.333))
 local R1C2_SNOW = silhouettePart(Vector3.new(0, 36.199, -1961.333), Vector3.new(1449.333, 364.398, 1961.333))
 
-local function zoneBoxes(origin: CFrame): { SilhouetteRules.Box }
+local function zoneBoxes(origin: CFrame, valley: number): { SilhouetteRules.Box }
 	local boxes: { SilhouetteRules.Box } = {}
-	for _, zone in SilhouetteRules.LocalZones(S, MASK.MarginStuds) do
+	for _, zone in SilhouetteRules.LocalZones(S, MASK.MarginStuds, valley) do
 		table.insert(boxes, SilhouetteRules.WorldBox(origin, zone, MASK.HeightStuds, MASK.BelowStuds))
 	end
 	return boxes
@@ -82,11 +83,11 @@ return function(test: TestKit.TestFn)
 	test(
 		"silhouette : zones modelées = replat + 2 tronçons de rampe, replat qui contient pierre et emplacements",
 		function()
-			local zones = SilhouetteRules.LocalZones(S, 0)
+			local zones = SilhouetteRules.LocalZones(S, 0, 1)
 			Equal(#zones, 1 + (#Summit.Trail - Summit.RampFrom))
 			local plateau = zones[1]
 			Equal(plateau.name, "Plateau")
-			Equal(plateau.floor, Summit.Relief.PlateauHeightMeters * S)
+			Equal(plateau.floor, SummitGeometry.PlateauHeight(1) * S)
 			local function inside(p: Vector2): boolean
 				return p.X >= plateau.min.X and p.X <= plateau.max.X and p.Y >= plateau.min.Y and p.Y <= plateau.max.Y
 			end
@@ -96,7 +97,7 @@ return function(test: TestKit.TestFn)
 				True(inside(Vector2.new(spot.x, spot.z) * S), id)
 			end
 			-- Marge : chaque côté élargi.
-			local wide = SilhouetteRules.LocalZones(S, 24)[1]
+			local wide = SilhouetteRules.LocalZones(S, 24, 1)[1]
 			Equal(wide.min, plateau.min - Vector2.new(24, 24))
 			Equal(wide.max, plateau.max + Vector2.new(24, 24))
 			-- Rampe : plancher = bas du tronçon, au-dessous du replat.
@@ -107,14 +108,15 @@ return function(test: TestKit.TestFn)
 	)
 
 	test("silhouette : boîtes monde (vallée du sud, vallée du nord tournée de 180°), pièce tournée", function()
-		local zone = SilhouetteRules.LocalZones(S, 24)[1]
+		local zone = SilhouetteRules.LocalZones(S, 24, 1)[1]
+		local floor = SummitGeometry.PlateauHeight(1) * S
 		local south = SilhouetteRules.WorldBox(VALLEY_1, zone, 64, 4)
 		Near(south.min.X, -1234, 1e-3)
 		Near(south.max.X, -766, 1e-3)
 		Near(south.min.Z, -331.5, 1e-3)
 		Near(south.max.Z, -183.5, 1e-3)
-		Near(south.min.Y, 4 + 240 - 4, 1e-3)
-		Near(south.max.Y, 4 + 240 + 64, 1e-3)
+		Near(south.min.Y, 4 + floor - 4, 1e-3)
+		Near(south.max.Y, 4 + floor + 64, 1e-3)
 		local north = SilhouetteRules.WorldBox(VALLEY_4, zone, 64, 4)
 		Near(north.min.X, -1234, 1e-3)
 		Near(north.max.X, -766, 1e-3)
@@ -142,7 +144,7 @@ return function(test: TestKit.TestFn)
 
 	test("silhouette : près du replat de la vallée 1, seules les pièces R2C1 et R2C2 sont masquées", function()
 		local parts = { R2C1_SNOW, R2C2_SNOW, R2C3_SNOW, R1C2_SNOW }
-		local zones = zoneBoxes(VALLEY_1)
+		local zones = zoneBoxes(VALLEY_1, 1)
 		local hide = SilhouetteRules.PartsToHide(parts, zones, allNear(#zones, true))
 		True(hide[1] == true, "R2C1 (x <= -1087) recoupe le replat élargi")
 		True(hide[2] == true, "R2C2 recoupe le replat")
@@ -155,13 +157,13 @@ return function(test: TestKit.TestFn)
 		local below = SilhouetteRules.PartBox(CFrame.new(-1000, 100, -250), Vector3.new(400, 100, 400))
 		True(next(SilhouetteRules.PartsToHide({ below }, { zones[1] }, { true })) == nil)
 		-- Vallée 4 (nord) : même rangée R2.
-		local north = zoneBoxes(VALLEY_4)
+		local north = zoneBoxes(VALLEY_4, 4)
 		local hideNorth = SilhouetteRules.PartsToHide(parts, north, allNear(#north, true))
 		True(hideNorth[2] == true and hideNorth[4] == nil)
 	end)
 
 	test("silhouette : la caméra sur le replat est proche, celle du front de neige est loin", function()
-		local zones = zoneBoxes(VALLEY_1)
+		local zones = zoneBoxes(VALLEY_1, 1)
 		local onPlateau = VALLEY_1:PointToWorldSpace(Vector3.new(Summit.Cairn.X * S, 260, Summit.Cairn.Y * S))
 		True(SilhouetteRules.FlatDistance(onPlateau, zones[1]) == 0)
 		local spawn = ValleyTemplate.Spawn or Vector2.new(8, -78)

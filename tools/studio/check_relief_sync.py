@@ -5,7 +5,9 @@ identiques à leur source dans src/shared :
 Et que le miroir Python de l'Art (tools/blender/massif_relief.py, maillage de la silhouette lointaine) porte les MÊMES
 valeurs que le bloc RELIEF (gabarit, version du relief, formes modelées) et que la disposition du monde de
 BuildMountain (marges, raccords, contreforts) : un miroir en retard donnerait une silhouette au-dessus du terrain.
-Propriétaire : lead-luau-developer. Usage : py -I tools/studio/check_relief_sync.py (code 0 = tout est aligné)."""
+Propriétaire : lead-luau-developer. Usage : py -I tools/studio/check_relief_sync.py (code 0 = tout est aligné).
+Miroir proposé (avant que l'Art ne l'applique) : variable d'environnement MET_RELIEF_MIRROR = chemin du fichier."""
+import os
 import pathlib
 import re
 import sys
@@ -13,7 +15,7 @@ import types
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TOOL = ROOT / "tools/studio/BuildMountain.luau"
-MIRROR = ROOT / "tools/blender/massif_relief.py"
+MIRROR = pathlib.Path(os.environ.get("MET_RELIEF_MIRROR") or ROOT / "tools/blender/massif_relief.py")
 BLOCKS = [
     ("RELIEF", ROOT / "src/shared/Config/ValleyTemplate.luau"),
     ("FOREST", ROOT / "src/shared/Utilities/ForestRules.luau"),
@@ -87,6 +89,11 @@ def check_mirror(relief: str, tool_text: str) -> list:
     pairs = [(key, luau_numbers(luau_value(template, key)), py_numbers(mirror.T[key])) for key in TEMPLATE_KEYS]
     sculpt = template[template.index("Sculpt = {"):]
     for key, value in mirror.SC.items():
+        if isinstance(value, str):
+            text = re.search(r'"([^"]*)"', luau_value(sculpt, key))
+            if text is None or text.group(1) != value:
+                problems.append(f"Sculpt.{key} : Luau {text.group(1) if text else '?'}, miroir {value}")
+            continue
         pairs.append((f"Sculpt.{key}", luau_numbers(luau_value(sculpt, key)), py_numbers(value)))
     for key in WORLD_KEYS:
         match = re.search(rf"^local {key} = (-?[\d.]+)", tool_text, re.MULTILINE)
@@ -117,9 +124,9 @@ for name, source in BLOCKS:
 problems = check_mirror(block(BLOCKS[0][1], "RELIEF"), TOOL.read_text(encoding="utf-8").replace("\r\n", "\n"))
 if problems:
     failed = True
-    print(f"ÉCART : miroir Python {MIRROR.relative_to(ROOT)} (Art : régénérer la silhouette après correction) :")
+    print(f"ÉCART : miroir Python {MIRROR} (Art : régénérer la silhouette après correction) :")
     for problem in problems:
         print(f"  - {problem}")
 else:
-    print(f"OK : miroir Python {MIRROR.relative_to(ROOT)} aligné (gabarit, ReliefVersion, Sculpt, disposition du monde)")
+    print(f"OK : miroir Python {MIRROR} aligné (gabarit, ReliefVersion, Sculpt, disposition du monde)")
 sys.exit(1 if failed else 0)

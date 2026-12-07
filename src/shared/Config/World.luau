@@ -37,7 +37,7 @@ export type WorldConfig = {
 	StudsPerMeter: number, -- échelle (voir l'en-tête)
 	ScaleAttribute: string, -- attribut de MET_Map portant l'échelle de la carte (contrôlé par ValleyService)
 	-- Attribut de MET_Map portant la version du relief écrit par BuildMountain (absent = « relief-1 », avant le relief
-	-- modelé). Comparé à ValleyTemplate.ReliefVersion par SummitService (modelage provisoire) et DistantViewController.
+	-- modelé). Lu par ValleyTemplate.IsSculptedRelief (SummitService, SilhouetteRules.MaskZones, DistantViewController).
 	ReliefVersionAttribute: string,
 	ReliefLegacyVersion: string, -- version d'une carte sans attribut
 	RaycastHeight: number, -- hauteur (studs) au-dessus de l'Origin d'où part le rayon vertical de ToWorld
@@ -145,5 +145,10 @@ local World: WorldConfig = table.freeze({
 })
 
 assert(World.StudsPerMeter > 0, "[Config.World] StudsPerMeter doit être > 0")
+-- relief-3 : une hauteur de replat par vallée (ValleyTemplate.Sculpt.PlateauHeights).
+assert(
+	ValleyTemplate.SculptValleyCount == World.ValleyCount,
+	"[Config.World] ValleyTemplate.Sculpt.PlateauHeights : une hauteur par vallée attendue"
+)
 
 return World
