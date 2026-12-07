@@ -1,0 +1,890 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mountain Empire Tycoon - Nouvelle interface des 10 premières minutes (maquettes)</title>
+<style>
+:root{
+  --nuit:#1B2A4E; --nuit2:#24386A; --nuitp:#0E1830; --neige:#F4F7FB; --givre:#C9D6EA;
+  --lanterne:#FFB65C; --or:#FFC857; --sapin:#6EE09A; --signal:#FF6B6B; --rouge:#C8282E;
+  --glacier:#8FD3FF; --lueur:#6FD0FF; --bois:#8A5A33; --boisc:#B9824F; --boisf:#5A3A20;
+  --f:"Segoe UI","Trebuchet MS",Roboto,Arial,sans-serif;
+  --ft:"Arial Black","Segoe UI Black","Segoe UI",Impact,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#0A1124;color:var(--neige);font-family:var(--f)}
+.page{max-width:1340px;margin:0 auto;padding:28px 24px 80px}
+.intro h1{font:900 34px var(--ft);margin:0 0 6px;letter-spacing:.3px}
+.intro p{margin:4px 0;color:var(--givre);font-size:17px;line-height:1.45}
+.legend{display:flex;flex-wrap:wrap;gap:14px 22px;margin:14px 0 6px;font-size:16px;color:var(--givre)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend svg{width:28px;height:28px}
+.legend svg.wide{width:38px}
+section.board{margin-top:46px}
+section.board h2{font:900 24px var(--ft);margin:0 0 10px;color:var(--or)}
+section.board h2 small{font:600 16px var(--f);color:var(--givre);margin-left:8px}
+.stage{position:relative;width:100%;max-width:1280px;margin:0 auto}
+.frame{position:relative;width:1280px;height:720px;overflow:hidden;border-radius:14px;transform-origin:0 0;
+  box-shadow:0 0 0 2px #2A3A63,0 20px 50px rgba(0,0,0,.5);font-family:var(--f);color:var(--neige)}
+.frame > svg.world{position:absolute;inset:0;width:1280px;height:720px}
+ul.notes{margin:14px auto 0;max-width:1280px;padding-left:22px;color:var(--givre);font-size:16px;line-height:1.5}
+ul.notes b{color:var(--neige)}
+
+/* ---------- HUD ---------- */
+.tile{position:absolute;width:76px;height:76px;border-radius:20px;display:grid;place-items:center;
+  background:linear-gradient(180deg,#2B4380,#18264D);border:4px solid var(--bois);
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.18),0 4px 0 var(--boisf),0 10px 18px rgba(0,0,0,.35)}
+.tile > svg.ic{width:50px;height:50px}
+.tile .key{position:absolute;right:-12px;bottom:-12px;width:32px;height:32px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
+.tile .badge{position:absolute;top:-10px;right:-10px;min-width:28px;height:28px;padding:0 7px;border-radius:14px;
+  background:var(--rouge);border:3px solid var(--neige);font:900 16px/22px var(--ft);text-align:center;color:#fff}
+.col-left{position:absolute;left:64px;top:168px;width:76px;height:360px}
+.col-left .tile:nth-child(1){top:0}.col-left .tile:nth-child(2){top:94px}
+.col-left .tile:nth-child(3){top:188px}.col-left .tile:nth-child(4){top:282px}
+.col-right{position:absolute;right:64px;top:228px;width:76px;height:260px}
+.col-right .tile:nth-child(1){top:0}.col-right .tile:nth-child(2){top:132px}
+.under{position:absolute;left:50%;top:86px;transform:translateX(-50%);white-space:nowrap;padding:2px 10px;border-radius:10px;
+  font:800 18px var(--f);background:rgba(14,24,48,.88);border:2px solid var(--or);color:var(--or)}
+.under.ok{border-color:var(--sapin);color:var(--sapin)}
+.firstlabel{position:absolute;left:96px;top:20px;white-space:nowrap;padding:6px 14px;border-radius:12px;background:rgba(14,24,48,.92);
+  border:2px solid var(--givre);font:800 20px var(--f)}
+.firstlabel:before{content:"";position:absolute;left:-10px;top:12px;border:8px solid transparent;border-right-color:var(--givre);border-left:0}
+.money{position:absolute;left:64px;bottom:36px;height:66px;display:flex;align-items:center;gap:10px;padding:0 22px 0 10px;border-radius:20px;
+  background:linear-gradient(180deg,#22376A,#15214A);border:4px solid var(--bois);box-shadow:0 4px 0 var(--boisf),0 10px 18px rgba(0,0,0,.35)}
+.money svg{width:46px;height:46px}
+.money span{font:900 38px var(--ft);letter-spacing:.5px}
+.money.x2{border-color:var(--or);box-shadow:0 0 0 3px rgba(255,200,87,.5),0 0 26px rgba(255,200,87,.75),0 4px 0 var(--boisf)}
+.skiers{position:absolute;left:64px;bottom:114px;height:46px;display:flex;align-items:center;gap:8px;padding:0 16px 0 8px;border-radius:16px;
+  background:rgba(21,33,74,.92);border:3px solid var(--bois)}
+.skiers svg{width:34px;height:34px;color:var(--neige)}
+.skiers span{font:900 26px var(--ft)}
+.skiers em{font:900 22px var(--ft);font-style:normal;color:var(--sapin)}
+.plank{position:absolute;top:36px;left:50%;transform:translateX(-50%);height:60px;display:flex;align-items:center;gap:12px;padding:0 10px 0 12px;
+  border-radius:16px;border:3px solid var(--boisf);
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.06) 0 3px,transparent 3px 11px),linear-gradient(180deg,#C99159,#9A663A);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.3),0 6px 14px rgba(0,0,0,.35);color:#2A1708}
+.plank .t{font:900 20px var(--ft);color:#FFF6E4;text-shadow:0 2px 0 #5A3A20}
+.plank svg{width:38px;height:38px}
+.bar{position:relative;width:170px;height:20px;border-radius:10px;background:#3B2414;box-shadow:inset 0 2px 3px rgba(0,0,0,.5);overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:10px;background:linear-gradient(180deg,#FFE08A,#F2A93B)}
+.plank .n{font:900 20px var(--ft);color:#FFF6E4;text-shadow:0 2px 0 #5A3A20}
+.goal{position:relative;width:46px;height:46px}
+.goal svg.lk{position:absolute;right:-6px;bottom:-4px;width:24px;height:24px;color:var(--neige)}
+.stars{position:absolute;top:36px;right:64px;height:60px;display:flex;align-items:center;gap:2px;padding:0 12px;border-radius:16px;
+  background:rgba(21,33,74,.92);border:3px solid var(--bois)}
+.stars svg{width:34px;height:34px}
+.toast{position:absolute;top:110px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 20px 8px 12px;
+  border-radius:16px;background:rgba(14,24,48,.92);border:3px solid var(--or);font:900 24px var(--ft);color:var(--or);white-space:nowrap}
+.toast svg{width:34px;height:34px;color:var(--or)}
+.prompt{position:absolute;bottom:36px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 22px 8px 10px;
+  border-radius:18px;background:rgba(14,24,48,.92);border:3px solid var(--lanterne);font:900 26px var(--ft);white-space:nowrap;
+  box-shadow:0 0 18px rgba(255,182,92,.35)}
+.prompt svg{width:42px;height:42px}
+.prompt .p{color:var(--sapin)}
+.prompt.big{padding:12px 30px 12px 14px;font-size:34px;border-width:4px}
+.prompt.big svg{width:56px;height:56px}
+.boostchip{position:absolute;bottom:36px;height:66px;display:flex;align-items:center;gap:6px;padding:0 16px 0 4px;border-radius:34px;
+  background:rgba(14,24,48,.92);border:3px solid var(--or)}
+.boostchip.sp{border-color:var(--glacier)}
+.boostchip .ring{position:relative;width:58px;height:58px}
+.boostchip .ring svg{position:absolute;inset:0;width:58px;height:58px}
+.boostchip .ring svg.in{inset:12px;width:34px;height:34px}
+.boostchip b{font:900 26px var(--ft)}
+
+/* ---------- Boutons au sol (panneaux flottants) ---------- */
+.bb{position:absolute;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 16px 8px 8px;border-radius:16px;
+  background:rgba(21,33,74,.95);border:3px solid var(--bois);box-shadow:0 8px 16px rgba(0,0,0,.35);white-space:nowrap}
+.bb:after{content:"";position:absolute;left:50%;bottom:-12px;transform:translateX(-50%);border:10px solid transparent;border-top-color:inherit;border-bottom:0}
+.bb .ic{width:54px;height:54px;border-radius:13px;background:linear-gradient(180deg,#2E4886,#1B2A4E);display:grid;place-items:center}
+.bb .ic svg{width:42px;height:42px}
+.bb .pr{font:900 30px/1.05 var(--ft)}
+.bb .nm{font:800 18px var(--f);color:var(--givre)}
+.bb.ready{border-color:var(--sapin)}
+.bb.ready .pr{display:inline-block;color:#0E1830;background:var(--sapin);padding:1px 10px;border-radius:10px}
+.bb.dear .pr{color:var(--givre)}
+.bb .eta{display:flex;align-items:center;gap:4px;font:800 18px var(--f);color:var(--lanterne)}
+.bb .eta svg{width:20px;height:20px}
+.bb.locked{border-color:#5B6A88;background:rgba(30,40,66,.95)}
+.bb.locked .pr{color:var(--givre);display:flex;align-items:center;gap:4px}
+.bb.locked .pr svg{width:26px;height:26px;color:var(--givre)}
+.bb.hold{border-color:var(--lanterne);box-shadow:0 0 22px rgba(255,182,92,.6)}
+.bb.hold .pr{color:var(--lanterne)}
+.anno{position:absolute;transform:translateX(-50%);padding:4px 12px;border-radius:10px;background:rgba(255,255,255,.92);color:#0E1830;
+  font:800 19px var(--f);white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.anno.n{background:#FFF3D6}
+
+/* ---------- Fenêtres ---------- */
+.dim{position:absolute;inset:0;background:rgba(8,14,32,.62)}
+.win{position:absolute;border-radius:22px;background:linear-gradient(180deg,rgba(31,48,92,.97),rgba(18,28,58,.97));
+  border:5px solid var(--bois);box-shadow:inset 0 0 0 2px rgba(255,255,255,.06),0 6px 0 var(--boisf),0 24px 60px rgba(0,0,0,.55)}
+.sign{position:absolute;top:-30px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 30px;border-radius:14px;
+  background:linear-gradient(180deg,#D93A3A,#A91E24);border:4px solid var(--boisf);box-shadow:inset 0 2px 0 rgba(255,255,255,.25),0 6px 12px rgba(0,0,0,.4);
+  font:900 30px var(--ft);color:#FFF6E4;text-shadow:0 2px 0 #6A1014;white-space:nowrap}
+.sign svg{width:38px;height:38px}
+.hints{position:absolute;display:flex;gap:22px;align-items:center;font:800 20px var(--f);color:var(--givre);white-space:nowrap}
+.hints span{display:inline-flex;align-items:center;gap:6px}
+.hints svg{width:32px;height:32px}
+.hints svg.w{width:42px}
+.btn{display:inline-flex;align-items:center;gap:12px;height:66px;padding:0 30px 0 12px;border-radius:18px;font:900 26px var(--ft);white-space:nowrap}
+.btn svg{width:42px;height:42px}
+.btn.main{background:linear-gradient(180deg,#FFD27A,#F2A93B);color:#3A2008;border:4px solid #FFF0C8;box-shadow:0 5px 0 #A8661A,0 0 24px rgba(255,200,87,.5)}
+.btn.go{background:linear-gradient(180deg,#86F0B0,#3FBF77);color:#0E2A1A;border:4px solid #D8FFE8;box-shadow:0 5px 0 #237A4A}
+.btn.sec{background:rgba(14,24,48,.9);color:var(--neige);border:3px solid #5B6A88}
+.q{display:inline-block;padding:0 8px;border:2px dashed currentColor;border-radius:8px;opacity:.95}
+
+/* cadeau du jour */
+.days{position:absolute;left:40px;right:40px;top:96px;display:flex;gap:14px;align-items:flex-end}
+.day{position:relative;width:112px;height:208px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+  padding:10px 6px 12px;background:linear-gradient(180deg,#2E4886,#1E2F5C);border:3px solid #3E5590}
+.day .dl{font:900 19px var(--ft);color:var(--givre)}
+.day svg.big{width:68px;height:68px}
+.day .v{font:900 22px var(--ft);text-align:center;line-height:1.1}
+.day .v small{display:block;font:800 18px var(--f);color:var(--givre)}
+.day.done{opacity:.55}
+.day.today{height:232px;border:4px solid var(--lanterne);background:linear-gradient(180deg,#3A5AA6,#22386E);
+  box-shadow:0 0 0 4px rgba(255,182,92,.25),0 0 30px rgba(255,182,92,.55)}
+.day.today .dl{color:var(--lanterne)}
+.ribbon{position:absolute;top:-16px;left:50%;transform:translateX(-50%);padding:2px 10px;border-radius:9px;background:var(--rouge);
+  border:2px solid #fff;font:900 16px var(--f);white-space:nowrap}
+.day.gold{width:162px;height:232px;background:linear-gradient(180deg,#FFE08A,#E9A23B);border:4px solid #FFF0C8;color:#3A2008}
+.day.gold .dl{color:#6A3A08}
+.day.gold svg.big{width:104px;height:104px}
+.day.gold .v{color:#3A2008}
+
+/* panneaux latéraux */
+.row{position:relative;display:grid;grid-template-columns:66px 1fr auto;gap:12px;align-items:center;height:96px;padding:0 12px;border-radius:16px;
+  background:rgba(14,24,48,.55);border:3px solid transparent;margin-bottom:10px}
+.row.sel{border-color:var(--lanterne);background:rgba(58,90,166,.45);box-shadow:0 0 20px rgba(255,182,92,.35);transform:scale(1.015)}
+.row .ri{width:66px;height:66px;border-radius:16px;background:linear-gradient(180deg,#2E4886,#1B2A4E);border:3px solid var(--bois);display:grid;place-items:center}
+.row .ri svg{width:46px;height:46px}
+.row .nm{font:900 22px var(--ft)}
+.pips{display:flex;gap:5px;margin-top:6px;align-items:center}
+.pips i{width:16px;height:16px;border-radius:50%;border:2px solid var(--givre);display:inline-block}
+.pips i.on{background:var(--or);border-color:var(--or)}
+.eff{white-space:nowrap;display:inline-flex;align-items:center;gap:4px;margin-left:10px;font:800 18px var(--f);color:var(--glacier)}
+.eff svg{width:22px;height:22px}
+.price{font:900 22px var(--ft);padding:6px 12px;border-radius:12px;white-space:nowrap}
+.price.ok{background:var(--sapin);color:#0E1830}
+.price.no{color:var(--givre);border:2px solid #5B6A88;text-align:center;line-height:1.1}
+.price.no small{display:block;font:800 16px var(--f);color:var(--lanterne)}
+.price.lock{display:flex;align-items:center;gap:6px;color:var(--givre);border:2px dashed #5B6A88}
+.price.lock svg{width:24px;height:24px}
+.price.done{display:flex;align-items:center;gap:6px;color:var(--sapin)}
+.price.done svg{width:30px;height:30px}
+
+/* menu de construction */
+.tray{position:absolute;left:64px;right:64px;bottom:36px;height:300px;border-radius:22px;
+  background:linear-gradient(180deg,rgba(31,48,92,.96),rgba(18,28,58,.97));border:5px solid var(--bois);box-shadow:0 6px 0 var(--boisf),0 18px 40px rgba(0,0,0,.5)}
+.tabs{position:absolute;left:16px;top:12px;display:flex;align-items:center;gap:8px}
+.tabs svg.k{width:46px;height:34px}
+.tab{display:flex;align-items:center;gap:8px;height:46px;padding:0 16px 0 8px;border-radius:14px;font:900 19px var(--ft);color:var(--givre);background:rgba(14,24,48,.6)}
+.tab svg{width:34px;height:34px}
+.tab.on{background:linear-gradient(180deg,#D93A3A,#A91E24);color:#FFF6E4;border:3px solid var(--boisf)}
+.cards{position:absolute;left:16px;top:92px;display:flex;align-items:center;gap:14px}
+.cards > svg.k{width:34px;height:34px}
+.card{position:relative;width:132px;height:168px;border-radius:16px;background:linear-gradient(180deg,#2E4886,#1E2F5C);border:3px solid #3E5590;
+  display:flex;flex-direction:column;align-items:center;padding-top:6px}
+.card .th{width:116px;height:84px;border-radius:12px;background:linear-gradient(180deg,#9CC7EC,#E6F0FA 70%,#FFFFFF);display:grid;place-items:center}
+.card .th svg{width:64px;height:64px}
+.card .cn{margin-top:6px;font:800 18px var(--f);text-align:center;line-height:1.05}
+.card .cp{margin-top:4px;font:900 22px var(--ft)}
+.card.sel{border:4px solid var(--lanterne);transform:translateY(-8px) scale(1.05);box-shadow:0 0 24px rgba(255,182,92,.55)}
+.card.lock{opacity:.6}
+.card .new{position:absolute;top:-12px;right:-10px;padding:1px 8px;border-radius:9px;background:var(--rouge);border:2px solid #fff;font:900 15px var(--f)}
+.detail{position:absolute;right:16px;top:80px;bottom:14px;width:272px;border-radius:16px;background:rgba(14,24,48,.6);border:3px solid #3E5590;padding:12px 16px}
+.detail .dn{font:900 24px var(--ft)}
+.detail .st{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.detail .st span{display:flex;align-items:center;gap:8px;font:800 19px var(--f);color:var(--glacier)}
+.detail .st svg{width:28px;height:28px}
+
+/* arbre / équipe */
+.tabsbig{position:absolute;top:44px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px}
+.tabsbig svg.k{width:48px;height:34px}
+.points{position:absolute;top:40px;right:34px;display:flex;align-items:center;gap:8px;padding:4px 14px 4px 8px;border-radius:14px;background:rgba(14,24,48,.7);
+  border:3px solid var(--or);font:900 26px var(--ft);color:var(--or)}
+.points svg{width:36px;height:36px}
+.nodecard{position:absolute;right:34px;top:120px;width:350px;bottom:96px;border-radius:18px;background:rgba(14,24,48,.6);border:3px solid var(--lanterne);padding:18px}
+.nodecard .bigic{width:80px;height:80px;border-radius:50%;margin:0 auto;display:grid;place-items:center;background:#1B2A4E;border:5px solid var(--lanterne);box-shadow:0 0 24px rgba(255,182,92,.5)}
+.nodecard .bigic svg{width:54px;height:54px}
+.nodecard h3{margin:12px 0 2px;text-align:center;font:900 26px var(--ft)}
+.nodecard .br{text-align:center;font:800 18px var(--f);color:var(--givre)}
+.nodecard .ln{display:flex;align-items:center;gap:10px;margin-top:10px;font:800 20px var(--f)}
+.nodecard .ln svg{width:32px;height:32px;flex:none}
+.post{position:absolute;top:116px;width:330px;height:396px;border-radius:20px;background:linear-gradient(180deg,#2B4380,#1B2A4E);border:4px solid #3E5590;padding:16px}
+.post.sel{border-color:var(--lanterne);box-shadow:0 0 26px rgba(255,182,92,.45)}
+.post .pt{display:flex;align-items:center;gap:8px;font:900 21px var(--ft)}
+.post .pt svg{width:32px;height:32px}
+.face{width:96px;height:96px;margin:10px auto 4px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#9CC7EC,#3A5AA6);border:5px solid var(--bois);overflow:hidden}
+.face svg{width:86px;height:86px;display:block;margin:0 auto}
+.post .who{text-align:center;font:900 24px var(--ft)}
+.post .who small{font:800 18px var(--f);color:var(--or);margin-left:6px}
+.trait{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;height:52px;padding:0 8px;border-radius:12px;margin-top:8px;background:rgba(14,24,48,.5);border:3px solid transparent}
+.trait.sel{border-color:var(--lanterne);background:rgba(58,90,166,.45)}
+.trait svg{width:30px;height:30px}
+.trait .price{font-size:19px;padding:3px 9px}
+.future{position:absolute;left:34px;right:34px;bottom:72px;display:flex;align-items:center;gap:14px;font:800 19px var(--f);color:var(--givre)}
+.future .ft{display:flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;border-radius:14px;background:rgba(14,24,48,.6);border:2px dashed #5B6A88;opacity:.85}
+.future .ft svg{width:36px;height:36px}
+.future .ft svg.l{width:20px;height:20px}
+
+/* animations (désactivées si « réduire les animations ») */
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(8px)}}
+@keyframes breathe{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes pulse{0%,100%{box-shadow:0 0 14px rgba(255,182,92,.35)}50%{box-shadow:0 0 30px rgba(255,182,92,.85)}}
+.bob{animation:bob 1.2s ease-in-out infinite}
+.breathe{animation:breathe 1.6s ease-in-out infinite}
+.prompt.big{animation:pulse 1.2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.bob,.breathe,.prompt.big{animation:none}}
+</style>
+</head>
+<body>
+
+<!-- =========================================================
+     Définitions SVG partagées : dégradés, filtres, icônes et glyphes de manette
+     (toutes dessinées pour Mountain Empire ; aucune ressource externe)
+     ========================================================= -->
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+<defs>
+  <linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#6FA6DF"/><stop offset=".45" stop-color="#B7D5F2"/><stop offset=".62" stop-color="#E9F1FA"/><stop offset="1" stop-color="#EEF4FA"/>
+  </linearGradient>
+  <radialGradient id="gSun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF6DA" stop-opacity=".95"/><stop offset=".35" stop-color="#FFF1CC" stop-opacity=".45"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+  <linearGradient id="gFar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D9E6F5"/><stop offset="1" stop-color="#A9BEDB"/></linearGradient>
+  <linearGradient id="gMount" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#E8F0FA"/><stop offset="1" stop-color="#C7D7EB"/></linearGradient>
+  <linearGradient id="gSnow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E4EDF7"/><stop offset=".35" stop-color="#F7FAFE"/><stop offset="1" stop-color="#DCE7F3"/></linearGradient>
+  <linearGradient id="gWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D19A62"/><stop offset="1" stop-color="#8F5E35"/></linearGradient>
+  <linearGradient id="gWoodV" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9A663A"/><stop offset=".5" stop-color="#C99159"/><stop offset="1" stop-color="#8A5A33"/></linearGradient>
+  <linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE7A0"/><stop offset=".55" stop-color="#FFC857"/><stop offset="1" stop-color="#E39A2E"/></linearGradient>
+  <radialGradient id="gGlowGreen"><stop offset="0" stop-color="#6EE09A" stop-opacity=".6"/><stop offset="1" stop-color="#6EE09A" stop-opacity="0"/></radialGradient>
+  <radialGradient id="gGlowWarm"><stop offset="0" stop-color="#FFD48A" stop-opacity=".95"/><stop offset="1" stop-color="#FFB65C" stop-opacity="0"/></radialGradient>
+  <radialGradient id="gGlowBlue"><stop offset="0" stop-color="#9BE2FF" stop-opacity=".9"/><stop offset="1" stop-color="#6FD0FF" stop-opacity="0"/></radialGradient>
+  <radialGradient id="gGlowGold"><stop offset="0" stop-color="#FFE08A" stop-opacity=".9"/><stop offset="1" stop-color="#FFC857" stop-opacity="0"/></radialGradient>
+  <filter id="fGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="fSoft"><feGaussianBlur stdDeviation="6"/></filter>
+
+  <!-- ===== Glyphes de la manette PS5 (dessin original) ===== -->
+  <symbol id="g-cross" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#11182B" stroke="#F4F7FB" stroke-opacity=".55" stroke-width="1.5"/><path d="M10 10 L22 22 M22 10 L10 22" stroke="#86B6FF" stroke-width="3.2" stroke-linecap="round"/></symbol>
+  <symbol id="g-circle" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#11182B" stroke="#F4F7FB" stroke-opacity=".55" stroke-width="1.5"/><circle cx="16" cy="16" r="7" fill="none" stroke="#FF7A7A" stroke-width="3.2"/></symbol>
+  <symbol id="g-square" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#11182B" stroke="#F4F7FB" stroke-opacity=".55" stroke-width="1.5"/><rect x="10" y="10" width="12" height="12" rx="1.2" fill="none" stroke="#F596D6" stroke-width="3.2"/></symbol>
+  <symbol id="g-triangle" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#11182B" stroke="#F4F7FB" stroke-opacity=".55" stroke-width="1.5"/><path d="M16 8.5 L23.6 21.8 H8.4 Z" fill="none" stroke="#4FDCB8" stroke-width="3.2" stroke-linejoin="round"/></symbol>
+  <symbol id="g-l1" viewBox="0 0 44 32"><rect x="1.5" y="4" width="41" height="24" rx="12" fill="#11182B" stroke="#F4F7FB" stroke-opacity=".6" stroke-width="1.5"/><text x="22" y="21.3" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="13" fill="#F4F7FB">L1</text></symbol>
+  <symbol id="g-r1" viewBox="0 0 44 32"><rect x="1.5" y="4" width="41" height="24" rx="12" fill="#11182B" stroke="#F4F7FB" stroke-opacity=".6" stroke-width="1.5"/><text x="22" y="21.3" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="13" fill="#F4F7FB">R1</text></symbol>
+  <symbol id="g-dpad" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#11182B" stroke="#F4F7FB" stroke-opacity=".55" stroke-width="1.5"/><path d="M12.6 5.5 h6.8 v7.1 h7.1 v6.8 h-7.1 v7.1 h-6.8 v-7.1 h-7.1 v-6.8 h7.1z" fill="#56658A"/></symbol>
+  <symbol id="g-dup" viewBox="0 0 32 32"><use href="#g-dpad"/><path d="M12.6 5.5 h6.8 v7.6 L16 16 12.6 13.1z" fill="#F4F7FB"/></symbol>
+  <symbol id="g-ddown" viewBox="0 0 32 32"><use href="#g-dpad"/><path d="M12.6 26.5 h6.8 v-7.6 L16 16 12.6 18.9z" fill="#F4F7FB"/></symbol>
+  <symbol id="g-dleft" viewBox="0 0 32 32"><use href="#g-dpad"/><path d="M5.5 12.6 v6.8 h7.6 L16 16 13.1 12.6z" fill="#F4F7FB"/></symbol>
+  <symbol id="g-dright" viewBox="0 0 32 32"><use href="#g-dpad"/><path d="M26.5 12.6 v6.8 h-7.6 L16 16 18.9 12.6z" fill="#F4F7FB"/></symbol>
+  <symbol id="g-dud" viewBox="0 0 32 32"><use href="#g-dpad"/><path d="M12.6 5.5 h6.8 v7.6 L16 16 12.6 13.1z M12.6 26.5 h6.8 v-7.6 L16 16 12.6 18.9z" fill="#F4F7FB"/></symbol>
+  <symbol id="g-dlr" viewBox="0 0 32 32"><use href="#g-dpad"/><path d="M5.5 12.6 v6.8 h7.6 L16 16 13.1 12.6z M26.5 12.6 v6.8 h-7.6 L16 16 18.9 12.6z" fill="#F4F7FB"/></symbol>
+
+  <!-- ===== Icônes Mountain Empire (dessin original, 48 x 48) ===== -->
+  <symbol id="i-coin" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="url(#gGold)" stroke="#9A5B12" stroke-width="2.5"/><circle cx="24" cy="24" r="14.5" fill="none" stroke="#FFF1C2" stroke-width="1.6" opacity=".85"/><text x="24" y="31.5" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="20" fill="#7A4510">€</text></symbol>
+  <symbol id="i-coins" viewBox="0 0 48 48"><ellipse cx="24" cy="40" rx="17" ry="5" fill="#B87418"/><rect x="7" y="30" width="34" height="10" fill="#E39A2E"/><ellipse cx="24" cy="30" rx="17" ry="5" fill="#FFC857" stroke="#9A5B12" stroke-width="1.5"/><rect x="7" y="22" width="34" height="8" fill="#E9A23B"/><ellipse cx="24" cy="22" rx="17" ry="5" fill="#FFD77A" stroke="#9A5B12" stroke-width="1.5"/><circle cx="31" cy="13" r="10" fill="url(#gGold)" stroke="#9A5B12" stroke-width="2"/><text x="31" y="17.5" text-anchor="middle" font-family="Arial Black,Arial" font-size="11" fill="#7A4510">€</text></symbol>
+  <symbol id="i-skier" viewBox="0 0 48 48"><g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M27 15 L21 27 L28 32 L25 39"/><path d="M26 18 L34 22"/><path d="M34 22 L37 36" stroke-width="2.5"/><path d="M8 37 L42 44"/></g><circle cx="30" cy="9" r="4.6" fill="currentColor"/></symbol>
+  <symbol id="i-gift" viewBox="0 0 48 48"><rect x="8" y="21" width="32" height="22" rx="3" fill="#C8282E" stroke="#7A1418" stroke-width="1.5"/><rect x="6" y="14" width="36" height="9" rx="2.5" fill="#E0413F" stroke="#7A1418" stroke-width="1.5"/><rect x="21" y="14" width="6" height="29" fill="#FFC857"/><path d="M24 14 C18 3 8 7 14 13.5 Z M24 14 C30 3 40 7 34 13.5 Z" fill="#FFC857" stroke="#B57A10" stroke-width="1.5"/></symbol>
+  <symbol id="i-journal" viewBox="0 0 48 48"><rect x="10" y="6" width="28" height="36" rx="3" fill="#B9824F" stroke="#5A3A20" stroke-width="2"/><rect x="13" y="6" width="3.5" height="36" fill="#8A5A33"/><rect x="20" y="14" width="13" height="3" rx="1.5" fill="#F4E6CC"/><rect x="20" y="20" width="13" height="3" rx="1.5" fill="#F4E6CC"/><rect x="20" y="26" width="9" height="3" rx="1.5" fill="#F4E6CC"/><path d="M30 6 V17 L33 14 L36 17 V6Z" fill="#C8282E"/></symbol>
+  <symbol id="i-tree" viewBox="0 0 48 48"><path d="M24 9 L35 22 H29 L38 32 H31 L41 41 H7 L17 32 H10 L19 22 H13 Z" fill="#3FA36B" stroke="#1F5A3B" stroke-width="1.6" stroke-linejoin="round"/><path d="M17 32 h5 M27 22 h3 M28 32 h4" stroke="#F4F7FB" stroke-width="2" stroke-linecap="round"/><rect x="21" y="41" width="6" height="5" fill="#8A5A33"/><path d="M24 1.5 l2.2 4.6 5 .6 -3.7 3.4 1 5 -4.5 -2.5 -4.5 2.5 1 -5 -3.7 -3.4 5 -.6z" fill="#FFC857" stroke="#B57A10" stroke-width="1"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 48 48"><circle cx="24" cy="24" r="15" fill="none" stroke="#C9D6EA" stroke-width="7" stroke-dasharray="5.9 5.9"/><circle cx="24" cy="24" r="12" fill="#C9D6EA"/><circle cx="24" cy="24" r="5" fill="#1B2A4E"/></symbol>
+  <symbol id="i-motor" viewBox="0 0 48 48"><circle cx="24" cy="24" r="15" fill="none" stroke="#FFB65C" stroke-width="7" stroke-dasharray="5.9 5.9"/><circle cx="24" cy="24" r="12" fill="#FFB65C"/><circle cx="24" cy="24" r="5" fill="#1B2A4E"/></symbol>
+  <symbol id="i-x2" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="url(#gGold)" stroke="#9A5B12" stroke-width="2.5"/><circle cx="24" cy="24" r="14.5" fill="none" stroke="#FFF1C2" stroke-width="1.6" opacity=".85"/><text x="24" y="30.5" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" font-size="17" fill="#7A4510">×2</text></symbol>
+  <symbol id="i-speed" viewBox="0 0 48 48"><path d="M20 7 H33 V29 L41 32 Q44.5 33.6 44.5 37.5 V40 H17 L18 28 Z" fill="#8FD3FF" stroke="#0E1830" stroke-width="2" stroke-linejoin="round"/><path d="M20 15 H33 M20 22 H33" stroke="#1B2A4E" stroke-width="2.6"/><rect x="15" y="40" width="31" height="4.5" rx="2.2" fill="#F4F7FB"/><g stroke="#F4F7FB" stroke-width="3" stroke-linecap="round"><path d="M2 17 H13"/><path d="M5 25 H14"/><path d="M2 33 H13"/></g></symbol>
+  <symbol id="i-star" viewBox="0 0 48 48"><path d="M24 4 l5.9 12 13.2 1.9 -9.6 9.3 2.3 13.1 L24 34.1 12.2 40.3 14.5 27.2 4.9 17.9 18.1 16z" fill="currentColor"/></symbol>
+  <symbol id="i-staron" viewBox="0 0 48 48"><path d="M24 4 l5.9 12 13.2 1.9 -9.6 9.3 2.3 13.1 L24 34.1 12.2 40.3 14.5 27.2 4.9 17.9 18.1 16z" fill="url(#gGold)" stroke="#9A5B12" stroke-width="2"/></symbol>
+  <symbol id="i-staroff" viewBox="0 0 48 48"><path d="M24 4 l5.9 12 13.2 1.9 -9.6 9.3 2.3 13.1 L24 34.1 12.2 40.3 14.5 27.2 4.9 17.9 18.1 16z" fill="none" stroke="#C9D6EA" stroke-width="2.6" stroke-linejoin="round"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 48 48"><rect x="11" y="21" width="26" height="21" rx="4" fill="currentColor"/><path d="M16 21 V15 a8 8 0 0 1 16 0 V21" fill="none" stroke="currentColor" stroke-width="4.5"/><circle cx="24" cy="30" r="3" fill="#1B2A4E"/><rect x="22.6" y="31" width="2.8" height="6" rx="1.4" fill="#1B2A4E"/></symbol>
+  <symbol id="i-lantern" viewBox="0 0 48 48"><path d="M24 1 V5" stroke="#3A2A1A" stroke-width="2.5"/><path d="M18 9 H30 L28 5 H20Z" fill="#3A2A1A"/><rect x="15" y="9" width="18" height="4" rx="1.5" fill="#5A3A20"/><rect x="16" y="13" width="16" height="22" rx="2" fill="#FFD98A" stroke="#5A3A20" stroke-width="2.5"/><path d="M24 17 C20 23 21 29 24 30.5 C27 29 28 23 24 17Z" fill="#FF9B2F"/><rect x="14" y="35" width="20" height="5" rx="2" fill="#5A3A20"/></symbol>
+  <symbol id="i-lanternoff" viewBox="0 0 48 48"><path d="M24 1 V5" stroke="#3A2A1A" stroke-width="2.5"/><path d="M18 9 H30 L28 5 H20Z" fill="#3A2A1A"/><rect x="15" y="9" width="18" height="4" rx="1.5" fill="#5A3A20"/><rect x="16" y="13" width="16" height="22" rx="2" fill="#7D8AA3" stroke="#5A3A20" stroke-width="2.5"/><rect x="14" y="35" width="20" height="5" rx="2" fill="#5A3A20"/></symbol>
+  <symbol id="i-carnet" viewBox="0 0 48 48"><rect x="7" y="8" width="34" height="32" rx="3" fill="#7A4A2A" stroke="#3E2614" stroke-width="2"/><rect x="10" y="10" width="28" height="28" rx="2" fill="#9A6238"/><circle cx="24" cy="24" r="8.5" fill="none" stroke="#FFC857" stroke-width="2"/><path d="M24 14.5 L26.2 24 L24 33.5 L21.8 24Z" fill="#FFC857"/><path d="M14.5 24 L24 21.8 L33.5 24 L24 26.2Z" fill="#FFE3A3" opacity=".85"/><rect x="38" y="19" width="5" height="9" rx="1" fill="#C8282E"/></symbol>
+  <symbol id="i-hammer" viewBox="0 0 48 48"><g transform="rotate(-35 24 24)"><rect x="21" y="18" width="6" height="28" rx="2.5" fill="#B9824F" stroke="#5A3A20" stroke-width="1.6"/><rect x="11" y="7" width="26" height="11" rx="2.5" fill="#C9D6EA" stroke="#0E1830" stroke-width="1.6"/></g></symbol>
+  <symbol id="i-skis" viewBox="0 0 48 48"><g stroke-linecap="round"><path d="M11 42 L35 6" stroke="#C8282E" stroke-width="5.5"/><path d="M37 42 L13 6" stroke="#8FD3FF" stroke-width="5.5"/></g><path d="M17 26 H31" stroke="#F4F7FB" stroke-width="3" stroke-linecap="round"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 48 48"><rect x="20" y="2.5" width="8" height="5" rx="1.5" fill="#F4F7FB"/><circle cx="24" cy="26" r="17" fill="#F4F7FB" stroke="#0E1830" stroke-width="3"/><path d="M24 15 V26 L31 30" stroke="#0E1830" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-wheel" viewBox="0 0 48 48"><path d="M0 7 H24 M0 41 H24" stroke="#FFB65C" stroke-width="3"/><circle cx="24" cy="24" r="17" fill="none" stroke="#C9D6EA" stroke-width="4.5"/><g stroke="#C9D6EA" stroke-width="2.6"><path d="M24 8V40M8 24H40M12.7 12.7L35.3 35.3M35.3 12.7L12.7 35.3"/></g><circle cx="24" cy="24" r="4.5" fill="#C9D6EA"/></symbol>
+  <symbol id="i-perche" viewBox="0 0 48 48"><path d="M3 7 H45" stroke="#C9D6EA" stroke-width="3"/><circle cx="24" cy="8" r="3.6" fill="#FFB65C"/><path d="M24 9 V33" stroke="#F4F7FB" stroke-width="3.4"/><ellipse cx="24" cy="38" rx="8" ry="5" fill="#C8282E" stroke="#7A1418" stroke-width="1.5"/></symbol>
+  <symbol id="i-chalet" viewBox="0 0 48 48"><path d="M10 22 V41 H38 V22" fill="#B9824F" stroke="#5A3A20" stroke-width="2"/><path d="M3 25 L24 6 L45 25 L40.5 27.5 L24 13 L7.5 27.5Z" fill="#F4F7FB" stroke="#9FB0C8" stroke-width="1.2"/><rect x="20" y="29" width="8" height="12" fill="#5A3A20"/><rect x="12.5" y="27" width="5.5" height="5.5" fill="#FFD98A"/><rect x="30" y="27" width="5.5" height="5.5" fill="#FFD98A"/></symbol>
+  <symbol id="i-slope" viewBox="0 0 48 48"><path d="M3 42 L38 9 L45 42Z" fill="#F4F7FB" stroke="#9FB0C8" stroke-width="1.5"/><path d="M12 40 C22 32 25 25 35 15" stroke="#2F6FD6" stroke-width="4.5" fill="none" stroke-linecap="round"/><path d="M30 20 V8 L38 11.5 L30 15" fill="#C8282E" stroke="#5A3A20" stroke-width="1"/></symbol>
+  <symbol id="i-lift" viewBox="0 0 48 48"><path d="M2 13 L46 4" stroke="#C9D6EA" stroke-width="2.6"/><path d="M14 11 V45 M8 45 H20" stroke="#F4F7FB" stroke-width="3.6" stroke-linecap="round"/><path d="M8 13 H20" stroke="#F4F7FB" stroke-width="3"/><path d="M35 6.5 V23" stroke="#F4F7FB" stroke-width="2.4"/><path d="M28 23 H42 V31 H28" fill="none" stroke="#FFB65C" stroke-width="3.2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-cup" viewBox="0 0 48 48"><path d="M17 14 c-2 -3 2 -5 0 -8 M23 14 c-2 -3 2 -5 0 -8 M29 14 c-2 -3 2 -5 0 -8" stroke="#C9D6EA" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M11 18 H33 V32 a9 9 0 0 1 -9 9 H20 a9 9 0 0 1 -9 -9Z" fill="#F4F7FB"/><path d="M33 21 h3 a5 5 0 0 1 0 10 h-3" fill="none" stroke="#F4F7FB" stroke-width="3"/><rect x="11" y="18" width="22" height="5" fill="#8A5A33"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 48 48"><path d="M24 41 C10 31 5 24 5 17 a9.5 9.5 0 0 1 19 -3 a9.5 9.5 0 0 1 19 3 C43 24 38 31 24 41Z" fill="#FF7A7A" stroke="#A82A2A" stroke-width="1.5"/></symbol>
+  <symbol id="i-bus" viewBox="0 0 48 48"><rect x="4" y="11" width="40" height="24" rx="6" fill="#C8282E" stroke="#7A1418" stroke-width="1.5"/><rect x="8" y="15" width="8.5" height="7.5" rx="1.5" fill="#CFE8FF"/><rect x="19.7" y="15" width="8.5" height="7.5" rx="1.5" fill="#CFE8FF"/><rect x="31.4" y="15" width="8.5" height="7.5" rx="1.5" fill="#CFE8FF"/><rect x="4" y="26.5" width="40" height="2.6" fill="#F4F7FB"/><circle cx="14" cy="37" r="4.8" fill="#0E1830"/><circle cx="34" cy="37" r="4.8" fill="#0E1830"/><path d="M8 8 H40" stroke="#F4F7FB" stroke-width="3" stroke-linecap="round"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 48 48"><path d="M24 4 C26 18 30 22 44 24 C30 26 26 30 24 44 C22 30 18 26 4 24 C18 22 22 18 24 4Z" fill="#FFC857" stroke="#B57A10" stroke-width="1"/><path d="M38 5 C38.6 9 39.5 9.8 43 10.5 C39.5 11.2 38.6 12 38 16 C37.4 12 36.5 11.2 33 10.5 C36.5 9.8 37.4 9 38 5Z" fill="#FFF1C2"/></symbol>
+  <symbol id="i-flake" viewBox="0 0 48 48"><g stroke="currentColor" stroke-width="3.6" stroke-linecap="round" fill="none"><path d="M24 4V44M6.7 14L41.3 34M6.7 34L41.3 14"/><path d="M19 7 L24 12 L29 7 M19 41 L24 36 L29 41 M7.5 21 L13.5 19.5 L11.5 13.5 M40.5 27 L34.5 28.5 L36.5 34.5 M7.5 27 L13.5 28.5 L11.5 34.5 M40.5 21 L34.5 19.5 L36.5 13.5"/></g></symbol>
+  <symbol id="i-check" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#2FA84F" stroke="#F4F7FB" stroke-width="2"/><path d="M14 25 L21 32 L35 17" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-up" viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" stroke-width="3.6"/><path d="M24 34 V15 M15 23 L24 14 L33 23" stroke="currentColor" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-move" viewBox="0 0 48 48"><g stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M24 6V42M6 24H42"/><path d="M18 12 L24 6 L30 12M18 36 L24 42 L30 36M12 18 L6 24 L12 30M36 18 L42 24 L36 30"/></g></symbol>
+  <symbol id="i-palette" viewBox="0 0 48 48"><path d="M24 6 C12 6 5 14 5 23 C5 34 14 42 23 42 C27 42 28 39 26 36 C24 33 26 30 30 30 H35 C40 30 43 27 43 22 C43 13 35 6 24 6Z" fill="#F4F7FB" stroke="#9FB0C8" stroke-width="1.2"/><circle cx="14" cy="23" r="3.8" fill="#C8282E"/><circle cx="20" cy="14" r="3.8" fill="#FFC857"/><circle cx="31" cy="14" r="3.8" fill="#2FA84F"/><circle cx="36.5" cy="22.5" r="3.8" fill="#2F6FD6"/></symbol>
+  <symbol id="i-bin" viewBox="0 0 48 48"><rect x="12" y="15" width="24" height="27" rx="3" fill="currentColor"/><rect x="8" y="9" width="32" height="5" rx="2" fill="currentColor"/><rect x="19" y="5" width="10" height="5" rx="2" fill="currentColor"/><path d="M19 21V36M24 21V36M29 21V36" stroke="#1B2A4E" stroke-width="2.5"/></symbol>
+  <symbol id="i-hotel" viewBox="0 0 48 48"><rect x="8" y="14" width="32" height="28" fill="#B9824F" stroke="#5A3A20" stroke-width="2"/><path d="M5 16 L24 4 L43 16Z" fill="#F4F7FB" stroke="#9FB0C8" stroke-width="1.2"/><g fill="#FFD98A"><rect x="12" y="19" width="6" height="5"/><rect x="21" y="19" width="6" height="5"/><rect x="30" y="19" width="6" height="5"/><rect x="12" y="28" width="6" height="5"/><rect x="30" y="28" width="6" height="5"/></g><rect x="21" y="30" width="6" height="12" fill="#5A3A20"/></symbol>
+  <symbol id="i-garage" viewBox="0 0 48 48"><path d="M6 20 L24 8 L42 20 V42 H6Z" fill="#9A6238" stroke="#5A3A20" stroke-width="2"/><path d="M3 21 L24 7 L45 21" fill="none" stroke="#F4F7FB" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect x="12" y="24" width="24" height="18" fill="#3A4660"/><path d="M12 29 H36 M12 34 H36 M12 39 H36" stroke="#56658A" stroke-width="2"/></symbol>
+  <symbol id="i-ticket" viewBox="0 0 48 48"><path d="M5 13 H43 V20 a4 4 0 0 0 0 8 V35 H5 V28 a4 4 0 0 0 0 -8Z" fill="#FFC857" stroke="#9A5B12" stroke-width="2"/><path d="M17 13 V35" stroke="#9A5B12" stroke-dasharray="3 3" stroke-width="2"/><path d="M24 29 L31 19 L38 29Z" fill="#2F6FD6"/><path d="M27 29 L33 22 L38 29" fill="#F4F7FB"/></symbol>
+  <symbol id="i-team" viewBox="0 0 48 48"><circle cx="17" cy="15" r="6" fill="#F4F7FB"/><path d="M6 38 C6 28 11 24 17 24 C23 24 28 28 28 38Z" fill="#F4F7FB"/><circle cx="32" cy="17" r="5.5" fill="#C9D6EA"/><path d="M24 40 C24 31 28 27 32 27 C38 27 42 31 42 40Z" fill="#C9D6EA"/></symbol>
+  <symbol id="i-person" viewBox="0 0 48 48"><circle cx="24" cy="14" r="8" fill="currentColor"/><path d="M8 44 C8 31 15 26 24 26 C33 26 40 31 40 44Z" fill="currentColor"/></symbol>
+  <symbol id="i-whistle" viewBox="0 0 48 48"><path d="M8 18 H32 a10 10 0 1 1 -10 10 H8Z" fill="#C9D6EA" stroke="#0E1830" stroke-width="2"/><circle cx="32" cy="28" r="4" fill="#0E1830"/><path d="M8 18 V12 H18 V18" fill="#C8282E"/></symbol>
+  <symbol id="i-cross" viewBox="0 0 48 48"><rect x="6" y="6" width="36" height="36" rx="8" fill="#C8282E" stroke="#F4F7FB" stroke-width="2.5"/><path d="M24 13 V35 M13 24 H35" stroke="#F4F7FB" stroke-width="6" stroke-linecap="round"/></symbol>
+  <symbol id="i-groomer" viewBox="0 0 48 48"><rect x="12" y="12" width="20" height="14" rx="3" fill="#C8282E" stroke="#7A1418" stroke-width="1.5"/><rect x="15" y="15" width="10" height="7" rx="1" fill="#CFE8FF"/><rect x="6" y="26" width="34" height="8" rx="3" fill="#C8282E"/><rect x="5" y="34" width="30" height="9" rx="4.5" fill="#2B3442"/><circle cx="11" cy="38.5" r="2.5" fill="#56658A"/><circle cx="20" cy="38.5" r="2.5" fill="#56658A"/><circle cx="29" cy="38.5" r="2.5" fill="#56658A"/><path d="M40 28 L45 24 V42 L40 40Z" fill="#C9D6EA"/></symbol>
+  <symbol id="i-pouf" viewBox="0 0 48 48"><circle cx="16" cy="28" r="10" fill="#F4F7FB"/><circle cx="28" cy="22" r="12" fill="#FFFFFF"/><circle cx="35" cy="31" r="8" fill="#E6EEF8"/><ellipse cx="24" cy="38" rx="20" ry="5" fill="#DCE7F3"/></symbol>
+  <symbol id="i-arrowleft" viewBox="0 0 48 48"><path d="M30 8 L12 24 L30 40" fill="none" stroke="#6FD0FF" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+
+  <!-- ===== Décor ===== -->
+  <symbol id="fir" viewBox="0 0 40 80"><path d="M20 0 L34 26 H27 L38 46 H29 L40 66 H0 L11 46 H2 L13 26 H6Z" fill="#2F4D42"/><path d="M13 26 L20 20 L27 26 M11 46 L20 38 L29 46 M9 66 L20 57 L31 66" fill="none" stroke="#F4F7FB" stroke-width="2.4" stroke-linecap="round" opacity=".8"/><rect x="17" y="66" width="6" height="12" fill="#4A3524"/></symbol>
+  <symbol id="miniskier" viewBox="0 0 20 30"><circle cx="11" cy="4" r="3.4" fill="#F4E0C8"/><rect x="7" y="8" width="8" height="10" rx="2" fill="currentColor"/><path d="M8 18 L6 26 M14 18 L14 26" stroke="#2B3442" stroke-width="3" stroke-linecap="round"/><path d="M1 27 L19 29" stroke="#1B1F2B" stroke-width="2" stroke-linecap="round"/></symbol>
+  <!-- Avatar vu de dos -->
+  <symbol id="avatar" viewBox="0 0 100 200"><ellipse cx="50" cy="194" rx="40" ry="7" fill="#0E1830" opacity=".18"/>
+    <rect x="30" y="118" width="18" height="64" rx="4" fill="#2B3442"/><rect x="52" y="118" width="18" height="64" rx="4" fill="#2B3442"/>
+    <rect x="26" y="176" width="24" height="16" rx="5" fill="#1B1F2B"/><rect x="50" y="176" width="24" height="16" rx="5" fill="#1B1F2B"/>
+    <rect x="10" y="66" width="16" height="56" rx="7" fill="#A81F25"/><rect x="74" y="66" width="16" height="56" rx="7" fill="#A81F25"/>
+    <circle cx="18" cy="124" r="8" fill="#1B2A4E"/><circle cx="82" cy="124" r="8" fill="#1B2A4E"/>
+    <rect x="24" y="60" width="52" height="64" rx="9" fill="#C8282E"/><rect x="24" y="96" width="52" height="6" fill="#F4F7FB"/>
+    <rect x="35" y="68" width="30" height="34" rx="6" fill="#8A5A33" stroke="#5A3A20" stroke-width="2"/>
+    <rect x="34" y="54" width="32" height="10" rx="4" fill="#FFB65C"/>
+    <rect x="30" y="20" width="40" height="40" rx="12" fill="#6B4A32"/>
+    <rect x="28" y="12" width="44" height="26" rx="13" fill="#F4F7FB"/><rect x="28" y="30" width="44" height="9" fill="#C8282E"/><circle cx="50" cy="10" r="8" fill="#C8282E"/></symbol>
+  <!-- Client vu de face -->
+  <symbol id="client" viewBox="0 0 100 200">
+    <rect x="30" y="118" width="18" height="60" rx="4" fill="#2B3442"/><rect x="52" y="118" width="18" height="60" rx="4" fill="#2B3442"/>
+    <rect x="10" y="66" width="16" height="54" rx="7" fill="currentColor" opacity=".85"/><rect x="74" y="66" width="16" height="54" rx="7" fill="currentColor" opacity=".85"/>
+    <rect x="24" y="60" width="52" height="62" rx="9" fill="currentColor"/><path d="M50 60 V122" stroke="#0E1830" stroke-opacity=".35" stroke-width="2.5"/>
+    <rect x="30" y="20" width="40" height="42" rx="12" fill="#F1CDAA"/>
+    <rect x="30" y="34" width="40" height="11" rx="5" fill="#1B2A4E"/><rect x="35" y="36" width="30" height="7" rx="3" fill="#8FD3FF"/>
+    <path d="M42 53 Q50 58 58 53" stroke="#7A4510" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <rect x="28" y="12" width="44" height="20" rx="10" fill="#F4F7FB"/><rect x="28" y="24" width="44" height="7" fill="currentColor"/><circle cx="50" cy="10" r="7" fill="currentColor"/></symbol>
+  <!-- Portrait d'employée (pour le panneau Équipe) -->
+  <symbol id="face1" viewBox="0 0 120 120"><rect x="22" y="86" width="76" height="40" rx="16" fill="#2F6FD6"/><rect x="52" y="86" width="16" height="40" fill="#F4F7FB"/><rect x="34" y="24" width="52" height="58" rx="16" fill="#F1CDAA"/><path d="M34 44 C30 24 44 14 60 14 C76 14 90 24 86 44 C80 32 70 30 60 30 C50 30 40 32 34 44Z" fill="#7A4A2A"/><circle cx="49" cy="52" r="3.5" fill="#1B1F2B"/><circle cx="71" cy="52" r="3.5" fill="#1B1F2B"/><path d="M50 66 Q60 73 70 66" stroke="#7A4510" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="30" y="12" width="60" height="16" rx="8" fill="#C8282E"/><circle cx="60" cy="10" r="7" fill="#F4F7FB"/></symbol>
+
+  <!-- Paysage commun : ciel, massif, forêt, neige -->
+  <symbol id="scene" viewBox="0 0 1280 720">
+    <rect width="1280" height="720" fill="url(#gSky)"/>
+    <circle cx="1010" cy="120" r="190" fill="url(#gSun)"/>
+    <path d="M0 340 L80 290 L150 310 L240 240 L320 290 L410 215 L500 270 L590 200 L680 262 L770 190 L860 255 L950 222 L1050 280 L1140 230 L1280 290 L1280 430 L0 430Z" fill="url(#gFar)"/>
+    <path d="M120 462 L330 330 L440 250 L520 190 L585 138 L640 165 L700 116 L770 178 L860 236 L980 320 L1120 400 L1280 446 L1280 480 L120 480Z" fill="url(#gMount)"/>
+    <path d="M585 138 L562 200 L592 186 L576 244 L612 202 L640 165Z M700 116 L688 172 L720 150 L736 204 L770 178Z M440 250 L420 302 L456 282Z M860 236 L850 270 L880 258Z" fill="#9FB0C8" opacity=".5"/>
+    <path d="M652 168 C626 240 706 292 664 362 C632 414 702 444 690 478 L742 478 C752 444 694 412 718 362 C754 292 672 240 668 170Z" fill="#FFFFFF" opacity=".9"/>
+    <g fill="#2F6FD6"><rect x="676" y="250" width="3" height="10"/><rect x="700" y="300" width="3" height="11"/><rect x="668" y="352" width="3" height="12"/><rect x="726" y="412" width="4" height="14"/></g>
+    <g>
+      <use href="#fir" x="0" y="392" width="40" height="80"/><use href="#fir" x="34" y="410" width="34" height="68"/><use href="#fir" x="62" y="396" width="42" height="84"/>
+      <use href="#fir" x="98" y="418" width="30" height="60"/><use href="#fir" x="124" y="402" width="38" height="76"/><use href="#fir" x="160" y="424" width="28" height="56"/>
+      <use href="#fir" x="186" y="414" width="32" height="64"/><use href="#fir" x="214" y="430" width="24" height="48"/>
+      <use href="#fir" x="1000" y="424" width="28" height="56"/><use href="#fir" x="1026" y="408" width="36" height="72"/><use href="#fir" x="1060" y="418" width="32" height="64"/>
+      <use href="#fir" x="1092" y="398" width="40" height="80"/><use href="#fir" x="1130" y="414" width="34" height="68"/><use href="#fir" x="1162" y="394" width="42" height="84"/>
+      <use href="#fir" x="1202" y="410" width="36" height="72"/><use href="#fir" x="1236" y="400" width="44" height="88"/>
+    </g>
+    <path d="M0 466 C300 450 900 456 1280 468 L1280 720 L0 720Z" fill="url(#gSnow)"/>
+    <g fill="#FFFFFF" opacity=".7"><ellipse cx="220" cy="560" rx="120" ry="10"/><ellipse cx="980" cy="610" rx="160" ry="12"/><ellipse cx="520" cy="690" rx="200" ry="12"/></g>
+  </symbol>
+</defs>
+</svg>
+
+<div class="page">
+<div class="intro">
+  <h1>Mountain Empire Tycoon - la nouvelle interface des 10 premières minutes</h1>
+  <p>Maquettes à valider par le créateur (DEC-040, DEC-041, DEC-042). Chaque cadre est un écran de télévision 1280 × 720, vu à la manette PS5.</p>
+  <p>Les prix montrés viennent de l'étude économie A1 (non définitifs). Un <span class="q">?</span> marque un chiffre que l'économie doit encore fixer. Icônes et glyphes dessinés pour le jeu, rien n'est copié d'un autre jeu.</p>
+  <div class="legend">
+    <span><svg><use href="#g-cross"/></svg>Croix</span><span><svg><use href="#g-circle"/></svg>Rond</span>
+    <span><svg><use href="#g-square"/></svg>Carré</span><span><svg><use href="#g-triangle"/></svg>Triangle</span>
+    <span><svg class="wide" viewBox="0 0 44 32"><use href="#g-l1"/></svg><svg class="wide" viewBox="0 0 44 32"><use href="#g-r1"/></svg>L1 / R1</span>
+    <span><svg><use href="#g-dup"/></svg><svg><use href="#g-ddown"/></svg><svg><use href="#g-dleft"/></svg><svg><use href="#g-dright"/></svg>croix directionnelle (haut, bas, gauche, droite)</span>
+  </div>
+</div>
+
+<!-- ======================= (a) ======================= -->
+<section class="board">
+<h2>(a) Arrivée : le cadeau du jour <small>dès que la cinématique courte se termine</small></h2>
+<div class="stage"><div class="frame">
+  <svg class="world" viewBox="0 0 1280 720"><use href="#scene" width="1280" height="720"/>
+    <use href="#avatar" x="594" y="468" width="92" height="184"/>
+  </svg>
+  <div class="col-left">
+    <div class="tile"><svg class="ic"><use href="#i-gift"/></svg><div class="badge">1</div><svg class="key"><use href="#g-dright"/></svg></div>
+    <div class="tile"><svg class="ic"><use href="#i-journal"/></svg><svg class="key"><use href="#g-dleft"/></svg></div>
+    <div class="tile"><svg class="ic"><use href="#i-tree"/></svg><svg class="key"><use href="#g-dup"/></svg></div>
+    <div class="tile"><svg class="ic"><use href="#i-gear"/></svg><svg class="key"><use href="#g-ddown"/></svg></div>
+  </div>
+  <div class="skiers"><svg><use href="#i-skier"/></svg><span>0</span></div>
+  <div class="money"><svg><use href="#i-coin"/></svg><span>180,00 €</span></div>
+  <div class="dim"></div>
+  <div class="win" style="left:150px;top:104px;width:980px;height:512px">
+    <div class="sign"><svg><use href="#i-gift"/></svg>Cadeau du jour</div>
+    <div style="position:absolute;left:40px;top:40px;display:flex;align-items:center;gap:10px;font:900 22px var(--ft);color:var(--lanterne)">
+      <svg style="width:40px;height:40px"><use href="#i-lantern"/></svg>Série : 1 jour</div>
+    <div style="position:absolute;right:40px;top:46px;display:flex;align-items:center;gap:8px;font:800 20px var(--f);color:var(--givre)">
+      <svg style="width:30px;height:30px"><use href="#i-clock"/></svg>Jour 2 dans 23:59:59</div>
+    <div class="days">
+      <div class="day today"><div class="ribbon">Aujourd'hui</div><div class="dl">Jour 1</div><svg class="big"><use href="#i-coins"/></svg><div class="v"><span class="q">? €</span></div></div>
+      <div class="day"><div class="dl">Jour 2</div><svg class="big"><use href="#i-x2"/></svg><div class="v">×2 argent<small><span class="q">? min</span></small></div></div>
+      <div class="day"><div class="dl">Jour 3</div><svg class="big"><use href="#i-coins"/></svg><div class="v"><span class="q">? €</span></div></div>
+      <div class="day"><div class="dl">Jour 4</div><svg class="big"><use href="#i-speed"/></svg><div class="v">Vitesse<small><span class="q">? min</span></small></div></div>
+      <div class="day"><div class="dl">Jour 5</div><svg class="big"><use href="#i-tree"/></svg><div class="v">Déco<small>offerte</small></div></div>
+      <div class="day"><div class="dl">Jour 6</div><svg class="big"><use href="#i-coins"/></svg><div class="v"><span class="q">? €</span><small>+ ×2</small></div></div>
+      <div class="day gold"><div class="dl">Jour 7</div><svg class="big"><use href="#i-gift"/></svg><div class="v">Grand cadeau</div></div>
+    </div>
+    <div style="position:absolute;left:0;right:0;bottom:36px;display:flex;justify-content:center;gap:28px">
+      <div class="btn main"><svg><use href="#g-cross"/></svg>Récupérer</div>
+      <div class="btn sec"><svg><use href="#g-circle"/></svg>Plus tard</div>
+    </div>
+  </div>
+</div></div>
+<ul class="notes">
+  <li><b>Une seule action</b> : Croix récupère, Rond ferme. Les pièces volent vers le solde (ou le boost vole vers sa pastille). Fenêtre jamais rouverte d'elle-même dans la journée.</li>
+  <li>Le jour du jour est soulevé, bordé de lumière de lanterne ; le jour 7 est une grande carte dorée pour donner envie de revenir. Jours pris : coche verte, carte assombrie.</li>
+  <li>Montants et durées : <b>à fixer par l'économie</b> (règle D11 : quelques minutes de revenu). Ni « passer un jour », ni achat d'argent.</li>
+</ul>
+</section>
+
+<!-- ======================= (b) ======================= -->
+<section class="board">
+<h2>(b) En jeu, phase des boutons : HUD à icônes et guidage <small>vers 0:30, la station vient d'ouvrir</small></h2>
+<div class="stage"><div class="frame">
+  <svg class="world" viewBox="0 0 1280 720"><use href="#scene" width="1280" height="720"/>
+    <!-- téléski déjà acheté -->
+    <g stroke="#3A4660" stroke-width="2.2"><path d="M466 446 L598 150"/><path d="M478 450 L610 154"/></g>
+    <g stroke="#56658A" stroke-width="4"><path d="M499 375 V405 M493 375 H511"/><path d="M533 300 V330 M527 300 H545"/><path d="M566 226 V254 M560 226 H578"/></g>
+    <g fill="#C8282E"><circle cx="487" cy="406" r="4"/><circle cx="520" cy="330" r="4"/><circle cx="553" cy="256" r="4"/></g>
+    <g transform="translate(430 418)"><rect x="0" y="16" width="74" height="44" fill="url(#gWood)" stroke="#5A3A20" stroke-width="2"/><path d="M-8 20 L37 -2 L82 20Z" fill="#F4F7FB" stroke="#9FB0C8" stroke-width="1.5"/><rect x="8" y="28" width="58" height="13" fill="#C8282E"/><rect x="48" y="44" width="14" height="16" fill="#5A3A20"/></g>
+    <!-- skieurs sur la piste -->
+    <use href="#miniskier" x="690" y="300" width="16" height="24" style="color:#2F6FD6"/>
+    <use href="#miniskier" x="668" y="396" width="20" height="30" style="color:#C8282E"/>
+    <use href="#miniskier" x="512" y="436" width="20" height="30" style="color:#FFB65C"/>
+    <!-- pièce d'un client -->
+    <g transform="translate(468 382)"><use href="#i-coin" x="-16" y="-16" width="32" height="32"/><text x="22" y="9" font-family="Arial Black,Arial" font-size="22" fill="#FFC857" stroke="#5A3A20" stroke-width="4" paint-order="stroke">+5,00 €</text></g>
+
+    <!-- bouton 2 : petit plus, disponible (sapin, 3 €) -->
+    <g transform="translate(330 612) scale(.8)">
+      <ellipse rx="130" ry="42" fill="url(#gGlowGreen)" class="breathe"/>
+      <ellipse cy="7" rx="84" ry="26" fill="#5A3A20"/><ellipse rx="84" ry="26" fill="url(#gWood)"/>
+      <path d="M-66 -12 Q0 -16 66 -12 M-80 0 Q0 -3 80 0 M-66 12 Q0 10 66 12" stroke="#6E4527" stroke-width="2" fill="none" opacity=".7"/>
+      <use href="#i-tree" x="-24" y="-15" width="48" height="30" opacity=".85"/>
+      <ellipse rx="94" ry="31" fill="none" stroke="#6EE09A" stroke-width="7"/>
+      <g transform="translate(104 -8)"><circle cx="0" cy="-86" r="30" fill="url(#gGlowWarm)"/><rect x="-3" y="-70" width="6" height="74" fill="#5A3A20"/><use href="#i-lantern" x="-18" y="-106" width="36" height="36"/></g>
+    </g>
+    <!-- bouton 3 : prochain chantier, trop cher (buvette, 35 €) -->
+    <g transform="translate(1020 502) scale(.62)">
+      <ellipse cy="7" rx="84" ry="26" fill="#5A3A20"/><ellipse rx="84" ry="26" fill="url(#gWood)" opacity=".8"/>
+      <path d="M-66 -12 Q0 -16 66 -12 M-80 0 Q0 -3 80 0 M-66 12 Q0 10 66 12" stroke="#6E4527" stroke-width="2" fill="none" opacity=".6"/>
+      <use href="#i-cup" x="-24" y="-15" width="48" height="30" opacity=".7"/>
+      <ellipse rx="94" ry="31" fill="none" stroke="#7D8AA3" stroke-width="7"/>
+      <ellipse rx="94" ry="31" fill="none" stroke="#FFC857" stroke-width="7" pathLength="100" stroke-dasharray="58 100" transform="rotate(180)"/>
+      <g transform="translate(104 -8)"><rect x="-3" y="-70" width="6" height="74" fill="#5A3A20"/><use href="#i-lanternoff" x="-18" y="-106" width="36" height="36"/></g>
+    </g>
+    <!-- bouton 1 : chantier disponible (cabane de location, 20 €) -->
+    <g transform="translate(880 612)">
+      <ellipse rx="140" ry="46" fill="url(#gGlowGreen)" class="breathe"/>
+      <ellipse cy="7" rx="84" ry="26" fill="#5A3A20"/><ellipse rx="84" ry="26" fill="url(#gWood)"/>
+      <path d="M-66 -12 Q0 -16 66 -12 M-80 0 Q0 -3 80 0 M-66 12 Q0 10 66 12" stroke="#6E4527" stroke-width="2" fill="none" opacity=".7"/>
+      <use href="#i-chalet" x="-24" y="-15" width="48" height="30" opacity=".85"/>
+      <ellipse rx="94" ry="31" fill="none" stroke="#6EE09A" stroke-width="7"/>
+      <g transform="translate(104 -8)"><circle cx="0" cy="-86" r="32" fill="url(#gGlowWarm)"/><rect x="-3" y="-70" width="6" height="74" fill="#5A3A20"/><use href="#i-lantern" x="-18" y="-106" width="36" height="36"/></g>
+    </g>
+    <!-- empreintes de la Lueur, de l'avatar vers le bouton 1 -->
+    <g filter="url(#fGlow)" fill="#BDEBFF">
+      <ellipse cx="628" cy="598" rx="7" ry="3.6" transform="rotate(-6 628 598)" opacity=".4"/>
+      <ellipse cx="652" cy="608" rx="7" ry="3.6" transform="rotate(-6 652 608)" opacity=".5"/>
+      <ellipse cx="676" cy="598" rx="7" ry="3.6" transform="rotate(-6 676 598)" opacity=".6"/>
+      <ellipse cx="700" cy="609" rx="7" ry="3.6" transform="rotate(-6 700 609)" opacity=".7"/>
+      <ellipse cx="724" cy="600" rx="7" ry="3.6" transform="rotate(-6 724 600)" opacity=".8"/>
+      <ellipse cx="748" cy="611" rx="7" ry="3.6" transform="rotate(-6 748 611)" opacity=".9"/>
+      <ellipse cx="772" cy="603" rx="7.5" ry="3.8" transform="rotate(-6 772 603)"/>
+    </g>
+    <use href="#avatar" x="552" y="418" width="92" height="184"/>
+    <!-- chevron au-dessus du bouton guidé -->
+    <g class="bob"><g transform="translate(880 536)" filter="url(#fGlow)" fill="none" stroke="#6FD0FF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M-16 -14 L0 2 L16 -14"/><path d="M-16 2 L0 18 L16 2" opacity=".6"/></g></g>
+  </svg>
+
+  <div class="bb ready" style="left:880px;top:430px"><div class="ic"><svg><use href="#i-chalet"/></svg></div><div><div class="pr">20 €</div><div class="nm">Cabane de location</div></div></div>
+  <div class="bb ready" style="left:330px;top:478px"><div class="ic"><svg><use href="#i-tree"/></svg></div><div><div class="pr">3 €</div><div class="nm">Sapin</div></div></div>
+  <div class="bb dear" style="left:1020px;top:342px"><div class="ic"><svg><use href="#i-cup"/></svg></div><div><div class="pr">35 €</div><div class="eta"><svg><use href="#i-clock"/></svg>encore 18 s</div></div></div>
+
+  <div class="plank"><svg><use href="#i-lantern"/></svg><span class="t">Réveil de la station</span><div class="bar"><i style="width:14%"></i></div><span class="n">4 / 30</span>
+    <div class="goal"><svg style="width:46px;height:46px"><use href="#i-carnet"/></svg><svg class="lk"><use href="#i-lock"/></svg></div></div>
+  <div class="toast"><svg><use href="#i-skier"/></svg>+6 skieurs !</div>
+  <div class="stars"><svg><use href="#i-staroff"/></svg><svg><use href="#i-staroff"/></svg><svg><use href="#i-staroff"/></svg></div>
+  <div class="col-left">
+    <div class="tile"><svg class="ic"><use href="#i-gift"/></svg><svg class="key"><use href="#g-dright"/></svg></div>
+    <div class="tile"><svg class="ic"><use href="#i-journal"/></svg><div class="badge">!</div><svg class="key"><use href="#g-dleft"/></svg><div class="firstlabel">Journal</div></div>
+    <div class="tile"><svg class="ic"><use href="#i-tree"/></svg><svg class="key"><use href="#g-dup"/></svg></div>
+    <div class="tile"><svg class="ic"><use href="#i-gear"/></svg><svg class="key"><use href="#g-ddown"/></svg></div>
+  </div>
+  <div class="col-right">
+    <div class="tile"><svg class="ic"><use href="#i-x2"/></svg><svg class="key"><use href="#g-dright"/></svg><div class="under">Gratuit ×1</div></div>
+    <div class="tile"><svg class="ic"><use href="#i-speed"/></svg><div class="under ok">Prêt</div></div>
+  </div>
+  <div class="skiers"><svg><use href="#i-skier"/></svg><span>6</span><em>+6</em></div>
+  <div class="money"><svg><use href="#i-coin"/></svg><span>21,40 €</span></div>
+  <div class="prompt"><svg><use href="#g-square"/></svg>Acheter <span class="p">· 20 €</span></div>
+</div></div>
+<ul class="notes">
+  <li><b>Tout au bord, presque pas de texte</b> : à gauche cadeau, journal, « Ma station » et paramètres (chacun avec sa touche de la croix directionnelle) ; à droite les 2 boosts gratuits ; en bas à gauche l'argent et les skieurs (pas de revenu « par seconde »). Le nom d'une icône ne s'affiche qu'à sa première apparition (ici « Journal »).</li>
+  <li><b>Les empreintes bleues de la Lueur</b> mènent au prochain chantier abordable ; un chevron bleu bouge au-dessus. Elles s'effacent à 3 m et disparaissent à l'achat, puis repartent vers le bouton suivant.</li>
+  <li><b>Deux boutons utiles à la fois</b> : un chantier (cabane, 20 €) et un petit plus (sapin, 3 €). Le chantier suivant (buvette, 35 €) se remplit d'or à mesure que l'argent arrive, avec le temps restant.</li>
+  <li>En haut, la <b>planche « Réveil de la station »</b> montre l'avancement ; au bout, le carnet d'Émile fermé : la construction libre arrive à la fin.</li>
+</ul>
+</section>
+
+<!-- ======================= (b bis) ======================= -->
+<section class="board">
+<h2>(b bis) Le bouton au sol de près : ses 4 états et l'effet d'achat <small>plaque d'Émile, à modéliser par l'Art</small></h2>
+<div class="stage"><div class="frame">
+  <svg class="world" viewBox="0 0 1280 720"><use href="#scene" width="1280" height="720"/>
+    <!-- 1 verrouillé -->
+    <g transform="translate(210 500) scale(.9)">
+      <ellipse cy="7" rx="84" ry="26" fill="#4A4F5C"/><ellipse rx="84" ry="26" fill="#9AA3B5"/>
+      <use href="#i-garage" x="-24" y="-15" width="48" height="30" opacity=".5"/>
+      <ellipse rx="94" ry="31" fill="none" stroke="#7D8AA3" stroke-width="6" stroke-dasharray="10 9"/>
+      <g transform="translate(104 -8)"><rect x="-3" y="-70" width="6" height="74" fill="#5A3A20"/><use href="#i-lanternoff" x="-18" y="-106" width="36" height="36"/></g>
+    </g>
+    <!-- 2 trop cher -->
+    <g transform="translate(500 500) scale(.9)">
+      <ellipse cy="7" rx="84" ry="26" fill="#5A3A20"/><ellipse rx="84" ry="26" fill="url(#gWood)" opacity=".8"/>
+      <path d="M-66 -12 Q0 -16 66 -12 M-80 0 Q0 -3 80 0 M-66 12 Q0 10 66 12" stroke="#6E4527" stroke-width="2" fill="none" opacity=".6"/>
+      <use href="#i-cup" x="-24" y="-15" width="48" height="30" opacity=".7"/>
+      <ellipse rx="94" ry="31" fill="none" stroke="#7D8AA3" stroke-width="7"/>
+      <ellipse rx="94" ry="31" fill="none" stroke="#FFC857" stroke-width="7" pathLength="100" stroke-dasharray="58 100" transform="rotate(180)"/>
+      <g transform="translate(104 -8)"><rect x="-3" y="-70" width="6" height="74" fill="#5A3A20"/><use href="#i-lanternoff" x="-18" y="-106" width="36" height="36"/></g>
+    </g>
+    <!-- 3 disponible -->
+    <g transform="translate(790 500) scale(.9)">
+      <ellipse rx="140" ry="46" fill="url(#gGlowGreen)" class="breathe"/>
+      <ellipse cy="7" rx="84" ry="26" fill="#5A3A20"/><ellipse rx="84" ry="26" fill="url(#gWood)"/>
+      <path d="M-66 -12 Q0 -16 66 -12 M-80 0 Q0 -3 80 0 M-66 12 Q0 10 66 12" stroke="#6E4527" stroke-width="2" fill="none" opacity=".7"/>
+      <use href="#i-chalet" x="-24" y="-15" width="48" height="30" opacity=".85"/>
+      <ellipse rx="94" ry="31" fill="none" stroke="#6EE09A" stroke-width="7"/>
+      <g transform="translate(104 -8)"><circle cx="0" cy="-86" r="32" fill="url(#gGlowWarm)"/><rect x="-3" y="-70" width="6" height="74" fill="#5A3A20"/><use href="#i-lantern" x="-18" y="-106" width="36" height="36"/></g>
+    </g>
+    <!-- 4 achat en cours (maintien 0,5 s) -->
+    <g transform="translate(1075 500) scale(.9)">
+      <ellipse rx="150" ry="50" fill="url(#gGlowWarm)" opacity=".7"/>
+      <ellipse cy="7" rx="84" ry="26" fill="#5A3A20"/><ellipse rx="84" ry="26" fill="url(#gWood)"/>
+      <path d="M-66 -12 Q0 -16 66 -12 M-80 0 Q0 -3 80 0 M-66 12 Q0 10 66 12" stroke="#6E4527" stroke-width="2" fill="none" opacity=".7"/>
+      <use href="#i-cup" x="-24" y="-15" width="48" height="30" opacity=".85"/>
+      <ellipse rx="94" ry="31" fill="none" stroke="#6EE09A" stroke-width="7" opacity=".5"/>
+      <ellipse rx="94" ry="31" fill="none" stroke="#FFB65C" stroke-width="9" pathLength="100" stroke-dasharray="72 100" transform="rotate(180)"/>
+      <use href="#avatar" x="-30" y="-120" width="60" height="120"/>
+      <g transform="translate(104 -8)"><circle cx="0" cy="-86" r="40" fill="url(#gGlowWarm)"/><rect x="-3" y="-70" width="6" height="74" fill="#5A3A20"/><use href="#i-lantern" x="-18" y="-106" width="36" height="36"/></g>
+    </g>
+    <!-- flèche de bord d'écran -->
+    <g transform="translate(70 150)" filter="url(#fGlow)"><circle r="40" fill="rgba(14,24,48,.85)" stroke="#6FD0FF" stroke-width="4"/><use href="#i-arrowleft" x="-38" y="-20" width="40" height="40"/><use href="#i-tree" x="-2" y="-18" width="34" height="34"/></g>
+    <!-- bandeau de l'effet d'achat -->
+    <rect x="160" y="596" width="960" height="96" rx="18" fill="rgba(14,24,48,.86)" stroke="#8A5A33" stroke-width="4"/>
+    <use href="#i-pouf" x="186" y="614" width="60" height="60"/>
+    <use href="#i-chalet" x="486" y="614" width="60" height="60"/>
+    <use href="#i-coin" x="786" y="620" width="48" height="48"/>
+    <g fill="none" stroke="#FFB65C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M444 644 H468 M460 634 L470 644 L460 654"/><path d="M744 644 H768 M760 634 L770 644 L760 654"/></g>
+  </svg>
+  <div class="bb locked" style="left:210px;top:302px"><div class="ic"><svg><use href="#i-garage"/></svg></div><div><div class="pr"><svg><use href="#i-lock"/></svg>★★</div><div class="nm">Garage d'Émile</div></div></div>
+  <div class="bb dear" style="left:500px;top:302px"><div class="ic"><svg><use href="#i-cup"/></svg></div><div><div class="pr">35 €</div><div class="eta"><svg><use href="#i-clock"/></svg>encore 18 s</div></div></div>
+  <div class="bb ready" style="left:790px;top:302px"><div class="ic"><svg><use href="#i-chalet"/></svg></div><div><div class="pr">20 €</div><div class="nm">Cabane de location</div></div></div>
+  <div class="bb hold" style="left:1075px;top:262px"><div class="ic"><svg><use href="#i-cup"/></svg></div><div><div class="pr">80 €</div><div class="nm" style="color:var(--lanterne)">Reste dessus…</div></div></div>
+  <div class="anno" style="left:210px;top:548px">1. Verrouillé</div>
+  <div class="anno" style="left:500px;top:548px">2. Trop cher</div>
+  <div class="anno" style="left:790px;top:548px">3. Disponible</div>
+  <div class="anno" style="left:1075px;top:548px">4. Achat (plus de 50 €)</div>
+  <div class="anno n" style="left:110px;top:200px">Hors champ</div>
+  <div style="position:absolute;left:258px;top:622px;font:800 20px var(--f);width:180px;line-height:1.15">La plaque s'enfonce dans la neige</div>
+  <div style="position:absolute;left:558px;top:622px;font:800 20px var(--f);width:180px;line-height:1.15">L'objet sort de la neige (2-3 s)</div>
+  <div style="position:absolute;left:846px;top:622px;font:800 20px var(--f);width:260px;line-height:1.15"><span style="font:900 24px var(--ft)">-20,00 €</span><br>puis le bouton suivant</div>
+</div></div>
+<ul class="notes">
+  <li><b>Jamais la couleur seule</b> : cadenas + condition, anneau qui se remplit d'or + temps restant, prix sur fond vert + lanterne allumée, anneau orange qui se ferme.</li>
+  <li><b>Acheter</b> : marcher dessus (jusqu'à 50 €, immédiat ; au-delà, rester 0,5 s) ou appuyer sur Carré devant. Trop cher : le prix tremble, deux notes graves, « Encore 12,40 € ».</li>
+  <li><b>Effet d'achat</b> : bouffée de neige, coups de marteau, l'objet monte pièce par pièce, « ding », vibration, « -20,00 € » qui flotte, puis le bouton suivant apparaît avec un petit carillon.</li>
+  <li>À gauche, la <b>flèche de bord d'écran</b> (avec l'icône de l'objet) quand le bouton guidé est hors du champ de la caméra.</li>
+</ul>
+</section>
+
+<!-- ======================= (c) ======================= -->
+<section class="board">
+<h2>(c) Boost ×2 actif et sous-améliorations du téléski <small>Carré devant la gare du téléski</small></h2>
+<div class="stage"><div class="frame">
+  <svg class="world" viewBox="0 0 1280 720"><use href="#scene" width="1280" height="720"/>
+    <g stroke="#3A4660" stroke-width="3"><path d="M330 330 L760 120"/><path d="M400 340 L800 136"/></g>
+    <g stroke="#56658A" stroke-width="6"><path d="M470 262 V310 M460 262 H488"/><path d="M610 194 V240 M600 194 H628"/></g>
+    <g fill="#C8282E"><circle cx="438" cy="290" r="6"/><circle cx="530" cy="245" r="6"/><circle cx="660" cy="185" r="6"/><circle cx="560" cy="248" r="6"/></g>
+    <g stroke="#F4F7FB" stroke-width="2"><path d="M438 280 V290 M530 236 V245 M660 176 V185 M560 239 V248"/></g>
+    <g transform="translate(220 300)">
+      <rect x="0" y="62" width="230" height="170" fill="url(#gWood)" stroke="#5A3A20" stroke-width="3"/>
+      <g stroke="#7A4A2A" stroke-width="2" opacity=".6"><path d="M0 100 H230 M0 140 H230 M0 180 H230"/></g>
+      <path d="M-24 70 L115 -4 L254 70 L240 80 L115 14 L-10 80Z" fill="#F4F7FB" stroke="#9FB0C8" stroke-width="2"/>
+      <ellipse cx="146" cy="36" rx="70" ry="16" fill="none" stroke="#3A4660" stroke-width="8"/>
+      <rect x="40" y="76" width="150" height="30" rx="4" fill="#C8282E" stroke="#5A3A20" stroke-width="3"/>
+      <text x="115" y="98" text-anchor="middle" font-family="Arial Black,Arial" font-size="20" fill="#FFF6E4">TÉLÉSKI</text>
+      <rect x="22" y="124" width="50" height="40" fill="#FFD98A" stroke="#5A3A20" stroke-width="3"/>
+      <rect x="140" y="140" width="50" height="92" fill="#5A3A20"/>
+    </g>
+    <use href="#miniskier" x="470" y="500" width="26" height="40" style="color:#2F6FD6"/>
+    <use href="#miniskier" x="500" y="506" width="26" height="40" style="color:#FFB65C"/>
+    <use href="#miniskier" x="530" y="510" width="26" height="40" style="color:#6EE09A"/>
+    <g transform="translate(250 600)"><use href="#i-coin" x="-18" y="-18" width="36" height="36"/><text x="24" y="10" font-family="Arial Black,Arial" font-size="26" fill="#FFC857" stroke="#5A3A20" stroke-width="5" paint-order="stroke">+10,00 €</text><rect x="152" y="-14" width="44" height="28" rx="8" fill="#FFC857" stroke="#5A3A20" stroke-width="2"/><text x="174" y="7" text-anchor="middle" font-family="Arial Black,Arial" font-size="17" fill="#3A2008">×2</text></g>
+    <use href="#avatar" x="560" y="470" width="92" height="184"/>
+  </svg>
+  <div class="plank"><svg><use href="#i-lantern"/></svg><span class="t">Réveil de la station</span><div class="bar"><i style="width:43%"></i></div><span class="n">13 / 30</span>
+    <div class="goal"><svg style="width:46px;height:46px"><use href="#i-carnet"/></svg><svg class="lk"><use href="#i-lock"/></svg></div></div>
+  <div class="col-left">
+    <div class="tile"><svg class="ic"><use href="#i-gift"/></svg><svg class="key"><use href="#g-dright"/></svg></div>
+    <div class="tile"><svg class="ic"><use href="#i-journal"/></svg><svg class="key"><use href="#g-dleft"/></svg></div>
+    <div class="tile"><svg class="ic"><use href="#i-tree"/></svg><svg class="key"><use href="#g-dup"/></svg></div>
+    <div class="tile"><svg class="ic"><use href="#i-gear"/></svg><svg class="key"><use href="#g-ddown"/></svg></div>
+  </div>
+  <div class="skiers"><svg><use href="#i-skier"/></svg><span>14</span></div>
+  <div class="money x2"><svg><use href="#i-coin"/></svg><span>48,40 €</span></div>
+  <div class="boostchip" style="left:330px"><div class="ring"><svg viewBox="0 0 58 58"><circle cx="29" cy="29" r="25" fill="none" stroke="#3A4A70" stroke-width="5"/><circle cx="29" cy="29" r="25" fill="none" stroke="#FFC857" stroke-width="5" pathLength="100" stroke-dasharray="72 100" stroke-linecap="round" transform="rotate(-90 29 29)"/></svg><svg class="in"><use href="#i-x2"/></svg></div><b style="color:var(--or)">2:41</b></div>
+  <div class="boostchip sp" style="left:478px"><div class="ring"><svg viewBox="0 0 58 58"><circle cx="29" cy="29" r="25" fill="none" stroke="#3A4A70" stroke-width="5"/><circle cx="29" cy="29" r="25" fill="none" stroke="#8FD3FF" stroke-width="5" pathLength="100" stroke-dasharray="30 100" stroke-linecap="round" transform="rotate(-90 29 29)"/></svg><svg class="in"><use href="#i-speed"/></svg></div><b style="color:var(--glacier)">0:58</b></div>
+
+  <div class="win" style="left:744px;top:122px;width:472px;height:562px;padding:44px 18px 0">
+    <div class="sign" style="font-size:26px"><svg><use href="#i-lift"/></svg>Téléski · Niv. 1</div>
+    <div class="row sel"><div class="ri"><svg><use href="#i-perche"/></svg></div><div><div class="nm">Perches en plus</div><div class="pips"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><span class="eff"><svg><use href="#i-clock"/></svg>- attente</span></div></div><div class="price ok">40,00 €</div></div>
+    <div class="row"><div class="ri"><svg><use href="#i-motor"/></svg></div><div><div class="nm">Moteur révisé</div><div class="pips"><i class="on"></i><i></i><i></i><i></i><i></i><span class="eff"><svg><use href="#i-skier"/></svg>+ débit</span></div></div><div class="price ok">40,00 €</div></div>
+    <div class="row"><div class="ri"><svg><use href="#i-wheel"/></svg></div><div><div class="nm">Câble neuf</div><div class="pips"><i></i><i></i><i></i><i></i><i></i><span class="eff"><svg><use href="#i-skier"/></svg>+ débit</span></div></div><div class="price no">50,00 €<small>encore 25 s</small></div></div>
+    <div class="row" style="opacity:.75"><div class="ri"><svg><use href="#i-chalet"/></svg></div><div><div class="nm">Gare chauffée</div><div class="pips"><i></i><i></i><i></i><span class="eff"><svg><use href="#i-heart"/></svg>+ confort</span></div></div><div class="price lock"><svg><use href="#i-lock"/></svg>★★</div></div>
+    <div style="display:flex;align-items:center;gap:12px;margin-top:6px;font:900 20px var(--ft)"><svg style="width:34px;height:34px;color:var(--or)"><use href="#i-up"/></svg>Niveau 2<div class="bar" style="width:170px;background:#0E1830"><i style="width:25%"></i></div><span style="color:var(--givre)">3 / 12</span></div>
+    <div class="hints" style="left:20px;bottom:16px;gap:12px;font-size:18px">
+      <span><svg><use href="#g-dud"/></svg>Choisir</span><span><svg><use href="#g-cross"/></svg>Acheter</span><span><svg><use href="#g-circle"/></svg>Fermer</span>
+      <span><svg class="w" viewBox="0 0 44 32"><use href="#g-l1"/></svg><svg class="w" viewBox="0 0 44 32"><use href="#g-r1"/></svg></span>
+    </div>
+  </div>
+</div></div>
+<ul class="notes">
+  <li><b>Boosts actifs</b> en bas à gauche, collés à l'argent : un anneau qui se vide et le temps restant. Pendant le ×2, le solde a un contour doré et chaque pièce dit « +10,00 € ×2 ». Boosts <b>gratuits seulement</b>, gagnés en jouant (version Robux suspendue, D11).</li>
+  <li><b>Sous-améliorations</b> : le panneau s'ouvre à droite pour laisser voir le bâtiment. Chaque ligne = icône, nom, pastilles de progression, effet en pictogramme, prix. Croix achète : la pastille se remplit, arpège, étincelles sur la gare.</li>
+  <li>En bas, la barre « Niveau 2 » : quand toutes les pastilles sont pleines, le bâtiment passe au niveau suivant (grand moment avec fanfare). Prix : étude A1 (téléski en 3 étapes de 40, 40 et 50 €), le reste à fixer.</li>
+</ul>
+</section>
+
+<!-- ======================= (d) ======================= -->
+<section class="board">
+<h2>(d) Nouveau menu de construction <small>après le carnet d'Émile (vers 12 min), Triangle</small></h2>
+<div class="stage"><div class="frame">
+  <svg class="world" viewBox="0 0 1280 720"><use href="#scene" width="1280" height="720"/>
+    <g transform="translate(150 250)"><rect x="0" y="40" width="130" height="90" fill="url(#gWood)" stroke="#5A3A20" stroke-width="2"/><path d="M-14 46 L65 0 L144 46 L134 52 L65 12 L-4 52Z" fill="#F4F7FB" stroke="#9FB0C8" stroke-width="1.5"/><rect x="50" y="80" width="28" height="50" fill="#5A3A20"/><rect x="12" y="66" width="26" height="20" fill="#FFD98A"/><rect x="92" y="66" width="26" height="20" fill="#FFD98A"/></g>
+    <ellipse cx="660" cy="372" rx="190" ry="34" fill="rgba(110,224,154,.16)" stroke="#6EE09A" stroke-width="4" stroke-dasharray="14 10"/>
+    <g transform="translate(560 196)" fill="rgba(143,211,255,.3)" stroke="#8FD3FF" stroke-width="3" stroke-linejoin="round">
+      <rect x="0" y="60" width="200" height="118"/><path d="M-22 66 L100 0 L222 66Z"/><rect x="80" y="110" width="40" height="68"/><rect x="20" y="90" width="40" height="30"/><rect x="140" y="90" width="40" height="30"/>
+    </g>
+    <g stroke="#F4F7FB" stroke-width="3" fill="none"><circle cx="660" cy="296" r="16"/><path d="M660 270 V282 M660 310 V322 M634 296 H646 M674 296 H686"/></g>
+  </svg>
+  <div class="money" style="top:36px;bottom:auto"><svg><use href="#i-coin"/></svg><span>212,90 €</span></div>
+  <div class="toast" style="top:36px;border-color:var(--lanterne);color:var(--neige)"><svg style="color:var(--lanterne)"><use href="#i-hammer"/></svg>Construction<span style="display:inline-flex;align-items:center;gap:6px;margin-left:14px;font:800 20px var(--f);color:var(--givre)"><svg style="width:32px;height:32px"><use href="#g-triangle"/></svg>Fermer</span></div>
+  <div class="stars"><svg><use href="#i-staron"/></svg><svg><use href="#i-staron"/></svg><svg><use href="#i-staroff"/></svg></div>
+  <div class="tray">
+    <div class="tabs">
+      <svg class="k" viewBox="0 0 44 32"><use href="#g-l1"/></svg>
+      <div class="tab"><svg><use href="#i-slope"/></svg>Pistes</div>
+      <div class="tab"><svg><use href="#i-lift"/></svg>Remontées</div>
+      <div class="tab on"><svg><use href="#i-chalet"/></svg>Bâtiments</div>
+      <div class="tab"><svg><use href="#i-tree"/></svg>Décor</div>
+      <div class="tab"><svg style="color:var(--givre)"><use href="#i-hammer"/></svg>Outils</div>
+      <svg class="k" viewBox="0 0 44 32"><use href="#g-r1"/></svg>
+    </div>
+    <div class="cards">
+      <svg class="k"><use href="#g-dleft"/></svg>
+      <div class="card"><div class="th"><svg><use href="#i-chalet"/></svg></div><div class="cn">Location</div><div class="cp" style="display:flex;align-items:center;gap:4px;color:var(--sapin);font-size:19px"><svg style="width:22px;height:22px"><use href="#i-check"/></svg>Posée</div></div>
+      <div class="card sel"><div class="th"><svg><use href="#i-cup"/></svg></div><div class="cn">Vieille buvette</div><div class="cp">35 €</div></div>
+      <div class="card"><div class="new">Nouveau</div><div class="th"><svg><use href="#i-garage"/></svg></div><div class="cn">Garage</div><div class="cp">50 €</div></div>
+      <div class="card lock"><div class="th"><svg><use href="#i-hotel"/></svg></div><div class="cn">Hôtel</div><div class="cp" style="display:flex;align-items:center;gap:4px;font-size:19px;color:var(--givre)"><svg style="width:22px;height:22px;color:var(--givre)"><use href="#i-lock"/></svg>★★★</div></div>
+      <div class="card lock"><div class="th"><svg><use href="#i-groomer"/></svg></div><div class="cn">Dameuse</div><div class="cp" style="display:flex;align-items:center;gap:4px;font-size:19px;color:var(--givre)"><svg style="width:22px;height:22px;color:var(--givre)"><use href="#i-lock"/></svg>Garage</div></div>
+      <svg class="k"><use href="#g-dright"/></svg>
+    </div>
+    <div class="detail">
+      <div class="dn">Vieille buvette</div>
+      <div class="st"><span><svg><use href="#i-cup"/></svg>+ chocolat chaud</span><span><svg><use href="#i-skier"/></svg>+ clients contents</span><span><svg><use href="#i-sparkle"/></svg>+ beauté</span></div>
+      <div style="display:flex;align-items:center;gap:10px;font:900 20px var(--ft)"><svg style="width:34px;height:34px"><use href="#g-cross"/></svg>Prendre</div>
+    </div>
+  </div>
+</div></div>
+<ul class="notes">
+  <li><b>Temps 1, choisir</b> : 5 onglets avec L1 / R1 (Pistes, Remontées, Bâtiments, Décor, Outils), de grandes cartes avec la croix gauche / droite, une fiche en 3 pictogrammes. 5 cartes visibles au plus, lisibles à 3 m.</li>
+  <li><b>Temps 2, poser</b> (après Croix) : le plateau se replie en une ligne d'aides ; le fantôme bleu suit le réticule, cercle vert = possible. Croix pose, L1 / R1 tourne, Rond revient au plateau, Carré maintenu démolit.</li>
+  <li><b>Outils</b> : Déplacer, Améliorer (ouvre le panneau du cadre c), Couleurs, Démolir. « Nouveau » en rouge d'enseigne sur ce qui vient de se débloquer ; cadenas + condition sur le reste.</li>
+</ul>
+</section>
+
+<!-- ======================= (e) ======================= -->
+<section class="board">
+<h2>(e) Arbre de compétences <small>croix haut, « Ma station », forme seulement (les nœuds viendront de l'économie)</small></h2>
+<div class="stage"><div class="frame">
+  <svg class="world" viewBox="0 0 1280 720"><use href="#scene" width="1280" height="720"/></svg>
+  <div class="dim" style="background:rgba(8,14,32,.55)"></div>
+  <div class="win" style="left:64px;top:36px;width:1152px;height:648px">
+    <div class="tabsbig">
+      <svg class="k" viewBox="0 0 44 32"><use href="#g-l1"/></svg>
+      <div class="tab on" style="height:50px;font-size:22px"><svg><use href="#i-tree"/></svg>Arbre</div>
+      <div class="tab" style="height:50px;font-size:22px"><svg><use href="#i-team"/></svg>Équipe</div>
+      <div class="tab" style="height:50px;font-size:22px"><svg><use href="#i-ticket"/></svg>Tableau</div>
+      <svg class="k" viewBox="0 0 44 32"><use href="#g-r1"/></svg>
+    </div>
+    <div class="points"><svg style="color:var(--or)"><use href="#i-flake"/></svg>3</div>
+    <svg style="position:absolute;left:60px;top:112px;width:656px;height:470px" viewBox="0 0 740 530">
+      <path d="M370 30 L520 170 H470 L620 320 H560 L720 480 H20 L180 320 H120 L270 170 H220Z" fill="rgba(63,163,107,.13)" stroke="rgba(110,224,154,.3)" stroke-width="3" stroke-linejoin="round"/>
+      <text x="110" y="20" text-anchor="middle" font-family="Arial Black,Arial" font-size="19" fill="#C9D6EA">Accueil</text>
+      <text x="630" y="20" text-anchor="middle" font-family="Arial Black,Arial" font-size="19" fill="#C9D6EA">Services</text>
+      <text x="370" y="20" text-anchor="middle" font-family="Arial Black,Arial" font-size="19" fill="#C9D6EA">Remontées</text>
+      <!-- traits -->
+      <g fill="none" stroke-linecap="round">
+        <path d="M370 470 L250 400 L190 320" stroke="#FFC857" stroke-width="7"/>
+        <path d="M370 470 L370 384" stroke="#FFC857" stroke-width="7"/>
+        <path d="M190 320 L145 236" stroke="#FFB65C" stroke-width="5" stroke-dasharray="2 9"/>
+        <path d="M370 384 L370 306" stroke="#FFB65C" stroke-width="5" stroke-dasharray="2 9"/>
+        <path d="M370 470 L490 400" stroke="#FFB65C" stroke-width="5" stroke-dasharray="2 9"/>
+        <path d="M145 236 L110 150 M370 306 L370 228 L370 150 L370 70 M490 400 L550 320 L595 236 L630 150" stroke="#56658A" stroke-width="5"/>
+        <path d="M110 150 L370 70 M630 150 L370 70" stroke="#56658A" stroke-width="4" stroke-dasharray="8 8"/>
+      </g>
+      <!-- nœuds acquis -->
+      <g><circle cx="370" cy="470" r="36" fill="url(#gGold)" stroke="#9A5B12" stroke-width="3"/><use href="#i-lantern" x="348" y="448" width="44" height="44"/></g>
+      <g><circle cx="250" cy="400" r="30" fill="url(#gGold)" stroke="#9A5B12" stroke-width="3"/><use href="#i-skier" x="232" y="382" width="36" height="36" style="color:#3A2008"/></g>
+      <g><circle cx="190" cy="320" r="30" fill="url(#gGold)" stroke="#9A5B12" stroke-width="3"/><use href="#i-heart" x="172" y="302" width="36" height="36"/></g>
+      <g><circle cx="370" cy="384" r="30" fill="url(#gGold)" stroke="#9A5B12" stroke-width="3"/><use href="#i-perche" x="352" y="366" width="36" height="36"/></g>
+      <!-- nœuds achetables -->
+      <g><circle cx="145" cy="236" r="44" fill="url(#gGlowWarm)" opacity=".7"/><circle cx="145" cy="236" r="40" fill="none" stroke="#FFB65C" stroke-width="3" stroke-dasharray="6 6"/><circle cx="145" cy="236" r="31" fill="#1B2A4E" stroke="#FFB65C" stroke-width="5"/><use href="#i-bus" x="126" y="217" width="38" height="38"/></g>
+      <g><circle cx="370" cy="306" r="30" fill="#1B2A4E" stroke="#FFB65C" stroke-width="4"/><use href="#i-clock" x="353" y="289" width="34" height="34"/></g>
+      <g><circle cx="490" cy="400" r="30" fill="#1B2A4E" stroke="#FFB65C" stroke-width="4"/><use href="#i-skis" x="473" y="383" width="34" height="34"/></g>
+      <!-- nœuds verrouillés -->
+      <g style="color:#7D8AA3">
+        <circle cx="110" cy="150" r="28" fill="#2A3550" stroke="#56658A" stroke-width="3"/><use href="#i-lock" x="96" y="136" width="28" height="28"/>
+        <circle cx="370" cy="228" r="28" fill="#2A3550" stroke="#56658A" stroke-width="3"/><use href="#i-lock" x="356" y="214" width="28" height="28"/>
+        <circle cx="370" cy="150" r="28" fill="#2A3550" stroke="#56658A" stroke-width="3"/><use href="#i-lock" x="356" y="136" width="28" height="28"/>
+        <circle cx="550" cy="320" r="28" fill="#2A3550" stroke="#56658A" stroke-width="3"/><use href="#i-lock" x="536" y="306" width="28" height="28"/>
+        <circle cx="595" cy="236" r="28" fill="#2A3550" stroke="#56658A" stroke-width="3"/><use href="#i-lock" x="581" y="222" width="28" height="28"/>
+        <circle cx="630" cy="150" r="28" fill="#2A3550" stroke="#56658A" stroke-width="3"/><use href="#i-lock" x="616" y="136" width="28" height="28"/>
+      </g>
+      <g><circle cx="370" cy="70" r="38" fill="#2A3550" stroke="#FFC857" stroke-width="3" stroke-opacity=".5"/><use href="#i-staroff" x="346" y="46" width="48" height="48"/></g>
+    </svg>
+    <div class="nodecard">
+      <div class="bigic"><svg><use href="#i-bus"/></svg></div>
+      <h3>Navette du ski-club</h3>
+      <div class="br">Accueil · 3</div>
+      <div class="ln"><svg style="color:var(--glacier)"><use href="#i-skier"/></svg><span>+ <span class="q">?</span> % de skieurs</span></div>
+      <div class="ln"><svg style="color:var(--or)"><use href="#i-flake"/></svg><span><span class="q">?</span> points</span></div>
+      <div class="ln"><svg><use href="#i-check"/></svg><span>Accueil 2 acquis</span></div>
+      <div style="position:absolute;left:18px;right:18px;bottom:18px;display:flex;justify-content:center"><div class="btn go" style="height:60px;font-size:24px"><svg><use href="#g-cross"/></svg>Débloquer</div></div>
+    </div>
+    <div class="hints" style="left:40px;bottom:24px"><span><svg><use href="#g-dpad"/></svg>Se déplacer</span><span><svg><use href="#g-cross"/></svg>Débloquer</span><span><svg><use href="#g-circle"/></svg>Fermer</span></div>
+  </div>
+</div></div>
+<ul class="notes">
+  <li><b>Un grand sapin</b> : le tronc est la station d'Émile, trois branches (Accueil, Remontées, Services) montent vers l'étoile du sommet. Or = acquis, contour de lanterne = achetable, gris + cadenas = plus tard.</li>
+  <li>Croix débloque : le nœud s'allume et la lumière court le long du trait jusqu'aux nœuds suivants (carillon de verre).</li>
+  <li><b>À fixer par l'économie</b> : nombre de nœuds, effets, monnaie de l'arbre (ici « points », icône flocon d'or), et le nom de l'écran.</li>
+</ul>
+</section>
+
+<!-- ======================= (f) ======================= -->
+<section class="board">
+<h2>(f) Encaisser soi-même au guichet <small>DEC-042 : la 1re interaction du jeu, avant les employés</small></h2>
+<div class="stage"><div class="frame">
+  <svg class="world" viewBox="0 0 1280 720"><use href="#scene" width="1280" height="720"/>
+    <!-- file de clients vue depuis le comptoir -->
+    <use href="#client" x="150" y="300" width="80" height="160" style="color:#6EE09A" opacity=".9"/>
+    <use href="#client" x="250" y="280" width="96" height="192" style="color:#FFB65C"/>
+    <use href="#client" x="370" y="250" width="116" height="232" style="color:#2F6FD6"/>
+    <!-- bulle de demande du premier client -->
+    <g transform="translate(430 170)">
+      <rect x="-80" y="-46" width="160" height="72" rx="18" fill="#FFFFFF" stroke="#0E1830" stroke-width="3"/>
+      <path d="M-10 26 L0 44 L12 26Z" fill="#FFFFFF" stroke="#0E1830" stroke-width="3" stroke-linejoin="round"/><path d="M-9 24 H11" stroke="#FFFFFF" stroke-width="5"/>
+      <use href="#i-ticket" x="-72" y="-38" width="56" height="56"/>
+      <text x="22" y="2" text-anchor="middle" font-family="Arial Black,Arial" font-size="26" fill="#0E1830">5,00 €</text>
+      <circle cx="96" cy="-34" r="16" fill="#FFFFFF" stroke="#C9D6EA" stroke-width="5"/>
+      <circle cx="96" cy="-34" r="16" fill="none" stroke="#6EE09A" stroke-width="5" pathLength="100" stroke-dasharray="70 100" transform="rotate(-90 96 -34)"/>
+    </g>
+    <!-- encadrement du guichet (vue de l'intérieur) -->
+    <rect x="0" y="0" width="1280" height="96" fill="url(#gWood)"/>
+    <path d="M0 96 H1280" stroke="#5A3A20" stroke-width="6"/>
+    <rect x="0" y="0" width="70" height="720" fill="url(#gWoodV)"/><rect x="1210" y="0" width="70" height="720" fill="url(#gWoodV)"/>
+    <!-- comptoir -->
+    <path d="M0 470 H1280 V540 H0Z" fill="url(#gWood)"/>
+    <path d="M0 470 H1280" stroke="#E2B07A" stroke-width="5"/>
+    <g stroke="#6E4527" stroke-width="2" opacity=".6"><path d="M0 500 H1280 M0 522 H1280"/></g>
+    <rect x="0" y="540" width="1280" height="180" fill="#7A4A2A"/>
+    <g stroke="#5A3A20" stroke-width="3" opacity=".7"><path d="M0 600 H1280 M0 660 H1280 M320 540 V720 M640 540 V720 M960 540 V720"/></g>
+    <!-- caisse sur le comptoir -->
+    <g transform="translate(760 404)"><rect x="0" y="30" width="120" height="40" rx="6" fill="#3A4660"/><rect x="14" y="0" width="92" height="36" rx="6" fill="#56658A"/><rect x="24" y="8" width="72" height="18" rx="3" fill="#6EE09A" opacity=".8"/><rect x="10" y="66" width="100" height="6" fill="#2B3442"/></g>
+    <!-- tickets en pile -->
+    <g transform="translate(440 438)"><use href="#i-ticket" x="0" y="0" width="56" height="56"/><use href="#i-ticket" x="8" y="-8" width="56" height="56"/></g>
+    <!-- pièce qui saute vers le solde -->
+    <g fill="none" stroke="#FFC857" stroke-width="4" stroke-dasharray="2 12" stroke-linecap="round" opacity=".9"><path d="M520 430 C430 300 230 360 170 600"/></g>
+    <use href="#i-coin" x="398" y="306" width="54" height="54"/>
+    <use href="#i-coin" x="262" y="378" width="42" height="42" opacity=".7"/>
+    <circle cx="520" cy="430" r="40" fill="url(#gGlowGold)"/>
+    <text x="560" y="410" font-family="Arial Black,Arial" font-size="34" fill="#FFC857" stroke="#5A3A20" stroke-width="6" paint-order="stroke">+5,00 €</text>
+    <!-- avatar derrière le comptoir -->
+    <use href="#avatar" x="560" y="420" width="150" height="300"/>
+  </svg>
+  <div class="sign" style="top:24px;left:640px">FORFAITS</div>
+  <div class="col-left" style="left:86px">
+    <div class="tile"><svg class="ic"><use href="#i-gift"/></svg><svg class="key"><use href="#g-dright"/></svg></div>
+    <div class="tile"><svg class="ic"><use href="#i-journal"/></svg><svg class="key"><use href="#g-dleft"/></svg></div>
+    <div class="tile"><svg class="ic"><use href="#i-tree"/></svg><svg class="key"><use href="#g-dup"/></svg></div>
+    <div class="tile"><svg class="ic"><use href="#i-gear"/></svg><svg class="key"><use href="#g-ddown"/></svg></div>
+  </div>
+  <div class="skiers" style="left:86px"><svg><use href="#i-skier"/></svg><span>3</span><em style="color:var(--givre)">+4 en file</em></div>
+  <div class="money" style="left:86px"><svg><use href="#i-coin"/></svg><span>26,40 €</span></div>
+  <div class="prompt big" style="bottom:40px;left:900px"><svg><use href="#g-square"/></svg>Encaisser</div>
+</div></div>
+<ul class="notes">
+  <li><b>Derrière le comptoir</b>, la caméra se cale face à la file. Au-dessus du premier client : ce qu'il veut (ticket de forfait) et le prix, avec un petit anneau de patience.</li>
+  <li><b>Une pression de Carré = un client servi</b> : la pièce saute du comptoir et vole jusqu'au solde, « +5,00 € », son de caisse (un peu plus aigu si on enchaîne vite), petite vibration ; le client part skier, le suivant avance.</li>
+  <li>Même geste à la location (skis) et à la buvette (tasse). Quand le joueur s'éloigne, les clients attendent : <b>la règle (attente, départ, paiement seul) est à trancher</b> avec l'économie.</li>
+</ul>
+</section>
+
+<!-- ======================= (g) ======================= -->
+<section class="board">
+<h2>(g) Employés : embaucher et améliorer <small>« Ma station », onglet Équipe</small></h2>
+<div class="stage"><div class="frame">
+  <svg class="world" viewBox="0 0 1280 720"><use href="#scene" width="1280" height="720"/></svg>
+  <div class="dim" style="background:rgba(8,14,32,.55)"></div>
+  <div class="win" style="left:64px;top:36px;width:1152px;height:648px">
+    <div class="tabsbig">
+      <svg class="k" viewBox="0 0 44 32"><use href="#g-l1"/></svg>
+      <div class="tab" style="height:50px;font-size:22px"><svg><use href="#i-tree"/></svg>Arbre</div>
+      <div class="tab on" style="height:50px;font-size:22px"><svg><use href="#i-team"/></svg>Équipe</div>
+      <div class="tab" style="height:50px;font-size:22px"><svg><use href="#i-ticket"/></svg>Tableau</div>
+      <svg class="k" viewBox="0 0 44 32"><use href="#g-r1"/></svg>
+    </div>
+    <div class="points" style="border-color:var(--bois);color:var(--neige)"><svg><use href="#i-coin"/></svg>212,90 €</div>
+    <!-- poste occupé -->
+    <div class="post sel" style="left:34px">
+      <div class="pt"><svg><use href="#i-ticket"/></svg>Guichet des forfaits</div>
+      <div class="face"><svg viewBox="0 0 120 120"><use href="#face1"/></svg></div>
+      <div class="who">Lucie<small>Niv. 2</small></div>
+      <div class="trait sel"><svg><use href="#i-clock"/></svg><div><b style="font:900 19px var(--ft)">Rapidité</b><div class="pips" style="margin-top:2px"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div></div><div class="price ok"><span class="q">?</span> €</div></div>
+      <div class="trait"><svg><use href="#i-heart"/></svg><div><b style="font:900 19px var(--ft)">Amabilité</b><div class="pips" style="margin-top:2px"><i class="on"></i><i></i><i></i><i></i><i></i></div></div><div class="price ok"><span class="q">?</span> €</div></div>
+      <div class="trait"><svg><use href="#i-team"/></svg><div><b style="font:900 19px var(--ft)">Renfort</b><div class="pips" style="margin-top:2px"><i></i><i></i><i></i></div></div><div class="price no" style="font-size:19px"><span class="q">?</span> €</div></div>
+    </div>
+    <!-- poste libre -->
+    <div class="post" style="left:411px">
+      <div class="pt"><svg><use href="#i-skis"/></svg>Location</div>
+      <div class="face" style="background:rgba(14,24,48,.6);border-style:dashed;border-color:#7D8AA3;display:grid;place-items:center"><svg style="width:60px;height:60px;color:#7D8AA3"><use href="#i-person"/></svg></div>
+      <div class="who" style="color:var(--givre)">Poste libre</div>
+      <div style="margin-top:18px;text-align:center;font:800 20px var(--f);color:var(--glacier);display:flex;align-items:center;justify-content:center;gap:8px"><svg style="width:30px;height:30px"><use href="#i-coin"/></svg>Encaisse à ta place</div>
+      <div style="display:flex;justify-content:center;margin-top:30px"><div class="btn go" style="height:60px;font-size:21px;padding:0 16px 0 8px;gap:8px"><svg><use href="#g-cross"/></svg>Embaucher · <span class="q">?</span> €</div></div>
+    </div>
+    <!-- poste verrouillé -->
+    <div class="post" style="left:788px;opacity:.7">
+      <div class="pt"><svg><use href="#i-cup"/></svg>Buvette</div>
+      <div class="face" style="background:#2A3550;border-color:#56658A;display:grid;place-items:center"><svg style="width:54px;height:54px;color:#7D8AA3"><use href="#i-lock"/></svg></div>
+      <div class="who" style="color:var(--givre)">Verrouillé</div>
+      <div style="margin-top:18px;text-align:center;font:800 20px var(--f);color:var(--givre)">Répare d'abord la buvette</div>
+    </div>
+    <div class="future">
+      <span style="font:900 20px var(--ft);color:var(--neige)">Bientôt :</span>
+      <div class="ft"><svg><use href="#i-whistle"/></svg>Moniteur<svg class="l" style="color:var(--givre)"><use href="#i-lock"/></svg>★★★</div>
+      <div class="ft"><svg><use href="#i-cross"/></svg>Pisteur<svg class="l" style="color:var(--givre)"><use href="#i-lock"/></svg>2e piste</div>
+      <div class="ft"><svg><use href="#i-groomer"/></svg>Dameur<svg class="l" style="color:var(--givre)"><use href="#i-lock"/></svg>Garage</div>
+    </div>
+    <div class="hints" style="left:40px;bottom:24px"><span><svg><use href="#g-dlr"/></svg>Poste</span><span><svg><use href="#g-dud"/></svg>Qualité</span><span><svg><use href="#g-cross"/></svg>Acheter</span><span><svg><use href="#g-circle"/></svg>Fermer</span></div>
+  </div>
+</div></div>
+<ul class="notes">
+  <li><b>Une carte par poste</b> : occupé (portrait, prénom, niveau, qualités en pastilles avec leur prix), libre (gros bouton vert « Embaucher »), verrouillé (cadenas + ce qu'il faut faire).</li>
+  <li><b>Embaucher libère le joueur</b> : l'employé prend le comptoir et encaisse à sa place ; la pièce vole toujours vers le solde. Pendant la phase des boutons, la 1re embauche est aussi un bouton au sol devant le guichet.</li>
+  <li>En bas, les <b>futurs métiers</b> (moniteur, pisteur, dameur) pour donner envie. Prénoms à choisir avec la narration ; prix, niveaux et effets <b>à fixer par l'économie</b>.</li>
+</ul>
+</section>
+
+</div>
+<script>
+/* Mise à l'échelle des cadres 1280 x 720 à la largeur de la fenêtre (aucun accès réseau). */
+function fit(){document.querySelectorAll('.stage').forEach(function(s){var k=Math.min(1,s.clientWidth/1280);s.style.height=(720*k)+'px';s.firstElementChild.style.transform='scale('+k+')';});}
+window.addEventListener('resize',fit);fit();
+</script>
+</body>
+</html>
