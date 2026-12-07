@@ -390,3 +390,11 @@ Idée du créateur (« le joueur passe sur une plaque, puis une première étape
 - Les **grands bâtiments à venir** (restaurant d'altitude, hôtel, école de ski, bâtiments du village) se construisent aussi en **2 ou 3 étapes**, chacune achetée sur sa propre plaque posée à l'endroit du chantier.
 - Les petits bâtiments actuels gardent leur sortie de neige en une fois.
 - Principe directeur rappelé par le créateur : **le côté satisfaisant du jeu est l'objectif principal**.
+
+## DEC-061 — Déplacements plus rapides : marche, sprint, boost vitesse ×2 plus tôt (2026-12-07)
+Retour du créateur après sa session : « pour atteindre chaque petit point de la carte, c'est un peu long au tout début. Peut-être augmenter un tout petit peu la vitesse de déplacement avec peut-être l'ajout d'un sprint. Mais évidemment, garder l'option de la vitesse x2. Et je veux qu'elle puisse arriver un petit peu plus tôt dans le jeu. »
+Décision du Studio Director (réglages réversibles) :
+- Marche de base : WalkSpeed **16 → 20**.
+- **Sprint** maintenu (L3 manette, Maj PC, bouton mobile) : **28**, sans jauge.
+- Boost Vitesse : **×1,5 → ×2** (40 pendant le boost ; le sprint n'ajoute rien pendant le boost), toujours gratuit (D11, DEC-041 : pas de Robux, à rediscuter avant le lancement).
+- Plus tôt : un boost Vitesse (5 min) offert **dès le cadeau du jour 1** (en plus de l'argent du jour 1), en plus du jour 4.
