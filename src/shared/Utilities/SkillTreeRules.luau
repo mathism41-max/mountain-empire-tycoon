@@ -17,7 +17,10 @@ type SkillRefusal = Refonte.SkillRefusal
 export type UnlockContext = {
 	level: number, -- niveau du joueur
 	points: number, -- ❄ disponibles (SkillTreeRules.AvailablePoints)
-	phase: Refonte.Phase, -- l'arbre est fermé pendant le Réveil (ouvert par le carnet d'Émile)
+	-- Phase du joueur : informative seulement. DEC-046 point 2 (« arbre ouvert au niveau 3, ≈ 4 min ») : l'arbre s'ouvre
+	-- au niveau Tree.OpenLevel, PENDANT le Réveil aussi (le carnet d'Émile ouvre la construction libre, pas l'arbre).
+	-- Correction B2 du contrat B1, qui exigeait aussi la phase "FreeBuild".
+	phase: Refonte.Phase?,
 	owned: { [string]: number }, -- compétences acquises (id -> os.time())
 }
 
@@ -103,7 +106,7 @@ function SkillTreeRules.CanUnlock(
 	if context.owned[id] ~= nil then
 		return false, "Owned"
 	end
-	if context.phase ~= "FreeBuild" or context.level < c.Tree.OpenLevel then
+	if context.level < c.Tree.OpenLevel then
 		return false, "TreeClosed"
 	end
 	if not SkillTreeRules.IsBranchOpen(node.branch, context.level, c) then

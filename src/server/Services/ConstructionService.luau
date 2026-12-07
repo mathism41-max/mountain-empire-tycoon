@@ -109,6 +109,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
+local PadRules = require(Shared.Utilities.PadRules)
 local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local BuildingModels = require(Shared.Utilities.BuildingModels)
 local Buildings = require(Shared.Config.Buildings)
@@ -268,6 +269,7 @@ type PlaceOptions = {
 	legacyClearance: boolean?, -- MET_Debug "PlaceLegacy" : sans SpawnArea ni OnAvatar
 	price: number?, -- réparation d'un vestige : prix (centimes) de Config/Economy.Heritage au lieu du catalogue
 	replaces: string?, -- réparation : vestige remplacé par l'objet posé
+	pad: boolean?, -- refonte B2 : pose d'un bouton au sol (prix du bouton, débit "Pad", sans portée ni étoiles)
 }
 
 -- Pose. `legacyClearance` (MET_Debug "PlaceLegacy", Studio seulement) : SANS les contrôles SpawnArea et
@@ -283,6 +285,7 @@ local function place(
 	options: PlaceOptions?
 ): (boolean, ActionError?, BuildingRecord?, number?, { string }?)
 	local legacyClearance = options ~= nil and options.legacyClearance == true
+	local fromPad = options ~= nil and options.pad == true
 	local priceOverride = if options then options.price else nil
 	local replaces = if options then options.replaces else nil
 	local profile = PlayerDataService.GetProfile(player)
@@ -321,9 +324,10 @@ local function place(
 		zones = ValleyService.GetZones(index, "Building"),
 		buildings = station.buildings :: { any },
 		stationOpen = StationService.IsOpen(player),
-		stars = data.stars, -- tranche B : garage de la dameuse débloqué à Economy.Groomer.UnlockStars
+		-- tranche B : garage de la dameuse débloqué à Economy.Groomer.UnlockStars (bouton au sol : ordre du Réveil)
+		stars = if fromPad then math.huge else data.stars,
 		balance = if useGift or landmark or priceOverride ~= nil then nil else data.cents,
-		checkReach = true,
+		checkReach = not fromPad, -- bouton au sol : le joueur est sur la plaque, l'objet à son emplacement fixe
 		reachFrom = ValleyService.GetCharacterLocal(player),
 		-- Critère 19c : zone d'apparition (R1), avatars présents (R2), sol sous le centre et les 4 coins (R3).
 		spawnPoint = if legacyClearance then nil else ValleyService.GetSpawnLocal(index),
@@ -365,7 +369,7 @@ local function place(
 			data.giftsPending -= 1
 			return true
 		end
-		return EconomyService.TryDebit(player, price, spec.debitReason)
+		return EconomyService.TryDebit(player, price, if fromPad then "Pad" else spec.debitReason)
 	end)
 	if not placed or record == nil then
 		return false, failure or "Funds", nil, price
@@ -434,12 +438,32 @@ function ConstructionService.PlaceHeritage(
 	z: number,
 	rot: number,
 	fineRot: number,
-	price: number
+	price: number,
+	fromPad: boolean?
 ): (boolean, ActionError?, BuildingRecord?, number?, { string }?)
 	if not EconomyRules.IsValidAmount(price) then
 		return false, "Invalid", nil, nil, nil
 	end
-	return place(player, kind, x, z, rot, fineRot, { price = price, replaces = vestigeId })
+	-- fromPad (refonte B2) : réparation par un bouton au sol (débit "Pad", sans portée).
+	return place(player, kind, x, z, rot, fineRot, { price = price, replaces = vestigeId, pad = fromPad })
+end
+
+-- Refonte B2 (PadService seulement, qui a vérifié le bouton avec PadRules) : pose de `kind` à l'emplacement fixe
+-- du bouton (Config/ValleyTemplate.Spots, studs locaux), au prix du bouton (débit "Pad"), sans contrôle de portée
+-- ni d'étoiles ; tous les autres contrôles d'une pose restent (zone, chevauchement, Spawn, avatars, sol).
+function ConstructionService.PlaceForPad(
+	player: Player,
+	kind: string,
+	x: number,
+	z: number,
+	rot: number,
+	price: number
+): (boolean, ActionError?, BuildingRecord?, number?)
+	if not EconomyRules.IsValidAmount(price) then
+		return false, "Invalid", nil, nil
+	end
+	local ok, refusal, record, cost = place(player, kind, x, z, rot, 0, { price = price, pad = true })
+	return ok, refusal, record, cost
 end
 
 -- Crochets des vestiges d'Émile (HeritageService.Init, une seule fois : un second appel lève une erreur).
@@ -508,7 +532,11 @@ end
 -- Jalon 5 : amélioration d'un bâtiment de SA station au niveau suivant (location, café). Synchrone. Refus :
 -- NotLoaded, NotOwner, Maintenance, Invalid (identifiant absent de SES bâtiments), Cap (décoration, objet offert
 -- ou niveau maximal), Funds. 3e valeur : prix (débité si accepté).
-function ConstructionService.Upgrade(player: Player, id: unknown): (boolean, ActionError?, number?, BuildingRecord?)
+local function upgrade(
+	player: Player,
+	id: unknown,
+	padPrice: number?
+): (boolean, ActionError?, number?, BuildingRecord?)
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
 		return false, "NotLoaded", nil, nil
@@ -536,6 +564,10 @@ function ConstructionService.Upgrade(player: Player, id: unknown): (boolean, Act
 		return false, "Maintenance", nil, record
 	end
 	local cost = if record.gifted then nil else EconomyRules.UpgradeCost(record.kind, record.level)
+	-- Refonte B2 : bouton au sol (« Agrandir la location », « Poêle ») : prix du bouton, même niveau suivant.
+	if cost ~= nil and padPrice ~= nil then
+		cost = padPrice
+	end
 	if cost == nil then
 		return false, "Cap", nil, record
 	end
@@ -564,6 +596,22 @@ function ConstructionService.Upgrade(player: Player, id: unknown): (boolean, Act
 	PlayerDataService.MarkDirty(player)
 	ConstructionService.BuildingsChanged:Fire(player)
 	return true, nil, price, record
+end
+
+function ConstructionService.Upgrade(player: Player, id: unknown): (boolean, ActionError?, number?, BuildingRecord?)
+	return upgrade(player, id, nil)
+end
+
+-- Refonte B2 (PadService seulement) : niveau suivant au prix du bouton au sol.
+function ConstructionService.UpgradeForPad(
+	player: Player,
+	id: number,
+	price: number
+): (boolean, ActionError?, number?, BuildingRecord?)
+	if not EconomyRules.IsValidAmount(price) then
+		return false, "Invalid", nil, nil
+	end
+	return upgrade(player, id, price)
 end
 
 -- Tranche B : couleurs d'un bâtiment de SA station (gratuit). Refus : NotLoaded, NotOwner, Invalid (identifiant
@@ -875,6 +923,11 @@ end
 
 -- ===== Remotes =====
 
+-- Refonte B2 (DEC-040, DEC-048) : pendant le Réveil (boutons au sol), aucune construction par menu : refus "Phase".
+local function inAwakening(player: Player): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	return profile ~= nil and PadRules.IsActive(profile.Data.onboarding)
+end
 local function sendResult(player: Player, result: ClientContract.ActionResult)
 	Net.FireClient(Network.Names.ActionResult, player, result)
 end
@@ -897,6 +950,10 @@ local function validateRemove(id: unknown): boolean
 end
 
 local function onBuildPlace(player: Player, kind: unknown, x: unknown, z: unknown, rot: unknown, fineRot: unknown)
+	if inAwakening(player) then
+		sendResult(player, { action = "BuildPlace", ok = false, error = "Phase" })
+		return
+	end
 	local ok, refusal, record, cost, cleared = ConstructionService.Place(player, kind, x, z, rot, fineRot)
 	sendResult(player, {
 		action = "BuildPlace",
@@ -924,6 +981,10 @@ local function onBuildPaint(player: Player, id: unknown, c1: unknown, c2: unknow
 end
 
 local function onBuildUpgrade(player: Player, id: unknown)
+	if inAwakening(player) then
+		sendResult(player, { action = "BuildUpgrade", ok = false, error = "Phase" })
+		return
+	end
 	local ok, refusal, cost, upgradedKind, level = ConstructionService.UpgradeAny(player, id)
 	sendResult(player, {
 		action = "BuildUpgrade",
@@ -937,6 +998,10 @@ local function onBuildUpgrade(player: Player, id: unknown)
 end
 
 local function onBuildRemove(player: Player, id: unknown)
+	if inAwakening(player) then
+		sendResult(player, { action = "BuildRemove", ok = false, error = "Phase" })
+		return
+	end
 	local ok, refusal, refund, record = ConstructionService.Remove(player, id)
 	sendResult(player, {
 		action = "BuildRemove",

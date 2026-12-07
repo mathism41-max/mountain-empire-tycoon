@@ -45,6 +45,7 @@ local VisitorRules = require(Utilities:WaitForChild("VisitorRules"))
 local VisitorTypes = require(Types:WaitForChild("Visitor"))
 local AlphaTypes = require(Types:WaitForChild("Alpha"))
 local World = require(Config:WaitForChild("World"))
+local ValleyTemplate = require(Config:WaitForChild("ValleyTemplate"))
 
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
@@ -489,6 +490,13 @@ local function serviceSpot(front: Vector2?, out: Vector2, rank: number, geo: Geo
 	return front + out * (rank * QUEUE_SPACING)
 end
 
+-- Refonte B2 : file du guichet d'Émile (Config/ValleyTemplate.Spots.Counter), vers l'entrée, 1er client au comptoir.
+local function ticketQueueSpot(rank: number): Vector2
+	local counter = ValleyTemplate.Spots.Counter
+	local front = Vector2.new(World.MetersToStuds(counter.x), World.MetersToStuds(counter.z - 2))
+	return front + Vector2.new(0, -1) * (rank * QUEUE_SPACING)
+end
+
 -- Position locale d'un visiteur (t : avancement 0..1 de l'étape minutée).
 local function localPosition(geo: Geometry, visitor: SnapshotVisitor, t: number): (Vector2, boolean)
 	local stage = visitor.stage
@@ -511,10 +519,10 @@ local function localPosition(geo: Geometry, visitor: SnapshotVisitor, t: number)
 		return chairQueueSpot(geo, 0), true
 	end
 	if stage == S.WalkIn then
-		local target = if visitor.needsRental
-			then serviceSpot(geo.rentalFront, geo.rentalOut, 3, geo)
-			else liftQueueSpot(geo, 3)
-		return lerp2(entrance, target, t), false
+		-- Refonte B2 : tout client passe d'abord au guichet (mode guichet du serveur).
+		return lerp2(entrance, ticketQueueSpot(3), t), false
+	elseif stage == S.TicketQueue then
+		return ticketQueueSpot(rank), false
 	elseif stage == S.RentalQueue then
 		return serviceSpot(geo.rentalFront, geo.rentalOut, rank + 1, geo), false
 	elseif stage == S.Renting then

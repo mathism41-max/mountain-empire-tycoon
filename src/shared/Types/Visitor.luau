@@ -26,6 +26,10 @@ local Stages = table.freeze({
 	ChairQueue = 12,
 	Chair = 13,
 	ChairDescent = 14,
+	-- Refonte B2 (DEC-042, mode « guichet » : StationEnv.counter présent) : file du guichet des forfaits. Le client y
+	-- attend d'être ENCAISSÉ (par le joueur ou un employé) : il paie alors forfait + location en une fois, puis va
+	-- au téléski. Reparti sans payer (patience épuisée après la 1re embauche) : étape LeaveLost, bulle CounterLeft.
+	TicketQueue = 15,
 })
 
 -- Bulles lisibles en jeu (GDD §5). Textes : client/UI/Strings.Bubbles.
@@ -35,6 +39,7 @@ local Bubbles = table.freeze({
 	Cold = 2, -- « J'ai froid, un chocolat ? »
 	TooLong = 3, -- « Trop d'attente… »
 	GreatSlope = 4, -- « Super piste ! »
+	CounterLeft = 5, -- refonte B2 : « Trop d'attente ! » (reparti du guichet sans payer)
 })
 
 export type Stage = number -- une valeur de Stages
@@ -55,6 +60,11 @@ export type VisitorRecord = {
 	-- des pistes réellement descendues, deux lignes possibles).
 	skiedMeters: number?,
 	runs: number?,
+	-- Refonte B2 (mode guichet) : secondes d'attente dans la file du guichet ; reparti du guichet sans payer ;
+	-- client « agrégé » (au-delà du plafond simulé : jamais dans `visitors`, jamais répliqué, il paie quand même).
+	counterWait: number?,
+	leftCounter: boolean?,
+	ghost: boolean?,
 }
 
 -- État simulé d'UNE vallée (station d'un joueur). Déterministe : mêmes entrées -> mêmes sorties.
@@ -79,6 +89,28 @@ export type SimState = {
 	-- Alpha, lot 2 : file et horloge du télésiège (un siège de Chair.Capacity places toutes les IntervalSeconds).
 	chairQueue: { VisitorRecord },
 	chairClock: number,
+	-- Refonte B2 (mode guichet, StationEnv.counter) : file du guichet (clients simulés ET agrégés, ordre d'arrivée),
+	-- crédit de service des employés (fraction de client), crédit de perches du téléski (cadence non entière),
+	-- clients agrégés présents (anneau des départs par seconde, GhostStaySeconds).
+	ticketQueue: { VisitorRecord },
+	staffAcc: number,
+	liftCredit: number,
+	ghostRing: { number },
+	ghostPresent: number,
+}
+
+-- Refonte B2 : réglages du guichet et du débit, CALCULÉS PAR LE SERVEUR (VisitorService, à chaque seconde) à partir
+-- de la Config, des employés, des pastilles, de l'arbre et des boosts. Présent = mode guichet (paiement à
+-- l'encaissement) ; absent = modèle du prototype (paiement automatique en gare), inchangé.
+export type CounterEnv = {
+	arrivalsPerMinute: number, -- arrivées (base × pastilles « Faire venir du monde » × arbre × attractivité)
+	staffPerMinute: number, -- clients/min encaissés par les employés du guichet (0 = personne)
+	patienceSeconds: number, -- patience dans la file du guichet ; 0 = infinie (avant la 1re embauche, ACC_SB)
+	pauseAt: number?, -- file à partir de laquelle les arrivées attendent au parking (avant la 1re embauche) ; nil = jamais
+	spendMultiplier: number, -- Fête : 2 ; sinon 1 (JAMAIS plus : Config/EconomyProgression.Boosts.Party.Multiplier)
+	rentalPrice: number, -- centimes d'une location (pastilles, niveau, arbre)
+	liftPerMinute: number?, -- capacité du téléski (skieurs/min) ; nil = cadence du prototype (LiftInterval)
+	ghostStaySeconds: number?, -- présence d'un client agrégé après son encaissement (défaut 270 s)
 }
 
 -- Alpha, lot 2 : ligne du télésiège dans l'environnement (nil = pas de télésiège en service).
@@ -106,6 +138,7 @@ export type StationEnv = {
 	attract: number?, -- multiplicateur d'arrivées du domaine (1 = aucun bonus)
 	passPrice: number?, -- forfait domaine en centimes (5 € : 1 remontée, 8 € : 2)
 	chair: ChairEnv?,
+	counter: CounterEnv?, -- refonte B2 : mode guichet
 }
 
 -- Bilan cumulé d'un ou plusieurs pas (VisitorService crédite et sauvegarde à partir de ce bilan).
@@ -124,6 +157,10 @@ export type StepReport = {
 	secondCups: number, -- phase 3 : dont 2es tasses (comprises dans cocoas et cocoaCents)
 	descents: number, -- phase 3 : descentes terminées (usure de la neige, une par descente)
 	chairDescents: number, -- alpha, lot 2 : dont descentes de la piste du télésiège (usure de SA neige)
+	-- Refonte B2 (mode guichet) :
+	servedStaff: number, -- clients encaissés par les employés (XP ClientStaff)
+	counterLeft: number, -- clients repartis du guichet sans payer
+	ghosts: number, -- clients agrégés arrivés (au-delà du plafond simulé)
 }
 
 -- Visiteur dans l'instantané répliqué (6 octets).

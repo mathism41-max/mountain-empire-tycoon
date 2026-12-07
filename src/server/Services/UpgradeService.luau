@@ -1,0 +1,251 @@
+--!strict
+-- UpgradeService : sous-améliorations (pastilles) des objets de la station et des installations fixes (guichet, panneau d'accueil) ; effets cumulés lus par la simulation (refonte B2, ARBRE §3.4). Propriétaire : lead-luau-developer.
+--
+-- Garanties (docs/TechnicalArchitecture.md §8 novodecies) :
+-- - SEUL écrivain du champ `upgrades` (clé "o<id>" pour un objet de station, genre pour une installation fixe :
+--   Utilities/UpgradeRules.KeyFor ; identifiants réservés Limits.MaxId et Limits.MaxId − 1).
+-- - Intention StepBuy(objectId, line) : objet de SA station ("NotOwner" sinon), ligne de la Config pour ce genre,
+--   pastille suivante ("Cap"), niveau et étoiles ("Locked"), prix Config × (1 − remise plafonnée de l'arbre) arrondi
+--   à 0,10 € ("Funds"), quarantaine ("Maintenance"). Aucun prix ne vient du client.
+-- - « État avant argent » : la pastille est inscrite, et son prix ajouté à `paid` de l'objet (remboursement à la
+--   démolition, StationLedger.AddPaidThenPay) AVANT le débit "Step" ; tout est défait si le débit est refusé.
+-- - Télésiège : la ligne « Seats » ne s'ouvre qu'avec les 3 sections réparées (règle de la Config, portée ici).
+-- - XP : ProgressService.Refresh (règle du record « <genre>#<rang>/<ligne> »).
+-- - Démolition : la clé de l'objet disparu est retirée du champ (BuildingsChanged / LiftsChanged).
+--
+-- API publique (serveur) :
+--   UpgradeService.BuyStep(player, objectId, line, padPrice?): (ok, error?, price?, steps?, xp?)  -- PadService : prix du bouton
+--   UpgradeService.GetTotals(player): { [string]: number }   -- effets cumulés (UpgradeRules.Effect pour lire)
+--   UpgradeService.GetLines(player, key): { [string]: number }?
+--   UpgradeService.FirstOfKind(player, kind): number?        -- identifiant de l'objet le plus ancien de ce genre
+--   UpgradeService.StepsChanged : Signal<(Player, string key)>
+-- Remote : StepBuy. Attribut de bâtiment : Steps.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local ClientContract = require(Shared.Types.ClientContract)
+local Net = require(Shared.Net)
+local Network = require(Shared.Types.Network)
+local RefonteRequests = require(Shared.Utilities.RefonteRequests)
+local Signal = require(Shared.Utilities.Signal)
+local StationLedger = require(Shared.Utilities.StationLedger)
+local UpgradeRules = require(Shared.Utilities.UpgradeRules)
+
+local ConstructionService = require(script.Parent.ConstructionService)
+local EconomyService = require(script.Parent.EconomyService)
+local LiftService = require(script.Parent.LiftService)
+local PlayerDataService = require(script.Parent.PlayerDataService)
+local ProgressService = require(script.Parent.ProgressService)
+local ValleyService = require(script.Parent.ValleyService)
+
+type ActionError = any
+
+local BATTR = ClientContract.BuildingAttributes
+
+local UpgradeService = {}
+
+UpgradeService.StepsChanged = Signal.new() :: Signal.Signal<Player, string>
+
+local cache: { [Player]: { [string]: number } } = {}
+
+-- Objet de la station (bâtiment ou remontée) : (fiche, genre).
+local function findObject(data: any, id: number): (any, string?)
+	for _, building in data.station.buildings do
+		if building.id == id then
+			return building, building.kind
+		end
+	end
+	for _, lift in data.station.lifts do
+		if lift.id == id then
+			return lift, lift.kind
+		end
+	end
+	return nil, nil
+end
+
+local function kindOfKey(data: any): (string) -> string?
+	return function(key: string): string?
+		local id = tonumber(string.match(key, "^o(%d+)$"))
+		if id == nil then
+			return if UpgradeRules.FixtureIds[key] ~= nil then key else nil
+		end
+		local _, kind = findObject(data, id)
+		return kind
+	end
+end
+
+function UpgradeService.GetTotals(player: Player): { [string]: number }
+	local cached = cache[player]
+	if cached then
+		return cached
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return {}
+	end
+	local totals = UpgradeRules.Totals(profile.Data.upgrades, kindOfKey(profile.Data))
+	cache[player] = totals
+	return totals
+end
+
+function UpgradeService.GetLines(player: Player, key: string): { [string]: number }?
+	local profile = PlayerDataService.GetProfile(player)
+	return if profile then profile.Data.upgrades[key] else nil
+end
+
+function UpgradeService.FirstOfKind(player: Player, kind: string): number?
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return nil
+	end
+	local best: number? = nil
+	for _, list in { profile.Data.station.buildings, profile.Data.station.lifts } :: { { any } } do
+		for _, object in list do
+			if object.kind == kind and (best == nil or object.id < best) then
+				best = object.id
+			end
+		end
+	end
+	return best
+end
+
+local function setLines(data: any, key: string, lines: { [string]: number }?)
+	local upgrades = table.clone(data.upgrades)
+	upgrades[key] = lines
+	data.upgrades = upgrades
+end
+
+-- Achat d'une pastille. `padPrice` (PadService seulement) : prix du bouton au sol au lieu du prix remisé.
+function UpgradeService.BuyStep(
+	player: Player,
+	objectId: number,
+	line: string,
+	padPrice: number?
+): (boolean, ActionError?, number?, number?, number?)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false, "NotLoaded", nil, nil, nil
+	end
+	if ValleyService.GetValleyIndex(player) == nil or not ValleyService.IsOccupiedBy(player) then
+		return false, "NotOwner", nil, nil, nil
+	end
+	local data = profile.Data
+	local fixture = UpgradeRules.FixtureKind(objectId)
+	local record: any, kind: string? = nil, fixture
+	if fixture == nil then
+		record, kind = findObject(data, objectId)
+		if record == nil or kind == nil then
+			return false, "NotOwner", nil, nil, nil
+		end
+		if ConstructionService.IsInMaintenance(player) then
+			return false, "Maintenance", nil, nil, nil
+		end
+	end
+	local objectKind = kind :: string
+	local key = UpgradeRules.KeyFor(objectId)
+	local lines = data.upgrades[key] or {}
+	local target = UpgradeRules.Target(objectKind)
+	local ok, refusal, price, nextSteps = UpgradeRules.CheckStep({
+		kind = objectKind,
+		line = line,
+		current = lines[line] or 0,
+		level = if record then record.level else 1,
+		stars = data.stars,
+		discount = if target then UpgradeRules.Discount(target.family, ProgressService.GetTreeTotals(player)) else 0,
+	})
+	if ok and objectKind == "Chair" and line == "Seats" and (lines.Sections or 0) < 3 then
+		ok, refusal = false, "Locked"
+	end
+	if not ok or price == nil or nextSteps == nil then
+		return false, refusal or "Invalid", price, nil, nil
+	end
+	local cost: number = if padPrice ~= nil then padPrice else price
+	if data.cents < cost then
+		return false, "Funds", cost, nil, nil
+	end
+	-- État avant argent : pastille inscrite (et prix ajouté à l'objet), défaite si le débit est refusé.
+	local before = data.upgrades[key]
+	local newLines = table.clone(lines)
+	newLines[line] = nextSteps
+	setLines(data, key, newLines)
+	local function pay(): boolean
+		return EconomyService.TryDebit(player, cost, "Step")
+	end
+	local paid = if record then StationLedger.AddPaidThenPay(record, cost, pay) else pay()
+	if not paid then
+		if data.upgrades[key] == newLines then
+			setLines(data, key, before)
+		end
+		return false, "Funds", cost, nil, nil
+	end
+	cache[player] = nil
+	if record then
+		local model = ConstructionService.GetModel(player, objectId)
+		if model then
+			model:SetAttribute(BATTR.Steps, UpgradeRules.StepsAttribute(newLines))
+			model:SetAttribute(BATTR.Paid, record.paid)
+		end
+	end
+	PlayerDataService.MarkDirty(player)
+	UpgradeService.StepsChanged:Fire(player, key)
+	local xp = ProgressService.Refresh(player)
+	return true, nil, cost, nextSteps, xp
+end
+
+local function onStepBuy(player: Player, objectIdArg: unknown, lineArg: unknown)
+	local objectId = objectIdArg :: number -- schéma déjà vérifié par Net (RefonteRequests)
+	local line = lineArg :: string -- schéma déjà vérifié par Net (RefonteRequests)
+	local ok, refusal, cost, steps, xp = UpgradeService.BuyStep(player, objectId, line, nil)
+	Net.FireClient(
+		Network.Names.ActionResult,
+		player,
+		{
+			action = "StepBuy",
+			ok = ok,
+			error = refusal,
+			cost = cost,
+			id = objectId,
+			line = line,
+			steps = steps,
+			xp = xp,
+		} :: ClientContract.ActionResult
+	)
+end
+
+-- Démolition : retire les clés des objets disparus (les identifiants ne sont jamais réutilisés).
+local function prune(player: Player)
+	cache[player] = nil
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return
+	end
+	local data = profile.Data
+	local kindOf = kindOfKey(data)
+	local changed = false
+	local upgrades = table.clone(data.upgrades)
+	for key in data.upgrades do
+		if kindOf(key) == nil then
+			upgrades[key] = nil
+			changed = true
+		end
+	end
+	if changed then
+		data.upgrades = upgrades
+		PlayerDataService.MarkDirty(player)
+	end
+end
+
+function UpgradeService.Init() end
+
+function UpgradeService.Start()
+	Net.OnServerEvent(Network.Names.StepBuy, RefonteRequests.Validators.StepBuy, onStepBuy)
+	ConstructionService.BuildingsChanged:Connect(prune)
+	LiftService.LiftsChanged:Connect(prune)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		cache[player] = nil
+	end)
+end
+
+return UpgradeService

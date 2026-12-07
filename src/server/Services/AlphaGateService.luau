@@ -28,15 +28,18 @@ local VALIDATORS: { [string]: (...unknown) -> boolean } = {}
 for _, name in AlphaRequests.Names do
 	VALIDATORS[name] = AlphaRequests.Validators[name]
 end
-for _, name in RefonteRequests.Names do
-	VALIDATORS[name] = RefonteRequests.Validators[name]
-end
+-- Refonte (étape B2) : les 10 intentions sont branchées (PadService, UpgradeService, CrewService, CounterService,
+-- ProgressService, BoostService, DailyGiftService) : plus aucune n'est refusée ici. Garde : une Remote de la refonte
+-- sans service serait signalée par Net (aucun gestionnaire), pas refusée en silence.
+local REFONTE_WIRED = #RefonteRequests.Names
 local GATED: { [string]: boolean } = {}
 for name in VALIDATORS do
 	GATED[name] = true
 end
 
 local AlphaGateService = {}
+
+AlphaGateService.RefonteWired = REFONTE_WIRED
 
 local refusals: { [string]: number } = {}
 

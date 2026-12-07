@@ -23,6 +23,18 @@
 --   télésiège) ; une ligne qui disparaît renvoie ses skieurs vers l'autre ;
 -- - bonus de piste de la satisfaction = longueur MOYENNE des pistes réellement descendues (identique au prototype
 --   avec une seule piste).
+-- Refonte B2 (DEC-042, DEC-046, mode « guichet » : env.counter présent ; RIEN ne change sans lui) :
+-- - arrivées = env.counter.arrivalsPerMinute (calcul serveur : base × pastilles × arbre × attractivité), en pause
+--   quand la file atteint env.counter.pauseAt (avant la 1re embauche : les clients attendent au parking) ;
+-- - après la marche, file du GUICHET (TicketQueue) au lieu de la location et de la gare : le client paie forfait +
+--   location (s'il en a besoin) en UNE fois quand il est encaissé, par un employé (env.counter.staffPerMinute,
+--   crédit fractionnaire) ou par le joueur (ServeTicket, Remote CounterServe) ; × env.counter.spendMultiplier (Fête) ;
+-- - patience env.counter.patienceSeconds (0 = infinie) : à zéro, le client repart SANS PAYER (bulle CounterLeft) ;
+-- - au-delà du plafond simulé, les arrivées deviennent des clients AGRÉGÉS (ghost) : ils font la queue et paient
+--   comme les autres, ne sont jamais répliqués ni simulés sur les pistes, et restent « présents »
+--   ghostStaySeconds secondes (coût fixe : un anneau de compteurs) ; ils n'achètent pas de chocolat et ne changent
+--   pas la réputation (limite assumée, à mesurer par le QA) ;
+-- - téléski : capacité env.counter.liftPerMinute (pastilles « Téléski », cadence non entière : crédit de perches).
 -- Montants en CENTIMES entiers (Config/Economy).
 
 local BeautyRules = require(script.Parent.BeautyRules)
@@ -60,6 +72,8 @@ local SLOPE = Economy.Slope
 local CHAIR = EconomyAlpha.Chair
 
 local INCOME_WINDOW = 60 -- pas (secondes simulées) du revenu « par minute »
+local GHOST_RING = 600 -- secondes couvertes par l'anneau des clients agrégés (présence <= 599 s)
+local DEFAULT_GHOST_STAY = 270 -- étude §4.3 c : « présents » = servis dans les 4,5 dernières minutes
 local MAX_VISITOR_ID = 65535 -- identifiants sur 2 octets dans l'instantané
 local EPSILON = 1e-9
 
@@ -245,6 +259,11 @@ function VisitorRules.NewState(reputation: number, stars: number): SimState
 		recentWaits = {},
 		chairQueue = {},
 		chairClock = 0,
+		ticketQueue = {},
+		staffAcc = 0,
+		liftCredit = 0,
+		ghostRing = table.create(GHOST_RING, 0),
+		ghostPresent = 0,
 	}
 end
 
@@ -264,6 +283,9 @@ function VisitorRules.NewReport(): StepReport
 		secondCups = 0,
 		descents = 0,
 		chairDescents = 0,
+		servedStaff = 0,
+		counterLeft = 0,
+		ghosts = 0,
 	}
 end
 
@@ -390,7 +412,7 @@ local function goLift(
 	else
 		enterQueue(visitor, S.LiftQueue, state.liftQueue)
 	end
-	if first then
+	if first and env.counter == nil then
 		report.passes += 1
 		return env.passPrice or PRICES.LiftPass
 	end
@@ -437,6 +459,19 @@ end
 -- Location ou café démoli pendant que des visiteurs y attendent : la location perdue fait repartir ses clients
 -- (comme sans location) ; le café perdu les fait repartir sans chocolat.
 local function handleRemovedServices(state: SimState, env: StationEnv, report: StepReport)
+	-- Refonte : location démolie pendant que des clients qui en ont besoin attendent au guichet : ils repartent.
+	if env.rentalLevel <= 0 and #state.ticketQueue > 0 then
+		for _, visitor in table.clone(state.ticketQueue) do
+			if visitor.needsRental then
+				removeFrom(state.ticketQueue, visitor)
+				if visitor.ghost then
+					report.lost += 1
+				else
+					leaveLost(state, report, visitor)
+				end
+			end
+		end
+	end
 	if env.rentalLevel <= 0 and (#state.rentalQueue > 0 or state.rentalBusy > 0) then
 		for _, visitor in table.clone(state.visitors) do
 			if visitor.stage == S.RentalQueue or visitor.stage == S.Renting then
@@ -488,15 +523,211 @@ local function finishDescent(
 	end
 end
 
+-- ===== Refonte B2 : guichet =====
+
+-- Prix payé à l'encaissement : forfait (domaine en alpha) + location si le client en a besoin, × Fête.
+function VisitorRules.TicketPrice(env: StationEnv, needsRental: boolean): number
+	local counter = env.counter
+	local pass = env.passPrice or PRICES.LiftPass
+	local rental = if needsRental then (if counter then counter.rentalPrice else PRICES.Rental) else 0
+	local multiplier = if counter then counter.spendMultiplier else 1
+	return math.floor((pass + rental) * multiplier + 0.5)
+end
+
+-- Clients présents dans la station (simulés + agrégés) : affichage « skieurs présents ».
+function VisitorRules.Present(state: SimState): number
+	return #state.visitors + state.ghostPresent
+end
+
+-- Les arrivées attendent-elles au parking (file du guichet pleine avant la 1re embauche) ? Les clients encore en
+-- marche vers le guichet comptent déjà (en mode guichet, tout WalkIn finit dans la file) : la file ne dépasse jamais
+-- `pauseAt`.
+function VisitorRules.ArrivalsPaused(state: SimState, env: StationEnv): boolean
+	local counter = env.counter
+	local pauseAt = if counter then counter.pauseAt else nil
+	if pauseAt == nil then
+		return false
+	end
+	local waiting = #state.ticketQueue
+	for _, visitor in state.visitors do
+		if visitor.stage == S.WalkIn then
+			waiting += 1
+		end
+	end
+	return waiting >= pauseAt
+end
+
+-- Ajoute une recette hors pas (encaissement à la main) à la seconde la plus récente du revenu « par minute ».
+local function addRecent(state: SimState, cents: number)
+	local index = (state.recentIndex - 2) % INCOME_WINDOW + 1
+	state.recentCents[index] += cents
+end
+
+-- Client encaissé (premier de la file) : paiement, puis téléski (simulé) ou présence agrégée (ghost).
+local function serveFront(state: SimState, env: StationEnv, report: StepReport): number?
+	local visitor = table.remove(state.ticketQueue, 1)
+	if visitor == nil then
+		return nil
+	end
+	local paid = VisitorRules.TicketPrice(env, visitor.needsRental)
+	report.passes += 1
+	if visitor.needsRental then
+		report.rentals += 1
+		if env.rentalLevel >= 2 then
+			visitor.satExtra += SAT.RentalLevel2Bonus
+		end
+	end
+	if visitor.ghost then
+		local counter = env.counter
+		local stay = math.clamp(
+			math.floor(if counter and counter.ghostStaySeconds then counter.ghostStaySeconds else DEFAULT_GHOST_STAY),
+			1,
+			GHOST_RING - 1
+		)
+		local slot = (state.tick + stay) % GHOST_RING + 1
+		state.ghostRing[slot] += 1
+		state.ghostPresent += 1
+	elseif VisitorRules.ChooseLine(state, env) ~= nil then
+		goLift(state, env, report, visitor, false)
+	else
+		-- Aucune ligne (remontée démolie entre-temps) : il a payé, il repart sans skier.
+		setStage(visitor, S.WalkOut, V.WalkOutSeconds)
+	end
+	return paid
+end
+
+-- Encaissement par le JOUEUR (Remote CounterServe, VisitorService) : sert le premier client de la file s'il existe.
+-- Renvoie les centimes payés (à créditer par le service) ou nil si personne n'attend. Compte dans le revenu « par
+-- minute » et dans `report` (passes, locations). N'avance pas la simulation.
+function VisitorRules.ServeTicket(state: SimState, env: StationEnv, report: StepReport): number?
+	if env.counter == nil or not VisitorRules.CanRun(env) then
+		return nil
+	end
+	local paid = serveFront(state, env, report)
+	if paid ~= nil then
+		addRecent(state, paid)
+	end
+	return paid
+end
+
+-- Nouveau client (simulé si la place le permet, sinon agrégé en mode guichet ; ignoré sinon).
+local function arrive(state: SimState, env: StationEnv, report: StepReport, maxSimulated: number)
+	if #state.visitors >= maxSimulated and env.counter == nil then
+		return
+	end
+	state.arrivals += 1
+	report.arrivals += 1
+	local needsRental = VisitorRules.NeedsRental(state.arrivals)
+	if #state.visitors >= maxSimulated then
+		report.ghosts += 1
+		if needsRental and env.rentalLevel <= 0 then
+			report.lost += 1 -- reparti faute de location (agrégé : aucun effet sur la réputation)
+			return
+		end
+		table.insert(state.ticketQueue, {
+			id = 0,
+			stage = S.TicketQueue,
+			timer = 0,
+			duration = 0,
+			needsRental = needsRental,
+			lapsLeft = 0,
+			wait = 0,
+			satExtra = 0,
+			noCafe = false,
+			counterWait = 0,
+			ghost = true,
+		})
+		return
+	end
+	local visitor: VisitorRecord = {
+		id = state.nextVisitorId,
+		stage = S.WalkIn,
+		timer = V.WalkInSeconds,
+		duration = V.WalkInSeconds,
+		needsRental = needsRental,
+		lapsLeft = V.Descents,
+		wait = 0,
+		satExtra = 0,
+		noCafe = false,
+	}
+	state.nextVisitorId = state.nextVisitorId % MAX_VISITOR_ID + 1
+	table.insert(state.visitors, visitor)
+end
+
+-- File du guichet pour une seconde : patience (départs sans payer), puis encaissements des employés.
+local function runCounter(
+	state: SimState,
+	env: StationEnv,
+	report: StepReport,
+	counter: VisitorTypes.CounterEnv
+): number
+	local earned = 0
+	local patience = counter.patienceSeconds
+	for _, visitor in table.clone(state.ticketQueue) do
+		local waited = (visitor.counterWait or 0) + 1
+		visitor.counterWait = waited
+		if patience > 0 and waited >= patience then
+			removeFrom(state.ticketQueue, visitor)
+			report.counterLeft += 1
+			if not visitor.ghost then
+				visitor.leftCounter = true
+				depart(state, report, SAT.LostVisitor, true)
+				setStage(visitor, S.LeaveLost, V.WalkOutSeconds)
+			end
+		end
+	end
+	state.staffAcc += math.max(0, counter.staffPerMinute) / 60
+	while state.staffAcc >= 1 and #state.ticketQueue > 0 do
+		state.staffAcc -= 1
+		local paid = serveFront(state, env, report)
+		if paid then
+			earned += paid
+			report.servedStaff += 1
+		end
+	end
+	if #state.ticketQueue == 0 then
+		state.staffAcc = math.min(state.staffAcc, 1) -- pas de réserve d'encaissements pendant une file vide
+	end
+	return earned
+end
+
+-- Clients agrégés : départs de cette seconde.
+local function releaseGhosts(state: SimState)
+	local slot = state.tick % GHOST_RING + 1
+	local leaving = state.ghostRing[slot]
+	if leaving > 0 then
+		state.ghostPresent = math.max(0, state.ghostPresent - leaving)
+		state.ghostRing[slot] = 0
+	end
+end
+
 local function runStep(state: SimState, env: StationEnv, report: StepReport): number
 	local earned = 0
+	local counter = env.counter
 	handleRemovedServices(state, env, report)
 	rerouteLines(state, env, report)
 
 	-- 1. Arrivées (seulement si moins de MaxSimulated visiteurs simulés ; lot 2 : x attractivité, plafond alpha).
-	state.arrivalAcc += VisitorRules.ArrivalsPerMinute(state.reputation) * (env.attract or 1) / 60
+	-- Refonte : débit calculé par le serveur, en pause quand la file du guichet est pleine, agrégées au-delà du plafond.
 	local maxSimulated = env.maxSimulated or V.MaxSimulated
-	while state.arrivalAcc >= 1 do
+	if counter then
+		releaseGhosts(state)
+		if VisitorRules.ArrivalsPaused(state, env) then
+			state.arrivalAcc = math.min(state.arrivalAcc, 1)
+		else
+			state.arrivalAcc += math.max(0, counter.arrivalsPerMinute) / 60
+			while state.arrivalAcc >= 1 do
+				state.arrivalAcc -= 1
+				arrive(state, env, report, maxSimulated)
+				if VisitorRules.ArrivalsPaused(state, env) then
+					break
+				end
+			end
+		end
+	else
+		state.arrivalAcc += VisitorRules.ArrivalsPerMinute(state.reputation) * (env.attract or 1) / 60
+	end
+	while counter == nil and state.arrivalAcc >= 1 do
 		state.arrivalAcc -= 1
 		if #state.visitors < maxSimulated then
 			state.arrivals += 1
@@ -518,13 +749,27 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 	end
 
 	-- 2. Téléski : une perche toutes les LiftInterval(niveau) secondes, un skieur par perche.
-	if state.liftClock > 0 then
-		state.liftClock -= 1
-	end
-	if state.liftClock == 0 and #state.liftQueue > 0 then
-		local visitor = table.remove(state.liftQueue, 1) :: VisitorRecord
-		setStage(visitor, S.Lift, VisitorRules.LiftRideSeconds(env.liftLengthMeters))
-		state.liftClock = VisitorRules.LiftInterval(env.liftLevel)
+	-- Refonte : capacité calculée par le serveur (skieurs/min, non entière) : crédit de perches.
+	local liftPerMinute = if counter then counter.liftPerMinute else nil
+	if liftPerMinute ~= nil then
+		state.liftCredit = math.min(state.liftCredit + math.max(0, liftPerMinute) / 60, 1 + liftPerMinute / 60)
+		while state.liftCredit >= 1 and #state.liftQueue > 0 do
+			state.liftCredit -= 1
+			local visitor = table.remove(state.liftQueue, 1) :: VisitorRecord
+			setStage(visitor, S.Lift, VisitorRules.LiftRideSeconds(env.liftLengthMeters))
+		end
+		if #state.liftQueue == 0 then
+			state.liftCredit = math.min(state.liftCredit, 1)
+		end
+	else
+		if state.liftClock > 0 then
+			state.liftClock -= 1
+		end
+		if state.liftClock == 0 and #state.liftQueue > 0 then
+			local visitor = table.remove(state.liftQueue, 1) :: VisitorRecord
+			setStage(visitor, S.Lift, VisitorRules.LiftRideSeconds(env.liftLengthMeters))
+			state.liftClock = VisitorRules.LiftInterval(env.liftLevel)
+		end
 	end
 
 	-- 2 bis. Télésiège (lot 2) : un siège de Chair.Capacity places toutes les Chair.IntervalSeconds secondes.
@@ -554,13 +799,18 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 		state.cafeBusy = seconds
 	end
 
+	-- 3 bis. Refonte : file du guichet (patience, encaissements des employés).
+	if counter then
+		earned += runCounter(state, env, report, counter)
+	end
+
 	-- 4. Chaque visiteur, dans l'ordre d'arrivée.
 	for _, visitor in table.clone(state.visitors) do
 		local stage = visitor.stage
 		if stage == S.LiftQueue or stage == S.ChairQueue then
 			visitor.wait += 1
 			continue
-		elseif stage == S.RentalQueue or stage == S.CafeQueue then
+		elseif stage == S.RentalQueue or stage == S.CafeQueue or stage == S.TicketQueue then
 			continue
 		end
 		visitor.timer -= 1
@@ -570,6 +820,10 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 		if stage == S.WalkIn then
 			if visitor.needsRental and env.rentalLevel <= 0 then
 				leaveLost(state, report, visitor)
+			elseif counter then
+				-- Refonte : au guichet, encaissé par le joueur ou un employé (location comprise).
+				visitor.counterWait = 0
+				enterQueue(visitor, S.TicketQueue, state.ticketQueue)
 			elseif visitor.needsRental then
 				enterQueue(visitor, S.RentalQueue, state.rentalQueue)
 			else
@@ -591,7 +845,10 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 		elseif stage == S.ChairDescent then
 			finishDescent(state, env, report, visitor, true)
 		elseif stage == S.Cafe then
-			local price = VisitorRules.CafePrice(env.cafeLevel)
+			-- Refonte : × Fête (dépense des clients seulement, jamais plus que ×2).
+			local price = math.floor(
+				VisitorRules.CafePrice(env.cafeLevel) * (if counter then counter.spendMultiplier else 1) + 0.5
+			)
 			earned += price
 			report.cocoas += 1
 			report.cocoaCents += price
@@ -642,7 +899,7 @@ end
 function VisitorRules.BubbleOf(visitor: VisitorRecord, env: StationEnv): number
 	local stage = visitor.stage
 	if stage == S.LeaveLost then
-		return B.NoRental
+		return if visitor.leftCounter then B.CounterLeft else B.NoRental
 	elseif (stage == S.LiftQueue or stage == S.ChairQueue) and visitor.wait > SAT.WaitFreeSeconds then
 		return B.TooLong
 	elseif stage == S.WalkOut and visitor.noCafe then
@@ -662,6 +919,7 @@ local function queueRank(state: SimState, visitor: VisitorRecord): number
 		then state.liftQueue
 		elseif visitor.stage == S.ChairQueue then state.chairQueue
 		elseif visitor.stage == S.RentalQueue then state.rentalQueue
+		elseif visitor.stage == S.TicketQueue then state.ticketQueue
 		else state.cafeQueue
 	return (table.find(queue, visitor) or 1) - 1
 end
@@ -672,7 +930,11 @@ function VisitorRules.SnapshotVisitors(state: SimState, env: StationEnv): { Snap
 	local list: { SnapshotVisitor } = {}
 	for _, visitor in state.visitors do
 		local stage = visitor.stage
-		local queued = stage == S.LiftQueue or stage == S.ChairQueue or stage == S.RentalQueue or stage == S.CafeQueue
+		local queued = stage == S.LiftQueue
+			or stage == S.ChairQueue
+			or stage == S.RentalQueue
+			or stage == S.CafeQueue
+			or stage == S.TicketQueue
 		local progress = 0
 		if queued then
 			progress = math.min(255, queueRank(state, visitor))
@@ -695,7 +957,7 @@ end
 -- Un visiteur reparti faute de location passe avec la location et le café : sa bulle doit se voir. Lot 2 : la file
 -- du télésiège passe avec la location (la file du téléski reste en tête, spec A1), sièges et descentes avec la piste.
 function VisitorRules.DisplayPriority(stage: number): number
-	if stage == S.LiftQueue then
+	if stage == S.LiftQueue or stage == S.TicketQueue then
 		return 1
 	elseif
 		stage == S.RentalQueue

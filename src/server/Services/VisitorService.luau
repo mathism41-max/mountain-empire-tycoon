@@ -51,6 +51,16 @@
 --   VisitorService.ResetProfileForDebug(player): boolean        -- MET_Debug "ResetProfile" (Studio, store _DEV)
 --   VisitorService.GetAnomalies(): { [string]: number }        -- "creditRefused", "simError", "starsRealigned"
 --   VisitorService.GetDomain(player): DomainState?              -- lot 2 : domaine de la dernière seconde (MET_Debug "Domain")
+--   VisitorService.ServeTicket(player): number?                 -- refonte B2 : le joueur encaisse le 1er client (CounterService)
+--   VisitorService.GetCounterView(player): CounterView?         -- refonte B2 : file du guichet (attributs du comptoir)
+-- - Refonte B2 (DEC-042, DEC-046, DEC-047 ; §8 novodecies) : MODE GUICHET (env.counter) pour toutes les stations.
+--   Le client paie au guichet (forfait + location éventuelle, × Fête) : encaissé par le JOUEUR (ServeTicket, crédit
+--   "Customer" immédiat) ou par les employés (débit CrewRules.PostRate, dans le crédit de la seconde). Patience
+--   infinie avant la 1re embauche (arrivées en pause au-delà de Patience.QueueVisibleMax), puis 60 s + Amabilité +
+--   pastilles + arbre. Arrivées = UpgradeRules.ArrivalsPerMinute (pastilles « Faire venir du monde », arbre,
+--   attractivité) ; téléski = UpgradeRules.LiftPerMinute. Au-delà du plafond simulé, clients AGRÉGÉS (ghost) :
+--   ils paient, sont comptés présents, ne sont pas affichés. XP : ClientStaff par client servi par un employé
+--   (ClientManual : CounterService), Star par étoile gagnée, paliers de recettes (ProgressService.Refresh).
 -- Attributs Player : Reputation, Stars, IncomePerMinute, VisitorCount, ServiceNote, ServiceDetail (4 critères), GlobalNote
 -- (ClientContract.PlayerAttributes).
 
@@ -73,7 +83,16 @@ local VisitorCodec = require(Shared.Utilities.VisitorCodec)
 local VisitorRules = require(Shared.Utilities.VisitorRules)
 local VisitorTypes = require(Shared.Types.Visitor)
 
+local CrewRules = require(Shared.Utilities.CrewRules)
+local EconomyProgression = require(Shared.Config.EconomyProgression)
+local SkillTreeRules = require(Shared.Utilities.SkillTreeRules)
+local UpgradeRules = require(Shared.Utilities.UpgradeRules)
+
 local BeautyService = require(script.Parent.BeautyService)
+local BoostService = require(script.Parent.BoostService)
+local CrewService = require(script.Parent.CrewService)
+local ProgressService = require(script.Parent.ProgressService)
+local UpgradeService = require(script.Parent.UpgradeService)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
 local LiftService = require(script.Parent.LiftService)
@@ -104,6 +123,17 @@ type Sim = {
 	cocoas: number,
 	packet: buffer?, -- instantané codé de la seconde en cours (partagé entre les spectateurs)
 	totals: StepReport, -- bilan cumulé depuis la création de l'état (diagnostic MET_Debug)
+	arrivalsShown: number, -- refonte : dernier débit d'arrivées publié (événement « Nouveau : x skieurs/min »)
+	leftAt: number, -- refonte : dernier événement « Trop d'attente ! » (au plus 1 par 5 s)
+}
+
+export type CounterView = {
+	queue: number,
+	frontWait: number?, -- secondes depuis l'arrivée du 1er client au comptoir (nil = personne)
+	frontPrice: number,
+	frontWant: string,
+	patience: number, -- 0 = infinie
+	staffCount: number,
 }
 
 local PATTR = ClientContract.PlayerAttributes
@@ -117,6 +147,61 @@ local VISITOR_CONDITIONS: { [string]: boolean } =
 	table.freeze({ Reputation = true, ChocolatesServed = true, SkiersWelcomed = true })
 
 local VisitorService = {}
+
+-- Refonte : prix de la location au niveau du bâtiment (effet « RentalPrice=n » de Upgrades.Rental.levels) + pastilles.
+local function rentalPriceFor(rentalLevel: number, upgradeTotals: { [string]: number }): number
+	local base = Economy.Prices.Rental
+	local target = EconomyProgression.Upgrades.Rental
+	for _, spec in if target then target.levels else {} do
+		local value = tonumber(string.match(spec.effect, "RentalPrice=(%d+)"))
+		if value and rentalLevel >= spec.level then
+			base = value
+		end
+	end
+	return base + math.floor(UpgradeRules.Effect(upgradeTotals, "RentalPrice"))
+end
+
+-- Refonte : environnement du guichet (débits, patience, prix), lu à chaque seconde.
+local function counterEnv(player: Player, env: StationEnv): VisitorTypes.CounterEnv
+	local upgrades = UpgradeService.GetTotals(player)
+	local tree = ProgressService.GetTreeTotals(player)
+	local crew = CrewService.GetCrew(player) or {}
+	local tickets = crew.Tickets
+	local everHired = CrewRules.EverHired(crew)
+	local partyActive = BoostService.IsActive(player, "Party")
+	local neverLeaves = ProgressService.HasRule(player, "NeverLeaves")
+	return {
+		arrivalsPerMinute = UpgradeRules.ArrivalsPerMinute(
+			UpgradeRules.Effect(upgrades, "Arrivals"),
+			tree.Arrivals or 0,
+			env.attract or 1
+		),
+		staffPerMinute = CrewRules.PostRate(
+			"Tickets",
+			tickets,
+			UpgradeRules.Effect(upgrades, "CounterSpeed"),
+			tree.StaffSpeed or 0
+		),
+		patienceSeconds = CrewRules.CounterPatience({
+			everHired = everHired,
+			neverLeaves = neverLeaves,
+			kindness = if tickets then tickets.traits.Kindness or 0 else 0,
+			upgradeSeconds = UpgradeRules.Effect(upgrades, "CounterPatience"),
+			treeSeconds = SkillTreeRules.CounterPatienceBonus(tree, partyActive),
+		}),
+		pauseAt = if everHired then nil else EconomyProgression.Patience.QueueVisibleMax,
+		spendMultiplier = BoostService.GetSpendMultiplier(player),
+		rentalPrice = rentalPriceFor(env.rentalLevel, upgrades),
+		liftPerMinute = if env.liftLevel > 0
+			then UpgradeRules.LiftPerMinute(
+				VisitorRules.LiftInterval(env.liftLevel),
+				UpgradeRules.Effect(upgrades, "LiftCapacity"),
+				tree.LiftCapacity or 0
+			)
+			else nil,
+		ghostStaySeconds = nil,
+	}
+end
 
 local sims: { [Player]: Sim } = {}
 local anomalies: { [string]: number } = {}
@@ -226,6 +311,8 @@ local function computeEnv(player: Player): (StationEnv, number?, number?, Domain
 			end
 		end
 	end
+	-- Refonte B2 : le client paie au guichet (mode guichet pour toutes les stations).
+	env.counter = counterEnv(player, env)
 	return env, slopeId, chairSlopeId, domain
 end
 
@@ -262,6 +349,15 @@ local function publishAttributes(sim: Sim)
 	player:SetAttribute(PATTR.LiftPassPrice, env.passPrice or Economy.Prices.LiftPass)
 	player:SetAttribute(PATTR.Attractiveness, math.round((env.attract or 1) * 100) / 100)
 	player:SetAttribute(PATTR.OperatingLifts, if domain then DomainRules.OperatingLifts(domain) else 0)
+	-- Refonte : débit d'arrivées et skieurs présents (affichage seulement).
+	local counter = env.counter
+	local perMinute = if counter and sim.running then math.round(counter.arrivalsPerMinute * 10) / 10 else 0
+	player:SetAttribute(PATTR.ArrivalsPerMinute, perMinute)
+	player:SetAttribute(PATTR.SkiersPresent, if sim.running then VisitorRules.Present(state) else 0)
+	if perMinute > sim.arrivalsShown and sim.arrivalsShown > 0 then
+		Net.FireClient(Network.Names.ProgressEvent, player, { kind = "Arrivals", perMinute = perMinute })
+	end
+	sim.arrivalsShown = perMinute
 end
 
 -- Lot 2 : accroche des objectifs du domaine (conditions SlopeCount, SlopeColors, ChairOpen). Aucun objectif de la
@@ -304,6 +400,7 @@ local function rewardStars(player: Player, gained: number, stars: number)
 	if gained <= 0 then
 		return
 	end
+	ProgressService.AwardFixed(player, "Star", gained)
 	for _ = 1, gained * Economy.Reputation.GiftsPerStar do
 		ConstructionService.GrantGift(player)
 	end
@@ -378,6 +475,17 @@ local function tickSim(sim: Sim, steps: number): StepReport?
 	-- 2. Recettes des clients : un seul crédit pour la seconde.
 	if report.earned > 0 and not EconomyService.Credit(player, report.earned, "Customer") then
 		countAnomaly("creditRefused", player, `recette de {Format.Money(report.earned)} refusée (plafond ?)`)
+	end
+	-- Refonte : XP des clients servis par les employés, paliers de recettes, départs du guichet.
+	if report.servedStaff > 0 then
+		ProgressService.AwardFixed(player, "ClientStaff", report.servedStaff)
+	end
+	if report.earned > 0 then
+		ProgressService.Refresh(player)
+	end
+	if report.counterLeft > 0 and os.clock() - sim.leftAt >= 5 then
+		sim.leftAt = os.clock()
+		Net.FireClient(Network.Names.ProgressEvent, player, { kind = "Left", post = "Tickets" })
 	end
 	-- 3. Récompenses des paliers et objectifs (primes versées par ObjectiveService).
 	rewardStars(player, report.starsGained, data.stars)
@@ -475,6 +583,8 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 		cocoas = 0,
 		packet = nil,
 		totals = VisitorRules.NewReport(),
+		arrivalsShown = 0,
+		leftAt = 0,
 	}
 	sims[player] = sim
 	checkObjectives(player, data)
@@ -644,6 +754,47 @@ end
 function VisitorService.GetDomain(player: Player): DomainState?
 	local sim = sims[player]
 	return if sim then sim.domain else nil
+end
+
+-- Refonte B2 : le JOUEUR encaisse le 1er client de la file du guichet (CounterService a vérifié la vallée et la
+-- distance au tapis). Crédit "Customer" immédiat du prix calculé par le serveur (× Fête). nil si personne n'attend.
+function VisitorService.ServeTicket(player: Player): number?
+	local sim = sims[player]
+	if sim == nil or not sim.running then
+		return nil
+	end
+	local report = VisitorRules.NewReport()
+	local paid = VisitorRules.ServeTicket(sim.state, sim.env, report)
+	if paid == nil then
+		return nil
+	end
+	accumulate(sim.totals, report)
+	sim.passes += report.passes
+	sim.rentals += report.rentals
+	if paid > 0 and not EconomyService.Credit(player, paid, "Customer") then
+		countAnomaly("creditRefused", player, `encaissement de {Format.Money(paid)} refusé (plafond ?)`)
+	end
+	publishAttributes(sim)
+	return paid
+end
+
+function VisitorService.GetCounterView(player: Player): CounterView?
+	local sim = sims[player]
+	local counter = if sim then sim.env.counter else nil
+	if sim == nil or counter == nil then
+		return nil
+	end
+	local queue = if sim.running then sim.state.ticketQueue else {}
+	local front = queue[1]
+	local crew = CrewService.GetCrew(player) or {}
+	return {
+		queue = #queue,
+		frontWait = if front then front.counterWait or 0 else nil,
+		frontPrice = if front then VisitorRules.TicketPrice(sim.env, front.needsRental) else 0,
+		frontWant = if front == nil then "" elseif front.needsRental then "Pack" else "Pass",
+		patience = counter.patienceSeconds,
+		staffCount = CrewRules.StaffCount(crew.Tickets),
+	}
 end
 
 function VisitorService.GetAnomalies(): { [string]: number }

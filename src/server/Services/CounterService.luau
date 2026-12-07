@@ -1,0 +1,230 @@
+--!strict
+-- CounterService : guichet d'Émile (comptoir, tapis de service, panneau d'accueil) dans la vallée du joueur, attributs du comptoir et encaissement À LA MAIN (Remote CounterServe) (refonte B2, DEC-042, DEC-046). Propriétaire : lead-luau-developer.
+--
+-- Garanties (docs/TechnicalArchitecture.md §8 novodecies ; skill roblox-security-review) :
+-- - Le guichet et le panneau d'accueil sont des INSTALLATIONS FIXES (Config/ValleyTemplate.Spots), pas des objets de
+--   station : greybox serveur (repli, en attendant les modèles de l'Art), identifiants RÉSERVÉS
+--   (UpgradeRules.FixtureIds) portés par l'attribut BuildingId pour la Remote StepBuy.
+-- - CounterServe(post) : seul le poste "Tickets" a un comptoir au prototype ; vallée OCCUPÉE par le joueur ;
+--   personnage sur le tapis de service (distance SERVEUR <= MAT_REACH) ; un client dans la file (sinon AUCUNE
+--   réponse, aucun son) ; prix calculé par le serveur (VisitorService.ServeTicket, × Fête), crédit "Customer" ;
+--   XP ClientManual ; compteur onboarding.servedByHand (PadService). Cadence : seau de Net (≈ 0,25 s).
+-- - Attributs du comptoir (ClientContract.CounterAttributes) écrits seulement s'ils changent (1 fois par seconde).
+--
+-- API publique (serveur) :
+--   CounterService.GetModel(player): Model?
+-- Remote : CounterServe.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local ClientContract = require(Shared.Types.ClientContract)
+local Net = require(Shared.Net)
+local Network = require(Shared.Types.Network)
+local RefonteRequests = require(Shared.Utilities.RefonteRequests)
+local UpgradeRules = require(Shared.Utilities.UpgradeRules)
+local ValleyTemplate = require(Shared.Config.ValleyTemplate)
+local World = require(Shared.Config.World)
+
+local PadService = require(script.Parent.PadService)
+local ProgressService = require(script.Parent.ProgressService)
+local UpgradeService = require(script.Parent.UpgradeService)
+local ValleyService = require(script.Parent.ValleyService)
+local VisitorService = require(script.Parent.VisitorService)
+
+local CATTR = ClientContract.CounterAttributes
+local BATTR = ClientContract.BuildingAttributes
+local MAT_REACH = World.MetersToStuds(4) -- distance du personnage au centre du tapis (studs, plan local)
+
+type Built = { index: number, counter: Model, sign: Model }
+
+local CounterService = {}
+
+local built: { [Player]: Built } = {}
+
+local function studs(spot: ValleyTemplate.Spot): Vector2
+	return Vector2.new(World.MetersToStuds(spot.x), World.MetersToStuds(spot.z))
+end
+
+local function box(parent: Instance, name: string, at: Vector3, size: Vector3, color: Color3): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.Size = size
+	part.Color = color
+	part.Material = Enum.Material.WoodPlanks
+	part.CFrame = CFrame.new(at + Vector3.new(0, size.Y / 2, 0))
+	part.Parent = parent
+	return part
+end
+
+-- Greybox (repli) : comptoir + tapis, ou panneau. Rien si le terrain n'est pas trouvé sous l'emplacement.
+local function makeModel(player: Player, index: number, name: string, spot: ValleyTemplate.Spot, id: number): Model?
+	local folder = ValleyService.GetStationFolder(index)
+	local ground = ValleyService.ToWorld(index, studs(spot))
+	if folder == nil or ground == nil then
+		return nil
+	end
+	local model = Instance.new("Model")
+	model.Name = name
+	local s = World.StudsPerMeter
+	if name == "WelcomeSign" then
+		box(model, "Post", ground, Vector3.new(0.6, 3, 0.6) * s, Color3.fromRGB(110, 80, 55))
+		local board = box(
+			model,
+			"Board",
+			ground + Vector3.new(0, 2 * s, 0),
+			Vector3.new(3, 1.4, 0.3) * s,
+			Color3.fromRGB(196, 160, 110)
+		)
+		model.PrimaryPart = board
+	else
+		local desk = box(model, "Desk", ground, Vector3.new(3, 1.1, 1) * s, Color3.fromRGB(150, 105, 70))
+		model.PrimaryPart = desk
+		local matGround = ValleyService.ToWorld(index, studs(ValleyTemplate.Spots.CounterMat))
+		if matGround then
+			local mat = box(model, "Mat", matGround, Vector3.new(1.6, 0.05, 1.2) * s, Color3.fromRGB(70, 110, 160))
+			mat.CanCollide = false
+		end
+		model:SetAttribute(CATTR.Post, "Tickets")
+		local mat = studs(ValleyTemplate.Spots.CounterMat)
+		model:SetAttribute(CATTR.MatX, mat.X)
+		model:SetAttribute(CATTR.MatZ, mat.Y)
+	end
+	model:SetAttribute(BATTR.BuildingId, id)
+	model:SetAttribute(CATTR.OwnerUserId, player.UserId)
+	model:SetAttribute(BATTR.Steps, UpgradeRules.StepsAttribute(UpgradeService.GetLines(player, name)))
+	model.Parent = folder
+	return model
+end
+
+local function destroy(player: Player)
+	local state = built[player]
+	built[player] = nil
+	if state then
+		state.counter:Destroy()
+		state.sign:Destroy()
+	end
+end
+
+local function build(player: Player, index: number)
+	destroy(player)
+	local ids = UpgradeRules.FixtureIds
+	local counter = makeModel(player, index, "Counter", ValleyTemplate.Spots.Counter, ids.Counter)
+	local sign = makeModel(player, index, "WelcomeSign", ValleyTemplate.Spots.WelcomeSign, ids.WelcomeSign)
+	if counter and sign then
+		counter.Name = "Counter_Tickets"
+		built[player] = { index = index, counter = counter, sign = sign }
+	else
+		warn(`[Counter] Terrain introuvable sous le guichet (joueur {player.UserId}, vallée {index})`)
+		if counter then
+			counter:Destroy()
+		end
+		if sign then
+			sign:Destroy()
+		end
+	end
+end
+
+function CounterService.GetModel(player: Player): Model?
+	local state = built[player]
+	return if state then state.counter else nil
+end
+
+local function setIfChanged(model: Model, name: string, value: any)
+	if model:GetAttribute(name) ~= value then
+		model:SetAttribute(name, value)
+	end
+end
+
+local function refresh()
+	local now = os.time()
+	for player, state in built do
+		local view = VisitorService.GetCounterView(player)
+		local model = state.counter
+		local queue = if view then view.queue else 0
+		local wait = if view then view.frontWait else nil
+		setIfChanged(model, CATTR.QueueLength, queue)
+		-- FrontAt ne bouge pas tant que le même client attend (écart d'une seconde toléré).
+		local frontAt = if wait then now - wait else 0
+		local previous = model:GetAttribute(CATTR.FrontAt)
+		if typeof(previous) ~= "number" or math.abs(previous - frontAt) > 1 then
+			model:SetAttribute(CATTR.FrontAt, frontAt)
+		end
+		setIfChanged(model, CATTR.FrontWant, if view then view.frontWant else "")
+		setIfChanged(model, CATTR.FrontPrice, if view then view.frontPrice else 0)
+		setIfChanged(model, CATTR.PatienceSeconds, if view then view.patience else 0)
+		setIfChanged(model, CATTR.StaffCount, if view then view.staffCount else 0)
+		setIfChanged(model, CATTR.Staffed, view ~= nil and view.staffCount > 0)
+	end
+end
+
+local function onCounterServe(player: Player, postArg: unknown)
+	local post = postArg :: string -- schéma déjà vérifié par Net (RefonteRequests)
+	local state = built[player]
+	if post ~= "Tickets" or state == nil or not ValleyService.IsOccupiedBy(player) then
+		return
+	end
+	local here = ValleyService.GetCharacterLocal(player)
+	if here == nil or (here - studs(ValleyTemplate.Spots.CounterMat)).Magnitude > MAT_REACH then
+		return
+	end
+	local paid = VisitorService.ServeTicket(player)
+	if paid == nil then
+		return -- personne au comptoir : aucune réponse (REFONTE §6 bis)
+	end
+	local xp = ProgressService.AwardFixed(player, "ClientManual")
+	PadService.CountServedByHand(player)
+	Net.FireClient(
+		Network.Names.ActionResult,
+		player,
+		{
+			action = "CounterServe",
+			ok = true,
+			post = "Tickets",
+			paid = paid,
+			xp = xp,
+		} :: ClientContract.ActionResult
+	)
+	refresh()
+end
+
+function CounterService.Init() end
+
+function CounterService.Start()
+	Net.OnServerEvent(Network.Names.CounterServe, RefonteRequests.Validators.CounterServe, onCounterServe)
+	ValleyService.ValleyOccupied:Connect(build)
+	ValleyService.ValleyReleased:Connect(function(player: Player)
+		destroy(player)
+	end)
+	Players.PlayerRemoving:Connect(destroy)
+	UpgradeService.StepsChanged:Connect(function(player: Player, key: string)
+		local state = built[player]
+		local model = if state == nil
+			then nil
+			elseif key == "Counter" then state.counter
+			elseif key == "WelcomeSign" then state.sign
+			else nil
+		if model then
+			model:SetAttribute(BATTR.Steps, UpgradeRules.StepsAttribute(UpgradeService.GetLines(player, key)))
+		end
+	end)
+	for _, player in Players:GetPlayers() do
+		local index = ValleyService.GetValleyIndex(player)
+		if index and ValleyService.IsOccupiedBy(player) then
+			build(player, index)
+		end
+	end
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			local ok, err = pcall(refresh)
+			if not ok then
+				warn(`[Counter] {err}`)
+			end
+		end
+	end)
+end
+
+return CounterService

@@ -59,13 +59,13 @@ end
 -- Raisons comptées dans les statistiques (D11 : on mesure ce qui vient des clients et des primes). GDD v1.4 §11.3 :
 -- les trouvailles d'Émile ("StoryFind") sont des primes.
 function EconomyRules.CountsAsEarned(reason: EconomyTypes.CreditReason): boolean
-	return reason == "Customer" or reason == "Objective" or reason == "StoryFind"
+	return reason == "Customer" or reason == "Objective" or reason == "StoryFind" or reason == "DailyGift"
 end
 
 -- GDD v1.4 §11.3 (plafond D11 des trouvailles) : raisons comptées comme PRIMES (stats.bonusEarned, schéma v7) ; les
 -- recettes "Customer" vont dans stats.customerEarned.
 function EconomyRules.CountsAsBonus(reason: EconomyTypes.CreditReason): boolean
-	return reason == "Objective" or reason == "StoryFind"
+	return reason == "Objective" or reason == "StoryFind" or reason == "DailyGift"
 end
 
 function EconomyRules.CountsAsSpent(reason: EconomyTypes.DebitReason): boolean

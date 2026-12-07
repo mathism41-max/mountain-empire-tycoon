@@ -65,6 +65,7 @@ local ClientContract = require(Shared.Types.ClientContract)
 local Deployment = require(Shared.Config.Deployment)
 local Limits = require(Shared.Config.Limits)
 local AlphaSave = require(Shared.Utilities.AlphaSave)
+local RefonteSave = require(Shared.Utilities.RefonteSave)
 local PlayerData = require(Shared.Types.PlayerData)
 local SessionRelease = require(Shared.Utilities.SessionRelease)
 local Signal = require(Shared.Utilities.Signal)
@@ -893,6 +894,29 @@ function PlayerDataService.ResetAlphaForDebug(player: Player): boolean
 	data.discoveries = defaults.discoveries
 	data.guide = defaults.guide
 	data.social = defaults.social
+	PlayerDataService.MarkDirty(player)
+	return true
+end
+
+-- Refonte B2 : MET_Debug "ResetProfile" (mêmes conditions) : les 6 champs de la refonte à leurs défauts (Réveil de la
+-- station, personne d'embauché, niveau 1, cadeau du jour 1 prêt). Les attributs des services de la refonte sont
+-- republiés au prochain chargement : relancer Play après la remise à neuf.
+function PlayerDataService.ResetRefonteForDebug(player: Player): boolean
+	if not PlayerDataService.CanResetProfile() then
+		return false
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false
+	end
+	local defaults = RefonteSave.Defaults()
+	local data = profile.Data
+	data.onboarding = defaults.onboarding
+	data.crew = defaults.crew
+	data.upgrades = defaults.upgrades
+	data.progress = defaults.progress
+	data.boosts = defaults.boosts
+	data.daily = defaults.daily
 	PlayerDataService.MarkDirty(player)
 	return true
 end

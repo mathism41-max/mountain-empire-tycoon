@@ -203,6 +203,32 @@ ValleyTemplate.Zones = table.freeze(table.clone(TEMPLATE.Zones)) :: { ZoneSpec }
 ValleyTemplate.GuideSlope = table.freeze(table.clone(TEMPLATE.GuideSlope))
 ValleyTemplate.FlatMargin = TEMPLATE.FlatMargin
 
+-- Refonte B2 (hors bloc RELIEF : BuildMountain n'en a pas besoin) : emplacements FIXES du Réveil de la station, en
+-- MÈTRES dans le repère local, `rot` = cran 0..23 (comme les bâtiments). Lus par CounterService (guichet, tapis,
+-- panneau d'accueil) et PadService (plaques des deux voies ; objets posés par les boutons : `spot` des fiches
+-- Config/EconomyProgression.Pads). Tous dans la zone Building, hors du disque du Spawn (12 m) et loin des vestiges
+-- d'Émile (Config/Heritage). Le guichet et le panneau ne sont PAS des objets de station (aucun identifiant de
+-- StationLedger) : une pose libre ultérieure ne les voit pas (DEC-048 : la construction par emplacements les
+-- intégrera). "EmileSlope" = tracé conseillé (GuideSlope) ; "EmileTBar" = téléski conseillé (LiftRules.Suggest) ;
+-- "Cafe" = réparation de la vieille buvette (Config/Heritage "Buvette").
+export type Spot = { x: number, z: number, rot: number }
+ValleyTemplate.Spots = table.freeze({
+	Counter = table.freeze({ x = 20, z = -60, rot = 0 }),
+	CounterMat = table.freeze({ x = 20, z = -56, rot = 0 }), -- tapis de service, derrière le comptoir
+	PadWork = table.freeze({ x = 12, z = -66, rot = 0 }), -- plaque du chantier visible
+	PadSmall = table.freeze({ x = 28, z = -66, rot = 0 }), -- plaque du petit plus visible
+	WelcomeSign = table.freeze({ x = -20, z = -90, rot = 0 }),
+	RentalCabin = table.freeze({ x = -5, z = -45, rot = 0 }),
+	Garage = table.freeze({ x = -40, z = -40, rot = 0 }),
+	Fir1 = table.freeze({ x = -15, z = -75, rot = 0 }),
+	Bench1 = table.freeze({ x = 40, z = -50, rot = 0 }),
+	Lantern1 = table.freeze({ x = 10, z = -40, rot = 0 }),
+	Bunting1 = table.freeze({ x = 20, z = -48, rot = 0 }),
+	Sled1 = table.freeze({ x = 35, z = -80, rot = 0 }),
+	FlagPole1 = table.freeze({ x = 0, z = -60, rot = 0 }),
+	Deckchair1 = table.freeze({ x = 45, z = -58, rot = 0 }),
+}) :: { [string]: Spot }
+
 -- Hauteur locale en mètres (repère de la vallée, mètres).
 ValleyTemplate.HeightMeters = reliefHeightMeters
 -- Hauteur du fond seul (profil en long, sans crêtes ni bruit) : celle des couloirs et du front de neige.

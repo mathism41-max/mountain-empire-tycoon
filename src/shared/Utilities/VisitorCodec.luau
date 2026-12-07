@@ -22,8 +22,8 @@ local MAX_VISITORS = 255
 -- Roblox, à confirmer par une mesure ; au-delà, l'événement est jeté sans erreur). Config/Economy vérifie au
 -- chargement que HEADER_BYTES + VISITOR_BYTES x Visitors.MaxSimulated <= MaxBytes (ConfigChecks.SnapshotSize).
 local MAX_BYTES = 900
-local MAX_STAGE = VisitorTypes.Stages.ChairDescent -- alpha, lot 2 : dernière étape (descente du télésiège)
-local MAX_BUBBLE = VisitorTypes.Bubbles.GreatSlope
+local MAX_STAGE = VisitorTypes.Stages.TicketQueue -- refonte B2 : dernière étape (file du guichet)
+local MAX_BUBBLE = VisitorTypes.Bubbles.CounterLeft
 
 local VisitorCodec = {}
 

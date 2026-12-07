@@ -1,5 +1,5 @@
 --!strict
--- PlayerData : schéma v8 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7 ; champs de l'alpha en v8), défauts, codage et migrations. Propriétaire : lead-luau-developer.
+-- PlayerData : schéma v9 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7 ; champs de l'alpha en v8 ; refonte des 10 premières minutes en v9), défauts, codage et migrations. Propriétaire : lead-luau-developer.
 -- Module PUR (aucun service ni Instance ; Vector2 seulement via StationCodec).
 -- Le solde de départ n'est PAS dans Default : EconomyService le verse une seule fois (startingBalanceGranted),
 -- ce qui couvre aussi les profils migrés depuis v1 (qui ne l'ont jamais reçu).
@@ -11,6 +11,8 @@ local Economy = require(script.Parent.Parent.Config.Economy)
 local Heritage = require(script.Parent.Heritage)
 local HeritageRules = require(script.Parent.Parent.Utilities.HeritageRules)
 local Limits = require(script.Parent.Parent.Config.Limits)
+local Refonte = require(script.Parent.Refonte)
+local RefonteSave = require(script.Parent.Parent.Utilities.RefonteSave)
 local Settings = require(script.Parent.Settings)
 local SettingsRules = require(script.Parent.Parent.Utilities.SettingsRules)
 local Station = require(script.Parent.Station)
@@ -20,7 +22,7 @@ local StoryRules = require(script.Parent.Parent.Utilities.StoryRules)
 local VisitorRules = require(script.Parent.Parent.Utilities.VisitorRules)
 
 -- Version courante du schéma. Toute modification de forme => +1 et une entrée dans MIGRATIONS (testée).
-local CURRENT_SCHEMA_VERSION = 8
+local CURRENT_SCHEMA_VERSION = 9
 
 export type Stats = {
 	totalEarned: number, -- CENTIMES gagnés auprès des clients et en primes d'objectif (entier)
@@ -86,6 +88,15 @@ export type PlayerData = {
 	discoveries: Alpha.DiscoverySet, -- découvertes cachées trouvées
 	guide: Alpha.GuideData, -- Guide des Neiges (note, meilleur niveau, prochaine visite, multiplicateur)
 	social: Alpha.SocialData, -- « j'aime » reçus et donnés
+	-- Schéma v9 (refonte DEC-040 à DEC-047, contrats Types/Refonte, codage Utilities/RefonteSave). Propriétaires :
+	-- onboarding -> PadService ; crew -> CrewService ; upgrades -> UpgradeService ; progress -> ProgressService ;
+	-- boosts -> BoostService ; daily -> DailyGiftService.
+	onboarding: Refonte.OnboardingData,
+	crew: Refonte.CrewData,
+	upgrades: Refonte.UpgradeData,
+	progress: Refonte.ProgressData,
+	boosts: Refonte.BoostData,
+	daily: Refonte.DailyData,
 	createdAt: number, -- os.time() serveur
 	lastSavedAt: number, -- os.time() de la dernière sauvegarde réussie
 	lastLogoutAt: number, -- os.time() de la dernière déconnexion propre, 0 si jamais
@@ -118,6 +129,13 @@ export type EncodedPlayerData = {
 	discoveries: Alpha.DiscoverySet,
 	guide: Alpha.EncodedGuide,
 	social: Alpha.EncodedSocial,
+	-- v9 (formes compactes, Utilities/RefonteSave.EncodedRefonteFields) :
+	onboarding: { [string]: any },
+	crew: { [string]: { number } },
+	upgrades: { [string]: { [string]: number } },
+	progress: { [string]: any },
+	boosts: { [string]: any },
+	daily: { [string]: any },
 	createdAt: number,
 	lastSavedAt: number,
 	lastLogoutAt: number,
@@ -394,6 +412,29 @@ local function migrateV7ToV8(d: { [string]: any }): { [string]: any }
 	return out
 end
 
+-- ===== Migration v8 -> v9 (refonte des 10 premières minutes, DEC-040 à DEC-047) =====
+-- Seuls profils existants : les profils de TEST (_DEV, jamais de production publiée). DEC-047 : construction libre,
+-- Léa déjà embauchée au guichet sans débit, niveau 1, XP 0, AUCUNE XP rétroactive (records alignés en silence sur la
+-- station au chargement par ProgressService), boosts vides, cadeau du jour 1 prêt, aucune pastille ; objets, argent,
+-- objectifs, histoire et niveau des objets inchangés (RefonteSave.MigratedFields).
+-- Garde contre la re-migration (comme v8) : un enregistrement étiqueté v8 qui porte déjà un champ v9 est un v9 mal
+-- étiqueté ; le re-migrer effacerait niveau, compétences, embauches payées et boosts : migration REFUSÉE
+-- (MigrationFailed, Kick, aucune écriture).
+local function migrateV8ToV9(d: { [string]: any }): { [string]: any }
+	for _, field in RefonteSave.V9Fields do
+		if d[field] ~= nil then
+			error(`[PlayerData] enregistrement étiqueté v8 avec le champ v9 {field} : migration refusée`)
+		end
+	end
+	local out = table.clone(d)
+	out.schemaVersion = 9
+	local encoded = RefonteSave.Encode(RefonteSave.MigratedFields()) :: any
+	for _, field in RefonteSave.V9Fields do
+		out[field] = encoded[field]
+	end
+	return out
+end
+
 -- MIGRATIONS[v] : version v -> v + 1. (Le schéma brouillon de la phase 1 vivait dans un autre store : aucune
 -- migration depuis lui.)
 local MIGRATIONS: { [number]: Migration } = {
@@ -404,6 +445,7 @@ local MIGRATIONS: { [number]: Migration } = {
 	[5] = migrateV5ToV6,
 	[6] = migrateV6ToV7,
 	[7] = migrateV7ToV8,
+	[8] = migrateV8ToV9,
 }
 
 -- J1-01 : un nombre fini est BORNÉ (partie entière puis clamp dans [min, max]) au lieu d'être remis à zéro ;
@@ -465,6 +507,7 @@ end
 
 function PlayerData.Default(now: number): PlayerData
 	local alpha = AlphaSave.Defaults()
+	local refonte = RefonteSave.Defaults()
 	return {
 		schemaVersion = CURRENT_SCHEMA_VERSION,
 		cents = 0,
@@ -499,6 +542,12 @@ function PlayerData.Default(now: number): PlayerData
 		discoveries = alpha.discoveries,
 		guide = alpha.guide,
 		social = alpha.social,
+		onboarding = refonte.onboarding,
+		crew = refonte.crew,
+		upgrades = refonte.upgrades,
+		progress = refonte.progress,
+		boosts = refonte.boosts,
+		daily = refonte.daily,
 		createdAt = now,
 		lastSavedAt = now,
 		lastLogoutAt = 0,
@@ -713,6 +762,15 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 			corrected = "bornées ou écartées",
 		})
 	end
+	-- v9 : champs de la refonte (RefonteSave.Decode : absents -> défauts sans correction ; invalides bornés ou écartés).
+	local refonte, refonteFixes = RefonteSave.Decode(raw)
+	for _, fix in refonteFixes do
+		table.insert(corrections, {
+			field = fix.field,
+			original = `{fix.fixed} valeur(s) invalide(s) ou en surplus`,
+			corrected = "bornées ou écartées",
+		})
+	end
 	local reputation = sanitizeNumber(
 		raw.reputation,
 		Economy.Reputation.Min,
@@ -775,6 +833,12 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 		discoveries = alpha.discoveries,
 		guide = alpha.guide,
 		social = alpha.social,
+		onboarding = refonte.onboarding,
+		crew = refonte.crew,
+		upgrades = refonte.upgrades,
+		progress = refonte.progress,
+		boosts = refonte.boosts,
+		daily = refonte.daily,
 		createdAt = createdAt,
 		-- Sans lastSavedAt fiable : createdAt.
 		lastSavedAt = sanitizeInteger(raw.lastSavedAt, 0, INT_MAX, createdAt, "lastSavedAt", corrections),
@@ -827,6 +891,7 @@ end
 function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
 	local station, dropped = StationCodec.Encode(data.station)
 	local alpha = AlphaSave.Encode(data)
+	local refonte = RefonteSave.Encode(data)
 	return {
 		schemaVersion = data.schemaVersion,
 		cents = data.cents,
@@ -851,6 +916,12 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
 		discoveries = alpha.discoveries,
 		guide = alpha.guide,
 		social = alpha.social,
+		onboarding = refonte.onboarding,
+		crew = refonte.crew,
+		upgrades = refonte.upgrades,
+		progress = refonte.progress,
+		boosts = refonte.boosts,
+		daily = refonte.daily,
 		createdAt = data.createdAt,
 		lastSavedAt = data.lastSavedAt,
 		lastLogoutAt = data.lastLogoutAt,

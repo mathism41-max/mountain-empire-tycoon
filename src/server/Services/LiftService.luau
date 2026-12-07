@@ -50,6 +50,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local PadRules = require(Shared.Utilities.PadRules)
 local ClientContract = require(Shared.Types.ClientContract)
 local ConstructionRules = require(Shared.Utilities.ConstructionRules)
 local DomainRules = require(Shared.Utilities.DomainRules)
@@ -215,13 +216,15 @@ end
 
 -- ===== API publique =====
 
-function LiftService.Place(
+-- `padPrice` (refonte B2, PadService) : prix du bouton au sol (débit "Pad"), sans contrôle de portée.
+local function placeLift(
 	player: Player,
 	bx: unknown,
 	bz: unknown,
 	tx: unknown,
 	tz: unknown,
-	kindArg: unknown?
+	kindArg: unknown?,
+	padPrice: number?
 ): (boolean, ActionError?, LiftRecord?, number?, LiftMetrics?)
 	-- Lot 2 : genre optionnel (défaut "TBar"), dans le catalogue fermé Station.LiftKinds.
 	local kindValue: unknown = if kindArg == nil then "TBar" else kindArg
@@ -253,23 +256,26 @@ function LiftService.Place(
 		-- Liaison exigée seulement pour la première remontée (le télésiège précède souvent sa piste).
 		slopes = if DomainRules.LiftNeedsLink(#station.lifts) then station.slopes :: { any } else {},
 		heightAt = heightFn(index),
-		balance = data.cents,
+		balance = if padPrice then nil else data.cents,
 		allowSwap = true,
-		checkReach = true,
+		checkReach = padPrice == nil,
 		reachFrom = ValleyService.GetCharacterLocal(player),
 	}, bx, bz, tx, tz)
 	if not ok or metrics == nil or cost == nil then
 		return false, refusal or "Invalid", nil, cost, metrics
 	end
 	local measured: LiftMetrics = metrics
-	local price: number = cost
+	local price: number = padPrice or cost
+	if data.cents < price then
+		return false, "Funds", nil, price, measured
+	end
 	-- E3-02 : enregistré AVANT le débit, retiré si le débit est refusé.
 	local placed, record, failure = StationLedger.InsertThenPay(station, station.lifts, function(id: number)
 		local newRecord: LiftRecord =
 			{ id = id, kind = kind, bottom = measured.bottom, top = measured.top, level = 1, paid = price }
 		return newRecord
 	end, function(): boolean
-		return EconomyService.TryDebit(player, price, "Lift")
+		return EconomyService.TryDebit(player, price, if padPrice then "Pad" else "Lift")
 	end)
 	if not placed or record == nil then
 		return false, failure or "Funds", nil, price, measured
@@ -281,6 +287,28 @@ function LiftService.Place(
 	LiftService.LiftsChanged:Fire(player)
 	publishValid(player, state)
 	return true, nil, record, price, measured
+end
+
+function LiftService.Place(
+	player: Player,
+	bx: unknown,
+	bz: unknown,
+	tx: unknown,
+	tz: unknown,
+	kindArg: unknown?
+): (boolean, ActionError?, LiftRecord?, number?, LiftMetrics?)
+	return placeLift(player, bx, bz, tx, tz, kindArg, nil)
+end
+
+-- Refonte B2 (PadService seulement) : téléski d'Émile (gares conseillées), au prix du bouton.
+function LiftService.PlaceForPad(
+	player: Player,
+	bottom: Vector2,
+	top: Vector2,
+	price: number
+): (boolean, ActionError?, LiftRecord?)
+	local ok, refusal, record = placeLift(player, bottom.X, bottom.Y, top.X, top.Y, "TBar", price)
+	return ok, refusal, record
 end
 
 function LiftService.Remove(player: Player, id: unknown): (boolean, ActionError?, number?, LiftRecord?)
@@ -600,6 +628,11 @@ end
 
 -- ===== Remotes =====
 
+-- Refonte B2 (DEC-040, DEC-048) : pendant le Réveil (boutons au sol), aucune construction par menu : refus "Phase".
+local function inAwakening(player: Player): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	return profile ~= nil and PadRules.IsActive(profile.Data.onboarding)
+end
 local function sendResult(player: Player, result: ClientContract.ActionResult)
 	Net.FireClient(Network.Names.ActionResult, player, result)
 end
@@ -620,6 +653,10 @@ local function validateRemove(id: unknown): boolean
 end
 
 local function onLiftPlace(player: Player, bx: unknown, bz: unknown, tx: unknown, tz: unknown, kind: unknown)
+	if inAwakening(player) then
+		sendResult(player, { action = "LiftPlace", ok = false, error = "Phase" })
+		return
+	end
 	local ok, refusal, record, cost, metrics = LiftService.Place(player, bx, bz, tx, tz, kind)
 	sendResult(player, {
 		action = "LiftPlace",
@@ -633,6 +670,10 @@ local function onLiftPlace(player: Player, bx: unknown, bz: unknown, tx: unknown
 end
 
 local function onLiftRemove(player: Player, id: unknown)
+	if inAwakening(player) then
+		sendResult(player, { action = "LiftRemove", ok = false, error = "Phase" })
+		return
+	end
 	local ok, refusal, refund, record = LiftService.Remove(player, id)
 	sendResult(player, {
 		action = "LiftRemove",

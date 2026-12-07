@@ -32,6 +32,7 @@
 --   EconomyService.Credit(player, cents, reason: CreditReason): boolean -- "Customer" | "Refund" | "Debug"
 --   EconomyService.IssueObjectivePayer(): (Player, number) -> boolean  -- une seule fois (ObjectiveService)
 --   EconomyService.IssueStoryFindPayer(): (Player, number) -> boolean  -- une seule fois (StoryService)
+--   EconomyService.IssueDailyGiftPayer(): (Player, number) -> boolean  -- une seule fois (DailyGiftService, refonte B2)
 --   EconomyService.TryDebit(player, cents, reason: DebitReason): boolean
 --   EconomyService.GetAnomalies(): { [string]: number }
 --   EconomyService.ResetProfileForDebug(player): boolean  -- MET_Debug "ResetProfile" (Studio, store _DEV)
@@ -197,6 +198,18 @@ function EconomyService.IssueStoryFindPayer(): (Player, number) -> boolean
 	storyFindPayerIssued = true
 	return function(player: Player, cents: number): boolean
 		return credit(player, cents, "StoryFind")
+	end
+end
+
+-- Refonte B2 (ARBRE §3.1) : cadeau du jour. Remis à DailyGiftService (et à lui seul). Montant (minutes du revenu de
+-- référence, plancher, arrondi) et « un cadeau toutes les 20 h » sont portés par DailyGiftService (DailyRules : jour
+-- marqué ouvert avant de payer). Raison "DailyGift" : comptée comme prime (bonusEarned, garde de gains par minute).
+local dailyGiftPayerIssued = false
+function EconomyService.IssueDailyGiftPayer(): (Player, number) -> boolean
+	assert(not dailyGiftPayerIssued, "[Economy] IssueDailyGiftPayer déjà appelé : réservé à DailyGiftService")
+	dailyGiftPayerIssued = true
+	return function(player: Player, cents: number): boolean
+		return credit(player, cents, "DailyGift")
 	end
 end
 

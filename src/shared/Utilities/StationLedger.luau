@@ -87,4 +87,19 @@ function StationLedger.UpgradeThenPay(
 	return true, nil
 end
 
+-- Pastille d'un objet de station (refonte B2, UpgradeService) : ajoute `cost` au prix payé de l'objet (base du
+-- remboursement à la démolition) AVANT de payer ; rétabli si `pay()` refuse (seulement s'il n'a pas changé
+-- entre-temps). Le niveau ne change pas. Renvoie (accepté, refus "Funds").
+function StationLedger.AddPaidThenPay(record: { paid: number }, cost: number, pay: () -> boolean): (boolean, "Funds"?)
+	local paid = record.paid
+	record.paid = paid + cost
+	if not pay() then
+		if record.paid == paid + cost then
+			record.paid = paid
+		end
+		return false, "Funds"
+	end
+	return true, nil
+end
+
 return table.freeze(StationLedger)

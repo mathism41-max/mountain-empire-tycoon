@@ -35,6 +35,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
+local PadRules = require(Shared.Utilities.PadRules)
 local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local ClientContract = require(Shared.Types.ClientContract)
 local CustomizeRules = require(Shared.Utilities.CustomizeRules)
@@ -285,7 +286,7 @@ function HeritageService.Clear(player: Player, id: unknown): (boolean, ActionErr
 	return true, nil
 end
 
-function HeritageService.Repair(player: Player, id: unknown): (boolean, ActionError?, number?, number?)
+local function repairVestige(player: Player, id: unknown, padPrice: number?): (boolean, ActionError?, number?, number?)
 	local states = statesOf(player)
 	if states == nil then
 		return false, "NotLoaded", nil, nil
@@ -302,8 +303,17 @@ function HeritageService.Repair(player: Player, id: unknown): (boolean, ActionEr
 	if kind == nil then
 		return false, "Invalid", nil, nil
 	end
-	local placedOk, placeRefusal, record, cost =
-		ConstructionService.PlaceHeritage(player, key, kind, x, z, rot, fineRot, repair.cost)
+	local placedOk, placeRefusal, record, cost = ConstructionService.PlaceHeritage(
+		player,
+		key,
+		kind,
+		x,
+		z,
+		rot,
+		fineRot,
+		padPrice or repair.cost,
+		padPrice ~= nil
+	)
 	if not placedOk or record == nil then
 		return false, placeRefusal or "Invalid", cost or repair.cost, nil
 	end
@@ -313,6 +323,19 @@ function HeritageService.Repair(player: Player, id: unknown): (boolean, ActionEr
 	end
 	print(`[Heritage] {key} réparé par {player.UserId} : {kind} #{record.id}, {cost} centimes`)
 	return true, nil, cost, record.id
+end
+
+function HeritageService.Repair(player: Player, id: unknown): (boolean, ActionError?, number?, number?)
+	return repairVestige(player, id, nil)
+end
+
+-- Refonte B2 (PadService seulement) : « Crêpes à la vieille buvette » = réparation au prix du bouton au sol.
+function HeritageService.RepairForPad(
+	player: Player,
+	id: string,
+	price: number
+): (boolean, ActionError?, number?, number?)
+	return repairVestige(player, id, price)
 end
 
 -- MET_Debug (Studio, store _DEV ou en mémoire) : tous les vestiges en ruine, puis revalidation (ceux que recouvre
@@ -349,11 +372,20 @@ end
 
 -- ===== Remotes =====
 
+-- Refonte B2 (DEC-040, DEC-048) : pendant le Réveil (boutons au sol), aucune construction par menu : refus "Phase".
+local function inAwakening(player: Player): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	return profile ~= nil and PadRules.IsActive(profile.Data.onboarding)
+end
 local function sendResult(player: Player, result: ClientContract.ActionResult)
 	Net.FireClient(Network.Names.ActionResult, player, result)
 end
 
 local function onRepair(player: Player, id: unknown)
+	if inAwakening(player) then
+		sendResult(player, { action = "HeritageRepair", ok = false, error = "Phase" })
+		return
+	end
 	local ok, refusal, cost, objectId = HeritageService.Repair(player, id)
 	sendResult(player, {
 		action = "HeritageRepair",
@@ -367,6 +399,10 @@ local function onRepair(player: Player, id: unknown)
 end
 
 local function onClear(player: Player, id: unknown)
+	if inAwakening(player) then
+		sendResult(player, { action = "HeritageClear", ok = false, error = "Phase" })
+		return
+	end
 	local ok, refusal = HeritageService.Clear(player, id)
 	sendResult(player, {
 		action = "HeritageClear",

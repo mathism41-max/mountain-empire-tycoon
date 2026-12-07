@@ -59,6 +59,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
+local PadRules = require(Shared.Utilities.PadRules)
 local ClientContract = require(Shared.Types.ClientContract)
 local ConstructionRules = require(Shared.Utilities.ConstructionRules)
 local DomainRules = require(Shared.Utilities.DomainRules)
@@ -281,9 +282,11 @@ end
 
 -- ===== API publique =====
 
-function SlopeService.Place(
+-- `padPrice` (refonte B2, PadService) : prix du bouton au sol (débit "Pad"), sans contrôle de portée.
+local function placeSlope(
 	player: Player,
-	flat: unknown
+	flat: unknown,
+	padPrice: number?
 ): (boolean, ActionError?, SlopeRecord?, number?, SlopeMetrics?)
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
@@ -310,15 +313,18 @@ function SlopeService.Place(
 		unlockRefusal = unlockRefusal,
 		lifts = station.lifts :: { any },
 		heightAt = heightFn(index),
-		balance = data.cents,
-		checkReach = true,
+		balance = if padPrice then nil else data.cents,
+		checkReach = padPrice == nil,
 		reachFrom = ValleyService.GetCharacterLocal(player),
 	}, flat)
 	if not ok or metrics == nil or cost == nil then
 		return false, refusal or "Invalid", nil, cost, metrics
 	end
 	local measured: SlopeMetrics = metrics
-	local price: number = cost
+	local price: number = padPrice or cost
+	if data.cents < price then
+		return false, "Funds", nil, price, measured
+	end
 	-- E3-02 : enregistrée AVANT le débit, retirée si le débit est refusé.
 	local placed, record, failure = StationLedger.InsertThenPay(station, station.slopes, function(id: number)
 		-- Largeur visuelle selon la couleur (Art Bible §28.1), sauvegardée avec le tracé.
@@ -332,7 +338,7 @@ function SlopeService.Place(
 		}
 		return newRecord
 	end, function(): boolean
-		return EconomyService.TryDebit(player, price, "Slope")
+		return EconomyService.TryDebit(player, price, if padPrice then "Pad" else "Slope")
 	end)
 	if not placed or record == nil then
 		return false, failure or "Funds", nil, price, measured
@@ -346,6 +352,23 @@ function SlopeService.Place(
 	ObjectiveService.Complete(player, "TraceSlope")
 	publishValid(player, state)
 	return true, nil, record, price, measured
+end
+
+function SlopeService.Place(
+	player: Player,
+	flat: unknown
+): (boolean, ActionError?, SlopeRecord?, number?, SlopeMetrics?)
+	return placeSlope(player, flat, nil)
+end
+
+-- Refonte B2 (PadService seulement) : piste d'Émile au tracé conseillé, au prix du bouton.
+function SlopeService.PlaceForPad(
+	player: Player,
+	flat: { number },
+	price: number
+): (boolean, ActionError?, SlopeRecord?)
+	local ok, refusal, record = placeSlope(player, flat, price)
+	return ok, refusal, record
 end
 
 function SlopeService.Remove(player: Player, id: unknown): (boolean, ActionError?, number?, SlopeRecord?)
@@ -689,6 +712,11 @@ end
 
 -- ===== Remotes =====
 
+-- Refonte B2 (DEC-040, DEC-048) : pendant le Réveil (boutons au sol), aucune construction par menu : refus "Phase".
+local function inAwakening(player: Player): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	return profile ~= nil and PadRules.IsActive(profile.Data.onboarding)
+end
 local function sendResult(player: Player, result: ClientContract.ActionResult)
 	Net.FireClient(Network.Names.ActionResult, player, result)
 end
@@ -703,6 +731,10 @@ local function validateRemove(id: unknown): boolean
 end
 
 local function onSlopePlace(player: Player, points: unknown)
+	if inAwakening(player) then
+		sendResult(player, { action = "SlopePlace", ok = false, error = "Phase" })
+		return
+	end
 	local ok, refusal, record, cost, metrics = SlopeService.Place(player, points)
 	sendResult(player, {
 		action = "SlopePlace",
@@ -717,6 +749,10 @@ local function onSlopePlace(player: Player, points: unknown)
 end
 
 local function onSlopeRemove(player: Player, id: unknown)
+	if inAwakening(player) then
+		sendResult(player, { action = "SlopeRemove", ok = false, error = "Phase" })
+		return
+	end
 	local ok, refusal, refund, record = SlopeService.Remove(player, id)
 	sendResult(player, {
 		action = "SlopeRemove",

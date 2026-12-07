@@ -1,0 +1,235 @@
+--!strict
+-- UpgradeRules : règles PURES des sous-améliorations (pastilles par bâtiment, ARBRE §3.4) : clé d'objet, installations fixes (guichet, panneau d'accueil), contrôle d'achat d'une pastille, remise de l'arbre, effets cumulés, barre « Niveau 2 : x / N ». Propriétaire : lead-luau-developer.
+-- Aucun service ni Instance : testé par tests/unit/RefonteB2.spec. Appliqué par UpgradeService (serveur, autorité).
+-- Configuration injectable (tests) ; par défaut Config/EconomyProgression.Upgrades (VIDE tant que l'économie ne l'a
+-- pas remplie : aucune pastille n'est alors achetable, refus "Invalid").
+--
+-- Installations fixes (refonte B2) : le guichet d'Émile ("Counter") et le panneau d'accueil (« Faire venir du monde »,
+-- "WelcomeSign") ne sont pas des objets de station (aucun identifiant de StationLedger) : ils ont un identifiant
+-- RÉSERVÉ en haut de la plage (Limits.MaxId et Limits.MaxId − 1), porté par l'attribut BuildingId de leur modèle,
+-- pour que la Remote StepBuy(objectId, line) reste la même pour tous ; leur clé de sauvegarde est leur genre.
+
+local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
+local Limits = require(script.Parent.Parent.Config.Limits)
+local Refonte = require(script.Parent.Parent.Types.Refonte)
+
+type ProgressionConfig = EconomyProgression.ProgressionConfig
+type UpgradeTargetSpec = Refonte.UpgradeTargetSpec
+type UpgradeLineSpec = Refonte.UpgradeLineSpec
+
+export type StepContext = {
+	kind: string, -- genre de l'objet (UpgradeTargetKind)
+	line: string, -- identifiant de ligne envoyé par le client
+	current: number, -- pastilles déjà achetées sur cette ligne
+	level: number, -- niveau du bâtiment (1 pour une installation fixe)
+	stars: number, -- étoiles du joueur (profil)
+	discount: number, -- remise de l'arbre de la famille, déjà plafonnée (0..1)
+}
+
+local UpgradeRules = {}
+
+local DEFAULT = EconomyProgression
+
+-- Effets multiplicatifs (« +25 % par pastille » se cumule en produit : 1,25ⁿ) ; les autres s'additionnent.
+local MULTIPLICATIVE: { [string]: boolean } =
+	table.freeze({ Arrivals = true, LiftCapacity = true, CounterSpeed = true })
+UpgradeRules.Multiplicative = MULTIPLICATIVE
+
+-- Identifiants réservés des installations fixes.
+local FIXTURE_IDS: { [string]: number } = table.freeze({ WelcomeSign = Limits.MaxId, Counter = Limits.MaxId - 1 })
+UpgradeRules.FixtureIds = FIXTURE_IDS
+
+-- Genre d'installation fixe pour un identifiant réservé, nil sinon.
+function UpgradeRules.FixtureKind(id: number): string?
+	for kind, fixtureId in FIXTURE_IDS do
+		if fixtureId == id then
+			return kind
+		end
+	end
+	return nil
+end
+
+-- Clé de sauvegarde (champ `upgrades`) : "o<id>" pour un objet de station, le genre pour une installation fixe.
+function UpgradeRules.KeyFor(id: number): string
+	return UpgradeRules.FixtureKind(id) or `o{id}`
+end
+
+function UpgradeRules.Target(kind: string, config: ProgressionConfig?): UpgradeTargetSpec?
+	return (config or DEFAULT).Upgrades[kind]
+end
+
+function UpgradeRules.Line(target: UpgradeTargetSpec, line: string): UpgradeLineSpec?
+	for _, spec in target.lines do
+		if spec.id == line then
+			return spec
+		end
+	end
+	return nil
+end
+
+-- Remise de l'arbre pour une famille (totaux DÉJÀ plafonnés par SkillTreeRules.Totals), bornée à [0, 0,9].
+function UpgradeRules.Discount(family: Refonte.DiscountFamily, totals: { [string]: number }): number
+	local value = if family == "Lifts"
+		then totals.LiftUpgradeDiscount
+		elseif family == "Services" then totals.ServiceUpgradeDiscount
+		elseif family == "Staff" then totals.StaffUpgradeDiscount
+		else 0
+	return math.clamp(value or 0, 0, 0.9)
+end
+
+-- Prix remisé arrondi à 0,10 € (10 centimes), au moins 10 centimes pour un prix > 0.
+function UpgradeRules.Discounted(price: number, discount: number): number
+	if price <= 0 then
+		return 0
+	end
+	local raw = price * (1 - math.clamp(discount, 0, 0.9))
+	return math.max(10, math.floor(raw / 10 + 0.5) * 10)
+end
+
+-- Pastille suivante d'une ligne : (accepté, refus, prix remisé, pastilles après l'achat).
+-- Refus : "Invalid" (genre sans lignes, ligne inconnue), "Cap" (ligne pleine), "Locked" (niveau ou étoiles).
+function UpgradeRules.CheckStep(context: StepContext, config: ProgressionConfig?): (boolean, string?, number?, number?)
+	local target = UpgradeRules.Target(context.kind, config)
+	if target == nil then
+		return false, "Invalid", nil, nil
+	end
+	local line = UpgradeRules.Line(target, context.line)
+	if line == nil then
+		return false, "Invalid", nil, nil
+	end
+	local current = math.max(0, math.floor(context.current))
+	if current >= #line.steps then
+		return false, "Cap", nil, nil
+	end
+	local price = UpgradeRules.Discounted(line.steps[current + 1], context.discount)
+	if
+		(line.minLevel ~= nil and context.level < line.minLevel) or (line.stars ~= nil and context.stars < line.stars)
+	then
+		return false, "Locked", price, nil
+	end
+	return true, nil, price, current + 1
+end
+
+-- Pastilles comptées pour la barre « Niveau n : x / N » d'un objet (lignes countsForLevel), plafonnées par ligne.
+function UpgradeRules.LevelSteps(target: UpgradeTargetSpec, lines: { [string]: number }): number
+	local count = 0
+	for _, line in target.lines do
+		if line.countsForLevel then
+			count += math.clamp(math.floor(lines[line.id] or 0), 0, #line.steps)
+		end
+	end
+	return count
+end
+
+-- Niveau suivant de l'objet (fiche Config) si la barre est pleine : (fiche, barre pleine).
+function UpgradeRules.NextLevel(
+	target: UpgradeTargetSpec,
+	lines: { [string]: number },
+	level: number
+): (Refonte.UpgradeLevelSpec?, boolean)
+	for _, spec in target.levels do
+		if spec.level == level + 1 then
+			return spec, UpgradeRules.LevelSteps(target, lines) >= spec.stepsRequired
+		end
+	end
+	return nil, false
+end
+
+-- Effets d'UN objet : produit (multiplicatifs, 1 par défaut) ou somme (additifs) des pastilles achetées.
+function UpgradeRules.ObjectTotals(target: UpgradeTargetSpec, lines: { [string]: number }): { [string]: number }
+	local totals: { [string]: number } = {}
+	for _, line in target.lines do
+		local bought = math.clamp(math.floor(lines[line.id] or 0), 0, #line.steps)
+		for index = 1, bought do
+			local amount = line.perStep[index] or 0
+			if MULTIPLICATIVE[line.effect] then
+				totals[line.effect] = (totals[line.effect] or 1) * (1 + amount)
+			else
+				totals[line.effect] = (totals[line.effect] or 0) + amount
+			end
+		end
+	end
+	return totals
+end
+
+-- Effets cumulés d'une station : `kindOf(key)` donne le genre de l'objet de chaque clé (nil = objet disparu : ignoré).
+function UpgradeRules.Totals(
+	upgrades: Refonte.UpgradeData,
+	kindOf: (string) -> string?,
+	config: ProgressionConfig?
+): { [string]: number }
+	local totals: { [string]: number } = {}
+	for key, lines in upgrades do
+		local kind = kindOf(key)
+		local target = if kind then UpgradeRules.Target(kind, config) else nil
+		if target then
+			for effect, value in UpgradeRules.ObjectTotals(target, lines) do
+				if MULTIPLICATIVE[effect] then
+					totals[effect] = (totals[effect] or 1) * value
+				else
+					totals[effect] = (totals[effect] or 0) + value
+				end
+			end
+		end
+	end
+	return totals
+end
+
+-- Lecture d'un effet cumulé avec sa valeur neutre (1 pour un multiplicatif, 0 sinon).
+function UpgradeRules.Effect(totals: { [string]: number }, effect: string): number
+	return totals[effect] or (if MULTIPLICATIVE[effect] then 1 else 0)
+end
+
+-- ===== Débits de la refonte (étude §4.3 d) =====
+
+-- Arrivées à l'ouverture (skieurs/min) : 1,5 selon l'étude §4.1. Config/EconomyProgression n'a pas encore de champ
+-- pour cette valeur (à ajouter par le game-economy-designer : `Arrivals.BasePerMinute`) : lu s'il existe, sinon 1,5.
+local DEFAULT_BASE_ARRIVALS = 1.5
+
+function UpgradeRules.BaseArrivalsPerMinute(config: ProgressionConfig?): number
+	local arrivals = ((config or DEFAULT) :: any).Arrivals
+	local base = if typeof(arrivals) == "table" then arrivals.BasePerMinute else nil
+	if typeof(base) == "number" and base == base and base > 0 and base < 1000 then
+		return base
+	end
+	return DEFAULT_BASE_ARRIVALS
+end
+
+-- Arrivées/min = base × pastilles « Faire venir du monde » (produit) × (1 + arbre Arrivals plafonné) × attractivité.
+function UpgradeRules.ArrivalsPerMinute(
+	upgradeMultiplier: number,
+	treeArrivals: number,
+	attract: number,
+	config: ProgressionConfig?
+): number
+	return UpgradeRules.BaseArrivalsPerMinute(config)
+		* math.max(0, upgradeMultiplier)
+		* (1 + math.max(0, treeArrivals))
+		* math.max(0, attract)
+end
+
+-- Capacité du téléski (skieurs/min) : une perche toutes les `baseInterval` s (Config/Economy.Lift, niveau du
+-- téléski) × pastilles « Téléski » (produit, +25 % chacune) × (1 + arbre LiftCapacity plafonné).
+function UpgradeRules.LiftPerMinute(baseInterval: number, upgradeMultiplier: number, treeCapacity: number): number
+	if baseInterval <= 0 then
+		return 0
+	end
+	return 60 / baseInterval * math.max(0, upgradeMultiplier) * (1 + math.max(0, treeCapacity))
+end
+
+-- Attribut Steps : « ligne=n » triés, séparés par des virgules ; "" si aucune pastille.
+function UpgradeRules.StepsAttribute(lines: { [string]: number }?): string
+	if lines == nil then
+		return ""
+	end
+	local parts: { string } = {}
+	for line, count in lines do
+		if count > 0 then
+			table.insert(parts, `{line}={count}`)
+		end
+	end
+	table.sort(parts)
+	return table.concat(parts, ",")
+end
+
+return table.freeze(UpgradeRules)

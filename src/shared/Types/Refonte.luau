@@ -19,7 +19,8 @@
 -- ===== 1. Phase du joueur et boutons au sol (« plaques d'Émile », étude §4.1 à §4.3) =====
 
 -- "Awakening" : Réveil de la station, seulement des boutons au sol (0 à ≈ 12 min 40) ;
--- "FreeBuild" : carnet d'Émile acheté, construction libre + arbre de compétences (menu Triangle).
+-- "FreeBuild" : carnet d'Émile acheté, construction libre (menu Triangle). L'arbre, lui, s'ouvre au niveau 3 dans
+-- les deux phases (DEC-046 point 2 ; correction B2).
 export type Phase = "Awakening" | "FreeBuild"
 
 -- Deux boutons visibles à la fois : un « chantier » (Work) et un « petit plus » (Small, 2 à 15 €).
@@ -32,7 +33,7 @@ export type PadLane = "Work" | "Small"
 --   "Hire"     : embauche au poste `post` (« Embaucher un caissier » = Léa, poste Tickets)
 --   "Renfort"  : 1re pastille « Renfort » du poste `post` (« 2e guichet et 2e caissier »)
 --   "Decor"    : pose un décor ou restaure un vestige d'Émile à son emplacement fixe (petit plus)
---   "Notebook" : carnet de plans d'Émile, gratuit : fin du Réveil (Phase -> "FreeBuild", arbre ouvert)
+--   "Notebook" : carnet de plans d'Émile, gratuit : fin du Réveil (Phase -> "FreeBuild", construction libre)
 export type PadEffect = "Build" | "Step" | "LevelUp" | "Hire" | "Renfort" | "Decor" | "Notebook"
 
 -- Identifiant de bouton (sauvegardé) : ex. "OpenSlope", "Welcome1", "HireTickets", "Notebook".
@@ -302,7 +303,7 @@ export type SkillNodeSpec = {
 export type SkillRefusal =
 	"Unknown" -- identifiant absent de la Config
 	| "Owned" -- déjà acquise
-	| "TreeClosed" -- niveau < Tree.OpenLevel, ou phase "Awakening" (arbre ouvert par le carnet ET le niveau 3)
+	| "TreeClosed" -- niveau < Tree.OpenLevel (DEC-046 : arbre ouvert au niveau 3, pendant le Réveil aussi)
 	| "BranchClosed" -- niveau < ouverture de la branche (Village : tant que le village n'existe pas)
 	| "Previous" -- maillon précédent de la chaîne non acquis (SA : maillon 6 ; SB : maillon 14)
 	| "Level" -- niveau d'étage (II : 10, III : 30) ou de signature non atteint
@@ -411,7 +412,7 @@ export type ProgressEventKind =
 	| "BoostEnded" -- boost : fin d'un boost (toast + son BoostOff)
 	| "Milestone" -- cents : palier de recettes atteint
 	| "PadsChanged" -- nouveaux boutons visibles (pop + carillon) ; le détail est dans les attributs
-	| "FreeBuildUnlocked" -- carnet d'Émile : construction libre + arbre
+	| "FreeBuildUnlocked" -- carnet d'Émile : construction libre
 
 export type ProgressEvent = {
 	kind: ProgressEventKind,

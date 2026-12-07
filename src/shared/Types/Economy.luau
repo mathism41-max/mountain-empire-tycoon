@@ -11,10 +11,14 @@
 --   StoryFind : trouvaille d'Émile (GDD v1.4 §11.3) — StoryService uniquement, une fois par mission (stats.bonusEarned)
 --   Refund    : remboursement d'une démolition (prix payé, 0 pour un objet offert) — Construction/Slope/Lift
 --   Debug     : outil de playtest MET_Debug, refusé hors Studio
-export type CreditReason = "Starting" | "Customer" | "Objective" | "StoryFind" | "Refund" | "Debug"
+--   DailyGift : cadeau du jour (refonte B2, ARBRE §3.1) — DailyGiftService uniquement, par un payeur RÉSERVÉ ; compté
+--               comme prime (stats.bonusEarned, plafond D11)
+export type CreditReason = "Starting" | "Customer" | "Objective" | "StoryFind" | "Refund" | "Debug" | "DailyGift"
 
 -- Raison d'un débit (EconomyService.TryDebit). Toutes sauf "Debug" comptent dans stats.totalSpent.
-export type DebitReason = "Slope" | "Lift" | "Building" | "Decor" | "Upgrade" | "Debug"
+-- Refonte B2 : "Pad" (bouton au sol sans objet propre : carnet, petits plus), "Step" (pastille d'amélioration ou de
+-- qualité d'employé), "Hire" (embauche d'un employé).
+export type DebitReason = "Slope" | "Lift" | "Building" | "Decor" | "Upgrade" | "Debug" | "Pad" | "Step" | "Hire"
 
 export type MoneyReason = CreditReason | DebitReason
 
@@ -72,10 +76,26 @@ export type ObjectiveRefusal = "NotLoaded" | "Unknown" | "AlreadyCompleted" | "P
 -- Refus d'un mouvement de solde (EconomyRules).
 export type MoneyRefusal = "InvalidAmount" | "Insufficient" | "Cap"
 
-local CREDIT_REASONS: { [string]: boolean } =
-	table.freeze({ Starting = true, Customer = true, Objective = true, StoryFind = true, Refund = true, Debug = true })
-local DEBIT_REASONS: { [string]: boolean } =
-	table.freeze({ Slope = true, Lift = true, Building = true, Decor = true, Upgrade = true, Debug = true })
+local CREDIT_REASONS: { [string]: boolean } = table.freeze({
+	Starting = true,
+	Customer = true,
+	Objective = true,
+	StoryFind = true,
+	Refund = true,
+	Debug = true,
+	DailyGift = true,
+})
+local DEBIT_REASONS: { [string]: boolean } = table.freeze({
+	Slope = true,
+	Lift = true,
+	Building = true,
+	Decor = true,
+	Upgrade = true,
+	Debug = true,
+	Pad = true,
+	Step = true,
+	Hire = true,
+})
 
 return table.freeze({
 	CreditReasons = CREDIT_REASONS,

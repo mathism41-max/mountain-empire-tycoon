@@ -147,6 +147,8 @@ local StationService = require(script.Parent.StationService)
 local StoryService = require(script.Parent.StoryService)
 local ValleyService = require(script.Parent.ValleyService)
 local VisitorService = require(script.Parent.VisitorService)
+local ProgressService = require(script.Parent.ProgressService)
+local PadService = require(script.Parent.PadService)
 
 local BINDABLE_NAME = "MET_Debug"
 
@@ -245,6 +247,9 @@ COMMANDS.Help = function(): Reply
 			"SessionRelease",
 			"AlphaGate [nom] [arguments...] [cible]",
 			"ResetProfile [cible]",
+			"Refonte [cible]",
+			"Level <n> [cible]",
+			"ServeTicket [n] [cible]",
 		},
 	}
 end
@@ -804,6 +809,79 @@ COMMANDS.Visitors = function(target: unknown): Reply
 	return state
 end
 
+-- Refonte B2 : état de la refonte (lecture seule) : phase, boutons, XP, ❄, employés, pastilles, boosts, cadeau, guichet.
+COMMANDS.Refonte = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	local profile = if player then PlayerDataService.GetProfile(player) else nil
+	if player == nil or profile == nil then
+		return noPlayer(target)
+	end
+	local data = profile.Data
+	local attr = function(name: string): any
+		return player:GetAttribute(name)
+	end
+	return {
+		ok = true,
+		phase = attr("Phase"),
+		padsVisible = attr("PadsVisible"),
+		padsBought = attr("PadsBought"),
+		padsTotal = attr("PadsTotal"),
+		servedByHand = data.onboarding.servedByHand,
+		level = data.progress.level,
+		xp = `{data.progress.xp} / {attr("XpNeeded")}`,
+		skillPoints = attr("SkillPoints"),
+		skills = attr("Skills"),
+		crew = attr("Crew"),
+		upgrades = data.upgrades,
+		boosts = attr("BoostStock"),
+		partyEndsAt = attr("PartyEndsAt"),
+		dailyNextDay = attr("DailyNextDay"),
+		dailyReadyAt = attr("DailyReadyAt"),
+		refCentsPerMin = data.daily.refCentsPerMin,
+		arrivalsPerMinute = attr("ArrivalsPerMinute"),
+		skiersPresent = attr("SkiersPresent"),
+		counter = VisitorService.GetCounterView(player),
+		records = data.progress.records,
+	}
+end
+
+-- Refonte B2 (Studio) : niveau forcé (XP du niveau à 0) pour tester l'arbre.
+COMMANDS.Level = function(level: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return { ok = ProgressService.SetLevelForDebug(player, level), level = ProgressService.GetLevel(player) }
+end
+
+-- Refonte B2 (Studio) : le joueur encaisse n clients (1 à 50) SANS contrôle de distance au tapis (mêmes effets que
+-- CounterServe : prix du serveur, crédit "Customer", XP ClientManual, compteur servedByHand).
+COMMANDS.ServeTicket = function(count: unknown, target: unknown): Reply
+	if count ~= nil and typeof(count) ~= "number" and target == nil then
+		count, target = nil, count
+	end
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	if not RunService:IsStudio() then
+		return { ok = false, error = "Studio seulement" }
+	end
+	local n = if typeof(count) == "number" and count == count then math.clamp(math.floor(count), 1, 50) else 1
+	local served, cents = 0, 0
+	for _ = 1, n do
+		local paid = VisitorService.ServeTicket(player)
+		if paid == nil then
+			break
+		end
+		served += 1
+		cents += paid
+		ProgressService.AwardFixed(player, "ClientManual")
+		PadService.CountServedByHand(player)
+	end
+	return { ok = true, served = served, cents = cents }
+end
+
 -- Lot 2 : domaine agrandi (lecture seule).
 COMMANDS.Domain = function(target: unknown): Reply
 	local player = resolvePlayer(target)
@@ -988,6 +1066,7 @@ COMMANDS.ResetProfile = function(target: unknown): Reply
 		heritage = HeritageService.ResetProfileForDebug(player),
 		story = StoryService.ResetProfileForDebug(player),
 		alpha = PlayerDataService.ResetAlphaForDebug(player),
+		refonte = PlayerDataService.ResetRefonteForDebug(player), -- relancer Play ensuite (attributs de la refonte)
 	}
 	local allDone = true
 	for _, done in steps do
