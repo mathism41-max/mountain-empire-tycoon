@@ -611,10 +611,13 @@ local function playSound(profile: Profile, strength: number, pitch: number?)
 	if sound == nil then
 		return
 	end
-	sound.Volume = profile.volume * math.clamp(0.6 + 0.4 * strength, 0, 1)
-	sound.PlaybackSpeed = if pitch
-		then math.clamp(pitch, 0.5, 2)
-		else 1 + (random:NextNumber() * 2 - 1) * profile.pitchJitter
+	-- Réglage propre à la clé (FeedbackSounds.Tuning) : un même son repris sous plusieurs clés reste distinct.
+	local tuning: { volume: number, pitch: number }? = FeedbackSounds.Tuning[profile.sound]
+	local tunedVolume = if tuning then tuning.volume else 1
+	local tunedPitch = if tuning then tuning.pitch else 1
+	sound.Volume = profile.volume * tunedVolume * math.clamp(0.6 + 0.4 * strength, 0, 1)
+	local base = if pitch then pitch else 1 + (random:NextNumber() * 2 - 1) * profile.pitchJitter
+	sound.PlaybackSpeed = math.clamp(base * tunedPitch, 0.5, 2)
 	sound.TimePosition = 0
 	sound:Play()
 end

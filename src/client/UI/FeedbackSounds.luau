@@ -3,8 +3,23 @@
 -- Clés du prototype : À REMPLIR PAR LE PROPRIÉTAIRE après import (Toolbox > Audio, sons gratuits de Roblox, ou sons originaux importés).
 -- Format : "rbxassetid://123456789". Une chaîne vide = pas de son pour cet événement (aucune erreur).
 -- Recherches conseillées et durée visée par son : docs/ui/GAME_FEEL.md §4. Un son ne doit jamais dépasser 2 s.
+-- `Tuning` (clé réservée, pas un son) : réglage PAR CLÉ d'un son réutilisé sous plusieurs clés, pour les distinguer à
+-- l'oreille. volume = facteur (1 = volume de l'événement) ; pitch = hauteur de base (PlaybackSpeed, 1 = normale,
+-- multipliée par la hauteur de l'événement puis bornée 0,5..2). Lu par UI/Feedback et Cinematic/SequencePlayer ;
+-- clé absente = { volume = 1, pitch = 1 }.
+
+export type Tuning = { volume: number, pitch: number }
+
+-- 2026-12-07 (Studio Director) : PadAppear, PadReady et GuideHint reprennent le ding de PlaceBeauty100 (aucun son
+-- nouveau), réglés pour se distinguer ; NON ÉCOUTÉS en jeu (à valider à l'oreille par le propriétaire).
+local TUNING: { [string]: Tuning } = {
+	PadAppear = table.freeze({ volume = 0.8, pitch = 1.0 }), -- ding franc, hauteur d'origine
+	PadReady = table.freeze({ volume = 0.6, pitch = 1.25 }), -- un peu plus aigu, plus léger
+	GuideHint = table.freeze({ volume = 0.4, pitch = 0.85 }), -- plus doux et plus grave
+}
 
 return table.freeze({
+	Tuning = table.freeze(TUNING),
 	Tick = "", -- fanion ou gare posé (étape locale), ≤ 0,15 s
 	Place = "", -- pose offerte acceptée (toc feutré dans la neige), ≤ 0,4 s
 	Purchase = "", -- pose payante acceptée (toc + petite caisse), ≤ 0,6 s
@@ -29,8 +44,8 @@ return table.freeze({
 	-- LevelUp : provisoire, reprend le « Roblox_UI_Tonal_Stinger » déjà relevé (non écouté) en attendant la tâche A5.
 	LevelUp = "rbxassetid://15675043410", -- passage de niveau : carillon montant + souffle, ≤ 1,2 s
 	Serve = "", -- encaisser un client : caisse courte + pièce, ≤ 0,3 s (hauteur réglée par le jeu)
-	PadAppear = "", -- nouveau bouton au sol : pouf de neige + petit ding, ≤ 0,6 s
-	PadReady = "", -- bouton abordable : une note de carillon douce, ≤ 0,5 s
+	PadAppear = "rbxassetid://9126073001", -- nouveau bouton au sol (ding repris, Tuning), ≤ 0,6 s
+	PadReady = "rbxassetid://9126073001", -- bouton abordable (ding repris, Tuning), ≤ 0,5 s
 	PadHold = "", -- maintien sur un bouton > 50 € : ton qui monte, 0,5 s
 	BuildRise = "", -- l'objet sort de la neige : 3 coups de marteau + neige + ding, ≤ 2,5 s
 	Hire = "", -- embauche : porte + petite fanfare de 3 notes, ≤ 1,2 s
@@ -39,7 +54,7 @@ return table.freeze({
 	SkillUnlock = "", -- compétence : carillon de verre + souffle, ≤ 0,8 s
 	DailyOpen = "", -- fenêtre du cadeau : glissement de bois + grelots, ≤ 0,8 s
 	BoostGet = "", -- boost reçu : scintillement montant, ≤ 0,6 s
-	GuideHint = "", -- indice de guidage : deux petits « ding » doux, ≤ 0,5 s
+	GuideHint = "rbxassetid://9126073001", -- indice de guidage (ding repris, Tuning), ≤ 0,5 s
 	UiMove = "", -- sélection déplacée : tic très léger, ≤ 0,05 s
 	UiTab = "", -- onglet : page de carnet qui tourne, ≤ 0,3 s
 	UiOpen = "", -- fenêtre ouverte : bois qui glisse, ≤ 0,3 s

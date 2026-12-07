@@ -22,6 +22,9 @@
 -- place fixe de l'histoire, le café = buvette d'Émile). SpotOrder : petits commerces et luge des enfants (genres neufs,
 -- prix = Config/EconomyProgression.SmallSpots[kind].Cost, source unique : 60, 40, 80, 300 € ; §5.5).
 -- Emprises de ces genres : greybox à l'intérieur de la taille max de leur famille (16 × 16, 20 × 60 studs).
+-- 2026-12-07 (lot Art P8, docs/reports/import-p8-2026-12-07.md) : ces 4 genres ont leur modèle de l'Art (`assets`,
+-- repli sur leur greybox), une enseigne écrite par le jeu (`signs`) et `solidParts` : seules les pièces de sol et de
+-- plate-forme gardent leur collision (décor traversable, la piste de luge ne bloque pas l'avatar).
 
 local Economy = require(script.Parent.Economy)
 local EconomyProgression = require(script.Parent.EconomyProgression)
@@ -57,6 +60,9 @@ export type BuildingSpec = {
 	-- du modèle choisi), face dont la normale s'aligne le mieux sur `facing` (repère du Model : -Z = façade, +X = mur
 	-- de gauche vu de face). Texte du jeu, jamais une marque ni un texte anglais (DEC-036).
 	signs: { BuildingSign }?,
+	-- Collision d'un modèle de l'Art (nil : collision gardée telle qu'importée) : suffixes de pièce (« WoodDark » vise
+	-- « <Modèle>_WoodDark ») qui GARDENT leur collision ; toutes les autres pièces deviennent traversables.
+	solidParts: { string }?,
 	unlockStars: number?, -- phase 3 (tranche B) : étoiles de réputation nécessaires à la pose (refus "Locked" avant)
 	placement: Spots.Placement, -- B6 : "Spot" (emplacement), "Decor" (décor libre à 45°), "Fixed" (place de l'histoire)
 }
@@ -113,7 +119,20 @@ local function smallSpotPrice(kind: string): number
 end
 
 -- B6 : petit endroit construit sur un emplacement (catégorie Service : aucun point de beauté ; 1 par vallée).
-local function spotService(kind: BuildingKind, displayName: string, footprint: Vector2, height: number): BuildingSpec
+-- Lot P8 : modèle de l'Art `asset` (« Buildings/<Nom> », mis dans `assets` : repli sur la greybox du genre s'il n'est
+-- pas importé), enseigne `signText` sur la pièce « <Nom>_Sign_WoodLight » (face avant vers -Z, fiches
+-- assets/models/buildings/*_FICHE.md) et pièces solides `solidParts`.
+local function spotService(
+	kind: BuildingKind,
+	displayName: string,
+	footprint: Vector2,
+	height: number,
+	asset: string,
+	signText: string,
+	solidParts: { string }
+): BuildingSpec
+	local assetName = string.match(asset, "^[%w_]+/([%w_]+)$")
+	assert(assetName ~= nil, `[Config.Buildings] asset mal formé : {kind}`)
 	return {
 		kind = kind,
 		displayName = displayName,
@@ -125,6 +144,9 @@ local function spotService(kind: BuildingKind, displayName: string, footprint: V
 		maxCount = 1,
 		requiresOpen = true,
 		placement = "Spot",
+		assets = { asset },
+		signs = { { part = `{assetName}_Sign_WoodLight`, text = signText, facing = Vector3.new(0, 0, -1) } },
+		solidParts = solidParts,
 	}
 end
 
@@ -268,10 +290,49 @@ local Buildings: BuildingsConfig = deepFreeze({
 			placement = "Spot",
 		},
 		-- B6 : petits commerces (famille Shop, 16 × 16 max) et piste de luge des enfants avec sa butte (Sled, 20 × 60).
-		PhotoSpot = spotService("PhotoSpot", "Point photo", Vector2.new(12, 10), 9),
-		SkiLockers = spotService("SkiLockers", "Casiers à skis", Vector2.new(12, 6), 8),
-		MulledWineStand = spotService("MulledWineStand", "Stand de vin chaud", Vector2.new(14, 12), 10),
-		KidsSledRun = spotService("KidsSledRun", "Piste de luge des enfants", Vector2.new(16, 56), 6),
+		-- Lot P8 (Size mesurée à l'import, X × hauteur × Z) : 12 × 9,85 × 10 ; 12 × 8,42 × 6 ; 14 × 10,36 × 12,01 ;
+		-- 16 × 11,47 × 56 studs : chaque modèle tient dans son emprise (12,01 : arrondi d'export) et dans son
+		-- emplacement (Shop 16 × 16, Sled 20 × 60). `height` = greybox de repli (inchangée). Pièces solides (fiches P8) :
+		-- point photo = terrasse (WoodDark) ; casiers = plancher, caisson et socle (WoodDark, Stone) ; vin chaud =
+		-- plancher et murs du chalet (WoodDark) ; luge = butte (SnowPack), plate-forme et mur de soutènement (WoodDark),
+		-- escalier, lèvre de départ et barrières (WoodLight). Cadres, poteaux, échafaudage, matelas, comptoir, chaudron,
+		-- guirlandes : traversables.
+		PhotoSpot = spotService(
+			"PhotoSpot",
+			"Point photo",
+			Vector2.new(12, 10),
+			9,
+			"Buildings/MET_Bld_PhotoSpot_A",
+			"Point photo",
+			{ "WoodDark" }
+		),
+		SkiLockers = spotService(
+			"SkiLockers",
+			"Casiers à skis",
+			Vector2.new(12, 6),
+			8,
+			"Buildings/MET_Bld_SkiLockers_A",
+			"Casiers",
+			{ "WoodDark", "Stone" }
+		),
+		MulledWineStand = spotService(
+			"MulledWineStand",
+			"Stand de vin chaud",
+			Vector2.new(14, 12),
+			10,
+			"Buildings/MET_Bld_MulledWine_A",
+			"Vin chaud",
+			{ "WoodDark" }
+		),
+		KidsSledRun = spotService(
+			"KidsSledRun",
+			"Piste de luge des enfants",
+			Vector2.new(16, 56),
+			6,
+			"Buildings/MET_Bld_SledRun_A",
+			"Luge",
+			{ "SnowPack", "WoodDark", "WoodLight" }
+		),
 	},
 } :: BuildingsConfig)
 

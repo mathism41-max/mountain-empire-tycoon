@@ -16,6 +16,8 @@
 --   tôt). File d'attente UNIQUE de l'écran (UI/Notices, 2026-12-07) : une carte à la fois (trouvaille, ouverture de
 --   chapitre), le message d'une ligne se décale dessous ; attente pendant une cinématique, un menu ou le journal ouvert
 --   (garde de la file). « Réduire les mouvements » : état final direct (aucune animation).
+--   2026-12-07 : carte à hauteur automatique (45 % de la zone sûre en largeur, textes à taille fixe, retour à la
+--   ligne) : le détail entier s'affiche (il était coupé sur 2 lignes en Play).
 -- - Ouverture de chapitre (DEC-053, StoryEvent ChapterOpened) : carte « Chapitre 2 : Les premiers clients » dans la
 --   même file (la ligne de mission est cachée par la refonte : sans cette carte, le chapitre s'ouvrait sans rien dire).
 --
@@ -52,6 +54,13 @@ local LINE_GAP = 0.015
 local LINE_TOP = WALLET_HEIGHT + LINE_GAP
 local PAPER = Color3.fromHex("F3E9D2") -- papier de l'enveloppe (neutre chaud, lisible sur Nuit)
 local PAPER_SHADE = Color3.fromHex("D9CBA8") -- rabat
+-- Carte de la trouvaille : largeur (part de la zone sûre, avant UIScale ; zone sûre = 94 % de l'écran, soit ≈ 42 %
+-- de l'écran) et tailles de texte en pixels à la référence 1280 x 720 (zone sûre de 640 à 680 px de haut, barre du
+-- haut retirée), réduites jusqu'à 75 % sur les petits écrans (jamais sous Components.MinText). Hauteur automatique :
+-- le texte entier tient (Play 2026-12-07).
+local BANNER_WIDTH = 0.45
+local BANNER_REFERENCE_HEIGHT = 640
+local BANNER_TEXT = table.freeze({ header = 18, title = 26, money = 34, souvenir = 24, detail = 18 })
 
 export type Deps = {
 	story: any, -- StoryController : GetMissions(), Changed, EventReceived
@@ -80,6 +89,8 @@ local newMissionUntil = 0
 local newChapterUntil = 0 -- DEC-053 : « Chapitre 2 : Les premiers clients » (StoryEvent ChapterOpened)
 local bannerToken = 0
 local bannerKey: string? = nil -- clé de la trouvaille affichée (UI/Notices)
+local bannerRoot: GuiObject? = nil -- zone sûre du HUD (sa hauteur règle la taille des textes de la carte)
+local bannerIsMoney = true -- trouvaille affichée : argent (grand montant) ou souvenir (nom sur plusieurs lignes)
 
 -- Parties du bandeau.
 local parts: {
@@ -235,7 +246,25 @@ local function calmEnough(): boolean
 	return gui == nil or gui.Enabled
 end
 
+-- Tailles des textes de la carte (pixels) : référence 720 p, réduites jusqu'à 75 % sur un petit écran.
+local function applyBannerSizes(isMoney: boolean)
+	bannerIsMoney = isMoney
+	local root = bannerRoot
+	local height = if root then root.AbsoluteSize.Y else 0
+	local factor = if height > 0 then math.clamp(height / BANNER_REFERENCE_HEIGHT, 0.75, 1) else 1
+	local function apply(label: TextLabel?, base: number)
+		if label then
+			label.TextSize = math.max(Components.MinText, math.floor(base * factor + 0.5))
+		end
+	end
+	apply(parts.header, BANNER_TEXT.header)
+	apply(parts.title, BANNER_TEXT.title)
+	apply(parts.big, if isMoney then BANNER_TEXT.money else BANNER_TEXT.souvenir)
+	apply(parts.detail, BANNER_TEXT.detail)
+end
+
 local function setBannerTexts(mission: string, find: Find)
+	applyBannerSizes(find.kind == "Money")
 	local spec = Story.Missions[mission]
 	local texts = Strings.StoryMission(mission) or {}
 	local missionTitle = if typeof(texts.Title) == "string" then texts.Title else mission
@@ -506,7 +535,37 @@ local function buildLine(root: GuiObject): TextButton
 	return button
 end
 
+-- Libellé du bandeau à taille FIXE (TextSize posé par applyBannerSizes) et hauteur automatique : le texte entier
+-- s'affiche, retour à la ligne compris (AutomaticSize ne suit pas un texte TextScaled, Components.label).
+local function bannerLabel(
+	parent: Instance,
+	name: string,
+	order: number,
+	color: Color3,
+	bold: boolean,
+	wrapped: boolean
+)
+	return Components.make("TextLabel", {
+		Name = name,
+		LayoutOrder = order,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		FontFace = if bold then Theme.Fonts.Bold else Theme.Fonts.Medium,
+		TextColor3 = color,
+		TextScaled = false,
+		TextSize = 18,
+		TextWrapped = wrapped,
+		TextTruncate = if wrapped then Enum.TextTruncate.None else Enum.TextTruncate.AtEnd,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "",
+	}, parent) :: TextLabel
+end
+
+-- 2026-12-07 (Play : détail coupé sur 2 lignes) : carte à HAUTEUR AUTOMATIQUE, largeur BANNER_WIDTH de la zone sûre.
+-- Enveloppe à gauche (case de proportions fixes, centrée en hauteur), colonne de textes à droite (liste verticale).
 local function buildBanner(root: GuiObject): TextButton
+	bannerRoot = root
 	local button = Components.make("TextButton", {
 		Name = "StoryFind",
 		Text = "",
@@ -514,35 +573,63 @@ local function buildBanner(root: GuiObject): TextButton
 		Selectable = false,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0.1),
-		Size = UDim2.fromScale(0.46, 0.25),
+		Size = UDim2.fromScale(BANNER_WIDTH, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = C.Night,
 		BackgroundTransparency = Components.panelTransparency(),
 		BorderSizePixel = 0,
 		Visible = false,
 	}, root) :: TextButton
-	Components.corner(button, 0.12)
+	Components.make("UICorner", { CornerRadius = UDim.new(0, 18) }, button)
 	Components.stroke(button, C.Gold, 2)
 	button:SetAttribute(Components.BlocksPointer, true)
 	-- Un clic ou un toucher ferme la carte plus tôt ; la file passe à la suite (UI/Notices).
 	button.Activated:Connect(function()
 		Notices.Dismiss("Card", bannerKey)
 	end)
+	-- La hauteur suit le texte : le message d'une ligne se replace sous la carte (UI/Notices).
+	button:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if button.Visible then
+			Notices.PlaceToast()
+		end
+	end)
 	local content = Components.make("Frame", {
 		Name = "Content",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 	}, button) :: Frame
-	Components.padding(content, 0.03, 0.08)
+	Components.make("UIPadding", {
+		PaddingLeft = UDim.new(0.03, 0),
+		PaddingRight = UDim.new(0.03, 0),
+		PaddingTop = UDim.new(0, 14),
+		PaddingBottom = UDim.new(0, 14),
+	}, content)
+	Components.make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0.03, 0),
+	}, content)
 	parts.content = content
 
+	-- Case de l'enveloppe (proportions fixes, hauteur tirée de la largeur) : l'enveloppe en bas, la place au-dessus
+	-- pour les pièces et la carte qui sortent.
+	local slot = Components.make("Frame", {
+		Name = "EnvelopeSlot",
+		LayoutOrder = 1,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(0.25, 0.25 / 1.1),
+		SizeConstraint = Enum.SizeConstraint.RelativeXX,
+	}, content) :: Frame
 	-- Enveloppe dessinée (aucune image importée) : corps papier, rabat, cachet « É ».
 	local holder = Components.make("Frame", {
 		Name = "Envelope",
 		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.fromScale(0.01, 0.6),
-		Size = UDim2.fromScale(0.24, 0.62),
-	}, content) :: Frame
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 1),
+		Size = UDim2.fromScale(0.9, 1),
+	}, slot) :: Frame
 	Components.make("UIAspectRatioConstraint", { AspectRatio = 1.45 }, holder)
 	-- Pièces (derrière le corps : elles n'apparaissent qu'en sortant par le haut).
 	for index = 1, 3 do
@@ -620,35 +707,27 @@ local function buildBanner(root: GuiObject): TextButton
 	}, holder) :: TextLabel
 	Components.corner(seal, 0.5)
 
-	-- Textes à droite de l'enveloppe.
-	parts.header = Components.label(content, {
-		Name = "Header",
-		Position = UDim2.fromScale(0.3, 0),
-		Size = UDim2.fromScale(0.7, 0.16),
-		TextColor3 = C.Frost,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		TextWrapped = false,
-	}, 18)
-	parts.title = Components.label(content, {
-		Name = "Title",
-		Position = UDim2.fromScale(0.3, 0.17),
-		Size = UDim2.fromScale(0.7, 0.2),
-		FontFace = Theme.Fonts.Bold,
-		TextColor3 = C.Gold,
-	}, 28)
-	parts.big = Components.label(content, {
-		Name = "Big",
-		Position = UDim2.fromScale(0.3, 0.38),
-		Size = UDim2.fromScale(0.7, 0.26),
-		FontFace = Theme.Fonts.Bold,
-		TextColor3 = C.Gold,
-	}, 34)
-	parts.detail = Components.label(content, {
-		Name = "Detail",
-		Position = UDim2.fromScale(0.3, 0.66),
-		Size = UDim2.fromScale(0.7, 0.34),
-		TextColor3 = C.Snow,
-	}, 20)
+	-- Textes à droite de l'enveloppe (colonne à hauteur automatique).
+	local texts = Components.make("Frame", {
+		Name = "Texts",
+		LayoutOrder = 2,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(0.7, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+	}, content) :: Frame
+	Components.make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Vertical,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 4),
+	}, texts)
+	parts.header = bannerLabel(texts, "Header", 1, C.Frost, false, false)
+	parts.title = bannerLabel(texts, "Title", 2, C.Gold, true, true)
+	parts.big = bannerLabel(texts, "Big", 3, C.Gold, true, true)
+	parts.detail = bannerLabel(texts, "Detail", 4, C.Snow, false, true)
+	applyBannerSizes(true)
+	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		applyBannerSizes(bannerIsMoney)
+	end)
 	return button
 end
 

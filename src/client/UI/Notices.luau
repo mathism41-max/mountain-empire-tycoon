@@ -23,6 +23,7 @@
 --   Notices.SetToastView(view)                 -- vue du message : show(text, tone?), hide(), place(cardBottom?)
 --   Notices.AddGate(slot, fn)                  -- fn() -> true : l'emplacement attend
 --   Notices.CardBusy(): boolean                -- une carte à l'écran ou en attente (cadeau du jour : attendre)
+--   Notices.PlaceToast()                       -- replacer le message sous la carte (carte à hauteur automatique)
 --   Notices.Priority                           -- repères de priorité (Info 10, Progress 20, Star 25, Level 30, Story 40,
 --                                              --   Action 100)
 
@@ -261,6 +262,11 @@ end
 -- Bas de la carte visible (pixels écran) : sert aux vues qui doivent se décaler dessous.
 function Notices.CardBottom(): number?
 	return cardBottom()
+end
+
+-- Replace le message sous la carte visible (une carte à hauteur automatique a changé de taille après son affichage).
+function Notices.PlaceToast()
+	placeToast()
 end
 
 -- Relance la file (une garde vient de s'ouvrir : fin de cinématique, fenêtre fermée).

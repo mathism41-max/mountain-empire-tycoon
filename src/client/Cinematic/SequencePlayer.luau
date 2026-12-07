@@ -120,9 +120,11 @@ local function playCue(name: string)
 	for _, key in keys do
 		local id = (FeedbackSounds :: any)[key]
 		if typeof(id) == "string" and id ~= "" then
+			local tuning: { volume: number, pitch: number }? = FeedbackSounds.Tuning[key]
 			local sound = Instance.new("Sound")
 			sound.SoundId = id
-			sound.Volume = 0.6
+			sound.Volume = 0.6 * (if tuning then tuning.volume else 1)
+			sound.PlaybackSpeed = math.clamp(if tuning then tuning.pitch else 1, 0.5, 2)
 			sound.Parent = SoundService
 			sound:Play()
 			sound.Ended:Once(function()

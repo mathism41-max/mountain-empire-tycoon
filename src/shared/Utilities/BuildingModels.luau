@@ -21,6 +21,8 @@
 -- L2_V2 ; niv. 1 : V3, puis v1, puis greybox), enseignes « Location » écrites par le jeu (`signs`, face calculée),
 -- vitres *_Glass marquées NightGlowTag (Neon la nuit : pas encore branché).
 -- Les pièces texturées (SurfaceAppearance) ne portent aucun suffixe d'emplacement : jamais recolorées.
+-- Lot P8 : petits endroits (point photo, casiers, vin chaud, luge) = modèle de l'Art (`assets`, repli greybox), enseigne
+-- écrite par le jeu et collision limitée aux sols et plates-formes (`solidParts`, IsSolidPart).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -522,6 +524,34 @@ local function tagNightGlow(model: Model)
 	end
 end
 
+-- Lot P8 (Config/Buildings `solidParts`) : une pièce garde sa collision si son nom finit par « _<suffixe> » pour un
+-- des suffixes (« WoodDark » vise « MET_Bld_PhotoSpot_A_WoodDark ») ; pas de liste = collision telle qu'importée.
+function BuildingModels.IsSolidPart(name: string, solidParts: { string }?): boolean
+	if solidParts == nil then
+		return true
+	end
+	for _, suffix in solidParts do
+		local tail = "_" .. suffix
+		if #name > #tail and string.sub(name, -#tail) == tail then
+			return true
+		end
+	end
+	return false
+end
+
+-- Applique `solidParts` à la copie de l'Art : les autres pièces deviennent traversables (CanQuery gardé : visée et
+-- rayons de la construction inchangés).
+local function applySolidParts(model: Model, solidParts: { string }?)
+	if solidParts == nil then
+		return
+	end
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") and not BuildingModels.IsSolidPart(descendant.Name, solidParts) then
+			descendant.CanCollide = false
+		end
+	end
+end
+
 -- Premier modèle de l'Art importé parmi `paths` (ordre de la liste) et son chemin, nil si aucun.
 local function findFirstAsset(paths: { string }?): (Instance?, string?)
 	for _, path in paths or {} do
@@ -651,6 +681,7 @@ function BuildingModels.Create(kind: string, level: number?): Model?
 	local asset = assetFor(spec, level)
 	if asset then
 		buildFromAsset(model, asset)
+		applySolidParts(model, spec.solidParts)
 		for _, sign in spec.signs or {} do
 			addSign(model, sign)
 		end

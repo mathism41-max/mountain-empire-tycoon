@@ -1,16 +1,18 @@
 --!strict
--- B6Fixes.spec : tests des correctifs B6 du 2026-12-07 : ventes des petits endroits (VisitorRules.SmallSpotSales), ligne commune unique (UpgradeRules.SharedFixture), plafond calculé du prix payé (EconomyRules.PaidCeiling, DEC-054, S6-01/S6-02), retraits au chargement gardés si le crédit est refusé (StationLedger.RefundRemoved, S6-04), chapitre 2 ouvert au carnet (StoryRules.ChapterOf, DEC-053) et répliques de Marcel (MarcelRules). Propriétaire : lead-luau-developer.
+-- B6Fixes.spec : tests des correctifs B6 du 2026-12-07 : ventes des petits endroits (VisitorRules.SmallSpotSales), ligne commune unique (UpgradeRules.SharedFixture), plafond calculé du prix payé (EconomyRules.PaidCeiling, DEC-054, S6-01/S6-02), retraits au chargement gardés si le crédit est refusé (StationLedger.RefundRemoved, S6-04), chapitre 2 ouvert au carnet (StoryRules.ChapterOf, DEC-053), répliques de Marcel (MarcelRules) et modèles de l'Art P8 des 4 petits endroits (Config/Buildings, BuildingModels : modèle, enseigne, collision). Propriétaire : lead-luau-developer.
 -- Références : docs/design/CONSTRUCTION_ENCADREE.md §5.5, docs/reports/security-b6-2026-12-07.md, DEC-053, DEC-054,
--- docs/narrative/CINEMATIQUE_OUVERTURE_V2.md v2.2 §5 et §8.
+-- docs/narrative/CINEMATIQUE_OUVERTURE_V2.md v2.2 §5 et §8, assets/models/buildings/*_FICHE.md (lot P8).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BuildingModels = require(ReplicatedStorage.Shared.Utilities.BuildingModels)
 local Buildings = require(ReplicatedStorage.Shared.Config.Buildings)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local EconomyProgression = require(ReplicatedStorage.Shared.Config.EconomyProgression)
 local EconomyRules = require(ReplicatedStorage.Shared.Utilities.EconomyRules)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
 local MarcelRules = require(ReplicatedStorage.Shared.Utilities.MarcelRules)
+local SpotRules = require(ReplicatedStorage.Shared.Utilities.SpotRules)
 local StationLedger = require(ReplicatedStorage.Shared.Utilities.StationLedger)
 local StoryRules = require(ReplicatedStorage.Shared.Utilities.StoryRules)
 local TestKit = require(script.Parent.TestKit)
@@ -20,6 +22,15 @@ local VisitorRules = require(ReplicatedStorage.Shared.Utilities.VisitorRules)
 local Equal, True, Nil = TestKit.Equal, TestKit.True, TestKit.Nil
 
 local SMALL_KINDS = { "PhotoSpot", "SkiLockers", "KidsSledRun", "MulledWineStand" }
+
+-- Lot P8 : modèle de l'Art de chaque petit endroit et Size mesurée à l'import (X, hauteur, Z ; fiches *_FICHE.md et
+-- docs/reports/import-p8-2026-12-07.md, tolérance ± 2 %).
+local ART_P8: { [string]: { path: string, size: Vector3 } } = {
+	PhotoSpot = { path = "Buildings/MET_Bld_PhotoSpot_A", size = Vector3.new(12, 9.85, 10) },
+	SkiLockers = { path = "Buildings/MET_Bld_SkiLockers_A", size = Vector3.new(12, 8.42, 6) },
+	KidsSledRun = { path = "Buildings/MET_Bld_SledRun_A", size = Vector3.new(16, 11.47, 56) },
+	MulledWineStand = { path = "Buildings/MET_Bld_MulledWine_A", size = Vector3.new(14, 10.36, 12.01) },
+}
 
 -- Environnement minimal : SmallSpotSales ne lit que env.counter (spendMultiplier, smallSpots).
 local function smallEnv(spots: { { kind: string, sharePoints: number, priceCents: number } }?, multiplier: number?): any
@@ -148,6 +159,108 @@ return function(test: TestKit.TestFn)
 			local spot = (EconomyProgression.SmallSpots :: any)[kind]
 			True(spot ~= nil, `{kind} : fiche`)
 			Equal(Buildings.Specs[kind].cost, spot.Cost, `{kind} : prix`)
+		end
+	end)
+
+	-- ===== Lot Art P8 : modèles des 4 petits endroits =====
+
+	test(
+		"P8 : chaque petit endroit pointe vers son modèle de l'Art, enseigne sur la planche vierge, face -Z",
+		function()
+			for _, kind in SMALL_KINDS do
+				local spec = Buildings.Specs[kind]
+				local art = ART_P8[kind]
+				Nil(spec.asset, `{kind} : \`assets\` (repli sur la greybox du genre), pas \`asset\` (boîte de repli)`)
+				local assets = spec.assets or {}
+				Equal(#assets, 1, `{kind} : un modèle`)
+				Equal(assets[1], art.path, `{kind} : chemin`)
+				local name = string.match(art.path, "/(.+)$") or ""
+				local signs = spec.signs or {}
+				Equal(#signs, 1, `{kind} : une enseigne`)
+				Equal(signs[1].part, `{name}_Sign_WoodLight`, `{kind} : pièce de l'enseigne`)
+				True(signs[1].facing == Vector3.new(0, 0, -1), `{kind} : face avant (-Z)`)
+				True(#signs[1].text > 0 and #signs[1].text <= 20, `{kind} : texte court`)
+				True(
+					spec.solidParts ~= nil and #(spec.solidParts :: { string }) > 0,
+					`{kind} : pièces solides listées`
+				)
+			end
+			Equal((Buildings.Specs.KidsSledRun.solidParts :: { string })[1], "SnowPack", "luge : la butte reste solide")
+		end
+	)
+
+	test(
+		"P8 : chaque modèle tient dans l'emprise du jeu, et l'emprise dans chaque emplacement de sa famille",
+		function()
+			for _, kind in SMALL_KINDS do
+				local spec = Buildings.Specs[kind]
+				local size = ART_P8[kind].size
+				-- 0,02 stud : arrondi d'export (vin chaud 12,01 pour 12).
+				True(size.X <= spec.footprint.X + 0.02, `{kind} : largeur {size.X} <= {spec.footprint.X}`)
+				True(size.Z <= spec.footprint.Y + 0.02, `{kind} : profondeur {size.Z} <= {spec.footprint.Y}`)
+				local family = SpotRules.FamilyOfKind(kind)
+				True(family ~= nil, `{kind} : famille d'emplacement`)
+				local spots = SpotRules.SpotsOfFamily(family :: string)
+				True(#spots > 0, `{kind} : au moins un emplacement`)
+				for _, spot in spots do
+					True(spec.footprint.X <= spot.size.X, `{kind} sur {spot.id} : largeur`)
+					True(spec.footprint.Y <= spot.size.Y, `{kind} sur {spot.id} : profondeur`)
+				end
+			end
+		end
+	)
+
+	test("P8 : BuildingModels.IsSolidPart (suffixe « _<clé> », liste absente = collision importée)", function()
+		local sled = { "SnowPack", "WoodDark", "WoodLight" }
+		True(BuildingModels.IsSolidPart("MET_Bld_SledRun_A_SnowPack", sled), "butte")
+		True(BuildingModels.IsSolidPart("MET_Bld_SledRun_A_Sign_WoodLight", sled), "suffixe WoodLight")
+		Equal(BuildingModels.IsSolidPart("MET_Bld_SledRun_A_Snow", sled), false, "neige décorative")
+		Equal(BuildingModels.IsSolidPart("MET_Bld_SledRun_A_Timber", sled), false, "échafaudage traversable")
+		Equal(BuildingModels.IsSolidPart("MET_Bld_SledRun_A_Red", sled), false, "matelas traversables")
+		Equal(BuildingModels.IsSolidPart("WoodDark", { "WoodDark" }), false, "nom sans préfixe")
+		Equal(BuildingModels.IsSolidPart("MET_Bld_PhotoSpot_A_Sign_WoodLight", { "WoodDark" }), false)
+		True(BuildingModels.IsSolidPart("Anything", nil), "pas de liste : collision importée")
+	end)
+
+	test("P8 : modèle construit (Art importé : copie, enseigne, collisions ; sinon greybox du genre)", function()
+		for _, kind in SMALL_KINDS do
+			local spec = Buildings.Specs[kind]
+			local art = ART_P8[kind]
+			local model = BuildingModels.Create(kind, 1) :: Model
+			True(model ~= nil, `{kind} : modèle`)
+			local imported = BuildingModels.FindAsset(art.path) ~= nil
+			local copy = model:FindFirstChild("Asset")
+			if not imported then
+				Nil(copy, `{kind} : sans l'Art, greybox du genre`)
+				True(#model:GetChildren() > 1, `{kind} : greybox détaillée (pas une boîte)`)
+			else
+				True(copy ~= nil, `{kind} : copie du modèle de l'Art`)
+				Equal(BuildingModels.AssetPathFor(kind, 1), art.path, `{kind} : chemin retenu`)
+				local extents = model:GetExtentsSize()
+				for _, axis in { "X", "Y", "Z" } do
+					local want = (art.size :: any)[axis] :: number
+					local got = (extents :: any)[axis] :: number
+					True(math.abs(got - want) <= want * 0.02 + 0.05, `{kind} : Size.{axis} {got} pour {want}`)
+				end
+				local signPart = model:FindFirstChild((spec.signs :: { Buildings.BuildingSign })[1].part, true)
+				True(signPart ~= nil and signPart:FindFirstChild("SignText") ~= nil, `{kind} : enseigne écrite`)
+				local solid = 0
+				for _, descendant in model:GetDescendants() do
+					if descendant:IsA("BasePart") then
+						if BuildingModels.IsSolidPart(descendant.Name, spec.solidParts) then
+							solid += if descendant.CanCollide then 1 else 0
+						else
+							Equal(descendant.CanCollide, false, `{kind} : {descendant.Name} traversable`)
+						end
+					end
+				end
+				True(solid > 0, `{kind} : au moins une pièce solide (sol ou plate-forme)`)
+				if kind == "KidsSledRun" then
+					local mound = model:FindFirstChild("MET_Bld_SledRun_A_SnowPack", true)
+					True(mound ~= nil and (mound :: BasePart).CanCollide, "luge : on marche sur la butte")
+				end
+			end
+			model:Destroy()
 		end
 	end)
 
