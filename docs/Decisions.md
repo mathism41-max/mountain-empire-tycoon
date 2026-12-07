@@ -337,3 +337,9 @@ Décision du créateur : « Je veux pas qu'on soit complètement libre sur où o
 - La buvette d'Émile est le seul café jusqu'à l'alpha : elle se restaure (3 plaques) et n'est **pas dégageable** (conséquence de « pas de café neuf », DEC-051).
 - Le chapitre 2 s'ouvre à la fin de la cinématique du carnet (≈ 12:41) ; la section 1 du télésiège (≈ 13:44) tombe donc dans le chapitre 2 comme le veut DEC-049. Aucun chiffre ne bouge.
 - Reporté : prix du 3e vieux panneau (caché) — 5 € proposé, à simuler avant d'être écrit ; réécriture GDD v2.0 des §4 à §6 et §10.5 après le test des proches (porte G2).
+
+## DEC-053 — Chevauchement chapitre 1 / chapitre 2, script des cinématiques v2.2 (2026-12-07)
+- Tranché par le Studio Director (autonomie du créateur du 2026-12-07). Réversible.
+- Le chapitre 2 s'ouvre à la fin du carnet (≈ 12:41, DEC-052) ; la Première Lueur devient l'épilogue du chapitre 1 (≈ 13:45 à 15 min). Pendant ce chevauchement, le journal montre le chapitre 2 comme chapitre en cours. Aucun prix ni temps d'économie ne bouge.
+- `docs/narrative/CINEMATIQUE_OUVERTURE_V2.md` v2.2 : K3 limité aux emplacements achetables au carnet (Shop_1-4, Sled_A/B, Rental_B/C) ; plus de choix « café neuf » ; écarts du code B4 acceptés (§8). Les croquis d'Émile en K2 restent (ses idées, sans mot ni prix).
+- À reprendre après B6 (Lead) : point d'apparition à 10-15 m de la 1re plaque au lieu de ≈ 36 m ; siège du plan 3 rattaché au vestige à x ≈ −125 ; bulles de Marcel sur la ligne du bas tant qu'il n'est pas dans le monde ; `Config/Story` chapitre 2.

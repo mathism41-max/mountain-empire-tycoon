@@ -1,6 +1,12 @@
 # Chapitre 1 — L'héritage (tutoriel)
 
-Propriétaire : narrative-designer · Dernière mise à jour : 2026-12-06 · Statut : **v1.1 (généré ; réponses du créateur DEC-030 et DEC-031 intégrées, reste à valider Q7 à Q12)**
+Propriétaire : narrative-designer · Dernière mise à jour : 2026-12-07 · Statut : **v1.2 (généré ; v1.1 + corrections de DEC-049 à DEC-052 ; réécriture complète en v2 prévue)**
+
+> **Ce qui prime sur ce document (v1.2, 2026-12-07)** : depuis la refonte (DEC-040 à DEC-052), `docs/narrative/CINEMATIQUE_OUVERTURE_V2.md` **v2.2** fait foi pour l'ouverture (8 s, le prologue de 69 s n'est plus joué au lancement), le carnet d'Émile, Léa, les bulles de Marcel et le **nouveau découpage des missions** (§4.1 et §4.2 de ce document-là). Ici, le §3 (déroulé), les étapes b à g du §5 et les temps sont ceux du **modèle D3 (v1.1)**, gardés pour mémoire jusqu'à la réécriture v2. Corrections déjà faites ci-dessous :
+> - **Découpage [DEC-052]** : le chapitre 1 couvre le Réveil (0:00 → ≈ 12:41) et se referme avec la mission 1.3 « La première Lueur » (≈ 13:45 à 15 min) ; le **chapitre 2 s'ouvre à la fin de la cinématique du carnet (≈ 12:41)** ; les deux se chevauchent ≈ 1 à 2 min (règles : `CINEMATIQUE_OUVERTURE_V2.md` §4.1).
+> - **Buvette [DEC-051, DEC-052]** : restaurée en 3 plaques, seul café, **non dégageable** ; plus de « café neuf » (les deux chemins de l'étape e sont retirés).
+> - **Télésiège d'Émile [DEC-049, DEC-051]** : vestige **à x ≈ −125**, dans le 2e couloir de remontée, ligne unique `EmileChair` ; sections 1 et 2 réparées au chapitre 2, section 3 au chapitre 3 avec sa cinématique.
+> - **Fin du chapitre** (§5, mission 1.3) : « La suite de l'histoire arrive bientôt » devient « Le chapitre 2 a déjà commencé : Les premiers clients. »
 Cadre : `docs/NARRATIVE_BIBLE.md` (même légende **[Audit]** / **[Ajout]** / **[Interprétation]** ; **[DEC-0xx]** = décision du créateur), D13 (DEC-028), D12 (DEC-015), D11, DEC-018 (station ouverte en 6 pressions au plus), DEC-020 (satisfaction), **DEC-030** (vestiges), **DEC-031** (questions du chapitre 1), GDD **v1.4** §5 et §10.5 (objectifs et primes), §10.7 (marge des primes), **§11** (vestiges, trouvailles d'Émile, E1 à E5).
 Ce qui existe déjà en jeu (lu, non modifié) : objectifs `Config/Economy.Objectives` (13), guide de pose `Utilities/GuideRules` (étapes jusqu'à l'ouverture), cinématiques `ArrivalFirst` (33 s) et `ArrivalReturn` (`Config/Cinematics`, `CinematicController`), décor `Dressing_Abandoned` (`tools/studio/BuildMountain.luau`), kit importé (73 modèles, `docs/reports/import-kit-phase3-2026-12-06.md`).
 
@@ -176,7 +182,7 @@ Ensuite, la ligne du guide reste seule (« Ouvre la construction… »). Aucun a
 >
 > **Marcel** : Tu peux la remettre en état… ou construire un café tout neuf. C'est toi qui choisis.
 
-- **Deux chemins, même objectif** (`BuildCafe` réussi dans les deux cas, prime 30 € une seule fois) **[DEC-031 point 4, GDD §11.1]** :
+- ~~**Deux chemins, même objectif**~~ **(retiré en v1.2 : DEC-051, DEC-052 ; seul reste « La vieille buvette revit ! Attends… il y a quelque chose sous le comptoir. », au comptoir réparé)** (`BuildCafe` réussi dans les deux cas, prime 30 € une seule fois) **[DEC-031 point 4, GDD §11.1]** :
   - **Réparer la vieille buvette** : **100 €** (le prix d'un café neuf), elle devient le café niv. 1 **à sa place fixe**. Le bouton « Réparer » est grisé, avec la raison, si un café existe déjà. Réussite :
     > **Marcel** : La vieille buvette revit ! Attends… il y a quelque chose sous le comptoir.
   - **Construire un café neuf** (comme aujourd'hui, n'importe où dans la zone constructible). La buvette reste en ruine. Réussite :
@@ -243,7 +249,7 @@ Ensuite, la ligne du guide reste seule (« Ouvre la construction… »). Aucun a
 La réponse est gardée et rappelée au chapitre 8 (« Au chapitre 1, tu pensais que… »).
 
 **Fin du chapitre** (carte de titre, une touche pour fermer)
-> Fin du chapitre 1 — L'héritage. La suite de l'histoire arrive bientôt.
+> Fin du chapitre 1 — L'héritage. Le chapitre 2 a déjà commencé : Les premiers clients. *(v1.2, DEC-052 ; EN : "End of Chapter 1 — The Legacy. Chapter 2 has already begun: The First Guests.")*
 
 **Journal de quêtes — mission 1.3**
 - *Avant* : « La nuit tombe sur ta station. »
@@ -364,12 +370,12 @@ Version courte : P1 + titre (4 s). Désactivée : le panneau et le rideau change
 |---|---|---|---|
 | **Panneaux** | Panneau rouge « STATION FERMÉE » | Se retourne en « STATION OUVERTE » à l'ouverture (gratuit, automatique) ; ne se dégage pas | Les 3 vieux panneaux de piste (mission 1.S), dégagés gratuitement |
 | **Gare** (historique) | **Absente** (à créer par l'Art) | Lieu du prologue et de l'accueil ; rideau levé à l'ouverture (automatique, gratuit) ; Marcel y vit ; **ne se dégage pas**, hors des zones constructibles | Musée de la station (proposition) |
-| **Vieille buvette d'Émile** | Cabane cassée au toit penché, à (60, −70) m | **Réparable en café niv. 1 à sa place fixe, 100 €**, au choix (étape e) ; sinon reste en ruine ; dégageable (0 €, irréversible) | Démolir le café-buvette la remet en ruine (réparable de nouveau, prime jamais repayée) |
-| **Vieux télésiège d'Émile** | Vieux pylône penché + bras, aujourd'hui à (70, 60) m dans le 1er couloir : **à déplacer** le long du futur 2e couloir de remontée (DEC-029 point 3) | **Reste en ruine** : le joueur pose son propre téléski (objectif 2, inchangé). Un vieux siège pend à un câble. **Ne se dégage pas** avant le chapitre 3 | Réparé au chapitre 3 : c'est le télésiège de l'alpha, au prix du neuf (1 200 €), à place fixe (GDD §11.4 E5) |
+| **Vieille buvette d'Émile** | Cabane cassée au toit penché, à (60, −70) m | v1.2 [DEC-051, DEC-052] : **restaurée en 3 plaques** pendant le Réveil (crêpes, comptoir, poêle) ; **seul café** ; **ne se dégage pas** (v1.1 : réparable 100 € ou dégageable) | Démolir le café-buvette la remet en ruine (réparable de nouveau, prime jamais repayée) |
+| **Vieux télésiège d'Émile** | Vieux pylône penché + bras ; vestige placé **à x ≈ −125, dans le 2e couloir de remontée** (DEC-051 ; avant : x = 112 dans `Config/Heritage`, et (70, 60) m dans le décor d'origine) | **Reste en ruine** au chapitre 1 : le joueur répare le téléski d'Émile. Un vieux siège pend à un câble. **Ne se dégage jamais** (vestige de l'histoire) | Sur sa ligne unique `EmileChair` : sections 1 et 2 réparées au **chapitre 2**, section 3 au **chapitre 3** avec la cinématique « Le réveil du vieux télésiège » (DEC-049) ; 200 / 400 / 600 € (étude §4.4), soit le prix du neuf |
 | Clôture | 5 poteaux penchés + rail | Décor ; dégageable (0 €) | — |
 | **Refuge d'Émile** (D9) | **Absent** (à créer par l'Art) | Pas dans la vallée : **plus haut sur la montagne**, en ruine. Facultatif au chapitre 1 : silhouette visible de loin si les limites de rendu le permettent (sinon il n'apparaît qu'au chapitre 8) | Rebâti par le joueur en **chalet d'altitude « Refuge »** (D9), palier du chapitre 8 |
 
-**Dégager un vestige** (le « remplacer » de D13) **[GDD §11.1, E2]** : gratuit, remboursé 0 €, ne rapporte jamais rien (ni argent, ni prime, ni objectif). **Jamais nécessaire pour ouvrir** : aucun vestige sur le tracé conseillé, le téléski conseillé ni la zone d'apparition. Une pose valide qui chevauche un vestige dégageable le **dégage à la même pression**, et l'aperçu le dit avant (« La clôture d'Émile sera dégagée » ; « La vieille buvette sera dégagée : tu ne pourras plus la réparer »). Aucun dialogue pendant la pose. Un vestige dégagé n'empêche jamais l'histoire d'avancer (Marcel trouve la page « Le flocon » même si la buvette a été dégagée).
+**Dégager un vestige** (le « remplacer » de D13) **[GDD §11.1, E2]** (v1.2 : ne concerne plus que la clôture ; les vieux panneaux sont restaurés, la buvette et le télésiège ne se dégagent jamais, DEC-051, DEC-052) : gratuit, remboursé 0 €, ne rapporte jamais rien (ni argent, ni prime, ni objectif). **Jamais nécessaire pour ouvrir** : aucun vestige sur le tracé conseillé, le téléski conseillé ni la zone d'apparition. Une pose valide qui chevauche un vestige dégageable le **dégage à la même pression**, et l'aperçu le dit avant (« La clôture d'Émile sera dégagée » ; « La vieille buvette sera dégagée : tu ne pourras plus la réparer »). Aucun dialogue pendant la pose. Un vestige dégagé n'empêche jamais l'histoire d'avancer (Marcel trouve la page « Le flocon » même si la buvette a été dégagée).
 
 ---
 
@@ -386,7 +392,7 @@ Version courte : P1 + titre (4 s). Désactivée : le panneau et le rideau change
 ## 9. Demandes aux autres agents
 
 ### Lead Luau Developer
-1. **Vestiges (plan validé, DEC-030 ; schéma v7 après la tranche B)** : état par vestige (`ruine`, `réparé`, `dégagé`) ; vieille buvette réparable en café à place fixe (GDD §11.1) ; vieux télésiège non dégageable avant le chapitre 3 et **déplacé** le long du futur 2e couloir ; dégagement automatique à la pose qui chevauche, avec texte d'aperçu ; aucun vestige sur le tracé conseillé, le téléski conseillé ni la zone d'apparition.
+1. **Vestiges (plan validé, DEC-030 ; schéma v7 après la tranche B)** : état par vestige (`ruine`, `réparé`, `dégagé`) ; vieille buvette réparable en café à place fixe (GDD §11.1) ; vieux télésiège jamais dégageable, **à x ≈ −125** dans le 2e couloir de remontée (DEC-051), sur sa ligne `EmileChair` ; dégagement automatique à la pose qui chevauche, avec texte d'aperçu ; aucun vestige sur le tracé conseillé, le téléski conseillé ni la zone d'apparition.
 2. **Progression de l'histoire dans la sauvegarde** : chapitre en cours, état de chaque mission et étape, pages de journal, morceaux de carte, souvenirs (index du prochain souvenir), secrets trouvés, réponses aux questions « Et toi, qu'en penses-tu ? », cinématiques d'histoire vues (`Prologue`, `FirstGlow`, `ResortReopens`), dialogues déjà lus.
 3. **Trouvailles d'Émile** (GDD §11.3 et §11.5, `StoryFinds.*`) : tirage et montant par le serveur à la réussite de chaque mission, dans la même écriture de sauvegarde ; aucune trouvaille pour une mission cochée en silence au rattrapage (§8) ; renvoyer au client le résultat (`Money` + montant, ou `Souvenir` + identifiant) pour la bannière.
 4. **Déclencheurs** lus côté serveur sur l'état du jeu : objectifs `TraceSlope`, `OpenStation`, `BuildRental`, `BuildCafe`, `Star1`, `UpgradeLift` ; premier visiteur reparti faute de location ; première bulle « Trop d'attente… » ; repli de la mission 1.3 (**300 s** après `Star1`, `Story.Ch1GlowFallbackSeconds`). Côté client : « moment calme » ; l'accueil de Marcel se ferme par l'action qui ouvre la construction.
@@ -414,7 +420,7 @@ Réponses reçues (GDD §11, E1 à E5) : intégrées ci-dessus. Il reste à conf
 - **Gare historique** : version « aujourd'hui » (rideau baissé) et « il y a trente ans » (guichet éclairé), rideau mobile.
 - **Vieille cabine** et son câble d'accès.
 - **Vieille buvette d'Émile** : ruine (remplace la cabane cassée, à (60, −70) m) et version **réparée en café**, pièces recolorables comme le café (GDD §11.1 point 3).
-- **Vieux télésiège d'Émile** : pylônes rouillés le long du futur 2e couloir, câble, un siège qui pend ; version « passé » intacte pour le prologue ; version réparée au chapitre 3 (alpha).
+- **Vieux télésiège d'Émile** : pylônes rouillés **à x ≈ −125**, dans le 2e couloir de remontée (DEC-051), câble, un siège qui pend (c'est ce siège que montre le plan 3 de l'ouverture) ; version « passé » intacte pour le prologue ; version réparée au chapitre 3 (alpha).
 - **Refuge d'Émile** en ruine, plus haut sur la montagne (chapitre 8 ; silhouette lointaine facultative au chapitre 1).
 - **Panneau** « STATION FERMÉE / STATION OUVERTE » (deux faces), **vieux panneaux de piste** (versions vieillies de `MET_Sign_Piste_Green/Blue/Red`), **lampadaires anciens** (variante de `MET_Decor_Lamp_A`).
 - **Enveloppe d'Émile** (« Pour la station — É. ») et les **4 souvenirs** du §4.4 (icônes 2D ou petits modèles).
@@ -428,7 +434,7 @@ Réponses reçues (GDD §11, E1 à E5) : intégrées ci-dessus. Il reste à conf
 
 Q1 à Q6 sont tranchées (DEC-031, intégrées en v1.1).
 
-1. **Q11 — Durée des chapitres 2 et 3** : avec le contenu de l'alpha, le GDD (§11.4, E5) prévoit ≈ 20 à 30 min chacun, au lieu des ≈ 2 h de l'audit. Accepter ces chapitres plus courts, ou ajouter des missions secondaires pour les allonger ?
+1. **Q11 — Durée des chapitres 2 et 3** : avec le contenu de l'alpha, le GDD (§11.4, E5) prévoit ≈ 20 à 30 min chacun, au lieu des ≈ 2 h de l'audit. Accepter ces chapitres plus courts, ou ajouter des missions secondaires pour les allonger ? (v1.2 : le **début** du chapitre 2 est fixé à la fin du carnet, ≈ 12:41, DEC-052 ; sa durée reste ouverte.)
 2. **Q12 — Titre de la cinématique 4** : l'audit l'appelle « Le réveil du vieux téléski » ; avec DEC-031 c'est un télésiège. Je propose « Le réveil du vieux télésiège ». D'accord ?
 3. **Q7 — Chapitres 4 et 5 sans cinématique d'histoire** : les terminer avec les cinématiques de palier (« Nouvelle note du Guide des Neiges », « Cabane dans les arbres ») ?
 4. **Q8 — Grotte gelée et Grotte de Cristal** : la grotte gelée est-elle l'entrée de la Grotte de Cristal (paroi de glace qui cède au chapitre 9) ?
@@ -440,7 +446,8 @@ Q1 à Q6 sont tranchées (DEC-031, intégrées en v1.1).
 ## 11. Annexe : idées écartées (gardées pour mémoire)
 
 - **Lettre de Darmont Resorts en épilogue du chapitre 1** (écartée par DEC-031 point 6 : Darmont n'apparaît qu'au chapitre 6). L'idée : au lendemain de la Lueur, une lettre à en-tête propose de racheter « votre station en ruine » ; Marcel : « Ils écrivent tous les ans. Je m'en sers pour allumer le poêle. » Réutilisable au chapitre 6 (par exemple, Marcel retrouve un paquet de vieilles lettres jamais ouvertes quand Victor arrive).
-- **Le vieux téléski d'Émile réparé dès le chapitre 1** (écarté par DEC-031 point 1 : la vieille remontée est un télésiège, réparée au chapitre 3).
+- **Le vieux téléski d'Émile réparé dès le chapitre 1** (écarté par DEC-031 point 1 : la vieille remontée est un télésiège, réparée au chapitre 3). *(v1.2 : la refonte fait bien remettre en route le téléski d'Émile pendant le Réveil ; le télésiège, lui, se répare aux chapitres 2 et 3, DEC-049.)*
+- **Choix « vieille buvette ou café neuf »** (v1.1, étape e ; retiré par DEC-051 et DEC-052 : la buvette restaurée est le seul café et n'est pas dégageable).
 - **Le « vieux refuge » réparé en café** (remplacé par la vieille buvette, DEC-031 point 4 : le refuge garde son rôle au chapitre 8).
 - **Étapes d'histoire sans aucun argent au chapitre 1** (remplacé par les trouvailles d'Émile, DEC-031 point 2).
 - **Réplique « Ce soir, ne regarde pas trop le sommet »** et **« Tu as dû voir la lune sur la glace »** (v1.0) : remplacées, car incohérentes avec la vérité de DEC-031 point 5 (Marcel veut que l'héritier voie la Lueur) et parce que Marcel esquive sans mentir.
