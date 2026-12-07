@@ -1,7 +1,7 @@
-"""Paliers visuels achetés objet par objet (DEC-056) : prix, moments, temps pour tout passer en version 3.
+"""Paliers visuels achetés objet par objet (DEC-056, DEC-058) : prix, moments, temps pour tout passer en version 3.
 
 Propriétaire : game-economy-designer. Référence : docs/design/PALIERS_VISUELS.md.
-Usage (depuis n'importe quel dossier) : py -3 -I -X utf8 tools/validation/economy_visual_tiers_sim.py [-v]
+Usage : PYTHONPATH=tools/validation py -3 -X utf8 tools/validation/economy_visual_tiers_sim.py [-v]
 Python 3 standard, sans dépendance, déterministe.
 
 Modèle (hypothèses écrites, ce n'est PAS un miroir du serveur) :
@@ -9,6 +9,8 @@ Modèle (hypothèses écrites, ce n'est PAS un miroir du serveur) :
   393 € × (t / 25) ^ i_exp par minute (scénarios prudent, central, rapide de skilltree_xp_sim.SCENARIOS).
   Primes et boosts non comptés (chiffres prudents).
 - Les plaques d'apparence n'existent qu'APRÈS le carnet d'Émile (12:41) : le Réveil (43 boutons) est inchangé.
+- DEC-058 : les PNJ (visiteurs, Léa et chaque employé) sont réalistes dès leur arrivée ou leur embauche. Ils n'ont
+  aucune plaque d'apparence et ne figurent donc plus dans la liste des objets (17 objets, 34 plaques).
 - Chaque objet devient disponible quand il existe dans la station (heure du parcours conseillé v4 ou hypothèse).
 - Le joueur met une part `share` de ses recettes dans l'apparence (porte-monnaie séparé) et achète la plaque la
   moins chère disponible dès qu'il peut (3 plaques visibles : les versions 2 restantes d'abord, puis les moins
@@ -19,7 +21,8 @@ Modèle (hypothèses écrites, ce n'est PAS un miroir du serveur) :
 Contrôles :
 1. Aucune plaque d'apparence avant le carnet (12:41) : les 10 premières minutes ne bougent pas.
 2. Scénario central, part 10 % : toutes les versions 2 avant 40 min ; tout en version 3 entre 1 h 30 et 3 h.
-3. Scénario prudent, part 10 % : tout en version 3 avant 6 h. Scénario rapide : pas avant 1 h 30.
+3. Scénario prudent, part 10 % : tout en version 3 avant 6 h. Scénario rapide : pas avant 1 h 15 (1 h 30 avant
+   DEC-058 : les 4 plaques PNJ retirées raccourcissent la liste).
 4. Retard maximal imposé au reste de la progression (argent détourné / recette par minute) <= 1,5 min à 15, 20,
    25 et 30 min avec la part de 10 %, et <= 4 min avec le joueur « pressé ».
 5. Prix : v3 = 10 × v2 pour chaque objet, centimes entiers, v2 < v3 ; somme des v3 <= 12 % des recettes
@@ -35,7 +38,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)  # -I retire le dossier du script : on l'ajoute pour relire la simulation voisine
+sys.path.insert(0, HERE)  # au cas où PYTHONPATH n'est pas posé : relire la simulation voisine
 import skilltree_xp_sim as SIM  # noqa: E402
 
 VERBOSE = "-v" in sys.argv
@@ -74,10 +77,6 @@ OBJECTS = [
     ("SledWood", "Luges en bois (toutes)", "Décor", CARNET, 1000),
     ("FlagPole", "Mâts et drapeaux (tous)", "Décor", CARNET, 1000),
     ("Deckchair", "Transats et parasols (tous)", "Décor", CARNET, 1000),
-    ("StaffTickets", "Léa (guichet)", "PNJ", CARNET, 3000),
-    ("StaffBar", "Employé de la buvette", "PNJ", 20 * 60, 3000),  # hyp.
-    ("StaffRental", "Employé de la location", "PNJ", 30 * 60, 3000),  # hyp.
-    ("Visitors", "Visiteurs (tous)", "PNJ", CARNET, 10000),
 ]
 
 # Lieux de beauté et objets qui s'y trouvent dans la configuration conseillée (pour le contrôle 6).
@@ -194,7 +193,7 @@ def main():
     p10 = results["prudent, part 10 %"]
     check("3. prudent 10 % : tout en v3 avant 6 h", p10[3] is not None and p10[3] <= 6 * 3600, mmss(p10[3] or 0))
     r10 = results["rapide, part 10 %"]
-    check("3. rapide 10 % : tout en v3 pas avant 1 h 30", r10[3] is not None and r10[3] >= 90 * 60, mmss(r10[3] or 0))
+    check("3. rapide 10 % : tout en v3 pas avant 1 h 15", r10[3] is not None and r10[3] >= 75 * 60, mmss(r10[3] or 0))
     check("4. retard <= 1,5 min (part 10 %)", c10[6] <= 1.5, f"{c10[6]:.2f} min")
     e = results["central, pressé"]
     check("4. retard <= 4 min (joueur pressé)", e[6] <= 4.0, f"{e[6]:.2f} min")

@@ -1,4 +1,5 @@
-"""Grand chalet du sommet construit bloc par bloc (D9, DEC-056, DEC-057) : prix, moments, rythme, avantages, sauvegarde.
+"""Grand chalet du sommet construit bloc par bloc (D9, DEC-056, DEC-057, DEC-059) : prix, moments, rythme, avantages,
+sauvegarde.
 
 Propriétaire : game-economy-designer. Référence : docs/design/GRAND_CHALET.md.
 Usage : PYTHONPATH=tools/validation py -3 -X utf8 tools/validation/economy_grand_chalet_sim.py [-v]
@@ -14,18 +15,20 @@ Modèle (hypothèses écrites, ce n'est PAS un miroir du serveur) :
 - Deux plaques au plus : le prochain bloc du tronc et la moins chère des annexes ouvertes. Le joueur prend la moins
   chère dès qu'il peut la payer.
 
-Contrôles :
+Contrôles (v1.1, DEC-059 : chalet complet vers 6 h pour le joueur central, vers 3 h 20 pour le pressé) :
 1. Aucune plaque avant l'ouverture du sentier (26 min) : le Réveil (0 à 12:41) et le chapitre 2 ne bougent pas.
-2. Central (part 30 %) : 1er bloc entre 40 et 60 min (fin de la 1re grande session) ; chalet complet entre 6 h et 10 h.
-3. Pressé (central, 100 %) : 1er bloc avant 40 min ; chalet complet pas avant 3 h.
-4. Prudent (25 %) : complet avant 15 h. Rapide (30 %) : pas avant 4 h. Rapide pressé : pas avant 2 h 30.
-5. Rythme (central 30 %) : écart entre deux blocs <= 60 min, rapport max / min des écarts (hors 1er) <= 2,5 ;
-   chaque bloc coûte au plus 20 min de recette pleine au moment où il devient visible.
+2. Central (part 30 %) : 1er bloc entre 45 et 55 min (fin de la 1re grande session) ; chalet complet entre 5 h 30
+   et 6 h 30.
+3. Pressé (central, 100 %) : 1er bloc avant 40 min ; chalet complet entre 3 h et 3 h 40.
+4. Prudent (25 %) : complet avant 10 h. Rapide (30 %) : pas avant 4 h. Rapide pressé : pas avant 2 h 30.
+5. Rythme (central 30 %) : écart entre deux blocs entre 25 et 40 min (cible : environ 30 min), rapport max / min des
+   écarts (hors 1er) <= 1,5 ; chaque bloc coûte au plus 20 min de recette pleine au moment où il devient visible.
 6. Prix : centimes entiers, multiples de 1 000 €, croissants dans l'ordre conseillé ; une annexe ouverte
    est toujours moins chère que le bloc du tronc visible en même temps (l'ordre conseillé est celui que suit le joueur
-   central) ; total <= 35 % des recettes centrales cumulées à 8 h.
-7. Avantages modestes : suite VIP <= 3 % des recettes et rentabilité >= 8 h de jeu ; soirée <= +5 de réputation par
-   jour ; plafond hors ligne +25 % au plus ; XP des 11 blocs <= 2 niveaux.
+   central) ; total <= 35 % des recettes centrales cumulées à 6 h.
+7. Avantages modestes : suite VIP <= 3 % des recettes et rentabilité >= 6 h de jeu (au moins le temps de construire
+   tout le chalet) ; soirée <= +5 de réputation par jour ; plafond hors ligne +25 % au plus ; XP des 11 blocs
+   <= 2 niveaux.
 8. Sauvegarde : codage en un entier (11 bits de blocs, 1 bit de site, 1 bit de découverte, jour de la dernière
    soirée) : aller-retour exact sur tous les cas ; JSON du pire cas <= 20 octets ; profil au pire cas <= 16 384 octets
    avec au moins 900 octets de marge.
@@ -51,17 +54,21 @@ VERBOSE = "-v" in sys.argv
 BLOCKS = [
     # n, id, nom, kind, requires, prix (centimes)
     (1, "Found", "Fondations en pierre", "tronc", [], 300_000),
-    (2, "Frame", "Plancher et charpente", "tronc", ["Found"], 1_200_000),
-    (3, "Ground", "Murs du rez-de-chaussée et entrée", "tronc", ["Frame"], 1_800_000),
-    (4, "Terrace", "Terrasse et belvédère", "annexe", ["Ground"], 2_400_000),
-    (5, "Floors", "Étages et balcons", "tronc", ["Ground"], 3_000_000),
-    (6, "Roof", "Toit enneigé", "tronc", ["Floors"], 3_500_000),
-    (7, "Spa", "Bain nordique", "annexe", ["Terrace", "Roof"], 4_500_000),
-    (8, "Chimneys", "Deux cheminées de pierre", "tronc", ["Roof"], 5_200_000),
-    (9, "Lounge", "Salon (intérieur du rez)", "annexe", ["Chimneys"], 6_000_000),
-    (10, "Glass", "Grande baie vitrée et lumières", "tronc", ["Chimneys"], 6_600_000),
-    (11, "Suite", "Mezzanine et suite VIP", "annexe", ["Lounge", "Glass"], 8_000_000),
+    (2, "Frame", "Plancher et charpente", "tronc", ["Found"], 900_000),
+    (3, "Ground", "Murs du rez-de-chaussée et entrée", "tronc", ["Frame"], 1_200_000),
+    (4, "Terrace", "Terrasse et belvédère", "annexe", ["Ground"], 1_600_000),
+    (5, "Floors", "Étages et balcons", "tronc", ["Ground"], 2_000_000),
+    (6, "Roof", "Toit enneigé", "tronc", ["Floors"], 2_400_000),
+    (7, "Spa", "Bain nordique", "annexe", ["Terrace", "Roof"], 2_700_000),
+    (8, "Chimneys", "Deux cheminées de pierre", "tronc", ["Roof"], 3_000_000),
+    (9, "Lounge", "Salon (intérieur du rez)", "annexe", ["Chimneys"], 3_400_000),
+    (10, "Glass", "Grande baie vitrée et lumières", "tronc", ["Chimneys"], 3_800_000),
+    (11, "Suite", "Mezzanine et suite VIP", "annexe", ["Lounge", "Glass"], 4_200_000),
 ]
+# Prix de la v1.0 (chalet complet vers 8 h), gardés pour la comparaison avant / après (DEC-059).
+PRICE_V10 = {"Found": 300_000, "Frame": 1_200_000, "Ground": 1_800_000, "Terrace": 2_400_000, "Floors": 3_000_000,
+             "Roof": 3_500_000, "Spa": 4_500_000, "Chimneys": 5_200_000, "Lounge": 6_000_000, "Glass": 6_600_000,
+             "Suite": 8_000_000}
 IDS = [b[1] for b in BLOCKS]
 PRICE = {b[1]: b[5] for b in BLOCKS}
 KIND = {b[1]: b[3] for b in BLOCKS}
@@ -104,15 +111,15 @@ def cumulative(t_end_s: int, scn: dict) -> float:
     return sum(income_per_minute(t / 60.0, scn) / 60.0 for t in range(int(t_end_s)))
 
 
-def offers(owned: set) -> list:
+def offers(owned: set, price: dict = PRICE) -> list:
     """Plaques visibles : le prochain bloc du tronc + la moins chère des annexes ouvertes (2 au plus)."""
     open_ = [b for b in IDS if b not in owned and all(r in owned for r in REQ[b])]
     spine = [b for b in open_ if KIND[b] == "tronc"][:1]
-    annex = sorted((b for b in open_ if KIND[b] == "annexe"), key=lambda b: PRICE[b])[:1]
+    annex = sorted((b for b in open_ if KIND[b] == "annexe"), key=lambda b: price[b])[:1]
     return spine + annex
 
 
-def run(scn_name: str, share: float, discover_delay_s: int, horizon_s: int = 16 * 3600):
+def run(scn_name: str, share: float, discover_delay_s: int, horizon_s: int = 16 * 3600, price: dict = PRICE):
     scn = SIM.SCENARIOS[scn_name]
     discover = GATE_S + min(discover_delay_s, HINT_AFTER_S + 5 * 60)
     wallet = 0.0  # centimes
@@ -122,17 +129,17 @@ def run(scn_name: str, share: float, discover_delay_s: int, horizon_s: int = 16 
     for t in range(0, horizon_s):
         if t >= discover:
             wallet += income_per_minute(t / 60.0, scn) * 100 / 60.0 * share
-            vis = offers(owned)
+            vis = offers(owned, price)
             for o in vis:
                 shown_at.setdefault(o, t)
             while vis:
-                o = min(vis, key=lambda b: PRICE[b])
-                if wallet + 1e-9 < PRICE[o]:
+                o = min(vis, key=lambda b: price[b])
+                if wallet + 1e-9 < price[o]:
                     break
-                wallet -= PRICE[o]
+                wallet -= price[o]
                 owned.add(o)
-                buys.append((t, o, PRICE[o], list(vis)))
-                vis = offers(owned)
+                buys.append((t, o, price[o], list(vis)))
+                vis = offers(owned, price)
                 for v in vis:
                     shown_at.setdefault(v, t)
         if len(owned) == len(IDS):
@@ -173,11 +180,11 @@ def main() -> int:
     prices_ok = all(isinstance(p, int) and p > 0 for p in PRICE.values())
     round_ok = all(p % 100_000 == 0 for p in PRICE.values())
     increasing = all(BLOCKS[i][5] < BLOCKS[i + 1][5] for i in range(len(BLOCKS) - 1))
-    cum8h = cumulative(8 * 3600, central) * 100
+    cum6h = cumulative(6 * 3600, central) * 100
     check("6. prix entiers, ronds, croissants dans l'ordre conseillé",
           prices_ok and round_ok and increasing)
-    check("6. total <= 35 % des recettes centrales cumulées à 8 h", total <= 0.35 * cum8h,
-          f"{total / cum8h * 100:.1f} % de {cum8h / 100:,.0f} €".replace(",", " "))
+    check("6. total <= 35 % des recettes centrales cumulées à 6 h", total <= 0.35 * cum6h,
+          f"{total / cum6h * 100:.1f} % de {cum6h / 100:,.0f} €".replace(",", " "))
 
     scenarios = [
         ("central, part 30 %", "central", 0.30, 8 * 60),
@@ -211,26 +218,28 @@ def main() -> int:
           all(r["first"] is None or r["first"] >= GATE_S for r in res.values()))
     # --- Contrôle 2 : central
     c = res["central, part 30 %"]
-    check("2. central 30 % : 1er bloc entre 40 et 60 min", c["first"] and 40 * 60 <= c["first"] <= 60 * 60,
+    check("2. central 30 % : 1er bloc entre 45 et 55 min", c["first"] and 45 * 60 <= c["first"] <= 55 * 60,
           mmss(c["first"] or 0))
-    check("2. central 30 % : chalet complet entre 6 h et 10 h", c["done"] and 6 * 3600 <= c["done"] <= 10 * 3600,
-          mmss(c["done"] or 0))
+    check("2. central 30 % : chalet complet entre 5 h 30 et 6 h 30",
+          c["done"] and 330 * 60 <= c["done"] <= 390 * 60, mmss(c["done"] or 0))
     # --- Contrôle 3 : pressé
     p = res["central, pressé (100 %)"]
     check("3. pressé : 1er bloc avant 40 min", p["first"] and p["first"] <= 40 * 60, mmss(p["first"] or 0))
-    check("3. pressé : chalet complet pas avant 3 h", p["done"] and p["done"] >= 3 * 3600, mmss(p["done"] or 0))
+    check("3. pressé : chalet complet entre 3 h et 3 h 40", p["done"] and 180 * 60 <= p["done"] <= 220 * 60,
+          mmss(p["done"] or 0))
     # --- Contrôle 4 : autres profils
     pr = res["prudent, part 25 %"]
-    check("4. prudent 25 % : complet avant 15 h", pr["done"] and pr["done"] <= 15 * 3600, mmss(pr["done"] or 0))
+    check("4. prudent 25 % : complet avant 10 h", pr["done"] and pr["done"] <= 10 * 3600, mmss(pr["done"] or 0))
     r30 = res["rapide, part 30 %"]
     check("4. rapide 30 % : complet pas avant 4 h", r30["done"] and r30["done"] >= 4 * 3600, mmss(r30["done"] or 0))
     rp = res["rapide, pressé (100 %)"]
     check("4. rapide pressé : complet pas avant 2 h 30", rp["done"] and rp["done"] >= 150 * 60, mmss(rp["done"] or 0))
     # --- Contrôle 5 : rythme (central 30 %)
     g = c["gaps"]
-    check("5. central 30 % : écart entre deux blocs <= 60 min", max(g) <= 60 * 60, f"max {max(g) / 60:.0f} min")
-    check("5. central 30 % : écarts réguliers (max / min <= 2,5)", max(g) / min(g) <= 2.5,
-          f"{min(g) / 60:.0f} à {max(g) / 60:.0f} min")
+    check("5. central 30 % : écart entre deux blocs entre 25 et 40 min", 25 * 60 <= min(g) and max(g) <= 40 * 60,
+          f"{min(g) / 60:.0f} à {max(g) / 60:.0f} min, moyenne {sum(g) / len(g) / 60:.0f} min")
+    check("5. central 30 % : écarts réguliers (max / min <= 1,5)", max(g) / min(g) <= 1.5,
+          f"rapport {max(g) / min(g):.2f}")
     worst = 0.0
     for t, bid, price, _ in c["buys"]:
         t_vis = c["shown"][bid]
@@ -256,7 +265,7 @@ def main() -> int:
     inc_suite = income_per_minute(t_suite / 60.0, central)
     payback_h = PRICE["Suite"] / 100 / (inc_suite * vip_share) / 60
     check("7. suite VIP <= 3 % des recettes", vip_share <= 0.03, f"{vip_share * 100:.1f} %")
-    check("7. suite VIP : rentabilité >= 8 h de jeu", payback_h >= 8, f"{payback_h:.1f} h à {mmss(t_suite)}")
+    check("7. suite VIP : rentabilité >= 6 h de jeu", payback_h >= 6, f"{payback_h:.1f} h à {mmss(t_suite)}")
     check("7. soirée <= +5 de réputation par jour", PARTY_REPUTATION <= 5, f"+{PARTY_REPUTATION}")
     check("7. plafond hors ligne +25 % au plus", OFFLINE_EXTRA_S <= 0.25 * OFFLINE_BASE_S,
           f"{OFFLINE_BASE_S // 60} -> {(OFFLINE_BASE_S + OFFLINE_EXTRA_S) // 60} min")
@@ -265,6 +274,17 @@ def main() -> int:
     print(f"Suite VIP : 1 hôte par {VIP_EVERY_MIN} min = {vip_share * 100:.1f} % ; à {mmss(t_suite)} "
           f"(central) un hôte paie {inc_suite * VIP_REF_MINUTES:,.0f} € ; rentabilité {payback_h:.1f} h de jeu.\n"
           .replace(",", " "))
+
+    # --- Avant / après (DEC-059) : mêmes profils avec les prix de la v1.0
+    print("Avant / après (DEC-059) : prix v1.0 (total "
+          f"{sum(PRICE_V10.values()) / 100:,.0f} €) -> v1.1 (total {total / 100:,.0f} €)".replace(",", " "))
+    for label, scn_name, share, delay in scenarios:
+        _, b10, _ = run(scn_name, share, delay, price=PRICE_V10)
+        d10 = b10[-1][0] if len(b10) == len(IDS) else None
+        r = res[label]
+        print(f"  {label:<26} 1er bloc {mmss(b10[0][0]):>7} -> {mmss(r['first']):>7} ; complet "
+              f"{mmss(d10) if d10 else '> 16 h':>7} -> {mmss(r['done']) if r['done'] else '> 16 h':>7}")
+    print()
 
     # --- Contrôle 8 : sauvegarde
     roundtrip = True

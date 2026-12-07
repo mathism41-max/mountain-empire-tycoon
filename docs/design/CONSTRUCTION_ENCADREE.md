@@ -1,6 +1,6 @@
 # Construction encadrée : des emplacements au choix (DEC-048, tâche B6)
 
-Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (contrats, gabarit), ui-ux (menu), art-blender-artist (repères au sol) · Dernière mise à jour : 2026-12-07 · Statut : **retenue par le Studio Director (DEC-051, 2026-12-07)** ; points du §8 tranchés (vestige du télésiège à x ≈ −125, une seule ligne par remontée jusqu'à l'alpha, plan K3, pas de café neuf) ; reporté dans le GDD v1.5
+Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (contrats, gabarit), ui-ux (menu), art-blender-artist (repères au sol) · Dernière mise à jour : 2026-12-07 · Statut : **retenue par le Studio Director (DEC-051, 2026-12-07)** ; points du §8 tranchés (vestige du télésiège à x ≈ −125, une seule ligne par remontée jusqu'à l'alpha, plan K3, pas de café neuf) ; reporté dans le GDD v1.5 ; **grand chalet du sommet avancé avant l'alpha** (DEC-057, spec validée DEC-059, mis à jour le 2026-12-07)
 Cadre : DEC-048 (emplacements au choix ; pistes en tracé libre par points de contrôle ; petit décor libre dans une zone ; « tout au maximum simplifié et extrêmement intuitif »), DEC-040 à DEC-047, DEC-049 (carnet d'Émile, plan K3), DEC-050 (plaques carrées), D1, D2, D6, D11, DEC-011 (même relief pour les 6 vallées), DEC-018, DEC-020.
 Contrôle : `py -I -X utf8 tools/validation/economy_construction_spots_check.py` (**exécuté le 2026-12-07 : 53 contrôles, puis 57 une fois les emplacements lus dans la Config, tous passent**). Aucun prix ne change : `economy_progression_check.py` relancé, **39 puis 44 contrôles, tous passent** (§5.4) ; petits endroits : `economy_small_spots_sim.py`, **6 contrôles** (§5.5).
 
@@ -25,8 +25,9 @@ Contrôle : `py -I -X utf8 tools/validation/economy_construction_spots_check.py`
 | **12:41, carnet d'Émile** (bouton gratuit `Notebook`) | Menu **Construire** (Triangle). **Bâtir** : petits commerces (4 emplacements), piste de luge (2), et « Déplacer » pour la location (3) et le garage (3). **Pistes** : nouvelle piste (selon sa condition actuelle), retracer. **Décor** : le kit, et les petits plus du Réveil pas encore achetés, au même prix (ARBRE §3.3). | Cinématique K3 (DEC-049) : les contours des emplacements se tracent au sol, par familles ; ils restent visibles 60 s. Les **plaques d'emplacement** apparaissent sur les emplacements libres où l'on peut construire. Icône « [Triangle] Construire » avec la pastille « Nouveau ». |
 | ≈ 14:01, 14:14, 14:36, 15:54 | Point photo (60 €), casiers à skis (40 €), piste de luge des enfants (80 €), stand de vin chaud (300 €) : **premiers usages du menu**. La 1re mission après le carnet guide le premier (« Installe le point photo »). | La Lueur mène à l'icône Construire, puis le menu s'ouvre sur la carte conseillée. |
 | Chapitres 2 et 3 (DEC-049) | Télésiège d'Émile : réparé **sur sa ligne** (sections, panneau du vestige). Pas de choix (vestige). | Panneau de sous-améliorations du vestige (Carré devant). |
+| Après la réparation du télésiège d'Émile (≈ 26 min), **avant l'alpha** (DEC-057, DEC-059) | **Grand chalet du sommet** : le portillon de la gare du haut s'ouvre sur le sentier ; 2 emplacements (`Summit_A`, `Summit_B`), **révélés seulement à la découverte du site secret** (≈ 34 min pour le joueur central). **Aucun prérequis** (ni cabane, ni refuge). Construit en 11 étapes, chacune achetée sur sa propre plaque au chantier (DEC-060). Détail : `GRAND_CHALET.md` v1.1. | Rien ne signale le chalet avant la découverte (D9). À la pierre d'Émile : cinématique de 8 s, puis 2 plaques « Fondations · 3 000 € ». |
 | Alpha (lots à venir) | École de ski (2 emplacements), hôtel (2), bar d'altitude (3), cabane dans les arbres (3), chacun à **son** déblocage (conditions de la spec alpha, à recaler avec la refonte). | Contours de la famille pendant 3 s, puis toast « Nouveaux emplacements : école de ski ». Une carte « Bientôt » annonce le suivant. |
-| Après l'alpha | Refuge d'Émile (vestige, chapitre 8 : place fixe) ; grand chalet du sommet (2 emplacements, révélés à la découverte du site secret) ; village (DEC-043 : même système, gabarit propre) ; remontées neuves (2 ou 3 lignes chacune). | — |
+| Après l'alpha | Refuge d'Émile (vestige, chapitre 8 : place fixe) ; village (DEC-043 : même système, gabarit propre ; DEC-057 le développe juste après le grand chalet, sa place par rapport à l'alpha sera fixée avec sa spec) ; remontées neuves (2 ou 3 lignes chacune). Le grand chalet du sommet n'est plus ici : il est avancé (ligne au-dessus). | — |
 
 **Ce qui reste à place fixe (une seule place, jamais déplaçable)** : le guichet et son 2e comptoir, le panneau d'accueil (entrée de la vallée), la buvette d'Émile (vestige réparé sur place), le téléski d'Émile (ligne posée par le bouton `OpenTBar`), le télésiège d'Émile, la gare historique, le refuge d'Émile. Deux raisons : l'histoire (on répare les vestiges là où Émile les a laissés) et le guidage (le guichet, cœur des 12 premières minutes, est toujours au même endroit). C'est cohérent avec la cinématique du carnet (« aucun emplacement du télésiège d'Émile », DEC-049). Je recommande aussi de **ne pas proposer de « café neuf »** à la place de la buvette (question 4 de `CINEMATIQUE_OUVERTURE_V2.md` §7) : le prochain restaurant est le bar d'altitude, qui a 3 emplacements.
 
@@ -68,7 +69,7 @@ Un emplacement ne touche jamais :
 | Hôtel | **`Hotel`** | 1 | 2 | alpha | 64 × 44 |
 | Bar d'altitude | **`AltitudeBar`** | 1 | 3 | alpha (provisoire) | 32 × 24 |
 | Cabane dans les arbres (D9) | **`Treehouse`** | 1 | 3 | alpha (provisoire) | 24 × 24 |
-| Grand chalet du sommet (D9) | **`SummitChalet`** | 1 | 2 | après l'alpha (provisoire, secret) | 64 × 48 |
+| Grand chalet du sommet (D9) | **`SummitChalet`** | 1 | 2 | avant l'alpha, après le télésiège d'Émile (DEC-057, DEC-059 ; secret) | 64 × 48 |
 
 Règle de nombre : **2 à 4 emplacements, et toujours au moins (plafond + 1)**. Le dernier objet d'une famille garde donc 2 choix, et une famille n'est jamais « pleine » au point de bloquer. La taille max couvre **tous les niveaux** de l'objet : une amélioration ne déborde jamais.
 
@@ -97,7 +98,7 @@ Règle de nombre : **2 à 4 emplacements, et toujours au moins (plafond + 1)**. 
 | `Treehouse_A` | Cabane dans les arbres | −182 ; 90 | −455 ; 225 | 18 | +X (vallée) | 24 × 24 | 9,6 × 9,6 | alpha, crête gauche, dans la forêt, **terrasse** |
 | `Treehouse_B` | Cabane dans les arbres | −182 ; 150 | −455 ; 375 | 18 | +X (vallée) | 24 × 24 | 9,6 × 9,6 | idem |
 | `Treehouse_C` | Cabane dans les arbres | 150 ; 120 | 375 ; 300 | 6 | −X (vallée) | 24 × 24 | 9,6 × 9,6 | crête droite, **terrasse** |
-| `Summit_A` | Grand chalet | −60 ; 520 | −150 ; 1 300 | 0 | −Z (toute la vallée) | 64 × 48 | 25,6 × 19,2 | après l'alpha, **hors gabarit** (au-dessus du mur du cirque), secret |
+| `Summit_A` | Grand chalet | −60 ; 520 | −150 ; 1 300 | 0 | −Z (toute la vallée) | 64 × 48 | 25,6 × 19,2 | avant l'alpha (DEC-057), **hors gabarit** (au-dessus du mur du cirque), secret |
 | `Summit_B` | Grand chalet | 60 ; 520 | 150 ; 1 300 | 0 | −Z | 64 × 48 | 25,6 × 19,2 | idem |
 
 Les emplacements du front de neige sont **définitifs pour le prototype** (contrôlés). Ceux d'altitude et du sommet sont **provisoires** : ils dépendent de la ligne du télésiège (§3.4) et des terrasses à modeler (D2 : terrain fixe fait main ; bloc RELIEF de `ValleyTemplate`, recopié dans `BuildMountain`). Chaque emplacement porte aussi deux points que le Lead fixera avec la géométrie : la **plaque** (au milieu du bord côté façade, sur l'allée) et la **sortie** (3 m devant la façade, où un avatar présent est déplacé, §5.2).
@@ -115,7 +116,7 @@ Les emplacements du front de neige sont **définitifs pour le prototype** (contr
 **Vue d'ensemble de la vallée 1** (le massif en haut ; non à l'échelle ; `,` couloir des pistes, `:` 2e couloir (télésiège), `|` couloir du téléski, `T` gares du télésiège recommandé, `t` gares du téléski, `x` vestige actuel du vieux télésiège, `1`→`4` tracé conseillé de la piste d'Émile) :
 ```
   x = -200          -150       -100                20  40          100  120            200
- z~520  ######### [Summit_A] ################ [Summit_B] ##############   sommet (après l'alpha, secret)
+ z~520  ######### [Summit_A] ################ [Summit_B] ##############   sommet (avant l'alpha, DEC-057 ; secret)
  z 440  ################## mur du cirque ######################################
  z 345   [AltBar_A]   |T:::|,,,,,,,,,,,,,,,,,,,|   |||||||||
  z 310   [AltBar_B]   |::::|,,,,,,,,,,,,,,,,,,1|   |t||||||||   (gare amont du téléski ~ z 300)
@@ -382,7 +383,7 @@ Types à ajouter par le Lead : `CounterEnv.smallSpots`, `SimState.smallCredit`, 
 1. **Ligne du télésiège** (§3.4) **— tranché, DEC-051 (x ≈ −125)** : le vestige à x = 112 contredit le 2e couloir à gauche et empêche une 3e piste. Recommandé : déplacer le vestige à x ≈ −125. Décision : Studio Director, avec la narration (plan 3 de l'ouverture) et l'Art.
 2. **Remontées sans vrai choix à court terme** **— tranché, DEC-051 (une ligne chacune jusqu'à l'alpha)** : le téléski et le télésiège sont des lignes d'Émile (fixes). DEC-048 est respecté (pas de placement libre, lignes prédéfinies), mais le premier choix de ligne n'arrivera qu'avec une remontée neuve, après l'alpha. À confirmer auprès du créateur.
 3. **Cinématique du carnet** **— tranché, DEC-051 (petits commerces, luge, location ; pas de café neuf)** : changer les exemples de K3 (§6.2 point 7) ; question 4 de la cinématique (« café neuf ») : je recommande non.
-4. **Terrasses d'altitude et des chalets** : il faut changer le relief (bloc RELIEF recopié dans `BuildMountain`, terrain à régénérer). C'est permis par D2, mais c'est un vrai chantier du Lead, pour l'alpha. Le sommet est hors du gabarit actuel.
+4. **Terrasses d'altitude et des chalets** : il faut changer le relief (bloc RELIEF recopié dans `BuildMountain`, terrain à régénérer). C'est permis par D2, mais c'est un vrai chantier du Lead, pour l'alpha. Le sommet est hors du gabarit actuel et **passe avant l'alpha** (DEC-057, DEC-059) : son replat et son sentier sont à modeler en premier, avant les modèles du chalet (`GRAND_CHALET.md` §2.4).
 5. **Réécriture du `BuildController`** (2 586 lignes) : risque de régression. Je recommande un contrôleur neuf pour les emplacements, en gardant le tracé de piste (`AutoRoute`) et la pose de décor.
 6. **Tailles des modèles** : la location niv. 3 et l'hôtel doivent tenir dans leur emplacement. Sinon, agrandir l'emplacement et relancer le script (le plus petit écart actuel est de 4,2 m).
 7. **Documents à aligner** : GDD §5, §7 et §10.4 (**fait : GDD v1.5, 2026-12-07**) (rotation fine et `BuildPlace` pour les bâtiments, désormais remplacés), REFONTE_UI §9 et §16 (ui-ux), `Config/EconomyProgression.Pads` (noms d'emplacements) et `Upgrades.SmallSpots` (Lead).
