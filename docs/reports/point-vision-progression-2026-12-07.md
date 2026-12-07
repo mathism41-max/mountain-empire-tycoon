@@ -46,5 +46,5 @@ Pour que ça marche, il faut voir très loin : prévoir **beaucoup de détails e
 
 ## 7. Points à trancher par le créateur
 
-1. **Boosts payants en Robux : contradiction avec D11.** D11 dit : « Aucun bonus ni multiplicateur vendu en Robux. » Or DEC-041 prévoit une version payante des boosts au lancement. Il faut choisir : garder D11 (boosts gratuits seulement, gagnés en jouant) ou modifier D11 pour autoriser des boosts en Robux. *Erreur du Studio Director : la contradiction aurait dû être signalée avant d'écrire DEC-041.*
+1. **Boosts payants en Robux** : tranché le 2026-12-07, D11 reste en vigueur (boosts gratuits seulement) ; on en reparle avant le lancement.
 2. **Nombre de clients visibles.** On veut voir chaque client au début, puis en avoir beaucoup. Le plafond actuel de skieurs affichés (environ 15 dans le prototype, D3, relevé à 40 puis 80 au lot 2 de la phase 4) protège la fluidité sur PS5. Proposition : tous les clients sont visibles tant qu'ils sont peu nombreux ; au-delà du plafond, ils comptent tous dans l'argent, mais seuls les plus proches sont affichés. Le plafond exact sera mesuré sur PS5 par le QA.
