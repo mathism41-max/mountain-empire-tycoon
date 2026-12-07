@@ -318,3 +318,8 @@ Décision du créateur : « Je veux pas qu'on soit complètement libre sur où o
 - Validé par le créateur (« Oui oui et ouiiiiii ») sur `docs/narrative/CINEMATIQUE_OUVERTURE_V2.md` v2.1 (style de caméra de sa vidéo de référence, `docs/reports/point-style-cinematique-2026-12-07.md`).
 - Plan 4 de l'ouverture : trois gestes au ralenti avec les mots « Achète ! », « Construis ! », « Encaisse ! » (EN : "Buy!", "Build!", "Cash in!"), animés à 12 images par seconde ; le logo passe au plan 5, pendant la descente en spirale (une ligne de texte par plan).
 - Télésiège d'Émile (précise DEC-031) : les sections 1 et 2 se réparent au chapitre 2 ; la section 3 au chapitre 3, avec sa cinématique.
+
+## DEC-050 — Plaques d'achat carrées, pas de nom « ALPIKA » affiché (2026-12-07)
+- Tranché par le Studio Director dans le cadre de l'autonomie donnée par le créateur le 2026-12-07 (« avance avec tout ce que tu recommandes de toi-même. Jusqu'à la version PS5. »). Réversible.
+- Plaques d'achat (planche 50, `docs/reports/point-art-planches-39-55-2026-12-07.md` §A, Art Bible §29) : dalle **carrée** en bois cerclé de fer (6 × 6 studs pour le petit commerce et le décor, 8 × 8 pour les chantiers), avec l'anneau d'état et la lanterne de la maquette validée (DEC-045) ; lueur **verte** pour « disponible » (charte UI), et non dorée comme sur la planche.
+- « ALPIKA » n'est pas affiché dans le jeu : la station est celle du joueur (héritage d'Émile). On garde seulement l'emblème de la montagne sur les tenues, l'arche, l'hélicoptère et le podium. Les planches restent des références visuelles.
