@@ -61,6 +61,14 @@
 --   pour l'avertissement de l'ui-ux (« La clôture d'Émile sera dégagée »).
 --   Rotation (B6, CONSTRUCTION_ENCADREE §4.5) : L1 / R1 = 45° (CustomizeRules.DecorRotate), plus de rotation fine
 --   ni continue ; BuildPlace(kind, x, z, cran multiple de 3, 0) réservé aux décors.
+-- B6, partie 4 (menu « Construire » encadré, Client/Controllers/GuidedBuildController ; REFONTE_UI §9) :
+--   BuildController.SetOpenHandler(fn?)                   -- Triangle / B en exploration : fn() d'abord ; vrai = le
+--                                                          -- plateau s'est ouvert (le mode construction libre n'entre pas)
+--   BuildController.GetPlan(): Plan?                       -- vallée vue par le client : repère, hauteur du sol, zones,
+--                                                          -- contexte de piste (SlopeRules), remontées, objets posés
+--   BuildController.EnterDecor(kind, kinds, onEnd): boolean -- pose de décor guidée : ← → parcourent `kinds` seulement,
+--                                                          -- Rond sort avec onEnd(true) (retour au plateau), toute autre
+--                                                          -- sortie avec onEnd(false) ; Status.guided / guidedPlaced
 --
 -- Critère 19c (risques QA R1 à R3, 2026-12-06) : l'aperçu applique aussi la zone d'apparition (attribut de vallée
 -- SpawnLocal), les avatars présents et la pente sous l'emprise (mêmes règles que le serveur) ; la visée de
@@ -159,6 +167,9 @@ export type Status = {
 	routeReady: boolean, -- piste, mode simple : tracé calculé, prêt à valider
 	liftSuggested: boolean, -- téléski conseillé proposé (Croix / R1 l'envoie)
 	adjusted: boolean, -- le point visé a été ramené dans le couloir de piste
+	-- B6, partie 4 : pose de décor ouverte par le menu « Construire » (le HUD cache l'ancienne barre de construction).
+	guided: boolean,
+	guidedPlaced: number, -- décors posés depuis l'entrée (« Posés : 3 »)
 }
 
 type ValleyView = {
@@ -314,6 +325,9 @@ type BuildState = {
 	lastStreamRequest: number,
 	-- Lot 2 : genre de la dernière remontée envoyée (LiftPlace), pour le texte de la réponse acceptée.
 	lastLiftKind: string,
+	-- B6, partie 4 : ouverture du plateau (GuidedBuildController) et pose de décor guidée en cours.
+	openHandler: (() -> boolean)?,
+	guided: { kinds: { string }, onEnd: (back: boolean) -> (), back: boolean, placed: number }?,
 }
 local st: BuildState = {
 	rotateHold = nil,
@@ -344,6 +358,8 @@ local st: BuildState = {
 	menuCamera = nil,
 	lastStreamRequest = -math.huge,
 	lastLiftKind = "TBar",
+	openHandler = nil,
+	guided = nil,
 }
 local valley: ValleyView? = nil
 local mode: Mode = "Explore"
@@ -609,6 +625,8 @@ function BuildController.GetStatus(): Status
 		routeReady = routeReady,
 		liftSuggested = suggestedMode,
 		adjusted = adjusted,
+		guided = st.guided ~= nil,
+		guidedPlaced = if st.guided then st.guided.placed else 0,
 	}
 end
 
@@ -641,6 +659,7 @@ local function publishIfChanged()
 		tostring(status.routeReady),
 		tostring(status.liftSuggested),
 		tostring(status.adjusted),
+		`{status.guided}:{status.guidedPlaced}`,
 		tostring(status.track and status.track.readyReason),
 		if track
 			then `{track.placedPoints}:{math.floor((track.lengthMeters or 0) + 0.5)}:{track.cost}:{track.difficulty}:{track.ready}`
@@ -1996,7 +2015,12 @@ local function exitBuild()
 	stopBuildCamera()
 	freezeCharacter(false)
 	target = nil
+	local guided = st.guided
+	st.guided = nil
 	publishIfChanged()
+	if guided then
+		task.spawn(guided.onEnd, guided.back)
+	end
 end
 
 local function pointerOverInterface(): boolean
@@ -2294,6 +2318,10 @@ local function onActionResult(payload: unknown)
 		elseif action == "LiftPlace" or action == "LiftRemove" then "Lift"
 		else result.kind
 	local name = BuildController.DisplayName(resultKind)
+	local guided = st.guided
+	if result.ok and action == "BuildPlace" and guided then
+		guided.placed += 1 -- « Posés : n » de la pose guidée
+	end
 	if result.ok and action == "SlopePlace" then
 		table.clear(tracePoints)
 		routeReady = false
@@ -2379,10 +2407,22 @@ local function connectActions()
 		if mode == "Build" then
 			exitBuild()
 		else
+			-- B6, partie 4 : le menu « Construire » encadré passe en premier (GuidedBuildController).
+			local open = st.openHandler
+			if open and open() then
+				return
+			end
 			enterBuild()
 		end
 	end)
-	onPressed("Cancel", exitBuild)
+	onPressed("Cancel", function()
+		-- Pose de décor guidée : Rond revient au plateau (onEnd(true)).
+		local guided = st.guided
+		if guided and mode == "Build" then
+			guided.back = true
+		end
+		exitBuild()
+	end)
 	onPressed("Confirm", confirm)
 	-- L1 / R1 : rotation des bâtiments (appui bref : cran de 15° ; maintien : rotation continue au degré, tranche B) ;
 	-- piste : retirer le dernier point / valider ; téléski : reprendre la gare.
@@ -2429,13 +2469,33 @@ local function connectActions()
 		end
 	end)
 	onPressed("ToggleAdvanced", toggleAdvanced)
-	-- Croix gauche / droite : toutes les entrées du catalogue (piste, téléski, bâtiments, garage, kit, arche).
+	-- Croix gauche / droite : toutes les entrées du catalogue (piste, téléski, bâtiments, garage, kit, arche) ; en pose
+	-- de décor guidée (B6, partie 4) : les décors du plateau seulement (« Autre décor »).
+	local function guidedStep(delta: number): boolean
+		local guided = st.guided
+		if guided == nil or #guided.kinds == 0 then
+			return false
+		end
+		local at = table.find(guided.kinds, kind()) or 1
+		local wanted = guided.kinds[((at - 1 + delta) % #guided.kinds) + 1]
+		local index = table.find(K.ALL_ENTRIES, wanted)
+		if index then
+			selectIndex(index)
+		end
+		return true
+	end
 	onPressed("SelectPrev", function()
+		if guidedStep(-1) then
+			return
+		end
 		selectIndex(
 			if kindIndex <= 1 then K.CYCLE_COUNT elseif kindIndex > K.CYCLE_COUNT then K.CYCLE_COUNT else kindIndex - 1
 		)
 	end)
 	onPressed("SelectNext", function()
+		if guidedStep(1) then
+			return
+		end
 		selectIndex(if kindIndex >= K.CYCLE_COUNT then 1 else kindIndex + 1)
 	end)
 	onPressed("Upgrade", sendUpgrade)
@@ -2544,6 +2604,61 @@ function BuildController.RequestPaint(id: number, c1: number, c2: number, c3: nu
 	end
 	st.pendingUntil = os.clock() + K.PENDING_TIMEOUT
 	Net.FireServer(Network.Names.BuildPaint, id, c1, c2, c3)
+	return true
+end
+
+-- ===== B6, partie 4 : services du menu « Construire » encadré (GuidedBuildController) =====
+
+export type Plan = {
+	index: number,
+	origin: CFrame,
+	heightAt: (Vector2) -> number?,
+	zones: { [string]: { Zone } },
+	slopeContext: SlopeRules.SlopeContext, -- contexte de la PROCHAINE piste (domaine, liaison, solde, portée)
+	lifts: { StationRules.LiftEnds }, -- remontées, celle qui a le moins de pistes en premier
+	slopeCount: number,
+	placed: { Placed }, -- objets posés (attributs répliqués ; `spot` lu à part par l'appelant)
+}
+
+function BuildController.SetOpenHandler(handler: (() -> boolean)?)
+	st.openHandler = handler
+end
+
+function BuildController.GetPlan(): Plan?
+	local current = valley
+	if current == nil then
+		return nil
+	end
+	refreshPlacedCache()
+	return {
+		index = current.index,
+		origin = current.originCFrame,
+		heightAt = function(p: Vector2): number?
+			return groundAt(current, p)
+		end,
+		zones = current.zones,
+		slopeContext = slopeContext(current),
+		lifts = liftsForSlope(),
+		slopeCount = #placedSlopes,
+		placed = table.clone(placedCache),
+	}
+end
+
+-- Pose de décor ouverte par le plateau : entre en construction sur `entry`, ← → limités à `kinds`. Faux si la
+-- construction est impossible (bloquée, gel, déjà en construction, vallée inconnue, genre absent du catalogue).
+function BuildController.EnterDecor(entry: string, kinds: { string }, onEnd: (back: boolean) -> ()): boolean
+	local index = table.find(K.ALL_ENTRIES, entry)
+	if index == nil or valley == nil or mode == "Build" or menuOpen or next(st.blockReasons) ~= nil then
+		return false
+	end
+	selectIndex(index)
+	st.guided = { kinds = table.clone(kinds), onEnd = onEnd, back = false, placed = 0 }
+	enterBuild()
+	if mode ~= "Build" then
+		st.guided = nil
+		return false
+	end
+	publishIfChanged()
 	return true
 end
 

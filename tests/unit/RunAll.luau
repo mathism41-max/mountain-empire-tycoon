@@ -11,6 +11,7 @@ local EXPECTED_SPECS = {
 	"AlphaSocle.spec",
 	"Beauty.spec",
 	"BuildGeometry.spec",
+	"BuildTray.spec",
 	"Cinematic.spec",
 	"CinematicV2.spec",
 	"Collision.spec",

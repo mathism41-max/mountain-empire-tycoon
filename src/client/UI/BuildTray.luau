@@ -1,0 +1,642 @@
+--!strict
+-- BuildTray : vue du menu « Construire » encadré : plateau en bas de l'écran (onglets Bâtir · Pistes · Décor, 4 cartes, fiche courte, aides de touches) et bandeau d'une ligne des écrans suivants (choix de l'emplacement, tracés, mode Modifier, pose de décor). Propriétaire : lead-luau-developer (main sur src/client/UI pour B6, partie 4 ; relecture ui-ux).
+-- Spécification : docs/ui/REFONTE_UI.md §9.2 à §9.6 et §9.8 (lisibilité : cartes 150 × 150, nom ≥ 20 px, prix ≥ 24 px,
+-- bandeau 22 px, zone sûre 64 / 36).
+-- Affichage SEULEMENT : le contrôleur (Client/Controllers/GuidedBuildController) décide de tout et donne des vues toutes
+-- faites (TrayView, BannerView). Aucun réseau. Manette d'abord : rien n'est sélectionnable (GuiService), les touches sont
+-- lues par le contexte d'entrée Tray ; souris et tactile : cartes, onglets et aides du bandeau sont des boutons.
+
+local Players = game:GetService("Players")
+
+local Components = require(script.Parent:WaitForChild("Components"))
+local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local Icons = require(script.Parent:WaitForChild("Icons"))
+local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
+
+local C = Theme.Colors
+local make = Components.make
+
+local DISPLAY_ORDER = 11 -- au-dessus du HUD de la refonte (7), sous les fenêtres modales (12)
+local MARGIN_X, MARGIN_Y = 64, 36
+local TRAY_W, TRAY_H = 1152, 236
+local CARD = 150
+local CARD_GAP = 16
+local VISIBLE = 4
+local SHEET_W = 350
+local BANNER_H = 64
+local PILL_H = 40
+local RAISE = 8
+
+export type CardState = "Available" | "TooExpensive" | "Built" | "Soon"
+
+export type CardView = {
+	icon: string,
+	name: string,
+	price: string, -- prix ou mot (« Construit », « Bientôt »)
+	state: CardState,
+	sub: string?, -- 2e ligne (« Déplacer · gratuit », condition, « encore 1 min »)
+	recommended: boolean,
+	isNew: boolean,
+}
+
+export type TabView = { label: string, icon: string, dot: boolean }
+
+-- Une aide de touche : glyphe (manette) ou nom de la touche, puis un mot ; `action` = rappel au clic / toucher.
+export type Hint = { action: string?, text: string }
+
+export type TrayView = {
+	title: string,
+	tabs: { TabView },
+	activeTab: number,
+	cards: { CardView },
+	selected: number,
+	sheetTitle: string,
+	sheetLines: { string },
+	hints: { Hint },
+}
+
+export type BannerView = {
+	pill: string?, -- pastille au-dessus (effet de la place, refus en un mot, « Posés : 3 »)
+	pillTone: ("info" | "error" | "good")?,
+	hints: { Hint },
+}
+
+export type Deps = {
+	input: any?, -- InputController : GetDevice, GetLabel, GetKeyImage, DeviceChanged
+	getUiScalePreference: (() -> number)?,
+	uiScaleChanged: any?,
+	onCard: (index: number) -> (),
+	onTab: (index: number) -> (),
+	onHint: (action: string) -> (),
+}
+
+type CardRefs = {
+	button: TextButton,
+	icon: Frame,
+	name: TextLabel,
+	price: TextLabel,
+	sub: TextLabel,
+	ribbon: TextLabel,
+	newDot: TextLabel,
+	stroke: UIStroke,
+	scale: UIScale,
+	index: number,
+}
+
+type TabRefs = { button: TextButton, icon: Frame, label: TextLabel, dot: Frame }
+
+local player = Players.LocalPlayer
+
+local BuildTray = {}
+
+local deps: Deps
+local screen: Components.ScaledScreen? = nil
+local tray: Frame
+local trayTitle: TextLabel
+local counter: TextLabel
+local sheetTitle: TextLabel
+local sheetLines: TextLabel
+local trayHints: Frame
+local bannerFrame: Frame
+local bannerHints: Frame
+local pill: TextLabel
+local tabs: { TabRefs } = {}
+local cards: { CardRefs } = {}
+local windowStart = 1
+local lastTray: TrayView? = nil
+local lastBanner: BannerView? = nil
+
+-- ===== Aides de touches =====
+
+-- Texte à taille FIXE (référence 720, mis à l'échelle par l'UIScale de l'écran) qui s'élargit selon son contenu :
+-- AutomaticSize ne suit pas un texte TextScaled (Components.label), d'où ce libellé propre aux aides et à la pastille.
+local function fitLabel(parent: Instance, props: { [string]: any }, size: number): TextLabel
+	local label = make("TextLabel", {
+		BackgroundTransparency = 1,
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.Snow,
+		TextScaled = false,
+		TextSize = size,
+		TextWrapped = false,
+		AutomaticSize = Enum.AutomaticSize.X,
+		Text = "",
+	}, parent) :: TextLabel
+	for key, value in props do
+		(label :: any)[key] = value
+	end
+	return label
+end
+
+local function pad(parent: Instance, x: number, y: number)
+	make("UIPadding", {
+		PaddingLeft = UDim.new(0, x),
+		PaddingRight = UDim.new(0, x),
+		PaddingTop = UDim.new(0, y),
+		PaddingBottom = UDim.new(0, y),
+	}, parent)
+end
+
+local function device(): string
+	return RefonteKit.Device(deps.input)
+end
+
+local function keyImage(action: string): string?
+	if device() ~= "Gamepad" then
+		return nil
+	end
+	local ok, image = pcall(function(): any
+		return Components.call(deps.input, "GetKeyImage", action)
+	end)
+	return if ok and typeof(image) == "string" and image ~= "" then image else nil
+end
+
+local function keyText(action: string): string
+	local current = device()
+	if current == "Touch" then
+		return ""
+	end
+	local ok, label = pcall(function(): any
+		return Components.call(deps.input, "GetLabel", action, current)
+	end)
+	return if ok and typeof(label) == "string" then label else ""
+end
+
+-- Rangée d'aides (frames recréées à chaque vue : 2 à 6 aides, à l'ouverture d'un écran ou à un changement d'état).
+local function fillHints(container: Frame, hints: { Hint }, size: number)
+	for _, child in container:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	for order, hint in hints do
+		local action = hint.action
+		local button = make("TextButton", {
+			Name = `Hint{order}`,
+			AutoButtonColor = action ~= nil,
+			BackgroundTransparency = 1,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, size + 8),
+			LayoutOrder = order,
+			Selectable = false,
+			Text = "",
+		}, container) :: TextButton
+		make("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 6),
+		}, button)
+		local image = if action then keyImage(action) else nil
+		local letters = if action and image == nil then keyText(action) else ""
+		if image then
+			make("ImageLabel", {
+				Name = "Key",
+				BackgroundTransparency = 1,
+				Image = image,
+				Size = UDim2.fromOffset(size + 6, size + 6),
+				ScaleType = Enum.ScaleType.Fit,
+				LayoutOrder = 1,
+			}, button)
+		elseif letters ~= "" then
+			local key = fitLabel(button, {
+				Name = "Key",
+				Size = UDim2.fromOffset(0, size + 6),
+				BackgroundColor3 = C.NightDeep,
+				BackgroundTransparency = 0.05,
+				LayoutOrder = 1,
+				Text = letters,
+			}, size)
+			Components.corner(key, 0.3)
+			pad(key, 6, 0)
+		end
+		fitLabel(button, {
+			Name = "Text",
+			Size = UDim2.fromOffset(0, size + 6),
+			LayoutOrder = 2,
+			Text = hint.text,
+		}, size)
+		if action then
+			button.Activated:Connect(function()
+				deps.onHint(action)
+			end)
+		end
+	end
+end
+
+-- ===== Construction de l'écran =====
+
+local function buildCard(parent: Frame, index: number): CardRefs
+	local button = make("TextButton", {
+		Name = `Card{index}`,
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromOffset(20 + (index - 1) * (CARD + CARD_GAP), TRAY_H - 16),
+		Size = UDim2.fromOffset(CARD, CARD),
+		BackgroundColor3 = C.Night,
+		BackgroundTransparency = 0.05,
+		BorderSizePixel = 0,
+		AutoButtonColor = true,
+		Selectable = false,
+		Text = "",
+		ZIndex = 3,
+	}, parent) :: TextButton
+	RefonteKit.Wood(button, 3)
+	button:SetAttribute(Components.BlocksPointer, true)
+	local stroke = Components.stroke(button, C.Lantern, 4, "Selected")
+	stroke.Enabled = false
+	local scale = make("UIScale", { Scale = 1 }, button) :: UIScale
+	local icon = Icons.Make(button, "Star", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 10),
+		Size = UDim2.fromOffset(60, 60),
+		ZIndex = 4,
+	})
+	local name = Components.label(button, {
+		Name = "Name",
+		Position = UDim2.fromOffset(6, 72),
+		Size = UDim2.new(1, -12, 0, 24),
+		FontFace = Theme.Fonts.Bold,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 4,
+	}, 20)
+	local price = Components.label(button, {
+		Name = "Price",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 98),
+		Size = UDim2.new(1, -16, 0, 28),
+		BackgroundColor3 = C.Pine,
+		BackgroundTransparency = 0,
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.NightDeep,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 4,
+	}, 24)
+	Components.corner(price, 0.3)
+	local sub = Components.label(button, {
+		Name = "Sub",
+		Position = UDim2.fromOffset(4, 127),
+		Size = UDim2.new(1, -8, 0, 20),
+		TextColor3 = C.Frost,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 4,
+	}, 18)
+	local ribbon = Components.label(button, {
+		Name = "Ribbon",
+		Position = UDim2.fromOffset(-4, -14),
+		Size = UDim2.fromOffset(104, 26),
+		BackgroundColor3 = C.Glow,
+		BackgroundTransparency = 0,
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.NightDeep,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Visible = false,
+		ZIndex = 6,
+	}, 18)
+	Components.corner(ribbon, 0.3)
+	local newDot = Components.label(button, {
+		Name = "New",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 6, 0, -12),
+		Size = UDim2.fromOffset(82, 24),
+		BackgroundColor3 = C.SignRed,
+		BackgroundTransparency = 0,
+		FontFace = Theme.Fonts.Bold,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Visible = false,
+		ZIndex = 6,
+	}, 18)
+	Components.corner(newDot, 0.4)
+	local refs: CardRefs = {
+		button = button,
+		icon = icon,
+		name = name,
+		price = price,
+		sub = sub,
+		ribbon = ribbon,
+		newDot = newDot,
+		stroke = stroke,
+		scale = scale,
+		index = 0,
+	}
+	button.Activated:Connect(function()
+		if refs.index > 0 then
+			deps.onCard(refs.index)
+		end
+	end)
+	return refs
+end
+
+local function buildTab(parent: Frame, index: number): TabRefs
+	local button = make("TextButton", {
+		Name = `Tab{index}`,
+		Position = UDim2.fromOffset(84 + (index - 1) * 170, 10),
+		Size = UDim2.fromOffset(160, 42),
+		BackgroundColor3 = C.NightDeep,
+		BackgroundTransparency = 0.1,
+		BorderSizePixel = 0,
+		AutoButtonColor = true,
+		Selectable = false,
+		Text = "",
+		ZIndex = 3,
+	}, parent) :: TextButton
+	RefonteKit.Wood(button, 2)
+	button:SetAttribute(Components.BlocksPointer, true)
+	local icon = Icons.Make(button, "Star", {
+		Position = UDim2.fromOffset(8, 5),
+		Size = UDim2.fromOffset(32, 32),
+		ZIndex = 4,
+	})
+	local label = Components.label(button, {
+		Name = "Label",
+		Position = UDim2.fromOffset(46, 4),
+		Size = UDim2.new(1, -54, 1, -8),
+		FontFace = Theme.Fonts.Bold,
+		ZIndex = 4,
+	}, 24)
+	local dot = make("Frame", {
+		Name = "Glow",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -6, 0, 6),
+		Size = UDim2.fromOffset(14, 14),
+		BackgroundColor3 = C.Glow,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 5,
+	}, button) :: Frame
+	Components.corner(dot, 0.5)
+	button.Activated:Connect(function()
+		deps.onTab(index)
+	end)
+	return { button = button, icon = icon, label = label, dot = dot }
+end
+
+local function build(playerGui: Instance)
+	local created = Components.scaledScreen(
+		playerGui,
+		"MET_BuildTray",
+		DISPLAY_ORDER,
+		deps.getUiScalePreference or function(): number
+			return 1
+		end,
+		deps.uiScaleChanged
+	)
+	screen = created
+	local root = created.root
+
+	-- Plateau (64 -> 1216 en x, 36 du bas, 236 de haut) : la vallée reste visible au-dessus.
+	tray = Components.panel(root, {
+		Name = "Tray",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -MARGIN_Y),
+		Size = UDim2.fromOffset(TRAY_W, TRAY_H),
+		Visible = false,
+		ZIndex = 2,
+	})
+	RefonteKit.Wood(tray, 4)
+	tray:SetAttribute(Components.BlocksPointer, true)
+	trayTitle = Components.label(tray, {
+		Name = "Title",
+		Position = UDim2.fromOffset(TRAY_W - SHEET_W - 20, 10),
+		Size = UDim2.fromOffset(SHEET_W, 30),
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.Frost,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 3,
+	}, 20)
+	-- Glyphes L1 / R1 de part et d'autre des onglets (§9.2).
+	local l1 = RefonteKit.KeyBadge(tray, Enum.KeyCode.ButtonL1, "Q", {
+		Position = UDim2.fromOffset(28, 12),
+		Size = UDim2.fromOffset(44, 38),
+		ZIndex = 4,
+	})
+	local r1 = RefonteKit.KeyBadge(tray, Enum.KeyCode.ButtonR1, "E", {
+		Position = UDim2.fromOffset(84 + 3 * 170, 12),
+		Size = UDim2.fromOffset(44, 38),
+		ZIndex = 4,
+	})
+	for index = 1, 3 do
+		tabs[index] = buildTab(tray, index)
+	end
+	for index = 1, VISIBLE do
+		cards[index] = buildCard(tray, index)
+	end
+	counter = Components.label(tray, {
+		Name = "Counter",
+		Position = UDim2.fromOffset(20 + VISIBLE * (CARD + CARD_GAP), TRAY_H - 44),
+		Size = UDim2.fromOffset(70, 28),
+		TextColor3 = C.Frost,
+		ZIndex = 3,
+	}, 20)
+	-- Fiche courte (350 px) : nom, effets, emplacements libres, aides.
+	sheetTitle = Components.label(tray, {
+		Name = "SheetTitle",
+		Position = UDim2.fromOffset(TRAY_W - SHEET_W - 20, 48),
+		Size = UDim2.fromOffset(SHEET_W, 34),
+		FontFace = Theme.Fonts.Bold,
+		ZIndex = 3,
+	}, 26)
+	sheetLines = Components.label(tray, {
+		Name = "SheetLines",
+		Position = UDim2.fromOffset(TRAY_W - SHEET_W - 20, 84),
+		Size = UDim2.fromOffset(SHEET_W, 80),
+		TextColor3 = C.Frost,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextWrapped = true,
+		ZIndex = 3,
+	}, 20)
+	trayHints = make("Frame", {
+		Name = "Hints",
+		Position = UDim2.fromOffset(TRAY_W - SHEET_W - 20, TRAY_H - 52),
+		Size = UDim2.fromOffset(SHEET_W, 36),
+		BackgroundTransparency = 1,
+		ZIndex = 3,
+	}, tray) :: Frame
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 14),
+	}, trayHints)
+
+	-- Bandeau d'une ligne (64 px, centré) et pastille au-dessus.
+	bannerFrame = Components.panel(root, {
+		Name = "Banner",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -MARGIN_Y),
+		Size = UDim2.fromOffset(0, BANNER_H),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Visible = false,
+		ZIndex = 2,
+	})
+	RefonteKit.Wood(bannerFrame, 3)
+	bannerFrame:SetAttribute(Components.BlocksPointer, true)
+	pad(bannerFrame, 18, 8)
+	bannerHints = make("Frame", {
+		Name = "Hints",
+		BackgroundTransparency = 1,
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, BANNER_H - 16),
+		ZIndex = 3,
+	}, bannerFrame) :: Frame
+	make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 22),
+	}, bannerHints)
+	pill = fitLabel(root, {
+		Name = "Pill",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -(MARGIN_Y + BANNER_H + 10)),
+		Size = UDim2.fromOffset(0, PILL_H),
+		BackgroundColor3 = C.NightDeep,
+		BackgroundTransparency = 0.1,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Visible = false,
+		ZIndex = 3,
+	}, 24)
+	Components.corner(pill, 0.4)
+	pad(pill, 16, 4)
+	local function refreshBadges()
+		local current = RefonteKit.Device(deps.input)
+		l1.set(current)
+		r1.set(current)
+		if lastTray and tray.Visible then
+			BuildTray.ShowTray(lastTray)
+		elseif lastBanner and bannerFrame.Visible then
+			BuildTray.ShowBanner(lastBanner)
+		end
+	end
+	Components.connect(deps.input, "DeviceChanged", refreshBadges)
+	refreshBadges()
+end
+
+-- ===== Rendu =====
+
+local function paintCard(refs: CardRefs, view: CardView?, index: number, selected: boolean)
+	refs.button.Visible = view ~= nil
+	refs.index = if view then index else 0
+	if view == nil then
+		return
+	end
+	Icons.Set(refs.icon, view.icon)
+	refs.name.Text = view.name
+	refs.price.Text = view.price
+	refs.sub.Text = view.sub or ""
+	refs.ribbon.Visible = view.recommended
+	refs.newDot.Visible = view.isNew
+	local state = view.state
+	refs.price.BackgroundColor3 = if state == "Available"
+		then C.Pine
+		elseif state == "Built" then C.Glacier
+		elseif state == "TooExpensive" then C.NightDeep
+		else C.Locked
+	refs.price.TextColor3 = if state == "TooExpensive" then C.Frost else C.NightDeep
+	refs.button.BackgroundColor3 = if state == "Soon" then C.NightDeep else C.Night
+	refs.stroke.Enabled = selected
+	refs.scale.Scale = if selected then 1.05 else 1
+	local x = 20 + (refs.button.LayoutOrder - 1) * (CARD + CARD_GAP)
+	refs.button.Position = UDim2.fromOffset(x, TRAY_H - 16 - (if selected then RAISE else 0))
+end
+
+-- Plateau (écran 1). `view.selected` : carte choisie (1..#cards) ; la fenêtre de 4 cartes suit la sélection.
+function BuildTray.ShowTray(view: TrayView)
+	if screen == nil then
+		return
+	end
+	lastTray, lastBanner = view, nil
+	local scaled = screen :: Components.ScaledScreen
+	scaled.gui.Enabled = true
+	bannerFrame.Visible = false
+	pill.Visible = false
+	tray.Visible = true
+	trayTitle.Text = view.title
+	for index, refs in tabs do
+		local tab = view.tabs[index]
+		refs.button.Visible = tab ~= nil
+		if tab then
+			refs.label.Text = tab.label
+			Icons.Set(refs.icon, tab.icon)
+			refs.dot.Visible = tab.dot
+			local active = index == view.activeTab
+			refs.button.BackgroundColor3 = if active then C.SignRed else C.NightDeep
+			refs.label.TextColor3 = if active then C.Snow else C.Frost
+		end
+	end
+	local count = #view.cards
+	local selected = math.clamp(view.selected, 1, math.max(1, count))
+	-- Fenêtre de 4 cartes : la sélection reste visible (glisse d'une carte à la fois).
+	if selected < windowStart then
+		windowStart = selected
+	elseif selected > windowStart + VISIBLE - 1 then
+		windowStart = selected - VISIBLE + 1
+	end
+	windowStart = math.clamp(windowStart, 1, math.max(1, count - VISIBLE + 1))
+	for slot, refs in cards do
+		refs.button.LayoutOrder = slot
+		local index = windowStart + slot - 1
+		paintCard(refs, view.cards[index], index, index == selected)
+	end
+	counter.Text = if count > VISIBLE then `{selected} / {count}` else ""
+	sheetTitle.Text = view.sheetTitle
+	sheetLines.Text = table.concat(view.sheetLines, "\n")
+	fillHints(trayHints, view.hints, 20)
+end
+
+-- Bandeau d'une ligne (écran 2, tracés, Modifier, pose de décor).
+function BuildTray.ShowBanner(view: BannerView)
+	if screen == nil then
+		return
+	end
+	lastBanner, lastTray = view, nil
+	local scaled = screen :: Components.ScaledScreen
+	scaled.gui.Enabled = true
+	tray.Visible = false
+	bannerFrame.Visible = true
+	fillHints(bannerHints, view.hints, 22)
+	local text = view.pill
+	pill.Visible = text ~= nil and text ~= ""
+	pill.Text = text or ""
+	pill.TextColor3 = if view.pillTone == "error"
+		then C.SignalText
+		elseif view.pillTone == "good" then C.Pine
+		else C.Snow
+end
+
+-- Secousse du prix de la carte choisie ou de la pastille (refus « trop cher »).
+function BuildTray.Shake()
+	if tray and tray.Visible then
+		for _, refs in cards do
+			if refs.stroke.Enabled then
+				Feedback.Play("Refuse", { gui = refs.price })
+				return
+			end
+		end
+	end
+	Feedback.Play("Refuse", { gui = if pill and pill.Visible then pill else bannerFrame })
+end
+
+function BuildTray.Hide()
+	lastTray, lastBanner = nil, nil
+	if screen then
+		tray.Visible = false
+		bannerFrame.Visible = false
+		pill.Visible = false
+		screen.gui.Enabled = false
+	end
+end
+
+function BuildTray.IsShown(): boolean
+	return screen ~= nil and screen.gui.Enabled
+end
+
+function BuildTray.Init(dependencies: Deps)
+	if screen then
+		return
+	end
+	deps = dependencies
+	local playerGui = player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui")
+	build(playerGui)
+end
+
+return BuildTray

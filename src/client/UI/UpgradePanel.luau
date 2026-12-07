@@ -10,12 +10,16 @@
 -- B6 (construction encadrée) : ligne « Déplacer (gratuit) » pour un bâtiment posé sur un emplacement (UI/SpotPads :
 -- emplacements libres numérotés) ; un tel bâtiment sans sous-améliorations (garage, petits commerces) ouvre le panneau
 -- avec cette seule ligne.
+-- B6, partie 4 (REFONTE_UI §9.7) : ligne « Couleurs » (gratuit) pour un objet recolorable (CustomizeRules.CanRecolor ;
+-- téléski -> genre "Lift" du nuancier) : ferme le panneau et ouvre le nuancier par deps.onColors(id, genre)
+-- (UiController.OpenColors). « Couleurs » et « Déplacer » se partagent la dernière ligne (moitié chacun s'ils sont deux).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
+local CustomizeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CustomizeRules"))
 local SkillTreeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SkillTreeRules"))
 local UpgradeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("UpgradeRules"))
 
@@ -49,6 +53,7 @@ export type Deps = {
 	input: any?,
 	getUiScalePreference: (() -> number)?,
 	uiScaleChanged: any?,
+	onColors: ((id: number, kind: string) -> boolean)?, -- B6 : nuancier de l'objet (UiController.OpenColors)
 }
 
 export type Target = { id: number, kind: string, model: Instance, position: Vector3 }
@@ -75,6 +80,7 @@ local levelBar: Frame
 local levelText: TextLabel
 local levelUp: TextButton
 local moveButton: TextButton
+local colorsButton: TextButton
 local offer: Target? = nil
 local current: Target? = nil
 local pending = false
@@ -142,6 +148,15 @@ local function dots(count: number, total: number): string
 	return string.rep("●", count) .. string.rep("○", math.max(0, total - count))
 end
 
+-- Genre vu par le nuancier : un téléski est « Lift » (UiController.Customize, PaletteScreen).
+local function paletteKind(kind: string): string
+	return if kind == "TBar" then "Lift" else kind
+end
+
+local function canColor(kind: string): boolean
+	return deps.onColors ~= nil and CustomizeRules.CanRecolor(if kind == "Lift" then "TBar" else kind)
+end
+
 local function render()
 	local target = current
 	local win = window
@@ -150,6 +165,13 @@ local function render()
 	end
 	moveButton.Visible = SpotPads.CanMove(target.kind)
 	moveButton.Selectable = moveButton.Visible
+	colorsButton.Visible = canColor(paletteKind(target.kind))
+	colorsButton.Selectable = colorsButton.Visible
+	-- Dernière ligne : « Couleurs » à gauche et « Déplacer » à droite, ou l'un des deux sur toute la largeur.
+	local both = moveButton.Visible and colorsButton.Visible
+	colorsButton.Size = if both then UDim2.new(0.5, -6, 0, 52) else UDim2.new(1, 0, 0, 52)
+	moveButton.Size = colorsButton.Size
+	moveButton.Position = UDim2.new(if both then 0.5 else 0, if both then 6 else 0, 0, 120 + MAX_LINES * ROW_H)
 	local spec = UpgradeRules.Target(target.kind)
 	if spec == nil then
 		-- B6 : bâtiment sur emplacement sans sous-améliorations : seulement « Déplacer (gratuit) ».
@@ -383,6 +405,27 @@ local function build(playerGui: Instance)
 			SpotPads.OpenMove(target.id, target.kind)
 		end
 	end)
+	colorsButton = RefonteKit.Button(win.body, Strings.Refonte.Build.Colors, C.Lantern, {
+		Name = "Colors",
+		Position = UDim2.fromOffset(0, 120 + MAX_LINES * ROW_H),
+		Size = UDim2.new(1, 0, 0, 52),
+		TextColor3 = C.NightDeep,
+		Visible = false,
+		ZIndex = 24,
+	})
+	colorsButton.Activated:Connect(function()
+		local target = current
+		local open = deps.onColors
+		if target and open then
+			win.close()
+			-- Le nuancier s'ouvre après la fermeture du panneau (une seule fenêtre à la fois).
+			task.defer(function()
+				if not open(target.id, paletteKind(target.kind)) then
+					Feedback.Play("Refuse")
+				end
+			end)
+		end
+	end)
 end
 
 local function step()
@@ -445,7 +488,12 @@ function UpgradePanel.OpenOffer()
 	end
 	current = target
 	render()
-	win.open(if rows[1] and rows[1].frame.Visible then rows[1].buy else moveButton)
+	win.open(
+		if rows[1] and rows[1].frame.Visible
+			then rows[1].buy
+			elseif colorsButton.Visible then colorsButton
+			else moveButton
+	)
 end
 
 function UpgradePanel.Close()

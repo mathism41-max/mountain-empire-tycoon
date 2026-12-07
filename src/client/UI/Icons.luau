@@ -29,6 +29,7 @@ local ICONS: { [string]: IconSpec } = {
 	Journal = icon("📖"),
 	Station = icon("🌲"),
 	Settings = icon("⚙\u{FE0F}"),
+	Build = icon("🔨"), -- B6, partie 4 : tuile « Construire » (bas droite)
 	Party = icon("🎉"),
 	Speed = icon("👟"),
 	Coin = drawn("Coin"), -- pièce d'or « € » (l'emoji 🪙 n'est pas rendu par Roblox)

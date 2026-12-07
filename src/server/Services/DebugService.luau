@@ -29,6 +29,10 @@
 --   D:Invoke("Buildings", cible?)                  -> bâtiments sauvegardés + modèles présents dans Station
 --   D:Invoke("PlaceAtSpot", kind, spotId, cible?)  -> B6 : ConstructionService.PlaceAtSpot (mêmes contrôles que BuildAtSpot)
 --   D:Invoke("MoveToSpot", id, spotId, cible?)     -> B6 : ConstructionService.Move (gratuit, mêmes contrôles que BuildMove)
+--   D:Invoke("PadsUntil", padId|n?, cible?)        -> B6 : achète en série les boutons au sol du Réveil, dans l'ordre du
+--                                                    parcours (Config), jusqu'au bouton donné (inclus), n boutons, ou
+--                                                    (sans argument) jusqu'au carnet d'Émile (FreeBuildUnlocked) ;
+--                                                    crédite juste ce qui manque (raison "Debug") ; sans portée
 -- Jalon 4 (piste, téléski, ouverture) :
 --   D:Invoke("Slope", x1, z1, x2, z2, x3, z3, ..., cible?) -> SlopeService.Place (points locaux, du haut vers le bas)
 --   D:Invoke("Slope", { x1, z1, ... }, cible?)     -> idem avec un tableau plat
@@ -130,6 +134,7 @@ local World = require(ReplicatedStorage.Shared.Config.World)
 local StationRules = require(ReplicatedStorage.Shared.Utilities.StationRules)
 local BeautyRules = require(ReplicatedStorage.Shared.Utilities.BeautyRules)
 local SnowRules = require(ReplicatedStorage.Shared.Utilities.SnowRules)
+local PadRules = require(ReplicatedStorage.Shared.Utilities.PadRules)
 local Network = require(ReplicatedStorage.Shared.Types.Network)
 
 local AlphaGateService = require(script.Parent.AlphaGateService)
@@ -252,6 +257,9 @@ COMMANDS.Help = function(): Reply
 			"Refonte [cible]",
 			"Level <n> [cible]",
 			"ServeTicket [n] [cible]",
+			"PlaceAtSpot <kind> <spotId> [cible]",
+			"MoveToSpot <id> <spotId> [cible]",
+			"PadsUntil [padId|n = Notebook] [cible]  (boutons du Réveil en série, crédit automatique)",
 		},
 	}
 end
@@ -925,6 +933,82 @@ COMMANDS.ServeTicket = function(count: unknown, target: unknown): Reply
 		PadService.CountServedByHand(player)
 	end
 	return { ok = true, served = served, cents = cents }
+end
+
+-- B6 (Studio) : boutons au sol du Réveil achetés en série (PadService.BuyForDebug : mêmes effets que PadBuy, sans
+-- portée), dans l'ordre du parcours, en créditant ce qui manque. Arrêt : bouton demandé acheté, n achats, carnet
+-- d'Émile (phase FreeBuild), refus, ou bouton bloqué par une condition (Stars2 : « Reputation 80 » puis relancer).
+-- Les effets visibles (cinématique du carnet, plaques d'emplacement) arrivent au client comme en jeu.
+COMMANDS.PadsUntil = function(goal: unknown, target: unknown): Reply
+	if goal ~= nil and target == nil and typeof(goal) == "string" and PadRules.Spec(goal) == nil then
+		goal, target = nil, goal -- un seul argument qui n'est pas un bouton : c'est la cible
+	end
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	if not RunService:IsStudio() then
+		return { ok = false, error = "Studio seulement" }
+	end
+	local untilId: string? = if typeof(goal) == "string" then goal else nil
+	local count: number? = if typeof(goal) == "number" and goal == goal
+		then math.clamp(math.floor(goal), 1, 200)
+		else nil
+	if typeof(goal) == "string" and PadRules.Spec(goal) == nil then
+		return { ok = false, error = `bouton inconnu : {goal}` }
+	end
+	local bought: { string } = {}
+	local credited = 0
+	local stop = "Notebook"
+	for _ = 1, 200 do
+		if count ~= nil and #bought >= count then
+			stop = "Count"
+			break
+		end
+		local spec, why = PadService.NextForDebug(player)
+		if spec == nil then
+			stop = why or "None"
+			break
+		end
+		local balance = balanceOf(player) or 0
+		if balance < spec.price then
+			local missing = spec.price - balance
+			if not EconomyService.Credit(player, missing, "Debug") then
+				stop = "CreditRefused"
+				break
+			end
+			credited += missing
+		end
+		local ok, refusal = PadService.BuyForDebug(player, spec.id)
+		if not ok then
+			stop = `{spec.id} : {tostring(refusal)}`
+			break
+		end
+		table.insert(bought, spec.id)
+		if untilId ~= nil and spec.id == untilId then
+			stop = "Reached"
+			break
+		end
+		if spec.effect == "Notebook" then
+			stop = "Notebook"
+			break
+		end
+	end
+	local reached = (untilId == nil and count == nil and stop == "Notebook")
+		or (untilId ~= nil and stop == "Reached")
+		or (count ~= nil and stop == "Count")
+	return {
+		ok = reached,
+		error = if reached then nil else `arrêt : {stop}`,
+		stop = stop,
+		bought = bought,
+		boughtCount = #bought,
+		credited = credited,
+		creditedText = Format.Money(credited),
+		phase = player:GetAttribute(ATTR.Phase),
+		padsVisible = player:GetAttribute(ATTR.PadsVisible),
+		cents = balanceOf(player),
+	}
 end
 
 -- Lot 2 : domaine agrandi (lecture seule).

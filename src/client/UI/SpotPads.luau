@@ -340,8 +340,19 @@ end
 function SpotPads.OnResult(result: any)
 	pending = false
 	if result.ok then
-		Feedback.Play("Upgrade")
-		Components.call(deps.hud, "Toast", if result.action == "BuildMove" then T.Moved else T.Built)
+		-- B6, partie 4 : l'objet sort de la neige (BuildRise) ; toast « Point photo construit ! » (REFONTE_UI §9.3).
+		local kind = if typeof(result.kind) == "string" then result.kind else nil
+		if result.action == "BuildMove" then
+			Feedback.Play("Place")
+			Components.call(deps.hud, "Toast", T.Moved)
+		else
+			Feedback.Play("BuildRise")
+			Components.call(
+				deps.hud,
+				"Toast",
+				if kind then Strings.Fill(Strings.Refonte.Build.BuiltToast, { name = displayName(kind) }) else T.Built
+			)
+		end
 		SpotPads.Close()
 	else
 		Feedback.Play("Refuse")

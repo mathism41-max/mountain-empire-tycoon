@@ -10,6 +10,8 @@
 --                  groomer = GroomerController, menu = MenuController,
 --                  onJournal = UiController.ToggleJournal, onSettings = MenuController.Toggle,
 --                  onBoard = UiController.ToggleStationPanel,
+--                  onBuild = GuidedBuildController.Toggle, guided = GuidedBuildController,
+--                  onColors = UiController.OpenColors,
 --                  getUiScalePreference = MenuController.GetUiScale, uiScaleChanged = MenuController.UiScaleChanged })
 --   Action Interact (Carré / E)        -> Refonte.Interact()
 --   Action ToggleRewards (croix droite / R) -> Refonte.ToggleRewards()
@@ -68,6 +70,11 @@ export type Deps = {
 	onJournal: (() -> ())?,
 	onSettings: (() -> ())?,
 	onBoard: (() -> ())?,
+	-- B6, partie 4 : tuile « Construire » (menu encadré), contrôleur du menu (signal Opened : la pastille s'éteint) et
+	-- nuancier ouvert depuis la fenêtre d'amélioration (ligne « Couleurs »).
+	onBuild: (() -> ())?,
+	guided: any?,
+	onColors: ((id: number, kind: string) -> boolean)?,
 	getUiScalePreference: (() -> number)?,
 	uiScaleChanged: any?,
 }
@@ -262,6 +269,9 @@ local function onProgress(event: any)
 	elseif kind == "FreeBuildUnlocked" then
 		Feedback.Play("Star", { gui = RefonteHud.TileGui("Station") })
 		RefonteHud.Toast(S.Hud.FreeBuild)
+		-- La tuile « Construire » apparaît (phase FreeBuild) avec son nom et la pastille « ! » jusqu'à la 1re ouverture.
+		RefonteHud.SetDot("Build", -1)
+		RefonteHud.Introduce("Build")
 	end
 end
 
@@ -322,6 +332,7 @@ function Refonte.Init(dependencies: Deps)
 		input = deps.input,
 		getUiScalePreference = deps.getUiScalePreference,
 		uiScaleChanged = deps.uiScaleChanged,
+		onColors = deps.onColors,
 	}
 	RefonteHud.Init({
 		input = deps.input,
@@ -331,6 +342,7 @@ function Refonte.Init(dependencies: Deps)
 		onJournal = deps.onJournal,
 		onStation = Refonte.ToggleStation,
 		onSettings = deps.onSettings,
+		onBuild = deps.onBuild,
 		onBoost = Refonte.UseBoost,
 		autoLevelUp = deps.progress == nil,
 	})
@@ -350,6 +362,9 @@ function Refonte.Init(dependencies: Deps)
 
 	Components.connect(deps.results, onResult)
 	Components.connect(deps.progress, onProgress)
+	Components.connect(deps.guided, "Opened", function()
+		RefonteHud.SetDot("Build", 0)
+	end)
 	Components.connect(deps.cinematic, "Started", function()
 		playing = true
 		if DailyGift.IsOpen() then

@@ -61,8 +61,19 @@
 --   (libre en exploration ; en construction le contexte Build la garde pour SelectNext), clavier R (même place en
 --   AZERTY et QWERTY ; en construction, R est le zoom du contexte Build, qui le garde).
 -- - ToggleStationPanel ouvre « Ma station » (Arbre · Équipe · Tableau) quand UI/Refonte est monté (UiController).
+-- Construction encadrée (B6, partie 4 ; docs/ui/REFONTE_UI.md §9 et §16.3 point 1) : contexte Tray (priorité 2 100 :
+-- au-dessus de Build ; Sink ; inactif au départ), activé par GuidedBuildController seulement pendant le plateau
+-- « Construire », le choix de l'emplacement et les tracés de piste (PAS pendant la pose de décor, qui garde le contexte
+-- Build). Contexte distinct de Build (écart à §16.3 point 1, qui proposait de simplifier Build) : les actions de Build
+-- restent branchées sur l'ancien BuildController (rotation, tracé point par point) et se déclencheraient aussi ;
+-- Modify prend Carré (Remove dans Build) et F (zoom dans Build) sans conflit. Le Sink retient Triangle (ToggleBuild),
+-- la croix (journal, cadeau) et Carré (Interact) pendant le menu.
+--   TrayConfirm Croix / Entrée · TrayBack Rond / X, Retour arrière · TrayClose Triangle / B · TrayPrev / TrayNext croix
+--   gauche / droite, flèches · TrayTabPrev / TrayTabNext L1 / R1, Q / E (onglets ; retirer / ajouter un virage en mode
+--   Modifier) · TrayModify Carré / F (mode Modifier des tracés ; même place en AZERTY et QWERTY) · TrayStick stick gauche,
+--   WASD (ZQSD en AZERTY) : cartes et emplacements (répétition), virage choisi en mode Modifier.
 
-export type ContextName = "Explore" | "Heritage" | "Interact" | "Build" | "Cinematic" | "Groomer" | "Debug"
+export type ContextName = "Explore" | "Heritage" | "Interact" | "Build" | "Tray" | "Cinematic" | "Groomer" | "Debug"
 export type ActionName =
 	"ToggleBuild"
 	| "Confirm"
@@ -88,6 +99,15 @@ export type ActionName =
 	| "HeritageAction"
 	| "Interact"
 	| "ToggleRewards"
+	| "TrayConfirm"
+	| "TrayBack"
+	| "TrayClose"
+	| "TrayPrev"
+	| "TrayNext"
+	| "TrayTabPrev"
+	| "TrayTabNext"
+	| "TrayModify"
+	| "TrayStick"
 	| "DebugShowEconomy"
 -- Noms des valeurs de Enum.InputActionType.
 export type ActionType = "Bool" | "Direction1D" | "Direction2D" | "Direction3D" | "ViewportPosition"
@@ -345,6 +365,89 @@ local InputActions: InputActionsConfig = deepFreeze({
 						{ device = "Gamepad", up = "ButtonR2", down = "ButtonL2" },
 						{ device = "KeyboardMouse", up = "R", down = "F" },
 						{ device = "KeyboardMouse", key = "MouseWheel" }, -- à vérifier en Studio
+					},
+				},
+			},
+		},
+		{
+			-- B6, partie 4 : plateau « Construire », choix de l'emplacement, tracés de piste (GuidedBuildController).
+			name = "Tray",
+			priority = 2100,
+			sink = true,
+			enabledAtStart = false,
+			studioOnly = false,
+			actions = {
+				{
+					name = "TrayConfirm",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonA" }, -- Croix
+						{ device = "KeyboardMouse", key = "Return" },
+					},
+				},
+				{
+					name = "TrayBack",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonB" }, -- Rond
+						{ device = "KeyboardMouse", key = "X" },
+						{ device = "KeyboardMouse", key = "Backspace" },
+					},
+				},
+				{
+					name = "TrayClose",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonY" }, -- Triangle
+						{ device = "KeyboardMouse", key = "B" },
+					},
+				},
+				{
+					name = "TrayPrev",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "DPadLeft" },
+						{ device = "KeyboardMouse", key = "Left" },
+					},
+				},
+				{
+					name = "TrayNext",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "DPadRight" },
+						{ device = "KeyboardMouse", key = "Right" },
+					},
+				},
+				{
+					name = "TrayTabPrev",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonL1" },
+						{ device = "KeyboardMouse", key = "Q" }, -- « A » en AZERTY (comme RotateLeft)
+					},
+				},
+				{
+					name = "TrayTabNext",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonR1" },
+						{ device = "KeyboardMouse", key = "E" },
+					},
+				},
+				{
+					name = "TrayModify",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonX" }, -- Carré
+						{ device = "KeyboardMouse", key = "F" }, -- même place en AZERTY et QWERTY
+					},
+				},
+				{
+					name = "TrayStick",
+					type = "Direction2D",
+					bindings = {
+						{ device = "Gamepad", key = "Thumbstick1" },
+						{ device = "KeyboardMouse", up = "W", down = "S", left = "A", right = "D" }, -- ZQSD en AZERTY
 					},
 				},
 			},

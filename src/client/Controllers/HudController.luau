@@ -41,6 +41,9 @@
 --   le panneau de la station n'apparaît qu'en construction ou par l'onglet « Tableau » de Ma station
 --   (UiController.BoardChanged), à gauche de la colonne des boosts. Le bouton tactile « Construire » est caché tant
 --   que la construction est bloquée (Réveil, dameuse).
+-- - B6, partie 4 (menu « Construire » encadré) : pendant une pose de décor ouverte par le plateau (Status.guided), la
+--   barre de construction et la ligne du guide sont cachées ; le bandeau de UI/BuildTray (GuidedBuildController) les
+--   remplace. Les boutons tactiles de construction restent.
 -- - Retour du Studio Director (2026-12-07, refonte montée) : ligne de mission de l'histoire (StoryHud) cachée (le
 --   journal la garde), pas de message de bienvenue « Suis le guide » ni « Objectif atteint » de l'ancienne carte,
 --   aide de bascule du panneau de la station retirée (deps.showToggleHint : N ouvre désormais « Ma station »).
@@ -850,7 +853,8 @@ local function refreshGuide(status: BuildController.Status, device: InputControl
 		reason = status.reason,
 		pending = status.pending,
 	})
-	if view.step == "Hidden" or (refonteLayout and status.mode ~= "Build") then
+	-- B6, partie 4 : pose de décor guidée (menu « Construire ») : le bandeau de UI/BuildTray remplace la ligne du guide.
+	if view.step == "Hidden" or (refonteLayout and status.mode ~= "Build") or status.guided then
 		guide.Visible = false
 		return false
 	end
@@ -897,7 +901,8 @@ end
 local function refreshBuild()
 	local status = BuildController.GetStatus()
 	local device = InputController.GetDevice()
-	local building = status.ready and status.mode == "Build"
+	-- B6, partie 4 : pose de décor guidée : barre de construction cachée (bandeau de UI/BuildTray à la place).
+	local building = status.ready and status.mode == "Build" and not status.guided
 	local bar = refs.BuildBar
 	if bar then
 		bar.Visible = building

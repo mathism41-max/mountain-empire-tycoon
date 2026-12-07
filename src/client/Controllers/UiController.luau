@@ -41,10 +41,15 @@
 --   - Phase « Awakening » (attribut Phase) : construction bloquée (BuildController.SetBlocked("Awakening")) ; le
 --     serveur refuse déjà la pose (« Phase », DEC-048) : Triangle n'ouvre plus un mode où tout serait refusé.
 --     Invite des vestiges cachée (HeritagePrompt deps.suppressed) : retour du Studio Director, 2026-12-07.
+-- - B6, partie 4 (menu « Construire » encadré) : Refonte reçoit onBuild = GuidedBuildController.Toggle (tuile du HUD),
+--   guided = GuidedBuildController (Opened éteint la pastille) et onColors = UiController.OpenColors (ligne « Couleurs »
+--   de la fenêtre d'amélioration). Nuancier ouvert depuis le monde (`paletteFromWorld`) : pas fermé par la sortie du
+--   mode construction (on n'y est pas), mais par une cinématique ; croix bas sans Paramètres tant qu'il est ouvert.
 --
 -- API :
 --   UiController.Load(name, contract?): any?   -- module UI/<name> chargé une fois, nil si absent ou en erreur
 --   UiController.Customize()                   -- repli du bouton tactile « Couleurs » (BindUIButton refusé)
+--   UiController.OpenColors(id, kind): boolean -- B6, partie 4 : nuancier depuis la fenêtre d'amélioration (exploration)
 --   UiController.ToggleStationPanel()
 --   UiController.ToggleJournal()               -- repli (tactile : la ligne de mission ouvre le journal elle-même)
 --   UiController.IsRefonteMounted(): boolean   -- UI/Refonte monté (HUD à icônes)
@@ -72,6 +77,7 @@ local GroomerController = require(script.Parent:WaitForChild("GroomerController"
 local HeritageController = require(script.Parent:WaitForChild("HeritageController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local MenuController = require(script.Parent:WaitForChild("MenuController"))
+local GuidedBuildController = require(script.Parent:WaitForChild("GuidedBuildController"))
 local StoryController = require(script.Parent:WaitForChild("StoryController"))
 
 -- `any` : modules de l'ui-ux chargés dynamiquement ; chaque fonction est contrôlée avant usage (contrat).
@@ -126,6 +132,8 @@ local refonteWindow = false -- dernier état vu d'une fenêtre de la refonte (ge
 local boardShown = false
 local phaseBlocked = false
 local releaseTokens: { [string]: number } = {}
+local paletteFromWorld = false -- nuancier ouvert depuis la fenêtre d'amélioration (hors mode construction)
+local syncInteractContextLater: () -> () = function() end -- = syncInteractContext (défini plus bas)
 
 local function paletteText(key: string): string
 	local source = (Strings :: any).Palette
@@ -257,8 +265,14 @@ local function onPaletteOpened()
 end
 
 local function onPaletteClosed()
+	local fromWorld = paletteFromWorld
+	paletteFromWorld = false
 	releaseWhenKeysUp(PAUSE_REASON, paletteOpen, function()
 		BuildController.SetPaused(PAUSE_REASON, false)
+		if fromWorld then
+			MenuController.SetGamepadSuppressed(PAUSE_REASON, false)
+			syncInteractContextLater()
+		end
 	end)
 end
 
@@ -295,6 +309,33 @@ function UiController.Customize()
 			"error"
 		)
 	end
+end
+
+-- B6, partie 4 : nuancier d'un objet posé, ouvert par la ligne « Couleurs » de la fenêtre d'amélioration (exploration).
+-- Faux (et message d'erreur) si l'objet n'est pas recolorable ou si le nuancier ne peut pas s'ouvrir.
+function UiController.OpenColors(id: number, kind: string): boolean
+	local screen = palette
+	if screen == nil or paletteOpen() or CinematicController.IsPlaying() then
+		return false
+	end
+	if not CustomizeRules.CanRecolor(if kind == "Lift" then "TBar" else kind) then
+		BuildController.Message:Fire(paletteText("NotRecolorable"), "error")
+		return false
+	end
+	paletteFromWorld = true
+	local ok, opened, reason = safeCall("PaletteScreen", screen, "Open", { id = id, kind = kind })
+	if not ok or opened ~= true then
+		paletteFromWorld = false
+		BuildController.Message:Fire(
+			if typeof(reason) == "string" then reason else paletteText("NotRecolorable"),
+			"error"
+		)
+		return false
+	end
+	MenuController.SetGamepadSuppressed(PAUSE_REASON, true)
+	-- Carré / E servent au nuancier : plus d'invite « Améliorer » (elle rouvrirait la fenêtre d'amélioration).
+	InputController.SetContext("Interact", false)
+	return true
 end
 
 -- ===== Panneau de la station =====
@@ -410,9 +451,14 @@ end
 -- Contexte Interact (Sink sur Carré / E) seulement quand une invite de la refonte existe, hors fenêtre et cinématique.
 local function syncInteractContext()
 	local ok, target = refonteCall("GetInteractTarget")
-	local active = ok and typeof(target) == "string" and not refonteWindow and not CinematicController.IsPlaying()
+	local active = ok
+		and typeof(target) == "string"
+		and not refonteWindow
+		and not paletteFromWorld
+		and not CinematicController.IsPlaying()
 	InputController.SetContext("Interact", active)
 end
+syncInteractContextLater = syncInteractContext
 
 -- Fenêtre de la refonte ouverte : gel (construction, caméra, personnage) et croix bas sans Paramètres ; levée une
 -- fois les touches relâchées (au plus RELEASE_TIMEOUT s), comme le journal. Idempotent : relu après chaque touche
@@ -527,6 +573,9 @@ local function mountRefonte()
 		onJournal = UiController.ToggleJournal,
 		onSettings = MenuController.Toggle,
 		onBoard = toggleBoard,
+		onBuild = GuidedBuildController.Toggle,
+		guided = GuidedBuildController,
+		onColors = UiController.OpenColors,
 		getUiScalePreference = MenuController.GetUiScale,
 		uiScaleChanged = MenuController.UiScaleChanged,
 	})
@@ -597,7 +646,7 @@ function UiController.Start()
 	end
 	-- Sortie du mode construction (blocage, réapparition…) ou cinématique : le nuancier se ferme sans appliquer.
 	BuildController.StateChanged:Connect(function()
-		if paletteOpen() and BuildController.GetStatus().mode ~= "Build" then
+		if paletteOpen() and not paletteFromWorld and BuildController.GetStatus().mode ~= "Build" then
 			closePalette()
 		end
 	end)

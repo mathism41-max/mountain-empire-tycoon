@@ -227,10 +227,6 @@ local function colorEffect(name: string, props: { [string]: any }): ColorCorrect
 	return effect
 end
 
-local function handOf(pivot: CFrame, degrees: number, side: number): Vector3
-	return (pivot * CFrame.new(side * 1.42, 4.2, 0) * CFrame.Angles(math.rad(degrees), 0, 0) * CFrame.new(0, -2.1, 0)).Position
-end
-
 -- ===== Construction =====
 
 function OpeningScene.Build(ctx: SceneContext): Scene
@@ -351,10 +347,10 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 	local anchorB = seatPos - outward * 16 + up * 17
 	local seatModel, _, seatMiddle = Props.HangingSeat(anchorA, anchorB, seatPos.Y)
 	local seatFrame = CFrame.lookAt(seatMiddle, seatMiddle + outward)
+	-- Tout ce qui pend se balance (remplaçant : Seat, Hanger ; modèle P7 : Seat, Hanger, Frame, SeatSnow).
 	local swinging: { { part: BasePart, rel: CFrame } } = {}
-	for _, name in { "Seat", "Hanger" } do
-		local part = seatModel:FindFirstChild(name)
-		if part and part:IsA("BasePart") then
+	for _, part in seatModel:GetDescendants() do
+		if part:IsA("BasePart") and part.Name ~= "Cable" and part.Name ~= "Pylon" then
 			table.insert(swinging, { part = part, rel = seatFrame:ToObjectSpace(part.CFrame) })
 		end
 	end
@@ -423,7 +419,7 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 	Props.PoseArm(client, "Right", 80)
 	local coin = Props.Coin()
 	coin.Parent = future
-	local coinFrom = handOf(clientCF, 80, 1)
+	local coinFrom = Props.HandOf(client, "Right", 80)
 	local coinTo = (subjects.Counter * CFrame.new(0.6, 3.6, -1.4)).Position
 	local function placeCopy(copy: Model?, fallback: Props.Rig?, feet: CFrame)
 		if copy then
@@ -586,7 +582,7 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 			local u = ShotRules.PropProgress(slows, t, beats.LetterFrom, beats.LetterTo)
 			local arm = 15 + 65 * u
 			Props.PoseArm(marcel, "Right", arm)
-			local hand = handOf(subjects.Marcel, arm, 1)
+			local hand = Props.HandOf(marcel, "Right", arm)
 			local height = 1.15 + 1.15 * u
 			letter.Size = Vector3.new(1.7, height, 0.05)
 			local center = hand + up * (height / 2 - 0.1) + outward * 0.3

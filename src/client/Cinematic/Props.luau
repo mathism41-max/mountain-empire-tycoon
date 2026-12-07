@@ -20,17 +20,19 @@ local BuildingModels = require(Shared:WaitForChild("Utilities"):WaitForChild("Bu
 
 local FOLDER_NAME = "MET_CinematicProps"
 
--- Modèles de l'Art attendus (aucun n'existe le 2026-12-07 : remplaçants).
+-- Modèles de l'Art. Importés (P7, docs/reports/import-p7-2026-12-07.md) : Émile, Marcel (pivot entre les pieds, face
+-- -Z ; bras LeftArm / RightArm, pièces tenues avec l'attribut HeldBy) et le siège du vieux télésiège (pivot sur le
+-- câble, dans la pince). Les autres attendent encore l'Art : remplaçants.
 local ASSETS: { [string]: string } = table.freeze({
-	Emile = "Characters/MET_NPC_Emile_Back",
-	Marcel = "Characters/MET_NPC_Marcel",
+	Emile = "Characters/MET_Char_Emile_A",
+	Marcel = "Characters/MET_Char_Marcel_A",
 	Skier = "Characters/MET_NPC_Skier_A",
 	Curtain = "Props/MET_Prop_MetalCurtain",
 	Letter = "Props/MET_Prop_EmileLetter",
 	Notebook = "Props/MET_Prop_EmileNotebook",
 	Plaque = "Props/MET_Prop_PadPlate_8",
 	StreetLamp = "Props/MET_Prop_OldStreetLamp",
-	HangingSeat = "Props/MET_Prop_OldChairSeat",
+	HangingSeat = "Lift/MET_Lift_ChairSeat_A",
 	Coin = "Props/MET_Prop_Coin",
 })
 
@@ -212,12 +214,57 @@ function Props.PoseArm(rig: Rig, side: "Right" | "Left", degrees: number)
 	end
 end
 
+-- Position de la main d'un bras levé de `degrees` (même calcul que PoseArm, sans rien bouger) : la pièce
+-- "<Side>Hand" tenue par le bras si le modèle en a une (modèles P7), sinon le bout du bras.
+function Props.HandOf(rig: Rig, side: "Right" | "Left", degrees: number): Vector3
+	local name = `{side}Arm`
+	local part, rest = rig.parts[name], rig.base[name]
+	if part == nil or rest == nil then
+		local sign = if side == "Right" then 1 else -1
+		return (rig.pivot * CFrame.new(sign * 1.42, 4.2, 0) * CFrame.Angles(math.rad(degrees), 0, 0) * CFrame.new(
+			0,
+			-2.1,
+			0
+		)).Position
+	end
+	local shoulder = rest * CFrame.new(0, part.Size.Y / 2, 0)
+	local pose = shoulder * CFrame.Angles(math.rad(degrees), 0, 0) * CFrame.new(0, -part.Size.Y / 2, 0)
+	local hand, handRest = rig.parts[`{side}Hand`], rig.base[`{side}Hand`]
+	if hand and handRest and hand:GetAttribute("HeldBy") == name then
+		return (rig.pivot * pose * rest:ToObjectSpace(handRest)).Position
+	end
+	return (rig.pivot * pose * CFrame.new(0, -part.Size.Y / 2, 0)).Position
+end
+
+-- Modèle de l'Art : cache les accessoires que la scène ne veut pas (lanterne de Marcel au carnet, carnet). Les pièces
+-- restent (PoseArm les déplace) mais sont invisibles et leur lumière éteinte.
+local function hideUnwanted(model: Model, style: MannequinStyle)
+	local hidden: { [string]: boolean } = {}
+	if not style.lantern then
+		hidden.Lantern, hidden.LanternFrame = true, true
+	end
+	if not style.notebook then
+		hidden.Notebook, hidden.NotebookPages, hidden.Cord = true, true, true
+	end
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") and hidden[descendant.Name] then
+			descendant.Transparency = 1
+			for _, light in descendant:GetDescendants() do
+				if light:IsA("Light") then
+					light.Enabled = false
+				end
+			end
+		end
+	end
+end
+
 -- ===== Personnages =====
 
 -- Mannequin aux proportions R15 (≈ 5,3 studs), pivot aux pieds, face avant = -Z.
 function Props.Mannequin(name: string, style: MannequinStyle): Rig
 	local asset = Props.FromAsset(name)
 	if asset then
+		hideUnwanted(asset, style)
 		asset.Parent = Props.Folder()
 		return rigFrom(asset)
 	end
@@ -584,7 +631,9 @@ function Props.Glow(at: Vector3): (Model, BillboardGui)
 end
 
 -- Vieux siège du télésiège d'Émile suspendu à un câble entre un pylône rouillé et la gare (le siège se balance).
--- Renvoie le modèle et la pièce « Seat » (et son point d'accroche) pour l'animer.
+-- Renvoie le modèle, la pièce « Seat » et le point d'accroche (pivot du balancement). Modèle de l'Art (P7) : pivot
+-- sur le câble, face -Z le long du câble ; posé par PivotTo(point du câble), balancé autour de ce point. Toutes les
+-- pièces du modèle autres que "Cable" et "Pylon" se balancent (OpeningScene).
 function Props.HangingSeat(anchorA: Vector3, anchorB: Vector3, groundA: number): (Model, BasePart, Vector3)
 	local model = Instance.new("Model")
 	model.Name = "Prop_HangingSeat"
@@ -608,11 +657,20 @@ function Props.HangingSeat(anchorA: Vector3, anchorB: Vector3, groundA: number):
 		Enum.Material.CorrodedMetal
 	)
 	local seatModel = Props.FromAsset("HangingSeat")
-	local found = if seatModel then seatModel:FindFirstChildWhichIsA("BasePart", true) else nil
+	local found = if seatModel
+		then (seatModel:FindFirstChild("Seat", true) or seatModel:FindFirstChildWhichIsA("BasePart", true))
+		else nil
 	local seat: BasePart
-	if seatModel and found then
+	if seatModel and found and found:IsA("BasePart") then
+		-- Point du câble au milieu de la portée ; face avant le long du câble, à plat (siège droit au repos).
+		local onCable = anchorA:Lerp(anchorB, 0.5)
+		local along = Vector3.new(anchorB.X - anchorA.X, 0, anchorB.Z - anchorA.Z)
+		local facing = if along.Magnitude > 1e-3 then CFrame.lookAt(onCable, onCable + along) else CFrame.new(onCable)
+		seatModel:PivotTo(facing)
+		seatModel.Name = "Chair"
 		seatModel.Parent = model
 		seat = found
+		middle = onCable
 	else
 		seat = Props.Part(
 			model,

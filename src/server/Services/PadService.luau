@@ -22,12 +22,15 @@
 -- API publique (serveur) :
 --   PadService.IsAwakening(player): boolean
 --   PadService.CountServedByHand(player)          -- CounterService : client encaissé par le joueur
+--   PadService.NextForDebug(player): (PadSpec?, string?)   -- Studio : prochain bouton du parcours (ordre de la Config)
+--   PadService.BuyForDebug(player, padId): (ok, refus, prix) -- Studio : achat SANS contrôle de portée (MET_Debug PadsUntil)
 -- Remote : PadBuy. Attributs Player : Phase, PadsVisible, PadsBought, PadsTotal. Modèles Station/Pad_<PadId> : copie de
 -- MET_Assets.Pads.MET_Pad_Small ou MET_Pad_Work (PadRules.ModelKind, attribut PadSize = côté en studs), repli greybox
 -- carré si l'Art est absent ; pivot au centre de la dalle, au sol (PadModels.CreatePad). Aucun texte ALPIKA (DEC-050).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local BuildGeometry = require(Shared.Utilities.BuildGeometry)
@@ -281,7 +284,7 @@ end
 
 -- ===== Remote =====
 
-local function buy(player: Player, padId: string): (boolean, any, number?, number?)
+local function buy(player: Player, padId: string, skipReach: boolean?): (boolean, any, number?, number?)
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
 		return false, "NotLoaded", nil, nil
@@ -296,7 +299,7 @@ local function buy(player: Player, padId: string): (boolean, any, number?, numbe
 	end
 	local here = ValleyService.GetCharacterLocal(player)
 	local plate = studs(ValleyTemplate.Spots[LANE_SPOT[spec.lane]])
-	if here == nil or (here - plate).Magnitude > PAD_REACH then
+	if skipReach ~= true and (here == nil or (here - plate).Magnitude > PAD_REACH) then
 		return false, "TooFar", spec.price, nil
 	end
 	if data.cents < spec.price then
@@ -354,6 +357,49 @@ local function onPadBuy(player: Player, padIdArg: unknown)
 			xp = xp,
 		} :: ClientContract.ActionResult
 	)
+end
+
+-- ===== Studio (MET_Debug PadsUntil) =====
+
+-- Prochain bouton du parcours : parmi les boutons visibles et ouverts, le premier dans l'ordre de la Config (l'ordre
+-- du parcours conseillé). Sinon (nil, raison) : "Phase" (Réveil fini), "NotLoaded", ou la condition du premier
+-- bouton visible ("Stars2", "Requires"), "None" s'il n'y a plus rien.
+function PadService.NextForDebug(player: Player): (PadSpec?, string?)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return nil, "NotLoaded"
+	end
+	local data = profile.Data
+	if not PadRules.IsActive(data.onboarding) then
+		return nil, "Phase"
+	end
+	local visible = PadRules.Visible(data.onboarding)
+	local blocked: string? = nil
+	for _, spec in EconomyProgression.Pads do
+		if (visible :: any)[spec.lane] == spec then
+			local condition = PadRules.Condition(spec, data.onboarding, data.stars)
+			if condition == "" then
+				return spec, nil
+			end
+			blocked = blocked or condition
+		end
+	end
+	return nil, blocked or "None"
+end
+
+-- Achat d'un bouton comme PadBuy, SANS contrôle de portée ni intervalle (Studio seulement : refus "Studio" ailleurs).
+-- Mêmes règles sinon (Réveil, bouton visible et ouvert, prix de la Config, état avant argent, XP, événements).
+function PadService.BuyForDebug(player: Player, padId: string): (boolean, any, number?)
+	if not RunService:IsStudio() then
+		return false, "Studio", nil
+	end
+	local ok, refusal, cost = buy(player, padId, true)
+	Net.FireClient(
+		Network.Names.ActionResult,
+		player,
+		{ action = "PadBuy", ok = ok, error = refusal, cost = cost, padId = padId } :: ClientContract.ActionResult
+	)
+	return ok, refusal, cost
 end
 
 function PadService.Init() end

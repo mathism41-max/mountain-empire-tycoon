@@ -71,6 +71,7 @@ export type Deps = {
 	onJournal: (() -> ())?,
 	onStation: (() -> ())?,
 	onSettings: (() -> ())?,
+	onBuild: (() -> ())?, -- B6, partie 4 : tuile « Construire » (menu encadré), visible après le carnet d'Émile
 	onBoost: ((kind: string) -> ())?,
 	autoLevelUp: boolean?, -- vrai si aucun ProgressEvent n'arrive : le passage de niveau se déduit de l'attribut Level
 }
@@ -448,6 +449,14 @@ local function layoutBoard()
 	boardGoal.Position = UDim2.fromOffset(layout.goalX, 8)
 end
 
+-- Tuile « Construire » : seulement en construction libre (le Réveil se joue aux boutons au sol).
+local function refreshBuildTile()
+	local entry = tiles.Build
+	if entry then
+		entry.button.Visible = RefonteView.Phase() == "FreeBuild"
+	end
+end
+
 -- ===== Construction =====
 
 local function build(playerGui: Instance)
@@ -470,6 +479,31 @@ local function build(playerGui: Instance)
 	tile("Journal", columnTop + 88, Enum.KeyCode.DPadLeft, "J", deps.onJournal)
 	tile("Station", columnTop + 176, Enum.KeyCode.DPadUp, "N", deps.onStation)
 	tile("Settings", columnTop + 264, Enum.KeyCode.DPadDown, "P", deps.onSettings)
+
+	-- « Construire » (bas droite, Triangle / B) : visible seulement en construction libre (après le carnet d'Émile).
+	-- Tactile et souris : la toucher ouvre ou ferme le menu (même effet que Triangle). Nom à gauche de l'icône.
+	local buildTile = RefonteKit.IconTile(parent, "Build", Enum.KeyCode.ButtonY, "B", {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -MARGIN_X, 1, -MARGIN_Y),
+		Size = UDim2.fromOffset(TILE, TILE),
+		Visible = false,
+	})
+	buildTile.name.AnchorPoint = Vector2.new(1, 0.5)
+	buildTile.name.Position = UDim2.new(0, -12, 0.5, 0)
+	buildTile.name.Text = S.Hud.Build
+	buildTile.button.Activated:Connect(function()
+		Feedback.Play("UiConfirm", { gui = buildTile.button })
+		if deps.onBuild then
+			deps.onBuild()
+		end
+	end)
+	buildTile.button.MouseEnter:Connect(function()
+		buildTile.name.Visible = true
+	end)
+	buildTile.button.MouseLeave:Connect(function()
+		buildTile.name.Visible = false
+	end)
+	tiles.Build = buildTile
 
 	-- Solde (bas gauche).
 	balanceFrame = Components.panel(parent, {
@@ -817,7 +851,10 @@ function RefonteHud.Init(dependencies: Deps)
 		[ATTR.Xp] = refreshLevel,
 		[ATTR.XpNeeded] = refreshLevel,
 		[ATTR.Stars] = refreshStars,
-		[ATTR.Phase] = refreshBoard,
+		[ATTR.Phase] = function()
+			refreshBoard()
+			refreshBuildTile()
+		end,
 		[ATTR.PadsBought] = refreshBoard,
 		[ATTR.PadsTotal] = refreshBoard,
 		[ATTR.BoostStock] = refreshBoosts,
@@ -835,6 +872,7 @@ function RefonteHud.Init(dependencies: Deps)
 	lastLevel = RefonteView.Number(ATTR.Level)
 	refreshStars()
 	refreshBoard()
+	refreshBuildTile()
 	refreshBoosts()
 	refreshGiftDot()
 	refreshKeys()
