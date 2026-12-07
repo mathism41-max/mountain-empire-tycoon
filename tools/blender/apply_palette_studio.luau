@@ -68,10 +68,16 @@ local PALETTE: { [string]: Entry } = {
 	HairBrown = { material = "SmoothPlastic", color = "5B3A29", collide = false }, -- cheveux chatains (Lea)
 	FabricBlue = { material = "Fabric", color = "2F6FD6", collide = false }, -- fanions en toile bleus (version 3)
 	FabricGreen = { material = "Fabric", color = "2FA84F", collide = false }, -- fanions en toile verts (version 3)
+	Anchor = { material = "SmoothPlastic", color = "F4F7FB", collide = false }, -- repere d'origine invisible du grand chalet (boite commune des blocs)
 }
 
 -- Modèles sans aucune collision (décor fin, horizon) et fidélité de collision par famille (Box sinon).
 local NO_COLLIDE: { [string]: boolean } = {
+	MET_Pad_Footprint_A = true,
+	MET_Pad_GuideArrow_A = true,
+	MET_Char_Helmet_A = true,
+	MET_Char_Goggles_A = true,
+	MET_Char_Beanie_A = true,
 	MET_Lift_TBar_Extended = true,
 	MET_Lift_TBar_Retracted = true,
 	MET_Sign_Marker_A = true,
@@ -87,11 +93,6 @@ local NO_COLLIDE: { [string]: boolean } = {
 	MET_Horizon_Peak_E = true,
 	MET_Horizon_FarRange_A = true,
 	MET_Horizon_FarRange_B = true,
-	MET_Pad_Footprint_A = true,
-	MET_Pad_GuideArrow_A = true,
-	MET_Char_Helmet_A = true,
-	MET_Char_Goggles_A = true,
-	MET_Char_Beanie_A = true,
 	MET_Char_Emile_A = true,
 	MET_Char_Marcel_A = true,
 	MET_Lift_ChairSeat_A = true,
@@ -100,8 +101,17 @@ local NO_COLLIDE: { [string]: boolean } = {
 	MET_NPC_Tourist_A = true,
 	MET_NPC_Expert_A = true,
 	MET_Char_Lea_A = true,
+	MET_SummitChalet_01_Foundation = true, -- grand chalet : collisions par Parts simples (finish_summit_chalet_studio.luau)
+	MET_SummitChalet_02_Frame = true, -- grand chalet : collisions par Parts simples (finish_summit_chalet_studio.luau)
+	MET_SummitChalet_03_Ground = true, -- grand chalet : collisions par Parts simples (finish_summit_chalet_studio.luau)
 }
 local FIDELITY: { [string]: Enum.CollisionFidelity } = {
+	MET_Pad_Small = Enum.CollisionFidelity.Default,
+	MET_Pad_Work = Enum.CollisionFidelity.Default,
+	MET_Bld_PhotoSpot_A = Enum.CollisionFidelity.Default,
+	MET_Bld_SkiLockers_A = Enum.CollisionFidelity.Default,
+	MET_Bld_SledRun_A = Enum.CollisionFidelity.Default,
+	MET_Bld_MulledWine_A = Enum.CollisionFidelity.Default,
 	MET_Building_Rental_L1 = Enum.CollisionFidelity.Default,
 	MET_Building_Rental_L2 = Enum.CollisionFidelity.Default,
 	MET_Building_Cafe_L1 = Enum.CollisionFidelity.Default,
@@ -130,13 +140,7 @@ local FIDELITY: { [string]: Enum.CollisionFidelity } = {
 	MET_Landmark_Watchtower_A = Enum.CollisionFidelity.Default,
 	MET_Landmark_Chapel_A = Enum.CollisionFidelity.Default,
 	MET_Landmark_WelcomeArch_A = Enum.CollisionFidelity.Default,
-	MET_Pad_Small = Enum.CollisionFidelity.Default,
-	MET_Pad_Work = Enum.CollisionFidelity.Default,
 	MET_Pad_Spot_A = Enum.CollisionFidelity.Default,
-	MET_Bld_PhotoSpot_A = Enum.CollisionFidelity.Default,
-	MET_Bld_SkiLockers_A = Enum.CollisionFidelity.Default,
-	MET_Bld_SledRun_A = Enum.CollisionFidelity.Default,
-	MET_Bld_MulledWine_A = Enum.CollisionFidelity.Default,
 	MET_Bld_PhotoSpot_A_Look2 = Enum.CollisionFidelity.Default,
 	MET_Bld_SkiLockers_A_Look2 = Enum.CollisionFidelity.Default,
 	MET_Bld_SledRun_A_Look2 = Enum.CollisionFidelity.Default,

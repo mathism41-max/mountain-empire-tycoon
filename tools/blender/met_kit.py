@@ -81,7 +81,14 @@ PALETTE = {
     # Lot V1 (paliers visuels DEC-056) : fanions en toile de la version 3 (couleurs des pistes verte et bleue ; rouge = Fabric)
     "FabricBlue": ("2F6FD6", "Fabric",       0.95, 0.0, False, "fanions en toile bleus (version 3)"),
     "FabricGreen":("2FA84F", "Fabric",       0.95, 0.0, False, "fanions en toile verts (version 3)"),
+    # Lot GC (grand chalet du sommet, DEC-057) : repere d'origine commun des blocs (2 micro-tetraedres aux coins de la
+    # boite 64 x 48 x 48 studs) ; Transparency 1 posee par tools/blender/finish_summit_chalet_studio.luau
+    "Anchor":     ("F4F7FB", "SmoothPlastic",0.90, 0.0, False, "repere d'origine invisible du grand chalet (boite commune des blocs)"),
 }
+
+# Modeles dont AUCUNE MeshPart ne doit collisionner (les collisions viennent de Parts simples posees par un script de
+# finition) : ajoutes a NO_COLLIDE de apply_palette_studio.luau. Rempli par tools/blender/model_summit_chalet.py.
+EXTRA_NO_COLLIDE = ["MET_SummitChalet_01_Foundation", "MET_SummitChalet_02_Frame", "MET_SummitChalet_03_Ground"]
 
 def hex_rgb(h):
     """Hex sRGB -> RGB lineaire (couleurs Blender)."""
@@ -469,6 +476,41 @@ def render_to(scene, path):
 FAMILY_FIDELITY_LUAU = {"nature": "Hull", "cliffs": "Default", "buildings": "Default", "lift": "Default", "equipment": "Default",
                         "landmarks": "Default", "pads": "Default"}
 
+LOT_TXT = {"P1": "P1 — objets du prototype", "P2": "P2 — ambiance de station", "P3": "P3 — sommets, horizon, falaises (phase 3)",
+           "P4": "P4 — idées de l'Art Bible §26, lot A, et compléments de piste (phase 3)",
+           "P5": "P5 — refonte : plaques d'achat d'Émile, guidage et couvre-chefs du personnel (DEC-050, Art Bible §29)",
+           "P6": "P6 — construction encadrée : plaque d'emplacement au plan d'Émile (DEC-051, Art Bible §29)",
+           "P7": "P7 — cinématiques v2 : Émile, Marcel et le vieux siège du télésiège d'Émile (écarts E2 et E4)",
+           "P8": "P8 — construction encadrée B6 : les 4 petits endroits (point photo, casiers, luge des enfants, vin chaud)",
+           "P9": "P9 — PNJ modélisés : 4 archétypes de visiteurs (skieur, enfant, touriste, expert) et Léa à l'accueil",
+           "V1": "V1 — paliers visuels (DEC-056) : versions 2 des petits endroits, du panneau d'accueil et du garage, garage v3, fanions v1 à v3",
+           "GC": "GC — grand chalet du sommet (DEC-057) : blocs 1 à 3, échafaudage et tas (`tools/blender/model_summit_chalet.py` ; "
+                 "taille des blocs = géométrie visible, boîte d'import commune 64 × 48 × 48)"}
+
+
+def write_catalogue(root, catalog):
+    """Index lisible assets/models/CATALOGUE.md a partir de catalog.json (genere, ne pas editer a la main)."""
+    NL = chr(10)
+    rows = ["# Catalogue du kit visuel (généré par `tools/blender/build_assets.py` et `tools/blender/model_summit_chalet.py`)" + NL,
+            "Statut de tous les objets : **généré + exporté + FBX relu dans Blender** ; l'état d'import dans Studio est donné par chaque fiche.",
+            "Taille attendue dans Studio = X × Y (hauteur) × Z, en studs (1 stud = 0,28 m). Fiche détaillée : colonne « Fiche ». "
+            "Après import : `tools/blender/apply_palette_studio.luau` (matières, couleurs, collisions)." + NL]
+    for lt in LOT_TXT:
+        items_l = [(k, v) for k, v in catalog.items() if v["lot"] == lt]
+        if not items_l:
+            continue
+        rows.append(f"## {LOT_TXT[lt]} ({len(items_l)} objets)" + NL)
+        rows.append("| Objet | Modèle | Triangles / budget | MeshParts | Size Studio (studs) | Fiche | Contrôle |" + NL + "|---|---|---|---|---|---|---|")
+        for k, v in items_l:
+            dx, dy, dz = v["dims_studs"]
+            rows.append(f"| {v['title']} | `{v['name']}` | {v['triangles']} / {v['budget']} | {v['parts']} | "
+                        f"{str(dx).replace('.', ',')} × {str(dz).replace('.', ',')} × {str(dy).replace('.', ',')} | "
+                        f"[{os.path.basename(v['fiche'])}]({v['fiche'].replace('assets/models/', '')}) | {v['check']} |")
+        rows.append("")
+    with open(os.path.join(root, "assets", "models", "CATALOGUE.md"), "w", encoding="utf-8") as f:
+        f.write(NL.join(rows) + NL)
+
+
 def write_luau(path):
     """Genere tools/blender/apply_palette_studio.luau a partir de PALETTE et REGISTRY (source unique)."""
     L = ["--!strict",
@@ -492,6 +534,8 @@ def write_luau(path):
     for v in REGISTRY.values():
         if v["collide_all"] is False:
             L.append(f"\t{v['name']} = true,")
+    for name in EXTRA_NO_COLLIDE:
+        L.append(f"\t{name} = true, -- grand chalet : collisions par Parts simples (finish_summit_chalet_studio.luau)")
     L.append("}")
     L.append("local FIDELITY: { [string]: Enum.CollisionFidelity } = {")
     for v in REGISTRY.values():

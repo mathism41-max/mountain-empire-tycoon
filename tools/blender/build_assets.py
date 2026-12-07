@@ -187,32 +187,6 @@ with open(catalog_path, "w", encoding="utf-8") as f:
     json.dump(dict(sorted(catalog.items(), key=lambda kv: (kv[1]["lot"], kv[1]["family"], kv[0]))), f, indent=1, ensure_ascii=False)
 K.write_luau(os.path.join(HERE, "apply_palette_studio.luau"))
 
-# Index lisible du catalogue (genere, ne pas editer a la main)
-LOT_TXT = {"P1": "P1 — objets du prototype", "P2": "P2 — ambiance de station", "P3": "P3 — sommets, horizon, falaises (phase 3)",
-           "P4": "P4 — idées de l'Art Bible §26, lot A, et compléments de piste (phase 3)",
-           "P5": "P5 — refonte : plaques d'achat d'Émile, guidage et couvre-chefs du personnel (DEC-050, Art Bible §29)",
-           "P6": "P6 — construction encadrée : plaque d'emplacement au plan d'Émile (DEC-051, Art Bible §29)",
-           "P7": "P7 — cinématiques v2 : Émile, Marcel et le vieux siège du télésiège d'Émile (écarts E2 et E4)",
-           "P8": "P8 — construction encadrée B6 : les 4 petits endroits (point photo, casiers, luge des enfants, vin chaud)",
-           "P9": "P9 — PNJ modélisés : 4 archétypes de visiteurs (skieur, enfant, touriste, expert) et Léa à l'accueil",
-           "V1": "V1 — paliers visuels (DEC-056) : versions 2 des petits endroits, du panneau d'accueil et du garage, garage v3, fanions v1 à v3"}
-NL = chr(10)
-rows = ["# Catalogue du kit visuel (généré par `tools/blender/build_assets.py`)" + NL,
-        "Statut de tous les objets : **généré + exporté + FBX relu dans Blender** ; aucun n'est encore importé dans Studio (D7 : import manuel).",
-        "Taille attendue dans Studio = X × Y (hauteur) × Z, en studs (1 stud = 0,28 m). Fiche détaillée : colonne « Fiche ». "
-        "Après import : `tools/blender/apply_palette_studio.luau` (matières, couleurs, collisions)." + NL]
-for lt in ("P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "V1"):
-    items_l = [(k, v) for k, v in catalog.items() if v["lot"] == lt]
-    if not items_l:
-        continue
-    rows.append(f"## {LOT_TXT[lt]} ({len(items_l)} objets)" + NL)
-    rows.append("| Objet | Modèle | Triangles / budget | MeshParts | Size Studio (studs) | Fiche | Contrôle |" + NL + "|---|---|---|---|---|---|---|")
-    for k, v in items_l:
-        dx, dy, dz = v["dims_studs"]
-        rows.append(f"| {v['title']} | `{v['name']}` | {v['triangles']} / {v['budget']} | {v['parts']} | "
-                    f"{str(dx).replace('.', ',')} × {str(dz).replace('.', ',')} × {str(dy).replace('.', ',')} | "
-                    f"[{os.path.basename(v['fiche'])}]({v['fiche'].replace('assets/models/', '')}) | {v['check']} |")
-    rows.append("")
-with open(os.path.join(root, "assets", "models", "CATALOGUE.md"), "w", encoding="utf-8") as f:
-    f.write(NL.join(rows) + NL)
+# Index lisible du catalogue (genere, ne pas editer a la main) : met_kit.write_catalogue (partage avec model_summit_chalet.py)
+K.write_catalogue(root, catalog)
 print(f"BUILD_DONE assets={len(ids)} echecs={failures}", flush=True)

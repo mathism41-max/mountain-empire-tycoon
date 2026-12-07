@@ -1,4 +1,148 @@
 {
+ "summit_chalet_01_foundation": {
+  "name": "MET_SummitChalet_01_Foundation",
+  "title": "Grand chalet, bloc 1 : fondations en pierre",
+  "lot": "GC",
+  "family": "buildings",
+  "triangles": 2468,
+  "budget": 2500,
+  "parts": 4,
+  "dims_m": [
+   13.16,
+   10.276,
+   1.821
+  ],
+  "dims_studs": [
+   47.0,
+   36.7,
+   6.5
+  ],
+  "fbx": "assets/models/buildings/summit_chalet_01_foundation.fbx",
+  "blend": "assets/blender/buildings/summit_chalet.blend",
+  "fiche": "assets/models/buildings/summit_chalet_01_foundation_FICHE.md",
+  "preview": "assets/models/buildings/summit_chalet_sheet.png",
+  "check": "OK"
+ },
+ "summit_chalet_02_frame": {
+  "name": "MET_SummitChalet_02_Frame",
+  "title": "Grand chalet, bloc 2 : plancher et charpente",
+  "lot": "GC",
+  "family": "buildings",
+  "triangles": 4328,
+  "budget": 4500,
+  "parts": 4,
+  "dims_m": [
+   13.223,
+   10.304,
+   11.07
+  ],
+  "dims_studs": [
+   47.23,
+   36.8,
+   39.54
+  ],
+  "fbx": "assets/models/buildings/summit_chalet_02_frame.fbx",
+  "blend": "assets/blender/buildings/summit_chalet.blend",
+  "fiche": "assets/models/buildings/summit_chalet_02_frame_FICHE.md",
+  "preview": "assets/models/buildings/summit_chalet_sheet.png",
+  "check": "OK"
+ },
+ "summit_chalet_03_ground": {
+  "name": "MET_SummitChalet_03_Ground",
+  "title": "Grand chalet, bloc 3 : murs du rez et entrée",
+  "lot": "GC",
+  "family": "buildings",
+  "triangles": 4449,
+  "budget": 5500,
+  "parts": 11,
+  "dims_m": [
+   12.572,
+   9.776,
+   5.359
+  ],
+  "dims_studs": [
+   44.9,
+   34.91,
+   19.14
+  ],
+  "fbx": "assets/models/buildings/summit_chalet_03_ground.fbx",
+  "blend": "assets/blender/buildings/summit_chalet.blend",
+  "fiche": "assets/models/buildings/summit_chalet_03_ground_FICHE.md",
+  "preview": "assets/models/buildings/summit_chalet_sheet.png",
+  "check": "OK"
+ },
+ "summit_chalet_piles_a": {
+  "name": "MET_SummitChalet_Piles_A",
+  "title": "Grand chalet : tas de pierres de taille (temporaire)",
+  "lot": "GC",
+  "family": "buildings",
+  "triangles": 336,
+  "budget": 400,
+  "parts": 2,
+  "dims_m": [
+   2.404,
+   1.919,
+   0.678
+  ],
+  "dims_studs": [
+   8.59,
+   6.85,
+   2.42
+  ],
+  "fbx": "assets/models/buildings/summit_chalet_piles_a.fbx",
+  "blend": "assets/blender/buildings/summit_chalet.blend",
+  "fiche": "assets/models/buildings/summit_chalet_piles_a_FICHE.md",
+  "preview": "assets/models/buildings/summit_chalet_sheet.png",
+  "check": "OK"
+ },
+ "summit_chalet_piles_b": {
+  "name": "MET_SummitChalet_Piles_B",
+  "title": "Grand chalet : pile de rondins (temporaire)",
+  "lot": "GC",
+  "family": "buildings",
+  "triangles": 384,
+  "budget": 400,
+  "parts": 2,
+  "dims_m": [
+   2.192,
+   1.68,
+   0.776
+  ],
+  "dims_studs": [
+   7.83,
+   6.0,
+   2.77
+  ],
+  "fbx": "assets/models/buildings/summit_chalet_piles_b.fbx",
+  "blend": "assets/blender/buildings/summit_chalet.blend",
+  "fiche": "assets/models/buildings/summit_chalet_piles_b_FICHE.md",
+  "preview": "assets/models/buildings/summit_chalet_sheet.png",
+  "check": "OK"
+ },
+ "summit_chalet_scaffold_a": {
+  "name": "MET_SummitChalet_Scaffold_A",
+  "title": "Grand chalet : module d'échafaudage (temporaire)",
+  "lot": "GC",
+  "family": "buildings",
+  "triangles": 480,
+  "budget": 500,
+  "parts": 3,
+  "dims_m": [
+   2.24,
+   1.019,
+   5.6
+  ],
+  "dims_studs": [
+   8.0,
+   3.64,
+   20.0
+  ],
+  "fbx": "assets/models/buildings/summit_chalet_scaffold_a.fbx",
+  "blend": "assets/blender/buildings/summit_chalet.blend",
+  "fiche": "assets/models/buildings/summit_chalet_scaffold_a_FICHE.md",
+  "preview": "assets/models/buildings/summit_chalet_sheet.png",
+  "check": "OK"
+ },
  "cafe_l1": {
   "name": "MET_Building_Cafe_L1",
   "title": "Café, niveau 1",

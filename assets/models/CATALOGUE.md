@@ -1,6 +1,6 @@
-# Catalogue du kit visuel (généré par `tools/blender/build_assets.py`)
+# Catalogue du kit visuel (généré par `tools/blender/build_assets.py` et `tools/blender/model_summit_chalet.py`)
 
-Statut de tous les objets : **généré + exporté + FBX relu dans Blender** ; aucun n'est encore importé dans Studio (D7 : import manuel).
+Statut de tous les objets : **généré + exporté + FBX relu dans Blender** ; l'état d'import dans Studio est donné par chaque fiche.
 Taille attendue dans Studio = X × Y (hauteur) × Z, en studs (1 stud = 0,28 m). Fiche détaillée : colonne « Fiche ». Après import : `tools/blender/apply_palette_studio.luau` (matières, couleurs, collisions).
 
 ## P1 — objets du prototype (21 objets)
@@ -155,4 +155,15 @@ Taille attendue dans Studio = X × Y (hauteur) × Z, en studs (1 stud = 0,28 m).
 | Fanions, version 1 (blocs) | `MET_Decor_Bunting_A_Look1` | 168 / 200 | 5 | 12,0 × 6,5 × 2,0 | [bunting_look1_FICHE.md](decor/bunting_look1_FICHE.md) | OK |
 | Fanions, version 2 (bois et détails) | `MET_Decor_Bunting_A_Look2` | 272 / 400 | 6 | 12,0 × 6,8 × 2,0 | [bunting_look2_FICHE.md](decor/bunting_look2_FICHE.md) | OK |
 | Panneau d'accueil, version 2 (bois et détails) | `MET_Sign_Welcome_A_Look2` | 478 / 800 | 8 | 9,0 × 9,54 × 2,26 | [welcome_sign_look2_FICHE.md](signage/welcome_sign_look2_FICHE.md) | OK |
+
+## GC — grand chalet du sommet (DEC-057) : blocs 1 à 3, échafaudage et tas (`tools/blender/model_summit_chalet.py` ; taille des blocs = géométrie visible, boîte d'import commune 64 × 48 × 48) (6 objets)
+
+| Objet | Modèle | Triangles / budget | MeshParts | Size Studio (studs) | Fiche | Contrôle |
+|---|---|---|---|---|---|---|
+| Grand chalet, bloc 1 : fondations en pierre | `MET_SummitChalet_01_Foundation` | 2468 / 2500 | 4 | 47,0 × 6,5 × 36,7 | [summit_chalet_01_foundation_FICHE.md](buildings/summit_chalet_01_foundation_FICHE.md) | OK |
+| Grand chalet, bloc 2 : plancher et charpente | `MET_SummitChalet_02_Frame` | 4328 / 4500 | 4 | 47,23 × 39,54 × 36,8 | [summit_chalet_02_frame_FICHE.md](buildings/summit_chalet_02_frame_FICHE.md) | OK |
+| Grand chalet, bloc 3 : murs du rez et entrée | `MET_SummitChalet_03_Ground` | 4449 / 5500 | 11 | 44,9 × 19,14 × 34,91 | [summit_chalet_03_ground_FICHE.md](buildings/summit_chalet_03_ground_FICHE.md) | OK |
+| Grand chalet : tas de pierres de taille (temporaire) | `MET_SummitChalet_Piles_A` | 336 / 400 | 2 | 8,59 × 2,42 × 6,85 | [summit_chalet_piles_a_FICHE.md](buildings/summit_chalet_piles_a_FICHE.md) | OK |
+| Grand chalet : pile de rondins (temporaire) | `MET_SummitChalet_Piles_B` | 384 / 400 | 2 | 7,83 × 2,77 × 6,0 | [summit_chalet_piles_b_FICHE.md](buildings/summit_chalet_piles_b_FICHE.md) | OK |
+| Grand chalet : module d'échafaudage (temporaire) | `MET_SummitChalet_Scaffold_A` | 480 / 500 | 3 | 8,0 × 20,0 × 3,64 | [summit_chalet_scaffold_a_FICHE.md](buildings/summit_chalet_scaffold_a_FICHE.md) | OK |
 
