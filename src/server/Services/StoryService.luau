@@ -19,6 +19,9 @@
 --   (recettes "Customer" de EconomyService.BalanceChanged), EN MÉMOIRE (non sauvegardée : après une reconnexion, la
 --   fenêtre repart vide ; une mission réussie aussitôt donne un souvenir). stats.openSeconds : +1 par seconde de station
 --   ouverte (sauvegardé avec l'autosauvegarde).
+-- - Chapitre en cours (DEC-052, DEC-053) : StoryRules.ChapterOf(onboarding.pads) : le chapitre 2 s'ouvre à l'achat du
+--   carnet d'Émile (bouton « Notebook »), lu à chaque évaluation (au plus 1 s plus tard) ; StoryEvent "ChapterOpened"
+--   une fois, en jeu seulement (pas au chargement d'un profil où il est déjà ouvert).
 -- - Lecture : attributs Player StoryChapter, StoryMissions, StoryFinds, StorySouvenirs (posés au ProfileLoaded, avant
 --   DataState = "Loaded", puis à chaque changement) ; Remote StoryEvent (affichage seulement).
 --
@@ -66,6 +69,7 @@ type Session = {
 	pending: number, -- recettes "Customer" de la seconde en cours
 	ready: boolean, -- false jusqu'à la fin des reconstructions : réussites cochées en silence
 	states: { [string]: MissionState }, -- derniers états publiés
+	chapter: number, -- dernier chapitre publié (0 avant la 1re publication)
 }
 
 local ATTR = ClientContract.PlayerAttributes
@@ -91,6 +95,7 @@ local function newSession(): Session
 		pending = 0,
 		ready = false,
 		states = {},
+		chapter = 0,
 	}
 end
 
@@ -101,7 +106,7 @@ end
 
 local function publish(player: Player, profile: PlayerDataService.Profile, states: { [string]: MissionState })
 	local story = profile.Data.story
-	player:SetAttribute(ATTR.StoryChapter, Story.CurrentChapter)
+	player:SetAttribute(ATTR.StoryChapter, StoryRules.ChapterOf(profile.Data.onboarding.pads))
 	player:SetAttribute(ATTR.StoryMissions, StoryRules.MissionsAttribute(states))
 	player:SetAttribute(ATTR.StoryFinds, StoryRules.FindsAttribute(story))
 	player:SetAttribute(ATTR.StorySouvenirs, story.souvenirs)
@@ -204,6 +209,15 @@ local function evaluate(player: Player)
 		end
 	end
 	session.states = states
+	-- DEC-052 / DEC-053 : chapitre 2 ouvert à la fin du carnet (bannière une fois, en jeu seulement).
+	local chapter = StoryRules.ChapterOf(profile.Data.onboarding.pads)
+	if chapter ~= session.chapter then
+		if session.ready and session.chapter > 0 and chapter > session.chapter then
+			sendEvent(player, { kind = "ChapterOpened", mission = "", chapter = chapter })
+		end
+		session.chapter = chapter
+		changed = true
+	end
 	if changed then
 		publish(player, profile, states)
 	end
@@ -298,7 +312,7 @@ function StoryService.GetSnapshot(player: Player): { [string]: any }?
 	local stats = data.stats
 	local revenue = StoryRules.RecentRevenue(session.sum, session.filled)
 	return {
-		chapter = Story.CurrentChapter,
+		chapter = StoryRules.ChapterOf(data.onboarding.pads),
 		ready = session.ready,
 		missions = StoryRules.MissionsAttribute(session.states),
 		finds = StoryRules.FindsAttribute(data.story),

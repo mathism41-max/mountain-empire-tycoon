@@ -9,8 +9,9 @@
 --   du HUD (Toggle), sur l'onglet et la carte conseillés (Utilities/BuildTrayRules). L1 / R1 onglets (boucle), croix ← →
 --   cartes (boucle, + stick gauche avec répétition 0,4 s puis 0,09 s), Croix prendre, Rond ou Triangle fermer.
 -- - SpotPicker : emplacements LIBRES de la famille (SpotRules.FreeSpots, n° 1 = le plus proche du guichet), contours,
---   pastilles, fantôme (UI/BuildWorld) ; caméra plongeante 55° qui cadre les emplacements en 0,6 s puis glisse vers le
---   choisi en 0,4 s (saut direct si « réduire les mouvements ») ; croix ← →, L1 / R1 ou stick = autre place ; Croix
+--   pastilles, fantôme (UI/BuildWorld) ; caméra serrée sur la place choisie (35-50 studs, 52°) en 0,6 s, puis glisse
+--   de place en place en 0,4 s (saut direct si « réduire les mouvements ») ; une seule aide « ‹ › Place 1 / 3 » ;
+--   croix ← →, L1 / R1 ou stick = autre place ; Croix
 --   construit TOUT DE SUITE (BuildAtSpot ou BuildMove ; aucune confirmation : 3 pressions pour le conseillé) ; Rond =
 --   plateau, sur la même carte.
 -- - RoutePicker : 3 tracés Court · Conseillé · Long (BuildTrayRules.Routes, départ calé sur la gare amont de la remontée
@@ -86,6 +87,7 @@ local BEND_SPEED = 60 -- studs / s au stick plein
 local EDIT_REFRESH = 0.15 -- s entre deux recalculs du tracé modifié
 local PILL_SECONDS = 2
 local CAMERA_MIN, CAMERA_MAX = 90, 300 -- studs (au-delà, le terrain n'est plus rendu : BuildController)
+local SPOT_VIEW = table.freeze({ pitch = math.rad(52), min = 35, max = 50 }) -- écran 2 : une place à la fois
 local TAB_ICONS = { "Rental", "Slope", "FirSmall" }
 local TAB_LABELS = { B.TabBuild, B.TabSlopes, B.TabDecor }
 
@@ -264,17 +266,31 @@ local function groundWorld(p: Vector2): Vector3?
 end
 
 -- Vue plongeante (55°) sur `focus` (plan local), regard vers le haut de la vallée, distance qui cadre `spread` studs.
-local function overhead(focus: Vector2, spread: number): CFrame?
+-- `close` (choix de l'emplacement) : cadrage SERRÉ sur une seule place, 35 à 50 studs à 52° (la vue d'ensemble à
+-- 90-300 studs rendait contours et pastilles minuscules, capture b6-choix-emplacement du 2026-12-07).
+local function overhead(focus: Vector2, spread: number, close: boolean?): CFrame?
 	local plan = st.plan
 	local at = groundWorld(focus)
 	if plan == nil or at == nil then
 		return nil
 	end
 	local fov = math.rad(camera().FieldOfView)
-	local distance = math.clamp(spread / math.tan(fov / 2) * 1.2 + 40, CAMERA_MIN, CAMERA_MAX)
+	local pitch = if close then SPOT_VIEW.pitch else PITCH
+	local distance = if close
+		then math.clamp(spread / math.tan(fov / 2) * 0.8 + 14, SPOT_VIEW.min, SPOT_VIEW.max)
+		else math.clamp(spread / math.tan(fov / 2) * 1.2 + 40, CAMERA_MIN, CAMERA_MAX)
 	local back = plan.origin:VectorToWorldSpace(Vector3.new(0, 0, -1))
-	local position = at + back * (distance * math.cos(PITCH)) + Vector3.new(0, distance * math.sin(PITCH), 0)
+	local position = at + back * (distance * math.cos(pitch)) + Vector3.new(0, distance * math.sin(pitch), 0)
 	return CFrame.lookAt(position, at)
+end
+
+-- Cadrage serré sur un emplacement (centre et taille max en studs), en `seconds`.
+local function spotCamera(spot: any, seconds: number)
+	local size: Vector2 = spot.size
+	local goal = overhead(SpotRules.Center(spot), math.max(size.X, size.Y) / 2 + 4, true)
+	if goal then
+		tweenCamera(goal, seconds)
+	end
 end
 
 local function frameOn(points: { Vector2 }, seconds: number, focusOverride: Vector2?)
@@ -309,6 +325,11 @@ end
 
 local function hint(action: string?, text: string): Hint
 	return { action = action, text = text }
+end
+
+-- ← → en UNE aide (« ‹ › Place 1 / 3 ») : capuchons fléchés dessinés par BuildTray, jamais deux noms de touches.
+local function pairHint(text: string): Hint
+	return { action = "TrayPrev", pair = "TrayNext", text = text }
 end
 
 local function effectsOf(card: Card): { string }
@@ -458,8 +479,7 @@ local function renderSpots()
 		pill = text,
 		pillTone = tone,
 		hints = {
-			hint("TrayPrev", ""),
-			hint("TrayNext", Strings.Fill(B.SpotCount, { i = st.spot, n = #st.spots })),
+			pairHint(Strings.Fill(B.SpotCount, { i = st.spot, n = #st.spots })),
 			hint("TrayConfirm", verb),
 			hint("TrayBack", B.Back),
 		},
@@ -521,8 +541,7 @@ local function renderRoutes()
 		pill = text,
 		pillTone = tone,
 		hints = {
-			hint("TrayPrev", ""),
-			hint("TrayNext", B.Route),
+			pairHint(B.Route),
 			hint("TrayConfirm", `{B.Draw} · {if chosen then RefonteView.MoneyShort(chosen.cost) else ""}`),
 			hint("TrayModify", B.Modify),
 			hint("TrayBack", B.Back),
@@ -550,8 +569,7 @@ local function renderEdit()
 		pill = text,
 		pillTone = tone,
 		hints = {
-			hint("TrayPrev", ""),
-			hint("TrayNext", B.Bend),
+			pairHint(B.Bend),
 			hint("TrayStick", B.MoveBend),
 			hint("TrayTabNext", B.AddBend),
 			hint("TrayTabPrev", B.RemoveBend),
@@ -753,16 +771,8 @@ local function enterSpots(card: Card): boolean
 	end
 	st.chosen, st.spots, st.spot = card, spots, 1
 	st.state = "SpotPicker"
-	local centers: { Vector2 } = {}
-	for _, spot in spots do
-		table.insert(centers, SpotRules.Center(spot))
-	end
-	frameOn(centers, OPEN_SECONDS, nil)
-	task.delay(OPEN_SECONDS, function()
-		if st.state == "SpotPicker" and st.spots[st.spot] then
-			glideTo(SpotRules.Center(st.spots[st.spot]))
-		end
-	end)
+	-- Caméra serrée sur la place n° 1 (la plus proche du guichet) ; ← → glissent de place en place.
+	spotCamera(spots[1], OPEN_SECONDS)
 	renderSpots()
 	return true
 end
@@ -773,7 +783,7 @@ local function selectSpot(index: number)
 	end
 	st.spot = BuildTrayRules.Wrap(index, 0, #st.spots)
 	Feedback.Play("UiMove")
-	glideTo(SpotRules.Center(st.spots[st.spot]))
+	spotCamera(st.spots[st.spot], GLIDE_SECONDS)
 	renderSpots()
 end
 
@@ -1231,6 +1241,7 @@ local function onResult(payload: unknown)
 		end
 		st.spots = spots
 		st.spot = math.clamp(st.spot, 1, #spots)
+		spotCamera(spots[st.spot], GLIDE_SECONDS)
 		setPill(B.SpotTaken, "error")
 	elseif action == "SlopePlace" then
 		setPill(BuildController.ErrorText(code, result.cost, "Slope"), "error")

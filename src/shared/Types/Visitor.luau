@@ -97,6 +97,17 @@ export type SimState = {
 	liftCredit: number,
 	ghostRing: { number },
 	ghostPresent: number,
+	-- B6 (CONSTRUCTION_ENCADREE §5.5) : accumulateur d'achats par genre de petit endroit (fraction de client ; un
+	-- achat dès qu'il atteint 1). Déterministe : exactement ⌊N × part⌋ achats sur N clients encaissés.
+	smallCredit: { [string]: number },
+}
+
+-- B6 (§5.5) : un petit endroit CONSTRUIT (un seul par genre), calculé par le serveur (VisitorService) à partir des
+-- bâtiments vivants, de la ligne commune (UpgradeService) et de l'arbre (ProgressService).
+export type SmallSpotEnv = {
+	kind: string, -- genre (Config/EconomyProgression.SmallSpots)
+	sharePoints: number, -- part en points (0..100), DÉJÀ plafonnée à SmallSpotShareMax
+	priceCents: number, -- prix d'un achat (× arbre SmallPrice), AVANT la Fête
 }
 
 -- Refonte B2 : réglages du guichet et du débit, CALCULÉS PAR LE SERVEUR (VisitorService, à chaque seconde) à partir
@@ -111,6 +122,7 @@ export type CounterEnv = {
 	rentalPrice: number, -- centimes d'une location (pastilles, niveau, arbre)
 	liftPerMinute: number?, -- capacité du téléski (skieurs/min) ; nil = cadence du prototype (LiftInterval)
 	ghostStaySeconds: number?, -- présence d'un client agrégé après son encaissement (défaut 270 s)
+	smallSpots: { SmallSpotEnv }?, -- B6 (§5.5) : petits endroits construits (nil ou vide : aucun achat)
 }
 
 -- Alpha, lot 2 : ligne du télésiège dans l'environnement (nil = pas de télésiège en service).
@@ -162,6 +174,10 @@ export type StepReport = {
 	staffCents: number, -- dont l'argent encaissé par les employés (centimes, compris dans earned ; ProgressEvent « Coin »)
 	counterLeft: number, -- clients repartis du guichet sans payer
 	ghosts: number, -- clients agrégés arrivés (au-delà du plafond simulé)
+	-- B6 (§5.5) : achats aux petits endroits par genre (compris dans earned ; « +x € » au-dessus du petit endroit) et
+	-- leur recette totale (centimes, comprise dans earned).
+	smallSales: { [string]: number },
+	smallCents: number,
 }
 
 -- Visiteur dans l'instantané répliqué (6 octets).

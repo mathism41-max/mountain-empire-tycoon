@@ -69,6 +69,7 @@ local lineGoal: TextLabel? = nil
 local lineHint: Components.KeyHint? = nil
 local banner: TextButton? = nil
 local newMissionUntil = 0
+local newChapterUntil = 0 -- DEC-053 : « Chapitre 2 : Les premiers clients » (StoryEvent ChapterOpened)
 local queue: { Pending } = {}
 local showing = false
 local bannerToken = 0
@@ -149,7 +150,10 @@ function StoryHud.Refresh()
 	local states = missions()
 	local current = currentMission(states)
 	local done = current == nil and chapterDone(states)
-	local visible = loaded and not driving and (current ~= nil or done)
+	local chapterValue = call(deps and deps.story, "GetChapter")
+	local chapter = if typeof(chapterValue) == "number" then chapterValue else 1
+	local newChapter = os.clock() < newChapterUntil
+	local visible = loaded and not driving and (current ~= nil or done or newChapter)
 	button.Visible = visible
 	if not visible then
 		return
@@ -157,7 +161,13 @@ function StoryHud.Refresh()
 	local tag, goal = lineTag, lineGoal
 	local isNew = os.clock() < newMissionUntil
 	if tag and goal then
-		if current then
+		if newChapter then
+			-- DEC-053 : ouverture du chapitre 2 à la fin du carnet (la 1.3 reste l'épilogue du chapitre 1).
+			tag.Text = Strings.Story.Ch02.Opened
+			tag.TextColor3 = C.Gold
+			goal.Text = Strings.Story.Ch02.Soon
+			goal.Visible = true
+		elseif current then
 			local texts = Strings.StoryMission(current) or {}
 			local title = if typeof(texts.Title) == "string" then texts.Title else current
 			local prefix = if isNew then Strings.Story.MissionOpened else Strings.Story.Hud.Label
@@ -166,7 +176,8 @@ function StoryHud.Refresh()
 			goal.Text = if typeof(texts.Goal) == "string" then texts.Goal else ""
 			goal.Visible = goal.Text ~= ""
 		else
-			tag.Text = Strings.Story.Hud.ChapterDone
+			-- Chapitre 1 terminé : « le chapitre 2 a déjà commencé » s'il est ouvert, sinon « la suite arrive bientôt ».
+			tag.Text = if chapter >= 2 then Strings.Story.Ch01.EndCh2Started else Strings.Story.Hud.ChapterDone
 			tag.TextColor3 = C.Frost
 			goal.Text = ""
 			goal.Visible = false
@@ -376,6 +387,13 @@ local function onEvent(event: any)
 			end
 			task.delay(NEW_MISSION_SECONDS + 0.1, StoryHud.Refresh)
 		end
+	elseif event.kind == "ChapterOpened" then
+		newChapterUntil = os.clock() + NEW_MISSION_SECONDS
+		StoryHud.Refresh()
+		if line and (line :: TextButton).Visible then
+			Feedback.Play("StoryMission", { gui = lineContent })
+		end
+		task.delay(NEW_MISSION_SECONDS + 0.1, StoryHud.Refresh)
 	elseif event.kind == "MissionCompleted" and typeof(event.find) == "table" then
 		StoryHud.ShowFind(event.mission, event.find)
 	end

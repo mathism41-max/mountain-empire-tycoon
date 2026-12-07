@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BuildGeometry = require(ReplicatedStorage.Shared.Utilities.BuildGeometry)
 local Buildings = require(ReplicatedStorage.Shared.Config.Buildings)
+local EconomyProgression = require(ReplicatedStorage.Shared.Config.EconomyProgression)
 local Heritage = require(ReplicatedStorage.Shared.Config.Heritage)
 local HeritageRules = require(ReplicatedStorage.Shared.Utilities.HeritageRules)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
@@ -107,8 +108,18 @@ return function(test: TestKit.TestFn)
 			-- Critère 1 : boutons du Réveil -> Rental_A (cran 0) et Groomer_A (cran 12), mêmes centres qu'avant.
 			Equal(ValleyTemplate.Emplacements.Rental_A.rot, 0)
 			Equal(ValleyTemplate.Emplacements.Groomer_A.rot, 12)
-			Equal(ValleyTemplate.Emplacements.Rental_A.x, ValleyTemplate.Spots.RentalCabin.x)
-			Equal(ValleyTemplate.Emplacements.Groomer_A.z, ValleyTemplate.Spots.Garage.z)
+			Equal(ValleyTemplate.Emplacements.Rental_A.x, -5)
+			Equal(ValleyTemplate.Emplacements.Rental_A.z, -45)
+			Equal(ValleyTemplate.Emplacements.Groomer_A.x, -40)
+			Equal(ValleyTemplate.Emplacements.Groomer_A.z, -40)
+			-- Données mortes retirées (relecture B6) : anciennes places et alias de PadService.
+			Nil((ValleyTemplate.Spots :: any).RentalCabin, "ancienne place RentalCabin retirée")
+			Nil((ValleyTemplate.Spots :: any).Garage, "ancienne place Garage retirée")
+			for _, pad in EconomyProgression.Pads do
+				if pad.effect == "Build" and (pad.target == "Rental" or pad.target == "Groomer") then
+					True(ValleyTemplate.Emplacements[pad.spot] ~= nil, `{pad.id} : spot = emplacement`)
+				end
+			end
 		end
 	)
 

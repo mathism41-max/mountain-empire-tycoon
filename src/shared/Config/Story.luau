@@ -12,6 +12,10 @@
 --   piste sont dégagés (vestiges OldSignGreen / Blue / Red, Config/Heritage).
 -- Chaque mission réussie EN JEU tire une trouvaille d'Émile (GDD §11.3) ; une mission rattrapée au chargement d'un
 -- profil d'avant l'histoire est cochée en silence (aucune trouvaille, DEC-030 : rien de rétroactif).
+-- Chapitre 2 « Les premiers clients » (DEC-052, DEC-053 ; CINEMATIQUE_OUVERTURE_V2 v2.2 §4.1) : ouvert à la fin du
+-- carnet d'Émile (bouton « Notebook » acheté), pendant que l'épilogue 1.3 du chapitre 1 est encore à venir (≈ 1 à
+-- 2 min de chevauchement : le journal montre le chapitre 2 comme chapitre en cours). Ses missions sont à écrire (porte
+-- G2) : aucune mission du chapitre 2 ici. Textes : Strings.Story.Ch02.Opened, Strings.Story.Ch01.EndCh2Started.
 -- Aucun dialogue ni texte ici : clés de textes proposées à l'ui-ux (src/client/UI/Strings).
 
 local Economy = require(script.Parent.Economy)
@@ -43,8 +47,13 @@ export type MissionSpec = {
 	findPlace: string, -- lieu de l'enveloppe (clé de texte Story.Find.Place.<findPlace>, ui-ux)
 }
 
+-- Ouverture d'un chapitre : `opensOnPad` = bouton au sol (EconomyProgression.Pads) dont l'achat ouvre le chapitre ;
+-- nil = ouvert dès le départ (chapitre 1).
+export type ChapterSpec = { number: number, opensOnPad: string? }
+
 export type StoryConfigTable = {
 	CurrentChapter: number, -- dernier chapitre disponible dans cette version
+	Chapters: { ChapterSpec }, -- dans l'ordre ; chapitre en cours = le dernier ouvert (StoryRules.ChapterOf)
 	Order: { MissionId }, -- ordre d'évaluation et d'affichage
 	Missions: { [string]: MissionSpec },
 	-- Souvenirs d'Émile, dans l'ordre (chapitre 1, §4.4) : la n-ième trouvaille sans argent donne le n-ième souvenir.
@@ -63,7 +72,11 @@ local function deepFreeze<T>(value: T): T
 end
 
 local Story: StoryConfigTable = deepFreeze({
-	CurrentChapter = 1,
+	CurrentChapter = 2,
+	Chapters = {
+		{ number = 1 },
+		{ number = 2, opensOnPad = "Notebook" }, -- fin du carnet d'Émile (DEC-052, DEC-053)
+	},
 	Order = { "Ch01M1", "Ch01M2", "Ch01M3", "Ch01MS" },
 	Missions = {
 		Ch01M1 = {
@@ -109,6 +122,11 @@ local Story: StoryConfigTable = deepFreeze({
 } :: StoryConfigTable)
 
 do
+	for index, chapter in Story.Chapters do
+		assert(chapter.number == index, "[Config.Story] Chapters dans l'ordre, numérotés 1..n")
+		assert(index == 1 or chapter.opensOnPad ~= nil, `[Config.Story] chapitre {index} : bouton d'ouverture requis`)
+	end
+	assert(#Story.Chapters == Story.CurrentChapter, "[Config.Story] CurrentChapter = dernier de Chapters")
 	local count = 0
 	for _ in Story.Missions do
 		count += 1

@@ -12,7 +12,7 @@
 --
 -- API publique (client) :
 --   StoryController.Changed : Signal<()>                           -- un des attributs a changé
---   StoryController.EventReceived : Signal<(StoryEvent)>           -- MissionOpened / MissionCompleted (+ trouvaille)
+--   StoryController.EventReceived : Signal<(StoryEvent)>           -- MissionOpened / MissionCompleted (+ trouvaille) / ChapterOpened
 --   StoryController.GetChapter(): number
 --   StoryController.GetMissions(): { [string]: MissionState }
 --   StoryController.GetFinds(): { [string]: FindView }
@@ -91,6 +91,13 @@ local function parseEvent(raw: unknown): StoryEvent?
 		return nil
 	end
 	local event = raw :: { [string]: any }
+	if event.kind == "ChapterOpened" then
+		local chapter = event.chapter
+		if typeof(chapter) ~= "number" or chapter < 2 or chapter > Story.CurrentChapter then
+			return nil
+		end
+		return { kind = "ChapterOpened", mission = "", chapter = chapter }
+	end
 	if (event.kind ~= "MissionOpened" and event.kind ~= "MissionCompleted") or Story.Missions[event.mission] == nil then
 		return nil
 	end

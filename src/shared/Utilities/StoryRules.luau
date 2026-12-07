@@ -66,6 +66,19 @@ function StoryRules.Empty(): StoryData
 	return { done = {}, finds = {}, pity = 0, souvenirs = 0 }
 end
 
+-- DEC-052 / DEC-053 : chapitre en cours = le dernier de Config/Story.Chapters ouvert (bouton d'ouverture acheté ;
+-- `pads` = onboarding.pads du profil). Le chapitre 1 est toujours ouvert.
+function StoryRules.ChapterOf(pads: { [string]: number }?): number
+	local current = 1
+	for _, chapter in Story.Chapters do
+		local pad = chapter.opensOnPad
+		if pad == nil or (pads ~= nil and pads[pad] ~= nil) then
+			current = math.max(current, chapter.number)
+		end
+	end
+	return current
+end
+
 function StoryRules.GetMission(id: unknown): Story.MissionSpec?
 	if typeof(id) ~= "string" then
 		return nil

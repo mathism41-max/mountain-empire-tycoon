@@ -20,7 +20,7 @@
 -- Construction encadrée (B6, DEC-048, DEC-051, CONSTRUCTION_ENCADREE §5.1) : champ `placement` ("Spot" : sur un
 -- emplacement de Config/ValleyTemplate.Emplacements, BuildAtSpot ; "Decor" : décor libre à 45°, BuildPlace ; "Fixed" :
 -- place fixe de l'histoire, le café = buvette d'Émile). SpotOrder : petits commerces et luge des enfants (genres neufs,
--- prix = lignes « Opens » de Config/EconomyProgression.Upgrades.SmallSpots, aux mêmes prix : 60, 40, 80, 300 €).
+-- prix = Config/EconomyProgression.SmallSpots[kind].Cost, source unique : 60, 40, 80, 300 € ; §5.5).
 -- Emprises de ces genres : greybox à l'intérieur de la taille max de leur famille (16 × 16, 20 × 60 studs).
 
 local Economy = require(script.Parent.Economy)
@@ -102,29 +102,23 @@ local function kitDecor(
 	}
 end
 
--- B6 : prix d'un petit endroit = 1re pastille de sa ligne « Opens » (Config/EconomyProgression.Upgrades.SmallSpots).
-local function smallSpotPrice(lineId: string): number
-	for _, line in EconomyProgression.Upgrades.SmallSpots.lines do
-		if line.id == lineId then
-			return line.steps[1]
-		end
+-- B6 (CONSTRUCTION_ENCADREE §5.5) : prix d'un petit endroit = EconomyProgression.SmallSpots[kind].Cost (source unique ;
+-- les anciennes lignes « Opens » de Upgrades.SmallSpots ne sont plus lues ici).
+local function smallSpotPrice(kind: string): number
+	local spot = (EconomyProgression.SmallSpots :: any)[kind]
+	if spot == nil then
+		error(`[Config.Buildings] EconomyProgression.SmallSpots.{kind} absent`)
 	end
-	error(`[Config.Buildings] ligne SmallSpots.{lineId} absente de Config/EconomyProgression`)
+	return spot.Cost
 end
 
 -- B6 : petit endroit construit sur un emplacement (catégorie Service : aucun point de beauté ; 1 par vallée).
-local function spotService(
-	kind: BuildingKind,
-	displayName: string,
-	lineId: string,
-	footprint: Vector2,
-	height: number
-): BuildingSpec
+local function spotService(kind: BuildingKind, displayName: string, footprint: Vector2, height: number): BuildingSpec
 	return {
 		kind = kind,
 		displayName = displayName,
 		category = "Service",
-		cost = smallSpotPrice(lineId),
+		cost = smallSpotPrice(kind),
 		debitReason = "Building",
 		footprint = footprint,
 		height = height,
@@ -274,10 +268,10 @@ local Buildings: BuildingsConfig = deepFreeze({
 			placement = "Spot",
 		},
 		-- B6 : petits commerces (famille Shop, 16 × 16 max) et piste de luge des enfants avec sa butte (Sled, 20 × 60).
-		PhotoSpot = spotService("PhotoSpot", "Point photo", "Photo", Vector2.new(12, 10), 9),
-		SkiLockers = spotService("SkiLockers", "Casiers à skis", "Lockers", Vector2.new(12, 6), 8),
-		MulledWineStand = spotService("MulledWineStand", "Stand de vin chaud", "MulledWine", Vector2.new(14, 12), 10),
-		KidsSledRun = spotService("KidsSledRun", "Piste de luge des enfants", "Sled", Vector2.new(16, 56), 6),
+		PhotoSpot = spotService("PhotoSpot", "Point photo", Vector2.new(12, 10), 9),
+		SkiLockers = spotService("SkiLockers", "Casiers à skis", Vector2.new(12, 6), 8),
+		MulledWineStand = spotService("MulledWineStand", "Stand de vin chaud", Vector2.new(14, 12), 10),
+		KidsSledRun = spotService("KidsSledRun", "Piste de luge des enfants", Vector2.new(16, 56), 6),
 	},
 } :: BuildingsConfig)
 

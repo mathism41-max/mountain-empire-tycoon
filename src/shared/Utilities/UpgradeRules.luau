@@ -8,6 +8,10 @@
 -- "WelcomeSign") ne sont pas des objets de station (aucun identifiant de StationLedger) : ils ont un identifiant
 -- RÉSERVÉ en haut de la plage (Limits.MaxId et Limits.MaxId − 1), porté par l'attribut BuildingId de leur modèle,
 -- pour que la Remote StepBuy(objectId, line) reste la même pour tous ; leur clé de sauvegarde est leur genre.
+-- B6 (CONSTRUCTION_ENCADREE §5.5, règle 3) : la ligne « Common » des petits endroits est UNE progression pour la
+-- station (sinon 4 petits endroits donneraient 4 × l'effet) : installation fixe "SmallSpots" (Limits.MaxId − 2, clé
+-- "SmallSpots"), achetable depuis le panneau de n'importe quel petit endroit (SharedFixture) dès qu'il en existe un
+-- (SmallSpotsOpen, porté par UpgradeService).
 
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
 local Limits = require(script.Parent.Parent.Config.Limits)
@@ -36,8 +40,28 @@ local MULTIPLICATIVE: { [string]: boolean } =
 UpgradeRules.Multiplicative = MULTIPLICATIVE
 
 -- Identifiants réservés des installations fixes.
-local FIXTURE_IDS: { [string]: number } = table.freeze({ WelcomeSign = Limits.MaxId, Counter = Limits.MaxId - 1 })
+local FIXTURE_IDS: { [string]: number } = table.freeze({
+	WelcomeSign = Limits.MaxId,
+	Counter = Limits.MaxId - 1,
+	SmallSpots = Limits.MaxId - 2,
+})
 UpgradeRules.FixtureIds = FIXTURE_IDS
+
+-- Installation fixe dont les pastilles servent à un genre de bâtiment (petit endroit -> "SmallSpots"), nil sinon.
+function UpgradeRules.SharedFixture(kind: string, config: ProgressionConfig?): string?
+	local spots = (config or DEFAULT).SmallSpots
+	return if spots ~= nil and (spots :: any)[kind] ~= nil then "SmallSpots" else nil
+end
+
+-- La ligne commune des petits endroits s'achète dès qu'un petit endroit est construit (`kinds` : genres vivants).
+function UpgradeRules.SmallSpotsOpen(kinds: { string }, config: ProgressionConfig?): boolean
+	for _, kind in kinds do
+		if UpgradeRules.SharedFixture(kind, config) == "SmallSpots" then
+			return true
+		end
+	end
+	return false
+end
 
 -- Genre d'installation fixe pour un identifiant réservé, nil sinon.
 function UpgradeRules.FixtureKind(id: number): string?

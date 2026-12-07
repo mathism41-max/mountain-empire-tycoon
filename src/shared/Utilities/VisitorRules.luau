@@ -35,6 +35,8 @@
 --   ghostStaySeconds secondes (coût fixe : un anneau de compteurs) ; ils n'achètent pas de chocolat et ne changent
 --   pas la réputation (limite assumée, à mesurer par le QA) ;
 -- - téléski : capacité env.counter.liftPerMinute (pastilles « Téléski », cadence non entière : crédit de perches).
+-- - B6 (CONSTRUCTION_ENCADREE §5.5) : petits endroits construits (env.counter.smallSpots) : achats déterministes à
+--   l'encaissement (SmallSpotSales), ajoutés au paiement ; comptés par genre dans report.smallSales.
 -- Montants en CENTIMES entiers (Config/Economy).
 
 local BeautyRules = require(script.Parent.BeautyRules)
@@ -264,6 +266,7 @@ function VisitorRules.NewState(reputation: number, stars: number): SimState
 		liftCredit = 0,
 		ghostRing = table.create(GHOST_RING, 0),
 		ghostPresent = 0,
+		smallCredit = {},
 	}
 end
 
@@ -287,6 +290,8 @@ function VisitorRules.NewReport(): StepReport
 		staffCents = 0,
 		counterLeft = 0,
 		ghosts = 0,
+		smallSales = {},
+		smallCents = 0,
 	}
 end
 
@@ -535,6 +540,51 @@ function VisitorRules.TicketPrice(env: StationEnv, needsRental: boolean): number
 	return math.floor((pass + rental) * multiplier + 0.5)
 end
 
+-- B6 (§5.5) : recette d'UN achat au petit endroit `kind` (prix × Fête, arrondi au centime) ; 0 s'il n'est pas construit.
+function VisitorRules.SmallSaleCents(env: StationEnv, kind: string): number
+	local counter = env.counter
+	local spots = if counter then counter.smallSpots else nil
+	if counter == nil or spots == nil then
+		return 0
+	end
+	for _, spot in spots do
+		if spot.kind == kind then
+			return math.max(0, math.floor(spot.priceCents * counter.spendMultiplier + 0.5))
+		end
+	end
+	return 0
+end
+
+-- B6 (CONSTRUCTION_ENCADREE §5.5) : achats aux petits endroits d'un client ENCAISSÉ (simulé ou agrégé). Chaque petit
+-- endroit construit ajoute part / 100 à l'accumulateur de son genre ; dès 1, le client achète (accumulateur − 1) :
+-- aucun hasard, exactement ⌊N × part⌋ achats sur N clients. Recette = prix × Fête, arrondie au centime. Un genre
+-- présent deux fois (profil corrompu) ne compte qu'une fois. Renvoie les centimes à ajouter au paiement.
+function VisitorRules.SmallSpotSales(state: SimState, env: StationEnv, report: StepReport): number
+	local counter = env.counter
+	local spots = if counter then counter.smallSpots else nil
+	if counter == nil or spots == nil or #spots == 0 then
+		return 0
+	end
+	local total = 0
+	local seen: { [string]: boolean } = {}
+	for _, spot in spots do
+		local share = spot.sharePoints
+		if not seen[spot.kind] and share == share then
+			seen[spot.kind] = true
+			local credit = (state.smallCredit[spot.kind] or 0) + clamp(share, 0, 100) / 100
+			if credit >= 1 - EPSILON then
+				credit -= 1
+				local cents = VisitorRules.SmallSaleCents(env, spot.kind)
+				total += cents
+				report.smallSales[spot.kind] = (report.smallSales[spot.kind] or 0) + 1
+			end
+			state.smallCredit[spot.kind] = math.max(0, credit)
+		end
+	end
+	report.smallCents += total
+	return total
+end
+
 -- Clients présents dans la station (simulés + agrégés) : affichage « skieurs présents ».
 function VisitorRules.Present(state: SimState): number
 	return #state.visitors + state.ghostPresent
@@ -570,7 +620,8 @@ local function serveFront(state: SimState, env: StationEnv, report: StepReport):
 	if visitor == nil then
 		return nil
 	end
-	local paid = VisitorRules.TicketPrice(env, visitor.needsRental)
+	-- B6 (§5.5) : achats aux petits endroits ajoutés au paiement (même crédit « Customer », aucune XP en plus).
+	local paid = VisitorRules.TicketPrice(env, visitor.needsRental) + VisitorRules.SmallSpotSales(state, env, report)
 	report.passes += 1
 	if visitor.needsRental then
 		report.rentals += 1

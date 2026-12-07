@@ -26,6 +26,8 @@
 -- Cohérence vérifiée au chargement (assert) et par tests/unit/Economy.spec, Beauty.spec et Story.spec.
 
 local ConfigChecks = require(script.Parent.Parent.Utilities.ConfigChecks)
+local EconomyAlpha = require(script.Parent.EconomyAlpha)
+local EconomyProgression = require(script.Parent.EconomyProgression)
 local EconomyTypes = require(script.Parent.Parent.Types.Economy)
 local VisitorCodec = require(script.Parent.Parent.Utilities.VisitorCodec)
 
@@ -559,7 +561,7 @@ local Economy: EconomyConfig = deepFreeze({
 		SkiLockers = 4_000, -- 40,00 €
 		KidsSledRun = 8_000, -- 80,00 €
 		MulledWineStand = 30_000, -- 300,00 €
-		-- Alpha, lot 2 : télésiège (EconomyAlpha.Chair.Cost, 1 seul niveau ; EconomyRules : « à ajouter »).
+		-- Alpha, lot 2 : télésiège (EconomyAlpha.Chair.Cost, 1 seul niveau ; branché dans EconomyRules depuis S6-02).
 		Chair = 120_000, -- 1 200,00 €
 	},
 
@@ -761,6 +763,11 @@ do
 	for kind, price in Economy.Decor do -- chaque décoration vendue (prototype et kit de la phase 3)
 		fullPrices[kind] = price
 	end
+	-- B6 (CONSTRUCTION_ENCADREE §5.5) : petits endroits, un seul niveau (EconomyProgression.SmallSpots, source unique).
+	for kind, spot in EconomyProgression.SmallSpots do
+		fullPrices[kind] = spot.Cost
+	end
+	fullPrices.Chair = EconomyAlpha.Chair.Cost -- alpha, lot 2 : télésiège, un seul niveau
 	local ceilingProblem = ConfigChecks.RefundCeilings(Economy.RefundCeilings :: any, fullPrices)
 	if ceilingProblem then
 		error(ceilingProblem)

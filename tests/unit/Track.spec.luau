@@ -531,7 +531,11 @@ return function(test: TestKit.TestFn)
 		assert(seenDuringPay, "paiement appelé")
 		Equal(seenDuringPay.level, 2, "un rappel réentrant voit déjà le niveau 2")
 		Equal(seenDuringPay.paid, 16_500)
-		Equal(EconomyRules.MaxPaid("Rental", 2), 16_500, "borne de remboursement du niveau 2")
+		-- DEC-054 : la borne du niveau 2 couvre aussi les pastilles achetables à ce niveau (ligne Gear) ; elle ne descend
+		-- jamais sous le plafond historique (16 500) ni sous le prix payé de cet enchaînement.
+		local rentalBound = EconomyRules.MaxPaid("Rental", 2) :: number
+		Equal(rentalBound, math.max(Economy.RefundCeilings.Rental, EconomyRules.PaidCeiling("Rental", 2) :: number))
+		True(rentalBound >= record.paid, "borne de remboursement du niveau 2 >= prix payé")
 		local refused = { level = 1, paid = 10_000 }
 		local okRefused, refusalRefused = StationLedger.UpgradeThenPay(refused, 15_000, function(): boolean
 			return false
@@ -552,7 +556,10 @@ return function(test: TestKit.TestFn)
 		Nil(EconomyRules.UpgradeCost("Rental", 0))
 		Nil(EconomyRules.UpgradeCost("Rental", 1.5))
 		Nil(EconomyRules.UpgradeCost("Inconnu", 1))
-		Equal(EconomyRules.MaxPaid("TBar", 2), Economy.Lift.Cost + Economy.Lift.Level2Cost)
+		True(
+			(EconomyRules.MaxPaid("TBar", 2) :: number) >= Economy.Lift.Cost + Economy.Lift.Level2Cost,
+			"borne du téléski niv. 2 >= prix complet (DEC-054 : pastilles en plus)"
+		)
 	end)
 
 	test("portée E3-06 sur une ligne : distance au point le plus proche du tracé", function()

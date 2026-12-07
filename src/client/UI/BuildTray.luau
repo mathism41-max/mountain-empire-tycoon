@@ -12,6 +12,7 @@ local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
+local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local C = Theme.Colors
@@ -43,7 +44,10 @@ export type CardView = {
 export type TabView = { label: string, icon: string, dot: boolean }
 
 -- Une aide de touche : glyphe (manette) ou nom de la touche, puis un mot ; `action` = rappel au clic / toucher.
-export type Hint = { action: string?, text: string }
+-- `pair` : 2e action sœur (← →) : une seule aide, deux capuchons fléchés DESSINÉS (glyphes de la croix à la manette)
+-- puis un texte (« ‹ › Place 1 / 3 » au lieu de « Flèche gauche · Flèche droite ») ; les glyphes ← → sont absents
+-- de la police du HUD.
+export type Hint = { action: string?, text: string, pair: string? }
 
 export type TrayView = {
 	title: string,
@@ -162,6 +166,96 @@ local function keyText(action: string): string
 	return if ok and typeof(label) == "string" then label else ""
 end
 
+-- Chevron dessiné (deux barres à 45°) dans un capuchon de touche ; `dir` -1 gauche, 1 droite.
+local function arrowCap(parent: Instance, dir: number, size: number, order: number, onClick: () -> ())
+	local cap = make("TextButton", {
+		Name = if dir < 0 then "KeyLeft" else "KeyRight",
+		AutoButtonColor = true,
+		BackgroundColor3 = C.NightDeep,
+		BackgroundTransparency = 0.05,
+		BorderSizePixel = 0,
+		Size = UDim2.fromOffset(size + 6, size + 6),
+		LayoutOrder = order,
+		Selectable = false,
+		Text = "",
+	}, parent) :: TextButton
+	Components.corner(cap, 0.3)
+	local bar = math.floor(size * 0.5 + 0.5)
+	local offset = math.floor(bar * 0.3 + 0.5)
+	for _, k in { -1, 1 } do
+		make("Frame", {
+			Name = "Bar",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0.5, k * offset),
+			Size = UDim2.fromOffset(bar, 3),
+			Rotation = k * dir * 45,
+			BackgroundColor3 = C.Snow,
+			BorderSizePixel = 0,
+		}, cap)
+	end
+	cap.Activated:Connect(onClick)
+end
+
+-- Deux actions sœurs : glyphes de la croix (manette, si le moteur les fournit) ou deux capuchons fléchés dessinés.
+local function arrowPair(button: Instance, first: string, second: string, size: number)
+	local left, right = keyImage(first), keyImage(second)
+	for k, action in { first, second } do
+		local image = if k == 1 then left else right
+		local function onClick()
+			deps.onHint(action)
+		end
+		if left and right and image then
+			local key = make("ImageButton", {
+				Name = if k == 1 then "KeyLeft" else "KeyRight",
+				BackgroundTransparency = 1,
+				Image = image,
+				Size = UDim2.fromOffset(size + 6, size + 6),
+				ScaleType = Enum.ScaleType.Fit,
+				LayoutOrder = k - 3,
+				Selectable = false,
+			}, button) :: ImageButton
+			key.Activated:Connect(onClick)
+		else
+			arrowCap(button, if k == 1 then -1 else 1, size, k - 3, onClick)
+		end
+	end
+end
+
+-- Rangée qui tient TOUJOURS dans la largeur de son conteneur : un UIScale la réduit (jusqu'à 60 %) si les aides sont
+-- trop longues (« X / Retour arrière Fermer » débordait à droite du plateau, capture b6-plateau du 2026-12-07).
+local function fitRow(container: Frame): Frame
+	local row = make("Frame", {
+		Name = "Row",
+		BackgroundTransparency = 1,
+		AutomaticSize = Enum.AutomaticSize.X,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromScale(0, 0.5),
+		Size = UDim2.fromScale(0, 1),
+		ZIndex = container.ZIndex,
+	}, container) :: Frame
+	local scale = make("UIScale", { Scale = 1 }, row) :: UIScale
+	local layout = make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 14),
+	}, row) :: UIListLayout
+	local function fit()
+		local natural = layout.AbsoluteContentSize.X / math.max(scale.Scale, 0.01)
+		local room = container.AbsoluteSize.X
+		if natural <= 0 or room <= 0 then
+			return
+		end
+		local wanted = math.clamp(room / natural, 0.6, 1)
+		if math.abs(wanted - scale.Scale) > 0.005 then
+			scale.Scale = wanted
+		end
+	end
+	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
+	container:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	return row
+end
+
 -- Rangée d'aides (frames recréées à chaque vue : 2 à 6 aides, à l'ouverture d'un écran ou à un changement d'état).
 local function fillHints(container: Frame, hints: { Hint }, size: number)
 	for _, child in container:GetChildren() do
@@ -187,9 +281,12 @@ local function fillHints(container: Frame, hints: { Hint }, size: number)
 			SortOrder = Enum.SortOrder.LayoutOrder,
 			Padding = UDim.new(0, 6),
 		}, button)
-		local image = if action then keyImage(action) else nil
-		local letters = if action and image == nil then keyText(action) else ""
-		if image then
+		local second = hint.pair
+		local image = if action and second == nil then keyImage(action) else nil
+		local letters = if action and image == nil and second == nil then keyText(action) else ""
+		if action and second then
+			arrowPair(button, action, second, size)
+		elseif image then
 			make("ImageLabel", {
 				Name = "Key",
 				BackgroundTransparency = 1,
@@ -216,7 +313,7 @@ local function fillHints(container: Frame, hints: { Hint }, size: number)
 			LayoutOrder = 2,
 			Text = hint.text,
 		}, size)
-		if action then
+		if action and second == nil then
 			button.Activated:Connect(function()
 				deps.onHint(action)
 			end)
@@ -444,19 +541,15 @@ local function build(playerGui: Instance)
 		TextWrapped = true,
 		ZIndex = 3,
 	}, 20)
-	trayHints = make("Frame", {
+	local hintsBox = make("Frame", {
 		Name = "Hints",
 		Position = UDim2.fromOffset(TRAY_W - SHEET_W - 20, TRAY_H - 52),
 		Size = UDim2.fromOffset(SHEET_W, 36),
 		BackgroundTransparency = 1,
+		ClipsDescendants = false,
 		ZIndex = 3,
 	}, tray) :: Frame
-	make("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal,
-		VerticalAlignment = Enum.VerticalAlignment.Center,
-		SortOrder = Enum.SortOrder.LayoutOrder,
-		Padding = UDim.new(0, 14),
-	}, trayHints)
+	trayHints = fitRow(hintsBox)
 
 	-- Bandeau d'une ligne (64 px, centré) et pastille au-dessus.
 	bannerFrame = Components.panel(root, {
@@ -523,8 +616,12 @@ local function paintCard(refs: CardRefs, view: CardView?, index: number, selecte
 	refs.name.Text = view.name
 	refs.price.Text = view.price
 	refs.sub.Text = view.sub or ""
+	-- Rubans TOUJOURS écrits (des rubans vides, capture b6-plateau du 2026-12-07) ; « Conseillé » l'emporte sur
+	-- « Nouveau » (une seule étiquette au-dessus d'une carte : les deux se chevauchaient sur 150 px).
+	refs.ribbon.Text = Strings.Refonte.Build.Recommended
 	refs.ribbon.Visible = view.recommended
-	refs.newDot.Visible = view.isNew
+	refs.newDot.Text = Strings.Refonte.Build.New
+	refs.newDot.Visible = view.isNew and not view.recommended
 	local state = view.state
 	refs.price.BackgroundColor3 = if state == "Available"
 		then C.Pine

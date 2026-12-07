@@ -410,10 +410,15 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test(
-		"prix : télésiège 1 200 €, borne de remboursement = prix actuel (pas encore de plafond historique)",
+		"prix : télésiège 1 200 €, borne de remboursement = prix + ses pastilles (DEC-054, plafond calculé)",
 		function()
 			Equal(EconomyRules.FullPrice("Chair", 1), EconomyAlpha.Chair.Cost)
-			Equal(EconomyRules.MaxPaid("Chair", 1), EconomyAlpha.Chair.Cost)
+			local computed = EconomyRules.PaidCeiling("Chair", 1) :: number
+			True(computed >= EconomyAlpha.Chair.Cost, "plafond calculé >= prix de pose")
+			Equal(
+				EconomyRules.MaxPaid("Chair", 1),
+				math.max((Economy.RefundCeilings :: any).Chair or 0, EconomyAlpha.Chair.Cost, computed)
+			)
 		end
 	)
 

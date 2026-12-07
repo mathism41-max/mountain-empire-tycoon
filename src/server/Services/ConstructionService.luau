@@ -83,7 +83,8 @@
 --     Spots.spec et tools/validation/economy_construction_spots_check.py). Avatars dans l'emplacement : déplacés au
 --     point de sortie (plus de refus OnAvatar pour un bâtiment : personne ne bloque un emplacement, D1).
 --   * Déplacer (Remote BuildMove(id, spotId) -> Move) : GRATUIT (aucun mouvement d'argent ; niveau, prix payé,
---     cadeau et couleurs gardés), SpotRules.CheckMove, 1 s d'attente par objet ("Busy"), modèle remonté.
+--     cadeau et couleurs gardés), SpotRules.CheckMove, 1 s d'attente par objet ("Busy"), modèle remonté ; "Busy"
+--     aussi pour le garage pendant un damage (S6-03 : contrôle remis par GroomerService, SetMoveBusyCheck).
 --   * BuildPlace (Place) : réservé aux décors (placement "Decor", sinon "SpotInvalid"), cran multiple de 3 (45°,
 --     CustomizeRules.IsDecorRot) et fineRot absent ou 0 (sinon "Invalid"), refus "OnSpot" / "OnAlley"
 --     (SpotRules.DecorProblem) avant les contrôles habituels.
@@ -91,6 +92,10 @@
 --   * Chargement : SpotRules.Reconcile AVANT la revalidation (bâtiments rattachés à un emplacement, café ramené à
 --     la buvette, décors sur un emplacement ou une allée remboursés : anomalies "spotMigrationRefund",
 --     "decorMigrationRefund", décor offert -> cadeau rendu). Rien n'est retiré si la carte est en erreur.
+--     S6-04 : Reconcile calculé sur une COPIE, appliqué seulement si la quarantaine n'est pas décidée (E3-03 :
+--     quarantaine = rien retiré, remboursé ni déplacé) ; un objet dont le crédit est refusé (solde au plafond) ou
+--     dont le cadeau ne peut être rendu est GARDÉ dans la sauvegarde, sans modèle (anomalie "loadRefundRefused"),
+--     pour Reconcile comme pour Revalidate (StationLedger.RefundRemoved).
 --
 -- API publique (serveur seulement) :
 --   ConstructionService.BuildingsChanged : Signal<(Player)>
@@ -103,6 +108,7 @@
 --   ConstructionService.PlaceHeritage(player, vestigeId, kind, x, z, rot, fineRot, price)  -- HeritageService seulement
 --       mêmes retours que Place, plus la liste des vestiges dégagés à la même pression
 --   ConstructionService.SetHeritageHooks(hooks)                       -- une seule fois (HeritageService.Init)
+--   ConstructionService.SetMoveBusyCheck(check)                       -- une seule fois (GroomerService.Init, S6-03)
 --   ConstructionService.Remove(player, id): (boolean, ActionError?, number?, BuildingRecord?)
 --       3e valeur : remboursement en centimes
 --   ConstructionService.GetBuildings(player): { BuildingRecord }?   -- copie
@@ -120,7 +126,7 @@
 --   ConstructionService.Move(player, id, spotId): (boolean, ActionError?, BuildingRecord?)   -- gratuit
 --   ConstructionService.GetAnomalies(): { [string]: number }
 --       "rebuildRemoved", "rebuildQuarantine", "paidClamped", "modelMissing", "spotAttached", "spotMigrationRefund",
---       "decorMigrationRefund"
+--       "decorMigrationRefund", "loadRefundRefused"
 -- Remotes : BuildPlace, BuildRemove (Net : débit 5 / 2 par s), BuildUpgrade (3 / 0,5 par s), BuildPaint (6 / 2 par
 -- s, tranche B), BuildAtSpot (3 / 1 par s), BuildMove (2 / 1 par s) ; validation Guard / SpotRules -> ActionResult.
 -- Attributs Player GiftsPending, LandmarkGifts.
@@ -183,6 +189,8 @@ export type HeritageHooks = {
 	placed: (player: Player, record: BuildingRecord, replaces: string?) -> { string },
 }
 local heritageHooks: HeritageHooks? = nil
+-- S6-03 : objet « occupé » qu'on ne déplace pas (garage pendant un damage) ; remis par GroomerService.Init.
+local moveBusy: ((player: Player, record: BuildingRecord) -> boolean)? = nil
 local anomalies: { [string]: number } = {}
 
 local function countAnomaly(kind: string)
@@ -681,6 +689,10 @@ function ConstructionService.Move(
 	if last ~= nil and now - last < MOVE_COOLDOWN then
 		return false, "Busy", record
 	end
+	local busy = moveBusy
+	if busy and busy(player, record) then
+		return false, "Busy", record -- S6-03 : garage pendant un damage (sa dameuse garée est dans l'ancien modèle)
+	end
 	moves[record.id] = now
 	local center = SpotRules.Center(spot)
 	record.x, record.z, record.rot, record.fineRot, record.spot = center.X, center.Y, spot.rot, 0, spot.id
@@ -711,6 +723,12 @@ function ConstructionService.Move(
 	PlayerDataService.MarkDirty(player)
 	ConstructionService.BuildingsChanged:Fire(player)
 	return true, nil, record
+end
+
+-- S6-03 : contrôle « objet occupé » de Move (GroomerService.Init, une seule fois).
+function ConstructionService.SetMoveBusyCheck(check: (player: Player, record: BuildingRecord) -> boolean)
+	assert(moveBusy == nil, "[Construction] SetMoveBusyCheck déjà appelé : réservé à GroomerService")
+	moveBusy = check
 end
 
 -- Crochets des vestiges d'Émile (HeritageService.Init, une seule fois : un second appel lève une erreur).
@@ -1087,48 +1105,64 @@ local function clampPaid(player: Player, records: { BuildingRecord }): boolean
 	return changed
 end
 
--- B6 (CONSTRUCTION_ENCADREE §5.3) : rattachement des bâtiments aux emplacements, café à la buvette, décors sur un
--- emplacement ou une allée retirés et remboursés (prix payé borné, 0 € pour un objet offert : cadeau rendu ; un
--- repère offert garde son droit de pose). Idempotent. Carte en erreur : AUCUNE modification (comme E3-03).
--- Renvoie true si la station a changé (à réécrire).
-local function reconcileSpots(player: Player, data: any): boolean
-	if ValleyService.GetMapError() ~= nil then
-		return false
-	end
-	local buildings: { BuildingRecord } = data.station.buildings
-	local result = SpotRules.Reconcile(buildings)
-	if #result.changes == 0 then
-		return false
-	end
-	local tidied = 0
-	for _, change in result.changes do
-		if change.reason == "Attached" then
-			countAnomaly("spotAttached")
+-- Copie profonde d'une liste de bâtiments (S6-04 : SpotRules.Reconcile travaille sur un brouillon).
+local function cloneRecords(records: { BuildingRecord }): { BuildingRecord }
+	local copy: { BuildingRecord } = table.create(#records)
+	for _, record in records do
+		local clone = table.clone(record)
+		local colors = record.colors
+		if colors then
+			clone.colors = table.clone(colors)
 		end
+		table.insert(copy, clone)
+	end
+	return copy
+end
+
+-- B6 (CONSTRUCTION_ENCADREE §5.3) : rattachement des bâtiments aux emplacements, café à la buvette, décors sur un
+-- emplacement ou une allée à retirer. S6-04 : calculé sur une COPIE (`draft`) ; rien n'est appliqué ni remboursé
+-- ici : rebuild l'applique seulement hors quarantaine (E3-03). Carte en erreur : brouillon identique, aucun retrait.
+-- Renvoie (brouillon, objets à rembourser, changements).
+local function reconcileDraft(
+	player: Player,
+	buildings: { BuildingRecord }
+): ({ BuildingRecord }, { BuildingRecord }, { Spots.ReconcileChange })
+	local draft = cloneRecords(buildings)
+	if ValleyService.GetMapError() ~= nil then
+		return draft, {}, {}
+	end
+	local result = SpotRules.Reconcile(draft)
+	for _, change in result.changes do
 		print(`[Construction] {change.kind} #{change.id} : {change.reason} {change.spot or ""} ({player.UserId})`)
 	end
-	-- Liste déjà mise à jour (objets retirés) AVANT tout crédit (E3-01).
-	for _, record in result.refunds do
-		local decor = SpotRules.PlacementOf(record.kind) == "Decor"
-		countAnomaly(if decor then "decorMigrationRefund" else "spotMigrationRefund")
-		local refund = ConstructionRules.RefundFor(record)
-		local credited = refund == 0 or EconomyService.Credit(player, refund, "Refund")
-		local spec = Buildings.Specs[record.kind]
-		if record.gifted and spec and spec.category == "Decor" and data.giftsPending < MAX_GIFTS then
-			data.giftsPending += 1 -- décoration offerte rangée : le cadeau est rendu
-		end
-		if decor then
-			tidied += 1
-		end
+	return draft, result.refunds, result.changes
+end
+
+-- Rembourse un objet retiré au chargement (Reconcile ou Revalidate). Faux = objet GARDÉ (S6-04) : crédit refusé
+-- (solde au plafond MaxCents) ou décor offert dont le cadeau ne peut pas être rendu (giftsPending au maximum).
+local function refundOnLoad(player: Player, data: any, record: BuildingRecord, why: string): boolean
+	local spec = Buildings.Specs[record.kind]
+	local giftBack = record.gifted and spec ~= nil and spec.category == "Decor"
+	if giftBack and data.giftsPending >= MAX_GIFTS then
+		countAnomaly("loadRefundRefused")
 		warn(
-			`[Construction] {record.kind} #{record.id} retiré au chargement (construction encadrée) pour `
-				.. `{player.UserId} : remboursé {Format.Money(if credited then refund else 0)}`
-				.. (if credited then "" else " (crédit refusé)")
+			`[Construction] {record.kind} #{record.id} gardé ({why}) pour {player.UserId} : cadeau non rendu (maximum)`
 		)
+		return false
 	end
-	if tidied > 0 then
-		player:SetAttribute(PATTR.DecorTidied, tidied)
+	local refund = ConstructionRules.RefundFor(record)
+	if refund > 0 and not EconomyService.Credit(player, refund, "Refund") then
+		countAnomaly("loadRefundRefused")
+		warn(`[Construction] {record.kind} #{record.id} gardé ({why}) pour {player.UserId} : crédit refusé`)
+		return false
 	end
+	if giftBack then
+		data.giftsPending += 1 -- décoration offerte rangée : le cadeau est rendu
+	end
+	warn(
+		`[Construction] {record.kind} #{record.id} ({record.x}, {record.z}) retiré au chargement ({why}) pour `
+			.. `{player.UserId} : remboursé {Format.Money(refund)}`
+	)
 	return true
 end
 
@@ -1139,11 +1173,13 @@ local function rebuild(player: Player, index: number)
 	end
 	local state: BuiltState = { valley = index, models = {} }
 	built[player] = state
-	local station = profile.Data.station
-	local dirty = reconcileSpots(player, profile.Data)
-	dirty = clampPaid(player, station.buildings) or dirty
+	local data = profile.Data
+	local station = data.station
+	local dirty = clampPaid(player, station.buildings) -- E3-04 avant toute copie : le brouillon hérite des bornes
+	-- S6-04 : Reconcile sur une copie ; la décision de quarantaine porte sur le brouillon, appliqué seulement après.
+	local draft, toRefund, changes = reconcileDraft(player, station.buildings)
 	local zones = ValleyService.GetZones(index, "Building")
-	local kept, removed = ConstructionRules.Revalidate(station.buildings, zones)
+	local kept, removed = ConstructionRules.Revalidate(draft, zones)
 	local grounded: { BuildingRecord } = {}
 	local groundMissing = 0
 	for _, record in kept do
@@ -1153,48 +1189,87 @@ local function rebuild(player: Player, index: number)
 			groundMissing += 1
 		end
 	end
-	-- E3-03 : quarantaine -> aucun retrait, aucun remboursement ; seuls les objets valides ont un modèle.
+	-- E3-03 : quarantaine -> aucun retrait, aucun remboursement, AUCUN rattachement (la sauvegarde reste telle
+	-- quelle) ; seuls les objets valides du brouillon ont un modèle (affichage, toute action est refusée).
 	local quarantine, why = ConstructionRules.ShouldQuarantine({
 		mapError = ValleyService.GetMapError() ~= nil,
 		zoneCount = #zones,
-		total = #station.buildings,
+		total = #draft,
 		removed = #removed,
 		groundMissing = groundMissing,
 	})
 	if not quarantine then
-		station.buildings = grounded -- liste mise à jour AVANT tout crédit (E3-01)
-	end
-	for _, record in grounded do
-		local model = spawnModel(player, index, record)
-		if model then
-			state.models[record.id] = model
-		else
-			countAnomaly("modelMissing")
+		-- Liste mise à jour AVANT tout crédit (E3-01) ; un objet dont le remboursement est refusé y est remis.
+		station.buildings = grounded
+		for _, change in changes do
+			if change.reason == "Attached" then
+				countAnomaly("spotAttached")
+			end
 		end
-	end
-	if quarantine then
+		local tidied = 0
+		for _, record in toRefund do
+			local decor = SpotRules.PlacementOf(record.kind) == "Decor"
+			countAnomaly(if decor then "decorMigrationRefund" else "spotMigrationRefund")
+			if decor then
+				tidied += 1
+			end
+		end
+		local keptBack = StationLedger.RefundRemoved(grounded, toRefund, function(record: BuildingRecord): boolean
+			return refundOnLoad(player, data, record, "construction encadrée")
+		end)
+		local revalidated: { BuildingRecord } = {}
+		local reasons: { [BuildingRecord]: string } = {}
+		for _, removal in removed do
+			countAnomaly("rebuildRemoved")
+			table.insert(revalidated, removal.record)
+			reasons[removal.record] = removal.reason
+		end
+		local keptInvalid = StationLedger.RefundRemoved(grounded, revalidated, function(record: BuildingRecord): boolean
+			return refundOnLoad(player, data, record, reasons[record] or "invalide")
+		end)
+		for _, record in keptBack do
+			if SpotRules.PlacementOf(record.kind) == "Decor" then
+				tidied -= 1
+			end
+		end
+		if tidied > 0 then
+			player:SetAttribute(PATTR.DecorTidied, tidied)
+		end
+		-- Objets gardés faute de remboursement : dans la sauvegarde, sans modèle (repris au prochain chargement).
+		local skipModel: { [BuildingRecord]: boolean } = {}
+		for _, record in keptBack do
+			skipModel[record] = true
+		end
+		for _, record in keptInvalid do
+			skipModel[record] = true
+		end
+		for _, record in station.buildings do
+			if not skipModel[record] then
+				local model = spawnModel(player, index, record)
+				if model then
+					state.models[record.id] = model
+				else
+					countAnomaly("modelMissing")
+				end
+			end
+		end
+		dirty = dirty or #changes > 0 or #removed > 0
+	else
+		for _, record in grounded do
+			local model = spawnModel(player, index, record)
+			if model then
+				state.models[record.id] = model
+			else
+				countAnomaly("modelMissing")
+			end
+		end
 		state.quarantine = why or "quarantine"
 		countAnomaly("rebuildQuarantine")
 		warn(
 			`[Construction] QUARANTAINE ({why}) pour {player.UserId} dans la vallée {index} : `
-				.. `{#removed + groundMissing} objet(s) invalide(s) gardé(s) tels quels, sans modèle, rien remboursé `
-				.. "ni retiré (vérifier la carte : zones, terrain, Origin)"
+				.. `{#removed + groundMissing + #toRefund} objet(s) invalide(s) ou à rattacher gardé(s) tels quels, `
+				.. "rien remboursé, retiré ni déplacé (vérifier la carte : zones, terrain, Origin)"
 		)
-	else
-		for _, removal in removed do
-			local record = removal.record
-			local refund = ConstructionRules.RefundFor(record)
-			local credited = refund == 0 or EconomyService.Credit(player, refund, "Refund")
-			countAnomaly("rebuildRemoved")
-			warn(
-				`[Construction] {record.kind} #{record.id} ({record.x}, {record.z}) retiré au chargement `
-					.. `({removal.reason}) pour {player.UserId} : remboursé {Format.Money(
-						if credited then refund else 0
-					)}`
-					.. (if credited then "" else " (crédit refusé)")
-			)
-		end
-		dirty = dirty or #removed > 0
 	end
 	if dirty then
 		PlayerDataService.MarkDirty(player)

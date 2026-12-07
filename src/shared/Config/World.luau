@@ -118,7 +118,7 @@ local World: WorldConfig = table.freeze({
 	VisitorEntrance = template.visitorEntrance,
 	VisitorExit = template.visitorExit,
 	GuideSlope = table.freeze(template.guideSlope),
-	-- R1 : le Spawn du gabarit, (0, -100 m) local, est DANS la zone Building. Un disque de 12 studs autour de lui
+	-- R1 : le Spawn du gabarit, (8, -78 m) local depuis DEC-053, est DANS la zone Building. Un disque de 12 studs autour de lui
 	-- reste libre : l'avatar (2 studs de large) en sort sans toucher un mur, la caméra n'est pas dans un toit.
 	SpawnClearRadius = 12,
 	-- R2 : un avatar R15 tient dans un cercle de ~1,5 stud ; 3 studs couvrent aussi le léger décalage entre la

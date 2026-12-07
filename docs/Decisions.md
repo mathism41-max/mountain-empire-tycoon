@@ -348,3 +348,9 @@ Décision du créateur : « Je veux pas qu'on soit complètement libre sur où o
 - Tranché par le Studio Director (autonomie du créateur du 2026-12-07). Réversible. Suite de la relecture sécurité B6 (S6-01, `docs/reports/security-b6-2026-12-07.md`).
 - Les boutons au sol payés pour un objet (ex. téléski : 30 590 c) restent dans `paid` et sont remboursables comme le reste ; le plafond n'est plus une constante mais une règle : prix de base + somme des boutons de cet objet dans `EconomyProgression.Pads`. Un joueur sain n'est plus signalé « sauvegarde corrompue ». Aucun gain possible (remboursement ≤ payé, ≤ plafond calculé).
 - Le déplacement du garage est refusé pendant une session de damage (S6-03) ; le rattachement des emplacements se fait hors quarantaine et garde l'objet si le crédit est refusé (S6-04).
+
+## DEC-055 — Précisions de DEC-054 et finitions B6 (2026-12-07)
+- Tranché par le Studio Director (autonomie). Réversible.
+- Plafond de remboursement par niveau : pose + prix de chaque niveau atteint + pastilles des lignes ouvertes à ce niveau, chaque achat compté une seule fois au plus haut de ses chemins (bouton ou panneau). Borne anti-corruption ; le remboursement reste égal au prix payé.
+- Nouvelle anomalie `loadRefundRefused` (objet gardé si le crédit de remboursement au chargement est refusé). Identifiant réservé `MaxId − 2` pour la ligne commune des petits endroits (installation fixe, jamais remboursée).
+- Point d'apparition déplacé à ≈ 12 m de la 1re plaque ; répliques de Marcel sur la ligne du bas tant qu'il n'est pas dans le monde ; chapitre 2 ouvert à la fin du carnet (DEC-053).

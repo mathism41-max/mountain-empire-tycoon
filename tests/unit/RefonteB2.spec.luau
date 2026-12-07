@@ -294,7 +294,12 @@ return function(test: TestKit.TestFn)
 					`cible sans pose : {spec.id} -> {target}`
 				)
 				local placed = Buildings.Specs[kind] ~= nil and not SPECIAL_TARGETS[target]
-				True(not placed or ValleyTemplate.Spots[spec.spot] ~= nil, `emplacement absent : {spec.spot}`)
+				-- B6 : un bâtiment « Spot » vise un EMPLACEMENT (Rental_A, Groomer_A) ; un décor, sa place fixe.
+				local onSpot = placed and Buildings.Specs[kind].placement == "Spot"
+				local exists = if onSpot
+					then ValleyTemplate.Emplacements[spec.spot] ~= nil
+					else ValleyTemplate.Spots[spec.spot] ~= nil
+				True(not placed or exists, `emplacement absent : {spec.spot}`)
 			end
 		end
 		Equal(works, 33)

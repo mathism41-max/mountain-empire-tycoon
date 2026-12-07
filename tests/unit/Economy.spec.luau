@@ -398,34 +398,56 @@ return function(test: TestKit.TestFn)
 		Nil(EconomyRules.FullPrice(nil, 1))
 	end)
 
-	test("E3-04 + E4-03 : prix payé maximal = max(plafond historique du genre, prix actuel)", function()
-		local ceilings = Economy.RefundCeilings
-		Equal(EconomyRules.MaxPaid("Rental", 1), ceilings.Rental, "plafond du genre, quel que soit le niveau")
-		Equal(EconomyRules.MaxPaid("Rental", 2), ceilings.Rental)
-		Equal(EconomyRules.MaxPaid("Cafe", 2), ceilings.Cafe)
-		Equal(EconomyRules.MaxPaid("Tree", 3), ceilings.Tree)
-		Equal(EconomyRules.MaxPaid("Bench", 1), ceilings.Bench)
-		Equal(EconomyRules.MaxPaid("Lamp", 1), ceilings.Lamp)
-		Equal(EconomyRules.MaxPaid("TBar", 1), ceilings.Lift, "téléski sauvegardé TBar -> clé Lift")
-		Equal(EconomyRules.MaxPaid("TBar", 2), ceilings.Lift)
-		Equal(EconomyRules.MaxPaid("Slope", 1), ceilings.Slope)
-		-- Phase 3 : chaque décoration du kit a son plafond ; le repère offert n'en a pas (remboursement 0 €).
-		for kind in Economy.Decor do
-			Equal(EconomyRules.MaxPaid(kind, 1), (ceilings :: any)[kind], `{kind} : plafond du genre`)
-		end
-		Equal(EconomyRules.MaxPaid("WelcomeArch", 1), 0, "repère offert : borne 0")
-		Equal(EconomyRules.RefundFor("WelcomeArch", 1, 50_000, true), 0, "repère offert : remboursé 0 €")
-		Nil(EconomyRules.MaxPaid("Hotel", 1), "genre inconnu")
-		Nil(EconomyRules.MaxPaid(nil, 1))
-		local topLevels: { [string]: number } =
-			{ Rental = 2, Cafe = 2, Tree = 1, Bench = 1, Lamp = 1, TBar = 2, Slope = 1 }
-		for kind, level in topLevels do
+	test(
+		"E3-04 + E4-03 + DEC-054 : prix payé maximal = max(plafond historique, prix actuel, plafond calculé)",
+		function()
+			local ceilings = Economy.RefundCeilings :: any
+			local function expected(kind: string, key: string, level: number): number
+				return math.max(
+					ceilings[key] or 0,
+					EconomyRules.FullPrice(kind, level) :: number,
+					EconomyRules.PaidCeiling(kind, level) :: number
+				)
+			end
+			Equal(EconomyRules.MaxPaid("Rental", 1), expected("Rental", "Rental", 1), "borne du genre au niveau 1")
+			Equal(EconomyRules.MaxPaid("Rental", 2), expected("Rental", "Rental", 2))
 			True(
-				(EconomyRules.MaxPaid(kind, level) :: number) >= (EconomyRules.FullPrice(kind, level) :: number),
-				`{kind} : borne >= prix complet actuel`
+				(EconomyRules.MaxPaid("Rental", 2) :: number) > (EconomyRules.MaxPaid("Rental", 1) :: number),
+				"DEC-054 : le niveau 2 ouvre son prix et la ligne Gear (minLevel 2)"
 			)
+			Equal(EconomyRules.MaxPaid("Cafe", 2), expected("Cafe", "Cafe", 2))
+			Equal(EconomyRules.MaxPaid("Tree", 3), expected("Tree", "Tree", 3))
+			Equal(EconomyRules.MaxPaid("Bench", 1), expected("Bench", "Bench", 1))
+			Equal(EconomyRules.MaxPaid("Lamp", 1), expected("Lamp", "Lamp", 1))
+			Equal(
+				EconomyRules.MaxPaid("TBar", 1),
+				expected("TBar", "Lift", 1),
+				"téléski sauvegardé TBar -> clé Lift"
+			)
+			Equal(EconomyRules.MaxPaid("TBar", 2), expected("TBar", "Lift", 2))
+			Equal(EconomyRules.MaxPaid("Slope", 1), expected("Slope", "Slope", 1))
+			-- Le plafond historique reste un plancher (E4-03 : il ne peut que monter).
+			for kind, key in { Rental = "Rental", Cafe = "Cafe", TBar = "Lift", Slope = "Slope" } do
+				True((EconomyRules.MaxPaid(kind, 1) :: number) >= ceilings[key], `{kind} : borne >= plafond historique`)
+			end
+			-- Phase 3 : chaque décoration du kit a son plafond ; le repère offert n'en a pas (remboursement 0 €).
+			for kind in Economy.Decor do
+				Equal(EconomyRules.MaxPaid(kind, 1), expected(kind, kind, 1), `{kind} : borne du genre`)
+			end
+			Equal(EconomyRules.MaxPaid("WelcomeArch", 1), 0, "repère offert : borne 0")
+			Equal(EconomyRules.RefundFor("WelcomeArch", 1, 50_000, true), 0, "repère offert : remboursé 0 €")
+			Nil(EconomyRules.MaxPaid("Hotel", 1), "genre inconnu")
+			Nil(EconomyRules.MaxPaid(nil, 1))
+			local topLevels: { [string]: number } =
+				{ Rental = 2, Cafe = 2, Tree = 1, Bench = 1, Lamp = 1, TBar = 2, Slope = 1 }
+			for kind, level in topLevels do
+				True(
+					(EconomyRules.MaxPaid(kind, level) :: number) >= (EconomyRules.FullPrice(kind, level) :: number),
+					`{kind} : borne >= prix complet actuel`
+				)
+			end
 		end
-	end)
+	)
 
 	test("E4-03 : plafonds historiques figés (ils ne peuvent que monter) et contrôlés au chargement", function()
 		-- Valeurs validées (GDD v1.2 §6). Si ce test échoue parce qu'un plafond a BAISSÉ : interdit (règle E4-03).
@@ -486,11 +508,11 @@ return function(test: TestKit.TestFn)
 			"banc à 100 000 € -> 5 €"
 		)
 		Equal(EconomyRules.RefundFor("Slope", 1, Limits.MaxCents, false), 8_000, "piste -> 80 € au plus")
-		Equal(
-			EconomyRules.RefundFor("TBar", 1, 99_999, false),
-			Economy.RefundCeilings.Lift,
-			"téléski : plafond du genre (E4-03 : 250 €, niveau ignoré)"
-		)
+		-- DEC-054 : la borne du téléski niv. 1 = pose + toutes ses pastilles (593,60 € aujourd'hui), jamais sous le
+		-- plafond historique de 250 € ; un prix payé corrompu au-delà est ramené à la borne.
+		local tbarBound = EconomyRules.MaxPaid("TBar", 1) :: number
+		True(tbarBound >= Economy.RefundCeilings.Lift and tbarBound < Limits.MaxCents, "borne du téléski")
+		Equal(EconomyRules.RefundFor("TBar", 1, Limits.MaxCents, false), tbarBound, "téléski corrompu -> borne")
 		Equal(EconomyRules.RefundFor("Cafe", 1, 7_000, false), 7_000, "prix payé légitime inférieur : gardé")
 		Equal(EconomyRules.RefundFor("Cafe", 1, -50, false), 0, "négatif -> 0")
 		Equal(EconomyRules.RefundFor("Cafe", 1, 0 / 0, false), 0, "NaN -> 0")

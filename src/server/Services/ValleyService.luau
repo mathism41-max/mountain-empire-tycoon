@@ -62,6 +62,7 @@ local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local ClientContract = require(Shared.Types.ClientContract)
 local Signal = require(Shared.Utilities.Signal)
 local Station = require(Shared.Types.Station)
+local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -162,6 +163,12 @@ local function readValley(index: number, container: Instance): (Valley?, string?
 	if spawn == nil or not spawn:IsA("BasePart") then
 		return nil, `{model.Name}.{World.SpawnName} absente (Part attendue)`
 	end
+	-- DEC-053 : le point d'apparition suit le GABARIT (Config/ValleyTemplate.Spawn, 12,6 m de la 1re plaque) sans
+	-- reconstruire la carte : la pièce Spawn posée par tools/studio/BuildMountain est recalée (même hauteur locale et
+	-- même orientation qu'avant). Tout le reste lit cette pièce (apparition, disque libre, cinématiques).
+	local spawnLocal = ValleyTemplate.Spawn * World.StudsPerMeter
+	local before = origin.CFrame:ToObjectSpace(spawn.CFrame)
+	spawn.CFrame = origin.CFrame * (CFrame.new(spawnLocal.X, before.Position.Y, spawnLocal.Y) * before.Rotation)
 	if station == nil or not station:IsA("Folder") then
 		return nil, `{model.Name}.{World.StationName} absent (Folder attendu)`
 	end

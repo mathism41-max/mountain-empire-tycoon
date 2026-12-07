@@ -65,7 +65,7 @@ export type DailyConfig = {
 -- B6 (construction encadrée, CONSTRUCTION_ENCADREE §5.5) : un petit endroit construit sur un emplacement. SOURCE UNIQUE
 -- de son prix de construction et de ses effets en jeu (parts et recettes, à appliquer par VisitorRules).
 export type SmallSpotSpec = {
-	Line: string, -- ancienne ligne « Opens » de Upgrades.SmallSpots (miroir de prix neutralisé, à retirer, §5.5)
+	Line: string, -- nom de l'ancienne ligne « Opens » (retirée de Upgrades.SmallSpots, §5.5) : traçabilité de l'étude
 	Cost: number, -- centimes : prix de construction (Config/Buildings, BuildAtSpot), 1 seul niveau
 	SharePoints: number, -- part de base : % des clients ENCAISSÉS qui achètent ici (avant pastilles Common et arbre)
 	PriceCents: number, -- prix d'un achat, centimes (× (1 + SmallPrice de l'arbre), × Fête)
@@ -487,7 +487,7 @@ local EconomyProgression: ProgressionConfig = {
 			price = 800,
 			effect = "Build",
 			target = "Rental",
-			spot = "RentalCabin",
+			spot = "Rental_A",
 			holdSeconds = 0,
 		},
 		{
@@ -577,7 +577,7 @@ local EconomyProgression: ProgressionConfig = {
 			effect = "Step",
 			target = "Rental",
 			line = "NewSkis",
-			spot = "RentalCabin",
+			spot = "Rental_A",
 			holdSeconds = 0,
 		},
 		{
@@ -702,7 +702,7 @@ local EconomyProgression: ProgressionConfig = {
 			price = 5500,
 			effect = "LevelUp",
 			target = "Rental",
-			spot = "RentalCabin",
+			spot = "Rental_A",
 			holdSeconds = 0.5,
 		},
 		{
@@ -721,7 +721,7 @@ local EconomyProgression: ProgressionConfig = {
 			price = 5000,
 			effect = "Build",
 			target = "Groomer",
-			spot = "Garage",
+			spot = "Groomer_A",
 			holdSeconds = 0,
 		},
 		{
@@ -750,7 +750,7 @@ local EconomyProgression: ProgressionConfig = {
 			price = 5000,
 			effect = "Build",
 			target = "GroomerMachine",
-			spot = "Garage",
+			spot = "Groomer_A",
 			holdSeconds = 0,
 		},
 		{
@@ -885,9 +885,9 @@ local EconomyProgression: ProgressionConfig = {
 	--   Opens : ouvre un service ; perStep = part de clients ouverte, en points (Cafe : crêpes 15 à la restauration,
 	--     comptoir 40 + chocolat 2,00 € + poste Bar).
 	--   B6 (2026-12-07) : les 4 petits endroits se CONSTRUISENT sur un emplacement (prix, parts et recettes :
-	--     EconomyProgression.SmallSpots ci-dessous). Leurs 4 anciennes lignes « Opens » de SmallSpots sont NEUTRALISÉES
-	--     (minLevel = 99 : refus "Locked", jamais achetables) et ne servent plus que de miroir de prix à Config/Buildings
-	--     jusqu'à ce qu'il lise SmallSpots[kind].Cost ; ensuite, les retirer (seule la ligne Common reste).
+	--     EconomyProgression.SmallSpots ci-dessous). Leurs 4 anciennes lignes « Opens » de SmallSpots sont RETIRÉES
+	--     (Config/Buildings lit SmallSpots[kind].Cost) : seule la ligne Common reste, une progression pour la station
+	--     (installation fixe "SmallSpots" de UpgradeRules).
 	-- Arrivals : les 10 premières pastilles des 3 lignes (achetées par les boutons) valent +28 %, les 5 suivantes +15 %.
 	-- Niveaux : `effect` = texte technique (clé=valeur ; « + » = ajouté).
 	Upgrades = {
@@ -1022,40 +1022,8 @@ local EconomyProgression: ProgressionConfig = {
 			kind = "SmallSpots",
 			family = "Services",
 			lines = {
-				-- NEUTRALISÉES (B6, double emploi avec la construction) : miroir de SmallSpots[kind].Cost pour
-				-- Config/Buildings seulement ; minLevel = 99 = jamais achetables. À retirer (CONSTRUCTION_ENCADREE §5.5).
-				{
-					id = "Sled",
-					steps = { 8000 },
-					effect = "Opens",
-					perStep = { 30 },
-					minLevel = 99,
-					countsForLevel = false,
-				},
-				{
-					id = "Photo",
-					steps = { 6000 },
-					effect = "Opens",
-					perStep = { 20 },
-					minLevel = 99,
-					countsForLevel = false,
-				},
-				{
-					id = "Lockers",
-					steps = { 4000 },
-					effect = "Opens",
-					perStep = { 50 },
-					minLevel = 99,
-					countsForLevel = false,
-				},
-				{
-					id = "MulledWine",
-					steps = { 30000 },
-					effect = "Opens",
-					perStep = { 25 },
-					minLevel = 99,
-					countsForLevel = false,
-				},
+				-- B6 (§5.5, règle 2) : les 4 anciennes lignes « Opens » (Sled, Photo, Lockers, MulledWine) sont RETIRÉES depuis
+				-- que Config/Buildings lit SmallSpots[kind].Cost (2026-12-07) : il ne reste que la ligne commune.
 				-- améliorations communes : 70 € × 1,4ⁿ, +3 points de part à chaque petit endroit construit. Une seule
 				-- progression pour la station (pas une par objet : sinon 4 × l'effet), achetable dès qu'un petit endroit
 				-- existe (§5.5).

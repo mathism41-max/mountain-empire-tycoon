@@ -153,9 +153,10 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
 		description = "Client -> serveur : démolir sa piste (identifiant)",
 	},
-	-- Client -> serveur : (bx, bz, tx, tz [, kind]) gares aval puis amont, repère LOCAL, finis, |v| <= CoordinateLimit ;
-	-- kind (alpha, lot 2) : "TBar" (défaut) | "Chair", Guard.OneOf(Station.LiftKinds).
-	-- Le serveur inverse les gares si la « gare amont » est plus basse. Réponse : ActionResult.
+	-- Client -> serveur : (bx, bz, tx, tz [, kind]) ; kind : "TBar" (défaut) | "Chair", Guard.OneOf(Station.LiftKinds).
+	-- Les 4 nombres sont toujours validés (finis, |v| <= CoordinateLimit, repère LOCAL) mais IGNORÉS depuis B6 (DEC-051,
+	-- ligne unique) : le serveur pose sur la ligne du genre (LiftService lineFor : EmileTBar, EmileChair) ; un ancien
+	-- client reste compatible. Réponse : ActionResult.
 	LiftPlace = {
 		kind = "RemoteEvent",
 		direction = "ToServer",

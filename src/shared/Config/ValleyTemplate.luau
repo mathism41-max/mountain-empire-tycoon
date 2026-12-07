@@ -47,7 +47,8 @@ export type Scaled = {
 local TEMPLATE = {
 	BoundsMin = Vector2.new(-200, -120),
 	BoundsMax = Vector2.new(200, 440),
-	Spawn = Vector2.new(0, -100),
+	-- DEC-053 : 12,6 m de la 1re plaque (PadWork, 12, -66) au lieu de 36 m (ancien Spawn : 0, -100).
+	Spawn = Vector2.new(8, -78),
 	VisitorEntrance = Vector2.new(-30, -116),
 	VisitorExit = Vector2.new(30, -116),
 	-- Rectangles du plan local (min, max). Building : contient l'ancien front de neige de la greybox (studs à
@@ -221,10 +222,7 @@ ValleyTemplate.Spots = table.freeze({
 	PadSmall = table.freeze({ x = 28, z = -66, rot = 0 }), -- plaque du petit plus visible
 	WelcomeSign = table.freeze({ x = -20, z = -90, rot = 0 }),
 	-- B6 : la location et le garage du Réveil se posent sur les EMPLACEMENTS Rental_A et Groomer_A (Emplacements
-	-- ci-dessous, PadService). Ces deux entrées ne servent plus au jeu : elles restent lues par le contrôle 9 de
-	-- tools/validation/economy_construction_spots_check.py (game-economy-designer) jusqu'à ce qu'il lise Emplacements.
-	RentalCabin = table.freeze({ x = -5, z = -45, rot = 0 }),
-	Garage = table.freeze({ x = -40, z = -40, rot = 12 }),
+	-- ci-dessous ; `spot` de leurs boutons dans EconomyProgression.Pads). Anciennes places RentalCabin / Garage retirées.
 	Fir1 = table.freeze({ x = -15, z = -75, rot = 0 }),
 	Bench1 = table.freeze({ x = 40, z = -50, rot = 0 }),
 	Lantern1 = table.freeze({ x = 10, z = -40, rot = 0 }),

@@ -6,6 +6,7 @@
 local Buildings = require(script.Parent.Parent.Config.Buildings)
 local Economy = require(script.Parent.Parent.Config.Economy)
 local EconomyAlpha = require(script.Parent.Parent.Config.EconomyAlpha)
+local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
 local EconomyTypes = require(script.Parent.Parent.Types.Economy)
 local Limits = require(script.Parent.Parent.Config.Limits)
 
@@ -102,15 +103,14 @@ local LEVEL_COSTS: { [string]: { number } } = {
 	Slope = table.freeze({ EconomyRules.SlopeCost(Economy.Slope.MaxLength) }),
 	WelcomeArch = table.freeze({ 0 }), -- repère offert (objectif PostcardStation) : jamais vendu, remboursé 0 €
 	Groomer = table.freeze({ Economy.Groomer.Cost }), -- phase 3, tranche B : garage + dameuse, un seul niveau
-	-- Alpha, lot 2 : télésiège (EconomyAlpha.Chair.Cost), un seul niveau en alpha. Pas encore de plafond historique
-	-- (Economy.RefundCeilings.Chair, à ajouter par le game-economy-designer) : borne = prix actuel.
+	-- Alpha, lot 2 : télésiège (EconomyAlpha.Chair.Cost), un seul niveau en alpha ; plafond Economy.RefundCeilings.Chair.
 	Chair = table.freeze({ EconomyAlpha.Chair.Cost }),
 }
 for kind, price in Economy.Decor do
 	LEVEL_COSTS[kind] = table.freeze({ price })
 end
--- B6 : petits commerces et luge des enfants (Config/Buildings.SpotOrder), un seul niveau, prix de la fiche (lignes
--- « Opens » de Config/EconomyProgression.Upgrades.SmallSpots). Pas de plafond historique : borne = prix actuel.
+-- B6 : petits commerces et luge des enfants (Config/Buildings.SpotOrder), un seul niveau, prix de la fiche
+-- (EconomyProgression.SmallSpots[kind].Cost) ; plafonds Economy.RefundCeilings.<genre> (CONSTRUCTION_ENCADREE §5.5).
 for _, kind in Buildings.SpotOrder do
 	LEVEL_COSTS[kind] = table.freeze({ Buildings.Specs[kind].cost })
 end
@@ -124,6 +124,12 @@ local CEILING_KEYS: { [string]: string } = {
 	TBar = "Lift",
 	Slope = "Slope",
 	Groomer = "Groomer", -- phase 3, tranche B
+	Chair = "Chair", -- alpha, lot 2
+	-- B6 (§5.5) : petits endroits (les pastilles Common ne sont jamais remboursées : plafond = prix de construction).
+	PhotoSpot = "PhotoSpot",
+	SkiLockers = "SkiLockers",
+	KidsSledRun = "KidsSledRun",
+	MulledWineStand = "MulledWineStand",
 }
 for kind in Economy.Decor do
 	CEILING_KEYS[kind] = kind
@@ -145,24 +151,128 @@ function EconomyRules.FullPrice(kind: unknown, level: unknown): number?
 	return total
 end
 
+-- Boutons au sol dont la cible n'est pas le genre sauvegardé (PadService : un « petit sapin » pose un Tree).
+local PAD_KIND_ALIAS: { [string]: string } = table.freeze({ FirSmall = "Tree" })
+EconomyRules.PadKindAlias = PAD_KIND_ALIAS
+-- S6-01 / DEC-054 : plafond CALCULÉ du prix payé d'un objet de ce genre AU NIVEAU atteint. Chaque achat qui ajoute
+-- son prix à `paid` n'est compté qu'UNE fois, au prix le plus haut de ses chemins possibles :
+-- - pose : max(prix catalogue du niveau 1, bouton au sol « Build » / « Decor » qui pose ce genre) (le bouton REMPLACE
+--   le prix catalogue, il ne s'y ajoute pas : un banc posé par bouton à 5 € a payé 5 €, pas 10 €) ;
+-- - chaque niveau k = 2..niveau atteint : max(niveau k du catalogue Economy (ancien Level2Cost), niveau k du panneau
+--   (EconomyProgression.Upgrades[genre].levels), bouton « LevelUp » qui achète ce niveau) ;
+-- - pastilles : chaque ligne du panneau ouverte à ce niveau (minLevel), une fois, au max(prix du panneau, somme des
+--   boutons « Step » de cette ligne : miroirs exacts aujourd'hui, contrôlé par economy_progression_check.py) ; un
+--   bouton « Step » d'une ligne absente du panneau est ajouté tel quel.
+-- C'est une borne anti-corruption (le remboursement reste `paid`, ≤ cette borne : aucun gain possible), atteignable
+-- par un joueur sain qui achète tout. Les pastilles de la ligne commune des petits endroits (installation fixe
+-- SmallSpots) ne sont jamais dans `paid`. Avant (constantes Lift 25 000, Rental 16 500), un joueur sain qui achetait
+-- les boutons du téléski (30 590 c) était signalé « sauvegarde corrompue » et remboursé 250 € au lieu de 305,90 €.
+local PAD_BUILD_EFFECTS: { [string]: boolean } = table.freeze({ Build = true, Decor = true })
+
+local function padKind(target: string?): string?
+	return if target then PAD_KIND_ALIAS[target] or target else nil
+end
+
+-- genre -> plafond par niveau (indice 1..niveau le plus haut défini).
+local PAID_CEILINGS: { [string]: { number } } = {}
+for kind, costs in LEVEL_COSTS do
+	local target = (EconomyProgression.Upgrades :: any)[kind]
+	-- Pose.
+	local build = costs[1]
+	-- Niveaux 2..n : prix le plus haut des chemins.
+	local levelPrices: { [number]: number } = {}
+	local topLevel = #costs
+	for level = 2, #costs do
+		levelPrices[level] = costs[level]
+	end
+	if target then
+		for _, spec in target.levels do
+			levelPrices[spec.level] = math.max(levelPrices[spec.level] or 0, spec.price)
+			topLevel = math.max(topLevel, spec.level)
+		end
+	end
+	local firstPanelLevel = if target and target.levels[1] then target.levels[1].level else 2
+	-- Boutons au sol de ce genre.
+	local padLines: { [string]: number } = {}
+	local orphanSteps = 0
+	for _, pad in EconomyProgression.Pads do
+		if padKind(pad.target) == kind then
+			if PAD_BUILD_EFFECTS[pad.effect] then
+				build = math.max(build, pad.price)
+			elseif pad.effect == "LevelUp" then
+				levelPrices[firstPanelLevel] = math.max(levelPrices[firstPanelLevel] or 0, pad.price)
+				topLevel = math.max(topLevel, firstPanelLevel)
+			elseif pad.effect == "Step" then
+				local line = (pad :: any).line
+				if typeof(line) == "string" then
+					padLines[line] = (padLines[line] or 0) + pad.price
+				else
+					orphanSteps += pad.price
+				end
+			end
+		end
+	end
+	-- Pastilles par niveau d'ouverture.
+	local stepsAt: { [number]: number } = {}
+	local known: { [string]: boolean } = {}
+	if target then
+		for _, line in target.lines do
+			local total = 0
+			for _, price in line.steps do
+				total += price
+			end
+			total = math.max(total, padLines[line.id] or 0)
+			known[line.id] = true
+			local opensAt = math.max(1, line.minLevel or 1)
+			stepsAt[opensAt] = (stepsAt[opensAt] or 0) + total
+			topLevel = math.max(topLevel, math.min(opensAt, Limits.MaxLevel))
+		end
+	end
+	for line, total in padLines do
+		if not known[line] then
+			orphanSteps += total
+		end
+	end
+	local byLevel: { number } = {}
+	local running = build + orphanSteps
+	for level = 1, math.max(1, topLevel) do
+		running += (if level >= 2 then levelPrices[level] or 0 else 0) + (stepsAt[level] or 0)
+		byLevel[level] = running
+	end
+	PAID_CEILINGS[kind] = table.freeze(byLevel)
+end
+table.freeze(PAID_CEILINGS)
+
+-- S6-01 / DEC-054 : plafond calculé du prix payé au niveau `level` (voir PAID_CEILINGS) ; `level` absent : niveau le
+-- plus haut défini ; niveau au-delà : dernier niveau défini ; nil si genre inconnu.
+function EconomyRules.PaidCeiling(kind: unknown, level: number?): number?
+	local byLevel = if typeof(kind) == "string" then PAID_CEILINGS[kind] else nil
+	if byLevel == nil then
+		return nil
+	end
+	local wanted = if typeof(level) == "number" and level == level then math.floor(level) else #byLevel
+	return byLevel[math.clamp(wanted, 1, #byLevel)]
+end
+
 -- Règle E4-03 (GDD v1.2 §5) : borne appliquée à `paid` = max(plafond historique du genre, prix actuel). Pure.
 -- Une baisse de prix ne fait donc jamais baisser la borne (le remboursement dû reste le prix payé).
 function EconomyRules.RefundBound(ceiling: number?, currentPrice: number): number
 	return math.max(ceiling or 0, currentPrice)
 end
 
--- E3-04 + E4-03 : prix payé MAXIMAL accepté pour un objet de ce genre à ce niveau = RefundBound(plafond
--- historique Economy.RefundCeilings, FullPrice actuel). Comme chaque plafond >= prix complet du genre (contrôle
--- au chargement de la Config), la borne vaut le plafond du genre, quel que soit le niveau. nil si genre inconnu.
--- Sert à borner `paid` relu d'une sauvegarde (corrompue ou éditée à la main).
+-- E3-04 + E4-03 + DEC-054 : prix payé MAXIMAL accepté pour un objet de ce genre à ce niveau = RefundBound(plafond
+-- historique Economy.RefundCeilings, max(prix catalogue actuel, PaidCeiling(genre, niveau))). Le plafond historique
+-- reste un plancher (E4-03 : il ne peut que monter). nil si genre inconnu. Sert à borner `paid` relu d'une sauvegarde
+-- (corrompue ou éditée à la main).
 function EconomyRules.MaxPaid(kind: unknown, level: unknown): number?
 	local current = EconomyRules.FullPrice(kind, level)
-	if current == nil then
+	local computed = EconomyRules.PaidCeiling(kind, if typeof(level) == "number" then level else 1)
+	if current == nil or computed == nil then
 		return nil
 	end
 	local key = CEILING_KEYS[kind :: string]
 	local ceiling = if key then (Economy.RefundCeilings :: any)[key] :: number? else nil
-	return EconomyRules.RefundBound(ceiling, current)
+	return EconomyRules.RefundBound(ceiling, math.max(current, computed))
 end
 
 -- Jalon 5 : prix de l'amélioration d'un objet de ce genre depuis le niveau `level` vers level + 1 (Config

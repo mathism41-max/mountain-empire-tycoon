@@ -314,7 +314,17 @@ return function(test: TestKit.TestFn)
 		end
 		local ra, rb = run(a, stationEnv(), 900), run(b, stationEnv(), 900)
 		for key, value in ra :: any do
-			Equal((rb :: any)[key], value, key)
+			if typeof(value) == "table" then
+				-- smallSales (B6) : table, comparée en profondeur (deux rapports n'ont jamais la même table).
+				for inner, count in value do
+					Equal((rb :: any)[key][inner], count, `{key}.{inner}`)
+				end
+				for inner in (rb :: any)[key] do
+					True(value[inner] ~= nil, `{key}.{inner} en trop`)
+				end
+			else
+				Equal((rb :: any)[key], value, key)
+			end
 		end
 		Equal(a.reputation, b.reputation)
 		Equal(#a.visitors, #b.visitors)

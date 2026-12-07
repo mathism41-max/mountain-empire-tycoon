@@ -61,6 +61,11 @@
 --   attractivité) ; téléski = UpgradeRules.LiftPerMinute. Au-delà du plafond simulé, clients AGRÉGÉS (ghost) :
 --   ils paient, sont comptés présents, ne sont pas affichés. XP : ClientStaff par client servi par un employé
 --   (ClientManual : CounterService), Star par étoile gagnée, paliers de recettes (ProgressService.Refresh).
+-- - B6 (CONSTRUCTION_ENCADREE §5.5) : petits endroits construits (un par genre, bâtiments vivants hors quarantaine)
+--   dans env.counter.smallSpots : part = base + ligne commune (installation fixe "SmallSpots", une seule progression
+--   pour la station) + arbre SmallShare, bornée à SmallSpotShareMax ; prix × (1 + arbre SmallPrice). Les achats sont
+--   ajoutés au paiement du client (VisitorRules.SmallSpotSales, même crédit « Customer », aucune XP en plus) et
+--   annoncés au propriétaire (ProgressEvent "SmallSales" : « +x € » au-dessus du petit endroit, affichage seulement).
 -- Attributs Player : Reputation, Stars, IncomePerMinute, VisitorCount, ServiceNote, ServiceDetail (4 critères), GlobalNote
 -- (ClientContract.PlayerAttributes).
 
@@ -161,8 +166,33 @@ local function rentalPriceFor(rentalLevel: number, upgradeTotals: { [string]: nu
 	return base + math.floor(UpgradeRules.Effect(upgradeTotals, "RentalPrice"))
 end
 
+-- B6 (§5.5) : petits endroits construits (`kinds` : genres vivants, doublons ignorés), triés par genre (déterministe).
+-- Part bornée à SmallSpotShareMax ; prix d'un achat × (1 + arbre SmallPrice), avant la Fête.
+local function smallSpotsEnv(
+	kinds: { [string]: boolean },
+	upgrades: { [string]: number },
+	tree: { [string]: number }
+): { VisitorTypes.SmallSpotEnv }
+	local list: { VisitorTypes.SmallSpotEnv } = {}
+	local P = EconomyProgression
+	for kind, spec in P.SmallSpots do
+		if kinds[kind] then
+			local share = spec.SharePoints + UpgradeRules.Effect(upgrades, "SmallShare") + (tree.SmallShare or 0)
+			table.insert(list, {
+				kind = kind,
+				sharePoints = math.clamp(share, 0, P.SmallSpotShareMax),
+				priceCents = math.floor(spec.PriceCents * (1 + (tree.SmallPrice or 0)) + 0.5),
+			})
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.kind < b.kind
+	end)
+	return list
+end
+
 -- Refonte : environnement du guichet (débits, patience, prix), lu à chaque seconde.
-local function counterEnv(player: Player, env: StationEnv): VisitorTypes.CounterEnv
+local function counterEnv(player: Player, env: StationEnv, smallKinds: { [string]: boolean }): VisitorTypes.CounterEnv
 	local upgrades = UpgradeService.GetTotals(player)
 	local tree = ProgressService.GetTreeTotals(player)
 	local crew = CrewService.GetCrew(player) or {}
@@ -200,6 +230,7 @@ local function counterEnv(player: Player, env: StationEnv): VisitorTypes.Counter
 			)
 			else nil,
 		ghostStaySeconds = nil,
+		smallSpots = smallSpotsEnv(smallKinds, upgrades, tree),
 	}
 end
 
@@ -302,17 +333,20 @@ local function computeEnv(player: Player): (StationEnv, number?, number?, Domain
 	env.stationBeauty = BeautyService.GetStation(player)
 	env.cafeBeauty = BeautyService.GetPlace(player, "Cafe")
 	-- Bâtiments : rien pendant une quarantaine de reconstruction (modèles absents).
+	local smallKinds: { [string]: boolean } = {}
 	if not ConstructionService.IsInMaintenance(player) then
 		for _, record in ConstructionService.GetBuildings(player) or {} do
 			if record.kind == "Rental" then
 				env.rentalLevel = math.max(env.rentalLevel, record.level)
 			elseif record.kind == "Cafe" then
 				env.cafeLevel = math.max(env.cafeLevel, record.level)
+			elseif (EconomyProgression.SmallSpots :: any)[record.kind] ~= nil then
+				smallKinds[record.kind] = true -- B6 (§5.5) : un seul par genre (un doublon ne compte qu'une fois)
 			end
 		end
 	end
 	-- Refonte B2 : le client paie au guichet (mode guichet pour toutes les stations).
-	env.counter = counterEnv(player, env)
+	env.counter = counterEnv(player, env, smallKinds)
 	return env, slopeId, chairSlopeId, domain
 end
 
@@ -418,8 +452,30 @@ end
 
 local function accumulate(totals: StepReport, report: StepReport)
 	for key, value in report :: any do
-		(totals :: any)[key] += value
+		if typeof(value) == "number" then
+			(totals :: any)[key] += value
+		end
 	end
+	-- B6 (§5.5) : ventes des petits endroits, par genre.
+	for kind, count in report.smallSales do
+		totals.smallSales[kind] = (totals.smallSales[kind] or 0) + count
+	end
+end
+
+-- B6 (§5.5) : « +x € » au-dessus de chaque petit endroit qui a vendu (un message regroupé ; affichage seulement).
+local function announceSmallSales(sim: Sim, report: StepReport)
+	if next(report.smallSales) == nil then
+		return
+	end
+	local sales: { [string]: number } = {}
+	for kind, count in report.smallSales do
+		sales[kind] = count * VisitorRules.SmallSaleCents(sim.env, kind)
+	end
+	Net.FireClient(
+		Network.Names.ProgressEvent,
+		sim.player,
+		{ kind = "SmallSales", sales = sales, cents = report.smallCents }
+	)
 end
 
 -- Avance la station de `steps` pas simulés (timeScale en jeu ; MET_Debug "VisitorsStep" en Studio), puis écrit
@@ -491,6 +547,7 @@ local function tickSim(sim: Sim, steps: number): StepReport?
 	if report.earned > 0 then
 		ProgressService.Refresh(player)
 	end
+	announceSmallSales(sim, report)
 	if report.counterLeft > 0 and os.clock() - sim.leftAt >= 5 then
 		sim.leftAt = os.clock()
 		Net.FireClient(Network.Names.ProgressEvent, player, { kind = "Left", post = "Tickets" })
@@ -782,6 +839,7 @@ function VisitorService.ServeTicket(player: Player): number?
 	if paid > 0 and not EconomyService.Credit(player, paid, "Customer") then
 		countAnomaly("creditRefused", player, `encaissement de {Format.Money(paid)} refusé (plafond ?)`)
 	end
+	announceSmallSales(sim, report)
 	publishAttributes(sim)
 	return paid
 end

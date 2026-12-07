@@ -115,7 +115,8 @@ local YIELD_BUDGET = 0.03 -- secondes de calcul entre deux task.wait()
 local TEMPLATE = {
 	BoundsMin = Vector2.new(-200, -120),
 	BoundsMax = Vector2.new(200, 440),
-	Spawn = Vector2.new(0, -100),
+	-- DEC-053 : 12,6 m de la 1re plaque (PadWork, 12, -66) au lieu de 36 m (ancien Spawn : 0, -100).
+	Spawn = Vector2.new(8, -78),
 	VisitorEntrance = Vector2.new(-30, -116),
 	VisitorExit = Vector2.new(30, -116),
 	-- Rectangles du plan local (min, max). Building : contient l'ancien front de neige de la greybox (studs à

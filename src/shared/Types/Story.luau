@@ -44,7 +44,8 @@ export type FindDraw = {
 -- Message serveur -> client (Remote StoryEvent), pour la bannière et le journal de l'ui-ux. Aucune autorité.
 --   MissionOpened    : la mission devient « en cours » (l'interface attend un moment calme pour en parler)
 --   MissionCompleted : réussie en jeu ; `find` = trouvaille ("Money" + cents, ou "Souvenir" + rang)
-export type StoryEventKind = "MissionOpened" | "MissionCompleted"
+--   ChapterOpened    : un chapitre s'ouvre (`chapter`, `mission` = "") : bannière « Chapitre 2 : Les premiers clients »
+export type StoryEventKind = "MissionOpened" | "MissionCompleted" | "ChapterOpened"
 export type StoryEvent = {
 	kind: StoryEventKind,
 	mission: string,

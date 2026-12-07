@@ -4,7 +4,7 @@
 -- plafond est posé AVANT le mouvement d'argent, et défait si le mouvement est refusé. Raison : EconomyService
 -- émet BalanceChanged pendant le crédit / débit, et Signal exécute chaque écouteur immédiatement (task.spawn)
 -- avant le retour ; un écouteur qui rappellerait Place / Remove doit voir l'état final, pas l'état d'avant.
--- Aucun service ni Instance : l'argent est passé en fonction (pay / credit). Testé par tests/unit/Track.spec.
+-- Aucun service ni Instance : l'argent est passé en fonction (pay / credit). Testé par tests/unit/Track.spec (RefundRemoved : B6Fixes.spec).
 
 local Limits = require(script.Parent.Parent.Config.Limits)
 
@@ -62,6 +62,23 @@ function StationLedger.RemoveThenRefund<T>(
 		return false, "Cap"
 	end
 	return true, nil
+end
+
+-- Retraits au chargement (S6-04, même règle que RemoveThenRefund) : les objets de `removed` sont DÉJÀ hors de
+-- `list` ; `refund(record)` crédite chacun (vrai : rendu ou rien à rendre ; faux : crédit refusé, plafond du solde,
+-- ou cadeau qu'on ne peut pas rendre). Un objet refusé est REMIS dans `list` (gardé pour un prochain chargement).
+-- Renvoie la liste des objets remis.
+function StationLedger.RefundRemoved<T>(list: { T }, removed: { T }, refund: (record: T) -> boolean): { T }
+	local kept: { T } = {}
+	for _, record in removed do
+		if not refund(record) then
+			if table.find(list, record) == nil then
+				table.insert(list, record)
+			end
+			table.insert(kept, record)
+		end
+	end
+	return kept
 end
 
 -- Amélioration (jalon 5, même règle « état avant argent ») : passe l'objet au niveau suivant et ajoute `cost` à

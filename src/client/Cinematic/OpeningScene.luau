@@ -9,7 +9,8 @@
 -- Massif.Summit), sinon gabarit (Config/Heritage, Config/ValleyTemplate.Spots, Cinematics.MassifFallbackLocal).
 -- Écarts assumés (rapport B4) : le travelling du plan 3 passe par le panneau, puis un vieux siège suspendu près de la
 -- gare (accessoire), et freine sur Marcel ; la vraie buvette (à 218 m) n'est pas sur son trajet. La plaque est là où
--- le serveur la pose (≈ 36 m du point d'apparition, et non 4-5 m). Marcel n'existe pas encore dans le monde : il
+-- le serveur la pose : ≈ 12,6 m du point d'apparition depuis DEC-053 (Spawn recalé ; 36 m avant), la caméra de fin
+-- (Landing) se recalcule sur l'avatar et la plaque. Marcel n'existe pas encore dans le monde : il
 -- n'apparaît qu'au plan 3 (pas de « Marcel lève la main » au plan 5).
 
 local Lighting = game:GetService("Lighting")
@@ -253,7 +254,7 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 	local seatPos = onGround(ctx, signPos + (marcelPos - signPos) * 0.55 + outward * 14)
 	local summit = summitPosition(ctx)
 	local padCF = facing(plate.position, downhill)
-	local rentalSpot = ValleyTemplate.Spots.RentalCabin
+	local rentalSpot = ValleyTemplate.Emplacements.Rental_A -- place de la location du Réveil (B6)
 	local rentalCenter = ctx.toWorld(rentalSpot.x, rentalSpot.z)
 	local rentalSpec = Buildings.Specs.Rental
 	local rentalDepth = if rentalSpec then rentalSpec.footprint.Y else 14

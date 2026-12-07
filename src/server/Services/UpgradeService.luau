@@ -12,6 +12,9 @@
 -- - Télésiège : la ligne « Seats » ne s'ouvre qu'avec les 3 sections réparées (règle de la Config, portée ici).
 -- - XP : ProgressService.Refresh (règle du record « <genre>#<rang>/<ligne> »).
 -- - Démolition : la clé de l'objet disparu est retirée du champ (BuildingsChanged / LiftsChanged).
+-- - B6 (CONSTRUCTION_ENCADREE §5.5, règle 3) : ligne commune des petits endroits = installation fixe "SmallSpots"
+--   (UpgradeRules.FixtureIds.SmallSpots, une progression pour la station), refusée ("Locked") tant qu'aucun petit
+--   endroit n'est construit. Son attribut Steps est recopié sur CHAQUE petit endroit (panneau de n'importe lequel).
 --
 -- API publique (serveur) :
 --   UpgradeService.BuyStep(player, objectId, line, padPrice?): (ok, error?, price?, steps?, xp?)  -- PadService : prix du bouton
@@ -111,6 +114,22 @@ function UpgradeService.FirstOfKind(player: Player, kind: string): number?
 	return best
 end
 
+-- B6 (§5.5) : pastilles de la ligne commune recopiées sur chaque petit endroit construit (attribut Steps).
+local function refreshSharedSteps(player: Player)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return
+	end
+	local data = profile.Data
+	for _, building in data.station.buildings do
+		local shared = UpgradeRules.SharedFixture(building.kind)
+		local model = if shared then ConstructionService.GetModel(player, building.id) else nil
+		if shared and model then
+			model:SetAttribute(BATTR.Steps, UpgradeRules.StepsAttribute(data.upgrades[shared]))
+		end
+	end
+end
+
 local function setLines(data: any, key: string, lines: { [string]: number }?)
 	local upgrades = table.clone(data.upgrades)
 	upgrades[key] = lines
@@ -158,6 +177,15 @@ function UpgradeService.BuyStep(
 	if ok and objectKind == "Chair" and line == "Seats" and (lines.Sections or 0) < 3 then
 		ok, refusal = false, "Locked"
 	end
+	if ok and fixture == "SmallSpots" then
+		local kinds: { string } = {}
+		for _, building in data.station.buildings do
+			table.insert(kinds, building.kind)
+		end
+		if not UpgradeRules.SmallSpotsOpen(kinds) then
+			ok, refusal = false, "Locked"
+		end
+	end
 	if not ok or price == nil or nextSteps == nil then
 		return false, refusal or "Invalid", price, nil, nil
 	end
@@ -189,6 +217,9 @@ function UpgradeService.BuyStep(
 		end
 	end
 	PlayerDataService.MarkDirty(player)
+	if fixture == "SmallSpots" then
+		refreshSharedSteps(player)
+	end
 	UpgradeService.StepsChanged:Fire(player, key)
 	local xp = ProgressService.Refresh(player)
 	return true, nil, cost, nextSteps, xp
@@ -241,7 +272,10 @@ function UpgradeService.Init() end
 
 function UpgradeService.Start()
 	Net.OnServerEvent(Network.Names.StepBuy, RefonteRequests.Validators.StepBuy, onStepBuy)
-	ConstructionService.BuildingsChanged:Connect(prune)
+	ConstructionService.BuildingsChanged:Connect(function(player: Player)
+		prune(player)
+		refreshSharedSteps(player)
+	end)
 	LiftService.LiftsChanged:Connect(prune)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		cache[player] = nil

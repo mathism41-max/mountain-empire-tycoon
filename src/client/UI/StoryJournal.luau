@@ -266,6 +266,14 @@ end
 
 local function fillStory(frame: ScrollingFrame)
 	local states = missions()
+	-- DEC-053 : dès la fin du carnet, le chapitre 2 est le chapitre EN COURS (en tête) ; le chapitre 1 reste listé
+	-- dessous avec son épilogue 1.3 (« Ce soir… »).
+	local chapterValue = call(deps and deps.story, "GetChapter")
+	if typeof(chapterValue) == "number" and chapterValue >= 2 then
+		text(frame, Strings.Story.Ch02.Title, 28, C.Gold, true)
+		local soon = card(frame)
+		text(soon, Strings.Story.Ch02.Soon, 20, C.Snow)
+	end
 	local chapter = (Strings.Story :: any).Ch01
 	text(frame, chapter.Title, 28, C.Gold, true)
 	text(frame, J.NeverRequired, 18, C.Frost)

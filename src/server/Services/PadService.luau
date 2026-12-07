@@ -37,6 +37,7 @@ local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local Buildings = require(Shared.Config.Buildings)
 local ClientContract = require(Shared.Types.ClientContract)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
+local EconomyRules = require(Shared.Utilities.EconomyRules)
 local LiftRules = require(Shared.Utilities.LiftRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
@@ -70,12 +71,10 @@ local PAD_REACH = World.MetersToStuds(6) -- personnage -> centre de la plaque (s
 -- de MIN_BUY_INTERVAL s après le précédent est ignoré sans réponse. Ce n'est pas une triche (aucun compteur).
 local MIN_BUY_INTERVAL = 0.4
 local lastBuyAt: { [Player]: number } = {}
--- Genre du catalogue Config/Buildings posé pour un genre de bouton (noms de la Config économique).
-local KIND_ALIAS: { [string]: string } = table.freeze({ FirSmall = "Tree" })
+-- Genre du catalogue Config/Buildings posé pour un genre de bouton (noms de la Config économique) : table unique
+-- d'EconomyRules (aussi lue par le plafond calculé du prix payé, DEC-054).
+local KIND_ALIAS: { [string]: string } = EconomyRules.PadKindAlias
 local LANE_SPOT: { [string]: string } = table.freeze({ Work = "PadWork", Small = "PadSmall" })
--- B6 (CONSTRUCTION_ENCADREE §5.1) : places des fiches de la Config économique (noms gardés) -> emplacements du
--- gabarit. Un bâtiment (placement "Spot") se pose sur son emplacement ; un décor reste à sa place fixe.
-local SPOT_ALIAS: { [string]: string } = table.freeze({ RentalCabin = "Rental_A", Garage = "Groomer_A" })
 
 local PadService = {}
 
@@ -197,8 +196,8 @@ end
 local function placeBuilding(player: Player, kind: string, spotName: string, price: number): (boolean, any)
 	local spec = Buildings.Specs[kind]
 	if spec and spec.placement == "Spot" then
-		local spotId = SPOT_ALIAS[spotName] or spotName
-		local placed, refused = ConstructionService.PlaceAtSpotForPad(player, kind, spotId, price)
+		-- B6 : `spot` du bouton = identifiant d'emplacement (Rental_A, Groomer_A ; anciennes places retirées).
+		local placed, refused = ConstructionService.PlaceAtSpotForPad(player, kind, spotName, price)
 		return placed, refused
 	end
 	local spot = ValleyTemplate.Spots[spotName]

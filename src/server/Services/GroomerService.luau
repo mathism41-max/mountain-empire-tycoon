@@ -556,7 +556,14 @@ end
 
 -- ===== Cycle de vie =====
 
-function GroomerService.Init() end
+function GroomerService.Init()
+	-- S6-03 : le garage d'un damage en cours ne se déplace pas (BuildMove refusé "Busy") ; démolir reste possible et
+	-- termine le passage (GarageRemoved).
+	ConstructionService.SetMoveBusyCheck(function(player: Player, record: BuildingRecord): boolean
+		local session = sessions[player]
+		return session ~= nil and session.garageId == record.id
+	end)
+end
 
 function GroomerService.Start()
 	Net.OnServerEvent(Network.Names.GroomerStart, validateNoArgs, onGroomerStart)

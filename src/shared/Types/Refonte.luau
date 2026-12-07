@@ -414,6 +414,7 @@ export type ProgressEventKind =
 	| "Milestone" -- cents : palier de recettes atteint
 	| "PadsChanged" -- nouveaux boutons visibles (pop + carillon) ; le détail est dans les attributs
 	| "FreeBuildUnlocked" -- carnet d'Émile : construction libre
+	| "SmallSales" -- sales : achats aux petits endroits de la seconde (genre -> centimes) : « +2,00 € » au-dessus (B6)
 
 export type ProgressEvent = {
 	kind: ProgressEventKind,
@@ -425,6 +426,7 @@ export type ProgressEvent = {
 	post: StaffPost?,
 	boost: BoostKind?,
 	cents: number?,
+	sales: { [string]: number }?, -- "SmallSales" : genre de petit endroit -> centimes encaissés (déjà dans le solde)
 }
 
 local STAFF_POSTS: { [string]: boolean } = table.freeze({ Tickets = true, Rental = true, Bar = true })

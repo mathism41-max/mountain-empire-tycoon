@@ -38,18 +38,21 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local DailyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DailyRules"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
+local MarcelRules = require(Shared:WaitForChild("Utilities"):WaitForChild("MarcelRules"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 
 local Components = require(script.Parent:WaitForChild("Components"))
 local CounterPrompt = require(script.Parent:WaitForChild("CounterPrompt"))
 local DailyGift = require(script.Parent:WaitForChild("DailyGift"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local MarcelLine = require(script.Parent:WaitForChild("MarcelLine"))
 local PadGuide = require(script.Parent:WaitForChild("PadGuide"))
 local RefonteHud = require(script.Parent:WaitForChild("RefonteHud"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local SpotPads = require(script.Parent:WaitForChild("SpotPads"))
 local StationMenu = require(script.Parent:WaitForChild("StationMenu"))
+local StationView = require(script.Parent:WaitForChild("StationView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local UpgradePanel = require(script.Parent:WaitForChild("UpgradePanel"))
 
@@ -94,6 +97,7 @@ local windowOpen = false
 local dailyShown = false
 local lastPurchaseAt: number? = nil -- os.clock() du dernier bouton acheté pendant la session
 local lastPadsBought = 0
+local marcelMemory: MarcelRules.Memory? = nil -- répliques de Marcel (créée au 1er passage de la boucle)
 
 -- ===== Intentions =====
 
@@ -238,6 +242,34 @@ local function onResult(result: any)
 	end
 end
 
+-- B6 (CONSTRUCTION_ENCADREE §5.5, règle 5) : « +2,00 € » au-dessus de chaque petit endroit qui vient de vendre
+-- (montants calculés par le serveur, déjà dans le solde ; affichage seulement).
+local function showSmallSales(sales: { [any]: any })
+	local station = StationView.Folder()
+	if station == nil then
+		return
+	end
+	for _, child in station:GetChildren() do
+		local spotKind = child:GetAttribute(ClientContract.BuildingAttributes.Kind)
+		local owner = child:GetAttribute(ClientContract.BuildingAttributes.OwnerUserId)
+		local cents = if typeof(spotKind) == "string" then sales[spotKind] else nil
+		if
+			child:IsA("Model")
+			and typeof(cents) == "number"
+			and cents == cents
+			and cents > 0
+			and cents < math.huge
+			and (owner == nil or owner == player.UserId)
+		then
+			Feedback.Play("CoinLand", {
+				worldPosition = child:GetPivot().Position + Vector3.new(0, 10, 0),
+				text = `+{Format.Money(cents)}`,
+			})
+			sales[spotKind] = nil -- un seul par genre
+		end
+	end
+end
+
 local function onProgress(event: any)
 	if typeof(event) ~= "table" then
 		return
@@ -255,6 +287,8 @@ local function onProgress(event: any)
 		RefonteHud.Toast(Strings.Fill(S.Hud.Group, { count = event.count }))
 	elseif kind == "Left" then
 		RefonteHud.Toast(S.Hud.Left)
+	elseif kind == "SmallSales" and typeof(event.sales) == "table" then
+		showSmallSales(table.clone(event.sales))
 	elseif kind == "Coin" and typeof(event.cents) == "number" then
 		-- Argent encaissé par les employés (regroupé par le serveur) : petite pièce depuis le comptoir + montant.
 		CounterPrompt.StaffCoin(if typeof(event.post) == "string" then event.post else nil, event.cents)
@@ -317,6 +351,62 @@ local function onPadsBought()
 	lastPadsBought = bought
 end
 
+-- ===== Répliques de Marcel sur la ligne du bas (DEC-053, CINEMATIQUE_OUVERTURE_V2 v2.2 §5 et §8) =====
+
+-- Tant que Marcel n'existe pas dans le monde : « Marcel : … » en bas de l'écran (UI/MarcelLine). Choix pur :
+-- Utilities/MarcelRules (testé par B6Fixes.spec). Lu à chaque passage de la boucle (5 Hz) ; affichage seulement.
+local function tickMarcel()
+	local now = os.clock()
+	local padsBought = RefonteView.Number(ATTR.PadsBought)
+	local memory = marcelMemory
+	if memory == nil then
+		memory = MarcelRules.NewMemory(now, padsBought)
+		marcelMemory = memory
+	end
+	local awakening = RefonteView.Phase() == "Awakening"
+	local cents = RefonteView.Number(ATTR.Cents)
+	local affordable, leaPadVisible = false, false
+	if awakening then
+		for _, pad in RefonteView.Pads() do
+			if pad.id == "HireTickets" then
+				leaPadVisible = true
+			end
+			if pad.serverState == "Open" and pad.price <= cents then
+				affordable = true
+			end
+		end
+	end
+	local queue, frontWait, staffed = 0, 0, false
+	if awakening then
+		for _, counter in RefonteView.Counters() do
+			if counter.post == "Tickets" then
+				queue = counter.queueLength
+				staffed = counter.staffed
+				if queue > 0 and counter.frontAt > 0 then
+					frontWait = math.max(0, RefonteView.ServerNow() - counter.frontAt)
+				end
+			end
+		end
+	end
+	local crew = if awakening then RefonteView.Crew().Tickets else nil
+	local line = MarcelRules.Next({
+		now = now,
+		blocked = blockedCache or playing,
+		awakening = awakening,
+		openingDone = arrivalDone(),
+		padsBought = padsBought,
+		affordable = affordable,
+		leaHired = crew ~= nil and crew.hired,
+		leaPadVisible = leaPadVisible,
+		queue = queue,
+		frontWait = frontWait,
+		staffed = staffed,
+	}, memory)
+	if line then
+		MarcelLine.Show(line)
+	end
+end
+
 -- ===== API =====
 
 function Refonte.Init(dependencies: Deps)
@@ -359,6 +449,7 @@ function Refonte.Init(dependencies: Deps)
 	})
 	UpgradePanel.Init(common :: any)
 	SpotPads.Init(common :: any)
+	MarcelLine.Init({ getUiScalePreference = deps.getUiScalePreference, uiScaleChanged = deps.uiScaleChanged })
 
 	Components.connect(deps.results, onResult)
 	Components.connect(deps.progress, onProgress)
@@ -374,6 +465,7 @@ function Refonte.Init(dependencies: Deps)
 		StationMenu.Close()
 		UpgradePanel.Close()
 		SpotPads.Close()
+		MarcelLine.Hide()
 		RefonteHud.SetVisible(false)
 	end)
 	Components.connect(deps.cinematic, "Ended", function()
@@ -390,6 +482,7 @@ function Refonte.Init(dependencies: Deps)
 				syncWindows()
 				refreshPrompt()
 				tryAutoDaily() -- après refreshPrompt : `busy` vient de blockedCache, relu juste avant
+				tickMarcel()
 			end)
 			if not ok then
 				warn(`[Refonte] {err}`)

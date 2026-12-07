@@ -993,9 +993,17 @@ Strings.Story = deepFreeze({
 			Text = "La Douce pour apprendre, la Sapinière pour flâner, le Rouge-Gorge pour les braves.",
 		},
 	},
+	-- DEC-052 / DEC-053 (CINEMATIQUE_OUVERTURE_V2 v2.2 §4.1, §6) : chapitre 2 ouvert à la fin du carnet d'Émile.
+	Ch02 = {
+		Title = "Chapitre 2 — Les premiers clients",
+		Opened = "Chapitre 2 : Les premiers clients", -- bannière (Story.Ch02.Opened)
+		Soon = "Les missions de ce chapitre arrivent bientôt.",
+	},
 	Ch01 = {
 		Title = "Chapitre 1 — L'héritage",
 		End = "Fin du chapitre 1 — L'héritage. La suite de l'histoire arrive bientôt.",
+		-- Carte de fin de « La première Lueur » quand le chapitre 2 est déjà ouvert (Story.Ch01.EndCh2Started).
+		EndCh2Started = "Le chapitre 2 a déjà commencé : Les premiers clients.",
 		MapReveal = "Le flocon de la carte… il est exactement là où la Lueur s'est allumée.",
 		QuestionTitle = "Et toi, qu'en penses-tu ?",
 		Question = "Qui a allumé la Lueur bleue ce soir ?",
@@ -1116,6 +1124,23 @@ Strings.Story = deepFreeze({
 		"J'ai promis de… de garder la station propre, voilà. Hum.",
 		"Le vieux télésiège d'Émile ? Il dort. On le réveillera un jour.",
 		"Tout là-haut, sous la neige, il y a le refuge d'Émile. Il y montait les nuits de tempête.",
+	},
+	-- Répliques de Marcel pendant les boutons du Réveil (CINEMATIQUE_OUVERTURE_V2 v2.2 §5 ; M9 retirée, DEC-046).
+	-- Tant que Marcel n'existe pas dans le monde (§8, E3) : ligne du bas « Marcel : … » (UI/MarcelLine, règles :
+	-- Utilities/MarcelRules). « {player} » = nom affiché du joueur.
+	Marcel = {
+		Prefix = "Marcel : {line}",
+		Hint = {
+			M1 = "Te voilà, {player} ! Marche sur la plaque, la piste se réveille !",
+			M2 = "Ho là ! La plaque, juste là !",
+			M3 = "Suis les empreintes bleues !",
+			M4 = "La lanterne est allumée : vas-y !",
+			M5 = "Sers tes skieurs : leurs pièces paieront la suite.",
+			M6 = "Ton premier client ! Vite, au guichet !",
+			M7 = "Quelqu'un attend au guichet !",
+			M8 = "Ça fait la queue ! Au comptoir, {player} !",
+			M10 = "Tu cours partout ! Embauche donc quelqu'un au guichet.",
+		},
 	},
 	-- Trouvailles d'Émile (GDD §11.3) : bannière non bloquante.
 	Find = {

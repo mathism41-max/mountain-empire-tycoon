@@ -26,12 +26,12 @@ local make = Components.make
 
 local FOLDER_NAME = "MET_GuidedBuild"
 local GUI_NAME = "MET_GuidedBuildLabels"
-local CONTOUR = 1 -- studs (0,4 m)
-local CONTOUR_SELECTED = 2
+local CONTOUR = 1.4 -- studs (0,5 m)
+local CONTOUR_SELECTED = 2.4
 local CONTOUR_HEIGHT = 0.4
 local LIFT = 0.35 -- au-dessus du sol
-local BADGE = 64 -- px de référence (pastille d'emplacement)
-local BADGE_SELECTED = 80
+local BADGE = 72 -- px de référence (pastille d'emplacement, taille fixe à l'écran)
+local BADGE_SELECTED = 92
 local BEND_BADGE = 48
 local RIBBON_STEP = 24 -- studs entre deux points d'échantillonnage du ruban
 local RIBBON_WIDTH = 9
@@ -78,7 +78,7 @@ local BuildWorld = {}
 
 local deps: Deps = {}
 local folder: Folder? = nil
-local gui: ScreenGui? = nil
+local gui: Folder? = nil
 local breathing: Tween? = nil
 local ghost: Model? = nil
 local ghostKind: string? = nil
@@ -94,18 +94,16 @@ local function container(): Folder
 	return current :: Folder
 end
 
-local function labels(): ScreenGui
+-- Dossier (et NON ScreenGui) du PlayerGui qui porte les BillboardGui : un LayerCollector rangé dans un autre
+-- LayerCollector n'est pas dessiné (pastilles numérotées invisibles, capture b6-choix-emplacement du 2026-12-07).
+local function labels(): Folder
 	local current = gui
 	if current == nil or current.Parent == nil then
 		local playerGui = player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui")
-		current = make("ScreenGui", {
-			Name = GUI_NAME,
-			ResetOnSpawn = false,
-			DisplayOrder = 6,
-		}, playerGui) :: ScreenGui
+		current = make("Folder", { Name = GUI_NAME }, playerGui) :: Folder
 		gui = current
 	end
-	return current :: ScreenGui
+	return current :: Folder
 end
 
 local function group(name: string): Folder

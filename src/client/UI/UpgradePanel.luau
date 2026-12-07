@@ -13,6 +13,9 @@
 -- B6, partie 4 (REFONTE_UI §9.7) : ligne « Couleurs » (gratuit) pour un objet recolorable (CustomizeRules.CanRecolor ;
 -- téléski -> genre "Lift" du nuancier) : ferme le panneau et ouvre le nuancier par deps.onColors(id, genre)
 -- (UiController.OpenColors). « Couleurs » et « Déplacer » se partagent la dernière ligne (moitié chacun s'ils sont deux).
+-- B6 (CONSTRUCTION_ENCADREE §5.5, règle 3) : un petit endroit affiche la ligne COMMUNE de la station (installation fixe
+-- "SmallSpots", UpgradeRules.SharedFixture) : StepBuy part avec l'identifiant réservé de l'installation (`stepId`),
+-- le serveur recopie ses pastilles sur chaque petit endroit (attribut Steps).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -56,7 +59,15 @@ export type Deps = {
 	onColors: ((id: number, kind: string) -> boolean)?, -- B6 : nuancier de l'objet (UiController.OpenColors)
 }
 
-export type Target = { id: number, kind: string, model: Instance, position: Vector3 }
+-- `stepKind` / `stepId` : cible des pastilles (le bâtiment lui-même, ou l'installation fixe partagée d'un petit endroit).
+export type Target = {
+	id: number,
+	kind: string,
+	model: Instance,
+	position: Vector3,
+	stepKind: string,
+	stepId: number,
+}
 
 type Row = {
 	frame: Frame,
@@ -110,10 +121,22 @@ local function describe(child: Instance): Target?
 			kind = if typeof(value) == "string" then value else "TBar"
 		end
 	end
-	if typeof(id) ~= "number" or kind == nil or (UpgradeRules.Target(kind) == nil and not SpotPads.CanMove(kind)) then
+	if typeof(id) ~= "number" or kind == nil then
 		return nil
 	end
-	return { id = id, kind = kind, model = child, position = child:GetPivot().Position }
+	local shared = UpgradeRules.SharedFixture(kind)
+	local stepKind = shared or kind
+	if UpgradeRules.Target(stepKind) == nil and not SpotPads.CanMove(kind) then
+		return nil
+	end
+	return {
+		id = id,
+		kind = kind,
+		model = child,
+		position = child:GetPivot().Position,
+		stepKind = stepKind,
+		stepId = if shared then UpgradeRules.FixtureIds[shared] or id else id,
+	}
 end
 
 local function targets(): { Target }
@@ -172,7 +195,7 @@ local function render()
 	colorsButton.Size = if both then UDim2.new(0.5, -6, 0, 52) else UDim2.new(1, 0, 0, 52)
 	moveButton.Size = colorsButton.Size
 	moveButton.Position = UDim2.new(if both then 0.5 else 0, if both then 6 else 0, 0, 120 + MAX_LINES * ROW_H)
-	local spec = UpgradeRules.Target(target.kind)
+	local spec = UpgradeRules.Target(target.stepKind)
 	if spec == nil then
 		-- B6 : bâtiment sur emplacement sans sous-améliorations : seulement « Déplacer (gratuit) ».
 		win.title.Text = (U.Kinds :: any)[target.kind] or target.kind
@@ -205,7 +228,7 @@ local function render()
 			row.effect.Text = (U.Effects :: any)[line.effect] or ""
 			Icons.Set(row.icon, Icons.ForEffect(line.effect))
 			local ok, refusal, price = UpgradeRules.CheckStep({
-				kind = target.kind,
+				kind = target.stepKind,
 				line = line.id,
 				current = count,
 				level = level,
@@ -347,7 +370,7 @@ local function build(playerGui: Instance)
 			{ frame = frame, icon = icon, name = name, dots = dotsLabel, effect = effect, buy = buy, line = "" }
 		buy.Activated:Connect(function()
 			if current and row.line ~= "" then
-				send("StepBuy", (current :: Target).id, row.line)
+				send("StepBuy", (current :: Target).stepId, row.line)
 			end
 		end)
 		rows[index] = row
