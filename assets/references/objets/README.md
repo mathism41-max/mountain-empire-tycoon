@@ -77,3 +77,5 @@ Images faites par le créateur avec ChatGPT (01 à 26, prompt dans `PROMPT_CHATG
 | 65b_atelier-reparation-3-paliers.png | Atelier de réparation en 3 paliers (simple, amélioré, complet) | **DEC-056**. Palier 1 « blocs » à déduire de la silhouette |
 | 66_teleski-3-paliers.png | Téléski en 3 paliers (installation simple, station améliorée, grand téléski) | **DEC-056**. Palier 1 « blocs » à déduire de la silhouette |
 | 67b_telecabine-3-paliers.png | Télécabine en 3 paliers (station simple, améliorée, grand téléphérique) | **DEC-056** (après l'alpha). Palier 1 « blocs » à déduire de la silhouette |
+| 66b_tapis-roulant-3-paliers.png | Tapis roulant en 3 paliers (tapis simple, couvert, premium) | **DEC-056**, zone débutants (le créateur le trouve intéressant). Palier 1 « blocs » à déduire de la silhouette |
+| 67b_telecabine-3-paliers_v2.png, _v3.png, 67b_telecabine-panoramique-3-paliers_v4.png | Variantes de la télécabine en 3 paliers | Simples variantes de 67b (après l'alpha) |
