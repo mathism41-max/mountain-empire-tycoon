@@ -323,3 +323,10 @@ Décision du créateur : « Je veux pas qu'on soit complètement libre sur où o
 - Tranché par le Studio Director dans le cadre de l'autonomie donnée par le créateur le 2026-12-07 (« avance avec tout ce que tu recommandes de toi-même. Jusqu'à la version PS5. »). Réversible.
 - Plaques d'achat (planche 50, `docs/reports/point-art-planches-39-55-2026-12-07.md` §A, Art Bible §29) : dalle **carrée** en bois cerclé de fer (6 × 6 studs pour le petit commerce et le décor, 8 × 8 pour les chantiers), avec l'anneau d'état et la lanterne de la maquette validée (DEC-045) ; lueur **verte** pour « disponible » (charte UI), et non dorée comme sur la planche.
 - « ALPIKA » n'est pas affiché dans le jeu : la station est celle du joueur (héritage d'Émile). On garde seulement l'emblème de la montagne sur les tenues, l'arche, l'hélicoptère et le podium. Les planches restent des références visuelles.
+
+## DEC-051 — Construction encadrée : spec B6 retenue et arbitrages (2026-12-07)
+- Tranché par le Studio Director (autonomie du créateur du 2026-12-07). Réversible.
+- Spec retenue : `docs/design/CONSTRUCTION_ENCADREE.md` (Triangle ouvre le menu sur le conseillé ; Bâtir / Pistes / Décor ; 2 à 4 emplacements numérotés par construction ; 3 appuis pour le conseillé ; 3 tracés de piste proposés ; décor libre hors emplacements et allées ; déplacer gratuit, démolir rembourse). Contrôle : `tools/validation/economy_construction_spots_check.py` (53 contrôles). Aucun prix ne change.
+- Vieux télésiège d'Émile : son vestige passe de x = 112 à x ≈ −125, sur le 2e couloir de remontée du gabarit (GDD §11.4 E5), pour qu'une 3e piste puisse partir de la gare amont.
+- Remontées : jusqu'à l'alpha, le téléski et le télésiège d'Émile gardent une seule ligne chacun (vestiges réparés) ; le choix de ligne arrive avec une remontée neuve.
+- Cinématique du carnet (plan K3) : on montre les emplacements achetables à ce moment (petits commerces, luge, location), pas le restaurant d'altitude ni une 2e remontée ; pas de « café neuf ».
