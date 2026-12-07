@@ -375,3 +375,11 @@ Question du Studio Director (Léa en blocs dès son embauche ?) ; réponse du cr
 - Léa apparaît au guichet, modélisée, dès son embauche ; chaque futur employé suivra la même règle.
 - Les 3 paliers de DEC-056 restent valables pour les bâtiments, remontées, décors et petits endroits.
 - Qualité graphique basse : affichage simplifié encore possible côté client si la performance l'exige (à mesurer par la QA), sans effet de jeu.
+
+## DEC-059 — Grand chalet : spec validée avec un chalet complet en ~6 h (2026-12-07)
+Spec `docs/design/GRAND_CHALET.md` v1.0 présentée au créateur (4 questions). Réponses : « 1 donne des précision 2 . Non 3. Oui 4. Oui et explique moi », puis « 6h ».
+- **Durée** : chalet complet vers **6 h** de jeu cumulé pour le joueur central (au lieu de 8 h ; prix revus à la baisse, ≈ 3 h 20 pour un joueur pressé).
+- **Aucun prérequis** : la cabane (D9) n'est pas exigée avant le grand chalet.
+- **Indice de Marcel** 20 min après l'ouverture du sentier, sans flèche ni marque : accepté.
+- **Premier bloc vers 50 min** (34 min pour un joueur pressé), après la réparation du télésiège d'Émile, le sentier et la pierre d'Émile : accepté.
+- Le reste de la spec v1.0 (11 blocs, plaques, avantages modestes, pas de démolition, codage `gc`) est validé ; D9 respectée (argent du jeu, site secret découvert en explorant).
