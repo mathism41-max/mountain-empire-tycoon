@@ -3,6 +3,7 @@
 -- Module PUR (aucun service ni Instance) : appliqué par EconomyService et ObjectiveService, testé par
 -- tests/unit/Economy.spec. Montants en CENTIMES ENTIERS. Valeurs : Config/Economy.
 
+local Buildings = require(script.Parent.Parent.Config.Buildings)
 local Economy = require(script.Parent.Parent.Config.Economy)
 local EconomyAlpha = require(script.Parent.Parent.Config.EconomyAlpha)
 local EconomyTypes = require(script.Parent.Parent.Types.Economy)
@@ -107,6 +108,11 @@ local LEVEL_COSTS: { [string]: { number } } = {
 }
 for kind, price in Economy.Decor do
 	LEVEL_COSTS[kind] = table.freeze({ price })
+end
+-- B6 : petits commerces et luge des enfants (Config/Buildings.SpotOrder), un seul niveau, prix de la fiche (lignes
+-- « Opens » de Config/EconomyProgression.Upgrades.SmallSpots). Pas de plafond historique : borne = prix actuel.
+for _, kind in Buildings.SpotOrder do
+	LEVEL_COSTS[kind] = table.freeze({ Buildings.Specs[kind].cost })
 end
 table.freeze(LEVEL_COSTS)
 

@@ -27,6 +27,8 @@
 --                                                    19c : reproduit une station sauvegardée avant la règle, QA C7/C8)
 --   D:Invoke("Remove", id, cible?)                 -> ConstructionService.Remove (remboursement réel)
 --   D:Invoke("Buildings", cible?)                  -> bâtiments sauvegardés + modèles présents dans Station
+--   D:Invoke("PlaceAtSpot", kind, spotId, cible?)  -> B6 : ConstructionService.PlaceAtSpot (mêmes contrôles que BuildAtSpot)
+--   D:Invoke("MoveToSpot", id, spotId, cible?)     -> B6 : ConstructionService.Move (gratuit, mêmes contrôles que BuildMove)
 -- Jalon 4 (piste, téléski, ouverture) :
 --   D:Invoke("Slope", x1, z1, x2, z2, x3, z3, ..., cible?) -> SlopeService.Place (points locaux, du haut vers le bas)
 --   D:Invoke("Slope", { x1, z1, ... }, cible?)     -> idem avec un tableau plat
@@ -501,6 +503,49 @@ end
 
 COMMANDS.Place = function(kind: unknown, x: unknown, z: unknown, rot: unknown, target: unknown): Reply
 	return placeCommand(false, kind, x, z, rot, target)
+end
+
+COMMANDS.PlaceAtSpot = function(kind: unknown, spotId: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local before = balanceOf(player)
+	local ok, refusal, record, cost = ConstructionService.PlaceAtSpot(player, kind, spotId)
+	local after = balanceOf(player)
+	return {
+		ok = ok,
+		error = refusal,
+		id = if record then record.id else nil,
+		spot = if record then record.spot else nil,
+		x = if record then record.x else nil,
+		z = if record then record.z else nil,
+		rot = if record then record.rot else nil,
+		cost = cost,
+		costText = if cost then Format.Money(cost) else nil,
+		before = before,
+		after = after,
+	}
+end
+
+COMMANDS.MoveToSpot = function(id: unknown, spotId: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local before = balanceOf(player)
+	local ok, refusal, record = ConstructionService.Move(player, id, spotId)
+	return {
+		ok = ok,
+		error = refusal,
+		id = if record then record.id else nil,
+		spot = if record then record.spot else nil,
+		x = if record then record.x else nil,
+		z = if record then record.z else nil,
+		rot = if record then record.rot else nil,
+		before = before,
+		after = balanceOf(player),
+	}
 end
 
 COMMANDS.PlaceLegacy = function(kind: unknown, x: unknown, z: unknown, rot: unknown, target: unknown): Reply

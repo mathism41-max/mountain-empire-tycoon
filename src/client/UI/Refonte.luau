@@ -14,7 +14,7 @@
 --   Action Interact (Carré / E)        -> Refonte.Interact()
 --   Action ToggleRewards (croix droite / R) -> Refonte.ToggleRewards()
 --   ToggleStationPanel (croix haut / N) -> Refonte.ToggleStation()   (« Ma station » : Arbre · Équipe · Tableau)
---   Refonte.InteractTargetChanged (Signal<string?>) : "Serve" | "Pad" | "Upgrade" | nil, pour activer un contexte
+--   Refonte.InteractTargetChanged (Signal<string?>) : "Serve" | "Pad" | "Spot" | "Upgrade" | nil, pour activer un contexte
 --   d'entrée prioritaire (Sink) seulement quand une invite existe, comme le contexte Heritage.
 --   Refonte.WindowChanged (Signal<boolean>) : une fenêtre de la refonte s'ouvre / se ferme (geler la construction,
 --   la caméra et la croix de la manette comme pour le journal).
@@ -22,7 +22,8 @@
 -- Règles :
 -- - Intentions seulement (`send`) ; le serveur décide de tout. Sans `send` (Remote pas encore branchée) : refus doux
 --   « Pas encore disponible », rien ne casse. Sans `results` / `progress` : affichage tiré des attributs seulement.
--- - Priorité de l'invite (REFONTE §14 point 1) : tapis de service (Encaisser) > bouton au sol > bâtiment (Améliorer).
+-- - Priorité de l'invite (REFONTE §14 point 1) : tapis de service (Encaisser) > bouton au sol > plaque d'emplacement
+--   (« Construire ici », B6, UI/SpotPads) > bâtiment (Améliorer).
 -- - Cinématique en cours : HUD caché, aucune invite, aucune fenêtre.
 -- - Cadeau du jour (retour du 2026-12-07) : ouvert tout seul une fois par session, après la cinématique d'arrivée
 --   (CinematicController.IsArrivalDone), après le 1er bouton acheté au premier lancement et la fin de son effet
@@ -45,6 +46,7 @@ local PadGuide = require(script.Parent:WaitForChild("PadGuide"))
 local RefonteHud = require(script.Parent:WaitForChild("RefonteHud"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
+local SpotPads = require(script.Parent:WaitForChild("SpotPads"))
 local StationMenu = require(script.Parent:WaitForChild("StationMenu"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local UpgradePanel = require(script.Parent:WaitForChild("UpgradePanel"))
@@ -137,6 +139,7 @@ local function refreshPrompt()
 	if not blockedCache then
 		local serve = CounterPrompt.GetOffer()
 		local pad = PadGuide.GetOffer()
+		local spot = SpotPads.GetOffer()
 		local building = UpgradePanel.GetOffer()
 		if serve then
 			kind = "Serve"
@@ -152,6 +155,14 @@ local function refreshPrompt()
 				verb = S.Prompt.Buy,
 				price = pad.price,
 				ready = pad.ready,
+				onPress = Refonte.Interact,
+			})
+		elseif spot then
+			kind = "Spot"
+			RefonteHud.SetPrompt({
+				verb = Strings.Spots.BuildHere,
+				price = spot.price,
+				ready = RefonteView.Number(ATTR.Cents) >= spot.price,
 				onPress = Refonte.Interact,
 			})
 		elseif building then
@@ -190,6 +201,8 @@ local OWNERS: { [string]: string } = {
 	MasteryBuy = "Station",
 	StepBuy = "Upgrade",
 	BuildUpgrade = "Upgrade",
+	BuildAtSpot = "Spot",
+	BuildMove = "Spot",
 }
 
 local function onResult(result: any)
@@ -210,6 +223,8 @@ local function onResult(result: any)
 		StationMenu.OnResult(result)
 	elseif owner == "Upgrade" then
 		UpgradePanel.OnResult(result)
+	elseif owner == "Spot" then
+		SpotPads.OnResult(result)
 	end
 	if deps.progress == nil and typeof(result.xp) == "number" and result.xp > 0 then
 		RefonteHud.FloatXp(result.xp)
@@ -331,6 +346,7 @@ function Refonte.Init(dependencies: Deps)
 		uiScaleChanged = deps.uiScaleChanged,
 	})
 	UpgradePanel.Init(common :: any)
+	SpotPads.Init(common :: any)
 
 	Components.connect(deps.results, onResult)
 	Components.connect(deps.progress, onProgress)
@@ -342,6 +358,7 @@ function Refonte.Init(dependencies: Deps)
 		DailyGift.Close()
 		StationMenu.Close()
 		UpgradePanel.Close()
+		SpotPads.Close()
 		RefonteHud.SetVisible(false)
 	end)
 	Components.connect(deps.cinematic, "Ended", function()
@@ -376,6 +393,8 @@ function Refonte.Interact()
 		CounterPrompt.Activate()
 	elseif PadGuide.GetOffer() then
 		PadGuide.Activate()
+	elseif SpotPads.GetOffer() then
+		SpotPads.OpenOffer()
 	elseif UpgradePanel.GetOffer() then
 		UpgradePanel.OpenOffer()
 	end

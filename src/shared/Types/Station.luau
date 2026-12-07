@@ -28,6 +28,12 @@ export type BuildingKind =
 	| "FlagPole"
 	| "WelcomeArch"
 	| "Groomer"
+	-- Construction encadrée (B6, DEC-048, DEC-051) : petits commerces et piste de luge des enfants, construits sur des
+	-- emplacements (Config/ValleyTemplate.Emplacements, familles Shop et Sled), prix de Config/EconomyProgression.
+	| "PhotoSpot"
+	| "SkiLockers"
+	| "MulledWineStand"
+	| "KidsSledRun"
 -- Alpha, lot 2 (spec phase 4 §3 A1) : "Chair" = télésiège 4 places (1 par vallée, 2e couloir de remontée).
 export type LiftKind = "TBar" | "Chair"
 export type ZoneKind = "Building" | "Slope" | "Lift"
@@ -43,7 +49,12 @@ export type Difficulty = "Green" | "Blue" | "Red" | "Black"
 --             0 = couleur d'origine ; en jeu 1..#Config/Customization.Palette (8 couleurs, GDD §10.4) : toute autre
 --             valeur est refusée par le serveur (BuildPaint) et affichée comme la couleur d'origine
 --   fineRot : degrés AJOUTÉS au cran (0..Limits.FineRotationMax) : orientation au degré = rot x 15 + fineRot
---             (CustomizeRules.Degrees / Turn : emprises, règles et modèle tournés au degré près)
+--             (CustomizeRules.Degrees / Turn : emprises, règles et modèle tournés au degré près). Depuis B6, plus aucune
+--             rotation fine n'est posée (décor à 45°, bâtiments à l'orientation de leur emplacement) : seulement relu.
+-- Construction encadrée, schéma v10 (B6, CONSTRUCTION_ENCADREE §5.1) :
+--   spot : identifiant de l'emplacement (Config/ValleyTemplate.Emplacements, Types/Spots) d'un genre de placement
+--          "Spot". L'EMPLACEMENT FAIT FOI : x, z, rot sont recalculés depuis le gabarit à chaque chargement
+--          (SpotRules.Reconcile) et fineRot vaut 0. nil pour un décor ou le café (place fixe).
 export type BuildingRecord = {
 	id: number,
 	kind: BuildingKind,
@@ -55,6 +66,7 @@ export type BuildingRecord = {
 	gifted: boolean,
 	colors: { number }?,
 	fineRot: number?,
+	spot: string?,
 }
 -- width en studs ; points de contrôle du tracé, 2..Limits.MaxSlopePoints (jeu : Economy.Slope.MinPoints..MaxPoints,
 -- du départ en haut à l'arrivée en bas). paid : centimes payés pour ce tracé.
@@ -137,6 +149,11 @@ export type ActionError =
 	| "NotReady" -- cadeau du jour pas encore prêt (20 h)
 	| "NoStock" -- aucun boost gratuit en réserve
 	| "Points" -- pas assez de ❄
+	-- Construction encadrée (B6, CONSTRUCTION_ENCADREE §5.1 et §5.2) :
+	| "SpotInvalid" -- emplacement inconnu, d'une famille qui n'accepte pas ce genre, ou genre qui ne se pose pas là
+	| "SpotTaken" -- emplacement déjà occupé par un objet vivant
+	| "OnSpot" -- décor refusé sur un emplacement (libre ou pris, + 1 m)
+	| "OnAlley" -- décor refusé sur une allée des skieurs
 
 -- Métriques calculées par le serveur (jamais sauvegardées, jamais acceptées du client) : Utilities/SlopeRules
 -- (SlopeMetrics) et Utilities/LiftRules (LiftMetrics), jalon 4.
@@ -147,6 +164,8 @@ export type ActionError =
 -- Bâtiment : { id, kind, x2, z2, rot, level, paid, gifted (0 | 1) }   (v1 : { id, kind, x2, z2, rot })
 --   schéma v6 : + { c1, c2, c3, fineRot } en fin d'entrée (12 éléments) ; une entrée à 8 éléments reste lue
 --   (couleurs d'origine, aucun degré en plus) : le format v6 n'ajoute qu'à la fin, rien n'est réinterprété.
+--   schéma v10 (B6) : + { spot } (13 éléments, chaîne Types/Spots.IdPattern) pour un bâtiment posé sur un
+--   emplacement ; un décor reste à 12 éléments. Un serveur v9 ne lit pas une entrée à 13 éléments : d'où la version.
 export type EncodedBuilding = { number | string }
 -- Piste : { id, width2, paid, x2, z2, x2, z2, ... }                    (v1 : { id, width2, x2, z2, ... })
 export type EncodedSlope = { number }
@@ -183,6 +202,10 @@ local BUILDING_KINDS: { [string]: boolean } = table.freeze({
 	FlagPole = true,
 	WelcomeArch = true,
 	Groomer = true,
+	PhotoSpot = true,
+	SkiLockers = true,
+	MulledWineStand = true,
+	KidsSledRun = true,
 })
 local LIFT_KINDS: { [string]: boolean } = table.freeze({ TBar = true, Chair = true })
 
@@ -211,6 +234,10 @@ Station.BuildingKindList = table.freeze({
 	"FlagPole",
 	"WelcomeArch",
 	"Groomer",
+	"PhotoSpot",
+	"SkiLockers",
+	"MulledWineStand",
+	"KidsSledRun",
 } :: { BuildingKind })
 
 function Station.Empty(): StationData

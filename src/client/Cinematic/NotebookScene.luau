@@ -3,9 +3,9 @@
 --
 -- Planche : docs/narrative/CINEMATIQUE_OUVERTURE_V2.md v2.1 §2.1 à §2.3 (DEC-048) ; temps : Config/CinematicShots
 -- (Notebook, NotebookShort : beats). Déclencheur : ProgressEvent « FreeBuildUnlocked » (PadService, plaque Notebook).
--- EMPLACEMENTS : la tâche B6 (catalogue des emplacements au choix par vallée) n'existe pas encore. En attendant, les
--- groupes viennent de Config/CinematicShots.NotebookSpots (remplaçants). B6 branche le vrai catalogue par
--- NotebookScene.SetSpotsProvider(fonction) (exposé par CinematicController.SetNotebookSpotsProvider), sans toucher ici.
+-- EMPLACEMENTS (B6) : groupes de SpotRules.NotebookGroups (gabarit Config/ValleyTemplate.Emplacements), avec la
+-- station vivante du joueur par NotebookScene.SetSpotsProvider (branché par CinematicController) ; sans fournisseur :
+-- gabarit avec la location sur Rental_A (elle y est toujours au carnet).
 -- Tout est LOCAL ; Marcel n'existe pas encore dans le monde : un remplaçant apparaît à côté de l'avatar au début (K1)
 -- et disparaît à la coupe vers la vallée (K3). La vraie station continue de tourner (rien n'est ralenti côté serveur).
 -- Après la cinématique : les contours restent au sol (pulsation lente) jusqu'au mode construction, au plus
@@ -22,6 +22,7 @@ local Buildings = require(Config:WaitForChild("Buildings"))
 local CinematicShots = require(Config:WaitForChild("CinematicShots"))
 local ValleyTemplate = require(Config:WaitForChild("ValleyTemplate"))
 local ShotRules = require(Shared:WaitForChild("Utilities"):WaitForChild("ShotRules"))
+local SpotRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SpotRules"))
 
 local Props = require(script.Parent:WaitForChild("Props"))
 local SequencePlayer = require(script.Parent:WaitForChild("SequencePlayer"))
@@ -63,7 +64,7 @@ local function groups(): { { Spot } }
 			return result
 		end
 	end
-	return CinematicShots.NotebookSpots :: any
+	return SpotRules.NotebookGroups({ { id = 1, kind = "Rental", x = 0, z = 0, rot = 0, spot = "Rental_A" } }) :: any
 end
 
 local function flat(v: Vector3): Vector3

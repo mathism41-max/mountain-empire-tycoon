@@ -9,10 +9,11 @@
 -- Contraintes de placement (vérifiées par tests/unit/Heritage.spec) :
 -- - aucun vestige ne touche le tracé conseillé, le téléski conseillé, le Spawn (et son disque libre) ni l'entrée et la
 --   sortie des visiteurs : la station s'ouvre toujours en 6 pressions au plus sans rien dégager (DEC-018) ;
--- - un vestige NON dégageable est hors de toutes les zones constructibles (une pose ne peut jamais le toucher) ;
--- - aucun vestige dans les couloirs de piste ni de remontée (le vieux pylône de l'ancien décor, à (70, 60) m, était
---   dans le 1er couloir de remontée : le vieux télésiège est déplacé le long du bord droit du couloir, côté du futur
---   2e couloir de l'alpha, DEC-029 point 3 ; à recaler quand le gabarit de l'alpha fixera ce couloir).
+-- - un vestige NON dégageable est hors de toutes les zones constructibles (une pose ne peut jamais le toucher), SAUF
+--   le vieux télésiège : ligne aérienne posée SUR sa ligne (DEC-051, x ≈ -125 m, 2e couloir de remontée, dans la zone
+--   des pistes) ; les pistes passent dessous (HeritageRules : une piste ne le touche jamais), aucun bâtiment ne peut y
+--   aller (hors zone Building) et le téléski ne se pose plus librement (lignes prédéfinies, B6) ;
+-- - aucun autre vestige dans les couloirs de piste ni de remontée.
 -- Les vallées LIBRES gardent le décor « station abandonnée » de la carte (Dressing_Abandoned, BuildMountain) ; ces
 -- vestiges ne sont posés (greybox, Utilities/HeritageModels) que dans la vallée d'un joueur, par HeritageService.
 
@@ -138,13 +139,15 @@ local Heritage: HeritageConfig = deepFreeze({
 			clearable = true,
 			asset = "Heritage/MET_Heritage_Fence",
 		},
-		-- Vieux télésiège d'Émile : pylônes rouillés le long du bord droit du couloir de remontée (hors zone, x 108 à
-		-- 116 m, z 40 à 240 m), un siège qui pend. Ni dégageable ni réparable au chapitre 1 (réparé au chapitre 3).
+		-- Vieux télésiège d'Émile : pylônes rouillés sur la ligne EmileChair (Config/ValleyTemplate.Lines), au milieu
+		-- du 2e couloir de remontée (x -126,6 à -123,4 m, z 40 à 240 m), un siège qui pend. DEC-051 : déplacé de x = 112
+		-- à x ≈ -125 pour qu'une 3e piste parte de sa gare amont. Ni dégageable ni réparable au chapitre 1 (sections
+		-- réparées aux chapitres 2 et 3, DEC-049). Ligne aérienne : les pistes passent dessous.
 		OldChairlift = {
 			id = "OldChairlift",
 			displayName = "Vieux télésiège d'Émile",
 			role = "Chairlift",
-			x = 112,
+			x = -125,
 			z = 140,
 			size = Vector2.new(8, 500),
 			height = 26,

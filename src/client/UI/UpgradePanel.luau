@@ -7,6 +7,9 @@
 -- Ouverture : Carré devant un bâtiment qui a des lignes (invite « [Carré] Améliorer », priorité la plus basse) ; le
 -- bâtiment reste visible à gauche. Touches : croix haut / bas = ligne, Croix = acheter, Rond = fermer, L1 / R1 =
 -- bâtiment précédent / suivant.
+-- B6 (construction encadrée) : ligne « Déplacer (gratuit) » pour un bâtiment posé sur un emplacement (UI/SpotPads :
+-- emplacements libres numérotés) ; un tel bâtiment sans sous-améliorations (garage, petits commerces) ouvre le panneau
+-- avec cette seule ligne.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +24,7 @@ local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
+local SpotPads = require(script.Parent:WaitForChild("SpotPads"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -70,6 +74,7 @@ local rows: { Row } = {}
 local levelBar: Frame
 local levelText: TextLabel
 local levelUp: TextButton
+local moveButton: TextButton
 local offer: Target? = nil
 local current: Target? = nil
 local pending = false
@@ -99,7 +104,7 @@ local function describe(child: Instance): Target?
 			kind = if typeof(value) == "string" then value else "TBar"
 		end
 	end
-	if typeof(id) ~= "number" or kind == nil or UpgradeRules.Target(kind) == nil then
+	if typeof(id) ~= "number" or kind == nil or (UpgradeRules.Target(kind) == nil and not SpotPads.CanMove(kind)) then
 		return nil
 	end
 	return { id = id, kind = kind, model = child, position = child:GetPivot().Position }
@@ -143,8 +148,19 @@ local function render()
 	if target == nil or win == nil then
 		return
 	end
+	moveButton.Visible = SpotPads.CanMove(target.kind)
+	moveButton.Selectable = moveButton.Visible
 	local spec = UpgradeRules.Target(target.kind)
 	if spec == nil then
+		-- B6 : bâtiment sur emplacement sans sous-améliorations : seulement « Déplacer (gratuit) ».
+		win.title.Text = (U.Kinds :: any)[target.kind] or target.kind
+		for _, row in rows do
+			row.frame.Visible = false
+			row.buy.Selectable = false
+		end
+		levelBar.Visible = false
+		levelUp.Visible = false
+		levelUp.Selectable = false
 		return
 	end
 	local levelValue = target.model:GetAttribute(BATTR.Level)
@@ -252,7 +268,7 @@ local function build(playerGui: Instance)
 		deps.uiScaleChanged
 	)
 	screen.gui.Enabled = true
-	local win = RefonteKit.Window(screen.root, "Upgrades", Vector2.new(500, 40 + MAX_LINES * ROW_H + 150), {
+	local win = RefonteKit.Window(screen.root, "Upgrades", Vector2.new(500, 40 + MAX_LINES * ROW_H + 212), {
 		onTab = cycle,
 		onClose = function()
 			current = nil
@@ -352,6 +368,21 @@ local function build(playerGui: Instance)
 			send("BuildUpgrade", (current :: Target).id)
 		end
 	end)
+	moveButton = RefonteKit.Button(win.body, Strings.Spots.Move, C.Glacier, {
+		Name = "Move",
+		Position = UDim2.fromOffset(0, 120 + MAX_LINES * ROW_H),
+		Size = UDim2.new(1, 0, 0, 52),
+		TextColor3 = C.NightDeep,
+		Visible = false,
+		ZIndex = 24,
+	})
+	moveButton.Activated:Connect(function()
+		local target = current
+		if target then
+			win.close()
+			SpotPads.OpenMove(target.id, target.kind)
+		end
+	end)
 end
 
 local function step()
@@ -414,7 +445,7 @@ function UpgradePanel.OpenOffer()
 	end
 	current = target
 	render()
-	win.open(rows[1] and rows[1].buy)
+	win.open(if rows[1] and rows[1].frame.Visible then rows[1].buy else moveButton)
 end
 
 function UpgradePanel.Close()

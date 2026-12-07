@@ -45,6 +45,11 @@
 --   LiftService.ResetProfileForDebug(player): boolean  -- MET_Debug "ResetProfile" (Studio, store _DEV)
 --   LiftService.GetAnomalies(): { [string]: number } -- "rebuildRemoved", "rebuildQuarantine", "paidClamped", "modelMissing"
 -- Remotes : LiftPlace, LiftRemove (Net : débit, Guard) -> ActionResult.
+-- B6 (DEC-051, CONSTRUCTION_ENCADREE §3.4 et §5.1) : lignes UNIQUES jusqu'à l'alpha. La Remote LiftPlace ne pose plus
+-- là où le client vise : le serveur IGNORE les gares envoyées et pose sur la ligne de la Config (téléski : EmileTBar,
+-- gares conseillées LiftRules.Suggest depuis la 1re piste, comme le bouton du Réveil ; télésiège : EmileChair, gares
+-- fixes de Config/ValleyTemplate.Lines). Un téléski posé librement avant B6 reste où il est jusqu'à sa démolition.
+-- MET_Debug (LiftService.Place) garde la pose libre (Studio).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -63,6 +68,8 @@ local Guard = require(Shared.Utilities.Guard)
 local LiftRules = require(Shared.Utilities.LiftRules)
 local Limits = require(Shared.Config.Limits)
 local Net = require(Shared.Net)
+local ValleyTemplate = require(Shared.Config.ValleyTemplate)
+local World = require(Shared.Config.World)
 local Network = require(Shared.Types.Network)
 local Signal = require(Shared.Utilities.Signal)
 local Station = require(Shared.Types.Station)
@@ -224,7 +231,8 @@ local function placeLift(
 	tx: unknown,
 	tz: unknown,
 	kindArg: unknown?,
-	padPrice: number?
+	padPrice: number?,
+	onLine: boolean?
 ): (boolean, ActionError?, LiftRecord?, number?, LiftMetrics?)
 	-- Lot 2 : genre optionnel (défaut "TBar"), dans le catalogue fermé Station.LiftKinds.
 	local kindValue: unknown = if kindArg == nil then "TBar" else kindArg
@@ -258,7 +266,8 @@ local function placeLift(
 		heightAt = heightFn(index),
 		balance = if padPrice then nil else data.cents,
 		allowSwap = true,
-		checkReach = padPrice == nil,
+		-- Bouton au sol ou ligne prédéfinie (B6) : gares tirées de la Config, pas de la visée du joueur.
+		checkReach = padPrice == nil and onLine ~= true,
 		reachFrom = ValleyService.GetCharacterLocal(player),
 	}, bx, bz, tx, tz)
 	if not ok or metrics == nil or cost == nil then
@@ -652,12 +661,52 @@ local function validateRemove(id: unknown): boolean
 	return Guard.Integer(id, 1, Limits.MaxId)
 end
 
-local function onLiftPlace(player: Player, bx: unknown, bz: unknown, tx: unknown, tz: unknown, kind: unknown)
+-- B6 : gares de la ligne prédéfinie du genre (plan local, studs), calculées par le SERVEUR ; nil + refus sinon.
+local function lineFor(player: Player, kind: unknown): (Vector2?, Vector2?, ActionError?)
+	local profile = PlayerDataService.GetProfile(player)
+	local index = ValleyService.GetValleyIndex(player)
+	if profile == nil or index == nil then
+		return nil, nil, "NotLoaded"
+	end
+	if kind == "Chair" then
+		local line = ValleyTemplate.Lines.EmileChair
+		local bottom, top = line.bottom, line.top
+		if bottom == nil or top == nil then
+			return nil, nil, "Invalid"
+		end
+		return bottom * World.StudsPerMeter, top * World.StudsPerMeter, nil
+	end
+	local data = profile.Data
+	local slope = data.station.slopes[1]
+	if slope == nil then
+		return nil, nil, "NoSlope"
+	end
+	local bottom, top = LiftRules.Suggest({
+		zones = ValleyService.GetZones(index, "Lift"),
+		liftCount = #data.station.lifts,
+		slopes = data.station.slopes,
+		heightAt = ValleyTemplate.HeightFn(World.StudsPerMeter),
+		balance = nil,
+		allowSwap = true,
+		checkReach = false,
+	}, slope.points[1], slope.points[#slope.points])
+	if bottom == nil or top == nil then
+		return nil, nil, "NotLinked"
+	end
+	return bottom, top, nil
+end
+
+local function onLiftPlace(player: Player, _bx: unknown, _bz: unknown, _tx: unknown, _tz: unknown, kind: unknown)
 	if inAwakening(player) then
 		sendResult(player, { action = "LiftPlace", ok = false, error = "Phase" })
 		return
 	end
-	local ok, refusal, record, cost, metrics = LiftService.Place(player, bx, bz, tx, tz, kind)
+	local bottom, top, lineRefusal = lineFor(player, kind)
+	if bottom == nil or top == nil then
+		sendResult(player, { action = "LiftPlace", ok = false, error = lineRefusal or "Invalid", kind = "Lift" })
+		return
+	end
+	local ok, refusal, record, cost, metrics = placeLift(player, bottom.X, bottom.Y, top.X, top.Y, kind, nil, true)
 	sendResult(player, {
 		action = "LiftPlace",
 		ok = ok,

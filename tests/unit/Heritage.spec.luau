@@ -15,6 +15,7 @@ local HeritageRules = require(ReplicatedStorage.Shared.Utilities.HeritageRules)
 local HeritageTypes = require(ReplicatedStorage.Shared.Types.Heritage)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
 local Network = require(ReplicatedStorage.Shared.Types.Network)
+local SpotRules = require(ReplicatedStorage.Shared.Utilities.SpotRules)
 local TestKit = require(script.Parent.TestKit)
 local ValleyTemplate = require(ReplicatedStorage.Shared.Config.ValleyTemplate)
 local World = require(ReplicatedStorage.Shared.Config.World)
@@ -112,7 +113,9 @@ return function(test: TestKit.TestFn)
 			for _, id in Heritage.Order do
 				local spec = Heritage.Specs[id]
 				True(not HeritageRules.TouchesPath(spec, guide, widest / 2 + 2), `{id} touche le tracé conseillé`)
-				True(not touchesZone(spec, slopeZone), `{id} dans la zone de piste`)
+				-- DEC-051 : le vieux télésiège est une ligne AÉRIENNE sur la ligne EmileChair (x ≈ -125 m), dans le
+				-- couloir des pistes : une piste passe dessous (test « ligne aérienne » ci-dessous).
+				True(spec.role == "Chairlift" or not touchesZone(spec, slopeZone), `{id} dans la zone de piste`)
 				True(
 					not touchesZone(spec, liftZone),
 					`{id} dans le couloir de remontée (+ demi-largeur d'un téléski)`
@@ -132,7 +135,8 @@ return function(test: TestKit.TestFn)
 			local zones = { zone("Building"), zone("Slope"), zone("Lift") }
 			for _, id in Heritage.Order do
 				local spec = Heritage.Specs[id]
-				if not spec.clearable then
+				-- DEC-051 : exception du vieux télésiège (ligne aérienne, voir le test « ligne aérienne »).
+				if not spec.clearable and spec.role ~= "Chairlift" then
 					for _, z in zones do
 						True(not touchesZone(spec, z), `{id} touche une zone constructible`)
 					end
@@ -152,6 +156,52 @@ return function(test: TestKit.TestFn)
 			end
 		end
 	)
+
+	test(
+		"DEC-051 : vieux télésiège sur la ligne EmileChair, aérien : ni piste ni remontée ne le dégage",
+		function()
+			local spec = Heritage.Specs.OldChairlift
+			Equal(spec.x, -125)
+			Equal(spec.clearable, false)
+			local line = ValleyTemplate.Lines.EmileChair
+			assert(line.bottom and line.top, "ligne EmileChair à gares fixes")
+			Equal(line.bottom.X, spec.x)
+			Equal(line.top.X, spec.x)
+			True(not touchesZone(spec, zone("Building")), "hors du front de neige")
+			local center = HeritageRules.Center(spec)
+			local under = station(
+				{},
+				{ { width = 30, points = { center + Vector2.new(0, 100), center - Vector2.new(0, 100) } } },
+				{ { bottom = center - Vector2.new(0, 200), top = center + Vector2.new(0, 200) } }
+			)
+			Equal(HeritageRules.TouchedByStation(spec, under, nil), false, "piste dessous, remontée sur la ligne")
+			local states = HeritageRules.Revalidate({}, under)
+			Nil(states.OldChairlift, "reste en ruine (réparé au chapitre 3)")
+			-- Un bâtiment posé dessus le toucherait encore (garde-fou ; aucun emplacement n'y est).
+			for _, emplacement in ValleyTemplate.EmplacementList do
+				local rect = SpotRules.Center(emplacement)
+				True(
+					not HeritageRules.TouchesRect(spec, rect, emplacement.size, SpotRules.Yaw(emplacement)),
+					`{emplacement.id} sous le vieux télésiège`
+				)
+			end
+		end
+	)
+
+	test("B6 : un café ramené exactement à la place de la buvette la répare au chargement (sans argent)", function()
+		local _, x, z, rot, fineRot = HeritageRules.RepairPlacement(Heritage.Specs.Buvette)
+		local withCafe = station({ { id = 7, kind = "Cafe", x = x, z = z, rot = rot, fineRot = fineRot } })
+		local states, changes = HeritageRules.Revalidate({}, withCafe)
+		Equal(states.Buvette, 7, "réparée par le café 7")
+		Equal(#changes, 1)
+		Equal(changes[1].reason, "adopted")
+		local again, none = HeritageRules.Revalidate(states, withCafe)
+		Equal(again.Buvette, 7)
+		Equal(#none, 0, "idempotent")
+		-- Café ailleurs : la buvette n'est pas réparée (règle d'avant).
+		local elsewhere = station({ building(8, "Cafe", x + 200, z) })
+		Equal((HeritageRules.Revalidate({}, elsewhere)).Buvette, nil)
+	end)
 
 	test("la réparation de la buvette est une pose de café VALIDE dans une station vide (zone, Spawn)", function()
 		local kind, x, z, rot, fineRot = HeritageRules.RepairPlacement(Heritage.Specs.Buvette)
@@ -268,11 +318,11 @@ return function(test: TestKit.TestFn)
 			)
 			Equal(slopeStates.OldSignGreen, CLEARED)
 			Nil(slopeStates.OldSignBlue)
-			-- Téléski ancien sur le vieux télésiège.
+			-- Téléski ancien sous le vieux télésiège : ligne aérienne depuis B6, il n'est plus dégagé (DEC-051).
 			local chair = HeritageRules.Center(Heritage.Specs.OldChairlift)
 			local liftStates =
 				HeritageRules.InitialStates(station(nil, nil, { { bottom = chair - Vector2.new(0, 50), top = chair } }))
-			Equal(liftStates.OldChairlift, CLEARED)
+			Nil(liftStates.OldChairlift)
 
 			local buvette = HeritageRules.Center(Heritage.Specs.Buvette)
 			local repaired: HeritageTypes.SavedStates = { Buvette = 5 }
@@ -286,7 +336,8 @@ return function(test: TestKit.TestFn)
 			Equal(lostChanges[1].to, "Ruin")
 			Equal(repaired.Buvette, 5, "table d'entrée non modifiée")
 			local replaced = HeritageRules.Revalidate(repaired, station({ building(9, "Cafe", buvette.X, buvette.Y) }))
-			Equal(replaced.Buvette, CLEARED, "café démoli puis autre objet posé dessus : dégagée")
+			-- Buvette non dégageable (DEC-052) : un nouveau café posé dessus la reprend (raison "adopted").
+			Equal(replaced.Buvette, 9, "café démoli puis nouveau café posé dessus : réparée par ce café")
 		end
 	)
 

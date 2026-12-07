@@ -49,6 +49,13 @@ local ICONS: { [string]: IconSpec } = {
 	Counter = icon("🎫"),
 	WelcomeSign = icon("📣"),
 	SmallSpots = icon("📸"),
+	-- B6 : petits commerces, luge des enfants et familles d'emplacements (pictogramme du plan d'Émile, UI/SpotPads).
+	PhotoSpot = icon("📸"),
+	SkiLockers = icon("🔐"),
+	MulledWineStand = icon("🍷"),
+	KidsSledRun = icon("🛷"),
+	Shop = icon("🏪"),
+	Sled = icon("🛷"),
 	Groomer = icon("🚜"),
 	GroomerMachine = icon("🚜"),
 	FirSmall = icon("🌲"),

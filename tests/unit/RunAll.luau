@@ -36,6 +36,7 @@ local EXPECTED_SPECS = {
 	"SaveV9.spec",
 	"Settings.spec",
 	"Snow.spec",
+	"Spots.spec",
 	"StationCodec.spec",
 	"Story.spec",
 	"Track.spec",

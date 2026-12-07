@@ -8,8 +8,9 @@
 -- - Recolorables : genres dont les 3 emplacements (principal, secondaire, accent) peuvent changer (GDD §10.4 : location,
 --   café, gares du téléski, garage et dameuse, banc, lampadaire ; pas les sapins). Liste exacte des pièces : Art + Lead
 --   (convention : attribut MET_ColorSlot = 1..3 sur la pièce, ou suffixe de nom _Primary / _Secondary / _Accent).
--- - Rotation : crans de 15° inchangés (L1 / R1) ; maintenir plus de HoldDelaySeconds fait tourner en continu à
---   FineSpeedDegreesPerSecond, orientation enregistrée au degré (FineStepDegrees).
+-- - Rotation (B6, DEC-048, DEC-051, CONSTRUCTION_ENCADREE §4.5) : plus de rotation fine ni continue. Les bâtiments
+--   prennent l'orientation de leur emplacement ; le petit décor tourne de DecorStepCrans crans de 15° (45°) par appui
+--   sur L1 / R1. Les `fineRot` déjà sauvegardés sont relus et affichés tels quels, jamais posés à nouveau.
 
 export type PaletteColor = {
 	id: string, -- identifiant stable (textes de l'interface : Strings, ui-ux)
@@ -20,9 +21,7 @@ export type CustomizationConfig = {
 	Palette: { PaletteColor },
 	ColorSlots: number, -- = Limits.ColorSlots
 	Recolorable: { [string]: boolean }, -- BuildingKind ou genre de téléski sauvegardé ("TBar")
-	FineStepDegrees: number,
-	FineSpeedDegreesPerSecond: number,
-	HoldDelaySeconds: number,
+	DecorStepCrans: number, -- B6 : crans de 15° par appui sur L1 / R1 en pose de décor (3 = 45°)
 }
 
 local Limits = require(script.Parent.Limits)
@@ -55,12 +54,14 @@ local Customization: CustomizationConfig = deepFreeze({
 		Bench = true,
 		Lamp = true,
 		Groomer = true, -- garage et dameuse (mêmes 3 emplacements)
+		PhotoSpot = true, -- B6 : petits commerces (socle, auvent, enseigne)
+		SkiLockers = true,
+		MulledWineStand = true,
+		KidsSledRun = true,
 		TBar = true, -- gares du téléski
 		Chair = true, -- alpha, lot 2 : gares du télésiège (mêmes emplacements que le téléski)
 	},
-	FineStepDegrees = 1,
-	FineSpeedDegreesPerSecond = 90,
-	HoldDelaySeconds = 0.4,
+	DecorStepCrans = 3,
 } :: CustomizationConfig)
 
 do
@@ -80,11 +81,9 @@ do
 	end
 	assert(Customization.ColorSlots == 3, "[Config.Customization] 3 emplacements (principal, secondaire, accent)")
 	assert(
-		Customization.FineStepDegrees >= 1 and 15 % Customization.FineStepDegrees == 0,
-		"[Config.Customization] FineStepDegrees doit diviser 15"
+		Customization.DecorStepCrans >= 1 and Limits.RotationSteps % Customization.DecorStepCrans == 0,
+		"[Config.Customization] DecorStepCrans doit diviser Limits.RotationSteps"
 	)
-	assert(Customization.FineSpeedDegreesPerSecond > 0, "[Config.Customization] FineSpeedDegreesPerSecond")
-	assert(Customization.HoldDelaySeconds >= 0, "[Config.Customization] HoldDelaySeconds")
 	assert(Limits.FineRotationMax == 14, "[Config.Customization] Limits.FineRotationMax = 14 (crans de 15°)")
 end
 

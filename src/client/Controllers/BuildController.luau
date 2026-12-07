@@ -59,8 +59,8 @@
 --   Vestiges d'Émile (GDD v1.4 §11.1) : Status.heritageClears = vestiges que la pose visée dégagerait à la même
 --   pression (HeritageRules.ClearedByPlacement sur l'attribut Player "Heritage", indicatif ; HeritageService décide),
 --   pour l'avertissement de l'ui-ux (« La clôture d'Émile sera dégagée »).
---   Rotation : appui bref L1 / R1 = cran de 15° ; maintien > 0,4 s = rotation continue de 90°/s au degré
---   (CustomizeRules.TapRotate / HoldRotate) ; BuildPlace(kind, x, z, cran, degrés ajoutés 0..14).
+--   Rotation (B6, CONSTRUCTION_ENCADREE §4.5) : L1 / R1 = 45° (CustomizeRules.DecorRotate), plus de rotation fine
+--   ni continue ; BuildPlace(kind, x, z, cran multiple de 3, 0) réservé aux décors.
 --
 -- Critère 19c (risques QA R1 à R3, 2026-12-06) : l'aperçu applique aussi la zone d'apparition (attribut de vallée
 -- SpawnLocal), les avatars présents et la pente sous l'emprise (mêmes règles que le serveur) ; la visée de
@@ -82,6 +82,7 @@ local Buildings = require(Shared:WaitForChild("Config"):WaitForChild("Buildings"
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local ConstructionRules = require(Shared:WaitForChild("Utilities"):WaitForChild("ConstructionRules"))
 local CustomizeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CustomizeRules"))
+local SpotRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SpotRules"))
 local DomainRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DomainRules"))
 local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
 local EconomyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("EconomyRules"))
@@ -232,9 +233,13 @@ K.SATTR = ClientContract.SlopeAttributes
 K.LATTR = ClientContract.LiftAttributes
 K.ZATTR = ClientContract.ZoneAttributes
 
+-- B6 (construction encadrée) : la pose libre ne garde que les DÉCORS (placement "Decor") ; bâtiments et chalets se
+-- construisent sur un emplacement (UI/SpotPads, BuildAtSpot), le café est la buvette réparée (place fixe).
 K.ENTRIES = { "Slope", "Lift" } :: { string }
 for _, buildingKind in Buildings.Order do
-	table.insert(K.ENTRIES, buildingKind)
+	if Buildings.Specs[buildingKind].placement == "Decor" then
+		table.insert(K.ENTRIES, buildingKind)
+	end
 end
 table.freeze(K.ENTRIES)
 -- Tranche B : toutes les entrées (catalogue défilant de l'ui-ux, UI/BuildCatalog). Phase 3 (branchement,
@@ -246,10 +251,14 @@ if DomainRules.Enabled() then
 	table.insert(K.ALL_ENTRIES, (table.find(K.ALL_ENTRIES, "Lift") or 2) + 1, "Chair")
 end
 for _, buildingKind in Buildings.ServiceOrder do
-	table.insert(K.ALL_ENTRIES, buildingKind)
+	if Buildings.Specs[buildingKind].placement == "Decor" then
+		table.insert(K.ALL_ENTRIES, buildingKind)
+	end
 end
 for _, buildingKind in Buildings.KitOrder do
-	table.insert(K.ALL_ENTRIES, buildingKind)
+	if Buildings.Specs[buildingKind].placement == "Decor" then
+		table.insert(K.ALL_ENTRIES, buildingKind)
+	end
 end
 table.freeze(K.ALL_ENTRIES)
 K.CYCLE_COUNT = #K.ALL_ENTRIES
@@ -1379,6 +1388,13 @@ local function updateBuildingTarget(current: ValleyView, p: Vector2, groundY: nu
 		heightAt = heightAt,
 		stars = stars(),
 	}, kind(), p.X, p.Y, rot, fineRot)
+	-- B6 : décor hors des emplacements et des allées (même règle que le serveur, SpotRules.DecorProblem).
+	if ok then
+		local decorProblem = SpotRules.DecorProblem(kind(), p.X, p.Y, rot)
+		if decorProblem ~= nil then
+			ok, refusal = false, decorProblem
+		end
+	end
 	valid, reason, actionCost = ok, refusal, if gift then 0 else price
 	-- Tranche B : aperçu de beauté (indicatif ; BeautyService décide).
 	local placedInputs = placedCache :: { any }
@@ -1884,7 +1900,7 @@ local function updateRemoveHold()
 	end
 end
 
--- Tranche B : maintien de L1 / R1 -> rotation continue au degré (après HoldDelaySeconds).
+-- B6 : plus de rotation continue (45° par appui) ; l'état de maintien est seulement effacé.
 local function updateRotateHold()
 	local hold = st.rotateHold
 	if hold == nil then
@@ -1894,10 +1910,8 @@ local function updateRotateHold()
 		st.rotateHold = nil
 		return
 	end
-	local held = os.clock() - hold.startedAt
-	if CustomizeRules.IsHolding(held) then
-		rot, fineRot = CustomizeRules.Split(CustomizeRules.HoldRotate(hold.base, held, hold.direction))
-	end
+	-- B6 (DEC-048, CONSTRUCTION_ENCADREE §4.5) : plus de rotation continue au degré ; le maintien ne fait rien.
+	st.rotateHold = nil
 end
 
 local function step(dt: number)
@@ -2373,7 +2387,8 @@ local function connectActions()
 	-- L1 / R1 : rotation des bâtiments (appui bref : cran de 15° ; maintien : rotation continue au degré, tranche B) ;
 	-- piste : retirer le dernier point / valider ; téléski : reprendre la gare.
 	local function tapRotate(direction: number)
-		rot, fineRot = CustomizeRules.Split(CustomizeRules.TapRotate(CustomizeRules.Degrees(rot, fineRot), direction))
+		-- B6 : décor à 45° par appui (CustomizeRules.DecorRotate), plus aucune rotation fine.
+		rot, fineRot = CustomizeRules.DecorRotate(rot, direction), 0
 		publishIfChanged()
 	end
 	-- Appui : cran, puis maintien armé dans la MÊME connexion (la rotation continue part de l'orientation obtenue
@@ -2394,10 +2409,6 @@ local function connectActions()
 		end
 		action.Pressed:Connect(function()
 			pressed()
-			if mode == "Build" and not menuOpen and category() == "Building" then
-				st.rotateHold =
-					{ direction = direction, base = CustomizeRules.Degrees(rot, fineRot), startedAt = os.clock() }
-			end
 		end)
 		action.Released:Connect(function()
 			local hold = st.rotateHold

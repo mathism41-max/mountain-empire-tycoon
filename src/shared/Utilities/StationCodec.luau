@@ -23,8 +23,12 @@
 -- tous les autres éléments entiers dans [-MaxCents, MaxCents]. Limite : seul un serveur qui a CE code protège ainsi
 -- les genres futurs ; un serveur plus ancien efface encore ce qu'il ne connaît pas (arrêter les anciens serveurs à la
 -- publication, docs/TechnicalArchitecture.md).
+-- Format v10 (schéma PlayerData 10, construction encadrée B6) : bâtiment posé sur un emplacement à 13 éléments
+-- (+ spot, chaîne Types/Spots.IdPattern de 16 caractères au plus) ; un décor ou le café restent à 12. Une entrée
+-- étrangère peut aussi finir par un identifiant d'emplacement (genre futur posé sur un emplacement).
 
 local Limits = require(script.Parent.Parent.Config.Limits)
+local Spots = require(script.Parent.Parent.Types.Spots)
 local Station = require(script.Parent.Parent.Types.Station)
 
 type StationData = Station.StationData
@@ -37,6 +41,7 @@ local SLOPE_HEADER = 3 -- id, width2, paid
 local MIN_SLOPE_POINTS = 2
 local BUILDING_BASE = 8 -- { id, kind, x2, z2, rot, level, paid, gifted }
 local BUILDING_FULL = BUILDING_BASE + Limits.ColorSlots + 1 -- + c1, c2, c3, fineRot (v6)
+local BUILDING_SPOT = BUILDING_FULL + 1 -- + spot (v10)
 local LIFT_BASE = 8 -- { id, kind, bx2, bz2, tx2, tz2, level, paid }
 local LIFT_FULL = LIFT_BASE + Limits.ColorSlots -- + c1, c2, c3 (v6)
 local FOREIGN_MIN_LENGTH = 8 -- = BUILDING_BASE = LIFT_BASE
@@ -51,6 +56,11 @@ end
 
 local function quantize(v: number): number
 	return math.round(v * 2)
+end
+
+-- Identifiant d'emplacement bien formé (v10) ; l'existence dans le gabarit est vérifiée par SpotRules.Reconcile.
+local function isSpotId(value: unknown): boolean
+	return typeof(value) == "string" and #value <= Spots.IdMaxLength and string.match(value, Spots.IdPattern) ~= nil
 end
 
 -- Identifiant valide et pas encore vu ; le marque comme vu.
@@ -101,17 +111,20 @@ local function writeColors(e: { any }, colors: { number }?)
 	end
 end
 
--- { id, kind, x2, z2, rot, level, paid, gifted (0 | 1) [, c1, c2, c3, fineRot] }
+-- { id, kind, x2, z2, rot, level, paid, gifted (0 | 1) [, c1, c2, c3, fineRot [, spot]] }
 local function checkBuilding(entry: unknown, seen: { [number]: boolean }): boolean
 	if typeof(entry) ~= "table" then
 		return false
 	end
 	local e = entry :: { any }
 	local count = #e
-	if count ~= BUILDING_BASE and count ~= BUILDING_FULL then
+	if count ~= BUILDING_BASE and count ~= BUILDING_FULL and count ~= BUILDING_SPOT then
 		return false
 	end
-	if count == BUILDING_FULL then
+	if count == BUILDING_SPOT and not isSpotId(e[BUILDING_SPOT]) then
+		return false
+	end
+	if count >= BUILDING_FULL then
 		if not checkColors(e, BUILDING_BASE + 1) or not isInt(e[BUILDING_FULL], 0, Limits.FineRotationMax) then
 			return false
 		end
@@ -197,7 +210,8 @@ local function checkForeign(entry: unknown, catalog: { [string]: boolean }, seen
 		return false
 	end
 	for i = 3, count do
-		if not isInt(e[i], -Limits.MaxCents, Limits.MaxCents) then
+		local spotTail = i == count and i > FOREIGN_MIN_LENGTH and isSpotId(e[i])
+		if not spotTail and not isInt(e[i], -Limits.MaxCents, Limits.MaxCents) then
 			return false
 		end
 	end
@@ -273,7 +287,8 @@ function StationCodec.Decode(raw: unknown): (StationData, number)
 				paid = e[7],
 				gifted = e[8] == 1,
 				colors = readColors(e, #e, BUILDING_BASE),
-				fineRot = if #e == BUILDING_FULL then e[BUILDING_FULL] else 0,
+				fineRot = if #e >= BUILDING_FULL then e[BUILDING_FULL] else 0,
+				spot = if #e == BUILDING_SPOT then e[BUILDING_SPOT] else nil,
 			})
 			maxId = math.max(maxId, e[1])
 		else
@@ -373,6 +388,9 @@ function StationCodec.Encode(station: StationData): (EncodedStation, number)
 		}
 		writeColors(e, building.colors)
 		table.insert(e, building.fineRot or 0)
+		if building.spot ~= nil then
+			table.insert(e, building.spot)
+		end
 		if #encoded.b < Limits.SchemaMaxBuildings and checkBuilding(e, seen) then
 			table.insert(encoded.b, e)
 		else

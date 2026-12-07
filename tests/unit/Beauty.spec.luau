@@ -538,6 +538,9 @@ return function(test: TestKit.TestFn)
 				MasteryBuy = true,
 				BoostActivate = true,
 				DailyGiftOpen = true,
+				-- Construction encadrée (B6) : identifiants d'emplacement et de bâtiment seulement (SpotRules, Spots.spec).
+				BuildAtSpot = true,
+				BuildMove = true,
 			}
 			for name, spec in Network.Remotes do
 				if spec.direction ~= "ToClient" then

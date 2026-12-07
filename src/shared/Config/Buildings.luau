@@ -17,9 +17,16 @@
 -- 2026-12-07 (accord du créateur) : location niveau 1 réaliste (`assets` : V3 d'abord, v1 en repli, puis greybox),
 -- niveau 2 réaliste (`levelAssets[2]` : L2_V2, repli sur `assets`) et enseignes écrites par le jeu (`signs` :
 -- SurfaceGui « Location » sur la face de la planche qui regarde la direction voulue, calculée au montage).
+-- Construction encadrée (B6, DEC-048, DEC-051, CONSTRUCTION_ENCADREE §5.1) : champ `placement` ("Spot" : sur un
+-- emplacement de Config/ValleyTemplate.Emplacements, BuildAtSpot ; "Decor" : décor libre à 45°, BuildPlace ; "Fixed" :
+-- place fixe de l'histoire, le café = buvette d'Émile). SpotOrder : petits commerces et luge des enfants (genres neufs,
+-- prix = lignes « Opens » de Config/EconomyProgression.Upgrades.SmallSpots, aux mêmes prix : 60, 40, 80, 300 €).
+-- Emprises de ces genres : greybox à l'intérieur de la taille max de leur famille (16 × 16, 20 × 60 studs).
 
 local Economy = require(script.Parent.Economy)
+local EconomyProgression = require(script.Parent.EconomyProgression)
 local EconomyTypes = require(script.Parent.Parent.Types.Economy)
+local Spots = require(script.Parent.Parent.Types.Spots)
 local Station = require(script.Parent.Parent.Types.Station)
 
 type BuildingKind = Station.BuildingKind
@@ -51,12 +58,14 @@ export type BuildingSpec = {
 	-- de gauche vu de face). Texte du jeu, jamais une marque ni un texte anglais (DEC-036).
 	signs: { BuildingSign }?,
 	unlockStars: number?, -- phase 3 (tranche B) : étoiles de réputation nécessaires à la pose (refus "Locked" avant)
+	placement: Spots.Placement, -- B6 : "Spot" (emplacement), "Decor" (décor libre à 45°), "Fixed" (place de l'histoire)
 }
 
 export type BuildingsConfig = {
 	Order: { BuildingKind }, -- ordre du catalogue dans le HUD (prototype)
 	KitOrder: { BuildingKind }, -- phase 3 : décorations du kit et repère (catalogue de la tranche B)
 	ServiceOrder: { BuildingKind }, -- phase 3, tranche B : bâtiments de service ajoutés (garage de la dameuse)
+	SpotOrder: { BuildingKind }, -- B6 : petits commerces et luge des enfants (emplacements)
 	Specs: { [string]: BuildingSpec },
 }
 
@@ -89,6 +98,39 @@ local function kitDecor(
 		maxCount = 40,
 		requiresOpen = true,
 		asset = asset,
+		placement = "Decor",
+	}
+end
+
+-- B6 : prix d'un petit endroit = 1re pastille de sa ligne « Opens » (Config/EconomyProgression.Upgrades.SmallSpots).
+local function smallSpotPrice(lineId: string): number
+	for _, line in EconomyProgression.Upgrades.SmallSpots.lines do
+		if line.id == lineId then
+			return line.steps[1]
+		end
+	end
+	error(`[Config.Buildings] ligne SmallSpots.{lineId} absente de Config/EconomyProgression`)
+end
+
+-- B6 : petit endroit construit sur un emplacement (catégorie Service : aucun point de beauté ; 1 par vallée).
+local function spotService(
+	kind: BuildingKind,
+	displayName: string,
+	lineId: string,
+	footprint: Vector2,
+	height: number
+): BuildingSpec
+	return {
+		kind = kind,
+		displayName = displayName,
+		category = "Service",
+		cost = smallSpotPrice(lineId),
+		debitReason = "Building",
+		footprint = footprint,
+		height = height,
+		maxCount = 1,
+		requiresOpen = true,
+		placement = "Spot",
 	}
 end
 
@@ -109,6 +151,7 @@ local Buildings: BuildingsConfig = deepFreeze({
 		"WelcomeArch",
 	},
 	ServiceOrder = { "Groomer" },
+	SpotOrder = { "PhotoSpot", "SkiLockers", "KidsSledRun", "MulledWineStand" },
 	Specs = {
 		Rental = {
 			kind = "Rental",
@@ -120,6 +163,7 @@ local Buildings: BuildingsConfig = deepFreeze({
 			height = 15, -- boîte de repli ; V3 (niv. 1) 16,48 x 14,66 x 12,46 studs, L2_V2 (niv. 2) 19,68 x 17,82 x 13,90
 			maxCount = 1, -- prototype D3 : 1 location (GDD §3)
 			requiresOpen = true,
+			placement = "Spot",
 			objective = "BuildRental",
 			assets = { "Buildings/MET_Building_Rental_L1_V3", "Buildings/MET_Building_Rental_L1" },
 			-- Niveau 2 : L2_V2 (19,68 x 17,82 x 13,90 studs, tient dans l'emprise) ; repli : modèle du niveau 1.
@@ -141,6 +185,7 @@ local Buildings: BuildingsConfig = deepFreeze({
 			height = 14,
 			maxCount = 1, -- prototype D3 : 1 café (GDD §3)
 			requiresOpen = true,
+			placement = "Fixed", -- DEC-051 / DEC-052 : seule la buvette d'Émile réparée, pas de café neuf
 			objective = "BuildCafe",
 		},
 		Tree = {
@@ -153,6 +198,7 @@ local Buildings: BuildingsConfig = deepFreeze({
 			height = 18,
 			maxCount = 40,
 			requiresOpen = true,
+			placement = "Decor",
 		},
 		Bench = {
 			kind = "Bench",
@@ -164,6 +210,7 @@ local Buildings: BuildingsConfig = deepFreeze({
 			height = 3,
 			maxCount = 40,
 			requiresOpen = true,
+			placement = "Decor",
 		},
 		Lamp = {
 			kind = "Lamp",
@@ -175,6 +222,7 @@ local Buildings: BuildingsConfig = deepFreeze({
 			height = 12,
 			maxCount = 40,
 			requiresOpen = true,
+			placement = "Decor",
 		},
 		-- Phase 3 : kit de l'Art. Emprises arrondies depuis les tailles mesurées à l'import (assets/models/IMPORT_PHASE3.md).
 		FirSmall = kitDecor("FirSmall", "Petit sapin", Vector2.new(6, 6), 11, "Vegetation/MET_Tree_Fir_S"),
@@ -205,6 +253,7 @@ local Buildings: BuildingsConfig = deepFreeze({
 			height = 22,
 			maxCount = 1, -- GDD §10.6 : 1 par vallée
 			requiresOpen = true,
+			placement = "Decor",
 			asset = "Landmarks/MET_Landmark_WelcomeArch_A",
 		},
 		-- Phase 3, tranche B : garage de la dameuse (hangar greybox : dalle, mur du fond, 4 poteaux, toit ; dameuse
@@ -222,7 +271,13 @@ local Buildings: BuildingsConfig = deepFreeze({
 			maxCount = Economy.Groomer.MaxPerValley,
 			requiresOpen = true,
 			unlockStars = Economy.Groomer.UnlockStars,
+			placement = "Spot",
 		},
+		-- B6 : petits commerces (famille Shop, 16 × 16 max) et piste de luge des enfants avec sa butte (Sled, 20 × 60).
+		PhotoSpot = spotService("PhotoSpot", "Point photo", "Photo", Vector2.new(12, 10), 9),
+		SkiLockers = spotService("SkiLockers", "Casiers à skis", "Lockers", Vector2.new(12, 6), 8),
+		MulledWineStand = spotService("MulledWineStand", "Stand de vin chaud", "MulledWine", Vector2.new(14, 12), 10),
+		KidsSledRun = spotService("KidsSledRun", "Piste de luge des enfants", "Sled", Vector2.new(16, 56), 6),
 	},
 } :: BuildingsConfig)
 
@@ -243,9 +298,14 @@ do
 		assert(spec.footprint.X > 0 and spec.footprint.Y > 0, `[Config.Buildings] Emprise invalide : {kind}`)
 	end
 	assert(
-		#Buildings.Order + #Buildings.KitOrder + #Buildings.ServiceOrder == #Station.BuildingKindList,
-		"[Config.Buildings] Order + KitOrder + ServiceOrder incomplets"
+		#Buildings.Order + #Buildings.KitOrder + #Buildings.ServiceOrder + #Buildings.SpotOrder
+			== #Station.BuildingKindList,
+		"[Config.Buildings] Order + KitOrder + ServiceOrder + SpotOrder incomplets"
 	)
+	for kind, spec in Buildings.Specs do
+		assert(Spots.Placements[spec.placement] == true, `[Config.Buildings] placement invalide : {kind}`)
+		assert(spec.placement ~= "Decor" or spec.category ~= "Service", `[Config.Buildings] service en décor : {kind}`)
+	end
 	for _, spec in Buildings.Specs do
 		local stars = spec.unlockStars
 		assert(

@@ -179,37 +179,24 @@ function CustomizeRules.TurnOf(placed: { rot: number, fineRot: number? }): numbe
 	return CustomizeRules.Turn(placed.rot, placed.fineRot)
 end
 
--- Appui bref sur L1 (-1) / R1 (+1) : cran de 15° suivant dans ce sens (une orientation fine est ramenée au cran
--- voisin : 37° -> 45° vers la droite, 30° vers la gauche). Renvoie des degrés 0..359.
-function CustomizeRules.TapRotate(degrees: number, direction: number): number
-	local value = normalizeDegrees(degrees)
-	local notch = math.floor(value / STEP_DEGREES) * STEP_DEGREES
+-- B6 (CONSTRUCTION_ENCADREE §4.5) : cran d'un décor, multiple de Customization.DecorStepCrans (45°).
+function CustomizeRules.IsDecorRot(rot: unknown): boolean
+	return isInteger(rot, 0, Limits.RotationSteps - 1) and (rot :: number) % Customization.DecorStepCrans == 0
+end
+
+-- B6 : appui sur L1 (-1) / R1 (+1) en pose de décor : 45° dans ce sens. Un cran hors de la grille de 45° (ancien
+-- objet) est d'abord ramené au cran de 45° voisin dans ce sens. Renvoie un cran 0..23 multiple de DecorStepCrans.
+function CustomizeRules.DecorRotate(rot: number, direction: number): number
+	local stepCrans = Customization.DecorStepCrans
+	local steps = Limits.RotationSteps
+	local value = if rot == rot then math.floor(rot) % steps else 0
+	local base = math.floor(value / stepCrans) * stepCrans
 	if direction > 0 then
-		return normalizeDegrees(notch + STEP_DEGREES)
+		return (base + stepCrans) % steps
+	elseif direction < 0 then
+		return if value ~= base then base else (base - stepCrans) % steps
 	end
-	if value ~= notch then
-		return notch
-	end
-	return normalizeDegrees(notch - STEP_DEGREES)
-end
-
--- Maintien de L1 / R1 : rien pendant Customization.HoldDelaySeconds, puis rotation continue de
--- FineSpeedDegreesPerSecond depuis `baseDegrees` (orientation au moment de l'appui, après le cran), arrondie au
--- FineStepDegrees. Renvoie des degrés 0..359.
-function CustomizeRules.HoldRotate(baseDegrees: number, heldSeconds: number, direction: number): number
-	local delay = Customization.HoldDelaySeconds
-	if heldSeconds ~= heldSeconds or heldSeconds <= delay or direction == 0 then
-		return normalizeDegrees(baseDegrees)
-	end
-	local sign = if direction > 0 then 1 else -1
-	local turned = baseDegrees + sign * Customization.FineSpeedDegreesPerSecond * (heldSeconds - delay)
-	local step = Customization.FineStepDegrees
-	return normalizeDegrees(math.round(turned / step) * step)
-end
-
--- Le maintien a-t-il dépassé le délai (rotation continue en cours) ?
-function CustomizeRules.IsHolding(heldSeconds: number): boolean
-	return heldSeconds > Customization.HoldDelaySeconds
+	return base
 end
 
 return table.freeze(CustomizeRules)

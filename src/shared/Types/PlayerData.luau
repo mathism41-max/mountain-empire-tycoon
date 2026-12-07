@@ -1,5 +1,5 @@
 --!strict
--- PlayerData : schéma v9 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7 ; champs de l'alpha en v8 ; refonte des 10 premières minutes en v9), défauts, codage et migrations. Propriétaire : lead-luau-developer.
+-- PlayerData : schéma v10 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7 ; champs de l'alpha en v8 ; refonte des 10 premières minutes en v9 ; emplacement des bâtiments en v10, construction encadrée), défauts, codage et migrations. Propriétaire : lead-luau-developer.
 -- Module PUR (aucun service ni Instance ; Vector2 seulement via StationCodec).
 -- Le solde de départ n'est PAS dans Default : EconomyService le verse une seule fois (startingBalanceGranted),
 -- ce qui couvre aussi les profils migrés depuis v1 (qui ne l'ont jamais reçu).
@@ -22,7 +22,7 @@ local StoryRules = require(script.Parent.Parent.Utilities.StoryRules)
 local VisitorRules = require(script.Parent.Parent.Utilities.VisitorRules)
 
 -- Version courante du schéma. Toute modification de forme => +1 et une entrée dans MIGRATIONS (testée).
-local CURRENT_SCHEMA_VERSION = 9
+local CURRENT_SCHEMA_VERSION = 10
 
 export type Stats = {
 	totalEarned: number, -- CENTIMES gagnés auprès des clients et en primes d'objectif (entier)
@@ -435,6 +435,20 @@ local function migrateV8ToV9(d: { [string]: any }): { [string]: any }
 	return out
 end
 
+-- ===== Migration v9 -> v10 (construction encadrée B6, DEC-048 à DEC-051 ; CONSTRUCTION_ENCADREE §5.3) =====
+-- Seul changement de forme : un bâtiment peut porter un 13e élément `spot` (StationCodec v10), qu'un serveur v9
+-- écarterait ; la version empêche un serveur v9 de charger (donc d'écraser) un profil v10. La migration ne réécrit
+-- RIEN : le rattachement aux emplacements (bâtiments posés librement -> emplacement libre compatible le plus proche,
+-- café ramené à la buvette, décors sur un emplacement ou une allée remboursés) est fait à CHAQUE chargement par
+-- ConstructionService (SpotRules.Reconcile, idempotent), car il doit aussi suivre un gabarit retouché (point 6) et
+-- rembourser par EconomyService. Pas de garde « v10 mal étiqueté » : réétiqueter v10 en v9 ne perd rien (les
+-- entrées à 13 éléments restent lisibles par ce code) et ne crée rien.
+local function migrateV9ToV10(d: { [string]: any }): { [string]: any }
+	local out = table.clone(d)
+	out.schemaVersion = 10
+	return out
+end
+
 -- MIGRATIONS[v] : version v -> v + 1. (Le schéma brouillon de la phase 1 vivait dans un autre store : aucune
 -- migration depuis lui.)
 local MIGRATIONS: { [number]: Migration } = {
@@ -446,6 +460,7 @@ local MIGRATIONS: { [number]: Migration } = {
 	[6] = migrateV6ToV7,
 	[7] = migrateV7ToV8,
 	[8] = migrateV8ToV9,
+	[9] = migrateV9ToV10,
 }
 
 -- J1-01 : un nombre fini est BORNÉ (partie entière puis clamp dans [min, max]) au lieu d'être remis à zéro ;

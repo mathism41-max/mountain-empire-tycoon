@@ -24,6 +24,9 @@ local PlayerAttributes = table.freeze({
 	VisitorCount = "VisitorCount", -- number : visiteurs simulés dans la vallée du joueur
 	-- Jalon 5 (ConstructionService) :
 	GiftsPending = "GiftsPending", -- number : décorations offertes en attente (la prochaine décoration est gratuite)
+	-- Construction encadrée (B6, ConstructionService au chargement) : décors rangés et remboursés parce qu'ils
+	-- étaient sur un emplacement ou une allée (« Émile a rangé N décorations (remboursées) ») ; absent si aucun.
+	DecorTidied = "DecorTidied",
 	-- Phase 2 (SettingsService) : réglages du joueur, forme compacte SettingsRules.ToAttribute (entiers séparés par
 	-- des virgules, ~100 caractères). Posé au chargement AVANT DataState = "Loaded", puis après chaque SettingsSave
 	-- accepté. Lu par SettingsController (SettingsRules.FromAttribute). Répliqué à tous les clients comme tout
@@ -105,6 +108,18 @@ local PlayerAttributes = table.freeze({
 -- Refonte : bouton au sol (Model Station/Pad_<PadId>, PadService, B2). Lecture seule côté client : l'état « trop cher /
 -- disponible », le remplissage de l'anneau et « encore 18 s » se calculent avec Cents et IncomePerMinute ; l'achat
 -- n'envoie que l'identifiant (PadBuy). La position vient du gabarit (spot), jamais du client.
+-- Construction encadrée (B6) : plaque d'emplacement (Model Station/SpotPad_<SpotId>, SpotService). Posée seulement
+-- sur un emplacement LIBRE où un objet de la famille peut être construit maintenant (CONSTRUCTION_ENCADREE §4.3).
+-- Marcher dessus n'achète rien : le client propose « [Carré] Construire ici » et envoie BuildAtSpot(kind, spotId).
+local SpotPadAttributes = table.freeze({
+	SpotId = "SpotId", -- string : identifiant de Config/ValleyTemplate.Emplacements
+	Family = "SpotFamily", -- string : famille (Types/Spots.SpotFamily)
+	OwnerUserId = "OwnerUserId", -- number
+	Kinds = "SpotKinds", -- string : genres constructibles ici maintenant, séparés par des virgules (ordre du plateau)
+	Price = "Price", -- number : CENTIMES, prix du moins cher de `Kinds` (« dès 40 € »)
+	Size = "PadSize", -- number : côté de la dalle en studs (8)
+})
+
 local PadAttributes = table.freeze({
 	PadId = "PadId", -- string : identifiant de Config/EconomyProgression.Pads
 	OwnerUserId = "OwnerUserId", -- number
@@ -181,6 +196,8 @@ local BuildingAttributes = table.freeze({
 	-- Refonte (UpgradeService, B2) : pastilles achetées, « ligne=n » séparés par des virgules (ex. « Poles=2,Motor=1 ») ;
 	-- aussi posé sur le Model d'une remontée. Absent = aucune pastille.
 	Steps = "Steps",
+	-- Construction encadrée (B6) : emplacement occupé (Types/Spots), absent pour un décor ou le café.
+	Spot = "Spot",
 })
 
 -- Attributs du Model de la piste posée (Station/Slope_<id>, SlopeService, jalon 4). Lecture seule côté client :
@@ -289,6 +306,9 @@ export type ActionKind =
 	| "MasteryBuy"
 	| "BoostActivate"
 	| "DailyGiftOpen"
+	-- Construction encadrée (B6) :
+	| "BuildAtSpot"
+	| "BuildMove"
 
 -- Charge unique du Remote "ActionResult" (ToClient, RemoteEvent). Une réponse par intention admise.
 export type ActionResult = {
@@ -325,6 +345,7 @@ export type ActionResult = {
 	endsAt: number?, -- BoostActivate : nouvelle fin du boost (secondes UNIX serveur)
 	gift: Refonte.DailyGiftResult?, -- DailyGiftOpen : contenu de la carte qui s'ouvre
 	refusal: Refonte.SkillRefusal?, -- SkillUnlock refusé : raison précise (error = "Locked" | "Points")
+	spot: string?, -- BuildAtSpot / BuildMove : emplacement visé (accepté ou refusé)
 }
 
 return table.freeze({
@@ -338,5 +359,6 @@ return table.freeze({
 	HeritageAttributes = HeritageAttributes,
 	WorldAttributes = WorldAttributes,
 	PadAttributes = PadAttributes,
+	SpotPadAttributes = SpotPadAttributes,
 	CounterAttributes = CounterAttributes,
 })

@@ -176,14 +176,18 @@ function HeritageRules.TouchedByStation(spec: VestigeSpec, station: StationLike,
 			return true
 		end
 	end
+	-- DEC-051 : le vieux télésiège est une ligne aérienne (non dégageable) dans le couloir des pistes, sur la ligne
+	-- EmileChair : une piste passe dessous, et aucune remontée ne le « dégage » au chargement (il sera réparé au
+	-- chapitre 3 sur sa propre ligne).
+	local aerial = spec.role == "Chairlift"
 	for _, slope in station.slopes do
 		local width = math.max(slope.width, World.SlopeMinWidth)
-		if HeritageRules.TouchesPath(spec, slope.points, width / 2) then
+		if not aerial and HeritageRules.TouchesPath(spec, slope.points, width / 2) then
 			return true
 		end
 	end
 	for _, lift in station.lifts do
-		if HeritageRules.TouchesPath(spec, { lift.bottom, lift.top }, Heritage.LiftHalfWidth) then
+		if not aerial and HeritageRules.TouchesPath(spec, { lift.bottom, lift.top }, Heritage.LiftHalfWidth) then
 			return true
 		end
 	end
@@ -308,6 +312,31 @@ end
 
 -- ===== Chargement =====
 
+-- Identifiant d'un objet de la station du genre de la réparation, posé EXACTEMENT à la place de la réparation
+-- (centre et cran) ; nil sinon. Le plus petit identifiant gagne (ordre stable).
+function HeritageRules.AdoptableRepair(spec: VestigeSpec, station: StationLike): number?
+	local kind, x, z, rot, fineRot = HeritageRules.RepairPlacement(spec)
+	if kind == nil then
+		return nil
+	end
+	local best: number? = nil
+	for _, placed in station.buildings do
+		local id = (placed :: any).id
+		if
+			placed.kind == kind
+			and placed.x == x
+			and placed.z == z
+			and placed.rot == rot
+			and (placed.fineRot or 0) == fineRot
+			and typeof(id) == "number"
+			and (best == nil or id < best)
+		then
+			best = id
+		end
+	end
+	return best
+end
+
 -- Revalidation au chargement (pure, ne modifie pas `states`) : renvoie les nouveaux états et la liste des changements.
 -- - Réparé dont l'objet de remplacement n'existe plus dans la station (démoli, retiré à la reconstruction) -> Ruin.
 -- - En ruine et touché par un objet de la station (sauvegarde d'avant v7, carte ou Config modifiée) -> Cleared (0 €).
@@ -328,6 +357,14 @@ function HeritageRules.Revalidate(states: SavedStates, station: StationLike): (S
 			HeritageRules.SetState(out, id, "Ruin")
 			state = "Ruin"
 			table.insert(changes, { id = id, from = "Repaired", to = "Ruin", reason = "replacementMissing" })
+		end
+		-- Objet de réparation exactement à la place de la réparation (café ramené sur la buvette par
+		-- SpotRules.Reconcile, construction encadrée B6) : le vestige est réparé par lui, sans argent.
+		local adopted = if state ~= "Repaired" then HeritageRules.AdoptableRepair(spec, station) else nil
+		if adopted ~= nil then
+			HeritageRules.SetState(out, id, "Repaired", adopted)
+			table.insert(changes, { id = id, from = state, to = "Repaired", reason = "adopted" })
+			state = "Repaired"
 		end
 		if state == "Ruin" and HeritageRules.TouchedByStation(spec, station, nil) then
 			HeritageRules.SetState(out, id, "Cleared")

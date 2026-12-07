@@ -75,6 +75,22 @@
 --   * PlaceHeritage : réparation de la vieille buvette = pose NORMALE d'un café niv. 1 à la place fixe du vestige
 --     (tous les contrôles : zone, plafond, fonds, portée, avatars), au prix Config/Economy.Heritage (payé, donc
 --     remboursé à la démolition : la buvette revient alors en ruine). Objectif BuildCafe comme une pose.
+-- - Construction encadrée (B6, DEC-048 à DEC-051 ; docs/design/CONSTRUCTION_ENCADREE.md §5) :
+--   * Bâtiments (placement "Spot") : Remote BuildAtSpot(kind, spotId) -> PlaceAtSpot ; le client n'envoie NI
+--     position, NI rotation, NI prix. SpotRules.CheckBuild décide (Phase, SpotInvalid, Locked, Cap, SpotTaken,
+--     Funds) ; x, z, rot tirés du gabarit (Config/ValleyTemplate.Emplacements), StationLedger.InsertThenPay. Zone,
+--     chevauchement, sol, Spawn et portée ne sont plus contrôlés pour un bâtiment : garantis par le gabarit (tests
+--     Spots.spec et tools/validation/economy_construction_spots_check.py). Avatars dans l'emplacement : déplacés au
+--     point de sortie (plus de refus OnAvatar pour un bâtiment : personne ne bloque un emplacement, D1).
+--   * Déplacer (Remote BuildMove(id, spotId) -> Move) : GRATUIT (aucun mouvement d'argent ; niveau, prix payé,
+--     cadeau et couleurs gardés), SpotRules.CheckMove, 1 s d'attente par objet ("Busy"), modèle remonté.
+--   * BuildPlace (Place) : réservé aux décors (placement "Decor", sinon "SpotInvalid"), cran multiple de 3 (45°,
+--     CustomizeRules.IsDecorRot) et fineRot absent ou 0 (sinon "Invalid"), refus "OnSpot" / "OnAlley"
+--     (SpotRules.DecorProblem) avant les contrôles habituels.
+--   * Boutons du Réveil (PadService) : PlaceAtSpotForPad (location sur Rental_A, garage sur Groomer_A).
+--   * Chargement : SpotRules.Reconcile AVANT la revalidation (bâtiments rattachés à un emplacement, café ramené à
+--     la buvette, décors sur un emplacement ou une allée remboursés : anomalies "spotMigrationRefund",
+--     "decorMigrationRefund", décor offert -> cadeau rendu). Rien n'est retiré si la carte est en erreur.
 --
 -- API publique (serveur seulement) :
 --   ConstructionService.BuildingsChanged : Signal<(Player)>
@@ -99,10 +115,15 @@
 --   ConstructionService.HasLandmarkGift(player, kind): boolean
 --   ConstructionService.IsInMaintenance(player): boolean            -- quarantaine de reconstruction (E3-03)
 --   ConstructionService.ResetProfileForDebug(player): boolean       -- MET_Debug "ResetProfile" (Studio, store _DEV)
+--   ConstructionService.PlaceAtSpot(player, kind, spotId): (boolean, ActionError?, BuildingRecord?, number?)
+--   ConstructionService.PlaceAtSpotForPad(player, kind, spotId, price)   -- PadService seulement (bouton du Réveil)
+--   ConstructionService.Move(player, id, spotId): (boolean, ActionError?, BuildingRecord?)   -- gratuit
 --   ConstructionService.GetAnomalies(): { [string]: number }
---       "rebuildRemoved", "rebuildQuarantine", "paidClamped", "modelMissing"
+--       "rebuildRemoved", "rebuildQuarantine", "paidClamped", "modelMissing", "spotAttached", "spotMigrationRefund",
+--       "decorMigrationRefund"
 -- Remotes : BuildPlace, BuildRemove (Net : débit 5 / 2 par s), BuildUpgrade (3 / 0,5 par s), BuildPaint (6 / 2 par
--- s, tranche B) ; validation Guard -> ActionResult. Attributs Player GiftsPending, LandmarkGifts.
+-- s, tranche B), BuildAtSpot (3 / 1 par s), BuildMove (2 / 1 par s) ; validation Guard / SpotRules -> ActionResult.
+-- Attributs Player GiftsPending, LandmarkGifts.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -124,6 +145,8 @@ local Limits = require(Shared.Config.Limits)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local Signal = require(Shared.Utilities.Signal)
+local SpotRules = require(Shared.Utilities.SpotRules)
+local Spots = require(Shared.Types.Spots)
 local Station = require(Shared.Types.Station)
 local StationLedger = require(Shared.Utilities.StationLedger)
 local World = require(Shared.Config.World)
@@ -200,6 +223,7 @@ local function spawnModel(player: Player, index: number, record: BuildingRecord)
 	model:SetAttribute(BATTR.Level, record.level)
 	model:SetAttribute(BATTR.Colors, CustomizeRules.ColorsText(record.colors))
 	model:SetAttribute(BATTR.FineRot, record.fineRot or 0)
+	model:SetAttribute(BATTR.Spot, record.spot)
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	-- R3 : sol sous le centre et les 4 coins. Bâtiment : base au centre (enfoncée de World.FootingSink) et
 	-- fondation jusqu'au coin le plus bas ; décoration : base au point le plus bas. Sans mesure complète (coin
@@ -306,6 +330,20 @@ local function place(
 	local r = rot :: number
 	local fine: number = if typeof(fineRot) == "number" then fineRot else 0
 	local p = BuildGeometry.SnapPoint(Vector2.new(x :: number, z :: number))
+	-- B6 : la pose libre (Remote BuildPlace, options nil) est réservée aux décors, au pas de 45°, hors des
+	-- emplacements et des allées. Bâtiments : BuildAtSpot. (Réparation, MET_Debug "PlaceLegacy" : inchangés.)
+	if options == nil then
+		if spec.placement ~= "Decor" then
+			return false, "SpotInvalid", nil, spec.cost
+		end
+		if not CustomizeRules.IsDecorRot(r) or fine ~= 0 then
+			return false, "Invalid", nil, spec.cost
+		end
+		local decorProblem = SpotRules.DecorProblem(spec.kind, p.X, p.Y, r)
+		if decorProblem ~= nil then
+			return false, decorProblem, nil, spec.cost
+		end
+	end
 	local data = profile.Data
 	local station = data.station
 	-- Phase 3 : repère offert (Landmark) -> seulement avec le droit acquis (objectif réussi), toujours gratuit.
@@ -464,6 +502,215 @@ function ConstructionService.PlaceForPad(
 	end
 	local ok, refusal, record, cost = place(player, kind, x, z, rot, 0, { price = price, pad = true })
 	return ok, refusal, record, cost
+end
+
+-- ===== Construction encadrée (B6, CONSTRUCTION_ENCADREE §5.2) =====
+
+-- Attente entre deux déplacements du même objet (s), en plus du débit réseau (§5.2).
+local MOVE_COOLDOWN = 1
+local lastMove: { [Player]: { [number]: number } } = {}
+
+-- Contexte des règles d'emplacement : valeurs du SERVEUR seulement.
+local function spotContext(player: Player, data: any, fromPad: boolean, price: number?): SpotRules.BuildContext
+	return {
+		buildings = data.station.buildings,
+		phase = PadRules.EffectivePhase(data.onboarding),
+		stationOpen = StationService.IsOpen(player),
+		stars = data.stars,
+		balance = data.cents,
+		fromPad = fromPad,
+		price = price,
+	}
+end
+
+-- §5.2 point 8 : tout avatar (le joueur ou un visiteur) dans l'emplacement agrandi de World.AvatarClearance est
+-- déplacé au point de sortie (devant la façade, sur l'allée), tourné vers l'extérieur. Jamais une cause de refus.
+local function clearAvatars(index: number, spot: Spots.SpotSpec)
+	local origin = ValleyService.GetOriginCFrame(index)
+	local exitGround = ValleyService.ToWorld(index, SpotRules.Exit(spot))
+	if origin == nil or exitGround == nil then
+		return
+	end
+	local away = SpotRules.Exit(spot) - SpotRules.Center(spot)
+	local facing = origin:VectorToWorldSpace(Vector3.new(away.X, 0, away.Y))
+	facing = if facing.Magnitude > 1e-3 then facing.Unit else Vector3.new(0, 0, -1)
+	for _, other in Players:GetPlayers() do
+		local character = other.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		if character and root and root:IsA("BasePart") then
+			local p = BuildGeometry.ToLocal(origin, root.Position)
+			if SpotRules.InSpot(spot, p, World.AvatarClearance) then
+				local lift = (if humanoid then humanoid.HipHeight else 2) + root.Size.Y / 2 + 0.5
+				local at = exitGround + Vector3.new(0, lift, 0)
+				character:PivotTo(CFrame.lookAt(at, at + facing))
+			end
+		end
+	end
+end
+
+-- Construction sur un emplacement. `padPrice` : bouton du Réveil (prix du bouton, débit "Pad", phase et étoiles
+-- non vérifiées). Synchrone. Renvoie (accepté, refus, enregistrement, prix en centimes).
+local function placeAtSpot(
+	player: Player,
+	kind: unknown,
+	spotId: unknown,
+	padPrice: number?
+): (boolean, ActionError?, BuildingRecord?, number?)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false, "NotLoaded", nil, nil
+	end
+	local index, state = ownValley(player)
+	if index == nil or state == nil then
+		return false, "NotOwner", nil, nil
+	end
+	if state.quarantine ~= nil then
+		return false, "Maintenance", nil, nil
+	end
+	local data = profile.Data
+	local ok, refusal, price = SpotRules.CheckBuild(spotContext(player, data, padPrice ~= nil, padPrice), kind, spotId)
+	local spot = SpotRules.GetSpot(spotId)
+	if not ok or spot == nil or price == nil then
+		return false, refusal or "Invalid", nil, price
+	end
+	local spec = Buildings.Specs[kind :: string]
+	local cost: number = price
+	local center = SpotRules.Center(spot)
+	local station = data.station
+	-- E3-02 : inscrit AVANT le débit (position et cran tirés du gabarit), retiré si le débit est refusé.
+	local placed, record, failure = StationLedger.InsertThenPay(station, station.buildings, function(id: number)
+		local newRecord: BuildingRecord = {
+			id = id,
+			kind = spec.kind,
+			x = center.X,
+			z = center.Y,
+			rot = spot.rot,
+			level = 1,
+			paid = cost,
+			gifted = false,
+			colors = table.create(Limits.ColorSlots, 0),
+			fineRot = 0,
+			spot = spot.id,
+		}
+		return newRecord
+	end, function(): boolean
+		return EconomyService.TryDebit(player, cost, if padPrice ~= nil then "Pad" else spec.debitReason)
+	end)
+	if not placed or record == nil then
+		return false, failure or "Funds", nil, cost
+	end
+	local present = table.find(station.buildings, record) ~= nil
+	if present then
+		local hooks = heritageHooks
+		if hooks then
+			hooks.placed(player, record, nil)
+		end
+		clearAvatars(index, spot)
+		local model = spawnModel(player, index, record)
+		if model then
+			state.models[record.id] = model
+		else
+			countAnomaly("modelMissing")
+			warn(`[Construction] Modèle non créé pour {record.kind} #{record.id} (joueur {player.UserId})`)
+		end
+	end
+	PlayerDataService.MarkDirty(player)
+	ConstructionService.BuildingsChanged:Fire(player)
+	if spec.objective then
+		ObjectiveService.Complete(player, spec.objective)
+	end
+	return true, nil, record, cost
+end
+
+function ConstructionService.PlaceAtSpot(
+	player: Player,
+	kind: unknown,
+	spotId: unknown
+): (boolean, ActionError?, BuildingRecord?, number?)
+	return placeAtSpot(player, kind, spotId, nil)
+end
+
+-- Bouton du Réveil (PadService seulement, qui a vérifié le bouton avec PadRules) : `kind` sur l'emplacement
+-- `spotId` au prix du bouton (débit "Pad").
+function ConstructionService.PlaceAtSpotForPad(
+	player: Player,
+	kind: string,
+	spotId: string,
+	price: number
+): (boolean, ActionError?, BuildingRecord?, number?)
+	if not EconomyRules.IsValidAmount(price) then
+		return false, "Invalid", nil, nil
+	end
+	return placeAtSpot(player, kind, spotId, price)
+end
+
+-- Déplacement GRATUIT d'un bâtiment de SA station vers un emplacement libre de sa famille. Synchrone. Refus :
+-- NotLoaded, NotOwner, Maintenance, Invalid, Phase, SpotInvalid, SpotTaken, Busy (moins de 1 s depuis le dernier
+-- déplacement de cet objet). Renvoie (accepté, refus, enregistrement).
+function ConstructionService.Move(
+	player: Player,
+	id: unknown,
+	spotId: unknown
+): (boolean, ActionError?, BuildingRecord?)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false, "NotLoaded", nil
+	end
+	local index, state = ownValley(player)
+	if index == nil or state == nil then
+		return false, "NotOwner", nil
+	end
+	if state.quarantine ~= nil then
+		return false, "Maintenance", nil
+	end
+	local data = profile.Data
+	local ok, refusal, placed = SpotRules.CheckMove(spotContext(player, data, false, nil), id, spotId)
+	local spot = SpotRules.GetSpot(spotId)
+	if not ok or placed == nil or spot == nil then
+		return false, refusal or "Invalid", placed :: any
+	end
+	local record = placed :: BuildingRecord
+	local moves = lastMove[player]
+	if moves == nil then
+		moves = {}
+		lastMove[player] = moves
+	end
+	local now = os.clock()
+	local last = moves[record.id]
+	if last ~= nil and now - last < MOVE_COOLDOWN then
+		return false, "Busy", record
+	end
+	moves[record.id] = now
+	local center = SpotRules.Center(spot)
+	record.x, record.z, record.rot, record.fineRot, record.spot = center.X, center.Y, spot.rot, 0, spot.id
+	clearAvatars(index, spot)
+	local old = state.models[record.id]
+	if old then
+		local fresh = replaceModel(player, index, record, old)
+		if fresh == old then
+			-- Modèle neuf impossible (terrain absent ?) : l'ancien est recalé sur la nouvelle place.
+			local origin = ValleyService.GetOriginCFrame(index)
+			local ground = ValleyService.ToWorld(index, center)
+			if origin and ground then
+				old:PivotTo(BuildGeometry.ObjectCFrame(origin, center, spot.rot, ground.Y - World.FootingSink))
+			end
+			old:SetAttribute(BATTR.X, record.x)
+			old:SetAttribute(BATTR.Z, record.z)
+			old:SetAttribute(BATTR.Rot, record.rot)
+			old:SetAttribute(BATTR.FineRot, 0)
+			old:SetAttribute(BATTR.Spot, record.spot)
+		end
+		state.models[record.id] = fresh
+	else
+		local model = spawnModel(player, index, record)
+		if model then
+			state.models[record.id] = model
+		end
+	end
+	PlayerDataService.MarkDirty(player)
+	ConstructionService.BuildingsChanged:Fire(player)
+	return true, nil, record
 end
 
 -- Crochets des vestiges d'Émile (HeritageService.Init, une seule fois : un second appel lève une erreur).
@@ -840,6 +1087,51 @@ local function clampPaid(player: Player, records: { BuildingRecord }): boolean
 	return changed
 end
 
+-- B6 (CONSTRUCTION_ENCADREE §5.3) : rattachement des bâtiments aux emplacements, café à la buvette, décors sur un
+-- emplacement ou une allée retirés et remboursés (prix payé borné, 0 € pour un objet offert : cadeau rendu ; un
+-- repère offert garde son droit de pose). Idempotent. Carte en erreur : AUCUNE modification (comme E3-03).
+-- Renvoie true si la station a changé (à réécrire).
+local function reconcileSpots(player: Player, data: any): boolean
+	if ValleyService.GetMapError() ~= nil then
+		return false
+	end
+	local buildings: { BuildingRecord } = data.station.buildings
+	local result = SpotRules.Reconcile(buildings)
+	if #result.changes == 0 then
+		return false
+	end
+	local tidied = 0
+	for _, change in result.changes do
+		if change.reason == "Attached" then
+			countAnomaly("spotAttached")
+		end
+		print(`[Construction] {change.kind} #{change.id} : {change.reason} {change.spot or ""} ({player.UserId})`)
+	end
+	-- Liste déjà mise à jour (objets retirés) AVANT tout crédit (E3-01).
+	for _, record in result.refunds do
+		local decor = SpotRules.PlacementOf(record.kind) == "Decor"
+		countAnomaly(if decor then "decorMigrationRefund" else "spotMigrationRefund")
+		local refund = ConstructionRules.RefundFor(record)
+		local credited = refund == 0 or EconomyService.Credit(player, refund, "Refund")
+		local spec = Buildings.Specs[record.kind]
+		if record.gifted and spec and spec.category == "Decor" and data.giftsPending < MAX_GIFTS then
+			data.giftsPending += 1 -- décoration offerte rangée : le cadeau est rendu
+		end
+		if decor then
+			tidied += 1
+		end
+		warn(
+			`[Construction] {record.kind} #{record.id} retiré au chargement (construction encadrée) pour `
+				.. `{player.UserId} : remboursé {Format.Money(if credited then refund else 0)}`
+				.. (if credited then "" else " (crédit refusé)")
+		)
+	end
+	if tidied > 0 then
+		player:SetAttribute(PATTR.DecorTidied, tidied)
+	end
+	return true
+end
+
 local function rebuild(player: Player, index: number)
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil or built[player] ~= nil then
@@ -848,7 +1140,8 @@ local function rebuild(player: Player, index: number)
 	local state: BuiltState = { valley = index, models = {} }
 	built[player] = state
 	local station = profile.Data.station
-	local dirty = clampPaid(player, station.buildings)
+	local dirty = reconcileSpots(player, profile.Data)
+	dirty = clampPaid(player, station.buildings) or dirty
 	local zones = ValleyService.GetZones(index, "Building")
 	local kept, removed = ConstructionRules.Revalidate(station.buildings, zones)
 	local grounded: { BuildingRecord } = {}
@@ -945,6 +1238,15 @@ local function validatePaint(id: unknown, c1: unknown, c2: unknown, c3: unknown)
 	return Guard.Integer(id, 1, Limits.MaxId) and CustomizeRules.IsValidColors(c1, c2, c3)
 end
 
+-- B6 : nombre EXACT d'arguments et types (SpotRules) ; tout le reste est décidé par PlaceAtSpot / Move.
+local function validateBuildAtSpot(...: unknown): boolean
+	return SpotRules.ValidBuildAtSpot(...)
+end
+
+local function validateBuildMove(...: unknown): boolean
+	return SpotRules.ValidBuildMove(...)
+end
+
 local function validateRemove(id: unknown): boolean
 	return Guard.Integer(id, 1, Limits.MaxId)
 end
@@ -965,6 +1267,32 @@ local function onBuildPlace(player: Player, kind: unknown, x: unknown, z: unknow
 		gifted = if record then record.gifted else nil,
 		fineRot = if record then record.fineRot else nil,
 		cleared = if cleared and #cleared > 0 then cleared else nil,
+	})
+end
+
+local function onBuildAtSpot(player: Player, kind: unknown, spotId: unknown)
+	local ok, refusal, record, cost = ConstructionService.PlaceAtSpot(player, kind, spotId)
+	sendResult(player, {
+		action = "BuildAtSpot",
+		ok = ok,
+		error = refusal,
+		cost = cost,
+		id = if record then record.id else nil,
+		kind = if typeof(kind) == "string" then kind else nil,
+		spot = if typeof(spotId) == "string" then spotId else nil,
+	})
+end
+
+local function onBuildMove(player: Player, id: unknown, spotId: unknown)
+	local ok, refusal, record = ConstructionService.Move(player, id, spotId)
+	sendResult(player, {
+		action = "BuildMove",
+		ok = ok,
+		error = refusal,
+		cost = if ok then 0 else nil,
+		id = if record then record.id else nil,
+		kind = if record then record.kind else nil,
+		spot = if typeof(spotId) == "string" then spotId else nil,
 	})
 end
 
@@ -1017,6 +1345,7 @@ end
 
 local function forget(player: Player)
 	built[player] = nil
+	lastMove[player] = nil
 end
 
 -- R1 : point d'apparition libre si un bâtiment sauvegardé recouvre le Spawn (ConstructionRules.FindSpawnPoint) ;
@@ -1038,6 +1367,8 @@ function ConstructionService.Start()
 	Net.OnServerEvent(Network.Names.BuildRemove, validateRemove, onBuildRemove)
 	Net.OnServerEvent(Network.Names.BuildUpgrade, validateRemove, onBuildUpgrade)
 	Net.OnServerEvent(Network.Names.BuildPaint, validatePaint, onBuildPaint)
+	Net.OnServerEvent(Network.Names.BuildAtSpot, validateBuildAtSpot, onBuildAtSpot)
+	Net.OnServerEvent(Network.Names.BuildMove, validateBuildMove, onBuildMove)
 	ValleyService.SetSpawnResolver(resolveSpawn)
 	ObjectiveService.ObjectiveCompleted:Connect(onObjectiveCompleted)
 	ValleyService.ValleyOccupied:Connect(rebuild)

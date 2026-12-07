@@ -16,6 +16,7 @@ local Station = require(ReplicatedStorage.Shared.Types.Station)
 local StationCodec = require(ReplicatedStorage.Shared.Utilities.StationCodec)
 local StoryRules = require(ReplicatedStorage.Shared.Utilities.StoryRules)
 local TestKit = require(script.Parent.TestKit)
+local ValleyTemplate = require(ReplicatedStorage.Shared.Config.ValleyTemplate)
 
 local Equal, True, Nil = TestKit.Equal, TestKit.True, TestKit.Nil
 
@@ -221,9 +222,9 @@ end
 
 return function(test: TestKit.TestFn)
 	test("schéma v8 : version 8, profil neuf avec les champs de l'alpha à leurs défauts", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 9)
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 10)
 		local data = PlayerData.Default(NOW)
-		Equal(data.schemaVersion, 9)
+		Equal(data.schemaVersion, 10)
 		assertAlphaDefaults(data)
 		Equal(#Alpha.V8Fields, 9)
 	end)
@@ -236,7 +237,7 @@ return function(test: TestKit.TestFn)
 		Equal(migratedFrom, 7)
 		Equal(dropped, 0, "aucun objet de station écarté")
 		Equal(#corrections, 0, "aucune correction")
-		Equal(data.schemaVersion, 9)
+		Equal(data.schemaVersion, 10)
 		-- Tout ce que le v7 contenait repart identique sur disque.
 		local encoded = PlayerData.Encode(data) :: any
 		for key, value in record do
@@ -258,7 +259,7 @@ return function(test: TestKit.TestFn)
 		local fresh, freshErr = PlayerData.Migrate(nil, NOW)
 		Nil(freshErr)
 		assert(fresh, "profil neuf attendu")
-		Equal(fresh.schemaVersion, 9)
+		Equal(fresh.schemaVersion, 10)
 		assertAlphaDefaults(fresh)
 		local minimal, err, dropped, _, migratedFrom = PlayerData.Migrate({ schemaVersion = 7 }, NOW)
 		Nil(err)
@@ -271,7 +272,7 @@ return function(test: TestKit.TestFn)
 		local fromV1, errV1 = PlayerData.Migrate({ schemaVersion = 1, euros = 0 }, NOW)
 		Nil(errV1)
 		assert(fromV1, "profil attendu")
-		Equal(fromV1.schemaVersion, 9)
+		Equal(fromV1.schemaVersion, 10)
 		assertAlphaDefaults(fromV1)
 	end)
 
@@ -463,6 +464,12 @@ return function(test: TestKit.TestFn)
 		data.startingBalanceGranted = true
 		data.cents = 1_000_000_000_000
 		local buildings: { Station.BuildingRecord } = {}
+		-- B6 (schéma v10) : un bâtiment posé sur un emplacement porte son identifiant (13e élément). Au plus un objet
+		-- par emplacement et `maxCount` par famille : identifiants de longueur maximale (16) sur autant d'entrées.
+		local spotted = 0
+		for _, family in ValleyTemplate.EmplacementFamilies do
+			spotted += family.maxCount
+		end
 		for i = 1, Limits.MaxBuildings do
 			table.insert(buildings, {
 				id = 100_000 + i,
@@ -475,6 +482,7 @@ return function(test: TestKit.TestFn)
 				gifted = false,
 				colors = { 8, 8, 8 },
 				fineRot = 14,
+				spot = if i <= spotted then "Abcdefghijklmn_" .. string.char(64 + (i - 1) % 26 + 1) else nil,
 			})
 		end
 		local slopes: { Station.SlopeRecord } = {}

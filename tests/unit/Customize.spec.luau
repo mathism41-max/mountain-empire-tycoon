@@ -36,16 +36,15 @@ end
 return function(test: TestKit.TestFn)
 	-- ===== Palette =====
 
-	test("palette : 8 couleurs du kit, 3 emplacements, rotation 1° à 90°/s après 0,4 s", function()
+	test("palette : 8 couleurs du kit, 3 emplacements, décor tourné de 45° (B6)", function()
 		Equal(#Customization.Palette, 8)
 		Equal(CustomizeRules.PaletteSize, 8)
 		Equal(Customization.Palette[1].id, "WoodDark", "ordre sauvegardé : ne jamais réordonner")
 		Equal(Customization.Palette[8].id, "GlacierBlue")
 		Equal(CustomizeRules.Slots, 3)
 		Equal(Limits.ColorSlots, 3)
-		Equal(Customization.FineStepDegrees, 1)
-		Equal(Customization.FineSpeedDegreesPerSecond, 90)
-		Equal(Customization.HoldDelaySeconds, 0.4)
+		Equal(Customization.DecorStepCrans, 3, "45° = 3 crans de 15°")
+		Nil((Customization :: any).FineStepDegrees, "plus de rotation fine (CONSTRUCTION_ENCADREE §4.5)")
 		Equal(Economy.Beauty.CustomColorPoints, 10)
 		True(#Customization.Palette <= Limits.SchemaMaxColor, "palette dans le format sauvegardé")
 	end)
@@ -263,26 +262,25 @@ return function(test: TestKit.TestFn)
 
 	-- ===== Rotation =====
 
-	test("critère 10 : appui bref L1 / R1 = cran de 15°, orientation fine ramenée au cran voisin", function()
-		Equal(CustomizeRules.TapRotate(0, 1), 15)
-		Equal(CustomizeRules.TapRotate(0, -1), 345)
-		Equal(CustomizeRules.TapRotate(345, 1), 0)
-		Equal(CustomizeRules.TapRotate(37, 1), 45)
-		Equal(CustomizeRules.TapRotate(37, -1), 30)
-		Equal(CustomizeRules.TapRotate(30, -1), 15)
+	test("B6 : L1 / R1 = 45° pour un décor, cran hors grille ramené au cran de 45° voisin", function()
+		Equal(CustomizeRules.DecorRotate(0, 1), 3)
+		Equal(CustomizeRules.DecorRotate(0, -1), 21)
+		Equal(CustomizeRules.DecorRotate(21, 1), 0)
+		Equal(CustomizeRules.DecorRotate(4, 1), 6, "cran 4 (60°) -> 90°")
+		Equal(CustomizeRules.DecorRotate(4, -1), 3, "cran 4 (60°) -> 45°")
+		Equal(CustomizeRules.DecorRotate(3, -1), 0)
+		Equal(CustomizeRules.DecorRotate(0 / 0, 1), 3, "NaN = cran 0")
+		for rot = 0, Limits.RotationSteps - 1 do
+			Equal(CustomizeRules.IsDecorRot(rot), rot % 3 == 0, `cran {rot}`)
+			True(CustomizeRules.IsDecorRot(CustomizeRules.DecorRotate(rot, 1)), `après R1 depuis {rot}`)
+			True(CustomizeRules.IsDecorRot(CustomizeRules.DecorRotate(rot, -1)), `après L1 depuis {rot}`)
+		end
+		for _, bad in { -3, 24, 1.5, 0 / 0, "3" } :: { any } do
+			Equal(CustomizeRules.IsDecorRot(bad), false, tostring(bad))
+		end
 	end)
 
-	test("critère 10 : maintien > 0,4 s = rotation continue de 90°/s, arrondie au degré", function()
-		Equal(CustomizeRules.HoldRotate(45, 0.3, 1), 45, "avant le délai : rien")
-		Equal(CustomizeRules.HoldRotate(45, 0.4, 1), 45)
-		Equal(CustomizeRules.HoldRotate(45, 0.5, 1), 54)
-		Equal(CustomizeRules.HoldRotate(45, 1.4, 1), 135)
-		Equal(CustomizeRules.HoldRotate(45, 0.9, -1), 0)
-		Equal(CustomizeRules.HoldRotate(350, 0.6, 1), 8, "passage par 360°")
-		Equal(CustomizeRules.HoldRotate(10, 0.6, -1), 352)
-		Equal(CustomizeRules.HoldRotate(45, 0 / 0, 1), 45)
-		True(CustomizeRules.IsHolding(0.41))
-		Equal(CustomizeRules.IsHolding(0.4), false)
+	test("orientation au degré (objets d'avant B6) : décomposition et cran fractionnaire inchangés", function()
 		-- Toute orientation entière est atteignable et se décompose en (cran, degrés ajoutés).
 		for degrees = 0, 359 do
 			local rot, fine = CustomizeRules.Split(degrees)

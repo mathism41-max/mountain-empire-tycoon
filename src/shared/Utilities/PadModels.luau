@@ -19,6 +19,13 @@ local PadModels = {}
 PadModels.AssetsFolder = "MET_Assets"
 local PAD_ASSETS: { [string]: string } = { Small = "Pads/MET_Pad_Small", Work = "Pads/MET_Pad_Work" }
 PadModels.PadAssets = table.freeze(PAD_ASSETS)
+-- B6 : plaque d'emplacement (plan d'Émile sur un pupitre au bord arrière ; fiche P6, place v154).
+PadModels.SpotPadAsset = "Pads/MET_Pad_Spot_A"
+PadModels.SpotPadSide = 8 -- studs : côté de la dalle (CONSTRUCTION_ENCADREE §6.1)
+-- Pictogramme de la famille sur la feuille du pupitre : Part transparente (porteuse d'un SurfaceGui posé par le
+-- client, face Front), dans le repère du pivot (centre de la dalle au sol) : taille, position, inclinaison de la feuille.
+PadModels.SpotPictogramSize = Vector3.new(2.08, 1.4, 0.05)
+PadModels.SpotPictogramOffset = CFrame.new(0, 3.11, 2.34) * CFrame.Angles(math.rad(35), 0, 0)
 PadModels.FootprintAsset = "Pads/MET_Pad_Footprint_A"
 PadModels.ArrowAsset = "Pads/MET_Pad_GuideArrow_A"
 PadModels.Sink = 0.25 -- studs : bas du modèle sous la neige (fiche pad_small / pad_work, « Pose »)
@@ -61,31 +68,29 @@ end
 
 -- ===== Plaque (serveur) =====
 
--- Plaque posée : `ground` = CFrame du centre de la dalle au niveau de la neige (yaw de la vallée et du gabarit).
--- Renvoie le Model (pivot = `ground`) et vrai si c'est le modèle de l'Art (faux : repli greybox carré).
-function PadModels.CreatePad(kind: PadRules.PadModelKind, ground: CFrame): (Model, boolean)
-	local asset = PadModels.FindAsset(PadModels.PadAssets[kind])
-	if asset then
-		local model = asset:Clone()
-		model.PrimaryPart = nil
-		local pivot = model:GetPivot()
-		local wood = PadModels.FindPiece(model, "WoodLight")
-		local offset = if wood then pivot:PointToObjectSpace(wood.Position) else Vector3.zero
-		for _, descendant in model:GetDescendants() do
-			if descendant:IsA("BasePart") then
-				descendant.Anchored = true
-				descendant.CanTouch = false
-				if not descendant.CanCollide then
-					descendant.CanQuery = false
-				end
+-- Copie d'un modèle de plaque de l'Art, pivot ramené au centre de la pièce _WoodLight (dalle), au sol.
+local function placeAsset(asset: Model, ground: CFrame): Model
+	local model = asset:Clone()
+	model.PrimaryPart = nil
+	local pivot = model:GetPivot()
+	local wood = PadModels.FindPiece(model, "WoodLight")
+	local offset = if wood then pivot:PointToObjectSpace(wood.Position) else Vector3.zero
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.Anchored = true
+			descendant.CanTouch = false
+			if not descendant.CanCollide then
+				descendant.CanQuery = false
 			end
 		end
-		model:PivotTo(ground * CFrame.new(-offset.X, -PadModels.Sink, -offset.Z))
-		model.WorldPivot = ground
-		return model, true
 	end
-	-- Repli (Art absent) : dalle carrée plate de la taille de la plaque, sans collision.
-	local side = PadRules.Side[kind]
+	model:PivotTo(ground * CFrame.new(-offset.X, -PadModels.Sink, -offset.Z))
+	model.WorldPivot = ground
+	return model
+end
+
+-- Repli greybox (Art absent) : dalle carrée plate, sans collision.
+local function fallbackPlate(side: number, color: Color3, ground: CFrame): Model
 	local model = Instance.new("Model")
 	local part = Instance.new("Part")
 	part.Name = "Plate"
@@ -93,12 +98,47 @@ function PadModels.CreatePad(kind: PadRules.PadModelKind, ground: CFrame): (Mode
 	part.CanCollide = false
 	part.CanTouch = false
 	part.Size = Vector3.new(side, 0.1, side)
-	part.Color = FALLBACK_COLORS[kind]
+	part.Color = color
 	part.Material = Enum.Material.SmoothPlastic
 	part.CFrame = ground * CFrame.new(0, 0.05, 0)
 	part.Parent = model
 	model.WorldPivot = ground
-	return model, false
+	return model
+end
+
+-- B6 : plaque d'emplacement. `ground` = centre de la dalle au sol, LookVector (-Z) vers l'allée (cran de
+-- l'emplacement) : le pupitre est au bord arrière (+Z). Ajoute la pièce transparente « Pictogram » sur la feuille
+-- (jamais sur la pièce _Paper du modèle : le SurfaceGui du client s'y pose). Renvoie (Model, modèle de l'Art ?).
+function PadModels.CreateSpotPad(ground: CFrame): (Model, boolean)
+	local asset = PadModels.FindAsset(PadModels.SpotPadAsset)
+	local model = if asset
+		then placeAsset(asset, ground)
+		else fallbackPlate(PadModels.SpotPadSide, Color3.fromRGB(120, 150, 175), ground)
+	local pictogram = Instance.new("Part")
+	pictogram.Name = "Pictogram"
+	pictogram.Anchored = true
+	pictogram.CanCollide = false
+	pictogram.CanQuery = false
+	pictogram.CanTouch = false
+	pictogram.CastShadow = false
+	pictogram.Transparency = 1
+	pictogram.Size = PadModels.SpotPictogramSize
+	-- Repli : feuille posée à plat près du bord avant de la dalle (pas de pupitre).
+	pictogram.CFrame = if asset
+		then ground * PadModels.SpotPictogramOffset
+		else ground * CFrame.new(0, 0.15, 0) * CFrame.Angles(math.rad(90), 0, 0) -- face Front vers le ciel
+	pictogram.Parent = model
+	return model, asset ~= nil
+end
+
+-- Plaque posée : `ground` = CFrame du centre de la dalle au niveau de la neige (yaw de la vallée et du gabarit).
+-- Renvoie le Model (pivot = `ground`) et vrai si c'est le modèle de l'Art (faux : repli greybox carré).
+function PadModels.CreatePad(kind: PadRules.PadModelKind, ground: CFrame): (Model, boolean)
+	local asset = PadModels.FindAsset(PadModels.PadAssets[kind])
+	if asset then
+		return placeAsset(asset, ground), true
+	end
+	return fallbackPlate(PadRules.Side[kind], FALLBACK_COLORS[kind], ground), false
 end
 
 -- ===== Empreintes et flèche du guidage (client) =====

@@ -506,14 +506,8 @@ export type CinematicShotsConfig = {
 	-- Sons des repères (cues) : clés de UI/FeedbackSounds essayées dans l'ordre (la 1re non vide joue). Aucun son
 	-- nouveau : seulement ceux déjà relevés dans le projet ; une clé vide = silence, sans erreur.
 	Sounds: { [string]: { string } },
-	-- Emplacements surlignés par le carnet (K3, DEC-051) : ceux qu'on peut acheter à ce moment-là (petits commerces,
-	-- luge des enfants, déplacement de la location), JAMAIS le restaurant d'altitude, une 2e remontée ni un « café
-	-- neuf ». Positions de docs/design/CONSTRUCTION_ENCADREE.md §3.3 (vallée 1), recopiées ici comme DONNÉES DE LA
-	-- CINÉMATIQUE tant que le code des emplacements (B6) n'existe pas. Groupes allumés ensemble sur un temps ; `id` =
-	-- identifiant stable B6 ; x, z en MÈTRES (repère de la vallée) ; `size` = emprise max en STUDS selon les axes x et z
-	-- de la vallée (cran déjà appliqué) ; `kind` = genre (silhouette fantôme, hauteur de Config/Buildings si connu,
-	-- sinon `height`). B6 : CinematicController.SetNotebookSpotsProvider(fonction) prend la main sans toucher ici.
-	NotebookSpots: { { { id: string?, kind: string, x: number, z: number, size: Vector2, height: number? } } },
+	-- B6 : les emplacements surlignés par le carnet (K3, DEC-051) viennent du gabarit (SpotRules.NotebookGroups,
+	-- branché par CinematicController.SetNotebookSpotsProvider) : petits commerces, luge, location.
 	NotebookSpotsSeconds: number, -- contours gardés au sol après le carnet, au plus (ou jusqu'au mode construction)
 	MinGapSeconds: number, -- deux cinématiques ne se suivent jamais à moins de 60 s (§4.2 point 11)
 	Language: "FR" | "EN", -- langue des textes de la cinématique (le jeu est en français ; EN prêt dans Strings)
@@ -535,22 +529,6 @@ local CinematicShots: CinematicShotsConfig = deepFreeze({
 		Lantern = { "PadReady" },
 		Ting = { "GuideHint" },
 		Fanfare = { "LevelUp" },
-	},
-	NotebookSpots = {
-		{ -- temps 1 : 4 places de petits commerces (16 × 16)
-			{ id = "Shop_1", kind = "Shop", x = 0, z = -25, size = Vector2.new(16, 16), height = 8 },
-			{ id = "Shop_2", kind = "Shop", x = 72, z = -30, size = Vector2.new(16, 16), height = 8 },
-			{ id = "Shop_3", kind = "Shop", x = 25, z = -95, size = Vector2.new(16, 16), height = 8 },
-			{ id = "Shop_4", kind = "Shop", x = -25, z = -45, size = Vector2.new(16, 16), height = 8 },
-		},
-		{ -- temps 2 : 2 places pour la piste de luge des enfants (20 × 60, cran 0)
-			{ id = "Sled_A", kind = "KidsSledRun", x = -105, z = -50, size = Vector2.new(20, 60), height = 3 },
-			{ id = "Sled_B", kind = "KidsSledRun", x = 140, z = -60, size = Vector2.new(20, 60), height = 3 },
-		},
-		{ -- temps 3 : la location peut déménager (32 × 26, crans 18 et 6 : façade sur x) ; Rental_A = place actuelle
-			{ id = "Rental_B", kind = "Rental", x = -30, z = -68, size = Vector2.new(26, 32) },
-			{ id = "Rental_C", kind = "Rental", x = 90, z = -50, size = Vector2.new(26, 32) },
-		},
 	},
 	NotebookSpotsSeconds = 60,
 	MinGapSeconds = 60,

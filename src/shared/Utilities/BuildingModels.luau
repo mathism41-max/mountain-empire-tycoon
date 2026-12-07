@@ -575,6 +575,69 @@ local function buildFallback(model: Model, footprint: Vector2, height: number)
 	)
 end
 
+-- B6 : petit commerce greybox (point photo, casiers, vin chaud) : socle, comptoir ou casiers, auvent et enseigne
+-- lumineuse côté façade (-Z), dans l'emprise de la fiche. Couleur d'enseigne propre au genre (lecture d'un coup d'œil).
+local SMALL_SIGN: { [string]: Color3 } = {
+	PhotoSpot = COLORS.Red,
+	SkiLockers = COLORS.WoodDark,
+	MulledWineStand = COLORS.WarmLight,
+}
+local function buildSmallShop(model: Model, kind: string, footprint: Vector2, height: number)
+	local w, d = footprint.X, footprint.Y
+	addPart(model, "Base", Vector3.new(w, 0.6, d), CFrame.new(0, 0.3, 0), COLORS.WoodDark, {
+		material = Enum.Material.WoodPlanks,
+	})
+	slot(
+		addPart(
+			model,
+			"Body",
+			Vector3.new(w - 1, height * 0.45, d * 0.5),
+			CFrame.new(0, 0.6 + height * 0.225, d * 0.2),
+			COLORS.WoodLight,
+			{
+				material = Enum.Material.WoodPlanks,
+			}
+		),
+		1
+	)
+	for index, x in { -w / 2 + 0.6, w / 2 - 0.6 } do
+		addPart(
+			model,
+			`Post{index}`,
+			Vector3.new(0.6, height - 1, 0.6),
+			CFrame.new(x, (height - 1) / 2, -d / 2 + 0.6),
+			COLORS.WoodDark
+		)
+	end
+	slot(addPart(model, "Roof", Vector3.new(w, 0.6, d), CFrame.new(0, height - 0.7, 0), COLORS.Red), 2)
+	slot(
+		addPart(
+			model,
+			"Sign",
+			Vector3.new(w * 0.6, 1.4, 0.3),
+			CFrame.new(0, height - 1.8, -d / 2 + 0.2),
+			SMALL_SIGN[kind] or COLORS.WarmLight,
+			{
+				material = Enum.Material.Neon,
+			}
+		),
+		3
+	)
+end
+
+-- B6 : piste de luge des enfants greybox : butte de neige qui descend vers la façade (-Z, bas de la piste), départ en
+-- haut (+Z), barrières de bois. Parts simples (repli greybox).
+local function buildSledRun(model: Model, footprint: Vector2, height: number)
+	local w, d = footprint.X, footprint.Y
+	local tilt = CFrame.Angles(-math.atan2(height, d), 0, 0) -- +Z en haut, -Z en bas
+	local mid = CFrame.new(0, height / 2, 0) * tilt
+	addPart(model, "Ramp", Vector3.new(w - 4, 1, d), mid, COLORS.Snow, { material = Enum.Material.Snow })
+	for index, x in { -w / 2 + 1, w / 2 - 1 } do
+		slot(addPart(model, `Rail{index}`, Vector3.new(0.4, 1.2, d), mid * CFrame.new(x, 1.1, 0), COLORS.WoodLight), 1)
+	end
+	slot(addPart(model, "Start", Vector3.new(w, 0.8, 3), CFrame.new(0, height + 0.4, d / 2 - 1.5), COLORS.WoodDark), 2)
+end
+
 -- Crée le modèle d'un genre (nil si genre inconnu) : greybox du prototype, ou copie du modèle de l'Art (phase 3,
 -- repli greybox). `level` (nil = 1) : modèle propre au niveau s'il existe (Config/Buildings `levelAssets`). Pivot au
 -- sol, au centre de l'emprise, non parenté.
@@ -609,6 +672,10 @@ function BuildingModels.Create(kind: string, level: number?): Model?
 		local groomer = BuildingModels.CreateGroomer(false)
 		groomer:PivotTo(GARAGE_PARK)
 		groomer.Parent = model
+	elseif kind == "KidsSledRun" then
+		buildSledRun(model, spec.footprint, spec.height)
+	elseif SMALL_SIGN[kind] ~= nil then
+		buildSmallShop(model, kind, spec.footprint, spec.height)
 	end
 	model.WorldPivot = CFrame.new()
 	return model

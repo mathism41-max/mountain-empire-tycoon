@@ -74,6 +74,8 @@ export type RemoteName =
 	| "BoostActivate"
 	| "DailyGiftOpen"
 	| "ProgressEvent"
+	| "BuildAtSpot"
+	| "BuildMove"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -421,6 +423,26 @@ local REMOTES: Catalog = {
 	-- Intentions seulement ; schéma des arguments et vérifications serveur : Utilities/RefonteRequests. Tant que B2 ne
 	-- les a pas branchées, Services/AlphaGateService répond ActionResult { ok = false, error = "Unavailable" }.
 	-- Aucune ne transporte de prix, de montant, d'XP, de durée ni de position (Types/Refonte).
+	-- Construction encadrée (B6, DEC-048, DEC-051 ; CONSTRUCTION_ENCADREE §5.1, §5.2). INTENTIONS seulement : aucune
+	-- position, rotation ni prix. Le serveur (ConstructionService) vérifie : arguments (Utilities/SpotRules.
+	-- ValidBuildAtSpot / ValidBuildMove : nombre exact, genre du catalogue, identifiant Famille_X <= 16 caractères),
+	-- profil, vallée occupée, quarantaine, phase FreeBuild, placement "Spot", emplacement connu de la famille,
+	-- déblocage, plafond, emplacement libre, prix de la Config ; position et cran TIRÉS DU GABARIT.
+	-- Client -> serveur : (kind: BuildingKind, spotId: string) construire sur un emplacement libre. Réponse : ActionResult.
+	BuildAtSpot = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 1 }),
+		description = "Client -> serveur : construire sur un emplacement (genre, identifiant d'emplacement)",
+	},
+	-- Client -> serveur : (id: entier 1..MaxId, spotId: string) déplacer un de SES bâtiments vers un emplacement libre
+	-- de sa famille. Gratuit (aucun mouvement d'argent). Attente de 1 s par objet en plus du débit. Réponse : ActionResult.
+	BuildMove = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 1 }),
+		description = "Client -> serveur : déplacer un de ses bâtiments vers un emplacement (identifiant, emplacement)",
+	},
 	-- Client -> serveur : (padId: identifiant de Config/EconomyProgression.Pads) acheter un bouton au sol visible.
 	PadBuy = {
 		kind = "RemoteEvent",
@@ -553,6 +575,8 @@ local NAMES = table.freeze({
 	BoostActivate = "BoostActivate" :: RemoteName,
 	DailyGiftOpen = "DailyGiftOpen" :: RemoteName,
 	ProgressEvent = "ProgressEvent" :: RemoteName,
+	BuildAtSpot = "BuildAtSpot" :: RemoteName,
+	BuildMove = "BuildMove" :: RemoteName,
 })
 
 for name in NAMES do

@@ -26,6 +26,8 @@
 -- - Au-delà du haut du gabarit : mur de cirque (+55 m sur 130 m) ; au-delà du bas : la vallée descend (-25 m sur
 --   170 m). Le raccord au massif commun et aux bords de la carte est fait par l'outil (hors gabarit seulement).
 
+local Spots = require(script.Parent.Parent.Types.Spots)
+
 export type ZoneSpec = { kind: string, min: Vector2, max: Vector2 }
 
 export type ScaledZone = { kind: string, center: Vector2, size: Vector2 }
@@ -218,8 +220,11 @@ ValleyTemplate.Spots = table.freeze({
 	PadWork = table.freeze({ x = 12, z = -66, rot = 0 }), -- plaque du chantier visible
 	PadSmall = table.freeze({ x = 28, z = -66, rot = 0 }), -- plaque du petit plus visible
 	WelcomeSign = table.freeze({ x = -20, z = -90, rot = 0 }),
+	-- B6 : la location et le garage du Réveil se posent sur les EMPLACEMENTS Rental_A et Groomer_A (Emplacements
+	-- ci-dessous, PadService). Ces deux entrées ne servent plus au jeu : elles restent lues par le contrôle 9 de
+	-- tools/validation/economy_construction_spots_check.py (game-economy-designer) jusqu'à ce qu'il lise Emplacements.
 	RentalCabin = table.freeze({ x = -5, z = -45, rot = 0 }),
-	Garage = table.freeze({ x = -40, z = -40, rot = 0 }),
+	Garage = table.freeze({ x = -40, z = -40, rot = 12 }),
 	Fir1 = table.freeze({ x = -15, z = -75, rot = 0 }),
 	Bench1 = table.freeze({ x = 40, z = -50, rot = 0 }),
 	Lantern1 = table.freeze({ x = 10, z = -40, rot = 0 }),
@@ -228,6 +233,138 @@ ValleyTemplate.Spots = table.freeze({
 	FlagPole1 = table.freeze({ x = 0, z = -60, rot = 0 }),
 	Deckchair1 = table.freeze({ x = 45, z = -58, rot = 0 }),
 }) :: { [string]: Spot }
+
+-- ===== Construction encadrée (B6, DEC-048, DEC-051 ; docs/design/CONSTRUCTION_ENCADREE.md §3, §5.1) =====
+-- Hors bloc RELIEF (BuildMountain n'en a pas besoin). Contrats : Types/Spots ; règles : Utilities/SpotRules ; contrôle :
+-- tools/validation/economy_construction_spots_check.py (53 contrôles, recopie ces valeurs) et tests/unit/Spots.spec.
+-- Gabarit COMMUN des 6 vallées (DEC-011) : mêmes identifiants partout. Positions en MÈTRES, tailles en STUDS
+-- (taille max de l'objet, tous niveaux compris), `rot` = cran 0 / 6 / 12 / 18 (façade vers -Z, -X, +Z, +X).
+-- Emplacements du front de neige : définitifs pour le prototype. Altitude et sommet : PROVISOIRES (terrasses à
+-- modeler pour l'alpha ; familles verrouillées ici).
+-- Échelle des tailles (studs par mètre de la carte) : World.StudsPerMeter (vérifié égal par SpotRules au chargement ;
+-- World requiert ce module, d'où la valeur locale).
+ValleyTemplate.SpotStudsPerMeter = 2.5
+local PLAQUE_HALF_STUDS = 4 -- demi-côté de la plaque d'emplacement (8 × 8 studs, MET_Pad_Spot_A)
+local EXIT_METERS = 3 -- sortie d'un avatar : 3 m devant la façade (§5.2 point 8)
+
+type SpotSpec = Spots.SpotSpec
+
+-- Façade (vecteur unitaire du plan local) d'un objet posé au cran `rot` : un modèle regarde -Z à rot 0.
+local function facadeOf(rot: number): Vector2
+	local yaw = math.rad(rot * 15)
+	local x, z = -math.sin(yaw), -math.cos(yaw)
+	return Vector2.new(math.round(x * 1e6) / 1e6, math.round(z * 1e6) / 1e6)
+end
+ValleyTemplate.FacadeOf = facadeOf
+
+local function spot(
+	id: string,
+	family: Spots.SpotFamily,
+	x: number,
+	z: number,
+	rot: number,
+	sizeX: number,
+	sizeZ: number,
+	place: Spots.SpotPlace
+): SpotSpec
+	local facade = facadeOf(rot)
+	local halfDepth = sizeZ / 2 / ValleyTemplate.SpotStudsPerMeter
+	local plaqueInset = PLAQUE_HALF_STUDS / ValleyTemplate.SpotStudsPerMeter
+	local center = Vector2.new(x, z)
+	return table.freeze({
+		id = id,
+		family = family,
+		x = x,
+		z = z,
+		rot = rot,
+		size = Vector2.new(sizeX, sizeZ),
+		place = place,
+		plaque = center + facade * (halfDepth - plaqueInset),
+		exit = center + facade * (halfDepth + EXIT_METERS),
+	})
+end
+
+-- Liste ordonnée (identifiants stables, SAUVEGARDÉS) : spec §3.3.
+local SPOT_LIST: { SpotSpec } = {
+	spot("Rental_A", "Rental", -5, -45, 0, 32, 26, "Front"), -- place du bouton RentalCabin (Réveil)
+	spot("Rental_B", "Rental", -30, -68, 18, 32, 26, "Front"),
+	spot("Rental_C", "Rental", 90, -50, 6, 32, 26, "Front"),
+	spot("Groomer_A", "Groomer", -40, -40, 12, 24, 32, "Front"), -- place du bouton Garage, porte vers les pistes
+	spot("Groomer_B", "Groomer", -85, -30, 12, 24, 32, "Front"),
+	spot("Groomer_C", "Groomer", 125, -30, 12, 24, 32, "Front"),
+	spot("Shop_1", "Shop", 0, -25, 0, 16, 16, "Front"),
+	spot("Shop_2", "Shop", 72, -30, 6, 16, 16, "Front"),
+	spot("Shop_3", "Shop", 25, -95, 12, 16, 16, "Front"),
+	spot("Shop_4", "Shop", -25, -45, 18, 16, 16, "Front"),
+	spot("Sled_A", "Sled", -105, -50, 0, 20, 60, "Front"),
+	spot("Sled_B", "Sled", 140, -60, 0, 20, 60, "Front"),
+	spot("School_A", "School", -75, -75, 18, 48, 40, "Front"),
+	spot("School_B", "School", 100, -85, 6, 48, 40, "Front"),
+	spot("Hotel_A", "Hotel", -100, -100, 0, 64, 44, "Front"),
+	spot("Hotel_B", "Hotel", 125, -98, 0, 64, 44, "Front"),
+	spot("AltBar_A", "AltBar", -164, 345, 18, 32, 24, "Altitude"),
+	spot("AltBar_B", "AltBar", -164, 310, 18, 32, 24, "Altitude"),
+	spot("AltBar_C", "AltBar", -164, 275, 18, 32, 24, "Altitude"),
+	spot("Treehouse_A", "Treehouse", -182, 90, 18, 24, 24, "Altitude"),
+	spot("Treehouse_B", "Treehouse", -182, 150, 18, 24, 24, "Altitude"),
+	spot("Treehouse_C", "Treehouse", 150, 120, 6, 24, 24, "Altitude"),
+	spot("Summit_A", "Summit", -60, 520, 0, 64, 48, "Outside"),
+	spot("Summit_B", "Summit", 60, 520, 0, 64, 48, "Outside"),
+}
+local SPOT_MAP: { [string]: SpotSpec } = {}
+for _, entry in SPOT_LIST do
+	SPOT_MAP[entry.id] = entry
+end
+ValleyTemplate.EmplacementList = table.freeze(SPOT_LIST)
+ValleyTemplate.Emplacements = table.freeze(SPOT_MAP)
+
+-- Familles (spec §3.2) : genres acceptés, plafond, déblocage, ordre d'affichage. Genres de l'alpha (SkiSchool, Hotel,
+-- AltitudeBar, Treehouse, SummitChalet) : pas encore dans Types/Station, donc jamais acceptés par le serveur.
+ValleyTemplate.EmplacementFamilies = table.freeze({
+	Shop = table.freeze({
+		accepts = table.freeze({ "PhotoSpot", "SkiLockers", "MulledWineStand" }),
+		maxCount = 3,
+		stage = "Notebook",
+		order = 1,
+	}),
+	Sled = table.freeze({ accepts = table.freeze({ "KidsSledRun" }), maxCount = 1, stage = "Notebook", order = 2 }),
+	Rental = table.freeze({ accepts = table.freeze({ "Rental" }), maxCount = 1, stage = "Awakening", order = 3 }),
+	Groomer = table.freeze({ accepts = table.freeze({ "Groomer" }), maxCount = 1, stage = "Awakening", order = 4 }),
+	School = table.freeze({ accepts = table.freeze({ "SkiSchool" }), maxCount = 1, stage = "Alpha", order = 5 }),
+	Hotel = table.freeze({ accepts = table.freeze({ "Hotel" }), maxCount = 1, stage = "Alpha", order = 6 }),
+	AltBar = table.freeze({ accepts = table.freeze({ "AltitudeBar" }), maxCount = 1, stage = "Alpha", order = 7 }),
+	Treehouse = table.freeze({ accepts = table.freeze({ "Treehouse" }), maxCount = 1, stage = "Alpha", order = 8 }),
+	Summit = table.freeze({
+		accepts = table.freeze({ "SummitChalet" }),
+		maxCount = 1,
+		stage = "AfterAlpha",
+		order = 9,
+	}),
+}) :: { [string]: Spots.FamilySpec }
+
+-- Allées des skieurs (spec §3.1) : 6 m de large ; ni emplacement ni décor.
+ValleyTemplate.AlleyHalfWidth = 3
+ValleyTemplate.Alleys = table.freeze({
+	table.freeze({ id = "A1", a = Vector2.new(-30, -112), b = Vector2.new(20, -78) }), -- entrée -> file du guichet
+	table.freeze({ id = "A2", a = Vector2.new(30, -58), b = Vector2.new(42, -3) }), -- guichet -> téléski
+	table.freeze({ id = "A3", a = Vector2.new(18, -3), b = Vector2.new(55, -64) }), -- arrivée des pistes -> buvette
+	table.freeze({ id = "A4", a = Vector2.new(60, -78), b = Vector2.new(30, -112) }), -- buvette -> sortie
+	table.freeze({ id = "A5", a = Vector2.new(0, -12), b = Vector2.new(-125, -12) }), -- pied des pistes -> télésiège
+}) :: { Spots.Alley }
+
+-- Lignes des remontées (spec §3.4, DEC-051 : une seule ligne chacune jusqu'à l'alpha). EmileTBar : téléski conseillé
+-- calculé par LiftRules.Suggest (bouton OpenTBar) ; EmileChair : gares du vieux télésiège d'Émile (x ≈ -125,
+-- Config/Heritage.OldChairlift), réparé sur sa ligne aux chapitres 2 et 3.
+ValleyTemplate.Lines = table.freeze({
+	EmileTBar = table.freeze({ id = "EmileTBar", kind = "TBar", fixed = true }),
+	EmileChair = table.freeze({
+		id = "EmileChair",
+		kind = "Chair",
+		bottom = Vector2.new(-125, 10),
+		top = Vector2.new(-125, 330),
+		fixed = true,
+	}),
+}) :: { [string]: Spots.LineSpec }
 
 -- Hauteur locale en mètres (repère de la vallée, mètres).
 ValleyTemplate.HeightMeters = reliefHeightMeters

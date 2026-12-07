@@ -9,7 +9,8 @@
 --   "TooFar") ; prix de la Config ("Funds") ; aucun prix ni position ne vient du client. Deux achats acceptés
 --   sont séparés d'au moins 0,4 s (le second, trop tôt, est ignoré sans réponse ni compteur de triche).
 -- - « État avant argent » : le bouton est inscrit AVANT l'effet (qui débite), désinscrit si l'effet échoue.
--- - Effets (fiche Config) : Build / Decor -> pose à l'emplacement fixe (Config/ValleyTemplate.Spots ; piste =
+-- - Effets (fiche Config) : Build / Decor -> pose à l'emplacement fixe (Config/ValleyTemplate.Spots ; bâtiment :
+--   emplacement Rental_A / Groomer_A du gabarit, B6, ConstructionService.PlaceAtSpotForPad ; piste =
 --   tracé conseillé, téléski = gares conseillées, buvette = réparation du vestige) par les services propriétaires,
 --   au prix du bouton (débit "Pad") ; Step -> UpgradeService.BuyStep ; LevelUp -> ConstructionService.UpgradeForPad ;
 --   Hire / Renfort -> CrewService ; Notebook -> phase "FreeBuild". Genre sans modèle ni catalogue (GroomerMachine,
@@ -69,6 +70,9 @@ local lastBuyAt: { [Player]: number } = {}
 -- Genre du catalogue Config/Buildings posé pour un genre de bouton (noms de la Config économique).
 local KIND_ALIAS: { [string]: string } = table.freeze({ FirSmall = "Tree" })
 local LANE_SPOT: { [string]: string } = table.freeze({ Work = "PadWork", Small = "PadSmall" })
+-- B6 (CONSTRUCTION_ENCADREE §5.1) : places des fiches de la Config économique (noms gardés) -> emplacements du
+-- gabarit. Un bâtiment (placement "Spot") se pose sur son emplacement ; un décor reste à sa place fixe.
+local SPOT_ALIAS: { [string]: string } = table.freeze({ RentalCabin = "Rental_A", Garage = "Groomer_A" })
 
 local PadService = {}
 
@@ -188,6 +192,12 @@ local function recordOnly(player: Player, price: number): (boolean, any)
 end
 
 local function placeBuilding(player: Player, kind: string, spotName: string, price: number): (boolean, any)
+	local spec = Buildings.Specs[kind]
+	if spec and spec.placement == "Spot" then
+		local spotId = SPOT_ALIAS[spotName] or spotName
+		local placed, refused = ConstructionService.PlaceAtSpotForPad(player, kind, spotId, price)
+		return placed, refused
+	end
 	local spot = ValleyTemplate.Spots[spotName]
 	if spot == nil then
 		warn(`[Pad] Emplacement inconnu : {spotName}`)

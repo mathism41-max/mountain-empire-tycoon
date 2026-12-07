@@ -63,6 +63,7 @@ local ClientContract = require(Types:WaitForChild("ClientContract"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Types:WaitForChild("Network"))
 local Signal = require(Utilities:WaitForChild("Signal"))
+local SpotRules = require(Utilities:WaitForChild("SpotRules"))
 local ValleyTemplate = require(Config:WaitForChild("ValleyTemplate"))
 local World = require(Config:WaitForChild("World"))
 
@@ -390,6 +391,31 @@ local function stationPoints(model: Model): { Vector2 }
 		end
 	end
 	return points
+end
+
+-- B6 : bâtiments vivants de la station (attributs des modèles, lecture seule) pour les groupes du carnet.
+local function livePlaced(): { SpotRules.Placed }
+	local placed: { SpotRules.Placed } = {}
+	local refs = valleyRefs()
+	local station = if refs then refs.model:FindFirstChild(World.StationName) else nil
+	if station == nil then
+		return placed
+	end
+	for _, child in station:GetChildren() do
+		local id, kind, spot =
+			child:GetAttribute(BATTR.BuildingId), child:GetAttribute(BATTR.Kind), child:GetAttribute(BATTR.Spot)
+		if typeof(id) == "number" and typeof(kind) == "string" then
+			table.insert(placed, {
+				id = id,
+				kind = kind,
+				x = 0,
+				z = 0,
+				rot = 0,
+				spot = if typeof(spot) == "string" then spot else nil,
+			})
+		end
+	end
+	return placed
 end
 
 local function buildingZoneCenter(): Vector2
@@ -923,6 +949,10 @@ end
 function CinematicController.Init() end
 
 function CinematicController.Start()
+	-- B6 : emplacements du carnet = gabarit + station vivante (SpotRules.NotebookGroups).
+	NotebookScene.SetSpotsProvider(function(): { { NotebookScene.Spot } }
+		return SpotRules.NotebookGroups(livePlaced()) :: any
+	end)
 	local action = InputController.GetAction("SkipCinematic")
 	if action then
 		action.Pressed:Connect(CinematicController.Skip)

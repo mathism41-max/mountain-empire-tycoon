@@ -33,6 +33,12 @@ Strings.Errors = table.freeze({
 	NoSlope = "Trace d'abord une piste.",
 	-- Alpha (Utilities/AlphaRequests) : fonctionnalité pas encore branchée.
 	Unavailable = "Pas encore disponible : ça arrive bientôt !",
+	-- Construction encadrée (B6, CONSTRUCTION_ENCADREE §6.2 point 6).
+	Phase = "Pas encore : termine d'abord le Réveil.",
+	SpotInvalid = "Cet emplacement ne convient pas.",
+	SpotTaken = "Emplacement déjà pris.",
+	OnSpot = "Sur un emplacement",
+	OnAlley = "Sur une allée",
 })
 
 -- Phase 3 : « Se débloque à 3 étoiles de réputation. » (genre débloqué par les étoiles, Buildings.unlockStars).
@@ -1657,6 +1663,20 @@ Strings.Refonte = table.freeze({
 		TooFar = "Approche-toi.",
 		Funds = "Pas assez d'argent.",
 	}),
+})
+
+-- Construction encadrée (B6, CONSTRUCTION_ENCADREE §6.2 point 6 ; 30 caractères au plus). UI/SpotPads.
+Strings.Spots = table.freeze({
+	BuildHere = "Construire ici",
+	NewSpots = "Nouveaux emplacements débloqués !",
+	Move = "Déplacer (gratuit)",
+	MoveTitle = "Déplacer vers…",
+	Here = "Ici",
+	Spot = "Emplacement {n}",
+	Free = "gratuit",
+	Tidied = "Émile a rangé {count} décorations (remboursées)",
+	Built = "Construit !",
+	Moved = "Déplacé !",
 })
 
 -- Planche de contrôle des icônes (UI/IconSheet, débogage Studio et place de test seulement, jamais en production).

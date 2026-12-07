@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CinematicShots = require(ReplicatedStorage.Shared.Config.CinematicShots)
 local ShotRules = require(ReplicatedStorage.Shared.Utilities.ShotRules)
+local SpotRules = require(ReplicatedStorage.Shared.Utilities.SpotRules)
 local TestKit = require(script.Parent.TestKit)
 
 local Equal, Near, True, Nil = TestKit.Equal, TestKit.Near, TestKit.True, TestKit.Nil
@@ -475,11 +476,15 @@ return function(test: TestKit.TestFn)
 				True(CinematicShots.Sounds[cue.sound] ~= nil, `{id} : son {cue.sound} relié à FeedbackSounds`)
 			end
 		end
-		-- DEC-051 : seulement ce qui s'achète au carnet (petits commerces, luge, location), identifiants de B6.
-		Equal(#CinematicShots.NotebookSpots, 3)
+		-- DEC-051 : seulement ce qui s'achète au carnet (petits commerces, luge, location), identifiants de B6 ; groupes
+		-- tirés du gabarit (SpotRules.NotebookGroups), location posée sur Rental_A par le Réveil.
+		local groups =
+			SpotRules.NotebookGroups({ { id = 1, kind = "Rental", x = 0, z = 0, rot = 0, spot = "Rental_A" } })
+		Nil((CinematicShots :: any).NotebookSpots, "plus de remplaçants dans la Config")
+		Equal(#groups, 3)
 		local allowed: { [string]: string } = { Shop = "Shop_", KidsSledRun = "Sled_", Rental = "Rental_" }
 		local count = 0
-		for _, group in CinematicShots.NotebookSpots do
+		for _, group in groups do
 			for _, spot in group do
 				count += 1
 				local prefix = allowed[spot.kind]
