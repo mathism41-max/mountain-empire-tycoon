@@ -1,0 +1,46 @@
+{
+ "name": "MET_Village_TunnelPortal_A",
+ "triangles": 1128,
+ "parts": {
+  "MET_Village_TunnelPortal_A_Concrete": 376,
+  "MET_Village_TunnelPortal_A_Iron": 64,
+  "MET_Village_TunnelPortal_A_Light": 20,
+  "MET_Village_TunnelPortal_A_Rock": 12,
+  "MET_Village_TunnelPortal_A_Roof": 116,
+  "MET_Village_TunnelPortal_A_Rubber": 12,
+  "MET_Village_TunnelPortal_A_Snow": 180,
+  "MET_Village_TunnelPortal_A_SnowShade": 88,
+  "MET_Village_TunnelPortal_A_Stone": 260
+ },
+ "size_studio": [
+  66.98,
+  30.95,
+  48.2
+ ],
+ "carve": {
+  "center": [
+   0.0,
+   11.85,
+   14.05
+  ],
+  "size": [
+   21.0,
+   23.7,
+   20.1
+  ]
+ },
+ "colliders": [
+  "PierL",
+  "PierR",
+  "Lintel",
+  "TunnelWallL",
+  "TunnelWallR",
+  "TunnelRoof",
+  "TunnelEnd",
+  "WingL",
+  "WingPierL",
+  "WingR",
+  "WingPierR"
+ ],
+ "date": "2026-12-07"
+}
