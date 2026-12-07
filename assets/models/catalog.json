@@ -2014,5 +2014,101 @@
   "fiche": "assets/models/lift/chair_seat_emile_FICHE.md",
   "preview": "assets/models/lift/chair_seat_emile_preview.png",
   "check": "OK"
+ },
+ "mulled_wine": {
+  "name": "MET_Bld_MulledWine_A",
+  "title": "Stand de vin chaud : chalet-comptoir, chaudron, guirlandes",
+  "lot": "P8",
+  "family": "buildings",
+  "triangles": 2694,
+  "budget": 5000,
+  "parts": 18,
+  "dims_m": [
+   3.92,
+   3.363,
+   2.902
+  ],
+  "dims_studs": [
+   14.0,
+   12.01,
+   10.36
+  ],
+  "fbx": "assets/models/buildings/mulled_wine.fbx",
+  "blend": "assets/blender/buildings/mulled_wine.blend",
+  "fiche": "assets/models/buildings/mulled_wine_FICHE.md",
+  "preview": "assets/models/buildings/mulled_wine_preview.png",
+  "check": "OK"
+ },
+ "photo_spot": {
+  "name": "MET_Bld_PhotoSpot_A",
+  "title": "Point photo : grand cadre de bois face à la montagne",
+  "lot": "P8",
+  "family": "buildings",
+  "triangles": 1704,
+  "budget": 3000,
+  "parts": 14,
+  "dims_m": [
+   3.36,
+   2.8,
+   2.758
+  ],
+  "dims_studs": [
+   12.0,
+   10.0,
+   9.85
+  ],
+  "fbx": "assets/models/buildings/photo_spot.fbx",
+  "blend": "assets/blender/buildings/photo_spot.blend",
+  "fiche": "assets/models/buildings/photo_spot_FICHE.md",
+  "preview": "assets/models/buildings/photo_spot_preview.png",
+  "check": "OK"
+ },
+ "ski_lockers": {
+  "name": "MET_Bld_SkiLockers_A",
+  "title": "Casiers à skis : banque de casiers bois et fer sous auvent",
+  "lot": "P8",
+  "family": "buildings",
+  "triangles": 1482,
+  "budget": 3000,
+  "parts": 11,
+  "dims_m": [
+   3.36,
+   1.68,
+   2.358
+  ],
+  "dims_studs": [
+   12.0,
+   6.0,
+   8.42
+  ],
+  "fbx": "assets/models/buildings/ski_lockers.fbx",
+  "blend": "assets/blender/buildings/ski_lockers.blend",
+  "fiche": "assets/models/buildings/ski_lockers_FICHE.md",
+  "preview": "assets/models/buildings/ski_lockers_preview.png",
+  "check": "OK"
+ },
+ "sled_run": {
+  "name": "MET_Bld_SledRun_A",
+  "title": "Piste de luge des enfants : butte, départ en bois, barrières",
+  "lot": "P8",
+  "family": "buildings",
+  "triangles": 2706,
+  "budget": 3000,
+  "parts": 12,
+  "dims_m": [
+   4.48,
+   15.68,
+   3.212
+  ],
+  "dims_studs": [
+   16.0,
+   56.0,
+   11.47
+  ],
+  "fbx": "assets/models/buildings/sled_run.fbx",
+  "blend": "assets/blender/buildings/sled_run.blend",
+  "fiche": "assets/models/buildings/sled_run_FICHE.md",
+  "preview": "assets/models/buildings/sled_run_preview.png",
+  "check": "OK"
  }
 }

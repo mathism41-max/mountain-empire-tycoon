@@ -65,6 +65,9 @@ PALETTE = {
     "Leather":    ("3B2A20", "Leather",      0.60, 0.0, False, "cuir sombre : bottes, gants, ceinture, boutons, carnet"),
     "PaintFir":   ("3C6B4E", "Wood",         0.75, 0.0, False, "peinture vert sapin des objets d'epoque d'Emile (telesiege 1962)"),
     "Rust":       ("8B4A2B", "CorrodedMetal",0.85, 0.6, False, "fer rouille : pince et suspente du vieux siege"),
+    # Lot P8 (construction encadree B6) : les 4 petits endroits
+    "SnowPack":   ("EEF3FA", "Snow",         0.85, 0.0, True,  "neige damee SOLIDE : butte de la piste de luge (on marche dessus)"),
+    "Wine":       ("5A1A26", "SmoothPlastic",0.25, 0.0, False, "vin chaud dans le chaudron"),
 }
 
 def hex_rgb(h):

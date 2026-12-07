@@ -122,3 +122,12 @@ Taille attendue dans Studio = X × Y (hauteur) × Z, en studs (1 stud = 0,28 m).
 | Marcel, le gardien (lanterne, carnet au cordon rouge) | `MET_Char_Marcel_A` | 3984 / 4000 | 15 | 2,88 × 5,57 × 1,66 | [npc_marcel_FICHE.md](characters/npc_marcel_FICHE.md) | OK |
 | Vieux siège 2 places du télésiège d'Émile, pendu à sa pince | `MET_Lift_ChairSeat_A` | 1124 / 1500 | 4 | 4,29 × 6,39 × 2,09 | [chair_seat_emile_FICHE.md](lift/chair_seat_emile_FICHE.md) | OK |
 
+## P8 — construction encadrée B6 : les 4 petits endroits (point photo, casiers, luge des enfants, vin chaud) (4 objets)
+
+| Objet | Modèle | Triangles / budget | MeshParts | Size Studio (studs) | Fiche | Contrôle |
+|---|---|---|---|---|---|---|
+| Stand de vin chaud : chalet-comptoir, chaudron, guirlandes | `MET_Bld_MulledWine_A` | 2694 / 5000 | 18 | 14,0 × 10,36 × 12,01 | [mulled_wine_FICHE.md](buildings/mulled_wine_FICHE.md) | OK |
+| Point photo : grand cadre de bois face à la montagne | `MET_Bld_PhotoSpot_A` | 1704 / 3000 | 14 | 12,0 × 9,85 × 10,0 | [photo_spot_FICHE.md](buildings/photo_spot_FICHE.md) | OK |
+| Casiers à skis : banque de casiers bois et fer sous auvent | `MET_Bld_SkiLockers_A` | 1482 / 3000 | 11 | 12,0 × 8,42 × 6,0 | [ski_lockers_FICHE.md](buildings/ski_lockers_FICHE.md) | OK |
+| Piste de luge des enfants : butte, départ en bois, barrières | `MET_Bld_SledRun_A` | 2706 / 3000 | 12 | 16,0 × 11,47 × 56,0 | [sled_run_FICHE.md](buildings/sled_run_FICHE.md) | OK |
+

@@ -56,6 +56,8 @@ local PALETTE: { [string]: Entry } = {
 	Leather = { material = "Leather", color = "3B2A20", collide = false }, -- cuir sombre : bottes, gants, ceinture, boutons, carnet
 	PaintFir = { material = "Wood", color = "3C6B4E", collide = false }, -- peinture vert sapin des objets d'epoque d'Emile (telesiege 1962)
 	Rust = { material = "CorrodedMetal", color = "8B4A2B", collide = false }, -- fer rouille : pince et suspente du vieux siege
+	SnowPack = { material = "Snow", color = "EEF3FA", collide = true }, -- neige damee SOLIDE : butte de la piste de luge (on marche dessus)
+	Wine = { material = "SmoothPlastic", color = "5A1A26", collide = false }, -- vin chaud dans le chaudron
 }
 
 -- Modèles sans aucune collision (décor fin, horizon) et fidélité de collision par famille (Box sinon).
@@ -116,6 +118,10 @@ local FIDELITY: { [string]: Enum.CollisionFidelity } = {
 	MET_Pad_Small = Enum.CollisionFidelity.Default,
 	MET_Pad_Work = Enum.CollisionFidelity.Default,
 	MET_Pad_Spot_A = Enum.CollisionFidelity.Default,
+	MET_Bld_PhotoSpot_A = Enum.CollisionFidelity.Default,
+	MET_Bld_SkiLockers_A = Enum.CollisionFidelity.Default,
+	MET_Bld_SledRun_A = Enum.CollisionFidelity.Default,
+	MET_Bld_MulledWine_A = Enum.CollisionFidelity.Default,
 }
 
 -- Matière lue par son nom (repli SmoothPlastic si une matière n'existe pas dans cette version de Studio).
