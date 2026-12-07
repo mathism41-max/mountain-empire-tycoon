@@ -1,6 +1,6 @@
 # Construction encadrée : des emplacements au choix (DEC-048, tâche B6)
 
-Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (contrats, gabarit), ui-ux (menu), art-blender-artist (repères au sol) · Dernière mise à jour : 2026-12-07 · Statut : **proposée** (choix de design tranchés par le game-economy-designer dans l'autonomie donnée par le créateur jusqu'à la version PS5, DEC-050 ; réversibles)
+Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (contrats, gabarit), ui-ux (menu), art-blender-artist (repères au sol) · Dernière mise à jour : 2026-12-07 · Statut : **retenue par le Studio Director (DEC-051, 2026-12-07)** ; points du §8 tranchés (vestige du télésiège à x ≈ −125, une seule ligne par remontée jusqu'à l'alpha, plan K3, pas de café neuf) ; reporté dans le GDD v1.5
 Cadre : DEC-048 (emplacements au choix ; pistes en tracé libre par points de contrôle ; petit décor libre dans une zone ; « tout au maximum simplifié et extrêmement intuitif »), DEC-040 à DEC-047, DEC-049 (carnet d'Émile, plan K3), DEC-050 (plaques carrées), D1, D2, D6, D11, DEC-011 (même relief pour les 6 vallées), DEC-018, DEC-020.
 Contrôle : `py -I -X utf8 tools/validation/economy_construction_spots_check.py` (**exécuté le 2026-12-07 : 53 contrôles, tous passent**). Aucun prix ne change : `economy_progression_check.py` relancé, **39 contrôles, tous passent** (§5.4).
 
@@ -45,7 +45,7 @@ Un emplacement ne touche jamais :
 | Clôture d'Émile (vestige dégageable : on la garde) | (−67 ; −21,5) → (−53 ; −18,5) |
 | Pied des pistes (arrivées, file du téléski) | (0 ; −18) → (60 ; −3) |
 | Gare aval du télésiège (couloir gauche, recommandé §3.4) | (−135 ; −15) → (−115 ; −3) |
-| Vestiges hors zone (gare historique, panneau « Station fermée », vieux télésiège x = 112, 3 vieux panneaux) | positions de `Config/Heritage` |
+| Vestiges hors zone (gare historique, panneau « Station fermée », vieux télésiège : x = 112 dans la Config actuelle, **x ≈ −125 décidé par DEC-051**, à reporter par le Lead ; 3 vieux panneaux) | positions de `Config/Heritage` |
 | Décors posés par les boutons (`Fir1`, `Bench1`, `Lantern1`, `Bunting1`, `Sled1`, `FlagPole1`, `Deckchair1`) | 1,5 m autour de leur place |
 
 **Allées des skieurs** (6 m de large, ni emplacement ni décor : le flux des skieurs reste lisible) :
@@ -109,7 +109,7 @@ Les emplacements du front de neige sont **définitifs pour le prototype** (contr
 | `EmileChair` | **(−125 ; 10) recommandé** | **(−125 ; 330) recommandé** | Fixe, vestige réparé (chapitres 2 et 3, DEC-049). Longueur ≈ 325 m (150 à 400 m). À valider par `LiftRules`. |
 | Remontées neuves (après l'alpha) | 2 ou 3 lignes chacune dans les couloirs de remontée | — | Définies avec leur contenu ; même menu que les bâtiments (choisir une ligne surlignée). |
 
-**Contradiction à trancher (signalée, non corrigée)** : le vestige du vieux télésiège est à **x = 112** (`Config/Heritage.OldChairlift`, bord droit, hors couloir). Le 2e couloir de remontée du gabarit est **à gauche** (x de −150 à −100, `ValleyTemplate.Zones`), et le GDD §11.4 E5 dit « télésiège de l'alpha, 2e couloir ». À x = 112, aucune 3e piste ne peut partir de la gare amont : le couloir des pistes (x ≤ 20) est à plus de 90 m, et la liaison est de 30 m au plus. Ma recommandation : **déplacer le vestige dans le couloir gauche (x ≈ −125)**. Ce couloir est déjà plat, dans la zone des pistes et loin du téléski. Le plan 3 de l'ouverture (panneau « Station fermée », puis câble du télésiège, puis buvette) passe alors sous le câble dans le bon ordre, de gauche à droite. Décision : Studio Director, avec la narration et l'Art.
+**Tranché par DEC-051 : vestige déplacé à x ≈ −125** (report dans `Config/Heritage` par le Lead). Analyse d'origine : le vestige du vieux télésiège est à **x = 112** (`Config/Heritage.OldChairlift`, bord droit, hors couloir). Le 2e couloir de remontée du gabarit est **à gauche** (x de −150 à −100, `ValleyTemplate.Zones`), et le GDD §11.4 E5 dit « télésiège de l'alpha, 2e couloir ». À x = 112, aucune 3e piste ne peut partir de la gare amont : le couloir des pistes (x ≤ 20) est à plus de 90 m, et la liaison est de 30 m au plus. Ma recommandation : **déplacer le vestige dans le couloir gauche (x ≈ −125)**. Ce couloir est déjà plat, dans la zone des pistes et loin du téléski. Le plan 3 de l'ouverture (panneau « Station fermée », puis câble du télésiège, puis buvette) passe alors sous le câble dans le bon ordre, de gauche à droite. Décision : Studio Director, avec la narration et l'Art (**prise : DEC-051**).
 
 ### 3.5 Schémas vus de dessus
 **Vue d'ensemble de la vallée 1** (le massif en haut ; non à l'échelle ; `,` couloir des pistes, `:` 2e couloir (télésiège), `|` couloir du téléski, `T` gares du télésiège recommandé, `t` gares du téléski, `x` vestige actuel du vieux télésiège, `1`→`4` tracé conseillé de la piste d'Émile) :
@@ -294,7 +294,7 @@ Clavier : B ouvre, clic sur une carte, clic sur un contour ou son numéro, clic 
 4. Pistes : 3 rubans étiquetés (couleur, longueur, prix) ; mode Modifier (virages numérotés, aides L1 / R1 / stick).
 5. Décor : zone permise surlignée, allées en pointillés, refus en une ligne.
 6. Textes (`Strings`, 30 caractères au plus) : « Construire ici », « Nouveaux emplacements débloqués ! », « Déplacer (gratuit) », « Ici », « Sur une allée », « Sur un emplacement », « Virage ramené dans le couloir », « Émile a rangé N décorations (remboursées) ».
-7. **Cinématique du carnet (K3)** : les exemples du plan (restaurant d'altitude, 2e remontée, magasin) ne sont **pas achetables à 12:41**. Je propose de montrer les 3 groupes disponibles : petits commerces (4 emplacements), luge (2), location (3). À transmettre à la narration (Studio Director).
+7. **Cinématique du carnet (K3)** (**retenu par DEC-051**) : les exemples du plan (restaurant d'altitude, 2e remontée, magasin) ne sont **pas achetables à 12:41**. Je propose de montrer les 3 groupes disponibles : petits commerces (4 emplacements), luge (2), location (3). À transmettre à la narration (Studio Director).
 
 ## 7. Critères d'acceptation (testables)
 1. Pendant le Réveil, il n'y a ni menu Construire, ni contour, ni plaque d'emplacement. La location et le garage achetés par bouton sont posés exactement sur `Rental_A` et `Groomer_A` (position à 0,1 stud près, cran 0 et 12).
@@ -314,10 +314,10 @@ Clavier : B ouvre, clic sur une carte, clic sur un contour ou son numéro, clic 
 15. Test des proches (porte G2), à la manette PS5 : sans aide, un nouveau joueur construit son premier petit commerce dans les 60 s qui suivent le carnet.
 
 ## 8. Points à risque et questions
-1. **Ligne du télésiège** (§3.4) : le vestige à x = 112 contredit le 2e couloir à gauche et empêche une 3e piste. Recommandé : déplacer le vestige à x ≈ −125. Décision : Studio Director, avec la narration (plan 3 de l'ouverture) et l'Art.
-2. **Remontées sans vrai choix à court terme** : le téléski et le télésiège sont des lignes d'Émile (fixes). DEC-048 est respecté (pas de placement libre, lignes prédéfinies), mais le premier choix de ligne n'arrivera qu'avec une remontée neuve, après l'alpha. À confirmer auprès du créateur.
-3. **Cinématique du carnet** : changer les exemples de K3 (§6.2 point 7) ; question 4 de la cinématique (« café neuf ») : je recommande non.
+1. **Ligne du télésiège** (§3.4) **— tranché, DEC-051 (x ≈ −125)** : le vestige à x = 112 contredit le 2e couloir à gauche et empêche une 3e piste. Recommandé : déplacer le vestige à x ≈ −125. Décision : Studio Director, avec la narration (plan 3 de l'ouverture) et l'Art.
+2. **Remontées sans vrai choix à court terme** **— tranché, DEC-051 (une ligne chacune jusqu'à l'alpha)** : le téléski et le télésiège sont des lignes d'Émile (fixes). DEC-048 est respecté (pas de placement libre, lignes prédéfinies), mais le premier choix de ligne n'arrivera qu'avec une remontée neuve, après l'alpha. À confirmer auprès du créateur.
+3. **Cinématique du carnet** **— tranché, DEC-051 (petits commerces, luge, location ; pas de café neuf)** : changer les exemples de K3 (§6.2 point 7) ; question 4 de la cinématique (« café neuf ») : je recommande non.
 4. **Terrasses d'altitude et des chalets** : il faut changer le relief (bloc RELIEF recopié dans `BuildMountain`, terrain à régénérer). C'est permis par D2, mais c'est un vrai chantier du Lead, pour l'alpha. Le sommet est hors du gabarit actuel.
 5. **Réécriture du `BuildController`** (2 586 lignes) : risque de régression. Je recommande un contrôleur neuf pour les emplacements, en gardant le tracé de piste (`AutoRoute`) et la pose de décor.
 6. **Tailles des modèles** : la location niv. 3 et l'hôtel doivent tenir dans leur emplacement. Sinon, agrandir l'emplacement et relancer le script (le plus petit écart actuel est de 4,2 m).
-7. **Documents à aligner** (hors de mon périmètre pour cette tâche) : GDD §5, §7 et §10.4 (rotation fine et `BuildPlace` pour les bâtiments, désormais remplacés), REFONTE_UI §9 et §16 (ui-ux), `Config/EconomyProgression.Pads` (noms d'emplacements) et `Upgrades.SmallSpots` (Lead).
+7. **Documents à aligner** : GDD §5, §7 et §10.4 (**fait : GDD v1.5, 2026-12-07**) (rotation fine et `BuildPlace` pour les bâtiments, désormais remplacés), REFONTE_UI §9 et §16 (ui-ux), `Config/EconomyProgression.Pads` (noms d'emplacements) et `Upgrades.SmallSpots` (Lead).

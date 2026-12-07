@@ -330,3 +330,10 @@ Décision du créateur : « Je veux pas qu'on soit complètement libre sur où o
 - Vieux télésiège d'Émile : son vestige passe de x = 112 à x ≈ −125, sur le 2e couloir de remontée du gabarit (GDD §11.4 E5), pour qu'une 3e piste puisse partir de la gare amont.
 - Remontées : jusqu'à l'alpha, le téléski et le télésiège d'Émile gardent une seule ligne chacun (vestiges réparés) ; le choix de ligne arrive avec une remontée neuve.
 - Cinématique du carnet (plan K3) : on montre les emplacements achetables à ce moment (petits commerces, luge, location), pas le restaurant d'altitude ni une 2e remontée ; pas de « café neuf ».
+
+## DEC-052 — Hiérarchie des documents du Réveil, buvette non dégageable, chapitre 2 au carnet (2026-12-07)
+- Tranché par le Studio Director (autonomie du créateur du 2026-12-07). Réversible. GDD passé en v1.5 (alignement sur DEC-043 à DEC-051, aucune valeur économique changée ; contrôles 53/53 et 39/39).
+- Hiérarchie : pour le Réveil (10 premières minutes), `docs/design/ARBRE` §3 et `EconomyProgression` l'emportent sur le GDD §4 à §6 ; le modèle D3 reste la référence du moteur de visiteurs.
+- La buvette d'Émile est le seul café jusqu'à l'alpha : elle se restaure (3 plaques) et n'est **pas dégageable** (conséquence de « pas de café neuf », DEC-051).
+- Le chapitre 2 s'ouvre à la fin de la cinématique du carnet (≈ 12:41) ; la section 1 du télésiège (≈ 13:44) tombe donc dans le chapitre 2 comme le veut DEC-049. Aucun chiffre ne bouge.
+- Reporté : prix du 3e vieux panneau (caché) — 5 € proposé, à simuler avant d'être écrit ; réécriture GDD v2.0 des §4 à §6 et §10.5 après le test des proches (porte G2).
