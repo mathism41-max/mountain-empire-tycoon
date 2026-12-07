@@ -354,3 +354,9 @@ Décision du créateur : « Je veux pas qu'on soit complètement libre sur où o
 - Plafond de remboursement par niveau : pose + prix de chaque niveau atteint + pastilles des lignes ouvertes à ce niveau, chaque achat compté une seule fois au plus haut de ses chemins (bouton ou panneau). Borne anti-corruption ; le remboursement reste égal au prix payé.
 - Nouvelle anomalie `loadRefundRefused` (objet gardé si le crédit de remboursement au chargement est refusé). Identifiant réservé `MaxId − 2` pour la ligne commune des petits endroits (installation fixe, jamais remboursée).
 - Point d'apparition déplacé à ≈ 12 m de la 1re plaque ; répliques de Marcel sur la ligne du bas tant qu'il n'est pas dans le monde ; chapitre 2 ouvert à la fin du carnet (DEC-053).
+
+## DEC-056 — Trois paliers visuels achetés objet par objet (2026-12-07)
+- Décision du créateur (après son 3e test PS5, réponses « 3 palier » et « Acheter »). Change la progression visuelle : la station montre l'avancée du joueur.
+- Chaque objet (bâtiments, guichet, banc, petits endroits, PNJ) existe en 3 versions : **1 = blocs simples** (greybox actuelle), **2 = bois et détails**, **3 = modèle réaliste** (niveau des lots P8 et P9). Exception : le **grand chalet est réaliste dès l'étape 1**.
+- Le passage d'une version à la suivante **s'achète objet par objet** (plaque ou panneau d'amélioration), avec la sortie de neige d'un achat. Prix, ordre et place dans le Réveil : à fixer par game-economy-designer ; branchement : lead-luau-developer.
+- Petits réglages du même test : trouvaille et ouverture de chapitre de l'histoire en petit message d'une ligne (4 s) ; embauche par le menu Équipe = plaque d'embauche marquée faite gratuitement (le Réveil n'est plus bloqué).
