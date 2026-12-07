@@ -62,3 +62,13 @@ Images faites par le créateur avec ChatGPT (01 à 26, prompt dans `PROMPT_CHATG
 | 53_arche-entree.jpg | Arche d'entrée de la station (piliers en pierre, lanternes, altitude) | — |
 | 54_kit-rochers-falaises.jpg | Kit de rochers et falaises enneigés | Kit modulaire. **Consigne du créateur** : style plus plat, à texturer comme le reste |
 | 55_kit-mobilier-chalet.jpg | Kit de mobilier de chalet | Kit modulaire. **Consigne du créateur** : style plus plat, à texturer comme le reste |
+| 56_emile-1960.png | Émile en 1960 (bonnet rouge, veste verte, pull flocon, lanterne, clés, carnet) | Personnages (P7, version 3) |
+| 57_marcel-gardien.png | Marcel, le gardien (bonnet, veste en peau, écharpe, lanterne, clés, lettre) | Personnages (P7, version 3) |
+| 58_lea-caissiere.png | Léa, la caissière du guichet (bonnet blanc, gilet rouge, badge, ticket) | PNJ (P9, version 3). Écart avec P9 (doudoune Nuit, bonnet rouge) : suivre cette planche |
+| 59_skieurs-clients.png | 4 skieurs clients (sportif, débutante, snowboardeur, skieur âgé) | PNJ visiteurs (P9) |
+| 60_famille.png | Famille en vacances (parents, 2 enfants, sac, luge, valise) | PNJ visiteurs (P9 : enfant, touriste) |
+| 61_personnel-en-situation.png | Personnel en situation (pisteur, moniteur, perchman, conducteur de dameuse) | PNJ employés (complète 44) |
+| 62_victor-darmont.png | Victor Darmont, le rival (manteau gris, écharpe bordeaux, mallette) | Histoire (rival) |
+| 63_inspecteur-guide-neiges.png | L'inspecteur du Guide des neiges (manteau marine, chapeau, carnet, stylo) | Histoire |
+| 64_guichet-3-paliers.png | Guichet des forfaits en 3 paliers : blocs, bois et détails, réaliste | **DEC-056** : référence des 3 versions |
+| 64b_location-materiel-3-paliers.png | Location de matériel en 3 paliers (stand, chalet, magasin) | **DEC-056**. Le palier 1 de cette planche est déjà en bois : pour le palier 1, suivre la logique « blocs » de la planche 64 |
