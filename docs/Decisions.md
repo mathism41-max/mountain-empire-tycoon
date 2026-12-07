@@ -383,3 +383,10 @@ Spec `docs/design/GRAND_CHALET.md` v1.0 présentée au créateur (4 questions). 
 - **Indice de Marcel** 20 min après l'ouverture du sentier, sans flèche ni marque : accepté.
 - **Premier bloc vers 50 min** (34 min pour un joueur pressé), après la réparation du télésiège d'Émile, le sentier et la pierre d'Émile : accepté.
 - Le reste de la spec v1.0 (11 blocs, plaques, avantages modestes, pas de démolition, codage `gc`) est validé ; D9 respectée (argent du jeu, site secret découvert en explorant).
+
+## DEC-060 — Grands bâtiments construits en plusieurs étapes, une plaque par étape (2026-12-07)
+Idée du créateur (« le joueur passe sur une plaque, puis une première étape de construction se fait », comme la planche 75) ; proposition du Studio Director : 2 ou 3 plaques par étape pour les grands bâtiments à venir ; réponse : « Oui exactement ça me plaît et je pense que c'est le meilleur choix à faire pour le côté satisfaisant du jeu ce qui reste avant tout notre objectif principal ».
+- Le grand chalet (DEC-059) se construit étape par étape sur le modèle de la planche 75 (chantier visible : échafaudages, tas de matériaux).
+- Les **grands bâtiments à venir** (restaurant d'altitude, hôtel, école de ski, bâtiments du village) se construisent aussi en **2 ou 3 étapes**, chacune achetée sur sa propre plaque posée à l'endroit du chantier.
+- Les petits bâtiments actuels gardent leur sortie de neige en une fois.
+- Principe directeur rappelé par le créateur : **le côté satisfaisant du jeu est l'objectif principal**.
