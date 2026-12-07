@@ -13,6 +13,12 @@
 --   toucher sur le panneau, ou StationPanel.Toggle lié par le Lead à une action manette), construction (pose d'un
 --   bâtiment ou d'une décoration : note et 3 jauges, gain indicatif de la pose en clair sur la jauge du lieu visé).
 --   Masqué tant que la station est fermée, pendant la pose de piste ou de téléski et pendant la conduite de la dameuse.
+-- - Retour PS5 du créateur (2026-12-07, photos de la télé) : le panneau complet restait ouvert au centre-droit,
+--   par-dessus le prochain achat, le personnage et le décor (l'onglet « Tableau » de Ma station l'affichait dans le
+--   HUD sans moyen simple de le refermer). Quand le HUD de la refonte est monté (ScreenGui MET_RefonteHud), les vues
+--   repliée et complète ne s'affichent PLUS dans le HUD : le contenu est dans la fenêtre Ma station, onglet
+--   « Tableau » (UI/StationBoardView, lue par StationPanel.Report). Seule la vue construction (jauges de beauté pendant
+--   la pose d'un bâtiment ou d'une décoration) reste dans le HUD.
 -- - Jamais la couleur seule : flèche dessinée + mot (« en hausse »), critère le plus faible = contour + phrase.
 -- - Corrections du 2026-12-07 (vu en jeu) : « Pas encore de piste » n'apparaît plus deux fois dans la vue complète ;
 --   les lignes tiennent dans le cadre (écarts comptés) ; aide de la touche de bascule (deps.toggleAction, défaut
@@ -25,6 +31,7 @@
 --   StationPanel.SetExpanded(expanded: boolean)
 --   StationPanel.IsExpanded(): boolean
 --   StationPanel.Refresh()
+--   StationPanel.Report(): Report                            -- valeurs et textes du tableau (UI/StationBoardView)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -71,6 +78,33 @@ export type Deps = {
 }
 
 type View = "Hidden" | "Compact" | "Full" | "Build"
+
+-- Tableau de la station (fenêtre Ma station, onglet « Tableau ») : mêmes règles et mêmes textes que le panneau.
+export type GroomerState = "NoSlope" | "Locked" | "NotBuilt" | "Ready"
+export type Report = {
+	open: boolean, -- profil chargé et station ouverte (sinon : pas encore notée)
+	noteLine: string, -- « Note 62 · Réputation 40 (en hausse) »
+	trend: string, -- "Up" | "Down" | "Flat"
+	trendColor: Color3,
+	domain: string?, -- « Forfait 5,00 € · Attrait ×1,00 » (nil : pas publié par le serveur)
+	lifts: string?, -- « 1 remontée en service »
+	liftsColor: Color3,
+	beautyTitle: string, -- « Beauté 31 »
+	places: { [string]: { value: number, exists: boolean } },
+	beautyAdvice: string,
+	beautyAdviceColor: Color3,
+	serviceTitle: string, -- « Service 68 »
+	criteria: { [string]: number },
+	weakest: string?,
+	serviceAdvice: string,
+	serviceAdviceColor: Color3,
+	snow: string,
+	snowColor: Color3,
+	advice: string, -- la prochaine chose à faire
+	adviceColor: Color3,
+	groomer: GroomerState,
+	groomerText: string,
+}
 
 local StationPanel = {}
 
@@ -230,7 +264,55 @@ local function groomerLine(): (string?, string, boolean)
 	return nil, `{keyText} : {Strings.Actions.GroomerStart}`, false
 end
 
+-- État de la dameuse pour le tableau de Ma station (bouton « Damer la piste » si le garage existe).
+local function groomerState(): GroomerState
+	if summary.slopeCount == 0 then
+		return "NoSlope"
+	end
+	local groomer = groomerStatus()
+	local hasGarage = (summary.counts.Groomer or 0) > 0 or (typeof(groomer) == "table" and groomer.hasGarage == true)
+	if hasGarage then
+		return "Ready"
+	end
+	return if num(ATTR.Stars) < Economy.Groomer.UnlockStars then "Locked" else "NotBuilt"
+end
+
+local function trendColor(direction: string): Color3
+	return if direction == "Up" then C.Pine elseif direction == "Down" then C.SignalText else C.Frost
+end
+
+-- Ligne de neige (« Neige : Damée (82 %) » ou « Pas encore de piste ») et sa couleur.
+local function snowLine(state: string): (string, Color3)
+	if summary.slopeCount == 0 then
+		return Strings.Snow.NoSlope, C.Frost
+	end
+	return Strings.SnowLine(state, num(ATTR.SnowQuality)),
+		if state == "Groomed" then C.Pine elseif state == "Marked" then C.Glacier else C.Frost
+end
+
+-- Prochaine chose à faire : beauté, puis service, puis neige (« Lieu magnifique ! » pendant 4 s).
+local function nextAdvice(weakest: string?, weakPlace: string?, beautyText: string, state: string): (string, Color3)
+	if os.clock() < magnificentUntil then
+		return Strings.BeautyMagnificent(magnificentPlace), C.Gold
+	elseif weakest == "Welcome" or weakest == "Food" then
+		return (Strings.Notes.Advice :: any)[weakest], C.Lantern
+	elseif weakPlace then
+		return beautyText, C.Lantern
+	elseif weakest then
+		return (Strings.Notes.Advice :: any)[weakest], C.Lantern
+	elseif summary.slopeCount > 0 and state ~= "Groomed" then
+		return if num(ATTR.SnowQuality) > 0 then Strings.Snow.Regroom else Strings.Snow.NeverGroomed, C.Lantern
+	end
+	return Strings.Notes.AllGood, C.Pine
+end
+
 -- ===== Vue =====
+
+-- HUD de la refonte monté (UI/RefonteHud) : le tableau vit dans Ma station, plus dans le HUD.
+local function refonteMounted(): boolean
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	return playerGui ~= nil and playerGui:FindFirstChild("MET_RefonteHud") ~= nil
+end
 
 local function currentView(): View
 	local loaded = player:GetAttribute(ATTR.DataState) == "Loaded"
@@ -244,6 +326,9 @@ local function currentView(): View
 	local status = buildStatus()
 	if typeof(status) == "table" and status.mode == "Build" then
 		return if status.category == "Building" then "Build" else "Hidden"
+	end
+	if refonteMounted() then
+		return "Hidden" -- jamais ouvert en permanence par-dessus le jeu (retour PS5 du 2026-12-07)
 	end
 	return if expanded then "Full" else "Compact"
 end
@@ -387,14 +472,13 @@ function StationPanel.Refresh()
 	end
 	-- En-tête : note globale, réputation, tendance (flèche dessinée + mot).
 	local direction = trend()
-	local trendColor = if direction == "Up" then C.Pine elseif direction == "Down" then C.SignalText else C.Frost
 	local header = headerText
 	if header then
 		header.Text = Strings.NotesLine(num(ATTR.GlobalNote), num(ATTR.Reputation), direction)
 	end
 	local trendArrow = arrow
 	if trendArrow then
-		Components.setArrow(trendArrow, direction, trendColor)
+		Components.setArrow(trendArrow, direction, trendColor(direction))
 	end
 	-- Domaine (alpha, lot 2) : forfait en vigueur, attractivité (1 si l'attribut manque), remontées en service.
 	local attractValue = player:GetAttribute(ATTR.Attractiveness)
@@ -456,33 +540,10 @@ function StationPanel.Refresh()
 	)
 	-- Neige.
 	local state = snowState()
-	if summary.slopeCount == 0 then
-		setRowText("Snow", Strings.Snow.NoSlope, C.Frost)
-	else
-		setRowText(
-			"Snow",
-			Strings.SnowLine(state, num(ATTR.SnowQuality)),
-			if state == "Groomed" then C.Pine elseif state == "Marked" then C.Glacier else C.Frost
-		)
-	end
+	setRowText("Snow", snowLine(state))
 	-- Résumé (vue repliée) et prochaine chose à faire : beauté, puis service, puis neige.
 	setRowText("Summary", Strings.StationSummary(num(ATTR.StationBeauty), num(ATTR.ServiceNote), state), C.Frost)
-	local advice: string
-	local adviceColor = C.Lantern
-	if now < magnificentUntil then
-		advice, adviceColor = Strings.BeautyMagnificent(magnificentPlace), C.Gold
-	elseif weakest == "Welcome" or weakest == "Food" then
-		advice = (Strings.Notes.Advice :: any)[weakest]
-	elseif weakPlace then
-		advice = beautyText
-	elseif weakest then
-		advice = (Strings.Notes.Advice :: any)[weakest]
-	elseif summary.slopeCount > 0 and state ~= "Groomed" then
-		advice = if num(ATTR.SnowQuality) > 0 then Strings.Snow.Regroom else Strings.Snow.NeverGroomed
-	else
-		advice, adviceColor = Strings.Notes.AllGood, C.Pine
-	end
-	setRowText("Advice", advice, adviceColor)
+	setRowText("Advice", nextAdvice(weakest, weakPlace, beautyText, state))
 	-- Dameuse.
 	local hint = groomHint
 	if hint then
@@ -528,6 +589,61 @@ local function onBeautyChanged(place: string)
 		})
 		task.delay(MAGNIFICENT_SECONDS + 0.1, StationPanel.Refresh)
 	end
+end
+
+-- Tableau de la station (fenêtre Ma station, onglet « Tableau », UI/StationBoardView) : relu à chaque appel, même
+-- si le panneau n'est pas monté (les aides de la dameuse lisent alors seulement la station répliquée).
+function StationPanel.Report(): Report
+	summary = StationView.Summarize()
+	local direction = trend()
+	local hasDomain = typeof(player:GetAttribute(ATTR.LiftPassPrice)) == "number"
+	local attractValue = player:GetAttribute(ATTR.Attractiveness)
+	local attract = if typeof(attractValue) == "number" and attractValue == attractValue then attractValue else 1
+	local operating = num(ATTR.OperatingLifts)
+	local places: { [string]: { value: number, exists: boolean } } = {}
+	for _, place in PLACES do
+		places[place] = { value = num(PLACE_ATTR[place]), exists = placeExists(place) }
+	end
+	local weakPlace, beautyText = beautyAdvice()
+	local beautyLine, beautyColor = beautyText, if weakPlace then C.Lantern else C.Pine
+	if os.clock() < magnificentUntil then
+		beautyLine, beautyColor = Strings.BeautyMagnificent(magnificentPlace), C.Gold
+	end
+	local criteria = serviceCriteria()
+	local weakest = weakestCriterion(criteria)
+	local state = snowState()
+	local snow, snowColor = snowLine(state)
+	local advice, adviceColor = nextAdvice(weakest, weakPlace, beautyText, state)
+	local groomer = groomerState()
+	local groomerText = if groomer == "Ready"
+		then Strings.Groomer.Start
+		elseif groomer == "Locked" then Strings.Groomer.Locked
+		elseif groomer == "NotBuilt" then Strings.Groomer.NotBuilt
+		else Strings.Snow.NoSlope
+	return {
+		open = player:GetAttribute(ATTR.DataState) == "Loaded" and player:GetAttribute(ATTR.StationOpen) == true,
+		noteLine = Strings.NotesLine(num(ATTR.GlobalNote), num(ATTR.Reputation), direction),
+		trend = direction,
+		trendColor = trendColor(direction),
+		domain = if hasDomain then Strings.DomainLine(Format.Money(num(ATTR.LiftPassPrice)), attract) else nil,
+		lifts = if hasDomain then Strings.OperatingLifts(operating, summary.liftCount) else nil,
+		liftsColor = if operating < summary.liftCount then C.Lantern else C.Frost,
+		beautyTitle = `{Strings.Beauty.Title} {math.floor(num(ATTR.StationBeauty) + 0.5)}`,
+		places = places,
+		beautyAdvice = beautyLine,
+		beautyAdviceColor = beautyColor,
+		serviceTitle = `{Strings.Notes.Service} {math.floor(num(ATTR.ServiceNote) + 0.5)}`,
+		criteria = criteria,
+		weakest = weakest,
+		serviceAdvice = if weakest then (Strings.Notes.Advice :: any)[weakest] else Strings.Notes.AllGood,
+		serviceAdviceColor = if weakest then C.Lantern else C.Pine,
+		snow = snow,
+		snowColor = snowColor,
+		advice = advice,
+		adviceColor = adviceColor,
+		groomer = groomer,
+		groomerText = groomerText,
+	}
 end
 
 function StationPanel.Toggle()

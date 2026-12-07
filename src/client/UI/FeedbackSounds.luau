@@ -16,23 +16,43 @@ local TUNING: { [string]: Tuning } = {
 	PadAppear = table.freeze({ volume = 0.8, pitch = 1.0 }), -- ding franc, hauteur d'origine
 	PadReady = table.freeze({ volume = 0.6, pitch = 1.25 }), -- un peu plus aigu, plus léger
 	GuideHint = table.freeze({ volume = 0.4, pitch = 0.85 }), -- plus doux et plus grave
+	-- 2026-12-07 soir (accord du créateur : sons gratuits de la bibliothèque officielle, style doux et chaleureux).
+	Tick = table.freeze({ volume = 0.35, pitch = 1.6 }), -- même coup de bois que Refuse, petit et aigu
+	Refuse = table.freeze({ volume = 0.7, pitch = 0.75 }), -- coup de bois grave et mat
+	UiConfirm = table.freeze({ volume = 0.45, pitch = 1.1 }),
+	UiBack = table.freeze({ volume = 0.4, pitch = 0.9 }),
+	UiMove = table.freeze({ volume = 0.2, pitch = 1.2 }),
+	Coin = table.freeze({ volume = 0.5, pitch = 1.15 }),
+	StationOpen = table.freeze({ volume = 0.8, pitch = 1.0 }),
+	Star = table.freeze({ volume = 0.7, pitch = 1.0 }),
+	BuildRise = table.freeze({ volume = 0.9, pitch = 0.95 }),
 }
 
 return table.freeze({
 	Tuning = table.freeze(TUNING),
-	Tick = "", -- fanion ou gare posé (étape locale), ≤ 0,15 s
-	Place = "", -- pose offerte acceptée (toc feutré dans la neige), ≤ 0,4 s
-	Purchase = "", -- pose payante acceptée (toc + petite caisse), ≤ 0,6 s
-	Refuse = "", -- refus doux (deux notes graves descendantes), ≤ 0,4 s
-	Remove = "", -- démolition remboursée (souffle de poudreuse + pièces), ≤ 0,7 s
-	Upgrade = "", -- amélioration (arpège montant de 3 notes), ≤ 0,8 s
-	Reward = "", -- prime d'objectif (carillon 2 notes + pièces), ≤ 1 s
-	Star = "", -- nouvelle étoile (cloches, courte fanfare), ≤ 1,5 s
-	Gift = "", -- cadeau reçu (grelots), ≤ 0,8 s
-	Coin = "", -- revenu d'un client (petite pièce, très discret), ≤ 0,2 s
-	StationOpen = "", -- station ouverte (cloche de remontée), ≤ 2 s
-	UiConfirm = "", -- interface : valider, ≤ 0,1 s
-	UiBack = "", -- interface : retour, ≤ 0,1 s
+	Tick = "rbxassetid://9126267420", -- fanion ou gare posé (étape locale), ≤ 0,15 s
+	Place = "rbxassetid://9119310905", -- pose offerte acceptée (toc feutré dans la neige), ≤ 0,4 s
+	Purchase = "rbxassetid://9116394545", -- pose payante acceptée (toc + petite caisse), ≤ 0,6 s
+	Refuse = "rbxassetid://9126267420", -- refus doux (deux notes graves descendantes), ≤ 0,4 s
+	Remove = "rbxassetid://9119317909", -- démolition remboursée (souffle de poudreuse + pièces), ≤ 0,7 s
+	Upgrade = "rbxassetid://9126072453", -- amélioration (arpège montant de 3 notes), ≤ 0,8 s
+	Reward = "rbxassetid://9116394876", -- prime d'objectif (carillon 2 notes + pièces), ≤ 1 s
+	Star = "rbxassetid://9125644661", -- nouvelle étoile (cloches, courte fanfare), ≤ 1,5 s
+	Gift = "rbxassetid://9125635297", -- cadeau reçu (grelots), ≤ 0,8 s
+	Coin = "rbxassetid://9113849011", -- revenu d'un client (petite pièce, très discret), ≤ 0,2 s
+	StationOpen = "rbxassetid://9114826593", -- station ouverte (cloche de remontée), ≤ 2 s
+	UiConfirm = "rbxassetid://9126073026", -- interface : valider, ≤ 0,1 s
+	UiBack = "rbxassetid://9119713923", -- interface : retour, ≤ 0,1 s
+	-- 2026-12-07 soir : toutes les clés vides remplies avec des sons GRATUITS du créateur « ProSoundEffects » (bibliothèque
+	-- officielle de Roblox, userId 7462895450), accord du créateur du jeu ; famille douce et chaleureuse (bois, neige,
+	-- carillons, grelots, pages). NON ÉCOUTÉS : à valider à l'oreille au prochain test PS5. Noms : Tick/Refuse « Wood Hit
+	-- Giant Wood Beam », Place « Snowball Hits Lands », Purchase « Magic Glows Soft Clusters 1 », Remove « Snow Shovel »,
+	-- Upgrade « Synth Sparkle Bell Tone Burst », Reward « Magic Glows 2 », Star « Magic Twirling Spinning Chime », Gift
+	-- « Magical Exit Sparkling Clinking Chimes », Coin « Coins Drop Wood Table », StationOpen « Horse Harness Bells »,
+	-- UiConfirm « Synth Sparkle Ding », UiBack/UiMove « Switch », Serve « Cash Register », PadHold « Magic Glow Pulsing »,
+	-- BuildRise « Snow Falls Breaks Into Powder », Hire « Wood Knock On Wooden Door », BoostOn « Rising Whoosh », BoostOff
+	-- « Whoosh Fast Short Dull », SkillUnlock « Synth Sparkle Ping », DailyOpen/UiOpen/UiClose « Scrapbook Open And Turn
+	-- Pages », BoostGet « Magic Glows 3 », UiTab « Paper Movement ».
 	-- Phase 3 : sons de la bibliothèque gratuite de Roblox (Creator Store, créateurs « Roblox » et « ProSoundEffects »,
 	-- prix 0), rien à importer. Identifiants relevés le 2026-12-06 par la recherche du Creator Store ; NON ÉCOUTÉS en jeu
 	-- (à valider à l'oreille par le propriétaire ; une chaîne vide coupe le son sans erreur).
@@ -43,20 +63,20 @@ return table.freeze({
 	-- (tâche A5, famille bois, neige, cloches, grelots) ; vide = silence, aucune erreur. Aucun envoi de son par l'ui-ux.
 	-- LevelUp : provisoire, reprend le « Roblox_UI_Tonal_Stinger » déjà relevé (non écouté) en attendant la tâche A5.
 	LevelUp = "rbxassetid://15675043410", -- passage de niveau : carillon montant + souffle, ≤ 1,2 s
-	Serve = "", -- encaisser un client : caisse courte + pièce, ≤ 0,3 s (hauteur réglée par le jeu)
+	Serve = "rbxassetid://9113728625", -- encaisser un client : caisse courte + pièce, ≤ 0,3 s (hauteur réglée par le jeu)
 	PadAppear = "rbxassetid://9126073001", -- nouveau bouton au sol (ding repris, Tuning), ≤ 0,6 s
 	PadReady = "rbxassetid://9126073001", -- bouton abordable (ding repris, Tuning), ≤ 0,5 s
-	PadHold = "", -- maintien sur un bouton > 50 € : ton qui monte, 0,5 s
-	BuildRise = "", -- l'objet sort de la neige : 3 coups de marteau + neige + ding, ≤ 2,5 s
-	Hire = "", -- embauche : porte + petite fanfare de 3 notes, ≤ 1,2 s
-	BoostOn = "", -- boost activé : souffle montant + scintillement, ≤ 0,8 s
-	BoostOff = "", -- boost terminé : note descendante douce, ≤ 0,6 s
-	SkillUnlock = "", -- compétence : carillon de verre + souffle, ≤ 0,8 s
-	DailyOpen = "", -- fenêtre du cadeau : glissement de bois + grelots, ≤ 0,8 s
-	BoostGet = "", -- boost reçu : scintillement montant, ≤ 0,6 s
+	PadHold = "rbxassetid://9116393976", -- maintien sur un bouton > 50 € : ton qui monte, 0,5 s
+	BuildRise = "rbxassetid://9125964822", -- l'objet sort de la neige : 3 coups de marteau + neige + ding, ≤ 2,5 s
+	Hire = "rbxassetid://9120918360", -- embauche : porte + petite fanfare de 3 notes, ≤ 1,2 s
+	BoostOn = "rbxassetid://9125805579", -- boost activé : souffle montant + scintillement, ≤ 0,8 s
+	BoostOff = "rbxassetid://9120709477", -- boost terminé : note descendante douce, ≤ 0,6 s
+	SkillUnlock = "rbxassetid://9126076030", -- compétence : carillon de verre + souffle, ≤ 0,8 s
+	DailyOpen = "rbxassetid://9118835414", -- fenêtre du cadeau : glissement de bois + grelots, ≤ 0,8 s
+	BoostGet = "rbxassetid://9116394756", -- boost reçu : scintillement montant, ≤ 0,6 s
 	GuideHint = "rbxassetid://9126073001", -- indice de guidage (ding repris, Tuning), ≤ 0,5 s
-	UiMove = "", -- sélection déplacée : tic très léger, ≤ 0,05 s
-	UiTab = "", -- onglet : page de carnet qui tourne, ≤ 0,3 s
-	UiOpen = "", -- fenêtre ouverte : bois qui glisse, ≤ 0,3 s
-	UiClose = "", -- fenêtre fermée : bois qui se pose, ≤ 0,3 s
+	UiMove = "rbxassetid://9119713951", -- sélection déplacée : tic très léger, ≤ 0,05 s
+	UiTab = "rbxassetid://9117230665", -- onglet : page de carnet qui tourne, ≤ 0,3 s
+	UiOpen = "rbxassetid://9118835650", -- fenêtre ouverte : bois qui glisse, ≤ 0,3 s
+	UiClose = "rbxassetid://9118835420", -- fenêtre fermée : bois qui se pose, ≤ 0,3 s
 })

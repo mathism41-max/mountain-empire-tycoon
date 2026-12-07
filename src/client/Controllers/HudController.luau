@@ -127,7 +127,7 @@ local TOAST_SECONDS = 3.5
 -- Refonte : places dans la zone sûre (fractions), sous la planche, le prochain achat et le message de RefonteHud
 -- (référence 1280 × 720 : jusqu'à ≈ 176 px du haut) et à gauche de la colonne des boosts (≈ 112 px du bord droit).
 local REFONTE_TOAST_Y = 0.36
-local REFONTE_BOARD_POSITION = UDim2.fromScale(0.885, 0.12)
+local REFONTE_BOARD_POSITION = UDim2.fromScale(0.65, 0.14) -- sous la planche, hors du badge de niveau (ui-ux 2026-12-07)
 local SLOPE_MIN_COST = EconomyRules.SlopeCost(Economy.Slope.MinLength) -- piste la plus courte (55,00 €)
 local DELTA_SECONDS = 2.5
 

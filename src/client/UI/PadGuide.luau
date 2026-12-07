@@ -28,7 +28,16 @@
 -- - Empreintes MET_Pad_Footprint_A et flèche MET_Pad_GuideArrow_A (dernier pas avant la plaque) ; repli : pièces Neon.
 -- - Panneaux flottants mis à l'échelle de l'écran (Components.worldScale : hauteur / 720 × Taille d'interface).
 -- - Bouton suivant apparu sous les pieds (marche désarmée) : statut « Carré ou fais un pas ».
+-- Retour PS5 du créateur (2026-12-07, photos de la télé) :
+-- - Un panneau de prix (« 5 € +1 », « Luge en bois · Bientôt ») qui tomberait derrière un élément fixe du HUD
+--   (planche du haut, prochain achat, étoiles, niveau, colonnes d'icônes) est caché tant qu'il y serait
+--   (RefonteHud.Covers, 10 Hz, avec hystérésis de 12 px) : il réapparaît dès que le joueur s'approche ou tourne la
+--   caméra. Le prochain achat reste écrit sous la planche. Taille, hauteur et portée des panneaux inchangées (lisibles
+--   depuis le canapé).
+-- - Flèche de bord : bornée hors des colonnes du HUD (icônes à gauche, boosts à droite), sous la planche et le prochain
+--   achat, au-dessus du solde et des skieurs (marges de UI/RefonteHud via Utilities/HudLayout).
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -40,6 +49,7 @@ local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("Client
 local EconomyProgression = require(Shared:WaitForChild("Config"):WaitForChild("EconomyProgression"))
 local InputActions = require(Shared:WaitForChild("Config"):WaitForChild("InputActions"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
+local HudLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("HudLayout"))
 local PadModels = require(Shared:WaitForChild("Utilities"):WaitForChild("PadModels"))
 local PadRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PadRules"))
 
@@ -63,6 +73,15 @@ local MAT_RADIUS = 5 -- studs : joueur « sur le tapis » d'un guichet (choix de
 local OFFER_RADIUS = 14 -- studs : invite « [Carré] Acheter » face au bouton
 local CARD_MAX_DISTANCE = 100 -- studs : panneau visible jusqu'à 40 m (REFONTE §6)
 local CARD_SIZE = Vector2.new(240, 96) -- pixels de référence 720 (mis à l'échelle de l'écran)
+local CARD_OFFSET = Vector3.new(0, 8, 0) -- studs au-dessus de la plaque (StudsOffsetWorldSpace)
+local HUD_HYSTERESIS = 12 -- px : un panneau caché par le HUD ne revient qu'une fois bien dégagé (pas de clignotement)
+-- Flèche de bord : demi-taille (84 px) et écarts au HUD en pixels de référence 720 (Utilities/HudLayout).
+local EDGE_HALF = 42
+local EDGE_GAP = 16
+local EDGE_LEFT = HudLayout.MarginX + HudLayout.Tile + EDGE_GAP -- colonne d'icônes
+local EDGE_RIGHT = HudLayout.MarginX + HudLayout.BoostLabelWidth + EDGE_GAP -- boosts et leurs étiquettes
+local EDGE_TOP = HudLayout.MarginY + 64 + 40 + EDGE_GAP -- planche (56) + prochain achat (40)
+local EDGE_BOTTOM = HudLayout.MarginY + 72 + 10 + 44 + EDGE_GAP -- solde (72) + skieurs (44)
 local FOOT_STEP = 3.5 -- studs entre deux empreintes
 local FOOT_MAX = 18
 local CLOSE_ENOUGH = 7.5 -- studs (3 m) : les empreintes s'effacent, le bouton suffit
@@ -111,6 +130,7 @@ type PadView = {
 	state: string,
 	shown: string,
 	art: PadArt?,
+	hudHidden: boolean, -- caché parce qu'il tomberait derrière le HUD (RefonteHud.Covers)
 }
 
 local player = Players.LocalPlayer
@@ -204,7 +224,7 @@ local function createView(info: RefonteView.PadInfo): PadView
 		LightInfluence = 0,
 		MaxDistance = CARD_MAX_DISTANCE,
 		Size = UDim2.fromOffset(CARD_SIZE.X * cardScale, CARD_SIZE.Y * cardScale),
-		StudsOffsetWorldSpace = Vector3.new(0, 8, 0),
+		StudsOffsetWorldSpace = CARD_OFFSET,
 		ResetOnSpawn = false,
 	}, anchor) :: BillboardGui
 	local panel = make("Frame", {
@@ -284,6 +304,7 @@ local function createView(info: RefonteView.PadInfo): PadView
 		stroke = stroke,
 		state = "",
 		shown = "",
+		hudHidden = false,
 	}
 end
 
@@ -688,8 +709,17 @@ local function updateEdge(target: Vector3?)
 	if direction.Magnitude < 1 then
 		direction = Vector2.new(0, 1)
 	end
-	local halfW, halfH = center.X - marginX, center.Y - marginY
-	local t = math.min(halfW / math.max(math.abs(direction.X), 1e-3), halfH / math.max(math.abs(direction.Y), 1e-3))
+	-- Place de la flèche : zone sûre de la télévision ET hors des éléments fixes du HUD (le HUD est dessiné sous la
+	-- barre de Roblox : son haut est décalé de l'encart).
+	local s = cardScale
+	local inset = GuiService:GetGuiInset()
+	local left = math.max(marginX, EDGE_LEFT * s + EDGE_HALF)
+	local right = math.max(marginX, EDGE_RIGHT * s + EDGE_HALF)
+	local top = math.max(marginY, inset.Y + EDGE_TOP * s + EDGE_HALF)
+	local bottom = math.max(marginY, EDGE_BOTTOM * s + EDGE_HALF)
+	local limitX = math.max(if direction.X < 0 then center.X - left else viewport.X - right - center.X, 1)
+	local limitY = math.max(if direction.Y < 0 then center.Y - top else viewport.Y - bottom - center.Y, 1)
+	local t = math.min(limitX / math.max(math.abs(direction.X), 1e-3), limitY / math.max(math.abs(direction.Y), 1e-3))
 	local position = center + direction * t
 	Icons.Set(icon, guideIcon)
 	local arrowHolder = holder:FindFirstChild("ArrowHolder") :: Frame
@@ -782,6 +812,26 @@ local function chooseTarget(states: { [string]: string }, cents: number, income:
 	else
 		gui.Enabled = false
 	end
+end
+
+-- ===== Panneaux derrière le HUD =====
+
+-- Vrai si le panneau du bouton tomberait (en partie) derrière un élément fixe du HUD. Hystérésis : un panneau déjà
+-- caché doit être dégagé de HUD_HYSTERESIS px pour revenir.
+local function behindHud(view: PadView): boolean
+	local camera = Workspace.CurrentCamera
+	if camera == nil or deps.hud == nil then
+		return false
+	end
+	-- Même repère que AbsolutePosition (WorldToScreenPoint tient compte de l'encart de la barre de Roblox).
+	local point, onScreen = camera:WorldToScreenPoint(view.anchor.Position + CARD_OFFSET)
+	if not onScreen or point.Z <= 0 then
+		return false -- hors champ : le panneau n'est pas dessiné
+	end
+	local half = Vector2.new(view.card.Size.X.Offset, view.card.Size.Y.Offset) / 2
+	local center = Vector2.new(point.X, point.Y)
+	local margin = if view.hudHidden then HUD_HYSTERESIS else 0
+	return Components.call(deps.hud, "Covers", center - half, center + half, margin) == true
 end
 
 -- ===== Boucle (10 Hz) =====
@@ -899,7 +949,8 @@ local function step()
 		end
 		view.state = state
 		states[id] = state
-		view.card.Enabled = not blocked
+		view.hudHidden = not blocked and behindHud(view)
+		view.card.Enabled = not blocked and not view.hudHidden
 	end
 
 	-- Invite « [Carré] Acheter » face au bouton le plus proche.

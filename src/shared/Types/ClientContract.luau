@@ -107,7 +107,8 @@ local PlayerAttributes = table.freeze({
 
 -- Refonte : bouton au sol (Model Station/Pad_<PadId>, PadService, B2). Lecture seule côté client : l'état « trop cher /
 -- disponible », le remplissage de l'anneau et « encore 18 s » se calculent avec Cents et IncomePerMinute ; l'achat
--- n'envoie que l'identifiant (PadBuy). La position vient du gabarit (spot), jamais du client.
+-- n'envoie que l'identifiant (PadBuy). La position vient du gabarit (Utilities/PadPlaces : à l'emplacement de l'objet
+-- acheté), jamais du client.
 -- Construction encadrée (B6) : plaque d'emplacement (Model Station/SpotPad_<SpotId>, SpotService). Posée seulement
 -- sur un emplacement LIBRE où un objet de la famille peut être construit maintenant (CONSTRUCTION_ENCADREE §4.3).
 -- Marcher dessus n'achète rien : le client propose « [Carré] Construire ici » et envoie BuildAtSpot(kind, spotId).
@@ -130,6 +131,18 @@ local PadAttributes = table.freeze({
 	HoldSeconds = "HoldSeconds", -- number : 0 ou 0,5 (confort client au-delà de 50 €)
 	Icon = "Icon", -- string : clé d'icône pour l'ui-ux (genre de l'objet construit)
 	Size = "PadSize", -- number : côté de la dalle carrée en studs (6 petit plus, 8 chantier ; PadRules.ModelKind)
+})
+
+-- Aperçu d'une plaque à venir (Model Station/PadPreview_<PadId>, PadService ; décision du créateur du 2026-12-07) : les
+-- 2 boutons suivants du parcours (PadRules.Shown), posés à l'emplacement de leur objet (Utilities/PadPlaces), anneau
+-- éteint et petit prix au-dessus (BillboardGui « PreviewTag » posé par le serveur, PadModels.CreatePreviewPad). PAS
+-- d'attribut PadId : RefonteView.Pads et PadGuide ne les voient pas (ni achat, ni empreintes, ni panneau normal).
+local PadPreviewAttributes = table.freeze({
+	PreviewId = "PadPreviewId", -- string : identifiant de Config/EconomyProgression.Pads
+	OwnerUserId = "OwnerUserId", -- number
+	Lane = "Lane", -- string : "Work" | "Small"
+	Price = "Price", -- number : CENTIMES (prix serveur)
+	Size = "PadSize", -- number : côté de la dalle carrée en studs
 })
 
 -- Refonte : comptoir d'un poste (Model Station/Counter_<Post>, CounterService, B2). Mis à jour au changement seulement
@@ -359,6 +372,7 @@ return table.freeze({
 	HeritageAttributes = HeritageAttributes,
 	WorldAttributes = WorldAttributes,
 	PadAttributes = PadAttributes,
+	PadPreviewAttributes = PadPreviewAttributes,
 	SpotPadAttributes = SpotPadAttributes,
 	CounterAttributes = CounterAttributes,
 })

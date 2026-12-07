@@ -665,14 +665,17 @@ Strings.Cinematic = deepFreeze({
 	},
 	-- Cinématiques v2 (tâche B4, CINEMATIQUE_OUVERTURE_V2.md v2.1 §1.3, §1.5, §2.2, §2.3 ; DEC-049). Écrit par le Lead
 	-- (exception accordée par le Studio Director, ui-ux absent) : À RELIRE par ui-ux. Anglais : Strings.CinematicEnglish.
+	-- Ouverture de 21 s (plan validé par le créateur, 2026-12-07) : textes du Lead, À RELIRE par ui-ux.
 	Opening = {
 		Line1 = "Il y a trente ans, Émile a fermé sa station.",
-		Line2 = "Aujourd'hui, elle est à toi.",
-		WordBuy = "Achète !",
+		Line2 = "Ses pistes se sont endormies sous la neige.",
+		Line3 = "Aujourd'hui, la vallée t'attend.",
+		Line4 = "Émile t'a confié sa station.",
 		WordBuild = "Construis !",
+		WordWelcome = "Accueille !",
 		WordCash = "Encaisse !",
 		Title = "Mountain Empire Tycoon", -- logo (titre et sous-titre dessinés ensemble)
-		Subtitle = "L'héritage de la montagne",
+		Subtitle = "Deviens le maître de la vallée",
 		Letter = "Suis la Lueur bleue", -- écrit sur la lettre (texte du monde)
 		DisabledBanner = "Une lettre d'Émile : « Suis la Lueur bleue. »",
 		SkipGlyph = "◯", -- indice « ◯ Passer » (manette)
@@ -692,12 +695,14 @@ Strings.Cinematic = deepFreeze({
 Strings.CinematicEnglish = deepFreeze({
 	Opening = {
 		Line1 = "Thirty years ago, Émile closed his resort.",
-		Line2 = "Today, it's yours.",
-		WordBuy = "Buy!",
+		Line2 = "His slopes fell asleep under the snow.",
+		Line3 = "Today, the valley is waiting for you.",
+		Line4 = "Émile left his resort to you.",
 		WordBuild = "Build!",
+		WordWelcome = "Welcome!",
 		WordCash = "Cash in!",
 		Title = "Mountain Empire Tycoon",
-		Subtitle = "The Mountain's Legacy",
+		Subtitle = "Become the master of the valley",
 		Letter = "Follow the blue Glow",
 		DisabledBanner = "A letter from Émile: “Follow the blue Glow.”",
 		SkipGlyph = "◯",
@@ -786,6 +791,14 @@ function Strings.NotesLine(note: number, reputation: number, trend: string): str
 	local word = (Strings.Notes.Trend :: any)[trend] or Strings.Notes.Trend.Flat
 	return `{Strings.Notes.Global} {math.floor(note + 0.5)} · {Strings.Notes.Reputation} {math.floor(reputation + 0.5)} ({word})`
 end
+
+-- Onglet « Station » de Ma station (UI/StationBoardView) : le panneau de la station dans une fenêtre (retour PS5 du
+-- créateur, 2026-12-07 : il ne reste plus ouvert par-dessus le jeu).
+Strings.StationBoard = table.freeze({
+	Closed = "Ta station n'est pas encore notée",
+	ClosedHint = "Elle sera notée dès qu'elle ouvrira : une piste reliée à un téléski.",
+	Next = "À faire : {text}",
+})
 
 -- Neige de la piste (SnowRules.StateOf : Groomed ≥ 60, Marked ≥ 20, Tracked).
 Strings.Snow = deepFreeze({
@@ -1601,7 +1614,7 @@ Strings.Refonte = table.freeze({
 	}),
 	Tree = table.freeze({
 		Title = "Savoir-faire d'Émile",
-		Tabs = table.freeze({ Tree = "Arbre", Crew = "Équipe", Board = "Tableau" }),
+		Tabs = table.freeze({ Tree = "Arbre", Crew = "Équipe", Board = "Station" }), -- « Station » : retour du créateur (2026-12-07)
 		Branches = table.freeze({
 			ACC = "Accueil",
 			REM = "Remontées",

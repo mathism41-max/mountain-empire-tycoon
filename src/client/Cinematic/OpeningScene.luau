@@ -1,21 +1,20 @@
 --!strict
--- OpeningScene : scène de l'ouverture v2.1 (8 s) : sujets (Émile, panneau, siège, Marcel, sommet, plaque, cabane, comptoir, avatar), accessoires locaux et leur jeu image par image (nuit, rideau, Lueur, lettre, gestes « demain » au ralenti, empreintes, lanterne, texte de la plaque). Propriétaire : lead-luau-developer.
+-- OpeningScene : scène de l'ouverture (21 s, et sa version courte de 10 s) : sujets (Émile, siège du vieux télésiège, sommet, rencontre avec Marcel, plaque et cabane du montage, avatar), accessoires locaux et leur jeu image par image (nuit, rideau, Lueur, matin, lettre, montage « demain », vallée animée, empreintes, lanterne, texte de la plaque). Propriétaire : lead-luau-developer.
 --
--- Planche : docs/narrative/CINEMATIQUE_OUVERTURE_V2.md v2.1 §1.2, §1.3 ; temps : Config/CinematicShots.Opening.beats.
--- Tout est LOCAL (Props) ; le vrai personnage n'est jamais déplacé (copies locales en 4a et 4c ; pendant le plan 4,
--- il est seulement masqué localement par LocalTransparencyModifier, rendu à 0 ensuite). Vraies pièces masquées
--- localement et rendues à la fin : rideau de la gare (plan 1), plaques Pad_* (plans 1 à 4).
--- Positions : vrais modèles quand ils existent (rideau de Station.Heritage.Heritage_OldStation, plaque du chantier,
--- Massif.Summit), sinon gabarit (Config/Heritage, Config/ValleyTemplate.Spots, Cinematics.MassifFallbackLocal).
--- Plan 3 (E2, CINEMATIQUE_OUVERTURE_V2 v2.2 §8, 2026-12-07) : le siège montré est CELUI DU VRAI VESTIGE du vieux
--- télésiège (Config/Heritage.OldChairlift, x ≈ -125 m, sous-modèle « HangingChair » de HeritageModels), sur son câble :
--- le plan s'ouvre sur ce siège qui se balance (balancé localement, remis en place à la fin), puis le travelling longe
--- la vieille ligne côté +X, vire vers le quai (le panneau « STATION FERMÉE » passe dans le regard) et freine sur
--- Marcel ; même durée (3,0 -> 5,0 s). Vestige pas encore chargé chez le client : même point calculé sur le gabarit
--- (HeritageModels.HangingChairPivot) et siège-accessoire avec son câble. La vraie buvette n'est pas sur le trajet.
--- La plaque est là où le serveur la pose : ≈ 12,6 m du point d'apparition depuis DEC-053 (Spawn recalé ; 36 m
--- avant), la caméra de fin (Landing) se recalcule sur l'avatar et la plaque. Marcel n'existe pas encore dans le monde :
--- il n'apparaît qu'au plan 3 (pas de « Marcel lève la main » au plan 5).
+-- Plan validé par le créateur après son 1er test PS5 (2026-12-07) ; temps : Config/CinematicShots.Opening.beats
+-- (OpeningShort : mêmes noms, les repères absents ne se jouent jamais).
+-- Tout est LOCAL (Props) ; le vrai personnage n'est jamais déplacé : au plan 5 une COPIE locale de l'avatar arrive
+-- (animations de marche et d'attente du personnage, Props.Animate) jusqu'à ses pieds, le vrai étant seulement masqué
+-- localement (LocalTransparencyModifier) pendant ce plan. Vraies pièces masquées ou déplacées localement et rendues :
+-- rideau de la gare (plan 1), siège du vieux télésiège (balancé au plan 2, il repart au plan 6d), plaques et aperçus
+-- du joueur avec leurs prix (jusqu'au retour au présent).
+-- Montage « demain » (plan 6) : joué sur la place de la cabane de location (ValleyTemplate.Emplacements.Rental_A) :
+-- plaque-accessoire qui s'enfonce, cabane qui sort de la neige, skieurs qui arrivent, pièces qui filent ; puis skieurs
+-- sur la pente (7a). Tout est retiré au retour au présent (rafale de 19,25 s), avant que la caméra ne se pose.
+-- Positions : vrais modèles quand ils existent (rideau de Station.Heritage.Heritage_OldStation, siège HangingChair du
+-- vieux télésiège, plaque du chantier, Massif.Summit), sinon gabarit (Config/Heritage, HeritageModels,
+-- Utilities/PadPlaces, Cinematics.MassifFallbackLocal). Marcel n'existe pas encore dans le monde : il n'apparaît
+-- qu'au plan 5.
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -35,6 +34,7 @@ local BuildingModels = require(Utilities:WaitForChild("BuildingModels"))
 local Format = require(Utilities:WaitForChild("Format"))
 local HeritageModels = require(Utilities:WaitForChild("HeritageModels"))
 local HeritageRules = require(Utilities:WaitForChild("HeritageRules"))
+local PadPlaces = require(Utilities:WaitForChild("PadPlaces"))
 local ShotRules = require(Utilities:WaitForChild("ShotRules"))
 
 local UI = script.Parent.Parent:WaitForChild("UI")
@@ -47,11 +47,16 @@ type SceneContext = SequencePlayer.SceneContext
 type Scene = SequencePlayer.Scene
 
 local PADATTR = ClientContract.PadAttributes
+local PREVIEWATTR = ClientContract.PadPreviewAttributes
 local NIGHT_CLOCK = 0.5
+local CLOSING_EXPOSURE = 0.25 -- plan 1 : exposition ajoutée (nuit lisible : on reconnaît Émile et son geste)
 local FOOT_STEP = 3.5 -- comme UI/PadGuide (relais sans saut à la fin)
-local FOOT_MAX = 18
+local FOOT_MAX = 80 -- la 1re plaque peut être à ~93 m du point d'apparition : les empreintes mènent jusqu'à elle
 local FOOT_CLOSE = 7.5
-local LAMP_SCALE = 3 -- lampadaires vus de loin (plan 2)
+local LAMP_SCALE = 3 -- lampadaires vus de loin (plan de la Lueur)
+local WALK_DISTANCE = 10 -- studs parcourus par la copie de l'avatar (plan 5)
+local SNOW_PRINT = Color3.fromRGB(196, 207, 224) -- traces de pas dans la neige
+local LIFT_TRAVEL = 14 -- studs : le vieux siège remonte le long du câble (plan 6d)
 
 local OpeningScene = {}
 
@@ -71,19 +76,42 @@ end
 
 -- ===== Repères du monde =====
 
-type Plate = { position: Vector3, padId: string, price: number, parts: { BasePart } }
+-- `parts` / `guis` : plaques du joueur (courantes et aperçus, avec leur petit prix) cachées localement pendant la scène.
+type Plate = { position: Vector3, padId: string, price: number, parts: { BasePart }, guis: { BillboardGui } }
+
+-- Place de repli de la 1re plaque (Art absent ou serveur en retard) : celle du 1er bouton (Utilities/PadPlaces).
+local function fallbackPlate(ctx: SceneContext): (Vector3, string)
+	local first = EconomyProgression.Pads[1]
+	local place = if first then PadPlaces.Place(first) else nil
+	if first and place then
+		return ctx.toWorld(place.at.X, place.at.Y), first.id
+	end
+	local spawn = ValleyTemplate.Spawn
+	return ctx.toWorld(spawn.X, spawn.Y), "OpenSlope"
+end
 
 local function findPlate(ctx: SceneContext): Plate
 	local station = ctx.world.station
-	local fallbackSpot = ValleyTemplate.Spots.PadWork
+	local fallbackPosition, fallbackId = fallbackPlate(ctx)
 	local plate: Plate = {
-		position = ctx.toWorld(fallbackSpot.x, fallbackSpot.z),
-		padId = "OpenSlope",
+		position = fallbackPosition,
+		padId = fallbackId,
 		price = 0,
 		parts = {},
+		guis = {},
 	}
 	if station then
 		for _, child in station:GetChildren() do
+			if child:IsA("Model") and typeof(child:GetAttribute(PREVIEWATTR.PreviewId)) == "string" then
+				for _, descendant in child:GetDescendants() do
+					if descendant:IsA("BasePart") then
+						table.insert(plate.parts, descendant)
+					elseif descendant:IsA("BillboardGui") then
+						table.insert(plate.guis, descendant)
+					end
+				end
+				continue
+			end
 			local padId = child:GetAttribute(PADATTR.PadId)
 			if child:IsA("Model") and typeof(padId) == "string" then
 				for _, descendant in child:GetDescendants() do
@@ -250,17 +278,20 @@ end
 
 function OpeningScene.StreamPoints(ctx: SceneContext): { Vector3 }
 	local gare = Heritage.Specs.OldStation
-	local counter = ValleyTemplate.Spots.Counter
-	-- Plan 3 (E2) : le vrai siège du vieux télésiège (x ≈ -125 m) doit être chargé pour être montré.
-	local localPivot = HeritageModels.HangingChairPivot()
-	local base = chairTemplateBase(ctx)
-	local chair = if localPivot then (base * localPivot).Position else base.Position
-	return {
+	local rental = ValleyTemplate.Emplacements.Rental_A
+	local points = {
 		ctx.toWorld(gare.x, gare.z),
-		ctx.toWorld(0, 480),
-		ctx.toWorld(counter.x, counter.z),
-		chair,
+		ctx.toWorld(0, 480), -- vue du sommet (Lueur)
+		ctx.toWorld(-40, 175), -- survol du matin (plan 4)
+		ctx.toWorld(rental.x, rental.z), -- montage (plan 6) et vallée animée
 	}
+	if ctx.sequence.beats.ChairFrom ~= nil then
+		-- Plans 2 et 6d : le vrai siège du vieux télésiège (x ≈ -125 m) doit être chargé pour être montré.
+		local localPivot = HeritageModels.HangingChairPivot()
+		local base = chairTemplateBase(ctx)
+		table.insert(points, if localPivot then (base * localPivot).Position else base.Position)
+	end
+	return points
 end
 
 -- ===== Petites aides =====
@@ -269,6 +300,16 @@ local function setLocalHidden(parts: { BasePart }, hidden: boolean)
 	for _, part in parts do
 		if part.Parent then
 			part.LocalTransparencyModifier = if hidden then 1 else 0
+		end
+	end
+end
+
+-- Plaques et petits prix des aperçus (BillboardGui serveur : Enabled changé localement, rendu à la fin).
+local function setPlateHidden(plate: Plate, hidden: boolean)
+	setLocalHidden(plate.parts, hidden)
+	for _, gui in plate.guis do
+		if gui.Parent then
+			gui.Enabled = not hidden
 		end
 	end
 end
@@ -306,6 +347,18 @@ end
 
 -- ===== Construction =====
 
+-- Pièces d'un modèle rendues inertes (accessoires de scène).
+local function inertParts(model: Instance)
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.Anchored = true
+			descendant.CanCollide = false
+			descendant.CanQuery = false
+			descendant.CanTouch = false
+		end
+	end
+end
+
 function OpeningScene.Build(ctx: SceneContext): Scene
 	local world = ctx.world
 	local seq = ctx.sequence
@@ -315,61 +368,64 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 	local up = Vector3.yAxis
 	local valleyZ = flat(origin:VectorToWorldSpace(Vector3.zAxis))
 	local downhill = -valleyZ
+	local never = math.huge
+	-- Instant d'un repère (absent de la version courte : jamais).
+	local function beat(name: string): number
+		local value = beats[name]
+		return if typeof(value) == "number" then value else never
+	end
+	local function between(t: number, from: string, to: string): boolean
+		return t >= beat(from) and t < beat(to)
+	end
 
 	local landing, focus = OpeningScene.Landing(ctx)
 	local plate = findPlate(ctx)
 	local gare = findGare(ctx)
 	local outward = gare.outward
-	local right = outward:Cross(up)
 
 	-- Sujets.
 	local emilePos = onGround(ctx, gare.center + outward * 3.5)
-	local marcelPos = onGround(ctx, gare.center + outward * 5 - right * 6)
-	local signSpec = Heritage.Specs.ClosedSign
-	local signPos = ctx.toWorld(signSpec.x, signSpec.z)
-	-- Plan 3 (E2) : siège du vrai vestige ; trajet le long de la vieille ligne, côté +X (hors des pylônes et des
-	-- câbles : 8 puis 6 studs du câble), puis virage vers le quai. Line1 : 40 m sous le siège ; Line2 : 20 m sous le
-	-- pylône du bas ; Line3 : à mi-chemin du point d'approche de Marcel (Marcel(14, _, -24) de Config/CinematicShots).
-	local chair = findChair(ctx)
-	local chairSpec = Heritage.Specs.OldChairlift
-	local downLine = -flat(chair.pivot.LookVector)
-	local chairLocal = chair.base:PointToObjectSpace(chair.pivot.Position)
-	local marcelCF = facing(marcelPos, outward)
-	local approach = onGround(ctx, pointOf(marcelCF, 14, 0, -24))
-	local line1 = onGround(ctx, chair.base * Vector3.new(chairLocal.X + 8, 0, chairLocal.Z - 100))
-	local line2 = onGround(ctx, chair.base * Vector3.new(chairLocal.X + 6, 0, -chairSpec.size.Y / 2 - 50))
-	local line3 = onGround(ctx, line2:Lerp(approach, 0.5))
 	local summit = summitPosition(ctx)
 	local padCF = facing(plate.position, downhill)
+	local feet = onGround(ctx, world.root.Position)
+	local toPlate = Vector3.new(plate.position.X - feet.X, 0, plate.position.Z - feet.Z)
+	local meetCF = facing(feet, if toPlate.Magnitude > 2 then toPlate else ctx.gameCamera.LookVector)
+	-- Montage « demain » : tout se joue sur la place de la cabane de location (Rental_A) : une plaque-accessoire
+	-- devant elle s'enfonce et la cabane sort de la neige derrière (indépendant de la place de la vraie 1re plaque).
 	local rentalSpot = ValleyTemplate.Emplacements.Rental_A -- place de la location du Réveil (B6)
 	local rentalCenter = ctx.toWorld(rentalSpot.x, rentalSpot.z)
 	local rentalSpec = Buildings.Specs.Rental
 	local rentalDepth = if rentalSpec then rentalSpec.footprint.Y else 14
 	local rentalFront = onGround(ctx, rentalCenter + downhill * (rentalDepth / 2))
-	local counterSpot = ValleyTemplate.Spots.Counter
-	local counterPos = onGround(ctx, ctx.toWorld(counterSpot.x, counterSpot.z) + valleyZ * 3)
+	local buildPlate = onGround(ctx, rentalFront + downhill * 12)
+	local rentalCF = facing(rentalFront, downhill)
+	local useChair = beats.ChairFrom ~= nil or beats.LiftFrom ~= nil
+	local chair = findChair(ctx)
+	local downLine = -flat(chair.pivot.LookVector)
 	local subjects: { [string]: CFrame } = {
 		Emile = facing(emilePos, -outward),
-		Marcel = marcelCF,
-		Sign = facing(signPos, outward),
 		Seat = facing(chair.pivot.Position, downLine), -- point d'accroche sur le câble, face au bas de la ligne
-		Line1 = facing(line1, line2 - line1),
-		Line2 = facing(line2, line3 - line2),
-		Line3 = facing(line3, approach - line3),
 		Summit = facing(summit, -valleyZ),
+		Meet = meetCF,
+		Build = facing(buildPlate, rentalCenter - buildPlate),
 		Pad = padCF,
-		Rental = facing(rentalFront, downhill),
-		Counter = facing(counterPos, downhill),
+		Rental = rentalCF,
 		Land = facing(focus, plate.position - focus),
 	}
 
-	-- Éclairage (local) : nuit, puis couleurs chaudes du plan 4.
+	-- Éclairage (local) : nuit (plans 1 à 3), teinte du matin (plan 4), couleurs chaudes du montage (plan 6).
 	local savedClock = Lighting.ClockTime
 	local night = colorEffect("MET_CinematicNight", {
 		Brightness = -0.12,
 		Contrast = 0.15,
 		Saturation = -0.7,
 		TintColor = Color3.fromRGB(175, 195, 235),
+	})
+	local morning = colorEffect("MET_CinematicMorning", {
+		Brightness = 0.04,
+		Contrast = 0.06,
+		Saturation = 0.15,
+		TintColor = Color3.fromRGB(255, 242, 222),
 	})
 	local warm = colorEffect("MET_CinematicWarm", {
 		Brightness = 0.03,
@@ -402,16 +458,61 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 	Props.Place(emile, subjects.Emile)
 	local realCurtain: { BasePart } = if gare.real then { gare.real } else {}
 	setLocalHidden(realCurtain, true)
+	-- Lumières chaudes du plan 1 (retour en Play du 2026-12-07 : plan trop sombre) : la lanterne de la gare au-dessus
+	-- du rideau, visible dans l'image, et une lumière d'appoint derrière Émile, côté caméra, qui éclaire son dos,
+	-- son écharpe rouge et ses bras levés. Retirées avec Émile à la fin du plan.
+	local closingLights = Instance.new("Folder")
+	closingLights.Name = "ClosingLights"
+	closingLights.Parent = Props.Folder()
+	local doorLamp = Props.Part(
+		closingLights,
+		"Prop_DoorLamp",
+		Vector3.new(0.7, 0.9, 0.7),
+		CFrame.new(curtainTop + up * 1.2 + outward * 0.6 + outward:Cross(up) * (gare.width / 2 + 0.6)),
+		Props.Colors.Warm,
+		Enum.Material.Neon
+	)
+	local doorLight = Instance.new("PointLight")
+	doorLight.Color = Props.Colors.Warm
+	doorLight.Range = 26
+	doorLight.Brightness = 2.5
+	doorLight.Shadows = true
+	doorLight.Parent = doorLamp
+	local fill = Props.Part(
+		closingLights,
+		"Prop_FillLight",
+		Vector3.one * 0.2,
+		subjects.Emile * CFrame.new(2, 5.5, 3.5),
+		Props.Colors.Warm
+	)
+	fill.Transparency = 1
+	local fillLight = Instance.new("PointLight")
+	fillLight.Color = Color3.fromRGB(255, 214, 160)
+	fillLight.Range = 14
+	fillLight.Brightness = 2.5
+	fillLight.Parent = fill
+	local savedExposure = Lighting.ExposureCompensation
+	local closingLit = false
+	local function setClosingLit(on: boolean)
+		if on == closingLit then
+			return
+		end
+		closingLit = on
+		Lighting.ExposureCompensation = savedExposure + (if on then CLOSING_EXPOSURE else 0)
+		-- Nuit plus douce pendant le plan 1 (les plans 2 et 3 gardent la nuit profonde).
+		night.Brightness = if on then 0 else -0.12
+		night.Saturation = if on then -0.4 else -0.7
+	end
+	-- Allumé par la 1re image (update) : rien n'est changé si la construction de la scène échoue plus loin.
 
-	-- Plan 2 : deux vieux lampadaires sur la ligne du regard, la Lueur au sommet.
+	-- Plan « La Lueur » : deux vieux lampadaires sur la ligne du regard, la Lueur au sommet.
 	local view = ctx.toWorld(0, 480) + up * 200
 	local lamps: { Model } = {}
 	for _, fraction in { 0.42, 0.5 } do
 		local p = view:Lerp(summit, fraction)
 		local ground = onGround(ctx, p)
-		local lineY = p.Y
 		local distance = (p - view).Magnitude
-		local bottom = lineY - distance * math.tan(math.rad(25)) * 0.7
+		local bottom = p.Y - distance * math.tan(math.rad(25)) * 0.7
 		local base = if ground.Y >= bottom then ground else Vector3.new(p.X, bottom, p.Z)
 		local lamp = Props.StreetLamp(CFrame.new(base))
 		lamp:ScaleTo(LAMP_SCALE)
@@ -421,46 +522,35 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 	local glowCore = glow:FindFirstChild("Core") :: BasePart?
 	local glowSize = if glowCore then glowCore.Size else Vector3.one * 14
 
-	-- Plan 3 : Marcel, la lettre, le vieux siège suspendu.
-	local marcel = Props.Mannequin("Marcel", {
-		skin = Props.Colors.SkinOld,
-		coat = Props.Colors.Brown,
-		pants = Props.Colors.Charcoal,
-		hat = Props.Colors.Charcoal,
-		moustache = true,
-		lantern = true,
-		notebook = true,
-	})
-	Props.Place(marcel, subjects.Marcel)
-	local letter = Props.Letter(ctx.text("Letter"))
-	local letterCamera = marcelPos + up * 5 + outward * 7
-	-- Le siège du vrai vestige se balance autour de sa pince (axe en travers du câble) : ses pièces sont déplacées
-	-- LOCALEMENT (rien n'est répliqué) et remises à leur place à la fin du plan 3 ou au nettoyage. Repli : siège-
-	-- accessoire pendu entre les deux sommets de la portée (Props.HangingSeat : câble, pylône, siège).
+	-- Vieux siège (plan 2 : balancé ; plan 6d : il repart le long du câble). Pièces du VRAI vestige déplacées
+	-- LOCALEMENT (rien n'est répliqué) et remises à leur place au retour au présent ou au nettoyage. Repli : siège-
+	-- accessoire pendu entre les deux sommets de la portée.
 	local seatModel: Model? = nil
 	local seatFrame = chair.pivot
 	local swinging: { { part: BasePart, rel: CFrame, home: CFrame } } = {}
 	local function addSwinging(part: BasePart)
 		table.insert(swinging, { part = part, rel = seatFrame:ToObjectSpace(part.CFrame), home = part.CFrame })
 	end
-	local realChair = chair.real
-	if realChair then
-		for _, part in realChair:GetDescendants() do
-			if part:IsA("BasePart") and part.Name ~= HeritageModels.ChairPivotName then
-				addSwinging(part)
+	if useChair then
+		local realChair = chair.real
+		if realChair then
+			for _, part in realChair:GetDescendants() do
+				if part:IsA("BasePart") and part.Name ~= HeritageModels.ChairPivotName then
+					addSwinging(part)
+				end
 			end
-		end
-	else
-		local model, _, middle = Props.HangingSeat(chair.topA, chair.topB, chair.groundA)
-		seatModel = model
-		seatFrame = CFrame.lookAt(middle, middle + flat(chair.pivot.LookVector))
-		-- Tout ce qui pend se balance (remplaçant : Seat, Hanger ; modèle P7 : Seat, Hanger, Frame, SeatSnow).
-		for _, part in model:GetDescendants() do
-			if part:IsA("BasePart") and part.Name ~= "Cable" and part.Name ~= "Pylon" then
-				addSwinging(part)
+		else
+			local model, _, middle = Props.HangingSeat(chair.topA, chair.topB, chair.groundA)
+			seatModel = model
+			seatFrame = CFrame.lookAt(middle, middle + flat(chair.pivot.LookVector))
+			for _, part in model:GetDescendants() do
+				if part:IsA("BasePart") and part.Name ~= "Cable" and part.Name ~= "Pylon" then
+					addSwinging(part)
+				end
 			end
 		end
 	end
+	local chairHome = true
 	local function restoreChair()
 		for _, entry in swinging do
 			if entry.part.Parent then
@@ -474,94 +564,171 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 			prop:Destroy()
 		end
 	end
+	local function poseChair(offset: Vector3, angle: number)
+		chairHome = false
+		local pivot = (seatFrame + offset) * CFrame.Angles(angle, 0, 0)
+		for _, entry in swinging do
+			if entry.part.Parent then
+				entry.part.CFrame = pivot * entry.rel
+			end
+		end
+	end
+	local liftPowder, liftEmitter = Props.Powder(seatFrame * CFrame.new(0, -3, 0))
 
-	-- Plan 4 : plaque, copies de l'avatar, cabane qui sort de la neige, skieurs, comptoir et pièce.
-	local future = Instance.new("Folder")
-	future.Name = "Future"
-	future.Parent = Props.Folder()
-	local plaque = Props.Plaque(padCF)
-	plaque.Parent = future
-	local copyPad, rootHeight = Props.AvatarCopy(world.character)
-	local copyCounter = Props.AvatarCopy(world.character)
-	local fallbackPad: Props.Rig? = nil
-	local fallbackCounter: Props.Rig? = nil
-	if copyPad == nil then
-		fallbackPad = Props.Mannequin("Avatar", { coat = Props.Colors.Red })
+	-- Plan 5 : la copie de l'avatar arrive dans la neige (animations du personnage si possible), Marcel lui tend la
+	-- lettre d'Émile. Le vrai personnage est seulement masqué localement pendant ce plan.
+	-- Dossier hors du monde jusqu'au plan 5 (rien n'apparaît dans les vues lointaines d'avant) ; animations chargées
+	-- à ce moment (un Animator doit être dans le monde pour charger une animation).
+	local meetFolder = Instance.new("Folder")
+	meetFolder.Name = "Meet"
+	local walker, rootHeight = Props.AvatarCopy(world.character)
+	local walkerRig: Props.Rig? = nil
+	local animationIds = Props.AnimationIds(world.character)
+	local tracks: { [string]: AnimationTrack } = {}
+	if walker then
+		walker.Parent = meetFolder
+	else
+		local rig = Props.Mannequin("Avatar", { coat = Props.Colors.Red })
+		rig.model.Parent = meetFolder
+		walkerRig = rig
 	end
-	if copyCounter == nil then
-		fallbackCounter = Props.Mannequin("Avatar", { coat = Props.Colors.Red })
+	local function placeWalker(feetCF: CFrame)
+		if walker then
+			placeByRoot(walker, feetCF * CFrame.new(0, rootHeight, 0))
+		elseif walkerRig then
+			Props.Place(walkerRig, feetCF)
+		end
 	end
-	local padPowder, padEmitter = Props.Powder(padCF * CFrame.new(0, 0.6, -3))
-	local cabin = BuildingModels.Create("Rental", 1)
+	local walkFrom = onGround(ctx, pointOf(meetCF, 0, 0, WALK_DISTANCE))
+	placeWalker(facing(walkFrom, meetCF.LookVector))
+	local marcel = Props.Mannequin("Marcel", {
+		skin = Props.Colors.SkinOld,
+		coat = Props.Colors.Brown,
+		pants = Props.Colors.Charcoal,
+		hat = Props.Colors.Charcoal,
+		moustache = true,
+	})
+	marcel.model.Parent = meetFolder
+	local marcelPos = onGround(ctx, pointOf(meetCF, 1.2, 0, -5))
+	Props.Place(marcel, facing(marcelPos, feet - marcelPos))
+	local letter = Props.Letter(ctx.text("Letter"))
+	letter.Parent = meetFolder
+	local letterCamera = pointOf(meetCF, 10, 4.5, 1.5)
+	-- Traces de pas dans la neige derrière la copie (apparaissent au fil de la marche).
+	local prints: { { part: BasePart, along: number } } = {}
+	do
+		local along = 1.5
+		local index = 0
+		while along < WALK_DISTANCE do
+			index += 1
+			local point = onGround(ctx, pointOf(meetCF, if index % 2 == 0 then 0.5 else -0.5, 0, WALK_DISTANCE - along))
+			local part = Props.Part(
+				meetFolder,
+				"Prop_SnowPrint",
+				Vector3.new(0.7, 0.06, 1.2),
+				CFrame.lookAt(point + up * 0.04, point + up * 0.04 + flat(meetCF.LookVector)),
+				SNOW_PRINT,
+				Enum.Material.SmoothPlastic
+			)
+			part.Transparency = 1
+			table.insert(prints, { part = part, along = along })
+			along += 1.6
+		end
+	end
+	local walking = false
+	local meetDone = false
+	local realCharacter = characterParts(world.character)
+
+	-- Plan 6 : montage « demain » (seulement dans la version de 21 s).
+	local future: Folder? = nil
+	local futureShown = beats.FutureFrom ~= nil
+	local plaque: Model? = nil
+	local buildCF = subjects.Build
 	local cabinParts: { { part: BasePart, target: CFrame, delay: number } } = {}
 	local cabinDrop = 12
-	if cabin then
-		for _, descendant in cabin:GetDescendants() do
-			if descendant:IsA("BasePart") then
-				descendant.Anchored = true
-				descendant.CanCollide = false
-				descendant.CanQuery = false
-				descendant.CanTouch = false
-			end
-		end
-		cabin:PivotTo(CFrame.new(rentalCenter) * origin.Rotation)
-		local _, size = cabin:GetBoundingBox()
-		cabinDrop = size.Y + 2
-		local index = 0
-		for _, descendant in cabin:GetDescendants() do
-			if descendant:IsA("BasePart") then
-				index += 1
-				table.insert(
-					cabinParts,
-					{ part = descendant, target = descendant.CFrame, delay = ((index * 37) % 10) / 10 * 0.25 }
-				)
-				descendant.CFrame = descendant.CFrame - up * cabinDrop
-			end
-		end
-		cabin.Parent = future
-	end
+	local skiers: { { rig: Props.Rig, from: Vector3, to: Vector3, shown: boolean } } = {}
+	local slopeSkiers: { { rig: Props.Rig, from: Vector3, to: Vector3, shown: boolean } } = {}
+	local coins: { { part: BasePart, from: Vector3, to: Vector3, delay: number } } = {}
+	local platePowder, plateEmitter = Props.Powder(buildCF * CFrame.new(0, 0.6, 0))
 	local cabinPowder, cabinEmitter = Props.Powder(CFrame.new(rentalCenter + up * 1))
-	local skiers: { Props.Rig } = {}
-	for index = 1, 3 do
-		local rig = Props.Mannequin("Skier", {
-			coat = if index == 2 then Props.Colors.Red else Props.Colors.Navy,
-			pants = Props.Colors.Charcoal,
-			hat = if index == 3 then Props.Colors.Red else Props.Colors.White,
-			skis = true,
-		})
-		rig.model.Parent = future
-		table.insert(skiers, rig)
-	end
-	local client = Props.Mannequin("Skier", { coat = Props.Colors.Navy, hat = Props.Colors.Red })
-	client.model.Parent = future
-	local clientCF = subjects.Counter * CFrame.new(0, 0, -7) * CFrame.Angles(0, math.pi, 0)
-	Props.Place(client, clientCF)
-	Props.PoseArm(client, "Right", 80)
-	local coin = Props.Coin()
-	coin.Parent = future
-	local coinFrom = Props.HandOf(client, "Right", 80)
-	local coinTo = (subjects.Counter * CFrame.new(0.6, 3.6, -1.4)).Position
-	local function placeCopy(copy: Model?, fallback: Props.Rig?, feet: CFrame)
-		if copy then
-			placeByRoot(copy, feet * CFrame.new(0, rootHeight, 0))
-			copy.Parent = future
-		elseif fallback then
-			Props.Place(fallback, feet)
-			fallback.model.Parent = future
+	local skierPowder, skierEmitter = Props.Powder(rentalCF * CFrame.new(0, 0.6, -9))
+	if futureShown then
+		-- Hors du monde jusqu'au plan 6 (la plaque-accessoire n'apparaît pas dans les vues d'avant).
+		local folder = Instance.new("Folder")
+		folder.Name = "Future"
+		future = folder
+		local prop = Props.Plaque(buildCF)
+		prop.Parent = folder
+		plaque = prop
+		local cabin = BuildingModels.Create("Rental", 1)
+		if cabin then
+			inertParts(cabin)
+			cabin:PivotTo(CFrame.new(rentalCenter) * origin.Rotation)
+			local _, size = cabin:GetBoundingBox()
+			cabinDrop = size.Y + 2
+			local index = 0
+			for _, descendant in cabin:GetDescendants() do
+				if descendant:IsA("BasePart") then
+					index += 1
+					table.insert(
+						cabinParts,
+						{ part = descendant, target = descendant.CFrame, delay = ((index * 37) % 10) / 10 * 0.25 }
+					)
+					descendant.CFrame = descendant.CFrame - up * cabinDrop
+				end
+			end
+			cabin.Parent = folder
+		end
+		-- 6b : trois skieurs glissent en travers jusque devant la cabane.
+		for index = 1, 3 do
+			local rig = Props.Mannequin("Skier", {
+				coat = if index == 2 then Props.Colors.Red else Props.Colors.Navy,
+				pants = Props.Colors.Charcoal,
+				hat = if index == 3 then Props.Colors.Red else Props.Colors.White,
+				skis = true,
+			})
+			rig.model.Parent = nil
+			local from = onGround(ctx, pointOf(rentalCF, 26 + 3 * index, 0, -10 - 2.5 * index))
+			local to = onGround(ctx, pointOf(rentalCF, -6 + 4 * index, 0, -8 - 2.5 * index))
+			table.insert(skiers, { rig = rig, from = from, to = to, shown = false })
+		end
+		-- 7a : quelques skieurs descendent la pente (vallée animée, vue de loin).
+		for index = 1, 4 do
+			local rig = Props.Mannequin("Skier", {
+				coat = if index % 2 == 0 then Props.Colors.Red else Props.Colors.Navy,
+				pants = Props.Colors.Charcoal,
+				hat = Props.Colors.White,
+				skis = true,
+			})
+			rig.model.Parent = nil
+			local x = -35 + 14 * index
+			table.insert(slopeSkiers, {
+				rig = rig,
+				from = ctx.toWorld(x, 30 + 6 * index),
+				to = ctx.toWorld(x + 6, -25 + 3 * index),
+				shown = false,
+			})
+		end
+		-- 6c : des pièces filent du guichet vers la caméra.
+		for index = 1, 5 do
+			local coin = Props.Coin()
+			coin.Parent = folder
+			coin.Transparency = 1
+			local x = -3 + 1.5 * (index - 1)
+			table.insert(coins, {
+				part = coin,
+				from = pointOf(rentalCF, x, 3, -3),
+				to = pointOf(rentalCF, 1.5 + 0.35 * x, 5.2, -13.5),
+				delay = (index - 1) * 0.07,
+			})
 		end
 	end
-	placeCopy(copyCounter, fallbackCounter, subjects.Counter)
-	placeCopy(copyPad, fallbackPad, padCF * CFrame.new(0, 1.4, 0))
-	coin.CFrame = CFrame.new(coinFrom)
-	for index, rig in skiers do
-		local p = subjects.Rental * CFrame.new(-18 + 7 * index, 0, 24 + 4 * index)
-		Props.Place(rig, facing(onGround(ctx, p.Position), subjects.Rental.RightVector))
-	end
-	local realCharacter = characterParts(world.character)
-	setLocalHidden(plate.parts, true)
+	local plateHidden = true
+	setPlateHidden(plate, true)
+	-- Les vraies plaques (et leurs prix) reviennent au retour au présent (version courte : à la fin de la lettre).
+	local platesBack = if beats.FutureEnd ~= nil then beat("FutureEnd") else beat("MeetEnd")
 
-	-- Plan 5 : empreintes (comme UI/PadGuide), lanterne de la plaque, texte de la plaque.
-	local feet = onGround(ctx, world.root.Position)
+	-- Fin : empreintes lumineuses jusqu'à la 1re plaque (même pas que UI/PadGuide), lanterne, texte de la plaque.
 	local flatToPlate = Vector3.new(plate.position.X - feet.X, 0, plate.position.Z - feet.Z)
 	local footprints: { BasePart } = {}
 	if flatToPlate.Magnitude >= FOOT_CLOSE then
@@ -627,12 +794,11 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 	local labelScale = Instance.new("UIScale")
 	labelScale.Parent = plateLabel
 	local labelEvent: ShotRules.TextEvent =
-		{ id = "PlateLabel", key = "", style = "Bounce", slot = "High", at = beats.PlateLabel, out = 1e9 }
+		{ id = "PlateLabel", key = "", style = "Bounce", slot = "High", at = beat("PlateLabel"), out = 1e9 }
 
 	-- ===== Image par image =====
 
 	local emitted: { [string]: boolean } = {}
-	local futureShown = true
 	local function once(name: string): boolean
 		if emitted[name] then
 			return false
@@ -641,38 +807,95 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 		return true
 	end
 
+	local function play(name: string, fade: number, speed: number)
+		local track = tracks[name]
+		if track and not track.IsPlaying then
+			pcall(function()
+				track:Play(fade, 1, speed)
+			end)
+		end
+	end
+	local function stop(name: string, fade: number)
+		local track = tracks[name]
+		if track and track.IsPlaying then
+			pcall(function()
+				track:Stop(fade)
+			end)
+		end
+	end
+
+	local function finishMeet()
+		if meetDone then
+			return
+		end
+		meetDone = true
+		for _, track in tracks do
+			pcall(function()
+				track:Stop(0)
+			end)
+		end
+		meetFolder:Destroy()
+		setLocalHidden(realCharacter, false)
+	end
+
+	local function finishFuture()
+		if not futureShown then
+			return
+		end
+		futureShown = false
+		local folder = future
+		future = nil
+		if folder then
+			folder:Destroy()
+		end
+		for _, list in { skiers, slopeSkiers } do
+			for _, entry in list do
+				entry.rig.model:Destroy()
+			end
+		end
+	end
+
 	local function update(t: number)
 		local rate = ShotRules.PropRate(slows, t)
 		local camera = Workspace.CurrentCamera
-		-- Nuit (plans 1 et 2), tempête qui suit la caméra.
-		setNight(t < beats.NightEnd)
+		local nightEnd = beat("NightEnd")
+		-- Nuit (plans 1 à 3) ; tempête qui suit la caméra, puis neige qui tombe.
+		setNight(t < nightEnd)
 		storm.TimeScale = rate
-		storm.Rate = if t < 1.5 then 450 elseif t < beats.NightEnd then 120 else 0
+		storm.Rate = if t < beat("StormEnd") then 300 elseif t < nightEnd then 140 else 0
 		if camera then
 			stormHolder.CFrame = camera.CFrame * CFrame.new(0, 6, -16)
 		end
-		-- Rideau : levé, se décroche, tombe au ralenti, frappe le sol sur le temps 3.
-		if t < 1.5 then
-			local u = ShotRules.PropProgress(slows, t, beats.CurtainFrom, beats.CurtainHit)
+		morning.Enabled = beats.MorningEnd ~= nil and t >= nightEnd and t < beat("MorningEnd")
+		warm.Enabled = between(t, "FutureFrom", "WarmEnd")
+		-- Plan 1 : le rideau descend lentement et frappe le sol ; Émile, bras levés, l'accompagne.
+		if t < beat("StormEnd") then
+			local u = ShotRules.PropProgress(slows, t, beat("CurtainFrom"), beat("CurtainHit"))
 			local height = 0.8 + (gare.height - 0.8) * u * u
 			curtain.Size = Vector3.new(gare.width, height, 0.4)
 			curtain.CFrame = CFrame.lookAt(curtainTop - up * (height / 2), curtainTop - up * (height / 2) + outward)
-			local arms = if t < beats.CurtainFrom then 165 elseif t < beats.CurtainHit then 165 - 95 * u else 20
+			local arms = if t < beat("CurtainFrom") then 165 elseif t < beat("CurtainHit") then 165 - 95 * u else 20
 			Props.PoseArm(emile, "Right", arms)
 			Props.PoseArm(emile, "Left", arms)
 		elseif curtain.Parent then
 			curtain:Destroy()
 			emile.model:Destroy()
+			closingLights:Destroy()
 			setLocalHidden(realCurtain, false)
+		end
+		setClosingLit(t < beat("StormEnd"))
+		-- Plan 2 : le siège se balance à son câble.
+		if useChair and between(t, "ChairFrom", "NightEnd") then
+			poseChair(Vector3.zero, math.rad(10) * math.sin(ShotRules.PropTime(slows, t) * 2.6))
 		end
 		-- Lampadaires (s'éteignent l'un après l'autre) et Lueur (s'allume au flash, respire au ralenti).
 		if #lamps > 0 then
-			Props.SetLight(lamps[1], t < beats.LampOff1)
+			Props.SetLight(lamps[1], t < beat("LampOff1"))
 			if lamps[2] then
-				Props.SetLight(lamps[2], t < beats.LampOff2)
+				Props.SetLight(lamps[2], t < beat("LampOff2"))
 			end
 		end
-		local glowOn = t >= beats.GlowOn and t < beats.NightEnd
+		local glowOn = t >= beat("GlowOn") and t < nightEnd
 		halo.Enabled = glowOn
 		if glowCore then
 			glowCore.Transparency = if glowOn then 0 else 1
@@ -681,92 +904,163 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 				light.Enabled = glowOn
 			end
 			local breath = 1
-				+ 0.35 * math.sin(math.pi * ShotRules.PropProgress(slows, t, beats.GlowOn, beats.GlowBreathEnd))
+				+ 0.35 * math.sin(math.pi * ShotRules.PropProgress(slows, t, beat("GlowOn"), beat("GlowBreathEnd")))
 			glowCore.Size = glowSize * breath
 			halo.Size = UDim2.fromOffset(260 * breath, 260 * breath)
 		end
-		if t >= beats.NightEnd and #lamps > 0 then
+		if t >= nightEnd and #lamps > 0 then
 			for _, lamp in lamps do
 				lamp:Destroy()
 			end
 			lamps = {}
 			glow:Destroy()
 		end
-		-- Plan 3 : le siège se balance ; Marcel tend la lettre qui se déplie au ralenti.
-		if t < beats.FutureFrom then
-			local swing = math.rad(12) * math.sin(ShotRules.PropTime(slows, t) * 3.2)
-			local pivot = seatFrame * CFrame.Angles(swing, 0, 0)
-			for _, entry in swinging do
-				if entry.part.Parent then
-					entry.part.CFrame = pivot * entry.rel
+		-- Plan 5 : la copie marche jusqu'aux pieds du vrai personnage ; Marcel tend la lettre qui se déplie.
+		if between(t, "MeetFrom", "MeetEnd") and not meetDone then
+			if meetFolder.Parent == nil then
+				meetFolder.Parent = Props.Folder()
+				local copy = walker
+				if copy then
+					tracks = Props.Animate(copy, animationIds)
 				end
 			end
-			local u = ShotRules.PropProgress(slows, t, beats.LetterFrom, beats.LetterTo)
+			setLocalHidden(realCharacter, true)
+			local walk01 = math.clamp((t - beat("MeetFrom")) / math.max(beat("WalkTo") - beat("MeetFrom"), 1e-3), 0, 1)
+			local eased = 1 - (1 - walk01) ^ 2
+			local traveled = WALK_DISTANCE * eased
+			local bob = if walker == nil and walk01 < 1 then 0.12 * math.abs(math.sin(walk01 * math.pi * 6)) else 0
+			placeWalker(
+				facing(onGround(ctx, pointOf(meetCF, 0, 0, WALK_DISTANCE - traveled)), meetCF.LookVector)
+					* CFrame.new(0, bob, 0)
+			)
+			if walk01 < 1 then
+				if not walking then
+					walking = true
+					play("walk", 0.1, 0.75)
+				end
+			elseif walking then
+				walking = false
+				stop("walk", 0.25)
+				play("idle", 0.25, 1)
+			end
+			for _, entry in prints do
+				entry.part.Transparency = if entry.along <= traveled - 0.8 then 0.15 else 1
+			end
+			local u = ShotRules.PropProgress(slows, t, beat("LetterFrom"), beat("LetterTo"))
 			local arm = 15 + 65 * u
 			Props.PoseArm(marcel, "Right", arm)
 			local hand = Props.HandOf(marcel, "Right", arm)
 			local height = 1.15 + 1.15 * u
 			letter.Size = Vector3.new(1.7, height, 0.05)
-			local center = hand + up * (height / 2 - 0.1) + outward * 0.3
-			letter.CFrame = CFrame.lookAt(center, letterCamera)
-		elseif marcel.model.Parent then
-			marcel.model:Destroy()
-			letter:Destroy()
-			restoreChair()
+			local toWalker = flat(feet - marcelPos)
+			letter.CFrame = CFrame.lookAt(hand + up * (height / 2 - 0.1) + toWalker * 0.3, letterCamera)
+		elseif t >= beat("MeetEnd") then
+			finishMeet()
 		end
-		-- Plan 4 : « demain », couleurs chaudes ; le vrai personnage est masqué localement (sa copie joue).
-		local inFuture = t >= beats.FutureFrom and t < beats.FutureEnd
-		warm.Enabled = inFuture
-		setLocalHidden(realCharacter, inFuture)
-		if inFuture then
-			-- 4a : la botte se pose, la plaque s'enfonce au ralenti (gerbe de poudreuse).
-			local landing01 = math.clamp((t - beats.FutureFrom) / (beats.BootDown - beats.FutureFrom), 0, 1)
-			local lift = 0.9 * (1 - ShotRules.Ease({ name = "Coup" }, landing01))
-			local sink = 0.45 * ShotRules.PropProgress(slows, t, beats.BootDown, beats.PlateTo)
-			plaque:PivotTo(padCF * CFrame.new(0, -sink, 0))
-			placeCopy(copyPad, fallbackPad, padCF * CFrame.new(0, 0.5 + lift - sink, 0))
-			padEmitter.TimeScale = rate
-			if t >= beats.BootDown and once("PadPowder") then
-				padEmitter:Emit(35)
+		-- Plan 6 : montage « demain ».
+		if futureShown and t >= beat("FutureFrom") and t < beat("FutureEnd") then
+			local folder = future
+			if folder and folder.Parent == nil then
+				folder.Parent = Props.Folder()
 			end
-			-- 4b : la cabane sort de la neige pièce par pièce ; trois skieurs passent au fond.
-			local rise = ShotRules.PropProgress(slows, t, 5.5, beats.CabinTo)
+			-- 6a : la plaque s'enfonce (gerbe de poudreuse), la cabane sort de la neige pièce par pièce.
+			local plaqueModel = plaque
+			if plaqueModel then
+				local sink = 0.45 * ShotRules.PropProgress(slows, t, beat("PlateFrom"), beat("PlateTo"))
+				plaqueModel:PivotTo(buildCF * CFrame.new(0, -sink, 0))
+			end
+			plateEmitter.TimeScale = rate
+			if t >= beat("PlateFrom") and once("PlatePowder") then
+				plateEmitter:Emit(35)
+			end
+			local rise = ShotRules.PropProgress(slows, t, beat("CabinFrom"), beat("CabinTo"))
 			for _, entry in cabinParts do
 				local local01 = math.clamp((rise - entry.delay) / 0.75, 0, 1)
-				local eased = 1 - (1 - local01) ^ 3
-				entry.part.CFrame = entry.target - up * (cabinDrop * (1 - eased))
+				local easedRise = 1 - (1 - local01) ^ 3
+				entry.part.CFrame = entry.target - up * (cabinDrop * (1 - easedRise))
 			end
-			cabinEmitter.TimeScale = rate
-			if t >= 5.5 and once("CabinPowder") then
+			if t >= beat("CabinFrom") and once("CabinPowder") then
 				cabinEmitter:Emit(25)
 			end
-			if t >= beats.CabinTo and once("CabinPouf") then
+			if t >= beat("CabinTo") and once("CabinPouf") then
 				cabinEmitter:Emit(30)
 			end
-			local walk = ShotRules.PropProgress(slows, t, 5.5, 6.0)
-			for index, rig in skiers do
-				local p = subjects.Rental * CFrame.new(-18 + 7 * index + 10 * walk, 0, 24 + 4 * index)
-				Props.Place(rig, facing(onGround(ctx, p.Position), subjects.Rental.RightVector))
+			-- 6b : les skieurs arrivent (freinage) et soulèvent la neige en s'arrêtant.
+			if t >= beat("SkiersFrom") then
+				local u = ShotRules.PropProgress(slows, t, beat("SkiersFrom"), beat("SkiersTo"))
+				local glide = 1 - (1 - u) ^ 3
+				for _, entry in skiers do
+					if not entry.shown then
+						entry.shown = true
+						entry.rig.model.Parent = future
+					end
+					local p = onGround(ctx, entry.from:Lerp(entry.to, glide))
+					Props.Place(entry.rig, facing(p, entry.to - entry.from))
+				end
+				if t >= beat("SkiersTo") and once("SkierPowder") then
+					skierEmitter:Emit(30)
+				end
 			end
-			-- 4c : la pièce saute et tourne au ralenti jusqu'à la main de l'avatar.
-			local u = ShotRules.PropProgress(slows, t, beats.CoinFrom, beats.CoinTo)
-			local position = coinFrom:Lerp(coinTo, u) + up * (3.2 * math.sin(math.pi * u))
-			coin.CFrame = CFrame.new(position) * CFrame.Angles(0, ShotRules.PropTime(slows, t) * 14, 0)
-		elseif t >= beats.FutureEnd and futureShown then
-			futureShown = false
-			future:Destroy()
-			padPowder:Destroy()
-			cabinPowder:Destroy()
-			setLocalHidden(plate.parts, false)
+			-- 6c : les pièces filent en tournant, l'une après l'autre.
+			local coinSpan = math.max(beat("CoinTo") - beat("CoinFrom"), 1e-3)
+			for _, entry in coins do
+				local start = beat("CoinFrom") + entry.delay
+				local u = math.clamp((t - start) / (coinSpan - 0.28), 0, 1)
+				local visible = t >= start and t < beat("CoinTo") + 0.1
+				entry.part.Transparency = if visible then 0 else 1
+				local position = entry.from:Lerp(entry.to, u) + up * (2.5 * math.sin(math.pi * u))
+				entry.part.CFrame = CFrame.new(position) * CFrame.Angles(0, t * 14 + entry.delay * 20, 0)
+			end
+			-- 6d : le télésiège repart (léger recul du siège au démarrage, la neige tombe du siège).
+			if useChair and t >= beat("LiftFrom") then
+				local u = math.clamp((t - beat("LiftFrom")) / math.max(beat("LiftTo") - beat("LiftFrom"), 1e-3), 0, 1)
+				local travel = LIFT_TRAVEL * u * u * (3 - 2 * u)
+				poseChair(-downLine * travel, math.rad(-9) * math.sin(math.pi * math.min(u * 1.6, 1)))
+				if once("LiftPowder") then
+					liftEmitter:Emit(30)
+				end
+			end
+			-- 7a : skieurs sur la pente.
+			if t >= beat("SlopeFrom") then
+				local u =
+					math.clamp((t - beat("SlopeFrom")) / math.max(beat("FutureEnd") - beat("SlopeFrom"), 1e-3), 0, 1)
+				for _, entry in slopeSkiers do
+					if not entry.shown then
+						entry.shown = true
+						entry.rig.model.Parent = future
+					end
+					local p = onGround(ctx, entry.from:Lerp(entry.to, u))
+					Props.Place(entry.rig, facing(p, entry.to - entry.from))
+				end
+			end
+		elseif futureShown and t >= beat("FutureEnd") then
+			finishFuture()
+			if useChair and not chairHome then
+				chairHome = true
+				restoreChair()
+			end
 		end
-		-- Plan 5 : lanterne qui s'allume, empreintes en stop motion, texte de la plaque en Rebond 12.
-		if t >= beats.LanternOn then
-			local pulse = math.clamp((t - beats.LanternOn) / 0.6, 0, 1)
+		if useChair and not chairHome and t >= nightEnd and t < beat("LiftFrom") then
+			-- Entre la nuit et le montage : siège immobile à sa place.
+			chairHome = true
+			for _, entry in swinging do
+				if entry.part.Parent then
+					entry.part.CFrame = entry.home
+				end
+			end
+		end
+		if plateHidden and t >= platesBack then
+			plateHidden = false
+			setPlateHidden(plate, false)
+		end
+		-- Fin : lanterne qui s'allume, empreintes en stop motion jusqu'à la plaque, texte de la plaque en Rebond 12.
+		if t >= beat("LanternOn") then
+			local pulse = math.clamp((t - beat("LanternOn")) / 0.6, 0, 1)
 			lantern.Transparency = 0.35 + 0.5 * pulse
 			lanternLight.Brightness = 3 * (1 - 0.5 * pulse)
-			local frames = ShotRules.Frame(t - beats.LanternOn)
+			local frames = ShotRules.Frame(t - beat("LanternOn"))
 			local total = #footprints
-			local span = math.max(ShotRules.Frame(beats.FootprintsTo - beats.LanternOn), 1)
+			local span = math.max(ShotRules.Frame(beat("FootprintsTo") - beat("LanternOn")), 1)
 			local shown = math.min(total, math.ceil(total * (frames + 1) / span))
 			for index, part in footprints do
 				part.Transparency = if index <= shown then 0.3 else 1
@@ -783,13 +1077,22 @@ function OpeningScene.Build(ctx: SceneContext): Scene
 	end
 
 	local function cleanup()
+		setClosingLit(false)
 		setNight(false)
 		night:Destroy()
+		morning:Destroy()
 		warm:Destroy()
 		setLocalHidden(realCurtain, false)
-		setLocalHidden(plate.parts, false)
+		setPlateHidden(plate, false)
+		finishMeet()
+		finishFuture()
 		setLocalHidden(realCharacter, false)
 		restoreChair()
+		for _, holder in { platePowder, cabinPowder, skierPowder, liftPowder } do
+			if holder.Parent then
+				holder:Destroy()
+			end
+		end
 	end
 
 	return {

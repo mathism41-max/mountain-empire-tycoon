@@ -1,6 +1,8 @@
 --!strict
 -- PadRules : règles PURES des boutons au sol du Réveil de la station (étude §4.1 à §4.3, DEC-040) : phase effective, boutons visibles (un chantier et un petit plus), état Locked / Open, contrôle d'achat, attributs. Propriétaire : lead-luau-developer.
 -- Aucun service ni Instance : testé par tests/unit/RefonteB2.spec. Appliqué par PadService (serveur, autorité).
+-- Plaques montrées (2026-12-07, test PS5 du créateur) : la courante + les suivantes du parcours, 3 au plus (Shown) ;
+-- leur position vient de Utilities/PadPlaces (à l'emplacement de l'objet acheté).
 -- Configuration injectable ; par défaut Config/EconomyProgression.Pads (VIDE tant que l'économie ne l'a pas remplie :
 -- aucun bouton, et la phase effective est alors "FreeBuild" pour ne bloquer aucun joueur).
 -- DEC-048 (2026-12-07) : la « construction libre » devient une construction par EMPLACEMENTS prédéfinis (tâche à part) ;
@@ -91,6 +93,91 @@ function PadRules.CanBuy(
 		return false, "Locked", spec
 	end
 	return true, nil, spec
+end
+
+-- ===== Plaques montrées : la courante + les suivantes du parcours (décision du créateur, test PS5 du 2026-12-07) =====
+-- Parcours : les chantiers dans l'ordre de la Config, chaque petit plus inséré juste après le dernier bouton de son
+-- `requires` (jamais avant le petit plus précédent) : l'ordre où ils deviennent achetables.
+-- Montrées (au plus MaxShown) : les plaques COURANTES (achetables, panneau normal : le premier chantier non acheté, et
+-- le premier petit plus non acheté si son `requires` est rempli), puis des APERÇUS (non achetables, prix discret) :
+-- les boutons suivants du parcours, non achetés, jusqu'à MaxShown plaques. Les autres restent cachées.
+
+PadRules.MaxShown = 3
+
+export type ShownPad = { spec: PadSpec, preview: boolean }
+
+function PadRules.Route(config: ProgressionConfig?): { PadSpec }
+	local pads = (config or DEFAULT).Pads
+	local key: { [string]: number } = {}
+	local order: { [string]: number } = {}
+	local workCount = 0
+	for index, spec in pads do
+		order[spec.id] = index
+		if spec.lane == "Work" then
+			workCount += 1
+			key[spec.id] = workCount * 1000
+		end
+	end
+	local previous = 0
+	for _, spec in pads do
+		if spec.lane ~= "Work" then
+			local value = previous + 1
+			for _, id in spec.requires or {} do
+				local required = key[id]
+				if required ~= nil then
+					value = math.max(value, required + 1)
+				end
+			end
+			key[spec.id] = value
+			previous = value
+		end
+	end
+	local route = table.clone(pads)
+	table.sort(route, function(a: PadSpec, b: PadSpec): boolean
+		local ka, kb = key[a.id], key[b.id]
+		if ka ~= kb then
+			return ka < kb
+		end
+		return order[a.id] < order[b.id]
+	end)
+	return route
+end
+
+local function requiresMet(spec: PadSpec, onboarding: OnboardingData): boolean
+	for _, id in spec.requires or {} do
+		if onboarding.pads[id] == nil then
+			return false
+		end
+	end
+	return true
+end
+
+-- Plaques à poser (courantes d'abord, puis aperçus dans l'ordre du parcours). Rien hors du Réveil.
+function PadRules.Shown(onboarding: OnboardingData, config: ProgressionConfig?): { ShownPad }
+	local shown: { ShownPad } = {}
+	if not PadRules.IsActive(onboarding, config) then
+		return shown
+	end
+	local visible = PadRules.Visible(onboarding, config)
+	local current: { [string]: boolean } = {}
+	local work, small = visible.Work, visible.Small
+	if work then
+		table.insert(shown, { spec = work, preview = false })
+		current[work.id] = true
+	end
+	if small and requiresMet(small, onboarding) then
+		table.insert(shown, { spec = small, preview = false })
+		current[small.id] = true
+	end
+	for _, spec in PadRules.Route(config) do
+		if #shown >= PadRules.MaxShown then
+			break
+		end
+		if onboarding.pads[spec.id] == nil and not current[spec.id] then
+			table.insert(shown, { spec = spec, preview = true })
+		end
+	end
+	return shown
 end
 
 -- Attribut PadsVisible : « idChantier,idPetitPlus » ("" pour une voie vide).

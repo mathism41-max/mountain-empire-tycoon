@@ -31,7 +31,7 @@ Référence 1280 × 720, `UIScale`, zone sûre TV : `CoreUISafeInsets` + **64 px
 | Bas gauche, au-dessus du solde | **Skieurs** (pictogramme + nombre) | skieurs présents ; « +6 » en vert quand un groupe arrive. **Pas de revenu par seconde** (D11, DEC-041) | — | — | — |
 | Gauche, colonne de 4 | **Cadeau du jour** (paquet) | pastille rouge « 1 » si un cadeau attend | croix droite | R | appui |
 | | **Journal** (carnet) | pastille si mission nouvelle | croix gauche | J | appui |
-| | **Ma station** (sapin étoilé) : onglets Arbre · Équipe · Tableau | pastille si un nœud ou une amélioration d'employé est achetable | croix haut | N | appui |
+| | **Ma station** (sapin étoilé) : onglets Arbre · Équipe · Station | pastille si un nœud ou une amélioration d'employé est achetable | croix haut | N | appui |
 | | **Paramètres** (roue) | — | croix bas | P | appui |
 | Droite, colonne sous les étoiles et le niveau | **Boosts** ×2 argent et Vitesse | « Gratuit ×1 » en stock, « Jour 2 » / « Dans 19 h » s'il est épuisé ; **pendant l'effet** : anneau doré + minuteur « 2:41 » (remplace les pastilles du bas, supprimées le 2026-12-07) | croix droite (glyphe dessiné si un boost est en stock) | R | appui |
 | Haut centre | **Planche d'avancement** « Réveil de la station » | barre + « 9 / 30 » ; à droite le carnet d'Émile avec cadenas = le but | — | — | — |
@@ -171,7 +171,7 @@ Remplace l'ancien menu à 5 onglets et pose libre (version 0.2). Spec de jeu : `
 | Poser un décor | **4**, puis **1** par décor | Triangle · L1 (Décor) · Croix · Croix |
 
 ## 10. Arbre de compétences (cadre e, forme seulement)
-- **Ouverture** : croix haut (« Ma station »), onglets **L1 / R1** : Arbre · Équipe (§10 bis) · Tableau (l'actuel panneau de la station : forfait, remontées).
+- **Ouverture** : croix haut (« Ma station »), onglets **L1 / R1** : Arbre · Équipe (§10 bis) · Station (le panneau de la station DANS la fenêtre, `UI/StationBoardView` : note et réputation, forfait, remontées, beauté des 3 lieux, 4 critères de service, neige, bouton « Damer la piste », prochaine chose à faire). Retour PS5 du créateur (2026-12-07) : l'ancien onglet « Tableau » refermait la fenêtre et laissait le panneau ouvert en permanence au centre-droit du HUD, par-dessus le prochain achat ; il n'apparaît plus dans le HUD qu'en construction (jauges de beauté).
 - **Forme** : un **grand sapin** dessiné en fond ; tronc = « Station d'Émile » ; 3 branches de bas en haut : **Accueil** (venue des skieurs), **Remontées** (débit), **Services** (location, buvette). Nœuds ronds de 64 px reliés par des traits ; acquis = or + trait doré, achetable = contour Lanterne + pastille, verrouillé = gris + cadenas. Le sommet (étoile) est un gros nœud de fin de branche.
 - **Fiche à droite** : icône, nom, effet (« + [A1] % de skieurs à l'arrivée »), coût dans la monnaie de l'arbre [A1], condition.
 - **Touches** : stick gauche ou croix = passer d'un nœud à l'autre, Croix = débloquer (le nœud s'allume, la lumière court le long du trait jusqu'aux nœuds suivants), Rond = fermer.
@@ -240,7 +240,7 @@ Vibrations : celles de `GAME_FEEL.md` §2 ; nouveaux événements alignés (acha
 Tranché : boosts **gratuits seulement**, version Robux suspendue (D11 maintenue, synthèse du 2026-12-07 §7).
 
 ## 14. Propositions au Lead Luau (plus tard, après validation)
-1. Actions d'entrée : `ToggleRewards` (croix droite, R) ; `ToggleStationPanel` devient « Ma station » (onglets Arbre / Équipe / Tableau) ; `Interact` unique sur Carré / E avec priorité tapis de service (Encaisser) > bouton au sol > bâtiment (sous-améliorations) > vestige > dameuse. L'encaissement doit supporter des pressions rapides (anti-répétition serveur de l'ordre de 0,25 s, à fixer avec le QA).
+1. Actions d'entrée : `ToggleRewards` (croix droite, R) ; `ToggleStationPanel` devient « Ma station » (onglets Arbre / Équipe / Station) ; `Interact` unique sur Carré / E avec priorité tapis de service (Encaisser) > bouton au sol > bâtiment (sous-améliorations) > vestige > dameuse. L'encaissement doit supporter des pressions rapides (anti-répétition serveur de l'ordre de 0,25 s, à fixer avec le QA).
 2. Contrats `src/shared/Types` : bouton au sol (`id`, `state` = Locked | TooExpensive | Ready, `price`, `fill` 0-1, `etaSeconds`, `condition`), cible de guidage (attribut `GuideTarget`), guichet (`counterId`, `queueLength`, `front` = demande + prix + patience 0-1, `staffed`), employés (`postId`, `hired`, `level`, `traits`), boosts (`BoostMoneyEndsAt`, `BoostSpeedEndsAt` en temps serveur, stock), cadeau du jour (`day`, `streak`, `nextAt`, `claimable`), sous-améliorations (`steps`, `level`), arbre (`nodes`, `points`). Le serveur décide de chaque encaissement (le client n'envoie que « servir au comptoir X »).
 3. `Format.MoneyShort` pour les panneaux au sol (« 20 € », « 71,60 € »).
 4. Flèche de bord d'écran : projection `Camera:WorldToViewportPoint`, bornée à la zone sûre.
@@ -255,7 +255,7 @@ Tranché : boosts **gratuits seulement**, version Robux suspendue (D11 maintenue
 | `PadGuide` | panneaux flottants des boutons au sol (verrouillé / trop cher + « encore 18 s » / disponible / maintien), achat en marchant (≤ 50 € immédiat, au-delà 0,5 s), Carré = achat immédiat, empreintes de la Lueur, chevron, flèche au bord de l'écran, indice après 10 s, guidage vers le guichet quand un client attend | b, b bis |
 | `CounterPrompt` | bulle du 1er client (demande, prix, patience, « +4 »), « … » quand le joueur est loin, invite « Encaisser » sur le tapis, pièce qui saute, son qui monte si l'on enchaîne | f |
 | `DailyGift` | 7 cartes (jour du jour soulevé, jours pris cochés, jour 7 doré), série, compte à rebours, Récupérer / Plus tard ; boosts gratuits « Utiliser » (aucun Robux) ; s'ouvre seul à l'arrivée si un cadeau attend | a, c |
-| `StationMenu` + `SkillTreeView` + `CrewView` | « Ma station » : onglets Arbre · Équipe · Tableau (L1 / R1) ; 8 sapins (3 visibles, L2 / R2, Triangle = prochain achat, étages repliés, maîtrise, « Rendre mes ❄ » en 2 pressions) ; employés (embauche, Rapidité / Amabilité / Renfort en pastilles, futurs métiers) | e, g |
+| `StationMenu` + `SkillTreeView` + `CrewView` | « Ma station » : onglets Arbre · Équipe · Station (L1 / R1) ; 8 sapins (3 visibles, L2 / R2, Triangle = prochain achat, étages repliés, maîtrise, « Rendre mes ❄ » en 2 pressions) ; employés (embauche, Rapidité / Amabilité / Renfort en pastilles, futurs métiers) | e, g |
 | `UpgradePanel` | sous-améliorations d'un bâtiment, panneau à droite, L1 / R1 = bâtiment voisin, « Passer au niveau 2 » | c |
 | `RefonteKit`, `RefonteView`, `Icons` | briques (icône encadrée de bois, aide de touche, bouton de manette, fenêtre à enseigne), lecture des attributs, pictogrammes de repli (emoji) en attendant les images de l'Art | — |
 Retouches : `Theme` (+ Bois, Rouge d'enseigne, Lueur, Verrouillé), `Feedback` (+ 20 événements, hauteur de son `pitch`), `FeedbackSounds` (+ 17 clés vides, `LevelUp` provisoire), `Strings.Refonte` (textes, 43 noms de boutons, 128 compétences).

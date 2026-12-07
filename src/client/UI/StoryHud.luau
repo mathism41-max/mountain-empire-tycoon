@@ -20,6 +20,9 @@
 --   ligne) : le détail entier s'affiche (il était coupé sur 2 lignes en Play).
 -- - Ouverture de chapitre (DEC-053, StoryEvent ChapterOpened) : carte « Chapitre 2 : Les premiers clients » dans la
 --   même file (la ligne de mission est cachée par la refonte : sans cette carte, le chapitre s'ouvrait sans rien dire).
+-- - Retour PS5 du créateur (2026-12-07) : avec le HUD de la refonte, les cartes (trouvaille, chapitre) se posent SOUS
+--   la planche « Réveil de la station » et la place du prochain achat (RefonteHud.TopBandBottom) : à 10 % de la zone
+--   sûre, elles passaient sous la planche, dessinée par-dessus.
 --
 -- API (branchement par le Lead Luau, HudController, AVANT la boucle des UIScale ; docs/ui/PHASE3_UI_HISTOIRE.md §7) :
 --   StoryHud.Mount(root: GuiObject, deps: Deps): Frame   -- crée « StoryLine » et « StoryFind » dans la zone sûre du HUD
@@ -39,6 +42,7 @@ local Story = require(Config:WaitForChild("Story"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Notices = require(script.Parent:WaitForChild("Notices"))
+local RefonteHud = require(script.Parent:WaitForChild("RefonteHud"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -52,6 +56,8 @@ local CHAPTER_SECONDS = 5
 local WALLET_HEIGHT = 0.25 -- panneau du solde (HudController.buildWallet), avant UIScale
 local LINE_GAP = 0.015
 local LINE_TOP = WALLET_HEIGHT + LINE_GAP
+local CARD_TOP = 0.1 -- haut des cartes (part de la zone sûre) sans la planche du Réveil
+local CARD_GAP = 12 -- px sous la planche et le prochain achat du HUD de la refonte
 local PAPER = Color3.fromHex("F3E9D2") -- papier de l'enveloppe (neutre chaud, lisible sur Nuit)
 local PAPER_SHADE = Color3.fromHex("D9CBA8") -- rabat
 -- Carte de la trouvaille : largeur (part de la zone sûre, avant UIScale ; zone sûre = 94 % de l'écran, soit ≈ 42 %
@@ -365,6 +371,23 @@ local function hideBanner()
 	end
 end
 
+-- Haut d'une carte : sous la planche du Réveil et le prochain achat quand ils sont affichés, sinon CARD_TOP.
+local function placeCard(card: GuiObject)
+	local root = bannerRoot
+	local bottom = RefonteHud.TopBandBottom()
+	if root == nil or bottom == nil then
+		card.Position = UDim2.fromScale(0.5, CARD_TOP)
+		return
+	end
+	-- Position comptée depuis le haut du contenu de la zone sûre (UIPadding de HudController).
+	local contentTop = root.AbsolutePosition.Y
+	local padding = root:FindFirstChildOfClass("UIPadding")
+	if padding then
+		contentTop += padding.PaddingTop.Scale * root.AbsoluteSize.Y + padding.PaddingTop.Offset
+	end
+	card.Position = UDim2.new(0.5, 0, 0, math.max(0, bottom + CARD_GAP - contentTop))
+end
+
 -- Carte de la trouvaille (appelée par UI/Notices quand c'est son tour) : texte, enveloppe, retour DEC-020.
 local function showFindCard(key: string, mission: string, find: Find): GuiObject?
 	local button = banner
@@ -376,6 +399,7 @@ local function showFindCard(key: string, mission: string, find: Find): GuiObject
 	local token = bannerToken
 	local isMoney = find.kind == "Money"
 	setBannerTexts(mission, find)
+	placeCard(button)
 	button.Visible = true
 	animateEnvelope(isMoney, token)
 	-- Retour DEC-020 au moment où l'enveloppe s'ouvre (son existant, vibration réglable, pop du bandeau).
@@ -425,6 +449,7 @@ function StoryHud.ShowChapter(chapter: number)
 			if card and title and detail then
 				title.Text = texts.Opened
 				detail.Text = if typeof(texts.Soon) == "string" then texts.Soon else ""
+				placeCard(card)
 				card.Visible = true
 				Feedback.Play("StoryMission", { gui = card })
 				return card

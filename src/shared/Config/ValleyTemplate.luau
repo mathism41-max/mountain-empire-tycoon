@@ -208,8 +208,8 @@ ValleyTemplate.FlatMargin = TEMPLATE.FlatMargin
 
 -- Refonte B2 (hors bloc RELIEF : BuildMountain n'en a pas besoin) : emplacements FIXES du Réveil de la station, en
 -- MÈTRES dans le repère local, `rot` = cran 0..23 (comme les bâtiments). Lus par CounterService (guichet, tapis,
--- panneau d'accueil) et PadService (plaques des deux voies ; objets posés par les boutons : `spot` des fiches
--- Config/EconomyProgression.Pads). Tous dans la zone Building, hors du disque du Spawn (12 m) et loin des vestiges
+-- panneau d'accueil), PadService (objets posés par les boutons : `spot` des fiches Config/EconomyProgression.Pads)
+-- et Utilities/PadPlaces (place de chaque plaque, tirée de ces objets). Tous dans la zone Building, hors du disque du Spawn (12 m) et loin des vestiges
 -- d'Émile (Config/Heritage). Le guichet et le panneau ne sont PAS des objets de station (aucun identifiant de
 -- StationLedger) : une pose libre ultérieure ne les voit pas (DEC-048 : la construction par emplacements les
 -- intégrera). "EmileSlope" = tracé conseillé (GuideSlope) ; "EmileTBar" = téléski conseillé (LiftRules.Suggest) ;
@@ -218,8 +218,10 @@ export type Spot = { x: number, z: number, rot: number }
 ValleyTemplate.Spots = table.freeze({
 	Counter = table.freeze({ x = 20, z = -60, rot = 0 }),
 	CounterMat = table.freeze({ x = 20, z = -56, rot = 0 }), -- tapis de service, derrière le comptoir
-	PadWork = table.freeze({ x = 12, z = -66, rot = 0 }), -- plaque du chantier visible
-	PadSmall = table.freeze({ x = 28, z = -66, rot = 0 }), -- plaque du petit plus visible
+	-- Anciennes places FIXES des deux plaques (DEC-053), plus lues depuis le 2026-12-07 : chaque plaque est à
+	-- l'emplacement de l'objet qu'elle achète (Utilities/PadPlaces). Gardées pour les anciens tests et outils.
+	PadWork = table.freeze({ x = 12, z = -66, rot = 0 }),
+	PadSmall = table.freeze({ x = 28, z = -66, rot = 0 }),
 	WelcomeSign = table.freeze({ x = -20, z = -90, rot = 0 }),
 	-- B6 : la location et le garage du Réveil se posent sur les EMPLACEMENTS Rental_A et Groomer_A (Emplacements
 	-- ci-dessous ; `spot` de leurs boutons dans EconomyProgression.Pads). Anciennes places RentalCabin / Garage retirées.

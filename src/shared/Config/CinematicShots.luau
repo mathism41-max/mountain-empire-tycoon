@@ -1,16 +1,17 @@
 --!strict
--- CinematicShots : planches des cinématiques v2 (ouverture de 8 s « hier, aujourd'hui, demain, à toi », carnet d'Émile de 8 s et sa version courte de 3,5 s) en données lues par Utilities/ShotRules. Propriétaire : lead-luau-developer.
+-- CinematicShots : planches des cinématiques v2 (ouverture de 21 s et sa version courte de 10 s, avec musique ; carnet d'Émile de 8 s et sa version courte de 3,5 s) en données lues par Utilities/ShotRules. Propriétaire : lead-luau-developer.
 --
--- Source : docs/narrative/CINEMATIQUE_OUVERTURE_V2.md v2.1 (§1.2, §1.3, §1.5 ; §2.1 à §2.3), DEC-043, DEC-049.
+-- Source : ouverture refaite selon le plan en 7 temps validé par le créateur après son 1er test PS5 (2026-12-07 :
+-- l'ancienne de 8 s était bien trop rapide) ; carnet : docs/narrative/CINEMATIQUE_OUVERTURE_V2.md v2.1 (§2.1 à §2.3),
+-- DEC-043, DEC-049.
 -- Repères (ShotRules) : sujets en STUDS (x à droite, y en haut, z DERRIÈRE le sujet ; position = ses pieds au sol),
 -- "Valley" en MÈTRES (y = studs au-dessus du sol), "GameCamera" / "GameFocus" = caméra de jeu de fin.
 -- Sujets fournis par les scènes client (client/Cinematic/OpeningScene, NotebookScene) :
---   Emile (devant le rideau de la gare historique, face au rideau), Sign (panneau « STATION FERMÉE », face avant),
---   Seat (pince du siège du vrai vestige du vieux télésiège, sur le câble, face au bas de la ligne ; E2),
---   Line1 / Line2 / Line3 (sol le long de la vieille ligne côté +X puis vers le quai, plan 3),
---   Marcel (sur le quai, face à la vallée), Summit (sommet du massif),
---   Pad (1re plaque, face à l'aval), Rental (devant la cabane de location), Counter (copie de l'avatar derrière le
---   comptoir, face aux clients), Land (point regardé par la caméra de jeu, face à la 1re plaque) ;
+--   Emile (devant le rideau de la gare historique, face au rideau), Seat (pince du siège du vrai vestige du vieux
+--   télésiège, sur le câble, face au bas de la ligne), Summit (sommet du massif), Meet (pieds du vrai personnage, face
+--   à la 1re plaque : la copie de l'avatar y arrive, Marcel l'attend devant), Build (1re plaque, face à la place de la
+--   cabane de location Rental_A), Pad (1re plaque, face à l'aval), Rental (devant la cabane de location, face à
+--   l'aval), Land (point regardé par la caméra de jeu, face à la 1re plaque) ;
 --   carnet : Marcel (à côté de l'avatar, face à lui), Book (pupitre du carnet ouvert), Front (centre du front de neige).
 -- Toutes les coupes sont sur la grille de 0,25 s ; « beats » = instants des accessoires (scènes client).
 -- Contrôles : tests/unit/CinematicV2.spec (ShotRules.Check : grille, 2 coupes par seconde au plus, un seul flash
@@ -70,255 +71,339 @@ end
 local GLOW_BLUE = Color3.fromHex("6FD0FF")
 local GLACIER_BLUE = Color3.fromHex("8FD3FF")
 
--- ===== Ouverture (8 s) : §1.2 et §1.3 =====
+-- ===== Ouverture (21 s) : plan validé par le créateur après son 1er test PS5 (2026-12-07) =====
+-- Ambiance émouvante (piano), puis la musique accélère pour montrer le jeu (montage du plan 6). Le plan 1 (Émile
+-- ferme), le plan 3 (la Lueur) et la fin (raccord exact sur la caméra de jeu) sont partagés avec la version courte.
+
+-- Plan 1 « La fermeture » (0 -> 3 s) : de dos, derrière Émile (écharpe rouge) qui baisse le rideau de sa gare dans la
+-- tempête ; poussée lente, choc du rideau au sol (secousse légère, retirée en mouvements réduits). Cadrage serré
+-- (retour du Studio Director en Play, 2026-12-07 : de loin on ne voyait qu'une façade noire) : Émile de dos à
+-- mi-corps, éclairé par la lanterne de la gare (OpeningScene), ses bras et le rideau qui descend dans l'image.
+local function closingShot(): ShotRules.Shot
+	return {
+		name = "1 La fermeture",
+		start = 0,
+		cut = false,
+		restAt = 1.25,
+		moves = {
+			line(0, 2.5, GLISSE, { at("Emile", 1.6, 4.4, 10.5), at("Emile", 0.9, 3.9, 7) }, {
+				at("Emile", 0, 5.2, -3.5),
+				at("Emile", 0, 4.6, -3.5),
+			}, { roll = ramp(2, 1) }),
+			line(2.5, 3.0, FIXE, { at("Emile", 0.9, 3.9, 7) }, { at("Emile", 0, 4.6, -3.5) }, { roll = ramp(1) }),
+		},
+		shakes = { { at = 2.2, duration = 0.15, amplitude = 0.25 } },
+	}
+end
+
+-- Plan « La Lueur » (2 s à partir de `s`) : vue lointaine du sommet, orbite lente, les deux vieux lampadaires
+-- s'éteignent, flash bleu UNIQUE (jamais blanc) quand la Lueur s'allume, poussée d'angle 50 -> 40.
+local function glowShot(name: string, s: number): ShotRules.Shot
+	return {
+		name = name,
+		start = s,
+		cut = true,
+		restAt = s + 1.25,
+		reducedFade = 0.4,
+		moves = {
+			{
+				from = s,
+				to = s + 1,
+				curve = DERIVE,
+				kind = "Orbit",
+				center = at("Summit", 0, 0, 0),
+				startPoint = valley(0, 480, 200),
+				sweep = -5,
+				fov = ramp(50),
+			},
+			line(s + 1, s + 1.4, COUP, {}, {}, { continues = true, fov = ramp(50, 40) }),
+			line(s + 1.4, s + 2, FIXE, {}, {}, { continues = true, fov = ramp(40) }),
+		},
+	}
+end
+
+-- Plan « La lettre » (`d` s à partir de `s`) : de profil, l'avatar du joueur (copie locale) arrive dans la neige,
+-- Marcel lui tend la lettre d'Émile. Sujet « Meet » : pieds du VRAI personnage, face à la 1re plaque.
+local function letterShot(s: number, d: number): ShotRules.Shot
+	return {
+		name = "5 La lettre",
+		start = s,
+		cut = true,
+		restAt = s + d * 0.6,
+		reducedFade = 0.3,
+		moves = {
+			line(s, s + d, GLISSE, { at("Meet", 11, 5, 4), at("Meet", 8.5, 4.5, -1) }, {
+				at("Meet", 0.3, 3.2, 2),
+				at("Meet", 0.5, 3.4, -2.5),
+			}),
+		},
+	}
+end
 
 local OPENING: Sequence = {
 	id = "Opening",
 	seenId = "Arrival", -- identifiant « déjà vu » inchangé (§1.6)
-	duration = 8,
+	duration = 21,
 	shots = {
-		-- 1 Hier : Coup derrière Émile vers le haut du rideau, dérive pendant le ralenti, choc et secousse.
+		closingShot(),
+		-- 2 Les pistes endormies (3 -> 6 s) : le siège du VRAI vestige du vieux télésiège (x ≈ -125 m) se balance à son
+		-- câble dans la neige qui tombe ; dérive lente de côté.
 		{
-			name = "1 Hier",
-			start = 0,
-			cut = false,
-			restAt = 0.4,
-			moves = {
-				line(0, 0.4, COUP, { at("Emile", 0, 3, 20), at("Emile", 0, 2, 9) }, { at("Emile", 0, 8, -3.5) }, {
-					roll = ramp(0, 6),
-				}),
-				line(0.4, 1.0, DERIVE, { at("Emile", 0, 2, 9), at("Emile", 0, 2, 8) }, { at("Emile", 0, 8, -3.5) }, {
-					roll = ramp(6),
-				}),
-				line(1.0, 1.5, FIXE, { at("Emile", 0, 2, 8) }, { at("Emile", 0, 8, -3.5) }, { roll = ramp(6) }),
-			},
-			shakes = { { at = 1.0, duration = 0.15, amplitude = 0.3 } },
-		},
-		-- 2 La Lueur : orbite lente de 6° (sens des aiguilles d'une montre vu du dessus), poussée d'angle 50 -> 40.
-		{
-			name = "2 La Lueur",
-			start = 1.5,
-			cut = true,
-			restAt = 1.5,
-			moves = {
-				{
-					from = 1.5,
-					to = 2.5,
-					curve = DERIVE,
-					kind = "Orbit",
-					center = at("Summit", 0, 0, 0),
-					startPoint = valley(0, 480, 200),
-					sweep = -6,
-					fov = ramp(50),
-				},
-				line(2.5, 2.8, COUP, {}, {}, { continues = true, fov = ramp(50, 40) }),
-				line(2.8, 3.0, FIXE, {}, {}, { continues = true, fov = ramp(40) }),
-			},
-		},
-		-- 3 Aujourd'hui (E2, 2026-12-07) : s'ouvre sur le siège du VRAI vestige du vieux télésiège (x ≈ -125 m) qui se
-		-- balance à son câble (dérive de 0,25 s, côté +X), puis travelling rapide le long de la vieille ligne (Line1 à
-		-- Line3), virage vers le quai (le panneau « STATION FERMÉE » passe dans le regard) et long freinage face à
-		-- Marcel. Même plan de 2 s (3,0 -> 5,0).
-		{
-			name = "3 Aujourd'hui",
+			name = "2 Les pistes endormies",
 			start = 3.0,
 			cut = true,
-			restAt = 4.75,
-			reducedFade = 0.25,
-			moves = {
-				line(3.0, 3.25, DERIVE, { at("Seat", 10, -2.5, 12), at("Seat", 8, -3.5, 5) }, { at("Seat", 0, -4, 0) }),
-				line(3.25, 4.75, { name = "Coup", share = 0.85, at = 0.5 }, {
-					at("Line1", 0, 16, 0),
-					at("Line2", 0, 12, 0),
-					at("Line3", 0, 9, 0),
-					at("Marcel", 14, 8, -24),
-					at("Marcel", 0, 5, -7),
-				}, {
-					at("Line2", 0, 8, 0),
-					at("Sign", 0, 5, 0),
-					at("Marcel", 0, 5, 0),
-					at("Marcel", 0, 4.5, 0),
-					at("Marcel", 0, 4.5, 0),
-				}, {
-					continues = true,
-					roll = { { p = 0, v = 0 }, { p = 0.55, v = 8 }, { p = 0.8, v = 3 }, { p = 1, v = 0 } },
-				}),
-				line(4.75, 5.0, FIXE, { at("Marcel", 0, 5, -7) }, { at("Marcel", 0, 4.5, 0) }),
-			},
-		},
-		-- 4a Achète ! : au ras du sol, contre-plongée sur la botte de la copie de l'avatar.
-		{
-			name = "4a Achete",
-			start = 5.0,
-			cut = true,
-			restAt = 5.12,
-			moves = {
-				line(
-					5.0,
-					5.12,
-					COUP,
-					{ at("Pad", -1.2, 0.8, -6), at("Pad", 0.8, 0.8, -6) },
-					{ at("Pad", 0.5, 2.2, 0) },
-					{
-						roll = ramp(10),
-					}
-				),
-				line(
-					5.12,
-					5.5,
-					DERIVE,
-					{ at("Pad", 0.8, 0.8, -6), at("Pad", 1.0, 0.8, -6) },
-					{ at("Pad", 0.5, 2.2, 0) },
-					{
-						roll = ramp(10),
-					}
-				),
-			},
-		},
-		-- 4b Construis ! : la caméra monte avec le toit de la cabane, cadre penché de l'autre côté.
-		{
-			name = "4b Construis",
-			start = 5.5,
-			cut = true,
-			restAt = 5.65,
-			moves = {
-				line(
-					5.5,
-					5.65,
-					COUP,
-					{ at("Rental", -2, 2, -10), at("Rental", -2, 9, -10) },
-					{ at("Rental", 0, 4, 4), at("Rental", 0, 12, 4) },
-					{ roll = ramp(-8) }
-				),
-				line(
-					5.65,
-					6.0,
-					DERIVE,
-					{ at("Rental", -2, 9, -10), at("Rental", -2, 9.3, -9.7) },
-					{ at("Rental", 0, 12, 4) },
-					{ roll = ramp(-8) }
-				),
-			},
-		},
-		-- 4c Encaisse ! : par-dessus l'épaule de la copie, avance de 3 studs vers la main du skieur.
-		{
-			name = "4c Encaisse",
-			start = 6.0,
-			cut = true,
-			restAt = 6.12,
-			moves = {
-				line(
-					6.0,
-					6.12,
-					COUP,
-					{ at("Counter", 1.6, 5.6, 4), at("Counter", 1.3, 5.2, 1.2) },
-					{ at("Counter", 0, 3.5, -4.5) },
-					{ roll = ramp(6) }
-				),
-				line(
-					6.12,
-					6.5,
-					DERIVE,
-					{ at("Counter", 1.3, 5.2, 1.2), at("Counter", 1.25, 5.15, 1.0) },
-					{ at("Counter", 0, 3.5, -4.5) },
-					{ roll = ramp(6) }
-				),
-			},
-		},
-		-- 5 À toi : spirale de 270° depuis 60 studs au-dessus du vrai avatar, glissement de 160° (devant puis derrière),
-		-- arrivée exacte sur la caméra de jeu (regard vers la 1re plaque).
-		{
-			name = "5 A toi",
-			start = 6.5,
-			cut = true,
-			restAt = 8.0,
+			restAt = 4.25,
 			reducedFade = 0.4,
 			moves = {
-				{
-					from = 6.5,
-					to = 6.95,
-					curve = { name = "Coup", share = 0.8, at = 0.12 / 0.45 },
-					kind = "Orbit",
-					center = at("Land", 0, 0, 0),
-					fromAngle = 160 + 270,
-					toAngle = 160,
-					fromRadius = 3,
-					toRadius = 10,
-					fromHeight = 60,
-					toHeight = 6,
-					roll = ramp(12, 0),
-				},
-				{
-					from = 6.95,
-					to = 7.7,
-					curve = GLISSE,
-					kind = "Orbit",
-					center = at("Land", 0, 0, 0),
-					fromAngle = 160,
-					toAngle = 0,
-					fromRadius = 10,
-					fromHeight = 6,
-					endPoint = GAME_CAMERA,
-				},
-				line(7.7, 8.0, FIXE, { GAME_CAMERA }, { GAME_FOCUS }),
+				line(3.0, 6.0, DERIVE, { at("Seat", 16, -4, 16), at("Seat", 12, -5, 7) }, {
+					at("Seat", 0, -5, 0),
+					at("Seat", 0, -5.5, -3),
+				}),
+			},
+		},
+		-- 3 La Lueur (6 -> 8 s), puis rafale qui monte et s'ouvre sur le jour.
+		glowShot("3 La Lueur", 6.0),
+		-- 4 La vallée au matin (8 -> 11 s) : survol lent, haut dans la vallée, regard vers le front de neige au soleil.
+		{
+			name = "4 La vallee au matin",
+			start = 8.0,
+			cut = true,
+			restAt = 9.25,
+			reducedFade = 0.4,
+			moves = {
+				line(8.0, 11.0, DERIVE, { valley(-70, 170, 190), valley(-15, 178, 195) }, {
+					valley(-30, -40, 0),
+					valley(5, -50, 0),
+				}, { fov = ramp(62) }),
+			},
+		},
+		-- 5 La lettre (11 -> 14 s).
+		letterShot(11.0, 3.0),
+		-- 6 Montage (14 -> 18 s), calé sur la musique qui accélère. 6a Construis ! : par-dessus la plaque, qui
+		-- s'enfonce, la cabane de location sort de la neige au fond (sujet « Build » : plaque, face à la cabane).
+		{
+			name = "6a Construis",
+			start = 14.0,
+			cut = true,
+			restAt = 14.75,
+			moves = {
+				line(14.0, 15.0, { name = "Coup", share = 0.7, at = 0.4 }, {
+					at("Build", 3.5, 4, 15),
+					at("Build", 2.5, 4.5, 9),
+				}, { at("Build", 0, 3, -35), at("Build", 0, 5, -45) }, { roll = ramp(5) }),
+			},
+		},
+		-- 6b Accueille ! : trois skieurs arrivent en glissant devant la cabane.
+		{
+			name = "6b Accueille",
+			start = 15.0,
+			cut = true,
+			restAt = 15.6,
+			moves = {
+				line(15.0, 15.75, DERIVE, { at("Rental", -14, 3.5, -22), at("Rental", -12, 3.5, -21) }, {
+					at("Rental", 4, 3, -8),
+				}, { roll = ramp(-5) }),
+			},
+		},
+		-- 6c Encaisse ! : des pièces filent du guichet vers la caméra.
+		{
+			name = "6c Encaisse",
+			start = 15.75,
+			cut = true,
+			restAt = 16.25,
+			moves = {
+				line(15.75, 16.5, COUP, { at("Rental", 3, 4.5, -17), at("Rental", 2.5, 4.5, -14.5) }, {
+					at("Rental", 0, 4, -4),
+				}, { roll = ramp(4) }),
+			},
+		},
+		-- 6d Le télésiège repart : le vieux siège se remet à monter le long du câble (la neige tombe du siège).
+		{
+			name = "6d Le telesiege repart",
+			start = 16.5,
+			cut = true,
+			restAt = 17.25,
+			moves = {
+				line(16.5, 18.0, GLISSE, { at("Seat", 14, -7, -12), at("Seat", 11, -6, -3) }, {
+					at("Seat", 0, -4, 0),
+					at("Seat", 0, -4, 9),
+				}),
+			},
+		},
+		-- 7a La vallée animée (18 -> 19,25 s) : vue de loin, depuis le bas du front de neige.
+		{
+			name = "7a La vallee animee",
+			start = 18.0,
+			cut = true,
+			restAt = 18.5,
+			reducedFade = 0.3,
+			moves = {
+				line(18.0, 19.25, DERIVE, { valley(-50, -150, 90), valley(-42, -142, 82) }, {
+					valley(-5, -40, 10),
+					valley(0, -45, 8),
+				}),
+			},
+		},
+		-- 7b À toi (19,25 -> 21 s) : la caméra redescend sur le personnage et se pose EXACTEMENT sur la caméra de jeu
+		-- (regard vers la 1re plaque) ; main rendue sans coupure.
+		{
+			name = "7b A toi",
+			start = 19.25,
+			cut = false,
+			restAt = 21.0,
+			reducedFade = 0.4,
+			moves = {
+				line(
+					19.25,
+					20.75,
+					GLISSE,
+					{ at("Land", 0, 40, 50), GAME_CAMERA },
+					{ GAME_FOCUS },
+					{ continues = true }
+				),
+				line(20.75, 21.0, FIXE, { GAME_CAMERA }, { GAME_FOCUS }),
 			},
 		},
 	},
 	slows = {
-		{ from = 0.5, to = 0.9, rate = 0.25 }, -- rideau
-		{ from = 2.5, to = 2.8, rate = 0.5 }, -- pulsation de la Lueur
-		{ from = 4.5, to = 4.9, rate = 0.3 }, -- lettre
-		{ from = 5.12, to = 5.4, rate = 0.25 }, -- plaque
-		{ from = 5.65, to = 5.9, rate = 0.3 }, -- cabane
-		{ from = 6.12, to = 6.4, rate = 0.25 }, -- pièce
+		{ from = 7.0, to = 7.4, rate = 0.5 }, -- pulsation de la Lueur
+		{ from = 12.5, to = 12.9, rate = 0.5 }, -- la lettre se déplie
 	},
-	flashes = { { at = 2.5, color = GLOW_BLUE, alpha = 0.6 } },
+	flashes = { { at = 7.0, color = GLOW_BLUE, alpha = 0.6 } },
 	gusts = {
-		{ from = 2.75, peak = 3.0, to = 3.15, alpha = 0.7, rise = true }, -- monte et s'ouvre sur le jour
-		{ from = 6.42, peak = 6.5, to = 6.65, alpha = 0.7 }, -- retour au présent
+		{ from = 7.65, peak = 8.0, to = 8.15, alpha = 0.7, rise = true }, -- monte et s'ouvre sur le jour
+		{ from = 19.0, peak = 19.25, to = 19.45, alpha = 0.5 }, -- retour au présent (accessoires « demain » retirés)
 	},
 	texts = {
-		{ id = "Line1", key = "Line1", style = "Words", slot = "Low", at = 0.1, out = 2.5 },
-		{ id = "Line2", key = "Line2", style = "Words", slot = "Low", at = 3.5, out = 4.85 },
-		{ id = "WordBuy", key = "WordBuy", style = "Bounce", slot = "High", at = 5.05, out = 5.5, cutOut = true },
-		{ id = "WordBuild", key = "WordBuild", style = "Bounce", slot = "High", at = 5.55, out = 6.0, cutOut = true },
-		{ id = "WordCash", key = "WordCash", style = "Bounce", slot = "High", at = 6.05, out = 6.5, cutOut = true },
-		{ id = "Logo", key = "Title", style = "Bounce", slot = "Logo", at = 6.55, out = 7.55 },
+		{ id = "Line1", key = "Line1", style = "Words", slot = "Low", at = 0.25, out = 2.75 },
+		{ id = "Line2", key = "Line2", style = "Words", slot = "Low", at = 3.25, out = 5.75 },
+		{ id = "Line3", key = "Line3", style = "Words", slot = "Low", at = 8.5, out = 10.75 },
+		{ id = "Line4", key = "Line4", style = "Words", slot = "Low", at = 11.5, out = 13.75 },
+		{ id = "WordBuild", key = "WordBuild", style = "Bounce", slot = "High", at = 14.05, out = 15.0, cutOut = true },
+		{
+			id = "WordWelcome",
+			key = "WordWelcome",
+			style = "Bounce",
+			slot = "High",
+			at = 15.05,
+			out = 15.75,
+			cutOut = true,
+		},
+		{ id = "WordCash", key = "WordCash", style = "Bounce", slot = "High", at = 15.8, out = 16.5, cutOut = true },
+		{ id = "Logo", key = "Title", style = "Bounce", slot = "Logo", at = 18.5, out = 20.5 },
 	},
 	letterbox = {
 		{ at = 0, value = 0.12 },
-		{ at = 3.0, value = 0.06 },
-		{ at = 6.5, value = 0.06 },
-		{ at = 8.0, value = 0, glide = true },
+		{ at = 8.0, value = 0.06 },
+		{ at = 19.25, value = 0.06 },
+		{ at = 21.0, value = 0, glide = true },
 	},
 	cues = {
-		{ at = 1.0, sound = "Clang" },
-		{ at = 2.5, sound = "Glow" },
-		{ at = 5.4, sound = "Ding" },
-		{ at = 5.9, sound = "Pouf" },
-		{ at = 6.4, sound = "Cling" },
-		{ at = 7.0, sound = "Lantern" },
+		{ at = 2.2, sound = "Clang" },
+		{ at = 7.0, sound = "Glow" },
+		{ at = 14.2, sound = "Ding" },
+		{ at = 14.95, sound = "Pouf" },
+		{ at = 16.1, sound = "Cling" },
+		{ at = 16.6, sound = "Pouf" },
+		{ at = 19.75, sound = "Lantern" },
 	},
 	beats = {
-		CurtainFrom = 0.5, -- le rideau se décroche
-		CurtainHit = 1.0, -- il frappe le sol (temps 3)
-		LampOff1 = 2.0,
-		LampOff2 = 2.25,
-		GlowOn = 2.5,
-		GlowBreathEnd = 2.9,
-		NightEnd = 3.0, -- couleurs normales
-		LetterFrom = 4.5,
-		LetterTo = 4.9,
-		FutureFrom = 5.0, -- couleurs chaudes, accessoires « demain »
-		BootDown = 5.12,
-		PlateTo = 5.4,
-		CabinTo = 5.9,
-		CoinFrom = 6.12,
-		CoinTo = 6.4,
-		FutureEnd = 6.5, -- retour au présent : accessoires retirés
-		LanternOn = 7.0,
-		FootprintsTo = 7.5,
-		PlateLabel = 7.6,
+		CurtainFrom = 0.9, -- le rideau commence à descendre
+		CurtainHit = 2.2, -- il frappe le sol
+		StormEnd = 3.0, -- fin de la tempête (neige qui tombe ensuite)
+		ChairFrom = 3.0, -- le siège du vieux télésiège se balance
+		LampOff1 = 6.4,
+		LampOff2 = 6.7,
+		GlowOn = 7.0,
+		GlowBreathEnd = 7.6,
+		NightEnd = 8.0, -- couleurs normales, matin
+		MorningEnd = 11.0, -- fin de la teinte du matin
+		MeetFrom = 11.0, -- la copie de l'avatar arrive, Marcel l'attend
+		WalkTo = 12.25,
+		LetterFrom = 12.4,
+		LetterTo = 13.0,
+		MeetEnd = 14.0, -- Marcel, la lettre et la copie retirés ; vrai personnage rendu
+		FutureFrom = 14.0, -- couleurs chaudes, accessoires « demain »
+		PlateFrom = 14.2,
+		PlateTo = 14.5,
+		CabinFrom = 14.4,
+		CabinTo = 14.95,
+		SkiersFrom = 15.0,
+		SkiersTo = 15.6,
+		CoinFrom = 15.85,
+		CoinTo = 16.4,
+		LiftFrom = 16.6,
+		LiftTo = 18.0,
+		WarmEnd = 18.0, -- fin de la teinte chaude (vue de loin aux couleurs du jeu)
+		SlopeFrom = 18.0, -- skieurs sur la pente (vallée animée)
+		FutureEnd = 19.25, -- retour au présent : accessoires retirés
+		LanternOn = 19.75,
+		FootprintsTo = 20.25,
+		PlateLabel = 20.5,
+	},
+}
+
+-- ===== Ouverture courte (10 s, réglage « Cinématiques : courtes ») =====
+-- Émile ferme (3 s), la Lueur (2 s), la lettre (2,5 s), retour sur l'avatar avec le titre (2,5 s).
+local OPENING_SHORT: Sequence = {
+	id = "OpeningShort",
+	seenId = "Arrival",
+	duration = 10,
+	shots = {
+		closingShot(),
+		glowShot("3 La Lueur", 3.0),
+		letterShot(5.0, 2.5),
+		{
+			name = "7 A toi",
+			start = 7.5,
+			cut = true,
+			restAt = 10.0,
+			reducedFade = 0.4,
+			moves = {
+				line(7.5, 9.75, GLISSE, { at("Land", 0, 40, 50), GAME_CAMERA }, { at("Land", 0, 2, -20), GAME_FOCUS }),
+				line(9.75, 10.0, FIXE, { GAME_CAMERA }, { GAME_FOCUS }),
+			},
+		},
+	},
+	slows = {
+		{ from = 4.0, to = 4.4, rate = 0.5 },
+		{ from = 6.2, to = 6.6, rate = 0.5 },
+	},
+	flashes = { { at = 4.0, color = GLOW_BLUE, alpha = 0.6 } },
+	gusts = { { from = 4.65, peak = 5.0, to = 5.15, alpha = 0.7, rise = true } },
+	texts = {
+		{ id = "Line1", key = "Line1", style = "Words", slot = "Low", at = 0.25, out = 2.75 },
+		{ id = "Line4", key = "Line4", style = "Words", slot = "Low", at = 5.4, out = 7.25 },
+		{ id = "Logo", key = "Title", style = "Bounce", slot = "Logo", at = 7.75, out = 9.6 },
+	},
+	letterbox = {
+		{ at = 0, value = 0.12 },
+		{ at = 5.0, value = 0.06 },
+		{ at = 7.5, value = 0.06 },
+		{ at = 10.0, value = 0, glide = true },
+	},
+	cues = {
+		{ at = 2.2, sound = "Clang" },
+		{ at = 4.0, sound = "Glow" },
+		{ at = 8.5, sound = "Lantern" },
+	},
+	beats = {
+		CurtainFrom = 0.9,
+		CurtainHit = 2.2,
+		StormEnd = 3.0,
+		LampOff1 = 3.4,
+		LampOff2 = 3.7,
+		GlowOn = 4.0,
+		GlowBreathEnd = 4.6,
+		NightEnd = 5.0,
+		MeetFrom = 5.0,
+		WalkTo = 6.0,
+		LetterFrom = 6.1,
+		LetterTo = 6.7,
+		MeetEnd = 7.5,
+		LanternOn = 8.5,
+		FootprintsTo = 9.0,
+		PlateLabel = 9.25,
 	},
 }
 
@@ -520,12 +605,23 @@ export type CinematicShotsConfig = {
 	NotebookSpotsSeconds: number, -- contours gardés au sol après le carnet, au plus (ou jusqu'au mode construction)
 	MinGapSeconds: number, -- deux cinématiques ne se suivent jamais à moins de 60 s (§4.2 point 11)
 	Language: "FR" | "EN", -- langue des textes de la cinématique (le jeu est en français ; EN prêt dans Strings)
-	MinClearance: number, -- studs : plancher de la caméra au-dessus du sol (plans au ras du sol de 4a et 4b)
+	MinClearance: number, -- studs : plancher de la caméra au-dessus du sol (plans au ras du sol)
+	-- Musique de l'ouverture (bibliothèque officielle gratuite de Roblox, créateur APMOfficial) : jouée par
+	-- client/Cinematic/SequencePlayer depuis le début des séquences de MusicSequences, fondu de sortie sur les
+	-- MusicFadeOut dernières secondes, coupée en fondu (Cinematics.SkipFade) si le joueur passe. Volume x réglage
+	-- « Musique » du joueur (Paramètres > Audio). Identifiant vide = pas de musique.
+	MusicId: string,
+	MusicStartAt: { [string]: number }, -- secondes : départ dans la piste, par séquence (caler la montée du montage)
+	MusicSequences: { [string]: boolean },
+	MusicVolume: number, -- 0..1 avant le réglage du joueur
+	MusicFadeIn: number, -- secondes
+	MusicFadeOut: number, -- secondes
 }
 
 local CinematicShots: CinematicShotsConfig = deepFreeze({
 	Sequences = {
 		Opening = OPENING,
+		OpeningShort = OPENING_SHORT,
 		Notebook = NOTEBOOK,
 		NotebookShort = NOTEBOOK_SHORT,
 	},
@@ -543,6 +639,14 @@ local CinematicShots: CinematicShotsConfig = deepFreeze({
 	MinGapSeconds = 60,
 	Language = "FR",
 	MinClearance = 0.5,
+	-- « Returning Hope (30a) », 31 s (APMOfficial). Proposition du Studio Director, PAS ENCORE ÉCOUTÉE ; autre choix
+	-- prêt : "rbxassetid://9045878886" « Yet the Sun Rose (30a) », 30 s.
+	MusicId = "rbxassetid://9045879466",
+	MusicStartAt = { Opening = 0, OpeningShort = 0 },
+	MusicSequences = { Opening = true, OpeningShort = true },
+	MusicVolume = 0.5,
+	MusicFadeIn = 0.3,
+	MusicFadeOut = 2,
 } :: CinematicShotsConfig)
 
 return CinematicShots

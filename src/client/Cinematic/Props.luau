@@ -4,7 +4,8 @@
 -- Règles (CINEMATIQUE_OUVERTURE_V2.md §1.6) :
 -- - Tout est créé sur CE client (dossier Workspace.MET_CinematicProps) et retiré à la fin : personne d'autre ne voit
 --   rien. Aucune pièce ne collisionne, ne reçoit de rayon (CanQuery) ni de contact (CanTouch).
--- - Le vrai personnage n'est JAMAIS déplacé : AvatarCopy() en fait une copie locale ancrée (4a, 4c).
+-- - Le vrai personnage n'est JAMAIS déplacé : AvatarCopy() en fait une copie locale ancrée (ouverture, plan 5 : elle
+--   marche avec les animations du personnage, Props.Animate).
 -- - Table ASSETS : nom d'accessoire -> "<Dossier>/<Nom>" sous ReplicatedStorage.MET_Assets. Quand l'Art livre un
 --   modèle à ce chemin, il remplace le remplaçant sans toucher au code. Pivot attendu : aux pieds (personnages) ou
 --   au centre de la base, face avant = -Z. Pour les poses, nommer les bras "RightArm" / "LeftArm" (pivot à l'épaule
@@ -433,6 +434,63 @@ function Props.AvatarCopy(character: Model?): (Model?, number)
 	end
 	copy.Parent = Props.Folder()
 	return copy, rootHeight
+end
+
+-- Identifiants des animations de marche et d'attente du personnage (enfants du script Animate de Roblox, lus sur le
+-- VRAI personnage : la copie perd ses scripts). Table vide si le personnage n'en a pas.
+function Props.AnimationIds(character: Model?): { [string]: string }
+	local ids: { [string]: string } = {}
+	local animate = if character then character:FindFirstChild("Animate") else nil
+	if animate == nil then
+		return ids
+	end
+	for _, name in { "walk", "idle" } do
+		local holder = animate:FindFirstChild(name)
+		local animation = if holder then holder:FindFirstChildWhichIsA("Animation") else nil
+		if animation and animation.AnimationId ~= "" then
+			ids[name] = animation.AnimationId
+		end
+	end
+	return ids
+end
+
+-- Rend une copie d'avatar animable : racine ancrée (la scène la déplace par PivotTo), membres libres reliés par leurs
+-- articulations (toujours sans collision), machine d'états du Humanoid coupée ; charge les animations demandées.
+-- Renvoie les pistes chargées (vide si impossible : la copie reste figée, rien d'autre ne change).
+function Props.Animate(copy: Model, ids: { [string]: string }): { [string]: AnimationTrack }
+	local tracks: { [string]: AnimationTrack } = {}
+	local humanoid = copy:FindFirstChildOfClass("Humanoid")
+	local root = copy:FindFirstChild("HumanoidRootPart")
+	if humanoid == nil or root == nil or not root:IsA("BasePart") or next(ids) == nil then
+		return tracks
+	end
+	for _, descendant in copy:GetDescendants() do
+		if descendant:IsA("BasePart") and descendant ~= root then
+			descendant.Anchored = false
+		end
+	end
+	root.Anchored = true
+	pcall(function()
+		humanoid.EvaluateStateMachine = false
+	end)
+	local animator = humanoid:FindFirstChildOfClass("Animator")
+	if animator == nil then
+		local created = Instance.new("Animator")
+		created.Parent = humanoid
+		animator = created
+	end
+	local target = animator :: Animator
+	for name, id in ids do
+		local animation = Instance.new("Animation")
+		animation.AnimationId = id
+		local ok, track = pcall(function(): AnimationTrack
+			return target:LoadAnimation(animation)
+		end)
+		if ok and track then
+			tracks[name] = track
+		end
+	end
+	return tracks
 end
 
 -- ===== Objets =====

@@ -1,11 +1,14 @@
 --!strict
--- StationMenu : fenêtre « Ma station » (croix haut / N) avec les onglets Arbre · Équipe · Tableau (L1 / R1). Propriétaire : ui-ux.
+-- StationMenu : fenêtre « Ma station » (croix haut / N) avec les onglets Arbre · Équipe · Station (L1 / R1). Propriétaire : ui-ux.
 -- Spécification : docs/ui/REFONTE_UI.md §10 et §10 bis ; ARBRE_COMPETENCES_XP.md §2.5.
 -- - Arbre : UI/SkillTreeView (L2 / R2 = sapin voisin, Triangle = prochain achat).
 -- - Équipe : UI/CrewView.
--- - Tableau : l'ancien panneau de la station (UI/StationPanel), ouvert par le rappel `onBoard` (la fenêtre se ferme).
+-- - Station (clé "Board") : UI/StationBoardView, le panneau de la station (note, réputation, beauté, service, neige,
+--   dameuse) DANS la fenêtre. Retour PS5 du créateur (2026-12-07) : l'ancien onglet fermait la fenêtre et laissait le
+--   panneau ouvert en permanence au centre-droit du HUD (rappel `onBoard`, plus appelé).
 -- Affichage et intentions seulement ; le serveur décide de chaque achat.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -17,6 +20,7 @@ local CrewView = require(script.Parent:WaitForChild("CrewView"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local SkillTreeView = require(script.Parent:WaitForChild("SkillTreeView"))
+local StationBoardView = require(script.Parent:WaitForChild("StationBoardView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -26,13 +30,16 @@ local ATTR = ClientContract.PlayerAttributes
 local make = Components.make
 
 local DISPLAY_ORDER = 12
-local TABS = { "Tree", "Crew", "Board" }
+local TABS = { "Board", "Tree", "Crew" } -- 2026-12-07 : « Station » en premier (retour du créateur)
+local GROOM_DELAY = 0.35 -- s : la fenêtre fermée libère le gel (boucle de UI/Refonte à 5 Hz) avant le départ
+local BOARD_POLL = 1 -- s : relecture de l'onglet Station pendant qu'il est affiché
 
 export type Deps = {
 	send: (name: string, ...any) -> boolean,
 	hud: any?,
 	input: any?,
-	onBoard: (() -> ())?,
+	groomer: any?, -- GroomerController : RequestStart() (bouton « Damer la piste » de l'onglet Station)
+	onBoard: (() -> ())?, -- obsolète (2026-12-07) : l'onglet Station est dans la fenêtre
 	getUiScalePreference: (() -> number)?,
 	uiScaleChanged: any?,
 }
@@ -49,18 +56,28 @@ local pages: { [string]: Frame } = {}
 local l1: RefonteKit.KeyBadge
 local r1: RefonteKit.KeyBadge
 
+local function refreshPage(name: string)
+	if name == "Tree" then
+		SkillTreeView.Refresh()
+	elseif name == "Crew" then
+		CrewView.Refresh()
+	else
+		StationBoardView.Refresh()
+	end
+end
+
+local function firstSelectable(name: string): GuiObject?
+	if name == "Tree" then
+		return SkillTreeView.FirstSelectable()
+	elseif name == "Crew" then
+		return CrewView.FirstSelectable()
+	end
+	return StationBoardView.FirstSelectable()
+end
+
 local function showTab(index: number, select: boolean)
 	tab = math.clamp(index, 1, #TABS)
 	local name = TABS[tab]
-	if name == "Board" then
-		local board = deps.onBoard
-		StationMenu.Close()
-		if board then
-			board()
-		end
-		tab = 1
-		return
-	end
 	for position, label in tabLabels do
 		local active = position == tab
 		label.BackgroundColor3 = if active then C.Lantern else C.NightDeep
@@ -69,13 +86,15 @@ local function showTab(index: number, select: boolean)
 	for key, page in pages do
 		page.Visible = key == name
 	end
-	if name == "Tree" then
-		SkillTreeView.Refresh()
-	else
-		CrewView.Refresh()
-	end
+	refreshPage(name)
 	if select and window then
-		window.select(if name == "Tree" then SkillTreeView.FirstSelectable() else CrewView.FirstSelectable())
+		local target = firstSelectable(name)
+		local selected = GuiService.SelectedObject
+		if target == nil and selected and selected:IsDescendantOf(window.frame) then
+			-- Rien à choisir sur cette page (onglet Station sans dameuse) : pas de sélection fantôme cachée.
+			GuiService.SelectedObject = nil
+		end
+		window.select(target)
 	end
 end
 
@@ -115,7 +134,7 @@ local function build(playerGui: Instance)
 	window = win
 	win.title.Text = Strings.Refonte.Hud.Station
 	local body = win.body
-	-- Onglets : [L1] Arbre · Équipe · Tableau [R1].
+	-- Onglets : [L1] Arbre · Équipe · Station [R1].
 	l1 = RefonteKit.KeyBadge(body, Enum.KeyCode.ButtonL1, nil, {
 		Position = UDim2.fromOffset(0, 10),
 		Size = UDim2.fromOffset(36, 36),
@@ -153,7 +172,7 @@ local function build(playerGui: Instance)
 		Size = UDim2.fromOffset(36, 36),
 		ZIndex = 23,
 	})
-	for _, key in { "Tree", "Crew" } do
+	for _, key in TABS do
 		pages[key] = make("Frame", {
 			Name = key,
 			Position = UDim2.fromOffset(0, 60),
@@ -165,6 +184,18 @@ local function build(playerGui: Instance)
 	end
 	SkillTreeView.Build(pages.Tree, { send = deps.send, hud = deps.hud, input = deps.input })
 	CrewView.Build(pages.Crew, { send = deps.send, hud = deps.hud, input = deps.input })
+	StationBoardView.Build(pages.Board, {
+		onGroom = function()
+			-- La fenêtre se ferme d'abord (la construction et la caméra sont dégelées au tour suivant), puis l'intention.
+			StationMenu.Close()
+			task.delay(GROOM_DELAY, function()
+				if Components.call(deps.groomer, "RequestStart") ~= true then
+					Feedback.Play("Refuse")
+					Components.call(deps.hud, "Toast", Strings.Groomer.Refused)
+				end
+			end)
+		end,
+	})
 end
 
 -- ===== API =====
@@ -176,7 +207,22 @@ function StationMenu.Init(dependencies: Deps)
 	deps = dependencies
 	local playerGui = player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui")
 	build(playerGui)
-	for _, name in { ATTR.Level, ATTR.SkillPoints, ATTR.Skills, ATTR.Mastery, ATTR.Crew, ATTR.Cents } do
+	for _, name in
+		{
+			ATTR.Level,
+			ATTR.SkillPoints,
+			ATTR.Skills,
+			ATTR.Mastery,
+			ATTR.Crew,
+			ATTR.Cents,
+			ATTR.GlobalNote,
+			ATTR.Reputation,
+			ATTR.StationBeauty,
+			ATTR.ServiceNote,
+			ATTR.SnowQuality,
+			ATTR.StationOpen,
+		}
+	do
 		player:GetAttributeChangedSignal(name):Connect(function()
 			if window and window.isOpen() then
 				StationMenu.Refresh()
@@ -185,6 +231,19 @@ function StationMenu.Init(dependencies: Deps)
 	end
 	Components.connect(deps.input, "DeviceChanged", refreshKeys)
 	refreshKeys()
+	-- Onglet Station affiché : relu chaque seconde (station répliquée, critère deviné, « Lieu magnifique ! »).
+	task.spawn(function()
+		while window ~= nil do
+			task.wait(BOARD_POLL)
+			local win = window
+			if win and win.isOpen() and TABS[tab] == "Board" then
+				local ok, err = pcall(StationBoardView.Refresh)
+				if not ok then
+					warn(`[StationMenu] {err}`)
+				end
+			end
+		end
+	end)
 end
 
 function StationMenu.Open(tabName: string?)
@@ -211,11 +270,7 @@ function StationMenu.Refresh()
 	if window == nil or not window.isOpen() then
 		return
 	end
-	if TABS[tab] == "Tree" then
-		SkillTreeView.Refresh()
-	else
-		CrewView.Refresh()
-	end
+	refreshPage(TABS[tab])
 end
 
 -- Réponses : PostHire, PostTrain (Équipe) ; SkillUnlock, SkillRespec, MasteryBuy (Arbre).

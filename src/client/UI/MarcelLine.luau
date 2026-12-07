@@ -3,6 +3,9 @@
 -- Spécification : docs/narrative/CINEMATIQUE_OUVERTURE_V2.md v2.2 §5 et §8 (E3, DEC-053). Choix de la réplique :
 -- Utilities/MarcelRules (pur) ; branchement : UI/Refonte (boucle à 5 Hz). Une ligne, 3 s, non bloquante, jamais
 -- sélectionnable ; textes : Strings.Story.Marcel.Hint (sans nom de touche).
+-- Retour PS5 du créateur (2026-12-07, relu par ui-ux) : la ligne collait à l'invite « [Carré] Acheter » (16 px) et,
+-- longue, pouvait toucher le panneau des skieurs en taille d'interface Télévision. Elle est remontée (24 px au-dessus
+-- de l'invite de 68 px) et bornée à LINE_MAX_W px de référence : au-delà, elle passe sur 2 lignes (vers le haut).
 
 local Players = game:GetService("Players")
 
@@ -14,6 +17,10 @@ local C = Theme.Colors
 
 local SHOW_SECONDS = 3
 local DISPLAY_ORDER = 8 -- au-dessus du HUD de la refonte (7), sous le menu Construire (11)
+-- Bas de la ligne : marge 36 + invite 68 + écart 24 (UI/RefonteHud, Utilities/HudLayout), pixels de référence 720.
+local LINE_BOTTOM = 36 + 68 + 24
+-- Largeur maximale : le panneau des skieurs (64 + 170 px à gauche) reste libre jusqu'à la taille Télévision (×1,2).
+local LINE_MAX_W = 560
 
 export type Deps = { getUiScalePreference: (() -> number)?, uiScaleChanged: any? }
 
@@ -86,21 +93,27 @@ function MarcelLine.Init(deps: Deps)
 	local line = Components.make("TextLabel", {
 		Name = "Line",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -120),
+		Position = UDim2.new(0.5, 0, 1, -LINE_BOTTOM),
 		Size = UDim2.fromOffset(0, 44),
-		AutomaticSize = Enum.AutomaticSize.X,
+		AutomaticSize = Enum.AutomaticSize.XY,
 		BackgroundColor3 = C.NightDeep,
 		BackgroundTransparency = 1,
 		FontFace = Theme.Fonts.Bold,
 		TextColor3 = C.Snow,
 		TextScaled = false,
 		TextSize = 26,
-		TextWrapped = false,
+		TextWrapped = true,
 		Text = "",
 		Visible = false,
 	}, created.root) :: TextLabel
 	Components.corner(line, 0.3)
-	Components.make("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16) }, line)
+	Components.make("UIPadding", {
+		PaddingLeft = UDim.new(0, 16),
+		PaddingRight = UDim.new(0, 16),
+		PaddingTop = UDim.new(0, 6),
+		PaddingBottom = UDim.new(0, 6),
+	}, line)
+	Components.make("UISizeConstraint", { MaxSize = Vector2.new(LINE_MAX_W, math.huge) }, line)
 	label = line
 end
 

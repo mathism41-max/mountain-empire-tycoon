@@ -36,16 +36,18 @@
 --
 -- Cinématiques v2 (tâche B4, DEC-043, DEC-049 ; CINEMATIQUE_OUVERTURE_V2.md v2.1) : séquences de
 -- Config/CinematicShots jouées par client/Cinematic/SequencePlayer (moteur pur Utilities/ShotRules) :
--- - « Opening » (8 s) remplace l'ancienne arrivée de 39 s au PREMIER lancement (identifiant « déjà vu » Arrival
---   inchangé) ; elle finit exactement sur la caméra de jeu, derrière l'avatar, regard vers la 1re plaque. Les retours
---   gardent ArrivalReturn (ancien outil). Réglage « courtes » = même version de 8 s ; « désactivées » : fondu depuis
---   le noir sur l'avatar tourné vers la plaque + bannière « Une lettre d'Émile » (3 s, non bloquante).
+-- - « Opening » (21 s, avec musique ; refaite le 2026-12-07 après le 1er test PS5) remplace l'ancienne arrivée de 39 s
+--   au PREMIER lancement (identifiant « déjà vu » Arrival inchangé) ; elle finit exactement sur la caméra de jeu,
+--   derrière l'avatar, regard vers la 1re plaque. Les retours gardent ArrivalReturn (ancien outil). Réglage
+--   « courtes » : « OpeningShort » (10 s) ; « désactivées » : fondu depuis le noir sur l'avatar tourné vers la plaque
+--   + bannière « Une lettre d'Émile » (3 s, non bloquante).
 -- - « Notebook » (8 s ; « NotebookShort » 3,5 s en réglage « courtes » ; « désactivées » : contours en fondu +
 --   bannière) : déclenchée par le ProgressEvent « FreeBuildUnlocked » (achat de la plaque du carnet, PadService),
 --   jamais à moins de CinematicShots.MinGapSeconds d'une autre cinématique ni pendant une fenêtre (gel).
 -- - Studio seulement (aucun effet hors Studio, rien envoyé au serveur) : attribut LOCAL du joueur
---   « MET_DebugCinematic » = "Opening" | "OpeningOff" | "Notebook" | "NotebookShort" | "NotebookOff" (barre de
---   commande en mode Client : game.Players.LocalPlayer:SetAttribute("MET_DebugCinematic", "Notebook")).
+--   « MET_DebugCinematic » = "Opening" | "OpeningShort" | "OpeningOff" | "Notebook" | "NotebookShort" |
+--   "NotebookOff" (barre de commande en mode Client :
+--   game.Players.LocalPlayer:SetAttribute("MET_DebugCinematic", "Notebook")).
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -69,6 +71,7 @@ local World = require(Config:WaitForChild("World"))
 
 local CinematicShots = require(Config:WaitForChild("CinematicShots"))
 
+local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local CinematicFolder = script.Parent.Parent:WaitForChild("Cinematic")
 local NotebookScene = require(CinematicFolder:WaitForChild("NotebookScene"))
@@ -656,7 +659,7 @@ end
 -- ===== Cinématiques v2 (séquences de Config/CinematicShots) =====
 
 local function sceneFor(sequenceId: string): SequencePlayer.SceneModule
-	if sequenceId == "Opening" then
+	if sequenceId == "Opening" or sequenceId == "OpeningShort" then
 		return OpeningScene :: any
 	end
 	return NotebookScene :: any
@@ -756,7 +759,7 @@ local function runSequence(sequenceId: string, options: PlayOptions?): boolean
 	local playback: SequencePlayback = {
 		info = {
 			id = sequenceId,
-			short = sequenceId == "NotebookShort",
+			short = sequenceId == "NotebookShort" or sequenceId == "OpeningShort",
 			reduced = ctx.reduced,
 			first = first,
 			skipped = false,
@@ -774,10 +777,12 @@ local function runSequence(sequenceId: string, options: PlayOptions?): boolean
 		InputController.GetDevice(),
 		function()
 			BuildController.SetPaused(PAUSE_REASON, true)
+			Feedback.SetSuppressed(true)
 		end
 	)
 	if not ok then
 		warn(`[Cinematic] {sequenceId} : préparation impossible : {result}`)
+		Feedback.SetSuppressed(false)
 		sequencePlaying = nil
 		SequencePlayer.Abort(ctx.defaultFov)
 		BuildController.SetPaused(PAUSE_REASON, false)
@@ -949,6 +954,14 @@ end
 function CinematicController.Init() end
 
 function CinematicController.Start()
+	-- Pendant toute cinématique (séquences v2 et anciens plans), aucun retour de jeu par-dessus (textes « +3,00 € »,
+	-- « +1 XP », pièces des visiteurs : UI/Feedback.SetSuppressed, retour PS5/Play du 2026-12-07).
+	CinematicController.Started:Connect(function()
+		Feedback.SetSuppressed(true)
+	end)
+	CinematicController.Ended:Connect(function()
+		Feedback.SetSuppressed(false)
+	end)
 	-- B6 : emplacements du carnet = gabarit + station vivante (SpotRules.NotebookGroups).
 	NotebookScene.SetSpotsProvider(function(): { { NotebookScene.Spot } }
 		return SpotRules.NotebookGroups(livePlaced()) :: any
@@ -996,7 +1009,12 @@ function CinematicController.Start()
 				playDisabled("Opening")
 			elseif wanted == "NotebookOff" then
 				playDisabled("Notebook")
-			elseif wanted == "Opening" or wanted == "Notebook" or wanted == "NotebookShort" then
+			elseif
+				wanted == "Opening"
+				or wanted == "OpeningShort"
+				or wanted == "Notebook"
+				or wanted == "NotebookShort"
+			then
 				-- Sans `first` : aucun CinematicSeen envoyé.
 				if not CinematicController.Play(wanted) then
 					warn(`[Cinematic] débogage : {wanted} refusée (une cinématique joue déjà ?)`)

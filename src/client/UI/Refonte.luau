@@ -15,7 +15,7 @@
 --                  getUiScalePreference = MenuController.GetUiScale, uiScaleChanged = MenuController.UiScaleChanged })
 --   Action Interact (Carré / E)        -> Refonte.Interact()
 --   Action ToggleRewards (croix droite / R) -> Refonte.ToggleRewards()
---   ToggleStationPanel (croix haut / N) -> Refonte.ToggleStation()   (« Ma station » : Arbre · Équipe · Tableau)
+--   ToggleStationPanel (croix haut / N) -> Refonte.ToggleStation()   (« Ma station » : Arbre · Équipe · Station)
 --   Refonte.InteractTargetChanged (Signal<string?>) : "Serve" | "Pad" | "Spot" | "Upgrade" | nil, pour activer un contexte
 --   d'entrée prioritaire (Sink) seulement quand une invite existe, comme le contexte Heritage.
 --   Refonte.WindowChanged (Signal<boolean>) : une fenêtre de la refonte s'ouvre / se ferme (geler la construction,
@@ -76,7 +76,7 @@ export type Deps = {
 	menu: any?,
 	onJournal: (() -> ())?,
 	onSettings: (() -> ())?,
-	onBoard: (() -> ())?,
+	onBoard: (() -> ())?, -- obsolète (2026-12-07) : plus transmis à StationMenu (onglet Station dans la fenêtre)
 	-- B6, partie 4 : tuile « Construire » (menu encadré), contrôleur du menu (signal Opened : la pastille s'éteint) et
 	-- nuancier ouvert depuis la fenêtre d'amélioration (ligne « Couleurs »).
 	onBuild: (() -> ())?,
@@ -454,7 +454,7 @@ function Refonte.Init(dependencies: Deps)
 		send = send,
 		hud = RefonteHud,
 		input = deps.input,
-		onBoard = deps.onBoard,
+		groomer = deps.groomer, -- onglet Station : bouton « Damer la piste »
 		getUiScalePreference = deps.getUiScalePreference,
 		uiScaleChanged = deps.uiScaleChanged,
 	})
@@ -546,7 +546,7 @@ function Refonte.ToggleRewards()
 	end
 end
 
--- Croix haut / N : « Ma station » (Arbre · Équipe · Tableau).
+-- Croix haut / N : « Ma station » (Arbre · Équipe · Station ; l'onglet Station porte l'ancien panneau de réputation).
 function Refonte.ToggleStation()
 	if playing then
 		return

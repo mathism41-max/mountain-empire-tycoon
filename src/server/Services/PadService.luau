@@ -27,6 +27,13 @@
 -- Remote : PadBuy. Attributs Player : Phase, PadsVisible, PadsBought, PadsTotal. Modèles Station/Pad_<PadId> : copie de
 -- MET_Assets.Pads.MET_Pad_Small ou MET_Pad_Work (PadRules.ModelKind, attribut PadSize = côté en studs), repli greybox
 -- carré si l'Art est absent ; pivot au centre de la dalle, au sol (PadModels.CreatePad). Aucun texte ALPIKA (DEC-050).
+-- Décision du créateur (test PS5 du 2026-12-07) :
+-- - chaque plaque est À L'EMPLACEMENT de l'objet qu'elle achète, ou juste devant le bâtiment concerné pour une
+--   amélioration (Utilities/PadPlaces, positions tirées du gabarit ; la portée de 6 m se mesure à cette place) ; avant
+--   qu'un objet sorte de la neige sous la plaque, les personnages sont déplacés hors de son emprise (`exit`) ;
+-- - plaques montrées : la courante (panneau normal) + les suivantes du parcours, 3 au plus (PadRules.Shown) ; les
+--   suivantes sont des APERÇUS Station/PadPreview_<PadId> (ClientContract.PadPreviewAttributes, sans PadId : ni achat
+--   ni guidage), anneau éteint et petit prix au-dessus (PadModels.CreatePreviewPad).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -42,6 +49,7 @@ local LiftRules = require(Shared.Utilities.LiftRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local PadModels = require(Shared.Utilities.PadModels)
+local PadPlaces = require(Shared.Utilities.PadPlaces)
 local PadRules = require(Shared.Utilities.PadRules)
 local Refonte = require(Shared.Types.Refonte)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
@@ -66,6 +74,7 @@ type OnboardingData = Refonte.OnboardingData
 
 local PATTR = ClientContract.PlayerAttributes
 local PADATTR = ClientContract.PadAttributes
+local PREVIEWATTR = ClientContract.PadPreviewAttributes
 local PAD_REACH = World.MetersToStuds(6) -- personnage -> centre de la plaque (studs, plan local)
 -- Achats en chaîne (vu en Play le 2026-12-07 : le bouton suivant apparaît sous les pieds) : un 2e achat accepté moins
 -- de MIN_BUY_INTERVAL s après le précédent est ignoré sans réponse. Ce n'est pas une triche (aucun compteur).
@@ -74,11 +83,12 @@ local lastBuyAt: { [Player]: number } = {}
 -- Genre du catalogue Config/Buildings posé pour un genre de bouton (noms de la Config économique) : table unique
 -- d'EconomyRules (aussi lue par le plafond calculé du prix payé, DEC-054).
 local KIND_ALIAS: { [string]: string } = EconomyRules.PadKindAlias
-local LANE_SPOT: { [string]: string } = table.freeze({ Work = "PadWork", Small = "PadSmall" })
 
 local PadService = {}
 
-local plaques: { [Player]: { [string]: Model } } = {}
+-- Plaques posées d'un joueur, par bouton : modèle, aperçu ou non, et clé de place (recréée si la place change).
+type Plaque = { model: Model, preview: boolean, key: string }
+local plaques: { [Player]: { [string]: Plaque } } = {}
 
 local function studs(spot: ValleyTemplate.Spot): Vector2
 	return Vector2.new(World.MetersToStuds(spot.x), World.MetersToStuds(spot.z))
@@ -110,25 +120,61 @@ end
 -- ===== Plaques (modèles P5 de l'Art, repli greybox carré : PadModels) =====
 
 local function clearPlaques(player: Player)
-	for _, model in plaques[player] or {} do
-		model:Destroy()
+	for _, plaque in plaques[player] or {} do
+		plaque.model:Destroy()
 	end
 	plaques[player] = nil
 end
 
-local function makePlaque(player: Player, index: number, spec: PadSpec): Model?
+-- Gare aval du téléski du joueur (mètres), nil sans téléski : la place conseillée du gabarit sert alors.
+local function liftBottomOf(data: any): Vector2?
+	for _, lift in data.station.lifts do
+		if lift.kind == "TBar" then
+			return lift.bottom / World.StudsPerMeter
+		end
+	end
+	return nil
+end
+
+local function placeOf(data: any, spec: PadSpec): PadPlaces.PadPlace?
+	return PadPlaces.Place(spec, { liftBottom = liftBottomOf(data) })
+end
+
+local function placeKey(place: PadPlaces.PadPlace): string
+	return `{math.round(place.at.X * 10)},{math.round(place.at.Y * 10)},{place.rot}`
+end
+
+-- Plaque courante (achetable, attribut PadId) ou aperçu (PadPreviewId, anneau éteint, petit prix).
+local function makePlaque(
+	player: Player,
+	index: number,
+	spec: PadSpec,
+	place: PadPlaces.PadPlace,
+	preview: boolean
+): Model?
 	local folder = ValleyService.GetStationFolder(index)
-	local spot = ValleyTemplate.Spots[LANE_SPOT[spec.lane]]
-	local at = studs(spot)
+	local at = PadPlaces.Studs(place)
 	local ground = ValleyService.ToWorld(index, at)
 	local origin = ValleyService.GetOriginCFrame(index)
 	if folder == nil or ground == nil or origin == nil then
 		return nil
 	end
 	-- Plaque carrée de l'Art (DEC-050) : petit plus 6 × 6 ou chantier 8 × 8, une seule copie par plaque, centre de la
-	-- dalle au sol, orientée comme la vallée et le gabarit ; repli greybox carré si l'Art est absent (PadModels).
+	-- dalle au sol, orientée comme l'objet concerné ; repli greybox carré si l'Art est absent (PadModels).
 	local kind = PadRules.ModelKind(spec)
-	local model = PadModels.CreatePad(kind, BuildGeometry.ObjectCFrame(origin, at, spot.rot, ground.Y))
+	local cframe = BuildGeometry.ObjectCFrame(origin, at, place.rot, ground.Y)
+	if preview then
+		local model = PadModels.CreatePreviewPad(kind, cframe, PadModels.PriceText(spec.price))
+		model.Name = `PadPreview_{spec.id}`
+		model:SetAttribute(PREVIEWATTR.PreviewId, spec.id)
+		model:SetAttribute(PREVIEWATTR.OwnerUserId, player.UserId)
+		model:SetAttribute(PREVIEWATTR.Lane, spec.lane)
+		model:SetAttribute(PREVIEWATTR.Price, spec.price)
+		model:SetAttribute(PREVIEWATTR.Size, PadRules.Side[kind])
+		model.Parent = folder
+		return model
+	end
+	local model = PadModels.CreatePad(kind, cframe)
 	model.Name = `Pad_{spec.id}`
 	model:SetAttribute(PADATTR.PadId, spec.id)
 	model:SetAttribute(PADATTR.OwnerUserId, player.UserId)
@@ -141,7 +187,8 @@ local function makePlaque(player: Player, index: number, spec: PadSpec): Model?
 	return model
 end
 
--- Attributs du joueur et plaques visibles (créées / retirées seulement si la voie change).
+-- Attributs du joueur et plaques montrées (PadRules.Shown : la courante + les suivantes, 3 au plus). Une plaque n'est
+-- recréée que si son bouton, son rôle (courante / aperçu) ou sa place change.
 local function publish(player: Player)
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
@@ -161,22 +208,73 @@ local function publish(player: Player)
 	end
 	local current = plaques[player] or {}
 	plaques[player] = current
-	for _, lane in { "Work", "Small" } do
-		local spec: PadSpec? = (visible :: any)[lane]
-		local model = current[lane]
-		if model and (spec == nil or model:GetAttribute(PADATTR.PadId) ~= spec.id) then
-			model:Destroy()
-			current[lane] = nil
-			model = nil
+	local wanted: { [string]: { spec: PadSpec, preview: boolean, place: PadPlaces.PadPlace } } = {}
+	for _, shown in PadRules.Shown(onboarding) do
+		local place = placeOf(data, shown.spec)
+		if place then
+			wanted[shown.spec.id] = { spec = shown.spec, preview = shown.preview, place = place }
+		else
+			warn(`[Pad] Place introuvable pour le bouton {shown.spec.id}`)
 		end
-		if spec and model == nil then
-			model = makePlaque(player, index, spec)
-			current[lane] = model
+	end
+	for id, plaque in current do
+		local want = wanted[id]
+		if
+			want == nil
+			or want.preview ~= plaque.preview
+			or placeKey(want.place) ~= plaque.key
+			or plaque.model.Parent == nil
+		then
+			plaque.model:Destroy()
+			current[id] = nil
 		end
-		if spec and model then
-			local condition = PadRules.Condition(spec, onboarding, data.stars)
-			model:SetAttribute(PADATTR.Condition, condition)
-			model:SetAttribute(PADATTR.State, if condition == "" then "Open" else "Locked")
+	end
+	for id, want in wanted do
+		local plaque = current[id]
+		if plaque == nil then
+			local model = makePlaque(player, index, want.spec, want.place, want.preview)
+			if model then
+				plaque = { model = model, preview = want.preview, key = placeKey(want.place) }
+				current[id] = plaque
+			end
+		end
+		if plaque and not plaque.preview then
+			local condition = PadRules.Condition(want.spec, onboarding, data.stars)
+			plaque.model:SetAttribute(PADATTR.Condition, condition)
+			plaque.model:SetAttribute(PADATTR.State, if condition == "" then "Open" else "Locked")
+		end
+	end
+end
+
+-- Avant qu'un objet sorte de la neige SOUS la plaque (place "On" avec `exit`) : tout personnage à moins de `clear`
+-- de la plaque est déplacé à la sortie, tourné vers l'extérieur (jamais coincé dans l'objet, ni refus OnAvatar).
+-- Bâtiments sur emplacement : ConstructionService dégage lui-même l'emplacement (sortie du gabarit).
+local function clearPlace(index: number, place: PadPlaces.PadPlace)
+	local exit, clear = place.exit, place.clear
+	local origin = ValleyService.GetOriginCFrame(index)
+	if place.mode ~= "On" or exit == nil or clear == nil or origin == nil then
+		return
+	end
+	local s = World.StudsPerMeter
+	local ground = ValleyService.ToWorld(index, exit * s)
+	if ground == nil then
+		return
+	end
+	local away = exit - place.at
+	local facing = origin:VectorToWorldSpace(Vector3.new(away.X, 0, away.Y))
+	facing = if facing.Magnitude > 1e-3 then facing.Unit else Vector3.new(0, 0, -1)
+	local center = PadPlaces.Studs(place)
+	for _, other in Players:GetPlayers() do
+		local character = other.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		if character and root and root:IsA("BasePart") then
+			local p = BuildGeometry.ToLocal(origin, root.Position)
+			if (p - center).Magnitude < clear * s then
+				local lift = (if humanoid then humanoid.HipHeight else 2) + root.Size.Y / 2 + 0.5
+				local to = ground + Vector3.new(0, lift, 0)
+				character:PivotTo(CFrame.lookAt(to, to + facing))
+			end
 		end
 	end
 end
@@ -296,13 +394,22 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 	if not ok or spec == nil then
 		return false, refusal, if spec then spec.price else nil, nil
 	end
+	local place = placeOf(data, spec)
+	if place == nil then
+		return false, "Invalid", spec.price, nil
+	end
 	local here = ValleyService.GetCharacterLocal(player)
-	local plate = studs(ValleyTemplate.Spots[LANE_SPOT[spec.lane]])
+	local plate = PadPlaces.Studs(place)
 	if skipReach ~= true and (here == nil or (here - plate).Magnitude > PAD_REACH) then
 		return false, "TooFar", spec.price, nil
 	end
 	if data.cents < spec.price then
 		return false, "Funds", spec.price, nil
+	end
+	-- L'objet va sortir de la neige sous la plaque : personnages déplacés hors de son emprise d'abord.
+	local index = ValleyService.GetValleyIndex(player)
+	if index ~= nil and (spec.effect == "Build" or spec.effect == "Decor") then
+		clearPlace(index, place)
 	end
 	-- État avant argent : bouton inscrit, retiré si l'effet (qui débite) échoue.
 	local pads = table.clone(data.onboarding.pads)

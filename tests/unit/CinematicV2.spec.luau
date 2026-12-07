@@ -14,7 +14,7 @@ local TestKit = require(script.Parent.TestKit)
 
 local Equal, Near, True, Nil = TestKit.Equal, TestKit.Near, TestKit.True, TestKit.Nil
 
-local SEQUENCE_IDS = { "Opening", "Notebook", "NotebookShort" }
+local SEQUENCE_IDS = { "Opening", "OpeningShort", "Notebook", "NotebookShort" }
 local STEP = 1 / 120
 
 local function sequence(id: string): ShotRules.Sequence
@@ -47,7 +47,9 @@ local function stage(): ShotRules.Stage
 			Line2 = CFrame.new(-100, 4, -1730),
 			Line3 = CFrame.new(-40, 4, -1715),
 			Marcel = facing(Vector3.new(20, 4, -1700), -Vector3.zAxis),
-			Pad = facing(FOCUS + FORWARD * 90, FORWARD),
+			Pad = facing(FOCUS + FORWARD * 230, FORWARD), -- 1re plaque à ~93 m du point d'apparition
+			Meet = facing(FOCUS - Vector3.new(0, 3, 0), FORWARD),
+			Build = facing(Vector3.new(-12, 4, -1640), Vector3.new(0, 0, 1)),
 			Rental = CFrame.new(-12, 4, -1665),
 			Counter = CFrame.new(50, 4, -1700),
 			Land = land,
@@ -170,32 +172,70 @@ return function(test: TestKit.TestFn)
 
 	-- ===== Séquences de la config =====
 
-	test("Séquences : conformes à Check, 8 s (3,5 s pour la version courte), plans sur la grille", function()
-		for _, id in SEQUENCE_IDS do
-			local s = sequence(id)
-			local problems = ShotRules.Check(s)
-			Equal(#problems, 0, `{id} : {table.concat(problems, " ; ")}`)
-			for _, shot in s.shots do
-				True(ShotRules.OnGrid(shot.start), `{id} {shot.name} sur la grille`)
+	test(
+		"Séquences : conformes à Check, ouverture 21 s (10 s courte), carnet 8 s (3,5 s), plans sur la grille",
+		function()
+			for _, id in SEQUENCE_IDS do
+				local s = sequence(id)
+				local problems = ShotRules.Check(s)
+				Equal(#problems, 0, `{id} : {table.concat(problems, " ; ")}`)
+				for _, shot in s.shots do
+					True(ShotRules.OnGrid(shot.start), `{id} {shot.name} sur la grille`)
+				end
 			end
+			Equal(sequence("Opening").duration, 21)
+			Equal(sequence("OpeningShort").duration, 10)
+			Equal(sequence("Notebook").duration, 8)
+			Equal(sequence("NotebookShort").duration, 3.5)
+			Equal(sequence("Opening").seenId, "Arrival")
+			Equal(sequence("OpeningShort").seenId, "Arrival")
+			Nil(sequence("Notebook").seenId)
+			-- Ouverture : plan en 7 temps validé par le créateur (2026-12-07) ; le montage (6a à 6d) sur 14 -> 18 s.
+			local starts = {}
+			local names = {}
+			for _, shot in sequence("Opening").shots do
+				table.insert(starts, shot.start)
+				table.insert(names, string.sub(shot.name, 1, 2))
+			end
+			Equal(table.concat(starts, ","), "0,3,6,8,11,14,15,15.75,16.5,18,19.25")
+			Equal(table.concat(names, ","), "1 ,2 ,3 ,4 ,5 ,6a,6b,6c,6d,7a,7b")
+			local short = {}
+			for _, shot in sequence("OpeningShort").shots do
+				table.insert(short, shot.start)
+			end
+			Equal(table.concat(short, ","), "0,3,5,7.5")
+			-- Sous-titres dans l'ordre du plan, un mot par temps du montage (« Construis ! », « Accueille ! », « Encaisse ! »).
+			local keys = {}
+			for _, text in sequence("Opening").texts do
+				table.insert(keys, text.key)
+			end
+			Equal(table.concat(keys, ","), "Line1,Line2,Line3,Line4,WordBuild,WordWelcome,WordCash,Title")
+			local function textAt(id: string): ShotRules.TextEvent
+				for _, text in sequence("Opening").texts do
+					if text.id == id then
+						return text
+					end
+				end
+				error(`texte {id} absent`)
+			end
+			True(textAt("Line1").at < 3 and textAt("Line2").at >= 3 and textAt("Line2").out <= 6, "plans 1 et 2")
+			True(textAt("Line3").at >= 8 and textAt("Line3").out <= 11, "plan 4")
+			True(textAt("Line4").at >= 11 and textAt("Line4").out <= 14, "plan 5")
+			True(textAt("WordBuild").at >= 14 and textAt("WordCash").out <= 18, "montage")
+			True(textAt("Logo").at >= 18, "titre au plan 7")
+			-- Musique : une seule constante, jouée sur les deux ouvertures seulement.
+			True(string.match(CinematicShots.MusicId, "^rbxassetid://%d+$") ~= nil, "identifiant de la musique")
+			True(CinematicShots.MusicSequences.Opening == true and CinematicShots.MusicSequences.OpeningShort == true)
+			Nil(CinematicShots.MusicSequences.Notebook)
+			True(CinematicShots.MusicFadeOut > 0 and CinematicShots.MusicFadeOut < 21)
+			True((CinematicShots.MusicStartAt.Opening or 0) >= 0)
+			local notebook = {}
+			for _, shot in sequence("Notebook").shots do
+				table.insert(notebook, shot.start)
+			end
+			Equal(table.concat(notebook, ","), "0,1.5,4,6.5")
 		end
-		Equal(sequence("Opening").duration, 8)
-		Equal(sequence("Notebook").duration, 8)
-		Equal(sequence("NotebookShort").duration, 3.5)
-		Equal(sequence("Opening").seenId, "Arrival")
-		Nil(sequence("Notebook").seenId)
-		-- Ouverture : 7 plans aux instants du document (§1.2).
-		local starts = {}
-		for _, shot in sequence("Opening").shots do
-			table.insert(starts, shot.start)
-		end
-		Equal(table.concat(starts, ","), "0,1.5,3,5,5.5,6,6.5")
-		local notebook = {}
-		for _, shot in sequence("Notebook").shots do
-			table.insert(notebook, shot.start)
-		end
-		Equal(table.concat(notebook, ","), "0,1.5,4,6.5")
-	end)
+	)
 
 	test("Sécurité des yeux : au plus 2 coupes par seconde (toute fenêtre de 1 s)", function()
 		for _, id in SEQUENCE_IDS do
@@ -236,16 +276,16 @@ return function(test: TestKit.TestFn)
 				end
 			end
 		end
-		-- Flash de l'ouverture : 1 image pleine (60 %), puis fondu en 0,15 s.
+		-- Flash bleu de la Lueur (7 s) : 1 image pleine (60 %), puis fondu en 0,15 s ; jamais blanc (Check).
 		local opening = sequence("Opening")
-		Near(ShotRules.Overlay(opening, 2.5 + 0.01, false).flashAlpha, 0.6, 1e-9)
-		Equal(ShotRules.Overlay(opening, 2.5 + ShotRules.FlashHold + ShotRules.FlashFade + 0.01, false).flashAlpha, 0)
-		-- Bandes : 12 % au début, 6 % après le plan 3, 0 à la fin (glissement).
+		Near(ShotRules.Overlay(opening, 7.0 + 0.01, false).flashAlpha, 0.6, 1e-9)
+		Equal(ShotRules.Overlay(opening, 7.0 + ShotRules.FlashHold + ShotRules.FlashFade + 0.01, false).flashAlpha, 0)
+		-- Bandes : 12 % la nuit, 6 % au jour, 0 à la fin (glissement pendant la descente sur le personnage).
 		Near(ShotRules.Overlay(opening, 0.5, false).letterbox, 0.12, 1e-9)
-		Near(ShotRules.Overlay(opening, 4, false).letterbox, 0.06, 1e-9)
-		Near(ShotRules.Overlay(opening, 8, false).letterbox, 0, 1e-9)
-		local mid = ShotRules.Overlay(opening, 7.25, false).letterbox
-		True(mid > 0 and mid < 0.06, "bandes qui glissent pendant le plan 5")
+		Near(ShotRules.Overlay(opening, 12, false).letterbox, 0.06, 1e-9)
+		Near(ShotRules.Overlay(opening, 21, false).letterbox, 0, 1e-9)
+		local mid = ShotRules.Overlay(opening, 20, false).letterbox
+		True(mid > 0 and mid < 0.06, "bandes qui glissent pendant le plan 7b")
 	end)
 
 	-- ===== Ralentis et retour de temps =====
@@ -302,11 +342,16 @@ return function(test: TestKit.TestFn)
 				nearVector(frame.shake, Vector3.zero, 1e-9, `{id} sans secousse à la fin`)
 			end
 		end
-		-- Ouverture : la spirale arrive sur la caméra de jeu avant le plan fixe (7,7 s) : aucun saut à 7,7 s.
+		-- Ouverture : la descente arrive sur la caméra de jeu avant le plan fixe (20,75 s) : aucun saut, et la
+		-- descente part exactement d'où était la vue lointaine (7a -> 7b sans coupe).
 		local opening = ShotRules.Build(sequence("Opening"), stage())
-		nearVector(ShotRules.Sample(opening, 7.7, false).position, GAME_CAMERA.Position, 1e-3, "spirale -> fixe")
-		local before = ShotRules.Sample(opening, 7.69, false).position
-		True((before - GAME_CAMERA.Position).Magnitude < 0.05, "glissement presque arrêté juste avant 7,7 s")
+		nearVector(ShotRules.Sample(opening, 20.75, false).position, GAME_CAMERA.Position, 1e-3, "descente -> fixe")
+		local before = ShotRules.Sample(opening, 20.74, false).position
+		True((before - GAME_CAMERA.Position).Magnitude < 0.05, "glissement presque arrêté juste avant 20,75 s")
+		local seam = ShotRules.Sample(opening, 19.25 - 1e-4, false).position
+		nearVector(ShotRules.Sample(opening, 19.25, false).position, seam, 0.05, "raccord 7a -> 7b")
+		local shortOpening = ShotRules.Build(sequence("OpeningShort"), stage())
+		nearVector(ShotRules.Sample(shortOpening, 9.75, false).position, GAME_CAMERA.Position, 1e-3, "courte -> fixe")
 		-- Carnet : départ exact depuis la caméra de jeu (aucune coupe au début).
 		local notebook = ShotRules.Build(sequence("Notebook"), stage())
 		nearVector(ShotRules.Sample(notebook, 0, false).position, GAME_CAMERA.Position, 1e-3, "carnet : départ")
@@ -316,12 +361,13 @@ return function(test: TestKit.TestFn)
 		local s = sequence("Opening")
 		local built = ShotRules.Build(s, stage())
 		Equal(ShotRules.Sample(built, 0, false).shotIndex, 1)
-		Equal(ShotRules.Sample(built, 1.49, false).shotIndex, 1)
-		Equal(ShotRules.Sample(built, 1.5, false).shotIndex, 2)
-		Equal(ShotRules.Sample(built, 6.5, false).shotIndex, 7)
-		Equal(ShotRules.Sample(built, 8, false).shotIndex, 7)
-		-- Pas de téléportation à l'intérieur d'un plan (échantillons à 120 i/s) : au plus 25 studs par pas, même dans le
-		-- Coup de la spirale du plan 5.
+		Equal(ShotRules.Sample(built, 2.99, false).shotIndex, 1)
+		Equal(ShotRules.Sample(built, 3.0, false).shotIndex, 2)
+		Equal(ShotRules.Sample(built, 14.0, false).shotIndex, 6)
+		Equal(ShotRules.Sample(built, 19.25, false).shotIndex, 11)
+		Equal(ShotRules.Sample(built, 21, false).shotIndex, 11)
+		-- Pas de téléportation à l'intérieur d'un plan (échantillons à 120 i/s) : au plus 25 studs par pas, même dans la
+		-- descente finale.
 		for index, shot in s.shots do
 			local stop = if s.shots[index + 1] then s.shots[index + 1].start else s.duration
 			local previous = ShotRules.Sample(built, shot.start, false).position
@@ -336,19 +382,33 @@ return function(test: TestKit.TestFn)
 				t += STEP
 			end
 		end
-		-- Plan 2 : orbite de 6° autour du sommet (rayon constant), angle de vue 50 -> 40 pendant la poussée.
+		-- Plan 3 (la Lueur) : orbite lente autour du sommet (rayon constant), angle de vue 50 -> 40 pendant la poussée.
 		local summit = stage().subjects.Summit.Position
-		local r0 = (ShotRules.Sample(built, 1.5, false).position - summit).Magnitude
-		local r1 = (ShotRules.Sample(built, 2.5, false).position - summit).Magnitude
+		local r0 = (ShotRules.Sample(built, 6.0, false).position - summit).Magnitude
+		local r1 = (ShotRules.Sample(built, 7.0, false).position - summit).Magnitude
 		Near(r0, r1, 1e-3, "rayon constant de l'orbite")
-		Near(ShotRules.Sample(built, 2.0, false).fov, 50, 1e-9)
-		Near(ShotRules.Sample(built, 2.9, false).fov, 40, 1e-9)
-		-- Roulis : penché pendant 4a (10°) et 4b (-8°), droit à la fin.
-		Near(ShotRules.Sample(built, 5.3, false).roll, 10, 1e-9)
-		Near(ShotRules.Sample(built, 5.8, false).roll, -8, 1e-9)
-		-- Secousse au choc du rideau (1,0 s) seulement.
-		True(ShotRules.Sample(built, 1.05, false).shake.Magnitude > 0, "secousse au choc")
-		Equal(ShotRules.Sample(built, 1.3, false).shake.Magnitude, 0)
+		Near(ShotRules.Sample(built, 6.5, false).fov, 50, 1e-9)
+		Near(ShotRules.Sample(built, 7.9, false).fov, 40, 1e-9)
+		-- Plans émouvants (1 à 5) lents : au plus 120 studs/s (le montage et la descente finale vont plus vite).
+		local previous = ShotRules.Sample(built, 0, false).position
+		local t = STEP
+		while t < 14 - 1e-6 do
+			local position = ShotRules.Sample(built, t, false).position
+			local shot = ShotRules.Sample(built, t, false).shotIndex
+			local before = ShotRules.Sample(built, t - STEP, false).shotIndex
+			if shot == before then
+				local speed = (position - previous).Magnitude / STEP
+				True(speed <= 120, `vitesse à {t} : {speed}`)
+			end
+			previous = position
+			t += STEP
+		end
+		-- Roulis du montage : penché pendant 6a (5°) et 6b (-5°), droit à la fin.
+		Near(ShotRules.Sample(built, 14.5, false).roll, 5, 1e-9)
+		Near(ShotRules.Sample(built, 15.4, false).roll, -5, 1e-9)
+		-- Secousse au choc du rideau (2,2 s) seulement.
+		True(ShotRules.Sample(built, 2.25, false).shake.Magnitude > 0, "secousse au choc")
+		Equal(ShotRules.Sample(built, 2.5, false).shake.Magnitude, 0)
 	end)
 
 	test("Réduire les mouvements : image fixe par plan, sans roulis ni secousse, fondus depuis le noir", function()
@@ -368,23 +428,25 @@ return function(test: TestKit.TestFn)
 				end
 			end
 		end
-		-- Fondus des plans qui le demandent (3 : 0,25 s ; 5 : 0,4 s) ; aucun fondu hors mode réduit.
+		-- Fondus des plans qui le demandent (2 : 0,4 s ; 7b : 0,4 s) ; aucun fondu hors mode réduit.
 		local opening = sequence("Opening")
 		Near(ShotRules.Overlay(opening, 3.0, true).fade, 1, 1e-9)
-		Near(ShotRules.Overlay(opening, 3.125, true).fade, 0.5, 1e-9)
-		Equal(ShotRules.Overlay(opening, 3.3, true).fade, 0)
-		Near(ShotRules.Overlay(opening, 6.7, true).fade, 0.5, 1e-9)
+		Near(ShotRules.Overlay(opening, 3.2, true).fade, 0.5, 1e-9)
+		Equal(ShotRules.Overlay(opening, 3.5, true).fade, 0)
+		Near(ShotRules.Overlay(opening, 19.45, true).fade, 0.5, 1e-9)
 		Equal(ShotRules.Overlay(opening, 3.0, false).fade, 0)
+		-- Montage en mouvements réduits : coupes franches (aucun fondu), images fixes.
+		Equal(ShotRules.Overlay(opening, 15.0, true).fade, 0)
 		-- Flash réduit : fondu en triangle de 0,3 s, sommet 40 %.
-		Near(ShotRules.Overlay(opening, 2.65, true).flashAlpha, 0.4, 1e-9)
-		Near(ShotRules.Overlay(opening, 2.575, true).flashAlpha, 0.2, 1e-9)
+		Near(ShotRules.Overlay(opening, 7.15, true).flashAlpha, 0.4, 1e-9)
+		Near(ShotRules.Overlay(opening, 7.075, true).flashAlpha, 0.2, 1e-9)
 	end)
 
 	-- ===== Textes =====
 
 	test("Rebond 12 : 120 % +4°, 92 % -2°, 100 % +1°, puis posé ; sortie sèche ou une image à 70 %", function()
 		local bounce: ShotRules.TextEvent =
-			{ id = "B", key = "WordBuy", style = "Bounce", slot = "High", at = 5, out = 6 }
+			{ id = "B", key = "WordBuild", style = "Bounce", slot = "High", at = 5, out = 6 }
 		Nil(ShotRules.TextFrame(bounce, 4.99, 1, false))
 		local expected = { { 1.2, 4 }, { 0.92, -2 }, { 1.0, 1 }, { 1.0, 0 }, { 1.0, 0 } }
 		for frame, values in expected do
@@ -505,7 +567,14 @@ return function(test: TestKit.TestFn)
 		local stringsModule = ui and ui:FindFirstChild("Strings")
 		if stringsModule and stringsModule:IsA("ModuleScript") then
 			local Strings = require(stringsModule) :: any
-			for _, pair in { { "Opening", "Opening" }, { "Notebook", "Notebook" }, { "NotebookShort", "Notebook" } } do
+			for _, pair in
+				{
+					{ "Opening", "Opening" },
+					{ "OpeningShort", "Opening" },
+					{ "Notebook", "Notebook" },
+					{ "NotebookShort", "Notebook" },
+				}
+			do
 				for _, event in sequence(pair[1]).texts do
 					local fr = Strings.Cinematic[pair[2]][event.key]
 					local en = Strings.CinematicEnglish[pair[2]][event.key]

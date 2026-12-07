@@ -537,6 +537,7 @@ local sounds: { [string]: Sound } = {}
 local groups: { [string]: SoundGroup } = {}
 local screenGui: ScreenGui? = nil
 local worldFolder: Folder? = nil
+local suppressed = false -- cinématique en cours : aucun retour de jeu (Feedback.SetSuppressed)
 
 local function textFont(): Font
 	local ok, font = pcall(Font.new, "rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
@@ -989,7 +990,7 @@ Feedback.Events = table.freeze({
 -- Joue l'effet complet d'un événement. Nom inconnu ou appel trop rapproché (cooldown) : ignoré sans erreur.
 function Feedback.Play(eventName: EventName, context: Context?)
 	local profile = PROFILES[eventName]
-	if profile == nil then
+	if profile == nil or suppressed then
 		return
 	end
 	local now = os.clock()
@@ -1009,6 +1010,30 @@ function Feedback.Play(eventName: EventName, context: Context?)
 	local pitch = if context and typeof(context.pitch) == "number" then context.pitch else nil
 	pcall(playSound, profile, strength, pitch)
 	pcall(playHaptic, profile, strength)
+end
+
+-- Cinématiques (CinematicController, 2026-12-07) : pendant qu'une cinématique joue, aucun retour de jeu (textes
+-- flottants « +3,00 € », « +1 XP », particules, sons, vibrations) ; ceux déjà à l'écran sont cachés.
+function Feedback.SetSuppressed(on: boolean)
+	suppressed = on == true
+	local root = screenGui
+	if root then
+		root.Enabled = not suppressed
+	end
+	local world = worldFolder
+	if world then
+		for _, descendant in world:GetDescendants() do
+			if descendant:IsA("BillboardGui") then
+				descendant.Enabled = not suppressed
+			elseif descendant:IsA("ParticleEmitter") and suppressed then
+				descendant:Clear()
+			end
+		end
+	end
+end
+
+function Feedback.IsSuppressed(): boolean
+	return suppressed
 end
 
 -- Applique des réglages (écran Paramètres, données du joueur). Champs absents ou mal typés : ignorés.

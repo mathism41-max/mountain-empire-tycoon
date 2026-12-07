@@ -3,7 +3,7 @@
 -- Modèles attendus sous ReplicatedStorage.MET_Assets.Pads (docs/reports/import-p5-2026-12-07.md) ; pièces nommées
 -- d'après la fiche de l'Art (`<Modèle>_<Clé>` : _WoodLight, _Ring, _Light, _Iron, _Cage, _Timber ; _Glow, _Night).
 -- Règles (skill roblox-performance-review) :
--- - UNE copie par plaque (au plus 2 plaques visibles par joueur), aucune boucle par objet ni par image ici.
+-- - UNE copie par plaque (au plus 3 plaques par joueur : PadRules.MaxShown), aucune boucle par objet ni par image ici.
 -- - Le pivot de la copie est ramené au CENTRE DE LA DALLE, au niveau du sol : RefonteView.Pads (position) et le test
 --   « sur la plaque » (PadRules.InSquare dans le repère du pivot) restent justes alors que l'emprise du modèle
 --   inclut la lanterne (7 × 7 studs pour une dalle de 6 × 6). Le bas du modèle est 0,25 stud sous la neige (fiche).
@@ -12,6 +12,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Format = require(script.Parent.Format)
 local PadRules = require(script.Parent.PadRules)
 
 local PadModels = {}
@@ -139,6 +140,106 @@ function PadModels.CreatePad(kind: PadRules.PadModelKind, ground: CFrame): (Mode
 		return placeAsset(asset, ground), true
 	end
 	return fallbackPlate(PadRules.Side[kind], FALLBACK_COLORS[kind], ground), false
+end
+
+-- ===== Aperçu d'une plaque à venir (serveur ; décision du créateur du 2026-12-07) =====
+-- Même modèle que la plaque, aspect « verrouillé » posé UNE fois par le serveur (anneau masqué, bois gris, lanterne
+-- éteinte : PadRules.RingLook("Locked")) puisqu'aucun client ne l'anime, et petit prix discret au-dessus, lisible de
+-- loin (taille fixe à l'écran). Exception assumée à « couleurs d'état : jamais ici » : l'aperçu n'a qu'un état.
+
+PadModels.PreviewTagName = "PreviewTag"
+PadModels.PreviewTagMaxDistance = 600 -- studs (240 m) : visible de tout le front de neige
+PadModels.PreviewTagSize = Vector2.new(84, 26) -- pixels
+local TAG_BACK = Color3.fromHex("1B2A4E") -- Nuit (Theme.Colors.Night)
+local TAG_TEXT = Color3.fromHex("C9D6EA") -- Givre (Theme.Colors.Frost) : discret
+local TAG_FONT = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
+local LANTERN_OFF = Color3.fromHex("2B3A4F")
+
+-- Prix court : « 7 € » pour un prix rond, sinon « 71,60 € » (comme RefonteView.MoneyShort).
+function PadModels.PriceText(cents: number): string
+	local full = Format.Money(cents)
+	if cents % 100 == 0 then
+		return (string.gsub(full, ",00 €$", " €"))
+	end
+	return full
+end
+
+function PadModels.CreatePreviewPad(kind: PadRules.PadModelKind, ground: CFrame, priceText: string): Model
+	local model, art = PadModels.CreatePad(kind, ground)
+	local look = PadRules.RingLook("Locked")
+	if art then
+		local ring = PadModels.FindPiece(model, "Ring")
+		if ring then
+			ring.Transparency = look.transparency
+		end
+		local wood = PadModels.FindPiece(model, "WoodLight")
+		if wood then
+			wood.Color = Color3.fromHex(look.wood)
+		end
+		local light = PadModels.FindPiece(model, "Light")
+		if light then
+			light.Material = Enum.Material.Glass
+			light.Color = LANTERN_OFF
+		end
+	else
+		for _, descendant in model:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				descendant.Color = Color3.fromHex(look.wood)
+				descendant.Transparency = 0.35
+			end
+		end
+	end
+	-- Porteur invisible du prix, au centre de la dalle (le BillboardGui s'y accroche).
+	local holder = Instance.new("Part")
+	holder.Name = "PreviewTagAnchor"
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanQuery = false
+	holder.CanTouch = false
+	holder.CastShadow = false
+	holder.Transparency = 1
+	holder.Size = Vector3.new(0.2, 0.2, 0.2)
+	holder.CFrame = ground * CFrame.new(0, 0.5, 0)
+	holder.Parent = model
+	local tag = Instance.new("BillboardGui")
+	tag.Name = PadModels.PreviewTagName
+	tag.AlwaysOnTop = true
+	tag.LightInfluence = 0
+	tag.MaxDistance = PadModels.PreviewTagMaxDistance
+	tag.Size = UDim2.fromOffset(PadModels.PreviewTagSize.X, PadModels.PreviewTagSize.Y)
+	tag.StudsOffsetWorldSpace = Vector3.new(0, 5, 0)
+	tag.ResetOnSpawn = false
+	tag.Parent = holder
+	local back = Instance.new("Frame")
+	back.Name = "Back"
+	back.Size = UDim2.fromScale(1, 1)
+	back.BackgroundColor3 = TAG_BACK
+	back.BackgroundTransparency = 0.3
+	back.BorderSizePixel = 0
+	back.Parent = tag
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = back
+	local label = Instance.new("TextLabel")
+	label.Name = "Price"
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.FontFace = TAG_FONT
+	label.Text = priceText
+	label.TextColor3 = TAG_TEXT
+	label.TextScaled = true
+	label.Parent = back
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = 20
+	limit.MinTextSize = 10
+	limit.Parent = label
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0.12, 0)
+	padding.PaddingBottom = UDim.new(0.12, 0)
+	padding.PaddingLeft = UDim.new(0.1, 0)
+	padding.PaddingRight = UDim.new(0.1, 0)
+	padding.Parent = back
+	return model
 end
 
 -- ===== Empreintes et flèche du guidage (client) =====

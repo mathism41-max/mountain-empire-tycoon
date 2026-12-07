@@ -590,7 +590,8 @@ end
 -- ===== Pièces flottantes =====
 
 local function spawnCoin(geo: Geometry, at: Vector2?, cents: number)
-	if at == nil or cents <= 0 then
+	-- Pendant une cinématique (Feedback.IsSuppressed), aucune pièce flottante « +3,00 € ».
+	if at == nil or cents <= 0 or Feedback.IsSuppressed() then
 		return
 	end
 	for _, coin in coins do
@@ -617,6 +618,7 @@ local function updateCoins(now: number)
 				coin.gui.Enabled = false
 				coin.part.Parent = nil
 			else
+				coin.gui.Enabled = not Feedback.IsSuppressed()
 				coin.part.CFrame = CFrame.new(coin.base + Vector3.new(0, age * 4, 0))
 				coin.label.TextTransparency = math.max(0, age * 1.4 - 0.4)
 			end

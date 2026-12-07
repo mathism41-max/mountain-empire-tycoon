@@ -10,7 +10,12 @@
 -- CinematicShots.MinClearance au-dessus du sol réel), calques (ShotRules.Overlay, TextFrame), scène, sons.
 -- Fin (Stop) : scène nettoyée (accessoires retirés, vraies pièces et éclairage rendus), caméra posée EXACTEMENT sur la
 -- caméra de jeu de la séquence, angle de vue du jeu rendu.
+-- Musique (ouverture, 2026-12-07) : CinematicShots.MusicId, son LOCAL (SoundService de ce client), préchargé pendant
+-- le noir de départ, lancé à la 1re image où il est chargé (à la bonne position : MusicStartAt + temps écoulé),
+-- volume = MusicVolume x réglage « Musique » du joueur, fondus d'entrée et de sortie ; un passage la coupe en fondu
+-- en même temps que le noir (SkipFade) ; détruite à la fin.
 
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
@@ -26,6 +31,8 @@ local CinematicOverlay = require(UI:WaitForChild("CinematicOverlay"))
 local FeedbackSounds = require(UI:WaitForChild("FeedbackSounds"))
 local Notices = require(UI:WaitForChild("Notices"))
 local Strings = require(UI:WaitForChild("Strings"))
+
+local SettingsController = require(script.Parent.Parent:WaitForChild("Controllers"):WaitForChild("SettingsController"))
 
 local Props = require(script.Parent:WaitForChild("Props"))
 
@@ -83,6 +90,9 @@ export type Session = {
 	textCounts: { [string]: number },
 	savedFov: number,
 	stopped: boolean,
+	music: Sound?,
+	musicStarted: boolean,
+	musicVolume: number,
 }
 
 local SequencePlayer = {}
@@ -90,11 +100,12 @@ local SequencePlayer = {}
 local SKIP_FADE = Cinematics.SkipFade
 local FOCUS_MAX_OFFSET = 6 -- studs : au-delà, le point regardé capturé n'est pas celui du personnage
 local DEFAULT_FOCUS = Vector3.new(0, 1.5, 0)
+local MUSIC_NAME = "MET_CinematicMusic"
 
 -- ===== Textes =====
 
 local function textGroup(sequenceId: string): string
-	return if sequenceId == "Opening" then "Opening" else "Notebook"
+	return if sequenceId == "Opening" or sequenceId == "OpeningShort" then "Opening" else "Notebook"
 end
 
 local function makeText(group: string): (key: string) -> string
@@ -136,6 +147,76 @@ local function playCue(name: string)
 				end
 			end)
 			return
+		end
+	end
+end
+
+-- ===== Musique (son local, jamais répliqué) =====
+
+-- Volume de la musique : MusicVolume x réglage « Musique » du joueur (0..100 %, 80 par défaut).
+local function musicVolume(): number
+	local ok, settings = pcall(SettingsController.Get)
+	local audio = if ok and typeof(settings) == "table" then (settings :: any).audio else nil
+	local percent = if typeof(audio) == "table" then audio.music else nil
+	local factor = if typeof(percent) == "number" and percent == percent then math.clamp(percent / 100, 0, 1) else 0.8
+	return CinematicShots.MusicVolume * factor
+end
+
+-- Crée et précharge la musique d'une séquence (nil : pas de musique, ou volume nul).
+local function makeMusic(sequenceId: string): (Sound?, number)
+	local id = CinematicShots.MusicId
+	if not CinematicShots.MusicSequences[sequenceId] or id == "" then
+		return nil, 0
+	end
+	local volume = musicVolume()
+	if volume <= 0 then
+		return nil, 0
+	end
+	local sound = Instance.new("Sound")
+	sound.Name = MUSIC_NAME
+	sound.SoundId = id
+	sound.Looped = false
+	sound.Volume = 0
+	sound.Parent = SoundService
+	task.spawn(function()
+		local ok, err = pcall(function()
+			ContentProvider:PreloadAsync({ sound })
+		end)
+		if not ok then
+			warn(`[Cinematic] musique non chargée : {err}`)
+		end
+	end)
+	return sound, volume
+end
+
+-- Lance la musique dès qu'elle est chargée (à la position du temps écoulé), puis règle les fondus.
+local function updateMusic(session: Session, t: number, now: number)
+	local music = session.music
+	if music == nil or music.Parent == nil then
+		return
+	end
+	local skipAt = session.skipAt
+	if not session.musicStarted and skipAt == nil and music.IsLoaded then
+		session.musicStarted = true
+		local startAt = CinematicShots.MusicStartAt[session.id] or 0
+		music.TimePosition = math.max(0, startAt + t)
+		music:Play()
+	end
+	local fadeIn = CinematicShots.MusicFadeIn
+	local fadeOut = CinematicShots.MusicFadeOut
+	local envelope = (if fadeIn > 0 then math.clamp(t / fadeIn, 0, 1) else 1)
+		* (if fadeOut > 0 then math.clamp((session.sequence.duration - t) / fadeOut, 0, 1) else 1)
+	if skipAt then
+		envelope *= 1 - math.clamp((now - skipAt) / SKIP_FADE, 0, 1)
+	end
+	music.Volume = session.musicVolume * envelope
+end
+
+local function destroyMusic()
+	for _, child in SoundService:GetChildren() do
+		if child:IsA("Sound") and child.Name == MUSIC_NAME then
+			child:Stop()
+			child:Destroy()
 		end
 	end
 end
@@ -231,6 +312,8 @@ function SequencePlayer.Begin(
 	CinematicOverlay.SetCover(1)
 	CinematicOverlay.Render(ShotRules.Overlay(ctx.sequence, 0, ctx.reduced), {})
 	cover()
+	destroyMusic()
+	local music, volume = makeMusic(ctx.sequence.id)
 	streamAround(sceneModule.StreamPoints(ctx))
 	local scene = sceneModule.Build(ctx)
 	local stage: ShotRules.Stage = {
@@ -278,6 +361,9 @@ function SequencePlayer.Begin(
 		textCounts = counts,
 		savedFov = savedFov,
 		stopped = false,
+		music = music,
+		musicStarted = false,
+		musicVolume = volume,
 	}
 end
 
@@ -317,6 +403,7 @@ function SequencePlayer.Step(session: Session): "Playing" | "Done" | "Skipped"
 		CinematicOverlay.SetCover(0)
 	end
 	local sequence = session.sequence
+	updateMusic(session, t, now)
 	local frame = ShotRules.Sample(session.built, t, session.reduced)
 	local ground = session.stage.groundAt(frame.position.X, frame.position.Z)
 	frame.position =
@@ -355,6 +442,8 @@ function SequencePlayer.Stop(session: Session, skipped: boolean)
 		return
 	end
 	session.stopped = true
+	session.music = nil
+	destroyMusic()
 	local ok, err = pcall(session.scene.finish, skipped)
 	if not ok then
 		warn(`[Cinematic] fin de scène {session.id} : {err}`)
@@ -380,6 +469,7 @@ end
 -- Échec de préparation : accessoires et effets de couleur retirés, calques cachés, angle de vue rendu (la caméra de
 -- jeu n'a pas encore bougé : rien d'autre à rendre).
 function SequencePlayer.Abort(savedFov: number)
+	destroyMusic()
 	Props.ClearAll()
 	local camera = Workspace.CurrentCamera
 	if camera then

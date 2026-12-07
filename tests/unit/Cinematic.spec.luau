@@ -67,7 +67,7 @@ return function(test: TestKit.TestFn)
 	-- ===== Choix selon le réglage =====
 
 	test("Choose : complètes / courtes / désactivées, premier lancement ou retour", function()
-		-- Premier lancement : séquence v2 « Opening » (B4) ; retours : ancien plan court ArrivalReturn.
+		-- Premier lancement : séquence v2 « Opening » (21 s ; « OpeningShort » en courtes) ; retours : ArrivalReturn.
 		local id, short = CinematicRules.Choose("Arrival", true, ENUM.Full)
 		Equal(id, "Opening")
 		Equal(short, false)
@@ -75,7 +75,7 @@ return function(test: TestKit.TestFn)
 		Equal(id, "ArrivalReturn")
 		Equal(short, false)
 		id, short = CinematicRules.Choose("Arrival", true, ENUM.Short)
-		Equal(id, "Opening")
+		Equal(id, "OpeningShort") -- version de 10 s de l'ouverture de 21 s (2026-12-07)
 		Equal(short, true)
 		id, short = CinematicRules.Choose("Arrival", false, ENUM.Short)
 		Equal(id, "ArrivalReturn")

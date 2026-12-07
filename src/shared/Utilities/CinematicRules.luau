@@ -17,7 +17,8 @@
 --
 -- API :
 --   CinematicRules.Choose(kind, firstTime, setting): (planId?, short)   -- setting = Settings.Enums.Cinematics ;
---     planId peut désigner une séquence v2 de Config/CinematicShots (« Opening », « Notebook », « NotebookShort »)
+--     planId peut désigner une séquence v2 de Config/CinematicShots (« Opening », « OpeningShort », « Notebook »,
+--     « NotebookShort »)
 --   CinematicRules.IsReduced(robloxReducedMotion, settings?): boolean
 --   CinematicRules.Variant(plan, short): { VariantKey }                 -- clés gardées et leur durée effective
 --   CinematicRules.Duration(plan, short): number
@@ -101,8 +102,12 @@ function CinematicRules.Choose(kind: Cinematics.Kind, firstTime: boolean, settin
 	end
 	local short = setting == ENUM.Short
 	if kind == "Arrival" then
-		-- Premier lancement : séquence v2 de 8 s (B4), la même en réglage « courtes » (ArrivalFirst reste en Config).
-		return if firstTime then "Opening" else "ArrivalReturn", short
+		-- Premier lancement : ouverture v2 de 21 s ; réglage « courtes » : sa version de 10 s (2026-12-07). Retours :
+		-- ArrivalReturn (ArrivalFirst reste en Config).
+		if not firstTime then
+			return "ArrivalReturn", short
+		end
+		return if short then "OpeningShort" else "Opening", short
 	end
 	if kind == "Notebook" then
 		return if short then "NotebookShort" else "Notebook", short

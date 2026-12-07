@@ -21,6 +21,10 @@
 --   20 px, « Jour 2 » avec le cadeau) ; glyphe croix droite sur la tuile d'un boost en stock ; gains sans pièce du
 --   joueur cumulés en un « +x € » toutes les 3 s au plus (pièces d'employés muettes) ; cadenas du carnet dans le cadre ;
 --   XP en 20 px Neige.
+-- - Retour PS5 du créateur (2026-12-07, photos de la télé) : les panneaux de prix au-dessus des plaques passaient
+--   derrière la planche du haut. RefonteHud.Covers dit si un rectangle de l'écran touche un élément fixe du HUD
+--   (UI/PadGuide cache alors le panneau) ; RefonteHud.TopBandBottom donne le bas de la planche et du prochain achat
+--   (UI/StoryHud y place ses cartes au lieu de les poser dessus).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -123,6 +127,7 @@ local levelText: TextLabel
 local xpFill: Frame
 local xpText: TextLabel
 local starsText: TextLabel
+local starsFrame: Frame
 local promptButton: TextButton
 local promptKey: RefonteKit.KeyBadge
 local promptVerb: TextLabel
@@ -713,6 +718,7 @@ local function build(playerGui: Instance)
 		Position = UDim2.new(1, -MARGIN_X, 0, MARGIN_Y),
 		Size = UDim2.fromOffset(RIGHT_W, 56),
 	})
+	starsFrame = stars
 	RefonteKit.Wood(stars)
 	starsText = Components.label(stars, {
 		Name = "Stars",
@@ -990,6 +996,60 @@ end
 
 function RefonteHud.Introduce(key: string)
 	introduce(key)
+end
+
+-- Éléments fixes du HUD qu'un panneau flottant (BillboardGui) ne doit pas chevaucher : planche et prochain achat,
+-- message, étoiles, niveau, colonnes d'icônes et étiquettes des boosts. Le bas de l'écran (solde, invite) n'en fait
+-- pas partie : le panneau du bouton tout proche y passe sans gêner.
+local function obstacles(): { GuiObject }
+	local list: { GuiObject } = { board, nextChip, toast, starsFrame, levelFrame }
+	for _, entry in tiles do
+		table.insert(list, entry.button)
+	end
+	for _, label in boostLabels do
+		table.insert(list, label)
+	end
+	return list
+end
+
+-- Vrai si le rectangle [minPoint, maxPoint] (pixels écran, repère de AbsolutePosition et de
+-- Camera:WorldToScreenPoint) touche un élément fixe visible du HUD, agrandi de `margin` pixels.
+function RefonteHud.Covers(minPoint: Vector2, maxPoint: Vector2, margin: number?): boolean
+	local current = screen
+	if current == nil or not visible or not current.gui.Enabled then
+		return false
+	end
+	local pad = margin or 0
+	for _, object in obstacles() do
+		if object and object.Visible then
+			local position, size = object.AbsolutePosition, object.AbsoluteSize
+			if
+				size.X > 0
+				and size.Y > 0
+				and maxPoint.X > position.X - pad
+				and minPoint.X < position.X + size.X + pad
+				and maxPoint.Y > position.Y - pad
+				and minPoint.Y < position.Y + size.Y + pad
+			then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Bas de la planche « Réveil de la station » et de la place du prochain achat (pixels écran, repère de
+-- AbsolutePosition), nil si la planche n'est pas affichée (hors Réveil) ou si le HUD n'est pas monté.
+function RefonteHud.TopBandBottom(): number?
+	local current = screen
+	if current == nil or not visible or not board.Visible then
+		return nil
+	end
+	-- La place du prochain achat compte même s'il est caché un instant (pas de carte qui saute).
+	return math.max(
+		board.AbsolutePosition.Y + board.AbsoluteSize.Y,
+		nextChip.AbsolutePosition.Y + nextChip.AbsoluteSize.Y
+	)
 end
 
 -- Cadre du solde (cible des pièces qui volent, pop des gains).

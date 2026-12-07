@@ -30,6 +30,7 @@ local EXPECTED_SPECS = {
 	"Mountain.spec",
 	"Notices.spec",
 	"PadP5.spec",
+	"PadPlaces.spec",
 	"PlayerData.spec",
 	"Refonte.spec",
 	"RefonteB2.spec",
