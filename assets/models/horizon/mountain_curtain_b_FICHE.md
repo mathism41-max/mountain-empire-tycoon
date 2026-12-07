@@ -1,18 +1,18 @@
 # Fiche d'import — Rideau de montagnes d'horizon, module B (`MET_Horizon_Curtain_B`)
 
-Lot **P3** · famille `horizon` · généré le 2026-12-06 par `tools/blender/build_assets.py` (mountain_curtain_b).
+Lot **P3** · famille `horizon` · généré le 2026-12-07 par `tools/blender/build_assets.py` (mountain_curtain_b).
 
 Statut : **généré** et **exporté** (Blender 5.3 headless) ; FBX **relu** dans une scène vide (triangles et dimensions ci-dessous mesurés sur le FBX relu). **Pas encore importé dans Studio.**
 
 | Élément | Valeur |
 |---|---|
 | Source | `assets/blender/horizon/mountain_curtain_b.blend` |
-| Export | `assets/models/horizon/mountain_curtain_b.fbx` (68 Ko) — aperçu `mountain_curtain_b_preview.png` |
+| Export | `assets/models/horizon/mountain_curtain_b.fbx` (79 Ko) — aperçu `mountain_curtain_b_preview.png` |
 | Reproduire | `blender --background --factory-startup --python tools/blender/build_assets.py -- . mountain_curtain_b` |
-| Triangles (FBX relu) | **1280** (budget 2000) — OK |
-| Dimensions (m) | 560,00 × 140,00 × 222,31 (largeur X × profondeur Y × hauteur Z Blender) |
-| Dimensions (studs, 1 stud = 0,28 m) | 2000,00 × 500,00 × 793,96 |
-| **Size attendue dans Studio** (X, Y hauteur, Z) | **2000,00 × 793,96 × 500,00 studs** (tolérance ± 2 %) |
+| Triangles (FBX relu) | **1835** (budget 2000) — OK |
+| Dimensions (m) | 560,00 × 140,00 × 227,28 (largeur X × profondeur Y × hauteur Z Blender) |
+| Dimensions (studs, 1 stud = 0,28 m) | 2000,00 × 500,00 × 811,72 |
+| **Size attendue dans Studio** (X, Y hauteur, Z) | **2000,00 × 811,72 × 500,00 studs** (tolérance ± 2 %) |
 | Origine | au sol, au centre du module ; min Z = -0,000 m |
 | Orientation | façade / avant côté **+Y Blender = −Z Roblox** (LookVector), comme les greybox de `BuildingModels` |
 | Maillages | 2 objets (un par matière), UV en projection boîte (1 UV = 2 m), pas d'os, pas d'animation |
@@ -21,8 +21,8 @@ Statut : **généré** et **exporté** (Blender 5.3 headless) ; FBX **relu** dan
 
 | MeshPart | Triangles | Material Roblox | Color | CanCollide | Usage |
 |---|---|---|---|---|---|
-| `MET_Horizon_Curtain_B_RockFar` | 783 | SmoothPlastic | #7F93B0 | non | roche lointaine (perspective bleutee) |
-| `MET_Horizon_Curtain_B_SnowFar` | 497 | SmoothPlastic | #DCE6F3 | non | neige lointaine |
+| `MET_Horizon_Curtain_B_RockFar` | 1400 | SmoothPlastic | #7F93B0 | non | roche lointaine (perspective bleutee) |
+| `MET_Horizon_Curtain_B_SnowFar` | 435 | SmoothPlastic | #DCE6F3 | non | neige lointaine |
 
 ## Collisions
 
@@ -39,4 +39,8 @@ Statut : **généré** et **exporté** (Blender 5.3 headless) ; FBX **relu** dan
 ## Notes
 
 - Décor lointain sans collision : à placer à 1 500 studs ou plus du joueur, derrière le massif, dans la brume de l'Atmosphere (perspective bleutée). Matières `RockFar`/`SnowFar` en SmoothPlastic, couleurs désaturées exprès : ne pas mettre Rock/Snow (bruit de texture inutile à cette distance).
-- Module de 560 m (2 000 studs) : la limite Roblox de 2 048 studs par MeshPart est respectée. Les deux bouts ont le même profil : A et B se raccordent dans n'importe quel ordre (A-B-A-B…), en rotation 0°. Face visible vers +Y Blender (−Z Roblox).
+- Module de 560 m (2 000 studs) : la limite Roblox de 2 048 studs par MeshPart est respectée. Les deux bouts ont le même profil : A et B se raccordent dans n'importe quel ordre (A-B-A-B…), en rotation 0°. Face avant vers +Y Blender (−Z Roblox) ; volume fermé depuis la v2 (dos et bouts murés).
+
+## Repères pour le code (mètres, repère Blender ; studs = m / 0,28)
+
+- `horizon_v2` : relief fermé (RockFar) + neige en surcouche relevée de 3.36 m (SnowFar) ; 1120 triangles de dessus, 435 triangles de neige

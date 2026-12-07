@@ -1252,18 +1252,18 @@
   "title": "Chaîne lointaine A : cinq pics",
   "lot": "P3",
   "family": "horizon",
-  "triangles": 574,
+  "triangles": 928,
   "budget": 1000,
   "parts": 2,
   "dims_m": [
    560.0,
    130.0,
-   293.923
+   294.066
   ],
   "dims_studs": [
    2000.0,
    464.29,
-   1049.72
+   1050.24
   ],
   "fbx": "assets/models/horizon/far_range_a.fbx",
   "blend": "assets/blender/horizon/far_range_a.blend",
@@ -1276,18 +1276,18 @@
   "title": "Chaîne lointaine B : trois pics larges",
   "lot": "P3",
   "family": "horizon",
-  "triangles": 574,
+  "triangles": 946,
   "budget": 1000,
   "parts": 2,
   "dims_m": [
    560.0,
    130.0,
-   316.273
+   318.361
   ],
   "dims_studs": [
    2000.0,
    464.29,
-   1129.55
+   1137.0
   ],
   "fbx": "assets/models/horizon/far_range_b.fbx",
   "blend": "assets/blender/horizon/far_range_b.blend",
@@ -1300,18 +1300,18 @@
   "title": "Rideau de montagnes d'horizon, module A",
   "lot": "P3",
   "family": "horizon",
-  "triangles": 1280,
+  "triangles": 1734,
   "budget": 2000,
   "parts": 2,
   "dims_m": [
    560.0,
    140.0,
-   241.388
+   242.008
   ],
   "dims_studs": [
    2000.0,
    500.0,
-   862.1
+   864.31
   ],
   "fbx": "assets/models/horizon/mountain_curtain_a.fbx",
   "blend": "assets/blender/horizon/mountain_curtain_a.blend",
@@ -1324,18 +1324,18 @@
   "title": "Rideau de montagnes d'horizon, module B",
   "lot": "P3",
   "family": "horizon",
-  "triangles": 1280,
+  "triangles": 1835,
   "budget": 2000,
   "parts": 2,
   "dims_m": [
    560.0,
    140.0,
-   222.309
+   227.283
   ],
   "dims_studs": [
    2000.0,
    500.0,
-   793.96
+   811.72
   ],
   "fbx": "assets/models/horizon/mountain_curtain_b.fbx",
   "blend": "assets/blender/horizon/mountain_curtain_b.blend",
@@ -1348,18 +1348,18 @@
   "title": "Sommet lointain A : corne pyramidale",
   "lot": "P3",
   "family": "horizon",
-  "triangles": 1857,
+  "triangles": 3037,
   "budget": 4000,
   "parts": 2,
   "dims_m": [
    500.0,
    500.0,
-   354.001
+   357.001
   ],
   "dims_studs": [
    1785.71,
    1785.71,
-   1264.29
+   1275.0
   ],
   "fbx": "assets/models/horizon/peak_a.fbx",
   "blend": "assets/blender/horizon/peak_a.blend",
@@ -1372,18 +1372,18 @@
   "title": "Sommet lointain B : dôme glaciaire",
   "lot": "P3",
   "family": "horizon",
-  "triangles": 2574,
+  "triangles": 3826,
   "budget": 4000,
   "parts": 2,
   "dims_m": [
    540.0,
    540.0,
-   267.843
+   271.119
   ],
   "dims_studs": [
    1928.57,
    1928.57,
-   956.58
+   968.28
   ],
   "fbx": "assets/models/horizon/peak_b.fbx",
   "blend": "assets/blender/horizon/peak_b.blend",
@@ -1396,18 +1396,18 @@
   "title": "Sommet lointain C : crête dentelée",
   "lot": "P3",
   "family": "horizon",
-  "triangles": 1182,
+  "triangles": 1746,
   "budget": 4000,
   "parts": 2,
   "dims_m": [
    540.0,
    256.5,
-   314.203
+   317.443
   ],
   "dims_studs": [
    1928.57,
    916.07,
-   1122.15
+   1133.72
   ],
   "fbx": "assets/models/horizon/peak_c.fbx",
   "blend": "assets/blender/horizon/peak_c.blend",
@@ -1420,18 +1420,18 @@
   "title": "Sommet lointain D : dents jumelles",
   "lot": "P3",
   "family": "horizon",
-  "triangles": 845,
+  "triangles": 1294,
   "budget": 4000,
   "parts": 2,
   "dims_m": [
    520.0,
    346.667,
-   323.891
+   327.011
   ],
   "dims_studs": [
    1857.14,
    1238.1,
-   1156.75
+   1167.9
   ],
   "fbx": "assets/models/horizon/peak_d.fbx",
   "blend": "assets/blender/horizon/peak_d.blend",
@@ -1444,18 +1444,18 @@
   "title": "Sommet lointain E : massif à épaule glaciaire",
   "lot": "P3",
   "family": "horizon",
-  "triangles": 989,
+  "triangles": 1614,
   "budget": 4000,
   "parts": 2,
   "dims_m": [
    540.0,
    360.0,
-   328.319
+   331.559
   ],
   "dims_studs": [
    1928.57,
    1285.71,
-   1172.57
+   1184.14
   ],
   "fbx": "assets/models/horizon/peak_e.fbx",
   "blend": "assets/blender/horizon/peak_e.blend",

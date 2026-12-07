@@ -1,0 +1,323 @@
+{
+ "report": {
+  "total": 24747,
+  "parts": 20,
+  "max_module": 3783,
+  "budget_ok": true,
+  "size_ok": true,
+  "tris_ok": true,
+  "flipped": 0,
+  "under_ok": true,
+  "fbx_kb": 621,
+  "ratio": 0.13,
+  "rocky_columns_pct": 14.6,
+  "seconds": 32.8
+ },
+ "check_snow": {
+  "points": 60000,
+  "hits": 60000,
+  "miss": 0,
+  "worst": -6.014,
+  "need": -6.0
+ },
+ "check_rock": {
+  "points": 60000,
+  "hits": 8711,
+  "miss": 51289,
+  "worst": -4.041,
+  "need": -4.0
+ },
+ "parts": [
+  {
+   "name": "MET_Horizon_Massif_R1C1_RockFar",
+   "tris": 82,
+   "pos": [
+    -1545.11,
+    111.205,
+    -1813.399
+   ],
+   "size": [
+    1257.779,
+    230.483,
+    1665.464
+   ]
+  },
+  {
+   "name": "MET_Horizon_Massif_R1C1_SnowFar",
+   "tris": 1703,
+   "pos": [
+    -1449.333,
+    41.488,
+    -1961.333
+   ],
+   "size": [
+    1449.333,
+    374.977,
+    1961.333
+   ]
+  },
+  {
+   "name": "MET_Horizon_Massif_R1C2_RockFar",
+   "tris": 290,
+   "pos": [
+    -42.872,
+    107.52,
+    -1866.034
+   ],
+   "size": [
+    1259.977,
+    225.754,
+    1770.735
+   ]
+  },
+  {
+   "name": "MET_Horizon_Massif_R1C2_SnowFar",
+   "tris": 1737,
+   "pos": [
+    0.0,
+    36.199,
+    -1961.333
+   ],
+   "size": [
+    1449.333,
+    364.398,
+    1961.333
+   ]
+  },
+  {
+   "name": "MET_Horizon_Massif_R1C3_RockFar",
+   "tris": 75,
+   "pos": [
+    1741.749,
+    100.404,
+    -1547.285
+   ],
+   "size": [
+    864.501,
+    209.305,
+    1133.236
+   ]
+  },
+  {
+   "name": "MET_Horizon_Massif_R1C3_SnowFar",
+   "tris": 1755,
+   "pos": [
+    1449.333,
+    41.487,
+    -1961.333
+   ],
+   "size": [
+    1449.333,
+    374.976,
+    1961.333
+   ]
+  },
+  {
+   "name": "MET_Horizon_Massif_R2C1_RockFar",
+   "tris": 765,
+   "pos": [
+    -1630.5,
+    385.177,
+    -0.0
+   ],
+   "size": [
+    1087.0,
+    612.758,
+    1961.333
+   ]
+  },
+  {
+   "name": "MET_Horizon_Massif_R2C1_SnowFar",
+   "tris": 2255,
+   "pos": [
+    -1630.5,
+    271.778,
+    -0.0
+   ],
+   "size": [
+    1087.0,
+    835.556,
+    1961.333
+   ]
+  },
+  {
+   "name": "MET_Horizon_Massif_R2C2_RockFar",
+   "tris": 1626,
+   "pos": [
+    -543.5,
+    481.106,
+    -0.0
+   ],
+   "size": [
+    1087.0,
+    804.311,
+    1961.333
+   ]
+  },
+  {
+   "name": "MET_Horizon_Massif_R2C2_SnowFar",
+   "tris": 2157,
+   "pos": [
+    -543.5,
+    479.106,
+    -0.0
+   ],
+   "size": [
+    1087.0,
+    804.311,
+    1961.333
+   ]
+  },
+  {
+   "name": "MET_Horizon_Massif_R2C3_RockFar",
+   "tris": 1573,
+   "pos": [
+    543.5,
+    424.807,
+    -0.0
+   ],
+   "size": [
+    1087.0,
+    683.994,
+    1961.333
+   ]
+  },
+  {
+   "name": "MET_Horizon_Massif_R2C3_SnowFar",
+   "tris": 2170,
+   "pos": [
+    543.5,
+    420.887,
+    -0.0
+   ],
+   "size": [
+    1087.0,
+    687.834,
+    1961.333
+   ]
+  },
+  {
+   "name": "MET_Horizon_Massif_R2C4_RockFar",
+   "tris": 628,
+   "pos": [
+    1630.5,
+    319.83,
+    -0.0
+   ],
+   "size": [
+    1087.0,
+    473.0,
+    1961.333
+   ]
+  },
+  {
+   "name": "MET_Horizon_Massif_R2C4_SnowFar",
+   "tris": 2203,
+   "pos": [
+    1630.5,
+    204.165,
+    -0.0
+   ],
+   "size": [
+    1087.0,
+    700.33,
+    1961.333
+   ]
+  },
+  {
+   "name": "MET_Horizon_Massif_R3C1_RockFar",
+   "tris": 81,
+   "pos": [
+    -1702.326,
+    108.236,
+    1893.342
+   ],
+   "size": [
+    943.348,
+    227.635,
+    1825.351
+   ]
+  },
+  {
+   "name": "MET_Horizon_Massif_R3C1_SnowFar",
+   "tris": 1768,
+   "pos": [
+    -1449.333,
+    38.991,
+    1961.333
+   ],
+   "size": [
+    1449.333,
+    369.982,
+    1961.333
+   ]
+  },
+  {
+   "name": "MET_Horizon_Massif_R3C2_RockFar",
+   "tris": 285,
+   "pos": [
+    36.996,
+    105.858,
+    1491.115
+   ],
+   "size": [
+    1261.845,
+    222.879,
+    1020.897
+   ]
+  },
+  {
+   "name": "MET_Horizon_Massif_R3C2_SnowFar",
+   "tris": 1757,
+   "pos": [
+    0.0,
+    37.38,
+    1961.333
+   ],
+   "size": [
+    1449.333,
+    366.76,
+    1961.333
+   ]
+  },
+  {
+   "name": "MET_Horizon_Massif_R3C3_RockFar",
+   "tris": 85,
+   "pos": [
+    1790.094,
+    106.494,
+    1865.108
+   ],
+   "size": [
+    767.812,
+    215.473,
+    1768.882
+   ]
+  },
+  {
+   "name": "MET_Horizon_Massif_R3C3_SnowFar",
+   "tris": 1752,
+   "pos": [
+    1449.333,
+    45.476,
+    1961.333
+   ],
+   "size": [
+    1449.333,
+    382.951,
+    1961.333
+   ]
+  }
+ ],
+ "params": {
+  "MARGIN": 4.0,
+  "LIFT": 2.0,
+  "SINK": 6.0,
+  "COARSE_STUDS": 20.0,
+  "COLS_BY_ROW": [
+   3,
+   4,
+   3
+  ]
+ }
+}

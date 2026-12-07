@@ -1,18 +1,18 @@
 # Fiche d'import — Sommet lointain E : massif à épaule glaciaire (`MET_Horizon_Peak_E`)
 
-Lot **P3** · famille `horizon` · généré le 2026-12-06 par `tools/blender/build_assets.py` (peak_e).
+Lot **P3** · famille `horizon` · généré le 2026-12-07 par `tools/blender/build_assets.py` (peak_e).
 
 Statut : **généré** et **exporté** (Blender 5.3 headless) ; FBX **relu** dans une scène vide (triangles et dimensions ci-dessous mesurés sur le FBX relu). **Pas encore importé dans Studio.**
 
 | Élément | Valeur |
 |---|---|
 | Source | `assets/blender/horizon/peak_e.blend` |
-| Export | `assets/models/horizon/peak_e.fbx` (51 Ko) — aperçu `peak_e_preview.png` |
+| Export | `assets/models/horizon/peak_e.fbx` (65 Ko) — aperçu `peak_e_preview.png` |
 | Reproduire | `blender --background --factory-startup --python tools/blender/build_assets.py -- . peak_e` |
-| Triangles (FBX relu) | **989** (budget 4000) — OK |
-| Dimensions (m) | 540,00 × 360,00 × 328,32 (largeur X × profondeur Y × hauteur Z Blender) |
-| Dimensions (studs, 1 stud = 0,28 m) | 1928,57 × 1285,71 × 1172,57 |
-| **Size attendue dans Studio** (X, Y hauteur, Z) | **1928,57 × 1172,57 × 1285,71 studs** (tolérance ± 2 %) |
+| Triangles (FBX relu) | **1614** (budget 4000) — OK |
+| Dimensions (m) | 540,00 × 360,00 × 331,56 (largeur X × profondeur Y × hauteur Z Blender) |
+| Dimensions (studs, 1 stud = 0,28 m) | 1928,57 × 1285,71 × 1184,14 |
+| **Size attendue dans Studio** (X, Y hauteur, Z) | **1928,57 × 1184,14 × 1285,71 studs** (tolérance ± 2 %) |
 | Origine | au sol, au centre de la base ; min Z = -0,000 m |
 | Orientation | façade / avant côté **+Y Blender = −Z Roblox** (LookVector), comme les greybox de `BuildingModels` |
 | Maillages | 2 objets (un par matière), UV en projection boîte (1 UV = 2 m), pas d'os, pas d'animation |
@@ -21,7 +21,7 @@ Statut : **généré** et **exporté** (Blender 5.3 headless) ; FBX **relu** dan
 
 | MeshPart | Triangles | Material Roblox | Color | CanCollide | Usage |
 |---|---|---|---|---|---|
-| `MET_Horizon_Peak_E_RockFar` | 449 | SmoothPlastic | #7F93B0 | non | roche lointaine (perspective bleutee) |
+| `MET_Horizon_Peak_E_RockFar` | 1074 | SmoothPlastic | #7F93B0 | non | roche lointaine (perspective bleutee) |
 | `MET_Horizon_Peak_E_SnowFar` | 540 | SmoothPlastic | #DCE6F3 | non | neige lointaine |
 
 ## Collisions
@@ -40,3 +40,7 @@ Statut : **généré** et **exporté** (Blender 5.3 headless) ; FBX **relu** dan
 
 - Décor lointain sans collision : à placer à 1 500 studs ou plus du joueur, derrière le massif, dans la brume de l'Atmosphere (perspective bleutée). Matières `RockFar`/`SnowFar` en SmoothPlastic, couleurs désaturées exprès : ne pas mettre Rock/Snow (bruit de texture inutile à cette distance).
 - Épaule large et enneigée (glacier suspendu) dominée par une pyramide décalée : silhouette asymétrique, à tourner pour varier (aucune face arrière visible). Grille 30 × 30.
+
+## Repères pour le code (mètres, repère Blender ; studs = m / 0,28)
+
+- `horizon_v2` : relief fermé (RockFar) + neige en surcouche relevée de 3.24 m (SnowFar) ; 989 triangles de dessus, 540 triangles de neige

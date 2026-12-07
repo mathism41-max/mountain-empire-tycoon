@@ -1,18 +1,18 @@
 # Fiche d'import — Sommet lointain D : dents jumelles (`MET_Horizon_Peak_D`)
 
-Lot **P3** · famille `horizon` · généré le 2026-12-06 par `tools/blender/build_assets.py` (peak_d).
+Lot **P3** · famille `horizon` · généré le 2026-12-07 par `tools/blender/build_assets.py` (peak_d).
 
 Statut : **généré** et **exporté** (Blender 5.3 headless) ; FBX **relu** dans une scène vide (triangles et dimensions ci-dessous mesurés sur le FBX relu). **Pas encore importé dans Studio.**
 
 | Élément | Valeur |
 |---|---|
 | Source | `assets/blender/horizon/peak_d.blend` |
-| Export | `assets/models/horizon/peak_d.fbx` (49 Ko) — aperçu `peak_d_preview.png` |
+| Export | `assets/models/horizon/peak_d.fbx` (59 Ko) — aperçu `peak_d_preview.png` |
 | Reproduire | `blender --background --factory-startup --python tools/blender/build_assets.py -- . peak_d` |
-| Triangles (FBX relu) | **845** (budget 4000) — OK |
-| Dimensions (m) | 520,00 × 346,67 × 323,89 (largeur X × profondeur Y × hauteur Z Blender) |
-| Dimensions (studs, 1 stud = 0,28 m) | 1857,14 × 1238,10 × 1156,75 |
-| **Size attendue dans Studio** (X, Y hauteur, Z) | **1857,14 × 1156,75 × 1238,10 studs** (tolérance ± 2 %) |
+| Triangles (FBX relu) | **1294** (budget 4000) — OK |
+| Dimensions (m) | 520,00 × 346,67 × 327,01 (largeur X × profondeur Y × hauteur Z Blender) |
+| Dimensions (studs, 1 stud = 0,28 m) | 1857,14 × 1238,10 × 1167,90 |
+| **Size attendue dans Studio** (X, Y hauteur, Z) | **1857,14 × 1167,90 × 1238,10 studs** (tolérance ± 2 %) |
 | Origine | au sol, au centre de la base ; min Z = -0,000 m |
 | Orientation | façade / avant côté **+Y Blender = −Z Roblox** (LookVector), comme les greybox de `BuildingModels` |
 | Maillages | 2 objets (un par matière), UV en projection boîte (1 UV = 2 m), pas d'os, pas d'animation |
@@ -21,7 +21,7 @@ Statut : **généré** et **exporté** (Blender 5.3 headless) ; FBX **relu** dan
 
 | MeshPart | Triangles | Material Roblox | Color | CanCollide | Usage |
 |---|---|---|---|---|---|
-| `MET_Horizon_Peak_D_RockFar` | 477 | SmoothPlastic | #7F93B0 | non | roche lointaine (perspective bleutee) |
+| `MET_Horizon_Peak_D_RockFar` | 926 | SmoothPlastic | #7F93B0 | non | roche lointaine (perspective bleutee) |
 | `MET_Horizon_Peak_D_SnowFar` | 368 | SmoothPlastic | #DCE6F3 | non | neige lointaine |
 
 ## Collisions
@@ -40,3 +40,7 @@ Statut : **généré** et **exporté** (Blender 5.3 headless) ; FBX **relu** dan
 
 - Décor lointain sans collision : à placer à 1 500 studs ou plus du joueur, derrière le massif, dans la brume de l'Atmosphere (perspective bleutée). Matières `RockFar`/`SnowFar` en SmoothPlastic, couleurs désaturées exprès : ne pas mettre Rock/Snow (bruit de texture inutile à cette distance).
 - Deux pointes presque égales séparées par un col : se lit de loin comme une « porte » entre deux sommets. Grille 30 × 30 (plus léger que A à C).
+
+## Repères pour le code (mètres, repère Blender ; studs = m / 0,28)
+
+- `horizon_v2` : relief fermé (RockFar) + neige en surcouche relevée de 3.12 m (SnowFar) ; 845 triangles de dessus, 368 triangles de neige

@@ -69,15 +69,15 @@ Taille attendue dans Studio = X × Y (hauteur) × Z, en studs (1 stud = 0,28 m).
 |---|---|---|---|---|---|---|
 | Falaise modulaire A | `MET_Nature_Cliff_A` | 920 / 2000 | 2 | 42,86 × 43,63 × 28,4 | [cliff_a_FICHE.md](cliffs/cliff_a_FICHE.md) | OK |
 | Falaise modulaire B | `MET_Nature_Cliff_B` | 920 / 2000 | 2 | 42,86 × 44,28 × 27,2 | [cliff_b_FICHE.md](cliffs/cliff_b_FICHE.md) | OK |
-| Chaîne lointaine A : cinq pics | `MET_Horizon_FarRange_A` | 574 / 1000 | 2 | 2000,0 × 1049,72 × 464,29 | [far_range_a_FICHE.md](horizon/far_range_a_FICHE.md) | OK |
-| Chaîne lointaine B : trois pics larges | `MET_Horizon_FarRange_B` | 574 / 1000 | 2 | 2000,0 × 1129,55 × 464,29 | [far_range_b_FICHE.md](horizon/far_range_b_FICHE.md) | OK |
-| Rideau de montagnes d'horizon, module A | `MET_Horizon_Curtain_A` | 1280 / 2000 | 2 | 2000,0 × 862,1 × 500,0 | [mountain_curtain_a_FICHE.md](horizon/mountain_curtain_a_FICHE.md) | OK |
-| Rideau de montagnes d'horizon, module B | `MET_Horizon_Curtain_B` | 1280 / 2000 | 2 | 2000,0 × 793,96 × 500,0 | [mountain_curtain_b_FICHE.md](horizon/mountain_curtain_b_FICHE.md) | OK |
-| Sommet lointain A : corne pyramidale | `MET_Horizon_Peak_A` | 1857 / 4000 | 2 | 1785,71 × 1264,29 × 1785,71 | [peak_a_FICHE.md](horizon/peak_a_FICHE.md) | OK |
-| Sommet lointain B : dôme glaciaire | `MET_Horizon_Peak_B` | 2574 / 4000 | 2 | 1928,57 × 956,58 × 1928,57 | [peak_b_FICHE.md](horizon/peak_b_FICHE.md) | OK |
-| Sommet lointain C : crête dentelée | `MET_Horizon_Peak_C` | 1182 / 4000 | 2 | 1928,57 × 1122,15 × 916,07 | [peak_c_FICHE.md](horizon/peak_c_FICHE.md) | OK |
-| Sommet lointain D : dents jumelles | `MET_Horizon_Peak_D` | 845 / 4000 | 2 | 1857,14 × 1156,75 × 1238,1 | [peak_d_FICHE.md](horizon/peak_d_FICHE.md) | OK |
-| Sommet lointain E : massif à épaule glaciaire | `MET_Horizon_Peak_E` | 989 / 4000 | 2 | 1928,57 × 1172,57 × 1285,71 | [peak_e_FICHE.md](horizon/peak_e_FICHE.md) | OK |
+| Chaîne lointaine A : cinq pics | `MET_Horizon_FarRange_A` | 928 / 1000 | 2 | 2000,0 × 1050,24 × 464,29 | [far_range_a_FICHE.md](horizon/far_range_a_FICHE.md) | OK |
+| Chaîne lointaine B : trois pics larges | `MET_Horizon_FarRange_B` | 946 / 1000 | 2 | 2000,0 × 1137,0 × 464,29 | [far_range_b_FICHE.md](horizon/far_range_b_FICHE.md) | OK |
+| Rideau de montagnes d'horizon, module A | `MET_Horizon_Curtain_A` | 1734 / 2000 | 2 | 2000,0 × 864,31 × 500,0 | [mountain_curtain_a_FICHE.md](horizon/mountain_curtain_a_FICHE.md) | OK |
+| Rideau de montagnes d'horizon, module B | `MET_Horizon_Curtain_B` | 1835 / 2000 | 2 | 2000,0 × 811,72 × 500,0 | [mountain_curtain_b_FICHE.md](horizon/mountain_curtain_b_FICHE.md) | OK |
+| Sommet lointain A : corne pyramidale | `MET_Horizon_Peak_A` | 3037 / 4000 | 2 | 1785,71 × 1275,0 × 1785,71 | [peak_a_FICHE.md](horizon/peak_a_FICHE.md) | OK |
+| Sommet lointain B : dôme glaciaire | `MET_Horizon_Peak_B` | 3826 / 4000 | 2 | 1928,57 × 968,28 × 1928,57 | [peak_b_FICHE.md](horizon/peak_b_FICHE.md) | OK |
+| Sommet lointain C : crête dentelée | `MET_Horizon_Peak_C` | 1746 / 4000 | 2 | 1928,57 × 1133,72 × 916,07 | [peak_c_FICHE.md](horizon/peak_c_FICHE.md) | OK |
+| Sommet lointain D : dents jumelles | `MET_Horizon_Peak_D` | 1294 / 4000 | 2 | 1857,14 × 1167,9 × 1238,1 | [peak_d_FICHE.md](horizon/peak_d_FICHE.md) | OK |
+| Sommet lointain E : massif à épaule glaciaire | `MET_Horizon_Peak_E` | 1614 / 4000 | 2 | 1928,57 × 1184,14 × 1285,71 | [peak_e_FICHE.md](horizon/peak_e_FICHE.md) | OK |
 
 ## P4 — idées de l'Art Bible §26, lot A, et compléments de piste (phase 3) (12 objets)
 
