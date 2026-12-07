@@ -1424,13 +1424,23 @@ function SummitService.Start()
 	UpgradeService.StepsChanged:Connect(function(player: Player)
 		refreshTrail(player)
 	end)
-	if Summit.Relief.Enabled and ValleyService.GetMapError() == nil then
+	-- DEC-062 : le replat et la rampe sont dans la carte (relief-2, BuildMountain). Le modelage au démarrage ne sert
+	-- plus que de repli sur une carte plus ancienne (SummitGeometry.NeedsRuntimeRelief).
+	local map = Workspace:FindFirstChild(World.MapName)
+	local mapRelief = if map then map:GetAttribute(World.ReliefVersionAttribute) else nil
+	if ValleyService.GetMapError() == nil and SummitGeometry.NeedsRuntimeRelief(mapRelief) then
+		warn(
+			`[Summit] Carte en {mapRelief or World.ReliefLegacyVersion} (code : {ValleyTemplate.ReliefVersion}) : replat modelé au démarrage (provisoire, parois verticales). Régénérer la carte : BuildMountain RELIEF_ONLY.`
+		)
 		local ok, err = pcall(applyRelief)
 		if not ok then
 			warn(`[Summit] Relief non modelé : {err}`)
 			reliefDone = true
 		end
 	else
+		if Summit.Relief.Enabled and mapRelief == ValleyTemplate.ReliefVersion then
+			print(`[Summit] Replat intégré à la carte ({mapRelief}) : aucun modelage au démarrage`)
+		end
 		reliefDone = true
 	end
 	for _, player in Players:GetPlayers() do

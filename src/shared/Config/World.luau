@@ -36,6 +36,10 @@ export type WorldConfig = {
 	DressingStoreName: string, -- ServerStorage.<DressingStoreName> : décors rangés des vallées occupées
 	StudsPerMeter: number, -- échelle (voir l'en-tête)
 	ScaleAttribute: string, -- attribut de MET_Map portant l'échelle de la carte (contrôlé par ValleyService)
+	-- Attribut de MET_Map portant la version du relief écrit par BuildMountain (absent = « relief-1 », avant le relief
+	-- modelé). Comparé à ValleyTemplate.ReliefVersion par SummitService (modelage provisoire) et DistantViewController.
+	ReliefVersionAttribute: string,
+	ReliefLegacyVersion: string, -- version d'une carte sans attribut
 	RaycastHeight: number, -- hauteur (studs) au-dessus de l'Origin d'où part le rayon vertical de ToWorld
 	RespawnDelay: number, -- secondes avant la réapparition après une mort (CharacterAutoLoads = false)
 	-- Piste et téléski (jalon 4) : constantes géométriques techniques (studs), pas des valeurs de jeu.
@@ -98,6 +102,8 @@ local World: WorldConfig = table.freeze({
 	DressingStoreName = "MET_DressingStore",
 	StudsPerMeter = STUDS_PER_METER,
 	ScaleAttribute = "StudsPerMeter",
+	ReliefVersionAttribute = "ReliefVersion",
+	ReliefLegacyVersion = "relief-1",
 	-- Au-dessus du plus haut point d'un gabarit (crêtes : ~150 m) ; 600 studs au moins (valeur de l'échelle 1).
 	RaycastHeight = math.max(600, metersToStuds(240)),
 	RespawnDelay = 3,

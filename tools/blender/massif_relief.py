@@ -78,7 +78,7 @@ def clamp(v, a, b):
 # ---------------------------------------------------------------------------------------------------------------
 # >>> RELIEF (miroir de src/shared/Config/ValleyTemplate.luau)
 TEMPLATE = dict(
-    BoundsMin=(-200.0, -120.0), BoundsMax=(200.0, 440.0), Spawn=(0.0, -100.0),
+    BoundsMin=(-200.0, -120.0), BoundsMax=(200.0, 440.0), Spawn=(8.0, -78.0),
     Zones=[((-150.0, -112.0), (150.0, -3.0)), ((-150.0, 0.0), (20.0, 432.0)), ((40.0, 0.0), (100.0, 432.0)),
            ((-150.0, 0.0), (-100.0, 432.0))],
     Profile=[(-120.0, 0.0), (40.0, 0.0), (160.0, 16.0), (300.0, 52.0), (400.0, 68.0), (440.0, 68.0)],
@@ -86,8 +86,29 @@ TEMPLATE = dict(
     CrestLeftInner=-165.0, CrestRightInnerFront=160.0, CrestRightInnerSlope=120.0,
     CrestRightBlendFrom=0.0, CrestRightBlendTo=40.0, CrestHeightFront=30.0, CrestHeightTop=72.0,
     HeadwallHeight=55.0, HeadwallRun=130.0, SkirtDrop=25.0, SkirtRun=170.0, NoiseSeed=17.31,
+    # Relief modele hors du gabarit (relief-2, DEC-062) : replat du grand chalet, rampe du sentier, village de montagne.
+    # MEME ORDRE et MEMES VALEURS que TEMPLATE.Sculpt du Luau (controle : py -I tools/studio/check_relief_sync.py).
+    ReliefVersion="relief-2",
+    Sculpt=dict(
+        PlateauMin=(-84.0, 498.0), PlateauMax=(84.0, 538.0), PlateauHeight=96.0,
+        Ramp=[(-156.0, 442.0), (-30.0, 470.0), (-10.0, 500.0)],
+        RampHalfWidth=3.0, BermWidth=3.0, BermHeight=0.8, BermFade=6.0,
+        VillageMin=(-150.0, -375.0), VillageMax=(150.0, -120.0),
+        VillageProfile=[(-375.0, -22.0), (-330.0, -22.0), (-236.0, -10.0), (-200.0, -10.0), (-122.0, 0.0)],
+        VillageFillet=4.0,
+        RailFrom=(-185.0, -358.0), RailTo=(185.0, -358.0), RailHalfWidth=4.0, RailHeight=-22.0,
+        Shoulder=8.0,
+        SummitCut=[(0.0, 0.5), (18.0, 1.2), (32.0, 2.75), (60.0, 5.0)],
+        SummitFill=[(0.0, 0.5), (20.0, 0.9)],
+        VillageCut=[(0.0, 0.5), (40.0, 1.0)],
+        VillageFill=[(0.0, 0.5), (20.0, 0.9)],
+        RailCut=[(0.0, 1.0)],
+        Roughness=0.2, RoughScale=35.0, RoughSeed=5.43, GuardStart=1.0, GuardRun=8.0,
+        Reach=170.0, ReachRun=40.0, ReachRise=600.0,
+    ),
 )
 T = TEMPLATE
+SC = T["Sculpt"]
 
 
 def relief_smooth(t):
@@ -95,8 +116,7 @@ def relief_smooth(t):
     return t * t * (3 - 2 * t)
 
 
-def profile_primitive(z):
-    profile = T["Profile"]
+def relief_primitive(profile, z):
     first, last = profile[0], profile[-1]
     if z <= first[0]:
         return first[1] * (z - first[0])
@@ -113,7 +133,7 @@ def profile_primitive(z):
 
 def relief_floor(z):
     r = T["ProfileFillet"]
-    h = (profile_primitive(z + r) - profile_primitive(z - r)) / (2 * r)
+    h = (relief_primitive(T["Profile"], z + r) - relief_primitive(T["Profile"], z - r)) / (2 * r)
     top, bottom = T["BoundsMax"][1], T["BoundsMin"][1]
     if z > top:
         h += T["HeadwallHeight"] * relief_smooth((z - top) / T["HeadwallRun"])
@@ -174,6 +194,151 @@ def relief_height_meters(x, z):
     mask = relief_smooth(protected_distance(x, z) / T["NoiseRamp"])
     n = T["NoiseAmplitude"] * mask * relief_tiled_noise(x, z) if mask > 0 else 0.0
     return relief_floor(z) + relief_crest(x, z) + n
+
+
+# --- Relief modele (relief-2) : replat, rampe du sentier, village (miroir de reliefSculpt* du Luau) ---
+def relief_village_floor(z):
+    r = SC["VillageFillet"]
+    prof = SC["VillageProfile"]
+    return (relief_primitive(prof, z + r) - relief_primitive(prof, z - r)) / (2 * r)
+
+
+def relief_in_rect(p, mn, mx):
+    e = 1e-9
+    return mn[0] - e <= p[0] <= mx[0] + e and mn[1] - e <= p[1] <= mx[1] + e
+
+
+def relief_rect_entry(a, b, mn, mx):
+    if relief_in_rect(a, mn, mx) or not relief_in_rect(b, mn, mx):
+        return None
+    best = 1.0
+    for a1, b1, bound in ((a[0], b[0], mn[0]), (a[0], b[0], mx[0]), (a[1], b[1], mn[1]), (a[1], b[1], mx[1])):
+        if b1 != a1:
+            t = (bound - a1) / (b1 - a1)
+            if 0 <= t <= best and relief_in_rect((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), mn, mx):
+                best = t
+    return best
+
+
+def relief_ramp_path():
+    """Axe de la rampe (Ramp + entree dans le replat) et hauteurs : pente constante jusqu'au BORD du replat."""
+    pts = SC["Ramp"]
+    path = [pts[0]]
+    for a, b in zip(pts[:-1], pts[1:]):
+        entry = relief_rect_entry(a, b, SC["PlateauMin"], SC["PlateauMax"])
+        if entry is not None and 0 < entry < 1:
+            path.append((a[0] + (b[0] - a[0]) * entry, a[1] + (b[1] - a[1]) * entry))
+        path.append(b)
+    lengths, to_plateau = [0.0], None
+    for i in range(1, len(path)):
+        lengths.append(lengths[-1] + math.dist(path[i - 1], path[i]))
+        if to_plateau is None and relief_in_rect(path[i], SC["PlateauMin"], SC["PlateauMax"]):
+            to_plateau = lengths[i]
+    run = to_plateau if to_plateau is not None else lengths[-1]
+    h0 = relief_height_meters(*pts[0])
+    return path, [h0 + (SC["PlateauHeight"] - h0) * min(length / run, 1.0) for length in lengths]
+
+
+RAMP_PATH, RAMP_HEIGHTS = relief_ramp_path()
+
+
+def relief_shoulder(d, grade):
+    a = SC["Shoulder"]
+    if d <= 0:
+        return 0.0
+    if d < a:
+        return grade * d * d / (2 * a)
+    return grade * (d - a / 2)
+
+
+def relief_talus(d, talus):
+    rise, previous = 0.0, 0.0
+    for start, grade in talus:
+        rise += relief_shoulder(d - start, grade - previous)
+        previous = grade
+    if d > SC["Reach"]:
+        rise += SC["ReachRise"] * relief_smooth((d - SC["Reach"]) / SC["ReachRun"])
+    return rise
+
+
+def relief_segment(x, z, a, b):
+    abx, abz = b[0] - a[0], b[1] - a[1]
+    len2 = abx * abx + abz * abz
+    u = ((x - a[0]) * abx + (z - a[1]) * abz) / len2 if len2 > 0 else 0.0
+    t = clamp(u, 0.0, 1.0)
+    dx, dz = x - (a[0] + abx * t), z - (a[1] + abz * t)
+    return math.sqrt(dx * dx + dz * dz), u
+
+
+def relief_shape(env, d, target, cut, fill, bump_h, rough, rank):
+    """env = [cut, fill, near, guard, pin, pin_rank]."""
+    if d > SC["Reach"] + SC["ReachRun"]:
+        return
+    env[0] = min(env[0], target + bump_h + relief_talus(d, cut) * rough)
+    env[1] = max(env[1], target + bump_h - relief_talus(d, fill) * rough)
+    env[2] = min(env[2], d)
+    if rank > 0 and d <= 0:
+        if rank > env[5]:
+            env[4], env[5] = target + bump_h, rank
+        elif rank == env[5]:
+            env[4] = max(env[4], target + bump_h)
+
+
+def relief_sculpt_into(env, x, z):
+    """Ajoute a env = [cut, fill, near] les formes modelees d'UNE vallee (x, z : metres, repere local)."""
+    reach = SC["Reach"] + SC["ReachRun"]
+    pmin, pmax, ramp = SC["PlateauMin"], SC["PlateauMax"], RAMP_PATH
+    sminx = min(pmin[0], min(p[0] for p in ramp))
+    smaxx = max(pmax[0], max(p[0] for p in ramp))
+    sminz = min(pmin[1], min(p[1] for p in ramp))
+    rough = 1 + SC["Roughness"] * noise(x / SC["RoughScale"], z / SC["RoughScale"], SC["RoughSeed"])
+    if sminx - reach <= x <= smaxx + reach and sminz - reach <= z <= pmax[1] + reach:
+        env[3] = True
+        relief_shape(env, rect_distance(x, z, pmin, pmax), SC["PlateauHeight"], SC["SummitCut"], SC["SummitFill"], 0.0,
+                     rough, 2)
+        for i in range(1, len(ramp)):
+            a, b = ramp[i - 1], ramp[i]
+            dist, u = relief_segment(x, z, a, b)
+            t = clamp(u, 0.0, 1.0)
+            target = RAMP_HEIGHTS[i - 1] + (RAMP_HEIGHTS[i] - RAMP_HEIGHTS[i - 1]) * t
+            lateral = dist - SC["RampHalfWidth"]
+            berm = 0.0
+            if 0 < u < 1 and 0 < lateral < SC["BermWidth"]:
+                length = math.dist(a, b)
+                fade = relief_smooth(min(u, 1 - u) * length / SC["BermFade"])
+                berm = SC["BermHeight"] * fade * math.sin(math.pi * lateral / SC["BermWidth"]) ** 2
+            relief_shape(env, max(0.0, lateral), target, SC["SummitCut"], SC["SummitFill"], berm, rough,
+                         1 if 0 <= u <= 1 else 0)
+    vmin, vmax = SC["VillageMin"], SC["VillageMax"]
+    rf, rt = SC["RailFrom"], SC["RailTo"]
+    vminx, vmaxx = min(vmin[0], rf[0], rt[0]), max(vmax[0], rf[0], rt[0])
+    vminz, vmaxz = min(vmin[1], rf[1], rt[1]), max(vmax[1], rf[1], rt[1])
+    if vminx - reach <= x <= vmaxx + reach and vminz - reach <= z <= vmaxz + reach:
+        target = relief_village_floor(clamp(z, vmin[1], vmax[1]))
+        relief_shape(env, rect_distance(x, z, vmin, vmax), target, SC["VillageCut"], SC["VillageFill"], 0.0, rough, 0)
+        dist, _ = relief_segment(x, z, rf, rt)
+        relief_shape(env, max(0.0, dist - SC["RailHalfWidth"]), SC["RailHeight"], SC["RailCut"], SC["VillageFill"], 0.0,
+                     rough, 0)
+
+
+def relief_zone_distance(x, z):
+    return min(rect_distance(x, z, mn, mx) for mn, mx in T["Zones"])
+
+
+def relief_sculpt_apply(h, env, zone_distance):
+    """env = [cut, fill, near, guard] ; le remblai l'emporte en cas de conflit ; garde des zones pour le sommet."""
+    if env[2] == math.inf:
+        return h
+    sculpted = env[4] if env[5] > 0 else max(min(h, env[0]), env[1])
+    if env[3]:
+        sculpted = h + (sculpted - h) * relief_smooth((zone_distance - SC["GuardStart"]) / SC["GuardRun"])
+    return sculpted
+
+
+def relief_sculpt_meters(x, z, h):
+    env = [math.inf, -math.inf, math.inf, False, -math.inf, 0]
+    relief_sculpt_into(env, x, z)
+    return relief_sculpt_apply(h, env, relief_zone_distance(x, z))
 # <<< RELIEF
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -267,8 +432,34 @@ def nearest_valley_local(x, z):
     return lx, lz
 
 
-def world_height(x, z):
-    """Hauteur (metres au-dessus des fronts de neige) au point monde (x, z) en metres de jeu."""
+# Origines des 6 vallees (metres) : 1-3 au sud, 4-6 au nord tournees de 180 degres (comme VALLEYS du Luau).
+VALLEY_ORIGINS = [(c / SCALE, -ROW_Z / SCALE, False) for c in COLUMN_X] + [(c / SCALE, ROW_Z / SCALE, True) for c in COLUMN_X]
+
+
+def valley_local(origin, x, z):
+    ox, oz, north = origin
+    lx, lz = x - ox, z - oz
+    return (-lx, -lz) if north else (lx, lz)
+
+
+def world_sculpt_env(x, z):
+    """Enveloppe [cut, fill, near] des formes modelees des 6 vallees au point monde (x, z) en metres."""
+    env = [math.inf, -math.inf, math.inf, False, -math.inf, 0]
+    for origin in VALLEY_ORIGINS:
+        relief_sculpt_into(env, *valley_local(origin, x, z))
+    return env
+
+
+def world_height(x, z, natural=False):
+    """Hauteur (metres au-dessus des fronts de neige) au point monde (x, z) en metres de jeu.
+    natural=True : relief d'avant le modelage (relief-1, carte "mountain-1" d'origine)."""
+    height = world_height_natural(x, z)
+    if natural:
+        return height
+    return relief_sculpt_apply(height, world_sculpt_env(x, z), relief_zone_distance(*nearest_valley_local(x, z)))
+
+
+def world_height_natural(x, z):
     lx, lz = nearest_valley_local(x, z)
     height = relief_height_meters(lx, lz)
     outside = rect_distance(lx, lz, T["BoundsMin"], T["BoundsMax"])
@@ -284,9 +475,9 @@ def world_height(x, z):
     return height
 
 
-def surface_studs(xs, zs):
+def surface_studs(xs, zs, natural=False):
     """Y monde (studs) de la surface du terrain au point monde (xs, zs) en studs."""
-    return GROUND_Y + world_height(xs / SCALE, zs / SCALE) * SCALE
+    return GROUND_Y + world_height(xs / SCALE, zs / SCALE, natural) * SCALE
 
 
 # Points de controle du relief (studs monde) : spawn de la vallee 1, sommet, cols, cretes, bords.
@@ -336,8 +527,8 @@ def _smooth_np(t):
     return t * t * (3 - 2 * t)
 
 
-def _profile_primitive_np(z):
-    profile = T["Profile"]
+def _profile_primitive_np(z, profile=None):
+    profile = T["Profile"] if profile is None else profile
     first, last = profile[0], profile[-1]
     out = np.where(z <= first[0], first[1] * (z - first[0]), np.nan)
     total = 0.0
@@ -456,8 +647,110 @@ def world_height_np(x, z):
     return np.where(edge < EDGE_BAND, height + np.maximum(0.0, rise - height) * w, height)
 
 
-def surface_studs_np(xs, zs):
-    return GROUND_Y + world_height_np(np.asarray(xs) / SCALE, np.asarray(zs) / SCALE) * SCALE
+def _segment_np(x, z, a, b):
+    abx, abz = b[0] - a[0], b[1] - a[1]
+    len2 = abx * abx + abz * abz
+    u = ((x - a[0]) * abx + (z - a[1]) * abz) / len2
+    t = np.clip(u, 0.0, 1.0)
+    dx, dz = x - (a[0] + abx * t), z - (a[1] + abz * t)
+    return np.sqrt(dx * dx + dz * dz), u
+
+
+def _shoulder_np(d, grade):
+    a = SC["Shoulder"]
+    return np.where(d <= 0, 0.0, np.where(d < a, grade * d * d / (2 * a), grade * (d - a / 2)))
+
+
+def _talus_np(d, talus):
+    rise, previous = 0.0, 0.0
+    for start, grade in talus:
+        rise = rise + _shoulder_np(d - start, grade - previous)
+        previous = grade
+    return rise + np.where(d > SC["Reach"], SC["ReachRise"] * _smooth_np((d - SC["Reach"]) / SC["ReachRun"]), 0.0)
+
+
+def _shape_np(env, d, target, cut, fill, bump_h, rough, rank, pinnable=True):
+    live = d <= SC["Reach"] + SC["ReachRun"]
+    env[0] = np.where(live, np.minimum(env[0], target + bump_h + _talus_np(d, cut) * rough), env[0])
+    env[1] = np.where(live, np.maximum(env[1], target + bump_h - _talus_np(d, fill) * rough), env[1])
+    env[2] = np.where(live, np.minimum(env[2], d), env[2])
+    if rank > 0:
+        value = target + bump_h
+        inside = (d <= 0) & pinnable
+        higher = inside & (rank > env[5])
+        same = inside & (rank == env[5])
+        env[4] = np.where(higher, value, np.where(same, np.maximum(env[4], value), env[4]))
+        env[5] = np.where(higher, rank, env[5])
+
+
+def _sculpt_into_np(env, x, z):
+    reach = SC["Reach"] + SC["ReachRun"]
+    pmin, pmax, ramp = SC["PlateauMin"], SC["PlateauMax"], RAMP_PATH
+    sminx = min(pmin[0], min(p[0] for p in ramp))
+    smaxx = max(pmax[0], max(p[0] for p in ramp))
+    sminz = min(pmin[1], min(p[1] for p in ramp))
+    env[3] = env[3] | ((x >= sminx - reach) & (x <= smaxx + reach) & (z >= sminz - reach) & (z <= pmax[1] + reach))
+    rough = 1 + SC["Roughness"] * noise_np(x / SC["RoughScale"], z / SC["RoughScale"], SC["RoughSeed"])
+    _shape_np(env, _rect_distance_np(x, z, SC["PlateauMin"], SC["PlateauMax"]), SC["PlateauHeight"],
+              SC["SummitCut"], SC["SummitFill"], 0.0, rough, 2)
+    for i in range(1, len(ramp)):
+        a, b = ramp[i - 1], ramp[i]
+        dist, u = _segment_np(x, z, a, b)
+        t = np.clip(u, 0.0, 1.0)
+        target = RAMP_HEIGHTS[i - 1] + (RAMP_HEIGHTS[i] - RAMP_HEIGHTS[i - 1]) * t
+        lateral = dist - SC["RampHalfWidth"]
+        length = math.dist(a, b)
+        fade = _smooth_np(np.minimum(u, 1 - u) * length / SC["BermFade"])
+        on = (u > 0) & (u < 1) & (lateral > 0) & (lateral < SC["BermWidth"])
+        berm = np.where(on, SC["BermHeight"] * fade * np.sin(math.pi * lateral / SC["BermWidth"]) ** 2, 0.0)
+        _shape_np(env, np.maximum(0.0, lateral), target, SC["SummitCut"],
+                  SC["SummitFill"], berm, rough, 1, (u >= 0) & (u <= 1))
+    vmin, vmax = SC["VillageMin"], SC["VillageMax"]
+    r = SC["VillageFillet"]
+    zc = np.clip(z, vmin[1], vmax[1])
+    prof = SC["VillageProfile"]
+    floor = (_profile_primitive_np(zc + r, prof) - _profile_primitive_np(zc - r, prof)) / (2 * r)
+    _shape_np(env, _rect_distance_np(x, z, vmin, vmax), floor, SC["VillageCut"], SC["VillageFill"], 0.0, rough, 0)
+    dist, _ = _segment_np(x, z, SC["RailFrom"], SC["RailTo"])
+    _shape_np(env, np.maximum(0.0, dist - SC["RailHalfWidth"]), SC["RailHeight"], SC["RailCut"], SC["VillageFill"], 0.0,
+              rough, 0)
+
+
+def world_sculpt_env_np(x, z):
+    x = np.asarray(x, dtype=np.float64)
+    z = np.asarray(z, dtype=np.float64)
+    env = [np.full(x.shape, np.inf), np.full(x.shape, -np.inf), np.full(x.shape, np.inf), np.zeros(x.shape, dtype=bool),
+           np.full(x.shape, -np.inf), np.zeros(x.shape)]
+    for origin in VALLEY_ORIGINS:
+        lx, lz = valley_local(origin, x, z)
+        _sculpt_into_np(env, lx, lz)
+    return env
+
+
+def _nearest_local_np(x, z):
+    north = z >= 0
+    cols = np.array(COLUMN_X, dtype=np.float64)
+    best = np.argmin(np.abs(x[..., None] * SCALE - cols), axis=-1)
+    lx = x - cols[best] / SCALE
+    lz = z - np.where(north, ROW_Z, -ROW_Z) / SCALE
+    return np.where(north, -lx, lx), np.where(north, -lz, lz)
+
+
+def world_height_sculpted_np(x, z):
+    x = np.asarray(x, dtype=np.float64)
+    z = np.asarray(z, dtype=np.float64)
+    h = world_height_np(x, z)
+    cut, fill, near, guard, pin, rank = world_sculpt_env_np(x, z)
+    sculpted = np.where(rank > 0, pin, np.maximum(np.minimum(h, cut), fill))
+    lx, lz = _nearest_local_np(x, z)
+    zone = np.min([_rect_distance_np(lx, lz, mn, mx) for mn, mx in T["Zones"]], axis=0)
+    w = np.where(guard, _smooth_np((zone - SC["GuardStart"]) / SC["GuardRun"]), 1.0)
+    return np.where(np.isinf(near), h, h + (sculpted - h) * w)
+
+
+def surface_studs_np(xs, zs, natural=False):
+    fn = world_height_np if natural else world_height_sculpted_np
+    return GROUND_Y + fn(np.asarray(xs) / SCALE, np.asarray(zs) / SCALE) * SCALE
 
 
 def check_numpy(n=3000, seed=5):

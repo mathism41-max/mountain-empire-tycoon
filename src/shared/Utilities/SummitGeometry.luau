@@ -92,6 +92,17 @@ local function yawFrame(center: Vector3, dir: Vector2): CFrame
 	return CFrame.lookAt(center, center + Vector3.new(dir.X, 0, dir.Y))
 end
 
+-- Vrai si le serveur doit encore modeler le replat et la rampe au démarrage (mode provisoire) : replat actif, repli
+-- autorisé et carte plus ancienne que le relief modelé du code (`mapReliefVersion` = attribut
+-- World.ReliefVersionAttribute de MET_Map, nil = « relief-1 »). Carte relief-2 : le replat est déjà dans le terrain.
+function SummitGeometry.NeedsRuntimeRelief(mapReliefVersion: unknown, config: Summit.SummitConfig?): boolean
+	local relief = (config or Summit).Relief
+	if not relief.Enabled or not relief.RuntimeFallback then
+		return false
+	end
+	return mapReliefVersion ~= ValleyTemplate.ReliefVersion
+end
+
 -- Opérations de relief (repère LOCAL de la vallée, studs) pour `s` studs par mètre.
 function SummitGeometry.ReliefOps(s: number, config: Summit.SummitConfig?, startHeight: number?): { ReliefOp }
 	local c = config or Summit

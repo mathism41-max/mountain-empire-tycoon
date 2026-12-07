@@ -27,6 +27,10 @@
 -- Lighting.MET_SilhouetteMaskOff = true -> tout est rendu (comparaison avant / après).
 -- Compteurs sur ce module : SilhouetteParts, SilhouetteZones, SilhouetteHidden, SilhouetteNear (zones proches,
 -- « V1:Plateau,V1:Ramp3 »).
+-- Relief modelé relief-2 (DEC-062) : zones choisies par SilhouetteRules.MaskZones d'après l'attribut ReliefVersion de
+-- MET_Map et celui du Model de la silhouette (relus à chaque recherche) : carte relief-2 -> le village et la tranchée
+-- de la voie ferrée s'ajoutent ; silhouette régénérée par l'Art sur le même relief -> plus aucun masquage.
+-- Compteur : SilhouetteRelief (« carte|silhouette »).
 
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -176,7 +180,8 @@ local maskModel: Instance? = nil
 local maskParts: { MaskPart } = {}
 local maskZones: { MaskZone } = {}
 local maskValleys: { [number]: boolean } = {}
-local localZones = SilhouetteRules.LocalZones(World.StudsPerMeter, MASK.MarginStuds)
+local localZones: { SilhouetteRules.Zone } = {}
+local maskReliefKey: string? = nil -- « version de la carte|version de la silhouette » des zones en cours
 
 local function maskOff(): boolean
 	return RunService:IsStudio() and Lighting:GetAttribute(MASK.ManualAttribute) == true
@@ -236,6 +241,18 @@ local function rescanMask()
 				end
 			end
 		end
+	end
+	-- Zones selon le relief de la carte et celui de la silhouette (relus : la carte peut arriver après le contrôleur).
+	local map = Workspace:FindFirstChild(World.MapName)
+	local mapRelief = if map then map:GetAttribute(World.ReliefVersionAttribute) else nil
+	local meshRelief = if model then model:GetAttribute(World.ReliefVersionAttribute) else nil
+	local key = `{mapRelief or World.ReliefLegacyVersion}|{meshRelief or "-"}`
+	if key ~= maskReliefKey then
+		maskReliefKey = key
+		localZones = SilhouetteRules.MaskZones(World.StudsPerMeter, MASK.MarginStuds, mapRelief, meshRelief)
+		table.clear(maskZones)
+		table.clear(maskValleys)
+		script:SetAttribute("SilhouetteRelief", key)
 	end
 	for index = 1, World.ValleyCount do
 		if not maskValleys[index] then
@@ -297,7 +314,7 @@ local function updateMask()
 end
 
 local function startMask()
-	if not MASK.Enabled or #localZones == 0 then
+	if not MASK.Enabled then
 		return
 	end
 	task.spawn(function()

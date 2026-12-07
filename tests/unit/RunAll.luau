@@ -37,6 +37,7 @@ local EXPECTED_SPECS = {
 	"PlayerData.spec",
 	"Refonte.spec",
 	"RefonteB2.spec",
+	"Relief.spec",
 	"SaveV6.spec",
 	"SaveV7.spec",
 	"SaveV8.spec",

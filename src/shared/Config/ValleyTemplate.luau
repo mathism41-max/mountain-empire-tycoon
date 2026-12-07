@@ -25,6 +25,9 @@
 --   croissant sur 30 m.
 -- - Au-delà du haut du gabarit : mur de cirque (+55 m sur 130 m) ; au-delà du bas : la vallée descend (-25 m sur
 --   170 m). Le raccord au massif commun et aux bords de la carte est fait par l'outil (hors gabarit seulement).
+-- - Relief modelé (relief-2, DEC-062 ; TEMPLATE.Sculpt) : replat du grand chalet (96 m), rampe du sentier, village de
+--   montagne (terrasses, Grand-Rue <= 13 %, voie ferrée à -22 m). Hors des zones du gabarit (contrôle :
+--   py -I tools/studio/check_relief_footprints.py, écart <= 0,5 stud sur zones, emplacements, entrée, Spawn).
 
 local Spots = require(script.Parent.Parent.Types.Spots)
 
@@ -82,6 +85,55 @@ local TEMPLATE = {
 	SkirtDrop = 25,
 	SkirtRun = 170,
 	NoiseSeed = 17.31,
+	-- Version du relief (attribut ReliefVersion de MET_Map, posé par BuildMountain). « relief-1 » (ou absent) : carte
+	-- d'origine ; « relief-2 » (DEC-062) : replat du grand chalet, rampe du sentier et village modelés ci-dessous.
+	ReliefVersion = "relief-2",
+	-- Relief MODELÉ hors du gabarit (mètres, repère de la vallée). Chaque forme impose sa hauteur dedans ; autour, le
+	-- terrain naturel est seulement BORNÉ par deux talus (déblai au-dessus, remblai au-dessous) : rien ne bouge là où il
+	-- est déjà entre les deux. Talus = liste { début (m depuis le bord de la forme), pente (m/m) } : la pente change à
+	-- chaque début avec un raccord arrondi de Shoulder m (pied du talus arrondi, jamais de marche). Rugosité : la
+	-- hauteur d'un talus varie de ±Roughness (bruit de RoughScale m) pour casser les plans. Au-delà de Reach m, une
+	-- forme ne borne plus rien (remontée de ReachRise m sur ReachRun m, puis ignorée).
+	Sculpt = {
+		-- Grand chalet (= Config/Summit.Relief et Config/Summit.Trail[RampFrom..], test Relief.spec).
+		PlateauMin = Vector2.new(-84, 498),
+		PlateauMax = Vector2.new(84, 538),
+		PlateauHeight = 96,
+		Ramp = { Vector2.new(-156, 442), Vector2.new(-30, 470), Vector2.new(-10, 500) },
+		RampHalfWidth = 3, -- m : 15 studs praticables (Summit.Relief.TrailWidthStuds) à 2,5 studs/m
+		BermWidth = 3, -- m : bourrelet de neige douce de chaque côté du sentier
+		BermHeight = 0.8,
+		BermFade = 6, -- m : bourrelet nul aux deux bouts d'un tronçon (aucune bosse en travers du sentier)
+		-- Village de montagne (docs/design/VILLAGE.md v1.0 §2.2) : terrasses le long de la Grand-Rue (x = 0), pente
+		-- <= 13 % (profil adouci par moyenne glissante : jamais plus raide que son tronçon le plus raide, 12,8 %).
+		VillageMin = Vector2.new(-150, -375),
+		VillageMax = Vector2.new(150, -120),
+		VillageProfile = { { -375, -22 }, { -330, -22 }, { -236, -10 }, { -200, -10 }, { -122, 0 } },
+		VillageFillet = 4,
+		-- Voie ferrée (VILLAGE.md §2.2) : tranchée à -22 m, tunnels (modèles de l'Art) à x = ±185 m.
+		RailFrom = Vector2.new(-185, -358),
+		RailTo = Vector2.new(185, -358),
+		RailHalfWidth = 4,
+		RailHeight = -22,
+		Shoulder = 8,
+		-- Sommet : tablier de neige à 27° (18 m), puis 50°, paroi de cirque à 70° au-delà de 32 m, 79° au-delà de 60 m
+		-- (seulement sous l'arête, vallées 4 à 6 surtout : le massif y est à moins de 40 m du replat).
+		SummitCut = { { 0, 0.5 }, { 18, 1.2 }, { 32, 2.75 }, { 60, 5 } },
+		SummitFill = { { 0, 0.5 }, { 20, 0.9 } },
+		VillageCut = { { 0, 0.5 }, { 40, 1 } },
+		VillageFill = { { 0, 0.5 }, { 20, 0.9 } },
+		RailCut = { { 0, 1 } },
+		Roughness = 0.2,
+		RoughScale = 35,
+		RoughSeed = 5.43,
+		-- Garde (sommet seulement) : l'effet des formes du sommet s'efface de GuardStart à GuardStart + GuardRun m des
+		-- zones du gabarit (remblai de la rampe qui déborderait sur le haut des pistes) ; nul à moins de GuardStart m.
+		GuardStart = 1,
+		GuardRun = 8,
+		Reach = 170,
+		ReachRun = 40,
+		ReachRise = 600,
+	},
 }
 
 local function reliefSmooth(t: number): number
@@ -89,9 +141,9 @@ local function reliefSmooth(t: number): number
 	return t * t * (3 - 2 * t)
 end
 
--- Primitive du profil linéaire par morceaux (prolongé par des constantes), pour l'adoucir par moyenne glissante.
-local function profilePrimitive(z: number): number
-	local profile = TEMPLATE.Profile
+-- Primitive d'un profil { z, h } linéaire par morceaux, z croissant (prolongé par des constantes), pour l'adoucir par
+-- moyenne glissante.
+local function reliefPrimitive(profile: { { number } }, z: number): number
 	local first, last = profile[1], profile[#profile]
 	if z <= first[1] then
 		return first[2] * (z - first[1])
@@ -112,7 +164,7 @@ end
 -- Hauteur du fond (mètres) à la cote z (mètres) : profil adouci + mur de cirque en haut + descente en bas.
 local function reliefFloor(z: number): number
 	local r = TEMPLATE.ProfileFillet
-	local h = (profilePrimitive(z + r) - profilePrimitive(z - r)) / (2 * r)
+	local h = (reliefPrimitive(TEMPLATE.Profile, z + r) - reliefPrimitive(TEMPLATE.Profile, z - r)) / (2 * r)
 	local top, bottom = TEMPLATE.BoundsMax.Y, TEMPLATE.BoundsMin.Y
 	if z > top then
 		h += TEMPLATE.HeadwallHeight * reliefSmooth((z - top) / TEMPLATE.HeadwallRun)
@@ -192,6 +244,207 @@ local function reliefHeightMeters(x: number, z: number): number
 	local mask = reliefSmooth(reliefProtectedDistance(x, z) / TEMPLATE.NoiseRamp)
 	local noise = if mask > 0 then TEMPLATE.NoiseAmplitude * mask * reliefTiledNoise(x, z) else 0
 	return reliefFloor(z) + reliefCrest(x, z) + noise
+end
+
+-- ----- Relief modelé (relief-2) : replat du grand chalet, rampe du sentier, village (TEMPLATE.Sculpt) -----
+
+local SCULPT = TEMPLATE.Sculpt
+
+-- Enveloppe des talus en un point : la hauteur finale est bornée par cut (au-dessus) et fill (au-dessous) ; near =
+-- distance (m) à la forme la plus proche (0 dedans, math.huge si aucune n'agit ici) ; guard : une forme du sommet agit
+-- ici (garde des zones du gabarit) ; pin / pinRank : hauteur exacte imposée DANS une forme prioritaire (replat 2,
+-- couloir de la rampe 1 ; 0 = aucune), jamais déplacée par les talus d'une forme voisine.
+type ReliefEnvelope = { cut: number, fill: number, near: number, guard: boolean, pin: number, pinRank: number }
+
+-- Fond du village (m) à la cote z : VillageProfile adouci (moyenne glissante sur 2 × VillageFillet m).
+local function reliefVillageFloor(z: number): number
+	local r = SCULPT.VillageFillet
+	return (reliefPrimitive(SCULPT.VillageProfile, z + r) - reliefPrimitive(SCULPT.VillageProfile, z - r)) / (2 * r)
+end
+
+local function reliefInRect(p: Vector2, min: Vector2, max: Vector2): boolean
+	local e = 1e-9
+	return p.X >= min.X - e and p.X <= max.X + e and p.Y >= min.Y - e and p.Y <= max.Y + e
+end
+
+-- Position 0..1 où le segment [a, b] entre dans le rectangle [min, max] (a dehors, b dedans), nil sinon.
+local function reliefRectEntry(a: Vector2, b: Vector2, min: Vector2, max: Vector2): number?
+	if reliefInRect(a, min, max) or not reliefInRect(b, min, max) then
+		return nil
+	end
+	local best = 1
+	for _, bound in { { a.X, b.X, min.X }, { a.X, b.X, max.X }, { a.Y, b.Y, min.Y }, { a.Y, b.Y, max.Y } } do
+		if bound[2] ~= bound[1] then
+			local t = (bound[3] - bound[1]) / (bound[2] - bound[1])
+			if t >= 0 and t <= best and reliefInRect(a:Lerp(b, t), min, max) then
+				best = t
+			end
+		end
+	end
+	return best
+end
+
+-- Axe de la rampe (Sculpt.Ramp + le point où il entre dans le replat) et hauteurs (m) de ses points : départ sur le
+-- relief du gabarit, pente constante sur la longueur à plat jusqu'au BORD du replat, puis PlateauHeight (la règle de
+-- Utilities/SummitGeometry.TrailHeights, qui atteint le replat au dernier point du sentier, 2,4 m plus loin : écart
+-- <= 0,5 m, test Relief.spec).
+local function reliefRampPath(): ({ Vector2 }, { number })
+	local points = SCULPT.Ramp
+	local path = { points[1] }
+	for index = 2, #points do
+		local entry = reliefRectEntry(points[index - 1], points[index], SCULPT.PlateauMin, SCULPT.PlateauMax)
+		if entry and entry > 0 and entry < 1 then
+			table.insert(path, points[index - 1]:Lerp(points[index], entry))
+		end
+		table.insert(path, points[index])
+	end
+	local lengths = { 0 }
+	local toPlateau: number? = nil
+	for index = 2, #path do
+		lengths[index] = lengths[index - 1] + (path[index] - path[index - 1]).Magnitude
+		if toPlateau == nil and reliefInRect(path[index], SCULPT.PlateauMin, SCULPT.PlateauMax) then
+			toPlateau = lengths[index]
+		end
+	end
+	local run = toPlateau or lengths[#path]
+	local h0 = reliefHeightMeters(points[1].X, points[1].Y)
+	local heights: { number } = {}
+	for index = 1, #path do
+		heights[index] = h0 + (SCULPT.PlateauHeight - h0) * math.min(lengths[index] / run, 1)
+	end
+	return path, heights
+end
+local RELIEF_RAMP_PATH, RELIEF_RAMP_HEIGHTS = reliefRampPath()
+
+-- Montée (m) d'un changement de pente `grade` qui commence à la distance 0 : raccord parabolique sur Shoulder m.
+local function reliefShoulder(d: number, grade: number): number
+	local a = SCULPT.Shoulder
+	if d <= 0 then
+		return 0
+	elseif d < a then
+		return grade * d * d / (2 * a)
+	end
+	return grade * (d - a / 2)
+end
+
+-- Hauteur (m) d'un talus à la distance d (m) du bord de sa forme.
+local function reliefTalus(d: number, talus: { { number } }): number
+	local rise, previous = 0, 0
+	for _, step in talus do
+		rise += reliefShoulder(d - step[1], step[2] - previous)
+		previous = step[2]
+	end
+	if d > SCULPT.Reach then
+		rise += SCULPT.ReachRise * reliefSmooth((d - SCULPT.Reach) / SCULPT.ReachRun)
+	end
+	return rise
+end
+
+-- Distance (m, à plat) au segment [a, b] et position u du point projeté (0 en a, 1 en b, non bornée).
+local function reliefSegment(x: number, z: number, a: Vector2, b: Vector2): (number, number)
+	local abx, abz = b.X - a.X, b.Y - a.Y
+	local length2 = abx * abx + abz * abz
+	local u = if length2 > 0 then ((x - a.X) * abx + (z - a.Y) * abz) / length2 else 0
+	local t = math.clamp(u, 0, 1)
+	local dx, dz = x - (a.X + abx * t), z - (a.Y + abz * t)
+	return math.sqrt(dx * dx + dz * dz), u
+end
+
+-- Une forme : hauteur imposée `target` (+ `bump`) à la distance d, talus `cut` et `fill` (× `rough`) ; `rank` > 0 :
+-- hauteur exacte dedans (d = 0), prioritaire selon le rang (à rang égal, la plus haute).
+local function reliefShape(
+	env: ReliefEnvelope,
+	d: number,
+	target: number,
+	cut: { { number } },
+	fill: { { number } },
+	bump: number,
+	rough: number,
+	rank: number
+)
+	if d > SCULPT.Reach + SCULPT.ReachRun then
+		return
+	end
+	env.cut = math.min(env.cut, target + bump + reliefTalus(d, cut) * rough)
+	env.fill = math.max(env.fill, target + bump - reliefTalus(d, fill) * rough)
+	env.near = math.min(env.near, d)
+	if rank > 0 and d <= 0 then
+		if rank > env.pinRank then
+			env.pin, env.pinRank = target + bump, rank
+		elseif rank == env.pinRank then
+			env.pin = math.max(env.pin, target + bump)
+		end
+	end
+end
+
+local function reliefNewEnvelope(): ReliefEnvelope
+	return { cut = math.huge, fill = -math.huge, near = math.huge, guard = false, pin = -math.huge, pinRank = 0 }
+end
+
+-- Distance (m, à plat) aux zones du gabarit elles-mêmes (sans marge) ; 0 dedans.
+local function reliefZoneDistance(x: number, z: number): number
+	local best = math.huge
+	for _, zone in TEMPLATE.Zones do
+		best = math.min(best, reliefRectDistance(x, z, zone.min, zone.max))
+	end
+	return best
+end
+
+-- Ajoute à `env` les formes modelées d'UNE vallée au point (x, z) de son repère (mètres).
+local function reliefSculptInto(env: ReliefEnvelope, x: number, z: number)
+	local reach = SCULPT.Reach + SCULPT.ReachRun
+	local rough = 1 + SCULPT.Roughness * math.noise(x / SCULPT.RoughScale, z / SCULPT.RoughScale, SCULPT.RoughSeed)
+	local pMin, pMax, ramp = SCULPT.PlateauMin, SCULPT.PlateauMax, RELIEF_RAMP_PATH
+	local sMinX, sMaxX, sMinZ = pMin.X, pMax.X, pMin.Y
+	for _, point in ramp do
+		sMinX, sMaxX, sMinZ = math.min(sMinX, point.X), math.max(sMaxX, point.X), math.min(sMinZ, point.Y)
+	end
+	if x >= sMinX - reach and x <= sMaxX + reach and z >= sMinZ - reach and z <= pMax.Y + reach then
+		env.guard = true
+		local plateau = reliefRectDistance(x, z, pMin, pMax)
+		reliefShape(env, plateau, SCULPT.PlateauHeight, SCULPT.SummitCut, SCULPT.SummitFill, 0, rough, 2)
+		for index = 2, #ramp do
+			local a, b = ramp[index - 1], ramp[index]
+			local distance, u = reliefSegment(x, z, a, b)
+			local h0, h1 = RELIEF_RAMP_HEIGHTS[index - 1], RELIEF_RAMP_HEIGHTS[index]
+			local target = h0 + (h1 - h0) * math.clamp(u, 0, 1)
+			local lateral = distance - SCULPT.RampHalfWidth
+			local berm = 0
+			if u > 0 and u < 1 and lateral > 0 and lateral < SCULPT.BermWidth then
+				local fade = reliefSmooth(math.min(u, 1 - u) * (b - a).Magnitude / SCULPT.BermFade)
+				berm = SCULPT.BermHeight * fade * math.sin(math.pi * lateral / SCULPT.BermWidth) ^ 2
+			end
+			-- Hauteur exacte seulement en face du tronçon (pas dans les bouts arrondis : aucune marche aux virages).
+			local rank = if u >= 0 and u <= 1 then 1 else 0
+			reliefShape(env, math.max(0, lateral), target, SCULPT.SummitCut, SCULPT.SummitFill, berm, rough, rank)
+		end
+	end
+	local vMin, vMax = SCULPT.VillageMin, SCULPT.VillageMax
+	local rFrom, rTo = SCULPT.RailFrom, SCULPT.RailTo
+	local vMinX, vMaxX = math.min(vMin.X, rFrom.X, rTo.X), math.max(vMax.X, rFrom.X, rTo.X)
+	local vMinZ, vMaxZ = math.min(vMin.Y, rFrom.Y, rTo.Y), math.max(vMax.Y, rFrom.Y, rTo.Y)
+	if x >= vMinX - reach and x <= vMaxX + reach and z >= vMinZ - reach and z <= vMaxZ + reach then
+		local floor = reliefVillageFloor(math.clamp(z, vMin.Y, vMax.Y))
+		local village = reliefRectDistance(x, z, vMin, vMax)
+		reliefShape(env, village, floor, SCULPT.VillageCut, SCULPT.VillageFill, 0, rough, 0)
+		local rail = reliefSegment(x, z, rFrom, rTo)
+		local d = math.max(0, rail - SCULPT.RailHalfWidth)
+		reliefShape(env, d, SCULPT.RailHeight, SCULPT.RailCut, SCULPT.VillageFill, 0, rough, 0)
+	end
+end
+
+-- Hauteur finale (m) : dans une forme prioritaire, sa hauteur exacte ; sinon `h` (relief naturel) bornée par
+-- l'enveloppe, le remblai l'emportant en cas de conflit. `zoneDistance` : reliefZoneDistance dans le repère de la
+-- vallée la plus proche (garde des formes du sommet).
+local function reliefSculptApply(h: number, env: ReliefEnvelope, zoneDistance: number): number
+	if env.near == math.huge then
+		return h
+	end
+	local sculpted = if env.pinRank > 0 then env.pin else math.max(math.min(h, env.cut), env.fill)
+	if env.guard then
+		sculpted = h + (sculpted - h) * reliefSmooth((zoneDistance - SCULPT.GuardStart) / SCULPT.GuardRun)
+	end
+	return sculpted
 end
 -- <<< RELIEF
 
@@ -372,6 +625,48 @@ ValleyTemplate.HeightMeters = reliefHeightMeters
 ValleyTemplate.FloorMeters = reliefFloor
 -- Distance (mètres) à la partie protégée (zones + FlatMargin) ; 0 dedans.
 ValleyTemplate.ProtectedDistanceMeters = reliefProtectedDistance
+
+-- ===== Relief modelé (relief-2, DEC-062) : replat du grand chalet, rampe du sentier, village =====
+-- Écrit dans la place par tools/studio/BuildMountain.luau (attribut MET_Map.ReliefVersion). Le jeu s'en sert pour :
+-- SummitService (modelage provisoire seulement si la carte est plus ancienne), SilhouetteRules (zone du village),
+-- tests (Relief.spec). Hors du gabarit, la vraie hauteur dépend aussi du massif (BuildMountain) : ces fonctions
+-- prennent la hauteur naturelle en entrée.
+local function deepFreeze(t: any)
+	for _, value in t do
+		if type(value) == "table" and not table.isfrozen(value) then
+			deepFreeze(value)
+		end
+	end
+	if not table.isfrozen(t) then
+		table.freeze(t)
+	end
+end
+local SCULPT_PUBLIC = table.clone(SCULPT)
+deepFreeze(SCULPT_PUBLIC)
+ValleyTemplate.ReliefVersion = TEMPLATE.ReliefVersion
+-- Formes modelées (lecture seule) : voir TEMPLATE.Sculpt.
+ValleyTemplate.Sculpt = SCULPT_PUBLIC
+-- Axe de la rampe modelée (Sculpt.Ramp + entrée dans le replat) et hauteurs (m) de ses points.
+ValleyTemplate.RampPath = table.freeze(table.clone(RELIEF_RAMP_PATH))
+ValleyTemplate.RampPathHeights = table.freeze(table.clone(RELIEF_RAMP_HEIGHTS))
+-- Fond du village (m) à la cote z (terrasses et Grand-Rue).
+ValleyTemplate.VillageFloorMeters = reliefVillageFloor
+
+-- Hauteur (m) après modelage au point (x, z) du repère d'UNE vallée, `h` = hauteur naturelle au même point. Seules les
+-- formes de cette vallée comptent (BuildMountain ajoute celles des vallées voisines, sans effet à l'intérieur).
+function ValleyTemplate.SculptMeters(x: number, z: number, h: number): number
+	local env = reliefNewEnvelope()
+	reliefSculptInto(env, x, z)
+	return reliefSculptApply(h, env, reliefZoneDistance(x, z))
+end
+
+-- Distance (m, à plat) à la forme modelée la plus proche (replat, rampe, village, voie ferrée) ; 0 dedans,
+-- math.huge hors de portée.
+function ValleyTemplate.SculptDistanceMeters(x: number, z: number): number
+	local env = reliefNewEnvelope()
+	reliefSculptInto(env, x, z)
+	return env.near
+end
 
 -- Fonction de hauteur en STUDS (point local en studs -> hauteur en studs au-dessus de l'Origin) pour s studs par
 -- mètre : forme attendue par SlopeRules / LiftRules (heightAt). Sert aux tests ; le jeu mesure le vrai terrain.

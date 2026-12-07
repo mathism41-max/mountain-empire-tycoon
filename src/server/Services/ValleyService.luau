@@ -4,9 +4,10 @@
 -- Garanties (D1, D2, DEC-011 ; docs/TechnicalArchitecture.md §1, §2) :
 -- - La carte vit dans la place (Workspace.MET_Map, outil tools/studio/BuildMountain.luau ; ancienne greybox :
 --   BuildGreybox.luau), jamais dans Rojo,
---   jamais modifiée en jeu (le terrain n'est ni modifié ni sauvegardé ; seule exception : le replat et la rampe du
---   sentier du sommet, modelés AU DÉMARRAGE par SummitService hors du gabarit, Config/Summit.Relief, jamais
---   sauvegardés). MET_Map absente ou sans vallée
+--   jamais modifiée en jeu (le terrain n'est ni modifié ni sauvegardé ; le replat, la rampe du sentier et le village
+--   sont dans la carte depuis le relief modelé relief-2, DEC-062 ; seule exception, sur une carte plus ancienne : le
+--   replat et la rampe modelés AU DÉMARRAGE par SummitService hors du gabarit, Config/Summit.Relief.RuntimeFallback,
+--   jamais sauvegardés). MET_Map absente ou sans vallée
 --   valide, ou d'une autre échelle que Config/World.StudsPerMeter (attribut StudsPerMeter de MET_Map, phase 3) :
 --   erreur explicite dans la sortie et chaque joueur est expulsé (pas de génération de secours).
 -- - Attribution : à l'arrivée, première vallée libre (1..6) -> "Reserved" ; profil chargé -> "Occupied",

@@ -12,13 +12,16 @@
 -- - CHALET (studs, comme les fiches de l'Art) : origine = centre de l'emprise 64 × 48 de l'emplacement Summit_A ou
 --   Summit_B, au sol du replat ; façade vers −Z ; tous les blocs sont posés au MÊME CFrame (pivot = origine).
 --
--- Relief (D2 : terrain fixe fait main ; hors du gabarit de la vallée, CONSTRUCTION_ENCADREE §8 point 4) : le replat et
--- la rampe du sentier sont modelés dans Workspace.Terrain AU DÉMARRAGE DU SERVEUR (Terrain:FillBlock / FillCylinder,
--- neige dessous, air dessus), dans les 6 vallées, même gabarit partout (DEC-011). Rien n'est sauvegardé ni écrit dans la
--- place : couper `Relief.Enabled` (ou retirer ce module) rend le terrain d'origine au prochain démarrage. Le relief ne
--- touche AUCUNE zone du gabarit (pistes, remontées, front de neige) : la rampe commence au-dessus du gabarit
--- (z >= 436 m, test SummitGeometry). Solution provisoire en attendant d'intégrer le replat au bloc RELIEF de
--- BuildMountain (nouvelle génération du terrain dans Studio : accord du créateur nécessaire).
+-- Relief (D2 : terrain fixe fait main ; hors du gabarit de la vallée, CONSTRUCTION_ENCADREE §8 point 4) : depuis
+-- DEC-062, le replat et la rampe du sentier sont INTÉGRÉS À LA CARTE (relief modelé « relief-2 » du bloc RELIEF,
+-- ValleyTemplate.Sculpt, écrit par tools/studio/BuildMountain.luau, talus naturels) dans les 6 vallées (DEC-011).
+-- Sculpt reprend ces valeurs (replat, hauteur, Trail[RampFrom..]) : test Relief.spec. `Relief.Enabled` dit que le
+-- replat existe (zones du masque de la silhouette, visiteurs vus depuis le sommet). `Relief.RuntimeFallback` : sur une
+-- carte PLUS ANCIENNE (attribut MET_Map.ReliefVersion absent ou différent, World.ReliefVersionAttribute), le serveur
+-- modèle encore le replat et la rampe AU DÉMARRAGE (Terrain:FillBlock / FillCylinder, neige dessous, air dessus,
+-- parois verticales), sans rien écrire dans la place ; sur une carte relief-2, il ne touche plus au terrain
+-- (SummitGeometry.NeedsRuntimeRelief). Le relief ne touche AUCUNE zone du gabarit (pistes, remontées, front de neige) :
+-- la rampe commence au-dessus du gabarit (z >= 436 m, test SummitGeometry ; carte : check_relief_footprints.py).
 
 export type SummitBox = { center: Vector3, size: Vector3 } -- repère du chalet, studs
 export type SummitAppear = "Rise" | "Drop" | "Fade" -- sort de la neige / descend en place / fondu (intérieur)
@@ -35,7 +38,8 @@ export type SummitBlockGeometry = {
 export type SummitTemporary = { asset: string, cframe: CFrame, size: Vector3 }
 
 export type SummitReliefConfig = {
-	Enabled: boolean,
+	Enabled: boolean, -- le replat existe (carte relief-2, ou modelage provisoire)
+	RuntimeFallback: boolean, -- carte plus ancienne que relief-2 : modelage provisoire au démarrage du serveur
 	PlateauHeightMeters: number, -- hauteur du replat au-dessus de l'Origin (même dans les 6 vallées)
 	PlateauMin: Vector2, -- rectangle du replat (mètres, repère de la vallée)
 	PlateauMax: Vector2,
@@ -253,6 +257,7 @@ local Summit: SummitConfig = {
 	SignpostOffset = Vector2.new(4, 0),
 	Relief = {
 		Enabled = true,
+		RuntimeFallback = true,
 		PlateauHeightMeters = 96,
 		PlateauMin = Vector2.new(-84, 498),
 		PlateauMax = Vector2.new(84, 538),
