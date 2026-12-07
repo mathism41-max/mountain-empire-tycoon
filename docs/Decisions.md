@@ -291,3 +291,4 @@ Réponse du créateur aux maquettes (`docs/ui/REFONTE_UI.md`, `docs/ui/maquettes
 - **Avant le code** : l'arbre de compétences est revu et **agrandi** (le plus de compétences possible, sur la durée du jeu).
 - **XP** : les compétences se débloquent avec de l'**XP** (remplace les « points gagnés aux paliers de skieurs » de l'étude §4.11). L'XP se gagne en jouant : argent gagné grâce aux skieurs, constructions, améliorations, etc. Le créateur laisse le game-economy-designer définir les sources et les montants d'XP.
 - L'XP n'est pas de l'argent (D11 intacte) ; elle ne s'achète jamais avec des Robux.
+- **Accord d'avance du créateur (2026-12-07)** : « Je te donne mon accord d'avance » pour importer dans MET_Sandbox la silhouette du massif et remplacer les modèles d'horizon troués par leurs versions corrigées (envoi Open Cloud, un envoi par objet, contrôle après import, captures avant/après).
