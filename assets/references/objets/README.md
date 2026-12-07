@@ -1,6 +1,6 @@
 # Planches de référence des objets (créateur, 2026-12-06)
 
-Images faites par le créateur avec ChatGPT (01 à 26, prompt dans `PROMPT_CHATGPT.md`), Gemini (27 à 38, série 2, reçue le 2026-12-06 ; 39 à 44 à venir) et Canva (`chalet_01` à `chalet_04`).
+Images faites par le créateur avec ChatGPT (01 à 26, prompt dans `PROMPT_CHATGPT.md`), Gemini (27 à 38, série 2, reçue le 2026-12-06), ChatGPT (39 à 55, série 3, reçue le 2026-12-07, prompt dans `PROMPT_CHATGPT_SERIE3.md`) et Canva (`chalet_01` à `chalet_04`).
 **Références visuelles seulement** : aucune de ces images n'entre dans le jeu. La marque « ALPIKA » est inventée pour le jeu.
 
 | Fichier | Objet | Usage prévu |
@@ -45,3 +45,20 @@ Images faites par le créateur avec ChatGPT (01 à 26, prompt dans `PROMPT_CHATG
 | 36_depart-luge.jpg | Départ de piste de luge (cabane, rampe, luges en bois) | — (après l'alpha) |
 | 37_canon-a-neige.jpg | Canon à neige (trépied, perche, borne) | Neige de l'alpha (A7) |
 | 38_plan-etat-pistes.jpg | Panneau plan et état des pistes | Signalétique |
+| 39_helicoptere-secours.jpg | Hélicoptère de secours et hélisurface (treuil, civière, feux, manche à air) | — (après l'alpha) |
+| 40_village-igloos.jpg | Village d'igloos (entrée éclairée, fenêtre en glace, intérieur) | — (après l'alpha). L'ancienne version pâle n'est pas gardée |
+| 41_chiens-traineau.jpg | Base de chiens de traîneau (traîneau, niche, poteaux, panneau) | — (après l'alpha) |
+| 42_podium.jpg | Podium de compétition (arche d'arrivée, chronomètre, trophées) | — (après l'alpha) |
+| 43_kit-facade.jpg | Kit modulaire de façade (murs, fenêtres, toits, cheminée) | Kit modulaire. **Consigne du créateur** : style plus plat, à texturer comme le reste |
+| 44_tenues-personnel.jpg | Tenues du personnel (pisteur #C8282E, moniteur #2F6FD6, perchman, conducteur de dameuse) | Employés de la refonte. **Consigne du créateur** : presque directement transposable |
+| 45_hotel-standard.jpg | Hôtel standard 3 étages (balcon filant, lucarnes, porte-skis) | — |
+| 46_boutique-souvenirs.jpg | Boutique de souvenirs (vitrine éclairée, présentoir) | — |
+| 47_kiosque-crepes.jpg | Kiosque à crêpes et boissons chaudes | Petit commerce |
+| 48_gare-petit-train.jpg | Gare de village et petit train de montagne | — (après l'alpha) |
+| 49_jardin-des-neiges.jpg | Jardin des neiges pour enfants (tapis roulant, arches) | — |
+| 50_plaques-achat-empreintes.jpg | Plaques d'achat d'Émile (3 états : verrouillée, à acheter, achetée) et empreintes bleues de guidage | **Refonte** : boutons au sol et guidage (PadGuide) |
+| 51_kit-chemins-clotures.jpg | Kit de chemins, clôtures et escaliers | Kit modulaire. **Consigne du créateur** : style plus plat, à texturer comme le reste |
+| 52_telesiege-emile-3-morceaux.jpg | Vieux télésiège d'Émile à réparer (moteur, poulie, siège) | Histoire (chapitres 2 et 3). **Consigne du créateur** : les 3 morceaux sont bons ; la vue 3/4 réparée est incohérente, s'inspirer plutôt des planches 27 et 30 |
+| 53_arche-entree.jpg | Arche d'entrée de la station (piliers en pierre, lanternes, altitude) | — |
+| 54_kit-rochers-falaises.jpg | Kit de rochers et falaises enneigés | Kit modulaire. **Consigne du créateur** : style plus plat, à texturer comme le reste |
+| 55_kit-mobilier-chalet.jpg | Kit de mobilier de chalet | Kit modulaire. **Consigne du créateur** : style plus plat, à texturer comme le reste |
