@@ -265,3 +265,11 @@ Contexte : captures d'un tycoon à boutons envoyées par le créateur (`assets/r
 - **Beaucoup d'actions dès le début, et encore à 20 minutes** : sous-améliorations (petites améliorations de chaque bâtiment ou remontée) et **arbre de compétences** pour qu'il reste toujours quelque chose à améliorer.
 - Les autres demandes des captures (icônes au bord de l'écran, récompense quotidienne, flèche de guidage, sons partout, chalet final bloc par bloc en étape à part) sont prises dans la refonte DEC-040.
 - Valeurs chiffrées : game-economy-designer, dans `docs/design/ETUDE_TYCOONS_ROBLOX.md`, puis validation du créateur avant tout code.
+- **En attente (contradiction signalée le 2026-12-07)** : D11 interdit de vendre un bonus ou un multiplicateur en Robux. La version Robux des boosts reste suspendue jusqu'au choix du créateur (garder D11 ou la modifier).
+## DEC-042 — Chaque achat amène le suivant : guichet tenu par le joueur, puis employés (2026-12-07)
+Message du créateur : « chaque petit ajout amène au prochain. [...] il faut voir vraiment très très loin. Rajouter le plus de détails, pouvoir acheter le plus de choses. [...] ramener le plus de clients possible. Mais il faut qu'au début, on puisse voir chaque client. Peut-être pouvoir avoir un moment où on doit être au guichet pour encaisser les clients, puis plus tard il y aura des PNJ qui encaisseront à notre place. »
+- But du joueur : **attirer le plus de clients possible** ; chaque achat en fait venir plus, ce qui paie l'achat suivant.
+- **Beaucoup de détails et de choses à acheter**, petites et grandes, pour qu'il y ait toujours un achat à portée de main.
+- **Au début, chaque client est visible** (1, puis 2, puis de plus en plus).
+- **Le joueur encaisse lui-même au guichet** au début ; ensuite on **embauche des employés** qui encaissent à sa place, puis on les améliore.
+- Synthèse complète : `docs/reports/point-vision-progression-2026-12-07.md`. Chiffres : étude économie (A1). Écrans : maquettes ui-ux (A2).
