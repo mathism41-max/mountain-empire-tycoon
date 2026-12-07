@@ -257,3 +257,11 @@ Contexte : 1er test du créateur sur PS5 (lot 2 de la phase 4) : 5 minutes sans 
 - La refonte comprend : interface repensée, nouveau menu de construction, cinématique courte et rythmée qui raconte une histoire, PNJ modélisés, sons et **musique d'ambiance** (libre de droits).
 - **Économie à revoir** (le créateur trouve que l'argent rentre peut-être trop lentement) : à traiter avec la refonte, après l'étude.
 - Ordre : étude des tycoons Roblox (`docs/design/ETUDE_TYCOONS_ROBLOX.md`), puis maquettes validées par le créateur, puis seulement le code, puis le test des 5 proches (porte G2) **avant** de reprendre la phase 4.
+## DEC-041 — Rythme du début : clients en croissance rapide, boosts, améliorations sans fin (2026-12-07)
+Contexte : captures d'un tycoon à boutons envoyées par le créateur (`assets/references/tycoons/`). Questions du Studio Director : boosts gratuits ou payants ? revenu affiché par seconde ? Réponse du propriétaire : « Vaut mieux faire les deux pour le fois de argent. Non, on va pas gagner de l'argent toutes les secondes, mais peut-être augmenter le nombre de clients qui arrivent dès le début. Que ce soit exponentiel. »
+- **Boosts ×2 argent et vitesse en plus : les deux formules.** Gratuits et temporaires (récompense quotidienne, objectifs) pendant le développement ; une version payante en Robux sera proposée au lancement, avec l'accord du créateur sur les prix (D2 et règles de monétisation inchangées).
+- **D11 reste vraie** : l'argent vient des skieurs, pas d'un revenu automatique « par seconde ».
+- **Clients en croissance rapide** : au tout début, 1 ou 2 skieurs ; chaque première amélioration en fait venir nettement plus tout de suite, ce qui finance les améliorations suivantes, très vite dès le début.
+- **Beaucoup d'actions dès le début, et encore à 20 minutes** : sous-améliorations (petites améliorations de chaque bâtiment ou remontée) et **arbre de compétences** pour qu'il reste toujours quelque chose à améliorer.
+- Les autres demandes des captures (icônes au bord de l'écran, récompense quotidienne, flèche de guidage, sons partout, chalet final bloc par bloc en étape à part) sont prises dans la refonte DEC-040.
+- Valeurs chiffrées : game-economy-designer, dans `docs/design/ETUDE_TYCOONS_ROBLOX.md`, puis validation du créateur avant tout code.
