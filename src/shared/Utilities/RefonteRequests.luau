@@ -45,7 +45,7 @@ local Refonte = require(script.Parent.Parent.Types.Refonte)
 export type Validator = (...unknown) -> boolean
 
 -- Longueurs maximales des identifiants de catalogue envoyés par le client (format ^%a[%w_]*$).
-local PAD_ID_MAX = 24
+local PAD_ID_MAX = 40 -- DEC-056 : plaques d'apparence « Look_<cible>_<version>_<id> » (LookRules.ParsePadId)
 local LINE_ID_MAX = 16
 local SKILL_ID_MAX = 16
 

@@ -15,9 +15,15 @@
 -- - B6 (CONSTRUCTION_ENCADREE §5.5, règle 3) : ligne commune des petits endroits = installation fixe "SmallSpots"
 --   (UpgradeRules.FixtureIds.SmallSpots, une progression pour la station), refusée ("Locked") tant qu'aucun petit
 --   endroit n'est construit. Son attribut Steps est recopié sur CHAQUE petit endroit (panneau de n'importe lequel).
+-- - DEC-056 (paliers visuels) : ligne « Look » (Utilities/LookRules). Jamais achetable par StepBuy (absente des lignes
+--   de Config Upgrades : refus "Invalid" ; le menu ne vend rien, on achète sur la plaque) ; écrite par BuyLook, appelée
+--   par LookService seulement (qui a vérifié l'offre : version suivante, modèle présent, plaque montrée, portée).
+--   Objet : prix ajouté à `paid` (remboursé à la démolition, DEC-055) ; clé partagée (genre, employé, visiteurs) :
+--   jamais retirée par la démolition, jamais remboursée.
 --
 -- API publique (serveur) :
 --   UpgradeService.BuyStep(player, objectId, line, padPrice?): (ok, error?, price?, steps?, xp?)  -- PadService : prix du bouton
+--   UpgradeService.BuyLook(player, key, objectId?, expected, price): (ok, error?, xp?)   -- LookService seulement
 --   UpgradeService.GetTotals(player): { [string]: number }   -- effets cumulés (UpgradeRules.Effect pour lire)
 --   UpgradeService.GetLines(player, key): { [string]: number }?
 --   UpgradeService.FirstOfKind(player, kind): number?        -- identifiant de l'objet le plus ancien de ce genre
@@ -38,6 +44,7 @@ local UpgradeRules = require(Shared.Utilities.UpgradeRules)
 
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
+local LookRules = require(Shared.Utilities.LookRules)
 local LiftService = require(script.Parent.LiftService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
@@ -225,6 +232,72 @@ function UpgradeService.BuyStep(
 	return true, nil, cost, nextSteps, xp
 end
 
+-- DEC-056 : pastille « Look » suivante sous `key` ("o<id>" si `objectId`, sinon clé partagée ou installation fixe),
+-- au prix `price` (Config, lu par LookService). `expected` : pastilles « Look » attendues AVANT l'achat (une offre
+-- périmée est refusée "Owned"). État avant argent : pastille inscrite (et prix ajouté à `paid` de l'objet) AVANT le
+-- débit "Step", défaite si le débit est refusé. XP : ProgressService.Refresh (record « <genre>#<rang>/Look »).
+function UpgradeService.BuyLook(
+	player: Player,
+	key: string,
+	objectId: number?,
+	expected: number,
+	price: number
+): (boolean, ActionError?, number?)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false, "NotLoaded", nil
+	end
+	if ValleyService.GetValleyIndex(player) == nil or not ValleyService.IsOccupiedBy(player) then
+		return false, "NotOwner", nil
+	end
+	if typeof(price) ~= "number" or price ~= price or price <= 0 or price ~= math.floor(price) then
+		return false, "Invalid", nil
+	end
+	local data = profile.Data
+	local record: any = nil
+	if objectId ~= nil then
+		record = findObject(data, objectId)
+		if record == nil or key ~= `o{objectId}` then
+			return false, "NotOwner", nil
+		end
+		if ConstructionService.IsInMaintenance(player) then
+			return false, "Maintenance", nil
+		end
+	end
+	if LookRules.Count(data.upgrades, key) ~= expected or expected >= LookRules.MaxVersion - 1 then
+		return false, "Owned", nil
+	end
+	if data.cents < price then
+		return false, "Funds", nil
+	end
+	local before = data.upgrades[key]
+	local newLines = if before then table.clone(before) else {}
+	newLines[LookRules.Line] = expected + 1
+	setLines(data, key, newLines)
+	local function pay(): boolean
+		return EconomyService.TryDebit(player, price, "Step")
+	end
+	local paid = if record then StationLedger.AddPaidThenPay(record, price, pay) else pay()
+	if not paid then
+		if data.upgrades[key] == newLines then
+			setLines(data, key, before)
+		end
+		return false, "Funds", nil
+	end
+	cache[player] = nil
+	if record and objectId ~= nil then
+		local model = ConstructionService.GetModel(player, objectId)
+		if model then
+			model:SetAttribute(BATTR.Steps, UpgradeRules.StepsAttribute(newLines))
+			model:SetAttribute(BATTR.Paid, record.paid)
+		end
+	end
+	PlayerDataService.MarkDirty(player)
+	UpgradeService.StepsChanged:Fire(player, key)
+	local xp = ProgressService.Refresh(player)
+	return true, nil, xp
+end
+
 local function onStepBuy(player: Player, objectIdArg: unknown, lineArg: unknown)
 	local objectId = objectIdArg :: number -- schéma déjà vérifié par Net (RefonteRequests)
 	local line = lineArg :: string -- schéma déjà vérifié par Net (RefonteRequests)
@@ -257,7 +330,8 @@ local function prune(player: Player)
 	local changed = false
 	local upgrades = table.clone(data.upgrades)
 	for key in data.upgrades do
-		if kindOf(key) == nil then
+		-- DEC-056 : apparence d'un genre, d'un employé ou des visiteurs : jamais perdue.
+		if kindOf(key) == nil and not LookRules.IsSharedKey(key) then
 			upgrades[key] = nil
 			changed = true
 		end

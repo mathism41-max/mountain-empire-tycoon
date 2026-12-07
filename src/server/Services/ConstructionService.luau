@@ -124,6 +124,8 @@
 --   ConstructionService.PlaceAtSpot(player, kind, spotId): (boolean, ActionError?, BuildingRecord?, number?)
 --   ConstructionService.PlaceAtSpotForPad(player, kind, spotId, price)   -- PadService seulement (bouton du Réveil)
 --   ConstructionService.Move(player, id, spotId): (boolean, ActionError?, BuildingRecord?)   -- gratuit
+--   ConstructionService.RefreshLook(player, id): (boolean, ActionError?)  -- DEC-056 : modèle refait à sa version (LookService)
+--   ConstructionService.IsLookBusy(player, id): boolean                  -- DEC-056 : objet occupé (garage pendant un damage)
 --   ConstructionService.GetAnomalies(): { [string]: number }
 --       "rebuildRemoved", "rebuildQuarantine", "paidClamped", "modelMissing", "spotAttached", "spotMigrationRefund",
 --       "decorMigrationRefund", "loadRefundRefused"
@@ -145,6 +147,7 @@ local ClientContract = require(Shared.Types.ClientContract)
 local ConstructionRules = require(Shared.Utilities.ConstructionRules)
 local CustomizeRules = require(Shared.Utilities.CustomizeRules)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
+local LookRules = require(Shared.Utilities.LookRules)
 local Format = require(Shared.Utilities.Format)
 local Guard = require(Shared.Utilities.Guard)
 local Limits = require(Shared.Config.Limits)
@@ -207,6 +210,15 @@ local function heightFn(index: number): ConstructionRules.HeightFn
 	end
 end
 
+-- DEC-056 : version du modèle d'un objet (ligne « Look » du champ `upgrades`, LookRules) ; nil : genre sans versions.
+local function lookVersion(player: Player, record: BuildingRecord): number?
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return nil
+	end
+	return LookRules.BuildingVersion(profile.Data.upgrades, record.kind, record.id)
+end
+
 local function spawnModel(player: Player, index: number, record: BuildingRecord): Model?
 	local folder = ValleyService.GetStationFolder(index)
 	local origin = ValleyService.GetOriginCFrame(index)
@@ -215,7 +227,8 @@ local function spawnModel(player: Player, index: number, record: BuildingRecord)
 	if folder == nil or origin == nil or ground == nil then
 		return nil
 	end
-	local model = BuildingModels.Create(record.kind, record.level)
+	local version = lookVersion(player, record)
+	local model = BuildingModels.Create(record.kind, record.level, version)
 	if model == nil then
 		return nil
 	end
@@ -232,6 +245,7 @@ local function spawnModel(player: Player, index: number, record: BuildingRecord)
 	model:SetAttribute(BATTR.Colors, CustomizeRules.ColorsText(record.colors))
 	model:SetAttribute(BATTR.FineRot, record.fineRot or 0)
 	model:SetAttribute(BATTR.Spot, record.spot)
+	model:SetAttribute(BATTR.LookVersion, version)
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	-- R3 : sol sous le centre et les 4 coins. Bâtiment : base au centre (enfoncée de World.FootingSink) et
 	-- fondation jusqu'au coin le plus bas ; décoration : base au point le plus bas. Sans mesure complète (coin
@@ -840,7 +854,8 @@ local function upgrade(
 	if profile.Data.cents < price then
 		return false, "Funds", price, record
 	end
-	local assetBefore = BuildingModels.AssetPathFor(record.kind, record.level)
+	local version = lookVersion(player, record)
+	local assetBefore = BuildingModels.AssetPathFor(record.kind, record.level, version)
 	-- Niveau et prix payé posés AVANT le débit, rétablis si le débit est refusé (StationLedger).
 	local upgraded = StationLedger.UpgradeThenPay(record, price, function(): boolean
 		return EconomyService.TryDebit(player, price, "Upgrade")
@@ -849,7 +864,7 @@ local function upgrade(
 		return false, "Funds", price, record
 	end
 	local model = state.models[record.id]
-	if model and BuildingModels.AssetPathFor(record.kind, record.level) ~= assetBefore then
+	if model and BuildingModels.AssetPathFor(record.kind, record.level, version) ~= assetBefore then
 		model = replaceModel(player, index, record, model)
 		state.models[record.id] = model
 	end
@@ -945,6 +960,54 @@ function ConstructionService.PaintAny(
 	end
 	local liftOk, liftRefusal, liftColors = LiftService.SetColors(player, id, c1, c2, c3)
 	return liftOk, liftRefusal, if liftColors then "Lift" else nil, liftColors
+end
+
+-- DEC-056 : objet « occupé » dont le modèle ne doit pas être refait maintenant (garage pendant un damage : sa dameuse
+-- garée est dans le modèle, S6-03). Faux si l'objet est absent.
+function ConstructionService.IsLookBusy(player: Player, id: number): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	local busy = moveBusy
+	if profile == nil or busy == nil then
+		return false
+	end
+	for _, record in profile.Data.station.buildings do
+		if record.id == id then
+			return busy(player, record)
+		end
+	end
+	return false
+end
+
+-- DEC-056 (LookService seulement, après l'achat d'une version) : modèle de l'objet `id` de SA station refait à sa
+-- version (même place, même emprise ; attributs et tags d'autres services recopiés : replaceModel). Refus : NotOwner
+-- (vallée), Maintenance, Invalid (objet absent ou sans modèle), Busy (garage pendant un damage).
+function ConstructionService.RefreshLook(player: Player, id: number): (boolean, ActionError?)
+	local profile = PlayerDataService.GetProfile(player)
+	local index, state = ownValley(player)
+	if profile == nil or index == nil or state == nil then
+		return false, "NotOwner"
+	end
+	if state.quarantine ~= nil then
+		return false, "Maintenance"
+	end
+	local record: BuildingRecord? = nil
+	for _, candidate in profile.Data.station.buildings do
+		if candidate.id == id then
+			record = candidate
+			break
+		end
+	end
+	local old = state.models[id]
+	if record == nil or old == nil or old.Parent == nil then
+		return false, "Invalid"
+	end
+	if ConstructionService.IsLookBusy(player, id) then
+		return false, "Busy"
+	end
+	local fresh = replaceModel(player, index, record, old)
+	state.models[id] = fresh
+	fresh:SetAttribute(BATTR.LookVersion, lookVersion(player, record))
+	return fresh ~= old, nil
 end
 
 -- Modèle d'un bâtiment de SA station (nil si absent, en quarantaine sans modèle ou vallée non reconstruite).

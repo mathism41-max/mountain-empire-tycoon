@@ -1510,6 +1510,43 @@ Strings.Refonte = table.freeze({
 			StationFacade = "Façade de la gare",
 			OldSign2 = "Vieux panneau n° 2",
 		}),
+		-- DEC-056 (branchement minimal du Lead, à reprendre par l'ui-ux) : plaques d'apparence « Look_<cible>_<version> » :
+		-- « <objet> · <version> », la version 2 rappelant le gain de beauté (PALIERS_VISUELS §2.1).
+		Look = table.freeze({
+			Format = "{name} · {version}",
+			Beauty = " · +{points} beauté",
+			Versions = table.freeze({ [2] = "Bois", [3] = "Réaliste" }),
+			Names = table.freeze({
+				Counter = "Guichet",
+				WelcomeSign = "Panneau d'accueil",
+				TBar = "Téléski",
+				Cafe = "Buvette",
+				Groomer = "Garage",
+				PhotoSpot = "Point photo",
+				SkiLockers = "Casiers",
+				KidsSledRun = "Luge des enfants",
+				MulledWineStand = "Vin chaud",
+				Chair = "Télésiège",
+				FirSmall = "Sapins",
+				Bench = "Bancs",
+				Bunting = "Fanions",
+				Lamp = "Lanternes",
+				SledWood = "Luges",
+				FlagPole = "Mâts",
+				Deckchair = "Transats",
+				FirLarge = "Grands sapins",
+				FirSnow = "Sapins enneigés",
+				SkiRack = "Râteliers",
+				BollardLight = "Bornes",
+				Snowman = "Bonshommes",
+				Woodpile = "Tas de bois",
+				WelcomeArch = "Arche",
+				StaffTickets = "Léa",
+				StaffRental = "Hugo",
+				StaffBar = "Rose",
+				Visitors = "Visiteurs",
+			}),
+		}),
 	}),
 	Counter = table.freeze({
 		Want = table.freeze({ Pass = "Forfait", Pack = "Casque et bâtons", Snack = "Crêpe" }),
@@ -1832,7 +1869,25 @@ end
 -- Nom court d'un bouton au sol (repli : l'identifiant).
 function Strings.PadName(id: string): string
 	local value = (Strings.Refonte.Pads.Names :: any)[id]
-	return if typeof(value) == "string" then value else id
+	if typeof(value) == "string" then
+		return value
+	end
+	-- DEC-056 : plaque d'apparence « Look_<cible>_<version>[_<id>] » (Utilities/LookRules.ParsePadId).
+	local target, version = string.match(id, "^Look_(%a%w*)_(%d)")
+	if target and version then
+		local look = Strings.Refonte.Pads.Look
+		local name = (look.Names :: any)[target]
+		local text = Strings.Fill(look.Format, {
+			name = if typeof(name) == "string" then name else target,
+			version = (look.Versions :: any)[tonumber(version)] or version,
+		})
+		local staff = string.sub(target, 1, 5) == "Staff" or target == "Visitors"
+		if not staff then
+			text ..= Strings.Fill(look.Beauty, { points = 4 }) -- = Config EconomyProgression.Looks.BeautyPerVersion
+		end
+		return text
+	end
+	return id
 end
 
 -- { nom, effet } d'une compétence (repli : identifiant, "").

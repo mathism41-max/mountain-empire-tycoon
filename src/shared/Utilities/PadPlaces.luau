@@ -372,6 +372,44 @@ function PadPlaces.Place(spec: PadSpec, options: Options?): PadPlace?
 	}
 end
 
+-- DEC-056 (plaques d'apparence, Utilities/LookRules) : case `slot` devant un objet nommé, sans bouton du Réveil :
+-- installation fixe ("Counter", "WelcomeSign"), buvette ("Cafe"), remontée ("TBar" : `liftBottom` en mètres) ou
+-- emplacement de Config/ValleyTemplate.Emplacements. `half` : demi-côté de la dalle (m). nil pour tout autre nom
+-- (les places de décor du Réveil dépendent du genre du bouton : jamais lues ici).
+local FRONT_SPEC: PadSpec = table.freeze({
+	id = "",
+	lane = "Small",
+	price = 0,
+	effect = "Step",
+	spot = "",
+	holdSeconds = 0,
+}) :: any
+
+function PadPlaces.FrontOf(name: string, slot: number, half: number, liftBottom: Vector2?): PadPlace?
+	local known = name == "Counter"
+		or name == "WelcomeSign"
+		or name == "Cafe"
+		or name == "TBar"
+		or ValleyTemplate.Emplacements[name] ~= nil
+	if not known then
+		return nil
+	end
+	local anchor = anchorOf(name, FRONT_SPEC, liftBottom)
+	if anchor == nil then
+		return nil
+	end
+	local index = math.max(0, math.floor(slot))
+	return {
+		id = "",
+		anchor = name,
+		mode = "Front",
+		at = anchor.front + anchor.step * index,
+		rot = anchor.rot,
+		half = half,
+		slot = index,
+	}
+end
+
 -- Centre de la plaque en STUDS (plan local) : ce que PadService pose et mesure (portée).
 function PadPlaces.Studs(place: PadPlace): Vector2
 	return place.at * S

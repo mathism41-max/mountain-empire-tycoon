@@ -52,7 +52,7 @@ local VALID: { [string]: Case } = {
 }
 
 local INVALID: { [string]: { Case } } = {
-	PadBuy = { args(), args(5), args(""), args("1Pad"), args("Pad-1"), args(string.rep("a", 25)), args("Pad", 1) },
+	PadBuy = { args(), args(5), args(""), args("1Pad"), args("Pad-1"), args(string.rep("a", 41)), args("Pad", 1) },
 	StepBuy = {
 		args(12),
 		args(0, "Poles"),

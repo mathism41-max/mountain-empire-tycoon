@@ -163,6 +163,7 @@ EconomyRules.PadKindAlias = PAD_KIND_ALIAS
 -- - pastilles : chaque ligne du panneau ouverte à ce niveau (minLevel), une fois, au max(prix du panneau, somme des
 --   boutons « Step » de cette ligne : miroirs exacts aujourd'hui, contrôlé par economy_progression_check.py) ; un
 --   bouton « Step » d'une ligne absente du panneau est ajouté tel quel.
+-- - DEC-056 : pastilles de la ligne « Look » de l'objet (Config Looks, portée Object), au niveau 1.
 -- C'est une borne anti-corruption (le remboursement reste `paid`, ≤ cette borne : aucun gain possible), atteignable
 -- par un joueur sain qui achète tout. Les pastilles de la ligne commune des petits endroits (installation fixe
 -- SmallSpots) ne sont jamais dans `paid`. Avant (constantes Lift 25 000, Rental 16 500), un joueur sain qui achetait
@@ -231,6 +232,18 @@ for kind, costs in LEVEL_COSTS do
 	for line, total in padLines do
 		if not known[line] then
 			orphanSteps += total
+		end
+	end
+	-- DEC-056 : ligne « Look » d'un objet (cible de portée Object, Config Looks) : ses pastilles s'ajoutent à `paid`
+	-- (remboursées à la démolition, DEC-055), ouvertes dès le niveau 1. Les apparences partagées (genre, employé,
+	-- visiteurs, installation fixe) ne sont jamais dans `paid`.
+	for _, look in EconomyProgression.Looks.Targets do
+		if look.scope == "Object" and table.find(look.kinds or {}, kind) ~= nil then
+			local total = 0
+			for _, price in look.steps do
+				total += price
+			end
+			stepsAt[1] = (stepsAt[1] or 0) + total
 		end
 	end
 	local byLevel: { number } = {}

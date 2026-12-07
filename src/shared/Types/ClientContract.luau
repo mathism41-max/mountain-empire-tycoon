@@ -132,6 +132,10 @@ local PadAttributes = table.freeze({
 	Icon = "Icon", -- string : clé d'icône pour l'ui-ux (genre de l'objet construit)
 	Size = "PadSize", -- number : côté de la dalle carrée en studs (6 petit plus, 8 chantier ; PadRules.ModelKind)
 })
+-- DEC-056 : PLAQUES D'APPARENCE (après le carnet d'Émile, 3 au plus) = mêmes Model Station/Pad_<PadId> et mêmes
+-- attributs, PadId « Look_<cible>_<version>[_<id d'objet>] » (Utilities/LookRules.ParsePadId : cible, version 2 ou 3) ;
+-- Lane "Work" (8 × 8, bâtiment ou remontée) ou "Small" (6 × 6) ; Icon = genre de l'objet ou identifiant de la cible ;
+-- State toujours "Open". Achat par la même Remote PadBuy(padId).
 
 -- Aperçu d'une plaque à venir (Model Station/PadPreview_<PadId>, PadService ; décision du créateur du 2026-12-07) : les
 -- 2 boutons suivants du parcours (PadRules.Shown), posés à l'emplacement de leur objet (Utilities/PadPlaces), anneau
@@ -211,6 +215,9 @@ local BuildingAttributes = table.freeze({
 	Steps = "Steps",
 	-- Construction encadrée (B6) : emplacement occupé (Types/Spots), absent pour un décor ou le café.
 	Spot = "Spot",
+	-- DEC-056 (paliers visuels) : version du modèle 1..3 (1 blocs, 2 bois et détails, 3 réaliste) ; absent pour un genre
+	-- sans versions (location). Affichage seulement (« Ma station »).
+	LookVersion = "LookVersion",
 })
 
 -- Attributs du Model de la piste posée (Station/Slope_<id>, SlopeService, jalon 4). Lecture seule côté client :

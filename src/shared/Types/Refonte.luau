@@ -175,10 +175,39 @@ export type UpgradeTargetSpec = {
 }
 
 -- Champ sauvegardé `upgrades` (propriétaire prévu : UpgradeService, B2) : clé d'objet -> ligne -> pastilles achetées.
--- Clé d'objet = "o" .. id de l'objet de station (BuildingRecord / LiftRecord). Démolir l'objet retire sa clé et
+-- Clé d'objet = "o" .. id de l'objet de station (BuildingRecord / LiftRecord) ; DEC-056 : clés partagées des paliers
+-- visuels (identifiant d'une cible Look de portée Genre / Staff / Visitors, ligne "Look"). Démolir l'objet retire sa clé et
 -- rembourse le prix payé (pastilles comprises : elles s'ajoutent à `paid` de l'objet, règle « état avant argent »
 -- de StationLedger). Le niveau du bâtiment reste `level` de l'objet (inchangé).
 export type UpgradeData = { [string]: { [string]: number } }
+
+-- ===== 4 bis. Paliers visuels achetés objet par objet (DEC-056, docs/design/PALIERS_VISUELS.md) =====
+-- Trois versions par objet : 1 = blocs (greybox), 2 = bois et détails, 3 = réaliste. Le passage à la version suivante
+-- s'achète sur une PLAQUE D'APPARENCE devant l'objet (voie de plaques « Look », après le carnet d'Émile ; jamais
+-- dans le menu). Règles pures : Utilities/LookRules ; prix : Config/EconomyProgression.Looks (game-economy-designer).
+-- Sauvegarde : ligne "Look" du champ `upgrades` (pastilles 0..2, version = 1 + pastilles), sous la clé
+--   "o<id>" pour un objet (Object : remboursée à la démolition avec `paid`, DEC-055) ;
+--   l'identifiant de la cible pour une installation fixe (Fixture : "Counter", "WelcomeSign"), un genre de décor
+--   (Genre : "Bench", tous les bancs, ceux d'aujourd'hui et ceux posés ensuite), un employé (Staff : "StaffTickets")
+--   ou les visiteurs (Visitors : "Visitors") : jamais remboursée, jamais perdue.
+export type LookScope = "Object" | "Fixture" | "Genre" | "Staff" | "Visitors"
+
+-- Cible d'apparence (Config/EconomyProgression.Looks.Targets). `id` : alphanumérique SANS « _ » (il est écrit dans
+-- l'identifiant de plaque « Look_<id>_<version>[_<objet>] »), sauvegardé comme clé pour les portées partagées.
+export type LookTargetSpec = {
+	id: string,
+	scope: LookScope,
+	kinds: { string }?, -- Object / Genre : genres d'objet couverts (BuildingKind, ou "TBar" / "Chair" pour une remontée)
+	post: StaffPost?, -- Staff : poste de l'employé
+	steps: { number }, -- prix de la version 2 puis de la version 3 (= version 2 × LookConfig.V3Factor), centimes entiers > 0
+}
+
+export type LookConfig = {
+	BeautyPerVersion: number, -- points de beauté par version au-dessus de 1, au lieu de l'objet (PNJ : aucun)
+	MaxShown: number, -- plaques d'apparence visibles à la fois dans la vallée (les moins chères)
+	V3Factor: number, -- prix de la version 3 = prix de la version 2 × V3Factor (un seul nombre, décision du créateur : 10)
+	Targets: { LookTargetSpec },
+}
 
 -- ===== 5. XP, niveau, points ❄, compétences, règle du record (ARBRE §1, §2) =====
 

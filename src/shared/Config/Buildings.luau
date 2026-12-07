@@ -56,6 +56,13 @@ export type BuildingSpec = {
 	-- Modèles propres à un niveau (clé = niveau, essayés dans l'ordre) ; niveau sans entrée ou aucun importé : celui du
 	-- niveau inférieur, puis `assets`. Le serveur remplace le modèle à l'amélioration (ConstructionService).
 	levelAssets: { [number]: { string } }?,
+	-- DEC-056 (paliers visuels, docs/design/PALIERS_VISUELS.md) : modèles de l'Art par VERSION (clé 2 = bois et
+	-- détails, 3 = réaliste ; essayés dans l'ordre, le premier importé gagne). Un genre qui a ce champ est « à versions » :
+	-- la VERSION choisit le modèle (le niveau ne le change plus ; `asset`, `assets` et `levelAssets` ne sont plus lus) ;
+	-- version 1 = blocs (greybox du genre, Utilities/BuildingModels) ; version sans modèle importé : celle d'en dessous.
+	-- Exception (§1) : la location n'a pas ce champ (réaliste dès le départ, modèle par niveau). Version d'un objet :
+	-- Utilities/LookRules (ligne « Look » du champ `upgrades`).
+	lookAssets: { [number]: { string } }?,
 	-- Enseignes écrites par le jeu sur un modèle de l'Art : SurfaceGui sur la pièce nommée `part` (ignorée si absente
 	-- du modèle choisi), face dont la normale s'aligne le mieux sur `facing` (repère du Model : -Z = façade, +X = mur
 	-- de gauche vu de face). Texte du jeu, jamais une marque ni un texte anglais (DEC-036).
@@ -104,6 +111,8 @@ local function kitDecor(
 		maxCount = 40,
 		requiresOpen = true,
 		asset = asset,
+		-- DEC-056 : version 1 = blocs (BuildingModels), version 2 = le modèle du kit, version 3 : à produire (Art).
+		lookAssets = { [2] = { asset } },
 		placement = "Decor",
 	}
 end
@@ -144,8 +153,13 @@ local function spotService(
 		maxCount = 1,
 		requiresOpen = true,
 		placement = "Spot",
-		assets = { asset },
-		signs = { { part = `{assetName}_Sign_WoodLight`, text = signText, facing = Vector3.new(0, 0, -1) } },
+		-- DEC-056 : version 1 = greybox du genre, version 2 = « <Nom>_Look2 » (Art, lot V1), version 3 = modèle P8.
+		-- Chaque version a son panneau vierge « <Nom>[_Look2]_Sign_WoodLight » (fiches *_look2_FICHE.md).
+		lookAssets = { [2] = { `{asset}_Look2` }, [3] = { asset } },
+		signs = {
+			{ part = `{assetName}_Sign_WoodLight`, text = signText, facing = Vector3.new(0, 0, -1) },
+			{ part = `{assetName}_Look2_Sign_WoodLight`, text = signText, facing = Vector3.new(0, 0, -1) },
+		},
 		solidParts = solidParts,
 	}
 end
@@ -203,6 +217,9 @@ local Buildings: BuildingsConfig = deepFreeze({
 			requiresOpen = true,
 			placement = "Fixed", -- DEC-051 / DEC-052 : seule la buvette d'Émile réparée, pas de café neuf
 			objective = "BuildCafe",
+			-- DEC-056 (arbitrage du lot V1) : version 2 = café L1 du kit (21,21 x 16,51 x 14,32 studs), version 3 =
+			-- café L2 (23,93 x 15,85 x 15,94) ; les deux tiennent dans l'emprise 24 x 16 (16,51 : arrondi d'export).
+			lookAssets = { [2] = { "Buildings/MET_Building_Cafe_L1" }, [3] = { "Buildings/MET_Building_Cafe_L2" } },
 		},
 		Tree = {
 			kind = "Tree",
@@ -215,6 +232,8 @@ local Buildings: BuildingsConfig = deepFreeze({
 			maxCount = 40,
 			requiresOpen = true,
 			placement = "Decor",
+			-- DEC-056 : sapin du Réveil (cible « FirSmall ») : version 2 = petit sapin du kit (5,77 x 10,96 x 6,01).
+			lookAssets = { [2] = { "Vegetation/MET_Tree_Fir_S" } },
 		},
 		Bench = {
 			kind = "Bench",
@@ -227,6 +246,7 @@ local Buildings: BuildingsConfig = deepFreeze({
 			maxCount = 40,
 			requiresOpen = true,
 			placement = "Decor",
+			lookAssets = { [2] = { "Decor/MET_Decor_Bench_A" } }, -- DEC-056 : banc du kit (5,57 x 2,95 x 2,02)
 		},
 		Lamp = {
 			kind = "Lamp",
@@ -239,6 +259,7 @@ local Buildings: BuildingsConfig = deepFreeze({
 			maxCount = 40,
 			requiresOpen = true,
 			placement = "Decor",
+			lookAssets = { [2] = { "Decor/MET_Decor_Lamp_A" } }, -- DEC-056 : lampadaire du kit (1,57 x 12,21 x 1,57)
 		},
 		-- Phase 3 : kit de l'Art. Emprises arrondies depuis les tailles mesurées à l'import (assets/models/IMPORT_PHASE3.md).
 		FirSmall = kitDecor("FirSmall", "Petit sapin", Vector2.new(6, 6), 11, "Vegetation/MET_Tree_Fir_S"),
@@ -271,6 +292,7 @@ local Buildings: BuildingsConfig = deepFreeze({
 			requiresOpen = true,
 			placement = "Decor",
 			asset = "Landmarks/MET_Landmark_WelcomeArch_A",
+			lookAssets = { [2] = { "Landmarks/MET_Landmark_WelcomeArch_A" } }, -- DEC-056 : version 1 en blocs
 		},
 		-- Phase 3, tranche B : garage de la dameuse (hangar greybox : dalle, mur du fond, 4 poteaux, toit ; dameuse
 		-- garée dedans, BuildingModels). Emprise : dameuse greybox 13 x 24 studs + 3,5 studs de passage de chaque côté.
@@ -288,6 +310,25 @@ local Buildings: BuildingsConfig = deepFreeze({
 			requiresOpen = true,
 			unlockStars = Economy.Groomer.UnlockStars,
 			placement = "Spot",
+			-- DEC-056, lot V1 : version 1 = hangar greybox, version 2 = « _Look2 », version 3 = modèle sans suffixe.
+			-- La dameuse garée (réaliste dès le départ) est ajoutée par BuildingModels dans toutes les versions.
+			lookAssets = {
+				[2] = { "Buildings/MET_Building_GroomerGarage_A_Look2" },
+				[3] = { "Buildings/MET_Building_GroomerGarage_A" },
+			},
+			signs = {
+				{
+					part = "MET_Building_GroomerGarage_A_Sign_WoodLight",
+					text = "Garage",
+					facing = Vector3.new(0, 0, -1),
+				},
+				{
+					part = "MET_Building_GroomerGarage_A_Look2_Sign_WoodLight",
+					text = "Garage",
+					facing = Vector3.new(0, 0, -1),
+				},
+			},
+			solidParts = { "Concrete", "WoodDark", "Stone", "Timber" },
 		},
 		-- B6 : petits commerces (famille Shop, 16 × 16 max) et piste de luge des enfants avec sa butte (Sled, 20 × 60).
 		-- Lot P8 (Size mesurée à l'import, X × hauteur × Z) : 12 × 9,85 × 10 ; 12 × 8,42 × 6 ; 14 × 10,36 × 12,01 ;

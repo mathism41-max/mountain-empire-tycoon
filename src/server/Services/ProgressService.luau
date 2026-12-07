@@ -32,6 +32,7 @@ local Shared = ReplicatedStorage.Shared
 local Buildings = require(Shared.Config.Buildings)
 local ClientContract = require(Shared.Types.ClientContract)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
+local LookRules = require(Shared.Utilities.LookRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local Refonte = require(Shared.Types.Refonte)
@@ -197,6 +198,16 @@ local function scan(player: Player, silent: boolean): number
 		if lines then
 			for line, count in lines do
 				steps += XpRules.RecordSteps(records, XpRules.StepKey(kind, 1, line), count)
+			end
+		end
+	end
+	-- DEC-056 : apparences partagées (genre de décor, employé, visiteurs) : une pastille chacune, rang 1 (record :
+	-- payées une seule fois sur toute la vie du profil). Celles des objets et des installations sont comptées plus haut.
+	for _, target in LookRules.Targets() do
+		if LookRules.IsSharedKey(target.id) then
+			local count = LookRules.Count(data.upgrades, target.id)
+			if count > 0 then
+				steps += XpRules.RecordSteps(records, XpRules.StepKey(target.id, 1, LookRules.Line), count)
 			end
 		end
 	end

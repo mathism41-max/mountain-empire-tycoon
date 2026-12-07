@@ -85,6 +85,7 @@ export type ProgressionConfig = {
 	Upgrades: { [string]: Refonte.UpgradeTargetSpec }, -- UpgradeTargetKind -> lignes (game-economy-designer)
 	SmallSpots: { [string]: SmallSpotSpec }, -- B6 : genre (BuildingKind) -> construction et effets
 	SmallSpotShareMax: number, -- part maximale d'un petit endroit, points (base + Common + arbre, bornée)
+	Looks: Refonte.LookConfig, -- DEC-056 : paliers visuels (ligne « Look », plaques d'apparence ; game-economy-designer)
 }
 
 local function e(stat: SkillStat, amount: number, scope: string?): SkillEffect
@@ -289,6 +290,53 @@ add(branch("VIL", {
 	k({ e("VillageArrivals", 0.05) }), -- 14 Grand hôtel
 	k({ e("VillageArrivals", 0.05) }), -- SB Station-village (niv. 130)
 }))
+
+-- DEC-056 : prix de la version 3 = prix de la version 2 × LOOK_V3_FACTOR (un seul nombre à changer ; créateur,
+-- 2026-12-07 : 10 ×). Cible d'apparence : `v2` en centimes entiers.
+local LOOK_V3_FACTOR = 10
+
+local function look(
+	id: string,
+	scope: Refonte.LookScope,
+	v2: number,
+	kinds: { string }?,
+	post: Refonte.StaffPost?
+): Refonte.LookTargetSpec
+	return { id = id, scope = scope, kinds = kinds, post = post, steps = { v2, v2 * LOOK_V3_FACTOR } }
+end
+
+-- Cibles d'apparence (PALIERS_VISUELS §3.1), prix de la version 2 en centimes. Liste hors de la table principale :
+-- tools/validation/economy_progression_check.py ne lit pas les appels de fonction.
+local LOOK_TARGETS: { Refonte.LookTargetSpec } = {
+	look("Counter", "Fixture", 2500), -- guichet d'Émile : 25 €
+	look("WelcomeSign", "Fixture", 2000), -- panneau d'accueil : 20 €
+	look("TBar", "Object", 6000, { "TBar" }), -- téléski d'Émile : 60 €
+	look("Cafe", "Object", 5000, { "Cafe" }), -- vieille buvette : 50 €
+	look("Groomer", "Object", 4000, { "Groomer" }), -- garage de la dameuse : 40 €
+	look("PhotoSpot", "Object", 3000, { "PhotoSpot" }), -- 30 €
+	look("SkiLockers", "Object", 2000, { "SkiLockers" }), -- 20 €
+	look("KidsSledRun", "Object", 4000, { "KidsSledRun" }), -- 40 €
+	look("MulledWineStand", "Object", 6000, { "MulledWineStand" }), -- 60 €
+	look("Chair", "Object", 15000, { "Chair" }), -- télésiège d'Émile : 150 €
+	look("FirSmall", "Genre", 1000, { "Tree", "FirSmall" }), -- chaque genre de décor : 10 €
+	look("Bench", "Genre", 1000, { "Bench" }),
+	look("Bunting", "Genre", 1000, { "Bunting" }),
+	look("Lamp", "Genre", 1000, { "Lamp" }),
+	look("SledWood", "Genre", 1000, { "SledWood" }),
+	look("FlagPole", "Genre", 1000, { "FlagPole" }),
+	look("Deckchair", "Genre", 1000, { "Deckchair", "Parasol" }),
+	look("FirLarge", "Genre", 1000, { "FirLarge" }),
+	look("FirSnow", "Genre", 1000, { "FirSnow" }),
+	look("SkiRack", "Genre", 1000, { "SkiRack" }),
+	look("BollardLight", "Genre", 1000, { "BollardLight" }),
+	look("Snowman", "Genre", 1000, { "Snowman" }),
+	look("Woodpile", "Genre", 1000, { "Woodpile" }),
+	look("WelcomeArch", "Genre", 1000, { "WelcomeArch" }),
+	look("StaffTickets", "Staff", 3000, nil, "Tickets"), -- Léa, puis chaque employé : 30 €
+	look("StaffRental", "Staff", 3000, nil, "Rental"),
+	look("StaffBar", "Staff", 3000, nil, "Bar"),
+	look("Visitors", "Visitors", 10000), -- tous les visiteurs : 100 €
+}
 
 local function deepFreeze<T>(value: T): T
 	if typeof(value) == "table" and not table.isfrozen(value :: any) then
@@ -953,9 +1001,10 @@ local EconomyProgression: ProgressionConfig = {
 					countsForLevel = true,
 				},
 			},
-			-- « Téléski rénové » : satisfaction +1 et nouvelle apparence, aucune capacité en plus (remplace le niv. 2
-			-- de Config/Economy, 150 € « 9 s -> 5 s », pour la refonte).
-			levels = { { level = 2, price = 15000, stepsRequired = 12, effect = "Satisfaction+1;Look=Renovated" } },
+			-- « Téléski rénové » : satisfaction +1, aucune capacité en plus (remplace le niv. 2 de Config/Economy, 150 €
+			-- « 9 s -> 5 s », pour la refonte). DEC-056 (PALIERS_VISUELS §2.2 point 4) : l'apparence ne passe plus par le
+			-- niveau mais par la ligne « Look » (Looks ci-dessous) : `Look=Renovated` retiré.
+			levels = { { level = 2, price = 15000, stepsRequired = 12, effect = "Satisfaction+1" } },
 		},
 		Counter = {
 			kind = "Counter",
@@ -1073,6 +1122,23 @@ local EconomyProgression: ProgressionConfig = {
 		MulledWineStand = { Line = "MulledWine", Cost = 30000, SharePoints = 25, PriceCents = 400 }, -- 300 € ; 4,00 € ; 25 %
 	},
 	SmallSpotShareMax = 100,
+	-- DEC-056 (docs/design/PALIERS_VISUELS.md §3.1, valeurs du game-economy-designer ; précision du créateur du
+	-- 2026-12-07 : version 3 = 10 × version 2, UN SEUL nombre à changer : LOOK_V3_FACTOR, plus haut, avant la liste
+	-- LOOK_TARGETS des prix de la version 2).
+	-- Prix en centimes. Ligne « Look » à 2 pastilles par cible, sauvegardée dans `upgrades` (Types/Refonte §4 bis) ;
+	-- règles : Utilities/LookRules. Une plaque n'apparaît que si le modèle de la version visée est importé et branché.
+	-- Décor : un achat par genre (tous les exemplaires) ; « FirSmall » couvre le sapin du Réveil (genre sauvegardé
+	-- "Tree", EconomyRules.PadKindAlias) et le petit sapin du kit ; « Deckchair » couvre transats et parasols. Les autres
+	-- décors du kit (§3.1 « plus tard ») ont le même prix : ils existent déjà dans le catalogue et passent en blocs en
+	-- version 1 (§1, conséquence visible), leur version 2 (kit) doit donc rester achetable.
+	-- Réalistes dès le départ, sans ligne Apparence (§1, confirmé par le créateur) : location, dameuse (le véhicule ;
+	-- le GARAGE garde sa ligne), Marcel et Émile.
+	Looks = {
+		BeautyPerVersion = 4,
+		MaxShown = 3,
+		V3Factor = LOOK_V3_FACTOR,
+		Targets = LOOK_TARGETS, -- liste au-dessus (LOOK_TARGETS), prix de la version 2 de chaque cible
+	},
 }
 
 -- Contrôles au chargement (structure ; les plafonds de l'arbre sont vérifiés par tests/unit/Refonte.spec).
@@ -1142,6 +1208,45 @@ do
 			`[Config.EconomyProgression] Upgrades.SmallSpots.{spot.Line} : miroir de prix faux ou achetable`
 		)
 	end
+	-- DEC-056 : cibles d'apparence. Identifiant alphanumérique sans « _ » (identifiant de plaque) et unique ; 2 prix
+	-- entiers > 0, croissants ; genres pour Object / Genre, poste pour Staff ; un genre n'a qu'une seule cible.
+	local looks = p.Looks
+	assert(looks.BeautyPerVersion >= 0 and looks.MaxShown >= 1, "[Config.EconomyProgression] Looks")
+	assert(isPositiveInteger(looks.V3Factor) and looks.V3Factor > 1, "[Config.EconomyProgression] Looks.V3Factor")
+	local lookIds: { [string]: boolean } = {}
+	local lookKinds: { [string]: string } = {}
+	for _, target in looks.Targets do
+		assert(
+			string.match(target.id, "^%a%w*$") ~= nil and #target.id <= 16,
+			`[Config.EconomyProgression] Looks.{target.id}`
+		)
+		assert(not lookIds[target.id], `[Config.EconomyProgression] Looks : cible en double {target.id}`)
+		lookIds[target.id] = true
+		assert(
+			#target.steps == 2
+				and isPositiveInteger(target.steps[1])
+				and isPositiveInteger(target.steps[2])
+				and target.steps[2] == target.steps[1] * looks.V3Factor,
+			`[Config.EconomyProgression] Looks.{target.id} : version 3 = version 2 × V3Factor, centimes entiers`
+		)
+		if target.scope == "Object" or target.scope == "Genre" then
+			local kinds = target.kinds
+			assert(kinds ~= nil and #kinds > 0, `[Config.EconomyProgression] Looks.{target.id} : genres`)
+			for _, kind in kinds do
+				assert(lookKinds[kind] == nil, `[Config.EconomyProgression] Looks : genre {kind} dans 2 cibles`)
+				lookKinds[kind] = target.id
+			end
+		elseif target.scope == "Staff" then
+			assert(
+				target.post ~= nil and p.Staff[target.post] ~= nil,
+				`[Config.EconomyProgression] Looks.{target.id} : poste`
+			)
+		end
+	end
+	assert(
+		lookKinds.Rental == nil,
+		"[Config.EconomyProgression] Looks : la location est réaliste dès le départ (§1)"
+	)
 end
 
 return deepFreeze(EconomyProgression)

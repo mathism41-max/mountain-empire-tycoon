@@ -1,0 +1,196 @@
+--!strict
+-- LookService : paliers visuels achetés objet par objet (DEC-056) : plaques d'apparence montrées (3 au plus, après le carnet d'Émile), achat de la version suivante sur la plaque, modèle refait, beauté recalculée. Propriétaire : lead-luau-developer.
+--
+-- Garanties (docs/TechnicalArchitecture.md §8 sexvicies ; docs/design/PALIERS_VISUELS.md ; skill roblox-security-review) :
+-- - Règles PURES : Utilities/LookRules (offres, plaques montrées, contrôle d'achat, place, beauté) ; prix : Config
+--   EconomyProgression.Looks (game-economy-designer). Aucun prix, version, position ni clé ne vient du client : la
+--   Remote PadBuy(padId) (PadService) n'apporte qu'un identifiant de plaque, relu ici par LookRules.Check.
+-- - Achat : profil chargé ; vallée OCCUPÉE ("NotOwner") ; carnet ouvert depuis LookRules.OpenDelaySeconds ("Phase") ;
+--   version SUIVANTE seulement ("Owned" / "Locked") ; modèle de la version visée importé et branché ("Locked") ;
+--   plaque parmi celles montrées ("Locked") ; personnage à portée de la plaque (distance SERVEUR, "TooFar") ; fonds
+--   ("Funds") ; objet occupé (garage pendant un damage, "Busy") ; quarantaine ("Maintenance"). Écriture et débit :
+--   UpgradeService.BuyLook (état avant argent, seul écrivain du champ `upgrades`).
+-- - Effet : modèle refait à sa nouvelle version (ConstructionService.RefreshLook ; un genre de décor : tous ses
+--   exemplaires, 0,1 s d'écart), beauté recalculée (BeautyService.Recompute), XP d'une pastille (record).
+-- - Les plaques sont posées par PadService (mêmes modèles Station/Pad_<PadId> et même Remote PadBuy que le Réveil).
+--
+-- API publique (serveur) :
+--   LookService.Shown(player): { ShownLook }                 -- plaques à poser (offre + place), vide avant le carnet
+--   LookService.Buy(player, padId, skipReach?): (ok, refus?, prix?, xp?)   -- PadService seulement
+--   LookService.Pin(player, key?): boolean                  -- « Montrer » du menu « Ma station » (pas encore de Remote)
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local BuildingModels = require(Shared.Utilities.BuildingModels)
+local EconomyProgression = require(Shared.Config.EconomyProgression)
+local CrewRules = require(Shared.Utilities.CrewRules)
+local LookRules = require(Shared.Utilities.LookRules)
+local PadPlaces = require(Shared.Utilities.PadPlaces)
+local World = require(Shared.Config.World)
+
+local BeautyService = require(script.Parent.BeautyService)
+local ConstructionService = require(script.Parent.ConstructionService)
+local PlayerDataService = require(script.Parent.PlayerDataService)
+local UpgradeService = require(script.Parent.UpgradeService)
+local ValleyService = require(script.Parent.ValleyService)
+
+export type ShownLook = { offer: LookRules.LookOffer, place: PadPlaces.PadPlace }
+
+local PAD_REACH = World.MetersToStuds(6) -- personnage -> centre de la plaque (studs), comme les plaques du Réveil
+local STAGGER = 0.1 -- s entre deux exemplaires d'un genre qui changent de modèle
+local PLACE_LOOKAHEAD = 6 -- offres de réserve dont la place est calculée (une place peut chevaucher une autre)
+
+local LookService = {}
+
+local pinned: { [Player]: string } = {}
+
+local function available(target: any, version: number): boolean
+	return LookRules.ModelAvailable(target, version, BuildingModels.HasAsset)
+end
+
+-- Contexte des règles : valeurs du SERVEUR seulement.
+local function contextOf(player: Player, data: any): LookRules.OfferContext
+	local hired: { [string]: boolean } = {}
+	if typeof(data.crew) == "table" then
+		for post, record in data.crew do
+			hired[post] = CrewRules.IsHired(record)
+		end
+	end
+	return {
+		open = LookRules.IsOpen(data.onboarding, os.time()),
+		upgrades = data.upgrades,
+		objects = LookRules.ObjectsOf(data.station, ConstructionService.IsInMaintenance(player)),
+		hired = hired,
+		available = available,
+	}
+end
+
+local function shownFor(player: Player, data: any): ({ ShownLook }, LookRules.OfferContext)
+	local context = contextOf(player, data)
+	local list: { ShownLook } = {}
+	local offers = LookRules.Offers(context)
+	if #offers == 0 then
+		return list, context
+	end
+	local key = pinned[player]
+	local places: { [string]: PadPlaces.PadPlace } = {}
+	local budget = EconomyProgression.Looks.MaxShown + PLACE_LOOKAHEAD
+	for index, offer in offers do
+		if index <= budget or offer.key == key then
+			local place = LookRules.Place(offer, context.objects)
+			if place then
+				places[offer.padId] = place
+			end
+		end
+	end
+	for _, offer in LookRules.Shown(offers, nil, key, places :: any) do
+		table.insert(list, { offer = offer, place = places[offer.padId] })
+	end
+	return list, context
+end
+
+function LookService.Shown(player: Player): { ShownLook }
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return {}
+	end
+	local list = shownFor(player, profile.Data)
+	return list
+end
+
+function LookService.Pin(player: Player, key: string?): boolean
+	if key == nil then
+		pinned[player] = nil
+		return true
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false
+	end
+	for _, offer in LookRules.Offers(contextOf(player, profile.Data)) do
+		if offer.key == key then
+			pinned[player] = key
+			return true
+		end
+	end
+	return false
+end
+
+local function refresh(player: Player, id: number)
+	local ok, err = pcall(ConstructionService.RefreshLook, player, id)
+	if not ok then
+		warn(`[Look] Modèle non refait ({player.UserId}, #{id}) : {err}`)
+	end
+end
+
+function LookService.Buy(player: Player, padId: string, skipReach: boolean?): (boolean, any, number?, number?)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false, "NotLoaded", nil, nil
+	end
+	if ValleyService.GetValleyIndex(player) == nil or not ValleyService.IsOccupiedBy(player) then
+		return false, "NotOwner", nil, nil
+	end
+	local data = profile.Data
+	local shown, context = shownFor(player, data)
+	local shownIds: { [string]: boolean } = {}
+	local places: { [string]: PadPlaces.PadPlace } = {}
+	for _, entry in shown do
+		shownIds[entry.offer.padId] = true
+		places[entry.offer.padId] = entry.place
+	end
+	local ok, refusal, offer = LookRules.Check(context, padId, shownIds)
+	if not ok or offer == nil then
+		return false, refusal, if offer then offer.price else nil, nil
+	end
+	local place = places[offer.padId]
+	if place == nil then
+		return false, "Locked", offer.price, nil
+	end
+	local here = ValleyService.GetCharacterLocal(player)
+	if skipReach ~= true and (here == nil or (here - PadPlaces.Studs(place)).Magnitude > PAD_REACH) then
+		return false, "TooFar", offer.price, nil
+	end
+	if data.cents < offer.price then
+		return false, "Funds", offer.price, nil
+	end
+	for _, id in offer.ids do
+		if ConstructionService.IsLookBusy(player, id) then
+			return false, "Busy", offer.price, nil
+		end
+	end
+	local bought, failure, xp =
+		UpgradeService.BuyLook(player, offer.key, offer.objectId, offer.version - 2, offer.price)
+	if not bought then
+		return false, failure, offer.price, nil
+	end
+	if pinned[player] == offer.key then
+		pinned[player] = nil
+	end
+	-- L'objet ressort de la neige dans sa nouvelle version ; un genre : chaque exemplaire, 0,1 s d'écart.
+	for index, id in offer.ids do
+		if index == 1 then
+			refresh(player, id)
+		else
+			task.delay((index - 1) * STAGGER, refresh, player, id)
+		end
+	end
+	local beautyOk, err = pcall(BeautyService.Recompute, player)
+	if not beautyOk then
+		warn(`[Look] Beauté non recalculée ({player.UserId}) : {err}`)
+	end
+	print(`[Look] {player.UserId} : {offer.target.id} version {offer.version} ({offer.price} c)`)
+	return true, nil, offer.price, xp
+end
+
+function LookService.Init() end
+
+function LookService.Start()
+	Players.PlayerRemoving:Connect(function(player: Player)
+		pinned[player] = nil
+	end)
+end
+
+return LookService

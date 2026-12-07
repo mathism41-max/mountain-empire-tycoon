@@ -10,6 +10,9 @@
 --   réponse, aucun son) ; prix calculé par le serveur (VisitorService.ServeTicket, × Fête), crédit "Customer" ;
 --   XP ClientManual ; compteur onboarding.servedByHand (PadService). Cadence : seau de Net (≈ 0,25 s).
 -- - Attributs du comptoir (ClientContract.CounterAttributes) écrits seulement s'ils changent (1 fois par seconde).
+-- - DEC-056, lot V1 : le panneau d'accueil suit sa version d'apparence (ligne "Look" de la clé "WelcomeSign", achetée
+--   sur une plaque, LookService) : version 1 = greybox, version 2 ou 3 = modèle de l'Art (LookRules.FixtureAssets,
+--   repli sur la version d'en dessous, puis greybox). Refait quand la version change (UpgradeService.StepsChanged).
 --
 -- API publique (serveur) :
 --   CounterService.GetModel(player): Model?
@@ -19,7 +22,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local BuildGeometry = require(Shared.Utilities.BuildGeometry)
+local BuildingModels = require(Shared.Utilities.BuildingModels)
 local ClientContract = require(Shared.Types.ClientContract)
+local LookRules = require(Shared.Utilities.LookRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
@@ -36,6 +42,12 @@ local VisitorService = require(script.Parent.VisitorService)
 local CATTR = ClientContract.CounterAttributes
 local BATTR = ClientContract.BuildingAttributes
 local MAT_REACH = World.MetersToStuds(4) -- distance du personnage au centre du tapis (studs, plan local)
+local SIGN_KEY = "WelcomeSign"
+-- Panneaux vierges des modèles de l'Art (fiches assets/models/signage/*_FICHE.md) : texte écrit par le jeu.
+local SIGN_BOARDS = {
+	{ part = "MET_Sign_Welcome_A_Sign_WoodLight", text = "Bienvenue", facing = Vector3.new(0, 0, -1) },
+	{ part = "MET_Sign_Welcome_A_Look2_Sign_WoodLight", text = "Bienvenue", facing = Vector3.new(0, 0, -1) },
+}
 
 type Built = { index: number, counter: Model, sign: Model }
 
@@ -59,17 +71,50 @@ local function box(parent: Instance, name: string, at: Vector3, size: Vector3, c
 	return part
 end
 
--- Greybox (repli) : comptoir + tapis, ou panneau. Rien si le terrain n'est pas trouvé sous l'emplacement.
+-- Version d'apparence du panneau d'accueil (1 = greybox) : valeur du SERVEUR (profil).
+local function signVersion(player: Player): number
+	local lines = UpgradeService.GetLines(player, SIGN_KEY)
+	return if lines then LookRules.Version({ [SIGN_KEY] = lines }, SIGN_KEY) else 1
+end
+
+-- Modèle de l'Art du panneau à cette version (repli sur la version d'en dessous), nil : greybox.
+local function signAsset(version: number): Model?
+	local byVersion = LookRules.FixtureAssets[SIGN_KEY]
+	if byVersion == nil then
+		return nil
+	end
+	for wanted = version, 2, -1 do
+		local paths = byVersion[wanted]
+		local model = if paths then BuildingModels.CreateFromAsset(SIGN_KEY, paths, SIGN_BOARDS) else nil
+		if model then
+			return model
+		end
+	end
+	return nil
+end
+
+-- Greybox (repli) : comptoir + tapis, ou panneau (modèle de l'Art à sa version, DEC-056). Rien si le terrain n'est
+-- pas trouvé sous l'emplacement.
 local function makeModel(player: Player, index: number, name: string, spot: ValleyTemplate.Spot, id: number): Model?
 	local folder = ValleyService.GetStationFolder(index)
 	local ground = ValleyService.ToWorld(index, studs(spot))
 	if folder == nil or ground == nil then
 		return nil
 	end
-	local model = Instance.new("Model")
-	model.Name = name
 	local s = World.StudsPerMeter
-	if name == "WelcomeSign" then
+	local version = if name == SIGN_KEY then signVersion(player) else 1
+	local origin = ValleyService.GetOriginCFrame(index)
+	local art = if version >= 2 and origin then signAsset(version) else nil
+	local model = art or Instance.new("Model")
+	model.Name = name
+	if art and origin then
+		art:PivotTo(BuildGeometry.ObjectCFrame(origin, studs(spot), spot.rot, ground.Y))
+		local board = art:FindFirstChild("MET_Sign_Welcome_A_Look2_Sign_WoodLight", true)
+			or art:FindFirstChild("MET_Sign_Welcome_A_Sign_WoodLight", true)
+		if board and board:IsA("BasePart") then
+			art.PrimaryPart = board
+		end
+	elseif name == SIGN_KEY then
 		box(model, "Post", ground, Vector3.new(0.6, 3, 0.6) * s, Color3.fromRGB(110, 80, 55))
 		local board = box(
 			model,
@@ -91,6 +136,9 @@ local function makeModel(player: Player, index: number, name: string, spot: Vall
 		local mat = studs(ValleyTemplate.Spots.CounterMat)
 		model:SetAttribute(CATTR.MatX, mat.X)
 		model:SetAttribute(CATTR.MatZ, mat.Y)
+	end
+	if name == SIGN_KEY then
+		model:SetAttribute(BATTR.LookVersion, version)
 	end
 	model:SetAttribute(BATTR.BuildingId, id)
 	model:SetAttribute(CATTR.OwnerUserId, player.UserId)
@@ -208,6 +256,15 @@ function CounterService.Start()
 			else nil
 		if model then
 			model:SetAttribute(BATTR.Steps, UpgradeRules.StepsAttribute(UpgradeService.GetLines(player, key)))
+		end
+		-- DEC-056 : apparence du panneau achetée -> modèle refait à sa nouvelle version.
+		if state and key == SIGN_KEY and state.sign:GetAttribute(BATTR.LookVersion) ~= signVersion(player) then
+			local spot = ValleyTemplate.Spots.WelcomeSign
+			local fresh = makeModel(player, state.index, SIGN_KEY, spot, UpgradeRules.FixtureIds.WelcomeSign)
+			if fresh then
+				state.sign:Destroy()
+				state.sign = fresh
+			end
 		end
 	end)
 	for _, player in Players:GetPlayers() do

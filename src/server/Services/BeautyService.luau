@@ -13,6 +13,10 @@
 --   IsCustomized, lu dans la station sauvegardée) ; une fois par lieu. Les couleurs des décorations n'ont aucun effet.
 -- - Recalcul sur ConstructionService.BuildingsChanged et LiftService.LiftsChanged (pose, démolition, amélioration,
 --   reconstruction, reset), et au chargement du profil. Coût : quelques dizaines de décorations x 3 lieux.
+-- - DEC-056 (paliers visuels) : +Looks.BeautyPerVersion par version au-dessus de 1 de chaque objet, au lieu de l'objet
+--   (LookRules.BeautyItems, BeautyRules.LookBonus ; un genre de décor une fois par lieu), plafond du lieu inchangé ;
+--   versions lues dans le champ `upgrades` du profil (jamais une valeur du client). LookService appelle Recompute
+--   après un achat.
 -- - Aucune écriture du profil ni d'argent ici. L'objectif StationBeauty (PostcardStation) est validé par
 --   ObjectiveService.Complete (récompense OBJET : le droit de repère est accordé par ConstructionService).
 --
@@ -33,6 +37,7 @@ local Buildings = require(Shared.Config.Buildings)
 local ClientContract = require(Shared.Types.ClientContract)
 local CustomizeRules = require(Shared.Utilities.CustomizeRules)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
+local LookRules = require(Shared.Utilities.LookRules)
 local Signal = require(Shared.Utilities.Signal)
 
 local ConstructionService = require(script.Parent.ConstructionService)
@@ -130,7 +135,14 @@ function BeautyService.Recompute(player: Player): BeautyResult?
 		return nil
 	end
 	local decorations, anchors = gather(player)
-	local result = BeautyRules.Compute(decorations, anchors)
+	local profile = PlayerDataService.GetProfile(player)
+	local looks: { BeautyRules.LookInput }? = nil
+	if profile then
+		local data = profile.Data
+		local objects = LookRules.ObjectsOf(data.station, ConstructionService.IsInMaintenance(player))
+		looks = LookRules.BeautyItems(data.upgrades, objects)
+	end
+	local result = BeautyRules.Compute(decorations, anchors, nil, looks)
 	local previous = results[player]
 	results[player] = result
 	publish(player, result)

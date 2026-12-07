@@ -34,6 +34,10 @@
 -- - plaques montrées : la courante (panneau normal) + les suivantes du parcours, 3 au plus (PadRules.Shown) ; les
 --   suivantes sont des APERÇUS Station/PadPreview_<PadId> (ClientContract.PadPreviewAttributes, sans PadId : ni achat
 --   ni guidage), anneau éteint et petit prix au-dessus (PadModels.CreatePreviewPad).
+-- DEC-056 (paliers visuels) : après le carnet d'Émile, 3e voie de plaques « Look » (LookService.Shown, construite à
+-- partir des cibles d'apparence, sans toucher à `Pads`) : mêmes modèles Station/Pad_<PadId> (PadId
+-- « Look_<cible>_<version>[_<id>] »), même Remote PadBuy ; un identifiant de ce format est acheté par LookService.Buy
+-- (aucune inscription dans `onboarding`).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -51,6 +55,7 @@ local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local PadModels = require(Shared.Utilities.PadModels)
 local PadPlaces = require(Shared.Utilities.PadPlaces)
+local LookRules = require(Shared.Utilities.LookRules)
 local PadRules = require(Shared.Utilities.PadRules)
 local Refonte = require(Shared.Types.Refonte)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
@@ -64,6 +69,7 @@ local CrewService = require(script.Parent.CrewService)
 local EconomyService = require(script.Parent.EconomyService)
 local HeritageService = require(script.Parent.HeritageService)
 local LiftService = require(script.Parent.LiftService)
+local LookService = require(script.Parent.LookService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 local SlopeService = require(script.Parent.SlopeService)
@@ -188,6 +194,33 @@ local function makePlaque(
 	return model
 end
 
+-- DEC-056 : plaque d'apparence (achetable, attribut PadId « Look_… »), orientée comme l'objet concerné.
+local function makeLookPlaque(player: Player, index: number, shown: LookService.ShownLook): Model?
+	local offer, place = shown.offer, shown.place
+	local folder = ValleyService.GetStationFolder(index)
+	local at = PadPlaces.Studs(place)
+	local ground = ValleyService.ToWorld(index, at)
+	local origin = ValleyService.GetOriginCFrame(index)
+	if folder == nil or ground == nil or origin == nil then
+		return nil
+	end
+	local kind = LookRules.ModelKind(offer)
+	local model = PadModels.CreatePad(kind, BuildGeometry.ObjectCFrame(origin, at, place.rot, ground.Y))
+	model.Name = `Pad_{offer.padId}`
+	model:SetAttribute(PADATTR.PadId, offer.padId)
+	model:SetAttribute(PADATTR.OwnerUserId, player.UserId)
+	model:SetAttribute(PADATTR.Lane, kind)
+	model:SetAttribute(PADATTR.Price, offer.price)
+	model:SetAttribute(PADATTR.HoldSeconds, LookRules.HoldSeconds(offer.price))
+	local anchor = offer.anchor
+	model:SetAttribute(PADATTR.Icon, if anchor then anchor.kind else offer.target.id)
+	model:SetAttribute(PADATTR.State, "Open")
+	model:SetAttribute(PADATTR.Condition, "")
+	model:SetAttribute(PADATTR.Size, PadRules.Side[kind])
+	model.Parent = folder
+	return model
+end
+
 -- Poste embauché par le menu Équipe : son bouton d'embauche est marqué fait, gratuitement (PadRules.MarkHiredPads).
 local function syncHiredPads(data: any): boolean
 	local crew = data.crew
@@ -230,7 +263,8 @@ local function publish(player: Player)
 	end
 	local current = plaques[player] or {}
 	plaques[player] = current
-	local wanted: { [string]: { spec: PadSpec, preview: boolean, place: PadPlaces.PadPlace } } = {}
+	local wanted: { [string]: { spec: PadSpec?, look: LookService.ShownLook?, preview: boolean, place: PadPlaces.PadPlace } } =
+		{}
 	for _, shown in PadRules.Shown(onboarding) do
 		local place = placeOf(data, shown.spec)
 		if place then
@@ -238,6 +272,10 @@ local function publish(player: Player)
 		else
 			warn(`[Pad] Place introuvable pour le bouton {shown.spec.id}`)
 		end
+	end
+	-- DEC-056 : plaques d'apparence (vide pendant le Réveil et juste après le carnet, LookRules.IsOpen).
+	for _, look in LookService.Shown(player) do
+		wanted[look.offer.padId] = { look = look, preview = false, place = look.place }
 	end
 	for id, plaque in current do
 		local want = wanted[id]
@@ -253,15 +291,19 @@ local function publish(player: Player)
 	end
 	for id, want in wanted do
 		local plaque = current[id]
+		local spec, look = want.spec, want.look
 		if plaque == nil then
-			local model = makePlaque(player, index, want.spec, want.place, want.preview)
+			local model = if look
+				then makeLookPlaque(player, index, look)
+				elseif spec then makePlaque(player, index, spec, want.place, want.preview)
+				else nil
 			if model then
 				plaque = { model = model, preview = want.preview, key = placeKey(want.place) }
 				current[id] = plaque
 			end
 		end
-		if plaque and not plaque.preview then
-			local condition = PadRules.Condition(want.spec, onboarding, data.stars)
+		if plaque and not plaque.preview and spec then
+			local condition = PadRules.Condition(spec, onboarding, data.stars)
 			plaque.model:SetAttribute(PADATTR.Condition, condition)
 			plaque.model:SetAttribute(PADATTR.State, if condition == "" then "Open" else "Locked")
 		end
@@ -412,6 +454,15 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 		return false, "NotOwner", nil, nil
 	end
 	local data = profile.Data
+	-- DEC-056 : plaque d'apparence (identifiant « Look_… », jamais un bouton du Réveil).
+	if LookRules.IsPadId(padId) then
+		local bought, failure, price, lookXp = LookService.Buy(player, padId, skipReach)
+		if bought then
+			publish(player)
+			Net.FireClient(Network.Names.ProgressEvent, player, { kind = "PadsChanged" })
+		end
+		return bought, failure, price, lookXp
+	end
 	local ok, refusal, spec = PadRules.CanBuy(padId, data.onboarding, data.stars)
 	if not ok or spec == nil then
 		return false, refusal, if spec then spec.price else nil, nil

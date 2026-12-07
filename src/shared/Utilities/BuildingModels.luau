@@ -23,6 +23,14 @@
 -- Les pièces texturées (SurfaceAppearance) ne portent aucun suffixe d'emplacement : jamais recolorées.
 -- Lot P8 : petits endroits (point photo, casiers, vin chaud, luge) = modèle de l'Art (`assets`, repli greybox), enseigne
 -- écrite par le jeu et collision limitée aux sols et plates-formes (`solidParts`, IsSolidPart).
+-- DEC-056 (paliers visuels, docs/design/PALIERS_VISUELS.md) : un genre qui a `lookAssets` (Config/Buildings) est « à
+-- versions » : Create(kind, level, version) ; version 1 = BLOCS (greybox du genre, y compris pour les décors du kit :
+-- blocs simples ci-dessous au lieu de la boîte de repli), version 2 ou 3 = premier modèle importé de
+-- `lookAssets[version]`, sinon celui de la version d'en dessous. Le niveau ne change plus le modèle de ces genres (la
+-- location, sans `lookAssets`, garde son modèle par niveau). Même emprise et même pivot pour les 3 versions.
+-- Lot V1 (nommage de l'Art : version 3 = nom sans suffixe, 2 = « _Look2 », 1 = « _Look1 », sinon blocs) : garage de
+-- la dameuse en versions 2 et 3 (dameuse garée ajoutée par le code dans toutes les versions), petits endroits en
+-- version 2, buvette L1 (version 2) et L2 (version 3).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -563,9 +571,22 @@ local function findFirstAsset(paths: { string }?): (Instance?, string?)
 	return nil, nil
 end
 
--- Modèle de l'Art d'un genre à un niveau et son chemin « Dossier/Nom » (nil, nil : greybox). Ordre : `asset`, puis
--- `levelAssets[niveau]`, `levelAssets[niveau - 1]`… jusqu'au niveau 2, puis `assets`.
-local function assetFor(spec: Buildings.BuildingSpec, level: number?): (Instance?, string?)
+-- Modèle de l'Art d'un genre à un niveau et son chemin « Dossier/Nom » (nil, nil : greybox). Genre à versions
+-- (DEC-056, `lookAssets`) : `lookAssets[version]`, puis les versions inférieures jusqu'à 2 ; version 1 : greybox.
+-- Sinon : `asset`, puis `levelAssets[niveau]`, `levelAssets[niveau - 1]`… jusqu'au niveau 2, puis `assets`.
+local function assetFor(spec: Buildings.BuildingSpec, level: number?, version: number?): (Instance?, string?)
+	local byVersion = spec.lookAssets
+	if byVersion then
+		local wanted = math.clamp(math.floor(version or 1), 1, 3)
+		-- Lot V1 : `_Look1` (version 1 de l'Art, rare) seulement s'il est listé en `lookAssets[1]` ; sinon blocs.
+		for index = wanted, 1, -1 do
+			local asset, path = findFirstAsset(byVersion[index])
+			if asset then
+				return asset, path
+			end
+		end
+		return nil, nil
+	end
 	if spec.asset then
 		local asset = BuildingModels.FindAsset(spec.asset)
 		return asset, if asset then spec.asset else nil
@@ -582,15 +603,45 @@ local function assetFor(spec: Buildings.BuildingSpec, level: number?): (Instance
 	return findFirstAsset(spec.assets)
 end
 
--- Chemin du modèle de l'Art qu'aurait ce genre à ce niveau (nil : greybox ou genre inconnu). Le serveur compare
--- avant / après une amélioration pour savoir s'il doit remplacer le modèle (ConstructionService).
-function BuildingModels.AssetPathFor(kind: string, level: number?): string?
+-- Chemin du modèle de l'Art qu'aurait ce genre à ce niveau et à cette version (nil : greybox ou genre inconnu). Le
+-- serveur compare avant / après une amélioration pour savoir s'il doit remplacer le modèle (ConstructionService).
+function BuildingModels.AssetPathFor(kind: string, level: number?, version: number?): string?
 	local spec = Buildings.Specs[kind]
 	if spec == nil then
 		return nil
 	end
-	local _, path = assetFor(spec, level)
+	local _, path = assetFor(spec, level, version)
 	return path
+end
+
+-- DEC-056 : vrai si un modèle de l'Art « Dossier/Nom » est importé (LookRules.ModelAvailable).
+function BuildingModels.HasAsset(path: string): boolean
+	return BuildingModels.FindAsset(path) ~= nil
+end
+
+-- DEC-056, lot V1 : modèle de l'Art d'une installation fixe hors catalogue (panneau d'accueil, CounterService) :
+-- premier modèle importé de `paths` (ordre de la liste), mêmes traitements qu'un genre (ancrage, `solidParts`,
+-- enseignes, vitres). nil si aucun n'est importé (l'appelant garde sa greybox). Pivot au sol, non parenté.
+function BuildingModels.CreateFromAsset(
+	name: string,
+	paths: { string },
+	signs: { Buildings.BuildingSign }?,
+	solidParts: { string }?
+): Model?
+	local asset = findFirstAsset(paths)
+	if asset == nil then
+		return nil
+	end
+	local model = Instance.new("Model")
+	model.Name = name
+	buildFromAsset(model, asset)
+	applySolidParts(model, solidParts)
+	for _, sign in signs or {} do
+		addSign(model, sign)
+	end
+	tagNightGlow(model)
+	model.WorldPivot = CFrame.new()
+	return model
 end
 
 -- Repli greybox d'une décoration du kit non importée : une boîte de l'emprise et de la hauteur de la fiche.
@@ -668,17 +719,206 @@ local function buildSledRun(model: Model, footprint: Vector2, height: number)
 	slot(addPart(model, "Start", Vector3.new(w, 0.8, 3), CFrame.new(0, height + 0.4, d / 2 - 1.5), COLORS.WoodDark), 2)
 end
 
+-- DEC-056 : version 1 (« blocs ») des décors du kit et du repère, qui n'avaient qu'une boîte de repli (PALIERS_VISUELS
+-- §5 point 1). Parts simples dans l'emprise et la hauteur de la fiche, palette de l'Art Bible ; les pièces en hauteur
+-- (feuillage, toile, drapeau) sont traversables.
+local function buildFir(model: Model, footprint: Vector2, height: number, snowy: boolean)
+	local width = math.min(footprint.X, footprint.Y)
+	local trunk = math.max(1, height * 0.18)
+	addPart(
+		model,
+		"Trunk",
+		Vector3.new(width * 0.18, trunk, width * 0.18),
+		CFrame.new(0, trunk / 2, 0),
+		COLORS.WoodDark
+	)
+	local layers = 4
+	local layerHeight = (height - trunk) / layers
+	for index = 1, layers do
+		local size = width * (1 - (index - 1) * 0.22)
+		local y = trunk + layerHeight * (index - 0.5)
+		addPart(
+			model,
+			`Foliage{index}`,
+			Vector3.new(size, layerHeight * 1.1, size),
+			CFrame.new(0, y, 0) * CFrame.Angles(0, math.rad(if index % 2 == 0 then 45 else 0), 0),
+			COLORS.Fir,
+			{ collide = false }
+		)
+		if snowy then
+			addPart(
+				model,
+				`Snow{index}`,
+				Vector3.new(size * 0.9, 0.4, size * 0.9),
+				CFrame.new(0, y + layerHeight * 0.55, 0),
+				COLORS.Snow,
+				{ collide = false, material = Enum.Material.Snow }
+			)
+		end
+	end
+end
+
+local function buildKitBlocks(model: Model, kind: string, footprint: Vector2, height: number): boolean
+	local w, d = footprint.X, footprint.Y
+	if kind == "FirSmall" or kind == "FirLarge" then
+		buildFir(model, footprint, height, false)
+	elseif kind == "FirSnow" then
+		buildFir(model, footprint, height, true)
+	elseif kind == "Deckchair" then
+		slot(addPart(model, "Frame", Vector3.new(w, 0.4, d), CFrame.new(0, 1, 0), COLORS.WoodLight), 2)
+		slot(
+			addPart(
+				model,
+				"Back",
+				Vector3.new(w * 0.9, 0.3, d * 0.45),
+				CFrame.new(0, 1.9, d * 0.3) * CFrame.Angles(math.rad(50), 0, 0),
+				COLORS.Red,
+				{ collide = false }
+			),
+			1
+		)
+	elseif kind == "Parasol" then
+		slot(addPart(model, "Pole", Vector3.new(0.4, height, 0.4), CFrame.new(0, height / 2, 0), COLORS.WoodLight), 2)
+		slot(
+			addPart(
+				model,
+				"Canopy",
+				Vector3.new(7, 0.6, 7),
+				CFrame.new(0, height - 0.3, 0),
+				COLORS.Red,
+				{ collide = false }
+			),
+			1
+		)
+	elseif kind == "SkiRack" then
+		slot(addPart(model, "Rail", Vector3.new(w, 0.4, 0.6), CFrame.new(0, height * 0.6, 0), COLORS.WoodDark), 1)
+		for index, x in { -w / 2 + 0.4, w / 2 - 0.4 } do
+			addPart(
+				model,
+				`Leg{index}`,
+				Vector3.new(0.4, height * 0.6, d * 0.8),
+				CFrame.new(x, height * 0.3, 0),
+				COLORS.WoodDark
+			)
+		end
+		for index = 1, 5 do
+			addPart(
+				model,
+				`Ski{index}`,
+				Vector3.new(0.3, height * 0.95, 0.2),
+				CFrame.new(-w / 2 + index * w / 6, height * 0.48, 0),
+				if index % 2 == 0 then COLORS.Red else COLORS.Snow,
+				{ collide = false }
+			)
+		end
+	elseif kind == "BollardLight" then
+		slot(
+			addPart(
+				model,
+				"Post",
+				Vector3.new(w * 0.8, height - 0.5, d * 0.8),
+				CFrame.new(0, (height - 0.5) / 2, 0),
+				COLORS.Metal
+			),
+			1
+		)
+		addPart(
+			model,
+			"Lamp",
+			Vector3.new(w * 0.8, 0.5, d * 0.8),
+			CFrame.new(0, height - 0.25, 0),
+			COLORS.WarmLight,
+			{ material = Enum.Material.Neon, collide = false }
+		)
+	elseif kind == "Snowman" then
+		local base = math.min(w, d)
+		for index, ratio in { 1, 0.75, 0.5 } do
+			local size = base * ratio
+			local y = ({ 0.5, 1.35, 2.0 })[index] * height / 2.4
+			addPart(
+				model,
+				`Ball{index}`,
+				Vector3.new(size, size, size),
+				CFrame.new(0, y, 0),
+				COLORS.Snow,
+				{ shape = Enum.PartType.Ball, material = Enum.Material.Snow, collide = index == 1 }
+			)
+		end
+	elseif kind == "SledWood" then
+		for index, x in { -w / 2 + 0.25, w / 2 - 0.25 } do
+			addPart(model, `Runner{index}`, Vector3.new(0.25, 0.3, d), CFrame.new(x, 0.15, 0), COLORS.Metal)
+		end
+		slot(addPart(model, "Deck", Vector3.new(w, 0.3, d * 0.8), CFrame.new(0, 0.6, 0), COLORS.WoodLight), 1)
+	elseif kind == "Woodpile" then
+		for row = 1, 3 do
+			addPart(
+				model,
+				`Logs{row}`,
+				Vector3.new(w * (1 - (row - 1) * 0.15), height / 3, d),
+				CFrame.new(0, height / 3 * (row - 0.5), 0),
+				if row % 2 == 0 then COLORS.WoodLight else COLORS.WoodDark,
+				{ material = Enum.Material.Wood }
+			)
+		end
+	elseif kind == "FlagPole" then
+		addPart(model, "Foot", Vector3.new(1.4, 0.6, 1.4), CFrame.new(-w / 2 + 0.7, 0.3, 0), COLORS.Stone)
+		slot(
+			addPart(model, "Pole", Vector3.new(0.4, height, 0.4), CFrame.new(-w / 2 + 0.7, height / 2, 0), COLORS.Metal),
+			2
+		)
+		slot(
+			addPart(
+				model,
+				"Flag",
+				Vector3.new(w - 1.2, 3, 0.15),
+				CFrame.new(0.6, height - 2, 0),
+				COLORS.Red,
+				{ collide = false }
+			),
+			1
+		)
+	elseif kind == "WelcomeArch" then
+		for index, x in { -w / 2 + 1, w / 2 - 1 } do
+			slot(
+				addPart(
+					model,
+					`Post{index}`,
+					Vector3.new(2, height - 2, d * 0.5),
+					CFrame.new(x, (height - 2) / 2, 0),
+					COLORS.WoodDark
+				),
+				1
+			)
+		end
+		slot(addPart(model, "Beam", Vector3.new(w, 2, d * 0.6), CFrame.new(0, height - 1, 0), COLORS.WoodLight), 2)
+		slot(
+			addPart(
+				model,
+				"Sign",
+				Vector3.new(w * 0.5, 2.4, 0.4),
+				CFrame.new(0, height - 3.6, -d * 0.3 - 0.2),
+				COLORS.Red
+			),
+			3
+		)
+	else
+		return false
+	end
+	return true
+end
+
 -- Crée le modèle d'un genre (nil si genre inconnu) : greybox du prototype, ou copie du modèle de l'Art (phase 3,
--- repli greybox). `level` (nil = 1) : modèle propre au niveau s'il existe (Config/Buildings `levelAssets`). Pivot au
--- sol, au centre de l'emprise, non parenté.
-function BuildingModels.Create(kind: string, level: number?): Model?
+-- repli greybox). `level` (nil = 1) : modèle propre au niveau s'il existe (Config/Buildings `levelAssets`).
+-- `version` (DEC-056, nil = 1) : version du modèle d'un genre à versions (`lookAssets`). Pivot au sol, au centre de
+-- l'emprise, non parenté.
+function BuildingModels.Create(kind: string, level: number?, version: number?): Model?
 	local spec = Buildings.Specs[kind]
 	if spec == nil then
 		return nil
 	end
 	local model = Instance.new("Model")
 	model.Name = kind
-	local asset = assetFor(spec, level)
+	local asset = assetFor(spec, level, version)
 	if asset then
 		buildFromAsset(model, asset)
 		applySolidParts(model, spec.solidParts)
@@ -686,8 +926,17 @@ function BuildingModels.Create(kind: string, level: number?): Model?
 			addSign(model, sign)
 		end
 		tagNightGlow(model)
+		if kind == "Groomer" then
+			-- Lot V1 : garage de l'Art (versions 2 et 3) sans dameuse ; elle reste réaliste et garée en GARAGE_PARK.
+			local groomer = BuildingModels.CreateGroomer(false)
+			groomer:PivotTo(GARAGE_PARK)
+			groomer.Parent = model
+		end
 	elseif spec.asset then
-		buildFallback(model, spec.footprint, spec.height)
+		-- DEC-056 : décor du kit à versions -> version 1 en blocs ; sinon (ou genre sans blocs) boîte de repli.
+		if spec.lookAssets == nil or not buildKitBlocks(model, kind, spec.footprint, spec.height) then
+			buildFallback(model, spec.footprint, spec.height)
+		end
 	elseif kind == "Rental" then
 		buildRental(model, spec.footprint)
 	elseif kind == "Cafe" then

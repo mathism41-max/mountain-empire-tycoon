@@ -107,6 +107,19 @@ local function panelSteps(kind: string, level: number): number
 	return total
 end
 
+-- DEC-056 : pastilles de la ligne « Look » d'un objet de ce genre (portée Object), remboursées avec lui.
+local function lookSteps(kind: string): number
+	local total = 0
+	for _, look in EconomyProgression.Looks.Targets do
+		if look.scope == "Object" and table.find(look.kinds or {}, kind) ~= nil then
+			for _, price in look.steps do
+				total += price
+			end
+		end
+	end
+	return total
+end
+
 return function(test: TestKit.TestFn)
 	-- ===== Petits endroits (CONSTRUCTION_ENCADREE §5.5) =====
 
@@ -170,16 +183,22 @@ return function(test: TestKit.TestFn)
 			for _, kind in SMALL_KINDS do
 				local spec = Buildings.Specs[kind]
 				local art = ART_P8[kind]
-				Nil(spec.asset, `{kind} : \`assets\` (repli sur la greybox du genre), pas \`asset\` (boîte de repli)`)
-				local assets = spec.assets or {}
-				Equal(#assets, 1, `{kind} : un modèle`)
-				Equal(assets[1], art.path, `{kind} : chemin`)
+				Nil(spec.asset, `{kind} : pas \`asset\` (boîte de repli)`)
+				-- DEC-056 : modèle P8 = version 3 (`lookAssets[3]`), version 2 = « _Look2 » (lot V1), version 1 = greybox.
+				local byVersion = spec.lookAssets or {}
+				local v3 = byVersion[3] or {}
+				Equal(#v3, 1, `{kind} : un modèle en version 3`)
+				Equal(v3[1], art.path, `{kind} : chemin`)
+				Equal((byVersion[2] or {})[1], `{art.path}_Look2`, `{kind} : version 2`)
 				local name = string.match(art.path, "/(.+)$") or ""
 				local signs = spec.signs or {}
-				Equal(#signs, 1, `{kind} : une enseigne`)
+				Equal(#signs, 2, `{kind} : une enseigne par version de l'Art`)
 				Equal(signs[1].part, `{name}_Sign_WoodLight`, `{kind} : pièce de l'enseigne`)
-				True(signs[1].facing == Vector3.new(0, 0, -1), `{kind} : face avant (-Z)`)
-				True(#signs[1].text > 0 and #signs[1].text <= 20, `{kind} : texte court`)
+				Equal(signs[2].part, `{name}_Look2_Sign_WoodLight`, `{kind} : enseigne de la version 2`)
+				for _, sign in signs do
+					True(sign.facing == Vector3.new(0, 0, -1), `{kind} : face avant (-Z)`)
+					True(#sign.text > 0 and #sign.text <= 20, `{kind} : texte court`)
+				end
 				True(
 					spec.solidParts ~= nil and #(spec.solidParts :: { string }) > 0,
 					`{kind} : pièces solides listées`
@@ -226,16 +245,18 @@ return function(test: TestKit.TestFn)
 		for _, kind in SMALL_KINDS do
 			local spec = Buildings.Specs[kind]
 			local art = ART_P8[kind]
-			local model = BuildingModels.Create(kind, 1) :: Model
+			-- DEC-056 : version 1 = greybox du genre, même si l'Art est importé.
+			local blocks = BuildingModels.Create(kind, 1) :: Model
+			Nil(blocks:FindFirstChild("Asset"), `{kind} : version 1 = greybox du genre`)
+			True(#blocks:GetChildren() > 1, `{kind} : greybox détaillée (pas une boîte)`)
+			blocks:Destroy()
+			local model = BuildingModels.Create(kind, 1, 3) :: Model
 			True(model ~= nil, `{kind} : modèle`)
 			local imported = BuildingModels.FindAsset(art.path) ~= nil
 			local copy = model:FindFirstChild("Asset")
-			if not imported then
-				Nil(copy, `{kind} : sans l'Art, greybox du genre`)
-				True(#model:GetChildren() > 1, `{kind} : greybox détaillée (pas une boîte)`)
-			else
+			if imported then
 				True(copy ~= nil, `{kind} : copie du modèle de l'Art`)
-				Equal(BuildingModels.AssetPathFor(kind, 1), art.path, `{kind} : chemin retenu`)
+				Equal(BuildingModels.AssetPathFor(kind, 1, 3), art.path, `{kind} : chemin retenu`)
 				local extents = model:GetExtentsSize()
 				for _, axis in { "X", "Y", "Z" } do
 					local want = (art.size :: any)[axis] :: number
@@ -302,8 +323,8 @@ return function(test: TestKit.TestFn)
 				tbarOpen = pad.price
 			end
 		end
-		local tbar1 = math.max(Economy.Lift.Cost, tbarOpen) + panelSteps("TBar", 1)
-		Equal(EconomyRules.PaidCeiling("TBar", 1), tbar1, "téléski niv. 1 : pose + lignes")
+		local tbar1 = math.max(Economy.Lift.Cost, tbarOpen) + panelSteps("TBar", 1) + lookSteps("TBar")
+		Equal(EconomyRules.PaidCeiling("TBar", 1), tbar1, "téléski niv. 1 : pose + lignes + apparence (DEC-056)")
 		local tbarLevel2 = (EconomyProgression.Upgrades :: any).TBar.levels[1].price
 		Equal(
 			EconomyRules.PaidCeiling("TBar", 2),
@@ -348,8 +369,9 @@ return function(test: TestKit.TestFn)
 		local ceilings = Economy.RefundCeilings :: any
 		for _, kind in SMALL_KINDS do
 			local cost = (EconomyProgression.SmallSpots :: any)[kind].Cost
-			Equal(EconomyRules.PaidCeiling(kind), cost, `{kind} : un niveau, aucun bouton ni pastille propre`)
-			Equal(EconomyRules.MaxPaid(kind, 1), math.max(ceilings[kind] or 0, cost), kind)
+			local ceiling = cost + lookSteps(kind)
+			Equal(EconomyRules.PaidCeiling(kind), ceiling, `{kind} : un niveau, apparence (DEC-056), aucun bouton`)
+			Equal(EconomyRules.MaxPaid(kind, 1), math.max(ceilings[kind] or 0, ceiling), kind)
 			True(ceilings[kind] ~= nil, `{kind} : plafond historique`)
 		end
 		True(ceilings.Chair ~= nil, "télésiège : plafond historique")
