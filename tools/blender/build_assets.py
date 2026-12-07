@@ -2,7 +2,7 @@
 # Proprietaire : art-blender-artist.
 # Usage (headless) :
 #   blender --background --factory-startup --python tools/blender/build_assets.py -- <racine_projet> [selection...] [--no-render]
-#   selection : identifiants (ex. rental_l1 fir_m), lots (P1 P2 P3) ou "all" (defaut : all).
+#   selection : identifiants (ex. rental_l1 fir_m), lots (P1 a P5) ou "all" (defaut : all).
 # Pour chaque asset : assets/blender/<famille>/<id>.blend, assets/models/<famille>/<id>.fbx,
 #   <id>_preview.png, <id>_FICHE.md, puis relecture du FBX dans une scene vide (triangles, dimensions).
 # Sortie : une ligne "ASSET_REPORT {json}" par asset et assets/models/catalog.json (fusionne).
@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import met_kit as K
-for mod in ("assets_p1", "assets_p2", "assets_p3", "assets_p4"):
+for mod in ("assets_p1", "assets_p2", "assets_p3", "assets_p4", "assets_p5"):
     if os.path.exists(os.path.join(HERE, mod + ".py")):
         __import__(mod)
 
@@ -26,7 +26,7 @@ ids = []
 for s in sel:
     if s == "all":
         ids += list(K.REGISTRY)
-    elif s in ("P1", "P2", "P3", "P4"):
+    elif s in ("P1", "P2", "P3", "P4", "P5"):
         ids += [k for k, v in K.REGISTRY.items() if v["lot"] == s]
     elif s in K.REGISTRY:
         ids.append(s)
@@ -35,7 +35,7 @@ for s in sel:
 ids = list(dict.fromkeys(ids))
 
 D = "Default (décomposition convexe : une MeshPart par matière regroupe des éléments éloignés, une boîte englobante bloquerait les passages)"
-FAMILY_FIDELITY = {"nature": "Hull", "cliffs": D, "buildings": D, "lift": D, "equipment": D, "landmarks": D, "horizon": "(CanCollide false)"}
+FAMILY_FIDELITY = {"nature": "Hull", "cliffs": D, "buildings": D, "lift": D, "equipment": D, "landmarks": D, "horizon": "(CanCollide false)", "pads": D, "characters": "(CanCollide false)"}
 
 def measure(objs):
     mn, mx = K.world_bbox(objs)
@@ -95,17 +95,17 @@ def write_fiche(info, res, paths):
         L.append(f"- Pièces solides : **CollisionFidelity = {fid}** (le plus léger qui suffit) ; pièces décoratives (neige, vitres, toiles, lumières) : CanCollide = false.")
     L.append("- Le jeu teste les chevauchements sur l'emprise de `Config/Buildings` (pas sur le maillage) : la collision du mesh ne sert qu'aux avatars.")
     L.append("")
-    L.append("## Import (le propriétaire, avec le 3D Importer — décision D7)\n")
-    L.append("1. Dans **MET_Sandbox** (jamais le vrai jeu) : Accueil → Importer 3D → choisir le `.fbx` ci-dessus.")
+    L.append("## Import (Studio Director, DEC-025)\n")
+    L.append("1. Dans **MET_Sandbox** (jamais le vrai jeu) : Accueil → Importer 3D → choisir le `.fbx` ci-dessus (envoi Open Cloud depuis Studio, un seul envoi par objet, aucune clé dans les fichiers).")
     L.append("2. Réglages : unité du fichier **Mètre** (« Compteur » dans Studio) ; **Anchored** coché ; « Merge Meshes / Fusionner » **décoché** (une MeshPart par matière) ; pas de rig.")
     L.append("3. Sélectionner le Model importé, coller `tools/blender/apply_palette_studio.luau` dans la barre de commande : matières, couleurs, ancrage et collisions sont posés d'après le suffixe de chaque MeshPart.")
-    L.append("4. Me dire « importé » : je compare la Size du Model au tableau (± 2 %).")
+    L.append("4. Contrôle : comparer la Size du Model au tableau (± 2 %), puis captures en qualité haute et basse (éclairage Realistic).")
     if info["notes"]:
         L.append("\n## Notes\n")
         for n in info["notes"]:
             L.append(f"- {n}")
     if res.get("meta"):
-        L.append("\n## Repères pour le code (mètres, repère Blender ; studs = m / 0,28)\n")
+        L.append("\n## Repères pour le code (repère Blender sauf mention « Roblox » ; unité indiquée sur la ligne, sinon mètres ; studs = m / 0,28)\n")
         for k, v in res["meta"].items():
             L.append(f"- `{k}` : {v}")
     with open(paths["fiche"], "w", encoding="utf-8") as f:
@@ -189,13 +189,14 @@ K.write_luau(os.path.join(HERE, "apply_palette_studio.luau"))
 
 # Index lisible du catalogue (genere, ne pas editer a la main)
 LOT_TXT = {"P1": "P1 — objets du prototype", "P2": "P2 — ambiance de station", "P3": "P3 — sommets, horizon, falaises (phase 3)",
-           "P4": "P4 — idées de l'Art Bible §26, lot A, et compléments de piste (phase 3)"}
+           "P4": "P4 — idées de l'Art Bible §26, lot A, et compléments de piste (phase 3)",
+           "P5": "P5 — refonte : plaques d'achat d'Émile, guidage et couvre-chefs du personnel (DEC-050, Art Bible §29)"}
 NL = chr(10)
 rows = ["# Catalogue du kit visuel (généré par `tools/blender/build_assets.py`)" + NL,
         "Statut de tous les objets : **généré + exporté + FBX relu dans Blender** ; aucun n'est encore importé dans Studio (D7 : import manuel).",
         "Taille attendue dans Studio = X × Y (hauteur) × Z, en studs (1 stud = 0,28 m). Fiche détaillée : colonne « Fiche ». "
         "Après import : `tools/blender/apply_palette_studio.luau` (matières, couleurs, collisions)." + NL]
-for lt in ("P1", "P2", "P3", "P4"):
+for lt in ("P1", "P2", "P3", "P4", "P5"):
     items_l = [(k, v) for k, v in catalog.items() if v["lot"] == lt]
     if not items_l:
         continue

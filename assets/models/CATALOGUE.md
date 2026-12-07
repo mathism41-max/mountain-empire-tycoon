@@ -96,3 +96,15 @@ Taille attendue dans Studio = X × Y (hauteur) × Z, en studs (1 stud = 0,28 m).
 | Barrière d'aire d'arrivée, module 4 m | `MET_Sign_FinishFence_A` | 284 / 800 | 6 | 15,36 × 4,07 × 1,61 | [finish_fence_FICHE.md](signage/finish_fence_FICHE.md) | OK |
 | Portique de départ de piste | `MET_Sign_StartGate_A` | 444 / 1500 | 5 | 21,07 × 12,5 × 1,79 | [start_gate_FICHE.md](signage/start_gate_FICHE.md) | OK |
 
+## P5 — refonte : plaques d'achat d'Émile, guidage et couvre-chefs du personnel (DEC-050, Art Bible §29) (7 objets)
+
+| Objet | Modèle | Triangles / budget | MeshParts | Size Studio (studs) | Fiche | Contrôle |
+|---|---|---|---|---|---|---|
+| Bonnet de laine du personnel (crayon de Léa à part) | `MET_Char_Beanie_A` | 238 / 300 | 2 | 1,49 × 0,9 × 1,46 | [char_beanie_FICHE.md](characters/char_beanie_FICHE.md) | OK |
+| Masque de ski (sur le casque) | `MET_Char_Goggles_A` | 76 / 300 | 2 | 1,52 × 0,39 × 1,57 | [char_goggles_FICHE.md](characters/char_goggles_FICHE.md) | OK |
+| Casque de ski du personnel | `MET_Char_Helmet_A` | 208 / 300 | 2 | 1,53 × 1,02 × 1,55 | [char_helmet_FICHE.md](characters/char_helmet_FICHE.md) | OK |
+| Empreinte de guidage (1,1 × 1,8 studs) | `MET_Pad_Footprint_A` | 99 / 100 | 2 | 1,4 × 0,08 × 2,11 | [pad_footprint_FICHE.md](pads/pad_footprint_FICHE.md) | OK |
+| Flèche de fin de guidage (vers la plaque) | `MET_Pad_GuideArrow_A` | 38 / 80 | 2 | 2,22 × 0,08 × 2,59 | [pad_guide_arrow_FICHE.md](pads/pad_guide_arrow_FICHE.md) | OK |
+| Plaque d'Émile, petit plus (6 × 6 studs) | `MET_Pad_Small` | 490 / 650 | 6 | 7,0 × 5,56 × 7,0 | [pad_small_FICHE.md](pads/pad_small_FICHE.md) | OK |
+| Plaque d'Émile, chantier (8 × 8 studs) | `MET_Pad_Work` | 676 / 1000 | 6 | 9,92 × 5,56 × 9,0 | [pad_work_FICHE.md](pads/pad_work_FICHE.md) | OK |
+

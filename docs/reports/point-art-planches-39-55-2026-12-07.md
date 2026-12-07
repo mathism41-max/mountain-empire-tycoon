@@ -155,7 +155,7 @@ Les états suivent ceux du code (`Locked`, `TooExpensive`, `Ready`, `Holding`) e
 |---|---|---|
 | `MET_Pad_Plate_Small` | `_Wood`, `_Iron`, `_Glow` | ≤ 400 triangles |
 | `MET_Pad_Plate_Work` | `_Wood`, `_Iron`, `_Glow` | ≤ 500 |
-| `MET_Pad_Lantern_A` | `_Timber`, `_Cage`, `_Light` | ≤ 250 |
+| lanterne intégrée à la plaque (voir Art Bible §29) | `_Timber`, `_Cage`, `_Light` | ≤ 250 |
 | `MET_Pad_Footprint_A` | semelle et talon séparés en un seul maillage, plus le contour | ≤ 60 |
 | `MET_Pad_GuideArrow_A` (dernière empreinte, flèche au sol vers la plaque) | un seul maillage | ≤ 40 |
 - Proposition au Lead (PadService) : cloner un modèle de `ReplicatedStorage` au lieu de créer la `Part`. Proposition à l'ui-ux (PadGuide) : poser les couleurs d'état **localement** (`TooExpensive` et `Ready` ne sont connus que du client).

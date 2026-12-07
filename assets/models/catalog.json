@@ -1750,5 +1750,173 @@
   "fiche": "assets/models/signage/start_gate_FICHE.md",
   "preview": "assets/models/signage/start_gate_preview.png",
   "check": "OK"
+ },
+ "char_beanie": {
+  "name": "MET_Char_Beanie_A",
+  "title": "Bonnet de laine du personnel (crayon de Léa à part)",
+  "lot": "P5",
+  "family": "characters",
+  "triangles": 238,
+  "budget": 300,
+  "parts": 2,
+  "dims_m": [
+   0.416,
+   0.409,
+   0.252
+  ],
+  "dims_studs": [
+   1.49,
+   1.46,
+   0.9
+  ],
+  "fbx": "assets/models/characters/char_beanie.fbx",
+  "blend": "assets/blender/characters/char_beanie.blend",
+  "fiche": "assets/models/characters/char_beanie_FICHE.md",
+  "preview": "assets/models/characters/char_beanie_preview.png",
+  "check": "OK"
+ },
+ "char_goggles": {
+  "name": "MET_Char_Goggles_A",
+  "title": "Masque de ski (sur le casque)",
+  "lot": "P5",
+  "family": "characters",
+  "triangles": 76,
+  "budget": 300,
+  "parts": 2,
+  "dims_m": [
+   0.426,
+   0.44,
+   0.109
+  ],
+  "dims_studs": [
+   1.52,
+   1.57,
+   0.39
+  ],
+  "fbx": "assets/models/characters/char_goggles.fbx",
+  "blend": "assets/blender/characters/char_goggles.blend",
+  "fiche": "assets/models/characters/char_goggles_FICHE.md",
+  "preview": "assets/models/characters/char_goggles_preview.png",
+  "check": "OK"
+ },
+ "char_helmet": {
+  "name": "MET_Char_Helmet_A",
+  "title": "Casque de ski du personnel",
+  "lot": "P5",
+  "family": "characters",
+  "triangles": 208,
+  "budget": 300,
+  "parts": 2,
+  "dims_m": [
+   0.428,
+   0.434,
+   0.287
+  ],
+  "dims_studs": [
+   1.53,
+   1.55,
+   1.02
+  ],
+  "fbx": "assets/models/characters/char_helmet.fbx",
+  "blend": "assets/blender/characters/char_helmet.blend",
+  "fiche": "assets/models/characters/char_helmet_FICHE.md",
+  "preview": "assets/models/characters/char_helmet_preview.png",
+  "check": "OK"
+ },
+ "pad_footprint": {
+  "name": "MET_Pad_Footprint_A",
+  "title": "Empreinte de guidage (1,1 × 1,8 studs)",
+  "lot": "P5",
+  "family": "pads",
+  "triangles": 99,
+  "budget": 100,
+  "parts": 2,
+  "dims_m": [
+   0.393,
+   0.59,
+   0.022
+  ],
+  "dims_studs": [
+   1.4,
+   2.11,
+   0.08
+  ],
+  "fbx": "assets/models/pads/pad_footprint.fbx",
+  "blend": "assets/blender/pads/pad_footprint.blend",
+  "fiche": "assets/models/pads/pad_footprint_FICHE.md",
+  "preview": "assets/models/pads/pad_footprint_preview.png",
+  "check": "OK"
+ },
+ "pad_guide_arrow": {
+  "name": "MET_Pad_GuideArrow_A",
+  "title": "Flèche de fin de guidage (vers la plaque)",
+  "lot": "P5",
+  "family": "pads",
+  "triangles": 38,
+  "budget": 80,
+  "parts": 2,
+  "dims_m": [
+   0.623,
+   0.725,
+   0.022
+  ],
+  "dims_studs": [
+   2.22,
+   2.59,
+   0.08
+  ],
+  "fbx": "assets/models/pads/pad_guide_arrow.fbx",
+  "blend": "assets/blender/pads/pad_guide_arrow.blend",
+  "fiche": "assets/models/pads/pad_guide_arrow_FICHE.md",
+  "preview": "assets/models/pads/pad_guide_arrow_preview.png",
+  "check": "OK"
+ },
+ "pad_small": {
+  "name": "MET_Pad_Small",
+  "title": "Plaque d'Émile, petit plus (6 × 6 studs)",
+  "lot": "P5",
+  "family": "pads",
+  "triangles": 490,
+  "budget": 650,
+  "parts": 6,
+  "dims_m": [
+   1.96,
+   1.96,
+   1.557
+  ],
+  "dims_studs": [
+   7.0,
+   7.0,
+   5.56
+  ],
+  "fbx": "assets/models/pads/pad_small.fbx",
+  "blend": "assets/blender/pads/pad_small.blend",
+  "fiche": "assets/models/pads/pad_small_FICHE.md",
+  "preview": "assets/models/pads/pad_small_preview.png",
+  "check": "OK"
+ },
+ "pad_work": {
+  "name": "MET_Pad_Work",
+  "title": "Plaque d'Émile, chantier (8 × 8 studs)",
+  "lot": "P5",
+  "family": "pads",
+  "triangles": 676,
+  "budget": 1000,
+  "parts": 6,
+  "dims_m": [
+   2.779,
+   2.52,
+   1.557
+  ],
+  "dims_studs": [
+   9.92,
+   9.0,
+   5.56
+  ],
+  "fbx": "assets/models/pads/pad_work.fbx",
+  "blend": "assets/blender/pads/pad_work.blend",
+  "fiche": "assets/models/pads/pad_work_FICHE.md",
+  "preview": "assets/models/pads/pad_work_preview.png",
+  "check": "OK"
  }
 }

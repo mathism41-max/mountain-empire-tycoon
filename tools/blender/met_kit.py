@@ -47,6 +47,11 @@ PALETTE = {
     "Rock":       ("7A7D84", "Rock",         0.90, 0.0, True,  "rochers, falaises proches"),
     "RockFar":    ("4E596B", "SmoothPlastic",0.95, 0.0, False, "roche lointaine (ardoise bleutee, DEC-046)"),
     "SnowFar":    ("DCE6F3", "SmoothPlastic",0.95, 0.0, False, "neige lointaine"),
+    # Lot P5 (refonte, DEC-050, Art Bible §29) : plaques d'achat d'Emile et empreintes de guidage
+    "Ring":       ("6EE09A", "Neon",         0.30, 0.0, False, "anneau d'etat des plaques d'achat (couleur posee par le code)"),
+    "Cage":       ("2A2D33", "Metal",        0.45, 1.0, False, "cage de lanterne (fer, sans collision)"),
+    "Glow":       ("6FD0FF", "Neon",         0.30, 0.0, False, "Lueur de la charte : empreintes et fleche de guidage"),
+    "Night":      ("1B2A4E", "SmoothPlastic",0.60, 0.0, False, "contour Nuit des empreintes (transparence 0,4 posee par le code)"),
 }
 
 def hex_rgb(h):
@@ -72,9 +77,9 @@ def material(key):
     bsdf.inputs["Base Color"].default_value = col
     bsdf.inputs["Roughness"].default_value = rough
     bsdf.inputs["Metallic"].default_value = metal
-    if key in ("Light", "Glass"):
+    if key in ("Light", "Glass", "Ring", "Glow"):
         bsdf.inputs["Emission Color"].default_value = col
-        bsdf.inputs["Emission Strength"].default_value = 2.0 if key == "Light" else 0.6
+        bsdf.inputs["Emission Strength"].default_value = 0.6 if key == "Glass" else (1.5 if key in ("Ring", "Glow") else 2.0)
     m.diffuse_color = col
     _MATS[key] = m
     return m
@@ -428,7 +433,7 @@ def render_to(scene, path):
 
 # ---------------------------------------------------------------------------------------------------------
 FAMILY_FIDELITY_LUAU = {"nature": "Hull", "cliffs": "Default", "buildings": "Default", "lift": "Default", "equipment": "Default",
-                        "landmarks": "Default"}
+                        "landmarks": "Default", "pads": "Default"}
 
 def write_luau(path):
     """Genere tools/blender/apply_palette_studio.luau a partir de PALETTE et REGISTRY (source unique)."""
