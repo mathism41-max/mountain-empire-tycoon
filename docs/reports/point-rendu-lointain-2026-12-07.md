@@ -17,7 +17,7 @@ Statuts : **vérifié dans Studio** (MET_Sandbox, mode Édition ou Play local, c
 
 ## Bug 3 : sommet de l'horizon « en éclats » (trous dans la montagne du fond)
 - **Cause** : le moteur simplifiait les montagnes d'horizon copiées, car seul le dossier parent avait la simplification coupée. Les fichiers 3D n'étaient pas abîmés (contrôle de l'Art).
-- **Correction** : simplification coupée (`LevelOfDetail = Disabled`) sur les 33 modèles de l'horizon dans la place, et fidélité Precise sur les 64 pièces. Le Lead rend le réglage permanent dans `BuildMountain` (en cours).
+- **Correction** : simplification coupée (`LevelOfDetail = Disabled`) sur les 33 modèles de l'horizon dans la place, et fidélité Precise sur les 64 pièces. Le réglage est aussi écrit dans `BuildMountain` (commit 50634dd), donc il est gardé si on reconstruit la carte.
 - **Preuve** : capture 5 (avant, trous) et capture 10 (après, même cadrage, qualité max : plus de trous).
 - Les versions corrigées v2 des 9 montagnes (générées par l'Art) **ne sont pas importées** : plus nécessaire. Elles restent en réserve dans `assets/models/horizon/`.
 
@@ -34,7 +34,7 @@ Statuts : **vérifié dans Studio** (MET_Sandbox, mode Édition ou Play local, c
 ## Ce qui reste (limites)
 1. **Qualité basse** : le moteur ne dessine plus rien au-delà d'environ 700 studs, silhouette comprise (capture 15). On ne peut pas le régler ; la brume basse masque la coupure. Le joueur voit toujours sa station (elle est proche), mais pas le massif lointain.
 2. **Mesure sur PS5** : mémoire et fluidité avec le rayon 3 072 et la silhouette, à faire lors du prochain test du créateur.
-3. **Ancienne silhouette en blocs** (`MET_Map.Horizon.MassifSilhouette`) : elle fait double emploi. Le Lead coupe sa reconstruction dans `BuildMountain` ; je la retirerai de la place ensuite.
+3. **Ancienne silhouette en blocs** : fait. `BuildMountain` ne la reconstruit plus et garde la silhouette maillée à chaque reconstruction (commit 50634dd). Les 340 blocs sont rangés dans `ServerStorage.MET_Archive_MassifSilhouetteWedges` (non supprimés) ; le sommet reste entier en qualité moyenne sans eux.
 4. La silhouette importée est un « package » Roblox : le demi-tour n'existe que dans la place. Le script de l'Art doit l'intégrer (à faire par l'Art) avant tout futur ré-import.
 
 ## À décider par le créateur
