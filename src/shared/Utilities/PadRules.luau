@@ -297,4 +297,27 @@ function PadRules.Disarm(state: PadArming)
 	state.key = false
 end
 
+-- Bug du 2026-12-07 (test PS5 du créateur) : un poste embauché par le menu Équipe laissait son bouton d'embauche au
+-- sol à acheter (refus « Owned ») et bloquait la suite du Réveil. Rend la NOUVELLE table `pads` où chaque bouton
+-- « Hire » dont le poste est déjà tenu (`isHired(post)`) est marqué fait à `now`, ou nil si rien ne change. Gratuit :
+-- l'embauche a déjà été payée par le menu.
+function PadRules.MarkHiredPads(
+	onboarding: OnboardingData,
+	isHired: (post: string) -> boolean,
+	now: number,
+	config: ProgressionConfig?
+): { [string]: number }?
+	local cfg = config or DEFAULT
+	local pads: { [string]: number }? = nil
+	for _, spec in cfg.Pads do
+		local post = spec.post
+		if spec.effect == "Hire" and post ~= nil and onboarding.pads[spec.id] == nil and isHired(post) then
+			local marked: { [string]: number } = pads or table.clone(onboarding.pads)
+			marked[spec.id] = now
+			pads = marked
+		end
+	end
+	return pads
+end
+
 return table.freeze(PadRules)

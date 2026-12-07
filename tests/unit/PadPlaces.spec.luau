@@ -402,4 +402,34 @@ return function(test: TestKit.TestFn)
 			end
 		end
 	end)
+
+	test(
+		"PadRules.MarkHiredPads : poste embauché par le menu Équipe = bouton d'embauche fait (bug PS5 2026-12-07)",
+		function()
+			local hire: PadSpec? = nil
+			for _, spec in EconomyProgression.Pads do
+				if spec.effect == "Hire" and spec.post ~= nil then
+					hire = spec
+					break
+				end
+			end
+			assert(hire ~= nil, "au moins un bouton d'embauche")
+			local post, id = hire.post :: string, hire.id
+			local function hiredOnly(name: string): boolean
+				return name == post
+			end
+			Equal(
+				PadRules.MarkHiredPads(onboarding({}), function(_: string): boolean
+					return false
+				end, 5),
+				nil,
+				"personne d'embauché : rien ne change"
+			)
+			local pads = PadRules.MarkHiredPads(onboarding({ OpenSlope = 1 }), hiredOnly, 7)
+			True(pads ~= nil, "bouton marqué")
+			Equal((pads :: any)[id], 7, "marqué à l'heure donnée")
+			Equal((pads :: any).OpenSlope, 1, "les autres boutons sont gardés")
+			Equal(PadRules.MarkHiredPads(onboarding({ [id] = 3 }), hiredOnly, 9), nil, "déjà fait : rien ne change")
+		end
+	)
 end

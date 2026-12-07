@@ -41,6 +41,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local BuildGeometry = require(Shared.Utilities.BuildGeometry)
+local CrewRules = require(Shared.Utilities.CrewRules)
 local Buildings = require(Shared.Config.Buildings)
 local ClientContract = require(Shared.Types.ClientContract)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
@@ -187,6 +188,22 @@ local function makePlaque(
 	return model
 end
 
+-- Poste embauché par le menu Équipe : son bouton d'embauche est marqué fait, gratuitement (PadRules.MarkHiredPads).
+local function syncHiredPads(data: any): boolean
+	local crew = data.crew
+	if typeof(crew) ~= "table" then
+		return false
+	end
+	local pads = PadRules.MarkHiredPads(data.onboarding, function(post: string): boolean
+		return CrewRules.IsHired(crew[post])
+	end, os.time())
+	if pads == nil then
+		return false
+	end
+	setOnboarding(data, { pads = pads })
+	return true
+end
+
 -- Attributs du joueur et plaques montrées (PadRules.Shown : la courante + les suivantes, 3 au plus). Une plaque n'est
 -- recréée que si son bouton, son rôle (courante / aperçu) ou sa place change.
 local function publish(player: Player)
@@ -195,6 +212,11 @@ local function publish(player: Player)
 		return
 	end
 	local data = profile.Data
+	if syncHiredPads(data) then
+		PlayerDataService.MarkDirty(player)
+		ProgressService.Refresh(player)
+		Net.FireClient(Network.Names.ProgressEvent, player, { kind = "PadsChanged" })
+	end
 	local onboarding = data.onboarding
 	local visible = PadRules.Visible(onboarding)
 	player:SetAttribute(PATTR.Phase, PadRules.EffectivePhase(onboarding))
