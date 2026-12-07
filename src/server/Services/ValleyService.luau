@@ -44,6 +44,8 @@
 --                                                              -- SA vallée ; nil sans vallée ni personnage (E3-06)
 --   ValleyService.GetValleyCount(): number
 --   ValleyService.FindValleyAt(world: Vector3): number?       -- vallée dont le gabarit contient ce point (jalon 5)
+--   ValleyService.FindViewValleyAt(world: Vector3): number?   -- idem + replat et rampe du grand chalet (SUM-02)
+--   ValleyService.GetFreeSpawnCFrame(player): CFrame?          -- Spawn résolu (R1) de sa vallée (SUM-08)
 --   ValleyService.GetSpawnLocal(index): Vector2?               -- Spawn dans le plan local (zone interdite, R1)
 --   ValleyService.GetAvatarsLocal(index): { Vector2 }          -- personnages de TOUS les joueurs, plan local (R2)
 --   ValleyService.SetSpawnResolver(resolver)                   -- point d'apparition libre (ConstructionService, R1)
@@ -64,6 +66,7 @@ local Shared = ReplicatedStorage.Shared
 local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local ClientContract = require(Shared.Types.ClientContract)
 local Signal = require(Shared.Utilities.Signal)
+local SilhouetteRules = require(Shared.Utilities.SilhouetteRules)
 local Station = require(Shared.Types.Station)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
@@ -122,6 +125,9 @@ local spawnResolver: SpawnResolver? = nil
 local spawnOverride: SpawnOverride? = nil
 -- Hauteur de la racine du personnage au-dessus du sol d'un point d'apparition de repli (pieds au sol, sans chute).
 local FALLBACK_SPAWN_LIFT = 5
+-- SUM-02 : zones du sommet (replat, rampe) vues comme appartenant à leur vallée ; 40 studs de marge (chalet, belvédère).
+local VIEW_SUMMIT_MARGIN = 40
+local SUMMIT_VIEW_ZONES = SilhouetteRules.LocalZones(World.StudsPerMeter, VIEW_SUMMIT_MARGIN)
 
 -- ===== Indexation de la carte =====
 
@@ -268,8 +274,19 @@ local function placeCharacter(player: Player, character: Model)
 			return
 		end
 	end
+	character:PivotTo(ValleyService.GetFreeSpawnCFrame(player) or (valley.spawn.CFrame + Vector3.new(0, 4, 0)))
+end
+
+-- Point d'apparition du front de neige de la vallée du joueur, RÉSOLU (R1 : un bâtiment sauvegardé avant la zone
+-- interdite peut recouvrir le Spawn -> point libre le plus proche, par le résolveur de ConstructionService). Sert à
+-- l'apparition et au trajet « Redescendre » du grand chalet (SUM-08). nil sans vallée.
+function ValleyService.GetFreeSpawnCFrame(player: Player): CFrame?
+	local state = players[player]
+	local valley = if state then valleys[state.index] else nil
+	if state == nil or valley == nil then
+		return nil
+	end
 	local spawnCFrame = valley.spawn.CFrame + Vector3.new(0, 4, 0)
-	-- R1 : un bâtiment sauvegardé avant la zone interdite peut recouvrir le Spawn -> point libre le plus proche.
 	local resolver = spawnResolver
 	if resolver then
 		local spawnLocal = BuildGeometry.ToLocal(valley.originCFrame, valley.spawn.Position)
@@ -286,7 +303,7 @@ local function placeCharacter(player: Player, character: Model)
 			end
 		end
 	end
-	character:PivotTo(spawnCFrame)
+	return spawnCFrame
 end
 
 local function loadCharacter(player: Player)
@@ -474,6 +491,22 @@ function ValleyService.FindValleyAt(world: Vector3): number?
 			and p.Y <= valley.boundsMax.Y
 		then
 			return index
+		end
+	end
+	return nil
+end
+
+-- SUM-02 (revue QA du 2026-12-07) : vallée REGARDÉE depuis ce point : son gabarit, ou le replat et la rampe du grand
+-- chalet (hors gabarit, Utilities/SilhouetteRules.LocalZones, marge VIEW_SUMMIT_MARGIN). Sert à l'envoi de l'état des
+-- visiteurs (VisitorService.replicate) ; FindValleyAt reste celle de la construction.
+function ValleyService.FindViewValleyAt(world: Vector3): number?
+	local index = ValleyService.FindValleyAt(world)
+	if index then
+		return index
+	end
+	for candidate, valley in valleys do
+		if SilhouetteRules.InAnyZone(BuildGeometry.ToLocal(valley.originCFrame, world), SUMMIT_VIEW_ZONES) then
+			return candidate
 		end
 	end
 	return nil

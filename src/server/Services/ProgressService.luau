@@ -21,6 +21,7 @@
 --   ProgressService.GetTreeTotals(player): { [string]: number }  -- effets de l'arbre, plafonnés (vide si absent)
 --   ProgressService.HasRule(player, rule): boolean
 --   ProgressService.SetLevelForDebug(player, level): boolean  -- Studio
+--   ProgressService.AlignRecordsForDebug(player): boolean    -- Studio : records alignés sans XP
 -- Remotes : SkillUnlock(skillId), SkillRespec(), MasteryBuy(branch). Remote serveur -> client : ProgressEvent.
 -- Attributs Player : Level, Xp, XpNeeded, SkillPoints, Skills, Mastery.
 
@@ -284,6 +285,17 @@ function ProgressService.SetLevelForDebug(player: Player, level: unknown): boole
 	end
 	local p = replace(profile.Data, profile.Data.progress, { level = level, xp = 0 })
 	publish(player, p)
+	PlayerDataService.MarkDirty(player)
+	return true
+end
+
+-- Studio : records alignés sur le profil SANS XP (même passe que le chargement) ; sert aux commandes MET_Debug « sans
+-- XP » (ex. SummitBlocksNoXp) : les objets ajoutés par la commande ne paieront jamais d'XP ensuite.
+function ProgressService.AlignRecordsForDebug(player: Player): boolean
+	if not RunService:IsStudio() or PlayerDataService.GetProfile(player) == nil then
+		return false
+	end
+	scan(player, true)
 	PlayerDataService.MarkDirty(player)
 	return true
 end

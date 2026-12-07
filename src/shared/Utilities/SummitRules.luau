@@ -49,6 +49,7 @@ export type TravelInput = {
 	busy: boolean, -- dameuse en route ou personnage absent
 	now: number, -- os.clock() du serveur
 	lastAt: number?, -- os.clock() du dernier trajet de la session
+	lockedUntil: number?, -- os.clock() de fin de la fenêtre d'une cinématique de palier (lot 2), nil : aucune
 }
 
 local BLOCK_COUNT = #EconomySummit.Blocks
@@ -402,7 +403,7 @@ function SummitRules.CheckTravel(input: TravelInput): (boolean, string?)
 	if not input.discovered then
 		return false, "Locked"
 	end
-	if input.busy then
+	if input.busy or SummitRules.CinematicLocked(input.now, input.lockedUntil) then
 		return false, "Busy"
 	end
 	local last = input.lastAt
@@ -477,9 +478,108 @@ function SummitRules.TemporariesVisible(gc: number): boolean
 end
 
 -- Plafond de l'absence comptée hors ligne (spec §5.1) : `base` (EconomyAlpha.Offline.MaxSeconds), + 30 min avec le
--- chalet achevé. Lu par le futur service des gains hors ligne (alpha, lot 4).
+-- chalet achevé. Lu par le futur service des gains hors ligne (alpha, lot 4) via SummitService.OfflineMaxSeconds.
 function SummitRules.OfflineMaxSeconds(gc: number, base: number): number
 	return base + (if SummitRules.IsComplete(gc) then EconomySummit.OfflineExtraSeconds else 0)
+end
+
+-- ===== Lot 2 : cinématiques de palier, suite VIP, longue-vue, guidage =====
+
+-- Vrai pendant la fenêtre d'une cinématique de palier (horloge du serveur, `lockedUntil` nil : aucune fenêtre).
+function SummitRules.CinematicLocked(now: number, lockedUntil: number?): boolean
+	return typeof(lockedUntil) == "number" and lockedUntil == lockedUntil and now < lockedUntil
+end
+
+-- Le passage `before` -> `after` découvre le site (cinématique « SummitDiscovery »).
+function SummitRules.DiscoveredBy(before: number, after: number): boolean
+	return SummitRules.IsDiscovered(after) and not SummitRules.IsDiscovered(before)
+end
+
+-- Le passage `before` -> `after` achève le chalet (cinématique « SummitComplete »).
+function SummitRules.CompletedBy(before: number, after: number): boolean
+	return SummitRules.IsComplete(after) and not SummitRules.IsComplete(before)
+end
+
+-- Suite VIP : compteur de secondes de station OUVERTE (session). Renvoie (nouveau compteur, hôte dû). Station fermée :
+-- le compteur ne bouge pas (D11 : rien sans station ouverte). Au seuil, le compteur repart de 0 (spec §7.3).
+function SummitRules.VipStep(seconds: number, open: boolean, dt: number): (number, boolean)
+	local current = if typeof(seconds) == "number" and seconds == seconds and seconds >= 0 then seconds else 0
+	if not open or typeof(dt) ~= "number" or dt ~= dt or dt <= 0 then
+		return current, false
+	end
+	current += math.min(dt, 60) -- un trou de la boucle serveur ne paie jamais plus d'une minute d'un coup
+	if current >= EconomySummit.Vip.EverySeconds then
+		return 0, true
+	end
+	return current, false
+end
+
+-- Relevés du revenu (centimes par minute, attribut serveur IncomePerMinute) : ajoute `value` (NaN, négatif -> 0,
+-- arrondi à l'entier inférieur) et garde les RefSamples derniers. Renvoie une NOUVELLE liste.
+function SummitRules.PushSample(samples: { number }, value: number): { number }
+	local out = table.clone(samples)
+	local clean = if typeof(value) == "number"
+			and value == value
+			and value > 0
+			and value < math.huge
+		then math.floor(value)
+		else 0
+	table.insert(out, clean)
+	while #out > EconomySummit.Vip.RefSamples do
+		table.remove(out, 1)
+	end
+	return out
+end
+
+-- Paiement d'un hôte VIP (centimes) : RefMinutes × moyenne des relevés, revenu de référence borné par `capPerMinute`
+-- (Limits.MaxOfflineRefCents, même garde-fou que le hors-ligne). Aucun relevé : 0.
+function SummitRules.VipPayout(samples: { number }, capPerMinute: number): number
+	if #samples == 0 then
+		return 0
+	end
+	local total = 0
+	for _, value in samples do
+		total += value
+	end
+	local reference = math.min(total / #samples, math.max(0, capPerMinute))
+	return math.max(0, math.floor(reference * EconomySummit.Vip.RefMinutes))
+end
+
+-- Longue-vue : bloc de la terrasse possédé et personnage à ReachStuds (à plat) de la longue-vue.
+function SummitRules.SpyglassAllowed(gc: number, flatDistance: number): boolean
+	return SummitRules.HasPerk(gc, "Spyglass")
+		and typeof(flatDistance) == "number"
+		and flatDistance == flatDistance
+		and flatDistance <= EconomySummit.Spyglass.ReachStuds
+end
+
+-- Angle de vue (degrés) d'un zoom ×`zoom` à partir de `fov` : tan(fov' / 2) = tan(fov / 2) / zoom.
+function SummitRules.ZoomFov(fov: number, zoom: number): number
+	if not (zoom >= 1) or not (fov > 0 and fov < 180) then
+		return fov
+	end
+	return math.deg(2 * math.atan(math.tan(math.rad(fov) / 2) / zoom))
+end
+
+-- Survol automatique de la longue-vue : lacet (degrés) au temps `t` (s), aller-retour doux de ±YawSpan / 2.
+function SummitRules.SpyglassYaw(t: number): number
+	local spyglass = EconomySummit.Spyglass
+	if typeof(t) ~= "number" or t ~= t or spyglass.SweepSeconds <= 0 then
+		return 0
+	end
+	return spyglass.YawSpan / 2 * math.sin(2 * math.pi * t / spyglass.SweepSeconds)
+end
+
+-- Guidage (PadGuide, ui-ux) : une plaque du sommet n'est montrée (empreintes, flèche, « prochain achat ») qu'après la
+-- découverte ET quand le personnage est à GuideRadiusStuds à plat d'elle ; les autres plaques ne changent pas.
+function SummitRules.GuideAllowed(padId: unknown, discovered: boolean, flatDistance: number): boolean
+	if not SummitRules.IsPadId(padId) then
+		return true
+	end
+	return discovered == true
+		and typeof(flatDistance) == "number"
+		and flatDistance == flatDistance
+		and flatDistance <= Summit.GuideRadiusStuds
 end
 
 return table.freeze(SummitRules)

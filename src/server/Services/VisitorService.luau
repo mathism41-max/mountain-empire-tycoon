@@ -21,8 +21,8 @@
 --   un écart ne vient que d'une sauvegarde corrompue ou éditée (anomalie "starsRealigned"). Les cadeaux ne sont
 --   versés que sur un gain pendant la simulation, ou par SetReputation en Studio.
 -- - Réplication : Remote ToClient VisitorState (UnreliableRemoteEvent), une fois par seconde réelle, envoyée
---   seulement au joueur dont le personnage se trouve dans la vallée (ValleyService.FindValleyAt) : 13 octets
---   + 6 par visiteur (<= 253 octets). Le client choisit au plus MaxVisible figurants (VisitorRules.SelectVisible).
+--   seulement au joueur dont le personnage se trouve dans la vallée (ValleyService.FindViewValleyAt : gabarit, replat
+--   et rampe du grand chalet, SUM-02) : 13 octets + 6 par visiteur (<= 253 octets). Le client choisit au plus MaxVisible figurants (VisitorRules.SelectVisible).
 -- - Studio seulement : SetTimeScale(n) (0..MAX_TIME_SCALE pas simulés par seconde réelle ; 0 = pause),
 --   SetReputation, DebugReset, DebugStep (n pas immédiats : mesure exacte et déterministe).
 -- - Chaque simulation tourne dans un pcall : une erreur sur une station n'arrête pas les autres.
@@ -591,7 +591,7 @@ local function replicate()
 		if root == nil or not root:IsA("BasePart") then
 			continue
 		end
-		local index = ValleyService.FindValleyAt(root.Position)
+		local index = ValleyService.FindViewValleyAt(root.Position) -- gabarit + replat et rampe du sommet (SUM-02)
 		local owner = if index then ValleyService.GetOwner(index) else nil
 		local sim = if owner then sims[owner] else nil
 		if index and sim then

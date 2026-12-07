@@ -17,6 +17,16 @@
 -- de distance change, relève la pièce (bande : épaissie vers le haut, dessous fixe ; bourrelet : déplacé du même
 -- relèvement). Seulement chez ce client ; la pièce reprend sa forme serveur si elle est déchargée puis rechargée.
 -- Compteurs sur ce module : RibbonParts (suivies), RibbonLifted (relevées).
+--
+-- Silhouette du massif près des replats du sommet (2026-12-07, Utilities/SilhouetteRules, Config/DistantView
+-- .SilhouetteMask) : la silhouette maillée de l'Art (MET_Map.Horizon.MassifSilhouetteMesh) dépasse au-dessus du replat
+-- creusé du grand chalet. Quand la caméra est à moins de HideRadius studs d'un replat ou de la rampe du sentier (6
+-- vallées), les MeshParts dont la boîte recoupe cette zone sont masquées CHEZ CE CLIENT (LocalTransparencyModifier = 1,
+-- jamais Transparency ni Parent : rien n'est écrit dans la place) ; rendues au-delà de ShowRadius. Une passe toutes les
+-- CheckInterval s ; Model et Origins des vallées recherchés toutes les RescanInterval s (streaming). Studio : attribut
+-- Lighting.MET_SilhouetteMaskOff = true -> tout est rendu (comparaison avant / après).
+-- Compteurs sur ce module : SilhouetteParts, SilhouetteZones, SilhouetteHidden, SilhouetteNear (zones proches,
+-- « V1:Plateau,V1:Ramp3 »).
 
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -25,8 +35,11 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local DistantView = require(Shared:WaitForChild("Config"):WaitForChild("DistantView"))
 local DistantViewRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DistantViewRules"))
+local SilhouetteRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SilhouetteRules"))
+local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
 
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 
@@ -151,9 +164,166 @@ local function updateRibbons()
 	script:SetAttribute("RibbonLifted", liftedCount)
 end
 
+-- ===== Silhouette du massif près des replats du sommet =====
+
+local MASK = DistantView.SilhouetteMask
+local VATTR = ClientContract.ValleyAttributes
+
+type MaskPart = { part: BasePart, box: SilhouetteRules.Box, hidden: boolean }
+type MaskZone = { label: string, box: SilhouetteRules.Box, near: boolean }
+
+local maskModel: Instance? = nil
+local maskParts: { MaskPart } = {}
+local maskZones: { MaskZone } = {}
+local maskValleys: { [number]: boolean } = {}
+local localZones = SilhouetteRules.LocalZones(World.StudsPerMeter, MASK.MarginStuds)
+
+local function maskOff(): boolean
+	return RunService:IsStudio() and Lighting:GetAttribute(MASK.ManualAttribute) == true
+end
+
+local function setHidden(entry: MaskPart, hidden: boolean)
+	if entry.hidden == hidden then
+		return
+	end
+	entry.hidden = hidden
+	if entry.part.Parent then
+		entry.part.LocalTransparencyModifier = if hidden then 1 else 0
+	end
+end
+
+local function findMaskModel(): Instance?
+	local node: Instance? = Workspace
+	for _, name in MASK.Path do
+		node = if node then node:FindFirstChild(name) else nil
+	end
+	return node
+end
+
+-- Repère local d'une vallée (attribut OriginCFrame de ValleyService, repli : Part Origin), nil si non chargée.
+local function valleyOrigin(index: number): CFrame?
+	local map = Workspace:FindFirstChild(World.MapName)
+	local container = if map then map:FindFirstChild(World.ValleysFolderName) else nil
+	local model = if container then container:FindFirstChild(World.ValleyPrefix .. index) else nil
+	if model == nil then
+		return nil
+	end
+	local attr = model:GetAttribute(VATTR.OriginCFrame)
+	if typeof(attr) == "CFrame" then
+		return attr
+	end
+	local part = model:FindFirstChild(World.OriginName)
+	return if part and part:IsA("BasePart") then part.CFrame else nil
+end
+
+-- Recherche du Model (pièces) et des vallées pas encore connues (les Origins ne bougent jamais).
+local function rescanMask()
+	local model = findMaskModel()
+	if model ~= maskModel or (model ~= nil and #maskParts == 0) then
+		for _, entry in maskParts do
+			setHidden(entry, false)
+		end
+		table.clear(maskParts)
+		maskModel = model
+		if model then
+			for _, descendant in model:GetDescendants() do
+				if descendant:IsA("BasePart") then
+					table.insert(maskParts, {
+						part = descendant,
+						box = SilhouetteRules.PartBox(descendant.CFrame, descendant.Size),
+						hidden = false,
+					})
+				end
+			end
+		end
+	end
+	for index = 1, World.ValleyCount do
+		if not maskValleys[index] then
+			local origin = valleyOrigin(index)
+			if origin then
+				maskValleys[index] = true
+				for _, zone in localZones do
+					table.insert(maskZones, {
+						label = `V{index}:{zone.name}`,
+						box = SilhouetteRules.WorldBox(origin, zone, MASK.HeightStuds, MASK.BelowStuds),
+						near = false,
+					})
+				end
+			end
+		end
+	end
+	script:SetAttribute("SilhouetteParts", #maskParts)
+	script:SetAttribute("SilhouetteZones", #maskZones)
+end
+
+local function updateMask()
+	local camera = Workspace.CurrentCamera
+	if camera == nil or #maskParts == 0 then
+		return
+	end
+	local off = maskOff()
+	local eye = camera.CFrame.Position
+	local zoneBoxes: { SilhouetteRules.Box } = {}
+	local nears: { boolean } = {}
+	local labels: { string } = {}
+	for index, zone in maskZones do
+		zone.near = not off
+			and SilhouetteRules.Near(
+				zone.near,
+				SilhouetteRules.FlatDistance(eye, zone.box),
+				MASK.HideRadius,
+				MASK.ShowRadius
+			)
+		zoneBoxes[index] = zone.box
+		nears[index] = zone.near
+		if zone.near then
+			table.insert(labels, zone.label)
+		end
+	end
+	local partBoxes: { SilhouetteRules.Box } = {}
+	for index, entry in maskParts do
+		partBoxes[index] = entry.box
+	end
+	local hide = SilhouetteRules.PartsToHide(partBoxes, zoneBoxes, nears)
+	local hiddenCount = 0
+	for index, entry in maskParts do
+		setHidden(entry, hide[index] == true)
+		if entry.hidden then
+			hiddenCount += 1
+		end
+	end
+	script:SetAttribute("SilhouetteHidden", hiddenCount)
+	script:SetAttribute("SilhouetteNear", table.concat(labels, ","))
+end
+
+local function startMask()
+	if not MASK.Enabled or #localZones == 0 then
+		return
+	end
+	task.spawn(function()
+		local sinceRescan = math.huge
+		while true do
+			if sinceRescan >= MASK.RescanInterval then
+				sinceRescan = 0
+				local ok, err = pcall(rescanMask)
+				if not ok then
+					warn(`[DistantView] silhouette : {err}`)
+				end
+			end
+			local ok, err = pcall(updateMask)
+			if not ok then
+				warn(`[DistantView] silhouette : {err}`)
+			end
+			task.wait(MASK.CheckInterval)
+			sinceRescan += MASK.CheckInterval
+		end
+	end)
+end
+
 function DistantViewController.Init() end
 
 function DistantViewController.Start()
+	startMask()
 	SettingsController.Changed:Connect(function()
 		applyAtmosphere()
 	end)

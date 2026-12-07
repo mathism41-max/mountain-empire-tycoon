@@ -31,6 +31,20 @@ export type QualityCap = { MaxQuality: number, Level: number }
 -- Relèvement du ruban : à partir de FromDistance studs de la caméra, le dessus du ruban monte de Lift studs.
 export type RibbonBand = { FromDistance: number, Lift: number }
 
+-- Masque local de la silhouette maillée du massif près des replats du sommet (Utilities/SilhouetteRules, 2026-12-07).
+export type SilhouetteMaskConfig = {
+	Enabled: boolean,
+	Path: { string }, -- chemin depuis Workspace du Model de l'Art (MeshParts)
+	HideRadius: number, -- studs à plat caméra -> zone modelée : masquer en dessous
+	ShowRadius: number, -- studs : rendre au-dessus (hystérésis ; < coupure du terrain en qualité basse, ≈ 700)
+	MarginStuds: number, -- zone modelée élargie de chaque côté (bords du déblai, chalet de 64 × 48)
+	HeightStuds: number, -- hauteur de la zone au-dessus de son plancher (chalet : 48, plus une marge)
+	BelowStuds: number, -- la zone descend sous son plancher (une pièce entièrement plus bas reste affichée)
+	CheckInterval: number, -- secondes entre deux passes (caméra -> zones)
+	RescanInterval: number, -- secondes entre deux recherches du Model et des Origins des vallées (streaming)
+	ManualAttribute: string, -- Studio : attribut booléen de Lighting ; true = masque coupé (comparer avant / après)
+}
+
 export type DistantViewConfig = {
 	ApplyAtmosphere: boolean,
 	Profiles: { AtmosphereProfile }, -- indice = niveau de distance + 1 (Short, Medium, Long, Max)
@@ -42,6 +56,7 @@ export type DistantViewConfig = {
 	RibbonHysteresis: number, -- studs : on ne redescend d'une bande qu'à FromDistance - RibbonHysteresis
 	RibbonCheckInterval: number, -- secondes entre deux passes du contrôleur
 	RibbonTag: string, -- tag CollectionService posé par TrackModels sur les bandes et les bourrelets du ruban
+	SilhouetteMask: SilhouetteMaskConfig,
 }
 
 local DistantView: DistantViewConfig = table.freeze({
@@ -79,6 +94,26 @@ local DistantView: DistantViewConfig = table.freeze({
 	RibbonHysteresis = 30,
 	RibbonCheckInterval = 0.5,
 	RibbonTag = "MET_SlopeRibbon",
+	-- Silhouette maillée du massif (DEC-044) masquée chez ce client près d'un replat du sommet (constat en Play du
+	-- 2026-12-07 : elle dépasse de > 100 studs au-dessus du replat creusé et cache le grand chalet). Rayons :
+	-- - 500 : couvre le replat, la rampe du sentier et l'abord du mur du cirque (≈ 200 m) ; on y monte à pied.
+	-- - 600 : TOUJOURS sous la coupure du terrain en qualité basse (≈ 700) : on ne rend jamais la silhouette après
+	--   l'endroit où le vrai terrain de la zone cesse d'être dessiné ; 100 studs d'hystérésis = 4 s de course au moins
+	--   (sprint 28 studs/s, DEC-061) entre deux bascules.
+	-- Pas plus grand : une pièce masquée mesure jusqu'à 1 087 × 1 961 studs ; vue de plus loin, sa partie lointaine
+	-- (au-delà de la coupure du terrain) laisserait voir le ciel à travers le massif. Valeurs PROPOSÉES, à vérifier en Play.
+	SilhouetteMask = table.freeze({
+		Enabled = true,
+		Path = table.freeze({ "MET_Map", "Horizon", "MassifSilhouetteMesh" }),
+		HideRadius = 500,
+		ShowRadius = 600,
+		MarginStuds = 24,
+		HeightStuds = 64,
+		BelowStuds = 4,
+		CheckInterval = 0.5,
+		RescanInterval = 5,
+		ManualAttribute = "MET_SilhouetteMaskOff",
+	}),
 })
 
 return DistantView

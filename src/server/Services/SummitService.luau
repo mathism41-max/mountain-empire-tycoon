@@ -22,18 +22,30 @@
 -- - Relief (Config/Summit.Relief) : modelé UNE fois au démarrage dans les 6 vallées (Terrain:FillBlock/FillCylinder),
 --   jamais sauvegardé ; aucune zone du gabarit touchée (test SummitGeometry). Plaques, blocs et décor du sommet sont
 --   posés dans la Station du joueur (vidée par ValleyService à son départ).
--- Reporté au 2e lot (dit au Studio Director) : suite VIP (hôte toutes les 40 min), plafond hors ligne +30 min (aucun
--- service des gains hors ligne n'existe encore : règle prête, SummitRules.OfflineMaxSeconds), longue-vue (client),
--- cinématique de découverte de 8 s, salle des trophées, interface (carte « Grand chalet », « Y aller », HUD).
+-- Lot 2 (2026-12-07) :
+-- - Cinématiques de palier (découverte, chalet achevé ; jouées chez le client) : pendant
+--   EconomySummit.CinematicLockSeconds après l'événement, achats (SummitBuy / PadBuy), trajets et déplacement sont
+--   refusés "Busy" (horloge serveur, SummitRules.CinematicLocked). Le serveur ne sait pas si la cinématique a été passée.
+-- - Suite VIP (bloc Suite) : compteur de secondes de station OUVERTE (StationService.IsOpen, sa vallée occupée), en
+--   mémoire de session seulement (jamais hors ligne, repart de 0 à chaque session) ; relevé de l'attribut SERVEUR
+--   IncomePerMinute (VisitorService) toutes les Vip.SampleSeconds ; au seuil, UN crédit "Customer" de
+--   SummitRules.VipPayout (moyenne des 10 relevés, bornée par Limits.MaxOfflineRefCents) et l'hôte posé sur la terrasse
+--   (modèle de visiteur P9, repli bloc gris SummitPlaceholder) pendant Vip.GuestSeconds. Aucune Remote.
+-- - Plafond hors ligne : SummitService.OfflineMaxSeconds(player, base) pour le FUTUR service des gains hors ligne
+--   (alpha, lot 4 : aucun n'existe ; Economy.OfflineIncome.Rate = 0 est imposé par la Config, DEC-013).
+-- Restent hors de ce service : longue-vue et ambiance de soirée (client, SummitController), interface (ui-ux).
 --
 -- API publique (serveur) :
 --   SummitService.BuyPad(player, padId, skipReach?): (ok, refus?, prix?, xp?)    -- PadService (Remote PadBuy)
 --   SummitService.Buy(player, block, site, skipReach?): (ok, refus?, prix?, xp?)
 --   SummitService.GetState(player): number?                                    -- `gc`
+--   SummitService.OfflineMaxSeconds(player, base): number                      -- base + 30 min si chalet achevé
 --   SummitService.GetDebugState(player): { [string]: any }                     -- MET_Debug "Summit"
---   SummitService.DiscoverForDebug / SetBlocksForDebug / ResetForDebug / HintForDebug / ForceTrailForDebug (Studio)
+--   SummitService.DiscoverForDebug / SetBlocksForDebug / ResetForDebug / HintForDebug / ForceTrailForDebug /
+--   VipForDebug (Studio)
 -- Remotes : SummitBuy, SummitTravel, SummitMove, SummitParty, SpawnChoose -> ActionResult. ProgressEvent :
--- SummitDiscovered, SummitHint, SummitBlock. Attributs Player : SummitState, SummitTrailOpen, SpawnChoice.
+-- SummitDiscovered, SummitHint, SummitBlock (count, block), SummitVip (cents). Attributs Player : SummitState,
+-- SummitTrailOpen, SpawnChoice, SummitVipAt.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -42,8 +54,10 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local BuildingModels = require(Shared.Utilities.BuildingModels)
+local CharacterLooks = require(Shared.Utilities.CharacterLooks)
 local ClientContract = require(Shared.Types.ClientContract)
 local EconomySummit = require(Shared.Config.EconomySummit)
+local Limits = require(Shared.Config.Limits)
 local LookRules = require(Shared.Utilities.LookRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
@@ -62,6 +76,7 @@ local EconomyService = require(script.Parent.EconomyService)
 local GroomerService = require(script.Parent.GroomerService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
+local StationService = require(script.Parent.StationService)
 local UpgradeService = require(script.Parent.UpgradeService)
 local ValleyService = require(script.Parent.ValleyService)
 local VisitorService = require(script.Parent.VisitorService)
@@ -95,6 +110,13 @@ type Session = {
 	hinted: boolean,
 	lastTravelAt: number?,
 	groundY: { [number]: number }, -- par site : hauteur locale (studs) du sol au centre de l'emplacement
+	-- Lot 2 (mémoire de session seulement) :
+	lockedUntil: number?, -- os.clock() : fin de la fenêtre d'une cinématique de palier
+	vipSeconds: number, -- secondes de station ouverte depuis le dernier hôte (suite VIP)
+	vipSamples: { number }, -- relevés IncomePerMinute (centimes / min)
+	vipSampleIn: number, -- secondes avant le prochain relevé
+	vipGuest: Model?,
+	vipGuestUntil: number, -- os.clock()
 }
 
 local SummitService = {}
@@ -707,6 +729,8 @@ local function refreshTrail(player: Player)
 end
 
 local function discover(player: Player, session: Session, data: any)
+	-- Cinématique de palier « SummitDiscovery » jouée chez le client : achats et trajets refusés pendant ce temps.
+	session.lockedUntil = os.clock() + EconomySummit.CinematicLockSeconds
 	setGc(player, data, SummitRules.WithDiscovered(data.gc))
 	syncPlates(player, session, data.gc)
 	ensureSignpost(session, true)
@@ -715,12 +739,83 @@ local function discover(player: Player, session: Session, data: any)
 	print(`[Summit] {player.UserId} découvre le replat d'Émile (vallée {session.index})`)
 end
 
+-- ===== Suite VIP (lot 2, spec §5.1, §7.3) =====
+
+local function clearVipGuest(session: Session)
+	local guest = session.vipGuest
+	if guest then
+		guest:Destroy()
+		session.vipGuest = nil
+	end
+end
+
+-- Hôte posé sur la terrasse (regard vers la vallée), modèle de visiteur P9 « Tourist » ou repli gris (SummitPlaceholder).
+local function placeVipGuest(session: Session, gc: number)
+	clearVipGuest(session)
+	local chalet = chaletWorld(session, SummitRules.Site(gc))
+	if chalet == nil then
+		return
+	end
+	local cf = chalet * CFrame.new(Summit.VipGuest)
+	local path = CharacterLooks.VisitorAsset("Tourist")
+	local model = if path then placeAsset(path, "VipGuest", cf) else nil
+	if model then
+		-- Pivot d'un personnage = son centre : pieds reposés au sol de la place.
+		local box, size = model:GetBoundingBox()
+		model:PivotTo(model:GetPivot() + Vector3.new(0, cf.Y - (box.Y - size.Y / 2), 0))
+	else
+		local size = Summit.VipGuestSize
+		model = placeholderModel("VipGuest", { { center = Vector3.new(0, size.Y / 2, 0), size = size } }, cf, false)
+	end
+	local guest = model :: Model
+	guest.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	guest:SetAttribute(SATTR.VipGuest, true)
+	guest.Parent = session.folder
+	session.vipGuest = guest
+	session.vipGuestUntil = os.clock() + EconomySummit.Vip.GuestSeconds
+end
+
+-- Un hôte arrive : UN crédit "Customer" (référence bornée), hôte visible, événement d'affichage. Renvoie le montant.
+local function payVip(player: Player, session: Session, data: any): number
+	local cents = SummitRules.VipPayout(session.vipSamples, Limits.MaxOfflineRefCents)
+	if cents > 0 and not EconomyService.Credit(player, cents, "Customer") then
+		cents = 0
+	end
+	placeVipGuest(session, data.gc)
+	player:SetAttribute(PATTR.SummitVipAt, Workspace:GetServerTimeNow())
+	fireProgress(player, { kind = "SummitVip", cents = cents })
+	print(`[Summit] {player.UserId} : hôte de la suite VIP, {cents} c ({#session.vipSamples} relevé(s))`)
+	return cents
+end
+
+local function vipTick(player: Player, session: Session, data: any, dt: number)
+	if session.vipGuest and os.clock() >= session.vipGuestUntil then
+		clearVipGuest(session)
+	end
+	if not SummitRules.HasPerk(data.gc, "Vip") then
+		return
+	end
+	session.vipSampleIn -= dt
+	if session.vipSampleIn <= 0 then
+		session.vipSampleIn = EconomySummit.Vip.SampleSeconds
+		local income = player:GetAttribute(PATTR.IncomePerMinute)
+		session.vipSamples =
+			SummitRules.PushSample(session.vipSamples, if typeof(income) == "number" then income else 0)
+	end
+	local seconds, due = SummitRules.VipStep(session.vipSeconds, StationService.IsOpen(player), dt)
+	session.vipSeconds = seconds
+	if due then
+		payVip(player, session, data)
+	end
+end
+
 local function tick(player: Player, session: Session, dt: number)
 	local data = profileData(player)
 	if data == nil or not ValleyService.IsOccupiedBy(player) then
 		return
 	end
 	refreshTrail(player)
+	vipTick(player, session, data, dt)
 	if SummitRules.IsDiscovered(data.gc) or not session.trailOpen then
 		return
 	end
@@ -773,6 +868,9 @@ function SummitService.Buy(
 	if ConstructionService.IsInMaintenance(player) then
 		return false, "Maintenance", nil, nil
 	end
+	if SummitRules.CinematicLocked(os.clock(), session.lockedUntil) then
+		return false, "Busy", nil, nil
+	end
 	local ok, refusal, price, site = SummitRules.CheckBuy(data.gc, blockArg, siteArg, data.cents)
 	if not ok or price == nil or site == nil then
 		return false, refusal, price, nil
@@ -801,6 +899,10 @@ function SummitService.Buy(
 	end
 	PlayerDataService.MarkDirty(player)
 	player:SetAttribute(PATTR.SummitState, marked)
+	if SummitRules.CompletedBy(before, marked) then
+		-- Cinématique de palier « SummitComplete » jouée chez le client.
+		session.lockedUntil = os.clock() + EconomySummit.CinematicLockSeconds
+	end
 	-- Personnages hors de l'emprise du bloc, puis le bloc apparaît (effet joué par les clients).
 	eject(chalet, geometry.clear)
 	placeBlock(session, index, chalet, Workspace:GetServerTimeNow())
@@ -808,7 +910,7 @@ function SummitService.Buy(
 	syncPlates(player, session, marked)
 	local xp = ProgressService.Refresh(player)
 	local count = SummitRules.Count(marked)
-	fireProgress(player, { kind = "SummitBlock", count = count })
+	fireProgress(player, { kind = "SummitBlock", count = count, block = block.id })
 	fireProgress(player, { kind = "PadsChanged" })
 	print(`[Summit] {player.UserId} : bloc {block.id} ({price} c), {count} / {SummitRules.BlockCount}, site {site}`)
 	return true, nil, price, xp
@@ -856,6 +958,7 @@ local function travel(player: Player, dir: string): (boolean, string?)
 		busy = root == nil or GroomerService.IsDriving(player),
 		now = os.clock(),
 		lastAt = if session then session.lastTravelAt else nil,
+		lockedUntil = if session then session.lockedUntil else nil,
 	})
 	if not ok or session == nil then
 		return false, refusal
@@ -864,8 +967,8 @@ local function travel(player: Player, dir: string): (boolean, string?)
 	if dir == "Up" then
 		target = arrivalCFrame(session.index)
 	else
-		local spawn = ValleyService.GetSpawnCFrame(session.index)
-		target = if spawn then spawn + Vector3.new(0, 4, 0) else nil
+		-- SUM-08 : point d'apparition RÉSOLU (R1 : jamais dans un bâtiment ancien posé sur le Spawn).
+		target = ValleyService.GetFreeSpawnCFrame(player)
 	end
 	if target == nil then
 		return false, "Invalid"
@@ -874,8 +977,18 @@ local function travel(player: Player, dir: string): (boolean, string?)
 	-- Le client fond au noir pendant TravelFadeSeconds : le personnage est déplacé à mi-fondu.
 	local destination = target :: CFrame
 	task.delay(EconomySummit.TravelFadeSeconds / 2, function()
+		-- SUM-09 : revérifié au moment du déplacement (dameuse lancée, personnage mort, vallée quittée entre-temps).
 		local character = player.Character
-		if character and character.Parent and sessions[player] == session then
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		if
+			character
+			and character.Parent
+			and humanoid
+			and humanoid.Health > 0
+			and sessions[player] == session
+			and ValleyService.IsOccupiedBy(player)
+			and not GroomerService.IsDriving(player)
+		then
 			character:PivotTo(destination)
 		end
 	end)
@@ -897,6 +1010,10 @@ local function onMove(player: Player, siteArg: unknown)
 		result.error = "NotLoaded"
 	elseif session == nil or not ValleyService.IsOccupiedBy(player) then
 		result.error = "NotOwner"
+	elseif ConstructionService.IsInMaintenance(player) then
+		result.error = "Maintenance" -- SUM-10 : comme l'achat
+	elseif SummitRules.CinematicLocked(os.clock(), session.lockedUntil) then
+		result.error = "Busy"
 	else
 		local ok, refusal = SummitRules.CheckMove(data.gc, site)
 		if not ok then
@@ -994,14 +1111,24 @@ end
 
 -- ===== Relief (une fois, au démarrage) =====
 
+-- SUM-01 (revue QA du 2026-12-07) : la main est rendue toutes les RELIEF_OPS_PER_FRAME opérations (au lieu d'une fois
+-- par vallée) ; durée de calcul mesurée (os.clock) par vallée et pire tranche entre deux rendus, imprimées à la fin.
+local RELIEF_OPS_PER_FRAME = 10
+
 local function applyRelief()
 	local ops = SummitGeometry.ReliefOps(S)
 	local terrain = Workspace.Terrain
 	local count = 0
+	local totalWork = 0
+	local worstSlice = 0
+	local perValley: { string } = {}
+	local startedAt = os.clock()
 	for index = 1, World.ValleyCount do
 		local origin = ValleyService.GetOriginCFrame(index)
 		if origin then
-			for _, op in ops do
+			local valleyWork = 0
+			local sliceStart = os.clock()
+			for opIndex, op in ops do
 				local cframe = origin * op.cframe
 				local material = if op.material == "Air" then Enum.Material.Air else Enum.Material.Snow
 				local ok, err = pcall(function()
@@ -1014,13 +1141,28 @@ local function applyRelief()
 				if not ok then
 					warn(`[Summit] Relief {op.tag} (vallée {index}) : {err}`)
 				end
+				if opIndex % RELIEF_OPS_PER_FRAME == 0 or opIndex == #ops then
+					local slice = os.clock() - sliceStart
+					valleyWork += slice
+					worstSlice = math.max(worstSlice, slice)
+					task.wait()
+					sliceStart = os.clock()
+				end
 			end
 			count += 1
-			task.wait()
+			totalWork += valleyWork
+			table.insert(perValley, `V{index} {math.floor(valleyWork * 1000 + 0.5)} ms`)
 		end
 	end
 	reliefDone = true
-	print(`[Summit] Relief du sommet modelé dans {count} vallée(s) ({#ops} opérations chacune), jamais sauvegardé`)
+	local function ms(seconds: number): number
+		return math.floor(seconds * 1000 + 0.5)
+	end
+	print(
+		`[Summit] Relief du sommet modelé dans {count} vallée(s) ({#ops} opérations chacune), jamais sauvegardé : `
+			.. `calcul {ms(totalWork)} ms, pire tranche de {RELIEF_OPS_PER_FRAME} opérations {ms(worstSlice)} ms, `
+			.. `durée totale {ms(os.clock() - startedAt)} ms ({table.concat(perValley, ", ")})`
+	)
 end
 
 -- ===== Cycle de vie des joueurs =====
@@ -1032,6 +1174,7 @@ local function onOccupied(player: Player, index: number)
 	end
 	local old = sessions[player]
 	if old then
+		clearPlates(old) -- SUM-07 : les plaques sont dans Station, pas dans Station/Summit
 		old.folder:Destroy()
 	end
 	local folder = Instance.new("Folder")
@@ -1052,6 +1195,12 @@ local function onOccupied(player: Player, index: number)
 		hinted = false,
 		lastTravelAt = nil,
 		groundY = {},
+		lockedUntil = nil,
+		vipSeconds = 0,
+		vipSamples = {},
+		vipSampleIn = 0,
+		vipGuest = nil,
+		vipGuestUntil = 0,
 	}
 	sessions[player] = session
 	-- Le relief doit être posé avant les rayons (plaques, jalons, sol du chalet).
@@ -1080,6 +1229,14 @@ end
 function SummitService.GetState(player: Player): number?
 	local data = profileData(player)
 	return if data then data.gc else nil
+end
+
+-- Plafond de l'absence comptée hors ligne (spec §5.1) : `base` (EconomyAlpha.Offline.MaxSeconds) + 30 min avec le chalet
+-- achevé (bloc Glass). À appeler par le futur service des gains hors ligne (aucun n'existe au lot 2) ; profil absent :
+-- `base`.
+function SummitService.OfflineMaxSeconds(player: Player, base: number): number
+	local data = profileData(player)
+	return if data then SummitRules.OfflineMaxSeconds(data.gc, base) else base
 end
 
 function SummitService.GetDebugState(player: Player): { [string]: any }
@@ -1116,6 +1273,18 @@ function SummitService.GetDebugState(player: Player): { [string]: any }
 		reliefDone = reliefDone,
 		cairnDistance = if here then math.floor((here - Summit.Cairn * S).Magnitude) else nil,
 		groundY = if session then session.groundY else nil,
+		-- Lot 2
+		complete = SummitRules.IsComplete(gc),
+		cinematicLock = if session and SummitRules.CinematicLocked(os.clock(), session.lockedUntil)
+			then math.ceil((session.lockedUntil :: number) - os.clock())
+			else 0,
+		vip = SummitRules.HasPerk(gc, "Vip"),
+		vipSeconds = if session then math.floor(session.vipSeconds) else 0,
+		vipEvery = EconomySummit.Vip.EverySeconds,
+		vipSamples = if session then table.concat(session.vipSamples, ",") else "",
+		vipNextPayout = if session then SummitRules.VipPayout(session.vipSamples, Limits.MaxOfflineRefCents) else 0,
+		vipGuest = if session then session.vipGuest ~= nil else false,
+		stationOpen = StationService.IsOpen(player),
 	}
 end
 
@@ -1134,10 +1303,16 @@ function SummitService.DiscoverForDebug(player: Player): boolean
 end
 
 -- Pose les `n` premiers blocs (ordre de la Config = ordre conseillé) sans débit, site `site` (1 par défaut).
-function SummitService.SetBlocksForDebug(player: Player, n: number, site: number?): boolean
+-- XP : par défaut, chaque NOUVEAU bloc paie l'XP réelle d'un nouvel objet (record « Summit », ProgressService.Refresh) ;
+-- `noXp` : records alignés SANS XP (ProgressService.AlignRecordsForDebug), comme au chargement d'un profil.
+function SummitService.SetBlocksForDebug(player: Player, n: number, site: number?, noXp: boolean?): boolean
 	local data = profileData(player)
 	if not studioOnly() or data == nil or typeof(n) ~= "number" then
 		return false
+	end
+	local session = sessions[player]
+	if session then
+		session.lockedUntil = nil
 	end
 	local gc = SummitRules.WithSite(SummitRules.WithDiscovered(0), if site == 2 then 2 else 1)
 	gc = SummitRules.WithPartyDay(gc, SummitRules.PartyDay(data.gc))
@@ -1145,9 +1320,25 @@ function SummitService.SetBlocksForDebug(player: Player, n: number, site: number
 		gc = SummitRules.WithBlock(gc, index)
 	end
 	setGc(player, data, gc)
-	ProgressService.Refresh(player)
+	if noXp == true then
+		ProgressService.AlignRecordsForDebug(player)
+	else
+		ProgressService.Refresh(player)
+	end
 	rebuild(player)
 	return true
+end
+
+-- Hôte de la suite VIP tout de suite (Studio) : crédit "Customer" RÉEL (argent du profil de test) de la référence
+-- actuelle, hôte posé, compteur remis à 0. Renvoie le montant crédité (nil : refusé).
+function SummitService.VipForDebug(player: Player): number?
+	local data = profileData(player)
+	local session = sessions[player]
+	if not studioOnly() or data == nil or session == nil or not SummitRules.HasPerk(data.gc, "Vip") then
+		return nil
+	end
+	session.vipSeconds = 0
+	return payVip(player, session, data)
 end
 
 -- Remet à zéro le grand chalet SEUL (gc = 0, point d'apparition « Sommet » -> front de neige).
@@ -1167,7 +1358,11 @@ function SummitService.ResetForDebug(player: Player): boolean
 		session.openSeconds = 0
 		session.hinted = false
 		session.lastTravelAt = nil
+		session.lockedUntil = nil
+		session.vipSeconds = 0
+		clearVipGuest(session)
 	end
+	player:SetAttribute(PATTR.SummitVipAt, 0)
 	rebuild(player)
 	return true
 end

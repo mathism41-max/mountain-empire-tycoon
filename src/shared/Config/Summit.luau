@@ -71,6 +71,12 @@ export type SummitConfig = {
 	SignpostOffset: Vector2, -- poteau « Redescendre » (mètres, à côté de l'arrivée)
 	Relief: SummitReliefConfig,
 	FolderName: string, -- dossier du sommet dans Station
+	-- Lot 2 (repère du chalet, studs) :
+	Spyglass: Vector3, -- pied de la longue-vue du belvédère (repli : la pièce « Spyglass » du modèle Terrace)
+	SpyglassEyeStuds: number, -- hauteur de l'œil au-dessus du pied
+	VipGuest: Vector3, -- place de l'hôte de la suite VIP (sur la terrasse, devant la baie)
+	VipGuestSize: Vector3, -- repli greybox de l'hôte (studs)
+	GuideRadiusStuds: number, -- PadGuide : une plaque du sommet n'est guidée qu'à cette distance à plat (secret, D9)
 }
 
 local function box(cx: number, cy: number, cz: number, sx: number, sy: number, sz: number): SummitBox
@@ -257,6 +263,13 @@ local Summit: SummitConfig = {
 		MaxGrade = 0.2,
 	},
 	FolderName = "Summit",
+	-- Belvédère : à gauche de la terrasse (60 × 15, z de -24 à -9), au bord avant (spec §1.1 bloc 4, plan §1.3).
+	Spyglass = Vector3.new(-27, 2, -21),
+	SpyglassEyeStuds = 5.5,
+	VipGuest = Vector3.new(8, 2, -15),
+	VipGuestSize = Vector3.new(2, 5.5, 1.2),
+	-- ≈ le replat et son abord (plateau de 420 × 100 studs) : le guidage ne montre jamais le chantier depuis la vallée.
+	GuideRadiusStuds = 260,
 }
 
 -- ===== Gel =====

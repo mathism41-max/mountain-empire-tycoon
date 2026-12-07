@@ -47,6 +47,7 @@ local EXPECTED_SPECS = {
 	"StationCodec.spec",
 	"Story.spec",
 	"Summit.spec",
+	"SummitLot2.spec",
 	"Track.spec",
 	"Visitor.spec",
 }

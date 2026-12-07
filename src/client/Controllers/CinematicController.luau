@@ -33,6 +33,8 @@
 --                                                   -- impossible) : le cadeau du jour attend ce moment (2026-12-07)
 --   CinematicController.ArrivalDone : Signal<()>
 --   CinematicController.SetNotebookSpotsProvider(fonction?)  -- B6 : groupes d'emplacements surlignés par le carnet
+--   CinematicController.PlayMilestone(kind, onDone?)  -- paliers du grand chalet ("SummitDiscovery" | "SummitComplete",
+--                                                      -- 8 s / 4 s, scène client/Cinematic/SummitScene) ; onDone à la fin
 --
 -- Cinématiques v2 (tâche B4, DEC-043, DEC-049 ; CINEMATIQUE_OUVERTURE_V2.md v2.1) : séquences de
 -- Config/CinematicShots jouées par client/Cinematic/SequencePlayer (moteur pur Utilities/ShotRules) :
@@ -46,7 +48,8 @@
 --   jamais à moins de CinematicShots.MinGapSeconds d'une autre cinématique ni pendant une fenêtre (gel).
 -- - Studio seulement (aucun effet hors Studio, rien envoyé au serveur) : attribut LOCAL du joueur
 --   « MET_DebugCinematic » = "Opening" | "OpeningShort" | "OpeningOff" | "Notebook" | "NotebookShort" |
---   "NotebookOff" (barre de commande en mode Client :
+--   "NotebookOff" | "SummitDiscovery" | "SummitDiscoveryShort" | "SummitComplete" | "SummitCompleteShort"
+--   (barre de commande en mode Client :
 --   game.Players.LocalPlayer:SetAttribute("MET_DebugCinematic", "Notebook")).
 
 local GuiService = game:GetService("GuiService")
@@ -77,6 +80,7 @@ local CinematicFolder = script.Parent.Parent:WaitForChild("Cinematic")
 local NotebookScene = require(CinematicFolder:WaitForChild("NotebookScene"))
 local OpeningScene = require(CinematicFolder:WaitForChild("OpeningScene"))
 local SequencePlayer = require(CinematicFolder:WaitForChild("SequencePlayer"))
+local SummitScene = require(CinematicFolder:WaitForChild("SummitScene"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
@@ -661,6 +665,8 @@ end
 local function sceneFor(sequenceId: string): SequencePlayer.SceneModule
 	if sequenceId == "Opening" or sequenceId == "OpeningShort" then
 		return OpeningScene :: any
+	elseif string.sub(sequenceId, 1, 6) == "Summit" then
+		return SummitScene :: any
 	end
 	return NotebookScene :: any
 end
@@ -759,7 +765,7 @@ local function runSequence(sequenceId: string, options: PlayOptions?): boolean
 	local playback: SequencePlayback = {
 		info = {
 			id = sequenceId,
-			short = sequenceId == "NotebookShort" or sequenceId == "OpeningShort",
+			short = string.sub(sequenceId, -5) == "Short",
 			reduced = ctx.reduced,
 			first = first,
 			skipped = false,
@@ -844,6 +850,40 @@ local function requestNotebook(ignoreGap: boolean)
 			playDisabled("Notebook")
 		elseif not CinematicController.Play(planId) then
 			playDisabled("Notebook")
+		end
+	end)
+end
+
+-- Paliers (grand chalet, lot 2) : attend qu'aucune cinématique ne joue et qu'aucune fenêtre ne gèle le jeu (au plus
+-- MILESTONE_WAIT_MAX s ; pas d'écart de 60 s : le palier suit le geste du joueur), choisit la version selon le
+-- réglage, la joue, puis appelle `onDone` à la fin (jouée, passée, désactivée ou impossible).
+local MILESTONE_WAIT_MAX = 10
+local MILESTONE_PLAY_MAX = 30
+
+function CinematicController.PlayMilestone(kind: Cinematics.Kind, onDone: (() -> ())?)
+	task.spawn(function()
+		local deadline = os.clock() + MILESTONE_WAIT_MAX
+		while os.clock() < deadline and (CinematicController.IsPlaying() or BuildController.IsPaused()) do
+			task.wait(0.25)
+		end
+		local setting = if SettingsController.IsLoaded() then SettingsController.Get().cinematics else 0
+		local planId = CinematicRules.Choose(kind, true, setting)
+		if planId == nil then
+			playDisabled(kind)
+		elseif CinematicController.Play(planId) then
+			local until_ = os.clock() + MILESTONE_PLAY_MAX
+			task.wait(0.1)
+			while CinematicController.IsPlaying() and os.clock() < until_ do
+				task.wait(0.2)
+			end
+		else
+			warn(`[Cinematic] palier {kind} non joué (une cinématique joue encore ?)`)
+		end
+		if onDone then
+			local ok, err = pcall(onDone)
+			if not ok then
+				warn(`[Cinematic] palier {kind} : {err}`)
+			end
 		end
 	end)
 end
@@ -1014,6 +1054,10 @@ function CinematicController.Start()
 				or wanted == "OpeningShort"
 				or wanted == "Notebook"
 				or wanted == "NotebookShort"
+				or wanted == "SummitDiscovery"
+				or wanted == "SummitDiscoveryShort"
+				or wanted == "SummitComplete"
+				or wanted == "SummitCompleteShort"
 			then
 				-- Sans `first` : aucun CinematicSeen envoyé.
 				if not CinematicController.Play(wanted) then

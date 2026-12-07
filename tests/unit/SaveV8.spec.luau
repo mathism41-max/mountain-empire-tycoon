@@ -615,5 +615,23 @@ return function(test: TestKit.TestFn)
 		Nil(fixed.gc, "aucune correction gc au pire cas de jeu")
 		Equal(reread.gc, gc, "grand chalet relu à l'identique")
 		print(`[SaveV8] Profil au pire cas de l'alpha : {bytes} octets (budget {BUDGET_BYTES})`)
+		-- SUM-03 (revue QA du 2026-12-07) : taille de chaque champ de premier niveau (`"clé":valeur,`), du plus gros au
+		-- plus petit, pour savoir où compresser ; enveloppe (session, accolades) à part.
+		local sizes: { { name: string, bytes: number } } = {}
+		local fieldsTotal = 0
+		for key, value in encoded :: any do
+			local size = #HttpService:JSONEncode(tostring(key)) + 1 + #HttpService:JSONEncode(value) + 1
+			fieldsTotal += size
+			table.insert(sizes, { name = tostring(key), bytes = size })
+		end
+		table.sort(sizes, function(a, b)
+			return a.bytes > b.bytes or (a.bytes == b.bytes and a.name < b.name)
+		end)
+		local parts: { string } = {}
+		for _, entry in sizes do
+			table.insert(parts, `{entry.name} {entry.bytes}`)
+		end
+		print(`[SaveV8] Taille par champ (octets) : {table.concat(parts, ", ")}`)
+		print(`[SaveV8] Enveloppe (session, accolades) : {bytes - fieldsTotal} octets ; marge {BUDGET_BYTES - bytes}`)
 	end)
 end

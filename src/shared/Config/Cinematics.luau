@@ -55,7 +55,9 @@ export type Plan = {
 -- Genre de cinématique demandé par le jeu (CinematicRules.Choose). Paliers (alpha) : à ajouter ici.
 -- Arrival : premier lancement -> séquence v2 « Opening » (Config/CinematicShots, B4) ; retour -> ArrivalReturn.
 -- Notebook : carnet d'Émile (séquences v2 « Notebook » / « NotebookShort »).
-export type Kind = "Arrival" | "Notebook"
+-- SummitDiscovery / SummitComplete : paliers du grand chalet (GRAND_CHALET §2.2 point 4, §5.1 bloc 10 ; séquences v2
+-- « SummitDiscovery(Short) » / « SummitComplete(Short) », 8 s et 4 s, scène client/Cinematic/SummitScene).
+export type Kind = "Arrival" | "Notebook" | "SummitDiscovery" | "SummitComplete"
 
 export type CinematicsConfig = {
 	DefaultFov: number, -- degrés

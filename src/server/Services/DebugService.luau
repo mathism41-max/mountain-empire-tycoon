@@ -90,7 +90,11 @@
 --   D:Invoke("Summit", cible?)                     -> `gc` décodé (découvert, site, blocs, plaques visibles, soirée),
 --                                                    sentier ouvert, secondes ouvertes, indice, distance à la pierre
 --   D:Invoke("SummitDiscover", cible?)             -> découverte forcée (Studio, sans sentier ni pierre)
---   D:Invoke("SummitBlocks", n, site?, cible?)     -> pose les n premiers blocs SANS débit (Studio ; site 1 = A)
+--   D:Invoke("SummitBlocks", n, site?, cible?)     -> pose les n premiers blocs SANS débit (Studio ; site 1 = A) ;
+--                                                     DONNE L'XP RÉELLE d'un nouvel objet par nouveau bloc (record)
+--   D:Invoke("SummitBlocksNoXp", n, site?, cible?) -> idem, SANS XP (records alignés comme au chargement)
+--   D:Invoke("SummitVip", cible?)                  -> hôte de la suite VIP tout de suite (bloc Suite requis) : crédit
+--                                                     "Customer" RÉEL (argent du profil de test), compteur remis à 0
 --   D:Invoke("SummitReset", cible?)                -> grand chalet SEUL remis à zéro (gc = 0, apparition « Base »)
 --   D:Invoke("SummitHint", cible?)                 -> réplique de Marcel envoyée tout de suite (Studio)
 --   D:Invoke("SummitTrail", "on"|"off", cible?)    -> sentier ouvert sans le télésiège d'Émile (Studio)
@@ -265,7 +269,9 @@ COMMANDS.Help = function(): Reply
 			"LookSet <clé> <version 1..3> [cible]",
 			"Summit [cible]",
 			"SummitDiscover [cible]",
-			"SummitBlocks <n 0..11> [site 1|2] [cible]",
+			"SummitBlocks <n 0..11> [site 1|2] [cible]  (donne l'XP réelle des nouveaux blocs)",
+			"SummitBlocksNoXp <n 0..11> [site 1|2] [cible]  (sans XP)",
+			"SummitVip [cible]  (crédit Customer réel)",
 			"SummitReset [cible]",
 			"SummitHint [cible]",
 			"SummitTrail <on|off> [cible]",
@@ -1652,7 +1658,7 @@ COMMANDS.SummitDiscover = function(target: unknown): Reply
 	)
 end
 
-COMMANDS.SummitBlocks = function(n: unknown, site: unknown, target: unknown): Reply
+local function summitBlocks(n: unknown, site: unknown, target: unknown, noXp: boolean): Reply
 	if target == nil and site ~= nil and site ~= 1 and site ~= 2 then
 		site, target = nil, site -- deux arguments dont le second n'est pas un site : c'est la cible
 	end
@@ -1661,10 +1667,37 @@ COMMANDS.SummitBlocks = function(n: unknown, site: unknown, target: unknown): Re
 		return noPlayer(target)
 	end
 	if typeof(n) ~= "number" then
-		return { ok = false, error = "usage : SummitBlocks <n 0..11> [site 1|2] [cible]" }
+		local name = if noXp then "SummitBlocksNoXp" else "SummitBlocks"
+		return { ok = false, error = `usage : {name} <n 0..11> [site 1|2] [cible]` }
 	end
 	local chosen: number? = if site == 2 then 2 else 1
-	return summitReply(player, SummitService.SetBlocksForDebug(player, n, chosen), "hors Studio ou profil absent")
+	local reply =
+		summitReply(player, SummitService.SetBlocksForDebug(player, n, chosen, noXp), "hors Studio ou profil absent")
+	reply.xp = if noXp then "aucune (records alignés)" else "XP réelle d'un nouvel objet par nouveau bloc"
+	return reply
+end
+
+-- ATTENTION : donne l'XP RÉELLE (record « Summit ») des blocs nouveaux ; SummitBlocksNoXp pour l'éviter.
+COMMANDS.SummitBlocks = function(n: unknown, site: unknown, target: unknown): Reply
+	return summitBlocks(n, site, target, false)
+end
+
+COMMANDS.SummitBlocksNoXp = function(n: unknown, site: unknown, target: unknown): Reply
+	return summitBlocks(n, site, target, true)
+end
+
+COMMANDS.SummitVip = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local before = balanceOf(player)
+	local cents = SummitService.VipForDebug(player)
+	local reply = summitReply(player, cents ~= nil, "hors Studio, pas de vallée ou bloc Suite absent")
+	reply.credited = cents
+	reply.before = before
+	reply.after = balanceOf(player)
+	return reply
 end
 
 COMMANDS.SummitReset = function(target: unknown): Reply

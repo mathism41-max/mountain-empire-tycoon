@@ -112,6 +112,10 @@ function CinematicRules.Choose(kind: Cinematics.Kind, firstTime: boolean, settin
 	if kind == "Notebook" then
 		return if short then "NotebookShort" else "Notebook", short
 	end
+	-- Paliers du grand chalet (8 s ; « courtes » : 4 s).
+	if kind == "SummitDiscovery" or kind == "SummitComplete" then
+		return if short then `{kind}Short` else kind, short
+	end
 	return nil, false
 end
 

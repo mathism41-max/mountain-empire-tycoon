@@ -595,6 +595,163 @@ local NOTEBOOK_SHORT: Sequence = {
 	},
 }
 
+-- ===== Grand chalet du sommet : paliers de 8 s (DEC-043 ; GRAND_CHALET v1.1 §2.2 point 4 et §5.1 bloc 10) =====
+-- Scène : client/Cinematic/SummitScene. Sujets : Cairn (pierre d'Émile, face à la vallée en contrebas), Sites (milieu
+-- des emplacements Summit_A et Summit_B, face à la vallée), Chalet (centre de l'emprise du chalet, face à sa façade).
+-- Version simple du Lead (aucun texte : un titre éventuel viendra de la Narrative et de l'ui-ux, clés
+-- Strings.Cinematic.Summit) ; le message d'une ligne de la découverte est montré APRÈS la cinématique
+-- (SummitController). Le serveur refuse achats et trajets du sommet pendant EconomySummit.CinematicLockSeconds.
+
+-- La pierre : derrière la pierre d'Émile (côté montagne), regard par-dessus elle vers la vallée.
+local function cairnShot(stop: number): ShotRules.Shot
+	return {
+		name = "S1 La pierre",
+		start = 0,
+		cut = false,
+		restAt = math.min(1.0, stop),
+		moves = {
+			line(0, stop, DERIVE, { at("Cairn", 2.5, 4.5, 9), at("Cairn", 1.5, 5, 7) }, { at("Cairn", 0, 2.5, 0) }),
+		},
+	}
+end
+
+-- Les emplacements : de face, au-dessus du vide du cirque, les deux emplacements (300 studs d'écart) dans l'image ;
+-- les plaques des fondations s'allument au beat PlatesOn.
+local function sitesShot(s: number, stop: number): ShotRules.Shot
+	return {
+		name = "S3 Les emplacements",
+		start = s,
+		cut = true,
+		restAt = s + 0.75,
+		reducedFade = 0.3,
+		moves = {
+			line(s, stop, GLISSE, { at("Sites", 0, 60, -190), at("Sites", 0, 50, -165) }, { at("Sites", 0, 4, 0) }),
+		},
+	}
+end
+
+-- Retour exact sur la caméra de jeu (Glisse, puis immobile 0,25 s).
+local function backShot(s: number, stop: number): ShotRules.Shot
+	return {
+		name = "S4 Retour",
+		start = s,
+		cut = false,
+		restAt = stop,
+		reducedFade = 0.4,
+		moves = {
+			line(s, stop - 0.25, GLISSE, { GAME_CAMERA }, { GAME_FOCUS }, { continues = true }),
+			line(stop - 0.25, stop, FIXE, { GAME_CAMERA }, { GAME_FOCUS }),
+		},
+	}
+end
+
+local SUMMIT_DISCOVERY: Sequence = {
+	id = "SummitDiscovery",
+	duration = 8,
+	shots = {
+		cairnShot(2.0),
+		-- La vallée en contrebas : haut au-dessus de la pierre, balayage de gauche à droite (cible à ≈ 460 studs).
+		{
+			name = "S2 La vallee",
+			start = 2.0,
+			cut = true,
+			restAt = 3.0,
+			reducedFade = 0.4,
+			moves = {
+				line(2.0, 5.0, DERIVE, { at("Cairn", -12, 30, 6), at("Cairn", 12, 32, 6) }, {
+					valley(-70, 330, 0),
+					valley(70, 330, 0),
+				}, { fov = ramp(60) }),
+			},
+		},
+		sitesShot(5.0, 6.75),
+		backShot(6.75, 8.0),
+	},
+	slows = {},
+	flashes = {},
+	gusts = {},
+	texts = {},
+	letterbox = { { at = 0, value = 0.06 }, { at = 6.75, value = 0.06 }, { at = 8.0, value = 0, glide = true } },
+	cues = { { at = 0.25, sound = "Glow" }, { at = 5.5, sound = "Ding" } },
+	beats = { PlatesOn = 5.5 },
+}
+
+local SUMMIT_DISCOVERY_SHORT: Sequence = {
+	id = "SummitDiscoveryShort",
+	duration = 4,
+	shots = { cairnShot(1.5), sitesShot(1.5, 2.75), backShot(2.75, 4.0) },
+	slows = {},
+	flashes = {},
+	gusts = {},
+	texts = {},
+	letterbox = { { at = 0, value = 0.06 }, { at = 2.75, value = 0.06 }, { at = 4.0, value = 0, glide = true } },
+	cues = { { at = 2.0, sound = "Ding" } },
+	beats = { PlatesOn = 2.0 },
+}
+
+-- Chalet achevé (baie et lumières) : de face et de loin, poussée lente ; orbite autour du chalet éclairé ; retour.
+local function chaletShot(stop: number): ShotRules.Shot
+	return {
+		name = "C1 Le chalet",
+		start = 0,
+		cut = false,
+		restAt = math.min(1.5, stop),
+		moves = {
+			line(0, stop, DERIVE, { at("Chalet", -40, 14, -110), at("Chalet", -28, 16, -95) }, {
+				at("Chalet", 0, 22, 0),
+			}, { fov = ramp(60) }),
+		},
+	}
+end
+
+local function orbitShot(s: number, stop: number, sweep: number): ShotRules.Shot
+	return {
+		name = "C2 Les lumieres",
+		start = s,
+		cut = true,
+		restAt = s + 1,
+		reducedFade = 0.4,
+		moves = {
+			{
+				from = s,
+				to = stop,
+				curve = DERIVE,
+				kind = "Orbit",
+				center = at("Chalet", 0, 20, 0),
+				startPoint = at("Chalet", 60, 30, -75),
+				sweep = sweep,
+				fov = ramp(62),
+			},
+		},
+	}
+end
+
+local SUMMIT_COMPLETE: Sequence = {
+	id = "SummitComplete",
+	duration = 8,
+	shots = { chaletShot(3.0), orbitShot(3.0, 6.25, 30), backShot(6.25, 8.0) },
+	slows = {},
+	flashes = {},
+	gusts = {},
+	texts = {},
+	letterbox = { { at = 0, value = 0.06 }, { at = 6.25, value = 0.06 }, { at = 8.0, value = 0, glide = true } },
+	cues = { { at = 0.25, sound = "Fanfare" }, { at = 3.0, sound = "Lantern" } },
+	beats = { LightsOn = 3.0 },
+}
+
+local SUMMIT_COMPLETE_SHORT: Sequence = {
+	id = "SummitCompleteShort",
+	duration = 4,
+	shots = { chaletShot(1.5), orbitShot(1.5, 2.75, 15), backShot(2.75, 4.0) },
+	slows = {},
+	flashes = {},
+	gusts = {},
+	texts = {},
+	letterbox = { { at = 0, value = 0.06 }, { at = 2.75, value = 0.06 }, { at = 4.0, value = 0, glide = true } },
+	cues = { { at = 0.25, sound = "Fanfare" } },
+	beats = { LightsOn = 1.5 },
+}
+
 export type CinematicShotsConfig = {
 	Sequences: { [string]: Sequence },
 	-- Sons des repères (cues) : clés de UI/FeedbackSounds essayées dans l'ordre (la 1re non vide joue). Aucun son
@@ -624,6 +781,10 @@ local CinematicShots: CinematicShotsConfig = deepFreeze({
 		OpeningShort = OPENING_SHORT,
 		Notebook = NOTEBOOK,
 		NotebookShort = NOTEBOOK_SHORT,
+		SummitDiscovery = SUMMIT_DISCOVERY,
+		SummitDiscoveryShort = SUMMIT_DISCOVERY_SHORT,
+		SummitComplete = SUMMIT_COMPLETE,
+		SummitCompleteShort = SUMMIT_COMPLETE_SHORT,
 	},
 	Sounds = {
 		Clang = { "Remove" },

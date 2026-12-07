@@ -449,7 +449,9 @@ export type ProgressEventKind =
 	-- Grand chalet (SummitService, DEC-059) : affichage seulement ; l'état durable est l'attribut SummitState.
 	| "SummitDiscovered" -- site du sommet découvert : message d'une ligne (4 s) et plaques des fondations
 	| "SummitHint" -- réplique de Marcel (une fois par session, 20 min après l'ouverture du sentier)
-	| "SummitBlock" -- count : bloc posé (count = blocs possédés), pour le journal « Grand chalet : n / 11 »
+	| "SummitBlock" -- count, block : bloc posé (count = blocs possédés ; block = identifiant), journal « n / 11 » ;
+	-- le bloc qui achève le chalet déclenche la cinématique « SummitComplete » chez le client (SummitController)
+	| "SummitVip" -- cents : un hôte de la suite VIP a payé (déjà dans le solde)
 
 export type ProgressEvent = {
 	kind: ProgressEventKind,
@@ -462,6 +464,7 @@ export type ProgressEvent = {
 	boost: BoostKind?,
 	cents: number?,
 	sales: { [string]: number }?, -- "SmallSales" : genre de petit endroit -> centimes encaissés (déjà dans le solde)
+	block: string?, -- "SummitBlock" : identifiant du bloc posé (Config/EconomySummit)
 }
 
 local STAFF_POSTS: { [string]: boolean } = table.freeze({ Tickets = true, Rental = true, Bar = true })

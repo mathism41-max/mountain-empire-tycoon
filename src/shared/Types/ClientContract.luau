@@ -109,6 +109,9 @@ local PlayerAttributes = table.freeze({
 	SummitState = "SummitState",
 	-- boolean : sentier du sommet ouvert (télésiège d'Émile réparé), aucune indication du site (D9).
 	SummitTrailOpen = "SummitTrailOpen",
+	-- number : workspace:GetServerTimeNow() de l'arrivée du dernier hôte de la suite VIP (0 = aucun dans la session).
+	-- Lot 2 : l'hôte est posé par le serveur (Station/Summit/VipGuest) pendant EconomySummit.Vip.GuestSeconds.
+	SummitVipAt = "SummitVipAt",
 })
 
 -- Refonte : bouton au sol (Model Station/Pad_<PadId>, PadService, B2). Lecture seule côté client : l'état « trop cher /
@@ -389,6 +392,7 @@ local SummitAttributes = table.freeze({
 	Appear = "SummitAppear", -- string : "Rise" | "Drop" | "Fade" (Config/Summit)
 	AppearAt = "SummitAppearAt", -- number : workspace:GetServerTimeNow() de l'achat (0 = reconstruction : pas d'effet)
 	Placeholder = "SummitPlaceholder", -- boolean : bloc de secours (modèle de l'Art absent)
+	VipGuest = "SummitVipGuest", -- boolean : Model Station/Summit/VipGuest (hôte de la suite VIP, lot 2)
 	OwnerUserId = "OwnerUserId", -- number
 })
 

@@ -23,7 +23,26 @@ export type SummitBlockSpec = {
 }
 
 export type SummitPartyConfig = { ReputationBonus: number, DurationSeconds: number, ReputationCap: number }
-export type SummitVipConfig = { EverySeconds: number, RefMinutes: number }
+-- Suite VIP (§5.1, §7.3 ; lot 2) : un hôte toutes les EverySeconds de station OUVERTE (session seulement, jamais hors
+-- ligne), payé RefMinutes du revenu de référence = moyenne des RefSamples derniers relevés (un toutes les
+-- SampleSeconds) de l'attribut serveur IncomePerMinute, borné par Limits.MaxOfflineRefCents. Hôte visible GuestSeconds.
+export type SummitVipConfig = {
+	EverySeconds: number,
+	RefMinutes: number,
+	SampleSeconds: number,
+	RefSamples: number,
+	GuestSeconds: number,
+}
+-- Longue-vue du belvédère (§5.1, client seul) : zoom ×Zoom, TransitionSeconds pour entrer et sortir, utilisable à
+-- ReachStuds (à plat) de la longue-vue ; survol automatique de ±YawSpan / 2 degrés en SweepSeconds (aller-retour).
+export type SummitSpyglassConfig = {
+	Zoom: number,
+	TransitionSeconds: number,
+	ReachStuds: number,
+	YawSpan: number,
+	PitchDegrees: number,
+	SweepSeconds: number,
+}
 
 export type EconomySummitConfig = {
 	Blocks: { SummitBlockSpec },
@@ -40,6 +59,11 @@ export type EconomySummitConfig = {
 	TravelCooldownSeconds: number,
 	Party: SummitPartyConfig, -- une soirée par jour UTC
 	Vip: SummitVipConfig, -- temps de station ouverte, jamais hors ligne (2e lot)
+	Spyglass: SummitSpyglassConfig, -- longue-vue du belvédère (bloc Terrace, client seul)
+	-- Cinématiques de palier (découverte, chalet achevé : 8 s, DEC-043) jouées chez le client : pendant ce temps après
+	-- l'événement, le SERVEUR refuse achats, trajets et déplacement du chalet ("Busy"). Le serveur ne sait pas si le
+	-- client a passé la cinématique : la fenêtre est fixe (au pire CinematicLockSeconds d'attente après un passage).
+	CinematicLockSeconds: number,
 	OfflineExtraSeconds: number, -- ajouté à EconomyAlpha.Offline.MaxSeconds quand le chalet est achevé
 	XpPct: number, -- information : chaque bloc paie l'XP d'un nouvel objet (source "Build" de la Config, record)
 }
@@ -70,7 +94,9 @@ local EconomySummit: EconomySummitConfig = {
 	TravelFadeSeconds = 1,
 	TravelCooldownSeconds = 10,
 	Party = { ReputationBonus = 3, DurationSeconds = 60, ReputationCap = 100 },
-	Vip = { EverySeconds = 40 * 60, RefMinutes = 1 },
+	Vip = { EverySeconds = 40 * 60, RefMinutes = 1, SampleSeconds = 60, RefSamples = 10, GuestSeconds = 180 },
+	Spyglass = { Zoom = 3, TransitionSeconds = 1, ReachStuds = 8, YawSpan = 70, PitchDegrees = -10, SweepSeconds = 24 },
+	CinematicLockSeconds = 8.5,
 	OfflineExtraSeconds = 30 * 60,
 	XpPct = 0.15,
 }
@@ -116,6 +142,19 @@ for _, block in blocks do
 end
 table.freeze(blocks)
 table.freeze(EconomySummit.Party)
+assert(
+	EconomySummit.Vip.EverySeconds > 0
+		and EconomySummit.Vip.SampleSeconds > 0
+		and EconomySummit.Vip.RefSamples >= 1
+		and EconomySummit.Vip.RefMinutes > 0,
+	"[Config.EconomySummit] suite VIP : durées > 0, au moins 1 relevé"
+)
+assert(
+	EconomySummit.Spyglass.Zoom >= 1 and EconomySummit.Spyglass.TransitionSeconds > 0,
+	"[Config.EconomySummit] longue-vue : zoom >= 1, transition > 0"
+)
+assert(EconomySummit.CinematicLockSeconds >= 0, "[Config.EconomySummit] CinematicLockSeconds >= 0")
 table.freeze(EconomySummit.Vip)
+table.freeze(EconomySummit.Spyglass)
 
 return table.freeze(EconomySummit)

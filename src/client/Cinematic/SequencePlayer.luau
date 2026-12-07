@@ -104,8 +104,15 @@ local MUSIC_NAME = "MET_CinematicMusic"
 
 -- ===== Textes =====
 
+-- Groupe de textes (Strings.Cinematic.<groupe>) : « Opening », « Summit » (paliers du grand chalet, clés à créer par
+-- l'ui-ux si un titre est ajouté), sinon « Notebook ».
 local function textGroup(sequenceId: string): string
-	return if sequenceId == "Opening" or sequenceId == "OpeningShort" then "Opening" else "Notebook"
+	if sequenceId == "Opening" or sequenceId == "OpeningShort" then
+		return "Opening"
+	elseif string.sub(sequenceId, 1, 6) == "Summit" then
+		return "Summit"
+	end
+	return "Notebook"
 end
 
 local function makeText(group: string): (key: string) -> string
