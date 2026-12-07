@@ -368,3 +368,10 @@ Proposition de la coordination (« attaquer le grand chalet bloc par bloc, puis 
 - Le grand chalet est **avancé** : D9 et PHASE4_ALPHA_SPEC le plaçaient après l'alpha. La cabane et le refuge de D9 gardent leur place ; le grand chalet garde ses règles D9 (argent du jeu seulement, avantages modestes, site du sommet découvert en explorant), à confirmer dans sa spec.
 - Le test PS5 des plaques « Apparence » et des sons se fera quand le créateur pourra ; on ne l'attend pas.
 - Références du chalet : `assets/references/objets/chalet_01` à `chalet_04` ; planches 74 à 76 à venir.
+
+## DEC-058 — PNJ réalistes dès le départ, sans blocs (2026-12-07)
+Question du Studio Director (Léa en blocs dès son embauche ?) ; réponse du créateur : « Oui bien sûr je veux voir Léa bien modélisée et pas en bloc et aussi pour les png on oubli les blocs on les met direct en réaliste roblox comme dans les plan ».
+- **Visiteurs et employés (PNJ) : directement en version réaliste** (modèles P9), dès leur arrivée ou leur embauche. Pas de version 1 en blocs, pas de version 2, **pas de plaque d'apparence** pour les visiteurs ni pour les employés (DEC-056 modifiée pour eux).
+- Léa apparaît au guichet, modélisée, dès son embauche ; chaque futur employé suivra la même règle.
+- Les 3 paliers de DEC-056 restent valables pour les bâtiments, remontées, décors et petits endroits.
+- Qualité graphique basse : affichage simplifié encore possible côté client si la performance l'exige (à mesurer par la QA), sans effet de jeu.
