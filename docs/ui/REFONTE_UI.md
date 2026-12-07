@@ -1,7 +1,7 @@
 # Refonte de l'interface des 10 premières minutes (DEC-040, DEC-041)
 
-Propriétaire : ui-ux · Relecteurs : lead-luau-developer (faisabilité), game-economy-designer (chiffres), art-blender-artist (charte, boutons au sol) · Version 0.1 · 2026-12-07
-Statut : **généré (maquettes)**, à valider par le créateur. **Aucun code** avant son accord (DEC-040). Maquettes : `docs/ui/maquettes/refonte.html` (8 cadres 1280 × 720, ouvrir dans un navigateur).
+Propriétaire : ui-ux · Relecteurs : lead-luau-developer (faisabilité), game-economy-designer (chiffres), art-blender-artist (charte, boutons au sol) · Version 0.2 · 2026-12-07
+Statut : maquettes **validées** (DEC-045, DEC-046) ; **code B3 généré** le 2026-12-07 (`src/client/UI/`, §15), non exécuté en Studio, à brancher par le Lead (§15.2). Maquettes : `docs/ui/maquettes/refonte.html` (8 cadres 1280 × 720, ouvrir dans un navigateur).
 Cadre : DEC-018, DEC-020, DEC-040, DEC-041, DEC-042 (encaisser soi-même au guichet, puis employés ; `docs/reports/point-vision-progression-2026-12-07.md`), D10, D11, D12 ; étude A1 `docs/design/ETUDE_TYCOONS_ROBLOX.md` (plaques d'Émile, empreintes de la Lueur) ; `STYLE_GUIDE.md`, `GAME_FEEL.md`. Références du créateur (`assets/references/tycoons/`) : **principes seulement** (icônes au bord, cadeau du jour, faisceau, petits achats), rien n'est repris de leur dessin ni de leurs textes.
 Chiffres : tout montant marqué **[A1]** vient de l'étude économie (en cours) ; ceux des maquettes sont des exemples tirés de l'étude A1 ou des emplacements.
 
@@ -176,3 +176,37 @@ Tranché : boosts **gratuits seulement**, version Robux suspendue (D11 maintenue
 3. `Format.MoneyShort` pour les panneaux au sol (« 20 € », « 71,60 € »).
 4. Flèche de bord d'écran : projection `Camera:WorldToViewportPoint`, bornée à la zone sûre.
 5. Entonnoir `LogOnboardingFunnelStepEvent` par bouton (étude A1 §4.9).
+
+## 15. Code de l'interface (étape B3, 2026-12-07) : **généré**, non exécuté
+### 15.1 Modules (`src/client/UI/`, propriétaire ui-ux)
+| Module | Rôle | Maquette |
+|---|---|---|
+| `Refonte` | point d'entrée unique : monte tout, choisit l'invite (tapis > bouton > bâtiment), route `ActionResult` et `ProgressEvent` | — |
+| `RefonteHud` | icônes au bord (cadeau, journal, Ma station, Paramètres ; boosts à droite), solde qui roule, skieurs, pastilles de boosts actifs, planche « Réveil de la station », **prochain achat toujours visible**, badge de niveau + barre d'XP, son `LevelUp`, message d'une ligne, invite du bas, pièce qui vole vers le solde | b |
+| `PadGuide` | panneaux flottants des boutons au sol (verrouillé / trop cher + « encore 18 s » / disponible / maintien), achat en marchant (≤ 50 € immédiat, au-delà 0,5 s), Carré = achat immédiat, empreintes de la Lueur, chevron, flèche au bord de l'écran, indice après 10 s, guidage vers le guichet quand un client attend | b, b bis |
+| `CounterPrompt` | bulle du 1er client (demande, prix, patience, « +4 »), « … » quand le joueur est loin, invite « Encaisser » sur le tapis, pièce qui saute, son qui monte si l'on enchaîne | f |
+| `DailyGift` | 7 cartes (jour du jour soulevé, jours pris cochés, jour 7 doré), série, compte à rebours, Récupérer / Plus tard ; boosts gratuits « Utiliser » (aucun Robux) ; s'ouvre seul à l'arrivée si un cadeau attend | a, c |
+| `StationMenu` + `SkillTreeView` + `CrewView` | « Ma station » : onglets Arbre · Équipe · Tableau (L1 / R1) ; 8 sapins (3 visibles, L2 / R2, Triangle = prochain achat, étages repliés, maîtrise, « Rendre mes ❄ » en 2 pressions) ; employés (embauche, Rapidité / Amabilité / Renfort en pastilles, futurs métiers) | e, g |
+| `UpgradePanel` | sous-améliorations d'un bâtiment, panneau à droite, L1 / R1 = bâtiment voisin, « Passer au niveau 2 » | c |
+| `RefonteKit`, `RefonteView`, `Icons` | briques (icône encadrée de bois, aide de touche, bouton de manette, fenêtre à enseigne), lecture des attributs, pictogrammes de repli (emoji) en attendant les images de l'Art | — |
+Retouches : `Theme` (+ Bois, Rouge d'enseigne, Lueur, Verrouillé), `Feedback` (+ 20 événements, hauteur de son `pitch`), `FeedbackSounds` (+ 17 clés vides, `LevelUp` provisoire), `Strings.Refonte` (textes, 43 noms de boutons, 128 compétences).
+Choix tranché (ARBRE §2.5, laissé à l'ui-ux) : proposition retenue telle quelle, sauf la vue d'ensemble R3 (reportée : les 8 pastilles du haut suffisent).
+
+### 15.2 Branchement attendu du Lead (hors de la zone ui-ux)
+1. `UiController` : `Refonte.Init({ send, results, progress, input, build, cinematic, groomer, menu, onJournal, onSettings, onBoard, getUiScalePreference, uiScaleChanged })` (exemple en tête de `UI/Refonte.luau`). `send(name, ...)` = `Net.FireServer` ; `results` / `progress` = signaux des Remotes `ActionResult` et `ProgressEvent`.
+2. `Config/InputActions` : `Interact` (Carré / E) -> `Refonte.Interact` dans un contexte prioritaire activé sur `Refonte.InteractTargetChanged` (comme `Heritage`) ; `ToggleRewards` (croix droite / R) -> `Refonte.ToggleRewards` ; `ToggleStationPanel` -> `Refonte.ToggleStation`.
+3. `Refonte.WindowChanged(true)` : geler construction, caméra et personnage, et couper les actions de la croix (journal, Paramètres) comme pour le journal ; L1 / R1, L2 / R2, Triangle et Rond sont lus par la fenêtre ouverte (`UserInputService`, comme `HeritagePrompt`) en attendant des actions dédiées.
+4. `HudController` : cacher l'ancien panneau de solde, la carte d'objectif, la ligne du guide et le bouton engrenage quand `Refonte` est monté (§3 : le nouveau HUD les remplace) ; garder la ligne de mission (`StoryHud`) en dessous de la planche.
+5. Pas de besoin de contrat bloquant. Souhaits : `ProgressEvent` « Xp » pour les petites XP (sinon `ActionResult.xp`) ; attribut `Kind` sur les installations fixes (repli actuel : `UpgradeRules.FixtureKind`) ; un employé qui encaisse pourrait envoyer un `ProgressEvent` « Coin » groupé (pièce discrète depuis le comptoir, non codée).
+
+### 15.3 À vérifier en Play (Studio Director)
+Manette PS5 et télé : lisibilité à 2-3 m du HUD, des panneaux au sol (jusqu'à 40 m) et de la bulle du guichet ; flèche de bord dans la zone sûre ; achat en marchant (pas d'achat en double, maintien 0,5 s au-delà de 50 €) ; encaissements enchaînés (son qui monte, aucune réponse si personne) ; cadeau à l'arrivée (après la cinématique) ; navigation à la croix dans les 3 fenêtres, Rond ferme, L1 / R1, L2 / R2, Triangle ; les emoji de repli s'affichent bien sur PS5 (sinon images de l'Art).
+
+## 16. Construction encadrée (DEC-048) : idée d'interaction la plus simple à la manette (note, pas de code ; tâche B6)
+Exigence du créateur : « tout au maximum simplifié et extrêmement intuitif ». Retour du créateur du 2026-12-07 après un tycoon de parc d'attractions sur PS5 (principes seulement, rien n'est repris) : pas de guidage = jeu abandonné ; menu de construction correct mais **trop chargé** ; emplacements préfaits = bonne idée ; **l'accroche du début est indispensable**. Conséquences :
+- **Guidage permanent et évident dès la 1re seconde** : flèche de la Lueur + prochain achat toujours écrit en haut (déjà dans le code B3) ; dans le menu, l'objet conseillé est **en premier**, marqué « Conseillé ».
+- **Menu court** : 3 onglets au plus (Bâtir · Pistes · Décor), 4 cartes visibles au plus, une ligne de texte, prix et effet en pictogrammes ; ce qui n'est pas encore débloqué est regroupé en une seule carte « Bientôt » (pas 10 cadenas).
+- **Bâtir (emplacements au choix)** : Triangle -> carte -> Croix ; la caméra monte au-dessus de la vallée et les **emplacements libres s'allument** (anneaux de la Lueur numérotés 1, 2, 3) ; croix gauche / droite passe d'un emplacement à l'autre (la caméra glisse, l'objet fantôme y apparaît avec « + skieurs / + beauté ») ; Croix = poser, Rond = retour. **3 à 4 pressions** en tout, aucun réglage de rotation ni de grille.
+- **Pistes (tracé libre par points)** : départ calé d'office sur la gare du haut ; le jeu propose **3 tracés conseillés** (vert, bleu, rouge) en rubans fantômes : croix gauche / droite pour choisir, Croix pour valider (**3 pressions**). « Modifier » (Carré) seulement pour ceux qui veulent : 3 à 5 points de contrôle déplacés au stick, aimantés au terrain, refus expliqué en une ligne.
+- **Décor libre dans une zone** : la zone permise est surlignée ; le décor suit le réticule (pas de 1 m), Croix pose et **reste en mode pose** pour enchaîner, L1 / R1 tourne de 45°, Rond quitte.
+- Jamais bloqué : si aucun emplacement n'est libre, la carte le dit (« Tous les emplacements sont pris : démolis ou améliore ») et propose l'action.

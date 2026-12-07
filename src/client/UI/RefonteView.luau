@@ -1,0 +1,308 @@
+--!strict
+-- RefonteView : lecture SEULE des attributs de la refonte (boutons au sol, comptoirs, boosts, équipe, XP) et petits calculs d'affichage. Propriétaire : ui-ux.
+-- Aucune décision : tout ce qui est calculé ici sert à AFFICHER (« trop cher », « encore 18 s », minuteurs). Le serveur
+-- revérifie tout (Types/Refonte, Utilities/RefonteRequests). Attributs absents (serveur B2 pas encore branché) :
+-- valeurs neutres (0, "", tables vides), jamais d'erreur.
+-- Fonctions pures testables : ParseList, ParseCounts, ParseCrew, PadClientState, EtaSeconds, Clock, MoneyShort.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
+local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
+
+local StationView = require(script.Parent:WaitForChild("StationView"))
+
+local ATTR = ClientContract.PlayerAttributes
+local PATTR = ClientContract.PadAttributes
+local CATTR = ClientContract.CounterAttributes
+
+local player = Players.LocalPlayer
+
+local RefonteView = {}
+
+export type PadClientState = "Locked" | "TooExpensive" | "Ready"
+
+export type CrewEntry = { hired: boolean, Speed: number, Kindness: number, Extra: number }
+
+export type PadInfo = {
+	id: string,
+	model: Instance,
+	lane: string,
+	price: number,
+	serverState: string,
+	condition: string,
+	holdSeconds: number,
+	icon: string,
+	position: Vector3,
+}
+
+export type CounterInfo = {
+	post: string,
+	model: Instance,
+	queueLength: number,
+	frontAt: number,
+	frontWant: string,
+	frontPrice: number,
+	patience: number,
+	staffed: boolean,
+	staffCount: number,
+	position: Vector3,
+	mat: Vector3?,
+}
+
+-- ===== Fonctions pures =====
+
+-- « a,b,,c » -> { "a", "b", "c" } (éléments vides écartés).
+function RefonteView.ParseList(text: unknown): { string }
+	local list: { string } = {}
+	if typeof(text) ~= "string" then
+		return list
+	end
+	for item in string.gmatch(text, "[^,]+") do
+		local trimmed = string.match(item, "^%s*(.-)%s*$") or ""
+		if trimmed ~= "" then
+			table.insert(list, trimmed)
+		end
+	end
+	return list
+end
+
+-- « Party=2,Speed=1 » -> { Party = 2, Speed = 1 } (valeurs non numériques écartées).
+function RefonteView.ParseCounts(text: unknown): { [string]: number }
+	local map: { [string]: number } = {}
+	for _, item in RefonteView.ParseList(text) do
+		local key, value = string.match(item, "^([%w_]+)=(%-?%d+)$")
+		if key and value then
+			map[key] = tonumber(value) or 0
+		end
+	end
+	return map
+end
+
+-- « Tickets=1:2:1:0,Rental=0:0:0:0 » -> { Tickets = { hired = true, Speed = 2, Kindness = 1, Extra = 0 }, … }.
+function RefonteView.ParseCrew(text: unknown): { [string]: CrewEntry }
+	local map: { [string]: CrewEntry } = {}
+	for _, item in RefonteView.ParseList(text) do
+		local post, hired, speed, kindness, extra = string.match(item, "^(%a+)=(%d):(%d+):(%d+):(%d+)$")
+		if post then
+			map[post] = {
+				hired = hired == "1",
+				Speed = tonumber(speed) or 0,
+				Kindness = tonumber(kindness) or 0,
+				Extra = tonumber(extra) or 0,
+			}
+		end
+	end
+	return map
+end
+
+-- État d'AFFICHAGE d'un bouton : le serveur dit Locked / Open, le client compare le prix au solde.
+function RefonteView.PadClientState(serverState: string, price: number, cents: number): PadClientState
+	if serverState ~= "Open" then
+		return "Locked"
+	end
+	return if cents >= price then "Ready" else "TooExpensive"
+end
+
+-- Secondes avant de pouvoir payer `price` au rythme `perMinute` (centimes / min) ; nil si inconnu ou nul.
+function RefonteView.EtaSeconds(price: number, cents: number, perMinute: number): number?
+	local missing = price - cents
+	if missing <= 0 then
+		return 0
+	end
+	if perMinute <= 0 then
+		return nil
+	end
+	return math.ceil(missing / perMinute * 60)
+end
+
+-- 161 -> « 2:41 » ; 86399 -> « 23:59:59 » ; 9 -> « 9 s ».
+function RefonteView.Clock(seconds: number): string
+	local total = math.max(0, math.floor(seconds + 0.5))
+	if total < 60 then
+		return `{total} s`
+	end
+	local hours = total // 3600
+	local minutes = (total % 3600) // 60
+	local rest = total % 60
+	if hours > 0 then
+		return string.format("%d:%02d:%02d", hours, minutes, rest)
+	end
+	return string.format("%d:%02d", minutes, rest)
+end
+
+-- Prix court des panneaux au sol : 2000 -> « 20 € », 7160 -> « 71,60 € ».
+function RefonteView.MoneyShort(cents: number): string
+	if cents % 100 == 0 then
+		local full = Format.Money(cents)
+		return (string.gsub(full, ",00 €$", " €"))
+	end
+	return Format.Money(cents)
+end
+
+-- ===== Lecture des attributs =====
+
+function RefonteView.Number(name: string): number
+	local value = player:GetAttribute(name)
+	return if typeof(value) == "number" and value == value then value else 0
+end
+
+function RefonteView.Text(name: string): string
+	local value = player:GetAttribute(name)
+	return if typeof(value) == "string" then value else ""
+end
+
+-- Heure du SERVEUR (secondes UNIX) : comparée aux attributs PartyEndsAt, DailyReadyAt, FrontAt.
+function RefonteView.ServerNow(): number
+	local ok, value = pcall(function(): number
+		return Workspace:GetServerTimeNow()
+	end)
+	return if ok then value else os.time()
+end
+
+function RefonteView.Phase(): string
+	local phase = RefonteView.Text(ATTR.Phase)
+	return if phase == "" then "Unknown" else phase
+end
+
+function RefonteView.BoostStock(): { [string]: number }
+	return RefonteView.ParseCounts(player:GetAttribute(ATTR.BoostStock))
+end
+
+-- Secondes restantes d'un boost (0 si inactif).
+function RefonteView.BoostLeft(kind: string): number
+	local name = if kind == "Party" then ATTR.PartyEndsAt else ATTR.SpeedEndsAt
+	local endsAt = RefonteView.Number(name)
+	if endsAt <= 0 then
+		return 0
+	end
+	return math.max(0, endsAt - RefonteView.ServerNow())
+end
+
+function RefonteView.Crew(): { [string]: CrewEntry }
+	return RefonteView.ParseCrew(player:GetAttribute(ATTR.Crew))
+end
+
+function RefonteView.Skills(): { [string]: boolean }
+	local set: { [string]: boolean } = {}
+	for _, id in RefonteView.ParseList(player:GetAttribute(ATTR.Skills)) do
+		set[id] = true
+	end
+	return set
+end
+
+-- Revenu en centimes / min (attribut IncomePerMinute du serveur).
+function RefonteView.Income(): number
+	return RefonteView.Number(ATTR.IncomePerMinute)
+end
+
+-- ===== Monde : boutons au sol et comptoirs du joueur =====
+
+local function pivotOf(model: Instance): Vector3?
+	if model:IsA("Model") then
+		return model:GetPivot().Position
+	elseif model:IsA("BasePart") then
+		return model.Position
+	end
+	return nil
+end
+
+local function owned(model: Instance): boolean
+	local owner = model:GetAttribute(PATTR.OwnerUserId)
+	return owner == nil or owner == player.UserId
+end
+
+-- Boutons au sol (Station/Pad_<PadId>) du joueur.
+function RefonteView.Pads(): { PadInfo }
+	local list: { PadInfo } = {}
+	local station = StationView.Folder()
+	if station == nil then
+		return list
+	end
+	for _, child in station:GetChildren() do
+		local id = child:GetAttribute(PATTR.PadId)
+		if typeof(id) == "string" and owned(child) then
+			local position = pivotOf(child)
+			if position then
+				local price = child:GetAttribute(PATTR.Price)
+				local hold = child:GetAttribute(PATTR.HoldSeconds)
+				local state = child:GetAttribute(PATTR.State)
+				local condition = child:GetAttribute(PATTR.Condition)
+				local lane = child:GetAttribute(PATTR.Lane)
+				local icon = child:GetAttribute(PATTR.Icon)
+				table.insert(list, {
+					id = id,
+					model = child,
+					lane = if typeof(lane) == "string" then lane else "Work",
+					price = if typeof(price) == "number" then price else 0,
+					serverState = if typeof(state) == "string" then state else "Open",
+					condition = if typeof(condition) == "string" then condition else "",
+					holdSeconds = if typeof(hold) == "number" then hold else 0,
+					icon = if typeof(icon) == "string" then icon else "",
+					position = position,
+				})
+			end
+		end
+	end
+	return list
+end
+
+-- Comptoirs (Station/Counter_<Post>) du joueur ; `mat` = tapis de service dans le monde (MatX / MatZ locaux).
+function RefonteView.Counters(): { CounterInfo }
+	local list: { CounterInfo } = {}
+	local station = StationView.Folder()
+	if station == nil then
+		return list
+	end
+	local origin = StationView.Origin()
+	for _, child in station:GetChildren() do
+		local post = child:GetAttribute(CATTR.Post)
+		if typeof(post) == "string" and owned(child) then
+			local position = pivotOf(child)
+			if position then
+				local function num(name: string): number
+					local value = child:GetAttribute(name)
+					return if typeof(value) == "number" and value == value then value else 0
+				end
+				local want = child:GetAttribute(CATTR.FrontWant)
+				local matX, matZ = child:GetAttribute(CATTR.MatX), child:GetAttribute(CATTR.MatZ)
+				local mat: Vector3? = nil
+				if origin and typeof(matX) == "number" and typeof(matZ) == "number" then
+					local point = origin:PointToWorldSpace(Vector3.new(matX, 0, matZ))
+					mat = Vector3.new(point.X, position.Y, point.Z)
+				end
+				table.insert(list, {
+					post = post,
+					model = child,
+					queueLength = num(CATTR.QueueLength),
+					frontAt = num(CATTR.FrontAt),
+					frontWant = if typeof(want) == "string" then want else "",
+					frontPrice = num(CATTR.FrontPrice),
+					patience = num(CATTR.PatienceSeconds),
+					staffed = child:GetAttribute(CATTR.Staffed) == true,
+					staffCount = num(CATTR.StaffCount),
+					position = position,
+					mat = mat,
+				})
+			end
+		end
+	end
+	return list
+end
+
+-- Position des pieds du personnage (nil sans personnage).
+function RefonteView.CharacterPosition(): Vector3?
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	return if root and root:IsA("BasePart") then root.Position else nil
+end
+
+-- Distance horizontale (le relief de la vallée ne compte pas).
+function RefonteView.Flat(a: Vector3, b: Vector3): number
+	return Vector2.new(a.X - b.X, a.Z - b.Z).Magnitude
+end
+
+return table.freeze(RefonteView)

@@ -16,6 +16,12 @@ Theme.Colors = table.freeze({
 	SignalText = Color3.fromHex("FF9A93"), -- texte de refus
 	SignalStroke = Color3.fromHex("FF6B6B"), -- contour de refus
 	Glacier = Color3.fromHex("8FD3FF"), -- informations
+	-- Charte v0.3 de la refonte (docs/ui/REFONTE_UI.md §2) :
+	Wood = Color3.fromHex("8A5A33"), -- cadre des icônes du HUD, des cartes et des fenêtres
+	WoodLight = Color3.fromHex("B9824F"), -- reflet du bois
+	SignRed = Color3.fromHex("C8282E"), -- enseigne des fenêtres, pastille de nouveauté (texte Neige)
+	Glow = Color3.fromHex("6FD0FF"), -- Lueur d'Émile : empreintes, flèche de bord, chevron
+	Locked = Color3.fromHex("7C879B"), -- gris des éléments verrouillés (toujours avec cadenas + condition)
 })
 
 -- Transparence des panneaux qui portent du texte (multipliée par GuiService.PreferredTransparency).

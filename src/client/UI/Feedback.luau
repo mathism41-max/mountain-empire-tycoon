@@ -47,12 +47,34 @@ export type EventName =
 	| "StoryFindMoney" -- trouvaille d'Émile : argent (enveloppe ouverte, pièces, montant)
 	| "StoryFindSouvenir" -- trouvaille d'Émile : souvenir pour le musée
 	| "StoryMission" -- nouvelle mission de l'histoire (ligne du HUD)
+	-- Refonte des 10 premières minutes (docs/ui/REFONTE_UI.md §11 ; DEC-040 à DEC-048) :
+	| "LevelUp" -- passage de niveau du joueur (badge, « Niveau 5 ! +1 ❄ »)
+	| "Serve" -- le joueur encaisse un client au guichet (hauteur montante si on enchaîne : Context.pitch)
+	| "PadAppear" -- un nouveau bouton au sol apparaît (pouf de neige + ding)
+	| "PadReady" -- un bouton devient abordable (lanterne qui s'allume)
+	| "PadHold" -- maintien sur un bouton > 50 € (ton qui monte)
+	| "BuildRise" -- l'objet acheté sort de la neige
+	| "Hire" -- embauche d'un employé
+	| "BoostOn" -- boost activé
+	| "BoostOff" -- boost terminé
+	| "SkillUnlock" -- compétence de l'arbre débloquée
+	| "DailyOpen" -- la fenêtre du cadeau du jour s'ouvre
+	| "BoostGet" -- boost reçu (cadeau, objectif)
+	| "GuideHint" -- indice de guidage (10 s sans achat alors qu'un bouton est abordable)
+	| "UiMove" -- déplacement de la sélection
+	| "UiTab" -- changement d'onglet (L1 / R1)
+	| "UiOpen" -- ouverture d'une fenêtre
+	| "UiClose" -- fermeture d'une fenêtre
+	| "CoinLand" -- pièce arrivée sur le solde (« +5,00 € » en Or, son Coin discret)
+	| "XpFloat" -- « +14 XP » sous le badge de niveau (silencieux)
+	| "HudPop" -- petit rebond silencieux d'un élément du HUD (message, skieurs)
 
 export type Context = {
 	gui: GuiObject?, -- élément d'interface qui « saute » (pop) ou se secoue (refus) ; sert aussi d'ancre au texte
 	worldPosition: Vector3?, -- point du monde : texte flottant et particules à cet endroit
 	text: string?, -- texte flottant déjà mis en forme par l'appelant (« −71,60 € », « Offert », « Niv. 2 »)
 	strength: number?, -- 0..1, multiplie l'effet (ex. 0,5 pour un petit achat) ; 1 par défaut
+	pitch: number?, -- hauteur du son (1 = normale, bornée 0,5..2) : encaissements enchaînés, sans variation aléatoire
 }
 
 export type VisualLevel = "Full" | "Reduced" | "Off"
@@ -403,6 +425,76 @@ local PROFILES: { [EventName]: Profile } = {
 	},
 }
 
+-- Refonte (REFONTE_UI §11) : profils compacts. Sons « neufs » de FeedbackSounds (chaîne vide = silence sans erreur).
+local function simple(
+	visual: "Pop" | "Shake" | "None",
+	pop: number,
+	floatColor: Color3,
+	particles: number,
+	sound: string,
+	group: "Effects" | "Interface",
+	volume: number,
+	cooldown: number,
+	haptic: { Pulse }
+): Profile
+	return {
+		visual = visual,
+		pop = pop,
+		floatColor = floatColor,
+		particles = particles,
+		particleColor = floatColor,
+		sound = sound,
+		group = group,
+		volume = volume,
+		pitchJitter = 0,
+		cooldown = cooldown,
+		haptic = haptic,
+	}
+end
+
+PROFILES.LevelUp = simple("Pop", 0.25, GOLD, 30, "LevelUp", "Effects", 0.9, 0.5, {
+	{ motor = "Small", intensity = 0.3, ms = 60, gapMs = 40 },
+	{ motor = "Large", intensity = 0.55, ms = 160 },
+})
+PROFILES.Serve = simple("Pop", 0.08, GOLD, 0, "Serve", "Effects", 0.75, 0.05, {
+	{ motor = "Small", intensity = 0.22, ms = 40 },
+})
+PROFILES.PadAppear = simple("Pop", 0.1, SNOW, 16, "PadAppear", "Effects", 0.7, 0.3, {})
+PROFILES.PadReady = simple("None", 0, GREEN, 0, "PadReady", "Effects", 0.5, 1.5, {})
+PROFILES.PadHold = simple("None", 0, SNOW, 0, "PadHold", "Effects", 0.6, 0.3, {
+	{ motor = "Small", intensity = 0.15, ms = 120 },
+})
+PROFILES.BuildRise = simple("Pop", 0.1, SNOW, 22, "BuildRise", "Effects", 0.8, 0.5, {
+	{ motor = "Large", intensity = 0.3, ms = 80, gapMs = 120 },
+	{ motor = "Large", intensity = 0.3, ms = 80 },
+})
+PROFILES.Hire = simple("Pop", 0.15, GOLD, 18, "Hire", "Effects", 0.85, 0.5, {
+	{ motor = "Large", intensity = 0.4, ms = 100, gapMs = 60 },
+	{ motor = "Small", intensity = 0.3, ms = 60 },
+})
+PROFILES.BoostOn = simple("Pop", 0.15, GOLD, 0, "BoostOn", "Effects", 0.8, 0.3, {
+	{ motor = "Large", intensity = 0.4, ms = 140 },
+})
+PROFILES.BoostOff = simple("None", 0, SNOW, 0, "BoostOff", "Effects", 0.6, 0.5, {})
+PROFILES.SkillUnlock = simple("Pop", 0.18, ICE, 0, "SkillUnlock", "Interface", 0.8, 0.15, {
+	{ motor = "Small", intensity = 0.3, ms = 60, gapMs = 40 },
+	{ motor = "Large", intensity = 0.45, ms = 110 },
+})
+PROFILES.DailyOpen = simple("None", 0, SNOW, 0, "DailyOpen", "Interface", 0.7, 0.5, {})
+PROFILES.BoostGet = simple("Pop", 0.15, GOLD, 0, "BoostGet", "Effects", 0.8, 0.3, {
+	{ motor = "Small", intensity = 0.3, ms = 80 },
+})
+PROFILES.GuideHint = simple("None", 0, ICE, 0, "GuideHint", "Effects", 0.5, 8, {})
+PROFILES.UiMove = simple("None", 0, SNOW, 0, "UiMove", "Interface", 0.3, 0.04, {})
+PROFILES.UiTab = simple("None", 0, SNOW, 0, "UiTab", "Interface", 0.5, 0.08, {
+	{ motor = "Small", intensity = 0.12, ms = 30 },
+})
+PROFILES.UiOpen = simple("None", 0, SNOW, 0, "UiOpen", "Interface", 0.5, 0.1, {})
+PROFILES.UiClose = simple("None", 0, SNOW, 0, "UiClose", "Interface", 0.45, 0.1, {})
+PROFILES.CoinLand = simple("Pop", 0.1, GOLD, 0, "Coin", "Effects", 0.35, 0.03, {})
+PROFILES.XpFloat = simple("Pop", 0.08, ICE, 0, "", "Interface", 0, 0.2, {})
+PROFILES.HudPop = simple("Pop", 0.08, SNOW, 0, "", "Interface", 0, 0.1, {})
+
 -- ===== Constantes =====
 
 -- "Effect" : HapticEffect (API recommandée par Roblox) avec repli automatique sur SetMotor si la création échoue.
@@ -511,7 +603,7 @@ local function soundFor(key: string, groupName: "Effects" | "Interface"): Sound?
 	return sound
 end
 
-local function playSound(profile: Profile, strength: number)
+local function playSound(profile: Profile, strength: number, pitch: number?)
 	if not settings.sounds then
 		return
 	end
@@ -520,7 +612,9 @@ local function playSound(profile: Profile, strength: number)
 		return
 	end
 	sound.Volume = profile.volume * math.clamp(0.6 + 0.4 * strength, 0, 1)
-	sound.PlaybackSpeed = 1 + (random:NextNumber() * 2 - 1) * profile.pitchJitter
+	sound.PlaybackSpeed = if pitch
+		then math.clamp(pitch, 0.5, 2)
+		else 1 + (random:NextNumber() * 2 - 1) * profile.pitchJitter
 	sound.TimePosition = 0
 	sound:Play()
 end
@@ -867,6 +961,26 @@ Feedback.Events = table.freeze({
 	"StoryFindMoney",
 	"StoryFindSouvenir",
 	"StoryMission",
+	"LevelUp",
+	"Serve",
+	"PadAppear",
+	"PadReady",
+	"PadHold",
+	"BuildRise",
+	"Hire",
+	"BoostOn",
+	"BoostOff",
+	"SkillUnlock",
+	"DailyOpen",
+	"BoostGet",
+	"GuideHint",
+	"UiMove",
+	"UiTab",
+	"UiOpen",
+	"UiClose",
+	"CoinLand",
+	"XpFloat",
+	"HudPop",
 })
 
 -- Joue l'effet complet d'un événement. Nom inconnu ou appel trop rapproché (cooldown) : ignoré sans erreur.
@@ -889,7 +1003,8 @@ function Feedback.Play(eventName: EventName, context: Context?)
 	if not okVisual then
 		warn(`[Feedback] visuel {eventName} : {visualError}`)
 	end
-	pcall(playSound, profile, strength)
+	local pitch = if context and typeof(context.pitch) == "number" then context.pitch else nil
+	pcall(playSound, profile, strength, pitch)
 	pcall(playHaptic, profile, strength)
 end
 

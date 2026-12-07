@@ -1,0 +1,838 @@
+--!strict
+-- RefonteHud : HUD à icônes de la refonte (maquette b) : colonne d'icônes à gauche, solde et skieurs en bas à gauche, boosts à droite, planche « Réveil de la station » et prochain achat en haut, niveau et barre d'XP, une ligne de message, invite contextuelle en bas. Propriétaire : ui-ux.
+-- Spécification : docs/ui/REFONTE_UI.md §3, §7 ; ARBRE_COMPETENCES_XP.md §7 (badge de niveau, barre d'XP, son LevelUp).
+-- Règles :
+-- - Affichage seulement : lit les attributs du joueur (ClientContract.PlayerAttributes : Cents, SkiersPresent, Level,
+--   Xp, XpNeeded, Stars, Phase, PadsBought, PadsTotal, BoostStock, PartyEndsAt, SpeedEndsAt, DailyReadyAt). Attribut
+--   absent (serveur pas encore branché) : élément caché ou valeur neutre, jamais d'erreur.
+-- - Aucun élément n'est sélectionnable (touches directes, glyphe au coin) ; tactile et souris : les icônes sont des
+--   boutons. Les rappels (cadeau, journal, Ma station, Paramètres, boost) sont fournis par Refonte (orchestrateur).
+-- - Guidage permanent (retour du créateur, 2026-12-07) : le prochain achat est TOUJOURS écrit sous la planche
+--   pendant le Réveil (icône, nom, prix).
+-- - Pas de boucle par image : un minuteur à 1 Hz (boosts, cadeau) ; animations par Tween.
+-- - Pas de revenu par seconde (D11, DEC-041) : on montre les skieurs présents.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
+local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
+
+local Components = require(script.Parent:WaitForChild("Components"))
+local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local Icons = require(script.Parent:WaitForChild("Icons"))
+local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
+local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
+local Strings = require(script.Parent:WaitForChild("Strings"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
+
+local C = Theme.Colors
+local S = Strings.Refonte
+local ATTR = ClientContract.PlayerAttributes
+local make = Components.make
+
+local DISPLAY_ORDER = 7 -- au-dessus de MET_Hud, sous les fenêtres modales (Refonte : 12)
+local MARGIN_X = 40
+local MARGIN_Y = 24
+local TILE = 72
+local TOAST_SECONDS = 2.5
+local NAME_SECONDS = 2 -- nom affiché à côté d'une icône la première fois (REFONTE §3)
+
+export type Deps = {
+	input: any?, -- InputController : GetDevice(), DeviceChanged
+	getUiScalePreference: (() -> number)?,
+	uiScaleChanged: any?,
+	onGift: (() -> ())?,
+	onJournal: (() -> ())?,
+	onStation: (() -> ())?,
+	onSettings: (() -> ())?,
+	onBoost: ((kind: string) -> ())?,
+	autoLevelUp: boolean?, -- vrai si aucun ProgressEvent n'arrive : le passage de niveau se déduit de l'attribut Level
+}
+
+export type Prompt = {
+	verb: string, -- « Acheter », « Encaisser », « Améliorer »
+	price: number?, -- centimes (nil : pas de prix)
+	ready: boolean, -- faux : prix en Givre (trop cher) ou invite grisée
+	detail: string?, -- remplace le prix (« Encore 12,40 € », « Reste dessus… »)
+	hold: number?, -- 0..1 : remplissage du maintien (bouton > 50 €)
+	onPress: (() -> ())?, -- tactile / souris : toucher l'invite
+}
+
+export type NextInfo = { icon: string, name: string, price: number?, ready: boolean }
+
+local player = Players.LocalPlayer
+
+local RefonteHud = {}
+
+local deps: Deps = {}
+local screen: Components.ScaledScreen? = nil
+local tiles: { [string]: RefonteKit.IconTile } = {}
+local namesShown: { [string]: boolean } = {}
+
+local balanceFrame: Frame
+local balanceText: TextLabel
+local balanceValue: NumberValue
+local skiersFrame: Frame
+local skiersText: TextLabel
+local skiersDelta: TextLabel
+local boostPills: { [string]: { frame: Frame, time: TextLabel } } = {}
+local boostLabels: { [string]: TextLabel } = {}
+local board: Frame
+local boardFill: Frame
+local boardCount: TextLabel
+local nextChip: Frame
+local nextIcon: Frame
+local nextText: TextLabel
+local toast: TextLabel
+local levelFrame: Frame
+local levelText: TextLabel
+local xpFill: Frame
+local xpText: TextLabel
+local starsText: TextLabel
+local promptButton: TextButton
+local promptKey: RefonteKit.KeyBadge
+local promptVerb: TextLabel
+local promptPrice: TextLabel
+local promptHold: Frame
+local currentPrompt: Prompt? = nil
+
+local toastQueue: { string } = {}
+local toastBusy = false
+local lastLevel = 0
+local lastSkiers = -1
+local visible = true
+
+-- ===== Utilitaires =====
+
+local function device(): RefonteKit.Device
+	return RefonteKit.Device(deps.input)
+end
+
+local function root(): Frame?
+	return if screen then screen.root else nil
+end
+
+local function tile(key: string, y: number, padKey: Enum.KeyCode?, letter: string?, onPress: (() -> ())?)
+	local parent = root() :: Frame
+	local created = RefonteKit.IconTile(parent, key, padKey, letter, {
+		Position = UDim2.fromOffset(MARGIN_X, y),
+		Size = UDim2.fromOffset(TILE, TILE),
+	})
+	created.button.Activated:Connect(function()
+		Feedback.Play("UiConfirm", { gui = created.button })
+		if onPress then
+			onPress()
+		end
+	end)
+	created.button.MouseEnter:Connect(function()
+		created.name.Visible = true
+	end)
+	created.button.MouseLeave:Connect(function()
+		created.name.Visible = false
+	end)
+	local label = (S.Hud :: any)[key]
+	created.name.Text = if typeof(label) == "string" then label else key
+	tiles[key] = created
+	return created
+end
+
+-- Nom à côté de l'icône la première fois qu'elle apparaît (2 s), puis icône seule.
+local function introduce(key: string)
+	local entry = tiles[key]
+	if entry == nil or namesShown[key] then
+		return
+	end
+	namesShown[key] = true
+	entry.name.Visible = true
+	task.delay(NAME_SECONDS, function()
+		entry.name.Visible = false
+	end)
+end
+
+local function refreshKeys()
+	local current = device()
+	for _, entry in tiles do
+		entry.key.set(current)
+	end
+	promptKey.set(current)
+end
+
+-- ===== Solde (montant qui roule, rebond à chaque gain) =====
+
+local function showBalance(value: number)
+	balanceText.Text = Format.Money(math.floor(value + 0.5))
+end
+
+local function refreshBalance()
+	local cents = RefonteView.Number(ATTR.Cents)
+	local previous = balanceValue.Value
+	if math.abs(cents - previous) < 0.5 then
+		return
+	end
+	if Components.reducedMotion() or previous == 0 then
+		balanceValue.Value = cents
+		return
+	end
+	TweenService:Create(balanceValue, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Value = cents,
+	}):Play()
+end
+
+-- ===== Skieurs présents =====
+
+local function refreshSkiers()
+	local value = player:GetAttribute(ATTR.SkiersPresent)
+	if typeof(value) ~= "number" then
+		value = player:GetAttribute(ATTR.VisitorCount)
+	end
+	local count = if typeof(value) == "number" then math.floor(value) else 0
+	skiersText.Text = tostring(count)
+	if lastSkiers >= 0 and count > lastSkiers then
+		skiersDelta.Text = `+{count - lastSkiers}`
+		skiersDelta.Visible = true
+		Feedback.Play("HudPop", { gui = skiersFrame })
+		task.delay(2, function()
+			skiersDelta.Visible = false
+		end)
+	end
+	lastSkiers = count
+end
+
+-- ===== Niveau et XP =====
+
+local function refreshLevel()
+	local level = RefonteView.Number(ATTR.Level)
+	levelFrame.Visible = level > 0
+	if level <= 0 then
+		return
+	end
+	levelText.Text = tostring(level)
+	local xp = RefonteView.Number(ATTR.Xp)
+	local needed = RefonteView.Number(ATTR.XpNeeded)
+	local share = if needed > 0 then math.clamp(xp / needed, 0, 1) else 0
+	Components.tween(xpFill, 0.3, { Size = UDim2.fromScale(share, 1) })
+	xpText.Text = if needed > 0 then `{xp} / {needed}` else ""
+	if lastLevel > 0 and level > lastLevel and deps.autoLevelUp then
+		RefonteHud.LevelUp(level, nil)
+	end
+	lastLevel = level
+end
+
+local function refreshStars()
+	local stars = math.clamp(math.floor(RefonteView.Number(ATTR.Stars)), 0, 3)
+	starsText.Text = string.rep("★", stars) .. string.rep("☆", 3 - stars)
+end
+
+-- ===== Planche « Réveil de la station » =====
+
+local function refreshBoard()
+	local total = RefonteView.Number(ATTR.PadsTotal)
+	local bought = RefonteView.Number(ATTR.PadsBought)
+	local awakening = RefonteView.Phase() == "Awakening" and total > 0
+	board.Visible = awakening and visible
+	nextChip.Visible = nextChip.Visible and awakening
+	if not awakening then
+		return
+	end
+	boardCount.Text = `{bought} / {total}`
+	Components.tween(boardFill, 0.4, { Size = UDim2.fromScale(math.clamp(bought / total, 0, 1), 1) })
+end
+
+-- ===== Boosts (colonne droite, pastilles actives en bas à gauche) =====
+
+local function refreshBoosts()
+	local stock = RefonteView.BoostStock()
+	for _, kind in { "Party", "Speed" } do
+		local left = RefonteView.BoostLeft(kind)
+		local pill = boostPills[kind]
+		pill.frame.Visible = left > 0
+		pill.time.Text = RefonteView.Clock(left)
+		pill.time.TextColor3 = if left <= 10 then C.Lantern else C.Snow
+		local count = stock[kind] or 0
+		local label = boostLabels[kind]
+		label.Text = if left > 0 then RefonteView.Clock(left) else Strings.Fill(S.Hud.StockFree, { n = count })
+		label.TextColor3 = if count > 0 or left > 0 then C.Gold else C.Frost
+		local entry = tiles[kind]
+		entry.button.BackgroundTransparency = if count > 0 or left > 0 then Components.panelTransparency() else 0.4
+	end
+	-- Fête : contour doré du solde pendant l'effet (REFONTE §7).
+	local stroke = balanceFrame:FindFirstChild("Wood") :: UIStroke?
+	if stroke then
+		stroke.Color = if RefonteView.BoostLeft("Party") > 0 then C.Gold else C.Wood
+	end
+end
+
+local function refreshGiftDot()
+	local readyAt = RefonteView.Number(ATTR.DailyReadyAt)
+	local known = player:GetAttribute(ATTR.DailyReadyAt) ~= nil
+	RefonteKit.SetDot(tiles.Gift, if known and readyAt <= RefonteView.ServerNow() then 1 else 0)
+end
+
+-- ===== Message d'une ligne (≤ 30 caractères, 2,5 s, file d'attente) =====
+
+local function nextToast()
+	if toastBusy or #toastQueue == 0 then
+		return
+	end
+	toastBusy = true
+	local text = table.remove(toastQueue, 1) :: string
+	toast.Text = text
+	toast.Visible = visible
+	Feedback.Play("HudPop", { gui = toast })
+	task.delay(TOAST_SECONDS, function()
+		toast.Visible = false
+		toastBusy = false
+		nextToast()
+	end)
+end
+
+-- ===== Construction =====
+
+local function build(playerGui: Instance)
+	local created = Components.scaledScreen(
+		playerGui,
+		"MET_RefonteHud",
+		DISPLAY_ORDER,
+		deps.getUiScalePreference or function(): number
+			return 1
+		end,
+		deps.uiScaleChanged
+	)
+	screen = created
+	local parent = created.root
+
+	-- Colonne gauche : cadeau (croix droite / R), journal (croix gauche / J), Ma station (croix haut / N),
+	-- Paramètres (croix bas / P). Lettres choisies hors A, Q, Z, W, M (AZERTY / QWERTY, REFONTE §12).
+	local columnTop = 150
+	tile("Gift", columnTop, Enum.KeyCode.DPadRight, "R", deps.onGift)
+	tile("Journal", columnTop + 88, Enum.KeyCode.DPadLeft, "J", deps.onJournal)
+	tile("Station", columnTop + 176, Enum.KeyCode.DPadUp, "N", deps.onStation)
+	tile("Settings", columnTop + 264, Enum.KeyCode.DPadDown, "P", deps.onSettings)
+
+	-- Solde (bas gauche).
+	balanceFrame = Components.panel(parent, {
+		Name = "Balance",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, MARGIN_X, 1, -MARGIN_Y),
+		Size = UDim2.fromOffset(280, 72),
+	})
+	RefonteKit.Wood(balanceFrame)
+	Icons.Make(balanceFrame, "Coin", {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromScale(0.04, 0.5),
+		Size = UDim2.fromOffset(48, 48),
+	})
+	balanceText = Components.label(balanceFrame, {
+		Name = "Amount",
+		Position = UDim2.fromOffset(64, 6),
+		Size = UDim2.new(1, -74, 1, -12),
+		FontFace = Theme.Fonts.Bold,
+	}, 40)
+	balanceValue = make("NumberValue", { Name = "BalanceValue", Value = 0 }, balanceFrame) :: NumberValue
+	balanceValue.Changed:Connect(showBalance)
+	showBalance(0)
+
+	-- Skieurs présents (au-dessus du solde).
+	skiersFrame = Components.panel(parent, {
+		Name = "Skiers",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, MARGIN_X, 1, -(MARGIN_Y + 72 + 10)),
+		Size = UDim2.fromOffset(170, 44),
+	})
+	RefonteKit.Wood(skiersFrame, 2)
+	Icons.Make(skiersFrame, "Skier", {
+		Position = UDim2.fromOffset(8, 6),
+		Size = UDim2.fromOffset(32, 32),
+	})
+	skiersText = Components.label(skiersFrame, {
+		Name = "Count",
+		Position = UDim2.fromOffset(46, 4),
+		Size = UDim2.fromOffset(60, 36),
+		FontFace = Theme.Fonts.Bold,
+	}, 28)
+	skiersDelta = Components.label(skiersFrame, {
+		Name = "Delta",
+		Position = UDim2.fromOffset(104, 6),
+		Size = UDim2.fromOffset(60, 32),
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.Pine,
+		Visible = false,
+	}, 24)
+
+	-- Pastilles des boosts actifs (à droite du solde) : icône + minuteur.
+	for index, kind in { "Party", "Speed" } do
+		local pill = Components.panel(parent, {
+			Name = kind .. "Active",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, MARGIN_X + 280 + 12 + (index - 1) * 76, 1, -MARGIN_Y),
+			Size = UDim2.fromOffset(68, 72),
+			Visible = false,
+		})
+		Components.stroke(pill, C.Gold, 2, "Ring")
+		Icons.Make(pill, kind, { Position = UDim2.fromOffset(16, 4), Size = UDim2.fromOffset(36, 36) })
+		local time = Components.label(pill, {
+			Name = "Time",
+			Position = UDim2.fromOffset(2, 42),
+			Size = UDim2.fromOffset(64, 26),
+			FontFace = Theme.Fonts.Bold,
+			TextXAlignment = Enum.TextXAlignment.Center,
+		}, 22)
+		boostPills[kind] = { frame = pill, time = time }
+	end
+
+	-- Colonne droite : boosts gratuits (Fête ×2 et Vitesse) ; toucher = utiliser un boost du stock.
+	for index, kind in { "Party", "Speed" } do
+		local y = 220 + (index - 1) * 120
+		local entry = RefonteKit.IconTile(parent, kind, nil, nil, {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -MARGIN_X, 0, y),
+			Size = UDim2.fromOffset(TILE, TILE),
+		})
+		entry.name.AnchorPoint = Vector2.new(1, 0.5)
+		entry.name.Position = UDim2.new(0, -12, 0.5, 0)
+		entry.name.Text = (S.Hud :: any)[kind]
+		entry.button.Activated:Connect(function()
+			if deps.onBoost then
+				deps.onBoost(kind)
+			end
+		end)
+		entry.button.MouseEnter:Connect(function()
+			entry.name.Visible = true
+		end)
+		entry.button.MouseLeave:Connect(function()
+			entry.name.Visible = false
+		end)
+		tiles[kind] = entry
+		local label = Components.label(parent, {
+			Name = kind .. "Stock",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -(MARGIN_X - 14), 0, y + TILE + 4),
+			Size = UDim2.fromOffset(TILE + 28, 26),
+			BackgroundColor3 = C.NightDeep,
+			BackgroundTransparency = 0.15,
+			FontFace = Theme.Fonts.Bold,
+			TextXAlignment = Enum.TextXAlignment.Center,
+		}, 20)
+		Components.corner(label, 0.4)
+		boostLabels[kind] = label
+	end
+
+	-- Planche « Réveil de la station » (haut centre) + prochain achat (guidage permanent).
+	board = Components.panel(parent, {
+		Name = "Board",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, MARGIN_Y),
+		Size = UDim2.fromOffset(600, 56),
+		BackgroundColor3 = C.Wood,
+		Visible = false,
+	})
+	RefonteKit.Wood(board)
+	Icons.Make(board, "Lantern", { Position = UDim2.fromOffset(12, 10), Size = UDim2.fromOffset(36, 36) })
+	Components.label(board, {
+		Name = "Title",
+		Position = UDim2.fromOffset(54, 10),
+		Size = UDim2.fromOffset(220, 36),
+		FontFace = Theme.Fonts.Bold,
+		Text = S.Hud.Awakening,
+	}, 24)
+	local track = make("Frame", {
+		Name = "Track",
+		Position = UDim2.fromOffset(284, 20),
+		Size = UDim2.fromOffset(170, 16),
+		BackgroundColor3 = C.NightDeep,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+	}, board) :: Frame
+	Components.corner(track, 0.5)
+	boardFill = make("Frame", {
+		Name = "Fill",
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = C.Gold,
+		BorderSizePixel = 0,
+	}, track) :: Frame
+	Components.corner(boardFill, 0.5)
+	boardCount = Components.label(board, {
+		Name = "Count",
+		Position = UDim2.fromOffset(462, 10),
+		Size = UDim2.fromOffset(80, 36),
+		FontFace = Theme.Fonts.Bold,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, 24)
+	local goal = Icons.Make(board, "Notebook", { Position = UDim2.fromOffset(548, 8), Size = UDim2.fromOffset(40, 40) })
+	Icons.Make(goal, "Lock", {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.fromScale(1.1, 1.1),
+		Size = UDim2.fromScale(0.5, 0.5),
+	})
+
+	nextChip = Components.panel(parent, {
+		Name = "Next",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, MARGIN_Y + 64),
+		Size = UDim2.fromOffset(360, 40),
+		Visible = false,
+	})
+	Components.stroke(nextChip, C.Glow, 2, "Glow")
+	nextIcon = Icons.Make(nextChip, "Star", { Position = UDim2.fromOffset(10, 5), Size = UDim2.fromOffset(30, 30) })
+	nextText = Components.label(nextChip, {
+		Name = "Text",
+		Position = UDim2.fromOffset(48, 4),
+		Size = UDim2.new(1, -58, 1, -8),
+		FontFace = Theme.Fonts.Bold,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, 22)
+
+	-- Message d'une ligne (sous le prochain achat).
+	toast = Components.label(parent, {
+		Name = "Toast",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, MARGIN_Y + 112),
+		Size = UDim2.fromOffset(420, 48),
+		BackgroundColor3 = C.Night,
+		BackgroundTransparency = 0.1,
+		FontFace = Theme.Fonts.Bold,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Visible = false,
+	}, 30)
+	Components.corner(toast, 0.3)
+	Components.stroke(toast, C.Gold, 2, "Gold")
+
+	-- Haut droite : niveau (badge + barre d'XP fine) puis étoiles.
+	local stars = Components.panel(parent, {
+		Name = "Stars",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -MARGIN_X, 0, MARGIN_Y),
+		Size = UDim2.fromOffset(140, 56),
+	})
+	RefonteKit.Wood(stars)
+	starsText = Components.label(stars, {
+		Name = "Stars",
+		Size = UDim2.fromScale(1, 1),
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.Gold,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, 34)
+	levelFrame = Components.panel(parent, {
+		Name = "Level",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -(MARGIN_X + 140 + 12), 0, MARGIN_Y),
+		Size = UDim2.fromOffset(190, 56),
+		Visible = false,
+	})
+	RefonteKit.Wood(levelFrame)
+	local badge = make("Frame", {
+		Name = "Badge",
+		Position = UDim2.fromOffset(6, 4),
+		Size = UDim2.fromOffset(48, 48),
+		BackgroundColor3 = C.Gold,
+		BorderSizePixel = 0,
+	}, levelFrame) :: Frame
+	Components.corner(badge, 0.5)
+	levelText = Components.label(badge, {
+		Name = "Value",
+		Size = UDim2.fromScale(1, 1),
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.NightDeep,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, 30)
+	Components.label(levelFrame, {
+		Name = "Caption",
+		Position = UDim2.fromOffset(62, 4),
+		Size = UDim2.fromOffset(40, 22),
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.Frost,
+		Text = "XP",
+	}, 20)
+	xpText = Components.label(levelFrame, {
+		Name = "Xp",
+		Position = UDim2.fromOffset(100, 4),
+		Size = UDim2.fromOffset(82, 22),
+		TextColor3 = C.Frost,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	}, 18)
+	local xpTrack = make("Frame", {
+		Name = "XpTrack",
+		Position = UDim2.fromOffset(62, 32),
+		Size = UDim2.fromOffset(120, 12),
+		BackgroundColor3 = C.NightDeep,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+	}, levelFrame) :: Frame
+	Components.corner(xpTrack, 0.5)
+	xpFill = make("Frame", {
+		Name = "Fill",
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = C.Glacier,
+		BorderSizePixel = 0,
+	}, xpTrack) :: Frame
+	Components.corner(xpFill, 0.5)
+
+	-- Invite contextuelle (bas centre) : « [Carré] Acheter · 20 € ». Tactile : l'invite est un bouton.
+	promptButton = make("TextButton", {
+		Name = "Prompt",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -MARGIN_Y),
+		Size = UDim2.fromOffset(400, 68),
+		BackgroundColor3 = C.Night,
+		BackgroundTransparency = Components.panelTransparency(),
+		BorderSizePixel = 0,
+		AutoButtonColor = true,
+		Text = "",
+		Selectable = false,
+		Visible = false,
+	}, parent) :: TextButton
+	Components.corner(promptButton, 0.3)
+	Components.stroke(promptButton, C.Lantern, 3, "Lantern")
+	promptButton:SetAttribute(Components.BlocksPointer, true)
+	promptKey = RefonteKit.KeyBadge(promptButton, Enum.KeyCode.ButtonX, "E", {
+		Position = UDim2.fromOffset(12, 10),
+		Size = UDim2.fromOffset(48, 48),
+	})
+	promptVerb = Components.label(promptButton, {
+		Name = "Verb",
+		Position = UDim2.fromOffset(70, 8),
+		Size = UDim2.fromOffset(180, 52),
+		FontFace = Theme.Fonts.Bold,
+	}, 32)
+	promptPrice = Components.label(promptButton, {
+		Name = "Price",
+		Position = UDim2.fromOffset(250, 8),
+		Size = UDim2.fromOffset(140, 52),
+		FontFace = Theme.Fonts.Bold,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	}, 30)
+	local holdTrack = make("Frame", {
+		Name = "Hold",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 0, 1, 0),
+		Size = UDim2.new(1, 0, 0, 6),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+	}, promptButton) :: Frame
+	promptHold = make("Frame", {
+		Name = "Fill",
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = C.Lantern,
+		BorderSizePixel = 0,
+	}, holdTrack) :: Frame
+	promptButton.Activated:Connect(function()
+		local prompt = currentPrompt
+		if prompt and prompt.onPress then
+			prompt.onPress()
+		end
+	end)
+end
+
+-- ===== API =====
+
+function RefonteHud.Init(dependencies: Deps)
+	if screen then
+		return
+	end
+	deps = dependencies
+	local playerGui = player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui")
+	build(playerGui)
+	local gui = (screen :: Components.ScaledScreen).gui
+	gui.Enabled = true
+
+	local watched: { [string]: () -> () } = {
+		[ATTR.Cents] = refreshBalance,
+		[ATTR.SkiersPresent] = refreshSkiers,
+		[ATTR.VisitorCount] = refreshSkiers,
+		[ATTR.Level] = refreshLevel,
+		[ATTR.Xp] = refreshLevel,
+		[ATTR.XpNeeded] = refreshLevel,
+		[ATTR.Stars] = refreshStars,
+		[ATTR.Phase] = refreshBoard,
+		[ATTR.PadsBought] = refreshBoard,
+		[ATTR.PadsTotal] = refreshBoard,
+		[ATTR.BoostStock] = refreshBoosts,
+		[ATTR.PartyEndsAt] = refreshBoosts,
+		[ATTR.SpeedEndsAt] = refreshBoosts,
+		[ATTR.DailyReadyAt] = refreshGiftDot,
+	}
+	for name, refresh in watched do
+		player:GetAttributeChangedSignal(name):Connect(refresh)
+	end
+	refreshBalance()
+	refreshSkiers()
+	refreshLevel()
+	lastLevel = RefonteView.Number(ATTR.Level)
+	refreshStars()
+	refreshBoard()
+	refreshBoosts()
+	refreshGiftDot()
+	refreshKeys()
+	Components.connect(deps.input, "DeviceChanged", refreshKeys)
+	for _, key in { "Gift", "Journal", "Station", "Settings" } do
+		introduce(key)
+	end
+	-- Minuteurs (boosts, cadeau prêt) : 1 fois par seconde, pas de boucle par image.
+	task.spawn(function()
+		while screen ~= nil do
+			task.wait(1)
+			local ok, err = pcall(function()
+				refreshBoosts()
+				refreshGiftDot()
+			end)
+			if not ok then
+				warn(`[RefonteHud] {err}`)
+			end
+		end
+	end)
+end
+
+-- Cache tout le HUD (cinématique, fenêtre modale) ; les données continuent d'être suivies.
+function RefonteHud.SetVisible(value: boolean)
+	visible = value
+	if screen then
+		screen.gui.Enabled = value
+	end
+	refreshBoard()
+end
+
+-- Invite contextuelle du bas (nil : cachée).
+function RefonteHud.SetPrompt(prompt: Prompt?)
+	currentPrompt = prompt
+	if prompt == nil then
+		promptButton.Visible = false
+		return
+	end
+	promptButton.Visible = true
+	promptVerb.Text = prompt.verb
+	if prompt.detail then
+		promptPrice.Text = prompt.detail
+	elseif prompt.price then
+		promptPrice.Text = if prompt.price <= 0 then S.Prompt.Free else RefonteView.MoneyShort(prompt.price)
+	else
+		promptPrice.Text = ""
+	end
+	promptPrice.TextColor3 = if prompt.ready then C.Pine else C.Frost
+	promptVerb.TextColor3 = if prompt.ready then C.Snow else C.Frost
+	promptHold.Size = UDim2.fromScale(math.clamp(prompt.hold or 0, 0, 1), 1)
+	promptKey.set(device())
+end
+
+-- Secousse de l'invite (achat refusé : trop cher).
+function RefonteHud.ShakePrompt()
+	Feedback.Play("Refuse", { gui = promptButton })
+end
+
+function RefonteHud.Toast(text: string)
+	if #toastQueue >= 3 then
+		table.remove(toastQueue, 1)
+	end
+	table.insert(toastQueue, text)
+	nextToast()
+end
+
+-- Prochain achat conseillé (guidage permanent), nil : caché.
+function RefonteHud.SetNext(info: NextInfo?)
+	if info == nil or RefonteView.Phase() ~= "Awakening" then
+		nextChip.Visible = false
+		return
+	end
+	Icons.Set(nextIcon, info.icon)
+	local cents = info.price
+	if cents == nil then
+		nextText.Text = info.name
+	else
+		local price = if cents <= 0 then S.Prompt.Free else RefonteView.MoneyShort(cents)
+		nextText.Text = `{info.name} · {price}`
+	end
+	nextText.TextColor3 = if info.ready then C.Pine else C.Snow
+	nextChip.Visible = visible
+end
+
+function RefonteHud.SetDot(key: string, count: number)
+	local entry = tiles[key]
+	if entry then
+		RefonteKit.SetDot(entry, count)
+	end
+end
+
+function RefonteHud.Introduce(key: string)
+	introduce(key)
+end
+
+-- Cadre du solde (cible des pièces qui volent, pop des gains).
+function RefonteHud.BalanceGui(): GuiObject?
+	return balanceFrame
+end
+
+function RefonteHud.TileGui(key: string): GuiObject?
+	local entry = tiles[key]
+	return if entry then entry.button else nil
+end
+
+-- Pièce qui saute de `from` (pixels écran absolus) vers le solde, puis « +5,00 € » en Or sous le solde.
+-- `small` : pièce d'un employé (plus petite, sans texte).
+function RefonteHud.FlyCoin(from: Vector2, cents: number, small: boolean?)
+	local parent = root()
+	if parent == nil or not visible then
+		return
+	end
+	local scale = (screen :: Components.ScaledScreen).scale.Scale
+	local origin = parent.AbsolutePosition
+	local function toLocal(point: Vector2): Vector2
+		return (point - origin) / math.max(scale, 0.01)
+	end
+	local target = toLocal(balanceFrame.AbsolutePosition + Vector2.new(36, balanceFrame.AbsoluteSize.Y / 2))
+	local start = toLocal(from)
+	local size = if small then 26 else 40
+	local coin = Icons.Make(parent, "Coin", {
+		Name = "FlyingCoin",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(start.X, start.Y),
+		Size = UDim2.fromOffset(size, size),
+		ZIndex = 30,
+	})
+	local function land()
+		coin:Destroy()
+		if not small then
+			Feedback.Play("CoinLand", { gui = balanceFrame, text = `+{Format.Money(cents)}` })
+		end
+	end
+	if Components.reducedMotion() then
+		land()
+		return
+	end
+	-- Arc : courbe de Bézier quadratique (sommet au-dessus du point le plus haut), 0,5 s.
+	local control = Vector2.new((start.X + target.X) / 2, math.min(start.Y, target.Y) - 160)
+	local progress = make("NumberValue", { Value = 0 }, coin) :: NumberValue
+	progress.Changed:Connect(function(t: number)
+		local a = start:Lerp(control, t)
+		local b = control:Lerp(target, t)
+		local point = a:Lerp(b, t)
+		coin.Position = UDim2.fromOffset(point.X, point.Y)
+	end)
+	local tween = TweenService:Create(progress, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.In), {
+		Value = 1,
+	})
+	tween.Completed:Connect(land)
+	tween:Play()
+end
+
+-- « +14 XP » qui monte sous le badge de niveau.
+function RefonteHud.FloatXp(xp: number)
+	if xp <= 0 or not levelFrame.Visible then
+		return
+	end
+	Feedback.Play("XpFloat", { gui = levelFrame, text = Strings.Fill(S.Hud.XpGain, { xp = xp }) })
+end
+
+-- Passage de niveau : badge qui saute, son LevelUp, « Niveau 5 ! +1 ❄ ».
+function RefonteHud.LevelUp(level: number, points: number?)
+	refreshLevel()
+	lastLevel = math.max(lastLevel, level)
+	Feedback.Play("LevelUp", { gui = levelFrame })
+	local text = if points and points > 0
+		then Strings.Fill(S.Hud.LevelUp, { level = level, points = points })
+		else Strings.Fill(S.Hud.LevelUpPlain, { level = level })
+	RefonteHud.Toast(text)
+end
+
+return RefonteHud

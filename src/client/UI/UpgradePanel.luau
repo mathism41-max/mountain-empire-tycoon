@@ -1,0 +1,452 @@
+--!strict
+-- UpgradePanel : sous-améliorations d'un bâtiment (maquette c) : panneau à droite, lignes de pastilles ●●○○○ avec effet et prix, barre « Niveau 2 : x / N », ligne dorée « Passer au niveau 2 ». Propriétaire : ui-ux.
+-- Spécification : docs/ui/REFONTE_UI.md §8 ; ARBRE_COMPETENCES_XP.md §3.4 ; DEC-041 (toujours quelque chose à améliorer).
+-- Contrats : BuildingAttributes.Steps (« ligne=n »), Level, BuildingId (installations fixes : UpgradeRules.FixtureKind),
+-- Kind ; LiftAttributes.LiftId / LiftKind ; Remotes StepBuy(objectId, line) et BuildUpgrade(objectId) (niveau suivant).
+-- Prix affichés : UpgradeRules.CheckStep (Config, remise de l'arbre plafonnée) ; le serveur recalcule et décide.
+-- Ouverture : Carré devant un bâtiment qui a des lignes (invite « [Carré] Améliorer », priorité la plus basse) ; le
+-- bâtiment reste visible à gauche. Touches : croix haut / bas = ligne, Croix = acheter, Rond = fermer, L1 / R1 =
+-- bâtiment précédent / suivant.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
+local SkillTreeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SkillTreeRules"))
+local UpgradeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("UpgradeRules"))
+
+local Components = require(script.Parent:WaitForChild("Components"))
+local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local Icons = require(script.Parent:WaitForChild("Icons"))
+local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
+local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
+local StationView = require(script.Parent:WaitForChild("StationView"))
+local Strings = require(script.Parent:WaitForChild("Strings"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
+
+local C = Theme.Colors
+local U = Strings.Refonte.Upgrades
+local ATTR = ClientContract.PlayerAttributes
+local BATTR = ClientContract.BuildingAttributes
+local LATTR = ClientContract.LiftAttributes
+local make = Components.make
+
+local DISPLAY_ORDER = 12
+local TICK = 0.25
+local OFFER_RADIUS = 18 -- studs
+local MAX_LINES = 5
+local ROW_H = 66
+
+export type Deps = {
+	send: (name: string, ...any) -> boolean,
+	isBlocked: () -> boolean,
+	hud: any?,
+	input: any?,
+	getUiScalePreference: (() -> number)?,
+	uiScaleChanged: any?,
+}
+
+export type Target = { id: number, kind: string, model: Instance, position: Vector3 }
+
+type Row = {
+	frame: Frame,
+	icon: Frame,
+	name: TextLabel,
+	dots: TextLabel,
+	effect: TextLabel,
+	buy: TextButton,
+	line: string,
+}
+
+local player = Players.LocalPlayer
+
+local UpgradePanel = {}
+
+local deps: Deps
+local started = false
+local window: RefonteKit.Window? = nil
+local rows: { Row } = {}
+local levelBar: Frame
+local levelText: TextLabel
+local levelUp: TextButton
+local offer: Target? = nil
+local current: Target? = nil
+local pending = false
+
+-- ===== Lecture de la station =====
+
+local function describe(child: Instance): Target?
+	if not child:IsA("Model") then
+		return nil
+	end
+	local owner = child:GetAttribute(BATTR.OwnerUserId)
+	if owner ~= nil and owner ~= player.UserId then
+		return nil
+	end
+	local id = child:GetAttribute(BATTR.BuildingId)
+	local kind: string? = nil
+	if typeof(id) == "number" then
+		kind = UpgradeRules.FixtureKind(id)
+		if kind == nil then
+			local value = child:GetAttribute(BATTR.Kind)
+			kind = if typeof(value) == "string" then value else nil
+		end
+	else
+		id = child:GetAttribute(LATTR.LiftId)
+		if typeof(id) == "number" then
+			local value = child:GetAttribute(LATTR.LiftKind)
+			kind = if typeof(value) == "string" then value else "TBar"
+		end
+	end
+	if typeof(id) ~= "number" or kind == nil or UpgradeRules.Target(kind) == nil then
+		return nil
+	end
+	return { id = id, kind = kind, model = child, position = child:GetPivot().Position }
+end
+
+local function targets(): { Target }
+	local list: { Target } = {}
+	local station = StationView.Folder()
+	if station == nil then
+		return list
+	end
+	for _, child in station:GetChildren() do
+		local target = describe(child)
+		if target then
+			table.insert(list, target)
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.id < b.id
+	end)
+	return list
+end
+
+local function treeTotals(): { [string]: number }
+	local owned: { [string]: number } = {}
+	for id in RefonteView.Skills() do
+		owned[id] = 1
+	end
+	return SkillTreeRules.Totals(owned)
+end
+
+-- ===== Rendu =====
+
+local function dots(count: number, total: number): string
+	return string.rep("●", count) .. string.rep("○", math.max(0, total - count))
+end
+
+local function render()
+	local target = current
+	local win = window
+	if target == nil or win == nil then
+		return
+	end
+	local spec = UpgradeRules.Target(target.kind)
+	if spec == nil then
+		return
+	end
+	local levelValue = target.model:GetAttribute(BATTR.Level)
+	local level = if typeof(levelValue) == "number" then levelValue else 1
+	local lines = RefonteView.ParseCounts(target.model:GetAttribute(BATTR.Steps))
+	local kindName = (U.Kinds :: any)[target.kind] or target.kind
+	win.title.Text = `{kindName} · {Strings.Fill(Strings.Refonte.Crew.Level, { level = level })}`
+	local cents = RefonteView.Number(ATTR.Cents)
+	local stars = RefonteView.Number(ATTR.Stars)
+	local discount = UpgradeRules.Discount(spec.family, treeTotals())
+	for index, row in rows do
+		local line = spec.lines[index]
+		row.frame.Visible = line ~= nil
+		row.buy.Selectable = line ~= nil
+		if line then
+			row.line = line.id
+			local count = math.clamp(lines[line.id] or 0, 0, #line.steps)
+			row.name.Text = (U.Lines :: any)[line.id] or line.id
+			row.dots.Text = dots(count, #line.steps)
+			row.effect.Text = (U.Effects :: any)[line.effect] or ""
+			Icons.Set(row.icon, Icons.ForEffect(line.effect))
+			local ok, refusal, price = UpgradeRules.CheckStep({
+				kind = target.kind,
+				line = line.id,
+				current = count,
+				level = level,
+				stars = stars,
+				discount = discount,
+			})
+			if refusal == "Cap" then
+				row.buy.Text = "✔"
+				row.buy.BackgroundColor3 = C.Locked
+			elseif refusal == "Locked" then
+				row.buy.Text = if line.stars and stars < line.stars
+					then "🔒 " .. string.rep("★", line.stars)
+					else "🔒 " .. Strings.Fill(Strings.Refonte.Crew.Level, { level = line.minLevel or 2 })
+				row.buy.BackgroundColor3 = C.Locked
+			elseif ok and price then
+				row.buy.Text = RefonteView.MoneyShort(price)
+				row.buy.BackgroundColor3 = if cents >= price then C.Pine else C.Locked
+			end
+		end
+	end
+	local nextLevel, full = UpgradeRules.NextLevel(spec, lines, level)
+	levelBar.Visible = nextLevel ~= nil
+	levelUp.Visible = nextLevel ~= nil and full
+	levelUp.Selectable = levelUp.Visible
+	if nextLevel then
+		local done = UpgradeRules.LevelSteps(spec, lines)
+		levelText.Text =
+			Strings.Fill(U.LevelBar, { level = nextLevel.level, done = done, total = nextLevel.stepsRequired })
+		local fill = levelBar:FindFirstChild("Fill") :: Frame?
+		if fill then
+			local share = if nextLevel.stepsRequired > 0 then math.clamp(done / nextLevel.stepsRequired, 0, 1) else 1
+			Components.tween(fill, 0.25, { Size = UDim2.fromScale(share, 1) })
+		end
+		levelUp.Text =
+			`{Strings.Fill(U.LevelUp, { level = nextLevel.level })} · {RefonteView.MoneyShort(nextLevel.price)}`
+	end
+end
+
+local function send(name: string, ...: any)
+	if pending then
+		return
+	end
+	pending = true
+	task.delay(2, function()
+		pending = false
+	end)
+	if not deps.send(name, ...) then
+		pending = false
+		Feedback.Play("Refuse")
+		Components.call(deps.hud, "Toast", Strings.Errors.Unavailable)
+	end
+end
+
+local function cycle(direction: number)
+	local list = targets()
+	if #list == 0 or current == nil then
+		return
+	end
+	local index = 1
+	for position, target in list do
+		if target.id == (current :: Target).id then
+			index = position
+		end
+	end
+	local nextIndex = ((index - 1 + direction) % #list) + 1
+	current = list[nextIndex]
+	Feedback.Play("UiTab")
+	render()
+	if window and rows[1] then
+		window.select(rows[1].buy)
+	end
+end
+
+local function build(playerGui: Instance)
+	local screen = Components.scaledScreen(
+		playerGui,
+		"MET_RefonteUpgrades",
+		DISPLAY_ORDER,
+		deps.getUiScalePreference or function(): number
+			return 1
+		end,
+		deps.uiScaleChanged
+	)
+	screen.gui.Enabled = true
+	local win = RefonteKit.Window(screen.root, "Upgrades", Vector2.new(500, 40 + MAX_LINES * ROW_H + 150), {
+		onTab = cycle,
+		onClose = function()
+			current = nil
+		end,
+	}, true)
+	window = win
+	for index = 1, MAX_LINES do
+		local frame = make("Frame", {
+			Name = `Line{index}`,
+			Position = UDim2.fromOffset(0, 16 + (index - 1) * ROW_H),
+			Size = UDim2.new(1, 0, 0, ROW_H - 8),
+			BackgroundColor3 = C.NightDeep,
+			BackgroundTransparency = 0.2,
+			BorderSizePixel = 0,
+			ZIndex = 22,
+		}, win.body) :: Frame
+		Components.corner(frame, 0.2)
+		local icon = Icons.Make(
+			frame,
+			"Star",
+			{ Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(40, 40), ZIndex = 23 }
+		)
+		local name = Components.label(frame, {
+			Name = "Name",
+			Position = UDim2.fromOffset(56, 4),
+			Size = UDim2.fromOffset(200, 26),
+			FontFace = Theme.Fonts.Bold,
+			ZIndex = 23,
+		}, 22)
+		local dotsLabel = Components.label(frame, {
+			Name = "Dots",
+			Position = UDim2.fromOffset(56, 30),
+			Size = UDim2.fromOffset(120, 24),
+			FontFace = Theme.Fonts.Bold,
+			TextColor3 = C.Gold,
+			ZIndex = 23,
+		}, 20)
+		local effect = Components.label(frame, {
+			Name = "Effect",
+			Position = UDim2.fromOffset(180, 30),
+			Size = UDim2.fromOffset(120, 24),
+			TextColor3 = C.Pine,
+			ZIndex = 23,
+		}, 18)
+		local buy = RefonteKit.Button(frame, "", C.Pine, {
+			Name = "Buy",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -8, 0.5, 0),
+			Size = UDim2.fromOffset(130, 44),
+			TextColor3 = C.NightDeep,
+			ZIndex = 24,
+		})
+		local row: Row =
+			{ frame = frame, icon = icon, name = name, dots = dotsLabel, effect = effect, buy = buy, line = "" }
+		buy.Activated:Connect(function()
+			if current and row.line ~= "" then
+				send("StepBuy", (current :: Target).id, row.line)
+			end
+		end)
+		rows[index] = row
+	end
+	levelBar = make("Frame", {
+		Name = "LevelBar",
+		Position = UDim2.fromOffset(0, 24 + MAX_LINES * ROW_H),
+		Size = UDim2.new(1, 0, 0, 24),
+		BackgroundColor3 = C.NightDeep,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 22,
+	}, win.body) :: Frame
+	Components.corner(levelBar, 0.5)
+	local fill = make("Frame", {
+		Name = "Fill",
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = C.Gold,
+		BorderSizePixel = 0,
+		ZIndex = 22,
+	}, levelBar) :: Frame
+	Components.corner(fill, 0.5)
+	levelText = Components.label(levelBar, {
+		Name = "Text",
+		Size = UDim2.fromScale(1, 1),
+		FontFace = Theme.Fonts.Bold,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		ZIndex = 23,
+	}, 18)
+	levelUp = RefonteKit.Button(win.body, "", C.Gold, {
+		Name = "LevelUp",
+		Position = UDim2.fromOffset(0, 58 + MAX_LINES * ROW_H),
+		Size = UDim2.new(1, 0, 0, 56),
+		TextColor3 = C.NightDeep,
+		Visible = false,
+		ZIndex = 24,
+	})
+	levelUp.Activated:Connect(function()
+		if current then
+			send("BuildUpgrade", (current :: Target).id)
+		end
+	end)
+end
+
+local function step()
+	if deps.isBlocked() then
+		offer = nil
+		return
+	end
+	local feet = RefonteView.CharacterPosition()
+	if feet == nil then
+		offer = nil
+		return
+	end
+	local best: Target? = nil
+	local bestDistance = OFFER_RADIUS
+	for _, target in targets() do
+		local distance = RefonteView.Flat(feet, target.position)
+		if distance < bestDistance then
+			best, bestDistance = target, distance
+		end
+	end
+	offer = best
+end
+
+-- ===== API =====
+
+function UpgradePanel.Init(dependencies: Deps)
+	if started then
+		return
+	end
+	started = true
+	deps = dependencies
+	local playerGui = player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui")
+	build(playerGui)
+	player:GetAttributeChangedSignal(ATTR.Cents):Connect(function()
+		if window and window.isOpen() then
+			render()
+		end
+	end)
+	task.spawn(function()
+		while started do
+			local ok, err = pcall(step)
+			if not ok then
+				warn(`[UpgradePanel] {err}`)
+			end
+			task.wait(TICK)
+		end
+	end)
+end
+
+-- Bâtiment améliorable le plus proche (invite « [Carré] Améliorer »), nil sinon.
+function UpgradePanel.GetOffer(): Target?
+	return offer
+end
+
+function UpgradePanel.OpenOffer()
+	local target = offer
+	local win = window
+	if target == nil or win == nil then
+		return
+	end
+	current = target
+	render()
+	win.open(rows[1] and rows[1].buy)
+end
+
+function UpgradePanel.Close()
+	if window then
+		window.close()
+	end
+end
+
+-- Réponses : StepBuy, BuildUpgrade.
+function UpgradePanel.OnResult(result: any)
+	pending = false
+	if window == nil or not window.isOpen() then
+		return
+	end
+	if result.ok then
+		if result.action == "BuildUpgrade" then
+			Feedback.Play("Star", { gui = levelUp })
+		else
+			local row: Row? = nil
+			for _, candidate in rows do
+				if candidate.line == result.line then
+					row = candidate
+				end
+			end
+			Feedback.Play("Upgrade", { gui = if row then row.buy else nil })
+		end
+	else
+		Feedback.Play("Refuse")
+		Components.call(deps.hud, "Toast", Strings.RefonteError(result.error))
+	end
+	-- L'attribut Steps arrive juste après la réponse.
+	task.delay(0.15, render)
+end
+
+return UpgradePanel

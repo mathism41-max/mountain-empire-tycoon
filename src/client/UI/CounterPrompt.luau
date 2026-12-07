@@ -1,0 +1,315 @@
+--!strict
+-- CounterPrompt : guichet tenu par le joueur (maquette f) : bulle du premier client (demande, prix, patience), file « +4 », invite « [Carré] Encaisser » sur le tapis de service, pièce qui saute vers le solde. Propriétaire : ui-ux.
+-- Spécification : docs/ui/REFONTE_UI.md §6 bis ; DEC-042 ; ARBRE §3.5, §3.6 (patience infinie avant la 1re embauche,
+-- puis 60 s) ; DEC-046 (Léa). Contrat : ClientContract.CounterAttributes (Model Station/Counter_<Post>).
+-- Règles :
+-- - Intention seulement : Activate envoie CounterServe(post) par le rappel `send` ; le serveur décide de tout (tapis,
+--   client présent, prix, Fête). Personne au comptoir : rien n'est envoyé, aucun son (REFONTE §6 bis).
+-- - Une pression = un client. Retour à la réponse du serveur : pièce en arc vers le solde, « +5,00 € » en Or, son de
+--   caisse dont la hauteur monte un peu si l'on enchaîne vite, petite vibration.
+-- - Patience : anneau animé par UN Tween à chaque changement d'attribut (aucune boucle par image) ; 0 = infinie
+--   (barre pleine, fixe). Joueur loin et poste sans employé : la bulle passe en « … ».
+-- - Lecture du tapis 5 fois par seconde (distance horizontale au repère MatX / MatZ).
+
+local GuiService = game:GetService("GuiService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
+
+local Components = require(script.Parent:WaitForChild("Components"))
+local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local Icons = require(script.Parent:WaitForChild("Icons"))
+local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
+local Strings = require(script.Parent:WaitForChild("Strings"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
+
+local C = Theme.Colors
+local S = Strings.Refonte
+local make = Components.make
+
+local TICK = 0.2
+local MAT_RADIUS = 5 -- studs : « sur le tapis » (le serveur garde sa propre distance)
+local AWAY_DISTANCE = 45 -- studs : au-delà, la bulle passe en « … » (poste sans employé)
+local CHAIN_SECONDS = 1.5 -- encaissements enchaînés : la hauteur du son monte
+local CHAIN_STEP = 0.03
+local CHAIN_MAX = 8
+local FOLDER_NAME = "MET_RefonteClient"
+
+export type Deps = {
+	send: (name: string, ...any) -> boolean,
+	isBlocked: () -> boolean,
+	hud: any?, -- RefonteHud : FlyCoin, Toast
+}
+
+export type Offer = { post: string, ready: boolean, position: Vector3, staffed: boolean }
+
+type BubbleView = {
+	anchor: Part,
+	gui: BillboardGui,
+	icon: Frame,
+	price: TextLabel,
+	queue: TextLabel,
+	fill: Frame,
+	shown: string,
+	patienceKey: string,
+}
+
+local CounterPrompt = {}
+
+local deps: Deps
+local started = false
+local bubbles: { [string]: BubbleView } = {}
+local positions: { [string]: Vector3 } = {}
+local offer: Offer? = nil
+local chain = 0
+local lastServe = 0
+
+local function clientFolder(): Folder
+	local existing = Workspace:FindFirstChild(FOLDER_NAME)
+	if existing and existing:IsA("Folder") then
+		return existing
+	end
+	local created = Instance.new("Folder")
+	created.Name = FOLDER_NAME
+	created.Parent = Workspace
+	return created
+end
+
+local function createBubble(post: string, position: Vector3): BubbleView
+	local anchor = Instance.new("Part")
+	anchor.Name = "CounterAnchor_" .. post
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.CastShadow = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
+	anchor.CFrame = CFrame.new(position)
+	anchor.Parent = clientFolder()
+	local gui = make("BillboardGui", {
+		Name = "Bubble",
+		Adornee = anchor,
+		AlwaysOnTop = true,
+		LightInfluence = 0,
+		MaxDistance = 160,
+		Size = UDim2.fromOffset(200, 84),
+		StudsOffsetWorldSpace = Vector3.new(0, 10, 0),
+		Enabled = false,
+	}, anchor) :: BillboardGui
+	local panel = make("Frame", {
+		Name = "Panel",
+		Size = UDim2.new(1, 0, 0, 70),
+		BackgroundColor3 = C.Snow,
+		BorderSizePixel = 0,
+	}, gui) :: Frame
+	Components.corner(panel, 0.3)
+	Components.stroke(panel, C.NightDeep, 2, "Outline")
+	local icon = Icons.Make(panel, "Pass", { Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(46, 46) })
+	local price = Components.label(panel, {
+		Name = "Price",
+		Position = UDim2.fromOffset(62, 6),
+		Size = UDim2.fromOffset(100, 50),
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.NightDeep,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, 32)
+	local queue = Components.label(panel, {
+		Name = "Queue",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -4, 0, 4),
+		Size = UDim2.fromOffset(38, 24),
+		BackgroundColor3 = C.Night,
+		BackgroundTransparency = 0,
+		FontFace = Theme.Fonts.Bold,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, 18)
+	Components.corner(queue, 0.4)
+	local track = make("Frame", {
+		Name = "Patience",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -6),
+		Size = UDim2.new(0.84, 0, 0, 7),
+		BackgroundColor3 = C.Frost,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+	}, panel) :: Frame
+	Components.corner(track, 0.5)
+	local fill = make("Frame", {
+		Name = "Fill",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = C.Pine,
+		BorderSizePixel = 0,
+	}, track) :: Frame
+	Components.corner(fill, 0.5)
+	-- Petite pointe de bulle, vers le client.
+	local tip = make("Frame", {
+		Name = "Tip",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, 70),
+		Size = UDim2.fromOffset(16, 16),
+		Rotation = 45,
+		BackgroundColor3 = C.Snow,
+		BorderSizePixel = 0,
+		ZIndex = 0,
+	}, gui)
+	tip.ZIndex = 0
+	return {
+		anchor = anchor,
+		gui = gui,
+		icon = icon,
+		price = price,
+		queue = queue,
+		fill = fill,
+		shown = "",
+		patienceKey = "",
+	}
+end
+
+-- Patience : un Tween de la part restante jusqu'à 0 (relancé seulement si FrontAt ou la patience changent).
+local function animatePatience(view: BubbleView, counter: RefonteView.CounterInfo)
+	local key = `{counter.frontAt}|{counter.patience}`
+	if key == view.patienceKey then
+		return
+	end
+	view.patienceKey = key
+	if counter.patience <= 0 or counter.frontAt <= 0 then
+		view.fill.Size = UDim2.fromScale(1, 1)
+		view.fill.BackgroundColor3 = C.Pine
+		return
+	end
+	local left = math.max(0, counter.patience - (RefonteView.ServerNow() - counter.frontAt))
+	view.fill.Size = UDim2.fromScale(left / counter.patience, 1)
+	view.fill.BackgroundColor3 = C.Gold
+	if left > 0 and not Components.reducedMotion() then
+		TweenService:Create(view.fill, TweenInfo.new(left, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(0, 1) })
+			:Play()
+	end
+end
+
+local function render(view: BubbleView, counter: RefonteView.CounterInfo, away: boolean, blocked: boolean)
+	local hasClient = counter.frontAt > 0 and counter.frontWant ~= ""
+	view.gui.Enabled = hasClient and not blocked
+	if not hasClient then
+		view.patienceKey = ""
+		return
+	end
+	local waiting = counter.queueLength - 1
+	local key = `{counter.frontWant}|{counter.frontPrice}|{waiting}|{away}`
+	if key ~= view.shown then
+		view.shown = key
+		Icons.Set(view.icon, counter.frontWant)
+		view.price.Text = if away then S.Counter.Away else RefonteView.MoneyShort(counter.frontPrice)
+		view.queue.Visible = waiting > 0
+		view.queue.Text = Strings.Fill(S.Counter.Queue, { n = waiting })
+	end
+	animatePatience(view, counter)
+end
+
+local function step()
+	local blocked = deps.isBlocked()
+	local feet = RefonteView.CharacterPosition()
+	local seen: { [string]: boolean } = {}
+	local best: Offer? = nil
+	for _, counter in RefonteView.Counters() do
+		seen[counter.post] = true
+		positions[counter.post] = counter.position
+		local view = bubbles[counter.post]
+		if view == nil then
+			view = createBubble(counter.post, counter.position)
+			bubbles[counter.post] = view
+		else
+			view.anchor.CFrame = CFrame.new(counter.position)
+		end
+		local distance = if feet then RefonteView.Flat(feet, counter.position) else math.huge
+		render(view, counter, not counter.staffed and distance > AWAY_DISTANCE, blocked)
+		local mat = counter.mat or counter.position
+		if feet and not blocked and RefonteView.Flat(feet, mat) < MAT_RADIUS then
+			best = {
+				post = counter.post,
+				ready = counter.frontAt > 0,
+				position = counter.position,
+				staffed = counter.staffed,
+			}
+		end
+	end
+	for post, view in bubbles do
+		if not seen[post] then
+			view.anchor:Destroy()
+			bubbles[post] = nil
+		end
+	end
+	offer = best
+end
+
+-- ===== API =====
+
+function CounterPrompt.Init(dependencies: Deps)
+	if started then
+		return
+	end
+	started = true
+	deps = dependencies
+	task.spawn(function()
+		while started do
+			local ok, err = pcall(step)
+			if not ok then
+				warn(`[CounterPrompt] {err}`)
+			end
+			task.wait(TICK)
+		end
+	end)
+end
+
+-- Tapis de service sous les pieds (priorité la plus haute de l'invite), nil sinon.
+function CounterPrompt.GetOffer(): Offer?
+	return offer
+end
+
+-- Carré sur le tapis : un client servi. Personne au comptoir : rien, aucun son.
+function CounterPrompt.Activate()
+	local current = offer
+	if current == nil or not current.ready then
+		return
+	end
+	if not deps.send("CounterServe", current.post) then
+		Feedback.Play("Refuse")
+		Components.call(deps.hud, "Toast", Strings.Errors.Unavailable)
+	end
+end
+
+-- Réponse du serveur à CounterServe (seulement quand un client a été servi).
+function CounterPrompt.OnResult(result: any)
+	if not result.ok then
+		return -- refus silencieux : l'appui trop tôt ne fait rien (REFONTE §6 bis)
+	end
+	local now = os.clock()
+	chain = if now - lastServe <= CHAIN_SECONDS then math.min(chain + 1, CHAIN_MAX) else 0
+	lastServe = now
+	local paid = if typeof(result.paid) == "number" then result.paid else 0
+	Feedback.Play("Serve", { pitch = 1 + chain * CHAIN_STEP })
+	local post = if typeof(result.post) == "string" then result.post else nil
+	local position = if post then positions[post] else nil
+	local camera = Workspace.CurrentCamera
+	local from: Vector2? = nil
+	if position and camera then
+		local point, onScreen = camera:WorldToViewportPoint(position + Vector3.new(0, 4, 0))
+		if onScreen then
+			local inset = GuiService:GetGuiInset()
+			from = Vector2.new(point.X, point.Y) - inset
+		end
+	end
+	if from and deps.hud then
+		Components.call(deps.hud, "FlyCoin", from, paid, false)
+	else
+		Feedback.Play("CoinLand", {
+			gui = Components.call(deps.hud, "BalanceGui"),
+			text = `+{Format.Money(paid)}`,
+		})
+	end
+end
+
+return CounterPrompt
