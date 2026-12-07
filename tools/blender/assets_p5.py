@@ -117,7 +117,8 @@ def lantern(a, cx, cy, meta_key):
                         f"= Roblox ({cx:+.2f} ; 4,71 ; {-cy:+.2f}) depuis le centre du dessous de la dalle").replace(".", ",")
 
 
-def emile_pad(a, S, n_planks, leg, bw, rw, lantern_corners, seed):
+def emile_pad(a, S, n_planks, leg, bw, rw, lantern_corners, seed, finish=True):
+    """finish=False : ne triangule pas (une variante ajoute ses pieces puis appelle triangulate, voir assets_p6)."""
     h = S / 2.0
     fw = 0.25           # largeur du cadre de fer
     hi = h - fw         # demi-cote interieur (planches)
@@ -165,7 +166,8 @@ def emile_pad(a, S, n_planks, leg, bw, rw, lantern_corners, seed):
                        f"bois (SurfaceGui, face Top de `_WoodLight`) {2 * hi:.2f} × {2 * hi:.2f} studs").replace(".", ",")
     a.meta["anneau"] = (f"4 bandes de {ln:.2f} × {rw:.2f} studs entre les coins (bord extérieur à 0,30 du bord de la dalle), "
                         f"dessus à z = 0,45 ; visible sur {S - 2 * leg:.1f} studs par côté").replace(".", ",")
-    triangulate(a)
+    if finish:
+        triangulate(a)
 
 
 @asset("pad_small", "P5", "pads", "MET_Pad_Small", "Plaque d'Émile, petit plus (6 × 6 studs)", budget=650,

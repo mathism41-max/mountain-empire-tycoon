@@ -45,6 +45,8 @@ local PALETTE: { [string]: Entry } = {
 	Cage = { material = "Metal", color = "2A2D33", collide = false }, -- cage de lanterne (fer, sans collision)
 	Glow = { material = "Neon", color = "6FD0FF", collide = false }, -- Lueur de la charte : empreintes et fleche de guidage
 	Night = { material = "SmoothPlastic", color = "1B2A4E", collide = false }, -- contour Nuit des empreintes (transparence 0,4 posee par le code)
+	Paper = { material = "SmoothPlastic", color = "EDE3CF", collide = false }, -- papier creme du plan d'Emile (plaque d'emplacement)
+	Pencil = { material = "SmoothPlastic", color = "4A4F57", collide = false }, -- traits de crayon (graphite) sur le plan d'Emile
 }
 
 -- Modèles sans aucune collision (décor fin, horizon) et fidélité de collision par famille (Box sinon).
@@ -101,6 +103,7 @@ local FIDELITY: { [string]: Enum.CollisionFidelity } = {
 	MET_Landmark_WelcomeArch_A = Enum.CollisionFidelity.Default,
 	MET_Pad_Small = Enum.CollisionFidelity.Default,
 	MET_Pad_Work = Enum.CollisionFidelity.Default,
+	MET_Pad_Spot_A = Enum.CollisionFidelity.Default,
 }
 
 -- Matière lue par son nom (repli SmoothPlastic si une matière n'existe pas dans cette version de Studio).

@@ -1918,5 +1918,29 @@
   "fiche": "assets/models/pads/pad_work_FICHE.md",
   "preview": "assets/models/pads/pad_work_preview.png",
   "check": "OK"
+ },
+ "pad_spot": {
+  "name": "MET_Pad_Spot_A",
+  "title": "Plaque d'emplacement (8 × 8 studs, pupitre au plan d'Émile)",
+  "lot": "P6",
+  "family": "pads",
+  "triangles": 928,
+  "budget": 1500,
+  "parts": 8,
+  "dims_m": [
+   2.779,
+   2.52,
+   1.557
+  ],
+  "dims_studs": [
+   9.92,
+   9.0,
+   5.56
+  ],
+  "fbx": "assets/models/pads/pad_spot.fbx",
+  "blend": "assets/blender/pads/pad_spot.blend",
+  "fiche": "assets/models/pads/pad_spot_FICHE.md",
+  "preview": "assets/models/pads/pad_spot_preview.png",
+  "check": "OK"
  }
 }

@@ -52,6 +52,9 @@ PALETTE = {
     "Cage":       ("2A2D33", "Metal",        0.45, 1.0, False, "cage de lanterne (fer, sans collision)"),
     "Glow":       ("6FD0FF", "Neon",         0.30, 0.0, False, "Lueur de la charte : empreintes et fleche de guidage"),
     "Night":      ("1B2A4E", "SmoothPlastic",0.60, 0.0, False, "contour Nuit des empreintes (transparence 0,4 posee par le code)"),
+    # Lot P6 (construction encadree, DEC-051) : plaque d'emplacement, plan d'Emile sur pupitre
+    "Paper":      ("EDE3CF", "SmoothPlastic",0.90, 0.0, False, "papier creme du plan d'Emile (plaque d'emplacement)"),
+    "Pencil":     ("4A4F57", "SmoothPlastic",0.70, 0.0, False, "traits de crayon (graphite) sur le plan d'Emile"),
 }
 
 def hex_rgb(h):
@@ -117,6 +120,7 @@ class Asset:
         self.bms = {}
         self.meta = {}  # infos libres ajoutees par le builder (points d'accroche, etc.)
         self.recalc = True
+        self.keep_normals = set()  # cles dont l'orientation des faces est posee a la main (surfaces ouvertes) : pas de recalcul
         self.sharp = None   # angle (deg) au-dela duquel une arete reste vive ; None = valeur de build_objects  # False : garder l'ordre des faces (surfaces ouvertes : champs de hauteur)
 
     def bm(self, key):
@@ -307,7 +311,7 @@ class Asset:
                 geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
                 bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-5, plane_co=(0, 0, 0), plane_no=(0, 0, 1), clear_inner=True)
             bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
-            if self.recalc:
+            if self.recalc and key not in self.keep_normals:
                 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
             bm.normal_update()
             for e in bm.edges:

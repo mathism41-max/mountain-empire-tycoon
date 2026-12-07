@@ -108,3 +108,9 @@ Taille attendue dans Studio = X × Y (hauteur) × Z, en studs (1 stud = 0,28 m).
 | Plaque d'Émile, petit plus (6 × 6 studs) | `MET_Pad_Small` | 490 / 650 | 6 | 7,0 × 5,56 × 7,0 | [pad_small_FICHE.md](pads/pad_small_FICHE.md) | OK |
 | Plaque d'Émile, chantier (8 × 8 studs) | `MET_Pad_Work` | 676 / 1000 | 6 | 9,92 × 5,56 × 9,0 | [pad_work_FICHE.md](pads/pad_work_FICHE.md) | OK |
 
+## P6 — construction encadrée : plaque d'emplacement au plan d'Émile (DEC-051, Art Bible §29) (1 objets)
+
+| Objet | Modèle | Triangles / budget | MeshParts | Size Studio (studs) | Fiche | Contrôle |
+|---|---|---|---|---|---|---|
+| Plaque d'emplacement (8 × 8 studs, pupitre au plan d'Émile) | `MET_Pad_Spot_A` | 928 / 1500 | 8 | 9,92 × 5,56 × 9,0 | [pad_spot_FICHE.md](pads/pad_spot_FICHE.md) | OK |
+
