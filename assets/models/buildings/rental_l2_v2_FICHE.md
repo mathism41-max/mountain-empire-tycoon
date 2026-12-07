@@ -86,3 +86,12 @@ Pas de MetalnessMap (bois et pierre, métal = 0), pas de carte d'occlusion (rien
 - `enseigne_2` : MeshPart `MET_Building_Rental_L2_V2_SignSide` seule : planche 1,48 × 0,30 m sur le muret +X Blender (= face Left du modèle dans Roblox après le demi-tour de FinishImport, à vérifier à l'import), z = 2,52–2,82 m, au-dessus du guichet ; second SurfaceGui « Location » possible
 - `guichet` : mur +X Blender, ouverture y = -0.58 à 1.00 m, comptoir à z = 1.02 m (≈ 3.6 studs), haut 2.05 m
 - `toit` : deux pans de 30°, faîtage selon la profondeur (pignon en façade), débords : égouts 0.34 m, pignon avant 0.50 m, arrière 0.22 m
+
+## Import dans MET_Sandbox (Studio Director, 2026-12-07)
+
+Accord du créateur le 2026-12-07 (« Oui la 1 on garde la texture ») : import, zones recolorables comme la V3 (porte, encadrements, rives), pierre `rustic_stone_wall_02` gardée.
+- Modèle envoyé : asset **94459844121951** ; `FinishImport` : 16 MeshParts, taille 19,68 × 17,82 × 13,90 (facteur 3,5702, lien de package retiré), rangé à `ReplicatedStorage.MET_Assets.Buildings.MET_Building_Rental_L2_V2`.
+- Finition (contenu de `finish_rental_l2_v2_studio.luau`) : 16 MeshParts, 5 SurfaceAppearance (images de la v2, aucun nouvel envoi).
+- Faces des enseignes mesurées : les pièces sont tournées d'un demi-tour par rapport au Model. `_SignSide` (côté guichet, +X du Model) : face **Left**, comme prévu. `_Red` (façade, −Z du Model) : face **Back**, pas Front (même chose pour `_Red` de la V3).
+- Copie dans `Workspace.MET_TestCompare` à (−1312 ; −1690). Captures : `docs/reports/location-n2/studio-qualite-haute.jpg`, `studio-qualite-basse.jpg`.
+- Statut : **importé dans Studio**, pas encore branché dans le jeu (Lead). Place sauvegardée.
