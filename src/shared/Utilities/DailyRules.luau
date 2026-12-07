@@ -90,4 +90,65 @@ function DailyRules.RefFromWindow(cents: number, seconds: number): number?
 	return math.floor(cents * 60 / seconds)
 end
 
+-- ===== Côté client (affichage seulement, aucune autorité) : retour du Studio Director du 2026-12-07 =====
+
+-- Secondes d'attente après un achat avant d'ouvrir le cadeau tout seul (effet d'achat de 2 à 3 s, REFONTE_UI §5).
+DailyRules.AutoOpenSettleSeconds = 4
+
+export type AutoOpenInput = {
+	shown: boolean, -- déjà ouvert automatiquement pendant cette session
+	loaded: boolean, -- profil chargé (attribut DataState)
+	ready: boolean, -- cadeau prêt (DailyReadyAt connu et passé)
+	arrivalDone: boolean, -- cinématique d'arrivée finie (jouée, passée, désactivée ou impossible)
+	playing: boolean, -- une cinématique joue
+	busy: boolean, -- fenêtre, menu, construction, dameuse : on attend que le joueur soit libre
+	awakening: boolean, -- phase « Réveil de la station » (boutons au sol)
+	padsBought: number, -- boutons achetés (attribut PadsBought)
+	sinceLastPurchase: number?, -- s depuis le dernier achat de la session (nil : aucun achat pendant la session)
+}
+
+-- Ouverture automatique du cadeau du jour : une fois par session, jamais pendant l'accroche. Au tout premier
+-- lancement (Réveil, aucun bouton acheté), on attend le 1er achat ; toujours après la cinématique d'arrivée, hors
+-- fenêtre ou menu, et quelques secondes après un achat (son effet n'est pas coupé). Ensuite : badge seulement.
+function DailyRules.ShouldAutoOpen(input: AutoOpenInput): boolean
+	if input.shown or not input.loaded or not input.ready then
+		return false
+	end
+	if not input.arrivalDone or input.playing or input.busy then
+		return false
+	end
+	if input.awakening and input.padsBought < 1 then
+		return false
+	end
+	local since = input.sinceLastPurchase
+	if since ~= nil and since < DailyRules.AutoOpenSettleSeconds then
+		return false
+	end
+	return true
+end
+
+-- Nombre de cadeaux à ouvrir AVANT celui qui contient le boost `kind` (0 = le prochain cadeau, celui de `nextDay`) et
+-- le jour (1..7) de ce cadeau ; nil si aucun jour du cycle ne donne ce boost. Sert à dire quand un boost revient.
+function DailyRules.GiftsUntilBoost(
+	nextDay: number,
+	kind: "Party" | "Speed",
+	config: ProgressionConfig?
+): (number?, number?)
+	local days = (config or DEFAULT).Daily.Days
+	local count = #days
+	if count == 0 then
+		return nil, nil
+	end
+	local start = if nextDay == nextDay then math.clamp(math.floor(nextDay), 1, count) else 1
+	for offset = 0, count - 1 do
+		local index = (start - 1 + offset) % count + 1
+		local spec = days[index]
+		local gives = if kind == "Party" then spec.partySeconds ~= nil else spec.speedSeconds ~= nil
+		if gives then
+			return offset, index
+		end
+	end
+	return nil, nil
+end
+
 return table.freeze(DailyRules)

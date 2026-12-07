@@ -29,6 +29,9 @@
 --   CinematicController.Skip()
 --   CinematicController.IsPlaying(): boolean
 --   CinematicController.IsReducedMotion(): boolean
+--   CinematicController.IsArrivalDone(): boolean   -- arrivée du chargement finie (jouée, passée, désactivée ou
+--                                                   -- impossible) : le cadeau du jour attend ce moment (2026-12-07)
+--   CinematicController.ArrivalDone : Signal<()>
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -75,6 +78,7 @@ local PAUSE_REASON = "Cinematic"
 local GUI_NAME = "MET_Cinematic"
 local SETTINGS_WAIT = 6 -- secondes : SettingsController a lui-même un repli à 5 s
 local TITLE_SECONDS = 3.5 -- durée d'affichage du titre (premier lancement / retour)
+local ARRIVAL_MAX_SECONDS = 120 -- au-delà, l'arrivée est considérée comme finie (cadeau du jour, garde-fou)
 local RAY_TOP = 2000 -- studs au-dessus de l'Origin d'où part le rayon du sol (au-dessus du massif : ≈ 830)
 
 -- Textes de repli (clés proposées pour UI/Strings.Cinematic, ui-ux).
@@ -98,6 +102,7 @@ local CinematicController = {}
 
 CinematicController.Started = Signal.new() :: Signal.Signal<Info>
 CinematicController.Ended = Signal.new() :: Signal.Signal<Info>
+CinematicController.ArrivalDone = Signal.new() :: Signal.Signal<()>
 CinematicController.Text = text -- pour HudController (message de bienvenue)
 
 local player = Players.LocalPlayer
@@ -114,6 +119,7 @@ type Playback = {
 
 local playing: Playback? = nil
 local starting = false
+local arrivalDone = false -- arrivée du chargement terminée (ou abandonnée)
 
 type Overlay = {
 	gui: ScreenGui,
@@ -612,6 +618,14 @@ local function waitFor(condition: () -> boolean, timeout: number): boolean
 	return true
 end
 
+local function markArrivalDone()
+	if arrivalDone then
+		return
+	end
+	arrivalDone = true
+	CinematicController.ArrivalDone:Fire()
+end
+
 local function playArrival()
 	local loaded = waitFor(function()
 		return player:GetAttribute(ATTR.DataState) == "Loaded"
@@ -637,7 +651,16 @@ local function playArrival()
 		end
 		return
 	end
-	CinematicController.Play(planId, { short = short, first = first })
+	if CinematicController.Play(planId, { short = short, first = first }) then
+		-- Fin normale, passée ou échec du lancement (sans Ended) : l'arrivée est finie dès que plus rien ne joue.
+		waitFor(function()
+			return not CinematicController.IsPlaying()
+		end, ARRIVAL_MAX_SECONDS)
+	end
+end
+
+function CinematicController.IsArrivalDone(): boolean
+	return arrivalDone
 end
 
 function CinematicController.Init() end
@@ -655,7 +678,13 @@ function CinematicController.Start()
 			refreshSkipHint(current)
 		end
 	end)
-	task.spawn(playArrival)
+	task.spawn(function()
+		local ok, err = pcall(playArrival)
+		if not ok then
+			warn(`[Cinematic] arrivée : {err}`)
+		end
+		markArrivalDone()
+	end)
 end
 
 return CinematicController

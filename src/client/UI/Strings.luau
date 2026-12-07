@@ -1251,7 +1251,14 @@ Strings.Refonte = table.freeze({
 		Milestone = "{amount} gagnés !",
 		FreeBuild = "Le carnet d'Émile est à toi !",
 		NewPads = "Nouveau bouton !",
-		StockFree = "Gratuit ×{n}",
+		StockFree = "Gratuit ×{n}", -- seulement si n ≥ 1 (jamais « ×0 », retour du 2026-12-07)
+		-- Boost épuisé : quand il revient (cadeau du jour qui le contient). Texte sur 2 lignes de la largeur d'une icône.
+		BoostInGift = "Dans le cadeau",
+		BoostIn = "Dans {time}",
+		BoostDay = "Cadeau jour {day}",
+		Hours = "{n} h",
+		Minutes = "{n} min",
+		Seconds = "{n} s",
 		BoostEnded = table.freeze({ Party = "Fête terminée", Speed = "Vitesse terminée" }),
 		BoostOn = table.freeze({ Party = "Fête ! Les skieurs dépensent ×2", Speed = "Tu cours plus vite !" }),
 	}),

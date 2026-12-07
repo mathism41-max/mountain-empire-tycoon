@@ -412,6 +412,76 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
+	test(
+		"DailyRules.ShouldAutoOpen : une fois, après la cinématique et après le 1er achat, jamais pendant un effet",
+		function()
+			local function input(overrides: { [string]: any }?): DailyRules.AutoOpenInput
+				local value: { [string]: any } = {
+					shown = false,
+					loaded = true,
+					ready = true,
+					arrivalDone = true,
+					playing = false,
+					busy = false,
+					awakening = true,
+					padsBought = 1,
+					sinceLastPurchase = 10,
+				}
+				for key, item in overrides or {} do
+					value[key] = item
+				end
+				if value.sinceLastPurchase == false then
+					value.sinceLastPurchase = nil -- false : aucun achat pendant la session
+				end
+				return value :: any
+			end
+			True(DailyRules.ShouldAutoOpen(input()), "1er achat fait, effet terminé")
+			True(
+				not DailyRules.ShouldAutoOpen(input({ padsBought = 0, sinceLastPurchase = false })),
+				"avant le 1er achat"
+			)
+			True(not DailyRules.ShouldAutoOpen(input({ arrivalDone = false })), "cinématique d'arrivée pas finie")
+			True(not DailyRules.ShouldAutoOpen(input({ playing = true })), "cinématique en cours")
+			True(not DailyRules.ShouldAutoOpen(input({ sinceLastPurchase = 1 })), "effet d'achat en cours")
+			True(not DailyRules.ShouldAutoOpen(input({ busy = true })), "fenêtre ou menu ouvert")
+			True(not DailyRules.ShouldAutoOpen(input({ shown = true })), "une seule fois par session")
+			True(not DailyRules.ShouldAutoOpen(input({ ready = false })), "cadeau pas prêt")
+			True(not DailyRules.ShouldAutoOpen(input({ loaded = false })), "profil pas chargé")
+			-- Retour d'un joueur (boutons déjà achetés, ou construction libre) : dès la fin de la cinématique.
+			True(DailyRules.ShouldAutoOpen(input({ padsBought = 3, sinceLastPurchase = false })), "retour")
+			True(
+				DailyRules.ShouldAutoOpen(input({ awakening = false, padsBought = 0, sinceLastPurchase = false })),
+				"hors Réveil"
+			)
+			Equal(DailyRules.AutoOpenSettleSeconds, 4)
+		end
+	)
+
+	test("DailyRules.GiftsUntilBoost : prochain cadeau qui donne la Fête ou la Vitesse (cycle de 7 jours)", function()
+		-- Cycle : J2 Fête, J4 Vitesse, J6 argent + Fête.
+		local offset, day = DailyRules.GiftsUntilBoost(1, "Party")
+		Equal(offset, 1)
+		Equal(day, 2)
+		offset, day = DailyRules.GiftsUntilBoost(2, "Party")
+		Equal(offset, 0, "le prochain cadeau")
+		Equal(day, 2)
+		offset, day = DailyRules.GiftsUntilBoost(3, "Party")
+		Equal(offset, 3)
+		Equal(day, 6)
+		offset, day = DailyRules.GiftsUntilBoost(7, "Party")
+		Equal(offset, 2, "tour du cycle : J7 puis J1, puis J2")
+		Equal(day, 2)
+		offset, day = DailyRules.GiftsUntilBoost(5, "Speed")
+		Equal(offset, 6)
+		Equal(day, 4)
+		offset, day = DailyRules.GiftsUntilBoost(0 / 0, "Speed")
+		Equal(offset, 3, "jour illisible : jour 1")
+		Equal(day, 4)
+		local none = table.clone(CONFIG) :: any
+		none.Daily = { Days = { { day = 1, moneyMinutes = 1 } } }
+		Nil((DailyRules.GiftsUntilBoost(1, "Party", none)))
+	end)
+
 	-- ===== Mode guichet de la simulation =====
 
 	test("VisitorRules (guichet) : file au comptoir, arrivées en pause à 12 avant la 1re embauche", function()

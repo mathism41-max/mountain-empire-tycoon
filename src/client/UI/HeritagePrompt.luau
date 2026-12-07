@@ -66,6 +66,7 @@ export type Deps = {
 	groomer: any?, -- GroomerController : IsDriving()
 	cinematic: any?, -- CinematicController : IsPlaying()
 	action: string?, -- action liée à Activate (défaut "HeritageAction")
+	suppressed: (() -> boolean)?, -- vrai : aucune invite (refonte, phase Réveil : le guidage passe par les boutons)
 	getUiScalePreference: (() -> number)?,
 	uiScaleChanged: any?,
 }
@@ -150,6 +151,13 @@ end
 local function free(): boolean
 	if player:GetAttribute(ATTR.DataState) ~= "Loaded" then
 		return false
+	end
+	local suppressed = deps and deps.suppressed
+	if suppressed then
+		local ok, value = pcall(suppressed)
+		if ok and value == true then
+			return false
+		end
 	end
 	if call(deps and deps.build, "IsPaused") == true then
 		return false

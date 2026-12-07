@@ -10,6 +10,7 @@
 -- - Patience : anneau animé par UN Tween à chaque changement d'attribut (aucune boucle par image) ; 0 = infinie
 --   (barre pleine, fixe). Joueur loin et poste sans employé : la bulle passe en « … ».
 -- - Lecture du tapis 5 fois par seconde (distance horizontale au repère MatX / MatZ).
+-- - Employés (ProgressEvent « Coin », 2026-12-07) : petite pièce depuis le comptoir + montant, au plus ≈ 1 par seconde.
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -41,7 +42,7 @@ local FOLDER_NAME = "MET_RefonteClient"
 export type Deps = {
 	send: (name: string, ...any) -> boolean,
 	isBlocked: () -> boolean,
-	hud: any?, -- RefonteHud : FlyCoin, Toast
+	hud: any?, -- RefonteHud : FlyCoin, Explain, BalanceGui, Toast
 }
 
 export type Offer = { post: string, ready: boolean, position: Vector3, staffed: boolean }
@@ -281,17 +282,9 @@ function CounterPrompt.Activate()
 	end
 end
 
--- Réponse du serveur à CounterServe (seulement quand un client a été servi).
-function CounterPrompt.OnResult(result: any)
-	if not result.ok then
-		return -- refus silencieux : l'appui trop tôt ne fait rien (REFONTE §6 bis)
-	end
-	local now = os.clock()
-	chain = if now - lastServe <= CHAIN_SECONDS then math.min(chain + 1, CHAIN_MAX) else 0
-	lastServe = now
-	local paid = if typeof(result.paid) == "number" then result.paid else 0
-	Feedback.Play("Serve", { pitch = 1 + chain * CHAIN_STEP })
-	local post = if typeof(result.post) == "string" then result.post else nil
+-- Pièce qui saute du comptoir `post` vers le solde (« +5,00 € » à l'arrivée) ; comptoir hors de l'écran ou inconnu :
+-- « +5,00 € » directement sur le solde. `small` : pièce d'un employé (plus petite, son discret).
+local function flyFromCounter(post: string?, cents: number, small: boolean)
 	local position = if post then positions[post] else nil
 	local camera = Workspace.CurrentCamera
 	local from: Vector2? = nil
@@ -303,13 +296,39 @@ function CounterPrompt.OnResult(result: any)
 		end
 	end
 	if from and deps.hud then
-		Components.call(deps.hud, "FlyCoin", from, paid, false)
+		Components.call(deps.hud, "FlyCoin", from, cents, small)
 	else
+		Components.call(deps.hud, "Explain", cents)
 		Feedback.Play("CoinLand", {
 			gui = Components.call(deps.hud, "BalanceGui"),
-			text = `+{Format.Money(paid)}`,
+			text = `+{Format.Money(cents)}`,
 		})
 	end
+end
+
+-- Réponse du serveur à CounterServe (seulement quand un client a été servi).
+function CounterPrompt.OnResult(result: any)
+	if not result.ok then
+		return -- refus silencieux : l'appui trop tôt ne fait rien (REFONTE §6 bis)
+	end
+	local now = os.clock()
+	chain = if now - lastServe <= CHAIN_SECONDS then math.min(chain + 1, CHAIN_MAX) else 0
+	lastServe = now
+	local paid = if typeof(result.paid) == "number" and result.paid == result.paid then result.paid else 0
+	Feedback.Play("Serve", { pitch = 1 + chain * CHAIN_STEP })
+	local post = if typeof(result.post) == "string" then result.post else nil
+	if paid > 0 then
+		flyFromCounter(post, paid, false)
+	end
+end
+
+-- ProgressEvent « Coin » du serveur (argent encaissé par les employés, regroupé ≈ 1 fois par seconde) : petite pièce
+-- depuis le comptoir. Affichage seulement : le solde vient de l'attribut Cents posé par le serveur.
+function CounterPrompt.StaffCoin(post: string?, cents: number)
+	if cents ~= cents or cents <= 0 or cents == math.huge then
+		return
+	end
+	flyFromCounter(post, cents, true)
 end
 
 return CounterPrompt

@@ -37,10 +37,13 @@
 -- - Refonte (étape B4, docs/ui/REFONTE_UI.md §3 et §15.2 point 4) : quand UiController a monté UI/Refonte (HUD à
 --   icônes, RefonteMounted), l'ancien panneau du solde (avec la carte d'objectif), la ligne du guide (hors
 --   construction), l'aide d'exploration et l'engrenage sont cachés (le nouveau HUD les remplace ; Paramètres : icône
---   de la colonne, croix bas, P) ; le message d'une ligne et la ligne de mission (StoryHud) passent au centre, sous la
---   planche « Réveil de la station » ; le panneau de la station n'apparaît qu'en construction ou par l'onglet
---   « Tableau » de Ma station (UiController.BoardChanged), à gauche de la colonne des boosts. Le bouton tactile
---   « Construire » est caché tant que la construction est bloquée (Réveil, dameuse).
+--   de la colonne, croix bas, P) ; le message d'une ligne passe au centre, sous la planche « Réveil de la station » ;
+--   le panneau de la station n'apparaît qu'en construction ou par l'onglet « Tableau » de Ma station
+--   (UiController.BoardChanged), à gauche de la colonne des boosts. Le bouton tactile « Construire » est caché tant
+--   que la construction est bloquée (Réveil, dameuse).
+-- - Retour du Studio Director (2026-12-07, refonte montée) : ligne de mission de l'histoire (StoryHud) cachée (le
+--   journal la garde), pas de message de bienvenue « Suis le guide » ni « Objectif atteint » de l'ancienne carte,
+--   aide de bascule du panneau de la station retirée (deps.showToggleHint : N ouvre désormais « Ma station »).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -119,7 +122,6 @@ end
 local TOAST_SECONDS = 3.5
 -- Refonte : places dans la zone sûre (fractions), sous la planche, le prochain achat et le message de RefonteHud
 -- (référence 1280 × 720 : jusqu'à ≈ 176 px du haut) et à gauche de la colonne des boosts (≈ 112 px du bord droit).
-local REFONTE_STORY_Y = 0.245
 local REFONTE_TOAST_Y = 0.36
 local REFONTE_BOARD_POSITION = UDim2.fromScale(0.885, 0.12)
 local SLOPE_MIN_COST = EconomyRules.SlopeCost(Economy.Slope.MinLength) -- piste la plus courte (55,00 €)
@@ -679,7 +681,8 @@ local function refreshWallet()
 	end
 	local completed = player:GetAttribute(ATTR.ObjectivesCompleted)
 	if typeof(completed) == "number" then
-		if lastCompleted ~= nil and completed > lastCompleted then
+		-- Refonte : la carte d'objectif est cachée, son message « Objectif atteint » le serait aussi.
+		if lastCompleted ~= nil and completed > lastCompleted and not refonteLayout then
 			showToast(Strings.Hud.ObjectiveReached, "success")
 			Feedback.Play("ObjectiveReward", { gui = refs.Wallet })
 		end
@@ -1136,12 +1139,13 @@ local function applyRefonteLayout(root: Frame)
 	if toast then
 		toast.Position = UDim2.fromScale(0.5, REFONTE_TOAST_Y)
 	end
-	-- Ligne de mission (StoryHud la replace sous l'ancien solde à chaque changement de taille) : centre, sous la planche.
+	-- Ligne de mission de l'histoire (« Histoire · Rouvrir la station d'Émile ») : cachée, le guidage passe par la
+	-- planche et le prochain achat (PadGuide) ; la mission reste lisible dans le journal (croix gauche / J).
+	-- StoryHud réécrit Visible à chaque rafraîchissement : la règle est réappliquée (hold).
 	local storyLine = root:FindFirstChild("StoryLine")
 	if storyLine and storyLine:IsA("GuiObject") then
-		storyLine.AnchorPoint = Vector2.new(0.5, 0)
-		hold(storyLine, "Position", function(): any
-			return UDim2.fromScale(0.5, REFONTE_STORY_Y)
+		hold(storyLine, "Visible", function(): any
+			return false
 		end)
 	end
 	-- Panneau de la station : en construction (jauges de beauté) ou par l'onglet « Tableau » seulement.
@@ -1207,6 +1211,10 @@ function HudController.Start()
 			groomer = GroomerController,
 			input = InputController,
 			groomAnywhere = true, -- GroomerStart accepté partout dès que le garage existe (GDD §10.2)
+			-- Refonte : « N : détails » est périmé (N ouvre Ma station ; le Tableau s'y ouvre déjà en vue complète).
+			showToggleHint = function(): boolean
+				return not refonteLayout
+			end,
 		})
 		if ok then
 			stationPanelMounted = true
@@ -1261,7 +1269,8 @@ function HudController.Start()
 	CinematicController.Ended:Connect(function(info: CinematicController.Info)
 		screen.Enabled = true
 		refreshBuild()
-		if info.first then
+		-- Refonte : pas de « Suis le guide en bas de l'écran » (ancien guide caché ; PadGuide montre le chemin).
+		if info.first and not refonteLayout then
 			showToast(CinematicController.Text("Welcome"), "info")
 		end
 	end)

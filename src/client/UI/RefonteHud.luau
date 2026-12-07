@@ -11,6 +11,9 @@
 --   pendant le Réveil (icône, nom, prix).
 -- - Pas de boucle par image : un minuteur à 1 Hz (boosts, cadeau) ; animations par Tween.
 -- - Pas de revenu par seconde (D11, DEC-041) : on montre les skieurs présents.
+-- - Retour du Studio Director (2026-12-07, corrigé par le Lead Luau) : colonne des boosts dans la zone sûre TV (5 %),
+--   jamais « Gratuit ×0 » (boost épuisé : icône grisée + « Dans 19 h » / « Cadeau jour 6 ») ; tout gain du solde
+--   se voit : pièce du guichet ou des employés (FlyCoin), sinon « +x € » au solde (Explain évite le doublon).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,6 +21,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
+local DailyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DailyRules"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 
 local Components = require(script.Parent:WaitForChild("Components"))
@@ -39,6 +43,16 @@ local MARGIN_Y = 24
 local TILE = 72
 local TOAST_SECONDS = 2.5
 local NAME_SECONDS = 2 -- nom affiché à côté d'une icône la première fois (REFONTE §3)
+-- Colonne des boosts : zone sûre TV de 5 % par bord (REFONTE §3 : 64 px en 1280), étiquette sous l'icône, de la même
+-- largeur (jamais au-delà du bord ; vu coupé au bord droit le 2026-12-07).
+local BOOST_MARGIN_X = 64
+local BOOST_TOP = 220
+local BOOST_STEP = 132 -- icône 72 + écart 4 + étiquette 44 (2 lignes) + 12
+local BOOST_LABEL_H = 44
+local BOOST_KINDS: { "Party" | "Speed" } = { "Party", "Speed" }
+-- Gains du solde sans pièce dédiée (revenu de la seconde, primes…) : « +x € » au solde, une fois les pièces du
+-- guichet, des employés et du cadeau arrivées (l'attribut Cents arrive AVANT l'événement qui l'explique).
+local GAIN_SETTLE_SECONDS = 0.6
 
 export type Deps = {
 	input: any?, -- InputController : GetDevice(), DeviceChanged
@@ -104,6 +118,10 @@ local toastBusy = false
 local lastLevel = 0
 local lastSkiers = -1
 local visible = true
+local lastCents: number? = nil -- dernier solde vu depuis le chargement du profil (nil : pas encore chargé)
+local gainPending = 0 -- centimes gagnés pas encore montrés
+local gainExplained = 0 -- centimes déjà montrés par une pièce (FlyCoin, CoinLand du guichet)
+local gainScheduled = false
 
 -- ===== Utilitaires =====
 
@@ -166,8 +184,36 @@ local function showBalance(value: number)
 	balanceText.Text = Format.Money(math.floor(value + 0.5))
 end
 
+-- Fin de la fenêtre d'attente : la part du gain qu'aucune pièce n'a montrée flotte au solde (« +2,00 € »).
+local function flushGain()
+	gainScheduled = false
+	local rest = gainPending - gainExplained
+	gainPending, gainExplained = 0, 0
+	if rest >= 1 and visible then
+		Feedback.Play("CoinLand", { gui = balanceFrame, text = `+{Format.Money(math.floor(rest + 0.5))}` })
+	end
+end
+
+local function scheduleGain()
+	if not gainScheduled then
+		gainScheduled = true
+		task.delay(GAIN_SETTLE_SECONDS, flushGain)
+	end
+end
+
 local function refreshBalance()
 	local cents = RefonteView.Number(ATTR.Cents)
+	-- Gain depuis le dernier solde vu (jamais au chargement du profil : on part du solde chargé).
+	if player:GetAttribute(ATTR.DataState) ~= "Loaded" or typeof(player:GetAttribute(ATTR.Cents)) ~= "number" then
+		lastCents = nil
+	else
+		local before = lastCents
+		lastCents = cents
+		if before ~= nil and cents > before then
+			gainPending += cents - before
+			scheduleGain()
+		end
+	end
 	local previous = balanceValue.Value
 	if math.abs(cents - previous) < 0.5 then
 		return
@@ -243,20 +289,68 @@ end
 
 -- ===== Boosts (colonne droite, pastilles actives en bas à gauche) =====
 
+-- Attente courte et lisible : « 19 h », « 45 min », « 30 s » (arrondie au-dessus sous l'heure).
+local function shortWait(seconds: number): string
+	local total = math.max(0, math.ceil(seconds))
+	if total >= 3600 then
+		return Strings.Fill(S.Hud.Hours, { n = total // 3600 })
+	elseif total >= 60 then
+		return Strings.Fill(S.Hud.Minutes, { n = math.ceil(total / 60) })
+	end
+	return Strings.Fill(S.Hud.Seconds, { n = total })
+end
+
+-- Boost épuisé : quand il revient, d'après le cycle du cadeau du jour (DailyRules.GiftsUntilBoost) ; vide si le
+-- cadeau n'est pas encore publié par le serveur (on ne promet rien).
+local function emptyBoostText(kind: "Party" | "Speed"): string
+	if player:GetAttribute(ATTR.DailyNextDay) == nil or player:GetAttribute(ATTR.DailyReadyAt) == nil then
+		return ""
+	end
+	local offset, day = DailyRules.GiftsUntilBoost(RefonteView.Number(ATTR.DailyNextDay), kind)
+	if offset == nil or day == nil then
+		return ""
+	end
+	if offset > 0 then
+		return Strings.Fill(S.Hud.BoostDay, { day = day })
+	end
+	local wait = RefonteView.Number(ATTR.DailyReadyAt) - RefonteView.ServerNow()
+	if wait <= 0 then
+		return S.Hud.BoostInGift
+	end
+	return Strings.Fill(S.Hud.BoostIn, { time = shortWait(wait) })
+end
+
 local function refreshBoosts()
 	local stock = RefonteView.BoostStock()
-	for _, kind in { "Party", "Speed" } do
+	for _, kind in BOOST_KINDS do
 		local left = RefonteView.BoostLeft(kind)
 		local pill = boostPills[kind]
 		pill.frame.Visible = left > 0
 		pill.time.Text = RefonteView.Clock(left)
 		pill.time.TextColor3 = if left <= 10 then C.Lantern else C.Snow
 		local count = stock[kind] or 0
+		local available = count > 0 or left > 0
 		local label = boostLabels[kind]
-		label.Text = if left > 0 then RefonteView.Clock(left) else Strings.Fill(S.Hud.StockFree, { n = count })
-		label.TextColor3 = if count > 0 or left > 0 then C.Gold else C.Frost
+		if left > 0 then
+			label.Text = RefonteView.Clock(left)
+		elseif count > 0 then
+			label.Text = Strings.Fill(S.Hud.StockFree, { n = count })
+		else
+			label.Text = emptyBoostText(kind) -- jamais « Gratuit ×0 »
+		end
+		label.Visible = label.Text ~= ""
+		label.TextColor3 = if available then C.Gold else C.Frost
+		-- Épuisé : icône grisée (fond plus clair, image estompée), en plus du texte « quand il revient ».
 		local entry = tiles[kind]
-		entry.button.BackgroundTransparency = if count > 0 or left > 0 then Components.panelTransparency() else 0.4
+		entry.button.BackgroundTransparency = if available then Components.panelTransparency() else 0.4
+		local faded = if available then 0 else 0.55
+		for _, child in entry.icon:GetChildren() do
+			if child:IsA("TextLabel") then
+				child.TextTransparency = faded
+			elseif child:IsA("ImageLabel") then
+				child.ImageTransparency = faded
+			end
+		end
 	end
 	-- Fête : contour doré du solde pendant l'effet (REFONTE §7).
 	local stroke = balanceFrame:FindFirstChild("Wood") :: UIStroke?
@@ -384,11 +478,11 @@ local function build(playerGui: Instance)
 	end
 
 	-- Colonne droite : boosts gratuits (Fête ×2 et Vitesse) ; toucher = utiliser un boost du stock.
-	for index, kind in { "Party", "Speed" } do
-		local y = 220 + (index - 1) * 120
+	for index, kind in BOOST_KINDS do
+		local y = BOOST_TOP + (index - 1) * BOOST_STEP
 		local entry = RefonteKit.IconTile(parent, kind, nil, nil, {
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -MARGIN_X, 0, y),
+			Position = UDim2.new(1, -BOOST_MARGIN_X, 0, y),
 			Size = UDim2.fromOffset(TILE, TILE),
 		})
 		entry.name.AnchorPoint = Vector2.new(1, 0.5)
@@ -406,16 +500,18 @@ local function build(playerGui: Instance)
 			entry.name.Visible = false
 		end)
 		tiles[kind] = entry
+		-- Étiquette exactement sous l'icône (même bord droit, même largeur), 2 lignes au plus.
 		local label = Components.label(parent, {
 			Name = kind .. "Stock",
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -(MARGIN_X - 14), 0, y + TILE + 4),
-			Size = UDim2.fromOffset(TILE + 28, 26),
+			Position = UDim2.new(1, -BOOST_MARGIN_X, 0, y + TILE + 4),
+			Size = UDim2.fromOffset(TILE, BOOST_LABEL_H),
 			BackgroundColor3 = C.NightDeep,
 			BackgroundTransparency = 0.15,
 			FontFace = Theme.Fonts.Bold,
 			TextXAlignment = Enum.TextXAlignment.Center,
-		}, 20)
+		}, 18)
+		Components.padding(label, 0.04, 0.04)
 		Components.corner(label, 0.4)
 		boostLabels[kind] = label
 	end
@@ -640,6 +736,7 @@ function RefonteHud.Init(dependencies: Deps)
 
 	local watched: { [string]: () -> () } = {
 		[ATTR.Cents] = refreshBalance,
+		[ATTR.DataState] = refreshBalance, -- point de départ des gains (aucun « +x € » au chargement)
 		[ATTR.SkiersPresent] = refreshSkiers,
 		[ATTR.VisitorCount] = refreshSkiers,
 		[ATTR.Level] = refreshLevel,
@@ -653,6 +750,7 @@ function RefonteHud.Init(dependencies: Deps)
 		[ATTR.PartyEndsAt] = refreshBoosts,
 		[ATTR.SpeedEndsAt] = refreshBoosts,
 		[ATTR.DailyReadyAt] = refreshGiftDot,
+		[ATTR.DailyNextDay] = refreshBoosts, -- « Cadeau jour 6 » d'un boost épuisé
 	}
 	for name, refresh in watched do
 		player:GetAttributeChangedSignal(name):Connect(refresh)
@@ -768,9 +866,19 @@ function RefonteHud.TileGui(key: string): GuiObject?
 	return if entry then entry.button else nil
 end
 
+-- Gain du solde déjà montré par une pièce (guichet, employés, cadeau) : il ne flottera pas une 2e fois au solde.
+function RefonteHud.Explain(cents: number)
+	if typeof(cents) ~= "number" or cents ~= cents or cents <= 0 then
+		return
+	end
+	gainExplained += cents
+	scheduleGain()
+end
+
 -- Pièce qui saute de `from` (pixels écran absolus) vers le solde, puis « +5,00 € » en Or sous le solde.
--- `small` : pièce d'un employé (plus petite, sans texte).
+-- `small` : pièce d'un employé (plus petite, même montant à l'arrivée).
 function RefonteHud.FlyCoin(from: Vector2, cents: number, small: boolean?)
+	RefonteHud.Explain(cents)
 	local parent = root()
 	if parent == nil or not visible then
 		return
@@ -792,9 +900,7 @@ function RefonteHud.FlyCoin(from: Vector2, cents: number, small: boolean?)
 	})
 	local function land()
 		coin:Destroy()
-		if not small then
-			Feedback.Play("CoinLand", { gui = balanceFrame, text = `+{Format.Money(cents)}` })
-		end
+		Feedback.Play("CoinLand", { gui = balanceFrame, text = `+{Format.Money(cents)}` })
 	end
 	if Components.reducedMotion() then
 		land()

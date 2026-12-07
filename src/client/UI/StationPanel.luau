@@ -67,6 +67,7 @@ export type Deps = {
 	input: any?, -- InputController : GetDevice(), GetLabel(name, device), GetKeyImage(name), DeviceChanged
 	groomAnywhere: boolean?, -- GroomerStart accepté loin du garage (proposition au Lead) : aide « Carré » partout
 	toggleAction: string?, -- action liée à Toggle (aide de touche) ; défaut "ToggleStationPanel"
+	showToggleHint: (() -> boolean)?, -- faux : aide de bascule retirée (refonte : la touche ouvre « Ma station »)
 }
 
 type View = "Hidden" | "Compact" | "Full" | "Build"
@@ -295,6 +296,11 @@ local function visibleRows(view: View): { string }
 		elseif name == "ToggleHint" then
 			local label = call(deps.input, "GetLabel", deps.toggleAction or "ToggleStationPanel", device())
 			keep = device() ~= "Touch" and typeof(label) == "string" and label ~= "?"
+			local wanted = deps.showToggleHint
+			if keep and wanted then
+				local ok, value = pcall(wanted)
+				keep = not ok or value ~= false
+			end
 		end
 		if keep then
 			table.insert(out, name)

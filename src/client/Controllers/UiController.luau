@@ -40,6 +40,7 @@
 --     relâchées, comme le journal. Clavier : R / N restent des bascules.
 --   - Phase « Awakening » (attribut Phase) : construction bloquée (BuildController.SetBlocked("Awakening")) ; le
 --     serveur refuse déjà la pose (« Phase », DEC-048) : Triangle n'ouvre plus un mode où tout serait refusé.
+--     Invite des vestiges cachée (HeritagePrompt deps.suppressed) : retour du Studio Director, 2026-12-07.
 --
 -- API :
 --   UiController.Load(name, contract?): any?   -- module UI/<name> chargé une fois, nil si absent ou en erreur
@@ -627,6 +628,11 @@ function UiController.Start()
 			story = StoryController,
 			groomer = GroomerController,
 			cinematic = CinematicController,
+			-- Refonte montée et phase Réveil : aucune invite de vestige (les boutons au sol guident ; Carré / E
+			-- appartiennent à l'invite de la refonte). Relu à chaque passage de l'invite (4 fois par seconde).
+			suppressed = function(): boolean
+				return refonte ~= nil and phaseBlocked
+			end,
 			getUiScalePreference = MenuController.GetUiScale,
 			uiScaleChanged = MenuController.UiScaleChanged,
 		})

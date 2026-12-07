@@ -24,12 +24,16 @@
 --   « Pas encore disponible », rien ne casse. Sans `results` / `progress` : affichage tiré des attributs seulement.
 -- - Priorité de l'invite (REFONTE §14 point 1) : tapis de service (Encaisser) > bouton au sol > bâtiment (Améliorer).
 -- - Cinématique en cours : HUD caché, aucune invite, aucune fenêtre.
+-- - Cadeau du jour (retour du 2026-12-07) : ouvert tout seul une fois par session, après la cinématique d'arrivée
+--   (CinematicController.IsArrivalDone), après le 1er bouton acheté au premier lancement et la fin de son effet
+--   (DailyRules.ShouldAutoOpen) ; ensuite, badge seulement. ProgressEvent « Coin » : pièce des employés (CounterPrompt).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
+local DailyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DailyRules"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 
@@ -79,6 +83,8 @@ local playing = false
 local target: string? = nil
 local windowOpen = false
 local dailyShown = false
+local lastPurchaseAt: number? = nil -- os.clock() du dernier bouton acheté pendant la session
+local lastPadsBought = 0
 
 -- ===== Intentions =====
 
@@ -227,6 +233,9 @@ local function onProgress(event: any)
 		RefonteHud.Toast(Strings.Fill(S.Hud.Group, { count = event.count }))
 	elseif kind == "Left" then
 		RefonteHud.Toast(S.Hud.Left)
+	elseif kind == "Coin" and typeof(event.cents) == "number" then
+		-- Argent encaissé par les employés (regroupé par le serveur) : petite pièce depuis le comptoir + montant.
+		CounterPrompt.StaffCoin(if typeof(event.post) == "string" then event.post else nil, event.cents)
 	elseif kind == "BoostEnded" and typeof(event.boost) == "string" then
 		Feedback.Play("BoostOff")
 		local text = (S.Hud.BoostEnded :: any)[event.boost]
@@ -241,23 +250,46 @@ local function onProgress(event: any)
 	end
 end
 
--- ===== Cadeau à l'arrivée (une fois par session, après la cinématique) =====
+-- ===== Cadeau à l'arrivée (une fois par session, jamais pendant l'accroche) =====
 
-local function maybeShowDaily()
-	if dailyShown or playing or player:GetAttribute(ATTR.DataState) ~= "Loaded" then
+-- Règle pure : DailyRules.ShouldAutoOpen (testée par RefonteB2.spec). Relue à chaque passage de la boucle (5 Hz) :
+-- l'ouverture attend la fin de la cinématique d'arrivée, le 1er bouton acheté au premier lancement, la fin de l'effet
+-- d'achat et un joueur libre (aucune fenêtre, menu, construction). Avant le correctif, le cadeau était « réservé » au
+-- chargement du profil, avant le début de la cinématique, puis jamais rouvert (seul le badge restait).
+local function arrivalDone(): boolean
+	local value = Components.call(deps.cinematic, "IsArrivalDone")
+	return value ~= false -- contrôleur sans cette fonction : pas d'attente
+end
+
+local function tryAutoDaily()
+	if dailyShown then
 		return
 	end
-	if player:GetAttribute(ATTR.DailyReadyAt) == nil then
-		return
-	end
-	if RefonteView.Number(ATTR.DailyReadyAt) <= RefonteView.ServerNow() then
+	local readyKnown = player:GetAttribute(ATTR.DailyReadyAt) ~= nil
+	local open = DailyRules.ShouldAutoOpen({
+		shown = dailyShown,
+		loaded = player:GetAttribute(ATTR.DataState) == "Loaded",
+		ready = readyKnown and RefonteView.Number(ATTR.DailyReadyAt) <= RefonteView.ServerNow(),
+		arrivalDone = arrivalDone(),
+		playing = playing,
+		busy = blockedCache or target ~= nil, -- sur un bouton ou au guichet : on n'interrompt pas l'action en cours
+		awakening = RefonteView.Phase() == "Awakening",
+		padsBought = RefonteView.Number(ATTR.PadsBought),
+		sinceLastPurchase = if lastPurchaseAt then os.clock() - lastPurchaseAt else nil,
+	})
+	if open then
 		dailyShown = true
-		task.delay(1, function()
-			if not playing and RefonteKit.OpenCount() == 0 then
-				DailyGift.Open()
-			end
-		end)
+		DailyGift.Open()
 	end
+end
+
+-- Un bouton acheté pendant la session : l'ouverture automatique laisse finir son effet.
+local function onPadsBought()
+	local bought = RefonteView.Number(ATTR.PadsBought)
+	if bought > lastPadsBought then
+		lastPurchaseAt = os.clock()
+	end
+	lastPadsBought = bought
 end
 
 -- ===== API =====
@@ -315,11 +347,9 @@ function Refonte.Init(dependencies: Deps)
 	Components.connect(deps.cinematic, "Ended", function()
 		playing = false
 		RefonteHud.SetVisible(true)
-		maybeShowDaily()
 	end)
-	player:GetAttributeChangedSignal(ATTR.DataState):Connect(maybeShowDaily)
-	player:GetAttributeChangedSignal(ATTR.DailyReadyAt):Connect(maybeShowDaily)
-	maybeShowDaily()
+	lastPadsBought = RefonteView.Number(ATTR.PadsBought)
+	player:GetAttributeChangedSignal(ATTR.PadsBought):Connect(onPadsBought)
 
 	task.spawn(function()
 		while started do
@@ -327,6 +357,7 @@ function Refonte.Init(dependencies: Deps)
 				blockedCache = computeBlocked()
 				syncWindows()
 				refreshPrompt()
+				tryAutoDaily() -- après refreshPrompt : `busy` vient de blockedCache, relu juste avant
 			end)
 			if not ok then
 				warn(`[Refonte] {err}`)

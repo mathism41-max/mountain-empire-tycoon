@@ -6,10 +6,16 @@
 
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
-export type IconSpec = { image: string, glyph: string }
+-- `drawn` : pictogramme dessiné en cadres Roblox quand l'emoji n'existe pas dans la police de Roblox (« 🪙 » s'affiche
+-- en petit rectangle : la pièce encaissée était invisible, vu en Play le 2026-12-07).
+export type IconSpec = { image: string, glyph: string, drawn: string? }
 
 local function icon(glyph: string): IconSpec
 	return { image = "", glyph = glyph }
+end
+
+local function drawn(kind: string): IconSpec
+	return { image = "", glyph = "", drawn = kind }
 end
 
 -- Clés : boutons du HUD, boosts, monnaies, genres d'objets (attribut Icon des boutons au sol), demandes des clients,
@@ -22,7 +28,7 @@ local ICONS: { [string]: IconSpec } = {
 	Settings = icon("⚙"),
 	Party = icon("🎉"),
 	Speed = icon("👟"),
-	Coin = icon("🪙"),
+	Coin = drawn("Coin"), -- pièce d'or « € » (l'emoji 🪙 n'est pas rendu par Roblox)
 	Skier = icon("⛷"),
 	Star = icon("⭐"),
 	Lock = icon("🔒"),
@@ -113,11 +119,65 @@ function Icons.Make(parent: Instance, key: string?, props: { [string]: any }?): 
 	return frame
 end
 
+-- Pièce d'or dessinée : disque doré cerclé, « € » au centre, carrée dans son cadre.
+local function makeCoin(frame: Frame): Frame
+	local disc = Instance.new("Frame")
+	disc.Name = "Drawn"
+	disc.AnchorPoint = Vector2.new(0.5, 0.5)
+	disc.Position = UDim2.fromScale(0.5, 0.5)
+	disc.Size = UDim2.fromScale(0.86, 0.86)
+	disc.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	disc.BackgroundColor3 = Theme.Colors.Gold
+	disc.BorderSizePixel = 0
+	disc.ZIndex = frame.ZIndex
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = disc
+	local ring = Instance.new("UIStroke")
+	ring.Color = Color3.fromHex("C9932E")
+	ring.Thickness = 2
+	ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	ring.Parent = disc
+	local mark = Instance.new("TextLabel")
+	mark.Name = "Mark"
+	mark.BackgroundTransparency = 1
+	mark.Size = UDim2.fromScale(1, 1)
+	mark.FontFace = Theme.Fonts.Bold
+	mark.TextColor3 = Theme.Colors.NightDeep
+	mark.TextScaled = true
+	mark.Text = "€"
+	mark.ZIndex = frame.ZIndex
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0.18, 0)
+	padding.PaddingBottom = UDim.new(0.18, 0)
+	padding.Parent = mark
+	mark.Parent = disc
+	disc.Parent = frame
+	return disc
+end
+
 -- Change le pictogramme d'un cadre créé par Icons.Make.
 function Icons.Set(frame: Frame, key: string?)
 	local spec = Icons.Get(key)
 	local image = frame:FindFirstChild("Image") :: ImageLabel?
 	local glyph = frame:FindFirstChild("Glyph") :: TextLabel?
+	local drawnFrame = frame:FindFirstChild("Drawn") :: Frame?
+	if spec.image == "" and spec.drawn ~= nil then
+		if drawnFrame == nil then
+			drawnFrame = makeCoin(frame) -- seul pictogramme dessiné pour l'instant (« Coin »)
+		end
+		(drawnFrame :: Frame).Visible = true
+		if glyph then
+			glyph.Visible = false
+		end
+		if image then
+			image.Visible = false
+		end
+		return
+	end
+	if drawnFrame then
+		drawnFrame.Visible = false
+	end
 	if spec.image ~= "" then
 		if image == nil then
 			local created = Instance.new("ImageLabel")
@@ -128,7 +188,8 @@ function Icons.Set(frame: Frame, key: string?)
 			created.Parent = frame
 			image = created
 		end
-		(image :: ImageLabel).Image = spec.image
+		(image :: ImageLabel).Image = spec.image;
+		(image :: ImageLabel).Visible = true
 		if glyph then
 			glyph.Visible = false
 		end
