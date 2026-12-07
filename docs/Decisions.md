@@ -299,3 +299,10 @@ Réponses du créateur aux 5 questions (via la conversation du projet) : « 1. O
 - **Arbre de compétences** (`docs/design/ARBRE_COMPETENCES_XP.md`) validé avec les trois recommandations : clients patients sans limite au guichet tant qu'il n'y a pas d'employé, puis 60 s ; arbre ouvert au niveau 3 (≈ 4 min) ; arbre « rapide » (fini vers 7 h), complété à chaque saison.
 - **Caissière : Léa** partout (maquette, étude, chapitre 1) ; « Lucie » et « Zoé » abandonnés.
 - Suite : la refonte peut être codée (DEC-040, DEC-045) : contrats et serveur (Lead), interface (UI/UX).
+## DEC-047 — Arbitrages techniques du Studio Director pour la refonte (2026-12-07)
+Écarts relevés par le Lead en écrivant les contrats B1 (commit 19e0658). Tranchés par le Studio Director (choix réversibles, dans le cadre de DEC-040 à DEC-046) :
+- **Employés** : la refonte (postes Guichet / Location / Buvette, pas de salaire au prototype, contrats `PostHire`, `crew`) remplace la spec du lot 4 de l'alpha (rôles, salaires, `StaffHire`…). La spec du lot 4 sera réécrite par l'économie à partir de la refonte.
+- **Cadeau du jour** : il remplace la récompense de retour de DEC-029 (point 6), comme le proposait l'étude. Rien ne repart à zéro si un jour est manqué (ARBRE §3.1 l'emporte sur REFONTE_UI §4).
+- **Patience au guichet** : DEC-046 l'emporte sur l'étude (45 s) : sans limite avant la 1re embauche, puis 60 s.
+- **Profils de test `_DEV`** (migration v9) : passés en construction libre avec Léa déjà embauchée, sans XP rétroactive. Ne concerne que la place de test.
+- Restent à l'économie : jour réel = jour UTC du serveur (proposé), rang des copies, plafonds du Village, boost offert quand le stock est plein.
