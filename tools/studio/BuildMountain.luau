@@ -32,7 +32,8 @@
 --   contreforts qui remontent (+45 m environ) et cachent le bord du terrain (Art §27.2.7).
 -- - Horizon (Model Persistent, sans collision ni ombre) : un anneau proche (14 sommets, 250 à 450 m au-delà du
 --   bord) et un anneau lointain (18 chaînes, 1 300 à 1 900 m au-delà) ; modèles de l'Art
---   ReplicatedStorage.MET_Assets.Horizon.<Nom> s'ils sont importés, sinon formes simples (blocs tournés).
+--   ReplicatedStorage.MET_Assets.Horizon.<Nom> s'ils sont importés (MeshParts en RenderFidelity Precise), sinon
+--   formes simples (blocs tournés).
 -- - Terrain : voxels de 4 studs, PLEIN de la surface jusqu'au bas de la région (correctif du 2026-12-06 : une
 --   croûte creuse disparaissait aux niveaux de détail lointains du moteur, massif troué et caméra de construction
 --   face au vide) ; dans chaque bloc, WriteVoxels de CRUST studs sous la colonne la plus basse jusqu'au sommet,
@@ -63,9 +64,15 @@ local Workspace = game:GetService("Workspace")
 local SCALE = 2.5 -- = Config/World.StudsPerMeter (STUDS_PER_METER), à garder aligné
 local RUN_IN_BACKGROUND = true -- false : l'appel attend la fin et renvoie le résumé
 local APPLY_LIGHTING = true -- lumière, atmosphère, ciel et effets de l'Art Bible §27.4 (propriétés seulement)
--- Rayon de streaming : nil = ne pas toucher. Recommandé 3072 (le massif et la vallée entière chargés), À VALIDER par
--- le QA (mémoire mobile) avant de le régler ici.
-local STREAMING_TARGET_RADIUS: number? = nil
+-- Rayon de streaming (Workspace.StreamingTargetRadius) ; nil = ne pas toucher. 3 072 depuis le 2026-12-07 (mesures du
+-- Studio Director, MET_Sandbox, Play, vallée 1, docs/reports/rendu-lointain/) : au défaut de 1 024, le terrain
+-- manquait au-delà de ≈ 1 400 studs du Spawn (rayons : 4/8 à 1 400, 0/8 à 2 000) et 529 sapins étaient chargés ;
+-- à 3 072, terrain jusqu'au sommet du massif, 1 889 sapins, mémoire client +18 Mo TerrainVoxels, +10 Mo
+-- GraphicsTerrain, +9 Mo PhysicsParts, instances 3 750 -> 9 461 (PC). StreamingMinRadius 64, IntegrityMode
+-- PauseOutsideLoadedArea et StreamOutBehavior Opportunistic : inchangés. Mobile : à mesurer par le QA (§6).
+-- Le moteur ne DESSINE pas le terrain au-delà de ≈ 1 400-1 500 studs (qualité max) / ≈ 700 (qualité basse), quel que
+-- soit ce rayon : la brume par préréglage (Controllers/DistantViewController) cache cette coupure.
+local STREAMING_TARGET_RADIUS: number? = 3072
 -- Silhouette du massif en Parts (WedgePart) juste SOUS le terrain : invisible quand le terrain est affiché, elle
 -- garde le massif visible quand le client n'affiche pas le terrain lointain (distance de rendu du terrain limitée
 -- selon la qualité graphique, constat du 2026-12-06). false : pas de silhouette.
@@ -1193,7 +1200,9 @@ local function placeHorizonAsset(asset: Model, parent: Instance, base: Vector3, 
 			descendant.CastShadow = false
 			if descendant:IsA("MeshPart") then
 				pcall(function()
-					descendant.RenderFidelity = Enum.RenderFidelity.Performance
+					-- Precise (2026-12-07, réglé dans MET_Sandbox par le Studio Director) : jamais de maillage simplifié
+					-- par le moteur pour les 64 MeshParts d'horizon ; les trous restants viennent du maillage (Art).
+					descendant.RenderFidelity = Enum.RenderFidelity.Precise
 				end)
 			end
 			count += 1
@@ -1702,7 +1711,7 @@ local function run(): string
 		if streaming then
 			table.insert(
 				notes,
-				`StreamingEnabled, rayon cible {Workspace.StreamingTargetRadius} (recommandé : 3072, à valider par le QA)`
+				`StreamingEnabled, rayon cible {Workspace.StreamingTargetRadius} (3072 attendu ; mémoire mobile à mesurer par le QA)`
 			)
 		else
 			table.insert(notes, "StreamingEnabled désactivé (§6 : à activer, avec un rayon couvrant le massif)")

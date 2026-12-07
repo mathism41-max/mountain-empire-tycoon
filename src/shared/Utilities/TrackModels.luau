@@ -13,6 +13,10 @@
 --   inclinée en travers selon le terrain ; des échantillons consécutifs sont fusionnés en une seule bande tant que
 --   le terrain reste à moins de RIBBON_TOLERANCE sous elle (RibbonSegments, pur et testé) : jamais sous la neige,
 --   jamais plus de RIBBON_TOLERANCE + RIBBON_LIFT au-dessus.
+-- - Rendu lointain (2026-12-07) : bandes et bourrelets portent le tag Config/DistantView.RibbonTag ; chaque client
+--   les relève selon la distance de SA caméra (DistantViewController : terrain simplifié du moteur au loin,
+--   scintillement). Le serveur garde la géométrie ci-dessus (relèvement impossible côté serveur : une caméra par
+--   joueur) ; aucune règle de jeu ne lit le ruban.
 -- - Bourrelets (bords damés) : cylindres couchés de 2 studs, #D6E0EE, 0,6 stud au-dessus du ruban.
 -- - Jalons : à 1 stud à l'extérieur du bourrelet, en quinconce, tous les 24 studs de chaque côté (16 dans les
 --   virages) ; couleur de la piste sur les pièces « Accent » (MarkerPlacements, pur et testé).
@@ -29,10 +33,12 @@
 -- - Téléski : gares recolorables (attribut CustomizeRules.SlotAttribute : maisons = 1, toits = 2, socles = 3),
 --   couleurs appliquées par BuildingModels.ApplyColors (LiftService).
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BuildGeometry = require(script.Parent.BuildGeometry)
 local CustomizeRules = require(script.Parent.CustomizeRules)
+local DistantView = require(script.Parent.Parent.Config.DistantView)
 local SnowRules = require(script.Parent.SnowRules)
 local World = require(script.Parent.Parent.Config.World)
 
@@ -518,6 +524,7 @@ function TrackModels.CreateSlope(originCFrame: CFrame, shape: SlopeShape): Model
 		)
 		strip.Material = Enum.Material.Snow
 		strip.CastShadow = false
+		CollectionService:AddTag(strip, DistantView.RibbonTag) -- relevé de loin par le client (DistantViewController)
 		-- Tranche B : portion de piste couverte par la bande (rendu des états de neige, ApplySnow).
 		if total > 0 then
 			strip:SetAttribute(SNOW_FROM, lengths[segment.first] / total)
@@ -534,6 +541,7 @@ function TrackModels.CreateSlope(originCFrame: CFrame, shape: SlopeShape): Model
 			berm.Shape = Enum.PartType.Cylinder
 			berm.Material = Enum.Material.Snow
 			berm.CastShadow = false
+			CollectionService:AddTag(berm, DistantView.RibbonTag)
 		end
 	end
 
