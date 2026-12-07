@@ -361,3 +361,10 @@ Décision du créateur : « Je veux pas qu'on soit complètement libre sur où o
 - Le passage d'une version à la suivante **s'achète objet par objet** (plaque ou panneau d'amélioration), avec la sortie de neige d'un achat. Prix, ordre et place dans le Réveil : à fixer par game-economy-designer ; branchement : lead-luau-developer.
 - Petits réglages du même test : trouvaille et ouverture de chapitre de l'histoire en petit message d'une ligne (4 s) ; embauche par le menu Équipe = plaque d'embauche marquée faite gratuitement (le Réveil n'est plus bloqué).
 - Précision (2026-12-07, d'après les décisions notées, relayée par la coordination) : le « grand chalet réaliste dès l'étape 1 » est le grand chalet final construit bloc par bloc (étape prévue après la refonte), pas le chalet de location du début. Exceptions provisoires de la spec (location, dameuse, Marcel, Émile réalistes dès le départ) : en attente de l'avis du créateur.
+
+## DEC-057 — Ordre après DEC-056 : PNJ dans la station, grand chalet bloc par bloc, puis village (2026-12-07)
+Proposition de la coordination (« attaquer le grand chalet bloc par bloc, puis le village de montagne ») ; réponse du créateur : « Go on passe à la suite ».
+- Ordre : 1) PNJ modélisés (P9) branchés dans la station (visiteurs, Léa au comptoir) ; 2) **grand chalet final construit bloc par bloc, réaliste dès l'étape 1** (DEC-056) ; 3) **village de montagne** (DEC-043, un village par joueur).
+- Le grand chalet est **avancé** : D9 et PHASE4_ALPHA_SPEC le plaçaient après l'alpha. La cabane et le refuge de D9 gardent leur place ; le grand chalet garde ses règles D9 (argent du jeu seulement, avantages modestes, site du sommet découvert en explorant), à confirmer dans sa spec.
+- Le test PS5 des plaques « Apparence » et des sons se fera quand le créateur pourra ; on ne l'attend pas.
+- Références du chalet : `assets/references/objets/chalet_01` à `chalet_04` ; planches 74 à 76 à venir.
