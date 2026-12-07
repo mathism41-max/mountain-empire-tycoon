@@ -284,6 +284,7 @@ function VisitorRules.NewReport(): StepReport
 		descents = 0,
 		chairDescents = 0,
 		servedStaff = 0,
+		staffCents = 0,
 		counterLeft = 0,
 		ghosts = 0,
 	}
@@ -683,6 +684,7 @@ local function runCounter(
 		if paid then
 			earned += paid
 			report.servedStaff += 1
+			report.staffCents += paid
 		end
 	end
 	if #state.ticketQueue == 0 then

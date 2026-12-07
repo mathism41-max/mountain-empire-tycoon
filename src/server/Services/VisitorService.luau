@@ -480,6 +480,14 @@ local function tickSim(sim: Sim, steps: number): StepReport?
 	if report.servedStaff > 0 then
 		ProgressService.AwardFixed(player, "ClientStaff", report.servedStaff)
 	end
+	-- Pièce discrète depuis le comptoir (REFONTE_UI §6 bis) : un seul message regroupé par passage (≈ 1 par seconde).
+	if report.staffCents > 0 then
+		Net.FireClient(
+			Network.Names.ProgressEvent,
+			player,
+			{ kind = "Coin", post = "Tickets", cents = report.staffCents, count = report.servedStaff }
+		)
+	end
 	if report.earned > 0 then
 		ProgressService.Refresh(player)
 	end

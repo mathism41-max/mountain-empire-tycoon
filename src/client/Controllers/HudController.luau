@@ -34,6 +34,13 @@
 -- - Phase 3, histoire (docs/ui/PHASE3_UI_HISTOIRE.md §7 point 5) : UI/StoryHud (ligne de mission sous le solde,
 --   révélation des trouvailles) monté juste après StationPanel, AVANT la boucle des UIScale ; en échec, ses cadres
 --   partiels « StoryLine » et « StoryFind » sont détruits et le HUD continue sans eux.
+-- - Refonte (étape B4, docs/ui/REFONTE_UI.md §3 et §15.2 point 4) : quand UiController a monté UI/Refonte (HUD à
+--   icônes, RefonteMounted), l'ancien panneau du solde (avec la carte d'objectif), la ligne du guide (hors
+--   construction), l'aide d'exploration et l'engrenage sont cachés (le nouveau HUD les remplace ; Paramètres : icône
+--   de la colonne, croix bas, P) ; le message d'une ligne et la ligne de mission (StoryHud) passent au centre, sous la
+--   planche « Réveil de la station » ; le panneau de la station n'apparaît qu'en construction ou par l'onglet
+--   « Tableau » de Ma station (UiController.BoardChanged), à gauche de la colonne des boosts. Le bouton tactile
+--   « Construire » est caché tant que la construction est bloquée (Réveil, dameuse).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -110,6 +117,11 @@ local function stationPanelLabel(): string
 end
 
 local TOAST_SECONDS = 3.5
+-- Refonte : places dans la zone sûre (fractions), sous la planche, le prochain achat et le message de RefonteHud
+-- (référence 1280 × 720 : jusqu'à ≈ 176 px du haut) et à gauche de la colonne des boosts (≈ 112 px du bord droit).
+local REFONTE_STORY_Y = 0.245
+local REFONTE_TOAST_Y = 0.36
+local REFONTE_BOARD_POSITION = UDim2.fromScale(0.885, 0.12)
 local SLOPE_MIN_COST = EconomyRules.SlopeCost(Economy.Slope.MinLength) -- piste la plus courte (55,00 €)
 local DELTA_SECONDS = 2.5
 
@@ -121,6 +133,7 @@ local refs: { [string]: GuiObject } = {}
 local catalogButtons: { [string]: TextButton } = {}
 local catalogMounted = false -- UI/BuildCatalog monté (sinon : ancien catalogue à 7 cases)
 local stationPanelMounted = false -- UI/StationPanel monté
+local refonteLayout = false -- UI/Refonte monté : ancien solde, objectif, guide, aide et engrenage cachés
 local touchButtons: { [string]: TextButton } = {}
 local toastToken = 0
 local deltaToken = 0
@@ -834,7 +847,7 @@ local function refreshGuide(status: BuildController.Status, device: InputControl
 		reason = status.reason,
 		pending = status.pending,
 	})
-	if view.step == "Hidden" then
+	if view.step == "Hidden" or (refonteLayout and status.mode ~= "Build") then
 		guide.Visible = false
 		return false
 	end
@@ -897,7 +910,7 @@ local function refreshBuild()
 		and CustomizeRules.CanRecolor(if status.hoverKind == "Lift" then "TBar" else status.hoverKind)
 	for name, button in touchButtons do
 		if name == "ToggleBuild" then
-			button.Visible = status.mode == "Explore"
+			button.Visible = status.mode == "Explore" and not status.blocked
 		elseif name == "Customize" then
 			button.Visible = status.mode == "Build" and recolorable
 		elseif name == "ToggleAdvanced" then
@@ -934,7 +947,8 @@ local function refreshBuild()
 	end
 	local exploreHint = refs.ExploreHint
 	if exploreHint then
-		exploreHint.Visible = status.ready
+		exploreHint.Visible = not refonteLayout
+			and status.ready
 			and status.mode == "Explore"
 			and device ~= "Touch"
 			and not guideVisible
@@ -942,7 +956,7 @@ local function refreshBuild()
 	end
 	local settingsButton = refs.SettingsButton
 	if settingsButton then
-		settingsButton.Visible = status.ready and device ~= "Gamepad"
+		settingsButton.Visible = not refonteLayout and status.ready and device ~= "Gamepad"
 	end
 	local exploreText = `{InputController.GetLabel("ToggleBuild", device)} : {Strings.Actions.ToggleBuild}  ·  `
 		.. `{InputController.GetLabel("OpenSettings", device)} : {openSettingsLabel()}`
@@ -1091,6 +1105,65 @@ local function refreshBuild()
 		setText("BuildStatus", BuildController.ErrorText(status.reason, status.cost, status.kind), COLORS.Error)
 	end
 	setText("BuildHints", buildHints(device, status))
+end
+
+-- ===== Refonte : l'ancien HUD laisse la place au HUD à icônes =====
+
+-- Garde une propriété posée par un module de l'ui-ux (qui la réécrit à chaque mise en page) : `wanted` renvoie la
+-- valeur imposée, ou nil pour laisser faire le module. Renvoie la fonction qui réapplique la règle.
+local function hold(object: GuiObject, property: string, wanted: () -> any): () -> ()
+	local function apply()
+		local value = wanted()
+		if value ~= nil and (object :: any)[property] ~= value then
+			(object :: any)[property] = value
+		end
+	end
+	object:GetPropertyChangedSignal(property):Connect(apply)
+	apply()
+	return apply
+end
+
+local function applyRefonteLayout(root: Frame)
+	if refonteLayout then
+		return
+	end
+	refonteLayout = true
+	local wallet = root:FindFirstChild("Wallet")
+	if wallet and wallet:IsA("GuiObject") then
+		wallet.Visible = false
+	end
+	local toast = refs.Toast
+	if toast then
+		toast.Position = UDim2.fromScale(0.5, REFONTE_TOAST_Y)
+	end
+	-- Ligne de mission (StoryHud la replace sous l'ancien solde à chaque changement de taille) : centre, sous la planche.
+	local storyLine = root:FindFirstChild("StoryLine")
+	if storyLine and storyLine:IsA("GuiObject") then
+		storyLine.AnchorPoint = Vector2.new(0.5, 0)
+		hold(storyLine, "Position", function(): any
+			return UDim2.fromScale(0.5, REFONTE_STORY_Y)
+		end)
+	end
+	-- Panneau de la station : en construction (jauges de beauté) ou par l'onglet « Tableau » seulement.
+	local board = root:FindFirstChild("StationPanel")
+	if board and board:IsA("GuiObject") then
+		local applyVisible = hold(board, "Visible", function(): any
+			if UiController.IsBoardShown() or BuildController.GetStatus().mode == "Build" then
+				return nil
+			end
+			return false
+		end)
+		hold(board, "Position", function(): any
+			return if InputController.GetDevice() == "Touch" then nil else REFONTE_BOARD_POSITION
+		end)
+		-- Sortie de la construction ou « Tableau » refermé : le panneau resté visible n'émet aucun changement.
+		UiController.BoardChanged:Connect(function()
+			applyVisible()
+		end)
+		BuildController.StateChanged:Connect(applyVisible)
+	end
+	refreshWallet()
+	refreshBuild()
 end
 
 -- ===== Cycle de vie =====
@@ -1248,6 +1321,13 @@ function HudController.Start()
 	refreshStation()
 	refreshBuild()
 	Feedback.Preload()
+	-- Refonte : UiController la monte dans son propre Start (avant ou après celui-ci) ; les deux cas sont couverts.
+	UiController.RefonteMounted:Connect(function()
+		applyRefonteLayout(root)
+	end)
+	if UiController.IsRefonteMounted() then
+		applyRefonteLayout(root)
+	end
 end
 
 return HudController

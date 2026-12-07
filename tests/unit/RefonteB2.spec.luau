@@ -10,6 +10,7 @@ local Buildings = require(Shared.Config.Buildings)
 local CrewRules = require(Shared.Utilities.CrewRules)
 local DailyRules = require(Shared.Utilities.DailyRules)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
+local InputActions = require(Shared.Config.InputActions)
 local Limits = require(Shared.Config.Limits)
 local PadRules = require(Shared.Utilities.PadRules)
 local Refonte = require(Shared.Types.Refonte)
@@ -425,6 +426,7 @@ return function(test: TestKit.TestFn)
 		Equal(VisitorRules.ServeTicket(state, env, report), expected, "le client paie le prix du serveur")
 		Equal(#state.ticketQueue, 11)
 		Equal(report.passes, 1)
+		Equal(report.staffCents, 0, "encaissé à la main : rien pour les employés (pas de « Coin »)")
 		Nil(VisitorRules.ServeTicket(state, stationEnv(nil), VisitorRules.NewReport()), "sans guichet : rien")
 	end)
 
@@ -435,11 +437,63 @@ return function(test: TestKit.TestFn)
 			local leaving = run(state, stationEnv(counterEnv({ patienceSeconds = 20, pauseAt = nil })), 180)
 			True(leaving.counterLeft > 0, "des clients repartent (Trop d'attente !)")
 			Equal(leaving.earned, 0, "personne n'encaisse : 0 €")
+			Equal(leaving.staffCents, 0)
 			local staffed = VisitorRules.NewState(50, 0)
 			local served = run(staffed, stationEnv(counterEnv({ staffPerMinute = 30, arrivalsPerMinute = 6 })), 300)
 			True(served.servedStaff > 0 and served.earned > 0, "Léa encaisse")
+			True(
+				served.staffCents > 0 and served.staffCents <= served.earned,
+				"argent des employés compris dans earned"
+			)
 			local env = stationEnv(counterEnv({ spendMultiplier = 2 }))
 			Equal(VisitorRules.TicketPrice(env, false), 2 * VisitorRules.TicketPrice(stationEnv(counterEnv()), false))
+		end
+	)
+
+	-- ===== Branchement de l'interface (Config/InputActions) =====
+
+	test(
+		"InputActions : Interact (Carré / E) prioritaire sur Heritage et Explore, ToggleRewards (croix droite / R)",
+		function()
+			local specs: { [string]: InputActions.ContextSpec } = {}
+			local owner: { [string]: InputActions.ContextSpec } = {}
+			for _, spec in InputActions.Contexts do
+				specs[spec.name] = spec
+				for _, action in spec.actions do
+					owner[action.name] = spec
+				end
+			end
+			local interact, heritage, explore, build = specs.Interact, specs.Heritage, specs.Explore, specs.Build
+			assert(interact and heritage and explore and build, "contextes Interact, Heritage, Explore, Build")
+			True(interact.sink and not interact.enabledAtStart and not interact.studioOnly)
+			True(interact.priority > heritage.priority and interact.priority > explore.priority, "au-dessus du vestige")
+			True(interact.priority < build.priority, "la construction garde Carré (démolir) et E (pivoter)")
+			local function keys(name: string): { [string]: boolean }
+				local result: { [string]: boolean } = {}
+				local spec = owner[name]
+				if spec == nil then
+					return result
+				end
+				for _, action in spec.actions do
+					if action.name == name then
+						for _, binding in action.bindings do
+							result[`{binding.device}:{binding.key}`] = true
+						end
+					end
+				end
+				return result
+			end
+			local press, rewards = keys("Interact"), keys("ToggleRewards")
+			True(press["Gamepad:ButtonX"] and press["KeyboardMouse:E"], "Carré / E")
+			True(rewards["Gamepad:DPadRight"] and rewards["KeyboardMouse:R"], "croix droite / R")
+			Equal(owner.ToggleRewards and owner.ToggleRewards.name, "Explore")
+			-- Mêmes touches que HeritageAction : le Sink d'Interact les retient pendant une invite de la refonte.
+			local heritageKeys = keys("HeritageAction")
+			for id in press do
+				True(heritageKeys[id], `{id} aussi lié au vestige`)
+			end
+			-- Croix droite / R : libres en exploration, gardés en construction par un contexte prioritaire avec Sink.
+			True(build.sink and build.priority > explore.priority)
 		end
 	)
 end

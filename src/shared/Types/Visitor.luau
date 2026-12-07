@@ -159,6 +159,7 @@ export type StepReport = {
 	chairDescents: number, -- alpha, lot 2 : dont descentes de la piste du télésiège (usure de SA neige)
 	-- Refonte B2 (mode guichet) :
 	servedStaff: number, -- clients encaissés par les employés (XP ClientStaff)
+	staffCents: number, -- dont l'argent encaissé par les employés (centimes, compris dans earned ; ProgressEvent « Coin »)
 	counterLeft: number, -- clients repartis du guichet sans payer
 	ghosts: number, -- clients agrégés arrivés (au-delà du plafond simulé)
 }

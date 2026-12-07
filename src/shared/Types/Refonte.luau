@@ -409,6 +409,7 @@ export type ProgressEventKind =
 	| "Arrivals" -- perMinute : « Nouveau : 11 skieurs/min » après un achat qui change un débit
 	| "Group" -- count : « +6 skieurs ! » (car du week-end, navette de Fête)
 	| "Left" -- post : un client est reparti sans payer (« Trop d'attente ! ») ; au plus 1 par 5 s
+	| "Coin" -- post, cents, count : argent encaissé par les employés, REGROUPÉ (au plus 1 message par seconde de jeu)
 	| "BoostEnded" -- boost : fin d'un boost (toast + son BoostOff)
 	| "Milestone" -- cents : palier de recettes atteint
 	| "PadsChanged" -- nouveaux boutons visibles (pop + carillon) ; le détail est dans les attributs

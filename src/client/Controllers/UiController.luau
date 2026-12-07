@@ -1,5 +1,5 @@
 --!strict
--- UiController : branche les écrans de la phase 3 de l'ui-ux (UI/GroomerScreen, UI/PaletteScreen, UI/StoryJournal, UI/HeritagePrompt) sur les contrôleurs, lie les actions Customize, ToggleStationPanel, ToggleJournal et HeritageAction, et charge sous protection tout module d'interface (StationPanel, BuildCatalog et StoryHud sont montés par HudController). Propriétaire : lead-luau-developer.
+-- UiController : branche les écrans de la phase 3 de l'ui-ux (UI/GroomerScreen, UI/PaletteScreen, UI/StoryJournal, UI/HeritagePrompt) et l'interface de la refonte (UI/Refonte) sur les contrôleurs, lie les actions Customize, ToggleStationPanel, ToggleJournal, HeritageAction, Interact et ToggleRewards, et charge sous protection tout module d'interface (StationPanel, BuildCatalog et StoryHud sont montés par HudController). Propriétaire : lead-luau-developer.
 --
 -- Référence : docs/ui/PHASE3_UI.md §6 (points 3, 5, 6, 8) ; GDD v1.3 §10.2 à §10.4 ; D6 (Input Action System).
 -- - Chargement PROTÉGÉ (comme SettingsScreen dans MenuController) : module absent, require en erreur, contrat
@@ -25,19 +25,44 @@
 --   - Contexte Heritage (Sink) actif seulement quand HeritagePrompt propose un vestige actionnable (TargetChanged) ;
 --     coupé au début d'une cinématique, resynchronisé à la fin. HeritageAction (Carré / E) -> HeritagePrompt.Activate.
 --   - Taille de l'interface suivie en direct : uiScaleChanged = MenuController.UiScaleChanged passé aux 4 écrans.
+-- - Refonte des 10 premières minutes (étape B4 : branchement de l'interface B3, docs/ui/REFONTE_UI.md §15.2) :
+--   - UI/Refonte.Init({ send = Net.FireServer, results, progress, … }) : `results` et `progress` relaient les Remotes
+--     ActionResult et ProgressEvent (copie de la table reçue). Monté -> signal RefonteMounted (HudController cache
+--     l'ancien solde, la carte d'objectif, la ligne du guide, l'aide d'exploration et l'engrenage).
+--   - Contexte Interact (Sink) actif seulement quand Refonte propose une invite (InteractTargetChanged), hors fenêtre
+--     et hors cinématique. Interact (Carré / E) -> Refonte.Interact (encaisser > bouton au sol > améliorer).
+--   - ToggleRewards (croix droite / R) -> Refonte.ToggleRewards ; ToggleStationPanel (croix haut / N) ->
+--     Refonte.ToggleStation (« Ma station ») quand Refonte est monté, sinon l'ancien StationPanel.Toggle. Onglet
+--     « Tableau » de Ma station -> l'ancien panneau de la station (BoardChanged, affiché par HudController).
+--   - Fenêtre de la refonte ouverte (WindowChanged ou relu après chaque touche) : construction, caméra et personnage
+--     gelés (BuildController.SetPaused("Refonte")), croix bas sans Paramètres ; les touches de la croix venant de la
+--     MANETTE n'ouvrent rien d'autre (la fenêtre navigue avec elles, GuiService) ; levée du gel une fois les touches
+--     relâchées, comme le journal. Clavier : R / N restent des bascules.
+--   - Phase « Awakening » (attribut Phase) : construction bloquée (BuildController.SetBlocked("Awakening")) ; le
+--     serveur refuse déjà la pose (« Phase », DEC-048) : Triangle n'ouvre plus un mode où tout serait refusé.
 --
 -- API :
 --   UiController.Load(name, contract?): any?   -- module UI/<name> chargé une fois, nil si absent ou en erreur
 --   UiController.Customize()                   -- repli du bouton tactile « Couleurs » (BindUIButton refusé)
 --   UiController.ToggleStationPanel()
 --   UiController.ToggleJournal()               -- repli (tactile : la ligne de mission ouvre le journal elle-même)
+--   UiController.IsRefonteMounted(): boolean   -- UI/Refonte monté (HUD à icônes)
+--   UiController.RefonteMounted : Signal<()>
+--   UiController.IsBoardShown(): boolean       -- ancien panneau de la station demandé par l'onglet « Tableau »
+--   UiController.BoardChanged : Signal<(boolean)>
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Types = Shared:WaitForChild("Types")
 local Utilities = Shared:WaitForChild("Utilities")
+local ClientContract = require(Types:WaitForChild("ClientContract"))
 local CustomizeRules = require(Utilities:WaitForChild("CustomizeRules"))
+local Net = require(Shared:WaitForChild("Net"))
+local Network = require(Types:WaitForChild("Network"))
+local Signal = require(Utilities:WaitForChild("Signal"))
 
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
@@ -53,6 +78,9 @@ type UiModule = any
 
 local PAUSE_REASON = "Palette"
 local JOURNAL_REASON = "Journal"
+local REFONTE_REASON = "Refonte" -- fenêtre de la refonte ouverte (gel)
+local PHASE_REASON = "Awakening" -- construction bloquée pendant le Réveil (boutons au sol)
+local REFONTE_CONTRACT = { "Init", "Interact", "ToggleRewards", "ToggleStation", "IsWindowOpen", "GetInteractTarget" }
 local RELEASE_TIMEOUT = 1.5 -- s : levée du gel forcée même si une touche reste tenue
 local RELEASE_KEYS_GAMEPAD = {
 	Enum.KeyCode.ButtonA,
@@ -60,6 +88,8 @@ local RELEASE_KEYS_GAMEPAD = {
 	Enum.KeyCode.ButtonX,
 	Enum.KeyCode.ButtonR3,
 	Enum.KeyCode.DPadLeft, -- ToggleJournal
+	Enum.KeyCode.DPadRight, -- ToggleRewards
+	Enum.KeyCode.DPadUp, -- ToggleStationPanel (Ma station)
 }
 local RELEASE_KEYS_KEYBOARD = {
 	Enum.KeyCode.Return,
@@ -69,6 +99,9 @@ local RELEASE_KEYS_KEYBOARD = {
 	Enum.KeyCode.X,
 	Enum.KeyCode.Delete,
 	Enum.KeyCode.J, -- ToggleJournal
+	Enum.KeyCode.R, -- ToggleRewards
+	Enum.KeyCode.N, -- ToggleStationPanel (Ma station)
+	Enum.KeyCode.E, -- Interact
 }
 
 -- Textes de repli si une clé manque dans Strings.Palette.
@@ -79,10 +112,18 @@ local PALETTE_FALLBACK: { [string]: string } = table.freeze({
 
 local UiController = {}
 
+UiController.RefonteMounted = Signal.new() :: Signal.Signal<()>
+UiController.BoardChanged = Signal.new() :: Signal.Signal<boolean>
+
+local player = Players.LocalPlayer
 local cache: { [string]: UiModule | false } = {}
 local palette: UiModule? = nil
 local journal: UiModule? = nil
 local heritagePrompt: UiModule? = nil
+local refonte: UiModule? = nil
+local refonteWindow = false -- dernier état vu d'une fenêtre de la refonte (gel posé)
+local boardShown = false
+local phaseBlocked = false
 local releaseTokens: { [string]: number } = {}
 
 local function paletteText(key: string): string
@@ -257,7 +298,14 @@ end
 
 -- ===== Panneau de la station =====
 
+-- Refonte montée : « Ma station » (voir plus bas, toggleStation) ; sinon l'ancien panneau replié <-> complet.
+local toggleStation: () -> ()
+
 function UiController.ToggleStationPanel()
+	if refonte then
+		toggleStation()
+		return
+	end
 	local panel = UiController.Load("StationPanel", { "Toggle" })
 	if panel == nil or BuildController.IsPaused() or GroomerController.IsDriving() then
 		return
@@ -343,10 +391,168 @@ local function activateHeritage()
 	end
 end
 
+-- ===== Refonte (HUD à icônes, invites, fenêtres) =====
+
+local function refonteCall(field: string, ...: any): (boolean, ...any)
+	local module = refonte
+	if module == nil then
+		return false
+	end
+	return safeCall("Refonte", module, field, ...)
+end
+
+local function refonteWindowOpen(): boolean
+	local ok, value = refonteCall("IsWindowOpen")
+	return ok and value == true
+end
+
+-- Contexte Interact (Sink sur Carré / E) seulement quand une invite de la refonte existe, hors fenêtre et cinématique.
+local function syncInteractContext()
+	local ok, target = refonteCall("GetInteractTarget")
+	local active = ok and typeof(target) == "string" and not refonteWindow and not CinematicController.IsPlaying()
+	InputController.SetContext("Interact", active)
+end
+
+-- Fenêtre de la refonte ouverte : gel (construction, caméra, personnage) et croix bas sans Paramètres ; levée une
+-- fois les touches relâchées (au plus RELEASE_TIMEOUT s), comme le journal. Idempotent : relu après chaque touche
+-- et sur WindowChanged (Refonte le relit 5 fois par seconde).
+local function syncRefonteWindow()
+	local open = refonteWindowOpen()
+	if open == refonteWindow then
+		return
+	end
+	refonteWindow = open
+	if open then
+		bumpToken(REFONTE_REASON)
+		BuildController.SetPaused(REFONTE_REASON, true)
+		MenuController.SetGamepadSuppressed(REFONTE_REASON, true)
+	else
+		releaseWhenKeysUp(REFONTE_REASON, refonteWindowOpen, function()
+			BuildController.SetPaused(REFONTE_REASON, false)
+			MenuController.SetGamepadSuppressed(REFONTE_REASON, false)
+		end)
+	end
+	syncInteractContext()
+end
+
+-- Touches de la croix (ToggleRewards, Ma station) : fenêtre de la refonte ouverte -> la MANETTE navigue avec la croix
+-- (rien d'autre ne s'ouvre), le clavier (R / N) bascule ; sinon en exploration seulement, hors gel et conduite.
+local function crossAllowed(): boolean
+	if refonteWindowOpen() then
+		return InputController.GetDevice() ~= "Gamepad"
+	end
+	if BuildController.IsPaused() or GroomerController.IsDriving() or CinematicController.IsPlaying() then
+		return false
+	end
+	return BuildController.GetStatus().mode == "Explore"
+end
+
+local function interact()
+	refonteCall("Interact")
+	syncRefonteWindow() -- Carré devant un bâtiment ouvre le panneau des améliorations
+end
+
+local function toggleRewards()
+	if refonte == nil or not crossAllowed() then
+		return
+	end
+	refonteCall("ToggleRewards")
+	syncRefonteWindow()
+end
+
+toggleStation = function()
+	if not crossAllowed() then
+		return
+	end
+	refonteCall("ToggleStation")
+	syncRefonteWindow()
+end
+
+-- Onglet « Tableau » de Ma station : l'ancien panneau de la station, affiché (vue complète) ou de nouveau caché.
+-- Appelé alors que la fenêtre se ferme (gel encore posé) : pas de garde IsPaused ici.
+local function toggleBoard()
+	boardShown = not boardShown
+	local panel = UiController.Load("StationPanel", { "Toggle" })
+	if panel and boardShown then
+		safeCall("StationPanel", panel, "SetExpanded", true)
+	end
+	UiController.BoardChanged:Fire(boardShown)
+	if panel then
+		safeCall("StationPanel", panel, "Refresh")
+	end
+end
+
+-- Réveil (boutons au sol) : pas de construction libre ; le serveur refuse déjà la pose (« Phase »).
+local function syncPhase()
+	local awakening = player:GetAttribute(ClientContract.PlayerAttributes.Phase) == "Awakening"
+	if awakening ~= phaseBlocked then
+		phaseBlocked = awakening
+		BuildController.SetBlocked(PHASE_REASON, awakening)
+	end
+end
+
+-- Relais d'une Remote serveur -> client vers un signal local (une copie de la table par message).
+local function relay(name: string, target: Signal.Signal<any>)
+	local ok, err = pcall(Net.OnClientEvent, name, function(payload: unknown)
+		if typeof(payload) == "table" then
+			target:Fire(table.clone(payload :: any))
+		end
+	end)
+	if not ok then
+		warn(`[Ui] Remote {name} non suivie : {err}`)
+	end
+end
+
+local function mountRefonte()
+	local module = UiController.Load("Refonte", REFONTE_CONTRACT)
+	if module == nil then
+		return
+	end
+	local results = Signal.new() :: Signal.Signal<any>
+	local progress = Signal.new() :: Signal.Signal<any>
+	local ok = safeCall("Refonte", module, "Init", {
+		-- Intentions seulement : le nom vient du code de l'interface, Net refuse une Remote hors catalogue.
+		send = function(name: string, ...: any): boolean
+			Net.FireServer(name, ...)
+			return true
+		end,
+		results = results,
+		progress = progress,
+		input = InputController,
+		build = BuildController,
+		cinematic = CinematicController,
+		groomer = GroomerController,
+		menu = MenuController,
+		onJournal = UiController.ToggleJournal,
+		onSettings = MenuController.Toggle,
+		onBoard = toggleBoard,
+		getUiScalePreference = MenuController.GetUiScale,
+		uiScaleChanged = MenuController.UiScaleChanged,
+	})
+	if not ok then
+		return
+	end
+	refonte = module
+	relay(Network.Names.ActionResult, results)
+	relay(Network.Names.ProgressEvent, progress)
+	connectSignal("Refonte", module, "InteractTargetChanged", syncInteractContext)
+	connectSignal("Refonte", module, "WindowChanged", syncRefonteWindow)
+	syncInteractContext()
+	UiController.RefonteMounted:Fire()
+end
+
+function UiController.IsRefonteMounted(): boolean
+	return refonte ~= nil
+end
+
+function UiController.IsBoardShown(): boolean
+	return boardShown
+end
+
 -- ===== Cycle de vie =====
 
 local function bindAction(
-	name: "Customize" | "ToggleStationPanel" | "ToggleJournal" | "HeritageAction",
+	name: "Customize" | "ToggleStationPanel" | "ToggleJournal" | "HeritageAction" | "Interact" | "ToggleRewards",
 	callback: () -> ()
 )
 	local action = InputController.GetAction(name)
@@ -431,19 +637,28 @@ function UiController.Start()
 		end
 	end
 
+	-- Refonte (étape B4) : HUD à icônes, invites, fenêtres ; en dernier (l'ancien HUD reste si elle échoue).
+	mountRefonte()
+	player:GetAttributeChangedSignal(ClientContract.PlayerAttributes.Phase):Connect(syncPhase)
+	syncPhase()
+
 	CinematicController.Started:Connect(function()
 		closePalette()
 		closeJournal()
 		InputController.SetContext("Heritage", false)
+		InputController.SetContext("Interact", false)
 	end)
 	CinematicController.Ended:Connect(function()
 		syncHeritageContext(heritageTarget())
+		syncInteractContext()
 	end)
 
 	bindAction("Customize", UiController.Customize)
 	bindAction("ToggleStationPanel", UiController.ToggleStationPanel)
 	bindAction("ToggleJournal", UiController.ToggleJournal)
 	bindAction("HeritageAction", activateHeritage)
+	bindAction("Interact", interact)
+	bindAction("ToggleRewards", toggleRewards)
 end
 
 return UiController

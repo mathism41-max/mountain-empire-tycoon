@@ -52,8 +52,17 @@
 --   seulement quand UI/HeritagePrompt propose un vestige actionnable (TargetChanged). Action HeritageAction : manette
 --   Carré, clavier E (mêmes touches que GroomerStart, que le Sink retient : un appui près d'un vestige ne lance pas
 --   aussi la dameuse). Tactile : l'invite elle-même est un bouton.
+-- Refonte, branchement de l'interface B3 (docs/ui/REFONTE_UI.md §14 point 1 et §15.2) :
+-- - Contexte Interact (priorité 1 600 : au-dessus de Heritage, sous Build ; Sink ; inactif au départ) : activé par
+--   UiController seulement quand UI/Refonte propose une invite (InteractTargetChanged : "Serve" | "Pad" |
+--   "Upgrade"). Action Interact : manette Carré, clavier E (mêmes touches que HeritageAction et GroomerStart, que le
+--   Sink retient : priorité tapis de service > bouton au sol > bâtiment > vestige > dameuse).
+-- - ToggleRewards (contexte Explore) : cadeau du jour et boosts (UI/Refonte.ToggleRewards) ; manette croix droite
+--   (libre en exploration ; en construction le contexte Build la garde pour SelectNext), clavier R (même place en
+--   AZERTY et QWERTY ; en construction, R est le zoom du contexte Build, qui le garde).
+-- - ToggleStationPanel ouvre « Ma station » (Arbre · Équipe · Tableau) quand UI/Refonte est monté (UiController).
 
-export type ContextName = "Explore" | "Heritage" | "Build" | "Cinematic" | "Groomer" | "Debug"
+export type ContextName = "Explore" | "Heritage" | "Interact" | "Build" | "Cinematic" | "Groomer" | "Debug"
 export type ActionName =
 	"ToggleBuild"
 	| "Confirm"
@@ -77,6 +86,8 @@ export type ActionName =
 	| "Customize"
 	| "ToggleJournal"
 	| "HeritageAction"
+	| "Interact"
+	| "ToggleRewards"
 	| "DebugShowEconomy"
 -- Noms des valeurs de Enum.InputActionType.
 export type ActionType = "Bool" | "Direction1D" | "Direction2D" | "Direction3D" | "ViewportPosition"
@@ -178,6 +189,15 @@ local InputActions: InputActionsConfig = deepFreeze({
 						{ device = "KeyboardMouse", key = "J" }, -- même place en AZERTY et QWERTY
 					},
 				},
+				{
+					-- Refonte : cadeau du jour et boosts (UiController -> UI/Refonte.ToggleRewards), exploration seulement.
+					name = "ToggleRewards",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "DPadRight" }, -- croix droite (SelectNext en construction)
+						{ device = "KeyboardMouse", key = "R" }, -- même place en AZERTY et QWERTY
+					},
+				},
 			},
 		},
 		{
@@ -191,6 +211,25 @@ local InputActions: InputActionsConfig = deepFreeze({
 			actions = {
 				{
 					name = "HeritageAction",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonX" }, -- Carré
+						{ device = "KeyboardMouse", key = "E" }, -- même place en AZERTY et QWERTY
+					},
+				},
+			},
+		},
+		{
+			-- Refonte : actif seulement quand UI/Refonte propose une invite (UiController, InteractTargetChanged).
+			-- Sink : Carré / E ne déclenchent ni HeritageAction (1 500) ni GroomerStart (Explore).
+			name = "Interact",
+			priority = 1600,
+			sink = true,
+			enabledAtStart = false,
+			studioOnly = false,
+			actions = {
+				{
+					name = "Interact",
 					type = "Bool",
 					bindings = {
 						{ device = "Gamepad", key = "ButtonX" }, -- Carré
