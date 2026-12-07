@@ -1942,5 +1942,77 @@
   "fiche": "assets/models/pads/pad_spot_FICHE.md",
   "preview": "assets/models/pads/pad_spot_preview.png",
   "check": "OK"
+ },
+ "npc_emile": {
+  "name": "MET_Char_Emile_A",
+  "title": "Émile de dos (cinématique d'ouverture, plan 1)",
+  "lot": "P7",
+  "family": "characters",
+  "triangles": 2972,
+  "budget": 4000,
+  "parts": 10,
+  "dims_m": [
+   0.734,
+   0.382,
+   1.574
+  ],
+  "dims_studs": [
+   2.62,
+   1.36,
+   5.62
+  ],
+  "fbx": "assets/models/characters/npc_emile.fbx",
+  "blend": "assets/blender/characters/npc_emile.blend",
+  "fiche": "assets/models/characters/npc_emile_FICHE.md",
+  "preview": "assets/models/characters/npc_emile_preview.png",
+  "check": "OK"
+ },
+ "npc_marcel": {
+  "name": "MET_Char_Marcel_A",
+  "title": "Marcel, le gardien (lanterne, carnet au cordon rouge)",
+  "lot": "P7",
+  "family": "characters",
+  "triangles": 3984,
+  "budget": 4000,
+  "parts": 15,
+  "dims_m": [
+   0.805,
+   0.465,
+   1.56
+  ],
+  "dims_studs": [
+   2.88,
+   1.66,
+   5.57
+  ],
+  "fbx": "assets/models/characters/npc_marcel.fbx",
+  "blend": "assets/blender/characters/npc_marcel.blend",
+  "fiche": "assets/models/characters/npc_marcel_FICHE.md",
+  "preview": "assets/models/characters/npc_marcel_preview.png",
+  "check": "OK"
+ },
+ "chair_seat_emile": {
+  "name": "MET_Lift_ChairSeat_A",
+  "title": "Vieux siège 2 places du télésiège d'Émile, pendu à sa pince",
+  "lot": "P7",
+  "family": "lift",
+  "triangles": 1124,
+  "budget": 1500,
+  "parts": 4,
+  "dims_m": [
+   1.201,
+   0.585,
+   1.788
+  ],
+  "dims_studs": [
+   4.29,
+   2.09,
+   6.39
+  ],
+  "fbx": "assets/models/lift/chair_seat_emile.fbx",
+  "blend": "assets/blender/lift/chair_seat_emile.blend",
+  "fiche": "assets/models/lift/chair_seat_emile_FICHE.md",
+  "preview": "assets/models/lift/chair_seat_emile_preview.png",
+  "check": "OK"
  }
 }

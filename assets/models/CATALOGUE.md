@@ -114,3 +114,11 @@ Taille attendue dans Studio = X × Y (hauteur) × Z, en studs (1 stud = 0,28 m).
 |---|---|---|---|---|---|---|
 | Plaque d'emplacement (8 × 8 studs, pupitre au plan d'Émile) | `MET_Pad_Spot_A` | 928 / 1500 | 8 | 9,92 × 5,56 × 9,0 | [pad_spot_FICHE.md](pads/pad_spot_FICHE.md) | OK |
 
+## P7 — cinématiques v2 : Émile, Marcel et le vieux siège du télésiège d'Émile (écarts E2 et E4) (3 objets)
+
+| Objet | Modèle | Triangles / budget | MeshParts | Size Studio (studs) | Fiche | Contrôle |
+|---|---|---|---|---|---|---|
+| Émile de dos (cinématique d'ouverture, plan 1) | `MET_Char_Emile_A` | 2972 / 4000 | 10 | 2,62 × 5,62 × 1,36 | [npc_emile_FICHE.md](characters/npc_emile_FICHE.md) | OK |
+| Marcel, le gardien (lanterne, carnet au cordon rouge) | `MET_Char_Marcel_A` | 3984 / 4000 | 15 | 2,88 × 5,57 × 1,66 | [npc_marcel_FICHE.md](characters/npc_marcel_FICHE.md) | OK |
+| Vieux siège 2 places du télésiège d'Émile, pendu à sa pince | `MET_Lift_ChairSeat_A` | 1124 / 1500 | 4 | 4,29 × 6,39 × 2,09 | [chair_seat_emile_FICHE.md](lift/chair_seat_emile_FICHE.md) | OK |
+

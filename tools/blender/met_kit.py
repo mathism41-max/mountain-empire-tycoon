@@ -55,6 +55,16 @@ PALETTE = {
     # Lot P6 (construction encadree, DEC-051) : plaque d'emplacement, plan d'Emile sur pupitre
     "Paper":      ("EDE3CF", "SmoothPlastic",0.90, 0.0, False, "papier creme du plan d'Emile (plaque d'emplacement)"),
     "Pencil":     ("4A4F57", "SmoothPlastic",0.70, 0.0, False, "traits de crayon (graphite) sur le plan d'Emile"),
+    # Lot P7 (cinematiques v2, ecart E4) : Emile, Marcel, vieux siege du telesiege d'Emile (1962)
+    "Skin":       ("DEB296", "SmoothPlastic",0.55, 0.0, False, "peau des personnages (visage, oreilles, nez)"),
+    "Hair":       ("D2CFC8", "SmoothPlastic",0.80, 0.0, False, "cheveux, sourcils et moustache blancs des anciens"),
+    "HairGrey":   ("8F8B84", "SmoothPlastic",0.80, 0.0, False, "cheveux gris vus de dos (Emile, Marcel)"),
+    "WoolCharcoal":("3A3A40", "Fabric",      0.95, 0.0, False, "laine anthracite : manteau d'Emile, bonnet et pantalon de Marcel"),
+    "WoolBrown":  ("6B4528", "Fabric",       0.95, 0.0, False, "gros manteau de laine brun de Marcel"),
+    "WoolNavy":   ("2B3A55", "Fabric",       0.95, 0.0, False, "laine bleu marine : bonnet et pantalon d'Emile"),
+    "Leather":    ("3B2A20", "Leather",      0.60, 0.0, False, "cuir sombre : bottes, gants, ceinture, boutons, carnet"),
+    "PaintFir":   ("3C6B4E", "Wood",         0.75, 0.0, False, "peinture vert sapin des objets d'epoque d'Emile (telesiege 1962)"),
+    "Rust":       ("8B4A2B", "CorrodedMetal",0.85, 0.6, False, "fer rouille : pince et suspente du vieux siege"),
 }
 
 def hex_rgb(h):
@@ -120,15 +130,17 @@ class Asset:
         self.bms = {}
         self.meta = {}  # infos libres ajoutees par le builder (points d'accroche, etc.)
         self.recalc = True
+        self.group = None  # lot P7 : piece nommee (lettres seules, ex. "LeftArm") -> MeshPart <nom>_<groupe>_<cle>
         self.keep_normals = set()  # cles dont l'orientation des faces est posee a la main (surfaces ouvertes) : pas de recalcul
         self.sharp = None   # angle (deg) au-dela duquel une arete reste vive ; None = valeur de build_objects  # False : garder l'ordre des faces (surfaces ouvertes : champs de hauteur)
 
     def bm(self, key):
         if key not in PALETTE:
             raise KeyError("cle de palette inconnue : " + key)
-        if key not in self.bms:
-            self.bms[key] = bmesh.new()
-        return self.bms[key]
+        k = key if not self.group else f"{self.group}_{key}"
+        if k not in self.bms:
+            self.bms[k] = bmesh.new()
+        return self.bms[k]
 
     # -- finitions d'une piece -------------------------------------------------------------------------
     def _piece(self, bm, verts, smooth, bevel):
@@ -335,7 +347,7 @@ class Asset:
             oname = f"{self.name}_{key}"
             me = bpy.data.meshes.new(oname)
             bm.to_mesh(me)
-            me.materials.append(material(key))
+            me.materials.append(material(key.rsplit("_", 1)[-1]))
             ob = bpy.data.objects.new(oname, me)
             ob.location = offset
             coll.objects.link(ob)

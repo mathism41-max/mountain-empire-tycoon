@@ -47,6 +47,15 @@ local PALETTE: { [string]: Entry } = {
 	Night = { material = "SmoothPlastic", color = "1B2A4E", collide = false }, -- contour Nuit des empreintes (transparence 0,4 posee par le code)
 	Paper = { material = "SmoothPlastic", color = "EDE3CF", collide = false }, -- papier creme du plan d'Emile (plaque d'emplacement)
 	Pencil = { material = "SmoothPlastic", color = "4A4F57", collide = false }, -- traits de crayon (graphite) sur le plan d'Emile
+	Skin = { material = "SmoothPlastic", color = "DEB296", collide = false }, -- peau des personnages (visage, oreilles, nez)
+	Hair = { material = "SmoothPlastic", color = "D2CFC8", collide = false }, -- cheveux, sourcils et moustache blancs des anciens
+	HairGrey = { material = "SmoothPlastic", color = "8F8B84", collide = false }, -- cheveux gris vus de dos (Emile, Marcel)
+	WoolCharcoal = { material = "Fabric", color = "3A3A40", collide = false }, -- laine anthracite : manteau d'Emile, bonnet et pantalon de Marcel
+	WoolBrown = { material = "Fabric", color = "6B4528", collide = false }, -- gros manteau de laine brun de Marcel
+	WoolNavy = { material = "Fabric", color = "2B3A55", collide = false }, -- laine bleu marine : bonnet et pantalon d'Emile
+	Leather = { material = "Leather", color = "3B2A20", collide = false }, -- cuir sombre : bottes, gants, ceinture, boutons, carnet
+	PaintFir = { material = "Wood", color = "3C6B4E", collide = false }, -- peinture vert sapin des objets d'epoque d'Emile (telesiege 1962)
+	Rust = { material = "CorrodedMetal", color = "8B4A2B", collide = false }, -- fer rouille : pince et suspente du vieux siege
 }
 
 -- Modèles sans aucune collision (décor fin, horizon) et fidélité de collision par famille (Box sinon).
@@ -71,6 +80,9 @@ local NO_COLLIDE: { [string]: boolean } = {
 	MET_Char_Helmet_A = true,
 	MET_Char_Goggles_A = true,
 	MET_Char_Beanie_A = true,
+	MET_Char_Emile_A = true,
+	MET_Char_Marcel_A = true,
+	MET_Lift_ChairSeat_A = true,
 }
 local FIDELITY: { [string]: Enum.CollisionFidelity } = {
 	MET_Building_Rental_L1 = Enum.CollisionFidelity.Default,

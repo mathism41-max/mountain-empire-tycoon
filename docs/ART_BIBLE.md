@@ -154,6 +154,11 @@ Couleurs en sRGB. Chaque clé est le **suffixe** d'une MeshPart (`MET_<Catégori
 | Fir | #1F3B2D | Grass | aiguilles de sapin |
 | Plaster | #ECE6DA | Plaster | enduit blanc cassé (chapelle, murs crépis) ; ajouté en v0.3 |
 | Rock / RockFar / SnowFar | #7A7D84 / #4E596B / #DCE6F3 | Rock / SmoothPlastic | rochers et falaises proches / roche lointaine ardoise bleutée (DEC-046, §27.5) et neige lointaine (sans texture) |
+| Skin / Hair / HairGrey | #DEB296 / #D2CFC8 / #8F8B84 | SmoothPlastic | personnages (lot P7) : peau / moustache et sourcils blancs / cheveux gris vus de dos |
+| WoolCharcoal / WoolBrown / WoolNavy / Leather | #3A3A40 / #6B4528 / #2B3A55 / #3B2A20 | Fabric / Fabric / Fabric / Leather | tenues d'Émile et de Marcel (lot P7) : laines, cuir des bottes, gants, ceinture, carnet |
+| PaintFir / Rust | #3C6B4E / #8B4A2B | Wood / CorrodedMetal | objets d'époque d'Émile (1962, §29) : lattes peintes vert sapin / fer rouillé (pince, suspente) |
+
+**Lot P7 (2026-12-07, généré et exporté, pas encore importé)** : `MET_Char_Emile_A` (2 972 triangles, 10 MeshParts), `MET_Char_Marcel_A` (3 984, 15), `MET_Lift_ChairSeat_A` (1 124, 4). Personnages découpés en pièces nommées (`<Modèle>_<Pièce>_<Clé>` : `Body`, `LeftArm`, `RightArm`, `Lantern`, `Notebook`, `Cord`) pour les poses de `Props.PoseArm` ; finition Studio par `tools/blender/finish_cinematic_p7_studio.luau`. Planche : `assets/models/characters/p7_sheet.png`.
 
 Règles : le rouge `Red` est réservé à la signalétique, au secours, aux enseignes et aux remontées (pas de façade entière rouge sauf la cabane des pisteurs) ; le jaune et l'orange sont réservés aux équipements techniques ; une seule couleur vive par objet en plus du bois et de la neige.
 - **Exception (DEC-037, 2026-12-07)** : l'enseigne de la **location** est en **bois** (planche de bois clair cloutée, `WoodLight` + texture `rough_wood`), pas en rouge, à tous les niveaux. Le texte « Location » (jamais « SKI RENTAL », jamais de marque, DEC-036) est posé par le jeu en SurfaceGui sur la face avant de la pièce `_Red` ; il n'est jamais modélisé. La couleur vive de la location reste portée par les skis exposés.
