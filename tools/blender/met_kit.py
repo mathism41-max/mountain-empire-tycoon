@@ -78,6 +78,9 @@ PALETTE = {
     "SkiBase":    ("1B2A4E", "SmoothPlastic",0.40, 0.0, False, "skis et fixations (couleur posee par le code)"),
     "DownNight":  ("1B2A4E", "Fabric",       0.75, 0.0, False, "doudoune Nuit de Lea (accueil)"),
     "HairBrown":  ("5B3A29", "SmoothPlastic",0.80, 0.0, False, "cheveux chatains (Lea)"),
+    # Lot V1 (paliers visuels DEC-056) : fanions en toile de la version 3 (couleurs des pistes verte et bleue ; rouge = Fabric)
+    "FabricBlue": ("2F6FD6", "Fabric",       0.95, 0.0, False, "fanions en toile bleus (version 3)"),
+    "FabricGreen":("2FA84F", "Fabric",       0.95, 0.0, False, "fanions en toile verts (version 3)"),
 }
 
 def hex_rgb(h):
@@ -145,6 +148,7 @@ class Asset:
         self.recalc = True
         self.group = None  # lot P7 : piece nommee (lettres seules, ex. "LeftArm") -> MeshPart <nom>_<groupe>_<cle>
         self.keep_normals = set()  # cles dont l'orientation des faces est posee a la main (surfaces ouvertes) : pas de recalcul
+        self.uv_scale = {}  # lot V1 : cle -> facteur des UV (2 m / taille reelle d'une image PBR) ; vide = 1 UV = 2 m
         self.sharp = None   # angle (deg) au-dela duquel une arete reste vive ; None = valeur de build_objects  # False : garder l'ordre des faces (surfaces ouvertes : champs de hauteur)
 
     def bm(self, key):
@@ -346,17 +350,18 @@ class Asset:
                 else:
                     e.smooth = len(lf) == 2 and lf[0].smooth and lf[1].smooth
             uv = bm.loops.layers.uv.verify()
+            k2 = self.uv_scale.get(key.rsplit("_", 1)[-1], 1.0) / 2.0
             for f in bm.faces:
                 n = f.normal
                 ax = max(range(3), key=lambda i: abs(n[i]))
                 for loop in f.loops:
                     c = loop.vert.co
                     if ax == 0:
-                        loop[uv].uv = (c.y / 2.0, c.z / 2.0)
+                        loop[uv].uv = (c.y * k2, c.z * k2)
                     elif ax == 1:
-                        loop[uv].uv = (c.x / 2.0, c.z / 2.0)
+                        loop[uv].uv = (c.x * k2, c.z * k2)
                     else:
-                        loop[uv].uv = (c.x / 2.0, c.y / 2.0)
+                        loop[uv].uv = (c.x * k2, c.y * k2)
             oname = f"{self.name}_{key}"
             me = bpy.data.meshes.new(oname)
             bm.to_mesh(me)

@@ -2230,5 +2230,245 @@
   "fiche": "assets/models/characters/npc_tourist_FICHE.md",
   "preview": "assets/models/characters/npc_tourist_preview.png",
   "check": "OK"
+ },
+ "groomer_garage": {
+  "name": "MET_Building_GroomerGarage_A",
+  "title": "Garage de la dameuse, version 3 (réaliste)",
+  "lot": "V1",
+  "family": "buildings",
+  "triangles": 2048,
+  "budget": 6000,
+  "parts": 13,
+  "dims_m": [
+   5.6,
+   7.84,
+   5.599
+  ],
+  "dims_studs": [
+   20.0,
+   28.0,
+   20.0
+  ],
+  "fbx": "assets/models/buildings/groomer_garage.fbx",
+  "blend": "assets/blender/buildings/groomer_garage.blend",
+  "fiche": "assets/models/buildings/groomer_garage_FICHE.md",
+  "preview": "assets/models/buildings/groomer_garage_preview.png",
+  "check": "OK"
+ },
+ "groomer_garage_look2": {
+  "name": "MET_Building_GroomerGarage_A_Look2",
+  "title": "Garage de la dameuse, version 2 (bois et détails)",
+  "lot": "V1",
+  "family": "buildings",
+  "triangles": 676,
+  "budget": 3000,
+  "parts": 12,
+  "dims_m": [
+   5.6,
+   7.84,
+   5.599
+  ],
+  "dims_studs": [
+   20.0,
+   28.0,
+   20.0
+  ],
+  "fbx": "assets/models/buildings/groomer_garage_look2.fbx",
+  "blend": "assets/blender/buildings/groomer_garage_look2.blend",
+  "fiche": "assets/models/buildings/groomer_garage_look2_FICHE.md",
+  "preview": "assets/models/buildings/groomer_garage_look2_preview.png",
+  "check": "OK"
+ },
+ "mulled_wine_look2": {
+  "name": "MET_Bld_MulledWine_A_Look2",
+  "title": "Stand de vin chaud, version 2 (bois et détails)",
+  "lot": "V1",
+  "family": "buildings",
+  "triangles": 920,
+  "budget": 2000,
+  "parts": 12,
+  "dims_m": [
+   3.92,
+   3.36,
+   2.902
+  ],
+  "dims_studs": [
+   14.0,
+   12.0,
+   10.36
+  ],
+  "fbx": "assets/models/buildings/mulled_wine_look2.fbx",
+  "blend": "assets/blender/buildings/mulled_wine_look2.blend",
+  "fiche": "assets/models/buildings/mulled_wine_look2_FICHE.md",
+  "preview": "assets/models/buildings/mulled_wine_look2_preview.png",
+  "check": "OK"
+ },
+ "photo_spot_look2": {
+  "name": "MET_Bld_PhotoSpot_A_Look2",
+  "title": "Point photo, version 2 (bois et détails)",
+  "lot": "V1",
+  "family": "buildings",
+  "triangles": 518,
+  "budget": 1500,
+  "parts": 10,
+  "dims_m": [
+   3.36,
+   2.8,
+   2.758
+  ],
+  "dims_studs": [
+   12.0,
+   10.0,
+   9.85
+  ],
+  "fbx": "assets/models/buildings/photo_spot_look2.fbx",
+  "blend": "assets/blender/buildings/photo_spot_look2.blend",
+  "fiche": "assets/models/buildings/photo_spot_look2_FICHE.md",
+  "preview": "assets/models/buildings/photo_spot_look2_preview.png",
+  "check": "OK"
+ },
+ "ski_lockers_look2": {
+  "name": "MET_Bld_SkiLockers_A_Look2",
+  "title": "Casiers à skis, version 2 (bois et détails)",
+  "lot": "V1",
+  "family": "buildings",
+  "triangles": 674,
+  "budget": 1200,
+  "parts": 11,
+  "dims_m": [
+   3.36,
+   1.68,
+   2.365
+  ],
+  "dims_studs": [
+   12.0,
+   6.0,
+   8.45
+  ],
+  "fbx": "assets/models/buildings/ski_lockers_look2.fbx",
+  "blend": "assets/blender/buildings/ski_lockers_look2.blend",
+  "fiche": "assets/models/buildings/ski_lockers_look2_FICHE.md",
+  "preview": "assets/models/buildings/ski_lockers_look2_preview.png",
+  "check": "OK"
+ },
+ "sled_run_look2": {
+  "name": "MET_Bld_SledRun_A_Look2",
+  "title": "Piste de luge des enfants, version 2 (bois et détails)",
+  "lot": "V1",
+  "family": "buildings",
+  "triangles": 1406,
+  "budget": 1700,
+  "parts": 9,
+  "dims_m": [
+   4.48,
+   15.68,
+   3.212
+  ],
+  "dims_studs": [
+   16.0,
+   56.0,
+   11.47
+  ],
+  "fbx": "assets/models/buildings/sled_run_look2.fbx",
+  "blend": "assets/blender/buildings/sled_run_look2.blend",
+  "fiche": "assets/models/buildings/sled_run_look2_FICHE.md",
+  "preview": "assets/models/buildings/sled_run_look2_preview.png",
+  "check": "OK"
+ },
+ "bunting": {
+  "name": "MET_Decor_Bunting_A",
+  "title": "Fanions, version 3 (réaliste)",
+  "lot": "V1",
+  "family": "decor",
+  "triangles": 592,
+  "budget": 600,
+  "parts": 8,
+  "dims_m": [
+   3.36,
+   0.565,
+   1.912
+  ],
+  "dims_studs": [
+   12.0,
+   2.02,
+   6.83
+  ],
+  "fbx": "assets/models/decor/bunting.fbx",
+  "blend": "assets/blender/decor/bunting.blend",
+  "fiche": "assets/models/decor/bunting_FICHE.md",
+  "preview": "assets/models/decor/bunting_preview.png",
+  "check": "OK"
+ },
+ "bunting_look1": {
+  "name": "MET_Decor_Bunting_A_Look1",
+  "title": "Fanions, version 1 (blocs)",
+  "lot": "V1",
+  "family": "decor",
+  "triangles": 168,
+  "budget": 200,
+  "parts": 5,
+  "dims_m": [
+   3.36,
+   0.56,
+   1.82
+  ],
+  "dims_studs": [
+   12.0,
+   2.0,
+   6.5
+  ],
+  "fbx": "assets/models/decor/bunting_look1.fbx",
+  "blend": "assets/blender/decor/bunting_look1.blend",
+  "fiche": "assets/models/decor/bunting_look1_FICHE.md",
+  "preview": "assets/models/decor/bunting_look1_preview.png",
+  "check": "OK"
+ },
+ "bunting_look2": {
+  "name": "MET_Decor_Bunting_A_Look2",
+  "title": "Fanions, version 2 (bois et détails)",
+  "lot": "V1",
+  "family": "decor",
+  "triangles": 272,
+  "budget": 400,
+  "parts": 6,
+  "dims_m": [
+   3.36,
+   0.56,
+   1.904
+  ],
+  "dims_studs": [
+   12.0,
+   2.0,
+   6.8
+  ],
+  "fbx": "assets/models/decor/bunting_look2.fbx",
+  "blend": "assets/blender/decor/bunting_look2.blend",
+  "fiche": "assets/models/decor/bunting_look2_FICHE.md",
+  "preview": "assets/models/decor/bunting_look2_preview.png",
+  "check": "OK"
+ },
+ "welcome_sign_look2": {
+  "name": "MET_Sign_Welcome_A_Look2",
+  "title": "Panneau d'accueil, version 2 (bois et détails)",
+  "lot": "V1",
+  "family": "signage",
+  "triangles": 478,
+  "budget": 800,
+  "parts": 8,
+  "dims_m": [
+   2.52,
+   0.633,
+   2.671
+  ],
+  "dims_studs": [
+   9.0,
+   2.26,
+   9.54
+  ],
+  "fbx": "assets/models/signage/welcome_sign_look2.fbx",
+  "blend": "assets/blender/signage/welcome_sign_look2.blend",
+  "fiche": "assets/models/signage/welcome_sign_look2_FICHE.md",
+  "preview": "assets/models/signage/welcome_sign_look2_preview.png",
+  "check": "OK"
  }
 }

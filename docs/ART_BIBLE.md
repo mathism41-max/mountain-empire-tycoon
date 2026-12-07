@@ -1,6 +1,6 @@
 # Art Bible — Mountain Empire Tycoon
 
-Propriétaire : art-blender-artist (D5) · Relecteur : Studio Director · Dernière mise à jour : 2026-12-07 (§29 plaques d'achat, guidage et tenues, proposition ; §27.5 rendu lointain ; `RockFar` #4E596B validé, DEC-046) · Statut : **v0.3 — phase 3 : horizon, montagne, lumière et pistes** (v0.2 : charte du kit, direction artistique validée par le propriétaire, DEC-021 ; v0.1 : exigences tirées des planches). Les sections 20 à 28 complètent les sections 1 à 19 sans les remplacer. Les 15 idées du §26 sont toutes retenues (DEC-022) ; leur ordre de production est au §26 bis. Les valeurs de lumière et de terrain du §27 sont des **valeurs de départ, non testées en jeu**.
+Propriétaire : art-blender-artist (D5) · Relecteur : Studio Director · Dernière mise à jour : 2026-12-07 (§32 trois versions par objet, lot V1, DEC-056 ; §29 plaques d'achat, guidage et tenues, proposition ; §27.5 rendu lointain ; `RockFar` #4E596B validé, DEC-046) · Statut : **v0.3 — phase 3 : horizon, montagne, lumière et pistes** (v0.2 : charte du kit, direction artistique validée par le propriétaire, DEC-021 ; v0.1 : exigences tirées des planches). Les sections 20 à 28 complètent les sections 1 à 19 sans les remplacer. Les 15 idées du §26 sont toutes retenues (DEC-022) ; leur ordre de production est au §26 bis. Les valeurs de lumière et de terrain du §27 sont des **valeurs de départ, non testées en jeu**.
 
 > Les planches de `assets/references/moodboard-2026-12-06/` sont une **référence de direction artistique**, pas une spécification technique. On n'en reproduit aucune image : on en tire des règles, puis on crée des assets 3D originaux (Blender + Roblox Studio) optimisés pour Roblox. Aucune planche n'est intégrée dans le jeu.
 
@@ -415,3 +415,39 @@ Demande du créateur après son 2e test PS5 (« PNJ non modélisés »). Génér
 
 ### 31.3 Léa (accueil, même finition qu'Émile et Marcel)
 `MET_Char_Lea_A` : 3 970 triangles (budget 4 000), 15 MeshParts, 2,49 × 5,60 × 1,20 studs. Doudoune matelassée `DownNight`, bonnet rouge à revers et pompon, crayon jaune dans le revers au-dessus de l'oreille droite, natte basse au lien rouge, badge vierge sur cordon rouge (prénom par SurfaceGui), après-ski à revers de fourrure crème, porte-bloc dans la main gauche. Bras séparés pour `Props.PoseArm` (`LeftArm`, `RightArm`), mains et porte-bloc tenus (`HeldBy`). Visage tourné vers le joueur (yeux, sourcils, nez, sourire).
+
+## 32. Trois versions par objet (paliers visuels, DEC-056, lot V1, 2026-12-07)
+Décision du créateur : chaque objet existe en 3 versions et le passage à la suivante s'achète (plaque « Apparence », `docs/design/PALIERS_VISUELS.md`). **Référence des 3 versions : planche 64** (`assets/references/objets/64_guichet-3-paliers.png`, guichet des forfaits). La planche 64b (location) sert pour les versions 2 et 3 ; son palier 1 est déjà en bois : **pour la version 1, on suit toujours la logique « blocs » de la planche 64**. On ne reprend aucun texte ni logo des planches (aucun nom de marque en jeu, DEC-050) : les mots viennent des SurfaceGui.
+
+### 32.1 Ce qui distingue les versions (la version se lit à 30 m et depuis la caméra de construction)
+| | Version 1 « blocs » | Version 2 « bois et détails » | Version 3 « réaliste » |
+|---|---|---|---|
+| Formes | volumes simples : un corps cubique, une dalle de toit plate avec sa couche de neige, ouvertures découpées au carré | **la silhouette définitive** : toit à deux pans avec débord, poteaux et poutres, comptoir, auvent | même silhouette, **volumes enrichis** : piliers de pierre massifs, charpente apparente (consoles, abouts de chevrons, jambes en A sur le pignon), vitrages à petits bois |
+| Matières | `SmoothPlastic` uni, teintes neutres (beige enduit, gris, une seule couleur d'enseigne), **aucun grain de bois** | matières Roblox (`WoodPlanks`, `Wood`, `Cobblestone`, `Slate`) aux couleurs de la palette (§20), sabots ou soubassement de pierre bas | **textures PBR** (SurfaceAppearance, cartes séparées, images Poly Haven déjà envoyées, §21) sur les grandes surfaces de bois et de pierre ; le reste en matières Roblox |
+| Détails | aucun : seulement le panneau vierge (le joueur doit reconnaître l'objet) | détails modélisés simples : 1 à 2 lanternes, enseigne en bois, accessoire principal du métier (casiers, chaudron, skis) ; aucun biseau, aucune guirlande | tous les détails du lot P8 : guirlandes et ampoules, accessoires secondaires (outils, tasses, appareil photo), plantes en bac, congères, stalactites, arêtes biseautées |
+| Lumière | aucune touche chaude, ou une seule fenêtre | 1 à 2 lanternes `Light` (contraste chaud/froid du §1) | lanternes ouvragées, ampoules, fenêtres chaudes sur plusieurs faces |
+| Budget de triangles | ≤ 30 % de la version 3 (souvent une greybox en Parts, faite par le Lead) | **environ la moitié de la version 3** (30 à 55 % mesurés au lot V1) | budgets du §23 (bâtiment ≤ 10 000, décor ≤ 2 000, viser < 600) |
+
+**Règles communes aux 3 versions** : même emprise et même pivot (boîte englobante centrée, contrôlée par `tools/blender/check_v1.py` : écart de centre 0,000 stud au lot V1) ; mêmes clés solides (`solidParts` inchangé) ; même panneau vierge `<Nom>_Sign_WoodLight` au même endroit ; une masse sombre et une seule couleur vive par objet (§20, §24). Les exceptions (location, grand chalet, dameuse, Marcel, Émile) sont réalistes dès le départ (spec §1).
+
+**Nommage** : version 3 = nom sans suffixe (`MET_Bld_PhotoSpot_A`, déjà importé et branché) ; version 2 = suffixe **`_Look2`** ; version 1 = suffixe **`_Look1`** seulement quand l'Art fournit un modèle (sinon greybox du code). Ces noms se rangent dans `Config/Buildings` en `lookAssets[2]` / `lookAssets[3]`. Le suffixe `_V2`/`_V3` reste réservé aux refontes successives d'un même modèle (location), à ne pas confondre.
+
+### 32.2 Lot V1 (généré, exporté et relu dans Blender ; pas encore importé)
+Script `tools/blender/assets_v1.py` (lot `V1` de `build_assets.py`), contrôles `tools/blender/check_v1.py` (faces : 0 anomalie ; garage : 0 intersection avec la dameuse garée, marge de 0,51 stud sous le toit ; emprise identique à la version 3), planche de comparaison `assets/models/buildings/v1_sheet.png` (même angle et même cadrage pour chaque version, dameuse posée dans le garage).
+
+| Objet | Version 1 | Version 2 | Version 3 |
+|---|---|---|---|
+| Point photo | greybox (Lead) | `MET_Bld_PhotoSpot_A_Look2` 518 tri. | `MET_Bld_PhotoSpot_A` 1 704 (P8) |
+| Casiers à skis | greybox | `MET_Bld_SkiLockers_A_Look2` 674 | `MET_Bld_SkiLockers_A` 1 482 (P8) |
+| Piste de luge | greybox | `MET_Bld_SledRun_A_Look2` 1 406 (butte identique) | `MET_Bld_SledRun_A` 2 706 (P8) |
+| Vin chaud | greybox | `MET_Bld_MulledWine_A_Look2` 920 | `MET_Bld_MulledWine_A` 2 694 (P8) |
+| Panneau d'accueil | greybox | `MET_Sign_Welcome_A_Look2` 478 | lot V3 (`MET_Sign_Welcome_A`) |
+| Garage de la dameuse | greybox | `MET_Building_GroomerGarage_A_Look2` 676 | `MET_Building_GroomerGarage_A` 2 048 (UV prêtes pour les textures, finition `tools/blender/finish_garage_v3_studio.luau`) |
+| Fanions (emprise proposée 12 × 2) | `MET_Decor_Bunting_A_Look1` 168 | `MET_Decor_Bunting_A_Look2` 272 | `MET_Decor_Bunting_A` 592 |
+
+- Nouvelles clés de palette : `FabricBlue` #2F6FD6 et `FabricGreen` #2FA84F (matière Fabric, fanions de toile de la version 3).
+- Limite constatée : les versions 3 du lot P8 sont en matières Roblox, sans texture ; l'écart entre leurs versions 2 et 3 tient donc aux détails seulement. Pour l'élargir comme sur la planche 64, le lot V3 posera des SurfaceAppearance (images déjà envoyées) sur leurs pièces `_WoodDark` et `_Stone`, après un recalage des UV à l'échelle réelle (même méthode que le garage : `Asset.uv_scale` de `met_kit`).
+
+### 32.3 Avis sur le kit existant pour le guichet et la buvette
+- **Guichet d'Émile (`Counter`)** : `MET_Building_TicketBooth_A` (654 triangles, 10,71 × 12,44 × 9,80 studs) a la silhouette d'une version 2 (bois, toit enneigé, lanterne, enseigne rouge à pictogramme), mais c'est une **cabane fermée** : vitre pleine, aucun intérieur, alors que Léa se tient derrière le comptoir (le tapis `CounterMat` est à 4 m, soit 10 studs, derrière le comptoir : il tomberait derrière la cabane). Utilisable tout de suite en version 2 seulement si le Lead recale le tapis à ≈ 1 m derrière la vitre et accepte une Léa vue à travers une vitre. **Recommandé** : une version 2 dédiée (`MET_Building_Counter_A_Look2`, ≈ 1 200 triangles, guichet ouvert avec comptoir, intérieur où se tient Léa, deux lanternes, poteaux à barrière à sangle sombre), tirée du kiosque ; la version 3 suit la planche 64 palier 3 et la planche 32 (lot V3).
+- **Vieille buvette (`Cafe`)** : **version 2 = `MET_Building_Cafe_L1`** (cabane de bois, auvent rouge, conduit de poêle, tonneau ; 21,21 × 14,32 studs, tient dans l'emprise 24 × 16) : c'est la lecture la plus juste d'une « vieille buvette » remise en état, et son conduit de poêle va avec le poêle acheté à 8:33. `MET_Building_Cafe_L2` (terrasse, cheminée de pierre, grandes baies, guirlande ; 23,93 × 15,94) est trop riche pour une version 2 : **le garder comme base de la version 3** (textures PBR, soubassement de pierre, lanternes, planche 33). Point à vérifier par le Lead : le pivot des deux modèles est au centre de leur boîte, et non de l'emprise de 24 × 16 (Cafe_L1 est plus petit : centré dans l'emprise, il laisse 1,4 stud libre de chaque côté).

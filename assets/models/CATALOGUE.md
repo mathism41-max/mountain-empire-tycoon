@@ -141,3 +141,18 @@ Taille attendue dans Studio = X × Y (hauteur) × Z, en studs (1 stud = 0,28 m).
 | Visiteur : skieur adulte (casque, masque, skis, bâtons) | `MET_NPC_Skier_A` | 2292 / 2500 | 9 | 3,03 × 5,41 × 5,6 | [npc_skier_FICHE.md](characters/npc_skier_FICHE.md) | OK |
 | Visiteur : touriste / parent (doudoune, bonnet, écharpe) | `MET_NPC_Tourist_A` | 2420 / 2500 | 8 | 3,03 × 5,69 × 5,3 | [npc_tourist_FICHE.md](characters/npc_tourist_FICHE.md) | OK |
 
+## V1 — paliers visuels (DEC-056) : versions 2 des petits endroits, du panneau d'accueil et du garage, garage v3, fanions v1 à v3 (10 objets)
+
+| Objet | Modèle | Triangles / budget | MeshParts | Size Studio (studs) | Fiche | Contrôle |
+|---|---|---|---|---|---|---|
+| Garage de la dameuse, version 3 (réaliste) | `MET_Building_GroomerGarage_A` | 2048 / 6000 | 13 | 20,0 × 20,0 × 28,0 | [groomer_garage_FICHE.md](buildings/groomer_garage_FICHE.md) | OK |
+| Garage de la dameuse, version 2 (bois et détails) | `MET_Building_GroomerGarage_A_Look2` | 676 / 3000 | 12 | 20,0 × 20,0 × 28,0 | [groomer_garage_look2_FICHE.md](buildings/groomer_garage_look2_FICHE.md) | OK |
+| Stand de vin chaud, version 2 (bois et détails) | `MET_Bld_MulledWine_A_Look2` | 920 / 2000 | 12 | 14,0 × 10,36 × 12,0 | [mulled_wine_look2_FICHE.md](buildings/mulled_wine_look2_FICHE.md) | OK |
+| Point photo, version 2 (bois et détails) | `MET_Bld_PhotoSpot_A_Look2` | 518 / 1500 | 10 | 12,0 × 9,85 × 10,0 | [photo_spot_look2_FICHE.md](buildings/photo_spot_look2_FICHE.md) | OK |
+| Casiers à skis, version 2 (bois et détails) | `MET_Bld_SkiLockers_A_Look2` | 674 / 1200 | 11 | 12,0 × 8,45 × 6,0 | [ski_lockers_look2_FICHE.md](buildings/ski_lockers_look2_FICHE.md) | OK |
+| Piste de luge des enfants, version 2 (bois et détails) | `MET_Bld_SledRun_A_Look2` | 1406 / 1700 | 9 | 16,0 × 11,47 × 56,0 | [sled_run_look2_FICHE.md](buildings/sled_run_look2_FICHE.md) | OK |
+| Fanions, version 3 (réaliste) | `MET_Decor_Bunting_A` | 592 / 600 | 8 | 12,0 × 6,83 × 2,02 | [bunting_FICHE.md](decor/bunting_FICHE.md) | OK |
+| Fanions, version 1 (blocs) | `MET_Decor_Bunting_A_Look1` | 168 / 200 | 5 | 12,0 × 6,5 × 2,0 | [bunting_look1_FICHE.md](decor/bunting_look1_FICHE.md) | OK |
+| Fanions, version 2 (bois et détails) | `MET_Decor_Bunting_A_Look2` | 272 / 400 | 6 | 12,0 × 6,8 × 2,0 | [bunting_look2_FICHE.md](decor/bunting_look2_FICHE.md) | OK |
+| Panneau d'accueil, version 2 (bois et détails) | `MET_Sign_Welcome_A_Look2` | 478 / 800 | 8 | 9,0 × 9,54 × 2,26 | [welcome_sign_look2_FICHE.md](signage/welcome_sign_look2_FICHE.md) | OK |
+

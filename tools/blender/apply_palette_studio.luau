@@ -66,6 +66,8 @@ local PALETTE: { [string]: Entry } = {
 	SkiBase = { material = "SmoothPlastic", color = "1B2A4E", collide = false }, -- skis et fixations (couleur posee par le code)
 	DownNight = { material = "Fabric", color = "1B2A4E", collide = false }, -- doudoune Nuit de Lea (accueil)
 	HairBrown = { material = "SmoothPlastic", color = "5B3A29", collide = false }, -- cheveux chatains (Lea)
+	FabricBlue = { material = "Fabric", color = "2F6FD6", collide = false }, -- fanions en toile bleus (version 3)
+	FabricGreen = { material = "Fabric", color = "2FA84F", collide = false }, -- fanions en toile verts (version 3)
 }
 
 -- Modèles sans aucune collision (décor fin, horizon) et fidélité de collision par famille (Box sinon).
@@ -135,6 +137,12 @@ local FIDELITY: { [string]: Enum.CollisionFidelity } = {
 	MET_Bld_SkiLockers_A = Enum.CollisionFidelity.Default,
 	MET_Bld_SledRun_A = Enum.CollisionFidelity.Default,
 	MET_Bld_MulledWine_A = Enum.CollisionFidelity.Default,
+	MET_Bld_PhotoSpot_A_Look2 = Enum.CollisionFidelity.Default,
+	MET_Bld_SkiLockers_A_Look2 = Enum.CollisionFidelity.Default,
+	MET_Bld_SledRun_A_Look2 = Enum.CollisionFidelity.Default,
+	MET_Bld_MulledWine_A_Look2 = Enum.CollisionFidelity.Default,
+	MET_Building_GroomerGarage_A = Enum.CollisionFidelity.Default,
+	MET_Building_GroomerGarage_A_Look2 = Enum.CollisionFidelity.Default,
 }
 
 -- Matière lue par son nom (repli SmoothPlastic si une matière n'existe pas dans cette version de Studio).
