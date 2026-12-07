@@ -366,7 +366,7 @@ Proposer au Lead une étape d'entonnoir serveur (`LogOnboardingFunnelStepEvent`)
 **a) Argent et revenu toujours visibles en bas à gauche.** Le solde en gros ; dessous, **le revenu réel des skieurs** : ce qu'ils ont payé pendant les 60 dernières secondes, affiché « ≈ 1,5 €/s » (ou « 88 €/min »), avec l'icône skieur et « 11 skieurs/min ». **Ce n'est pas un revenu automatique** (D11, DEC-041) : c'est une mesure ; il tombe à 0 si la station ferme ou si personne ne sert au guichet. Après chaque achat : « Nouveau : 11 skieurs/min » (chez nous l'achat change le **nombre de skieurs** ; l'argent suit). Question 7 : €/s ou €/min ?
 **b) Faisceau fléché** : les empreintes bleues de la Lueur (§4.2), aussi vers le guichet.
 **c) Icônes au bord, peu de texte** : à gauche, une colonne d'icônes (Journal, Calendrier, Boosts, Carnet d'Émile = arbre, Paramètres), avec une pastille quand il y a du nouveau ; à droite, rien à vendre (pas de boutique avant le feu vert écrit du créateur après G4). À confier à l'UI/UX (`docs/ui/`).
-**d) Calendrier de 5 jours (récompense quotidienne).** Ne punit jamais une absence (on reprend au jour suivant, pas de remise à zéro) ; fusionné avec la récompense de retour de DEC-029 point 6.
+**d) Calendrier de 5 jours (récompense quotidienne).** *(Remplacé le 2026-12-07 par le cadeau du jour sur 7 jours de `docs/design/ARBRE_COMPETENCES_XP.md` §3.1.)* Ne punit jamais une absence (on reprend au jour suivant, pas de remise à zéro) ; fusionné avec la récompense de retour de DEC-029 point 6.
 
 | Jour | Récompense | Effet sur D11 |
 |---|---|---|
@@ -387,6 +387,8 @@ La « collecte automatique » du manoir n'a pas d'équivalent chez nous : elle e
 **h) Ordre de grandeur et contenu après 25 min : à faire trancher.** La courbe donne ≈ 4 500 € de skieurs en 25 min ; l'audit parlait de « quelques centaines d'euros par session » et `EconomyAlpha` place le télésiège vers 1 h 40. Il faut **plus de contenu** pour la 2e session et au-delà (lots du domaine, 3e piste, restaurant d'altitude, moniteurs, pisteurs, conducteurs de dameuse, grand chalet final), ou **ralentir la courbe après 15 min** (paliers à +10 %, prix × 1,7). Je propose de garder la courbe des 15 premières minutes (c'est elle qui corrige le test PS5) et de refaire la simulation de l'alpha avec ces règles avant de chiffrer la suite.
 
 ### 4.11 Arbre de compétences : « le carnet d'Émile »
+> **Remplacé le 2026-12-07 (DEC-045)** par `docs/design/ARBRE_COMPETENCES_XP.md` : 128 compétences payées en points gagnés par l'XP (et non plus aux paliers de skieurs servis). Le texte ci-dessous est gardé pour l'historique.
+
 - **Débloqué avec le carnet d'Émile** (≈ 12 min 40). **4 branches × 6 nœuds = 24 nœuds**, coûts **1, 1, 2, 2, 3, 3 points** par branche (12 points par branche, **48 en tout**). Une 5e branche « Équipe » (employés) pourra s'ajouter avec les moniteurs et pisteurs.
 - **Points gagnés en jouant, jamais avec des euros ni des Robux** : 1 point à 50, 80, 120, 170, 230, 300, 380, 470, 570, 680, 800, 950 et 1 100 skieurs servis, puis tous les 200 ; +1 point par chapitre de l'histoire terminé. Simulé (v4) : **2 points au déblocage, 7 points à 25 min** (≈ 1 toutes les 2 min), soit 1/6 de l'arbre ; l'arbre complet demande **plusieurs sessions** (objectif long, R11).
 - **Effets petits et bornés** (au total, par branche : ≤ +15 % sur un même chiffre ; aucun nœud ne donne d'argent). Réattribuer ses points est gratuit.
