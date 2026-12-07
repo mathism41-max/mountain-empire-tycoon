@@ -103,11 +103,7 @@ local PlayerAttributes = table.freeze({
 	DailyStreak = "DailyStreak", -- number : jours récupérés au total (« Série : 12 jours »)
 	DailyReadyAt = "DailyReadyAt", -- number : secondes UNIX serveur où le cadeau sera prêt (0 ou passé = prêt)
 	DecorsOwed = "DecorsOwed", -- string : décorations offertes à poser (genres séparés par des virgules)
-	-- DEC-057 (PNJ, LookService) : version d'apparence ACHETÉE des visiteurs 1..3 (ligne "Look" de la clé "Visitors"),
-	-- posée au chargement AVANT DataState = "Loaded", puis à chaque achat. Lue par VisitorController sur le
-	-- PROPRIÉTAIRE de la vallée (chaque vallée montre la version de son propriétaire) ; affichage seulement : le client
-	-- choisit la version montrée (qualité graphique, modèle présent, Utilities/CharacterLooks).
-	VisitorLook = "VisitorLook",
+	-- DEC-058 : plus d'attribut VisitorLook (les visiteurs n'ont pas de version d'apparence : modèles P9 dès le départ).
 })
 
 -- Refonte : bouton au sol (Model Station/Pad_<PadId>, PadService, B2). Lecture seule côté client : l'état « trop cher /

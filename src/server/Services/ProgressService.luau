@@ -201,7 +201,7 @@ local function scan(player: Player, silent: boolean): number
 			end
 		end
 	end
-	-- DEC-056 : apparences partagées (genre de décor, employé, visiteurs) : une pastille chacune, rang 1 (record :
+	-- DEC-056 : apparences partagées (genre de décor ; DEC-058 : plus de PNJ) : une pastille chacune, rang 1 (record :
 	-- payées une seule fois sur toute la vie du profil). Celles des objets et des installations sont comptées plus haut.
 	for _, target in LookRules.Targets() do
 		if LookRules.IsSharedKey(target.id) then

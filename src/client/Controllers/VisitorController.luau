@@ -22,13 +22,12 @@
 --   piste) ; file du télésiège par rangées de 4 devant sa gare aval, skieurs assis à la hauteur des sièges pendant la
 --   montée, descente de la piste du télésiège. Pièce du forfait : prix du forfait domaine du propriétaire de la vallée
 --   (attribut LiftPassPrice, 5 € ou 8 €).
--- - DEC-056 / DEC-057 (paliers visuels des visiteurs, docs/design/PALIERS_VISUELS.md) : chaque vallée montre la
---   version achetée par son PROPRIÉTAIRE (attribut de Player VisitorLook). Version montrée = CharacterLooks
---   .DisplayVersion : plafonnée à Config/Characters.LowQualityMaxVersion (2) si la qualité graphique enregistrée est
---   basse (niveaux 1 à 3, tous appareils ; « automatique » = normal), puis descendue jusqu'à une version dont les 4
---   modèles existent sous MET_Assets ; 1 = blocs. Versions 1 et 2 (aucun modèle v2 au 2026-12-07) : blocs actuels.
---   Version 3 : modèle P9 de l'archétype du visiteur (CharacterLooks.ArchetypeOf : identifiant et location,
---   déterministe), copié une fois puis gardé dans un pool par modèle (au plus un corps par figurant) ; racine Jacket
+-- - DEC-058 (PNJ réalistes dès le départ) : chaque visiteur est montré avec le modèle P9 de son archétype
+--   (CharacterLooks.ArchetypeOf : identifiant et location, déterministe), sans version ni achat. Blocs seulement en
+--   SECOURS (un des 4 modèles absent de MET_Assets : tous en blocs) ou en qualité graphique basse (niveaux 1 à 3, tous
+--   appareils ; « automatique » = normal ; Config/Characters.LowQualityBlocks, affichage seulement, à mesurer par la
+--   QA) : CharacterLooks.ShowVisitorModels, lu une fois par instantané.
+--   Modèle copié une fois puis gardé dans un pool par modèle (au plus un corps par figurant) ; racine Jacket
 --   ancrée, autres pièces soudées ; veste, casque ou bonnet et skis recolorés par visiteur. À pied : skis et bâtons
 --   masqués, modèle abaissé de SoleHeight, jambes balancées autour de la hanche (C0 des soudures) ; sur les skis :
 --   glisse, jambes droites. Pivot au sol porté par Jacket.PivotOffset : GetPivot seulement, jamais WorldPivot.
@@ -84,9 +83,9 @@ type Geometry = {
 	chairAway: Vector2,
 	chairSlope: { Vector2 },
 	passPrice: number,
-	-- DEC-057 : version des visiteurs montrée dans cette vallée (achetée par le propriétaire, attribut VisitorLook ;
-	-- plafonnée en qualité graphique basse ; modèle présent ; CharacterLooks.DisplayVersion). 1 = blocs.
-	visitorVersion: number,
+	-- DEC-058 : visiteurs montrés avec leur modèle P9 (false : blocs, secours ou qualité basse ;
+	-- CharacterLooks.ShowVisitorModels).
+	visitorModels: boolean,
 }
 
 -- Jambe d'un modèle de l'Art : soudure à la racine, balancée autour de la hanche (haut de la boîte de la jambe).
@@ -232,7 +231,7 @@ local function newBubble(model: Model, adornee: BasePart, offsetY: number): (Bil
 	return bubble, text
 end
 
--- Corps en blocs (versions 1 et 2 des visiteurs, et repli) : couleurs fixes par figurant.
+-- Corps en blocs (secours : modèle absent, ou qualité graphique basse) : couleurs fixes par figurant.
 local function newBlockBody(index: number): Body
 	local model = Instance.new("Model")
 	model.Name = `Visitor{index}`
@@ -507,7 +506,7 @@ end
 -- Budget §6 de docs/TechnicalArchitecture.md : Economy.Visitors.MaxVisible (15) sur PC, console ET tactile (D3 :
 -- « ~15 visiteurs visibles ») ; LOW_QUALITY_MAX_VISIBLE seulement sur appareil tactile réglé en qualité graphique
 -- basse (niveau enregistré 1 à LOW_QUALITY_LEVEL ; « automatique » compte comme normal). La même qualité basse, sur
--- tous les appareils, plafonne la version des visiteurs montrée (DEC-057, PALIERS_VISUELS §perf).
+-- tous les appareils, montre les visiteurs en blocs (DEC-058, Config/Characters.LowQualityBlocks).
 local LOW_QUALITY_MAX_VISIBLE = 10
 local LOW_QUALITY_LEVEL = 3
 
@@ -519,11 +518,6 @@ local function isLowQuality(): boolean
 		return false
 	end
 	return level.Value >= 1 and level.Value <= LOW_QUALITY_LEVEL
-end
-
--- DEC-057 : modèles des 4 archétypes présents sous MET_Assets à cette version (lu une fois par instantané).
-local function visitorModelsPresent(version: number): boolean
-	return CharacterLooks.VisitorsAvailable(version, BuildingModels.HasAsset)
 end
 
 local function visibleMax(): number
@@ -596,7 +590,7 @@ local function readGeometry(index: number): Geometry?
 		chairAway = Vector2.new(0, -1),
 		chairSlope = {},
 		passPrice = Economy.Prices.LiftPass,
-		visitorVersion = 1,
+		visitorModels = false,
 	}
 	-- Lot 2 : forfait domaine du propriétaire (attribut répliqué du Player ; affichage seulement).
 	local ownerId = model:GetAttribute(VATTR.OwnerUserId)
@@ -605,9 +599,8 @@ local function readGeometry(index: number): Geometry?
 	if typeof(pass) == "number" and pass >= 0 then
 		geo.passPrice = pass
 	end
-	-- DEC-057 : version des visiteurs du propriétaire, montrée selon la qualité graphique et les modèles présents.
-	local bought = if owner then owner:GetAttribute(ClientContract.PlayerAttributes.VisitorLook) else nil
-	geo.visitorVersion = CharacterLooks.DisplayVersion(bought, isLowQuality(), visitorModelsPresent)
+	-- DEC-058 : modèles P9 des visiteurs, sauf qualité graphique basse ou modèle absent (blocs).
+	geo.visitorModels = CharacterLooks.ShowVisitorModels(isLowQuality(), BuildingModels.HasAsset)
 	local station = model:FindFirstChild(World.StationName)
 	if station == nil then
 		return geo
@@ -954,12 +947,8 @@ local function update(dt: number)
 			figure.stride = 0
 		end
 		shown[visitor.id] = true
-		-- DEC-057 : modèle de l'Art de l'archétype du visiteur à la version montrée, sinon blocs.
-		local key = BLOCKS
-		if geo.visitorVersion >= 2 then
-			local archetype = CharacterLooks.ArchetypeOf(visitor.id, visitor.needsRental)
-			key = CharacterLooks.VisitorAsset(geo.visitorVersion, archetype) or BLOCKS
-		end
+		-- DEC-058 : modèle P9 de l'archétype du visiteur, sinon blocs (secours ou qualité basse).
+		local key = CharacterLooks.VisitorModel(visitor.id, visitor.needsRental, geo.visitorModels) or BLOCKS
 		setBody(figure, key)
 		local body = figure.body
 		if body ~= figure.block then

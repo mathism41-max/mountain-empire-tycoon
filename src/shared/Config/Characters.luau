@@ -1,12 +1,11 @@
 --!strict
--- Characters : modèles de l'Art des PNJ par version d'apparence (DEC-056 : visiteurs et employés), répartition des archétypes de visiteurs, place des employés au poste. Propriétaire : lead-luau-developer.
--- Lu par Utilities/CharacterLooks (règles pures), donc par LookRules.ModelAvailable (serveur : plaques), VisitorController
--- (client : figurants) et CounterService (serveur : Léa au guichet). Prix : Config/EconomyProgression.Looks (cibles
--- "Visitors" et "Staff<Poste>", game-economy-designer) : rien ici ne touche aux prix.
+-- Characters : modèles de l'Art des PNJ (visiteurs par archétype, employés par poste), répartition des archétypes de visiteurs, place des employés au poste. Propriétaire : lead-luau-developer.
+-- Lu par Utilities/CharacterLooks (règles pures), donc par VisitorController (client : figurants) et CounterService
+-- (serveur : Léa au guichet). Aucun prix ici.
+-- DEC-058 : les PNJ sont RÉALISTES dès leur arrivée ou leur embauche (modèles P9) : pas de version 1 en blocs, pas de
+-- version 2, pas de plaque d'apparence (aucune cible Looks "Visitors" ni "Staff<Poste>" dans Config/EconomyProgression).
+-- Les blocs ne restent qu'en SECOURS (modèle absent de MET_Assets) et en qualité graphique basse (LowQualityBlocks).
 -- Chemins "<Dossier>/<Nom>" sous ReplicatedStorage.MET_Assets (rapport docs/reports/import-p9-v1-2026-12-07.md).
--- Version 1 = blocs (figurants actuels du code) : jamais listée. Version 2 : aucun modèle importé au 2026-12-07 (lot
--- V2 de l'Art) : la plaque « version 2 » n'apparaît donc pas (LookRules : jamais de plaque sans modèle), et la
--- version 3 non plus (jamais la 3 avant la 2).
 
 export type Archetype = "Skier" | "Child" | "Tourist" | "Expert"
 
@@ -22,14 +21,16 @@ export type CharactersConfig = {
 	-- Visiteurs arrivés sans matériel (location) puis visiteurs équipés : archétype tiré par l'identifiant (déterministe).
 	RentalShares: { ArchetypeShare },
 	EquippedShares: { ArchetypeShare },
-	-- Version -> archétype -> modèle. Une version n'est « branchée » que si les 4 archétypes y ont un modèle.
-	VisitorAssets: { [number]: { [string]: string } },
-	-- Poste (Types/Refonte.StaffPost) -> version -> modèle.
-	StaffAssets: { [string]: { [number]: string } },
+	-- Archétype -> modèle P9. Les visiteurs ne sont montrés modélisés que si les 4 archétypes ont leur modèle importé
+	-- (sinon tous en blocs, secours : jamais une foule mélangée).
+	VisitorModels: { [string]: string },
+	-- Poste (Types/Refonte.StaffPost) -> modèle. Règle de TOUS les employés (DEC-058) : montré à son poste dès qu'il est
+	-- embauché (CrewRules.IsHired), si son modèle est importé et sa place connue (StaffPlaces) ; sinon aucun figurant.
+	StaffModels: { [string]: string },
 	StaffPlaces: { [string]: StaffPlace },
-	-- PALIERS_VISUELS §perf (proposition) : un client en qualité graphique basse affiche au plus cette version des
-	-- visiteurs (choix d'affichage seulement, aucun effet de jeu).
-	LowQualityMaxVersion: number,
+	-- PALIERS_VISUELS §perf / DEC-058 : un client réglé en qualité graphique basse affiche les visiteurs en blocs
+	-- (choix d'affichage seulement, aucun effet de jeu ; à mesurer par la QA). false : modélisés partout.
+	LowQualityBlocks: boolean,
 }
 
 local Characters: CharactersConfig = {
@@ -44,23 +45,23 @@ local Characters: CharactersConfig = {
 		{ archetype = "Skier", weight = 3 },
 		{ archetype = "Expert", weight = 2 },
 	},
-	VisitorAssets = {
-		[3] = {
-			Skier = "Characters/MET_NPC_Skier_A",
-			Child = "Characters/MET_NPC_Child_A",
-			Tourist = "Characters/MET_NPC_Tourist_A",
-			Expert = "Characters/MET_NPC_Expert_A",
-		},
+	VisitorModels = {
+		Skier = "Characters/MET_NPC_Skier_A",
+		Child = "Characters/MET_NPC_Child_A",
+		Tourist = "Characters/MET_NPC_Tourist_A",
+		Expert = "Characters/MET_NPC_Expert_A",
 	},
-	StaffAssets = {
-		Tickets = { [3] = "Characters/MET_Char_Lea_A" }, -- Léa (DEC-046)
+	StaffModels = {
+		Tickets = "Characters/MET_Char_Lea_A", -- Léa (DEC-046)
+		-- Rental, Bar : modèles à venir (Art) ; aucun figurant d'ici là.
 	},
 	StaffPlaces = {
 		-- Léa : derrière le comptoir (bureau de 1 m de profondeur centré sur Spots.Counter), face aux clients (-Z local,
 		-- côté de la file) ; le tapis du joueur (Spots.CounterMat) est 4 m derrière le comptoir : aucun chevauchement.
 		Tickets = { anchor = "Counter", offset = Vector2.new(0, 0.95), rot = 0 },
 	},
-	LowQualityMaxVersion = 2,
+	-- DEC-058 : « on oublie les blocs ». Désactivé ; à rallumer seulement si la QA mesure un vrai problème de performance.
+	LowQualityBlocks = false,
 }
 
 for _, list in { Characters.RentalShares, Characters.EquippedShares } do
@@ -71,18 +72,12 @@ for _, list in { Characters.RentalShares, Characters.EquippedShares } do
 	end
 	table.freeze(list)
 end
-for _, byArchetype in Characters.VisitorAssets do
-	table.freeze(byArchetype)
-end
-for _, byVersion in Characters.StaffAssets do
-	table.freeze(byVersion)
-end
 for _, place in Characters.StaffPlaces do
 	table.freeze(place)
 end
 table.freeze(Characters.Archetypes)
-table.freeze(Characters.VisitorAssets)
-table.freeze(Characters.StaffAssets)
+table.freeze(Characters.VisitorModels)
+table.freeze(Characters.StaffModels)
 table.freeze(Characters.StaffPlaces)
 
 return table.freeze(Characters)

@@ -5,24 +5,25 @@
 --
 -- Règles :
 -- - Version d'un objet = 1 + pastilles de sa ligne "Look" (0..2) dans le champ `upgrades` ; 1 = blocs, 2 = bois et
---   détails, 3 = réaliste. Clé : "o<id>" (portée Object), sinon l'identifiant de la cible (Fixture, Genre, Staff,
---   Visitors). Un genre sans cible (location : réaliste dès le départ) n'a pas de version (nil).
+--   détails, 3 = réaliste. Clé : "o<id>" (portée Object), sinon l'identifiant de la cible (Fixture, Genre). Un genre
+--   sans cible (location : réaliste dès le départ) n'a pas de version (nil). DEC-058 : les PNJ (visiteurs, employés)
+--   n'ont aucune version ni plaque (réalistes dès le départ, Config/Characters) ; aucune plaque « Look_Visitors_* » ni
+--   « Look_Staff* » n'existe (identifiant refusé "Invalid" : cible inconnue).
 -- - Voie de plaques « Look » : construite à partir des cibles, SANS toucher aux 43 boutons du Réveil (`Pads`).
 --   Ouverte après le carnet d'Émile (phase effective "FreeBuild"), et OpenDelaySeconds après son achat (la
---   cinématique du carnet est finie). Une offre par objet (Object), par genre présent (Genre), par employé embauché
---   (Staff) et pour les visiteurs : la version SUIVANTE seulement (jamais la 3 avant la 2), et seulement si le modèle de
---   cette version est importé ET branché (`available`, jamais un changement invisible).
+--   cinématique du carnet est finie). Une offre par objet (Object), par genre présent (Genre) et par installation fixe
+--   (Fixture) : la version SUIVANTE seulement (jamais la 3 avant la 2), et seulement si le modèle de cette version est
+--   importé ET branché (`available`, jamais un changement invisible).
 -- - Plaques montrées (PALIERS_VISUELS v1.1) : les versions 2 restantes d'abord, puis les moins chères, puis
 --   l'identifiant ; MaxShown au plus, sans chevauchement ; « Montrer » (clé épinglée) fait apparaître celle de l'objet
 --   choisi à la place de la dernière.
 -- - Identifiant de plaque : "Look_<cible>_<version>" ou "Look_<cible>_<version>_<id d'objet>" (portée Object) ; la
 --   version y est écrite : un achat rejoué après coup est refusé "Owned", jamais transformé en achat de la version 3.
 -- - Beauté : BeautyPerVersion points par version au-dessus de 1, au lieu de l'objet (Utilities/BeautyRules, une fois
---   par lieu et par clé pour un genre) ; les PNJ ne donnent rien.
+--   par lieu et par clé pour un genre) ; les PNJ n'ont pas de versions, donc aucun bonus.
 
 local BuildGeometry = require(script.Parent.BuildGeometry)
 local Buildings = require(script.Parent.Parent.Config.Buildings)
-local CharacterLooks = require(script.Parent.CharacterLooks)
 local CustomizeRules = require(script.Parent.CustomizeRules)
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
 local PadPlaces = require(script.Parent.PadPlaces)
@@ -44,7 +45,6 @@ export type OfferContext = {
 	open: boolean, -- LookRules.IsOpen
 	upgrades: UpgradeData,
 	objects: { LookObject },
-	hired: { [string]: boolean }, -- StaffPost -> embauché
 	-- Modèle de la version `version` de la cible importé et branché (serveur : LookRules.ModelAvailable + FindAsset).
 	available: (target: LookTargetSpec, version: number) -> boolean,
 	config: ProgressionConfig?,
@@ -116,11 +116,12 @@ function LookRules.TargetOfKind(kind: string, config: ProgressionConfig?): LookT
 	return nil
 end
 
--- Clé partagée (Genre, Staff, Visitors) : jamais retirée du champ `upgrades` (jamais perdue, jamais remboursée).
--- Les installations fixes ("Counter", "WelcomeSign") sont déjà gardées par UpgradeRules.FixtureIds.
+-- Clé partagée (Genre) : jamais retirée du champ `upgrades` (jamais perdue, jamais remboursée). Les installations
+-- fixes ("Counter", "WelcomeSign") sont déjà gardées par UpgradeRules.FixtureIds. DEC-058 : les anciennes clés des PNJ
+-- ("Visitors", "Staff<Poste>") ne sont plus partagées : orphelines, retirées sans remboursement à la prochaine purge.
 function LookRules.IsSharedKey(key: string, config: ProgressionConfig?): boolean
 	local target = LookRules.Target(key, config)
-	return target ~= nil and (target.scope == "Genre" or target.scope == "Staff" or target.scope == "Visitors")
+	return target ~= nil and target.scope == "Genre"
 end
 
 -- Clé de sauvegarde : "o<id>" pour un objet, l'identifiant de la cible sinon ; nil si l'objet manque (Object).
@@ -226,19 +227,12 @@ end
 
 -- Modèle de la version `version` importé ET branché pour cette cible. Branchés aujourd'hui : bâtiments et décors
 -- (Config/Buildings `lookAssets`, ConstructionService) ; chaque genre de la cible présent au catalogue doit avoir un
--- modèle importé (`hasAsset`) à cette version ; installations fixes listées dans FixtureAssets (CounterService) ;
--- visiteurs (les 4 archétypes, VisitorController) et employés (CounterService : Léa au guichet) d'après
--- Config/Characters (CharacterLooks), version 3 seulement au 2026-12-07. Remontées et guichet : pas encore branchés
--- (faux : aucune plaque, jamais un achat invisible).
+-- modèle importé (`hasAsset`) à cette version ; installations fixes listées dans FixtureAssets (CounterService).
+-- Remontées et guichet : pas encore branchés (faux : aucune plaque, jamais un achat invisible). PNJ : aucune cible
+-- (DEC-058).
 function LookRules.ModelAvailable(target: LookTargetSpec, version: number, hasAsset: (path: string) -> boolean): boolean
 	if version < 2 or version > LookRules.MaxVersion then
 		return false
-	end
-	if target.scope == "Visitors" then
-		return CharacterLooks.VisitorsAvailable(version, hasAsset)
-	elseif target.scope == "Staff" then
-		local post = target.post
-		return post ~= nil and CharacterLooks.StaffAvailable(post, version, hasAsset)
 	end
 	if target.scope == "Fixture" then
 		local byVersion = LookRules.FixtureAssets[target.id]
@@ -344,15 +338,7 @@ function LookRules.Offers(context: OfferContext): { LookOffer }
 					table.insert(offers, offer)
 				end
 			end
-		elseif scope == "Staff" then
-			local post = target.post
-			if post ~= nil and context.hired[post] == true then
-				local offer = offerFor(context, target, target.id, nil, nil, {})
-				if offer then
-					table.insert(offers, offer)
-				end
-			end
-		else -- Fixture, Visitors
+		else -- Fixture
 			local offer = offerFor(context, target, target.id, nil, nil, {})
 			if offer then
 				table.insert(offers, offer)
@@ -431,8 +417,8 @@ function LookRules.Shown(
 end
 
 -- Achat d'une plaque d'apparence : (accepté, refus, offre). Refus : "Phase" (avant le carnet), "Invalid" (identifiant
--- mal formé, cible ou objet inconnu), "Owned" (version déjà atteinte), "Locked" (version sautée, modèle absent, employé
--- non embauché, plaque non montrée). `shown` : identifiants des plaques posées (nil : pas de contrôle).
+-- mal formé, cible ou objet inconnu ; DEC-058 : toute ancienne plaque de PNJ), "Owned" (version déjà atteinte),
+-- "Locked" (version sautée, modèle absent, plaque non montrée). `shown` : identifiants des plaques posées (nil : pas de contrôle).
 function LookRules.Check(
 	context: OfferContext,
 	padId: unknown,
@@ -482,8 +468,8 @@ end
 
 -- ===== Place de la plaque (MÈTRES, repère local ; même forme que PadPlaces.PadPlace) =====
 
--- Dalle : 8 × 8 studs pour un bâtiment ou une remontée (portée Object), 6 × 6 pour le décor, les installations et
--- les PNJ (DEC-050, PALIERS_VISUELS §2.1).
+-- Dalle : 8 × 8 studs pour un bâtiment ou une remontée (portée Object), 6 × 6 pour le décor et les installations
+-- (DEC-050, PALIERS_VISUELS §2.1).
 function LookRules.ModelKind(offer: LookOffer): PadRules.PadModelKind
 	return if offer.target.scope == "Object" then "Work" else "Small"
 end
@@ -557,8 +543,8 @@ local function fromFront(offer: LookOffer, front: PadPlaces.PadPlace?): PadPlace
 end
 
 -- Place de la plaque d'une offre (nil : objet introuvable). `objects` : objets de la station (contrôle de place libre).
--- Installations, employés et visiteurs : cases des plaques du Réveil (PadPlaces.FrontOf), libres en construction
--- libre ; guichet et panneau en case 0, Léa et les visiteurs en case 1 à côté. Buvette : case 0 devant la façade
+-- Installations : cases des plaques du Réveil (PadPlaces.FrontOf), libres en construction libre ; guichet et panneau
+-- en case 0. Buvette : case 0 devant la façade
 -- (PadPlaces) ; téléski : devant la gare aval. Autre objet : devant lui, sur le côté de la façade, première place libre
 -- (sinon la première essayée).
 function LookRules.Place(offer: LookOffer, objects: { LookObject }): PadPlaces.PadPlace?
@@ -566,32 +552,6 @@ function LookRules.Place(offer: LookOffer, objects: { LookObject }): PadPlaces.P
 	local target = offer.target
 	if target.scope == "Fixture" then
 		return fromFront(offer, PadPlaces.FrontOf(target.id, 0, half))
-	elseif target.scope == "Visitors" then
-		return fromFront(offer, PadPlaces.FrontOf("WelcomeSign", 1, half))
-	elseif target.scope == "Staff" then
-		local post = target.post
-		if post == "Tickets" then
-			return fromFront(offer, PadPlaces.FrontOf("Counter", 1, half))
-		end
-		local kind = if post == "Bar" then "Cafe" else "Rental"
-		local home: LookObject? = nil
-		for _, object in objects do
-			if object.kind == kind and (home == nil or object.id < (home :: LookObject).id) then
-				home = object
-			end
-		end
-		if home == nil then
-			return nil
-		end
-		if kind == "Cafe" then
-			return fromFront(offer, PadPlaces.FrontOf("Cafe", 1, half))
-		end
-		local spot = home.spot
-		if spot ~= nil and ValleyTemplate.Emplacements[spot] ~= nil then
-			return fromFront(offer, PadPlaces.FrontOf(spot, 1, half))
-		end
-		offer = table.clone(offer)
-		offer.anchor = home
 	end
 	local anchor = offer.anchor
 	if anchor == nil then

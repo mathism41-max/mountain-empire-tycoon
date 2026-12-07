@@ -295,14 +295,8 @@ add(branch("VIL", {
 -- 2026-12-07 : 10 ×). Cible d'apparence : `v2` en centimes entiers.
 local LOOK_V3_FACTOR = 10
 
-local function look(
-	id: string,
-	scope: Refonte.LookScope,
-	v2: number,
-	kinds: { string }?,
-	post: Refonte.StaffPost?
-): Refonte.LookTargetSpec
-	return { id = id, scope = scope, kinds = kinds, post = post, steps = { v2, v2 * LOOK_V3_FACTOR } }
+local function look(id: string, scope: Refonte.LookScope, v2: number, kinds: { string }?): Refonte.LookTargetSpec
+	return { id = id, scope = scope, kinds = kinds, steps = { v2, v2 * LOOK_V3_FACTOR } }
 end
 
 -- Cibles d'apparence (PALIERS_VISUELS §3.1), prix de la version 2 en centimes. Liste hors de la table principale :
@@ -332,10 +326,8 @@ local LOOK_TARGETS: { Refonte.LookTargetSpec } = {
 	look("Snowman", "Genre", 1000, { "Snowman" }),
 	look("Woodpile", "Genre", 1000, { "Woodpile" }),
 	look("WelcomeArch", "Genre", 1000, { "WelcomeArch" }),
-	look("StaffTickets", "Staff", 3000, nil, "Tickets"), -- Léa, puis chaque employé : 30 €
-	look("StaffRental", "Staff", 3000, nil, "Rental"),
-	look("StaffBar", "Staff", 3000, nil, "Bar"),
-	look("Visitors", "Visitors", 10000), -- tous les visiteurs : 100 €
+	-- DEC-058 : plus aucune cible pour les PNJ (anciennes "StaffTickets", "StaffRental", "StaffBar" à 30 € et "Visitors"
+	-- à 100 €) : visiteurs et employés sont réalistes dès le départ (Config/Characters), sans plaque d'apparence.
 }
 
 local function deepFreeze<T>(value: T): T
@@ -1209,7 +1201,7 @@ do
 		)
 	end
 	-- DEC-056 : cibles d'apparence. Identifiant alphanumérique sans « _ » (identifiant de plaque) et unique ; 2 prix
-	-- entiers > 0, croissants ; genres pour Object / Genre, poste pour Staff ; un genre n'a qu'une seule cible.
+	-- entiers > 0, croissants ; genres pour Object / Genre ; un genre n'a qu'une seule cible.
 	local looks = p.Looks
 	assert(looks.BeautyPerVersion >= 0 and looks.MaxShown >= 1, "[Config.EconomyProgression] Looks")
 	assert(isPositiveInteger(looks.V3Factor) and looks.V3Factor > 1, "[Config.EconomyProgression] Looks.V3Factor")
@@ -1236,11 +1228,6 @@ do
 				assert(lookKinds[kind] == nil, `[Config.EconomyProgression] Looks : genre {kind} dans 2 cibles`)
 				lookKinds[kind] = target.id
 			end
-		elseif target.scope == "Staff" then
-			assert(
-				target.post ~= nil and p.Staff[target.post] ~= nil,
-				`[Config.EconomyProgression] Looks.{target.id} : poste`
-			)
 		end
 	end
 	assert(

@@ -13,11 +13,12 @@
 -- - DEC-056, lot V1 : le panneau d'accueil suit sa version d'apparence (ligne "Look" de la clé "WelcomeSign", achetée
 --   sur une plaque, LookService) : version 1 = greybox, version 2 ou 3 = modèle de l'Art (LookRules.FixtureAssets,
 --   repli sur la version d'en dessous, puis greybox). Refait quand la version change (UpgradeService.StepsChanged).
--- - DEC-057 : Léa (employée du poste "Tickets") est montrée derrière le comptoir quand elle est embauchée ET que sa
---   version d'apparence (clé "StaffTickets") a un modèle de l'Art (Config/Characters : version 3 = MET_Char_Lea_A ;
---   Utilities/CharacterLooks.StaffFigure). Versions 1 et 2 : aucun figurant (il n'en existait pas avant). Modèle
---   ancré, sans collision ni rayon, Station/StaffFigure_Tickets, SANS attribut Post (ce n'est pas un comptoir).
---   Revu à l'embauche (CrewChanged), à l'achat (StepsChanged) et à chaque rafraîchissement (1 fois par seconde).
+-- - DEC-058 : Léa (employée du poste "Tickets") est montrée derrière le comptoir, MODÉLISÉE (MET_Char_Lea_A), dès
+--   qu'elle est embauchée (CrewRules.IsHired : menu Équipe ou plaque du Réveil), et retirée si elle ne l'est plus.
+--   Règle générique de tous les employés : Utilities/CharacterLooks.StaffFigure (poste -> modèle, Config/Characters
+--   StaffModels et StaffPlaces) ; aucune version ni plaque d'apparence. Modèle absent de MET_Assets : aucun figurant.
+--   Modèle ancré, sans collision ni rayon, Station/StaffFigure_Tickets, SANS attribut Post (ce n'est pas un comptoir).
+--   Revu à l'embauche (CrewChanged) et à chaque rafraîchissement (1 fois par seconde).
 --
 -- API publique (serveur) :
 --   CounterService.GetModel(player): Model?
@@ -58,8 +59,7 @@ local SIGN_BOARDS = {
 	{ part = "MET_Sign_Welcome_A_Look2_Sign_WoodLight", text = "Bienvenue", facing = Vector3.new(0, 0, -1) },
 }
 
-local STAFF_POST = "Tickets"
-local STAFF_KEY = "StaffTickets" -- cible Looks de Léa (Config/EconomyProgression)
+local STAFF_POST = "Tickets" -- poste tenu au guichet (Léa)
 
 -- `lea` : figurant de Léa posé (nil : aucun) ; `leaPath` : modèle de l'Art qu'il copie.
 type Built = { index: number, counter: Model, sign: Model, lea: Model?, leaPath: string? }
@@ -160,20 +160,18 @@ local function makeModel(player: Player, index: number, name: string, spot: Vall
 	return model
 end
 
--- ===== Léa au guichet (DEC-057) =====
+-- ===== Léa au guichet (DEC-058 : modélisée dès l'embauche) =====
 
--- Modèle de l'Art à montrer pour Léa (nil : aucun figurant) : valeurs du SERVEUR (profil, équipe).
-local function leaPathOf(player: Player): string?
+-- Modèle de l'Art à montrer pour l'employé d'un poste (nil : aucun figurant) : embauche lue sur le SERVEUR (équipe).
+local function staffPathOf(player: Player, post: string): string?
 	local crew = CrewService.GetCrew(player)
-	local hired = crew ~= nil and CrewRules.IsHired(crew[STAFF_POST])
-	local lines = UpgradeService.GetLines(player, STAFF_KEY)
-	local bought = if lines then LookRules.Version({ [STAFF_KEY] = lines }, STAFF_KEY) else 1
-	return CharacterLooks.StaffFigure(STAFF_POST, bought, hired, BuildingModels.HasAsset)
+	local hired = crew ~= nil and CrewRules.IsHired(crew[post])
+	return CharacterLooks.StaffFigure(post, hired, BuildingModels.HasAsset)
 end
 
--- Copie ancrée, sans collision ni rayon, posée derrière le comptoir (Config/Characters.StaffPlaces), face aux clients.
-local function makeLea(index: number, path: string): Model?
-	local place = Characters.StaffPlaces[STAFF_POST]
+-- Copie ancrée, sans collision ni rayon, posée à la place du poste (Config/Characters.StaffPlaces), face aux clients.
+local function makeStaff(index: number, post: string, path: string): Model?
+	local place = Characters.StaffPlaces[post]
 	local anchor = if place then ValleyTemplate.Spots[place.anchor] else nil
 	local asset = BuildingModels.FindAsset(path)
 	local folder = ValleyService.GetStationFolder(index)
@@ -188,7 +186,7 @@ local function makeLea(index: number, path: string): Model?
 		return nil
 	end
 	local model = (asset :: Model):Clone()
-	model.Name = `StaffFigure_{STAFF_POST}`
+	model.Name = `StaffFigure_{post}`
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			descendant.Anchored = true
@@ -203,10 +201,10 @@ local function makeLea(index: number, path: string): Model?
 	return model
 end
 
--- Pose, change ou retire Léa selon l'embauche et la version (rien si rien n'a changé ; un échec de pose n'est
--- signalé qu'une fois, retenté au prochain changement ou à la prochaine reconstruction du guichet).
+-- Pose ou retire Léa selon l'embauche (rien si rien n'a changé ; un échec de pose n'est signalé qu'une fois, retenté
+-- au prochain changement ou à la prochaine reconstruction du guichet).
 local function updateLea(player: Player, state: Built)
-	local path = leaPathOf(player)
+	local path = staffPathOf(player, STAFF_POST)
 	if path == state.leaPath then
 		return
 	end
@@ -216,7 +214,7 @@ local function updateLea(player: Player, state: Built)
 	end
 	state.leaPath = path
 	if path then
-		state.lea = makeLea(state.index, path)
+		state.lea = makeStaff(state.index, STAFF_POST, path)
 		if state.lea == nil then
 			warn(`[Counter] Léa non posée (joueur {player.UserId}, {path})`)
 		end
@@ -347,10 +345,6 @@ function CounterService.Start()
 				state.sign:Destroy()
 				state.sign = fresh
 			end
-		end
-		-- DEC-057 : apparence de Léa achetée -> figurant refait.
-		if state and key == STAFF_KEY then
-			updateLea(player, state)
 		end
 	end)
 	CrewService.CrewChanged:Connect(function(player: Player)

@@ -176,7 +176,7 @@ export type UpgradeTargetSpec = {
 
 -- Champ sauvegardé `upgrades` (propriétaire prévu : UpgradeService, B2) : clé d'objet -> ligne -> pastilles achetées.
 -- Clé d'objet = "o" .. id de l'objet de station (BuildingRecord / LiftRecord) ; DEC-056 : clés partagées des paliers
--- visuels (identifiant d'une cible Look de portée Genre / Staff / Visitors, ligne "Look"). Démolir l'objet retire sa clé et
+-- visuels (identifiant d'une cible Look de portée Genre, ligne "Look"). Démolir l'objet retire sa clé et
 -- rembourse le prix payé (pastilles comprises : elles s'ajoutent à `paid` de l'objet, règle « état avant argent »
 -- de StationLedger). Le niveau du bâtiment reste `level` de l'objet (inchangé).
 export type UpgradeData = { [string]: { [string]: number } }
@@ -188,9 +188,12 @@ export type UpgradeData = { [string]: { [string]: number } }
 -- Sauvegarde : ligne "Look" du champ `upgrades` (pastilles 0..2, version = 1 + pastilles), sous la clé
 --   "o<id>" pour un objet (Object : remboursée à la démolition avec `paid`, DEC-055) ;
 --   l'identifiant de la cible pour une installation fixe (Fixture : "Counter", "WelcomeSign"), un genre de décor
---   (Genre : "Bench", tous les bancs, ceux d'aujourd'hui et ceux posés ensuite), un employé (Staff : "StaffTickets")
---   ou les visiteurs (Visitors : "Visitors") : jamais remboursée, jamais perdue.
-export type LookScope = "Object" | "Fixture" | "Genre" | "Staff" | "Visitors"
+--   (Genre : "Bench", tous les bancs, ceux d'aujourd'hui et ceux posés ensuite) : jamais remboursée, jamais perdue.
+-- DEC-058 : les PNJ (visiteurs, employés) n'ont PAS de versions : réalistes dès le départ (Config/Characters). Les
+-- anciennes clés "Visitors" et "StaffTickets"/"StaffRental"/"StaffBar" d'une sauvegarde se chargent sans erreur
+-- (RefonteSave), ne sont plus lues, jamais remboursées, et sont retirées en silence à la prochaine purge
+-- (UpgradeService, démolition) comme toute clé orpheline.
+export type LookScope = "Object" | "Fixture" | "Genre"
 
 -- Cible d'apparence (Config/EconomyProgression.Looks.Targets). `id` : alphanumérique SANS « _ » (il est écrit dans
 -- l'identifiant de plaque « Look_<id>_<version>[_<objet>] »), sauvegardé comme clé pour les portées partagées.
@@ -198,7 +201,6 @@ export type LookTargetSpec = {
 	id: string,
 	scope: LookScope,
 	kinds: { string }?, -- Object / Genre : genres d'objet couverts (BuildingKind, ou "TBar" / "Chair" pour une remontée)
-	post: StaffPost?, -- Staff : poste de l'employé
 	steps: { number }, -- prix de la version 2 puis de la version 3 (= version 2 × LookConfig.V3Factor), centimes entiers > 0
 }
 

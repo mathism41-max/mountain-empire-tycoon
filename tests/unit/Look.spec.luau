@@ -44,7 +44,6 @@ local function context(overrides: { [string]: any }?): OfferContext
 		open = true,
 		upgrades = {},
 		objects = OBJECTS,
-		hired = {},
 		available = everything,
 	}
 	for key, item in overrides or {} do
@@ -96,11 +95,13 @@ return function(test: TestKit.TestFn)
 			Chair = 15_000,
 			FirSmall = 1_000,
 			Bench = 1_000,
-			StaffTickets = 3_000,
-			Visitors = 10_000,
 		}
 		for id, price in expected do
 			Equal(stepsOf(id)[1], price, `{id} : prix de la version 2`)
+		end
+		-- DEC-058 : aucune cible d'apparence pour les PNJ (visiteurs, employés).
+		for _, id in { "Visitors", "StaffTickets", "StaffRental", "StaffBar" } do
+			Nil(LookRules.Target(id), `{id} : pas de plaque d'apparence (PNJ réalistes dès le départ)`)
 		end
 	end)
 
@@ -132,8 +133,8 @@ return function(test: TestKit.TestFn)
 		Nil(LookRules.SaveKey(LookRules.Target("Cafe") :: any, nil))
 		Equal(LookRules.SaveKey(LookRules.Target("Bench") :: any, 9), "Bench")
 		True(LookRules.IsSharedKey("FirSmall"))
-		True(LookRules.IsSharedKey("StaffTickets"))
-		True(LookRules.IsSharedKey("Visitors"))
+		True(not LookRules.IsSharedKey("StaffTickets"), "DEC-058 : ancienne clé PNJ, orpheline")
+		True(not LookRules.IsSharedKey("Visitors"), "DEC-058 : ancienne clé PNJ, orpheline")
 		True(not LookRules.IsSharedKey("WelcomeSign"), "installation fixe : déjà gardée par FixtureIds")
 		True(not LookRules.IsSharedKey("o5"))
 		Equal(LookRules.Version({}, "o5"), 1)
@@ -214,7 +215,7 @@ return function(test: TestKit.TestFn)
 		imported["Signage/MET_Sign_Welcome_A_Look2"] = true
 		True(LookRules.ModelAvailable(sign, 2, has), "panneau d'accueil v2 (CounterService)")
 		True(not LookRules.ModelAvailable(sign, 3, has), "panneau v3 : lot à venir")
-		for _, id in { "Counter", "TBar", "Chair", "StaffTickets", "Visitors", "Bunting" } do
+		for _, id in { "Counter", "TBar", "Chair", "Bunting" } do
 			True(
 				not LookRules.ModelAvailable(LookRules.Target(id) :: any, 2, everything :: any),
 				`{id} : pas encore branché`
@@ -230,7 +231,7 @@ return function(test: TestKit.TestFn)
 
 	-- ===== Offres et tri =====
 
-	test("Offres : version suivante, objets présents, employés embauchés, rien pour la location", function()
+	test("Offres : version suivante, objets présents, rien pour la location ni pour les PNJ", function()
 		local offers = LookRules.Offers(context())
 		local cafe = offerOf(offers, "Look_Cafe_2_5")
 		True(cafe ~= nil, "buvette")
@@ -243,11 +244,11 @@ return function(test: TestKit.TestFn)
 		Equal(((fir :: LookOffer).anchor :: LookObject).id, 3, "plaque devant le plus ancien")
 		True(offerOf(offers, "Look_PhotoSpot_2_11") ~= nil)
 		True(offerOf(offers, "Look_WelcomeSign_2") ~= nil)
-		True(offerOf(offers, "Look_Visitors_2") ~= nil)
-		Nil(offerOf(offers, "Look_StaffTickets_2"), "Léa pas embauchée")
+		Nil(offerOf(offers, "Look_Visitors_2"), "DEC-058 : visiteurs réalistes dès le départ")
 		Nil(offerOf(offers, "Look_Lamp_2"), "aucun lampadaire posé")
 		for _, offer in offers do
 			True(string.find(offer.padId, "Rental", 1, true) == nil, `location : aucune offre ({offer.padId})`)
+			True(string.find(offer.padId, "Look_Staff", 1, true) == nil, `employés : aucune offre ({offer.padId})`)
 			Equal(offer.version, 2)
 		end
 		-- Version suivante seulement ; version 3 atteinte : plus rien.
@@ -256,10 +257,11 @@ return function(test: TestKit.TestFn)
 		Equal((offerOf(later, "Look_Cafe_3_5") :: LookOffer).price, 50_000)
 		Nil(offerOf(later, "Look_Bench_2"))
 		Nil(offerOf(later, "Look_Bench_3"))
-		-- Employé embauché.
-		local staffed = LookRules.Offers(context({ hired = { Tickets = true, Bar = false } }))
-		True(offerOf(staffed, "Look_StaffTickets_2") ~= nil)
-		Nil(offerOf(staffed, "Look_StaffBar_2"))
+		-- DEC-058 : une sauvegarde qui contient les anciennes clés des PNJ ne fait apparaître aucune plaque PNJ.
+		local old = LookRules.Offers(context({ upgrades = { Visitors = { Look = 1 }, StaffTickets = { Look = 1 } } }))
+		Nil(offerOf(old, "Look_Visitors_3"))
+		Nil(offerOf(old, "Look_StaffTickets_3"))
+		Equal(#old, #offers, "anciennes clés ignorées")
 		-- Modèle absent : aucune offre ; fermé : aucune offre.
 		local none = LookRules.Offers(context({
 			available = function(): boolean
@@ -296,7 +298,7 @@ return function(test: TestKit.TestFn)
 				)
 			end
 		end
-		-- Les visiteurs (v2, 100 €) passent avant le banc v3 (100 €, même prix) et avant le panneau v3 (200 €).
+		-- Les versions 2 passent avant le banc v3 (100 €) et avant le panneau v3 (200 €).
 		local function rank(padId: string): number
 			for index, offer in offers do
 				if offer.padId == padId then
@@ -305,7 +307,6 @@ return function(test: TestKit.TestFn)
 			end
 			return math.huge
 		end
-		True(rank("Look_Visitors_2") < rank("Look_Bench_3"), "v2 avant v3 à prix égal")
 		True(rank("Look_Cafe_2_5") < rank("Look_Bench_3"), "v2 à 50 € avant v3 à 100 €")
 		True(rank("Look_Bench_3") < rank("Look_WelcomeSign_3"), "entre v3 : le moins cher")
 		Equal(offers[#offers].padId, "Look_WelcomeSign_3")
@@ -346,7 +347,7 @@ return function(test: TestKit.TestFn)
 	-- ===== Refus =====
 
 	test("Refus : Phase, Invalid, Owned, Locked ; accepté si montrée", function()
-		local base = context({ upgrades = { o5 = { Look = 1 } }, hired = { Tickets = true } })
+		local base = context({ upgrades = { o5 = { Look = 1 } } })
 		local function refusal(ctx: OfferContext, padId: unknown, shown: { [string]: boolean }?): string?
 			local _, reason = LookRules.Check(ctx, padId, shown)
 			return reason
@@ -361,7 +362,9 @@ return function(test: TestKit.TestFn)
 		Equal(refusal(base, "Look_Cafe_3_3"), "Invalid", "l'objet 3 est un sapin")
 		Equal(refusal(base, "Look_Cafe_2_5"), "Owned", "version 2 déjà achetée (achat rejoué)")
 		Equal(refusal(base, "Look_Bench_3"), "Locked", "jamais la 3 avant la 2")
-		Equal(refusal(base, "Look_StaffBar_2"), "Locked", "barman pas embauché")
+		Equal(refusal(base, "Look_StaffBar_2"), "Invalid", "DEC-058 : plus de plaque d'employé")
+		Equal(refusal(base, "Look_StaffTickets_2"), "Invalid", "DEC-058 : plus de plaque de Léa")
+		Equal(refusal(base, "Look_Visitors_2"), "Invalid", "DEC-058 : plus de plaque des visiteurs")
 		local noModel = context({
 			available = function(): boolean
 				return false
@@ -374,7 +377,7 @@ return function(test: TestKit.TestFn)
 		Nil(reason)
 		Equal((offer :: LookOffer).price, 50_000)
 		Equal((offer :: LookOffer).objectId, 5)
-		True((LookRules.Check(base, "Look_StaffTickets_2")), "Léa embauchée, sans contrôle des plaques montrées")
+		True((LookRules.Check(base, "Look_Bench_2")), "sans contrôle des plaques montrées")
 	end)
 
 	test("Plaque : dalle, appui, place devant les installations", function()
@@ -384,7 +387,7 @@ return function(test: TestKit.TestFn)
 		Equal(LookRules.ModelKind(offerOf(offers, "Look_Bench_2") :: LookOffer), "Small")
 		Equal(LookRules.HoldSeconds(6_000), 0.5)
 		Equal(LookRules.HoldSeconds(1_000), 0)
-		for _, padId in { "Look_WelcomeSign_2", "Look_Counter_2", "Look_Visitors_2" } do
+		for _, padId in { "Look_WelcomeSign_2", "Look_Counter_2" } do
 			local place = LookRules.Place(offerOf(offers, padId) :: LookOffer, OBJECTS)
 			True(place ~= nil, `{padId} : place`)
 			Equal((place :: any).id, padId)

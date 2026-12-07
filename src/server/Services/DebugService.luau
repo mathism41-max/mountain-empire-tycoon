@@ -82,9 +82,10 @@
 --   D:Invoke("HeritageClear", id, cible?)          -> « Dégager » par la VRAIE Remote HeritageClear (portée vérifiée)
 --   D:Invoke("HeritageSet", id, "Ruin"|"Cleared", cible?) -> force l'état d'un vestige (Studio, sans portée)
 --   D:Invoke("HeritageReset", cible?)              -> tous les vestiges en ruine (puis revalidation)
---   D:Invoke("LookSet", clé, version, cible?)      -> DEC-057 (Studio) : version d'apparence forcée d'une clé partagée
---                                                    ("Visitors", "StaffTickets", genre de décor) ou d'une installation
---                                                    fixe, sans prix ni plaque (UpgradeService.DebugSetLook)
+--   D:Invoke("LookSet", clé, version, cible?)      -> DEC-057 (Studio) : version d'apparence forcée d'un genre de décor
+--                                                    ("Bench"...) ou d'une installation fixe ("WelcomeSign"), sans prix
+--                                                    ni plaque (UpgradeService.DebugSetLook). DEC-058 : plus de clé PNJ
+--                                                    ("Visitors", "StaffTickets" -> refus "Invalid")
 --   D:Invoke("Story", cible?)                      -> missions, trouvailles, anti-malchance, souvenirs, secondes
 --                                                    ouvertes, revenu récent (fenêtre), plafond D11
 --   D:Invoke("StoryComplete", mission, cible?)     -> réussit une mission comme en jeu (trouvaille tirée et versée)
@@ -1544,9 +1545,8 @@ COMMANDS.HeritageReset = function(target: unknown): Reply
 	return reply
 end
 
--- DEC-057 : version d'apparence forcée (Studio) d'une clé partagée ou d'une installation fixe ; un genre de décor :
--- tous ses exemplaires refaits ; beauté recalculée. Visiteurs : attribut VisitorLook (LookService) ; Léa :
--- CounterService (StepsChanged).
+-- DEC-057 : version d'apparence forcée (Studio) d'un genre de décor ou d'une installation fixe ; un genre de décor :
+-- tous ses exemplaires refaits ; beauté recalculée. DEC-058 : les PNJ n'ont plus de version (clés refusées).
 COMMANDS.LookSet = function(key: unknown, version: unknown, target: unknown): Reply
 	local player = resolvePlayer(target)
 	if player == nil then
@@ -1576,7 +1576,6 @@ COMMANDS.LookSet = function(key: unknown, version: unknown, target: unknown): Re
 		key = key,
 		version = version,
 		refreshed = refreshed,
-		visitorLook = player:GetAttribute(ATTR.VisitorLook),
 	}
 end
 

@@ -300,8 +300,8 @@ function UpgradeService.BuyLook(
 	return true, nil, xp
 end
 
--- MET_Debug (Studio SEULEMENT, DebugService "LookSet") : force la version d'apparence d'une clé PARTAGÉE (genre,
--- employé, visiteurs) ou d'une installation fixe, sans prix ni plaque, pour voir un modèle en Play avant que la
+-- MET_Debug (Studio SEULEMENT, DebugService "LookSet") : force la version d'apparence d'une clé PARTAGÉE (genre de
+-- décor ; DEC-058 : plus de clé PNJ) ou d'une installation fixe, sans prix ni plaque, pour voir un modèle en Play avant que la
 -- version d'en dessous existe. Refusé hors Studio. Les objets ("o<id>") gardent le chemin normal (plaque).
 function UpgradeService.DebugSetLook(player: Player, key: string, version: number): (boolean, string?)
 	if not RunService:IsStudio() then
@@ -365,7 +365,8 @@ local function prune(player: Player)
 	local changed = false
 	local upgrades = table.clone(data.upgrades)
 	for key in data.upgrades do
-		-- DEC-056 : apparence d'un genre, d'un employé ou des visiteurs : jamais perdue.
+		-- DEC-056 : apparence d'un genre : jamais perdue. DEC-058 : anciennes clés des PNJ ("Visitors", "Staff<Poste>")
+		-- orphelines, retirées ici sans remboursement (aucun joueur n'a pu les acheter).
 		if kindOf(key) == nil and not LookRules.IsSharedKey(key) then
 			upgrades[key] = nil
 			changed = true

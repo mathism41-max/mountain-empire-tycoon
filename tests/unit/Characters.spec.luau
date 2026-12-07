@@ -1,5 +1,5 @@
 --!strict
--- Characters.spec : PNJ modélisés dans la station (DEC-057, étape 1) : Config/Characters (modèles P9 = version 3, aucun modèle v2), Utilities/CharacterLooks (archétype déterministe d'un visiteur, version montrée selon la qualité graphique et les modèles présents, Léa au guichet, balancement des jambes) et LookRules (ni plaque v2 ni plaque v3 des visiteurs et de Léa tant que la version 2 manque). Propriétaire : lead-luau-developer.
+-- Characters.spec : PNJ réalistes dès le départ (DEC-058) : Config/Characters (modèles P9 par archétype, Léa au poste Tickets), Utilities/CharacterLooks (archétype déterministe d'un visiteur, visiteurs modélisés ou en blocs selon la qualité graphique et les modèles présents, employé montré dès son embauche, balancement des jambes) et LookRules (aucune plaque ni cible d'apparence pour les PNJ, anciennes clés sans effet). Propriétaire : lead-luau-developer.
 -- Règles PURES : aucun service, aucun modèle de l'Art requis (présence simulée par `hasAsset`).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local CharacterLooks = require(Shared.Utilities.CharacterLooks)
 local Characters = require(Shared.Config.Characters)
+local EconomyProgression = require(Shared.Config.EconomyProgression)
 local LookRules = require(Shared.Utilities.LookRules)
 local TestKit = require(script.Parent.TestKit)
 
@@ -31,30 +32,25 @@ local function assets(list: { string }): (path: string) -> boolean
 	end
 end
 
-local function none(_version: number): boolean
-	return false
-end
-
-local function all(_version: number): boolean
-	return true
-end
-
 return function(test: TestKit.TestFn)
 	-- ===== Config =====
 
-	test("Config : 4 archétypes, modèles P9 en version 3 seulement, Léa v3, plafond 2 en qualité basse", function()
+	test("Config : 4 archétypes avec leur modèle P9, Léa au guichet, blocs en qualité basse", function()
 		True(table.isfrozen(Characters), "gelée")
 		Equal(#Characters.Archetypes, 4)
 		for _, archetype in Characters.Archetypes do
-			True(CharacterLooks.VisitorAsset(3, archetype) ~= nil, `{archetype} v3`)
-			Nil(CharacterLooks.VisitorAsset(2, archetype), `{archetype} : pas de v2`)
-			Nil(CharacterLooks.VisitorAsset(1, archetype), `{archetype} : v1 = blocs`)
+			True(CharacterLooks.VisitorAsset(archetype) ~= nil, `{archetype} : modèle P9`)
 		end
-		Equal(CharacterLooks.VisitorAsset(3, "Skier"), "Characters/MET_NPC_Skier_A")
-		Equal(CharacterLooks.StaffAsset("Tickets", 3), "Characters/MET_Char_Lea_A")
-		Nil(CharacterLooks.StaffAsset("Tickets", 2), "Léa : pas de v2")
-		Nil(CharacterLooks.StaffAsset("Rental", 3), "autres postes : rien")
-		Equal(Characters.LowQualityMaxVersion, 2)
+		Nil(CharacterLooks.VisitorAsset("Nope"), "archétype inconnu")
+		Equal(CharacterLooks.VisitorAsset("Skier"), "Characters/MET_NPC_Skier_A")
+		Equal(CharacterLooks.StaffAsset("Tickets"), "Characters/MET_Char_Lea_A")
+		Nil(CharacterLooks.StaffAsset("Rental"), "Location : modèle à venir")
+		Nil(CharacterLooks.StaffAsset("Bar"), "Buvette : modèle à venir")
+		True(not Characters.LowQualityBlocks, "DEC-058 : pas de blocs, même en qualité basse")
+		-- Chaque poste qui a un modèle a sa place (règle générique des employés).
+		for post in Characters.StaffModels do
+			True(Characters.StaffPlaces[post] ~= nil, `{post} : place au poste`)
+		end
 		-- Chaque archétype est tiré dans un groupe, une seule fois.
 		local seen: { [string]: number } = {}
 		for _, list in { Characters.RentalShares, Characters.EquippedShares } do
@@ -100,84 +96,54 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
-	-- ===== Version montrée =====
+	-- ===== Visiteurs : P9 par défaut =====
 
-	test("Version montrée : achetée, plafonnée en qualité basse, descendue faute de modèle, 1 = blocs", function()
-		Equal(CharacterLooks.DisplayVersion(3, false, all), 3, "v3 achetée, modèles présents")
-		Equal(CharacterLooks.DisplayVersion(3, true, all), 2, "qualité basse : v2")
-		Equal(
-			CharacterLooks.DisplayVersion(3, true, function(v: number): boolean
-				return v == 3
-			end),
-			1,
-			"qualité basse sans modèle v2 : blocs (cas du 2026-12-07)"
-		)
-		Equal(
-			CharacterLooks.DisplayVersion(3, false, function(v: number): boolean
-				return v == 2
-			end),
-			2,
-			"v3 absente : v2"
-		)
-		Equal(
-			CharacterLooks.DisplayVersion(2, false, function(v: number): boolean
-				return v == 3
-			end),
-			1,
-			"v2 achetée sans modèle v2 : blocs, jamais la v3 à la place"
-		)
-		Equal(CharacterLooks.DisplayVersion(1, false, all), 1)
-		Equal(CharacterLooks.DisplayVersion(3, false, none), 1, "aucun modèle : blocs")
-		Equal(CharacterLooks.DisplayVersion(nil, false, all), 1, "attribut absent")
-		for _, bad in { "3", 0 / 0, -2, 0, true } :: { any } do
-			Equal(CharacterLooks.DisplayVersion(bad, false, all), 1, `attribut invalide {tostring(bad)}`)
+	test("Visiteurs : modèle P9 de leur archétype par défaut, sans achat ni version", function()
+		local everything = assets(P9)
+		True(CharacterLooks.VisitorsAvailable(everything), "P9 importé")
+		True(CharacterLooks.ShowVisitorModels(false, everything), "qualité normale : modélisés")
+		for id = 1, 50 do
+			for _, rental in { true, false } do
+				local path = CharacterLooks.VisitorModel(id, rental, true)
+				Equal(path, CharacterLooks.VisitorAsset(CharacterLooks.ArchetypeOf(id, rental)), `visiteur {id}`)
+				True(path ~= nil and table.find(P9, path :: string) ~= nil, `visiteur {id} : modèle P9`)
+			end
 		end
-		Equal(CharacterLooks.DisplayVersion(9, false, all), 3, "borné à 3")
-		Equal(CharacterLooks.DisplayVersion(2.7, false, all), 2, "entier inférieur")
-		local asked: { number } = {}
-		CharacterLooks.DisplayVersion(3, false, function(v: number): boolean
-			table.insert(asked, v)
-			return false
-		end)
-		Equal(#asked, 2, "v3 puis v2 demandées")
-		Nil(table.find(asked, 1), "la v1 (blocs) n'est jamais demandée")
+		-- Un nouveau profil (aucune clé d'apparence) voit déjà les modèles : rien n'est lu dans la sauvegarde.
+		Nil(LookRules.Target("Visitors"), "aucune cible d'apparence des visiteurs")
 	end)
 
-	test("Modèles présents : les 4 archétypes à la même version, sinon blocs", function()
+	test("Visiteurs : blocs seulement en secours (modèle absent) ou en qualité graphique basse", function()
 		local everything = assets(P9)
-		True(CharacterLooks.VisitorsAvailable(3, everything), "P9 importé")
-		True(not CharacterLooks.VisitorsAvailable(2, everything), "pas de v2")
-		True(not CharacterLooks.VisitorsAvailable(1, everything), "v1 : jamais un modèle")
-		True(not CharacterLooks.VisitorsAvailable(4, everything))
+		True(CharacterLooks.ShowVisitorModels(true, everything), "qualité basse : modélisés aussi (DEC-058)")
+		local lowCfg = table.clone(Characters) :: any
+		lowCfg.LowQualityBlocks = true
+		True(not CharacterLooks.ShowVisitorModels(true, everything, lowCfg), "plafond rallumé : blocs")
 		local missing = assets({ P9[1], P9[2], P9[3] })
-		True(not CharacterLooks.VisitorsAvailable(3, missing), "expert manquant")
-		True(not CharacterLooks.VisitorsAvailable(3, assets({})))
-		-- Client sur un vrai place : version 3 achetée, P9 importé, qualité normale -> 3 ; basse -> blocs.
-		local function present(v: number): boolean
-			return CharacterLooks.VisitorsAvailable(v, everything)
-		end
-		Equal(CharacterLooks.DisplayVersion(3, false, present), 3)
-		Equal(CharacterLooks.DisplayVersion(3, true, present), 1)
-		Equal(
-			CharacterLooks.DisplayVersion(3, false, function(v: number): boolean
-				return CharacterLooks.VisitorsAvailable(v, missing)
-			end),
-			1,
-			"un modèle manquant : tous en blocs"
-		)
+		True(not CharacterLooks.VisitorsAvailable(missing), "expert manquant")
+		True(not CharacterLooks.ShowVisitorModels(false, missing), "un modèle manquant : tous en blocs")
+		True(not CharacterLooks.ShowVisitorModels(false, assets({})), "rien d'importé : blocs")
+		Nil(CharacterLooks.VisitorModel(7, false, false), "blocs : aucun modèle")
 	end)
 
-	-- ===== Léa =====
+	-- ===== Employés =====
 
-	test("Léa : modèle P9 seulement embauchée et en version 3 avec le modèle importé", function()
+	test("Léa : modélisée dès son embauche, retirée sinon ; règle générique poste -> modèle", function()
 		local everything = assets(P9)
-		Equal(CharacterLooks.StaffFigure("Tickets", 3, true, everything), "Characters/MET_Char_Lea_A")
-		Nil(CharacterLooks.StaffFigure("Tickets", 3, false, everything), "pas embauchée")
-		Nil(CharacterLooks.StaffFigure("Tickets", 1, true, everything), "v1 : aucun figurant (comme avant)")
-		Nil(CharacterLooks.StaffFigure("Tickets", 2, true, everything), "v2 sans modèle : aucun figurant")
-		Nil(CharacterLooks.StaffFigure("Tickets", 3, true, assets({})), "modèle non importé")
-		Nil(CharacterLooks.StaffFigure("Rental", 3, true, everything), "autres postes : rien")
-		Nil(CharacterLooks.StaffFigure("Tickets", "3", true, everything), "version invalide")
+		Equal(CharacterLooks.StaffFigure("Tickets", true, everything), "Characters/MET_Char_Lea_A", "embauchée")
+		Nil(CharacterLooks.StaffFigure("Tickets", false, everything), "pas (ou plus) embauchée")
+		Nil(CharacterLooks.StaffFigure("Tickets", true, assets({})), "modèle non importé : aucun figurant")
+		Nil(CharacterLooks.StaffFigure("Rental", true, everything), "Location : pas encore de modèle")
+		Nil(CharacterLooks.StaffFigure("Nope", true, everything), "poste inconnu")
+		-- Futur employé : un modèle et une place suffisent (aucune version, aucune plaque).
+		local config = table.clone(Characters) :: any
+		config.StaffModels = { Tickets = "Characters/MET_Char_Lea_A", Bar = "Characters/MET_Char_Bar_A" }
+		config.StaffPlaces = table.clone(Characters.StaffPlaces)
+		local bar = assets({ "Characters/MET_Char_Bar_A" })
+		Nil(CharacterLooks.StaffFigure("Bar", true, bar, config), "sans place : aucun figurant")
+		config.StaffPlaces.Bar = { anchor = "Cafe", offset = Vector2.new(0, 1), rot = 0 }
+		Equal(CharacterLooks.StaffFigure("Bar", true, bar, config), "Characters/MET_Char_Bar_A", "modèle + place")
+		Nil(CharacterLooks.StaffFigure("Bar", false, bar, config))
 		local place = Characters.StaffPlaces.Tickets
 		Equal(place.anchor, "Counter")
 		True(place.offset.Y > 0.5 and place.offset.Y < 4, "derrière le comptoir, avant le tapis du joueur (4 m)")
@@ -185,42 +151,37 @@ return function(test: TestKit.TestFn)
 
 	-- ===== Plaques (LookRules) =====
 
-	test("Plaques : modèle v3 branché, mais ni plaque v2 ni plaque v3 des PNJ tant que la v2 manque", function()
-		local hasAsset = assets(P9)
-		local visitors = LookRules.Target("Visitors") :: any
-		local lea = LookRules.Target("StaffTickets") :: any
-		local rental = LookRules.Target("StaffRental") :: any
-		True(LookRules.ModelAvailable(visitors, 3, hasAsset), "visiteurs v3 branchés")
-		True(not LookRules.ModelAvailable(visitors, 2, hasAsset), "visiteurs v2 : aucun modèle")
-		True(LookRules.ModelAvailable(lea, 3, hasAsset), "Léa v3 branchée")
-		True(not LookRules.ModelAvailable(lea, 2, hasAsset))
-		True(not LookRules.ModelAvailable(rental, 3, hasAsset), "poste Location : rien")
-		True(not LookRules.ModelAvailable(visitors, 3, assets({})), "P9 absent : rien")
-		local function available(target: any, version: number): boolean
-			return LookRules.ModelAvailable(target, version, hasAsset)
+	test("Plaques : aucune cible ni plaque d'apparence pour les PNJ ; anciennes clés sans effet", function()
+		for _, target in EconomyProgression.Looks.Targets do
+			local scope = target.scope :: string
+			True(scope == "Object" or scope == "Fixture" or scope == "Genre", `{target.id} : portée {scope}`)
+			True(string.sub(target.id, 1, 5) ~= "Staff" and target.id ~= "Visitors", `{target.id} : cible PNJ`)
 		end
+		for _, id in { "Visitors", "StaffTickets", "StaffRental", "StaffBar" } do
+			Nil(LookRules.Target(id), `{id} : retirée`)
+			True(not LookRules.IsSharedKey(id), `{id} : plus une clé partagée (purgée sans remboursement)`)
+		end
+		local hasAsset = assets(P9)
 		local context: LookRules.OfferContext = {
 			open = true,
-			upgrades = {},
+			-- Sauvegarde qui contient déjà les anciennes clés : chargée, ignorée.
+			upgrades = { Visitors = { Look = 1 }, StaffTickets = { Look = 2 }, StaffBar = { Look = 1 } },
 			objects = {},
-			hired = { Tickets = true },
-			available = available,
+			available = function(target: any, version: number): boolean
+				return LookRules.ModelAvailable(target, version, hasAsset)
+			end,
 		}
 		for _, offer in LookRules.Offers(context) do
-			True(offer.target.id ~= "Visitors" and offer.target.id ~= "StaffTickets", `plaque inattendue {offer.padId}`)
+			True(
+				string.find(offer.padId, "Look_Visitors", 1, true) == nil
+					and string.find(offer.padId, "Look_Staff", 1, true) == nil,
+				`plaque inattendue {offer.padId}`
+			)
 		end
-		Equal(select(2, LookRules.Check(context, "Look_Visitors_2")), "Locked", "v2 sans modèle")
-		Equal(select(2, LookRules.Check(context, "Look_Visitors_3")), "Locked", "jamais la 3 avant la 2")
-		Equal(select(2, LookRules.Check(context, "Look_StaffTickets_3")), "Locked")
-		-- Le jour où la v2 est achetée (ou forcée en Studio), la plaque v3 apparaît (modèle P9 branché).
-		local afterV2: LookRules.OfferContext = table.clone(context)
-		afterV2.upgrades = { Visitors = { Look = 1 }, StaffTickets = { Look = 1 } }
-		local ids: { [string]: boolean } = {}
-		for _, offer in LookRules.Offers(afterV2) do
-			ids[offer.padId] = true
+		for _, padId in { "Look_Visitors_2", "Look_Visitors_3", "Look_StaffTickets_2", "Look_StaffTickets_3" } do
+			Equal(select(2, LookRules.Check(context, padId)), "Invalid", `{padId} : cible inconnue`)
 		end
-		True(ids.Look_Visitors_3 == true, "plaque v3 des visiteurs après la v2")
-		True(ids.Look_StaffTickets_3 == true, "plaque v3 de Léa après la v2")
+		Equal(#LookRules.BeautyItems(context.upgrades, {}), 0, "anciennes clés : aucune beauté")
 	end)
 
 	-- ===== Jambes =====
