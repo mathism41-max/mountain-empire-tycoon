@@ -65,7 +65,7 @@ Pour chaque ligne : **OK**, **Bof** (ça marche mais c'est gênant) ou **Bug** (
 11. [ ] Construire le café, puis regarder les skieurs quelques secondes : ils vont bien à la location et au café.
 
 ### D. La dameuse (12 à 17 min)
-12. [ ] Construire le garage : la nouvelle dameuse rouge est garée dedans, sans traverser le toit ni les murs.
+12. [ ] Construire le garage (il se débloque à 2 étoiles ; s'il est encore verrouillé, passe à la partie E et reviens-y à la fin) : la nouvelle dameuse rouge est garée dedans, sans traverser le toit ni les murs.
 13. [ ] Changer ses couleurs : carrosserie, toit et lame.
 14. [ ] Carré près du garage, puis conduire (R2, stick gauche) : elle avance, tourne, et la piste se lisse derrière elle. Rond pour descendre.
 
@@ -75,7 +75,7 @@ Le 2e lot demande l'objectif « 100 skieurs ». Pour ne pas attendre :
 - Dans Studio : Play, puis colle dans la barre de commande (Server) `game.ServerScriptService.MET_Debug:Invoke("CompleteObjective", "Welcome100Skiers")`, puis Stop.
 - Relance le jeu sur la PS5 : ta station est là, et l'objectif est réussi.
 15. [ ] Tracer une **2e piste** (d'une autre couleur si possible) : elle est acceptée et des skieurs la prennent.
-16. [ ] Le **télésiège** apparaît dans le menu de construction (seulement si l'interface est prête : je te le dirai) ; il se pose dans le couloir à gauche du téléski, avec des sièges de 4.
+16. [ ] Le **télésiège** apparaît dans le menu de construction (1 200 €) ; il se pose dans le 2e couloir, tout à gauche de la vallée, au bas et en haut de ta 2e piste (trace cette piste près du bord gauche pour que les deux se relient), avec des sièges de 4.
 17. [ ] Le panneau de la station (Croix haut) montre le prix du forfait et le nombre de remontées.
 18. [ ] Avec beaucoup de skieurs, le jeu reste fluide (pas de saccades).
 
