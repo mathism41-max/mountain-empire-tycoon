@@ -443,3 +443,20 @@ Ordre : V1-1 (hors ligne) → V1-2 (école) → V1-4 (hôtel), puis V1-3, V1-5, 
 2. L'hôtel demande 3 flocons en plus du 6 000e client (date d'ouverture inchangée, ≈ 2 h 42 ; rattrapage des visites prévu).
 3. Au-delà de 3 flocons, l'hôtel ne gagne rien de plus ; l'effet passe par l'attractivité (+0,05 par flocon au-delà de 2) et les primes (1 500 / 2 000 / 3 000 / 4 500 €, D11).
 Nouveau lot V1-G (Guide) entre V1-2 (école) et V1-4 (hôtel).
+
+## DEC-068 — Après le test PS5 de la V1 : 5 étoiles, village regroupé qui grandit (2026-12-08)
+- Décision du créateur (fil du 2026-12-08, 07:24 UTC) :
+  1. **5 étoiles au lieu de 3.** On garde 50, 65 et 80 de réputation et on ajoute 88 et 95, chacune avec une prime et un petit bonus de clients. La sauvegarde accepte déjà jusqu'à 8 étoiles.
+  2. **Village regroupé, selon le plan proposé :**
+     - une rue principale de la gare jusqu'à la place ;
+     - les commerces autour de la place, avec la fontaine et le kiosque ;
+     - quelques ruelles, et les grands bâtiments au bout de la rue ;
+     - des terrasses qui suivent la pente ;
+     - la progression est gardée : seules les positions changent.
+  3. **Ajout du créateur :** des améliorations pour agrandir le village, sous forme de **petits lotissements** qui reprennent les maisons d'habitation déjà modélisées. Le village démarre en cœur serré et grandit jusqu'à ce que sa version finale occupe **toute la place disponible** pour le village.
+- Retours du même test, déjà lancés :
+  - un socle jusqu'au terrain pour les bâtiments en pente ;
+  - les grands panneaux d'arrivée retirés ;
+  - les transats et le banc regroupés ;
+  - un guide « Y aller » avec les pas au sol.
+- En attente de sa réponse : les niveaux du guichet d'Émile et le boost « Coup de feu au guichet » (×1,5 pendant 2 min, toutes les 10 min, sans cumul avec la Fête).
