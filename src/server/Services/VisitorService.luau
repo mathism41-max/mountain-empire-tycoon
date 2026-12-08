@@ -373,6 +373,8 @@ local function computeEnv(player: Player): (StationEnv, number?, number?, Domain
 	env.school = V1Service.GetSchoolEnv(player)
 	-- Lot V1-4 : hôtel ouvert (+ 4 % d'arrivées) ; nil sans hôtel.
 	env.hotel = V1Service.GetHotelEnv(player)
+	-- Lot V1-3 : bar d'altitude ouvert (achats au sommet du télésiège) ; nil sans bar.
+	env.altBar = V1Service.GetAltBarEnv(player)
 	env.counter = counterEnv(player, env, smallKinds)
 	return env, slopeId, chairSlopeId, domain
 end

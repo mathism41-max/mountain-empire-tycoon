@@ -124,6 +124,14 @@ export type HotelEnv = {
 	arrivalsPct: number, -- % de clients en plus (4 ; 7 avec les suites du niveau 2)
 }
 
+-- Bar d'altitude (lot V1-3, CONTENU_V1 §3.3), calculé par le SERVEUR (V1Rules.AltBarEnv) : nil tant que AltBar2 n'est
+-- pas acheté. À l'arrivée en haut du télésiège, une part `chairShare` des skieurs achète un vin chaud ou une soupe
+-- (`priceCents`, × Fête), au même encaissement que les autres recettes (journal « Customer »). Aucun revenu par seconde.
+export type AltBarEnv = {
+	chairShare: number, -- part des skieurs du télésiège qui achètent (0,25)
+	priceCents: number, -- 450
+}
+
 -- CONTRAT pour ui-ux (lecture seule, aucune Remote en plus) :
 -- - Attribut Player `V1State` (number) = entier `v1` du profil (Utilities/V1Save.Decode) : plaques et sites.
 -- - Attribut Player `SchoolStudents` (number) : élèves passés au tapis pendant les 60 dernières secondes simulées.
@@ -132,6 +140,13 @@ export type HotelEnv = {
 --   Config/Economy.Objectives (ObjectiveService, attribut ObjectivesDone).
 -- - ProgressEvent { kind = "V1Plate", building, step, plate, count } après chaque achat payé ; { kind = "PadsChanged" }.
 -- - Prime « Ouvre ton école de ski » : objectif "OpenSkiSchool" (versé par V1Service à l'achat de School3).
+-- - Bar d'altitude (lot V1-3) : prime « Ouvre le bar d'altitude » = objectif "OpenAltBar" (1 400 €, à l'achat de AltBar2) ;
+--   ProgressEvent V1Plate (building = "AltBar"). Conditions de la plaque grise : "Clients4000", puis "NeedsChairlift".
+--   Noms : Strings.V1.Short / Full (AltBar1, AltBar2), Buildings.AltBar, Opened.AltBar, enseigne Village.Signs.AltBar2.
+-- - Cabane dans les arbres (lot V1-3) : 2 plaques (Treehouse1, Treehouse2), aucune prime, aucun revenu. Conditions de la
+--   plaque grise : "NeedsSchoolOpen" (visible dès la 1re étape de l'école). Noms : Short / Full (Treehouse1..2),
+--   Buildings.Treehouse, Opened.Treehouse. Apparition à la cabane : Remote existante SpawnChoose("Chalet") (acceptée
+--   quand la cabane est finie, refusée "Locked" sinon) ; attribut Player SpawnChoice = "Chalet" tant que le bit est posé.
 -- - Hôtel (lot V1-4) : prime « Ouvre ton hôtel » = objectif "OpenHotel" (6 000 €, à l'achat de Hotel3) ; ProgressEvent
 --   { kind = "HotelNight", cents, rooms, occupancy, flakes } à chaque nuit payée (cents > 0 : « Hôtel : +2 754 € »,
 --   son de caisse, pièces ; jamais envoyé station fermée) ; ProgressEvent V1Plate (building = "Hotel", step = 3, count =

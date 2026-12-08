@@ -78,6 +78,7 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 local StationService = require(script.Parent.StationService)
 local UpgradeService = require(script.Parent.UpgradeService)
+local V1Service = require(script.Parent.V1Service)
 local ValleyService = require(script.Parent.ValleyService)
 local VisitorService = require(script.Parent.VisitorService)
 
@@ -676,7 +677,8 @@ local function publish(player: Player)
 		return
 	end
 	player:SetAttribute(PATTR.SummitState, data.gc)
-	player:SetAttribute(PATTR.SpawnChoice, data.chalet.spawn)
+	-- Lot V1-3 : « Chalet » = apparition à la cabane dans les arbres (V1Service, bit 20 de `v1`).
+	player:SetAttribute(PATTR.SpawnChoice, if V1Service.GetSpawnTreehouse(player) then "Chalet" else data.chalet.spawn)
 	local session = sessions[player]
 	player:SetAttribute(PATTR.SummitTrailOpen, if session then session.trailOpen else false)
 end
@@ -1087,7 +1089,9 @@ local function onParty(player: Player)
 	sendResult(player, result)
 end
 
--- SpawnChoose (alpha, lot 6, branché ici pour "Base" et "Summit") : "Chalet" (cabane) refusé "Unavailable".
+-- SpawnChoose (alpha, lot 6 ; lot V1-3) : "Base", "Summit" et "Chalet" (= la cabane dans les arbres, acceptée seulement
+-- quand elle est finie : refus "Locked" sinon ; le choix « Chalet » est un bit de `v1`, écrit par V1Service, et
+-- exclusif des deux autres).
 local function onSpawnChoose(player: Player, choiceArg: unknown)
 	local choice = choiceArg :: string
 	local data = profileData(player)
@@ -1095,11 +1099,17 @@ local function onSpawnChoose(player: Player, choiceArg: unknown)
 	if data == nil then
 		result.error = "NotLoaded"
 	elseif choice == "Chalet" then
-		sendResult(player, AlphaRequests.GatedReply("SpawnChoose"))
-		return
+		local ok, refusal = V1Service.SetSpawnTreehouse(player, true)
+		if ok then
+			player:SetAttribute(PATTR.SpawnChoice, "Chalet")
+			result.ok = true
+		else
+			result.error = if refusal == "NotLoaded" then "NotLoaded" else "Locked"
+		end
 	elseif choice == "Summit" and not SummitRules.SpawnAllowed(data.gc) then
 		result.error = "Locked"
 	else
+		V1Service.SetSpawnTreehouse(player, false)
 		local chalet = table.clone(data.chalet)
 		chalet.spawn = if choice == "Summit" then "Summit" else "Base"
 		data.chalet = chalet
@@ -1112,6 +1122,11 @@ end
 
 -- Point d'apparition « Sommet » (ValleyService.SetSpawnOverride) : rez construit, relief prêt.
 local function spawnOverride(player: Player, index: number): CFrame?
+	-- Lot V1-3 : la cabane (si choisie et construite) passe avant le sommet.
+	local treehouse = V1Service.GetSpawnCFrame(player)
+	if treehouse then
+		return treehouse
+	end
 	local data = profileData(player)
 	if data == nil or not reliefDone or data.chalet.spawn ~= "Summit" or not SummitRules.SpawnAllowed(data.gc) then
 		return nil

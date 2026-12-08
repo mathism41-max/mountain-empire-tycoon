@@ -9,8 +9,8 @@
 -- site. Les étapes d'un bâtiment partagent ce repère et S'AJOUTENT (même pivot `_Anchor` 48 × 30 × 40 pour l'école).
 -- Un modèle `MET_Assets.<Dossier>.<Nom>` absent : boîtes grises sans collision (attribut VillagePlaceholder) ; le
 -- moteur (Services/V1Service) ne casse jamais faute de modèle.
--- Seuls les bâtiments présents dans `Buildings` ont des plaques (lot V1-2 : School ; lot V1-4 : Hotel). Lots suivants :
--- AltBar, Treehouse, SchoolL2, HotelL2 (entrée à ajouter ici, effets dans leur service).
+-- Seuls les bâtiments présents dans `Buildings` ont des plaques (lots V1-2 : School ; V1-3 : AltBar et Treehouse ;
+-- V1-4 : Hotel). Lots suivants : SchoolL2, HotelL2 (entrée à ajouter ici, effets dans leur service).
 
 local EconomyAlpha = require(script.Parent.EconomyAlpha)
 local Village = require(script.Parent.Village)
@@ -40,6 +40,8 @@ export type V1BuildingLook = {
 	scaffoldOffsets: { Vector3 }, -- repli sans repères `Scaffold_*` / `Pile_*` sur le modèle de l'étape 1
 	scaffoldPiles: { string }, -- tas n° n (repère `Pile_<n>`)
 	worksiteHiddenFrom: number?, -- pièces `*Worksite*` de l'étape 1 cachées dès cette étape (échelle)
+	spawnMarker: string?, -- cabane : repère de la dernière étape qui porte le point d'apparition
+	spawnFallback: CFrame?, -- repère sans modèle (repère du bâtiment)
 	ground: V1GroundLook?,
 }
 
@@ -177,12 +179,90 @@ local HOTEL: V1BuildingLook = {
 	worksiteHiddenFrom = 3, -- grue et pièces `*_Worksite_*` cachées à l'étape 3
 }
 
+-- Bar d'altitude (lot V1-3, CONTENU_V1 §3.3) : 2 étapes sur le même pivot `_Anchor` (32 × 22 × 24 studs ; fiche de l'Art
+-- docs/reports/import-v1-altbar-2026-12-08.md). Étape 1 : terrasse en bois, comptoir, parasols repliés, tas du grand chalet
+-- (repères `Pile_1` / `Pile_2`) ; étape 2 : chalet, poêle (`Smoke_1`), braseros, guirlande, 2 skieurs au sommet. Sites
+-- `AltBar_A`, `AltBar_B`, `AltBar_C` (40 à 70 m de la gare amont du télésiège). Les achats (25 % des skieurs du
+-- télésiège, 4,50 €) sont ceux de la simulation (VisitorRules.AltBarSale), pas ceux de ce décor.
+local ALTBAR: V1BuildingLook = {
+	sites = { "AltBar_A", "AltBar_B", "AltBar_C" },
+	icon = "AltBar",
+	previewShare = 0.5, -- plaque grise dès 2 000 clients (visible quand le télésiège est posé)
+	steps = {
+		-- 1. Terrasse et comptoir.
+		{
+			appear = "Rise",
+			pieces = {
+				piece("AltBar/MET_AltBar_1", {
+					box(0, 0.4, 0, 30, 0.8, 22, WOOD),
+					box(8.5, 2.2, 6.4, 8, 2.8, 2, TIMBER),
+				}),
+			},
+		},
+		-- 2. Chalet, poêle, ouverture.
+		{
+			appear = "Rise",
+			pieces = {
+				piece("AltBar/MET_AltBar_2", {
+					box(-4, 5.8, 3, 22, 10, 14, WOOD),
+					box(-4, 12.2, 3, 24, 2.4, 16, ROOF),
+					glow(-6.3, 11, 1.7, 7, 1.6, 0.4, WARM),
+				}),
+			},
+		},
+	},
+	scaffoldUntil = 1, -- les tas de l'étape 1 (repères `Pile_*`) disparaissent à l'étape 2
+	scaffoldOffsets = {}, -- aucun échafaudage : seulement les tas aux repères du modèle
+	scaffoldPiles = { "Buildings/MET_SummitChalet_Piles_A", "Buildings/MET_SummitChalet_Piles_B" },
+}
+
+-- Cabane dans les arbres (lot V1-3, CONTENU_V1 §3.4) : 2 étapes sur le même pivot `_Anchor` (24 × 46 × 24 studs ; fiche de
+-- l'Art docs/reports/import-v1-treehouse-2026-12-08.md). Étape 1 : sapins porteurs, plateforme à 11 studs, échelle de corde
+-- (collision TrussPart `LadderTruss`), chantier (pièces `*_Worksite_*`) ; étape 2 : cabane, toit, lanterne, repère `Spawn`
+-- (point d'apparition « Cabane », V1Service.GetSpawnCFrame). Sites `Treehouse_A`, `_B`, `_C` (crêtes).
+local TREEHOUSE: V1BuildingLook = {
+	sites = { "Treehouse_A", "Treehouse_B", "Treehouse_C" },
+	icon = "Treehouse",
+	previewShare = 0, -- aucune condition de clients : la plaque grise se montre dès que l'école est commencée
+	steps = {
+		-- 1. Plateforme et échelle : sapins, plancher à 11 studs, échelle.
+		{
+			appear = "Rise",
+			pieces = {
+				piece("Treehouse/MET_Treehouse_1", {
+					box(-8, 23, -6, 2.4, 46, 2.4, TIMBER),
+					box(8, 23, 6, 2.4, 46, 2.4, TIMBER),
+					box(0, 10.5, 0, 20, 1, 20, WOOD),
+					box(6.6, 5.5, -6.2, 0.6, 11, 0.6, TIMBER),
+				}),
+			},
+		},
+		-- 2. Cabane, toit et lanterne.
+		{
+			appear = "Drop",
+			pieces = {
+				piece("Treehouse/MET_Treehouse_2", {
+					box(0, 16.5, 3.5, 14, 10, 12, WOOD),
+					box(0, 23, 3.5, 17, 2.6, 15, ROOF),
+					glow(2.9, 15.7, -1.6, 1, 1.4, 1, WARM),
+				}),
+			},
+		},
+	},
+	scaffoldUntil = 0, -- aucun échafaudage ni tas
+	scaffoldOffsets = {},
+	scaffoldPiles = {},
+	worksiteHiddenFrom = 2, -- chantier de l'étape 1 (planches, chevalet, palan) caché à l'étape 2
+	spawnMarker = "Spawn", -- repère de l'étape 2 : point d'apparition (repli : spawnFallback)
+	spawnFallback = CFrame.new(0.4, 11, -2.6),
+}
+
 local V1Look = {
 	FolderName = "V1", -- Station/V1 : étapes et terrains des bâtiments V1 du joueur
 	GroundPlate = "SchoolGround", -- VillagePlate du terrain des débutants (Model « Plate_SchoolGround »)
 	PlateReachStuds = 12, -- personnage -> plaque (3D, serveur), comme le village
 	UnlockPollSeconds = 1, -- contrôle du déblocage (plaque grise -> ouverte) par le serveur
-	Buildings = { School = SCHOOL, Hotel = HOTEL } :: { [string]: V1BuildingLook },
+	Buildings = { School = SCHOOL, AltBar = ALTBAR, Treehouse = TREEHOUSE, Hotel = HOTEL } :: { [string]: V1BuildingLook },
 	-- Tapis (serveur : collisions `Belt_1..3` qui portent les avatars ; client : lamelles qui défilent).
 	BeltSpeedStuds = 3, -- studs / s (≈ 1,2 m/s, vitesse d'un tapis de débutants)
 	-- Effets client (Controllers/SchoolController ; aucun réseau). Budgets : au plus 4 élèves et 1 moniteur MOBILES

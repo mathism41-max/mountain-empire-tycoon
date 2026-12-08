@@ -549,6 +549,14 @@ local Economy: EconomyConfig = deepFreeze({
 			reward = EconomyAlpha.V1.School.OpenBonusCents, -- 2 500 €
 			condition = "SchoolOpen",
 		},
+		-- Lot V1-3 (CONTENU_V1 §3.3) : « Ouvre le bar d'altitude » 1 400 €, versé par V1Service à l'achat de AltBar2 (une
+		-- seule fois par sauvegarde). Remplace l'ancien objectif BuildAltitudeBar de l'alpha (200 €, jamais branché).
+		{
+			id = "OpenAltBar",
+			text = "Ouvre le bar d'altitude",
+			reward = EconomyAlpha.V1.AltBar.OpenBonusCents, -- 1 400 €
+			condition = "AltBarOpen",
+		},
 		-- Lot V1-4 (CONTENU_V1 §3.5) : « Ouvre ton hôtel » 6 000 €, versé par V1Service à l'achat de Hotel3 (une seule
 		-- fois par sauvegarde). Remplace l'ancien objectif BuildHotel de l'alpha (45 000 €, jamais branché).
 		{

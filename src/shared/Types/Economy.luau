@@ -69,6 +69,7 @@ export type ObjectiveId =
 	| "Welcome200Skiers" -- phase 3 : « Accueille 200 skieurs »
 	| "ThirdSlope" -- V1-2 (CONTENU_V1 §3.1) : « Trace une 3e piste depuis le télésiège » (condition SlopeCount 3)
 	| "OpenSkiSchool" -- V1-2 (CONTENU_V1 §3.2) : « Ouvre ton école de ski » (condition SchoolOpen, V1Service)
+	| "OpenAltBar" -- V1-3 (CONTENU_V1 §3.3) : « Ouvre le bar d'altitude » (condition AltBarOpen, V1Service)
 	| "OpenHotel" -- V1-4 (CONTENU_V1 §3.5) : « Ouvre ton hôtel » (condition HotelOpen, V1Service)
 
 -- Condition de réussite (évaluée par le serveur ; le branchement réel arrive avec construction et visiteurs).
@@ -93,6 +94,8 @@ export type ObjectiveConditionKind =
 	| "SchoolOpen"
 	-- Lot V1-4 : hôtel ouvert (3e étape achetée). Validé par V1Service seulement.
 	| "HotelOpen"
+	-- Lot V1-3 : bar d'altitude ouvert (2e étape achetée). Validé par V1Service seulement.
+	| "AltBarOpen"
 
 -- reward : prime en centimes, entier > 0, versée une seule fois par sauvegarde ; OU 0 avec `gift` (phase 3,
 -- DEC-027 point 3 : récompense en OBJET, AUCUN argent). gift : genre de bâtiment « repère » (catégorie Landmark de

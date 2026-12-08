@@ -337,6 +337,8 @@ function VisitorRules.NewReport(): StepReport
 		villageCents = 0,
 		students = 0,
 		lessonCents = 0,
+		barSales = 0,
+		barCents = 0,
 	}
 end
 
@@ -770,6 +772,36 @@ function VisitorRules.TakeStudent(state: SimState, env: StationEnv, report: Step
 	return lesson
 end
 
+-- ===== Contenu V1, lot V1-3 : bar d'altitude =====
+
+-- Un skieur arrive en haut du télésiège : achète-t-il un vin chaud ou une soupe ? Même règle déterministe que les petits
+-- endroits (accumulateur state.barCredit : exactement ⌊N × part⌋ achats sur N skieurs du télésiège, 25 sur 100 à 25 %).
+-- Prix × Fête (env.counter.spendMultiplier), arrondi au centime. Renvoie les centimes à ajouter à la recette ; 0 sans bar
+-- (rien ne change).
+function VisitorRules.AltBarSale(state: SimState, env: StationEnv, report: StepReport): number
+	local bar = env.altBar
+	if bar == nil then
+		state.barCredit = 0
+		return 0
+	end
+	local share = bar.chairShare
+	if share ~= share or share <= 0 then
+		return 0
+	end
+	local credit = (state.barCredit or 0) + clamp(share, 0, 1)
+	if credit < 1 - EPSILON then
+		state.barCredit = credit
+		return 0
+	end
+	state.barCredit = math.max(0, credit - 1)
+	local counter = env.counter
+	local multiplier = if counter then counter.spendMultiplier else 1
+	local cents = math.max(0, math.floor(math.max(0, bar.priceCents) * multiplier + 0.5))
+	report.barSales += 1
+	report.barCents += cents
+	return cents
+end
+
 -- Élèves passés au tapis sur les 60 derniers pas (affichage : attribut SchoolStudents).
 function VisitorRules.StudentsRecent(state: SimState): number
 	return state.studentRecent or 0
@@ -1071,6 +1103,8 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 		elseif stage == S.Lift then
 			setStage(visitor, S.Descent, VisitorRules.DescentSeconds(env.slopeLengthMeters))
 		elseif stage == S.Chair then
+			-- V1-3 : pause au bar d'altitude à l'arrivée en haut (paiement au même encaissement ; rien sans bar).
+			earned += VisitorRules.AltBarSale(state, env, report)
 			setStage(visitor, S.ChairDescent, VisitorRules.DescentSeconds(if chair then chair.slopeLengthMeters else 0))
 		elseif stage == S.Descent then
 			finishDescent(state, env, report, visitor, false)

@@ -27,6 +27,7 @@ type V1Context = V1.V1Context
 type V1VisiblePlate = V1.V1VisiblePlate
 type SchoolEnv = V1.SchoolEnv
 type HotelEnv = V1.HotelEnv
+type AltBarEnv = V1.AltBarEnv
 type V1BuildingConfig = EconomyAlpha.V1BuildingConfig
 type V1StepConfig = EconomyAlpha.V1StepConfig
 
@@ -247,7 +248,9 @@ function V1Rules.Visible(v1: number, ctx: V1Context, looks: { [string]: LookInfo
 			-- Lot V1-G : une condition du Guide ("GuideFlakes<n>") laisse la plaque GRISE visible (« 3 flocons du Guide »,
 			-- CONTENU_V1 §3.10) ; les autres conditions cachent encore un bâtiment lointain.
 			local guideNeed = SnowGuideRules.FlakesNeed(config.Needs) ~= nil
-			if not preview or (not guideNeed and not needMet(config.Needs, v1, ctx)) then
+			-- Lot V1-3 : la cabane (condition "SchoolOpen") montre sa plaque grise dès que l'école est commencée.
+			local schoolNear = config.Needs == "SchoolOpen" and V1Rules.StepsOwned(v1, "School") >= 1
+			if not preview or (not guideNeed and not schoolNear and not needMet(config.Needs, v1, ctx)) then
 				continue
 			end
 		end
@@ -354,6 +357,30 @@ function V1Rules.HotelEnv(v1: number): HotelEnv?
 		arrivals += level2.ArrivalsBonus or 0
 	end
 	return { blocks = blocks, arrivalsPct = math.floor(arrivals * 10_000 + 0.5) / 100 }
+end
+
+-- Bar d'altitude (lot V1-3, CONTENU_V1 §3.3) : nil tant que le bar n'est pas ouvert (AltBar2). Valeurs : EconomyAlpha.V1.AltBar.
+function V1Rules.AltBarEnv(v1: number): AltBarEnv?
+	local bar = V1Rules.Config("AltBar")
+	if bar == nil or not V1Rules.IsDone(v1, "AltBar") then
+		return nil
+	end
+	return { chairShare = bar.ChairSkierShare or 0, priceCents = bar.PriceCents or 0 }
+end
+
+-- Cabane (lot V1-3) : apparition à la cabane choisie ET cabane finie (bit 20 de `v1`, jamais sans Treehouse2).
+function V1Rules.SpawnTreehouse(v1: number): boolean
+	return V1Save.Decode(v1).spawnTreehouse and V1Rules.IsDone(v1, "Treehouse")
+end
+
+-- `v1` avec le choix d'apparition à la cabane ; refusé (valeur inchangée) si la cabane n'est pas finie.
+function V1Rules.WithSpawnTreehouse(v1: number, on: boolean): number
+	local state = V1Save.Decode(v1)
+	if state.spawnTreehouse == on or (on and not V1Rules.IsDone(v1, "Treehouse")) then
+		return v1
+	end
+	state.spawnTreehouse = on
+	return V1Save.Encode(state)
 end
 
 -- Recette d'une aube (centimes entiers) pour la note `flakes` : 2 754,00 € à 3 flocons et plus, 2 592,00 € à 2,

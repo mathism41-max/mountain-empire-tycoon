@@ -430,9 +430,10 @@ local EconomyAlpha: EconomyAlphaConfig = deepFreeze({
 	-- Spec §3 A4. Identifiants proposés (nouveaux) ; l'objectif 14 réutilise Welcome200Skiers (phase 3).
 	-- V1-2 (CONTENU_V1 v0.2 §7 point 11) : liste de DONNÉES jamais branchée (aucun service ne la lit ; seule
 	-- Welcome200Skiers, objectif de la phase 3, est dans Config/Economy.Objectives) : BuildSchool, OpenThirdSlope,
-	-- BuildHotel (V1-4) et leurs `unlocks` ne paient rien. Les seules primes sont celles de la V1 : objectifs
-	-- "OpenSkiSchool" (2 500 €), "ThirdSlope" (800 €) et "OpenHotel" (6 000 €) de Config/Economy.Objectives.
-	-- tests/unit/V1School.spec et V1Hotel.spec le vérifient.
+	-- BuildAltitudeBar, BuyTreehouse (V1-3), BuildHotel (V1-4) et leurs `unlocks` ne paient rien. Les seules primes
+	-- sont celles de la V1 : objectifs "OpenSkiSchool" (2 500 €), "ThirdSlope" (800 €), "OpenAltBar" (1 400 €) et
+	-- "OpenHotel" (6 000 €) de Config/Economy.Objectives (la cabane n'a pas de prime, D9).
+	-- tests/unit/V1School.spec, V1BarCabin.spec et V1Hotel.spec le vérifient.
 	Objectives = {
 		{
 			rank = 11,

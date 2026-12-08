@@ -31,6 +31,8 @@
 --   V1Service.BuyPad(player, padId, skipReach?): (ok, refus?, prix?, xp?)   -- PadService (Remote PadBuy)
 --   V1Service.GetSchoolEnv(player): Types/V1.SchoolEnv?                    -- VisitorService (chaque seconde)
 --   V1Service.GetHotelEnv(player): Types/V1.HotelEnv?                      -- VisitorService (+ 4 % d'arrivées)
+--   V1Service.GetAltBarEnv(player): Types/V1.AltBarEnv?                    -- VisitorService (achats au sommet du télésiège)
+--   V1Service.GetSpawnTreehouse / SetSpawnTreehouse(player, on) / GetSpawnCFrame(player)  -- SummitService (SpawnChoose)
 --   V1Service.GetState(player): number?                                    -- `v1`
 --   V1Service.GetDebugState / SetStepsForDebug / ResetForDebug (Studio, MET_Debug)
 -- Attribut Player : V1State (`v1`). ProgressEvent : V1Plate { building, step, plate, count }, PadsChanged.
@@ -75,6 +77,7 @@ type V1PlateId = V1.V1PlateId
 type V1VisiblePlate = V1.V1VisiblePlate
 type SchoolEnv = V1.SchoolEnv
 type HotelEnv = V1.HotelEnv
+type AltBarEnv = V1.AltBarEnv
 type V1BuildingLook = V1Look.V1BuildingLook
 
 local PATTR = ClientContract.PlayerAttributes
@@ -83,7 +86,7 @@ local VATTR = ClientContract.VillageAttributes
 local S = World.StudsPerMeter
 local IS_STUDIO = RunService:IsStudio()
 -- Prime d'ouverture (dernière étape) ; versée une seule fois par sauvegarde (ObjectiveService).
-local OPEN_OBJECTIVE: { [string]: string } = { School = "OpenSkiSchool", Hotel = "OpenHotel" }
+local OPEN_OBJECTIVE: { [string]: string } = { School = "OpenSkiSchool", AltBar = "OpenAltBar", Hotel = "OpenHotel" }
 
 -- Aspect réduit pour les règles pures (sites, aperçu) : seuls ces bâtiments ont des plaques.
 local LOOK_INFO: { [string]: V1Rules.LookInfo } = {}
@@ -104,7 +107,7 @@ type Session = {
 local V1Service = {}
 
 local sessions: { [Player]: Session } = {}
-local envCache: { [Player]: { v1: number, env: SchoolEnv?, hotel: HotelEnv? } } = {}
+local envCache: { [Player]: { v1: number, env: SchoolEnv?, hotel: HotelEnv?, altBar: AltBarEnv? } } = {}
 -- Hôtel (V1-4) : dernier jour de jeu (DayCycleService.Dawn) dont la nuit a été payée, par joueur (mémoire de session).
 local lastNightPaid: { [Player]: number } = {}
 local payHotelNight: ((Player, number) -> boolean)? = nil
@@ -572,7 +575,7 @@ end
 
 -- Environnements calculés à partir de `v1` (école, hôtel) ; recalculés seulement quand `v1` change. nil sans profil ou
 -- en quarantaine de reconstruction (modèles absents).
-local function envOf(player: Player): { v1: number, env: SchoolEnv?, hotel: HotelEnv? }?
+local function envOf(player: Player): { v1: number, env: SchoolEnv?, hotel: HotelEnv?, altBar: AltBarEnv? }?
 	local data = profileData(player)
 	if data == nil or ConstructionService.IsInMaintenance(player) then
 		return nil
@@ -582,7 +585,12 @@ local function envOf(player: Player): { v1: number, env: SchoolEnv?, hotel: Hote
 	if cached and cached.v1 == v1 then
 		return cached
 	end
-	local entry = { v1 = v1, env = V1Rules.SchoolEnv(v1), hotel = V1Rules.HotelEnv(v1) }
+	local entry = {
+		v1 = v1,
+		env = V1Rules.SchoolEnv(v1),
+		hotel = V1Rules.HotelEnv(v1),
+		altBar = V1Rules.AltBarEnv(v1),
+	}
 	envCache[player] = entry
 	return entry
 end
@@ -597,6 +605,57 @@ end
 function V1Service.GetHotelEnv(player: Player): HotelEnv?
 	local entry = envOf(player)
 	return if entry then entry.hotel else nil
+end
+
+-- Lot V1-3 : bar d'altitude ouvert (achats au sommet du télésiège dans la simulation) ; nil sans bar.
+function V1Service.GetAltBarEnv(player: Player): AltBarEnv?
+	local entry = envOf(player)
+	return if entry then entry.altBar else nil
+end
+
+-- ===== Cabane : point d'apparition (lot V1-3) =====
+
+-- Apparition à la cabane choisie ET cabane finie.
+function V1Service.GetSpawnTreehouse(player: Player): boolean
+	local data = profileData(player)
+	return data ~= nil and V1Rules.SpawnTreehouse(v1Of(data))
+end
+
+-- Choix d'apparition (SummitService, Remote SpawnChoose). `on` seulement si la cabane est FINIE (refus "Locked") ; état
+-- écrit en un pas synchrone, sauvegarde demandée. Renvoie (ok, refus?).
+function V1Service.SetSpawnTreehouse(player: Player, on: boolean): (boolean, string?)
+	local data = profileData(player)
+	if data == nil then
+		return false, "NotLoaded"
+	end
+	local before = v1Of(data)
+	if on and not V1Rules.IsDone(before, "Treehouse") then
+		return false, "Locked"
+	end
+	local after = V1Rules.WithSpawnTreehouse(before, on)
+	if after ~= before then
+		setV1(player, data, after)
+	end
+	return true, nil
+end
+
+-- Point d'apparition « Cabane » : repère `Spawn` du modèle de l'étape 2 (repli : repère du bâtiment), 3 studs au-dessus
+-- de la terrasse. nil si le choix n'est pas posé, la cabane pas finie ou pas encore construite dans la vallée.
+function V1Service.GetSpawnCFrame(player: Player): CFrame?
+	local session = sessions[player]
+	local data = profileData(player)
+	local look = lookOf("Treehouse")
+	local config = V1Rules.Config("Treehouse")
+	if session == nil or data == nil or look == nil or config == nil or not V1Rules.SpawnTreehouse(v1Of(data)) then
+		return nil
+	end
+	local piece = session.pieces[config.Steps[#config.Steps].Plate]
+	if piece == nil then
+		return nil
+	end
+	local marker = if look.spawnMarker then VillageMarkers.Find(piece, look.spawnMarker) else nil
+	local base = if marker then marker.WorldCFrame else piece:GetPivot() * (look.spawnFallback or CFrame.identity)
+	return base + Vector3.new(0, 3, 0)
 end
 
 -- ===== Hôtel : une nuit payée à chaque aube (lot V1-4) =====
@@ -732,9 +791,12 @@ function V1Service.GetDebugState(player: Player): { [string]: any }
 		visible = visible,
 		school = V1Service.GetSchoolEnv(player),
 		hotel = V1Service.GetHotelEnv(player),
+		altBar = V1Service.GetAltBarEnv(player),
+		spawnTreehouse = V1Service.GetSpawnTreehouse(player),
 		hotelNightCents = V1Rules.HotelNightCents(V1Service.GetHotelEnv(player), flakesNow),
 		lastNight = lastNightPaid[player],
 		openBonus = ObjectiveService.IsCompleted(player, "OpenSkiSchool"),
+		openAltBar = ObjectiveService.IsCompleted(player, "OpenAltBar"),
 		openHotel = ObjectiveService.IsCompleted(player, "OpenHotel"),
 		thirdSlope = ObjectiveService.IsCompleted(player, "ThirdSlope"),
 		students = player:GetAttribute(PATTR.SchoolStudents),

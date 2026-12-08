@@ -109,6 +109,8 @@ export type SimState = {
 	studentCredit: number?,
 	studentRing: { number }?,
 	studentRecent: number?,
+	-- Lot V1-3 (bar d'altitude) : part de client accumulée (un achat dès qu'elle atteint 1). Absent = 0.
+	barCredit: number?,
 }
 
 -- B6 (§5.5) : un petit endroit CONSTRUIT (un seul par genre), calculé par le serveur (VisitorService) à partir des
@@ -176,6 +178,8 @@ export type StationEnv = {
 	-- Lot V1-4 : hôtel ouvert (V1Service, V1Rules.HotelEnv) : ses clients skient aussi (taux d'arrivée + arrivalsPct %).
 	-- Les nuits payées à l'aube ne passent PAS par la simulation (V1Service). nil : aucun hôtel.
 	hotel: V1Types.HotelEnv?,
+	-- Lot V1-3 : bar d'altitude ouvert (V1Service, V1Rules.AltBarEnv) : achats au sommet du télésiège. nil : aucun bar.
+	altBar: V1Types.AltBarEnv?,
 	-- 2026-12-08 (retour PS5 du créateur) : dameuse du joueur en route (GroomerService.IsDriving) : aucune remontée
 	-- n'embarque pendant le passage (les skieurs déjà en route finissent ; la file attend).
 	liftsPaused: boolean?,
@@ -216,6 +220,9 @@ export type StepReport = {
 	-- des cours (centimes, comprise dans earned, journal « Customer »).
 	students: number,
 	lessonCents: number,
+	-- Lot V1-3 : achats au bar d'altitude (au sommet du télésiège) et leur recette (centimes, comprise dans earned).
+	barSales: number,
+	barCents: number,
 }
 
 -- Visiteur dans l'instantané répliqué (6 octets).

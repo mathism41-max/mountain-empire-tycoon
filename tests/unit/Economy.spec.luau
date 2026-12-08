@@ -108,9 +108,9 @@ return function(test: TestKit.TestFn)
 	)
 
 	test(
-		"Config : 16 objectifs (GDD v1.3 §10.5 + V1-2 + V1-4), primes, identifiants uniques et sauvegardables",
+		"Config : 17 objectifs (GDD v1.3 §10.5 + V1-2 + V1-3 + V1-4), primes, identifiants uniques et sauvegardables",
 		function()
-			-- V1-2 (DEC-066, CONTENU_V1 §3.1, §3.2) : 3e piste 800 €, école 2 500 € ; V1-4 : hôtel 6 000 € (EconomyAlpha.V1).
+			-- V1-2 (DEC-066, CONTENU_V1 §3.1, §3.2) : 3e piste 800 €, école 2 500 € ; V1-3 : bar d'altitude 1 400 € ; V1-4 : hôtel 6 000 € (EconomyAlpha.V1).
 			local expected = {
 				500,
 				1_000,
@@ -127,6 +127,7 @@ return function(test: TestKit.TestFn)
 				11_000,
 				80_000,
 				250_000,
+				140_000,
 				600_000,
 			}
 			Equal(#Economy.Objectives, #expected)
@@ -148,8 +149,8 @@ return function(test: TestKit.TestFn)
 			end
 			Equal(
 				total,
-				988_000,
-				"580,00 € de la phase 3 + 3 300,00 € de la V1 (3e piste, école) + 6 000,00 € de l'hôtel"
+				1_128_000,
+				"580,00 € de la phase 3 + 3 300,00 € de la V1 (3e piste, école) + 1 400,00 € du bar + 6 000,00 € de l'hôtel"
 			)
 			Equal(Economy.Objectives[1].id, "TraceSlope", "premier objectif affiché")
 			Equal(Economy.Objectives[9].id, "GroomSlope")
@@ -161,8 +162,10 @@ return function(test: TestKit.TestFn)
 			Equal(Economy.Objectives[14].threshold, 3)
 			Equal(Economy.Objectives[15].id, "OpenSkiSchool")
 			Equal(Economy.Objectives[15].condition, "SchoolOpen")
-			Equal(Economy.Objectives[16].id, "OpenHotel", "V1-4")
-			Equal(Economy.Objectives[16].condition, "HotelOpen")
+			Equal(Economy.Objectives[16].id, "OpenAltBar", "V1-3")
+			Equal(Economy.Objectives[16].condition, "AltBarOpen")
+			Equal(Economy.Objectives[17].id, "OpenHotel", "V1-4")
+			Equal(Economy.Objectives[17].condition, "HotelOpen")
 		end
 	)
 
