@@ -67,7 +67,7 @@ Règle (DEC-048, simplifiée) : les **5 grands bâtiments** ont **2 emplacements
 
 | Identifiant | Bâtiment | Position (x ; z, m) | Cran | Taille max (studs, L × P) |
 |---|---|---|---|---|
-| `V_Gate` | Porte du village (arche sur la rue) | (0 ; −130) | 0 | 32 × 8 |
+| `V_Gate` | Porte du village (arche sur la rue) | (0 ; −130) | 0 | 36 × 8 (rue entièrement dégagée, 2026-12-08) |
 | `V_Shop_1` / `V_Shop_2` / `V_Shop_3` | Boutiques | (−20 ; −150) / (20 ; −150) / (−20 ; −175) | 18 / 6 / 18 | 24 × 20 |
 | `V_Cafe` | Café du village | (20 ; −180) | 6 | 28 × 22 |
 | `V_Rescue` | Poste de secours (façade rouge, pastille à croix blanche sur le toit) | (22 ; −290) | 6 | 24 × 20 |
@@ -77,7 +77,7 @@ Règle (DEC-048, simplifiée) : les **5 grands bâtiments** ont **2 emplacements
 | `V_Lodge_1` / `V_Lodge_2` / `V_Lodge_3` | Chalets d'hôtes | (−22 ; −262) / (22 ; −262) / (−22 ; −290) | 18 / 6 / 18 | 24 × 24 |
 | `V_Inn_A` / `V_Inn_B` | Auberge | (−70 ; −285) / (70 ; −280) | 18 / 6 | 56 × 40 |
 | `V_Igloo_A` / `V_Igloo_B` | Village d'igloos (lisière de forêt) | (−140 ; −255) / (140 ; −255) | 18 / 6 | 48 × 40 |
-| `V_Station_A` / `V_Station_B` | Gare (quai devant la voie) | (−55 ; −342) / (55 ; −342) | 12 | 64 × 28 |
+| `V_Station_A` / `V_Station_B` | Gare (quai devant la voie) | (−55 ; −349,8) / (55 ; −349,8) (quai le long de la voie, 2026-12-08) | 12 | 64 × 28 |
 | `V_Lights` | 16 lampadaires le long de la Grand-Rue | tous les 25 m, en quinconce | — | 2 × 2 chacun |
 | `V_House_1` à `V_House_12` | Maisons endormies (décor fixe, jamais achetées) | (−45 ; −150), (45 ; −160), (−50 ; −180), (50 ; −185), (−48 ; −250), (48 ; −245), (−45 ; −310), (45 ; −305), (−100 ; −300), (100 ; −300), (−110 ; −170), (110 ; −165) | vers la rue | 24 × 24 |
 
