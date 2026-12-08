@@ -246,7 +246,8 @@ local function flushGain()
 	local rest = gainPending - gainExplained
 	gainPending, gainExplained = 0, 0
 	if rest >= 1 and visible then
-		Feedback.Play("CoinLand", { gui = balanceFrame, text = `+{Format.Money(math.floor(rest + 0.5))}` })
+		-- 2026-12-08 : part qu'aucune pièce n'a montrée = argent qui rentre tout seul (employés…) : sans son.
+		Feedback.Play("CoinLandAuto", { gui = balanceFrame, text = `+{Format.Money(math.floor(rest + 0.5))}` })
 	end
 end
 
@@ -1195,7 +1196,12 @@ function RefonteHud.FlyCoin(from: Vector2, cents: number, small: boolean?)
 	})
 	local function land()
 		coin:Destroy()
-		Feedback.Play("CoinLand", { gui = balanceFrame, text = if small then nil else `+{Format.Money(cents)}` })
+		-- 2026-12-08 : pièce d'un employé (small) sans son ; son d'encaissement réservé au geste du joueur.
+		if small then
+			Feedback.Play("CoinLandAuto", { gui = balanceFrame })
+		else
+			Feedback.Play("CoinLand", { gui = balanceFrame, text = `+{Format.Money(cents)}` })
+		end
 	end
 	if Components.reducedMotion() then
 		land()

@@ -1008,6 +1008,29 @@ function CinematicController.IsArrivalDone(): boolean
 	return arrivalDone
 end
 
+-- 2026-12-08 (retour PS5 du créateur : « je n'ai pas pu voir la cinématique ») : rejoue la cinématique d'arrivée
+-- complète (« Opening », 21 s, passable) à la demande, depuis l'écran Paramètres. Entièrement LOCAL : sans `first`,
+-- aucun CinematicSeen n'est envoyé ; rien n'est demandé au serveur (ni récompense, ni histoire, ni « déjà vu »).
+-- Attend au plus 3 s qu'aucune fenêtre ne gèle le jeu (fermeture de l'écran Paramètres). false si une cinématique
+-- joue déjà ou si le profil n'est pas chargé.
+local REPLAY_WAIT_MAX = 3
+
+function CinematicController.ReplayOpening(): boolean
+	if CinematicController.IsPlaying() or player:GetAttribute(ATTR.DataState) ~= "Loaded" then
+		return false
+	end
+	task.spawn(function()
+		local deadline = os.clock() + REPLAY_WAIT_MAX
+		while os.clock() < deadline and BuildController.IsPaused() do
+			task.wait(0.1)
+		end
+		if CinematicController.IsPlaying() or not CinematicController.Play("Opening") then
+			warn("[Cinematic] revoir l'arrivée : refusée (une cinématique joue déjà ?)")
+		end
+	end)
+	return true
+end
+
 function CinematicController.Init() end
 
 function CinematicController.Start()

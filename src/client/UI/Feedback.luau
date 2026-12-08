@@ -65,7 +65,8 @@ export type EventName =
 	| "UiTab" -- changement d'onglet (L1 / R1)
 	| "UiOpen" -- ouverture d'une fenêtre
 	| "UiClose" -- fermeture d'une fenêtre
-	| "CoinLand" -- pièce arrivée sur le solde (« +5,00 € » en Or, son Coin discret)
+	| "CoinLand" -- pièce arrivée sur le solde (« +5,00 € » en Or, son Coin discret) : gain d'une action du joueur
+	| "CoinLandAuto" -- même pièce, SANS son : argent qui rentre tout seul (employés, petits endroits, cumul du solde)
 	| "XpFloat" -- « +14 XP » sous le badge de niveau (silencieux)
 	| "HudPop" -- petit rebond silencieux d'un élément du HUD (message, skieurs)
 
@@ -262,13 +263,16 @@ local PROFILES: { [EventName]: Profile } = {
 			{ motor = "Small", intensity = 0.35, ms = 60 },
 		},
 	},
+	-- 2026-12-08 (retour PS5 du créateur : « le son de l'argent qui rentre est abusif, le couper quand on ne le fait
+	-- pas manuellement ») : revenu automatique des visiteurs MUET (la pièce flottante reste) ; le son d'encaissement
+	-- est réservé aux gestes du joueur (Serve, CoinLand).
 	VisitorIncome = {
-		visual = "None", -- la pièce flottante existe déjà (VisitorController) : son seul, jamais de vibration
+		visual = "None", -- la pièce flottante existe déjà (VisitorController) : ni son ni vibration
 		pop = 0,
 		floatColor = GREEN,
 		particles = 0,
 		particleColor = GOLD,
-		sound = "Coin",
+		sound = "",
 		group = "Effects",
 		volume = 0.35,
 		pitchJitter = 0.08,
@@ -492,6 +496,7 @@ PROFILES.UiTab = simple("None", 0, SNOW, 0, "UiTab", "Interface", 0.5, 0.08, {
 PROFILES.UiOpen = simple("None", 0, SNOW, 0, "UiOpen", "Interface", 0.5, 0.1, {})
 PROFILES.UiClose = simple("None", 0, SNOW, 0, "UiClose", "Interface", 0.45, 0.1, {})
 PROFILES.CoinLand = simple("Pop", 0.1, GOLD, 0, "Coin", "Effects", 0.35, 0.03, {})
+PROFILES.CoinLandAuto = simple("Pop", 0.1, GOLD, 0, "", "Effects", 0, 0.03, {}) -- 2026-12-08 : muet (gain automatique)
 PROFILES.XpFloat = simple("Pop", 0.08, ICE, 0, "", "Interface", 0, 0.2, {})
 PROFILES.HudPop = simple("Pop", 0.08, SNOW, 0, "", "Interface", 0, 0.1, {})
 
@@ -983,6 +988,7 @@ Feedback.Events = table.freeze({
 	"UiOpen",
 	"UiClose",
 	"CoinLand",
+	"CoinLandAuto",
 	"XpFloat",
 	"HudPop",
 })

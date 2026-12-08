@@ -328,7 +328,7 @@ local function showSmallSales(sales: { [any]: any })
 			and cents < math.huge
 			and (owner == nil or owner == player.UserId)
 		then
-			Feedback.Play("CoinLand", {
+			Feedback.Play("CoinLandAuto", { -- 2026-12-08 : vente automatique d'un petit endroit, sans son
 				worldPosition = child:GetPivot().Position + Vector3.new(0, 10, 0),
 				text = `+{Format.Money(cents)}`,
 			})

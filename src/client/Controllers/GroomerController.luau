@@ -48,6 +48,7 @@ local World = require(Config:WaitForChild("World"))
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
+local DayCycleController = require(script.Parent:WaitForChild("DayCycleController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 
 export type Status = {
@@ -79,6 +80,8 @@ local FALLBACK: { [string]: string } = table.freeze({
 	NoGroomer = "Construis d'abord le garage de la dameuse.",
 	NoSlope = "Trace d'abord une piste.",
 	Busy = "La dameuse est déjà en route.",
+	-- 2026-12-08 : damage de nuit seulement ({minutes} : minutes avant la nuit, heure du serveur recalculée ici).
+	Daytime = "La dameuse sort la nuit, comme dans une vraie station. Nuit dans {minutes} min.",
 })
 
 local GroomerController = {}
@@ -270,6 +273,13 @@ local function onActionResult(payload: unknown)
 		if not result.ok then
 			local code = result.error or ""
 			local own = if FALLBACK[code] ~= nil then text(code) else nil
+			if code == "Daytime" and own then
+				local cycle = DayCycleController.GetState()
+				local minutes = if cycle and cycle.phase == "Day"
+					then math.max(1, math.ceil(cycle.secondsLeft / 60))
+					else 1
+				own = string.gsub(own, "{minutes}", tostring(minutes))
+			end
 			message(own or BuildController.ErrorText(code, nil, nil) or text("Refused"), "error")
 		end
 		publishIfChanged()

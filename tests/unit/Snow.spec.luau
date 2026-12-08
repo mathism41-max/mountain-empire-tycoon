@@ -1,6 +1,7 @@
 --!strict
 -- Snow.spec : tests de la neige de la piste (SnowRules : tronçons, usure, damage, terme Neige, états, forme sauvegardée) et de son usure dans la simulation (VisitorRules). Propriétaire : lead-luau-developer.
--- Critères GDD v1.3 §10.8 : n° 1 (neige neuve à 0, station fermée sans usure, 10 descentes = -5 par tronçon),
+-- Critères GDD v1.3 §10.8 : n° 1 (neige neuve à 0, station fermée sans usure, 10 descentes = -0,625 par tronçon
+-- depuis le 2026-12-08 : usure 1/16, retour PS5 du créateur « un damage par jour »),
 -- 4 (terme Neige +5 / +3 / 0, jamais négatif), 15 (tronçon hors piste refusé). Miroir de
 -- tools/validation/economy_phase3_sim.py (tronçons de 20 m, usure 0,5 par descente, arrondi au demi supérieur).
 
@@ -45,9 +46,9 @@ local function filled(count: number, quality: number): { number }
 end
 
 return function(test: TestKit.TestFn)
-	test("Config : tronçons de 20 m, usure 0,5 par descente, départ 0, damée 100, seuils 60 / 20", function()
+	test("Config : tronçons de 20 m, usure 1/16 par descente, départ 0, damée 100, seuils 60 / 20", function()
 		Equal(Economy.Snow.SectionLength, 20)
-		Equal(Economy.Snow.WearPerDescent, 0.5)
+		Equal(Economy.Snow.WearPerDescent, 0.0625)
 		Equal(Economy.Snow.Start, 0)
 		Equal(Economy.Snow.Groomed, 100)
 		Equal(Economy.Snow.GroomedLabel, 60)
@@ -78,24 +79,37 @@ return function(test: TestKit.TestFn)
 		Equal(SnowRules.StateOf(59.5), "Marked")
 	end)
 
-	test("critère 1 : 10 descentes font baisser d'exactement 5 chaque tronçon (plancher 0)", function()
-		local snow = { 100, 80, 37.5, 3, 0 }
+	test("critère 1 : 10 descentes font baisser d'exactement 0,625 chaque tronçon (plancher 0)", function()
+		local snow = { 100, 80, 37.5, 0.5, 0 }
 		SnowRules.WearInPlace(snow, 10)
-		Equal(snow[1], 95)
-		Equal(snow[2], 75)
-		Equal(snow[3], 32.5)
+		Equal(snow[1], 99.375)
+		Equal(snow[2], 79.375)
+		Equal(snow[3], 36.875)
 		Equal(snow[4], 0, "plancher 0")
 		Equal(snow[5], 0)
 		local one = { 100 }
 		for _ = 1, 10 do
 			SnowRules.WearInPlace(one, 1)
 		end
-		Equal(one[1], 95, "10 usures successives = une usure de 10")
+		Equal(one[1], 99.375, "10 usures successives = une usure de 10 (exact : 1/16)")
 		local original = { 50, 50 }
 		local copy = SnowRules.Wear(original, 4)
 		Equal(original[1], 50, "Wear ne modifie pas l'original")
-		Equal(copy[1], 48)
+		Equal(copy[1], 49.75)
 	end)
+
+	test(
+		"2026-12-08 : un jour de jeu au trafic maximal estimé (720 descentes) laisse une piste damée « Marquée »",
+		function()
+			local snow = filled(16, 100)
+			for _ = 1, 720 do
+				SnowRules.WearInPlace(snow, 1)
+			end
+			Equal(snow[1], 55, "100 - 720 / 16")
+			Equal(SnowRules.StateOf(SnowRules.Mean(snow)), "Marked")
+			True(SnowRules.SnowTerm(SnowRules.Mean(snow)) >= 3, "le bonus Neige reste là")
+		end
+	)
 
 	test("critère 1 : station fermée 2 min -> la qualité ne bouge pas", function()
 		local closed = env({ open = false, snow = filled(16, 100) })
@@ -199,6 +213,12 @@ return function(test: TestKit.TestFn)
 		True(fixedChanged)
 		Equal(fixed[1], 100)
 		Equal(fixed[2], 0)
-		Equal(fixed[3], 33.5)
+		Equal(fixed[3], 33.3125, "arrondi au 1/16 (pas de l'usure)")
+		-- Neige usée en cours de partie (pas de 1/16) : jamais « recalée » à la reconstruction.
+		local worn, wornChanged = SnowRules.Resize(filled(16, 99.9375), SLOPE_METERS)
+		Equal(wornChanged, false)
+		Equal(worn[1], 99.9375)
+		Equal(SnowRules.EncodeQuality(99.9375), 200, "sauvegarde au demi-point le plus proche")
+		Equal(SnowRules.EncodeQuality(36.875), 74)
 	end)
 end

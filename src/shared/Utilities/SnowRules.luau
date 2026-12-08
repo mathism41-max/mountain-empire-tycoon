@@ -3,7 +3,8 @@
 -- Module PUR (aucun service ni Instance), testé hors Studio par tests/unit/Snow.spec.
 -- Référence : GDD v1.3 §10.2, §10.6, critères §10.8 n° 1, 4 et 13 ; miroir de tools/validation/economy_phase3_sim.py
 -- (fresh_snow, snow_mean, snow_term, usure dans tick_visitors).
--- Qualité d'un tronçon : 0..100 par pas de 0,5 (Economy.Snow.WearPerDescent = 0,5 : exact en virgule flottante).
+-- Qualité d'un tronçon : 0..100 par pas de 1/16 en mémoire (Economy.Snow.WearPerDescent = 1/16 depuis le 2026-12-08 :
+-- exact en virgule flottante) ; sauvegardée au demi-point (EncodeQuality, écart ≤ 0,25 au rechargement).
 -- Piste neuve ou retracée : Economy.Snow.Start (0, neige naturelle). Chaque descente d'un skieur use CHAQUE tronçon
 -- de WearPerDescent (plancher 0). Station fermée : aucun skieur, donc aucune usure. Le terme Neige est un BONUS qui
 -- s'use (0..Satisfaction.SnowMax), jamais un malus : une piste jamais damée donne l'économie de la v1.2.
@@ -24,12 +25,13 @@ local function halfUp(value: number): number
 	return math.floor(value + 0.5)
 end
 
--- Qualité bornée 0..100, arrondie au demi-point (forme exacte sauvegardée).
+-- Qualité bornée 0..100, arrondie au 1/16 (pas de l'usure : une neige usée en cours de partie n'est pas « recalée »
+-- par Resize ; la forme sauvegardée reste au demi-point, EncodeQuality).
 local function clampQuality(value: number): number
 	if value ~= value then
 		return SNOW.Start
 	end
-	return math.clamp(math.round(value * 2) / 2, 0, 100)
+	return math.clamp(math.round(value * 16) / 16, 0, 100)
 end
 
 -- Nombre de tronçons d'une piste de `lengthMeters` (au moins 1, au plus Limits.SchemaMaxSnowSections).

@@ -142,6 +142,7 @@ export type ActionError =
 	| "NoGroomer"
 	| "NoSlope"
 	| "Busy"
+	| "Daytime" -- dameuse : elle ne sort que la nuit (GroomerRules.CanStartIn, 2026-12-08)
 	| "Unavailable"
 	-- Refonte (Types/Refonte, B2) :
 	| "Phase" -- action d'une autre phase (bouton au sol après le carnet d'Émile, arbre pendant le Réveil)

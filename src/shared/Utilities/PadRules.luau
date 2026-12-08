@@ -320,4 +320,61 @@ function PadRules.MarkHiredPads(
 	return pads
 end
 
+-- Bug du 2026-12-08 (test PS5 du créateur, « Navette de la gare » refusée « Au maximum pour aujourd'hui ») : les
+-- pastilles d'une ligne (panneau d'accueil, téléski, guichet…) s'achètent AUSSI par le panneau d'amélioration, ouvert
+-- pendant le Réveil. Le bouton « Step » achetait alors la pastille SUIVANTE de la ligne : moins chère que prévu tant
+-- que la ligne n'était pas pleine, puis refus "Cap" (ligne pleine) qui bloquait la voie des chantiers. Chaque bouton
+-- Step / LevelUp / Renfort représente désormais une pastille PRÉCISE : son rang parmi les boutons de même effet, même
+-- cible, même ligne et même poste, dans l'ordre de la Config (Welcome4, 6, 7, 9 = pastilles 1 à 4 de « Transport »).
+
+local RANKED_EFFECTS: { [string]: boolean } = table.freeze({ Step = true, LevelUp = true, Renfort = true })
+
+local function sameTrack(a: PadSpec, b: PadSpec): boolean
+	return a.effect == b.effect and a.target == b.target and a.line == b.line and a.post == b.post
+end
+
+-- Rang (1..n) du bouton parmi ceux de sa piste de progression (Step, LevelUp, Renfort) ; nil pour les autres effets
+-- ou un bouton absent de la Config.
+function PadRules.Rank(spec: PadSpec, config: ProgressionConfig?): number?
+	if not RANKED_EFFECTS[spec.effect] then
+		return nil
+	end
+	local rank = 0
+	for _, other in (config or DEFAULT).Pads do
+		if sameTrack(other, spec) then
+			rank += 1
+			if other.id == spec.id then
+				return rank
+			end
+		end
+	end
+	return nil
+end
+
+-- Rend la NOUVELLE table `pads` où chaque bouton Step / LevelUp / Renfort déjà obtenu autrement (progression actuelle
+-- `progressOf(spec)` >= son rang : pastilles de la ligne, niveau du bâtiment − 1, renforts du poste) est marqué fait à
+-- `now`, ou nil si rien ne change. Gratuit : la pastille a déjà été payée par le panneau ou le menu Équipe.
+-- `progressOf` renvoie nil si l'objet visé n'existe pas (bouton laissé tel quel).
+function PadRules.MarkDonePads(
+	onboarding: OnboardingData,
+	progressOf: (spec: PadSpec) -> number?,
+	now: number,
+	config: ProgressionConfig?
+): { [string]: number }?
+	local cfg = config or DEFAULT
+	local pads: { [string]: number }? = nil
+	for _, spec in cfg.Pads do
+		if onboarding.pads[spec.id] == nil and RANKED_EFFECTS[spec.effect] then
+			local rank = PadRules.Rank(spec, cfg)
+			local progress = progressOf(spec)
+			if rank ~= nil and progress ~= nil and progress >= rank then
+				local marked: { [string]: number } = pads or table.clone(onboarding.pads)
+				marked[spec.id] = now
+				pads = marked
+			end
+		end
+	end
+	return pads
+end
+
 return table.freeze(PadRules)

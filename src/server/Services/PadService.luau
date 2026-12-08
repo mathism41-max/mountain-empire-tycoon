@@ -18,6 +18,10 @@
 --   aucun objet posé (à brancher quand l'Art et la construction par emplacements, DEC-048, les fourniront).
 -- - XP : SmallPad pour un petit plus (une fois par bouton, ensemble onboarding.pads) ; les autres par la règle du
 --   record (ProgressService.Refresh, appelé par les services des effets).
+-- - Bug du 2026-12-08 (« Navette de la gare » refusée « Au maximum pour aujourd'hui ») : un bouton Step / LevelUp /
+--   Renfort est une pastille PRÉCISE (PadRules.Rank) ; déjà obtenue par le panneau d'amélioration ou le menu Équipe,
+--   il est marqué fait gratuitement (syncDonePads : à chaque publication, après chaque StepsChanged, et avant le
+--   contrôle d'un achat, qui répond alors « Owned »).
 --
 -- API publique (serveur) :
 --   PadService.IsAwakening(player): boolean
@@ -246,6 +250,56 @@ local function syncHiredPads(data: any): boolean
 	return true
 end
 
+-- Niveau d'un objet de station (bâtiment ou remontée) par identifiant, nil s'il n'existe pas.
+local function levelOf(data: any, id: number): number?
+	for _, list in { data.station.buildings, data.station.lifts } :: { { any } } do
+		for _, object in list do
+			if object.id == id then
+				return if typeof(object.level) == "number" then object.level else 1
+			end
+		end
+	end
+	return nil
+end
+
+-- Bug du 2026-12-08 (« Navette de la gare » refusée « Au maximum pour aujourd'hui ») : un bouton Step / LevelUp /
+-- Renfort dont la pastille a déjà été achetée par le panneau d'amélioration ou le menu Équipe est marqué fait,
+-- gratuitement (PadRules.MarkDonePads, rang du bouton sur sa ligne). Réveil seulement.
+local function syncDonePads(player: Player, data: any): boolean
+	if not PadRules.IsActive(data.onboarding) then
+		return false
+	end
+	local crew = if typeof(data.crew) == "table" then data.crew else {}
+	local pads = PadRules.MarkDonePads(data.onboarding, function(spec: PadSpec): number?
+		local target = spec.target or ""
+		if spec.effect == "Step" and spec.line ~= nil then
+			local id = UpgradeRules.FixtureIds[target] or UpgradeService.FirstOfKind(player, target)
+			if id == nil then
+				return nil
+			end
+			local lines = data.upgrades[UpgradeRules.KeyFor(id)]
+			local steps = if typeof(lines) == "table" then lines[spec.line] else nil
+			return if typeof(steps) == "number" then steps else 0
+		elseif spec.effect == "LevelUp" then
+			local id = UpgradeService.FirstOfKind(player, target)
+			local level = if id then levelOf(data, id) else nil
+			return if level then level - 1 else nil
+		elseif spec.effect == "Renfort" and spec.post ~= nil then
+			local record = crew[spec.post]
+			if not CrewRules.IsHired(record) then
+				return nil
+			end
+			return math.max(0, math.floor(record.traits.Extra or 0))
+		end
+		return nil
+	end, os.time())
+	if pads == nil then
+		return false
+	end
+	setOnboarding(data, { pads = pads })
+	return true
+end
+
 -- Attributs du joueur et plaques montrées (PadRules.Shown : la courante + les suivantes, 3 au plus). Une plaque n'est
 -- recréée que si son bouton, son rôle (courante / aperçu) ou sa place change.
 local function publish(player: Player)
@@ -254,7 +308,8 @@ local function publish(player: Player)
 		return
 	end
 	local data = profile.Data
-	if syncHiredPads(data) then
+	local hiredChanged = syncHiredPads(data)
+	if syncDonePads(player, data) or hiredChanged then
 		PlayerDataService.MarkDirty(player)
 		ProgressService.Refresh(player)
 		Net.FireClient(Network.Names.ProgressEvent, player, { kind = "PadsChanged" })
@@ -482,6 +537,14 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 		local bought, failure, price, villageXp = VillageService.BuyPad(player, padId, skipReach)
 		return bought, failure, price, villageXp
 	end
+	-- Pastille déjà achetée par le panneau d'amélioration : bouton marqué fait (gratuit) AVANT le contrôle, réponse
+	-- « Owned » au lieu de « Cap » (bug du 2026-12-08) ; la plaque suivante apparaît.
+	if syncDonePads(player, data) then
+		PlayerDataService.MarkDirty(player)
+		ProgressService.Refresh(player)
+		publish(player)
+		Net.FireClient(Network.Names.ProgressEvent, player, { kind = "PadsChanged" })
+	end
 	local ok, refusal, spec = PadRules.CanBuy(padId, data.onboarding, data.stars)
 	if not ok or spec == nil then
 		return false, refusal, if spec then spec.price else nil, nil
@@ -613,6 +676,16 @@ function PadService.Start()
 	end)
 	ValleyService.ValleyReleased:Connect(function(player: Player)
 		clearPlaques(player)
+	end)
+	-- Pastille achetée par le panneau d'amélioration pendant le Réveil : son bouton est marqué fait tout de suite
+	-- (syncDonePads dans publish), sans attendre la relecture de 2 s. Différé : jamais au milieu d'un achat.
+	UpgradeService.StepsChanged:Connect(function(player: Player)
+		task.defer(function()
+			local ok, err = pcall(publish, player)
+			if not ok then
+				warn(`[Pad] {err}`)
+			end
+		end)
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		clearPlaques(player)

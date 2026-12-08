@@ -868,8 +868,12 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 
 	-- 2. Téléski : une perche toutes les LiftInterval(niveau) secondes, un skieur par perche.
 	-- Refonte : capacité calculée par le serveur (skieurs/min, non entière) : crédit de perches.
+	-- 2026-12-08 : dameuse en route (env.liftsPaused) : aucune remontée n'embarque (la file attend, la piste se vide).
+	local liftsPaused = env.liftsPaused == true
 	local liftPerMinute = if counter then counter.liftPerMinute else nil
-	if liftPerMinute ~= nil then
+	if liftsPaused then
+		state.liftClock = math.max(0, state.liftClock - 1)
+	elseif liftPerMinute ~= nil then
 		state.liftCredit = math.min(state.liftCredit + math.max(0, liftPerMinute) / 60, 1 + liftPerMinute / 60)
 		while state.liftCredit >= 1 and #state.liftQueue > 0 do
 			state.liftCredit -= 1
@@ -893,7 +897,7 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 	-- 2 bis. Télésiège (lot 2) : un siège de Chair.Capacity places toutes les Chair.IntervalSeconds secondes.
 	state.chairClock = math.max(0, state.chairClock - 1)
 	local chair = env.chair
-	if chair and state.chairClock <= 0 and #state.chairQueue > 0 then
+	if chair and not liftsPaused and state.chairClock <= 0 and #state.chairQueue > 0 then
 		local ride = VisitorRules.ChairRideSeconds(chair.lengthMeters)
 		for _ = 1, math.min(CHAIR.Capacity, #state.chairQueue) do
 			setStage(table.remove(state.chairQueue, 1) :: VisitorRecord, S.Chair, ride)

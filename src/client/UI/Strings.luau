@@ -475,6 +475,7 @@ Strings.Objective = table.freeze({
 Strings.Settings = table.freeze({
 	Title = "Paramètres",
 	Loading = "Chargement de tes réglages…",
+	Watch = "Regarder", -- valeur affichée sur une ligne d'action (replayOpening)
 	Tabs = table.freeze({
 		Graphics = "Graphismes",
 		Controls = "Contrôles",
@@ -549,6 +550,11 @@ Strings.Settings = table.freeze({
 		reduceShake = { label = "Réduire les secousses", help = "Moins de secousses de caméra et d'interface." },
 		reduceFlashes = { label = "Réduire les flashs", help = "Adoucit feux d'artifice, aurores et étincelles." },
 		cinematics = { label = "Cinématiques", help = "Courtes : quelques secondes. Toujours passables d'une touche." },
+		-- 2026-12-08 (retour PS5 du créateur) : bouton d'action de l'onglet Cinématiques (SettingsScreen).
+		replayOpening = {
+			label = "Revoir l'arrivée dans la vallée",
+			help = "Rejoue la cinématique d'arrivée. Passable d'une touche ; rien n'est redonné ni changé.",
+		},
 		geek = { label = "Infos techniques", help = "Pour les curieux : fluidité, réseau, mémoire." },
 		fps = { label = "Images par seconde", help = "Moyenne sur la dernière seconde." },
 		ping = { label = "Ping", help = "Délai du réseau vers le serveur." },
@@ -858,6 +864,8 @@ Strings.Groomer = deepFreeze({
 	NoGroomer = "Construis d'abord le garage de la dameuse.",
 	NoSlope = "Trace d'abord une piste.",
 	Busy = "La dameuse est déjà en route.",
+	-- 2026-12-08 : damage de nuit seulement ({minutes} remplacé par GroomerController).
+	Daytime = "La dameuse sort la nuit, comme dans une vraie station. Nuit dans {minutes} min.",
 	Boarding = "La dameuse sort du garage…",
 	Arrived = "En haut ! Le passage se termine…",
 	Throttle = "avancer (maintenir)",

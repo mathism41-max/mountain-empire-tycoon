@@ -367,9 +367,14 @@ local Economy: EconomyConfig = deepFreeze({
 	},
 
 	-- Phase 3 (GDD v1.3 §10.2) : neige par tronçons de 20 m.
+	-- 2026-12-08 (test PS5 du créateur : « la jauge descend trop vite, un damage par jour stp ») : usure 0,5 -> 1/16
+	-- par descente (÷ 8). Jour de jeu (20 min) au trafic maximal estimé (≈ 720 descentes sur une piste : téléski
+	-- amélioré + télésiège, 80 visiteurs) : -45 points, une piste damée la nuit reste au-dessus de « Marquée » jusqu'à
+	-- la nuit suivante ; trafic de début (≈ 120 descentes par jour) : -7,5. 1/16 reste EXACT en virgule flottante.
+	-- Valeur minimale du Lead, à recaler par l'économie (tools/validation/economy_phase3_sim.py garde 0,5).
 	Snow = {
 		SectionLength = 20,
-		WearPerDescent = 0.5,
+		WearPerDescent = 0.0625,
 		Start = 0,
 		Groomed = 100,
 		GroomedLabel = 60,
@@ -677,12 +682,12 @@ do
 		"[Config.Economy] Cafe.SecondCupMax : au plus 4 décimales (compteur entier exact)"
 	)
 	assert(cafe.SecondCupLingerSeconds >= 0, "[Config.Economy] Cafe.SecondCupLingerSeconds")
-	-- Phase 3 : neige (qualité par pas de 0,5 : sauvegarde exacte en demi-points).
+	-- Phase 3 : neige (qualité par pas de 1/16 en mémoire, exacte en virgule flottante ; sauvegarde en demi-points).
 	local snow = Economy.Snow
 	assert(snow.SectionLength > 0, "[Config.Economy] Snow.SectionLength")
 	assert(
-		snow.WearPerDescent >= 0 and snow.WearPerDescent * 2 == math.floor(snow.WearPerDescent * 2),
-		"[Config.Economy] Snow.WearPerDescent : multiple de 0,5"
+		snow.WearPerDescent >= 0 and snow.WearPerDescent * 16 == math.floor(snow.WearPerDescent * 16),
+		"[Config.Economy] Snow.WearPerDescent : multiple de 1/16"
 	)
 	assert(snow.Start >= 0 and snow.Start <= 100 and snow.Groomed <= 100, "[Config.Economy] Snow.Start / Groomed")
 	assert(snow.TrackedLabel <= snow.GroomedLabel, "[Config.Economy] Snow.TrackedLabel <= GroomedLabel")

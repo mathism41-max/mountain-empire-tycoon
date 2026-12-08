@@ -103,6 +103,7 @@ local ProgressService = require(script.Parent.ProgressService)
 local UpgradeService = require(script.Parent.UpgradeService)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
+local GroomerService = require(script.Parent.GroomerService)
 local LiftService = require(script.Parent.LiftService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -292,6 +293,8 @@ end
 local function computeEnv(player: Player): (StationEnv, number?, number?, DomainState)
 	local env = VisitorRules.EmptyEnv()
 	env.open = StationService.IsOpen(player)
+	-- 2026-12-08 : dameuse en route -> remontées à l'arrêt pendant le passage (VisitorRules, piste vidée).
+	env.liftsPaused = GroomerService.IsDriving(player)
 	local domain, snowById = domainOf(player)
 	local slopeId: number? = nil
 	local chairSlopeId: number? = nil

@@ -9,7 +9,9 @@
 --   muet s'arrête tout seul.
 -- - Départ (StartDrive), dans un pas synchrone : profil chargé, vallée occupée par le joueur, pas déjà en route (Busy),
 --   bâtiments hors quarantaine (Maintenance), garage "Groomer" posé et construit (NoGroomer), piste valide mesurée
---   (NoSlope, SlopeService.GetDriveInfo), personnage vivant (Invalid). Aucun coût par passage (Groomer.PassCost = 0).
+--   (NoSlope, SlopeService.GetDriveInfo), NUIT du cycle serveur (Daytime, GroomerRules.CanStartIn, retour PS5 du
+--   2026-12-08), personnage vivant (Invalid). Aucun coût par passage (Groomer.PassCost = 0). Pendant le passage,
+--   VisitorService n'embarque plus personne sur les remontées du joueur (IsDriving -> env.liftsPaused).
 -- - Tronçons : ceux que la dameuse a entièrement traversés, décidés par GroomerRules, écrits par
 --   SlopeService.GroomSections au fur et à mesure (refus hors piste, MarkDirty) : quitter à mi-chemin, démolir le
 --   garage, retracer la piste ou se déconnecter GARDE les tronçons déjà damés.
@@ -53,6 +55,7 @@ local Signal = require(Shared.Utilities.Signal)
 local Station = require(Shared.Types.Station)
 
 local ConstructionService = require(script.Parent.ConstructionService)
+local DayCycleService = require(script.Parent.DayCycleService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local SlopeService = require(script.Parent.SlopeService)
 local ValleyService = require(script.Parent.ValleyService)
@@ -344,6 +347,10 @@ function GroomerService.StartDrive(player: Player): (boolean, ActionError?)
 	local path = if info then GroomerRules.BuildPath(info.samples, info.heights, info.lengthMeters) else nil
 	if info == nil or path == nil then
 		return false, "NoSlope"
+	end
+	-- 2026-12-08 (retour PS5 du créateur) : damage de nuit seulement (heure SERVEUR, DayCycleService).
+	if not GroomerRules.CanStartIn(DayCycleService.GetState().phase) then
+		return false, "Daytime"
 	end
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil

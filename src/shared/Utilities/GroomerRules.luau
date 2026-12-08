@@ -80,6 +80,16 @@ function GroomerRules.IsValidDrive(throttle: unknown, lateral: unknown): boolean
 		and lateral <= 1
 end
 
+-- ===== Damage de nuit (retour PS5 du créateur, 2026-12-08 : « on dame pendant qu'il y a les skieurs, pas RP ») =====
+-- Comme dans une vraie station, la dameuse ne sort que la NUIT (phase "Night" de DayCycleRules, 5 min sur 20) ; refus
+-- "Daytime" le jour. Pendant le passage, les remontées de la station du joueur cessent d'embarquer
+-- (VisitorRules : env.liftsPaused) : la piste se vide derrière les derniers skieurs, aucun nouveau ne monte.
+
+-- La dameuse peut-elle partir dans la phase `phase` du cycle (Types/Alpha.DayPhase) ?
+function GroomerRules.CanStartIn(phase: string): boolean
+	return phase == "Night"
+end
+
 -- ===== Trajet =====
 
 -- Trajet du bas vers le haut à partir des échantillons de la mesure serveur (SlopeRules : du départ en haut à

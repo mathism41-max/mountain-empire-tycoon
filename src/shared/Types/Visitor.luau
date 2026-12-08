@@ -161,6 +161,9 @@ export type StationEnv = {
 	chair: ChairEnv?,
 	counter: CounterEnv?, -- refonte B2 : mode guichet
 	village: VillageEnv?, -- village de montagne (VillageService)
+	-- 2026-12-08 (retour PS5 du créateur) : dameuse du joueur en route (GroomerService.IsDriving) : aucune remontée
+	-- n'embarque pendant le passage (les skieurs déjà en route finissent ; la file attend).
+	liftsPaused: boolean?,
 }
 
 -- Bilan cumulé d'un ou plusieurs pas (VisitorService crédite et sauvegarde à partir de ce bilan).

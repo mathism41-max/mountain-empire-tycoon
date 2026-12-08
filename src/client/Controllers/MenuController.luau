@@ -184,6 +184,15 @@ local function loadScreen(): Screen?
 	connectSignal(candidate, "Opened")
 	connectSignal(candidate, "Closed")
 	connectSignal(candidate, "UiScaleChanged")
+	-- 2026-12-08 : bouton « Revoir la cinématique d'arrivée » (onglet Cinématiques) : lecture locale, rien d'envoyé.
+	if typeof(candidate.SetReplayOpening) == "function" then
+		local okReplay, errReplay = pcall(candidate.SetReplayOpening, function(): boolean
+			return CinematicController.ReplayOpening()
+		end)
+		if not okReplay then
+			warn(`[Menu] SettingsScreen.SetReplayOpening : {errReplay}`)
+		end
+	end
 	return candidate
 end
 

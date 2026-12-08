@@ -25,6 +25,9 @@
 --   SettingsScreen.UiScaleChanged : Signal<(number)>
 --   SettingsScreen.GetEffectiveGraphics(): Graphics  -- graphismes à appliquer (préréglage, Personnalisé, ou Bas
 --                                         -- si Mode performance) ; fov et luminosité du joueur conservés
+--   SettingsScreen.SetReplayOpening(fn)   -- 2026-12-08 (Lead Luau, MenuController) : action de la ligne « Revoir
+--                                         -- l'arrivée dans la vallée » (onglet Cinématiques) ; l'écran se ferme puis
+--                                         -- fn() est appelée (lecture locale, CinematicController.ReplayOpening)
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -66,6 +69,7 @@ type RowSpec = {
 	patch: ((settings: Settings, value: any, device: Device) -> any)?,
 	info: ((settings: Settings) -> string)?, -- lignes d'information (lecture seule)
 	visible: ((settings: Settings) -> boolean)?,
+	action: (() -> ())?, -- ligne d'action (2026-12-08) : Croix / clic lance l'action, les flèches ne font rien
 }
 type TabSpec = {
 	id: string, -- clé de Strings.Settings.Tabs
@@ -414,6 +418,23 @@ local function deviceRow(
 	}
 end
 
+-- 2026-12-08 : « Revoir l'arrivée dans la vallée » (fonction fournie par MenuController, nil : ligne cachée).
+local replayOpening: (() -> boolean)? = nil
+
+local function runReplayOpening()
+	local replay = replayOpening
+	if replay == nil then
+		return
+	end
+	SettingsScreen.Close() -- dégèle le jeu (MenuController) avant que la cinématique prenne la caméra
+	task.defer(function()
+		local ok, started = pcall(replay)
+		if not ok or started ~= true then
+			Feedback.Play("Refuse")
+		end
+	end)
+end
+
 local function geekVisible(settings: Settings): boolean
 	return settings.geek ~= Enums.Geek.Off
 end
@@ -590,6 +611,16 @@ local TABS: { TabSpec } = {
 				end,
 				patch = function(_: Settings, value: any): any
 					return { cinematics = value }
+				end,
+			},
+			{
+				id = "replayOpening",
+				kind = "choice",
+				action = function()
+					runReplayOpening()
+				end,
+				visible = function(_: Settings): boolean
+					return replayOpening ~= nil
 				end,
 			},
 		},
@@ -832,6 +863,17 @@ local function refreshWidget(widget: RowWidget, settings: Settings)
 		widget.value.Text = if info then info(settings) else ""
 		return
 	end
+	if spec.action then
+		widget.value.Text = S.Watch or ""
+		local prevArrow, nextArrow = widget.prev, widget.next -- ligne d'action : pas de flèches
+		if prevArrow then
+			prevArrow.Visible = false
+		end
+		if nextArrow then
+			nextArrow.Visible = false
+		end
+		return
+	end
 	local values, get, format = spec.values, spec.get, spec.format
 	if values == nil or get == nil then
 		return
@@ -889,6 +931,14 @@ end
 -- Change la valeur d'une ligne : delta = -1 | 1 ; `wrap` : revenir au début après la dernière valeur.
 local function stepRow(widget: RowWidget, delta: number, wrap: boolean): boolean
 	local spec = widget.spec
+	local action = spec.action
+	if action then
+		-- Ligne d'action : seule la validation (Croix, clic : `wrap`) la déclenche, jamais les flèches.
+		if wrap then
+			action()
+		end
+		return false
+	end
 	local values, get, patch = spec.values, spec.get, spec.patch
 	if values == nil or get == nil or patch == nil or #values == 0 then
 		return false
@@ -1797,6 +1847,10 @@ function SettingsScreen.Toggle()
 	else
 		SettingsScreen.Open()
 	end
+end
+
+function SettingsScreen.SetReplayOpening(fn: (() -> boolean)?)
+	replayOpening = fn
 end
 
 function SettingsScreen.GetUiScale(): number
