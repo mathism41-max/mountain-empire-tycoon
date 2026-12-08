@@ -472,15 +472,19 @@ local function removeSmoother(source: Model)
 end
 
 local function addSmoother(instance: Instance)
-	if not instance:IsA("Model") or smoothers[instance] ~= nil or not instance:IsDescendantOf(Workspace) then
+	if not instance:IsA("Model") then
 		return
 	end
-	local ownerId = instance:GetAttribute(ClientContract.GroomerAttributes.OwnerUserId)
+	local model = instance :: Model
+	if smoothers[model] ~= nil or not model:IsDescendantOf(Workspace) then
+		return
+	end
+	local ownerId = model:GetAttribute(ClientContract.GroomerAttributes.OwnerUserId)
 	if typeof(ownerId) ~= "number" then
 		return
 	end
-	smoothers[instance] = {
-		source = instance,
+	smoothers[model] = {
+		source = model,
 		own = ownerId == player.UserId,
 		ownerId = ownerId,
 		copy = nil,
@@ -600,7 +604,7 @@ function GroomerController.Start()
 	CollectionService:GetInstanceAddedSignal(ClientContract.GroomerTag):Connect(addSmoother)
 	CollectionService:GetInstanceRemovedSignal(ClientContract.GroomerTag):Connect(function(instance: Instance)
 		if instance:IsA("Model") then
-			removeSmoother(instance)
+			removeSmoother(instance :: Model)
 		end
 	end)
 	for _, instance in CollectionService:GetTagged(ClientContract.GroomerTag) do
