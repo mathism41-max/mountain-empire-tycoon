@@ -216,6 +216,27 @@ function RefonteView.BoostLeft(kind: string): number
 	return math.max(0, endsAt - RefonteView.ServerNow())
 end
 
+-- « 1:42 », « 7:30 », « 0:05 » (minutes : secondes, arrondi à la seconde).
+function RefonteView.MinSec(seconds: number): string
+	local total = math.max(0, math.floor(seconds + 0.5))
+	return string.format("%d:%02d", total // 60, total % 60)
+end
+
+-- DEC-068 : Coup de feu au guichet. ("Active" | "Wait" | "Ready", secondes restantes) d'après les attributs
+-- RushEndsAt (0 = inactif) et RushReadyAt (0 = prêt), comparés à l'heure serveur.
+function RefonteView.RushState(): (string, number)
+	local now = RefonteView.ServerNow()
+	local endsAt = RefonteView.Number(ATTR.RushEndsAt)
+	if endsAt > now then
+		return "Active", endsAt - now
+	end
+	local readyAt = RefonteView.Number(ATTR.RushReadyAt)
+	if readyAt > now then
+		return "Wait", readyAt - now
+	end
+	return "Ready", 0
+end
+
 function RefonteView.Crew(): { [string]: CrewEntry }
 	return RefonteView.ParseCrew(player:GetAttribute(ATTR.Crew))
 end

@@ -103,8 +103,68 @@ local current: Target? = nil
 local pending = false
 local levelReady = false -- barre du niveau suivant pleine (bouton doré)
 local levelNeed = "" -- « Encore 18 pastilles pour le niveau 3 » quand la barre n'est pas pleine
+-- DEC-068 : « Coup de feu au guichet » (seulement pour le guichet) : bouton, état à droite, mention dessous.
+local rushButton: TextButton
+local rushState: TextLabel
+local rushHelp: TextLabel
+local rushIsReady = false
+local rushWaitText = "" -- « Le Coup de feu est déjà en cours. » / « Pas encore prêt : encore 7:30. »
 
 -- ===== Lecture de la station =====
+
+-- DEC-068 : texte d'effet du niveau suivant du guichet, lu dans la fiche Config (« CounterPatience+5;CounterSpeed+0.05 »).
+-- Seules les clés du guichet sont affichées (les autres bâtiments gardent leur barre telle quelle) ; une clé inconnue
+-- est ignorée. Un seul effet : phrase complète ; deux effets : formes courtes (« +5 s et +5 % »).
+local function levelEffectText(effect: string): string
+	local LE = U.LevelEffect
+	local parts: { { key: string, amount: number } } = {}
+	for part in string.gmatch(effect, "[^;]+") do
+		local key, amount = string.match(part, "^(%a+)%+([%d%.]+)$")
+		local value = tonumber(amount)
+		if (key == "CounterPatience" or key == "CounterSpeed") and value ~= nil then
+			table.insert(parts, { key = key, amount = value })
+		end
+	end
+	local texts: { string } = {}
+	for _, part in parts do
+		local n = if part.key == "CounterSpeed"
+			then math.floor(part.amount * 100 + 0.5)
+			else math.floor(part.amount + 0.5)
+		local text = (LE :: any)[if #parts == 1 then part.key else part.key .. "Short"]
+		table.insert(texts, Strings.Fill(text, { n = n }))
+	end
+	return table.concat(texts, LE.And)
+end
+
+-- DEC-068 : état du bouton « Coup de feu » (Prêt / Actif · 1:42 / Encore 7:30), lu aux attributs du joueur.
+local function refreshRush()
+	local target = current
+	local show = target ~= nil and target.kind == "Counter"
+	rushButton.Visible = show
+	rushButton.Selectable = show
+	if not show then
+		return
+	end
+	local state, left = RefonteView.RushState()
+	local time = RefonteView.MinSec(left)
+	rushIsReady = state == "Ready"
+	if state == "Active" then
+		rushState.Text = Strings.Fill(U.Rush.Active, { time = time })
+		rushButton.BackgroundColor3 = C.Pine
+		rushWaitText = U.Rush.Busy
+	elseif state == "Wait" then
+		rushState.Text = Strings.Fill(U.Rush.Wait, { time = time })
+		rushButton.BackgroundColor3 = C.Locked
+		rushWaitText = Strings.Fill(U.Rush.NotReady, { time = time })
+	else
+		rushState.Text = U.Rush.Ready
+		rushButton.BackgroundColor3 = C.Gold
+		rushWaitText = ""
+	end
+	rushButton.AutoButtonColor = rushIsReady
+	-- Fête en même temps : un seul multiplicateur compte (le plus fort, jamais leur produit).
+	rushHelp.Text = if RefonteView.BoostLeft("Party") > 0 then U.Rush.PartyHelp else U.Rush.Help
+end
 
 local function describe(child: Instance): Target?
 	if not child:IsA("Model") then
@@ -200,6 +260,9 @@ local function render()
 	moveButton.Size = colorsButton.Size
 	moveButton.Position = UDim2.new(if both then 0.5 else 0, if both then 6 else 0, 0, 120 + MAX_LINES * ROW_H)
 	local spec = UpgradeRules.Target(target.stepKind)
+	-- DEC-068 : le bouton « Coup de feu » prend la place libre sous les lignes du guichet (2 lignes sur 5 emplacements).
+	rushButton.Position = UDim2.fromOffset(0, 16 + (if spec then math.min(#spec.lines, MAX_LINES) else 0) * ROW_H)
+	refreshRush()
 	if spec == nil then
 		-- B6 : bâtiment sur emplacement sans sous-améliorations : seulement « Déplacer (gratuit) ».
 		win.title.Text = (U.Kinds :: any)[target.kind] or target.kind
@@ -268,6 +331,11 @@ local function render()
 		local done = UpgradeRules.LevelSteps(spec, lines)
 		levelText.Text =
 			Strings.Fill(U.LevelBar, { level = nextLevel.level, done = done, total = nextLevel.stepsRequired })
+		-- DEC-068 : effet du niveau (guichet), à la suite de la barre. Rien pour les autres bâtiments.
+		local effectText = if target.kind == "Counter" then levelEffectText(nextLevel.effect) else ""
+		if effectText ~= "" then
+			levelText.Text ..= U.LevelEffect.Join .. effectText
+		end
 		local fill = levelBar:FindFirstChild("Fill") :: Frame?
 		if fill then
 			local share = if nextLevel.stepsRequired > 0 then math.clamp(done / nextLevel.stepsRequired, 0, 1) else 1
@@ -408,6 +476,60 @@ local function build(playerGui: Instance)
 		end)
 		rows[index] = row
 	end
+	-- DEC-068 : « Coup de feu au guichet » : nom à gauche, état à droite, mention dessous. Croix Bas depuis la dernière
+	-- ligne, Croix = lancer ; indisponible, il dit pourquoi (jamais muet).
+	rushButton = RefonteKit.Button(win.body, "", C.Gold, {
+		Name = "Rush",
+		Position = UDim2.fromOffset(0, 16 + 2 * ROW_H),
+		Size = UDim2.new(1, 0, 0, 84),
+		TextColor3 = C.NightDeep,
+		Visible = false,
+		Selectable = false,
+		ZIndex = 24,
+	})
+	Components.label(rushButton, {
+		Name = "Title",
+		Position = UDim2.fromOffset(12, 6),
+		Size = UDim2.new(1, -190, 0, 30),
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.NightDeep,
+		Text = U.Rush.Title,
+		ZIndex = 25,
+	}, 24)
+	rushState = Components.label(rushButton, {
+		Name = "State",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 6),
+		Size = UDim2.fromOffset(170, 30),
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.NightDeep,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 25,
+	}, 24)
+	rushHelp = Components.label(rushButton, {
+		Name = "Help",
+		Position = UDim2.fromOffset(12, 38),
+		Size = UDim2.new(1, -24, 0, 40),
+		TextColor3 = C.NightDeep,
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		ZIndex = 25,
+	}, 18)
+	rushButton.Activated:Connect(function()
+		if current == nil then
+			return
+		end
+		refreshRush()
+		if not rushIsReady then
+			-- Encore actif ou en attente : dire pourquoi et combien de temps, sans rien envoyer.
+			Feedback.Play("Refuse", { gui = rushButton })
+			if rushWaitText ~= "" then
+				Components.call(deps.hud, "Toast", rushWaitText)
+			end
+			return
+		end
+		send("BoostActivate", "Rush")
+	end)
 	levelBar = make("Frame", {
 		Name = "LevelBar",
 		Position = UDim2.fromOffset(0, 24 + MAX_LINES * ROW_H),
@@ -556,11 +678,22 @@ function UpgradePanel.Init(dependencies: Deps)
 			render()
 		end
 	end)
+	for _, name in { ATTR.RushEndsAt, ATTR.RushReadyAt, ATTR.PartyEndsAt } do
+		player:GetAttributeChangedSignal(name):Connect(function()
+			if window and window.isOpen() then
+				refreshRush()
+			end
+		end)
+	end
 	task.spawn(function()
 		while started do
 			local ok, err = pcall(step)
 			if not ok then
 				warn(`[UpgradePanel] {err}`)
+			end
+			-- Minuteur du Coup de feu (Actif · 1:42 / Encore 7:30) tant que le panneau est ouvert.
+			if window and window.isOpen() then
+				pcall(refreshRush)
 			end
 			task.wait(TICK)
 		end
@@ -597,6 +730,26 @@ end
 -- Réponses : StepBuy, BuildUpgrade.
 function UpgradePanel.OnResult(result: any)
 	pending = false
+	-- DEC-068 : BoostActivate("Rush") (routée ici par UI/Refonte). ok : son d'activation et message ; sinon, refus précis.
+	if result.action == "BoostActivate" then
+		if result.ok then
+			Feedback.Play("BoostOn", { gui = rushButton })
+			Components.call(deps.hud, "Toast", U.Rush.On)
+		else
+			Feedback.Play("Refuse")
+			local code = result.error
+			local _, left = RefonteView.RushState()
+			local text = if code == "Busy"
+				then U.Rush.Busy
+				elseif code == "NotReady" then Strings.Fill(U.Rush.NotReady, { time = RefonteView.MinSec(left) })
+				elseif code == "NotOwner" then U.Rush.NotOwner
+				elseif code == "NotLoaded" then U.Rush.NotLoaded
+				else Strings.RefonteError(code)
+			Components.call(deps.hud, "Toast", text)
+		end
+		task.delay(0.15, refreshRush)
+		return
+	end
 	if window == nil or not window.isOpen() then
 		return
 	end

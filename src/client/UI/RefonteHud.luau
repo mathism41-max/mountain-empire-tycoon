@@ -126,6 +126,7 @@ local skiersText: TextLabel
 local skiersDelta: TextLabel
 local boostLabels: { [string]: TextLabel } = {}
 local boostGifts: { [string]: Frame } = {}
+local rushChip: TextLabel? = nil -- DEC-068 : « Coup de feu 1:42 », sous les tuiles de boosts, seulement pendant l'effet
 local guideChip: Frame? = nil -- lot V1-G : « Le Guide des Neiges est dans ta station » (attribut GuideVisitLeft)
 local board: Frame
 local boardTitle: TextLabel
@@ -428,6 +429,26 @@ local function refreshBoosts()
 		end
 	end
 	refreshBoostKeys()
+	-- Coup de feu (DEC-068) : minuteur « 1:42 » pendant l'effet ; en Lanterne les dernières secondes, en Givre si la Fête
+	-- (×2) est active en même temps (c'est elle qui compte).
+	local chip = rushChip
+	if chip then
+		local state, left = RefonteView.RushState()
+		local active = state == "Active"
+		if active then
+			chip.Text = Strings.Fill(S.Hud.RushChip, { time = RefonteView.MinSec(left) })
+			chip.TextColor3 = if left <= BOOST_WARN_SECONDS
+				then C.Lantern
+				elseif RefonteView.BoostLeft("Party") > 0 then C.Frost
+				else C.Gold
+		end
+		if chip.Visible ~= active then
+			chip.Visible = active
+			if active then
+				Feedback.Play("HudPop", { gui = chip })
+			end
+		end
+	end
 	-- Fête : contour doré du solde pendant l'effet (REFONTE §7).
 	local stroke = balanceFrame:FindFirstChild("Wood") :: UIStroke?
 	if stroke then
@@ -690,6 +711,29 @@ local function build(playerGui: Instance)
 		})
 		boostLabels[kind] = label
 	end
+	-- DEC-068 : Coup de feu au guichet (boost gratuit sans tuile : il se lance depuis le guichet). Compteur de la même
+	-- forme que les étiquettes de boosts, sous la dernière ; caché hors effet.
+	local chip = Components.label(parent, {
+		Name = "RushChip",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -MARGIN_X, 0, HudLayout.BoostY(#BOOST_KINDS + 1)),
+		Size = UDim2.fromOffset(RIGHT_W, BOOST_LABEL_H + 4),
+		BackgroundColor3 = C.NightDeep,
+		BackgroundTransparency = 0.15,
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.Gold,
+		TextWrapped = false,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Visible = false,
+	}, 20)
+	make("UIPadding", {
+		PaddingLeft = UDim.new(0, 8),
+		PaddingRight = UDim.new(0, 8),
+		PaddingTop = UDim.new(0, 2),
+		PaddingBottom = UDim.new(0, 2),
+	}, chip)
+	Components.corner(chip, 0.4)
+	rushChip = chip
 
 	-- Planche « Réveil de la station » (haut centre) + prochain achat (guidage permanent).
 	-- Largeur et positions internes posées par layoutBoard (HudLayout.Board : 600 px jusqu'à 110 %, puis plus étroite).
@@ -1003,6 +1047,7 @@ function RefonteHud.Init(dependencies: Deps)
 		[ATTR.BoostStock] = refreshBoosts,
 		[ATTR.PartyEndsAt] = refreshBoosts,
 		[ATTR.SpeedEndsAt] = refreshBoosts,
+		[ATTR.RushEndsAt] = refreshBoosts,
 		[ATTR.DailyReadyAt] = refreshGiftDot,
 		[ATTR.DailyNextDay] = refreshBoosts, -- « Cadeau jour 6 » d'un boost épuisé
 		[ATTR.GuideVisitLeft] = refreshGuide, -- lot V1-G : visite du Guide des Neiges en cours
@@ -1153,6 +1198,9 @@ local function obstacles(): { GuiObject }
 	end
 	for _, label in boostLabels do
 		table.insert(list, label)
+	end
+	if rushChip then
+		table.insert(list, rushChip)
 	end
 	return list
 end

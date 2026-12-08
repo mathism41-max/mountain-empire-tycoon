@@ -1485,6 +1485,7 @@ Strings.Refonte = table.freeze({
 		Build = "Construire", -- B6, partie 4 : tuile bas droite (Triangle / B), après le carnet d'Émile
 		Party = "Fête ×2",
 		Speed = "Vitesse",
+		RushChip = "Coup de feu {time}", -- DEC-068 : compteur pendant le Coup de feu (sous les boosts)
 		Awakening = "Réveil de la station",
 		Level = "Niv. {level}",
 		LevelUp = "Niveau {level} ! +{points} ❄",
@@ -1715,6 +1716,30 @@ Strings.Refonte = table.freeze({
 		LevelNeed = "Encore {left} pastilles pour le niveau {level}",
 		LevelNeedOne = "Encore 1 pastille pour le niveau {level}",
 		LevelLocked = "Remplis d'abord la barre du niveau.",
+		-- DEC-068 : effet du niveau suivant du guichet (Config : CounterPatience+5, CounterSpeed+0.05), à la suite de
+		-- « Niveau n : x / N ». Deux effets : formes courtes jointes (« +5 s et +5 % »).
+		LevelEffect = table.freeze({
+			CounterPatience = "+{n} s de patience",
+			CounterSpeed = "+{n} % de vitesse",
+			CounterPatienceShort = "+{n} s",
+			CounterSpeedShort = "+{n} %",
+			And = " et ",
+			Join = " · ",
+		}),
+		-- DEC-068 : bouton « Coup de feu au guichet » (BoostActivate("Rush"), gratuit, sans Robux).
+		Rush = table.freeze({
+			Title = "Coup de feu au guichet",
+			Help = "×1,5 sur les achats des skieurs pendant 2 min, gratuit",
+			PartyHelp = "La Fête (×2) est active : c'est elle qui compte.",
+			Ready = "Prêt",
+			Active = "Actif · {time}",
+			Wait = "Encore {time}",
+			On = "Coup de feu ! Les skieurs dépensent ×1,5",
+			Busy = "Le Coup de feu est déjà en cours.",
+			NotReady = "Pas encore prêt : encore {time}.",
+			NotOwner = "Le Coup de feu se lance dans ta propre vallée.",
+			NotLoaded = "Ta station se charge encore, patiente un instant.",
+		}),
 		LineFull = "Cette ligne est complète.",
 		-- Compteur des lignes de plus de 10 pastilles (UI/StepBar).
 		StepCount = "{count} / {total}",

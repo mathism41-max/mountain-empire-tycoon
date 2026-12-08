@@ -302,6 +302,9 @@ local function onResult(result: any)
 		return
 	end
 	local owner = OWNERS[result.action]
+	if result.action == "BoostActivate" and result.boost == "Rush" then
+		owner = "Upgrade" -- DEC-068 : Coup de feu au guichet (bouton du panneau d'amélioration), pas le cadeau du jour
+	end
 	if owner == nil then
 		return
 	end
