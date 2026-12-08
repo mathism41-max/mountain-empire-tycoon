@@ -1,0 +1,37 @@
+{
+ "name": "MET_Village_Igloo",
+ "triangles": 397,
+ "parts": {
+  "MET_Village_Igloo_Anchor": 8,
+  "MET_Village_Igloo_FabricCream": 12,
+  "MET_Village_Igloo_Glass": 24,
+  "MET_Village_Igloo_Ice": 101,
+  "MET_Village_Igloo_Snow": 68,
+  "MET_Village_Igloo_SnowShade": 184
+ },
+ "size_studio": [
+  10.0,
+  6.0,
+  10.0
+ ],
+ "markers": {
+  "Lights_1": [
+   0.0,
+   1.6,
+   -3.4
+  ],
+  "Entry": [
+   0.0,
+   0.0,
+   -5.6
+  ]
+ },
+ "colliders": [
+  "Dome",
+  "DomeTop",
+  "TunnelL",
+  "TunnelR",
+  "TunnelTop"
+ ],
+ "date": "2026-12-08"
+}

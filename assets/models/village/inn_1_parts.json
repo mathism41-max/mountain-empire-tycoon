@@ -1,0 +1,80 @@
+{
+ "name": "MET_Village_Inn_1",
+ "triangles": 2674,
+ "parts": {
+  "MET_Village_Inn_1_Anchor": 8,
+  "MET_Village_Inn_1_Bark": 140,
+  "MET_Village_Inn_1_Concrete": 344,
+  "MET_Village_Inn_1_Glass": 192,
+  "MET_Village_Inn_1_Iron": 276,
+  "MET_Village_Inn_1_Light": 24,
+  "MET_Village_Inn_1_PisteBlue": 68,
+  "MET_Village_Inn_1_Red": 33,
+  "MET_Village_Inn_1_Snow": 300,
+  "MET_Village_Inn_1_SnowShade": 60,
+  "MET_Village_Inn_1_Stone": 180,
+  "MET_Village_Inn_1_Timber": 168,
+  "MET_Village_Inn_1_WoodDark": 240,
+  "MET_Village_Inn_1_WoodLight": 608,
+  "MET_Village_Inn_1_Yellow": 33
+ },
+ "size_studio": [
+  56.0,
+  32.0,
+  40.0
+ ],
+ "markers": {
+  "Lights_1": [
+   -3.0,
+   4.6,
+   -7.05
+  ],
+  "Lights_2": [
+   3.0,
+   4.6,
+   -7.05
+  ],
+  "Scaffold_1": [
+   -8.0,
+   0.0,
+   14.12
+  ],
+  "Scaffold_2": [
+   8.0,
+   0.0,
+   14.12
+  ],
+  "Scaffold_3": [
+   -24.12,
+   0.0,
+   5.0
+  ],
+  "Scaffold_4": [
+   24.12,
+   0.0,
+   5.0
+  ],
+  "Pile_1": [
+   -17.5,
+   0.0,
+   -14.5
+  ],
+  "Pile_2": [
+   17.5,
+   0.0,
+   -14.5
+  ],
+  "Door": [
+   0.0,
+   0.0,
+   -8.4
+  ]
+ },
+ "colliders": [
+  "Body",
+  "Step",
+  "SkiRack",
+  "Firewood"
+ ],
+ "date": "2026-12-08"
+}

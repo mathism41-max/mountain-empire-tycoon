@@ -1,0 +1,147 @@
+{
+ "name": "MET_Village_Resto_2",
+ "triangles": 2316,
+ "parts": {
+  "MET_Village_Resto_2_Anchor": 8,
+  "MET_Village_Resto_2_Bark": 60,
+  "MET_Village_Resto_2_Concrete": 124,
+  "MET_Village_Resto_2_Fabric": 144,
+  "MET_Village_Resto_2_FabricCream": 144,
+  "MET_Village_Resto_2_Fire_Light": 32,
+  "MET_Village_Resto_2_Iron": 200,
+  "MET_Village_Resto_2_Snow": 236,
+  "MET_Village_Resto_2_Stone": 60,
+  "MET_Village_Resto_2_Timber": 480,
+  "MET_Village_Resto_2_White": 192,
+  "MET_Village_Resto_2_WoodLight": 636
+ },
+ "size_studio": [
+  40.0,
+  27.0,
+  32.0
+ ],
+ "markers": {
+  "Seat_1": [
+   -10.8,
+   2.3,
+   -4.05
+  ],
+  "Seat_2": [
+   -7.6,
+   2.3,
+   -4.05
+  ],
+  "Seat_3": [
+   -10.8,
+   2.3,
+   -7.95
+  ],
+  "Seat_4": [
+   -7.6,
+   2.3,
+   -7.95
+  ],
+  "Seat_5": [
+   -10.8,
+   2.3,
+   -9.45
+  ],
+  "Seat_6": [
+   -7.6,
+   2.3,
+   -9.45
+  ],
+  "Seat_7": [
+   -10.8,
+   2.3,
+   -13.35
+  ],
+  "Seat_8": [
+   -7.6,
+   2.3,
+   -13.35
+  ],
+  "Seat_9": [
+   7.2,
+   2.3,
+   -4.05
+  ],
+  "Seat_10": [
+   10.4,
+   2.3,
+   -4.05
+  ],
+  "Seat_11": [
+   7.2,
+   2.3,
+   -7.95
+  ],
+  "Seat_12": [
+   10.4,
+   2.3,
+   -7.95
+  ],
+  "Seat_13": [
+   7.2,
+   2.3,
+   -9.45
+  ],
+  "Seat_14": [
+   10.4,
+   2.3,
+   -9.45
+  ],
+  "Seat_15": [
+   7.2,
+   2.3,
+   -13.35
+  ],
+  "Seat_16": [
+   10.4,
+   2.3,
+   -13.35
+  ],
+  "Brazier_1": [
+   -4.6,
+   4.2,
+   -8.7
+  ],
+  "Brazier_2": [
+   4.6,
+   4.2,
+   -8.7
+  ],
+  "Smoke_2": [
+   -17.15,
+   15.6,
+   -8.5
+  ],
+  "Lights_4": [
+   -15.0,
+   1.8,
+   -8.5
+  ],
+  "Steps": [
+   0.0,
+   0.0,
+   -16.2
+  ]
+ },
+ "colliders": [
+  "RailFrontL",
+  "RailFrontR",
+  "RailRight",
+  "RailLeft",
+  "RailLeft2",
+  "Table_1",
+  "Table_2",
+  "Table_3",
+  "Table_4",
+  "Brazier_1",
+  "Brazier_2",
+  "Fireplace",
+  "Chimney",
+  "Deck"
+ ],
+ "date": "2026-12-08"
+}

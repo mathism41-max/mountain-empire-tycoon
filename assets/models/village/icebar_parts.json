@@ -1,0 +1,99 @@
+{
+ "name": "MET_Village_IceBar",
+ "triangles": 1240,
+ "parts": {
+  "MET_Village_IceBar_Anchor": 8,
+  "MET_Village_IceBar_BarGlow_Glow": 48,
+  "MET_Village_IceBar_FabricCream": 112,
+  "MET_Village_IceBar_GlassDark": 120,
+  "MET_Village_IceBar_Ice": 568,
+  "MET_Village_IceBar_Iron": 156,
+  "MET_Village_IceBar_Light": 24,
+  "MET_Village_IceBar_Snow": 64,
+  "MET_Village_IceBar_SnowPack": 44,
+  "MET_Village_IceBar_SnowShade": 24,
+  "MET_Village_IceBar_Timber": 24,
+  "MET_Village_IceBar_WoolBrown": 48
+ },
+ "size_studio": [
+  16.0,
+  7.0,
+  12.0
+ ],
+ "markers": {
+  "Seat_1": [
+   -3.9,
+   2.55,
+   -2.3
+  ],
+  "Seat_2": [
+   -1.3,
+   2.55,
+   -2.3
+  ],
+  "Seat_3": [
+   1.3,
+   2.55,
+   -2.3
+  ],
+  "Seat_4": [
+   3.9,
+   2.55,
+   -2.3
+  ],
+  "Seat_5": [
+   -6.7,
+   2.1,
+   1.0
+  ],
+  "Seat_6": [
+   -6.7,
+   2.1,
+   -1.8
+  ],
+  "Seat_7": [
+   6.7,
+   2.1,
+   1.0
+  ],
+  "Seat_8": [
+   6.7,
+   2.1,
+   -1.8
+  ],
+  "Lights_2": [
+   -7.1,
+   5.65,
+   -5.0
+  ],
+  "Lights_3": [
+   7.1,
+   5.65,
+   -5.0
+  ],
+  "Lights_1": [
+   0.0,
+   2.3,
+   -1.4
+  ],
+  "Server": [
+   0.0,
+   0.3,
+   2.4
+  ]
+ },
+ "colliders": [
+  "Stool_1",
+  "Stool_2",
+  "Stool_3",
+  "Stool_4",
+  "BenchL",
+  "BenchR",
+  "Lantern_2",
+  "Lantern_3",
+  "Floor",
+  "Wall",
+  "Counter"
+ ],
+ "date": "2026-12-08"
+}

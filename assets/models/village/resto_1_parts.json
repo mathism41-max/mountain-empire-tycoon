@@ -1,0 +1,77 @@
+{
+ "name": "MET_Village_Resto_1",
+ "triangles": 3130,
+ "parts": {
+  "MET_Village_Resto_1_Anchor": 8,
+  "MET_Village_Resto_1_Bark": 140,
+  "MET_Village_Resto_1_Concrete": 448,
+  "MET_Village_Resto_1_Glass": 192,
+  "MET_Village_Resto_1_Iron": 276,
+  "MET_Village_Resto_1_Light": 24,
+  "MET_Village_Resto_1_Plaster": 22,
+  "MET_Village_Resto_1_Roof": 112,
+  "MET_Village_Resto_1_Sign_WoodLight": 44,
+  "MET_Village_Resto_1_Snow": 472,
+  "MET_Village_Resto_1_SnowShade": 252,
+  "MET_Village_Resto_1_Steel": 62,
+  "MET_Village_Resto_1_Stone": 132,
+  "MET_Village_Resto_1_Timber": 552,
+  "MET_Village_Resto_1_WoodDark": 140,
+  "MET_Village_Resto_1_WoodLight": 254
+ },
+ "size_studio": [
+  40.0,
+  27.0,
+  32.0
+ ],
+ "markers": {
+  "Sign": [
+   0.0,
+   8.9,
+   -2.465
+  ],
+  "Lights_1": [
+   -2.9,
+   4.5,
+   -3.05
+  ],
+  "Lights_2": [
+   2.9,
+   4.5,
+   -3.05
+  ],
+  "Steam": [
+   15.0,
+   11.0,
+   9.5
+  ],
+  "Lights_3": [
+   15.3,
+   3.6,
+   2.0
+  ],
+  "Smoke_1": [
+   -6.0,
+   24.2,
+   9.5
+  ],
+  "Door": [
+   0.0,
+   0.0,
+   -4.2
+  ],
+  "Pile_1": [
+   9.0,
+   0.0,
+   -9.5
+  ]
+ },
+ "colliders": [
+  "Hall",
+  "Kitchen",
+  "Step",
+  "Firewood",
+  "MenuBoard"
+ ],
+ "date": "2026-12-08"
+}

@@ -1,0 +1,42 @@
+{
+ "name": "MET_Village_Inn_2",
+ "triangles": 2572,
+ "parts": {
+  "MET_Village_Inn_2_Anchor": 8,
+  "MET_Village_Inn_2_Concrete": 96,
+  "MET_Village_Inn_2_Glass": 180,
+  "MET_Village_Inn_2_Snow": 312,
+  "MET_Village_Inn_2_SnowShade": 128,
+  "MET_Village_Inn_2_Timber": 276,
+  "MET_Village_Inn_2_WoodDark": 348,
+  "MET_Village_Inn_2_WoodLight": 1224
+ },
+ "size_studio": [
+  56.0,
+  32.0,
+  40.0
+ ],
+ "markers": {
+  "Balcony": [
+   0.0,
+   10.8,
+   -7.5
+  ],
+  "Lights_3": [
+   -12.1,
+   14.0,
+   -6.6
+  ],
+  "Lights_4": [
+   12.1,
+   14.0,
+   -6.6
+  ]
+ },
+ "colliders": [
+  "Body",
+  "BalconyDeck",
+  "BalconyRail"
+ ],
+ "date": "2026-12-08"
+}

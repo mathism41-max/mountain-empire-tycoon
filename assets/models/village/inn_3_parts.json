@@ -1,0 +1,74 @@
+{
+ "name": "MET_Village_Inn_3",
+ "triangles": 2636,
+ "parts": {
+  "MET_Village_Inn_3_Anchor": 8,
+  "MET_Village_Inn_3_Concrete": 184,
+  "MET_Village_Inn_3_Garland_Light": 336,
+  "MET_Village_Inn_3_Glass": 48,
+  "MET_Village_Inn_3_Iron": 204,
+  "MET_Village_Inn_3_Light": 24,
+  "MET_Village_Inn_3_Roof": 352,
+  "MET_Village_Inn_3_Sign_WoodLight": 44,
+  "MET_Village_Inn_3_Snow": 600,
+  "MET_Village_Inn_3_SnowShade": 240,
+  "MET_Village_Inn_3_Stone": 48,
+  "MET_Village_Inn_3_Timber": 396,
+  "MET_Village_Inn_3_WoodDark": 56,
+  "MET_Village_Inn_3_WoodLight": 96
+ },
+ "size_studio": [
+  56.0,
+  32.0,
+  40.0
+ ],
+ "markers": {
+  "Lights_5": [
+   -11.0,
+   24.6,
+   -4.5
+  ],
+  "Lights_6": [
+   11.0,
+   24.6,
+   -4.5
+  ],
+  "Smoke_1": [
+   -14.0,
+   29.8,
+   7.0
+  ],
+  "Smoke_2": [
+   14.0,
+   29.8,
+   7.0
+  ],
+  "Sign": [
+   0.0,
+   8.65,
+   -13.46
+  ],
+  "Lights_7": [
+   -4.0,
+   5.175,
+   -13.85
+  ],
+  "Lights_8": [
+   4.0,
+   5.175,
+   -13.85
+  ],
+  "Lights_9": [
+   0.0,
+   17.75,
+   -7.0
+  ]
+ },
+ "colliders": [
+  "PorchPostL",
+  "PorchPostR",
+  "Roof",
+  "Porch"
+ ],
+ "date": "2026-12-08"
+}

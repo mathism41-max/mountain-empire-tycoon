@@ -1,0 +1,26 @@
+{
+ "name": "MET_Village_StreetLamp",
+ "triangles": 176,
+ "parts": {
+  "MET_Village_StreetLamp_Anchor": 8,
+  "MET_Village_StreetLamp_Glass": 12,
+  "MET_Village_StreetLamp_Iron": 156
+ },
+ "size_studio": [
+  2.0,
+  10.0,
+  2.0
+ ],
+ "markers": {
+  "Lights_1": [
+   0.0,
+   7.55,
+   -0.66
+  ]
+ },
+ "colliders": [
+  "Base",
+  "Pole"
+ ],
+ "date": "2026-12-08"
+}

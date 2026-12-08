@@ -1,0 +1,92 @@
+{
+ "name": "MET_Village_Bandstand",
+ "triangles": 2500,
+ "parts": {
+  "MET_Village_Bandstand_Anchor": 8,
+  "MET_Village_Bandstand_Concrete": 212,
+  "MET_Village_Bandstand_Iron": 498,
+  "MET_Village_Bandstand_Light": 48,
+  "MET_Village_Bandstand_Roof": 14,
+  "MET_Village_Bandstand_Snow": 214,
+  "MET_Village_Bandstand_SnowShade": 176,
+  "MET_Village_Bandstand_Stone": 28,
+  "MET_Village_Bandstand_Timber": 672,
+  "MET_Village_Bandstand_WoodLight": 630
+ },
+ "size_studio": [
+  20.0,
+  18.5,
+  20.0
+ ],
+ "markers": {
+  "Lights_1": [
+   4.313,
+   8.5,
+   -4.313
+  ],
+  "Lights_2": [
+   -4.313,
+   8.5,
+   -4.313
+  ],
+  "Lights_3": [
+   -4.313,
+   8.5,
+   4.313
+  ],
+  "Lights_4": [
+   4.313,
+   8.5,
+   4.313
+  ],
+  "Musician_1": [
+   -2.314,
+   2.0,
+   2.758
+  ],
+  "Musician_2": [
+   0.0,
+   2.0,
+   3.6
+  ],
+  "Musician_3": [
+   2.314,
+   2.0,
+   2.758
+  ],
+  "Music": [
+   0.0,
+   6.0,
+   0.0
+  ],
+  "Steps": [
+   0.0,
+   0.0,
+   -10.945
+  ]
+ },
+ "colliders": [
+  "Post_1",
+  "Post_2",
+  "Post_3",
+  "Post_4",
+  "Post_5",
+  "Post_6",
+  "Post_7",
+  "Post_8",
+  "Rail_1",
+  "Rail_3",
+  "Rail_4",
+  "Rail_5",
+  "Rail_6",
+  "Rail_7",
+  "Rail_8",
+  "Base_1",
+  "Base_2",
+  "Base_3",
+  "Base_4",
+  "Step_1",
+  "Step_2"
+ ],
+ "date": "2026-12-08"
+}
