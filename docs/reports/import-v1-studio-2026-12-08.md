@@ -12,3 +12,12 @@ Statut : **envoyés sur Roblox** (14 envois Open Cloud, type Model, créateur 12
 | MET_Hotel_1 / 2 / 3 | 111886559396993 / 123031136965174 / 105581048343685 |
 | MET_NPC_Instructor_A | 89268414509176 |
 | MET_NPC_Inspector_A | 139513283082728 |
+
+## Import dans MET_Sandbox (statut : **importé dans Studio**, place v249)
+
+- `insert_asset` puis `FinishImport` sur les 14 modèles. Les tailles sont exactement celles des fiches. Les modèles sont rangés dans `ReplicatedStorage.MET_Assets.{School, AltBar, Treehouse, Hotel, Characters}`. Les dossiers School, AltBar, Treehouse et Hotel ont été créés pour l'occasion.
+- J'ai lancé les scripts de finition `finish_v1_{school,beginner,altbar,treehouse,hotel}_studio.luau` et `finish_p9_studio.luau` pour les 2 PNJ, sans erreur. Je les ai passés par un dossier Rojo temporaire, retiré ensuite. Chaque modèle a ses `Colliders` et ses `Markers`, et les SurfaceAppearance sont posées (de 2 à 4 par modèle, aucune sur le tapis, comme prévu).
+- La corde de la cabane est bien en #9C8560 Fabric : `apply_palette_studio.luau` n'a pas été nécessaire. Les PNJ portent `Archetype` = Instructor / Inspector et `SoleHeight` 0,13.
+- Contrôle visuel : j'ai empilé les étapes de chaque bâtiment sur un même pivot, dans un aperçu temporaire aujourd'hui supprimé. L'école, le bar, la cabane (sur ses pins) et l'hôtel s'affichent sans trou.
+- **Reste pour le code (V1-4)** : la grue et les pièces `*_Worksite_*` de l'hôtel restent visibles quand les 3 étapes sont posées. Le code doit les cacher à l'étape 3, comme le prévoit la fiche de l'hôtel.
+- Non vérifié en jeu : le branchement de ces modèles sur les plaques, que les lots V1-2 à V1-4 doivent faire.
