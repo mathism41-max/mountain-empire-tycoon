@@ -1,0 +1,21 @@
+{
+ "name": "MET_Building_Cafe_L2_Trim",
+ "triangles": 878,
+ "parts": {
+  "MET_Building_Cafe_L2_Trim_Anchor": 8,
+  "MET_Building_Cafe_L2_Trim_Garland_Light": 80,
+  "MET_Building_Cafe_L2_Trim_Snow": 188,
+  "MET_Building_Cafe_L2_Trim_WoodLight": 602
+ },
+ "size_studio": [
+  24.27,
+  17.06,
+  15.94
+ ],
+ "markers": {},
+ "colliders": [
+  "LanternPostL",
+  "LanternPostR"
+ ],
+ "date": "2026-12-08"
+}

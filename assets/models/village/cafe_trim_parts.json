@@ -1,0 +1,18 @@
+{
+ "name": "MET_Village_Cafe_Trim",
+ "triangles": 826,
+ "parts": {
+  "MET_Village_Cafe_Trim_Anchor": 8,
+  "MET_Village_Cafe_Trim_Garland_Light": 96,
+  "MET_Village_Cafe_Trim_Snow": 112,
+  "MET_Village_Cafe_Trim_WoodLight": 610
+ },
+ "size_studio": [
+  28.0,
+  24.0,
+  22.0
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-08"
+}

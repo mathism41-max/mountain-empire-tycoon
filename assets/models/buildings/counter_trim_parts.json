@@ -1,0 +1,18 @@
+{
+ "name": "MET_Building_Counter_Trim",
+ "triangles": 780,
+ "parts": {
+  "MET_Building_Counter_Trim_Anchor": 8,
+  "MET_Building_Counter_Trim_Garland_Light": 80,
+  "MET_Building_Counter_Trim_Snow": 128,
+  "MET_Building_Counter_Trim_WoodLight": 564
+ },
+ "size_studio": [
+  13.0,
+  9.0,
+  14.0
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-08"
+}

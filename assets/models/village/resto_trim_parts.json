@@ -1,0 +1,18 @@
+{
+ "name": "MET_Village_Resto_Trim",
+ "triangles": 1564,
+ "parts": {
+  "MET_Village_Resto_Trim_Anchor": 8,
+  "MET_Village_Resto_Trim_Garland_Light": 112,
+  "MET_Village_Resto_Trim_Snow": 296,
+  "MET_Village_Resto_Trim_WoodLight": 1148
+ },
+ "size_studio": [
+  40.0,
+  27.0,
+  32.0
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-08"
+}
