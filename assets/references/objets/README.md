@@ -91,3 +91,17 @@ Images faites par le créateur avec ChatGPT (01 à 26, prompt dans `PROMPT_CHATG
 | 75_grand-chalet-etapes.jpg | Grand chalet en 6 étapes de construction (fondations en pierre, plancher et charpente, murs du rez-de-chaussée, étages et balcons, toit et cheminées, chalet fini et éclairé) | **DEC-057** : guide de la construction bloc par bloc |
 | 76_grand-chalet-interieur.jpg | Intérieur du grand chalet (cheminée en pierre, baie, mezzanine, lustre, coin lecture) | **DEC-057** ; compléter avec 55 (kit mobilier) |
 | 77_place-du-village.jpg | Place du village (chalets à boutiques, fontaine gelée, kiosque, lampadaire, sapin décoré) | Village (DEC-043, DEC-057). **Enseignes en jeu : « Boutiques » et « Café »**, pas « SHOPS » / « CAFES » |
+| 78_boulangerie-du-col.jpg | Boulangerie du col (face, côté, 3/4 ; enseigne, vitrine, auvent rayé, banc) | Village. Pas de texte de marque en jeu (DEC-050) |
+| 79_fromagerie-alpages.jpg | Fromagerie des alpages (meules en vitrine, cloches, ardoise, tonneaux) | Village. **Enseigne : remplacer le pain dessiné par une meule** (demande du créateur) |
+| 80_mairie-village.jpg | Mairie du village (clocheton à horloge, balcon, perron, panneau d'affichage) | Village. Bannières : montagne seule, sans marque |
+| 81_maisons-habitants.jpg, 81_maisons-habitants_v2.jpg | Maisons d'habitants (rondins, pierre, colombages ; boîte aux lettres, bûcher, porte) | Village : variété de maisons |
+| 82_pont-pierre-torrent.jpg | Pont de pierre et torrent gelé (lanternes, glace, pierres) | Village / décor |
+| 83_gare-historique-emile.jpg | Gare historique d'Émile, abandonnée puis rénovée en musée | Histoire (D13). Enseignes en jeu à valider avec la bible narrative |
+| 84_vieille-cabine-1960.jpg | Vieille cabine verte des années 1960 (n° 1, suspente, poignée) | Histoire, vestiges d'Émile |
+| 85_objets-histoire.jpg | Objets de l'histoire (enveloppe à cachet, lettre, journal en cuir, carte ancienne, photo ancienne, lanterne en laiton) | Histoire, chapitres 1 à 7 (photo et carte : CHAPITRES_02_07) |
+| 86_lueur-bleue-sommet.jpg | La Lueur bleue au sommet, de nuit (vue large du village, gros plan, halo) | Histoire (Marcel allume la Lueur, DEC-031) |
+| 87_station-rivale-darmont.jpg | Station rivale Darmont Resorts, jour et nuit | Histoire ch. 6 (DEC-066 : décor à l'horizon). **Volontairement froide** (béton, verre) en contraste avec la station du joueur |
+| 88_caverne-glace-sommet.jpg | Caverne de glace du sommet (entrée, intérieur, passerelle, lanterne), petite image (512 px) | Histoire, secret du sommet |
+| 89_storyboard-cinematique.jpg | Storyboard d'une cinématique en 7 plans, style dessin | Guide de plans seulement : **plan 1 : prendre Émile (planche 56), plan 5 : prendre Marcel (planche 57)** ; pas de texte de marque |
+| 90_icones-interface.jpg, 90_icones-interface_v1.jpg | Icônes d'interface (construire, station, pistes, personnel, boosts…) | **Archive seulement : le créateur garde l'interface actuelle** |
+| 91_recompense-quotidienne-coffres.jpg | Récompense sur 7 jours et 3 coffres (bois, fer, doré à flocon) | **Les 3 coffres sont gardés ; usage décidé plus tard** (pas forcément la récompense quotidienne). Pièces en €, montants indicatifs seulement (D11) |
