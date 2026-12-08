@@ -654,7 +654,7 @@ local SPOT_LIST: { SpotSpec } = {
 	spot("Shop_2", "Shop", 72, -30, 6, 16, 16, "Front"),
 	spot("Shop_3", "Shop", 25, -95, 12, 16, 16, "Front"),
 	spot("Shop_4", "Shop", -25, -45, 18, 16, 16, "Front"),
-	spot("Sled_A", "Sled", -105, -50, 0, 20, 60, "Front"),
+	spot("Sled_A", "Sled", -104, -50, 0, 20, 60, "Front"),
 	spot("Sled_B", "Sled", 140, -60, 0, 20, 60, "Front"),
 	spot("School_A", "School", -75, -75, 6, 48, 40, "Front"), -- V1-2 (2026-12-08) : cran 18 -> 6, façade vers le terrain des débutants
 	spot("School_B", "School", -130, -101, 12, 48, 40, "Front"), -- V1-2 : (100 ; -85) cran 6 -> (-130 ; -101) cran 12, au pied du terrain
