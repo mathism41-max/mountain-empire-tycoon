@@ -1,25 +1,28 @@
 --!strict
--- MovementController : sprint maintenu (DEC-061) : lit la touche (L3, Maj gauche, bouton tactile), décide s'il est permis ici, et envoie l'INTENTION SprintSet au serveur, qui fixe la vitesse. Propriétaire : lead-luau-developer.
+-- MovementController : course SANS bouton (DEC-071 point 3) : lit l'amplitude du déplacement demandé (stick, joystick tactile, clavier), décide si le joueur veut courir et s'il le peut ici, et envoie l'INTENTION SprintSet au serveur, qui fixe la vitesse. Propriétaire : lead-luau-developer.
 --
--- - Touches : action Sprint de Config/InputActions (contexte Explore : manette ButtonL3, clavier LeftShift).
---   Tactile : bouton créé par ContextActionService (BindAction avec bouton tactile, sans touche), seulement quand le sprint
---   est permis ; exception à la règle D6 (Input Action System) demandée par le Studio Director pour éviter un nouvel
---   écran de l'ui-ux. Libellé : Strings.Actions.Sprint si l'ui-ux l'ajoute, sinon « Courir ».
--- - Permis seulement à pied (Utilities/MovementRules.ClientContext) : ni construction (BuildController.IsBuilding,
---   plateau GuidedBuildController.IsOpen), ni menu / gel en exploration (BuildController.IsPaused), ni dameuse
---   (GroomerController.IsDriving), ni assis (Humanoid.Sit), ni cinématique (CinematicController.IsPlaying).
+-- - Course voulue (Utilities/MovementRules.RunWanted) : manette et tactile : stick gauche (ou joystick tactile) poussé
+--   au maximum (amplitude >= Config/Movement.RunStartMagnitude 0,9 ; on repasse à la marche sous RunStopMagnitude
+--   0,8) ; clavier : déplacement maintenu Config/Movement.KeyboardRunDelay s (0,6). Plus aucune touche ni bouton
+--   tactile (DEC-061 L3 / Maj / « Courir » retirés).
+-- - Amplitude : vecteur de déplacement du ControlModule de Roblox (PlayerModule:GetControls():GetMoveVector(),
+--   analogique pour le stick et le joystick tactile) ; repli : Humanoid.MoveDirection. Appareil :
+--   InputController.GetDevice().
+-- - Permise seulement à pied (MovementRules.ClientContext) : ni construction (BuildController.IsBuilding, plateau
+--   GuidedBuildController.IsOpen), ni menu / gel en exploration (BuildController.IsPaused), ni dameuse
+--   (GroomerController.IsDriving), ni assis (Humanoid.Sit), ni cinématique (CinematicController.IsPlaying). Pendant un
+--   gel, l'intention envoyée est « pas de course » ; la vitesse du serveur reçue pendant le gel est absorbée par
+--   BuildController (le personnage reste figé).
 -- - Réseau : seulement les CHANGEMENTS d'état, au plus un envoi toutes les Config/Movement.SprintSendInterval s
 --   (MovementRules.ShouldSend) ; l'état voulu le plus récent part dès que l'écart est écoulé (rien n'est perdu).
---   Aucune vitesse n'est envoyée ni écrite ici : Services/MovementService décide (20, sprint 28, boost 40).
--- - Vérification à chaque changement de la touche et toutes les CHECK_INTERVAL s (contexte qui change sans touche).
+--   Aucune vitesse n'est envoyée ni écrite ici : Services/MovementService décide (20, course 32, ×2 40) et fait
+--   monter la vitesse en douceur.
 --
 -- API :
 --   MovementController.IsSprintWanted(): boolean   -- dernière intention envoyée au serveur (aides, diagnostic)
 
-local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Movement = require(Shared:WaitForChild("Config"):WaitForChild("Movement"))
@@ -27,33 +30,57 @@ local MovementRules = require(Shared:WaitForChild("Utilities"):WaitForChild("Mov
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
 
-local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 local GroomerController = require(script.Parent:WaitForChild("GroomerController"))
 local GuidedBuildController = require(script.Parent:WaitForChild("GuidedBuildController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 
-local CHECK_INTERVAL = 0.1
-local TOUCH_LABEL_FALLBACK = "Courir"
+local CHECK_INTERVAL = 0.05
+local PLAYER_MODULE_WAIT_SECONDS = 10
 
 local player = Players.LocalPlayer
 
 local MovementController = {}
 
-local sent = false -- dernière intention envoyée (le serveur part de « pas de sprint » à chaque personnage)
+local sent = false -- dernière intention envoyée (le serveur part de « pas de course » à chaque personnage)
 local lastSentAt = -math.huge
-local touchHeld = false
-local touchBound = false
+local running = false -- course voulue au pas précédent (hystérésis de RunWanted)
+local moveSince: number? = nil -- début du déplacement maintenu (clavier)
+-- ControlModule du PlayerModule de Roblox : module du moteur sans type exporté (`any` assumé), lu seulement.
+local controls: any = nil
 
-local function touchLabel(): string
-	local value = (Strings.Touch :: any).Sprint
-	return if typeof(value) == "string" then value else TOUCH_LABEL_FALLBACK
+local function loadControls()
+	local ok, result = pcall(function(): any
+		local scripts = player:WaitForChild("PlayerScripts", PLAYER_MODULE_WAIT_SECONDS)
+		local module = if scripts then scripts:WaitForChild("PlayerModule", PLAYER_MODULE_WAIT_SECONDS) else nil
+		if module and module:IsA("ModuleScript") then
+			return (require(module) :: any):GetControls()
+		end
+		return nil
+	end)
+	if ok and result ~= nil then
+		controls = result
+	else
+		warn(`[Movement] ControlModule introuvable : repli sur Humanoid.MoveDirection ({result})`)
+	end
 end
 
-local function currentContext(): MovementRules.MoveContext
-	local character = player.Character
-	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+-- Amplitude du déplacement demandé (0..1).
+local function moveMagnitude(humanoid: Humanoid): number
+	local module = controls
+	if module ~= nil then
+		local ok, vector = pcall(function(): any
+			return module:GetMoveVector()
+		end)
+		if ok and typeof(vector) == "Vector3" then
+			return math.min(vector.Magnitude, 1)
+		end
+	end
+	return math.min(humanoid.MoveDirection.Magnitude, 1)
+end
+
+local function currentContext(humanoid: Humanoid?): MovementRules.MoveContext
 	return MovementRules.ClientContext({
 		alive = humanoid ~= nil and humanoid.Health > 0,
 		cinematic = CinematicController.IsPlaying(),
@@ -65,40 +92,23 @@ local function currentContext(): MovementRules.MoveContext
 	})
 end
 
-local function onTouch(_name: string, inputState: Enum.UserInputState, _input: InputObject): Enum.ContextActionResult
-	touchHeld = inputState == Enum.UserInputState.Begin or inputState == Enum.UserInputState.Change
-	return Enum.ContextActionResult.Sink
-end
-
--- Bouton tactile visible seulement quand le sprint est permis (sinon il encombrerait la construction ou la dameuse).
-local function setTouchButton(wanted: boolean)
-	if wanted == touchBound then
-		return
-	end
-	touchBound = wanted
-	touchHeld = false
-	local name = Movement.SprintTouchAction
-	if wanted then
-		local ok, err = pcall(function()
-			ContextActionService:BindAction(name, onTouch, true)
-			ContextActionService:SetTitle(name, touchLabel())
-		end)
-		if not ok then
-			warn(`[Movement] Bouton tactile du sprint non créé : {err}`)
-		end
-	else
-		pcall(function()
-			ContextActionService:UnbindAction(name)
-		end)
-	end
-end
-
 local function evaluate()
-	local allowed = MovementRules.CanSprint(currentContext())
-	setTouchButton(allowed and UserInputService.TouchEnabled)
-	local held = InputController.GetState("Sprint") == true or touchHeld
-	local desired = allowed and held
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	local now = os.clock()
+	local magnitude = if humanoid then moveMagnitude(humanoid) else 0
+	if magnitude > Movement.MoveDeadzone then
+		moveSince = moveSince or now
+	else
+		moveSince = nil
+	end
+	running = MovementRules.RunWanted({
+		device = InputController.GetDevice(),
+		magnitude = magnitude,
+		heldSeconds = if moveSince then now - moveSince else 0,
+		running = running,
+	})
+	local desired = running and MovementRules.CanSprint(currentContext(humanoid))
 	if MovementRules.ShouldSend(desired, sent, lastSentAt, now, Movement.SprintSendInterval) then
 		sent = desired
 		lastSentAt = now
@@ -113,18 +123,12 @@ end
 function MovementController.Init() end
 
 function MovementController.Start()
-	local action = InputController.GetAction("Sprint")
-	if action then
-		action.StateChanged:Connect(function()
-			-- Après la mise à jour du cache d'InputController (connecté avant nous, à son Init).
-			task.defer(evaluate)
-		end)
-	else
-		warn("[Movement] Action Sprint absente : sprint désactivé au clavier et à la manette")
-	end
+	task.spawn(loadControls)
 	player.CharacterAdded:Connect(function()
-		-- Le serveur oublie le sprint à chaque personnage : on repart du même état.
+		-- Le serveur oublie la course à chaque personnage : on repart du même état.
 		sent = false
+		running = false
+		moveSince = nil
 	end)
 	task.spawn(function()
 		while true do

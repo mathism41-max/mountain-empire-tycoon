@@ -107,6 +107,9 @@ local PlayerAttributes = table.freeze({
 	BoostStock = "BoostStock", -- string : « Party=n,Speed=n » (boosts gratuits en réserve)
 	PartyEndsAt = "PartyEndsAt", -- number : fin de la Fête (secondes UNIX serveur ; comparer à workspace:GetServerTimeNow()), 0 = aucune
 	SpeedEndsAt = "SpeedEndsAt", -- number : fin du boost Vitesse, 0 = aucun
+	-- DEC-071 point 3 (lot U0-A, MovementService ; lecture : Controllers/SpeedController, bouton du HUD de l'ui-ux) :
+	EarlySpeedOn = "EarlySpeedOn", -- boolean : vitesse ×2 du début activée (état du serveur)
+	EarlySpeedAvailable = "EarlySpeedAvailable", -- boolean : ×2 du début encore disponible (outil pas débloqué)
 	PartyLeftToday = "PartyLeftToday", -- number : secondes de Fête encore activables ce jour réel
 	-- DEC-068 « Coup de feu au guichet » (BoostService ; horloge du serveur, comparer à workspace:GetServerTimeNow()) :
 	RushEndsAt = "RushEndsAt", -- number : fin du Coup de feu (secondes UNIX serveur), 0 = inactif

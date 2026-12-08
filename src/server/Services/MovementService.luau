@@ -1,16 +1,26 @@
 --!strict
--- MovementService : SEUL écrivain serveur de Humanoid.WalkSpeed : marche de base, sprint maintenu (intention SprintSet) et boost Vitesse (DEC-061). Propriétaire : lead-luau-developer.
+-- MovementService : SEUL écrivain serveur de Humanoid.WalkSpeed : marche de base, course sans bouton (intention SprintSet), boost Vitesse, vitesse ×2 du début (intention EarlySpeedSet) et montée douce de la vitesse (DEC-061, DEC-071 point 3). Propriétaire : lead-luau-developer.
 --
 -- Garanties (docs/TechnicalArchitecture.md ; skill roblox-security-review) :
--- - Le serveur décide la vitesse : MovementRules.WalkSpeed (marche Config/Movement.BaseWalkSpeed = 20, sprint 28 à
---   pied seulement, boost Vitesse = base × Multiplier borné 1..2 = 40, le sprint n'ajoute rien pendant le boost).
+-- - Le serveur décide la vitesse : MovementRules.WalkSpeed (marche Config/Movement.BaseWalkSpeed = 20, course 32 à
+--   pied seulement, boost Vitesse OU ×2 du début = base × Multiplier borné 1..2 = 40, la course n'ajoute rien
+--   pendant un ×2).
 -- - SprintSet(on) : INTENTION seulement (un booléen, schéma MovementRules.IsValidSprintRequest, seau 6 / 4 par s de
---   Types/Network, rejet silencieux compté par Net). Aucune vitesse n'est lue du client. Le sprint est ignoré pendant la
---   conduite de la dameuse (GroomerService.IsDriving) et assis (Humanoid.Sit) ; construction, menu et cinématique
---   sont des états du client, qui n'envoie alors pas de sprint (et fige son personnage localement).
--- - Écriture seulement si la valeur change : une écriture répliquée écraserait le gel local du client
---   (BuildController le rétablit, voir freezeCharacter). Réapparition : vitesse de marche posée dès le Humanoid présent,
---   sprint oublié (le client renvoie son état).
+--   Types/Network, rejet silencieux compté par Net). Aucune vitesse n'est lue du client. La course est ignorée pendant
+--   la conduite de la dameuse (GroomerService.IsDriving) et assis (Humanoid.Sit) ; construction, menu et cinématique
+--   sont des états du client, qui n'envoie alors pas de course (et fige son personnage localement).
+-- - EarlySpeedSet(on) (DEC-071, lot U0-A) : INTENTION seulement (un booléen, MovementRules.IsValidEarlySpeedRequest,
+--   seau 4 / 2 par s). Activation refusée (attribut remis à false) si le ×2 du début n'est plus disponible
+--   (MovementRules.EarlySpeedAvailable : outil Config/Movement.EarlySpeedUntil débloqué ; aujourd'hui toujours
+--   disponible). Gratuit : aucun argent, aucun stock de boost consommé, plafonds de BoostService inchangés (D11).
+--   État publié sur le Player : EarlySpeedOn, EarlySpeedAvailable (ClientContract). Non sauvegardé (coupé à chaque
+--   connexion).
+-- - Montée douce (DEC-071) : WalkSpeed avance vers la vitesse voulue d'au plus Config/Movement.SpeedRampPerSecond par
+--   seconde, une écriture par pas de SpeedRampStep s, SEULEMENT pendant une transition (aucune écriture sinon). Une
+--   écriture répliquée pendant un gel du client (construction, menu, cinématique) est absorbée par BuildController
+--   (freezeWatch : elle devient la valeur à rendre, le personnage reste à 0) : la course ne rend jamais de vitesse
+--   pendant un gel. Réapparition : vitesse posée directement dès le Humanoid présent, course oubliée (le client renvoie
+--   son état).
 -- - Limite connue (Roblox) : le personnage est simulé par son client ; un client modifié peut changer sa WalkSpeed
 --   localement. Aucun gain d'argent ni d'XP n'en dépend (pas d'anti-triche de vitesse ici).
 --
@@ -18,12 +28,15 @@
 --   MovementService.SetSpeedBoost(player, active)   -- BoostService (état du boost Vitesse) ; recalcule la vitesse
 --   MovementService.Refresh(player)                  -- recalcule et applique (sans effet si rien ne change)
 --   MovementService.IsSprinting(player): boolean     -- intention reçue (pas forcément appliquée : dameuse, assis)
--- Remote : SprintSet (ToServer).
+--   MovementService.IsEarlySpeedOn(player): boolean  -- ×2 du début activé
+-- Remotes : SprintSet, EarlySpeedSet (ToServer).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
+local ClientContract = require(Shared.Types.ClientContract)
+local Movement = require(Shared.Config.Movement)
 local MovementRules = require(Shared.Utilities.MovementRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
@@ -31,11 +44,14 @@ local Network = require(Shared.Types.Network)
 local GroomerService = require(script.Parent.GroomerService)
 
 local HUMANOID_WAIT_SECONDS = 10
+local ATTR = ClientContract.PlayerAttributes
 
 local MovementService = {}
 
 local sprinting: { [Player]: boolean } = {}
 local boosted: { [Player]: boolean } = {}
+local early: { [Player]: boolean } = {}
+local targets: { [Player]: number } = {} -- vitesse voulue pendant une transition (rampe en cours)
 
 local function humanoidOf(player: Player): Humanoid?
 	local character = player.Character
@@ -53,23 +69,83 @@ local function contextOf(player: Player, humanoid: Humanoid): MovementRules.Move
 	return "OnFoot"
 end
 
-function MovementService.Refresh(player: Player)
-	local humanoid = humanoidOf(player)
-	if humanoid == nil then
-		return
+-- Outils de déplacement débloqués (lus dans le profil). Aucun n'existe encore : les skis du joueur (chapitre 2) se
+-- brancheront ici ; tant que Config/Movement.EarlySpeedUntil vaut nil, le ×2 du début reste disponible de toute façon.
+local function unlockedTools(_player: Player): { [string]: boolean }
+	return {}
+end
+
+local function earlyAvailable(player: Player): boolean
+	return MovementRules.EarlySpeedAvailable(unlockedTools(player))
+end
+
+local function publishEarly(player: Player)
+	local available = earlyAvailable(player)
+	if early[player] == true and not available then
+		early[player] = false -- outil débloqué : le ×2 du début s'arrête
 	end
+	local on = early[player] == true
+	if player:GetAttribute(ATTR.EarlySpeedOn) ~= on then
+		player:SetAttribute(ATTR.EarlySpeedOn, on)
+	end
+	if player:GetAttribute(ATTR.EarlySpeedAvailable) ~= available then
+		player:SetAttribute(ATTR.EarlySpeedAvailable, available)
+	end
+end
+
+local function targetSpeed(player: Player, humanoid: Humanoid): number
 	local speed = MovementRules.WalkSpeed({
 		sprint = sprinting[player] == true,
-		speedBoost = boosted[player] == true,
+		speedBoost = boosted[player] == true or (early[player] == true and earlyAvailable(player)),
 		context = contextOf(player, humanoid),
 	})
 	-- 2026-12-08 : vitesse x2 du menu admin (AdminService, créateur seulement ; attribut posé par le serveur).
 	if player:GetAttribute("AdminSpeed") == true then
 		speed *= 2
 	end
-	if humanoid.WalkSpeed ~= speed then
-		humanoid.WalkSpeed = speed
+	return speed
+end
+
+-- Recalcule la vitesse voulue ; la rampe (boucle de Start) l'atteint en douceur. `instant` : posée tout de suite
+-- (réapparition).
+local function apply(player: Player, instant: boolean)
+	local humanoid = humanoidOf(player)
+	if humanoid == nil then
+		targets[player] = nil
+		return
 	end
+	local speed = targetSpeed(player, humanoid)
+	if humanoid.WalkSpeed == speed then
+		targets[player] = nil
+	elseif instant then
+		targets[player] = nil
+		humanoid.WalkSpeed = speed
+	else
+		targets[player] = speed
+	end
+end
+
+-- Un pas de rampe pour chaque transition en cours (aucune écriture sans transition).
+local function stepRamps(dt: number)
+	local maxDelta = Movement.SpeedRampPerSecond * math.clamp(dt, 0, 3 * Movement.SpeedRampStep)
+	for player, target in targets do
+		local humanoid = humanoidOf(player)
+		if humanoid == nil or player.Parent ~= Players then
+			targets[player] = nil
+			continue
+		end
+		local nextSpeed = MovementRules.StepToward(humanoid.WalkSpeed, target, maxDelta)
+		if humanoid.WalkSpeed ~= nextSpeed then
+			humanoid.WalkSpeed = nextSpeed
+		end
+		if nextSpeed == target then
+			targets[player] = nil
+		end
+	end
+end
+
+function MovementService.Refresh(player: Player)
+	apply(player, false)
 end
 
 function MovementService.SetSpeedBoost(player: Player, active: boolean)
@@ -81,22 +157,35 @@ function MovementService.IsSprinting(player: Player): boolean
 	return sprinting[player] == true
 end
 
+function MovementService.IsEarlySpeedOn(player: Player): boolean
+	return early[player] == true and earlyAvailable(player)
+end
+
 local function onSprintSet(player: Player, onArg: unknown)
 	sprinting[player] = onArg == true -- schéma déjà vérifié par Net (un booléen)
 	MovementService.Refresh(player)
 end
 
+local function onEarlySpeedSet(player: Player, onArg: unknown)
+	-- Schéma déjà vérifié par Net (un booléen) ; activation refusée si le ×2 du début n'est plus disponible.
+	early[player] = onArg == true and earlyAvailable(player)
+	publishEarly(player)
+	MovementService.Refresh(player)
+end
+
 local function onCharacterAdded(player: Player, character: Model)
 	sprinting[player] = false
+	targets[player] = nil
 	task.spawn(function()
 		local humanoid = character:WaitForChild("Humanoid", HUMANOID_WAIT_SECONDS)
 		if humanoid and humanoid:IsA("Humanoid") and player.Character == character then
-			MovementService.Refresh(player)
+			apply(player, true)
 		end
 	end)
 end
 
 local function watch(player: Player)
+	publishEarly(player)
 	player.CharacterAdded:Connect(function(character: Model)
 		onCharacterAdded(player, character)
 	end)
@@ -109,6 +198,7 @@ function MovementService.Init() end
 
 function MovementService.Start()
 	Net.OnServerEvent(Network.Names.SprintSet, MovementRules.IsValidSprintRequest, onSprintSet)
+	Net.OnServerEvent(Network.Names.EarlySpeedSet, MovementRules.IsValidEarlySpeedRequest, onEarlySpeedSet)
 	GroomerService.DriveEnded:Connect(function(player: Player, _info)
 		MovementService.Refresh(player)
 	end)
@@ -119,6 +209,18 @@ function MovementService.Start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		sprinting[player] = nil
 		boosted[player] = nil
+		early[player] = nil
+		targets[player] = nil
+	end)
+	-- Rampe : un pas toutes les SpeedRampStep s ; la table est vide hors transition (coût nul).
+	task.spawn(function()
+		while true do
+			local dt = task.wait(Movement.SpeedRampStep)
+			local ok, err = pcall(stepRamps, dt)
+			if not ok then
+				warn(`[Movement] Rampe : {err}`)
+			end
+		end
 	end)
 end
 

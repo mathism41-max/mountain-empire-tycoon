@@ -78,6 +78,7 @@ export type RemoteName =
 	| "BuildAtSpot"
 	| "BuildMove"
 	| "SprintSet"
+	| "EarlySpeedSet"
 	| "SummitBuy"
 	| "SummitTravel"
 	| "SummitMove"
@@ -459,16 +460,29 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 1 }),
 		description = "Client -> serveur : déplacer un de ses bâtiments vers un emplacement (identifiant, emplacement)",
 	},
-	-- DEC-061 : client -> serveur : (on: boolean) touche de sprint maintenue (true) ou relâchée (false). INTENTION
-	-- seulement : la vitesse (marche 20, sprint 28, boost 40) est décidée et appliquée par Services/MovementService,
-	-- qui ignore le sprint en conduite de la dameuse ou assis (MovementRules). Le client n'envoie qu'un CHANGEMENT d'état,
-	-- au plus toutes les Config/Movement.SprintSendInterval s (4 / s) : le seau (6, 4 / s) ne rejette jamais un client
-	-- honnête. Aucune réponse. Aucun effet sur l'économie, la simulation ou la construction.
+	-- DEC-061 : client -> serveur : (on: boolean) course voulue (true) ou non (false). INTENTION seulement : la vitesse
+	-- (marche 20, course 32 depuis DEC-071, boost 40) est décidée et appliquée par Services/MovementService, qui ignore
+	-- la course en conduite de la dameuse ou assis (MovementRules). DEC-071 point 3 : plus de bouton, le client la déduit
+	-- du stick poussé au maximum ou du déplacement maintenu au clavier (MovementRules.RunWanted). Le client n'envoie
+	-- qu'un CHANGEMENT d'état, au plus toutes les Config/Movement.SprintSendInterval s (4 / s) : le seau (6, 4 / s) ne
+	-- rejette jamais un client honnête. Aucune réponse. Aucun effet sur l'économie, la simulation ou la construction.
 	SprintSet = {
 		kind = "RemoteEvent",
 		direction = "ToServer",
 		rateLimit = table.freeze({ capacity = 6, refillPerSecond = 4 }),
-		description = "Client -> serveur : sprint maintenu ou relâché (intention ; vitesse décidée par le serveur)",
+		description = "Client -> serveur : course voulue ou non (intention ; vitesse décidée par le serveur)",
+	},
+	-- DEC-071 point 3 (lot U0-A) : client -> serveur : (on: boolean) activer / couper la vitesse ×2 du début (gratuite,
+	-- aucun argent ni stock). INTENTION seulement : Services/MovementService vérifie la disponibilité
+	-- (MovementRules.EarlySpeedAvailable : outil Config/Movement.EarlySpeedUntil pas débloqué), puis décide la vitesse
+	-- (même ×2 que le boost Vitesse, borné 1..2). Client (Controllers/SpeedController) : au plus un envoi toutes les
+	-- Config/Movement.EarlySpeedSendInterval s (2 / s) ; seau 4, 2 / s. Aucune réponse : état lu sur les attributs
+	-- EarlySpeedOn / EarlySpeedAvailable du Player.
+	EarlySpeedSet = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 4, refillPerSecond = 2 }),
+		description = "Client -> serveur : activer ou couper la vitesse ×2 du début (intention ; serveur décide)",
 	},
 	-- ===== Grand chalet du sommet (DEC-059, docs/design/GRAND_CHALET.md §7.3 ; Services/SummitService) =====
 	-- Intentions seulement ; schéma : Utilities/SummitRequests (nombre exact d'arguments, Guard). Aucun prix, aucune
@@ -652,6 +666,7 @@ local NAMES = table.freeze({
 	BuildAtSpot = "BuildAtSpot" :: RemoteName,
 	BuildMove = "BuildMove" :: RemoteName,
 	SprintSet = "SprintSet" :: RemoteName,
+	EarlySpeedSet = "EarlySpeedSet" :: RemoteName,
 	SummitBuy = "SummitBuy" :: RemoteName,
 	SummitTravel = "SummitTravel" :: RemoteName,
 	SummitMove = "SummitMove" :: RemoteName,

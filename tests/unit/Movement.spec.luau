@@ -1,5 +1,5 @@
 --!strict
--- Movement.spec : tests des règles PURES de déplacement (DEC-061) : vitesse effective selon le sprint, le boost Vitesse et le contexte (MovementRules), Config/Movement, boost ×2, cadeau du jour 1, Remote SprintSet et action Sprint. Propriétaire : lead-luau-developer.
+-- Movement.spec : tests des règles PURES de déplacement (DEC-061) : vitesse effective selon le sprint, le boost Vitesse et le contexte (MovementRules), Config/Movement, boost ×2, cadeau du jour 1, Remote SprintSet ; DEC-071 : course 32, plus de bouton de course, entrée SpeedToggle temporaire (suite : U0Speed.spec). Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -35,22 +35,26 @@ local function state(overrides: { [string]: boolean }?): MovementRules.ClientSta
 end
 
 return function(test: TestKit.TestFn)
-	test("Config/Movement et boost : marche 20, sprint 28, Vitesse ×2 (40), sprint < boost (DEC-061)", function()
-		True(table.isfrozen(Movement), "Config gelée")
-		Equal(Movement.BaseWalkSpeed, 20)
-		Equal(Movement.SprintSpeed, 28)
-		Equal(EconomyProgression.Boosts.Speed.Multiplier, 2)
-		Equal(MovementRules.DefaultConfig.boostMultiplier, 2)
-		True(
-			Movement.SprintSpeed < Movement.BaseWalkSpeed * EconomyProgression.Boosts.Speed.Multiplier,
-			"le boost reste plus rapide que le sprint"
-		)
-		True(Movement.SprintSendInterval > 0 and Movement.SprintSendInterval <= 0.5, "intention envoyée vite")
-	end)
+	test(
+		"Config/Movement et boost : marche 20, course 32 (+60 %, DEC-071), Vitesse ×2 (40), course < boost",
+		function()
+			True(table.isfrozen(Movement), "Config gelée")
+			Equal(Movement.BaseWalkSpeed, 20)
+			Equal(Movement.SprintSpeed, 32)
+			Near(Movement.SprintSpeed, Movement.BaseWalkSpeed * 1.6, 1e-9, "marche + 60 %")
+			Equal(EconomyProgression.Boosts.Speed.Multiplier, 2)
+			Equal(MovementRules.DefaultConfig.boostMultiplier, 2)
+			True(
+				Movement.SprintSpeed < Movement.BaseWalkSpeed * EconomyProgression.Boosts.Speed.Multiplier,
+				"le boost reste plus rapide que le sprint"
+			)
+			True(Movement.SprintSendInterval > 0 and Movement.SprintSendInterval <= 0.5, "intention envoyée vite")
+		end
+	)
 
 	test("MovementRules.WalkSpeed : marche, sprint à pied, boost sans effet du sprint", function()
 		Equal(MovementRules.WalkSpeed({ sprint = false, speedBoost = false, context = "OnFoot" }), 20, "marche")
-		Equal(MovementRules.WalkSpeed({ sprint = true, speedBoost = false, context = "OnFoot" }), 28, "sprint")
+		Equal(MovementRules.WalkSpeed({ sprint = true, speedBoost = false, context = "OnFoot" }), 32, "course")
 		Equal(MovementRules.WalkSpeed({ sprint = false, speedBoost = true, context = "OnFoot" }), 40, "boost")
 		Equal(
 			MovementRules.WalkSpeed({ sprint = true, speedBoost = true, context = "OnFoot" }),
@@ -65,7 +69,7 @@ return function(test: TestKit.TestFn)
 			for _, context in CONTEXTS do
 				local speed = MovementRules.WalkSpeed({ sprint = true, speedBoost = false, context = context })
 				if context == "OnFoot" then
-					Equal(speed, 28, context)
+					Equal(speed, 32, context)
 				else
 					Equal(speed, 20, `{context} : marche de base`)
 				end
@@ -125,28 +129,32 @@ return function(test: TestKit.TestFn)
 		end
 		Equal(MovementRules.IsValidSprintRequest(), false, "aucun argument")
 		Equal(MovementRules.IsValidSprintRequest(nil), false, "nil")
-		Equal(MovementRules.IsValidSprintRequest(true, 28), false, "vitesse ajoutée par le client")
+		Equal(MovementRules.IsValidSprintRequest(true, 32), false, "vitesse ajoutée par le client")
 	end)
 
-	test("InputActions : Sprint (Explore) sur L3 et Maj gauche", function()
+	test("InputActions (DEC-071) : plus de bouton de course ; SpeedToggle (Explore) temporaire sur L1 et G", function()
 		local found: InputActions.ActionSpec? = nil
 		local contextName: string? = nil
 		for _, context in InputActions.Contexts do
 			for _, action in context.actions do
-				if action.name == "Sprint" then
+				True((action.name :: string) ~= "Sprint", "aucune action de course (pas de bouton pour courir)")
+				for _, binding in action.bindings do
+					True(binding.key ~= "ButtonL3" and binding.key ~= "LeftShift", `{action.name} : L3 / Maj libres`)
+				end
+				if action.name == "SpeedToggle" then
 					found, contextName = action, context.name
 				end
 			end
 		end
-		assert(found, "action Sprint attendue")
+		assert(found, "action SpeedToggle attendue")
 		Equal(contextName, "Explore")
 		Equal(found.type, "Bool")
 		local keys: { [string]: boolean } = {}
 		for _, binding in found.bindings do
 			keys[`{binding.device}:{binding.key}`] = true
 		end
-		True(keys["Gamepad:ButtonL3"], "L3")
-		True(keys["KeyboardMouse:LeftShift"], "Maj gauche")
+		True(keys["Gamepad:ButtonL1"], "L1")
+		True(keys["KeyboardMouse:G"], "G")
 	end)
 
 	test("Cadeau du jour 1 : argent ET boost Vitesse (DEC-061), jour 4 inchangé", function()

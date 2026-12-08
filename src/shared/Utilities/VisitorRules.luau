@@ -34,6 +34,13 @@
 --   comme les autres, ne sont jamais répliqués ni simulés sur les pistes, et restent « présents »
 --   ghostStaySeconds secondes (coût fixe : un anneau de compteurs) ; ils n'achètent pas de chocolat et ne changent
 --   pas la réputation (limite assumée, à mesurer par le QA) ;
+-- - U0-A (2026-12-09, test du créateur : « les skieurs de la Fête ne passent pas devant le guichet ») : station
+--   pleine (plafond simulé atteint, cas courant en fin de partie), TOUTES les arrivées étaient des agrégés INVISIBLES
+--   posés directement dans la file : plus aucun figurant ne marchait jusqu'au guichet. Désormais un agrégé est d'abord
+--   un MARCHEUR visible (dans `visitors`, `ghost = true`) : il marche (WalkIn), fait la queue au guichet, paie, puis
+--   devient agrégé ; au-delà de CounterWalkersMax marcheurs à la fois seulement, l'arrivée reste invisible (ancien
+--   chemin, filet de sécurité réseau). Recettes et réputation identiques à l'agrégé (aucune nouvelle source d'argent,
+--   D11) ; seul changement : le marcheur entre dans la file après sa marche, comme un client simulé ;
 -- - téléski : capacité env.counter.liftPerMinute (pastilles « Téléski », cadence non entière : crédit de perches).
 -- - B6 (CONSTRUCTION_ENCADREE §5.5) : petits endroits construits (env.counter.smallSpots) : achats déterministes à
 --   l'encaissement (SmallSpotSales), ajoutés au paiement ; comptés par genre dans report.smallSales.
@@ -94,10 +101,14 @@ local GHOST_RING = 600 -- secondes couvertes par l'anneau des clients agrégés 
 local DEFAULT_GHOST_STAY = 270 -- étude §4.3 c : « présents » = servis dans les 4,5 dernières minutes
 local MAX_VISITOR_ID = 65535 -- identifiants sur 2 octets dans l'instantané
 local EPSILON = 1e-9
+-- U0-A : agrégés visibles (marche + file du guichet) en même temps au plus, au-delà du plafond simulé. Instantané au
+-- pire cas : 13 + 6 × (80 + 20) = 613 octets < VisitorCodec.MaxBytes (900) ; testé par Visitor.spec.
+local COUNTER_WALKERS_MAX = 20
 
 local VisitorRules = {}
 
 VisitorRules.IncomeWindow = INCOME_WINDOW
+VisitorRules.CounterWalkersMax = COUNTER_WALKERS_MAX
 
 -- ===== Valeurs dérivées de la Config =====
 
@@ -446,6 +457,18 @@ local function leaveLost(state: SimState, report: StepReport, visitor: VisitorRe
 	setStage(visitor, S.LeaveLost, V.WalkOutSeconds)
 end
 
+-- U0-A : un agrégé repart sans payer (faute de location ou de patience) : aucun effet sur la réputation (comme
+-- avant). Un marcheur visible fait demi-tour (LeaveLost, bulle) puis quitte `visitors` ; un invisible disparaît.
+local function ghostLeaves(state: SimState, report: StepReport, visitor: VisitorRecord, leftCounter: boolean)
+	if not leftCounter then
+		report.lost += 1
+	end
+	if table.find(state.visitors, visitor) ~= nil then
+		visitor.leftCounter = leftCounter
+		setStage(visitor, S.LeaveLost, V.WalkOutSeconds)
+	end
+end
+
 local function skipCafe(visitor: VisitorRecord)
 	visitor.satExtra += SAT.NoCafe
 	visitor.noCafe = true
@@ -519,7 +542,7 @@ local function handleRemovedServices(state: SimState, env: StationEnv, report: S
 			if visitor.needsRental then
 				removeFrom(state.ticketQueue, visitor)
 				if visitor.ghost then
-					report.lost += 1
+					ghostLeaves(state, report, visitor, false)
 				else
 					leaveLost(state, report, visitor)
 				end
@@ -846,10 +869,9 @@ local function serveFront(state: SimState, env: StationEnv, report: StepReport):
 		end
 	end
 	if visitor.ghost or lesson ~= nil then
-		-- Agrégé, ou élève (simulé : retiré des visiteurs, présent comme un agrégé pendant son cours).
-		if not visitor.ghost then
-			removeFrom(state.visitors, visitor)
-		end
+		-- Agrégé, ou élève (simulé : retiré des visiteurs, présent comme un agrégé pendant son cours). U0-A : un
+		-- marcheur agrégé visible quitte aussi `visitors` ici (sans effet pour un agrégé invisible).
+		removeFrom(state.visitors, visitor)
 		local counter = env.counter
 		local stay = math.clamp(
 			math.floor(if counter and counter.ghostStaySeconds then counter.ghostStaySeconds else DEFAULT_GHOST_STAY),
@@ -882,16 +904,57 @@ function VisitorRules.ServeTicket(state: SimState, env: StationEnv, report: Step
 	return paid
 end
 
--- Nouveau client (simulé si la place le permet, sinon agrégé en mode guichet ; ignoré sinon).
+-- Clients SIMULÉS (agrégés visibles exclus) : c'est eux que borne `maxSimulated`, exactement comme avant U0-A.
+local function simulatedCount(state: SimState): number
+	local count = 0
+	for _, visitor in state.visitors do
+		if not visitor.ghost then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- U0-A : agrégés visibles en marche, dans la file du guichet ou en demi-tour (au plus CounterWalkersMax).
+function VisitorRules.CounterWalkers(state: SimState): number
+	local count = 0
+	for _, visitor in state.visitors do
+		if visitor.ghost then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Nouveau client (simulé si la place le permet, sinon agrégé en mode guichet : marcheur visible jusqu'au guichet
+-- tant qu'il y a de la place, U0-A ; ignoré sans guichet).
 local function arrive(state: SimState, env: StationEnv, report: StepReport, maxSimulated: number)
-	if #state.visitors >= maxSimulated and env.counter == nil then
+	local simulated = simulatedCount(state)
+	if simulated >= maxSimulated and env.counter == nil then
 		return
 	end
 	state.arrivals += 1
 	report.arrivals += 1
 	local needsRental = VisitorRules.NeedsRental(state.arrivals)
-	if #state.visitors >= maxSimulated then
+	if simulated >= maxSimulated then
 		report.ghosts += 1
+		-- U0-A : il marche jusqu'au guichet comme un client simulé (la location se décide à la fin de sa marche).
+		if #state.visitors - simulated < COUNTER_WALKERS_MAX then
+			table.insert(state.visitors, {
+				id = state.nextVisitorId,
+				stage = S.WalkIn,
+				timer = V.WalkInSeconds,
+				duration = V.WalkInSeconds,
+				needsRental = needsRental,
+				lapsLeft = 0,
+				wait = 0,
+				satExtra = 0,
+				noCafe = false,
+				ghost = true,
+			})
+			state.nextVisitorId = state.nextVisitorId % MAX_VISITOR_ID + 1
+			return
+		end
 		if needsRental and env.rentalLevel <= 0 then
 			report.lost += 1 -- reparti faute de location (agrégé : aucun effet sur la réputation)
 			return
@@ -941,7 +1004,9 @@ local function runCounter(
 		if patience > 0 and waited >= patience then
 			removeFrom(state.ticketQueue, visitor)
 			report.counterLeft += 1
-			if not visitor.ghost then
+			if visitor.ghost then
+				ghostLeaves(state, report, visitor, true)
+			else
 				visitor.leftCounter = true
 				depart(state, report, SAT.LostVisitor, true)
 				setStage(visitor, S.LeaveLost, V.WalkOutSeconds)
@@ -1102,7 +1167,11 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 		end
 		if stage == S.WalkIn then
 			if visitor.needsRental and env.rentalLevel <= 0 then
-				leaveLost(state, report, visitor)
+				if visitor.ghost then
+					ghostLeaves(state, report, visitor, false) -- U0-A : agrégé, aucun effet sur la réputation
+				else
+					leaveLost(state, report, visitor)
+				end
 			elseif counter then
 				-- Refonte : au guichet, encaissé par le joueur ou un employé (location comprise).
 				visitor.counterWait = 0
@@ -1260,8 +1329,20 @@ function VisitorRules.DisplayPriority(stage: number): number
 	return 4
 end
 
+-- U0-A : places de figurants gardées au chemin du guichet (marche d'arrivée et file du guichet) dès 10 figurants :
+-- une station pleine (files du téléski, pistes) ne cache plus les clients qui vont payer au guichet.
+function VisitorRules.CounterSlots(max: number): number
+	return if max >= 10 then max // 5 else 0
+end
+
+local function onCounterPath(stage: number): boolean
+	return stage == S.WalkIn or stage == S.TicketQueue
+end
+
 -- Choisit au plus `max` visiteurs à afficher : par classe (DisplayPriority), puis ceux déjà affichés (pas de
 -- clignotement), puis le rang dans la file, puis l'identifiant. `shown` : identifiants affichés jusque-là.
+-- U0-A : d'abord jusqu'à CounterSlots(max) clients en route vers le guichet ou dans sa file (même ordre), puis les
+-- autres dans l'ordre habituel ; résultat dans l'ordre de tri.
 function VisitorRules.SelectVisible(
 	visitors: { SnapshotVisitor },
 	max: number,
@@ -1283,9 +1364,33 @@ function VisitorRules.SelectVisible(
 		end
 		return a.id < b.id
 	end)
+	local limit = math.min(max, #sorted)
+	local picked: { boolean } = table.create(#sorted, false)
+	local count = 0
+	local reserved = VisitorRules.CounterSlots(max)
+	for index, visitor in sorted do
+		if count >= reserved or count >= limit then
+			break
+		end
+		if onCounterPath(visitor.stage) then
+			picked[index] = true
+			count += 1
+		end
+	end
+	for index = 1, #sorted do
+		if count >= limit then
+			break
+		end
+		if not picked[index] then
+			picked[index] = true
+			count += 1
+		end
+	end
 	local result: { SnapshotVisitor } = {}
-	for index = 1, math.min(max, #sorted) do
-		result[index] = sorted[index]
+	for index, visitor in sorted do
+		if picked[index] then
+			table.insert(result, visitor)
+		end
 	end
 	return result
 end
