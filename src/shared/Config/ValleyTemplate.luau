@@ -584,12 +584,15 @@ ValleyTemplate.Spots = table.freeze({
 	-- B6 : la location et le garage du Réveil se posent sur les EMPLACEMENTS Rental_A et Groomer_A (Emplacements
 	-- ci-dessous ; `spot` de leurs boutons dans EconomyProgression.Pads). Anciennes places RentalCabin / Garage retirées.
 	Fir1 = table.freeze({ x = -15, z = -75, rot = 0 }),
-	Bench1 = table.freeze({ x = 40, z = -50, rot = 0 }),
+	-- Coin détente (test PS5 du 2026-12-08 : banc, transat et luge étaient éparpillés) : à l'est de la buvette, sur une
+	-- rangée de 4 m, tous au cran 12 (façade vers +Z, donc tournés vers les pistes). Les anciens objets déjà posés
+	-- (sauvegardes) gardent leur place : le profil stocke leurs coordonnées, pas le nom de l'emplacement.
+	Bench1 = table.freeze({ x = 69, z = -62, rot = 12 }),
 	Lantern1 = table.freeze({ x = 10, z = -40, rot = 0 }),
 	Bunting1 = table.freeze({ x = 20, z = -48, rot = 0 }),
-	Sled1 = table.freeze({ x = 35, z = -80, rot = 0 }),
+	Sled1 = table.freeze({ x = 77, z = -62, rot = 12 }),
 	FlagPole1 = table.freeze({ x = 0, z = -60, rot = 0 }),
-	Deckchair1 = table.freeze({ x = 45, z = -58, rot = 0 }),
+	Deckchair1 = table.freeze({ x = 73, z = -62, rot = 12 }),
 }) :: { [string]: Spot }
 
 -- ===== Construction encadrée (B6, DEC-048, DEC-051 ; docs/design/CONSTRUCTION_ENCADREE.md §3, §5.1) =====
