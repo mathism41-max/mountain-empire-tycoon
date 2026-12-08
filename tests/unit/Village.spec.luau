@@ -787,12 +787,13 @@ return function(test: TestKit.TestFn)
 		end
 	end)
 
-	test("lot 3 : maison de Mamie Jo = maison endormie la plus proche de la place", function()
+	test("lot 3 : maison de Mamie Jo = maison endormie la plus proche de la place, côté est (DEC-068)", function()
 		local plaza = ValleyTemplate.Village.PlazaCenter
 		local best, distance = 0, math.huge
 		for k, house in ValleyTemplate.Village.Houses do
+			-- DEC-068 : les n° 5 et 6 sont symétriques (même distance) ; Mamie Jo habite côté est (n° 6).
 			local d = (Vector2.new(house.x, house.z) - plaza).Magnitude
-			if d < distance then
+			if house.x > 0 and d < distance then
 				best, distance = k, d
 			end
 		end

@@ -193,6 +193,14 @@ local Village = {
 		box(0, 8, 0, 22, 16, 22, WOOD),
 		box(0, 18, 0, 24, 4, 24, ROOF),
 	}),
+	-- Maison de lotissement (DEC-068, VILLAGE_V2_ETOILES §3.3) : variante allégée `MET_Village_HouseLot` (800 triangles) PAS
+	-- ENCORE livrée par l'Art ; la maison endormie actuelle (1 800 triangles) ferait 118 800 + 36 x 1 800 = 183 600 > 150 000
+	-- (plafond proposé) : REPLI GRIS (2 boîtes, 24 triangles) jusqu'à l'import du modèle (le nom « HouseLot » le fera
+	-- poser tout seul, sans autre changement). Même emprise que la maison endormie (24 x 24 studs).
+	HouseLot = piece("HouseLot", nil, {
+		box(0, 8, 0, 22, 16, 22, WOOD),
+		box(0, 18, 0, 24, 4, 24, ROOF),
+	}),
 	HouseWindows = box(0, 8, -11.2, 14, 4, 0.4, Color3.fromRGB(70, 60, 55)),
 	HouseWindowsAwakeColor = WARM,
 	-- Portail du tunnel (asset 116039524445648, docs/reports/import-village-tunnel-portal-2026-12-08.md) : pivot = milieu
@@ -316,7 +324,7 @@ local Village = {
 		}) :: { [string]: boolean },
 		WarmColor = WARM,
 		-- « Chez Mamie Jo » (CINEMATIQUES_VILLAGE C5, décision du Studio Director) : une seule fenêtre chaude, dès le
-		-- début, dans la maison endormie la plus proche de la place (ValleyTemplate.Village.Houses[6], (48 ; -245)) ;
+		-- début, dans la maison endormie la plus proche de la place (ValleyTemplate.Village.Houses[6], (13,8 ; -263,2) depuis DEC-068, côté est) ;
 		-- lueur seule (ni fumée ni volets), client seul, 0 octet, hors du compte des maisons réveillées.
 		GrandmaHouse = 6,
 		MaxLights = 24, -- PointLight par village (§10), sans ombre

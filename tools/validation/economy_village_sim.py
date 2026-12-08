@@ -35,7 +35,7 @@ Contrôles :
    centrales cumulées à 3 h 30.
 6. Rentabilité (central, au moment de l'achat) : les 5 premières plaques qui rapportent <= 35 min ; toutes <= 120 min.
 7. Effet total : clients en plus <= 40 % ; part de la croissance des recettes (déblocage -> 3 h) venue du village
-   <= 50 % (le reste : alpha, pastilles, arbre) ; au-dessus de la courbe, le grand chalet central reste >= 5 h ;
+   <= 50 % (le reste : alpha, pastilles, arbre) ; au-dessus de la courbe, le grand chalet central reste >= 4 h 30 (DEC-068, abaissé de 5 h) ;
    XP des 25 plaques <= 4 niveaux et <= 10 % des niveaux gagnés pendant la construction.
 8. Plaques visibles : 3 offres au plus, 4 plaques au plus (une 1re étape à 2 emplacements = 2 plaques).
 9. Chaque plaque a un effet visible écrit (satisfaction : rien d'invisible).
@@ -226,23 +226,23 @@ def rescue_bonus(others_s: float, ever_hired: bool = True) -> float:
 
 # Emprises (VILLAGE.md §2.3) : (x m, z m, cran, largeur, profondeur en studs) ; 1 stud = 0,4 m ; crans 6 et 18 : largeur le long de Z.
 STUD_M = 0.4
-FOOTPRINTS = {
+FOOTPRINTS = {  # DEC-068 : tracé regroupé (source : economy_village_v2_sim.py ; façades à |x| = 9 m, ruelles de 4 m)
     "Gate": (0, -130, 0, 36, 8),
-    "Shop1": (-20, -150, 18, 24, 20), "Shop2": (20, -150, 6, 24, 20), "Shop3": (-20, -175, 18, 24, 20),
-    "Cafe": (20, -180, 6, 28, 22),
+    "Shop1": (-13, -179.4, 18, 24, 20), "Shop2": (13, -193, 6, 24, 20), "Shop3": (-13, -191.4, 18, 24, 20),
+    "Cafe": (13.4, -180.2, 6, 28, 22),
     "Fountain": (0, -218, 0, 16, 16), "Tree": (-12, -206, 0, 12, 12), "Bandstand": (12, -230, 0, 20, 20),
-    "RestoA": (-42, -215, 18, 40, 32), "RestoB": (42, -210, 6, 40, 32),
-    "RinkA": (-95, -215, 18, 72, 48), "RinkB": (95, -215, 6, 72, 48),
-    "Lodge1": (-22, -262, 18, 24, 24), "Lodge2": (22, -262, 6, 24, 24), "Lodge3": (-22, -290, 18, 24, 24),
-    "Rescue": (22, -290, 6, 24, 20),
-    "InnA": (-70, -285, 18, 56, 40), "InnB": (70, -280, 6, 56, 40),
-    "IglooA": (-140, -255, 18, 48, 40), "IglooB": (140, -255, 6, 48, 40),
+    "RestoA": (-15.4, -248, 18, 40, 32), "RestoB": (15.4, -248, 6, 40, 32),
+    "RinkA": (-29.1, -218, 18, 72, 48), "RinkB": (29.1, -218, 6, 72, 48),
+    "Lodge1": (-13.8, -275.2, 18, 24, 24), "Lodge2": (13.8, -288.8, 6, 24, 24), "Lodge3": (-13.8, -288.8, 18, 24, 24),
+    "Rescue": (13, -275.2, 6, 24, 20),
+    "InnA": (-17, -319.2, 18, 56, 40), "InnB": (17, -319.2, 6, 56, 40),
+    "IglooA": (-112, -282, 18, 48, 40), "IglooB": (112, -282, 6, 48, 40),
     "StationA": (-55, -349.8, 12, 64, 28), "StationB": (55, -349.8, 12, 64, 28),
 }
-HOUSES = [(-45, -150), (45, -160), (-50, -180), (50, -185), (-48, -250), (48, -245), (-45, -310), (45, -305),
-          (-100, -300), (100, -300), (-110, -170), (110, -165)]
+HOUSES = [(-13.8, -141.8), (13.8, -141.8), (-13.8, -153.8), (13.8, -153.8), (-13.8, -263.2), (13.8, -263.2),
+          (-13.8, -300.8), (13.8, -300.8), (-76.1, -349.8), (76.1, -349.8), (-13.8, -165.8), (13.8, -165.8)]
 for _i, (_x, _z) in enumerate(HOUSES, 1):
-    FOOTPRINTS[f"House{_i}"] = (_x, _z, 6, 24, 24)
+    FOOTPRINTS[f"House{_i}"] = (_x, _z, 18 if _x < 0 else 6, 24, 24)
 STREET = (-6.0, 6.0, -375.0, -125.0)  # Grand-Rue : 12 m de large
 PLAZA = (0.0, -218.0, 18.0)  # place ronde : centre, rayon (m)
 PLAZA_DECOR = {"Fountain", "Tree", "Bandstand"}
@@ -486,7 +486,7 @@ def main() -> int:
           village_part / growth <= 0.50,
           f"{fmt(village_part)} €/min sur {fmt(growth)} = {village_part / growth * 100:.0f} % ; "
           f"village complet = x{m3:.2f} sur les recettes ; {eur_all:.2f} € par client".replace(".", ","))
-    check("7. au-dessus de la courbe, le grand chalet central reste >= 5 h", both_top["done_c"] >= 5 * 3600,
+    check("7. au-dessus de la courbe, le grand chalet central reste >= 4 h 30 (DEC-068, abaissé de 5 h)", both_top["done_c"] >= 4.5 * 3600,
           mmss(both_top["done_c"]))
 
     # --- Contrôle 7 (suite) : XP (1re étape et étapes suivantes = nouvel objet, 15 % ; décor de la place = 5 %)

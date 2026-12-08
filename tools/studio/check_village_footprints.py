@@ -8,6 +8,11 @@ Python 3 standard, sans dépendance. Tout est LU dans la Config (lecture seule) 
   village, Grand-Rue, place ronde, décors permis sur la rue, terrasses modelées (Sculpt.VillageMin / VillageMax) ;
 - tools/validation/economy_village_sim.py (game-economy-designer) : FOOTPRINTS et HOUSES, comparés au code (miroir).
 
+12. Lotissements (DEC-068, VILLAGE_V2_ETOILES §3, lus dans VILLAGE_LOT_DEFS) : 6 lotissements de 6 maisons (emprises
+   24 x 24 studs soumises aux contrôles 1 à 5 et 11 comme les 12 maisons), une plaque chacun, sur sa ruelle, dans le
+   village et hors de toute emprise ; ruelles de 4 m (z = R +- 2) libres de toute emprise (les igloos, au bout, exceptés)
+   sur toute la zone modelée ; les 2 rangées d'un lotissement à 8,4 m l'une de l'autre au moins (jardin).
+
 Unités : positions en MÈTRES du repère local ; tailles en STUDS (2,5 studs par mètre) ; cran 0 / 6 / 12 / 18 (façade
 vers -Z, -X, +Z, +X ; crans 6 et 18 : largeur le long de Z).
 
@@ -141,6 +146,22 @@ def load():
     left, right, hw, hd, hp = (float(v) for v in hsize.groups())
     for k, (x, z) in enumerate(houses, 1):
         named.append((f"House{k}", "House", site(x, z, left if x < 0 else right, hw, hd, hp)))
+    lots = []
+    lots_block = block(text, "local VILLAGE_LOT_DEFS", "local VILLAGE_LOTS")
+    for part in lots_block.split('id = "')[1:]:
+        lot_id = part.split('"', 1)[0]
+        pm = re.search(r"plaque = \{\s*" + NUM + r",\s*" + NUM + r"\s*\}", part)
+        houses_text = part[part.index("houses"):]
+        houses_lot = [
+            tuple(float(v) for v in h)
+            for h in re.findall(r"\{\s*" + NUM + r",\s*" + NUM + r",\s*" + NUM + r"\s*\}", houses_text)
+        ]
+        lots.append((lot_id, (float(pm.group(1)), float(pm.group(2))), houses_lot))
+    lsize = re.search(r"villageSite\(h\[1\], h\[2\], h\[3\], (\d+), (\d+), (\d+)\)", text)
+    lw, ld, lp = (float(v) for v in lsize.groups())
+    for lot_id, _, houses_lot in lots:
+        for k, (x, z, rot) in enumerate(houses_lot, 1):
+            named.append((f"{lot_id}_{k}", "LotHouse", site(x, z, rot, lw, ld, lp)))
     village = block(text, "ValleyTemplate.Village = table.freeze", "PortalX")
     lamp_block = block(text, "local VILLAGE_LAMPS", "ValleyTemplate.Village = table.freeze")
     lm = re.search(r"for k = 0, (\d+) do", lamp_block)
@@ -161,6 +182,7 @@ def load():
     sculpt_max = vector2(text, "VillageMax")
     return {
         "sites": named,
+        "lots": lots,
         "lamps": lamps,
         "area": vector2(village, "AreaMin") + vector2(village, "AreaMax"),
         "sculpt": (sculpt_min[0], sculpt_max[0], sculpt_min[1], sculpt_max[1]),
@@ -303,7 +325,7 @@ def main():
     # 2. Aucun chevauchement (deux sites d'un même bâtiment exceptés).
     for i, (n1, b1, s1) in enumerate(sites):
         for n2, b2, s2 in sites[i + 1:]:
-            if b1 == b2 and b1 != "House":
+            if b1 == b2 and b1 not in ("House", "LotHouse"):
                 continue
             if overlap(s1["rect"], s2["rect"]):
                 problems.append(f"2. {n1} / {n2} se chevauchent")
@@ -324,7 +346,7 @@ def main():
         if not inside(s["exit"], area_rect):
             problems.append(f"4. {name} : sortie hors du village")
         for other, b2, s2 in sites:
-            if other != name and (b2 != building or building == "House") and inside(s["exit"], s2["rect"]):
+            if other != name and (b2 != building or building in ("House", "LotHouse")) and inside(s["exit"], s2["rect"]):
                 problems.append(f"4. {name} : sortie dans l'emprise de {other}")
     # 5. Lampadaires (2 × 2 studs).
     half_lamp = 1 / S
@@ -339,7 +361,7 @@ def main():
                 problems.append(f"5. lampadaire {k} dans {name}")
     # 6. Miroir de la simulation.
     fps, houses = sim_footprints()
-    ours = {name: s for name, building, s in sites if building not in ("House", "Lights")}
+    ours = {name: s for name, building, s in sites if building not in ("House", "Lights", "LotHouse")}
     for name, fp in fps.items():
         if name.startswith("House"):
             continue
@@ -404,6 +426,36 @@ def main():
         quay_z = s["z"] - fz * TRACK_AXIS_STUDS / S  # le quai est à l'opposé de la façade
         if abs(quay_z - rail_z) > 0.5:
             problems.append(f"10. {name} : axe de la voie du modèle à z = {quay_z:.2f} m, voie à {rail_z} m")
+    # 12. Lotissements (DEC-068).
+    lots = cfg["lots"]
+    if len(lots) != 6:
+        problems.append(f"12. {len(lots)} lotissement(s) lus (6 attendus)")
+    alleys = sorted({round((min(h[1] for h in houses) + max(h[1] for h in houses)) / 2, 2) for _, _, houses in lots})
+    for lot_id, plaque, houses in lots:
+        if len(houses) != 6:
+            problems.append(f"12. {lot_id} : {len(houses)} maisons (6 attendues)")
+        alley = (min(h[1] for h in houses) + max(h[1] for h in houses)) / 2
+        pr = (plaque[0] - 1.6, plaque[0] + 1.6, plaque[1] - 1.6, plaque[1] + 1.6)  # dalle 8 x 8 studs
+        if abs(plaque[1] - alley) > 0.01:
+            problems.append(f"12. {lot_id} : plaque (z {plaque[1]}) pas sur l'axe de sa ruelle (z {alley})")
+        if not contains(area_rect, pr) or not contains(sculpt, pr):
+            problems.append(f"12. {lot_id} : plaque hors du village ou des terrasses")
+        for name, building, s in sites:
+            if overlap(pr, s["rect"]):
+                problems.append(f"12. {lot_id} : plaque dans l'emprise de {name}")
+        if overlap(pr, street):
+            problems.append(f"12. {lot_id} : plaque sur la Grand-Rue")
+        north = [h[1] for h in houses if h[2] == 0]
+        south = [h[1] for h in houses if h[2] == 12]
+        if len(north) != 3 or len(south) != 3:
+            problems.append(f"12. {lot_id} : 3 maisons de chaque côté attendues")
+        elif min(north) - max(south) < 24 / S + 2.0:
+            problems.append(f"12. {lot_id} : rangées trop proches (jardin < 2 m)")
+    for alley in alleys:
+        strip = (-150, 150, alley - 2 + 0.01, alley + 2 - 0.01)
+        for name, building, s in sites:
+            if building != "Igloo" and overlap(s["rect"], strip):
+                problems.append(f"12. {name} dans la ruelle z = {alley}")
     annex_count = check_annexes(sites, problems, verbose)
     if verbose:
         print(f"  ordre de l'onglet Village : {order}")

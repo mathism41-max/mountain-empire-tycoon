@@ -746,7 +746,8 @@ ValleyTemplate.Lines = table.freeze({
 -- Hors bloc RELIEF (BuildMountain n'en a pas besoin ; les terrasses et la voie sont dans Sculpt). Gabarit COMMUN des 6
 -- vallées (DEC-011). Positions en MÈTRES du repère local, tailles en STUDS (L le long de la façade × P), `rot` = cran
 -- 0 / 6 / 12 / 18 (façade vers -Z, -X, +Z, +X ; crans 6 et 18 : largeur le long de Z). Positions PROVISOIRES (comme
--- l'altitude du B6). Contrôle : py -I -X utf8 tools/studio/check_village_footprints.py (lit ces valeurs ; aucun
+-- l'altitude du B6 ; DEC-068 : tracé regroupé, façades à |x| = 9 m, coordonnées de docs/design/VILLAGE_V2_ETOILES.md §2.2,
+-- maisons n° 9 et 10 à 76,1 m (sortie des avatars hors de la gare). Contrôle : py -I -X utf8 tools/studio/check_village_footprints.py (lit ces valeurs ; aucun
 -- recouvrement, rien sur la Grand-Rue ni sur la place ronde hors décors prévus, tout dans la zone du village).
 -- Plaque d'une étape : au pied de la façade, sur l'emplacement (2e test PS5) ; dalle 8 × 8 (bâtiments) ou 6 × 6
 -- (fontaine, sapin, kiosque, lampadaires). Sortie d'un avatar : 3 m devant la façade.
@@ -760,6 +761,9 @@ export type VillageSite = {
 	exit: Vector2, -- m : sortie des avatars présents dans l'emprise
 }
 export type VillageBuilding = { id: string, sites: { VillageSite } }
+-- DEC-068 : un lotissement = 6 maisons (3 de chaque côté d'une ruelle de 4 m, façades face à face) et UNE plaque (place
+-- fixe, sur la ruelle). `houses` : emprises 24 × 24 studs (rangée nord cran 0, rangée sud cran 12).
+export type VillageLot = { id: string, plaque: Vector2, houses: { VillageSite } }
 
 local function villageSite(x: number, z: number, rot: number, w: number, d: number, plateSide: number): VillageSite
 	local facade = facadeOf(rot)
@@ -787,32 +791,32 @@ local VILLAGE_BUILDINGS: { [string]: VillageBuilding } = {
 		villageSite(-55, -349.8, 12, 64, 28, 8),
 		villageSite(55, -349.8, 12, 64, 28, 8),
 	}),
-	Shop1 = villageBuilding("Shop1", { villageSite(-20, -150, 18, 24, 20, 8) }),
-	Shop2 = villageBuilding("Shop2", { villageSite(20, -150, 6, 24, 20, 8) }),
-	Shop3 = villageBuilding("Shop3", { villageSite(-20, -175, 18, 24, 20, 8) }),
-	Cafe = villageBuilding("Cafe", { villageSite(20, -180, 6, 28, 22, 8) }),
-	Rescue = villageBuilding("Rescue", { villageSite(22, -290, 6, 24, 20, 8) }),
+	Shop1 = villageBuilding("Shop1", { villageSite(-13, -179.4, 18, 24, 20, 8) }),
+	Shop2 = villageBuilding("Shop2", { villageSite(13, -193, 6, 24, 20, 8) }),
+	Shop3 = villageBuilding("Shop3", { villageSite(-13, -191.4, 18, 24, 20, 8) }),
+	Cafe = villageBuilding("Cafe", { villageSite(13.4, -180.2, 6, 28, 22, 8) }),
+	Rescue = villageBuilding("Rescue", { villageSite(13, -275.2, 6, 24, 20, 8) }),
 	Fountain = villageBuilding("Fountain", { villageSite(0, -218, 0, 16, 16, 6) }),
 	Tree = villageBuilding("Tree", { villageSite(-12, -206, 0, 12, 12, 6) }),
 	Bandstand = villageBuilding("Bandstand", { villageSite(12, -230, 0, 20, 20, 6) }),
 	Resto = villageBuilding("Resto", {
-		villageSite(-42, -215, 18, 40, 32, 8),
-		villageSite(42, -210, 6, 40, 32, 8),
+		villageSite(-15.4, -248, 18, 40, 32, 8),
+		villageSite(15.4, -248, 6, 40, 32, 8),
 	}),
 	Rink = villageBuilding("Rink", {
-		villageSite(-95, -215, 18, 72, 48, 8),
-		villageSite(95, -215, 6, 72, 48, 8),
+		villageSite(-29.1, -218, 18, 72, 48, 8),
+		villageSite(29.1, -218, 6, 72, 48, 8),
 	}),
-	Lodge1 = villageBuilding("Lodge1", { villageSite(-22, -262, 18, 24, 24, 8) }),
-	Lodge2 = villageBuilding("Lodge2", { villageSite(22, -262, 6, 24, 24, 8) }),
-	Lodge3 = villageBuilding("Lodge3", { villageSite(-22, -290, 18, 24, 24, 8) }),
+	Lodge1 = villageBuilding("Lodge1", { villageSite(-13.8, -275.2, 18, 24, 24, 8) }),
+	Lodge2 = villageBuilding("Lodge2", { villageSite(13.8, -288.8, 6, 24, 24, 8) }),
+	Lodge3 = villageBuilding("Lodge3", { villageSite(-13.8, -288.8, 18, 24, 24, 8) }),
 	Inn = villageBuilding("Inn", {
-		villageSite(-70, -285, 18, 56, 40, 8),
-		villageSite(70, -280, 6, 56, 40, 8),
+		villageSite(-17, -319.2, 18, 56, 40, 8),
+		villageSite(17, -319.2, 6, 56, 40, 8),
 	}),
 	Igloo = villageBuilding("Igloo", {
-		villageSite(-140, -255, 18, 48, 40, 8),
-		villageSite(140, -255, 6, 48, 40, 8),
+		villageSite(-112, -282, 18, 48, 40, 8),
+		villageSite(112, -282, 6, 48, 40, 8),
 	}),
 	-- Éclairage : 16 lampadaires (Lamps ci-dessous) ; « site » = plaque en haut de la Grand-Rue, sur la rue.
 	Lights = villageBuilding("Lights", { villageSite(0, -145, 0, 6, 6, 6) }),
@@ -822,21 +826,116 @@ local VILLAGE_BUILDINGS: { [string]: VillageBuilding } = {
 local VILLAGE_HOUSES: { VillageSite } = {}
 for _, p in
 	{
-		{ -45, -150 },
-		{ 45, -160 },
-		{ -50, -180 },
-		{ 50, -185 },
-		{ -48, -250 },
-		{ 48, -245 },
-		{ -45, -310 },
-		{ 45, -305 },
-		{ -100, -300 },
-		{ 100, -300 },
-		{ -110, -170 },
-		{ 110, -165 },
+		{ -13.8, -141.8 },
+		{ 13.8, -141.8 },
+		{ -13.8, -153.8 },
+		{ 13.8, -153.8 },
+		{ -13.8, -263.2 },
+		{ 13.8, -263.2 },
+		{ -13.8, -300.8 },
+		{ 13.8, -300.8 },
+		{ -76.1, -349.8 },
+		{ 76.1, -349.8 },
+		{ -13.8, -165.8 },
+		{ 13.8, -165.8 },
 	}
 do
 	table.insert(VILLAGE_HOUSES, villageSite(p[1], p[2], if p[1] < 0 then 18 else 6, 24, 24, 8))
+end
+
+-- Lotissements (DEC-068, docs/design/VILLAGE_V2_ETOILES.md §3.1 ; source : economy_village_v2_sim.py) : ruelles R1
+-- (z = -172,6) et R2 (z = -282) perpendiculaires à la Grand-Rue, maisons au pas de 18 m (x en valeur absolue : 32, 50,
+-- 68 puis 90, 108, 126), rangée nord à z = R + 6,8 (cran 0), rangée sud à z = R - 6,8 (cran 12). Tout reste sur les
+-- terrasses modelées (|x| <= 150) : aucun relief à changer. Chaque ligne : { x, z, cran } en mètres.
+local VILLAGE_LOT_DEFS: { { id: string, plaque: { number }, houses: { { number } } } } = {
+	{
+		id = "Lot1",
+		plaque = { -24, -172.6 },
+		houses = {
+			{ -32, -165.8, 0 },
+			{ -50, -165.8, 0 },
+			{ -68, -165.8, 0 },
+			{ -32, -179.4, 12 },
+			{ -50, -179.4, 12 },
+			{ -68, -179.4, 12 },
+		},
+	},
+	{
+		id = "Lot2",
+		plaque = { 24, -172.6 },
+		houses = {
+			{ 32, -165.8, 0 },
+			{ 50, -165.8, 0 },
+			{ 68, -165.8, 0 },
+			{ 32, -179.4, 12 },
+			{ 50, -179.4, 12 },
+			{ 68, -179.4, 12 },
+		},
+	},
+	{
+		id = "Lot3",
+		plaque = { -24, -282 },
+		houses = {
+			{ -32, -275.2, 0 },
+			{ -50, -275.2, 0 },
+			{ -68, -275.2, 0 },
+			{ -32, -288.8, 12 },
+			{ -50, -288.8, 12 },
+			{ -68, -288.8, 12 },
+		},
+	},
+	{
+		id = "Lot4",
+		plaque = { 24, -282 },
+		houses = {
+			{ 32, -275.2, 0 },
+			{ 50, -275.2, 0 },
+			{ 68, -275.2, 0 },
+			{ 32, -288.8, 12 },
+			{ 50, -288.8, 12 },
+			{ 68, -288.8, 12 },
+		},
+	},
+	{
+		id = "Lot5",
+		plaque = { -82, -172.6 },
+		houses = {
+			{ -90, -165.8, 0 },
+			{ -108, -165.8, 0 },
+			{ -126, -165.8, 0 },
+			{ -90, -179.4, 12 },
+			{ -108, -179.4, 12 },
+			{ -126, -179.4, 12 },
+		},
+	},
+	{
+		id = "Lot6",
+		plaque = { 82, -172.6 },
+		houses = {
+			{ 90, -165.8, 0 },
+			{ 108, -165.8, 0 },
+			{ 126, -165.8, 0 },
+			{ 90, -179.4, 12 },
+			{ 108, -179.4, 12 },
+			{ 126, -179.4, 12 },
+		},
+	},
+}
+
+local VILLAGE_LOTS: { VillageLot } = {}
+for _, def in VILLAGE_LOT_DEFS do
+	local houses: { VillageSite } = {}
+	for _, h in def.houses do
+		table.insert(houses, villageSite(h[1], h[2], h[3], 24, 24, 8))
+	end
+	table.insert(
+		VILLAGE_LOTS,
+		table.freeze({
+			id = def.id,
+			plaque = Vector2.new(def.plaque[1], def.plaque[2]),
+			houses = table.freeze(houses),
+		})
+	)
 end
 
 -- 16 lampadaires (2 × 2 studs) en quinconce le long de la Grand-Rue, tous les 12,5 m (25 m de chaque côté), 0,8 m
@@ -847,7 +946,7 @@ for k = 0, 15 do
 	local z = -137.5 - 12.5 * k
 	local p = Vector2.new(side * 6.8, z)
 	if (p - Vector2.new(0, -218)).Magnitude < 18 then
-		p = Vector2.new(side * 19.5, z)
+		p = Vector2.new(side * 18.5, z)
 	end
 	table.insert(VILLAGE_LAMPS, p)
 end
@@ -858,6 +957,7 @@ ValleyTemplate.Village = table.freeze({
 	AreaMax = Vector2.new(190, -125),
 	Buildings = table.freeze(VILLAGE_BUILDINGS),
 	Houses = table.freeze(VILLAGE_HOUSES),
+	Lots = table.freeze(VILLAGE_LOTS),
 	Lamps = table.freeze(VILLAGE_LAMPS),
 	-- Grand-Rue : 12 m de large sur x = 0, de la porte (z = -125) à la gare ; place ronde de rayon 18 m.
 	StreetHalfWidth = 6,
