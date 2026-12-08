@@ -181,7 +181,12 @@ local function onRestore(player: Player, slotArg: unknown, x: unknown, z: unknow
 	local without = table.clone(data.chalet.stored)
 	table.remove(without, slot)
 	writeStored(player, data, without)
-	local ok, why, record = ConstructionService.PlaceStoredDecor(player, entry, x, z, rot, fineRot)
+	-- pcall : une erreur dans la pose ne doit pas faire perdre la décoration (relecture sécurité V1, M1).
+	local called, ok, why, record = pcall(ConstructionService.PlaceStoredDecor, player, entry, x, z, rot, fineRot)
+	if not called then
+		warn(`[Treehouse] {player.UserId} : erreur à la repose : {ok}`)
+		ok, why, record = false, "Invalid", nil
+	end
 	if not ok or record == nil then
 		local back = table.clone(data.chalet.stored)
 		table.insert(back, math.min(slot, #back + 1), entry)

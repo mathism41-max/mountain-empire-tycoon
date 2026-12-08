@@ -19,12 +19,16 @@ ALLOWED = {
         "server/Services/EconomyService.luau",
         "server/Services/ObjectiveService.luau",
         "shared/Types/PlayerData.luau",  # defauts, migration v1 -> v2, assainissement
+        # V1 (security-v1-2026-12-08) : result.cents = table de decompte du hors ligne, pas le solde
+        "server/Services/OfflineService.luau",
+        "shared/Utilities/OfflineRules.luau",
     ],
     # Station : station, nextId, listes buildings/slopes/lifts, champs paid/gifted/level des objets.
     "station": [
         "server/Services/ConstructionService.luau",
         "shared/Utilities/StationCodec.luau",
         "shared/Types/PlayerData.luau",  # migration v1 -> v2 (out.station = ...)
+        "shared/Utilities/SpotRules.luau",  # V1 : cloneRecords, copie de travail (security-v1-2026-12-08)
         # Jalon 4 (valide par le Studio Director, 2026-12-06) :
         "server/Services/SlopeService.luau",
         "server/Services/LiftService.luau",
