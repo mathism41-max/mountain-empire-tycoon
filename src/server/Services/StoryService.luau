@@ -24,8 +24,9 @@
 --   une fois, en jeu seulement (pas au chargement d'un profil où il est déjà ouvert).
 -- - Chapitres 3 à 7 (docs/design/STORY_CH2_7_INTEGRATION.md) : conditions sur les grandeurs du PROFIL
 --   (Utilities/StoryFacts.Of : télésiège d'Émile, Guide, sommet, cabane, hôtel, décors, pistes, nuit, Fête, skieurs,
---   neige, garage), relues à chaque évaluation (au plus 1 s plus tard) ; attentes (`waitSeconds`) mesurées EN MÉMOIRE
---   depuis l'instant où la mission est vue « en cours » dans la session (une reconnexion relance l'attente). U0-A
+--   neige, garage), relues à chaque évaluation (au plus 1 s plus tard) ; attentes (`waitSeconds`) : U0-B, secondes
+--   attendues SAUVEGARDÉES (story.waits, StoryRules.TickWaits à chaque pas d'une seconde, autosauvegarde) : une
+--   reconnexion reprend l'attente où elle en était ; la réussite exige toujours l'ouverture vue dans la session. U0-A
 --   (2026-12-09) : skieurs depuis l'ouverture (`gainSkiers`) comptés depuis un point de départ SAUVEGARDÉ
 --   (story.gains, StoryRules.SyncGains, MarkDirty) : le compte ne repart plus de zéro à la reconnexion ; la mission
 --   se réussit toujours EN JEU (instant d'ouverture vu dans la session, donc avec sa trouvaille). Mission 4.2 : sonde
@@ -58,6 +59,7 @@ local StoryRules = require(Shared.Utilities.StoryRules)
 local StoryTypes = require(Shared.Types.Story)
 
 local CinematicService = require(script.Parent.CinematicService)
+local DayCycleService = require(script.Parent.DayCycleService)
 local EconomyService = require(script.Parent.EconomyService)
 local GuideService = require(script.Parent.GuideService)
 local HeritageService = require(script.Parent.HeritageService)
@@ -122,7 +124,8 @@ local function inputOf(profile: PlayerDataService.Profile, session: Session?): S
 		heritage = data.heritage,
 		now = now,
 		pads = data.onboarding.pads,
-		facts = StoryFacts.Of(data, now),
+		-- U0-B (P1) : nuit lue sur l'horloge du cycle (décalage admin / DayCycleSkip compris), comme le ciel.
+		facts = StoryFacts.Of(data, now, now + DayCycleService.GetOffset()),
 		opened = if session then session.opened else {},
 	}
 end
@@ -238,8 +241,9 @@ local function evaluate(player: Player)
 	session.states = states
 	-- Instant d'ouverture vu dans la session (attentes et skieurs) ; oublié dès que la mission n'est plus en cours.
 	local skiers = if input.facts then input.facts.Skiers or 0 else 0
-	-- U0-A : point de départ SAUVEGARDÉ des comptes « accueille N skieurs » (survit aux reconnexions).
-	if StoryRules.SyncGains(profile.Data.story, states, skiers) then
+	-- U0-A : point de départ SAUVEGARDÉ des comptes « accueille N skieurs » (survit aux reconnexions). U0-B (U0A-06) :
+	-- valeur brute du profil (une valeur invalide ne rabaisse plus le départ à 0).
+	if StoryRules.SyncGains(profile.Data.story, states, profile.Data.stats.skiersWelcomed) then
 		PlayerDataService.MarkDirty(player)
 	end
 	for _, id in Story.Order do
@@ -333,6 +337,8 @@ local function tickPlayer(player: Player)
 	end
 	session.pending = 0
 	if session.ready then
+		-- U0-B : secondes attendues des missions `waitSeconds` ouvertes, sauvegardées (reprises après une reconnexion).
+		StoryRules.TickWaits(profile.Data.story, session.states, STEP_SECONDS)
 		evaluate(player) -- repli de la 1.3 (temps)
 	end
 end
@@ -416,6 +422,7 @@ function StoryService.ResetProfileForDebug(player: Player): boolean
 	table.clear(story.done)
 	table.clear(story.finds)
 	table.clear(story.gains)
+	table.clear(story.waits)
 	story.pity = 0
 	story.souvenirs = 0
 	profile.Data.stats.openSeconds = 0

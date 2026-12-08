@@ -492,3 +492,18 @@ Le menu admin (R3 : vitesse ×2, nuit/jour, Fête) fonctionne aussi sur le place
 5. **Musique personnalisable** dans Paramètres : mode **Auto** (par défaut, comme aujourd'hui) et mode **playlists** où le joueur choisit un ou plusieurs styles.
 6. **PNJ** : **moins nombreux mais très bien animés** (routines d'animation), en **vrais personnages Roblox** ; le monde doit quand même paraître vivant.
 7. **Retours des amis en plus** : icônes manquantes dans l'interface (une étoile s'affiche à la place du vrai logo) ; on ne comprend pas à quoi sert la **beauté** (« +4 beauté ») : elle doit **rapporter vraiment quelque chose** et le montrer clairement.
+
+## DEC-074 — Atelier de l'arbre de compétences (2026-12-08, 23 h 28 UTC)
+Réponses du créateur aux questions de `docs/design/ARBRE_ATELIER.md` §5 ; elles remplacent les tableaux §2.3 de `ARBRE_COMPETENCES_XP.md` (DEC-046) une fois les valeurs fixées par game-economy-designer :
+1. Force **A** (même puissance, visible ; au plus +9 % de vitesse de partie), on reteste sur PS5.
+2. Petits achats **A** : un petit chiffre + un objet qui apparaît.
+3. Palier 6 de l'Accueil : **le saisonnier** (un 2e personnage encaisse à côté de Léa, +30 % d'un caissier).
+4. Signature A après 6 achats de la branche (niveaux abaissés) ; la **signature B, achat final de chaque branche, doit être un vrai « game changer »**, débloqué en montant de niveau.
+5. Caméra sur l'endroit seulement aux paliers et signatures (2 s, passable) ; repère clignotant pour les petits achats.
+6. Boosts Vitesse de la branche Fêtes : **validé par le créateur (« On part là-dessus », 23 h 30 UTC)** : remplacés par des éléments de Fête tant que les skis ne sont pas débloqués.
+7. Heure de pointe : **coup de boost de 60 s** avec gyrophare.
+8. Lot 1 au lancement (Accueil, Remontées, Services, Pistes), les 3 autres juste après ; branche Village plus tard, avec le village V2.
+
+## DEC-075 — Missions 7.2 et 7.3 : deux règles (2026-12-09, Studio Director, réversible)
+- 7.2 « toutes les pistes damées » : on peut toujours la réussir en démolissant les pistes non damées (P7 du rapport QA). **Laissé tel quel** : aucun gain caché (trouvaille plafonnée par D11), retracer coûte le prix normal. À revoir si un testeur s'en sert.
+- 7.3 : 30 s d'attente après son ouverture (`NightSceneSeconds`), pour qu'une Fête déjà en cours ne la valide pas dans la même seconde que la 7.2 (P8).

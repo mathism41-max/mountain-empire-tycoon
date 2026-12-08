@@ -27,6 +27,7 @@
 --   GroomerController.IsDriving(): boolean
 --   GroomerController.SetScreenAttached(attached)       -- UiController : UI/GroomerScreen chargé (il joue GroomDone)
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -243,117 +244,268 @@ local function updateDrive()
 	end
 end
 
--- ===== Lissage local de la dameuse (2026-12-08, test du créateur : « elle lag lors des déplacements ») =====
--- Le serveur déplace la dameuse ancrée (et l'avatar) à chaque image, mais le client ne reçoit ces positions qu'à la
--- cadence du réseau, sans interpolation : saccades. Le client cache la dameuse du serveur et son propre avatar
--- (LocalTransparencyModifier, affichage seulement), montre une COPIE locale qui rejoint en douceur la position du
--- serveur, et la caméra suit cette copie. Aucune donnée n'est envoyée : le serveur reste seul juge du trajet.
-local SMOOTH_RATE = 10 -- 1/s : ~0,1 s de retard visuel
-local SMOOTH_SNAP = 40 -- studs : au-delà, la copie se recale d'un coup
-local smooth = {
-	source = nil :: Model?,
-	copy = nil :: Model?,
-	focus = nil :: BasePart?,
-	pose = nil :: CFrame?,
-	hidden = {} :: { BasePart },
-	connection = nil :: RBXScriptConnection?,
+-- ===== Lissage local des dameuses (2026-12-08, test du créateur : « elle lag lors des déplacements ») =====
+-- Le serveur déplace la dameuse ancrée (et l'avatar du conducteur) à chaque image, mais le client ne reçoit ces
+-- positions qu'à la cadence du réseau, sans interpolation : saccades. Pour CHAQUE dameuse en route (tag
+-- ClientContract.GroomerTag ; U0-B : aussi celles des autres joueurs), le client cache le modèle du serveur et l'avatar
+-- de son conducteur (LocalTransparencyModifier, lumières et particules éteintes localement : affichage seulement),
+-- montre une COPIE locale qui rejoint en douceur la position du serveur (GroomerRules.SmoothPose) et, pour SA dameuse,
+-- la caméra suit cette copie. Aucune donnée n'est envoyée : le serveur reste seul juge du trajet.
+-- U0-B (P2, QA 2026-12-09) : l'avatar caché réapparaissait à côté de la cabine, car le TransparencyController du
+-- PlayerModule remet les pièces du personnage à 0 quand le sujet de la caméra change. L'avatar du conducteur est
+-- maintenant re-caché à CHAQUE image, juste APRÈS la caméra (BindToRenderStep, priorité Camera + 1) ; la copie est
+-- posée juste AVANT la caméra (Camera - 1), qui suit donc la pose de la même image.
+local POSE_BIND = "MET_GroomerSmoothPose"
+local HIDE_BIND = "MET_GroomerSmoothHide"
+local EFFECT_CLASSES = { "Light", "ParticleEmitter", "Beam", "Trail", "Fire", "Smoke", "Sparkles" }
+
+type Smoother = {
+	source: Model,
+	own: boolean, -- dameuse du joueur local (caméra)
+	ownerId: number,
+	copy: Model?,
+	focus: BasePart?,
+	pose: CFrame?,
+	hiddenSource: { Instance }, -- pièces et décalques du modèle serveur cachés localement
+	effects: { [Instance]: boolean }, -- effets du modèle serveur éteints localement -> état d'origine
+	driver: Model?, -- personnage du conducteur caché
+	driverParts: { Instance }, -- ses pièces et décalques (re-cachés à chaque image)
+	driverConnection: RBXScriptConnection?,
 }
 
-local function hideLocally(root: Instance)
-	for _, part in root:GetDescendants() do
-		if part:IsA("BasePart") then
-			part.LocalTransparencyModifier = 1
-			table.insert(smooth.hidden, part)
-		elseif part:IsA("Decal") then
-			part.LocalTransparencyModifier = 1
-		end
+local smoothers: { [Model]: Smoother } = {}
+local bound = false
+
+local function isHideable(instance: Instance): boolean
+	return instance:IsA("BasePart") or instance:IsA("Decal")
+end
+
+local function setModifier(instance: Instance, value: number)
+	if instance:IsA("BasePart") then
+		instance.LocalTransparencyModifier = value
+	elseif instance:IsA("Decal") then
+		instance.LocalTransparencyModifier = value
 	end
 end
 
-local function stopSmoothing()
-	if smooth.connection then
-		smooth.connection:Disconnect()
-		smooth.connection = nil
-	end
-	for _, part in smooth.hidden do
-		part.LocalTransparencyModifier = 0
-	end
-	table.clear(smooth.hidden)
-	local character = player.Character
-	if character then
-		for _, d in character:GetDescendants() do
-			if d:IsA("Decal") then
-				d.LocalTransparencyModifier = 0
-			end
+local function isEffect(instance: Instance): boolean
+	for _, class in EFFECT_CLASSES do
+		if instance:IsA(class) then
+			return true
 		end
 	end
-	if smooth.copy then
-		smooth.copy:Destroy()
-	end
-	smooth.source, smooth.copy, smooth.focus, smooth.pose = nil, nil, nil, nil
-	local camera = Workspace.CurrentCamera
-	local humanoid = if player.Character then player.Character:FindFirstChildOfClass("Humanoid") else nil
-	if camera and humanoid then
-		camera.CameraSubject = humanoid
-	end
+	return false
 end
 
-local function startSmoothing()
-	stopSmoothing()
-	local name = `Groomer_{player.UserId}`
-	smooth.connection = RunService.RenderStepped:Connect(function(dt: number)
-		local source = smooth.source
-		if source == nil or source.Parent == nil then
-			local found = Workspace:FindFirstChild(name, true)
-			if found == nil or not found:IsA("Model") or found:FindFirstChildWhichIsA("BasePart", true) == nil then
-				return
-			end
-			source = found :: Model
-			smooth.source = source
-			local ok, copy = pcall(function()
-				source.Archivable = true
-				return source:Clone()
-			end)
-			if not ok or copy == nil then
-				return
-			end
-			copy.Name = name .. "_Local"
-			for _, d in copy:GetDescendants() do
-				if d:IsA("BasePart") then
-					d.Anchored = true
-					d.CanCollide = false
-					d.CanQuery = false
-					d.CanTouch = false
-				elseif d:IsA("Script") or d:IsA("LocalScript") then
-					d:Destroy()
-				end
-			end
-			copy.Parent = Workspace.CurrentCamera
-			smooth.copy = copy
-			smooth.focus = copy:FindFirstChildWhichIsA("BasePart", true)
-			hideLocally(source)
-			if player.Character then
-				hideLocally(player.Character)
-			end
-			smooth.pose = source:GetPivot()
-			local camera = Workspace.CurrentCamera
-			if camera and smooth.focus then
-				camera.CameraSubject = smooth.focus
-			end
+local function setEffectEnabled(instance: Instance, enabled: boolean)
+	-- Toutes ces classes ont une propriété Enabled (Light, ParticleEmitter, Beam, Trail, Fire, Smoke, Sparkles).
+	pcall(function()
+		(instance :: any).Enabled = enabled
+	end)
+end
+
+local function effectEnabled(instance: Instance): boolean
+	local ok, value = pcall(function()
+		return (instance :: any).Enabled
+	end)
+	return ok and value == true
+end
+
+-- Personnage du conducteur (nil s'il n'est pas sur ce serveur ou sans personnage).
+local function driverOf(smoother: Smoother): Model?
+	local owner = Players:GetPlayerByUserId(smoother.ownerId)
+	return if owner then owner.Character else nil
+end
+
+local function releaseDriver(smoother: Smoother)
+	if smoother.driverConnection then
+		smoother.driverConnection:Disconnect()
+		smoother.driverConnection = nil
+	end
+	for _, instance in smoother.driverParts do
+		setModifier(instance, 0)
+	end
+	table.clear(smoother.driverParts)
+	smoother.driver = nil
+end
+
+local function trackDriver(smoother: Smoother)
+	local character = driverOf(smoother)
+	if character == smoother.driver then
+		return
+	end
+	releaseDriver(smoother)
+	if character == nil then
+		return
+	end
+	smoother.driver = character
+	for _, instance in character:GetDescendants() do
+		if isHideable(instance) then
+			table.insert(smoother.driverParts, instance)
 		end
-		local copy = smooth.copy
-		local target = source:GetPivot()
-		local pose = smooth.pose or target
-		if (pose.Position - target.Position).Magnitude > SMOOTH_SNAP then
-			pose = target
-		else
-			pose = pose:Lerp(target, 1 - math.exp(-SMOOTH_RATE * dt))
-		end
-		smooth.pose = pose
-		if copy then
-			copy:PivotTo(pose)
+	end
+	smoother.driverConnection = character.DescendantAdded:Connect(function(instance: Instance)
+		if isHideable(instance) then
+			table.insert(smoother.driverParts, instance)
 		end
 	end)
+end
+
+-- Copie locale du modèle serveur (sans collision ni script), cache le modèle serveur. false si pas encore possible
+-- (modèle sans pièce : pas encore reçu).
+local function buildCopy(smoother: Smoother): boolean
+	local source = smoother.source
+	if source.Parent == nil or source:FindFirstChildWhichIsA("BasePart", true) == nil then
+		return false
+	end
+	local ok, copy = pcall(function()
+		source.Archivable = true
+		return source:Clone()
+	end)
+	if not ok or copy == nil then
+		return false
+	end
+	copy.Name = `Groomer_{smoother.ownerId}_Local`
+	for _, d in copy:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+		elseif d:IsA("Script") or d:IsA("LocalScript") then
+			d:Destroy()
+		end
+	end
+	CollectionService:RemoveTag(copy, ClientContract.GroomerTag) -- la copie n'est jamais lissée elle-même
+	copy.Parent = Workspace.CurrentCamera
+	smoother.copy = copy
+	smoother.focus = copy:FindFirstChildWhichIsA("BasePart", true)
+	for _, d in source:GetDescendants() do
+		if isHideable(d) then
+			setModifier(d, 1)
+			table.insert(smoother.hiddenSource, d)
+		elseif isEffect(d) then
+			smoother.effects[d] = effectEnabled(d)
+			setEffectEnabled(d, false)
+		end
+	end
+	smoother.pose = source:GetPivot()
+	copy:PivotTo(smoother.pose)
+	if smoother.own then
+		local camera = Workspace.CurrentCamera
+		if camera and smoother.focus then
+			camera.CameraSubject = smoother.focus
+		end
+	end
+	return true
+end
+
+local function poseStep(dt: number)
+	for source, smoother in smoothers do
+		local copy = smoother.copy
+		if copy == nil then
+			if not buildCopy(smoother) then
+				continue
+			end
+			copy = smoother.copy
+		end
+		if source.Parent ~= nil and copy then
+			local pose = GroomerRules.SmoothPose(smoother.pose, source:GetPivot(), dt)
+			smoother.pose = pose
+			copy:PivotTo(pose)
+		end
+	end
+end
+
+local function hideStep()
+	for _, smoother in smoothers do
+		if smoother.copy then
+			trackDriver(smoother)
+			for _, instance in smoother.driverParts do
+				setModifier(instance, 1)
+			end
+		end
+	end
+end
+
+local function updateBindings()
+	local wanted = next(smoothers) ~= nil
+	if wanted == bound then
+		return
+	end
+	bound = wanted
+	if wanted then
+		RunService:BindToRenderStep(POSE_BIND, Enum.RenderPriority.Camera.Value - 1, poseStep)
+		RunService:BindToRenderStep(HIDE_BIND, Enum.RenderPriority.Camera.Value + 1, hideStep)
+	else
+		RunService:UnbindFromRenderStep(POSE_BIND)
+		RunService:UnbindFromRenderStep(HIDE_BIND)
+	end
+end
+
+local function removeSmoother(source: Model)
+	local smoother = smoothers[source]
+	if smoother == nil then
+		return
+	end
+	smoothers[source] = nil
+	releaseDriver(smoother)
+	for _, instance in smoother.hiddenSource do
+		setModifier(instance, 0)
+	end
+	for effect, enabled in smoother.effects do
+		if effect.Parent ~= nil then
+			setEffectEnabled(effect, enabled)
+		end
+	end
+	if smoother.copy then
+		smoother.copy:Destroy()
+	end
+	if smoother.own then
+		local camera = Workspace.CurrentCamera
+		local humanoid = if player.Character then player.Character:FindFirstChildOfClass("Humanoid") else nil
+		if camera and humanoid then
+			camera.CameraSubject = humanoid
+		end
+	end
+	updateBindings()
+end
+
+local function addSmoother(instance: Instance)
+	if not instance:IsA("Model") then
+		return
+	end
+	local model = instance :: Model
+	if smoothers[model] ~= nil or not model:IsDescendantOf(Workspace) then
+		return
+	end
+	local ownerId = model:GetAttribute(ClientContract.GroomerAttributes.OwnerUserId)
+	if typeof(ownerId) ~= "number" then
+		return
+	end
+	smoothers[model] = {
+		source = model,
+		own = ownerId == player.UserId,
+		ownerId = ownerId,
+		copy = nil,
+		focus = nil,
+		pose = nil,
+		hiddenSource = {},
+		effects = {},
+		driver = nil,
+		driverParts = {},
+		driverConnection = nil,
+	}
+	updateBindings()
+end
+
+-- Fin de SON passage : sa copie disparaît même si le modèle serveur n'a pas encore quitté ce client.
+local function removeOwnSmoothers()
+	for source, smoother in smoothers do
+		if smoother.own then
+			removeSmoother(source)
+		end
+	end
 end
 
 -- ===== État du passage =====
@@ -367,10 +519,8 @@ local function setDriving(active: boolean)
 	InputController.SetContext("Groomer", active)
 	InputController.ResetStates({ "GroomerThrottle", "GroomerSteer", "GroomerExit" })
 	BuildController.SetBlocked(BLOCK_REASON, active)
-	if active then
-		startSmoothing()
-	else
-		stopSmoothing()
+	if not active then
+		removeOwnSmoothers()
 	end
 	lastSent.throttle, lastSent.lateral, lastSent.at = false, 0, 0
 	nearGarage = false
@@ -450,6 +600,16 @@ function GroomerController.Start()
 	end
 	Net.OnClientEvent(Network.Names.ActionResult, onActionResult)
 	player:GetAttributeChangedSignal(ATTR.GroomerState):Connect(onStateChanged)
+	-- Dameuses en route (la sienne et celles des autres joueurs) : copies lissées (U0-B).
+	CollectionService:GetInstanceAddedSignal(ClientContract.GroomerTag):Connect(addSmoother)
+	CollectionService:GetInstanceRemovedSignal(ClientContract.GroomerTag):Connect(function(instance: Instance)
+		if instance:IsA("Model") then
+			removeSmoother(instance :: Model)
+		end
+	end)
+	for _, instance in CollectionService:GetTagged(ClientContract.GroomerTag) do
+		addSmoother(instance)
+	end
 	player:GetAttributeChangedSignal(ATTR.GroomerProgress):Connect(publishIfChanged)
 	player:GetAttributeChangedSignal(ATTR.GroomerThrottle):Connect(publishIfChanged)
 	RunService.Heartbeat:Connect(function()

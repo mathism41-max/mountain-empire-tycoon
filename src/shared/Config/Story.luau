@@ -428,6 +428,9 @@ local Story: StoryConfigTable = deepFreeze({
 			-- 2026-12-08 (test du créateur, bloqué) : le compte de skieurs repartait de zéro à chaque reconnexion et
 			-- n'était affiché nulle part ; il est retiré : de nuit, une Fête suffit (GrandNightSkiers gardé pour plus tard).
 			facts = { at("Night", 1), at("Party", 1) },
+			-- U0-B (P8, QA 2026-12-09) : une Fête déjà en cours quand la 7.2 réussit validait la 7.3 dans la même
+			-- évaluation (scène « Avant » sautée). Elle doit maintenant être ouverte depuis 30 s (comme la 7.1).
+			waitSeconds = Tuning.NightSceneSeconds,
 			findPlace = "Ch07.M3",
 		},
 		Ch07MS = { -- Le garage de Marmotte : vieux garage dans la forêt (absent) -> garage de la dameuse acheté
