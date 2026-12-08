@@ -49,6 +49,10 @@
 --   plaque de l'école de ski) et annonce les primes « 3e piste » et « école ouverte » (attributs ObjectivesDone, ThirdSlopeGoal).
 -- - Astuce du sprint (DEC-061) : après 8 s de marche continue sans jamais avoir couru, « Maintiens L3 pour courir »
 --   (2 fois par session au plus, 2 min d'écart ; plus jamais après une 1re course).
+-- - Prise en main Ultra (ui-ux, 2026-12-09, PRISE_EN_MAIN_ULTRA §1.4) : carrousel UI/Onboarding ouvert par
+--   tryOnboarding AVANT la carte de retour et le cadeau du jour (qui attendent Onboarding.IsPending), après l'arrivée et
+--   0,6 s de calme ; pendant le carrousel, les messages (Toast) et les répliques de Marcel (Voice) attendent dans la file ;
+--   carte 4 en bandeau : UI/PadGuide montre les empreintes (garde `isBlocked` levée pour lui seul).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -69,6 +73,7 @@ local MarcelLine = require(script.Parent:WaitForChild("MarcelLine"))
 local Notices = require(script.Parent:WaitForChild("Notices"))
 local GuideCard = require(script.Parent:WaitForChild("GuideCard"))
 local OfflineCard = require(script.Parent:WaitForChild("OfflineCard"))
+local Onboarding = require(script.Parent:WaitForChild("Onboarding"))
 local PadGuide = require(script.Parent:WaitForChild("PadGuide"))
 local RefonteHud = require(script.Parent:WaitForChild("RefonteHud"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
@@ -392,7 +397,7 @@ local function onProgress(event: any)
 		RefonteHud.Info(
 			Strings.Fill(S.Hud.Milestone, { amount = Format.Money(event.cents) }),
 			"Milestone",
-			Notices.Priority.Progress,
+			Notices.Priority.Money, -- famille Argent (U1)
 			20
 		)
 	elseif kind == "VillageOpened" or kind == "VillagePlate" or kind == "VillageLot" then
@@ -437,7 +442,7 @@ local function tryAutoDaily()
 		playing = playing,
 		-- Sur un bouton ou au guichet : on n'interrompt pas l'action en cours ; carte à l'écran ou en attente
 		-- (trouvaille, chapitre) : le cadeau attend qu'elle soit passée (file unique, UI/Notices).
-		busy = blockedCache or target ~= nil or Notices.CardBusy() or OfflineCard.IsPending(),
+		busy = blockedCache or target ~= nil or Notices.CardBusy() or OfflineCard.IsPending() or Onboarding.IsPending(),
 		awakening = RefonteView.Phase() == "Awakening",
 		padsBought = RefonteView.Number(ATTR.PadsBought),
 		sinceLastPurchase = if lastPurchaseAt then os.clock() - lastPurchaseAt else nil,
@@ -452,6 +457,19 @@ end
 -- avant le cadeau du jour ; attend la fin de la cinématique d'arrivée et un joueur libre (aucune fenêtre, menu, construction).
 local function tryOfflineCard()
 	OfflineCard.TryShow(
+		player:GetAttribute(ATTR.DataState) == "Loaded"
+			and arrivalDone()
+			and not playing
+			and not blockedCache
+			and not Notices.CardBusy()
+			and not Onboarding.IsPending()
+	)
+end
+
+-- Carrousel de prise en main (UI/Onboarding) : une fois (jamais vu), ou à la demande (Paramètres, journal), dès que
+-- le joueur est libre ; passe avant la carte de retour et le cadeau du jour.
+local function tryOnboarding()
+	Onboarding.TryShow(
 		player:GetAttribute(ATTR.DataState) == "Loaded"
 			and arrivalDone()
 			and not playing
@@ -614,7 +632,12 @@ function Refonte.Init(dependencies: Deps)
 		onBoost = Refonte.UseBoost,
 		autoLevelUp = deps.progress == nil,
 	})
-	PadGuide.Init(common :: any)
+	-- Carte 4 du carrousel (bandeau bas) : les vraies empreintes se montrent derrière la fenêtre.
+	local guideDeps = table.clone(common)
+	guideDeps.isBlocked = function(): boolean
+		return blockedCache and not Onboarding.IsBanner()
+	end
+	PadGuide.Init(guideDeps :: any)
 	CounterPrompt.Init(common :: any)
 	DailyGift.Init(common :: any)
 	OfflineCard.Init({
@@ -670,6 +693,12 @@ function Refonte.Init(dependencies: Deps)
 	V1Ui.Init({ hud = RefonteHud, send = send })
 	SoloUi.Init({ hud = RefonteHud, send = send })
 	MarcelLine.Init({ getUiScalePreference = deps.getUiScalePreference, uiScaleChanged = deps.uiScaleChanged })
+	Onboarding.Init({
+		input = deps.input,
+		hud = RefonteHud,
+		getUiScalePreference = deps.getUiScalePreference,
+		uiScaleChanged = deps.uiScaleChanged,
+	})
 	-- Réplique demandée pendant une cinématique, une fenêtre ou un gel (indice du sommet) : dite dès que c'est libre.
 	MarcelLine.SetGate(function(): boolean
 		return playing or blockedCache
@@ -678,7 +707,7 @@ function Refonte.Init(dependencies: Deps)
 	-- File unique des messages (UI/Notices) : rien de nouveau pendant une cinématique ; aucune carte pendant une
 	-- fenêtre de la refonte (cadeau, Ma station, amélioration…). Les retours d'action passent toujours.
 	Notices.AddGate("Toast", function(): boolean
-		return playing
+		return playing or Onboarding.IsOpen()
 	end)
 	Notices.AddGate("Card", function(): boolean
 		return playing or windowOpen
@@ -696,6 +725,7 @@ function Refonte.Init(dependencies: Deps)
 		end
 		DailyGift.Close()
 		OfflineCard.Interrupt() -- revient après la cinématique
+		Onboarding.Interrupt() -- idem (jamais marqué « vu » par une interruption)
 		StationMenu.Close()
 		UpgradePanel.Close()
 		SpotPads.Close()
@@ -716,6 +746,7 @@ function Refonte.Init(dependencies: Deps)
 				syncWindows()
 				SummitUi.Tick(blockedCache) -- avant refreshPrompt : invite du sommet à jour
 				refreshPrompt()
+				tryOnboarding() -- avant la carte de retour et le cadeau du jour (Onboarding.IsPending)
 				tryOfflineCard() -- avant le cadeau du jour (qui attend OfflineCard.IsPending)
 				tryAutoDaily() -- après refreshPrompt : `busy` vient de blockedCache, relu juste avant
 				tickMarcel()
@@ -788,7 +819,7 @@ function Refonte.UseBoost(kind: string)
 	if (RefonteView.BoostStock()[kind] or 0) > 0 then
 		if not send("BoostActivate", kind) then
 			Feedback.Play("Refuse")
-			RefonteHud.Toast(Strings.Errors.Unavailable)
+			RefonteHud.Refuse(Strings.Errors.Unavailable)
 		end
 	else
 		Refonte.ToggleRewards()

@@ -158,7 +158,7 @@ local function onGo(id: string)
 	end
 	if not PadGuide.Pin(id) then
 		Feedback.Play("Refuse")
-		Components.call(deps.hud, "Toast", G.Unavailable)
+		Components.call(deps.hud, "Refuse", G.Unavailable)
 		GuideView.Refresh()
 		return
 	end

@@ -87,7 +87,7 @@ local function showLot(n: number)
 	local padId = VillageRules.LotPadId(n)
 	if not PadGuide.Focus(padId, SHOW_SECONDS, nil) then
 		Feedback.Play("Refuse")
-		hudCall("Toast", V.NotHere)
+		hudCall("Refuse", V.NotHere)
 		return
 	end
 	Feedback.Play("UiConfirm")
@@ -111,7 +111,7 @@ function VillageUi.Show(index: number?)
 	local plate = if index then openPlate(vg, index) else VillageRules.Cheapest(vg)
 	if index and plate == nil then
 		Feedback.Play("Refuse")
-		hudCall("Toast", V.Detail.NotOpen)
+		hudCall("Refuse", V.Detail.NotOpen)
 		return
 	end
 	if plate == nil then
@@ -122,7 +122,7 @@ function VillageUi.Show(index: number?)
 			return
 		end
 		Feedback.Play("Refuse")
-		hudCall("Toast", if VillageRules.IsOpen(vg) then V.Done else Strings.Errors.Locked)
+		hudCall("Refuse", if VillageRules.IsOpen(vg) then V.Done else Strings.Errors.Locked)
 		return
 	end
 	if deps and deps.closeWindows then
@@ -132,7 +132,7 @@ function VillageUi.Show(index: number?)
 	local seen = PadGuide.Focus(plate.padId, SHOW_SECONDS, fallback)
 	if not seen and fallback == nil then
 		Feedback.Play("Refuse")
-		hudCall("Toast", V.NotHere)
+		hudCall("Refuse", V.NotHere)
 		return
 	end
 	Feedback.Play("UiConfirm")
@@ -156,7 +156,7 @@ function VillageUi.Move(rank: number)
 	local now = os.clock()
 	if VillageUi.IsMoving() or (moveSentAt ~= nil and now - (moveSentAt :: number) < MOVE_COOLDOWN) then
 		Feedback.Play("Refuse")
-		hudCall("Toast", V.Errors.Busy)
+		hudCall("Refuse", V.Errors.Busy)
 		return
 	end
 	local vg = VillageText.Vg()
@@ -165,12 +165,12 @@ function VillageUi.Move(rank: number)
 	local ok, refusal = VillageRules.CheckMove(vg, rank, target)
 	if not ok then
 		Feedback.Play("Refuse")
-		hudCall("Toast", Strings.VillageError(refusal))
+		hudCall("Refuse", Strings.VillageError(refusal))
 		return
 	end
 	if not current.send("VillageMove", rank, target) then
 		Feedback.Play("Refuse")
-		hudCall("Toast", Strings.Errors.Unavailable)
+		hudCall("Refuse", Strings.Errors.Unavailable)
 		return
 	end
 	moveSentAt = now
@@ -190,7 +190,7 @@ function VillageUi.OnResult(result: any)
 		hudCall("Toast", Strings.Fill(V.Moved, { name = if typeof(name) == "string" then name else "" }))
 	else
 		Feedback.Play("Refuse")
-		hudCall("Toast", Strings.VillageError(if typeof(result.error) == "string" then result.error else nil))
+		hudCall("Refuse", Strings.VillageError(if typeof(result.error) == "string" then result.error else nil))
 	end
 end
 

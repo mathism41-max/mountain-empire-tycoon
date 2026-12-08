@@ -28,6 +28,8 @@
 --   SettingsScreen.SetReplayOpening(fn)   -- 2026-12-08 (Lead Luau, MenuController) : action de la ligne « Revoir
 --                                         -- l'arrivée dans la vallée » (onglet Cinématiques) ; l'écran se ferme puis
 --                                         -- fn() est appelée (lecture locale, CinematicController.ReplayOpening)
+-- - Prise en main Ultra (ui-ux, 2026-12-09, PRISE_EN_MAIN_ULTRA §1.4) : ligne d'action « Revoir la prise en main »
+--   (onglet Interface) : l'écran se ferme puis le carrousel UI/Onboarding s'ouvre (sans renvoyer le « déjà vu »).
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -43,6 +45,7 @@ local SettingsRules = require(Utilities:WaitForChild("SettingsRules"))
 local Signal = require(Utilities:WaitForChild("Signal"))
 
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local Onboarding = require(script.Parent:WaitForChild("Onboarding"))
 local SoloUi = require(script.Parent:WaitForChild("SoloUi"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -437,6 +440,14 @@ local function runReplayOpening()
 	end)
 end
 
+-- « Revoir la prise en main » : fermer d'abord (dégel), le carrousel s'ouvre dès que le joueur est libre (UI/Refonte).
+local function runReplayOnboarding()
+	SettingsScreen.Close()
+	if not Onboarding.Replay() then
+		Feedback.Play("Refuse")
+	end
+end
+
 local function geekVisible(settings: Settings): boolean
 	return settings.geek ~= Enums.Geek.Off
 end
@@ -571,6 +582,16 @@ local TABS: { TabSpec } = {
 			deviceRow("ui", "scale", "uiScale", "choice", enumValues(Enums.UiScale), enumFormat(VALUES.UiScale)),
 			sectionRow("ui", "keyHints", "choice", enumValues(Enums.KeyHints), enumFormat(VALUES.KeyHints)),
 			sectionRow("ui", "colorblind", "choice", enumValues(Enums.Colorblind), enumFormat(VALUES.Colorblind)),
+			{
+				id = "replayOnboarding",
+				kind = "choice",
+				action = function()
+					runReplayOnboarding()
+				end,
+				visible = function(_: Settings): boolean
+					return Onboarding.IsReady()
+				end,
+			},
 		},
 		reset = function(_: Settings, family: Device): any
 			local d = DEFAULTS.ui

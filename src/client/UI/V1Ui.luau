@@ -91,7 +91,7 @@ local function announcePrime(id: string)
 		"Info",
 		Strings.Fill(V.PrimeDone, { text = objective.text, amount = Format.Money(objective.reward) }),
 		`V1Prime:{id}`,
-		Notices.Priority.Star
+		Notices.Priority.Objective -- famille Objectif (U1)
 	)
 end
 
@@ -131,7 +131,7 @@ local function onGoalChanged()
 		"Info",
 		Strings.Fill(V.NewGoal, { text = objective.text, amount = Format.Money(objective.reward) }),
 		"V1NewGoal",
-		Notices.Priority.Star
+		Notices.Priority.Objective -- famille Objectif (U1)
 	)
 end
 
@@ -177,7 +177,7 @@ local function onHotelNight(event: any)
 		"Info",
 		Strings.Fill(V.HotelNight, { amount = RefonteView.MoneyShort(cents) }),
 		"HotelNight",
-		Notices.Priority.Progress
+		Notices.Priority.Money -- famille Argent (U1)
 	)
 end
 
@@ -329,12 +329,12 @@ function V1Ui.StoreDecor(id: number)
 	end
 	if not V1Ui.CanStore() then
 		Feedback.Play("Refuse")
-		hudCall("Toast", V.Chest.NeedCabin)
+		hudCall("Refuse", V.Chest.NeedCabin)
 		return
 	end
 	if #chestList() >= CHEST_CAP then
 		Feedback.Play("Refuse")
-		hudCall("Toast", Strings.Fill(V.Chest.Full, { cap = CHEST_CAP }))
+		hudCall("Refuse", Strings.Fill(V.Chest.Full, { cap = CHEST_CAP }))
 		return
 	end
 	if not send("DecorStore", id) then
@@ -405,7 +405,7 @@ local function onChestResult(result: any)
 	else
 		text = Strings.RefonteError(code) -- refus d'une pose normale (OutOfZone, Overlap, OnSpot…)
 	end
-	hudCall("Toast", text)
+	hudCall("Refuse", text)
 end
 
 function V1Ui.OnResult(result: any)
@@ -423,7 +423,7 @@ function V1Ui.OnResult(result: any)
 		hudCall("Toast", if asked == "Chalet" then V.Spawn.Set else V.Spawn.Unset)
 	else
 		Feedback.Play("Refuse")
-		hudCall("Toast", Strings.RefonteError(if typeof(result.error) == "string" then result.error else nil))
+		hudCall("Refuse", Strings.RefonteError(if typeof(result.error) == "string" then result.error else nil))
 	end
 end
 

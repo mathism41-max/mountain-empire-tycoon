@@ -29,6 +29,9 @@
 --   la planche, jamais en même temps qu'elle (UI/SummitUi la pose au sommet seulement). Message d'une ligne à largeur
 --   automatique (26 px fixes, 2 lignes au plus, 760 px) : les messages longs (« Le replat d'Émile : … ») restaient
 --   réduits sous 20 px dans 420 px. Invite sans prix : le verbe prend toute la largeur (« Lancer la soirée »).
+-- - Prise en main Ultra (ui-ux, 2026-12-09, PRISE_EN_MAIN_ULTRA §2.3) : le message est une carte UI/MessageCard
+--   (famille : couleur + icône + mot ; hauteur automatique, 4 lignes ; entrée et sortie animées) ; sans durée donnée,
+--   il dure selon sa longueur (NoticeRules.DurationFor). RefonteHud.Info accepte une famille (Objective, Money…).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -46,6 +49,7 @@ local NoticeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("Notic
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
+local MessageCard = require(script.Parent:WaitForChild("MessageCard"))
 local Notices = require(script.Parent:WaitForChild("Notices"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
@@ -61,7 +65,6 @@ local DISPLAY_ORDER = 7 -- au-dessus de MET_Hud, sous les fenêtres modales (Ref
 local MARGIN_X = HudLayout.MarginX -- 64 px, tous appareils (zone sûre TV 5 %)
 local MARGIN_Y = HudLayout.MarginY -- 36 px
 local TILE = HudLayout.Tile
-local TOAST_SECONDS = 2.5
 local TOAST_TOP = MARGIN_Y + 112 -- place du message (sous le prochain achat) ; plus bas si une carte est affichée
 local TOAST_GAP = 12 -- écart sous la carte (UI/Notices, NoticeRules.ToastTop)
 local NAME_SECONDS = 2 -- nom affiché à côté d'une icône la première fois (REFONTE §3)
@@ -145,7 +148,7 @@ local goalTitle: TextLabel
 local goalDetail: TextLabel
 local goalFill: Frame
 local goalInfo: GoalInfo? = nil
-local toast: TextLabel
+local toast: MessageCard.Card
 local levelFrame: Frame
 local levelText: TextLabel
 local xpFill: Frame
@@ -481,33 +484,19 @@ local function refreshGuide()
 		and left > 0
 end
 
--- ===== Message d'une ligne (≤ 30 caractères, 2,5 s) : vue de la file unique UI/Notices =====
+-- ===== Message (carte UI/MessageCard) : vue de la file unique UI/Notices =====
 
 -- Une seule file pour tout l'écran (UI/Notices) : ce module ne fait qu'afficher le message choisi, sous la carte
--- visible s'il y en a une (« Mission réussie », chapitre…).
--- 2026-12-08 (vidéo PS5 : message coupé des deux côtés) : AutomaticSize XY + TextWrapped mesure le texte sur UNE
--- ligne, puis la contrainte de largeur le coupe. Largeur calculée ici (bornée), hauteur automatique : le texte passe
--- à la ligne au lieu d'être coupé.
-local TOAST_PAD_X = 20
-local function toastWidth(text: string): number
-	local params = Instance.new("GetTextBoundsParams")
-	params.Text = text
-	params.Font = toast.FontFace
-	params.Size = toast.TextSize
-	params.Width = TOAST_MAX_W - TOAST_PAD_X * 2
-	local ok, bounds = pcall(function()
-		return TextService:GetTextBoundsAsync(params)
-	end)
-	local inner = if ok and typeof(bounds) == "Vector2" then bounds.X else TOAST_MAX_W
-	return math.clamp(math.ceil(inner) + TOAST_PAD_X * 2 + 4, 240, TOAST_MAX_W)
-end
-
-local function showToast(text: string, tone: Notices.Tone?)
-	toast.Size = UDim2.fromOffset(toastWidth(text), 0)
-	toast.Text = text
-	toast.TextColor3 = if tone == "error" then C.SignalText else C.Snow
-	toast.Visible = true
-	Feedback.Play("HudPop", { gui = toast })
+-- visible s'il y en a une (« Mission réussie », chapitre…). Largeur mesurée et hauteur calculée par MessageCard : le
+-- texte passe à la ligne, il n'est jamais coupé (vidéo PS5 du 2026-12-08).
+local function showToast(text: string, tone: Notices.Tone?, info: Notices.MessageInfo?)
+	toast.show({
+		text = text,
+		kind = if info then info.kind else (if tone == "error" then "Error" else nil),
+		title = if info then info.title else nil,
+		icon = if info then info.icon else nil,
+		tone = tone,
+	})
 end
 
 local function placeToast(cardBottom: number?)
@@ -520,7 +509,7 @@ local function placeToast(cardBottom: number?)
 		local scale = math.max(current.scale.Scale, 0.01)
 		bottom = (cardBottom - current.root.AbsolutePosition.Y) / scale
 	end
-	toast.Position = UDim2.new(0.5, 0, 0, NoticeRules.ToastTop(TOAST_TOP, bottom, TOAST_GAP))
+	toast.setPosition(UDim2.new(0.5, 0, 0, NoticeRules.ToastTop(TOAST_TOP, bottom, TOAST_GAP)))
 end
 
 -- ===== Planche : largeur selon la largeur utile (constat 1) =====
@@ -869,32 +858,14 @@ local function build(playerGui: Instance)
 	}, goalTrack) :: Frame
 	Components.corner(goalFill, 0.5)
 
-	-- Message d'une ligne (sous le prochain achat) : largeur automatique, 26 px fixes, 2 lignes au plus.
-	toast = make("TextLabel", {
-		Name = "Toast",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, TOAST_TOP),
-		Size = UDim2.fromOffset(TOAST_MAX_W, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = C.Night,
-		BackgroundTransparency = 0.1,
-		FontFace = Theme.Fonts.Bold,
-		TextColor3 = C.Snow,
-		TextSize = 26,
-		TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Text = "",
-		Visible = false,
-	}, parent) :: TextLabel
-	make("UISizeConstraint", { MinSize = Vector2.new(240, 48), MaxSize = Vector2.new(TOAST_MAX_W, 150) }, toast)
-	make("UIPadding", {
-		PaddingLeft = UDim.new(0, 20),
-		PaddingRight = UDim.new(0, 20),
-		PaddingTop = UDim.new(0, 9),
-		PaddingBottom = UDim.new(0, 9),
-	}, toast)
-	Components.corner(toast, 0.3)
-	Components.stroke(toast, C.Gold, 2, "Gold")
+	-- Message (sous le prochain achat) : carte à largeur et hauteur automatiques (MessageCard), 4 lignes au plus.
+	toast = MessageCard.new(parent, {
+		name = "Toast",
+		anchor = Vector2.new(0.5, 0),
+		position = UDim2.new(0.5, 0, 0, TOAST_TOP),
+		maxWidth = TOAST_MAX_W,
+		zIndex = 5,
+	})
 
 	-- Haut droite : une seule colonne (constats 1 et 2) : étoiles, puis niveau (badge + barre d'XP) juste dessous.
 	local stars = Components.panel(parent, {
@@ -1040,7 +1011,7 @@ function RefonteHud.Init(dependencies: Deps)
 	Notices.SetToastView({
 		show = showToast,
 		hide = function()
-			toast.Visible = false
+			toast.hide()
 		end,
 		place = placeToast,
 	})
@@ -1151,22 +1122,37 @@ end
 -- Message d'une ligne. Sans `options` : réponse à une action du joueur (achat, construction, refus) affichée sur-le-
 -- champ (UI/Notices, `immediate`). Les informations passent par RefonteHud.Info.
 function RefonteHud.Toast(text: string, options: Notices.ToastOptions?)
-	Notices.Toast(text, options or { immediate = true, duration = TOAST_SECONDS })
+	Notices.Toast(text, options or { immediate = true })
+end
+
+-- Refus d'une action du joueur (famille Refus : contour Signal, icône « ! », 3,5 s au moins) : affiché sur-le-champ.
+function RefonteHud.Refuse(text: string)
+	Notices.Toast(text, { immediate = true, tone = "error" })
 end
 
 -- Information (arrivées, palier, boost terminé…) : attend son tour dans la file ; fusionnée avec la précédente de
--- même `key` ; abandonnée après `maxWait` s d'attente (nil : jamais).
-function RefonteHud.Info(text: string, key: string, priority: number?, maxWait: number?)
+-- même `key` ; abandonnée après `maxWait` s d'attente (nil : jamais). `kind` : famille (nil : selon la priorité) ;
+-- durée selon la longueur du texte (NoticeRules.DurationFor).
+function RefonteHud.Info(text: string, key: string, priority: number?, maxWait: number?, kind: Notices.Kind?)
 	Notices.Toast(text, {
 		key = key,
 		priority = priority or Notices.Priority.Progress,
-		duration = TOAST_SECONDS,
 		maxWait = maxWait,
+		kind = kind,
 	})
+end
+
+-- Dernier prochain achat conseillé (même caché derrière une fenêtre) : carte 4 du carrousel (UI/Onboarding).
+local lastNext: NextInfo? = nil
+function RefonteHud.GetNext(): NextInfo?
+	return if RefonteView.Phase() == "Awakening" then lastNext else nil
 end
 
 -- Prochain achat conseillé (guidage permanent), nil : caché.
 function RefonteHud.SetNext(info: NextInfo?)
+	if info ~= nil then
+		lastNext = info
+	end
 	if info == nil or RefonteView.Phase() ~= "Awakening" then
 		nextChip.Visible = false
 		return
@@ -1215,7 +1201,7 @@ end
 -- message, étoiles, niveau, colonnes d'icônes et étiquettes des boosts. Le bas de l'écran (solde, invite) n'en fait
 -- pas partie : le panneau du bouton tout proche y passe sans gêner.
 local function obstacles(): { GuiObject }
-	local list: { GuiObject } = { board, nextChip, goalChip, toast, starsFrame, levelFrame }
+	local list: { GuiObject } = { board, nextChip, goalChip, toast.frame, starsFrame, levelFrame }
 	for _, entry in tiles do
 		table.insert(list, entry.button)
 	end
@@ -1366,7 +1352,6 @@ function RefonteHud.LevelUp(level: number, points: number?)
 	Notices.Toast(levelText(data), {
 		key = "LevelUp",
 		priority = Notices.Priority.Level,
-		duration = TOAST_SECONDS,
 		data = data,
 		merge = function(old, incoming)
 			local a = (old.data :: any).payload

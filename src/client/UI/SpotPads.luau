@@ -135,7 +135,7 @@ local function send(name: string, ...: any)
 	if not deps.send(name, ...) then
 		pending = false
 		Feedback.Play("Refuse")
-		Components.call(deps.hud, "Toast", Strings.Errors.Unavailable)
+		Components.call(deps.hud, "Refuse", Strings.Errors.Unavailable)
 	end
 end
 
@@ -317,7 +317,7 @@ function SpotPads.OpenMove(id: number, kind: string): boolean
 	end
 	if #entries == 0 then
 		Feedback.Play("Refuse")
-		Components.call(deps.hud, "Toast", Strings.Errors.SpotTaken)
+		Components.call(deps.hud, "Refuse", Strings.Errors.SpotTaken)
 		return false
 	end
 	win.title.Text = `{T.MoveTitle} ({displayName(kind)})`
@@ -356,7 +356,7 @@ function SpotPads.OnResult(result: any)
 		SpotPads.Close()
 	else
 		Feedback.Play("Refuse")
-		Components.call(deps.hud, "Toast", Strings.RefonteError(result.error))
+		Components.call(deps.hud, "Refuse", Strings.RefonteError(result.error))
 	end
 end
 

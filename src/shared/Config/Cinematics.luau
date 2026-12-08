@@ -215,7 +215,9 @@ local Cinematics: CinematicsConfig = deepFreeze({
 	-- termine ; avant, il n'a aucun effet).
 	-- "VillageOpen" (2026-12-08) : ouverture du village vue (jouée ou passée) ; sinon rejouée une fois au chargement
 	-- suivant tant que le village est ouvert (rattrapage, VillageLifeController). Aucun effet de jeu.
-	SeenIds = { "Arrival", "FirstGlow", "VillageOpen" },
+	-- "Onboarding" (ui-ux, 2026-12-09, PRISE_EN_MAIN_ULTRA §1.4) : carrousel de prise en main vu ou passé (UI/Onboarding) ;
+	-- sinon montré une fois à la connexion suivante. Aucun effet de jeu. (Modification minimale hors zone, à relire : Lead.)
+	SeenIds = { "Arrival", "FirstGlow", "VillageOpen", "Onboarding" },
 	Plans = {
 		ArrivalFirst = ARRIVAL_FIRST,
 		ArrivalReturn = ARRIVAL_RETURN,

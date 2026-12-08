@@ -261,7 +261,7 @@ local function build(playerGui: Instance)
 		if not deps.send("DailyGiftOpen") then
 			pending = false
 			Feedback.Play("Refuse", { gui = claim })
-			Components.call(deps.hud, "Toast", Strings.Errors.Unavailable)
+			Components.call(deps.hud, "Refuse", Strings.Errors.Unavailable)
 		end
 		task.delay(3, function()
 			pending = false
@@ -332,7 +332,7 @@ local function build(playerGui: Instance)
 			end
 			if not deps.send("BoostActivate", kind) then
 				Feedback.Play("Refuse", { gui = use })
-				Components.call(deps.hud, "Toast", Strings.Errors.Unavailable)
+				Components.call(deps.hud, "Refuse", Strings.Errors.Unavailable)
 			end
 		end)
 		boostRows[kind] = { use = use, state = state }
@@ -416,7 +416,7 @@ function DailyGift.OnResult(result: any)
 			Feedback.Play("Refuse")
 			Components.call(
 				deps.hud,
-				"Toast",
+				"Refuse",
 				if result.error == "Cap" then D.BoostCap else Strings.RefonteError(result.error)
 			)
 		end
@@ -428,7 +428,7 @@ function DailyGift.OnResult(result: any)
 		Feedback.Play("Refuse", { gui = claim })
 		Components.call(
 			deps.hud,
-			"Toast",
+			"Refuse",
 			if result.error == "Cap" then D.GiftCap else Strings.RefonteError(result.error)
 		)
 		refresh()

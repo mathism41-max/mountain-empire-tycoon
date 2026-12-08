@@ -24,8 +24,15 @@
 --   Notices.AddGate(slot, fn)                  -- fn() -> true : l'emplacement attend
 --   Notices.CardBusy(): boolean                -- une carte à l'écran ou en attente (cadeau du jour : attendre)
 --   Notices.PlaceToast()                       -- replacer le message sous la carte (carte à hauteur automatique)
---   Notices.Priority                           -- repères de priorité (Info 10, Progress 20, Star 25, Level 30, Story 40,
---                                              --   Action 100)
+--   Notices.Priority                           -- repères de priorité (Info 10, Money 15, Progress 20, Star 25, Level 30,
+--                                              --   Objective 35, Story 40, Action 100 ; NoticeRules.Priority)
+--   Notices.Voice(text, options?)              -- réplique de personnage (Marcel) : emplacement « Voice », en bas
+--   Notices.SetVoiceView(view)                 -- vue des répliques : show(info), hide()
+--
+-- Prise en main Ultra (ui-ux, 2026-12-09, docs/ui/PRISE_EN_MAIN_ULTRA.md §2) : chaque message porte une famille
+-- (`kind`, sinon déduite : NoticeRules.KindFor), un titre et une icône facultatifs, transmis à la vue (UI/MessageCard) ;
+-- sans durée, un message dure selon sa longueur (NoticeRules.DurationFor). Plus aucun texte transitoire hors de la file :
+-- Marcel passe par l'emplacement « Voice » (UI/MarcelLine), les résultats des vestiges par le message (UI/HeritagePrompt).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -33,21 +40,33 @@ local NoticeRules =
 	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Utilities"):WaitForChild("NoticeRules"))
 
 export type Slot = NoticeRules.Slot
+export type Kind = NoticeRules.Kind
 export type Tone = "info" | "success" | "error"
 
+-- Ce que la vue affiche (UI/MessageCard) : texte, famille, titre et icône facultatifs.
+export type MessageInfo = { text: string, kind: Kind, title: string?, icon: string?, tone: Tone?, count: number }
+
 export type ToastView = {
-	show: (text: string, tone: Tone?) -> (),
+	show: (text: string, tone: Tone?, info: MessageInfo?) -> (),
 	hide: () -> (),
 	place: (cardBottom: number?) -> (), -- bas de la carte visible en pixels écran (AbsolutePosition), nil : aucune
+}
+
+export type VoiceView = {
+	show: (info: MessageInfo) -> (),
+	hide: () -> (),
 }
 
 export type ToastOptions = {
 	key: string?,
 	priority: number?,
-	duration: number?,
+	duration: number?, -- nil : selon la longueur (NoticeRules.DurationFor)
 	immediate: boolean?,
 	maxWait: number?,
 	tone: Tone?,
+	kind: Kind?, -- famille (nil : déduite de la priorité, NoticeRules.KindFor)
+	title: string?, -- titre court (« Objectif », « Marcel »…) ; nil : aucun
+	icon: string?, -- clé d'UI/Icons (nil : icône de la famille)
 	data: any?,
 	merge: ((old: NoticeRules.Notice, incoming: NoticeRules.Notice) -> ())?,
 }
@@ -67,18 +86,14 @@ local TICK = 0.1
 
 local Notices = {}
 
-Notices.Priority = table.freeze({
-	Info = 10, -- arrivées, groupes, départs : abandonnés s'ils attendent trop
-	Progress = 20, -- palier de recette, boost terminé, cadeau reçu
-	Star = 25, -- étoile, construction libre débloquée
-	Level = 30, -- passage de niveau
-	Story = 40, -- cartes de l'histoire (trouvailles, chapitre)
-	Action = 100, -- réponse à une action du joueur (toujours `immediate`)
-})
+-- Repères de priorité : NoticeRules.Priority (Info 10, Money 15, Progress 20, Star 25, Level 30, Objective 35,
+-- Story 40, Action 100).
+Notices.Priority = NoticeRules.Priority
 
 local queue = NoticeRules.New()
-local gates: { [Slot]: { () -> boolean } } = { Card = {}, Toast = {} }
+local gates: { [Slot]: { () -> boolean } } = { Card = {}, Toast = {}, Voice = {} }
 local toastView: ToastView? = nil
+local voiceView: VoiceView? = nil
 local running = false
 
 local function call(fn: any, ...: any): any
@@ -129,6 +144,22 @@ local function placeToast()
 	end
 end
 
+-- Ce que la vue affiche pour un message de la file (famille déduite si l'appelant ne l'a pas donnée).
+local function infoOf(notice: NoticeRules.Notice): MessageInfo
+	local data = notice.data
+	local tone = if typeof(data) == "table" then data.tone else nil
+	local title = if typeof(data) == "table" and typeof(data.title) == "string" then data.title else nil
+	local icon = if typeof(data) == "table" and typeof(data.icon) == "string" then data.icon else nil
+	return {
+		text = notice.text,
+		kind = notice.kind or NoticeRules.KindFor(notice.priority, notice.immediate, tone),
+		title = title,
+		icon = icon,
+		tone = tone,
+		count = notice.count,
+	}
+end
+
 local function apply(changes: { NoticeRules.Change })
 	for _, change in changes do
 		local hidden, shown = change.hidden, change.shown
@@ -147,6 +178,16 @@ local function apply(changes: { NoticeRules.Change })
 					data.gui = if typeof(gui) == "Instance" and gui:IsA("GuiObject") then gui else nil
 				end
 			end
+		elseif change.slot == "Voice" then
+			local view = voiceView
+			if view then
+				if hidden and shown == nil then
+					call(view.hide)
+				end
+				if shown then
+					call(view.show, infoOf(shown))
+				end
+			end
 		else
 			local view = toastView
 			if view then
@@ -154,9 +195,8 @@ local function apply(changes: { NoticeRules.Change })
 					call(view.hide)
 				end
 				if shown then
-					local data = shown.data
-					local tone = if typeof(data) == "table" then data.tone else nil
-					call(view.show, shown.text, tone)
+					local info = infoOf(shown)
+					call(view.show, shown.text, info.tone, info)
 				end
 			end
 		end
@@ -190,16 +230,27 @@ function Notices.Toast(text: string, options: ToastOptions?): NoticeRules.PushRe
 	if typeof(text) ~= "string" or text == "" then
 		return "Dropped"
 	end
+	return Notices.Push("Toast", text, options)
+end
+
+-- Message d'un emplacement de texte (« Toast » en haut, « Voice » en bas) : utilisé par Toast et Voice.
+function Notices.Push(slot: Slot, text: string, options: ToastOptions?): NoticeRules.PushResult
+	if typeof(text) ~= "string" or text == "" or slot == "Card" then
+		return "Dropped"
+	end
 	local o: ToastOptions = options or {}
-	local data = { tone = o.tone, payload = o.data }
+	local data = { tone = o.tone, title = o.title, icon = o.icon, payload = o.data }
+	local priority = o.priority or (if o.immediate then Notices.Priority.Action else Notices.Priority.Progress)
 	local result, changes = NoticeRules.Push(queue, {
-		slot = "Toast",
+		slot = slot,
 		key = o.key,
 		text = text,
-		priority = o.priority or (if o.immediate then Notices.Priority.Action else Notices.Priority.Progress),
+		priority = priority,
 		duration = o.duration,
 		immediate = o.immediate,
 		maxWait = o.maxWait,
+		-- Famille connue dès l'entrée en file : la durée par défaut en dépend (histoire 4 s, refus 3,5 s au moins).
+		kind = o.kind or NoticeRules.KindFor(priority, o.immediate, o.tone),
 		data = data,
 		merge = o.merge,
 	}, os.clock())
@@ -207,6 +258,14 @@ function Notices.Toast(text: string, options: ToastOptions?): NoticeRules.PushRe
 	step()
 	ensureLoop()
 	return result
+end
+
+-- Réplique d'un personnage (Marcel…) en bas de l'écran : une à la fois, priorité Histoire par défaut.
+function Notices.Voice(text: string, options: ToastOptions?): NoticeRules.PushResult
+	local o: ToastOptions = if options then table.clone(options) else {}
+	o.priority = o.priority or Notices.Priority.Story
+	o.kind = o.kind or "Story"
+	return Notices.Push("Voice", text, o)
 end
 
 function Notices.Card(spec: CardSpec): NoticeRules.PushResult
@@ -246,6 +305,10 @@ end
 function Notices.SetToastView(view: ToastView)
 	toastView = view
 	placeToast()
+end
+
+function Notices.SetVoiceView(view: VoiceView)
+	voiceView = view
 end
 
 function Notices.AddGate(slot: Slot, gate: () -> boolean)
