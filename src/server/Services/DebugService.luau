@@ -125,6 +125,10 @@
 --   D:Invoke("ChestRestore", place, x, z, cran, cible?) -> VRAIE Remote DecorRestore (repose GRATUITE, x et z locaux)
 --   D:Invoke("Chocolate", "now"|"reset", cible?)   -> "now" : donne le chocolat (Vitesse x2 de 5 min) sans présence ;
 --                                                    "reset" : le chocolat d'aujourd'hui redevient disponible
+-- Lot V1-5 (« Jouer seul », téléportation ; refusée proprement dans Studio) :
+--   D:Invoke("Solo", cible?)                       -> état de SoloService (serveur privé ?, demande en cours, délais)
+--   D:Invoke("SoloPlay", cible?)                   -> VRAIE Remote SoloPlay (Studio : refus lisible « Studio »)
+--   D:Invoke("PublicJoin", cible?)                 -> VRAIE Remote PublicJoin (idem)
 -- Lot V1-G (Guide des Neiges simple, DEC-067) :
 --   D:Invoke("Guide", cible?)                      -> horloge (note, meilleur, compte, visite en cours, rattrapage),
 --                                                    dernière note de la session, APERÇU de la note de l'état actuel
@@ -221,6 +225,7 @@ local SummitService = require(script.Parent.SummitService)
 local VillageService = require(script.Parent.VillageService)
 local V1Service = require(script.Parent.V1Service)
 local OfflineService = require(script.Parent.OfflineService)
+local SoloService = require(script.Parent.SoloService)
 local TreehouseService = require(script.Parent.TreehouseService)
 local GuideService = require(script.Parent.GuideService)
 local LookRules = require(ReplicatedStorage.Shared.Utilities.LookRules)
@@ -337,6 +342,9 @@ COMMANDS.Help = function(): Reply
 			"ChestStore <id> [cible]  (VRAIE Remote DecorStore)",
 			"ChestRestore <place> <x> <z> <cran> [cible]  (VRAIE Remote DecorRestore, gratuit)",
 			"Chocolate <now|reset> [cible]  (chocolat d'Émile : Vitesse x2 de 5 min)",
+			"Solo [cible]  (état de « Jouer seul »)",
+			"SoloPlay [cible]  (VRAIE Remote SoloPlay : refusée dans Studio)",
+			"PublicJoin [cible]  (VRAIE Remote PublicJoin : refusée dans Studio)",
 			"Offline [cible]  (lecture seule, aperçus sans versement)",
 			"OfflineSimulate <secondes> [cible]  (versement RÉEL dans le profil)",
 			"Guide [cible]  (Guide des Neiges : horloge, note en cours, aperçu de la note, sans rien changer)",
@@ -2025,6 +2033,40 @@ COMMANDS.Chocolate = function(action: unknown, target: unknown): Reply
 	else
 		reply = { ok = false, error = 'usage : Chocolate "now"|"reset" [cible]' }
 	end
+	return reply
+end
+
+-- ===== Contenu V1, lot V1-5 (« Jouer seul ») =====
+
+COMMANDS.Solo = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return SoloService.GetDebugState(player)
+end
+
+COMMANDS.SoloPlay = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local dispatched, why = Net.DebugDispatch(Network.Names.SoloPlay, player)
+	local reply = SoloService.GetDebugState(player)
+	reply.dispatched = dispatched
+	reply.dispatchError = why
+	return reply
+end
+
+COMMANDS.PublicJoin = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local dispatched, why = Net.DebugDispatch(Network.Names.PublicJoin, player)
+	local reply = SoloService.GetDebugState(player)
+	reply.dispatched = dispatched
+	reply.dispatchError = why
 	return reply
 end
 

@@ -135,6 +135,8 @@ local PlayerAttributes = table.freeze({
 	ThirdSlopeGoal = "ThirdSlopeGoal", -- string : "" | "Open" (télésiège posé, objectif 3e piste) | "Done"
 	-- Cabane, lot V1-3 bis (TreehouseService ; contrat : Types/V1). Lecture seule côté client.
 	ChocolateReady = "ChocolateReady", -- boolean : cabane finie ET chocolat d'Émile du jour pas encore reçu
+	-- « Jouer seul », lot V1-5 (SoloService ; contrat : Types/V1). Lecture seule côté client.
+	ServerKind = "ServerKind", -- string : "Public" | "Solo" (serveur réservé : « Rejoindre un serveur public » à la place de « Jouer seul »)
 	ChestContents = "ChestContents", -- string : genres rangés dans le coffre de la cabane, séparés par « , » (ordre des places) ; "" = vide
 })
 

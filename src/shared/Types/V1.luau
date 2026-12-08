@@ -154,6 +154,22 @@ export type AltBarEnv = {
 --   3) à l'ouverture : cinématique « Premier hôtel » (8 s, texte du narrateur). Conditions de la plaque grise :
 --   "Clients6000", puis "NeedsGuideFlakes3". Noms de plaque : Strings.V1.Short / Full (Hotel1..3), Buildings.Hotel,
 --   Opened.Hotel, enseigne Strings.Village.Signs.Hotel3.
+-- - Coffre de la cabane (lot V1-3 bis, TreehouseService ; cabane FINIE exigée) : Remotes EXISTANTES DecorStore(id) et
+--   DecorRestore(place, x, z, cran, degrés?) (x, z locaux à la vallée comme BuildPlace) ; réponse ActionResult { action =
+--   "DecorStore" | "DecorRestore", ok, error?, id?, kind?, slot?, stored? } ; refus : "Locked" (cabane pas finie), "Cap"
+--   (20 places pleines), "Invalid" (pas une décoration de sa station / place vide), puis ceux d'une pose normale
+--   (OutOfZone, Overlap, OnSpot, OnAlley, SpawnArea, OnAvatar, TooSteep, Cap, Maintenance). Aucun argent : prix payé gardé
+--   dans le coffre, repose gratuite. Attribut Player `ChestContents` (string : genres rangés séparés par « , », ordre des
+--   places ; "" = vide) pour afficher le coffre et choisir la place à reposer.
+-- - Chocolat d'Émile (lot V1-3 bis) : attribut Player `ChocolateReady` (boolean : cabane finie et chocolat du jour pas encore
+--   reçu) ; ProgressEvent { kind = "Chocolate", seconds = 300, endsAt } quand il est donné en entrant dans la cabane
+--   (Vitesse x2 de 5 min : attribut SpeedEndsAt, ProgressEvent BoostEnded à la fin). Gratuit, une fois par jour UTC.
+-- - « Jouer seul » (lot V1-5, SoloService) : Remotes EXISTANTES SoloPlay() et PublicJoin() (sans argument, 1 par minute).
+--   Réponse ActionResult { action = "SoloPlay" | "PublicJoin", ok, error?, reason? } : ok = true et reason = "Starting"
+--   (le joueur part dans quelques secondes) ; sinon `reason` (clé de texte) : "Studio", "Unpublished", "NotLoaded",
+--   "AlreadySolo", "AlreadyPublic", "Busy", "Cooldown" (refus immédiats) puis, plus tard, "ReserveFailed", "SaveFailed",
+--   "TeleportFailed" (départ échoué, le joueur reste). Attribut Player `ServerKind` ("Public" | "Solo") : « Jouer seul »
+--   sur un serveur public, « Rejoindre un serveur public » sur un serveur réservé.
 
 -- ===== Guide des Neiges, version simple (lot V1-G, DEC-066 point 5, DEC-067 ; CONTENU_V1 v0.2 §3.10) =====
 -- Règles PURES : Utilities/SnowGuideRules ; serveur : Services/GuideService ; valeurs : Config/EconomyAlpha.Guide.
