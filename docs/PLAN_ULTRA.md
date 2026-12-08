@@ -16,6 +16,8 @@ Sources relues : « Décisions du créateur » de `docs/Audit_2026-12-06.md` (au
 
 ## 0. À décider avec Mathis (avant de lancer)
 
+**Mise à jour 22 h 54 UTC : points 1 à 4 tranchés (DEC-071).** Point 3 modifié par Mathis : pas de bouton pour courir, il suffit de pousser le joystick au maximum ; et une vitesse ×2 activable à volonté dès le début, jusqu'au premier outil de déplacement. Restent les points 5 et 6.
+
 Chaque point a ma recommandation. Les points 1 à 4 bloquent le début ; les autres peuvent attendre leur phase.
 
 | # | Question | Ma recommandation | Bloque |
