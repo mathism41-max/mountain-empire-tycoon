@@ -4,9 +4,13 @@
 -- service (Services/VillageService : plaques, bâtiments, décor, Remotes) se vérifie en Play (MET_Debug Village*).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local StarterPlayer = game:GetService("StarterPlayer")
 
 local Shared = ReplicatedStorage.Shared
+local BeautyRules = require(Shared.Utilities.BeautyRules)
 local CrewRules = require(Shared.Utilities.CrewRules)
+local EconomyConfig = require(Shared.Config.Economy)
 local Economy = require(Shared.Types.Economy)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
 local EconomyVillage = require(Shared.Config.EconomyVillage)
@@ -570,6 +574,116 @@ return function(test: TestKit.TestFn)
 			VillageRules.TrainDuration(2 * (185 * 2.5 + train.HideBehindStuds + 60), 400, motion) < train.PeriodSeconds,
 			"un passage tient dans la période"
 		)
+	end)
+
+	-- ===== Lot 2 : beauté, satisfaction, interface, effets vivants =====
+
+	test(
+		"lot 2 : beauté du village ajoutée à la station (+25 au plus), plafond 100, entrée non modifiée",
+		function()
+			local base = BeautyRules.Compute({}, {})
+			Equal(base.station, 0)
+			local none = BeautyRules.WithVillage(base, nil)
+			Equal(none.station, 0)
+			Nil(none.village, "sans village : aucun lieu « Village »")
+			Nil(BeautyRules.WithVillage(base, 0).village)
+			Nil(BeautyRules.WithVillage(base, 0 / 0).village, "NaN ignoré")
+			local full = VillageRules.Effects(state(allBut({}))).beauty
+			Equal(full, 25, "fontaine, sapin, kiosque, éclairage, bar de glace : +5 chacun")
+			local result = BeautyRules.WithVillage(base, full)
+			Equal(result.village, 25)
+			Equal(result.station, 25)
+			Equal(base.station, 0, "résultat d'entrée intact")
+			Nil(base.village)
+			local high = { places = base.places, station = 90, assigned = base.assigned }
+			Equal(BeautyRules.WithVillage(high :: any, full).station, 100, "plafond de la station")
+			Equal(BeautyRules.WithVillage(base, 500).village, EconomyConfig.Beauty.PlaceCap, "plafond du lieu")
+			-- Terme de satisfaction : toujours plafonné à BeautyMax.
+			True(VisitorRules.BeautyBonus(stationEnv(counterEnv())) <= EconomyConfig.Satisfaction.BeautyMax)
+			local decorOnly = VillageRules.Effects(state({ "Gate", "Fountain", "XmasTree" })).beauty
+			Equal(decorOnly, 10, "2 décors : +10")
+		end
+	)
+
+	test("lot 2 : satisfaction +1 patinoire (x2), kiosque, bar de glace, dans le plafond 0..100", function()
+		local record: { [string]: any } = {
+			id = 1,
+			stage = VisitorTypes.Stages.Descent,
+			timer = 10,
+			duration = 40,
+			needsRental = false,
+			lapsLeft = 1,
+			wait = 0,
+			satExtra = 0,
+			noCafe = false,
+		}
+		local visitor = record :: any
+		local without = VisitorRules.Satisfaction(visitor, stationEnv(counterEnv()))
+		local fullVg = state(allBut({}))
+		Equal(VillageRules.Env(fullVg).satisfaction, 4)
+		Equal(VisitorRules.Satisfaction(visitor, stationEnv(counterEnv(), fullVg)), without + 4)
+		local rinkOnly = state({ "Gate", "Station1", "Shop1", "Rink1" })
+		Equal(VillageRules.Env(rinkOnly).satisfaction, 1)
+		Equal(VisitorRules.Satisfaction(visitor, stationEnv(counterEnv(), rinkOnly)), without + 1)
+		Equal(VisitorRules.VillageSatisfaction(stationEnv(counterEnv())), 0, "sans village")
+		record.satExtra = 200
+		Equal(VisitorRules.Satisfaction(visitor, stationEnv(counterEnv(), fullVg)), 100, "plafond 100")
+	end)
+
+	test("lot 2 : ordre de l'onglet Village (Strings.Village.Order) = ordre des 25 plaques", function()
+		-- Strings est un module CLIENT (src/client/UI) : test.project.json le copie en ServerStorage.ClientStrings ;
+		-- dans le place complet, il est sous StarterPlayerScripts.Client.UI. Absent : test sauté (contrôle Python :
+		-- tools/studio/check_village_footprints.py, section 7).
+		local found: Instance? = ServerStorage:FindFirstChild("ClientStrings")
+		if found == nil then
+			local scripts = StarterPlayer:FindFirstChild("StarterPlayerScripts")
+			local client = if scripts then scripts:FindFirstChild("Client") else nil
+			local ui = if client then client:FindFirstChild("UI") else nil
+			found = if ui then ui:FindFirstChild("Strings") else nil
+		end
+		if found == nil or not found:IsA("ModuleScript") then
+			print("[Village.spec] Strings absent : ordre vérifié par check_village_footprints.py")
+			return
+		end
+		local Strings = (require :: any)(found)
+		local order = Strings.Village.Order
+		Equal(#order, 25)
+		for i, spec in EconomyVillage.Plates do
+			Equal(order[i], spec.id, `Order[{i}]`)
+		end
+	end)
+
+	test("lot 2 : effets vivants dans les budgets du §10, enseignes et fumées sur des plaques connues", function()
+		local life = Village.Life
+		True(life.MaxLights <= 24 and life.MaxEmitters <= 8, "budgets")
+		True(life.LightRange <= 16 and life.SmokeRate <= 10, "portée, particules")
+		Equal(life.LightsCutStuds, 300)
+		Equal(life.ParticlesCutStuds, 600)
+		Equal(life.Travellers.Max, 4)
+		Equal(life.Signs.Station2, "Gare")
+		Equal(life.Signs.Rescue, "Secours")
+		Equal(life.Signs.Inn3, "Auberge")
+		for id in life.Smoke do
+			True(VillageRules.IndexOf(id) ~= nil, `fumée : {id}`)
+		end
+		for id in life.Warm do
+			True(VillageRules.IndexOf(id) ~= nil, `fenêtres : {id}`)
+		end
+		-- Lampadaires (1 lumière sur LampLightEvery) + fenêtres chaudes : dans le budget des lumières.
+		local warm = 0
+		for _ in life.Warm do
+			warm += 1
+		end
+		True(#ValleyTemplate.Village.Lamps // life.LampLightEvery + warm <= life.MaxLights, "lumières")
+		True(#ValleyTemplate.Village.Lamps * life.LampStepSeconds <= life.ShowSeconds, "lampadaires en 10 s")
+		True(Village.AppearSeconds + life.Garland.Seconds + 1 <= life.ShowSeconds, "guirlande en 10 s")
+		local doorZ = life.Travellers.DoorMeters
+		local station = ValleyTemplate.Village.Buildings.Station.sites[1]
+		True(
+			doorZ > station.z + station.size.Y / 2 / ValleyTemplate.SpotStudsPerMeter,
+			"sortie devant la façade de la gare"
+		)
+		True(life.Travellers.GateMeters < ValleyTemplate.Village.StreetTop, "porte dans la rue")
 	end)
 
 	-- ===== Sauvegarde =====

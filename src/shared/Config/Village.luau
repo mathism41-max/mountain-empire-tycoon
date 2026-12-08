@@ -196,6 +196,97 @@ local Village = {
 		Gap = 1.5,
 	}) :: TrainConfig,
 	PlaceholderColor = GREY,
+	-- Effets vivants (VILLAGE.md §3.1 dernière colonne, §6, §10 ; lot 2) : CLIENT seul (VillageLifeController), aucun
+	-- réseau. Repères de l'Art (§9) : `Sign` (enseigne), `Smoke_*` (fumée), `Lights_*` (lumières chaudes),
+	-- `Garland*` (guirlandes du sapin), `ShuttersClosed` / `ShuttersOpen` (maison endormie) ; sans eux, repli greybox.
+	Life = table.freeze({
+		ShowSeconds = 10, -- l'effet vivant d'un achat se joue dans les 10 s
+		-- Enseignes (DEC-050 : noms communs, aucune marque) posées en SurfaceGui par le jeu, par plaque.
+		Signs = table.freeze({
+			Station2 = "Gare",
+			Shop1 = "Boutique",
+			Shop2 = "Boutique",
+			Shop3 = "Boutique",
+			Cafe = "Café",
+			Rescue = "Secours",
+			Resto1 = "Restaurant",
+			Rink1 = "Patinoire",
+			Inn3 = "Auberge",
+		}) :: { [string]: string },
+		SignSize = Vector2.new(10, 2.4), -- studs (repli sans repère `Sign` : en haut de la façade)
+		SignTextColor = WARM,
+		SignBackColor = Color3.fromRGB(58, 44, 34),
+		-- Fumée de cheminée (budget : 8 émetteurs par village, priorité aux plaques puis aux maisons).
+		Smoke = table.freeze({
+			Lodge1 = true,
+			Lodge2 = true,
+			Lodge3 = true,
+			Cafe = true,
+			Resto1 = true,
+			Resto2 = true,
+			Inn1 = true,
+		}) :: { [string]: boolean },
+		SmokeRate = 4, -- particules / s (≤ 10, §10)
+		-- Fenêtres chaudes : lumières aux repères `Lights_*` de l'Art ; repli greybox : bande lumineuse sur la façade.
+		Warm = table.freeze({
+			Station2 = true,
+			Shop1 = true,
+			Shop2 = true,
+			Shop3 = true,
+			Lodge1 = true,
+			Lodge2 = true,
+			Lodge3 = true,
+			Cafe = true,
+			Rescue = true,
+			Resto1 = true,
+			Inn1 = true,
+			Inn2 = true,
+			Igloo1 = true,
+			Igloo2 = true,
+		}) :: { [string]: boolean },
+		WarmColor = WARM,
+		MaxLights = 24, -- PointLight par village (§10), sans ombre
+		MaxEmitters = 8, -- émetteurs de particules par village (§10)
+		LightRange = 14, -- studs (≤ 16, §10)
+		LightBrightness = 1.2,
+		LightsCutStuds = 300, -- lumières coupées au-delà (§10)
+		ParticlesCutStuds = 600, -- particules coupées au-delà (§10)
+		-- Lampadaires : allumés un par un en descendant la rue ; une lumière sur LampLightEvery (budget des lumières).
+		LampStepSeconds = 0.5,
+		LampLightEvery = 2,
+		-- Grand sapin : guirlande allumée de bas en haut, étoile au sommet (repli greybox : ampoules en spirale).
+		Garland = table.freeze({
+			Bulbs = 24,
+			Turns = 3,
+			Seconds = 3,
+			BulbSize = 0.7,
+			Colors = table.freeze({ WARM, Color3.fromRGB(220, 60, 60), Color3.fromRGB(240, 240, 220) }),
+			StarColor = Color3.fromRGB(255, 220, 120),
+		}),
+		-- Voyageurs du train (§6) : silhouettes côté client, au plus 4 par vallée (2 + étapes de la gare), coupées au-delà
+		-- de 400 studs ; sortent par la façade de la gare (côté village), rejoignent la Grand-Rue (x = 0) et la montent
+		-- jusqu'à la porte, puis disparaissent.
+		Travellers = table.freeze({
+			Max = 4,
+			Base = 2, -- + étapes de la gare possédées
+			SpeedStuds = 12,
+			SpawnGapSeconds = 0.8,
+			CutStuds = 400,
+			DoorMeters = -334, -- z de la sortie : 2,4 m devant la façade de la gare (site à -342 m, 28 studs de fond : -336,4 m)
+			GateMeters = -132, -- z où ils disparaissent (porte du village, -130 m)
+			-- Place ronde : contournement de la fontaine (x = 0) par x = +5,5 m, entre la fontaine et le kiosque, de
+			-- 12 m avant à 12 m après son centre (ValleyTemplate.Village.PlazaCenter).
+			PlazaDetourMeters = 5.5,
+			PlazaDetourSpanMeters = 12,
+			SampleStuds = 12, -- pas des rayons sur le terrain (hauteur du chemin, mise en cache par vallée et gare)
+			Colors = table.freeze({
+				Color3.fromRGB(70, 90, 140),
+				Color3.fromRGB(150, 60, 50),
+				Color3.fromRGB(60, 110, 80),
+				Color3.fromRGB(110, 90, 70),
+			}),
+		}),
+	}),
 }
 
 assert(Village.AppearSeconds > 0 and Village.AppearWindowSeconds > Village.AppearSeconds, "[Config.Village] apparition")
@@ -204,5 +295,12 @@ assert(
 	train.PeriodSeconds > train.StopSeconds and train.SpeedStuds > 0 and train.BrakeStuds > 0,
 	"[Config.Village] train : période > arrêt, vitesse et freinage > 0"
 )
+
+local life = Village.Life
+assert(life.MaxLights <= 24 and life.MaxEmitters <= 8 and life.LightRange <= 16, "[Config.Village] budgets du §10")
+assert(life.SmokeRate <= 10 and life.Travellers.Max <= 4, "[Config.Village] fumée ≤ 10 / s, voyageurs ≤ 4")
+for id in life.Signs do
+	assert(PLATES[id] ~= nil, `[Config.Village] enseigne d'une plaque inconnue : {id}`)
+end
 
 return table.freeze(Village)

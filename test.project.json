@@ -10,6 +10,9 @@
     "ServerStorage": {
       "UnitTests": {
         "$path": "tests/unit"
+      },
+      "ClientStrings": {
+        "$path": "src/client/UI/Strings.luau"
       }
     }
   }

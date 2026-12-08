@@ -18,6 +18,10 @@
 --
 -- API publique (client) :
 --   VillageController.GetTrainDebug(index): { [string]: any }?   -- position du train d'une vallée (MET_Debug client)
+--   VillageController.TrainArrived : Signal<(index, origin, stationX, railY, vg)>  -- arrêt à la gare (lot 2)
+-- Lot 2 (§3.1, n° 2) : à l'achat de la 1re étape de la gare (attribut VillageState de l'occupant), le train de la
+-- vallée fait une arrivée spéciale (il sort du tunnel tout de suite, arrêt 15 à 27 s plus tard selon le site), puis
+-- reprend son horaire au passage suivant.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -29,6 +33,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local ValleyTemplate = require(Shared:WaitForChild("Config"):WaitForChild("ValleyTemplate"))
 local Village = require(Shared:WaitForChild("Config"):WaitForChild("Village"))
+local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("VillageRules"))
 local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
 
@@ -66,12 +71,23 @@ type Train = {
 	startX: number,
 	path: number,
 	stopAt: number?,
+	stationX: number, -- studs (repère de la vallée) : x du centre de la gare, 0 sans gare
+	vg: number, -- dernier `vg` lu (refresh)
+	watchForce: boolean, -- l'attribut de l'occupant vient de changer : comparer l'ancien et le nouveau `vg`
+	pendingForce: boolean, -- 1re étape de la gare achetée à l'instant : arrivée spéciale à programmer
+	forcedAt: number?, -- départ de l'arrivée spéciale (heure du serveur) ; nil : horaire normal
+	suppress: boolean, -- après l'arrivée spéciale : caché jusqu'au début du prochain passage normal
+	lastPhase: number,
 	lastDistance: number,
 	stopped: boolean,
 }
 type Appearing = { model: Model, target: CFrame, from: CFrame, startedAt: number }
 
 local VillageController = {}
+
+-- Arrêt du train à la gare (front montant) : (vallée, repère de la vallée, x de la gare en studs, hauteur du rail en
+-- studs dans le repère, `vg` de l'occupant). Écouté par VillageLifeController (voyageurs). Côté client seul.
+VillageController.TrainArrived = Signal.new() :: Signal.Signal<number, CFrame, number, number, number>
 
 local folder: Folder? = nil
 local trains: { [number]: Train } = {}
@@ -180,6 +196,13 @@ local function buildTrain(index: number): Train
 		startX = 0,
 		path = 0,
 		stopAt = nil,
+		stationX = 0,
+		vg = 0,
+		watchForce = false,
+		pendingForce = false,
+		forcedAt = nil,
+		suppress = false,
+		lastPhase = 0,
 		lastDistance = -1,
 		stopped = false,
 	}
@@ -222,9 +245,11 @@ local function bindOwner(train: Train)
 		train.owner = owner
 		if owner then
 			train.ownerConn = owner:GetAttributeChangedSignal(PATTR.VillageState):Connect(function()
+				train.watchForce = true
 				train.dirty = true
 			end)
 		end
+		train.watchForce = false -- nouvel occupant : pas d'arrivée spéciale
 	end
 	train.dirty = true
 end
@@ -240,12 +265,21 @@ local function refresh(train: Train)
 	-- Trajet : tête partie de +X (train entier caché derrière la façade est), jusqu'à -X (caché derrière l'ouest).
 	local startX = FACADE_X + TRAIN.HideBehindStuds + length
 	local stopAt: number? = nil
+	local stationX = 0
 	if VillageRules.HasId(vg, "Station1") then
 		local sites = ValleyTemplate.Village.Buildings.Station.sites
 		local site = sites[VillageRules.SiteOf(vg, "Station")] or sites[1]
+		stationX = site.x * S
 		-- Centre du train face au centre de la gare : la tête est à (x de la gare - longueur / 2).
-		stopAt = startX - (site.x * S - length / 2)
+		stopAt = startX - (stationX - length / 2)
+		-- §3.1 (n° 2) : 1re étape de la gare achetée à l'instant -> le train arrive tout de suite (arrivée spéciale).
+		if train.watchForce and not VillageRules.HasId(train.vg, "Station1") then
+			train.pendingForce = true
+		end
 	end
+	train.watchForce = false
+	train.vg = vg
+	train.stationX = stationX
 	train.count = count
 	train.length = length
 	train.startX = startX
@@ -265,9 +299,44 @@ local function updateTrain(train: Train, now: number, camera: Vector3?)
 		refresh(train)
 	end
 	local count, length, startX, path = train.count, train.length, train.startX, train.path
-	local phase = (now + train.index * TRAIN.PhasePerValley) % TRAIN.PeriodSeconds
-	local distance, stopped = VillageRules.TrainDistance(phase, path, train.stopAt, MOTION)
+	local stopAt = train.stopAt
+	if train.pendingForce then
+		train.pendingForce = false
+		if stopAt then
+			-- Arrivée spéciale : le train sort tout de suite du portail est (tête au plan de masquage), jamais de saut
+			-- en pleine voie ; arrêt ≈ 15 s (gare B) à 27 s (gare A) plus tard (vitesse et freinage inchangés).
+			train.forcedAt = now - length / TRAIN.SpeedStuds
+			train.suppress = false
+		end
+	end
+	local regular = (now + train.index * TRAIN.PhasePerValley) % TRAIN.PeriodSeconds
+	local phase = regular
+	local forcedAt = train.forcedAt
+	if forcedAt then
+		local t = now - forcedAt
+		if t < VillageRules.TrainDuration(path, stopAt, MOTION) then
+			phase = t
+		else
+			-- Fin de l'arrivée spéciale : caché jusqu'au début du prochain passage normal (jamais de saut visible).
+			train.forcedAt = nil
+			train.suppress = true
+			train.lastPhase = regular
+		end
+	end
+	if train.forcedAt == nil and train.suppress then
+		if regular < train.lastPhase then
+			train.suppress = false
+		else
+			train.lastPhase = regular
+			train.root.Parent = nil
+			return
+		end
+	end
+	local distance, stopped = VillageRules.TrainDistance(phase, path, stopAt, MOTION)
 	train.lastDistance = distance
+	if stopped and not train.stopped then
+		VillageController.TrainArrived:Fire(train.index, origin, train.stationX, railY, train.vg)
+	end
 	train.stopped = stopped
 	local headX = startX - distance
 	if distance >= path or headX > FACADE_X + TRAIN.HideBehindStuds then

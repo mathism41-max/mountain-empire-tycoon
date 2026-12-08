@@ -42,6 +42,7 @@ local PlayerAttributes = table.freeze({
 	BeautyBase = "BeautyBase", -- number : beauté du lieu « Pied des pistes » 0..100 (BeautyService)
 	BeautyRental = "BeautyRental", -- number : beauté du lieu « Location » 0..100 (BeautyService)
 	BeautyCafe = "BeautyCafe", -- number : beauté du lieu « Café » 0..100 (BeautyService)
+	BeautyVillage = "BeautyVillage", -- number : beauté du village 0..100, ajoutée à StationBeauty (BeautyService, lot 2)
 	SnowQuality = "SnowQuality", -- number : qualité moyenne de la neige de la piste 0..100, au dixième (SlopeService)
 	ServiceNote = "ServiceNote", -- number : note de service 0..100 (VisitorService, NoteRules ; affichage seulement)
 	-- string : les 4 critères de la note de service en entiers 0..100, « attente,accueil,restauration,entretien »

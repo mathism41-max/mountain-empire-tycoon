@@ -47,6 +47,7 @@ export type VillageEnv = {
 	arrivalsPct: number, -- % (5 = +5 % d'arrivées)
 	shops: { ShopEffect },
 	counterPatienceSeconds: number,
+	satisfaction: number, -- §5.3 : ajoutée à la satisfaction de chaque client (VisitorRules.VillageSatisfaction)
 }
 
 -- Paramètres du mouvement du train (Config/Village.Train) ; studs le long de la voie, secondes.
@@ -497,6 +498,7 @@ function VillageRules.Env(vg: number, treeArrivals: number?, treeShopShare: numb
 		arrivalsPct = effects.arrivalsPct * (1 + arrivalsBonus),
 		shops = shops,
 		counterPatienceSeconds = effects.patienceSeconds,
+		satisfaction = effects.satisfaction,
 	}
 end
 

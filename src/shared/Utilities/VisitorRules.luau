@@ -40,7 +40,9 @@
 -- Village de montagne (DEC-062, docs/design/VILLAGE.md §5 ; RIEN ne change si env.village est nil) :
 -- - taux d'arrivée (guichet et prototype) × (1 + env.village.arrivalsPct / 100) (VillageArrivalFactor) ;
 -- - commerces du village (env.village.shops) : même règle déterministe que les petits endroits, au même encaissement,
---   × Fête (VillageShopSales) ; comptés dans report.villageSales / villageCents.
+--   × Fête (VillageShopSales) ; comptés dans report.villageSales / villageCents ;
+-- - satisfaction + env.village.satisfaction (VillageSatisfaction), plafond 0..100 inchangé. La beauté du village passe
+--   par env.stationBeauty (BeautyService, BeautyRules.WithVillage).
 -- Montants en CENTIMES entiers (Config/Economy).
 
 local BeautyRules = require(script.Parent.BeautyRules)
@@ -192,7 +194,19 @@ function VisitorRules.Satisfaction(visitor: VisitorRecord, env: StationEnv): num
 		+ VisitorRules.SnowBonus(env)
 		- VisitorRules.WaitMalus(visitor.wait)
 		+ visitor.satExtra
+		+ VisitorRules.VillageSatisfaction(env)
 	return clamp(value, 0, 100)
+end
+
+-- Village (§5.3) : satisfaction en plus (patinoire, kiosque, bar de glace : +4 au plus), dans le même plafond 0..100
+-- que les autres sources ; 0 sans village.
+function VisitorRules.VillageSatisfaction(env: StationEnv): number
+	local village = env.village
+	local value = if village then village.satisfaction else 0
+	if value == nil or value ~= value or value <= 0 then
+		return 0
+	end
+	return value
 end
 
 -- Réputation après un départ : réputation += (satisfaction - réputation) x Smoothing, bornée.

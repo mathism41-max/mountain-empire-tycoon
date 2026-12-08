@@ -19,6 +19,10 @@ Contrôles (vrais pour TOUTES les combinaisons de sites A / B) :
 4. Plaque d'une étape dans son emprise ; sortie des avatars hors de toute emprise et dans le village.
 5. Lampadaires : hors de la rue, hors de toute emprise, dans le village.
 6. Miroir de la simulation de l'économie : mêmes emprises et mêmes maisons.
+7. Interface (lot 2) : Strings.Village.Order (src/client/UI/Strings.luau, ui-ux) = ordre des 25 plaques de
+   src/shared/Config/EconomyVillage.luau (même identifiant au même rang).
+8. Voyageurs du train (lot 2, Config/Village.Life.Travellers) : sortie devant la façade de chaque gare, chemin
+   (gare -> Grand-Rue -> porte, ±1 m de couloir) hors de toute emprise sauf la gare, porte dans la rue.
 """
 
 import math
@@ -29,6 +33,10 @@ import sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 TEMPLATE = os.path.join(ROOT, "src", "shared", "Config", "ValleyTemplate.luau")
 SIM = os.path.join(ROOT, "tools", "validation", "economy_village_sim.py")
+STRINGS = os.path.join(ROOT, "src", "client", "UI", "Strings.luau")
+ECONOMY_VILLAGE = os.path.join(ROOT, "src", "shared", "Config", "EconomyVillage.luau")
+LOOK = os.path.join(ROOT, "src", "shared", "Config", "Village.luau")
+LANE_METERS = 1.0  # couloir des voyageurs (±2,5 studs)
 S = 2.5  # studs par mètre
 EXIT_METERS = 3
 NUM = r"(-?[\d.]+)"
@@ -233,6 +241,39 @@ def main():
     our_houses = [(s["x"], s["z"]) for name, building, s in sites if building == "House"]
     if our_houses != houses:
         problems.append("6. maisons : positions différentes de la simulation")
+    # 7. Ordre de l'onglet Village (interface) = ordre des plaques.
+    plate_ids = re.findall(r'^\s*plate\("(\w+)"', read(ECONOMY_VILLAGE), re.M)
+    order_block = block(read(STRINGS), "Order = {", "}")
+    order = re.findall(r'"(\w+)"', order_block)
+    if len(plate_ids) != 25:
+        problems.append(f"7. EconomyVillage : {len(plate_ids)} plaques lues (25 attendues)")
+    if order != plate_ids:
+        problems.append(f"7. Strings.Village.Order {order} différent des plaques {plate_ids}")
+    # 8. Chemin des voyageurs du train.
+    travel = block(read(LOOK), "Travellers = table.freeze", "Colors")
+    door_z, gate_z = number(travel, "DoorMeters"), number(travel, "GateMeters")
+    if not (cfg["bottom"] <= gate_z <= cfg["top"]):
+        problems.append(f"8. porte des voyageurs ({gate_z} m) hors de la Grand-Rue")
+    detour, span = number(travel, "PlazaDetourMeters"), number(travel, "PlazaDetourSpanMeters")
+    pz = cfg["plaza"][1]
+    climb = [(0, door_z), (0, pz - span), (detour, pz - span / 2), (detour, pz + span / 2), (0, pz + span), (0, gate_z)]
+    for name, building, s in sites:
+        if building != "Station":
+            continue
+        front = s["z"] + s["d"] / 2 / S
+        if door_z <= front:
+            problems.append(f"8. {name} : sortie des voyageurs ({door_z} m) dans la gare (façade à {front} m)")
+        path = [(s["x"], door_z)] + climb
+        for (ax, az), (bx, bz) in zip(path, path[1:]):
+            # Boîte du segment élargie du couloir (prudent pour les segments en biais).
+            seg = (min(ax, bx) - LANE_METERS, max(ax, bx) + LANE_METERS,
+                   min(az, bz) - LANE_METERS, max(az, bz) + LANE_METERS)
+            for other, b2, s2 in sites:
+                if b2 not in ("Station", "Gate", "Lights") and overlap(seg, s2["rect"]):
+                    problems.append(f"8. {name} : chemin des voyageurs ({ax}, {az}) -> ({bx}, {bz}) dans {other}")
+    if verbose:
+        print(f"  ordre de l'onglet Village : {order}")
+        print(f"  voyageurs : sortie z = {door_z} m, porte z = {gate_z} m")
     if verbose:
         for name, building, s in sites:
             r = s["rect"]
@@ -247,7 +288,10 @@ def main():
             print("  ECHEC " + p)
         print(f"[village] {len(problems)} problème(s)")
         return 1
-    print("[village] OK : aucun chevauchement, rue et place libres, tout sur les terrasses, miroir de la simulation")
+    print(
+        "[village] OK : aucun chevauchement, rue et place libres, tout sur les terrasses, miroir de la simulation, "
+        "ordre de l'onglet Village, chemin des voyageurs"
+    )
     return 0
 
 

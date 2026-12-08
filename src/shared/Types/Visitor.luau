@@ -131,6 +131,7 @@ export type VillageEnv = {
 	arrivalsPct: number, -- % de clients en plus : taux d'arrivée × (1 + arrivalsPct / 100)
 	shops: { SmallSpotEnv }, -- commerces du village (genre « Village<bâtiment> »), même règle que les petits endroits
 	counterPatienceSeconds: number, -- poste de secours : +10 s au guichet, sans faire dépasser 80 s (CrewRules)
+	satisfaction: number, -- §5.3 : +1 par patinoire (2 étapes), kiosque, bar de glace (+4 au plus), à chaque départ
 }
 
 -- Alpha, lot 2 : ligne du télésiège dans l'environnement (nil = pas de télésiège en service).

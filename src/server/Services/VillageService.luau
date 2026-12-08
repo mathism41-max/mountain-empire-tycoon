@@ -57,6 +57,7 @@ local VillageRules = require(Shared.Utilities.VillageRules)
 local VisitorTypes = require(Shared.Types.Visitor)
 local World = require(Shared.Config.World)
 
+local BeautyService = require(script.Parent.BeautyService)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -573,10 +574,19 @@ end
 
 -- ===== État publié =====
 
+-- Beauté du village (§5.3) poussée vers BeautyService (recalcul seulement si elle change).
+local function pushBeauty(player: Player, vg: number)
+	local ok, err = pcall(BeautyService.SetVillageBeauty, player, VillageRules.Effects(vg).beauty)
+	if not ok then
+		warn(`[Village] Beauté du village non transmise : {err}`)
+	end
+end
+
 local function publish(player: Player)
 	local data = profileData(player)
 	if data then
 		player:SetAttribute(PATTR.VillageState, data.vg)
+		pushBeauty(player, data.vg)
 	end
 end
 
@@ -605,6 +615,7 @@ local function setVg(player: Player, data: any, vg: number)
 	data.vg = vg
 	PlayerDataService.MarkDirty(player)
 	player:SetAttribute(PATTR.VillageState, vg)
+	pushBeauty(player, vg)
 end
 
 -- ===== Ouverture au 1 000e client (aucune Remote) =====
@@ -718,6 +729,7 @@ local function buy(
 	PlayerDataService.MarkDirty(player)
 	player:SetAttribute(PATTR.VillageState, data.vg)
 	local xp = ProgressService.AwardFixed(player, spec.xp)
+	pushBeauty(player, data.vg)
 	local owned = data.vg
 	local shown, err = pcall(showPurchase, player, session, owned, plateIndex, site)
 	if not shown then
