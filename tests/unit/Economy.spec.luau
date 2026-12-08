@@ -304,7 +304,7 @@ return function(test: TestKit.TestFn)
 		Equal(refusal, "AlreadyCompleted")
 	end)
 
-	test("objectifs : ordre libre, chacun payé une fois, total 3 880,00 € (V1-2 comprise)", function()
+	test("objectifs : ordre libre, chacun payé une fois, total 11 280,00 € (V1-2 à V1-4 comprises)", function()
 		local completed: { [string]: number } = {}
 		local balance = 0
 		-- Ordre inverse de l'affichage, puis une seconde passe complète.
@@ -313,9 +313,9 @@ return function(test: TestKit.TestFn)
 				local _, newBalance = completeSim(completed, balance, Economy.Objectives[index].id)
 				balance = newBalance
 			end
-			Equal(balance, 388_000, `après la passe {pass}`)
+			Equal(balance, 1_128_000, `après la passe {pass}`)
 		end
-		Equal(EconomyRules.CompletedCount(completed), 15)
+		Equal(EconomyRules.CompletedCount(completed), #Economy.Objectives)
 		Nil(EconomyRules.CurrentObjective(completed), "tous réussis : plus d'objectif affiché")
 	end)
 
