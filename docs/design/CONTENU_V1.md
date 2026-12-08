@@ -1,10 +1,10 @@
 # Contenu de la V1 : école, bar d'altitude, cabane, hôtel, hors ligne, « Jouer seul »
 
-Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (Config, services, sauvegarde, Remotes), ui-ux (plaques, fiches, carte de retour, bouton « Jouer seul »), art-blender-artist (modèles par étape), narrative-designer (chapitres 2 à 7, cinématiques de palier), qa-engineer (critères, abus du hors ligne, téléportation) · Dernière mise à jour : 2026-12-08 · Statut : **v0.1, PROPOSITION** (rien n'est codé ni reporté dans `src/` ; à valider par le créateur avant tout code)
+Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (Config, services, sauvegarde, Remotes), ui-ux (plaques, fiches, carte de retour, bouton « Jouer seul »), art-blender-artist (modèles par étape), narrative-designer (chapitres 2 à 7, cinématiques de palier), qa-engineer (critères, abus du hors ligne, téléportation) · Dernière mise à jour : 2026-12-08 · Statut : **v0.2** — v0.1 **validée par le créateur (DEC-066)** ; ajout du **§3.10 Guide des Neiges, version simple** (DEC-066 point 5), PROPOSITION à valider (3 points en fin de §3.10)
 
 Cadre : D1 (jouable seul, « Jouer seul » dès l'alpha), D2 (terrain fixe), D9 (chalets, avantages modestes, argent du jeu seulement), **D11** (l'argent vient des clients, aucun revenu « par seconde », boosts gratuits seulement, hors ligne plafonné), DEC-029 (choix de l'alpha), DEC-043 (rythme rapide et constant), DEC-047 (employés et cadeau du jour de la refonte), DEC-048 / DEC-051 (emplacements), DEC-056 / DEC-058 (paliers visuels, PNJ réalistes), DEC-059 (grand chalet ≈ 6 h), **DEC-060** (grands bâtiments en 2 ou 3 étapes, une plaque par étape ; « le côté satisfaisant du jeu est l'objectif principal »), DEC-062 / DEC-063 (village ≈ 2 h 56), **DEC-064** (améliorations rallongées, tout fini vers 6 h).
 Base reprise : `docs/design/PHASE4_ALPHA_SPEC.md` (validée DEC-029). Ce document **remet à jour ses chiffres** sur la courbe actuelle ; ce qu'il ne change pas reste valable (règles de sécurité, cabane visitable, « Jouer seul » §C1).
-Simulation : `py -I -X utf8 tools/validation/economy_v1_content_sim.py` — **exécutée localement le 2026-12-08 : « TOUS LES CONTRÔLES PASSENT (19/19) »**. `economy_upgrades_sim.py` passe toujours (25/25, non modifié).
+Simulation : `py -I -X utf8 tools/validation/economy_v1_content_sim.py` — **exécutée localement le 2026-12-08 : v0.1 « TOUS LES CONTRÔLES PASSENT (19/19) » ; v0.2 (avec le Guide) « (24/24) », les 19 contrôles d'avant ont la même sortie**. `economy_upgrades_sim.py` passe toujours (25/25, non modifié).
 
 ---
 
@@ -19,6 +19,7 @@ Simulation : `py -I -X utf8 tools/validation/economy_v1_content_sim.py` — **ex
 8. **Rien ne change avant 51 min** ; village (2 h 56) et grand chalet (6 h 08) inchangés ; les améliorations finissent à **6 h 25** au lieu de 6 h 13.
 9. **Hors ligne** : DEC-029 reprise **sans écart** (15 % + 5 % par poste, max 25 %, 2 h, 5 min mini ; 2 h 30 avec le chalet) ; seul le **garde-fou de référence** (2 000 €/min) doit monter à 15 000 €/min.
 10. **« Jouer seul »** : aucun chiffre d'économie ; tout est déjà déclaré côté réseau (Remotes « fermées ») ; le test demande la place publiée (action du créateur).
+11. **v0.2 — Guide des Neiges simple (§3.10)** : visite toutes les 25 min ± 5, note sur 100 lue dans les notes déjà calculées, 1 à 5 flocons (+1 au plus par visite), primes 1 500 à 4 500 €, hôtel à 3 flocons **sans changer sa date** (2 h 42), aucun octet de sauvegarde en plus ; lot **V1-G** avant l'hôtel.
 
 ---
 
@@ -119,7 +120,7 @@ Règles communes à toutes les plaques V1 :
   - [ ] Un autre joueur entre dans la cabane mais ne peut rien ranger ni reposer (requête forgée refusée).
 
 ### 3.5 Hôtel (3 étapes)
-- **Déblocage** : **6 000e client** (≈ 2 h 01). Ouvert vers **2 h 42**. Distinct de l'auberge du village (DEC-062). La condition « 3 flocons du Guide » de DEC-029 attend le Guide des Neiges, hors V1 (écart signalé).
+- **Déblocage** : **6 000e client** (≈ 2 h 01) **et 3 flocons du Guide des Neiges** (v0.2, §3.10 : atteints vers 1 h 19, la date ne bouge pas). Ouvert vers **2 h 42**. Distinct de l'auberge du village (DEC-062). Occupation de 0,85 à 3 flocons et plus (0,80 à 2, 0,75 à 1, §3.10).
 - **Emplacements** : `Hotel_A` (près de la gare historique) ou `Hotel_B`.
 
 | Étape | Plaque | Prix | Ce qu'on voit | Effet |
@@ -169,6 +170,65 @@ Règles communes à toutes les plaques V1 :
 - Un entier `v1` : bits 0 à 13 = plaques ; 14 = école sur B ; 15 = hôtel sur B ; 16-17 = emplacement du bar ; 18-19 = emplacement de la cabane ; 20 = apparition à la cabane (si `SpawnChoose` ne le garde pas déjà). Plus `offlineRefCents` (entier). Coffre de la cabane : déjà prévu au schéma (`SchemaMaxStoredDecor`).
 - Pire cas simulé : **19 926 + 39 = 19 965 octets**, sous le budget de 24 576 (DEC-065). Aucune migration destructive : champ absent = 0.
 
+### 3.10 Guide des Neiges, version simple (DEC-066 point 5 ; v0.2, à valider)
+Reprend PHASE4_ALPHA_SPEC §A5 en plus simple ; cadre narratif : `docs/narrative/CHAPITRE_04_GUIDE_DES_NEIGES.md`. **Piliers** : gestion (D4), exploration légère. **But** : un jugement extérieur sur toute la station, une échelle de 1 à 5 flocons qui prend le relais des 3 étoiles (atteintes vers 10 à 25 min), et une raison de soigner neige, files, accueil, restauration et décor.
+
+**Visites (rythme)**
+- Un inspecteur incognito visite la station. Tous les délais comptent en **secondes de station ouverte** (fermer la station met le compte et la visite en pause ; rien hors ligne).
+- **1re visite** : 18 min de station ouverte après le **100e client** (≈ 30:30, après la section 3 du télésiège à ≈ 26 min, avant le village à ≈ 40 min). Note à ≈ **33:30**.
+- Une visite dure **3 min** : un des 15 PNJ visibles prend l'allure de l'inspecteur (carnet rouge), une ligne discrète du HUD dit « Le Guide des Neiges est dans ta station ». La note tombe **à la fin**, calculée sur l'état du serveur à cet instant.
+- **Visite suivante** : 25 min ± 5 (tirage serveur) après la fin de la précédente (A5 inchangé).
+- **Rattrapage (tranché, demande du narrateur, §8 du chapitre 4)** : tant que (a) la mission 4.2 « Deux flocons » est ouverte et la note < 2, **ou** (b) le 6 000e client est atteint et le meilleur niveau < 3 (l'hôtel n'attend plus que le Guide), la prochaine visite arrive **dans 5 à 10 min** (tirage serveur). Ne fait qu'**avancer** une visite, jamais la retarder ; ne change ni la note ni aucune somme. Mission 4.2 : 2e note 8 à 13 min après son ouverture (dans les 5 à 15 min de D13).
+- Une visite interrompue (départ du joueur) recommence entièrement à la prochaine session ; aucune note partielle.
+
+**Note sur 100 : 5 critères sur 20, lus dans des grandeurs déjà calculées par le serveur** (arrondi au plus proche, demi vers le haut)
+
+| Critère | Calcul | Grandeur existante |
+|---|---|---|
+| Pistes | 12 × qualité de la neige / 100 + **4 par piste valide au-delà de la 1re** (au plus +8) | attribut `SnowQuality` ; pistes valides de `DomainRules` |
+| Remontées | 20 × critère Attente / 100 | 1er nombre de `ServiceDetail` (attente moyenne des 20 derniers clients) |
+| Accueil | 10 × critère Accueil / 100 + **école** : 3, 7 ou 10 selon les étapes achetées (1, 2 ou 3) | 2e nombre de `ServiceDetail` (100 avec location) ; plaques `School1..3` de `v1` |
+| Restauration | 14 × critère Restauration / 100 + **6 si le bar d'altitude est ouvert** | 3e nombre de `ServiceDetail` (0 / 70 / 100) ; plaque `AltBar2` de `v1` |
+| Beauté | 20 × beauté de la station / 100 | attribut `StationBeauty` (village compris) |
+
+- **Flocons calculés** : < 40 : 1 ; 40-59 : 2 ; 60-74 : 3 ; 75-89 : 4 ; ≥ 90 : 5.
+- **La note bouge d'au plus 1 flocon par visite** (vers le haut comme vers le bas) : la 1re visite donne toujours **1 flocon** (la « réputation de départ » du chapitre 4), puis 2, 3… C'est ce qui étale l'échelle sur ≈ 2 h au lieu de la donner d'un coup, et rend une baisse douce.
+- Sans école ni bar, le plafond est 84 (4 flocons) : **5 flocons demandent le contenu V1** (école + bar d'altitude) et une station soignée.
+- Exemples (pour les tests) : neige 80, 2 pistes, attente 100, location, buvette 70, beauté 50, rien d'autre → 14 + 20 + 10 + 10 + 10 = **64** (3 flocons calculés). Jamais damée (neige 0), beauté 30 → 4 + 20 + 10 + 10 + 6 = **50** (2) ; la même avec 3 pistes et l'école ouverte → **64** (3). Tout au maximum (neige 100, 3 pistes, école, buvette 100, bar, beauté 90) → **98** (5).
+
+**Argent et effets (D11 : primes ponctuelles, aucun revenu continu, rien en Robux)**
+
+| Effet | Valeur | Remarque |
+|---|---|---|
+| Prime, **une fois par niveau atteint pour la 1re fois** | 2 flocons **1 500 €** ; 3 : **2 000 €** ; 4 : **3 000 €** ; 5 : **4 500 €** (1 : 0) | 1,3 à 2,5 min de recettes au moment atteint (simulé). Redescendre puis remonter ne repaie rien. C'est la prime de la mission 4.2 et des objectifs `GuideFlakes2` / `GuideFlakes3` (eux à 0 €) : jamais deux primes |
+| Attractivité | **+0,05 par flocon au-delà de 2** (note en cours : 3 → +0,05 ; 5 → +0,15) | Ajoutée à `Attractiveness` comme la 3e piste ; dure jusqu'à la note suivante. Remplace le multiplicateur de 60 min de A5 (plus de minuterie ni de plafond de cumul) |
+| Hôtel : déblocage | **6 000e client ET 3 flocons** (meilleur niveau atteint) | Simulé : 3 flocons à ≈ 1 h 19 (central), ≈ 1 h 57 (joueur qui ne dame jamais) : la date de l'hôtel ne bouge pas (2 h 42) |
+| Hôtel : occupation | **0,85 à 3 flocons et plus** ; 0,80 à 2 ; 0,75 à 1 (note de l'aube) | Par aube : 2 754 € ; 2 592 € ; 2 430 €. Pas de bonus au-dessus de 0,85 : essai à 0,95 (et à 0,90) → la station dépasse 1,15 × la courbe à 4 h 14 (contrôle G4). Même règle pour les suites de l'hôtel niv. 2 |
+
+- Aucun coffre en V1 (B4 hors V1) ; le coffre par niveau de A5 viendra avec les coffres.
+- **Mise en scène** : palier D12 « Nouvelle note du Guide des Neiges » (8 s) **seulement quand le meilleur niveau monte** ; sinon une carte de 4 s « Le Guide des Neiges : 3 flocons » avec les 5 critères (le plus bas mis en avant : il nourrit le conseil de Marcel du chapitre 4). Plaque à l'entrée de la station avec ses flocons allumés. Le chapitre 4 s'ouvre à la 1re note (règle du narrateur).
+
+**Données**
+- **Sauvegarde : aucun octet de plus.** Le champ `guide` existe déjà au schéma v8 (`flakes`, `best`, `nextVisitIn`) et figure dans le pire cas mesuré (SaveV8.spec, 19 926 octets). `boostLeft` et `boostPct` restent à 0 (plus de minuterie). Le détail des critères n'est pas sauvegardé (mémoire de session).
+- **Config** (valeurs à reporter par le Lead **avec** `tests/unit/AlphaSocle.spec`, qui fige les anciennes) : `Guide.FirstVisitAfterSeconds` 600 → 1 080 (après le 100e client) ; `VisitSeconds` 300 → 180 ; `FlakeThresholds` {30, 50, 70, 85} → {40, 60, 75, 90} ; `Rewards` {0, 10 000, 25 000, 50 000, 90 000} → {0, 150 000, 200 000, 300 000, 450 000} ; `BoostPerFlakeAbove2` 0,10 → 0,05 (lu comme attractivité) ; `BoostOpenSeconds` sans usage. **Champs nouveaux (structure : Lead)** : rattrapage 300 à 600 s, pas maximal 1 flocon par visite, poids des critères (12 / 4 par piste, au plus 2 / 20 / 10 + école 3-7-10 / 14 + bar 6 / 20), occupation de l'hôtel par flocon (0,05, bornes 0,75 et 0,85). `V1.Hotel.Needs = "GuideFlakes3"` : **déjà reporté** (nouvelle valeur de condition à gérer).
+- Aucune Remote : rien ne déclenche une visite ni ne fixe une note depuis le client (Studio : `DebugStep` seulement).
+
+**Critères d'acceptation**
+- [ ] Même état → même note : les 3 exemples ci-dessus donnent 64, 50 et 98 (fonction pure, test unitaire) ; 39 → 1, 40 → 2, 59 → 2, 60 → 3, 74 → 3, 75 → 4, 89 → 4, 90 → 5.
+- [ ] 1re visite : commence après 1 080 s de station ouverte suivant le 100e client ; la note vaut 1 flocon quel que soit le score.
+- [ ] Une note calculée à 5 alors que la note est 2 donne 3 ; calculée à 1 alors qu'elle est 4 donne 3.
+- [ ] Passer de 1 à 2 verse 1 500,00 € une fois, comptés comme une prime (raison de crédit à choisir par le Lead, jamais `Customer` : hors revenu de référence du hors ligne) ; 3 → 2 → 3 ne verse rien de plus. Total des 4 primes : 11 000 €.
+- [ ] Station fermée 10 min pendant le compte : la visite arrive 10 min plus tard ; fermée pendant une visite : la visite reprend à la réouverture.
+- [ ] Mission 4.2 ouverte, note 1, prochaine visite dans 20 min → ramenée entre 5 et 10 min ; prochaine visite dans 3 min → inchangée. Même chose quand le 6 000e client est atteint avec un meilleur niveau < 3.
+- [ ] Plaque 1 de l'hôtel : grise avec « 3 flocons du Guide » si le meilleur niveau < 3, même après le 6 000e client ; requête forgée refusée sans débit.
+- [ ] `Attractiveness` monte de 0,05 × (flocons − 2) à une note de 3 à 5, et redescend si la note baisse.
+- [ ] Hôtel ouvert, aube avec 2 flocons : 24 × 0,80 × 135,00 € = 2 592,00 € ; avec 4 flocons : 2 754,00 €.
+- [ ] Après reconnexion : `Flakes`, `BestFlakes` et le temps avant la visite suivante sont conservés ; aucune Remote n'accepte de note ou de visite.
+
+**Place dans l'ordre des lots** : nouveau lot **V1-G**, après V1-2 (école) et **avant V1-4** (hôtel), qui en dépend (déblocage, occupation). Lead (service `GuideService`, règles pures, Config et tests), ui-ux (ligne du HUD, carte des 5 critères, palier) ; Art : inspecteur et plaque à flocons (une version provisoire suffit pour tester). Les textes du chapitre 4 sont déjà écrits.
+
+**Points à valider par Mathis (recommandation : oui aux trois)** : 1. la note bouge d'au plus 1 flocon par visite (1re visite = 1 flocon) ; 2. l'hôtel attend 3 flocons en plus du 6 000e client (rattrapage prévu) ; 3. au-delà de 3 flocons, l'hôtel ne gagne rien de plus (l'effet passe par l'attractivité et les primes).
+
 ---
 
 ## 4. Ordre de développement (petits lots, 2 agents au plus)
@@ -179,12 +239,13 @@ Règles communes à toutes les plaques V1 :
 | **V1-1** | **Gains hors ligne** (service, référence, carte de retour, garde-fou à 15 000 €/min, retrait de l'`assert`) ; reprise de mes valeurs dans `Config/EconomyAlpha` ; champ `v1` du profil | Lead, puis ui-ux (carte), QA (abus : horloge, sauts de serveur) | Rien (indépendant du reste) |
 | **V1-2** | **École** : plaques sur le moteur du village, élèves et tapis, cours ; **objectif 3e piste** ; primes | Lead + ui-ux (fiche de plaque, objectif) | V1-1 (champ `v1`), modèles école |
 | **V1-3** | **Bar d'altitude** et **cabane** (apparition, rangement, chocolat d'Émile) | Lead + ui-ux | V1-2 (moteur de plaques V1), modèles |
-| **V1-4** | **Hôtel** : nuits à l'aube, arrivées, cinématique « Premier hôtel » | Lead + ui-ux ; narrative (texte 8 s) | V1-2 ; `DayCycleService` (codé) |
+| **V1-G** (v0.2) | **Guide des Neiges simple** (§3.10) : visites, note, primes, attractivité, plaque à flocons ; Config et `AlphaSocle.spec` mis à jour ensemble | Lead + ui-ux (HUD, carte, palier) ; Art (inspecteur, plaque) | V1-1 ; avant V1-4 |
+| **V1-4** | **Hôtel** : nuits à l'aube, arrivées, cinématique « Premier hôtel », condition 3 flocons, occupation selon la note | Lead + ui-ux ; narrative (texte 8 s) | V1-2, **V1-G** ; `DayCycleService` (codé) |
 | **V1-5** | **« Jouer seul »** et retour public | Lead, QA (sécurité, téléportation) ; **créateur** (publication) | V1-1 (référence hors ligne : la téléportation ne compte pas comme absence) |
 | **V1-6** | Agrandissements école niv. 2 et hôtel niv. 2 | Lead + ui-ux | V1-2, V1-4 |
 | **V1-7** | Mesures en jeu contre la simulation (3 repères : école 1 h 29, hôtel 2 h 42, hors ligne 2 h), test PS5 | game-economy-designer, QA | V1-2 à V1-6 |
 
-Chemin le plus court vers un test utile du créateur : **V1-1 → V1-2 → V1-4** (hors ligne, école, hôtel) ; V1-3, V1-5 et V1-6 enrichissent. En parallèle : **narrative-designer** recale les chapitres 2 à 7 (cabane ≈ 1 h 57 au lieu du chapitre 5 à ≈ 8 h ; hôtel ≈ 2 h 42 au lieu du chapitre 6).
+Chemin le plus court vers un test utile du créateur : **V1-1 → V1-2 → V1-G → V1-4** (hors ligne, école, hôtel) ; V1-3, V1-5 et V1-6 enrichissent. En parallèle : **narrative-designer** recale les chapitres 2 à 7 (cabane ≈ 1 h 57 au lieu du chapitre 5 à ≈ 8 h ; hôtel ≈ 2 h 42 au lieu du chapitre 6).
 
 ---
 
@@ -260,6 +321,27 @@ Résultat : TOUS LES CONTRÔLES PASSENT (19/19)
 - **Après 6 h 25**, il n'y a plus qu'une plaque V1 toutes les ≈ 30 min (comme les blocs du chalet) : la V1 ne règle pas le rythme au-delà (point n° 4).
 - Aucun test en jeu. À mesurer au lot V1-7.
 
+### 5.4 Guide des Neiges (v0.2, exécutée localement le 2026-12-08)
+La note dépend de grandeurs du serveur (neige, attente, beauté) que le modèle ne simule pas : la simulation prend **trois trajectoires de note écrites** (hypothèses : soigneux, central, joueur qui ne dame jamais et ignore l'histoire) et vérifie le reste. Les 19 contrôles de la v0.1 donnent la même sortie ; 5 contrôles G1 à G5 s'ajoutent.
+```
+  central   : 33:30 -> 1 ; 51:30 -> 2 ; 1 h 19 -> 3 ; 1 h 47 -> 4 ; 2 h 15 -> 4 ; 2 h 43 -> 5
+  negligent : 33:30 -> 1 ; 1 h 01 -> 2 ; 1 h 29 -> 2 ; 1 h 57 -> 3 ; 2 h 25 -> 3 ; 2 h 53 -> 3
+  hôtel (central, revenus central) : 3 flocons à 1 h 19 ; 1re plaque 2 h 11 -> 2 h 11 ; ouvert 2 h 42 -> 2 h 42
+  hôtel (negligent, revenus central) : 3 flocons à 1 h 57 ; 1re plaque 2 h 11 -> 2 h 11 ; ouvert 2 h 42 -> 2 h 42
+  hôtel (negligent, revenus rapide) : 3 flocons à 1 h 57 ; 1re plaque 1 h 56 -> 2 h 05 ; ouvert 2 h 21 -> 2 h 28
+  prime 2 flocons (central  )  1 500,00 € à   51:30 = 2.0 min de recettes
+  prime 5 flocons (central  )  4 500,00 € à  2 h 43 = 2.1 min de recettes
+  hôtel par aube selon les flocons : 1 -> 2 430,00 € ; 2 -> 2 592,00 € ; 3 -> 2 754,00 € ; 4 -> 2 754,00 € ; 5 -> 2 754,00 €
+  puissance avec les effets du Guide (soigneux) : max 1.148 à 4 h 14 ; central à 3 h : 1.01 (sans Guide 1.01)
+  OK G1. Guide : l'hôtel (6 000e client ET 3 flocons) ouvre à la même heure (profils central et soigneux)
+  OK G2. Guide : joueur négligent, hôtel retardé de 15 min au plus (revenus central et prudent) (central +0.0 min, prudent +0.0 min, rapide +8.8 min)
+  OK G3. Guide : chaque prime vaut 1 à 3 min de recettes au moment où le niveau est atteint (D11) (de 1.3 à 2.5 min)
+  OK G4. Guide : avec ses effets (soigneux), la station ne s'emballe pas (<= 1,15 x courbe, 25 min à 10 h) (max 1.148 à 4 h 14)
+  OK G5. Guide : la mission 4.2 tient en 15 min avec le rattrapage (5 à 10 min + visite de 3 min) (13 min)
+Résultat : TOUS LES CONTRÔLES PASSENT (24/24)
+```
+Essais de mutation (même date) : primes × 2 → G3 échoue ; occupation jusqu'à 0,95 → G4 échoue (1,153) ; rattrapage 10 à 15 min → G5 échoue ; 3 flocons du joueur négligent à 2 h 25 → G2 échoue. L'attractivité du Guide ne change rien dans le modèle à 4 h (remontées saturées) : en jeu, elle sert aux joueurs qui ont agrandi leurs remontées, et une file plus longue fait baisser le critère Remontées (la note se régule seule).
+
 ---
 
 ## 6. Points à trancher par Mathis (classés, avec ma recommandation)
@@ -278,12 +360,13 @@ Résultat : TOUS LES CONTRÔLES PASSENT (19/19)
 4. **Nuit** : `EconomyAlpha.DayCycle.NightArrivalFactor` = 0,6 et l'éclairage nocturne (spec A2, Remote `DomainBuy` « NightLights » déclarée) supposent moins d'arrivées la nuit ; le serveur ne l'applique pas (seul le client lit la valeur). L'éclairage nocturne n'aurait donc aucun effet aujourd'hui. Hors de cette V1.
 5. **« Restaurant d'altitude »** (DEC-060, DEC-051) et **« bar d'altitude »** (PHASE4, GDD §91, `AltBar_*`) : lu ici comme un seul bâtiment.
 6. **Rôles d'employés du hors ligne** : DEC-029 parle de « rôles » (dameur, serveur, guichetier, remplacés par DEC-047) ; avec les postes de la refonte, le taux réel est 20 % dès le Réveil et 25 % dès la 2e embauche.
-7. **Conditions de DEC-029** devenues sans objet : cabane « dès 1 étoile » (atteinte vers 10 min), hôtel « 3 flocons du Guide » (Guide hors V1), carnet du gardien (découvertes hors V1).
+7. **Conditions de DEC-029** devenues sans objet : cabane « dès 1 étoile » (atteinte vers 10 min), hôtel « 3 flocons du Guide » (**reprise en v0.2** avec le Guide simple, §3.10), carnet du gardien (découvertes hors V1).
 8. **Emplacement de l'école** : `School_A/B` font 48 × 40 studs (19 × 16 m), trop petit pour un terrain des débutants et un tapis ; le gabarit (D2) n'a pas encore cette zone.
 9. **GDD** : la liste « hors prototype » (§1) cite encore « 2e piste, télésiège » ; le GDD §11.4 E5 place la fin du chapitre 2 à « 2e piste ouverte » (≈ 18 min aujourd'hui) et la NARRATIVE_BIBLE met la cabane au chapitre 5 et l'hôtel au chapitre 6 (≈ 2 h par chapitre, D13), alors qu'ils arrivent vers 1 h 57 et 2 h 42. À recaler par moi (GDD) et la narration après validation.
 10. **DEC-064** (« tout fini vers 6 h, pas plus long ») et ce contenu : améliorations finies à 6 h 25 (point n° 3).
+11. **Relecture de `Config/EconomyAlpha.V1` (2026-12-08, v0.2)** : valeurs conformes aux §3.1 à §3.6. Restes de l'ancienne spec à **ne pas brancher en plus** des valeurs V1 : `Attract.School` (+0,15), `Attract.SchoolLevel2` (+0,05) et `Attract.Hotel` (+0,20) (la V1 passe par les élèves et `V1.Hotel.ArrivalsBonus`, multiplicateur des arrivées ×1,04, pas +0,04 d'attractivité) ; primes de `Objectives` `BuildSchool` (120 €), `BuildAltitudeBar` (200 €), `BuildHotel` (450 €), `OpenThirdSlope` (400 €) et leurs `unlocks` (école à 200 skieurs, bar à 200 chocolats, école niv. 2 à 1 000 skieurs) : la V1 paie **une seule** prime, celle de `V1.*.OpenBonusCents` / `ThirdSlopeBonusCents`, avec les déblocages par clients du §3. À trancher par le Lead au lot V1-2 (missions 4.A1 et 4.A2 du chapitre 4 : même prime).
 
 ---
 
 ## 8. Après la V1 (rien de supprimé)
-Nouveaux types d'améliorations (prix du forfait, carte de la buvette, prix des petits endroits, 4e renfort : **après le prochain test du créateur**, DEC-064) ; poste « Moniteur » avec ses qualités ; décoration de l'intérieur de la cabane ; refuge (chapitre 8) ; Guide des Neiges et ses flocons ; Mountain Pulse ; découvertes cachées et coffres ; visites et collaborateur (D8) ; éclairage nocturne (après correction du point 4 du §7) ; neige et poudreuse ; visiteurs légendaires ; saisons ; boutique (DEC-009 : conception seulement sur feu vert écrit).
+Nouveaux types d'améliorations (prix du forfait, carte de la buvette, prix des petits endroits, 4e renfort : **après le prochain test du créateur**, DEC-064) ; poste « Moniteur » avec ses qualités ; décoration de l'intérieur de la cabane ; refuge (chapitre 8) ; Guide des Neiges complet (coffre par niveau, multiplicateurs temporaires et leur plafond, indices pour repérer l'inspecteur) ; Mountain Pulse ; découvertes cachées et coffres ; visites et collaborateur (D8) ; éclairage nocturne (après correction du point 4 du §7) ; neige et poudreuse ; visiteurs légendaires ; saisons ; boutique (DEC-009 : conception seulement sur feu vert écrit).

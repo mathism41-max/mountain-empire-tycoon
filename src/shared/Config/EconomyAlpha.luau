@@ -416,7 +416,7 @@ local EconomyAlpha: EconomyAlphaConfig = deepFreeze({
 		},
 	},
 
-	-- CONTENU_V1 v0.1 (DEC-066), simulation economy_v1_content_sim.py 19/19 du 2026-12-08. Joueur central entre crochets.
+	-- CONTENU_V1 v0.2 (DEC-066), simulation economy_v1_content_sim.py 24/24 du 2026-12-08. Joueur central entre crochets.
 	V1 = {
 		ThirdSlopeBonusCents = 80_000, -- §3.1 : 800 €
 		-- §3.2 École de ski : 1 500e client [51:37], ouverte [1 h 29] ; 7 500 € ; élèves hors téléski et télésiège.
@@ -452,9 +452,12 @@ local EconomyAlpha: EconomyAlphaConfig = deepFreeze({
 			OpenBonusCents = 0,
 			ChocolateBoostSeconds = 5 * 60, -- chocolat d'Émile : Vitesse x2 de 5 min, une fois par jour réel
 		},
-		-- §3.5 Hôtel : 6 000e client [2 h 01], ouvert [2 h 42] ; 15 500 € ; 24 x 0,85 x 135 € = 2 754 € par aube.
+		-- §3.5 Hôtel : 6 000e client [2 h 01] ET 3 flocons du Guide (meilleure note, §3.10, v0.2 : [1 h 19]), ouvert
+		-- [2 h 42] ; 15 500 € ; 24 x 0,85 x 135 € = 2 754 € par aube (occupation 0,85 à 3 flocons et plus, §3.10).
+		-- Needs = "GuideFlakes3" : NOUVELLE valeur de condition (lot V1-G, à gérer par le Lead avant le lot V1-4).
 		Hotel = {
 			UnlockSkiers = 6_000,
+			Needs = "GuideFlakes3",
 			Steps = {
 				{ Plate = "Hotel1", Price = 350_000 },
 				{ Plate = "Hotel2", Price = 500_000 },

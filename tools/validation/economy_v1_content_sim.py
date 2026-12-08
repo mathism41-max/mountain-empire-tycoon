@@ -2,7 +2,7 @@
 (école niv. 2, aile des suites de l'hôtel), et gains hors ligne. Simulation AVANT (Config actuelle, DEC-064 appliquée)
 / APRÈS (Config + contenu V1 proposé).
 
-Propriétaire : game-economy-designer. Référence : docs/design/CONTENU_V1.md (v0.1, PROPOSITION).
+Propriétaire : game-economy-designer. Référence : docs/design/CONTENU_V1.md (v0.2 : + §3.10 Guide des Neiges).
 Usage : py -I -X utf8 tools/validation/economy_v1_content_sim.py [-v] [--ecole-fin]
   --ecole-fin : variante « l'école ne sert qu'à sa dernière étape » (règle par défaut de DEC-060), pour comparer.
 Python 3 standard, sans dépendance, déterministe. Lit src/shared/Config/EconomyProgression.luau (lecture seule) par
@@ -29,6 +29,11 @@ Modèle (hypothèses écrites, ce n'est PAS un miroir du serveur ; même méthod
 - Cabane : AUCUN revenu (D9 : avantages modestes, rien d'économique).
 - Primes, boosts, cadeaux du jour, remises de l'arbre : non comptés (prudent), comme les autres simulations.
 - Gains hors ligne : formule de DEC-029 point 5, plafond d'absence du grand chalet (GRAND_CHALET.md, 2 h -> 2 h 30).
+
+- Guide des Neiges (v0.2, §3.10) : la note dépend de grandeurs du serveur (neige, attente, beauté...) que ce modèle
+  ne simule pas ; on prend donc des TRAJECTOIRES DE NOTE écrites (GUIDE_PROFILES, hypothèses) et on vérifie : date
+  d'ouverture de l'hôtel (6 000e client ET 3 flocons), primes (minutes de recettes), effets (attractivité, occupation
+  de l'hôtel selon les flocons) qui ne doivent pas faire s'emballer la station.
 
 Contrôles : voir CHECKS en fin de main() (ratios de la courbe, rythme, temps validés inchangés, rentabilité, part du
 contenu V1, hors ligne, primes, sauvegarde).
@@ -93,7 +98,49 @@ HOTEL = {  # bloc terminé -> (chambres en plus, prix de la nuit en €, arrivé
     "Hotel3": (24, 135.00, 0.04),
     "Hotel5": (20, 450.00, 0.03),
 }
-HOTEL_OCC = 0.85  # occupation fixe (lisible) ; l'ancien lien avec les flocons du Guide attend le Guide (après V1)
+HOTEL_OCC = 0.85  # occupation à 3 flocons (valeur validée DEC-066) ; v0.2 : varie avec les flocons (GUIDE ci-dessous)
+
+# ---------------------------------------------------------------------------
+# 1 bis. Guide des Neiges (CONTENU_V1 §3.10, version simple). Minutes de jeu ; centimes.
+# ---------------------------------------------------------------------------
+GUIDE_FIRST_START = 12.5 + 18.0  # 1re visite : 18 min de station ouverte après le 100e client (12:30) -> 30:30
+GUIDE_VISIT = 3.0  # la visite dure 3 min ; la note tombe à la fin
+GUIDE_PERIOD = 25.0  # prochaine visite 25 ± 5 min (station ouverte) après la fin de la précédente
+GUIDE_CATCHUP = (5.0, 10.0)  # rattrapage : prochaine visite dans 5 à 10 min (mission 4.2 ou hôtel bloqué)
+GUIDE_THRESHOLDS = (40, 60, 75, 90)  # note /100 -> flocons : < 40 : 1 ; < 60 : 2 ; < 75 : 3 ; < 90 : 4 ; sinon 5
+GUIDE_PRIMES = {2: 150_000, 3: 200_000, 4: 300_000, 5: 450_000}  # une fois par niveau atteint pour la 1re fois
+GUIDE_ATTR = 0.05  # + d'attractivité par flocon au-delà de 2 (note EN COURS) : 3 -> +0,05 ; 5 -> +0,15
+GUIDE_OCC = (0.05, 0.75, 0.85)  # hôtel : occupation = 0,85 + 0,05 x (flocons - 3), bornée 0,75..0,85 (jamais plus :
+# essai du 2026-12-08 à 0,95 au plafond -> 1,153 x la courbe à 4 h 14, contrôle G4 en échec ; à 0,90 -> 1,150, échec)
+CH4_MISSION_42_OPEN = 41.0  # mission 4.2 ouverte (fin du chapitre 3 ≈ 36 min + mission 4.1 ≈ 5 min), hypothèse
+# Trajectoires de note (HYPOTHÈSES : minute où la note tombe, flocons). La note monte d'au plus 1 flocon par visite.
+#  soigneux  : dame chaque nuit, décore les 3 lieux, suit l'histoire (rattrapage de la mission 4.2) ;
+#  central   : idem, mais 5 flocons seulement 2 visites après le bar d'altitude ;
+#  negligent : ne dame jamais, peu de décor, ignore l'histoire (pas de rattrapage 4.2) ; 3 flocons grâce à l'école.
+GUIDE_PROFILES = {
+    "soigneux": [(33.5, 1), (51.5, 2), (79.5, 3), (107.5, 4), (135.5, 5)],
+    "central": [(33.5, 1), (51.5, 2), (79.5, 3), (107.5, 4), (135.5, 4), (163.5, 5)],
+    "negligent": [(33.5, 1), (61.5, 2), (89.5, 2), (117.5, 3), (145.5, 3), (173.5, 3)],
+}
+
+
+def flakes_at(profile, minute):
+    f = 0
+    for m, v in GUIDE_PROFILES[profile]:
+        if m <= minute:
+            f = v
+    return f
+
+
+def flake_time(profile, level):
+    return next((m for m, v in GUIDE_PROFILES[profile] if v >= level), None)
+
+
+def hotel_occ(flakes):
+    if flakes is None:
+        return HOTEL_OCC
+    per, lo, hi = GUIDE_OCC
+    return min(hi, max(lo, HOTEL_OCC + per * (flakes - 3)))
 
 # Primes d'objectif V1 (centimes) et moment visé (min) : contrôle « 1 à 3 min de recettes »
 PRIMES = [
@@ -139,10 +186,13 @@ def client_times(scn, targets):
     return out
 
 
-def unlock_at(pid, owned_t, ctimes):
+def unlock_at(pid, owned_t, ctimes, hotel_gate=None):
     kind, val = P[pid][6]
     if kind == "clients":
-        return ctimes.get(val)
+        u = ctimes.get(val)
+        if pid == "Hotel1" and hotel_gate is not None and u is not None:
+            return max(u, hotel_gate)  # v0.2 : l'hôtel demande aussi 3 flocons du Guide
+        return u
     if kind == "niv2":
         a, b = ctimes.get(val[0]), owned_t.get(val[1])
         return None if a is None or b is None else max(a, b)
@@ -152,7 +202,7 @@ def unlock_at(pid, owned_t, ctimes):
 # ---------------------------------------------------------------------------
 # 3. Achats : améliorations (moins chère d'abord) + porte-monnaie V1 séparé.
 # ---------------------------------------------------------------------------
-def simulate(lines, scn_name, side, with_v1, v1_share=V1_SHARE, horizon_s=14 * 3600):
+def simulate(lines, scn_name, side, with_v1, v1_share=V1_SHARE, horizon_s=14 * 3600, hotel_gate=None):
     scn = SIM.SCENARIOS[scn_name]
     ctimes = client_times(scn, [p[6][1] for p in PLATES if p[6][0] == "clients"] + [p[6][1][0] for p in PLATES if p[6][0] == "niv2"])
     st = U.State(lines)
@@ -169,13 +219,14 @@ def simulate(lines, scn_name, side, with_v1, v1_share=V1_SHARE, horizon_s=14 * 3
             if a <= t < b:
                 share -= s
         v1_open = with_v1 and t >= first_unlock and any(
-            pid not in owned_t and (u := unlock_at(pid, owned_t, ctimes)) is not None and u <= t for pid in IDS)
+            pid not in owned_t and (u := unlock_at(pid, owned_t, ctimes, hotel_gate)) is not None and u <= t
+            for pid in IDS)
         if v1_open:
             share -= v1_share
             wallet_v1 += inc * v1_share
             while True:
                 cands = [pid for pid in IDS if pid not in owned_t
-                         and (u := unlock_at(pid, owned_t, ctimes)) is not None and u <= t]
+                         and (u := unlock_at(pid, owned_t, ctimes, hotel_gate)) is not None and u <= t]
                 if not cands:
                     break
                 pid = min(cands, key=lambda x: (P[x][5], IDS.index(x)))
@@ -218,11 +269,13 @@ def chair_capacity(lines, n):
     return sum(sum(L[k]["amounts"][i] for i in range(n.get(k, 0))) for k in ("Chair/Sections", "Chair/Seats") if k in L)
 
 
-def v1_state(owned_t, t, third_slope=True):
+def v1_state(owned_t, t, third_slope=True, flakes=None):
     have = {pid for pid, tb in owned_t.items() if tb <= t}
     s = dict(arr=0.0, school=None, bar=False, rooms=0.0, nights=0.0)
     if third_slope and t >= THIRD_SLOPE_AT_MIN * 60:
         s["arr"] += THIRD_SLOPE_ARR
+    if flakes is not None and flakes >= 3:
+        s["arr"] += GUIDE_ATTR * (flakes - 2) / 1.85  # même conversion que la 3e piste (attractivité ≈ 1,85)
     for pid, spec in SCHOOL_STEPS.items():
         last_of_block = pid in ("School3", "School5")
         if pid in have and (SCHOOL_STEP_EFFECTS or last_of_block):
@@ -232,7 +285,7 @@ def v1_state(owned_t, t, third_slope=True):
     for done, (rooms, price, arr) in HOTEL.items():
         if done in have:
             s["rooms"] += rooms
-            s["nights"] += rooms * HOTEL_OCC * price / DAY_MIN
+            s["nights"] += rooms * hotel_occ(flakes) * price / DAY_MIN
             s["arr"] += arr
     return s
 
@@ -256,11 +309,12 @@ def implied_v1(pw, a0, base, chair, s):
                      bar=bar, nights=s["nights"], lessons=students * lesson)
 
 
-def ratio_at(lines, buys, owned_t, side, a0, base, m, with_v1, central):
+def ratio_at(lines, buys, owned_t, side, a0, base, m, with_v1, central, guide=None):
     t = m * 60
     n = U.owned_at(lines, buys, t)
     pw = U.power(lines, n, t, side)
-    s = v1_state(owned_t, t) if with_v1 else v1_state({}, t, third_slope=False)
+    fl = flakes_at(guide, m) if guide else None
+    s = v1_state(owned_t, t, flakes=fl) if with_v1 else v1_state({}, t, third_slope=False)
     inc, d = implied_v1(pw, a0, base, chair_capacity(lines, n), s)
     return inc / U.income(m, central), inc, d
 
@@ -407,6 +461,46 @@ def main():
     print(f"\nSauvegarde : + {v1_bytes} octets (v1) + {ref_bytes} octets (référence hors ligne) -> pire cas "
           f"{save_after} / {SAVE_BUDGET} octets")
 
+    # Guide des Neiges (v0.2)
+    print("\n=== Guide des Neiges (CONTENU_V1 §3.10 ; trajectoires de note = hypothèses) ===")
+    for prof in GUIDE_PROFILES:
+        print(f"  {prof:<10}: " + " ; ".join(f"{mmss(m * 60)} -> {f}" for m, f in GUIDE_PROFILES[prof]))
+    hotel_rows = []
+    for prof, scns in (("central", ("central", "prudent", "rapide")), ("soigneux", ("central", "rapide")),
+                       ("negligent", ("central", "prudent", "rapide"))):
+        gate = flake_time(prof, 3) * 60
+        for scn in scns:
+            ref_owned = a_owned if scn == "central" else None
+            if ref_owned is None:
+                ref_owned = simulate(lines, scn, side[scn], with_v1=True)[1]
+            g_owned = simulate(lines, scn, side[scn], with_v1=True, hotel_gate=gate)[1]
+            hotel_rows.append((prof, scn, ref_owned["Hotel1"], g_owned["Hotel1"], ref_owned["Hotel3"], g_owned["Hotel3"]))
+            print(f"  hôtel ({prof}, revenus {scn}) : 3 flocons à {mmss(gate)} ; 1re plaque {mmss(ref_owned['Hotel1'])} "
+                  f"-> {mmss(g_owned['Hotel1'])} ; ouvert {mmss(ref_owned['Hotel3'])} -> {mmss(g_owned['Hotel3'])}")
+    g_primes = []
+    for prof in ("soigneux", "central", "negligent"):
+        for lvl, cents in GUIDE_PRIMES.items():
+            m = flake_time(prof, lvl)
+            if m is None:
+                continue
+            mins = cents / 100.0 / U.income(m, central)
+            g_primes.append((prof, lvl, m, mins))
+            print(f"  prime {lvl} flocons ({prof:<9}) {eur(cents):>11} à {mmss(m * 60):>7} = {mins:.1f} min de recettes")
+    occ = {f: hotel_occ(f) for f in range(1, 6)}
+    print("  hôtel par aube selon les flocons : " + " ; ".join(
+        f"{f} -> {eur(round(24 * occ[f] * 13_500))}" for f in range(1, 6)))
+    g_max, g_max_at = 0.0, 25
+    for m in range(25, 601):
+        r = ratio_at(lines, a_buys, a_owned, sc, a0, base, m, True, central, guide="soigneux")[0]
+        if r > g_max:
+            g_max, g_max_at = r, m
+    g180 = ratio_at(lines, a_buys, a_owned, sc, a0, base, 180, True, central, guide="central")[0]
+    print(f"  puissance avec les effets du Guide (soigneux) : max {g_max:.3f} à {mmss(g_max_at * 60)} ; "
+          f"central à 3 h : {g180:.2f} (sans Guide {ratios[180][1]:.2f})")
+    m42 = CH4_MISSION_42_OPEN + GUIDE_CATCHUP[1] + GUIDE_VISIT - CH4_MISSION_42_OPEN
+    print(f"  mission 4.2 avec rattrapage : 2e note au plus {m42:.0f} min après son ouverture ; sauvegarde : champ `guide` "
+          f"du schéma v8, déjà compté dans le pire cas (+0 octet)")
+
     # ----- Contrôles
     first_unlock = min(ctimes[p[6][1]] for p in PLATES if p[6][0] == "clients")
     dip = min(ratio_at(lines, a_buys, a_owned, sc, a0, base, m, True, central)[0] for m in range(60, 181))
@@ -457,6 +551,20 @@ def main():
           other["prudent"][0] is not None and other["prudent"][0] <= 14 * 3600
           and other["rapide"][0] is not None and other["rapide"][0] >= 4 * 3600,
           f"prudent {mmss(other['prudent'][0])}, rapide {mmss(other['rapide'][0])}")
+
+    check("G1. Guide : l'hôtel (6 000e client ET 3 flocons) ouvre à la même heure (profils central et soigneux)",
+          all(r[3] == r[2] and r[5] == r[4] for r in hotel_rows if r[0] in ("central", "soigneux")),
+          ", ".join(f"{r[0]}/{r[1]} {mmss(r[5])}" for r in hotel_rows if r[0] != "negligent"))
+    check("G2. Guide : joueur négligent, hôtel retardé de 15 min au plus (revenus central et prudent)",
+          all(r[3] - r[2] <= 15 * 60 for r in hotel_rows if r[0] == "negligent" and r[1] != "rapide"),
+          ", ".join(f"{r[1]} +{(r[3] - r[2]) / 60:.1f} min" for r in hotel_rows if r[0] == "negligent"))
+    check("G3. Guide : chaque prime vaut 1 à 3 min de recettes au moment où le niveau est atteint (D11)",
+          all(1.0 <= x[3] <= 3.0 for x in g_primes), f"de {min(x[3] for x in g_primes):.1f} à "
+          f"{max(x[3] for x in g_primes):.1f} min")
+    check("G4. Guide : avec ses effets (soigneux), la station ne s'emballe pas (<= 1,15 x courbe, 25 min à 10 h)",
+          g_max <= 1.15, f"max {g_max:.3f} à {mmss(g_max_at * 60)}")
+    check("G5. Guide : la mission 4.2 tient en 15 min avec le rattrapage (5 à 10 min + visite de 3 min)",
+          GUIDE_CATCHUP[1] + GUIDE_VISIT <= 15, f"{GUIDE_CATCHUP[1] + GUIDE_VISIT:.0f} min")
 
     if VERBOSE:
         print("\nAchats des améliorations APRÈS (central) :")
