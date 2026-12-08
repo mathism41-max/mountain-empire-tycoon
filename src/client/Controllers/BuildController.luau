@@ -1211,7 +1211,7 @@ local function stopFreezeWatch()
 end
 
 -- Gel du personnage (construction, menu, cinématique) : WalkSpeed et saut à 0 CHEZ CE CLIENT, valeurs rendues au dégel.
--- DEC-061 : la vitesse de marche est décidée par le serveur (Services/MovementService : 20, sprint 28, boost 40). Une
+-- DEC-061 : la vitesse de marche est décidée par le serveur (Services/MovementService : 20, course 32, boost 40). Une
 -- nouvelle valeur du serveur pendant le gel (fin du sprint en entrant en construction, début ou fin d'un boost)
 -- arrive par réplication et écraserait le 0 : elle devient la valeur à rendre, et le personnage reste figé.
 local function freezeCharacter(freeze: boolean)

@@ -52,7 +52,9 @@
 --   SlopeService.GroomSections(player, id, indices): number -- tranche B : tronçons damés (refus hors piste)
 --   SlopeService.GetAnomalies(): { [string]: number } -- "rebuildRemoved", "rebuildQuarantine", "paidClamped", "modelMissing"
 -- Remotes : SlopePlace, SlopeRemove (Net : débit, Guard) -> ActionResult.
--- Attributs : SnowQuality et Snow du modèle de piste, SnowQuality du Player (piste des visiteurs).
+-- Attributs : SnowQuality et Snow du modèle de piste, SnowQuality du Player (piste des visiteurs). U0-B (P3) : Player
+-- SlopesGroomed / SlopesTotal (avancement de la mission 7.2) et GroomerNextSlope / GroomerNextColor (piste de la
+-- prochaine sortie de la dameuse, GroomerRules.PickSlope), republiés à chaque changement de neige ou de pistes.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -66,6 +68,7 @@ local DomainRules = require(Shared.Utilities.DomainRules)
 local Economy = require(Shared.Config.Economy)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
 local Format = require(Shared.Utilities.Format)
+local GroomerRules = require(Shared.Utilities.GroomerRules)
 local Guard = require(Shared.Utilities.Guard)
 local Limits = require(Shared.Config.Limits)
 local Net = require(Shared.Net)
@@ -75,6 +78,7 @@ local SlopeRules = require(Shared.Utilities.SlopeRules)
 local SnowRules = require(Shared.Utilities.SnowRules)
 local Station = require(Shared.Types.Station)
 local StationLedger = require(Shared.Utilities.StationLedger)
+local StoryFacts = require(Shared.Utilities.StoryFacts)
 local TrackModels = require(Shared.Utilities.TrackModels)
 local World = require(Shared.Config.World)
 
@@ -107,6 +111,7 @@ export type DriveInfo = {
 	lengthMeters: number,
 	ribbonWidth: number, -- studs (largeur affichée du ruban)
 	sectionCount: number,
+	difficulty: Station.Difficulty, -- U0-B : couleur de la piste (attribut GroomerColor pendant le passage)
 }
 
 -- Lot 2 : piste valide (mesurée) avec une COPIE de sa neige (VisitorService : lignes de ski, usure).
@@ -196,6 +201,38 @@ local function snowText(snow: { number }): string
 	return table.concat(parts, ",")
 end
 
+-- Pistes que la dameuse peut prendre : VALIDES (mesurées), avec neige et modèle, dans l'ordre de la station.
+local function groomCandidates(profile: PlayerDataService.Profile, state: BuiltState): { GroomerRules.SlopeCandidate }
+	local list: { GroomerRules.SlopeCandidate } = {}
+	for _, record in profile.Data.station.slopes do
+		local metrics = state.metrics[record.id]
+		if metrics and record.snow and state.models[record.id] then
+			table.insert(list, { id = record.id, mean = SnowRules.Mean(record.snow), length = metrics.lengthMeters })
+		end
+	end
+	return list
+end
+
+-- U0-B (P3) : avancement de la 7.2 (SlopesGroomed / SlopesTotal, mêmes pistes que le fait MinSnow) et piste que la
+-- prochaine sortie de la dameuse prendra (GroomerNextSlope / GroomerNextColor, même choix que GetDriveInfo).
+-- Affichage seulement ; un attribut inchangé n'est pas répliqué.
+local function publishGroomInfo(player: Player)
+	local profile = PlayerDataService.GetProfile(player)
+	local state = built[player]
+	if profile == nil then
+		return
+	end
+	local groomed, total = StoryFacts.GroomedSlopes(profile.Data.station.slopes)
+	player:SetAttribute(PATTR.SlopesGroomed, groomed)
+	player:SetAttribute(PATTR.SlopesTotal, total)
+	local nextId = if state and state.quarantine == nil
+		then GroomerRules.PickSlope(groomCandidates(profile, state))
+		else nil
+	local metrics = if nextId and state then state.metrics[nextId] else nil
+	player:SetAttribute(PATTR.GroomerNextSlope, if metrics then nextId else 0)
+	player:SetAttribute(PATTR.GroomerNextColor, if metrics then metrics.difficulty else "")
+end
+
 local function publishSnow(player: Player, record: SlopeRecord?)
 	local state = built[player]
 	if record and record.snow and state then
@@ -209,6 +246,7 @@ local function publishSnow(player: Player, record: SlopeRecord?)
 	local main = mainRecord(player)
 	local mean = if main and main.snow then SnowRules.Mean(main.snow) else 0
 	player:SetAttribute(PATTR.SnowQuality, math.round(mean * 10) / 10)
+	publishGroomInfo(player)
 end
 
 -- Objectif SnowQuality (« Dame ta piste ») : qualité moyenne de la piste des visiteurs >= seuil.
@@ -529,22 +567,13 @@ function SlopeService.GetDriveInfo(player: Player, id: number?): DriveInfo?
 	if state == nil or state.quarantine ~= nil or profile == nil then
 		return nil
 	end
+	-- U0-B : choix extrait dans GroomerRules.PickSlope (testé ; même règle pour l'attribut GroomerNextSlope).
+	local target = if id ~= nil then id else GroomerRules.PickSlope(groomCandidates(profile, state))
 	local record: SlopeRecord? = nil
-	local length = 0
-	local bestMean = math.huge
 	for _, candidate in profile.Data.station.slopes do
-		local m = state.metrics[candidate.id]
-		if m and candidate.snow and state.models[candidate.id] then
-			if id ~= nil then
-				if candidate.id == id then
-					record, length = candidate, m.lengthMeters
-				end
-			else
-				local mean = SnowRules.Mean(candidate.snow)
-				if mean < bestMean - 0.01 or (math.abs(mean - bestMean) <= 0.01 and m.lengthMeters > length) then
-					record, length, bestMean = candidate, m.lengthMeters, mean
-				end
-			end
+		if candidate.id == target then
+			record = candidate
+			break
 		end
 	end
 	if record == nil or record.snow == nil then
@@ -558,9 +587,10 @@ function SlopeService.GetDriveInfo(player: Player, id: number?): DriveInfo?
 		id = record.id,
 		samples = table.clone(metrics.samples),
 		heights = table.clone(metrics.heights),
-		lengthMeters = length,
+		lengthMeters = metrics.lengthMeters,
 		ribbonWidth = math.max(record.width, World.SlopeMinWidth),
 		sectionCount = #record.snow,
+		difficulty = metrics.difficulty,
 	}
 end
 
@@ -703,6 +733,7 @@ local function rebuild(player: Player, index: number)
 	publishSnow(player, nil)
 	if quarantine then
 		state.quarantine = why or "quarantine"
+		publishGroomInfo(player) -- U0-B : aucune piste pour la dameuse pendant une quarantaine
 		countAnomaly("rebuildQuarantine")
 		warn(
 			`[Slope] QUARANTAINE ({why}) pour {player.UserId} dans la vallée {index} : piste(s) gardée(s) telle(s) `

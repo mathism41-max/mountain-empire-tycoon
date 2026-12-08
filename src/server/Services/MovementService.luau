@@ -26,7 +26,8 @@
 --
 -- API publique (serveur) :
 --   MovementService.SetSpeedBoost(player, active)   -- BoostService (état du boost Vitesse) ; recalcule la vitesse
---   MovementService.Refresh(player)                  -- recalcule et applique (sans effet si rien ne change)
+--   MovementService.Refresh(player)                  -- recalcule et applique ; republie le ×2 du début (U0-B : à appeler
+--                                                     au déblocage d'un outil, skis) ; sans effet si rien ne change
 --   MovementService.IsSprinting(player): boolean     -- intention reçue (pas forcément appliquée : dameuse, assis)
 --   MovementService.IsEarlySpeedOn(player): boolean  -- ×2 du début activé
 -- Remotes : SprintSet, EarlySpeedSet (ToServer).
@@ -42,6 +43,7 @@ local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 
 local GroomerService = require(script.Parent.GroomerService)
+local PlayerDataService = require(script.Parent.PlayerDataService)
 
 local HUMANOID_WAIT_SECONDS = 10
 local ATTR = ClientContract.PlayerAttributes
@@ -144,7 +146,11 @@ local function stepRamps(dt: number)
 	end
 end
 
+-- U0-B (U0A-03, QA sécurité) : republie aussi EarlySpeedOn / EarlySpeedAvailable (le ×2 du début s'arrête si un outil
+-- vient d'être débloqué). À appeler au déblocage d'un outil de déplacement (skis : chapitre 2, à venir) ; appelé
+-- aussi au chargement du profil (outils lus dans le profil). Sans écriture si rien ne change.
 function MovementService.Refresh(player: Player)
+	publishEarly(player)
 	apply(player, false)
 end
 
@@ -200,6 +206,10 @@ function MovementService.Start()
 	Net.OnServerEvent(Network.Names.SprintSet, MovementRules.IsValidSprintRequest, onSprintSet)
 	Net.OnServerEvent(Network.Names.EarlySpeedSet, MovementRules.IsValidEarlySpeedRequest, onEarlySpeedSet)
 	GroomerService.DriveEnded:Connect(function(player: Player, _info)
+		MovementService.Refresh(player)
+	end)
+	-- U0-B (U0A-03) : outils débloqués lus dans le profil dès qu'il est chargé (attributs du ×2 du début à jour).
+	PlayerDataService.ProfileLoaded:Connect(function(player: Player)
 		MovementService.Refresh(player)
 	end)
 	Players.PlayerAdded:Connect(watch)

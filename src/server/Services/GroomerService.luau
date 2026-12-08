@@ -35,8 +35,10 @@
 --   GroomerService.DebugHold(player, seconds): boolean                -- Studio : maintient l'accélérateur par la vraie Remote
 --   GroomerService.DriveEnded : Signal<(Player, { reason: string, progress: number, completed: boolean })>
 -- Remotes : GroomerStart, GroomerDrive, GroomerExit (Net : débit, validation) -> ActionResult (GroomerStart,
--- GroomerExit). Attributs Player : GroomerState, GroomerProgress, GroomerThrottle (ClientContract).
+-- GroomerExit). Attributs Player : GroomerState, GroomerProgress, GroomerThrottle, GroomerSlope, GroomerColor
+-- (ClientContract ; les deux derniers depuis U0-B : piste du passage en cours, 0 / "" à pied).
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -285,7 +287,7 @@ local function finish(player: Player, reason: string, notify: boolean): boolean
 		passed = drive.passed,
 		-- Critère 3 : durée de la pression « Damer » jusqu'à la piste entièrement damée (63 s ± 3 pour 316 m).
 		completedAfter = if drive.doneAt then drive.doneAt - drive.startedAt else nil,
-		expectedSeconds = GroomerRules.ExpectedSeconds(drive.total),
+		expectedSeconds = GroomerRules.ExpectedSeconds(drive.total, drive.speedBonus), -- U0-B (P10) : bonus compris
 	}
 	pcall(releaseCharacter, player, session)
 	session.model:Destroy()
@@ -305,6 +307,8 @@ local function finish(player: Player, reason: string, notify: boolean): boolean
 	end
 	if player.Parent == Players then
 		publish(player, "", 0, false)
+		player:SetAttribute(PATTR.GroomerSlope, 0)
+		player:SetAttribute(PATTR.GroomerColor, "")
 	end
 	if notify then
 		sendResult(player, {
@@ -375,6 +379,9 @@ function GroomerService.StartDrive(player: Player): (boolean, ActionError?)
 	model.Name = `Groomer_{player.UserId}`
 	model:SetAttribute(GATTR.OwnerUserId, player.UserId)
 	model:SetAttribute(GATTR.Phase, "Boarding")
+	-- U0-B (P2) : copie lissée sur chaque client (GroomerController, tag) ; diffusée d'un bloc (jamais à moitié).
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	CollectionService:AddTag(model, ClientContract.GroomerTag)
 	BuildingModels.ApplyColors(model, garage.colors)
 	local parked = garageModel:FindFirstChild("Groomer")
 	if parked then
@@ -409,6 +416,9 @@ function GroomerService.StartDrive(player: Player): (boolean, ActionError?)
 		completed = false,
 	}
 	sessions[player] = session
+	-- U0-B (P3) : piste du passage en cours, pour l'écran de conduite (ui-ux) ; remis à 0 / "" par finish.
+	player:SetAttribute(PATTR.GroomerSlope, info.id)
+	player:SetAttribute(PATTR.GroomerColor, info.difficulty)
 	model.Parent = folder
 	-- Avatar assis et ancré dans la cabine (critère 14 : libéré par finish quelle que soit la raison).
 	session.root.Anchored = true
@@ -473,7 +483,8 @@ function GroomerService.GetDebugState(player: Player): { [string]: any }
 		state.lateral = drive.lateral
 		state.slopeId = session.slopeId
 		state.garageId = session.garageId
-		state.expectedSeconds = GroomerRules.ExpectedSeconds(drive.total)
+		state.expectedSeconds = GroomerRules.ExpectedSeconds(drive.total, drive.speedBonus)
+		state.speedBonus = drive.speedBonus or 0
 		state.anchored = session.root.Anchored
 	end
 	return state

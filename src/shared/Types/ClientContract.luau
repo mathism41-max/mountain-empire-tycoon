@@ -54,6 +54,14 @@ local PlayerAttributes = table.freeze({
 	GroomerState = "GroomerState", -- string : "" (à pied) | "Boarding" (sortie du garage) | "Driving" | "Done" (en haut)
 	GroomerProgress = "GroomerProgress", -- number : avancement du passage 0..1 au centième (« Piste damée 45 % »)
 	GroomerThrottle = "GroomerThrottle", -- boolean : la dameuse avance (moteur, vibration douce : effets du client)
+	-- U0-B (P3, mission 7.2 « toutes les pistes damées ») : lecture seule pour l'interface, posés par le serveur au
+	-- chargement puis à chaque changement de neige ou de pistes (Roblox ne réplique pas une valeur inchangée).
+	SlopesGroomed = "SlopesGroomed", -- number : pistes « Damées » (neige moyenne >= seuil de la 7.2) (SlopeService)
+	SlopesTotal = "SlopesTotal", -- number : pistes tracées, celles que compte la 7.2 (SlopeService)
+	GroomerNextSlope = "GroomerNextSlope", -- number : identifiant de la piste que la PROCHAINE sortie prendra, 0 = aucune
+	GroomerNextColor = "GroomerNextColor", -- string : couleur de cette piste ("Green" | "Blue" | "Red" | "Black"), "" = aucune
+	GroomerSlope = "GroomerSlope", -- number : piste du passage EN COURS (GroomerService), 0 à pied
+	GroomerColor = "GroomerColor", -- string : couleur de la piste du passage en cours, "" à pied
 	-- Vestiges d'Émile et histoire (schéma v7, GDD v1.4 §11). Posés au chargement AVANT DataState = "Loaded", puis à
 	-- chaque changement. Lecture par l'interface seulement (aucune autorité).
 	Heritage = "Heritage", -- string : « Id=Ruin|Repaired|Cleared » dans l'ordre de Config/Heritage (HeritageRules.ToAttribute)
@@ -319,6 +327,9 @@ local GroomerAttributes = table.freeze({
 	OwnerUserId = "OwnerUserId", -- number
 	Phase = "Phase", -- string : "Boarding" | "Driving" | "Done"
 })
+-- U0-B (P2) : tag CollectionService de ce Model (posé par GroomerService) ; chaque client en montre une copie lissée
+-- (GroomerController), pour le conducteur comme pour les autres joueurs. Model en diffusion atomique (Atomic).
+local GROOMER_TAG = "MET_Groomer"
 
 export type DataState = "Loading" | "Loaded"
 export type ValleyState = "Free" | "Reserved" | "Occupied"
@@ -470,4 +481,5 @@ return table.freeze({
 	CounterAttributes = CounterAttributes,
 	SummitAttributes = SummitAttributes,
 	VillageAttributes = VillageAttributes,
+	GroomerTag = GROOMER_TAG,
 })

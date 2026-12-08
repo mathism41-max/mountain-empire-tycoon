@@ -91,6 +91,30 @@ function GroomerRules.CanStartIn(phase: string): boolean
 	return phase == "Night"
 end
 
+-- ===== Choix de la piste (2026-12-08, mission 7.2 « toutes les pistes damées » ; extrait en U0-B) =====
+
+-- Piste candidate (SlopeService : pistes VALIDES avec neige et modèle). mean = neige moyenne 0..100, length en m.
+export type SlopeCandidate = { id: number, mean: number, length: number }
+
+GroomerRules.PickTolerance = 0.01 -- écart de neige moyenne en dessous duquel deux pistes sont à égalité
+
+-- Piste que la prochaine sortie de la dameuse prend : la MOINS damée (neige moyenne la plus basse) ; à égalité
+-- (PickTolerance), la plus longue ; à égalité encore, la première de la liste (ordre de la station). nil si vide.
+-- Chaque sortie dame donc une piste différente, jusqu'à ce que toutes soient au même niveau.
+function GroomerRules.PickSlope(candidates: { SlopeCandidate }): number?
+	local bestId: number? = nil
+	local bestMean, bestLength = math.huge, 0
+	for _, candidate in candidates do
+		local mean = if candidate.mean == candidate.mean then candidate.mean else 0
+		local length = if candidate.length == candidate.length then candidate.length else 0
+		local tied = math.abs(mean - bestMean) <= GroomerRules.PickTolerance
+		if bestId == nil or (mean < bestMean and not tied) or (tied and length > bestLength) then
+			bestId, bestMean, bestLength = candidate.id, mean, length
+		end
+	end
+	return bestId
+end
+
 -- ===== Trajet =====
 
 -- Trajet du bas vers le haut à partir des échantillons de la mesure serveur (SlopeRules : du départ en haut à
@@ -233,9 +257,25 @@ function GroomerRules.IsFinished(drive: Drive, now: number): boolean
 	return drive.phase == "Done" and now >= (drive.doneAt or now) + GroomerRules.FinishSeconds
 end
 
--- Durée d'un passage complet, accélérateur tenu (GDD : 63 s pour 316 m).
-function GroomerRules.ExpectedSeconds(lengthMeters: number): number
-	return GROOMER.BoardSeconds + lengthMeters / GROOMER.SpeedMps
+-- ===== Lissage côté client (2026-12-08 ; U0-B : aussi pour les dameuses des autres joueurs) =====
+
+GroomerRules.SmoothRate = 10 -- 1/s : ~0,1 s de retard visuel de la copie locale
+GroomerRules.SmoothSnap = 40 -- studs : au-delà, la copie se recale d'un coup (téléportation, 1re image)
+
+-- Pose suivante de la copie locale : rejoint `target` (pose reçue du serveur) en douceur, indépendamment de la
+-- cadence d'images ; recalée d'un coup sans pose précédente, au-delà de SmoothSnap ou si `dt` est absurde.
+function GroomerRules.SmoothPose(pose: CFrame?, target: CFrame, dt: number): CFrame
+	if pose == nil or dt ~= dt or dt < 0 or (pose.Position - target.Position).Magnitude > GroomerRules.SmoothSnap then
+		return target
+	end
+	return pose:Lerp(target, 1 - math.exp(-GroomerRules.SmoothRate * math.min(dt, 1)))
+end
+
+-- Durée d'un passage complet, accélérateur tenu (GDD : 63 s pour 316 m). U0-B (P10) : `speedBonus` = bonus de vitesse
+-- de l'arbre (GroomerSpeed), borné comme NewDrive (0..0,25) ; absent : 0.
+function GroomerRules.ExpectedSeconds(lengthMeters: number, speedBonus: number?): number
+	local bonus = math.clamp(if speedBonus == speedBonus then speedBonus or 0 else 0, 0, 0.25)
+	return GROOMER.BoardSeconds + lengthMeters / (GROOMER.SpeedMps * (1 + bonus))
 end
 
 -- ===== Sortie du garage et descente du joueur =====

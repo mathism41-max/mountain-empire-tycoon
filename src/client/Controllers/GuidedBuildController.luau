@@ -86,6 +86,9 @@ local STICK_MOVE_DEAD = 0.15 -- déplacement d'un virage
 local BEND_SPEED = 60 -- studs / s au stick plein
 local EDIT_REFRESH = 0.15 -- s entre deux recalculs du tracé modifié
 local PILL_SECONDS = 2
+-- Repli si UI/Strings (ui-ux) n'a pas encore la clé Refonte.Build.DemolishWait.
+local DEMOLISH_WAIT_FALLBACK = "Patiente un instant avant de démolir une autre piste."
+local REMOVE_RATE = Network.Remotes.SlopeRemove.rateLimit or Network.DefaultRateLimit
 local CAMERA_MIN, CAMERA_MAX = 90, 300 -- studs (au-delà, le terrain n'est plus rendu : BuildController)
 local SPOT_VIEW = table.freeze({ pitch = math.rad(52), min = 35, max = 50 }) -- écran 2 : une place à la fois
 local TAB_ICONS = { "Rental", "Slope", "FirSmall" }
@@ -99,6 +102,12 @@ GuidedBuildController.Opened = Signal.new() :: Signal.Signal<()>
 -- État mutable regroupé (limite de locales de premier niveau, tools/code/check_top_locals.py).
 local st = {
 	demolishArmed = nil :: string?, -- 2026-12-08 : carte « Démolir » pressée une fois (2e pression = démolir)
+	-- U0-B (P5, QA 2026-12-09) : seau local calqué sur celui du serveur (Network SlopeRemove, un peu plus lent) : une
+	-- démolition que le serveur ignorerait (débit) est refusée ici, avec un message, au lieu d'être perdue en silence.
+	removeLimiter = require(Utilities:WaitForChild("RateLimiter")).new(
+		REMOVE_RATE.capacity,
+		REMOVE_RATE.refillPerSecond * 0.9
+	),
 	state = "Closed" :: State,
 	tray = nil :: BuildTrayRules.Tray?,
 	tab = 1,
@@ -402,7 +411,10 @@ local function cardView(card: Card): BuildTray.CardView
 		sub = waitText(card.price)
 	end
 	return {
-		icon = if card.id == "NewSlope" or card.action == "Demolish" then "Slope" elseif card.state == "Soon" then "Lock" else (card.kind or "Star"),
+		icon = if card.id == "NewSlope" or card.action == "Demolish"
+			then "Slope"
+			elseif card.state == "Soon" then "Lock"
+			else (card.kind or "Star"),
 		name = cardName(card),
 		price = price,
 		state = card.state,
@@ -735,6 +747,7 @@ local function close(instant: boolean?)
 	if state == "Closed" or state == "Closing" then
 		return
 	end
+	st.demolishArmed = nil -- U0-B (P6) : fermer désarme la carte « Démolir »
 	if state == "DecorPlace" then
 		st.state = "Closed"
 		BuildTray.Hide()
@@ -1058,6 +1071,14 @@ local function activateCard()
 			return
 		end
 		st.demolishArmed = nil
+		if not st.removeLimiter:Consume(player, "SlopeRemove") then
+			Feedback.Play("Refuse")
+			BuildTray.Shake()
+			local pause = (B :: any).DemolishWait
+			setPill(if typeof(pause) == "string" then pause else DEMOLISH_WAIT_FALLBACK, "error")
+			renderTray()
+			return
+		end
 		Feedback.Play("UiConfirm")
 		BuildController.RemoveSlope(slopeId)
 		task.delay(0.8, function()
@@ -1132,6 +1153,7 @@ end
 local function tabStep(delta: number)
 	local state = st.state
 	if state == "Tray" then
+		st.demolishArmed = nil -- U0-B (P6) : changer d'onglet désarme la carte « Démolir »
 		st.tab = BuildTrayRules.Wrap(st.tab, delta, #BuildTrayRules.Tabs)
 		st.card = 1
 		Feedback.Play("UiTab")
@@ -1265,6 +1287,13 @@ local function onResult(payload: unknown)
 	end
 	local result = payload :: ClientContract.ActionResult
 	local action = result.action
+	if action == "SlopeRemove" and st.state == "Tray" then
+		-- U0-B (P5) : plateau rafraîchi sur la réponse du serveur (carte retirée ou gardée), plus seulement après 0,8 s.
+		st.demolishArmed = nil
+		refreshTray(nil)
+		renderTray()
+		return
+	end
 	if action ~= st.pending then
 		return
 	end

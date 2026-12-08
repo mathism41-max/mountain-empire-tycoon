@@ -102,7 +102,7 @@ local DEFAULT_GHOST_STAY = 270 -- étude §4.3 c : « présents » = servis dans
 local MAX_VISITOR_ID = 65535 -- identifiants sur 2 octets dans l'instantané
 local EPSILON = 1e-9
 -- U0-A : agrégés visibles (marche + file du guichet) en même temps au plus, au-delà du plafond simulé. Instantané au
--- pire cas : 13 + 6 × (80 + 20) = 613 octets < VisitorCodec.MaxBytes (900) ; testé par Visitor.spec.
+-- pire cas : 13 + 6 × (80 + 20) = 613 octets < VisitorCodec.MaxBytes (900) ; testé par U0Guichet.spec.
 local COUNTER_WALKERS_MAX = 20
 
 local VisitorRules = {}
@@ -1176,6 +1176,10 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 				-- Refonte : au guichet, encaissé par le joueur ou un employé (location comprise).
 				visitor.counterWait = 0
 				enterQueue(visitor, S.TicketQueue, state.ticketQueue)
+			elseif visitor.ghost then
+				-- U0-B (U0A-02, QA sécurité) : plus de guichet à la fin de sa marche (mode sans guichet) : l'agrégé repart
+				-- sans payer ni devenir un skieur simulé (pas de facturation, pas de `depart`, plafond simulé respecté).
+				ghostLeaves(state, report, visitor, false)
 			elseif visitor.needsRental then
 				enterQueue(visitor, S.RentalQueue, state.rentalQueue)
 			else
