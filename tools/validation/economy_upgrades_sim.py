@@ -1,9 +1,12 @@
 """Rééquilibrage des améliorations (retour PS5 du créateur, 2026-12-08) : constat AVANT / proposition APRÈS.
 
-Propriétaire : game-economy-designer. Référence : docs/design/REEQUILIBRAGE_AMELIORATIONS.md (v0.1, PROPOSITION).
+Propriétaire : game-economy-designer. Référence : docs/design/REEQUILIBRAGE_AMELIORATIONS.md (v0.1, validée DEC-064).
 Usage : py -I -X utf8 tools/validation/economy_upgrades_sim.py [-v]
 Python 3 standard, sans dépendance, déterministe. Lit src/shared/Config/EconomyProgression.luau (lecture seule) avec le
-lecteur de tools/validation/economy_progression_check.py : l'état AVANT est celui de la Config, pas une recopie.
+lecteur de tools/validation/economy_progression_check.py.
+DEC-064 (reprise dans la Config par le lead-luau-developer, 2026-12-08) : l'état APRÈS est la Config ; l'état AVANT est
+la Config RAMENÉE aux longueurs d'avant DEC-064 (V0_LEN, niveaux 3 et 4 du téléski retirés) ; le contrôle 0 vérifie que
+la Config est exactement la proposition (EXT, NEW_LEVELS appliqués à l'AVANT : prix, effets, conditions).
 
 Modèle (hypothèses écrites, ce n'est PAS un miroir du serveur) :
 - Recettes des skieurs : courbe v4 de l'étude de 0 à 25 min, puis 393 € × (t / 25) ^ i_exp par minute (scénarios de
@@ -155,9 +158,12 @@ def catalog_before(cfg):
         for lv in spec["levels"]:
             key = f"{kind}/Level{lv['level']}"
             prebought = 1 if kind in ("Rental", "Cafe") else 0  # « Agrandir la location », « Poêle » : boutons
+            req = [("levelbar", kind, lv["stepsRequired"])]
+            if lv["level"] > 2:  # DEC-064 : niveau n après le niveau n - 1 (comme NEW_LEVELS)
+                req.append(("level", kind, lv["level"] - 1))
             lines.append(dict(key=key, fam=FAMILY_OF[kind], prices=[lv["price"]], effect="Level",
                               amounts=[lv["level"]], pads=prebought,
-                              req=[("levelbar", kind, lv["stepsRequired"])], gates=None, counts=False))
+                              req=req, gates=None, counts=False))
     for kind, spot in cfg["SmallSpots"].items():
         lines.append(dict(key=f"Build/{kind}", fam="BUILD", prices=[spot["Cost"]], effect="SmallSpot",
                           amounts=[(spot["SharePoints"], spot["PriceCents"])], pads=0, req=[], gates=None,
@@ -170,9 +176,11 @@ def catalog_before(cfg):
                                   ("Extra", "ExtraSteps", "Extra")):
             amt = {"Speed": st["SpeedPerStep"], "Kindness": st.get("KindnessAcceptPerStep") or
                    st.get("KindnessPatiencePerStep") or 0, "Extra": 1}[trait]
+            # DEC-064 : Amabilité = une valeur par pastille (liste) ; sinon un seul nombre pour toute la qualité.
+            amounts = list(amt) if isinstance(amt, list) else [amt] * len(st[field])
             prebought = 1 if (post == "Tickets" and trait == "Extra") else 0  # « 2e guichet et 2e caissier »
             lines.append(dict(key=f"Staff/{post}/{trait}", fam="STAFF", prices=list(st[field]), effect=eff,
-                              amounts=[amt] * len(st[field]), pads=prebought,
+                              amounts=amounts, pads=prebought,
                               req=[("has", f"Staff/{post}/Hire", 1)], gates=None, counts=False))
     return lines
 
@@ -225,6 +233,44 @@ NEW_LEVELS = [("TBar", 3, 300_000, 30), ("TBar", 4, 1_500_000, 45)]
 # Équipe : Amabilité des postes Location / Buvette passe de +4 à +3 points pour les pastilles 6 à 10 (acceptation
 # de l'offre <= 0,5 + 5 × 0,04 + 5 × 0,03 = 0,85) ; Guichet : +10 s puis +5 s (patience totale +75 s).
 STAFF_KIND_NEW = {"Tickets": 5, "Rental": 0.03, "Bar": 0.03}
+
+
+# DEC-064 : longueurs des lignes AVANT la reprise dans la Config (pour reconstruire l'état AVANT depuis la Config).
+V0_LEN = {
+    "WelcomeSign/Ads": 5, "WelcomeSign/Transport": 5, "WelcomeSign/Partners": 5,
+    "TBar/Poles": 3, "TBar/Motor": 4, "TBar/Cable": 2, "TBar/HeatedStation": 3,
+    "Chair/Seats": 8, "Counter/QueueComfort": 3, "Rental/Gear": 6, "Cafe/Terrace": 8, "SmallSpots/Common": 10,
+    "Staff/Tickets/Speed": 5, "Staff/Tickets/Kindness": 5, "Staff/Rental/Speed": 5, "Staff/Rental/Kindness": 5,
+    "Staff/Bar/Speed": 5, "Staff/Bar/Kindness": 5,
+}
+
+
+def catalog_v0(config_lines):
+    """État AVANT DEC-064 : lignes de la Config ramenées à V0_LEN, niveaux de NEW_LEVELS retirés (copies)."""
+    new_levels = {f"{kind}/Level{level}" for kind, level, _, _ in NEW_LEVELS}
+    out = []
+    for ln in config_lines:
+        if ln["key"] in new_levels:
+            continue
+        n = V0_LEN.get(ln["key"], len(ln["prices"]))
+        out.append(dict(ln, prices=list(ln["prices"][:n]), amounts=list(ln["amounts"][:n]), req=list(ln["req"])))
+    return out
+
+
+def same_catalog(a_lines, b_lines):
+    """Écarts (clés) entre deux catalogues : prix, effets (à 1e-12 près) et conditions."""
+    A = {ln["key"]: ln for ln in a_lines}
+    B = {ln["key"]: ln for ln in b_lines}
+    bad = sorted(set(A) ^ set(B))
+    for k in sorted(set(A) & set(B)):
+        a, b = A[k], B[k]
+        if a["prices"] != b["prices"] or len(a["amounts"]) != len(b["amounts"]):
+            bad.append(k)
+        elif sorted(map(str, a["req"])) != sorted(map(str, b["req"])):
+            bad.append(k)
+        elif any(not isinstance(x, tuple) and abs(x - y) > 1e-12 for x, y in zip(a["amounts"], b["amounts"])):
+            bad.append(k)
+    return bad
 
 
 def catalog_after(before):
@@ -498,12 +544,18 @@ def main():
         checks.append(("OK " if cond else "ÉCHEC ") + name + (f" ({detail})" if detail else ""))
 
     cfg = PC.load_config()
-    before = catalog_before(cfg)
-    after = catalog_after(before)
+    config_lines = catalog_before(cfg)  # DEC-064 : la Config porte la proposition
+    before = catalog_v0(config_lines)
+    proposal = catalog_after(before)
+    config_gaps = same_catalog(config_lines, proposal)
+    check("0. Config = proposition v0.1 (annexe A : prix, effets, niveaux 3 et 4 du téléski)", not config_gaps,
+          ", ".join(config_gaps) or f"{len(config_lines)} lignes")
+    floored = {ln["key"]: ln.get("floored") for ln in proposal}
+    after = [dict(ln, floored=floored.get(ln["key"])) for ln in config_lines]
     central = SIM.SCENARIOS["central"]
     side = {s: side_runs(s) for s in ("central", "prudent", "rapide")}
     sc = side["central"]
-    print("Rééquilibrage des améliorations : AVANT (Config actuelle) / APRÈS (proposition v0.1)\n")
+    print("Rééquilibrage des améliorations : AVANT (Config d'avant DEC-064, reconstruite) / APRÈS (Config, DEC-064)\n")
     print(f"Porte-monnaie séparés (central) : apparence 10 % de {mmss(sc['looks'][0])} à {mmss(sc['looks'][1])} ; "
           f"chalet 30 % de {mmss(sc['chalet'][0])} à {mmss(sc['chalet'][1])} ; "
           f"village 30 % de {mmss(sc['village'][0])} à {mmss(sc['village'][1])}\n")
@@ -712,7 +764,7 @@ def main():
           f"{sb} -> {sa} octets (+{sa - sb})")
     max_level = max(lv for _, lv, _, _ in NEW_LEVELS) if NEW_LEVELS else 2
     print(f"\nSauvegarde : pastilles + employés + records au pire cas {sb} -> {sa} octets ; niveau de bâtiment max "
-          f"{max_level} (Limits.MaxLevel = 2 aujourd'hui, schéma <= 8)")
+          f"{max_level} (Limits.MaxLevel = 4 depuis DEC-064, schéma <= 8)")
 
     if VERBOSE:
         print("\nAchats APRÈS (central) :")
