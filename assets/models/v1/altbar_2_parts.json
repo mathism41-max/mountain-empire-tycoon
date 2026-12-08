@@ -1,0 +1,94 @@
+{
+ "name": "MET_AltBar_2",
+ "triangles": 2444,
+ "parts": {
+  "MET_AltBar_2_Anchor": 8,
+  "MET_AltBar_2_Bark": 72,
+  "MET_AltBar_2_Concrete": 44,
+  "MET_AltBar_2_Fire_Light": 20,
+  "MET_AltBar_2_Garland_Light": 120,
+  "MET_AltBar_2_Glass": 60,
+  "MET_AltBar_2_Iron": 662,
+  "MET_AltBar_2_Light": 24,
+  "MET_AltBar_2_PisteBlue": 56,
+  "MET_AltBar_2_Red": 28,
+  "MET_AltBar_2_Roof": 132,
+  "MET_AltBar_2_Sign_WoodLight": 44,
+  "MET_AltBar_2_Snow": 254,
+  "MET_AltBar_2_SnowShade": 220,
+  "MET_AltBar_2_Stone": 36,
+  "MET_AltBar_2_Timber": 288,
+  "MET_AltBar_2_Wine": 36,
+  "MET_AltBar_2_WoodDark": 68,
+  "MET_AltBar_2_WoodLight": 244,
+  "MET_AltBar_2_Yellow": 28
+ },
+ "size_studio": [
+  32.0,
+  22.0,
+  24.0
+ ],
+ "markers": {
+  "Lights_2": [
+   -11.9,
+   4.925,
+   0.95
+  ],
+  "Lights_3": [
+   -0.7,
+   4.925,
+   0.95
+  ],
+  "Sign": [
+   -6.3,
+   11.05,
+   1.68
+  ],
+  "Smoke_1": [
+   -10.8,
+   16.6,
+   8.0
+  ],
+  "Steam_1": [
+   5.6,
+   5.6,
+   8.8
+  ],
+  "Fire_1": [
+   2.5,
+   4.0,
+   -1.8
+  ],
+  "Fire_2": [
+   13.2,
+   4.0,
+   3.6
+  ],
+  "Lights_4": [
+   8.85,
+   7.8,
+   -1.0
+  ],
+  "Skier_1": [
+   4.6,
+   0.8,
+   -0.6
+  ],
+  "Skier_2": [
+   11.0,
+   0.8,
+   1.5
+  ]
+ },
+ "colliders": [
+  "Chalet",
+  "Roof",
+  "ServiceShelf",
+  "DoorStep",
+  "Brazier_1",
+  "Brazier_2",
+  "GarlandPost",
+  "Skis"
+ ],
+ "date": "2026-12-08"
+}

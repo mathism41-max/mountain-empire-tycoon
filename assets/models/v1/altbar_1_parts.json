@@ -1,0 +1,58 @@
+{
+ "name": "MET_AltBar_1",
+ "triangles": 1682,
+ "parts": {
+  "MET_AltBar_1_Anchor": 8,
+  "MET_AltBar_1_Fabric": 44,
+  "MET_AltBar_1_Iron": 318,
+  "MET_AltBar_1_Light": 12,
+  "MET_AltBar_1_Red": 48,
+  "MET_AltBar_1_Snow": 68,
+  "MET_AltBar_1_SnowShade": 80,
+  "MET_AltBar_1_Timber": 640,
+  "MET_AltBar_1_White": 48,
+  "MET_AltBar_1_WoodDark": 12,
+  "MET_AltBar_1_WoodLight": 404
+ },
+ "size_studio": [
+  32.0,
+  22.0,
+  24.0
+ ],
+ "markers": {
+  "Lights_1": [
+   12.2,
+   4.8,
+   8.4
+  ],
+  "Pile_1": [
+   -11.0,
+   0.8,
+   6.5
+  ],
+  "Pile_2": [
+   -3.5,
+   0.8,
+   7.0
+  ],
+  "Counter": [
+   8.5,
+   0.8,
+   6.4
+  ]
+ },
+ "colliders": [
+  "Deck",
+  "StepR",
+  "StepL",
+  "Rail_1",
+  "Rail_2",
+  "Rail_3",
+  "Rail_4",
+  "Counter",
+  "Shelf",
+  "Table_1",
+  "Table_2"
+ ],
+ "date": "2026-12-08"
+}
