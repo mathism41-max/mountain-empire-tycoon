@@ -278,7 +278,7 @@ local function build(playerGui: Instance)
 			task.delay(GROOM_DELAY, function()
 				if Components.call(deps.groomer, "RequestStart") ~= true then
 					Feedback.Play("Refuse")
-					Components.call(deps.hud, "Toast", Strings.Groomer.Refused)
+					Components.call(deps.hud, "Refuse", Strings.Groomer.Refused)
 				end
 			end)
 		end,

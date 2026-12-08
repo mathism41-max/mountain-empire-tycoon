@@ -174,10 +174,10 @@ local function tryUnlock(id: string)
 	if node.stage == "SB" and current.owned[id] ~= nil and complete(node.branch, current) then
 		if current.points < TREE.Cost.Mastery then
 			Feedback.Play("Refuse")
-			Components.call(deps.hud, "Toast", T.NeedPoints)
+			Components.call(deps.hud, "Refuse", T.NeedPoints)
 		elseif not deps.send("MasteryBuy", node.branch) then
 			Feedback.Play("Refuse")
-			Components.call(deps.hud, "Toast", Strings.Errors.Unavailable)
+			Components.call(deps.hud, "Refuse", Strings.Errors.Unavailable)
 		end
 		return
 	end
@@ -196,7 +196,7 @@ local function tryUnlock(id: string)
 	if not deps.send("SkillUnlock", id) then
 		pendingUnlock = false
 		Feedback.Play("Refuse")
-		Components.call(deps.hud, "Toast", Strings.Errors.Unavailable)
+		Components.call(deps.hud, "Refuse", Strings.Errors.Unavailable)
 	end
 end
 
@@ -594,7 +594,7 @@ function SkillTreeView.Build(parent: Frame, dependencies: Deps)
 		respec.Text = T.Respec
 		if not deps.send("SkillRespec") then
 			Feedback.Play("Refuse")
-			Components.call(deps.hud, "Toast", Strings.Errors.Unavailable)
+			Components.call(deps.hud, "Refuse", Strings.Errors.Unavailable)
 		end
 	end)
 	sheet = {
@@ -796,7 +796,7 @@ function SkillTreeView.OnResult(result: any)
 		Feedback.Play("Refuse", { gui = sheet.unlock })
 		local refusal = result.refusal
 		local text = if refusal == "Points" then T.NeedPoints else Strings.RefonteError(result.error)
-		Components.call(deps.hud, "Toast", text)
+		Components.call(deps.hud, "Refuse", text)
 	end
 	-- Les attributs (Skills, SkillPoints) arrivent juste après : léger délai avant de redessiner.
 	task.delay(0.15, SkillTreeView.Refresh)

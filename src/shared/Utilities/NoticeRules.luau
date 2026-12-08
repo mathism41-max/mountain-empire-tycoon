@@ -29,8 +29,20 @@
 --   NoticeRules.Waiting(queue, slot): number
 --   NoticeRules.Busy(queue, slot?): boolean                  -- un courant ou une attente (tous emplacements si nil)
 --   NoticeRules.ToastTop(baseTop, cardBottom?, gap?): number  -- haut du message : sous la carte visible
+--   NoticeRules.DurationFor(text, kind?, reading?): number    -- durée de lecture selon la longueur
+--   NoticeRules.KindFor(priority, immediate?, tone?): Kind     -- famille par défaut d'un message
+--   NoticeRules.Priority                                      -- repères de priorité (repris par UI/Notices.Priority)
+--
+-- Prise en main Ultra (ui-ux, 2026-12-09, docs/ui/PRISE_EN_MAIN_ULTRA.md §2 ; modification minimale demandée par le
+-- Studio Director, relecture Lead) : 3e emplacement « Voice » (répliques de Marcel, en bas, une à la fois) ; familles
+-- de messages (`kind` : Success, Error, Story, Objective, Progress, Money, Info) ; priorités Objective 35 et Money 15
+-- (ordre histoire > objectif > argent) ; durée par défaut d'un message (Toast, Voice) selon sa longueur :
+-- 1,5 s + caractères / 18, bornée entre 2,5 et 7 s (histoire : 4 s au moins ; refus : 3,5 s au moins).
 
-export type Slot = "Card" | "Toast"
+export type Slot = "Card" | "Toast" | "Voice"
+
+-- Famille d'un message (couleur + icône + mot dans UI/MessageCard ; jamais la couleur seule).
+export type Kind = "Success" | "Error" | "Story" | "Objective" | "Progress" | "Money" | "Info"
 
 export type Notice = {
 	slot: Slot,
@@ -40,6 +52,7 @@ export type Notice = {
 	duration: number, -- secondes d'affichage
 	immediate: boolean,
 	maxWait: number?,
+	kind: Kind?, -- famille (nil : déduite à l'affichage, NoticeRules.KindFor)
 	count: number, -- 1 + nombre de doublons fusionnés
 	data: any?, -- charge de l'appelant (vue, ton, montant…), jamais lue ici
 	merge: ((old: Notice, incoming: Notice) -> ())?, -- fusion propre (sinon : règle par défaut)
@@ -59,6 +72,7 @@ export type Spec = {
 	duration: number?,
 	immediate: boolean?,
 	maxWait: number?,
+	kind: Kind?,
 	data: any?,
 	merge: ((old: Notice, incoming: Notice) -> ())?,
 }
@@ -67,12 +81,23 @@ export type Change = { slot: Slot, shown: Notice?, hidden: Notice?, refreshed: b
 
 export type PushResult = "Shown" | "Queued" | "Merged" | "Refreshed" | "Dropped"
 
+-- Durée de lecture d'un message : Base + caractères / CharsPerSecond, bornée [Min, Max] ; plancher par famille.
+export type Reading = {
+	Base: number,
+	CharsPerSecond: number,
+	Min: number,
+	Max: number,
+	StoryMin: number,
+	ErrorMin: number,
+}
+
 export type Config = {
 	MaxQueued: number, -- par emplacement
 	MinResume: number, -- secondes données au moins à un message repoussé
 	MinDuration: number,
 	MaxDuration: number,
 	DefaultDuration: { Card: number, Toast: number },
+	Reading: Reading?, -- nil : durée de lecture par défaut (READING)
 }
 
 export type Queue = {
@@ -84,8 +109,17 @@ export type Queue = {
 
 local NoticeRules = {}
 
-local SLOTS: { Slot } = { "Card", "Toast" }
+local SLOTS: { Slot } = { "Card", "Toast", "Voice" }
 NoticeRules.Slots = table.freeze(SLOTS)
+
+local READING: Reading = table.freeze({
+	Base = 1.5,
+	CharsPerSecond = 18, -- un enfant qui lit sur la télé (l'ancien rythme de Marcel, 28/s, était trop rapide)
+	Min = 2.5,
+	Max = 7,
+	StoryMin = 4,
+	ErrorMin = 3.5,
+})
 
 NoticeRules.Defaults = table.freeze({
 	MaxQueued = 4,
@@ -93,14 +127,84 @@ NoticeRules.Defaults = table.freeze({
 	MinDuration = 0.5,
 	MaxDuration = 30,
 	DefaultDuration = table.freeze({ Card = 6, Toast = 2.5 }),
+	Reading = READING,
 }) :: Config
+
+-- Repères de priorité (plus haut = passe avant). Ordre : histoire > objectif > argent ; une réponse à une action du
+-- joueur passe toujours tout de suite (`immediate`).
+NoticeRules.Priority = table.freeze({
+	Info = 10, -- arrivées, groupes, départs : abandonnés s'ils attendent trop
+	Money = 15, -- argent gagné hors action du joueur (palier de recette, nuit d'hôtel, suite VIP)
+	Progress = 20, -- boost terminé, cadeau reçu
+	Star = 25, -- étoile, construction libre débloquée, plaque finie
+	Level = 30, -- passage de niveau
+	Objective = 35, -- objectif réussi, nouvel objectif
+	Story = 40, -- histoire (trouvailles, chapitre, Marcel)
+	Action = 100, -- réponse à une action du joueur (toujours `immediate`)
+})
+
+local KINDS: { [string]: boolean } = {
+	Success = true,
+	Error = true,
+	Story = true,
+	Objective = true,
+	Progress = true,
+	Money = true,
+	Info = true,
+}
 
 local function finite(value: any): boolean
 	return typeof(value) == "number" and value == value and value > -math.huge and value < math.huge
 end
 
 local function isSlot(value: any): boolean
-	return value == "Card" or value == "Toast"
+	return value == "Card" or value == "Toast" or value == "Voice"
+end
+
+local function isKind(value: any): boolean
+	return typeof(value) == "string" and KINDS[value] == true
+end
+
+-- Durée de lecture d'un message selon sa longueur (caractères UTF-8) et sa famille. Ex. : « +6 skieurs ! » 2,5 s ;
+-- 80 caractères 5,9 s ; 99 caractères et plus 7 s ; histoire 4 s au moins ; refus 3,5 s au moins.
+function NoticeRules.DurationFor(text: string?, kind: Kind?, reading: Reading?): number
+	local r = reading or READING
+	local length = 0
+	if typeof(text) == "string" then
+		length = utf8.len(text) or #text
+	end
+	local speed = if finite(r.CharsPerSecond) and r.CharsPerSecond > 0 then r.CharsPerSecond else 18
+	local seconds = math.clamp(r.Base + length / speed, r.Min, r.Max)
+	if kind == "Story" then
+		seconds = math.max(seconds, r.StoryMin)
+	elseif kind == "Error" then
+		seconds = math.max(seconds, r.ErrorMin)
+	end
+	return seconds
+end
+
+-- Famille par défaut : refus (ton « error »), réponse à une action (`immediate`), sinon selon la priorité.
+function NoticeRules.KindFor(priority: number?, immediate: boolean?, tone: string?): Kind
+	if tone == "error" then
+		return "Error"
+	end
+	if immediate == true then
+		return "Success"
+	end
+	local p = if finite(priority) then priority :: number else 0
+	local P = NoticeRules.Priority
+	if p >= P.Action then
+		return "Success"
+	elseif p >= P.Story then
+		return "Story"
+	elseif p >= P.Objective then
+		return "Objective"
+	elseif p >= P.Progress then
+		return "Progress"
+	elseif p >= P.Money then
+		return "Money"
+	end
+	return "Info"
 end
 
 function NoticeRules.New(config: Config?): Queue
@@ -108,7 +212,7 @@ function NoticeRules.New(config: Config?): Queue
 		config = config or NoticeRules.Defaults,
 		seq = 0,
 		current = {},
-		waiting = { Card = {}, Toast = {} },
+		waiting = { Card = {}, Toast = {}, Voice = {} },
 	}
 end
 
@@ -117,7 +221,11 @@ local function normalize(queue: Queue, spec: Spec, now: number): Notice
 	local config = queue.config
 	local text = if typeof(spec.text) == "string" then spec.text else ""
 	local key = if typeof(spec.key) == "string" and spec.key ~= "" then spec.key else text
-	local fallback = if spec.slot == "Card" then config.DefaultDuration.Card else config.DefaultDuration.Toast
+	local kind: Kind? = if isKind(spec.kind) then spec.kind else nil
+	-- Sans durée : une carte garde sa durée fixe ; un message (Toast, Voice) dure selon sa longueur et sa famille.
+	local fallback = if spec.slot == "Card"
+		then config.DefaultDuration.Card
+		else NoticeRules.DurationFor(text, kind, config.Reading)
 	local duration = if finite(spec.duration) then spec.duration :: number else fallback
 	local maxWait = spec.maxWait
 	queue.seq += 1
@@ -129,6 +237,7 @@ local function normalize(queue: Queue, spec: Spec, now: number): Notice
 		duration = math.clamp(duration, config.MinDuration, config.MaxDuration),
 		immediate = spec.immediate == true,
 		maxWait = if finite(maxWait) and (maxWait :: number) >= 0 then maxWait else nil,
+		kind = kind,
 		count = 1,
 		data = spec.data,
 		merge = spec.merge,
@@ -155,6 +264,7 @@ local function mergeInto(old: Notice, incoming: Notice)
 	old.duration = incoming.duration
 	old.immediate = old.immediate or incoming.immediate
 	old.maxWait = incoming.maxWait
+	old.kind = incoming.kind or old.kind
 	old.queuedAt = incoming.queuedAt
 end
 

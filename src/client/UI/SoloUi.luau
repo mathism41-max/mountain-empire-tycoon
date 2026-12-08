@@ -64,7 +64,7 @@ local function say(text: string, isError: boolean)
 		handled = ok and shown == true
 	end
 	if not handled then
-		Components.call(if deps then deps.hud else nil, "Toast", text)
+		Components.call(if deps then deps.hud else nil, if isError then "Refuse" else "Toast", text)
 	end
 end
 

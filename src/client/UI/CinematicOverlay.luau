@@ -21,12 +21,18 @@
 --   CinematicOverlay.Banner(text, seconds)            -- bannière non bloquante (réglage « désactivées »)
 --   CinematicOverlay.BannerFrame(): Frame?             -- cadre de la bannière (file des messages, UI/Notices)
 --   CinematicOverlay.SkipButton(): TextButton?        -- à lier à l'action SkipCinematic (InputController)
+--
+-- Prise en main Ultra (ui-ux, 2026-12-09, PRISE_EN_MAIN_ULTRA §2.3) : la bannière (« Une lettre d'Émile » quand les
+-- cinématiques sont désactivées) prend le style des messages : carte UI/MessageCard de la famille Histoire (contour Or,
+-- lanterne, titre « Histoire », hauteur calculée, jamais de texte réduit ni coupé), dans un calque 1280 x 720 à
+-- l'échelle de l'écran, au-dessus du noir de passage. Elle reste une carte de la file unique (SequencePlayer).
 
 local TextService = game:GetService("TextService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local ShotRules = require(Shared:WaitForChild("Utilities"):WaitForChild("ShotRules"))
 
+local MessageCard = require(script.Parent:WaitForChild("MessageCard"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 type WordState = ShotRules.WordState
@@ -73,7 +79,8 @@ local cover: Frame? = nil
 local hint: TextLabel? = nil
 local skipButton: TextButton? = nil
 local banner: Frame? = nil
-local bannerText: TextLabel? = nil
+local bannerCard: MessageCard.Card? = nil
+local bannerScale: UIScale? = nil
 local bannerToken = 0
 local blocks: { [string]: Block } = {}
 local fadeAlpha = 0
@@ -107,6 +114,9 @@ local function rescale()
 		local size = current.AbsoluteSize
 		if size.X > 0 and size.Y > 0 then
 			scale.Scale = math.min(size.X / BASE.X, size.Y / BASE.Y)
+			if bannerScale then
+				bannerScale.Scale = scale.Scale
+			end
 		end
 	end
 end
@@ -200,31 +210,26 @@ function CinematicOverlay.Mount(playerGui: Instance)
 	make("UICorner", { CornerRadius = UDim.new(0.3, 0) }, button)
 	make("UITextSizeConstraint", { MaxTextSize = 30, MinTextSize = 14 }, button)
 	skipButton = button
-	-- Bannière non bloquante (haut de l'écran).
-	local bannerFrame = make("Frame", {
-		Name = "Banner",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromScale(0.5, 0.06),
-		Size = UDim2.fromScale(0.62, 0.075),
-		BackgroundColor3 = C.Night,
+	-- Bannière non bloquante (haut de l'écran) : carte de message de la famille Histoire, dans un calque 1280 x 720 à
+	-- l'échelle de l'écran, au-dessus du noir de passage (ZIndex 12).
+	local bannerLayer = make("Frame", {
+		Name = "BannerLayer",
 		BackgroundTransparency = 1,
-		Visible = false,
-		ZIndex = 12,
-	}, screen) :: Frame
-	make("UICorner", { CornerRadius = UDim.new(0.3, 0) }, bannerFrame)
-	bannerText = make("TextLabel", {
-		Name = "Text",
-		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(0.94, 0.8),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Font = FONT_LIGHT,
-		TextScaled = true,
-		TextColor3 = C.Snow,
-		Text = "",
-		ZIndex = 13,
-	}, bannerFrame) :: TextLabel
-	banner = bannerFrame
+		Size = UDim2.fromOffset(BASE.X, BASE.Y),
+		ZIndex = 12,
+	}, screen) :: Frame
+	bannerScale = make("UIScale", { Scale = 1 }, bannerLayer) :: UIScale
+	local card = MessageCard.new(bannerLayer, {
+		name = "Banner",
+		anchor = Vector2.new(0.5, 0),
+		position = UDim2.fromOffset(BASE.X / 2, 44),
+		maxWidth = 760,
+		zIndex = 13,
+	})
+	bannerCard = card
+	banner = card.frame
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
 	screen.Parent = playerGui
 	rescale()
@@ -486,30 +491,17 @@ end
 -- ===== Bannière =====
 
 function CinematicOverlay.Banner(text: string, seconds: number)
-	local frame, label, current = banner, bannerText, gui
-	if frame == nil or label == nil or current == nil then
+	local card, current = bannerCard, gui
+	if card == nil or current == nil then
 		return
 	end
 	bannerToken += 1
 	local token = bannerToken
-	label.Text = text
-	frame.Visible = true
 	current.Enabled = true
-	task.spawn(function()
-		local started = os.clock()
-		while bannerToken == token do
-			local t = os.clock() - started
-			if t >= seconds then
-				break
-			end
-			-- Entrée et sortie en fondu de 0,3 s.
-			local alpha = math.min(math.clamp(t / 0.3, 0, 1), math.clamp((seconds - t) / 0.3, 0, 1))
-			frame.BackgroundTransparency = 1 - alpha * (1 - Theme.PanelTransparency)
-			label.TextTransparency = 1 - alpha
-			task.wait()
-		end
+	card.show({ text = text, kind = "Story" })
+	task.delay(math.max(0.5, seconds), function()
 		if bannerToken == token then
-			frame.Visible = false
+			card.hide()
 		end
 	end)
 end

@@ -103,7 +103,7 @@ local function send(name: string, ...: any)
 	if not deps.send(name, ...) then
 		pending = false
 		Feedback.Play("Refuse")
-		Components.call(deps.hud, "Toast", Strings.Errors.Unavailable)
+		Components.call(deps.hud, "Refuse", Strings.Errors.Unavailable)
 	end
 end
 
@@ -366,7 +366,7 @@ function CrewView.OnResult(result: any)
 		end
 	else
 		Feedback.Play("Refuse")
-		Components.call(deps.hud, "Toast", Strings.RefonteError(result.error))
+		Components.call(deps.hud, "Refuse", Strings.RefonteError(result.error))
 	end
 	task.delay(0.15, CrewView.Refresh)
 end

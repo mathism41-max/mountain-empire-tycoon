@@ -563,6 +563,11 @@ Strings.Settings = table.freeze({
 			label = "Revoir l'arrivée dans la vallée",
 			help = "Rejoue la cinématique d'arrivée. Passable d'une touche ; rien n'est redonné ni changé.",
 		},
+		-- Prise en main Ultra (ui-ux, 2026-12-09) : ligne d'action de l'onglet Interface (UI/Onboarding).
+		replayOnboarding = {
+			label = "Revoir la prise en main",
+			help = "Les 4 conseils du début, en 20 secondes. Passable d'une touche.",
+		},
 		-- Lot V1-5 : onglet « Partie » (UI/SoloUi). Une seule des deux lignes est visible, selon l'attribut ServerKind.
 		soloPlay = {
 			label = "Jouer seul",
@@ -665,6 +670,93 @@ local function deepFreeze<T>(value: T): T
 	end
 	return value
 end
+
+-- Messages à l'écran (UI/MessageCard, docs/ui/PRISE_EN_MAIN_ULTRA.md §2.3) : titres courts des familles. Les réponses
+-- aux actions, la progression, l'argent et les informations n'ont pas de titre (le texte se suffit).
+Strings.Messages = deepFreeze({
+	Titles = {
+		Story = "Histoire",
+		Objective = "Objectif",
+		Marcel = "Marcel",
+	},
+})
+
+-- Carrousel de prise en main (UI/Onboarding, docs/ui/PRISE_EN_MAIN_ULTRA.md §1) : 4 cartes, 15 mots au plus par texte.
+-- « {key} » : touche selon l'appareil (Keys.<nom>.<appareil>). La carte 4 parle de la vitesse ×2 seulement quand elle
+-- existe (attribut EarlySpeedAvailable, lot suivant) ; sinon TextNoSpeed.
+-- Lecture de « la ligne bleue » (décision du Studio Director, 2026-12-09, question posée au créateur) : la barre de
+-- pastilles de la fenêtre d'amélioration (UI/StepBar).
+Strings.Onboarding = deepFreeze({
+	Title = "Bienvenue dans ta station",
+	Count = "{index} / {total}",
+	Next = "Suivant",
+	Previous = "Précédent",
+	Skip = "Passer",
+	Go = "C'est parti !",
+	NextHint = "Suivant",
+	SkippedInfo = "Tu peux revoir ces conseils : Paramètres › Interface.",
+	Cards = {
+		{
+			Title = "Plus beau, plus de monde",
+			Text = "Améliore un bâtiment : il gagne en beauté, et ta station attire plus de skieurs.",
+			Where = "{key} Améliorer, devant un bâtiment",
+			WhereKey = "Upgrade",
+		},
+		{
+			Title = "Remplis les pastilles",
+			Text = "Chaque pastille = plus de skieurs et plus d'argent. Monte aussi la capacité !",
+			Where = "Dans la fenêtre d'amélioration",
+		},
+		{
+			Title = "L'arbre d'Émile",
+			Text = "Chaque niveau donne des ❄. Dépense-les dans l'arbre pour améliorer toute ta station.",
+			Where = "Dès le niveau 3 · {key} Ma station › Arbre",
+			WhereKey = "Station",
+		},
+		{
+			Title = "C'est parti !",
+			Text = "Suis les empreintes bleues jusqu'à la plaque. Pressé ? {key} : vitesse ×2 !",
+			TextNoSpeed = "Suis les empreintes bleues jusqu'à la plaque : elle t'attend !",
+			Where = "Prochain achat : {name}",
+			WhereKey = "Speed",
+		},
+	},
+	-- Touches citées dans les cartes, par appareil (jamais d'icône seule sur tactile : un mot).
+	Keys = {
+		Upgrade = { Gamepad = "[Carré]", KeyboardMouse = "[E]", Touch = "Touche" },
+		Station = { Gamepad = "[croix haut]", KeyboardMouse = "[N]", Touch = "Icône 🌲 :" },
+		Speed = { Gamepad = "L1", KeyboardMouse = "V", Touch = "La tuile 👟" },
+	},
+	-- Mini-scènes (vraies briques du jeu : icônes, pastilles, jauge, badge de niveau).
+	Scene = {
+		LevelTwo = "Niv. 2",
+		BeautyGain = "+30 beauté",
+		Ads = "Publicité · + skieurs",
+		Cable = "Câble · + capacité",
+		Waiting = "Trop d'attente !",
+		Coins = "+10,00 €",
+		LevelThree = "Niveau 3 ! +1 ❄",
+		Badge = "Niv. 3",
+	},
+	-- Aide du journal (UI/StoryJournal).
+	JournalLine = "Revoir la prise en main",
+	JournalKey = { Gamepad = "Triangle", KeyboardMouse = "clic", Touch = "touche" },
+	-- Table de traduction future (même clé que les textes français ; non affichée).
+	English = {
+		Cards = {
+			{
+				Title = "Prettier means busier",
+				Text = "Upgrade a building: it gets prettier, and your resort draws more skiers.",
+			},
+			{ Title = "Fill the pips", Text = "Each pip means more skiers and more money. Raise capacity too!" },
+			{
+				Title = "Émile's tree",
+				Text = "Each level gives ❄. Spend them in the tree to improve your whole resort.",
+			},
+			{ Title = "Let's go!", Text = "Follow the blue footprints to the plate. In a hurry? {key}: speed ×2!" },
+		},
+	},
+})
 
 -- Cinématiques (CinematicController, D12) : clés lues par CinematicController.Text(key) (chaînes seulement au
 -- premier niveau) ; sous-tables pour les cinématiques d'histoire du chapitre 1 (CHAPITRE_01_HERITAGE.md §6).

@@ -21,6 +21,9 @@
 --   Lots V1-3 et V1-4 (2026-12-08) : même carte pour le bar d'altitude, la cabane dans les arbres et l'hôtel.
 --   Lot V1-G (2026-12-08) : une ligne « Guide des Neiges : meilleur niveau n / 5 » (attribut BestFlakes), seulement
 --   après la 1re visite.
+-- - Prise en main Ultra (ui-ux, 2026-12-09, PRISE_EN_MAIN_ULTRA §4 ajout 3) : dans « Comment ça marche », bouton
+--   « Revoir la prise en main » (Triangle à la manette, clic ou toucher) : le journal se ferme, puis le carrousel
+--   UI/Onboarding s'ouvre dès que le joueur est libre (aucun « déjà vu » renvoyé).
 --
 -- API (branchement par le Lead Luau, UiController ; docs/ui/PHASE3_UI_HISTOIRE.md §7) :
 --   StoryJournal.Init(deps: Deps)
@@ -46,6 +49,7 @@ local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("Vill
 
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local Onboarding = require(script.Parent:WaitForChild("Onboarding"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local VillageText = require(script.Parent:WaitForChild("VillageText"))
@@ -568,6 +572,14 @@ local function revealedLines(missionId: string): { string }
 	return if typeof(lines) == "table" then lines else {}
 end
 
+-- Revoir la prise en main : le journal se ferme (dégel), le carrousel s'ouvre dès que le joueur est libre.
+local function replayOnboarding()
+	StoryJournal.Close()
+	if not Onboarding.Replay() then
+		Feedback.Play("Refuse")
+	end
+end
+
 -- Carte d'une mission ouverte ou réussie : titre et état, but, texte du journal, ce qui s'est dit (scène en cours),
 -- étapes, trouvaille. Jamais d'identifiant brut (« Ch02M1 ») : sans texte, « Mission secrète ».
 local function missionCard(frame: ScrollingFrame, id: string, spec: any, state: string)
@@ -680,6 +692,25 @@ local function fillStory(frame: ScrollingFrame)
 	local help = card(frame)
 	text(help, J.HelpTitle, 20, C.Glacier, true)
 	text(help, Strings.Story.Find.Help, 18, C.Snow)
+	if Onboarding.IsReady() then
+		local O = Strings.Onboarding
+		local key = (O.JournalKey :: any)[device()] or ""
+		local button = Components.make("TextButton", {
+			Name = "ReplayOnboarding",
+			LayoutOrder = nextOrder(),
+			Size = UDim2.fromOffset(420, 44),
+			AutoButtonColor = true,
+			BackgroundColor3 = C.Night,
+			BorderSizePixel = 0,
+			FontFace = Theme.Fonts.Bold,
+			TextSize = 20,
+			TextColor3 = C.Snow,
+			Text = if key ~= "" then `{O.JournalLine}  ·  {key}` else O.JournalLine,
+		}, help) :: TextButton
+		Components.corner(button, 0.3)
+		Components.stroke(button, C.Lantern, 2)
+		button.Activated:Connect(replayOnboarding)
+	end
 end
 
 local function fillSouvenirs(frame: ScrollingFrame)
@@ -810,7 +841,9 @@ local function onInputBegan(input: InputObject, processed: boolean)
 		return
 	end
 	local key = input.KeyCode
-	if key == Enum.KeyCode.ButtonR1 then
+	if key == Enum.KeyCode.ButtonY then
+		replayOnboarding() -- Triangle : revoir la prise en main (ToggleBuild est ignoré pendant le journal)
+	elseif key == Enum.KeyCode.ButtonR1 then
 		switchTab(currentTab + 1)
 	elseif key == Enum.KeyCode.ButtonL1 then
 		switchTab(currentTab - 1)

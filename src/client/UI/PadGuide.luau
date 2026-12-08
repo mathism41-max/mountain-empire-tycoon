@@ -510,7 +510,7 @@ local function buy(id: string): boolean
 	if not sent then
 		pending[id] = nil
 		Feedback.Play("Refuse")
-		Components.call(deps.hud, "Toast", Strings.Errors.Unavailable)
+		Components.call(deps.hud, "Refuse", Strings.Errors.Unavailable)
 	end
 	return sent
 end
@@ -1227,7 +1227,7 @@ function PadGuide.Activate()
 	local missing = current.price - RefonteView.Number(ATTR.Cents)
 	Feedback.Play("Refuse")
 	Components.call(deps.hud, "ShakePrompt")
-	Components.call(deps.hud, "Toast", Strings.Fill(S.Prompt.Missing, { amount = Format.Money(missing) }))
+	Components.call(deps.hud, "Refuse", Strings.Fill(S.Prompt.Missing, { amount = Format.Money(missing) }))
 end
 
 -- Réponse du serveur à PadBuy.
@@ -1262,7 +1262,7 @@ function PadGuide.OnResult(result: any)
 				and VillageText.V1PlateOf(id) ~= nil
 			then Strings.V1Locked(if view then view.info.condition else nil)
 			else Strings.RefonteError(result.error)
-		Components.call(deps.hud, "Toast", text)
+		Components.call(deps.hud, "Refuse", text)
 	end
 end
 

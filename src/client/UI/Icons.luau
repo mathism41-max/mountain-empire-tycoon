@@ -41,6 +41,9 @@ local ICONS: { [string]: IconSpec } = {
 	Check = icon("✔\u{FE0F}"),
 	Notebook = icon("📒"),
 	Lantern = icon("🏮"),
+	-- Familles de messages (UI/MessageCard, PRISE_EN_MAIN_ULTRA §2.3) : refus et réplique de Marcel (emoji anciens).
+	Warning = icon("❗"),
+	Marcel = icon("👴"),
 	-- Genres d'objets (boutons au sol, sous-améliorations)
 	Slope = icon("⛷\u{FE0F}"),
 	TBar = icon("🎿"),

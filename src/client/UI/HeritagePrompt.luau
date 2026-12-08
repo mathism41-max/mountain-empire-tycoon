@@ -22,6 +22,10 @@
 --   HeritagePrompt.GetTarget(): string?             -- vestige actionnable proposé (nil : aucun ; le Lead active son contexte)
 --   HeritagePrompt.TargetChanged : Signal<(string?)>
 --   HeritagePrompt.ShowResult(result: ActionResult) -- réponse du serveur (HeritageRepair / HeritageClear), pour les refus
+--
+-- Prise en main Ultra (ui-ux, 2026-12-09, PRISE_EN_MAIN_ULTRA §2.2) : le résultat (« Réparé », « Dégagé », refus du
+-- serveur) passe par la file unique UI/Notices (réponse immédiate, carte UI/MessageCard en haut) au lieu de remplacer
+-- l'invite pendant 3,5 s : plus de texte transitoire hors de la file, plus de chevauchement avec les autres messages.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -40,6 +44,7 @@ local World = require(Config:WaitForChild("World"))
 
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local Notices = require(script.Parent:WaitForChild("Notices"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -53,7 +58,6 @@ local DEFAULT_ACTION = "HeritageAction" -- action proposée au Lead (Carré / E,
 local PROMPT_METERS = 15 -- distance d'affichage de l'invite (le serveur accepte plus loin : Limits.MaxBuildReach)
 local CONFIRM_SECONDS = 5
 local LOCKED_SECONDS = 6 -- invite d'information (vieux télésiège), une fois par approche
-local RESULT_SECONDS = 3.5
 local POLL_SECONDS = 0.25
 local CONFIRM: { [string]: boolean } = { Buvette = true, Fence = true } -- perte définitive : deux pressions
 local MARKER_MISSION = "Ch01M2" -- « Une étoile au-dessus de la vallée » : réparer la buvette ou un café neuf
@@ -96,9 +100,6 @@ local armedId: string? = nil
 local armedUntil = 0
 local lockedShownFor: string? = nil
 local lockedUntil = 0
-local resultText = ""
-local resultColor = C.Pine
-local resultUntil = 0
 local lastStates: { [string]: string } = {}
 local QUIET_SECONDS = 3 -- après le chargement du profil : aucun « Dégagé ! » pour l'état relu de la sauvegarde
 local quietUntil = 0
@@ -301,17 +302,6 @@ function HeritagePrompt.Refresh()
 		button.AnchorPoint = Vector2.new(0.5, 1)
 		button.Position = UDim2.new(0.5, 0, 1, -176)
 	end
-	-- Résultat récent (réparé, dégagé, refus du serveur) : affiché à la place de l'invite.
-	if now < resultUntil then
-		button.Visible = true
-		title.Text = resultText
-		title.TextColor3 = resultColor
-		hint.frame.Visible = false
-		note.Visible = false
-		button.Size = UDim2.fromOffset(560, 60)
-		scaled.gui.Enabled = true
-		return
-	end
 	if current == nil or (current.action == "Locked" and now > lockedUntil) then
 		button.Visible = false
 		scaled.gui.Enabled = false
@@ -362,11 +352,10 @@ function HeritagePrompt.Refresh()
 	end
 end
 
-local function showResult(text: string, color: Color3)
-	resultText, resultColor = text, color
-	resultUntil = os.clock() + RESULT_SECONDS
+-- Résultat (réparé, dégagé, refus du serveur) : message de la file unique, affiché sur-le-champ (réponse à une action).
+local function showResult(text: string, kind: Notices.Kind)
+	Notices.Toast(text, { immediate = true, kind = kind, tone = if kind == "Error" then "error" else "success" })
 	HeritagePrompt.Refresh()
-	task.delay(RESULT_SECONDS + 0.05, HeritagePrompt.Refresh)
 end
 
 -- Repère au-dessus de la vieille buvette : mission 1.2 ouverte, buvette en ruine, aucun café, exploration.
@@ -404,12 +393,12 @@ local function onStatesChanged(states: any)
 		if quiet then
 			continue
 		elseif before == "Ruin" and state == "Repaired" then
-			showResult(H.Repaired, C.Pine)
+			showResult(H.Repaired, "Success")
 			local spec = Heritage.Specs[id]
 			local cost = if spec and spec.repair then spec.repair.cost else 0
 			Feedback.Play("Purchase", { worldPosition = vestigePosition(id), text = Format.Money(-cost), gui = invite })
 		elseif before == "Ruin" and state == "Cleared" then
-			showResult(Strings.Fill(H.Cleared, { name = Strings.HeritageName(id) }), C.Glacier)
+			showResult(Strings.Fill(H.Cleared, { name = Strings.HeritageName(id) }), "Success")
 			Feedback.Play("Remove", { worldPosition = vestigePosition(id), gui = invite })
 		end
 	end
@@ -431,7 +420,7 @@ function HeritagePrompt.ShowResult(result: any)
 	local text = if code == "Funds" and typeof(result.cost) == "number"
 		then Strings.FundsNeeded(Format.Money(result.cost))
 		else (H.Errors :: any)[code] or H.Errors.Invalid
-	showResult(H.RepairTitle .. text, C.SignalText)
+	showResult(H.RepairTitle .. text, "Error")
 	Feedback.Play("Refuse", { gui = invite })
 end
 
@@ -489,7 +478,7 @@ local function poll()
 		lastTargetId = id
 		HeritagePrompt.TargetChanged:Fire(id)
 	end
-	if previous ~= nil or next ~= nil or os.clock() < resultUntil then
+	if previous ~= nil or next ~= nil then
 		HeritagePrompt.Refresh()
 	end
 	refreshMarker()

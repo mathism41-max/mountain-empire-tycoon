@@ -368,7 +368,7 @@ local function send(name: string, ...: any)
 	if not deps.send(name, ...) then
 		pending = false
 		Feedback.Play("Refuse")
-		Components.call(deps.hud, "Toast", Strings.Errors.Unavailable)
+		Components.call(deps.hud, "Refuse", Strings.Errors.Unavailable)
 	end
 end
 
@@ -524,7 +524,7 @@ local function build(playerGui: Instance)
 			-- Encore actif ou en attente : dire pourquoi et combien de temps, sans rien envoyer.
 			Feedback.Play("Refuse", { gui = rushButton })
 			if rushWaitText ~= "" then
-				Components.call(deps.hud, "Toast", rushWaitText)
+				Components.call(deps.hud, "Refuse", rushWaitText)
 			end
 			return
 		end
@@ -571,7 +571,7 @@ local function build(playerGui: Instance)
 			-- Clic ou toucher sur le bouton grisé : dire quoi faire, sans rien envoyer.
 			Feedback.Play("Refuse", { gui = levelUp })
 			if levelNeed ~= "" then
-				Components.call(deps.hud, "Toast", levelNeed)
+				Components.call(deps.hud, "Refuse", levelNeed)
 			end
 			return
 		end
@@ -745,7 +745,7 @@ function UpgradePanel.OnResult(result: any)
 				elseif code == "NotOwner" then U.Rush.NotOwner
 				elseif code == "NotLoaded" then U.Rush.NotLoaded
 				else Strings.RefonteError(code)
-			Components.call(deps.hud, "Toast", text)
+			Components.call(deps.hud, "Refuse", text)
 		end
 		task.delay(0.15, refreshRush)
 		return
@@ -767,7 +767,7 @@ function UpgradePanel.OnResult(result: any)
 		end
 	else
 		Feedback.Play("Refuse")
-		Components.call(deps.hud, "Toast", refusalText(result))
+		Components.call(deps.hud, "Refuse", refusalText(result))
 	end
 	-- L'attribut Steps arrive juste après la réponse.
 	task.delay(0.15, render)

@@ -243,7 +243,7 @@ local function finishTravel(errorCode: string?, refused: boolean)
 	Components.call(deps.build, "SetPaused", TRAVEL_PAUSE, false)
 	if refused then
 		Feedback.Play("Refuse")
-		hudCall("Toast", Strings.SummitError("Travel", errorCode))
+		hudCall("Refuse", Strings.SummitError("Travel", errorCode))
 	end
 end
 
@@ -287,7 +287,7 @@ function SummitUi.Travel(dir: "Up" | "Down")
 	end
 	if deps.summit == nil then
 		Feedback.Play("Refuse")
-		hudCall("Toast", Strings.Errors.Unavailable)
+		hudCall("Refuse", Strings.Errors.Unavailable)
 		return
 	end
 	if deps.closeWindows then
@@ -317,7 +317,7 @@ function SummitUi.Move()
 	local info = SummitUi.GetInfo()
 	if info == nil or deps.summit == nil then
 		Feedback.Play("Refuse")
-		hudCall("Toast", Strings.Errors.Unavailable)
+		hudCall("Refuse", Strings.Errors.Unavailable)
 		return
 	end
 	local target = if info.site == 2 then 1 else 2
@@ -445,7 +445,7 @@ local function onResult(result: any)
 			hudCall("Toast", T.PartyStarted)
 		else
 			Feedback.Play("Refuse")
-			hudCall("Toast", Strings.SummitError("Party", result.error))
+			hudCall("Refuse", Strings.SummitError("Party", result.error))
 		end
 	elseif action == "SummitMove" then
 		if result.ok == true then
@@ -453,7 +453,7 @@ local function onResult(result: any)
 			hudCall("Toast", T.Moved)
 		else
 			Feedback.Play("Refuse")
-			hudCall("Toast", Strings.SummitError("Move", result.error))
+			hudCall("Refuse", Strings.SummitError("Move", result.error))
 		end
 	end
 end
@@ -494,7 +494,7 @@ local function onVip(cents: number)
 	local camera = Workspace.CurrentCamera
 	local from = if camera then Vector2.new(camera.ViewportSize.X / 2, camera.ViewportSize.Y * 0.3) else Vector2.zero
 	hudCall("FlyCoin", from, cents)
-	hudCall("Info", Strings.Fill(T.Vip, { amount = Format.Money(cents) }), "SummitVip", Notices.Priority.Progress, 30)
+	hudCall("Info", Strings.Fill(T.Vip, { amount = Format.Money(cents) }), "SummitVip", Notices.Priority.Money, 30) -- famille Argent (U1)
 end
 
 -- ===== Boucle (5 Hz, UI/Refonte) =====
@@ -603,7 +603,7 @@ function SummitUi.Activate()
 			Feedback.Play("Refuse")
 			hudCall("ShakePrompt")
 			if not partyOn then
-				hudCall("Toast", T.Errors.Party.Owned)
+				hudCall("Refuse", T.Errors.Party.Owned)
 			end
 		end
 	end

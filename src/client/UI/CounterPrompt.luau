@@ -300,7 +300,7 @@ function CounterPrompt.Activate()
 	end
 	if not deps.send("CounterServe", current.post) then
 		Feedback.Play("Refuse")
-		Components.call(deps.hud, "Toast", Strings.Errors.Unavailable)
+		Components.call(deps.hud, "Refuse", Strings.Errors.Unavailable)
 	end
 end
 

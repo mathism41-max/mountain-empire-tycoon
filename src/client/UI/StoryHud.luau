@@ -596,6 +596,8 @@ function StoryHud.ShowFind(missionId: string, find: Find)
 		priority = Notices.Priority.Story,
 		duration = SMALL_NOTICE_SECONDS,
 		tone = "success",
+		kind = "Story", -- famille Histoire (U1) : contour Or, carnet d'Émile
+		icon = "Notebook",
 	})
 	if result ~= "Dropped" then
 		Feedback.Play(if find.kind == "Money" then "StoryFindMoney" else "StoryFindSouvenir")
