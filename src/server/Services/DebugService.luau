@@ -27,6 +27,8 @@
 --                                                    19c : reproduit une station sauvegardée avant la règle, QA C7/C8)
 --   D:Invoke("Remove", id, cible?)                 -> ConstructionService.Remove (remboursement réel)
 --   D:Invoke("Buildings", cible?)                  -> bâtiments sauvegardés + modèles présents dans Station
+--   D:Invoke("Footings", cible?)                   -> bâtiments (Building_*, Plate_*, maisons, gare et buvette) dont le BAS est à plus de
+--                                                    0,5 stud du terrain (fondations comprises) : nom, écart, colonnes, position ; lecture seule
 --   D:Invoke("PlaceAtSpot", kind, spotId, cible?)  -> B6 : ConstructionService.PlaceAtSpot (mêmes contrôles que BuildAtSpot)
 --   D:Invoke("MoveToSpot", id, spotId, cible?)     -> B6 : ConstructionService.Move (gratuit, mêmes contrôles que BuildMove)
 --   D:Invoke("PadsUntil", padId|n?, cible?)        -> B6 : achète en série les boutons au sol du Réveil, dans l'ordre du
@@ -171,6 +173,7 @@
 -- Montants en CENTIMES entiers (18000 = 180,00 €). Chaque réponse est une table { ok: boolean, error: string?, ... } ;
 -- aucune erreur n'est levée vers l'appelant.
 
+local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -179,6 +182,8 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Workspace = game:GetService("Workspace")
 
 local ClientContract = require(ReplicatedStorage.Shared.Types.ClientContract)
+local Footings = require(ReplicatedStorage.Shared.Utilities.Footings)
+local VillageConfig = require(ReplicatedStorage.Shared.Config.Village)
 local DomainRules = require(ReplicatedStorage.Shared.Utilities.DomainRules)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Format = require(ReplicatedStorage.Shared.Utilities.Format)
@@ -290,6 +295,7 @@ COMMANDS.Help = function(): Reply
 			"PlaceLegacy <kind> <x> <z> <rot> [cible] (sans zone d'apparition ni avatar : ancienne sauvegarde)",
 			"Remove <id> [cible]",
 			"Buildings [cible]",
+			"Footings [cible]  (bâtiments dont le bas flotte à plus de 0,5 stud du terrain)",
 			"Slope <x1> <z1> <x2> <z2> <x3> <z3> ... [cible]  (ou Slope {x1, z1, ...} [cible])",
 			"SlopeRemove [cible]",
 			"Lift <bx> <bz> <tx> <tz> [cible]",
@@ -733,6 +739,92 @@ COMMANDS.Buildings = function(target: unknown): Reply
 		models = if station then #station:GetChildren() else nil,
 		stationOpen = StationService.IsOpen(player),
 		buildings = list,
+	}
+end
+
+-- Retour PS5 du 2026-12-08 : bâtiments dont le bas flotte au-dessus du terrain (écart mesuré par Footings.Measure, donc
+-- APRÈS les colonnes de fondation automatiques). Lecture seule.
+local function footingModels(index: number): { Model }
+	local station = ValleyService.GetStationFolder(index)
+	local found: { Model } = {}
+	if station == nil then
+		return found
+	end
+	local function scan(root: Instance, depth: number)
+		for _, child in root:GetChildren() do
+			if child:IsA("Model") then
+				local name = child.Name
+				if
+					CollectionService:HasTag(child, Footings.Tag)
+					or string.sub(name, 1, 9) == "Building_"
+					or string.sub(name, 1, 6) == "Plate_"
+					or string.sub(name, 1, 6) == "House_"
+				then
+					table.insert(found, child)
+				end
+			elseif child:IsA("Folder") and depth < 2 then
+				scan(child, depth + 1)
+			end
+		end
+	end
+	scan(station, 0)
+	local valleyModel = station.Parent
+	local village = if valleyModel then valleyModel:FindFirstChild(VillageConfig.FolderName) else nil
+	if village then
+		scan(village, 0) -- maisons du village (Valley_<i>/Village/Houses)
+	end
+	return found
+end
+
+COMMANDS.Footings = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local index = ValleyService.GetValleyIndex(player)
+	if index == nil then
+		return { ok = false, error = "pas de vallée" }
+	end
+	local over: { Reply } = {}
+	local lines: { string } = {}
+	local fine, suspended, columns = 0, 0, 0
+	for _, model in footingModels(index) do
+		local report = Footings.Measure(model)
+		if not report.analysed then
+			continue
+		end
+		local parts = model:GetAttribute(Footings.PartsAttribute)
+		columns += if typeof(parts) == "number" then parts else 0
+		if report.lifted then
+			suspended += 1
+		elseif report.gap > Footings.ReportGap then
+			local at = report.worst or model:GetPivot().Position
+			local gap = math.round(report.gap * 10) / 10
+			table.insert(over, {
+				name = model.Name,
+				gap = gap,
+				columns = if typeof(parts) == "number" then parts else 0,
+				x = math.round(at.X),
+				y = math.round(at.Y),
+				z = math.round(at.Z),
+			})
+			table.insert(
+				lines,
+				`{model.Name} : écart {gap} studs vers ({math.round(at.X)}, {math.round(at.Y)}, {math.round(at.Z)})`
+			)
+		else
+			fine += 1
+		end
+	end
+	return {
+		ok = true,
+		threshold = Footings.ReportGap,
+		floating = #over,
+		fine = fine,
+		suspended = suspended, -- pièces volontairement hors sol (étages, toits) : non mesurées
+		columns = columns,
+		over = over,
+		lines = lines,
 	}
 end
 

@@ -49,6 +49,7 @@ local Shared = ReplicatedStorage.Shared
 local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local BuildingModels = require(Shared.Utilities.BuildingModels)
 local ClientContract = require(Shared.Types.ClientContract)
+local Footings = require(Shared.Utilities.Footings)
 local LookRules = require(Shared.Utilities.LookRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
@@ -279,6 +280,7 @@ local function placeStep(session: Session, v1: number, building: string, step: n
 		model.Parent = container
 	end
 	container.WorldPivot = frame
+	Footings.TryApply(container) -- retour PS5 du 2026-12-08 : école, hôtel, bar, cabane et annexes sur la pente
 	stamp(container, plate, building, stepLook.appear, appearAt)
 	if placeholder then
 		container:SetAttribute(VATTR.Placeholder, true)

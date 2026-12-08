@@ -48,6 +48,7 @@ local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local BuildingModels = require(Shared.Utilities.BuildingModels)
 local ClientContract = require(Shared.Types.ClientContract)
 local EconomyVillage = require(Shared.Config.EconomyVillage)
+local Footings = require(Shared.Utilities.Footings)
 local LookRules = require(Shared.Utilities.LookRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
@@ -410,6 +411,7 @@ local function buildDecor(index: number)
 			if placeholder then
 				greyPart("Windows", Village.HouseWindows, frame, model)
 			end
+			Footings.TryApply(model) -- retour PS5 du 2026-12-08 : maison sur la pente = colonnes de pierre sous le bas
 			model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 			model:SetAttribute(VATTR.Awake, false)
 			model.Parent = housesFolder
@@ -472,6 +474,7 @@ local function placePlate(session: Session, vg: number, plateIndex: number, appe
 			model.Parent = container
 		end
 		container.WorldPivot = frame
+		Footings.TryApply(container) -- retour PS5 du 2026-12-08 : bâtiments du village sur la pente
 	end
 	container.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	container:SetAttribute(VATTR.Plate, spec.id)

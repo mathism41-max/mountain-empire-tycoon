@@ -24,6 +24,7 @@ local EXPECTED_SPECS = {
 	"DistantView.spec",
 	"Domain.spec",
 	"Economy.spec",
+	"Footings.spec",
 	"Forest.spec",
 	"Groomer.spec",
 	"Guard.spec",

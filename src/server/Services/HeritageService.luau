@@ -39,6 +39,7 @@ local PadRules = require(Shared.Utilities.PadRules)
 local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local ClientContract = require(Shared.Types.ClientContract)
 local CustomizeRules = require(Shared.Utilities.CustomizeRules)
+local Footings = require(Shared.Utilities.Footings)
 local Heritage = require(Shared.Config.Heritage)
 local HeritageModels = require(Shared.Utilities.HeritageModels)
 local HeritageRules = require(Shared.Utilities.HeritageRules)
@@ -137,6 +138,10 @@ local function createModel(player: Player, state: Placed, id: string, ruin: bool
 	end
 	-- Cran fractionnaire (degrés / 15) : même repère que les bâtiments (BuildGeometry.ObjectCFrame).
 	model:PivotTo(BuildGeometry.ObjectCFrame(origin, center, spec.rotDeg / 15, baseY))
+	-- Retour PS5 du 2026-12-08 : gare et vieille buvette (terrasse, socle) ne flottent plus du côté qui descend.
+	if spec.role == "Station" or spec.role == "Buvette" then
+		Footings.TryApply(model)
+	end
 	model.Parent = state.folder
 	return model
 end

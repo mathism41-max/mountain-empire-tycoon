@@ -154,6 +154,7 @@ local ClientContract = require(Shared.Types.ClientContract)
 local ConstructionRules = require(Shared.Utilities.ConstructionRules)
 local CustomizeRules = require(Shared.Utilities.CustomizeRules)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
+local Footings = require(Shared.Utilities.Footings)
 local LookRules = require(Shared.Utilities.LookRules)
 local Format = require(Shared.Utilities.Format)
 local Guard = require(Shared.Utilities.Guard)
@@ -264,6 +265,12 @@ local function spawnModel(player: Player, index: number, record: BuildingRecord)
 	model:PivotTo(BuildGeometry.ObjectCFrame(origin, p, turn, baseY))
 	if footing and footing.foundationDepth > 0 then
 		BuildingModels.AddFoundation(model, record.kind, footing.foundationDepth)
+	end
+	-- Retour PS5 du 2026-12-08 : fondation mesurée sur le modèle réel (terrasse, perron), colonnes de pierre jusqu'au
+	-- terrain là où le bas du modèle est dans le vide (rien sur terrain plat ; ni décors ni repères).
+	local spec = Buildings.Specs[record.kind]
+	if spec ~= nil and spec.category == "Service" then
+		Footings.TryApply(model)
 	end
 	BuildingModels.AddLevelBadge(model, record.level)
 	BuildingModels.ApplyColors(model, record.colors)
