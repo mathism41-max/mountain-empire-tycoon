@@ -431,6 +431,75 @@ function SpotRules.DecorProblem(kind: string, x: number, z: number, turn: number
 	return nil
 end
 
+-- ===== Coin détente (DEC-068, point 4) =====
+
+-- Le banc, le transat et la luge du Réveil ont été regroupés à l'est de la buvette (commit 4258b7d : Spots Bench1,
+-- Deckchair1, Sled1 de Config/ValleyTemplate). Un profil sauvegardé garde leurs COORDONNÉES, donc l'ancien endroit.
+-- `old` : anciennes places de ValleyTemplate (mètres, cran), `spot` : nom de la nouvelle place.
+SpotRules.RelaxCorner = table.freeze({
+	Bench = table.freeze({ old = table.freeze({ x = 40, z = -50, rot = 0 }), spot = "Bench1" }),
+	SledWood = table.freeze({ old = table.freeze({ x = 35, z = -80, rot = 0 }), spot = "Sled1" }),
+	Deckchair = table.freeze({ old = table.freeze({ x = 45, z = -58, rot = 0 }), spot = "Deckchair1" }),
+}) :: { [string]: { old: ValleyTemplate.Spot, spot: string } }
+
+local RELAX_TOLERANCE = 0.3 -- studs : la sauvegarde arrondit au demi-stud (StationCodec)
+
+-- Déplace aux nouvelles places les bancs, transats et luges posés EXACTEMENT aux anciennes (x, z, cran 0, sans rotation
+-- fine). Sans perte : l'objet garde son identifiant, son prix payé, ses couleurs ; il reste en place si la nouvelle place
+-- est prise par un autre objet ou refusée pour un décor (emplacement, allée), et il est retenté au chargement suivant.
+-- Idempotent : une fois déplacé, plus rien n'est aux anciennes coordonnées. MODIFIE les enregistrements ; renvoie les
+-- changements (raison "RelaxCorner"). Ordre : identifiants croissants.
+function SpotRules.MigrateRelaxCorner(buildings: { BuildingRecord }): { Spots.ReconcileChange }
+	local changes: { Spots.ReconcileChange } = {}
+	local ordered = table.clone(buildings)
+	table.sort(ordered, function(a: BuildingRecord, b: BuildingRecord): boolean
+		return a.id < b.id
+	end)
+	for _, record in ordered do
+		local entry = SpotRules.RelaxCorner[record.kind]
+		local target = if entry then ValleyTemplate.Spots[entry.spot] else nil
+		if
+			entry == nil
+			or target == nil
+			or record.rot ~= entry.old.rot
+			or (record.fineRot or 0) ~= 0
+			or math.abs(record.x - entry.old.x * S) > RELAX_TOLERANCE
+			or math.abs(record.z - entry.old.z * S) > RELAX_TOLERANCE
+		then
+			continue
+		end
+		local spec = Buildings.Specs[record.kind]
+		local to = BuildGeometry.SnapPoint(Vector2.new(target.x * S, target.z * S))
+		local yaw = BuildGeometry.YawOf(target.rot)
+		local free = spec ~= nil and SpotRules.DecorProblem(record.kind, to.X, to.Y, target.rot) == nil
+		if free then
+			for _, other in buildings do
+				local otherSpec = Buildings.Specs[other.kind]
+				if
+					other ~= record
+					and otherSpec ~= nil
+					and BuildGeometry.RectsOverlap(
+						to,
+						spec.footprint,
+						yaw,
+						Vector2.new(other.x, other.z),
+						otherSpec.footprint,
+						BuildGeometry.YawOf(CustomizeRules.TurnOf(other))
+					)
+				then
+					free = false
+					break
+				end
+			end
+		end
+		if free then
+			record.x, record.z, record.rot, record.fineRot = to.X, to.Y, target.rot, 0
+			table.insert(changes, { id = record.id, kind = record.kind, reason = "RelaxCorner", spot = nil })
+		end
+	end
+	return changes
+end
+
 -- ===== Rattachement des bâtiments sauvegardés (spec §5.3 ; migration v9 -> v10 et chaque chargement) =====
 
 local function applySpot(record: Placed, spot: SpotSpec): boolean
@@ -455,7 +524,8 @@ end
 -- `buildings` (liste et enregistrements) ; les objets retirés sont renvoyés dans `refunds` (l'appelant rembourse).
 -- Ordre : identifiants croissants. Idempotent : un 2e appel ne change plus rien (testé).
 function SpotRules.Reconcile(buildings: { BuildingRecord }): ReconcileResult
-	local changes: { Spots.ReconcileChange } = {}
+	-- 0. DEC-068 : coin détente (banc, transat, luge aux anciennes coordonnées -> nouvelles), AVANT le contrôle des décors.
+	local changes: { Spots.ReconcileChange } = SpotRules.MigrateRelaxCorner(buildings)
 	local refunds: { BuildingRecord } = {}
 	local ordered = table.clone(buildings)
 	table.sort(ordered, function(a: BuildingRecord, b: BuildingRecord): boolean

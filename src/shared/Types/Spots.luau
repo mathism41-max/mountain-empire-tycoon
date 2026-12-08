@@ -63,7 +63,9 @@ export type LineSpec = { id: string, kind: string, bottom: Vector2?, top: Vector
 --   "Cafe"      : café ramené à la place de la buvette d'Émile ;
 --   "NoSpot"    : aucun emplacement libre compatible (impossible par construction) -> retiré, remboursé ;
 --   "DecorOnSpot" / "DecorOnAlley" : décor sur un emplacement ou une allée -> retiré, remboursé (cadeau rendu).
-export type ReconcileReason = "Attached" | "Moved" | "Cafe" | "NoSpot" | "DecorOnSpot" | "DecorOnAlley"
+--   "RelaxCorner" : DEC-068, banc / transat / luge posés aux anciennes coordonnées du coin détente -> déplacés au nouveau
+--                   (SpotRules.MigrateRelaxCorner : rien n'est retiré ni remboursé).
+export type ReconcileReason = "Attached" | "Moved" | "Cafe" | "NoSpot" | "DecorOnSpot" | "DecorOnAlley" | "RelaxCorner"
 export type ReconcileChange = { id: number, kind: string, reason: ReconcileReason, spot: string? }
 
 local Spots = {}

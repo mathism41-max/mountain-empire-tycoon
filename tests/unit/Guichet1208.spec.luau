@@ -1,5 +1,5 @@
 --!strict
--- Guichet1208.spec : DEC-068 (guichet d'Émile) : niveaux 2 à 4 (Config, niveau = ligne "Level", barre cumulée, effets) boost « Coup de feu » (RushRules, Remote BoostActivate("Rush"), jamais cumulé avec la Fête, hors ligne) et arbres enfoncés sous le tronc sans socle de pierre (Buildings.TreeKinds, ConstructionRules.MeasureFooting, Footings). Propriétaire : lead-luau-developer.
+-- Guichet1208.spec : DEC-068 (guichet d'Émile) : niveaux 2 à 4 (Config, niveau = ligne "Level", barre cumulée, effets) boost « Coup de feu » (RushRules, Remote BoostActivate("Rush"), jamais cumulé avec la Fête, hors ligne) arbres enfoncés sous le tronc sans socle de pierre (Buildings.TreeKinds, ConstructionRules.MeasureFooting, Footings) et migration du coin détente (SpotRules.MigrateRelaxCorner). Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -8,9 +8,13 @@ local EconomyProgression = require(Shared.Config.EconomyProgression)
 local Buildings = require(Shared.Config.Buildings)
 local ConstructionRules = require(Shared.Utilities.ConstructionRules)
 local Footings = require(Shared.Utilities.Footings)
+local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local OfflineRules = require(Shared.Utilities.OfflineRules)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 local RushRules = require(Shared.Utilities.RushRules)
+local SpotRules = require(Shared.Utilities.SpotRules)
+local Station = require(Shared.Types.Station)
+local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local UpgradeRules = require(Shared.Utilities.UpgradeRules)
 local World = require(Shared.Config.World)
 local TestKit = require(script.Parent.TestKit)
@@ -261,4 +265,106 @@ return function(test: TestKit.TestFn)
 		model:Destroy()
 		house:Destroy()
 	end)
+
+	-- ===== Coin détente : banc, transat et luge déjà posés =====
+
+	local S = World.StudsPerMeter
+
+	local function placed(
+		id: number,
+		kind: string,
+		xMeters: number,
+		zMeters: number,
+		rot: number
+	): Station.BuildingRecord
+		local at = BuildGeometry.SnapPoint(Vector2.new(xMeters * S, zMeters * S)) -- ce que la sauvegarde conserve
+		return {
+			id = id,
+			kind = kind :: any,
+			x = at.X,
+			z = at.Y,
+			rot = rot,
+			level = 1,
+			paid = 500 + id,
+			gifted = false,
+			colors = { 1, 2, 3 },
+			fineRot = 0,
+		}
+	end
+
+	local OLD: { { kind: string, spot: string, x: number, z: number } } = {
+		{ kind = "Bench", spot = "Bench1", x = 40, z = -50 },
+		{ kind = "SledWood", spot = "Sled1", x = 35, z = -80 },
+		{ kind = "Deckchair", spot = "Deckchair1", x = 45, z = -58 },
+	}
+
+	test("MigrateRelaxCorner : les 3 objets aux anciennes places vont aux nouvelles, sans rien perdre", function()
+		for index, row in OLD do
+			local record = placed(index, row.kind, row.x, row.z, 0)
+			local list = { record }
+			local changes = SpotRules.MigrateRelaxCorner(list)
+			local target = ValleyTemplate.Spots[row.spot]
+			local to = BuildGeometry.SnapPoint(Vector2.new(target.x * S, target.z * S))
+			Equal(#changes, 1, row.kind)
+			Equal(changes[1].reason, "RelaxCorner")
+			Equal(record.x, to.X, `{row.kind} x`)
+			Equal(record.z, to.Y, `{row.kind} z`)
+			Equal(record.rot, target.rot, `{row.kind} cran`)
+			Equal(record.id, index)
+			Equal(record.paid, 500 + index, "prix payé gardé")
+			Equal(record.colors and record.colors[2], 2, "couleurs gardées")
+			Equal(#list, 1, "aucun objet retiré")
+			Equal(#SpotRules.MigrateRelaxCorner(list), 0, `{row.kind} : un 2e passage ne change plus rien`)
+		end
+	end)
+
+	test(
+		"MigrateRelaxCorner : un objet ailleurs, d'un autre genre, tourné ou déjà au bon endroit ne bouge pas",
+		function()
+			local far = placed(1, "Bench", 40, -45, 0)
+			local turned = placed(2, "Bench", 40, -50, 3)
+			local other = placed(3, "Lamp", 40, -50, 0)
+			local fine = placed(4, "Deckchair", 45, -58, 0)
+			fine.fineRot = 7
+			local already = placed(5, "Bench", ValleyTemplate.Spots.Bench1.x, ValleyTemplate.Spots.Bench1.z, 12)
+			local list = { far, turned, other, fine, already }
+			Equal(#SpotRules.MigrateRelaxCorner(list), 0)
+			Equal(far.z, placed(1, "Bench", 40, -45, 0).z)
+			Equal(turned.rot, 3)
+			Equal(fine.fineRot, 7)
+		end
+	)
+
+	test("MigrateRelaxCorner : nouvelle place prise par un autre objet -> l'objet reste, retenté plus tard", function()
+		local bench = placed(1, "Bench", 40, -50, 0)
+		local blocker = placed(2, "Bench", ValleyTemplate.Spots.Bench1.x, ValleyTemplate.Spots.Bench1.z, 12)
+		local list = { bench, blocker }
+		Equal(#SpotRules.MigrateRelaxCorner(list), 0)
+		Equal(bench.rot, 0)
+		table.remove(list, 2) -- la place se libère
+		Equal(#SpotRules.MigrateRelaxCorner(list), 1)
+		Equal(bench.rot, 12)
+	end)
+
+	test(
+		"Reconcile : le coin détente déplacé n'est jamais retiré ni remboursé (nouvelles places valides)",
+		function()
+			local list: { Station.BuildingRecord } = {}
+			for index, row in OLD do
+				table.insert(list, placed(index, row.kind, row.x, row.z, 0))
+			end
+			local result = SpotRules.Reconcile(list)
+			Equal(#result.refunds, 0, "aucun remboursement")
+			Equal(#list, 3, "aucun objet perdu")
+			local moved = 0
+			for _, change in result.changes do
+				if change.reason == "RelaxCorner" then
+					moved += 1
+				end
+				True(change.reason ~= "DecorOnSpot" and change.reason ~= "DecorOnAlley", "pas de décor refusé")
+			end
+			Equal(moved, 3)
+			Equal(#SpotRules.Reconcile(list).changes, 0, "idempotent")
+		end
+	)
 end
