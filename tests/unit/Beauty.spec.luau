@@ -544,6 +544,8 @@ return function(test: TestKit.TestFn)
 				BuildMove = true,
 				-- DEC-061 : sprint maintenu ou relâché (un booléen ; vitesse décidée par MovementService, Movement.spec).
 				SprintSet = true,
+				-- DEC-071 (lot U0-A) : vitesse ×2 du début activée / coupée (un booléen ; MovementService, U0Speed.spec).
+				EarlySpeedSet = true,
 				-- DEC-059 : grand chalet (bloc et site, direction, site, aucun argument ; prix, portée, beauté : serveur ;
 				-- SummitRequests, Summit.spec).
 				SummitBuy = true,

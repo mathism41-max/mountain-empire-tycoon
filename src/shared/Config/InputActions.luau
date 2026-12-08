@@ -72,12 +72,10 @@
 --   gauche / droite, flèches · TrayTabPrev / TrayTabNext L1 / R1, Q / E (onglets ; retirer / ajouter un virage en mode
 --   Modifier) · TrayModify Carré / F (mode Modifier des tracés ; même place en AZERTY et QWERTY) · TrayStick stick gauche,
 --   WASD (ZQSD en AZERTY) : cartes et emplacements (répétition), virage choisi en mode Modifier.
--- DEC-061 : Sprint (contexte Explore, maintenu) : manette L3 (clic du stick gauche, libre), clavier Maj gauche
--- (LeftShift ; même place en AZERTY et QWERTY). Lu par Client/Controllers/MovementController, qui n'envoie l'intention
--- SprintSet qu'à pied (ni construction, ni menu, ni dameuse, ni assis, ni cinématique : Utilities/MovementRules).
--- Tactile : bouton créé par ContextActionService dans MovementController (exception à D6 demandée par le Studio
--- Director : pas de nouvel écran de l'ui-ux). À vérifier en Studio : Maj gauche est aussi la touche du « verrouillage
--- Maj » de Roblox (Shift Lock) quand le joueur l'a activé dans ses paramètres Roblox.
+-- DEC-071 point 3 (lot U0-A) : plus de bouton pour courir (action Sprint L3 / Maj retirée ; course au stick poussé au
+-- maximum ou au déplacement maintenu : Client/Controllers/MovementController). SpeedToggle (contexte Explore) : entrée
+-- TEMPORAIRE de test de la vitesse ×2 du début (Client/Controllers/SpeedController), manette L1 (libre en exploration),
+-- clavier G (même place en AZERTY et QWERTY), en attendant le bouton du HUD de l'ui-ux.
 
 export type ContextName =
 	"Explore"
@@ -128,7 +126,7 @@ export type ActionName =
 	| "TrayTabNext"
 	| "TrayModify"
 	| "TrayStick"
-	| "Sprint"
+	| "SpeedToggle"
 	| "DebugShowEconomy"
 -- Noms des valeurs de Enum.InputActionType.
 export type ActionType = "Bool" | "Direction1D" | "Direction2D" | "Direction3D" | "ViewportPosition"
@@ -240,12 +238,12 @@ local InputActions: InputActionsConfig = deepFreeze({
 					},
 				},
 				{
-					-- DEC-061 : sprint maintenu (MovementController -> intention SprintSet ; vitesse décidée par le serveur).
-					name = "Sprint",
+					-- DEC-071 (lot U0-A) : entrée TEMPORAIRE de la vitesse ×2 du début (SpeedController -> EarlySpeedSet).
+					name = "SpeedToggle",
 					type = "Bool",
 					bindings = {
-						{ device = "Gamepad", key = "ButtonL3" }, -- clic du stick gauche
-						{ device = "KeyboardMouse", key = "LeftShift" }, -- Maj gauche
+						{ device = "Gamepad", key = "ButtonL1" },
+						{ device = "KeyboardMouse", key = "G" }, -- même place en AZERTY et QWERTY
 					},
 				},
 				{

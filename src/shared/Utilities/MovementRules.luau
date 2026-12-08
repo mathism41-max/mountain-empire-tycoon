@@ -1,10 +1,14 @@
 --!strict
--- MovementRules : règles PURES de la vitesse de l'avatar (marche, sprint, boost Vitesse, contexte) et schéma de l'intention SprintSet (DEC-061). Propriétaire : lead-luau-developer.
+-- MovementRules : règles PURES de la vitesse de l'avatar (marche, course sans bouton, boost Vitesse et ×2 du début, contexte, rampe douce) et schéma des intentions SprintSet / EarlySpeedSet (DEC-061, DEC-071 point 3). Propriétaire : lead-luau-developer.
 --
--- Module pur (aucun service, aucune Instance) : testé par tests/unit/Movement.spec.
--- - Vitesse effective : boost Vitesse actif -> BaseWalkSpeed × Multiplier (borné 1..2 : 40) quel que soit le sprint
---   (« le sprint n'ajoute rien ») ; sinon sprint demandé ET contexte "OnFoot" -> SprintSpeed (28) ; sinon
---   BaseWalkSpeed (20).
+-- Module pur (aucun service, aucune Instance) : testé par tests/unit/Movement.spec et tests/unit/U0Speed.spec.
+-- - Vitesse effective : boost Vitesse actif (boost minuté OU ×2 du début) -> BaseWalkSpeed × Multiplier (borné 1..2 :
+--   40) quelle que soit la course (« la course n'ajoute rien ») ; sinon course demandée ET contexte "OnFoot" ->
+--   SprintSpeed (32 depuis DEC-071) ; sinon BaseWalkSpeed (20).
+-- - Course sans bouton (DEC-071, RunWanted) : manette et tactile : amplitude du déplacement >= RunStartMagnitude,
+--   gardée tant qu'elle reste >= RunStopMagnitude (hystérésis) ; clavier : déplacement maintenu KeyboardRunDelay s.
+-- - Rampe (StepToward) : le serveur fait monter ou descendre WalkSpeed de SpeedRampPerSecond par seconde au plus.
+-- - ×2 du début (EarlySpeedAvailable) : disponible tant que l'outil Config/Movement.EarlySpeedUntil n'est pas débloqué.
 -- - Contexte : le client le déduit de ses contrôleurs (ClientContext) pour décider s'il envoie l'intention ; le serveur
 --   recalcule ce qu'il sait (dameuse, assis) et ignore le sprint hors de "OnFoot". Le gel du personnage (construction,
 --   menu, cinématique : WalkSpeed 0) reste local au client (BuildController) : ces règles donnent la vitesse de MARCHE.
@@ -113,6 +117,73 @@ function MovementRules.ShouldSend(
 	interval: number
 ): boolean
 	return desired ~= sent and now - lastSentAt >= interval
+end
+
+-- ===== DEC-071 point 3 : course sans bouton =====
+
+export type InputDevice = "Gamepad" | "KeyboardMouse" | "Touch"
+
+-- Ce que le client mesure de son déplacement (ControlModule ou Humanoid.MoveDirection).
+export type RunInput = {
+	device: InputDevice,
+	magnitude: number, -- amplitude du déplacement demandé (0..1 ; clavier : 0 ou 1)
+	heldSeconds: number, -- temps depuis lequel le déplacement est maintenu sans interruption
+	running: boolean, -- course déjà voulue au pas précédent (hystérésis)
+}
+
+export type RunConfig = {
+	runStart: number,
+	runStop: number,
+	keyboardDelay: number,
+	deadzone: number,
+}
+
+local DEFAULT_RUN: RunConfig = table.freeze({
+	runStart = Movement.RunStartMagnitude,
+	runStop = Movement.RunStopMagnitude,
+	keyboardDelay = Movement.KeyboardRunDelay,
+	deadzone = Movement.MoveDeadzone,
+})
+
+MovementRules.DefaultRunConfig = DEFAULT_RUN
+
+-- Le joueur veut-il courir ? (aucun bouton ; le contexte « à pied » est vérifié à part, par CanSprint).
+function MovementRules.RunWanted(input: RunInput, config: RunConfig?): boolean
+	local c = config or DEFAULT_RUN
+	local magnitude = input.magnitude
+	if typeof(magnitude) ~= "number" or magnitude ~= magnitude or magnitude <= c.deadzone then
+		return false
+	end
+	if input.device == "KeyboardMouse" then
+		local held = input.heldSeconds
+		return typeof(held) == "number" and held == held and held >= c.keyboardDelay
+	end
+	return magnitude >= (if input.running then c.runStop else c.runStart)
+end
+
+-- Rampe douce : `current` avance vers `target` d'au plus `maxDelta` (valeurs absurdes : directement la cible).
+function MovementRules.StepToward(current: number, target: number, maxDelta: number): number
+	if current ~= current or maxDelta ~= maxDelta or maxDelta <= 0 or math.abs(target - current) <= maxDelta then
+		return target
+	end
+	return if target > current then current + maxDelta else current - maxDelta
+end
+
+-- ===== DEC-071 point 3 : vitesse ×2 du début =====
+
+-- Disponible tant que l'outil de déplacement `untilTool` (Config/Movement.EarlySpeedUntil par défaut, nil = toujours
+-- disponible) n'est pas dans `unlocked` (outils débloqués, lus par le serveur dans le profil).
+function MovementRules.EarlySpeedAvailable(unlocked: { [string]: boolean }?, config: { untilTool: string? }?): boolean
+	local untilTool = if config then config.untilTool else Movement.EarlySpeedUntil
+	if untilTool == nil then
+		return true
+	end
+	return unlocked == nil or unlocked[untilTool] ~= true
+end
+
+-- Schéma de EarlySpeedSet (Net, sous pcall) : exactement un booléen (activer / couper).
+function MovementRules.IsValidEarlySpeedRequest(...: unknown): boolean
+	return select("#", ...) == 1 and typeof((...)) == "boolean"
 end
 
 return table.freeze(MovementRules)
