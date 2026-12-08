@@ -186,7 +186,7 @@ export type ReputationConfig = {
 export type RefundCeilingsConfig = { [string]: number }
 
 export type OfflineIncomeConfig = {
-	Rate: number, -- fraction du revenu ; 0 jusqu'à l'alpha (DEC-013)
+	Rate: number, -- prototype (DEC-013) ; PLUS LU depuis DEC-066 : valeurs réelles dans Config/EconomyAlpha.Offline
 	MaxHours: number,
 }
 
@@ -693,7 +693,8 @@ do
 	assert(snow.TrackedLabel <= snow.GroomedLabel, "[Config.Economy] Snow.TrackedLabel <= GroomedLabel")
 	assert(Economy.Notes.WaitWindow >= 1, "[Config.Economy] Notes.WaitWindow")
 	assert(isPositiveInteger(Economy.StartingBalance), "[Config.Economy] StartingBalance invalide")
-	assert(Economy.OfflineIncome.Rate == 0, "[Config.Economy] Gains hors ligne interdits avant l'alpha (DEC-013)")
+	-- DEC-066 (lot V1-1) : l'assert « OfflineIncome.Rate == 0 » de DEC-013 est retiré. Les gains hors ligne lisent
+	-- Config/EconomyAlpha.Offline (OfflineService) ; OfflineIncome ci-dessus (prototype) n'est plus lu.
 	-- Correctif QA E3-05 : pourcentages de remboursement dans [0, 100], offert <= payé.
 	local refundProblem = ConfigChecks.RefundPercents(Economy.DemolishRefundPercent, Economy.GiftedRefundPercent)
 	if refundProblem then

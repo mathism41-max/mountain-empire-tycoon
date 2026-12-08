@@ -116,6 +116,11 @@ local PlayerAttributes = table.freeze({
 	-- Village de montagne (VillageService, DEC-062 ; posé au chargement puis à chaque changement) : `vg` de la sauvegarde
 	-- (Utilities/VillageRules.Decode : plaques, sites B, village ouvert). Lecture seule côté client (train, maisons).
 	VillageState = "VillageState",
+	-- Gains hors ligne (OfflineService, lot V1-1, DEC-066 ; contrat complet : Types/V1.OfflineIncomeNotice). Posés UNE fois
+	-- au chargement, en même temps que la Remote Notice { kind = "OfflineIncome", cents, minutes } ; 0 sinon. Lecture
+	-- seule : repli pour montrer la carte « Pendant ton absence… » après une cinématique.
+	OfflineIncomeCents = "OfflineIncomeCents", -- number : CENTIMES versés au chargement de cette session (0 = rien)
+	OfflineIncomeMinutes = "OfflineIncomeMinutes", -- number : minutes d'absence comptées (plafond 120, 150 avec le chalet)
 })
 
 -- Refonte : bouton au sol (Model Station/Pad_<PadId>, PadService, B2). Lecture seule côté client : l'état « trop cher /

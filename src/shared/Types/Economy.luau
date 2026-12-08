@@ -13,7 +13,17 @@
 --   Debug     : outil de playtest MET_Debug, refusé hors Studio
 --   DailyGift : cadeau du jour (refonte B2, ARBRE §3.1) — DailyGiftService uniquement, par un payeur RÉSERVÉ ; compté
 --               comme prime (stats.bonusEarned, plafond D11)
-export type CreditReason = "Starting" | "Customer" | "Objective" | "StoryFind" | "Refund" | "Debug" | "DailyGift"
+--   Offline   : gains hors ligne (lot V1-1, DEC-066) — OfflineService uniquement, par un payeur RÉSERVÉ, une fois par
+--               chargement ; ni recette client ni prime (hors stats.totalEarned, customerEarned et bonusEarned)
+export type CreditReason =
+	"Starting"
+	| "Customer"
+	| "Objective"
+	| "StoryFind"
+	| "Refund"
+	| "Debug"
+	| "DailyGift"
+	| "Offline"
 
 -- Raison d'un débit (EconomyService.TryDebit). Toutes sauf "Debug" comptent dans stats.totalSpent.
 -- Refonte B2 : "Pad" (bouton au sol sans objet propre : carnet, petits plus), "Step" (pastille d'amélioration ou de
@@ -97,6 +107,7 @@ local CREDIT_REASONS: { [string]: boolean } = table.freeze({
 	Refund = true,
 	Debug = true,
 	DailyGift = true,
+	Offline = true,
 })
 local DEBIT_REASONS: { [string]: boolean } = table.freeze({
 	Slope = true,

@@ -50,7 +50,8 @@
 -- landmarkGifts (schéma v6, repères offerts) -> ConstructionService ; neige des pistes (station.slopes[*].snow,
 -- schéma v6) -> SlopeService (usure : VisitorService appelle SlopeService.ApplyWear) ;
 -- champs v8 de l'alpha (domain, staff, away, returnReward, chalet, collection, discoveries, guide, social) ->
--- PlayerDataService au lot 1 (remise à zéro Studio seulement), puis le service de chaque lot (Types/Alpha) ;
+-- PlayerDataService au lot 1 (remise à zéro Studio seulement), puis le service de chaque lot (Types/Alpha ; `away` ->
+-- OfflineService depuis le lot V1-1, DEC-066) ; v1 (schéma v13, contenu de la V1) -> services des lots V1-2 à V1-6 ;
 -- le reste -> PlayerDataService.
 
 local DataStoreService = game:GetService("DataStoreService")

@@ -1,8 +1,8 @@
 --!strict
 -- EconomyAlpha (Config) : valeurs chiffrées de la phase 4 (alpha), spec docs/design/PHASE4_ALPHA_SPEC.md §4, validées par DEC-029. Propriétaire : lead-luau-developer (structure) ; valeurs : game-economy-designer.
--- Module séparé de Config/Economy (prototype, en jeu) : RIEN ici ne change le jeu actuel. Chaque lot de l'alpha
--- (2 à 7) branche ses valeurs quand il code sa fonctionnalité ; d'ici là, aucun service ne lit ce module (sauf
--- DayCycle, lot 1, sans effet économique).
+-- Module séparé de Config/Economy (prototype, en jeu). Chaque lot branche ses valeurs quand il code sa fonctionnalité.
+-- Lu en jeu : DayCycle, Chair, LiftPass, Attract (domaine), Offline (OfflineService, lot V1-1, DEC-066). Section V1 :
+-- valeurs de docs/design/CONTENU_V1.md (DEC-066), branchées par les lots V1-2 à V1-6.
 --
 -- Conventions (comme Config/Economy) : MONTANTS en CENTIMES ENTIERS, distances en MÈTRES, durées en SECONDES,
 -- parts et multiplicateurs en fractions (0,25 = 25 %). Table gelée en profondeur, cohérence vérifiée au chargement
@@ -12,6 +12,7 @@
 -- phase 3 (Welcome200Skiers, 110 €, Config/Economy) : voir AlphaObjectives ci-dessous.
 
 local ConfigChecks = require(script.Parent.Parent.Utilities.ConfigChecks)
+local V1 = require(script.Parent.Parent.Types.V1)
 local VisitorCodec = require(script.Parent.Parent.Utilities.VisitorCodec)
 
 export type AlphaVisitorsConfig = {
@@ -143,6 +144,45 @@ export type CollaboratorConfig = {
 	SpendCapCents: number, -- au plus 5 000 € par session
 }
 
+-- ===== Contenu de la V1 (DEC-066, docs/design/CONTENU_V1.md v0.1 §3.1 à §3.6) =====
+-- Valeurs reprises TELLES QUELLES de la spec (lot V1-1) ; branchées par les lots V1-2 à V1-6. Elles REMPLACENT, pour la
+-- V1, les anciennes valeurs School, Bar, Hotel et Chalet ci-dessus (calculées sur ≈ 390 €/min à 3 h, contradiction
+-- n° 2 de CONTENU_V1 §7), gardées pour l'historique et les tests du socle : aucun service ne les lit.
+
+-- Une étape = une plaque (DEC-060). Champs d'élèves : école seulement (DEC-066 point 1 : le tapis sert dès l'étape 1).
+export type V1StepConfig = {
+	Plate: string, -- Types/V1.V1PlateId (ordre = bits de `v1`)
+	Price: number, -- centimes
+	StudentsPerMin: number?, -- école : élèves par minute au plus (capacité du tapis)
+	StudentShare: number?, -- école : part des arrivées (élèves = min(capacité, part x arrivées))
+	LessonCents: number?, -- école : cours payé par chaque élève (0 = pas encore de cours)
+}
+
+export type V1BuildingConfig = {
+	UnlockSkiers: number, -- n-ième client accueilli (stats.skiersWelcomed) ; 0 = pas de condition de clients
+	Needs: string?, -- autre condition : "Chairlift" (télésiège posé), "SchoolOpen", "HotelOpen", "SchoolL2Done"
+	Steps: { V1StepConfig },
+	OpenBonusCents: number, -- prime d'ouverture (dernière étape, une seule fois) ; 0 = aucune
+	-- Effets à la dernière étape (selon le bâtiment) :
+	ChairSkierShare: number?, -- bar : part des skieurs du télésiège qui achètent
+	PriceCents: number?, -- bar : vin chaud ou soupe
+	ChocolateBoostSeconds: number?, -- cabane : boost Vitesse x2 offert une fois par jour réel (UTC)
+	Rooms: number?, -- hôtel : chambres (niv. 2 : suites en plus)
+	NightCents: number?, -- hôtel : prix d'une nuit, payé à chaque aube
+	Occupancy: number?, -- hôtel : occupation
+	ArrivalsBonus: number?, -- hôtel : arrivées en plus (0,04 = +4 %)
+}
+
+export type V1Config = {
+	ThirdSlopeBonusCents: number, -- objectif « Trace une 3e piste depuis le télésiège »
+	School: V1BuildingConfig,
+	AltBar: V1BuildingConfig,
+	Treehouse: V1BuildingConfig,
+	Hotel: V1BuildingConfig,
+	SchoolL2: V1BuildingConfig,
+	HotelL2: V1BuildingConfig,
+}
+
 -- Objectif de l'alpha (données seulement ; branché dans Config/Economy.Objectives par les lots 2 et 3).
 -- existing : identifiant DÉJÀ présent en phase 3 (aucun nouvel objectif créé, prime inchangée : voir contradiction).
 export type AlphaObjective = {
@@ -173,6 +213,7 @@ export type EconomyAlphaConfig = {
 	Chests: ChestsConfig,
 	Collaborator: CollaboratorConfig,
 	Objectives: { AlphaObjective },
+	V1: V1Config,
 }
 
 local function deepFreeze<T>(value: T): T
@@ -293,6 +334,9 @@ local EconomyAlpha: EconomyAlphaConfig = deepFreeze({
 		NotebookRadiusMeters = 150,
 	},
 
+	-- Lu par OfflineService (lot V1-1). DEC-066 point 8 : DEC-029 point 5 repris sans écart (CONTENU_V1 §3.7) ; un
+	-- « rôle » = un poste embauché de la refonte (Guichet, Location, Buvette). Plafond + 30 min avec le grand chalet
+	-- achevé : EconomySummit.OfflineExtraSeconds. Garde-fou de la référence : Limits.MaxOfflineRefCents.
 	Offline = {
 		Rate = 0.15,
 		PerRole = 0.05,
@@ -369,6 +413,94 @@ local EconomyAlpha: EconomyAlphaConfig = deepFreeze({
 			text = "Accueille 1 000 skieurs",
 			reward = 50_000,
 			unlocks = "SchoolLevel2",
+		},
+	},
+
+	-- CONTENU_V1 v0.1 (DEC-066), simulation economy_v1_content_sim.py 19/19 du 2026-12-08. Joueur central entre crochets.
+	V1 = {
+		ThirdSlopeBonusCents = 80_000, -- §3.1 : 800 €
+		-- §3.2 École de ski : 1 500e client [51:37], ouverte [1 h 29] ; 7 500 € ; élèves hors téléski et télésiège.
+		School = {
+			UnlockSkiers = 1_500,
+			Steps = {
+				{ Plate = "School1", Price = 150_000, StudentsPerMin = 8, StudentShare = 0.10, LessonCents = 0 },
+				{ Plate = "School2", Price = 250_000, StudentsPerMin = 14, StudentShare = 0.15, LessonCents = 0 },
+				{ Plate = "School3", Price = 350_000, StudentsPerMin = 18, StudentShare = 0.20, LessonCents = 650 },
+			},
+			OpenBonusCents = 250_000, -- « Ouvre ton école de ski »
+		},
+		-- §3.3 Bar d'altitude : 4 000e client [1 h 34] et télésiège d'Émile réparé ; 3 000 €.
+		AltBar = {
+			UnlockSkiers = 4_000,
+			Needs = "Chairlift",
+			Steps = {
+				{ Plate = "AltBar1", Price = 120_000 },
+				{ Plate = "AltBar2", Price = 180_000 },
+			},
+			OpenBonusCents = 140_000, -- « Ouvre le bar d'altitude »
+			ChairSkierShare = 0.25,
+			PriceCents = 450,
+		},
+		-- §3.4 Cabane dans les arbres (D9) : école ouverte ; 5 000 € ; aucun revenu, aucune prime.
+		Treehouse = {
+			UnlockSkiers = 0,
+			Needs = "SchoolOpen",
+			Steps = {
+				{ Plate = "Treehouse1", Price = 200_000 },
+				{ Plate = "Treehouse2", Price = 300_000 },
+			},
+			OpenBonusCents = 0,
+			ChocolateBoostSeconds = 5 * 60, -- chocolat d'Émile : Vitesse x2 de 5 min, une fois par jour réel
+		},
+		-- §3.5 Hôtel : 6 000e client [2 h 01], ouvert [2 h 42] ; 15 500 € ; 24 x 0,85 x 135 € = 2 754 € par aube.
+		Hotel = {
+			UnlockSkiers = 6_000,
+			Steps = {
+				{ Plate = "Hotel1", Price = 350_000 },
+				{ Plate = "Hotel2", Price = 500_000 },
+				{ Plate = "Hotel3", Price = 700_000 },
+			},
+			OpenBonusCents = 600_000, -- « Ouvre ton hôtel »
+			Rooms = 24,
+			NightCents = 13_500,
+			Occupancy = 0.85,
+			ArrivalsBonus = 0.04,
+		},
+		-- §3.6 École niv. 2 : 30 000e client [5 h 29] et hôtel ouvert ; l'étape 1 sert tout de suite.
+		SchoolL2 = {
+			UnlockSkiers = 30_000,
+			Needs = "HotelOpen",
+			Steps = {
+				{
+					Plate = "SchoolL2_1",
+					Price = 1_000_000,
+					StudentsPerMin = 27,
+					StudentShare = 0.22,
+					LessonCents = 1_000,
+				},
+				{
+					Plate = "SchoolL2_2",
+					Price = 1_400_000,
+					StudentsPerMin = 36,
+					StudentShare = 0.25,
+					LessonCents = 1_200,
+				},
+			},
+			OpenBonusCents = 0,
+		},
+		-- §3.6 Hôtel niv. 2 : 40 000e client [6 h 34] et école niv. 2 finie ; +20 suites à 450 € (85 %) = +7 650 € par aube.
+		HotelL2 = {
+			UnlockSkiers = 40_000,
+			Needs = "SchoolL2Done",
+			Steps = {
+				{ Plate = "HotelL2_1", Price = 2_400_000 },
+				{ Plate = "HotelL2_2", Price = 3_200_000 },
+			},
+			OpenBonusCents = 0,
+			Rooms = 20,
+			NightCents = 45_000,
+			Occupancy = 0.85,
+			ArrivalsBonus = 0.03,
 		},
 	},
 } :: EconomyAlphaConfig)
@@ -503,6 +635,38 @@ do
 	for index, reward in a.Guide.Rewards do
 		assert(reward >= 0 and math.floor(reward) == reward, "[Config.EconomyAlpha] Guide prime")
 		assert(index == 1 or reward >= a.Guide.Rewards[index - 1], "[Config.EconomyAlpha] Guide primes croissantes")
+	end
+	-- V1 (DEC-066) : 14 étapes dans l'ordre des bits de `v1` (Types/V1.Plates), prix entiers > 0, parts dans [0, 1],
+	-- primes entières >= 0, élèves croissants d'une étape à l'autre.
+	local plates: { string } = {}
+	for _, key in { "School", "AltBar", "Treehouse", "Hotel", "SchoolL2", "HotelL2" } do
+		local building = (a.V1 :: any)[key] :: V1BuildingConfig
+		assert(
+			building.UnlockSkiers >= 0 and math.floor(building.UnlockSkiers) == building.UnlockSkiers,
+			`[Config.EconomyAlpha] V1.{key}.UnlockSkiers`
+		)
+		assert(
+			building.OpenBonusCents >= 0 and math.floor(building.OpenBonusCents) == building.OpenBonusCents,
+			`[Config.EconomyAlpha] V1.{key}.OpenBonusCents`
+		)
+		local students = 0
+		for _, step in building.Steps do
+			table.insert(plates, step.Plate)
+			assert(isPositiveInteger(step.Price), `[Config.EconomyAlpha] V1 prix {step.Plate}`)
+			if step.StudentsPerMin ~= nil then
+				assert(step.StudentsPerMin > students, `[Config.EconomyAlpha] V1 élèves croissants {step.Plate}`)
+				students = step.StudentsPerMin
+				assert(isFraction(step.StudentShare or -1), `[Config.EconomyAlpha] V1 part d'élèves {step.Plate}`)
+				assert((step.LessonCents or -1) >= 0, `[Config.EconomyAlpha] V1 cours {step.Plate}`)
+			end
+		end
+		for _, share in { building.ChairSkierShare, building.Occupancy, building.ArrivalsBonus } do
+			assert(share == nil or isFraction(share), `[Config.EconomyAlpha] V1.{key} part hors de [0, 1]`)
+		end
+	end
+	assert(#plates == #V1.Plates, "[Config.EconomyAlpha] V1 : 14 étapes")
+	for index, plate in plates do
+		assert(plate == V1.Plates[index], `[Config.EconomyAlpha] V1 : étape {index} = {V1.Plates[index]}`)
 	end
 	-- Objectifs : identifiants uniques au format sauvegardé, primes entières >= 0.
 	local seen: { [string]: boolean } = {}

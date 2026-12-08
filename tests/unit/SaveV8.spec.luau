@@ -20,6 +20,7 @@ local StoryRules = require(ReplicatedStorage.Shared.Utilities.StoryRules)
 local SummitRules = require(ReplicatedStorage.Shared.Utilities.SummitRules)
 local TestKit = require(script.Parent.TestKit)
 local UpgradeRules = require(ReplicatedStorage.Shared.Utilities.UpgradeRules)
+local V1Save = require(ReplicatedStorage.Shared.Utilities.V1Save)
 local VillageRules = require(ReplicatedStorage.Shared.Utilities.VillageRules)
 local ValleyTemplate = require(ReplicatedStorage.Shared.Config.ValleyTemplate)
 
@@ -350,9 +351,9 @@ end
 
 return function(test: TestKit.TestFn)
 	test("schéma v8 : version 8, profil neuf avec les champs de l'alpha à leurs défauts", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 12)
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 13)
 		local data = PlayerData.Default(NOW)
-		Equal(data.schemaVersion, 12)
+		Equal(data.schemaVersion, 13)
 		assertAlphaDefaults(data)
 		Equal(#Alpha.V8Fields, 9)
 	end)
@@ -365,7 +366,7 @@ return function(test: TestKit.TestFn)
 		Equal(migratedFrom, 7)
 		Equal(dropped, 0, "aucun objet de station écarté")
 		Equal(#corrections, 0, "aucune correction")
-		Equal(data.schemaVersion, 12)
+		Equal(data.schemaVersion, 13)
 		-- Tout ce que le v7 contenait repart identique sur disque.
 		local encoded = PlayerData.Encode(data) :: any
 		for key, value in record do
@@ -387,7 +388,7 @@ return function(test: TestKit.TestFn)
 		local fresh, freshErr = PlayerData.Migrate(nil, NOW)
 		Nil(freshErr)
 		assert(fresh, "profil neuf attendu")
-		Equal(fresh.schemaVersion, 12)
+		Equal(fresh.schemaVersion, 13)
 		assertAlphaDefaults(fresh)
 		local minimal, err, dropped, _, migratedFrom = PlayerData.Migrate({ schemaVersion = 7 }, NOW)
 		Nil(err)
@@ -400,7 +401,7 @@ return function(test: TestKit.TestFn)
 		local fromV1, errV1 = PlayerData.Migrate({ schemaVersion = 1, euros = 0 }, NOW)
 		Nil(errV1)
 		assert(fromV1, "profil attendu")
-		Equal(fromV1.schemaVersion, 12)
+		Equal(fromV1.schemaVersion, 13)
 		assertAlphaDefaults(fromV1)
 	end)
 
@@ -721,6 +722,9 @@ return function(test: TestKit.TestFn)
 		data.progress.records.copies.Summit = SummitRules.BlockCount
 		-- Village (v12, DEC-062) : plafond du FORMAT (25 plaques, 5 sites B, ouvert : 10 chiffres).
 		data.vg = VillageRules.VgMax
+		-- Contenu de la V1 (v13, DEC-066, CONTENU_V1 §3.9) : plafond du FORMAT (14 plaques, sites, apparition : 7 chiffres).
+		-- La référence hors ligne (away.refCents) est déjà au garde-fou relevé (15 000 €/min) ci-dessus.
+		data.v1 = V1Save.V1Max
 		local encoded, droppedOnEncode = PlayerData.Encode(data)
 		Equal(droppedOnEncode, 0)
 		local record = {
@@ -745,6 +749,13 @@ return function(test: TestKit.TestFn)
 		Equal(reread.gc, gc, "grand chalet relu à l'identique")
 		Nil(fixed.vg, "aucune correction vg au pire cas de jeu")
 		Equal(reread.vg, VillageRules.VgMax, "village relu à l'identique")
+		Nil(fixed.v1, "aucune correction v1 au pire cas de jeu")
+		Equal(reread.v1, V1Save.V1Max, "V1 relue à l'identique")
+		Equal(
+			reread.away.refCents,
+			Limits.MaxOfflineRefCents,
+			"référence hors ligne au garde-fou relue sans correction"
+		)
 		print(`[SaveV8] Profil au pire cas de l'alpha : {bytes} octets (budget {BUDGET_BYTES})`)
 		-- SUM-03 (revue QA du 2026-12-07) : taille de chaque champ de premier niveau (`"clé":valeur,`), du plus gros au
 		-- plus petit, pour savoir où compresser ; enveloppe (session, accolades) à part.
@@ -784,6 +795,9 @@ return function(test: TestKit.TestFn)
 			local size = #HttpService:JSONEncode((fullEncoded :: any)[field])
 			print(`[SaveV8] Refonte, champ {field} : {size} octets`)
 		end
+		-- Lot V1-1 (DEC-065, DEC-066) : le VRAI pire cas (refonte + V1 + référence hors ligne relevée) tient dans le budget
+		-- de 24 576 octets (simulation CONTENU_V1 : 19 965 octets).
+		True(fullBytes < BUDGET_BYTES, `pire cas complet (refonte + V1) : {fullBytes} octets < budget {BUDGET_BYTES}`)
 		local verdict = if fullBytes < BUDGET_BYTES
 			then `sous le budget (marge {BUDGET_BYTES - fullBytes})`
 			else `DÉPASSE le budget de {fullBytes - BUDGET_BYTES} octets (à arbitrer : Studio Director)`

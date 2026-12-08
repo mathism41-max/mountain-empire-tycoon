@@ -9,8 +9,8 @@
 --   insuffisant, sans débit partiel) et jamais au-dessus de Limits.MaxCents.
 -- - Aucune Remote : aucun client ne peut créditer, débiter ni lire autre chose que l'attribut Cents.
 -- - AUCUN revenu continu (D11) : aucune boucle de revenu ici (les recettes "Customer" viennent des visiteurs
---   simulés par VisitorService, station ouverte, joueur présent) ; gains hors ligne = 0 (DEC-013, Config
---   Economy.OfflineIncome.Rate == 0, vérifié au chargement de la Config).
+--   simulés par VisitorService, station ouverte, joueur présent). Gains hors ligne plafonnés (DEC-066, lot V1-1) :
+--   raison "Offline", payeur RÉSERVÉ à OfflineService (IssueOfflinePayer), une fois par chargement.
 -- - Solde de départ (Config StartingBalance) versé UNE fois par sauvegarde, au premier chargement
 --   (startingBalanceGranted), y compris pour un profil migré depuis v1.
 -- - Raison "Debug" refusée hors Studio.
@@ -33,6 +33,7 @@
 --   EconomyService.IssueObjectivePayer(): (Player, number) -> boolean  -- une seule fois (ObjectiveService)
 --   EconomyService.IssueStoryFindPayer(): (Player, number) -> boolean  -- une seule fois (StoryService)
 --   EconomyService.IssueDailyGiftPayer(): (Player, number) -> boolean  -- une seule fois (DailyGiftService, refonte B2)
+--   EconomyService.IssueOfflinePayer(): (Player, number) -> boolean    -- une seule fois (OfflineService, lot V1-1)
 --   EconomyService.TryDebit(player, cents, reason: DebitReason): boolean
 --   EconomyService.GetAnomalies(): { [string]: number }
 --   EconomyService.ResetProfileForDebug(player): boolean  -- MET_Debug "ResetProfile" (Studio, store _DEV)
@@ -142,7 +143,9 @@ local function credit(player: Player, cents: number, reason: CreditReason): bool
 		end
 		return false
 	end
-	if cents > Economy.Guards.LargeCreditCents then
+	-- Gains hors ligne : montant borné par leurs propres règles (OfflineRules : référence <= Limits.MaxOfflineRefCents,
+	-- 25 %, 2 h 30 au plus), versé une fois par chargement ; il dépasse toujours ce seuil, sans être une anomalie.
+	if cents > Economy.Guards.LargeCreditCents and reason ~= "Offline" then
 		recordAnomaly(
 			profile.UserId,
 			"largeCredit",
@@ -210,6 +213,17 @@ function EconomyService.IssueDailyGiftPayer(): (Player, number) -> boolean
 	dailyGiftPayerIssued = true
 	return function(player: Player, cents: number): boolean
 		return credit(player, cents, "DailyGift")
+	end
+end
+
+-- Lot V1-1 (DEC-066, CONTENU_V1 §3.7) : gains hors ligne. Remis à OfflineService (et à lui seul). Montant et « une
+-- fois par chargement » (horodatage de départ consommé AVANT le crédit) sont portés par OfflineService (OfflineRules).
+local offlinePayerIssued = false
+function EconomyService.IssueOfflinePayer(): (Player, number) -> boolean
+	assert(not offlinePayerIssued, "[Economy] IssueOfflinePayer déjà appelé : réservé à OfflineService")
+	offlinePayerIssued = true
+	return function(player: Player, cents: number): boolean
+		return credit(player, cents, "Offline")
 	end
 end
 

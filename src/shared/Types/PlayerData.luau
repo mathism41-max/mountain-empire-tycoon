@@ -1,5 +1,5 @@
 --!strict
--- PlayerData : schéma v12 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7 ; champs de l'alpha en v8 ; refonte des 10 premières minutes en v9 ; emplacement des bâtiments en v10, construction encadrée ; grand chalet du sommet en v11 ; village de montagne en v12), défauts, codage et migrations. Propriétaire : lead-luau-developer.
+-- PlayerData : schéma v13 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7 ; champs de l'alpha en v8 ; refonte des 10 premières minutes en v9 ; emplacement des bâtiments en v10, construction encadrée ; grand chalet du sommet en v11 ; village de montagne en v12 ; contenu de la V1 en v13), défauts, codage et migrations. Propriétaire : lead-luau-developer.
 -- Module PUR (aucun service ni Instance ; Vector2 seulement via StationCodec).
 -- Le solde de départ n'est PAS dans Default : EconomyService le verse une seule fois (startingBalanceGranted),
 -- ce qui couvre aussi les profils migrés depuis v1 (qui ne l'ont jamais reçu).
@@ -20,11 +20,12 @@ local StationCodec = require(script.Parent.Parent.Utilities.StationCodec)
 local Story = require(script.Parent.Story)
 local StoryRules = require(script.Parent.Parent.Utilities.StoryRules)
 local SummitRules = require(script.Parent.Parent.Utilities.SummitRules)
+local V1Save = require(script.Parent.Parent.Utilities.V1Save)
 local VillageRules = require(script.Parent.Parent.Utilities.VillageRules)
 local VisitorRules = require(script.Parent.Parent.Utilities.VisitorRules)
 
 -- Version courante du schéma. Toute modification de forme => +1 et une entrée dans MIGRATIONS (testée).
-local CURRENT_SCHEMA_VERSION = 12
+local CURRENT_SCHEMA_VERSION = 13
 
 export type Stats = {
 	totalEarned: number, -- CENTIMES gagnés auprès des clients et en primes d'objectif (entier)
@@ -105,6 +106,10 @@ export type PlayerData = {
 	-- Schéma v12 (village de montagne, DEC-062, DEC-063, docs/design/VILLAGE.md §7) : un seul entier (plaques, sites B,
 	-- village ouvert ; Utilities/VillageRules). Champ de VillageService.
 	vg: number,
+	-- Schéma v13 (contenu de la V1, DEC-066, docs/design/CONTENU_V1.md §3.9) : un seul entier (14 plaques, emplacements,
+	-- apparition à la cabane ; Utilities/V1Save). Champ des services des lots V1-2 à V1-6. La référence des gains hors
+	-- ligne (« offlineRefCents » de la spec) est `away.refCents` (v8, OfflineService).
+	v1: number,
 	createdAt: number, -- os.time() serveur
 	lastSavedAt: number, -- os.time() de la dernière sauvegarde réussie
 	lastLogoutAt: number, -- os.time() de la dernière déconnexion propre, 0 si jamais
@@ -146,6 +151,7 @@ export type EncodedPlayerData = {
 	daily: { [string]: any },
 	gc: number, -- v11 : entier 0..2^31 - 1 (SummitRules)
 	vg: number, -- v12 : entier 0..2^31 - 1 (VillageRules)
+	v1: number, -- v13 : entier 0..2^21 - 1 (V1Save)
 	createdAt: number,
 	lastSavedAt: number,
 	lastLogoutAt: number,
@@ -490,6 +496,23 @@ local function migrateV11ToV12(d: { [string]: any }): { [string]: any }
 	return out
 end
 
+-- ===== Migration v12 -> v13 (contenu de la V1, DEC-066 ; CONTENU_V1 §3.9) =====
+-- Ajoute `v1 = 0` : aucune plaque de la V1, emplacements A, apparition inchangée (AUCUN gain rétroactif). Rien d'autre
+-- n'est touché (en particulier `away` : son horodatage vaut 0 tant qu'aucun OfflineService ne l'a écrit, donc aucun
+-- gain hors ligne au premier chargement après la mise à jour).
+-- Garde contre la re-migration (comme v11 -> v12) : un enregistrement étiqueté v12 qui porte déjà `v1` est un v13 mal
+-- étiqueté ; le re-migrer effacerait des plaques payées (jusqu'à 111 000 €, jamais remboursées) : migration REFUSÉE
+-- (MigrationFailed, Kick, aucune écriture ; restauration manuelle par l'historique des versions).
+local function migrateV12ToV13(d: { [string]: any }): { [string]: any }
+	if d.v1 ~= nil then
+		error("[PlayerData] enregistrement étiqueté v12 avec le champ v13 v1 : migration refusée")
+	end
+	local out = table.clone(d)
+	out.schemaVersion = 13
+	out.v1 = 0
+	return out
+end
+
 -- MIGRATIONS[v] : version v -> v + 1. (Le schéma brouillon de la phase 1 vivait dans un autre store : aucune
 -- migration depuis lui.)
 local MIGRATIONS: { [number]: Migration } = {
@@ -504,6 +527,7 @@ local MIGRATIONS: { [number]: Migration } = {
 	[9] = migrateV9ToV10,
 	[10] = migrateV10ToV11,
 	[11] = migrateV11ToV12,
+	[12] = migrateV12ToV13,
 }
 
 -- J1-01 : un nombre fini est BORNÉ (partie entière puis clamp dans [min, max]) au lieu d'être remis à zéro ;
@@ -608,6 +632,7 @@ function PlayerData.Default(now: number): PlayerData
 		daily = refonte.daily,
 		gc = 0,
 		vg = 0,
+		v1 = 0,
 		createdAt = now,
 		lastSavedAt = now,
 		lastLogoutAt = 0,
@@ -851,6 +876,16 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 			corrected = if issue == "orphan" then "gardé" else vg,
 		})
 	end
+	-- v13 : contenu de la V1 (V1Save.Sanitize : absent -> 0 sans correction ; une étape sans l'étape précédente est
+	-- GARDÉE et signalée "v1Orphan" ; emplacement inexistant -> A ; apparition à la cabane sans cabane -> retirée).
+	local v1, v1Issues = V1Save.Sanitize(raw.v1)
+	for _, issue in v1Issues do
+		table.insert(corrections, {
+			field = "v1",
+			original = if issue == "orphan" then "v1Orphan" else `{issue} ({tostring(raw.v1)})`,
+			corrected = if issue == "orphan" then "gardé" else v1,
+		})
+	end
 	-- Point d'apparition « Sommet » sans le rez du grand chalet : front de neige (champ de la cabane, codage AlphaSave).
 	if alpha.chalet.spawn == "Summit" and not SummitRules.SpawnAllowed(gc) then
 		alpha.chalet.spawn = "Base"
@@ -926,6 +961,7 @@ local function reconcile(raw: { [string]: any }, now: number): (PlayerData, numb
 		daily = refonte.daily,
 		gc = gc,
 		vg = vg,
+		v1 = v1,
 		createdAt = createdAt,
 		-- Sans lastSavedAt fiable : createdAt.
 		lastSavedAt = sanitizeInteger(raw.lastSavedAt, 0, INT_MAX, createdAt, "lastSavedAt", corrections),
@@ -1011,6 +1047,7 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
 		daily = refonte.daily,
 		gc = data.gc,
 		vg = data.vg,
+		v1 = data.v1,
 		createdAt = data.createdAt,
 		lastSavedAt = data.lastSavedAt,
 		lastLogoutAt = data.lastLogoutAt,

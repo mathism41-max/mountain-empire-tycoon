@@ -478,7 +478,7 @@ function SummitRules.TemporariesVisible(gc: number): boolean
 end
 
 -- Plafond de l'absence comptée hors ligne (spec §5.1) : `base` (EconomyAlpha.Offline.MaxSeconds), + 30 min avec le
--- chalet achevé. Lu par le futur service des gains hors ligne (alpha, lot 4) via SummitService.OfflineMaxSeconds.
+-- chalet achevé. Lu par OfflineService (lot V1-1, DEC-066) au chargement, sur le `gc` du profil.
 function SummitRules.OfflineMaxSeconds(gc: number, base: number): number
 	return base + (if SummitRules.IsComplete(gc) then EconomySummit.OfflineExtraSeconds else 0)
 end

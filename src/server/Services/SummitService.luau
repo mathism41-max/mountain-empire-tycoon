@@ -31,8 +31,8 @@
 --   IncomePerMinute (VisitorService) toutes les Vip.SampleSeconds ; au seuil, UN crédit "Customer" de
 --   SummitRules.VipPayout (moyenne des 10 relevés, bornée par Limits.MaxOfflineRefCents) et l'hôte posé sur la terrasse
 --   (modèle de visiteur P9, repli bloc gris SummitPlaceholder) pendant Vip.GuestSeconds. Aucune Remote.
--- - Plafond hors ligne : SummitService.OfflineMaxSeconds(player, base) pour le FUTUR service des gains hors ligne
---   (alpha, lot 4 : aucun n'existe ; Economy.OfflineIncome.Rate = 0 est imposé par la Config, DEC-013).
+-- - Plafond hors ligne : SummitService.OfflineMaxSeconds(player, base) ; OfflineService (lot V1-1, DEC-066) lit
+--   directement SummitRules.OfflineMaxSeconds sur `gc` au chargement (même règle).
 -- Restent hors de ce service : longue-vue et ambiance de soirée (client, SummitController), interface (ui-ux).
 --
 -- API publique (serveur) :
@@ -1244,7 +1244,7 @@ function SummitService.GetState(player: Player): number?
 end
 
 -- Plafond de l'absence comptée hors ligne (spec §5.1) : `base` (EconomyAlpha.Offline.MaxSeconds) + 30 min avec le chalet
--- achevé (bloc Glass). À appeler par le futur service des gains hors ligne (aucun n'existe au lot 2) ; profil absent :
+-- achevé (bloc Glass). OfflineService (lot V1-1) applique la même règle via SummitRules ; profil absent :
 -- `base`.
 function SummitService.OfflineMaxSeconds(player: Player, base: number): number
 	local data = profileData(player)

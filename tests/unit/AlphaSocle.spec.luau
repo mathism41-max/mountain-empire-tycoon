@@ -100,7 +100,11 @@ return function(test: TestKit.TestFn)
 		Equal(Limits.MaxSlopes, 1)
 		Equal(Limits.MaxLifts, 1)
 		Equal(Economy.Visitors.MaxSimulated, 40, "le prototype garde 40 visiteurs simulés")
-		Equal(Economy.OfflineIncome.Rate, 0, "DEC-013 : hors ligne à 0 tant que le lot 4 n'est pas branché")
+		Equal(
+			Economy.OfflineIncome.Rate,
+			0,
+			"prototype : plus lu depuis DEC-066 (OfflineService lit EconomyAlpha.Offline)"
+		)
 		Equal(Economy.Prices.LiftPass, EconomyAlpha.LiftPass.OneLift, "forfait 1 remontée identique")
 	end)
 

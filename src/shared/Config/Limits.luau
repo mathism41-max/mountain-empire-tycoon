@@ -125,7 +125,9 @@ local Limits: LimitsConfig = table.freeze({
 	SchemaMaxReturnStack = 3,
 	CatalogIdMaxLength = 16, -- budget de taille v8 (< 16 Ko au pire cas de l'alpha, test SaveV8.spec)
 	ChaletCoordinateLimit = 128,
-	MaxOfflineRefCents = 200_000, -- 2 000 €/min (≈ 5 x le revenu simulé à 3 h, 390 €/min)
+	-- DEC-066 point 8 (CONTENU_V1 §3.7) : 15 000 €/min, jamais atteint avant ≈ 24 h de jeu (courbe validée : 2 323 €/min
+	-- à 3 h). Avant : 2 000 €/min, dépassé dès 2 h 33. Borne aussi la suite VIP du grand chalet.
+	MaxOfflineRefCents = 1_500_000,
 	Alpha = table.freeze({
 		MaxSlopes = 3,
 		MaxLifts = 2,

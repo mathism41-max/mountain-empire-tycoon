@@ -109,6 +109,11 @@
 --                                                    tous les contrôles sauf la distance)
 --   D:Invoke("VillageMove", bâtiment, site, cible?) -> VRAIE Remote VillageMove (bâtiment 1..5 : Station, Rink,
 --                                                    Resto, Inn, Igloo)
+-- Lot V1-1 (gains hors ligne, DEC-066) :
+--   D:Invoke("Offline", cible?)                    -> `away` en mémoire, référence courante, règlement du chargement,
+--                                                    aperçu (SANS versement) pour 4 min, 1 h, 3 h ; `v1` décodé
+--   D:Invoke("OfflineSimulate", secondes, cible?)  -> règlement RÉEL d'une absence simulée (crédit "Offline", Notice,
+--                                                    attributs) : l'argent reste dans le profil DEV après "Save"
 --   D:Invoke("Story", cible?)                      -> missions, trouvailles, anti-malchance, souvenirs, secondes
 --                                                    ouvertes, revenu récent (fenêtre), plafond D11
 --   D:Invoke("StoryComplete", mission, cible?)     -> réussit une mission comme en jeu (trouvaille tirée et versée)
@@ -163,6 +168,10 @@ local BeautyRules = require(ReplicatedStorage.Shared.Utilities.BeautyRules)
 local SnowRules = require(ReplicatedStorage.Shared.Utilities.SnowRules)
 local PadRules = require(ReplicatedStorage.Shared.Utilities.PadRules)
 local Network = require(ReplicatedStorage.Shared.Types.Network)
+local EconomyAlpha = require(ReplicatedStorage.Shared.Config.EconomyAlpha)
+local OfflineRules = require(ReplicatedStorage.Shared.Utilities.OfflineRules)
+local SummitRules = require(ReplicatedStorage.Shared.Utilities.SummitRules)
+local V1Save = require(ReplicatedStorage.Shared.Utilities.V1Save)
 
 local AlphaGateService = require(script.Parent.AlphaGateService)
 local BeautyService = require(script.Parent.BeautyService)
@@ -186,6 +195,7 @@ local PadService = require(script.Parent.PadService)
 local UpgradeService = require(script.Parent.UpgradeService)
 local SummitService = require(script.Parent.SummitService)
 local VillageService = require(script.Parent.VillageService)
+local OfflineService = require(script.Parent.OfflineService)
 local LookRules = require(ReplicatedStorage.Shared.Utilities.LookRules)
 
 local BINDABLE_NAME = "MET_Debug"
@@ -296,6 +306,8 @@ COMMANDS.Help = function(): Reply
 			"VillageReset [cible]  (village seul, profil intact)",
 			"VillageBuy <n 1..25> [site 1|2] [cible]  (débit et XP réels)",
 			"VillageMove <bâtiment 1..5> <site 1|2> [cible]",
+			"Offline [cible]  (lecture seule, aperçus sans versement)",
+			"OfflineSimulate <secondes> [cible]  (versement RÉEL dans le profil)",
 			"Story [cible]",
 			"StoryComplete <mission> [cible]",
 			"StoryAck [id = FirstGlow] [cible]",
@@ -1923,6 +1935,63 @@ COMMANDS.StoryReset = function(target: unknown): Reply
 	reply.ok = done
 	reply.error = if done then nil else "refusé (Studio, store _DEV ou en mémoire seulement)"
 	return reply
+end
+
+-- ===== Lot V1-1 : gains hors ligne (DEC-066) =====
+
+COMMANDS.Offline = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return { ok = false, error = "profil non chargé" }
+	end
+	local data = profile.Data
+	local maxSeconds = SummitRules.OfflineMaxSeconds(data.gc, EconomyAlpha.Offline.MaxSeconds)
+	local previews: { [string]: number } = {}
+	for label, seconds in { ["4 min"] = 240, ["1 h"] = 3600, ["3 h"] = 3 * 3600 } do
+		local away = table.clone(data.away)
+		away.departedAt = os.time() - seconds
+		away.wasOpen = true
+		away.teleport = false
+		previews[label] = (OfflineRules.Settle(away, os.time(), maxSeconds)).cents
+	end
+	return {
+		ok = true,
+		away = table.clone(data.away),
+		reference = OfflineService.GetReference(player),
+		maxSeconds = maxSeconds,
+		ratePct = OfflineRules.RatePct(data.away.roles),
+		lastSettlement = OfflineService.GetLastSettlement(player),
+		previewCents = previews,
+		attributes = {
+			cents = player:GetAttribute(ATTR.OfflineIncomeCents),
+			minutes = player:GetAttribute(ATTR.OfflineIncomeMinutes),
+		},
+		v1 = V1Save.Decode(data.v1),
+	}
+end
+
+COMMANDS.OfflineSimulate = function(seconds: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	if typeof(seconds) ~= "number" or seconds ~= seconds or seconds < 0 then
+		return { ok = false, error = "secondes : nombre >= 0 attendu" }
+	end
+	local before = EconomyService.GetBalance(player)
+	local settlement = OfflineService.SimulateAbsenceForDebug(player, seconds)
+	return {
+		ok = settlement ~= nil,
+		error = if settlement then nil else "profil non chargé, session non réglée ou hors Studio",
+		settlement = settlement,
+		before = before,
+		after = EconomyService.GetBalance(player),
+		note = "argent RÉEL : il reste dans le profil DEV (sauvegarde PS5 du créateur) après Save",
+	}
 end
 
 -- ===== Alpha, lot 1 (socle technique) =====
