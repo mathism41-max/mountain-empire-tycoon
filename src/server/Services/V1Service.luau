@@ -33,6 +33,8 @@
 --   V1Service.GetHotelEnv(player): Types/V1.HotelEnv?                      -- VisitorService (+ 4 % d'arrivées)
 --   V1Service.GetAltBarEnv(player): Types/V1.AltBarEnv?                    -- VisitorService (achats au sommet du télésiège)
 --   V1Service.GetSpawnTreehouse / SetSpawnTreehouse(player, on) / GetSpawnCFrame(player)  -- SummitService (SpawnChoose)
+--   V1Service.GetTreehouseFrame(player): CFrame?                           -- pivot de la cabane finie (TreehouseService)
+--   V1Service.ChocolateReady(player, today): boolean / ClaimChocolate(player, today): boolean  -- chocolat d'Émile (V1-3 bis)
 --   V1Service.GetState(player): number?                                    -- `v1`
 --   V1Service.GetDebugState / SetStepsForDebug / ResetForDebug (Studio, MET_Debug)
 -- Attribut Player : V1State (`v1`). ProgressEvent : V1Plate { building, step, plate, count }, PadsChanged.
@@ -656,6 +658,53 @@ function V1Service.GetSpawnCFrame(player: Player): CFrame?
 	local marker = if look.spawnMarker then VillageMarkers.Find(piece, look.spawnMarker) else nil
 	local base = if marker then marker.WorldCFrame else piece:GetPivot() * (look.spawnFallback or CFrame.identity)
 	return base + Vector3.new(0, 3, 0)
+end
+
+-- ===== Cabane finie : repère et chocolat d'Émile (lot V1-3 bis) =====
+
+-- Pivot (au sol, plateforme à 11 studs au-dessus) de l'étape 2 posée ; nil si la cabane n'est pas finie ou pas encore
+-- construite dans la vallée (TreehouseService : « dans la cabane »).
+function V1Service.GetTreehouseFrame(player: Player): CFrame?
+	local session = sessions[player]
+	local data = profileData(player)
+	local config = V1Rules.Config("Treehouse")
+	if session == nil or data == nil or config == nil or not V1Rules.IsDone(v1Of(data), "Treehouse") then
+		return nil
+	end
+	local piece = session.pieces[config.Steps[#config.Steps].Plate]
+	return if piece then piece:GetPivot() else nil
+end
+
+-- Cabane finie et chocolat du jour UTC `today` pas encore reçu.
+function V1Service.ChocolateReady(player: Player, today: number): boolean
+	local data = profileData(player)
+	return data ~= nil and V1Rules.ChocolateReady(v1Of(data), today)
+end
+
+-- Marque le chocolat du jour reçu (jour écrit AVANT que le boost soit donné : « état avant récompense »). Faux si déjà
+-- reçu aujourd'hui, cabane pas finie ou profil absent. Le profil est sauvegardé (MarkDirty).
+function V1Service.ClaimChocolate(player: Player, today: number): boolean
+	local data = profileData(player)
+	if data == nil or not V1Rules.ChocolateReady(v1Of(data), today) then
+		return false
+	end
+	local before = v1Of(data)
+	local after = V1Rules.WithChocolateDay(before, today)
+	if after == before then
+		return false
+	end
+	setV1(player, data, after)
+	return true
+end
+
+-- Studio (MET_Debug "Chocolate reset") : le chocolat d'aujourd'hui redevient disponible.
+function V1Service.ResetChocolateForDebug(player: Player): boolean
+	local data = profileData(player)
+	if not IS_STUDIO or not PlayerDataService.CanResetProfile() or data == nil then
+		return false
+	end
+	setV1(player, data, V1Rules.WithChocolateDay(v1Of(data), 0))
+	return true
 end
 
 -- ===== Hôtel : une nuit payée à chaque aube (lot V1-4) =====

@@ -383,6 +383,49 @@ function V1Rules.WithSpawnTreehouse(v1: number, on: boolean): number
 	return V1Save.Encode(state)
 end
 
+-- ===== Cabane : chocolat d'Émile et coffre de rangement (lot V1-3 bis, CONTENU_V1 §3.4) =====
+
+-- Jour UTC (os.time() // 86 400) d'un instant.
+function V1Rules.UtcDay(now: number): number
+	return math.floor(now / 86400)
+end
+
+-- Chocolat d'Émile (boost Vitesse x2 offert) : cabane FINIE et pas encore reçu aujourd'hui. Un jour sauvegardé
+-- différent d'aujourd'hui (hier, ou jour futur d'une horloge incohérente) rend le chocolat : il sera réécrit à `today`.
+function V1Rules.ChocolateReady(v1: number, today: number): boolean
+	return V1Rules.IsDone(v1, "Treehouse") and V1Save.Decode(v1).chocolateDay ~= today
+end
+
+-- `v1` avec le jour du chocolat (hors format : inchangé).
+function V1Rules.WithChocolateDay(v1: number, day: number): number
+	if typeof(day) ~= "number" or day ~= day or day < 0 or day > V1Save.ChocolateDayMax or day ~= math.floor(day) then
+		return v1
+	end
+	local state = V1Save.Decode(v1)
+	state.chocolateDay = day
+	return V1Save.Encode(state)
+end
+
+-- Zone « dans la cabane » : `offset` = position du personnage dans le repère de la cabane (pivot au sol de la
+-- plateforme) ; cylindre de rayon `radius`, de `minHeight` à `maxHeight` au-dessus du pivot (plateforme à 11 studs).
+function V1Rules.InCabinZone(offset: Vector3, radius: number, minHeight: number, maxHeight: number): boolean
+	local flat = math.sqrt(offset.X * offset.X + offset.Z * offset.Z)
+	return flat <= radius and offset.Y >= minHeight and offset.Y <= maxHeight
+end
+
+-- Coffre de rangement : refus d'un rangement ("Locked" : cabane pas finie ; "Invalid" : pas une décoration ; "Cap" :
+-- coffre plein) ou nil. `isDecor` : catégorie "Decor" du catalogue (jamais un bâtiment, un service ou un repère).
+function V1Rules.StoreRefusal(v1: number, isDecor: boolean, storedCount: number, capacity: number): string?
+	if not V1Rules.IsDone(v1, "Treehouse") then
+		return "Locked"
+	elseif not isDecor then
+		return "Invalid"
+	elseif storedCount >= capacity then
+		return "Cap"
+	end
+	return nil
+end
+
 -- Recette d'une aube (centimes entiers) pour la note `flakes` : 2 754,00 € à 3 flocons et plus, 2 592,00 € à 2,
 -- 2 430,00 € à 1 (24 chambres à 135 €). 0 sans hôtel.
 function V1Rules.HotelNightCents(env: HotelEnv?, flakes: number): number

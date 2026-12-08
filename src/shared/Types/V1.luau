@@ -37,6 +37,7 @@ export type V1State = {
 	barSite: number, -- bits 16-17 : 0 = AltBar_A, 1 = AltBar_B, 2 = AltBar_C
 	treehouseSite: number, -- bits 18-19 : 0 = Treehouse_A, 1 = Treehouse_B, 2 = Treehouse_C
 	spawnTreehouse: boolean, -- bit 20 : apparition à la cabane (cabane achevée seulement)
+	chocolateDay: number, -- bits 21-36 : jour UTC du dernier chocolat d'Émile (0 = jamais ; lot V1-3 bis)
 }
 
 -- ===== Gains hors ligne (CONTENU_V1 §3.7, PHASE4 B1, DEC-066 point 8) =====

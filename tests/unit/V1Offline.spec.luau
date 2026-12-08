@@ -257,7 +257,7 @@ return function(test: TestKit.TestFn)
 	-- ===== Entier `v1` (CONTENU_V1 §3.9) =====
 
 	test("v1 : codage, plaques, emplacements, plafond du format", function()
-		Equal(V1Save.V1Max, 2 ^ 21 - 1)
+		Equal(V1Save.V1Max, 2 ^ 37 - 1, "bits 21-36 : jour du chocolat d'Émile (lot V1-3 bis)")
 		Equal(V1Save.PlateCount, 14)
 		local state = V1Save.Decode(V1Save.V1Max)
 		Equal(state.plates, 2 ^ 14 - 1)
@@ -270,6 +270,7 @@ return function(test: TestKit.TestFn)
 			barSite = 2,
 			treehouseSite = 1,
 			spawnTreehouse = false,
+			chocolateDay = 0,
 		})
 		Equal(value, 2 ^ 14 + 2 * 2 ^ 16 + 2 ^ 18)
 		local decoded = V1Save.Decode(value)
@@ -293,7 +294,7 @@ return function(test: TestKit.TestFn)
 		Equal(typeIssues[1], "type")
 		Equal((V1Save.Sanitize(0 / 0)), 0)
 		Equal((V1Save.Sanitize(-1)), 0)
-		local wide, bitIssues = V1Save.Sanitize(2 ^ 21 + 1)
+		local wide, bitIssues = V1Save.Sanitize(2 ^ 37 + 1)
 		Equal(wide, 1, "bits au-delà du format écartés, plaque gardée")
 		Equal(bitIssues[1], "bits")
 		local badSite, siteIssues = V1Save.Sanitize(3 * 2 ^ 16)

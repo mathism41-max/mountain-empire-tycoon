@@ -265,6 +265,15 @@ local V1Look = {
 	Buildings = { School = SCHOOL, AltBar = ALTBAR, Treehouse = TREEHOUSE, Hotel = HOTEL } :: { [string]: V1BuildingLook },
 	-- Tapis (serveur : collisions `Belt_1..3` qui portent les avatars ; client : lamelles qui défilent).
 	BeltSpeedStuds = 3, -- studs / s (≈ 1,2 m/s, vitesse d'un tapis de débutants)
+	-- Cabane finie (lot V1-3 bis ; serveur, Services/TreehouseService). Chocolat d'Émile : le personnage est « dans la
+	-- cabane » quand il est à moins de ChocolateRadiusStuds du pivot (au sol, plateforme à 11 studs) et entre
+	-- ChocolateMinHeight et ChocolateMaxHeight au-dessus (plateforme et cabane ; pas au pied des sapins).
+	Cabin = table.freeze({
+		ChocolateRadiusStuds = 12,
+		ChocolateMinHeight = 8,
+		ChocolateMaxHeight = 34,
+		PollSeconds = 1, -- contrôle de présence (joueurs dont le chocolat du jour est prêt seulement)
+	}),
 	-- Effets client (Controllers/SchoolController ; aucun réseau). Budgets : au plus 4 élèves et 1 moniteur MOBILES
 	-- (CONTENU_V1 §3.2, pris dans les 15 PNJ mobiles de D3) ; moniteurs et file d'enfants de l'étape 3 au mât.
 	Life = table.freeze({

@@ -119,6 +119,12 @@
 --                                                    ouverte, une seule paie par `jour` ; sans jour : un jour neuf)
 --   D:Invoke("V1Buy", "V1_School1_A", cible?)      -> achat RÉEL (PadService.BuyForDebug : débit, XP, prime, tous les
 --                                                    contrôles sauf la distance)
+-- Lot V1-3 bis (coffre de la cabane et chocolat d'Émile) :
+--   D:Invoke("Chest", cible?)                      -> cabane finie ?, coffre (places), jour du chocolat, prêt ?, dans la cabane ?
+--   D:Invoke("ChestStore", id, cible?)             -> VRAIE Remote DecorStore (cabane finie, décoration de la station)
+--   D:Invoke("ChestRestore", place, x, z, cran, cible?) -> VRAIE Remote DecorRestore (repose GRATUITE, x et z locaux)
+--   D:Invoke("Chocolate", "now"|"reset", cible?)   -> "now" : donne le chocolat (Vitesse x2 de 5 min) sans présence ;
+--                                                    "reset" : le chocolat d'aujourd'hui redevient disponible
 -- Lot V1-G (Guide des Neiges simple, DEC-067) :
 --   D:Invoke("Guide", cible?)                      -> horloge (note, meilleur, compte, visite en cours, rattrapage),
 --                                                    dernière note de la session, APERÇU de la note de l'état actuel
@@ -215,6 +221,7 @@ local SummitService = require(script.Parent.SummitService)
 local VillageService = require(script.Parent.VillageService)
 local V1Service = require(script.Parent.V1Service)
 local OfflineService = require(script.Parent.OfflineService)
+local TreehouseService = require(script.Parent.TreehouseService)
 local GuideService = require(script.Parent.GuideService)
 local LookRules = require(ReplicatedStorage.Shared.Utilities.LookRules)
 
@@ -326,6 +333,10 @@ COMMANDS.Help = function(): Reply
 			"VillageReset [cible]  (village seul, profil intact)",
 			"VillageBuy <n 1..25> [site 1|2] [cible]  (débit et XP réels)",
 			"VillageMove <bâtiment 1..5> <site 1|2> [cible]",
+			"Chest [cible]  (cabane : coffre, jour du chocolat, présence)",
+			"ChestStore <id> [cible]  (VRAIE Remote DecorStore)",
+			"ChestRestore <place> <x> <z> <cran> [cible]  (VRAIE Remote DecorRestore, gratuit)",
+			"Chocolate <now|reset> [cible]  (chocolat d'Émile : Vitesse x2 de 5 min)",
 			"Offline [cible]  (lecture seule, aperçus sans versement)",
 			"OfflineSimulate <secondes> [cible]  (versement RÉEL dans le profil)",
 			"Guide [cible]  (Guide des Neiges : horloge, note en cours, aperçu de la note, sans rien changer)",
@@ -1960,6 +1971,61 @@ COMMANDS.V1Reset = function(target: unknown): Reply
 		return noPlayer(target)
 	end
 	return v1Reply(player, V1Service.ResetForDebug(player), "hors Studio ou profil absent")
+end
+
+-- ===== Contenu V1, lot V1-3 bis (coffre de la cabane, chocolat d'Émile) =====
+
+COMMANDS.Chest = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return TreehouseService.GetDebugState(player)
+end
+
+COMMANDS.ChestStore = function(id: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local dispatched, why = Net.DebugDispatch(Network.Names.DecorStore, player, id)
+	local reply = TreehouseService.GetDebugState(player)
+	reply.dispatched = dispatched
+	reply.dispatchError = why
+	return reply
+end
+
+COMMANDS.ChestRestore = function(slot: unknown, x: unknown, z: unknown, rot: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local dispatched, why = Net.DebugDispatch(Network.Names.DecorRestore, player, slot, x, z, rot)
+	local reply = TreehouseService.GetDebugState(player)
+	reply.dispatched = dispatched
+	reply.dispatchError = why
+	return reply
+end
+
+COMMANDS.Chocolate = function(action: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local reply: Reply
+	if action == "reset" then
+		local done = V1Service.ResetChocolateForDebug(player)
+		reply = TreehouseService.GetDebugState(player)
+		reply.reset = done
+	elseif action == "now" then
+		local given, endsAt = TreehouseService.ClaimChocolateForDebug(player)
+		reply = TreehouseService.GetDebugState(player)
+		reply.given = given
+		reply.endsAt = endsAt
+	else
+		reply = { ok = false, error = 'usage : Chocolate "now"|"reset" [cible]' }
+	end
+	return reply
 end
 
 COMMANDS.V1Night = function(day: unknown, target: unknown): Reply

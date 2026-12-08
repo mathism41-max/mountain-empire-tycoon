@@ -17,6 +17,8 @@
 --   BoostService.GetSpendMultiplier(player): number   -- 2 pendant une Fête, 1 sinon
 --   BoostService.IsActive(player, kind): boolean
 --   BoostService.Grant(player, kind, count): number   -- boosts réellement donnés (stock ou activation)
+--   BoostService.GrantFree(player, kind, seconds): number?  -- activation OFFERTE hors réserve (chocolat d'Émile) : fin
+--                                                   -- du boost (secondes UNIX) ou nil ; "Speed" seulement
 -- Remote : BoostActivate. Attributs Player : BoostStock, PartyEndsAt, SpeedEndsAt, PartyLeftToday.
 
 local Players = game:GetService("Players")
@@ -25,6 +27,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local BoostRules = require(Shared.Utilities.BoostRules)
 local ClientContract = require(Shared.Types.ClientContract)
+local EconomyProgression = require(Shared.Config.EconomyProgression)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local Refonte = require(Shared.Types.Refonte)
@@ -102,6 +105,32 @@ function BoostService.Grant(player: Player, kind: string, count: number): number
 		store(player, data, out)
 	end
 	return given
+end
+
+-- Lot V1-3 bis (chocolat d'Émile) : active tout de suite `seconds` de Vitesse sans toucher à la réserve ni au plafond
+-- quotidien de la Fête (la Vitesse n'en a pas). Prolonge le boost en cours, au plus MaxRemainingSeconds restantes (le
+-- surplus est perdu). Aucune Fête, aucun argent, aucun Robux (D11). Renvoie la nouvelle fin, nil si refusé.
+function BoostService.GrantFree(player: Player, kind: string, seconds: number): number?
+	local boosts, data = boostsOf(player)
+	if
+		boosts == nil
+		or kind ~= "Speed"
+		or typeof(seconds) ~= "number"
+		or seconds ~= seconds
+		or seconds < 1
+		or seconds > 3600
+	then
+		return nil
+	end
+	local now = os.time()
+	local config = EconomyProgression.Boosts.Speed
+	local from = math.max(now, BoostRules.EndsAt(boosts, "Speed"))
+	local endsAt = math.min(from + math.floor(seconds), now + config.MaxRemainingSeconds)
+	local out = table.clone(boosts)
+	out.stock = table.clone(boosts.stock)
+	out.speedEndsAt = math.max(endsAt, boosts.speedEndsAt)
+	store(player, data, out)
+	return out.speedEndsAt
 end
 
 local function onBoostActivate(player: Player, kindArg: unknown)

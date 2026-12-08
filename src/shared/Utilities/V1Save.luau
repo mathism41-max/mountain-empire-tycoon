@@ -3,16 +3,18 @@
 -- Aucun service ni Instance : testé par tests/unit/V1Offline.spec. Appelé par Types/PlayerData (migration v12 -> v13,
 -- assainissement). Contrats : Types/V1.
 --
--- Disposition (un seul entier, 7 chiffres au plus en JSON) :
+-- Disposition (un seul entier, 12 chiffres au plus en JSON ; 7 avant le chocolat d'Émile) :
 --   bits 0 à 13  : plaques (bit n-1 = Types/V1.Plates[n])
 --   bit 14       : école sur School_B          bit 15 : hôtel sur Hotel_B
 --   bits 16-17   : emplacement du bar (0 = A, 1 = B, 2 = C)
 --   bits 18-19   : emplacement de la cabane (0 = A, 1 = B, 2 = C)
 --   bit 20       : apparition à la cabane
---   Au plus 2^21 - 1 = 2 097 151.
+--   bits 21-36   : jour UTC (os.time() // 86 400, 0 = jamais) du dernier chocolat d'Émile reçu à la cabane (lot V1-3 bis :
+--                  boost Vitesse offert une fois par jour réel ; +5 octets au pire cas, aucun autre champ de profil).
+--   Au plus 2^37 - 1 = 137 438 953 471.
 -- Assainissement (Sanitize, même esprit que VillageRules) : absent -> 0 SANS correction (profil d'avant la V1) ;
 -- valeur illisible (non-nombre, NaN, négative, non entière, >= 2^53) -> 0 ("type") ; entier au-delà du format : bits
--- 21 et plus écartés ("bits") ; emplacement 3 (inexistant) -> A ("site") ; apparition à la cabane sans la cabane
+-- 37 et plus écartés ("bits") ; emplacement 3 (inexistant) -> A ("site") ; apparition à la cabane sans la cabane
 -- achevée -> retirée ("spawn"). Une plaque sans l'étape précédente est GARDÉE (on ne retire jamais un achat) et
 -- signalée ("orphan"). Jamais de remboursement.
 
@@ -30,7 +32,9 @@ local HOTEL_B = 2 ^ 15
 local BAR_UNIT = 2 ^ 16
 local TREEHOUSE_UNIT = 2 ^ 18
 local SPAWN_BIT = 2 ^ 20
-local V1_MAX = 2 ^ 21 - 1
+local CHOCOLATE_UNIT = 2 ^ 21
+local CHOCOLATE_DAY_MAX = 2 ^ 16 - 1
+local V1_MAX = 2 ^ 37 - 1
 
 local INDEX_OF: { [string]: number } = {}
 for index, id in V1.Plates do
@@ -41,6 +45,7 @@ local V1Save = {}
 
 V1Save.V1Max = V1_MAX
 V1Save.PlateCount = PLATE_COUNT
+V1Save.ChocolateDayMax = CHOCOLATE_DAY_MAX
 
 local function isInteger(value: unknown, min: number, max: number): boolean
 	return typeof(value) == "number" and value == value and value == math.floor(value) and value >= min and value <= max
@@ -59,6 +64,7 @@ function V1Save.Decode(v1: number): V1State
 		barSite = (value // BAR_UNIT) % 4,
 		treehouseSite = (value // TREEHOUSE_UNIT) % 4,
 		spawnTreehouse = (value // SPAWN_BIT) % 2 == 1,
+		chocolateDay = (value // CHOCOLATE_UNIT) % 65536,
 	}
 end
 
@@ -67,12 +73,14 @@ function V1Save.Encode(state: V1State): number
 	local plates = if isInteger(state.plates, 0, PLATE_LIMIT - 1) then state.plates else 0
 	local bar = if isInteger(state.barSite, 0, 2) then state.barSite else 0
 	local treehouse = if isInteger(state.treehouseSite, 0, 2) then state.treehouseSite else 0
+	local day = if isInteger(state.chocolateDay, 0, CHOCOLATE_DAY_MAX) then state.chocolateDay else 0
 	return plates
 		+ (if state.schoolSiteB then SCHOOL_B else 0)
 		+ (if state.hotelSiteB then HOTEL_B else 0)
 		+ bar * BAR_UNIT
 		+ treehouse * TREEHOUSE_UNIT
 		+ (if state.spawnTreehouse then SPAWN_BIT else 0)
+		+ day * CHOCOLATE_UNIT
 end
 
 function V1Save.HasPlate(v1: number, id: V1PlateId): boolean

@@ -133,6 +133,9 @@ local PlayerAttributes = table.freeze({
 	V1State = "V1State", -- number : entier `v1` du profil (Utilities/V1Save.Decode : plaques V1, sites)
 	SchoolStudents = "SchoolStudents", -- number : élèves passés au tapis de l'école sur les 60 dernières secondes
 	ThirdSlopeGoal = "ThirdSlopeGoal", -- string : "" | "Open" (télésiège posé, objectif 3e piste) | "Done"
+	-- Cabane, lot V1-3 bis (TreehouseService ; contrat : Types/V1). Lecture seule côté client.
+	ChocolateReady = "ChocolateReady", -- boolean : cabane finie ET chocolat d'Émile du jour pas encore reçu
+	ChestContents = "ChestContents", -- string : genres rangés dans le coffre de la cabane, séparés par « , » (ordre des places) ; "" = vide
 })
 
 -- Refonte : bouton au sol (Model Station/Pad_<PadId>, PadService, B2). Lecture seule côté client : l'état « trop cher /
@@ -406,6 +409,9 @@ export type ActionResult = {
 	block: string?, -- SummitBuy : identifiant du bloc (Config/EconomySummit)
 	site: number?, -- SummitBuy / SummitMove : site du chalet (1 = A, 2 = B) ; VillageMove : site visé
 	building: number?, -- VillageMove : rang du grand bâtiment (Config/EconomyVillage.TwoSiteBuildings)
+	-- Coffre de la cabane (lot V1-3 bis, TreehouseService) : DecorStore / DecorRestore.
+	slot: number?, -- place du coffre (rangement : la nouvelle place ; repose : la place demandée)
+	stored: number?, -- décorations dans le coffre après l'action (sur Limits.Alpha.MaxStoredDecor)
 }
 
 -- Grand chalet du sommet (SummitService) : Models posés dans Station/Summit. Bloc : Model « Block_<id> » (pivot =

@@ -151,7 +151,7 @@ export type EncodedPlayerData = {
 	daily: { [string]: any },
 	gc: number, -- v11 : entier 0..2^31 - 1 (SummitRules)
 	vg: number, -- v12 : entier 0..2^31 - 1 (VillageRules)
-	v1: number, -- v13 : entier 0..2^21 - 1 (V1Save)
+	v1: number, -- v13 : entier 0..2^37 - 1 (V1Save ; bits 21-36 : jour du chocolat d'Émile, lot V1-3 bis)
 	createdAt: number,
 	lastSavedAt: number,
 	lastLogoutAt: number,

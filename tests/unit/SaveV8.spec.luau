@@ -722,9 +722,11 @@ return function(test: TestKit.TestFn)
 		data.progress.records.copies.Summit = SummitRules.BlockCount
 		-- Village (v12, DEC-062) : plafond du FORMAT (25 plaques, 5 sites B, ouvert : 10 chiffres).
 		data.vg = VillageRules.VgMax
-		-- Contenu de la V1 (v13, DEC-066, CONTENU_V1 §3.9) : plafond du FORMAT (14 plaques, sites, apparition : 7 chiffres).
+		-- Contenu de la V1 (v13, DEC-066, CONTENU_V1 §3.9) : plafond du FORMAT (14 plaques, sites, apparition, jour du
+		-- chocolat d'Émile sur 16 bits : 12 chiffres, soit +5 octets ; lot V1-3 bis).
 		-- La référence hors ligne (away.refCents) est déjà au garde-fou relevé (15 000 €/min) ci-dessus.
-		-- Pire cas de JEU (emplacements 2 au plus, le 3 n'existe pas) : 7 chiffres comme le plafond du format.
+		-- Pire cas de JEU (emplacements 2 au plus, le 3 n'existe pas ; jour du chocolat au maximum) : 12 chiffres comme
+		-- le plafond du format.
 		local v1GameMax = V1Save.Encode({
 			plates = 2 ^ V1Save.PlateCount - 1,
 			schoolSiteB = true,
@@ -732,6 +734,7 @@ return function(test: TestKit.TestFn)
 			barSite = 2,
 			treehouseSite = 2,
 			spawnTreehouse = true,
+			chocolateDay = V1Save.ChocolateDayMax,
 		})
 		Equal(#tostring(v1GameMax), #tostring(V1Save.V1Max), "même nombre de chiffres que le plafond du format")
 		data.v1 = v1GameMax

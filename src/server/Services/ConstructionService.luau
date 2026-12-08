@@ -111,6 +111,13 @@
 --   ConstructionService.SetMoveBusyCheck(check)                       -- une seule fois (GroomerService.Init, S6-03)
 --   ConstructionService.Remove(player, id): (boolean, ActionError?, number?, BuildingRecord?)
 --       3e valeur : remboursement en centimes
+--   ConstructionService.DetachDecor(player, id): (boolean, ActionError?, BuildingRecord?)   -- TreehouseService seulement
+--       coffre de la cabane (V1-3 bis) : décoration RETIRÉE sans remboursement (objet et modèle ; le prix payé part dans le
+--       coffre avec l'enregistrement renvoyé) ; refus "Invalid" si ce n'est pas une décoration de SA station
+--   ConstructionService.PlaceStoredDecor(player, stored, x, z, rot, fineRot): (boolean, ActionError?, BuildingRecord?)
+--       TreehouseService seulement : repose GRATUITE d'une décoration rangée (aucun débit ni cadeau consommé, prix payé,
+--       cadeau et couleurs d'origine gardés) ; mêmes contrôles de pose qu'une décoration (zone, emplacement, allée,
+--       chevauchement, plafond, avatars, sol) ; le client ne fournit jamais de prix
 --   ConstructionService.GetBuildings(player): { BuildingRecord }?   -- copie
 --   ConstructionService.Upgrade(player, id): (boolean, ActionError?, number? cost, BuildingRecord?)
 --   ConstructionService.UpgradeAny(player, id): (boolean, ActionError?, number? cost, string? kind, number? level)
@@ -310,12 +317,16 @@ end
 
 -- ===== API publique =====
 
+-- Décoration du coffre de la cabane qu'on repose (Types/Alpha.StoredDecor).
+type StoredDecor = { kind: string, paid: number, gifted: boolean, colors: { number } }
+
 -- Options d'une pose particulière (nil : pose normale).
 type PlaceOptions = {
 	legacyClearance: boolean?, -- MET_Debug "PlaceLegacy" : sans SpawnArea ni OnAvatar
 	price: number?, -- réparation d'un vestige : prix (centimes) de Config/Economy.Heritage au lieu du catalogue
 	replaces: string?, -- réparation : vestige remplacé par l'objet posé
 	pad: boolean?, -- refonte B2 : pose d'un bouton au sol (prix du bouton, débit "Pad", sans portée ni étoiles)
+	stored: StoredDecor?, -- V1-3 bis : repose gratuite d'une décoration du coffre (prix payé, cadeau, couleurs gardés)
 }
 
 -- Pose. `legacyClearance` (MET_Debug "PlaceLegacy", Studio seulement) : SANS les contrôles SpawnArea et
@@ -334,6 +345,7 @@ local function place(
 	local fromPad = options ~= nil and options.pad == true
 	local priceOverride = if options then options.price else nil
 	local replaces = if options then options.replaces else nil
+	local restored = if options then options.stored else nil
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
 		return false, "NotLoaded", nil, nil
@@ -349,12 +361,15 @@ local function place(
 		return false, "Invalid", nil, nil
 	end
 	local spec = Buildings.Specs[kind :: string]
+	if restored ~= nil and spec.category ~= "Decor" then
+		return false, "Invalid", nil, nil -- le coffre ne garde que des décorations
+	end
 	local r = rot :: number
 	local fine: number = if typeof(fineRot) == "number" then fineRot else 0
 	local p = BuildGeometry.SnapPoint(Vector2.new(x :: number, z :: number))
 	-- B6 : la pose libre (Remote BuildPlace, options nil) est réservée aux décors, au pas de 45°, hors des
 	-- emplacements et des allées. Bâtiments : BuildAtSpot. (Réparation, MET_Debug "PlaceLegacy" : inchangés.)
-	if options == nil then
+	if options == nil or restored ~= nil then
 		if spec.placement ~= "Decor" then
 			return false, "SpotInvalid", nil, spec.cost
 		end
@@ -374,8 +389,11 @@ local function place(
 		return false, "Locked", nil, 0
 	end
 	-- Jalon 5 : décoration offerte en attente -> pose gratuite (fonds non vérifiés), marquée gifted.
-	local useGift = priceOverride == nil and spec.category == "Decor" and data.giftsPending > 0
-	local price = if priceOverride ~= nil then priceOverride elseif useGift or landmark then 0 else spec.cost
+	local useGift = priceOverride == nil and restored == nil and spec.category == "Decor" and data.giftsPending > 0
+	local price = if priceOverride ~= nil
+		then priceOverride
+		elseif useGift or landmark or restored ~= nil then 0
+		else spec.cost
 	-- Réparation d'un vestige : fonds contrôlés au prix de la réparation (CheckPlacement lit le prix du catalogue).
 	if priceOverride ~= nil and data.cents < priceOverride then
 		return false, "Funds", nil, priceOverride
@@ -386,7 +404,7 @@ local function place(
 		stationOpen = StationService.IsOpen(player),
 		-- tranche B : garage de la dameuse débloqué à Economy.Groomer.UnlockStars (bouton au sol : ordre du Réveil)
 		stars = if fromPad then math.huge else data.stars,
-		balance = if useGift or landmark or priceOverride ~= nil then nil else data.cents,
+		balance = if useGift or landmark or priceOverride ~= nil or restored ~= nil then nil else data.cents,
 		checkReach = not fromPad, -- bouton au sol : le joueur est sur la plaque, l'objet à son emplacement fixe
 		reachFrom = ValleyService.GetCharacterLocal(player),
 		-- Critère 19c : zone d'apparition (R1), avatars présents (R2), sol sous le centre et les 4 coins (R3).
@@ -411,13 +429,16 @@ local function place(
 			z = p.Y,
 			rot = r,
 			level = 1,
-			paid = price,
-			gifted = useGift or landmark,
-			colors = table.create(Limits.ColorSlots, 0),
+			paid = if restored then restored.paid else price,
+			gifted = useGift or landmark or (restored ~= nil and restored.gifted),
+			colors = if restored then table.clone(restored.colors) else table.create(Limits.ColorSlots, 0),
 			fineRot = fine,
 		}
 		return newRecord
 	end, function(): boolean
+		if restored ~= nil then
+			return true -- repose gratuite depuis le coffre : l'argent a déjà été payé (ni créé, ni détruit)
+		end
 		if landmark then
 			return true -- repère offert : aucun débit (droit permanent, non consommé)
 		end
@@ -486,6 +507,59 @@ function ConstructionService.PlaceLegacyForDebug(
 	end
 	local ok, refusal, record, cost = place(player, kind, x, z, rot, nil, { legacyClearance = true })
 	return ok, refusal, record, cost
+end
+
+-- Coffre de la cabane (V1-3 bis ; TreehouseService, qui a vérifié la cabane, la capacité et la propriété) : retire une
+-- décoration de SA station SANS la rembourser (le prix payé voyage avec l'enregistrement renvoyé). Synchrone : objet
+-- retiré puis modèle détruit ; sauvegarde demandée ; BuildingsChanged (beauté recalculée).
+function ConstructionService.DetachDecor(player: Player, id: unknown): (boolean, ActionError?, BuildingRecord?)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false, "NotLoaded", nil
+	end
+	local index, state = ownValley(player)
+	if index == nil or state == nil then
+		return false, "NotOwner", nil
+	end
+	if state.quarantine ~= nil then
+		return false, "Maintenance", nil
+	end
+	if not Guard.Integer(id, 1, Limits.MaxId) then
+		return false, "Invalid", nil
+	end
+	local buildings = profile.Data.station.buildings
+	for position, candidate in buildings do
+		if candidate.id == id then
+			local spec = Buildings.Specs[candidate.kind]
+			if spec == nil or spec.category ~= "Decor" then
+				return false, "Invalid", nil
+			end
+			table.remove(buildings, position)
+			local model = state.models[candidate.id]
+			state.models[candidate.id] = nil
+			if model then
+				model:Destroy()
+			end
+			PlayerDataService.MarkDirty(player)
+			ConstructionService.BuildingsChanged:Fire(player)
+			return true, nil, candidate
+		end
+	end
+	return false, "Invalid", nil
+end
+
+-- Coffre de la cabane : repose gratuite (voir l'en-tête). `stored` : copie de l'entrée du coffre déjà retirée de la liste
+-- par l'appelant (remise si le refus est renvoyé).
+function ConstructionService.PlaceStoredDecor(
+	player: Player,
+	stored: StoredDecor,
+	x: unknown,
+	z: unknown,
+	rot: unknown,
+	fineRot: unknown
+): (boolean, ActionError?, BuildingRecord?)
+	local ok, refusal, record = place(player, stored.kind, x, z, rot, fineRot, { stored = stored })
+	return ok, refusal, record
 end
 
 -- Réparation d'un vestige d'Émile (HeritageService seulement, qui a vérifié le vestige avec HeritageRules) : pose
