@@ -64,3 +64,13 @@ Ce document est à lire en premier si le fil s'arrête. Il s'appuie sur la spec 
 - Play : `RunAll` **60 specs, 792 réussis, 0 échoué**. `MET_Debug Story` sur le profil DEV : chapitre 2, Ch02M1 et Ch02M2 ouverts (vraie progression, gardée).
 - **Rojo** : le serveur a planté pendant la session (fichier temporaire supprimé) puis a été relancé ; les sources client de Studio diffèrent de quelques octets de celles du disque (Strings, StoryHud, StoryJournal). **Avant de publier, Mathis clique Connect dans le plugin Rojo.**
 - À faire ensuite : parcours complet `StoryComplete` Ch02M1 → Ch07M3 en Play (vérifier l'ordre des messages, le HUD, le journal) ; relecture narrative des textes adaptés ; valeurs `Tuning` et XP des 29 missions (économie) ; `MarcelLine.Say` (Lead) ; question Q-A (palier du chapitre 7) ; texte `Strings.Heritage.Locked.OldChairlift` (« chapitre 3 ») à corriger ; 7 cinématiques des chapitres non codées.
+
+## Reprise (2026-12-08 10 h 40 UTC, limite hebdo à 98 %)
+
+État : étape 1 des retours PS5 FAITE et vérifiée en Play (797/797, place v291, publiable) : bug d'affichage des pastilles (b86b14b), barrières d'arrivée retirées (d6b30de), journal et barre du village (5b6f0dd).
+Ordre validé par le créateur (« étape par étape ») :
+1. ✓ correctifs ci-dessus ;
+2. Embellir (DEC-070, docs/design/VILLAGE_EMBELLIR.md) + poste de secours niv. 1→3 + patineurs de la patinoire : l'Art a été lancé (guichet niv. 2, buvette niv. 2, café, restaurant ; photos du créateur dans le dossier tool-results de la session). Vérifier `git log` : ce qui est commité par l'Art (FBX, fiches) ; puis envoi Open Cloud + FinishImport + finish_*.luau (même méthode que c0aff85), puis Lead : champ `ve`, plaques Embellir, niveaux du poste de secours, patineurs ; ui-ux : textes ;
+3. montée en beauté du téléski d'Émile (planches 04 et 66, PALIERS_VISUELS.md) ;
+4. ensuite seulement : niveaux et beauté du télésiège (planche 67), en attente d'accord.
+Question ouverte : avancer Rink2 (chalet des patins, plaque 21/25) plus tôt dans l'ordre ? (patinoire « bloquée » en chantier, comportement voulu).
