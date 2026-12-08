@@ -49,6 +49,7 @@ export type Drive = {
 	lateral: number, -- -1..1, décalage latéral visuel
 	lastStep: number,
 	doneAt: number?,
+	speedBonus: number?, -- 2026-12-08 : arbre « GroomerSpeed » (0..0,25), +x % de vitesse
 }
 
 local GroomerRules = {}
@@ -142,8 +143,9 @@ function GroomerRules.SectionCount(lengthMeters: number): number
 	return SnowRules.SectionCount(lengthMeters)
 end
 
-function GroomerRules.NewDrive(lengthMeters: number, now: number): Drive
+function GroomerRules.NewDrive(lengthMeters: number, now: number, speedBonus: number?): Drive
 	return {
+		speedBonus = math.clamp(speedBonus or 0, 0, 0.25),
 		phase = "Boarding",
 		startedAt = now,
 		boardEnd = now + GROOMER.BoardSeconds,
@@ -202,7 +204,8 @@ function GroomerRules.Step(drive: Drive, now: number): { number }
 	local dt = math.clamp(to - from, 0, GroomerRules.MaxStepSeconds)
 	drive.lastStep = math.max(drive.lastStep, now)
 	if dt > 0 then
-		drive.progress = math.min(drive.total, drive.progress + dt * GROOMER.SpeedMps)
+		local speed = GROOMER.SpeedMps * (1 + (drive.speedBonus or 0))
+		drive.progress = math.min(drive.total, drive.progress + dt * speed)
 	end
 	local passed = GroomerRules.PassedCount(drive.sectionCount, drive.total, drive.progress)
 	local groomed = GroomerRules.NewSections(drive.sectionCount, drive.passed, passed)
