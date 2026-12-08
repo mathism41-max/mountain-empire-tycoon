@@ -54,8 +54,12 @@ local function chairSections(data: PlayerData.PlayerData): number
 	return if lines then count(lines[EconomySummit.GateLine]) else 0
 end
 
--- Toutes les grandeurs, à l'instant `now` (os.time() du serveur).
-function StoryFacts.Of(data: PlayerData.PlayerData, now: number): Facts
+-- Toutes les grandeurs, à l'instant `now` (os.time() du serveur). `cycleNow` : horloge du CYCLE jour / nuit du
+-- serveur (os.time() + DayCycleService.GetOffset() : la même que le ciel, la dameuse et le HUD) ; absent : `now`.
+-- U0-B (P1, QA 2026-12-09) : Night suivait os.time() seul, donc une nuit forcée (bouton admin « Nuit », MET_Debug
+-- DayCycleSkip) ne comptait pas pour l'histoire. Seul Night lit `cycleNow` ; Party et CabinToday restent sur l'heure
+-- réelle `now` (fin de Fête et jour UTC sont sauvegardés en os.time()).
+function StoryFacts.Of(data: PlayerData.PlayerData, now: number, cycleNow: number?): Facts
 	local benches, lights = 0, 0
 	for _, building in data.station.buildings do
 		if building.kind == BENCH then
@@ -86,7 +90,7 @@ function StoryFacts.Of(data: PlayerData.PlayerData, now: number): Facts
 		Benches = benches,
 		Lights = lights,
 		Slopes = #slopes,
-		Night = flag(DayCycleRules.State(now).phase == "Night"),
+		Night = flag(DayCycleRules.State(cycleNow or now).phase == "Night"),
 		Party = flag(count(data.boosts.partyEndsAt) > now),
 		Skiers = count(data.stats.skiersWelcomed),
 		MinSnow = math.floor(minSnow),

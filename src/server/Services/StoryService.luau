@@ -58,6 +58,7 @@ local StoryRules = require(Shared.Utilities.StoryRules)
 local StoryTypes = require(Shared.Types.Story)
 
 local CinematicService = require(script.Parent.CinematicService)
+local DayCycleService = require(script.Parent.DayCycleService)
 local EconomyService = require(script.Parent.EconomyService)
 local GuideService = require(script.Parent.GuideService)
 local HeritageService = require(script.Parent.HeritageService)
@@ -122,7 +123,8 @@ local function inputOf(profile: PlayerDataService.Profile, session: Session?): S
 		heritage = data.heritage,
 		now = now,
 		pads = data.onboarding.pads,
-		facts = StoryFacts.Of(data, now),
+		-- U0-B (P1) : nuit lue sur l'horloge du cycle (décalage admin / DayCycleSkip compris), comme le ciel.
+		facts = StoryFacts.Of(data, now, now + DayCycleService.GetOffset()),
 		opened = if session then session.opened else {},
 	}
 end
