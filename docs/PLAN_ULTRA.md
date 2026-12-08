@@ -47,7 +47,7 @@ Chaque point a ma recommandation. Les points 1 à 4 bloquent le début ; les aut
 |---|---|
 | 2 agents au plus, Sonnet pour les petites tâches | **4 couloirs** en parallèle, Opus effort haut partout |
 | Test Play seulement aux jalons | **Play à la fin de chaque lot** + `RunAll` |
-| Relecture QA parfois | **Relecture par un 2e agent** avant chaque feu vert (QA pour le code, Lead pour l'interface, Studio Director pour l'Art) |
+| Relecture QA parfois | **Relecture par un 2e agent pour les systèmes sensibles seulement** (sauvegarde, argent, missions, boutique) ; rien pour les textes, couleurs, sons (DEC-071 point 5) |
 | Un chantier à la fois | Chaque lot dans **son worktree**, fusion dans `prototype-d3` après Play vert : le jeu reste **publiable à tout moment** |
 
 **Les 4 couloirs**
