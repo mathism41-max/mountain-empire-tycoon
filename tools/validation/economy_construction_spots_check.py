@@ -12,6 +12,8 @@ Python 3 standard, sans dépendance. Tout est LU dans la Config (lecture seule, 
 - src/server/Services/PadService.luau : table SPOT_ALIAS (ancien nom de place -> emplacement), contrôle 9.
 Restent propres au script : noms affichés des familles, repère de façade de chaque famille, réserves qui ne sont pas
 des objets de la Config (guichet, file, pied des pistes, terrasse de la buvette, Spawn) et lieux de beauté.
+2026-12-08 (V1-2) : terrain des débutants (SchoolGround, lu dans la Config) = réserve ; façade de l'école vers son
+centre ; limite au guichet 160 m pour l'école seulement.
 2026-12-07 (B6, demande du Lead) : lecture des emplacements dans la Config au lieu d'une copie ; contrôle 9 sur la
 chaîne réelle bouton -> emplacement ; réserve du vieux télésiège lue dans Heritage (x = -125).
 
@@ -28,8 +30,9 @@ Contrôles (« toujours harmonieux » = vrai pour TOUTES les combinaisons de cho
 4. Aucun emplacement sur un objet fixe ou une réserve (guichet, file, buvette, panneau d'accueil, Spawn, clôture
    d'Émile, pied des pistes, gare aval du télésiège, décors posés par les boutons, vestiges) : écart >= 2 m.
 5. Aucun emplacement sur une allée des skieurs (6 m de large) : écart >= 1 m au bord de l'allée.
-6. Façade tournée vers son repère (place du guichet, route, pistes) : cos(angle) >= 0,5.
-7. Compacité : chaque emplacement du front de neige à 130 m au plus du guichet.
+6. Façade tournée vers son repère (place du guichet, route, pistes ; centre du terrain des débutants pour l'école) :
+   cos(angle) >= 0,5.
+7. Compacité : chaque emplacement du front de neige à 130 m au plus du guichet (160 m pour l'école, V1-2).
 8. Décor libre : surface décorable du front de neige (hors emplacements, allées, réserves) >= 70 % de la zone ;
    beauté : pour chaque emplacement de la location, >= 600 m² décorables comptés pour la location (lieu le plus
    proche à moins de 30 m, GDD §10.3).
@@ -66,13 +69,14 @@ FAMILY_INFO = {
     "Groomer": ("Garage de la dameuse", "up"),
     "Shop": ("Petit commerce", "place"),
     "Sled": ("Piste de luge des enfants", "down"),
-    "School": ("École de ski", "place"),
+    "School": ("École de ski", "ground"),  # V1-2 : façade vers le centre du terrain des débutants (SchoolGround)
     "Hotel": ("Hôtel", "down"),
     "AltBar": ("Bar d'altitude", "slopes"),
     "Treehouse": ("Cabane dans les arbres", "slopes"),
     "Summit": ("Grand chalet du sommet", "down"),
 }
 PLACE = (20.0, -70.0)  # place du guichet (devant le comptoir, la file)
+MAX_COUNTER_DIST = {"default": 130.0, "School": 160.0}  # m ; V1-2 : l'école est au pied de son terrain, à l'ouest
 
 # Réserves qui ne sont pas des objets de la Config (rectangles min x, min z, max x, max z en m). Spec §3.1.
 # Les vestiges d'Émile (Heritage) et la gare aval du télésiège (Lines.EmileChair) sont ajoutés à la lecture.
@@ -135,7 +139,13 @@ def read_template():
     spm = float(re.search(r'ValleyTemplate\.SpotStudsPerMeter\s*=\s*' + NUM, src)[1])
     chair = re.search(r'EmileChair\s*=\s*table\.freeze\(\{[^}]*?bottom\s*=\s*Vector2\.new\(' + NUM + r',\s*' + NUM
                       + r'\)', src, re.S)
-    return dict(zones=zones, spots=spots, spawn=(float(spawn[1]), float(spawn[2])),
+    sg = re.search(r'ValleyTemplate\.SchoolGround\s*=\s*table\.freeze\(\{\s*x\s*=\s*' + NUM + r',\s*z\s*=\s*' + NUM
+                   + r',\s*rot\s*=\s*\d+,\s*size\s*=\s*Vector2\.new\(' + NUM + r',\s*' + NUM + r'\)', src)
+    school_ground = None
+    if sg:  # rectangle (m) = centre ± taille(studs) / SpotStudsPerMeter / 2 (cran 0)
+        gx, gz, gw, gd = (float(sg[i]) for i in (1, 2, 3, 4))
+        school_ground = (gx - gw / spm / 2, gz - gd / spm / 2, gx + gw / spm / 2, gz + gd / spm / 2)
+    return dict(zones=zones, school_ground=school_ground, spots=spots, spawn=(float(spawn[1]), float(spawn[2])),
                 bounds=(float(bmin[1]), float(bmin[2]), float(bmax[1]), float(bmax[2])),
                 emplacements=emplacements, families=families, alleys=alleys, alley_half=half, studs_per_meter=spm,
                 chair_bottom=(float(chair[1]), float(chair[2])) if chair else None)
@@ -284,6 +294,11 @@ def main():
     print("\n=== 4. Objets fixes et réserves (écart ≥ 2 m) ===")
     reserves = dict(RESERVES)
     reserves.update(read_heritage(SPM))
+    sgr = tpl["school_ground"]
+    chk("terrain des débutants lu dans ValleyTemplate.SchoolGround (x -150 à -110, z -86 à -26)",
+        sgr is not None and all(abs(a - b) < 0.01 for a, b in zip(sgr, (-150, -86, -110, -26))), f"{sgr}")
+    if sgr:
+        reserves["terrain des débutants (ValleyTemplate.SchoolGround)"] = sgr
     cx = tpl["chair_bottom"][0]
     reserves[f"gare aval du télésiège (Lines.EmileChair, x = {cx:g})"] = (cx - CHAIR_FOOT_HALF, -15, cx + CHAIR_FOOT_HALF, -3)
     chair_res = [k for k in reserves if k.startswith("Vieux télésiège")]
@@ -322,6 +337,8 @@ def main():
     for s in SPOTS:
         fx, fz = FACADE[s[4]]
         look = FAMILY_INFO[s[1]][1]
+        if look == "ground":
+            look = ((sgr[0] + sgr[2]) / 2, (sgr[1] + sgr[3]) / 2)  # centre du terrain des débutants
         look = PLACE if look == "place" else look
         if look == "up":
             tx, tz = 0, 1
@@ -337,10 +354,11 @@ def main():
             bad.append(f"{s[0]} cos {c:.2f}")
     chk("façades", not bad, "; ".join(bad))
 
-    print("\n=== 7. Compacité : ≤ 130 m du guichet ===")
+    print("\n=== 7. Compacité : ≤ 130 m du guichet (école : 160 m) ===")
     counter = tpl["spots"]["Counter"]
     far = [(s[0], math.hypot(s[2] - counter[0], s[3] - counter[1])) for s in SPOTS if s[7] == "Front"]
-    chk("front de neige", all(d <= 130 for _, d in far), ", ".join(f"{i} {d:.0f} m" for i, d in far))
+    lim = lambda i: MAX_COUNTER_DIST.get(i.split("_")[0], MAX_COUNTER_DIST["default"])
+    chk("front de neige", all(d <= lim(i) for i, d in far), ", ".join(f"{i} {d:.0f} m (max {lim(i):g})" for i, d in far))
 
     print("\n=== 8. Décor libre et beauté (grille de 1 m) ===")
     x0, z0, x1, z1 = building
