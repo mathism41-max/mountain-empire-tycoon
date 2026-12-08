@@ -1,0 +1,115 @@
+{
+ "name": "MET_Village_Rescue_3",
+ "triangles": 4716,
+ "parts": {
+  "MET_Village_Rescue_3_Anchor": 8,
+  "MET_Village_Rescue_3_Concrete": 208,
+  "MET_Village_Rescue_3_Cross_White": 48,
+  "MET_Village_Rescue_3_FabricCream": 44,
+  "MET_Village_Rescue_3_Glass": 192,
+  "MET_Village_Rescue_3_Iron": 234,
+  "MET_Village_Rescue_3_Light": 36,
+  "MET_Village_Rescue_3_Orange": 6,
+  "MET_Village_Rescue_3_PisteRed": 34,
+  "MET_Village_Rescue_3_Red": 176,
+  "MET_Village_Rescue_3_Roof": 282,
+  "MET_Village_Rescue_3_Sign_WoodLight": 44,
+  "MET_Village_Rescue_3_Snow": 758,
+  "MET_Village_Rescue_3_SnowShade": 238,
+  "MET_Village_Rescue_3_Steel": 116,
+  "MET_Village_Rescue_3_Stone": 120,
+  "MET_Village_Rescue_3_Timber": 360,
+  "MET_Village_Rescue_3_White": 600,
+  "MET_Village_Rescue_3_WoodDark": 84,
+  "MET_Village_Rescue_3_WoodLight": 1128
+ },
+ "size_studio": [
+  32.0,
+  30.0,
+  24.0
+ ],
+ "markers": {
+  "Lights_CrossRoof": [
+   -0.089,
+   18.334,
+   3.9
+  ],
+  "Lights_Cross": [
+   -5.0,
+   14.8,
+   -4.9
+  ],
+  "Lights_1": [
+   -8.25,
+   4.8,
+   -4.45
+  ],
+  "Sign": [
+   -5.0,
+   7.98,
+   -5.3
+  ],
+  "Smoke_1": [
+   -1.0,
+   21.0,
+   7.5
+  ],
+  "Lights_2": [
+   5.85,
+   6.05,
+   -2.85
+  ],
+  "Garage_1": [
+   5.85,
+   0.0,
+   -5.4
+  ],
+  "Lights_3": [
+   11.15,
+   6.05,
+   -2.85
+  ],
+  "Garage_2": [
+   11.15,
+   0.0,
+   -5.4
+  ],
+  "Kennel": [
+   -14.2,
+   0.0,
+   6.0
+  ],
+  "Sled": [
+   -14.5,
+   0.0,
+   0.5
+  ],
+  "Lights_Tower": [
+   -10.7,
+   21.0,
+   7.7
+  ],
+  "Windsock": [
+   -10.7,
+   29.15,
+   7.7
+  ],
+  "Door": [
+   -5.0,
+   0.0,
+   -6.2
+  ]
+ },
+ "colliders": [
+  "ShedPostF",
+  "ShedPostB",
+  "Kennel",
+  "Bench",
+  "Sled",
+  "Tower",
+  "Body",
+  "Garage",
+  "Step"
+ ],
+ "date": "2026-12-08"
+}
