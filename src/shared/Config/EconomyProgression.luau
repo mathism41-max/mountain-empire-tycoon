@@ -471,12 +471,14 @@ local EconomyProgression: ProgressionConfig = {
 	Staff = {
 		Tickets = {
 			HireCost = 3000,
-			BaseRatePerMinute = 7.5,
+			-- 2026-12-08 (test PS5 : « Léa encaisse beaucoup trop lentement, même améliorée au max ») : 7,5 -> 15 clients/min
+			-- et Rapidité +0,15 -> +0,25 par pastille (au maximum : 15 × 3,75 = 56 clients/min par employé, avant équipement).
+			BaseRatePerMinute = 15,
 			-- DEC-064 : Rapidité 5 -> 11, Amabilité 5 -> 12 (× 1,55 après la 5e pastille, REEQUILIBRAGE annexe A).
 			SpeedSteps = { 8000, 11200, 15700, 22000, 30700, 47580, 73750, 114310, 177180, 274630, 425680 },
 			KindnessSteps = { 4000, 6000, 9000, 13500, 20300, 31460, 48760, 75580, 117150, 181580, 281450, 436250 },
 			ExtraSteps = { 6000, 15000, 24000 },
-			SpeedPerStep = 0.15,
+			SpeedPerStep = 0.25,
 			-- Une valeur par pastille Amabilité : +10 s pour les 5 premières (inchangées), +5 s ensuite (DEC-064).
 			KindnessPatiencePerStep = { 10, 10, 10, 10, 10, 5, 5, 5, 5, 5, 5, 5 },
 			KindnessNotePerStep = 1,
