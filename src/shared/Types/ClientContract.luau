@@ -19,7 +19,7 @@ local PlayerAttributes = table.freeze({
 	StationOpen = "StationOpen", -- boolean : station ouverte (StationService ; ouverture forcée Studio comprise)
 	-- Jalon 5 (VisitorService, au plus 1 fois par seconde, seulement si la valeur change) :
 	Reputation = "Reputation", -- number : réputation 0..100, arrondie au dixième
-	Stars = "Stars", -- number : paliers de réputation atteints 0..3 (ne redescend jamais)
+	Stars = "Stars", -- number : paliers de réputation atteints 0..5 (DEC-068 : seuils 50, 65, 80, 88, 95) (ne redescend jamais)
 	IncomePerMinute = "IncomePerMinute", -- number : CENTIMES encaissés auprès des clients sur les 60 dernières s simulées
 	VisitorCount = "VisitorCount", -- number : visiteurs simulés dans la vallée du joueur
 	-- Jalon 5 (ConstructionService) :

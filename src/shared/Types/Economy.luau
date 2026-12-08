@@ -71,6 +71,8 @@ export type ObjectiveId =
 	| "OpenSkiSchool" -- V1-2 (CONTENU_V1 §3.2) : « Ouvre ton école de ski » (condition SchoolOpen, V1Service)
 	| "OpenAltBar" -- V1-3 (CONTENU_V1 §3.3) : « Ouvre le bar d'altitude » (condition AltBarOpen, V1Service)
 	| "OpenHotel" -- V1-4 (CONTENU_V1 §3.5) : « Ouvre ton hôtel » (condition HotelOpen, V1Service)
+	| "Star4" -- DEC-068 : 4 étoiles (réputation 88), prime 200 €
+	| "Star5" -- DEC-068 : 5 étoiles (réputation 95), prime 400 €
 
 -- Condition de réussite (évaluée par le serveur ; le branchement réel arrive avec construction et visiteurs).
 --   threshold : réputation minimale (Reputation), niveau (LiftLevel), compteur (ChocolatesServed, SkiersWelcomed).

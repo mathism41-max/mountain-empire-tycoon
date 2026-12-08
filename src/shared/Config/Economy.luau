@@ -173,7 +173,10 @@ export type ReputationConfig = {
 	Min: number,
 	Max: number,
 	Smoothing: number,
-	Stars: { number }, -- paliers croissants (1, 2, 3 étoiles)
+	Stars: { number }, -- paliers croissants (1 à 5 étoiles ; DEC-068 : 50, 65, 80, 88, 95)
+	-- DEC-068 (VILLAGE_V2_ETOILES §1.3) : clients en plus par étoile, en % (cumulés : 1 puis 3 % à la 5e). Une valeur par
+	-- palier de Stars (0 = aucun effet). Facteur du taux d'arrivée : VisitorRules.StarArrivalFactor (jamais < 1).
+	StarArrivalsPct: { number },
 	-- Jalon 5 (validé GDD v1.2) : décorations offertes à chaque palier atteint (la prochaine décoration posée,
 	-- au choix du joueur, est gratuite et marquée « offerte » : remboursement 0 €).
 	GiftsPerStar: number,
@@ -441,7 +444,8 @@ local Economy: EconomyConfig = deepFreeze({
 		Min = 0,
 		Max = 100,
 		Smoothing = 0.05,
-		Stars = { 50, 65, 80 },
+		Stars = { 50, 65, 80, 88, 95 }, -- DEC-068 : 4e et 5e étoiles
+		StarArrivalsPct = { 0, 0, 0, 1, 2 }, -- DEC-068 : +1 % (4e) puis +2 % (5e) de clients, cumulés (+3 %)
 		GiftsPerStar = 1, -- validé (GDD v1.2) : 1 décoration au choix par palier
 	},
 
@@ -564,6 +568,22 @@ local Economy: EconomyConfig = deepFreeze({
 			text = "Ouvre ton hôtel",
 			reward = EconomyAlpha.V1.Hotel.OpenBonusCents, -- 6 000 €
 			condition = "HotelOpen",
+		},
+		-- DEC-068 (VILLAGE_V2_ETOILES §1.3) : primes des 4e et 5e étoiles (D11 : uniques, aucun revenu continu). Ajoutées
+		-- À LA FIN : l'ordre est libre, l'objectif affiché reste le premier non réussi.
+		{
+			id = "Star4",
+			text = "Atteins 4 étoiles de réputation",
+			reward = 20_000, -- 200 €
+			condition = "Reputation",
+			threshold = 88,
+		},
+		{
+			id = "Star5",
+			text = "Atteins 5 étoiles de réputation",
+			reward = 40_000, -- 400 €
+			condition = "Reputation",
+			threshold = 95,
 		},
 	},
 
@@ -785,6 +805,13 @@ do
 	assert(reputation.Smoothing > 0 and reputation.Smoothing <= 1, "[Config.Economy] Reputation.Smoothing")
 	for index, threshold in reputation.Stars do
 		assert(index == 1 or threshold > reputation.Stars[index - 1], "[Config.Economy] Reputation.Stars croissant")
+	end
+	assert(
+		#reputation.StarArrivalsPct == #reputation.Stars,
+		"[Config.Economy] Reputation.StarArrivalsPct : une valeur par étoile"
+	)
+	for _, pct in reputation.StarArrivalsPct do
+		assert(pct >= 0 and pct <= 10, "[Config.Economy] Reputation.StarArrivalsPct : 0 à 10 %")
 	end
 	assert(
 		reputation.GiftsPerStar >= 0 and math.floor(reputation.GiftsPerStar) == reputation.GiftsPerStar,

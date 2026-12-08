@@ -7,6 +7,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local Limits = require(ReplicatedStorage.Shared.Config.Limits)
 local TestKit = require(script.Parent.TestKit)
 local VisitorCodec = require(ReplicatedStorage.Shared.Utilities.VisitorCodec)
 local VisitorRules = require(ReplicatedStorage.Shared.Utilities.VisitorRules)
@@ -145,6 +146,57 @@ return function(test: TestKit.TestFn)
 		Equal(VisitorRules.StarsFor(80, 0), 3)
 		Equal(VisitorRules.StarsFor(10, 2), 2, "jamais moins que le palier déjà atteint")
 	end)
+
+	test(
+		"DEC-068 : 5 paliers 50 / 65 / 80 / 88 / 95, primes Star4 200 € et Star5 400 €, arrivées +1 % puis +3 %",
+		function()
+			local stars = Economy.Reputation.Stars
+			Equal(#stars, 5)
+			Equal(stars[4], 88)
+			Equal(stars[5], 95)
+			Equal(VisitorRules.StarsFor(87.99, 3), 3)
+			Equal(VisitorRules.StarsFor(88, 3), 4)
+			Equal(VisitorRules.StarsFor(94.9, 0), 4)
+			Equal(VisitorRules.StarsFor(95, 4), 5)
+			Equal(VisitorRules.StarsFor(100, 0), 5, "plafond : 5 étoiles")
+			Equal(VisitorRules.StarsFor(10, 5), 5, "jamais moins que le palier atteint")
+			local star4, star5 = objective("Star4"), objective("Star5")
+			Equal(star4.reward, 20_000)
+			Equal(star5.reward, 40_000)
+			Equal(star4.threshold, 88)
+			Equal(star5.threshold, 95)
+			True(
+				VisitorRules.ObjectiveMet(
+					star4,
+					{ reputation = 90, stars = 0, chocolatesServed = 0, skiersWelcomed = 0 }
+				)
+			)
+			Equal(
+				VisitorRules.ObjectiveMet(
+					star5,
+					{ reputation = 90, stars = 4, chocolatesServed = 0, skiersWelcomed = 0 }
+				),
+				false
+			)
+			True(
+				VisitorRules.ObjectiveMet(
+					star5,
+					{ reputation = 50, stars = 5, chocolatesServed = 0, skiersWelcomed = 0 }
+				),
+				"étoile acquise, réputation redescendue"
+			)
+			for stars3 = 0, 3 do
+				Equal(VisitorRules.StarArrivalFactor(stars3), 1, `{stars3} étoile(s) : aucun bonus`)
+			end
+			Near(VisitorRules.StarArrivalFactor(4), 1.01, 1e-9)
+			Near(VisitorRules.StarArrivalFactor(5), 1.03, 1e-9)
+			Near(VisitorRules.StarArrivalFactor(99), 1.03, 1e-9, "étoiles bornées")
+			Equal(VisitorRules.StarArrivalFactor(-2), 1)
+			Equal(VisitorRules.StarArrivalFactor(0 / 0), 1, "NaN -> 1")
+			-- SchemaMaxStars (sauvegarde) couvre les 5 paliers, une seule fois (pas de champ de plus).
+			True(Limits.SchemaMaxStars >= #stars)
+		end
+	)
 
 	test("objectifs de visiteurs : réputation (ou étoile acquise), chocolats, skieurs accueillis", function()
 		local star2 = objective("Star2")

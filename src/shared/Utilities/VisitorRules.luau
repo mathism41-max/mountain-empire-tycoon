@@ -38,7 +38,8 @@
 -- - B6 (CONSTRUCTION_ENCADREE §5.5) : petits endroits construits (env.counter.smallSpots) : achats déterministes à
 --   l'encaissement (SmallSpotSales), ajoutés au paiement ; comptés par genre dans report.smallSales.
 -- Village de montagne (DEC-062, docs/design/VILLAGE.md §5 ; RIEN ne change si env.village est nil) :
--- - taux d'arrivée (guichet et prototype) × (1 + env.village.arrivalsPct / 100) (VillageArrivalFactor) ;
+-- - taux d'arrivée (guichet et prototype) × (1 + env.village.arrivalsPct / 100) (VillageArrivalFactor) × le facteur des
+--   étoiles 4 et 5 (StarArrivalFactor(state.stars), DEC-068 : 1,01 puis 1,03) ;
 -- - commerces du village (env.village.shops) : même règle déterministe que les petits endroits, au même encaissement,
 --   × Fête (VillageShopSales) ; comptés dans report.villageSales / villageCents ;
 -- - satisfaction + env.village.satisfaction (VillageSatisfaction), plafond 0..100 inchangé. La beauté du village passe
@@ -677,6 +678,20 @@ function VisitorRules.VillageArrivalFactor(env: StationEnv): number
 	return factor * (1 + hotelPct / 100)
 end
 
+-- DEC-068 (VILLAGE_V2_ETOILES §1.3) : facteur du taux d'arrivée dû aux étoiles, 1 + somme des Reputation.StarArrivalsPct
+-- des étoiles atteintes / 100 (1,00 jusqu'à 3 étoiles, 1,01 à 4, 1,03 à 5 ; jamais moins de 1, étoiles bornées).
+function VisitorRules.StarArrivalFactor(stars: number): number
+	if stars ~= stars then
+		return 1
+	end
+	local reached = clamp(math.floor(stars), 0, #REP.Stars)
+	local pct = 0
+	for index = 1, reached do
+		pct += math.max(0, REP.StarArrivalsPct[index] or 0)
+	end
+	return 1 + pct / 100
+end
+
 -- Clients présents dans la station (simulés + agrégés) : affichage « skieurs présents ».
 function VisitorRules.Present(state: SimState): number
 	return #state.visitors + state.ghostPresent
@@ -974,7 +989,9 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 		if VisitorRules.ArrivalsPaused(state, env) then
 			state.arrivalAcc = math.min(state.arrivalAcc, 1)
 		else
-			state.arrivalAcc += math.max(0, counter.arrivalsPerMinute) * VisitorRules.VillageArrivalFactor(env) / 60
+			state.arrivalAcc += math.max(0, counter.arrivalsPerMinute) * VisitorRules.VillageArrivalFactor(env) * VisitorRules.StarArrivalFactor(
+				state.stars
+			) / 60
 			while state.arrivalAcc >= 1 do
 				state.arrivalAcc -= 1
 				arrive(state, env, report, maxSimulated)
@@ -984,7 +1001,9 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 			end
 		end
 	else
-		local factor = (env.attract or 1) * VisitorRules.VillageArrivalFactor(env)
+		local factor = (env.attract or 1)
+			* VisitorRules.VillageArrivalFactor(env)
+			* VisitorRules.StarArrivalFactor(state.stars)
 		state.arrivalAcc += VisitorRules.ArrivalsPerMinute(state.reputation) * factor / 60
 	end
 	while counter == nil and state.arrivalAcc >= 1 do

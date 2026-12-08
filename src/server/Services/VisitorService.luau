@@ -415,7 +415,12 @@ local function publishAttributes(sim: Sim)
 	-- Refonte : débit d'arrivées et skieurs présents (affichage seulement).
 	local counter = env.counter
 	local perMinute = if counter and sim.running
-		then math.round(counter.arrivalsPerMinute * VisitorRules.VillageArrivalFactor(env) * 10) / 10
+		then math.round(
+			counter.arrivalsPerMinute
+				* VisitorRules.VillageArrivalFactor(env)
+				* VisitorRules.StarArrivalFactor(state.stars)
+				* 10
+		) / 10
 		else 0
 	player:SetAttribute(PATTR.ArrivalsPerMinute, perMinute)
 	player:SetAttribute(PATTR.SkiersPresent, if sim.running then VisitorRules.Present(state) else 0)

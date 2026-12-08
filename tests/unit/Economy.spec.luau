@@ -108,7 +108,7 @@ return function(test: TestKit.TestFn)
 	)
 
 	test(
-		"Config : 17 objectifs (GDD v1.3 §10.5 + V1-2 + V1-3 + V1-4), primes, identifiants uniques et sauvegardables",
+		"Config : 19 objectifs (GDD v1.3 §10.5 + V1-2 + V1-3 + V1-4 + DEC-068), primes, identifiants uniques et sauvegardables",
 		function()
 			-- V1-2 (DEC-066, CONTENU_V1 §3.1, §3.2) : 3e piste 800 €, école 2 500 € ; V1-3 : bar d'altitude 1 400 € ; V1-4 : hôtel 6 000 € (EconomyAlpha.V1).
 			local expected = {
@@ -129,6 +129,8 @@ return function(test: TestKit.TestFn)
 				250_000,
 				140_000,
 				600_000,
+				20_000, -- DEC-068 : Star4
+				40_000, -- DEC-068 : Star5
 			}
 			Equal(#Economy.Objectives, #expected)
 			local seen: { [string]: boolean } = {}
@@ -149,8 +151,8 @@ return function(test: TestKit.TestFn)
 			end
 			Equal(
 				total,
-				1_128_000,
-				"580,00 € de la phase 3 + 3 300,00 € de la V1 (3e piste, école) + 1 400,00 € du bar + 6 000,00 € de l'hôtel"
+				1_188_000,
+				"580,00 € de la phase 3 + 3 300,00 € de la V1 (3e piste, école) + 1 400,00 € du bar + 6 000,00 € de l'hôtel + 600,00 € des étoiles 4 et 5 (DEC-068)"
 			)
 			Equal(Economy.Objectives[1].id, "TraceSlope", "premier objectif affiché")
 			Equal(Economy.Objectives[9].id, "GroomSlope")
@@ -166,6 +168,8 @@ return function(test: TestKit.TestFn)
 			Equal(Economy.Objectives[16].condition, "AltBarOpen")
 			Equal(Economy.Objectives[17].id, "OpenHotel", "V1-4")
 			Equal(Economy.Objectives[17].condition, "HotelOpen")
+			Equal(Economy.Objectives[18].id, "Star4", "DEC-068")
+			Equal(Economy.Objectives[19].id, "Star5", "DEC-068")
 		end
 	)
 
@@ -190,6 +194,8 @@ return function(test: TestKit.TestFn)
 		Equal((EconomyRules.GetObjective("Star1") :: any).threshold, stars[1])
 		Equal((EconomyRules.GetObjective("Star2") :: any).threshold, stars[2])
 		Equal((EconomyRules.GetObjective("Star3") :: any).threshold, stars[3])
+		Equal((EconomyRules.GetObjective("Star4") :: any).threshold, stars[4])
+		Equal((EconomyRules.GetObjective("Star5") :: any).threshold, stars[5])
 	end)
 
 	test("Config D11 / DEC-013 : aucun revenu continu, gains hors ligne à 0", function()
@@ -304,7 +310,7 @@ return function(test: TestKit.TestFn)
 		Equal(refusal, "AlreadyCompleted")
 	end)
 
-	test("objectifs : ordre libre, chacun payé une fois, total 11 280,00 € (V1-2 à V1-4 comprises)", function()
+	test("objectifs : ordre libre, chacun payé une fois, total 11 880,00 € (V1-2 à V1-4 et DEC-068 comprises)", function()
 		local completed: { [string]: number } = {}
 		local balance = 0
 		-- Ordre inverse de l'affichage, puis une seconde passe complète.
@@ -313,7 +319,7 @@ return function(test: TestKit.TestFn)
 				local _, newBalance = completeSim(completed, balance, Economy.Objectives[index].id)
 				balance = newBalance
 			end
-			Equal(balance, 1_128_000, `après la passe {pass}`)
+			Equal(balance, 1_188_000, `après la passe {pass}`)
 		end
 		Equal(EconomyRules.CompletedCount(completed), #Economy.Objectives)
 		Nil(EconomyRules.CurrentObjective(completed), "tous réussis : plus d'objectif affiché")
