@@ -74,6 +74,22 @@ local ICONS: { [string]: IconSpec } = {
 	Chalet = icon("🏡"),
 	Spyglass = icon("🔭"),
 	Hearth = icon("🔥"),
+	-- Village de montagne (DEC-062, revue QA A3) : attribut Icon « Village » des plaques, onglet Village ; une icône
+	-- par bâtiment (« Village<bâtiment> », UI/VillageText.IconFor). Emoji Unicode 6.0 ou plus anciens (police Roblox) ;
+	-- 🏘 absent (constat 4). À contrôler sur la planche UI/IconSheet.
+	Village = icon("🏠"),
+	VillageGate = icon("🚪"),
+	VillageStation = icon("🚉"),
+	VillageLodge = icon("🏠"),
+	VillageRescue = icon("🚑"),
+	VillageFountain = icon("⛲"),
+	VillageTree = icon("🎄"),
+	VillageBandstand = icon("🎵"),
+	VillageResto = icon("🍴"),
+	VillageRink = icon("⛸\u{FE0F}"),
+	VillageInn = icon("🏨"),
+	VillageLights = icon("💡"),
+	VillageIgloo = icon("❄\u{FE0F}"),
 	-- Demandes au comptoir
 	Pass = icon("🎫"),
 	Pack = icon("⛑\u{FE0F}"),

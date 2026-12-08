@@ -2018,11 +2018,193 @@ function Strings.SummitError(kind: string, code: string?): string
 	return Strings.RefonteError(code)
 end
 
+-- Village de montagne (docs/design/VILLAGE.md v1.1 §3.1, §3.2 règles 1 et 9, §5.4 ; DEC-050 : enseignes en noms
+-- communs, aucune marque ; docs/ui/VILLAGE_UI.md). Écrans : UI/PadGuide (nom et effet des plaques), UI/VillageView
+-- (onglet « Village » de Ma station), UI/VillageUi (messages, « Montrer », « Déplacer »), UI/StoryJournal (ligne du
+-- journal). Effets chiffrés : UI/VillageText (lit Config/EconomyVillage ; Strings ne requiert aucun module).
+-- `Order` : COPIE de l'ordre de Config/EconomyVillage.Plates (index n = plaque « Village_<n>_<A|B> ») ; à garder
+-- identique (test proposé au Lead dans Village.spec).
+Strings.Village = deepFreeze({
+	Order = {
+		"Gate",
+		"Station1",
+		"Shop1",
+		"Lodge1",
+		"Cafe",
+		"Rescue",
+		"Fountain",
+		"Station2",
+		"Rink1",
+		"Lodge2",
+		"Shop2",
+		"XmasTree",
+		"Resto1",
+		"Station3",
+		"Lodge3",
+		"Inn1",
+		"Bandstand",
+		"Resto2",
+		"Shop3",
+		"Inn2",
+		"Rink2",
+		"StreetLights",
+		"Igloo1",
+		"Igloo2",
+		"Inn3",
+	},
+	-- Nom court sur la plaque (≤ 18 caractères, lisible à 3 m).
+	Short = {
+		Gate = "Porte du village",
+		Station1 = "Gare : quai",
+		Shop1 = "Boutique souvenirs",
+		Lodge1 = "Chalet d'hôtes 1",
+		Cafe = "Café du village",
+		Rescue = "Poste de secours",
+		Fountain = "Fontaine gelée",
+		Station2 = "Gare : bâtiment",
+		Rink1 = "Patinoire : glace",
+		Lodge2 = "Chalet d'hôtes 2",
+		Shop2 = "Boutique de sport",
+		XmasTree = "Grand sapin",
+		Resto1 = "Restaurant : salle",
+		Station3 = "Gare : horloge",
+		Lodge3 = "Chalet d'hôtes 3",
+		Inn1 = "Auberge : rez",
+		Bandstand = "Kiosque à musique",
+		Resto2 = "Resto : terrasse",
+		Shop3 = "Boutique fromages",
+		Inn2 = "Auberge : étage",
+		Rink2 = "Patinoire : chalet",
+		StreetLights = "Lampadaires",
+		Igloo1 = "Igloos",
+		Igloo2 = "Bar de glace",
+		Inn3 = "Auberge : toit",
+	},
+	-- Nom complet (onglet Village, journal, message après l'achat).
+	Full = {
+		Gate = "Porte du village",
+		Station1 = "Gare : quai et abri",
+		Shop1 = "Boutique de souvenirs",
+		Lodge1 = "Chalet d'hôtes 1",
+		Cafe = "Café du village",
+		Rescue = "Poste de secours",
+		Fountain = "Fontaine gelée",
+		Station2 = "Gare : bâtiment voyageurs",
+		Rink1 = "Patinoire : glace et bordures",
+		Lodge2 = "Chalet d'hôtes 2",
+		Shop2 = "Boutique de sport",
+		XmasTree = "Grand sapin illuminé",
+		Resto1 = "Restaurant : salle et cuisine",
+		Station3 = "Gare : horloge et 3e voiture",
+		Lodge3 = "Chalet d'hôtes 3",
+		Inn1 = "Auberge : rez et chambres",
+		Bandstand = "Kiosque à musique",
+		Resto2 = "Restaurant : terrasse",
+		Shop3 = "Boutique fromages et douceurs",
+		Inn2 = "Auberge : étage et balcons",
+		Rink2 = "Patinoire : chalet des patins",
+		StreetLights = "Éclairage de la Grand-Rue",
+		Igloo1 = "Village d'igloos",
+		Igloo2 = "Bar de glace",
+		Inn3 = "Auberge : toit et enseigne",
+	},
+	-- Grands bâtiments à 2 emplacements (Config/EconomyVillage.TwoSiteBuildings), bouton « Déplacer ».
+	Buildings = {
+		Station = "Gare",
+		Rink = "Patinoire",
+		Resto = "Restaurant",
+		Inn = "Auberge",
+		Igloo = "Igloos",
+	},
+	-- Effets en clair : court (plaque) et long (onglet Village). {price} déjà mis en forme (Format.Money).
+	Effect = {
+		Arrivals = "+{pct} % clients",
+		ArrivalsLong = "+{pct} % de clients à la station",
+		Shop = "Vend à {price}",
+		ShopLong = "Vend à {price} à {share} % des clients",
+		Beauty = "+{points} beauté",
+		BeautyLong = "+{points} beauté au village",
+		Happy = " · clients plus contents",
+		-- Poste de secours (§5.4) : l'effet RÉEL du moment (+10 s au plus, jamais au-delà de 80 s au total).
+		Rescue = "+{seconds} s de patience",
+		RescueLong = "+{seconds} s de patience au guichet ({cap} s au plus)",
+		RescueMax = "Déjà au maximum",
+		RescueMaxLong = "Rien de plus : ton guichet patiente déjà {seconds} s",
+		RescueEndless = "Patience sans limite",
+		RescueEndlessLong = "Rien pour l'instant : tes clients attendent sans limite",
+	},
+	-- Onglet « Village » de Ma station (UI/VillageView) : le menu ne vend rien, on achète sur place.
+	Tab = "Village",
+	Title = "Village {count} / {total}",
+	Summary = "Ton village : +{pct} % de clients · {shops} commerces",
+	SummaryNone = "Chaque achat réveille un peu plus le village.",
+	Step = "Étape {step} / {steps}",
+	Single = "Bâtiment",
+	TwoSites = "Côté de la rue au choix",
+	Missing = "encore {amount}",
+	Ready = "Prête : va sur la plaque !",
+	BuyOnSite = "On achète sur place, en marchant sur la plaque.",
+	Done = "Ton village est complet : il renaît !",
+	Show = "Montrer",
+	Showing = "Suis les empreintes : {name}",
+	NotHere = "Va dans ta vallée pour voir les plaques du village.",
+	MoveTitle = "Déplacer un grand bâtiment (gratuit) :",
+	-- Bouton : le côté où ira le bâtiment (A = à gauche de la rue, B = à droite, en descendant de la station).
+	MoveTo = { "{name} : à gauche", "{name} : à droite" },
+	Moved = "{name} : changement de côté fait !",
+	-- Messages d'une ligne (UI/VillageUi).
+	Opened = "Ta station a accueilli son {count}e client : le village se réveille !",
+	Built = "{name} : c'est fait ! Village {count} / {total}",
+	BuiltEffect = "{name} : c'est fait ! Village {count} / {total} · {effect}",
+	Reborn = "Le village renaît : il est complet !",
+	-- Journal.
+	Journal = "Village : {count} / {total}",
+	JournalNext = "Prochain achat : {name} · {price}",
+	JournalHelp = "« Montrer » : Ma station, onglet Village.",
+	-- Refus de VillageMove (ActionResult.error) ; repli : Strings.RefonteError.
+	Errors = {
+		Busy = "Un instant : réessaie dans quelques secondes.",
+		NotOwner = "Seulement dans ta propre vallée.",
+		Locked = "Construis d'abord ce bâtiment.",
+		Invalid = "Ce bâtiment est déjà de ce côté.",
+	},
+})
+
+-- Refus d'une action du village (VillageMove) : texte propre, sinon Strings.RefonteError.
+function Strings.VillageError(code: string?): string
+	local own = (Strings.Village.Errors :: any)[code or ""]
+	if typeof(own) == "string" then
+		return own
+	end
+	return Strings.RefonteError(code)
+end
+
+-- Identifiant de Config d'une plaque du village « Village_<n>_<A|B> » (nil sinon).
+function Strings.VillagePlateId(padId: string): string?
+	local digits = string.match(padId, "^Village_(%d%d?)_[AB]$")
+	local index = if digits then tonumber(digits) else nil
+	local id = if index then (Strings.Village.Order :: any)[index] else nil
+	return if typeof(id) == "string" then id else nil
+end
+
+-- Nom d'une plaque du village par identifiant de Config (`full` : nom complet ; repli : l'identifiant).
+function Strings.VillageName(id: string, full: boolean?): string
+	local names = if full then Strings.Village.Full else Strings.Village.Short
+	local value = (names :: any)[id]
+	return if typeof(value) == "string" then value else id
+end
+
 -- Nom court d'un bouton au sol (repli : l'identifiant).
 function Strings.PadName(id: string): string
 	local value = (Strings.Refonte.Pads.Names :: any)[id]
 	if typeof(value) == "string" then
 		return value
+	end
+	-- Village (DEC-062, revue QA A3) : « Village_<n>_<A|B> » -> nom court (« Gare : quai »). Le prix est écrit à part
+	-- sur la plaque, l'effet dans sa ligne d'état (UI/VillageText.Effect).
+	local villageId = Strings.VillagePlateId(id)
+	if villageId then
+		return Strings.VillageName(villageId)
 	end
 	-- DEC-059 : plaque du grand chalet « Summit_<bloc>_<A|B> » (Utilities/SummitRules.ParsePadId) : nom court qui
 	-- dit l'avantage (« Salon · soirées ») ; repli : nom complet, puis l'identifiant du bloc.
