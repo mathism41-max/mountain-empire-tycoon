@@ -503,3 +503,7 @@ Réponses du créateur aux questions de `docs/design/ARBRE_ATELIER.md` §5 ; ell
 6. Boosts Vitesse de la branche Fêtes : **validé par le créateur (« On part là-dessus », 23 h 30 UTC)** : remplacés par des éléments de Fête tant que les skis ne sont pas débloqués.
 7. Heure de pointe : **coup de boost de 60 s** avec gyrophare.
 8. Lot 1 au lancement (Accueil, Remontées, Services, Pistes), les 3 autres juste après ; branche Village plus tard, avec le village V2.
+
+## DEC-075 — Missions 7.2 et 7.3 : deux règles (2026-12-09, Studio Director, réversible)
+- 7.2 « toutes les pistes damées » : on peut toujours la réussir en démolissant les pistes non damées (P7 du rapport QA). **Laissé tel quel** : aucun gain caché (trouvaille plafonnée par D11), retracer coûte le prix normal. À revoir si un testeur s'en sert.
+- 7.3 : 30 s d'attente après son ouverture (`NightSceneSeconds`), pour qu'une Fête déjà en cours ne la valide pas dans la même seconde que la 7.2 (P8).
