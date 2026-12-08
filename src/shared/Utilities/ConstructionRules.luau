@@ -195,15 +195,38 @@ function ConstructionRules.FootingSamples(kind: string, p: Vector2, rot: number)
 	return BuildGeometry.FootprintSamples(p, spec.footprint, BuildGeometry.YawOf(rot))
 end
 
+-- DEC-068 : points de mesure sous le tronc d'un arbre (centre + 4 points à World.TrunkRadius studs).
+function ConstructionRules.TrunkSamples(p: Vector2): { Vector2 }
+	local r = World.TrunkRadius
+	return { p, p + Vector2.new(r, r), p + Vector2.new(-r, r), p + Vector2.new(r, -r), p + Vector2.new(-r, -r) }
+end
+
+-- Terrain le plus bas sous le tronc (nil : aucun point mesuré ; les points sans terrain sont ignorés).
+function ConstructionRules.TrunkLow(p: Vector2, heightAt: HeightFn): number?
+	local low: number? = nil
+	for _, sample in ConstructionRules.TrunkSamples(p) do
+		local y = heightAt(sample)
+		if y ~= nil and (low == nil or y < low) then
+			low = y
+		end
+	end
+	return low
+end
+
 -- R3 : appui d'un bâtiment à partir du sol au centre et des extrêmes (plus bas, plus haut) des 5 points.
 -- - Service (location, café, socle de pierre) : base au sol du CENTRE (moins World.FootingSink) ; si un coin
 --   aval descend plus bas, fondation visuelle jusqu'au point le plus bas (+ 0,3 stud enterré) : jamais de jour.
 --   Côté amont, la base s'enfonce d'au plus (plus haut - centre), borné par World.MaxFootingDrop à la pose.
 -- - Décoration (sapin, banc, lampadaire : petits pieds) : base au point le PLUS BAS, sans fondation : rien ne
 --   flotte, le pied amont s'enfonce un peu dans la neige.
+-- - Arbre (Buildings.TreeKinds, DEC-068) : base au terrain le plus bas SOUS LE TRONC (`low` y est déjà compris, voir
+--   MeasureFooting), enfoncée de World.TreeSink ; jamais de socle de pierre.
 function ConstructionRules.FootingFrom(kind: string, center: number, low: number, high: number): Footing
 	local spec = Buildings.Specs[kind]
 	local drop = math.max(0, high - low)
+	if Buildings.TreeKinds[kind] then
+		return { baseY = low - World.TreeSink, foundationDepth = 0, drop = drop }
+	end
 	if spec ~= nil and spec.category == "Service" then
 		local baseY = center - World.FootingSink
 		local gap = baseY - low
@@ -224,7 +247,13 @@ function ConstructionRules.MeasureFooting(kind: string, p: Vector2, rot: number,
 	if missing > 0 or low == nil or high == nil or center == nil then
 		return nil
 	end
-	return ConstructionRules.FootingFrom(kind, center, low, high)
+	-- DEC-068 : arbre = terrain le plus bas sous le tronc aussi (une bosse ou un creux sous le tronc compte). `drop`
+	-- (refus TooSteep) reste mesuré sur l'emprise.
+	local trunkLow = if Buildings.TreeKinds[kind] then ConstructionRules.TrunkLow(p, heightAt) else nil
+	local base = if trunkLow ~= nil then math.min(low, trunkLow) else low
+	local footing = ConstructionRules.FootingFrom(kind, center, base, high)
+	footing.drop = math.max(0, high - low)
+	return footing
 end
 
 -- R1 (stations sauvegardées avant la zone interdite) : point d'apparition libre le plus proche du Spawn. Le

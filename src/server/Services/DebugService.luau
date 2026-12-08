@@ -789,7 +789,8 @@ COMMANDS.Footings = function(target: unknown): Reply
 	local lines: { string } = {}
 	local fine, suspended, columns = 0, 0, 0
 	for _, model in footingModels(index) do
-		local report = Footings.Measure(model)
+		-- DEC-068 : un arbre se mesure sous le tronc (le bas de ses branches surplombe la pente aval par nature).
+		local report = if Footings.IsTree(model) then Footings.MeasureTrunk(model) else Footings.Measure(model)
 		if not report.analysed then
 			continue
 		end

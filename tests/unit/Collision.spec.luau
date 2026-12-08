@@ -266,7 +266,12 @@ return function(test: TestKit.TestFn)
 	test("R3 : décoration en dévers -> base au point le plus bas, sans fondation", function()
 		local footing =
 			ConstructionRules.MeasureFooting("Tree", Vector2.new(0, -60), 0, incline(0.1)) :: ConstructionRules.Footing
-		Near(footing.baseY, -6.3 - World.FootingSink, 1e-9, "point le plus bas (coin à z = -63)")
+		Near(
+			footing.baseY,
+			-6.3 - World.TreeSink,
+			1e-9,
+			"DEC-068 : point le plus bas (coin à z = -63), marge de l'arbre"
+		)
 		Equal(footing.foundationDepth, 0)
 	end)
 

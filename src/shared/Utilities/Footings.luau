@@ -20,7 +20,13 @@
 -- Budget : au plus MAX_CELLS_AXIS^2 cases, une colonne par rangée de cases voisines de même niveau : en pratique 0 à 12
 -- pièces par bâtiment, 0 sur terrain plat.
 --
+-- Arbres (DEC-068, Config/Buildings.TreeKinds) : JAMAIS de colonne de pierre (Apply ne fait rien) ; leur pivot est déjà
+-- enfoncé jusqu'au terrain le plus bas sous le tronc à la pose (ConstructionRules.MeasureFooting) et MET_Debug « Footings »
+-- les mesure SOUS LE TRONC (MeasureTrunk) : le bas des branches d'un sapin surplombe naturellement la pente aval.
+--
 -- API :
+--   Footings.IsTree(model) : boolean            -- décor de type arbre (attribut Kind)
+--   Footings.MeasureTrunk(model, groundFn?) : Report -- arbre : écart entre le bas du modèle et le terrain sous le tronc
 --   Footings.Apply(model, groundFn?) : Report   -- ajoute les colonnes (idempotent), marque le modèle (tag + attributs)
 --   Footings.TryApply(model) : Report?          -- Apply sous pcall (usage des services)
 --   Footings.Measure(model, groundFn?) : Report -- lecture seule : écart restant sous le modèle, fondations comprises
@@ -30,6 +36,9 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
+
+local Buildings = require(script.Parent.Parent.Config.Buildings)
+local World = require(script.Parent.Parent.Config.World)
 
 export type GroundFn = (x: number, z: number, fromY: number) -> number?
 
@@ -354,6 +363,9 @@ end
 -- (colonnes) et FootingGap (écart AVANT fondation). `groundFn` : injectable pour les tests.
 function Footings.Apply(model: Model, groundFn: GroundFn?): Report
 	destroyColumns(model)
+	if Footings.IsTree(model) then
+		return emptyReport() -- DEC-068 : pas de socle de pierre sous un arbre
+	end
 	local analysis = analyze(model, groundFn or Footings.TerrainY)
 	if analysis == nil then
 		return emptyReport()
@@ -386,6 +398,48 @@ function Footings.TryApply(model: Model): Report?
 	end
 	warn(`[Footings] {model.Name} : {result}`)
 	return nil
+end
+
+-- DEC-068 : décor de type arbre (genre lu sur l'attribut Kind posé par ConstructionService).
+function Footings.IsTree(model: Model): boolean
+	local kind = model:GetAttribute("Kind")
+	return typeof(kind) == "string" and Buildings.TreeKinds[kind] == true
+end
+
+-- DEC-068 : écart d'un arbre = bas du modèle - terrain le plus bas sous le tronc (centre + 4 points à World.TrunkRadius).
+-- <= 0 : le tronc touche (ou est enfoncé dans) le terrain. Lecture seule. Aucune pièce : rapport non analysé.
+function Footings.MeasureTrunk(model: Model, groundFn: GroundFn?): Report
+	local ground = groundFn or Footings.TerrainY
+	local boxCFrame, boxSize = model:GetBoundingBox()
+	if boxSize.Y <= 0 then
+		return emptyReport()
+	end
+	local bottom = boxCFrame.Position.Y - boxSize.Y / 2
+	local pivot = model:GetPivot().Position
+	local r = World.TrunkRadius
+	local lowest: number? = nil
+	local at: Vector3? = nil
+	for _, offset in
+		{ Vector2.new(0, 0), Vector2.new(r, r), Vector2.new(-r, r), Vector2.new(r, -r), Vector2.new(-r, -r) }
+	do
+		local x, z = pivot.X + offset.X, pivot.Z + offset.Y
+		local y = ground(x, z, bottom + RAY_UP)
+		if y ~= nil and (lowest == nil or y < lowest) then
+			lowest = y
+			at = Vector3.new(x, y, z)
+		end
+	end
+	if lowest == nil then
+		return emptyReport()
+	end
+	return {
+		analysed = true,
+		cells = 1,
+		parts = 0,
+		gap = math.max(bottom - lowest, 0),
+		worst = at,
+		lifted = false,
+	}
 end
 
 -- Lecture seule : écart restant entre le bas du modèle (fondations comprises) et le terrain. `lifted` : bas du modèle

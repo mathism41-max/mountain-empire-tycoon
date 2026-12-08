@@ -377,6 +377,12 @@ local Buildings: BuildingsConfig = deepFreeze({
 	},
 } :: BuildingsConfig)
 
+-- DEC-068 : décors de type arbre. Aucun socle de pierre (Footings) : le pivot est enfoncé jusqu'au terrain le plus bas
+-- sous le tronc (ConstructionRules.MeasureFooting, World.TreeSink / TrunkRadius).
+Buildings.TreeKinds = table.freeze({ Tree = true, FirSmall = true, FirLarge = true, FirSnow = true }) :: {
+	[string]: boolean,
+}
+
 -- Cohérence au chargement : chaque genre du catalogue Station a une fiche, et réciproquement ; prix tirés de la
 -- Config ; chaque décoration ou repère a des points de beauté (phase 3).
 do

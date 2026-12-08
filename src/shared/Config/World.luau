@@ -69,6 +69,8 @@ export type WorldConfig = {
 	SpawnSearchRadius: number, -- rayon maximal de cette recherche
 	MaxFootingDrop: number, -- écart de hauteur maximal du sol sous une emprise (centre + 4 coins) à la pose (R3)
 	FootingSink: number, -- enfoncement de la base sous le sol du centre (pas de jour sous les murs)
+	TreeSink: number, -- DEC-068 : enfoncement du pivot d'un arbre sous le terrain le plus bas SOUS LE TRONC (marge)
+	TrunkRadius: number, -- DEC-068 : demi-côté (studs) de la zone du tronc où l'on mesure le terrain
 	FoundationOverlap: number, -- la fondation remonte de N studs DANS la base (aucun joint visible)
 	MetersToStuds: (meters: number) -> number,
 	StudsToMeters: (studs: number) -> number,
@@ -137,6 +139,8 @@ local World: WorldConfig = table.freeze({
 	-- visuelle reste courte et le côté amont s'enfonce de 1,5 stud au plus. Front de neige du gabarit : plat.
 	MaxFootingDrop = 3,
 	FootingSink = 0.2,
+	TreeSink = 0.5,
+	TrunkRadius = 1.2,
 	FoundationOverlap = 0.5,
 	MetersToStuds = metersToStuds,
 	StudsToMeters = function(studs: number): number
