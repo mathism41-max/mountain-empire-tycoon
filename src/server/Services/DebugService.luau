@@ -113,7 +113,8 @@
 --   D:Invoke("V1", cible?)                         -> `v1` décodé, étapes et site par bâtiment, plaques visibles (état,
 --                                                    condition), environnement de l'école, primes versées, élèves
 --   D:Invoke("V1Steps", "School", n, site?, cible?) -> pose les n premières étapes SANS débit NI XP (site 1 = A, 2 = B,
---                                                    3 = C ; bâtiments : School, AltBar, Treehouse, Hotel)
+--                                                    3 = C ; bâtiments : School, AltBar, Treehouse, Hotel, SchoolL2, HotelL2 : l'agrandissement suit le site de son
+--                                                    bâtiment de base, qui doit être posé et fini avant)
 --   D:Invoke("V1Reset", cible?)                    -> `v1` = 0 (plaques V1 seulement ; primes déjà versées gardées)
 --   D:Invoke("V1Night", jour?, cible?)             -> lot V1-4 : paie la nuit de l'hôtel TOUT DE SUITE (hôtel fini, station
 --                                                    ouverte, une seule paie par `jour` ; sans jour : un jour neuf)

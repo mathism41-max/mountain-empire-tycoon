@@ -10,7 +10,7 @@
 -- Un modèle `MET_Assets.<Dossier>.<Nom>` absent : boîtes grises sans collision (attribut VillagePlaceholder) ; le
 -- moteur (Services/V1Service) ne casse jamais faute de modèle.
 -- Seuls les bâtiments présents dans `Buildings` ont des plaques (lots V1-2 : School ; V1-3 : AltBar et Treehouse ;
--- V1-4 : Hotel). Lots suivants : SchoolL2, HotelL2 (entrée à ajouter ici, effets dans leur service).
+-- V1-4 : Hotel ; V1-6 : SchoolL2 et HotelL2, annexes posées à côté du bâtiment fini, voir `annex`).
 
 local EconomyAlpha = require(script.Parent.EconomyAlpha)
 local Village = require(script.Parent.Village)
@@ -31,7 +31,17 @@ export type V1GroundLook = {
 	carpetFallback: CFrame, -- repère du terrain
 }
 
+-- Lot V1-6 : annexe d'un agrandissement (école niv. 2, hôtel niv. 2), posée à côté du bâtiment de base FINI, sur son site
+-- (même cran, même façade). `offsets[site]` : décalage du centre de l'annexe dans le repère du bâtiment de base (studs ;
+-- +X = droite en regardant la façade, +Z = derrière) ; `size` : emprise L × P de l'annexe (studs), la même pour les deux
+-- étapes ; ses pièces (`at` = 0) sont posées sur son centre. Contrôles : tools/studio/check_village_footprints.py (§11).
+export type V1AnnexLook = {
+	size: Vector2,
+	offsets: { Vector3 }, -- un par site du bâtiment de base (1 = A, 2 = B)
+}
+
 export type V1BuildingLook = {
+	annex: V1AnnexLook?, -- agrandissement seulement ; nil : étapes posées sur l'emplacement du bâtiment lui-même
 	sites: { string }, -- identifiants de ValleyTemplate.Emplacements ; rang = site (1 = A, 2 = B, 3 = C)
 	icon: string, -- clé d'icône de la plaque (PadAttributes.Icon)
 	previewShare: number, -- plaque grise (Locked) montrée dès cette part du nombre de clients du déblocage
@@ -257,12 +267,97 @@ local TREEHOUSE: V1BuildingLook = {
 	spawnFallback = CFrame.new(0.4, 11, -2.6),
 }
 
+-- École niv. 2 (lot V1-6, CONTENU_V1 §3.6) : ANNEXE derrière l'école finie (+Z local), même façade, sur le site retenu
+-- (décision du Studio Director : l'emprise de l'école est pleine). Emprise 40 × 28 studs (16 × 11,2 m), à 6 studs (2,4 m)
+-- du bâtiment : centre à 20 + 6 + 14 = 40 studs derrière le pivot. Sur School_B (cran 12, façade vers le terrain des
+-- débutants), « derrière » est du côté du village : l'annexe déborde de 1,6 m la zone Building, sur la bande plate du village
+-- (z -122,6 à -111,4 m ; relief plat jusqu'à z = -122, VillageProfile). Étape 1 : 2e tapis et jardin des neiges ; étape 2 :
+-- club des moniteurs. Noms prêts pour l'Art : School/MET_School_Annex_1 et _2 (pivot au sol, au centre).
+local SCHOOL_L2: V1BuildingLook = {
+	annex = { size = Vector2.new(40, 28), offsets = { Vector3.new(0, 0, 40), Vector3.new(0, 0, 40) } },
+	sites = { "School_A", "School_B" },
+	icon = "School",
+	previewShare = 0.5, -- plaque grise dès 15 000 clients (hôtel ouvert et école finie : sinon rien)
+	steps = {
+		-- 1. 2e tapis et jardin des neiges : dalle damée, tapis, haies de neige.
+		{
+			appear = "Rise",
+			pieces = {
+				piece("School/MET_School_Annex_1", {
+					box(0, 0.4, 0, 40, 0.8, 28, SNOW),
+					box(-8, 1.2, 4, 3.2, 1, 20, RUBBER),
+					box(10, 1.5, -4, 14, 1.6, 4, SNOW),
+				}),
+			},
+		},
+		-- 2. Club des moniteurs : chalet bas bleu et blanc, toit, enseigne.
+		{
+			appear = "Drop",
+			pieces = {
+				piece("School/MET_School_Annex_2", {
+					box(5, 5, 4, 22, 8.4, 16, BLUE),
+					box(5, 10.4, 4, 25, 2.4, 19, ROOF),
+					glow(5, 7, -4.2, 8, 1.2, 0.4, WARM),
+				}),
+			},
+		},
+	},
+	scaffoldUntil = 0, -- aucun échafaudage : le chantier de l'annexe est la sortie de neige
+	scaffoldOffsets = {},
+	scaffoldPiles = {},
+}
+
+-- Hôtel niv. 2 (lot V1-6, CONTENU_V1 §3.6) : ANNEXE à côté de l'hôtel fini, sur son site (décision du Studio Director). Pavillon
+-- indépendant (façade identique à celle de l'hôtel, symétrique : aucun miroir à faire), emprise 48 × 36 studs (19,2 × 14,4 m)
+-- à 6 studs de l'hôtel : Hotel_A à DROITE (+X : 32 + 6 + 24 = 62 studs), Hotel_B à GAUCHE (-X : -62 studs ; à droite elle
+-- sortirait de la zone Building). Étape 1 : aile des suites ; étape 2 : spa et salon panoramique. Noms prêts pour l'Art :
+-- Hotel/MET_Hotel_Annex_1 et _2 (pivot au sol, au centre).
+local HOTEL_L2: V1BuildingLook = {
+	annex = { size = Vector2.new(48, 36), offsets = { Vector3.new(62, 0, 0), Vector3.new(-62, 0, 0) } },
+	sites = { "Hotel_A", "Hotel_B" },
+	icon = "Hotel",
+	previewShare = 0.5, -- plaque grise dès 20 000 clients (école niv. 2 finie : sinon rien)
+	steps = {
+		-- 1. Aile des suites : rez de pierre et deux étages de bois.
+		{
+			appear = "Rise",
+			pieces = {
+				piece("Hotel/MET_Hotel_Annex_1", {
+					box(0, 6, 0, 44, 11, 32, STONE),
+					box(0, 21, 0, 42, 19, 30, WOOD),
+					box(0, 31.5, 0, 46, 2.4, 34, ROOF),
+				}),
+			},
+		},
+		-- 2. Spa et salon panoramique : verrière chaude devant l'aile.
+		{
+			appear = "Drop",
+			pieces = {
+				piece("Hotel/MET_Hotel_Annex_2", {
+					box(0, 4, -20, 30, 8, 8, SNOW),
+					glow(0, 4.5, -24.2, 26, 5, 0.4, WARM),
+				}),
+			},
+		},
+	},
+	scaffoldUntil = 0,
+	scaffoldOffsets = {},
+	scaffoldPiles = {},
+}
+
 local V1Look = {
 	FolderName = "V1", -- Station/V1 : étapes et terrains des bâtiments V1 du joueur
 	GroundPlate = "SchoolGround", -- VillagePlate du terrain des débutants (Model « Plate_SchoolGround »)
 	PlateReachStuds = 12, -- personnage -> plaque (3D, serveur), comme le village
 	UnlockPollSeconds = 1, -- contrôle du déblocage (plaque grise -> ouverte) par le serveur
-	Buildings = { School = SCHOOL, AltBar = ALTBAR, Treehouse = TREEHOUSE, Hotel = HOTEL } :: { [string]: V1BuildingLook },
+	Buildings = {
+		School = SCHOOL,
+		AltBar = ALTBAR,
+		Treehouse = TREEHOUSE,
+		Hotel = HOTEL,
+		SchoolL2 = SCHOOL_L2,
+		HotelL2 = HOTEL_L2,
+	} :: { [string]: V1BuildingLook },
 	-- Tapis (serveur : collisions `Belt_1..3` qui portent les avatars ; client : lamelles qui défilent).
 	BeltSpeedStuds = 3, -- studs / s (≈ 1,2 m/s, vitesse d'un tapis de débutants)
 	-- Cabane finie (lot V1-3 bis ; serveur, Services/TreehouseService). Chocolat d'Émile : le personnage est « dans la
@@ -310,6 +405,15 @@ for name, building in V1Look.Buildings do
 		`[Config.V1Look] {name} : scaffoldUntil`
 	)
 	table.freeze(building.sites)
+	local annex = building.annex
+	if annex then
+		assert(
+			#annex.offsets == #building.sites and annex.size.X > 0 and annex.size.Y > 0,
+			`[Config.V1Look] {name} : une position d'annexe par site`
+		)
+		table.freeze(annex.offsets)
+		table.freeze(annex)
+	end
 	for _, step in building.steps do
 		table.freeze(step.pieces)
 		table.freeze(step)

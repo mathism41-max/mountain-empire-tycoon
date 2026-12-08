@@ -13,7 +13,10 @@
 -- - ordre des refus de CheckBuy : "Invalid" (identifiant, bâtiment sans aspect, site hors liste, autre site qu'au
 --   départ), "Owned", "Locked" (étape précédente manquante, clients, condition), "Funds" ;
 -- - aucune démolition, aucun remboursement ; une plaque achetée sans l'étape précédente (sauvegarde éditée) est
---   gardée (V1Save) et n'ouvre rien de plus que ses étapes contiguës (StepsOwned compte depuis l'étape 1).
+--   gardée (V1Save) et n'ouvre rien de plus que ses étapes contiguës (StepsOwned compte depuis l'étape 1) ;
+-- - lot V1-6 (agrandissements, CONTENU_V1 §3.6) : SchoolL2 et HotelL2 s'achètent TOUJOURS sur le site déjà retenu du
+--   bâtiment de base (jamais de choix de site, plaque seulement quand le bâtiment de base est commencé), et seulement
+--   quand le bâtiment de base est FINI ; leur décor est une annexe posée à côté du bâtiment (AnnexSite).
 
 local Config = script.Parent.Parent.Config
 local EconomyAlpha = require(Config.EconomyAlpha)
@@ -123,6 +126,20 @@ local function siteHolder(building: string): string
 	return building
 end
 
+-- Lot V1-6 : bâtiment de base d'un agrandissement (nil pour un bâtiment ordinaire).
+local function baseBuilding(building: string): string?
+	if building == "SchoolL2" then
+		return "School"
+	elseif building == "HotelL2" then
+		return "Hotel"
+	end
+	return nil
+end
+
+function V1Rules.BaseBuilding(building: string): string?
+	return baseBuilding(building)
+end
+
 -- Site retenu (1 = A, 2 = B, 3 = C).
 function V1Rules.SiteOf(v1: number, building: string): number
 	local state = V1Save.Decode(v1)
@@ -215,6 +232,11 @@ function V1Rules.Condition(v1: number, building: string, ctx: V1Context): string
 	if not needMet(config.Needs, v1, ctx) then
 		return `Needs{config.Needs or ""}`
 	end
+	-- Lot V1-6 : un agrandissement ne s'ouvre que quand son bâtiment de base est fini (jamais un site A par défaut).
+	local base = baseBuilding(building)
+	if base ~= nil and not V1Rules.IsDone(v1, base) then
+		return if base == "School" then "NeedsSchoolOpen" else "NeedsHotelOpen"
+	end
 	return ""
 end
 
@@ -238,7 +260,9 @@ function V1Rules.Visible(v1: number, ctx: V1Context, looks: { [string]: LookInfo
 		end
 		local owned = V1Rules.StepsOwned(v1, building)
 		local stepConfig = config.Steps[owned + 1]
-		if stepConfig == nil then
+		local base = baseBuilding(building)
+		-- Lot V1-6 : l'agrandissement n'a de plaque que sur le site retenu, une fois le bâtiment de base commencé.
+		if stepConfig == nil or (base ~= nil and V1Rules.StepsOwned(v1, base) < 1) then
 			continue
 		end
 		local condition = V1Rules.Condition(v1, building, ctx)
@@ -255,7 +279,7 @@ function V1Rules.Visible(v1: number, ctx: V1Context, looks: { [string]: LookInfo
 			end
 		end
 		local sites: { number } = {}
-		if owned == 0 then
+		if owned == 0 and base == nil then
 			for site = 1, math.clamp(look.sites, 1, 3) do
 				table.insert(sites, site)
 			end
@@ -300,7 +324,7 @@ function V1Rules.CheckBuy(
 	end
 	local price = stepConfig.Price
 	local owned = V1Rules.StepsOwned(v1, building)
-	if step > 1 and owned >= 1 and site ~= V1Rules.SiteOf(v1, building) then
+	if (step > 1 and owned >= 1 or baseBuilding(building) ~= nil) and site ~= V1Rules.SiteOf(v1, building) then
 		return false, "Invalid", price, nil, nil
 	end
 	if V1Save.HasPlate(v1, plate) then
@@ -443,6 +467,37 @@ end
 function V1Rules.ScaffoldsVisible(v1: number, building: string, scaffoldUntil: number): boolean
 	local owned = V1Rules.StepsOwned(v1, building)
 	return owned >= 1 and owned <= scaffoldUntil
+end
+
+-- Lot V1-6 : emprise d'une annexe (agrandissement posé à côté du bâtiment fini), au format d'un emplacement
+-- (x, z en mètres du repère de la vallée, rot, size en studs, plaque, exit) pour VillageService.Eject. `spot` : emplacement
+-- du bâtiment (x, z, rot) ; `offset` : décalage du centre de l'annexe dans le repère du bâtiment (studs, +X = droite de la
+-- façade, +Z = derrière) ; `size` : L × P de l'annexe (studs) ; `studsPerMeter` : Config/World. La façade de l'annexe est
+-- celle du bâtiment (cran identique).
+export type AnnexSiteInfo = { x: number, z: number, rot: number, size: Vector2, plaque: Vector2, exit: Vector2 }
+
+function V1Rules.AnnexSite(
+	spot: { x: number, z: number, rot: number },
+	offset: Vector3,
+	size: Vector2,
+	studsPerMeter: number
+): AnnexSiteInfo
+	local yaw = math.rad(spot.rot * 15)
+	local ox, oz = offset.X / studsPerMeter, offset.Z / studsPerMeter
+	-- Rotation d'un vecteur local (x, z) par le cran du bâtiment (CFrame.Angles(0, yaw, 0), façade = -Z local).
+	local wx = ox * math.cos(yaw) + oz * math.sin(yaw)
+	local wz = -ox * math.sin(yaw) + oz * math.cos(yaw)
+	local x, z = spot.x + wx, spot.z + wz
+	local facadeX, facadeZ = -math.sin(yaw), -math.cos(yaw)
+	local halfDepth = size.Y / 2 / studsPerMeter
+	return {
+		x = x,
+		z = z,
+		rot = spot.rot,
+		size = size,
+		plaque = Vector2.new(x + facadeX * halfDepth, z + facadeZ * halfDepth),
+		exit = Vector2.new(x + facadeX * (halfDepth + 3), z + facadeZ * (halfDepth + 3)),
+	}
 end
 
 -- Nombre de plaques V1 possédées (toutes, pour les messages).

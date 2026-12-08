@@ -27,14 +27,23 @@ Contrôles (vrais pour TOUTES les combinaisons de sites A / B) :
    Config/Village.Life.
 10. Gare (lot 3, modèle de l'Art MET_Village_Station_1 : axe de la voie à TRACK_AXIS_STUDS du pivot, côté quai) : le
    quai de chaque site longe la voie (Sculpt.RailFrom.Y), à 0,5 m près.
+11. Annexes de la V1 (lot V1-6 : école niv. 2 et hôtel niv. 2, Config/V1Look `annex`), pour CHAQUE site : emprise dans
+   la zone Building ou la bande plate du village (relief à 0 jusqu'à VillageProfile, 1 m de tolérance) ; au moins 2 m de
+   toute réserve (script economy_construction_spots_check : guichet, file, Spawn, vestiges, terrain des débutants,
+   décors du Réveil, gare aval) et de son propre bâtiment ; au moins 4 m de tout autre emplacement (comme les
+   emplacements entre eux), de toute annexe d'un autre bâtiment (toutes combinaisons de sites) et de toute emprise du
+   village ; allées des skieurs à 3 m + 1 m ; plaque du bâtiment hors de l'annexe.
 """
 
+import importlib.util
 import math
 import os
 import re
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+V1_LOOK = os.path.join(ROOT, "src", "shared", "Config", "V1Look.luau")
+SPOTS_CHECK = os.path.join(ROOT, "tools", "validation", "economy_construction_spots_check.py")
 TEMPLATE = os.path.join(ROOT, "src", "shared", "Config", "ValleyTemplate.luau")
 SIM = os.path.join(ROOT, "tools", "validation", "economy_village_sim.py")
 STRINGS = os.path.join(ROOT, "src", "client", "UI", "Strings.luau")
@@ -176,6 +185,105 @@ def sim_footprints():
     return fps, houses
 
 
+def annex_rects():
+    """Annexes de Config/V1Look : [(bâtiment, site, rect (x0, z0, x1, z1) en m, centre)] pour chaque site ; lecture seule.
+
+    Même calcul que Utilities/V1Rules.AnnexSite : décalage local (studs) tourné du cran de l'emplacement du bâtiment."""
+    look = read(V1_LOOK)
+    spots_check = load_spots_check()
+    tpl = spots_check.read_template()
+    spots = {e[0]: e for e in tpl["emplacements"]}
+    out = []
+    for name, size_x, size_z, offsets, ids in re.findall(
+            r'local (\w+): V1BuildingLook = \{\s*annex = \{ size = Vector2\.new\(' + NUM + r',\s*' + NUM
+            + r'\), offsets = \{(.*?)\} \},\s*sites = \{([^}]*)\}', look, re.S):
+        vectors = re.findall(r"Vector3\.new\(" + NUM + r",\s*" + NUM + r",\s*" + NUM + r"\)", offsets)
+        site_ids = re.findall(r'"(\w+)"', ids)
+        if len(vectors) != len(site_ids):
+            raise SystemExit(f"{name} : une position d'annexe par site")
+        for k, (sid, vec) in enumerate(zip(site_ids, vectors), 1):
+            _, family, x, z, rot, _, _, _ = spots[sid]
+            yaw = math.radians(rot * 15)
+            ox, oz = float(vec[0]) / S, float(vec[2]) / S
+            cx = x + ox * math.cos(yaw) + oz * math.sin(yaw)
+            cz = z - ox * math.sin(yaw) + oz * math.cos(yaw)
+            w, d = float(size_x) / S, float(size_z) / S
+            if rot in (6, 18):
+                w, d = d, w
+            out.append((name, family, sid, k, (cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2)))
+    return out, spots_check, tpl
+
+
+def load_spots_check():
+    spec = importlib.util.spec_from_file_location("spots_check", SPOTS_CHECK)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def check_annexes(sites, problems, verbose):
+    """Contrôle 11 : annexes des agrandissements de la V1 (voir l'en-tête)."""
+    annexes, sc, tpl = annex_rects()
+    if len(annexes) != 4:
+        problems.append(f"11. {len(annexes)} annexes lues dans Config/V1Look (attendu : 2 bâtiments x 2 sites)")
+    text = read(TEMPLATE)
+    profile = re.search(r"VillageProfile\s*=\s*\{(.*)\}", text).group(1)
+    flat = max(float(z) for z, h in re.findall(r"\{\s*" + NUM + r",\s*" + NUM + r"\s*\}", profile) if float(h) == 0.0)
+    building = tpl["zones"]["Building"][0]
+    area = (building[0] + 2.0, flat - 1.0, building[2] - 2.0, building[3] - 2.0)  # x0, z0, x1, z1
+    reserves = dict(sc.RESERVES)
+    reserves.update(sc.read_heritage(S))
+    if tpl["school_ground"]:
+        reserves["terrain des débutants"] = tpl["school_ground"]
+    cx = tpl["chair_bottom"][0]
+    reserves["gare aval du télésiège"] = (cx - sc.CHAIR_FOOT_HALF, -15, cx + sc.CHAIR_FOOT_HALF, -3)
+    for decor in sc.PAD_DECOR:
+        x, z, _ = tpl["spots"][decor]
+        reserves[f"décor {decor}"] = (x - 1.5, z - 1.5, x + 1.5, z + 1.5)
+    spot_rects = {e[0]: sc.rect_of(e, S) for e in tpl["emplacements"]}
+    village = [(n, (r["rect"][0], r["rect"][2], r["rect"][1], r["rect"][3])) for n, _, r in sites]
+    for name, family, sid, k, rect in annexes:
+        label = f"annexe {name} sur {sid}"
+        if verbose:
+            print(f"  {label}: x {rect[0]:7.1f} .. {rect[2]:7.1f}  z {rect[1]:7.1f} .. {rect[3]:7.1f}")
+        if not (rect[0] >= area[0] and rect[1] >= area[1] and rect[2] <= area[2] and rect[3] <= area[3]):
+            problems.append(f"11. {label} hors de la zone Building / bande plate du village {area}")
+        for rn, rr in reserves.items():
+            if sc.rect_gap(rect, rr) < 2.0:
+                problems.append(f"11. {label} à moins de 2 m de {rn}")
+        for an, (a, b) in tpl["alleys"].items():
+            if sc.rect_seg_dist(rect, a, b) < tpl["alley_half"] + 1.0:
+                problems.append(f"11. {label} trop près de l'allée {an}")
+        for other, other_rect in spot_rects.items():
+            gap = sc.rect_gap(rect, other_rect)
+            if other == sid:
+                if gap < 2.0:
+                    problems.append(f"11. {label} à {gap:.1f} m de son bâtiment (2 m au moins)")
+            elif spots_family(tpl, other) != family and gap < 4.0:
+                problems.append(f"11. {label} à {gap:.1f} m de l'emplacement {other} (4 m au moins)")
+        for name2, _, sid2, _, rect2 in annexes:
+            if name2 != name and sc.rect_gap(rect, rect2) < 4.0:
+                problems.append(f"11. {label} à {sc.rect_gap(rect, rect2):.1f} m de l'annexe {name2} sur {sid2}")
+        for vn, vr in village:
+            if sc.rect_gap(rect, vr) < 2.0:
+                problems.append(f"11. {label} à moins de 2 m de l'emprise du village {vn}")
+    for e in tpl["emplacements"]:
+        if e[1] in ("School", "Hotel"):
+            fx, fz = facade(int(e[4]))
+            plaque = (e[2] + fx * (e[6] / 2 / S - 1.0), e[3] + fz * (e[6] / 2 / S - 1.0))
+            for name, _, sid, _, rect in annexes:
+                if rect[0] - 1.0 <= plaque[0] <= rect[2] + 1.0 and rect[1] - 1.0 <= plaque[1] <= rect[3] + 1.0:
+                    problems.append(f"11. plaque de {e[0]} dans l'annexe {name} sur {sid}")
+    return len(annexes)
+
+
+def spots_family(tpl, spot_id):
+    for e in tpl["emplacements"]:
+        if e[0] == spot_id:
+            return e[1]
+    return None
+
+
 def main():
     verbose = "-v" in sys.argv
     cfg = load()
@@ -296,6 +404,7 @@ def main():
         quay_z = s["z"] - fz * TRACK_AXIS_STUDS / S  # le quai est à l'opposé de la façade
         if abs(quay_z - rail_z) > 0.5:
             problems.append(f"10. {name} : axe de la voie du modèle à z = {quay_z:.2f} m, voie à {rail_z} m")
+    annex_count = check_annexes(sites, problems, verbose)
     if verbose:
         print(f"  ordre de l'onglet Village : {order}")
         print(f"  voyageurs : sortie z = {door_z} m, porte z = {gate_z} m")
@@ -315,7 +424,8 @@ def main():
         return 1
     print(
         "[village] OK : aucun chevauchement, rue et place libres, tout sur les terrasses, miroir de la simulation, "
-        "ordre de l'onglet Village, chemin des voyageurs, enseignes, quai de la gare"
+        "ordre de l'onglet Village, chemin des voyageurs, enseignes, quai de la gare, "
+        f"{annex_count} annexes de la V1 (école et hôtel niv. 2, tous les sites)"
     )
     return 0
 

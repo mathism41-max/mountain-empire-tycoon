@@ -57,6 +57,7 @@ local EXPECTED_SPECS = {
 	"V1Chest.spec",
 	"V1Guide.spec",
 	"V1Hotel.spec",
+	"V1Level2.spec",
 	"V1Offline.spec",
 	"V1School.spec",
 	"V1Solo.spec",

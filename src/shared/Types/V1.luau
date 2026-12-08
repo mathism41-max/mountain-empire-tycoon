@@ -171,6 +171,20 @@ export type AltBarEnv = {
 --   "TeleportFailed" (départ échoué, le joueur reste). Attribut Player `ServerKind` ("Public" | "Solo") : « Jouer seul »
 --   sur un serveur public, « Rejoindre un serveur public » sur un serveur réservé.
 
+-- - Agrandissements de fin de V1 (lot V1-6, CONTENU_V1 §3.6 ; aucune Remote, aucun octet de sauvegarde en plus : les 4
+--   plaques SchoolL2_1, SchoolL2_2, HotelL2_1, HotelL2_2 sont déjà les bits 10 à 13 de `v1`) : plaques « V1_SchoolL2_<1|2>_<A|B> »
+--   et « V1_HotelL2_<1|2>_<A|B> », TOUJOURS sur le site déjà retenu du bâtiment de base (une seule plaque, jamais de choix),
+--   visibles seulement quand l'école / l'hôtel est commencé ; Icon = "School" / "Hotel" ; aucune prime ; ProgressEvent
+--   V1Plate { building = "SchoolL2" | "HotelL2", step 1..2, count } après chaque achat. Conditions de la plaque grise :
+--   école niv. 2 : "Clients30000", puis "NeedsHotelOpen", puis "NeedsSchoolOpen" (école pas finie) ; hôtel niv. 2 : "Clients40000",
+--   puis "NeedsSchoolL2Done" (puis "NeedsHotelOpen"). Effet de l'école niv. 2 dès l'étape 1 (27 élèves/min, cours 10 €), puis 36 et 12 €
+--   à l'étape 2 (SchoolEnv, lu dans Config/EconomyAlpha) ; effet de l'hôtel niv. 2 seulement à l'étape 2 : +20 suites, +7 650 € par
+--   aube (nuit payée = ProgressEvent HotelNight, rooms = 44), +7 % d'arrivées au total. Annexes posées à côté du bâtiment fini
+--   (Config/V1Look.annex) : Station/V1/Plate_<plaque>, pièces School/MET_School_Annex_1 et _2, Hotel/MET_Hotel_Annex_1 et _2.
+--   Textes à écrire par ui-ux : Strings.V1.Short / Full / Journal des 4 plaques ; Strings.V1.Buildings.SchoolL2 / HotelL2 ; Strings.V1.Opened.SchoolL2 /
+--   HotelL2 (dernière étape) ; Strings.V1.Effect : école niv. 2 (Students / StudentsLesson avec n = 27 puis 36, prix du cours 10 puis
+--   12 €) et suites (+7 650 € par aube, +20 suites) ; conditions NeedsHotelOpen, NeedsSchoolL2Done (refus « Locked »).
+
 -- ===== Guide des Neiges, version simple (lot V1-G, DEC-066 point 5, DEC-067 ; CONTENU_V1 v0.2 §3.10) =====
 -- Règles PURES : Utilities/SnowGuideRules ; serveur : Services/GuideService ; valeurs : Config/EconomyAlpha.Guide.
 -- Sauvegarde : champ `guide` du schéma v8 (Types/Alpha.GuideData : flakes, best, nextVisitIn ; boostLeft et boostPct

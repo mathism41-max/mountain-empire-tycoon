@@ -2,7 +2,8 @@
 -- V1Service : bâtiments par étapes de la V1 (DEC-060, DEC-066 ; lot V1-2 : école de ski) : plaques par étape au sol (choix du site à la 1re), achat, chantier visible entre deux étapes, modèles de l'Art ou blocs de secours, terrain des débutants et tapis qui porte les avatars, environnement de l'école pour la simulation, prime d'ouverture. Propriétaire : lead-luau-developer.
 --
 -- Spec : docs/design/CONTENU_V1.md §3 (règles communes), §3.2 (école), §3.9 (sauvegarde) ; DEC-066 point 1 (tapis
--- actif dès l'étape 1). Règles PURES : Utilities/V1Rules ; sauvegarde : Utilities/V1Save (entier `v1`) ; valeurs :
+-- actif dès l'étape 1). Lot V1-6 (§3.6) : école niv. 2 et hôtel niv. 2 = annexes posées à côté du bâtiment fini
+-- (Config/V1Look.annex), plaques sur le site déjà retenu ; mêmes effets (SchoolEnv, HotelEnv) que le lot V1-2 / V1-4. Règles PURES : Utilities/V1Rules ; sauvegarde : Utilities/V1Save (entier `v1`) ; valeurs :
 -- Config/EconomyAlpha.V1 ; aspect : Config/V1Look ; positions : Config/ValleyTemplate (Emplacements, SchoolGround).
 -- Moteur du village RÉUTILISÉ (VillageService.MakePiece / SiteFrame / GroundY / Eject, VillageMarkers,
 -- VillageArtRules.ScaffoldLayout, PadModels.CreatePad, modules d'échafaudage de Config/Village) ; effets client
@@ -170,6 +171,32 @@ local function buildingFrame(index: number, building: string, site: number): CFr
 	return if spot then VillageService.SiteFrame(index, spot, `V1#{building}#{site}`) else nil
 end
 
+-- Lot V1-6 : annexe d'un agrandissement (école niv. 2, hôtel niv. 2) : décalage du centre dans le repère du bâtiment de base
+-- (studs) selon le site retenu ; nil pour un bâtiment ordinaire.
+local function annexOffset(building: string, site: number): Vector3?
+	local look = lookOf(building)
+	local annex = if look then look.annex else nil
+	return if annex then annex.offsets[site] or annex.offsets[1] else nil
+end
+
+-- Repère où se posent les pièces d'une étape : celui du bâtiment, ou celui de l'annexe de l'agrandissement.
+local function stepFrame(index: number, building: string, site: number): CFrame?
+	local frame = buildingFrame(index, building, site)
+	local offset = annexOffset(building, site)
+	return if frame and offset then frame * CFrame.new(offset) else frame
+end
+
+-- Emprise à dégager des avatars (VillageService.Eject) quand une étape se pose : celle de l'annexe ou de l'emplacement.
+local function ejectSite(building: string, site: number): any
+	local spot = spotOf(building, site)
+	local offset = annexOffset(building, site)
+	local look = lookOf(building)
+	if spot == nil or offset == nil or look == nil or look.annex == nil then
+		return spot
+	end
+	return V1Rules.AnnexSite(spot, offset, look.annex.size, S)
+end
+
 local function groundFrame(index: number): CFrame?
 	return VillageService.SiteFrame(index, ValleyTemplate.SchoolGround, "V1#SchoolGround")
 end
@@ -239,7 +266,7 @@ local function placeStep(session: Session, v1: number, building: string, step: n
 	if session.pieces[plate] then
 		return
 	end
-	local frame = buildingFrame(session.index, building, V1Rules.SiteOf(v1, building))
+	local frame = stepFrame(session.index, building, V1Rules.SiteOf(v1, building))
 	if frame == nil then
 		return
 	end
@@ -483,7 +510,7 @@ end
 local function showPurchase(player: Player, session: Session, data: any, building: string, step: number, site: number)
 	local v1 = v1Of(data)
 	local now = Workspace:GetServerTimeNow()
-	local spot = spotOf(building, site)
+	local spot = ejectSite(building, site)
 	if spot then
 		VillageService.Eject(session.index, spot)
 	end
@@ -876,7 +903,10 @@ function V1Service.SetStepsForDebug(player: Player, building: string, n: number,
 	for k = 1, math.clamp(math.floor(n), 0, #config.Steps) do
 		v1 = V1Rules.WithPlate(v1, config.Steps[k].Plate :: V1PlateId)
 	end
-	v1 = V1Rules.WithSite(v1, building, if typeof(site) == "number" then site else 1)
+	-- Un agrandissement suit le site de son bâtiment de base : jamais de choix de site ici (lot V1-6).
+	if V1Rules.BaseBuilding(building) == nil then
+		v1 = V1Rules.WithSite(v1, building, if typeof(site) == "number" then site else 1)
+	end
 	setV1(player, data, v1)
 	envCache[player] = nil
 	rebuild(player)
