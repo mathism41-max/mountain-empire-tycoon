@@ -483,3 +483,12 @@ Encore ouverts : ce qui ne va pas dans le système de pistes et dans les emplace
 
 ## DEC-072 — Menu admin du créateur actif sur le jeu publié (2026-12-09, Studio Director, constat QA)
 Le menu admin (R3 : vitesse ×2, nuit/jour, Fête) fonctionne aussi sur le place publié, limité au UserId du créateur côté serveur, et écrit dans son vrai profil. Conséquence relevée par le QA (`docs/reports/qa-correctifs-test-soir-2026-12-08.md`) : une pression sur Nuit change le cycle de **tout le serveur** jusqu'à sa fermeture. Gardé tel quel pour les tests du créateur ; **à retirer ou à réserver aux serveurs de test avant le lancement** (phase U6). Bug lié à corriger par le Lead : le fait « Nuit » de l'histoire ignore le décalage du cycle (missions 6.S et 7.1 à 7.3 bloquées en nuit forcée).
+
+## DEC-073 — Réponses du créateur au questionnaire du plan Ultra (2026-12-08, 23 h 15 UTC)
+1. **Pistes, deux systèmes** : on **garde le tracé libre** (bas de la montagne) et on **ajoute plus haut des pistes rouges et noires déjà dessinées**, avec un vrai level design, à débloquer et à améliorer. Les deux deviennent belles : plus de bords moyens ni d'aspect cubique, bords damés, balises, panneaux, sapins, filets, lumières de nuit, traces de ski, et **drapeau (portique) de départ de piste**. Des **petits effets autour des skieurs** (neige soulevée, traces), réutilisés plus tard pour le ski du joueur.
+2. **Tutoriel guidé « point par point »** : à refaire pour stimuler le joueur ; les petits objets améliorables du début (transat, banc…) **ne sont plus montrés** dans le guide. Emplacements : pas de réponse au point 5, la recommandation par défaut s'applique (plaques fixes rangées par quartier), réversible.
+3. **Cinématique d'ouverture** : pas une cinématique dynamique ; une présentation **cinématographique et animée en 3D de l'histoire**, dans l'ambiance calme du jeu. Placée en phase U4.
+4. **Le « jet ski » est une motoneige** (outil de déplacement après les skis).
+5. **Musique personnalisable** dans Paramètres : mode **Auto** (par défaut, comme aujourd'hui) et mode **playlists** où le joueur choisit un ou plusieurs styles.
+6. **PNJ** : **moins nombreux mais très bien animés** (routines d'animation), en **vrais personnages Roblox** ; le monde doit quand même paraître vivant.
+7. **Retours des amis en plus** : icônes manquantes dans l'interface (une étoile s'affiche à la place du vrai logo) ; on ne comprend pas à quoi sert la **beauté** (« +4 beauté ») : elle doit **rapporter vraiment quelque chose** et le montrer clairement.
