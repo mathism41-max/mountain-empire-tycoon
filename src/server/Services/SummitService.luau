@@ -93,7 +93,7 @@ local RAY_ABOVE = 160 -- studs au-dessus de la hauteur prévue d'où part un ray
 local RAY_LENGTH = 420
 local ROOT_LIFT = 5 -- studs : racine du personnage au-dessus du sol à l'arrivée d'un trajet
 local CHALET_BOX = { center = Vector3.new(0, 25, 0), size = Vector3.new(64, 52, 48) } -- emprise complète du chalet
-local PLACEHOLDER_COLOR = Color3.fromRGB(150, 150, 150)
+local PLACEHOLDER_COLOR = Color3.fromRGB(150, 112, 78) -- bois (2026-12-08 : plus de bloc gris transparent « fantôme »)
 
 type Session = {
 	index: number,
@@ -234,7 +234,10 @@ local function placeholderModel(name: string, boxes: { Summit.SummitBox }, cfram
 	for k, entry in boxes do
 		newPart(`Box{k}`, entry.size, cframe * CFrame.new(entry.center), model, {
 			Color = PLACEHOLDER_COLOR,
-			Transparency = if interior then 0.75 else 0.15,
+			Material = Enum.Material.WoodPlanks,
+			-- 2026-12-08 (test PS5, bloc 7/11) : un bloc acheté sans modèle importé restait gris et transparent, comme
+			-- un aperçu. Il est maintenant plein (bois), en attendant les modèles de l'Art (blocs 4 à 11).
+			Transparency = 0,
 			CanCollide = false,
 			CanQuery = false,
 			CastShadow = not interior,
