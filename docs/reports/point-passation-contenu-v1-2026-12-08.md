@@ -45,3 +45,13 @@ Ce document est à lire en premier si le fil s'arrête. Il s'appuie sur la spec 
   - Mathis doit cliquer Connect après chaque redémarrage.
 - Fichiers temporaires pour Studio : passer par un dossier `src/shared/_Tmp*` synchronisé, puis le supprimer.
 - Économie (limite de Mathis presque atteinte) : 1 agent à la fois, Sonnet pour les petites tâches, un commit après chaque lot.
+
+## Retours PS5 de la V1 (DEC-068) : test Play final (2026-12-08, Studio Director)
+
+- `RunAll` en Play : **59 specs, 777 réussis, 0 échoué** (commits 77addbf à 780fcc9).
+- `MET_Debug Footings` : 0 bâtiment flottant (seuil 0,5 stud).
+- Village complet + 6 lotissements posés (`VillageBuyAll`, `VillageLots 6`) : 25 plaques, 61 pièces, +6 % de clients. Les rangées de maisons des lotissements apparaissent (capture d'en haut). Vue rapprochée gênée par la carte « Bon retour ! ».
+- Coup de feu au guichet par la vraie Remote `BoostActivate("Rush")` : RushEndsAt = +2 min, RushReadyAt = +12 min (10 min d'attente après la fin).
+- HUD : 5 étoiles affichées (3 pleines sur le profil DEV).
+- Profil DEV restauré exactement : `VillageLots 0`, `VillageReset`, `VillageBuyAll 8 1`, `VillageMove 1 2` → vg 1107296511, vl 0 (valeurs d'avant). VillageOpen non revue pendant ce Play. Save. Place enregistré (version 281).
+- Statut : **vérifié en jeu** (Studio) pour les tests et le Rush ; **à revoir sur PS5** pour l'aspect du village regroupé, les plaques de lotissement et le HUD 5 étoiles.
