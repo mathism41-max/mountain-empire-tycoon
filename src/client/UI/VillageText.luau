@@ -221,8 +221,54 @@ function VillageText.V1Effect(plate: string, long: boolean?): string
 	return Strings.Fill(if lesson > 0 then V1E.StudentsLesson else V1E.Students, values)
 end
 
+-- ===== Lotissements (DEC-068) =====
+
+-- `vl` du joueur (attribut VillageLots, 0..63) ; 0 si absent ou illisible.
+function VillageText.Vl(): number
+	local value = player:GetAttribute(ATTR.VillageLots)
+	return if typeof(value) == "number" and value == value and value >= 0 then value else 0
+end
+
+-- (n, spec) d'un identifiant de plaque « Village_Lot<n> » ; nil sinon.
+function VillageText.LotOf(padId: string): (number?, EconomyVillage.VillageLotSpec?)
+	local n = VillageRules.ParseLotPadId(padId)
+	if n == nil then
+		return nil, nil
+	end
+	return n, VillageRules.Lot(n)
+end
+
+function VillageText.LotsTotal(): number
+	return #EconomyVillage.Lots
+end
+
+-- Icône d'un lotissement : les chalets d'hôtes du village (déjà dessinés), plus parlants que « Village ».
+function VillageText.LotIcon(): string
+	return "VillageLodge"
+end
+
+function VillageText.LotName(n: number, full: boolean?): string
+	return Strings.VillageLotName(`Lot{n}`, full)
+end
+
+-- Phrase de présentation d'un lotissement ("" si absente).
+function VillageText.LotBlurb(n: number): string
+	local entry = (V.Lots :: any)[`Lot{n}`]
+	local value = if typeof(entry) == "table" then entry.Blurb else nil
+	return if typeof(value) == "string" then value else ""
+end
+
+-- « +0,5 % de clients » (pourcentage décimal à virgule).
+function VillageText.LotEffect(spec: EconomyVillage.VillageLotSpec): string
+	return Strings.Fill(V.LotEffect, { pct = percent(spec.arrivalsPct) })
+end
+
 -- Effet court d'une plaque au sol (nil : ni plaque du village ni plaque V1, ou aucun effet).
 function VillageText.PadEffect(padId: string): string?
+	local lotIndex, lot = VillageText.LotOf(padId)
+	if lotIndex and lot then
+		return VillageText.LotEffect(lot)
+	end
 	local _, spec = VillageText.PlateOf(padId)
 	local text = if spec then VillageText.Effect(spec) else ""
 	if spec == nil then
@@ -233,6 +279,11 @@ function VillageText.PadEffect(padId: string): string?
 		text = VillageText.V1Effect(plate)
 	end
 	return if text ~= "" then text else nil
+end
+
+-- Total de clients en plus des lotissements possédés, au format décimal (« 1,5 »).
+function VillageText.LotsPercent(vl: number): string
+	return percent(VillageRules.LotArrivalsPct(vl))
 end
 
 -- Résumé du village possédé : (% de clients, nombre de commerces).
@@ -255,6 +306,14 @@ end
 for index, spec in EconomyVillage.Plates do
 	if (V.Order :: any)[index] ~= spec.id then
 		warn(`[VillageText] Strings.Village.Order[{index}] ≠ {spec.id} : recopier l'ordre de Config/EconomyVillage`)
+	end
+end
+
+for index, spec in EconomyVillage.Lots do
+	if Strings.VillageLotName(spec.id, true) ~= spec.name then
+		warn(
+			`[VillageText] Strings.Village.Lots[{index}].Name ≠ « {spec.name} » : recopier le nom de Config/EconomyVillage`
+		)
 	end
 end
 

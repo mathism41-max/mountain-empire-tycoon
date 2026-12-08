@@ -395,7 +395,7 @@ local function onProgress(event: any)
 			Notices.Priority.Progress,
 			20
 		)
-	elseif kind == "VillageOpened" or kind == "VillagePlate" then
+	elseif kind == "VillageOpened" or kind == "VillagePlate" or kind == "VillageLot" then
 		VillageUi.OnProgress(event)
 		StationMenu.Refresh()
 	elseif kind == "V1Plate" then

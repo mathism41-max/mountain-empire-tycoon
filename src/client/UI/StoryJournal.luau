@@ -335,6 +335,31 @@ local function fillVillage(frame: ScrollingFrame)
 	)
 	if complete then
 		text(box, V.Done, 20, C.Pine)
+		-- DEC-068 : lotissements (6 au plus, un à la fois) : « Lotissements : 2 / 6 » puis le prochain et son prix.
+		local vl = VillageText.Vl()
+		local lotsTotal = VillageText.LotsTotal()
+		local owned = VillageRules.LotsOwned(vl)
+		text(
+			box,
+			Strings.Fill(V.LotsCount, { n = owned, total = lotsTotal }),
+			22,
+			if owned >= lotsTotal then C.Pine else C.Lantern,
+			true
+		)
+		local nextLot = VillageRules.NextLot(vg, vl)
+		local lot = if nextLot then VillageRules.Lot(nextLot) else nil
+		if nextLot and lot then
+			text(
+				box,
+				Strings.Fill(
+					V.JournalLotNext,
+					{ name = VillageText.LotName(nextLot, true), price = Format.Money(lot.price) }
+				),
+				20,
+				C.Snow
+			)
+			text(box, V.JournalHelp, 18, C.Frost)
+		end
 		return
 	end
 	local upcoming = VillageRules.Cheapest(vg)
@@ -907,6 +932,7 @@ function StoryJournal.Init(dependencies: Deps)
 	player:GetAttributeChangedSignal(ATTR.CurrentObjective):Connect(StoryJournal.Refresh)
 	player:GetAttributeChangedSignal(ATTR.SummitState):Connect(StoryJournal.Refresh)
 	player:GetAttributeChangedSignal(ATTR.VillageState):Connect(StoryJournal.Refresh)
+	player:GetAttributeChangedSignal(ATTR.VillageLots):Connect(StoryJournal.Refresh)
 	player:GetAttributeChangedSignal(ATTR.V1State):Connect(StoryJournal.Refresh)
 	player:GetAttributeChangedSignal(ATTR.ThirdSlopeGoal):Connect(StoryJournal.Refresh)
 	player:GetAttributeChangedSignal(ATTR.BestFlakes):Connect(StoryJournal.Refresh) -- lot V1-G : ligne du Guide

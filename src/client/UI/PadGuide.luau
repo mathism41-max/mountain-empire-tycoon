@@ -45,6 +45,8 @@
 -- chère (la barre dorée montre l'épargne) ; icône par bâtiment (UI/VillageText). « Montrer » (onglet Village) :
 -- PadGuide.Focus(padId, secondes, repli) guide vers CETTE plaque (empreintes, chevron, flèche de bord) même hors du
 -- Réveil, jusqu'à 3 m de la plaque, son achat, sa disparition ou la fin du délai.
+-- Lotissements (DEC-068) : « Village_Lot<n> » = nom du lotissement (« Les Mélèzes »), prix et « +0,5 % de clients »
+-- dans la ligne d'état ; icône des chalets d'hôtes ; listée par l'onglet « Guide » comme toute plaque répliquée.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -223,6 +225,9 @@ local function iconFor(info: RefonteView.PadInfo): string
 	local _, villageSpec = VillageText.PlateOf(info.id)
 	if villageSpec then
 		return VillageText.IconFor(villageSpec)
+	end
+	if VillageText.LotOf(info.id) then
+		return VillageText.LotIcon() -- lotissement (DEC-068) : chalets d'hôtes
 	end
 	local v1Plate = VillageText.V1PlateOf(info.id)
 	if v1Plate then
@@ -1103,6 +1108,7 @@ function PadGuide.Focus(padId: string, seconds: number, fallback: Vector3?): boo
 		fallback = fallback,
 		icon = if view
 			then iconFor(view.info)
+			elseif VillageText.LotOf(padId) then VillageText.LotIcon()
 			elseif v1Plate then VillageText.V1IconFor(v1Plate)
 			else VillageText.IconFor(spec),
 		seen = view ~= nil,

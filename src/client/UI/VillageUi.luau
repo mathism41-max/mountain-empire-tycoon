@@ -78,11 +78,32 @@ local function fallbackPosition(plate: VillageRules.Plate): Vector3?
 	return origin:PointToWorldSpace(Vector3.new(plaque.X * s, floor * s, plaque.Y * s))
 end
 
+-- « Montrer » un lotissement : guidage vers « Village_Lot<n> » (position de repli : aucune, la plaque est répliquée).
+local function showLot(n: number)
+	if deps and deps.closeWindows then
+		deps.closeWindows()
+	end
+	local padId = VillageRules.LotPadId(n)
+	if not PadGuide.Focus(padId, SHOW_SECONDS, nil) then
+		Feedback.Play("Refuse")
+		hudCall("Toast", V.NotHere)
+		return
+	end
+	Feedback.Play("UiConfirm")
+	hudCall("Toast", Strings.Fill(V.Showing, { name = VillageText.LotName(n) }))
+end
+
 -- « Montrer » : la plaque la moins chère parmi les achats ouverts (VillageRules.Cheapest).
 function VillageUi.Show()
 	local vg = VillageText.Vg()
 	local plate = VillageRules.Cheapest(vg)
 	if plate == nil then
+		-- Village complet : le lotissement ouvert à l'achat (DEC-068), sa plaque est unique.
+		local lot = VillageRules.NextLot(vg, VillageText.Vl())
+		if lot then
+			showLot(lot)
+			return
+		end
 		Feedback.Play("Refuse")
 		hudCall("Toast", if VillageRules.IsOpen(vg) then V.Done else Strings.Errors.Locked)
 		return
@@ -197,11 +218,38 @@ local function onPlate(count: number, plateId: string?)
 	)
 end
 
+-- Lotissement acheté (ProgressEvent « VillageLot » { count, plate = "Lot<n>" }) : message d'une ligne.
+local function onLot(count: number, plate: string?)
+	local total = VillageText.LotsTotal()
+	if count >= total then
+		hudCall("Info", Strings.Fill(V.LotsDone, { total = total }), "VillageLot", Notices.Priority.Star)
+		return
+	end
+	local digits = if plate then string.match(plate, "(%d)$") else nil
+	local n = if digits then tonumber(digits) else nil
+	local spec = if n then VillageRules.Lot(n) else nil
+	if n == nil or spec == nil then
+		hudCall("Info", Strings.Fill(V.LotsCount, { n = count, total = total }), "VillageLot", Notices.Priority.Star)
+		return
+	end
+	hudCall(
+		"Info",
+		Strings.Fill(
+			V.LotBuilt,
+			{ name = VillageText.LotName(n, true), count = count, total = total, effect = VillageText.LotEffect(spec) }
+		),
+		"VillageLot",
+		Notices.Priority.Star
+	)
+end
+
 function VillageUi.OnProgress(event: any)
 	if typeof(event) ~= "table" then
 		return
 	end
-	if event.kind == "VillageOpened" then
+	if event.kind == "VillageLot" and typeof(event.count) == "number" then
+		onLot(event.count, if typeof(event.plate) == "string" then event.plate else nil)
+	elseif event.kind == "VillageOpened" then
 		onOpened()
 	elseif event.kind == "VillagePlate" and typeof(event.count) == "number" then
 		onPlate(event.count, if typeof(event.plate) == "string" then event.plate else nil)

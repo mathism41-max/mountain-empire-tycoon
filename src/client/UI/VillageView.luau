@@ -343,17 +343,51 @@ local function renderCard(card: OfferCard, plate: VillageRules.Plate?, twoSites:
 	card.fill.Size = UDim2.fromScale(if spec.price > 0 then math.clamp(cents / spec.price, 0, 1) else 1, 1)
 end
 
+-- Lotissement ouvert à l'achat (DEC-068) : même carte que les plaques (nom, prix, étape, effet, état, épargne).
+local function renderLotCard(card: OfferCard, n: number, cents: number)
+	local spec = VillageRules.Lot(n)
+	if spec == nil then
+		card.frame.Visible = false
+		return
+	end
+	card.frame.Visible = true
+	Icons.Set(card.icon, VillageText.LotIcon())
+	card.name.Text = VillageText.LotName(n, true)
+	card.price.Text = RefonteView.MoneyShort(spec.price)
+	card.step.Text = Strings.Fill(V.LotStep, { n = n, total = VillageText.LotsTotal() })
+	card.effect.Visible = true
+	card.effect.Text = `★ {VillageText.LotEffect(spec)}`
+	local ready = cents >= spec.price
+	card.status.Text = if ready
+		then V.Ready
+		else Strings.Fill(V.Missing, { amount = RefonteView.MoneyShort(spec.price - cents) })
+	card.status.TextColor3 = if ready then C.Pine else C.Snow
+	card.stroke.Color = if ready then C.Pine else C.Wood
+	card.fill.BackgroundColor3 = if ready then C.Pine else C.Gold
+	card.fill.Size = UDim2.fromScale(if spec.price > 0 then math.clamp(cents / spec.price, 0, 1) else 1, 1)
+end
+
 function VillageView.Refresh()
 	if page == nil then
 		return
 	end
 	local vg = VillageText.Vg()
+	local vl = VillageText.Vl()
 	local total = VillageText.Total()
 	local count = VillageRules.Count(vg)
 	local complete = count >= total
 	title.Text = Strings.Fill(V.Title, { count = count, total = total })
 	local pct, shops = VillageText.Totals(vg)
 	summary.Text = if count > 0 then Strings.Fill(V.Summary, { pct = pct, shops = shops }) else V.SummaryNone
+	-- Village complet : « Lotissements : 2 / 6 · +1 % de clients » prend la place du résumé (DEC-068).
+	local lotsTotal = VillageText.LotsTotal()
+	local nextLot = VillageRules.NextLot(vg, vl)
+	if complete then
+		summary.Text = Strings.Fill(
+			V.LotsSummary,
+			{ n = VillageRules.LotsOwned(vl), total = lotsTotal, pct = VillageText.LotsPercent(vl) }
+		)
+	end
 
 	for index, step in steps do
 		local owned = VillageRules.Has(vg, index)
@@ -376,11 +410,18 @@ function VillageView.Refresh()
 	local cents = RefonteView.Number(ATTR.Cents)
 	for index, card in cards do
 		local plate = if complete then nil else offers[index]
-		renderCard(card, plate, plate ~= nil and (sites[plate.index] or 0) > 1, cents)
+		if complete and index == 1 and nextLot then
+			renderLotCard(card, nextLot, cents) -- un seul lotissement ouvert à la fois
+		else
+			renderCard(card, plate, plate ~= nil and (sites[plate.index] or 0) > 1, cents)
+		end
 	end
-	doneText.Visible = complete
-	helpText.Visible = not complete
-	showButton.Visible = not complete and #offers > 0
+	local lotOpen = complete and nextLot ~= nil
+	doneText.Text = if complete and nextLot == nil then V.LotsAllDone else V.Done -- plus de lotissement à acheter
+	doneText.Visible = complete and not lotOpen
+	helpText.Text = if lotOpen and nextLot then `{VillageText.LotBlurb(nextLot)} {V.BuyOnSite}` else V.BuyOnSite
+	helpText.Visible = not complete or lotOpen
+	showButton.Visible = (not complete and #offers > 0) or lotOpen
 
 	-- « Déplacer » : grands bâtiments dont la 1re étape est posée, vers l'autre côté de la rue.
 	local slot = 0

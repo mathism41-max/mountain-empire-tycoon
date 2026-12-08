@@ -357,6 +357,12 @@ function Strings.GiftPlaced(name: string): string
 end
 
 function Strings.StarReached(stars: number): string
+	-- DEC-068 : 4e et 5e étoiles (la dernière dit que la montagne est au sommet).
+	if stars >= 5 then
+		return "5e étoile ! Ta station est au sommet de la montagne !"
+	elseif stars == 4 then
+		return "4e étoile ! Les skieurs te recommandent partout !"
+	end
 	return `Ta station gagne sa {stars}{if stars == 1 then "re" else "e"} étoile !`
 end
 
@@ -1540,6 +1546,8 @@ Strings.Refonte = table.freeze({
 			Stars1 = "★",
 			Stars2 = "★★",
 			Stars3 = "★★★",
+			Stars4 = "★★★★",
+			Stars5 = "★★★★★",
 			Clients1500 = "1 500 clients",
 			-- Lot V1-G : l'hôtel attend 3 flocons du Guide des Neiges (Strings.PadCondition gère aussi les autres n).
 			NeedsGuideFlakes3 = "3 flocons du Guide",
@@ -2359,6 +2367,50 @@ Strings.Village = deepFreeze({
 		AltBar2 = "Bar d'altitude",
 		Hotel3 = "Hôtel",
 	},
+	-- Lotissements (DEC-068, docs/design/VILLAGE_V2_ETOILES.md §3) : une plaque « Village_Lot<n> » à la fois, après les
+	-- 25 plaques du village. `Name` : COPIE de Config/EconomyVillage.Lots[n].name (UI/VillageText prévient si elles
+	-- divergent) ; `Short` : nom sur la plaque (≤ 18 caractères) ; `Blurb` : une phrase pour l'onglet Village.
+	Lots = {
+		Lot1 = {
+			Name = "Les Mélèzes",
+			Short = "Les Mélèzes",
+			Blurb = "6 chalets de bois clair sous les mélèzes.",
+		},
+		Lot2 = {
+			Name = "Les Chamois",
+			Short = "Les Chamois",
+			Blurb = "6 maisons accrochées au flanc de la montagne.",
+		},
+		Lot3 = {
+			Name = "Les Gentianes",
+			Short = "Les Gentianes",
+			Blurb = "6 maisons fleuries dès que la neige recule.",
+		},
+		Lot4 = {
+			Name = "Le Torrent",
+			Short = "Le Torrent",
+			Blurb = "6 maisons au bord de l'eau vive.",
+		},
+		Lot5 = {
+			Name = "Le Plateau",
+			Short = "Le Plateau",
+			Blurb = "6 maisons avec vue sur toute la vallée.",
+		},
+		Lot6 = {
+			Name = "La Combe",
+			Short = "La Combe",
+			Blurb = "6 maisons blotties au creux de la combe.",
+		},
+	},
+	-- {pct} : « 0,5 » ou « 1 » (UI/VillageText.Percent).
+	LotEffect = "+{pct} % de clients",
+	LotStep = "Lotissement {n} / {total}",
+	LotsCount = "Lotissements : {n} / {total}",
+	LotsSummary = "Lotissements : {n} / {total} · +{pct} % de clients",
+	LotBuilt = "{name} : 6 maisons de plus ! Lotissements {count} / {total} · {effect}",
+	LotsDone = "Les {total} lotissements sont construits : la vallée déborde de vie !",
+	LotsAllDone = "Tous tes lotissements sont construits.",
+	JournalLotNext = "Prochain lotissement : {name} · {price}",
 	-- Journal.
 	Journal = "Village : {count} / {total}",
 	JournalNext = "Prochain achat : {name} · {price}",
@@ -2395,6 +2447,23 @@ function Strings.VillagePlateId(padId: string): string?
 	local index = if digits then tonumber(digits) else nil
 	local id = if index then (Strings.Village.Order :: any)[index] else nil
 	return if typeof(id) == "string" then id else nil
+end
+
+-- Lotissement d'une plaque « Village_Lot<n> » : (n, "Lot<n>") ; nil sinon (DEC-068, VillageRules.ParseLotPadId).
+function Strings.VillageLotId(padId: string): (number?, string?)
+	local digits = string.match(padId, "^Village_Lot([1-9])$")
+	local n = if digits then tonumber(digits) else nil
+	if n == nil or (Strings.Village.Lots :: any)[`Lot{n}`] == nil then
+		return nil, nil
+	end
+	return n, `Lot{n}`
+end
+
+-- Nom d'un lotissement (`full` : nom complet ; repli : l'identifiant).
+function Strings.VillageLotName(id: string, full: boolean?): string
+	local entry = (Strings.Village.Lots :: any)[id]
+	local value = if typeof(entry) == "table" then (if full then entry.Name else entry.Short) else nil
+	return if typeof(value) == "string" then value else id
 end
 
 -- Nom d'une plaque du village par identifiant de Config (`full` : nom complet ; repli : l'identifiant).
@@ -2662,6 +2731,11 @@ function Strings.PadName(id: string): string
 	local villageId = Strings.VillagePlateId(id)
 	if villageId then
 		return Strings.VillageName(villageId)
+	end
+	-- Lotissement (DEC-068) : « Village_Lot<n> » -> « Les Mélèzes ».
+	local _, lotId = Strings.VillageLotId(id)
+	if lotId then
+		return Strings.VillageLotName(lotId)
 	end
 	-- Contenu V1 (lot V1-2) : plaque « V1_<plaque>_<A|B|C> » -> nom court (« École : terrain »).
 	local v1Plate = string.match(id, "^V1_([%w_]+)_[ABC]$")

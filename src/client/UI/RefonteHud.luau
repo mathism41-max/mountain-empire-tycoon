@@ -37,6 +37,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local DailyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DailyRules"))
+local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local HudLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("HudLayout"))
 local NoticeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("NoticeRules"))
@@ -327,8 +328,10 @@ local function refreshLevel()
 end
 
 local function refreshStars()
-	local stars = math.clamp(math.floor(RefonteView.Number(ATTR.Stars)), 0, 3)
-	starsText.Text = string.rep("★", stars) .. string.rep("☆", 3 - stars)
+	-- DEC-068 : 5 étoiles (nombre de paliers de Config/Economy.Reputation.Stars), une seule ligne dans la colonne droite.
+	local total = #Economy.Reputation.Stars
+	local stars = math.clamp(math.floor(RefonteView.Number(ATTR.Stars)), 0, total)
+	starsText.Text = string.rep("★", stars) .. string.rep("☆", total - stars)
 end
 
 -- ===== Planche « Réveil de la station » =====
@@ -889,6 +892,7 @@ local function build(playerGui: Instance)
 		FontFace = Theme.Fonts.Bold,
 		TextColor3 = C.Gold,
 		TextXAlignment = Enum.TextXAlignment.Center,
+		TextWrapped = false, -- 5 étoiles : une seule ligne, le texte se réduit pour tenir dans la colonne (190 px)
 	}, 34)
 	levelFrame = Components.panel(parent, {
 		Name = "Level",
