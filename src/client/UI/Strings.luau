@@ -1251,6 +1251,22 @@ function Strings.Fill(template: string, values: { [string]: string | number }): 
 	return result
 end
 
+-- Durée d'absence en minutes entières : 25 -> « 25 min », 120 -> « 2 h », 80 -> « 1 h 20 min » (carte de retour).
+function Strings.AbsenceDuration(minutes: number): string
+	local O = Strings.Refonte.Offline
+	local total = if minutes == minutes and minutes > 0 then math.floor(minutes) else 0
+	if total <= 0 then
+		return O.Moments
+	end
+	local hours, rest = total // 60, total % 60
+	if hours == 0 then
+		return Strings.Fill(O.Minutes, { n = rest })
+	elseif rest == 0 then
+		return Strings.Fill(O.Hours, { n = hours })
+	end
+	return Strings.Fill(O.HoursMinutes, { h = hours, m = rest })
+end
+
 -- « Une enveloppe « Pour la station ». Dedans : {souvenir}. Il rejoint ta collection pour le musée. »
 function Strings.StoryFindSouvenir(souvenir: string): string
 	local lowered = string.lower(string.sub(souvenir, 1, 1)) .. string.sub(souvenir, 2)
@@ -1626,6 +1642,18 @@ Strings.Refonte = table.freeze({
 		BoostCap = "Impossible de prolonger ce boost pour l'instant.",
 		-- Refus « Cap » de l'ouverture : l'argent du cadeau dépasserait le plafond de la caisse.
 		GiftCap = "Ta caisse est pleine : dépense un peu avant d'ouvrir le cadeau.",
+	}),
+	-- Carte de retour (lot V1-1, DEC-066 ; UI/OfflineCard). Le montant et la durée viennent du serveur.
+	Offline = table.freeze({
+		Title = "Bon retour !",
+		Lead = "Pendant ton absence, tes skieurs ont rapporté",
+		Away = "Absence comptée : {duration}",
+		Close = "Super !",
+		-- Durée : « 25 min », « 2 h », « 1 h 20 min » (Strings.AbsenceDuration).
+		Minutes = "{n} min",
+		Hours = "{n} h",
+		HoursMinutes = "{h} h {m} min",
+		Moments = "quelques instants",
 	}),
 	Crew = table.freeze({
 		Title = "Équipe",

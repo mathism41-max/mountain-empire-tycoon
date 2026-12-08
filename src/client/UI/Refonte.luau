@@ -30,6 +30,9 @@
 -- - Cadeau du jour (retour du 2026-12-07) : ouvert tout seul une fois par session, après la cinématique d'arrivée
 --   (CinematicController.IsArrivalDone), après le 1er bouton acheté au premier lancement et la fin de son effet
 --   (DailyRules.ShouldAutoOpen) ; ensuite, badge seulement. ProgressEvent « Coin » : pièce des employés (CounterPrompt).
+-- - Carte de retour (DEC-066, lot V1-1, ui-ux 2026-12-08) : UI/OfflineCard (écouteur de la Remote Notice « OfflineIncome »,
+--   repli par les attributs OfflineIncomeCents / Minutes) ; ouverte une fois par session par tryOfflineCard, avant le cadeau
+--   du jour, après la cinématique d'arrivée ; fermée si une cinématique démarre (elle revient après).
 -- - Grand chalet (DEC-059, lot 2, ui-ux 2026-12-07) : UI/SummitUi (invites du sommet, trajets, longue-vue, messages)
 --   et onglet « Chalet » de Ma station (UI/SummitView). Contrôleur : `deps.summit` (à transmettre par UiController),
 --   sinon Controllers/SummitController retrouvé et requis ici (déjà chargé par Lifecycle ; il ne requiert pas Refonte).
@@ -60,6 +63,7 @@ local DailyGift = require(script.Parent:WaitForChild("DailyGift"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local MarcelLine = require(script.Parent:WaitForChild("MarcelLine"))
 local Notices = require(script.Parent:WaitForChild("Notices"))
+local OfflineCard = require(script.Parent:WaitForChild("OfflineCard"))
 local PadGuide = require(script.Parent:WaitForChild("PadGuide"))
 local RefonteHud = require(script.Parent:WaitForChild("RefonteHud"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
@@ -408,7 +412,7 @@ local function tryAutoDaily()
 		playing = playing,
 		-- Sur un bouton ou au guichet : on n'interrompt pas l'action en cours ; carte à l'écran ou en attente
 		-- (trouvaille, chapitre) : le cadeau attend qu'elle soit passée (file unique, UI/Notices).
-		busy = blockedCache or target ~= nil or Notices.CardBusy(),
+		busy = blockedCache or target ~= nil or Notices.CardBusy() or OfflineCard.IsPending(),
 		awakening = RefonteView.Phase() == "Awakening",
 		padsBought = RefonteView.Number(ATTR.PadsBought),
 		sinceLastPurchase = if lastPurchaseAt then os.clock() - lastPurchaseAt else nil,
@@ -417,6 +421,18 @@ local function tryAutoDaily()
 		dailyShown = true
 		DailyGift.Open()
 	end
+end
+
+-- Carte de retour « Pendant ton absence, tes skieurs ont rapporté X € » (lot V1-1, UI/OfflineCard) : une fois par session,
+-- avant le cadeau du jour ; attend la fin de la cinématique d'arrivée et un joueur libre (aucune fenêtre, menu, construction).
+local function tryOfflineCard()
+	OfflineCard.TryShow(
+		player:GetAttribute(ATTR.DataState) == "Loaded"
+			and arrivalDone()
+			and not playing
+			and not blockedCache
+			and not Notices.CardBusy()
+	)
 end
 
 -- Un bouton acheté pendant la session : l'ouverture automatique laisse finir son effet.
@@ -576,6 +592,11 @@ function Refonte.Init(dependencies: Deps)
 	PadGuide.Init(common :: any)
 	CounterPrompt.Init(common :: any)
 	DailyGift.Init(common :: any)
+	OfflineCard.Init({
+		input = deps.input,
+		getUiScalePreference = deps.getUiScalePreference,
+		uiScaleChanged = deps.uiScaleChanged,
+	})
 	SummitUi.Init({
 		summit = summit,
 		hud = RefonteHud,
@@ -641,6 +662,7 @@ function Refonte.Init(dependencies: Deps)
 			dailyShown = false -- coupé par la cinématique : il réapparaît après
 		end
 		DailyGift.Close()
+		OfflineCard.Interrupt() -- revient après la cinématique
 		StationMenu.Close()
 		UpgradePanel.Close()
 		SpotPads.Close()
@@ -661,6 +683,7 @@ function Refonte.Init(dependencies: Deps)
 				syncWindows()
 				SummitUi.Tick(blockedCache) -- avant refreshPrompt : invite du sommet à jour
 				refreshPrompt()
+				tryOfflineCard() -- avant le cadeau du jour (qui attend OfflineCard.IsPending)
 				tryAutoDaily() -- après refreshPrompt : `busy` vient de blockedCache, relu juste avant
 				tickMarcel()
 				tickSprintTip()
