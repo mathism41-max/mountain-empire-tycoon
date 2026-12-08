@@ -56,6 +56,7 @@ local EXPECTED_SPECS = {
 	"Summit.spec",
 	"SummitLot2.spec",
 	"Track.spec",
+	"U0Guichet.spec",
 	"UpgradeSteps1208.spec",
 	"V1BarCabin.spec",
 	"V1Chest.spec",

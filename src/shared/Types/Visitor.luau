@@ -63,7 +63,9 @@ export type VisitorRecord = {
 	skiedMeters: number?,
 	runs: number?,
 	-- Refonte B2 (mode guichet) : secondes d'attente dans la file du guichet ; reparti du guichet sans payer ;
-	-- client « agrégé » (au-delà du plafond simulé : jamais dans `visitors`, jamais répliqué, il paie quand même).
+	-- client « agrégé » (au-delà du plafond simulé, il paie quand même, sans effet sur la réputation). U0-A : il est
+	-- d'abord un MARCHEUR visible dans `visitors` (marche, file du guichet) quand il reste de la place
+	-- (VisitorRules.CounterWalkersMax), puis quitte `visitors` à l'encaissement ; sinon jamais dans `visitors`.
 	counterWait: number?,
 	leftCounter: boolean?,
 	ghost: boolean?,
