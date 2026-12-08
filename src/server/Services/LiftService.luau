@@ -44,6 +44,7 @@
 --   LiftService.Remove(player, id): (boolean, ActionError?, number? refund, LiftRecord?)
 --   LiftService.Upgrade(player, id): (boolean, ActionError?, number? cost, LiftRecord?)  -- "Invalid" si id inconnu
 --   LiftService.Describe(player): { LiftSummary }?
+--   LiftService.GetModel(player, id): Model?  -- modèle d'une remontée de SA station (UpgradeService : attribut Steps)
 --   LiftService.ResetProfileForDebug(player): boolean  -- MET_Debug "ResetProfile" (Studio, store _DEV)
 --   LiftService.GetAnomalies(): { [string]: number } -- "rebuildRemoved", "rebuildQuarantine", "paidClamped", "modelMissing"
 -- Remotes : LiftPlace, LiftRemove (Net : débit, Guard) -> ActionResult.
@@ -203,6 +204,12 @@ local function spawnModel(player: Player, index: number, record: LiftRecord, met
 	model:SetAttribute(LATTR.TopZ, record.top.Y)
 	model:SetAttribute(LATTR.LengthMeters, math.round(metrics.lengthMeters * 10) / 10)
 	model:SetAttribute(LATTR.Colors, CustomizeRules.ColorsText(record.colors))
+	-- Pastilles achetées (panneau d'amélioration) : relues dans `upgrades` à chaque création du modèle.
+	local profile = PlayerDataService.GetProfile(player)
+	model:SetAttribute(
+		ClientContract.BuildingAttributes.Steps,
+		UpgradeRules.StepsFor(if profile then profile.Data.upgrades else nil, record.kind, record.id)
+	)
 	BuildingModels.ApplyColors(model, record.colors)
 	applyLevel(model, index, record, metrics)
 	model.Parent = folder
@@ -507,6 +514,12 @@ function LiftService.Describe(player: Player): { LiftSummary }?
 		})
 	end
 	return list
+end
+
+-- Modèle d'une remontée de SA station (nil si absent ou vallée non reconstruite).
+function LiftService.GetModel(player: Player, id: number): Model?
+	local state = built[player]
+	return if state then state.models[id] else nil
 end
 
 function LiftService.GetAnomalies(): { [string]: number }

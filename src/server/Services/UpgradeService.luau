@@ -152,6 +152,23 @@ local function setLines(data: any, key: string, lines: { [string]: number }?)
 	data.upgrades = upgrades
 end
 
+-- Publie les pastilles (et le prix payé) sur le modèle de l'objet : bâtiment (ConstructionService) OU remontée
+-- (LiftService). Test PS5 du 2026-12-08 : seul le modèle des bâtiments était cherché, le téléski d'Émile restait à
+-- 0 / N alors que la pastille était payée et enregistrée.
+local function publishSteps(player: Player, objectId: number, record: any, lines: { [string]: number })
+	local model = ConstructionService.GetModel(player, objectId)
+	if model then
+		model:SetAttribute(BATTR.Steps, UpgradeRules.StepsAttribute(lines))
+		model:SetAttribute(BATTR.Paid, record.paid)
+		return
+	end
+	local lift = LiftService.GetModel(player, objectId)
+	if lift then
+		lift:SetAttribute(BATTR.Steps, UpgradeRules.StepsAttribute(lines))
+		lift:SetAttribute(ClientContract.LiftAttributes.Paid, record.paid)
+	end
+end
+
 -- Achat d'une pastille. `padPrice` (PadService seulement) : prix du bouton au sol au lieu du prix remisé.
 function UpgradeService.BuyStep(
 	player: Player,
@@ -226,11 +243,7 @@ function UpgradeService.BuyStep(
 	end
 	cache[player] = nil
 	if record then
-		local model = ConstructionService.GetModel(player, objectId)
-		if model then
-			model:SetAttribute(BATTR.Steps, UpgradeRules.StepsAttribute(newLines))
-			model:SetAttribute(BATTR.Paid, record.paid)
-		end
+		publishSteps(player, objectId, record, newLines)
 	end
 	PlayerDataService.MarkDirty(player)
 	if fixture == "SmallSpots" then
@@ -356,11 +369,7 @@ function UpgradeService.BuyLook(
 	end
 	cache[player] = nil
 	if record and objectId ~= nil then
-		local model = ConstructionService.GetModel(player, objectId)
-		if model then
-			model:SetAttribute(BATTR.Steps, UpgradeRules.StepsAttribute(newLines))
-			model:SetAttribute(BATTR.Paid, record.paid)
-		end
+		publishSteps(player, objectId, record, newLines)
 	end
 	PlayerDataService.MarkDirty(player)
 	UpgradeService.StepsChanged:Fire(player, key)

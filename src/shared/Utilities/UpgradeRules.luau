@@ -327,4 +327,15 @@ function UpgradeRules.StepsAttribute(lines: { [string]: number }?): string
 	return table.concat(parts, ",")
 end
 
+-- Attribut Steps d'un objet de station (bâtiment ou remontée) ou d'un petit endroit, lu dans le champ `upgrades` :
+-- clé de la ligne commune (SharedFixture) sinon clé de l'objet (KeyFor). Posé à CHAQUE création de modèle (chargement,
+-- niveau, version d'apparence) et après chaque achat : sans lui, le panneau affiche 0 / N (test PS5 du 2026-12-08,
+-- téléski d'Émile : pastille payée et enregistrée, mais jamais publiée sur le modèle de la remontée).
+function UpgradeRules.StepsFor(upgrades: { [string]: { [string]: number } }?, kind: string, id: number): string
+	if upgrades == nil then
+		return ""
+	end
+	return UpgradeRules.StepsAttribute(upgrades[UpgradeRules.SharedFixture(kind) or UpgradeRules.KeyFor(id)])
+end
+
 return table.freeze(UpgradeRules)

@@ -166,6 +166,7 @@ local SpotRules = require(Shared.Utilities.SpotRules)
 local Spots = require(Shared.Types.Spots)
 local Station = require(Shared.Types.Station)
 local StationLedger = require(Shared.Utilities.StationLedger)
+local UpgradeRules = require(Shared.Utilities.UpgradeRules)
 local World = require(Shared.Config.World)
 
 local EconomyService = require(script.Parent.EconomyService)
@@ -250,6 +251,12 @@ local function spawnModel(player: Player, index: number, record: BuildingRecord)
 	model:SetAttribute(BATTR.Gifted, record.gifted)
 	model:SetAttribute(BATTR.Paid, record.paid)
 	model:SetAttribute(BATTR.Level, record.level)
+	-- Pastilles achetées : relues dans `upgrades` à chaque création (chargement, niveau, version d'apparence).
+	local profile = PlayerDataService.GetProfile(player)
+	model:SetAttribute(
+		BATTR.Steps,
+		UpgradeRules.StepsFor(if profile then profile.Data.upgrades else nil, record.kind, record.id)
+	)
 	model:SetAttribute(BATTR.Colors, CustomizeRules.ColorsText(record.colors))
 	model:SetAttribute(BATTR.FineRot, record.fineRot or 0)
 	model:SetAttribute(BATTR.Spot, record.spot)
