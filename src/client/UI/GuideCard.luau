@@ -45,7 +45,7 @@ local DISPLAY_ORDER = 13 -- sous la carte de retour (14), au-dessus du HUD (7) e
 local CARD_WIDTH = 600 -- comme la planche du Réveil : jamais sous la colonne droite (étoiles, niveau, boosts)
 local CARD_TOP = 48 -- pixels de référence, sans planche du Réveil
 local CARD_GAP = 12 -- sous la planche et le prochain achat
-local SECONDS = 4
+local SECONDS = 6 -- 6 s : le temps de lire 5 critères et le conseil (4 s trop court)
 local SECONDS_RAISED = 8
 local MAX_CENTS = 1e12 -- borne d'affichage seulement
 local MAX_FLAKES = 5
@@ -190,7 +190,7 @@ local function buildCell(parent: Instance, index: number, criterion: string, val
 		TextColor3 = if isLowest then C.Lantern else C.Frost,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Text = if typeof(names[criterion]) == "string" then names[criterion] else criterion,
-	}, 20)
+	}, 16) -- 16 : « Restauration » tient dans la case (coupé à 20, Play 2026-12-08)
 	Components.label(cell, {
 		Name = "Value",
 		Position = UDim2.fromOffset(4, 26),

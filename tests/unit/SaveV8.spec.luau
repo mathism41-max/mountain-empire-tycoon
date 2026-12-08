@@ -724,7 +724,17 @@ return function(test: TestKit.TestFn)
 		data.vg = VillageRules.VgMax
 		-- Contenu de la V1 (v13, DEC-066, CONTENU_V1 §3.9) : plafond du FORMAT (14 plaques, sites, apparition : 7 chiffres).
 		-- La référence hors ligne (away.refCents) est déjà au garde-fou relevé (15 000 €/min) ci-dessus.
-		data.v1 = V1Save.V1Max
+		-- Pire cas de JEU (emplacements 2 au plus, le 3 n'existe pas) : 7 chiffres comme le plafond du format.
+		local v1GameMax = V1Save.Encode({
+			plates = 2 ^ V1Save.PlateCount - 1,
+			schoolSiteB = true,
+			hotelSiteB = true,
+			barSite = 2,
+			treehouseSite = 2,
+			spawnTreehouse = true,
+		})
+		Equal(#tostring(v1GameMax), #tostring(V1Save.V1Max), "même nombre de chiffres que le plafond du format")
+		data.v1 = v1GameMax
 		local encoded, droppedOnEncode = PlayerData.Encode(data)
 		Equal(droppedOnEncode, 0)
 		local record = {
@@ -750,7 +760,7 @@ return function(test: TestKit.TestFn)
 		Nil(fixed.vg, "aucune correction vg au pire cas de jeu")
 		Equal(reread.vg, VillageRules.VgMax, "village relu à l'identique")
 		Nil(fixed.v1, "aucune correction v1 au pire cas de jeu")
-		Equal(reread.v1, V1Save.V1Max, "V1 relue à l'identique")
+		Equal(reread.v1, v1GameMax, "V1 relue à l'identique")
 		Equal(
 			reread.away.refCents,
 			Limits.MaxOfflineRefCents,
