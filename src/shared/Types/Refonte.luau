@@ -97,16 +97,16 @@ export type PatienceConfig = {
 -- ===== 3. Employés : embauche, qualités en pastilles, niveau affiché (ARBRE §3.5) =====
 
 -- Qualités : Rapidité (+15 % de clients/min), Amabilité (patience +10 s et note de service +1, ou +4 points
--- d'acceptation de l'offre), Renfort (+1 employé au poste).
+-- d'acceptation de l'offre ; DEC-064 : +5 s ou +3 points à partir de la 6e pastille), Renfort (+1 employé au poste).
 export type StaffTrait = "Speed" | "Kindness" | "Extra"
 
 -- Champ sauvegardé `crew` (propriétaire prévu : CrewService, B2) : poste -> fiche ; absent = jamais embauché.
 -- Pas de salaire au prototype (ARBRE §3.5). Niveau AFFICHÉ (« Léa Niv. 2 ») = XpRules.StaffLevel(traits) :
--- 1 + floor(pastilles / 2), au plus StaffLevelMax (7). Prénom : affichage seulement (Léa au guichet, DEC-046).
+-- 1 + floor(pastilles / 2), au plus StaffLevelMax (14, DEC-064). Prénom : affichage seulement (Léa au guichet, DEC-046).
 export type CrewRecord = {
 	hired: boolean,
 	paid: number, -- centimes payés (embauche + pastilles), base d'un éventuel remboursement (aucun prévu)
-	traits: { [string]: number }, -- StaffTrait -> pastilles achetées (Speed 0..5, Kindness 0..5, Extra 0..3)
+	traits: { [string]: number }, -- StaffTrait -> pastilles achetées (DEC-064 : Speed 0..11, Kindness 0..12, Extra 0..3)
 }
 export type CrewData = { [string]: CrewRecord }
 
@@ -116,13 +116,14 @@ export type StaffPostConfig = {
 	BaseRatePerMinute: number, -- clients / min d'un employé (Tickets 7,5 ; Rental et Bar 6)
 	OfferPrice: number?, -- centimes de l'offre en plus (Rental 200, Bar 150)
 	OfferAcceptance: number?, -- part des clients qui acceptent (0,5)
-	SpeedSteps: { number }, -- prix des 5 pastilles Rapidité (+15 % chacune)
-	KindnessSteps: { number }, -- prix des 5 pastilles Amabilité
+	SpeedSteps: { number }, -- prix des pastilles Rapidité (+15 % chacune ; 11 depuis DEC-064, 16 au plus)
+	KindnessSteps: { number }, -- prix des pastilles Amabilité (12 depuis DEC-064, 16 au plus)
 	ExtraSteps: { number }, -- prix des 3 pastilles Renfort (+1 employé chacune)
 	SpeedPerStep: number, -- 0,15
-	KindnessPatiencePerStep: number?, -- Tickets : +10 s
+	-- DEC-064 : UNE VALEUR PAR PASTILLE (même longueur que KindnessSteps), comme `perStep` des sous-améliorations.
+	KindnessPatiencePerStep: { number }?, -- Tickets : secondes (+10 s puis +5 s à partir de la 6e)
 	KindnessNotePerStep: number?, -- Tickets : +1 note de service
-	KindnessAcceptPerStep: number?, -- Rental, Bar : +0,04
+	KindnessAcceptPerStep: { number }?, -- Rental, Bar : part d'acceptation (+0,04 puis +0,03 à partir de la 6e)
 	Unlock: string?, -- condition d'ouverture du poste (Rental : "RentalLevel2" ; Bar : "CafeCounter")
 }
 

@@ -23,6 +23,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local CustomizeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CustomizeRules"))
+local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local SkillTreeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SkillTreeRules"))
 local UpgradeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("UpgradeRules"))
 
@@ -167,8 +168,9 @@ end
 
 -- ===== Rendu =====
 
+-- DEC-064 (lead-luau-developer, minimum en attendant ui-ux) : au-delà de 10 pastilles, compteur « ● 12 / 20 ».
 local function dots(count: number, total: number): string
-	return string.rep("●", count) .. string.rep("○", math.max(0, total - count))
+	return Format.Steps(count, total)
 end
 
 -- Genre vu par le nuancier : un téléski est « Lift » (UiController.Customize, PaletteScreen).

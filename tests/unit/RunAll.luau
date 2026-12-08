@@ -36,6 +36,7 @@ local EXPECTED_SPECS = {
 	"PadPlaces.spec",
 	"PlayFixes1208.spec",
 	"PlayerData.spec",
+	"Reequilibrage.spec",
 	"Refonte.spec",
 	"RefonteB2.spec",
 	"Relief.spec",

@@ -344,8 +344,20 @@ return function(test: TestKit.TestFn)
 		-- Banc : bouton « Decor » à 5 € = le prix du banc, pas 5 € de plus (Economy.spec E3-04).
 		Equal(EconomyRules.PaidCeiling("Bench", 1), math.max(Economy.Decor.Bench, padBuild("Bench")))
 		Equal(EconomyRules.RefundFor("Bench", 1, 10_000_000, false), Economy.Decor.Bench)
-		Equal(EconomyRules.PaidCeiling("TBar", 99), EconomyRules.PaidCeiling("TBar", 2), "au-delà : dernier niveau")
-		Equal(EconomyRules.PaidCeiling("TBar"), EconomyRules.PaidCeiling("TBar", 2), "sans niveau : le plus haut")
+		-- DEC-064 : niveaux 3 et 4 du téléski (prix du panneau, ajoutés un par un).
+		local tbarLevels = (EconomyProgression.Upgrades :: any).TBar.levels
+		Equal(
+			EconomyRules.PaidCeiling("TBar", 3),
+			(EconomyRules.PaidCeiling("TBar", 2) :: number) + tbarLevels[2].price,
+			"téléski niv. 3"
+		)
+		Equal(
+			EconomyRules.PaidCeiling("TBar", 4),
+			(EconomyRules.PaidCeiling("TBar", 3) :: number) + tbarLevels[3].price,
+			"téléski niv. 4"
+		)
+		Equal(EconomyRules.PaidCeiling("TBar", 99), EconomyRules.PaidCeiling("TBar", 4), "au-delà : dernier niveau")
+		Equal(EconomyRules.PaidCeiling("TBar"), EconomyRules.PaidCeiling("TBar", 4), "sans niveau : le plus haut")
 	end)
 
 	test("S6-01 : location, tous les boutons (pose + pastilles) : aucun bornage", function()

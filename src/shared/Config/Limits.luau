@@ -24,7 +24,7 @@ export type LimitsConfig = {
 	MaxSlopes: number,
 	MaxLifts: number,
 	MaxSlopePoints: number,
-	MaxLevel: number, -- niveau maximal d'un bâtiment ou d'un téléski (prototype : 2)
+	MaxLevel: number, -- niveau maximal d'un bâtiment ou d'un téléski (DEC-064 : 4 ; seul le téléski a des niv. 3 et 4)
 	-- Plafonds du FORMAT de sauvegarde (StationCodec, PlayerData) : au-delà, l'entrée est écartée au décodage.
 	-- Plus larges que les plafonds de jeu pour qu'une baisse de plafond ne détruise pas une sauvegarde.
 	SchemaMaxBuildings: number,
@@ -89,7 +89,7 @@ local Limits: LimitsConfig = table.freeze({
 	MaxSlopes = 1, -- à confirmer par Game & Economy (prototype D3 : 1 piste)
 	MaxLifts = 1, -- à confirmer par Game & Economy (prototype D3 : 1 téléski)
 	MaxSlopePoints = 32, -- borne technique ; le GDD limite le tracé à 10 points (Config/Economy.Slope.MaxPoints)
-	MaxLevel = 2,
+	MaxLevel = 4, -- DEC-064 : téléski niv. 3 et 4 (location et buvette : niv. 2 au plus, faute de prix au-delà)
 
 	SchemaMaxBuildings = 60,
 	SchemaMaxSlopes = 8,

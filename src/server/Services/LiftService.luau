@@ -16,7 +16,9 @@
 -- - Seul service qui modifie profile.Data.station.lifts (nextId partagé, StationLedger).
 -- - Perches : fixes au prototype (animation côté client sur l'horloge serveur : plus tard, §3).
 -- - Jalon 5 : amélioration niv. 2 (Upgrade, appelé par ConstructionService pour la Remote BuildUpgrade) : prix
---   Economy.Lift.Level2Cost, StationLedger.UpgradeThenPay (niveau et prix payé cumulé AVANT le débit "Upgrade"),
+--   Economy.Lift.Level2Cost (DEC-064 : niv. 3 et 4 au prix du panneau, EconomyRules.UpgradeCost, refus "Locked" tant
+--   que la barre de pastilles UpgradeRules.NextLevel n'est pas pleine ; même modèle, panneau « NIV. n »),
+--   StationLedger.UpgradeThenPay (niveau et prix payé cumulé AVANT le débit "Upgrade"),
 --   remboursement borné par EconomyRules.MaxPaid (plafond historique E4-03) ; objectif UpgradeLift (aussi à la
 --   reconstruction si le téléski sauvegardé est déjà niv. 2 ET que son prix payé couvre le prix complet actuel
 --   des niveaux 1 et 2 : preuve minimale du paiement, correctif QA E5-01). Corrections QA E4-01 / E4-02 / E3-03 b : téléskis VALIDES publiés à
@@ -75,6 +77,7 @@ local Signal = require(Shared.Utilities.Signal)
 local Station = require(Shared.Types.Station)
 local StationLedger = require(Shared.Utilities.StationLedger)
 local TrackModels = require(Shared.Utilities.TrackModels)
+local UpgradeRules = require(Shared.Utilities.UpgradeRules)
 
 local EconomyService = require(script.Parent.EconomyService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
@@ -399,6 +402,16 @@ function LiftService.Upgrade(player: Player, id: unknown): (boolean, ActionError
 		return false, "Cap", nil, record
 	end
 	local price: number = cost
+	-- DEC-064 : niveaux 3 et 4 du téléski (panneau d'amélioration) : barre de pastilles pleine exigée ICI (le client ne
+	-- fait qu'afficher). Le niv. 2 garde la règle d'avant (rien ne change avant 25 min).
+	local target = UpgradeRules.Target(record.kind)
+	if target and record.level + 1 >= 3 then
+		local lines = profile.Data.upgrades[UpgradeRules.KeyFor(record.id)] or {}
+		local nextLevel, full = UpgradeRules.NextLevel(target, lines, record.level)
+		if nextLevel == nil or not full then
+			return false, "Locked", price, record
+		end
+	end
 	if profile.Data.cents < price then
 		return false, "Funds", price, record
 	end

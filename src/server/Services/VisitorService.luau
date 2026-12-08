@@ -338,6 +338,12 @@ local function computeEnv(player: Player): (StationEnv, number?, number?, Domain
 		env.attract = DomainRules.Attractiveness(domain)
 		env.passPrice = DomainRules.PassPrice(DomainRules.OperatingLifts(domain))
 	end
+	-- DEC-064 : « Satisfaction+1 » des niveaux 3 et 4 du téléski (le niv. 2 garde la règle d'avant : rien ne change avant
+	-- 25 min). Niveau du téléski de la ligne en service (ou du plus haut, au prototype).
+	local tbarTarget = UpgradeRules.Target("TBar")
+	env.liftSatisfaction = if tbarTarget and env.liftLevel >= 3
+		then UpgradeRules.LevelBonus(tbarTarget, env.liftLevel, "Satisfaction", 3)
+		else nil
 	-- Phase 3 : beauté calculée par le serveur (BeautyService ; 0 pendant une quarantaine de reconstruction).
 	env.stationBeauty = BeautyService.GetStation(player)
 	env.cafeBeauty = BeautyService.GetPlace(player, "Cafe")

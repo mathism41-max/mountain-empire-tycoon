@@ -195,7 +195,17 @@ function VisitorRules.Satisfaction(visitor: VisitorRecord, env: StationEnv): num
 		- VisitorRules.WaitMalus(visitor.wait)
 		+ visitor.satExtra
 		+ VisitorRules.VillageSatisfaction(env)
+		+ VisitorRules.LiftLevelSatisfaction(env)
 	return clamp(value, 0, 100)
+end
+
+-- DEC-064 : satisfaction en plus des niveaux 3 et 4 du téléski (env.liftSatisfaction, posé par VisitorService) ; 0 sinon.
+function VisitorRules.LiftLevelSatisfaction(env: StationEnv): number
+	local value = env.liftSatisfaction
+	if value == nil or value ~= value or value <= 0 then
+		return 0
+	end
+	return value
 end
 
 -- Village (§5.3) : satisfaction en plus (patinoire, kiosque, bar de glace : +4 au plus), dans le même plafond 0..100
