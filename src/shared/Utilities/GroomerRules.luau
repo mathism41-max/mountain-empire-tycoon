@@ -271,9 +271,11 @@ function GroomerRules.SmoothPose(pose: CFrame?, target: CFrame, dt: number): CFr
 	return pose:Lerp(target, 1 - math.exp(-GroomerRules.SmoothRate * math.min(dt, 1)))
 end
 
--- Durée d'un passage complet, accélérateur tenu (GDD : 63 s pour 316 m).
-function GroomerRules.ExpectedSeconds(lengthMeters: number): number
-	return GROOMER.BoardSeconds + lengthMeters / GROOMER.SpeedMps
+-- Durée d'un passage complet, accélérateur tenu (GDD : 63 s pour 316 m). U0-B (P10) : `speedBonus` = bonus de vitesse
+-- de l'arbre (GroomerSpeed), borné comme NewDrive (0..0,25) ; absent : 0.
+function GroomerRules.ExpectedSeconds(lengthMeters: number, speedBonus: number?): number
+	local bonus = math.clamp(if speedBonus == speedBonus then speedBonus or 0 else 0, 0, 0.25)
+	return GROOMER.BoardSeconds + lengthMeters / (GROOMER.SpeedMps * (1 + bonus))
 end
 
 -- ===== Sortie du garage et descente du joueur =====

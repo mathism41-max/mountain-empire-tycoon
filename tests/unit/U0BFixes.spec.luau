@@ -10,7 +10,9 @@ local Shared = ReplicatedStorage.Shared
 local DayCycleRules = require(Shared.Utilities.DayCycleRules)
 local Economy = require(Shared.Config.Economy)
 local GroomerRules = require(Shared.Utilities.GroomerRules)
+local Network = require(Shared.Types.Network)
 local PlayerData = require(Shared.Types.PlayerData)
+local RateLimiter = require(Shared.Utilities.RateLimiter)
 local Story = require(Shared.Config.Story)
 local StoryFacts = require(Shared.Utilities.StoryFacts)
 local StoryRules = require(Shared.Utilities.StoryRules)
@@ -213,6 +215,62 @@ return function(test: TestKit.TestFn)
 		local noParty = { Night = 1, Party = 0 }
 		Equal(StoryRules.ConditionsMet(evalInput(noParty, NOW + wait, justOpened), "Ch07M3"), false, "sans Fête")
 		Equal(StoryRules.IsTransient("Ch07M3"), true, "jamais cochée en silence au chargement")
+	end)
+
+	-- ===== Tâche 5 : P5 (démolitions rapides), P10 (durée attendue avec le bonus) =====
+
+	test("P5 : le seau local de GuidedBuildController ne laisse jamais passer ce que le serveur refuserait", function()
+		local spec = Network.Remotes.SlopeRemove.rateLimit or Network.DefaultRateLimit
+		local t = 0
+		local function clock(): number
+			return t
+		end
+		-- Mêmes réglages que GuidedBuildController (st.removeLimiter) et que Net côté serveur.
+		local client = RateLimiter.new(spec.capacity, spec.refillPerSecond * 0.9, clock)
+		local server = RateLimiter.new(spec.capacity, spec.refillPerSecond, clock)
+		local owner = {} :: any -- joueur factice : le limiteur n'utilise que l'identité de la clé
+		local random = Random.new(1208)
+		local sent, refusedLocally = 0, 0
+		for _ = 1, 500 do
+			t += random:NextNumber() * 2
+			if client:Consume(owner, "SlopeRemove") then
+				sent += 1
+				True(
+					server:Consume(owner, "SlopeRemove"),
+					`accepté par le client à t = {t} : jamais perdu au serveur`
+				)
+			else
+				refusedLocally += 1
+			end
+		end
+		True(sent > 0 and refusedLocally > 0, "rafales : des envois et des refus avec message")
+		-- Cas du QA : 3 démolitions en moins de 2 s -> la 3e est refusée avec un message (plus de perte silencieuse).
+		t += 100
+		True(client:Consume(owner, "SlopeRemove"))
+		t += 0.5
+		True(client:Consume(owner, "SlopeRemove"))
+		t += 0.5
+		Equal(client:Consume(owner, "SlopeRemove"), false, "3e démolition rapide : refusée localement")
+	end)
+
+	test("P10 : ExpectedSeconds tient compte du bonus de vitesse (borné comme NewDrive)", function()
+		local base = GroomerRules.ExpectedSeconds(316)
+		Near(base, GroomerRules.BoardSeconds + 316 / GroomerRules.SpeedMps, 1e-9, "sans bonus : comme avant")
+		Near(GroomerRules.ExpectedSeconds(316, 0), base, 1e-9)
+		local fast = GroomerRules.ExpectedSeconds(316, 0.2)
+		Near(fast, GroomerRules.BoardSeconds + 316 / (GroomerRules.SpeedMps * 1.2), 1e-9, "+20 % de vitesse")
+		Near(GroomerRules.ExpectedSeconds(316, 5), GroomerRules.ExpectedSeconds(316, 0.25), 1e-9, "plafond 0,25")
+		Near(GroomerRules.ExpectedSeconds(316, -1), base, 1e-9, "négatif : 0")
+		Near(GroomerRules.ExpectedSeconds(316, 0 / 0), base, 1e-9, "NaN : 0")
+		-- Cohérent avec la conduite simulée : accélérateur tenu, même bonus.
+		local drive = GroomerRules.NewDrive(316, 0, 0.2)
+		local now = 0
+		while drive.phase ~= "Done" and now < 600 do
+			now += 0.1
+			GroomerRules.Intent(drive, now, true, 0)
+			GroomerRules.Step(drive, now)
+		end
+		Near((drive.doneAt or 0) - drive.startedAt, fast, 0.25, "durée simulée = durée attendue")
 	end)
 
 	-- ===== Tâche 4 : attentes `waitSeconds` sauvegardées =====

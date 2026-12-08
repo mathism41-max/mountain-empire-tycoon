@@ -287,7 +287,7 @@ local function finish(player: Player, reason: string, notify: boolean): boolean
 		passed = drive.passed,
 		-- Critère 3 : durée de la pression « Damer » jusqu'à la piste entièrement damée (63 s ± 3 pour 316 m).
 		completedAfter = if drive.doneAt then drive.doneAt - drive.startedAt else nil,
-		expectedSeconds = GroomerRules.ExpectedSeconds(drive.total),
+		expectedSeconds = GroomerRules.ExpectedSeconds(drive.total, drive.speedBonus), -- U0-B (P10) : bonus compris
 	}
 	pcall(releaseCharacter, player, session)
 	session.model:Destroy()
@@ -483,7 +483,8 @@ function GroomerService.GetDebugState(player: Player): { [string]: any }
 		state.lateral = drive.lateral
 		state.slopeId = session.slopeId
 		state.garageId = session.garageId
-		state.expectedSeconds = GroomerRules.ExpectedSeconds(drive.total)
+		state.expectedSeconds = GroomerRules.ExpectedSeconds(drive.total, drive.speedBonus)
+		state.speedBonus = drive.speedBonus or 0
 		state.anchored = session.root.Anchored
 	end
 	return state
