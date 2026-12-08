@@ -1,0 +1,27 @@
+{
+ "name": "MET_Village_ShopVitrine_Ski",
+ "triangles": 888,
+ "parts": {
+  "MET_Village_ShopVitrine_Ski_Anchor": 8,
+  "MET_Village_ShopVitrine_Ski_FabricBlue": 96,
+  "MET_Village_ShopVitrine_Ski_FabricCream": 96,
+  "MET_Village_ShopVitrine_Ski_Iron": 140,
+  "MET_Village_ShopVitrine_Ski_PisteBlue": 60,
+  "MET_Village_ShopVitrine_Ski_PisteGreen": 60,
+  "MET_Village_ShopVitrine_Ski_Red": 68,
+  "MET_Village_ShopVitrine_Ski_Rubber": 132,
+  "MET_Village_ShopVitrine_Ski_Snow": 56,
+  "MET_Village_ShopVitrine_Ski_White": 100,
+  "MET_Village_ShopVitrine_Ski_WoodLight": 72
+ },
+ "size_studio": [
+  24.0,
+  23.0,
+  20.0
+ ],
+ "markers": {},
+ "colliders": [
+  "SkiRack"
+ ],
+ "date": "2026-12-08"
+}

@@ -1,0 +1,47 @@
+{
+ "name": "MET_Village_Gate",
+ "triangles": 2028,
+ "parts": {
+  "MET_Village_Gate_Concrete": 416,
+  "MET_Village_Gate_Fir": 108,
+  "MET_Village_Gate_Iron": 204,
+  "MET_Village_Gate_Light": 24,
+  "MET_Village_Gate_Roof": 88,
+  "MET_Village_Gate_Sign_WoodLight": 44,
+  "MET_Village_Gate_Snow": 332,
+  "MET_Village_Gate_SnowShade": 304,
+  "MET_Village_Gate_Stone": 24,
+  "MET_Village_Gate_Timber": 304,
+  "MET_Village_Gate_WoodDark": 88,
+  "MET_Village_Gate_WoodLight": 92
+ },
+ "size_studio": [
+  31.5,
+  13.88,
+  7.67
+ ],
+ "markers": {
+  "Sign": [
+   0.0,
+   7.85,
+   -0.15
+  ],
+  "Lights_1": [
+   -9.8,
+   6.575,
+   0.0
+  ],
+  "Lights_2": [
+   9.8,
+   6.575,
+   0.0
+  ]
+ },
+ "colliders": [
+  "PierL",
+  "PierR",
+  "PlanterL",
+  "PlanterR"
+ ],
+ "date": "2026-12-08"
+}

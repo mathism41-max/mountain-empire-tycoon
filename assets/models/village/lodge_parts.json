@@ -1,0 +1,62 @@
+{
+ "name": "MET_Village_Lodge",
+ "triangles": 3208,
+ "parts": {
+  "MET_Village_Lodge_Anchor": 8,
+  "MET_Village_Lodge_Bark": 140,
+  "MET_Village_Lodge_Concrete": 280,
+  "MET_Village_Lodge_Glass": 168,
+  "MET_Village_Lodge_Iron": 138,
+  "MET_Village_Lodge_PisteBlue": 33,
+  "MET_Village_Lodge_Red": 33,
+  "MET_Village_Lodge_Roof": 88,
+  "MET_Village_Lodge_ShuttersClosed_WoodDark": 192,
+  "MET_Village_Lodge_ShuttersOpen_WoodDark": 192,
+  "MET_Village_Lodge_Snow": 480,
+  "MET_Village_Lodge_SnowShade": 320,
+  "MET_Village_Lodge_Stone": 24,
+  "MET_Village_Lodge_Timber": 324,
+  "MET_Village_Lodge_WoodDark": 20,
+  "MET_Village_Lodge_WoodLight": 768
+ },
+ "size_studio": [
+  24.0,
+  28.0,
+  24.0
+ ],
+ "markers": {
+  "Smoke_1": [
+   5.0,
+   26.2,
+   4.0
+  ],
+  "Lights_1": [
+   2.3,
+   4.8,
+   -8.05
+  ],
+  "Lights_2": [
+   0.0,
+   12.4,
+   -7.6
+  ],
+  "Lights_3": [
+   0.0,
+   20.0,
+   -9.7
+  ],
+  "Door": [
+   0.0,
+   0.0,
+   -9.2
+  ]
+ },
+ "colliders": [
+  "BalconyDeck",
+  "BalconyRail",
+  "Body",
+  "Step",
+  "Firewood"
+ ],
+ "date": "2026-12-08"
+}

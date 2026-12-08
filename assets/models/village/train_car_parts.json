@@ -1,0 +1,52 @@
+{
+ "name": "MET_Village_Train_Car",
+ "triangles": 1260,
+ "parts": {
+  "MET_Village_Train_Car_Cream": 12,
+  "MET_Village_Train_Car_Glass": 192,
+  "MET_Village_Train_Car_Iron": 584,
+  "MET_Village_Train_Car_Red": 12,
+  "MET_Village_Train_Car_Rubber": 24,
+  "MET_Village_Train_Car_Snow": 32,
+  "MET_Village_Train_Car_Steel": 404
+ },
+ "size_studio": [
+  10.7,
+  13.99,
+  23.0
+ ],
+ "markers": {
+  "Coupler_Front": [
+   0.0,
+   3.05,
+   -11.5
+  ],
+  "Coupler_Rear": [
+   0.0,
+   3.05,
+   11.5
+  ],
+  "Door_1": [
+   6.0,
+   0.0,
+   -8.9
+  ],
+  "Door_2": [
+   -6.0,
+   0.0,
+   -8.9
+  ],
+  "Door_3": [
+   6.0,
+   0.0,
+   8.9
+  ],
+  "Door_4": [
+   -6.0,
+   0.0,
+   8.9
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-08"
+}

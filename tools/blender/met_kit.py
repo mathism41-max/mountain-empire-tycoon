@@ -84,6 +84,8 @@ PALETTE = {
     # Lot GC (grand chalet du sommet, DEC-057) : repere d'origine commun des blocs (2 micro-tetraedres aux coins de la
     # boite 64 x 48 x 48 studs) ; Transparency 1 posee par tools/blender/finish_summit_chalet_studio.luau
     "Anchor":     ("F4F7FB", "SmoothPlastic",0.90, 0.0, False, "repere d'origine invisible du grand chalet (boite commune des blocs)"),
+    # Lot VL1 (village, DEC-062) : peinture creme des voitures du petit train
+    "Cream":      ("E6DCC3", "SmoothPlastic",0.45, 0.0, True,  "peinture creme des voitures du petit train (village)"),
 }
 
 # Modeles dont AUCUNE MeshPart ne doit collisionner (les collisions viennent de Parts simples posees par un script de

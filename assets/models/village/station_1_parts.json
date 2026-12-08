@@ -1,0 +1,102 @@
+{
+ "name": "MET_Village_Station_1",
+ "triangles": 3122,
+ "parts": {
+  "MET_Village_Station_1_Anchor": 8,
+  "MET_Village_Station_1_Concrete": 380,
+  "MET_Village_Station_1_FabricCream": 44,
+  "MET_Village_Station_1_Iron": 650,
+  "MET_Village_Station_1_Leather": 88,
+  "MET_Village_Station_1_Light": 36,
+  "MET_Village_Station_1_Roof": 88,
+  "MET_Village_Station_1_Rubber": 112,
+  "MET_Village_Station_1_Sign_WoodLight": 44,
+  "MET_Village_Station_1_Snow": 564,
+  "MET_Village_Station_1_SnowShade": 400,
+  "MET_Village_Station_1_Stone": 56,
+  "MET_Village_Station_1_Timber": 372,
+  "MET_Village_Station_1_White": 12,
+  "MET_Village_Station_1_WoodDark": 36,
+  "MET_Village_Station_1_WoodLight": 232
+ },
+ "size_studio": [
+  64.0,
+  32.0,
+  28.0
+ ],
+ "markers": {
+  "Lights_1": [
+   -26.5,
+   7.7,
+   8.2
+  ],
+  "Sign": [
+   -26.5,
+   8.0,
+   4.845
+  ],
+  "Lights_2": [
+   -13.5,
+   8.5,
+   5.6
+  ],
+  "Lights_3": [
+   13.5,
+   8.5,
+   5.6
+  ],
+  "TrackAxis": [
+   0.0,
+   0.0,
+   20.4
+  ],
+  "Alight_1": [
+   -4.0,
+   2.0,
+   10.5
+  ],
+  "Alight_2": [
+   0.0,
+   2.0,
+   10.5
+  ],
+  "Alight_3": [
+   4.0,
+   2.0,
+   10.5
+  ],
+  "Exit_Stairs": [
+   -18.0,
+   0.0,
+   -1.5
+  ],
+  "Exit_Ramp": [
+   21.0,
+   0.0,
+   -9.0
+  ]
+ },
+ "colliders": [
+  "Platform",
+  "Step1",
+  "Step2",
+  "CheekL",
+  "CheekR",
+  "Ramp",
+  "RampRailL",
+  "RampRailR",
+  "EndRailL",
+  "EndRailR",
+  "ShelterBack",
+  "ShelterSideL",
+  "ShelterSideR",
+  "ShelterPostL",
+  "ShelterPostR",
+  "ShelterBench",
+  "Lamp2",
+  "Lamp3",
+  "Bench",
+  "Cart"
+ ],
+ "date": "2026-12-08"
+}

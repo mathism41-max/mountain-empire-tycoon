@@ -1,0 +1,55 @@
+{
+ "name": "MET_Village_HouseSleeping",
+ "triangles": 1934,
+ "parts": {
+  "MET_Village_HouseSleeping_Anchor": 8,
+  "MET_Village_HouseSleeping_Back_WoodDark": 24,
+  "MET_Village_HouseSleeping_Bark": 140,
+  "MET_Village_HouseSleeping_Concrete": 196,
+  "MET_Village_HouseSleeping_Drift_Snow": 40,
+  "MET_Village_HouseSleeping_Drift_SnowShade": 40,
+  "MET_Village_HouseSleeping_Glass": 96,
+  "MET_Village_HouseSleeping_Iron": 138,
+  "MET_Village_HouseSleeping_Roof": 88,
+  "MET_Village_HouseSleeping_ShuttersClosed_WoodDark": 72,
+  "MET_Village_HouseSleeping_ShuttersOpen_WoodDark": 72,
+  "MET_Village_HouseSleeping_Snow": 320,
+  "MET_Village_HouseSleeping_SnowShade": 296,
+  "MET_Village_HouseSleeping_Stone": 24,
+  "MET_Village_HouseSleeping_Timber": 204,
+  "MET_Village_HouseSleeping_WoodDark": 20,
+  "MET_Village_HouseSleeping_WoodLight": 156
+ },
+ "size_studio": [
+  24.0,
+  21.0,
+  24.0
+ ],
+ "markers": {
+  "Smoke_1": [
+   4.5,
+   20.2,
+   -1.2
+  ],
+  "Lights_1": [
+   -2.85,
+   4.4,
+   -7.55
+  ],
+  "Lights_2": [
+   2.6,
+   4.0,
+   -7.1
+  ],
+  "Door": [
+   -5.0,
+   0.0,
+   -8.7
+  ]
+ },
+ "colliders": [
+  "Body",
+  "Firewood"
+ ],
+ "date": "2026-12-08"
+}

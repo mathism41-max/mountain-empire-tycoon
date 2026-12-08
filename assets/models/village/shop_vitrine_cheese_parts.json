@@ -1,0 +1,26 @@
+{
+ "name": "MET_Village_ShopVitrine_Cheese",
+ "triangles": 1620,
+ "parts": {
+  "MET_Village_ShopVitrine_Cheese_Anchor": 8,
+  "MET_Village_ShopVitrine_Cheese_Cream": 792,
+  "MET_Village_ShopVitrine_Cheese_FabricCream": 264,
+  "MET_Village_ShopVitrine_Cheese_FabricGreen": 96,
+  "MET_Village_ShopVitrine_Cheese_Iron": 48,
+  "MET_Village_ShopVitrine_Cheese_Leather": 80,
+  "MET_Village_ShopVitrine_Cheese_Red": 168,
+  "MET_Village_ShopVitrine_Cheese_Snow": 56,
+  "MET_Village_ShopVitrine_Cheese_Timber": 48,
+  "MET_Village_ShopVitrine_Cheese_WoodLight": 60
+ },
+ "size_studio": [
+  24.0,
+  23.0,
+  20.0
+ ],
+ "markers": {},
+ "colliders": [
+  "Stall"
+ ],
+ "date": "2026-12-08"
+}

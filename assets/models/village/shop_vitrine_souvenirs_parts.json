@@ -1,0 +1,29 @@
+{
+ "name": "MET_Village_ShopVitrine_Souvenirs",
+ "triangles": 1247,
+ "parts": {
+  "MET_Village_ShopVitrine_Souvenirs_Anchor": 8,
+  "MET_Village_ShopVitrine_Souvenirs_Fabric": 96,
+  "MET_Village_ShopVitrine_Souvenirs_FabricCream": 156,
+  "MET_Village_ShopVitrine_Souvenirs_GlassDark": 80,
+  "MET_Village_ShopVitrine_Souvenirs_Iron": 117,
+  "MET_Village_ShopVitrine_Souvenirs_Leather": 80,
+  "MET_Village_ShopVitrine_Souvenirs_PaintFir": 60,
+  "MET_Village_ShopVitrine_Souvenirs_PisteBlue": 36,
+  "MET_Village_ShopVitrine_Souvenirs_Red": 116,
+  "MET_Village_ShopVitrine_Souvenirs_Snow": 70,
+  "MET_Village_ShopVitrine_Souvenirs_White": 256,
+  "MET_Village_ShopVitrine_Souvenirs_WoodLight": 172
+ },
+ "size_studio": [
+  24.0,
+  23.0,
+  20.0
+ ],
+ "markers": {},
+ "colliders": [
+  "Bench",
+  "CardStand"
+ ],
+ "date": "2026-12-08"
+}
