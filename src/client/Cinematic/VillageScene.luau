@@ -29,6 +29,7 @@ local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("Client
 local ShotRules = require(Utilities:WaitForChild("ShotRules"))
 local ValleyTemplate = require(Config:WaitForChild("ValleyTemplate"))
 local Village = require(Config:WaitForChild("Village"))
+local VillageMarkers = require(Utilities:WaitForChild("VillageMarkers"))
 local VillageRules = require(Utilities:WaitForChild("VillageRules"))
 
 local Props = require(script.Parent:WaitForChild("Props"))
@@ -443,10 +444,11 @@ local function buildComplete(ctx: SceneContext): Scene
 	local offsets = Village.Scaffolds[spec.building]
 	if beats.ScaffoldOff and offsets and #VillageRules.StepsOf(spec.building) > 1 then
 		local frame = BuildGeometry.ObjectCFrame(origin, Vector2.new(site.x * s, site.z * s), site.rot, center.Y)
-		local piece = Village.Scaffold
-		local asset = BuildingModels.FindAsset(piece.asset)
-		for k, offset in offsets do
-			local at = frame * CFrame.new(offset) * CFrame.new(piece.at)
+		-- 2026-12-08 : même pose que le serveur (repères Scaffold_* / Pile_* de la 1re étape, sinon Config).
+		for k, entry in VillageMarkers.ScaffoldLayout(spec.building) do
+			local piece = if entry.kind == "Pile" then Village.Pile else Village.Scaffold
+			local asset = BuildingModels.FindAsset(entry.asset)
+			local at = frame * entry.cframe
 			if asset and asset:IsA("Model") then
 				local copy = asset:Clone()
 				copy.Parent = Props.Folder()
@@ -459,13 +461,13 @@ local function buildComplete(ctx: SceneContext): Scene
 					table.insert(scaffold, part)
 				end
 			else
-				for b, entry in piece.boxes do
+				for b, boxEntry in piece.boxes do
 					local part = Props.Part(
 						Props.Folder(),
 						`Prop_Scaffold{k}_{b}`,
-						entry.size,
-						at * CFrame.new(entry.center),
-						entry.color or Village.PlaceholderColor
+						boxEntry.size,
+						at * CFrame.new(boxEntry.center),
+						boxEntry.color or Village.PlaceholderColor
 					)
 					table.insert(scaffold, part)
 				end

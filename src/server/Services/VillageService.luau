@@ -54,6 +54,7 @@ local PadModels = require(Shared.Utilities.PadModels)
 local PadRules = require(Shared.Utilities.PadRules)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local Village = require(Shared.Config.Village)
+local VillageMarkers = require(Shared.Utilities.VillageMarkers)
 local VillageRequests = require(Shared.Utilities.VillageRequests)
 local VillageRules = require(Shared.Utilities.VillageRules)
 local VisitorTypes = require(Shared.Types.Visitor)
@@ -459,6 +460,12 @@ local function placePlate(session: Session, vg: number, plateIndex: number, appe
 		end
 		for k, piece in lookSpec.pieces do
 			local model, grey = makePiece(`Piece{k}`, piece, frame)
+			-- Patinoire (2026-12-08) : la collision `Colliders/Ice` de l'Art glisse (matière Ice, frottement faible).
+			local ice = model:FindFirstChild("Colliders", true)
+			local iceBox = if ice then ice:FindFirstChild("Ice") else nil
+			if iceBox and iceBox:IsA("BasePart") then
+				iceBox.Material = Enum.Material.Ice
+			end
 			-- Pièce sans greybox (vitrine d'une boutique) : son absence ne fait pas de l'étape un greybox.
 			placeholder = placeholder or (grey and #piece.boxes > 0)
 			model.Parent = container
@@ -478,7 +485,7 @@ local function placePlate(session: Session, vg: number, plateIndex: number, appe
 end
 
 local function syncScaffolds(session: Session, vg: number)
-	for building, offsets in Village.Scaffolds do
+	for building in Village.Scaffolds do
 		local current = session.scaffolds[building]
 		local visible = VillageRules.ScaffoldsVisible(vg, building)
 		if not visible and current then
@@ -489,9 +496,12 @@ local function syncScaffolds(session: Session, vg: number)
 		elseif visible and current == nil then
 			local frame = buildingFrame(session.index, building, VillageRules.SiteOf(vg, building))
 			if frame then
+				-- 2026-12-08 : repères Scaffold_* / Pile_* de la 1re étape (modules du grand chalet), sinon `offsets`.
 				local list: { Model } = {}
-				for k, offset in offsets do
-					local model = makePiece(`Scaffold_{building}_{k}`, Village.Scaffold, frame * CFrame.new(offset))
+				for _, entry in VillageMarkers.ScaffoldLayout(building) do
+					local base = if entry.kind == "Pile" then Village.Pile else Village.Scaffold
+					local piece: Village.VillagePiece = { asset = entry.asset, at = Vector3.zero, boxes = base.boxes }
+					local model = makePiece(`Scaffold_{building}_{entry.name}`, piece, frame * entry.cframe)
 					model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 					model.Parent = session.folder
 					table.insert(list, model)

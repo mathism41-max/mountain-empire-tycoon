@@ -78,8 +78,10 @@ local function look(appear: VillageAppear, pieces: { VillagePiece }, lamps: bool
 	return table.freeze({ appear = appear, pieces = table.freeze(pieces), lamps = lamps })
 end
 
-local function igloo(x: number, z: number): VillagePiece
-	return piece("Igloo", Vector3.new(x, 0, z), { box(0, 3.5, 0, 9, 7, 9, WHITE) })
+-- Igloos : disposition de l'Art (docs/reports/import-village-igloo-2026-12-08.md, « Disposition proposée ») : étape 1
+-- en arc au fond de l'emprise, entrées vers le centre ; étape 2 : bar au centre (comptoir côté rue) et 2 igloos.
+local function igloo(x: number, z: number, yaw: number): VillagePiece
+	return piece("Igloo", Vector3.new(x, 0, z), { box(0, 3.5, 0, 9, 7, 9, WHITE) }, yaw)
 end
 
 -- Une entrée par plaque de Config/EconomyVillage.Plates (même identifiant ; Village.spec le vérifie).
@@ -142,11 +144,11 @@ local PLATES: { [string]: VillageLook } = {
 	Inn1 = look("Rise", { piece("Inn_1", nil, { box(0, 7, 0, 54, 14, 38, WOOD) }) }),
 	Inn2 = look("Drop", { piece("Inn_2", nil, { box(0, 19, 0, 54, 10, 38, WOOD) }) }),
 	Inn3 = look("Drop", { piece("Inn_3", nil, { box(0, 28, 0, 56, 8, 40, ROOF) }) }),
-	Igloo1 = look("Rise", { igloo(-16, -10), igloo(0, -12), igloo(16, -10) }),
+	Igloo1 = look("Rise", { igloo(-15, 8, -28), igloo(0, 12, 0), igloo(15, 8, 28) }),
 	Igloo2 = look("Rise", {
-		piece("IceBar", Vector3.new(0, 0, 10), { glow(0, 4, 0, 16, 8, 12, ICE) }),
-		igloo(-16, 12),
-		igloo(16, 12),
+		piece("IceBar", Vector3.new(0, 0, -7), { glow(0, 3.5, 0, 16, 7, 12, ICE) }),
+		igloo(-17, -10, -15),
+		igloo(17, -10, 15),
 	}),
 	-- Éclairage : un lampadaire par position de ValleyTemplate.Village.Lamps (repère de la vallée, pas du bâtiment).
 	StreetLights = look("Rise", {
@@ -161,8 +163,24 @@ local Village = {
 	AppearDropStuds = 8,
 	AppearWindowSeconds = 2.5, -- un client ne joue l'effet que si l'achat date de moins de 2,5 s
 	-- Échafaudages et tas (§3.2 point 4) : visibles dès la 1re étape d'un bâtiment à plusieurs étapes, retirés à sa
-	-- dernière ; positions dans le repère du bâtiment.
-	Scaffold = piece("Scaffold", nil, { box(0, 10, 0, 8, 20, 4, WOOD) }),
+	-- dernière ; positions dans le repère du bâtiment. 2026-12-08 : modules du grand chalet réutilisés (fiches de
+	-- l'auberge et du restaurant) ; si le modèle de la 1re étape porte des repères `Scaffold_<n>` / `Pile_<n>`, ils
+	-- remplacent `Scaffolds` (Utilities/VillageMarkers, VillageArtRules.ScaffoldLayout), tas n° n = ScaffoldPiles[n].
+	Scaffold = table.freeze({
+		asset = "Buildings/MET_SummitChalet_Scaffold_A",
+		at = Vector3.zero,
+		boxes = table.freeze({ box(0, 10, 0, 8, 20, 3.64, WOOD) }),
+	}) :: VillagePiece,
+	Pile = table.freeze({
+		asset = "Buildings/MET_SummitChalet_Piles_A",
+		at = Vector3.zero,
+		boxes = table.freeze({ box(0, 1.2, 0, 8.6, 2.4, 6.9, STONE) }),
+	}) :: VillagePiece,
+	ScaffoldPiles = table.freeze({
+		Default = table.freeze({ "Buildings/MET_SummitChalet_Piles_A", "Buildings/MET_SummitChalet_Piles_B" }),
+		Inn = table.freeze({ "Buildings/MET_SummitChalet_Piles_A", "Buildings/MET_SummitChalet_Piles_B" }), -- pierres, rondins
+		Resto = table.freeze({ "Buildings/MET_SummitChalet_Piles_B" }), -- rondins sur la future terrasse
+	}) :: { [string]: { string } },
 	Scaffolds = table.freeze({
 		Station = table.freeze({ Vector3.new(-26, 0, 10), Vector3.new(26, 0, 10) }),
 		Rink = table.freeze({ Vector3.new(29, 0, -14), Vector3.new(29, 0, 14) }),
@@ -208,6 +226,43 @@ local Village = {
 		Gap = 1.5, -- greybox seulement (modèles de l'Art : 0)
 	}) :: TrainConfig,
 	PlaceholderColor = GREY,
+	-- Détails des modèles de l'Art (2026-12-08, client seul : Controllers/VillageDetailsController ; aucun réseau).
+	-- Repères et pièces : fiches docs/reports/import-village-*-2026-12-08.md.
+	Details = table.freeze({
+		TickSeconds = 0.25, -- horloge, nuit, patineurs : contrôle 4 fois par seconde
+		CutStuds = 300, -- au-delà de la caméra : rien n'est mis à jour (horloge, patineurs, assis)
+		-- Horloge de la gare (étape 3) : aiguilles `_HourHand` / `_MinuteHand` autour de `ClockAxis` (heure du cycle).
+		ClockStart = 12.25, -- heure montrée par l'Art (12 h 15)
+		-- Cloche (`Bell`) : un coup toutes les BellEveryHours heures du cycle (1 h de jeu ≈ 50 s), si la caméra est à
+		-- moins de BellCutStuds. Identifiant vide = silence.
+		BellSoundId = "rbxassetid://9114826593", -- cloche de remontée (UI/FeedbackSounds.StationOpen)
+		BellEveryHours = 3,
+		BellVolume = 0.5,
+		BellCutStuds = 200,
+		-- Grand sapin : guirlandes (`*Garland*`) et étoile (`*Star*`) allumées la nuit (Neon), éteintes le jour.
+		TreeDayColor = Color3.fromRGB(70, 60, 45),
+		-- Fontaine : `*_Frozen_*` (stalactites) en fondu à l'achat.
+		FrozenFadeSeconds = 0.6,
+		-- Poste de secours : `*_Cross_*` en Neon (croix allumée, attribut CrossLit). Pas de PointLight en plus : budget
+		-- des lumières du village (Life.MaxLights, §10) tenu par VillageLifeController.
+		-- Kiosque : son au repère `Music` (portée ≤ 150 studs, §10). Identifiant vide = silence (accepté).
+		MusicSoundId = "",
+		MusicVolume = 0.4,
+		MusicRollOff = 150,
+		-- Patinoire : patineurs (silhouettes locales) sur des cercles autour de `Center`, un par repère `Skate_<n>`.
+		SkaterSpeed = 9, -- studs/s
+		MaxSkaters = 6,
+		-- Clients assis (silhouettes locales) aux repères `Seat_<n>` : au plus SeatedPerPlate[plaque].
+		SeatedPerPlate = table.freeze({ Cafe = 3, Resto2 = 4, Igloo2 = 4 }) :: { [string]: number },
+		Colors = table.freeze({
+			Color3.fromRGB(70, 90, 140),
+			Color3.fromRGB(150, 60, 50),
+			Color3.fromRGB(60, 110, 80),
+			Color3.fromRGB(200, 160, 60),
+			Color3.fromRGB(110, 90, 70),
+			Color3.fromRGB(170, 80, 130),
+		}),
+	}),
 	-- Cinématiques « Le village se réveille » / « Le village renaît » (CINEMATIQUES_VILLAGE §5.1) : pendant ce temps
 	-- après VillageOpened et après le 25e achat, le SERVEUR refuse achats et déplacements du village ("Busy"), comme
 	-- le sommet (fenêtre fixe : le serveur ne sait pas si le client a passé la cinématique).
