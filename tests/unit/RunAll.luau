@@ -28,6 +28,7 @@ local EXPECTED_SPECS = {
 	"Forest.spec",
 	"Groomer.spec",
 	"Guard.spec",
+	"Guichet1208.spec",
 	"Guide.spec",
 	"Heritage.spec",
 	"Look.spec",

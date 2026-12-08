@@ -199,7 +199,14 @@ local function scan(player: Player, silent: boolean): number
 		local lines = data.upgrades[kind]
 		if lines then
 			for line, count in lines do
-				steps += XpRules.RecordSteps(records, XpRules.StepKey(kind, 1, line), count)
+				-- DEC-068 : la ligne "Level" est le niveau du guichet (XP « niveau » ci-dessous), pas une pastille.
+				if line ~= UpgradeRules.LevelLine then
+					steps += XpRules.RecordSteps(records, XpRules.StepKey(kind, 1, line), count)
+				end
+			end
+			local target = UpgradeRules.Target(kind)
+			if target and #target.levels > 0 then
+				levels += XpRules.RecordLevel(records, kind, 1, UpgradeRules.FixtureLevel(target, lines))
 			end
 		end
 	end

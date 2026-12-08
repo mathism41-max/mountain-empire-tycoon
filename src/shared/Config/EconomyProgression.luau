@@ -1246,7 +1246,7 @@ local EconomyProgression: ProgressionConfig = {
 					steps = { 1500, 4500 },
 					effect = "CounterSpeed",
 					perStep = { 1 / 3, 1 / 3 },
-					countsForLevel = false,
+					countsForLevel = true,
 				},
 				-- auvent, chaufferette, bancs (comptent dès la 1re embauche ; avant, la patience est infinie).
 				{
@@ -1254,10 +1254,23 @@ local EconomyProgression: ProgressionConfig = {
 					steps = { 3000, 6000, 9000, 14400, 23040, 36860, 58980, 94370, 150990, 241580, 386530, 618450 },
 					effect = "CounterPatience",
 					perStep = { 10, 10, 10, 5, 5, 5, 5, 5, 5, 5, 5, 5 },
-					countsForLevel = false,
+					countsForLevel = true,
 				},
 			},
-			levels = {},
+			-- DEC-068 (point 1, validé le 2026-12-08) : niveaux 2 à 4 du guichet d'Émile, même modèle que le téléski
+			-- (barre CUMULÉE de pastilles Équipement + Confort de file : 14 au plus ; panneau « NIV. n »), prix du téléski
+			-- (150 €, 3 000 €, 15 000 €). Barre 3 / 7 / 11 pastilles : 60 € + 30 € pour le niv. 2 (déjà acheté en jouant),
+			-- ~ 614 € pour le niv. 3, ~ 4 026 € pour le niv. 4 ; les 3 dernières pastilles du Confort (10 à 12) restent
+			-- au-delà. Le niveau est la ligne « Level » de la clé "Counter" du champ `upgrades` (aucun champ de
+			-- sauvegarde de plus ; UpgradeRules.FixtureLevel). Bonus (UpgradeRules.LevelEffects, lus par
+			-- UpgradeRules.Totals) : niv. 2 +5 s de patience, niv. 3 +5 % de vitesse, niv. 4 +5 s et +5 %.
+			-- Apparence : cabane en bois (niv. 2), cabane aménagée (niv. 3), vrai guichet de station (niv. 4)
+			-- (CounterService, greybox du serveur : le kit MET_Building_TicketBooth_A n'est pas encore importé).
+			levels = {
+				{ level = 2, price = 15000, stepsRequired = 3, effect = "CounterPatience+5" },
+				{ level = 3, price = 300000, stepsRequired = 7, effect = "CounterSpeed+0.05" },
+				{ level = 4, price = 1500000, stepsRequired = 11, effect = "CounterPatience+5;CounterSpeed+0.05" },
+			},
 		},
 		Rental = {
 			kind = "Rental",

@@ -21,9 +21,16 @@
 --   Objet : prix ajouté à `paid` (remboursé à la démolition, DEC-055) ; clé partagée (genre, employé, visiteurs) :
 --   jamais retirée par la démolition, jamais remboursée.
 --
+-- - DEC-068 : niveaux 2 à 4 du guichet d'Émile (installation fixe, Config Upgrades.Counter.levels). Le niveau est la
+--   ligne "Level" de la clé "Counter" (UpgradeRules.FixtureLevel : aucun champ de sauvegarde de plus). Achat par la
+--   Remote BuildUpgrade(identifiant réservé du guichet) -> ConstructionService.UpgradeAny -> BuyLevel (barre de
+--   pastilles pleine : "Locked" ; fonds : "Funds" ; dernier niveau : "Cap"). Effets : UpgradeRules.Totals.
+--
 -- API publique (serveur) :
 --   UpgradeService.BuyStep(player, objectId, line, padPrice?): (ok, error?, price?, steps?, xp?)  -- PadService : prix du bouton
 --   UpgradeService.BuyLook(player, key, objectId?, expected, price): (ok, error?, xp?)   -- LookService seulement
+--   UpgradeService.BuyLevel(player, objectId): (ok, error?, price?, kind?, level?)  -- ConstructionService.UpgradeAny
+--   UpgradeService.GetFixtureLevel(player, kind): number  -- niveau d'une installation fixe (1 sans achat)
 --   UpgradeService.GetTotals(player): { [string]: number }   -- effets cumulés (UpgradeRules.Effect pour lire)
 --   UpgradeService.GetLines(player, key): { [string]: number }?
 --   UpgradeService.FirstOfKind(player, kind): number?        -- identifiant de l'objet le plus ancien de ce genre
@@ -179,7 +186,7 @@ function UpgradeService.BuyStep(
 		kind = objectKind,
 		line = line,
 		current = lines[line] or 0,
-		level = if record then record.level else 1,
+		level = if record then record.level else if target then UpgradeRules.FixtureLevel(target, lines) else 1,
 		stars = data.stars,
 		discount = if target then UpgradeRules.Discount(target.family, ProgressService.GetTreeTotals(player)) else 0,
 	})
@@ -232,6 +239,67 @@ function UpgradeService.BuyStep(
 	UpgradeService.StepsChanged:Fire(player, key)
 	local xp = ProgressService.Refresh(player)
 	return true, nil, cost, nextSteps, xp
+end
+
+-- DEC-068 : niveau d'une installation fixe ("Counter") : 1 + niveaux achetés (ligne "Level"), 1 si genre sans niveaux.
+function UpgradeService.GetFixtureLevel(player: Player, kind: string): number
+	local target = UpgradeRules.Target(kind)
+	local profile = PlayerDataService.GetProfile(player)
+	if target == nil or profile == nil or UpgradeRules.FixtureIds[kind] == nil then
+		return 1
+	end
+	return UpgradeRules.FixtureLevel(target, profile.Data.upgrades[kind])
+end
+
+-- DEC-068 : achat du niveau suivant d'une installation fixe (guichet d'Émile), par BuildUpgrade(identifiant réservé).
+-- Refus : "NotLoaded", "NotOwner" (vallée), "Invalid" (identifiant autre que le guichet ou genre sans niveaux), "Cap"
+-- (dernier niveau), "Locked" (barre de pastilles non pleine : exigée ICI, le client ne fait qu'afficher), "Funds".
+-- État avant argent : niveau inscrit AVANT le débit "Upgrade", défait si le débit est refusé.
+function UpgradeService.BuyLevel(player: Player, objectId: unknown): (boolean, ActionError?, number?, string?, number?)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false, "NotLoaded", nil, nil, nil
+	end
+	if typeof(objectId) ~= "number" or objectId ~= objectId then
+		return false, "Invalid", nil, nil, nil
+	end
+	local kind = UpgradeRules.FixtureKind(objectId)
+	local target = if kind then UpgradeRules.Target(kind) else nil
+	if kind == nil or target == nil or #target.levels == 0 then
+		return false, "Invalid", nil, nil, nil
+	end
+	if ValleyService.GetValleyIndex(player) == nil or not ValleyService.IsOccupiedBy(player) then
+		return false, "NotOwner", nil, nil, nil
+	end
+	local data = profile.Data
+	local lines = data.upgrades[kind] or {}
+	local level = UpgradeRules.FixtureLevel(target, lines)
+	local nextLevel, full = UpgradeRules.NextLevel(target, lines, level)
+	if nextLevel == nil then
+		return false, "Cap", nil, kind, level
+	end
+	local price = nextLevel.price
+	if not full then
+		return false, "Locked", price, kind, level
+	end
+	if data.cents < price then
+		return false, "Funds", price, kind, level
+	end
+	local before = data.upgrades[kind]
+	local newLines = table.clone(lines)
+	newLines[UpgradeRules.LevelLine] = level -- niveaux achetés = niveau d'avant (1 -> 1 acheté)
+	setLines(data, kind, newLines)
+	if not EconomyService.TryDebit(player, price, "Upgrade") then
+		if data.upgrades[kind] == newLines then
+			setLines(data, kind, before)
+		end
+		return false, "Funds", price, kind, level
+	end
+	cache[player] = nil
+	PlayerDataService.MarkDirty(player)
+	UpgradeService.StepsChanged:Fire(player, kind)
+	ProgressService.Refresh(player)
+	return true, nil, price, kind, level + 1
 end
 
 -- DEC-056 : pastille « Look » suivante sous `key` ("o<id>" si `objectId`, sinon clé partagée ou installation fixe),
@@ -381,6 +449,7 @@ end
 function UpgradeService.Init() end
 
 function UpgradeService.Start()
+	ConstructionService.SetFixtureUpgrade(UpgradeService.BuyLevel)
 	Net.OnServerEvent(Network.Names.StepBuy, RefonteRequests.Validators.StepBuy, onStepBuy)
 	ConstructionService.BuildingsChanged:Connect(function(player: Player)
 		prune(player)

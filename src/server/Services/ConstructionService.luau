@@ -1097,6 +1097,16 @@ function ConstructionService.GetModel(player: Player, id: number): Model?
 	return if state then state.models[id] else nil
 end
 
+-- DEC-068 : niveaux d'une installation fixe (guichet d'Émile). UpgradeService (qui requiert ce module) enregistre sa
+-- fonction au démarrage : évite la dépendance circulaire. Renvoie (accepté, refus, prix, genre, niveau atteint ou actuel).
+type FixtureUpgrade = (Player, unknown) -> (boolean, ActionError?, number?, string?, number?)
+
+local fixtureUpgrade: FixtureUpgrade? = nil
+
+function ConstructionService.SetFixtureUpgrade(handler: FixtureUpgrade)
+	fixtureUpgrade = handler
+end
+
 -- Chemin unique de la Remote BuildUpgrade (et de MET_Debug "Upgrade") : bâtiment de SA station, sinon téléski.
 -- Renvoie (accepté, refus, prix, genre "Rental" | "Cafe" | "Lift", niveau atteint ou actuel).
 function ConstructionService.UpgradeAny(player: Player, id: unknown): (boolean, ActionError?, number?, string?, number?)
@@ -1105,6 +1115,10 @@ function ConstructionService.UpgradeAny(player: Player, id: unknown): (boolean, 
 		return ok, refusal, cost, if record then record.kind else nil, if record then record.level else nil
 	end
 	local liftOk, liftRefusal, liftCost, lift = LiftService.Upgrade(player, id)
+	if lift == nil and liftRefusal == "Invalid" and fixtureUpgrade ~= nil then
+		-- DEC-068 : ni bâtiment ni téléski -> installation fixe (niveaux du guichet d'Émile, UpgradeService).
+		return fixtureUpgrade(player, id)
+	end
 	return liftOk, liftRefusal, liftCost, if lift then "Lift" else nil, if lift then lift.level else nil
 end
 

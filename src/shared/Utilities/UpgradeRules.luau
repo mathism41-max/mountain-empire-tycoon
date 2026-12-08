@@ -159,6 +159,19 @@ function UpgradeRules.NextLevel(
 	return nil, false
 end
 
+-- Montant « <clé>+n » d'UNE fiche de niveau (texte `effect`, parties séparées par « ; »), 0 si la clé est absente.
+local function effectAmount(spec: Refonte.UpgradeLevelSpec, key: string): number
+	local total = 0
+	for part in string.gmatch(spec.effect, "[^;]+") do
+		local name, amount = string.match(part, "^(%a+)%+([%d%.]+)$")
+		local value = tonumber(amount)
+		if name == key and value ~= nil then
+			total += value
+		end
+	end
+	return total
+end
+
 -- DEC-064 : somme des effets « <clé>+n » (texte `effect` des niveaux, ex. "Satisfaction+1") des niveaux `fromLevel`
 -- à `level` de l'objet. `fromLevel` (défaut 2) : premier niveau compté. 0 si aucun niveau ne porte cette clé.
 function UpgradeRules.LevelBonus(target: UpgradeTargetSpec, level: number, key: string, fromLevel: number?): number
@@ -168,16 +181,42 @@ function UpgradeRules.LevelBonus(target: UpgradeTargetSpec, level: number, key: 
 	end
 	for _, spec in target.levels do
 		if spec.level >= (fromLevel or 2) and spec.level <= level then
-			for part in string.gmatch(spec.effect, "[^;]+") do
-				local name, amount = string.match(part, "^(%a+)%+([%d%.]+)$")
-				local value = tonumber(amount)
-				if name == key and value ~= nil then
-					total += value
-				end
-			end
+			total += effectAmount(spec, key)
 		end
 	end
 	return total
+end
+
+-- DEC-068 : niveau d'une INSTALLATION FIXE (guichet d'Émile) = 1 + niveaux achetés, ligne "Level" de sa clé du champ
+-- `upgrades` (comme la ligne "Look" : aucun champ de sauvegarde de plus), borné par les niveaux de la fiche Config.
+UpgradeRules.LevelLine = "Level"
+
+function UpgradeRules.FixtureLevel(target: UpgradeTargetSpec, lines: { [string]: number }?): number
+	local bought = if lines then lines[UpgradeRules.LevelLine] else nil
+	if typeof(bought) ~= "number" or bought ~= bought then
+		return 1
+	end
+	return 1 + math.clamp(math.floor(bought), 0, #target.levels)
+end
+
+-- DEC-068 : effets de jeu des niveaux 2 à `level` d'une installation fixe, au format des effets d'une ligne : somme
+-- (CounterPatience, secondes) ou produit (CounterSpeed : « +0.05 » par niveau = × 1,05, multiplicatif).
+function UpgradeRules.LevelEffects(target: UpgradeTargetSpec, level: number): { [string]: number }
+	local out: { [string]: number } = {}
+	local patience = UpgradeRules.LevelBonus(target, level, "CounterPatience")
+	if patience > 0 then
+		out.CounterPatience = patience
+	end
+	local speed = 1
+	for _, spec in target.levels do
+		if spec.level >= 2 and spec.level <= level then
+			speed *= 1 + effectAmount(spec, "CounterSpeed")
+		end
+	end
+	if speed > 1 then
+		out.CounterSpeed = speed
+	end
+	return out
 end
 
 -- Effets d'UN objet : produit (multiplicatifs, 1 par défaut) ou somme (additifs) des pastilles achetées.
@@ -213,6 +252,17 @@ function UpgradeRules.Totals(
 					totals[effect] = (totals[effect] or 1) * value
 				else
 					totals[effect] = (totals[effect] or 0) + value
+				end
+			end
+			-- DEC-068 : niveaux du guichet d'Émile (installation fixe : le niveau est la ligne "Level").
+			if kind == "Counter" then
+				local level = UpgradeRules.FixtureLevel(target, lines)
+				for effect, value in UpgradeRules.LevelEffects(target, level) do
+					if MULTIPLICATIVE[effect] then
+						totals[effect] = (totals[effect] or 1) * value
+					else
+						totals[effect] = (totals[effect] or 0) + value
+					end
 				end
 			end
 		end

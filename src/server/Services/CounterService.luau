@@ -19,6 +19,12 @@
 --   StaffModels et StaffPlaces) ; aucune version ni plaque d'apparence. Modèle absent de MET_Assets : aucun figurant.
 --   Modèle ancré, sans collision ni rayon, Station/StaffFigure_Tickets, SANS attribut Post (ce n'est pas un comptoir).
 --   Revu à l'embauche (CrewChanged) et à chaque rafraîchissement (1 fois par seconde).
+-- - DEC-068 : niveaux 2 à 4 du guichet (Config Upgrades.Counter.levels, achetés par BuildUpgrade -> UpgradeService.BuyLevel).
+--   Le niveau (UpgradeService.GetFixtureLevel) choisit le greybox : 1 = bureau, 2 = cabane en bois, 3 = cabane aménagée
+--   (auvent, enseigne, lanternes, soubassement), 4 = vrai guichet de station (soubassement de pierre, toit d'ardoise,
+--   liseré rouge, vitre, enseigne « FORFAITS »). Attribut Level (BuildingAttributes) et panneau « NIV. n » dès le niv. 2.
+--   Modèle refait quand le niveau change (UpgradeService.StepsChanged, clé "Counter"). Le kit
+--   MET_Building_TicketBooth_A n'est pas encore importé : tout est en pièces simples (repli, comme le panneau v1).
 --
 -- API publique (serveur) :
 --   CounterService.GetModel(player): Model?
@@ -84,6 +90,177 @@ local function box(parent: Instance, name: string, at: Vector3, size: Vector3, c
 	return part
 end
 
+-- ===== Niveaux du guichet (DEC-068) =====
+
+-- Pièce greybox : `at` = centre du pied (mètres, axes du monde comme le bureau), `size` en mètres, `tilt` : degrés
+-- autour de X (toits). Sans collision par défaut ; `solid` pour les murs et le soubassement.
+type PieceSpec = {
+	name: string,
+	at: Vector3,
+	size: Vector3,
+	color: Color3,
+	material: Enum.Material,
+	solid: boolean?,
+	tilt: number?,
+	transparency: number?,
+	text: string?, -- texte de l'enseigne (face avant, -Z)
+}
+
+type PieceExtra = { solid: boolean?, tilt: number?, transparency: number?, text: string? }
+
+local TRIM = {
+	WoodWall = Color3.fromHex("8A5A34"),
+	WoodRoof = Color3.fromHex("6B4528"),
+	Plaster = Color3.fromHex("EDE3CF"),
+	Slate = Color3.fromHex("3B3F46"),
+	Red = Color3.fromHex("C8282E"),
+	Stone = Color3.fromHex("8C8C88"),
+	Snow = Color3.fromHex("F4F7FB"),
+	Glass = Color3.fromHex("9CC4E4"),
+	Lamp = Color3.fromHex("FFB65C"),
+	Board = Color3.fromHex("EDE3CF"),
+	Ink = Color3.fromHex("3B2716"),
+}
+
+local function piece(
+	name: string,
+	x: number,
+	y: number,
+	z: number,
+	size: Vector3,
+	color: Color3,
+	material: Enum.Material,
+	extra: PieceExtra?
+): PieceSpec
+	return {
+		name = name,
+		at = Vector3.new(x, y, z),
+		size = size,
+		color = color,
+		material = material,
+		solid = if extra then extra.solid else nil,
+		tilt = if extra then extra.tilt else nil,
+		transparency = if extra then extra.transparency else nil,
+		text = if extra then extra.text else nil,
+	}
+end
+
+-- Pièces d'un niveau (>= 2) : cabane de 3,4 x 2,6 m derrière le bureau (le tapis du joueur reste 4 m derrière, Léa à
+-- 0,95 m derrière le bureau, DANS la cabane), fenêtre de service ouverte côté file (-Z).
+local function levelPieces(level: number): { PieceSpec }
+	local station = level >= 4
+	local wallColor = if station then TRIM.Plaster else TRIM.WoodWall
+	local wallMaterial = if station then Enum.Material.Concrete else Enum.Material.WoodPlanks
+	local roofColor = if station then TRIM.Slate else TRIM.WoodRoof
+	local roofMaterial = if station then Enum.Material.Slate else Enum.Material.WoodPlanks
+	local solid: PieceExtra = { solid = true }
+	local slabs = Vector3.new(3.9, 0.12, 1.7)
+	local snow = Vector3.new(3.95, 0.1, 1.72)
+	local pieces: { PieceSpec } = {
+		piece("WallL", -1.6, 0, 0.8, Vector3.new(0.2, 2.3, 2.6), wallColor, wallMaterial, solid),
+		piece("WallR", 1.6, 0, 0.8, Vector3.new(0.2, 2.3, 2.6), wallColor, wallMaterial, solid),
+		piece("WallBack", 0, 0, 2, Vector3.new(3.4, 2.3, 0.2), wallColor, wallMaterial, solid),
+		piece("Header", 0, 1.9, -0.5, Vector3.new(3.4, 0.4, 0.25), wallColor, wallMaterial, solid),
+		piece("RoofFront", 0, 2.55, -0.05, slabs, roofColor, roofMaterial, { tilt = -20 }),
+		piece("RoofBack", 0, 2.55, 1.55, slabs, roofColor, roofMaterial, { tilt = 20 }),
+		piece("SnowFront", 0, 2.65, -0.05, snow, TRIM.Snow, Enum.Material.Snow, { tilt = -20 }),
+		piece("SnowBack", 0, 2.65, 1.55, snow, TRIM.Snow, Enum.Material.Snow, { tilt = 20 }),
+	}
+	if level >= 3 then
+		local plinthMaterial = if station then Enum.Material.Slate else Enum.Material.Cobblestone
+		local signColor = if station then TRIM.Red else TRIM.Board
+		table.insert(
+			pieces,
+			piece(
+				"Plinth",
+				0,
+				-0.3,
+				0.8,
+				Vector3.new(3.7, if station then 1 else 0.5, 2.9),
+				TRIM.Stone,
+				plinthMaterial,
+				solid
+			)
+		)
+		table.insert(
+			pieces,
+			piece("Awning", 0, 2.15, -1.25, Vector3.new(3.8, 0.1, 1.3), TRIM.Red, Enum.Material.Fabric, { tilt = -12 })
+		)
+		table.insert(
+			pieces,
+			piece("Sign", 0, 2, -0.66, Vector3.new(2.2, 0.34, 0.08), signColor, Enum.Material.SmoothPlastic, {
+				text = if station then "FORFAITS" else "BILLETS",
+			})
+		)
+		local lamp = Vector3.new(0.2, 0.3, 0.2)
+		table.insert(pieces, piece("LampL", -1.3, 1.75, -0.7, lamp, TRIM.Lamp, Enum.Material.Neon, nil))
+		table.insert(pieces, piece("LampR", 1.3, 1.75, -0.7, lamp, TRIM.Lamp, Enum.Material.Neon, nil))
+	end
+	if station then
+		table.insert(
+			pieces,
+			piece(
+				"Trim",
+				0,
+				2.2,
+				-0.88,
+				Vector3.new(3.95, 0.14, 0.1),
+				TRIM.Red,
+				Enum.Material.SmoothPlastic,
+				{ tilt = -20 }
+			)
+		)
+		table.insert(
+			pieces,
+			piece(
+				"Glass",
+				0,
+				1.1,
+				-0.46,
+				Vector3.new(2.9, 0.8, 0.04),
+				TRIM.Glass,
+				Enum.Material.Glass,
+				{ transparency = 0.65 }
+			)
+		)
+	end
+	return pieces
+end
+
+local function addLevelPieces(model: Model, ground: Vector3, level: number)
+	local s = World.StudsPerMeter
+	for _, spec in levelPieces(level) do
+		local part = Instance.new("Part")
+		part.Name = spec.name
+		part.Anchored = true
+		part.Size = spec.size * s
+		part.Color = spec.color
+		part.Material = spec.material
+		part.CanCollide = spec.solid == true
+		part.CanQuery = spec.solid == true
+		part.CanTouch = false
+		part.CastShadow = spec.material ~= Enum.Material.Neon
+		part.Transparency = spec.transparency or 0
+		local center = ground + Vector3.new(spec.at.X, spec.at.Y + spec.size.Y / 2, spec.at.Z) * s
+		part.CFrame = CFrame.new(center) * CFrame.Angles(math.rad(spec.tilt or 0), 0, 0)
+		if spec.text then
+			local gui = Instance.new("SurfaceGui")
+			gui.Face = Enum.NormalId.Front
+			gui.PixelsPerStud = 50
+			gui.Parent = part
+			local label = Instance.new("TextLabel")
+			label.BackgroundTransparency = 1
+			label.Size = UDim2.fromScale(1, 1)
+			label.Font = Enum.Font.GothamBold
+			label.TextScaled = true
+			label.Text = spec.text
+			label.TextColor3 = if level >= 4 then TRIM.Board else TRIM.Ink
+			label.Parent = gui
+		end
+		part.Parent = model
+	end
+end
+
 -- Version d'apparence du panneau d'accueil (1 = greybox) : valeur du SERVEUR (profil).
 local function signVersion(player: Player): number
 	local lines = UpgradeService.GetLines(player, SIGN_KEY)
@@ -145,6 +322,13 @@ local function makeModel(player: Player, index: number, name: string, spot: Vall
 			local mat = box(model, "Mat", matGround, Vector3.new(1.6, 0.05, 1.2) * s, Color3.fromRGB(70, 110, 160))
 			mat.CanCollide = false
 		end
+		-- DEC-068 : niveau (installation fixe : ligne "Level" de la clé "Counter", jamais une valeur du client).
+		local level = UpgradeService.GetFixtureLevel(player, name)
+		if level >= 2 then
+			addLevelPieces(model, ground, level)
+			BuildingModels.AddLevelBadge(model, level, ground + Vector3.new(0, 3.9, 0.75) * s)
+		end
+		model:SetAttribute(BATTR.Level, level)
 		model:SetAttribute(CATTR.Post, "Tickets")
 		local mat = studs(ValleyTemplate.Spots.CounterMat)
 		model:SetAttribute(CATTR.MatX, mat.X)
@@ -336,6 +520,20 @@ function CounterService.Start()
 			else nil
 		if model then
 			model:SetAttribute(BATTR.Steps, UpgradeRules.StepsAttribute(UpgradeService.GetLines(player, key)))
+		end
+		-- DEC-068 : niveau du guichet acheté -> modèle refait à son nouveau niveau.
+		if
+			state
+			and key == "Counter"
+			and state.counter:GetAttribute(BATTR.Level) ~= UpgradeService.GetFixtureLevel(player, "Counter")
+		then
+			local fresh =
+				makeModel(player, state.index, "Counter", ValleyTemplate.Spots.Counter, UpgradeRules.FixtureIds.Counter)
+			if fresh then
+				fresh.Name = "Counter_Tickets"
+				state.counter:Destroy()
+				state.counter = fresh
+			end
 		end
 		-- DEC-056 : apparence du panneau achetée -> modèle refait à sa nouvelle version.
 		if state and key == SIGN_KEY and state.sign:GetAttribute(BATTR.LookVersion) ~= signVersion(player) then
