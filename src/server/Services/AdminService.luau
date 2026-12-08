@@ -44,8 +44,8 @@ local function onCommand(player: Player, command: unknown)
 		player:SetAttribute("AdminSpeed", player:GetAttribute("AdminSpeed") ~= true)
 		MovementService.Refresh(player)
 	elseif command == "Party" then
-		-- +1 Fête dans la réserve (activée tout de suite si la réserve est pleine), à lancer depuis les boosts.
-		print(`[Admin] {player.UserId} : +{BoostService.Grant(player, "Party", 1)} Fête`)
+		-- Fête lancée tout de suite (sans réserve ni plafond quotidien : BoostService.StartPartyForAdmin).
+		print(`[Admin] {player.UserId} : Fête jusqu'à {tostring(BoostService.StartPartyForAdmin(player))}`)
 	elseif command == "Night" then
 		local state = DayCycleService.SkipPhaseForAdmin()
 		print(`[Admin] {player.UserId} : passage à la phase {state.phase}`)

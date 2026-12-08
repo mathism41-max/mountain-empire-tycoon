@@ -28,7 +28,7 @@ local function text(): string
 	local speed = if player:GetAttribute("AdminSpeed") == true then "OUI" else "non"
 	local state = DayCycleController.GetState()
 	local night = state ~= nil and state.phase == "Night"
-	return `ADMIN\n□  Vitesse ×2 : {speed}\n△  {if night then "Passer au jour" else "Passer à la nuit"}\n✕  +1 Fête\n○  Fermer`
+	return `ADMIN\n□  Vitesse ×2 : {speed}\n△  {if night then "Passer au jour" else "Passer à la nuit"}\n✕  Lancer une Fête\n○  Fermer`
 end
 
 local function refresh()

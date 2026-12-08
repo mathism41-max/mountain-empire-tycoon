@@ -93,6 +93,22 @@ local function store(player: Player, data: any, boosts: BoostData)
 	MovementService.SetSpeedBoost(player, BoostRules.IsActive(boosts, "Speed", os.time()))
 end
 
+-- 2026-12-08 (menu admin du créateur, AdminService seulement) : lance une Fête tout de suite, sans réserve ni plafond
+-- quotidien (tests de la mission « La grande nuit »). Renvoie la fin de la Fête, nil si le profil manque.
+function BoostService.StartPartyForAdmin(player: Player): number?
+	local boosts, data = boostsOf(player)
+	if boosts == nil then
+		return nil
+	end
+	local now = os.time()
+	local totals = ProgressService.GetTreeTotals(player)
+	local endsAt = math.max(now, boosts.partyEndsAt) + BoostRules.Duration("Party", totals)
+	local out = table.clone(boosts)
+	out.partyEndsAt = endsAt
+	store(player, data, out)
+	return endsAt
+end
+
 function BoostService.GetSpendMultiplier(player: Player): number
 	local boosts = boostsOf(player)
 	local now = os.time()
