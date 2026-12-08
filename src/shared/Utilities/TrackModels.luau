@@ -21,8 +21,8 @@
 -- - Jalons : à 1 stud à l'extérieur du bourrelet, en quinconce, tous les 24 studs de chaque côté (16 dans les
 --   virages) ; couleur de la piste sur les pièces « Accent » (MarkerPlacements, pur et testé).
 -- - Départ : portique (face avant vers l'amont) + panneau à droite dans le sens de la descente (couleur +
---   symbole : cercle, carré, triangle, losange). Arrivée : portique à damier 12 studs avant la fin + barrières en
---   entonnoir (bâche en couleur de piste).
+--   symbole : cercle, carré, triangle, losange). Arrivée : barrières en entonnoir seules (portique et panneau
+--   géant retirés, test PS5 2026-12-08 ; bâche en couleur de piste).
 -- - Modèles de l'Art (importés par le propriétaire, D7) lus à ReplicatedStorage.MET_Assets.<Dossier>.<Nom>
 --   (assets/models/IMPORT_PHASE3.md) ; repli greybox (Parts simples) quand un modèle est absent.
 -- Phase 3, tranche B (GDD v1.3 §10.2, §10.4) :
@@ -74,7 +74,6 @@ TrackModels.AssetsFolderName = "MET_Assets"
 TrackModels.AssetNames = table.freeze({
 	Marker = "MET_Sign_Marker_A",
 	StartGate = "MET_Sign_StartGate_A",
-	FinishArch = "MET_Sign_FinishArch_A",
 	FinishFence = "MET_Sign_FinishFence_A",
 	PisteSignPrefix = "MET_Sign_Piste_", -- + Green / Blue / Red / Black
 })
@@ -627,34 +626,10 @@ function TrackModels.CreateSlope(originCFrame: CFrame, shape: SlopeShape): Model
 		end
 	end
 
-	-- Arrivée : portique à damier et barrières en entonnoir (bâche en couleur de piste), ouvertes à 30°.
+	-- Arrivée : barrières en entonnoir (bâche en couleur de piste), ouvertes à 30°. Plus de portique ni de panneau géant (retour du test PS5, 2026-12-08).
 	if total > FINISH_ARCH_BEFORE * 2 then
 		local archS = total - FINISH_ARCH_BEFORE
-		local archFrame = frameAt(archS, 0)
-		local arch = TrackModels.FindAsset(SIGNAGE_FOLDER, TrackModels.AssetNames.FinishArch)
-		if arch then
-			placeAsset(arch, archFrame, nil, ends).Name = "FinishArch"
-		else
-			for _, side in { -1, 1 } do
-				addDecor(
-					ends,
-					"FinishPost",
-					Vector3.new(1, 14, 1),
-					archFrame * CFrame.new(side * 10.5, 7, 0),
-					COLORS.Iron
-				)
-			end
-			addDecor(ends, "FinishBanner", Vector3.new(20, 2.4, 0.4), archFrame * CFrame.new(0, 13, 0), COLORS.White)
-			for _, offset in { -6, 0, 6 } do
-				addDecor(
-					ends,
-					"FinishChecker",
-					Vector3.new(2.4, 2.4, 0.5),
-					archFrame * CFrame.new(offset, 13, 0),
-					COLORS.Iron
-				)
-			end
-		end
+		local archFrame = frameAt(archS, 0) -- pied de l'entonnoir (plus de portique)
 		local fence = TrackModels.FindAsset(SIGNAGE_FOLDER, TrackModels.AssetNames.FinishFence)
 		local fenceLength = 14.3
 		for _, side in { -1, 1 } do
