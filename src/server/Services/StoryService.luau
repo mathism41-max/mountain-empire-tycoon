@@ -1,5 +1,5 @@
 --!strict
--- StoryService : progression de l'histoire (missions du chapitre 1) et trouvailles d'Émile, côté serveur, sans interface. Propriétaire : lead-luau-developer.
+-- StoryService : progression de l'histoire (missions des chapitres 1 à 7) et trouvailles d'Émile, côté serveur, sans interface. Propriétaire : lead-luau-developer.
 --
 -- Garanties (GDD v1.4 §11.3 à §11.6, DEC-031, DEC-032, docs/TechnicalArchitecture.md §8 terdecies) :
 -- - Seul service qui modifie profile.Data.story et profile.Data.stats.openSeconds.
@@ -22,6 +22,12 @@
 -- - Chapitre en cours (DEC-052, DEC-053) : StoryRules.ChapterOf(onboarding.pads) : le chapitre 2 s'ouvre à l'achat du
 --   carnet d'Émile (bouton « Notebook »), lu à chaque évaluation (au plus 1 s plus tard) ; StoryEvent "ChapterOpened"
 --   une fois, en jeu seulement (pas au chargement d'un profil où il est déjà ouvert).
+-- - Chapitres 3 à 7 (docs/design/STORY_CH2_7_INTEGRATION.md) : conditions sur les grandeurs du PROFIL
+--   (Utilities/StoryFacts.Of : télésiège d'Émile, Guide, sommet, cabane, hôtel, décors, pistes, nuit, Fête, skieurs,
+--   neige, garage), relues à chaque évaluation (au plus 1 s plus tard) ; attentes (`waitSeconds`) et skieurs depuis
+--   l'ouverture (`gainSkiers`) mesurés EN MÉMOIRE depuis l'instant où la mission est vue « en cours » dans la session
+--   (jamais sauvegardé : une reconnexion relance l'attente ; aucun champ de sauvegarde ajouté). Mission 4.2 : sonde
+--   GuideService.SetMissionProbe (rattrapage de la visite du Guide tant qu'elle est ouverte).
 -- - Lecture : attributs Player StoryChapter, StoryMissions, StoryFinds, StorySouvenirs (posés au ProfileLoaded, avant
 --   DataState = "Loaded", puis à chaque changement) ; Remote StoryEvent (affichage seulement).
 --
@@ -45,11 +51,13 @@ local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local Signal = require(Shared.Utilities.Signal)
 local Story = require(Shared.Config.Story)
+local StoryFacts = require(Shared.Utilities.StoryFacts)
 local StoryRules = require(Shared.Utilities.StoryRules)
 local StoryTypes = require(Shared.Types.Story)
 
 local CinematicService = require(script.Parent.CinematicService)
 local EconomyService = require(script.Parent.EconomyService)
+local GuideService = require(script.Parent.GuideService)
 local HeritageService = require(script.Parent.HeritageService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -59,6 +67,7 @@ local ValleyService = require(script.Parent.ValleyService)
 type MissionState = StoryTypes.MissionState
 type FindRecord = StoryTypes.FindRecord
 type StoryEvent = StoryTypes.StoryEvent
+type OpenSnapshot = StoryTypes.OpenSnapshot
 
 -- Fenêtre de revenu : un seau par seconde de station ouverte (anneau).
 type Session = {
@@ -70,6 +79,7 @@ type Session = {
 	ready: boolean, -- false jusqu'à la fin des reconstructions : réussites cochées en silence
 	states: { [string]: MissionState }, -- derniers états publiés
 	chapter: number, -- dernier chapitre publié (0 avant la 1re publication)
+	opened: { [string]: OpenSnapshot }, -- missions vues « en cours » dans cette session (attentes, skieurs)
 }
 
 local ATTR = ClientContract.PlayerAttributes
@@ -96,17 +106,32 @@ local function newSession(): Session
 		ready = false,
 		states = {},
 		chapter = 0,
+		opened = {},
 	}
 end
 
-local function inputOf(profile: PlayerDataService.Profile): StoryRules.EvalInput
+-- Entrée des règles : tables du profil (lues seulement) et grandeurs relues maintenant (StoryFacts, serveur seul).
+local function inputOf(profile: PlayerDataService.Profile, session: Session?): StoryRules.EvalInput
 	local data = profile.Data
-	return { story = data.story, objectives = data.objectivesCompleted, heritage = data.heritage, now = os.time() }
+	local now = os.time()
+	return {
+		story = data.story,
+		objectives = data.objectivesCompleted,
+		heritage = data.heritage,
+		now = now,
+		pads = data.onboarding.pads,
+		facts = StoryFacts.Of(data, now),
+		opened = if session then session.opened else {},
+	}
+end
+
+local function chapterOf(input: StoryRules.EvalInput): number
+	return StoryRules.ChapterOf(input.pads, input.story, input.facts)
 end
 
 local function publish(player: Player, profile: PlayerDataService.Profile, states: { [string]: MissionState })
 	local story = profile.Data.story
-	player:SetAttribute(ATTR.StoryChapter, StoryRules.ChapterOf(profile.Data.onboarding.pads))
+	player:SetAttribute(ATTR.StoryChapter, chapterOf(inputOf(profile)))
 	player:SetAttribute(ATTR.StoryMissions, StoryRules.MissionsAttribute(states))
 	player:SetAttribute(ATTR.StoryFinds, StoryRules.FindsAttribute(story))
 	player:SetAttribute(ATTR.StorySouvenirs, story.souvenirs)
@@ -181,7 +206,7 @@ local function evaluate(player: Player)
 	if profile == nil or session == nil then
 		return
 	end
-	local input = inputOf(profile)
+	local input = inputOf(profile, session)
 	if not session.ready then
 		if #StoryRules.CatchUp(input) > 0 then
 			PlayerDataService.MarkDirty(player)
@@ -209,8 +234,19 @@ local function evaluate(player: Player)
 		end
 	end
 	session.states = states
-	-- DEC-052 / DEC-053 : chapitre 2 ouvert à la fin du carnet (bannière une fois, en jeu seulement).
-	local chapter = StoryRules.ChapterOf(profile.Data.onboarding.pads)
+	-- Instant d'ouverture vu dans la session (attentes et skieurs) ; oublié dès que la mission n'est plus en cours.
+	local skiers = if input.facts then input.facts.Skiers or 0 else 0
+	for _, id in Story.Order do
+		if states[id] == "Open" then
+			if session.opened[id] == nil then
+				session.opened[id] = { at = input.now, skiers = skiers }
+			end
+		else
+			session.opened[id] = nil
+		end
+	end
+	-- Chapitre ouvert (bannière une fois, en jeu seulement) : 2 à la fin du carnet (DEC-052 / DEC-053), puis en chaîne.
+	local chapter = chapterOf(input)
 	if chapter ~= session.chapter then
 		if session.ready and session.chapter > 0 and chapter > session.chapter then
 			sendEvent(player, { kind = "ChapterOpened", mission = "", chapter = chapter })
@@ -259,7 +295,7 @@ local function onSeen(player: Player, seenId: string)
 	if profile == nil or session == nil or not session.ready then
 		return
 	end
-	local target = StoryRules.AckTarget(inputOf(profile), seenId)
+	local target = StoryRules.AckTarget(inputOf(profile, session), seenId)
 	if target == nil then
 		return -- accusé sans mission ouverte qui l'attend : sans effet
 	end
@@ -311,8 +347,20 @@ function StoryService.GetSnapshot(player: Player): { [string]: any }?
 	local data = profile.Data
 	local stats = data.stats
 	local revenue = StoryRules.RecentRevenue(session.sum, session.filled)
+	local input = inputOf(profile, session)
+	local facts = input.facts or {}
+	local skiers = facts.Skiers or 0
+	local opened: { string } = {}
+	for _, id in Story.Order do
+		local since = session.opened[id]
+		if since then
+			table.insert(opened, `{id} depuis {input.now - since.at} s, +{skiers - since.skiers} skieurs`)
+		end
+	end
 	return {
-		chapter = StoryRules.ChapterOf(data.onboarding.pads),
+		chapter = chapterOf(input),
+		facts = StoryFacts.Text(facts),
+		opened = opened,
 		ready = session.ready,
 		missions = StoryRules.MissionsAttribute(session.states),
 		finds = StoryRules.FindsAttribute(data.story),
@@ -381,6 +429,11 @@ end
 
 function StoryService.Init()
 	payStoryFind = EconomyService.IssueStoryFindPayer()
+	-- Mission 4.2 « Deux flocons » ouverte : le Guide avance sa prochaine visite (SnowGuideRules, rattrapage a).
+	GuideService.SetMissionProbe(function(player: Player): boolean
+		local session = sessions[player]
+		return session ~= nil and session.states.Ch04M2 == "Open"
+	end)
 end
 
 function StoryService.Start()

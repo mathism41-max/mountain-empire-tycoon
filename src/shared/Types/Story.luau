@@ -4,9 +4,78 @@
 -- Serveur : StoryService (aucune interface : boîte de dialogue, journal et bannière sont à l'ui-ux).
 -- Références : D13 (DEC-028), DEC-031 point 2, DEC-032, GDD v1.4 §11.3 et §11.4, docs/narrative/CHAPITRE_01_HERITAGE.md.
 
--- Identifiants SAUVEGARDÉS (story.done, story.finds) : ne jamais renommer. Chapitre 1 : missions 1.1, 1.2, 1.3 et la
--- mission secrète 1.S.
-export type MissionId = "Ch01M1" | "Ch01M2" | "Ch01M3" | "Ch01MS"
+-- Identifiants SAUVEGARDÉS (story.done, story.finds) : ne jamais renommer. Format « ChNN » + « M » + suffixe (lu par
+-- Strings.StoryMission côté ui-ux) : M1..M3 principales, MS secrète, MA / MB secondaires, M2a..M2c manches (ch. 6).
+-- Chapitre 1 : 1.1, 1.2, 1.3, 1.S. Chapitres 2 à 7 (docs/design/STORY_CH2_7_INTEGRATION.md).
+export type MissionId =
+	"Ch01M1"
+	| "Ch01M2"
+	| "Ch01M3"
+	| "Ch01MS"
+	| "Ch02M1"
+	| "Ch02M2"
+	| "Ch02M3"
+	| "Ch02MS"
+	| "Ch03M1"
+	| "Ch03M2"
+	| "Ch03MS"
+	| "Ch03MA"
+	| "Ch04M1"
+	| "Ch04M2"
+	| "Ch04M3"
+	| "Ch04MA"
+	| "Ch04MB"
+	| "Ch05M1"
+	| "Ch05M2"
+	| "Ch05M3"
+	| "Ch05MA"
+	| "Ch05MS"
+	| "Ch06M1"
+	| "Ch06M2a"
+	| "Ch06M2b"
+	| "Ch06M2c"
+	| "Ch06M3"
+	| "Ch06MS"
+	| "Ch07M1"
+	| "Ch07M2"
+	| "Ch07M3"
+	| "Ch07MS"
+	| "Ch07MA"
+
+-- Grandeurs de jeu lues par le SERVEUR dans le profil (Utilities/StoryFacts.Of), conditions des chapitres 2 à 7.
+-- Jamais envoyées par le client. Booléens = 0 / 1.
+--   ChairSections : sections réparées du télésiège d'Émile (0..3)     GuideBest : meilleur niveau du Guide (0..5)
+--   SummitFound   : site du sommet découvert (pierre d'Émile)          Treehouse / Hotel : cabane / hôtel achevés
+--   CabinToday    : chocolat d'Émile pris aujourd'hui (entrée dans la cabane finie, jour UTC)
+--   Benches       : bancs posés                                         Lights : décors de la famille « Lighting »
+--   Slopes        : pistes tracées                                      Night : il fait nuit (cycle commun)
+--   Party         : une Fête est en cours                               Skiers : skieurs accueillis à vie
+--   MinSnow / MaxSnow : qualité moyenne de neige (0..100) de la pire / meilleure piste (0 sans piste)
+--   Garage        : garage de la dameuse acheté (bouton « Garage »)
+export type FactId =
+	"ChairSections"
+	| "GuideBest"
+	| "SummitFound"
+	| "Treehouse"
+	| "Hotel"
+	| "CabinToday"
+	| "Benches"
+	| "Lights"
+	| "Slopes"
+	| "Night"
+	| "Party"
+	| "Skiers"
+	| "MinSnow"
+	| "MaxSnow"
+	| "Garage"
+export type Facts = { [string]: number }
+
+-- Condition sur une grandeur : facts[fact] >= atLeast.
+export type Condition = { fact: FactId, atLeast: number }
+
+-- Instant où une mission a été vue « en cours » dans CETTE session (mémoire du serveur, jamais sauvegardé : une
+-- reconnexion relance les attentes `waitSeconds` et le compte `gainSkiers`). skiers = facts.Skiers à cet instant.
+export type OpenSnapshot = { at: number, skiers: number }
 
 -- Locked : prérequis non remplis ; Open : en cours (affichable) ; Done : réussie (trouvaille tirée, ou rattrapée en
 -- silence au chargement d'un profil d'avant l'histoire : aucune trouvaille).
@@ -55,6 +124,25 @@ export type StoryEvent = {
 
 local MISSION_STATES: { [string]: boolean } = table.freeze({ Locked = true, Open = true, Done = true })
 
+local FACT_IDS: { string } = table.freeze({
+	"ChairSections",
+	"GuideBest",
+	"SummitFound",
+	"Treehouse",
+	"Hotel",
+	"CabinToday",
+	"Benches",
+	"Lights",
+	"Slopes",
+	"Night",
+	"Party",
+	"Skiers",
+	"MinSnow",
+	"MaxSnow",
+	"Garage",
+})
+
 return table.freeze({
 	MissionStates = MISSION_STATES,
+	FactIds = FACT_IDS,
 })

@@ -1,5 +1,5 @@
 --!strict
--- StoryRules : règles PURES de l'histoire (état des missions, réussites, repli de la mission 1.3, accusé de cinématique) et des trouvailles d'Émile (tirage, anti-malchance, plafonds D11), sauvegarde et attributs. Propriétaire : lead-luau-developer.
+-- StoryRules : règles PURES de l'histoire (chapitres ouverts, état des missions, réussites, repli de la mission 1.3, accusé de cinématique, grandeurs des chapitres 2 à 7) et des trouvailles d'Émile (tirage, anti-malchance, plafonds D11), sauvegarde et attributs. Propriétaire : lead-luau-developer.
 -- Aucun service ni Instance ; le hasard est INJECTÉ (`roll` dans [0, 1[) : le serveur tire avec Random, les tests avec une
 -- graine. Testé par tests/unit/Story.spec. Montants en CENTIMES ENTIERS.
 -- Références : GDD v1.4 §11.3 à §11.6, DEC-031 point 2, DEC-032, docs/narrative/CHAPITRE_01_HERITAGE.md §3, §5, §8.
@@ -24,6 +24,9 @@ type StoryData = StoryTypes.StoryData
 type EncodedStory = StoryTypes.EncodedStory
 type FindRecord = StoryTypes.FindRecord
 type FindDraw = StoryTypes.FindDraw
+type Facts = StoryTypes.Facts
+type Condition = StoryTypes.Condition
+type OpenSnapshot = StoryTypes.OpenSnapshot
 
 -- État lu par l'évaluation des missions (tables du profil, jamais modifiées ici).
 export type EvalInput = {
@@ -31,6 +34,10 @@ export type EvalInput = {
 	objectives: { [string]: number }, -- objectivesCompleted (id -> os.time())
 	heritage: HeritageTypes.SavedStates, -- profile.Data.heritage
 	now: number, -- os.time() serveur
+	-- Chapitres 2 à 7 (absents : chapitre 1 seulement, comme avant) :
+	pads: { [string]: number }?, -- onboarding.pads (ouverture du chapitre 2)
+	facts: Facts?, -- grandeurs du profil (Utilities/StoryFacts.Of)
+	opened: { [string]: OpenSnapshot }?, -- missions vues « en cours » dans la session (attentes, skieurs)
 }
 
 -- Entrée du tirage d'une trouvaille.
@@ -66,15 +73,42 @@ function StoryRules.Empty(): StoryData
 	return { done = {}, finds = {}, pity = 0, souvenirs = 0 }
 end
 
--- DEC-052 / DEC-053 : chapitre en cours = le dernier de Config/Story.Chapters ouvert (bouton d'ouverture acheté ;
--- `pads` = onboarding.pads du profil). Le chapitre 1 est toujours ouvert.
-function StoryRules.ChapterOf(pads: { [string]: number }?): number
+-- Toutes les conditions remplies (liste vide ou absente : vrai ; grandeurs absentes : 0).
+function StoryRules.FactsMet(facts: Facts?, conditions: { Condition }?): boolean
+	for _, condition in conditions or {} do
+		local value = if facts then facts[condition.fact] else nil
+		if (value or 0) < condition.atLeast then
+			return false
+		end
+	end
+	return true
+end
+
+-- Chapitre en cours = le dernier ouvert de Config/Story.Chapters, dans l'ordre (chacun exige le précédent). Chapitre 1
+-- toujours ouvert ; 2 : bouton « Notebook » acheté (`pads` = onboarding.pads, DEC-052 / DEC-053) ; 3 et suivants :
+-- palier `opensWhen` atteint ET `afterMission` réussie, ou `orWhen` atteint (`story`, `facts` ; absents : fermés).
+function StoryRules.ChapterOf(pads: { [string]: number }?, story: StoryData?, facts: Facts?): number
 	local current = 1
 	for _, chapter in Story.Chapters do
-		local pad = chapter.opensOnPad
-		if pad == nil or (pads ~= nil and pads[pad] ~= nil) then
-			current = math.max(current, chapter.number)
+		if chapter.number > 1 then
+			local open: boolean
+			local pad = chapter.opensOnPad
+			if pad ~= nil then
+				open = pads ~= nil and pads[pad] ~= nil
+			elseif story == nil or facts == nil then
+				open = false
+			else
+				local last = chapter.afterMission
+				local chained = chapter.opensWhen ~= nil
+					and StoryRules.FactsMet(facts, chapter.opensWhen)
+					and (last == nil or story.done[last] ~= nil)
+				open = chained or (chapter.orWhen ~= nil and StoryRules.FactsMet(facts, chapter.orWhen))
+			end
+			if not open then
+				break
+			end
 		end
+		current = chapter.number
 	end
 	return current
 end
@@ -106,7 +140,14 @@ function StoryRules.MissionState(input: EvalInput, id: string): MissionState
 	if input.story.done[id] ~= nil then
 		return "Done"
 	end
+	-- Une mission ne s'ouvre jamais avant son chapitre (chapitre 1 : toujours ouvert).
+	if spec.chapter > 1 and StoryRules.ChapterOf(input.pads, input.story, input.facts) < spec.chapter then
+		return "Locked"
+	end
 	if allDone(input.story, spec.opensAfter) then
+		return "Open"
+	end
+	if spec.orOpensWhen ~= nil and StoryRules.FactsMet(input.facts, spec.orOpensWhen) then
 		return "Open"
 	end
 	local fallback = spec.fallback
@@ -131,8 +172,23 @@ function StoryRules.States(input: EvalInput): { [string]: MissionState }
 	return out
 end
 
--- Condition de réussite remplie par l'état du jeu (objectifs, vestiges). Une mission à accusé (`ack`) n'est jamais
--- réussie ici : seulement par Acknowledge.
+-- Grandeurs PASSAGÈRES (l'instant, pas un acquis du profil) : jamais rattrapées en silence au chargement.
+local TRANSIENT_FACTS: { [string]: boolean } = table.freeze({ Night = true, Party = true, CabinToday = true })
+
+-- La mission a une condition de réussite passagère.
+function StoryRules.IsTransient(id: string): boolean
+	local spec = Story.Missions[id]
+	for _, condition in (if spec then spec.facts else nil) or {} do
+		if TRANSIENT_FACTS[condition.fact] then
+			return true
+		end
+	end
+	return false
+end
+
+-- Condition de réussite remplie par l'état du jeu (objectifs, vestiges, grandeurs, attente et skieurs depuis
+-- l'ouverture vue dans la session). Une mission à accusé (`ack`) n'est jamais réussie ici : seulement par AckTarget.
+-- Attente ou skieurs sans instant d'ouverture (`opened`, rattrapage du chargement) : non remplie.
 function StoryRules.ConditionsMet(input: EvalInput, id: string): boolean
 	local spec = Story.Missions[id]
 	if spec == nil or spec.ack ~= nil then
@@ -148,14 +204,35 @@ function StoryRules.ConditionsMet(input: EvalInput, id: string): boolean
 			return false
 		end
 	end
+	if not StoryRules.FactsMet(input.facts, spec.facts) then
+		return false
+	end
+	if spec.waitSeconds ~= nil or spec.gainSkiers ~= nil then
+		local since = if input.opened then input.opened[id] else nil
+		if since == nil then
+			return false
+		end
+		if spec.waitSeconds ~= nil and input.now - since.at < spec.waitSeconds then
+			return false
+		end
+		local skiers = if input.facts then input.facts.Skiers or 0 else 0
+		if spec.gainSkiers ~= nil and skiers - since.skiers < spec.gainSkiers then
+			return false
+		end
+	end
 	return true
 end
 
 -- Prochaine mission OUVERTE dont la condition est remplie (ordre de la Config), nil sinon. L'appelant la marque réussie
 -- puis rappelle (une réussite peut en ouvrir une autre déjà remplie : 1.1 puis 1.S).
-function StoryRules.NextCompletion(input: EvalInput): string?
+-- `durableOnly` (rattrapage) : ignore les missions dont une condition est passagère (TRANSIENT_FACTS).
+function StoryRules.NextCompletion(input: EvalInput, durableOnly: boolean?): string?
 	for _, id in Story.Order do
-		if StoryRules.MissionState(input, id) == "Open" and StoryRules.ConditionsMet(input, id) then
+		if
+			not (durableOnly and StoryRules.IsTransient(id))
+			and StoryRules.MissionState(input, id) == "Open"
+			and StoryRules.ConditionsMet(input, id)
+		then
 			return id
 		end
 	end
@@ -179,10 +256,11 @@ end
 
 -- Rattrapage au chargement (profil d'avant l'histoire, DEC-030) : marque réussies EN SILENCE (aucune trouvaille) les
 -- missions déjà remplies. Modifie `input.story.done` (table de travail du service). Renvoie les missions cochées.
+-- Jamais une mission à condition passagère (nuit, Fête, cabane du jour) : elle se joue en jeu, avec sa trouvaille.
 function StoryRules.CatchUp(input: EvalInput): { string }
 	local caught: { string } = {}
 	for _ = 1, #Story.Order do
-		local id = StoryRules.NextCompletion(input)
+		local id = StoryRules.NextCompletion(input, true)
 		if id == nil then
 			break
 		end
