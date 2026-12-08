@@ -13,6 +13,8 @@ Contrôles :
    avec « un bouton visible par voie » : chaque achat est la tête de sa voie au moment où il a lieu.
 4. Cohérence boutons <-> sous-améliorations <-> employés (prix identiques, pastilles prises dans l'ordre).
 5. Sous-améliorations : longueurs, centimes entiers, prix croissants par ligne, barres de niveau réalisables.
+DEC-064 (lignes allongées, lead-luau-developer 2026-12-08) : les contrôles 1, 4 et 5 portent sur le DÉBUT des lignes (les
+valeurs d'avant, inchangées) ; la suite des lignes est contrôlée par tools/validation/economy_upgrades_sim.py (contrôle 0).
 6. Petits endroits construits (B6, CONSTRUCTION_ENCADREE §5.5) : SmallSpots = valeurs de l'étude §4.4 (prix, part,
    recette) ; anciennes lignes « Opens » de Upgrades.SmallSpots absentes ou neutralisées (miroir de prix, minLevel
    >= 99 : aucun double achat) ; part maximale <= SmallSpotShareMax <= 100 ; Economy.RefundCeilings >= prix.
@@ -203,9 +205,11 @@ def main():
         st = cfg["Staff"][post_of[name]]
         rap = [math.floor(e["rap"][0] * e["rap"][1] ** k + 0.5) * 100 for k in range(5)]
         ama = [math.floor(e["ama"][0] * e["ama"][1] ** k + 0.5) * 100 for k in range(5)]
-        chk(f"employé {post_of[name]} (embauche, Rapidité, Amabilité, Renfort)",
-            st["HireCost"] == e["hire"] * 100 and st["SpeedSteps"] == rap and st["KindnessSteps"] == ama
-            and st["ExtraSteps"] == [p * 100 for p in e["ren"]] and st["BaseRatePerMinute"] == e["base"])
+        # DEC-064 : les 5 premières pastilles = simulation de l'arbre ; 16 au plus par qualité (schéma).
+        chk(f"employé {post_of[name]} (embauche, Rapidité, Amabilité, Renfort ; 5 premières pastilles)",
+            st["HireCost"] == e["hire"] * 100 and st["SpeedSteps"][:5] == rap and st["KindnessSteps"][:5] == ama
+            and st["ExtraSteps"] == [p * 100 for p in e["ren"]] and st["BaseRatePerMinute"] == e["base"]
+            and all(len(st[f]) <= 16 for f in ("SpeedSteps", "KindnessSteps", "ExtraSteps")))
 
     # 2. Boutons au sol ---------------------------------------------------------------------------------------
     print("\n=== 2. Boutons au sol (Pads) ===")
@@ -285,7 +289,8 @@ def main():
     chk("« Faire venir du monde » : 10 pastilles à +28 % (boutons) puis 5 à +15 % (109 à 630 €)",
         len(first10) == 10 and sorted(s[0] for s in welcome if s[1] == 0.15) == [10900, 16900, 26200, 40600, 63000]
         and sorted(s[0] for s in first10) == sorted(r10(3 * 1.42 ** k) for k in range(10)))
-    tbar = [s for ln in ups["TBar"]["lines"] if ln["effect"] == "LiftCapacity" for s in ln["steps"]]
+    tbar = [s for ln in ups["TBar"]["lines"] if ln["effect"] == "LiftCapacity"
+            for s, a in zip(ln["steps"], ln["perStep"]) if a == 0.25]  # DEC-064 : les nouvelles valent +2,5 %
     chk("téléski : 9 paliers +25 % (5 € × 1,45ⁿ, valeurs de l'étude)", sorted(tbar) ==
         [500, 720, 1050, 1520, 2210, 3200, 4650, 6740, 9770])
 
@@ -306,17 +311,22 @@ def main():
     ok_lv = True
     for k in ups:
         counted = sum(len(ln["steps"]) for ln in ups[k]["lines"] if ln["countsForLevel"])
-        for lvl in ups[k]["levels"]:
-            ok_lv &= lvl["stepsRequired"] == counted and isinstance(lvl["price"], int)
-    chk("barre « Niveau 2 : x / N » = pastilles qui comptent", ok_lv)
+        prev = 0
+        for lvl in sorted(ups[k]["levels"], key=lambda x: x["level"]):
+            # DEC-064 : barres cumulées croissantes (téléski 12, 30, 45), réalisables (<= pastilles qui comptent).
+            ok_lv &= prev < lvl["stepsRequired"] <= counted and isinstance(lvl["price"], int)
+            prev = lvl["stepsRequired"]
+    tbar_levels = [(lv["level"], lv["price"], lv["stepsRequired"]) for lv in ups["TBar"]["levels"]]
+    chk("barres « Niveau n : x / N » croissantes et réalisables (téléski 2, 3, 4 : 12, 30, 45 pastilles)", ok_lv and
+        tbar_levels == [(2, 15000, 12), (3, 300000, 30), (4, 1500000, 45)], f"{tbar_levels}")
     series = {
         ("Cafe", "Terrace"): [r10(50 * 1.4 ** n) for n in range(8)],
         ("Rental", "Gear"): [r10(60 * 1.4 ** n) for n in range(6)],
         ("SmallSpots", "Common"): [r10(70 * 1.4 ** n) for n in range(10)],
         ("Chair", "Seats"): [r10(120 * 1.3 ** n) for n in range(8)],
     }
-    chk("séries × 1,4ⁿ / × 1,3ⁿ (arrondies à 0,10 €)", all(
-        next(ln for ln in ups[k]["lines"] if ln["id"] == lid)["steps"] == v for (k, lid), v in series.items()))
+    chk("séries × 1,4ⁿ / × 1,3ⁿ (arrondies à 0,10 €, début des lignes allongées par DEC-064)", all(
+        next(ln for ln in ups[k]["lines"] if ln["id"] == lid)["steps"][:len(v)] == v for (k, lid), v in series.items()))
     chk("télésiège : 3 sections = 1 200 € (prix total de l'alpha inchangé)",
         sum(next(ln for ln in ups["Chair"]["lines"] if ln["id"] == "Sections")["steps"]) == 120000)
     caps = tree["Caps"]

@@ -255,8 +255,13 @@ return function(test: TestKit.TestFn)
 		Equal(XpRules.StaffLevel({}), 1)
 		Equal(XpRules.StaffLevel({ Speed = 1 }), 1)
 		Equal(XpRules.StaffLevel({ Speed = 1, Kindness = 1 }), 2, "« Léa Niv. 2 »")
-		Equal(XpRules.StaffLevel({ Speed = 5, Kindness = 5, Extra = 3 }), 7, "toutes les pastilles : Niv. 7")
-		Equal(XpRules.StaffLevel({ Speed = 50 }), 7, "plafond")
+		Equal(XpRules.StaffLevel({ Speed = 5, Kindness = 5, Extra = 3 }), 7, "pastilles d'avant DEC-064 : Niv. 7")
+		Equal(
+			XpRules.StaffLevel({ Speed = 11, Kindness = 12, Extra = 3 }),
+			14,
+			"DEC-064 : toutes les pastilles, Niv. 14"
+		)
+		Equal(XpRules.StaffLevel({ Speed = 50 }), 14, "plafond")
 		Equal(XpRules.StaffLevel({ Speed = NAN, Extra = -3 }), 1, "valeurs corrompues ignorées")
 	end)
 

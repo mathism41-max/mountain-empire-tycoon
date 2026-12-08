@@ -27,4 +27,18 @@ function Format.Money(cents: number): string
 	return `{if negative then "-" else ""}{groupThousands(string.format("%d", euros))},{string.format("%02d", rest)} €`
 end
 
+-- DEC-064 : pastilles d'une ligne d'amélioration. Jusqu'à MAX_DOTS pastilles : « ●●○○○ » ; au-delà (lignes de 11 à
+-- 30 pastilles), compteur lisible « ● 12 / 20 » (la place des panneaux ne tient pas 30 points). Valeurs bornées.
+local MAX_DOTS = 10
+Format.MaxStepDots = MAX_DOTS
+
+function Format.Steps(count: number, total: number): string
+	local t = if total == total then math.max(0, math.floor(total)) else 0
+	local c = if count == count then math.clamp(math.floor(count), 0, t) else 0
+	if t <= MAX_DOTS then
+		return string.rep("●", c) .. string.rep("○", t - c)
+	end
+	return `{if c >= t then "●" else "○"} {c} / {t}`
+end
+
 return table.freeze(Format)

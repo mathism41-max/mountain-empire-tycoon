@@ -124,7 +124,7 @@ return function(test: TestKit.TestFn)
 		Equal(nextSteps, 1)
 		Equal(select(2, check("TBar", "Nope", 0, 1, 0)), "Invalid")
 		Equal(select(2, check("Nothing", "Poles", 0, 1, 0)), "Invalid")
-		Equal(select(2, check("TBar", "Cable", 2, 1, 0)), "Cap")
+		Equal(select(2, check("TBar", "Cable", 14, 1, 0)), "Cap", "DEC-064 : câble 14 pastilles")
 		Equal(select(2, check("TBar", "HeatedStation", 0, 1, 1)), "Locked", "Gare chauffée : 2 étoiles")
 		Equal(select(2, check("Rental", "Gear", 0, 1, 5)), "Locked", "matériel : location niv. 2")
 		True((check("Rental", "Gear", 0, 2, 0)), "location niv. 2 : ouvert")
@@ -139,7 +139,8 @@ return function(test: TestKit.TestFn)
 		local lift = UpgradeRules.ObjectTotals(tbar, { Poles = 1, HeatedStation = 2 })
 		Near(lift.LiftCapacity, 1.25, 1e-9)
 		Equal(lift.LiftPatience, 20, "additif")
-		Equal(UpgradeRules.LevelSteps(tbar, { Poles = 3, Motor = 99 }), 7, "plafonné par ligne")
+		local motor = UpgradeRules.Line(tbar, "Motor") :: Refonte.UpgradeLineSpec
+		Equal(UpgradeRules.LevelSteps(tbar, { Poles = 3, Motor = 99 }), 3 + #motor.steps, "plafonné par ligne")
 		local spec, full = UpgradeRules.NextLevel(tbar, { Poles = 3, Motor = 4, Cable = 2, HeatedStation = 3 }, 1)
 		True(spec ~= nil and full, "12 pastilles : niveau 2 possible")
 		local kinds: { [string]: string } = { o3 = "TBar", o4 = "TBar", WelcomeSign = "WelcomeSign" }
@@ -185,8 +186,8 @@ return function(test: TestKit.TestFn)
 		Equal(nextSteps, 1)
 		Equal(select(2, CrewRules.CheckTrain("Tickets", "Speed", nil, {})), "Locked")
 		Equal(select(2, CrewRules.CheckTrain("Tickets", "Fly", lea, {})), "Invalid")
-		local full: Refonte.CrewRecord = { hired = true, paid = 0, traits = { Speed = 5, Kindness = 0, Extra = 3 } }
-		Equal(select(2, CrewRules.CheckTrain("Tickets", "Speed", full, {})), "Cap")
+		local full: Refonte.CrewRecord = { hired = true, paid = 0, traits = { Speed = 11, Kindness = 0, Extra = 3 } }
+		Equal(select(2, CrewRules.CheckTrain("Tickets", "Speed", full, {})), "Cap", "DEC-064 : Rapidité 11")
 		Equal(CrewRules.StaffCount(nil), 0)
 		Equal(CrewRules.StaffCount(full), 4)
 		Near(CrewRules.PostRate("Tickets", lea, 1, 0), 7.5, 1e-9, "Léa : 1 client / 8 s")
@@ -202,6 +203,8 @@ return function(test: TestKit.TestFn)
 			Equal(CrewRules.CounterPatience(base), 0, "infinie (DEC-046)")
 			base.everHired = true
 			Equal(CrewRules.CounterPatience(base), 60 + 30 + 10 + 5)
+			base.kindness = 7
+			Equal(CrewRules.CounterPatience(base), 60 + 50 + 10 + 10 + 5, "DEC-064 : +5 s à partir de la 6e")
 			base.neverLeaves = true
 			Equal(CrewRules.CounterPatience(base), 0, "ACC_SB")
 			True(CrewRules.EverHired({ Tickets = { hired = true, paid = 0, traits = {} } }))

@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local CrewRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CrewRules"))
 local EconomyProgression = require(Shared:WaitForChild("Config"):WaitForChild("EconomyProgression"))
+local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local Refonte = require(Shared:WaitForChild("Types"):WaitForChild("Refonte"))
 local SkillTreeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SkillTreeRules"))
 local XpRules = require(Shared:WaitForChild("Utilities"):WaitForChild("XpRules"))
@@ -261,8 +262,9 @@ function CrewView.Build(parent: Frame, dependencies: Deps)
 	end
 end
 
+-- DEC-064 (lead-luau-developer, minimum en attendant ui-ux) : Rapidité 11 et Amabilité 12 : compteur « ● 3 / 12 ».
 local function dots(count: number, total: number): string
-	return string.rep("●", count) .. string.rep("○", math.max(0, total - count))
+	return Format.Steps(count, total)
 end
 
 function CrewView.Refresh()

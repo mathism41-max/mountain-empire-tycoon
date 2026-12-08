@@ -159,6 +159,27 @@ function UpgradeRules.NextLevel(
 	return nil, false
 end
 
+-- DEC-064 : somme des effets « <clé>+n » (texte `effect` des niveaux, ex. "Satisfaction+1") des niveaux `fromLevel`
+-- à `level` de l'objet. `fromLevel` (défaut 2) : premier niveau compté. 0 si aucun niveau ne porte cette clé.
+function UpgradeRules.LevelBonus(target: UpgradeTargetSpec, level: number, key: string, fromLevel: number?): number
+	local total = 0
+	if level ~= level then
+		return 0
+	end
+	for _, spec in target.levels do
+		if spec.level >= (fromLevel or 2) and spec.level <= level then
+			for part in string.gmatch(spec.effect, "[^;]+") do
+				local name, amount = string.match(part, "^(%a+)%+([%d%.]+)$")
+				local value = tonumber(amount)
+				if name == key and value ~= nil then
+					total += value
+				end
+			end
+		end
+	end
+	return total
+end
+
 -- Effets d'UN objet : produit (multiplicatifs, 1 par défaut) ou somme (additifs) des pastilles achetées.
 function UpgradeRules.ObjectTotals(target: UpgradeTargetSpec, lines: { [string]: number }): { [string]: number }
 	local totals: { [string]: number } = {}

@@ -150,6 +150,19 @@ function CrewRules.RescueBonus(base: number, seconds: number?, cap: number?): nu
 	return math.min(s, math.max(0, (cap or EconomyVillage.RescuePatienceCap) - base))
 end
 
+-- DEC-064 : effet cumulé des `count` premières pastilles d'Amabilité (une valeur par pastille, Config
+-- KindnessPatiencePerStep / KindnessAcceptPerStep) ; liste absente : 0. `count` borné à 0..#perStep.
+function CrewRules.KindnessSum(perStep: { number }?, count: number): number
+	if perStep == nil or count ~= count then
+		return 0
+	end
+	local total = 0
+	for index = 1, math.clamp(math.floor(count), 0, #perStep) do
+		total += perStep[index]
+	end
+	return total
+end
+
 -- Patience au guichet (s) ; 0 = infinie (avant la 1re embauche, ou ACC_SB). Le poste de secours du village s'ajoute
 -- après toutes les autres sources (RescueBonus).
 function CrewRules.CounterPatience(context: PatienceContext, config: ProgressionConfig?): number
@@ -157,9 +170,8 @@ function CrewRules.CounterPatience(context: PatienceContext, config: Progression
 	if not context.everHired or context.neverLeaves then
 		return 0
 	end
-	local perStep = c.Staff.Tickets.KindnessPatiencePerStep or 0
 	local base = c.Patience.AfterHireSeconds
-		+ math.max(0, context.kindness) * perStep
+		+ CrewRules.KindnessSum(c.Staff.Tickets.KindnessPatiencePerStep, math.max(0, context.kindness))
 		+ math.max(0, context.upgradeSeconds)
 		+ math.max(0, context.treeSeconds)
 	return base + CrewRules.RescueBonus(base, context.villageSeconds)

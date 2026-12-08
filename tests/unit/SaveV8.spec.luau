@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Alpha = require(ReplicatedStorage.Shared.Types.Alpha)
 local AlphaSave = require(ReplicatedStorage.Shared.Utilities.AlphaSave)
+local Buildings = require(ReplicatedStorage.Shared.Config.Buildings)
+local EconomyProgression = require(ReplicatedStorage.Shared.Config.EconomyProgression)
 local Heritage = require(ReplicatedStorage.Shared.Config.Heritage)
 local HeritageTypes = require(ReplicatedStorage.Shared.Types.Heritage)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
@@ -17,6 +19,7 @@ local StationCodec = require(ReplicatedStorage.Shared.Utilities.StationCodec)
 local StoryRules = require(ReplicatedStorage.Shared.Utilities.StoryRules)
 local SummitRules = require(ReplicatedStorage.Shared.Utilities.SummitRules)
 local TestKit = require(script.Parent.TestKit)
+local UpgradeRules = require(ReplicatedStorage.Shared.Utilities.UpgradeRules)
 local VillageRules = require(ReplicatedStorage.Shared.Utilities.VillageRules)
 local ValleyTemplate = require(ReplicatedStorage.Shared.Config.ValleyTemplate)
 
@@ -212,6 +215,129 @@ local function richAlpha(data: PlayerData.PlayerData)
 	data.discoveries = { OldBell = NOW - 700, FrozenSled = NOW - 600 }
 	data.guide = { flakes = 3, best = 4, nextVisitIn = 1_200, boostLeft = 900, boostPct = 10 }
 	data.social = { likesReceived = 7, likesGiven = { u123456 = 20_833, u98765 = 20_832 } }
+end
+
+-- DEC-064 (REEQUILIBRAGE_AMELIORATIONS §3, « point à vérifier ») : champs de la refonte (schéma v9) remplis au pire
+-- cas de JEU, lus dans la Config (ils suivent ses changements) : 43 boutons faits, 3 employés à toutes leurs pastilles,
+-- toutes les lignes d'amélioration pleines (+ ligne « Look » à 2 sur chaque cible d'apparence), 128 compétences,
+-- maîtrise des 8 branches, records (copies de chaque genre, pastilles au rang 1 : un seul téléski, télésiège, location
+-- et buvette à la fois, niveaux, beauté, recettes), boosts et cadeau du jour au plafond. Identifiants d'objets à 6
+-- chiffres comme le reste du pire cas (bâtiments 100 001+, remontées 300 001+).
+local function fillRefonteWorst(data: PlayerData.PlayerData)
+	local config = EconomyProgression
+	local pads: { [string]: number } = {}
+	for _, pad in config.Pads do
+		pads[pad.id] = NOW
+	end
+	data.onboarding = { phase = "FreeBuild", pads = pads, servedByHand = 2 ^ 31 - 1 }
+	local crew: { [string]: any } = {}
+	local stepRecords: { [string]: number } = {}
+	for post, spec in config.Staff do
+		local paid = spec.HireCost
+		local traitLists: { [string]: { number } } =
+			{ Speed = spec.SpeedSteps, Kindness = spec.KindnessSteps, Extra = spec.ExtraSteps }
+		for trait, list in traitLists do
+			for _, price in list do
+				paid += price
+			end
+			stepRecords[`Crew#{post}/{trait}`] = #list
+		end
+		crew[post] = {
+			hired = true,
+			paid = paid,
+			traits = { Speed = #spec.SpeedSteps, Kindness = #spec.KindnessSteps, Extra = #spec.ExtraSteps },
+		}
+	end
+	data.crew = crew
+	local upgrades: { [string]: { [string]: number } } = {}
+	local nextObject = 300_100
+	local keyOfKind: { [string]: string } = {}
+	local function keyFor(kind: string): string
+		local key = keyOfKind[kind]
+		if key == nil then
+			if UpgradeRules.FixtureIds[kind] ~= nil then
+				key = kind
+			else
+				nextObject += 1
+				key = `o{nextObject}`
+			end
+			keyOfKind[kind] = key
+		end
+		return key :: string
+	end
+	local levelRecords: { [string]: number } = {}
+	for kind, target in config.Upgrades do
+		local lines = upgrades[keyFor(kind)] or {}
+		for _, line in target.lines do
+			lines[line.id] = #line.steps
+			stepRecords[`{kind}#1/{line.id}`] = #line.steps
+		end
+		upgrades[keyFor(kind)] = lines
+		local top = 1
+		for _, level in target.levels do
+			top = math.max(top, level.level)
+		end
+		if top > 1 then
+			levelRecords[`{kind}#1`] = top - 1
+		end
+	end
+	for _, look in config.Looks.Targets do
+		local kinds = look.kinds
+		local key = if look.scope == "Genre" then look.id else keyFor(if kinds then kinds[1] else look.id)
+		local lines = upgrades[key] or {}
+		lines.Look = #look.steps
+		upgrades[key] = lines
+		stepRecords[`{look.id}#1/Look`] = #look.steps
+	end
+	data.upgrades = upgrades
+	local skills: { [string]: number } = {}
+	for _, node in config.Tree.Nodes do
+		skills[node.id] = 1
+	end
+	local mastery: { [string]: number } = {}
+	for branch in config.Tree.BranchOpenLevel do
+		mastery[branch] = 100
+	end
+	local copies: { [string]: number } = { Slope = 3, Summit = SummitRules.BlockCount, TBar = 1, Chair = 1 }
+	for kind, spec in Buildings.Specs do
+		if spec.category ~= "Decor" and spec.category ~= "Landmark" then
+			copies[kind] = config.Xp.MaxCopiesPerType
+		end
+	end
+	for post in config.Staff do
+		copies[`Crew#{post}`] = 1
+	end
+	data.progress = {
+		level = 150,
+		xp = 99_999,
+		xpTotal = 99_999_999,
+		pointsBonus = 99,
+		skills = skills,
+		mastery = mastery,
+		records = {
+			copies = copies,
+			steps = stepRecords,
+			levels = levelRecords,
+			beauty = { Base = 100, Rental = 100, Cafe = 100 },
+			revenue = 200,
+		},
+	}
+	data.boosts = {
+		stock = { Party = 5, Speed = 5 },
+		partyEndsAt = NOW,
+		speedEndsAt = NOW,
+		partyDay = 20_833,
+		partyUsedToday = 1_800,
+		freePartyDay = 20_833,
+	}
+	data.daily = {
+		nextDay = 7,
+		cycle = 999,
+		streak = 999,
+		lastAt = NOW,
+		refCentsPerMin = Limits.MaxOfflineRefCents,
+		decorsOwed = { "BollardLight", "BollardLight" },
+	}
 end
 
 local function fieldsOf(corrections: { PlayerData.Correction }): { [string]: number }
@@ -638,5 +764,34 @@ return function(test: TestKit.TestFn)
 		end
 		print(`[SaveV8] Taille par champ (octets) : {table.concat(parts, ", ")}`)
 		print(`[SaveV8] Enveloppe (session, accolades) : {bytes - fieldsTotal} octets ; marge {BUDGET_BYTES - bytes}`)
+
+		-- DEC-064 : VRAI pire cas = même profil + champs de la refonte remplis (fillRefonteWorst). MESURE : le budget de
+		-- 16 Ko est comparé et imprimé (dépassement signalé, aucune compression inventée ici) ; seuil dur : rien n'est
+		-- écarté ni corrigé à la relecture et le profil reste sous Limits.MaxEncodedBytes (seuil d'anomalie, 32 Ko).
+		fillRefonteWorst(data)
+		local fullEncoded, fullDropped = PlayerData.Encode(data)
+		Equal(fullDropped, 0)
+		local fullBytes = #HttpService:JSONEncode({ data = fullEncoded, session = record.session })
+		True(fullBytes < Limits.MaxEncodedBytes, `pire cas avec la refonte : {fullBytes} octets < seuil d'anomalie`)
+		local fullReread, fullErr, fullDroppedOnRead, fullCorrections =
+			PlayerData.Migrate(PlayerData.DeepCopy(fullEncoded), NOW)
+		Nil(fullErr)
+		assert(fullReread, "profil attendu")
+		Equal(fullDroppedOnRead, 0)
+		local fullFixed = fieldsOf(fullCorrections)
+		for _, field in { "onboarding", "crew", "upgrades", "progress", "boosts", "daily" } do
+			Nil(fullFixed[field], `aucune correction {field} au pire cas de jeu (bornes du schéma v9)`)
+			local size = #HttpService:JSONEncode((fullEncoded :: any)[field])
+			print(`[SaveV8] Refonte, champ {field} : {size} octets`)
+		end
+		local verdict = if fullBytes < BUDGET_BYTES
+			then `sous le budget (marge {BUDGET_BYTES - fullBytes})`
+			else `DÉPASSE le budget de {fullBytes - BUDGET_BYTES} octets (à arbitrer : Studio Director)`
+		print(`[SaveV8] Pire cas AVEC la refonte (DEC-064) : {fullBytes} octets, budget {BUDGET_BYTES} : {verdict}`)
+		if fullBytes >= BUDGET_BYTES then
+			warn(
+				`[SaveV8] Pire cas avec la refonte : {fullBytes} octets > budget {BUDGET_BYTES} (signalé, non corrigé)`
+			)
+		end
 	end)
 end

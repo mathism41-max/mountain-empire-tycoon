@@ -114,6 +114,31 @@ end
 for _, kind in Buildings.SpotOrder do
 	LEVEL_COSTS[kind] = table.freeze({ Buildings.Specs[kind].cost })
 end
+-- DEC-064 : niveaux du panneau d'amélioration (EconomyProgression.Upgrades[genre].levels) AU-DELÀ du catalogue
+-- Economy (téléski niv. 3 et 4) : ajoutés à la suite, dans l'ordre, au prix du panneau. Les niveaux déjà au catalogue
+-- (niv. 2 de la location, de la buvette et du téléski) gardent leur prix Economy (rien ne change avant 25 min).
+for kind, costs in LEVEL_COSTS do
+	local target = (EconomyProgression.Upgrades :: any)[kind]
+	if target then
+		local extended = table.clone(costs)
+		local added = false
+		repeat
+			local nextSpec: any = nil -- fiche Refonte.UpgradeLevelSpec (Config lue en `any` plus haut)
+			for _, spec in target.levels do
+				if spec.level == #extended + 1 then
+					nextSpec = spec
+				end
+			end
+			if nextSpec then
+				table.insert(extended, nextSpec.price)
+				added = true
+			end
+		until nextSpec == nil
+		if added then
+			LEVEL_COSTS[kind] = table.freeze(extended)
+		end
+	end
+end
 table.freeze(LEVEL_COSTS)
 
 -- Genre sauvegardé -> clé de Config Economy.RefundCeilings (règle E4-03). Le téléski est sauvegardé "TBar".
@@ -289,8 +314,10 @@ function EconomyRules.MaxPaid(kind: unknown, level: unknown): number?
 end
 
 -- Jalon 5 : prix de l'amélioration d'un objet de ce genre depuis le niveau `level` vers level + 1 (Config
--- Level2Cost), nil si le genre ne s'améliore pas (décorations, piste), si le niveau suivant n'existe pas dans la
--- Config ou dépasse Limits.MaxLevel. Après l'amélioration, paid = FullPrice(kind, level + 1) <= MaxPaid (E3-04).
+-- Level2Cost ; DEC-064 : niv. 3 et 4 du téléski au prix du panneau), nil si le genre ne s'améliore pas (décorations,
+-- piste), si le niveau suivant n'existe pas dans la Config ou dépasse Limits.MaxLevel. La barre de pastilles d'un
+-- niveau du panneau est vérifiée par le service (LiftService.Upgrade, UpgradeRules.NextLevel). Après l'amélioration,
+-- paid = FullPrice(kind, level + 1) <= MaxPaid (E3-04).
 function EconomyRules.UpgradeCost(kind: unknown, level: unknown): number?
 	local costs = if typeof(kind) == "string" and kind ~= "Slope" then LEVEL_COSTS[kind] else nil
 	if costs == nil or typeof(level) ~= "number" or level ~= level or math.floor(level) ~= level or level < 1 then
