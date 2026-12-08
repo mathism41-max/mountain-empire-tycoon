@@ -57,7 +57,9 @@ export type Plan = {
 -- Notebook : carnet d'Émile (séquences v2 « Notebook » / « NotebookShort »).
 -- SummitDiscovery / SummitComplete : paliers du grand chalet (GRAND_CHALET §2.2 point 4, §5.1 bloc 10 ; séquences v2
 -- « SummitDiscovery(Short) » / « SummitComplete(Short) », 8 s et 4 s, scène client/Cinematic/SummitScene).
-export type Kind = "Arrival" | "Notebook" | "SummitDiscovery" | "SummitComplete"
+-- VillageOpen / VillageComplete : village de montagne (CINEMATIQUES_VILLAGE §5 ; « VillageOpen(Short) » /
+-- « VillageComplete(Short) », 8 s et 4 s, scène client/Cinematic/VillageScene).
+export type Kind = "Arrival" | "Notebook" | "SummitDiscovery" | "SummitComplete" | "VillageOpen" | "VillageComplete"
 
 export type CinematicsConfig = {
 	DefaultFov: number, -- degrés

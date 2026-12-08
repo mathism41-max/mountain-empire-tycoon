@@ -9,8 +9,9 @@
 --   VillageRailLocalY de Valley_<i>/Village mesuré par le serveur, repli Sculpt.RailHeight). Arrêt de StopSeconds à la
 --   gare si l'occupant de la vallée possède sa 1re étape (attribut joueur VillageState), freinage uniforme ; 2 voitures,
 --   3 après l'étape CarsAfterPlate. Voiture masquée à HideBehindStuds derrière la façade d'un portail ; train entier
---   masqué au-delà de VisibleStuds de la caméra. Modèle de l'Art `MET_Assets.Village.MET_Village_Train` s'il existe
---   (posé d'un bloc), sinon locomotive et voitures grises sans collision ni requête.
+--   masqué au-delà de VisibleStuds de la caméra. Modèles de l'Art `MET_Assets.Village.MET_Village_Train_Loco` et
+--   `MET_Village_Train_Car` s'ils existent tous les deux (pivot au haut du rail, attribut HalfLength, jeu 0 ; lot 3),
+--   sinon locomotive et voitures grises sans collision ni requête.
 -- - Apparition : une étape posée par VillageService (Model avec l'attribut VillageAppearAt récent, moins de
 --   AppearWindowSeconds) monte de sa hauteur (« Rise ») ou descend de AppearDropStuds (« Drop ») en AppearSeconds, en
 --   déplaçant LOCALEMENT sa copie ; mouvements réduits : aucun effet. Reconstruction (AppearAt = 0) : aucun effet.
@@ -19,6 +20,9 @@
 -- API publique (client) :
 --   VillageController.GetTrainDebug(index): { [string]: any }?   -- position du train d'une vallée (MET_Debug client)
 --   VillageController.TrainArrived : Signal<(index, origin, stationX, railY, vg)>  -- arrêt à la gare (lot 2)
+--   VillageController.SetTrainHidden(index, hidden)   -- cinématiques du village (lot 3) : vrai train masqué
+--   VillageController.BuildTrainCopy(cars): (Model, number)  -- copie locale pour VillageScene
+--   VillageController.RailOf(valley): (railY?, railZ)
 -- Lot 2 (§3.1, n° 2) : à l'achat de la 1re étape de la gare (attribut VillageState de l'occupant), le train de la
 -- vallée fait une arrivée spéciale (il sort du tunnel tout de suite, arrêt 15 à 27 s plus tard selon le site), puis
 -- reprend son horaire au passage suivant.
@@ -50,12 +54,12 @@ local FACING = CFrame.Angles(0, math.pi / 2, 0) -- -Z d'un véhicule tourné ver
 local MOTION: VillageRules.TrainMotion =
 	{ speed = TRAIN.SpeedStuds, brake = TRAIN.BrakeStuds, stopSeconds = TRAIN.StopSeconds }
 
-type Car = { model: Model, length: number, hidden: boolean }
+type Car = { model: Model, length: number, hidden: boolean, lift: number } -- lift : pivot au-dessus du haut du rail
 type Train = {
 	index: number,
 	root: Model, -- conteneur (parent nil quand le train est loin ou dans le tunnel)
-	cars: { Car }, -- [1] = locomotive (ou le modèle de l'Art entier)
-	asset: boolean,
+	cars: { Car }, -- [1] = locomotive, puis CarsBase + 1 voitures
+	asset: boolean, -- modèles de l'Art (jeu 0) ou greybox (jeu TRAIN.Gap)
 	carCount: number,
 	-- Cache (M5, revue QA du 2026-12-08) : vallée, repère, rail et occupant trouvés par la recherche toutes les 2 s ;
 	-- voitures, longueur, trajet et arrêt recalculés SEULEMENT quand l'attribut VillageState de l'occupant ou
@@ -91,6 +95,7 @@ VillageController.TrainArrived = Signal.new() :: Signal.Signal<number, CFrame, n
 
 local folder: Folder? = nil
 local trains: { [number]: Train } = {}
+local hiddenTrains: { [number]: boolean } = {} -- vallées dont le vrai train est masqué (cinématique du village)
 local appearing: { Appearing } = {}
 local watched: { [Instance]: boolean } = {}
 
@@ -135,55 +140,70 @@ local function greyBlock(name: string, size: Vector3, color: Color3, parent: Ins
 	return part
 end
 
-local function findTrainAsset(): Model?
+local function findAsset(path: string): Model?
 	local root = ReplicatedStorage:FindFirstChild("MET_Assets")
 	local assets = if root then root:FindFirstChild("Village") else nil
-	local name = string.match(TRAIN.Asset, "/([%w_]+)$")
+	local name = string.match(path, "/([%w_]+)$")
 	local asset = if assets and name then assets:FindFirstChild(name) else nil
 	return if asset and asset:IsA("Model") then asset else nil
 end
 
 -- ===== Construction d'un train =====
 
+-- Copie d'un véhicule de l'Art (sans collision ni requête) ; longueur = 2 × HalfLength (repli : boîte englobante).
+local function artCar(asset: Model, name: string, parent: Instance): Car
+	local copy = asset:Clone()
+	copy.Name = name
+	for _, descendant in copy:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.Anchored = true
+			descendant.CanCollide = false
+			descendant.CanQuery = false
+			descendant.CanTouch = false
+		end
+	end
+	local half = copy:GetAttribute("HalfLength")
+	local length = if typeof(half) == "number" and half > 0 then 2 * half else copy:GetExtentsSize().Z
+	copy.Parent = parent
+	return { model = copy, length = length, hidden = false, lift = 0 }
+end
+
+local function greyCar(name: string, size: Vector3, color: Color3, parent: Instance): Car
+	local model = Instance.new("Model")
+	model.Name = name
+	local body = greyBlock("Body", size, color, model)
+	model.PrimaryPart = body
+	model.Parent = parent
+	return { model = model, length = size.Z, hidden = false, lift = size.Y / 2 }
+end
+
+-- Locomotive + `count` voitures sous `parent` : modèles de l'Art si les DEUX existent (jeu 0), sinon greybox.
+local function makeCars(parent: Instance, count: number): ({ Car }, boolean)
+	local cars: { Car } = {}
+	local loco, car = findAsset(TRAIN.LocoAsset), findAsset(TRAIN.CarAsset)
+	if loco and car then
+		table.insert(cars, artCar(loco, "Loco", parent))
+		for k = 1, count do
+			table.insert(cars, artCar(car, `Car{k}`, parent))
+		end
+		return cars, true
+	end
+	table.insert(cars, greyCar("Loco", TRAIN.LocoSize, Color3.fromRGB(150, 40, 40), parent))
+	for k = 1, count do
+		table.insert(cars, greyCar(`Car{k}`, TRAIN.CarSize, Color3.fromRGB(110, 80, 60), parent))
+	end
+	return cars, false
+end
+
 local function buildTrain(index: number): Train
 	local root = Instance.new("Model")
 	root.Name = `Train_{index}`
-	local cars: { Car } = {}
-	local asset = findTrainAsset()
-	if asset then
-		local copy = asset:Clone()
-		for _, descendant in copy:GetDescendants() do
-			if descendant:IsA("BasePart") then
-				descendant.Anchored = true
-				descendant.CanCollide = false
-				descendant.CanQuery = false
-				descendant.CanTouch = false
-			end
-		end
-		copy.Parent = root
-		local length = copy:GetExtentsSize().Z
-		table.insert(cars, { model = copy, length = length, hidden = false })
-	else
-		local loco = Instance.new("Model")
-		loco.Name = "Loco"
-		local body = greyBlock("Body", TRAIN.LocoSize, Color3.fromRGB(150, 40, 40), loco)
-		loco.PrimaryPart = body
-		loco.Parent = root
-		table.insert(cars, { model = loco, length = TRAIN.LocoSize.Z, hidden = false })
-		for k = 1, TRAIN.CarsBase + 1 do
-			local car = Instance.new("Model")
-			car.Name = `Car{k}`
-			local part = greyBlock("Body", TRAIN.CarSize, Color3.fromRGB(110, 80, 60), car)
-			car.PrimaryPart = part
-			car.Parent = root
-			table.insert(cars, { model = car, length = TRAIN.CarSize.Z, hidden = false })
-		end
-	end
+	local cars, art = makeCars(root, TRAIN.CarsBase + 1)
 	return {
 		index = index,
 		root = root,
 		cars = cars,
-		asset = asset ~= nil,
+		asset = art,
 		carCount = #cars,
 		model = nil,
 		origin = nil,
@@ -220,14 +240,16 @@ local function setCarHidden(car: Car, hidden: boolean)
 	end
 end
 
+local function gapOf(art: boolean): number
+	return if art then 0 else TRAIN.Gap
+end
+
 -- Longueur du train (studs) avec `count` voitures derrière la locomotive.
 local function trainLength(train: Train, count: number): number
-	if train.asset then
-		return train.cars[1].length
-	end
+	local gap = gapOf(train.asset)
 	local total = train.cars[1].length
-	for k = 2, 1 + count do
-		total += TRAIN.Gap + train.cars[k].length
+	for k = 2, math.min(1 + count, #train.cars) do
+		total += gap + train.cars[k].length
 	end
 	return total
 end
@@ -260,7 +282,7 @@ local function refresh(train: Train)
 	local owner = train.owner
 	local raw = if owner then owner:GetAttribute(PATTR.VillageState) else nil
 	local vg = if typeof(raw) == "number" then raw else 0
-	local count = if train.asset then 0 else VillageRules.TrainCars(vg, TRAIN.CarsBase, TRAIN.CarsAfterPlate)
+	local count = VillageRules.TrainCars(vg, TRAIN.CarsBase, TRAIN.CarsAfterPlate)
 	local length = trainLength(train, count)
 	-- Trajet : tête partie de +X (train entier caché derrière la façade est), jusqu'à -X (caché derrière l'ouest).
 	local startX = FACADE_X + TRAIN.HideBehindStuds + length
@@ -334,10 +356,17 @@ local function updateTrain(train: Train, now: number, camera: Vector3?)
 	end
 	local distance, stopped = VillageRules.TrainDistance(phase, path, stopAt, MOTION)
 	train.lastDistance = distance
-	if stopped and not train.stopped then
+	local hidden = hiddenTrains[train.index] == true
+	-- C8 (CINEMATIQUES_VILLAGE) : `stopped` n'est vrai qu'avec un arrêt, donc avec la 1re étape de la gare ; jamais
+	-- d'arrivée pendant que le vrai train est masqué (la cinématique montre sa copie et ses voyageurs).
+	if stopped and not train.stopped and not hidden then
 		VillageController.TrainArrived:Fire(train.index, origin, train.stationX, railY, train.vg)
 	end
 	train.stopped = stopped
+	if hidden then
+		train.root.Parent = nil
+		return
+	end
 	local headX = startX - distance
 	if distance >= path or headX > FACADE_X + TRAIN.HideBehindStuds then
 		train.root.Parent = nil -- dans un tunnel
@@ -348,17 +377,18 @@ local function updateTrain(train: Train, now: number, camera: Vector3?)
 		train.root.Parent = nil
 		return
 	end
-	-- Le train regarde -X local (sens de la marche) ; chaque véhicule posé par son centre.
+	-- Le train regarde -X local (sens de la marche) ; chaque véhicule posé par son milieu, au haut du rail (+ lift).
 	local x = headX
+	local gap = gapOf(train.asset)
+	local top = railY + Village.RailSize.Y
 	for k, car in train.cars do
-		local active = train.asset or k <= 1 + count
-		local height = if train.asset then 0 elseif k == 1 then TRAIN.LocoSize.Y else TRAIN.CarSize.Y
+		local active = k <= 1 + count
 		local mid = x + car.length / 2
 		local hidden = not active or math.abs(mid) > FACADE_X + TRAIN.HideBehindStuds
 		setCarHidden(car, hidden)
 		if active then
-			car.model:PivotTo(origin * CFrame.new(mid, railY + height / 2, RAIL_Z) * FACING)
-			x += car.length + TRAIN.Gap
+			car.model:PivotTo(origin * CFrame.new(mid, top + car.lift, RAIL_Z) * FACING)
+			x += car.length + gap
 		end
 	end
 	train.root.Parent = folder
@@ -451,6 +481,38 @@ local function attach(train: Train)
 			train.railY = if typeof(rail) == "number" then rail else SCULPT.RailHeight * S
 		end
 	end
+end
+
+-- ===== Cinématiques du village (VillageScene) =====
+
+-- Masque (ou rend) LOCALEMENT le vrai train de la vallée `index` ; aucune arrivée n'est signalée pendant ce temps.
+function VillageController.SetTrainHidden(index: number, hidden: boolean)
+	hiddenTrains[index] = if hidden then true else nil
+end
+
+-- Copie locale du train (non rangée) : locomotive et `cars` voitures (2 ou 3), modèles de l'Art s'ils existent, sinon
+-- greybox. Repère : tête (avant de la locomotive) à l'origine, sens de la marche -Z, haut du rail (bas des roues) à
+-- y = 0 ; PivotTo(cadre) pose la tête au cadre. Renvoie (modèle, longueur en studs).
+function VillageController.BuildTrainCopy(cars: number): (Model, number)
+	local model = Instance.new("Model")
+	model.Name = "VillageTrainCopy"
+	local list, art = makeCars(model, math.max(0, cars))
+	local gap = gapOf(art)
+	local z = 0
+	for _, car in list do
+		car.model:PivotTo(CFrame.new(0, car.lift, z + car.length / 2))
+		z += car.length + gap
+	end
+	model.WorldPivot = CFrame.identity
+	return model, z - gap
+end
+
+-- Bas des rails (studs, repère de la vallée ; haut = + Village.RailSize.Y) et z de la voie (studs) ; nil si le décor
+-- n'est pas encore là.
+function VillageController.RailOf(valley: Instance): (number?, number)
+	local decor = valley:FindFirstChild(Village.FolderName)
+	local rail = if decor then decor:GetAttribute(VATTR.RailLocalY) else nil
+	return if typeof(rail) == "number" then rail else nil, RAIL_Z
 end
 
 -- ===== Debug =====

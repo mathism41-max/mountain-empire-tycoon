@@ -32,6 +32,8 @@
 --   VillageService.GetEnv(player): VisitorTypes.VillageEnv?                    -- VisitorService (chaque seconde)
 --   VillageService.GetState(player): number?                                   -- `vg`
 --   VillageService.GetDebugState(player) / OpenForDebug / SetPlatesForDebug / ResetForDebug (Studio, MET_Debug)
+-- Verrou (lot 3) : pendant Config/Village.CinematicLockSeconds après l'ouverture ou le 25e achat, achats (PadBuy) et
+--   déplacements (VillageMove) du village sont refusés "Busy" (horloge serveur).
 -- Remote : VillageMove -> ActionResult. ProgressEvent : VillageOpened, VillagePlate (count, plate), PadsChanged.
 -- Attribut Player : VillageState (`vg`).
 
@@ -95,6 +97,9 @@ type Decor = {
 local VillageService = {}
 
 local sessions: { [Player]: Session } = {}
+-- Lot 3 : os.clock() de fin du verrou des cinématiques du village (ouverture, 25e achat) ; achats et déplacements
+-- refusés "Busy" jusque-là (comme le grand chalet ; le serveur ne sait pas si la cinématique a été passée).
+local lockedUntil: { [Player]: number } = {}
 local decors: { [number]: Decor } = {}
 local groundCache: { [number]: { [string]: number } } = {} -- vallée -> clé de place -> hauteur MONDE du sol
 type EnvCache = { vg: number, arrivals: number?, share: number?, env: VisitorTypes.VillageEnv }
@@ -454,7 +459,8 @@ local function placePlate(session: Session, vg: number, plateIndex: number, appe
 		end
 		for k, piece in lookSpec.pieces do
 			local model, grey = makePiece(`Piece{k}`, piece, frame)
-			placeholder = placeholder or grey
+			-- Pièce sans greybox (vitrine d'une boutique) : son absence ne fait pas de l'étape un greybox.
+			placeholder = placeholder or (grey and #piece.boxes > 0)
 			model.Parent = container
 		end
 		container.WorldPivot = frame
@@ -620,7 +626,13 @@ end
 
 -- ===== Ouverture au 1 000e client (aucune Remote) =====
 
+local function isLocked(player: Player): boolean
+	local untilAt = lockedUntil[player]
+	return untilAt ~= nil and os.clock() < untilAt
+end
+
 local function open(player: Player, data: any)
+	lockedUntil[player] = os.clock() + Village.CinematicLockSeconds
 	setVg(player, data, VillageRules.WithOpen(data.vg))
 	local session = sessions[player]
 	if session then
@@ -684,6 +696,9 @@ local function buy(
 	if ConstructionService.IsInMaintenance(player) then
 		return false, "Maintenance", nil, nil
 	end
+	if isLocked(player) then
+		return false, "Busy", nil, nil
+	end
 	local ok, refusal, price, site = VillageRules.CheckBuy(data.vg, plateArg, siteArg, data.cents)
 	if not ok or price == nil or site == nil then
 		return false, refusal, price, nil
@@ -736,6 +751,10 @@ local function buy(
 		warn(`[Village] {player.UserId} : plaque {spec.id} payée, visuel en erreur : {err}`)
 	end
 	local count = VillageRules.Count(owned)
+	if count >= VillageRules.PlateCount then
+		-- 25e achat (quel qu'il soit) : cinématique « Le village renaît » côté client.
+		lockedUntil[player] = os.clock() + Village.CinematicLockSeconds
+	end
 	fireProgress(player, { kind = "VillagePlate", count = count, plate = spec.id })
 	fireProgress(player, { kind = "PadsChanged" })
 	print(
@@ -770,6 +789,8 @@ local function onMove(player: Player, buildingArg: unknown, siteArg: unknown)
 		result.error = "NotOwner"
 	elseif ConstructionService.IsInMaintenance(player) then
 		result.error = "Maintenance"
+	elseif isLocked(player) then
+		result.error = "Busy"
 	else
 		local ok, refusal = VillageRules.CheckMove(data.vg, rank, site)
 		local building = VillageRules.TwoSiteBuilding(rank)
@@ -853,6 +874,7 @@ local function onReleased(player: Player)
 	end
 	sessions[player] = nil
 	envCache[player] = nil
+	lockedUntil[player] = nil
 end
 
 -- ===== Studio (MET_Debug) =====

@@ -764,10 +764,10 @@ local function villageBuilding(id: string, sites: { VillageSite }): VillageBuild
 end
 
 local VILLAGE_BUILDINGS: { [string]: VillageBuilding } = {
-	Gate = villageBuilding("Gate", { villageSite(0, -130, 0, 32, 8, 8) }),
+	Gate = villageBuilding("Gate", { villageSite(0, -130, 0, 36, 8, 8) }),
 	Station = villageBuilding("Station", {
-		villageSite(-55, -342, 12, 64, 28, 8),
-		villageSite(55, -342, 12, 64, 28, 8),
+		villageSite(-55, -349.8, 12, 64, 28, 8),
+		villageSite(55, -349.8, 12, 64, 28, 8),
 	}),
 	Shop1 = villageBuilding("Shop1", { villageSite(-20, -150, 18, 24, 20, 8) }),
 	Shop2 = villageBuilding("Shop2", { villageSite(20, -150, 6, 24, 20, 8) }),

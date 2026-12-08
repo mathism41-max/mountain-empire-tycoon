@@ -9,6 +9,8 @@ local StarterPlayer = game:GetService("StarterPlayer")
 
 local Shared = ReplicatedStorage.Shared
 local BeautyRules = require(Shared.Utilities.BeautyRules)
+local CinematicRules = require(Shared.Utilities.CinematicRules)
+local CinematicShots = require(Shared.Config.CinematicShots)
 local CrewRules = require(Shared.Utilities.CrewRules)
 local EconomyConfig = require(Shared.Config.Economy)
 local Economy = require(Shared.Types.Economy)
@@ -17,6 +19,8 @@ local EconomyVillage = require(Shared.Config.EconomyVillage)
 local Network = require(Shared.Types.Network)
 local PlayerData = require(Shared.Types.PlayerData)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
+local Settings = require(Shared.Types.Settings)
+local ShotRules = require(Shared.Utilities.ShotRules)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local Village = require(Shared.Config.Village)
 local VillageRequests = require(Shared.Utilities.VillageRequests)
@@ -28,6 +32,24 @@ local TestKit = require(script.Parent.TestKit)
 local Equal, Near, True, Nil = TestKit.Equal, TestKit.Near, TestKit.True, TestKit.Nil
 
 local NOW = 1_800_000_000
+local VILLAGE_IDS = { "VillageOpen", "VillageOpenShort", "VillageComplete", "VillageCompleteShort" }
+
+-- Strings est un module CLIENT (src/client/UI) : test.project.json le copie en ServerStorage.ClientStrings ; dans le
+-- place complet, il est sous StarterPlayerScripts.Client.UI. nil s'il manque (contrôle Python :
+-- tools/studio/check_village_footprints.py, sections 7 et 9).
+local function clientStrings(): any
+	local found: Instance? = ServerStorage:FindFirstChild("ClientStrings")
+	if found == nil then
+		local scripts = StarterPlayer:FindFirstChild("StarterPlayerScripts")
+		local client = if scripts then scripts:FindFirstChild("Client") else nil
+		local ui = if client then client:FindFirstChild("UI") else nil
+		found = if ui then ui:FindFirstChild("Strings") else nil
+	end
+	if found == nil or not found:IsA("ModuleScript") then
+		return nil
+	end
+	return (require :: any)(found)
+end
 local RICH = 1_000_000_000 -- centimes : assez pour toute plaque
 
 local function idx(id: string): number
@@ -631,21 +653,11 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test("lot 2 : ordre de l'onglet Village (Strings.Village.Order) = ordre des 25 plaques", function()
-		-- Strings est un module CLIENT (src/client/UI) : test.project.json le copie en ServerStorage.ClientStrings ;
-		-- dans le place complet, il est sous StarterPlayerScripts.Client.UI. Absent : test sauté (contrôle Python :
-		-- tools/studio/check_village_footprints.py, section 7).
-		local found: Instance? = ServerStorage:FindFirstChild("ClientStrings")
-		if found == nil then
-			local scripts = StarterPlayer:FindFirstChild("StarterPlayerScripts")
-			local client = if scripts then scripts:FindFirstChild("Client") else nil
-			local ui = if client then client:FindFirstChild("UI") else nil
-			found = if ui then ui:FindFirstChild("Strings") else nil
-		end
-		if found == nil or not found:IsA("ModuleScript") then
+		local Strings = clientStrings()
+		if Strings == nil then
 			print("[Village.spec] Strings absent : ordre vérifié par check_village_footprints.py")
 			return
 		end
-		local Strings = (require :: any)(found)
 		local order = Strings.Village.Order
 		Equal(#order, 25)
 		for i, spec in EconomyVillage.Plates do
@@ -660,21 +672,19 @@ return function(test: TestKit.TestFn)
 		Equal(life.LightsCutStuds, 300)
 		Equal(life.ParticlesCutStuds, 600)
 		Equal(life.Travellers.Max, 4)
-		Equal(life.Signs.Station2, "Gare")
-		Equal(life.Signs.Rescue, "Secours")
-		Equal(life.Signs.Inn3, "Auberge")
+		Nil((life :: any).Signs, "lot 3 : enseignes dans Strings.Village.Signs")
 		for id in life.Smoke do
 			True(VillageRules.IndexOf(id) ~= nil, `fumée : {id}`)
 		end
 		for id in life.Warm do
 			True(VillageRules.IndexOf(id) ~= nil, `fenêtres : {id}`)
 		end
-		-- Lampadaires (1 lumière sur LampLightEvery) + fenêtres chaudes : dans le budget des lumières.
+		-- Lampadaires (1 lumière sur LampLightEvery) + fenêtres chaudes + fenêtre de Mamie Jo + sapin : dans le budget.
 		local warm = 0
 		for _ in life.Warm do
 			warm += 1
 		end
-		True(#ValleyTemplate.Village.Lamps // life.LampLightEvery + warm <= life.MaxLights, "lumières")
+		True(#ValleyTemplate.Village.Lamps // life.LampLightEvery + warm + 2 <= life.MaxLights, "lumières")
 		True(#ValleyTemplate.Village.Lamps * life.LampStepSeconds <= life.ShowSeconds, "lampadaires en 10 s")
 		True(Village.AppearSeconds + life.Garland.Seconds + 1 <= life.ShowSeconds, "guirlande en 10 s")
 		local doorZ = life.Travellers.DoorMeters
@@ -684,6 +694,139 @@ return function(test: TestKit.TestFn)
 			"sortie devant la façade de la gare"
 		)
 		True(life.Travellers.GateMeters < ValleyTemplate.Village.StreetTop, "porte dans la rue")
+	end)
+
+	-- ===== Lot 3 : cinématiques, verrou, voyageurs, Mamie Jo, modèles de l'Art =====
+
+	test(
+		"lot 3 : 4 séquences du village conformes à Check, 8 s / 4 s, fin sur la caméra de jeu, textes connus",
+		function()
+			local Strings = clientStrings()
+			for _, id in VILLAGE_IDS do
+				local found = CinematicShots.Sequences[id]
+				True(found ~= nil, id)
+				local s = found :: ShotRules.Sequence
+				local problems = ShotRules.Check(s)
+				Equal(#problems, 0, `{id} : {table.concat(problems, " ; ")}`)
+				Equal(s.duration, if string.sub(id, -5) == "Short" then 4 else 8, id)
+				Equal(s.seenId, nil, id)
+				for _, shot in s.shots do
+					True(ShotRules.OnGrid(shot.start), `{id} {shot.name} sur la grille`)
+				end
+				local last = s.shots[#s.shots]
+				local final = last.moves[#last.moves]
+				Equal(final.to, s.duration, `{id} : dernier mouvement jusqu'à la fin`)
+				Equal((final.path :: { ShotRules.Point })[1].anchor, "GameCamera", `{id} : fin sur la caméra de jeu`)
+				Equal(s.letterbox[#s.letterbox].value, 0)
+				True(#s.texts >= 1, `{id} : titre`)
+				for _, event in s.texts do
+					if Strings then
+						True(typeof(Strings.Cinematic.Village[event.key]) == "string", `{id} : texte {event.key}`)
+						True(
+							typeof(Strings.CinematicEnglish.Village[event.key]) == "string",
+							`{id} : anglais {event.key}`
+						)
+					end
+				end
+				for _, cue in s.cues do
+					True(CinematicShots.Sounds[cue.sound] ~= nil, `{id} : son {cue.sound}`)
+				end
+			end
+			-- Beats lus par client/Cinematic/VillageScene.
+			local open = CinematicShots.Sequences.VillageOpen :: ShotRules.Sequence
+			for _, beat in { "Coin", "CoinTo", "TrainFrom", "TrainPass", "TrainTo", "PlatesGate", "PlatesShop" } do
+				True(open.beats[beat] ~= nil, `VillageOpen : beat {beat}`)
+			end
+			local complete = CinematicShots.Sequences.VillageComplete :: ShotRules.Sequence
+			for _, beat in
+				{ "LastBuilt", "LastBuiltTo", "ScaffoldOff", "SignOn", "TrainFrom", "TrainStop", "DoorsOpen" }
+			do
+				True(complete.beats[beat] ~= nil, `VillageComplete : beat {beat}`)
+			end
+			True(complete.beats.TrainFrom < complete.beats.TrainStop, "le train freine avant de s'arrêter")
+			local short = CinematicShots.Sequences.VillageCompleteShort :: ShotRules.Sequence
+			Nil(short.beats.TrainFrom, "version courte : ni train ni voyageurs")
+		end
+	)
+
+	test("lot 3 : choix selon le réglage, verrou du serveur ≥ durée de la cinématique", function()
+		local ENUM = Settings.Enums.Cinematics
+		for _, kind in { "VillageOpen", "VillageComplete" } do
+			local id, short = CinematicRules.Choose(kind :: any, true, ENUM.Full)
+			Equal(id, kind)
+			Equal(short, false)
+			id, short = CinematicRules.Choose(kind :: any, true, ENUM.Short)
+			Equal(id, `{kind}Short`)
+			Equal(short, true)
+			Nil((CinematicRules.Choose(kind :: any, true, ENUM.Off)))
+		end
+		True(Village.CinematicLockSeconds >= CinematicShots.Sequences.VillageOpen.duration)
+		True(Village.CinematicLockSeconds >= CinematicShots.Sequences.VillageComplete.duration)
+		True(Village.CinematicLockSeconds <= 12, "fenêtre courte")
+	end)
+
+	test("lot 3 : aucun voyageur avant la 1re étape de la gare ; jamais d'arrêt sans gare", function()
+		Equal(VillageRules.TravellersAtStop(0, 2, 4), 0, "village fermé")
+		Equal(VillageRules.TravellersAtStop(state({ "Gate" }), 2, 4), 0, "sans gare")
+		Equal(VillageRules.TravellersAtStop(state({ "Gate", "Station1" }), 2, 4), 3)
+		Equal(VillageRules.TravellersAtStop(state(allBut({})), 2, 4), 4, "plafond")
+		local motion: VillageRules.TrainMotion = { speed = 25, brake = 50, stopSeconds = 12 }
+		for t = 0, 90, 0.25 do
+			local _, stopped = VillageRules.TrainDistance(t, 1_000, nil, motion)
+			True(not stopped, `sans gare : jamais à quai ({t} s)`)
+		end
+	end)
+
+	test("lot 3 : maison de Mamie Jo = maison endormie la plus proche de la place", function()
+		local plaza = ValleyTemplate.Village.PlazaCenter
+		local best, distance = 0, math.huge
+		for k, house in ValleyTemplate.Village.Houses do
+			local d = (Vector2.new(house.x, house.z) - plaza).Magnitude
+			if d < distance then
+				best, distance = k, d
+			end
+		end
+		Equal(Village.Life.GrandmaHouse, best)
+	end)
+
+	test(
+		"lot 3 : modèles de l'Art (train en 2 modèles, écartement 4, quai le long de la voie, porte 36, vitrines)",
+		function()
+			local train = Village.Train
+			Equal(train.LocoAsset, "Village/MET_Village_Train_Loco")
+			Equal(train.CarAsset, "Village/MET_Village_Train_Car")
+			Equal(Village.RailGauge, 4)
+			-- Gare : axe de la voie du modèle à 20,4 studs du pivot, côté quai (opposé à la façade, cran 12 : -Z).
+			local railZ = ValleyTemplate.Sculpt.RailFrom.Y
+			for _, site in ValleyTemplate.Village.Buildings.Station.sites do
+				Near(site.z - 20.4 / ValleyTemplate.SpotStudsPerMeter, railZ, 0.5, "quai le long de la voie")
+			end
+			Equal(ValleyTemplate.Village.Buildings.Gate.sites[1].size.X, 36)
+			local vitrines = { Shop1 = "Souvenirs", Shop2 = "Ski", Shop3 = "Cheese" }
+			for id, name in vitrines do
+				local pieces = Village.Plates[id].pieces
+				Equal(pieces[1].asset, "Village/MET_Village_Shop", id)
+				Equal(pieces[2].asset, `Village/MET_Village_ShopVitrine_{name}`, id)
+				Equal(#pieces[2].boxes, 0, `{id} : vitrine sans greybox`)
+			end
+		end
+	)
+
+	test("lot 3 : enseignes (Strings.Village.Signs) sur des plaques connues, bulles de Léa", function()
+		local Strings = clientStrings()
+		if Strings == nil then
+			print("[Village.spec] Strings absent : enseignes vérifiées par check_village_footprints.py")
+			return
+		end
+		local count = 0
+		for id, text in Strings.Village.Signs do
+			True(VillageRules.IndexOf(id) ~= nil, `enseigne : {id}`)
+			True(typeof(text) == "string" and #text > 0, `enseigne : {id}`)
+			count += 1
+		end
+		True(count >= 5)
+		Equal(Strings.Village.Signs.Station2, "Gare")
+		True(typeof(Strings.Village.LeaOpen) == "string" and typeof(Strings.Village.LeaComplete) == "string")
 	end)
 
 	-- ===== Sauvegarde =====

@@ -514,6 +514,15 @@ function VillageRules.TrainCars(vg: number, base: number, afterPlate: string): n
 	return if VillageRules.HasId(vg, afterPlate) then base + 1 else base
 end
 
+-- Voyageurs qui descendent à un arrêt (CINEMATIQUES_VILLAGE C8) : AUCUN tant que la 1re étape de la gare n'est pas
+-- possédée (le train ne s'arrête pas : TrainDistance sans `stopAt`) ; sinon min(maxCount, base + étapes de la gare).
+function VillageRules.TravellersAtStop(vg: number, base: number, maxCount: number): number
+	if not VillageRules.HasId(vg, "Station1") then
+		return 0
+	end
+	return math.clamp(base + VillageRules.StepsOwned(vg, "Station"), 0, maxCount)
+end
+
 -- Distance parcourue (studs, >= 0) par la tête du train `t` secondes après son départ, le long d'un trajet de
 -- `length` studs, avec un arrêt de motion.stopSeconds à `stopAt` studs du départ (nil : sans arrêt). Freinage et
 -- accélération uniformes sur motion.brake studs autour de l'arrêt. Renvoie (distance, arrêté). Au-delà du trajet :

@@ -9,24 +9,38 @@
 --   enseigne après la « sortie de neige », volets puis fenêtres chaudes à +1 s, fumée à +2 s, lampadaires allumés un
 --   par un (LampStepSeconds) en descendant la rue, guirlande du sapin de bas en haut (Garland.Seconds). Sinon
 --   (reconstruction, arrivée en streaming) ou « Mouvements réduits » : tout est allumé d'un coup.
--- - Repères de l'Art (§9) : `Sign` (BasePart : SurfaceGui posé dessus, face avant), `Smoke_*`, `Lights_*`,
---   `Garland*`, `ShuttersClosed` / `ShuttersOpen`. Sans eux (greybox, VillagePlaceholder) : panneau en haut de la
---   façade (-Z du repère de l'étape), bande lumineuse sur la façade, fumée au-dessus du toit, ampoules en spirale.
+-- - Repères de l'Art (§9 ; fiches docs/reports/import-village-*-2026-12-08.md) : `Sign` (Attachment au centre de la
+--   face avant du panneau vierge `*_Sign_*` : planche invisible locale + SurfaceGui, face avant ; texte
+--   UI/Strings.Village.Signs[plaque] ; s'il manque sur l'étape, celui d'une autre étape du même bâtiment), `Smoke_*`,
+--   `Lights_*`, pièces dont le nom CONTIENT `Garland` (guirlandes), `ShuttersClosed` / `ShuttersOpen` (la finition
+--   cache les volets ouverts par Transparency : on les montre en la remettant à 0), `_Drift` (congère des maisons),
+--   vitres à attribut `GlowColor` (allumées : Color = GlowColor, Neon), attribut `State` des modèles tenu à jour
+--   LOCALEMENT ("Closed" / "Open", "Sleeping" / "Awake"). Sans eux (greybox, VillagePlaceholder) : panneau en haut de
+--   la façade (-Z du repère de l'étape), bande lumineuse sur la façade, fumée au-dessus du toit, ampoules en spirale.
+-- - Maisons : au réveil, volets ouverts, congère cachée, vitres allumées, 1 lumière (repère `Lights_2`), fumée.
+--   Maison de Mamie Jo (Life.GrandmaHouse, lot 3) : une seule fenêtre en lueur dès le début (lumière faible sur
+--   `Lights_2`, ou petit carreau chaud en greybox), sans fumée ni volets ; 0 octet, rien côté serveur.
 -- - Budgets PAR VALLÉE (§10) : au plus MaxLights PointLight (sans ombre, portée LightRange) et MaxEmitters émetteurs
 --   (SmokeRate particules/s) créés ici ; au-delà, l'effet garde sa lueur (néon) sans lumière ni fumée. Lumières
 --   coupées au-delà de LightsCutStuds de la caméra, fumée au-delà de ParticlesCutStuds (contrôle toutes les secondes).
--- - Voyageurs : à l'arrêt du train (front montant), si la caméra est à moins de Travellers.CutStuds de la gare,
---   min(Max, Base + étapes de la gare) silhouettes (2 pièces, ni collision ni requête) sortent de la gare, rejoignent
---   la Grand-Rue et la montent jusqu'à la porte, puis disparaissent ; jamais plus de Max par vallée à la fois.
--- - Cinématiques du village : point d'accroche PlayMilestone("Open" à VillageOpened, "Complete" à 25/25), qui ne
---   fait rien pour l'instant (scénarios à écrire par le narrative-designer).
+-- - Voyageurs : à l'arrêt du train (front montant ; jamais avant la 1re étape de la gare : VillageRules.TravellersAtStop),
+--   si la caméra est à moins de Travellers.CutStuds de la gare, min(Max, Base + étapes de la gare) silhouettes (2
+--   pièces, ni collision ni requête) descendent sur le quai (repères `Alight_*` de l'Art), sortent par l'escalier ou
+--   la rampe la plus proche (`Exit_*`) ou, en greybox, par la façade, rejoignent la Grand-Rue et la montent jusqu'à la
+--   porte, puis disparaissent ; jamais plus de Max par vallée à la fois.
+-- - Cinématiques du village (lot 3, CINEMATIQUES_VILLAGE §5) : PlayMilestone("Open") à VillageOpened ; "Complete" au
+--   25e achat quel qu'il soit (payload.plate : dernier bâtiment, après sa « sortie de neige ») ->
+--   CinematicController.PlayMilestone("VillageOpen" | "VillageComplete") (scène client/Cinematic/VillageScene). Puis
+--   bulle facultative de Léa (Strings.Village.LeaOpen / LeaComplete) au-dessus d'elle, au prochain moment calme et au
+--   moins LEA_AFTER_SECONDS après la cinématique ; rien si Léa n'est pas là.
 -- - N'ENVOIE RIEN au serveur et ne décide rien ; les pièces créées ici sont locales (préfixe « Life_ »).
 --
 -- API publique (client) :
---   VillageLifeController.PlayMilestone(kind: "Open" | "Complete")   -- accroche des cinématiques (vide)
+--   VillageLifeController.PlayMilestone(kind: "Open" | "Complete", plateId?)  -- cinématique du village, puis Léa
 --   VillageLifeController.GetDebug(): { [string]: any }               -- budgets utilisés, voyageurs (MET_Debug)
 
 local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -39,9 +53,14 @@ local ValleyTemplate = require(Shared:WaitForChild("Config"):WaitForChild("Valle
 local Village = require(Shared:WaitForChild("Config"):WaitForChild("Village"))
 local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("VillageRules"))
 local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
+local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
+local VillageScene = require(script.Parent.Parent:WaitForChild("Cinematic"):WaitForChild("VillageScene"))
+local BuildController = require(script.Parent:WaitForChild("BuildController"))
+local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 local VillageController = require(script.Parent:WaitForChild("VillageController"))
 
 local VATTR = ClientContract.VillageAttributes
+local VALLEY_ATTR = ClientContract.ValleyAttributes
 local LIFE = Village.Life
 local GARLAND = LIFE.Garland
 local TRAVEL = LIFE.Travellers
@@ -52,6 +71,14 @@ local FOLDER_NAME = "MET_VillageLife"
 local SMOKE_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
 local OFF_COLOR = Color3.fromRGB(60, 55, 50) -- ampoule éteinte (avant l'allumage)
 local SKIN = Color3.fromRGB(225, 190, 160)
+local GRANDMA_DIM = 0.45 -- lumière de la fenêtre de Mamie Jo (× LightBrightness) tant que sa maison dort
+local LEA_NAME = "StaffFigure_Tickets" -- Léa au guichet (CounterService, seulement si elle est embauchée)
+local LEA_AFTER_SECONDS = 20 -- bulle au moins 20 s après la cinématique (CINEMATIQUES_VILLAGE §1.3, §2.3)
+local LEA_WAIT_MAX = 180 -- facultative : abandonnée sans moment calme en 3 min
+local LEA_SHOW_SECONDS = 5
+local COMPLETE_DELAY = Village.AppearSeconds + 1.5 -- après la « sortie de neige », l'enseigne et les volets (+1,2 s)
+
+local player = Players.LocalPlayer
 
 export type Milestone = "Open" | "Complete"
 
@@ -78,6 +105,9 @@ local folder: Folder? = nil
 local eye: Vector3? = nil
 local calm = false -- « Mouvements réduits » (relu chaque seconde)
 local lastMilestone: Milestone? = nil
+local leaPending: Milestone? = nil
+type GlassState = { color: Color3, material: Enum.Material }
+local glassSaved: { [BasePart]: GlassState } = setmetatable({}, { __mode = "k" }) :: any
 
 -- ===== Outils =====
 
@@ -116,6 +146,17 @@ local function anchors(model: Instance, prefix: string): { Instance }
 	local list = {}
 	for _, descendant in model:GetDescendants() do
 		if startsWith(descendant.Name, prefix) and not isMine(descendant) then
+			table.insert(list, descendant)
+		end
+	end
+	return list
+end
+
+-- Pièces de l'Art dont le nom CONTIENT `token` (ex. « MET_Village_Lodge_ShuttersClosed_WoodDark ») ; locales exclues.
+local function named(model: Instance, token: string): { Instance }
+	local list = {}
+	for _, descendant in model:GetDescendants() do
+		if string.find(descendant.Name, token, 1, true) and not isMine(descendant) then
 			table.insert(list, descendant)
 		end
 	end
@@ -301,24 +342,80 @@ end
 
 -- ===== Volets (repères ShuttersClosed / ShuttersOpen de l'Art) =====
 
-local function showBranch(root: Instance, visible: boolean)
-	local modifier = if visible then 0 else 1
+-- Montrer : modificateur local à 0 et, pour les volets ouverts cachés par la finition (Transparency = 1), Transparency
+-- remise à 0 (`reveal`) ; cacher : modificateur local à 1. Rien n'est changé côté serveur.
+local function showPart(part: BasePart, visible: boolean, reveal: boolean)
+	if visible and reveal and part.Transparency >= 1 then
+		part.Transparency = 0
+	end
+	part.LocalTransparencyModifier = if visible then 0 else 1
+end
+
+local function showBranch(root: Instance, visible: boolean, reveal: boolean)
 	if root:IsA("BasePart") then
-		root.LocalTransparencyModifier = modifier
+		showPart(root, visible, reveal)
 	end
 	for _, descendant in root:GetDescendants() do
 		if descendant:IsA("BasePart") then
-			descendant.LocalTransparencyModifier = modifier
+			showPart(descendant, visible, reveal)
 		end
 	end
 end
 
 local function setShutters(model: Instance, open: boolean)
-	for _, closed in anchors(model, "ShuttersClosed") do
-		showBranch(closed, not open)
+	for _, closed in named(model, "ShuttersClosed") do
+		showBranch(closed, not open, false)
 	end
-	for _, opened in anchors(model, "ShuttersOpen") do
-		showBranch(opened, open)
+	for _, opened in named(model, "ShuttersOpen") do
+		showBranch(opened, open, true)
+	end
+end
+
+-- Congère devant la porte d'une maison endormie (pièces « *_Drift* »).
+local function setDrift(model: Instance, visible: boolean)
+	for _, drift in named(model, "_Drift") do
+		showBranch(drift, visible, false)
+	end
+end
+
+local function glowOf(part: BasePart): Color3?
+	local value = part:GetAttribute("GlowColor")
+	if typeof(value) == "Color3" then
+		return value
+	elseif typeof(value) == "string" then
+		local ok, color = pcall(Color3.fromHex, value)
+		return if ok then color else nil
+	end
+	return nil
+end
+
+-- Vitres de l'Art (attribut GlowColor) : allumées = Color GlowColor + Neon ; éteintes = couleur et matière d'origine.
+local function setGlass(model: Instance, on: boolean)
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and not isMine(part) then
+			local glow = glowOf(part)
+			if glow then
+				local saved = glassSaved[part]
+				if saved == nil then
+					saved = { color = part.Color, material = part.Material }
+					glassSaved[part] = saved
+				end
+				part.Color = if on then glow else saved.color
+				part.Material = if on then Enum.Material.Neon else saved.material
+			end
+		end
+	end
+end
+
+-- Attribut `State` des modèles de l'Art (sur le modèle et ses sous-modèles qui le portent), LOCAL seulement.
+local function setState(model: Instance, state: string)
+	if model:GetAttribute("State") ~= nil then
+		model:SetAttribute("State", state)
+	end
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("Model") and descendant:GetAttribute("State") ~= nil then
+			descendant:SetAttribute("State", state)
+		end
 	end
 end
 
@@ -351,12 +448,72 @@ local function signGui(part: BasePart, text: string)
 	gui.Parent = part
 end
 
-local function setupSign(model: Model, text: string)
+local function signAnchor(model: Instance): Instance?
 	for _, anchor in anchors(model, "Sign") do
-		if anchor.Name == "Sign" and anchor:IsA("BasePart") then
-			signGui(anchor, text)
-			return
+		if anchor.Name == "Sign" and (anchor:IsA("BasePart") or anchor:IsA("Attachment")) then
+			return anchor
 		end
+	end
+	return nil
+end
+
+-- Repère `Sign` de l'étape, sinon celui d'une autre étape posée du même bâtiment (ex. gare : panneau de l'étape 1,
+-- texte posé avec l'étape 2).
+local function findSign(model: Model, id: string): (Instance?, Instance?)
+	local own = signAnchor(model)
+	if own then
+		return own, model
+	end
+	local index = VillageRules.IndexOf(id)
+	local spec = if index then VillageRules.Plate(index) else nil
+	local parent = model.Parent
+	if spec == nil or parent == nil then
+		return nil, nil
+	end
+	for _, sibling in parent:GetChildren() do
+		local other = sibling:GetAttribute(VATTR.Plate)
+		local k = if typeof(other) == "string" then VillageRules.IndexOf(other) else nil
+		local otherSpec = if k then VillageRules.Plate(k) else nil
+		if sibling ~= model and otherSpec and otherSpec.building == spec.building then
+			local anchor = signAnchor(sibling)
+			if anchor then
+				return anchor, sibling
+			end
+		end
+	end
+	return nil, nil
+end
+
+-- Taille du panneau vierge de l'Art (pièce « *_Sign_* ») ; repli : 6 × 1,5 studs (fiches de l'Art).
+local function signPanelSize(model: Instance): Vector2
+	for _, part in named(model, "_Sign_") do
+		if part:IsA("BasePart") then
+			return Vector2.new(math.max(part.Size.X, part.Size.Z), part.Size.Y)
+		end
+	end
+	return Vector2.new(6, 1.5)
+end
+
+local function setupSign(model: Model, id: string, text: string)
+	local anchor, host = findSign(model, id)
+	if anchor and host then
+		if anchor:IsA("BasePart") then
+			signGui(anchor, text)
+		elseif anchor:IsA("Attachment") then
+			-- Planche invisible locale collée à la face avant (LookVector du repère = -Z = face Front).
+			local size = signPanelSize(host)
+			local board = localPart(
+				"SignBoard",
+				Vector3.new(size.X, size.Y, 0.1),
+				anchor.WorldCFrame * CFrame.new(0, 0, -0.06),
+				LIFE.SignBackColor,
+				false,
+				host
+			)
+			board.Transparency = 1
+			signGui(board, text)
+		end
+		return
 	end
 	local pivot = model:GetPivot()
 	local low, high = localBounds(model, pivot)
@@ -543,7 +700,7 @@ end
 
 local function setupTree(model: Model, valley: Instance, fresh: boolean, delay: number)
 	local garland: { BasePart } = {}
-	for _, anchor in anchors(model, "Garland") do
+	for _, anchor in named(model, "Garland") do
 		if anchor:IsA("BasePart") then
 			table.insert(garland, anchor)
 		end
@@ -636,7 +793,7 @@ local function setupPlate(model: Model, valley: Instance)
 	end
 	if id == "XmasTree" then
 		if fresh then
-			for _, anchor in anchors(model, "Garland") do
+			for _, anchor in named(model, "Garland") do
 				if anchor:IsA("BasePart") then
 					anchor.LocalTransparencyModifier = 1 -- éteinte jusqu'à l'allumage
 				end
@@ -647,17 +804,29 @@ local function setupPlate(model: Model, valley: Instance)
 		end)
 		return
 	end
+	-- Guirlande d'une façade (boutique : « *_Garland_Light ») : éteinte à l'achat, allumée avec les fenêtres.
+	local garland: { Bulb } = {}
+	for _, part in named(model, "Garland") do
+		if part:IsA("BasePart") then
+			table.insert(garland, { part = part, color = part.Color, material = part.Material })
+		end
+	end
 	if fresh then
 		setShutters(model, false)
+		setBulbs(garland, false)
+		setState(model, "Closed")
 	end
-	local sign = LIFE.Signs[id]
-	if sign then
+	local sign = (Strings.Village.Signs :: any)[id]
+	if typeof(sign) == "string" then
 		later(0, function()
-			setupSign(model, sign)
+			setupSign(model, id, sign)
 		end)
 	end
 	later(1, function()
 		setShutters(model, true)
+		setGlass(model, true)
+		setBulbs(garland, true)
+		setState(model, "Open")
 		if LIFE.Warm[id] then
 			setupWarm(model, valley)
 		end
@@ -676,10 +845,30 @@ local function watchHouse(model: Model, valley: Instance)
 		return
 	end
 	done[model] = true
+	local digits = string.match(model.Name, "^House_(%d+)$")
+	local grandma = digits ~= nil and tonumber(digits) == LIFE.GrandmaHouse
+	local placeholder = model:GetAttribute(VATTR.Placeholder) == true
 	local smoke: { Effect } = {}
+	local light: Effect? = nil
+	local pane: Part? = nil
+	if grandma and placeholder then
+		-- Greybox : petit carreau chaud sur la bande des fenêtres (Config/Village.HouseWindows), à gauche.
+		local w = Village.HouseWindows
+		pane = localPart(
+			"GrandmaWindow",
+			Vector3.new(3, math.min(2.6, w.size.Y), 0.2),
+			model:GetPivot() * CFrame.new(w.center.X - w.size.X * 0.3, w.center.Y, w.center.Z - w.size.Z / 2 - 0.12),
+			LIFE.WarmColor,
+			true,
+			model
+		)
+	end
 	local function update()
 		local awake = model:GetAttribute(VATTR.Awake) == true
 		setShutters(model, awake)
+		setDrift(model, not awake)
+		setGlass(model, awake)
+		setState(model, if awake then "Awake" else "Sleeping")
 		if awake and #smoke == 0 then
 			smoke = setupSmoke(model, valley)
 		elseif not awake and #smoke > 0 then
@@ -687,6 +876,24 @@ local function watchHouse(model: Model, valley: Instance)
 				effect.inst:Destroy() -- budget rendu au prochain contrôle
 			end
 			smoke = {}
+		end
+		-- 1 lumière au plus par maison (repère `Lights_2`, devant la fenêtre du rez ; greybox : bande des fenêtres) :
+		-- au réveil, ou faible dès le début chez Mamie Jo.
+		local want = awake or grandma
+		if want and light == nil then
+			local mark = anchors(model, "Lights_2")[1]
+			local parent = if mark then holder(mark) else pane or model:FindFirstChild("Windows", true)
+			light = if parent then addLight(valley, parent, true) else nil
+		elseif not want and light then
+			light.inst:Destroy()
+			light = nil
+		end
+		local inst = if light then light.inst else nil
+		if inst and inst:IsA("PointLight") then
+			inst.Brightness = LIFE.LightBrightness * (if awake then 1 else GRANDMA_DIM)
+		end
+		if pane then
+			pane.LocalTransparencyModifier = if awake then 1 else 0
 		end
 	end
 	model:GetAttributeChangedSignal(VATTR.Awake):Connect(update)
@@ -733,19 +940,19 @@ local function groundY(origin: CFrame, x: number, z: number, fallback: number): 
 	return if hit then origin:PointToObjectSpace(hit.Position).Y else fallback
 end
 
--- Chemin (repère de la vallée) : sortie de la gare -> Grand-Rue -> porte ; hauteurs mesurées une fois par gare.
-local function pathFor(index: number, origin: CFrame, stationX: number, railY: number): { Vector3 }
-	local key = `{index}:{math.round(stationX)}`
+-- Chemin de la rue (repère de la vallée) depuis (fromX, DoorMeters) : Grand-Rue -> porte ; hauteurs mesurées une fois.
+local function streetPath(index: number, origin: CFrame, fromX: number, railY: number): { Vector3 }
+	local key = `{index}:{math.round(fromX)}`
 	local cached = paths[key]
 	if cached then
 		return cached
 	end
-	-- Étapes (studs) : sortie de la gare -> Grand-Rue -> contournement de la fontaine (est) -> porte.
+	-- Étapes (studs) : devant la gare -> Grand-Rue -> contournement de la fontaine (est) -> porte.
 	local doorZ, gateZ = TRAVEL.DoorMeters * S, TRAVEL.GateMeters * S
 	local plazaZ = ValleyTemplate.Village.PlazaCenter.Y * S
 	local detour, span = TRAVEL.PlazaDetourMeters * S, TRAVEL.PlazaDetourSpanMeters * S
 	local waypoints = {
-		Vector2.new(stationX, doorZ),
+		Vector2.new(fromX, doorZ),
 		Vector2.new(0, doorZ),
 		Vector2.new(0, plazaZ - span),
 		Vector2.new(detour, plazaZ - span / 2),
@@ -771,6 +978,48 @@ local function pathFor(index: number, origin: CFrame, stationX: number, railY: n
 	return points
 end
 
+-- Repères de l'Art de la 1re étape de la gare (repère de la vallée) : points de descente `Alight_*` (triés par nom)
+-- et sorties `Exit_*` ; nil, nil sans modèle de l'Art (greybox : sortie par la façade).
+local function stationMarks(index: number, origin: CFrame): ({ Vector3 }?, { Vector3 }?)
+	local valley = valleyModel(index)
+	local station = if valley then valley:FindFirstChild(World.StationName) else nil
+	local plates = if station then station:FindFirstChild(Village.FolderName) else nil
+	local model = if plates then plates:FindFirstChild("Plate_Station1") else nil
+	if model == nil then
+		return nil, nil
+	end
+	local function collect(prefix: string): { Vector3 }
+		local found = anchors(model, prefix)
+		table.sort(found, function(a: Instance, b: Instance): boolean
+			return a.Name < b.Name
+		end)
+		local list: { Vector3 } = {}
+		for _, anchor in found do
+			local at = worldPosition(anchor)
+			if at then
+				table.insert(list, origin:PointToObjectSpace(at))
+			end
+		end
+		return list
+	end
+	local alights, exits = collect("Alight_"), collect("Exit_")
+	if #alights == 0 or #exits == 0 then
+		return nil, nil
+	end
+	return alights, exits
+end
+
+local function nearest(list: { Vector3 }, to: Vector3): Vector3
+	local best, distance = list[1], math.huge
+	for _, at in list do
+		local d = (at - to).Magnitude
+		if d < distance then
+			best, distance = at, d
+		end
+	end
+	return best
+end
+
 local function buildWalker(color: Color3): Model
 	local model = Instance.new("Model")
 	model.Name = PREFIX .. "Traveller"
@@ -791,19 +1040,35 @@ local function onTrainArrived(index: number, origin: CFrame, stationX: number, r
 	end
 	local list = walkers[index] or {}
 	walkers[index] = list
-	local count = math.min(TRAVEL.Max - #list, TRAVEL.Base + VillageRules.StepsOwned(vg, "Station"))
+	-- C8 : aucun voyageur sans la 1re étape de la gare (TravellersAtStop = 0), même si un arrêt était signalé.
+	local count = math.min(TRAVEL.Max - #list, VillageRules.TravellersAtStop(vg, TRAVEL.Base, TRAVEL.Max))
 	if count <= 0 then
 		return
 	end
-	local path = pathFor(index, origin, stationX, railY)
+	local alights, exits = stationMarks(index, origin)
 	local lanes = { -2.5, 2.5, -1, 1 }
+	local existing = #list
 	for k = 1, count do
-		local lane = lanes[(#list + k - 1) % #lanes + 1]
+		local lane = lanes[(existing + k - 1) % #lanes + 1]
+		local offset = Vector3.new(lane, 0, lane * 0.5)
+		-- Quai de l'Art : descente au repère, sortie la plus proche, puis la rue (décalée en file) ; sinon la façade.
+		local route: { Vector3 } = {}
+		local fromX = stationX
+		if alights and exits then
+			local alight = alights[(existing + k - 1) % #alights + 1]
+			local exit = nearest(exits, alight)
+			table.insert(route, alight)
+			table.insert(route, exit)
+			fromX = exit.X
+		end
+		for _, at in streetPath(index, origin, fromX, railY) do
+			table.insert(route, at + offset)
+		end
 		local points: { Vector3 } = {}
 		local marks: { number } = {}
 		local total = 0
-		for p, at in path do
-			local world = origin:PointToWorldSpace(at + Vector3.new(lane, 0, lane * 0.5))
+		for p, at in route do
+			local world = origin:PointToWorldSpace(at)
 			if p > 1 then
 				total += (world - points[p - 1]).Magnitude
 			end
@@ -855,12 +1120,113 @@ local function stepWalkers(now: number, calm: boolean)
 	end
 end
 
--- ===== Cinématiques (accroche) =====
+-- ===== Cinématiques du village et bulle de Léa =====
 
--- Point d'accroche des cinématiques du village : "Open" (VillageOpened), "Complete" (25/25). Ne fait rien pour
--- l'instant : les scénarios seront écrits par le narrative-designer (VILLAGE.md §7), puis joués ici.
-function VillageLifeController.PlayMilestone(kind: Milestone)
+local function myValley(): Instance?
+	for index = 1, World.ValleyCount do
+		local valley = valleyModel(index)
+		if valley and valley:GetAttribute(VALLEY_ATTR.OwnerUserId) == player.UserId then
+			return valley
+		end
+	end
+	return nil
+end
+
+-- Moment calme : aucune cinématique, aucune fenêtre (gel), pas de menu ni de mode construction.
+local function quiet(): boolean
+	return not CinematicController.IsPlaying()
+		and not BuildController.IsPaused()
+		and not BuildController.IsMenuOpen()
+		and not BuildController.IsBuilding()
+end
+
+-- Bulle au-dessus de Léa (5 s, ce joueur seul) ; rien si elle n'est pas au guichet (pas embauchée).
+local function showLea(kind: Milestone)
+	local valley = myValley()
+	local station = if valley then valley:FindFirstChild(World.StationName) else nil
+	local found = if station then station:FindFirstChild(LEA_NAME) else nil
+	if found == nil or not found:IsA("Model") then
+		return
+	end
+	local lea = found :: Model
+	local body = largestPart(lea)
+	if body == nil then
+		return
+	end
+	local text = if kind == "Open" then Strings.Village.LeaOpen else Strings.Village.LeaComplete
+	local box, size = lea:GetBoundingBox()
+	local gui = Instance.new("BillboardGui")
+	gui.Name = PREFIX .. "LeaBubble"
+	gui.Adornee = body
+	gui.Size = UDim2.fromOffset(300, 64)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, box.Position.Y + size.Y / 2 - body.Position.Y + 2, 0)
+	gui.MaxDistance = 120
+	gui.LightInfluence = 0
+	gui.ResetOnSpawn = false
+	local label = Instance.new("TextLabel")
+	label.Name = "Text"
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundColor3 = Color3.fromRGB(250, 248, 242)
+	label.BackgroundTransparency = 0.05
+	label.TextColor3 = Color3.fromRGB(40, 36, 32)
+	label.Font = Enum.Font.GothamMedium
+	label.TextScaled = true
+	label.TextWrapped = true
+	label.Text = text
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 14)
+	corner.Parent = label
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 12)
+	padding.PaddingRight = UDim.new(0, 12)
+	padding.PaddingTop = UDim.new(0, 6)
+	padding.PaddingBottom = UDim.new(0, 6)
+	padding.Parent = label
+	label.Parent = gui
+	gui.Parent = folder
+	task.delay(LEA_SHOW_SECONDS, function()
+		gui:Destroy()
+	end)
+end
+
+-- Au prochain moment calme, au moins LEA_AFTER_SECONDS après la cinématique (jouée, passée ou désactivée).
+local function requestLea(kind: Milestone)
+	leaPending = kind
+	local doneAt = os.clock()
+	task.spawn(function()
+		local deadline = doneAt + LEA_WAIT_MAX
+		while os.clock() < deadline and leaPending == kind do
+			local since = math.min(CinematicController.SecondsSinceLastEnded(), os.clock() - doneAt)
+			if since >= LEA_AFTER_SECONDS and quiet() then
+				leaPending = nil
+				local ok, err = pcall(showLea, kind)
+				if not ok then
+					warn(`[VillageLife] Bulle de Léa : {err}`)
+				end
+				return
+			end
+			task.wait(1)
+		end
+		if leaPending == kind then
+			leaPending = nil
+		end
+	end)
+end
+
+-- "Open" (VillageOpened) ; "Complete" (25e achat, `plateId` = plaque achetée) : cinématique du village
+-- (CinematicController.PlayMilestone : version choisie selon le réglage, sans caméra si le village n'est pas chargé),
+-- puis bulle de Léa.
+function VillageLifeController.PlayMilestone(kind: Milestone, plateId: string?)
 	lastMilestone = kind
+	task.spawn(function()
+		if kind == "Complete" then
+			task.wait(COMPLETE_DELAY)
+			VillageScene.SetLast(plateId)
+		end
+		CinematicController.PlayMilestone(if kind == "Open" then "VillageOpen" else "VillageComplete", function()
+			requestLea(kind)
+		end)
+	end)
 end
 
 -- ===== Debug =====
@@ -880,6 +1246,7 @@ function VillageLifeController.GetDebug(): { [string]: any }
 		travellers = travellers,
 		lamps = LAMP_COUNT,
 		milestone = lastMilestone,
+		leaPending = leaPending,
 	}
 end
 
@@ -906,7 +1273,11 @@ function VillageLifeController.Start()
 		if event.kind == "VillageOpened" then
 			VillageLifeController.PlayMilestone("Open")
 		elseif event.kind == "VillagePlate" and event.count == VillageRules.PlateCount then
-			VillageLifeController.PlayMilestone("Complete")
+			-- « Le village renaît » au 25e achat, quel qu'il soit (pas forcément la plaque 25).
+			VillageLifeController.PlayMilestone(
+				"Complete",
+				if typeof(event.plate) == "string" then event.plate else nil
+			)
 		end
 	end)
 	if not okEvent then

@@ -111,6 +111,8 @@ local function textGroup(sequenceId: string): string
 		return "Opening"
 	elseif string.sub(sequenceId, 1, 6) == "Summit" then
 		return "Summit"
+	elseif string.sub(sequenceId, 1, 7) == "Village" then
+		return "Village"
 	end
 	return "Notebook"
 end
@@ -128,7 +130,7 @@ local function makeText(group: string): (key: string) -> string
 	end
 end
 
--- ===== Sons (seulement ceux déjà relevés dans UI/FeedbackSounds) =====
+-- ===== Sons (ceux déjà relevés dans UI/FeedbackSounds, ou un identifiant « rbxassetid:// » de CinematicShots) =====
 
 local function playCue(name: string)
 	local keys = CinematicShots.Sounds[name]
@@ -136,9 +138,10 @@ local function playCue(name: string)
 		return
 	end
 	for _, key in keys do
-		local id = (FeedbackSounds :: any)[key]
-		if typeof(id) == "string" and id ~= "" then
-			local tuning: { volume: number, pitch: number }? = FeedbackSounds.Tuning[key]
+		local direct = string.sub(key, 1, 13) == "rbxassetid://"
+		local id = if direct then key else (FeedbackSounds :: any)[key]
+		if typeof(id) == "string" and id ~= "" and id ~= "rbxassetid://" then
+			local tuning: { volume: number, pitch: number }? = if direct then nil else FeedbackSounds.Tuning[key]
 			local sound = Instance.new("Sound")
 			sound.SoundId = id
 			sound.Volume = 0.6 * (if tuning then tuning.volume else 1)
@@ -525,6 +528,11 @@ function SequencePlayer.ShowBanner(text: string, seconds: number, fadeFromBlack:
 		end,
 		hide = function() end, -- la bannière s'efface seule (fondu de 0,3 s à la fin de `seconds`)
 	})
+end
+
+-- Joue un repère sonore (CinematicShots.Sounds) hors séquence : versions « désactivées » (sifflet lointain).
+function SequencePlayer.PlayCue(name: string)
+	playCue(name)
 end
 
 function SequencePlayer.SkipButton(): TextButton?

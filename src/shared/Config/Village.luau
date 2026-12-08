@@ -28,7 +28,11 @@ export type VillageLook = {
 }
 
 export type TrainConfig = {
-	Asset: string, -- modèle de l'Art (s'il manque : locomotive et voitures grises)
+	-- Modèles de l'Art (docs/reports/import-village-train-2026-12-08.md) : pivot au milieu des bogies, au haut du rail,
+	-- LookVector = sens de la marche ; attribut HalfLength (pivots chaînés à HalfLength(avant) + HalfLength(arrière),
+	-- jeu 0). S'il en manque un : locomotive et voitures grises.
+	LocoAsset: string,
+	CarAsset: string,
 	PeriodSeconds: number, -- un passage toutes les 90 s
 	StopSeconds: number, -- arrêt si la gare existe (étape 1)
 	SpeedStuds: number, -- vitesse de croisière (studs/s)
@@ -82,9 +86,9 @@ end
 local PLATES: { [string]: VillageLook } = {
 	Gate = look("Rise", {
 		piece("Gate", nil, {
-			box(-14, 7, 0, 4, 14, 6, WOOD),
-			box(14, 7, 0, 4, 14, 6, WOOD),
-			box(0, 12.5, 0, 32, 3, 8, ROOF),
+			box(-16, 7, 0, 4, 14, 6, WOOD),
+			box(16, 7, 0, 4, 14, 6, WOOD),
+			box(0, 12.5, 0, 36, 3, 8, ROOF),
 		}),
 	}),
 	Station1 = look("Rise", {
@@ -94,9 +98,16 @@ local PLATES: { [string]: VillageLook } = {
 	Station3 = look("Drop", {
 		piece("Station_3", nil, { box(0, 23, -4, 6, 10, 6, ROOF), box(0, 12, 8, 40, 1, 12, ICE) }),
 	}),
-	Shop1 = look("Rise", { piece("Shop", nil, { box(0, 8, 0, 22, 16, 18, WOOD) }) }),
-	Shop2 = look("Rise", { piece("Shop", nil, { box(0, 8, 0, 22, 16, 18, WOOD) }) }),
-	Shop3 = look("Rise", { piece("Shop", nil, { box(0, 8, 0, 22, 16, 18, WOOD) }) }),
+	-- Boutiques : maison commune MET_Village_Shop + vitrine propre à chaque plaque, au même pivot (fiche de l'Art).
+	Shop1 = look("Rise", {
+		piece("Shop", nil, { box(0, 8, 0, 22, 16, 18, WOOD) }),
+		piece("ShopVitrine_Souvenirs", nil, {}),
+	}),
+	Shop2 = look("Rise", { piece("Shop", nil, { box(0, 8, 0, 22, 16, 18, WOOD) }), piece("ShopVitrine_Ski", nil, {}) }),
+	Shop3 = look("Rise", {
+		piece("Shop", nil, { box(0, 8, 0, 22, 16, 18, WOOD) }),
+		piece("ShopVitrine_Cheese", nil, {}),
+	}),
 	Lodge1 = look("Rise", { piece("Lodge", nil, { box(0, 10, 0, 22, 20, 22, WOOD) }) }),
 	Lodge2 = look("Rise", { piece("Lodge", nil, { box(0, 10, 0, 22, 20, 22, WOOD) }) }),
 	Lodge3 = look("Rise", { piece("Lodge", nil, { box(0, 10, 0, 22, 20, 22, WOOD) }) }),
@@ -178,10 +189,11 @@ local Village = {
 		box(0, 26.15, 1.75, 18, 8.3, 4.5, STONE),
 	}),
 	-- Voie (greybox, décor : 2 rails le long de Sculpt.RailFrom -> RailTo) tant que MET_Village_TrackTunnel manque.
-	RailGauge = 5, -- studs entre les rails
+	RailGauge = 4, -- studs entre les rails (écartement des modèles du train de l'Art, attribut Gauge)
 	RailSize = Vector2.new(0.6, 0.6), -- section d'un rail (studs)
 	Train = table.freeze({
-		Asset = "Village/MET_Village_Train",
+		LocoAsset = "Village/MET_Village_Train_Loco",
+		CarAsset = "Village/MET_Village_Train_Car",
 		PeriodSeconds = 90,
 		StopSeconds = 12,
 		SpeedStuds = 25,
@@ -193,26 +205,19 @@ local Village = {
 		PhasePerValley = 13,
 		LocoSize = Vector3.new(10, 10, 16),
 		CarSize = Vector3.new(10, 8.5, 14),
-		Gap = 1.5,
+		Gap = 1.5, -- greybox seulement (modèles de l'Art : 0)
 	}) :: TrainConfig,
 	PlaceholderColor = GREY,
+	-- Cinématiques « Le village se réveille » / « Le village renaît » (CINEMATIQUES_VILLAGE §5.1) : pendant ce temps
+	-- après VillageOpened et après le 25e achat, le SERVEUR refuse achats et déplacements du village ("Busy"), comme
+	-- le sommet (fenêtre fixe : le serveur ne sait pas si le client a passé la cinématique).
+	CinematicLockSeconds = 12, -- 8 s + attente de la « sortie de neige » (≈ 1,9 s, VillageLifeController) + chargement
 	-- Effets vivants (VILLAGE.md §3.1 dernière colonne, §6, §10 ; lot 2) : CLIENT seul (VillageLifeController), aucun
 	-- réseau. Repères de l'Art (§9) : `Sign` (enseigne), `Smoke_*` (fumée), `Lights_*` (lumières chaudes),
 	-- `Garland*` (guirlandes du sapin), `ShuttersClosed` / `ShuttersOpen` (maison endormie) ; sans eux, repli greybox.
 	Life = table.freeze({
 		ShowSeconds = 10, -- l'effet vivant d'un achat se joue dans les 10 s
-		-- Enseignes (DEC-050 : noms communs, aucune marque) posées en SurfaceGui par le jeu, par plaque.
-		Signs = table.freeze({
-			Station2 = "Gare",
-			Shop1 = "Boutique",
-			Shop2 = "Boutique",
-			Shop3 = "Boutique",
-			Cafe = "Café",
-			Rescue = "Secours",
-			Resto1 = "Restaurant",
-			Rink1 = "Patinoire",
-			Inn3 = "Auberge",
-		}) :: { [string]: string },
+		-- Enseignes : textes dans Strings.Village.Signs (ui-ux, clé = plaque qui pose l'enseigne), posées en SurfaceGui.
 		SignSize = Vector2.new(10, 2.4), -- studs (repli sans repère `Sign` : en haut de la façade)
 		SignTextColor = WARM,
 		SignBackColor = Color3.fromRGB(58, 44, 34),
@@ -245,6 +250,10 @@ local Village = {
 			Igloo2 = true,
 		}) :: { [string]: boolean },
 		WarmColor = WARM,
+		-- « Chez Mamie Jo » (CINEMATIQUES_VILLAGE C5, décision du Studio Director) : une seule fenêtre chaude, dès le
+		-- début, dans la maison endormie la plus proche de la place (ValleyTemplate.Village.Houses[6], (48 ; -245)) ;
+		-- lueur seule (ni fumée ni volets), client seul, 0 octet, hors du compte des maisons réveillées.
+		GrandmaHouse = 6,
 		MaxLights = 24, -- PointLight par village (§10), sans ombre
 		MaxEmitters = 8, -- émetteurs de particules par village (§10)
 		LightRange = 14, -- studs (≤ 16, §10)
@@ -272,7 +281,7 @@ local Village = {
 			SpeedStuds = 12,
 			SpawnGapSeconds = 0.8,
 			CutStuds = 400,
-			DoorMeters = -334, -- z de la sortie : 2,4 m devant la façade de la gare (site à -342 m, 28 studs de fond : -336,4 m)
+			DoorMeters = -342, -- z de la sortie : 2,2 m devant la façade de la gare (site à -349,8 m, 28 studs de fond : -344,2 m)
 			GateMeters = -132, -- z où ils disparaissent (porte du village, -130 m)
 			-- Place ronde : contournement de la fontaine (x = 0) par x = +5,5 m, entre la fontaine et le kiosque, de
 			-- 12 m avant à 12 m après son centre (ValleyTemplate.Village.PlazaCenter).
@@ -299,8 +308,7 @@ assert(
 local life = Village.Life
 assert(life.MaxLights <= 24 and life.MaxEmitters <= 8 and life.LightRange <= 16, "[Config.Village] budgets du §10")
 assert(life.SmokeRate <= 10 and life.Travellers.Max <= 4, "[Config.Village] fumée ≤ 10 / s, voyageurs ≤ 4")
-for id in life.Signs do
-	assert(PLATES[id] ~= nil, `[Config.Village] enseigne d'une plaque inconnue : {id}`)
-end
+assert(life.GrandmaHouse >= 1 and life.GrandmaHouse <= 12, "[Config.Village] maison de Mamie Jo : 1..12")
+assert(Village.CinematicLockSeconds >= 8, "[Config.Village] verrou ≥ durée des cinématiques (8 s)")
 
 return table.freeze(Village)

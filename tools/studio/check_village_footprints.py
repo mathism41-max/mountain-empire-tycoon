@@ -23,6 +23,10 @@ Contrôles (vrais pour TOUTES les combinaisons de sites A / B) :
    src/shared/Config/EconomyVillage.luau (même identifiant au même rang).
 8. Voyageurs du train (lot 2, Config/Village.Life.Travellers) : sortie devant la façade de chaque gare, chemin
    (gare -> Grand-Rue -> porte, ±1 m de couloir) hors de toute emprise sauf la gare, porte dans la rue.
+9. Enseignes (lot 3) : clés de Strings.Village.Signs (ui-ux) = identifiants de plaques ; plus de Signs dans
+   Config/Village.Life.
+10. Gare (lot 3, modèle de l'Art MET_Village_Station_1 : axe de la voie à TRACK_AXIS_STUDS du pivot, côté quai) : le
+   quai de chaque site longe la voie (Sculpt.RailFrom.Y), à 0,5 m près.
 """
 
 import math
@@ -39,6 +43,7 @@ LOOK = os.path.join(ROOT, "src", "shared", "Config", "Village.luau")
 LANE_METERS = 1.0  # couloir des voyageurs (±2,5 studs)
 S = 2.5  # studs par mètre
 EXIT_METERS = 3
+TRACK_AXIS_STUDS = 20.4  # repère TrackAxis de MET_Village_Station_1 (fiche import-village-station-1-2026-12-08)
 NUM = r"(-?[\d.]+)"
 
 
@@ -271,6 +276,25 @@ def main():
             for other, b2, s2 in sites:
                 if b2 not in ("Station", "Gate", "Lights") and overlap(seg, s2["rect"]):
                     problems.append(f"8. {name} : chemin des voyageurs ({ax}, {az}) -> ({bx}, {bz}) dans {other}")
+    # 9. Enseignes : textes dans Strings.Village.Signs, clés = plaques.
+    signs_block = block(read(STRINGS), "Signs = {", "}").split("{", 1)[1]
+    sign_ids = re.findall(r"^\s*(\w+)\s*=", signs_block, re.M)
+    if not sign_ids:
+        problems.append("9. Strings.Village.Signs vide ou introuvable")
+    for sid in sign_ids:
+        if sid not in plate_ids:
+            problems.append(f"9. Strings.Village.Signs.{sid} : pas une plaque")
+    if re.search(r"^\s*Signs\s*=", read(LOOK), re.M):
+        problems.append("9. Config/Village contient encore Signs (textes dans Strings.Village.Signs)")
+    # 10. Quai de la gare le long de la voie.
+    rail_z = vector2(read(TEMPLATE), "RailFrom")[1]
+    for name, building, s in sites:
+        if building != "Station":
+            continue
+        fx, fz = facade(s["rot"])
+        quay_z = s["z"] - fz * TRACK_AXIS_STUDS / S  # le quai est à l'opposé de la façade
+        if abs(quay_z - rail_z) > 0.5:
+            problems.append(f"10. {name} : axe de la voie du modèle à z = {quay_z:.2f} m, voie à {rail_z} m")
     if verbose:
         print(f"  ordre de l'onglet Village : {order}")
         print(f"  voyageurs : sortie z = {door_z} m, porte z = {gate_z} m")
@@ -290,7 +314,7 @@ def main():
         return 1
     print(
         "[village] OK : aucun chevauchement, rue et place libres, tout sur les terrasses, miroir de la simulation, "
-        "ordre de l'onglet Village, chemin des voyageurs"
+        "ordre de l'onglet Village, chemin des voyageurs, enseignes, quai de la gare"
     )
     return 0
 
