@@ -486,6 +486,9 @@ LOT_TXT = {"P1": "P1 — objets du prototype", "P2": "P2 — ambiance de station
            "P8": "P8 — construction encadrée B6 : les 4 petits endroits (point photo, casiers, luge des enfants, vin chaud)",
            "P9": "P9 — PNJ modélisés : 4 archétypes de visiteurs (skieur, enfant, touriste, expert) et Léa à l'accueil",
            "V1": "V1 — paliers visuels (DEC-056) : versions 2 des petits endroits, du panneau d'accueil et du garage, garage v3, fanions v1 à v3",
+           "V10": "V1-0 — contenu V1 (DEC-066) : école de ski, terrain des débutants, bar d'altitude, cabane dans les arbres, "
+                  "hôtel (étapes de chantier, boîte commune `_Anchor` ; fiches d'import dans `docs/reports/import-v1-*.md`), "
+                  "moniteur et inspecteur du Guide des Neiges",
            "GC": "GC — grand chalet du sommet (DEC-057) : blocs 1 à 3, échafaudage et tas (`tools/blender/model_summit_chalet.py` ; "
                  "taille des blocs = géométrie visible, boîte d'import commune 64 × 48 × 48)"}
 

@@ -156,6 +156,25 @@ Taille attendue dans Studio = X × Y (hauteur) × Z, en studs (1 stud = 0,28 m).
 | Fanions, version 2 (bois et détails) | `MET_Decor_Bunting_A_Look2` | 272 / 400 | 6 | 12,0 × 6,8 × 2,0 | [bunting_look2_FICHE.md](decor/bunting_look2_FICHE.md) | OK |
 | Panneau d'accueil, version 2 (bois et détails) | `MET_Sign_Welcome_A_Look2` | 478 / 800 | 8 | 9,0 × 9,54 × 2,26 | [welcome_sign_look2_FICHE.md](signage/welcome_sign_look2_FICHE.md) | OK |
 
+## V1-0 — contenu V1 (DEC-066) : école de ski, terrain des débutants, bar d'altitude, cabane dans les arbres, hôtel (étapes de chantier, boîte commune `_Anchor` ; fiches d'import dans `docs/reports/import-v1-*.md`), moniteur et inspecteur du Guide des Neiges (14 objets)
+
+| Objet | Modèle | Triangles / budget | MeshParts | Size Studio (studs) | Fiche | Contrôle |
+|---|---|---|---|---|---|---|
+| PNJ : inspecteur du Guide des Neiges, version provisoire (manteau, chapeau, carnet rouge) | `MET_NPC_Inspector_A` | 2460 / 2500 | 11 | 3,03 × 5,56 × 5,3 | [npc_inspector_FICHE.md](characters/npc_inspector_FICHE.md) | OK |
+| PNJ : moniteur de l'école de ski (veste bleue, emblème) | `MET_NPC_Instructor_A` | 2296 / 2500 | 10 | 3,03 × 5,41 × 5,6 | [npc_instructor_FICHE.md](characters/npc_instructor_FICHE.md) | OK |
+| École de ski, étape 1 : fondations, plancher, poteaux (chantier) | `MET_School_Building_1` | 1176 / 3500 | 11 | 48,0 × 30,0 × 40,0 | [import-v1-school-2026-12-08.md](../../docs/reports/import-v1-school-2026-12-08.md) | OK |
+| École de ski, étape 2 : chalet, casiers à skis, drapeaux | `MET_School_Building_2` | 2060 / 4000 | 16 | 48,0 × 30,0 × 40,0 | [import-v1-school-2026-12-08.md](../../docs/reports/import-v1-school-2026-12-08.md) | OK |
+| École de ski, étape 3 : toit, balcon, enseigne vierge, mât de rassemblement | `MET_School_Building_3` | 2309 / 4000 | 22 | 48,0 × 30,0 × 40,0 | [import-v1-school-2026-12-08.md](../../docs/reports/import-v1-school-2026-12-08.md) | OK |
+| Terrain des débutants : butte damée 100 × 150 studs, balisage vert, arches | `MET_School_Ground_A` | 3796 / 4000 | 14 | 100,0 × 14,0 × 150,0 | [import-v1-beginner-2026-12-08.md](../../docs/reports/import-v1-beginner-2026-12-08.md) | OK |
+| Tapis roulant des débutants (120 studs, galerie d'arceaux) | `MET_School_Carpet_A` | 2100 / 2500 | 9 | 11,0 × 14,0 × 134,0 | [import-v1-beginner-2026-12-08.md](../../docs/reports/import-v1-beginner-2026-12-08.md) | OK |
+| Bar d'altitude, étape 1 : terrasse, comptoir, parasols repliés | `MET_AltBar_1` | 1682 / 3000 | 11 | 32,0 × 22,0 × 24,0 | [import-v1-altbar-2026-12-08.md](../../docs/reports/import-v1-altbar-2026-12-08.md) | OK |
+| Bar d'altitude, étape 2 : chalet à guichet, poêle, braseros | `MET_AltBar_2` | 2444 / 4500 | 20 | 32,0 × 22,0 × 24,0 | [import-v1-altbar-2026-12-08.md](../../docs/reports/import-v1-altbar-2026-12-08.md) | OK |
+| Cabane dans les arbres, étape 1 : 3 sapins porteurs, plateforme, échelle de corde | `MET_Treehouse_1` | 2548 / 3500 | 17 | 24,0 × 46,0 × 24,0 | [import-v1-treehouse-2026-12-08.md](../../docs/reports/import-v1-treehouse-2026-12-08.md) | OK |
+| Cabane dans les arbres, étape 2 : cabane visitable, toit enneigé, lanterne, coffre | `MET_Treehouse_2` | 2220 / 3500 | 16 | 24,0 × 46,0 × 24,0 | [import-v1-treehouse-2026-12-08.md](../../docs/reports/import-v1-treehouse-2026-12-08.md) | OK |
+| Hôtel, étape 1 : rez de pierre, perron, grue à tour (chantier) | `MET_Hotel_1` | 4332 / 6500 | 17 | 64,0 × 66,0 × 44,0 | [import-v1-hotel-2026-12-08.md](../../docs/reports/import-v1-hotel-2026-12-08.md) | OK |
+| Hôtel, étape 2 : deux étages de bois, balcons, charpente apparente | `MET_Hotel_2` | 4812 / 8000 | 8 | 64,0 × 66,0 × 44,0 | [import-v1-hotel-2026-12-08.md](../../docs/reports/import-v1-hotel-2026-12-08.md) | OK |
+| Hôtel, étape 3 : toit enneigé, porche, enseigne vierge, valises, terrasse | `MET_Hotel_3` | 5934 / 9000 | 19 | 64,0 × 66,0 × 44,0 | [import-v1-hotel-2026-12-08.md](../../docs/reports/import-v1-hotel-2026-12-08.md) | OK |
+
 ## GC — grand chalet du sommet (DEC-057) : blocs 1 à 3, échafaudage et tas (`tools/blender/model_summit_chalet.py` ; taille des blocs = géométrie visible, boîte d'import commune 64 × 48 × 48) (6 objets)
 
 | Objet | Modèle | Triangles / budget | MeshParts | Size Studio (studs) | Fiche | Contrôle |

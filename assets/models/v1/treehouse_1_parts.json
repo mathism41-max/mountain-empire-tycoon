@@ -1,0 +1,64 @@
+{
+ "name": "MET_Treehouse_1",
+ "triangles": 2548,
+ "parts": {
+  "MET_Treehouse_1_Anchor": 8,
+  "MET_Treehouse_1_Bark": 192,
+  "MET_Treehouse_1_Fir": 330,
+  "MET_Treehouse_1_Iron": 218,
+  "MET_Treehouse_1_Light": 12,
+  "MET_Treehouse_1_Rope": 64,
+  "MET_Treehouse_1_Snow": 420,
+  "MET_Treehouse_1_SnowShade": 140,
+  "MET_Treehouse_1_Stone": 44,
+  "MET_Treehouse_1_Timber": 564,
+  "MET_Treehouse_1_WoodDark": 12,
+  "MET_Treehouse_1_WoodLight": 228,
+  "MET_Treehouse_1_Worksite_Iron": 68,
+  "MET_Treehouse_1_Worksite_Rope": 24,
+  "MET_Treehouse_1_Worksite_Snow": 44,
+  "MET_Treehouse_1_Worksite_Timber": 72,
+  "MET_Treehouse_1_Worksite_WoodLight": 108
+ },
+ "size_studio": [
+  24.0,
+  46.0,
+  24.0
+ ],
+ "markers": {
+  "Lights_1": [
+   -6.8,
+   16.35,
+   -3.4
+  ],
+  "LadderBottom": [
+   6.6,
+   0.0,
+   -6.2
+  ],
+  "LadderTop": [
+   6.6,
+   11.0,
+   -3.6
+  ],
+  "Platform": [
+   -1.0,
+   11.0,
+   -2.4
+  ]
+ },
+ "colliders": [
+  "Trunk_1",
+  "Trunk_2",
+  "Trunk_3",
+  "Stilt",
+  "Deck",
+  "Rail_B",
+  "Rail_L",
+  "Rail_R",
+  "Rail_F1",
+  "Rail_F2",
+  "LadderTruss"
+ ],
+ "date": "2026-12-08"
+}

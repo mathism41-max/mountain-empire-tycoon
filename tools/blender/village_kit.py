@@ -26,6 +26,7 @@ TODAY = datetime.date.today().isoformat()
 VILLAGE_KEYS = {
     "Cream": ("E6DCC3", "SmoothPlastic", 0.45, 0.0, True, "peinture creme des voitures du petit train"),
     "Ice": ("B4D7EC", "Ice", 0.12, 0.0, True, "glace : fontaine gelee, patinoire, bar de glace"),
+    "Rope": ("9C8560", "Fabric", 0.95, 0.0, False, "corde de chanvre : echelle de corde, palan (cabane dans les arbres, V1-0)"),
 }
 for _k, _v in VILLAGE_KEYS.items():
     K.PALETTE.setdefault(_k, _v)
@@ -306,13 +307,14 @@ def frv(p, n=2):
 
 class Cols(list):
     """Parts de collision (studs Blender). rotz : rotation autour de Z Blender (= Y Roblox) ; rotx : autour de X ;
-    roty : autour de Y Blender (= -Z Roblox), ajoute pour les talus lateraux (lot V1-0)."""
-    def add(self, name, mn, mx, rotz=0.0, rotx=0.0, roty=0.0):
+    roty : autour de Y Blender (= -Z Roblox), ajoute pour les talus lateraux (lot V1-0).
+    truss=True : TrussPart (grimpable par l'avatar ; tailles multiples de 2 studs), echelle de la cabane (lot V1-0)."""
+    def add(self, name, mn, mx, rotz=0.0, rotx=0.0, roty=0.0, truss=False):
         mn, mx = Vector(mn), Vector(mx)
-        self.append(dict(name=name, c=(mn + mx) / 2, size=mx - mn, rotz=rotz, rotx=rotx, roty=roty))
+        self.append(dict(name=name, c=(mn + mx) / 2, size=mx - mn, rotz=rotz, rotx=rotx, roty=roty, truss=truss))
 
-    def add_c(self, name, c, size, rotz=0.0, rotx=0.0, roty=0.0):
-        self.append(dict(name=name, c=Vector(c), size=Vector(size), rotz=rotz, rotx=rotx, roty=roty))
+    def add_c(self, name, c, size, rotz=0.0, rotx=0.0, roty=0.0, truss=False):
+        self.append(dict(name=name, c=Vector(c), size=Vector(size), rotz=rotz, rotx=rotx, roty=roty, truss=truss))
 
     def luau(self):
         out = []
@@ -320,7 +322,7 @@ class Cols(list):
             rot = (Matrix.Rotation(b["rotz"], 3, "Z") @ Matrix.Rotation(b["rotx"], 3, "X")
                    @ Matrix.Rotation(b.get("roty", 0.0), 3, "Y"))
             s = b["size"]
-            out.append((b["name"], rb_cf(b["c"], rot), (s.x, s.z, s.y)))
+            out.append((b["name"], rb_cf(b["c"], rot), (s.x, s.z, s.y), b.get("truss", False)))
         return out
 
 
@@ -357,15 +359,16 @@ def write_finish(path, title, models, script_name):
           ] + [f"\t{k} = {{ color = \"{v[0]}\", material = Enum.Material.{v[1]} }}," for k, v in VILLAGE_KEYS.items()] + [
           "}",
           "",
-          "type Box = { name: string, cf: CFrame, size: Vector3 }",
+          "type Box = { name: string, cf: CFrame, size: Vector3, truss: boolean? }",
           "type Spec = { colliders: { Box }, markers: { [string]: CFrame }, hidden: { string }, sleepGlass: boolean,",
           "\tattrs: { [string]: any }, transp: { [string]: number } }",
           "local SPECS: { [string]: Spec } = {"]
     for m in models:
         L.append(f"\t{m['name']} = {{")
         L.append("\t\tcolliders = {")
-        for name, c, s in m["cols"].luau():
-            L.append(f"\t\t\t{{ name = \"{name}\", cf = CFrame.new({c}), size = Vector3.new({s[0]:.3f}, {s[1]:.3f}, {s[2]:.3f}) }},")
+        for name, c, s, truss in m["cols"].luau():
+            tr = ", truss = true" if truss else ""
+            L.append(f"\t\t\t{{ name = \"{name}\", cf = CFrame.new({c}), size = Vector3.new({s[0]:.3f}, {s[1]:.3f}, {s[2]:.3f}){tr} }},")
         L.append("\t\t},")
         L.append("\t\tmarkers = {")
         for nm, (p, look) in m["markers"].items():
@@ -456,7 +459,7 @@ def write_finish(path, title, models, script_name):
           "\t\tlocal folder = Instance.new(\"Folder\")",
           "\t\tfolder.Name = \"Colliders\"",
           "\t\tfor _, b in spec.colliders do",
-          "\t\t\tlocal p = Instance.new(\"Part\")",
+          "\t\t\tlocal p: BasePart = if b.truss then Instance.new(\"TrussPart\") else Instance.new(\"Part\")",
           "\t\t\tp.Name = b.name",
           "\t\t\tp.Anchored = true",
           "\t\t\tp.CanCollide = true",

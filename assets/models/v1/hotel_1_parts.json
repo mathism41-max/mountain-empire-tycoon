@@ -1,0 +1,88 @@
+{
+ "name": "MET_Hotel_1",
+ "triangles": 4332,
+ "parts": {
+  "MET_Hotel_1_Anchor": 8,
+  "MET_Hotel_1_Concrete": 88,
+  "MET_Hotel_1_Glass": 168,
+  "MET_Hotel_1_Iron": 252,
+  "MET_Hotel_1_Light": 24,
+  "MET_Hotel_1_Snow": 232,
+  "MET_Hotel_1_SnowShade": 80,
+  "MET_Hotel_1_Stone": 260,
+  "MET_Hotel_1_Timber": 204,
+  "MET_Hotel_1_WoodDark": 192,
+  "MET_Hotel_1_WoodLight": 444,
+  "MET_Hotel_1_Worksite_Concrete": 256,
+  "MET_Hotel_1_Worksite_GlassDark": 12,
+  "MET_Hotel_1_Worksite_Iron": 24,
+  "MET_Hotel_1_Worksite_Steel": 84,
+  "MET_Hotel_1_Worksite_WoodLight": 72,
+  "MET_Hotel_1_Worksite_Yellow": 1932
+ },
+ "size_studio": [
+  64.0,
+  66.0,
+  44.0
+ ],
+ "markers": {
+  "Lights_1": [
+   -20.6,
+   7.675,
+   -9.9
+  ],
+  "Lights_2": [
+   20.6,
+   7.675,
+   -9.9
+  ],
+  "Scaffold_1": [
+   -24.92,
+   0.0,
+   11.0
+  ],
+  "Scaffold_2": [
+   -24.92,
+   0.0,
+   3.0
+  ],
+  "Scaffold_3": [
+   -8.0,
+   0.0,
+   20.12
+  ],
+  "Scaffold_4": [
+   4.0,
+   0.0,
+   20.12
+  ],
+  "Pile_1": [
+   -24.0,
+   0.0,
+   -15.5
+  ],
+  "Pile_2": [
+   24.0,
+   0.0,
+   -15.5
+  ],
+  "Door": [
+   0.0,
+   0.0,
+   -14.8
+  ],
+  "CraneHook": [
+   -4.0,
+   25.6,
+   16.5
+  ]
+ },
+ "colliders": [
+  "CraneBase",
+  "CraneMast",
+  "Ground",
+  "Porch",
+  "Step"
+ ],
+ "date": "2026-12-08"
+}

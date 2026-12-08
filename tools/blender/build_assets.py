@@ -2,7 +2,7 @@
 # Proprietaire : art-blender-artist.
 # Usage (headless) :
 #   blender --background --factory-startup --python tools/blender/build_assets.py -- <racine_projet> [selection...] [--no-render]
-#   selection : identifiants (ex. rental_l1 fir_m), lots (P1 a P9, V1) ou "all" (defaut : all).
+#   selection : identifiants (ex. rental_l1 fir_m), lots (P1 a P9, V1, V10) ou "all" (defaut : all).
 # Pour chaque asset : assets/blender/<famille>/<id>.blend, assets/models/<famille>/<id>.fbx,
 #   <id>_preview.png, <id>_FICHE.md, puis relecture du FBX dans une scene vide (triangles, dimensions).
 # Sortie : une ligne "ASSET_REPORT {json}" par asset et assets/models/catalog.json (fusionne).
@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import met_kit as K
-for mod in ("assets_p1", "assets_p2", "assets_p3", "assets_p4", "assets_p5", "assets_p6", "assets_p7", "assets_p8", "assets_p9", "assets_v1"):
+for mod in ("assets_p1", "assets_p2", "assets_p3", "assets_p4", "assets_p5", "assets_p6", "assets_p7", "assets_p8", "assets_p9", "assets_v1", "assets_v1npc"):
     if os.path.exists(os.path.join(HERE, mod + ".py")):
         __import__(mod)
 
@@ -26,7 +26,7 @@ ids = []
 for s in sel:
     if s == "all":
         ids += list(K.REGISTRY)
-    elif s in ("P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "V1"):
+    elif s in ("P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "V1", "V10"):
         ids += [k for k, v in K.REGISTRY.items() if v["lot"] == s]
     elif s in K.REGISTRY:
         ids.append(s)

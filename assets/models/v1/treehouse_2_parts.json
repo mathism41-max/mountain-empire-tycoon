@@ -1,0 +1,90 @@
+{
+ "name": "MET_Treehouse_2",
+ "triangles": 2220,
+ "parts": {
+  "MET_Treehouse_2_Anchor": 8,
+  "MET_Treehouse_2_Bark": 180,
+  "MET_Treehouse_2_Fabric": 12,
+  "MET_Treehouse_2_Glass": 24,
+  "MET_Treehouse_2_GlassDark": 12,
+  "MET_Treehouse_2_Iron": 450,
+  "MET_Treehouse_2_Leather": 36,
+  "MET_Treehouse_2_Light": 36,
+  "MET_Treehouse_2_Roof": 88,
+  "MET_Treehouse_2_Rust": 36,
+  "MET_Treehouse_2_Snow": 298,
+  "MET_Treehouse_2_SnowShade": 168,
+  "MET_Treehouse_2_Timber": 492,
+  "MET_Treehouse_2_White": 56,
+  "MET_Treehouse_2_WoodDark": 152,
+  "MET_Treehouse_2_WoodLight": 172
+ },
+ "size_studio": [
+  24.0,
+  46.0,
+  24.0
+ ],
+ "markers": {
+  "Lights_2": [
+   2.9,
+   15.725,
+   -1.55
+  ],
+  "Lights_3": [
+   -1.8,
+   16.25,
+   4.1
+  ],
+  "Smoke_1": [
+   -4.7,
+   25.3,
+   6.2
+  ],
+  "Chest": [
+   1.4,
+   12.3,
+   5.05
+  ],
+  "Cocoa": [
+   -3.7,
+   14.2,
+   3.2
+  ],
+  "Spawn": [
+   0.4,
+   11.0,
+   -2.6
+  ],
+  "Door": [
+   0.4,
+   11.0,
+   -1.1
+  ],
+  "InsideZone": [
+   -1.0,
+   14.75,
+   3.7
+  ]
+ },
+ "colliders": [
+  "WallF_1",
+  "WallF_2",
+  "WallF_3",
+  "WallF_4",
+  "WallF_5",
+  "WallF_6",
+  "WallB_1",
+  "WallL_7",
+  "WallR_8",
+  "WallR_9",
+  "WallR_10",
+  "WallR_11",
+  "Stove",
+  "Chest",
+  "Table",
+  "Firewood",
+  "Barrel",
+  "Roof"
+ ],
+ "date": "2026-12-08"
+}

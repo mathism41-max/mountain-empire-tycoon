@@ -1,0 +1,38 @@
+{
+ "name": "MET_Hotel_2",
+ "triangles": 4812,
+ "parts": {
+  "MET_Hotel_2_Anchor": 8,
+  "MET_Hotel_2_Concrete": 176,
+  "MET_Hotel_2_Glass": 360,
+  "MET_Hotel_2_Snow": 536,
+  "MET_Hotel_2_Stone": 48,
+  "MET_Hotel_2_Timber": 708,
+  "MET_Hotel_2_WoodDark": 492,
+  "MET_Hotel_2_WoodLight": 2484
+ },
+ "size_studio": [
+  64.0,
+  66.0,
+  44.0
+ ],
+ "markers": {
+  "Lights_3": [
+   0.0,
+   18.0,
+   -6.0
+  ],
+  "Lights_4": [
+   0.0,
+   29.0,
+   -6.0
+  ]
+ },
+ "colliders": [
+  "Balcony1_1",
+  "Balcony1_2",
+  "Balcony2_1",
+  "Floors"
+ ],
+ "date": "2026-12-08"
+}

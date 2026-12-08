@@ -3,7 +3,7 @@
 -- Propriétaire : art-blender-artist. Outil d'import, pas du code de jeu : rien ici n'est chargé par le jeu.
 -- Usage (Studio Director, MET_Sandbox, APRÈS tools/studio/FinishImport.luau qui a rangé le modèle, posé la palette et
 -- le pivot au sol au centre de l'emprise) : sélectionner un ou plusieurs des Models MET_NPC_Skier_A, MET_NPC_Child_A,
--- MET_NPC_Tourist_A, MET_NPC_Expert_A, MET_Char_Lea_A, coller ce fichier dans la barre de commande. Pour chacun :
+-- MET_NPC_Tourist_A, MET_NPC_Expert_A, MET_Char_Lea_A (lot P9), MET_NPC_Instructor_A, MET_NPC_Inspector_A (lot V10), coller ce fichier dans la barre de commande. Pour chacun :
 --  1. renomme les MeshParts (visiteurs : Jacket, Helmet|Beanie, Skin, Gear, Lens, LeftLeg, RightLeg, Skis, Poles ;
 --     Léa : LeftArm, RightArm, LeftHand, RightHand, Clipboard, ClipboardSheet) et pose l'attribut HeldBy ;
 --  2. coupe collisions, rayons et contacts ; visiteurs : CastShadow = false (comme les figurants actuels) ;
@@ -97,6 +97,45 @@ local SPECS: { [string]: Spec } = {
 			RightArm_Skin = { name = "RightHand", heldBy = "RightArm" },
 			Clipboard_WoodLight = { name = "Clipboard", heldBy = "LeftArm" },
 			Clipboard_Paper = { name = "ClipboardSheet", heldBy = "LeftArm" },
+		},
+	},
+	MET_NPC_Instructor_A = {
+		height = 5.410, -- hauteur Blender (studs) : corrige le décalage si le modèle a été mis à l'échelle
+		offset = Vector3.new(-0.000, 0.000, 0.330), -- depuis le sol au centre de l'emprise
+		parts = 10,
+		archetype = "Instructor",
+		sole = 0.130,
+		renames = {
+			Body_Jacket = { name = "Jacket" },
+			Body_Helmet = { name = "Helmet" },
+			Body_Skin = { name = "Skin" },
+			Body_Gear = { name = "Gear" },
+			Body_Lens = { name = "Lens" },
+			LeftLeg_Gear = { name = "LeftLeg" },
+			RightLeg_Gear = { name = "RightLeg" },
+			Skis_SkiBase = { name = "Skis", heldBy = "LeftLeg" },
+			Poles_Iron = { name = "Poles" },
+			Body_White = { name = "Emblem" },
+		},
+	},
+	MET_NPC_Inspector_A = {
+		height = 5.560, -- hauteur Blender (studs) : corrige le décalage si le modèle a été mis à l'échelle
+		offset = Vector3.new(-0.000, 0.000, 0.315), -- depuis le sol au centre de l'emprise
+		parts = 11,
+		archetype = "Inspector",
+		sole = 0.130,
+		renames = {
+			Body_Jacket = { name = "Jacket" },
+			Body_Helmet = { name = "Helmet" },
+			Body_Beanie = { name = "Beanie" },
+			Body_Skin = { name = "Skin" },
+			Body_Gear = { name = "Gear" },
+			LeftLeg_Gear = { name = "LeftLeg" },
+			RightLeg_Gear = { name = "RightLeg" },
+			Skis_SkiBase = { name = "Skis", heldBy = "LeftLeg" },
+			Poles_Iron = { name = "Poles" },
+			Body_Hair = { name = "Hair" },
+			Body_Red = { name = "Notebook" },
 		},
 	},
 }

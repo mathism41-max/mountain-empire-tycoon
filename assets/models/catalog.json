@@ -2614,5 +2614,341 @@
   "fiche": "assets/models/signage/welcome_sign_look2_FICHE.md",
   "preview": "assets/models/signage/welcome_sign_look2_preview.png",
   "check": "OK"
+ },
+ "npc_inspector": {
+  "name": "MET_NPC_Inspector_A",
+  "title": "PNJ : inspecteur du Guide des Neiges, version provisoire (manteau, chapeau, carnet rouge)",
+  "lot": "V10",
+  "family": "characters",
+  "triangles": 2460,
+  "budget": 2500,
+  "parts": 11,
+  "dims_m": [
+   0.849,
+   1.484,
+   1.557
+  ],
+  "dims_studs": [
+   3.03,
+   5.3,
+   5.56
+  ],
+  "fbx": "assets/models/characters/npc_inspector.fbx",
+  "blend": "assets/blender/characters/npc_inspector.blend",
+  "fiche": "assets/models/characters/npc_inspector_FICHE.md",
+  "preview": "assets/models/characters/npc_inspector_preview.png",
+  "check": "OK"
+ },
+ "npc_instructor": {
+  "name": "MET_NPC_Instructor_A",
+  "title": "PNJ : moniteur de l'école de ski (veste bleue, emblème)",
+  "lot": "V10",
+  "family": "characters",
+  "triangles": 2296,
+  "budget": 2500,
+  "parts": 10,
+  "dims_m": [
+   0.849,
+   1.568,
+   1.515
+  ],
+  "dims_studs": [
+   3.03,
+   5.6,
+   5.41
+  ],
+  "fbx": "assets/models/characters/npc_instructor.fbx",
+  "blend": "assets/blender/characters/npc_instructor.blend",
+  "fiche": "assets/models/characters/npc_instructor_FICHE.md",
+  "preview": "assets/models/characters/npc_instructor_preview.png",
+  "check": "OK"
+ },
+ "v1_altbar_1": {
+  "name": "MET_AltBar_1",
+  "title": "Bar d'altitude, étape 1 : terrasse, comptoir, parasols repliés",
+  "lot": "V10",
+  "family": "v1",
+  "triangles": 1682,
+  "budget": 3000,
+  "parts": 11,
+  "dims_m": [
+   8.96,
+   6.72,
+   6.16
+  ],
+  "dims_studs": [
+   32.0,
+   24.0,
+   22.0
+  ],
+  "fbx": "assets/models/v1/altbar_1.fbx",
+  "blend": "assets/blender/v1/altbar.blend",
+  "fiche": "../../docs/reports/import-v1-altbar-2026-12-08.md",
+  "preview": "assets/models/v1/altbar_sheet.png",
+  "check": "OK"
+ },
+ "v1_altbar_2": {
+  "name": "MET_AltBar_2",
+  "title": "Bar d'altitude, étape 2 : chalet à guichet, poêle, braseros",
+  "lot": "V10",
+  "family": "v1",
+  "triangles": 2444,
+  "budget": 4500,
+  "parts": 20,
+  "dims_m": [
+   8.96,
+   6.72,
+   6.16
+  ],
+  "dims_studs": [
+   32.0,
+   24.0,
+   22.0
+  ],
+  "fbx": "assets/models/v1/altbar_2.fbx",
+  "blend": "assets/blender/v1/altbar.blend",
+  "fiche": "../../docs/reports/import-v1-altbar-2026-12-08.md",
+  "preview": "assets/models/v1/altbar_sheet.png",
+  "check": "OK"
+ },
+ "v1_beginner_carpet": {
+  "name": "MET_School_Carpet_A",
+  "title": "Tapis roulant des débutants (120 studs, galerie d'arceaux)",
+  "lot": "V10",
+  "family": "v1",
+  "triangles": 2100,
+  "budget": 2500,
+  "parts": 9,
+  "dims_m": [
+   3.08,
+   37.52,
+   3.92
+  ],
+  "dims_studs": [
+   11.0,
+   134.0,
+   14.0
+  ],
+  "fbx": "assets/models/v1/beginner_carpet.fbx",
+  "blend": "assets/blender/v1/beginner.blend",
+  "fiche": "../../docs/reports/import-v1-beginner-2026-12-08.md",
+  "preview": "assets/models/v1/beginner_sheet.png",
+  "check": "OK"
+ },
+ "v1_beginner_ground": {
+  "name": "MET_School_Ground_A",
+  "title": "Terrain des débutants : butte damée 100 × 150 studs, balisage vert, arches",
+  "lot": "V10",
+  "family": "v1",
+  "triangles": 3796,
+  "budget": 4000,
+  "parts": 14,
+  "dims_m": [
+   28.0,
+   42.0,
+   3.92
+  ],
+  "dims_studs": [
+   100.0,
+   150.0,
+   14.0
+  ],
+  "fbx": "assets/models/v1/beginner_ground.fbx",
+  "blend": "assets/blender/v1/beginner.blend",
+  "fiche": "../../docs/reports/import-v1-beginner-2026-12-08.md",
+  "preview": "assets/models/v1/beginner_sheet.png",
+  "check": "OK"
+ },
+ "v1_hotel_1": {
+  "name": "MET_Hotel_1",
+  "title": "Hôtel, étape 1 : rez de pierre, perron, grue à tour (chantier)",
+  "lot": "V10",
+  "family": "v1",
+  "triangles": 4332,
+  "budget": 6500,
+  "parts": 17,
+  "dims_m": [
+   17.92,
+   12.32,
+   18.48
+  ],
+  "dims_studs": [
+   64.0,
+   44.0,
+   66.0
+  ],
+  "fbx": "assets/models/v1/hotel_1.fbx",
+  "blend": "assets/blender/v1/hotel.blend",
+  "fiche": "../../docs/reports/import-v1-hotel-2026-12-08.md",
+  "preview": "assets/models/v1/hotel_sheet.png",
+  "check": "OK"
+ },
+ "v1_hotel_2": {
+  "name": "MET_Hotel_2",
+  "title": "Hôtel, étape 2 : deux étages de bois, balcons, charpente apparente",
+  "lot": "V10",
+  "family": "v1",
+  "triangles": 4812,
+  "budget": 8000,
+  "parts": 8,
+  "dims_m": [
+   17.92,
+   12.32,
+   18.48
+  ],
+  "dims_studs": [
+   64.0,
+   44.0,
+   66.0
+  ],
+  "fbx": "assets/models/v1/hotel_2.fbx",
+  "blend": "assets/blender/v1/hotel.blend",
+  "fiche": "../../docs/reports/import-v1-hotel-2026-12-08.md",
+  "preview": "assets/models/v1/hotel_sheet.png",
+  "check": "OK"
+ },
+ "v1_hotel_3": {
+  "name": "MET_Hotel_3",
+  "title": "Hôtel, étape 3 : toit enneigé, porche, enseigne vierge, valises, terrasse",
+  "lot": "V10",
+  "family": "v1",
+  "triangles": 5934,
+  "budget": 9000,
+  "parts": 19,
+  "dims_m": [
+   17.92,
+   12.32,
+   18.48
+  ],
+  "dims_studs": [
+   64.0,
+   44.0,
+   66.0
+  ],
+  "fbx": "assets/models/v1/hotel_3.fbx",
+  "blend": "assets/blender/v1/hotel.blend",
+  "fiche": "../../docs/reports/import-v1-hotel-2026-12-08.md",
+  "preview": "assets/models/v1/hotel_sheet.png",
+  "check": "OK"
+ },
+ "v1_school_1": {
+  "name": "MET_School_Building_1",
+  "title": "École de ski, étape 1 : fondations, plancher, poteaux (chantier)",
+  "lot": "V10",
+  "family": "v1",
+  "triangles": 1176,
+  "budget": 3500,
+  "parts": 11,
+  "dims_m": [
+   13.44,
+   11.2,
+   8.4
+  ],
+  "dims_studs": [
+   48.0,
+   40.0,
+   30.0
+  ],
+  "fbx": "assets/models/v1/school_1.fbx",
+  "blend": "assets/blender/v1/school.blend",
+  "fiche": "../../docs/reports/import-v1-school-2026-12-08.md",
+  "preview": "assets/models/v1/school_sheet.png",
+  "check": "OK"
+ },
+ "v1_school_2": {
+  "name": "MET_School_Building_2",
+  "title": "École de ski, étape 2 : chalet, casiers à skis, drapeaux",
+  "lot": "V10",
+  "family": "v1",
+  "triangles": 2060,
+  "budget": 4000,
+  "parts": 16,
+  "dims_m": [
+   13.44,
+   11.2,
+   8.4
+  ],
+  "dims_studs": [
+   48.0,
+   40.0,
+   30.0
+  ],
+  "fbx": "assets/models/v1/school_2.fbx",
+  "blend": "assets/blender/v1/school.blend",
+  "fiche": "../../docs/reports/import-v1-school-2026-12-08.md",
+  "preview": "assets/models/v1/school_sheet.png",
+  "check": "OK"
+ },
+ "v1_school_3": {
+  "name": "MET_School_Building_3",
+  "title": "École de ski, étape 3 : toit, balcon, enseigne vierge, mât de rassemblement",
+  "lot": "V10",
+  "family": "v1",
+  "triangles": 2309,
+  "budget": 4000,
+  "parts": 22,
+  "dims_m": [
+   13.44,
+   11.2,
+   8.4
+  ],
+  "dims_studs": [
+   48.0,
+   40.0,
+   30.0
+  ],
+  "fbx": "assets/models/v1/school_3.fbx",
+  "blend": "assets/blender/v1/school.blend",
+  "fiche": "../../docs/reports/import-v1-school-2026-12-08.md",
+  "preview": "assets/models/v1/school_sheet.png",
+  "check": "OK"
+ },
+ "v1_treehouse_1": {
+  "name": "MET_Treehouse_1",
+  "title": "Cabane dans les arbres, étape 1 : 3 sapins porteurs, plateforme, échelle de corde",
+  "lot": "V10",
+  "family": "v1",
+  "triangles": 2548,
+  "budget": 3500,
+  "parts": 17,
+  "dims_m": [
+   6.72,
+   6.72,
+   12.88
+  ],
+  "dims_studs": [
+   24.0,
+   24.0,
+   46.0
+  ],
+  "fbx": "assets/models/v1/treehouse_1.fbx",
+  "blend": "assets/blender/v1/treehouse.blend",
+  "fiche": "../../docs/reports/import-v1-treehouse-2026-12-08.md",
+  "preview": "assets/models/v1/treehouse_sheet.png",
+  "check": "OK"
+ },
+ "v1_treehouse_2": {
+  "name": "MET_Treehouse_2",
+  "title": "Cabane dans les arbres, étape 2 : cabane visitable, toit enneigé, lanterne, coffre",
+  "lot": "V10",
+  "family": "v1",
+  "triangles": 2220,
+  "budget": 3500,
+  "parts": 16,
+  "dims_m": [
+   6.72,
+   6.72,
+   12.88
+  ],
+  "dims_studs": [
+   24.0,
+   24.0,
+   46.0
+  ],
+  "fbx": "assets/models/v1/treehouse_2.fbx",
+  "blend": "assets/blender/v1/treehouse.blend",
+  "fiche": "../../docs/reports/import-v1-treehouse-2026-12-08.md",
+  "preview": "assets/models/v1/treehouse_sheet.png",
+  "check": "OK"
  }
 }

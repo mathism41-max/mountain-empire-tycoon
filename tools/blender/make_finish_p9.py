@@ -7,6 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import met_kit as K
 import assets_p9  # noqa: F401
+import assets_v1npc  # noqa: F401  (lot V10 : moniteur, inspecteur)
 from assets_p7 import bbox_studs
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -21,16 +22,19 @@ VISITOR = {
 }
 RENAMES = {
     "npc_skier": VISITOR, "npc_child": VISITOR, "npc_tourist": VISITOR, "npc_expert": VISITOR,
+    "npc_instructor": dict(VISITOR, Body_White=("Emblem", None)),
+    "npc_inspector": dict(VISITOR, Body_Hair=("Hair", None), Body_Red=("Notebook", None)),
     "npc_lea": {
         "LeftArm_DownNight": ("LeftArm", None), "LeftArm_Skin": ("LeftHand", "LeftArm"),
         "RightArm_DownNight": ("RightArm", None), "RightArm_Skin": ("RightHand", "RightArm"),
         "Clipboard_WoodLight": ("Clipboard", "LeftArm"), "Clipboard_Paper": ("ClipboardSheet", "LeftArm"),
     },
 }
-ARCHETYPE = {"npc_skier": "Skier", "npc_child": "Child", "npc_tourist": "Tourist", "npc_expert": "Expert"}
+ARCHETYPE = {"npc_skier": "Skier", "npc_child": "Child", "npc_tourist": "Tourist", "npc_expert": "Expert",
+             "npc_instructor": "Instructor", "npc_inspector": "Inspector"}
 
 specs = []
-for aid in ("npc_skier", "npc_child", "npc_tourist", "npc_expert", "npc_lea"):
+for aid in ("npc_skier", "npc_child", "npc_tourist", "npc_expert", "npc_lea", "npc_instructor", "npc_inspector"):
     info = K.REGISTRY[aid]
     K.reset_scene()
     a = K.Asset(info["name"])
@@ -46,7 +50,7 @@ L = ["--!strict",
      "-- Propriétaire : art-blender-artist. Outil d'import, pas du code de jeu : rien ici n'est chargé par le jeu.",
      "-- Usage (Studio Director, MET_Sandbox, APRÈS tools/studio/FinishImport.luau qui a rangé le modèle, posé la palette et",
      "-- le pivot au sol au centre de l'emprise) : sélectionner un ou plusieurs des Models MET_NPC_Skier_A, MET_NPC_Child_A,",
-     "-- MET_NPC_Tourist_A, MET_NPC_Expert_A, MET_Char_Lea_A, coller ce fichier dans la barre de commande. Pour chacun :",
+     "-- MET_NPC_Tourist_A, MET_NPC_Expert_A, MET_Char_Lea_A (lot P9), MET_NPC_Instructor_A, MET_NPC_Inspector_A (lot V10), coller ce fichier dans la barre de commande. Pour chacun :",
      "--  1. renomme les MeshParts (visiteurs : Jacket, Helmet|Beanie, Skin, Gear, Lens, LeftLeg, RightLeg, Skis, Poles ;",
      "--     Léa : LeftArm, RightArm, LeftHand, RightHand, Clipboard, ClipboardSheet) et pose l'attribut HeldBy ;",
      "--  2. coupe collisions, rayons et contacts ; visiteurs : CastShadow = false (comme les figurants actuels) ;",
