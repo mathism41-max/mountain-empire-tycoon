@@ -79,6 +79,9 @@ local function shop(sharePoints: number, priceCents: number): VillageShop
 	return table.freeze({ sharePoints = sharePoints, priceCents = priceCents })
 end
 
+-- Poste de secours (DEC-063, §5.4) : UNE seule valeur, lue par la plaque 6 et par RescuePatienceSeconds (M8).
+local RESCUE_PATIENCE_SECONDS = 10
+
 -- VILLAGE.md §3.1 (= PLATES de economy_village_sim.py, 2026-12-08, v1.1). Total 59 450 €.
 local PLATES: { VillagePlateSpec } = {
 	plate("Gate", "Gate", 1, 1, 15_000, "Build", { arrivalsPct = 2 }), -- 1 Porte du village
@@ -86,7 +89,7 @@ local PLATES: { VillagePlateSpec } = {
 	plate("Shop1", "Shop1", 1, 1, 50_000, "Build", { shop = shop(25, 200) }), -- 3 Boutique (souvenirs)
 	plate("Lodge1", "Lodge1", 1, 1, 65_000, "Build", { arrivalsPct = 3 }), -- 4 Chalet d'hôtes 1
 	plate("Cafe", "Cafe", 1, 1, 75_000, "Build", { shop = shop(25, 200) }), -- 5 Café du village
-	plate("Rescue", "Rescue", 1, 1, 85_000, "Build", { patienceSeconds = 10 }), -- 6 Poste de secours (DEC-063)
+	plate("Rescue", "Rescue", 1, 1, 85_000, "Build", { patienceSeconds = RESCUE_PATIENCE_SECONDS }), -- 6 Poste de secours (DEC-063)
 	plate("Fountain", "Fountain", 1, 1, 95_000, "Step", { beauty = 5 }), -- 7 Fontaine gelée
 	plate("Station2", "Station", 2, 3, 110_000, "Build", { arrivalsPct = 3 }), -- 8 Gare : bâtiment voyageurs
 	plate("Rink1", "Rink", 1, 2, 135_000, "Build", { shop = shop(10, 250), satisfaction = 1 }), -- 9 Patinoire (A ou B)
@@ -121,7 +124,7 @@ local EconomyVillage: EconomyVillageConfig = {
 	HousesPerPlates = 2,
 	Houses = 12,
 	ShopShareMax = 100,
-	RescuePatienceSeconds = 10,
+	RescuePatienceSeconds = RESCUE_PATIENCE_SECONDS,
 	RescuePatienceCap = 80,
 	ShopKindPrefix = "Village",
 }

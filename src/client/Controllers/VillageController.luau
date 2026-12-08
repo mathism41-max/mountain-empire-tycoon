@@ -52,7 +52,20 @@ type Train = {
 	cars: { Car }, -- [1] = locomotive (ou le modèle de l'Art entier)
 	asset: boolean,
 	carCount: number,
+	-- Cache (M5, revue QA du 2026-12-08) : vallée, repère, rail et occupant trouvés par la recherche toutes les 2 s ;
+	-- voitures, longueur, trajet et arrêt recalculés SEULEMENT quand l'attribut VillageState de l'occupant ou
+	-- l'occupant change (`dirty`). Rien n'est décodé ni cherché à chaque image.
+	model: Instance?,
+	origin: CFrame?,
+	railY: number?,
+	owner: Player?,
+	ownerConn: RBXScriptConnection?,
+	dirty: boolean,
+	count: number,
 	length: number,
+	startX: number,
+	path: number,
+	stopAt: number?,
 	lastDistance: number,
 	stopped: boolean,
 }
@@ -80,14 +93,6 @@ local function valleyOrigin(model: Instance): CFrame?
 	end
 	local part = model:FindFirstChild(World.OriginName)
 	return if part and part:IsA("BasePart") then part.CFrame else nil
-end
-
--- `vg` de l'occupant de la vallée (attribut joueur VillageState), 0 sans occupant ou avant publication.
-local function occupantVg(model: Instance): number
-	local userId = model:GetAttribute(VALLEY_ATTR.OwnerUserId)
-	local owner = if typeof(userId) == "number" and userId > 0 then Players:GetPlayerByUserId(userId) else nil
-	local vg = if owner then owner:GetAttribute(PATTR.VillageState) else nil
-	return if typeof(vg) == "number" then vg else 0
 end
 
 local function reducedMotion(): boolean
@@ -164,7 +169,17 @@ local function buildTrain(index: number): Train
 		cars = cars,
 		asset = asset ~= nil,
 		carCount = #cars,
+		model = nil,
+		origin = nil,
+		railY = nil,
+		owner = nil,
+		ownerConn = nil,
+		dirty = true,
+		count = 0,
 		length = 0,
+		startX = 0,
+		path = 0,
+		stopAt = nil,
 		lastDistance = -1,
 		stopped = false,
 	}
@@ -194,22 +209,36 @@ local function trainLength(train: Train, count: number): number
 	return total
 end
 
--- ===== Mouvement (chaque image, aucune allocation de table) =====
-
-local function updateTrain(train: Train, now: number, camera: Vector3?)
-	local model = valleyModel(train.index)
-	local origin = if model then valleyOrigin(model) else nil
-	local decor = if model then model:FindFirstChild(Village.FolderName) else nil
-	if model == nil or origin == nil or decor == nil then
-		train.root.Parent = nil
-		return
+-- Occupant de la vallée (attribut OwnerUserId) : écoute de SON attribut VillageState, train à recalculer.
+local function bindOwner(train: Train)
+	local model = train.model
+	local userId = if model then model:GetAttribute(VALLEY_ATTR.OwnerUserId) else nil
+	local owner = if typeof(userId) == "number" and userId > 0 then Players:GetPlayerByUserId(userId) else nil
+	if owner ~= train.owner then
+		if train.ownerConn then
+			train.ownerConn:Disconnect()
+			train.ownerConn = nil
+		end
+		train.owner = owner
+		if owner then
+			train.ownerConn = owner:GetAttributeChangedSignal(PATTR.VillageState):Connect(function()
+				train.dirty = true
+			end)
+		end
 	end
-	local vg = occupantVg(model)
+	train.dirty = true
+end
+
+-- Voitures, longueur, trajet et arrêt d'après le `vg` de l'occupant (0 sans occupant ou avant publication).
+local function refresh(train: Train)
+	train.dirty = false
+	local owner = train.owner
+	local raw = if owner then owner:GetAttribute(PATTR.VillageState) else nil
+	local vg = if typeof(raw) == "number" then raw else 0
 	local count = if train.asset then 0 else VillageRules.TrainCars(vg, TRAIN.CarsBase, TRAIN.CarsAfterPlate)
 	local length = trainLength(train, count)
 	-- Trajet : tête partie de +X (train entier caché derrière la façade est), jusqu'à -X (caché derrière l'ouest).
 	local startX = FACADE_X + TRAIN.HideBehindStuds + length
-	local path = 2 * startX
 	local stopAt: number? = nil
 	if VillageRules.HasId(vg, "Station1") then
 		local sites = ValleyTemplate.Village.Buildings.Station.sites
@@ -217,8 +246,27 @@ local function updateTrain(train: Train, now: number, camera: Vector3?)
 		-- Centre du train face au centre de la gare : la tête est à (x de la gare - longueur / 2).
 		stopAt = startX - (site.x * S - length / 2)
 	end
+	train.count = count
+	train.length = length
+	train.startX = startX
+	train.path = 2 * startX
+	train.stopAt = stopAt
+end
+
+-- ===== Mouvement (chaque image : aucune recherche, aucun décodage, aucune table créée) =====
+
+local function updateTrain(train: Train, now: number, camera: Vector3?)
+	local origin, railY = train.origin, train.railY
+	if origin == nil or railY == nil then
+		train.root.Parent = nil
+		return
+	end
+	if train.dirty then
+		refresh(train)
+	end
+	local count, length, startX, path = train.count, train.length, train.startX, train.path
 	local phase = (now + train.index * TRAIN.PhasePerValley) % TRAIN.PeriodSeconds
-	local distance, stopped = VillageRules.TrainDistance(phase, path, stopAt, MOTION)
+	local distance, stopped = VillageRules.TrainDistance(phase, path, train.stopAt, MOTION)
 	train.lastDistance = distance
 	train.stopped = stopped
 	local headX = startX - distance
@@ -226,15 +274,12 @@ local function updateTrain(train: Train, now: number, camera: Vector3?)
 		train.root.Parent = nil -- dans un tunnel
 		return
 	end
-	local railAttr = decor:GetAttribute(VATTR.RailLocalY)
-	local railY = if typeof(railAttr) == "number" then railAttr else SCULPT.RailHeight * S
 	local center = origin * CFrame.new(headX + length / 2, railY, RAIL_Z)
 	if camera and (camera - center.Position).Magnitude > TRAIN.VisibleStuds then
 		train.root.Parent = nil
 		return
 	end
 	-- Le train regarde -X local (sens de la marche) ; chaque véhicule posé par son centre.
-	local facing = FACING
 	local x = headX
 	for k, car in train.cars do
 		local active = train.asset or k <= 1 + count
@@ -243,11 +288,7 @@ local function updateTrain(train: Train, now: number, camera: Vector3?)
 		local hidden = not active or math.abs(mid) > FACADE_X + TRAIN.HideBehindStuds
 		setCarHidden(car, hidden)
 		if active then
-			if train.asset then
-				car.model:PivotTo(origin * CFrame.new(mid, railY, RAIL_Z) * facing)
-			else
-				car.model:PivotTo(origin * CFrame.new(mid, railY + height / 2, RAIL_Z) * facing)
-			end
+			car.model:PivotTo(origin * CFrame.new(mid, railY + height / 2, RAIL_Z) * FACING)
 			x += car.length + TRAIN.Gap
 		end
 	end
@@ -313,6 +354,36 @@ local function watchValley(model: Instance)
 	end)
 end
 
+-- Recherche (toutes les 2 s) : vallée, repère, décor (hauteur du rail mesurée par le serveur), occupant.
+local function attach(train: Train)
+	local model = train.model
+	if model == nil or model.Parent == nil then
+		model = valleyModel(train.index)
+		if model then
+			train.model = model
+			train.origin = nil
+			watchValley(model)
+			model:GetAttributeChangedSignal(VALLEY_ATTR.OwnerUserId):Connect(function()
+				bindOwner(train)
+			end)
+			bindOwner(train)
+		end
+	end
+	if model == nil then
+		return
+	end
+	if train.origin == nil then
+		train.origin = valleyOrigin(model)
+	end
+	if train.railY == nil then
+		local decor = model:FindFirstChild(Village.FolderName)
+		if decor then
+			local rail = decor:GetAttribute(VATTR.RailLocalY)
+			train.railY = if typeof(rail) == "number" then rail else SCULPT.RailHeight * S
+		end
+	end
+end
+
 -- ===== Debug =====
 
 function VillageController.GetTrainDebug(index: number): { [string]: any }?
@@ -343,14 +414,21 @@ function VillageController.Start()
 	-- Vallées (la carte peut arriver après le client avec le streaming) : contrôle léger toutes les 2 s.
 	task.spawn(function()
 		while true do
-			for index = 1, World.ValleyCount do
-				local model = valleyModel(index)
-				if model then
-					watchValley(model)
-				end
+			for _, train in trains do
+				attach(train)
 			end
 			task.wait(2)
 		end
+	end)
+	-- L'occupant peut arriver après l'attribut de la vallée (ou partir) : occupants relus.
+	local function rebindAll()
+		for _, train in trains do
+			bindOwner(train)
+		end
+	end
+	Players.PlayerAdded:Connect(rebindAll)
+	Players.PlayerRemoving:Connect(function()
+		task.defer(rebindAll)
 	end)
 	RunService.Heartbeat:Connect(function()
 		local now = Workspace:GetServerTimeNow()

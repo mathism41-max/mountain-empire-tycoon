@@ -387,12 +387,23 @@ return function(test: TestKit.TestFn)
 		local vg, issues = VillageRules.Sanitize(nil)
 		Equal(vg, 0)
 		Equal(#issues, 0)
-		local bads: { any } = { "x", -1, 1.5, 2 ^ 31, 0 / 0, true }
+		local bads: { any } = { "x", -1, 1.5, 0 / 0, true, 2 ^ 53, math.huge }
 		for _, bad in bads do
 			vg, issues = VillageRules.Sanitize(bad)
 			Equal(vg, 0, tostring(bad))
 			Equal(issues[1], "type", tostring(bad))
 		end
+		-- A2 (revue QA, §7) : un entier au-delà du format garde ses 31 bits bas (bits 31 et plus écartés, « bits »).
+		local gate = state({ "Gate" })
+		vg, issues = VillageRules.Sanitize(2 ^ 31 + gate)
+		Equal(vg, gate, "2^31 + vg : vg gardé")
+		Equal(issues[1], "bits")
+		vg, issues = VillageRules.Sanitize(2 ^ 40 + 2 ^ 31 + 3)
+		Equal(vg, VillageRules.Sanitize(3), "bits 31 et plus écartés")
+		Equal(issues[1], "bits")
+		vg, issues = VillageRules.Sanitize(2 ^ 31)
+		Equal(vg, 0)
+		Equal(issues[1], "bits")
 		vg, issues = VillageRules.Sanitize(VillageRules.WithSite(state({ "Gate" }), "Rink", 2))
 		Equal(vg, state({ "Gate" }), "site B sans patinoire : retiré")
 		Equal(issues[1], "site")

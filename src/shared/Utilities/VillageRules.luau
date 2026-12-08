@@ -10,7 +10,8 @@
 --      + site B des bâtiments à 2 emplacements (bits 25 à 29 : gare, patinoire, restaurant, auberge, igloos)
 --      + intro vue = village ouvert (bit 30)
 --   Au plus 2^31 − 1 = 2 147 483 647 : entier exact en JSON et en `number`.
--- Assainissement (Sanitize) : valeur non entière ou hors bornes -> 0 ; bits de plaques au-delà de la Config écartés ;
+-- Assainissement (Sanitize) : valeur illisible (non-nombre, NaN, négative, non entière, >= 2^53) -> 0 ; entier
+-- au-delà de 2^31 − 1 : bits 31 et plus écartés (« bits ») ; bits de plaques au-delà de la Config écartés ;
 -- un bit de site B sans 1re étape du bâtiment -> 0 ; des plaques sans le bit « ouvert » le posent ; une étape sans
 -- l'étape précédente du même bâtiment est GARDÉE (on ne retire jamais un achat) et signalée ("orphan", anomalie
 -- villageOrphan) ; jamais de remboursement.
@@ -380,14 +381,24 @@ function VillageRules.Sanitize(raw: unknown): (number, { SanitizeIssue })
 	if raw == nil then
 		return 0, issues
 	end
-	if not isInteger(raw, 0, VG_MAX) then
+	-- A2 (revue QA, VILLAGE.md §7) : seule une valeur ILLISIBLE (non-nombre, NaN, négative, non entière, ou >= 2^53,
+	-- inexacte en double) remet à 0 ; un entier plus grand que le format garde ses 31 bits bas (bits 31 et plus écartés,
+	-- problème "bits") : on ne retire jamais un achat.
+	if not isInteger(raw, 0, 2 ^ 53 - 1) then
 		table.insert(issues, "type")
 		return 0, issues
 	end
-	local state = VillageRules.Decode(raw :: number)
+	local value0 = raw :: number
+	if value0 > VG_MAX then
+		value0 = value0 % (VG_MAX + 1)
+		table.insert(issues, "bits")
+	end
+	local state = VillageRules.Decode(value0)
 	if state.mask >= MASK_LIMIT then
 		state.mask = state.mask % MASK_LIMIT
-		table.insert(issues, "bits")
+		if table.find(issues, "bits") == nil then
+			table.insert(issues, "bits")
+		end
 	end
 	for rank, building in EconomyVillage.TwoSiteBuildings do
 		if hasBit(state.sitesB, rank) then
