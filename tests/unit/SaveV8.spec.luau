@@ -26,7 +26,7 @@ local ValleyTemplate = require(ReplicatedStorage.Shared.Config.ValleyTemplate)
 local Equal, True, Nil = TestKit.Equal, TestKit.True, TestKit.Nil
 
 local NOW = 1_800_000_000
-local BUDGET_BYTES = 16 * 1024
+local BUDGET_BYTES = 24 * 1024 -- DEC-065
 
 -- Égalité profonde (tables sans cycle) ; renvoie le chemin de la première différence.
 local function diff(a: unknown, b: unknown, path: string): string?

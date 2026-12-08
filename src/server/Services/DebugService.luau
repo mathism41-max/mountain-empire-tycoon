@@ -1952,7 +1952,7 @@ COMMANDS.Alpha = function(target: unknown): Reply
 		schemaVersion = profile.Data.schemaVersion,
 		fields = fields,
 		jsonBytes = if okJson then #json else nil,
-		budgetBytes = 16 * 1024,
+		budgetBytes = 24 * 1024 -- DEC-065,
 	}
 end
 
