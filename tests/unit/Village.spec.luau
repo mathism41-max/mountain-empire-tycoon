@@ -830,8 +830,15 @@ return function(test: TestKit.TestFn)
 		end
 		local count = 0
 		for id, text in Strings.Village.Signs do
-			-- V1 (CONTENU_V1 §3.2) : enseignes de l'école, plaques V1 hors du village
-			True(VillageRules.IndexOf(id) ~= nil or id == "School3" or id == "SchoolGround", `enseigne : {id}`)
+			-- V1 (CONTENU_V1 §3.2 à §3.5) : enseignes de l'école, du bar d'altitude et de l'hôtel, plaques V1 hors du village
+			True(
+				VillageRules.IndexOf(id) ~= nil
+					or id == "School3"
+					or id == "SchoolGround"
+					or id == "AltBar2"
+					or id == "Hotel3",
+				`enseigne : {id}`
+			)
 			True(typeof(text) == "string" and #text > 0, `enseigne : {id}`)
 			count += 1
 		end

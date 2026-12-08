@@ -18,6 +18,7 @@
 --   la découverte du replat (secret, D9) ; prochaine étape et son prix ; « Y aller » est dans Ma station.
 -- - Contenu V1 (lot V1-2, 2026-12-08) : carte « Objectifs de la station » (3e piste après la pose du télésiège ; école de ski
 --   dès la 1re plaque, prime et prochaine étape), lue dans ThirdSlopeGoal, V1State et Config/Economy.Objectives.
+--   Lots V1-3 et V1-4 (2026-12-08) : même carte pour le bar d'altitude, la cabane dans les arbres et l'hôtel.
 --   Lot V1-G (2026-12-08) : une ligne « Guide des Neiges : meilleur niveau n / 5 » (attribut BestFlakes), seulement
 --   après la 1re visite.
 --
@@ -363,6 +364,53 @@ local function objectiveSpec(id: string): any?
 	return nil
 end
 
+-- Autres bâtiments de la V1 (lots V1-3 et V1-4), montrés dès leur 1re plaque : bar d'altitude (prime), cabane (aucune
+-- prime), hôtel (prime). Même forme que l'école : progression, prochaine étape et prix, aide, ligne de fin.
+local EXTRA_BUILDINGS: { { building: string, objective: string? } } = {
+	{ building = "AltBar", objective = "OpenAltBar" },
+	{ building = "Treehouse", objective = nil },
+	{ building = "Hotel", objective = "OpenHotel" },
+}
+
+local function fillExtraBuilding(box: Frame, v1: number, building: string, objectiveId: string?)
+	local T = Strings.V1.Journal
+	local config = V1Rules.Config(building)
+	local owned = V1Rules.StepsOwned(v1, building)
+	if config == nil or owned <= 0 then
+		return
+	end
+	local total = #config.Steps
+	local finished = owned >= total
+	local objective = if objectiveId then objectiveSpec(objectiveId) else nil
+	if objective then
+		step(box, objective.text, if finished then "Done" else "Current")
+	end
+	text(
+		box,
+		Strings.Fill((T.Progress :: any)[building], { count = owned, total = total }),
+		20,
+		if finished then C.Pine else C.Snow
+	)
+	local upcoming = config.Steps[owned + 1]
+	if finished or upcoming == nil then
+		text(box, (T.Finished :: any)[building], 18, C.Frost)
+		return
+	end
+	text(
+		box,
+		Strings.Fill(T.SchoolNext, {
+			name = VillageText.V1Name(upcoming.Plate, true),
+			price = Format.Money(upcoming.Price),
+		}),
+		20,
+		C.Snow
+	)
+	if objective then
+		text(box, Strings.Fill(T.Prime, { amount = Format.Money(objective.reward) }), 18, C.Frost)
+	end
+	text(box, (T.Help :: any)[building], 18, C.Frost)
+end
+
 local function fillV1(frame: ScrollingFrame)
 	local T = Strings.V1.Journal
 	local goal = player:GetAttribute(ATTR.ThirdSlopeGoal)
@@ -375,7 +423,15 @@ local function fillV1(frame: ScrollingFrame)
 	local best = if typeof(bestValue) == "number" and bestValue == bestValue
 		then math.clamp(math.floor(bestValue), 0, 5)
 		else 0
-	if slope == nil and school == nil and best <= 0 then
+	local extras = false
+	if typeof(v1) == "number" then
+		for _, extra in EXTRA_BUILDINGS do
+			if V1Rules.StepsOwned(v1, extra.building) > 0 then
+				extras = true
+			end
+		end
+	end
+	if slope == nil and school == nil and best <= 0 and not extras then
 		return
 	end
 	local box = card(frame)
@@ -414,6 +470,11 @@ local function fillV1(frame: ScrollingFrame)
 			)
 			text(box, Strings.Fill(T.Prime, { amount = Format.Money(school.reward) }), 18, C.Frost)
 			text(box, T.SchoolHelp, 18, C.Frost)
+		end
+	end
+	if typeof(v1) == "number" then
+		for _, extra in EXTRA_BUILDINGS do
+			fillExtraBuilding(box, v1, extra.building, extra.objective)
 		end
 	end
 	if best > 0 then

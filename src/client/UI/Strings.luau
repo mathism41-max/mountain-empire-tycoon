@@ -1531,6 +1531,9 @@ Strings.Refonte = table.freeze({
 			Clients1500 = "1 500 clients",
 			-- Lot V1-G : l'hôtel attend 3 flocons du Guide des Neiges (Strings.PadCondition gère aussi les autres n).
 			NeedsGuideFlakes3 = "3 flocons du Guide",
+			-- Lot V1-3 : bar d'altitude (télésiège réparé) et cabane (école ouverte).
+			NeedsChairlift = "Répare le télésiège",
+			NeedsSchoolOpen = "Ouvre ton école de ski",
 			Requires = "Bientôt",
 		}),
 		-- Noms courts (≤ 24 caractères) des 43 boutons de Config/EconomyProgression.Pads (repli : l'identifiant).
@@ -2270,6 +2273,9 @@ Strings.Village = deepFreeze({
 		-- École de ski V1 (lot V1-2 : Plate_School3 = enseigne, Plate_SchoolGround = terrain des débutants, Station/V1).
 		School3 = "École de ski",
 		SchoolGround = "Débutants",
+		-- Lots V1-3 et V1-4 : bar d'altitude (AltBar2 = enseigne) et hôtel (Hotel3 = enseigne).
+		AltBar2 = "Bar d'altitude",
+		Hotel3 = "Hôtel",
 	},
 	-- Journal.
 	Journal = "Village : {count} / {total}",
@@ -2326,15 +2332,32 @@ Strings.V1 = deepFreeze({
 		School1 = "École : terrain",
 		School2 = "École : chalet",
 		School3 = "École : moniteurs",
+		AltBar1 = "Bar : terrasse",
+		AltBar2 = "Bar d'altitude",
+		Treehouse1 = "Cabane : échelle",
+		Treehouse2 = "Cabane : toit",
+		Hotel1 = "Hôtel : rez",
+		Hotel2 = "Hôtel : étages",
+		Hotel3 = "Hôtel : toit",
 	},
 	Full = {
 		School1 = "École de ski : terrain et tapis",
 		School2 = "École de ski : chalet",
 		School3 = "École de ski : enseigne et cours",
+		AltBar1 = "Bar d'altitude : terrasse et comptoir",
+		AltBar2 = "Bar d'altitude : chalet et poêle",
+		Treehouse1 = "Cabane dans les arbres : plateforme et échelle",
+		Treehouse2 = "Cabane dans les arbres : cabane et lanterne",
+		Hotel1 = "Hôtel : fondations et rez-de-chaussée",
+		Hotel2 = "Hôtel : étages et balcons",
+		Hotel3 = "Hôtel : toit, enseigne et 1re nuit",
 	},
 	-- Nom du bâtiment (clé = V1Building).
 	Buildings = {
 		School = "École de ski",
+		AltBar = "Bar d'altitude",
+		Treehouse = "Cabane dans les arbres",
+		Hotel = "Hôtel",
 	},
 	-- Effet en clair d'une plaque d'école : court (plaque au sol), long (journal).
 	Effect = {
@@ -2342,6 +2365,11 @@ Strings.V1 = deepFreeze({
 		StudentsLesson = "{n} élèves/min + cours",
 		StudentsLong = "Jusqu'à {n} élèves par minute au tapis des débutants : moins de file au téléski",
 		LessonLong = " · cours à {price} par élève",
+		-- Bar d'altitude et hôtel (dernière étape) : valeurs lues dans Config/EconomyAlpha.V1.
+		AltBar = "{pct} % des skieurs du télésiège achètent à {price}",
+		AltBarLong = "{pct} % des skieurs du télésiège achètent un vin chaud ou une soupe à {price}",
+		Hotel = "{rooms} chambres · +{amount} par aube",
+		HotelLong = "{rooms} chambres · +{amount} par aube (3 flocons du Guide et plus) · +{pct} % de clients",
 	},
 	-- Messages d'une ligne après un achat (UI/V1Ui), même forme que Strings.Village.Built.
 	Built = "{name} : c'est fait ! {building} {count} / {total}",
@@ -2349,6 +2377,17 @@ Strings.V1 = deepFreeze({
 	-- Dernière étape d'un bâtiment (clé = V1Building).
 	Opened = {
 		School = "Ton école de ski est ouverte ! Les élèves arrivent au tapis.",
+		AltBar = "Ton bar d'altitude est ouvert ! Les skieurs montent boire un vin chaud.",
+		Treehouse = "Ta cabane dans les arbres est prête ! Tu peux y apparaître : Ma station, onglet Village.",
+		Hotel = "Ton hôtel est ouvert ! Les nuits sont payées à chaque aube.",
+	},
+	-- Nuit d'hôtel payée à l'aube (ProgressEvent « HotelNight », UI/V1Ui) et choix d'apparition (UI/VillageView).
+	HotelNight = "Hôtel : +{amount}",
+	Spawn = {
+		Base = "Apparition : station",
+		Treehouse = "Apparition : cabane",
+		Set = "Tu apparaîtras à la cabane dans les arbres.",
+		Unset = "Tu apparaîtras à la station.",
 	},
 	-- Prime versée (objectif de Config/Economy.Objectives) et nouvel objectif.
 	PrimeDone = "Objectif réussi : {text} · prime {amount}",
@@ -2372,6 +2411,22 @@ Strings.V1 = deepFreeze({
 		SchoolHelp = "Les plaques de l'école sont au front de neige : marche dessus pour acheter.",
 		SchoolDone = "École ouverte : les élèves skient sur le terrain des débutants.",
 		ThirdSlopeHelp = "Trace-la depuis le menu Construire, en partant du télésiège.",
+		-- Autres bâtiments de la V1 (clé = V1Building) : progression, aide et ligne de fin.
+		Progress = {
+			AltBar = "Bar d'altitude : {count} / {total}",
+			Treehouse = "Cabane dans les arbres : {count} / {total}",
+			Hotel = "Hôtel : {count} / {total}",
+		},
+		Help = {
+			AltBar = "La plaque est devant le chantier : marche dessus pour acheter.",
+			Treehouse = "La plaque est devant la cabane : marche dessus pour acheter.",
+			Hotel = "La plaque est devant l'hôtel : marche dessus pour acheter.",
+		},
+		Finished = {
+			AltBar = "Bar ouvert : un skieur sur quatre du télésiège y achète un vin chaud.",
+			Treehouse = "Cabane prête : choisis d'y apparaître dans Ma station, onglet Village.",
+			Hotel = "Hôtel ouvert : une nuit payée à chaque aube. Garde 3 flocons du Guide pour la remplir.",
+		},
 		-- Lot V1-G : ligne du Guide des Neiges (seulement après sa 1re visite).
 		GuideBest = "Guide des Neiges : meilleur niveau {n} / 5",
 		GuideHelp = "Il repasse de temps en temps : soigne la neige, les remontées, l'accueil, le repas et le décor.",

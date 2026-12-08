@@ -48,6 +48,7 @@ export type Deps = {
 	groomer: any?, -- GroomerController : RequestStart() (bouton « Damer la piste » de l'onglet Station)
 	summitUi: any?, -- UI/SummitView : onglet Chalet (UI/SummitUi : GetInfo, IsOnSummit, Travel, Move)
 	villageUi: any?, -- UI/VillageView : onglet Village (UI/VillageUi : IsAvailable, Show, Move, IsMoving)
+	v1Ui: any?, -- UI/V1Ui : CanChooseSpawn, SpawnLabel, ToggleSpawn (choix d'apparition à la cabane, onglet Village)
 	onBoard: (() -> ())?, -- obsolète (2026-12-07) : l'onglet Station est dans la fenêtre
 	getUiScalePreference: (() -> number)?,
 	uiScaleChanged: any?,
@@ -253,7 +254,7 @@ local function build(playerGui: Instance)
 		})
 	end
 	if deps.villageUi then
-		VillageView.Build(pages.Village, { villageUi = deps.villageUi })
+		VillageView.Build(pages.Village, { villageUi = deps.villageUi, v1Ui = deps.v1Ui })
 	end
 	SkillTreeView.Build(pages.Tree, { send = deps.send, hud = deps.hud, input = deps.input })
 	CrewView.Build(pages.Crew, { send = deps.send, hud = deps.hud, input = deps.input })
@@ -297,6 +298,8 @@ function StationMenu.Init(dependencies: Deps)
 			ATTR.SummitState,
 			ATTR.SummitVipAt,
 			ATTR.VillageState,
+			ATTR.V1State,
+			ATTR.SpawnChoice,
 		}
 	do
 		player:GetAttributeChangedSignal(name):Connect(function()

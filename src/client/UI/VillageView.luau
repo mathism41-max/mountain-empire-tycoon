@@ -43,6 +43,7 @@ local MOVE_W = (PAGE_W - 4 * MOVE_GAP) / 5
 
 export type Deps = {
 	villageUi: any, -- UI/VillageUi : IsAvailable, Show, Move, IsMoving
+	v1Ui: any?, -- UI/V1Ui : CanChooseSpawn, SpawnLabel, ToggleSpawn (apparition à la cabane, lot V1-3)
 }
 
 type OfferCard = {
@@ -70,6 +71,7 @@ local helpText: TextLabel
 local showButton: TextButton
 local moveTitle: TextLabel
 local moveButtons: { TextButton } = {}
+local spawnButton: TextButton? = nil -- « Apparition : station / cabane » (visible quand la cabane est finie)
 
 local function offerCard(parent: Frame, index: number): OfferCard
 	local frame = make("Frame", {
@@ -260,6 +262,23 @@ function VillageView.Build(parent: Frame, dependencies: Deps)
 		end)
 		moveButtons[rank] = button
 	end
+	-- Cabane dans les arbres finie : le joueur choisit d'y apparaître (une pression, dit où il apparaîtra).
+	local v1Ui = deps.v1Ui
+	if v1Ui then
+		local button = RefonteKit.Button(parent, v1Ui.SpawnLabel(), C.Night, {
+			Name = "Spawn",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.fromOffset(PAGE_W, ROW_Y),
+			Size = UDim2.fromOffset(340, 60),
+			Visible = false,
+			ZIndex = 23,
+		})
+		Components.stroke(button, C.WoodLight, 2, "Wood")
+		button.Activated:Connect(function()
+			v1Ui.ToggleSpawn()
+		end)
+		spawnButton = button
+	end
 end
 
 local function renderCard(card: OfferCard, plate: VillageRules.Plate?, twoSites: boolean, cents: number)
@@ -343,6 +362,12 @@ function VillageView.Refresh()
 		end
 	end
 	moveTitle.Visible = slot > 0
+
+	local v1Ui = deps.v1Ui
+	if spawnButton and v1Ui then
+		spawnButton.Visible = v1Ui.CanChooseSpawn() == true
+		spawnButton.Text = v1Ui.SpawnLabel()
+	end
 end
 
 -- Élément choisi d'office à la manette.
@@ -357,6 +382,9 @@ function VillageView.FirstSelectable(): GuiObject?
 		if button.Visible then
 			return button
 		end
+	end
+	if spawnButton and spawnButton.Visible then
+		return spawnButton
 	end
 	return nil
 end

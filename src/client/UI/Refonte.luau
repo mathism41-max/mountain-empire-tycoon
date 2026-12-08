@@ -289,6 +289,7 @@ local OWNERS: { [string]: string } = {
 	BuildAtSpot = "Spot",
 	BuildMove = "Spot",
 	VillageMove = "Village",
+	SpawnChoose = "V1", -- apparition à la cabane (lot V1-3)
 }
 
 local function onResult(result: any)
@@ -313,6 +314,8 @@ local function onResult(result: any)
 		SpotPads.OnResult(result)
 	elseif owner == "Village" then
 		VillageUi.OnResult(result)
+	elseif owner == "V1" then
+		V1Ui.OnResult(result)
 	end
 	if deps.progress == nil and typeof(result.xp) == "number" and result.xp > 0 then
 		RefonteHud.FloatXp(result.xp)
@@ -386,7 +389,9 @@ local function onProgress(event: any)
 		VillageUi.OnProgress(event)
 		StationMenu.Refresh()
 	elseif kind == "V1Plate" then
-		V1Ui.OnProgress(event) -- contenu V1 (école de ski) : message d'une ligne
+		V1Ui.OnProgress(event) -- contenu V1 (école, bar, cabane, hôtel) : message d'une ligne
+	elseif kind == "HotelNight" then
+		V1Ui.OnProgress(event) -- nuit d'hôtel payée à l'aube : « Hôtel : +2 754 € »
 	elseif kind == "FreeBuildUnlocked" then
 		Feedback.Play("Star", { gui = RefonteHud.TileGui("Station") })
 		RefonteHud.Info(S.Hud.FreeBuild, "FreeBuild", Notices.Priority.Star)
@@ -634,6 +639,7 @@ function Refonte.Init(dependencies: Deps)
 		groomer = deps.groomer, -- onglet Station : bouton « Damer la piste »
 		summitUi = if summit then SummitUi else nil, -- onglet Chalet (grand chalet, après la découverte)
 		villageUi = VillageUi, -- onglet Village (après le 1 000e client)
+		v1Ui = V1Ui, -- onglet Village : choix d'apparition à la cabane
 		getUiScalePreference = deps.getUiScalePreference,
 		uiScaleChanged = deps.uiScaleChanged,
 	})
@@ -649,7 +655,7 @@ function Refonte.Init(dependencies: Deps)
 			SpotPads.Close()
 		end,
 	})
-	V1Ui.Init({ hud = RefonteHud })
+	V1Ui.Init({ hud = RefonteHud, send = send })
 	MarcelLine.Init({ getUiScalePreference = deps.getUiScalePreference, uiScaleChanged = deps.uiScaleChanged })
 	-- Réplique demandée pendant une cinématique, une fenêtre ou un gel (indice du sommet) : dite dès que c'est libre.
 	MarcelLine.SetGate(function(): boolean

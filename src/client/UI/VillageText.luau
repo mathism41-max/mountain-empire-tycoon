@@ -43,6 +43,13 @@ local V1_ICONS: { [string]: string } = {
 	School1 = "Sled",
 	School2 = "Chalet",
 	School3 = "Skier",
+	AltBar1 = "MulledWineStand",
+	AltBar2 = "MulledWineStand",
+	Treehouse1 = "FirSmall",
+	Treehouse2 = "Chalet",
+	Hotel1 = "VillageInn",
+	Hotel2 = "VillageInn",
+	Hotel3 = "VillageInn",
 }
 
 local VillageText = {}
@@ -166,9 +173,28 @@ function VillageText.V1Building(plate: string): string
 	return if typeof(name) == "string" then name else (building or plate)
 end
 
--- Effet en clair d'une plaque d'école (valeurs de Config/EconomyAlpha.V1 : rien n'est écrit en dur ici).
--- "" si la plaque n'a aucun effet chiffré.
+-- Effet en clair d'une plaque V1 (valeurs de Config/EconomyAlpha.V1 : rien n'est écrit en dur ici) : école (élèves par
+-- minute), bar d'altitude (dernière étape : part des skieurs et prix), hôtel (dernière étape : chambres et recette d'une
+-- aube à 3 flocons et plus). "" si la plaque n'a aucun effet chiffré.
 function VillageText.V1Effect(plate: string, long: boolean?): string
+	local building = V1Rules.BuildingOf(plate)
+	local group = if building then V1Rules.Config(building) else nil
+	if group and building == "AltBar" and V1Rules.StepOf(plate) == #group.Steps then
+		local values = {
+			pct = math.floor((group.ChairSkierShare or 0) * 100 + 0.5),
+			price = RefonteView.MoneyShort(group.PriceCents or 0),
+		}
+		return Strings.Fill(if long == true then V1E.AltBarLong else V1E.AltBar, values)
+	end
+	if group and building == "Hotel" and V1Rules.StepOf(plate) == #group.Steps then
+		local night = math.round((group.Rooms or 0) * (group.Occupancy or 0) * (group.NightCents or 0))
+		local values = {
+			rooms = group.Rooms or 0,
+			amount = RefonteView.MoneyShort(night),
+			pct = math.floor((group.ArrivalsBonus or 0) * 100 + 0.5),
+		}
+		return Strings.Fill(if long == true then V1E.HotelLong else V1E.Hotel, values)
+	end
 	local config = V1Rules.StepConfig(plate)
 	local students = if config then config.StudentsPerMin else nil
 	if config == nil or students == nil then

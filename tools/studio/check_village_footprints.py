@@ -282,7 +282,8 @@ def main():
     if not sign_ids:
         problems.append("9. Strings.Village.Signs vide ou introuvable")
     for sid in sign_ids:
-        if sid not in plate_ids and sid not in ("School3", "SchoolGround"):  # enseignes V1 de l'école
+        # enseignes V1 : école, bar d'altitude (AltBar2), hôtel (Hotel3)
+        if sid not in plate_ids and sid not in ("School3", "SchoolGround", "AltBar2", "Hotel3"):
             problems.append(f"9. Strings.Village.Signs.{sid} : pas une plaque")
     if re.search(r"^\s*Signs\s*=", read(LOOK), re.M):
         problems.append("9. Config/Village contient encore Signs (textes dans Strings.Village.Signs)")

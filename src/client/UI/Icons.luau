@@ -88,6 +88,10 @@ local ICONS: { [string]: IconSpec } = {
 	VillageResto = icon("🍴"),
 	VillageRink = icon("⛸\u{FE0F}"),
 	VillageInn = icon("🏨"),
+	-- Plaques V1 (attribut Icon posé par V1Service quand la plaque n'a pas d'icône propre).
+	Hotel = icon("🏨"),
+	AltBar = icon("🍷"),
+	Treehouse = icon("🌲"),
 	VillageLights = icon("💡"),
 	VillageIgloo = icon("❄\u{FE0F}"),
 	-- Demandes au comptoir

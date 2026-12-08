@@ -1,6 +1,6 @@
 --!strict
--- V1Ui : retours en jeu du contenu V1 (lot V1-2) : message d'une ligne après chaque plaque de l'école de ski, annonce des primes « 3e piste » et « Ouvre ton école de ski », nouvel objectif quand le télésiège est posé. Propriétaire : ui-ux.
--- Spécification : docs/design/CONTENU_V1.md §3.1 et §3.2 ; contrat Types/V1 (ProgressEvent « V1Plate », attributs
+-- V1Ui : retours en jeu du contenu V1 (lots V1-2 à V1-4) : message d'une ligne après chaque plaque (école, bar d'altitude, cabane, hôtel), annonce des primes (3e piste, école, bar, hôtel), nouvel objectif quand le télésiège est posé, nuit d'hôtel payée à l'aube, choix d'apparition à la cabane. Propriétaire : ui-ux.
+-- Spécification : docs/design/CONTENU_V1.md §3.1 à §3.5 ; contrat Types/V1 (ProgressEvent « V1Plate », attributs
 -- ThirdSlopeGoal et ObjectivesDone). Même esprit que UI/VillageUi : messages d'une ligne dans la file UI/Notices (gardée
 -- pendant une cinématique), sons déjà connus (Feedback « Star », « ObjectiveReward »), aucune Remote, aucune boucle.
 -- Les refus d'achat (plaque grise, trop loin, pas assez d'argent) passent par UI/PadGuide.OnResult (même Remote PadBuy).
@@ -12,7 +12,11 @@
 --
 -- API (UI/Refonte) :
 --   V1Ui.Init(deps)
---   V1Ui.OnProgress(event)       -- ProgressEvent « V1Plate » { building, step, plate, count }
+--   V1Ui.OnProgress(event)       -- ProgressEvent « V1Plate » { building, step, plate, count } ou « HotelNight » { cents, rooms, occupancy, flakes }
+--   V1Ui.OnResult(result)        -- ActionResult « SpawnChoose » (apparition à la cabane)
+--   V1Ui.CanChooseSpawn()        -- cabane finie : le choix existe (bouton de l'onglet Village de Ma station)
+--   V1Ui.SpawnLabel()            -- « Apparition : station » ou « Apparition : cabane » (attribut SpawnChoice)
+--   V1Ui.ToggleSpawn()           -- intention SpawnChoose("Chalet" ou "Base") ; le serveur décide
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,6 +30,7 @@ local V1Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("V1Rules")
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Notices = require(script.Parent:WaitForChild("Notices"))
+local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local VillageText = require(script.Parent:WaitForChild("VillageText"))
 
@@ -33,10 +38,11 @@ local V = Strings.V1
 local ATTR = ClientContract.PlayerAttributes
 
 -- Objectifs de la V1 dont la prime est annoncée ici (Config/Economy.Objectives).
-local WATCHED: { string } = { "ThirdSlope", "OpenSkiSchool" }
+local WATCHED: { string } = { "ThirdSlope", "OpenSkiSchool", "OpenAltBar", "OpenHotel" }
 
 export type Deps = {
-	hud: any?, -- UI/RefonteHud : Info, TileGui
+	hud: any?, -- UI/RefonteHud : Info, Toast, TileGui
+	send: ((name: string, ...any) -> boolean)?, -- intention « SpawnChoose »
 }
 
 local V1Ui = {}
@@ -45,6 +51,7 @@ local player = Players.LocalPlayer
 local deps: Deps? = nil
 local done: { [string]: boolean }? = nil -- objectifs réussis connus (nil : profil pas encore chargé)
 local goal: string? = nil -- dernière valeur de ThirdSlopeGoal (nil : profil pas encore chargé)
+local spawnAsked: string? = nil -- dernier choix envoyé (« Chalet » ou « Base »), pour le message du résultat
 
 local function hudCall(name: string, ...: any): any
 	return Components.call(if deps then deps.hud else nil, name, ...)
@@ -128,8 +135,27 @@ local function onLoadedChanged()
 	end
 end
 
+-- ProgressEvent « HotelNight » : une nuit payée à l'aube ; « Hôtel : +2 754 € » avec le son de caisse (jamais sans gain).
+local function onHotelNight(event: any)
+	local cents = event.cents
+	if typeof(cents) ~= "number" or cents <= 0 then
+		return
+	end
+	Feedback.Play("CoinLand", { gui = hudCall("TileGui", "Station") })
+	hudCall(
+		"Info",
+		Strings.Fill(V.HotelNight, { amount = RefonteView.MoneyShort(cents) }),
+		"HotelNight",
+		Notices.Priority.Progress
+	)
+end
+
 -- ProgressEvent « V1Plate » : « École de ski : terrain et tapis : c'est fait ! École de ski 1 / 3 · 8 élèves/min ».
 function V1Ui.OnProgress(event: any)
+	if typeof(event) == "table" and event.kind == "HotelNight" then
+		onHotelNight(event)
+		return
+	end
 	if typeof(event) ~= "table" or event.kind ~= "V1Plate" then
 		return
 	end
@@ -167,6 +193,50 @@ function V1Ui.OnProgress(event: any)
 		"V1Plate",
 		Notices.Priority.Star
 	)
+end
+
+-- ===== Apparition à la cabane (lot V1-3) =====
+
+-- Le choix existe quand la cabane est finie (bit de `v1` lu dans l'attribut V1State).
+function V1Ui.CanChooseSpawn(): boolean
+	local v1 = player:GetAttribute(ATTR.V1State)
+	return typeof(v1) == "number" and V1Rules.IsDone(v1, "Treehouse")
+end
+
+local function spawnIsTreehouse(): boolean
+	return player:GetAttribute(ATTR.SpawnChoice) == "Chalet"
+end
+
+function V1Ui.SpawnLabel(): string
+	return if spawnIsTreehouse() then V.Spawn.Treehouse else V.Spawn.Base
+end
+
+function V1Ui.ToggleSpawn()
+	local send = if deps then deps.send else nil
+	if send == nil or not V1Ui.CanChooseSpawn() then
+		return
+	end
+	local choice = if spawnIsTreehouse() then "Base" else "Chalet"
+	spawnAsked = choice
+	if not send("SpawnChoose", choice) then
+		spawnAsked = nil
+		Feedback.Play("Refuse")
+	end
+end
+
+function V1Ui.OnResult(result: any)
+	if typeof(result) ~= "table" or result.action ~= "SpawnChoose" or spawnAsked == nil then
+		return -- une réponse que ce module n'a pas demandée (autre écran) : rien à dire
+	end
+	local asked = spawnAsked
+	spawnAsked = nil
+	if result.ok == true then
+		Feedback.Play("UiConfirm")
+		hudCall("Toast", if asked == "Chalet" then V.Spawn.Set else V.Spawn.Unset)
+	else
+		Feedback.Play("Refuse")
+		hudCall("Toast", Strings.RefonteError(if typeof(result.error) == "string" then result.error else nil))
+	end
 end
 
 function V1Ui.Init(dependencies: Deps)
