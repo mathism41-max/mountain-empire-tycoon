@@ -806,6 +806,7 @@ end
 local VILLAGE_OPEN: Sequence = {
 	id = "VillageOpen",
 	duration = 8,
+	seenId = "VillageOpen", -- 2026-12-08 : rattrapage au chargement si jamais vue (Cinematics.SeenIds)
 	shots = {
 		{
 			name = "V1 Le 1 000e client",
@@ -881,6 +882,7 @@ local VILLAGE_OPEN: Sequence = {
 local VILLAGE_OPEN_SHORT: Sequence = {
 	id = "VillageOpenShort",
 	duration = 4,
+	seenId = "VillageOpen",
 	shots = { villagePlatesShot(0, 2.5, -5), villageBack("V4 Retour", 2.5, 4.0) },
 	slows = {},
 	flashes = {},
