@@ -15,6 +15,7 @@
 --   refusé (plafond du solde) -> souvenir. Mission, trouvaille et argent partent dans la même sauvegarde (MarkDirty).
 -- - Chargement : missions déjà remplies cochées EN SILENCE (StoryRules.CatchUp : aucune trouvaille, DEC-030), au
 --   ProfileLoaded puis une seconde fois après les reconstructions de la vallée (objectifs validés au chargement).
+--   Jamais une mission passagère, à attente ou à compte de skieurs (U0-C, U0B-01 : StoryRules.IsInGameOnly).
 -- - Revenu clients récent : fenêtre glissante de Economy.StoryFinds.RevenueWindowSeconds secondes de station ouverte
 --   (recettes "Customer" de EconomyService.BalanceChanged), EN MÉMOIRE (non sauvegardée : après une reconnexion, la
 --   fenêtre repart vide ; une mission réussie aussitôt donne un souvenir). stats.openSeconds : +1 par seconde de station
@@ -246,6 +247,8 @@ local function evaluate(player: Player)
 	if StoryRules.SyncGains(profile.Data.story, states, profile.Data.stats.skiersWelcomed) then
 		PlayerDataService.MarkDirty(player)
 	end
+	-- U0-C (U0B-02) : attente d'une mission réussie dans ce passage retirée tout de suite (pas au battement suivant).
+	StoryRules.PruneWaits(profile.Data.story)
 	for _, id in Story.Order do
 		if states[id] == "Open" then
 			if session.opened[id] == nil then
