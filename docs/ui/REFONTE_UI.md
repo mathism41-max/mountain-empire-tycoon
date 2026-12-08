@@ -93,6 +93,15 @@ Règles : le nom d'une icône s'affiche à côté d'elle **la première fois** q
 - **Touches** : croix haut / bas = choisir, Croix = acheter (pop de la ligne, pastille qui se remplit, arpège), Rond = fermer ; L1 / R1 = bâtiment précédent / suivant.
 - États des lignes : acquis (coche), disponible (prix vert), trop cher (prix Givre + « encore 25 s »), verrouillé (cadenas + condition).
 
+### 8.1 Lignes longues (DEC-064, 2026-12-08) : `UI/StepBar`
+Les lignes passent de 3-5 à **12-30 pastilles** (téléski, publicité, location, buvette) et les qualités d'employés à 11-12. Un texte « ●●●○○… » de 30 caractères ne tient pas et ne se lit pas à 3 m. Composant commun `UI/StepBar` (panneau d'amélioration et cartes de l'Équipe) :
+- **≤ 10 pastilles** : ronds de 16 à 18 px de référence (pleins Or ; vides = fond Nuit + contour Givre 2 px), sans compteur. Rien ne change pour les lignes courtes.
+- **> 10 pastilles** : **barre segmentée**, un segment par pastille, groupes de 5 séparés par un écart plus large (on compte « 5, 10, 15… » d'un coup d'œil) ; plein = Or opaque, vide = Givre transparent à 72 %. À droite, **compteur « 12 / 20 »** en gras 20 px (Or ; Pin quand la ligne est pleine). L'écart de luminosité plein / vide et le chiffre se lisent sans la couleur (daltonisme).
+- **Place** : panneau d'amélioration élargi de 500 à **580 px** (corps 540) : ligne 1 = nom à gauche, effet (Pin, aligné à droite) ; ligne 2 = barre de 262 px (30 segments ≈ 6 px chacun, ≈ 9 px sur une télé 1080p) puis compteur ; prix à droite inchangé. Cartes de l'Équipe élargies de 330 à **348 px** (3 × 348 + 2 × 18 = 1080) : nom et compteur « 3 / 12 » sur la ligne 1, barre de 150 px dessous (12 segments ≈ 10 px).
+- **Aucune animation** dans la barre (rien à couper pour « Réduire les mouvements ») ; le retour d'achat reste le pop du bouton et l'arpège `Upgrade`.
+- **Niveau suivant** : la barre « Niveau n : x / N » est **cumulée** (téléski : 12, puis 30, puis 45). Le bouton « Passer au niveau n · prix » est maintenant **toujours visible** quand un niveau suivant existe : doré et sélectionnable quand la barre est pleine (grisé si l'argent manque) ; sinon grisé, non sélectionnable à la manette, avec « 🔒 Encore 18 pastilles pour le niveau 3 » (un clic ou un toucher rejoue ce texte en toast, rien n'est envoyé). Si le bouton choisi se grise (niveau acheté), la sélection revient à la 1re ligne.
+- **Refus du serveur** (toast) : niveau « Locked » = « Encore n pastilles pour le niveau n » (ou « Remplis d'abord la barre du niveau. ») ; niveau « Cap » = « Déjà au niveau maximum. » ; pastille « Cap » = « Cette ligne est complète. » ; pastille « Locked » = « Niveau 2 requis » / « ★★ requis ». Les autres refus gardent `Strings.RefonteError` (« Cap » générique corrigé : « Déjà au maximum. » au lieu de « Au maximum pour aujourd'hui. », retour du test PS5 ; boosts et cadeau du jour ont leur propre texte).
+
 ## 9. Construction encadrée, après le carnet d'Émile (cadres d, d2, d3, d4 ; DEC-048, DEC-051)
 Remplace l'ancien menu à 5 onglets et pose libre (version 0.2). Spec de jeu : `docs/design/CONSTRUCTION_ENCADREE.md` (validée, DEC-051). Règle d'or : **une chose à choisir par écran, 2 écrans au plus, la sélection de départ est toujours le conseillé**. Aucune grille, aucune rotation de bâtiment, aucun outil à choisir.
 
@@ -180,7 +189,7 @@ Remplace l'ancien menu à 5 onglets et pose libre (version 0.2). Spec de jeu : `
 ## 10 bis. Employés : embaucher et améliorer (cadre g, DEC-042)
 - **Ouverture** : onglet **Équipe** de « Ma station » (croix haut, puis L1 / R1), ou Carré devant un employé. Pendant la phase des boutons, la 1re embauche est aussi un **bouton au sol** devant le guichet (« Embaucher un caissier »), un des premiers grands achats.
 - **Forme** : une carte par **poste** (Guichet des forfaits, Location, Buvette), côte à côte :
-  - poste occupé : portrait de l'employé, prénom, « Niv. 2 », 2 ou 3 qualités en pastilles ●●○○○ avec pictogramme (Rapidité = horloge, Amabilité = cœur, Équipe = 2 silhouettes « plus nombreux ») ; chaque qualité a son prix ; la ligne choisie a le contour Lanterne ;
+  - poste occupé : portrait de l'employé, prénom, « Niv. 2 », 2 ou 3 qualités en pastilles (`UI/StepBar`, §8.1 : ronds jusqu'à 10, barre segmentée + « 3 / 12 » au-delà ; DEC-064 : Rapidité 11, Amabilité 12, Renfort 3) avec pictogramme (Rapidité = horloge, Amabilité = cœur, Équipe = 2 silhouettes « plus nombreux ») ; chaque qualité a son prix ; la ligne choisie a le contour Lanterne ;
   - poste libre : silhouette en pointillés, « Encaisse à ta place », gros bouton vert « Embaucher · prix » ;
   - poste verrouillé : cadenas + condition (« Répare la buvette »).
 - **Rangée du bas** : les futurs métiers (moniteur, pisteur, conducteur de dameuse) en icônes grisées avec leur condition, pour donner envie (DEC-042 : « toujours quelque chose à améliorer »).

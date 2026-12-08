@@ -414,7 +414,11 @@ function DailyGift.OnResult(result: any)
 			end
 		else
 			Feedback.Play("Refuse")
-			Components.call(deps.hud, "Toast", Strings.RefonteError(result.error))
+			Components.call(
+				deps.hud,
+				"Toast",
+				if result.error == "Cap" then D.BoostCap else Strings.RefonteError(result.error)
+			)
 		end
 		refresh()
 		return
@@ -422,7 +426,11 @@ function DailyGift.OnResult(result: any)
 	pending = false
 	if not result.ok then
 		Feedback.Play("Refuse", { gui = claim })
-		Components.call(deps.hud, "Toast", Strings.RefonteError(result.error))
+		Components.call(
+			deps.hud,
+			"Toast",
+			if result.error == "Cap" then D.GiftCap else Strings.RefonteError(result.error)
+		)
 		refresh()
 		return
 	end

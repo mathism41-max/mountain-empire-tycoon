@@ -13,7 +13,6 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local CrewRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CrewRules"))
 local EconomyProgression = require(Shared:WaitForChild("Config"):WaitForChild("EconomyProgression"))
-local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local Refonte = require(Shared:WaitForChild("Types"):WaitForChild("Refonte"))
 local SkillTreeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SkillTreeRules"))
 local XpRules = require(Shared:WaitForChild("Utilities"):WaitForChild("XpRules"))
@@ -24,6 +23,7 @@ local Icons = require(script.Parent:WaitForChild("Icons"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
+local StepBar = require(script.Parent:WaitForChild("StepBar"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -35,7 +35,11 @@ local ATTR = ClientContract.PlayerAttributes
 
 local POSTS = { "Tickets", "Rental", "Bar" }
 local TRAITS = { "Speed", "Kindness", "Extra" }
-local CARD_W, CARD_H = 330, 330
+-- DEC-064 : 348 (au lieu de 330) pour 12 segments lisibles ; 3 × 348 + 2 × 18 = 1080 (corps de la fenêtre Ma station).
+local CARD_W, CARD_H = 348, 330
+local TRAIT_BUY_W = 120
+local TRAIT_BAR_X = 46
+local TRAIT_BAR_W = CARD_W - 24 - TRAIT_BUY_W - 8 - TRAIT_BAR_X -- 150 : jusqu'au bouton d'achat
 
 export type Deps = {
 	send: (name: string, ...any) -> boolean,
@@ -43,7 +47,7 @@ export type Deps = {
 	input: any?,
 }
 
-type TraitRow = { dots: TextLabel, buy: TextButton }
+type TraitRow = { bar: StepBar.Bar, buy: TextButton }
 type CardView = {
 	frame: Frame,
 	portrait: Frame,
@@ -180,34 +184,44 @@ local function buildCard(parent: Frame, post: string, index: number): CardView
 			"Trait" .. trait,
 			{ Position = UDim2.fromOffset(0, y + 8), Size = UDim2.fromOffset(40, 40), ZIndex = 23 }
 		)
+		-- Ligne 1 : nom à gauche, compteur « 3 / 12 » à droite (qualités de plus de 10 pastilles) ; ligne 2 : pastilles.
 		Components.label(traitBox, {
 			Name = trait .. "Name",
-			Position = UDim2.fromOffset(46, y + 2),
-			Size = UDim2.fromOffset(130, 26),
+			Position = UDim2.fromOffset(TRAIT_BAR_X, y + 2),
+			Size = UDim2.fromOffset(TRAIT_BAR_W - 54, 26),
 			FontFace = Theme.Fonts.Bold,
 			Text = (K.Traits :: any)[trait],
 			ZIndex = 23,
 		}, 20)
-		local dots = Components.label(traitBox, {
-			Name = trait .. "Dots",
-			Position = UDim2.fromOffset(46, y + 28),
-			Size = UDim2.fromOffset(130, 26),
+		local counter = Components.label(traitBox, {
+			Name = trait .. "Count",
+			Position = UDim2.fromOffset(TRAIT_BAR_X + TRAIT_BAR_W - 54, y + 4),
+			Size = UDim2.fromOffset(54, 24),
 			FontFace = Theme.Fonts.Bold,
 			TextColor3 = C.Gold,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			Visible = false,
 			ZIndex = 23,
-		}, 22)
+		}, 18)
+		local bar = StepBar.new(traitBox, {
+			name = trait .. "Steps",
+			position = UDim2.fromOffset(TRAIT_BAR_X, y + 34),
+			width = TRAIT_BAR_W,
+			height = 16,
+			zIndex = 23,
+		}, counter)
 		local buy = RefonteKit.Button(traitBox, "", C.Pine, {
 			Name = trait .. "Buy",
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.new(1, 0, 0, y + 6),
-			Size = UDim2.fromOffset(120, 48),
+			Size = UDim2.fromOffset(TRAIT_BUY_W, 48),
 			TextColor3 = C.NightDeep,
 			ZIndex = 24,
 		})
 		buy.Activated:Connect(function()
 			send("PostTrain", post, trait)
 		end)
-		traits[trait] = { dots = dots, buy = buy }
+		traits[trait] = { bar = bar, buy = buy }
 	end
 	local lock = Components.label(frame, {
 		Name = "Lock",
@@ -262,11 +276,6 @@ function CrewView.Build(parent: Frame, dependencies: Deps)
 	end
 end
 
--- DEC-064 (lead-luau-developer, minimum en attendant ui-ux) : Rapidité 11 et Amabilité 12 : compteur « ● 3 / 12 ».
-local function dots(count: number, total: number): string
-	return Format.Steps(count, total)
-end
-
 function CrewView.Refresh()
 	local crew = RefonteView.Crew()
 	local tree = totals()
@@ -306,7 +315,7 @@ function CrewView.Refresh()
 					elseif trait == "Kindness" then spec.KindnessSteps
 					else spec.ExtraSteps
 				local current = record.traits[trait] or 0
-				row.dots.Text = dots(current, #steps)
+				StepBar.Set(row.bar, current, #steps)
 				local ok, _, price = CrewRules.CheckTrain(post, trait, record, tree)
 				row.buy.Selectable = true
 				if ok and price then

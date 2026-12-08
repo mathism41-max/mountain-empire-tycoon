@@ -49,6 +49,8 @@ local gauges: { [string]: Components.Gauge } = {}
 local snowText: TextLabel
 local groomText: TextLabel
 local groomButton: TextButton
+local groomStroke: UIStroke? = nil
+local groomNight = false -- le jour : « Damer la piste » grisé (la dameuse ne sort que la nuit)
 local adviceBox: Frame
 local adviceText: TextLabel
 
@@ -184,8 +186,13 @@ function StationBoardView.Build(parent: Frame, dependencies: Deps)
 		Visible = false,
 		ZIndex = 23,
 	})
-	Components.stroke(groomButton, C.Pine, 2, "Ready")
+	groomStroke = Components.stroke(groomButton, C.Pine, 2, "Ready")
 	groomButton.Activated:Connect(function()
+		if groomNight then
+			-- Le jour : bouton grisé « Damer : nuit dans N min » ; la fenêtre reste ouverte, rien n'est envoyé.
+			Feedback.Play("Refuse", { gui = groomButton })
+			return
+		end
 		Feedback.Play("UiConfirm", { gui = groomButton })
 		if deps.onGroom then
 			deps.onGroom()
@@ -285,6 +292,15 @@ function StationBoardView.Refresh()
 	groomButton.Visible = ready
 	groomText.Visible = not ready and report.groomer ~= "NoSlope"
 	groomText.Text = report.groomerText
+	-- Le jour, garage construit : bouton grisé avec le temps avant la nuit (texte du rapport, recalculé chaque seconde).
+	groomNight = ready and report.groomerNightIn ~= nil
+	groomButton.Text = if groomNight then report.groomerText else Strings.Groomer.Start
+	groomButton.TextColor3 = if groomNight then C.Frost else C.Snow
+	groomButton.AutoButtonColor = not groomNight
+	groomButton.Selectable = ready and not groomNight
+	if groomStroke then
+		groomStroke.Color = if groomNight then C.Locked else C.Pine
+	end
 
 	adviceText.Text = Strings.Fill(Strings.StationBoard.Next, { text = report.advice })
 	adviceText.TextColor3 = report.adviceColor
@@ -292,7 +308,7 @@ end
 
 -- Élément choisi d'office à la manette (nil : rien à choisir, Rond ferme).
 function StationBoardView.FirstSelectable(): GuiObject?
-	if page and groomButton and groomButton.Visible then
+	if page and groomButton and groomButton.Visible and not groomNight then
 		return groomButton
 	end
 	return nil

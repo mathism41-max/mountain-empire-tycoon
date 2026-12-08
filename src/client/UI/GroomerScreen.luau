@@ -24,6 +24,7 @@ local TweenService = game:GetService("TweenService")
 
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -46,6 +47,7 @@ local deps: Deps? = nil
 local screen: Components.ScaledScreen? = nil
 local prompt: TextButton? = nil
 local promptHint: Components.KeyHint? = nil
+local promptStroke: UIStroke? = nil
 local drive: Frame? = nil
 local progressFill: Frame? = nil
 local progressText: TextLabel? = nil
@@ -156,7 +158,17 @@ function GroomerScreen.Refresh()
 		and info.pending ~= true
 	if button and hint then
 		button.Visible = showPrompt
-		if showPrompt then
+		-- Le jour : bouton grisé « Damer : nuit dans N min » (la dameuse ne sort que la nuit ; le serveur refuse
+		-- « Daytime » et GroomerController affiche la phrase complète si le joueur appuie quand même).
+		local nightIn = if showPrompt then RefonteView.NightIn() else nil
+		button.AutoButtonColor = nightIn == nil
+		hint.text.TextColor3 = if nightIn then C.Frost else C.Snow
+		if promptStroke then
+			promptStroke.Color = if nightIn then C.Locked else C.Lantern
+		end
+		if nightIn then
+			Components.setKeyHint(hint, nil, Strings.Fill(Strings.Groomer.WaitNight, { minutes = nightIn }))
+		elseif showPrompt then
 			local image = if current == "Gamepad" then call(deps and deps.input, "GetKeyImage", "GroomerStart") else nil
 			local label = if current ~= "Touch" then keyLabel("GroomerStart", current) else nil
 			local text = if typeof(image) == "string" and image ~= ""
@@ -246,7 +258,7 @@ local function build(playerGui: Instance, preference: () -> number)
 		Visible = false,
 	}, root) :: TextButton
 	Components.corner(button, 0.25)
-	Components.stroke(button, C.Lantern, 3)
+	promptStroke = Components.stroke(button, C.Lantern, 3)
 	Components.make("UIPadding", {
 		PaddingLeft = UDim.new(0, 14),
 		PaddingRight = UDim.new(0, 14),

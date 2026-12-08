@@ -45,6 +45,7 @@ local SnowRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SnowRul
 
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -104,6 +105,7 @@ export type Report = {
 	adviceColor: Color3,
 	groomer: GroomerState,
 	groomerText: string,
+	groomerNightIn: number?, -- minutes avant la nuit (le jour, garage construit) : bouton grisé
 }
 
 local StationPanel = {}
@@ -243,6 +245,11 @@ local function groomerLine(): (string?, string, boolean)
 			return nil, Strings.Groomer.Locked, false
 		end
 		return nil, Strings.Groomer.NotBuilt, false
+	end
+	-- Le jour : « Damer : nuit dans N min », grisé (refus serveur « Daytime »).
+	local nightIn = RefonteView.NightIn()
+	if nightIn then
+		return nil, Strings.Fill(Strings.Groomer.WaitNight, { minutes = nightIn }), false
 	end
 	local current = device()
 	if current == "Touch" or current == "KeyboardMouse" then
@@ -615,8 +622,10 @@ function StationPanel.Report(): Report
 	local snow, snowColor = snowLine(state)
 	local advice, adviceColor = nextAdvice(weakest, weakPlace, beautyText, state)
 	local groomer = groomerState()
-	local groomerText = if groomer == "Ready"
-		then Strings.Groomer.Start
+	local nightIn = if groomer == "Ready" then RefonteView.NightIn() else nil
+	local groomerText = if nightIn
+		then Strings.Fill(Strings.Groomer.WaitNight, { minutes = nightIn })
+		elseif groomer == "Ready" then Strings.Groomer.Start
 		elseif groomer == "Locked" then Strings.Groomer.Locked
 		elseif groomer == "NotBuilt" then Strings.Groomer.NotBuilt
 		else Strings.Snow.NoSlope
@@ -643,6 +652,7 @@ function StationPanel.Report(): Report
 		adviceColor = adviceColor,
 		groomer = groomer,
 		groomerText = groomerText,
+		groomerNightIn = nightIn,
 	}
 end
 

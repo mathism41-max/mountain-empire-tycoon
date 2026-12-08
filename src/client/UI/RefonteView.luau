@@ -11,7 +11,10 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
+local DayCycleRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DayCycleRules"))
+local EconomyAlpha = require(Shared:WaitForChild("Config"):WaitForChild("EconomyAlpha"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
+local GroomerRules = require(Shared:WaitForChild("Utilities"):WaitForChild("GroomerRules"))
 local PadRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PadRules"))
 
 local StationView = require(script.Parent:WaitForChild("StationView"))
@@ -19,6 +22,7 @@ local StationView = require(script.Parent:WaitForChild("StationView"))
 local ATTR = ClientContract.PlayerAttributes
 local PATTR = ClientContract.PadAttributes
 local CATTR = ClientContract.CounterAttributes
+local WATTR = ClientContract.WorldAttributes
 
 local player = Players.LocalPlayer
 
@@ -164,6 +168,33 @@ function RefonteView.ServerNow(): number
 		return Workspace:GetServerTimeNow()
 	end)
 	return if ok then value else os.time()
+end
+
+-- Minutes avant la nuit (au moins 1) si c'est le JOUR du cycle serveur ; nil la nuit ou si le cycle n'est pas publié.
+-- Même calcul que DayCycleController.GetState (attributs de Workspace + DayCycleRules), affichage seulement : la
+-- dameuse ne sort que la nuit (GroomerRules.CanStartIn, refus « Daytime »), le serveur décide.
+function RefonteView.NightIn(): number?
+	local anchor = Workspace:GetAttribute(WATTR.DayCycleAnchor)
+	local day = Workspace:GetAttribute(WATTR.DayLengthSeconds)
+	local night = Workspace:GetAttribute(WATTR.NightLengthSeconds)
+	if typeof(anchor) ~= "number" or typeof(day) ~= "number" or typeof(night) ~= "number" or day <= 0 or night <= 0 then
+		return nil
+	end
+	local defaults = EconomyAlpha.DayCycle
+	local offset = Workspace:GetAttribute(WATTR.DayCycleOffset)
+	local ok, state =
+		pcall(DayCycleRules.State, RefonteView.ServerNow() + (if typeof(offset) == "number" then offset else 0), {
+			DaySeconds = day,
+			NightSeconds = night,
+			NightArrivalFactor = defaults.NightArrivalFactor,
+			AnchorOffset = anchor,
+			DawnClock = defaults.DawnClock,
+			DuskClock = defaults.DuskClock,
+		})
+	if not ok or state == nil or GroomerRules.CanStartIn(state.phase) then
+		return nil
+	end
+	return math.max(1, math.ceil(state.secondsLeft / 60))
 end
 
 function RefonteView.Phase(): string

@@ -1,5 +1,5 @@
 --!strict
--- UpgradePanel : sous-améliorations d'un bâtiment (maquette c) : panneau à droite, lignes de pastilles ●●○○○ avec effet et prix, barre « Niveau 2 : x / N », ligne dorée « Passer au niveau 2 ». Propriétaire : ui-ux.
+-- UpgradePanel : sous-améliorations d'un bâtiment (maquette c) : panneau à droite, lignes de pastilles (UI/StepBar : ronds jusqu'à 10, barre segmentée + « 12 / 20 » au-delà) avec effet et prix, barre « Niveau n : x / N », ligne dorée « Passer au niveau n » (grisée tant que la barre n'est pas pleine). Propriétaire : ui-ux.
 -- Spécification : docs/ui/REFONTE_UI.md §8 ; ARBRE_COMPETENCES_XP.md §3.4 ; DEC-041 (toujours quelque chose à améliorer).
 -- Contrats : BuildingAttributes.Steps (« ligne=n »), Level, BuildingId (installations fixes : UpgradeRules.FixtureKind),
 -- Kind ; LiftAttributes.LiftId / LiftKind ; Remotes StepBuy(objectId, line) et BuildUpgrade(objectId) (niveau suivant).
@@ -17,13 +17,13 @@
 -- "SmallSpots", UpgradeRules.SharedFixture) : StepBuy part avec l'identifiant réservé de l'installation (`stepId`),
 -- le serveur recopie ses pastilles sur chaque petit endroit (attribut Steps).
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local CustomizeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CustomizeRules"))
-local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local SkillTreeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SkillTreeRules"))
 local UpgradeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("UpgradeRules"))
 
@@ -34,6 +34,7 @@ local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local SpotPads = require(script.Parent:WaitForChild("SpotPads"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
+local StepBar = require(script.Parent:WaitForChild("StepBar"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -49,6 +50,10 @@ local TICK = 0.25
 local OFFER_RADIUS = 18 -- studs
 local MAX_LINES = 5
 local ROW_H = 66
+-- DEC-064 : 580 (au lieu de 500) pour une barre de 30 segments lisible ; corps = 540 (RefonteKit.Window, marges 20).
+local PANEL_W = 580
+local BAR_X, BAR_W, BAR_H = 56, 262, 16
+local BUY_W = 130
 
 export type Deps = {
 	send: (name: string, ...any) -> boolean,
@@ -74,7 +79,7 @@ type Row = {
 	frame: Frame,
 	icon: Frame,
 	name: TextLabel,
-	dots: TextLabel,
+	bar: StepBar.Bar,
 	effect: TextLabel,
 	buy: TextButton,
 	line: string,
@@ -96,6 +101,8 @@ local colorsButton: TextButton
 local offer: Target? = nil
 local current: Target? = nil
 local pending = false
+local levelReady = false -- barre du niveau suivant pleine (bouton doré)
+local levelNeed = "" -- « Encore 18 pastilles pour le niveau 3 » quand la barre n'est pas pleine
 
 -- ===== Lecture de la station =====
 
@@ -168,11 +175,6 @@ end
 
 -- ===== Rendu =====
 
--- DEC-064 (lead-luau-developer, minimum en attendant ui-ux) : au-delà de 10 pastilles, compteur « ● 12 / 20 ».
-local function dots(count: number, total: number): string
-	return Format.Steps(count, total)
-end
-
 -- Genre vu par le nuancier : un téléski est « Lift » (UiController.Customize, PaletteScreen).
 local function paletteKind(kind: string): string
 	return if kind == "TBar" then "Lift" else kind
@@ -208,6 +210,7 @@ local function render()
 		levelBar.Visible = false
 		levelUp.Visible = false
 		levelUp.Selectable = false
+		levelReady, levelNeed = false, ""
 		return
 	end
 	local levelValue = target.model:GetAttribute(BATTR.Level)
@@ -226,7 +229,7 @@ local function render()
 			row.line = line.id
 			local count = math.clamp(lines[line.id] or 0, 0, #line.steps)
 			row.name.Text = (U.Lines :: any)[line.id] or line.id
-			row.dots.Text = dots(count, #line.steps)
+			StepBar.Set(row.bar, count, #line.steps)
 			row.effect.Text = (U.Effects :: any)[line.effect] or ""
 			Icons.Set(row.icon, Icons.ForEffect(line.effect))
 			local ok, refusal, price = UpgradeRules.CheckStep({
@@ -251,10 +254,16 @@ local function render()
 			end
 		end
 	end
+	-- Barre « Niveau n : x / N » (CUMULÉE : niv. 3 = 30, niv. 4 = 45 pastilles du téléski, DEC-064) et bouton du niveau
+	-- suivant : doré quand la barre est pleine, sinon grisé avec ce qu'il reste à faire (DEC-018 : ne jamais bloquer
+	-- sans dire quoi faire). Le serveur refuse « Locked » si la barre n'est pas pleine (niv. 3 et plus).
 	local nextLevel, full = UpgradeRules.NextLevel(spec, lines, level)
 	levelBar.Visible = nextLevel ~= nil
-	levelUp.Visible = nextLevel ~= nil and full
-	levelUp.Selectable = levelUp.Visible
+	levelUp.Visible = nextLevel ~= nil
+	levelReady = nextLevel ~= nil and full
+	levelUp.Selectable = levelReady
+	levelUp.AutoButtonColor = levelReady
+	levelNeed = ""
 	if nextLevel then
 		local done = UpgradeRules.LevelSteps(spec, lines)
 		levelText.Text =
@@ -264,8 +273,19 @@ local function render()
 			local share = if nextLevel.stepsRequired > 0 then math.clamp(done / nextLevel.stepsRequired, 0, 1) else 1
 			Components.tween(fill, 0.25, { Size = UDim2.fromScale(share, 1) })
 		end
-		levelUp.Text =
-			`{Strings.Fill(U.LevelUp, { level = nextLevel.level })} · {RefonteView.MoneyShort(nextLevel.price)}`
+		if full then
+			levelUp.Text =
+				`{Strings.Fill(U.LevelUp, { level = nextLevel.level })} · {RefonteView.MoneyShort(nextLevel.price)}`
+			levelUp.BackgroundColor3 = if cents >= nextLevel.price then C.Gold else C.Locked
+		else
+			levelNeed = Strings.LevelNeed(nextLevel.stepsRequired - done, nextLevel.level)
+			levelUp.Text = `🔒 {levelNeed}`
+			levelUp.BackgroundColor3 = C.Locked
+		end
+	end
+	-- Le bouton choisi à la manette vient de se griser (niveau acheté) : retour à la 1re ligne.
+	if not levelReady and GuiService.SelectedObject == levelUp and rows[1] and rows[1].buy.Selectable then
+		win.select(rows[1].buy)
 	end
 end
 
@@ -315,7 +335,7 @@ local function build(playerGui: Instance)
 		deps.uiScaleChanged
 	)
 	screen.gui.Enabled = true
-	local win = RefonteKit.Window(screen.root, "Upgrades", Vector2.new(500, 40 + MAX_LINES * ROW_H + 212), {
+	local win = RefonteKit.Window(screen.root, "Upgrades", Vector2.new(PANEL_W, 40 + MAX_LINES * ROW_H + 212), {
 		onTab = cycle,
 		onClose = function()
 			current = nil
@@ -345,31 +365,42 @@ local function build(playerGui: Instance)
 			FontFace = Theme.Fonts.Bold,
 			ZIndex = 23,
 		}, 22)
-		local dotsLabel = Components.label(frame, {
-			Name = "Dots",
-			Position = UDim2.fromOffset(56, 30),
-			Size = UDim2.fromOffset(120, 24),
-			FontFace = Theme.Fonts.Bold,
-			TextColor3 = C.Gold,
-			ZIndex = 23,
-		}, 20)
+		-- Ligne 1, à droite du nom : effet de la ligne (« + skieurs/min »), aligné à droite sur le compteur.
 		local effect = Components.label(frame, {
 			Name = "Effect",
-			Position = UDim2.fromOffset(180, 30),
-			Size = UDim2.fromOffset(120, 24),
+			Position = UDim2.fromOffset(BAR_X + 204, 4),
+			Size = UDim2.fromOffset(BAR_W - 204 + 76, 26),
 			TextColor3 = C.Pine,
+			TextXAlignment = Enum.TextXAlignment.Right,
 			ZIndex = 23,
 		}, 18)
+		-- Ligne 2 : pastilles (UI/StepBar), puis compteur « 12 / 20 » (lignes de plus de 10 pastilles seulement).
+		local counter = Components.label(frame, {
+			Name = "Count",
+			Position = UDim2.fromOffset(BAR_X + BAR_W + 4, 30),
+			Size = UDim2.fromOffset(72, 24),
+			FontFace = Theme.Fonts.Bold,
+			TextColor3 = C.Gold,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			Visible = false,
+			ZIndex = 23,
+		}, 20)
+		local bar = StepBar.new(frame, {
+			name = "Steps",
+			position = UDim2.fromOffset(BAR_X, 34),
+			width = BAR_W,
+			height = BAR_H,
+			zIndex = 23,
+		}, counter)
 		local buy = RefonteKit.Button(frame, "", C.Pine, {
 			Name = "Buy",
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -8, 0.5, 0),
-			Size = UDim2.fromOffset(130, 44),
+			Size = UDim2.fromOffset(BUY_W, 44),
 			TextColor3 = C.NightDeep,
 			ZIndex = 24,
 		})
-		local row: Row =
-			{ frame = frame, icon = icon, name = name, dots = dotsLabel, effect = effect, buy = buy, line = "" }
+		local row: Row = { frame = frame, icon = icon, name = name, bar = bar, effect = effect, buy = buy, line = "" }
 		buy.Activated:Connect(function()
 			if current and row.line ~= "" then
 				send("StepBuy", (current :: Target).stepId, row.line)
@@ -411,9 +442,18 @@ local function build(playerGui: Instance)
 		ZIndex = 24,
 	})
 	levelUp.Activated:Connect(function()
-		if current then
-			send("BuildUpgrade", (current :: Target).id)
+		if current == nil then
+			return
 		end
+		if not levelReady then
+			-- Clic ou toucher sur le bouton grisé : dire quoi faire, sans rien envoyer.
+			Feedback.Play("Refuse", { gui = levelUp })
+			if levelNeed ~= "" then
+				Components.call(deps.hud, "Toast", levelNeed)
+			end
+			return
+		end
+		send("BuildUpgrade", (current :: Target).id)
 	end)
 	moveButton = RefonteKit.Button(win.body, Strings.Spots.Move, C.Glacier, {
 		Name = "Move",
@@ -472,6 +512,33 @@ local function step()
 		end
 	end
 	offer = best
+end
+
+-- Texte d'un refus du serveur, précis selon l'action (DEC-064) : niveau suivant « Locked » = barre pas pleine,
+-- « Cap » = niveau maximum ; pastille « Cap » = ligne complète, « Locked » = niveau ou étoiles de la ligne.
+local function refusalText(result: any): string
+	local code = result.error
+	if result.action == "BuildUpgrade" then
+		if code == "Locked" then
+			return if levelNeed ~= "" then levelNeed else U.LevelLocked
+		elseif code == "Cap" then
+			return Strings.UpgradeErrors.Cap
+		end
+	elseif result.action == "StepBuy" then
+		if code == "Cap" then
+			return U.LineFull
+		elseif code == "Locked" then
+			local target = current
+			local spec = if target then UpgradeRules.Target(target.stepKind) else nil
+			local line = if spec and typeof(result.line) == "string" then UpgradeRules.Line(spec, result.line) else nil
+			if line and line.stars then
+				return Strings.Fill(U.LockedStars, { stars = string.rep("★", line.stars) })
+			elseif line and line.minLevel then
+				return Strings.Fill(U.Locked, { level = line.minLevel })
+			end
+		end
+	end
+	return Strings.RefonteError(code)
 end
 
 -- ===== API =====
@@ -547,7 +614,7 @@ function UpgradePanel.OnResult(result: any)
 		end
 	else
 		Feedback.Play("Refuse")
-		Components.call(deps.hud, "Toast", Strings.RefonteError(result.error))
+		Components.call(deps.hud, "Toast", refusalText(result))
 	end
 	-- L'attribut Steps arrive juste après la réponse.
 	task.delay(0.15, render)

@@ -866,6 +866,8 @@ Strings.Groomer = deepFreeze({
 	Busy = "La dameuse est déjà en route.",
 	-- 2026-12-08 : damage de nuit seulement ({minutes} remplacé par GroomerController).
 	Daytime = "La dameuse sort la nuit, comme dans une vraie station. Nuit dans {minutes} min.",
+	-- Bouton « Damer la piste » grisé le jour (GroomerScreen, StationBoardView, StationPanel ; RefonteView.NightIn).
+	WaitNight = "Damer : nuit dans {minutes} min",
 	Boarding = "La dameuse sort du garage…",
 	Arrived = "En haut ! Le passage se termine…",
 	Throttle = "avancer (maintenir)",
@@ -1620,6 +1622,10 @@ Strings.Refonte = table.freeze({
 		PartyHelp = "Les skieurs dépensent ×2",
 		SpeedHelp = "Tu cours ×2",
 		PartyLeft = "Fête possible aujourd'hui : {time}",
+		-- Refus « Cap » : boost déjà au plus long, ou temps de Fête du jour épuisé (BoostRules.Activate).
+		BoostCap = "Impossible de prolonger ce boost pour l'instant.",
+		-- Refus « Cap » de l'ouverture : l'argent du cadeau dépasserait le plafond de la caisse.
+		GiftCap = "Ta caisse est pleine : dépense un peu avant d'ouvrir le cadeau.",
 	}),
 	Crew = table.freeze({
 		Title = "Équipe",
@@ -1634,7 +1640,10 @@ Strings.Refonte = table.freeze({
 		TraitHelp = table.freeze({
 			Speed = "+15 % de clients/min",
 			Kindness = "+ patience, + note de service",
-			KindnessOffer = "+4 points d'acceptation",
+			-- DEC-064 : effet de la PROCHAINE pastille, lu dans Config/EconomyProgression.Staff[poste]
+			-- (KindnessPatiencePerStep : +10 s puis +5 s dès la 6e ; KindnessAcceptPerStep × 100 : +4 puis +3 points).
+			KindnessPatience = "+{seconds} s de patience",
+			KindnessOffer = "+{points} points d'acceptation",
 			Extra = "+1 employé au poste",
 		}),
 		Max = "Au maximum",
@@ -1645,6 +1654,13 @@ Strings.Refonte = table.freeze({
 	Upgrades = table.freeze({
 		LevelBar = "Niveau {level} : {done} / {total}",
 		LevelUp = "Passer au niveau {level}",
+		-- DEC-064 : bouton du niveau suivant grisé tant que la barre n'est pas pleine (Strings.LevelNeed).
+		LevelNeed = "Encore {left} pastilles pour le niveau {level}",
+		LevelNeedOne = "Encore 1 pastille pour le niveau {level}",
+		LevelLocked = "Remplis d'abord la barre du niveau.",
+		LineFull = "Cette ligne est complète.",
+		-- Compteur des lignes de plus de 10 pastilles (UI/StepBar).
+		StepCount = "{count} / {total}",
 		Max = "Au maximum",
 		Locked = "Niveau {level} requis",
 		LockedStars = "{stars} requis",
@@ -1870,7 +1886,9 @@ Strings.Refonte = table.freeze({
 		NotReady = "Pas encore prêt.",
 		NoStock = "Aucun boost en réserve.",
 		Points = "Pas assez de ❄.",
-		Cap = "Au maximum pour aujourd'hui.",
+		-- Retour du test PS5 : « pour aujourd'hui » était faux (pastille, qualité, niveau : plafond définitif). Les refus
+		-- quotidiens ont leur propre texte (Daily.BoostCap, Daily.GiftCap).
+		Cap = "Déjà au maximum.",
 		Locked = "Pas encore débloqué.",
 		TooFar = "Approche-toi.",
 		Funds = "Pas assez d'argent.",
@@ -1898,6 +1916,16 @@ Strings.IconSheet = table.freeze({
 	Drawn = "(dessiné)",
 	Image = "(image)",
 })
+
+-- DEC-064 : « Encore 18 pastilles pour le niveau 3 » (singulier pour 1) ; bouton du niveau suivant grisé (UpgradePanel).
+function Strings.LevelNeed(left: number, level: number): string
+	local U = Strings.Refonte.Upgrades
+	local n = math.max(1, math.floor(left))
+	if n == 1 then
+		return Strings.Fill(U.LevelNeedOne, { level = level })
+	end
+	return Strings.Fill(U.LevelNeed, { left = n, level = level })
+end
 
 -- Texte d'erreur d'une action de la refonte : Strings.Refonte.Errors, puis Strings.Errors, puis un repli.
 function Strings.RefonteError(code: string?): string
