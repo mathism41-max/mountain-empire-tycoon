@@ -990,6 +990,20 @@ Strings.Groomer = deepFreeze({
 	GoToGarage = "Va devant ton garage pour damer",
 	Locked = "Garage de la dameuse : à 2 étoiles",
 	NotBuilt = "Construis le garage de la dameuse (catalogue)",
+	-- Lot U0-B (P3) : piste que la dameuse va prendre ou prend (attributs GroomerNext*, Groomer* ; {color} :
+	-- Strings.Difficulty, « verte », « bleue »…) et avancement de la mission 7.2 (SlopesGroomed / SlopesTotal).
+	StartSlope = "Damer la piste {color}", -- bouton devant le garage
+	TitleSlope = "Dameuse · piste {color}", -- écran de conduite
+	SlopesGroomed = "Pistes damées {n} / {total}", -- ligne d'objectif de la 7.2 (haut de l'écran)
+	NextSlope = "Prochaine sortie : la piste {color}",
+	AllGroomed = "Toutes tes pistes sont damées !",
+	English = { -- traduction future (non affichée)
+		StartSlope = "Groom the {color} run",
+		TitleSlope = "Groomer · {color} run",
+		SlopesGroomed = "Runs groomed {n} / {total}",
+		NextSlope = "Next trip: the {color} run",
+		AllGroomed = "All your runs are groomed!",
+	},
 })
 
 -- « Piste damée 45 % ».
@@ -2027,6 +2041,8 @@ Strings.Refonte = table.freeze({
 		DemolishSlope = "Démolir la piste {color}", -- 2026-12-08 : carte de l'onglet Pistes (manette)
 		DemolishRefund = "Rembourse {price}",
 		DemolishConfirm = "Appuie encore pour démolir",
+		-- Lot U0-B (P5) : démolitions trop rapprochées, refusées par le seau local de GuidedBuildController.
+		DemolishWait = "Patiente un instant avant de démolir une autre piste.",
 		Colors = "Couleurs",
 		DecorRefund = "Émile a rangé {n} décorations (remboursées)",
 		Close = "Fermer",

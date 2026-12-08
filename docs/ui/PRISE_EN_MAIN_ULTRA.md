@@ -235,3 +235,8 @@ Restent des **étoiles voulues** : maîtrise de l'arbre (stade SB), famille « P
 Priorité 1 (HUD, vues tout le temps, 72 px à l'écran) : `Gift`, `Journal`, `Station`, `Settings`, `Build`, `Party`, `Speed` (chaussure, sert aussi à la tuile ×2), `Coin` (aujourd'hui dessinée en cadres), `Skier`, `Flake`, `Lock`, `Star`, `Notebook`, `Lantern`.
 Priorité 2 (approximations de ce lot, 30 à 68 px : cartes du plateau, panneaux des plaques, guidage) : `Snowman`, `Woodpile`, `WelcomeArch`, `SkiRack`, `BollardLight`, `Parasol`, `FirSnow`, `FirLarge`, `Tree`, `School`, `Hire`, `Tickets`.
 Priorité 3 : le reste des clés de `UI/Icons` (genres, village, branches de l'arbre, qualités). Renseigner `image = "rbxassetid://…"` suffit : aucun écran à modifier.
+
+### 6.5 Ajout U0-B (mission 7.2, dameuse)
+- Ligne d'objectif du haut (celle du grand chalet, le sommet passe devant) pendant la mission 7.2 ouverte, hors conduite : « Pistes damées 1 / 3 » + « Prochaine sortie : la piste bleue » (ou « Toutes tes pistes sont damées ! »), barre de remplissage, icône dameuse. `RefonteHud.SetStoryGoal`, règles pures `UI/GroomGoalRules`.
+- Bouton devant le garage : « Damer la piste bleue » ; écran de conduite : « Dameuse · piste bleue » (couleur dite en mot : jamais la couleur seule).
+- `Strings.Refonte.Build.DemolishWait` ajoutée (le repli local de `GuidedBuildController` peut être retiré par le Lead).

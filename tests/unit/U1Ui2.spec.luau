@@ -1,5 +1,5 @@
 --!strict
--- U1Ui2.spec : lot U1-UI-2 de l'ui-ux (PRISE_EN_MAIN_ULTRA §3, DEC-071 point 3, DEC-073 point 7) : règles PURES de la tuile « Vitesse ×2 » (UI/SpeedTileRules : état, changement à fêter, porte de la touche, vraie touche lue dans Config/InputActions), textes de l'astuce de course par appareil (plus de « Maintiens L3 »), et AUCUNE clé d'icône connue qui retombe sur l'étoile (genres d'objets, plaques, apparences, emplacements, effets, V1, village). Propriétaire : ui-ux (relecture lead-luau-developer).
+-- U1Ui2.spec : lot U1-UI-2 de l'ui-ux (PRISE_EN_MAIN_ULTRA §3, DEC-071 point 3, DEC-073 point 7) : règles PURES de la tuile « Vitesse ×2 » (UI/SpeedTileRules : état, changement à fêter, porte de la touche, vraie touche lue dans Config/InputActions), textes de l'astuce de course par appareil (plus de « Maintiens L3 »), et AUCUNE clé d'icône connue qui retombe sur l'étoile (genres d'objets, plaques, apparences, emplacements, effets, V1, village) ; lot U0-B (P3) : ligne « Pistes damées n / N » de la mission 7.2, piste de la dameuse (UI/GroomGoalRules), textes dont Refonte.Build.DemolishWait. Propriétaire : ui-ux (relecture lead-luau-developer).
 -- Écrite le 2026-12-09, NON exécutée à la livraison (pas d'exécuteur Luau hors de Studio) : `stylua --check` et
 -- `rojo build` seulement. À lancer dans Studio : require(game.ServerStorage.UnitTests.RunAll)().
 -- Modules client cherchés dans ServerStorage.ClientUI (dossier src/client/UI, à mapper dans test.project.json : proposé
@@ -14,6 +14,7 @@ local Buildings = require(Shared.Config.Buildings)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
 local EconomyVillage = require(Shared.Config.EconomyVillage)
 local InputActions = require(Shared.Config.InputActions)
+local Story = require(Shared.Config.Story)
 local V1Look = require(Shared.Config.V1Look)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local TestKit = require(script.Parent.TestKit)
@@ -261,5 +262,73 @@ return function(test: TestKit.TestFn)
 				end
 			end
 		end
+	end)
+
+	-- ===== Lot U0-B (P3) : mission 7.2 et piste de la dameuse =====
+
+	test("7.2 : ligne « Pistes damées » seulement mission ouverte, profil chargé, hors conduite", function()
+		local Rules = clientModule("GroomGoalRules")
+		if Rules == nil then
+			return
+		end
+		True(Story.Missions[Rules.Mission] ~= nil, "Ch07M2 existe dans Config/Story")
+		True(Rules.MissionOpen({ Ch07M2 = "Open" }))
+		Equal(Rules.MissionOpen({ Ch07M2 = "Done" }), false)
+		Equal(Rules.MissionOpen({ Ch07M2 = "Locked" }), false)
+		Equal(Rules.MissionOpen(nil), false)
+		True(Rules.ShowGoal(true, true, false))
+		Equal(Rules.ShowGoal(true, true, true), false, "conduite : l'écran de la dameuse dit la piste")
+		Equal(Rules.ShowGoal(true, false, false), false, "profil pas chargé")
+		Equal(Rules.ShowGoal(false, true, false), false)
+	end)
+
+	test("7.2 : compte borné, prêt quand toutes les pistes sont damées", function()
+		local Rules = clientModule("GroomGoalRules")
+		if Rules == nil then
+			return
+		end
+		local count = Rules.Count(1, 3)
+		Equal(count.groomed, 1)
+		Equal(count.total, 3)
+		Equal(count.ready, false)
+		True(math.abs(count.share - 1 / 3) < 1e-9)
+		Equal(Rules.Count(3, 3).ready, true)
+		Equal(Rules.Count(5, 3).groomed, 3, "jamais plus que le total")
+		Equal(Rules.Count(0, 0).ready, false, "aucune piste : pas « prêt »")
+		Equal(Rules.Count(0, 0).share, 0)
+		Equal(Rules.Count(nil, 0 / 0).total, 0, "attributs absents ou invalides")
+		Equal(Rules.Count(-2, 4).groomed, 0)
+	end)
+
+	test("dameuse : piste en cours pendant la conduite, prochaine sortie à pied", function()
+		local Rules = clientModule("GroomGoalRules")
+		if Rules == nil then
+			return
+		end
+		Equal(Rules.SlopeColor(false, 0, "", 7, "Blue"), "Blue", "à pied : prochaine sortie")
+		Equal(Rules.SlopeColor(true, 4, "Red", 7, "Blue"), "Red", "conduite : passage en cours")
+		Equal(Rules.SlopeColor(false, 0, "", 0, ""), nil, "aucune piste")
+		Equal(Rules.SlopeColor(true, 0, "", 7, "Blue"), nil, "conduite sans piste publiée")
+		Equal(Rules.SlopeColor(false, 0, "", 7, "Pink"), nil, "couleur inconnue")
+	end)
+
+	test("textes U0-B : dameuse, 7.2 et démolition trop rapide", function()
+		local Strings = clientModule("Strings")
+		if Strings == nil then
+			return
+		end
+		local G = Strings.Groomer
+		for _, key in { "StartSlope", "TitleSlope", "NextSlope" } do
+			True(typeof(G[key]) == "string" and string.find(G[key], "{color}", 1, true) ~= nil, key)
+		end
+		True(
+			string.find(G.SlopesGroomed, "{n}", 1, true) ~= nil
+				and string.find(G.SlopesGroomed, "{total}", 1, true) ~= nil
+		)
+		True(typeof(G.AllGroomed) == "string")
+		for _, color in { "Green", "Blue", "Red", "Black" } do
+			True(typeof(Strings.Difficulty[color]) == "string", color)
+		end
+		True(typeof(Strings.Refonte.Build.DemolishWait) == "string" and Strings.Refonte.Build.DemolishWait ~= "")
 	end)
 end

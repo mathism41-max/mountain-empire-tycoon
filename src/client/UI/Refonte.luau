@@ -59,6 +59,9 @@
 --   SpeedTileRules.CanToggle) : rien pendant une cinématique, une fenêtre (dont le carrousel, qui lit aussi L1), les
 --   Paramètres, un gel, la construction ou la dameuse. Contrôleur : `deps.speed`, sinon Controllers/SpeedController
 --   retrouvé et requis ici (comme le grand chalet) ; porte posée par SpeedController.SetInputGate s'il l'expose.
+-- - Mission 7.2 (lot U0-B, P3) : « Pistes damées 1 / 3 » + « Prochaine sortie : la piste bleue » sur la ligne d'objectif
+--   du haut (RefonteHud.SetStoryGoal ; le sommet passe devant), seulement mission Ch07M2 ouverte et hors conduite
+--   (UI/GroomerScreen dit alors la piste en cours). Règles pures : UI/GroomGoalRules.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -70,12 +73,14 @@ local DailyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DailyR
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local MarcelRules = require(Shared:WaitForChild("Utilities"):WaitForChild("MarcelRules"))
 local Movement = require(Shared:WaitForChild("Config"):WaitForChild("Movement"))
+local StoryRules = require(Shared:WaitForChild("Utilities"):WaitForChild("StoryRules"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 
 local Components = require(script.Parent:WaitForChild("Components"))
 local CounterPrompt = require(script.Parent:WaitForChild("CounterPrompt"))
 local DailyGift = require(script.Parent:WaitForChild("DailyGift"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local GroomGoalRules = require(script.Parent:WaitForChild("GroomGoalRules"))
 local MarcelLine = require(script.Parent:WaitForChild("MarcelLine"))
 local Notices = require(script.Parent:WaitForChild("Notices"))
 local GuideCard = require(script.Parent:WaitForChild("GuideCard"))
@@ -626,6 +631,44 @@ local function findController(provided: any?, name: string): any?
 	return result
 end
 
+-- ===== Mission 7.2 : « Pistes damées n / N » et piste de la prochaine sortie (lot U0-B, P3) =====
+
+-- Lu à 5 Hz (attributs du serveur, aucun calcul) ; la ligne d'objectif du haut est celle du sommet quand il y en a une.
+local function tickGroomGoal()
+	local missions = StoryRules.ParseMissionsAttribute(player:GetAttribute(ATTR.StoryMissions))
+	local driving = Components.call(deps.groomer, "IsDriving") == true
+	local show = GroomGoalRules.ShowGoal(
+		GroomGoalRules.MissionOpen(missions :: any),
+		player:GetAttribute(ATTR.DataState) == "Loaded",
+		driving
+	)
+	if not show or playing then
+		RefonteHud.SetStoryGoal(nil)
+		return
+	end
+	local count = GroomGoalRules.Count(player:GetAttribute(ATTR.SlopesGroomed), player:GetAttribute(ATTR.SlopesTotal))
+	local color = GroomGoalRules.SlopeColor(
+		false,
+		nil,
+		nil,
+		player:GetAttribute(ATTR.GroomerNextSlope),
+		player:GetAttribute(ATTR.GroomerNextColor)
+	)
+	local G = Strings.Groomer
+	local detail = if count.total <= 0
+		then G.NoSlope
+		elseif count.ready then G.AllGroomed
+		elseif color then Strings.Fill(G.NextSlope, { color = (Strings.Difficulty :: any)[color] or color })
+		else ""
+	RefonteHud.SetStoryGoal({
+		icon = "Groomer",
+		title = Strings.Fill(G.SlopesGroomed, { n = count.groomed, total = count.total }),
+		detail = detail,
+		share = count.share,
+		ready = count.ready,
+	})
+end
+
 -- ===== Vitesse ×2 du début (PRISE_EN_MAIN_ULTRA §3) =====
 
 -- Porte commune de la touche SpeedToggle et de la tuile : relue À CHAQUE appui (pas le cache à 5 Hz : une fenêtre qui
@@ -808,6 +851,7 @@ function Refonte.Init(dependencies: Deps)
 				tryAutoDaily() -- après refreshPrompt : `busy` vient de blockedCache, relu juste avant
 				tickMarcel()
 				tickSprintTip()
+				tickGroomGoal() -- lot U0-B : « Pistes damées n / N » pendant la mission 7.2
 			end)
 			if not ok then
 				warn(`[Refonte] {err}`)

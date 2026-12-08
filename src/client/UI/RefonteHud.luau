@@ -166,7 +166,8 @@ local goalIcon: Frame
 local goalTitle: TextLabel
 local goalDetail: TextLabel
 local goalFill: Frame
-local goalInfo: GoalInfo? = nil
+local goalInfo: GoalInfo? = nil -- objectif du sommet (UI/SummitUi)
+local storyGoal: GoalInfo? = nil -- objectif de l'histoire (lot U0-B : « Pistes damées n / N », mission 7.2)
 local toast: MessageCard.Card
 local levelFrame: Frame
 local levelText: TextLabel
@@ -366,7 +367,7 @@ local function refreshBoard()
 	board.Visible = awakening and visible
 	nextChip.Visible = nextChip.Visible and awakening
 	if goalChip then
-		goalChip.Visible = goalInfo ~= nil and visible and not board.Visible
+		goalChip.Visible = (goalInfo ~= nil or storyGoal ~= nil) and visible and not board.Visible
 	end
 	if not awakening then
 		return
@@ -1419,12 +1420,16 @@ function RefonteHud.SetNext(info: NextInfo?)
 	nextChip.Visible = visible
 end
 
--- Ligne d'objectif long en haut au centre (grand chalet au sommet), nil : cachée. Jamais avec la planche du Réveil.
-function RefonteHud.SetGoal(info: GoalInfo?)
-	goalInfo = info
+-- Objectif affiché : celui du sommet (SetGoal, UI/SummitUi) passe devant celui de l'histoire (SetStoryGoal).
+local function shownGoal(): GoalInfo?
+	return goalInfo or storyGoal
+end
+
+local function applyGoal()
 	if goalChip == nil then
 		return
 	end
+	local info = shownGoal()
 	if info then
 		Icons.Set(goalIcon, info.icon)
 		goalTitle.Text = info.title
@@ -1434,6 +1439,19 @@ function RefonteHud.SetGoal(info: GoalInfo?)
 		goalFill.Size = UDim2.fromScale(math.clamp(info.share, 0, 1), 1)
 	end
 	goalChip.Visible = info ~= nil and visible and not board.Visible
+end
+
+-- Ligne d'objectif long en haut au centre (grand chalet au sommet), nil : cachée. Jamais avec la planche du Réveil.
+function RefonteHud.SetGoal(info: GoalInfo?)
+	goalInfo = info
+	applyGoal()
+end
+
+-- Lot U0-B (P3) : objectif de l'histoire sur la même ligne (« Pistes damées 1 / 3 » pendant la mission 7.2, UI/Refonte),
+-- nil : rien. Le sommet passe devant ; aucune nouvelle place à l'écran.
+function RefonteHud.SetStoryGoal(info: GoalInfo?)
+	storyGoal = info
+	applyGoal()
 end
 
 function RefonteHud.SetDot(key: string, count: number)
