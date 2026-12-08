@@ -460,3 +460,7 @@ Nouveau lot V1-G (Guide) entre V1-2 (école) et V1-4 (hôtel).
   - les transats et le banc regroupés ;
   - un guide « Y aller » avec les pas au sol.
 - **Validé (07:24 UTC, « 3 oui »)** : niveaux 2 à 4 du guichet d'Émile (apparence bois puis vrai guichet, petit bonus par niveau) et boost gratuit « Coup de feu au guichet » ×1,5 sur les achats des skieurs pendant 2 min, toutes les 10 min, sans cumul avec la Fête (le plus fort compte).
+
+## DEC-069 — Ouverture du chapitre 7 en V1 (2026-12-08)
+
+- Question Q-A (docs/design/STORY_CH2_7_INTEGRATION.md) : sans nouvelle vallée en V1, le chapitre 7 « nuit » s'ouvre quand 4 éclairages (lampadaires ou bornes) sont posés et que le chapitre 6 est fini. Validé par le créateur (« Oui sa me vas »). La mission « La vallée de Lina » attend la nouvelle vallée.
