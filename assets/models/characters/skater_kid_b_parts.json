@@ -1,0 +1,19 @@
+{
+ "name": "MET_Char_SkaterKid_B",
+ "triangles": 524,
+ "parts": {
+  "MET_Char_SkaterKid_B_Fabric": 136,
+  "MET_Char_SkaterKid_B_FabricCream": 144,
+  "MET_Char_SkaterKid_B_Gear": 140,
+  "MET_Char_SkaterKid_B_Skin": 80,
+  "MET_Char_SkaterKid_B_Steel": 24
+ },
+ "size_studio": [
+  3.45,
+  3.74,
+  1.43
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-08"
+}
