@@ -459,4 +459,4 @@ Nouveau lot V1-G (Guide) entre V1-2 (école) et V1-4 (hôtel).
   - les grands panneaux d'arrivée retirés ;
   - les transats et le banc regroupés ;
   - un guide « Y aller » avec les pas au sol.
-- En attente de sa réponse : les niveaux du guichet d'Émile et le boost « Coup de feu au guichet » (×1,5 pendant 2 min, toutes les 10 min, sans cumul avec la Fête).
+- **Validé (07:24 UTC, « 3 oui »)** : niveaux 2 à 4 du guichet d'Émile (apparence bois puis vrai guichet, petit bonus par niveau) et boost gratuit « Coup de feu au guichet » ×1,5 sur les achats des skieurs pendant 2 min, toutes les 10 min, sans cumul avec la Fête (le plus fort compte).
