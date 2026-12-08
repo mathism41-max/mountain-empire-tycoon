@@ -500,6 +500,6 @@ Réponses du créateur aux questions de `docs/design/ARBRE_ATELIER.md` §5 ; ell
 3. Palier 6 de l'Accueil : **le saisonnier** (un 2e personnage encaisse à côté de Léa, +30 % d'un caissier).
 4. Signature A après 6 achats de la branche (niveaux abaissés) ; la **signature B, achat final de chaque branche, doit être un vrai « game changer »**, débloqué en montant de niveau.
 5. Caméra sur l'endroit seulement aux paliers et signatures (2 s, passable) ; repère clignotant pour les petits achats.
-6. Boosts Vitesse de la branche Fêtes : question réexpliquée au créateur ; **par défaut**, remplacés par des éléments de Fête tant que les skis ne sont pas débloqués (réversible).
+6. Boosts Vitesse de la branche Fêtes : **validé par le créateur (« On part là-dessus », 23 h 30 UTC)** : remplacés par des éléments de Fête tant que les skis ne sont pas débloqués.
 7. Heure de pointe : **coup de boost de 60 s** avec gyrophare.
 8. Lot 1 au lancement (Accueil, Remontées, Services, Pistes), les 3 autres juste après ; branche Village plus tard, avec le village V2.
