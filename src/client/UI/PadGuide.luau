@@ -233,19 +233,25 @@ local function iconFor(info: RefonteView.PadInfo): string
 	if v1Plate then
 		return VillageText.V1IconFor(v1Plate) -- école de ski (V1-2) : icônes déjà dessinées, pas l'attribut Icon
 	end
-	if info.icon ~= "" then
+	local spec = PadRules.Spec(info.id)
+	-- Embauche et renfort AVANT l'attribut Icon (qui vaut le poste, « Tickets ») : pictogramme d'embauche (lot U1-UI-2,
+	-- l'étoile s'affichait faute de clé « Tickets »).
+	if spec and (spec.effect == "Hire" or spec.effect == "Renfort") then
+		return "Hire"
+	end
+	if info.icon ~= "" and Icons.Has(info.icon) then
 		return info.icon
 	end
-	local spec = PadRules.Spec(info.id)
 	if spec then
-		if spec.effect == "Hire" or spec.effect == "Renfort" then
-			return "Hire"
-		elseif spec.effect == "Notebook" then
+		if spec.effect == "Notebook" then
 			return "Notebook"
 		end
-		return spec.target or "Star"
+		if spec.target and Icons.Has(spec.target) then
+			return spec.target
+		end
 	end
-	return "Star"
+	-- Clé inconnue : l'attribut tel quel (Icons.Get prévient en Studio et montre l'étoile).
+	return if info.icon ~= "" then info.icon else (if spec and spec.target then spec.target else "Star")
 end
 
 -- ===== Panneau flottant d'un bouton (BillboardGui à taille fixe à l'écran, à l'échelle de l'écran) =====

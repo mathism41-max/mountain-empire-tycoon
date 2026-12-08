@@ -49,6 +49,7 @@ local Icons = require(script.Parent:WaitForChild("Icons"))
 local Notices = require(script.Parent:WaitForChild("Notices"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
+local SpeedTileRules = require(script.Parent:WaitForChild("SpeedTileRules"))
 local StepBar = require(script.Parent:WaitForChild("StepBar"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -139,6 +140,10 @@ local function keyText(name: string?): string
 	local keys = (O.Keys :: any)[name]
 	if typeof(keys) ~= "table" then
 		return ""
+	end
+	if name == "Speed" then
+		-- Vraie touche de l'action SpeedToggle (Config/InputActions), jamais une touche écrite en dur (lot U1-UI-2).
+		return SpeedTileRules.KeyText(device(), keys.Touch)
 	end
 	local value = keys[device()]
 	return if typeof(value) == "string" then value else ""

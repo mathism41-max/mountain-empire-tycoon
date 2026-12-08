@@ -11,6 +11,9 @@
 --   nearGarage, hasGarage, pending), relu à chaque StateChanged ; fin de passage par GroomerController.Ended.
 -- - Fondu au noir court au départ (sortie du garage, avatar posé dans la cabine par le serveur) et au retour (avatar
 --   reposé devant le garage). Fondu gardé avec « Réduire les mouvements » (ce n'est pas un mouvement).
+-- - Lot U0-B (P3) : bouton « Damer la piste bleue » (piste de la prochaine sortie : GroomerNextSlope / GroomerNextColor)
+--   et titre « Dameuse · piste bleue » pendant la conduite (GroomerSlope / GroomerColor) ; sans piste connue, textes
+--   d'origine. Relu à chaque Refresh (StateChanged, boucle à 2 Hz).
 -- - Vibration douce tant que la dameuse avance (Feedback « GroomRumble », réglable et désactivable) ; « GroomDone »
 --   (visuel + son + vibration) quand la piste est entièrement damée.
 --
@@ -24,6 +27,7 @@ local TweenService = game:GetService("TweenService")
 
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local GroomGoalRules = require(script.Parent:WaitForChild("GroomGoalRules"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -52,6 +56,7 @@ local drive: Frame? = nil
 local progressFill: Frame? = nil
 local progressText: TextLabel? = nil
 local driveStatus: TextLabel? = nil
+local driveTitle: TextLabel? = nil
 local hints: TextLabel? = nil
 local touchThrottle: TextButton? = nil
 local touchExit: TextButton? = nil
@@ -128,6 +133,29 @@ local function driveHints(current: string): string
 	return table.concat(parts, "  ·  ")
 end
 
+-- Lot U0-B (P3) : couleur de la piste en mots (« bleue »), conduite (GroomerSlope / GroomerColor) ou prochaine sortie
+-- (GroomerNextSlope / GroomerNextColor) ; nil si le serveur n'en donne pas.
+local function slopeColorWord(driving: boolean): string?
+	local color = GroomGoalRules.SlopeColor(
+		driving,
+		player:GetAttribute("GroomerSlope"),
+		player:GetAttribute("GroomerColor"),
+		player:GetAttribute("GroomerNextSlope"),
+		player:GetAttribute("GroomerNextColor")
+	)
+	if color == nil then
+		return nil
+	end
+	local word = (Strings.Difficulty :: any)[color]
+	return if typeof(word) == "string" then word else nil
+end
+
+-- « Damer la piste bleue » (piste de la prochaine sortie), sinon « Damer la piste ».
+local function startText(): string
+	local word = slopeColorWord(false)
+	return if word then Strings.Fill(Strings.Groomer.StartSlope, { color = word }) else Strings.Groomer.Start
+end
+
 function GroomerScreen.Refresh()
 	local gui = screen
 	if gui == nil then
@@ -172,9 +200,9 @@ function GroomerScreen.Refresh()
 			local image = if current == "Gamepad" then call(deps and deps.input, "GetKeyImage", "GroomerStart") else nil
 			local label = if current ~= "Touch" then keyLabel("GroomerStart", current) else nil
 			local text = if typeof(image) == "string" and image ~= ""
-				then Strings.Groomer.Start
-				elseif label then `{label} : {Strings.Groomer.Start}`
-				else Strings.Groomer.Start
+				then startText()
+				elseif label then `{label} : {startText()}`
+				else startText()
 			Components.setKeyHint(hint, if typeof(image) == "string" then image else nil, text)
 		end
 	end
@@ -193,6 +221,12 @@ function GroomerScreen.Refresh()
 	end
 	if progressText then
 		progressText.Text = Strings.GroomerProgress(progress)
+	end
+	if driveTitle then
+		local word = if driving then slopeColorWord(true) else nil
+		driveTitle.Text = if word
+			then Strings.Fill(Strings.Groomer.TitleSlope, { color = word })
+			else Strings.Groomer.Title
 	end
 	if driveStatus then
 		driveStatus.Text = if state == "Boarding"
@@ -298,10 +332,10 @@ local function build(playerGui: Instance, preference: () -> number)
 		PaddingTop = UDim.new(0, 10),
 		PaddingBottom = UDim.new(0, 10),
 	}, top)
-	Components.make("TextLabel", {
+	driveTitle = Components.make("TextLabel", {
 		Name = "Title",
 		BackgroundTransparency = 1,
-		Size = UDim2.new(0.4, 0, 0, 32),
+		Size = UDim2.new(0.5, 0, 0, 32), -- lot U0-B : « Dameuse · piste bleue »
 		FontFace = Theme.Fonts.Bold,
 		TextColor3 = C.Frost,
 		TextSize = Theme.TextSizes.Body,
@@ -313,7 +347,7 @@ local function build(playerGui: Instance, preference: () -> number)
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.fromScale(1, 0),
-		Size = UDim2.new(0.6, 0, 0, 32),
+		Size = UDim2.new(0.5, 0, 0, 32),
 		FontFace = Theme.Fonts.Bold,
 		TextColor3 = C.Snow,
 		TextSize = Theme.TextSizes.Subtitle,

@@ -1,7 +1,7 @@
 # Prise en main Ultra : carrousel, messages à l'écran, bouton Vitesse ×2 (phase U1)
 
 Propriétaire : ui-ux · Relecteurs : lead-luau-developer (branchements, API), qa-engineer (parcours « nouveau joueur ») · Version 0.1 · 2026-12-09
-Statut : **§1 et §2 codés le 2026-12-09 (statut `généré` : `stylua --check` et `rojo build` réussis, aucun Play)** ; §3 (tuile Vitesse ×2) au lot suivant, après `SpeedController` du Lead. Décisions du Studio Director (réversibles) : « ligne bleue » = barre de pastilles ; stock du boost Vitesse gardé pour après les skis ; carrousel montré une fois aux joueurs qui ont déjà commencé. Écarts de la livraison : fenêtre 720 × 500 (au lieu de 470, pour loger la zone visuelle de 240 px) ; pas de titre par défaut sur les cartes de message (les textes portent déjà « Objectif réussi : », « Trouvaille d'Émile ! ») ; réglage Haut / Bas des messages (`ui.notifications`) pas encore branché ; empreintes de la carte 4 sans éclat renforcé. Cadre : `docs/PLAN_ULTRA.md` phase U1, DEC-071 (point 3), DEC-018 (quelques pressions, jamais bloqué), D12 (cinématiques), mémoire du créateur « garder l'interface actuelle » : **on améliore l'existant, on ne remplace rien** (charte « Nuit de chalet », `RefonteKit`, `Notices`, `StepBar`, tuiles du HUD).
+Statut : **§1 et §2 codés le 2026-12-09 ; §3 (tuile Vitesse ×2) codé au lot U1-UI-2 (voir §6) ; statut `généré` : `stylua --check` et `rojo build` réussis, aucun Play.** Décisions du Studio Director (réversibles) : « ligne bleue » = barre de pastilles ; stock du boost Vitesse gardé pour après les skis ; carrousel montré une fois aux joueurs qui ont déjà commencé. Écarts de la livraison : fenêtre 720 × 500 (au lieu de 470, pour loger la zone visuelle de 240 px) ; pas de titre par défaut sur les cartes de message (les textes portent déjà « Objectif réussi : », « Trouvaille d'Émile ! ») ; réglage Haut / Bas des messages (`ui.notifications`) pas encore branché ; empreintes de la carte 4 sans éclat renforcé. Cadre : `docs/PLAN_ULTRA.md` phase U1, DEC-071 (point 3), DEC-018 (quelques pressions, jamais bloqué), D12 (cinématiques), mémoire du créateur « garder l'interface actuelle » : **on améliore l'existant, on ne remplace rien** (charte « Nuit de chalet », `RefonteKit`, `Notices`, `StepBar`, tuiles du HUD).
 Sources relues : `STYLE_GUIDE.md` v0.2, `HUD.md` v0.2, `GAME_FEEL.md`, `REFONTE_UI.md` §3 à §10, code de `src/client/UI` et `src/client/Controllers`, `Config/InputActions.luau`.
 
 ---
@@ -203,3 +203,40 @@ Sources : [Roblox, Onboarding](https://create.roblox.com/docs/production/game-de
 1. **« La ligne bleue »** : je l'ai comprise comme la **barre de pastilles** de la fenêtre d'amélioration (bleu pâle quand elle est vide). Si tes amis parlaient de la **barre d'XP** sous le niveau (la seule remplie en bleu), la carte 2 change. *Recommandation : la barre de pastilles, puisque leur phrase parle de visites, d'argent et de capacité.*
 2. **Boost « Vitesse » de 5 min** (cadeau du jour 4, chocolat de la cabane) pendant que la vitesse ×2 est gratuite : *recommandation : on garde le stock de côté et il resservira après les skis (vitesse à skis), rien n'est perdu.*
 3. **Joueurs qui ont déjà commencé** (tes amis) : *recommandation : leur montrer le carrousel une fois à leur prochaine connexion, après l'arrivée ; il se passe d'une pression.*
+
+---
+
+## 6. Lot U1-UI-2 (2026-12-09, statut `généré`)
+
+### 6.1 Tuile Vitesse ×2 (§3)
+- Codée dans `UI/RefonteHud` (case du boost « Vitesse », `BoostY(2)`), règles pures dans `UI/SpeedTileRules`, porte dans `UI/Refonte.CanToggleSpeed`.
+- **Touche** : celle de `Config/InputActions` (action `SpeedToggle`), relue par la tuile, le carrousel (carte 4) et le message de 1re activation. Aujourd'hui **L1 / G** (entrée du Lead) ; la spec proposait **V** (« V comme vitesse ») : changement d'une ligne proposé au Lead, l'interface suit seule.
+- **Conflit L1** : la touche et la tuile ne font rien pendant une cinématique, une fenêtre de la refonte (dont le carrousel, qui lit L1 = précédent, même en bandeau), les Paramètres, un gel, la construction ou la dameuse. Porte relue à chaque appui (pas le cache à 5 Hz). Branchée par `SpeedController.SetInputGate` (petit ajout dans le fichier du Lead, à relire). Menu admin (« Mission » sur L1, contexte Admin prioritaire et Sink) : bloqué par l'Input Action System lui-même, à vérifier en Play.
+- Écarts : 1re activation = une fois **par session** (pas de champ sauvegardé) ; pop 5 % ×2 de `UiConfirm` au lieu de 10 % ; vibration 30 ms (profil `UiConfirm`).
+
+### 6.2 Astuce de course
+`Strings.Refonte.Hud.SprintTip` par appareil (manette : stick gauche à fond ; clavier : « Garde Z enfoncée… », touche d'avance lue dans la disposition du joueur ; tactile : joystick jusqu'au bord) + anglais en regard. `SprintKey` retiré.
+
+### 6.3 Icônes affichées par une étoile (DEC-073 point 7)
+Aucune icône du jeu n'a encore d'image (`Icons` : `image = ""` partout) : tout est un emoji de la police Roblox, et **toute clé absente tombe sur l'étoile**. Clés absentes trouvées (corrigées avec des glyphes déjà utilisés dans `Icons`) :
+
+| Où l'étoile apparaissait | Clé | Repli posé |
+|---|---|---|
+| Plateau « Construire », onglet Décor, et plaques d'apparence (attribut Icon = genre) | `Tree`, `FirLarge`, `FirSnow`, `Parasol`, `SkiRack`, `BollardLight`, `Snowman`, `Woodpile`, `WelcomeArch` | 🌲 🌲 🎄 ⛱ 🎿 💡 ❄ 🔥 🚪 |
+| Plaques d'embauche `HireTickets`, `SecondCounter` (attribut Icon = poste « Tickets ») | `Tickets` | `PadGuide` montre désormais 🙋 (embauche) ; 🎫 en secours |
+| Plaques de l'école niv. 2 (`SchoolL2_1/2`), plaques V1 de l'école (`V1Look`), pupitre de la famille School | `School` | ⛷ |
+| Pupitre de l'emplacement du grand chalet (famille Summit) | `Summit` | 🏡 |
+
+Garde-fous : `Icons.Has`, avertissement en Studio pour toute clé inconnue (une ligne par clé), test `tests/unit/U1Ui2.spec.luau` qui parcourt la configuration (genres, plaques, apparences, emplacements, V1, village, effets).
+
+Restent des **étoiles voulues** : maîtrise de l'arbre (stade SB), famille « Progrès » des messages, effet « Opens » d'une amélioration, place vide du guidage avant le 1er calcul.
+
+### 6.4 Icônes à créer par l'Art (images 512 × 512, sans texte, lisibles à 36 px)
+Priorité 1 (HUD, vues tout le temps, 72 px à l'écran) : `Gift`, `Journal`, `Station`, `Settings`, `Build`, `Party`, `Speed` (chaussure, sert aussi à la tuile ×2), `Coin` (aujourd'hui dessinée en cadres), `Skier`, `Flake`, `Lock`, `Star`, `Notebook`, `Lantern`.
+Priorité 2 (approximations de ce lot, 30 à 68 px : cartes du plateau, panneaux des plaques, guidage) : `Snowman`, `Woodpile`, `WelcomeArch`, `SkiRack`, `BollardLight`, `Parasol`, `FirSnow`, `FirLarge`, `Tree`, `School`, `Hire`, `Tickets`.
+Priorité 3 : le reste des clés de `UI/Icons` (genres, village, branches de l'arbre, qualités). Renseigner `image = "rbxassetid://…"` suffit : aucun écran à modifier.
+
+### 6.5 Ajout U0-B (mission 7.2, dameuse)
+- Ligne d'objectif du haut (celle du grand chalet, le sommet passe devant) pendant la mission 7.2 ouverte, hors conduite : « Pistes damées 1 / 3 » + « Prochaine sortie : la piste bleue » (ou « Toutes tes pistes sont damées ! »), barre de remplissage, icône dameuse. `RefonteHud.SetStoryGoal`, règles pures `UI/GroomGoalRules`.
+- Bouton devant le garage : « Damer la piste bleue » ; écran de conduite : « Dameuse · piste bleue » (couleur dite en mot : jamais la couleur seule).
+- `Strings.Refonte.Build.DemolishWait` ajoutée (le repli local de `GuidedBuildController` peut être retiré par le Lead).
