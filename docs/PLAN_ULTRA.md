@@ -1,0 +1,209 @@
+# Plan Ultra : de la V1 au jeu à 100 %
+
+Version 0.1, 8 décembre 2026, Studio Director. Statut : **proposition**, rien n'est lancé. Aucun chantier de code ne démarre avant l'accord de Mathis.
+
+Sources relues : « Décisions du créateur » de `docs/Audit_2026-12-06.md` (aucune modification depuis la dernière lecture), `docs/Decisions.md` (jusqu'à DEC-070), passation `docs/reports/point-passation-contenu-v1-2026-12-08.md`, `docs/design/ARBRE_COMPETENCES_XP.md`, `RELECTURE_GEMINI.md` et `GEMINI_V2/RELECTURE_V2.md` (fichiers du projet), retours des amis de Mathis et ses précisions (8 décembre, 22 h 39 à 22 h 46 UTC), retours de son test du soir (18 h 07 UTC).
+
+## En bref
+
+- **Lancement** = V1 + MàJ 1 (boutique, coffres, raretés) + MàJ 2 (quêtes, VIP, classements, courses) + beaucoup d'animations, **plus** les retours des amis : carrousel de prise en main, vitesse dès la 1re minute, arbre qui se ressent, pannes avec cinématique de réparation, histoire plus présente.
+- **Ultra** change la façon de travailler : **4 couloirs en parallèle** au lieu de 2, **Opus effort haut partout**, **un test Play à la fin de chaque lot**, **une relecture par un 2e agent** avant chaque feu vert de publication.
+- **Estimation honnête** : environ **220 heures de travail des agents**, soit **≈ 16 à 18 jours** avec 4 couloirs. **Lancement visé vers le 26 décembre** (fourchette 22 au 30 décembre). C'est plus long que les « 1 à 2 semaines » annoncées ce soir, parce que les retours des amis ajoutent 4 grands chantiers (refonte des emplacements, système de pistes, PNJ en avatars, pannes avec cinématiques).
+- **Jeu à 100 %** (MàJ 3 à 7 + compagnons) : environ **4 à 5 semaines de plus**, soit **fin janvier ou début février 2027**.
+- **Par quoi commencer** (§5) : les correctifs bloquants du test du soir, et en même temps l'atelier « arbre » avec Mathis et la spec du carrousel et de la vitesse.
+
+---
+
+## 0. À décider avec Mathis (avant de lancer)
+
+Chaque point a ma recommandation. Les points 1 à 4 bloquent le début ; les autres peuvent attendre leur phase.
+
+| # | Question | Ma recommandation | Bloque |
+|---|---|---|---|
+| 1 | **Mode Ultra** : combien d'agents en même temps, quel modèle ? | 4 agents au plus en même temps (3 qui produisent + le QA qui relit et teste). Opus effort haut pour tous ; la règle « Sonnet pour les petites tâches » est levée. Fable inchangé (D14 : jamais sans ton accord ni budget). À noter en **DEC-071**. | Tout |
+| 2 | **Refonte des effets de l'arbre** : tu dis qu'on achète sans sentir la différence. | On garde la forme (8 branches, petits achats, 1 ❄ par niveau) et on change **ce que fait chaque achat**. Chaque compétence doit se **voir** dans le monde (un employé de plus à l'écran, une file plus courte, des sièges plus rapides, une guirlande qui s'allume…), afficher **avant → après** en gros chiffres, avec un son et une petite animation. Tous les 3 achats d'une branche, un **palier visible** (« La file avance 2× plus vite ! »). Les 16 signatures arrivent plus tôt. On fait un **atelier de 20 min ensemble** sur une maquette, branche par branche, avant tout code. | Phase U2 |
+| 3 | **Vitesse dès la 1re minute** : quelle mécanique ? | Trois étages : (a) **courir** en maintenant L3 / Maj, dès la 1re seconde, toujours disponible (+60 % de vitesse) ; (b) le bouton **« Y aller »** du guide devient un **trajet rapide** (glissade animée vers l'endroit, 3 à 5 s) ; (c) les **skis du joueur** au chapitre 2, puis motoneige et autres engins dans les MàJ. | Phase U1 |
+| 4 | **Pannes avec cinématique de réparation** : fréquence et conséquence ? | Une panne toutes les **20 à 30 min de jeu**, jamais pendant les 15 premières minutes ni pendant une mission. La remontée **ralentit** (−50 %) au lieu de s'arrêter, et ne fait jamais perdre d'argent déjà gagné. Le joueur va sur place, appuie, une **mini-cinématique RP de 10 à 15 s** (passable) montre la réparation, puis petite prime et XP. 5 types au lancement : télésiège, téléski, dameuse, canon à neige, coupure de courant au village. | Phase U4 |
+| 5 | **Système de pistes** : qu'est-ce qui ne va pas pour toi ? (le tracé, les couleurs, la démolition, le rendu, les skieurs ?) | J'ai besoin de ta réponse en 2 ou 3 phrases. Ma proposition par défaut : pistes **pré-tracées** à débloquer (le joueur choisit la couleur et l'ordre) au lieu du tracé libre, plus belles (bords damés, balises, sapins, panneaux), et skieurs qui suivent vraiment la piste. | Phase U3 |
+| 6 | **Grande refonte des emplacements de construction** : que veux-tu changer ? | Proposition par défaut : des **zones nettes et nommées** (front de neige, village, altitude), plaques espacées d'au moins 45 studs (règle Gemini PRINCIPES_MAP), aucun chevauchement, trajets courts entre les plaques d'une même étape. Plan dessiné vu de dessus, montré avant tout code. | Phase U3 |
+| 7 | **Récompenses de l'histoire** liées à la boutique | Chaque chapitre donne un **objet exclusif** de la boutique (tenue, skis, décor, enseigne) qu'on ne peut pas acheter, plus un coffre gratuit. Conforme à D11 : jamais d'argent continu, jamais de multiplicateur. | Phase U5 |
+| 8 | **PNJ en vrais personnages Roblox** | Oui : avatars R15 (HumanoidDescription) avec animations gratuites de Roblox, 40 à 60 PNJ visibles au plus, PNJ lointains simplifiés pour tenir la PS5. Les personnages de l'histoire (Émile, Marcel, Léa, Lina, Darmont) gardent un look unique fait par l'Art. | Phase U4 |
+| 9 | **Robux et moins de 16 ans** (déjà connu) | À trancher au lancement : cosmétiques et coffres avec chances affichées seulement ; ouvrir aux moins de 16 ans demande 1 000 Robux remboursables, que tu as choisi de ne pas payer pour l'instant. | Phase U6 |
+| 10 | **Formulaire des amis** | Dès qu'il est rempli, je l'intègre : les priorités de U1 à U4 peuvent bouger. | — |
+
+**Contradictions signalées (non corrigées de moi-même)** :
+- `CLAUDE.md` et la règle d'économie du 7 décembre fixent **2 agents au plus** ; le mode Ultra en demande 4. Il faut ta décision (point 1) puis la mise à jour de `CLAUDE.md`.
+- D13 prévoit des **cinématiques doublées en anglais** alors que la règle interdit toute dépense : sous-titres seuls au lancement, voix plus tard (outil gratuit ou décision de ta part).
+- Le **jour/nuit existe déjà** (vraie nuit, admin R3, musique en fondu) : la demande « transition jour/nuit » est comprise comme une **transition plus belle et visible** (coucher de soleil, lumières qui s'allument une à une), pas un nouveau système.
+- Les **dates** annoncées ce soir (lancement en 1 à 2 semaines) sont trop courtes avec les nouveaux retours : voir l'estimation plus haut.
+
+---
+
+## 1. Ce que change le mode Ultra
+
+| Avant | Ultra |
+|---|---|
+| 2 agents au plus, Sonnet pour les petites tâches | **4 couloirs** en parallèle, Opus effort haut partout |
+| Test Play seulement aux jalons | **Play à la fin de chaque lot** + `RunAll` |
+| Relecture QA parfois | **Relecture par un 2e agent** avant chaque feu vert (QA pour le code, Lead pour l'interface, Studio Director pour l'Art) |
+| Un chantier à la fois | Chaque lot dans **son worktree**, fusion dans `prototype-d3` après Play vert : le jeu reste **publiable à tout moment** |
+
+**Les 4 couloirs**
+
+| Couloir | Agent(s) | Fichiers dont il est propriétaire |
+|---|---|---|
+| A. Code du jeu | lead-luau-developer | `src/` (hors `src/client/UI/`), tests unitaires |
+| B. Interface et prise en main | ui-ux | `src/client/UI/`, `docs/ui/` |
+| C. Art, PNJ, animations | art-blender-artist | `assets/`, `tools/blender/`, fiches d'import |
+| D. Contenu | game-economy-designer **ou** narrative-designer (un à la fois) | `docs/design/`, valeurs `Economy*` ; `docs/narrative/` |
+| Barrière | qa-engineer | relectures, tests Play, `tests/manual/`, rapports |
+
+Le QA ne compte pas comme un couloir de production : il passe d'un lot à l'autre. Deux agents ne touchent jamais les mêmes fichiers (`.claude/rules/file-ownership.md`). Le Studio Director (moi) enchaîne, arbitre, fait les imports Studio et les Play de jalon.
+
+---
+
+## 2. Les phases jusqu'au lancement
+
+Légende : **h** = heures de travail des agents (toutes personnes confondues). Les jours supposent 4 couloirs et ton rythme de tests actuel.
+
+### Phase U0 : correctifs du test du soir et fondations (≈ 12 h, jour 1)
+
+| Tâche | Agent | Parallèle |
+|---|---|---|
+| Skieurs de la Fête qui ne passent pas devant le guichet | Lead | A |
+| Compteurs « gagner N skieurs » qui repartent de zéro à la reconnexion (toutes les missions, pas seulement la 7.3) : compteur sauvegardé | Lead | A |
+| Vérifier en Play les correctifs dameuse de ce soir (toutes les pistes damées, compteur d'état, saccades) et la démolition de piste à la manette | QA | Barrière |
+| Intégrer **RateLimiter** et **FeatureFlags** (Gemini V2, versions texte) sur les Remotes existants, flags éteints | Lead | A (après les 2 bugs) |
+| Import Studio des modèles Embellir, poste de secours niv. 2-3 et patineurs (déjà générés) | Studio Director | — |
+| Atelier « arbre » avec toi (point 2) et réponses aux points 3 à 6 | Studio Director + toi | — |
+
+**Jalon PS5 n° 1** : correctifs vérifiés, publication, ton test rapide.
+
+### Phase U1 : les 10 premières minutes (≈ 26 h, jours 2 à 4)
+
+| Tâche | Agent | Parallèle |
+|---|---|---|
+| Spec du **carrousel de prise en main** après la cinématique : 4 cartes très courtes (1. améliorer un bâtiment augmente sa beauté ; 2. la ligne bleue : améliorer = plus de visites et plus d'argent, et il faut monter la capacité ; 3. l'arbre de compétences en 10 s ; 4. « c'est parti »), animées, passables, revoyables dans Paramètres | ui-ux | B |
+| Code du carrousel (cartes animées, illustrations prises en jeu) | ui-ux | B |
+| **Courir** (L3 / Maj) + **« Y aller » en trajet rapide** | Lead | A |
+| **Textes à l'écran plus agréables** : nouveau style des messages (cartes arrondies, icône, apparition douce), file unique, hauteur automatique, plus jamais de chevauchement ni de texte coupé | ui-ux | B |
+| Courbe des distances du début : rapprocher les premières plaques (avec la refonte U3) | game-economy-designer | D |
+| Relecture + Play du parcours « nouveau joueur » | QA | Barrière |
+
+**Jalon PS5 n° 2** : test avec tes amis + leur formulaire (porte G2 : 10 minutes sans aide).
+
+### Phase U2 : une progression qui donne envie (≈ 34 h, jours 3 à 7)
+
+| Tâche | Agent | Parallèle |
+|---|---|---|
+| **Nouveaux effets de l'arbre** (après l'atelier) : effets visibles, paliers tous les 3 achats, signatures plus tôt, simulation | game-economy-designer | D |
+| Écran de l'arbre : avant → après, son, animation, aperçu de l'effet | ui-ux | B |
+| Branchement des effets visibles dans le monde | Lead | A |
+| **Niveaux des bâtiments principaux du village** (boutique, café avec terrasse, restaurant…) : 3 niveaux chacun, même logique que l'école et l'hôtel | Economy (prix) puis Art (modèles) puis Lead | D, C, A |
+| **Plusieurs hôtels** dans le village, même schéma d'amélioration | Economy, Art, Lead | D, C, A |
+| **Dameuse améliorable** (vitesse, largeur damée, confort) | Economy puis Lead | D, A |
+| Fin de l'étape Embellir, poste de secours niv. 1-3, montée en beauté du téléski d'Émile (déjà validés) | Lead, Art | A, C |
+
+### Phase U3 : le monde et la construction (≈ 40 h, jours 5 à 10)
+
+| Tâche | Agent | Parallèle |
+|---|---|---|
+| **Plan de la refonte des emplacements** (vu de dessus, zones, distances), montré avant code | Economy + Studio Director | D |
+| Refonte de la carte et des emplacements dans `BuildMountain` et la Config | Lead | A |
+| **Système de pistes revu** (selon ta réponse au point 5) | Economy (spec) puis Lead | D, A |
+| **Pistes plus belles** : bords damés, balises, panneaux, sapins, traces | Art + Lead | C, A |
+| **Télésièges animés** (sièges qui tournent, pinces, poulies, skieurs assis) et téléski animé | Art (modèles) + Lead (mouvement) | C, A |
+| Niveaux et beauté du télésiège (planche 67) | Art + Lead | C, A |
+| **Éclairage de nuit** et **transition jour/nuit** soignée (coucher de soleil, lumières qui s'allument une à une, ciel) | Lead | A |
+| Relecture perfs PS5 du nouveau monde | QA | Barrière |
+
+**Jalon PS5 n° 3** : nouvelle carte, pistes, progression, nuit.
+
+### Phase U4 : la vie et l'immersion (≈ 44 h, jours 8 à 13)
+
+| Tâche | Agent | Parallèle |
+|---|---|---|
+| **PNJ en avatars Roblox** (R15, tenues de ski variées), plus nombreux, simplifiés au loin | Lead + Art | A, C |
+| **Animations** : les 30 animations satisfaisantes (liste validée le 8/12 + ajouts Gemini), animations des PNJ (faire la queue, s'asseoir, applaudir, tomber dans la neige, se réchauffer…), via les outils gratuits de Roblox (Animation Editor, `generate_animation` de Studio si disponible) | Art + ui-ux (animations d'interface) | C, B |
+| **RP du guichet** (storyboard Gemini tâche 6, passable) | Lead + ui-ux | A, B |
+| **Pannes + cinématiques RP de réparation** (5 types, point 4) | Narrative (scénarios) puis Lead | D, A |
+| **Histoire plus présente** : une petite cinématique (8 à 15 s) aux moments clés de chaque chapitre, Lina, cinématique « L'alliance », les 7 cinématiques des chapitres 2 à 7 pas encore codées | Narrative puis Lead | D, A |
+| **Nouvelle cinématique d'ouverture** (tu as dit « plus tard » : placée ici, à confirmer) | Narrative + Lead | D, A |
+| **Plus de musique** : 8 à 12 pistes gratuites de Roblox (village, sommet, nuit, Fête, cinématiques) et les sons manquants (liste SONS de Gemini) | Studio Director + Lead | — |
+
+**Jalon PS5 n° 4** : immersion (PNJ, animations, pannes, cinématiques).
+
+### Phase U5 : MàJ 1 et MàJ 2 dans le lancement (≈ 40 h, jours 11 à 15)
+
+Ordre fixé par la relecture Gemini : **rien n'est collé tel quel**, tout passe par la sauvegarde existante (centimes entiers, verrou de session).
+
+| Tâche | Agent | Parallèle |
+|---|---|---|
+| Recaler les prix de la boutique, des coffres, de l'album et des 8 raretés sur la vraie courbe de revenu ; retirer les objets sans mécanique | game-economy-designer | D |
+| **MàJ 1** : CoffreService, BoutiqueJourService (versions texte Gemini corrigées : remboursement en cas d'erreur, album crédité) + **récompenses exclusives de l'histoire** (point 7) | Lead | A |
+| Écrans boutique, coffres, ouverture animée, album | ui-ux | B |
+| Modèles des coffres et des objets cosmétiques | Art | C |
+| **MàJ 2** : quêtes (réclamation automatique avant le reset), VIP (renommer l'inspecteur, gains bornés), classements (noms en cache), courses (gain à la 1re médaille seulement, abandon après 3 min, portes détectées par le serveur sur les vraies pistes) | Lead | A |
+| Codes promo (montants recalés) | Economy + Lead | D, A |
+| Relecture sécurité de toutes les nouvelles Remotes, achats et sauvegarde | QA | Barrière |
+
+**Jalon PS5 n° 5** : boutique, coffres, quêtes, courses.
+
+### Phase U6 : préparer et faire le lancement (≈ 24 h + Fable, jours 15 à 18)
+
+| Tâche | Agent | Parallèle |
+|---|---|---|
+| Robux (cosmétiques, coffres avec chances affichées) : **ta validation** | Economy + toi | D |
+| Miniature, icône, trailer (storyboard Gemini corrigé), descriptions FR/EN | Art + Narrative | C, D |
+| Sécurité, sauvegardes, perfs PS5 (checklist TESTS_QA de Gemini) | QA | Barrière |
+| Chantiers Fable 1 à 5 de D14 (revue complète, simulateur d'économie, histoire, testeur automatique, dernière revue) : **seulement avec ton accord et un budget** | Fable | — |
+| Porte G2 externe (5 testeurs, 10 min sans aide), maturité du contenu, chat console désactivé | QA + toi | — |
+| Publication : **toi** (Alt+P) | toi | — |
+
+**Jalon PS5 n° 6** : version candidate au lancement.
+
+---
+
+## 3. Après le lancement : vers 100 % (≈ 4 à 5 semaines)
+
+| MàJ | Contenu | Durée estimée |
+|---|---|---|
+| MàJ 3 | Grande montagne (2e vallée, « La vallée de Lina », télécabine), base bâtiments Gemini tâche 29 sans son chapitre 8 | 5 à 6 jours |
+| MàJ 4 | Sommet immense (budget PS5 Gemini tâche 30), chapitres 8 à 10 (Lueur, Grotte de Cristal) | 6 à 7 jours |
+| MàJ 5 | Vie de station : événements surprises, météo (sans Poudreuse ×3), bulles d'envie, **compagnons (pets)** | 5 jours |
+| MàJ 6 | Prestige et social : visites, cadeaux, classements avancés | 4 à 5 jours |
+| MàJ 7 | Vallées solo, neige physique (effets de damage), événements saisonniers, pass de saison | 5 à 6 jours |
+| En continu | Engins de déplacement (skis, motoneige, le « jet ski » dont tu parlais : à préciser), vue première personne dans les bâtiments, mini-jeux | — |
+
+Chaque MàJ suit le même cycle : spec, 4 couloirs, Play, relecture, ton test PS5, publication.
+
+---
+
+## 4. Estimation globale
+
+| Phase | Heures agents | Jours (calendrier) |
+|---|---|---|
+| U0 correctifs + fondations | 12 | 1 |
+| U1 10 premières minutes | 26 | 3 |
+| U2 progression | 34 | 5 (chevauche U1 et U3) |
+| U3 monde et construction | 40 | 6 |
+| U4 vie et immersion | 44 | 6 (chevauche U3 et U5) |
+| U5 MàJ 1 et 2 | 40 | 5 |
+| U6 lancement | 24 + Fable | 3 |
+| **Total jusqu'au lancement** | **≈ 220 h** | **≈ 16 à 18 jours** → **vers le 26 décembre** |
+| MàJ 3 à 7 | ≈ 180 h | ≈ 25 à 30 jours → **fin janvier, début février** |
+
+Ce qui peut faire glisser les dates : ton rythme de tests PS5 (chaque jalon attend ton retour), la limite hebdomadaire de ton abonnement (Ultra la repousse, sans la supprimer), et les réponses aux points 5 et 6, qui fixent la taille des refontes de la carte et des pistes.
+
+---
+
+## 5. Par quoi commencer (ma proposition)
+
+**Jour 1, en parallèle :**
+1. Couloir A (Lead) : skieurs hors guichet + compteurs de missions sauvegardés, puis RateLimiter et FeatureFlags.
+2. Couloir B (ui-ux) : spec du carrousel de prise en main et du nouveau style des messages (document seulement, montré avant code).
+3. Couloir D (game-economy-designer) : maquette de l'atelier « arbre » (les 7 branches avec, pour chaque compétence, l'effet visible proposé), à voir avec toi.
+4. QA : vérification en Play des correctifs dameuse de ce soir.
+5. Moi : import des modèles Embellir déjà prêts.
+
+Dès que tu valides ce plan et réponds aux points 1 à 4, je lance le jour 1.
