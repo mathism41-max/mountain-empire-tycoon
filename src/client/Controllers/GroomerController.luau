@@ -243,6 +243,119 @@ local function updateDrive()
 	end
 end
 
+-- ===== Lissage local de la dameuse (2026-12-08, test du créateur : « elle lag lors des déplacements ») =====
+-- Le serveur déplace la dameuse ancrée (et l'avatar) à chaque image, mais le client ne reçoit ces positions qu'à la
+-- cadence du réseau, sans interpolation : saccades. Le client cache la dameuse du serveur et son propre avatar
+-- (LocalTransparencyModifier, affichage seulement), montre une COPIE locale qui rejoint en douceur la position du
+-- serveur, et la caméra suit cette copie. Aucune donnée n'est envoyée : le serveur reste seul juge du trajet.
+local SMOOTH_RATE = 10 -- 1/s : ~0,1 s de retard visuel
+local SMOOTH_SNAP = 40 -- studs : au-delà, la copie se recale d'un coup
+local smooth = {
+	source = nil :: Model?,
+	copy = nil :: Model?,
+	focus = nil :: BasePart?,
+	pose = nil :: CFrame?,
+	hidden = {} :: { BasePart },
+	connection = nil :: RBXScriptConnection?,
+}
+
+local function hideLocally(root: Instance)
+	for _, part in root:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.LocalTransparencyModifier = 1
+			table.insert(smooth.hidden, part)
+		elseif part:IsA("Decal") then
+			part.LocalTransparencyModifier = 1
+		end
+	end
+end
+
+local function stopSmoothing()
+	if smooth.connection then
+		smooth.connection:Disconnect()
+		smooth.connection = nil
+	end
+	for _, part in smooth.hidden do
+		part.LocalTransparencyModifier = 0
+	end
+	table.clear(smooth.hidden)
+	local character = player.Character
+	if character then
+		for _, d in character:GetDescendants() do
+			if d:IsA("Decal") then
+				d.LocalTransparencyModifier = 0
+			end
+		end
+	end
+	if smooth.copy then
+		smooth.copy:Destroy()
+	end
+	smooth.source, smooth.copy, smooth.focus, smooth.pose = nil, nil, nil, nil
+	local camera = Workspace.CurrentCamera
+	local humanoid = if player.Character then player.Character:FindFirstChildOfClass("Humanoid") else nil
+	if camera and humanoid then
+		camera.CameraSubject = humanoid
+	end
+end
+
+local function startSmoothing()
+	stopSmoothing()
+	local name = `Groomer_{player.UserId}`
+	smooth.connection = RunService.RenderStepped:Connect(function(dt: number)
+		local source = smooth.source
+		if source == nil or source.Parent == nil then
+			local found = Workspace:FindFirstChild(name, true)
+			if found == nil or not found:IsA("Model") or found:FindFirstChildWhichIsA("BasePart", true) == nil then
+				return
+			end
+			source = found :: Model
+			smooth.source = source
+			local ok, copy = pcall(function()
+				source.Archivable = true
+				return source:Clone()
+			end)
+			if not ok or copy == nil then
+				return
+			end
+			copy.Name = name .. "_Local"
+			for _, d in copy:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.Anchored = true
+					d.CanCollide = false
+					d.CanQuery = false
+					d.CanTouch = false
+				elseif d:IsA("Script") or d:IsA("LocalScript") then
+					d:Destroy()
+				end
+			end
+			copy.Parent = Workspace.CurrentCamera
+			smooth.copy = copy
+			smooth.focus = copy:FindFirstChildWhichIsA("BasePart", true)
+			hideLocally(source)
+			if player.Character then
+				hideLocally(player.Character)
+			end
+			smooth.pose = source:GetPivot()
+			local camera = Workspace.CurrentCamera
+			if camera and smooth.focus then
+				camera.CameraSubject = smooth.focus
+			end
+		end
+		local copy = smooth.copy
+		local target = source:GetPivot()
+		local pose = smooth.pose or target
+		if (pose.Position - target.Position).Magnitude > SMOOTH_SNAP then
+			pose = target
+		else
+			pose = pose:Lerp(target, 1 - math.exp(-SMOOTH_RATE * dt))
+		end
+		smooth.pose = pose
+		if copy then
+			copy:PivotTo(pose)
+		end
+	end)
+end
+
 -- ===== État du passage =====
 
 local function setDriving(active: boolean)
@@ -254,6 +367,11 @@ local function setDriving(active: boolean)
 	InputController.SetContext("Groomer", active)
 	InputController.ResetStates({ "GroomerThrottle", "GroomerSteer", "GroomerExit" })
 	BuildController.SetBlocked(BLOCK_REASON, active)
+	if active then
+		startSmoothing()
+	else
+		stopSmoothing()
+	end
 	lastSent.throttle, lastSent.lateral, lastSent.at = false, 0, 0
 	nearGarage = false
 end
