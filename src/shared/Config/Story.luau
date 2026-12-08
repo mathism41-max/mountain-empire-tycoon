@@ -425,8 +425,9 @@ local Story: StoryConfigTable = deepFreeze({
 			chapter = 7,
 			secret = false,
 			opensAfter = { "Ch07M2" },
+			-- 2026-12-08 (test du créateur, bloqué) : le compte de skieurs repartait de zéro à chaque reconnexion et
+			-- n'était affiché nulle part ; il est retiré : de nuit, une Fête suffit (GrandNightSkiers gardé pour plus tard).
 			facts = { at("Night", 1), at("Party", 1) },
-			gainSkiers = Tuning.GrandNightSkiers,
 			findPlace = "Ch07.M3",
 		},
 		Ch07MS = { -- Le garage de Marmotte : vieux garage dans la forêt (absent) -> garage de la dameuse acheté

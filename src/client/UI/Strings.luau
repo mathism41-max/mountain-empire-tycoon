@@ -1440,7 +1440,7 @@ Strings.Story = deepFreeze({
 		-- De nuit, une Fête en cours et {n} skieurs accueillis depuis l'ouverture (cinématique n° 6 pas encore là).
 		M3 = {
 			Title = "La grande nuit",
-			Goal = "De nuit, lance une Fête et accueille {n} skieurs",
+			Goal = "De nuit, lance une Fête",
 			Before = "Lina attend la plus grande nuit que la montagne ait jamais vue. Lance une Fête, de nuit.",
 			After = "Quelle nuit ! Lina t'a donné le dernier morceau de carte. Le chemin du flocon finit sous le sommet, sur un grand flocon bleu. Ce soir-là, Marcel n'a pas fait sa ronde… et la Lueur n'a pas brillé.",
 			Open = {
