@@ -12,7 +12,8 @@ Ce document est à lire en premier si le fil s'arrête. Il s'appuie sur la spec 
 
 ## En cours
 - Fait depuis : écrans du Guide (586ee3e) et jalon Play réussi (5e541c3 : tous les tests passent, Guide vu à l'écran ; profil DEV remis à 0 flocon, VillageOpen oublié, sauvegardé). Gains hors ligne : « NoReference » en Studio (référence pas encore mesurée) → à vérifier sur une vraie session.
-- Lead (Sonnet) : V1-4 hôtel puis V1-3 bar + cabane, un commit par lot. Ensuite : ui-ux pour leurs textes, puis Play.
+- Fait : V1-4 hôtel (f87e7f5), V1-3 bar + cabane (66e21a8), leurs textes (ca5d2f8), Economy.spec (b899445). Play : 710/710, hôtel fini vu en jeu sans grue, profil DEV remis (V1Reset, VillageOpen oublié, Save).
+- En cours (Lead, Sonnet) : V1-3 bis (coffre DecorStore/DecorRestore, chocolat d'Émile) puis V1-5 « Jouer seul ». Ensuite : ui-ux textes, Play, V1-6 (choisir l'emplacement des niveaux 2 soi-même, autonomie), QA.
 
 ## Reste, dans l'ordre
 1. Test Play au jalon :
