@@ -327,6 +327,9 @@ local GroomerAttributes = table.freeze({
 	OwnerUserId = "OwnerUserId", -- number
 	Phase = "Phase", -- string : "Boarding" | "Driving" | "Done"
 })
+-- U0-B (P2) : tag CollectionService de ce Model (posé par GroomerService) ; chaque client en montre une copie lissée
+-- (GroomerController), pour le conducteur comme pour les autres joueurs. Model en diffusion atomique (Atomic).
+local GROOMER_TAG = "MET_Groomer"
 
 export type DataState = "Loading" | "Loaded"
 export type ValleyState = "Free" | "Reserved" | "Occupied"
@@ -478,4 +481,5 @@ return table.freeze({
 	CounterAttributes = CounterAttributes,
 	SummitAttributes = SummitAttributes,
 	VillageAttributes = VillageAttributes,
+	GroomerTag = GROOMER_TAG,
 })

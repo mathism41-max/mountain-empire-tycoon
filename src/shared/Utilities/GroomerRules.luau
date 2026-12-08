@@ -257,6 +257,20 @@ function GroomerRules.IsFinished(drive: Drive, now: number): boolean
 	return drive.phase == "Done" and now >= (drive.doneAt or now) + GroomerRules.FinishSeconds
 end
 
+-- ===== Lissage côté client (2026-12-08 ; U0-B : aussi pour les dameuses des autres joueurs) =====
+
+GroomerRules.SmoothRate = 10 -- 1/s : ~0,1 s de retard visuel de la copie locale
+GroomerRules.SmoothSnap = 40 -- studs : au-delà, la copie se recale d'un coup (téléportation, 1re image)
+
+-- Pose suivante de la copie locale : rejoint `target` (pose reçue du serveur) en douceur, indépendamment de la
+-- cadence d'images ; recalée d'un coup sans pose précédente, au-delà de SmoothSnap ou si `dt` est absurde.
+function GroomerRules.SmoothPose(pose: CFrame?, target: CFrame, dt: number): CFrame
+	if pose == nil or dt ~= dt or dt < 0 or (pose.Position - target.Position).Magnitude > GroomerRules.SmoothSnap then
+		return target
+	end
+	return pose:Lerp(target, 1 - math.exp(-GroomerRules.SmoothRate * math.min(dt, 1)))
+end
+
 -- Durée d'un passage complet, accélérateur tenu (GDD : 63 s pour 316 m).
 function GroomerRules.ExpectedSeconds(lengthMeters: number): number
 	return GROOMER.BoardSeconds + lengthMeters / GROOMER.SpeedMps

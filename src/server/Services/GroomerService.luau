@@ -38,6 +38,7 @@
 -- GroomerExit). Attributs Player : GroomerState, GroomerProgress, GroomerThrottle, GroomerSlope, GroomerColor
 -- (ClientContract ; les deux derniers depuis U0-B : piste du passage en cours, 0 / "" à pied).
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -378,6 +379,9 @@ function GroomerService.StartDrive(player: Player): (boolean, ActionError?)
 	model.Name = `Groomer_{player.UserId}`
 	model:SetAttribute(GATTR.OwnerUserId, player.UserId)
 	model:SetAttribute(GATTR.Phase, "Boarding")
+	-- U0-B (P2) : copie lissée sur chaque client (GroomerController, tag) ; diffusée d'un bloc (jamais à moitié).
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	CollectionService:AddTag(model, ClientContract.GroomerTag)
 	BuildingModels.ApplyColors(model, garage.colors)
 	local parked = garageModel:FindFirstChild("Groomer")
 	if parked then

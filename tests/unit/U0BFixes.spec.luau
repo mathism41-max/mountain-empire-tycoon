@@ -16,7 +16,7 @@ local StoryRules = require(Shared.Utilities.StoryRules)
 local StoryTypes = require(Shared.Types.Story)
 local TestKit = require(script.Parent.TestKit)
 
-local Equal, True = TestKit.Equal, TestKit.True
+local Equal, Near, True = TestKit.Equal, TestKit.Near, TestKit.True
 
 local NOW = 1_800_000_000
 
@@ -171,6 +171,30 @@ return function(test: TestKit.TestFn)
 			local minSnow = StoryFacts.Of(data, NOW).MinSnow
 			Equal(n == count, minSnow >= threshold, `cohérent avec MinSnow ({pair[1]}, {pair[2]})`)
 		end
+	end)
+
+	-- ===== P2 : lissage des dameuses (le sien et celles des autres joueurs) =====
+
+	test("P2 : GroomerRules.SmoothPose rejoint la pose du serveur en douceur, se recale si trop loin", function()
+		local target = CFrame.new(10, 0, 0)
+		Equal(GroomerRules.SmoothPose(nil, target, 1 / 60), target, "1re image : recalée")
+		local start = CFrame.new(0, 0, 0)
+		local step = GroomerRules.SmoothPose(start, target, 1 / 60)
+		True(step.Position.X > 0 and step.Position.X < 10, "avance sans sauter")
+		-- Indépendant de la cadence : 2 images de 1/120 s ≈ 1 image de 1/60 s.
+		local half = GroomerRules.SmoothPose(GroomerRules.SmoothPose(start, target, 1 / 120), target, 1 / 120)
+		Near(half.Position.X, step.Position.X, 1e-6, "même avance à 60 ou 120 images/s")
+		local pose = start
+		for _ = 1, 60 do
+			pose = GroomerRules.SmoothPose(pose, target, 1 / 60)
+		end
+		Near(pose.Position.X, 10, 0.01, "rejointe en 1 s (retard ~0,1 s)")
+		local far = CFrame.new(GroomerRules.SmoothSnap + 1, 0, 0)
+		Equal(GroomerRules.SmoothPose(start, far, 1 / 60), far, "au-delà de SmoothSnap : recalée d'un coup")
+		Equal(GroomerRules.SmoothPose(start, target, 0 / 0), target, "dt NaN : recalée")
+		Equal(GroomerRules.SmoothPose(start, target, -1), target, "dt négatif : recalée")
+		local long = GroomerRules.SmoothPose(start, target, 100)
+		True(long.Position.X <= 10 + 1e-6, "grande pause : jamais au-delà de la cible")
 	end)
 
 	-- ===== P8 : la 7.3 ne réussit plus dans la même évaluation que la 7.2 =====
