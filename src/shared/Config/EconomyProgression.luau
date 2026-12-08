@@ -71,6 +71,16 @@ export type SmallSpotSpec = {
 	PriceCents: number, -- prix d'un achat, centimes (× (1 + SmallPrice de l'arbre), × Fête)
 }
 
+-- DEC-068 : « Coup de feu au guichet », depuis le menu d'amélioration du guichet. Multiplicateur appliqué aux achats des
+-- skieurs (raison Customer) pendant `DurationSeconds`, puis `CooldownSeconds` d'attente (comptée depuis la FIN du boost)
+-- avant de pouvoir le relancer. Gratuit (D11). Ne se cumule pas avec la Fête : le multiplicateur appliqué est
+-- max(Fête, Coup de feu) (Utilities/RushRules.SpendMultiplier), donc jamais ×3. État en mémoire de session (BoostService).
+export type RushConfig = {
+	Multiplier: number, -- 1,5 (au plus Boosts.Party.Multiplier)
+	DurationSeconds: number, -- 120
+	CooldownSeconds: number, -- 600
+}
+
 export type ProgressionConfig = {
 	Xp: XpConfig,
 	Level: LevelConfig,
@@ -78,6 +88,7 @@ export type ProgressionConfig = {
 	Tree: TreeConfig,
 	Daily: DailyConfig,
 	Boosts: { [string]: Refonte.BoostConfig }, -- BoostKind -> réglages
+	Rush: RushConfig, -- DEC-068 : boost gratuit « Coup de feu au guichet » (hors de Boosts : ni réserve ni sauvegarde)
 	Patience: Refonte.PatienceConfig,
 	Staff: { [string]: Refonte.StaffPostConfig }, -- StaffPost -> poste
 	StaffLevelMax: number, -- niveau affiché maximal d'un employé (14 depuis DEC-064)
@@ -452,6 +463,8 @@ local EconomyProgression: ProgressionConfig = {
 		-- DEC-061 : ×1,5 -> ×2 (marche 20 -> 40 ; le sprint n'ajoute rien pendant le boost, Utilities/MovementRules).
 		Speed = { Multiplier = 2, DurationSeconds = 300, MaxRemainingSeconds = 900, StockMax = 5 },
 	},
+	-- DEC-068 (validé le 2026-12-08) : ×1,5 pendant 2 min, puis 10 min d'attente ; gratuit ; non cumulable avec la Fête.
+	Rush = { Multiplier = 1.5, DurationSeconds = 120, CooldownSeconds = 600 },
 	-- ARBRE §3.6 (DEC-046 point 1).
 	Patience = { QueueVisibleMax = 12, AfterHireSeconds = 60, OfferSeconds = 15, GuideToCounterSeconds = 10 },
 	-- ARBRE §3.5 (prix arrondis à l'euro).
@@ -1584,6 +1597,15 @@ do
 	end
 	-- D11 / DEC-041 : la Fête double, jamais plus.
 	assert(p.Boosts.Party.Multiplier == 2, "[Config.EconomyProgression] Fête : ×2, jamais ×3")
+	-- DEC-068 : le Coup de feu ne dépasse jamais la Fête (le multiplicateur appliqué est le plus fort des deux, jamais ×3).
+	assert(
+		p.Rush.Multiplier > 1 and p.Rush.Multiplier <= p.Boosts.Party.Multiplier,
+		"[Config.EconomyProgression] Coup de feu : > ×1 et au plus la Fête (jamais ×3)"
+	)
+	assert(
+		p.Rush.DurationSeconds > 0 and p.Rush.CooldownSeconds >= p.Rush.DurationSeconds,
+		"[Config.EconomyProgression] Coup de feu : durée > 0, attente >= durée"
+	)
 	-- DEC-061 : Vitesse ×2 au plus (MovementRules borne aussi à 1..2).
 	assert(
 		p.Boosts.Speed.Multiplier >= 1 and p.Boosts.Speed.Multiplier <= 2,

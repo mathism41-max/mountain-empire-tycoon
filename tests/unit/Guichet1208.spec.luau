@@ -1,10 +1,13 @@
 --!strict
--- Guichet1208.spec : DEC-068 (guichet d'Émile) : niveaux 2 à 4 (Config, niveau = ligne "Level", barre cumulée, effets). Propriétaire : lead-luau-developer.
+-- Guichet1208.spec : DEC-068 (guichet d'Émile) : niveaux 2 à 4 (Config, niveau = ligne "Level", barre cumulée, effets) et boost « Coup de feu » (RushRules, Remote BoostActivate("Rush"), jamais cumulé avec la Fête, hors ligne). Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local EconomyProgression = require(Shared.Config.EconomyProgression)
+local OfflineRules = require(Shared.Utilities.OfflineRules)
+local RefonteRequests = require(Shared.Utilities.RefonteRequests)
+local RushRules = require(Shared.Utilities.RushRules)
 local UpgradeRules = require(Shared.Utilities.UpgradeRules)
 local TestKit = require(script.Parent.TestKit)
 
@@ -102,5 +105,69 @@ return function(test: TestKit.TestFn)
 		})
 		True(not ok and refusal == "Invalid", "StepBuy(guichet, Level) = Invalid")
 		True(EconomyProgression.Upgrades.Counter ~= nil)
+	end)
+
+	-- ===== Coup de feu au guichet =====
+
+	test("Rush : Config ×1,5 / 120 s / 600 s, jamais plus que la Fête (jamais ×3)", function()
+		local rush = EconomyProgression.Rush
+		Equal(rush.Multiplier, 1.5)
+		Equal(rush.DurationSeconds, 120)
+		Equal(rush.CooldownSeconds, 600)
+		True(rush.Multiplier <= EconomyProgression.Boosts.Party.Multiplier)
+		Equal(EconomyProgression.Boosts.Party.Multiplier, 2)
+	end)
+
+	test("RushRules.Activate : actif 120 s, Busy pendant, NotReady 600 s après la fin, relançable ensuite", function()
+		local now = 1_000_000
+		local ok, refusal, state, endsAt = RushRules.Activate(nil, now)
+		True(ok and refusal == nil and state ~= nil)
+		Equal(endsAt, now + 120)
+		local active = state :: RushRules.RushState
+		True(RushRules.IsActive(active, now + 119))
+		True(not RushRules.IsActive(active, now + 120))
+		Equal(select(2, RushRules.Activate(active, now + 60)), "Busy")
+		Equal(select(2, RushRules.Activate(active, now + 120)), "NotReady", "attente comptée depuis la FIN")
+		Equal(select(2, RushRules.Activate(active, now + 120 + 599)), "NotReady")
+		True((RushRules.Activate(active, now + 120 + 600)), "relançable 600 s après la fin")
+		Equal(active.endsAt, now + 120, "l'état d'entrée n'est pas modifié")
+		Equal(select(2, RushRules.Activate(nil, 0 / 0)), "Invalid")
+		Equal(RushRules.EndsAtAttribute(active, now + 10), now + 120)
+		Equal(RushRules.EndsAtAttribute(active, now + 200), 0)
+		Equal(RushRules.ReadyAtAttribute(active, now + 200), now + 120 + 600)
+		Equal(RushRules.ReadyAtAttribute(active, now + 721), 0)
+		Equal(RushRules.WaitLeft(active, now + 120), 600)
+	end)
+
+	test("SpendMultiplier : max(Fête, Coup de feu), jamais leur produit, jamais ×3", function()
+		local now = 5_000
+		local _, _, state = RushRules.Activate(nil, now)
+		local rush = state :: RushRules.RushState
+		Equal(RushRules.SpendMultiplier(1, nil, now), 1, "ni l'un ni l'autre")
+		Equal(RushRules.SpendMultiplier(1, rush, now + 1), 1.5, "Coup de feu seul")
+		Equal(RushRules.SpendMultiplier(2, nil, now + 1), 2, "Fête seule")
+		Equal(RushRules.SpendMultiplier(2, rush, now + 1), 2, "Fête + Coup de feu : le plus fort, pas ×3")
+		Equal(RushRules.SpendMultiplier(1, rush, now + 500), 1, "Coup de feu fini")
+		Equal(RushRules.SpendMultiplier(0 / 0, rush, now + 1), 1.5, "Fête invalide = 1")
+		Equal(RushRules.SpendMultiplier(9, nil, now), 2, "borné à la Fête")
+	end)
+
+	test("Hors ligne : la recette du Coup de feu est ramenée à sa valeur sans boost", function()
+		Near(OfflineRules.Unboosted(150, 1.5), 100, 1e-9)
+		Near(OfflineRules.Unboosted(200, 2), 100, 1e-9)
+		Near(OfflineRules.Unboosted(100, 1), 100, 1e-9)
+	end)
+
+	test("BoostActivate : « Rush » est la seule valeur ajoutée, rien d'autre ne passe", function()
+		local validate = RefonteRequests.Validators.BoostActivate
+		True(validate("Rush"))
+		True(validate("Party"))
+		True(validate("Speed"))
+		True(not validate())
+		True(not validate("rush"))
+		True(not validate("Rush", 120))
+		True(not validate(1.5))
+		True(not validate(nil))
+		True(not validate({ "Rush" }))
 	end)
 end

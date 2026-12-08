@@ -129,7 +129,7 @@ export type CounterEnv = {
 	staffPerMinute: number, -- clients/min encaissés par les employés du guichet (0 = personne)
 	patienceSeconds: number, -- patience dans la file du guichet ; 0 = infinie (avant la 1re embauche, ACC_SB)
 	pauseAt: number?, -- file à partir de laquelle les arrivées attendent au parking (avant la 1re embauche) ; nil = jamais
-	spendMultiplier: number, -- Fête : 2 ; sinon 1 (JAMAIS plus : Config/EconomyProgression.Boosts.Party.Multiplier)
+	spendMultiplier: number, -- max(Fête 2, Coup de feu 1,5) ; sinon 1 (JAMAIS plus : Config/EconomyProgression.Boosts.Party.Multiplier ; DEC-068)
 	rentalPrice: number, -- centimes d'une location (pastilles, niveau, arbre)
 	liftPerMinute: number?, -- capacité du téléski (skieurs/min) ; nil = cadence du prototype (LiftInterval)
 	ghostStaySeconds: number?, -- présence d'un client agrégé après son encaissement (défaut 270 s)

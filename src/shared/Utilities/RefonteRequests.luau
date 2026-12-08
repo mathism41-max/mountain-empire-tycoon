@@ -32,6 +32,8 @@
 --   SkillUnlock(skillId)     SkillTreeRules.CanUnlock (TreeClosed, BranchClosed, Previous, Level, Points) ; aucun argent.
 --   SkillRespec()            gratuit, sans limite : rend les ❄ des branches (pas la maîtrise), retire tous les effets.
 --   MasteryBuy(branch)       branche complète ; 1 ❄ ; cosmétique seulement (aucun effet de simulation).
+--   BoostActivate("Rush")    DEC-068 : Coup de feu au guichet : vallée du joueur ("NotOwner"), ni actif ("Busy") ni en
+--                            attente ("NotReady") ; ×1,5, 120 s puis 600 s d'attente ; aucun argent ni stock.
 --   BoostActivate(kind)      stock > 0 ("NoStock") ; reste après prolongation <= MaxRemainingSeconds ("Cap") ; Fête :
 --                            plafond quotidien (jour réel serveur, "Cap") ; horodatages serveur seulement.
 --   DailyGiftOpen()          os.time() >= lastAt + 20 h ("NotReady") ; jour suivant du cycle ; montant = minutes du
@@ -96,7 +98,8 @@ local VALIDATORS: { [string]: Validator } = {
 		return count(...) == 1 and Guard.OneOf((...), Refonte.SkillBranches)
 	end,
 	BoostActivate = function(...: unknown): boolean
-		return count(...) == 1 and Guard.OneOf((...), Refonte.BoostKinds)
+		-- DEC-068 : "Rush" = Coup de feu au guichet (hors de BoostKinds : ni réserve ni sauvegarde).
+		return count(...) == 1 and (Guard.OneOf((...), Refonte.BoostKinds) or (...) == "Rush")
 	end,
 	DailyGiftOpen = noArgument,
 }

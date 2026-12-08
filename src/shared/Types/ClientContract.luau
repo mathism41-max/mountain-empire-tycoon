@@ -108,6 +108,9 @@ local PlayerAttributes = table.freeze({
 	PartyEndsAt = "PartyEndsAt", -- number : fin de la Fête (secondes UNIX serveur ; comparer à workspace:GetServerTimeNow()), 0 = aucune
 	SpeedEndsAt = "SpeedEndsAt", -- number : fin du boost Vitesse, 0 = aucun
 	PartyLeftToday = "PartyLeftToday", -- number : secondes de Fête encore activables ce jour réel
+	-- DEC-068 « Coup de feu au guichet » (BoostService ; horloge du serveur, comparer à workspace:GetServerTimeNow()) :
+	RushEndsAt = "RushEndsAt", -- number : fin du Coup de feu (secondes UNIX serveur), 0 = inactif
+	RushReadyAt = "RushReadyAt", -- number : instant où on peut le relancer (attente de 600 s après la fin), 0 = prêt
 	DailyNextDay = "DailyNextDay", -- number : prochain jour du cadeau (1..7)
 	DailyStreak = "DailyStreak", -- number : jours récupérés au total (« Série : 12 jours »)
 	DailyReadyAt = "DailyReadyAt", -- number : secondes UNIX serveur où le cadeau sera prêt (0 ou passé = prêt)
@@ -403,7 +406,7 @@ export type ActionResult = {
 	paid: number?, -- CounterServe : CENTIMES payés par le client servi (Fête comprise)
 	skill: string?, -- SkillUnlock : compétence acquise
 	points: number?, -- SkillUnlock / SkillRespec / MasteryBuy : ❄ disponibles après l'action
-	boost: Refonte.BoostKind?, -- BoostActivate
+	boost: (Refonte.BoostKind | "Rush")?, -- BoostActivate ("Rush" : Coup de feu au guichet, DEC-068 ; refus "Busy" | "NotReady")
 	endsAt: number?, -- BoostActivate : nouvelle fin du boost (secondes UNIX serveur)
 	gift: Refonte.DailyGiftResult?, -- DailyGiftOpen : contenu de la carte qui s'ouvre
 	refusal: Refonte.SkillRefusal?, -- SkillUnlock refusé : raison précise (error = "Locked" | "Points")

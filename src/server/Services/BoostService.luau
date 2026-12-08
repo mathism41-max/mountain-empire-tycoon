@@ -12,14 +12,19 @@
 -- - Vitesse : l'état du boost est transmis à MovementService (SetSpeedBoost), SEUL écrivain de Humanoid.WalkSpeed :
 --   base (Config/Movement, 20) × Multiplier (borné 1..2) pendant le boost, sprint sans effet ; rétabli à la fin ; la
 --   réapparition est gérée par MovementService (état du boost redonné à chaque seconde par tick).
+-- - DEC-068 : « Coup de feu au guichet » (Utilities/RushRules), ×1,5 sur les achats des skieurs pendant 120 s puis 600 s
+--   d'attente, gratuit (D11), activé par la MÊME Remote BoostActivate("Rush") (validée côté serveur : vallée du joueur
+--   occupée, boost ni actif ni en attente ; seau de la Remote), état en MÉMOIRE de session (jamais sauvegardé). Il ne se
+--   cumule pas avec la Fête : GetSpendMultiplier = max(Fête, Coup de feu), jamais ×3. OfflineService divise par ce
+--   multiplicateur : le Coup de feu est neutralisé dans la référence hors ligne comme la Fête.
 --
 -- API publique (serveur) :
---   BoostService.GetSpendMultiplier(player): number   -- 2 pendant une Fête, 1 sinon
+--   BoostService.GetSpendMultiplier(player): number   -- max(Fête 2, Coup de feu 1,5), 1 sinon
 --   BoostService.IsActive(player, kind): boolean
 --   BoostService.Grant(player, kind, count): number   -- boosts réellement donnés (stock ou activation)
 --   BoostService.GrantFree(player, kind, seconds): number?  -- activation OFFERTE hors réserve (chocolat d'Émile) : fin
 --                                                   -- du boost (secondes UNIX) ou nil ; "Speed" seulement
--- Remote : BoostActivate. Attributs Player : BoostStock, PartyEndsAt, SpeedEndsAt, PartyLeftToday.
+-- Remote : BoostActivate. Attributs Player : BoostStock, PartyEndsAt, SpeedEndsAt, PartyLeftToday, RushEndsAt, RushReadyAt.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -32,10 +37,12 @@ local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local Refonte = require(Shared.Types.Refonte)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
+local RushRules = require(Shared.Utilities.RushRules)
 
 local MovementService = require(script.Parent.MovementService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
+local ValleyService = require(script.Parent.ValleyService)
 
 type BoostData = Refonte.BoostData
 
@@ -44,6 +51,8 @@ local PATTR = ClientContract.PlayerAttributes
 local BoostService = {}
 
 local lastActive: { [Player]: { [string]: boolean } } = {}
+-- DEC-068 : état du Coup de feu au guichet par joueur (mémoire de session seulement).
+local rushStates: { [Player]: RushRules.RushState } = {}
 
 local function boostsOf(player: Player): (BoostData?, any)
 	local profile = PlayerDataService.GetProfile(player)
@@ -64,6 +73,19 @@ local function publish(player: Player, boosts: BoostData)
 	)
 end
 
+local function publishRush(player: Player)
+	local now = os.time()
+	local state = rushStates[player]
+	local endsAt = RushRules.EndsAtAttribute(state, now)
+	local readyAt = RushRules.ReadyAtAttribute(state, now)
+	if player:GetAttribute(PATTR.RushEndsAt) ~= endsAt then
+		player:SetAttribute(PATTR.RushEndsAt, endsAt)
+	end
+	if player:GetAttribute(PATTR.RushReadyAt) ~= readyAt then
+		player:SetAttribute(PATTR.RushReadyAt, readyAt)
+	end
+end
+
 local function store(player: Player, data: any, boosts: BoostData)
 	data.boosts = boosts
 	PlayerDataService.MarkDirty(player)
@@ -73,7 +95,14 @@ end
 
 function BoostService.GetSpendMultiplier(player: Player): number
 	local boosts = boostsOf(player)
-	return if boosts then BoostRules.SpendMultiplier(boosts, os.time()) else 1
+	local now = os.time()
+	local party = if boosts then BoostRules.SpendMultiplier(boosts, now) else 1
+	return RushRules.SpendMultiplier(party, rushStates[player], now)
+end
+
+-- DEC-068 : Coup de feu actif ? (affichage, tests de jeu)
+function BoostService.IsRushActive(player: Player): boolean
+	return RushRules.IsActive(rushStates[player], os.time())
 end
 
 function BoostService.IsActive(player: Player, kind: string): boolean
@@ -133,7 +162,43 @@ function BoostService.GrantFree(player: Player, kind: string, seconds: number): 
 	return out.speedEndsAt
 end
 
+-- DEC-068 : BoostActivate("Rush"). Refus : "NotLoaded" (profil), "NotOwner" (vallée pas la sienne), "Busy" (déjà actif),
+-- "NotReady" (attente de 600 s). Aucun argent : le multiplicateur ne crée rien sans client qui paie.
+local function onRushActivate(player: Player)
+	local function reply(ok: boolean, refusal: string?, endsAt: number?)
+		Net.FireClient(
+			Network.Names.ActionResult,
+			player,
+			{
+				action = "BoostActivate",
+				ok = ok,
+				error = refusal :: any,
+				boost = "Rush",
+				endsAt = endsAt,
+			} :: ClientContract.ActionResult
+		)
+	end
+	if boostsOf(player) == nil then
+		reply(false, "NotLoaded", nil)
+		return
+	end
+	if ValleyService.GetValleyIndex(player) == nil or not ValleyService.IsOccupiedBy(player) then
+		reply(false, "NotOwner", nil)
+		return
+	end
+	local ok, refusal, state, endsAt = RushRules.Activate(rushStates[player], os.time())
+	if ok and state then
+		rushStates[player] = state
+		publishRush(player)
+	end
+	reply(ok, refusal, endsAt)
+end
+
 local function onBoostActivate(player: Player, kindArg: unknown)
+	if kindArg == "Rush" then
+		onRushActivate(player)
+		return
+	end
 	local kind = kindArg :: Refonte.BoostKind -- schéma déjà vérifié par Net (RefonteRequests)
 	local boosts, data = boostsOf(player)
 	if boosts == nil then
@@ -181,6 +246,7 @@ local function tick()
 		end
 		-- Sans écriture si rien ne change (MovementService compare) ; couvre aussi la réapparition et le siège quitté.
 		MovementService.SetSpeedBoost(player, BoostRules.IsActive(boosts, "Speed", now))
+		publishRush(player)
 	end
 end
 
@@ -199,6 +265,7 @@ function BoostService.Start()
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		lastActive[player] = nil
+		rushStates[player] = nil
 	end)
 	task.spawn(function()
 		while true do
