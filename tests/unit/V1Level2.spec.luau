@@ -301,8 +301,8 @@ return function(test: TestKit.TestFn)
 		local d, spotD = annex("HotelL2", 2)
 		Near(d.x, spotD.x - 24.8, 1e-6)
 		-- La plaque et la sortie sont devant la façade de l'annexe (cran de l'hôtel A : façade -Z).
-		Near(c.plaque.Y, c.z - 36 / 2 / studs, 1e-6)
-		Near(c.exit.Y, c.z - 36 / 2 / studs - 3, 1e-6)
+		Near(c.plaque.Y, c.z - 36 / 2 / studs, 1e-3) -- Vector2 en simple précision
+		Near(c.exit.Y, c.z - 36 / 2 / studs - 3, 1e-3)
 		True(b.size.X > 0 and d.size.Y > 0)
 		-- Annexe sans décalage : centrée sur l'emplacement.
 		local same = V1Rules.AnnexSite({ x = 10, z = -20, rot = 0 }, Vector3.zero, Vector2.new(40, 28), studs)

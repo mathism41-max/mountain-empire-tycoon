@@ -10,12 +10,18 @@ Ce document est à lire en premier si le fil s'arrête. Il s'appuie sur la spec 
 - Contrôles du village : les enseignes V1 sont acceptées (4240df6).
 - Narratif : chapitres 2 à 7 (b09445a).
 
-## En cours
-- Fait depuis : écrans du Guide (586ee3e) et jalon Play réussi (5e541c3 : tous les tests passent, Guide vu à l'écran ; profil DEV remis à 0 flocon, VillageOpen oublié, sauvegardé). Gains hors ligne : « NoReference » en Studio (référence pas encore mesurée) → à vérifier sur une vraie session.
-- Fait : V1-4 hôtel (f87e7f5), V1-3 bar + cabane (66e21a8), leurs textes (ca5d2f8), Economy.spec (b899445). Play : 710/710, hôtel fini vu en jeu sans grue, profil DEV remis (V1Reset, VillageOpen oublié, Save).
-- En cours (Lead, Sonnet) : V1-3 bis (coffre DecorStore/DecorRestore, chocolat d'Émile) puis V1-5 « Jouer seul ». Ensuite : ui-ux textes, Play, V1-6 (choisir l'emplacement des niveaux 2 soi-même, autonomie), QA.
+## Fait ensuite (2026-12-08 matin)
+- V1-3 bis coffre + chocolat (a719e60), V1-5 « Jouer seul » (81badb2), leurs écrans (b53e0a6), coffre branché dans BuildController (191962c).
+- V1-6 niveaux 2 en annexes (7c7efd5 ; annexe de School_B en recul, déborde de 1,6 m sur la bande plate du village, accepté), textes (cb28fdc).
+- Play final : 56 fichiers de tests, tous OK (après tolérance float dans V1Level2.spec) ; carte « Bon retour » des gains hors ligne vue ; annexes en boîtes grises posées. Profil DEV remis (V1Reset, VillageOpen oublié, Save). Chaque Play verse ~600 € de gains hors ligne réels au profil DEV (comportement normal).
 
-## Reste, dans l'ordre
+## Reste (2026-12-08 matin)
+- Mathis : publier MET_Sandbox puis suivre tests/manual/V1_JOUER_SEUL.md (le place publié refuse le profil v13 tant qu'il n'est pas republié).
+- Art : 4 modèles d'annexe (tailles dans le rapport V1-6 : école 40×28 studs, hôtel 48×36 studs), plaque du Guide à l'entrée.
+- QA : relecture sécurité (IssueHotelPayer, IssueGuidePayer, SpawnChoose, DecorStore/Restore, SoloPlay), Play du coffre et du chocolat.
+- Chapitre 4 (mission 4.2) et recalage des chapitres ; V1-7 mesures en jeu.
+
+## Ancienne liste (pour mémoire)
 1. Test Play au jalon :
    - RunAll, avec V1Guide.spec et V1School.spec ;
    - MET_Debug : V1, V1Buy, Guide / GuideVisit / GuideEnd, OfflineSimulate.
