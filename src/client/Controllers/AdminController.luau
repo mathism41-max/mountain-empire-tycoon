@@ -28,7 +28,7 @@ local function text(): string
 	local speed = if player:GetAttribute("AdminSpeed") == true then "OUI" else "non"
 	local state = DayCycleController.GetState()
 	local night = state ~= nil and state.phase == "Night"
-	return `ADMIN\n□  Vitesse ×2 : {speed}\n△  {if night then "Passer au jour" else "Passer à la nuit"}\n○  Fermer`
+	return `ADMIN\n□  Vitesse ×2 : {speed}\n△  {if night then "Passer au jour" else "Passer à la nuit"}\n✕  +1 Fête\n○  Fermer`
 end
 
 local function refresh()
@@ -49,7 +49,7 @@ local function ensureGui(): ScreenGui
 	local box = Instance.new("TextLabel")
 	box.AnchorPoint = Vector2.new(0, 0.5)
 	box.Position = UDim2.new(0, 24, 0.5, 0)
-	box.Size = UDim2.fromOffset(320, 170)
+	box.Size = UDim2.fromOffset(320, 200)
 	box.BackgroundColor3 = Color3.fromRGB(16, 24, 40)
 	box.BackgroundTransparency = 0.15
 	box.TextColor3 = Color3.fromRGB(240, 244, 250)
@@ -98,6 +98,11 @@ function AdminController.Start()
 	onPressed("AdminSpeed", function()
 		if open then
 			Net.FireServer(Network.Names.AdminCommand, "Speed")
+		end
+	end)
+	onPressed("AdminParty", function()
+		if open then
+			Net.FireServer(Network.Names.AdminCommand, "Party")
 		end
 	end)
 	onPressed("AdminNight", function()

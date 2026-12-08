@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
 
+local BoostService = require(script.Parent.BoostService)
 local DayCycleService = require(script.Parent.DayCycleService)
 local MovementService = require(script.Parent.MovementService)
 
@@ -32,7 +33,7 @@ end
 
 local function validate(...: unknown): boolean
 	local command = ...
-	return select("#", ...) == 1 and (command == "Speed" or command == "Night")
+	return select("#", ...) == 1 and (command == "Speed" or command == "Night" or command == "Party")
 end
 
 local function onCommand(player: Player, command: unknown)
@@ -42,6 +43,9 @@ local function onCommand(player: Player, command: unknown)
 	if command == "Speed" then
 		player:SetAttribute("AdminSpeed", player:GetAttribute("AdminSpeed") ~= true)
 		MovementService.Refresh(player)
+	elseif command == "Party" then
+		-- +1 Fête dans la réserve (activée tout de suite si la réserve est pleine), à lancer depuis les boosts.
+		print(`[Admin] {player.UserId} : +{BoostService.Grant(player, "Party", 1)} Fête`)
 	elseif command == "Night" then
 		local state = DayCycleService.SkipPhaseForAdmin()
 		print(`[Admin] {player.UserId} : passage à la phase {state.phase}`)
