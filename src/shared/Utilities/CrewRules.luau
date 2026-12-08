@@ -4,6 +4,7 @@
 -- Pas de salaire au prototype. Configuration injectable ; par défaut Config/EconomyProgression.
 
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
+local EconomyVillage = require(script.Parent.Parent.Config.EconomyVillage)
 local Refonte = require(script.Parent.Parent.Types.Refonte)
 local UpgradeRules = require(script.Parent.UpgradeRules)
 
@@ -24,6 +25,9 @@ export type PatienceContext = {
 	kindness: number, -- pastilles Amabilité du guichet
 	upgradeSeconds: number, -- pastilles « Confort de la file » (CounterPatience)
 	treeSeconds: number, -- arbre, déjà plafonné (SkillTreeRules.CounterPatienceBonus)
+	-- Village (DEC-063, VILLAGE.md §5.4) : secondes du poste de secours (env.village.counterPatienceSeconds, 0 ou nil
+	-- sans lui), ajoutées sans jamais faire dépasser EconomyVillage.RescuePatienceCap (80 s) à cause du poste.
+	villageSeconds: number?,
 }
 
 local CrewRules = {}
@@ -136,17 +140,29 @@ function CrewRules.PostRate(
 		* (1 + math.max(0, treeSpeed))
 end
 
--- Patience au guichet (s) ; 0 = infinie (avant la 1re embauche, ou ACC_SB).
+-- Poste de secours (VILLAGE.md §5.4, DEC-063) : secondes ajoutées à une patience `base` (sans le poste) :
+-- min(seconds, max(0, cap − base)) ; rien si la patience est infinie (base <= 0). Ne retire jamais rien.
+function CrewRules.RescueBonus(base: number, seconds: number?, cap: number?): number
+	local s = seconds or 0
+	if base <= 0 or s ~= s or s <= 0 then
+		return 0
+	end
+	return math.min(s, math.max(0, (cap or EconomyVillage.RescuePatienceCap) - base))
+end
+
+-- Patience au guichet (s) ; 0 = infinie (avant la 1re embauche, ou ACC_SB). Le poste de secours du village s'ajoute
+-- après toutes les autres sources (RescueBonus).
 function CrewRules.CounterPatience(context: PatienceContext, config: ProgressionConfig?): number
 	local c = config or DEFAULT
 	if not context.everHired or context.neverLeaves then
 		return 0
 	end
 	local perStep = c.Staff.Tickets.KindnessPatiencePerStep or 0
-	return c.Patience.AfterHireSeconds
+	local base = c.Patience.AfterHireSeconds
 		+ math.max(0, context.kindness) * perStep
 		+ math.max(0, context.upgradeSeconds)
 		+ math.max(0, context.treeSeconds)
+	return base + CrewRules.RescueBonus(base, context.villageSeconds)
 end
 
 -- Attribut Crew : « Poste=embauché(0|1):Speed:Kindness:Extra », postes dans l'ordre Tickets, Rental, Bar.

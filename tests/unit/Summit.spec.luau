@@ -414,11 +414,12 @@ return function(test: TestKit.TestFn)
 	-- ===== Sauvegarde =====
 
 	test("migration v10 -> v11 : gc = 0 (aucun gain), garde contre la re-migration", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 11)
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 12) -- v12 : village (Village.spec)
 		Equal(PlayerData.Default(NOW).gc, 0)
 		local record = PlayerData.Encode(PlayerData.Default(NOW - 100)) :: any
 		record.schemaVersion = 10
 		record.gc = nil
+		record.vg = nil -- champ v12 (village)
 		local data, err, _, _, from = PlayerData.Migrate(PlayerData.DeepCopy(record), NOW)
 		Nil(err)
 		assert(data, "profil attendu")

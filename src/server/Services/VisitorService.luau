@@ -40,6 +40,8 @@
 --   Attractiveness, OperatingLifts (affichage). Accroche des objectifs du domaine (conditions SlopeCount, SlopeColors,
 --   ChairOpen : DomainRules.ObjectiveMet ; AUCUN objectif de la Config ne les utilise encore). Sans ligne (ouverture
 --   forcée en Studio sans liaison) : environnement du prototype (téléski du niveau le plus haut, piste la plus longue).
+-- - Village de montagne (DEC-062, VILLAGE.md §5) : env.village = VillageService.GetEnv (arrivées × (1 + %), commerces
+--   du village au même encaissement, poste de secours dans la patience du guichet). Aucun revenu par seconde (D11).
 --
 -- API publique (serveur seulement) :
 --   VisitorService.GetDebugState(player): { [string]: any }?   -- état agrégé (MET_Debug "Visitors")
@@ -107,6 +109,7 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 local SlopeService = require(script.Parent.SlopeService)
 local StationService = require(script.Parent.StationService)
 local ValleyService = require(script.Parent.ValleyService)
+local VillageService = require(script.Parent.VillageService)
 
 type SimState = VisitorTypes.SimState
 type StationEnv = VisitorTypes.StationEnv
@@ -219,6 +222,8 @@ local function counterEnv(player: Player, env: StationEnv, smallKinds: { [string
 			kindness = if tickets then tickets.traits.Kindness or 0 else 0,
 			upgradeSeconds = UpgradeRules.Effect(upgrades, "CounterPatience"),
 			treeSeconds = SkillTreeRules.CounterPatienceBonus(tree, partyActive),
+			-- Village (DEC-063) : poste de secours, +10 s sans dépasser 80 s à cause de lui (CrewRules.RescueBonus).
+			villageSeconds = if env.village then env.village.counterPatienceSeconds else nil,
 		}),
 		pauseAt = if everHired then nil else EconomyProgression.Patience.QueueVisibleMax,
 		spendMultiplier = BoostService.GetSpendMultiplier(player),
@@ -347,6 +352,8 @@ local function computeEnv(player: Player): (StationEnv, number?, number?, Domain
 		end
 	end
 	-- Refonte B2 : le client paie au guichet (mode guichet pour toutes les stations).
+	-- Village de montagne (VillageService, DEC-062) : arrivées, commerces, poste de secours ; nil sans plaque.
+	env.village = VillageService.GetEnv(player)
 	env.counter = counterEnv(player, env, smallKinds)
 	return env, slopeId, chairSlopeId, domain
 end
@@ -386,7 +393,9 @@ local function publishAttributes(sim: Sim)
 	player:SetAttribute(PATTR.OperatingLifts, if domain then DomainRules.OperatingLifts(domain) else 0)
 	-- Refonte : débit d'arrivées et skieurs présents (affichage seulement).
 	local counter = env.counter
-	local perMinute = if counter and sim.running then math.round(counter.arrivalsPerMinute * 10) / 10 else 0
+	local perMinute = if counter and sim.running
+		then math.round(counter.arrivalsPerMinute * VisitorRules.VillageArrivalFactor(env) * 10) / 10
+		else 0
 	player:SetAttribute(PATTR.ArrivalsPerMinute, perMinute)
 	player:SetAttribute(PATTR.SkiersPresent, if sim.running then VisitorRules.Present(state) else 0)
 	if perMinute > sim.arrivalsShown and sim.arrivalsShown > 0 then

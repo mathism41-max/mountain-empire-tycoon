@@ -1,0 +1,1028 @@
+--!strict
+-- VillageService : village de montagne construit plaque par plaque (DEC-043, DEC-048, DEC-060, DEC-062, DEC-063) : ouverture au 1 000e client, plaques (3 achats ouverts, 4 plaques au plus), achat des étapes, déplacement gratuit d'un grand bâtiment, effets sur la station (env.village), décor de la vallée (portails du tunnel, voie, maisons endormies), bâtiments de l'Art ou blocs de secours. Propriétaire : lead-luau-developer.
+--
+-- Spec : docs/design/VILLAGE.md v1.1 (§2.3, §3, §5, §7, §8). Règles PURES : Utilities/VillageRules (sauvegarde `vg`,
+-- plaques visibles, achat, déplacement, effets, maisons, train). Valeurs : Config/EconomyVillage ; positions :
+-- Config/ValleyTemplate.Village ; aspect : Config/Village. docs/TechnicalArchitecture.md « Village de montagne, lot 1 ».
+--
+-- Garanties (skill roblox-security-review) :
+-- - SEUL écrivain du champ `vg` (un entier, VILLAGE.md §7). Champ remplacé en un pas synchrone ; MarkDirty après
+--   chaque écriture. Lit stats.skiersWelcomed (écrit par VisitorService) sans jamais l'écrire.
+-- - Ouverture : AUCUNE Remote. Boucle serveur (1 / s) : stats.skiersWelcomed >= UnlockClients et village fermé ->
+--   bit « ouvert » (= intro vue), ProgressEvent VillageOpened, plaques. Le client ne peut ni réclamer ni rejouer.
+-- - Achat (PadBuy("Village_<n>_<A|B>") routé par PadService) : profil chargé ("NotLoaded") ; SA vallée occupée
+--   ("NotOwner" : un visiteur ou un collaborateur ne peut rien acheter, D8) ; quarantaine ("Maintenance") ;
+--   VillageRules.CheckBuy (plaque connue, site 1..2, village ouvert, pas déjà achetée, étape précédente possédée, plaque
+--   parmi les plaques visibles, prix de la Config, fonds) ; personnage à PlateReachStuds de la plaque (distance 3D
+--   SERVEUR, "TooFar"). « État avant argent » : bit de la plaque (et site B d'une 1re étape) écrit AVANT le débit
+--   "Village", défait si le débit échoue. XP une fois (le bit est le record) : "Build" 15 %, "Step" 5 % (décors). Ni
+--   démolition ni remboursement. Aucun revenu par seconde (D11) : les effets passent par la simulation des clients.
+-- - VillageMove(building, site) : schéma Utilities/VillageRequests ; profil, SA vallée, quarantaine, 1re étape
+--   possédée, site différent (VillageRules.CheckMove) ; gratuit ; avatars présents dans l'ancienne et la nouvelle
+--   emprise déplacés à la sortie.
+-- - Décor fixe de chaque vallée (Valley_<i>/Village, posé au démarrage, jamais sauvegardé) : terrain du tunnel creusé
+--   (Terrain:FillBlock Air dans CarveCenter / CarveSize du portail), 2 portails, 2 rails (greybox), 12 maisons
+--   endormies ; maisons réveillées = VillageRules.HousesAwake(vg de l'occupant), 0 sans occupant.
+-- - Bâtiments, échafaudages et plaques du joueur dans sa Station (Station/Village, Station/Pad_Village_*), vidée par
+--   ValleyService à son départ. Modèle de l'Art `MET_Assets.Village.MET_Village_<Nom>` s'il existe, sinon boîtes grises
+--   sans collision (attribut VillagePlaceholder). Effet « sortie de neige » joué par les clients (VillageController).
+--
+-- API publique (serveur) :
+--   VillageService.BuyPad(player, padId, skipReach?): (ok, refus?, prix?, xp?)   -- PadService (Remote PadBuy)
+--   VillageService.GetEnv(player): VisitorTypes.VillageEnv?                    -- VisitorService (chaque seconde)
+--   VillageService.GetState(player): number?                                   -- `vg`
+--   VillageService.GetDebugState(player) / OpenForDebug / SetPlatesForDebug / ResetForDebug (Studio, MET_Debug)
+-- Verrou (lot 3) : pendant Config/Village.CinematicLockSeconds après l'ouverture ou le 25e achat, achats (PadBuy) et
+--   déplacements (VillageMove) du village sont refusés "Busy" (horloge serveur).
+-- Remote : VillageMove -> ActionResult. ProgressEvent : VillageOpened, VillagePlate (count, plate), PadsChanged.
+-- Attribut Player : VillageState (`vg`).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage.Shared
+local BuildGeometry = require(Shared.Utilities.BuildGeometry)
+local BuildingModels = require(Shared.Utilities.BuildingModels)
+local ClientContract = require(Shared.Types.ClientContract)
+local EconomyVillage = require(Shared.Config.EconomyVillage)
+local LookRules = require(Shared.Utilities.LookRules)
+local Net = require(Shared.Net)
+local Network = require(Shared.Types.Network)
+local PadModels = require(Shared.Utilities.PadModels)
+local PadRules = require(Shared.Utilities.PadRules)
+local ValleyTemplate = require(Shared.Config.ValleyTemplate)
+local Village = require(Shared.Config.Village)
+local VillageRequests = require(Shared.Utilities.VillageRequests)
+local VillageRules = require(Shared.Utilities.VillageRules)
+local VisitorTypes = require(Shared.Types.Visitor)
+local World = require(Shared.Config.World)
+
+local BeautyService = require(script.Parent.BeautyService)
+local ConstructionService = require(script.Parent.ConstructionService)
+local EconomyService = require(script.Parent.EconomyService)
+local PlayerDataService = require(script.Parent.PlayerDataService)
+local ProgressService = require(script.Parent.ProgressService)
+local ValleyService = require(script.Parent.ValleyService)
+
+type ActionResult = ClientContract.ActionResult
+type VillageSite = ValleyTemplate.VillageSite
+
+local PATTR = ClientContract.PlayerAttributes
+local PADATTR = ClientContract.PadAttributes
+local VATTR = ClientContract.VillageAttributes
+local S = World.StudsPerMeter
+local IS_STUDIO = RunService:IsStudio()
+local LAYOUT = ValleyTemplate.Village
+local SCULPT = ValleyTemplate.Sculpt
+local ROOT_LIFT = 5 -- studs : racine du personnage au-dessus du sol à la sortie
+local EJECT_MARGIN = 1 -- studs autour d'une emprise
+local LAMP_CLEAR_STUDS = 2 -- studs : rayon dégagé autour d'un lampadaire posé (poteau 2 × 2)
+
+type Session = {
+	index: number,
+	folder: Folder, -- Station/Village : bâtiments et échafaudages du joueur
+	pieces: { [number]: Model }, -- index de plaque -> Model « Plate_<id> »
+	scaffolds: { [string]: { Model } },
+	plates: { [string]: Model }, -- Station/Pad_Village_<n>_<A|B>
+}
+
+type Decor = {
+	folder: Folder, -- Valley_<i>/Village : décor fixe de la vallée
+	houses: { Model },
+	awake: number,
+}
+
+local VillageService = {}
+
+local sessions: { [Player]: Session } = {}
+-- Lot 3 : os.clock() de fin du verrou des cinématiques du village (ouverture, 25e achat) ; achats et déplacements
+-- refusés "Busy" jusque-là (comme le grand chalet ; le serveur ne sait pas si la cinématique a été passée).
+local lockedUntil: { [Player]: number } = {}
+local decors: { [number]: Decor } = {}
+local groundCache: { [number]: { [string]: number } } = {} -- vallée -> clé de place -> hauteur MONDE du sol
+type EnvCache = { vg: number, arrivals: number?, share: number?, env: VisitorTypes.VillageEnv }
+local envCache: { [Player]: EnvCache } = {}
+
+-- ===== Outils =====
+
+local function profileData(player: Player): any
+	local profile = PlayerDataService.GetProfile(player)
+	return if profile then profile.Data else nil
+end
+
+local function sendResult(player: Player, result: ActionResult)
+	Net.FireClient(Network.Names.ActionResult, player, result)
+end
+
+local function fireProgress(player: Player, event: { [string]: any })
+	Net.FireClient(Network.Names.ProgressEvent, player, event)
+end
+
+local function anchorAll(root: Instance)
+	if root:IsA("BasePart") then
+		root.Anchored = true
+		root.CanTouch = false
+	end
+	for _, descendant in root:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.Anchored = true
+			descendant.CanTouch = false
+		end
+	end
+end
+
+-- Pièce grise sans collision (bloc de secours).
+local function greyPart(name: string, entry: Village.VillageBox, cframe: CFrame, parent: Instance): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = entry.size
+	part.CFrame = cframe * CFrame.new(entry.center)
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Color = entry.color or Village.PlaceholderColor
+	part.Material = if entry.neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	part.Parent = parent
+	return part
+end
+
+-- Pièce de l'Art (`piece.asset`) posée par son pivot sur `frame` × décalage de la pièce, sinon ses boîtes grises.
+-- Renvoie le Model (non rangé) et vrai si c'est un bloc de secours.
+local function makePiece(name: string, piece: Village.VillagePiece, frame: CFrame): (Model, boolean)
+	local at = frame * CFrame.new(piece.at) * CFrame.Angles(0, math.rad(piece.yaw or 0), 0)
+	local asset = BuildingModels.FindAsset(piece.asset)
+	local model = Instance.new("Model")
+	model.Name = name
+	if asset then
+		local copy = asset:Clone()
+		anchorAll(copy)
+		copy.Parent = model
+		if copy:IsA("Model") then
+			copy:PivotTo(at)
+		elseif copy:IsA("BasePart") then
+			copy.CFrame = at * CFrame.new(0, copy.Size.Y / 2, 0)
+		end
+		model.WorldPivot = at
+		return model, false
+	end
+	for k, entry in piece.boxes do
+		greyPart(`Box{k}`, entry, at, model)
+	end
+	model.WorldPivot = at
+	model:SetAttribute(VATTR.Placeholder, true)
+	return model, true
+end
+
+-- Hauteur MONDE du sol au point local `p` (studs) de la vallée `index` (rayon sur le terrain, mis en cache par vallée).
+local function groundY(index: number, p: Vector2, key: string): number?
+	local cache = groundCache[index]
+	if cache == nil then
+		cache = {}
+		groundCache[index] = cache
+	end
+	local cached = cache[key]
+	if cached then
+		return cached
+	end
+	local hit = ValleyService.ToWorld(index, p)
+	local origin = ValleyService.GetOriginCFrame(index)
+	if hit == nil and origin == nil then
+		return nil
+	end
+	local y = if hit then hit.Y else (origin :: CFrame).Y
+	cache[key] = y
+	return y
+end
+
+-- Repère d'un emplacement (centre de l'emprise, au sol, façade vers -Z local tournée de son cran).
+local function siteFrame(index: number, site: VillageSite, key: string): CFrame?
+	local origin = ValleyService.GetOriginCFrame(index)
+	local at = Vector2.new(site.x * S, site.z * S)
+	local y = groundY(index, at, key)
+	if origin == nil or y == nil then
+		return nil
+	end
+	return BuildGeometry.ObjectCFrame(origin, at, site.rot, y)
+end
+
+local function buildingSite(building: string, site: number): VillageSite?
+	local spec = LAYOUT.Buildings[building]
+	return if spec then spec.sites[site] or spec.sites[1] else nil
+end
+
+local function buildingFrame(index: number, building: string, site: number): CFrame?
+	local spot = buildingSite(building, site)
+	return if spot then siteFrame(index, spot, `{building}#{site}`) else nil
+end
+
+-- Personnages (tous les joueurs) dans l'emprise d'un emplacement : déplacés à sa sortie, regard vers l'extérieur.
+local function eject(index: number, site: VillageSite)
+	local origin = ValleyService.GetOriginCFrame(index)
+	if origin == nil then
+		return
+	end
+	local center = Vector2.new(site.x * S, site.z * S)
+	local w, d = site.size.X, site.size.Y
+	local alongZ = site.rot % 12 == 6 -- crans 6 et 18 : largeur le long de Z
+	local halfX = (if alongZ then d else w) / 2 + EJECT_MARGIN
+	local halfZ = (if alongZ then w else d) / 2 + EJECT_MARGIN
+	local exitLocal = site.exit * S
+	local target = ValleyService.ToWorld(index, exitLocal)
+	if target == nil then
+		-- M3 (revue QA) : rayon manqué, sortie gardée à la hauteur de la plaque (ou de l'Origin) : jamais coincé.
+		local flat = origin:PointToWorldSpace(Vector3.new(exitLocal.X, 0, exitLocal.Y))
+		local plate = ValleyService.ToWorld(index, site.plaque * S)
+		target = Vector3.new(flat.X, if plate then plate.Y else origin.Y, flat.Z)
+	end
+	local hit = target :: Vector3
+	local facade = ValleyTemplate.FacadeOf(site.rot)
+	local away = origin:VectorToWorldSpace(Vector3.new(facade.X, 0, facade.Y))
+	for _, other in Players:GetPlayers() do
+		local character = other.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if character and root and root:IsA("BasePart") then
+			local p = BuildGeometry.ToLocal(origin, root.Position) - center
+			if math.abs(p.X) <= halfX and math.abs(p.Y) <= halfZ then
+				local to = hit + Vector3.new(0, ROOT_LIFT, 0)
+				character:PivotTo(CFrame.lookAt(to, to + away))
+			end
+		end
+	end
+end
+
+-- M7 (revue QA) : personnages à moins de LAMP_CLEAR_STUDS (à plat) d'un lampadaire posé : poussés vers la rue.
+local function ejectFromLamps(index: number)
+	local origin = ValleyService.GetOriginCFrame(index)
+	if origin == nil then
+		return
+	end
+	for _, other in Players:GetPlayers() do
+		local character = other.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if character and root and root:IsA("BasePart") then
+			local p = BuildGeometry.ToLocal(origin, root.Position)
+			for _, lamp in LAYOUT.Lamps do
+				local at = lamp * S
+				if (p - at).Magnitude <= LAMP_CLEAR_STUDS + EJECT_MARGIN then
+					local toward = Vector2.new(if at.X < 0 then 1 else -1, 0) -- vers l'axe de la Grand-Rue
+					local out = at + toward * (LAMP_CLEAR_STUDS + 3)
+					local hit = ValleyService.ToWorld(index, out)
+					local flat = origin:PointToWorldSpace(Vector3.new(out.X, 0, out.Y))
+					local to =
+						Vector3.new(flat.X, (if hit then hit.Y else root.Position.Y - ROOT_LIFT) + ROOT_LIFT, flat.Z)
+					character:PivotTo(CFrame.new(to) * root.CFrame.Rotation)
+					break
+				end
+			end
+		end
+	end
+end
+
+-- ===== Décor fixe de la vallée (portails, voie, maisons endormies) =====
+
+local function setHouseAwake(model: Model, awake: boolean)
+	if model:GetAttribute(VATTR.Awake) == awake then
+		return
+	end
+	model:SetAttribute(VATTR.Awake, awake)
+	local windows = model:FindFirstChild("Windows", true)
+	if windows and windows:IsA("BasePart") and model:GetAttribute(VATTR.Placeholder) == true then
+		windows.Color = if awake
+			then Village.HouseWindowsAwakeColor
+			else Village.HouseWindows.color or Village.PlaceholderColor
+		windows.Material = if awake then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	end
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("Light") then
+			descendant.Enabled = awake
+		end
+	end
+end
+
+local function setHouses(index: number, count: number)
+	local decor = decors[index]
+	if decor == nil then
+		return
+	end
+	decor.awake = count
+	decor.folder:SetAttribute(VATTR.HousesAwake, count)
+	for k, model in decor.houses do
+		setHouseAwake(model, k <= count)
+	end
+end
+
+local function buildDecor(index: number)
+	local station = ValleyService.GetStationFolder(index)
+	local origin = ValleyService.GetOriginCFrame(index)
+	local valleyModel = if station then station.Parent else nil
+	if origin == nil or valleyModel == nil then
+		return
+	end
+	local old = valleyModel:FindFirstChild(Village.FolderName)
+	if old then
+		old:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = Village.FolderName
+	local decor: Decor = { folder = folder, houses = {}, awake = 0 }
+	-- Hauteur du rail : rayon au milieu de la tranchée (fond plat), repli sur la forme du relief.
+	local railZ = SCULPT.RailFrom.Y * S
+	local railHit = ValleyService.ToWorld(index, Vector2.new(0, railZ))
+	local railY = if railHit then origin:PointToObjectSpace(railHit).Y else SCULPT.RailHeight * S
+	folder:SetAttribute(VATTR.RailLocalY, railY)
+	-- Portails : terrain creusé d'abord (sinon la neige du relief remplit le tunnel), puis pose (Art ou boîtes grises).
+	local portalAsset = BuildingModels.FindAsset(Village.PortalAsset)
+	local carveCenter = Village.PortalCarveCenter
+	local carveSize = Village.PortalCarveSize
+	if portalAsset then
+		local c, s = portalAsset:GetAttribute("CarveCenter"), portalAsset:GetAttribute("CarveSize")
+		carveCenter = if typeof(c) == "Vector3" then c else carveCenter
+		carveSize = if typeof(s) == "Vector3" then s else carveSize
+	end
+	for k, xMeters in LAYOUT.PortalX do
+		local x = xMeters * S
+		local pos = Vector3.new(x, railY, railZ)
+		local toVillage = Vector3.new(if x > 0 then -1 else 1, 0, 0)
+		local frame = origin * CFrame.lookAt(pos, pos + toVillage)
+		local ok, err = pcall(function()
+			Workspace.Terrain:FillBlock(frame * CFrame.new(carveCenter), carveSize, Enum.Material.Air)
+		end)
+		if not ok then
+			warn(`[Village] Tunnel non creusé (vallée {index}) : {err}`)
+		end
+		local portal: Model
+		if portalAsset then
+			portal = Instance.new("Model")
+			local copy = portalAsset:Clone()
+			anchorAll(copy)
+			copy.Parent = portal
+			if copy:IsA("Model") then
+				copy:PivotTo(frame)
+			end
+			portal.WorldPivot = frame
+		else
+			portal = Instance.new("Model")
+			for b, entry in Village.PortalGreybox do
+				greyPart(`Box{b}`, entry, frame, portal)
+			end
+			portal.WorldPivot = frame
+			portal:SetAttribute(VATTR.Placeholder, true)
+		end
+		portal.Name = `Portal_{k}`
+		portal.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+		portal.Parent = folder
+	end
+	-- Voie (2 rails gris, décor) d'un plan de façade à l'autre.
+	local length = (SCULPT.RailTo.X - SCULPT.RailFrom.X) * S
+	local midX = (SCULPT.RailTo.X + SCULPT.RailFrom.X) / 2 * S
+	local track = Instance.new("Model")
+	track.Name = "Track"
+	for side = -1, 1, 2 do
+		local rail = Instance.new("Part")
+		rail.Name = if side < 0 then "RailL" else "RailR"
+		rail.Size = Vector3.new(length, Village.RailSize.Y, Village.RailSize.X)
+		rail.CFrame = origin * CFrame.new(midX, railY + Village.RailSize.Y / 2, railZ + side * Village.RailGauge / 2)
+		rail.Anchored = true
+		rail.CanCollide = false
+		rail.CanQuery = false
+		rail.CanTouch = false
+		rail.Color = Color3.fromRGB(70, 65, 60)
+		rail.Material = Enum.Material.Metal
+		rail.Parent = track
+	end
+	track:SetAttribute(VATTR.Placeholder, true)
+	track.Parent = folder
+	-- Maisons endormies (volets clos ; réveillées une par tranche de 2 plaques de l'occupant).
+	local housesFolder = Instance.new("Folder")
+	housesFolder.Name = "Houses"
+	housesFolder.Parent = folder
+	for k, site in LAYOUT.Houses do
+		local frame = siteFrame(index, site, `House#{k}`)
+		if frame then
+			local model, placeholder = makePiece(`House_{k}`, Village.House, frame)
+			if placeholder then
+				greyPart("Windows", Village.HouseWindows, frame, model)
+			end
+			model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+			model:SetAttribute(VATTR.Awake, false)
+			model.Parent = housesFolder
+			decor.houses[k] = model
+		end
+	end
+	folder.Parent = valleyModel
+	decors[index] = decor
+end
+
+-- ===== Bâtiments du joueur =====
+
+-- Pose les pièces d'une plaque possédée ; `appearAt` > 0 : effet d'apparition joué par les clients.
+local function placePlate(session: Session, vg: number, plateIndex: number, appearAt: number)
+	local spec = VillageRules.Plate(plateIndex)
+	if spec == nil or session.pieces[plateIndex] then
+		return
+	end
+	local lookSpec = Village.Plates[spec.id]
+	if lookSpec == nil then
+		warn(`[Village] Aspect absent de Config/Village pour {spec.id}`)
+		return
+	end
+	local container = Instance.new("Model")
+	container.Name = `Plate_{spec.id}`
+	local placeholder = false
+	if lookSpec.lamps then
+		local origin = ValleyService.GetOriginCFrame(session.index)
+		for k, lamp in LAYOUT.Lamps do
+			local at = lamp * S
+			local y = groundY(session.index, at, `Lamp#{k}`)
+			if origin and y then
+				for _, piece in lookSpec.pieces do
+					local model, grey = makePiece(`Lamp{k}`, piece, BuildGeometry.ObjectCFrame(origin, at, 0, y))
+					placeholder = placeholder or grey
+					model.Parent = container
+				end
+			end
+		end
+		if origin then
+			container.WorldPivot = origin
+		end
+	else
+		local site = VillageRules.SiteOf(vg, spec.building)
+		local frame = buildingFrame(session.index, spec.building, site)
+		if frame == nil then
+			container:Destroy()
+			return
+		end
+		for k, piece in lookSpec.pieces do
+			local model, grey = makePiece(`Piece{k}`, piece, frame)
+			-- Pièce sans greybox (vitrine d'une boutique) : son absence ne fait pas de l'étape un greybox.
+			placeholder = placeholder or (grey and #piece.boxes > 0)
+			model.Parent = container
+		end
+		container.WorldPivot = frame
+	end
+	container.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	container:SetAttribute(VATTR.Plate, spec.id)
+	container:SetAttribute(VATTR.Building, spec.building)
+	container:SetAttribute(VATTR.Appear, lookSpec.appear)
+	container:SetAttribute(VATTR.AppearAt, appearAt)
+	if placeholder then
+		container:SetAttribute(VATTR.Placeholder, true)
+	end
+	container.Parent = session.folder
+	session.pieces[plateIndex] = container
+end
+
+local function syncScaffolds(session: Session, vg: number)
+	for building, offsets in Village.Scaffolds do
+		local current = session.scaffolds[building]
+		local visible = VillageRules.ScaffoldsVisible(vg, building)
+		if not visible and current then
+			for _, model in current do
+				model:Destroy()
+			end
+			session.scaffolds[building] = nil
+		elseif visible and current == nil then
+			local frame = buildingFrame(session.index, building, VillageRules.SiteOf(vg, building))
+			if frame then
+				local list: { Model } = {}
+				for k, offset in offsets do
+					local model = makePiece(`Scaffold_{building}_{k}`, Village.Scaffold, frame * CFrame.new(offset))
+					model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+					model.Parent = session.folder
+					table.insert(list, model)
+				end
+				session.scaffolds[building] = list
+			end
+		end
+	end
+end
+
+local function clearBuildings(session: Session)
+	for _, model in session.pieces do
+		model:Destroy()
+	end
+	table.clear(session.pieces)
+	for _, list in session.scaffolds do
+		for _, model in list do
+			model:Destroy()
+		end
+	end
+	table.clear(session.scaffolds)
+end
+
+-- ===== Plaques (Station/Pad_Village_<n>_<A|B>, lues par le client comme les autres plaques) =====
+
+local function plateCFrame(index: number, building: string, site: number): CFrame?
+	local spot = buildingSite(building, site)
+	local origin = ValleyService.GetOriginCFrame(index)
+	if spot == nil or origin == nil then
+		return nil
+	end
+	local at = spot.plaque * S
+	local y = groundY(index, at, `Pad#{building}#{site}`)
+	if y == nil then
+		return nil
+	end
+	return BuildGeometry.ObjectCFrame(origin, at, spot.rot, y)
+end
+
+local function syncPlates(player: Player, session: Session, vg: number)
+	local station = ValleyService.GetStationFolder(session.index)
+	local wanted: { [string]: VillageRules.Plate } = {}
+	for _, entry in VillageRules.Visible(vg) do
+		wanted[entry.padId] = entry
+	end
+	for padId, model in session.plates do
+		if wanted[padId] == nil or model.Parent == nil then
+			model:Destroy()
+			session.plates[padId] = nil
+		end
+	end
+	if station == nil then
+		return
+	end
+	for padId, entry in wanted do
+		if session.plates[padId] == nil then
+			local cframe = plateCFrame(session.index, entry.spec.building, entry.site)
+			local spot = buildingSite(entry.spec.building, entry.site)
+			if cframe and spot then
+				local kind: PadRules.PadModelKind = if spot.plateSide <= PadRules.Side.Small then "Small" else "Work"
+				local model = PadModels.CreatePad(kind, cframe)
+				model.Name = `Pad_{padId}`
+				model:SetAttribute(PADATTR.PadId, padId)
+				model:SetAttribute(PADATTR.OwnerUserId, player.UserId)
+				model:SetAttribute(PADATTR.Lane, kind)
+				model:SetAttribute(PADATTR.Price, entry.spec.price)
+				model:SetAttribute(PADATTR.HoldSeconds, LookRules.HoldSeconds(entry.spec.price))
+				model:SetAttribute(PADATTR.Icon, "Village")
+				model:SetAttribute(PADATTR.State, "Open")
+				model:SetAttribute(PADATTR.Condition, "")
+				model:SetAttribute(PADATTR.Size, PadRules.Side[kind])
+				model:SetAttribute(VATTR.Plate, entry.spec.id)
+				model.Parent = station
+				session.plates[padId] = model
+			end
+		end
+	end
+end
+
+local function clearPlates(session: Session)
+	for _, model in session.plates do
+		model:Destroy()
+	end
+	table.clear(session.plates)
+end
+
+-- ===== État publié =====
+
+-- Beauté du village (§5.3) poussée vers BeautyService (recalcul seulement si elle change).
+local function pushBeauty(player: Player, vg: number)
+	local ok, err = pcall(BeautyService.SetVillageBeauty, player, VillageRules.Effects(vg).beauty)
+	if not ok then
+		warn(`[Village] Beauté du village non transmise : {err}`)
+	end
+end
+
+local function publish(player: Player)
+	local data = profileData(player)
+	if data then
+		player:SetAttribute(PATTR.VillageState, data.vg)
+		pushBeauty(player, data.vg)
+	end
+end
+
+-- Reconstruit le village du joueur à partir de `vg` (occupation, déplacement, remise à zéro Studio).
+local function rebuild(player: Player)
+	local session = sessions[player]
+	local data = profileData(player)
+	if session == nil or data == nil then
+		return
+	end
+	clearBuildings(session)
+	clearPlates(session)
+	local vg = data.vg
+	for index = 1, VillageRules.PlateCount do
+		if VillageRules.Has(vg, index) then
+			placePlate(session, vg, index, 0)
+		end
+	end
+	syncScaffolds(session, vg)
+	syncPlates(player, session, vg)
+	setHouses(session.index, VillageRules.HousesAwake(vg))
+	publish(player)
+end
+
+local function setVg(player: Player, data: any, vg: number)
+	data.vg = vg
+	PlayerDataService.MarkDirty(player)
+	player:SetAttribute(PATTR.VillageState, vg)
+	pushBeauty(player, vg)
+end
+
+-- ===== Ouverture au 1 000e client (aucune Remote) =====
+
+local function isLocked(player: Player): boolean
+	local untilAt = lockedUntil[player]
+	return untilAt ~= nil and os.clock() < untilAt
+end
+
+local function open(player: Player, data: any)
+	lockedUntil[player] = os.clock() + Village.CinematicLockSeconds
+	setVg(player, data, VillageRules.WithOpen(data.vg))
+	local session = sessions[player]
+	if session then
+		syncPlates(player, session, data.vg)
+	end
+	fireProgress(player, { kind = "VillageOpened" })
+	fireProgress(player, { kind = "PadsChanged" })
+	print(`[Village] {player.UserId} : village ouvert ({data.stats.skiersWelcomed} clients accueillis)`)
+end
+
+local function checkUnlock(player: Player)
+	local data = profileData(player)
+	if data == nil or VillageRules.IsOpen(data.vg) then
+		return
+	end
+	local welcomed = data.stats.skiersWelcomed
+	if typeof(welcomed) == "number" and welcomed >= EconomyVillage.UnlockClients then
+		open(player, data)
+	end
+end
+
+-- ===== Achat =====
+
+-- Visuel d'un achat payé : personnages hors de l'emprise (ou des lampadaires), étape posée (effet joué par les
+-- clients), échafaudages, plaques, maisons. Appelé sous pcall par `buy`.
+local function showPurchase(player: Player, session: Session, vg: number, plateIndex: number, site: number)
+	local spec = VillageRules.Plate(plateIndex) :: EconomyVillage.VillagePlateSpec
+	local lookSpec = Village.Plates[spec.id]
+	if lookSpec and lookSpec.lamps then
+		ejectFromLamps(session.index)
+	else
+		local spot = buildingSite(spec.building, site)
+		if spot then
+			eject(session.index, spot)
+		end
+	end
+	placePlate(session, vg, plateIndex, Workspace:GetServerTimeNow())
+	syncScaffolds(session, vg)
+	syncPlates(player, session, vg)
+	setHouses(session.index, VillageRules.HousesAwake(vg))
+end
+
+local function buy(
+	player: Player,
+	plateArg: unknown,
+	siteArg: unknown,
+	skipReach: boolean?
+): (boolean, any, number?, number?)
+	local data = profileData(player)
+	if data == nil then
+		return false, "NotLoaded", nil, nil
+	end
+	local session = sessions[player]
+	if
+		session == nil
+		or not ValleyService.IsOccupiedBy(player)
+		or ValleyService.GetValleyIndex(player) ~= session.index
+	then
+		return false, "NotOwner", nil, nil
+	end
+	if ConstructionService.IsInMaintenance(player) then
+		return false, "Maintenance", nil, nil
+	end
+	if isLocked(player) then
+		return false, "Busy", nil, nil
+	end
+	local ok, refusal, price, site = VillageRules.CheckBuy(data.vg, plateArg, siteArg, data.cents)
+	if not ok or price == nil or site == nil then
+		return false, refusal, price, nil
+	end
+	local plateIndex = plateArg :: number
+	local spec = VillageRules.Plate(plateIndex) :: EconomyVillage.VillagePlateSpec
+	local cframe = plateCFrame(session.index, spec.building, site)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if cframe == nil then
+		return false, "Invalid", price, nil
+	end
+	if skipReach ~= true then
+		local plate = cframe.Position + Vector3.new(0, 3, 0)
+		if
+			root == nil
+			or not root:IsA("BasePart")
+			or (root.Position - plate).Magnitude > EconomyVillage.PlateReachStuds
+		then
+			return false, "TooFar", price, nil
+		end
+	end
+	-- État avant argent : plaque (et site d'une 1re étape à 2 emplacements) écrits AVANT le débit, défaits s'il échoue.
+	local twoSites = spec.step == 1 and VillageRules.TwoSiteRank(spec.building) ~= nil
+	local siteBefore = VillageRules.SiteOf(data.vg, spec.building)
+	local marked = data.vg
+	if twoSites then
+		marked = VillageRules.WithSite(marked, spec.building, site)
+	end
+	marked = VillageRules.WithPlate(marked, plateIndex)
+	data.vg = marked
+	if not EconomyService.TryDebit(player, price, "Village") then
+		-- M1 (revue QA) : retour arrière sur la valeur COURANTE, seuls les bits posés ici sont défaits (jamais une
+		-- plaque gratuite, même si une autre écriture avait eu lieu entre-temps).
+		local current = VillageRules.WithoutPlate(data.vg, plateIndex)
+		if twoSites then
+			current = VillageRules.WithSite(current, spec.building, siteBefore)
+		end
+		data.vg = current
+		return false, "Funds", price, nil
+	end
+	-- A1 (revue QA) : payé -> sauvegarde, état publié et XP d'abord ; le visuel ensuite sous pcall (une erreur du
+	-- visuel ne coûte ni l'XP ni la réponse au client) ; les événements enfin.
+	PlayerDataService.MarkDirty(player)
+	player:SetAttribute(PATTR.VillageState, data.vg)
+	local xp = ProgressService.AwardFixed(player, spec.xp)
+	pushBeauty(player, data.vg)
+	local owned = data.vg
+	local shown, err = pcall(showPurchase, player, session, owned, plateIndex, site)
+	if not shown then
+		warn(`[Village] {player.UserId} : plaque {spec.id} payée, visuel en erreur : {err}`)
+	end
+	local count = VillageRules.Count(owned)
+	if count >= VillageRules.PlateCount then
+		-- 25e achat (quel qu'il soit) : cinématique « Le village renaît » côté client.
+		lockedUntil[player] = os.clock() + Village.CinematicLockSeconds
+	end
+	fireProgress(player, { kind = "VillagePlate", count = count, plate = spec.id })
+	fireProgress(player, { kind = "PadsChanged" })
+	print(
+		`[Village] {player.UserId} : plaque {plateIndex} {spec.id} ({price} c), {count} / {VillageRules.PlateCount}, site {site}`
+	)
+	return true, nil, price, xp
+end
+
+function VillageService.BuyPad(player: Player, padId: string, skipReach: boolean?): (boolean, any, number?, number?)
+	local plateIndex, site = VillageRules.ParsePadId(padId)
+	if plateIndex == nil or site == nil then
+		return false, "Invalid", nil, nil
+	end
+	return buy(player, plateIndex, site, skipReach)
+end
+
+-- ===== Déplacement gratuit d'un grand bâtiment (VillageMove) =====
+
+local function onMove(player: Player, buildingArg: unknown, siteArg: unknown)
+	local data = profileData(player)
+	local session = sessions[player]
+	local site = siteArg :: number
+	local rank = buildingArg :: number
+	local result: ActionResult = { action = "VillageMove", ok = false, site = site, building = rank }
+	if data == nil then
+		result.error = "NotLoaded"
+	elseif
+		session == nil
+		or not ValleyService.IsOccupiedBy(player)
+		or ValleyService.GetValleyIndex(player) ~= session.index
+	then
+		result.error = "NotOwner"
+	elseif ConstructionService.IsInMaintenance(player) then
+		result.error = "Maintenance"
+	elseif isLocked(player) then
+		result.error = "Busy"
+	else
+		local ok, refusal = VillageRules.CheckMove(data.vg, rank, site)
+		local building = VillageRules.TwoSiteBuilding(rank)
+		if not ok or building == nil then
+			result.error = refusal :: any
+		else
+			local from = buildingSite(building, VillageRules.SiteOf(data.vg, building))
+			local to = buildingSite(building, site)
+			setVg(player, data, VillageRules.WithSite(data.vg, building, site))
+			-- Avatars présents dans l'ancienne ou la nouvelle emprise : déplacés à la sortie (jamais coincés).
+			if from then
+				eject(session.index, from)
+			end
+			if to then
+				eject(session.index, to)
+			end
+			rebuild(player)
+			fireProgress(player, { kind = "PadsChanged" })
+			result.ok = true
+			print(`[Village] {player.UserId} déplace {building} vers le site {site}`)
+		end
+	end
+	sendResult(player, result)
+end
+
+-- ===== Effets sur la station (VisitorService, chaque seconde) =====
+
+-- Environnement du village (VillageRules.Env : % d'arrivées × arbre, commerces + arbre, poste de secours) ; nil si le
+-- profil n'est pas chargé ou si le village n'a encore aucune plaque.
+-- M6 (revue QA) : recalculé seulement quand `vg` ou les totaux de l'arbre changent (achat, chargement, compétence) ;
+-- sinon la même table (lecture seule pour VisitorService).
+function VillageService.GetEnv(player: Player): VisitorTypes.VillageEnv?
+	local data = profileData(player)
+	if data == nil or VillageRules.Count(data.vg) == 0 then
+		envCache[player] = nil
+		return nil
+	end
+	local tree = ProgressService.GetTreeTotals(player)
+	local arrivals, share = tree.VillageArrivals, tree.VillageShopShare
+	local cached = envCache[player]
+	if cached and cached.vg == data.vg and cached.arrivals == arrivals and cached.share == share then
+		return cached.env
+	end
+	local env = VillageRules.Env(data.vg, arrivals, share) :: any
+	envCache[player] = { vg = data.vg, arrivals = arrivals, share = share, env = env }
+	return env
+end
+
+function VillageService.GetState(player: Player): number?
+	local data = profileData(player)
+	return if data then data.vg else nil
+end
+
+-- ===== Cycle de vie des joueurs =====
+
+local function onOccupied(player: Player, index: number)
+	local station = ValleyService.GetStationFolder(index)
+	if station == nil then
+		return
+	end
+	local old = sessions[player]
+	if old then
+		clearPlates(old)
+		old.folder:Destroy()
+		setHouses(old.index, 0) -- M9 (revue QA) : l'ancienne vallée se rendort
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = Village.FolderName
+	folder.Parent = station
+	sessions[player] = { index = index, folder = folder, pieces = {}, scaffolds = {}, plates = {} }
+	rebuild(player)
+	checkUnlock(player)
+end
+
+local function onReleased(player: Player)
+	local session = sessions[player]
+	if session then
+		clearPlates(session)
+		session.folder:Destroy()
+		setHouses(session.index, 0)
+	end
+	sessions[player] = nil
+	envCache[player] = nil
+	lockedUntil[player] = nil
+end
+
+-- ===== Studio (MET_Debug) =====
+
+function VillageService.GetDebugState(player: Player): { [string]: any }
+	local data = profileData(player)
+	local session = sessions[player]
+	if data == nil then
+		return { ok = false, error = "profil non chargé" }
+	end
+	local vg = data.vg
+	local owned: { string } = {}
+	for index = 1, VillageRules.PlateCount do
+		if VillageRules.Has(vg, index) then
+			table.insert(owned, (VillageRules.Plate(index) :: any).id)
+		end
+	end
+	local visible: { string } = {}
+	for _, entry in VillageRules.Visible(vg) do
+		table.insert(visible, `{entry.padId} {entry.spec.id} ({entry.spec.price} c)`)
+	end
+	local sites: { string } = {}
+	for _, building in EconomyVillage.TwoSiteBuildings do
+		table.insert(sites, `{building}={if VillageRules.SiteOf(vg, building) == 2 then "B" else "A"}`)
+	end
+	local env = VillageService.GetEnv(player)
+	local effects = VillageRules.Effects(vg)
+	local shops: { string } = {}
+	for _, shop in if env then env.shops else {} do
+		table.insert(shops, `{shop.kind} {shop.sharePoints} % x {shop.priceCents} c`)
+	end
+	return {
+		ok = true,
+		vg = vg,
+		open = VillageRules.IsOpen(vg),
+		skiersWelcomed = data.stats.skiersWelcomed,
+		unlockAt = EconomyVillage.UnlockClients,
+		count = VillageRules.Count(vg),
+		plates = owned,
+		visible = visible,
+		sites = table.concat(sites, ", "),
+		housesAwake = VillageRules.HousesAwake(vg),
+		beauty = effects.beauty, -- ajoutée à la beauté de la station (BeautyRules.WithVillage)
+		satisfaction = effects.satisfaction, -- ajoutée à la satisfaction des clients (VisitorRules)
+		arrivalsPct = if env then env.arrivalsPct else 0,
+		shops = shops,
+		counterPatienceSeconds = if env then env.counterPatienceSeconds else 0,
+		valley = if session then session.index else nil,
+		pieces = if session then #session.folder:GetChildren() else 0,
+	}
+end
+
+-- Village ouvert tout de suite, sans les 1 000 clients (Studio).
+function VillageService.OpenForDebug(player: Player): boolean
+	local data = profileData(player)
+	if not IS_STUDIO or not PlayerDataService.CanResetProfile() or data == nil or VillageRules.IsOpen(data.vg) then
+		return false
+	end
+	open(player, data)
+	return true
+end
+
+-- Pose les `n` premières plaques (ordre de la Config) SANS débit et SANS XP (le bit est le record : ces plaques ne
+-- paieront jamais d'XP ensuite), grands bâtiments sur le site `site` (1 par défaut). Village ouvert.
+function VillageService.SetPlatesForDebug(player: Player, n: number, site: number?): boolean
+	local data = profileData(player)
+	if not IS_STUDIO or not PlayerDataService.CanResetProfile() or data == nil or typeof(n) ~= "number" then
+		return false
+	end
+	local vg = VillageRules.WithOpen(0)
+	for index = 1, math.clamp(math.floor(n), 0, VillageRules.PlateCount) do
+		vg = VillageRules.WithPlate(vg, index)
+	end
+	for _, building in EconomyVillage.TwoSiteBuildings do
+		if VillageRules.StepsOwned(vg, building) > 0 then
+			vg = VillageRules.WithSite(vg, building, if site == 2 then 2 else 1)
+		end
+	end
+	setVg(player, data, vg)
+	rebuild(player)
+	fireProgress(player, { kind = "PadsChanged" })
+	return true
+end
+
+-- Remet à zéro le village SEUL (vg = 0) ; le profil n'est pas touché. Le village se rouvre à la seconde suivante si
+-- le joueur a déjà 1 000 clients.
+-- M10 (revue QA) : comme les autres écritures de débogage du village, permis seulement si
+-- PlayerDataService.CanResetProfile() (Studio ET store de test ou en mémoire).
+function VillageService.ResetForDebug(player: Player): boolean
+	local data = profileData(player)
+	if not IS_STUDIO or not PlayerDataService.CanResetProfile() or data == nil then
+		return false
+	end
+	setVg(player, data, 0)
+	rebuild(player)
+	fireProgress(player, { kind = "PadsChanged" })
+	return true
+end
+
+-- ===== Init / Start =====
+
+function VillageService.Init() end
+
+function VillageService.Start()
+	Net.OnServerEvent(Network.Names.VillageMove, VillageRequests.Validators.VillageMove, onMove)
+	-- Décor fixe des 6 vallées (portails, voie, maisons endormies), avant tout joueur.
+	if ValleyService.GetMapError() == nil then
+		for index = 1, World.ValleyCount do
+			local ok, err = pcall(buildDecor, index)
+			if not ok then
+				warn(`[Village] Décor de la vallée {index} non posé : {err}`)
+			end
+		end
+	end
+	PlayerDataService.ProfileLoaded:Connect(function(player: Player)
+		publish(player)
+		-- Vallée occupée avant le chargement du profil : bâtiments et plaques posés maintenant.
+		if sessions[player] then
+			rebuild(player)
+		end
+	end)
+	ValleyService.ValleyOccupied:Connect(function(player: Player, index: number)
+		local ok, err = pcall(onOccupied, player, index)
+		if not ok then
+			warn(`[Village] {err}`)
+		end
+	end)
+	ValleyService.ValleyReleased:Connect(onReleased)
+	Players.PlayerRemoving:Connect(onReleased)
+	for _, player in Players:GetPlayers() do
+		publish(player)
+		local index = ValleyService.GetValleyIndex(player)
+		if index and ValleyService.IsOccupiedBy(player) and sessions[player] == nil then
+			task.spawn(onOccupied, player, index)
+		end
+	end
+	-- Ouverture : contrôle au plus une fois par seconde (aucune boucle par image).
+	task.spawn(function()
+		while true do
+			task.wait(EconomyVillage.UnlockPollSeconds)
+			for player in sessions do
+				local ok, err = pcall(checkUnlock, player)
+				if not ok then
+					warn(`[Village] {err}`)
+				end
+			end
+		end
+	end)
+end
+
+return VillageService

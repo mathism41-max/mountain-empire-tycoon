@@ -40,6 +40,11 @@
 -- (empreintes, chevron, flèche de bord, prochain achat) quand SummitController.GuideAllows(id, position) est faux
 -- (rien avant la découverte, rien depuis la vallée : secret, D9). Sans contrôleur : jamais guidée. Icône « Chalet ».
 -- Plaques d'apparence : « +4 beauté » dans la ligne d'état quand la plaque est prête (le nom reste court).
+-- Village (DEC-062, revue QA A3, 2026-12-08) : plaque « Village_<n>_<A|B> » = nom court (« Gare : quai »), prix, et
+-- l'effet en clair dans la ligne d'état (« +5 % clients » ; poste de secours : effet réel du moment), prête OU trop
+-- chère (la barre dorée montre l'épargne) ; icône par bâtiment (UI/VillageText). « Montrer » (onglet Village) :
+-- PadGuide.Focus(padId, secondes, repli) guide vers CETTE plaque (empreintes, chevron, flèche de bord) même hors du
+-- Réveil, jusqu'à 3 m de la plaque, son achat, sa disparition ou la fin du délai.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -65,6 +70,7 @@ local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local VillageText = require(script.Parent:WaitForChild("VillageText"))
 
 local C = Theme.Colors
 local S = Strings.Refonte
@@ -175,6 +181,10 @@ local arrowMarker: PadModels.Marker? = nil
 local edgeGui: ScreenGui? = nil
 local edgeArrow: Frame? = nil
 local edgeIcon: Frame? = nil
+-- « Montrer » (onglet Village) : plaque visée, fin du guidage (os.clock()), position de repli tant que la plaque
+-- n'est pas répliquée.
+type Focus = { id: string, untilAt: number, fallback: Vector3?, icon: string, seen: boolean }
+local focus: Focus? = nil
 
 -- ===== Monde =====
 
@@ -207,6 +217,10 @@ end
 local function iconFor(info: RefonteView.PadInfo): string
 	if SummitRules.IsPadId(info.id) then
 		return "Chalet"
+	end
+	local _, villageSpec = VillageText.PlateOf(info.id)
+	if villageSpec then
+		return VillageText.IconFor(villageSpec)
 	end
 	if info.icon ~= "" then
 		return info.icon
@@ -422,14 +436,21 @@ local function renderView(view: PadView, cents: number, income: number, holding:
 	end
 	local priceText = if info.price <= 0 then S.Prompt.Free else RefonteView.MoneyShort(info.price)
 	local status = ""
+	-- Village : l'effet en clair (A3) remplace « dans 1:20 » et « Prête » (la barre dorée montre l'épargne).
+	local villageEffect = if state == "TooExpensive" or state == "Ready" then VillageText.PadEffect(info.id) else nil
 	if state == "Locked" then
 		status = conditionText(info.condition)
 	elseif state == "TooExpensive" then
 		local eta = RefonteView.EtaSeconds(info.price, cents, income)
-		status = if eta then Strings.Fill(S.Pads.Eta, { time = RefonteView.Clock(eta) }) else S.Pads.EtaUnknown
+		status = if villageEffect
+			then villageEffect
+			elseif eta then Strings.Fill(S.Pads.Eta, { time = RefonteView.Clock(eta) })
+			else S.Pads.EtaUnknown
 	elseif state == "Ready" then
 		local beauty = Strings.LookBeauty(info.id, EconomyProgression.Looks.BeautyPerVersion)
-		status = if rearm then Strings.Fill(S.Pads.StepOff, { key = buyKeyName() }) else beauty or S.Pads.Ready
+		status = if rearm
+			then Strings.Fill(S.Pads.StepOff, { key = buyKeyName() })
+			else villageEffect or beauty or S.Pads.Ready
 	else
 		status = S.Pads.Hold
 	end
@@ -900,6 +921,26 @@ local function onPlate(frame: CFrame, half: number, feet: Vector3): boolean
 	return math.abs(relative.Y) < PAD_HEIGHT and PadRules.InSquare(relative.X, relative.Z, half)
 end
 
+-- Cible de « Montrer » (nil : aucune, ou guidage terminé : délai écoulé, plaque achetée ou disparue, joueur à 3 m).
+local function focusTarget(feet: Vector3?): Vector3?
+	local current = focus
+	if current == nil then
+		return nil
+	end
+	local view = views[current.id]
+	if view then
+		current.seen = true
+	end
+	local target = if view then view.info.position else current.fallback
+	local reached = view ~= nil and feet ~= nil and RefonteView.Flat(feet, view.info.position) < CLOSE_ENOUGH
+	if os.clock() > current.untilAt or (current.seen and view == nil) or reached or target == nil then
+		focus = nil
+		return nil
+	end
+	guideIcon = current.icon
+	return target
+end
+
 local function step()
 	tickCount += 1
 	sync()
@@ -992,8 +1033,27 @@ local function step()
 		offer = nil
 	end
 
+	if blocked then
+		hideGuide()
+		return
+	end
+	-- « Montrer » (onglet Village) : guidage vers la plaque demandée, dans toutes les phases.
+	local focusAt = focusTarget(feet)
+	if focusAt then
+		guideTarget, guidePale = focusAt, false
+		if tickCount % GUIDE_EVERY == 0 then
+			drawFootprints(focusAt, false)
+			local gui = ensureChevron()
+			if chevronAnchor then
+				chevronAnchor.CFrame = CFrame.new(focusAt + Vector3.new(0, 12, 0))
+			end
+			gui.Enabled = true
+		end
+		updateEdge(focusAt)
+		return
+	end
 	-- Guidage (pendant le Réveil seulement ; DEC-048 : après le carnet, le menu de construction prend le relais).
-	if blocked or RefonteView.Phase() ~= "Awakening" then
+	if RefonteView.Phase() ~= "Awakening" then
 		hideGuide()
 		return
 	end
@@ -1004,6 +1064,28 @@ local function step()
 end
 
 -- ===== API =====
+
+-- « Montrer » : guide vers la plaque `padId` pendant `seconds` au plus (empreintes, chevron, flèche de bord), même
+-- après le Réveil ; `fallback` (position dans le monde) tant que la plaque n'est pas encore répliquée. Renvoie vrai
+-- si la plaque est déjà répliquée.
+function PadGuide.Focus(padId: string, seconds: number, fallback: Vector3?): boolean
+	local view = views[padId]
+	local _, spec = VillageText.PlateOf(padId)
+	focus = {
+		id = padId,
+		untilAt = os.clock() + math.max(1, seconds),
+		fallback = fallback,
+		icon = if view then iconFor(view.info) else VillageText.IconFor(spec),
+		seen = view ~= nil,
+	}
+	return view ~= nil
+end
+
+-- Position dans le monde d'une plaque répliquée (nil sinon).
+function PadGuide.PadPosition(padId: string): Vector3?
+	local view = views[padId]
+	return if view then view.info.position else nil
+end
 
 function PadGuide.Init(dependencies: Deps)
 	if started then

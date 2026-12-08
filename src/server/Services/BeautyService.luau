@@ -26,7 +26,9 @@
 --   BeautyService.GetStation(player): number               -- beauté de la station 0..100
 --   BeautyService.GetPlace(player, place): number          -- beauté d'un lieu 0..100
 --   BeautyService.Recompute(player): BeautyRules.BeautyResult?
--- Attributs Player : StationBeauty, BeautyBase, BeautyRental, BeautyCafe (ClientContract.PlayerAttributes).
+--   BeautyService.SetVillageBeauty(player, points)          -- VillageService (lot 2) : beauté du village
+-- Attributs Player : StationBeauty, BeautyBase, BeautyRental, BeautyCafe, BeautyVillage (ClientContract.PlayerAttributes).
+-- Village de montagne (VILLAGE.md §5.3) : BeautyRules.WithVillage ajoute la beauté du village à celle de la station.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -60,6 +62,7 @@ local BeautyService = {}
 BeautyService.BeautyChanged = Signal.new() :: Signal.Signal<Player, number>
 
 local results: { [Player]: BeautyResult } = {}
+local villagePoints: { [Player]: number } = {} -- village de montagne (VillageService.SetVillageBeauty), lot 2
 
 local function emptyResult(): BeautyResult
 	local places: { [string]: number } = {}
@@ -119,6 +122,7 @@ local function publish(player: Player, result: BeautyResult)
 	for place, attribute in PLACE_ATTRIBUTES do
 		player:SetAttribute(attribute, result.places[place] or 0)
 	end
+	player:SetAttribute(PATTR.BeautyVillage, result.village or 0)
 end
 
 local function checkObjectives(player: Player, station: number)
@@ -142,7 +146,7 @@ function BeautyService.Recompute(player: Player): BeautyResult?
 		local objects = LookRules.ObjectsOf(data.station, ConstructionService.IsInMaintenance(player))
 		looks = LookRules.BeautyItems(data.upgrades, objects)
 	end
-	local result = BeautyRules.Compute(decorations, anchors, nil, looks)
+	local result = BeautyRules.WithVillage(BeautyRules.Compute(decorations, anchors, nil, looks), villagePoints[player])
 	local previous = results[player]
 	results[player] = result
 	publish(player, result)
@@ -176,6 +180,18 @@ local function safeRecompute(player: Player)
 	end
 end
 
+-- Village de montagne (lot 2) : points de beauté du village (VillageRules.Effects(vg).beauty), poussés par
+-- VillageService au chargement et à chaque achat (inversion de dépendance : BeautyService ne requiert pas
+-- VillageService, qui requiert ProgressService, qui requiert BeautyService). Recalcul seulement si la valeur change.
+function BeautyService.SetVillageBeauty(player: Player, points: number)
+	local value = if typeof(points) == "number" and points == points then math.max(0, points) else 0
+	if villagePoints[player] == value then
+		return
+	end
+	villagePoints[player] = value
+	safeRecompute(player)
+end
+
 function BeautyService.Init() end
 
 function BeautyService.Start()
@@ -186,6 +202,7 @@ function BeautyService.Start()
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		results[player] = nil
+		villagePoints[player] = nil
 	end)
 	for _, player in Players:GetPlayers() do
 		if PlayerDataService.GetProfile(player) then

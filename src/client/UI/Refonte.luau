@@ -36,6 +36,10 @@
 --   Priorité de l'invite : guichet > bouton au sol (s'il est à moins de 6 studs quand une invite du sommet existe) >
 --   emplacement > sommet (Redescendre, Longue-vue, Lancer la soirée) > bâtiment. PadGuide reçoit `guideAllows`
 --   (SummitController.GuideAllows : jamais de guidage vers une plaque du sommet avant la découverte ni depuis la vallée).
+-- - Village de montagne (DEC-062, lot 2 interface, ui-ux 2026-12-08, docs/ui/VILLAGE_UI.md) : UI/VillageUi reçoit
+--   l'ActionResult « VillageMove » et les ProgressEvent « VillageOpened » / « VillagePlate » (message d'une ligne,
+--   pastille sur Ma station, qui s'ouvre alors sur l'onglet Village) ; onglet « Village » de Ma station (UI/VillageView :
+--   « Montrer », « Déplacer »). Aucun contrôleur requis : intentions par `send`, état lu dans l'attribut VillageState.
 -- - Astuce du sprint (DEC-061) : après 8 s de marche continue sans jamais avoir couru, « Maintiens L3 pour courir »
 --   (2 fois par session au plus, 2 min d'écart ; plus jamais après une 1re course).
 
@@ -66,6 +70,7 @@ local StationView = require(script.Parent:WaitForChild("StationView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local SummitUi = require(script.Parent:WaitForChild("SummitUi"))
 local UpgradePanel = require(script.Parent:WaitForChild("UpgradePanel"))
+local VillageUi = require(script.Parent:WaitForChild("VillageUi"))
 
 local S = Strings.Refonte
 local ATTR = ClientContract.PlayerAttributes
@@ -273,6 +278,7 @@ local OWNERS: { [string]: string } = {
 	BuildUpgrade = "Upgrade",
 	BuildAtSpot = "Spot",
 	BuildMove = "Spot",
+	VillageMove = "Village",
 }
 
 local function onResult(result: any)
@@ -295,6 +301,8 @@ local function onResult(result: any)
 		UpgradePanel.OnResult(result)
 	elseif owner == "Spot" then
 		SpotPads.OnResult(result)
+	elseif owner == "Village" then
+		VillageUi.OnResult(result)
 	end
 	if deps.progress == nil and typeof(result.xp) == "number" and result.xp > 0 then
 		RefonteHud.FloatXp(result.xp)
@@ -364,6 +372,9 @@ local function onProgress(event: any)
 			Notices.Priority.Progress,
 			20
 		)
+	elseif kind == "VillageOpened" or kind == "VillagePlate" then
+		VillageUi.OnProgress(event)
+		StationMenu.Refresh()
 	elseif kind == "FreeBuildUnlocked" then
 		Feedback.Play("Star", { gui = RefonteHud.TileGui("Station") })
 		RefonteHud.Info(S.Hud.FreeBuild, "FreeBuild", Notices.Priority.Star)
@@ -588,11 +599,22 @@ function Refonte.Init(dependencies: Deps)
 		input = deps.input,
 		groomer = deps.groomer, -- onglet Station : bouton « Damer la piste »
 		summitUi = if summit then SummitUi else nil, -- onglet Chalet (grand chalet, après la découverte)
+		villageUi = VillageUi, -- onglet Village (après le 1 000e client)
 		getUiScalePreference = deps.getUiScalePreference,
 		uiScaleChanged = deps.uiScaleChanged,
 	})
 	UpgradePanel.Init(common :: any)
 	SpotPads.Init(common :: any)
+	VillageUi.Init({
+		send = send,
+		hud = RefonteHud,
+		closeWindows = function()
+			DailyGift.Close()
+			StationMenu.Close()
+			UpgradePanel.Close()
+			SpotPads.Close()
+		end,
+	})
 	MarcelLine.Init({ getUiScalePreference = deps.getUiScalePreference, uiScaleChanged = deps.uiScaleChanged })
 	-- Réplique demandée pendant une cinématique, une fenêtre ou un gel (indice du sommet) : dite dès que c'est libre.
 	MarcelLine.SetGate(function(): boolean
@@ -696,7 +718,12 @@ function Refonte.ToggleStation()
 		DailyGift.Close()
 		UpgradePanel.Close()
 		-- Juste après la découverte du replat : ouverture sur le nouvel onglet « Chalet » (« Y aller »).
-		StationMenu.Open(if SummitUi.TakeStationDot() then "Summit" else nil)
+		-- Juste après l'ouverture du village : ouverture sur l'onglet « Village » (« Montrer »).
+		local first = if SummitUi.TakeStationDot()
+			then "Summit"
+			elseif VillageUi.TakeStationDot() then "Village"
+			else nil
+		StationMenu.Open(first)
 	end
 end
 

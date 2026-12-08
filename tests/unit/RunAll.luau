@@ -50,6 +50,7 @@ local EXPECTED_SPECS = {
 	"Summit.spec",
 	"SummitLot2.spec",
 	"Track.spec",
+	"Village.spec",
 	"Visitor.spec",
 }
 

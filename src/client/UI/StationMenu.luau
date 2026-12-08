@@ -8,6 +8,8 @@
 --   panneau ouvert en permanence au centre-droit du HUD (rappel `onBoard`, plus appelé).
 -- - Chalet (clé "Summit", grand chalet, DEC-059) : UI/SummitView ; onglet présent seulement après la découverte du
 --   replat (secret, D9) : L1 / R1 le sautent tant qu'il est caché.
+-- - Village (clé "Village", DEC-062) : UI/VillageView ; onglet présent seulement quand le village est ouvert (1 000e
+--   client) ; le menu ne vend rien (« Montrer », « Déplacer »).
 -- Affichage et intentions seulement ; le serveur décide de chaque achat.
 
 local GuiService = game:GetService("GuiService")
@@ -26,6 +28,7 @@ local StationBoardView = require(script.Parent:WaitForChild("StationBoardView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local SummitView = require(script.Parent:WaitForChild("SummitView"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local VillageView = require(script.Parent:WaitForChild("VillageView"))
 
 local C = Theme.Colors
 local T = Strings.Refonte.Tree
@@ -33,7 +36,7 @@ local ATTR = ClientContract.PlayerAttributes
 local make = Components.make
 
 local DISPLAY_ORDER = 12
-local TABS = { "Board", "Tree", "Crew", "Summit" } -- 2026-12-07 : « Station » en premier (retour du créateur)
+local TABS = { "Board", "Tree", "Crew", "Summit", "Village" } -- 2026-12-07 : « Station » en premier (retour du créateur)
 local TAB_W, TAB_STEP, TAB_X = 160, 170, 44
 local GROOM_DELAY = 0.35 -- s : la fenêtre fermée libère le gel (boucle de UI/Refonte à 5 Hz) avant le départ
 local BOARD_POLL = 1 -- s : relecture de l'onglet Station pendant qu'il est affiché
@@ -44,6 +47,7 @@ export type Deps = {
 	input: any?,
 	groomer: any?, -- GroomerController : RequestStart() (bouton « Damer la piste » de l'onglet Station)
 	summitUi: any?, -- UI/SummitView : onglet Chalet (UI/SummitUi : GetInfo, IsOnSummit, Travel, Move)
+	villageUi: any?, -- UI/VillageView : onglet Village (UI/VillageUi : IsAvailable, Show, Move, IsMoving)
 	onBoard: (() -> ())?, -- obsolète (2026-12-07) : l'onglet Station est dans la fenêtre
 	getUiScalePreference: (() -> number)?,
 	uiScaleChanged: any?,
@@ -68,6 +72,8 @@ local function refreshPage(name: string)
 		CrewView.Refresh()
 	elseif name == "Summit" then
 		SummitView.Refresh()
+	elseif name == "Village" then
+		VillageView.Refresh()
 	else
 		StationBoardView.Refresh()
 	end
@@ -80,6 +86,8 @@ local function firstSelectable(name: string): GuiObject?
 		return CrewView.FirstSelectable()
 	elseif name == "Summit" then
 		return SummitView.FirstSelectable()
+	elseif name == "Village" then
+		return VillageView.FirstSelectable()
 	end
 	return StationBoardView.FirstSelectable()
 end
@@ -88,6 +96,8 @@ end
 local function tabShown(name: string): boolean
 	if name == "Summit" then
 		return SummitView.IsAvailable()
+	elseif name == "Village" then
+		return VillageView.IsAvailable()
 	end
 	return true
 end
@@ -198,7 +208,10 @@ local function build(playerGui: Instance)
 			BackgroundTransparency = 0,
 			FontFace = Theme.Fonts.Bold,
 			TextXAlignment = Enum.TextXAlignment.Center,
-			Text = (T.Tabs :: any)[key] or (if key == "Summit" then Strings.Summit.Tab else key),
+			Text = (T.Tabs :: any)[key] or (if key == "Summit"
+				then Strings.Summit.Tab
+				elseif key == "Village" then Strings.Village.Tab
+				else key),
 			ZIndex = 23,
 		}, 24)
 		Components.corner(label, 0.3)
@@ -238,6 +251,9 @@ local function build(playerGui: Instance)
 				StationMenu.Close()
 			end,
 		})
+	end
+	if deps.villageUi then
+		VillageView.Build(pages.Village, { villageUi = deps.villageUi })
 	end
 	SkillTreeView.Build(pages.Tree, { send = deps.send, hud = deps.hud, input = deps.input })
 	CrewView.Build(pages.Crew, { send = deps.send, hud = deps.hud, input = deps.input })
@@ -280,6 +296,7 @@ function StationMenu.Init(dependencies: Deps)
 			ATTR.StationOpen,
 			ATTR.SummitState,
 			ATTR.SummitVipAt,
+			ATTR.VillageState,
 		}
 	do
 		player:GetAttributeChangedSignal(name):Connect(function()
@@ -295,7 +312,7 @@ function StationMenu.Init(dependencies: Deps)
 		while window ~= nil do
 			task.wait(BOARD_POLL)
 			local win = window
-			if win and win.isOpen() and (TABS[tab] == "Board" or TABS[tab] == "Summit") then
+			if win and win.isOpen() and (TABS[tab] == "Board" or TABS[tab] == "Summit" or TABS[tab] == "Village") then
 				local ok, err = pcall(refreshPage, TABS[tab])
 				if not ok then
 					warn(`[StationMenu] {err}`)

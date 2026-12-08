@@ -752,6 +752,285 @@ local SUMMIT_COMPLETE_SHORT: Sequence = {
 	beats = { LightsOn = 1.5 },
 }
 
+-- ===== Village de montagne : « Le village se réveille » et « Le village renaît » (8 s ; courtes 4 s) =====
+-- Source : docs/narrative/CINEMATIQUES_VILLAGE.md §1.1, §2.1, §5 (narrative-designer). Scène :
+-- client/Cinematic/VillageScene. Sujets : Counter (guichet, face aux clients), Last (milieu de la façade du dernier
+-- bâtiment acheté, face hors de sa façade), LastTop (même repère, au point regardé : centre du bâtiment, à 80 % de sa
+-- hauteur, 26 studs au plus), Quay (caméra d'arrivée sur le quai de la gare choisie, face au train) et QuayLook (voie,
+-- devant le centre de la gare). Écarts au document (moteur) : le Coup de R3 recule le long de l'axe du regard (le
+-- point de départ « côté rue » dépend du côté de la gare) ; V4 glisse toujours vers la caméra de jeu (la rafale
+-- réservée au joueur lointain n'existe pas dans une planche fixe). Accessoires et masquages : VillageScene. Le serveur
+-- refuse achats et déplacements du village pendant Config/Village.CinematicLockSeconds.
+
+-- Retour exact sur la caméra de jeu (Glisse jusqu'à stop - 0,25, puis immobile).
+local function villageBack(name: string, s: number, stop: number): ShotRules.Shot
+	return {
+		name = name,
+		start = s,
+		cut = false,
+		restAt = stop,
+		reducedFade = 0.4,
+		moves = {
+			line(s, stop - 0.25, GLISSE, { GAME_CAMERA }, { GAME_FOCUS }, { continues = true }),
+			line(stop - 0.25, stop, FIXE, { GAME_CAMERA }, { GAME_FOCUS }),
+		},
+	}
+end
+
+-- V3 « Les plaques » : crête est, plongée de trois quarts sur toute la Grand-Rue, orbite lente (la caméra remonte
+-- vers la station : angle décroissant).
+local function villagePlatesShot(s: number, stop: number, sweep: number): ShotRules.Shot
+	return {
+		name = "V3 Les plaques",
+		start = s,
+		cut = s > 0,
+		restAt = s + 0.5,
+		reducedFade = 0.3,
+		moves = {
+			line(s, s + 0.5, COUP, { valley(175, -262, 120), valley(165, -250, 110) }, { valley(0, -236, 0) }, {
+				roll = ramp(4, 0),
+			}),
+			{
+				from = s + 0.5,
+				to = stop,
+				curve = DERIVE,
+				kind = "Orbit",
+				center = valley(0, -236, 0),
+				startPoint = valley(165, -250, 110),
+				sweep = sweep,
+			},
+		},
+	}
+end
+
+local VILLAGE_OPEN: Sequence = {
+	id = "VillageOpen",
+	duration = 8,
+	shots = {
+		{
+			name = "V1 Le 1 000e client",
+			start = 0,
+			cut = false,
+			restAt = 0.4,
+			moves = {
+				line(0, 0.4, COUP, { at("Counter", -6, 6, -22), at("Counter", -3, 4, -12) }, {
+					at("Counter", 0, 4, 0),
+				}, { roll = ramp(0, 6) }),
+				line(0.4, 1.75, DERIVE, { at("Counter", -3, 4, -12), at("Counter", -3, 4, -11) }, {
+					at("Counter", 0, 4, 0),
+				}, { roll = ramp(6) }),
+			},
+		},
+		{
+			name = "V2 Le train passe",
+			start = 1.75,
+			cut = true,
+			restAt = 2.25,
+			moves = {
+				line(1.75, 2.25, COUP, { valley(-4, -348, 8), valley(-8, -352, 5) }, { valley(-60, -358, 6) }, {
+					roll = ramp(0, 5),
+				}),
+				line(2.25, 4.25, DERIVE, { valley(-8, -352, 5) }, { valley(-60, -358, 6), valley(40, -358, 6) }, {
+					roll = ramp(5, 3),
+				}),
+			},
+		},
+		villagePlatesShot(4.25, 6.5, -8),
+		villageBack("V4 Retour", 6.5, 8.0),
+	},
+	slows = {
+		{ from = 0.5, to = 0.9, rate = 0.25 }, -- la pièce du 1 000e client
+		{ from = 2.75, to = 3.15, rate = 0.3 }, -- le train passe devant le quai
+	},
+	flashes = {},
+	gusts = {
+		{ from = 0, peak = 0.1, to = 0.25, alpha = 0.6 },
+		{ from = 1.5, peak = 1.75, to = 1.95, alpha = 0.6 },
+	},
+	texts = {
+		{ id = "OpenCount", key = "OpenCount", style = "Bounce", slot = "High", at = 0.9, out = 1.65 },
+		{ id = "OpenMarcel", key = "OpenMarcel", style = "Words", slot = "Low", at = 2.0, out = 4.5 },
+		{ id = "OpenTitle", key = "OpenTitle", style = "Words", slot = "High", at = 6.6, out = 7.85 },
+	},
+	letterbox = { { at = 0, value = 0.06 }, { at = 6.5, value = 0.06 }, { at = 8.0, value = 0, glide = true } },
+	cues = {
+		{ at = 0.9, sound = "Cling" },
+		{ at = 1.75, sound = "Whistle" },
+		{ at = 1.75, sound = "TrainRun" },
+		{ at = 3.15, sound = "Whistle" },
+		{ at = 4.75, sound = "Ting" },
+		{ at = 5.25, sound = "Ting" },
+		{ at = 5.75, sound = "Ting" },
+		{ at = 6.5, sound = "Fanfare" },
+	},
+	beats = {
+		Coin = 0.5,
+		CoinTo = 1.5,
+		TrainFrom = 1.75,
+		TrainPass = 2.95, -- la locomotive est devant le quai (milieu du ralenti)
+		TrainTo = 6.5, -- copie retirée
+		PlatesGate = 4.75,
+		PlatesShop = 5.25,
+		PlatesStation = 5.75,
+		PlatesPulse = 6.0,
+	},
+}
+
+-- Courte (§5.1) : rafale d'ouverture, V3 de 0 à 2,5 (orbite de 5°), V4 ; ni pièce, ni train, ni réplique (la
+-- réplique de Marcel passe sur la ligne du bas au moment calme suivant, VillageScene).
+local VILLAGE_OPEN_SHORT: Sequence = {
+	id = "VillageOpenShort",
+	duration = 4,
+	shots = { villagePlatesShot(0, 2.5, -5), villageBack("V4 Retour", 2.5, 4.0) },
+	slows = {},
+	flashes = {},
+	gusts = { { from = 0, peak = 0.1, to = 0.25, alpha = 0.6 } },
+	texts = { { id = "OpenTitle", key = "OpenTitle", style = "Words", slot = "High", at = 2.6, out = 3.85 } },
+	letterbox = { { at = 0, value = 0.06 }, { at = 2.5, value = 0.06 }, { at = 4.0, value = 0, glide = true } },
+	cues = {
+		{ at = 0.75, sound = "Ting" },
+		{ at = 1.25, sound = "Ting" },
+		{ at = 1.75, sound = "Ting" },
+		{ at = 2.5, sound = "Fanfare" },
+	},
+	beats = { PlatesGate = 0.75, PlatesShop = 1.25, PlatesStation = 1.75, PlatesPulse = 2.0 },
+}
+
+-- R1 « La dernière pièce » : contre-plongée devant la façade du dernier bâtiment, puis recul de 2 studs.
+local function lastShot(stop: number): ShotRules.Shot
+	return {
+		name = "R1 La derniere piece",
+		start = 0,
+		cut = false,
+		restAt = 0.4,
+		moves = {
+			line(0, 0.4, COUP, { GAME_CAMERA, at("Last", 6, 4, -14) }, { GAME_FOCUS, at("LastTop", 0, 0, 0) }, {
+				roll = ramp(0, -6),
+			}),
+			line(0.4, stop, DERIVE, { at("Last", 6, 4, -14), at("Last", 6, 4, -16) }, { at("LastTop", 0, 0, 0) }, {
+				roll = ramp(-6, -3),
+			}),
+		},
+	}
+end
+
+-- R4 « Le village entier » : plongée sur la Grand-Rue depuis l'arrière de la gare.
+local function wholeShot(s: number, stop: number, fromQuay: boolean): ShotRules.Shot
+	local moves: { Move }
+	if fromQuay then
+		moves = {
+			line(s, s + 0.5, COUP, { valley(0, -368, 120) }, { valley(0, -215, 0) }, { continues = true }),
+			line(s + 0.5, stop, DERIVE, { valley(0, -368, 120), valley(0, -372, 120) }, { valley(0, -215, 0) }),
+		}
+	else
+		moves = {
+			line(s, stop, DERIVE, { valley(0, -368, 120), valley(0, -372, 120) }, { valley(0, -215, 0) }),
+		}
+	end
+	return {
+		name = "R4 Le village entier",
+		start = s,
+		cut = not fromQuay,
+		restAt = if fromQuay then s + 0.5 else s,
+		reducedFade = 0.3,
+		moves = moves,
+	}
+end
+
+local VILLAGE_COMPLETE: Sequence = {
+	id = "VillageComplete",
+	duration = 8,
+	shots = {
+		lastShot(2.0),
+		{
+			name = "R2 La Grand-Rue",
+			start = 2.0,
+			cut = true,
+			restAt = 2.5,
+			reducedFade = 0.3,
+			moves = {
+				line(2.0, 2.5, COUP, { valley(0, -122, 7), valley(0, -168, 6) }, { valley(0, -215, 5) }, {
+					roll = ramp(0, 6),
+				}),
+				line(2.5, 3.75, DERIVE, { valley(0, -168, 6), valley(0, -176, 6) }, { valley(0, -215, 5) }, {
+					roll = ramp(6, 2),
+				}),
+			},
+		},
+		{
+			name = "R3 Le train s'arrete",
+			start = 3.75,
+			cut = true,
+			restAt = 4.25,
+			moves = {
+				line(3.75, 4.25, COUP, { at("Quay", 0, 8, 20), at("Quay", 0, 5, 0) }, { at("QuayLook", 0, 5, 0) }, {
+					roll = ramp(0, 4),
+				}),
+				line(4.25, 5.5, DERIVE, { at("Quay", 0, 5, 0), at("Quay", 0, 5, -1) }, { at("QuayLook", 0, 5, 0) }, {
+					roll = ramp(4, 0),
+				}),
+			},
+		},
+		wholeShot(5.5, 6.75, true),
+		villageBack("R5 Retour", 6.75, 8.0),
+	},
+	slows = {
+		{ from = 0.5, to = 0.9, rate = 0.25 }, -- la dernière pièce se pose
+		{ from = 4.5, to = 4.9, rate = 0.3 }, -- le train freine et s'arrête
+	},
+	flashes = {},
+	gusts = {},
+	texts = {
+		{ id = "CompleteMarcel", key = "CompleteMarcel", style = "Words", slot = "Low", at = 2.1, out = 5.0 },
+		{ id = "CompleteTitle", key = "CompleteTitle", style = "Words", slot = "High", at = 5.6, out = 7.85 },
+	},
+	letterbox = { { at = 0, value = 0.06 }, { at = 6.75, value = 0.06 }, { at = 8.0, value = 0, glide = true } },
+	cues = {
+		{ at = 0.9, sound = "Pouf" },
+		{ at = 1.5, sound = "Lantern" },
+		{ at = 2.5, sound = "Ting" },
+		{ at = 3.75, sound = "Whistle" },
+		{ at = 4.5, sound = "Brakes" },
+		{ at = 4.9, sound = "ClockBell" },
+		{ at = 5.5, sound = "Fanfare" },
+	},
+	beats = {
+		LastBuilt = 0.5,
+		LastBuiltTo = 0.9,
+		ScaffoldOff = 1.25,
+		SignOn = 1.5,
+		StreetGlow = 2.5,
+		TrainFrom = 3.75,
+		TrainStop = 4.9, -- arrêt (fin du freinage)
+		DoorsOpen = 5.0,
+	},
+}
+
+-- Courte (§5.1) : R1 (ralenti 0,4 -> 0,7, échafaudage 1,0, enseigne 1,25), R4 en coupe franche, R5 ; pas de train.
+local VILLAGE_COMPLETE_SHORT: Sequence = {
+	id = "VillageCompleteShort",
+	duration = 4,
+	shots = { lastShot(1.5), wholeShot(1.5, 2.75, false), villageBack("R5 Retour", 2.75, 4.0) },
+	slows = { { from = 0.4, to = 0.7, rate = 0.25 } },
+	flashes = {},
+	gusts = {},
+	texts = { { id = "CompleteTitle", key = "CompleteTitle", style = "Words", slot = "High", at = 1.6, out = 3.85 } },
+	letterbox = { { at = 0, value = 0.06 }, { at = 2.75, value = 0.06 }, { at = 4.0, value = 0, glide = true } },
+	cues = { { at = 0.7, sound = "Pouf" }, { at = 1.25, sound = "Lantern" }, { at = 1.5, sound = "Fanfare" } },
+	beats = { LastBuilt = 0.4, LastBuiltTo = 0.7, ScaffoldOff = 1.0, SignOn = 1.25 },
+}
+
+-- Sons propres au village : AUCUN son de train n'existe encore dans le jeu (ni dans UI/FeedbackSounds ni ailleurs,
+-- relevé du 2026-12-08). Identifiants vides = repli (clé suivante de la liste) ou silence, sans erreur. À chercher dans
+-- la bibliothèque gratuite (ProSoundEffects) : sifflet de petit train à vapeur (< 1,5 s), roulement de train sur rails
+-- (boucle ou 3 s), freins de train (souffle « pschh », < 1,5 s), cloche d'horloge de gare (un coup, < 2 s).
+local VILLAGE_SOUND_IDS = {
+	Whistle = "",
+	TrainRun = "",
+	Brakes = "",
+	ClockBell = "",
+}
+
 export type CinematicShotsConfig = {
 	Sequences: { [string]: Sequence },
 	-- Sons des repères (cues) : clés de UI/FeedbackSounds essayées dans l'ordre (la 1re non vide joue). Aucun son
@@ -785,6 +1064,10 @@ local CinematicShots: CinematicShotsConfig = deepFreeze({
 		SummitDiscoveryShort = SUMMIT_DISCOVERY_SHORT,
 		SummitComplete = SUMMIT_COMPLETE,
 		SummitCompleteShort = SUMMIT_COMPLETE_SHORT,
+		VillageOpen = VILLAGE_OPEN,
+		VillageOpenShort = VILLAGE_OPEN_SHORT,
+		VillageComplete = VILLAGE_COMPLETE,
+		VillageCompleteShort = VILLAGE_COMPLETE_SHORT,
 	},
 	Sounds = {
 		Clang = { "Remove" },
@@ -795,6 +1078,12 @@ local CinematicShots: CinematicShotsConfig = deepFreeze({
 		Lantern = { "PadReady" },
 		Ting = { "GuideHint" },
 		Fanfare = { "LevelUp" },
+		-- Village : identifiant propre (vide pour l'instant), puis repli du document (§5.2) : Ting pour le sifflet,
+		-- cloche de remontée puis Ding pour la cloche d'horloge, silence pour le roulement et les freins.
+		Whistle = { VILLAGE_SOUND_IDS.Whistle, "GuideHint" },
+		TrainRun = { VILLAGE_SOUND_IDS.TrainRun },
+		Brakes = { VILLAGE_SOUND_IDS.Brakes },
+		ClockBell = { VILLAGE_SOUND_IDS.ClockBell, "StationOpen", "PadAppear" },
 	},
 	NotebookSpotsSeconds = 60,
 	MinGapSeconds = 60,

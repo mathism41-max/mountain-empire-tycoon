@@ -34,7 +34,10 @@
 --   CinematicController.ArrivalDone : Signal<()>
 --   CinematicController.SetNotebookSpotsProvider(fonction?)  -- B6 : groupes d'emplacements surlignés par le carnet
 --   CinematicController.PlayMilestone(kind, onDone?)  -- paliers du grand chalet ("SummitDiscovery" | "SummitComplete",
---                                                      -- 8 s / 4 s, scène client/Cinematic/SummitScene) ; onDone à la fin
+--                                                      -- 8 s / 4 s, scène client/Cinematic/SummitScene) et du village
+--                                                      -- ("VillageOpen" | "VillageComplete", scène VillageScene ; village
+--                                                      -- non chargé : version sans caméra) ; onDone à la fin
+--   CinematicController.SecondsSinceLastEnded(): number
 --
 -- Cinématiques v2 (tâche B4, DEC-043, DEC-049 ; CINEMATIQUE_OUVERTURE_V2.md v2.1) : séquences de
 -- Config/CinematicShots jouées par client/Cinematic/SequencePlayer (moteur pur Utilities/ShotRules) :
@@ -48,7 +51,9 @@
 --   jamais à moins de CinematicShots.MinGapSeconds d'une autre cinématique ni pendant une fenêtre (gel).
 -- - Studio seulement (aucun effet hors Studio, rien envoyé au serveur) : attribut LOCAL du joueur
 --   « MET_DebugCinematic » = "Opening" | "OpeningShort" | "OpeningOff" | "Notebook" | "NotebookShort" |
---   "NotebookOff" | "SummitDiscovery" | "SummitDiscoveryShort" | "SummitComplete" | "SummitCompleteShort"
+--   "NotebookOff" | "SummitDiscovery" | "SummitDiscoveryShort" | "SummitComplete" | "SummitCompleteShort" |
+--   "VillageOpen" | "VillageOpenShort" | "VillageOpenOff" | "VillageComplete" | "VillageCompleteShort" |
+--   "VillageCompleteOff"
 --   (barre de commande en mode Client :
 --   game.Players.LocalPlayer:SetAttribute("MET_DebugCinematic", "Notebook")).
 
@@ -81,6 +86,7 @@ local NotebookScene = require(CinematicFolder:WaitForChild("NotebookScene"))
 local OpeningScene = require(CinematicFolder:WaitForChild("OpeningScene"))
 local SequencePlayer = require(CinematicFolder:WaitForChild("SequencePlayer"))
 local SummitScene = require(CinematicFolder:WaitForChild("SummitScene"))
+local VillageScene = require(CinematicFolder:WaitForChild("VillageScene"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
@@ -604,6 +610,11 @@ function CinematicController.IsPlaying(): boolean
 	return playing ~= nil or starting or sequencePlaying ~= nil
 end
 
+-- Secondes écoulées depuis la fin de la dernière cinématique (math.huge si aucune ; bulles de Léa, lot 3 du village).
+function CinematicController.SecondsSinceLastEnded(): number
+	return os.clock() - lastEndedAt
+end
+
 function CinematicController.Skip()
 	local sequence = sequencePlaying
 	if sequence then
@@ -667,6 +678,8 @@ local function sceneFor(sequenceId: string): SequencePlayer.SceneModule
 		return OpeningScene :: any
 	elseif string.sub(sequenceId, 1, 6) == "Summit" then
 		return SummitScene :: any
+	elseif string.sub(sequenceId, 1, 7) == "Village" then
+		return VillageScene :: any
 	end
 	return NotebookScene :: any
 end
@@ -877,7 +890,11 @@ function CinematicController.PlayMilestone(kind: Cinematics.Kind, onDone: (() ->
 				task.wait(0.2)
 			end
 		else
-			warn(`[Cinematic] palier {kind} non joué (une cinématique joue encore ?)`)
+			warn(`[Cinematic] palier {kind} non joué (une cinématique joue encore ou village non chargé)`)
+			-- Village (lot 3) : si le village n'est pas chargé (la scène refuse de se construire), version sans caméra.
+			if kind == "VillageOpen" or kind == "VillageComplete" then
+				playDisabled(kind)
+			end
 		end
 		if onDone then
 			local ok, err = pcall(onDone)
@@ -1049,6 +1066,8 @@ function CinematicController.Start()
 				playDisabled("Opening")
 			elseif wanted == "NotebookOff" then
 				playDisabled("Notebook")
+			elseif wanted == "VillageOpenOff" or wanted == "VillageCompleteOff" then
+				playDisabled(string.sub(wanted, 1, -4))
 			elseif
 				wanted == "Opening"
 				or wanted == "OpeningShort"
@@ -1058,6 +1077,10 @@ function CinematicController.Start()
 				or wanted == "SummitDiscoveryShort"
 				or wanted == "SummitComplete"
 				or wanted == "SummitCompleteShort"
+				or wanted == "VillageOpen"
+				or wanted == "VillageOpenShort"
+				or wanted == "VillageComplete"
+				or wanted == "VillageCompleteShort"
 			then
 				-- Sans `first` : aucun CinematicSeen envoyé.
 				if not CinematicController.Play(wanted) then

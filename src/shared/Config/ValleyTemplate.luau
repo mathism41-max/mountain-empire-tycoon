@@ -724,6 +724,135 @@ ValleyTemplate.Lines = table.freeze({
 	}),
 }) :: { [string]: Spots.LineSpec }
 
+-- ===== Village de montagne (docs/design/VILLAGE.md v1.1 §2.3, DEC-062, DEC-063) =====
+-- Hors bloc RELIEF (BuildMountain n'en a pas besoin ; les terrasses et la voie sont dans Sculpt). Gabarit COMMUN des 6
+-- vallées (DEC-011). Positions en MÈTRES du repère local, tailles en STUDS (L le long de la façade × P), `rot` = cran
+-- 0 / 6 / 12 / 18 (façade vers -Z, -X, +Z, +X ; crans 6 et 18 : largeur le long de Z). Positions PROVISOIRES (comme
+-- l'altitude du B6). Contrôle : py -I -X utf8 tools/studio/check_village_footprints.py (lit ces valeurs ; aucun
+-- recouvrement, rien sur la Grand-Rue ni sur la place ronde hors décors prévus, tout dans la zone du village).
+-- Plaque d'une étape : au pied de la façade, sur l'emplacement (2e test PS5) ; dalle 8 × 8 (bâtiments) ou 6 × 6
+-- (fontaine, sapin, kiosque, lampadaires). Sortie d'un avatar : 3 m devant la façade.
+export type VillageSite = {
+	x: number,
+	z: number,
+	rot: number,
+	size: Vector2, -- studs (L × P)
+	plateSide: number, -- studs : côté de la dalle (8 ou 6)
+	plaque: Vector2, -- m : centre de la plaque
+	exit: Vector2, -- m : sortie des avatars présents dans l'emprise
+}
+export type VillageBuilding = { id: string, sites: { VillageSite } }
+
+local function villageSite(x: number, z: number, rot: number, w: number, d: number, plateSide: number): VillageSite
+	local facade = facadeOf(rot)
+	local center = Vector2.new(x, z)
+	local halfDepth = d / 2 / ValleyTemplate.SpotStudsPerMeter
+	local inset = plateSide / 2 / ValleyTemplate.SpotStudsPerMeter
+	return table.freeze({
+		x = x,
+		z = z,
+		rot = rot,
+		size = Vector2.new(w, d),
+		plateSide = plateSide,
+		plaque = center + facade * math.max(0, halfDepth - inset),
+		exit = center + facade * (halfDepth + EXIT_METERS),
+	})
+end
+
+local function villageBuilding(id: string, sites: { VillageSite }): VillageBuilding
+	return table.freeze({ id = id, sites = table.freeze(sites) })
+end
+
+local VILLAGE_BUILDINGS: { [string]: VillageBuilding } = {
+	Gate = villageBuilding("Gate", { villageSite(0, -130, 0, 36, 8, 8) }),
+	Station = villageBuilding("Station", {
+		villageSite(-55, -349.8, 12, 64, 28, 8),
+		villageSite(55, -349.8, 12, 64, 28, 8),
+	}),
+	Shop1 = villageBuilding("Shop1", { villageSite(-20, -150, 18, 24, 20, 8) }),
+	Shop2 = villageBuilding("Shop2", { villageSite(20, -150, 6, 24, 20, 8) }),
+	Shop3 = villageBuilding("Shop3", { villageSite(-20, -175, 18, 24, 20, 8) }),
+	Cafe = villageBuilding("Cafe", { villageSite(20, -180, 6, 28, 22, 8) }),
+	Rescue = villageBuilding("Rescue", { villageSite(22, -290, 6, 24, 20, 8) }),
+	Fountain = villageBuilding("Fountain", { villageSite(0, -218, 0, 16, 16, 6) }),
+	Tree = villageBuilding("Tree", { villageSite(-12, -206, 0, 12, 12, 6) }),
+	Bandstand = villageBuilding("Bandstand", { villageSite(12, -230, 0, 20, 20, 6) }),
+	Resto = villageBuilding("Resto", {
+		villageSite(-42, -215, 18, 40, 32, 8),
+		villageSite(42, -210, 6, 40, 32, 8),
+	}),
+	Rink = villageBuilding("Rink", {
+		villageSite(-95, -215, 18, 72, 48, 8),
+		villageSite(95, -215, 6, 72, 48, 8),
+	}),
+	Lodge1 = villageBuilding("Lodge1", { villageSite(-22, -262, 18, 24, 24, 8) }),
+	Lodge2 = villageBuilding("Lodge2", { villageSite(22, -262, 6, 24, 24, 8) }),
+	Lodge3 = villageBuilding("Lodge3", { villageSite(-22, -290, 18, 24, 24, 8) }),
+	Inn = villageBuilding("Inn", {
+		villageSite(-70, -285, 18, 56, 40, 8),
+		villageSite(70, -280, 6, 56, 40, 8),
+	}),
+	Igloo = villageBuilding("Igloo", {
+		villageSite(-140, -255, 18, 48, 40, 8),
+		villageSite(140, -255, 6, 48, 40, 8),
+	}),
+	-- Éclairage : 16 lampadaires (Lamps ci-dessous) ; « site » = plaque en haut de la Grand-Rue, sur la rue.
+	Lights = villageBuilding("Lights", { villageSite(0, -145, 0, 6, 6, 6) }),
+}
+
+-- 12 maisons endormies (décor fixe, jamais achetées) : façade vers la rue.
+local VILLAGE_HOUSES: { VillageSite } = {}
+for _, p in
+	{
+		{ -45, -150 },
+		{ 45, -160 },
+		{ -50, -180 },
+		{ 50, -185 },
+		{ -48, -250 },
+		{ 48, -245 },
+		{ -45, -310 },
+		{ 45, -305 },
+		{ -100, -300 },
+		{ 100, -300 },
+		{ -110, -170 },
+		{ 110, -165 },
+	}
+do
+	table.insert(VILLAGE_HOUSES, villageSite(p[1], p[2], if p[1] < 0 then 18 else 6, 24, 24, 8))
+end
+
+-- 16 lampadaires (2 × 2 studs) en quinconce le long de la Grand-Rue, tous les 12,5 m (25 m de chaque côté), 0,8 m
+-- hors du bord de la rue ; les 2 qui tomberaient sur la place ronde sont posés sur son pourtour.
+local VILLAGE_LAMPS: { Vector2 } = {}
+for k = 0, 15 do
+	local side = if k % 2 == 0 then -1 else 1
+	local z = -137.5 - 12.5 * k
+	local p = Vector2.new(side * 6.8, z)
+	if (p - Vector2.new(0, -218)).Magnitude < 18 then
+		p = Vector2.new(side * 19.5, z)
+	end
+	table.insert(VILLAGE_LAMPS, p)
+end
+
+ValleyTemplate.Village = table.freeze({
+	-- Rectangle du village (VILLAGE.md §2.1) : les 10 m de chaque côté restent aux crêtes entre vallées.
+	AreaMin = Vector2.new(-190, -375),
+	AreaMax = Vector2.new(190, -125),
+	Buildings = table.freeze(VILLAGE_BUILDINGS),
+	Houses = table.freeze(VILLAGE_HOUSES),
+	Lamps = table.freeze(VILLAGE_LAMPS),
+	-- Grand-Rue : 12 m de large sur x = 0, de la porte (z = -125) à la gare ; place ronde de rayon 18 m.
+	StreetHalfWidth = 6,
+	StreetTop = -125,
+	StreetBottom = -375,
+	PlazaCenter = Vector2.new(0, -218),
+	PlazaRadius = 18,
+	-- Décors permis sur la rue ou la place (la porte enjambe la rue ; fontaine, sapin, kiosque au centre de la place).
+	OnStreetAllowed = table.freeze({ Gate = true, Lights = true, Fountain = true, Tree = true, Bandstand = true }),
+	-- Portails du tunnel : plan de la façade à x = ±185 m (Sculpt.RailFrom / RailTo), sur l'axe du rail.
+	PortalX = table.freeze({ -185, 185 }),
+})
+
 -- Hauteur locale en mètres (repère de la vallée, mètres).
 ValleyTemplate.HeightMeters = reliefHeightMeters
 -- Hauteur du fond seul (profil en long, sans crêtes ni bruit) : celle des couloirs et du front de neige.

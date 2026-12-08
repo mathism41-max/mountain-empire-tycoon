@@ -40,6 +40,9 @@
 -- (aucune inscription dans `onboarding`).
 -- Grand chalet (DEC-059) : plaques « Summit_<bloc>_<A|B> » posées par SummitService (Station/Pad_Summit_…), même Remote
 -- PadBuy : un identifiant de ce format est acheté par SummitService.BuyPad (aucune inscription dans `onboarding`).
+-- Village de montagne (DEC-062) : plaques « Village_<n>_<A|B> » posées par VillageService (Station/Pad_Village_…), même
+-- Remote PadBuy : un identifiant de ce format est acheté par VillageService.BuyPad (tous les contrôles de VILLAGE.md §8,
+-- aucune inscription dans `onboarding`).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -64,6 +67,7 @@ local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 local SlopeRules = require(Shared.Utilities.SlopeRules)
 local SummitRules = require(Shared.Utilities.SummitRules)
 local UpgradeRules = require(Shared.Utilities.UpgradeRules)
+local VillageRules = require(Shared.Utilities.VillageRules)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
 
@@ -79,6 +83,7 @@ local SlopeService = require(script.Parent.SlopeService)
 local SummitService = require(script.Parent.SummitService)
 local UpgradeService = require(script.Parent.UpgradeService)
 local ValleyService = require(script.Parent.ValleyService)
+local VillageService = require(script.Parent.VillageService)
 
 type PadSpec = Refonte.PadSpec
 type OnboardingData = Refonte.OnboardingData
@@ -471,6 +476,11 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 	if SummitRules.IsPadId(padId) then
 		local bought, failure, price, summitXp = SummitService.BuyPad(player, padId, skipReach)
 		return bought, failure, price, summitXp
+	end
+	-- Village : plaque « Village_<n>_<A|B> » (VillageService : état avant argent, distance mesurée par le serveur).
+	if VillageRules.IsPadId(padId) then
+		local bought, failure, price, villageXp = VillageService.BuyPad(player, padId, skipReach)
+		return bought, failure, price, villageXp
 	end
 	local ok, refusal, spec = PadRules.CanBuy(padId, data.onboarding, data.stars)
 	if not ok or spec == nil then

@@ -52,6 +52,7 @@ export type BeautyResult = {
 	places: { [PlaceName]: number }, -- beauté de chaque lieu de Economy.Beauty.Places (0 si absent)
 	station: number, -- beauté de la station 0..100
 	assigned: { [PlaceName]: { string } }, -- genres comptés par lieu (diagnostic, aperçu)
+	village: number?, -- village de montagne (WithVillage) : beauté du lieu « Village » 0..PlaceCap, nil sans village
 }
 
 local BeautyRules = {}
@@ -139,6 +140,25 @@ function BeautyRules.BeautyTerm(stationBeauty: number): number
 		return 0
 	end
 	return math.clamp(halfUp(stationBeauty / SAT.BeautyStep), 0, SAT.BeautyMax)
+end
+
+-- Village de montagne (VILLAGE.md §5.3, lot 2) : 4e lieu, hors de la moyenne des 3 lieux du GDD §10.3 (sinon
+-- l'ouverture du village ferait BAISSER la beauté de toutes les stations) : ses points (fontaine, sapin, kiosque,
+-- éclairage, bar de glace : +5 chacun, VillageRules.Effects) s'AJOUTENT à la beauté de la station, plafonds existants
+-- (lieu : PlaceCap ; station : 100 ; terme de satisfaction : BeautyMax). Un village sans décor ne change rien.
+-- Renvoie un NOUVEAU résultat (celui d'entrée n'est pas modifié).
+function BeautyRules.WithVillage(result: BeautyResult, villagePoints: number?): BeautyResult
+	local points = villagePoints or 0
+	if points ~= points or points <= 0 then
+		return { places = result.places, station = result.station, assigned = result.assigned, village = nil }
+	end
+	local village = math.clamp(points, 0, BEAUTY.PlaceCap)
+	return {
+		places = result.places,
+		station = math.clamp(result.station + village, 0, 100),
+		assigned = result.assigned,
+		village = village,
+	}
 end
 
 -- DEC-056 : points d'apparence par lieu (lieu le plus proche à au plus `radius`, comme une décoration), chaque clé

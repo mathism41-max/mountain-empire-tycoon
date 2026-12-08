@@ -111,6 +111,8 @@ local function textGroup(sequenceId: string): string
 		return "Opening"
 	elseif string.sub(sequenceId, 1, 6) == "Summit" then
 		return "Summit"
+	elseif string.sub(sequenceId, 1, 7) == "Village" then
+		return "Village"
 	end
 	return "Notebook"
 end
@@ -128,7 +130,7 @@ local function makeText(group: string): (key: string) -> string
 	end
 end
 
--- ===== Sons (seulement ceux déjà relevés dans UI/FeedbackSounds) =====
+-- ===== Sons (ceux déjà relevés dans UI/FeedbackSounds, ou un identifiant « rbxassetid:// » de CinematicShots) =====
 
 local function playCue(name: string)
 	local keys = CinematicShots.Sounds[name]
@@ -136,9 +138,10 @@ local function playCue(name: string)
 		return
 	end
 	for _, key in keys do
-		local id = (FeedbackSounds :: any)[key]
-		if typeof(id) == "string" and id ~= "" then
-			local tuning: { volume: number, pitch: number }? = FeedbackSounds.Tuning[key]
+		local direct = string.sub(key, 1, 13) == "rbxassetid://"
+		local id = if direct then key else (FeedbackSounds :: any)[key]
+		if typeof(id) == "string" and id ~= "" and id ~= "rbxassetid://" then
+			local tuning: { volume: number, pitch: number }? = if direct then nil else FeedbackSounds.Tuning[key]
 			local sound = Instance.new("Sound")
 			sound.SoundId = id
 			sound.Volume = 0.6 * (if tuning then tuning.volume else 1)
@@ -323,36 +326,47 @@ function SequencePlayer.Begin(
 	local music, volume = makeMusic(ctx.sequence.id)
 	streamAround(sceneModule.StreamPoints(ctx))
 	local scene = sceneModule.Build(ctx)
-	local stage: ShotRules.Stage = {
-		subjects = scene.subjects,
-		origin = ctx.world.origin,
-		studsPerMeter = ctx.world.studsPerMeter,
-		groundAt = ctx.world.groundAt,
-		gameCamera = scene.gameCamera or ctx.gameCamera,
-		gameFocus = scene.gameFocus or ctx.gameFocus,
-		defaultFov = ctx.defaultFov,
-	}
-	local built = ShotRules.Build(ctx.sequence, stage)
-	-- Textes d'écran de la séquence (logo : titre et sous-titre ensemble).
-	local defs: { CinematicOverlay.TextDef } = {}
-	for _, event in ctx.sequence.texts do
-		local text = ctx.text(event.key)
-		if event.slot == "Hint" then
-			local keyName = if device == "Gamepad" then "BuildKeyGamepad" else "BuildKeyKeyboard"
-			text = `{ctx.text(keyName)} {text}`
+	-- A3 (revue QA) : une erreur APRÈS la scène construite défait ses masquages (cleanup) avant d'être relancée.
+	local prepared, stage, built, counts = pcall(function()
+		local stage: ShotRules.Stage = {
+			subjects = scene.subjects,
+			origin = ctx.world.origin,
+			studsPerMeter = ctx.world.studsPerMeter,
+			groundAt = ctx.world.groundAt,
+			gameCamera = scene.gameCamera or ctx.gameCamera,
+			gameFocus = scene.gameFocus or ctx.gameFocus,
+			defaultFov = ctx.defaultFov,
+		}
+		local built = ShotRules.Build(ctx.sequence, stage)
+		-- Textes d'écran de la séquence (logo : titre et sous-titre ensemble).
+		local defs: { CinematicOverlay.TextDef } = {}
+		for _, event in ctx.sequence.texts do
+			local text = ctx.text(event.key)
+			if event.slot == "Hint" then
+				local keyName = if device == "Gamepad" then "BuildKeyGamepad" else "BuildKeyKeyboard"
+				text = `{ctx.text(keyName)} {text}`
+			end
+			table.insert(defs, {
+				id = event.id,
+				style = event.style,
+				slot = event.slot,
+				text = text,
+				subtitle = if event.slot == "Logo" then ctx.text("Subtitle") else nil,
+			})
 		end
-		table.insert(defs, {
-			id = event.id,
-			style = event.style,
-			slot = event.slot,
-			text = text,
-			subtitle = if event.slot == "Logo" then ctx.text("Subtitle") else nil,
-		})
-	end
-	CinematicOverlay.Prepare(defs)
-	local counts: { [string]: number } = {}
-	for _, event in ctx.sequence.texts do
-		counts[event.id] = CinematicOverlay.UnitCount(event.id)
+		CinematicOverlay.Prepare(defs)
+		local counts: { [string]: number } = {}
+		for _, event in ctx.sequence.texts do
+			counts[event.id] = CinematicOverlay.UnitCount(event.id)
+		end
+		return stage, built, counts
+	end)
+	if not prepared then
+		local cleaned, cleanErr = pcall(scene.cleanup)
+		if not cleaned then
+			warn(`[SequencePlayer] {ctx.sequence.id} : nettoyage après échec : {cleanErr}`)
+		end
+		error(stage, 0)
 	end
 	return {
 		id = ctx.sequence.id,
@@ -525,6 +539,11 @@ function SequencePlayer.ShowBanner(text: string, seconds: number, fadeFromBlack:
 		end,
 		hide = function() end, -- la bannière s'efface seule (fondu de 0,3 s à la fin de `seconds`)
 	})
+end
+
+-- Joue un repère sonore (CinematicShots.Sounds) hors séquence : versions « désactivées » (sifflet lointain).
+function SequencePlayer.PlayCue(name: string)
+	playCue(name)
 end
 
 function SequencePlayer.SkipButton(): TextButton?

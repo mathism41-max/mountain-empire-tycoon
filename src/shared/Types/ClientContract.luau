@@ -42,6 +42,7 @@ local PlayerAttributes = table.freeze({
 	BeautyBase = "BeautyBase", -- number : beauté du lieu « Pied des pistes » 0..100 (BeautyService)
 	BeautyRental = "BeautyRental", -- number : beauté du lieu « Location » 0..100 (BeautyService)
 	BeautyCafe = "BeautyCafe", -- number : beauté du lieu « Café » 0..100 (BeautyService)
+	BeautyVillage = "BeautyVillage", -- number : beauté du village 0..100, ajoutée à StationBeauty (BeautyService, lot 2)
 	SnowQuality = "SnowQuality", -- number : qualité moyenne de la neige de la piste 0..100, au dixième (SlopeService)
 	ServiceNote = "ServiceNote", -- number : note de service 0..100 (VisitorService, NoteRules ; affichage seulement)
 	-- string : les 4 critères de la note de service en entiers 0..100, « attente,accueil,restauration,entretien »
@@ -112,6 +113,9 @@ local PlayerAttributes = table.freeze({
 	-- number : workspace:GetServerTimeNow() de l'arrivée du dernier hôte de la suite VIP (0 = aucun dans la session).
 	-- Lot 2 : l'hôte est posé par le serveur (Station/Summit/VipGuest) pendant EconomySummit.Vip.GuestSeconds.
 	SummitVipAt = "SummitVipAt",
+	-- Village de montagne (VillageService, DEC-062 ; posé au chargement puis à chaque changement) : `vg` de la sauvegarde
+	-- (Utilities/VillageRules.Decode : plaques, sites B, village ouvert). Lecture seule côté client (train, maisons).
+	VillageState = "VillageState",
 })
 
 -- Refonte : bouton au sol (Model Station/Pad_<PadId>, PadService, B2). Lecture seule côté client : l'état « trop cher /
@@ -343,6 +347,8 @@ export type ActionKind =
 	| "SummitTravel"
 	| "SummitMove"
 	| "SummitParty"
+	-- Village de montagne (VillageService) :
+	| "VillageMove"
 
 -- Charge unique du Remote "ActionResult" (ToClient, RemoteEvent). Une réponse par intention admise.
 export type ActionResult = {
@@ -381,7 +387,8 @@ export type ActionResult = {
 	refusal: Refonte.SkillRefusal?, -- SkillUnlock refusé : raison précise (error = "Locked" | "Points")
 	spot: string?, -- BuildAtSpot / BuildMove : emplacement visé (accepté ou refusé)
 	block: string?, -- SummitBuy : identifiant du bloc (Config/EconomySummit)
-	site: number?, -- SummitBuy / SummitMove : site du chalet (1 = A, 2 = B)
+	site: number?, -- SummitBuy / SummitMove : site du chalet (1 = A, 2 = B) ; VillageMove : site visé
+	building: number?, -- VillageMove : rang du grand bâtiment (Config/EconomyVillage.TwoSiteBuildings)
 }
 
 -- Grand chalet du sommet (SummitService) : Models posés dans Station/Summit. Bloc : Model « Block_<id> » (pivot =
@@ -394,6 +401,20 @@ local SummitAttributes = table.freeze({
 	Placeholder = "SummitPlaceholder", -- boolean : bloc de secours (modèle de l'Art absent)
 	VipGuest = "SummitVipGuest", -- boolean : Model Station/Summit/VipGuest (hôte de la suite VIP, lot 2)
 	OwnerUserId = "OwnerUserId", -- number
+})
+
+-- Village de montagne (VillageService) : bâtiments du joueur dans Station/Village (Model « Plate_<id> » par étape) ;
+-- plaques Station/Pad_Village_<n>_<A|B> (mêmes attributs que PadAttributes, achat par PadBuy) ; décor fixe de la vallée
+-- dans Valley_<i>/Village (portails, voie, maisons endormies). Lecture seule côté client.
+local VillageAttributes = table.freeze({
+	Plate = "VillagePlate", -- string : identifiant de la plaque (Config/EconomyVillage)
+	Building = "VillageBuilding", -- string : bâtiment (Config/ValleyTemplate.Village.Buildings)
+	Appear = "VillageAppear", -- string : "Rise" | "Drop" (Config/Village)
+	AppearAt = "VillageAppearAt", -- number : workspace:GetServerTimeNow() de l'achat (0 = reconstruction : pas d'effet)
+	Placeholder = "VillagePlaceholder", -- boolean : bloc de secours (modèle de l'Art absent)
+	Awake = "VillageAwake", -- boolean : maison endormie réveillée (Valley_<i>/Village/Houses/House_<k>)
+	HousesAwake = "VillageHousesAwake", -- number : maisons réveillées (dossier Valley_<i>/Village)
+	RailLocalY = "VillageRailLocalY", -- number : hauteur du rail (studs, repère Origin) mesurée par le serveur
 })
 
 return table.freeze({
@@ -411,4 +432,5 @@ return table.freeze({
 	SpotPadAttributes = SpotPadAttributes,
 	CounterAttributes = CounterAttributes,
 	SummitAttributes = SummitAttributes,
+	VillageAttributes = VillageAttributes,
 })

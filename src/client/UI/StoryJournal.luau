@@ -36,11 +36,13 @@ local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 local Story = require(Config:WaitForChild("Story"))
 local SummitRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SummitRules"))
+local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("VillageRules"))
 
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local VillageText = require(script.Parent:WaitForChild("VillageText"))
 
 local C = Theme.Colors
 local J = Strings.Story.Journal
@@ -306,8 +308,47 @@ local function fillSummit(frame: ScrollingFrame)
 	text(box, T.JournalHelp, 18, C.Frost)
 end
 
+-- Village (DEC-062) : une carte APRÈS l'ouverture (1 000e client) : « Village : 7 / 25 », prochain achat (le moins
+-- cher des achats ouverts) et son prix, où trouver « Montrer ». Lecture de l'attribut VillageState.
+local function fillVillage(frame: ScrollingFrame)
+	local vg = VillageText.Vg()
+	if not VillageRules.IsOpen(vg) then
+		return
+	end
+	local V = Strings.Village
+	local box = card(frame)
+	local count = VillageRules.Count(vg)
+	local total = VillageText.Total()
+	local complete = count >= total
+	text(
+		box,
+		Strings.Fill(V.Journal, { count = count, total = total }),
+		24,
+		if complete then C.Pine else C.Lantern,
+		true
+	)
+	if complete then
+		text(box, V.Done, 20, C.Pine)
+		return
+	end
+	local upcoming = VillageRules.Cheapest(vg)
+	if upcoming then
+		text(
+			box,
+			Strings.Fill(V.JournalNext, {
+				name = VillageText.Name(upcoming.spec, true),
+				price = Format.Money(upcoming.spec.price),
+			}),
+			20,
+			C.Snow
+		)
+	end
+	text(box, V.JournalHelp, 18, C.Frost)
+end
+
 local function fillStory(frame: ScrollingFrame)
 	fillSummit(frame)
+	fillVillage(frame)
 	local states = missions()
 	-- DEC-053 : dès la fin du carnet, le chapitre 2 est le chapitre EN COURS (en tête) ; le chapitre 1 reste listé
 	-- dessous avec son épilogue 1.3 (« Ce soir… »).
@@ -714,6 +755,7 @@ function StoryJournal.Init(dependencies: Deps)
 	Components.connect(dependencies.heritage, "StatesChanged", StoryJournal.Refresh)
 	player:GetAttributeChangedSignal(ATTR.CurrentObjective):Connect(StoryJournal.Refresh)
 	player:GetAttributeChangedSignal(ATTR.SummitState):Connect(StoryJournal.Refresh)
+	player:GetAttributeChangedSignal(ATTR.VillageState):Connect(StoryJournal.Refresh)
 end
 
 function StoryJournal.IsOpen(): boolean
