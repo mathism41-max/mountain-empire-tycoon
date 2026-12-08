@@ -15,6 +15,7 @@ local EXPECTED_SPECS = {
 	"BuildTray.spec",
 	"Characters.spec",
 	"Cinematic.spec",
+	"CinematicLoading.spec",
 	"CinematicV2.spec",
 	"Collision.spec",
 	"Construction.spec",
@@ -52,6 +53,7 @@ local EXPECTED_SPECS = {
 	"SummitLot2.spec",
 	"Track.spec",
 	"Village.spec",
+	"VillageArt.spec",
 	"Visitor.spec",
 }
 

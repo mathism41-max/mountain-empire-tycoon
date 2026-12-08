@@ -36,7 +36,14 @@
 --   CinematicController.PlayMilestone("VillageOpen" | "VillageComplete") (scène client/Cinematic/VillageScene). Puis
 --   bulle facultative de Léa (Strings.Village.LeaOpen / LeaComplete) au-dessus d'elle, au prochain moment calme et au
 --   moins LEA_AFTER_SECONDS après la cinématique ; rien si Léa n'est pas là.
--- - N'ENVOIE RIEN au serveur et ne décide rien ; les pièces créées ici sont locales (préfixe « Life_ »).
+-- - Rattrapage de l'ouverture (2026-12-08 : sur le vrai profil du créateur, la cinématique avait échoué au chargement) :
+--   après l'arrivée, si le village est ouvert (attribut VillageState, VillageRules.IsOpen) et que « VillageOpen »
+--   manque dans CinematicsSeen (CinematicLoading.NeedsCatchUp), PlayMilestone("Open") une fois. Une seule ouverture
+--   par session (VillageOpened et rattrapage confondus). L'accusé « déjà vu » (Remote existante CinematicSeen, envoyée
+--   par CinematicController) part quand la séquence est jouée ou passée, ou si le réglage coupe les cinématiques ; un
+--   échec (village non chargé) ne l'envoie pas : nouvel essai au chargement suivant. Le serveur reste seul juge de
+--   l'ouverture (bit du village) ; l'accusé n'a aucun effet de jeu.
+-- - N'envoie rien d'autre au serveur et ne décide rien ; les pièces créées ici sont locales (préfixe « Life_ »).
 --
 -- API publique (client) :
 --   VillageLifeController.PlayMilestone(kind: "Open" | "Complete", plateId?)  -- cinématique du village, puis Léa
@@ -52,6 +59,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
+local CinematicLoading = require(Shared:WaitForChild("Utilities"):WaitForChild("CinematicLoading"))
+local CinematicRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CinematicRules"))
 local ValleyTemplate = require(Shared:WaitForChild("Config"):WaitForChild("ValleyTemplate"))
 local Village = require(Shared:WaitForChild("Config"):WaitForChild("Village"))
 local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("VillageRules"))
@@ -63,6 +72,7 @@ local CinematicController = require(script.Parent:WaitForChild("CinematicControl
 local VillageController = require(script.Parent:WaitForChild("VillageController"))
 
 local VATTR = ClientContract.VillageAttributes
+local PATTR = ClientContract.PlayerAttributes
 local VALLEY_ATTR = ClientContract.ValleyAttributes
 local LIFE = Village.Life
 local GARLAND = LIFE.Garland
@@ -111,6 +121,7 @@ local eye: Vector3? = nil
 local calm = false -- « Mouvements réduits » (relu chaque seconde)
 local lastMilestone: Milestone? = nil
 local leaPending: Milestone? = nil
+local openRequested = false -- ouverture du village déjà demandée dans cette session (événement ou rattrapage)
 type GlassState = { color: Color3, material: Enum.Material }
 local glassSaved: { [BasePart]: GlassState } = setmetatable({}, { __mode = "k" }) :: any
 
@@ -1305,6 +1316,12 @@ end
 -- (CinematicController.PlayMilestone : version choisie selon le réglage, sans caméra si le village n'est pas chargé),
 -- puis bulle de Léa.
 function VillageLifeController.PlayMilestone(kind: Milestone, plateId: string?)
+	if kind == "Open" then
+		if openRequested then
+			return
+		end
+		openRequested = true
+	end
 	lastMilestone = kind
 	task.spawn(function()
 		if kind == "Complete" then
@@ -1313,8 +1330,21 @@ function VillageLifeController.PlayMilestone(kind: Milestone, plateId: string?)
 		end
 		CinematicController.PlayMilestone(if kind == "Open" then "VillageOpen" else "VillageComplete", function()
 			requestLea(kind)
-		end)
+		end, { markSeen = kind == "Open" })
 	end)
+end
+
+-- Rattrapage : village ouvert mais ouverture jamais vue (accusé « VillageOpen » absent) -> une fois, après l'arrivée.
+local function catchUpOpening()
+	if not CinematicController.IsArrivalDone() then
+		CinematicController.ArrivalDone:Wait()
+	end
+	local vg = player:GetAttribute(PATTR.VillageState)
+	local open = typeof(vg) == "number" and VillageRules.IsOpen(vg)
+	local seen = CinematicRules.DecodeSeen(player:GetAttribute(PATTR.CinematicsSeen))
+	if CinematicLoading.NeedsCatchUp(open, seen, "VillageOpen") then
+		VillageLifeController.PlayMilestone("Open")
+	end
 end
 
 -- ===== Debug =====
@@ -1373,6 +1403,12 @@ function VillageLifeController.Start()
 	if not okEvent then
 		warn(`[VillageLife] ProgressEvent non suivi : {errEvent}`)
 	end
+	task.spawn(function()
+		local ok, err = pcall(catchUpOpening)
+		if not ok then
+			warn(`[VillageLife] rattrapage de l'ouverture : {err}`)
+		end
+	end)
 	-- Vallées (streaming) et coupure à distance : contrôle léger toutes les secondes (vallées toutes les 2 s).
 	task.spawn(function()
 		local round = 0

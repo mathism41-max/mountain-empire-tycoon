@@ -125,7 +125,16 @@ local function createModel(player: Player, state: Placed, id: string, ruin: bool
 	model:SetAttribute(HATTR.Clearable, ruin and spec.clearable)
 	model:SetAttribute(HATTR.Repairable, ruin and spec.repair ~= nil)
 	model:SetAttribute(HATTR.RepairCost, if spec.repair then spec.repair.cost else 0)
-	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	-- Streaming (2026-12-08, retour PS5 : objets lointains qui disparaissaient pendant l'ouverture) : gare et vieux
+	-- télésiège sont les sujets de la cinématique d'ouverture. Toujours chargés pour le PROPRIÉTAIRE seulement
+	-- (PersistentPerPlayer : quelques modèles légers, une vallée) ; Atomic pour les autres joueurs. Repli : Atomic.
+	local persistent = pcall(function()
+		model.ModelStreamingMode = Enum.ModelStreamingMode.PersistentPerPlayer
+		model:AddPersistentPlayer(player)
+	end)
+	if not persistent then
+		model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	end
 	-- Cran fractionnaire (degrés / 15) : même repère que les bâtiments (BuildGeometry.ObjectCFrame).
 	model:PivotTo(BuildGeometry.ObjectCFrame(origin, center, spec.rotDeg / 15, baseY))
 	model.Parent = state.folder

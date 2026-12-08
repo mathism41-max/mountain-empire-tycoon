@@ -75,6 +75,20 @@ export type CinematicsConfig = {
 	MassifFallbackLocal: Vector3, -- studs, repère local de la vallée : point regardé si le sommet n'est pas chargé
 	StreamAheadMeters: { Vector2 }, -- points (mètres locaux) à charger avant l'arrivée (StreamingEnabled)
 	StreamTimeout: number, -- secondes d'attente au plus pour ce chargement (écran noir)
+	-- Chargement PENDANT la cinématique (2026-12-08, retour PS5 : objets lointains qui disparaissent) : points de la
+	-- trajectoire redemandés au moteur avant le passage de la caméra (Utilities/CinematicLoading, client/StreamKeeper).
+	StreamPath: {
+		Step: number, -- secondes entre deux échantillons de la trajectoire
+		LookDistance: number, -- studs : point demandé devant la caméra
+		MinSpacing: number, -- studs : point sauté s'il est proche d'une demande récente
+		Refresh: number, -- secondes : au-delà, un point proche est redemandé
+		MaxPoints: number, -- demandes au plus par cinématique
+		Lead: number, -- secondes d'avance sur le passage de la caméra
+		MaxInFlight: number, -- demandes simultanées au plus
+		RequestTimeout: number, -- secondes passées au moteur pour une demande
+	},
+	MilestoneReadyWait: number, -- secondes d'attente au plus du monde (profil, vallée occupée, personnage, station)
+	MilestoneArrivalWait: number, -- secondes d'attente au plus de la fin de l'arrivée avant un palier
 	WaitTimeout: number, -- secondes d'attente au plus du profil, de la vallée et du personnage
 	SeenIds: { string }, -- identifiants « déjà vu » acceptés par le serveur (Remote CinematicSeen)
 	Plans: { [string]: Plan },
@@ -183,10 +197,25 @@ local Cinematics: CinematicsConfig = deepFreeze({
 	MassifFallbackLocal = Vector3.new(0, 800, 1680),
 	StreamAheadMeters = { Vector2.new(-40, 150), Vector2.new(0, 400) },
 	StreamTimeout = 3,
+	-- 21 s d'ouverture : 22 échantillons, au plus 2 points chacun, souvent moins (points proches sautés).
+	StreamPath = {
+		Step = 1,
+		LookDistance = 400,
+		MinSpacing = 160,
+		Refresh = 6,
+		MaxPoints = 48,
+		Lead = 3,
+		MaxInFlight = 3,
+		RequestTimeout = 4,
+	},
+	MilestoneReadyWait = 20,
+	MilestoneArrivalWait = 90,
 	WaitTimeout = 30,
 	-- "FirstGlow" : la Lueur de la mission 1.3 (StoryService : l'accusé reçu PENDANT que la mission est ouverte la
 	-- termine ; avant, il n'a aucun effet).
-	SeenIds = { "Arrival", "FirstGlow" },
+	-- "VillageOpen" (2026-12-08) : ouverture du village vue (jouée ou passée) ; sinon rejouée une fois au chargement
+	-- suivant tant que le village est ouvert (rattrapage, VillageLifeController). Aucun effet de jeu.
+	SeenIds = { "Arrival", "FirstGlow", "VillageOpen" },
 	Plans = {
 		ArrivalFirst = ARRIVAL_FIRST,
 		ArrivalReturn = ARRIVAL_RETURN,

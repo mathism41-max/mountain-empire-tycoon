@@ -38,6 +38,17 @@
 --                                                      -- ("VillageOpen" | "VillageComplete", scène VillageScene ; village
 --                                                      -- non chargé : version sans caméra) ; onDone à la fin
 --   CinematicController.SecondsSinceLastEnded(): number
+--   CinematicController.PlayMilestone(kind, onDone?, options?)  -- options = { markSeen: boolean? } : envoie l'accusé
+--                                                    -- « déjà vu » de la séquence (seenId) si elle est jouée ou passée,
+--                                                    -- ou si le réglage désactive les cinématiques (rattrapage)
+--
+-- Paliers (2026-12-08, Play sur le vrai profil du créateur : « VillageOpen non jouée ») : le ProgressEvent peut arriver
+-- dès la connexion, avant le personnage et la vallée. PlayMilestone attend d'abord que le monde soit prêt
+-- (CinematicLoading.WorldReady : profil chargé, vallée occupée par le joueur, personnage, dossier Station ; au plus
+-- Cinematics.MilestoneReadyWait s), puis la fin de l'arrivée (au plus MilestoneArrivalWait s), puis qu'aucune
+-- cinématique ni fenêtre ne gèle le jeu. Si la séquence ne démarre pas (scène impossible), version « désactivée ».
+-- Chargement pendant la lecture (retour PS5 du 2026-12-08) : SequencePlayer et l'ancien outil (ArrivalReturn) suivent
+-- la trajectoire avec client/Cinematic/StreamKeeper (RequestStreamAroundAsync avant le passage de la caméra).
 --
 -- Cinématiques v2 (tâche B4, DEC-043, DEC-049 ; CINEMATIQUE_OUVERTURE_V2.md v2.1) : séquences de
 -- Config/CinematicShots jouées par client/Cinematic/SequencePlayer (moteur pur Utilities/ShotRules) :
@@ -67,6 +78,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Types = Shared:WaitForChild("Types")
 local Utilities = Shared:WaitForChild("Utilities")
+local CinematicLoading = require(Utilities:WaitForChild("CinematicLoading"))
 local CinematicRules = require(Utilities:WaitForChild("CinematicRules"))
 local Cinematics = require(Config:WaitForChild("Cinematics"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
@@ -85,6 +97,7 @@ local CinematicFolder = script.Parent.Parent:WaitForChild("Cinematic")
 local NotebookScene = require(CinematicFolder:WaitForChild("NotebookScene"))
 local OpeningScene = require(CinematicFolder:WaitForChild("OpeningScene"))
 local SequencePlayer = require(CinematicFolder:WaitForChild("SequencePlayer"))
+local StreamKeeper = require(CinematicFolder:WaitForChild("StreamKeeper"))
 local SummitScene = require(CinematicFolder:WaitForChild("SummitScene"))
 local VillageScene = require(CinematicFolder:WaitForChild("VillageScene"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
@@ -99,7 +112,8 @@ export type Info = {
 	skipped: boolean, -- passée par le joueur (Ended seulement)
 }
 
-export type PlayOptions = { short: boolean?, first: boolean? }
+-- markSeen : envoie l'accusé « déjà vu » (seenId de la séquence) à la fin, sans être l'arrivée du premier lancement.
+export type PlayOptions = { short: boolean?, first: boolean?, markSeen: boolean? }
 
 local ATTR = ClientContract.PlayerAttributes
 local VATTR = ClientContract.ValleyAttributes
@@ -149,11 +163,13 @@ type Playback = {
 	finished: boolean,
 	savedFov: number,
 	groundAt: (x: number, z: number) -> number?,
+	stream: StreamKeeper.Keeper?,
 }
 
 local playing: Playback? = nil
 local starting = false
 local arrivalDone = false -- arrivée du chargement terminée (ou abandonnée)
+local startedCount = 0 -- cinématiques réellement démarrées (Started) : un palier sait si la sienne a pu jouer
 
 -- Cinématique v2 en cours (SequencePlayer).
 type SequencePlayback = {
@@ -161,6 +177,7 @@ type SequencePlayback = {
 	sequence: any, -- ShotRules.Sequence (Config/CinematicShots)
 	session: SequencePlayer.Session?,
 	finished: boolean,
+	markSeen: boolean,
 }
 local sequencePlaying: SequencePlayback? = nil
 local lastEndedAt = -math.huge -- os.clock() de la fin de la dernière cinématique (écart de 60 s)
@@ -521,6 +538,7 @@ local function finish(playback: Playback, skipped: boolean)
 		return
 	end
 	playback.finished = true
+	StreamKeeper.Stop(playback.stream)
 	RunService:UnbindFromRenderStep(RENDER_STEP_NAME)
 	InputController.SetContext("Cinematic", false)
 	InputController.ResetStates({ "SkipCinematic" })
@@ -570,6 +588,7 @@ local function step(_dt: number)
 	end
 	local now = os.clock()
 	local t = now - playback.startedAt
+	StreamKeeper.Update(playback.stream, t)
 	local frame = CinematicRules.Sample(playback.timeline, t)
 	local position = CinematicRules.ClampHeight(frame.position, playback.groundAt(frame.position.X, frame.position.Z))
 	local camera = Workspace.CurrentCamera
@@ -662,6 +681,10 @@ local function run(planId: string, options: PlayOptions?): boolean
 		finished = false,
 		savedFov = if camera then camera.FieldOfView else Cinematics.DefaultFov,
 		groundAt = groundAt,
+		stream = StreamKeeper.New(timeline.duration, function(t: number): (Vector3, Vector3)
+			local frame = CinematicRules.Sample(timeline, t)
+			return frame.position, frame.look - frame.position
+		end),
 	}
 	playing = playback
 	InputController.ResetStates({ "SkipCinematic" })
@@ -739,7 +762,7 @@ local function finishSequence(playback: SequencePlayback, skipped: boolean)
 	sequencePlaying = nil
 	lastEndedAt = os.clock()
 	local seenId = playback.sequence.seenId
-	if seenId and playback.info.first then
+	if seenId and (playback.info.first or playback.markSeen) then
 		Net.FireServer(Network.Names.CinematicSeen, seenId)
 	end
 	if skipped then
@@ -786,6 +809,7 @@ local function runSequence(sequenceId: string, options: PlayOptions?): boolean
 		sequence = sequence,
 		session = nil,
 		finished = false,
+		markSeen = options ~= nil and options.markSeen == true,
 	}
 	sequencePlaying = playback
 	local ok, result = pcall(
@@ -841,6 +865,37 @@ local function playDisabled(sequenceId: string)
 	end
 end
 
+-- Attend une condition au plus `timeout` s (vérifiée toutes les 0,2 s).
+local function waitFor(condition: () -> boolean, timeout: number): boolean
+	local deadline = os.clock() + timeout
+	while not condition() do
+		if os.clock() > deadline then
+			return false
+		end
+		task.wait(0.2)
+	end
+	return true
+end
+
+-- Monde prêt pour un palier (2026-12-08) : profil chargé, vallée du joueur présente et occupée par lui (station
+-- reconstruite par le serveur), personnage, dossier Station (CinematicLoading.WorldReady, pur et testé).
+local function milestoneWorldReady(): boolean
+	local refs = valleyRefs()
+	local occupied, hasStation = false, false
+	if refs then
+		occupied = refs.model:GetAttribute(VATTR.State) == "Occupied"
+			and refs.model:GetAttribute(VATTR.OwnerUserId) == player.UserId
+		hasStation = refs.model:FindFirstChild(World.StationName) ~= nil
+	end
+	return CinematicLoading.WorldReady({
+		loaded = player:GetAttribute(ATTR.DataState) == "Loaded",
+		hasValley = refs ~= nil,
+		occupiedByMe = occupied,
+		hasRoot = player.Character ~= nil and rootPart() ~= nil,
+		hasStation = hasStation,
+	})
+end
+
 -- Carnet d'Émile : attend la fin de toute autre cinématique (et 60 s après elle) et la fermeture des fenêtres.
 local function requestNotebook(ignoreGap: boolean)
 	if notebookPending then
@@ -848,6 +903,7 @@ local function requestNotebook(ignoreGap: boolean)
 	end
 	notebookPending = true
 	task.spawn(function()
+		waitFor(milestoneWorldReady, Cinematics.MilestoneReadyWait)
 		local deadline = os.clock() + NOTEBOOK_WAIT_MAX
 		while os.clock() < deadline do
 			local gapOk = ignoreGap or os.clock() - lastEndedAt >= CinematicShots.MinGapSeconds
@@ -867,14 +923,28 @@ local function requestNotebook(ignoreGap: boolean)
 	end)
 end
 
--- Paliers (grand chalet, lot 2) : attend qu'aucune cinématique ne joue et qu'aucune fenêtre ne gèle le jeu (au plus
--- MILESTONE_WAIT_MAX s ; pas d'écart de 60 s : le palier suit le geste du joueur), choisit la version selon le
--- réglage, la joue, puis appelle `onDone` à la fin (jouée, passée, désactivée ou impossible).
+-- Paliers (grand chalet, lot 2 ; village, lot 3) : attend que le monde soit prêt (au plus MilestoneReadyWait s ;
+-- 2026-12-08 : l'ouverture du village peut être annoncée dès la connexion), la fin de l'arrivée (au plus
+-- MilestoneArrivalWait s), puis qu'aucune cinématique ne joue et qu'aucune fenêtre ne gèle le jeu (au plus
+-- MILESTONE_WAIT_MAX s ; pas d'écart de 60 s : le palier suit le geste du joueur). Choisit la version selon le réglage,
+-- la joue, puis appelle `onDone` à la fin (jouée, passée, désactivée ou impossible). Séquence qui n'a pas pu démarrer
+-- (monde absent, village non chargé : la scène refuse de se construire) : version « désactivée ».
+-- options.markSeen : accusé « déjà vu » si la séquence est jouée ou passée, ou si le réglage les désactive.
 local MILESTONE_WAIT_MAX = 10
 local MILESTONE_PLAY_MAX = 30
 
-function CinematicController.PlayMilestone(kind: Cinematics.Kind, onDone: (() -> ())?)
+export type MilestoneOptions = { markSeen: boolean? }
+
+function CinematicController.PlayMilestone(kind: Cinematics.Kind, onDone: (() -> ())?, options: MilestoneOptions?)
 	task.spawn(function()
+		local markSeen = options ~= nil and options.markSeen == true
+		local ready = waitFor(milestoneWorldReady, Cinematics.MilestoneReadyWait)
+		if not ready then
+			warn(`[Cinematic] palier {kind} : monde non prêt après {Cinematics.MilestoneReadyWait} s`)
+		end
+		waitFor(function()
+			return arrivalDone
+		end, Cinematics.MilestoneArrivalWait)
 		local deadline = os.clock() + MILESTONE_WAIT_MAX
 		while os.clock() < deadline and (CinematicController.IsPlaying() or BuildController.IsPaused()) do
 			task.wait(0.25)
@@ -883,16 +953,22 @@ function CinematicController.PlayMilestone(kind: Cinematics.Kind, onDone: (() ->
 		local planId = CinematicRules.Choose(kind, true, setting)
 		if planId == nil then
 			playDisabled(kind)
-		elseif CinematicController.Play(planId) then
-			local until_ = os.clock() + MILESTONE_PLAY_MAX
-			task.wait(0.1)
-			while CinematicController.IsPlaying() and os.clock() < until_ do
-				task.wait(0.2)
+			local sequence = CinematicShots.Sequences[kind]
+			local seenId = if sequence then sequence.seenId else nil
+			if markSeen and seenId then
+				Net.FireServer(Network.Names.CinematicSeen, seenId)
 			end
 		else
-			warn(`[Cinematic] palier {kind} non joué (une cinématique joue encore ou village non chargé)`)
-			-- Village (lot 3) : si le village n'est pas chargé (la scène refuse de se construire), version sans caméra.
-			if kind == "VillageOpen" or kind == "VillageComplete" then
+			local before = startedCount
+			if ready and CinematicController.Play(planId, { markSeen = markSeen }) then
+				local until_ = os.clock() + MILESTONE_PLAY_MAX
+				task.wait(0.1)
+				while CinematicController.IsPlaying() and os.clock() < until_ do
+					task.wait(0.2)
+				end
+			end
+			if startedCount == before then
+				warn(`[Cinematic] palier {kind} non joué (monde ou village non chargé) : version sans caméra`)
 				playDisabled(kind)
 			end
 		end
@@ -948,18 +1024,6 @@ function CinematicController.Play(planId: string, options: PlayOptions?): boolea
 end
 
 -- ===== Arrivée (au chargement du profil) =====
-
--- Attend une condition au plus `timeout` s (vérifiée toutes les 0,2 s).
-local function waitFor(condition: () -> boolean, timeout: number): boolean
-	local deadline = os.clock() + timeout
-	while not condition() do
-		if os.clock() > deadline then
-			return false
-		end
-		task.wait(0.2)
-	end
-	return true
-end
 
 local function markArrivalDone()
 	if arrivalDone then
@@ -1037,6 +1101,7 @@ function CinematicController.Start()
 	-- Pendant toute cinématique (séquences v2 et anciens plans), aucun retour de jeu par-dessus (textes « +3,00 € »,
 	-- « +1 XP », pièces des visiteurs : UI/Feedback.SetSuppressed, retour PS5/Play du 2026-12-07).
 	CinematicController.Started:Connect(function()
+		startedCount += 1
 		Feedback.SetSuppressed(true)
 	end)
 	CinematicController.Ended:Connect(function()

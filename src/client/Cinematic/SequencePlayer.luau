@@ -8,6 +8,9 @@
 -- cachés) -> construction des trajets (ShotRules.Build) -> 1re image sans fondu (« ouverture sèche »).
 -- À chaque image (Step) : caméra (ShotRules.Sample, plafond Cinematics.MaxAboveGround et plancher
 -- CinematicShots.MinClearance au-dessus du sol réel), calques (ShotRules.Overlay, TextFrame), scène, sons.
+-- Chargement pendant la lecture (2026-12-08, retour PS5 : objets lointains qui disparaissaient) : StreamKeeper
+-- redemande le chargement autour des points de la trajectoire (caméra et point devant elle), Cinematics.StreamPath.Lead
+-- secondes avant le passage de la caméra (échéancier pur : Utilities/CinematicLoading).
 -- Fin (Stop) : scène nettoyée (accessoires retirés, vraies pièces et éclairage rendus), caméra posée EXACTEMENT sur la
 -- caméra de jeu de la séquence, angle de vue du jeu rendu.
 -- Musique (ouverture, 2026-12-07) : CinematicShots.MusicId, son LOCAL (SoundService de ce client), préchargé pendant
@@ -35,6 +38,7 @@ local Strings = require(UI:WaitForChild("Strings"))
 local SettingsController = require(script.Parent.Parent:WaitForChild("Controllers"):WaitForChild("SettingsController"))
 
 local Props = require(script.Parent:WaitForChild("Props"))
+local StreamKeeper = require(script.Parent:WaitForChild("StreamKeeper"))
 
 local player = Players.LocalPlayer
 
@@ -93,6 +97,7 @@ export type Session = {
 	music: Sound?,
 	musicStarted: boolean,
 	musicVolume: number,
+	stream: StreamKeeper.Keeper?, -- chargement le long de la trajectoire (nil sans StreamingEnabled)
 }
 
 local SequencePlayer = {}
@@ -368,6 +373,11 @@ function SequencePlayer.Begin(
 		end
 		error(stage, 0)
 	end
+	local reduced = ctx.reduced
+	local stream = StreamKeeper.New(ctx.sequence.duration, function(t: number): (Vector3, Vector3)
+		local frame = ShotRules.Sample(built, t, reduced)
+		return frame.position, frame.look - frame.position
+	end)
 	return {
 		id = ctx.sequence.id,
 		sequence = ctx.sequence,
@@ -385,6 +395,7 @@ function SequencePlayer.Begin(
 		music = music,
 		musicStarted = false,
 		musicVolume = volume,
+		stream = stream,
 	}
 end
 
@@ -413,6 +424,7 @@ function SequencePlayer.Step(session: Session): "Playing" | "Done" | "Skipped"
 	end
 	local now = os.clock()
 	local t = now - session.startedAt
+	StreamKeeper.Update(session.stream, t)
 	local skipAt = session.skipAt
 	if skipAt then
 		local alpha = math.clamp((now - skipAt) / SKIP_FADE, 0, 1)
@@ -463,6 +475,7 @@ function SequencePlayer.Stop(session: Session, skipped: boolean)
 		return
 	end
 	session.stopped = true
+	StreamKeeper.Stop(session.stream)
 	session.music = nil
 	destroyMusic()
 	local ok, err = pcall(session.scene.finish, skipped)
