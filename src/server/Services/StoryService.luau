@@ -24,8 +24,9 @@
 --   une fois, en jeu seulement (pas au chargement d'un profil où il est déjà ouvert).
 -- - Chapitres 3 à 7 (docs/design/STORY_CH2_7_INTEGRATION.md) : conditions sur les grandeurs du PROFIL
 --   (Utilities/StoryFacts.Of : télésiège d'Émile, Guide, sommet, cabane, hôtel, décors, pistes, nuit, Fête, skieurs,
---   neige, garage), relues à chaque évaluation (au plus 1 s plus tard) ; attentes (`waitSeconds`) mesurées EN MÉMOIRE
---   depuis l'instant où la mission est vue « en cours » dans la session (une reconnexion relance l'attente). U0-A
+--   neige, garage), relues à chaque évaluation (au plus 1 s plus tard) ; attentes (`waitSeconds`) : U0-B, secondes
+--   attendues SAUVEGARDÉES (story.waits, StoryRules.TickWaits à chaque pas d'une seconde, autosauvegarde) : une
+--   reconnexion reprend l'attente où elle en était ; la réussite exige toujours l'ouverture vue dans la session. U0-A
 --   (2026-12-09) : skieurs depuis l'ouverture (`gainSkiers`) comptés depuis un point de départ SAUVEGARDÉ
 --   (story.gains, StoryRules.SyncGains, MarkDirty) : le compte ne repart plus de zéro à la reconnexion ; la mission
 --   se réussit toujours EN JEU (instant d'ouverture vu dans la session, donc avec sa trouvaille). Mission 4.2 : sonde
@@ -335,6 +336,8 @@ local function tickPlayer(player: Player)
 	end
 	session.pending = 0
 	if session.ready then
+		-- U0-B : secondes attendues des missions `waitSeconds` ouvertes, sauvegardées (reprises après une reconnexion).
+		StoryRules.TickWaits(profile.Data.story, session.states, STEP_SECONDS)
 		evaluate(player) -- repli de la 1.3 (temps)
 	end
 end
@@ -418,6 +421,7 @@ function StoryService.ResetProfileForDebug(player: Player): boolean
 	table.clear(story.done)
 	table.clear(story.finds)
 	table.clear(story.gains)
+	table.clear(story.waits)
 	story.pity = 0
 	story.souvenirs = 0
 	profile.Data.stats.openSeconds = 0

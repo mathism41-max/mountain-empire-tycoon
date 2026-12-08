@@ -70,7 +70,7 @@ local function isKey(value: unknown): boolean
 end
 
 function StoryRules.Empty(): StoryData
-	return { done = {}, finds = {}, pity = 0, souvenirs = 0, gains = {} }
+	return { done = {}, finds = {}, pity = 0, souvenirs = 0, gains = {}, waits = {} }
 end
 
 -- Toutes les conditions remplies (liste vide ou absente : vrai ; grandeurs absentes : 0).
@@ -214,7 +214,7 @@ function StoryRules.ConditionsMet(input: EvalInput, id: string): boolean
 		if since == nil then
 			return false
 		end
-		if spec.waitSeconds ~= nil and input.now - since.at < spec.waitSeconds then
+		if spec.waitSeconds ~= nil and StoryRules.WaitedSeconds(input, id) < spec.waitSeconds then
 			return false
 		end
 		local skiers = if input.facts then input.facts.Skiers or 0 else 0
@@ -224,6 +224,48 @@ function StoryRules.ConditionsMet(input: EvalInput, id: string): boolean
 		end
 	end
 	return true
+end
+
+-- ===== U0-B : attentes `waitSeconds` sauvegardées =====
+
+-- Secondes déjà attendues pour la mission `id` : le plus grand de la durée depuis l'ouverture vue dans CETTE session
+-- et du compte SAUVEGARDÉ (story.waits, +1 par seconde de jeu, StoryRules.TickWaits). 0 sans l'un ni l'autre.
+function StoryRules.WaitedSeconds(input: EvalInput, id: string): number
+	local since = if input.opened then input.opened[id] else nil
+	local live = if since then math.max(0, input.now - since.at) else 0
+	local waits = input.story.waits
+	local saved = if waits then waits[id] or 0 else 0
+	return math.max(live, saved)
+end
+
+-- Tient `story.waits` à jour, une fois par seconde de jeu (table de travail du service, modifiée ici) : chaque
+-- mission à attente OUVERTE gagne `seconds` (entier, borné à son waitSeconds) ; mission réussie, inconnue ou sans
+-- attente -> retirée ; mission verrouillée -> gardée telle quelle (aucune perte si un état passe un instant à Locked).
+-- Renvoie true si quelque chose a changé. Aucune sauvegarde forcée : l'autosauvegarde et le départ du joueur
+-- l'emportent (comme stats.openSeconds).
+function StoryRules.TickWaits(story: StoryData, states: { [string]: MissionState }, seconds: number): boolean
+	local waits = story.waits
+	local changed = false
+	for id in table.clone(waits) do
+		local spec = Story.Missions[id]
+		if spec == nil or spec.waitSeconds == nil or story.done[id] ~= nil then
+			waits[id] = nil
+			changed = true
+		end
+	end
+	local step = if seconds == seconds and seconds > 0 and seconds < math.huge then math.floor(seconds) else 0
+	for _, id in Story.Order do
+		local wait = Story.Missions[id].waitSeconds
+		if wait ~= nil and states[id] == "Open" and story.done[id] == nil then
+			local before = waits[id]
+			local after = math.min((before or 0) + step, wait)
+			if after ~= before then
+				waits[id] = after
+				changed = true
+			end
+		end
+	end
+	return changed
 end
 
 -- ===== U0-A : compte « accueille N skieurs » sauvegardé =====
@@ -464,6 +506,21 @@ function StoryRules.Sanitize(raw: unknown): (StoryData, number)
 			invalid += 1
 		end
 	end
+	-- U0-B : secondes déjà attendues (champ facultatif). Seulement les missions à attente connues et pas encore
+	-- réussies, entiers >= 0 ramenés à waitSeconds (attente raccourcie dans la Config : la mission est prête, sans
+	-- correction) ; au plus une entrée par mission de la Config : taille bornée.
+	if source.w ~= nil and typeof(source.w) ~= "table" then
+		invalid += 1
+	end
+	for key, value in (if typeof(source.w) == "table" then source.w else {}) :: { [any]: any } do
+		local spec = if typeof(key) == "string" then Story.Missions[key] else nil
+		local wait = if spec then spec.waitSeconds else nil
+		if wait ~= nil and data.done[key] == nil and isInteger(value, 0, INT_MAX) then
+			data.waits[key] = math.min(value, wait)
+		else
+			invalid += 1
+		end
+	end
 	return data, invalid
 end
 
@@ -476,6 +533,10 @@ function StoryRules.Encode(data: StoryData): EncodedStory
 	local gains = data.gains
 	if gains ~= nil and next(gains) ~= nil then
 		encoded.g = table.clone(gains)
+	end
+	local waits = data.waits
+	if waits ~= nil and next(waits) ~= nil then
+		encoded.w = table.clone(waits)
 	end
 	return encoded
 end

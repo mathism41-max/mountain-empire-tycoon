@@ -3,6 +3,7 @@
 -- Règles PURES : aucun service (StoryService passe os.time() + DayCycleService.GetOffset() à StoryFacts.Of).
 -- Écrite le 2026-12-09, NON exécutée à la livraison (aucun runner Luau hors Studio).
 
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
@@ -19,6 +20,7 @@ local TestKit = require(script.Parent.TestKit)
 local Equal, Near, True = TestKit.Equal, TestKit.Near, TestKit.True
 
 local NOW = 1_800_000_000
+local WAIT_MISSION = "Ch02M2" -- 2.2 « Les rumeurs du guichet » : attente seule (waitSeconds), sans grandeur
 
 -- Premier instant >= `from` dans la phase voulue (pas de 10 s, un cycle au plus).
 local function firstIn(phase: string, from: number): number
@@ -211,5 +213,143 @@ return function(test: TestKit.TestFn)
 		local noParty = { Night = 1, Party = 0 }
 		Equal(StoryRules.ConditionsMet(evalInput(noParty, NOW + wait, justOpened), "Ch07M3"), false, "sans Fête")
 		Equal(StoryRules.IsTransient("Ch07M3"), true, "jamais cochée en silence au chargement")
+	end)
+
+	-- ===== Tâche 4 : attentes `waitSeconds` sauvegardées =====
+
+	test("attentes : TickWaits compte les secondes des missions ouvertes, borne, retire à la réussite", function()
+		local wait = Story.Missions[WAIT_MISSION].waitSeconds or 0
+		True(wait > 2, "mission d'attente de référence")
+		local story = StoryRules.Empty()
+		local open: { [string]: StoryTypes.MissionState } = { [WAIT_MISSION] = "Open" }
+		True(StoryRules.TickWaits(story, open, 1))
+		Equal(story.waits[WAIT_MISSION], 1)
+		StoryRules.TickWaits(story, open, 1)
+		Equal(story.waits[WAIT_MISSION], 2)
+		Equal(StoryRules.TickWaits(story, { [WAIT_MISSION] = "Locked" }, 1), false, "verrouillée : gardée")
+		Equal(story.waits[WAIT_MISSION], 2)
+		for _ = 1, wait + 10 do
+			StoryRules.TickWaits(story, open, 1)
+		end
+		Equal(story.waits[WAIT_MISSION], wait, "bornée à waitSeconds")
+		Equal(StoryRules.TickWaits(story, open, 1), false, "déjà au plafond : rien ne change")
+		Equal(StoryRules.TickWaits(story, open, 0 / 0), false, "pas NaN : rien")
+		story.done[WAIT_MISSION] = NOW
+		True(StoryRules.TickWaits(story, { [WAIT_MISSION] = "Done" }, 1))
+		Equal(story.waits[WAIT_MISSION], nil, "réussie : retirée")
+		local other = StoryRules.Empty()
+		Equal(StoryRules.TickWaits(other, { Ch01M1 = "Open" }, 1), false, "mission sans attente : rien")
+		other.waits.Ch01M1 = 3
+		True(StoryRules.TickWaits(other, {}, 1), "entrée d'une mission sans attente : retirée")
+		Equal(other.waits.Ch01M1, nil)
+	end)
+
+	test("attentes : reconnexion, l'attente reprend où elle en était (réussite toujours en jeu)", function()
+		local wait = Story.Missions[WAIT_MISSION].waitSeconds or 0
+		local story = StoryRules.Empty()
+		local open: { [string]: StoryTypes.MissionState } = { [WAIT_MISSION] = "Open" }
+		for _ = 1, wait - 5 do
+			StoryRules.TickWaits(story, open, 1)
+		end
+		local reloaded = StoryRules.Sanitize(StoryRules.Encode(story))
+		Equal(reloaded.waits[WAIT_MISSION], wait - 5, "secondes attendues relues")
+		local function inputOf(now: number, opened: { [string]: StoryTypes.OpenSnapshot }?): StoryRules.EvalInput
+			return {
+				story = reloaded,
+				objectives = {},
+				heritage = {},
+				now = now,
+				pads = {},
+				facts = {},
+				opened = opened or {},
+			}
+		end
+		-- Nouvelle session : ouverture revue à NOW ; avant U0-B, il fallait de nouveau `wait` secondes.
+		local opened = { [WAIT_MISSION] = { at = NOW, skiers = 0 } }
+		Equal(StoryRules.WaitedSeconds(inputOf(NOW, opened), WAIT_MISSION), wait - 5)
+		Equal(StoryRules.ConditionsMet(inputOf(NOW, opened), WAIT_MISSION), false, "encore 5 s")
+		for _ = 1, 5 do
+			StoryRules.TickWaits(reloaded, open, 1)
+		end
+		True(StoryRules.ConditionsMet(inputOf(NOW + 5, opened), WAIT_MISSION), "réussie 5 s après la reconnexion")
+		Equal(StoryRules.ConditionsMet(inputOf(NOW + 5), WAIT_MISSION), false, "sans ouverture vue : jamais")
+		Equal(table.find(StoryRules.CatchUp(inputOf(NOW + 5)), WAIT_MISSION), nil, "pas de rattrapage silencieux")
+		-- Sans compte sauvegardé : comportement d'avant (durée depuis l'ouverture vue dans la session).
+		local fresh = StoryRules.Empty()
+		local plain: StoryRules.EvalInput = {
+			story = fresh,
+			objectives = {},
+			heritage = {},
+			now = NOW + wait,
+			pads = {},
+			facts = {},
+			opened = opened,
+		}
+		True(StoryRules.ConditionsMet(plain, WAIT_MISSION), "durée en session seule")
+		plain.now = NOW + wait - 1
+		Equal(StoryRules.ConditionsMet(plain, WAIT_MISSION), false)
+	end)
+
+	test("attentes : Sanitize / Encode du champ facultatif w", function()
+		local wait = Story.Missions[WAIT_MISSION].waitSeconds or 0
+		local data, invalid = StoryRules.Sanitize({
+			d = { Ch01M1 = NOW - 10 },
+			f = {},
+			p = 0,
+			n = 0,
+			w = { [WAIT_MISSION] = 42, Ch01M1 = 5, Ch99M9 = 3, Ch06M2b = 7 },
+		})
+		Equal(data.waits[WAIT_MISSION], 42)
+		Equal(data.waits.Ch01M1, nil, "mission sans attente")
+		Equal(data.waits.Ch99M9, nil, "mission inconnue")
+		Equal(data.waits.Ch06M2b, nil, "mission à compte de skieurs, sans attente")
+		Equal(invalid, 3)
+		local long = StoryRules.Sanitize({ d = {}, f = {}, p = 0, n = 0, w = { [WAIT_MISSION] = wait + 500 } })
+		Equal(long.waits[WAIT_MISSION], wait, "attente raccourcie dans la Config : ramenée au plafond")
+		for _, bad in { -1, 1.5, "x", 0 / 0 } :: { any } do
+			local _, count = StoryRules.Sanitize({ d = {}, f = {}, p = 0, n = 0, w = { [WAIT_MISSION] = bad } })
+			Equal(count, 1, `valeur refusée : {bad}`)
+		end
+		local doneData, doneInvalid =
+			StoryRules.Sanitize({ d = { [WAIT_MISSION] = NOW }, f = {}, p = 0, n = 0, w = { [WAIT_MISSION] = 10 } })
+		Equal(doneData.waits[WAIT_MISSION], nil, "mission déjà réussie")
+		Equal(doneInvalid, 1)
+		local _, badShape = StoryRules.Sanitize({ d = {}, f = {}, p = 0, n = 0, w = "x" })
+		Equal(badShape, 1)
+		local old, oldInvalid = StoryRules.Sanitize({ d = {}, f = {}, p = 0, n = 0 })
+		Equal(oldInvalid, 0, "sauvegarde d'avant U0-B : aucun w")
+		Equal(next(old.waits), nil)
+		Equal(StoryRules.Encode(StoryRules.Empty()).w, nil, "vide : w absent (forme d'avant)")
+		local encoded = StoryRules.Encode(data)
+		local w = encoded.w
+		assert(w ~= nil, "w présent")
+		Equal(w[WAIT_MISSION], 42)
+		w[WAIT_MISSION] = 1
+		Equal(data.waits[WAIT_MISSION], 42, "copie : le profil n'est pas modifié par l'encodage")
+	end)
+
+	test("attentes : profil complet, aller-retour JSON sans changement de version, taille bornée", function()
+		local original = PlayerData.Default(NOW)
+		original.story.waits[WAIT_MISSION] = 17
+		local encoded = PlayerData.Encode(original)
+		Equal(encoded.schemaVersion, PlayerData.CURRENT_SCHEMA_VERSION)
+		local json = HttpService:JSONDecode(HttpService:JSONEncode(encoded))
+		local data, err, _, corrections = PlayerData.Migrate(json, NOW)
+		Equal(err, nil)
+		assert(data, "profil attendu")
+		Equal(#corrections, 0)
+		Equal(data.story.waits[WAIT_MISSION], 17)
+		-- Pire cas : une entrée par mission à attente, chacune au plafond.
+		local story = StoryRules.Empty()
+		local count = 0
+		for _, id in Story.Order do
+			local wait = Story.Missions[id].waitSeconds
+			if wait ~= nil then
+				story.waits[id] = wait
+				count += 1
+			end
+		end
+		local bytes = #HttpService:JSONEncode(StoryRules.Encode(story).w)
+		True(bytes <= 20 * count, `w : {bytes} octets au pire pour {count} missions`)
 	end)
 end

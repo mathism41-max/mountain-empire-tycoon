@@ -73,9 +73,9 @@ export type Facts = { [string]: number }
 -- Condition sur une grandeur : facts[fact] >= atLeast.
 export type Condition = { fact: FactId, atLeast: number }
 
--- Instant où une mission a été vue « en cours » dans CETTE session (mémoire du serveur, jamais sauvegardé : une
--- reconnexion relance les attentes `waitSeconds`). skiers = facts.Skiers à cet instant ; U0-A : pour le compte
--- `gainSkiers`, le point de départ SAUVEGARDÉ (StoryData.gains) prime : il survit aux reconnexions.
+-- Instant où une mission a été vue « en cours » dans CETTE session (mémoire du serveur, jamais sauvegardé).
+-- skiers = facts.Skiers à cet instant. Ce qui survit aux reconnexions est sauvegardé à part : U0-A, point de départ du
+-- compte `gainSkiers` (StoryData.gains) ; U0-B, secondes déjà attendues des `waitSeconds` (StoryData.waits).
 export type OpenSnapshot = { at: number, skiers: number }
 
 -- Locked : prérequis non remplis ; Open : en cours (affichable) ; Done : réussie (trouvaille tirée, ou rattrapée en
@@ -96,16 +96,21 @@ export type StoryData = {
 	-- elles ont été vues ouvertes pour la première fois. Sauvegardé : le compte ne repart plus de zéro à la reconnexion.
 	-- Retiré dès que la mission est réussie (StoryRules.SyncGains).
 	gains: { [string]: number },
+	-- U0-B (2026-12-09) : missions à attente (`waitSeconds`) EN COURS -> secondes déjà attendues (0..waitSeconds), +1 par
+	-- seconde de jeu tant qu'elles sont ouvertes (StoryRules.TickWaits). Sauvegardé avec l'autosauvegarde (comme
+	-- stats.openSeconds) : l'attente reprend où elle en était après une reconnexion. Retiré dès la réussite.
+	waits: { [string]: number },
 }
 
 -- Forme sur disque (compacte) : d = done, f = { [mission] = { cents, souvenir, at } }, p = pity, n = souvenirs,
--- g = gains (U0-A, absent quand vide : champ facultatif, aucun changement de version du schéma).
+-- g = gains (U0-A), w = waits (U0-B) : absents quand vides (champs facultatifs, aucun changement de version du schéma).
 export type EncodedStory = {
 	d: { [string]: number },
 	f: { [string]: { number } },
 	p: number,
 	n: number,
 	g: { [string]: number }?,
+	w: { [string]: number }?,
 }
 
 -- Résultat du tirage (StoryRules.DrawFind). capped : raison pour laquelle le montant a été réduit ou annulé
