@@ -421,3 +421,6 @@ Retour PS5 du créateur : « on finit vite les améliorations pour tout ». Prop
 - Cible : **tout fini vers 6 h** (joueur central, 6 h 13), pas plus long ; du nouveau contenu ensuite plutôt qu'étirer.
 - **Beaucoup de petits achats** : lignes existantes rallongées (92 → 284 achats après le carnet), petits effets (+1,5 % de clients…), prix qui montent plus vite. Rien ne change avant 25 min ; village et grand chalet inchangés ; aucune migration.
 - Nouveaux types d'améliorations (prix du forfait, carte de la buvette, prix des petits endroits, 4e renfort) : **après le prochain test du créateur**.
+
+## DEC-065 — Budget de sauvegarde porté à 24 Ko (2026-12-08, Studio Director)
+`SaveV8.spec` mesure enfin le pire cas avec les champs de la refonte : 19 926 octets, au-dessus du budget interne de 16 384 (la part de DEC-064 n'est que de +32 octets ; le reste vient des compétences, records et boutons déjà en jeu). Le budget de 16 Ko était une marge maison, très loin de la limite Roblox (4 Mo par clé). Décision réversible : budget interne porté à **24 576 octets**, seuil d'anomalie inchangé (32 Ko) ; compactage seulement si le pire cas dépasse 24 Ko.

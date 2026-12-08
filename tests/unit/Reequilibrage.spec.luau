@@ -23,7 +23,7 @@ local FLOOR_NEW = 13_000
 
 -- Annexe A, prix en centimes : lignes complètes ; `before` = nombre de pastilles d'avant DEC-064 (début inchangé).
 type Annex =
-	{ kind: string, line: string, before: number, prices: { number }, oldEffect: { number }, newEffect: number }
+	{ kind: string, line: string, before: number, prices: { number }, oldEffect: { number }, newEffect: number, largerOk: boolean? }
 
 local ANNEX: { Annex } = {
 	{
@@ -231,6 +231,8 @@ local ANNEX: { Annex } = {
 		},
 		oldEffect = { 2, 2, 2, 2, 2, 2, 2, 2 },
 		newEffect = 4,
+		-- Annexe A : +4 skieurs/min par siège (effet absolu, plus grand que +2 ; prix × 1,125 depuis 847,10 €).
+		largerOk = true,
 	},
 	{
 		kind = "Counter",
@@ -415,7 +417,9 @@ return function(test: TestKit.TestFn)
 			end
 			for index = row.before + 1, #line.steps do
 				Near(line.perStep[index], row.newEffect, 1e-12, `{row.kind}.{row.line} {index} : effet plus petit`)
-				True(line.perStep[index] < row.oldEffect[1], `{row.kind}.{row.line} {index} : plus petit qu'avant`)
+				if not row.largerOk then
+					True(line.perStep[index] < row.oldEffect[1], `{row.kind}.{row.line} {index} : plus petit qu'avant`)
+				end
 			end
 		end
 		-- Chaque bouton « Step » achète une pastille d'avant DEC-064 (prix identique).
