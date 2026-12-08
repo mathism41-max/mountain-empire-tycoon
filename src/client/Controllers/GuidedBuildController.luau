@@ -147,6 +147,9 @@ local function number(name: string): number
 end
 
 local function displayName(kind: string?): string
+	if kind == "Chair" then
+		return BuildController.DisplayName("Chair")
+	end
 	local spec = if kind then Buildings.Specs[kind] else nil
 	return if spec then spec.displayName else (kind or "")
 end
@@ -164,7 +167,11 @@ local function conditionText(code: string?): string
 		return own
 	end
 	local common = (Strings.Errors :: any)[code]
-	return if typeof(common) == "string" then common else code
+	if typeof(common) == "string" then
+		return common
+	end
+	local domain = (Strings.DomainNeedsShort :: any)[code] -- « Chairlift » -> « Télésiège » (bug du 2026-12-08)
+	return if typeof(domain) == "string" then domain else code
 end
 
 -- Objets vivants de SA station (attributs répliqués), avec leur emplacement.
@@ -204,6 +211,7 @@ local function trayInput(): BuildTrayRules.TrayInput
 		giftsPending = number(ATTR.GiftsPending),
 		slopeRefusal = status.slopeRefusal,
 		slopeNeed = status.slopeNeed,
+		chairAllowed = status.chairRefusal == nil,
 		mission = nil, -- missions de construction : à brancher (StoryController), le conseillé suit l'achat le plus utile
 	}
 end
@@ -937,8 +945,9 @@ local function decorEnded(back: boolean)
 			if st.state == "Closed" and status.mode == "Explore" and not BuildController.IsPaused() then
 				st.savedCamera = camera().CFrame
 				freeze(true)
-				st.lastTab = "Decor"
-				if not openTray("Decor", status.kind) then
+				local tab = if status.kind == "Chair" then "Slopes" else "Decor"
+				st.lastTab = tab
+				if not openTray(tab, if tab == "Decor" then status.kind else "Chair") then
 					freeze(false)
 				end
 			end
@@ -994,6 +1003,22 @@ local function enterDecor(card: Card): boolean
 	return true
 end
 
+-- 2026-12-08 : pose du télésiège depuis l'onglet Pistes (mode de pose classique, gare du bas puis gare du haut).
+local function enterChair(): boolean
+	setTrayInput(false)
+	freeze(false)
+	st.state = "DecorPlace"
+	if not BuildController.EnterDecor("Chair", { "Chair" }, decorEnded) then
+		st.state = "Tray"
+		freeze(true)
+		setTrayInput(true)
+		Feedback.Play("Refuse")
+		return false
+	end
+	renderDecor()
+	return true
+end
+
 -- ===== Actions =====
 
 local function activateCard()
@@ -1020,6 +1045,8 @@ local function activateCard()
 		enterRoutes()
 	elseif card.action == "Decor" then
 		enterDecor(card)
+	elseif card.action == "Chair" then
+		enterChair()
 	end
 end
 

@@ -12,6 +12,7 @@
 local BuildGeometry = require(script.Parent.BuildGeometry)
 local Buildings = require(script.Parent.Parent.Config.Buildings)
 local Economy = require(script.Parent.Parent.Config.Economy)
+local EconomyAlpha = require(script.Parent.Parent.Config.EconomyAlpha)
 local EconomyRules = require(script.Parent.EconomyRules)
 local SlopeRules = require(script.Parent.SlopeRules)
 local SpotRules = require(script.Parent.SpotRules)
@@ -22,7 +23,7 @@ export type Tab = "Build" | "Slopes" | "Decor"
 -- État d'une carte (couleur + pictogramme + mot, REFONTE_UI §9.2).
 export type CardState = "Available" | "TooExpensive" | "Built" | "Soon"
 -- Ce que fait la Croix sur la carte : écran 2 (emplacement), écran 2 en mode Déplacer, 3 tracés, pose de décor, rien.
-export type CardAction = "Spot" | "Move" | "Slope" | "Decor" | "None"
+export type CardAction = "Spot" | "Move" | "Slope" | "Decor" | "Chair" | "None"
 
 export type Card = {
 	id: string, -- clé stable : genre, "NewSlope" ou "Soon"
@@ -49,6 +50,7 @@ export type TrayInput = {
 	giftsPending: number,
 	slopeRefusal: string?, -- DomainRules.SlopeRefusal (nil : une nouvelle piste est permise)
 	slopeNeed: string?, -- condition manquante du domaine (affichage « Bientôt »)
+	chairAllowed: boolean?, -- 2026-12-08 : DomainRules.LiftRefusal("Chair") == nil -> carte « Télésiège » (onglet Pistes)
 	mission: string?, -- genre conseillé par la mission en cours (sinon : l'achat abordable le plus utile)
 }
 
@@ -318,10 +320,31 @@ end
 -- Onglet Pistes : « Nouvelle piste » (conseillée si permise), sinon une carte Bientôt avec la condition du domaine.
 -- (« Retracer » une piste existante : pas encore proposé, B6 partie 4.)
 function BuildTrayRules.SlopeCards(input: TrayInput): { Card }
-	local price = BuildTrayRules.SlopeFromPrice()
 	if input.phase ~= "FreeBuild" then
 		return {}
 	end
+	local cards = BuildTrayRules.SlopeOnlyCards(input)
+	-- 2026-12-08 (bug PS5 : le télésiège n'était posable nulle part à la manette) : carte « Télésiège » en tête,
+	-- conseillée quand la piste suivante attend le télésiège.
+	if input.chairAllowed == true then
+		local cost = EconomyAlpha.Chair.Cost
+		local affordable = input.cents >= cost
+		table.insert(cards, 1, {
+			id = "Chair",
+			tab = "Slopes",
+			kind = "Chair",
+			state = if affordable then "Available" else "TooExpensive",
+			action = "Chair",
+			price = cost,
+			recommended = affordable and input.slopeRefusal ~= nil,
+			freeSpots = 0,
+		})
+	end
+	return cards
+end
+
+function BuildTrayRules.SlopeOnlyCards(input: TrayInput): { Card }
+	local price = BuildTrayRules.SlopeFromPrice()
 	if input.slopeRefusal == nil then
 		return {
 			{

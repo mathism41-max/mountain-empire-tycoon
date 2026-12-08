@@ -184,6 +184,15 @@ return function(test: TestKit.TestFn)
 		local soon = BuildTrayRules.SlopeCards(capped)
 		Equal(soon[1].state, "Soon")
 		Equal(soon[1].condition, "Welcome100Skiers")
+		-- 2026-12-08 : télésiège permis -> carte « Télésiège » en tête, conseillée si la 3e piste l'attend.
+		capped.slopeNeed = "Chairlift"
+		capped.chairAllowed = true
+		local withChair = BuildTrayRules.SlopeCards(capped)
+		Equal(#withChair, 2)
+		Equal(withChair[1].id, "Chair")
+		Equal(withChair[1].action, "Chair")
+		True(withChair[1].recommended)
+		Equal(withChair[2].state, "Soon")
 	end)
 
 	test("décor : conseillé = premier abordable jamais posé ; offert = 0 € ; poser = 4 pressions", function()
