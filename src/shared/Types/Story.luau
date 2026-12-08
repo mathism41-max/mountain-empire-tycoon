@@ -74,7 +74,8 @@ export type Facts = { [string]: number }
 export type Condition = { fact: FactId, atLeast: number }
 
 -- Instant où une mission a été vue « en cours » dans CETTE session (mémoire du serveur, jamais sauvegardé : une
--- reconnexion relance les attentes `waitSeconds` et le compte `gainSkiers`). skiers = facts.Skiers à cet instant.
+-- reconnexion relance les attentes `waitSeconds`). skiers = facts.Skiers à cet instant ; U0-A : pour le compte
+-- `gainSkiers`, le point de départ SAUVEGARDÉ (StoryData.gains) prime : il survit aux reconnexions.
 export type OpenSnapshot = { at: number, skiers: number }
 
 -- Locked : prérequis non remplis ; Open : en cours (affichable) ; Done : réussie (trouvaille tirée, ou rattrapée en
@@ -91,14 +92,20 @@ export type StoryData = {
 	finds: { [string]: FindRecord }, -- mission -> trouvaille tirée (absente : mission rattrapée en silence)
 	pity: number, -- missions de suite terminées SANS argent (anti-malchance)
 	souvenirs: number, -- souvenirs déjà donnés (le prochain est le rang souvenirs + 1)
+	-- U0-A (2026-12-09) : missions « accueille N skieurs » (`gainSkiers`) EN COURS -> stats.skiersWelcomed au moment où
+	-- elles ont été vues ouvertes pour la première fois. Sauvegardé : le compte ne repart plus de zéro à la reconnexion.
+	-- Retiré dès que la mission est réussie (StoryRules.SyncGains).
+	gains: { [string]: number },
 }
 
--- Forme sur disque (compacte) : d = done, f = { [mission] = { cents, souvenir, at } }, p = pity, n = souvenirs.
+-- Forme sur disque (compacte) : d = done, f = { [mission] = { cents, souvenir, at } }, p = pity, n = souvenirs,
+-- g = gains (U0-A, absent quand vide : champ facultatif, aucun changement de version du schéma).
 export type EncodedStory = {
 	d: { [string]: number },
 	f: { [string]: { number } },
 	p: number,
 	n: number,
+	g: { [string]: number }?,
 }
 
 -- Résultat du tirage (StoryRules.DrawFind). capped : raison pour laquelle le montant a été réduit ou annulé

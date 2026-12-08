@@ -24,9 +24,11 @@
 --   une fois, en jeu seulement (pas au chargement d'un profil où il est déjà ouvert).
 -- - Chapitres 3 à 7 (docs/design/STORY_CH2_7_INTEGRATION.md) : conditions sur les grandeurs du PROFIL
 --   (Utilities/StoryFacts.Of : télésiège d'Émile, Guide, sommet, cabane, hôtel, décors, pistes, nuit, Fête, skieurs,
---   neige, garage), relues à chaque évaluation (au plus 1 s plus tard) ; attentes (`waitSeconds`) et skieurs depuis
---   l'ouverture (`gainSkiers`) mesurés EN MÉMOIRE depuis l'instant où la mission est vue « en cours » dans la session
---   (jamais sauvegardé : une reconnexion relance l'attente ; aucun champ de sauvegarde ajouté). Mission 4.2 : sonde
+--   neige, garage), relues à chaque évaluation (au plus 1 s plus tard) ; attentes (`waitSeconds`) mesurées EN MÉMOIRE
+--   depuis l'instant où la mission est vue « en cours » dans la session (une reconnexion relance l'attente). U0-A
+--   (2026-12-09) : skieurs depuis l'ouverture (`gainSkiers`) comptés depuis un point de départ SAUVEGARDÉ
+--   (story.gains, StoryRules.SyncGains, MarkDirty) : le compte ne repart plus de zéro à la reconnexion ; la mission
+--   se réussit toujours EN JEU (instant d'ouverture vu dans la session, donc avec sa trouvaille). Mission 4.2 : sonde
 --   GuideService.SetMissionProbe (rattrapage de la visite du Guide tant qu'elle est ouverte).
 -- - Lecture : attributs Player StoryChapter, StoryMissions, StoryFinds, StorySouvenirs (posés au ProfileLoaded, avant
 --   DataState = "Loaded", puis à chaque changement) ; Remote StoryEvent (affichage seulement).
@@ -236,6 +238,10 @@ local function evaluate(player: Player)
 	session.states = states
 	-- Instant d'ouverture vu dans la session (attentes et skieurs) ; oublié dès que la mission n'est plus en cours.
 	local skiers = if input.facts then input.facts.Skiers or 0 else 0
+	-- U0-A : point de départ SAUVEGARDÉ des comptes « accueille N skieurs » (survit aux reconnexions).
+	if StoryRules.SyncGains(profile.Data.story, states, skiers) then
+		PlayerDataService.MarkDirty(player)
+	end
 	for _, id in Story.Order do
 		if states[id] == "Open" then
 			if session.opened[id] == nil then
@@ -354,7 +360,8 @@ function StoryService.GetSnapshot(player: Player): { [string]: any }?
 	for _, id in Story.Order do
 		local since = session.opened[id]
 		if since then
-			table.insert(opened, `{id} depuis {input.now - since.at} s, +{skiers - since.skiers} skieurs`)
+			local gained = skiers - (StoryRules.GainBaseline(data.story, id) or since.skiers)
+			table.insert(opened, `{id} depuis {input.now - since.at} s, +{gained} skieurs`)
 		end
 	end
 	return {
@@ -408,6 +415,7 @@ function StoryService.ResetProfileForDebug(player: Player): boolean
 	local story = profile.Data.story
 	table.clear(story.done)
 	table.clear(story.finds)
+	table.clear(story.gains)
 	story.pity = 0
 	story.souvenirs = 0
 	profile.Data.stats.openSeconds = 0

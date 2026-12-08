@@ -167,6 +167,7 @@ local function v7Record(): { [string]: any }
 			},
 			pity = 1,
 			souvenirs = 1,
+			gains = {},
 		}),
 		createdAt = NOW - 10_000,
 		lastSavedAt = NOW - 60,

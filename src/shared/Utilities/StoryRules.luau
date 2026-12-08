@@ -70,7 +70,7 @@ local function isKey(value: unknown): boolean
 end
 
 function StoryRules.Empty(): StoryData
-	return { done = {}, finds = {}, pity = 0, souvenirs = 0 }
+	return { done = {}, finds = {}, pity = 0, souvenirs = 0, gains = {} }
 end
 
 -- Toutes les conditions remplies (liste vide ou absente : vrai ; grandeurs absentes : 0).
@@ -188,7 +188,9 @@ end
 
 -- Condition de réussite remplie par l'état du jeu (objectifs, vestiges, grandeurs, attente et skieurs depuis
 -- l'ouverture vue dans la session). Une mission à accusé (`ack`) n'est jamais réussie ici : seulement par AckTarget.
--- Attente ou skieurs sans instant d'ouverture (`opened`, rattrapage du chargement) : non remplie.
+-- Attente ou skieurs sans instant d'ouverture (`opened`, rattrapage du chargement) : non remplie (la mission se
+-- réussit en jeu, avec sa trouvaille). U0-A : skieurs comptés depuis le point de départ SAUVEGARDÉ
+-- (`story.gains[id]`, posé par SyncGains) s'il existe, sinon depuis l'ouverture vue dans la session.
 function StoryRules.ConditionsMet(input: EvalInput, id: string): boolean
 	local spec = Story.Missions[id]
 	if spec == nil or spec.ack ~= nil then
@@ -216,11 +218,63 @@ function StoryRules.ConditionsMet(input: EvalInput, id: string): boolean
 			return false
 		end
 		local skiers = if input.facts then input.facts.Skiers or 0 else 0
-		if spec.gainSkiers ~= nil and skiers - since.skiers < spec.gainSkiers then
+		local baseline = StoryRules.GainBaseline(input.story, id) or since.skiers
+		if spec.gainSkiers ~= nil and skiers - baseline < spec.gainSkiers then
 			return false
 		end
 	end
 	return true
+end
+
+-- ===== U0-A : compte « accueille N skieurs » sauvegardé =====
+
+-- Point de départ sauvegardé du compte de skieurs de la mission `id` (nil : aucun).
+function StoryRules.GainBaseline(story: StoryData, id: string): number?
+	local gains = story.gains
+	return if gains then gains[id] else nil
+end
+
+-- Skieurs déjà comptés pour une mission `gainSkiers` (0..gainSkiers), nil sans point de départ ni ouverture vue.
+function StoryRules.GainProgress(input: EvalInput, id: string): number?
+	local spec = Story.Missions[id]
+	if spec == nil or spec.gainSkiers == nil then
+		return nil
+	end
+	local since = if input.opened then input.opened[id] else nil
+	local baseline = StoryRules.GainBaseline(input.story, id) or (if since then since.skiers else nil)
+	if baseline == nil then
+		return nil
+	end
+	local skiers = if input.facts then input.facts.Skiers or 0 else 0
+	return math.clamp(skiers - baseline, 0, spec.gainSkiers)
+end
+
+-- Tient `story.gains` à jour (table de travail du service, modifiée ici) : mission `gainSkiers` ouverte sans point de
+-- départ -> `skiers` (stats.skiersWelcomed de maintenant) ; mission réussie ou inconnue -> retiré. Une mission
+-- verrouillée garde son point de départ (aucune perte si un état passe un instant à Locked). Renvoie true si
+-- quelque chose a changé (l'appelant marque le profil à sauvegarder).
+function StoryRules.SyncGains(story: StoryData, states: { [string]: MissionState }, skiers: number): boolean
+	local gains = story.gains
+	local changed = false
+	for id in table.clone(gains) do
+		local spec = Story.Missions[id]
+		if spec == nil or spec.gainSkiers == nil or story.done[id] ~= nil then
+			gains[id] = nil
+			changed = true
+		end
+	end
+	local start = if skiers == skiers then math.clamp(math.floor(skiers), 0, INT_MAX) else 0
+	for _, id in Story.Order do
+		local baseline = gains[id]
+		if Story.Missions[id].gainSkiers ~= nil and states[id] == "Open" and baseline == nil then
+			gains[id] = start
+			changed = true
+		elseif baseline ~= nil and baseline > start then
+			gains[id] = start -- compteur de skieurs remis à zéro (MET_Debug) : le compte repart d'ici
+			changed = true
+		end
+	end
+	return changed
 end
 
 -- Prochaine mission OUVERTE dont la condition est remplie (ordre de la Config), nil sinon. L'appelant la marque réussie
@@ -397,6 +451,19 @@ function StoryRules.Sanitize(raw: unknown): (StoryData, number)
 			then math.clamp(math.floor(source.n), 0, Limits.SchemaMaxSouvenirs)
 			else 0
 	end
+	-- U0-A : points de départ des comptes de skieurs (champ facultatif). Seulement les missions `gainSkiers` connues et
+	-- pas encore réussies (au plus une entrée par mission de la Config : taille bornée).
+	if source.g ~= nil and typeof(source.g) ~= "table" then
+		invalid += 1
+	end
+	for key, value in (if typeof(source.g) == "table" then source.g else {}) :: { [any]: any } do
+		local spec = if typeof(key) == "string" then Story.Missions[key] else nil
+		if spec ~= nil and spec.gainSkiers ~= nil and data.done[key] == nil and isInteger(value, 0, INT_MAX) then
+			data.gains[key] = value
+		else
+			invalid += 1
+		end
+	end
 	return data, invalid
 end
 
@@ -405,7 +472,12 @@ function StoryRules.Encode(data: StoryData): EncodedStory
 	for key, find in data.finds do
 		finds[key] = { find.cents, find.souvenir, find.at }
 	end
-	return { d = table.clone(data.done), f = finds, p = data.pity, n = data.souvenirs }
+	local encoded: EncodedStory = { d = table.clone(data.done), f = finds, p = data.pity, n = data.souvenirs }
+	local gains = data.gains
+	if gains ~= nil and next(gains) ~= nil then
+		encoded.g = table.clone(gains)
+	end
+	return encoded
 end
 
 -- ===== Attributs (lecture par l'interface, aucune autorité) =====
