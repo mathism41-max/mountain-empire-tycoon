@@ -32,6 +32,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -484,7 +485,25 @@ end
 
 -- Une seule file pour tout l'écran (UI/Notices) : ce module ne fait qu'afficher le message choisi, sous la carte
 -- visible s'il y en a une (« Mission réussie », chapitre…).
+-- 2026-12-08 (vidéo PS5 : message coupé des deux côtés) : AutomaticSize XY + TextWrapped mesure le texte sur UNE
+-- ligne, puis la contrainte de largeur le coupe. Largeur calculée ici (bornée), hauteur automatique : le texte passe
+-- à la ligne au lieu d'être coupé.
+local TOAST_PAD_X = 20
+local function toastWidth(text: string): number
+	local params = Instance.new("GetTextBoundsParams")
+	params.Text = text
+	params.Font = toast.FontFace
+	params.Size = toast.TextSize
+	params.Width = TOAST_MAX_W - TOAST_PAD_X * 2
+	local ok, bounds = pcall(function()
+		return TextService:GetTextBoundsAsync(params)
+	end)
+	local inner = if ok and typeof(bounds) == "Vector2" then bounds.X else TOAST_MAX_W
+	return math.clamp(math.ceil(inner) + TOAST_PAD_X * 2 + 4, 240, TOAST_MAX_W)
+end
+
 local function showToast(text: string, tone: Notices.Tone?)
+	toast.Size = UDim2.fromOffset(toastWidth(text), 0)
 	toast.Text = text
 	toast.TextColor3 = if tone == "error" then C.SignalText else C.Snow
 	toast.Visible = true
@@ -855,8 +874,8 @@ local function build(playerGui: Instance)
 		Name = "Toast",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, TOAST_TOP),
-		Size = UDim2.fromOffset(0, 0),
-		AutomaticSize = Enum.AutomaticSize.XY,
+		Size = UDim2.fromOffset(TOAST_MAX_W, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = C.Night,
 		BackgroundTransparency = 0.1,
 		FontFace = Theme.Fonts.Bold,
@@ -867,7 +886,7 @@ local function build(playerGui: Instance)
 		Text = "",
 		Visible = false,
 	}, parent) :: TextLabel
-	make("UISizeConstraint", { MinSize = Vector2.new(240, 48), MaxSize = Vector2.new(TOAST_MAX_W, 96) }, toast)
+	make("UISizeConstraint", { MinSize = Vector2.new(240, 48), MaxSize = Vector2.new(TOAST_MAX_W, 150) }, toast)
 	make("UIPadding", {
 		PaddingLeft = UDim.new(0, 20),
 		PaddingRight = UDim.new(0, 20),
