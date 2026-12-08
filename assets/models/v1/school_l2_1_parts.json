@@ -1,0 +1,166 @@
+{
+ "name": "MET_School_Annex_1",
+ "triangles": 3920,
+ "parts": {
+  "MET_School_Annex_1_Anchor": 8,
+  "MET_School_Annex_1_Bark": 24,
+  "MET_School_Annex_1_Belt_Rubber": 116,
+  "MET_School_Annex_1_Fabric": 48,
+  "MET_School_Annex_1_FabricBlue": 12,
+  "MET_School_Annex_1_Groomed_SnowShade": 20,
+  "MET_School_Annex_1_Iron": 536,
+  "MET_School_Annex_1_Light": 24,
+  "MET_School_Annex_1_Orange": 130,
+  "MET_School_Annex_1_PisteBlue": 44,
+  "MET_School_Annex_1_PisteGreen": 216,
+  "MET_School_Annex_1_RailLight_Light": 232,
+  "MET_School_Annex_1_Red": 56,
+  "MET_School_Annex_1_Rubber": 12,
+  "MET_School_Annex_1_Sign_WoodLight": 44,
+  "MET_School_Annex_1_Snow": 760,
+  "MET_School_Annex_1_SnowPack": 254,
+  "MET_School_Annex_1_SnowShade": 40,
+  "MET_School_Annex_1_Steel": 652,
+  "MET_School_Annex_1_Timber": 84,
+  "MET_School_Annex_1_White": 252,
+  "MET_School_Annex_1_Yellow": 356
+ },
+ "size_studio": [
+  40.0,
+  17.0,
+  28.0
+ ],
+ "markers": {
+  "Sign": [
+   10.2,
+   3.9,
+   -13.1
+  ],
+  "Lights_1": [
+   -8.4,
+   5.975,
+   -12.9
+  ],
+  "Lights_2": [
+   7.0,
+   5.975,
+   -12.9
+  ],
+  "Belt_0": [
+   -4.8,
+   1.25,
+   -9.2
+  ],
+  "Belt_1": [
+   -4.8,
+   1.25,
+   -7.5
+  ],
+  "Belt_2": [
+   -4.8,
+   3.25,
+   7.5
+  ],
+  "Belt_3": [
+   -4.8,
+   3.25,
+   9.6
+  ],
+  "RideStart": [
+   -4.8,
+   1.25,
+   -8.6
+  ],
+  "RideEnd": [
+   -4.8,
+   3.25,
+   9.1
+  ],
+  "Exit": [
+   -8.8,
+   2.8,
+   10.2
+  ],
+  "Queue_1": [
+   -4.8,
+   0.8,
+   -13.0
+  ],
+  "Queue_2": [
+   -4.8,
+   0.8,
+   -14.2
+  ],
+  "Lights_3": [
+   -4.8,
+   2.6,
+   -10.3
+  ],
+  "Lights_4": [
+   -4.8,
+   4.6,
+   10.6
+  ],
+  "Kids_1": [
+   -12.5,
+   1.2,
+   -4.5
+  ],
+  "Kids_2": [
+   -11.0,
+   2.067,
+   2.0
+  ],
+  "Kids_3": [
+   -14.0,
+   2.8,
+   9.5
+  ],
+  "Kids_4": [
+   -11.6,
+   0.8,
+   -10.0
+  ],
+  "Instructor": [
+   -7.6,
+   0.8,
+   -9.4
+  ],
+  "Entrance": [
+   -1.0,
+   0.8,
+   -13.2
+  ]
+ },
+ "colliders": [
+  "Hedge_1",
+  "Hedge_2",
+  "Hedge_3",
+  "Snowman",
+  "Blocks",
+  "ArchL",
+  "ArchR",
+  "SignPosts",
+  "LampPost_1",
+  "LampPost_2",
+  "Slab",
+  "MoundTop",
+  "MoundSlope",
+  "MoundBack",
+  "MoundL",
+  "MoundR",
+  "Belt_1",
+  "KerbL_1",
+  "KerbR_1",
+  "Belt_2",
+  "KerbL_2",
+  "KerbR_2",
+  "Belt_3",
+  "KerbL_3",
+  "KerbR_3",
+  "HousingBottom",
+  "HousingTop",
+  "Console"
+ ],
+ "date": "2026-12-08"
+}

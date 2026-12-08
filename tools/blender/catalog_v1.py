@@ -26,6 +26,10 @@ MODELS = {
     "hotel_1": ("Hôtel, étape 1 : rez de pierre, perron, grue à tour (chantier)", 6500, "hotel"),
     "hotel_2": ("Hôtel, étape 2 : deux étages de bois, balcons, charpente apparente", 8000, "hotel"),
     "hotel_3": ("Hôtel, étape 3 : toit enneigé, porche, enseigne vierge, valises, terrasse", 9000, "hotel"),
+    "school_l2_1": ("École niv. 2, annexe étape 1 : dalle damée, butte et 2e tapis, haies de neige, jardin des neiges", 4500, "school_l2"),
+    "school_l2_2": ("École niv. 2, annexe étape 2 : club des moniteurs (chalet blanc et bleu, enseigne vierge éclairée)", 4000, "school_l2"),
+    "hotel_l2_1": ("Hôtel niv. 2, annexe étape 1 : aile des suites (rez de pierre, 2 étages de bois à balcons, toit)", 9000, "hotel_l2"),
+    "hotel_l2_2": ("Hôtel niv. 2, annexe étape 2 : verrière du spa et salon panoramique, bains nordiques", 4500, "hotel_l2"),
 }
 
 cat_path = os.path.join(root, "assets", "models", "catalog.json")
@@ -38,7 +42,7 @@ for stem, (title, budget, slug) in MODELS.items():
         continue
     with open(pj, encoding="utf-8") as f:
         d = json.load(f)
-    fiches = sorted(glob.glob(os.path.join(root, "docs", "reports", f"import-v1-{slug}-*.md")))
+    fiches = sorted(glob.glob(os.path.join(root, "docs", "reports", f"import-v1-{slug.replace('_', '-')}-2*.md")))
     fiche = os.path.relpath(fiches[-1], os.path.join(root, "assets", "models")).replace("\\", "/") if fiches else ""
     sx, sy, sz = d["size_studio"]
     ok = d["triangles"] <= budget

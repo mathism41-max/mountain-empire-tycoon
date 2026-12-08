@@ -27,6 +27,8 @@ VILLAGE_KEYS = {
     "Cream": ("E6DCC3", "SmoothPlastic", 0.45, 0.0, True, "peinture creme des voitures du petit train"),
     "Ice": ("B4D7EC", "Ice", 0.12, 0.0, True, "glace : fontaine gelee, patinoire, bar de glace"),
     "Rope": ("9C8560", "Fabric", 0.95, 0.0, False, "corde de chanvre : echelle de corde, palan (cabane dans les arbres, V1-0)"),
+    "PaintBlue": ("2F6FD6", "Wood", 0.75, 0.0, True, "bois peint bleu des moniteurs : club des moniteurs (ecole niv. 2, V1-6)"),
+    "Water": ("3E8DAE", "Glass", 0.05, 0.0, False, "eau chaude : bassin du spa et bains nordiques (hotel niv. 2, V1-6)"),
 }
 for _k, _v in VILLAGE_KEYS.items():
     K.PALETTE.setdefault(_k, _v)

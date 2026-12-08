@@ -1,0 +1,82 @@
+{
+ "name": "MET_Hotel_Annex_1",
+ "triangles": 8312,
+ "parts": {
+  "MET_Hotel_Annex_1_Anchor": 8,
+  "MET_Hotel_Annex_1_Concrete": 424,
+  "MET_Hotel_Annex_1_Downlights_Light": 320,
+  "MET_Hotel_Annex_1_Fir": 440,
+  "MET_Hotel_Annex_1_Glass": 516,
+  "MET_Hotel_Annex_1_Iron": 276,
+  "MET_Hotel_Annex_1_Light": 24,
+  "MET_Hotel_Annex_1_Roof": 176,
+  "MET_Hotel_Annex_1_Snow": 1340,
+  "MET_Hotel_Annex_1_SnowShade": 380,
+  "MET_Hotel_Annex_1_Stone": 240,
+  "MET_Hotel_Annex_1_Timber": 684,
+  "MET_Hotel_Annex_1_WoodDark": 724,
+  "MET_Hotel_Annex_1_WoodLight": 2760
+ },
+ "size_studio": [
+  48.0,
+  42.0,
+  36.0
+ ],
+ "markers": {
+  "Lights_1": [
+   -3.9,
+   5.55,
+   -7.25
+  ],
+  "Lights_2": [
+   3.9,
+   5.55,
+   -7.25
+  ],
+  "Lights_3": [
+   0.0,
+   16.6,
+   -4.2
+  ],
+  "Lights_4": [
+   0.0,
+   26.4,
+   -4.2
+  ],
+  "Lights_5": [
+   0.0,
+   21.2,
+   -7.8
+  ],
+  "Smoke_1": [
+   -11.0,
+   39.637,
+   10.3
+  ],
+  "Smoke_2": [
+   11.0,
+   39.637,
+   10.3
+  ],
+  "Door": [
+   0.0,
+   0.0,
+   -9.2
+  ],
+  "Guest_1": [
+   -2.0,
+   0.0,
+   -9.4
+  ]
+ },
+ "colliders": [
+  "Balcony1",
+  "Balcony2",
+  "Body",
+  "Socle",
+  "Step",
+  "Roof",
+  "FrontGable"
+ ],
+ "date": "2026-12-08"
+}

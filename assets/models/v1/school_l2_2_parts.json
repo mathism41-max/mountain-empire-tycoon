@@ -1,0 +1,85 @@
+{
+ "name": "MET_School_Annex_2",
+ "triangles": 2300,
+ "parts": {
+  "MET_School_Annex_2_Anchor": 8,
+  "MET_School_Annex_2_Concrete": 124,
+  "MET_School_Annex_2_Glass": 108,
+  "MET_School_Annex_2_Iron": 124,
+  "MET_School_Annex_2_Light": 56,
+  "MET_School_Annex_2_PaintBlue": 212,
+  "MET_School_Annex_2_Picto_White": 52,
+  "MET_School_Annex_2_PisteBlue": 72,
+  "MET_School_Annex_2_Plaster": 12,
+  "MET_School_Annex_2_Roof": 100,
+  "MET_School_Annex_2_Sign_WoodLight": 44,
+  "MET_School_Annex_2_Snow": 388,
+  "MET_School_Annex_2_SnowShade": 204,
+  "MET_School_Annex_2_Stone": 120,
+  "MET_School_Annex_2_Timber": 132,
+  "MET_School_Annex_2_White": 424,
+  "MET_School_Annex_2_WoodDark": 48,
+  "MET_School_Annex_2_WoodLight": 72
+ },
+ "size_studio": [
+  40.0,
+  17.0,
+  28.0
+ ],
+ "markers": {
+  "Sign": [
+   9.8,
+   10.2,
+   -1.56
+  ],
+  "Lights_1": [
+   9.8,
+   10.65,
+   -2.2
+  ],
+  "Lights_2": [
+   9.8,
+   8.25,
+   -0.5
+  ],
+  "Lights_3": [
+   9.8,
+   5.5,
+   2.6
+  ],
+  "Picto": [
+   9.8,
+   12.3,
+   0.22
+  ],
+  "Smoke_1": [
+   5.6,
+   14.367,
+   9.1
+  ],
+  "Door": [
+   9.8,
+   0.8,
+   -2.4
+  ],
+  "Instructor_1": [
+   7.2,
+   0.8,
+   -2.8
+  ],
+  "Instructor_2": [
+   15.2,
+   0.8,
+   -2.6
+  ]
+ },
+ "colliders": [
+  "Body",
+  "Roof",
+  "Step",
+  "Canopy",
+  "Bench",
+  "SkiRack"
+ ],
+ "date": "2026-12-08"
+}

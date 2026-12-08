@@ -1,0 +1,121 @@
+{
+ "name": "MET_Hotel_Annex_2",
+ "triangles": 3500,
+ "parts": {
+  "MET_Hotel_Annex_2_Anchor": 8,
+  "MET_Hotel_Annex_2_Concrete": 92,
+  "MET_Hotel_Annex_2_FabricCream": 352,
+  "MET_Hotel_Annex_2_Fir": 168,
+  "MET_Hotel_Annex_2_GlassDark": 312,
+  "MET_Hotel_Annex_2_Iron": 472,
+  "MET_Hotel_Annex_2_Light": 96,
+  "MET_Hotel_Annex_2_Sign_WoodLight": 44,
+  "MET_Hotel_Annex_2_Snow": 416,
+  "MET_Hotel_Annex_2_SnowShade": 152,
+  "MET_Hotel_Annex_2_Stone": 96,
+  "MET_Hotel_Annex_2_Timber": 528,
+  "MET_Hotel_Annex_2_Water": 116,
+  "MET_Hotel_Annex_2_WoodDark": 280,
+  "MET_Hotel_Annex_2_WoodLight": 368
+ },
+ "size_studio": [
+  48.0,
+  42.0,
+  36.0
+ ],
+ "markers": {
+  "Sign": [
+   0.0,
+   10.3,
+   -14.91
+  ],
+  "Lights_1": [
+   -5.0,
+   6.6,
+   -10.1
+  ],
+  "Lights_2": [
+   0.0,
+   6.6,
+   -10.1
+  ],
+  "Lights_3": [
+   5.0,
+   6.6,
+   -10.1
+  ],
+  "Lights_4": [
+   0.0,
+   8.6,
+   -14.8
+  ],
+  "Seat_1": [
+   -10.8,
+   2.4,
+   -10.9
+  ],
+  "Seat_2": [
+   -8.6,
+   2.4,
+   -10.9
+  ],
+  "Seat_3": [
+   8.6,
+   2.4,
+   -10.9
+  ],
+  "Seat_4": [
+   10.8,
+   2.4,
+   -10.9
+  ],
+  "Smoke_1": [
+   -19.6,
+   7.1,
+   -8.25
+  ],
+  "Steam_1": [
+   -19.4,
+   4.0,
+   -11.0
+  ],
+  "Bather_1": [
+   -19.4,
+   2.0,
+   -11.6
+  ],
+  "Smoke_2": [
+   19.6,
+   7.1,
+   -8.25
+  ],
+  "Steam_2": [
+   19.4,
+   4.0,
+   -11.0
+  ],
+  "Bather_2": [
+   19.4,
+   2.0,
+   -11.6
+  ],
+  "Door": [
+   0.0,
+   0.0,
+   -17.2
+  ]
+ },
+ "colliders": [
+  "Deck_1",
+  "Tub_1",
+  "Stove_1",
+  "Deck_2",
+  "Tub_2",
+  "Stove_2",
+  "Veranda",
+  "GlassRoof",
+  "Step",
+  "Sign"
+ ],
+ "date": "2026-12-08"
+}

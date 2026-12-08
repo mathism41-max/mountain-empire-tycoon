@@ -2831,6 +2831,54 @@
   "preview": "assets/models/v1/hotel_sheet.png",
   "check": "OK"
  },
+ "v1_hotel_l2_1": {
+  "name": "MET_Hotel_Annex_1",
+  "title": "Hôtel niv. 2, annexe étape 1 : aile des suites (rez de pierre, 2 étages de bois à balcons, toit)",
+  "lot": "V10",
+  "family": "v1",
+  "triangles": 8312,
+  "budget": 9000,
+  "parts": 14,
+  "dims_m": [
+   13.44,
+   10.08,
+   11.76
+  ],
+  "dims_studs": [
+   48.0,
+   36.0,
+   42.0
+  ],
+  "fbx": "assets/models/v1/hotel_l2_1.fbx",
+  "blend": "assets/blender/v1/hotel_l2.blend",
+  "fiche": "../../docs/reports/import-v1-hotel-l2-2026-12-08.md",
+  "preview": "assets/models/v1/hotel_l2_sheet.png",
+  "check": "OK"
+ },
+ "v1_hotel_l2_2": {
+  "name": "MET_Hotel_Annex_2",
+  "title": "Hôtel niv. 2, annexe étape 2 : verrière du spa et salon panoramique, bains nordiques",
+  "lot": "V10",
+  "family": "v1",
+  "triangles": 3500,
+  "budget": 4500,
+  "parts": 15,
+  "dims_m": [
+   13.44,
+   10.08,
+   11.76
+  ],
+  "dims_studs": [
+   48.0,
+   36.0,
+   42.0
+  ],
+  "fbx": "assets/models/v1/hotel_l2_2.fbx",
+  "blend": "assets/blender/v1/hotel_l2.blend",
+  "fiche": "../../docs/reports/import-v1-hotel-l2-2026-12-08.md",
+  "preview": "assets/models/v1/hotel_l2_sheet.png",
+  "check": "OK"
+ },
  "v1_school_1": {
   "name": "MET_School_Building_1",
   "title": "École de ski, étape 1 : fondations, plancher, poteaux (chantier)",
@@ -2901,6 +2949,54 @@
   "blend": "assets/blender/v1/school.blend",
   "fiche": "../../docs/reports/import-v1-school-2026-12-08.md",
   "preview": "assets/models/v1/school_sheet.png",
+  "check": "OK"
+ },
+ "v1_school_l2_1": {
+  "name": "MET_School_Annex_1",
+  "title": "École niv. 2, annexe étape 1 : dalle damée, butte et 2e tapis, haies de neige, jardin des neiges",
+  "lot": "V10",
+  "family": "v1",
+  "triangles": 3920,
+  "budget": 4500,
+  "parts": 22,
+  "dims_m": [
+   11.2,
+   7.84,
+   4.76
+  ],
+  "dims_studs": [
+   40.0,
+   28.0,
+   17.0
+  ],
+  "fbx": "assets/models/v1/school_l2_1.fbx",
+  "blend": "assets/blender/v1/school_l2.blend",
+  "fiche": "../../docs/reports/import-v1-school-l2-2026-12-08.md",
+  "preview": "assets/models/v1/school_l2_sheet.png",
+  "check": "OK"
+ },
+ "v1_school_l2_2": {
+  "name": "MET_School_Annex_2",
+  "title": "École niv. 2, annexe étape 2 : club des moniteurs (chalet blanc et bleu, enseigne vierge éclairée)",
+  "lot": "V10",
+  "family": "v1",
+  "triangles": 2300,
+  "budget": 4000,
+  "parts": 18,
+  "dims_m": [
+   11.2,
+   7.84,
+   4.76
+  ],
+  "dims_studs": [
+   40.0,
+   28.0,
+   17.0
+  ],
+  "fbx": "assets/models/v1/school_l2_2.fbx",
+  "blend": "assets/blender/v1/school_l2.blend",
+  "fiche": "../../docs/reports/import-v1-school-l2-2026-12-08.md",
+  "preview": "assets/models/v1/school_l2_sheet.png",
   "check": "OK"
  },
  "v1_treehouse_1": {
