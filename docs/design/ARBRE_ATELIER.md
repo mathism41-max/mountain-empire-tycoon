@@ -1,6 +1,6 @@
 # Atelier « arbre de compétences » : que chaque achat se voie
 
-Propriétaire : game-economy-designer · Dernière mise à jour : 2026-12-09 · Statut : **support d'atelier (proposition)**. Rien n'est changé dans le jeu ni dans la Config tant que le créateur n'a pas tranché.
+Propriétaire : game-economy-designer · Dernière mise à jour : 2026-12-09 (2e passage) · Statut : **atelier tenu le 2026-12-08 (DEC-074)** ; décisions et valeurs retenues au **§6**, reportées dans `ARBRE_COMPETENCES_XP.md` v2. Les §1 à §5 restent le support de l'atelier (proposition d'origine). La Config n'est pas encore changée (travail du Lead, §6.4).
 Cadre : D11 (aucun argent direct, aucun multiplicateur vendu), DEC-045 à DEC-047 (arbre validé), **DEC-071 point 2** (la forme reste, les effets changent, atelier avec le créateur), `docs/PLAN_ULTRA.md` §0 point 2 et phase U2.
 Sources relues : `docs/design/ARBRE_COMPETENCES_XP.md`, la vraie Config `src/shared/Config/EconomyProgression.luau` (128 compétences, identiques au document), et les services qui lisent l'arbre (`VisitorService`, `CrewService`, `BoostService`, `UpgradeService`, `GroomerService`, `VillageService`).
 
@@ -290,3 +290,45 @@ Lecture :
 | 8 | **Ordre de travail** : tout l'arbre au lancement, ou lot 1 (Accueil, Remontées, Services, Pistes) au lancement puis le lot 2 ? Et la branche **Village**, verrouillée alors que le village existe : on l'ouvre maintenant ? | **Lot 1 au lancement** (≈ 35 h). **Village plus tard**, revu avec le village V2 et le même principe (objets visibles au village). |
 
 Après l'atelier : je fixe les valeurs choisies, je verse la simulation dans `tools/validation/`, je mets à jour `ARBRE_COMPETENCES_XP.md`, et le Studio Director note la décision (nouvelle DEC qui remplace les tableaux du §2.3 validés en DEC-046).
+
+---
+
+## 6. Décisions de l'atelier (DEC-074, 2026-12-08) et suite donnée (2026-12-09)
+
+### 6.1 Ce que le créateur a choisi et ce que l'économie en a fait
+| # | Choix du créateur | Suite donnée (`ARBRE_COMPETENCES_XP.md` v2) |
+|---|---|---|
+| 1 | Force **A** (même puissance, visible ; au plus +9 % de vitesse de partie) | Valeurs du §3 gardées ; simulation : **+8,3 %** au pire (§6.3). Retest sur PS5 ; si l'effet ne se sent pas, on passera à B compensé. |
+| 2 | Petits achats **A** : un petit chiffre + un objet qui apparaît | Les 112 compétences ont un chiffre et un objet fixe (§2.3 v2). |
+| 3 | Palier 6 de l'Accueil : **le saisonnier** | ACC-06 : +0,30 caissier (chiffre nouveau `CounterHelper`, plafond 0,30). |
+| 4 | Signature A après 6 achats (niveaux abaissés) ; **signature B = vrai « game changer », débloqué en montant de niveau** | Signatures A aux niveaux 10 à 26. **Les 7 signatures B sont réécrites** (§6.2) ; leurs niveaux sont des niveaux ronds (40 à 70) où l'on gagne justement les 2 ❄ de la signature. |
+| 5 | Caméra aux paliers et signatures (2 s, passable) ; repère clignotant pour les petits achats | Repris tel quel (travail ui-ux). |
+| 6 | Vitesse remplacée par des éléments de Fête tant que les skis ne sont pas débloqués (par défaut, réversible) | Aucune Vitesse dans les maillons 1 à 9 des Fêtes ; les maillons 10, 11, 13 allument leur objet pendant la Fête et ajoutent 2 skieurs à la navette de la Fête avant les skis, puis donnent **en plus** leur Vitesse (rien n'est retiré) ; le Carnet des fêtes offre une Fête avant les skis. |
+| 7 | Heure de pointe : **coup de boost de 60 s** avec gyrophare | Devient la signature B des Remontées : un **levier** à tirer soi-même (60 s, +20 % sur toutes les remontées, 4 min de repos) ; Marcel le tire (40 s) si la file dépasse 12 depuis 30 s. +20 % et non +25 % : c'est le plafond temporaire validé (§2.2). |
+| 8 | Lot 1 au lancement (Accueil, Remontées, Services, Pistes), puis les 3 autres ; Village plus tard | Le travail du Lead et de l'ui-ux ci-dessous porte sur le lot 1 ; le lot 2 garde ses effets actuels jusqu'à sa livraison (simulé : +8,3 % au pire, §6.3). |
+
+### 6.2 Les 7 signatures B « game changer » (à montrer au créateur)
+Chacune change la façon de jouer et se voit dans le monde. Aucune ne donne d'argent, aucune n'est vendue, la Fête reste ×2, les plafonds sont tenus.
+
+| Branche | Game changer (niveau) | Ce qui change pour toi | Ce que tu vois |
+|---|---|---|---|
+| Accueil | **Le car d'Émile** (40) | Tu fais venir **30 skieurs d'un coup** en sonnant la cloche du guichet, quand tu veux (toutes les 8 min) : pile au début d'une Fête, ou juste après un coup de levier. Et plus personne ne quitte la file du guichet. | le vieux car rouge d'Émile qui se gare, les skieurs qui en descendent |
+| Remontées | **Heure de pointe** (50) | Tu tires un **levier rouge** : toutes les remontées vont **+20 % plus vite pendant 60 s**, la file fond. Si tu es loin, Marcel le tire pour toi (moins longtemps). | gyrophares orange, musique rapide, chrono |
+| Services | **Service en terrasse** (70) | **Les files rapportent** : un serveur vend des chocolats aux skieurs qui attendent aux remontées, et les comptoirs servent 2 clients à la fois. | le serveur et son plateau le long des files |
+| Pistes | **Ski de nuit** (50) | **Chaque nuit devient une nocturne** : pistes éclairées et **+20 % de skieurs la nuit**. Une nuit, c'est juste le temps d'un coup de levier. | lampadaires allumés, skieurs à la frontale |
+| Équipe | **Polyvalence** (60) | **L'équipe s'organise seule** : un employé sans client court aider le poste le plus chargé, même l'embarquement d'une remontée (+5 %). | les employés qui courent d'un poste à l'autre |
+| Fêtes | **Grande Fête** (60) | **La Fête devient une course** : feux d'artifice, puis 4 lanternes dorées à ramasser dans la vallée, chacune prolonge la Fête de 15 s. | feux d'artifice, lanternes qui brillent |
+| Réputation | **Ambassadeurs** (70) | **Ta note fait venir des fans** : au-dessus de 88, chaque point de note = +1 % de skieurs (jusqu'à +5 %). Décorer et damer rapporte des skieurs qu'on voit. | fans en écharpe, banderole à chaque étoile |
+
+Elles se combinent : sonner le car au début d'une Fête, tirer le levier quand il arrive, profiter d'une nocturne. C'est le passage de « je regarde ma station » à « je mène ma station ».
+
+### 6.3 Effet sur la courbe (simulation exécutée localement le 2026-12-09)
+`py -I -X utf8 tools/validation/economy_skilltree_feel_sim.py` → **« TOUS LES CONTRÔLES PASSENT »** (12 contrôles ; détail : `ARBRE_COMPETENCES_XP.md` §4 bis).
+- Accélération de la partie par rapport à l'arbre validé : **+7,0 % (réparti) · +8,3 % (concentré)** au pire, vers 3 à 4 h ; atelier A d'origine : +7,0 % · +9,3 %. Les nouvelles signatures B ne relèvent pas la pointe ; elles ajoutent +5,3 % en fin de partie (nocturnes, ambassadeurs) et la Grande Fête au plus +3,3 % sur l'heure (dans le plafond quotidien de Fête).
+- Au lancement (lot 1 v2, lot 2 tel qu'aujourd'hui) : +6,2 % · +8,3 %.
+- 1er game changer à **1 h 52** pour une joueuse qui finit sa branche (v1 : 2 h 59) ; **5 h 19** si elle répartit ses ❄ (limite de « l'achat final de la branche », à regarder en Play).
+
+### 6.4 Travail demandé (lot 1 seulement)
+- **Lead** : Types (chiffres `CounterHelper`, `LiftRepairSpeed` ; règles `ClubShuttle`, `TrainShuttle`, `EmileBus`, `RushHour` au levier) ; Config des branches ACC, REM, SER, PIS, `SignatureLevel` v2, plafonds nouveaux, `SignatureRules` ; branchement des chiffres sans effet du lot 1 ; règles des signatures A et B du lot 1 ; objets fixes par compétence ; tests à mettre à jour (liste précise : `ARBRE_COMPETENCES_XP.md` §7.1).
+- **ui-ux** : fiche avant → après, « Prochain palier », bannière et son de palier, vue de 2 s, repère clignotant, fiche « Au bout de la branche », cloche, levier et chrono, toast « Nocturne ! », 64 textes.
+- **Économie** (en même temps que le Lead) : niveaux v2 dans `skilltree_xp_sim.py` pour garder `economy_progression_check.py` vert ; relancer `economy_skilltree_feel_sim.py`.

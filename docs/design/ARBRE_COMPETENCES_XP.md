@@ -1,6 +1,12 @@
 # Arbre de compétences, XP du joueur et chiffres des maquettes (DEC-045)
 
-Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (faisabilité, Config), ui-ux (écran de l'arbre) · Dernière mise à jour : 2026-12-07 (2e passage : DEC-047) · Statut : **validé par le créateur le 2026-12-07 (DEC-046)** ; points laissés à l'économie par DEC-047 tranchés au §3.8. Valeurs reportées dans `src/shared/Config/EconomyProgression.luau` (squelette du Lead confirmé, `Pads` et `Upgrades` remplis) ; aucun code de jeu écrit.
+Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (faisabilité, Config), ui-ux (écran de l'arbre) · Dernière mise à jour : 2026-12-09 (**version 2 : valeurs de l'atelier, DEC-074**) · Statut : forme et XP **validées par le créateur le 2026-12-07 (DEC-046)** ; points laissés à l'économie par DEC-047 tranchés au §3.8 ; **effets des 112 compétences et signatures B revus après l'atelier du 2026-12-08 (DEC-074)** : tableaux du §2.3 remplacés. **La Config n'est pas encore à jour** pour la v2 (les tests du Lead fixent les anciennes valeurs : travail listé au §7) ; elle porte toujours les valeurs v1.
+
+## Journal des versions
+| Version | Date | Changement |
+|---|---|---|
+| 1 | 2026-12-07 | Arbre de 128 compétences, XP, niveaux, cadeau du jour, boutons au sol (DEC-045 à DEC-047). |
+| **2** | **2026-12-09** | **Atelier « que chaque achat se voie » (DEC-074)** : §2.3 remplacé par les valeurs retenues (force A « même puissance » ; petits achats = un petit chiffre + un objet qui apparaît ; un **palier ◆** tous les 3 maillons ; le **saisonnier** au palier 6 de l'Accueil). Signatures A aux niveaux **10 à 26** (avant 15 à 45), signatures B aux niveaux **40 à 70** (avant 60 à 120), toujours des niveaux ronds (2 ❄ ce niveau-là : le prix d'une signature). **Les 7 signatures B deviennent des « game changers »** (§2.3 bis) : le car d'Émile, l'Heure de pointe au levier (60 s), le service en terrasse, les nocturnes, la polyvalence, la Grande Fête aux lanternes, les ambassadeurs. Vitesse des Fêtes remplacée par des éléments de Fête tant que les skis ne sont pas débloqués. Capacité des remontées sur **toutes** les remontées ; vitesse de l'Équipe sur les **3 postes**. Plafonds du §2.2 inchangés, 3 plafonds ajoutés pour des chiffres nouveaux et une ligne « signatures B » bornée. Simulation : `tools/validation/economy_skilltree_feel_sim.py` (§4 bis). Lot 1 au lancement (Accueil, Remontées, Services, Pistes) ; Équipe, Fêtes, Réputation juste après ; Village plus tard. |
 Cadre : D1 à D14, DEC-040 à DEC-045 (`docs/Decisions.md`) ; maquettes validées `docs/ui/REFONTE_UI.md` et `docs/ui/maquettes/` ; étude `docs/design/ETUDE_TYCOONS_ROBLOX.md` (ce document **remplace son §4.11** et son calendrier de 5 jours du §4.10 d).
 Simulation : `py -I -X utf8 tools/validation/skilltree_xp_sim.py` (ajouter `-v` pour le détail). **Exécutée localement le 2026-12-07 : « TOUS LES CONTRÔLES PASSENT ».**
 Contrôle de la Config : `py -I -X utf8 tools/validation/economy_progression_check.py` (relit le fichier Luau et le compare à la simulation et à la timeline v4). **Exécuté localement le 2026-12-07 : « TOUS LES CONTRÔLES PASSENT (39) ».**
@@ -12,7 +18,7 @@ Contrôle de la Config : `py -I -X utf8 tools/validation/economy_progression_che
 1. **L'XP vient de la station qui tourne** : chaque **client qui paie** donne de l'XP (1 XP, **3 XP si tu encaisses toi-même**), chaque **achat** (bouton, sous-amélioration, bâtiment, embauche), chaque **objectif**, **étoile**, **mission** et **palier de recettes**. Plus de clients = plus d'argent = plus d'XP. L'XP n'est jamais de l'argent (D11), ne s'achète pas en Robux, n'est jamais perdue.
 2. **Construire puis démolir ne rapporte rien** : l'XP d'un achat n'est donnée **qu'une fois** (règle du « record »), le décor ne paie qu'en **beauté gagnée**, la Fête ×2 ne double pas l'XP.
 3. **Niveaux** : un passage de niveau toutes les **2 min au début, 3 à 4 min ensuite, jusqu'à 10 h** ; **1 point de compétence (❄) par niveau**, +1 tous les 10 niveaux, +1 par chapitre de l'histoire.
-4. **Grand arbre : 128 compétences** en 8 branches de 16 (7 jouables + **Village** verrouillée pour plus tard), dont **16 « signatures »** qui changent la façon de jouer. Effets petits, **plafonnés par chiffre**, **aucune compétence ne donne d'argent**. Réattribution gratuite.
+4. **Grand arbre : 128 compétences** en 8 branches de 16 (7 jouables + **Village** verrouillée pour plus tard), dont **16 « signatures »** qui changent la façon de jouer. Effets petits, **plafonnés par chiffre**, **aucune compétence ne donne d'argent**. Réattribution gratuite. **v2 (DEC-074)** : chaque achat fait apparaître quelque chose dans le monde, un palier ◆ tous les 3 maillons, et la **signature B de chaque branche est un « game changer »** (§2.3 bis).
 5. **Simulé (scénario central)** : 1re compétence à **4:10** ; **niveau 6 à 10 min, 13 à 25 min, 24 à 1 h, 60 à 3 h, 168 à 10 h** ; une compétence achetée **toutes les 1,4 min** avant 25 min, puis **toutes les 3,0 à 3,7 min de 25 min à 10 h** (écart entre périodes ≤ 1,26 : **rythme constant**). Arbre complet à **6 h 48** (7 h 29 avec le Village), puis « maîtrise » (récompenses cosmétiques sans fin).
 6. **Tous les « ? » des maquettes ont une valeur** (§3) : cadeau du jour sur 7 jours, plafonds des boosts, boutons au sol, sous-améliorations, employés, patience. Tableau unique pour le code au §3.7.
 
@@ -83,23 +89,23 @@ Origine de l'XP simulée (scénario central) : **sur 25 min** achats 37 %, clien
 | Partie | Compétences | Coût | Condition |
 |---|---|---|---|
 | Étage I (petites, fréquentes) | 1 à 6 | **1 ❄** | branche ouverte |
-| **Signature A** | SA | **2 ❄** | compétence 6 de la branche + niveau propre à la branche (15 à 50) |
+| **Signature A** | SA | **2 ❄** | compétence 6 de la branche + niveau propre à la branche (**10 à 26**, v2 ; Village 50) |
 | Étage II | 7 à 11 | **1 ❄** | niveau ≥ 10 |
 | Étage III | 12 à 14 | **1 ❄** | niveau ≥ 30 |
-| **Signature B** (sommet, étoile) | SB | **2 ❄** | compétence 14 + niveau propre à la branche (60 à 130) |
+| **Signature B** (sommet, étoile, « game changer ») | SB | **2 ❄** | compétence 14 + niveau propre à la branche (**40 à 70**, v2, toujours un niveau rond : on y gagne 2 ❄ ; Village 130) |
 
 - **Points pour tout l'arbre** : 126 ❄ (7 branches) + 18 ❄ (Village) = **144 ❄**.
 - **Ouverture des branches, une à la fois** (on ne montre pas 128 cases à un débutant) :
 
 | Branche (nom court à l'écran) | S'ouvre au niveau | Simulé (central) | Signature A / B au niveau |
 |---|---|---|---|
-| Accueil et guichet (**Accueil**) | 3 | 4:10 | 15 / 60 |
-| Remontées (**Remontées**) | 5 | 8:35 | 20 / 70 |
-| Restauration et petits endroits (**Services**) | 7 | 10:35 | 30 / 90 |
-| Pistes et neige (**Pistes**) | 10 | 15:00 | 25 / 80 |
-| Équipe (**Équipe**) | 13 | 21:50 | 35 / 100 |
-| Événements et Fête (**Fêtes**) | 16 | 33:15 | 40 / 110 |
-| Réputation et Guide des Neiges (**Réputation**) | 20 | 47:10 | 45 / 120 |
+| Accueil et guichet (**Accueil**) | 3 | 4:10 | **10 / 40** (v1 : 15 / 60) |
+| Remontées (**Remontées**) | 5 | 8:35 | **14 / 50** (v1 : 20 / 70) |
+| Restauration et petits endroits (**Services**) | 7 | 10:35 | **14 / 70** (v1 : 30 / 90) |
+| Pistes et neige (**Pistes**) | 10 | 15:00 | **16 / 50** (v1 : 25 / 80) |
+| Équipe (**Équipe**) | 13 | 21:50 | **18 / 60** (v1 : 35 / 100) |
+| Événements et Fête (**Fêtes**) | 16 | 33:15 | **22 / 60** (v1 : 40 / 110) |
+| Réputation et Guide des Neiges (**Réputation**) | 20 | 47:10 | **26 / 70** (v1 : 45 / 120) |
 | Village de montagne (**Village**) | quand le village existe (DEC-043) | — | 50 / 130 |
 
   Vers 10 min, le joueur voit exactement les **3 branches de la maquette** (Accueil, Remontées, Services).
@@ -112,171 +118,217 @@ Effets petits et bornés : chaque chiffre a un plafond que l'arbre entier ne dé
 
 | Chiffre | Total de l'arbre | Plafond |
 |---|---|---|
-| Arrivées de skieurs | +26 % (Accueil 18, Pistes 4, Réputation 4) | **+30 %** |
-| Vitesse d'encaissement des employés (guichet) | +34 % (Accueil 16, Équipe 18) | **+35 %** |
+| Arrivées de skieurs | v2 : +30 % (Accueil 20, Pistes 4, Réputation 6) ; v1 : +26 % | **+30 %** |
+| Vitesse d'encaissement des employés (guichet) | v2 : +30 % (Accueil 12, Équipe 18) ; v1 : +34 % | **+35 %** |
+| Vitesse des employés de la location et de la buvette (v2 : l'Équipe vaut pour les 3 postes) | +18 % (Équipe) | **+35 %** |
+| **Le saisonnier** (v2, chiffre nouveau `CounterHelper`) : un 2e personnage au guichet | 0,30 caissier (ACC-06) | **0,30** |
 | Patience au guichet | +35 s (Accueil 25, Équipe 10) | **+40 s** |
-| Capacité des remontées (permanente) | +18 % | **+25 %** ; +20 % temporaire (Heure de pointe) |
+| Capacité des remontées (permanente) | v2 : +12 % sur **toutes** les remontées (v1 : +18 % sur le téléski seul) ; + 5 % sur la plus chargée avec la Polyvalence | **+25 %** ; +20 % temporaire (Heure de pointe) |
+| **Pannes réparées plus vite** (v2, chiffre nouveau `LiftRepairSpeed`) | −50 % de durée (REM-12) | **−50 %** |
 | Patience dans les files des remontées | +30 s | **+40 s** |
 | Remise sur les sous-améliorations, par famille (remontées · services · qualités d'employés) | −15 % · −15 % · −11 % | **−15 %** par famille ; embauche −10 % |
 | Part des clients : buvette · petits endroits · pack de location | +11 · +7 · +3 points | **+12 points** chacun |
 | Prix payés par les clients : buvette · location · petits endroits | +5 % · +2 % · +3 % | **+10 %** chacun |
 | Usure de la neige | −30 % | **−30 %** |
 | Vitesse de la dameuse | +20 % | **+25 %** |
-| Note des pistes (critère « pistes ») | +4 | **+5** |
-| Satisfaction générale | +6 (Réputation 4, Remontées 1, Équipe 1) | **+6** ; +2 temporaire pendant une Fête |
+| Note des pistes (critère « pistes ») | v2 : +5 (v1 : +4) | **+5** |
+| Satisfaction générale | +6 (v2 : Réputation 3, Remontées 1, Pistes 1, Équipe 1) | **+6** ; +2 temporaire pendant une Fête |
 | Vitesse de montée de la réputation | +20 % | **+20 %** |
 | Beauté | +10 % | **+10 %** |
 | Durée d'une Fête · durée du boost Vitesse | +60 s · +2 min | **+60 s · +2 min** |
 | Stock de boosts · Fêtes gratuites par jour · plafond quotidien de Fête | +2 · +1 · +10 min | **+2 · +1 · +10 min** |
+| **Navette de la Fête** (v2, chiffre nouveau `PartyShuttleExtra`) | 4 skieurs (EVE-03) + 4 (EVE-12) + 3 × 2 avant les skis | **+10** skieurs en plus des 4 |
+| **Signatures B** (v2, §2.3 bis) : effets bornés **hors plafonds permanents**, comme l'étaient l'Heure de pointe, Encaisser à deux et les Ambassadeurs en v1 | car d'Émile 30 skieurs regroupés (0 en moyenne) · levier +20 % 60 s toutes les 5 min · ventes dans les files 12/min · nocturne +20 % d'arrivées la nuit · ambassadeurs +5 % d'arrivées · lanternes +60 s par Fête | chacun à sa borne ; jamais d'argent direct ; la Fête reste ×2 |
 | Village : arrivées du village | +24 % | **+25 %** |
 | Village (provisoire, DEC-047) : part des boutiques · marche village → pistes · satisfaction · satisfaction pendant une Fête · beauté | +10 points · −10 % · +1 · +2 · +5 % | **+12 points · −15 % · +3 · +2 · +10 %** (alignés sur les chiffres voisins) |
 
 Aucun chiffre « argent gagné », « XP gagnée » ou « multiplicateur de la Fête » n'existe dans l'arbre (la Fête reste ×2, jamais ×3).
 
-### 2.3 Les branches
-Format : n° · nom · effet. Les signatures (★) sont en gras.
+### 2.3 Les branches (v2, valeurs retenues après l'atelier, DEC-074)
+Format : n° · nom · **effet** (le chiffre pour la Config) · **ce qu'on voit** (l'objet fixe qui apparaît avec la compétence et disparaît si l'on rend ses ❄, D2). ◆ = **palier** (maillons 3, 6, 9, 12 : vue de 2 s sur l'endroit, passable, DEC-074 point 5 ; les petits achats ont un repère qui clignote). ★ = signature (2 ❄). La fiche montre l'avant → après en unités du jeu (ARBRE_ATELIER §2). Les noms v1 sont gardés ; certains changent de place. Les chiffres marqués « (sans effet aujourd'hui) » dans l'atelier doivent être **branchés** par le Lead (§7).
 
-**Accueil et guichet** (icône guichet, s'ouvre au niveau 3)
-| n° | Compétence | Effet |
-|---|---|---|
-| ACC-01 | Bouche-à-oreille | +2 % d'arrivées |
-| ACC-02 | Accueil chaleureux | patience au guichet +10 s |
-| ACC-03 | Navette du ski-club (fiche de la maquette : « Accueil · 3 », condition « Accueil 2 acquis ») | +3 % d'arrivées · **1 ❄** |
-| ACC-04 | Monnaie préparée | encaissement des employés du guichet +4 % |
-| ACC-05 | Affiches au col | +2 % d'arrivées |
-| ACC-06 | Banc de la file | patience au guichet +5 s |
-| **ACC-SA ★** | **Car du week-end** (niv. 15) | toutes les 12 min de station ouverte, un car de 8 skieurs arrive d'un coup (toast « Un car arrive ! ») : des vagues à servir |
-| ACC-07 | Forfaits à la journée | encaissement +4 % |
-| ACC-08 | Panneaux sur la route | +2 % d'arrivées |
-| ACC-09 | Thé offert dans la file | patience +10 s |
-| ACC-10 | Office du tourisme | +3 % d'arrivées |
-| ACC-11 | Deuxième file | encaissement +4 % |
-| ACC-12 | Navette de la gare | +3 % d'arrivées |
-| ACC-13 | Accueil en plusieurs langues | +3 % d'arrivées |
-| ACC-14 | Bornes de forfaits | encaissement +4 % |
-| **ACC-SB ★** | **La file d'Émile** (niv. 60) | un client dans la file du guichet **ne repart plus jamais sans payer** |
+**Accueil et guichet** (icône guichet, s'ouvre au niveau 3 ; lot 1)
+| n° | Compétence | Effet | Ce qu'on voit |
+|---|---|---|---|
+| ACC-01 | Accueil chaleureux | patience au guichet +10 s | un banc et une lanterne allumée dans la file ; Léa salue |
+| ACC-02 | Affiches au col | arrivées +2 % | 3 affiches colorées sur la route d'arrivée |
+| ACC-03 ◆ | Navette du ski-club | arrivées +6 %, **livrées par groupes** (au moins 3 skieurs, au plus un passage toutes les 2 min) | un minibus dépose un groupe au parking |
+| ACC-04 | Monnaie préparée | encaissement du guichet +3 % | la caisse s'ouvre plus vite, les pièces brillent |
+| ACC-05 | Thé offert dans la file | patience au guichet +10 s | un thermos fumant au bout de la file |
+| ACC-06 ◆ | **Le saisonnier** (DEC-074 point 3) | **+0,30 caissier** au guichet (`CounterHelper`) | un jeune saisonnier encaisse à côté de Léa ; la file fond à vue |
+| **ACC-SA ★** | **Car du week-end** (niv. **10**) | un autocar de **10 skieurs toutes les 10 min** de station ouverte (+1 skieur/min en moyenne, par vagues) | l'autocar bleu, toast « Un car arrive ! » |
+| ACC-07 | Panneaux sur la route | arrivées +2 % | panneaux bleus le long de la route |
+| ACC-08 | Forfaits à la journée | encaissement +3 % | un présentoir de forfaits sur le comptoir |
+| ACC-09 ◆ | Office du tourisme | arrivées +4 % (la navette passe plus souvent) | un kiosque en bois avec drapeau au parking |
+| ACC-10 | Bornes de forfaits | encaissement +3 % | 2 bornes lumineuses à côté du guichet |
+| ACC-11 | Accueil en plusieurs langues | arrivées +2 % | 4 petits drapeaux au-dessus du guichet |
+| ACC-12 ◆ | Navette de la gare | arrivées +4 %, par groupes | un 2e véhicule (bus jaune) dessert la station |
+| ACC-13 | Deuxième file | encaissement +3 % | une 2e rangée de barrières : la file se coupe en deux |
+| ACC-14 | Banc chauffé | patience au guichet +5 s | un banc avec des braises |
+| **ACC-SB ★** | **Le car d'Émile** (niv. **40**) | game changer, §2.3 bis | le vieux car rouge d'Émile et la cloche du guichet |
 
-**Remontées** (icône perche, niveau 5)
-| n° | Compétence | Effet |
-|---|---|---|
-| REM-01 | Perches bien réglées | capacité +2 % |
-| REM-02 | Musique au départ | patience en file +10 s |
-| REM-03 | Graissage régulier | sous-améliorations des remontées −3 % |
-| REM-04 | Pisteur au départ | capacité +3 % |
-| REM-05 | Abri de file | patience en file +10 s |
-| REM-06 | Câbles contrôlés | capacité +2 % |
-| **REM-SA ★** | **Files partagées** (niv. 20) | quand la file d'une remontée est 2 fois plus longue que celle d'une autre remontée du secteur, les skieurs suivants vont vers la moins chargée (panneau au départ) |
-| REM-07 | Moteurs révisés | capacité +3 % |
-| REM-08 | Plans d'Émile | sous-améliorations des remontées −4 % |
-| REM-09 | Gare chauffée d'Émile | patience en file +10 s |
-| REM-10 | Sièges rembourrés | satisfaction +1 |
-| REM-11 | Commande électronique | capacité +4 % |
-| REM-12 | Achats en gros | sous-améliorations des remontées −4 % |
-| REM-13 | Équipe de maintenance | capacité +4 % |
-| REM-14 | Pièces d'avance | sous-améliorations des remontées −4 % |
-| **REM-SB ★** | **Heure de pointe** (niv. 70) | une remontée dont la file dépasse 12 skieurs accélère de +20 % jusqu'à ce que la file retombe à 4 |
+Totaux : arrivées +20 %, guichet +12 % + le saisonnier, patience +25 s.
 
-**Restauration et petits endroits** (icône tasse, niveau 7)
-| n° | Compétence | Effet |
-|---|---|---|
-| SER-01 | Chocolat bien chaud | part de la buvette +2 points |
-| SER-02 | Skis bien fartés | prix de la location +2 % |
-| SER-03 | Casiers bien rangés | part des petits endroits +2 points |
-| SER-04 | Crêpes au sucre | prix de la buvette +2 % |
-| SER-05 | Terrasse au soleil | part de la buvette +2 points |
-| SER-06 | Fournisseurs de la vallée | sous-améliorations buvette, location, petits endroits −5 % |
-| **SER-SA ★** | **Plat du jour** (niv. 30) | la buvette affiche un plat qui change à chaque session (soupe, gaufre, vin chaud) : part de la buvette +5 points, ardoise visible devant la buvette |
-| SER-07 | Photo souvenir | part des petits endroits +2 points |
-| SER-08 | Pack casque et bâtons | part du pack de location +3 points |
-| SER-09 | Vin chaud maison | prix de la buvette +3 % |
-| SER-10 | Banc chauffant | part de la buvette +2 points |
-| SER-11 | Remises fournisseurs | sous-améliorations des services −5 % |
-| SER-12 | Luge du soir | part des petits endroits +3 points |
-| SER-13 | Recettes d'Émile | prix des petits endroits +3 % |
-| SER-14 | Achats groupés | sous-améliorations des services −5 % |
-| **SER-SB ★** | **Service en terrasse** (niv. 90) | la buvette et les petits endroits servent 2 clients à la fois (débit des comptoirs ×2, employés compris) |
+**Remontées** (icône perche, niveau 5 ; lot 1). La capacité vaut pour **toutes** les remontées, télésiège compris.
+| n° | Compétence | Effet | Ce qu'on voit |
+|---|---|---|---|
+| REM-01 | Perches bien réglées | capacité +1 % | perches repeintes aux couleurs de la station |
+| REM-02 | Musique au départ | patience en file +10 s | un haut-parleur et des notes de musique au-dessus de la file |
+| REM-03 ◆ | Pisteur au départ | capacité +3 % | un pisteur aide les skieurs à prendre la perche |
+| REM-04 | Graissage régulier | pastilles des remontées −3 % | bidon d'huile, poulies qui brillent, prix barrés sur les plaques |
+| REM-05 | Abri de file | patience en file +10 s | un toit en bois au-dessus de la file |
+| REM-06 ◆ | Moteurs révisés | capacité +3 % | le moteur sonne plus aigu ; perches plus serrées |
+| **REM-SA ★** | **Files partagées** (niv. **14**) | quand une file est 2 fois plus longue que celle d'une autre remontée, les skieurs suivants vont vers la moins chargée | panneau au départ « Télésiège 2 min · Téléski 5 min » |
+| REM-07 | Câbles contrôlés | capacité +1 % | un technicien sur un pylône |
+| REM-08 | Plans d'Émile | pastilles −4 % | les plans d'Émile affichés dans la cabane |
+| REM-09 ◆ | Commande électronique | capacité +2 % | un écran lumineux dans la cabane du téléski |
+| REM-10 | Sièges rembourrés | satisfaction +1 | coussins rouges sur le télésiège |
+| REM-11 | Achats en gros | pastilles −4 % | caisses de pièces au pied du pylône |
+| REM-12 ◆ | Équipe de maintenance | capacité +2 % et **pannes réparées 2 fois plus vite** (`LiftRepairSpeed` 0,5 ; pannes de DEC-071) | 2 mécaniciens et leur cabane |
+| REM-13 | Gare chauffée d'Émile | patience en file +10 s | fumée de la cheminée de la gare |
+| REM-14 | Pièces d'avance | pastilles −4 % | un râtelier de pièces neuves |
+| **REM-SB ★** | **Heure de pointe** (niv. **50**) | game changer, §2.3 bis | levier rouge et gyrophares à chaque gare |
 
-**Pistes et neige** (icône dameuse, niveau 10)
-| n° | Compétence | Effet |
-|---|---|---|
-| PIS-01 | Balisage soigné | note des pistes +1 |
-| PIS-02 | Neige tassée | usure de la neige −5 % |
-| PIS-03 | Dameuse rodée | dameuse +5 % de vitesse |
-| PIS-04 | Pistes damées | +2 % d'arrivées |
-| PIS-05 | Filets et matelas | note des pistes +1 |
-| PIS-06 | Neige du matin | usure −5 % |
-| **PIS-SA ★** | **Neige de culture** (niv. 25) | la neige d'une piste ne descend jamais sous l'état « Bonne » : l'entretien n'est plus jamais urgent |
-| PIS-07 | Dameuse chauffée | dameuse +5 % |
-| PIS-08 | Pistes élargies | note des pistes +1 |
-| PIS-09 | Canons d'appoint | usure −5 % |
-| PIS-10 | Panorama noté | +2 % d'arrivées |
-| PIS-11 | Bosses sculptées | note des pistes +1 |
-| PIS-12 | Dameuse à treuil | dameuse +10 % |
-| PIS-13 | Neige d'altitude | usure −10 % |
-| PIS-14 | Canons sur les crêtes | usure −5 % |
-| **PIS-SB ★** | **Ski de nuit** (niv. 80) | les pistes restent ouvertes la nuit avec les lampadaires allumés : les arrivées de nuit égalent celles du jour. **Dépend du cycle jour-nuit** (backlog) ; sans lui, effet de repli : +3 % d'arrivées (dans le plafond) |
+Totaux : capacité +12 % (toutes remontées), patience en file +30 s, remises −15 %, satisfaction +1.
 
+**Restauration et petits endroits** (icône tasse, niveau 7 ; lot 1). Totaux identiques à la v1 ; ordre et objets nouveaux.
+| n° | Compétence | Effet | Ce qu'on voit |
+|---|---|---|---|
+| SER-01 | Chocolat bien chaud | part de la buvette +2 points | de la vapeur au-dessus des tasses |
+| SER-02 | Skis bien fartés | prix de la location +2 % | des skis qui brillent sur le râtelier |
+| SER-03 ◆ | Terrasse au soleil | part de la buvette +3 points | 2 tables et des parasols ; des skieurs s'assoient, tasse en main |
+| SER-04 | Crêpes au sucre | prix de la buvette +2 % | panneau « Crêpes » et crêpière fumante |
+| SER-05 | Casiers bien rangés | part des petits endroits +2 points | casiers repeints et numérotés |
+| SER-06 ◆ | Photo souvenir | part des petits endroits +3 points | un photographe au point photo, avec un flash |
+| **SER-SA ★** | **Plat du jour** (niv. **14**) | part de la buvette +5 points | une ardoise devant la buvette, le plat change à chaque session |
+| SER-07 | Fournisseurs de la vallée | pastilles des services −5 % | un petit camion de livraison derrière la buvette |
+| SER-08 | Pack casque et bâtons | part du pack de location +3 points | des casques alignés sur une étagère |
+| SER-09 ◆ | Vin chaud maison | prix de la buvette +3 % | un chaudron fumant, une guirlande allumée le soir |
+| SER-10 | Banc chauffant | part de la buvette +1 point | un banc avec des braises sur la terrasse |
+| SER-11 | Remises fournisseurs | pastilles −5 % | un tampon « Remise » sur les factures |
+| SER-12 ◆ | Luge du soir | prix des petits endroits +3 % | des lanternes le long de la piste de luge, allumées la nuit |
+| SER-13 | Recettes d'Émile | part des petits endroits +2 points | le carnet d'Émile ouvert sur le comptoir |
+| SER-14 | Achats groupés | pastilles −5 % | des palettes de caisses derrière la buvette |
+| **SER-SB ★** | **Service en terrasse** (niv. **70**) | game changer, §2.3 bis | un serveur d'Émile avec son plateau, sur la terrasse et le long des files |
 
-**Équipe** (icône deux silhouettes, niveau 13)
-| n° | Compétence | Effet |
-|---|---|---|
-| EQU-01 | Tablier neuf | vitesse des employés +2 % |
-| EQU-02 | Formation express | qualités des employés −3 % |
-| EQU-03 | Pause chocolat | vitesse +3 % |
-| EQU-04 | Badge du personnel | patience à tous les postes +5 s |
-| EQU-05 | Rotation des postes | vitesse +2 % |
-| EQU-06 | Uniformes d'Émile | satisfaction +1 |
-| **EQU-SA ★** | **Encaisser à deux** (niv. 35) | quand le joueur sert à côté d'un employé, l'employé va +25 % plus vite (hors plafond, seulement pendant que le joueur sert) |
-| EQU-07 | Caisse rapide | vitesse +3 % |
-| EQU-08 | Recrutement au village | prix d'embauche −10 % |
-| EQU-09 | Tutorat | qualités −4 % |
-| EQU-10 | Repas du personnel | vitesse +2 % |
-| EQU-11 | Esprit d'équipe | patience à tous les postes +5 s |
-| EQU-12 | Logement du personnel | vitesse +3 % |
-| EQU-13 | Plans de formation | qualités −4 % |
-| EQU-14 | Maîtres du métier | vitesse +3 % |
-| **EQU-SB ★** | **Polyvalence** (niv. 100) | un employé sans client depuis 10 s va aider le poste le plus chargé de sa zone |
+Totaux : buvette +11 points, petits endroits +7, pack +3, prix +5 % / +2 % / +3 %, remises −15 %.
 
-**Événements et Fête** (icône fanion, niveau 16)
-| n° | Compétence | Effet |
-|---|---|---|
-| EVE-01 | Fanions de fête | Fête +15 s |
-| EVE-02 | Chaussures légères | boost Vitesse +30 s |
-| EVE-03 | Clochettes | Fête +15 s |
-| EVE-04 | Annonce au micro | au début de chaque Fête, une navette de 4 skieurs arrive |
-| EVE-05 | Lampions | boost Vitesse +30 s |
-| EVE-06 | Musique d'ambiance | pendant une Fête, satisfaction +2 |
-| **EVE-SA ★** | **Fête du samedi** (niv. 40) | +1 Fête gratuite par jour réel (à la 1re connexion du jour) ; plafond quotidien de Fête +5 min |
-| EVE-07 | Feux de Bengale | Fête +15 s |
-| EVE-08 | Carnet des fêtes | un objectif sur trois donne en plus un boost Vitesse |
-| EVE-09 | Grand bal | Fête +15 s |
-| EVE-10 | Calendrier des fêtes | stock de boosts +2 |
-| EVE-11 | Moniteurs déguisés | pendant une Fête, patience au guichet +10 s (temporaire, dans le plafond de 40 s) |
-| EVE-12 | Feu de camp | boost Vitesse +60 s |
-| EVE-13 | Retraite aux flambeaux | une descente aux flambeaux pendant chaque Fête (spectacle, aucun chiffre) |
-| EVE-14 | Festival d'hiver | chaque nouvelle étoile donne une Fête gratuite |
-| **EVE-SB ★** | **Grande Fête** (niv. 110) | une fois par jour réel, une Fête devient « Grande Fête » : 6 min, feux d'artifice, toujours ×2 ; plafond quotidien +5 min |
+**Pistes et neige** (icône dameuse, niveau 10 ; lot 1)
+| n° | Compétence | Effet | Ce qu'on voit |
+|---|---|---|---|
+| PIS-01 | Balisage soigné | note des pistes +1 | des jalons orange le long de la piste d'Émile |
+| PIS-02 | Neige tassée | usure de la neige −5 % | la piste brille un peu plus |
+| PIS-03 ◆ | Dameuse rodée | dameuse +10 % | phares et gyrophare sur la dameuse, trace plus nette |
+| PIS-04 | Pistes damées | arrivées +2 % | un panneau « Pistes damées ce matin » |
+| PIS-05 | Filets et matelas | note des pistes +1 | filets rouges au bord, matelas autour des pylônes |
+| PIS-06 ◆ | Canons d'appoint | usure −10 % | 2 canons à neige qui soufflent le matin et la nuit |
+| **PIS-SA ★** | **Neige de culture** (niv. **16**) | la neige ne descend jamais sous « Damée » (60) | les canons couvrent toute la piste |
+| PIS-07 | Dameuse chauffée | dameuse +5 % | de la fumée à l'échappement de la dameuse |
+| PIS-08 | Pistes élargies | note des pistes +1 | les jalons s'écartent, la piste est plus large |
+| PIS-09 ◆ | Panorama noté | arrivées +2 % et note des pistes +1 | une table d'orientation au sommet |
+| PIS-10 | Neige du matin | usure −5 % | traces fraîches de damage le matin |
+| PIS-11 | Dameuse à treuil | dameuse +5 % | un treuil sur la dameuse dans la pente |
+| PIS-12 ◆ | Canons sur les crêtes | usure −10 % | des canons sur la crête, panaches visibles de loin |
+| PIS-13 | Bosses sculptées | note des pistes +1 | un champ de bosses au bord de la piste |
+| PIS-14 | Pisteur-secouriste | satisfaction +1 | un pisteur en rouge patrouille sur la piste |
+| **PIS-SB ★** | **Ski de nuit** (niv. **50**) | game changer, §2.3 bis (le repli « +3 % sans cycle jour-nuit » est retiré : le cycle existe) | lampadaires sur toutes les pistes, skieurs à la frontale |
 
-**Réputation et Guide des Neiges** (icône étoile, niveau 20)
-| n° | Compétence | Effet |
-|---|---|---|
-| REP-01 | Livre d'or | réputation +4 % plus vite |
-| REP-02 | Sourire de Marcel | satisfaction +1 |
-| REP-03 | Bulles claires | les bulles des skieurs montrent le problème principal 2 fois plus souvent (lisibilité, aucun chiffre) |
-| REP-04 | Toilettes propres | satisfaction +1 |
-| REP-05 | Avis des habitués | réputation +4 % |
-| REP-06 | Plan des pistes | satisfaction +1 |
-| **REP-SA ★** | **Carnet du Guide** (niv. 45) | 10 min avant chaque passage du Guide des Neiges, ses 3 critères s'affichent (préparer sa station). Dépend du Guide des Neiges (alpha) |
-| REP-07 | Panneau des records | réputation +4 % |
-| REP-08 | Photographe | +2 % d'arrivées |
-| REP-09 | Accueil des familles | satisfaction +1 |
-| REP-10 | Réponses aux avis | réputation +4 % |
-| REP-11 | Station photogénique | beauté +5 % |
-| REP-12 | Label « Station familiale » | +2 % d'arrivées |
-| REP-13 | Vitrine d'Émile | beauté +5 % |
-| REP-14 | Critiques élogieuses | réputation +4 % |
-| **REP-SB ★** | **Ambassadeurs** (niv. 120) | chaque nouvelle étoile amène +10 % d'arrivées pendant 10 min (temporaire, hors plafond permanent) |
+Totaux : note des pistes +5, usure −30 %, dameuse +20 %, arrivées +4 %, satisfaction +1.
 
+**Équipe** (icône deux silhouettes, niveau 13 ; lot 2, juste après le lancement). La vitesse vaut pour les **3 postes** (guichet, location, buvette) ; au guichet, plafond commun avec l'Accueil (35 %).
+| n° | Compétence | Effet | Ce qu'on voit |
+|---|---|---|---|
+| EQU-01 | Tablier neuf | vitesse +1 % | tous les employés en tablier aux couleurs de la station |
+| EQU-02 | Formation express | qualités des employés −3 % | un tableau « Formation » dans le chalet |
+| EQU-03 ◆ | Pause chocolat | vitesse +4 % | un coin pause derrière le guichet ; les employés reviennent en courant |
+| EQU-04 | Badge du personnel | patience à tous les postes +5 s | un badge doré sur chaque employé |
+| EQU-05 | Rotation des postes | vitesse +1 % | un planning affiché derrière le comptoir |
+| EQU-06 ◆ | Uniformes d'Émile | vitesse +3 % et satisfaction +1 | tout le personnel en veste rouge d'Émile |
+| **EQU-SA ★** | **Encaisser à deux** (niv. **18**) | quand le joueur sert à côté d'un employé, l'employé va +25 % plus vite (hors plafond, pendant le service) | un « check » de la main entre vous deux |
+| EQU-07 | Recrutement au village | embauche −10 % | une affiche « On embauche ! » au village |
+| EQU-08 | Caisse rapide | vitesse +1 % | un tiroir-caisse neuf qui claque |
+| EQU-09 ◆ | Repas du personnel | vitesse +4 % | une table du personnel près du chalet, à midi |
+| EQU-10 | Tutorat | qualités −4 % | un ancien montre les gestes à un jeune |
+| EQU-11 | Esprit d'équipe | patience à tous les postes +5 s | photo d'équipe accrochée au guichet |
+| EQU-12 ◆ | Logement du personnel | vitesse +3 % | un petit chalet du personnel |
+| EQU-13 | Maîtres du métier | vitesse +1 % | un médaillon « Maître » sur les plus anciens |
+| EQU-14 | Plans de formation | qualités −4 % | un classeur de plans sur le bureau |
+| **EQU-SB ★** | **Polyvalence** (niv. **60**) | game changer, §2.3 bis | les employés courent d'un poste à l'autre |
+
+Totaux : vitesse +18 % (3 postes), remises −11 %, embauche −10 %, patience +10 s, satisfaction +1.
+
+**Événements et Fête** (icône fanion, niveau 16 ; lot 2). Chaque compétence ajoute un élément au spectacle de la Fête ; aucune ne change le ×2. **Vitesse (DEC-074 point 6, par défaut, réversible)** : aucun boost Vitesse dans les maillons 1 à 9 ; les 3 maillons à Vitesse (10, 11, 13) donnent **un élément de Fête tant que les skis ne sont pas débloqués** (leur objet s'allume pendant la Fête et la navette de la Fête amène 2 skieurs de plus) ; dès les skis, ils donnent **en plus** leur temps de Vitesse. Rien n'est retiré au passage des skis. Le Carnet des fêtes (EVE-08) offre une **Fête** avant les skis, une Vitesse après.
+| n° | Compétence | Effet | Ce qu'on voit |
+|---|---|---|---|
+| EVE-01 | Fanions de fête | Fête +15 s | des fanions sur le front de neige pendant la Fête |
+| EVE-02 | Clochettes | Fête +15 s | des clochettes sonnent au lancement de la Fête |
+| EVE-03 ◆ | Annonce au micro | au début de chaque Fête, une navette de 4 skieurs | une voix : « C'est la Fête ! » ; la navette arrive |
+| EVE-04 | Lampions | Fête +15 s | des lampions allumés pendant la Fête et la nuit |
+| EVE-05 | Musique d'ambiance | satisfaction +2 pendant la Fête | une enceinte et des notes de musique au pied des pistes |
+| EVE-06 ◆ | Calendrier des fêtes | réserve de boosts +2 (5 → 7) | un grand calendrier sur le chalet, cases cochées |
+| **EVE-SA ★** | **Fête du samedi** (niv. **22**) | +1 Fête offerte par jour réel, plafond quotidien +5 min | une banderole « Fête du samedi » à la 1re connexion du jour |
+| EVE-07 | Feux de Bengale | Fête +15 s (4:00 au total) | des feux rouges sur la neige pendant la Fête |
+| EVE-08 | Carnet des fêtes | 1 objectif sur 3 offre une Fête (avant les skis) ou une Vitesse (après) | une page de carnet s'affiche à l'objectif |
+| EVE-09 ◆ | Moniteurs déguisés | patience au guichet +10 s pendant la Fête (dans le plafond de 40 s) | 2 moniteurs costumés dansent près du guichet |
+| EVE-10 | Chaussures légères | avant les skis : navette de la Fête +2 ; après : + Vitesse +30 s | guirlandes sur les bâtiments pendant la Fête ; étincelles sous les pieds pendant la Vitesse |
+| EVE-11 | Feu de camp | avant les skis : navette +2 ; après : + Vitesse +60 s | un feu de camp au pied des pistes, la nuit et pendant la Fête |
+| EVE-12 ◆ | Retraite aux flambeaux | navette de la Fête +4 (4 → 8) | une descente aux flambeaux à chaque Fête |
+| EVE-13 | Bonshommes de neige | avant les skis : navette +2 ; après : + Vitesse +30 s | 3 bonshommes de neige sur le front de neige |
+| EVE-14 | Festival d'hiver | chaque nouvelle étoile offre une Fête | une bannière à chaque nouvelle étoile |
+| **EVE-SB ★** | **Grande Fête** (niv. **60**) | game changer, §2.3 bis ; plafond quotidien +5 min | feux d'artifice et lanternes dorées |
+
+Totaux : Fête +60 s, Vitesse +2 min (après les skis), réserve +2, plafond quotidien +10 min, navette de la Fête 4 → 14 skieurs au plus.
+
+**Réputation et Guide des Neiges** (icône étoile, niveau 20 ; lot 2)
+| n° | Compétence | Effet | Ce qu'on voit |
+|---|---|---|---|
+| REP-01 | Livre d'or | réputation +4 % plus vite | un pupitre près du guichet ; des skieurs s'arrêtent pour écrire |
+| REP-02 | Sourire de Marcel | satisfaction +1 | Marcel salue les skieurs de la main |
+| REP-03 ◆ | Bulles claires | les skieurs mécontents montrent leur problème ; le tableau de la station surligne le problème n° 1 (aucun chiffre) | bulles explicites au-dessus des skieurs |
+| REP-04 | Toilettes propres | satisfaction +1 | la cabane des toilettes repeinte |
+| REP-05 | Avis des habitués | réputation +4 % | un tableau de petits mots au chalet |
+| REP-06 ◆ | Plan des pistes | arrivées +2 % | un grand plan illustré au départ des pistes |
+| **REP-SA ★** | **Carnet du Guide** (niv. **26**) | 10 min avant la visite du Guide des Neiges, ses 3 critères s'affichent (dépend du Guide, alpha) | le carnet du Guide sur le pupitre |
+| REP-07 | Panneau des records | réputation +4 % | un panneau « Skieurs servis aujourd'hui : 1 245 » |
+| REP-08 | Photographe | beauté +5 % | un photographe mitraille le front de neige |
+| REP-09 ◆ | Accueil des familles | satisfaction +1 | une aire pour les enfants avec un bonhomme de neige géant |
+| REP-10 | Réponses aux avis | réputation +4 % | Marcel au téléphone dans le chalet |
+| REP-11 | Station photogénique | beauté +5 % | des cadres photo aux points de vue |
+| REP-12 ◆ | Label « Station familiale » | arrivées +2 % | un grand panneau du label au parking |
+| REP-13 | Vitrine d'Émile | réputation +4 % | une vitrine avec les objets d'Émile |
+| REP-14 | Critiques élogieuses | arrivées +2 % | un article de journal encadré au guichet |
+| **REP-SB ★** | **Ambassadeurs** (niv. **70**) | game changer, §2.3 bis | des fans en écharpe aux couleurs de la station |
+
+Totaux : vitesse de réputation +20 %, beauté +10 %, satisfaction +3, arrivées +6 %.
+
+### 2.3 bis Les 7 signatures B : des « game changers » (DEC-074 point 4)
+**Règle commune.** La signature B est le **dernier achat** d'une branche (après les 14 maillons), **2 ❄**, et se **débloque en montant de niveau** : chaque branche a son niveau, toujours un **niveau rond** (40, 50, 60, 70), où l'on gagne justement **2 ❄**. Dès l'ouverture de la branche, la fiche du sommet montre le game changer et son niveau (« Au bout de la branche : le car d'Émile · niv. 40 ») ; au passage du niveau, si les 14 maillons sont acquis, toast « Game changer disponible ! » ; à l'achat, vue de 2 s sur l'endroit (passable), bannière et son propres à la branche.
+Chaque signature B apporte **une nouvelle façon de jouer qu'on voit dans le monde** : soit **un nouveau geste** (sonner la cloche, tirer le levier, ramasser les lanternes), soit **une corvée qui disparaît** (la file ne déborde plus, l'équipe s'organise seule), soit **un chiffre qui devient des skieurs visibles** (nocturnes, ambassadeurs). **Aucune ne donne d'argent directement, aucune n'est vendue, la Fête reste ×2** ; leurs effets sont bornés (§2.2, dernière ligne). Réglages dans `Tree.SignatureRules` (§3.7).
+
+| Branche | Signature B (niveau) | Avant | Après (règle exacte) | Ce qu'on voit | Bornes |
+|---|---|---|---|---|---|
+| Accueil | **Le car d'Émile** (40) | les skieurs arrivent au hasard ; une file trop longue fait partir des clients | **La cloche du guichet** : appuyer (Carré près de la cloche, ou bouton de la fiche du guichet) fait arriver **15 s plus tard** le vieux car d'Émile avec **30 skieurs d'un coup** ; recharge **8 min**. Le car **regroupe** les arrivées (les 30 skieurs sont pris sur les arrivées suivantes : aucune en plus en moyenne) : sa force, c'est de **choisir le moment** (au lancement d'une Fête, juste après un coup de levier). En plus, **la file d'Émile** : plus personne ne quitte la file du guichet (règle v1 `NeverLeaves`, déjà codée). | le car rouge d'Émile se gare, une dizaine de skieurs en descendent (+30 au compteur), la cloche a un anneau de recharge | 30 skieurs / 8 min ; 0 skieur de plus en moyenne |
+| Remontées | **Heure de pointe** (50) | la file s'allonge, on attend qu'elle se vide | **Un levier rouge à chaque gare** (et un bouton dans la fiche des remontées) : le tirer lance **60 s d'Heure de pointe** : **toutes les remontées +20 %**, puis **4 min de repos** (le levier remonte lentement). Si une file dépasse **12 skieurs** et que le levier n'est pas tiré dans les **30 s**, **Marcel le tire** (40 s seulement : l'action directe vaut mieux). DEC-074 point 7 : coup de boost de 60 s avec gyrophare. | gyrophares orange sur toutes les gares, musique rapide, perches plus serrées, chrono « 0:47 » ; la file de 12 fond en moins d'une minute (≈ +16 skieurs/min vers 2 h 30) | +20 % (plafond temporaire v1), 60 s sur 5 min |
+| Services | **Service en terrasse** (70) | chaque comptoir a sa file ; les files des remontées ne rapportent rien | **Un serveur d'Émile** circule entre la terrasse et les files des remontées : la buvette et les petits endroits **servent 2 clients à la fois** (débit des offres ×2), et un skieur qui attend **plus de 20 s** dans une file de remontée **commande au serveur** (même chance qu'à la buvette, prix de la buvette, **une fois par visite**). **Les files rapportent.** | le serveur, plateau à la main, passe le long des files ; tasses fumantes dans la file | 12 ventes/min au plus dans les files ; parts et prix dans leurs plafonds |
+| Pistes | **Ski de nuit** (50) | la nuit (5 min sur 20) ressemble au jour | **Chaque nuit devient une nocturne** : les lampadaires s'allument sur toutes les pistes, une musique de nocturne, **+20 % d'arrivées pendant la nuit**. La dameuse peut toujours damer la nuit. Une nuit = un coup de levier d'Heure de pointe (5 min ≥ 60 s + 4 min). | lampadaires, skieurs à la frontale, toast « Nocturne ! » au crépuscule | +20 % la nuit seulement (≈ +5 % en moyenne) |
+| Équipe | **Polyvalence** (60) | chaque employé reste à son poste, même sans client | Un employé **sans client depuis 10 s** court aider **le poste le plus chargé** : guichet, location, buvette, **ou l'embarquement de la remontée la plus chargée** (capacité de cette remontée **+5 %** tant qu'il y est, dans le plafond de 25 %). Plus besoin d'équilibrer les renforts poste par poste. | les employés courent d'un poste à l'autre ; un employé en gilet aide à l'embarquement | +5 % sur une remontée ; aucun employé en plus |
+| Fêtes | **Grande Fête** (60) | on lance la Fête et on regarde | Chaque Fête s'ouvre par des **feux d'artifice** tirés du sommet, et **4 lanternes dorées** s'allument dans la vallée (à des endroits différents à chaque fois, visibles sur la carte). **Chaque lanterne ramassée prolonge la Fête de 15 s.** La Fête devient une course dans la station. Toujours ×2 ; plafond quotidien de Fête +5 min. | feux d'artifice, lanternes qui brillent, compteur « Lanternes 2/4 » | +60 s par Fête au plus, dans le reste maximal (9 min) et le plafond quotidien (40 min au plus) |
+| Réputation | **Ambassadeurs** (70) | la note de la station est un chiffre dans un menu | **La note fait venir des fans** : au-dessus de **88**, chaque point de note amène **+1 % d'arrivées** (au plus **+5 %**, note 93 et plus), sous forme de skieurs en écharpe aux couleurs de la station. À chaque nouvelle étoile, un groupe de fans arrive avec une banderole. Décorer, damer et raccourcir les files rapporte des skieurs qu'on voit (retour des amis, DEC-073 point 7). | fans en écharpe, banderole, compteur près du livre d'or « Ambassadeurs : +3 % » | +5 % d'arrivées au plus |
+
+**Cas limites et anti-frustration** : station fermée → cloche, levier et lanternes inactifs (rien n'est perdu, la recharge attend) ; le car et les lanternes respectent la limite de PNJ (DEC-073 : peu de PNJ, très animés : environ 10 skieurs visibles descendent du car, les autres sont comptés) ; pendant une panne (DEC-071), le levier marche quand même sur les autres remontées ; « Rendre mes ❄ » retire la signature, son objet et ses effets en cours (le car déjà en route arrive quand même). Les recharges ne sont pas sauvegardées (mémoire de session, comme le Coup de feu).
+
+**Critères d'acceptation (signatures B)** :
+- [ ] Chaque signature B n'est achetable qu'avec les 14 maillons de sa branche, son niveau (40 / 50 / 70 / 50 / 60 / 60 / 70) et 2 ❄ ; le serveur refuse sinon sans rien changer.
+- [ ] Car d'Émile : une pression sur la cloche fait arriver 30 skieurs en 15 s ; la cloche refuse pendant 8 min ; sur 30 min avec la cloche utilisée à chaque recharge, le nombre total d'arrivées est le même qu'en ne la touchant pas (à ± 1 car près) ; plus aucun client ne quitte la file du guichet.
+- [ ] Heure de pointe : le levier donne +20 % de capacité à toutes les remontées pendant 60 s, puis refuse pendant 240 s ; Marcel le tire (40 s) si une file dépasse 12 depuis 30 s ; jamais deux Heures de pointe en même temps.
+- [ ] Service en terrasse : les offres de la buvette et des petits endroits sont servies 2 à la fois ; au plus 12 ventes par minute dans les files ; un même skieur n'achète qu'une fois au serveur par visite.
+- [ ] Ski de nuit : pendant la nuit, les arrivées sont ×1,20 ; le jour, aucun changement ; les lampadaires s'allument au crépuscule.
+- [ ] Polyvalence : un employé sans client depuis 10 s va au poste le plus chargé ; à l'embarquement d'une remontée, il ajoute +5 % de capacité, total de l'arbre ≤ 25 %.
+- [ ] Grande Fête : 4 lanternes par Fête, +15 s chacune, jamais plus de +60 s par Fête ; la Fête reste ×2 ; le reste maximal (9 min) et le plafond quotidien sont respectés.
+- [ ] Ambassadeurs : arrivées × (1 + min(5 %, max(0, note − 88) %)) ; note 80 → +0 %, note 91 → +3 %, note 99 → +5 %.
+- [ ] Aucune signature ne verse d'euros ni d'XP, ni ne change le ×2 de la Fête (revue QA).
+
+### 2.3 ter Village (inchangé, provisoire)
 **Village de montagne** (sapin enneigé « Bientôt », verrouillé ; **provisoire**, à revoir quand le village sera conçu)
 | n° | Compétence | Effet |
 |---|---|---|
@@ -474,7 +526,8 @@ Proposition : un module `Config/EconomyProgression` (nom à choisir par le Lead)
 | `Tree.OpenLevel` | 3 |
 | `Tree.BranchOpenLevel` | Accueil 3 · Remontées 5 · Services 7 · Pistes 10 · Équipe 13 · Fêtes 16 · Réputation 20 · Village : avec le village |
 | `Tree.StageLevel` | I : ouverture · II : 10 · III : 30 |
-| `Tree.SignatureLevel` A / B | Accueil 15/60 · Remontées 20/70 · Pistes 25/80 · Services 30/90 · Équipe 35/100 · Fêtes 40/110 · Réputation 45/120 · Village 50/130 |
+| `Tree.SignatureLevel` A / B | **v2** : Accueil 10/40 · Remontées 14/50 · Services 14/70 · Pistes 16/50 · Équipe 18/60 · Fêtes 22/60 · Réputation 26/70 · Village 50/130 (v1 : 15/60 · 20/70 · 30/90 · 25/80 · 35/100 · 40/110 · 45/120) |
+| `Tree.SignatureRules` (v2, nouveau) | réglages des 7 signatures B, §2.3 bis (car 30 skieurs / 480 s ; levier +20 % 60 s, repos 240 s ; serveur 12 ventes/min ; nocturne +20 % ; polyvalence +5 % ; lanternes 4 × 15 s ; ambassadeurs 1 %/point au-dessus de 88, 5 % au plus) |
 | `Tree.Cost` | étages 1 ❄ · signatures 2 ❄ · maîtrise 1 ❄ |
 | `Tree.Caps` | tableau §2.2 |
 | `Tree.RespecFree` | vrai, sans limite |
@@ -540,6 +593,36 @@ Critères d'acceptation ajoutés :
 - **Variante longue** (étage III à 2 ❄, signatures à 3 ❄, 161 ❄) : arbre complet à 8 h 19 au lieu de 6 h 48, mais un achat toutes les 4,3 à 5,4 min au lieu de 3,0 à 3,7 (question 3).
 - **Limites honnêtes** : ce n'est **pas un miroir du serveur** ; après 25 min les débits sont des hypothèses ; le joueur achète toujours la compétence la moins chère et garde ses points pour une signature ; les effets des compétences sur l'économie ne sont pas rejoués (ils sont petits et plafonnés) ; aucun test en jeu. À refaire avec la simulation de l'alpha.
 
+## 4 bis. Simulation de la v2 (exécutée localement le 2026-12-09)
+
+**Commande** : `py -I -X utf8 tools/validation/economy_skilltree_feel_sim.py` → « Résultat : TOUS LES CONTRÔLES PASSENT » (12 contrôles). Lit la Config (arbre v1, plafonds, boosts) en lecture seule ; réutilise `skilltree_xp_sim.py` (niveaux, ❄) et `economy_upgrades_sim.py` (pastilles, recette possible = clients servis × dépense). Les niveaux et le rythme des ❄ ne changent pas (§4) : seuls l'ordre des effets, leur force et les signatures changent. Hypothèses des signatures B : bornes hautes (le joueur sonne, tire le levier et ramasse les lanternes à chaque fois). Fête, boosts, remises, patience et note non comptés, comme les autres simulations.
+
+Gain de recette apporté par l'arbre (scénario central ; « concentré » = on finit sa branche, ce que poussent les paliers) :
+
+| | 25 min | 1 h | 2 h | 3 h | 4 h | 6 h | 8 h et après |
+|---|---|---|---|---|---|---|---|
+| Aujourd'hui en jeu (concentré) | +1 % | +7 % | +12 % | +10 % | +9 % | +20 % | +21 % |
+| Validé DEC-046, v1 (concentré) | +1 % | +7 % | +14 % | +13 % | +30 % | +35 % | +37 % |
+| **v2 retenue** (concentré) | +4 % | +10 % | +16 % | +22 % | +25 % | +40 % | +44 % |
+| **Lancement : lot 1 v2 + lot 2 tel qu'aujourd'hui** (concentré) | +4 % | +10 % | +16 % | +22 % | +24 % | +35 % | +35 % |
+
+**Accélération de la partie par rapport à l'arbre validé** (pire moment entre 10 min et 10 h) : **v2 +7,0 % (réparti, à 4 h) · +8,3 % (concentré, à 3 h)** ; lancement (lot 1) +6,2 % · +8,3 %. **Dans la force A** (« au plus +9 % », DEC-074 point 1). Les signatures B ajoutent **+5,3 %** en fin de partie (nocturnes et ambassadeurs, quand les arrivées limitent) et ne dépassent pas la pointe de 3 h. Contre le jeu actuel, l'écart est de +19,5 % à 8 h, mais il vient surtout du branchement des chiffres « sans effet » prévu depuis DEC-046 (le lot 1 seul : +14 %).
+
+**Grande Fête** (Fête hors modèle) : avec 2 Fêtes par heure et les 4 lanternes à chaque fois, +60 s de Fête par Fête = **+3,3 %** de recette sur l'heure, toujours dans le plafond quotidien (40 min de Fête au plus). Même ajoutée à la fin de partie, l'accélération reste sous +9 % (5,3 + 3,3).
+
+**Quand arrivent les game changers** (heure d'achat) :
+| Façon de dépenser | Accueil | Remontées | Pistes | Services | Équipe | Fêtes | Réputation |
+|---|---|---|---|---|---|---|---|
+| Concentré, v2 | **1 h 52** | 2 h 25 | 3 h 11 | 3 h 37 | 4 h 15 | 5 h 19 | 6 h 16 |
+| Concentré, v1 | 2 h 59 | 3 h 37 | 4 h 15 | 4 h 51 | 5 h 30 | 6 h 11 | 6 h 48 |
+| Réparti, v2 | 5 h 19 | 5 h 30 | 5 h 50 | 5 h 37 | 6 h 01 | 6 h 11 | 6 h 16 |
+
+- Une joueuse qui se concentre a son **1er game changer vers 1 h 50** (1 h de moins qu'en v1), puis un nouveau toutes les 35 à 60 min environ.
+- **Limite assumée** : une joueuse qui répartit ses ❄ n'a pas de signature B avant **5 h 20**, car la signature B reste l'achat final de la branche (DEC-074 point 4). D'où la fiche « Au bout de la branche : … · niv. 40 » dès l'ouverture, pour donner envie de finir une branche. À regarder en Play.
+- **Moments forts** (palier ou signature) avant 3 h : 22 sur 61 achats (concentré, écart médian 7,2 min) ; 21 sur 60 (réparti, 4,0 min). 1er palier à 6 min 15 (Navette du ski-club).
+- **Contrôles qui passent** : 112 compétences ; chaque signature B a une règle ; tous les plafonds tenus (3 plafonds nouveaux : saisonnier 0,30, pannes −50 %, navette de la Fête +10) ; aucun chiffre argent, XP ou multiplicateur ; Fête ×2, Coup de feu ≤ Fête ; niveaux ronds des signatures B ; pas de Vitesse avant le maillon 10 des Fêtes ; mêmes nombres de compétences que `skilltree_xp_sim.py` (26 / 60 / 112).
+- **Limites** : ce n'est pas un miroir du serveur ; avant 12:41 le modèle ne connaît que les pastilles du carnet ; le car d'Émile ne compte rien (il regroupe des arrivées) ; la note réelle des stations n'est pas simulée (ambassadeurs comptés au maximum). **Les 10 premières minutes et le ressenti des signatures se vérifient en Play** (porte G2).
+
 ## 5. Critères d'acceptation (testables)
 - [ ] Servir un client au guichet donne **3 XP** au joueur ; un client servi par un employé donne **1 XP** ; une pression sans client ne donne rien (relevé serveur).
 - [ ] Construire, démolir puis reconstruire le même objet 10 fois ne donne l'XP « nouvel objet » **qu'une fois** ; la 4e copie d'un même type ne donne pas d'XP de construction.
@@ -563,6 +646,20 @@ Critères d'acceptation ajoutés :
 3. **Longueur de l'arbre** : 128 compétences, une toutes les **3 à 4 min**, arbre fini vers **7 h** de jeu, puis maîtrise (cosmétique) et nouvelles branches aux saisons. Ou plus long (**8 h 20**), mais une compétence toutes les **4 à 5 min**. *Recommandé : la version rapide (DEC-043 : rapide et constant), et on ajoute des compétences à chaque saison.*
 
 ## 7. Ce que ça demande aux autres
+
+### 7.1 v2 (DEC-074), lot 1 au lancement : Accueil, Remontées, Services, Pistes
+La Config **n'est pas modifiée** par l'économie : les tests fixent les valeurs v1 (`tests/unit/Refonte.spec.luau` l. 316 totaux du §2.2, l. 406 « ACC_SA au niveau 15 », l. 416 « EQU_SB au niveau 100 », l. 435 `NeverLeaves` sur ACC_SB ; `RefonteB2.spec.luau` l. 209 ; `Village.spec.luau` l. 568) et la v2 demande des chiffres et des règles nouveaux dans `Types/Refonte`. Le Lead change donc, en une fois :
+1. **Types/Refonte** : `SkillStat` + `CounterHelper`, `LiftRepairSpeed` (et `PartyShuttleExtra` au lot 2) ; `SkillRule` + `ClubShuttle`, `TrainShuttle`, `EmileBus` ; sens nouveau de `RushHour` (levier) ; portée `"Shuttle"` (arrivées livrées par groupes). ACC_SB doit garder `NeverLeaves` en plus du car (une 2e règle, ou `HasRule(…, "NeverLeaves")` vrai avec `EmileBus`).
+2. **Config `Tree`** : les 64 entrées des branches ACC, REM, SER, PIS du §2.3 (effets, ordre, paliers) ; `SignatureLevel` v2 (§3.7, tout le tableau d'un coup) ; `Caps` + `CounterHelper = 0.30`, `LiftRepairSpeed = 0.50` ; table nouvelle `SignatureRules` (§2.3 bis) ; retirer l'effet de repli `Arrivals 0.03 "NoDayCycle"` de PIS_SB.
+3. **Brancher les chiffres sans effet du lot 1** : `LiftCapacity` sur **toutes** les remontées (télésiège compris), `LiftPatience`, `BarShare`, `BarPrice`, `RentalPrice`, `RentalPackShare`, `SnowWear`, `SlopeNote`, `Satisfaction`, `CounterHelper` (CrewService), `LiftRepairSpeed` (pannes DEC-071).
+4. **Règles** : `WeekendBus` (10 skieurs / 10 min), `ClubShuttle` et `TrainShuttle` (arrivées par groupes), `SharedQueues`, `DishOfTheDay`, `ArtificialSnow` (plancher 60 = `GroomedLabel`), et les 4 signatures B du lot 1 : `EmileBus` (+ `NeverLeaves`), `RushHour` (levier, Marcel), `TerraceService` (offres ×2, ventes dans les files), `NightSkiing` (+20 % la nuit ; ne pas brancher l'ancien `NightArrivalFactor` 0,6 de `EconomyAlpha` sur la refonte, sinon la nocturne change de sens).
+5. **Objets visibles** du lot 1 : un emplacement fixe par compétence (affiché si acquise), véhicules (minibus, bus jaune, car bleu, car rouge d'Émile), personnages (saisonnier, pisteur, photographe, mécaniciens, serveur), levier et gyrophares, lampadaires de piste.
+6. **Tests** à mettre à jour (lignes ci-dessus) + tests nouveaux pour les critères du §2.3 bis ; **en même temps**, l'économie met `SIG_A_LEVEL` / `SIG_B_LEVEL` de `tools/validation/skilltree_xp_sim.py` aux valeurs v2 pour que `economy_progression_check.py` (contrôle « niveaux des signatures ») reste vert.
+
+**UI/UX (lot 1)** : fiche avant → après en unités du jeu (le % en petit), « Prochain palier : encore N achats », bannière « Palier ! » et son par branche, vue de 2 s sur l'endroit aux paliers et signatures (passable, réglable dans Paramètres), repère clignotant pour les petits achats, fiche du sommet « Au bout de la branche : <game changer> · niv. N » dès l'ouverture, toast « Game changer disponible ! » ; éléments de jeu des signatures : anneau de recharge de la cloche, état du levier et chrono de l'Heure de pointe, toast « Nocturne ! » ; 64 textes de compétences.
+**Art** (lot 1) : minibus, bus jaune, autocar, car rouge d'Émile, kiosque, bornes, ardoise, chaudron, canons à neige, table d'orientation, levier rouge, lampadaires de piste ; le reste réutilise les décors existants.
+
+### 7.2 v1 (DEC-046)
 - **Lead Luau** : contrats `src/shared/Types` (XP, niveau, ❄, compétences, records), module de Config des valeurs (§3.7), règle du record côté serveur, test unitaire des plafonds, actions d'entrée L2 / R2 et Triangle dans l'arbre.
 - **UI/UX** : badge de niveau et barre d'XP, écran des 8 sapins (§2.5), fiche des compétences, son `LevelUp`.
 - **Narration** : noms des compétences d'Émile à relire.
