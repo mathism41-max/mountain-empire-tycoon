@@ -29,16 +29,21 @@ Poste de secours : bonus = min(10, max(0, 80 − patience actuelle du guichet)),
 - Village complet : « Ton village est complet : il renaît ! ».
 
 ## 4. Messages et journal (UI/VillageUi, UI/StoryJournal)
-- **Ouverture** (`VillageOpened`) : « Ta station a accueilli son 1 000e client : le village se réveille ! », son de palier, pastille « ! » sur Ma station (qui s'ouvre alors sur l'onglet Village). **Pas de cinématique** pour l'instant (lot suivant). Le message attend dans la file `Notices` tant qu'une cinématique joue : jamais pendant une autre cinématique.
-- **Plaque posée** (`VillagePlate`) : « Gare : quai et abri : c'est fait ! Village 2 / 25 · +5 % clients » ; à 25 / 25 : « Le village renaît : il est complet ! ».
+- **Ouverture** (`VillageOpened`) : « 1 000 clients ! Le village se réveille : descends le voir ! » (décision du Studio Director, 2026-12-08), son de palier, pastille « ! » sur Ma station (qui s'ouvre alors sur l'onglet Village). **Cinématique « Le village se réveille » : accroche `PlayMilestone("Open")` du Lead. Le message attend dans la file `Notices` tant qu'une cinématique joue : jamais pendant une autre cinématique.
+- **Plaque posée** (`VillagePlate`) : « Gare du village : quai et abri : c'est fait ! Village 2 / 25 · +5 % clients » ; à 25 / 25 : « Village 25 / 25 : tous ses habitants sont revenus ! ».
 - **Déplacement** : « Gare : changement de côté fait ! ».
 - **Journal** : carte « Village : 7 / 25 », « Prochain achat : Café du village · 750,00 € », « « Montrer » : Ma station, onglet Village. ».
 
-## 5. Branchements
-Aucun contrôleur requis : `UI/Refonte` reçoit déjà toutes les `ActionResult` et tous les `ProgressEvent` (UiController) et envoie `VillageMove` par `send`. `Strings.Village.Order` est une **copie** de l'ordre de `Config/EconomyVillage.Plates` (Strings ne requiert aucun module) : `UI/VillageText` avertit au chargement s'ils divergent ; test proposé au Lead dans `Village.spec`.
+## 5. Cinématiques, Léa et enseignes (docs/narrative/CINEMATIQUES_VILLAGE.md)
+- Textes des cinématiques : `Strings.Cinematic.Village.OpenCount` (« 1 000 clients ! »), `OpenMarcel`, `OpenTitle` (« Le village se réveille ! »), `CompleteMarcel`, `CompleteTitle` (« Le village renaît ! ») ; anglais pour le doublage : `Strings.CinematicEnglish.Village.*`. Les deux répliques de Marcel sont gardées (Studio Director).
+- Bulles facultatives de Léa (au prochain moment calme, ≥ 20 s après) : `Strings.Village.LeaOpen`, `Strings.Village.LeaComplete` ; anglais : `Strings.VillageEnglish`.
+- Enseignes des bâtiments : `Strings.Village.Signs[<plaque>]` (« Gare », « Boutique », « Café », « Secours », « Restaurant », « Patinoire », « Auberge » ; noms communs, DEC-050).
+- « Gare du village » dans les noms complets, le journal, les messages et « Déplacer » (C6 : « la gare » désigne la gare d'Émile dans l'histoire) ; la plaque garde « Gare : quai » (≤ 18 caractères, posée au pied de la gare).
 
-## 6. Limites
+## 6. Branchements
+Aucun contrôleur requis : `UI/Refonte` reçoit déjà toutes les `ActionResult` et tous les `ProgressEvent` (UiController) et envoie `VillageMove` par `send`. `Strings.Village.Order` est une **copie** de l'ordre de `Config/EconomyVillage.Plates` (Strings ne requiert aucun module) : `UI/VillageText` avertit au chargement s'ils divergent  ; contrôlé par `Village.spec` (lot 2 du Lead).
+
+## 7. Limites
 - Non vérifié en Play ni sur PS5 : mise en page en pixels de référence 1280 × 720, à contrôler à 3 m.
 - Emoji des icônes à contrôler sur la planche `UI/IconSheet` (🚉, 🚑, ⛲, ⛸, 🍴, 🏨, 💡 n'avaient jamais été affichés).
-- Beauté et satisfaction du village sont affichées (« +5 beauté ») mais **pas encore branchées** côté serveur (lot 2 du Lead).
 - Cinématiques d'ouverture et de fin : lot suivant (le message d'une ligne reste).

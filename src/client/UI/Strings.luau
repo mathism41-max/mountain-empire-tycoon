@@ -693,6 +693,16 @@ Strings.Cinematic = deepFreeze({
 		BuildKeyGamepad = "△",
 		BuildKeyKeyboard = "B",
 	},
+	-- Village de montagne (docs/narrative/CINEMATIQUES_VILLAGE.md §1.2, §2.2 ; scène VillageScene, textes OpenCount,
+	-- OpenMarcel, OpenTitle, CompleteMarcel, CompleteTitle). Répliques de Marcel gardées par le Studio Director.
+	-- Anglais (doublage éventuel, D13) : Strings.CinematicEnglish.Village.
+	Village = {
+		OpenCount = "1 000 clients !",
+		OpenMarcel = "Marcel : Ce train ne s'arrête plus ici… pas encore !",
+		OpenTitle = "Le village se réveille !",
+		CompleteMarcel = "Marcel : Tout le village est réveillé… comme au temps d'Émile !",
+		CompleteTitle = "Le village renaît !",
+	},
 })
 
 -- Textes anglais des cinématiques v2 (mêmes clés que Strings.Cinematic.Opening / Notebook). Choisis par
@@ -719,6 +729,13 @@ Strings.CinematicEnglish = deepFreeze({
 		BuildHint = "Build",
 		BuildKeyGamepad = "△",
 		BuildKeyKeyboard = "B",
+	},
+	Village = {
+		OpenCount = "1,000 guests!",
+		OpenMarcel = "Marcel: That train doesn't stop here anymore… not yet!",
+		OpenTitle = "The village is waking up!",
+		CompleteMarcel = "Marcel: The whole village is awake… just like in Émile's day!",
+		CompleteTitle = "The village is alive again!",
 	},
 })
 
@@ -2052,7 +2069,8 @@ Strings.Village = deepFreeze({
 		"Igloo2",
 		"Inn3",
 	},
-	-- Nom court sur la plaque (≤ 18 caractères, lisible à 3 m).
+	-- Nom court sur la plaque (≤ 18 caractères, lisible à 3 m ; « Gare : quai » : la plaque est au pied de la gare du
+	-- village). Ailleurs, « gare du village » (CINEMATIQUES_VILLAGE C6 : « la gare » = la gare d'Émile dans l'histoire).
 	Short = {
 		Gate = "Porte du village",
 		Station1 = "Gare : quai",
@@ -2083,19 +2101,19 @@ Strings.Village = deepFreeze({
 	-- Nom complet (onglet Village, journal, message après l'achat).
 	Full = {
 		Gate = "Porte du village",
-		Station1 = "Gare : quai et abri",
+		Station1 = "Gare du village : quai et abri",
 		Shop1 = "Boutique de souvenirs",
 		Lodge1 = "Chalet d'hôtes 1",
 		Cafe = "Café du village",
 		Rescue = "Poste de secours",
 		Fountain = "Fontaine gelée",
-		Station2 = "Gare : bâtiment voyageurs",
+		Station2 = "Gare du village : bâtiment",
 		Rink1 = "Patinoire : glace et bordures",
 		Lodge2 = "Chalet d'hôtes 2",
 		Shop2 = "Boutique de sport",
 		XmasTree = "Grand sapin illuminé",
 		Resto1 = "Restaurant : salle et cuisine",
-		Station3 = "Gare : horloge et 3e voiture",
+		Station3 = "Gare du village : horloge",
 		Lodge3 = "Chalet d'hôtes 3",
 		Inn1 = "Auberge : rez et chambres",
 		Bandstand = "Kiosque à musique",
@@ -2110,7 +2128,7 @@ Strings.Village = deepFreeze({
 	},
 	-- Grands bâtiments à 2 emplacements (Config/EconomyVillage.TwoSiteBuildings), bouton « Déplacer ».
 	Buildings = {
-		Station = "Gare",
+		Station = "Gare du village",
 		Rink = "Patinoire",
 		Resto = "Restaurant",
 		Inn = "Auberge",
@@ -2153,10 +2171,27 @@ Strings.Village = deepFreeze({
 	MoveTo = { "{name} : à gauche", "{name} : à droite" },
 	Moved = "{name} : changement de côté fait !",
 	-- Messages d'une ligne (UI/VillageUi).
-	Opened = "Ta station a accueilli son {count}e client : le village se réveille !",
+	Opened = "{count} clients ! Le village se réveille : descends le voir !",
 	Built = "{name} : c'est fait ! Village {count} / {total}",
 	BuiltEffect = "{name} : c'est fait ! Village {count} / {total} · {effect}",
-	Reborn = "Le village renaît : il est complet !",
+	Reborn = "Village {total} / {total} : tous ses habitants sont revenus !",
+	-- Bulles facultatives de Léa au-dessus d'elle, au prochain moment calme (≥ 20 s après la cinématique ;
+	-- CINEMATIQUES_VILLAGE §1.3, §2.3). Anglais : Strings.VillageEnglish.
+	LeaOpen = "Mille clients ! Au village, tout le monde en parle !",
+	LeaComplete = "Mamie Jo dit que la Grand-Rue n'a jamais été aussi belle !",
+	-- Enseignes posées sur les bâtiments (SurfaceGui, Controllers/VillageLifeController) : noms communs, aucune marque
+	-- (DEC-050). Clé = identifiant de la plaque qui pose l'enseigne (Config/EconomyVillage).
+	Signs = {
+		Station2 = "Gare",
+		Shop1 = "Boutique",
+		Shop2 = "Boutique",
+		Shop3 = "Boutique",
+		Cafe = "Café",
+		Rescue = "Secours",
+		Resto1 = "Restaurant",
+		Rink1 = "Patinoire",
+		Inn3 = "Auberge",
+	},
 	-- Journal.
 	Journal = "Village : {count} / {total}",
 	JournalNext = "Prochain achat : {name} · {price}",
@@ -2168,6 +2203,14 @@ Strings.Village = deepFreeze({
 		Locked = "Construis d'abord ce bâtiment.",
 		Invalid = "Ce bâtiment est déjà de ce côté.",
 	},
+})
+
+-- Village en anglais (doublage ou traduction future, comme Strings.CinematicEnglish).
+Strings.VillageEnglish = deepFreeze({
+	Opened = "{count} guests! The village is waking up: go down and see!",
+	Reborn = "Village {total} / {total}: everyone has come home!",
+	LeaOpen = "A thousand guests! The whole village is talking about it!",
+	LeaComplete = "Grandma Jo says Main Street has never looked this good!",
 })
 
 -- Refus d'une action du village (VillageMove) : texte propre, sinon Strings.RefonteError.

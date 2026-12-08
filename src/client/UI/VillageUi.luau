@@ -172,7 +172,7 @@ end
 local function onPlate(count: number, plateId: string?)
 	local total = VillageText.Total()
 	if count >= total then
-		hudCall("Info", V.Reborn, "VillageReborn", Notices.Priority.Story)
+		hudCall("Info", Strings.Fill(V.Reborn, { total = total }), "VillageReborn", Notices.Priority.Story)
 		return
 	end
 	local index = if plateId then VillageRules.IndexOf(plateId) else nil
