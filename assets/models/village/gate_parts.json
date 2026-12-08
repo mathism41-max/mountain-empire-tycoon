@@ -1,6 +1,6 @@
 {
  "name": "MET_Village_Gate",
- "triangles": 2028,
+ "triangles": 2044,
  "parts": {
   "MET_Village_Gate_Concrete": 416,
   "MET_Village_Gate_Fir": 108,
@@ -9,14 +9,14 @@
   "MET_Village_Gate_Roof": 88,
   "MET_Village_Gate_Sign_WoodLight": 44,
   "MET_Village_Gate_Snow": 332,
-  "MET_Village_Gate_SnowShade": 304,
+  "MET_Village_Gate_SnowShade": 320,
   "MET_Village_Gate_Stone": 24,
   "MET_Village_Gate_Timber": 304,
   "MET_Village_Gate_WoodDark": 88,
   "MET_Village_Gate_WoodLight": 92
  },
  "size_studio": [
-  31.5,
+  36.04,
   13.88,
   7.67
  ],
@@ -27,13 +27,13 @@
    -0.15
   ],
   "Lights_1": [
-   -9.8,
-   6.575,
+   -11.6,
+   6.552,
    0.0
   ],
   "Lights_2": [
-   9.8,
-   6.575,
+   11.6,
+   6.552,
    0.0
   ]
  },

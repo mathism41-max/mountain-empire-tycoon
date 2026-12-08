@@ -1,0 +1,66 @@
+{
+ "name": "MET_Village_Rescue",
+ "triangles": 1645,
+ "parts": {
+  "MET_Village_Rescue_Anchor": 8,
+  "MET_Village_Rescue_Concrete": 44,
+  "MET_Village_Rescue_Cross_White": 24,
+  "MET_Village_Rescue_FabricCream": 44,
+  "MET_Village_Rescue_Glass": 60,
+  "MET_Village_Rescue_Iron": 198,
+  "MET_Village_Rescue_Light": 12,
+  "MET_Village_Rescue_Orange": 12,
+  "MET_Village_Rescue_PisteRed": 33,
+  "MET_Village_Rescue_Red": 92,
+  "MET_Village_Rescue_Roof": 112,
+  "MET_Village_Rescue_Sign_WoodLight": 44,
+  "MET_Village_Rescue_Snow": 208,
+  "MET_Village_Rescue_SnowShade": 172,
+  "MET_Village_Rescue_Steel": 34,
+  "MET_Village_Rescue_Stone": 48,
+  "MET_Village_Rescue_Timber": 120,
+  "MET_Village_Rescue_White": 368,
+  "MET_Village_Rescue_WoodDark": 12
+ },
+ "size_studio": [
+  24.0,
+  16.0,
+  20.0
+ ],
+ "markers": {
+  "Lights_Cross": [
+   -3.0,
+   13.985,
+   -1.823
+  ],
+  "Sign": [
+   -3.4,
+   9.55,
+   -5.55
+  ],
+  "Lights_1": [
+   0.0,
+   5.2,
+   -4.45
+  ],
+  "Door": [
+   -3.4,
+   0.0,
+   -6.2
+  ],
+  "Sled": [
+   7.9,
+   0.0,
+   1.2
+  ]
+ },
+ "colliders": [
+  "Body",
+  "Step",
+  "ShedBack",
+  "ShedPostF",
+  "ShedPostB",
+  "Sled"
+ ],
+ "date": "2026-12-08"
+}

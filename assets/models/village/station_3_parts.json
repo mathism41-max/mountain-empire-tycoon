@@ -1,0 +1,52 @@
+{
+ "name": "MET_Village_Station_3",
+ "triangles": 1414,
+ "parts": {
+  "MET_Village_Station_3_Anchor": 8,
+  "MET_Village_Station_3_GlassDark": 12,
+  "MET_Village_Station_3_HourHand_Iron": 12,
+  "MET_Village_Station_3_Iron": 778,
+  "MET_Village_Station_3_MinuteHand_Iron": 12,
+  "MET_Village_Station_3_Roof": 12,
+  "MET_Village_Station_3_Snow": 132,
+  "MET_Village_Station_3_SnowShade": 96,
+  "MET_Village_Station_3_Timber": 48,
+  "MET_Village_Station_3_White": 148,
+  "MET_Village_Station_3_WoodLight": 156
+ },
+ "size_studio": [
+  64.0,
+  32.0,
+  28.0
+ ],
+ "markers": {
+  "ClockAxis": [
+   0.0,
+   18.35,
+   -12.2
+  ],
+  "Bell": [
+   0.0,
+   22.076,
+   -11.4
+  ],
+  "Lights_1": [
+   -6.0,
+   9.7,
+   7.5
+  ],
+  "Lights_2": [
+   6.0,
+   9.7,
+   7.5
+  ]
+ },
+ "colliders": [
+  "Column_-11",
+  "Column_-4",
+  "Column_+4",
+  "Column_+11",
+  "Canopy"
+ ],
+ "date": "2026-12-08"
+}

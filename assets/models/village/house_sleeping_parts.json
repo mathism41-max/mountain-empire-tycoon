@@ -1,6 +1,6 @@
 {
  "name": "MET_Village_HouseSleeping",
- "triangles": 1934,
+ "triangles": 1778,
  "parts": {
   "MET_Village_HouseSleeping_Anchor": 8,
   "MET_Village_HouseSleeping_Back_WoodDark": 24,
@@ -14,9 +14,9 @@
   "MET_Village_HouseSleeping_ShuttersClosed_WoodDark": 72,
   "MET_Village_HouseSleeping_ShuttersOpen_WoodDark": 72,
   "MET_Village_HouseSleeping_Snow": 320,
-  "MET_Village_HouseSleeping_SnowShade": 296,
+  "MET_Village_HouseSleeping_SnowShade": 188,
   "MET_Village_HouseSleeping_Stone": 24,
-  "MET_Village_HouseSleeping_Timber": 204,
+  "MET_Village_HouseSleeping_Timber": 156,
   "MET_Village_HouseSleeping_WoodDark": 20,
   "MET_Village_HouseSleeping_WoodLight": 156
  },

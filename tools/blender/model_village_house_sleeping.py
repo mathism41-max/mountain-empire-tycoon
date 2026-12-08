@@ -45,7 +45,7 @@ def build(a):
                  roof_key="Roof", snow_key="Snow", gable_key="WoodDark")
     eave_z = EAVE - math.tan(R(PITCH)) * OV
     for s in (-1, 1):
-        V.icicles(a, -BX - OV + 0.4, BX + OV - 0.4, s * (YF + OV - 0.25), eave_z + 0.15, 11, hmax=1.6, seed=s)
+        V.icicles(a, -BX - OV + 0.4, BX + OV - 0.4, s * (YF + OV - 0.25), eave_z + 0.15, 8, hmax=1.6, seed=s)
         x = s * (BX + OV - 0.15)
         for sy in (-1, 1):
             a.beam("Timber", (x, sy * (YF + OV), eave_z + 0.2), (x, 0.0, roof_z(0) + 0.2), 0.3, 0.6)
@@ -56,7 +56,7 @@ def build(a):
         V.window(a, "F", YF, x, 8.6, 2.2, 2.7, frame="WoodLight", shutters=SH)
     # pignons : petite fenetre chacun ; arriere : une fenetre a volets fermes pour toujours (maison du fond)
     for face, plane in (("R", BX), ("L", -BX)):
-        V.window(a, face, plane, 0.0, 14.0, 1.6, 1.8, frame="Timber")
+        V.window(a, face, plane, 0.0, 14.0, 1.6, 1.8, frame="Timber", cross=False)
     V.window(a, "B", YB, -2.0, 8.6, 2.2, 2.7, frame="WoodLight", shutters=("Back", None))
     # cheminee, lanterne de porte (vitres pilotees comme les fenetres)
     smoke = V.chimney(a, CHIM[0], CHIM[1], roof_z(CHIM[1]) - 1.0, 19.4, w=1.9)
@@ -74,7 +74,7 @@ def build(a):
     # bois sous la neige contre le pignon droit, congeres
     V.firewood(a, BX + 0.75, -1.5, 0.0, length=5.0, rows=2, axis="Y")
     for c, s in (((-BX - 0.4, 0.0, 0), (1.4, 5.0, 1.1)), ((1.0, YB - 0.4, 0), (6.0, 1.4, 1.2)), ((7.6, YF + 0.7, 0), (1.6, 1.0, 0.8))):
-        V.drift(a, c, s)
+        V.drift(a, c, s, sub=1)
     V.anchor(a, *BOX)
     cols.add("Body", (-BX, YB, 0), (BX, YF, EAVE))
     cols.add("Firewood", (BX, -4.0, 0), (BX + 1.5, 1.0, 1.6))
@@ -118,7 +118,7 @@ def render(sc, built, mdir):
 
 FICHE = dict(
     intro=["Commande : `docs/design/VILLAGE.md` §9 (`MET_Village_HouseSleeping`, maison endormie, volets fermés **et** ouverts, "
-           "cheminée, 24 × 24 studs, 2 000 triangles, 12 exemplaires) et §2.3 (`V_House_1` à `V_House_12`, décor fixe tourné "
+           "cheminée, 24 × 24 studs, 1 800 triangles (v1.1 ; 2 000 en v1.0), 12 exemplaires) et §2.3 (`V_House_1` à `V_House_12`, décor fixe tourné "
            "vers la rue).", "",
            "Contenu : rez en pierre, étage en madriers, toit à 38° chargé de neige (faîtage parallèle à la rue : silhouette "
            "différente des boutiques et des chalets d'hôtes), glaçons, porte en planches, 3 fenêtres de façade à volets en deux "
@@ -136,5 +136,5 @@ FICHE = dict(
 
 
 V.run_pipeline(root, "model_village_house_sleeping.py", "house_sleeping", "Maison endormie du village (`MET_Village_HouseSleeping`)",
-               [dict(name="MET_Village_HouseSleeping", builder=build, folder="Village", budget=2000, file="house_sleeping")],
+               [dict(name="MET_Village_HouseSleeping", builder=build, folder="Village", budget=1800, file="house_sleeping")],
                render_fn=render, do_render=DO_RENDER, fiche=FICHE, finish_title="maison endormie du village")

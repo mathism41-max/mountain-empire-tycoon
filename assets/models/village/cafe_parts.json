@@ -1,0 +1,121 @@
+{
+ "name": "MET_Village_Cafe",
+ "triangles": 3908,
+ "parts": {
+  "MET_Village_Cafe_Anchor": 8,
+  "MET_Village_Cafe_Bark": 140,
+  "MET_Village_Cafe_Concrete": 208,
+  "MET_Village_Cafe_Fabric": 24,
+  "MET_Village_Cafe_FabricCream": 24,
+  "MET_Village_Cafe_Fir": 84,
+  "MET_Village_Cafe_Garland_Light": 300,
+  "MET_Village_Cafe_Glass": 120,
+  "MET_Village_Cafe_Iron": 892,
+  "MET_Village_Cafe_Light": 24,
+  "MET_Village_Cafe_Plaster": 12,
+  "MET_Village_Cafe_Roof": 88,
+  "MET_Village_Cafe_Sign_WoodLight": 44,
+  "MET_Village_Cafe_Snow": 564,
+  "MET_Village_Cafe_SnowShade": 152,
+  "MET_Village_Cafe_Stone": 72,
+  "MET_Village_Cafe_Timber": 416,
+  "MET_Village_Cafe_WoodDark": 316,
+  "MET_Village_Cafe_WoodLight": 420
+ },
+ "size_studio": [
+  28.0,
+  24.0,
+  22.11
+ ],
+ "markers": {
+  "Sign": [
+   0.0,
+   8.9,
+   -2.045
+  ],
+  "Lights_1": [
+   -2.6,
+   4.5,
+   -2.65
+  ],
+  "Lights_2": [
+   2.6,
+   4.5,
+   -2.65
+  ],
+  "Seat_1": [
+   -7.221,
+   2.35,
+   -7.779
+  ],
+  "Seat_2": [
+   -9.979,
+   2.35,
+   -7.779
+  ],
+  "Seat_3": [
+   -9.979,
+   2.35,
+   -5.021
+  ],
+  "Seat_4": [
+   -7.221,
+   2.35,
+   -5.021
+  ],
+  "Seat_5": [
+   9.979,
+   2.35,
+   -7.779
+  ],
+  "Seat_6": [
+   7.221,
+   2.35,
+   -7.779
+  ],
+  "Seat_7": [
+   7.221,
+   2.35,
+   -5.021
+  ],
+  "Seat_8": [
+   9.979,
+   2.35,
+   -5.021
+  ],
+  "Steam": [
+   -8.6,
+   3.4,
+   -6.4
+  ],
+  "Lights_3": [
+   0.0,
+   7.1,
+   -9.2
+  ],
+  "Smoke_1": [
+   -5.0,
+   22.0,
+   5.5
+  ],
+  "Door": [
+   0.0,
+   0.6,
+   -3.6
+  ]
+ },
+ "colliders": [
+  "PlanterL",
+  "DeckEndL",
+  "PlanterR",
+  "DeckEndR",
+  "Table_1",
+  "Table_2",
+  "MastL",
+  "MastR",
+  "Body",
+  "Deck",
+  "Firewood"
+ ],
+ "date": "2026-12-08"
+}

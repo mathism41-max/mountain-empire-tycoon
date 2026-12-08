@@ -1,0 +1,63 @@
+{
+ "name": "MET_Village_Fountain",
+ "triangles": 1906,
+ "parts": {
+  "MET_Village_Fountain_Anchor": 8,
+  "MET_Village_Fountain_Concrete": 322,
+  "MET_Village_Fountain_Frozen_Ice": 464,
+  "MET_Village_Fountain_Ice": 72,
+  "MET_Village_Fountain_Iron": 440,
+  "MET_Village_Fountain_Light": 48,
+  "MET_Village_Fountain_Snow": 388,
+  "MET_Village_Fountain_SnowShade": 80,
+  "MET_Village_Fountain_Stone": 84
+ },
+ "size_studio": [
+  16.0,
+  10.0,
+  16.0
+ ],
+ "markers": {
+  "Lights_1": [
+   6.293,
+   3.05,
+   -6.293
+  ],
+  "Lights_2": [
+   -6.293,
+   3.05,
+   -6.293
+  ],
+  "Lights_3": [
+   -6.293,
+   3.05,
+   6.293
+  ],
+  "Lights_4": [
+   6.293,
+   3.05,
+   6.293
+  ],
+  "Top": [
+   0.0,
+   9.6,
+   0.0
+  ],
+  "Steam": [
+   0.0,
+   6.1,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Lamp_1",
+  "Lamp_2",
+  "Lamp_3",
+  "Lamp_4",
+  "BasinA",
+  "BasinB",
+  "BasinC",
+  "Column"
+ ],
+ "date": "2026-12-08"
+}

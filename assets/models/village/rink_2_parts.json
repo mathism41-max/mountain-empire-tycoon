@@ -1,0 +1,86 @@
+{
+ "name": "MET_Village_Rink_2",
+ "triangles": 3322,
+ "parts": {
+  "MET_Village_Rink_2_Anchor": 8,
+  "MET_Village_Rink_2_Bark": 140,
+  "MET_Village_Rink_2_Concrete": 164,
+  "MET_Village_Rink_2_Garland_Light": 816,
+  "MET_Village_Rink_2_Glass": 36,
+  "MET_Village_Rink_2_Iron": 1050,
+  "MET_Village_Rink_2_Leather": 72,
+  "MET_Village_Rink_2_Light": 12,
+  "MET_Village_Rink_2_Roof": 100,
+  "MET_Village_Rink_2_Sign_WoodLight": 44,
+  "MET_Village_Rink_2_Snow": 332,
+  "MET_Village_Rink_2_SnowShade": 96,
+  "MET_Village_Rink_2_Steel": 72,
+  "MET_Village_Rink_2_Stone": 24,
+  "MET_Village_Rink_2_Timber": 228,
+  "MET_Village_Rink_2_WoodDark": 44,
+  "MET_Village_Rink_2_WoodLight": 84
+ },
+ "size_studio": [
+  72.0,
+  14.13,
+  48.0
+ ],
+ "markers": {
+  "Sign": [
+   -28.35,
+   7.5,
+   -5.41
+  ],
+  "Lights_1": [
+   -24.15,
+   4.4,
+   -6.05
+  ],
+  "Counter": [
+   -28.35,
+   0.0,
+   -7.0
+  ],
+  "Door": [
+   -17.5,
+   0.0,
+   -1.0
+  ],
+  "Smoke_1": [
+   -28.55,
+   13.1,
+   6.5
+  ],
+  "Lights_2": [
+   10.0,
+   7.5,
+   6.0
+  ],
+  "Lights_3": [
+   10.0,
+   7.5,
+   -6.0
+  ],
+  "Skate_5": [
+   0.0,
+   0.25,
+   6.0
+  ],
+  "Skate_6": [
+   20.0,
+   0.25,
+   -6.0
+  ]
+ },
+ "colliders": [
+  "Chalet",
+  "Firewood",
+  "Mast_1",
+  "Mast_2",
+  "Mast_3",
+  "Mast_4",
+  "Mast_5",
+  "Mast_6"
+ ],
+ "date": "2026-12-08"
+}

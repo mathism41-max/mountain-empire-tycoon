@@ -21,8 +21,14 @@ U = K.STUD
 TODAY = datetime.date.today().isoformat()
 
 # Cle ajoutee pour le village (aussi dans met_kit.PALETTE) : peinture creme des voitures du petit train.
-if "Cream" not in K.PALETTE:
-    K.PALETTE["Cream"] = ("E6DCC3", "SmoothPlastic", 0.45, 0.0, True, "peinture creme des voitures du petit train")
+# Cles du village absentes de la copie Studio d'ApplyPalette : couleur et matiere posees par le script de finition (EXTRA).
+# Cream est aussi dans met_kit.PALETTE (lot VL1) ; les autres sont ajoutees ici a l'execution seulement.
+VILLAGE_KEYS = {
+    "Cream": ("E6DCC3", "SmoothPlastic", 0.45, 0.0, True, "peinture creme des voitures du petit train"),
+    "Ice": ("B4D7EC", "Ice", 0.12, 0.0, True, "glace : fontaine gelee, patinoire, bar de glace"),
+}
+for _k, _v in VILLAGE_KEYS.items():
+    K.PALETTE.setdefault(_k, _v)
 
 # Textures PBR deja envoyees (copies _met Poly Haven CC0, IDs de rental_l1_v2_FICHE.md) : taille reelle d'une image (m)
 TEX = {
@@ -333,7 +339,7 @@ def write_finish(path, title, models, script_name):
     L += ["-- puis sélectionner le ou les Models rangés dans ReplicatedStorage.MET_Assets et coller ce fichier dans la barre",
           "-- de commande. Pour chaque Model : 1. aucune MeshPart ne collisionne (collisions = Parts simples), ancrage ;",
           "-- 2. repère `_Anchor` invisible ; 3. SurfaceAppearance (images DÉJÀ envoyées, aucun nouvel envoi) sur `_WoodDark`,",
-          "-- `_WoodLight`, `_Stone` ; 4. couleurs hors palette (`_Cream`) ; 5. dossier `Colliders` ; 6. Part invisible `Markers`",
+          "-- `_WoodLight`, `_Stone` ; 4. couleurs hors palette (table EXTRA) ; 5. dossier `Colliders` ; 6. Part invisible `Markers`",
           "-- au pivot avec les Attachments nommés pour le code ; 7. état par défaut (groupes cachés, vitres éteintes), attributs.",
           "-- Ne refait rien de ce qui existe déjà. Annulable (Ctrl+Z). Statut : généré, NON exécuté dans Studio à ce jour.",
           "local Selection = game:GetService(\"Selection\")",
@@ -346,12 +352,12 @@ def write_finish(path, title, models, script_name):
     L += ["}",
           "-- Clés absentes de la copie Studio d'ApplyPalette (ajoutées à met_kit.PALETTE pour le village)",
           "local EXTRA: { [string]: { color: string, material: Enum.Material } } = {",
-          "\tCream = { color = \"E6DCC3\", material = Enum.Material.SmoothPlastic },",
+          ] + [f"\t{k} = {{ color = \"{v[0]}\", material = Enum.Material.{v[1]} }}," for k, v in VILLAGE_KEYS.items()] + [
           "}",
           "",
           "type Box = { name: string, cf: CFrame, size: Vector3 }",
           "type Spec = { colliders: { Box }, markers: { [string]: CFrame }, hidden: { string }, sleepGlass: boolean,",
-          "\tattrs: { [string]: any } }",
+          "\tattrs: { [string]: any }, transp: { [string]: number } }",
           "local SPECS: { [string]: Spec } = {"]
     for m in models:
         L.append(f"\t{m['name']} = {{")
@@ -371,6 +377,7 @@ def write_finish(path, title, models, script_name):
         L.append("\t\t},")
         L.append("\t\thidden = { " + ", ".join(f"\"{g}\"" for g in m.get("hidden_groups", [])) + " },")
         L.append(f"\t\tsleepGlass = {'true' if m.get('sleep_glass') else 'false'},")
+        L.append("\t\ttransp = { " + ", ".join(f"{k} = {v}" for k, v in m.get("transp", {}).items()) + " },")
         L.append("\t\tattrs = {")
         for k, v in m.get("attrs", {}).items():
             L.append(f"\t\t\t{k} = {v},")
@@ -406,6 +413,11 @@ def write_finish(path, title, models, script_name):
           "\t\t\tif extra then",
           "\t\t\t\tpart.Color = Color3.fromHex(extra.color)",
           "\t\t\t\tpart.Material = extra.material",
+          "\t\t\tend",
+          "\t\t\tlocal tr = spec.transp[key]",
+          "\t\t\tif tr then",
+          "\t\t\t\tpart.Transparency = tr",
+          "\t\t\t\tpart.CastShadow = false",
           "\t\t\tend",
           "\t\t\tlocal ids = MAPS[key]",
           "\t\t\tif ids and not part:FindFirstChildOfClass(\"SurfaceAppearance\") then",
@@ -688,9 +700,9 @@ def write_fiche(path, d):
                  f"z = {num(z, 2)}, parts = {len(m['rr']['parts'])} }}`")
     L += [f"3. Sélectionner le ou les Models, coller `tools/blender/{d['finish']}` ; sortie attendue : une ligne `[MET] <nom> : "
           "n SurfaceAppearance, n Parts de collision, n repères…` par modèle.",
-          "4. Palette : la clé `Cream` (train) est ajoutée à `met_kit.PALETTE` et à `tools/blender/apply_palette_studio.luau` "
-          "(régénéré) ; la copie Studio `tools/studio/ApplyPalette.luau` n'est pas modifiée (le script de finition pose la "
-          "couleur lui-même, ApplyPalette affiche seulement un avertissement « clé inconnue » pour `_Cream`).",
+          "4. Palette : les clés du village " + ", ".join(f"`{k}`" for k in VILLAGE_KEYS) + " ne sont pas dans la copie Studio "
+          "`tools/studio/ApplyPalette.luau` (non modifiée) : le script de finition pose leur couleur et leur matière (table "
+          "`EXTRA`) ; ApplyPalette peut afficher un avertissement « clé inconnue » pour elles, sans conséquence.",
           "5. Contrôle visuel sur une copie (supprimée après) : façade vers −Z, rien à l'envers, textures visibles ; captures en "
           "qualité **haute et basse**, éclairage Realistic (adaptations-roblox-realisme §5).", ""]
     L += ["## Limites", ""] + [f"- {x}" for x in d.get("limits", [])]
@@ -748,7 +760,7 @@ def run_pipeline(root, script, slug, title, specs, render_fn=None, do_render=Tru
                            cols=info.get("cols", Cols()), markers=info.get("markers", {}),
                            hidden_groups=info.get("hidden_groups", []), attrs=info.get("attrs", {}),
                            groups_doc=info.get("groups_doc", []), size=rr["size_studio"], parts=len(rr["parts"]),
-                           sleep_glass=info.get("sleep_glass", False)))
+                           sleep_glass=info.get("sleep_glass", False), transp=info.get("transp", {})))
         with open(os.path.join(mdir, f"{s.get('file', slug)}_parts.json"), "w", encoding="utf-8") as f:
             json.dump(dict(name=s["name"], triangles=rr["triangles"], parts=rr["parts"], size_studio=rr["size_studio"],
                            markers={k: [round(c, 3) for c in rb(p)] for k, (p, _) in info.get("markers", {}).items()},
@@ -795,13 +807,15 @@ def window(a, face, plane, s, z0, w, h, frame="WoodLight", glass="Glass", sill="
     fbox(a, sill, face, plane, s - w / 2 - 0.4, s + w / 2 + 0.4, 0.0, 0.5, z0 - 0.35, z0 - 0.05)
     fbox(a, "Snow", face, plane, s - w / 2 - 0.3, s + w / 2 + 0.3, 0.02, 0.48, z0 - 0.05, z0 + 0.14)
     if shutters:
+        # groupe None = pas de volets dans cet etat ; True = volets dans le groupe courant (decor fixe)
         closed, opened = shutters
         g = a.group
-        a.group = closed
-        for s0, s1 in ((s - w / 2 - 0.05, s - 0.02), (s + 0.02, s + w / 2 + 0.05)):
-            fbox(a, shutter_key, face, plane, s0, s1, 0.3, 0.5, z0 - 0.02, z0 + h + 0.02, grain="z")
+        if closed:
+            a.group = g if closed is True else closed
+            for s0, s1 in ((s - w / 2 - 0.05, s - 0.02), (s + 0.02, s + w / 2 + 0.05)):
+                fbox(a, shutter_key, face, plane, s0, s1, 0.3, 0.5, z0 - 0.02, z0 + h + 0.02, grain="z")
         if opened:
-            a.group = opened
+            a.group = g if opened is True else opened
             for s0, s1 in ((s - w - 0.35, s - w / 2 - 0.3), (s + w / 2 + 0.3, s + w + 0.35)):
                 fbox(a, shutter_key, face, plane, s0, s1, 0.02, 0.22, z0 - 0.02, z0 + h + 0.02, grain="z")
         a.group = g
@@ -861,3 +875,76 @@ def firewood(a, x, y, z, length=4.0, rows=3, axis="X"):
         a.bx("Snow", (x - length / 2 + 0.1, y - 0.7, top - 0.05), (x + length / 2 - 0.1, y + 0.7, top + 0.25), bevel=0.12, smooth=True)
     else:
         a.bx("Snow", (x - 0.7, y - length / 2 + 0.1, top - 0.05), (x + 0.7, y + length / 2 - 0.1, top + 0.25), bevel=0.12, smooth=True)
+
+
+# =========================================================================================================
+# Lot VL2 : accessoires partages (cafe, restaurant, patinoire, sapin, auberge)
+def garland(a, p0, p1, n, sag=0.8, group="Garland", wire=True, bulb=0.26):
+    """Guirlande d'ampoules (cle Light, groupe nomme) en chainette de p0 a p1 ; fil de fer facultatif (groupe courant).
+    Renvoie la liste des centres d'ampoules (studs Blender)."""
+    p0, p1 = Vector(p0), Vector(p1)
+    pts = []
+    for i in range(n + 2):
+        t = i / (n + 1)
+        p = p0.lerp(p1, t)
+        p.z -= sag * 4 * t * (1 - t)
+        pts.append(p)
+    if wire:
+        for i in range(len(pts) - 1):
+            a.beam("Iron", tuple(pts[i]), tuple(pts[i + 1]), 0.05, 0.05)
+    g = a.group
+    a.group = group
+    out = []
+    for p in pts[1:-1]:
+        c = (p.x, p.y, p.z - bulb * 0.8)
+        a.box("Light", (bulb, bulb, bulb * 1.3), c, rot=(0, 0, R(45)))
+        out.append(c)
+    a.group = g
+    return out
+
+
+def parasol(a, x, y, z, r=3.2, h=7.6, n=8, keys=("Fabric", "FabricCream"), snow=False):
+    """Parasol de terrasse : mat de bois, toile a pans alternes (deux cles), lambrequin. z = sol du mat."""
+    a.cyl("Timber", 0.13, h + 0.5, (x, y, z), seg=6)
+    a.cyl("Iron", 0.5, 0.6, (x, y, z), seg=6)                                               # pied leste
+    apex = Vector((x, y, z + h + 0.75))
+    rim = [Vector((x + r * math.cos(2 * math.pi * (i + 0.5) / n), y + r * math.sin(2 * math.pi * (i + 0.5) / n), z + h - 0.4))
+           for i in range(n)]
+    for i in range(n):
+        j = (i + 1) % n
+        k = keys[i % len(keys)]
+        lo_i, lo_j = rim[i] - Vector((0, 0, 0.45)), rim[j] - Vector((0, 0, 0.45))
+        vs = [tuple(apex), tuple(rim[i]), tuple(rim[j]), tuple(lo_j), tuple(lo_i)]
+        a.faces(k, vs, [(0, 1, 2), (1, 4, 3, 2)])
+        a.faces(k, vs, [(0, 2, 1), (1, 2, 3, 4)])                                               # double face (vu dessous)
+    if snow:
+        a.cone("Snow", r * 0.45, 0.35, (x, y, z + h + 0.15), seg=n)
+
+
+def bistro_table(a, x, y, z, r=1.15, chairs=4, cr=1.95, start=0.0, seat_key="WoodLight"):
+    """Table ronde de bistrot et chaises de fer a assise de bois. Renvoie [(assise, regard)] pour les reperes Seat_*."""
+    a.cyl("WoodLight", r, 0.16, (x, y, z + 2.5), seg=10)
+    a.cyl("Iron", 0.1, 2.5, (x, y, z), seg=6, caps=False)
+    a.cyl("Iron", 0.55, 0.1, (x, y, z), seg=6)
+    seats = []
+    for i in range(chairs):
+        ang = start + 2 * math.pi * i / chairs
+        d = Vector((math.cos(ang), math.sin(ang), 0))
+        c = Vector((x, y, z)) + d * cr
+        rot = (0, 0, ang + math.pi / 2)
+        a.box(seat_key, (1.15, 1.1, 0.16), tuple(c + Vector((0, 0, 1.65))), rot=rot)
+        a.box(seat_key, (1.15, 0.12, 1.2), tuple(c + d * 0.55 + Vector((0, 0, 2.55))), rot=rot)
+        side = Vector((-d.y, d.x, 0))
+        for sgn in (-1, 1):
+            a.box("Iron", (0.08, 1.0, 1.65), tuple(c + side * (sgn * 0.5) + Vector((0, 0, 0.82))), rot=rot)
+        seats.append((tuple(c + Vector((0, 0, 1.75))), (-d.x, -d.y, 0.0)))
+    return seats
+
+
+def planter_fir(a, x, y, z=0.0, s=1.0):
+    """Bac de bois enneige et petit sapin (comme la porte du village)."""
+    a.bx("WoodDark", (x - 0.8 * s, y - 0.8 * s, z), (x + 0.8 * s, y + 0.8 * s, z + 1.2 * s), bevel=0.05)
+    a.bx("Snow", (x - 0.75 * s, y - 0.75 * s, z + 1.2 * s), (x + 0.75 * s, y + 0.75 * s, z + 1.3 * s), bevel=0.05, smooth=True)
+    for k, (r, h, zz) in enumerate(((1.1, 1.9, 1.2), (0.85, 1.6, 2.2), (0.6, 1.3, 3.1))):
+        a.cone("Fir", r * s, h * s, (x, y, z + zz * s), seg=8, star=0.25, twist=k * 0.3)
+    a.cone("Snow", 0.35 * s, 0.5 * s, (x, y, z + 4.1 * s), seg=6)

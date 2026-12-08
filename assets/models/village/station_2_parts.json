@@ -1,0 +1,75 @@
+{
+ "name": "MET_Village_Station_2",
+ "triangles": 3084,
+ "parts": {
+  "MET_Village_Station_2_Anchor": 8,
+  "MET_Village_Station_2_Concrete": 436,
+  "MET_Village_Station_2_Glass": 216,
+  "MET_Village_Station_2_Iron": 300,
+  "MET_Village_Station_2_Light": 24,
+  "MET_Village_Station_2_Roof": 188,
+  "MET_Village_Station_2_Sign_WoodLight": 44,
+  "MET_Village_Station_2_Snow": 600,
+  "MET_Village_Station_2_SnowShade": 280,
+  "MET_Village_Station_2_Stone": 60,
+  "MET_Village_Station_2_Timber": 252,
+  "MET_Village_Station_2_WoodDark": 136,
+  "MET_Village_Station_2_WoodLight": 540
+ },
+ "size_studio": [
+  64.0,
+  32.0,
+  28.0
+ ],
+ "markers": {
+  "Sign": [
+   0.0,
+   11.35,
+   -11.86
+  ],
+  "Lights_1": [
+   -3.1,
+   5.4,
+   -12.05
+  ],
+  "Lights_2": [
+   3.1,
+   5.4,
+   -12.05
+  ],
+  "Lights_3": [
+   3.5,
+   8.0,
+   3.2
+  ],
+  "Ticket": [
+   3.5,
+   2.0,
+   3.6
+  ],
+  "Door_Platform": [
+   -4.0,
+   2.0,
+   3.8
+  ],
+  "Smoke_1": [
+   -6.5,
+   25.8,
+   -1.0
+  ],
+  "Door_Street": [
+   0.0,
+   0.0,
+   -13.6
+  ]
+ },
+ "colliders": [
+  "Step_1",
+  "Step_2",
+  "Step_3",
+  "Step_4",
+  "Body",
+  "Bay"
+ ],
+ "date": "2026-12-08"
+}

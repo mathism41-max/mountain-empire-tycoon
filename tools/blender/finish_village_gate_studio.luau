@@ -3,11 +3,11 @@
 -- Propriétaire : art-blender-artist. Outil d'import, pas du code de jeu : rien ici n'est chargé par le jeu.
 -- porte du village
 -- Usage (Studio Director, MET_Sandbox, mode Édition) : après l'envoi Open Cloud, insert_asset et FinishImport :
---   FinishImport { name = "MET_Village_Gate", folder = "Village", x = 31.5, y = 13.88, z = 7.67, parts = 12 }
+--   FinishImport { name = "MET_Village_Gate", folder = "Village", x = 36.04, y = 13.88, z = 7.67, parts = 12 }
 -- puis sélectionner le ou les Models rangés dans ReplicatedStorage.MET_Assets et coller ce fichier dans la barre
 -- de commande. Pour chaque Model : 1. aucune MeshPart ne collisionne (collisions = Parts simples), ancrage ;
 -- 2. repère `_Anchor` invisible ; 3. SurfaceAppearance (images DÉJÀ envoyées, aucun nouvel envoi) sur `_WoodDark`,
--- `_WoodLight`, `_Stone` ; 4. couleurs hors palette (`_Cream`) ; 5. dossier `Colliders` ; 6. Part invisible `Markers`
+-- `_WoodLight`, `_Stone` ; 4. couleurs hors palette (table EXTRA) ; 5. dossier `Colliders` ; 6. Part invisible `Markers`
 -- au pivot avec les Attachments nommés pour le code ; 7. état par défaut (groupes cachés, vitres éteintes), attributs.
 -- Ne refait rien de ce qui existe déjà. Annulable (Ctrl+Z). Statut : généré, NON exécuté dans Studio à ce jour.
 local Selection = game:GetService("Selection")
@@ -22,6 +22,7 @@ local MAPS: { [string]: { string } } = {
 -- Clés absentes de la copie Studio d'ApplyPalette (ajoutées à met_kit.PALETTE pour le village)
 local EXTRA: { [string]: { color: string, material: Enum.Material } } = {
 	Cream = { color = "E6DCC3", material = Enum.Material.SmoothPlastic },
+	Ice = { color = "B4D7EC", material = Enum.Material.Ice },
 }
 
 type Box = { name: string, cf: CFrame, size: Vector3 }
@@ -30,15 +31,15 @@ type Spec = { colliders: { Box }, markers: { [string]: CFrame }, hidden: { strin
 local SPECS: { [string]: Spec } = {
 	MET_Village_Gate = {
 		colliders = {
-			{ name = "PierL", cf = CFrame.new(-14.1, 5.3, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(3.200, 10.600, 3.400) },
-			{ name = "PierR", cf = CFrame.new(14.1, 5.3, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(3.200, 10.600, 3.400) },
-			{ name = "PlanterL", cf = CFrame.new(-11.2, 0.65, -2.8, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(1.600, 1.300, 1.600) },
-			{ name = "PlanterR", cf = CFrame.new(11.2, 0.65, -2.8, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(1.600, 1.300, 1.600) },
+			{ name = "PierL", cf = CFrame.new(-16.5, 5.3, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(3.000, 10.600, 3.400) },
+			{ name = "PierR", cf = CFrame.new(16.5, 5.3, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(3.000, 10.600, 3.400) },
+			{ name = "PlanterL", cf = CFrame.new(-16.6, 0.65, -2.8, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(1.600, 1.300, 1.600) },
+			{ name = "PlanterR", cf = CFrame.new(16.6, 0.65, -2.8, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(1.600, 1.300, 1.600) },
 		},
 		markers = {
 			Sign = CFrame.lookAt(Vector3.new(0, 7.85, -0.15), Vector3.new(0, 7.85, -1.15)),
-			Lights_1 = CFrame.new(-9.8, 6.5747, 0),
-			Lights_2 = CFrame.new(9.8, 6.5747, 0),
+			Lights_1 = CFrame.new(-11.6, 6.5524, 0),
+			Lights_2 = CFrame.new(11.6, 6.5524, 0),
 		},
 		hidden = {  },
 		sleepGlass = false,

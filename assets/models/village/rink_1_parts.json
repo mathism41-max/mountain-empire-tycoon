@@ -1,0 +1,65 @@
+{
+ "name": "MET_Village_Rink_1",
+ "triangles": 926,
+ "parts": {
+  "MET_Village_Rink_1_Anchor": 8,
+  "MET_Village_Rink_1_Ice": 130,
+  "MET_Village_Rink_1_PisteBlue": 84,
+  "MET_Village_Rink_1_Red": 12,
+  "MET_Village_Rink_1_SnowShade": 140,
+  "MET_Village_Rink_1_Timber": 348,
+  "MET_Village_Rink_1_WoodLight": 204
+ },
+ "size_studio": [
+  72.0,
+  14.0,
+  48.0
+ ],
+ "markers": {
+  "Skate_1": [
+   0.0,
+   0.25,
+   8.0
+  ],
+  "Skate_2": [
+   20.0,
+   0.25,
+   -8.0
+  ],
+  "Skate_3": [
+   14.0,
+   0.25,
+   10.0
+  ],
+  "Skate_4": [
+   4.0,
+   0.25,
+   -9.0
+  ],
+  "Entry": [
+   -14.5,
+   0.0,
+   0.0
+  ],
+  "Center": [
+   10.0,
+   0.25,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Bench_S",
+  "Bench_N",
+  "Ice",
+  "BoardS",
+  "BoardN",
+  "BoardE",
+  "BoardW1",
+  "BoardW2",
+  "Corner_1",
+  "Corner_2",
+  "Corner_3",
+  "Corner_4"
+ ],
+ "date": "2026-12-08"
+}

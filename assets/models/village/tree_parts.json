@@ -1,0 +1,68 @@
+{
+ "name": "MET_Village_Tree",
+ "triangles": 2466,
+ "parts": {
+  "MET_Village_Tree_Anchor": 8,
+  "MET_Village_Tree_Bark": 28,
+  "MET_Village_Tree_Concrete": 28,
+  "MET_Village_Tree_Cream": 12,
+  "MET_Village_Tree_FabricBlue": 12,
+  "MET_Village_Tree_Fir": 212,
+  "MET_Village_Tree_Garland1_Light": 216,
+  "MET_Village_Tree_Garland2_Light": 216,
+  "MET_Village_Tree_Garland3_Light": 216,
+  "MET_Village_Tree_Garland4_Light": 216,
+  "MET_Village_Tree_Garland5_Light": 216,
+  "MET_Village_Tree_Iron": 20,
+  "MET_Village_Tree_PaintFir": 12,
+  "MET_Village_Tree_Red": 268,
+  "MET_Village_Tree_Snow": 380,
+  "MET_Village_Tree_Star_Light": 62,
+  "MET_Village_Tree_Stone": 28,
+  "MET_Village_Tree_White": 48,
+  "MET_Village_Tree_Yellow": 268
+ },
+ "size_studio": [
+  12.0,
+  30.0,
+  12.0
+ ],
+ "markers": {
+  "Garland_1": [
+   0.0,
+   5.06,
+   0.0
+  ],
+  "Garland_2": [
+   0.0,
+   9.58,
+   0.0
+  ],
+  "Garland_3": [
+   0.0,
+   14.1,
+   0.0
+  ],
+  "Garland_4": [
+   0.0,
+   18.62,
+   0.0
+  ],
+  "Garland_5": [
+   0.0,
+   23.14,
+   0.0
+  ],
+  "Star": [
+   0.0,
+   28.6,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Base",
+  "Base45",
+  "Trunk"
+ ],
+ "date": "2026-12-08"
+}

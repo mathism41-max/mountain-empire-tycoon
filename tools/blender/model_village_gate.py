@@ -18,13 +18,13 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 root = os.path.abspath(argv[0] if argv and not argv[0].startswith("--") else os.getcwd())
 DO_RENDER = "--no-render" not in argv
 
-PX = (12.8, 15.4)        # pile de pierre (|x|)
+PX = (15.3, 17.7)        # pile de pierre (|x|) : 36 studs hors tout, rue de 30 entierement libre (decision du Studio Director, lot 2)
 PY = 1.4                 # demi-epaisseur des piles
 CAP = (6.6, 7.2)         # chapiteau de pierre taillee
 POST = 1.0               # poteaux de bois
 BEAM = (9.6, 10.6)       # poutre maitresse (= haut des « murs » du toit)
 PITCH = 38.0
-ARCH = dict(h=13.6, spring=7.4, crown=9.0, th=0.75, n=10)   # arc en bois sous la poutre (intrados)
+ARCH = dict(h=15.9, spring=7.4, crown=9.0, th=0.75, n=10)   # arc en bois sous la poutre (intrados)
 
 
 def arch_z(x, extra=0.0):
@@ -74,14 +74,14 @@ def build(a):
     prof = [(x, arch_z(x)) for x in xs] + [(x, arch_z(x, ARCH["th"])) for x in reversed(xs)]
     verts = a.prism_y("WoodLight", prof, -0.42, 0.42)
     a.tag("WoodLight", verts, V.Vector((1, 0, 0)))
-    for x in (-6.5, 0.0, 6.5):                                                                  # potelets arc -> poutre
+    for x in (-7.6, 0.0, 7.6):                                                                  # potelets arc -> poutre
         a.bx("Timber", (x - 0.25, -0.3, arch_z(x) + 0.3), (x + 0.25, 0.3, BEAM[0]), grain=(0, 0, 1))
     # toit a deux pans (faitage selon X), neige, glacons sur les deux faces
-    ridge = a.gable_roof(2 * PX[1] - 0.2, 5.8, BEAM[1], PITCH, overhang=0.45, thick=0.35, snow=0.5, ridge_axis="X",
+    ridge = a.gable_roof(2 * PX[1] - 0.3, 5.8, BEAM[1], PITCH, overhang=0.45, thick=0.35, snow=0.5, ridge_axis="X",
                          roof_key="Roof", snow_key="Snow", gable_key="WoodLight")
     eave = BEAM[1] - math.tan(R(PITCH)) * 0.45
     for sy in (-1, 1):
-        V.icicles(a, -15.4, 15.4, sy * 3.15, eave + 0.05, 9, hmax=1.1, seed=sy)
+        V.icicles(a, -17.6, 17.6, sy * 3.15, eave + 0.05, 10, hmax=1.1, seed=sy)
     # panneau vierge suspendu sous la cle de l'arc (chaines), face vers la gare
     sz = 7.85
     for x in (-3.6, 3.6):
@@ -90,14 +90,14 @@ def build(a):
     markers["Sign"] = (sc, (0, 1, 0))
     # lanternes pendues sous l'arc, pres des piles
     for i, s in enumerate((-1, 1), start=1):
-        x = s * 9.8
+        x = s * 11.6
         top = arch_z(x)
         a.beam("Iron", (x, 0, top + 0.1), (x, 0, top - 0.45), 0.08, 0.08)
         bulb = V.lantern(a, (x, 0.0, top - 0.45 - 1.7), s=1.1)
         markers[f"Lights_{i}"] = (bulb, None)
     # houx / sapin : deux petits sapins en bac au pied des piles, cote village (accueil chaud)
     for s in (-1, 1):
-        x = s * 11.2
+        x = s * 16.6
         a.bx("WoodDark", (x - 0.8, 2.0, 0), (x + 0.8, 3.6, 1.2), bevel=0.05)
         a.bx("Snow", (x - 0.75, 2.05, 1.2), (x + 0.75, 3.55, 1.3), bevel=0.05, smooth=True)
         for k, (r, h, z) in enumerate(((1.1, 1.9, 1.2), (0.85, 1.6, 2.2), (0.6, 1.3, 3.1))):
@@ -109,7 +109,7 @@ def build(a):
                             "gare) ; SurfaceGui `Face = Front`. Dégagement sous le panneau : 6,9 studs.",
                             "`_Light` : ampoules des 2 lanternes (Neon #FFB65C) ; PointLight sur `Lights_1` et `Lights_2`.",
                             f"Passage libre entre les piles : **{V.fr(2 * (PX[0] - 0.3))} studs** (rue de 30) ; hauteur libre "
-                            f"sous les lanternes {V.fr(arch_z(9.8) - 2.15)} studs, sous la clé de l'arc {V.fr(ARCH['crown'])} studs."],
+                            f"sous les lanternes {V.fr(arch_z(11.6) - 2.15)} studs, sous la clé de l'arc {V.fr(ARCH['crown'])} studs."],
                 ridge=ridge)
 
 
@@ -121,7 +121,7 @@ def render(sc, built, mdir):
     V.person(extra, 2.0, 4.5)
     road = V.simple_mat("M_Road", "C9D6EA", 0.9)
     V.ghost_box(extra, "Rue_30_studs", (-15, -30, 0), (15, 30, 0.03), road)
-    paths = V.render_views(root, sc, (-17, -5, 0), (17, 6, 14.5),
+    paths = V.render_views(root, sc, (-19, -5, 0), (19, 6, 14.5),
                            [("front", (0.35, 1.0, 0.3), 35), ("back", (-0.6, -1.0, 0.45), 35)],
                            os.path.join(mdir, "gate_tmp"), res=(1000, 700), zoom=1.35)
     V.composite_row(paths, os.path.join(mdir, "gate_sheet.png"))
@@ -130,18 +130,18 @@ def render(sc, built, mdir):
 
 FICHE = dict(
     intro=["Commande : `docs/design/VILLAGE.md` §9 (`MET_Village_Gate`, arche en bois et pierre sur la rue, lanternes, "
-           "32 × 8 × 14 studs, 2 000 triangles) et §3.1 plaque 1 (« Porte du village », 150 €). Position `V_Gate` (0 ; −130 m), "
+           "32 × 8 × 14 studs, 2 000 triangles ; élargie à 36 studs à la demande du Studio Director pour dégager toute la rue) et §3.1 plaque 1 (« Porte du village », 150 €). Position `V_Gate` (0 ; −130 m), "
            "cran 0.", "",
            "Contenu : deux piles de pierre (`rustic_stone_wall_02`, comme le portail de tunnel) sur socle, chaînes d'angle et "
            "chapiteaux en pierre de taille, poteaux et jambes de force en bois sombre, poutre maîtresse et sous-poutre à "
            "ressauts, toit à deux pans enneigé (glaçons sur les deux faces), panneau vierge suspendu à des chaînes, deux "
-           "lanternes de fer forgé, deux petits sapins en bac côté gare, congères."],
+           "lanternes de fer forgé, deux petits sapins en bac côté gare, hors de la rue, congères."],
     sections=[("Placement", [
         "- Pivot = centre de l'emprise au sol, sur l'axe de la Grand-Rue ; la rue passe sous l'arche selon l'axe Z du modèle ; "
         "façade (panneau) vers −Z (cran 0 : vers la gare, que voient les clients qui montent).",
-        "- La commande donne 32 studs pour une rue de 30 : les piles mordent de 2,2 studs sur chaque bord de la rue (passage "
-        "libre 25,0 studs, soit 5 avatars de front). Si le Lead veut la rue entière libre, il faut une arche de 36 studs : "
-        "à demander, ce n'est qu'un paramètre (`PX`) du script."])],
+        "- Largeur portée à 36 studs (commande : 32) sur décision du Studio Director : les socles des piles s'arrêtent au "
+        "bord de la rue de 30 studs, qui passe entièrement libre sous l'arche ; les bacs à sapin sont hors de la rue. "
+        "Emprise réelle 36 × 8 studs (14,4 × 3,2 m à 0,4 m/stud) : à reprendre dans le contrôle des emprises (`V_Gate`)."])],
     limits=["Rien n'est importé ; pas de capture Studio (qualités haute et basse à faire à l'import).",
             "Couleurs plates hors `_WoodDark`, `_WoodLight`, `_Stone` ; occlusion ambiante non cuite.",
             "Le dessous du toit est fermé par le pignon plein (comme le kit) : pas de chevrons visibles depuis la rue."])

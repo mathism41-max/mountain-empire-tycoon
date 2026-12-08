@@ -7,7 +7,7 @@
 -- puis sélectionner le ou les Models rangés dans ReplicatedStorage.MET_Assets et coller ce fichier dans la barre
 -- de commande. Pour chaque Model : 1. aucune MeshPart ne collisionne (collisions = Parts simples), ancrage ;
 -- 2. repère `_Anchor` invisible ; 3. SurfaceAppearance (images DÉJÀ envoyées, aucun nouvel envoi) sur `_WoodDark`,
--- `_WoodLight`, `_Stone` ; 4. couleurs hors palette (`_Cream`) ; 5. dossier `Colliders` ; 6. Part invisible `Markers`
+-- `_WoodLight`, `_Stone` ; 4. couleurs hors palette (table EXTRA) ; 5. dossier `Colliders` ; 6. Part invisible `Markers`
 -- au pivot avec les Attachments nommés pour le code ; 7. état par défaut (groupes cachés, vitres éteintes), attributs.
 -- Ne refait rien de ce qui existe déjà. Annulable (Ctrl+Z). Statut : généré, NON exécuté dans Studio à ce jour.
 local Selection = game:GetService("Selection")
@@ -22,6 +22,7 @@ local MAPS: { [string]: { string } } = {
 -- Clés absentes de la copie Studio d'ApplyPalette (ajoutées à met_kit.PALETTE pour le village)
 local EXTRA: { [string]: { color: string, material: Enum.Material } } = {
 	Cream = { color = "E6DCC3", material = Enum.Material.SmoothPlastic },
+	Ice = { color = "B4D7EC", material = Enum.Material.Ice },
 }
 
 type Box = { name: string, cf: CFrame, size: Vector3 }
