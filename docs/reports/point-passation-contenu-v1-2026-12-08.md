@@ -55,3 +55,12 @@ Ce document est à lire en premier si le fil s'arrête. Il s'appuie sur la spec 
 - HUD : 5 étoiles affichées (3 pleines sur le profil DEV).
 - Profil DEV restauré exactement : `VillageLots 0`, `VillageReset`, `VillageBuyAll 8 1`, `VillageMove 1 2` → vg 1107296511, vl 0 (valeurs d'avant). VillageOpen non revue pendant ce Play. Save. Place enregistré (version 281).
 - Statut : **vérifié en jeu** (Studio) pour les tests et le Rush ; **à revoir sur PS5** pour l'aspect du village regroupé, les plaques de lotissement et le HUD 5 étoiles.
+
+## Fin de la V1 : coffre, annexes, chapitres 2 à 7 (2026-12-08, Studio Director)
+
+- Coffre (M2) : la variante de collection suit la décoration rangée (2a22ae6). Les couleurs de peinture étaient déjà gardées. CosmeticApply n'a pas encore de gestionnaire serveur.
+- Annexes niv. 2 école et hôtel : modèles (0d1ec2e), envoyés et importés dans Studio (c0aff85, place v287). Aspect en jeu non vu.
+- Chapitres 2 à 7 : serveur (f751cb5, 33 missions, docs/design/STORY_CH2_7_INTEGRATION.md) et interface (c84330b, textes, HUD et journal par chapitre).
+- Play : `RunAll` **60 specs, 792 réussis, 0 échoué**. `MET_Debug Story` sur le profil DEV : chapitre 2, Ch02M1 et Ch02M2 ouverts (vraie progression, gardée).
+- **Rojo** : le serveur a planté pendant la session (fichier temporaire supprimé) puis a été relancé ; les sources client de Studio diffèrent de quelques octets de celles du disque (Strings, StoryHud, StoryJournal). **Avant de publier, Mathis clique Connect dans le plugin Rojo.**
+- À faire ensuite : parcours complet `StoryComplete` Ch02M1 → Ch07M3 en Play (vérifier l'ordre des messages, le HUD, le journal) ; relecture narrative des textes adaptés ; valeurs `Tuning` et XP des 29 missions (économie) ; `MarcelLine.Say` (Lead) ; question Q-A (palier du chapitre 7) ; texte `Strings.Heritage.Locked.OldChairlift` (« chapitre 3 ») à corriger ; 7 cinématiques des chapitres non codées.
