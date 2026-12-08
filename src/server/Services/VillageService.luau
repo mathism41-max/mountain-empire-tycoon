@@ -33,10 +33,18 @@
 --   VillageService.GetState(player): number?                                   -- `vg`
 --   VillageService.GetDebugState(player) / OpenForDebug / SetPlatesForDebug / ResetForDebug (Studio, MET_Debug)
 --   VillageService.MakePiece / GroundY / SiteFrame(index, site, key) / Eject(index, site)  -- moteur réutilisé par V1Service
+-- Lotissements (DEC-068, VILLAGE_V2_ETOILES §3-§4) : 6 lotissements de 6 maisons, champ `vl` (bit n - 1), SEUL écrivain.
+--   Une seule plaque ouverte à la fois (« Village_Lot<n> », VillageRules.NextLot) : les 25 plaques du village possédées,
+--   puis dans l'ordre. Achat par la MÊME Remote PadBuy (BuyPad), mêmes contrôles que le village (profil, SA vallée,
+--   quarantaine, verrou, VillageRules.CheckBuyLot : numéro, possédé, ouvert, fonds ; prix lu dans la Config ; personnage
+--   à PlateReachStuds). État avant argent (bit écrit puis défait si le débit échoue). XP "Build" une fois. Effet : clients
+--   seulement (VillageRules.Env : arrivalsPct + lotissements). Maisons : boîtes grises tant que MET_Village_HouseLot
+--   manque (Config/Village.HouseLot), sorties de la neige l'une après l'autre (écart EconomyVillage.LotHouseStaggerSeconds).
+--   ProgressEvent "VillageLot" (count, plate). Attribut Player : VillageLots (`vl`).
 -- Verrou (lot 3) : pendant Config/Village.CinematicLockSeconds après l'ouverture ou le 25e achat, achats (PadBuy) et
 --   déplacements (VillageMove) du village sont refusés "Busy" (horloge serveur).
 -- Remote : VillageMove -> ActionResult. ProgressEvent : VillageOpened, VillagePlate (count, plate), PadsChanged.
--- Attribut Player : VillageState (`vg`).
+-- Attribut Player : VillageState (`vg`), VillageLots (`vl`, DEC-068).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -88,7 +96,8 @@ type Session = {
 	folder: Folder, -- Station/Village : bâtiments et échafaudages du joueur
 	pieces: { [number]: Model }, -- index de plaque -> Model « Plate_<id> »
 	scaffolds: { [string]: { Model } },
-	plates: { [string]: Model }, -- Station/Pad_Village_<n>_<A|B>
+	plates: { [string]: Model }, -- Station/Pad_Village_<n>_<A|B> et Pad_Village_Lot<n>
+	lots: { [number]: { Model } }, -- DEC-068 : n -> maisons du lotissement posées dans Station/Village
 }
 
 type Decor = {
@@ -105,7 +114,7 @@ local sessions: { [Player]: Session } = {}
 local lockedUntil: { [Player]: number } = {}
 local decors: { [number]: Decor } = {}
 local groundCache: { [number]: { [string]: number } } = {} -- vallée -> clé de place -> hauteur MONDE du sol
-type EnvCache = { vg: number, arrivals: number?, share: number?, env: VisitorTypes.VillageEnv }
+type EnvCache = { vg: number, vl: number, arrivals: number?, share: number?, env: VisitorTypes.VillageEnv }
 local envCache: { [Player]: EnvCache } = {}
 
 -- ===== Outils =====
@@ -527,6 +536,59 @@ local function clearBuildings(session: Session)
 		end
 	end
 	table.clear(session.scaffolds)
+	for _, models in session.lots do
+		for _, model in models do
+			model:Destroy()
+		end
+	end
+	table.clear(session.lots)
+end
+
+-- ===== Lotissements (DEC-068) =====
+
+-- Pose les maisons du lotissement `n` (6, façades face à face de part et d'autre de sa ruelle). `staggered` : à l'achat,
+-- une maison toutes les LotHouseStaggerSeconds, chacune avec sa « sortie de neige » (VillageAppear/AppearAt, effet joué
+-- par les clients) ; sinon (chargement, reconstruction) tout de suite, sans effet. Les attributs VillagePlate / Building
+-- ne sont PAS posés : les effets vivants du village (enseignes, fumée) ne s'appliquent pas aux maisons de lotissement.
+local function placeLot(session: Session, n: number, staggered: boolean)
+	local lotSpec = LAYOUT.Lots[n]
+	if lotSpec == nil or session.lots[n] ~= nil then
+		return
+	end
+	local models: { Model } = {}
+	session.lots[n] = models
+	for k, site in lotSpec.houses do
+		local function spawnHouse()
+			if session.lots[n] ~= models then
+				return -- reconstruction ou départ du joueur entre-temps
+			end
+			local frame = siteFrame(session.index, site, `Lot{n}#{k}`)
+			if frame == nil then
+				return
+			end
+			local model, placeholder = makePiece(`Lot{n}_House_{k}`, Village.HouseLot, frame)
+			if placeholder then
+				greyPart("Windows", Village.HouseWindows, frame, model)
+			end
+			Footings.TryApply(model) -- terrasse : colonnes de pierre sous le bas (comme les maisons endormies)
+			model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+			model:SetAttribute(VATTR.Building, "LotHouse")
+			model:SetAttribute(VATTR.Appear, "Rise")
+			model:SetAttribute(VATTR.AppearAt, if staggered then Workspace:GetServerTimeNow() else 0)
+			model.Parent = session.folder
+			table.insert(models, model)
+		end
+		if staggered and k > 1 then
+			task.delay((k - 1) * EconomyVillage.LotHouseStaggerSeconds, function()
+				local ok, err = pcall(spawnHouse)
+				if not ok then
+					warn(`[Village] Lotissement {n}, maison {k} : {err}`)
+				end
+			end)
+		else
+			spawnHouse()
+		end
+	end
 end
 
 -- ===== Plaques (Station/Pad_Village_<n>_<A|B>, lues par le client comme les autres plaques) =====
@@ -545,14 +607,33 @@ local function plateCFrame(index: number, building: string, site: number): CFram
 	return BuildGeometry.ObjectCFrame(origin, at, spot.rot, y)
 end
 
+-- Repère de la plaque d'un lotissement (sur sa ruelle, au sol ; cran 0).
+local function lotPlateCFrame(index: number, n: number): CFrame?
+	local lotSpec = LAYOUT.Lots[n]
+	local origin = ValleyService.GetOriginCFrame(index)
+	if lotSpec == nil or origin == nil then
+		return nil
+	end
+	local at = lotSpec.plaque * S
+	local y = groundY(index, at, `Pad#Lot{n}`)
+	if y == nil then
+		return nil
+	end
+	return BuildGeometry.ObjectCFrame(origin, at, 0, y)
+end
+
 local function syncPlates(player: Player, session: Session, vg: number)
 	local station = ValleyService.GetStationFolder(session.index)
 	local wanted: { [string]: VillageRules.Plate } = {}
 	for _, entry in VillageRules.Visible(vg) do
 		wanted[entry.padId] = entry
 	end
+	-- DEC-068 : plaque du lotissement ouvert (une seule, après les 25 plaques du village).
+	local data = profileData(player)
+	local nextLot = if data then VillageRules.NextLot(vg, data.vl) else nil
+	local lotPadId = if nextLot then VillageRules.LotPadId(nextLot) else nil
 	for padId, model in session.plates do
-		if wanted[padId] == nil or model.Parent == nil then
+		if (wanted[padId] == nil and padId ~= lotPadId) or model.Parent == nil then
 			model:Destroy()
 			session.plates[padId] = nil
 		end
@@ -583,6 +664,26 @@ local function syncPlates(player: Player, session: Session, vg: number)
 			end
 		end
 	end
+	if nextLot and lotPadId and station and session.plates[lotPadId] == nil then
+		local lotSpec = VillageRules.Lot(nextLot)
+		local cframe = lotPlateCFrame(session.index, nextLot)
+		if lotSpec and cframe then
+			local model = PadModels.CreatePad("Work", cframe)
+			model.Name = `Pad_{lotPadId}`
+			model:SetAttribute(PADATTR.PadId, lotPadId)
+			model:SetAttribute(PADATTR.OwnerUserId, player.UserId)
+			model:SetAttribute(PADATTR.Lane, "Work")
+			model:SetAttribute(PADATTR.Price, lotSpec.price)
+			model:SetAttribute(PADATTR.HoldSeconds, LookRules.HoldSeconds(lotSpec.price))
+			model:SetAttribute(PADATTR.Icon, "Village")
+			model:SetAttribute(PADATTR.State, "Open")
+			model:SetAttribute(PADATTR.Condition, "")
+			model:SetAttribute(PADATTR.Size, PadRules.Side.Work)
+			model:SetAttribute(VATTR.Plate, lotSpec.id)
+			model.Parent = station
+			session.plates[lotPadId] = model
+		end
+	end
 end
 
 local function clearPlates(session: Session)
@@ -606,6 +707,7 @@ local function publish(player: Player)
 	local data = profileData(player)
 	if data then
 		player:SetAttribute(PATTR.VillageState, data.vg)
+		player:SetAttribute(PATTR.VillageLots, data.vl)
 		pushBeauty(player, data.vg)
 	end
 end
@@ -623,6 +725,12 @@ local function rebuild(player: Player)
 	for index = 1, VillageRules.PlateCount do
 		if VillageRules.Has(vg, index) then
 			placePlate(session, vg, index, 0)
+		end
+	end
+	-- DEC-068 : lotissements possédés (positions lues dans le gabarit : toujours à la place de la version courante).
+	for n = 1, VillageRules.LotCount do
+		if VillageRules.HasLot(data.vl, n) then
+			placeLot(session, n, false)
 		end
 	end
 	syncScaffolds(session, vg)
@@ -777,7 +885,78 @@ local function buy(
 	return true, nil, price, xp
 end
 
+-- Achat d'un lotissement (DEC-068) : mêmes gardes que `buy`, état avant argent sur `vl`.
+local function buyLot(player: Player, n: number, skipReach: boolean?): (boolean, any, number?, number?)
+	local data = profileData(player)
+	if data == nil then
+		return false, "NotLoaded", nil, nil
+	end
+	local session = sessions[player]
+	if
+		session == nil
+		or not ValleyService.IsOccupiedBy(player)
+		or ValleyService.GetValleyIndex(player) ~= session.index
+	then
+		return false, "NotOwner", nil, nil
+	end
+	if ConstructionService.IsInMaintenance(player) then
+		return false, "Maintenance", nil, nil
+	end
+	if isLocked(player) then
+		return false, "Busy", nil, nil
+	end
+	local ok, refusal, price = VillageRules.CheckBuyLot(data.vg, data.vl, n, data.cents)
+	if not ok or price == nil then
+		return false, refusal, price, nil
+	end
+	local lotSpec = VillageRules.Lot(n) :: EconomyVillage.VillageLotSpec
+	local cframe = lotPlateCFrame(session.index, n)
+	if cframe == nil then
+		return false, "Invalid", price, nil
+	end
+	if skipReach ~= true then
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local plate = cframe.Position + Vector3.new(0, 3, 0)
+		if
+			root == nil
+			or not root:IsA("BasePart")
+			or (root.Position - plate).Magnitude > EconomyVillage.PlateReachStuds
+		then
+			return false, "TooFar", price, nil
+		end
+	end
+	-- État avant argent : bit du lotissement écrit AVANT le débit, défait (lui seul) si le débit échoue.
+	data.vl = VillageRules.WithLot(data.vl, n)
+	if not EconomyService.TryDebit(player, price, "Village") then
+		data.vl = VillageRules.WithoutLot(data.vl, n)
+		return false, "Funds", price, nil
+	end
+	-- Payé -> sauvegarde, état publié et XP d'abord ; le visuel ensuite sous pcall ; les événements enfin.
+	PlayerDataService.MarkDirty(player)
+	player:SetAttribute(PATTR.VillageLots, data.vl)
+	local xp = ProgressService.AwardFixed(player, "Build")
+	local shown, err = pcall(function()
+		for _, house in LAYOUT.Lots[n].houses do
+			eject(session.index, house) -- personnages dans une emprise : déplacés à sa sortie (jamais coincés)
+		end
+		placeLot(session, n, true)
+		syncPlates(player, session, data.vg)
+	end)
+	if not shown then
+		warn(`[Village] {player.UserId} : lotissement {lotSpec.id} payé, visuel en erreur : {err}`)
+	end
+	local count = VillageRules.LotsOwned(data.vl)
+	fireProgress(player, { kind = "VillageLot", count = count, plate = lotSpec.id })
+	fireProgress(player, { kind = "PadsChanged" })
+	print(`[Village] {player.UserId} : lotissement {lotSpec.id} ({price} c), {count} / {VillageRules.LotCount}`)
+	return true, nil, price, xp
+end
+
 function VillageService.BuyPad(player: Player, padId: string, skipReach: boolean?): (boolean, any, number?, number?)
+	local lot = VillageRules.ParseLotPadId(padId)
+	if lot ~= nil then
+		return buyLot(player, lot, skipReach)
+	end
 	local plateIndex, site = VillageRules.ParsePadId(padId)
 	if plateIndex == nil or site == nil then
 		return false, "Invalid", nil, nil
@@ -845,11 +1024,17 @@ function VillageService.GetEnv(player: Player): VisitorTypes.VillageEnv?
 	local tree = ProgressService.GetTreeTotals(player)
 	local arrivals, share = tree.VillageArrivals, tree.VillageShopShare
 	local cached = envCache[player]
-	if cached and cached.vg == data.vg and cached.arrivals == arrivals and cached.share == share then
+	if
+		cached
+		and cached.vg == data.vg
+		and cached.vl == data.vl
+		and cached.arrivals == arrivals
+		and cached.share == share
+	then
 		return cached.env
 	end
-	local env = VillageRules.Env(data.vg, arrivals, share) :: any
-	envCache[player] = { vg = data.vg, arrivals = arrivals, share = share, env = env }
+	local env = VillageRules.Env(data.vg, arrivals, share, data.vl) :: any
+	envCache[player] = { vg = data.vg, vl = data.vl, arrivals = arrivals, share = share, env = env }
 	return env
 end
 
@@ -874,7 +1059,7 @@ local function onOccupied(player: Player, index: number)
 	local folder = Instance.new("Folder")
 	folder.Name = Village.FolderName
 	folder.Parent = station
-	sessions[player] = { index = index, folder = folder, pieces = {}, scaffolds = {}, plates = {} }
+	sessions[player] = { index = index, folder = folder, pieces = {}, scaffolds = {}, plates = {}, lots = {} }
 	rebuild(player)
 	checkUnlock(player)
 end
@@ -931,6 +1116,10 @@ function VillageService.GetDebugState(player: Player): { [string]: any }
 		visible = visible,
 		sites = table.concat(sites, ", "),
 		housesAwake = VillageRules.HousesAwake(vg),
+		vl = data.vl, -- DEC-068 : lotissements possédés (bit n - 1)
+		lotsOwned = VillageRules.LotsOwned(data.vl),
+		nextLot = VillageRules.NextLot(vg, data.vl), -- le lotissement ouvert à l'achat (nil : village incomplet ou 6 / 6)
+		lotArrivalsPct = VillageRules.LotArrivalsPct(data.vl),
 		beauty = effects.beauty, -- ajoutée à la beauté de la station (BeautyRules.WithVillage)
 		satisfaction = effects.satisfaction, -- ajoutée à la satisfaction des clients (VisitorRules)
 		arrivalsPct = if env then env.arrivalsPct else 0,
@@ -973,6 +1162,32 @@ function VillageService.SetPlatesForDebug(player: Player, n: number, site: numbe
 	return true
 end
 
+-- DEC-068 : pose les `n` premiers lotissements SANS débit NI XP, village complet (25 plaques, sites A) posé d'abord s'il
+-- ne l'est pas. n = 0 : retire les lotissements. Même garde que SetPlatesForDebug (Studio ET profil de test).
+function VillageService.SetLotsForDebug(player: Player, n: number): boolean
+	local data = profileData(player)
+	if not IS_STUDIO or not PlayerDataService.CanResetProfile() or data == nil or typeof(n) ~= "number" then
+		return false
+	end
+	local count = math.clamp(math.floor(n), 0, VillageRules.LotCount)
+	if count > 0 and not VillageRules.VillageComplete(data.vg) then
+		local vg = VillageRules.WithOpen(0)
+		for index = 1, VillageRules.PlateCount do
+			vg = VillageRules.WithPlate(vg, index)
+		end
+		setVg(player, data, vg)
+	end
+	local vl = 0
+	for lot = 1, count do
+		vl = VillageRules.WithLot(vl, lot)
+	end
+	data.vl = vl
+	PlayerDataService.MarkDirty(player)
+	rebuild(player)
+	fireProgress(player, { kind = "PadsChanged" })
+	return true
+end
+
 -- Remet à zéro le village SEUL (vg = 0) ; le profil n'est pas touché. Le village se rouvre à la seconde suivante si
 -- le joueur a déjà 1 000 clients.
 -- M10 (revue QA) : comme les autres écritures de débogage du village, permis seulement si
@@ -983,6 +1198,7 @@ function VillageService.ResetForDebug(player: Player): boolean
 		return false
 	end
 	setVg(player, data, 0)
+	data.vl = 0 -- DEC-068 : lotissements remis à zéro avec le village
 	rebuild(player)
 	fireProgress(player, { kind = "PadsChanged" })
 	return true

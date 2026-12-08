@@ -106,7 +106,10 @@
 --   D:Invoke("Village", cible?)                    -> `vg` décodé (ouvert, plaques, plaques visibles, sites, effets)
 --   D:Invoke("VillageOpen", cible?)                -> village ouvert sans les 1 000 clients (Studio)
 --   D:Invoke("VillageBuyAll", n?, site?, cible?)   -> pose les n premières plaques (25 par défaut) SANS débit NI XP
---   D:Invoke("VillageReset", cible?)               -> village SEUL remis à zéro (vg = 0 ; profil intact)
+--   D:Invoke("VillageReset", cible?)               -> village SEUL remis à zéro (vg = 0 et vl = 0 ; profil intact)
+--   D:Invoke("VillageLots", n?, cible?)            -> DEC-068 : pose les n premiers lotissements (0..6, 6 par défaut) SANS
+--                                                     débit NI XP, village complet posé d'abord s'il ne l'est pas (Studio)
+--   D:Invoke("VillageLotBuy", n, cible?)           -> DEC-068 : achat RÉEL du lotissement n (« Village_Lot<n> », débit, XP)
 --   D:Invoke("VillageBuy", n, site?, cible?)       -> achat RÉEL de la plaque n (PadService.BuyForDebug : débit, XP,
 --                                                    tous les contrôles sauf la distance)
 --   D:Invoke("VillageMove", bâtiment, site, cible?) -> VRAIE Remote VillageMove (bâtiment 1..5 : Station, Rink,
@@ -343,6 +346,8 @@ COMMANDS.Help = function(): Reply
 			"VillageOpen [cible]",
 			"VillageBuyAll [n 0..25 = 25] [site 1|2] [cible]  (sans débit ni XP)",
 			"VillageReset [cible]  (village seul, profil intact)",
+			"VillageLots [n 0..6 = 6] [cible]  (DEC-068 : sans débit ni XP, village complet d'abord)",
+			"VillageLotBuy <n 1..6> [cible]  (DEC-068 : débit et XP réels, dans l'ordre)",
 			"VillageBuy <n 1..25> [site 1|2] [cible]  (débit et XP réels)",
 			"VillageMove <bâtiment 1..5> <site 1|2> [cible]",
 			"Chest [cible]  (cabane : coffre, jour du chocolat, présence)",
@@ -1991,6 +1996,39 @@ COMMANDS.VillageReset = function(target: unknown): Reply
 		return noPlayer(target)
 	end
 	return villageReply(player, VillageService.ResetForDebug(player), "hors Studio ou profil absent")
+end
+
+COMMANDS.VillageLots = function(n: unknown, target: unknown): Reply
+	if target == nil and n ~= nil and typeof(n) ~= "number" then
+		n, target = nil, n -- un seul argument qui n'est pas un nombre : c'est la cible
+	end
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local count = if typeof(n) == "number" then n else 6
+	local reply = villageReply(player, VillageService.SetLotsForDebug(player, count), "hors Studio ou profil absent")
+	reply.xp = "aucune (lotissements posés sans débit ni XP)"
+	return reply
+end
+
+COMMANDS.VillageLotBuy = function(n: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	if typeof(n) ~= "number" or n ~= math.floor(n) or n < 1 or n > 6 then
+		return { ok = false, error = "usage : VillageLotBuy <n 1..6> [cible]" }
+	end
+	local before = balanceOf(player)
+	local padId = `Village_Lot{n}`
+	local bought, refusal, price = PadService.BuyForDebug(player, padId)
+	local reply = villageReply(player, bought, tostring(refusal))
+	reply.padId = padId
+	reply.price = price
+	reply.before = before
+	reply.after = balanceOf(player)
+	return reply
 end
 
 COMMANDS.VillageBuy = function(n: unknown, site: unknown, target: unknown): Reply

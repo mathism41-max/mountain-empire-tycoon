@@ -65,6 +65,7 @@ local EXPECTED_SPECS = {
 	"V1Solo.spec",
 	"Village.spec",
 	"VillageArt.spec",
+	"VillageLots.spec",
 	"Visitor.spec",
 }
 

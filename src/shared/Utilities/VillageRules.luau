@@ -15,6 +15,13 @@
 -- un bit de site B sans 1re étape du bâtiment -> 0 ; des plaques sans le bit « ouvert » le posent ; une étape sans
 -- l'étape précédente du même bâtiment est GARDÉE (on ne retire jamais un achat) et signalée ("orphan", anomalie
 -- villageOrphan) ; jamais de remboursement.
+--
+-- Lotissements (DEC-068, VILLAGE_V2_ETOILES §3 et §4) : champ SÉPARÉ `vl` (schéma v14), un entier 0..63, bit n - 1 =
+-- lotissement n de Config/EconomyVillage.Lots (6 au plus). Un seul lotissement est ouvert à la fois : le premier non
+-- possédé, une fois les 25 plaques du village achetées (Lot n + 1 s'ouvre quand Lot n est acheté). Plaque « Village_Lot<n> »
+-- (même routage PadBuy que le village). Assainissement (SanitizeLots) : valeur illisible -> 0 ; bits >= 6 écartés ; un
+-- lotissement sans le précédent ou sans village complet est GARDÉ (on ne retire jamais un achat) et signalé "orphan"
+-- (anomalie lotOrphan).
 
 local EconomyVillage = require(script.Parent.Parent.Config.EconomyVillage)
 
@@ -30,6 +37,8 @@ export type VillageState = {
 export type Plate = { index: number, spec: PlateSpec, site: number, padId: string }
 
 export type SanitizeIssue = "type" | "bits" | "site" | "intro" | "orphan"
+
+export type LotSpec = EconomyVillage.VillageLotSpec
 
 -- Commerce du village dans la simulation (même forme que VisitorTypes.SmallSpotEnv).
 export type ShopEffect = { kind: string, sharePoints: number, priceCents: number }
@@ -61,10 +70,16 @@ local VG_MAX = 2 ^ 31 - 1
 local MASK_LIMIT = 2 ^ PLATE_COUNT -- plaques de la Config : bits 0 .. PLATE_COUNT - 1
 local PAD_PREFIX = "Village_"
 local SITE_LETTERS = { "A", "B" }
+local LOTS = EconomyVillage.Lots
+local LOT_COUNT = #LOTS
+local VL_LIMIT = 2 ^ LOT_COUNT -- `vl` : bits 0 .. LOT_COUNT - 1
+local LOT_PAD_PREFIX = PAD_PREFIX .. "Lot"
 
 local VillageRules = {}
 
 VillageRules.VgMax = VG_MAX
+VillageRules.LotCount = LOT_COUNT
+VillageRules.VlMax = VL_LIMIT - 1
 VillageRules.PlateCount = PLATE_COUNT
 VillageRules.PadPrefix = PAD_PREFIX
 
@@ -374,6 +389,144 @@ function VillageRules.CheckMove(vg: number, rank: unknown, site: unknown): (bool
 	return true, nil
 end
 
+-- ===== Lotissements (DEC-068) =====
+
+function VillageRules.Lot(n: unknown): LotSpec?
+	return if isInteger(n, 1, LOT_COUNT) then LOTS[n :: number] else nil
+end
+
+-- Village complet : les 25 plaques sont achetées (condition d'ouverture du 1er lotissement).
+function VillageRules.VillageComplete(vg: number): boolean
+	return VillageRules.Count(vg) >= PLATE_COUNT
+end
+
+function VillageRules.HasLot(vl: number, n: number): boolean
+	return isInteger(vl, 0, VL_LIMIT - 1) and isInteger(n, 1, LOT_COUNT) and hasBit(vl, n)
+end
+
+function VillageRules.LotsOwned(vl: number): number
+	local count = 0
+	if isInteger(vl, 0, VL_LIMIT - 1) then
+		for n = 1, LOT_COUNT do
+			if hasBit(vl, n) then
+				count += 1
+			end
+		end
+	end
+	return count
+end
+
+function VillageRules.WithLot(vl: number, n: number): number
+	local value = if isInteger(vl, 0, VL_LIMIT - 1) then vl else 0
+	if isInteger(n, 1, LOT_COUNT) and not hasBit(value, n) then
+		value += bit(n)
+	end
+	return value
+end
+
+function VillageRules.WithoutLot(vl: number, n: number): number
+	local value = if isInteger(vl, 0, VL_LIMIT - 1) then vl else 0
+	if isInteger(n, 1, LOT_COUNT) and hasBit(value, n) then
+		value -= bit(n)
+	end
+	return value
+end
+
+-- Clients en plus des lotissements possédés (points de pourcentage, somme des Lots[n].arrivalsPct).
+function VillageRules.LotArrivalsPct(vl: number): number
+	local total = 0
+	if isInteger(vl, 0, VL_LIMIT - 1) then
+		for n = 1, LOT_COUNT do
+			if hasBit(vl, n) then
+				total += LOTS[n].arrivalsPct
+			end
+		end
+	end
+	return total
+end
+
+-- Le lotissement ouvert à l'achat : village complet, puis le 1er non possédé dont les précédents le sont tous ; nil sinon.
+function VillageRules.NextLot(vg: number, vl: number): number?
+	if not VillageRules.VillageComplete(vg) or not isInteger(vl, 0, VL_LIMIT - 1) then
+		return nil
+	end
+	for n = 1, LOT_COUNT do
+		if not hasBit(vl, n) then
+			return n
+		end
+	end
+	return nil
+end
+
+function VillageRules.LotPadId(n: number): string
+	return `{LOT_PAD_PREFIX}{n}`
+end
+
+-- n d'un identifiant « Village_Lot<n> » ; nil si mal formé ou lotissement inconnu.
+function VillageRules.ParseLotPadId(id: unknown): number?
+	if typeof(id) ~= "string" or #id > 16 then
+		return nil
+	end
+	local digits = string.match(id, "^Village_Lot(%d)$")
+	local n = if digits then tonumber(digits) else nil
+	if n == nil or not isInteger(n, 1, LOT_COUNT) then
+		return nil
+	end
+	return n
+end
+
+-- Achat d'un lotissement. Refus dans l'ordre : "Invalid" (numéro), "Owned", "Locked" (village incomplet, ou lotissement
+-- précédent manquant), "Funds". Renvoie (ok, refus, prix).
+function VillageRules.CheckBuyLot(vg: number, vl: number, n: unknown, cents: unknown): (boolean, string?, number?)
+	local spec = VillageRules.Lot(n)
+	if spec == nil or not isInteger(vl, 0, VL_LIMIT - 1) then
+		return false, "Invalid", nil
+	end
+	local lot = n :: number
+	if hasBit(vl, lot) then
+		return false, "Owned", spec.price
+	end
+	if VillageRules.NextLot(vg, vl) ~= lot then
+		return false, "Locked", spec.price
+	end
+	if typeof(cents) ~= "number" or cents ~= cents or cents < spec.price then
+		return false, "Funds", spec.price
+	end
+	return true, nil, spec.price
+end
+
+-- Assainissement de `vl` au chargement : (vl, problèmes). `raw` nil : 0 sans problème. Illisible -> 0 ("type") ;
+-- bits au-delà des lotissements de la Config écartés ("bits") ; lotissement sans le précédent, ou sans les 25 plaques
+-- du village : GARDÉ et signalé ("orphan") ; jamais de remboursement.
+function VillageRules.SanitizeLots(raw: unknown, vg: number): (number, { SanitizeIssue })
+	local issues: { SanitizeIssue } = {}
+	if raw == nil then
+		return 0, issues
+	end
+	if not isInteger(raw, 0, 2 ^ 53 - 1) then
+		table.insert(issues, "type")
+		return 0, issues
+	end
+	local value = raw :: number
+	if value >= VL_LIMIT then
+		value = value % VL_LIMIT
+		table.insert(issues, "bits")
+	end
+	local complete = VillageRules.VillageComplete(vg)
+	local gap = false
+	for n = 1, LOT_COUNT do
+		if hasBit(value, n) then
+			if gap or not complete then
+				table.insert(issues, "orphan")
+				break
+			end
+		else
+			gap = true
+		end
+	end
+	return value, issues
+end
+
 -- ===== Assainissement au chargement =====
 
 -- (vg assaini, problèmes). `raw` nil (profil sans le champ) : 0 sans problème.
@@ -480,9 +633,10 @@ function VillageRules.Effects(vg: number): Effects
 	return effects
 end
 
--- Environnement lu par la simulation : % d'arrivées × (1 + arbre « arrivées du village », déjà plafonné), part des
+-- Environnement lu par la simulation : % d'arrivées × (1 + arbre « arrivées du village », déjà plafonné) + lotissements
+-- (`vl`, DEC-068), part des
 -- commerces + arbre « part des boutiques du village » bornée à ShopShareMax, patience du poste de secours.
-function VillageRules.Env(vg: number, treeArrivals: number?, treeShopShare: number?): VillageEnv
+function VillageRules.Env(vg: number, treeArrivals: number?, treeShopShare: number?, vl: number?): VillageEnv
 	local effects = VillageRules.Effects(vg)
 	local arrivalsBonus = math.max(0, if treeArrivals == treeArrivals then treeArrivals or 0 else 0)
 	local shareBonus = math.max(0, if treeShopShare == treeShopShare then treeShopShare or 0 else 0)
@@ -495,7 +649,8 @@ function VillageRules.Env(vg: number, treeArrivals: number?, treeShopShare: numb
 		})
 	end
 	return {
-		arrivalsPct = effects.arrivalsPct * (1 + arrivalsBonus),
+		-- DEC-068 : les lotissements s'ajoutent APRÈS l'arbre (non multipliés par lui), +6 % au plus.
+		arrivalsPct = effects.arrivalsPct * (1 + arrivalsBonus) + VillageRules.LotArrivalsPct(vl or 0),
 		shops = shops,
 		counterPatienceSeconds = effects.patienceSeconds,
 		satisfaction = effects.satisfaction,

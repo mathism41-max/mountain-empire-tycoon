@@ -32,8 +32,20 @@ export type VillagePlateSpec = {
 	patienceSeconds: number?, -- poste de secours : patience au guichet (§5.4)
 }
 
+-- Lotissement (DEC-068, docs/design/VILLAGE_V2_ETOILES.md §3) : 6 maisons chacun, une seule plaque (place fixe),
+-- achat après le village complet, un à la fois, dans l'ordre. Effet : clients seulement (facteur du taux d'arrivée).
+export type VillageLotSpec = {
+	id: string, -- "Lot1".."Lot6" (plaque « Village_<id> », sauvegarde `vl` : bit n - 1)
+	name: string, -- nom commun (DEC-050) ; l'interface (ui-ux) peut le remplacer par Strings.Village.Lots.<id>
+	price: number, -- CENTIMES
+	arrivalsPct: number, -- clients en plus, % du flux de la station (peut être fractionnaire : 0,5)
+}
+
 export type EconomyVillageConfig = {
 	Plates: { VillagePlateSpec },
+	Lots: { VillageLotSpec }, -- DEC-068 : 6 lotissements, ordre = bits du champ `vl` (jamais réordonner)
+	LotHouses: number, -- maisons par lotissement
+	LotHouseStaggerSeconds: number, -- écart entre deux maisons qui sortent de la neige à l'achat
 	-- Bâtiments à 2 emplacements, dans l'ordre des bits de site B de `vg` (bits 25 à 29) et de VillageMove(building).
 	TwoSiteBuildings: { string },
 	UnlockClients: number, -- clients accueillis (stats.skiersWelcomed) qui ouvrent le village
@@ -111,8 +123,26 @@ local PLATES: { VillagePlateSpec } = {
 	plate("Inn3", "Inn", 3, 3, 525_000, "Build", { arrivalsPct = 4 }), -- 25 Auberge : toit (« Le village renaît »)
 }
 
+-- DEC-068 (VILLAGE_V2_ETOILES §3.2 = LOT_PRICES de economy_village_v2_sim.py) : prix = part de 30 % des recettes de
+-- l'écart visé (12 à 32 min), arrondie à 500 €. Total 120 500 €, +6 % de clients. Relancer le script après tout changement.
+local function lot(id: string, name: string, price: number, arrivalsPct: number): VillageLotSpec
+	return { id = id, name = name, price = price, arrivalsPct = arrivalsPct }
+end
+
+local LOTS: { VillageLotSpec } = {
+	lot("Lot1", "Les Mélèzes", 850_000, 0.5), -- 8 500 €
+	lot("Lot2", "Les Chamois", 1_200_000, 0.5), -- 12 000 €
+	lot("Lot3", "Les Gentianes", 1_650_000, 1), -- 16 500 €
+	lot("Lot4", "Le Torrent", 2_150_000, 1), -- 21 500 €
+	lot("Lot5", "Le Plateau", 2_750_000, 1.5), -- 27 500 €
+	lot("Lot6", "La Combe", 3_450_000, 1.5), -- 34 500 €
+}
+
 local EconomyVillage: EconomyVillageConfig = {
 	Plates = PLATES,
+	Lots = LOTS,
+	LotHouses = 6,
+	LotHouseStaggerSeconds = 0.35,
 	TwoSiteBuildings = { "Station", "Rink", "Resto", "Inn", "Igloo" },
 	UnlockClients = 1_000,
 	UnlockPollSeconds = 1,
@@ -192,6 +222,24 @@ assert(
 )
 assert(EconomyVillage.HousesPerPlates >= 1 and EconomyVillage.Houses >= 0, "[Config.EconomyVillage] maisons")
 
+-- DEC-068 : lotissements (6 bits du champ `vl`), prix entiers multiples de 50 €, croissants et au-dessus de la dernière
+-- plaque du village (achats de fin de partie), effet de clients seul.
+assert(#LOTS >= 1 and #LOTS <= 6, "[Config.EconomyVillage] 1 à 6 lotissements (6 bits de vl)")
+assert(EconomyVillage.LotHouses >= 1 and EconomyVillage.LotHouseStaggerSeconds >= 0, "[Config.EconomyVillage] maisons")
+local previousLotPrice = previousPrice
+for index, spec in LOTS do
+	assert(spec.id == `Lot{index}`, `[Config.EconomyVillage] identifiant de lotissement #{index}`)
+	assert(
+		spec.price == math.floor(spec.price) and spec.price % 5_000 == 0 and spec.price > previousLotPrice,
+		`[Config.EconomyVillage] prix de {spec.id} : entier, multiple de 50 €, croissant`
+	)
+	previousLotPrice = spec.price
+	assert(spec.arrivalsPct >= 0 and spec.arrivalsPct <= 5, `[Config.EconomyVillage] clients de {spec.id} : 0 à 5 %`)
+	assert(#spec.name > 0 and #spec.name <= 32, `[Config.EconomyVillage] nom de {spec.id}`)
+	table.freeze(spec)
+end
+
 table.freeze(PLATES)
+table.freeze(LOTS)
 table.freeze(EconomyVillage.TwoSiteBuildings)
 return table.freeze(EconomyVillage)

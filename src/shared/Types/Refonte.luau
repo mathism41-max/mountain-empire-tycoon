@@ -456,6 +456,7 @@ export type ProgressEventKind =
 	-- Village de montagne (VillageService, DEC-062) : affichage seulement ; l'état durable est l'attribut VillageState.
 	| "VillageOpened" -- 1 000e client (une fois par profil) : cinématique d'ouverture et 1res plaques (lot 2 : client)
 	| "VillagePlate" -- count, plate : plaque posée (count = plaques possédées ; plate = identifiant), « n / 25 »
+	| "VillageLot" -- DEC-068 : lotissement acheté (count = lotissements possédés 1..6, plate = "Lot<n>") ; ne déclenche PAS « Le village renaît »
 
 export type ProgressEvent = {
 	kind: ProgressEventKind,

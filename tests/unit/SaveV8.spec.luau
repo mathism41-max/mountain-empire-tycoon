@@ -351,9 +351,9 @@ end
 
 return function(test: TestKit.TestFn)
 	test("schéma v8 : version 8, profil neuf avec les champs de l'alpha à leurs défauts", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 13)
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 14)
 		local data = PlayerData.Default(NOW)
-		Equal(data.schemaVersion, 13)
+		Equal(data.schemaVersion, 14)
 		assertAlphaDefaults(data)
 		Equal(#Alpha.V8Fields, 9)
 	end)
@@ -366,7 +366,7 @@ return function(test: TestKit.TestFn)
 		Equal(migratedFrom, 7)
 		Equal(dropped, 0, "aucun objet de station écarté")
 		Equal(#corrections, 0, "aucune correction")
-		Equal(data.schemaVersion, 13)
+		Equal(data.schemaVersion, 14)
 		-- Tout ce que le v7 contenait repart identique sur disque.
 		local encoded = PlayerData.Encode(data) :: any
 		for key, value in record do
@@ -388,7 +388,7 @@ return function(test: TestKit.TestFn)
 		local fresh, freshErr = PlayerData.Migrate(nil, NOW)
 		Nil(freshErr)
 		assert(fresh, "profil neuf attendu")
-		Equal(fresh.schemaVersion, 13)
+		Equal(fresh.schemaVersion, 14)
 		assertAlphaDefaults(fresh)
 		local minimal, err, dropped, _, migratedFrom = PlayerData.Migrate({ schemaVersion = 7 }, NOW)
 		Nil(err)
@@ -401,7 +401,7 @@ return function(test: TestKit.TestFn)
 		local fromV1, errV1 = PlayerData.Migrate({ schemaVersion = 1, euros = 0 }, NOW)
 		Nil(errV1)
 		assert(fromV1, "profil attendu")
-		Equal(fromV1.schemaVersion, 13)
+		Equal(fromV1.schemaVersion, 14)
 		assertAlphaDefaults(fromV1)
 	end)
 
@@ -738,6 +738,9 @@ return function(test: TestKit.TestFn)
 		})
 		Equal(#tostring(v1GameMax), #tostring(V1Save.V1Max), "même nombre de chiffres que le plafond du format")
 		data.v1 = v1GameMax
+		-- Lotissements du village (v14, DEC-068) : 6 bits = plafond du FORMAT et pire cas de jeu (`,"vl":63`, 8 octets) ; les 25
+		-- plaques sont possédées (vg = VgMax) : aucun lotissement orphelin, aucune correction.
+		data.vl = VillageRules.VlMax
 		local encoded, droppedOnEncode = PlayerData.Encode(data)
 		Equal(droppedOnEncode, 0)
 		local record = {
@@ -764,6 +767,8 @@ return function(test: TestKit.TestFn)
 		Equal(reread.vg, VillageRules.VgMax, "village relu à l'identique")
 		Nil(fixed.v1, "aucune correction v1 au pire cas de jeu")
 		Equal(reread.v1, v1GameMax, "V1 relue à l'identique")
+		Nil(fixed.vl, "aucune correction vl au pire cas de jeu")
+		Equal(reread.vl, VillageRules.VlMax, "lotissements relus à l'identique")
 		Equal(
 			reread.away.refCents,
 			Limits.MaxOfflineRefCents,

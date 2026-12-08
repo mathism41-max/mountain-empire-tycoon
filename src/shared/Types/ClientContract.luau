@@ -127,6 +127,8 @@ local PlayerAttributes = table.freeze({
 	-- Village de montagne (VillageService, DEC-062 ; posé au chargement puis à chaque changement) : `vg` de la sauvegarde
 	-- (Utilities/VillageRules.Decode : plaques, sites B, village ouvert). Lecture seule côté client (train, maisons).
 	VillageState = "VillageState",
+	-- DEC-068 : `vl` (lotissements possédés, entier 0..63, bit n - 1 = Lot<n> ; VillageRules.HasLot), posé avec VillageState.
+	VillageLots = "VillageLots",
 	-- Gains hors ligne (OfflineService, lot V1-1, DEC-066 ; contrat complet : Types/V1.OfflineIncomeNotice). Posés UNE fois
 	-- au chargement, en même temps que la Remote Notice { kind = "OfflineIncome", cents, minutes } ; 0 sinon. Lecture
 	-- seule : repli pour montrer la carte « Pendant ton absence… » après une cinématique.
