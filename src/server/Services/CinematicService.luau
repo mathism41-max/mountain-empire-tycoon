@@ -88,7 +88,8 @@ function CinematicService.HasSeen(player: Player, id: string): boolean
 end
 
 -- MET_Debug (Studio seulement) : vide l'ensemble pour rejouer l'arrivée du premier lancement au prochain chargement.
-function CinematicService.ResetProfileForDebug(player: Player): boolean
+-- Studio : oublie toutes les cinématiques vues, ou seulement `id` s'il est donné.
+function CinematicService.ResetProfileForDebug(player: Player, id: string?): boolean
 	if not RunService:IsStudio() then
 		return false
 	end
@@ -96,7 +97,11 @@ function CinematicService.ResetProfileForDebug(player: Player): boolean
 	if profile == nil then
 		return false
 	end
-	table.clear(profile.Data.cinematicsSeen)
+	if id then
+		profile.Data.cinematicsSeen[id] = nil
+	else
+		table.clear(profile.Data.cinematicsSeen)
+	end
 	publish(player, profile.Data.cinematicsSeen)
 	PlayerDataService.MarkDirty(player)
 	return true

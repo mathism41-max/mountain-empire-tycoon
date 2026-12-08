@@ -713,7 +713,8 @@ return function(test: TestKit.TestFn)
 				local problems = ShotRules.Check(s)
 				Equal(#problems, 0, `{id} : {table.concat(problems, " ; ")}`)
 				Equal(s.duration, if string.sub(id, -5) == "Short" then 4 else 8, id)
-				Equal(s.seenId, nil, id)
+				-- Ouverture : accusé « VillageOpen » (rattrapage au chargement, 2026-12-08) ; fin : aucun.
+				Equal(s.seenId, if string.sub(id, 1, 11) == "VillageOpen" then "VillageOpen" else nil, id)
 				for _, shot in s.shots do
 					True(ShotRules.OnGrid(shot.start), `{id} {shot.name} sur la grille`)
 				end

@@ -260,7 +260,7 @@ COMMANDS.Help = function(): Reply
 			"Reputation [valeur] [cible]",
 			"Settings [cible]",
 			"Cinematics [cible]",
-			"CinematicsForget [cible]",
+			"CinematicsForget [cible] [id] (id seul : n'oublie que cette cinématique)",
 			"Beauty [cible]",
 			"Snow [cible]",
 			"SetSnow <qualité 0..100> [cible]",
@@ -1334,12 +1334,12 @@ COMMANDS.Cinematics = function(target: unknown): Reply
 	}
 end
 
-COMMANDS.CinematicsForget = function(target: unknown): Reply
+COMMANDS.CinematicsForget = function(target: unknown, id: unknown): Reply
 	local player = resolvePlayer(target)
 	if player == nil then
 		return noPlayer(target)
 	end
-	local done = CinematicService.ResetProfileForDebug(player)
+	local done = CinematicService.ResetProfileForDebug(player, if typeof(id) == "string" then id else nil)
 	return {
 		ok = done,
 		error = if done then nil else "profil non chargé ou hors Studio",
