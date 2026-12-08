@@ -5,11 +5,20 @@
 -- Règles :
 -- - Affichage et intentions seulement (UI/VillageUi : Show, Move ; lecture de l'attribut VillageState). Onglet absent
 --   avant l'ouverture du village (UI/StationMenu).
--- - Manette : « Montrer » choisi d'office (Croix) ; croix bas vers les boutons « Déplacer » ; Rond ferme (fenêtre).
+-- - Manette : « Montrer » choisi d'office (Croix) ; croix bas vers les boutons « Déplacer », croix haut vers la barre
+--   des cases ; Rond ferme (fenêtre).
 -- - Jamais la couleur seule : chaque état a son mot (« Prête : va sur la plaque ! », « encore 400 € »).
 -- - Mise en page fixe en pixels de référence (page 1080 × 484 de StationMenu), texte ≥ 18 px.
+-- - Barre parcourable (2026-12-08, test PS5) : les 25 cases (puis les 6 lotissements quand le village est complet)
+--   sont sélectionnables. Manette : croix directionnelle gauche / droite de case en case, Croix sur une case ouverte =
+--   « Montrer » cette plaque ; souris / tactile : un clic (une touche) sur une case l'affiche, un 2e revient aux
+--   3 cartes ; clavier : flèches gauche / droite. La case choisie remplace les 3 cartes par une carte de détail (nom,
+--   icône, prix, effet ; achetée = coche, ouverte = prête ou « encore … », fermée = ce qui l'ouvre). Vue par défaut :
+--   les 3 cartes des prochains achats. Lecture seule (Config/EconomyVillage, VillageRules, attributs).
 
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
@@ -17,6 +26,7 @@ local EconomyVillage = require(Shared:WaitForChild("Config"):WaitForChild("Econo
 local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("VillageRules"))
 
 local Components = require(script.Parent:WaitForChild("Components"))
+local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
@@ -31,6 +41,9 @@ local make = Components.make
 
 local PAGE_W = 1080
 local STEP_GAP = 4
+local STEP_Y, STEP_H = 50, 26 -- cases de la barre (un peu plus hautes : cibles tactiles)
+local PLATE_COUNT = #EconomyVillage.Plates
+local LOT_COUNT = #EconomyVillage.Lots
 local CARD_GAP = 18
 local CARD_W = (PAGE_W - 2 * CARD_GAP) / 3
 local CARD_H = 176
@@ -65,8 +78,12 @@ local deps: Deps
 local page: Frame? = nil
 local title: TextLabel
 local summary: TextLabel
-local steps: { Frame } = {}
+local steps: { TextButton } = {} -- 1..25 : plaques ; 26..31 : lotissements (visibles quand le village est complet)
 local cards: { OfferCard } = {}
+local detail: OfferCard -- carte de détail de la case choisie (même forme qu'une carte, sur toute la largeur)
+local detailPlace: TextLabel -- « Plaque 7 / 25 · Étape 2 / 3 »
+local detailReason: TextLabel -- ce qui ouvre une case fermée
+local focus: number? = nil -- case affichée en détail (nil : les 3 cartes, vue par défaut)
 local doneText: TextLabel
 local helpText: TextLabel
 local showButton: TextButton
@@ -163,6 +180,124 @@ local function offerCard(parent: Frame, index: number): OfferCard
 	}
 end
 
+-- ===== Barre parcourable (25 plaques puis 6 lotissements) =====
+
+type CellState = "Owned" | "Open" | "Locked"
+
+-- Cases affichées : les 25 plaques, puis les 6 lotissements quand le village est complet.
+local function cellsShown(vg: number): number
+	return if VillageRules.VillageComplete(vg) then PLATE_COUNT + LOT_COUNT else PLATE_COUNT
+end
+
+local function layoutCells(shown: number)
+	local width = (PAGE_W - (shown - 1) * STEP_GAP) / shown
+	for index, step in steps do
+		step.Visible = index <= shown
+		step.Position = UDim2.fromOffset((index - 1) * (width + STEP_GAP), STEP_Y)
+		step.Size = UDim2.fromOffset(width, STEP_H)
+	end
+end
+
+-- Plaques ouvertes à l'achat : index -> nombre d'emplacements montrés (2 pour une 1re étape à 2 emplacements).
+local function openSites(vg: number): { [number]: number }
+	local sites: { [number]: number } = {}
+	for _, plate in VillageRules.Visible(vg) do
+		sites[plate.index] = (sites[plate.index] or 0) + 1
+	end
+	return sites
+end
+
+local function cellState(index: number, vg: number, vl: number, sites: { [number]: number }): CellState
+	if index <= PLATE_COUNT then
+		if VillageRules.Has(vg, index) then
+			return "Owned"
+		end
+		return if sites[index] then "Open" else "Locked"
+	end
+	local n = index - PLATE_COUNT
+	if VillageRules.HasLot(vl, n) then
+		return "Owned"
+	end
+	return if VillageRules.NextLot(vg, vl) == n then "Open" else "Locked"
+end
+
+local function setFocus(index: number?)
+	if focus == index then
+		return
+	end
+	focus = index
+	VillageView.Refresh()
+end
+
+-- La sélection manette quitte une case : le détail reste si elle va sur une autre case ou sur « Montrer », sinon les
+-- 3 cartes reviennent (fenêtre fermée par Rond comprise).
+local function dropFocusLater()
+	task.defer(function()
+		local selected = GuiService.SelectedObject
+		if selected ~= nil and (selected == showButton or table.find(steps, selected :: any) ~= nil) then
+			return
+		end
+		setFocus(nil)
+	end)
+end
+
+-- Croix (manette) sur une case : « Montrer » si elle est ouverte. Clic ou touche : affiche la case, un 2e clic revient.
+local function onCell(index: number)
+	if RefonteKit.Device() == "Gamepad" then
+		local vg = VillageText.Vg()
+		if cellState(index, vg, VillageText.Vl(), openSites(vg)) == "Open" then
+			deps.villageUi.Show(if index <= PLATE_COUNT then index else nil)
+		else
+			Feedback.Play("Refuse")
+		end
+		return
+	end
+	Feedback.Play("UiMove")
+	setFocus(if focus == index then nil else index)
+end
+
+-- Page réellement à l'écran (onglet Village affiché, fenêtre ouverte).
+local function pageShown(): boolean
+	local object: Instance? = page
+	while object ~= nil do
+		if object:IsA("LayerCollector") then
+			return (object :: LayerCollector).Enabled
+		end
+		if object:IsA("GuiObject") and not (object :: GuiObject).Visible then
+			return false
+		end
+		object = object.Parent
+	end
+	return false
+end
+
+-- Clavier : flèches gauche / droite parcourent les cases (1re pression : la 1re case pas encore achetée).
+local function onKey(input: InputObject, processed: boolean)
+	local key = input.KeyCode
+	local direction = if key == Enum.KeyCode.Right then 1 elseif key == Enum.KeyCode.Left then -1 else 0
+	if processed or direction == 0 or page == nil or not pageShown() then
+		return
+	end
+	local vg = VillageText.Vg()
+	local vl = VillageText.Vl()
+	local shown = cellsShown(vg)
+	local current = focus
+	local target = shown
+	if current ~= nil then
+		target = math.clamp(current + direction, 1, shown)
+	else
+		local sites = openSites(vg)
+		for index = 1, shown do
+			if cellState(index, vg, vl, sites) ~= "Owned" then
+				target = index
+				break
+			end
+		end
+	end
+	Feedback.Play("UiMove")
+	setFocus(target)
+end
+
 function VillageView.Build(parent: Frame, dependencies: Deps)
 	if page then
 		return
@@ -187,19 +322,23 @@ function VillageView.Build(parent: Frame, dependencies: Deps)
 		ZIndex = 22,
 	}, 22)
 
-	-- 25 marches : une par plaque, pleine (Or + coche) quand la plaque est achetée.
-	local count = #EconomyVillage.Plates
-	local stepW = (PAGE_W - (count - 1) * STEP_GAP) / count
-	for index = 1, count do
-		local step = make("Frame", {
+	-- 25 marches : une par plaque, pleine (Or + coche) quand la plaque est achetée ; puis 6 lotissements (fond bois).
+	-- Chaque case se choisit (contour Lanterne de la manette ; contour « Pin » pour la souris et le tactile).
+	for index = 1, PLATE_COUNT + LOT_COUNT do
+		local step = make("TextButton", {
 			Name = `Step{index}`,
-			Position = UDim2.fromOffset((index - 1) * (stepW + STEP_GAP), 52),
-			Size = UDim2.fromOffset(stepW, 22),
+			Text = "",
+			AutoButtonColor = false,
 			BackgroundColor3 = C.NightDeep,
 			BorderSizePixel = 0,
+			Visible = index <= PLATE_COUNT,
 			ZIndex = 22,
-		}, parent) :: Frame
+		}, parent) :: TextButton
 		Components.corner(step, 0.3)
+		local pin = Components.stroke(step, C.Lantern, 2, "Pin")
+		pin.Enabled = false
+		RefonteKit.MakeSelectable(step)
+		step:SetAttribute(Components.BlocksPointer, true)
 		Components.label(step, {
 			Name = "Mark",
 			Size = UDim2.fromScale(1, 1),
@@ -208,12 +347,55 @@ function VillageView.Build(parent: Frame, dependencies: Deps)
 			TextXAlignment = Enum.TextXAlignment.Center,
 			ZIndex = 23,
 		}, 18)
+		step.SelectionGained:Connect(function()
+			setFocus(index)
+		end)
+		step.SelectionLost:Connect(dropFocusLater)
+		step.Activated:Connect(function()
+			onCell(index)
+		end)
 		steps[index] = step
 	end
+	layoutCells(PLATE_COUNT)
 
 	for index = 1, CARD_COUNT do
 		cards[index] = offerCard(parent, index)
 	end
+	detail = offerCard(parent, 1)
+	detail.frame.Name = "Detail"
+	detail.frame.Size = UDim2.fromOffset(PAGE_W, CARD_H)
+	detail.frame.Visible = false
+	detail.name.Size = UDim2.fromOffset(PAGE_W - 82 - 320, 40)
+	detail.step.Position = UDim2.new(1, -12, 0, 10) -- état (« ✔ Achetée », « Prête… », « Pas encore ouverte »)
+	detail.step.Size = UDim2.fromOffset(300, 30)
+	detail.step.FontFace = Theme.Fonts.Bold
+	detail.price.AnchorPoint = Vector2.new(1, 0)
+	detail.price.Position = UDim2.new(1, -12, 0, 44)
+	detail.price.Size = UDim2.fromOffset(300, 32)
+	detail.price.TextXAlignment = Enum.TextXAlignment.Right
+	detailPlace = Components.label(detail.frame, {
+		Name = "Place",
+		Position = UDim2.fromOffset(70, 50),
+		Size = UDim2.fromOffset(PAGE_W - 82 - 320, 28),
+		TextColor3 = C.Frost,
+		ZIndex = 23,
+	}, 20)
+	detail.effect.Position = UDim2.fromOffset(12, 84)
+	detail.effect.Size = UDim2.fromOffset(PAGE_W - 24, 28)
+	detail.status.Visible = false -- l'état est en haut à droite (detail.step)
+	detailReason = Components.label(detail.frame, {
+		Name = "Reason",
+		Position = UDim2.fromOffset(12, 118),
+		Size = UDim2.fromOffset(PAGE_W - 24, 30),
+		FontFace = Theme.Fonts.Bold,
+		ZIndex = 23,
+	}, 22)
+	parent:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not parent.Visible then
+			VillageView.ClearFocus()
+		end
+	end)
+	UserInputService.InputBegan:Connect(onKey)
 	doneText = Components.label(parent, {
 		Name = "Done",
 		Position = UDim2.fromOffset(0, CARD_Y + 50),
@@ -242,8 +424,11 @@ function VillageView.Build(parent: Frame, dependencies: Deps)
 		ZIndex = 23,
 	})
 	showButton.Activated:Connect(function()
-		deps.villageUi.Show()
+		-- Case ouverte choisie dans la barre : on montre CETTE plaque ; sinon la moins chère (ou le lotissement ouvert).
+		local index = focus
+		deps.villageUi.Show(if index and index <= PLATE_COUNT then index else nil)
 	end)
+	showButton.SelectionLost:Connect(dropFocusLater)
 	moveTitle = Components.label(parent, {
 		Name = "MoveTitle",
 		Position = UDim2.fromOffset(330, ROW_Y + 26),
@@ -367,6 +552,97 @@ local function renderLotCard(card: OfferCard, n: number, cents: number)
 	card.fill.Size = UDim2.fromScale(if spec.price > 0 then math.clamp(cents / spec.price, 0, 1) else 1, 1)
 end
 
+-- Carte de détail de la case `index` : nom, icône, prix, effet ; état (achetée, ouverte, fermée et ce qui l'ouvre).
+local function renderDetail(
+	index: number,
+	vg: number,
+	vl: number,
+	sites: { [number]: number },
+	cents: number
+): CellState
+	local D = V.Detail
+	local state = cellState(index, vg, vl, sites)
+	local price, reason = 0, ""
+	if index <= PLATE_COUNT then
+		local spec = VillageRules.Plate(index)
+		if spec == nil then
+			return state
+		end
+		price = spec.price
+		Icons.Set(detail.icon, VillageText.IconFor(spec))
+		detail.name.Text = VillageText.Name(spec, true)
+		local place = Strings.Fill(D.Plate, { n = index, total = PLATE_COUNT })
+		if spec.steps > 1 then
+			place ..= ` · {Strings.Fill(V.Step, { step = spec.step, steps = spec.steps })}`
+		end
+		if (sites[index] or 0) > 1 then
+			place ..= ` · {V.TwoSites}`
+		end
+		detailPlace.Text = place
+		local effect = VillageText.Effect(spec, true)
+		detail.effect.Text = if effect ~= "" then `★ {effect}` else ""
+		if state == "Locked" then
+			if VillageRules.PreviousOwned(vg, index) then
+				reason = D.Queue
+			else
+				local previous = VillageRules.Plate(VillageRules.StepsOf(spec.building)[spec.step - 1])
+				reason = Strings.Fill(D.AfterStep, { name = if previous then VillageText.Name(previous, true) else "" })
+			end
+		end
+	else
+		local n = index - PLATE_COUNT
+		local spec = VillageRules.Lot(n)
+		if spec == nil then
+			return state
+		end
+		price = spec.price
+		Icons.Set(detail.icon, VillageText.LotIcon())
+		detail.name.Text = VillageText.LotName(n, true)
+		detailPlace.Text = Strings.Fill(V.LotStep, { n = n, total = VillageText.LotsTotal() })
+		detail.effect.Text = `★ {VillageText.LotEffect(spec)}`
+		if state == "Locked" then
+			reason = if VillageRules.VillageComplete(vg)
+				then Strings.Fill(D.LotAfterLot, { name = VillageText.LotName(n - 1, true) })
+				else Strings.Fill(D.LotAfterVillage, { total = PLATE_COUNT })
+		end
+	end
+	detail.price.Text = RefonteView.MoneyShort(price)
+	local ready = state == "Open" and cents >= price
+	if state == "Owned" then
+		detail.step.Text = D.Owned
+		detail.step.TextColor3 = C.Pine
+		detail.stroke.Color = C.Pine
+	elseif state == "Open" then
+		detail.step.Text = if ready
+			then V.Ready
+			else Strings.Fill(V.Missing, { amount = RefonteView.MoneyShort(price - cents) })
+		detail.step.TextColor3 = if ready then C.Pine else C.Snow
+		detail.stroke.Color = if ready then C.Pine else C.Wood
+	else
+		detail.step.Text = D.Locked
+		detail.step.TextColor3 = C.Frost
+		detail.stroke.Color = C.Night
+	end
+	detailReason.Text = reason
+	detailReason.TextColor3 = C.Snow
+	detail.fill.BackgroundColor3 = if state == "Owned" or ready then C.Pine else C.Gold
+	local saved = if state == "Owned"
+		then 1
+		elseif state == "Open" and price > 0 then math.clamp(cents / price, 0, 1)
+		else 0
+	detail.fill.Size = UDim2.fromScale(saved, 1)
+	return state
+end
+
+-- Aide de la barre selon l'appareil.
+local function browseHint(): string
+	local device = RefonteKit.Device()
+	return if device == "Gamepad"
+		then V.Detail.BrowseGamepad
+		elseif device == "Touch" then V.Detail.BrowseTouch
+		else V.Detail.BrowseKeyboard
+end
+
 function VillageView.Refresh()
 	if page == nil then
 		return
@@ -389,12 +665,23 @@ function VillageView.Refresh()
 		)
 	end
 
+	local shown = cellsShown(vg)
+	layoutCells(shown)
+	if focus and (focus :: number) > shown then
+		focus = nil
+	end
 	for index, step in steps do
-		local owned = VillageRules.Has(vg, index)
-		step.BackgroundColor3 = if owned then C.Gold else C.NightDeep
+		local owned = if index <= PLATE_COUNT
+			then VillageRules.Has(vg, index)
+			else VillageRules.HasLot(vl, index - PLATE_COUNT)
+		step.BackgroundColor3 = if owned then C.Gold elseif index > PLATE_COUNT then C.Wood else C.NightDeep
 		local mark = step:FindFirstChild("Mark")
 		if mark and mark:IsA("TextLabel") then
 			mark.Text = if owned then "✔" else ""
+		end
+		local pin = step:FindFirstChild("Pin")
+		if pin and pin:IsA("UIStroke") then
+			pin.Enabled = index == focus
 		end
 	end
 
@@ -422,6 +709,20 @@ function VillageView.Refresh()
 	helpText.Text = if lotOpen and nextLot then `{VillageText.LotBlurb(nextLot)} {V.BuyOnSite}` else V.BuyOnSite
 	helpText.Visible = not complete or lotOpen
 	showButton.Visible = (not complete and #offers > 0) or lotOpen
+
+	-- Case choisie dans la barre : la carte de détail remplace les 3 cartes (et « C'est complet »).
+	local chosen = focus
+	detail.frame.Visible = chosen ~= nil
+	if chosen then
+		for _, card in cards do
+			card.frame.Visible = false
+		end
+		doneText.Visible = false
+		local state = renderDetail(chosen, vg, vl, sites, cents)
+		helpText.Text = browseHint()
+		helpText.Visible = true
+		showButton.Visible = state == "Open"
+	end
 
 	-- « Déplacer » : grands bâtiments dont la 1re étape est posée, vers l'autre côté de la rue.
 	local slot = 0
@@ -455,6 +756,17 @@ function VillageView.Refresh()
 			chestBody.Text = if summaryText ~= "" then summaryText else Strings.V1.Chest.Empty
 		end
 		restore.Visible = v1Ui.CanRestore() == true
+	end
+end
+
+-- Retour à la vue par défaut (les 3 cartes) : à l'ouverture de Ma station (UI/StationMenu) et quand l'onglet est quitté.
+function VillageView.ClearFocus()
+	if focus == nil then
+		return
+	end
+	focus = nil
+	if page then
+		VillageView.Refresh()
 	end
 end
 

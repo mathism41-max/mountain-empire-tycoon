@@ -14,7 +14,8 @@
 -- API (UI/Refonte, UI/VillageView) :
 --   VillageUi.Init(deps)
 --   VillageUi.IsAvailable(): boolean           -- village ouvert (onglet Village, ligne du journal)
---   VillageUi.Show()                           -- « Montrer » : ferme les fenêtres, guide vers la plaque la moins chère
+--   VillageUi.Show(index?)                     -- « Montrer » : ferme les fenêtres, guide vers la plaque la moins chère
+--                                              -- (ou la plaque `index` choisie dans la barre de l'onglet Village)
 --   VillageUi.Move(rank: number)               -- « Déplacer » le grand bâtiment `rank` de l'autre côté de la rue
 --   VillageUi.IsMoving(): boolean              -- déplacement envoyé, réponse attendue
 --   VillageUi.OnResult(result)                 -- ActionResult « VillageMove »
@@ -93,10 +94,26 @@ local function showLot(n: number)
 	hudCall("Toast", Strings.Fill(V.Showing, { name = VillageText.LotName(n) }))
 end
 
--- « Montrer » : la plaque la moins chère parmi les achats ouverts (VillageRules.Cheapest).
-function VillageUi.Show()
+-- Plaque ouverte d'index `index` (1er emplacement si le bâtiment en a 2), nil si elle n'est pas ouverte à l'achat.
+local function openPlate(vg: number, index: number): VillageRules.Plate?
+	for _, entry in VillageRules.Visible(vg) do
+		if entry.index == index then
+			return entry
+		end
+	end
+	return nil
+end
+
+-- « Montrer » : la plaque la moins chère parmi les achats ouverts (VillageRules.Cheapest), ou la plaque `index` choisie
+-- dans la barre des 25 cases de l'onglet Village (UI/VillageView) si elle est ouverte à l'achat.
+function VillageUi.Show(index: number?)
 	local vg = VillageText.Vg()
-	local plate = VillageRules.Cheapest(vg)
+	local plate = if index then openPlate(vg, index) else VillageRules.Cheapest(vg)
+	if index and plate == nil then
+		Feedback.Play("Refuse")
+		hudCall("Toast", V.Detail.NotOpen)
+		return
+	end
 	if plate == nil then
 		-- Village complet : le lotissement ouvert à l'achat (DEC-068), sa plaque est unique.
 		local lot = VillageRules.NextLot(vg, VillageText.Vl())

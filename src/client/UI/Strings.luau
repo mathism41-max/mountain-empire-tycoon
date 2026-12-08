@@ -2903,6 +2903,20 @@ Strings.Village = deepFreeze({
 	Journal = "Village : {count} / {total}",
 	JournalNext = "Prochain achat : {name} · {price}",
 	JournalHelp = "« Montrer » : Ma station, onglet Village.",
+	-- Barre des 25 cases (puis 6 lotissements) parcourable dans l'onglet Village (UI/VillageView) : carte de détail.
+	Detail = {
+		Plate = "Plaque {n} / {total}",
+		Owned = "✔ Achetée",
+		Locked = "Pas encore ouverte",
+		AfterStep = "S'ouvre après « {name} ».",
+		Queue = "S'ouvre dès qu'un des achats en cours est fait.",
+		LotAfterVillage = "S'ouvre quand les {total} plaques du village sont achetées.",
+		LotAfterLot = "S'ouvre après le lotissement « {name} ».",
+		NotOpen = "Cet achat n'est pas encore ouvert.",
+		BrowseGamepad = "Croix directionnelle ← → : parcourir · Croix : montrer la plaque · Rond : fermer",
+		BrowseKeyboard = "Clique une case ou flèches ← → pour parcourir · reclique pour revenir",
+		BrowseTouch = "Touche une case pour la voir · retouche-la pour revenir",
+	},
 	-- Refus de VillageMove (ActionResult.error) ; repli : Strings.RefonteError.
 	Errors = {
 		Busy = "Un instant : réessaie dans quelques secondes.",

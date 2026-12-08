@@ -56,6 +56,13 @@ local ATTR = ClientContract.PlayerAttributes
 local DISPLAY_ORDER = 18 -- au-dessus du HUD et de la dameuse, sous les Paramètres (20)
 local PANEL_W, PANEL_H = 940, 600 -- référence 1280 x 720
 local SCROLL_STEP = 120
+-- Marges horizontales (2026-12-08, test PS5 : signature de la lettre coupée) : aucun UIPadding horizontal dans les
+-- cartes ni dans la liste ; chaque texte a la largeur du parent MOINS sa marge (Scale 1 + Offset négatif) et la liste
+-- le centre. Le texte ne dépend donc plus de la façon dont Roblox combine UIPadding et AutomaticSize.
+local CARD_PAD = 18 -- marge intérieure gauche et droite d'une carte
+local LIST_INSET = 10 -- marge droite de la liste (barre de défilement)
+local INSET_ATTR = "MET_TextInset" -- largeur retirée aux enfants d'un conteneur (pixels de référence)
+local SCREEN_MARGIN = 16 -- le panneau garde au moins cette marge autour de lui (TV, mobile, Télévision)
 local PAPER = Color3.fromHex("F3E9D2")
 local INK = Color3.fromHex("2B2418")
 
@@ -102,16 +109,23 @@ local function nextOrder(): number
 	return order
 end
 
+-- Largeur à retirer à un enfant de `parent` (marges de la carte ou de la liste).
+local function insetOf(parent: Instance): number
+	local value = parent:GetAttribute(INSET_ATTR)
+	return if typeof(value) == "number" then value else 0
+end
+
 local function text(parent: Instance, value: string, size: number, color: Color3, bold: boolean?): TextLabel
 	return Components.make("TextLabel", {
 		BackgroundTransparency = 1,
 		LayoutOrder = nextOrder(),
-		Size = UDim2.new(1, 0, 0, 0),
+		Size = UDim2.new(1, -insetOf(parent), 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		FontFace = if bold then Theme.Fonts.Bold else Theme.Fonts.Medium,
 		TextSize = size,
 		TextColor3 = color,
 		TextWrapped = true,
+		TextTruncate = Enum.TextTruncate.None,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = value,
 	}, parent) :: TextLabel
@@ -123,18 +137,19 @@ local function card(parent: Instance, background: Color3?): Frame
 		BackgroundTransparency = if background then 0 else 0.25,
 		BorderSizePixel = 0,
 		LayoutOrder = nextOrder(),
-		Size = UDim2.new(1, 0, 0, 0),
+		Size = UDim2.new(1, -insetOf(parent), 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 	}, parent) :: Frame
+	frame:SetAttribute(INSET_ATTR, 2 * CARD_PAD)
 	Components.make("UICorner", { CornerRadius = UDim.new(0, 12) }, frame)
+	-- Marges haut / bas seulement ; gauche / droite : largeur des textes (insetOf) + liste centrée.
 	Components.make("UIPadding", {
-		PaddingLeft = UDim.new(0, 18),
-		PaddingRight = UDim.new(0, 18),
 		PaddingTop = UDim.new(0, 12),
 		PaddingBottom = UDim.new(0, 12),
 	}, frame)
 	Components.make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Vertical,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Padding = UDim.new(0, 6),
 	}, frame)
@@ -142,15 +157,16 @@ local function card(parent: Instance, background: Color3?): Frame
 end
 
 -- Étape : case dessinée (pleine = faite) + texte + mot (« fait », « en cours ») : jamais la couleur seule.
+-- Texte long : il passe à la ligne (la rangée grandit), jamais coupé.
 local function step(parent: Instance, label: string, state: "Done" | "Current" | "Todo")
 	local row = Components.make("Frame", {
 		BackgroundTransparency = 1,
 		LayoutOrder = nextOrder(),
-		Size = UDim2.new(1, 0, 0, 28),
+		Size = UDim2.new(1, -insetOf(parent), 0, 28),
+		AutomaticSize = Enum.AutomaticSize.Y,
 	}, parent) :: Frame
 	local box = Components.make("Frame", {
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 4, 0.5, 0),
+		Position = UDim2.fromOffset(4, 6),
 		Size = UDim2.fromOffset(16, 16),
 		BackgroundColor3 = if state == "Done" then C.Pine else C.NightDeep,
 		BackgroundTransparency = if state == "Done" then 0 else 1,
@@ -162,12 +178,13 @@ local function step(parent: Instance, label: string, state: "Done" | "Current" |
 	Components.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(30, 0),
-		Size = UDim2.new(1, -30, 1, 0),
+		Size = UDim2.new(1, -30, 0, 28),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		FontFace = Theme.Fonts.Medium,
 		TextSize = 20,
 		TextColor3 = if state == "Current" then C.Lantern elseif state == "Done" then C.Frost else C.Snow,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextWrapped = true,
 		Text = label .. suffix,
 	}, row)
 end
@@ -710,6 +727,7 @@ local function fillLetter(frame: ScrollingFrame)
 	for _, line in { letter.Greeting, letter.Body1, letter.Body2 } do
 		text(paper, line, 22, INK)
 	end
+	-- Signature alignée à droite DANS la marge de la feuille (largeur = feuille moins ses marges, voir text()).
 	local signature = text(paper, letter.Signature, 22, INK, true)
 	signature.TextXAlignment = Enum.TextXAlignment.Right
 	text(frame, J.PrologueSummary, 18, C.Frost)
@@ -848,6 +866,21 @@ local function build(playerGui: Instance, current: Deps)
 	Components.make("UICorner", { CornerRadius = UDim.new(0, 16) }, box)
 	box:SetAttribute(Components.BlocksPointer, true)
 	panel = box
+	-- Le panneau ne dépasse jamais l'écran (taille Télévision ou Mobile : 940 x 600 peut être plus grand que la place).
+	local function fitPanel()
+		local factor = scaled.scale.Scale
+		local area = root.AbsoluteSize
+		if factor <= 0 or area.X <= 0 or area.Y <= 0 then
+			return
+		end
+		box.Size = UDim2.fromOffset(
+			math.min(PANEL_W, area.X / factor - 2 * SCREEN_MARGIN),
+			math.min(PANEL_H, area.Y / factor - 2 * SCREEN_MARGIN)
+		)
+	end
+	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPanel)
+	scaled.scale:GetPropertyChangedSignal("Scale"):Connect(fitPanel)
+	fitPanel()
 
 	-- En-tête : titre + onglets (L1 / R1 autour).
 	Components.make("TextLabel", {
@@ -934,6 +967,7 @@ local function build(playerGui: Instance, current: Deps)
 		CanvasSize = UDim2.fromScale(1, 0),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
+		VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar, -- la barre ne recouvre jamais le texte
 		ScrollBarThickness = 6,
 		ScrollBarImageColor3 = C.Frost,
 		ElasticBehavior = Enum.ElasticBehavior.Never,
@@ -944,7 +978,8 @@ local function build(playerGui: Instance, current: Deps)
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Padding = UDim.new(0, 10),
 	}, scroll)
-	Components.make("UIPadding", { PaddingRight = UDim.new(0, 14), PaddingBottom = UDim.new(0, 12) }, scroll)
+	Components.make("UIPadding", { PaddingBottom = UDim.new(0, 12) }, scroll)
+	scroll:SetAttribute(INSET_ATTR, LIST_INSET)
 	list = scroll
 
 	-- Pied : aides de touches + « Fermer » (souris, tactile).
@@ -953,11 +988,12 @@ local function build(playerGui: Instance, current: Deps)
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 24, 1, -14),
-		Size = UDim2.new(1, -220, 0, 36),
+		Size = UDim2.new(1, -220, 0, 44),
 		FontFace = Theme.Fonts.Medium,
 		TextSize = 18,
 		TextColor3 = C.Frost,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		TextWrapped = true, -- 2 lignes au plus ; coupure en dernier recours seulement
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Text = "",
 	}, box) :: TextLabel

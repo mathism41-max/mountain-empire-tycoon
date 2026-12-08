@@ -349,6 +349,7 @@ function StationMenu.Open(tabName: string?)
 		return
 	end
 	local index = if tabName then table.find(TABS, tabName) or tab else tab
+	VillageView.ClearFocus() -- onglet Village : toujours les 3 cartes à l'ouverture
 	win.open(nil)
 	showTab(index, true)
 end
