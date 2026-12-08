@@ -21,8 +21,8 @@
 -- - Jalons : à 1 stud à l'extérieur du bourrelet, en quinconce, tous les 24 studs de chaque côté (16 dans les
 --   virages) ; couleur de la piste sur les pièces « Accent » (MarkerPlacements, pur et testé).
 -- - Départ : portique (face avant vers l'amont) + panneau à droite dans le sens de la descente (couleur +
---   symbole : cercle, carré, triangle, losange). Arrivée : barrières en entonnoir seules (portique et panneau
---   géant retirés, test PS5 2026-12-08 ; bâche en couleur de piste).
+--   symbole : cercle, carré, triangle, losange). Arrivée : aucun décor (portique, panneau
+--   géant et barrières en entonnoir retirés, tests PS5 du 2026-12-08).
 -- - Modèles de l'Art (importés par le propriétaire, D7) lus à ReplicatedStorage.MET_Assets.<Dossier>.<Nom>
 --   (assets/models/IMPORT_PHASE3.md) ; repli greybox (Parts simples) quand un modèle est absent.
 -- Phase 3, tranche B (GDD v1.3 §10.2, §10.4) :
@@ -74,7 +74,7 @@ TrackModels.AssetsFolderName = "MET_Assets"
 TrackModels.AssetNames = table.freeze({
 	Marker = "MET_Sign_Marker_A",
 	StartGate = "MET_Sign_StartGate_A",
-	FinishFence = "MET_Sign_FinishFence_A",
+	FinishFence = "MET_Sign_FinishFence_A", -- plus posé depuis le 2026-12-08 (barrières d'arrivée retirées)
 	PisteSignPrefix = "MET_Sign_Piste_", -- + Green / Blue / Red / Black
 })
 local SIGNAGE_FOLDER = "Signage"
@@ -144,7 +144,6 @@ local MARKER_TURN_ANGLE = math.rad(20) -- virage : changement de direction sur �
 local MARKER_OUTSIDE = BERM_DIAMETER / 2 + 1 -- 1 stud à l'extérieur du bourrelet
 local MARKER_END_CLEAR = 6
 local GATE_OFFSET = 6 -- studs après le départ
-local FINISH_ARCH_BEFORE = 12 -- studs avant la fin
 local CABLE_OFFSET = 2.5 -- demi-écart entre câble montant et descendant
 local CABLE_HEIGHT = 12 -- hauteur du câble au-dessus du sol aux pylônes
 local STATION_CABLE_HEIGHT = 8
@@ -626,36 +625,8 @@ function TrackModels.CreateSlope(originCFrame: CFrame, shape: SlopeShape): Model
 		end
 	end
 
-	-- Arrivée : barrières en entonnoir (bâche en couleur de piste), ouvertes à 30°. Plus de portique ni de panneau géant (retour du test PS5, 2026-12-08).
-	if total > FINISH_ARCH_BEFORE * 2 then
-		local archS = total - FINISH_ARCH_BEFORE
-		local archFrame = frameAt(archS, 0) -- pied de l'entonnoir (plus de portique)
-		local fence = TrackModels.FindAsset(SIGNAGE_FOLDER, TrackModels.AssetNames.FinishFence)
-		local fenceLength = 14.3
-		for _, side in { -1, 1 } do
-			for module = 0, 1 do
-				-- Depuis le pied du portique, vers l'aval (-LookVector), en s'écartant de 30° de l'axe.
-				local outward = math.rad(30) * side
-				local start = archFrame * CFrame.new(side * 11, 0, 0)
-				local along = start * CFrame.Angles(0, outward, 0)
-				local center = along * CFrame.new(0, 0, (module + 0.5) * fenceLength)
-				local fenceFrame = center * CFrame.Angles(0, math.pi / 2, 0)
-				local footY = groundOf(BuildGeometry.ToLocal(originCFrame, center.Position), archS)
-				fenceFrame = fenceFrame + Vector3.new(0, footY - fenceFrame.Y, 0)
-				if fence then
-					placeAsset(fence, fenceFrame, color, ends).Name = "FinishFence"
-				else
-					addDecor(
-						ends,
-						"FinishFence",
-						Vector3.new(fenceLength, 3.6, 0.3),
-						fenceFrame * CFrame.new(0, 2, 0),
-						color
-					)
-				end
-			end
-		end
-	end
+	-- Arrivée : rien (test PS5 du 2026-12-08, suite : les barrières en entonnoir bâchées en couleur de piste gâchaient
+	-- la vue en bas des pistes et près des files des remontées ; portique et panneau géant déjà retirés). Jalons gardés.
 
 	model.WorldPivot = CFrame.new(worldAt(originCFrame, shape.points[1], shape.pointHeights[1]))
 	return model

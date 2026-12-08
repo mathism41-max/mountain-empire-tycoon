@@ -360,7 +360,7 @@ return function(test: TestKit.TestFn)
 				fences += 1
 			end
 		end
-		Equal(fences, 4, "barrières d'arrivée en entonnoir")
+		Equal(fences, 0, "plus de barrières d'arrivée (test PS5 du 2026-12-08)")
 		for _, child in ribbon:GetChildren() do
 			if child:IsA("BasePart") and child.Name:sub(1, 6) == "Strip_" then
 				local top = child.CFrame * CFrame.new(0, child.Size.Y / 2, 0)
