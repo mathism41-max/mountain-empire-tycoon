@@ -415,3 +415,9 @@ Demande du créateur transmise par le coordinateur (« poste de secours du villa
 - Effet : +10 s de patience au guichet après la 1re embauche, sans jamais faire dépasser 80 s **à cause du poste** ; aucune autre source n'est plafonnée (ce qui est déjà acheté reste acquis).
 - Sauvegarde `vg` : plaques bits 0 à 24, sites B bits 25 à 29, intro bit 30 (16 octets au pire).
 - Point ouvert (question 5 de VILLAGE.md §12) : un joueur à 90 s n'en tire rien ; alternative « +10 s toujours ». Réversible, à revoir après le test du créateur.
+
+## DEC-064 — Améliorations rallongées : tout fini vers 6 h (2026-12-08)
+Retour PS5 du créateur : « on finit vite les améliorations pour tout ». Proposition `docs/design/REEQUILIBRAGE_AMELIORATIONS.md` v0.1 (simulation 24/24) validée par le créateur (« oui pour toute les recomendation », 2026-12-08) :
+- Cible : **tout fini vers 6 h** (joueur central, 6 h 13), pas plus long ; du nouveau contenu ensuite plutôt qu'étirer.
+- **Beaucoup de petits achats** : lignes existantes rallongées (92 → 284 achats après le carnet), petits effets (+1,5 % de clients…), prix qui montent plus vite. Rien ne change avant 25 min ; village et grand chalet inchangés ; aucune migration.
+- Nouveaux types d'améliorations (prix du forfait, carte de la buvette, prix des petits endroits, 4e renfort) : **après le prochain test du créateur**.
