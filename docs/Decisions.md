@@ -508,3 +508,10 @@ Réponses du créateur aux questions de `docs/design/ARBRE_ATELIER.md` §5 ; ell
 - 7.2 « toutes les pistes damées » : on peut toujours la réussir en démolissant les pistes non damées (P7 du rapport QA). **Laissé tel quel** : aucun gain caché (trouvaille plafonnée par D11), retracer coûte le prix normal. À revoir si un testeur s'en sert.
 - 7.3 : 30 s d'attente après son ouverture (`NightSceneSeconds`), pour qu'une Fête déjà en cours ne la valide pas dans la même seconde que la 7.2 (P8).
 - 2026-12-09 : valeurs fixées par game-economy-designer (`ARBRE_COMPETENCES_XP.md` v2, commit dd5bc41, simulation `tools/validation/economy_skilltree_feel_sim.py` : au pire +8,3 %). **La v2 remplace les tableaux §2.3 de DEC-046.** Les 7 signatures B « game changer » sont montrées au créateur ; code du lot 1 après son accord.
+
+## DEC-076 — Style d'interface « Carnet d'Émile » et pistes larges (2026-12-09, choix du créateur relayé par le coordinateur)
+Référence : `docs/ui/maquettes/101_interface_carnet_emile.jpg` (planche 101).
+- **Toutes les interfaces en jeu** prennent ce style : papier crème texturé, cuir brun surpiqué, coins et détails en laiton brossé, chiffres dorés et à l'encre, écriture manuscrite pour les titres, teintes naturelles. **Les emplacements actuels restent les mêmes** (on rhabille, on ne déplace pas ; DEC « garder l'interface actuelle » inchangée sur la disposition).
+- **Réputation et niveau** s'affichent avec une petite barre qui se remplit.
+- **Pistes** : une piste bien large, comme sur la planche, rend très bien ; c'est le croquis de référence pour l'Art (étape pistes U3).
+- Le nom et le logo écrits en haut de la planche ne sont pas ceux du jeu : on ne les reprend pas.
