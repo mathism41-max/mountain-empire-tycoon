@@ -187,6 +187,7 @@ return function(test: TestKit.TestFn)
 		-- 2026-12-08 : télésiège permis -> carte « Télésiège » en tête, conseillée si la 3e piste l'attend.
 		capped.slopeNeed = "Chairlift"
 		capped.chairAllowed = true
+		capped.cents = 200_000 -- le télésiège coûte 1 200 €
 		local withChair = BuildTrayRules.SlopeCards(capped)
 		Equal(#withChair, 2)
 		Equal(withChair[1].id, "Chair")
