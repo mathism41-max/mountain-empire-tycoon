@@ -436,3 +436,10 @@ Le créateur valide toutes les recommandations (« Je valide toutes tes recomman
 7. Darmont : station en décor à l'horizon, ne prend jamais rien au joueur, défis toujours retentables. Q-B, Q-D, Q-E du résumé narratif : recommandations retenues.
 8. Gains hors ligne : DEC-029 point 5 sans écart (conforme à D11) ; garde-fou `Limits.MaxOfflineRefCents` porté à 15 000 €/min.
 Ordre : V1-1 (hors ligne) → V1-2 (école) → V1-4 (hôtel), puis V1-3, V1-5, V1-6 ; Art V1-0 en parallèle.
+
+## DEC-067 — Guide des Neiges simple : 3 points tranchés (2026-12-08, Studio Director)
+`docs/design/CONTENU_V1.md` v0.2 §3.10 (simulation 24/24). Appliqué selon la recommandation, au titre de la carte blanche du créateur et de sa validation de DEC-066 point 5 (réversible, à revoir après son test) :
+1. La note bouge d'au plus 1 flocon par visite (1re visite = 1 flocon).
+2. L'hôtel demande 3 flocons en plus du 6 000e client (date d'ouverture inchangée, ≈ 2 h 42 ; rattrapage des visites prévu).
+3. Au-delà de 3 flocons, l'hôtel ne gagne rien de plus ; l'effet passe par l'attractivité (+0,05 par flocon au-delà de 2) et les primes (1 500 / 2 000 / 3 000 / 4 500 €, D11).
+Nouveau lot V1-G (Guide) entre V1-2 (école) et V1-4 (hôtel).
