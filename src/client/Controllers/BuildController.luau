@@ -70,6 +70,11 @@
 --   BuildController.EnterDecor(kind, kinds, onEnd): boolean -- pose de décor guidée : ← → parcourent `kinds` seulement,
 --                                                          -- Rond sort avec onEnd(true) (retour au plateau), toute autre
 --                                                          -- sortie avec onEnd(false) ; Status.guided / guidedPlaced
+-- Coffre de la cabane (lot V1-3 bis, UI/V1Ui ; le serveur décide de tout) : en construction, « Améliorer » sur un DÉCOR
+--   avec la cabane finie range le décor visé (V1Ui.StoreDecor, intention DecorStore) ; le bouton « Reposer » de Ma station
+--   appelle BuildController.EnterDecor limité aux genres du coffre (V1Ui.SetRestoreHandler, branché dans Start), et la pose
+--   envoie alors DecorRestore (V1Ui.RestoreDecor, gratuit : aperçu sans fonds) à la place de BuildPlace. DecorStore et
+--   DecorRestore ne sont pas dans K.RESULT_KINDS : leurs messages viennent de V1Ui (un seul message).
 --
 -- Critère 19c (risques QA R1 à R3, 2026-12-06) : l'aperçu applique aussi la zone d'apparition (attribut de vallée
 -- SpawnLocal), les avatars présents et la pente sous l'emprise (mêmes règles que le serveur) ; la visée de
@@ -109,6 +114,7 @@ local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
 
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
+local V1Ui = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("V1Ui"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 
 type Zone = BuildGeometry.Zone
@@ -215,6 +221,7 @@ K.ZOOM_SPEED = 160 -- studs par seconde
 K.STREAM_REQUEST_INTERVAL = 5
 K.STREAM_REQUEST_TIMEOUT = 3
 K.PENDING_TIMEOUT = 3
+K.STORE_COOLDOWN = 0.5 -- s entre deux rangements ou reposes du coffre (le serveur limite aussi)
 K.GHOST_VALID = Color3.fromRGB(70, 210, 110)
 K.GHOST_INVALID = Color3.fromRGB(230, 70, 70)
 K.ZONE_COLORS = {
@@ -330,7 +337,7 @@ type BuildState = {
 	lastLiftKind: string,
 	-- B6, partie 4 : ouverture du plateau (GuidedBuildController) et pose de décor guidée en cours.
 	openHandler: (() -> boolean)?,
-	guided: { kinds: { string }, onEnd: (back: boolean) -> (), back: boolean, placed: number }?,
+	guided: { kinds: { string }, onEnd: (back: boolean) -> (), back: boolean, placed: number, restore: boolean? }?,
 }
 local st: BuildState = {
 	rotateHold = nil,
@@ -1418,7 +1425,8 @@ local function updateBuildingTarget(current: ValleyView, p: Vector2, groundY: nu
 		valid, reason, actionCost = false, "Invalid", nil
 		return
 	end
-	local gift = isGift(kind())
+	local restoring = st.guided ~= nil and st.guided.restore == true -- repose depuis le coffre : gratuite
+	local gift = isGift(kind()) or restoring
 	local function heightAt(point: Vector2): number?
 		return groundAt(current, point)
 	end
@@ -1911,6 +1919,12 @@ local function sendUpgrade()
 	if cost == nil then
 		local spec = Buildings.Specs[placedKind or ""]
 		local isDecor = spec ~= nil and spec.category == "Decor"
+		-- Coffre de la cabane (V1Ui) : un décor se range quand la cabane est finie ; le serveur décide (DecorStore).
+		if isDecor and V1Ui.CanStore() then
+			st.pendingUntil = os.clock() + K.STORE_COOLDOWN
+			V1Ui.StoreDecor(id)
+			return
+		end
 		message(if isDecor then Strings.UpgradeErrors.Invalid else Strings.UpgradeErrors.Cap, "error")
 		return
 	end
@@ -2294,6 +2308,10 @@ local function confirm()
 				Net.FireServer(Network.Names.LiftPlace, bottom.X, bottom.Y, current.p.X, current.p.Y)
 			end
 		end
+	elseif st.guided ~= nil and st.guided.restore == true then
+		-- Repose depuis le coffre de la cabane : DecorRestore (V1Ui), gratuit ; le résultat est annoncé par V1Ui.
+		st.pendingUntil = os.clock() + K.STORE_COOLDOWN
+		V1Ui.RestoreDecor(entry, current.p.X, current.p.Y, rot, if fineRot ~= 0 then fineRot else nil)
 	else
 		st.pendingUntil = os.clock() + K.PENDING_TIMEOUT
 		Net.FireServer(Network.Names.BuildPlace, entry, current.p.X, current.p.Y, rot, fineRot)
@@ -2722,7 +2740,23 @@ local function bindValley()
 	publishIfChanged()
 end
 
+-- Bouton « Reposer » du coffre (UI/V1Ui) : pose de décor limitée aux genres rangés, gratuite (DecorRestore).
+local function restoreFromChest(kinds: { string }): boolean
+	local first = kinds[1]
+	if first == nil or not BuildController.EnterDecor(first, kinds, function() end) then
+		return false
+	end
+	local guided = st.guided
+	if guided then
+		guided.restore = true
+	end
+	st.evaluationKey = ""
+	publishIfChanged()
+	return true
+end
+
 function BuildController.Start()
+	V1Ui.SetRestoreHandler(restoreFromChest)
 	connectActions()
 	Net.OnClientEvent(Network.Names.ActionResult, onActionResult)
 	player:GetAttributeChangedSignal(K.ATTR.ValleyIndex):Connect(function()
