@@ -370,13 +370,25 @@ local EXTRA_BUILDINGS: { { building: string, objective: string? } } = {
 	{ building = "AltBar", objective = "OpenAltBar" },
 	{ building = "Treehouse", objective = nil },
 	{ building = "Hotel", objective = "OpenHotel" },
+	-- Lot V1-6 : agrandissements (aucune prime), montrés dès que le bâtiment de base est fini (plaque grise comprise).
+	{ building = "SchoolL2", objective = nil },
+	{ building = "HotelL2", objective = nil },
 }
+
+-- Un bâtiment est montré dès sa 1re plaque ; un agrandissement, dès que son bâtiment de base est ouvert.
+local function extraVisible(v1: number, building: string): boolean
+	if V1Rules.StepsOwned(v1, building) > 0 then
+		return true
+	end
+	local base = V1Rules.BaseBuilding(building)
+	return base ~= nil and V1Rules.IsDone(v1, base)
+end
 
 local function fillExtraBuilding(box: Frame, v1: number, building: string, objectiveId: string?)
 	local T = Strings.V1.Journal
 	local config = V1Rules.Config(building)
 	local owned = V1Rules.StepsOwned(v1, building)
-	if config == nil or owned <= 0 then
+	if config == nil or not extraVisible(v1, building) then
 		return
 	end
 	local total = #config.Steps
@@ -426,7 +438,7 @@ local function fillV1(frame: ScrollingFrame)
 	local extras = false
 	if typeof(v1) == "number" then
 		for _, extra in EXTRA_BUILDINGS do
-			if V1Rules.StepsOwned(v1, extra.building) > 0 then
+			if extraVisible(v1, extra.building) then
 				extras = true
 			end
 		end

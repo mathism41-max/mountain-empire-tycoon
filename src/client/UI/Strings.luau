@@ -1545,6 +1545,9 @@ Strings.Refonte = table.freeze({
 			-- Lot V1-3 : bar d'altitude (télésiège réparé) et cabane (école ouverte).
 			NeedsChairlift = "Répare le télésiège",
 			NeedsSchoolOpen = "Ouvre ton école de ski",
+			-- Lot V1-6 : agrandissements (Clients30000 et Clients40000 : texte automatique « 30 000 clients »).
+			NeedsHotelOpen = "Ouvre ton hôtel",
+			NeedsSchoolL2Done = "Termine l'agrandissement de l'école",
 			Requires = "Bientôt",
 		}),
 		-- Noms courts (≤ 24 caractères) des 43 boutons de Config/EconomyProgression.Pads (repli : l'identifiant).
@@ -2371,6 +2374,11 @@ Strings.V1 = deepFreeze({
 		Hotel1 = "Hôtel : rez",
 		Hotel2 = "Hôtel : étages",
 		Hotel3 = "Hôtel : toit",
+		-- Lot V1-6 : agrandissements (CONTENU_V1 §3.6), ≤ 18 caractères.
+		SchoolL2_1 = "École : 2e tapis",
+		SchoolL2_2 = "École : moniteurs",
+		HotelL2_1 = "Hôtel : suites",
+		HotelL2_2 = "Hôtel : spa",
 	},
 	Full = {
 		School1 = "École de ski : terrain et tapis",
@@ -2383,6 +2391,10 @@ Strings.V1 = deepFreeze({
 		Hotel1 = "Hôtel : fondations et rez-de-chaussée",
 		Hotel2 = "Hôtel : étages et balcons",
 		Hotel3 = "Hôtel : toit, enseigne et 1re nuit",
+		SchoolL2_1 = "École de ski : 2e tapis et jardin des neiges",
+		SchoolL2_2 = "École de ski : club des moniteurs",
+		HotelL2_1 = "Hôtel : aile des suites",
+		HotelL2_2 = "Hôtel : spa et salon panoramique",
 	},
 	-- Nom du bâtiment (clé = V1Building).
 	Buildings = {
@@ -2390,6 +2402,8 @@ Strings.V1 = deepFreeze({
 		AltBar = "Bar d'altitude",
 		Treehouse = "Cabane dans les arbres",
 		Hotel = "Hôtel",
+		SchoolL2 = "École de ski, 2e niveau",
+		HotelL2 = "Hôtel, 2e niveau",
 	},
 	-- Effet en clair d'une plaque d'école : court (plaque au sol), long (journal).
 	Effect = {
@@ -2402,6 +2416,10 @@ Strings.V1 = deepFreeze({
 		AltBarLong = "{pct} % des skieurs du télésiège achètent un vin chaud ou une soupe à {price}",
 		Hotel = "{rooms} chambres · +{amount} par aube",
 		HotelLong = "{rooms} chambres · +{amount} par aube (3 flocons du Guide et plus) · +{pct} % de clients",
+		-- Lot V1-6 : école niv. 2 (cours à prix fort dès l'étape 1) et hôtel niv. 2 (dernière étape, suites en plus).
+		StudentsLessonPrice = "{n} élèves/min · cours {price}",
+		HotelL2 = "{rooms} suites · +{amount} par aube",
+		HotelL2Long = "{rooms} suites en plus · +{amount} par aube (3 flocons du Guide et plus) · +{pct} % de clients",
 	},
 	-- Messages d'une ligne après un achat (UI/V1Ui), même forme que Strings.Village.Built.
 	Built = "{name} : c'est fait ! {building} {count} / {total}",
@@ -2412,6 +2430,8 @@ Strings.V1 = deepFreeze({
 		AltBar = "Ton bar d'altitude est ouvert ! Les skieurs montent boire un vin chaud.",
 		Treehouse = "Ta cabane dans les arbres est prête ! Tu peux y apparaître : Ma station, onglet Village.",
 		Hotel = "Ton hôtel est ouvert ! Les nuits sont payées à chaque aube.",
+		SchoolL2 = "Ton école de ski a grandi ! Plus d'élèves au tapis, et des cours mieux payés.",
+		HotelL2 = "Ton hôtel a sa nouvelle aile ! Plus de suites à remplir, payées à chaque aube.",
 	},
 	-- Nuit d'hôtel payée à l'aube (ProgressEvent « HotelNight », UI/V1Ui) et choix d'apparition (UI/VillageView).
 	HotelNight = "Hôtel : +{amount}",
@@ -2451,6 +2471,9 @@ Strings.V1 = deepFreeze({
 		NeedsSchoolOpen = "Pas encore : ouvre d'abord ton école de ski.",
 		-- Lot V1-G (DEC-067 point 2) : l'hôtel demande 3 flocons du Guide des Neiges (meilleur niveau atteint).
 		NeedsGuideFlakes3 = "Pas encore : obtiens 3 flocons du Guide des Neiges pour débloquer l'hôtel.",
+		-- Lot V1-6 : les agrandissements s'enchaînent (école niv. 2 après l'hôtel, hôtel niv. 2 après l'école niv. 2).
+		NeedsHotelOpen = "Pas encore : ouvre d'abord ton hôtel.",
+		NeedsSchoolL2Done = "Pas encore : termine d'abord l'agrandissement de l'école.",
 	},
 	-- Carte « Objectifs de la station » du journal (UI/StoryJournal).
 	Journal = {
@@ -2466,8 +2489,12 @@ Strings.V1 = deepFreeze({
 			AltBar = "Bar d'altitude : {count} / {total}",
 			Treehouse = "Cabane dans les arbres : {count} / {total}",
 			Hotel = "Hôtel : {count} / {total}",
+			SchoolL2 = "École, 2e niveau : {count} / {total}",
+			HotelL2 = "Hôtel, 2e niveau : {count} / {total}",
 		},
 		Help = {
+			SchoolL2 = "La plaque est à côté de l'école : si elle est grise, elle dit ce qu'il te manque.",
+			HotelL2 = "La plaque est à côté de l'hôtel : si elle est grise, elle dit ce qu'il te manque.",
 			AltBar = "La plaque est devant le chantier : marche dessus pour acheter.",
 			Treehouse = "La plaque est devant la cabane : marche dessus pour acheter.",
 			Hotel = "La plaque est devant l'hôtel : marche dessus pour acheter.",
@@ -2476,6 +2503,8 @@ Strings.V1 = deepFreeze({
 			AltBar = "Bar ouvert : un skieur sur quatre du télésiège y achète un vin chaud.",
 			Treehouse = "Cabane prête : choisis d'y apparaître dans Ma station, onglet Village.",
 			Hotel = "Hôtel ouvert : une nuit payée à chaque aube. Garde 3 flocons du Guide pour la remplir.",
+			SchoolL2 = "École agrandie : plus d'élèves au tapis et des cours mieux payés.",
+			HotelL2 = "Hôtel agrandi : de nouvelles suites, payées à chaque aube.",
 		},
 		-- Lot V1-G : ligne du Guide des Neiges (seulement après sa 1re visite).
 		GuideBest = "Guide des Neiges : meilleur niveau {n} / 5",

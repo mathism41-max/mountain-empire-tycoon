@@ -50,6 +50,11 @@ local V1_ICONS: { [string]: string } = {
 	Hotel1 = "VillageInn",
 	Hotel2 = "VillageInn",
 	Hotel3 = "VillageInn",
+	-- Lot V1-6 : agrandissements (icônes de l'école et de l'hôtel, déjà dessinées).
+	SchoolL2_1 = "School",
+	SchoolL2_2 = "School",
+	HotelL2_1 = "Hotel",
+	HotelL2_2 = "Hotel",
 }
 
 local VillageText = {}
@@ -175,7 +180,8 @@ end
 
 -- Effet en clair d'une plaque V1 (valeurs de Config/EconomyAlpha.V1 : rien n'est écrit en dur ici) : école (élèves par
 -- minute), bar d'altitude (dernière étape : part des skieurs et prix), hôtel (dernière étape : chambres et recette d'une
--- aube à 3 flocons et plus). "" si la plaque n'a aucun effet chiffré.
+-- aube à 3 flocons et plus). Lot V1-6 : école niv. 2 (élèves par minute et prix du cours dès l'étape 1) et hôtel niv. 2
+-- (dernière étape : suites en plus et recette d'une aube en plus). "" si la plaque n'a aucun effet chiffré.
 function VillageText.V1Effect(plate: string, long: boolean?): string
 	local building = V1Rules.BuildingOf(plate)
 	local group = if building then V1Rules.Config(building) else nil
@@ -186,13 +192,16 @@ function VillageText.V1Effect(plate: string, long: boolean?): string
 		}
 		return Strings.Fill(if long == true then V1E.AltBarLong else V1E.AltBar, values)
 	end
-	if group and building == "Hotel" and V1Rules.StepOf(plate) == #group.Steps then
+	if group and (building == "Hotel" or building == "HotelL2") and V1Rules.StepOf(plate) == #group.Steps then
 		local night = math.round((group.Rooms or 0) * (group.Occupancy or 0) * (group.NightCents or 0))
 		local values = {
 			rooms = group.Rooms or 0,
 			amount = RefonteView.MoneyShort(night),
 			pct = math.floor((group.ArrivalsBonus or 0) * 100 + 0.5),
 		}
+		if building == "HotelL2" then
+			return Strings.Fill(if long == true then V1E.HotelL2Long else V1E.HotelL2, values)
+		end
 		return Strings.Fill(if long == true then V1E.HotelLong else V1E.Hotel, values)
 	end
 	local config = V1Rules.StepConfig(plate)
@@ -202,6 +211,9 @@ function VillageText.V1Effect(plate: string, long: boolean?): string
 	end
 	local lesson = config.LessonCents or 0
 	local values = { n = students, price = Format.Money(lesson) }
+	if building == "SchoolL2" and long ~= true then
+		return Strings.Fill(V1E.StudentsLessonPrice, { n = students, price = RefonteView.MoneyShort(lesson) })
+	end
 	if long == true then
 		local text = Strings.Fill(V1E.StudentsLong, values)
 		return if lesson > 0 then text .. Strings.Fill(V1E.LessonLong, values) else text
