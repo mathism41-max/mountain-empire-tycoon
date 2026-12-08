@@ -159,10 +159,11 @@ export type DiscoverySet = { [string]: number }
 
 -- ===== Guide des Neiges (bloc A5 ; lot 5) =====
 
--- Champ v8 `guide` (propriétaire prévu : GuideService ; aucune Remote). flakes : note actuelle 0..5 (0 = jamais
--- visité) ; best : meilleur niveau atteint (prime et coffre une seule fois par niveau) ; nextVisitIn : secondes de
--- station OUVERTE avant la prochaine visite ; boostLeft : secondes ouvertes restantes du multiplicateur ; boostPct :
--- multiplicateur d'arrivées en points de pourcentage (10 par flocon au-delà de 2).
+-- Champ v8 `guide` (écrivain unique : GuideService, lot V1-G ; aucune Remote). flakes : note actuelle 0..5 (0 = jamais
+-- visité) ; best : meilleur niveau atteint (prime une seule fois par niveau) ; nextVisitIn : secondes de station
+-- OUVERTE avant la prochaine visite (0 avec flakes = 0 : 1re visite pas encore programmée ; 1 pendant une visite, qui
+-- recommence à la session suivante) ; boostLeft, boostPct : sans usage en V1, toujours 0 (CONTENU_V1 §3.10 : plus de
+-- minuterie ; l'effet du Guide passe par l'attractivité, Utilities/SnowGuideRules).
 export type GuideData = { flakes: number, best: number, nextVisitIn: number, boostLeft: number, boostPct: number }
 
 -- ===== Social : « j'aime » (bloc C2 ; lot 7) =====
@@ -230,7 +231,8 @@ export type NoticeKind =
 	| "ChestOpened" -- résultat tiré AVANT l'animation (item, rarity, duplicate, shards)
 	| "ShardCraft" -- objet obtenu à l'atelier (item, shards = coût)
 	| "Discovery" -- découverte trouvée (item = identifiant, chests = 1)
-	| "GuideVisit" -- visite du Guide terminée (flakes, cents = prime éventuelle, chests)
+	| "GuideVisit" -- visite du Guide terminée (lot V1-G : flakes, previous, best, bestRaised, cents = prime versée,
+	--               score, criteria, lowest ; contrat : Types/V1.GuideVisitNotice)
 	| "StaffPaused" -- employé en pause faute de fonds (role)
 	| "CollabRequest" -- un propriétaire propose de collaborer (fromUserId)
 	| "CollabChanged" -- accord accepté, refusé ou terminé (fromUserId, accepted)
@@ -247,6 +249,13 @@ export type Notice = {
 	duplicate: boolean?,
 	shards: number?,
 	flakes: number?,
+	-- Lot V1-G (GuideVisit, Types/V1.GuideVisitNotice) :
+	previous: number?,
+	best: number?,
+	bestRaised: boolean?,
+	score: number?,
+	criteria: string?,
+	lowest: string?,
 	role: StaffRole?,
 	fromUserId: number?,
 	accepted: boolean?,

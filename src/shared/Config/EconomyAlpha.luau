@@ -1,7 +1,8 @@
 --!strict
 -- EconomyAlpha (Config) : valeurs chiffrées de la phase 4 (alpha), spec docs/design/PHASE4_ALPHA_SPEC.md §4, validées par DEC-029. Propriétaire : lead-luau-developer (structure) ; valeurs : game-economy-designer.
 -- Module séparé de Config/Economy (prototype, en jeu). Chaque lot branche ses valeurs quand il code sa fonctionnalité.
--- Lu en jeu : DayCycle, Chair, LiftPass, Attract (domaine), Offline (OfflineService, lot V1-1, DEC-066). Section V1 :
+-- Lu en jeu : DayCycle, Chair, LiftPass, Attract (domaine), Offline (OfflineService, lot V1-1, DEC-066), Guide
+-- (GuideService et Utilities/SnowGuideRules, lot V1-G, DEC-067). Section V1 :
 -- valeurs de docs/design/CONTENU_V1.md (DEC-066), branchées par les lots V1-2 à V1-6.
 --
 -- Conventions (comme Config/Economy) : MONTANTS en CENTIMES ENTIERS, distances en MÈTRES, durées en SECONDES,
@@ -90,15 +91,42 @@ export type StaffConfig = {
 	ServiceTimeFactor: number, -- temps de service avec serveur ou guichetier (0,6 = -40 %)
 }
 
+-- Guide des Neiges, version simple (lot V1-G, DEC-066 point 5, DEC-067 ; CONTENU_V1 v0.2 §3.10). Lu par
+-- Utilities/SnowGuideRules et Services/GuideService. Toutes les durées sont des secondes de station OUVERTE.
+export type GuideWeightsConfig = {
+	Snow: number, -- critère Pistes : 12 × qualité de la neige / 100
+	PerExtraSlope: number, -- + 4 par piste valide au-delà de la 1re
+	MaxExtraSlopes: number, -- au plus 2 pistes en plus (+8)
+	Lifts: number, -- critère Remontées : 20 × critère Attente / 100
+	Welcome: number, -- critère Accueil : 10 × critère Accueil / 100
+	School: { number }, -- + école selon les étapes achetées (1, 2, 3) : 3, 7, 10
+	Food: number, -- critère Restauration : 14 × critère Restauration / 100
+	AltBar: number, -- + 6 si le bar d'altitude est ouvert
+	Beauty: number, -- critère Beauté : 20 × beauté de la station / 100
+	CriterionMax: number, -- chaque critère sur 20
+}
+
 export type GuideConfig = {
-	PeriodSeconds: number, -- visite toutes les 25 min de station ouverte
+	PeriodSeconds: number, -- visite suivante 25 min après la fin de la précédente
 	JitterSeconds: number, -- ± 5 min (tirage serveur)
-	FirstVisitAfterSeconds: number, -- 10 min après l'objectif Welcome100Skiers
-	VisitSeconds: number, -- durée de la visite (≈ 5 min)
-	FlakeThresholds: { number }, -- note sur 100 -> flocons : < [1] : 1 ; < [2] : 2 ; < [3] : 3 ; < [4] : 4 ; sinon 5 (à recaler)
-	Rewards: { number }, -- centimes par niveau atteint pour la 1re fois, indice = flocons (1 : 0)
-	BoostPerFlakeAbove2: number, -- +10 % d'arrivées par flocon au-delà de 2
-	BoostOpenSeconds: number, -- pendant 60 min de station ouverte
+	FirstVisitAfterSkiers: number, -- n-ième client accueilli qui lance le compte de la 1re visite (100e)
+	FirstVisitAfterSeconds: number, -- 1re visite : 18 min de station ouverte après le 100e client
+	VisitSeconds: number, -- durée d'une visite (3 min) ; la note tombe à la fin
+	FirstVisitFlakes: number, -- la 1re visite donne toujours 1 flocon (« réputation de départ »)
+	MaxStepPerVisit: number, -- la note bouge d'au plus 1 flocon par visite (DEC-067 point 1)
+	FlakeThresholds: { number }, -- note sur 100 -> flocons : < [1] : 1 ; < [2] : 2 ; < [3] : 3 ; < [4] : 4 ; sinon 5
+	Rewards: { number }, -- centimes, versés UNE fois par niveau atteint pour la 1re fois, indice = flocons (1 : 0)
+	BoostPerFlakeAbove2: number, -- V1 : ATTRACTIVITÉ ajoutée (+0,05 par flocon de la note en cours au-delà de 2)
+	BoostOpenSeconds: number, -- sans usage en V1 (plus de minuterie : l'effet dure jusqu'à la note suivante)
+	CatchUpMinSeconds: number, -- rattrapage : prochaine visite ramenée entre 5 min…
+	CatchUpMaxSeconds: number, -- … et 10 min (seulement si elle était plus loin)
+	CatchUpMissionBelow: number, -- (a) mission 4.2 ouverte et note < 2
+	CatchUpSkiers: number, -- (b) 6 000e client atteint…
+	CatchUpBestBelow: number, -- … et meilleur niveau < 3
+	Weights: GuideWeightsConfig,
+	HotelOccupancyPerFlake: number, -- hôtel : 0,75 à 1 flocon, + 0,05 par flocon…
+	HotelOccupancyMin: number,
+	HotelOccupancyMax: number, -- … au plus 0,85 (3 flocons et plus, DEC-067 point 3)
 }
 
 export type MultipliersConfig = {
@@ -311,15 +339,41 @@ local EconomyAlpha: EconomyAlphaConfig = deepFreeze({
 		ServiceTimeFactor = 0.6,
 	},
 
+	-- Lot V1-G : valeurs de CONTENU_V1 v0.2 §3.10 (simulation economy_v1_content_sim.py 24/24, contrôles G1 à G5),
+	-- reportées en même temps que tests/unit/AlphaSocle.spec (anciennes : 1re visite 600 s, visite 300 s, seuils
+	-- 30/50/70/85, primes 100/250/500/900 €, +10 % d'arrivées pendant 60 min).
 	Guide = {
 		PeriodSeconds = 25 * 60,
 		JitterSeconds = 5 * 60,
-		FirstVisitAfterSeconds = 10 * 60,
-		VisitSeconds = 5 * 60,
-		FlakeThresholds = { 30, 50, 70, 85 }, -- à recaler (notes v1.3)
-		Rewards = { 0, 10_000, 25_000, 50_000, 90_000 },
-		BoostPerFlakeAbove2 = 0.10,
-		BoostOpenSeconds = 60 * 60,
+		FirstVisitAfterSkiers = 100,
+		FirstVisitAfterSeconds = 18 * 60, -- 1 080 s
+		VisitSeconds = 3 * 60, -- 180 s
+		FirstVisitFlakes = 1,
+		MaxStepPerVisit = 1,
+		FlakeThresholds = { 40, 60, 75, 90 },
+		Rewards = { 0, 150_000, 200_000, 300_000, 450_000 }, -- 1 500 / 2 000 / 3 000 / 4 500 € (total 11 000 €)
+		BoostPerFlakeAbove2 = 0.05,
+		BoostOpenSeconds = 60 * 60, -- sans usage en V1
+		CatchUpMinSeconds = 5 * 60,
+		CatchUpMaxSeconds = 10 * 60,
+		CatchUpMissionBelow = 2,
+		CatchUpSkiers = 6_000,
+		CatchUpBestBelow = 3,
+		Weights = {
+			Snow = 12,
+			PerExtraSlope = 4,
+			MaxExtraSlopes = 2,
+			Lifts = 20,
+			Welcome = 10,
+			School = { 3, 7, 10 },
+			Food = 14,
+			AltBar = 6,
+			Beauty = 20,
+			CriterionMax = 20,
+		},
+		HotelOccupancyPerFlake = 0.05,
+		HotelOccupancyMin = 0.75,
+		HotelOccupancyMax = 0.85,
 	},
 
 	Multipliers = {
@@ -462,7 +516,7 @@ local EconomyAlpha: EconomyAlphaConfig = deepFreeze({
 		},
 		-- §3.5 Hôtel : 6 000e client [2 h 01] ET 3 flocons du Guide (meilleure note, §3.10, v0.2 : [1 h 19]), ouvert
 		-- [2 h 42] ; 15 500 € ; 24 x 0,85 x 135 € = 2 754 € par aube (occupation 0,85 à 3 flocons et plus, §3.10).
-		-- Needs = "GuideFlakes3" : NOUVELLE valeur de condition (lot V1-G, à gérer par le Lead avant le lot V1-4).
+		-- Needs = "GuideFlakes3" : meilleur niveau du Guide >= 3 (V1Rules, depuis le lot V1-G ; plaque grise sinon).
 		Hotel = {
 			UnlockSkiers = 6_000,
 			Needs = "GuideFlakes3",
@@ -647,6 +701,45 @@ do
 		assert(reward >= 0 and math.floor(reward) == reward, "[Config.EconomyAlpha] Guide prime")
 		assert(index == 1 or reward >= a.Guide.Rewards[index - 1], "[Config.EconomyAlpha] Guide primes croissantes")
 	end
+	-- Guide V1 (lot V1-G) : durées entières > 0, rattrapage dans [min, max] et plus court que la période, 5 critères
+	-- sur 20 au plus (somme des maxima = 100), occupation de l'hôtel dans [0, 1].
+	local g = a.Guide
+	for _, seconds in
+		{
+			g.PeriodSeconds,
+			g.FirstVisitAfterSeconds,
+			g.VisitSeconds,
+			g.CatchUpMinSeconds,
+			g.CatchUpMaxSeconds,
+		}
+	do
+		assert(isPositiveInteger(seconds), "[Config.EconomyAlpha] Guide durées : entiers > 0")
+	end
+	assert(g.JitterSeconds >= 0 and g.JitterSeconds < g.PeriodSeconds, "[Config.EconomyAlpha] Guide.JitterSeconds")
+	assert(
+		g.CatchUpMinSeconds <= g.CatchUpMaxSeconds and g.CatchUpMaxSeconds < g.PeriodSeconds - g.JitterSeconds,
+		"[Config.EconomyAlpha] Guide rattrapage : min <= max < période - écart"
+	)
+	assert(
+		g.FirstVisitFlakes >= 1 and g.FirstVisitFlakes <= 5 and isPositiveInteger(g.MaxStepPerVisit),
+		"[Config.EconomyAlpha] Guide pas"
+	)
+	assert(g.FirstVisitAfterSkiers >= 0 and g.CatchUpSkiers >= 0, "[Config.EconomyAlpha] Guide clients")
+	local w = g.Weights
+	assert(#w.School == 3, "[Config.EconomyAlpha] Guide.Weights.School : 3 étapes")
+	assert(
+		w.Snow + w.PerExtraSlope * w.MaxExtraSlopes <= w.CriterionMax
+			and w.Lifts <= w.CriterionMax
+			and w.Welcome + w.School[3] <= w.CriterionMax
+			and w.Food + w.AltBar <= w.CriterionMax
+			and w.Beauty <= w.CriterionMax
+			and w.CriterionMax * 5 == 100,
+		"[Config.EconomyAlpha] Guide.Weights : chaque critère sur 20, note sur 100"
+	)
+	for _, share in { g.BoostPerFlakeAbove2, g.HotelOccupancyPerFlake, g.HotelOccupancyMin, g.HotelOccupancyMax } do
+		assert(isFraction(share), "[Config.EconomyAlpha] Guide part hors de [0, 1]")
+	end
+	assert(g.HotelOccupancyMin <= g.HotelOccupancyMax, "[Config.EconomyAlpha] Guide occupation min <= max")
 	-- V1 (DEC-066) : 14 étapes dans l'ordre des bits de `v1` (Types/V1.Plates), prix entiers > 0, parts dans [0, 1],
 	-- primes entières >= 0, élèves croissants d'une étape à l'autre.
 	local plates: { string } = {}

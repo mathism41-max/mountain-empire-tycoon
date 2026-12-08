@@ -34,6 +34,7 @@
 --   EconomyService.IssueStoryFindPayer(): (Player, number) -> boolean  -- une seule fois (StoryService)
 --   EconomyService.IssueDailyGiftPayer(): (Player, number) -> boolean  -- une seule fois (DailyGiftService, refonte B2)
 --   EconomyService.IssueOfflinePayer(): (Player, number) -> boolean    -- une seule fois (OfflineService, lot V1-1)
+--   EconomyService.IssueGuidePayer(): (Player, number) -> boolean      -- une seule fois (GuideService, lot V1-G)
 --   EconomyService.TryDebit(player, cents, reason: DebitReason): boolean
 --   EconomyService.GetAnomalies(): { [string]: number }
 --   EconomyService.ResetProfileForDebug(player): boolean  -- MET_Debug "ResetProfile" (Studio, store _DEV)
@@ -147,7 +148,14 @@ local function credit(player: Player, cents: number, reason: CreditReason): bool
 	-- 25 %, 2 h 30 au plus), versé une fois par chargement ; il dépasse toujours ce seuil, sans être une anomalie.
 	-- V1-2 : une prime d'objectif (montant lu dans Config/Economy.Objectives, une fois par sauvegarde, payeur réservé)
 	-- n'est pas une anomalie non plus (école : 2 500 €).
-	if cents > Economy.Guards.LargeCreditCents and reason ~= "Offline" and reason ~= "Objective" then
+	-- V1-G : prime du Guide (montant lu dans Config/EconomyAlpha.Guide.Rewards, une fois par niveau, payeur réservé) :
+	-- pas une anomalie non plus (au plus 4 500 €).
+	if
+		cents > Economy.Guards.LargeCreditCents
+		and reason ~= "Offline"
+		and reason ~= "Objective"
+		and reason ~= "Guide"
+	then
 		recordAnomaly(
 			profile.UserId,
 			"largeCredit",
@@ -157,7 +165,11 @@ local function credit(player: Player, cents: number, reason: CreditReason): bool
 	data.cents = newBalance
 	if EconomyRules.CountsAsEarned(reason) then
 		data.stats.totalEarned += cents
-		trackEarnRate(player, cents)
+		-- V1-G : la prime du Guide (bornée par la Config, une fois par niveau) n'alimente pas la garde « gains par
+		-- minute » : 4 500 € d'un coup n'est pas un signe d'abus.
+		if reason ~= "Guide" then
+			trackEarnRate(player, cents)
+		end
 	end
 	if reason == "Customer" then
 		data.stats.customerEarned += cents
@@ -226,6 +238,19 @@ function EconomyService.IssueOfflinePayer(): (Player, number) -> boolean
 	offlinePayerIssued = true
 	return function(player: Player, cents: number): boolean
 		return credit(player, cents, "Offline")
+	end
+end
+
+-- Lot V1-G (DEC-067, CONTENU_V1 §3.10) : primes du Guide des Neiges. Remis à GuideService (et à lui seul). Montant
+-- (Config/EconomyAlpha.Guide.Rewards) et « une fois par niveau atteint pour la 1re fois » (meilleur niveau `guide.best`
+-- relevé AVANT le crédit) sont portés par GuideService (SnowGuideRules.Conclude). Raison "Guide" : prime (bonusEarned),
+-- jamais "Customer" (hors revenu de référence du hors ligne).
+local guidePayerIssued = false
+function EconomyService.IssueGuidePayer(): (Player, number) -> boolean
+	assert(not guidePayerIssued, "[Economy] IssueGuidePayer déjà appelé : réservé à GuideService")
+	guidePayerIssued = true
+	return function(player: Player, cents: number): boolean
+		return credit(player, cents, "Guide")
 	end
 end
 

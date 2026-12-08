@@ -7,7 +7,8 @@
 -- - une plaque par étape ; à la 1re étape, une plaque par site (le joueur choisit) ; ensuite une seule, sur le site
 --   retenu (bit de site écrit avec la 1re étape) ;
 -- - déblocage : n-ième client accueilli (UnlockSkiers, stats.skiersWelcomed, jamais perdu) ET condition `Needs`
---   ("Chairlift", "SchoolOpen", "HotelOpen", "SchoolL2Done") ; avant : plaque GRISE (Locked + condition), montrée
+--   ("Chairlift", "SchoolOpen", "HotelOpen", "SchoolL2Done" ; lot V1-G : "GuideFlakes<n>", meilleur niveau du Guide
+--   des Neiges >= n, lu dans ctx.guideBest) ; avant : plaque GRISE (Locked + condition), montrée
 --   dès previewShare × UnlockSkiers clients (Config/V1Look), achat refusé "Locked" sans débit ;
 -- - ordre des refus de CheckBuy : "Invalid" (identifiant, bâtiment sans aspect, site hors liste, autre site qu'au
 --   départ), "Owned", "Locked" (étape précédente manquante, clients, condition), "Funds" ;
@@ -17,6 +18,7 @@
 local Config = script.Parent.Parent.Config
 local EconomyAlpha = require(Config.EconomyAlpha)
 local V1 = require(script.Parent.Parent.Types.V1)
+local SnowGuideRules = require(script.Parent.SnowGuideRules)
 local V1Save = require(script.Parent.V1Save)
 
 type V1Building = V1.V1Building
@@ -185,6 +187,12 @@ local function needMet(need: string?, v1: number, ctx: V1Context): boolean
 	elseif need == "SchoolL2Done" then
 		return V1Rules.IsDone(v1, "SchoolL2")
 	end
+	-- Lot V1-G : "GuideFlakes<n>" = meilleur niveau du Guide des Neiges >= n (hôtel : 3 flocons, DEC-067 point 2).
+	local flakes = SnowGuideRules.FlakesNeed(need)
+	if flakes ~= nil then
+		local best = ctx.guideBest
+		return typeof(best) == "number" and best == best and best >= flakes
+	end
 	return false -- condition inconnue : jamais ouverte
 end
 
@@ -235,7 +243,10 @@ function V1Rules.Visible(v1: number, ctx: V1Context, looks: { [string]: LookInfo
 		local open = condition == ""
 		if not open then
 			local preview = welcomed(ctx) >= look.previewShare * config.UnlockSkiers
-			if not preview or not needMet(config.Needs, v1, ctx) then
+			-- Lot V1-G : une condition du Guide ("GuideFlakes<n>") laisse la plaque GRISE visible (« 3 flocons du Guide »,
+			-- CONTENU_V1 §3.10) ; les autres conditions cachent encore un bâtiment lointain.
+			local guideNeed = SnowGuideRules.FlakesNeed(config.Needs) ~= nil
+			if not preview or (not guideNeed and not needMet(config.Needs, v1, ctx)) then
 				continue
 			end
 		end

@@ -87,6 +87,7 @@ export type V1Context = {
 	skiersWelcomed: number, -- stats.skiersWelcomed
 	chairlift: boolean, -- un télésiège est posé (profil : station.lifts)
 	cents: number, -- solde
+	guideBest: number?, -- lot V1-G : meilleur niveau du Guide des Neiges (guide.best ; nil = 0), condition "GuideFlakes<n>"
 }
 
 -- Plaque visible (V1Rules.Visible) : une par site possible à la 1re étape, une seule (site retenu) ensuite.
@@ -120,6 +121,95 @@ export type SchoolEnv = {
 --   Config/Economy.Objectives (ObjectiveService, attribut ObjectivesDone).
 -- - ProgressEvent { kind = "V1Plate", building, step, plate, count } après chaque achat payé ; { kind = "PadsChanged" }.
 -- - Prime « Ouvre ton école de ski » : objectif "OpenSkiSchool" (versé par V1Service à l'achat de School3).
+
+-- ===== Guide des Neiges, version simple (lot V1-G, DEC-066 point 5, DEC-067 ; CONTENU_V1 v0.2 §3.10) =====
+-- Règles PURES : Utilities/SnowGuideRules ; serveur : Services/GuideService ; valeurs : Config/EconomyAlpha.Guide.
+-- Sauvegarde : champ `guide` du schéma v8 (Types/Alpha.GuideData : flakes, best, nextVisitIn ; boostLeft et boostPct
+-- restent à 0), AUCUN octet de plus. Détail des critères : mémoire de session seulement.
+
+-- Critère de la note (5 critères sur 20, ordre d'affichage).
+export type GuideCriterion = "Slopes" | "Lifts" | "Welcome" | "Food" | "Beauty"
+
+-- Grandeurs lues par le SERVEUR à la fin d'une visite (jamais fournies par le client).
+export type GuideInput = {
+	snowQuality: number, -- attribut SnowQuality (0..100)
+	slopes: number, -- pistes valides reliées à une remontée (DomainRules.CountedSlopes)
+	wait: number, -- 1er nombre de ServiceDetail (critère Attente 0..100)
+	welcome: number, -- 2e nombre de ServiceDetail (critère Accueil 0..100)
+	food: number, -- 3e nombre de ServiceDetail (critère Restauration 0..100)
+	schoolSteps: number, -- étapes de l'école achetées d'affilée (0..3, `v1`)
+	altBarOpen: boolean, -- bar d'altitude ouvert (plaque AltBar2 de `v1`)
+	beauty: number, -- beauté de la station (BeautyService, village compris, 0..100)
+}
+
+-- Note détaillée : chaque critère 0..20 (arrondi au plus proche, demi vers le haut), score = somme (0..100).
+export type GuideScore = {
+	slopes: number,
+	lifts: number,
+	welcome: number,
+	food: number,
+	beauty: number,
+	score: number,
+	computed: number, -- flocons calculés sur le score (1..5), AVANT la règle « au plus ±1 par visite »
+	lowest: GuideCriterion, -- critère le plus bas (conseil de Marcel, carte de 4 s) ; égalité : ordre ci-dessus
+}
+
+-- Horloge du Guide (session) : `flakes`, `best`, `nextVisitIn` sont ceux du profil ; `visitLeft` est en mémoire
+-- (une visite interrompue recommence entièrement à la session suivante). nextVisitIn = 0 avec flakes = 0 : 1re visite
+-- pas encore programmée ; pendant une visite, nextVisitIn vaut 1 dans le profil (la visite repart à la reconnexion).
+export type GuideClock = {
+	flakes: number,
+	best: number,
+	nextVisitIn: number,
+	visitLeft: number, -- secondes de station ouverte restantes de la visite en cours (0 : aucune)
+}
+
+-- Contexte d'une seconde (serveur) : station ouverte, clients accueillis, mission 4.2 ouverte, tirage injecté.
+export type GuideTickContext = {
+	open: boolean,
+	skiersWelcomed: number,
+	missionOpen: boolean, -- mission 4.2 « Deux flocons » ouverte (StoryService, chapitre 4 ; false tant qu'il n'existe pas)
+	draw: (min: number, max: number) -> number, -- entier dans [min, max] (Random du serveur ; fixe en test)
+}
+
+-- Événement d'une seconde (SnowGuideRules.Tick).
+export type GuideTickEvent = "None" | "Scheduled" | "CaughtUp" | "VisitStarted" | "VisitDone"
+
+-- Résultat d'une visite terminée (SnowGuideRules.Conclude).
+export type GuideOutcome = {
+	previous: number, -- note avant la visite (0 = 1re visite)
+	flakes: number, -- nouvelle note (1..5)
+	best: number, -- meilleur niveau après la visite
+	bestRaised: boolean, -- le meilleur niveau a monté (palier D12 « Nouvelle note du Guide des Neiges »)
+	rewardCents: number, -- prime due (niveaux atteints pour la 1re fois), 0 sinon
+	nextVisitIn: number, -- secondes ouvertes avant la visite suivante (25 min ± 5)
+}
+
+-- CONTRAT pour ui-ux (lecture seule ; AUCUNE Remote client -> serveur : rien ne déclenche une visite ni ne fixe une
+-- note depuis le client) :
+-- - Attributs Player (ClientContract.PlayerAttributes), posés au chargement puis seulement s'ils changent :
+--     Flakes (number 0..5 : note en cours, 0 = jamais visité), BestFlakes (number 0..5),
+--     GuideVisitLeft (number : secondes de station ouverte restantes de la visite en cours, 0 = aucune visite ;
+--       ligne discrète du HUD « Le Guide des Neiges est dans ta station » tant que > 0 ; ne bouge pas station fermée),
+--     GuideVisitUntil (number : workspace:GetServerTimeNow() estimé de la fin de visite, 0 = aucune ; recalé après une
+--       fermeture), GuideScore (number 0..100 : dernière note de la session, 0 avant),
+--     GuideCriteria (string « pistes,remontees,accueil,restauration,beaute » en entiers 0..20 de la dernière note de
+--       la session, "" avant), GuideLowest (string : GuideCriterion le plus bas de la dernière note, "" avant).
+-- - Remote "Notice" (serveur -> client, fiable) à la FIN de chaque visite : Types/Alpha.Notice restreinte à
+--     { kind = "GuideVisit", flakes, previous, best, bestRaised, cents (prime versée, 0 sinon), score, criteria,
+--       lowest } ; bestRaised = true -> palier D12 (8 s) ; sinon carte de 4 s « Le Guide des Neiges : N flocons ».
+-- - L'attractivité du Guide est déjà comprise dans l'attribut Attractiveness (+0,05 par flocon au-delà de 2).
+export type GuideVisitNotice = {
+	kind: "GuideVisit",
+	flakes: number,
+	previous: number,
+	best: number,
+	bestRaised: boolean,
+	cents: number,
+	score: number,
+	criteria: string,
+	lowest: string,
+}
 
 -- ===== Listes fermées =====
 
@@ -175,8 +265,13 @@ local PLATE_STEP: { [string]: number } = table.freeze({
 	HotelL2_2 = 2,
 })
 
+-- Critères du Guide dans l'ordre d'affichage (et de l'attribut GuideCriteria).
+local GUIDE_CRITERIA: { GuideCriterion } =
+	table.freeze({ "Slopes", "Lifts", "Welcome", "Food", "Beauty" } :: { GuideCriterion })
+
 return table.freeze({
 	Plates = V1_PLATES,
 	PlateBuilding = PLATE_BUILDING,
 	PlateStep = PLATE_STEP,
+	GuideCriteria = GUIDE_CRITERIA,
 })

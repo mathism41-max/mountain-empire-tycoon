@@ -116,6 +116,14 @@
 --   D:Invoke("V1Reset", cible?)                    -> `v1` = 0 (plaques V1 seulement ; primes déjà versées gardées)
 --   D:Invoke("V1Buy", "V1_School1_A", cible?)      -> achat RÉEL (PadService.BuyForDebug : débit, XP, prime, tous les
 --                                                    contrôles sauf la distance)
+-- Lot V1-G (Guide des Neiges simple, DEC-067) :
+--   D:Invoke("Guide", cible?)                      -> horloge (note, meilleur, compte, visite en cours, rattrapage),
+--                                                    dernière note de la session, APERÇU de la note de l'état actuel
+--   D:Invoke("GuideVisit", cible?)                 -> commence une visite tout de suite (3 min ouvertes)
+--   D:Invoke("GuideEnd", cible?)                   -> termine la visite tout de suite : note, flocons et prime RÉELS
+--   D:Invoke("GuideSkip", secondes, cible?)        -> avance l'horloge de n secondes OUVERTES (rien station fermée)
+--   D:Invoke("GuideSet", f?, b?, n?, cible?)       -> fixe note, meilleur niveau, secondes avant visite (aucune prime)
+--   D:Invoke("GuideMission", "on"|"off"|"auto", cible?) -> mission 4.2 forcée ouverte / fermée / rendue à l'histoire
 -- Lot V1-1 (gains hors ligne, DEC-066) :
 --   D:Invoke("Offline", cible?)                    -> `away` en mémoire, référence courante, règlement du chargement,
 --                                                    aperçu (SANS versement) pour 4 min, 1 h, 3 h ; `v1` décodé
@@ -204,6 +212,7 @@ local SummitService = require(script.Parent.SummitService)
 local VillageService = require(script.Parent.VillageService)
 local V1Service = require(script.Parent.V1Service)
 local OfflineService = require(script.Parent.OfflineService)
+local GuideService = require(script.Parent.GuideService)
 local LookRules = require(ReplicatedStorage.Shared.Utilities.LookRules)
 
 local BINDABLE_NAME = "MET_Debug"
@@ -316,6 +325,12 @@ COMMANDS.Help = function(): Reply
 			"VillageMove <bâtiment 1..5> <site 1|2> [cible]",
 			"Offline [cible]  (lecture seule, aperçus sans versement)",
 			"OfflineSimulate <secondes> [cible]  (versement RÉEL dans le profil)",
+			"Guide [cible]  (Guide des Neiges : horloge, note en cours, aperçu de la note, sans rien changer)",
+			"GuideVisit [cible]  (commence une visite maintenant)",
+			"GuideEnd [cible]  (termine la visite maintenant : note et prime RÉELLES)",
+			"GuideSkip <secondes ouvertes> [cible]",
+			"GuideSet <flocons|nil> [meilleur|nil] [secondes avant visite|nil] [cible]  (aucune prime)",
+			"GuideMission <on|off|auto> [cible]  (mission 4.2 forcée pour le rattrapage)",
 			"Story [cible]",
 			"StoryComplete <mission> [cible]",
 			"StoryAck [id = FirstGlow] [cible]",
@@ -2009,6 +2024,109 @@ COMMANDS.StoryReset = function(target: unknown): Reply
 	reply.ok = done
 	reply.error = if done then nil else "refusé (Studio, store _DEV ou en mémoire seulement)"
 	return reply
+end
+
+-- ===== Lot V1-G : Guide des Neiges simple (DEC-067) =====
+
+local function guideReply(player: Player, done: boolean?, why: string?): Reply
+	local state = GuideService.GetDebugState(player)
+	if state == nil then
+		return { ok = false, error = "profil non chargé" }
+	end
+	local input, score = GuideService.PreviewScore(player)
+	local reply: Reply = {
+		ok = if done == nil then true else done,
+		error = if done == false then (why or "refusé") else nil,
+		state = state,
+		previewInput = input,
+		previewScore = score,
+		attributes = {
+			Flakes = player:GetAttribute(ATTR.Flakes),
+			BestFlakes = player:GetAttribute(ATTR.BestFlakes),
+			GuideVisitLeft = player:GetAttribute(ATTR.GuideVisitLeft),
+			GuideVisitUntil = player:GetAttribute(ATTR.GuideVisitUntil),
+			GuideScore = player:GetAttribute(ATTR.GuideScore),
+			GuideCriteria = player:GetAttribute(ATTR.GuideCriteria),
+			GuideLowest = player:GetAttribute(ATTR.GuideLowest),
+			Attractiveness = player:GetAttribute(ATTR.Attractiveness),
+		},
+		cents = balanceOf(player),
+	}
+	return reply
+end
+
+COMMANDS.Guide = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return guideReply(player)
+end
+
+COMMANDS.GuideVisit = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return guideReply(player, GuideService.ForceVisitForDebug(player), "hors Studio ou profil absent")
+end
+
+COMMANDS.GuideEnd = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local before = balanceOf(player)
+	local reply = guideReply(player, GuideService.EndVisitForDebug(player), "hors Studio ou profil absent")
+	reply.before = before
+	return reply
+end
+
+COMMANDS.GuideSkip = function(seconds: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	if typeof(seconds) ~= "number" or seconds ~= seconds or seconds <= 0 then
+		return { ok = false, error = "usage : GuideSkip <secondes ouvertes > 0> [cible]" }
+	end
+	local before = balanceOf(player)
+	local event = GuideService.SkipForDebug(player, seconds)
+	local reply = guideReply(player, event ~= nil, "hors Studio ou profil absent")
+	reply.event = event
+	reply.before = before
+	return reply
+end
+
+COMMANDS.GuideSet = function(flakes: unknown, best: unknown, nextVisitIn: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local function numberOrNil(value: unknown): number?
+		return if typeof(value) == "number" and value == value then value else nil
+	end
+	return guideReply(
+		player,
+		GuideService.SetForDebug(player, numberOrNil(flakes), numberOrNil(best), numberOrNil(nextVisitIn)),
+		"hors Studio ou profil absent"
+	)
+end
+
+COMMANDS.GuideMission = function(mode: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local value: boolean? = nil
+	if mode == "on" then
+		value = true
+	elseif mode == "off" then
+		value = false
+	elseif mode ~= "auto" then
+		return { ok = false, error = "usage : GuideMission <on|off|auto> [cible]" }
+	end
+	return guideReply(player, GuideService.SetMissionForDebug(player, value), "hors Studio ou profil absent")
 end
 
 -- ===== Lot V1-1 : gains hors ligne (DEC-066) =====

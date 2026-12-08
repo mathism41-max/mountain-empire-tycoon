@@ -63,9 +63,17 @@ local PlayerAttributes = table.freeze({
 	StorySouvenirs = "StorySouvenirs", -- number : souvenirs d'Émile reçus (rangs 1..n de Config/Story.Souvenirs)
 	-- Alpha (Types/Alpha) : NOMS réservés au lot 1 (contrat pour l'ui-ux), posés par le service de chaque lot à partir
 	-- de son branchement ; absents tant que la fonctionnalité n'existe pas (l'interface doit tolérer nil).
-	Flakes = "Flakes", -- number : note du Guide des Neiges 0..5 (lot 5, GuideService)
-	BestFlakes = "BestFlakes", -- number : meilleur niveau du Guide atteint (lot 5)
-	GuideVisitUntil = "GuideVisitUntil", -- number : os.time() de fin de la visite en cours, 0 sinon (lot 5)
+	-- Guide des Neiges (GuideService, lot V1-G ; contrat complet : Types/V1, « CONTRAT pour ui-ux » du Guide). Posés au
+	-- chargement puis seulement s'ils changent ; lecture seule.
+	Flakes = "Flakes", -- number : note du Guide des Neiges 0..5 (0 = jamais visité)
+	BestFlakes = "BestFlakes", -- number : meilleur niveau du Guide atteint 0..5
+	-- number : workspace:GetServerTimeNow() estimé de la fin de la visite en cours (recalé après une fermeture), 0 sinon
+	GuideVisitUntil = "GuideVisitUntil",
+	GuideVisitLeft = "GuideVisitLeft", -- number : secondes de station ouverte restantes de la visite en cours, 0 sinon
+	GuideScore = "GuideScore", -- number : dernière note sur 100 de la session (0 avant la 1re note de la session)
+	-- string : « pistes,remontees,accueil,restauration,beaute » (entiers 0..20) de la dernière note de la session, ""
+	GuideCriteria = "GuideCriteria",
+	GuideLowest = "GuideLowest", -- string : critère le plus bas (Types/V1.GuideCriterion) de la dernière note, ""
 	ArrivalBoost = "ArrivalBoost", -- number : multiplicateur temporaire d'arrivées en points de % (plafond 50) (lot 5)
 	Staff = "Staff", -- string : « Rôle=grade:Hired|Fired|Paused » (lot 4, StaffService)
 	ChaletOwned = "ChaletOwned", -- boolean : cabane achetée (lot 6, ChaletService)

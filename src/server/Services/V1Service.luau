@@ -126,10 +126,13 @@ end
 
 local function contextOf(data: any): V1Context
 	local welcomed = if typeof(data.stats) == "table" then data.stats.skiersWelcomed else 0
+	-- Lot V1-G : meilleur niveau du Guide (condition "GuideFlakes3" de l'hôtel), lu dans le profil (GuideService écrit).
+	local best = if typeof(data.guide) == "table" then data.guide.best else 0
 	return {
 		skiersWelcomed = if typeof(welcomed) == "number" then welcomed else 0,
 		chairlift = hasChairlift(data),
 		cents = if typeof(data.cents) == "number" then data.cents else 0,
+		guideBest = if typeof(best) == "number" then best else 0,
 	}
 end
 

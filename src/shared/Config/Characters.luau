@@ -16,6 +16,16 @@ export type ArchetypeShare = { archetype: Archetype, weight: number }
 -- (Config/ValleyTemplate.Spots), dans le repère tourné de cette installation ; `rot` : cran ajouté au sien.
 export type StaffPlace = { anchor: string, offset: Vector2, rot: number }
 
+-- Inspecteur du Guide des Neiges : modèle de l'Art (version provisoire, fiche npc_inspector) recoloré ; SANS le
+-- modèle (pas encore importé), le figurant choisi garde son corps, prend ces couleurs et un carnet rouge à la main.
+export type InspectorLook = {
+	model: string, -- "Characters/MET_NPC_Inspector_A" sous ReplicatedStorage.MET_Assets
+	coat: Color3, -- manteau (pièce Jacket) : bleu nuit
+	hat: Color3, -- chapeau (pièce Helmet)
+	scarf: Color3, -- écharpe (pièce Beanie)
+	notebook: Color3, -- carnet rouge du repli (le modèle a le sien : pièce Red)
+}
+
 export type CharactersConfig = {
 	Archetypes: { Archetype },
 	-- Visiteurs arrivés sans matériel (location) puis visiteurs équipés : archétype tiré par l'identifiant (déterministe).
@@ -31,6 +41,9 @@ export type CharactersConfig = {
 	-- PALIERS_VISUELS §perf / DEC-058 : un client réglé en qualité graphique basse affiche les visiteurs en blocs
 	-- (choix d'affichage seulement, aucun effet de jeu ; à mesurer par la QA). false : modélisés partout.
 	LowQualityBlocks: boolean,
+	-- Lot V1-G (CONTENU_V1 §3.10) : pendant une visite du Guide des Neiges, un des figurants visibles prend l'allure de
+	-- l'inspecteur (VisitorController, affichage seulement).
+	Inspector: InspectorLook,
 }
 
 local Characters: CharactersConfig = {
@@ -62,6 +75,13 @@ local Characters: CharactersConfig = {
 	},
 	-- DEC-058 : « on oublie les blocs ». Désactivé ; à rallumer seulement si la QA mesure un vrai problème de performance.
 	LowQualityBlocks = false,
+	Inspector = {
+		model = "Characters/MET_NPC_Inspector_A",
+		coat = Color3.fromHex("2B3A55"),
+		hat = Color3.fromHex("1B2A4E"),
+		scarf = Color3.fromHex("7A4A2E"),
+		notebook = Color3.fromHex("C8282E"),
+	},
 }
 
 for _, list in { Characters.RentalShares, Characters.EquippedShares } do
@@ -79,5 +99,6 @@ table.freeze(Characters.Archetypes)
 table.freeze(Characters.VisitorModels)
 table.freeze(Characters.StaffModels)
 table.freeze(Characters.StaffPlaces)
+table.freeze(Characters.Inspector)
 
 return table.freeze(Characters)

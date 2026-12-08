@@ -107,6 +107,7 @@ local V1Service = require(script.Parent.V1Service)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
 local GroomerService = require(script.Parent.GroomerService)
+local GuideService = require(script.Parent.GuideService)
 local LiftService = require(script.Parent.LiftService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -338,7 +339,9 @@ local function computeEnv(player: Player): (StationEnv, number?, number?, Domain
 	end
 	if DomainRules.Enabled() then
 		env.maxSimulated = DomainRules.MaxSimulated()
-		env.attract = DomainRules.Attractiveness(domain)
+		-- Lot V1-G : + attractivité du Guide des Neiges (+0,05 par flocon de la note en cours au-delà de 2), « ajoutée à
+		-- Attractiveness comme la 3e piste » (CONTENU_V1 §3.10) ; redescend si la note baisse.
+		env.attract = DomainRules.Attractiveness(domain) + GuideService.GetAttractBonus(player)
 		env.passPrice = DomainRules.PassPrice(DomainRules.OperatingLifts(domain))
 	end
 	-- DEC-064 : « Satisfaction+1 » des niveaux 3 et 4 du téléski (le niv. 2 garde la règle d'avant : rien ne change avant

@@ -31,6 +31,10 @@
 --   ancrée, autres pièces soudées ; veste, casque ou bonnet et skis recolorés par visiteur. À pied : skis et bâtons
 --   masqués, modèle abaissé de SoleHeight, jambes balancées autour de la hanche (C0 des soudures) ; sur les skis :
 --   glisse, jambes droites. Pivot au sol porté par Jacket.PivotOffset : GetPivot seulement, jamais WorldPivot.
+-- - Lot V1-G (Guide des Neiges, CONTENU_V1 §3.10) : tant que le propriétaire de la vallée a GuideVisitLeft > 0, un des
+--   figurants visibles prend l'allure de l'inspecteur : modèle Characters/MET_NPC_Inspector_A recoloré (manteau
+--   #2B3A55, chapeau #1B2A4E, écharpe) s'il est importé ; sinon REPLI : son corps habituel (Art ou blocs) aux couleurs
+--   de l'inspecteur, avec un carnet rouge à la main gauche (couleurs rendues après la visite).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -44,6 +48,7 @@ local Utilities = Shared:WaitForChild("Utilities")
 local BuildGeometry = require(Utilities:WaitForChild("BuildGeometry"))
 local BuildingModels = require(Utilities:WaitForChild("BuildingModels"))
 local Buildings = require(Config:WaitForChild("Buildings"))
+local Characters = require(Config:WaitForChild("Characters"))
 local CharacterLooks = require(Utilities:WaitForChild("CharacterLooks"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
 local DomainRules = require(Utilities:WaitForChild("DomainRules"))
@@ -86,6 +91,10 @@ type Geometry = {
 	-- DEC-058 : visiteurs montrés avec leur modèle P9 (false : blocs, secours ou qualité basse ;
 	-- CharacterLooks.ShowVisitorModels).
 	visitorModels: boolean,
+	-- Lot V1-G : visite du Guide des Neiges en cours dans cette vallée (attribut GuideVisitLeft du propriétaire) et modèle
+	-- de l'inspecteur utilisable (importé, visiteurs modélisés).
+	guideVisit: boolean,
+	inspectorModel: boolean,
 }
 
 -- Jambe d'un modèle de l'Art : soudure à la racine, balancée autour de la hanche (haut de la boîte de la jambe).
@@ -107,6 +116,10 @@ type Body = {
 	hat: BasePart?,
 	skis: BasePart?,
 	colorId: number?, -- visiteur dont les couleurs sont posées
+	-- Lot V1-G, repli sans modèle d'inspecteur : allure posée sur ce corps (couleurs d'origine gardées, carnet rouge).
+	inspector: boolean,
+	saved: { [BasePart]: Color3 }?,
+	notebook: Part?,
 	bubble: BillboardGui,
 	bubbleText: TextLabel,
 }
@@ -153,6 +166,11 @@ local BLOCK_ROOT_HEIGHT = 2.75 -- racine (torse) des blocs au-dessus du sol, sur
 local BLOCK_SOLE = 0.15 -- à pied : racine à 2,6
 local WALK_SPEED_MIN = 0.5 -- studs/s : en dessous, jambes au repos
 local BUBBLE_ABOVE_TOP = 3.2 -- studs entre le haut du modèle de l'Art et sa bulle
+-- Lot V1-G : inspecteur du Guide des Neiges (Config/Characters.Inspector) ; carnet du repli dans la main gauche
+-- (repère du pivot : face = -Z, gauche = -X), à hauteur de taille.
+local INSPECTOR = Characters.Inspector
+local NOTEBOOK_SIZE = Vector3.new(0.7, 0.9, 0.2)
+local NOTEBOOK_AT = CFrame.new(-0.95, 2.5, -0.55)
 
 local VisitorController = {}
 
@@ -162,6 +180,7 @@ local artPools: { [string]: { Body } } = {} -- corps de l'Art libres, par modèl
 local artBroken: { [string]: boolean } = {} -- modèle illisible (pas de racine) : blocs, signalé une fois
 local coins: { Coin } = {}
 local snapshot: Snapshot? = nil
+local inspectorId: number? = nil -- lot V1-G : visiteur qui a l'allure de l'inspecteur pendant une visite du Guide
 local receivedAt = 0
 local geometry: Geometry? = nil
 local shown: { [number]: boolean } = {}
@@ -268,6 +287,9 @@ local function newBlockBody(index: number): Body
 		hat = nil,
 		skis = nil,
 		colorId = nil,
+		inspector = false,
+		saved = nil,
+		notebook = nil,
 		bubble = bubble,
 		bubbleText = text,
 	}
@@ -367,6 +389,9 @@ local function newArtBody(path: string): Body?
 		hat = if hat and hat:IsA("BasePart") then hat :: BasePart else nil,
 		skis = if skis and skis:IsA("BasePart") then skis :: BasePart else nil,
 		colorId = nil,
+		inspector = false,
+		saved = nil,
+		notebook = nil,
 		bubble = bubble,
 		bubbleText = text,
 	}
@@ -399,10 +424,78 @@ local function newFigure(index: number): Figure
 	return { block = block, body = block, id = nil, position = nil, facing = CFrame.identity, stride = 0 }
 end
 
+-- Lot V1-G, repli (modèle de l'inspecteur absent ou visiteurs en blocs) : le corps du visiteur choisi prend le manteau
+-- bleu nuit, le chapeau et un carnet rouge ; `on = false` rend ses couleurs (paintFor repeint au prochain passage).
+local function setInspectorLook(body: Body, on: boolean)
+	if body.inspector == on then
+		return
+	end
+	body.inspector = on
+	if on then
+		local saved: { [BasePart]: Color3 } = {}
+		local coat: BasePart? = body.jacket or (if body.key == BLOCKS then body.root else nil)
+		local hatFound = body.hat or body.model:FindFirstChild("Hat")
+		local hat: BasePart? = if hatFound and hatFound:IsA("BasePart") then hatFound :: BasePart else nil
+		if coat then
+			saved[coat] = coat.Color
+			coat.Color = INSPECTOR.coat
+		end
+		if hat then
+			saved[hat] = hat.Color
+			hat.Color = INSPECTOR.hat
+		end
+		body.saved = saved
+		local notebook = body.notebook
+		if notebook == nil then
+			local made = newPart("Notebook", NOTEBOOK_SIZE, INSPECTOR.notebook, body.model)
+			-- Weld à C0 explicite (repère de la racine) : la place reste juste même après un rangement hors du Workspace.
+			local weld = Instance.new("Weld")
+			weld.Part0 = body.root
+			weld.Part1 = made
+			weld.C0 = body.rootOffset:Inverse() * NOTEBOOK_AT
+			weld.Parent = made
+			body.notebook = made
+			notebook = made
+		end
+		if notebook then
+			notebook.Parent = body.model
+		end
+	else
+		for part, color in body.saved or {} do
+			part.Color = color
+		end
+		body.saved = nil
+		local notebook = body.notebook
+		if notebook then
+			notebook.Parent = nil
+		end
+		body.colorId = nil -- couleurs du visiteur reposées par paintFor
+	end
+end
+
+-- Lot V1-G : couleurs du modèle de l'inspecteur (pool réservé à ce modèle), posées une fois.
+local function paintInspectorModel(body: Body)
+	if body.colorId == -1 then
+		return
+	end
+	body.colorId = -1
+	if body.jacket then
+		body.jacket.Color = INSPECTOR.coat
+	end
+	if body.hat then
+		body.hat.Color = INSPECTOR.hat
+	end
+	local scarf = body.model:FindFirstChild("Beanie")
+	if scarf and scarf:IsA("BasePart") and scarf ~= body.hat then
+		scarf.Color = INSPECTOR.scarf
+	end
+end
+
 -- Range un figurant hors du Workspace (critère 19c : aucune dépendance à FallenPartsDestroyHeight). Un corps de
 -- l'Art retourne au pool ; le figurant reprend son corps en blocs (rangé).
 local function parkFigure(figure: Figure)
 	local body = figure.body
+	setInspectorLook(body, false)
 	body.bubble.Enabled = false
 	body.model.Parent = nil
 	if body ~= figure.block then
@@ -591,6 +684,8 @@ local function readGeometry(index: number): Geometry?
 		chairSlope = {},
 		passPrice = Economy.Prices.LiftPass,
 		visitorModels = false,
+		guideVisit = false,
+		inspectorModel = false,
 	}
 	-- Lot 2 : forfait domaine du propriétaire (attribut répliqué du Player ; affichage seulement).
 	local ownerId = model:GetAttribute(VATTR.OwnerUserId)
@@ -601,6 +696,10 @@ local function readGeometry(index: number): Geometry?
 	end
 	-- DEC-058 : modèles P9 des visiteurs, sauf qualité graphique basse ou modèle absent (blocs).
 	geo.visitorModels = CharacterLooks.ShowVisitorModels(isLowQuality(), BuildingModels.HasAsset)
+	-- Lot V1-G : visite du Guide en cours chez le propriétaire (attribut répliqué, affichage seulement).
+	local visitLeft = if owner then owner:GetAttribute(ClientContract.PlayerAttributes.GuideVisitLeft) else nil
+	geo.guideVisit = typeof(visitLeft) == "number" and visitLeft > 0
+	geo.inspectorModel = geo.visitorModels and BuildingModels.HasAsset(INSPECTOR.model)
 	local station = model:FindFirstChild(World.StationName)
 	if station == nil then
 		return geo
@@ -933,6 +1032,21 @@ local function update(dt: number)
 		end
 	end
 	table.clear(shown)
+	-- Lot V1-G : pendant une visite du Guide, un des figurants choisis prend l'allure de l'inspecteur (le même tant
+	-- qu'il reste visible ; sinon le plus petit identifiant visible). Affichage seulement : chaque client choisit.
+	local inspector: number? = nil
+	if geo.guideVisit then
+		if inspectorId ~= nil and wanted[inspectorId] ~= nil then
+			inspector = inspectorId
+		else
+			for _, visitor in selected do
+				if inspector == nil or visitor.id < inspector then
+					inspector = visitor.id
+				end
+			end
+		end
+	end
+	inspectorId = inspector
 	local bubbles = 0
 	local elapsed = now - receivedAt
 	local follow = 1 - math.exp(-FOLLOW_RATE * dt)
@@ -948,11 +1062,21 @@ local function update(dt: number)
 		end
 		shown[visitor.id] = true
 		-- DEC-058 : modèle P9 de l'archétype du visiteur, sinon blocs (secours ou qualité basse).
-		local key = CharacterLooks.VisitorModel(visitor.id, visitor.needsRental, geo.visitorModels) or BLOCKS
+		-- Lot V1-G : l'inspecteur prend le modèle de l'Art s'il est importé ; sinon (repli) son corps habituel, recoloré,
+		-- avec un carnet rouge.
+		local isInspector = visitor.id == inspector
+		local key = if isInspector and geo.inspectorModel
+			then INSPECTOR.model
+			else CharacterLooks.VisitorModel(visitor.id, visitor.needsRental, geo.visitorModels) or BLOCKS
 		setBody(figure, key)
 		local body = figure.body
-		if body ~= figure.block then
-			paintFor(body, visitor.id)
+		if body.key == INSPECTOR.model then
+			paintInspectorModel(body)
+		else
+			setInspectorLook(body, isInspector)
+			if body ~= figure.block and not body.inspector then
+				paintFor(body, visitor.id)
+			end
 		end
 		local t = 0
 		if visitor.duration > 0 then

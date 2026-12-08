@@ -15,6 +15,9 @@
 --               comme prime (stats.bonusEarned, plafond D11)
 --   Offline   : gains hors ligne (lot V1-1, DEC-066) — OfflineService uniquement, par un payeur RÉSERVÉ, une fois par
 --               chargement ; ni recette client ni prime (hors stats.totalEarned, customerEarned et bonusEarned)
+--   Guide     : prime du Guide des Neiges (lot V1-G, DEC-067), une fois par niveau atteint — GuideService uniquement,
+--               par un payeur RÉSERVÉ ; comptée comme prime (bonusEarned), jamais comme recette client (hors revenu
+--               de référence du hors ligne, qui ne lit que "Customer")
 export type CreditReason =
 	"Starting"
 	| "Customer"
@@ -24,6 +27,7 @@ export type CreditReason =
 	| "Debug"
 	| "DailyGift"
 	| "Offline"
+	| "Guide"
 
 -- Raison d'un débit (EconomyService.TryDebit). Toutes sauf "Debug" comptent dans stats.totalSpent.
 -- Refonte B2 : "Pad" (bouton au sol sans objet propre : carnet, petits plus), "Step" (pastille d'amélioration ou de
@@ -114,6 +118,7 @@ local CREDIT_REASONS: { [string]: boolean } = table.freeze({
 	Debug = true,
 	DailyGift = true,
 	Offline = true,
+	Guide = true,
 })
 local DEBIT_REASONS: { [string]: boolean } = table.freeze({
 	Slope = true,
