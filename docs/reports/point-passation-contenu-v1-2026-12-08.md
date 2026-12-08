@@ -83,3 +83,4 @@ Question ouverte : avancer Rink2 (chalet des patins, plaque 21/25) plus tôt dan
 
 - Passage en vue première personne à l'intérieur des bâtiments (demande du créateur, 12 h 10 UTC).
 - Télésiège posable à la manette : carte « Télésiège » dans l'onglet Pistes (commit ab2e99d), à vérifier en Play.
+- BUG : messages à l'écran qui se chevauchent et texte coupé (créateur, 12 h 13 UTC) : file d'attente unique des messages + hauteur auto du texte (ui-ux).
