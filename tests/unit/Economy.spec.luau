@@ -107,39 +107,64 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
-	test("Config : 15 objectifs (GDD v1.3 §10.5 + V1-2), primes, identifiants uniques et sauvegardables", function()
-		-- V1-2 (DEC-066, CONTENU_V1 §3.1, §3.2) : 3e piste 800 €, école 2 500 € (valeurs de EconomyAlpha.V1).
-		local expected =
-			{ 500, 1_000, 1_500, 3_000, 4_000, 4_000, 5_000, 6_000, 5_000, 8_000, 0, 9_000, 11_000, 80_000, 250_000 }
-		Equal(#Economy.Objectives, #expected)
-		local seen: { [string]: boolean } = {}
-		local total = 0
-		for index, objective in Economy.Objectives do
-			Equal(objective.reward, expected[index], `prime de l'objectif {index}`)
-			if objective.gift ~= nil then
-				Equal(objective.reward, 0, "récompense objet : aucun argent (DEC-027 point 3)")
-			else
-				True(isPositiveInteger(objective.reward))
+	test(
+		"Config : 16 objectifs (GDD v1.3 §10.5 + V1-2 + V1-4), primes, identifiants uniques et sauvegardables",
+		function()
+			-- V1-2 (DEC-066, CONTENU_V1 §3.1, §3.2) : 3e piste 800 €, école 2 500 € ; V1-4 : hôtel 6 000 € (EconomyAlpha.V1).
+			local expected = {
+				500,
+				1_000,
+				1_500,
+				3_000,
+				4_000,
+				4_000,
+				5_000,
+				6_000,
+				5_000,
+				8_000,
+				0,
+				9_000,
+				11_000,
+				80_000,
+				250_000,
+				600_000,
+			}
+			Equal(#Economy.Objectives, #expected)
+			local seen: { [string]: boolean } = {}
+			local total = 0
+			for index, objective in Economy.Objectives do
+				Equal(objective.reward, expected[index], `prime de l'objectif {index}`)
+				if objective.gift ~= nil then
+					Equal(objective.reward, 0, "récompense objet : aucun argent (DEC-027 point 3)")
+				else
+					True(isPositiveInteger(objective.reward))
+				end
+				Nil(seen[objective.id], `identifiant en double : {objective.id}`)
+				seen[objective.id] = true
+				True(#objective.id <= Limits.ObjectiveIdMaxLength, "identifiant trop long pour la sauvegarde")
+				True(string.match(objective.id, "^%a[%w_]*$") ~= nil, "identifiant hors format de sauvegarde")
+				True(#objective.text > 0)
+				total += objective.reward
 			end
-			Nil(seen[objective.id], `identifiant en double : {objective.id}`)
-			seen[objective.id] = true
-			True(#objective.id <= Limits.ObjectiveIdMaxLength, "identifiant trop long pour la sauvegarde")
-			True(string.match(objective.id, "^%a[%w_]*$") ~= nil, "identifiant hors format de sauvegarde")
-			True(#objective.text > 0)
-			total += objective.reward
+			Equal(
+				total,
+				988_000,
+				"580,00 € de la phase 3 + 3 300,00 € de la V1 (3e piste, école) + 6 000,00 € de l'hôtel"
+			)
+			Equal(Economy.Objectives[1].id, "TraceSlope", "premier objectif affiché")
+			Equal(Economy.Objectives[9].id, "GroomSlope")
+			Equal(Economy.Objectives[11].id, "PostcardStation")
+			Equal(Economy.Objectives[11].gift, "WelcomeArch")
+			Equal(Economy.Objectives[13].id, "Welcome200Skiers")
+			Equal(Economy.Objectives[14].id, "ThirdSlope")
+			Equal(Economy.Objectives[14].condition, "SlopeCount")
+			Equal(Economy.Objectives[14].threshold, 3)
+			Equal(Economy.Objectives[15].id, "OpenSkiSchool")
+			Equal(Economy.Objectives[15].condition, "SchoolOpen")
+			Equal(Economy.Objectives[16].id, "OpenHotel", "V1-4")
+			Equal(Economy.Objectives[16].condition, "HotelOpen")
 		end
-		Equal(total, 388_000, "580,00 € de la phase 3 + 3 300,00 € de la V1")
-		Equal(Economy.Objectives[1].id, "TraceSlope", "premier objectif affiché")
-		Equal(Economy.Objectives[9].id, "GroomSlope")
-		Equal(Economy.Objectives[11].id, "PostcardStation")
-		Equal(Economy.Objectives[11].gift, "WelcomeArch")
-		Equal(Economy.Objectives[13].id, "Welcome200Skiers")
-		Equal(Economy.Objectives[14].id, "ThirdSlope")
-		Equal(Economy.Objectives[14].condition, "SlopeCount")
-		Equal(Economy.Objectives[14].threshold, 3)
-		Equal(Economy.Objectives[15].id, "OpenSkiSchool")
-		Equal(Economy.Objectives[15].condition, "SchoolOpen")
-	end)
+	)
 
 	test("Config : seuils présents pour les conditions qui en ont besoin", function()
 		local needsThreshold = {

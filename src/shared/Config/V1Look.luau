@@ -9,8 +9,8 @@
 -- site. Les étapes d'un bâtiment partagent ce repère et S'AJOUTENT (même pivot `_Anchor` 48 × 30 × 40 pour l'école).
 -- Un modèle `MET_Assets.<Dossier>.<Nom>` absent : boîtes grises sans collision (attribut VillagePlaceholder) ; le
 -- moteur (Services/V1Service) ne casse jamais faute de modèle.
--- Seuls les bâtiments présents dans `Buildings` ont des plaques (lot V1-2 : School). Lots suivants : AltBar, Treehouse,
--- Hotel, SchoolL2, HotelL2 (entrée à ajouter ici, effets dans leur service).
+-- Seuls les bâtiments présents dans `Buildings` ont des plaques (lot V1-2 : School ; lot V1-4 : Hotel). Lots suivants :
+-- AltBar, Treehouse, SchoolL2, HotelL2 (entrée à ajouter ici, effets dans leur service).
 
 local EconomyAlpha = require(script.Parent.EconomyAlpha)
 local Village = require(script.Parent.Village)
@@ -121,12 +121,68 @@ local SCHOOL: V1BuildingLook = {
 	},
 }
 
+-- Hôtel (lot V1-4, CONTENU_V1 §3.5) : 3 étapes sur le même pivot `_Anchor` (64 × 66 × 44 studs ; fiche de l'Art
+-- docs/reports/import-v1-hotel-2026-12-08.md). Étape 1 : rez de pierre, échafaudages, grue (pièces `*_Worksite_*`) ;
+-- étape 2 : 2 étages de bois et balcons ; étape 3 : toit, enseigne (repère `Sign`), vitres, valises. La grue, les
+-- échafaudages et les tas (étape 1) restent jusqu'à l'étape 2 et disparaissent à l'étape 3.
+local STONE = Color3.fromRGB(140, 140, 136) -- #8C8C88
+
+local HOTEL: V1BuildingLook = {
+	sites = { "Hotel_A", "Hotel_B" },
+	icon = "Hotel",
+	previewShare = 0.5, -- plaque grise dès 3 000 clients ; la condition du Guide (3 flocons) garde la plaque visible
+	steps = {
+		-- 1. Fondations et rez : dalle, rez de pierre, grue (mât) en repli.
+		{
+			appear = "Rise",
+			pieces = {
+				piece("Hotel/MET_Hotel_1", {
+					box(0, 0.5, 0, 56, 1, 40, GREY),
+					box(0, 7, 0, 44, 13, 26, STONE),
+					box(24, 29, 16.5, 2.4, 58, 2.4, WARM),
+				}),
+			},
+		},
+		-- 2. Étages et balcons : deux étages de madriers.
+		{
+			appear = "Rise",
+			pieces = {
+				piece("Hotel/MET_Hotel_2", {
+					box(0, 24.5, 0, 42, 21.5, 24, WOOD),
+					box(0, 20, -13.6, 34, 0.8, 3.2, TIMBER),
+				}),
+			},
+		},
+		-- 3. Toit, enseigne, 1re nuit.
+		{
+			appear = "Drop",
+			pieces = {
+				piece("Hotel/MET_Hotel_3", {
+					box(0, 40, 0, 48, 10, 32, ROOF),
+					glow(20.6, 19.1, -11.3, 3.6, 4, 0.4, WARM),
+					box(-3, 1, -15.3, 2, 2, 1.4, TIMBER),
+				}),
+			},
+		},
+	},
+	scaffoldUntil = 2, -- DEC-060 : chantier visible entre les étapes ; retiré à l'étape 3
+	-- Repli sans repères `Scaffold_*` (fiche de l'Art : côté gauche et arrière) ; tas aux coins avant.
+	scaffoldOffsets = {
+		Vector3.new(-24.92, 0, 11),
+		Vector3.new(-24.92, 0, 3),
+		Vector3.new(-8, 0, 20.12),
+		Vector3.new(4, 0, 20.12),
+	},
+	scaffoldPiles = { "Buildings/MET_SummitChalet_Piles_A", "Buildings/MET_SummitChalet_Piles_B" },
+	worksiteHiddenFrom = 3, -- grue et pièces `*_Worksite_*` cachées à l'étape 3
+}
+
 local V1Look = {
 	FolderName = "V1", -- Station/V1 : étapes et terrains des bâtiments V1 du joueur
 	GroundPlate = "SchoolGround", -- VillagePlate du terrain des débutants (Model « Plate_SchoolGround »)
 	PlateReachStuds = 12, -- personnage -> plaque (3D, serveur), comme le village
 	UnlockPollSeconds = 1, -- contrôle du déblocage (plaque grise -> ouverte) par le serveur
-	Buildings = { School = SCHOOL } :: { [string]: V1BuildingLook },
+	Buildings = { School = SCHOOL, Hotel = HOTEL } :: { [string]: V1BuildingLook },
 	-- Tapis (serveur : collisions `Belt_1..3` qui portent les avatars ; client : lamelles qui défilent).
 	BeltSpeedStuds = 3, -- studs / s (≈ 1,2 m/s, vitesse d'un tapis de débutants)
 	-- Effets client (Controllers/SchoolController ; aucun réseau). Budgets : au plus 4 élèves et 1 moniteur MOBILES

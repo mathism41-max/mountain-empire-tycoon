@@ -113,6 +113,17 @@ export type SchoolEnv = {
 	lessonCents: number, -- prix du cours (0 avant l'étape 3, puis 650)
 }
 
+-- Hôtel (lot V1-4, CONTENU_V1 §3.5, DEC-067 point 3), calculé par le SERVEUR à partir de `v1` (V1Rules.HotelEnv) :
+-- nil tant que Hotel3 n'est pas acheté. `blocks` : chambres du niveau 1 puis, si le niveau 2 est fini, ses suites.
+-- Nuit payée à chaque aube (V1Service, raison de crédit "Customer", station ouverte seulement) =
+-- Σ chambres × occupation(flocons de la note en cours) × prix de la nuit (SnowGuideRules.HotelNightCents) ; ses clients
+-- skient aussi : taux d'arrivée × (1 + arrivalsPct / 100) (VisitorRules.VillageArrivalFactor).
+export type HotelBlock = { rooms: number, nightCents: number }
+export type HotelEnv = {
+	blocks: { HotelBlock },
+	arrivalsPct: number, -- % de clients en plus (4 ; 7 avec les suites du niveau 2)
+}
+
 -- CONTRAT pour ui-ux (lecture seule, aucune Remote en plus) :
 -- - Attribut Player `V1State` (number) = entier `v1` du profil (Utilities/V1Save.Decode) : plaques et sites.
 -- - Attribut Player `SchoolStudents` (number) : élèves passés au tapis pendant les 60 dernières secondes simulées.
@@ -121,6 +132,12 @@ export type SchoolEnv = {
 --   Config/Economy.Objectives (ObjectiveService, attribut ObjectivesDone).
 -- - ProgressEvent { kind = "V1Plate", building, step, plate, count } après chaque achat payé ; { kind = "PadsChanged" }.
 -- - Prime « Ouvre ton école de ski » : objectif "OpenSkiSchool" (versé par V1Service à l'achat de School3).
+-- - Hôtel (lot V1-4) : prime « Ouvre ton hôtel » = objectif "OpenHotel" (6 000 €, à l'achat de Hotel3) ; ProgressEvent
+--   { kind = "HotelNight", cents, rooms, occupancy, flakes } à chaque nuit payée (cents > 0 : « Hôtel : +2 754 € »,
+--   son de caisse, pièces ; jamais envoyé station fermée) ; ProgressEvent V1Plate (building = "Hotel", step = 3, count =
+--   3) à l'ouverture : cinématique « Premier hôtel » (8 s, texte du narrateur). Conditions de la plaque grise :
+--   "Clients6000", puis "NeedsGuideFlakes3". Noms de plaque : Strings.V1.Short / Full (Hotel1..3), Buildings.Hotel,
+--   Opened.Hotel, enseigne Strings.Village.Signs.Hotel3.
 
 -- ===== Guide des Neiges, version simple (lot V1-G, DEC-066 point 5, DEC-067 ; CONTENU_V1 v0.2 §3.10) =====
 -- Règles PURES : Utilities/SnowGuideRules ; serveur : Services/GuideService ; valeurs : Config/EconomyAlpha.Guide.

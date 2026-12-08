@@ -114,6 +114,8 @@
 --                                                    condition), environnement de l'école, primes versées, élèves
 --   D:Invoke("V1Steps", "School", n, site?, cible?) -> pose les n premières étapes SANS débit NI XP (site 1 = A, 2 = B)
 --   D:Invoke("V1Reset", cible?)                    -> `v1` = 0 (plaques V1 seulement ; primes déjà versées gardées)
+--   D:Invoke("V1Night", jour?, cible?)             -> lot V1-4 : paie la nuit de l'hôtel TOUT DE SUITE (hôtel fini, station
+--                                                    ouverte, une seule paie par `jour` ; sans jour : un jour neuf)
 --   D:Invoke("V1Buy", "V1_School1_A", cible?)      -> achat RÉEL (PadService.BuyForDebug : débit, XP, prime, tous les
 --                                                    contrôles sauf la distance)
 -- Lot V1-G (Guide des Neiges simple, DEC-067) :
@@ -1957,6 +1959,23 @@ COMMANDS.V1Reset = function(target: unknown): Reply
 		return noPlayer(target)
 	end
 	return v1Reply(player, V1Service.ResetForDebug(player), "hors Studio ou profil absent")
+end
+
+COMMANDS.V1Night = function(day: unknown, target: unknown): Reply
+	if target == nil and day ~= nil and typeof(day) ~= "number" then
+		day, target = nil, day
+	end
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local before = balanceOf(player)
+	local paid = V1Service.HotelNightForDebug(player, if typeof(day) == "number" then day else nil)
+	local reply = v1Reply(player)
+	reply.paidCents = paid
+	reply.before = before
+	reply.after = balanceOf(player)
+	return reply
 end
 
 COMMANDS.V1Buy = function(padId: unknown, target: unknown): Reply

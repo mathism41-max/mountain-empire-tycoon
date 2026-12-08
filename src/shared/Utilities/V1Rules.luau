@@ -26,6 +26,7 @@ type V1PlateId = V1.V1PlateId
 type V1Context = V1.V1Context
 type V1VisiblePlate = V1.V1VisiblePlate
 type SchoolEnv = V1.SchoolEnv
+type HotelEnv = V1.HotelEnv
 type V1BuildingConfig = EconomyAlpha.V1BuildingConfig
 type V1StepConfig = EconomyAlpha.V1StepConfig
 
@@ -336,6 +337,36 @@ function V1Rules.SchoolEnv(v1: number): SchoolEnv?
 		share = best.StudentShare or 0,
 		lessonCents = best.LessonCents or 0,
 	}
+end
+
+-- Hôtel (lot V1-4, CONTENU_V1 §3.5, §3.6) : nil tant que l'hôtel n'est pas fini (Hotel3). Les suites du niveau 2 ne
+-- s'ajoutent qu'une fois ses 2 étapes achetées (HotelL2). Valeurs : Config/EconomyAlpha.V1.Hotel / HotelL2.
+function V1Rules.HotelEnv(v1: number): HotelEnv?
+	local hotel = V1Rules.Config("Hotel")
+	if hotel == nil or not V1Rules.IsDone(v1, "Hotel") then
+		return nil
+	end
+	local blocks: { V1.HotelBlock } = { { rooms = hotel.Rooms or 0, nightCents = hotel.NightCents or 0 } }
+	local arrivals = hotel.ArrivalsBonus or 0
+	local level2 = V1Rules.Config("HotelL2")
+	if level2 and V1Rules.IsDone(v1, "HotelL2") then
+		table.insert(blocks, { rooms = level2.Rooms or 0, nightCents = level2.NightCents or 0 })
+		arrivals += level2.ArrivalsBonus or 0
+	end
+	return { blocks = blocks, arrivalsPct = math.floor(arrivals * 10_000 + 0.5) / 100 }
+end
+
+-- Recette d'une aube (centimes entiers) pour la note `flakes` : 2 754,00 € à 3 flocons et plus, 2 592,00 € à 2,
+-- 2 430,00 € à 1 (24 chambres à 135 €). 0 sans hôtel.
+function V1Rules.HotelNightCents(env: HotelEnv?, flakes: number): number
+	if env == nil then
+		return 0
+	end
+	local total = 0
+	for _, block in env.blocks do
+		total += SnowGuideRules.HotelNightCents(block.rooms, block.nightCents, flakes)
+	end
+	return total
 end
 
 -- Échafaudages et tas de l'étape 1 visibles (étape 1 posée, pas encore au-delà de `scaffoldUntil`).

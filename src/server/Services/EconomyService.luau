@@ -127,7 +127,7 @@ end
 
 -- Crédit interne (toutes les raisons). Synchrone. false si profil non chargé, montant invalide, raison
 -- inconnue, plafond Limits.MaxCents atteint, ou raison "Debug" hors Studio.
-local function credit(player: Player, cents: number, reason: CreditReason): boolean
+local function credit(player: Player, cents: number, reason: CreditReason, expected: boolean?): boolean
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil or EconomyTypes.CreditReasons[reason] ~= true then
 		return false
@@ -150,8 +150,10 @@ local function credit(player: Player, cents: number, reason: CreditReason): bool
 	-- n'est pas une anomalie non plus (école : 2 500 €).
 	-- V1-G : prime du Guide (montant lu dans Config/EconomyAlpha.Guide.Rewards, une fois par niveau, payeur réservé) :
 	-- pas une anomalie non plus (au plus 4 500 €).
+	-- V1-4 : `expected` (nuit d'hôtel, montant calculé par V1Service) : ni « largeCredit » ni « earnRate ».
 	if
 		cents > Economy.Guards.LargeCreditCents
+		and expected ~= true
 		and reason ~= "Offline"
 		and reason ~= "Objective"
 		and reason ~= "Guide"
@@ -167,7 +169,7 @@ local function credit(player: Player, cents: number, reason: CreditReason): bool
 		data.stats.totalEarned += cents
 		-- V1-G : la prime du Guide (bornée par la Config, une fois par niveau) n'alimente pas la garde « gains par
 		-- minute » : 4 500 € d'un coup n'est pas un signe d'abus.
-		if reason ~= "Guide" then
+		if reason ~= "Guide" and expected ~= true then
 			trackEarnRate(player, cents)
 		end
 	end
@@ -251,6 +253,19 @@ function EconomyService.IssueGuidePayer(): (Player, number) -> boolean
 	guidePayerIssued = true
 	return function(player: Player, cents: number): boolean
 		return credit(player, cents, "Guide")
+	end
+end
+
+-- Lot V1-4 (CONTENU_V1 §3.5) : nuit de l'hôtel, payée à chaque aube. Remis à V1Service (et à lui seul). Montant
+-- (V1Rules.HotelNightCents, Config/EconomyAlpha.V1) et « une paie par aube » (V1Service) sont portés par V1Service.
+-- Raison "Customer" (clients, D11 : journal et statistiques clients) ; un crédit de plusieurs milliers d'euros une
+-- fois par aube n'est ni une anomalie « largeCredit » ni un gain par minute suspect : ni l'une ni l'autre ne le comptent.
+local hotelPayerIssued = false
+function EconomyService.IssueHotelPayer(): (Player, number) -> boolean
+	assert(not hotelPayerIssued, "[Economy] IssueHotelPayer déjà appelé : réservé à V1Service")
+	hotelPayerIssued = true
+	return function(player: Player, cents: number): boolean
+		return credit(player, cents, "Customer", true)
 	end
 end
 

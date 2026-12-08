@@ -371,6 +371,8 @@ local function computeEnv(player: Player): (StationEnv, number?, number?, Domain
 	env.village = VillageService.GetEnv(player)
 	-- Contenu V1, lot V1-2 : école de ski (élèves au tapis dès l'étape 1, cours à l'étape 3) ; nil sans école.
 	env.school = V1Service.GetSchoolEnv(player)
+	-- Lot V1-4 : hôtel ouvert (+ 4 % d'arrivées) ; nil sans hôtel.
+	env.hotel = V1Service.GetHotelEnv(player)
 	env.counter = counterEnv(player, env, smallKinds)
 	return env, slopeId, chairSlopeId, domain
 end

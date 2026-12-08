@@ -549,6 +549,14 @@ local Economy: EconomyConfig = deepFreeze({
 			reward = EconomyAlpha.V1.School.OpenBonusCents, -- 2 500 €
 			condition = "SchoolOpen",
 		},
+		-- Lot V1-4 (CONTENU_V1 §3.5) : « Ouvre ton hôtel » 6 000 €, versé par V1Service à l'achat de Hotel3 (une seule
+		-- fois par sauvegarde). Remplace l'ancien objectif BuildHotel de l'alpha (45 000 €, jamais branché).
+		{
+			id = "OpenHotel",
+			text = "Ouvre ton hôtel",
+			reward = EconomyAlpha.V1.Hotel.OpenBonusCents, -- 6 000 €
+			condition = "HotelOpen",
+		},
 	},
 
 	DemolishRefundPercent = 100,

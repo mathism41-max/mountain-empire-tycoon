@@ -662,13 +662,17 @@ function VisitorRules.VillageShopSales(state: SimState, env: StationEnv, report:
 end
 
 -- Village (§5.1) : facteur du taux d'arrivée, 1 + arrivalsPct / 100 (1 sans village ; jamais moins de 1).
+-- Lot V1-4 : × (1 + env.hotel.arrivalsPct / 100) en plus (+ 4 % avec l'hôtel ouvert), même garde-fou.
 function VisitorRules.VillageArrivalFactor(env: StationEnv): number
 	local village = env.village
 	local pct = if village then village.arrivalsPct else 0
-	if pct ~= pct or pct <= 0 then
-		return 1
+	local factor = if pct ~= pct or pct <= 0 then 1 else 1 + pct / 100
+	local hotel = env.hotel
+	local hotelPct = if hotel then hotel.arrivalsPct else 0
+	if hotelPct ~= hotelPct or hotelPct <= 0 then
+		return factor
 	end
-	return 1 + pct / 100
+	return factor * (1 + hotelPct / 100)
 end
 
 -- Clients présents dans la station (simulés + agrégés) : affichage « skieurs présents ».

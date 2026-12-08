@@ -30,6 +30,7 @@
 -- API publique (serveur) :
 --   V1Service.BuyPad(player, padId, skipReach?): (ok, refus?, prix?, xp?)   -- PadService (Remote PadBuy)
 --   V1Service.GetSchoolEnv(player): Types/V1.SchoolEnv?                    -- VisitorService (chaque seconde)
+--   V1Service.GetHotelEnv(player): Types/V1.HotelEnv?                      -- VisitorService (+ 4 % d'arrivées)
 --   V1Service.GetState(player): number?                                    -- `v1`
 --   V1Service.GetDebugState / SetStepsForDebug / ResetForDebug (Studio, MET_Debug)
 -- Attribut Player : V1State (`v1`). ProgressEvent : V1Plate { building, step, plate, count }, PadsChanged.
@@ -51,6 +52,7 @@ local PadRules = require(Shared.Utilities.PadRules)
 local V1 = require(Shared.Types.V1)
 local V1Look = require(Shared.Config.V1Look)
 local V1Rules = require(Shared.Utilities.V1Rules)
+local SnowGuideRules = require(Shared.Utilities.SnowGuideRules)
 local V1Save = require(Shared.Utilities.V1Save)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local Village = require(Shared.Config.Village)
@@ -60,9 +62,11 @@ local World = require(Shared.Config.World)
 
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
+local DayCycleService = require(script.Parent.DayCycleService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
+local StationService = require(script.Parent.StationService)
 local ValleyService = require(script.Parent.ValleyService)
 local VillageService = require(script.Parent.VillageService)
 
@@ -70,6 +74,7 @@ type V1Context = V1.V1Context
 type V1PlateId = V1.V1PlateId
 type V1VisiblePlate = V1.V1VisiblePlate
 type SchoolEnv = V1.SchoolEnv
+type HotelEnv = V1.HotelEnv
 type V1BuildingLook = V1Look.V1BuildingLook
 
 local PATTR = ClientContract.PlayerAttributes
@@ -77,7 +82,8 @@ local PADATTR = ClientContract.PadAttributes
 local VATTR = ClientContract.VillageAttributes
 local S = World.StudsPerMeter
 local IS_STUDIO = RunService:IsStudio()
-local OPEN_OBJECTIVE: { [string]: string } = { School = "OpenSkiSchool" } -- prime d'ouverture (dernière étape)
+-- Prime d'ouverture (dernière étape) ; versée une seule fois par sauvegarde (ObjectiveService).
+local OPEN_OBJECTIVE: { [string]: string } = { School = "OpenSkiSchool", Hotel = "OpenHotel" }
 
 -- Aspect réduit pour les règles pures (sites, aperçu) : seuls ces bâtiments ont des plaques.
 local LOOK_INFO: { [string]: V1Rules.LookInfo } = {}
@@ -98,7 +104,10 @@ type Session = {
 local V1Service = {}
 
 local sessions: { [Player]: Session } = {}
-local envCache: { [Player]: { v1: number, env: SchoolEnv? } } = {}
+local envCache: { [Player]: { v1: number, env: SchoolEnv?, hotel: HotelEnv? } } = {}
+-- Hôtel (V1-4) : dernier jour de jeu (DayCycleService.Dawn) dont la nuit a été payée, par joueur (mémoire de session).
+local lastNightPaid: { [Player]: number } = {}
+local payHotelNight: ((Player, number) -> boolean)? = nil
 
 -- ===== Outils =====
 
@@ -200,7 +209,11 @@ local function applyWorksite(session: Session, v1: number, building: string)
 		return
 	end
 	for _, part in first:GetDescendants() do
-		if part:IsA("BasePart") and string.find(part.Name, "Worksite", 1, true) then
+		-- « Worksite » : pièces visibles du chantier ; « Crane » : collisions invisibles de la grue de l'hôtel (V1-4).
+		if
+			part:IsA("BasePart")
+			and (string.find(part.Name, "Worksite", 1, true) or string.find(part.Name, "Crane", 1, true))
+		then
 			part.Transparency = 1
 			part.CanCollide = false
 			part.CanQuery = false
@@ -557,9 +570,9 @@ end
 
 -- ===== Effets sur la station (VisitorService, chaque seconde) =====
 
--- Environnement de l'école (élèves au tapis, cours) ; nil sans école, profil absent ou quarantaine de reconstruction
--- (modèles absents). Recalculé seulement quand `v1` change.
-function V1Service.GetSchoolEnv(player: Player): SchoolEnv?
+-- Environnements calculés à partir de `v1` (école, hôtel) ; recalculés seulement quand `v1` change. nil sans profil ou
+-- en quarantaine de reconstruction (modèles absents).
+local function envOf(player: Player): { v1: number, env: SchoolEnv?, hotel: HotelEnv? }?
 	local data = profileData(player)
 	if data == nil or ConstructionService.IsInMaintenance(player) then
 		return nil
@@ -567,11 +580,64 @@ function V1Service.GetSchoolEnv(player: Player): SchoolEnv?
 	local v1 = v1Of(data)
 	local cached = envCache[player]
 	if cached and cached.v1 == v1 then
-		return cached.env
+		return cached
 	end
-	local env = V1Rules.SchoolEnv(v1)
-	envCache[player] = { v1 = v1, env = env }
-	return env
+	local entry = { v1 = v1, env = V1Rules.SchoolEnv(v1), hotel = V1Rules.HotelEnv(v1) }
+	envCache[player] = entry
+	return entry
+end
+
+-- Environnement de l'école (élèves au tapis, cours) ; nil sans école, profil absent ou quarantaine.
+function V1Service.GetSchoolEnv(player: Player): SchoolEnv?
+	local entry = envOf(player)
+	return if entry then entry.env else nil
+end
+
+-- Lot V1-4 : hôtel ouvert (arrivées en plus pour la simulation) ; nil sans hôtel fini.
+function V1Service.GetHotelEnv(player: Player): HotelEnv?
+	local entry = envOf(player)
+	return if entry then entry.hotel else nil
+end
+
+-- ===== Hôtel : une nuit payée à chaque aube (lot V1-4) =====
+
+-- Nuit payée au joueur pour l'aube `dayIndex` : hôtel fini, station OUVERTE (fermée : 0 €, rien n'est rattrapé), une
+-- seule paie par aube. Marquée AVANT le crédit. Renvoie les centimes versés (0 : rien).
+local function payNight(player: Player, dayIndex: number): number
+	local session = sessions[player]
+	local entry = envOf(player)
+	local pay = payHotelNight
+	local hotel = if entry then entry.hotel else nil
+	if session == nil or hotel == nil or pay == nil then
+		return 0
+	end
+	if lastNightPaid[player] == dayIndex or not StationService.IsOpen(player) then
+		return 0
+	end
+	-- Note de l'aube (GuideService : 0 avant la 1re visite -> occupation minimale) ; require à l'appel (aucun cycle).
+	local flakes = require(script.Parent.GuideService).GetFlakes(player) or 0
+	local cents = V1Rules.HotelNightCents(hotel, flakes)
+	if cents <= 0 then
+		return 0
+	end
+	lastNightPaid[player] = dayIndex
+	if not pay(player, cents) then
+		warn(`[V1] {player.UserId} : nuit d'hôtel de {cents} c non versée`)
+		return 0
+	end
+	local rooms = 0
+	for _, block in hotel.blocks do
+		rooms += block.rooms
+	end
+	fireProgress(player, {
+		kind = "HotelNight",
+		cents = cents,
+		rooms = rooms,
+		occupancy = SnowGuideRules.HotelOccupancy(flakes),
+		flakes = flakes,
+	})
+	print(`[V1] {player.UserId} : nuit d'hôtel +{cents} c (aube {dayIndex}, {flakes} flocon(s))`)
+	return cents
 end
 
 function V1Service.GetState(player: Player): number?
@@ -614,6 +680,7 @@ local function onReleased(player: Player)
 	end
 	sessions[player] = nil
 	envCache[player] = nil
+	lastNightPaid[player] = nil
 end
 
 -- Plaques grises qui s'ouvrent (n-ième client, télésiège…) ou apparaissent : au plus une fois par seconde, seulement
@@ -640,6 +707,8 @@ function V1Service.GetDebugState(player: Player): { [string]: any }
 	end
 	local v1 = v1Of(data)
 	local ctx = contextOf(data)
+	local guide = data.guide
+	local flakesNow = if typeof(guide) == "table" and typeof(guide.flakes) == "number" then guide.flakes else 0
 	local buildings: { [string]: any } = {}
 	for building in V1Look.Buildings do
 		buildings[building] = {
@@ -662,7 +731,11 @@ function V1Service.GetDebugState(player: Player): { [string]: any }
 		buildings = buildings,
 		visible = visible,
 		school = V1Service.GetSchoolEnv(player),
+		hotel = V1Service.GetHotelEnv(player),
+		hotelNightCents = V1Rules.HotelNightCents(V1Service.GetHotelEnv(player), flakesNow),
+		lastNight = lastNightPaid[player],
 		openBonus = ObjectiveService.IsCompleted(player, "OpenSkiSchool"),
+		openHotel = ObjectiveService.IsCompleted(player, "OpenHotel"),
 		thirdSlope = ObjectiveService.IsCompleted(player, "ThirdSlope"),
 		students = player:GetAttribute(PATTR.SchoolStudents),
 		valley = if session then session.index else nil,
@@ -700,6 +773,15 @@ function V1Service.SetStepsForDebug(player: Player, building: string, n: number,
 	return true
 end
 
+-- Studio : déclenche la paie d'une nuit tout de suite (mêmes règles : hôtel fini, station ouverte, une seule paie par
+-- `dayIndex` : passer un autre jour pour en payer une 2e). Renvoie les centimes versés.
+function V1Service.HotelNightForDebug(player: Player, dayIndex: number?): number
+	if not IS_STUDIO or not PlayerDataService.CanResetProfile() or profileData(player) == nil then
+		return 0
+	end
+	return payNight(player, if typeof(dayIndex) == "number" then dayIndex else os.time())
+end
+
 -- Remet `v1` à 0 (toutes les plaques V1) ; le reste du profil n'est pas touché (les primes déjà versées le restent).
 function V1Service.ResetForDebug(player: Player): boolean
 	local data = profileData(player)
@@ -715,7 +797,9 @@ end
 
 -- ===== Init / Start =====
 
-function V1Service.Init() end
+function V1Service.Init()
+	payHotelNight = EconomyService.IssueHotelPayer()
+end
 
 function V1Service.Start()
 	PlayerDataService.ProfileLoaded:Connect(function(player: Player)
@@ -732,6 +816,15 @@ function V1Service.Start()
 		local ok, err = pcall(onOccupied, player, index)
 		if not ok then
 			warn(`[V1] {err}`)
+		end
+	end)
+	-- Lot V1-4 : à chaque aube, les clients de l'hôtel règlent leur nuit (au plus une fois par aube et par station).
+	DayCycleService.Dawn:Connect(function(dayIndex: number)
+		for player in sessions do
+			local ok, err = pcall(payNight, player, dayIndex)
+			if not ok then
+				warn(`[V1] nuit d'hôtel : {err}`)
+			end
 		end
 	end)
 	ValleyService.ValleyReleased:Connect(onReleased)

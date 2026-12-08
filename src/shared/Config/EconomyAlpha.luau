@@ -30,7 +30,9 @@ export type AttractConfig = {
 	-- d'attractivité en plus. Gardés pour l'historique (tests du socle) ; tests/unit/V1School.spec le vérifie.
 	School: number, -- +0,15 (ancien, non lu)
 	SchoolLevel2: number, -- +0,05 en plus (ancien, non lu)
-	Hotel: number, -- +0,20
+	-- V1-4 (CONTENU_V1 §3.5) : Hotel n'est JAMAIS lu non plus (DomainRules.Attractiveness ne l'ajoute pas) ; l'hôtel de la
+	-- V1 agit par ses nuits payées et ses +4 % d'arrivées (V1.Hotel, V1Rules.HotelEnv), sans attractivité en plus.
+	Hotel: number, -- +0,20 (ancien, non lu)
 	LengthFreeMeters: number, -- longueur sans bonus (150 m)
 	LengthPer50m: number, -- +0,03 par tranche de 50 m au-delà
 	LengthMaxPerSlope: number, -- au plus +0,15 par piste
@@ -427,10 +429,10 @@ local EconomyAlpha: EconomyAlphaConfig = deepFreeze({
 
 	-- Spec §3 A4. Identifiants proposés (nouveaux) ; l'objectif 14 réutilise Welcome200Skiers (phase 3).
 	-- V1-2 (CONTENU_V1 v0.2 §7 point 11) : liste de DONNÉES jamais branchée (aucun service ne la lit ; seule
-	-- Welcome200Skiers, objectif de la phase 3, est dans Config/Economy.Objectives) : BuildSchool, OpenThirdSlope et
-	-- leurs `unlocks` ne paient rien. Les
-	-- seules primes sont celles de la V1 : objectifs "OpenSkiSchool" (2 500 €) et "ThirdSlope" (800 €) de
-	-- Config/Economy.Objectives. tests/unit/V1School.spec le vérifie.
+	-- Welcome200Skiers, objectif de la phase 3, est dans Config/Economy.Objectives) : BuildSchool, OpenThirdSlope,
+	-- BuildHotel (V1-4) et leurs `unlocks` ne paient rien. Les seules primes sont celles de la V1 : objectifs
+	-- "OpenSkiSchool" (2 500 €), "ThirdSlope" (800 €) et "OpenHotel" (6 000 €) de Config/Economy.Objectives.
+	-- tests/unit/V1School.spec et V1Hotel.spec le vérifient.
 	Objectives = {
 		{
 			rank = 11,

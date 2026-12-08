@@ -173,6 +173,9 @@ export type StationEnv = {
 	-- Contenu V1, lot V1-2 : école de ski (V1Service, Utilities/V1Rules.SchoolEnv ; contrat Types/V1.SchoolEnv). nil :
 	-- aucune école (rien ne change).
 	school: V1Types.SchoolEnv?,
+	-- Lot V1-4 : hôtel ouvert (V1Service, V1Rules.HotelEnv) : ses clients skient aussi (taux d'arrivée + arrivalsPct %).
+	-- Les nuits payées à l'aube ne passent PAS par la simulation (V1Service). nil : aucun hôtel.
+	hotel: V1Types.HotelEnv?,
 	-- 2026-12-08 (retour PS5 du créateur) : dameuse du joueur en route (GroomerService.IsDriving) : aucune remontée
 	-- n'embarque pendant le passage (les skieurs déjà en route finissent ; la file attend).
 	liftsPaused: boolean?,

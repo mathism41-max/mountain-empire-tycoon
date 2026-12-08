@@ -286,6 +286,7 @@ local Village = {
 			Resto2 = true,
 			Inn1 = true,
 			School3 = true, -- V1-2 : cheminée de l'école (repère Smoke_1), Station/V1
+			Hotel3 = true, -- V1-4 : cheminées de l'hôtel (repères Smoke_1 / Smoke_2), Station/V1
 		}) :: { [string]: boolean },
 		SmokeRate = 4, -- particules / s (≤ 10, §10)
 		-- Fenêtres chaudes : lumières aux repères `Lights_*` de l'Art ; repli greybox : bande lumineuse sur la façade.
@@ -306,6 +307,8 @@ local Village = {
 			Igloo2 = true,
 			School2 = true, -- V1-2 : accueil de l'école (repères Lights_3 / Lights_4), Station/V1
 			School3 = true,
+			Hotel2 = true, -- V1-4 : porte-fenêtres (repères Lights_3 / Lights_4), Station/V1
+			Hotel3 = true, -- V1-4 : porche, balcons, lanternes (repères Lights_5 à Lights_10)
 		}) :: { [string]: boolean },
 		WarmColor = WARM,
 		-- « Chez Mamie Jo » (CINEMATIQUES_VILLAGE C5, décision du Studio Director) : une seule fenêtre chaude, dès le
