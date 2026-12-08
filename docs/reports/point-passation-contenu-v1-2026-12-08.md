@@ -11,7 +11,8 @@ Ce document est à lire en premier si le fil s'arrête. Il s'appuie sur la spec 
 - Narratif : chapitres 2 à 7 (b09445a).
 
 ## En cours
-- Écrans du Guide (ui-ux) : ligne du HUD, carte de visite, texte « 3 flocons », ligne dans le journal.
+- Fait depuis : écrans du Guide (586ee3e) et jalon Play réussi (5e541c3 : tous les tests passent, Guide vu à l'écran ; profil DEV remis à 0 flocon, VillageOpen oublié, sauvegardé). Gains hors ligne : « NoReference » en Studio (référence pas encore mesurée) → à vérifier sur une vraie session.
+- Lead (Sonnet) : V1-4 hôtel puis V1-3 bar + cabane, un commit par lot. Ensuite : ui-ux pour leurs textes, puis Play.
 
 ## Reste, dans l'ordre
 1. Test Play au jalon :
