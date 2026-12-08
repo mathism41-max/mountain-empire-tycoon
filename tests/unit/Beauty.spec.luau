@@ -500,6 +500,7 @@ return function(test: TestKit.TestFn)
 				GroomerStart = true,
 				GroomerDrive = true,
 				GroomerExit = true,
+				AdminCommand = true, -- 2026-12-08 : menu admin du créateur (UserId vérifié par AdminService)
 				-- Vestiges d'Émile : un identifiant du catalogue seulement (prix, position, portée : serveur).
 				HeritageRepair = true,
 				HeritageClear = true,
