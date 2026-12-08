@@ -57,6 +57,7 @@ local Station = require(Shared.Types.Station)
 local ConstructionService = require(script.Parent.ConstructionService)
 local DayCycleService = require(script.Parent.DayCycleService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local ProgressService = require(script.Parent.ProgressService)
 local SlopeService = require(script.Parent.SlopeService)
 local ValleyService = require(script.Parent.ValleyService)
 
@@ -381,7 +382,8 @@ function GroomerService.StartDrive(player: Player): (boolean, ActionError?)
 	end
 	local seat = model:FindFirstChild("DriverSeat", true)
 	local session: Session = {
-		drive = GroomerRules.NewDrive(path.total, now),
+		-- 2026-12-08 : les pastilles « Dameuse rodée / chauffée / à treuil » de l'arbre accélèrent enfin la dameuse.
+		drive = GroomerRules.NewDrive(path.total, now, ProgressService.GetTreeTotals(player).GroomerSpeed or 0),
 		path = path,
 		slopeId = info.id,
 		valley = index,
@@ -518,7 +520,7 @@ local function onSlopesChanged(player: Player)
 	if session == nil then
 		return
 	end
-	local info = SlopeService.GetDriveInfo(player)
+	local info = SlopeService.GetDriveInfo(player, session.slopeId)
 	if info == nil or info.id ~= session.slopeId then
 		finish(player, "SlopeChanged", true)
 	end

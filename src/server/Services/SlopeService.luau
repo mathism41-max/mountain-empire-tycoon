@@ -520,10 +520,34 @@ end
 
 -- Tranche B : piste des visiteurs telle que la dameuse la suit (mesure serveur). nil sans piste valide, pendant une
 -- quarantaine ou sans neige.
-function SlopeService.GetDriveInfo(player: Player): DriveInfo?
+-- 2026-12-08 (test du créateur, mission 7.2 « toutes les pistes damées ») : la dameuse ne suivait que la plus
+-- longue piste, les autres restaient à 0. `id` donné : cette piste ; sinon la piste la MOINS damée (neige moyenne la
+-- plus basse, à égalité la plus longue) : chaque sortie de la dameuse prend la piste suivante à damer.
+function SlopeService.GetDriveInfo(player: Player, id: number?): DriveInfo?
 	local state = built[player]
-	local record, length = mainRecord(player)
-	if state == nil or state.quarantine ~= nil or record == nil or record.snow == nil then
+	local profile = PlayerDataService.GetProfile(player)
+	if state == nil or state.quarantine ~= nil or profile == nil then
+		return nil
+	end
+	local record: SlopeRecord? = nil
+	local length = 0
+	local bestMean = math.huge
+	for _, candidate in profile.Data.station.slopes do
+		local m = state.metrics[candidate.id]
+		if m and candidate.snow and state.models[candidate.id] then
+			if id ~= nil then
+				if candidate.id == id then
+					record, length = candidate, m.lengthMeters
+				end
+			else
+				local mean = SnowRules.Mean(candidate.snow)
+				if mean < bestMean - 0.01 or (math.abs(mean - bestMean) <= 0.01 and m.lengthMeters > length) then
+					record, length, bestMean = candidate, m.lengthMeters, mean
+				end
+			end
+		end
+	end
+	if record == nil or record.snow == nil then
 		return nil
 	end
 	local metrics = state.metrics[record.id]
