@@ -16,6 +16,8 @@
 -- - Souvenirs : seuls ceux obtenus sont montrés (jamais de case vide « ratée ») + une phrase « d'autres t'attendent ».
 -- - Grand chalet (DEC-059, 2026-12-07) : carte « Grand chalet : n / 11 » en tête de l'onglet Histoire, seulement après
 --   la découverte du replat (secret, D9) ; prochaine étape et son prix ; « Y aller » est dans Ma station.
+-- - Contenu V1 (lot V1-2, 2026-12-08) : carte « Objectifs de la station » (3e piste après la pose du télésiège ; école de ski
+--   dès la 1re plaque, prime et prochaine étape), lue dans ThirdSlopeGoal, V1State et Config/Economy.Objectives.
 --
 -- API (branchement par le Lead Luau, UiController ; docs/ui/PHASE3_UI_HISTOIRE.md §7) :
 --   StoryJournal.Init(deps: Deps)
@@ -36,6 +38,7 @@ local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 local Story = require(Config:WaitForChild("Story"))
 local SummitRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SummitRules"))
+local V1Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("V1Rules"))
 local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("VillageRules"))
 
 local Components = require(script.Parent:WaitForChild("Components"))
@@ -346,9 +349,72 @@ local function fillVillage(frame: ScrollingFrame)
 	text(box, V.JournalHelp, 18, C.Frost)
 end
 
+-- Contenu V1, lot V1-2 (CONTENU_V1 §3.1 et §3.2) : carte « Objectifs de la station » : « Trace une 3e piste » (dès que le
+-- télésiège est posé : attribut ThirdSlopeGoal) et « Ouvre ton école de ski » (dès la 1re plaque : attribut V1State),
+-- avec la prime, la prochaine étape et son prix. Lecture seule ; textes et primes lus dans Config/Economy.Objectives.
+local function objectiveSpec(id: string): any?
+	for _, spec in Economy.Objectives do
+		if spec.id == id then
+			return spec
+		end
+	end
+	return nil
+end
+
+local function fillV1(frame: ScrollingFrame)
+	local T = Strings.V1.Journal
+	local goal = player:GetAttribute(ATTR.ThirdSlopeGoal)
+	local v1 = player:GetAttribute(ATTR.V1State)
+	local owned = if typeof(v1) == "number" then V1Rules.StepsOwned(v1, "School") else 0
+	local slope = if goal == "Open" or goal == "Done" then objectiveSpec("ThirdSlope") else nil
+	local school = if owned > 0 then objectiveSpec("OpenSkiSchool") else nil
+	if slope == nil and school == nil then
+		return
+	end
+	local box = card(frame)
+	text(box, T.Title, 24, C.Lantern, true)
+	if slope then
+		local slopeDone = goal == "Done"
+		step(box, slope.text, if slopeDone then "Done" else "Current")
+		if not slopeDone then
+			text(box, Strings.Fill(T.Prime, { amount = Format.Money(slope.reward) }), 18, C.Frost)
+			text(box, T.ThirdSlopeHelp, 18, C.Frost)
+		end
+	end
+	local config = V1Rules.Config("School")
+	if school and config then
+		local total = #config.Steps
+		local schoolDone = owned >= total
+		step(box, school.text, if schoolDone then "Done" else "Current")
+		text(
+			box,
+			Strings.Fill(T.SchoolProgress, { count = owned, total = total }),
+			20,
+			if schoolDone then C.Pine else C.Snow
+		)
+		local upcoming = config.Steps[owned + 1]
+		if schoolDone or upcoming == nil then
+			text(box, T.SchoolDone, 18, C.Frost)
+		else
+			text(
+				box,
+				Strings.Fill(T.SchoolNext, {
+					name = VillageText.V1Name(upcoming.Plate, true),
+					price = Format.Money(upcoming.Price),
+				}),
+				20,
+				C.Snow
+			)
+			text(box, Strings.Fill(T.Prime, { amount = Format.Money(school.reward) }), 18, C.Frost)
+			text(box, T.SchoolHelp, 18, C.Frost)
+		end
+	end
+end
+
 local function fillStory(frame: ScrollingFrame)
 	fillSummit(frame)
 	fillVillage(frame)
+	fillV1(frame)
 	local states = missions()
 	-- DEC-053 : dès la fin du carnet, le chapitre 2 est le chapitre EN COURS (en tête) ; le chapitre 1 reste listé
 	-- dessous avec son épilogue 1.3 (« Ce soir… »).
@@ -756,6 +822,9 @@ function StoryJournal.Init(dependencies: Deps)
 	player:GetAttributeChangedSignal(ATTR.CurrentObjective):Connect(StoryJournal.Refresh)
 	player:GetAttributeChangedSignal(ATTR.SummitState):Connect(StoryJournal.Refresh)
 	player:GetAttributeChangedSignal(ATTR.VillageState):Connect(StoryJournal.Refresh)
+	player:GetAttributeChangedSignal(ATTR.V1State):Connect(StoryJournal.Refresh)
+	player:GetAttributeChangedSignal(ATTR.ThirdSlopeGoal):Connect(StoryJournal.Refresh)
+	player:GetAttributeChangedSignal(ATTR.ObjectivesDone):Connect(StoryJournal.Refresh)
 end
 
 function StoryJournal.IsOpen(): boolean

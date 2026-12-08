@@ -1520,7 +1520,14 @@ Strings.Refonte = table.freeze({
 		-- Bouton apparu sous les pieds (marche désarmée, relecture ui-ux constat 11) : {key} = touche d'achat.
 		StepOff = "{key} ou fais un pas",
 		KeyName = table.freeze({ Gamepad = "Carré", KeyboardMouse = "E", Touch = "Acheter" }),
-		Condition = table.freeze({ Stars1 = "★", Stars2 = "★★", Stars3 = "★★★", Requires = "Bientôt" }),
+		-- Clients<n> : plaque V1 grise jusqu'au n-ième client accueilli (Types/V1.V1Condition, CONTENU_V1 §3.2).
+		Condition = table.freeze({
+			Stars1 = "★",
+			Stars2 = "★★",
+			Stars3 = "★★★",
+			Clients1500 = "1 500 clients",
+			Requires = "Bientôt",
+		}),
 		-- Noms courts (≤ 24 caractères) des 43 boutons de Config/EconomyProgression.Pads (repli : l'identifiant).
 		Names = table.freeze({
 			OpenSlope = "Rouvrir la piste",
@@ -2255,6 +2262,9 @@ Strings.Village = deepFreeze({
 		Resto1 = "Restaurant",
 		Rink1 = "Patinoire",
 		Inn3 = "Auberge",
+		-- École de ski V1 (lot V1-2 : Plate_School3 = enseigne, Plate_SchoolGround = terrain des débutants, Station/V1).
+		School3 = "École de ski",
+		SchoolGround = "Débutants",
 	},
 	-- Journal.
 	Journal = "Village : {count} / {total}",
@@ -2301,6 +2311,87 @@ function Strings.VillageName(id: string, full: boolean?): string
 	return if typeof(value) == "string" then value else id
 end
 
+-- Contenu V1, lot V1-2 (docs/design/CONTENU_V1.md §3.1 et §3.2, DEC-066 ; Types/V1) : école de ski en 3 plaques
+-- « V1_School1..3_<A|B> », objectifs « ThirdSlope » et « OpenSkiSchool ». Écrans : UI/PadGuide (nom, effet, refus),
+-- UI/V1Ui (messages d'une ligne), UI/StoryJournal (carte « Objectifs de la station »), UI/VillageText (noms, icônes).
+-- Les valeurs chiffrées (élèves par minute, prix du cours) viennent de Config/EconomyAlpha.V1 (UI/VillageText).
+Strings.V1 = deepFreeze({
+	-- Nom court sur la plaque (≤ 18 caractères, lisible à 3 m) et nom complet (messages, journal). Clé = V1PlateId.
+	Short = {
+		School1 = "École : terrain",
+		School2 = "École : chalet",
+		School3 = "École : moniteurs",
+	},
+	Full = {
+		School1 = "École de ski : terrain et tapis",
+		School2 = "École de ski : chalet",
+		School3 = "École de ski : enseigne et cours",
+	},
+	-- Nom du bâtiment (clé = V1Building).
+	Buildings = {
+		School = "École de ski",
+	},
+	-- Effet en clair d'une plaque d'école : court (plaque au sol), long (journal).
+	Effect = {
+		Students = "{n} élèves/min",
+		StudentsLesson = "{n} élèves/min + cours",
+		StudentsLong = "Jusqu'à {n} élèves par minute au tapis des débutants : moins de file au téléski",
+		LessonLong = " · cours à {price} par élève",
+	},
+	-- Messages d'une ligne après un achat (UI/V1Ui), même forme que Strings.Village.Built.
+	Built = "{name} : c'est fait ! {building} {count} / {total}",
+	BuiltEffect = "{name} : c'est fait ! {building} {count} / {total} · {effect}",
+	-- Dernière étape d'un bâtiment (clé = V1Building).
+	Opened = {
+		School = "Ton école de ski est ouverte ! Les élèves arrivent au tapis.",
+	},
+	-- Prime versée (objectif de Config/Economy.Objectives) et nouvel objectif.
+	PrimeDone = "Objectif réussi : {text} · prime {amount}",
+	NewGoal = "Nouvel objectif : {text} (prime {amount})",
+	-- Plaque grise refusée : ce qu'il faut faire (Locked), selon V1Condition.
+	NeedClients = "Pas encore : accueille {count} clients pour débloquer cette plaque.",
+	Needs = {
+		NeedsChairlift = "Pas encore : répare d'abord le télésiège d'Émile.",
+		NeedsSchoolOpen = "Pas encore : ouvre d'abord ton école de ski.",
+	},
+	-- Carte « Objectifs de la station » du journal (UI/StoryJournal).
+	Journal = {
+		Title = "Objectifs de la station",
+		Prime = "Prime : {amount}",
+		SchoolProgress = "École de ski : {count} / {total}",
+		SchoolNext = "Prochaine étape : {name} · {price}",
+		SchoolHelp = "Les plaques de l'école sont au front de neige : marche dessus pour acheter.",
+		SchoolDone = "École ouverte : les élèves skient sur le terrain des débutants.",
+		ThirdSlopeHelp = "Trace-la depuis le menu Construire, en partant du télésiège.",
+	},
+})
+
+-- « 1500 » -> « 1 500 » (espace entre les milliers, comme Utilities/Format.Money).
+local function groupDigits(digits: string): string
+	local spaced = string.gsub(string.reverse(digits), "(%d%d%d)", "%1 ")
+	return (string.gsub(string.reverse(spaced), "^ ", ""))
+end
+
+-- Nom d'une plaque V1 par identifiant (`full` : nom complet ; repli : l'identifiant).
+function Strings.V1Name(plate: string, full: boolean?): string
+	local names = if full then Strings.V1.Full else Strings.V1.Short
+	local value = (names :: any)[plate]
+	return if typeof(value) == "string" then value else plate
+end
+
+-- Refus « Locked » d'une plaque V1 : dit quoi faire selon la condition de la plaque (« Clients1500 », « NeedsChairlift »).
+function Strings.V1Locked(condition: string?): string
+	local own = if condition then (Strings.V1.Needs :: any)[condition] else nil
+	if typeof(own) == "string" then
+		return own
+	end
+	local count = if condition then string.match(condition, "^Clients(%d+)$") else nil
+	if count then
+		return Strings.Fill(Strings.V1.NeedClients, { count = groupDigits(count) })
+	end
+	return Strings.RefonteError("Locked")
+end
+
 -- Nom court d'un bouton au sol (repli : l'identifiant).
 function Strings.PadName(id: string): string
 	local value = (Strings.Refonte.Pads.Names :: any)[id]
@@ -2312,6 +2403,11 @@ function Strings.PadName(id: string): string
 	local villageId = Strings.VillagePlateId(id)
 	if villageId then
 		return Strings.VillageName(villageId)
+	end
+	-- Contenu V1 (lot V1-2) : plaque « V1_<plaque>_<A|B|C> » -> nom court (« École : terrain »).
+	local v1Plate = string.match(id, "^V1_([%w_]+)_[ABC]$")
+	if v1Plate then
+		return Strings.V1Name(v1Plate)
 	end
 	-- DEC-059 : plaque du grand chalet « Summit_<bloc>_<A|B> » (Utilities/SummitRules.ParsePadId) : nom court qui
 	-- dit l'avantage (« Salon · soirées ») ; repli : nom complet, puis l'identifiant du bloc.

@@ -43,6 +43,8 @@
 --   l'ActionResult « VillageMove » et les ProgressEvent « VillageOpened » / « VillagePlate » (message d'une ligne,
 --   pastille sur Ma station, qui s'ouvre alors sur l'onglet Village) ; onglet « Village » de Ma station (UI/VillageView :
 --   « Montrer », « Déplacer »). Aucun contrôleur requis : intentions par `send`, état lu dans l'attribut VillageState.
+-- - Contenu V1 (lot V1-2, ui-ux 2026-12-08) : UI/V1Ui reçoit le ProgressEvent « V1Plate » (message d'une ligne après chaque
+--   plaque de l'école de ski) et annonce les primes « 3e piste » et « école ouverte » (attributs ObjectivesDone, ThirdSlopeGoal).
 -- - Astuce du sprint (DEC-061) : après 8 s de marche continue sans jamais avoir couru, « Maintiens L3 pour courir »
 --   (2 fois par session au plus, 2 min d'écart ; plus jamais après une 1re course).
 
@@ -74,6 +76,7 @@ local StationView = require(script.Parent:WaitForChild("StationView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local SummitUi = require(script.Parent:WaitForChild("SummitUi"))
 local UpgradePanel = require(script.Parent:WaitForChild("UpgradePanel"))
+local V1Ui = require(script.Parent:WaitForChild("V1Ui"))
 local VillageUi = require(script.Parent:WaitForChild("VillageUi"))
 
 local S = Strings.Refonte
@@ -379,6 +382,8 @@ local function onProgress(event: any)
 	elseif kind == "VillageOpened" or kind == "VillagePlate" then
 		VillageUi.OnProgress(event)
 		StationMenu.Refresh()
+	elseif kind == "V1Plate" then
+		V1Ui.OnProgress(event) -- contenu V1 (école de ski) : message d'une ligne
 	elseif kind == "FreeBuildUnlocked" then
 		Feedback.Play("Star", { gui = RefonteHud.TileGui("Station") })
 		RefonteHud.Info(S.Hud.FreeBuild, "FreeBuild", Notices.Priority.Star)
@@ -636,6 +641,7 @@ function Refonte.Init(dependencies: Deps)
 			SpotPads.Close()
 		end,
 	})
+	V1Ui.Init({ hud = RefonteHud })
 	MarcelLine.Init({ getUiScalePreference = deps.getUiScalePreference, uiScaleChanged = deps.uiScaleChanged })
 	-- Réplique demandée pendant une cinématique, une fenêtre ou un gel (indice du sommet) : dite dès que c'est libre.
 	MarcelLine.SetGate(function(): boolean

@@ -222,6 +222,10 @@ local function iconFor(info: RefonteView.PadInfo): string
 	if villageSpec then
 		return VillageText.IconFor(villageSpec)
 	end
+	local v1Plate = VillageText.V1PlateOf(info.id)
+	if v1Plate then
+		return VillageText.V1IconFor(v1Plate) -- école de ski (V1-2) : icônes déjà dessinées, pas l'attribut Icon
+	end
 	if info.icon ~= "" then
 		return info.icon
 	end
@@ -1071,11 +1075,15 @@ end
 function PadGuide.Focus(padId: string, seconds: number, fallback: Vector3?): boolean
 	local view = views[padId]
 	local _, spec = VillageText.PlateOf(padId)
+	local v1Plate = VillageText.V1PlateOf(padId)
 	focus = {
 		id = padId,
 		untilAt = os.clock() + math.max(1, seconds),
 		fallback = fallback,
-		icon = if view then iconFor(view.info) else VillageText.IconFor(spec),
+		icon = if view
+			then iconFor(view.info)
+			elseif v1Plate then VillageText.V1IconFor(v1Plate)
+			else VillageText.IconFor(spec),
 		seen = view ~= nil,
 	}
 	return view ~= nil
@@ -1154,7 +1162,13 @@ function PadGuide.OnResult(result: any)
 		if result.error == "Funds" then
 			Components.call(deps.hud, "ShakePrompt")
 		end
-		Components.call(deps.hud, "Toast", Strings.RefonteError(result.error))
+		-- Plaque V1 grise : dit quoi faire (« accueille 1 500 clients »), comme les refus lisibles de DEC-064.
+		local text = if result.error == "Locked"
+				and id ~= nil
+				and VillageText.V1PlateOf(id) ~= nil
+			then Strings.V1Locked(if view then view.info.condition else nil)
+			else Strings.RefonteError(result.error)
+		Components.call(deps.hud, "Toast", text)
 	end
 end
 

@@ -1,5 +1,6 @@
 --!strict
 -- VillageText : textes calculés du village de montagne (nom, icône et effet en clair d'une plaque, effet réel du poste de secours, état lu dans VillageState). Propriétaire : ui-ux.
+-- Contenu V1 (lot V1-2) : même rôle pour les plaques d'école « V1_School1..3_<A|B> » (V1Plate*, V1Effect).
 -- Spécification : docs/ui/VILLAGE_UI.md ; docs/design/VILLAGE.md v1.1 §3.1, §3.2 (règle 1 : « Gare : quai · 400 € ·
 -- +5 % clients »), §5.4 (poste de secours : +10 s, jamais au-delà de 80 s au total, effet réel affiché).
 -- Affichage seulement : aucune valeur n'est décidée ici (Config/EconomyVillage, Utilities/VillageRules) ; le serveur
@@ -12,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local EconomyVillage = require(Shared:WaitForChild("Config"):WaitForChild("EconomyVillage"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
+local V1Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("V1Rules"))
 local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("VillageRules"))
 
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
@@ -19,6 +21,7 @@ local Strings = require(script.Parent:WaitForChild("Strings"))
 
 local V = Strings.Village
 local E = Strings.Village.Effect
+local V1E = Strings.V1.Effect
 local ATTR = ClientContract.PlayerAttributes
 local TICKETS = "Tickets" -- guichet (Counter_Tickets) : patience lue dans PatienceSeconds
 
@@ -33,6 +36,13 @@ local BUILDING_ICONS: { [string]: string } = {
 	Lodge1 = "VillageLodge",
 	Lodge2 = "VillageLodge",
 	Lodge3 = "VillageLodge",
+}
+
+-- Icône (déjà dessinée) de chaque plaque V1 : terrain des débutants (luge), chalet, école ouverte (skieur).
+local V1_ICONS: { [string]: string } = {
+	School1 = "Sled",
+	School2 = "Chalet",
+	School3 = "Skier",
 }
 
 local VillageText = {}
@@ -133,13 +143,57 @@ function VillageText.Effect(spec: EconomyVillage.VillagePlateSpec, long: boolean
 	return ""
 end
 
--- Effet court d'une plaque au sol (nil : pas une plaque du village, ou aucun effet).
+-- ===== Plaques de la V1 (école de ski) =====
+
+-- Identifiant de plaque (« School1 ») d'un padId « V1_School1_A » ; nil si ce n'est pas une plaque V1 connue.
+function VillageText.V1PlateOf(padId: string): string?
+	local plate = V1Rules.ParsePadId(padId)
+	return plate :: string?
+end
+
+function VillageText.V1IconFor(plate: string?): string
+	return (plate and V1_ICONS[plate]) or "Star"
+end
+
+function VillageText.V1Name(plate: string, full: boolean?): string
+	return Strings.V1Name(plate, full)
+end
+
+-- Nom du bâtiment d'une plaque V1 (« École de ski »), repli : l'identifiant du bâtiment.
+function VillageText.V1Building(plate: string): string
+	local building = V1Rules.BuildingOf(plate)
+	local name = if building then (Strings.V1.Buildings :: any)[building] else nil
+	return if typeof(name) == "string" then name else (building or plate)
+end
+
+-- Effet en clair d'une plaque d'école (valeurs de Config/EconomyAlpha.V1 : rien n'est écrit en dur ici).
+-- "" si la plaque n'a aucun effet chiffré.
+function VillageText.V1Effect(plate: string, long: boolean?): string
+	local config = V1Rules.StepConfig(plate)
+	local students = if config then config.StudentsPerMin else nil
+	if config == nil or students == nil then
+		return ""
+	end
+	local lesson = config.LessonCents or 0
+	local values = { n = students, price = Format.Money(lesson) }
+	if long == true then
+		local text = Strings.Fill(V1E.StudentsLong, values)
+		return if lesson > 0 then text .. Strings.Fill(V1E.LessonLong, values) else text
+	end
+	return Strings.Fill(if lesson > 0 then V1E.StudentsLesson else V1E.Students, values)
+end
+
+-- Effet court d'une plaque au sol (nil : ni plaque du village ni plaque V1, ou aucun effet).
 function VillageText.PadEffect(padId: string): string?
 	local _, spec = VillageText.PlateOf(padId)
+	local text = if spec then VillageText.Effect(spec) else ""
 	if spec == nil then
-		return nil
+		local plate = VillageText.V1PlateOf(padId)
+		if plate == nil then
+			return nil
+		end
+		text = VillageText.V1Effect(plate)
 	end
-	local text = VillageText.Effect(spec)
 	return if text ~= "" then text else nil
 end
 
