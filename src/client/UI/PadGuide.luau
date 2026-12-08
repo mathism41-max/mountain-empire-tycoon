@@ -183,7 +183,9 @@ local edgeArrow: Frame? = nil
 local edgeIcon: Frame? = nil
 -- « Montrer » (onglet Village) : plaque visée, fin du guidage (os.clock()), position de repli tant que la plaque
 -- n'est pas répliquée.
-type Focus = { id: string, untilAt: number, fallback: Vector3?, icon: string, seen: boolean }
+-- `pinned` : repère posé depuis l'onglet « Guide » de Ma station (aucun délai : il tient jusqu'à l'arrivée, l'achat ou
+-- le retrait ; un seul repère à la fois, comme « Montrer » qu'il remplace).
+type Focus = { id: string, untilAt: number, fallback: Vector3?, icon: string, seen: boolean, pinned: boolean }
 local focus: Focus? = nil
 
 -- ===== Monde =====
@@ -936,8 +938,17 @@ local function focusTarget(feet: Vector3?): Vector3?
 	end
 	local target = if view then view.info.position else current.fallback
 	local reached = view ~= nil and feet ~= nil and RefonteView.Flat(feet, view.info.position) < CLOSE_ENOUGH
-	if os.clock() > current.untilAt or (current.seen and view == nil) or reached or target == nil then
+	-- Plaque du sommet redevenue non guidable (secret, D9) : le repère se retire sans rien dire.
+	local forbidden = current.pinned and view ~= nil and not guideAllowed(view.info)
+	if os.clock() > current.untilAt or (current.seen and view == nil) or reached or target == nil or forbidden then
 		focus = nil
+		if current.pinned then
+			Components.call(deps.hud, "SetNext", nil)
+			if reached then
+				Feedback.Play("UiConfirm")
+				Components.call(deps.hud, "Toast", Strings.Guide.Arrived)
+			end
+		end
 		return nil
 	end
 	guideIcon = current.icon
@@ -1051,6 +1062,17 @@ local function step()
 				chevronAnchor.CFrame = CFrame.new(focusAt + Vector3.new(0, 12, 0))
 			end
 			gui.Enabled = true
+			-- Repère posé : la planche « prochain achat » dit où l'on va (nom, prix), même hors du Réveil.
+			local current = focus
+			if current and current.pinned then
+				local view = views[current.id]
+				Components.call(deps.hud, "SetNext", {
+					icon = current.icon,
+					name = Strings.Fill(Strings.Guide.Marker, { name = Strings.PadName(current.id) }),
+					price = if view then view.info.price else 0,
+					ready = view ~= nil and states[current.id] == "Ready",
+				})
+			end
 		end
 		updateEdge(focusAt)
 		return
@@ -1084,8 +1106,75 @@ function PadGuide.Focus(padId: string, seconds: number, fallback: Vector3?): boo
 			elseif v1Plate then VillageText.V1IconFor(v1Plate)
 			else VillageText.IconFor(spec),
 		seen = view ~= nil,
+		pinned = false,
 	}
 	return view ~= nil
+end
+
+-- ===== Repère (onglet « Guide » de Ma station) =====
+
+export type GuideEntry = {
+	id: string,
+	name: string,
+	icon: string,
+	price: number,
+	state: string, -- Locked, TooExpensive, Ready (RefonteView.PadClientState)
+	condition: string,
+	position: Vector3,
+}
+
+-- Plaques répliquées que le guidage a le droit de montrer (plaques du sommet : seulement après la découverte, D9).
+-- Même source que les panneaux flottants : RefonteView.Pads, déjà lue 10 fois par seconde.
+function PadGuide.List(): { GuideEntry }
+	local list: { GuideEntry } = {}
+	local cents = RefonteView.Number(ATTR.Cents)
+	for _, view in views do
+		local info = view.info
+		if guideAllowed(info) then
+			table.insert(list, {
+				id = info.id,
+				name = Strings.PadName(info.id),
+				icon = iconFor(info),
+				price = info.price,
+				state = RefonteView.PadClientState(info.serverState, info.price, cents),
+				condition = info.condition,
+				position = info.position,
+			})
+		end
+	end
+	return list
+end
+
+-- Pose le repère sur la plaque `padId` (remplace tout repère ou « Montrer » en cours) : empreintes au sol, chevron et
+-- flèche de bord jusqu'à l'arrivée (3 m), l'achat ou le retrait. Renvoie faux si la plaque n'est pas guidable.
+function PadGuide.Pin(padId: string): boolean
+	local view = views[padId]
+	if view == nil or not guideAllowed(view.info) then
+		return false
+	end
+	focus = {
+		id = padId,
+		untilAt = math.huge,
+		fallback = nil,
+		icon = iconFor(view.info),
+		seen = true,
+		pinned = true,
+	}
+	return true
+end
+
+-- Id de la plaque repérée (nil : aucun repère).
+function PadGuide.GetPin(): string?
+	local current = focus
+	return if current and current.pinned then current.id else nil
+end
+
+function PadGuide.ClearPin()
+	local current = focus
+	if current and current.pinned then
+		focus = nil
+		Components.call(deps.hud, "SetNext", nil)
+	end
 end
 
 -- Position dans le monde d'une plaque répliquée (nil sinon).

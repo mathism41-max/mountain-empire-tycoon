@@ -2155,6 +2155,28 @@ end
 -- journal). Effets chiffrés : UI/VillageText (lit Config/EconomyVillage ; Strings ne requiert aucun module).
 -- `Order` : COPIE de l'ordre de Config/EconomyVillage.Plates (index n = plaque « Village_<n>_<A|B> ») ; à garder
 -- identique (test proposé au Lead dans Village.spec).
+-- Onglet « Guide » de Ma station (UI/GuideView, repère posé par UI/PadGuide.Pin).
+Strings.Guide = deepFreeze({
+	Tab = "Guide",
+	Title = "Où aller ?",
+	Help = "Choisis une amélioration : des pas lumineux t'y mènent. Un seul repère à la fois.",
+	Empty = "Rien à montrer pour l'instant. Avance dans la station : les plaques apparaissent ici.",
+	Go = "Y aller",
+	Active = "Repère actif",
+	Remove = "Retirer le repère",
+	Marker = "Repère : {name}",
+	None = "Aucun repère",
+	Placed = "Repère posé : {name}. Suis les pas.",
+	Removed = "Repère retiré.",
+	Arrived = "Tu es arrivé !",
+	Unavailable = "Cette plaque n'est pas visible d'ici.",
+	Distance = "{meters} m",
+	Ready = "Prête",
+	Missing = "encore {amount}",
+	Locked = "Pas encore",
+	Free = "Gratuit",
+})
+
 Strings.Village = deepFreeze({
 	Order = {
 		"Gate",

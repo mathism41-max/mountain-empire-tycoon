@@ -10,6 +10,7 @@
 --   replat (secret, D9) : L1 / R1 le sautent tant qu'il est caché.
 -- - Village (clé "Village", DEC-062) : UI/VillageView ; onglet présent seulement quand le village est ouvert (1 000e
 --   client) ; le menu ne vend rien (« Montrer », « Déplacer »).
+-- - Guide (clé "Guide", 2026-12-08) : UI/GuideView, la liste des plaques avec « Y aller » (repère + pas au sol, PadGuide.Pin) ; 2e onglet (R1 depuis Station).
 -- Affichage et intentions seulement ; le serveur décide de chaque achat.
 
 local GuiService = game:GetService("GuiService")
@@ -22,6 +23,7 @@ local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("Client
 local Components = require(script.Parent:WaitForChild("Components"))
 local CrewView = require(script.Parent:WaitForChild("CrewView"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local GuideView = require(script.Parent:WaitForChild("GuideView"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local SkillTreeView = require(script.Parent:WaitForChild("SkillTreeView"))
 local StationBoardView = require(script.Parent:WaitForChild("StationBoardView"))
@@ -36,7 +38,7 @@ local ATTR = ClientContract.PlayerAttributes
 local make = Components.make
 
 local DISPLAY_ORDER = 12
-local TABS = { "Board", "Tree", "Crew", "Summit", "Village" } -- 2026-12-07 : « Station » en premier (retour du créateur)
+local TABS = { "Board", "Guide", "Tree", "Crew", "Summit", "Village" } -- 2026-12-07 : « Station » en premier (retour du créateur)
 local TAB_W, TAB_STEP, TAB_X = 160, 170, 44
 local GROOM_DELAY = 0.35 -- s : la fenêtre fermée libère le gel (boucle de UI/Refonte à 5 Hz) avant le départ
 local BOARD_POLL = 1 -- s : relecture de l'onglet Station pendant qu'il est affiché
@@ -69,6 +71,8 @@ local r1: RefonteKit.KeyBadge
 local function refreshPage(name: string)
 	if name == "Tree" then
 		SkillTreeView.Refresh()
+	elseif name == "Guide" then
+		GuideView.Refresh()
 	elseif name == "Crew" then
 		CrewView.Refresh()
 	elseif name == "Summit" then
@@ -83,6 +87,8 @@ end
 local function firstSelectable(name: string): GuiObject?
 	if name == "Tree" then
 		return SkillTreeView.FirstSelectable()
+	elseif name == "Guide" then
+		return GuideView.FirstSelectable()
 	elseif name == "Crew" then
 		return CrewView.FirstSelectable()
 	elseif name == "Summit" then
@@ -212,6 +218,7 @@ local function build(playerGui: Instance)
 			Text = (T.Tabs :: any)[key] or (if key == "Summit"
 				then Strings.Summit.Tab
 				elseif key == "Village" then Strings.Village.Tab
+				elseif key == "Guide" then Strings.Guide.Tab
 				else key),
 			ZIndex = 23,
 		}, 24)
@@ -256,6 +263,12 @@ local function build(playerGui: Instance)
 	if deps.villageUi then
 		VillageView.Build(pages.Village, { villageUi = deps.villageUi, v1Ui = deps.v1Ui })
 	end
+	GuideView.Build(pages.Guide, {
+		hud = deps.hud,
+		close = function()
+			StationMenu.Close()
+		end,
+	})
 	SkillTreeView.Build(pages.Tree, { send = deps.send, hud = deps.hud, input = deps.input })
 	CrewView.Build(pages.Crew, { send = deps.send, hud = deps.hud, input = deps.input })
 	StationBoardView.Build(pages.Board, {
@@ -316,7 +329,11 @@ function StationMenu.Init(dependencies: Deps)
 		while window ~= nil do
 			task.wait(BOARD_POLL)
 			local win = window
-			if win and win.isOpen() and (TABS[tab] == "Board" or TABS[tab] == "Summit" or TABS[tab] == "Village") then
+			if
+				win
+				and win.isOpen()
+				and (TABS[tab] == "Board" or TABS[tab] == "Guide" or TABS[tab] == "Summit" or TABS[tab] == "Village")
+			then
 				local ok, err = pcall(refreshPage, TABS[tab])
 				if not ok then
 					warn(`[StationMenu] {err}`)
