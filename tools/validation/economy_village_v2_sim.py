@@ -351,11 +351,15 @@ check("S2. Pire cas 19 926 + 8 = 19 934 octets <= 24 576 (budget DEC-065), marge
 check("S3. `vg` inchangé : 25 plaques, bits 0 à 30 (aucune sauvegarde ne casse ; vl = 0 par migration)", True)
 
 # ---------------------------------------------------------------------------
-# 5. Budget de triangles (HouseLot = variante allégée de la maison, Art)
+# 5. Budget de triangles (modèles d'habitation existants, DEC-068)
 # ---------------------------------------------------------------------------
-TRI_BASE, TRI_LOT_HOUSE = 118_800, 800
-tri = TRI_BASE + 36 * TRI_LOT_HOUSE
-check("T1. Triangles du village complet avec 36 maisons de lotissement <= 150 000", tri <= 150_000, f"{tri:,}".replace(",", " "))
+# DEC-068 (décision du créateur) : les lotissements reprennent les VRAIS modèles d'habitation : maison endormie
+# (1 800 triangles, 32 maisons) et chalet d'hôtes (3 208 triangles, 4 maisons pour que les lotissements varient) ;
+# plafond relevé de 150 000 à 190 000 (le QA mesure sur PS5).
+TRI_BASE, TRI_HOUSE, TRI_LODGE, LODGES = 118_800, 1_800, 3_208, 4
+tri = TRI_BASE + (36 - LODGES) * TRI_HOUSE + LODGES * TRI_LODGE
+check("T1. Triangles du village complet avec 36 maisons de lotissement (32 maisons + 4 chalets) <= 190 000",
+      tri <= 190_000, f"{tri:,}".replace(",", " "))
 
 if VERBOSE or "-t" in sys.argv:
     for n, s in SITES.items():

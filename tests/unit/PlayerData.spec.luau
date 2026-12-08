@@ -490,11 +490,7 @@ return function(test: TestKit.TestFn)
 				PlayerData.Migrate({ schemaVersion = 3, startingBalanceGranted = true, reputation = 85 }, NOW)
 			Nil(err)
 			assert(absent, "profil attendu")
-			Equal(
-				absent.stars,
-				#Economy.Reputation.Stars,
-				"réputation 85 : 3 étoiles déjà acquises (aucun cadeau reversé)"
-			)
+			Equal(absent.stars, 3, "réputation 85 : 3 étoiles déjà acquises (aucun cadeau reversé)")
 			local byField = fieldsOf(corrections)
 			True(byField["stars"] ~= nil, "champ absent journalisé")
 			local corrupt = PlayerData.Migrate(

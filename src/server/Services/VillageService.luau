@@ -38,8 +38,8 @@
 --   puis dans l'ordre. Achat par la MÊME Remote PadBuy (BuyPad), mêmes contrôles que le village (profil, SA vallée,
 --   quarantaine, verrou, VillageRules.CheckBuyLot : numéro, possédé, ouvert, fonds ; prix lu dans la Config ; personnage
 --   à PlateReachStuds). État avant argent (bit écrit puis défait si le débit échoue). XP "Build" une fois. Effet : clients
---   seulement (VillageRules.Env : arrivalsPct + lotissements). Maisons : boîtes grises tant que MET_Village_HouseLot
---   manque (Config/Village.HouseLot), sorties de la neige l'une après l'autre (écart EconomyVillage.LotHouseStaggerSeconds).
+--   seulement (VillageRules.Env : arrivalsPct + lotissements). Maisons : modèles d'habitation existants (maison endormie, chalet d'hôtes
+--   pour quelques maisons, Config/Village.HouseLot / LotLodges ; boîtes grises si un modèle manque), sorties de la neige l'une après l'autre (écart EconomyVillage.LotHouseStaggerSeconds).
 --   ProgressEvent "VillageLot" (count, plate). Attribut Player : VillageLots (`vl`).
 -- Verrou (lot 3) : pendant Config/Village.CinematicLockSeconds après l'ouverture ou le 25e achat, achats (PadBuy) et
 --   déplacements (VillageMove) du village sont refusés "Busy" (horloge serveur).
@@ -566,7 +566,10 @@ local function placeLot(session: Session, n: number, staggered: boolean)
 			if frame == nil then
 				return
 			end
-			local model, placeholder = makePiece(`Lot{n}_House_{k}`, Village.HouseLot, frame)
+			-- Maison endormie de l'Art, ou chalet d'hôtes pour quelques maisons (Config/Village.LotLodges) : lotissements variés.
+			local lodges = Village.LotLodges[lotSpec.id]
+			local piece = if lodges and table.find(lodges, k) then Village.LodgeLot else Village.HouseLot
+			local model, placeholder = makePiece(`Lot{n}_House_{k}`, piece, frame)
 			if placeholder then
 				greyPart("Windows", Village.HouseWindows, frame, model)
 			end

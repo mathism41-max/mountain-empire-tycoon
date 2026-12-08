@@ -64,7 +64,7 @@ return function(test: TestKit.TestFn)
 			Equal(#lot.houses, 6)
 			-- La plaque est sur l'axe de la ruelle, à l'entrée du lotissement.
 			local alley = (lot.houses[1].z + lot.houses[4].z) / 2
-			Near(lot.plaque.Y, alley, 1e-6, `{lot.id} : plaque sur l'axe de la ruelle`)
+			Near(lot.plaque.Y, alley, 1e-3, `{lot.id} : plaque sur l'axe de la ruelle (Vector2 simple précision)`)
 			for k, house in lot.houses do
 				Equal(house.size.X, 24)
 				Equal(house.size.Y, 24)
@@ -85,11 +85,26 @@ return function(test: TestKit.TestFn)
 		Near(math.abs(lots[1].houses[1].x), 32, 1e-6)
 		Near(math.abs(lots[5].houses[3].x), 126, 1e-6)
 		True(lots[1].plaque.X < 0 and lots[2].plaque.X > 0)
-		Near(lots[1].plaque.Y, -172.6, 1e-6)
-		Near(lots[3].plaque.Y, -282, 1e-6)
-		-- La maison de lotissement existe dans la Config d'aspect (repli gris tant que MET_Village_HouseLot manque).
-		True(#Village.HouseLot.boxes >= 1)
-		Equal(Village.HouseLot.asset, "Village/MET_Village_HouseLot")
+		Near(lots[1].plaque.Y, -172.6, 1e-3)
+		Near(lots[3].plaque.Y, -282, 1e-3)
+		-- Décision du créateur : les maisons d'habitation EXISTANTES (maison endormie + chalet d'hôtes pour 4 maisons).
+		Equal(Village.HouseLot.asset, "Village/MET_Village_HouseSleeping")
+		Equal(Village.LodgeLot.asset, "Village/MET_Village_Lodge")
+		local lodges = 0
+		local lotsWithLodge = 0
+		for _, lot in lots do
+			local list = Village.LotLodges[lot.id] or {}
+			for _, k in list do
+				True(k >= 1 and k <= 6, "numéro de maison")
+			end
+			lodges += #list
+			if #list > 0 then
+				lotsWithLodge += 1
+			end
+		end
+		Equal(lodges, 4, "4 chalets : 118 800 + 32 x 1 800 + 4 x 3 208 = 189 232 triangles")
+		True(lotsWithLodge >= 1 and lotsWithLodge < 6, "les lotissements ne se ressemblent pas tous")
+		True(118_800 + (36 - lodges) * 1_800 + lodges * 3_208 <= 190_000, "plafond de 190 000 triangles")
 	end)
 
 	test("règles : un seul lotissement ouvert à la fois, après les 25 plaques, dans l'ordre", function()
@@ -256,7 +271,15 @@ return function(test: TestKit.TestFn)
 				Nil(backErr)
 				assert(back, "profil attendu")
 				Equal(back.vl, value, `vl {value}`)
-				Nil(corrected(fixes, "vl"), `aucune correction {value}`)
+				-- Un trou dans les bits (lotissement sans le précédent) est GARDÉ mais signalé « lotOrphan » ; les suites sans
+				-- trou (0, 1, 3, 7, 15, 31, 63) ne produisent aucune correction.
+				if bit32.band(value + 1, value) == 0 then
+					Nil(corrected(fixes, "vl"), `aucune correction {value}`)
+				else
+					local note = corrected(fixes, "vl")
+					assert(note, `orphelin signalé {value}`)
+					Equal(note.original, "lotOrphan")
+				end
 			end
 			-- Valeur forgée : 0 et correction ; lotissement orphelin : gardé et signalé.
 			local forged = PlayerData.Encode(PlayerData.Default(NOW - 100)) :: any

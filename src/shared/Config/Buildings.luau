@@ -80,6 +80,7 @@ export type BuildingsConfig = {
 	ServiceOrder: { BuildingKind }, -- phase 3, tranche B : bâtiments de service ajoutés (garage de la dameuse)
 	SpotOrder: { BuildingKind }, -- B6 : petits commerces et luge des enfants (emplacements)
 	Specs: { [string]: BuildingSpec },
+	TreeKinds: { [string]: boolean }, -- DEC-068 : décors de type arbre (pivot enfoncé, jamais de socle de pierre)
 }
 
 local function deepFreeze<T>(value: T): T
@@ -165,6 +166,9 @@ local function spotService(
 end
 
 local Buildings: BuildingsConfig = deepFreeze({
+	-- DEC-068 : décors de type arbre. Aucun socle de pierre (Footings) : le pivot est enfoncé jusqu'au terrain le plus
+	-- bas sous le tronc (ConstructionRules.MeasureFooting, World.TreeSink / TrunkRadius).
+	TreeKinds = { Tree = true, FirSmall = true, FirLarge = true, FirSnow = true },
 	Order = { "Rental", "Cafe", "Tree", "Bench", "Lamp" },
 	KitOrder = {
 		"FirSmall",
@@ -376,12 +380,6 @@ local Buildings: BuildingsConfig = deepFreeze({
 		),
 	},
 } :: BuildingsConfig)
-
--- DEC-068 : décors de type arbre. Aucun socle de pierre (Footings) : le pivot est enfoncé jusqu'au terrain le plus bas
--- sous le tronc (ConstructionRules.MeasureFooting, World.TreeSink / TrunkRadius).
-Buildings.TreeKinds = table.freeze({ Tree = true, FirSmall = true, FirLarge = true, FirSnow = true }) :: {
-	[string]: boolean,
-}
 
 -- Cohérence au chargement : chaque genre du catalogue Station a une fiche, et réciproquement ; prix tirés de la
 -- Config ; chaque décoration ou repère a des points de beauté (phase 3).

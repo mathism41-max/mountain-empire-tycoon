@@ -193,14 +193,22 @@ local Village = {
 		box(0, 8, 0, 22, 16, 22, WOOD),
 		box(0, 18, 0, 24, 4, 24, ROOF),
 	}),
-	-- Maison de lotissement (DEC-068, VILLAGE_V2_ETOILES §3.3) : variante allégée `MET_Village_HouseLot` (800 triangles) PAS
-	-- ENCORE livrée par l'Art ; la maison endormie actuelle (1 800 triangles) ferait 118 800 + 36 x 1 800 = 183 600 > 150 000
-	-- (plafond proposé) : REPLI GRIS (2 boîtes, 24 triangles) jusqu'à l'import du modèle (le nom « HouseLot » le fera
-	-- poser tout seul, sans autre changement). Même emprise que la maison endormie (24 x 24 studs).
-	HouseLot = piece("HouseLot", nil, {
+	-- Maisons de lotissement (DEC-068, décision du créateur : reprendre les maisons d'habitation DÉJÀ FAITES, pas de repli gris).
+	-- Deux modèles existants, même emprise 24 x 24 studs : la maison endormie (1 800 triangles) et le chalet d'hôtes
+	-- (3 208). `LotLodges` : numéros de maison (1 à 6) d'un lotissement qui prennent le chalet, pour que les lotissements ne
+	-- se ressemblent pas ; 4 chalets en tout. Budget : 118 800 + 32 x 1 800 + 4 x 3 208 = 189 232 triangles <= 190 000 (le
+	-- QA mesure sur PS5 ; repli : lotissements 5 et 6 coupés au-delà de 350 studs).
+	HouseLot = piece("HouseSleeping", nil, {
 		box(0, 8, 0, 22, 16, 22, WOOD),
 		box(0, 18, 0, 24, 4, 24, ROOF),
 	}),
+	LodgeLot = piece("Lodge", nil, { box(0, 10, 0, 22, 20, 22, WOOD) }),
+	LotLodges = table.freeze({
+		Lot2 = table.freeze({ 2 }),
+		Lot4 = table.freeze({ 5 }),
+		Lot5 = table.freeze({ 2 }),
+		Lot6 = table.freeze({ 5 }),
+	}) :: { [string]: { number } },
 	HouseWindows = box(0, 8, -11.2, 14, 4, 0.4, Color3.fromRGB(70, 60, 55)),
 	HouseWindowsAwakeColor = WARM,
 	-- Portail du tunnel (asset 116039524445648, docs/reports/import-village-tunnel-portal-2026-12-08.md) : pivot = milieu
