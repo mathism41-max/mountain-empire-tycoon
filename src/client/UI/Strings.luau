@@ -1076,12 +1076,13 @@ Strings.Story = deepFreeze({
 		Unlock = "Pour la suite : achète le carnet d'Émile",
 		M1 = {
 			Title = "Les sièges d'Émile",
-			Goal = "Répare les sections 1 et 2 du télésiège d'Émile",
-			Before = "Le vieux télésiège d'Émile dort dans le deuxième couloir. Ses pylônes tiennent encore. Marcel propose de le remettre en état, section par section.",
+			-- 2026-12-08 (bug PS5) : le vestige n'a aucun bouton ; le serveur compte les « Sections » du télésiège POSÉ.
+			Goal = "Pose un télésiège, puis achète ses sections 1 et 2",
+			Before = "Le vieux télésiège d'Émile dort dans le deuxième couloir. Marcel propose de reprendre son idée : pose un télésiège neuf avec le marteau (Triangle, onglet Pistes), puis remets-le en état section par section dans son menu d'améliorations.",
 			After = "Le bas et le milieu de la ligne sont réparés. Les poulies tournent, mais aucun siège ne repart encore. Il reste le haut de la ligne.",
 			Open = {
 				"Marcel : Le vieux télésiège d'Émile… Trente ans qu'il dort, mais ses pylônes tiennent encore debout.",
-				"Marcel : Trois sections à remettre en état. On commence par le bas ?",
+				"Marcel : Pose un télésiège neuf (Triangle, onglet Pistes), puis achète ses sections, en commençant par le bas.",
 			},
 			Done = {
 				"Marcel : Deux sections sur trois ! Il ne manque plus que le haut de la ligne.",
@@ -1832,7 +1833,7 @@ Strings.Heritage = deepFreeze({
 	},
 	-- Vestige pas encore actionnable au chapitre en cours.
 	Locked = {
-		OldChairlift = "Il dort sous la rouille. Tu pourras le réparer au chapitre 3 de l'histoire.",
+		OldChairlift = "Il dort sous la rouille. Pour le chapitre 2, pose un télésiège neuf (Triangle, onglet Pistes).",
 	},
 	NotClearable = "Ce vestige d'Émile ne se dégage pas.",
 	-- Après coup (état du vestige changé par le serveur).
