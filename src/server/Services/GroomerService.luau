@@ -35,7 +35,8 @@
 --   GroomerService.DebugHold(player, seconds): boolean                -- Studio : maintient l'accélérateur par la vraie Remote
 --   GroomerService.DriveEnded : Signal<(Player, { reason: string, progress: number, completed: boolean })>
 -- Remotes : GroomerStart, GroomerDrive, GroomerExit (Net : débit, validation) -> ActionResult (GroomerStart,
--- GroomerExit). Attributs Player : GroomerState, GroomerProgress, GroomerThrottle (ClientContract).
+-- GroomerExit). Attributs Player : GroomerState, GroomerProgress, GroomerThrottle, GroomerSlope, GroomerColor
+-- (ClientContract ; les deux derniers depuis U0-B : piste du passage en cours, 0 / "" à pied).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -305,6 +306,8 @@ local function finish(player: Player, reason: string, notify: boolean): boolean
 	end
 	if player.Parent == Players then
 		publish(player, "", 0, false)
+		player:SetAttribute(PATTR.GroomerSlope, 0)
+		player:SetAttribute(PATTR.GroomerColor, "")
 	end
 	if notify then
 		sendResult(player, {
@@ -409,6 +412,9 @@ function GroomerService.StartDrive(player: Player): (boolean, ActionError?)
 		completed = false,
 	}
 	sessions[player] = session
+	-- U0-B (P3) : piste du passage en cours, pour l'écran de conduite (ui-ux) ; remis à 0 / "" par finish.
+	player:SetAttribute(PATTR.GroomerSlope, info.id)
+	player:SetAttribute(PATTR.GroomerColor, info.difficulty)
 	model.Parent = folder
 	-- Avatar assis et ancré dans la cabine (critère 14 : libéré par finish quelle que soit la raison).
 	session.root.Anchored = true

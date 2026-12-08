@@ -91,6 +91,30 @@ function GroomerRules.CanStartIn(phase: string): boolean
 	return phase == "Night"
 end
 
+-- ===== Choix de la piste (2026-12-08, mission 7.2 « toutes les pistes damées » ; extrait en U0-B) =====
+
+-- Piste candidate (SlopeService : pistes VALIDES avec neige et modèle). mean = neige moyenne 0..100, length en m.
+export type SlopeCandidate = { id: number, mean: number, length: number }
+
+GroomerRules.PickTolerance = 0.01 -- écart de neige moyenne en dessous duquel deux pistes sont à égalité
+
+-- Piste que la prochaine sortie de la dameuse prend : la MOINS damée (neige moyenne la plus basse) ; à égalité
+-- (PickTolerance), la plus longue ; à égalité encore, la première de la liste (ordre de la station). nil si vide.
+-- Chaque sortie dame donc une piste différente, jusqu'à ce que toutes soient au même niveau.
+function GroomerRules.PickSlope(candidates: { SlopeCandidate }): number?
+	local bestId: number? = nil
+	local bestMean, bestLength = math.huge, 0
+	for _, candidate in candidates do
+		local mean = if candidate.mean == candidate.mean then candidate.mean else 0
+		local length = if candidate.length == candidate.length then candidate.length else 0
+		local tied = math.abs(mean - bestMean) <= GroomerRules.PickTolerance
+		if bestId == nil or (mean < bestMean and not tied) or (tied and length > bestLength) then
+			bestId, bestMean, bestLength = candidate.id, mean, length
+		end
+	end
+	return bestId
+end
+
 -- ===== Trajet =====
 
 -- Trajet du bas vers le haut à partir des échantillons de la mesure serveur (SlopeRules : du départ en haut à

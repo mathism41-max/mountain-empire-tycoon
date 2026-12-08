@@ -9,6 +9,8 @@ local Economy = require(Shared.Config.Economy)
 local EconomySummit = require(Shared.Config.EconomySummit)
 local PlayerData = require(Shared.Types.PlayerData)
 local SnowRules = require(script.Parent.SnowRules)
+local Station = require(Shared.Types.Station)
+local Story = require(Shared.Config.Story)
 local StoryTypes = require(Shared.Types.Story)
 local SummitRules = require(script.Parent.SummitRules)
 local UpgradeRules = require(script.Parent.UpgradeRules)
@@ -22,6 +24,34 @@ local LIGHTING = "Lighting"
 local GARAGE_PAD = "Garage"
 
 local StoryFacts = {}
+
+-- Seuil « Damée » de la mission 7.2 (condition MinSnow de Config/Story.Ch07M2 ; repli : Economy.Snow.GroomedLabel).
+local function smoothThreshold(): number
+	local spec = Story.Missions.Ch07M2
+	for _, condition in (if spec then spec.facts else nil) or {} do
+		if condition.fact == "MinSnow" then
+			return condition.atLeast
+		end
+	end
+	return Economy.Snow.GroomedLabel
+end
+
+StoryFacts.SmoothSnow = smoothThreshold()
+
+-- U0-B (P3) : avancement de la mission 7.2 « toutes les pistes damées » : (pistes dont la neige moyenne arrondie
+-- à l'entier inférieur atteint SmoothSnow, pistes tracées). Mêmes pistes et même arrondi que MinSnow : groomed ==
+-- total (et total > 0) exactement quand MinSnow >= SmoothSnow. Publié par SlopeService (attributs SlopesGroomed /
+-- SlopesTotal) pour l'affichage « Pistes damées n / N ».
+function StoryFacts.GroomedSlopes(slopes: { Station.SlopeRecord }): (number, number)
+	local groomed = 0
+	for _, slope in slopes do
+		local mean = if slope.snow then SnowRules.Mean(slope.snow) else 0
+		if math.floor(mean) >= StoryFacts.SmoothSnow then
+			groomed += 1
+		end
+	end
+	return groomed, #slopes
+end
 
 local function flag(value: boolean): number
 	return if value then 1 else 0
