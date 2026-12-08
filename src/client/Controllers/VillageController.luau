@@ -1,0 +1,368 @@
+--!strict
+-- VillageController : petit train de chaque vallée (sans réseau) et effet « sortie de neige » des étapes du village, côté client, affichage seulement. Propriétaire : lead-luau-developer.
+--
+-- Spec : docs/design/VILLAGE.md v1.1 §3.2 (apparition), §6 (train). Règles pures : Utilities/VillageRules
+-- (TrainDistance, TrainCars) ; aspect : Config/Village.Train ; positions : Config/ValleyTemplate.Village et Sculpt.
+-- - Train : AUCUN trafic réseau. Pour chaque vallée, la phase vient de workspace:GetServerTimeNow() et du numéro de la
+--   vallée (décalage Train.PhasePerValley) : tous les joueurs voient le même train au même endroit. Un passage toutes
+--   les PeriodSeconds, de +X vers -X le long de la voie (Sculpt.RailFrom -> RailTo, hauteur : attribut
+--   VillageRailLocalY de Valley_<i>/Village mesuré par le serveur, repli Sculpt.RailHeight). Arrêt de StopSeconds à la
+--   gare si l'occupant de la vallée possède sa 1re étape (attribut joueur VillageState), freinage uniforme ; 2 voitures,
+--   3 après l'étape CarsAfterPlate. Voiture masquée à HideBehindStuds derrière la façade d'un portail ; train entier
+--   masqué au-delà de VisibleStuds de la caméra. Modèle de l'Art `MET_Assets.Village.MET_Village_Train` s'il existe
+--   (posé d'un bloc), sinon locomotive et voitures grises sans collision ni requête.
+-- - Apparition : une étape posée par VillageService (Model avec l'attribut VillageAppearAt récent, moins de
+--   AppearWindowSeconds) monte de sa hauteur (« Rise ») ou descend de AppearDropStuds (« Drop ») en AppearSeconds, en
+--   déplaçant LOCALEMENT sa copie ; mouvements réduits : aucun effet. Reconstruction (AppearAt = 0) : aucun effet.
+-- - N'ENVOIE RIEN au serveur et ne décide rien.
+--
+-- API publique (client) :
+--   VillageController.GetTrainDebug(index): { [string]: any }?   -- position du train d'une vallée (MET_Debug client)
+
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
+local ValleyTemplate = require(Shared:WaitForChild("Config"):WaitForChild("ValleyTemplate"))
+local Village = require(Shared:WaitForChild("Config"):WaitForChild("Village"))
+local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("VillageRules"))
+local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
+
+local PATTR = ClientContract.PlayerAttributes
+local VALLEY_ATTR = ClientContract.ValleyAttributes
+local VATTR = ClientContract.VillageAttributes
+local TRAIN = Village.Train
+local S = World.StudsPerMeter
+local SCULPT = ValleyTemplate.Sculpt
+local FACADE_X = math.max(math.abs(SCULPT.RailFrom.X), math.abs(SCULPT.RailTo.X)) * S -- plan de façade des portails
+local RAIL_Z = SCULPT.RailFrom.Y * S
+local FOLDER_NAME = "MET_VillageTrains"
+local FACING = CFrame.Angles(0, math.pi / 2, 0) -- -Z d'un véhicule tourné vers -X local (sens de la marche)
+local MOTION: VillageRules.TrainMotion =
+	{ speed = TRAIN.SpeedStuds, brake = TRAIN.BrakeStuds, stopSeconds = TRAIN.StopSeconds }
+
+type Car = { model: Model, length: number, hidden: boolean }
+type Train = {
+	index: number,
+	root: Model, -- conteneur (parent nil quand le train est loin ou dans le tunnel)
+	cars: { Car }, -- [1] = locomotive (ou le modèle de l'Art entier)
+	asset: boolean,
+	carCount: number,
+	length: number,
+	lastDistance: number,
+	stopped: boolean,
+}
+type Appearing = { model: Model, target: CFrame, from: CFrame, startedAt: number }
+
+local VillageController = {}
+
+local folder: Folder? = nil
+local trains: { [number]: Train } = {}
+local appearing: { Appearing } = {}
+local watched: { [Instance]: boolean } = {}
+
+-- ===== Outils =====
+
+local function valleyModel(index: number): Instance?
+	local map = Workspace:FindFirstChild(World.MapName)
+	local container = if map then map:FindFirstChild(World.ValleysFolderName) else nil
+	return if container then container:FindFirstChild(World.ValleyPrefix .. index) else nil
+end
+
+local function valleyOrigin(model: Instance): CFrame?
+	local attr = model:GetAttribute(VALLEY_ATTR.OriginCFrame)
+	if typeof(attr) == "CFrame" then
+		return attr
+	end
+	local part = model:FindFirstChild(World.OriginName)
+	return if part and part:IsA("BasePart") then part.CFrame else nil
+end
+
+-- `vg` de l'occupant de la vallée (attribut joueur VillageState), 0 sans occupant ou avant publication.
+local function occupantVg(model: Instance): number
+	local userId = model:GetAttribute(VALLEY_ATTR.OwnerUserId)
+	local owner = if typeof(userId) == "number" and userId > 0 then Players:GetPlayerByUserId(userId) else nil
+	local vg = if owner then owner:GetAttribute(PATTR.VillageState) else nil
+	return if typeof(vg) == "number" then vg else 0
+end
+
+local function reducedMotion(): boolean
+	local ok, value = pcall(function()
+		return (GuiService :: any).ReducedMotionEnabled
+	end)
+	return ok and value == true
+end
+
+local function greyBlock(name: string, size: Vector3, color: Color3, parent: Instance): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = true
+	part.Color = color
+	part.Material = Enum.Material.SmoothPlastic
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = parent
+	return part
+end
+
+local function findTrainAsset(): Model?
+	local root = ReplicatedStorage:FindFirstChild("MET_Assets")
+	local assets = if root then root:FindFirstChild("Village") else nil
+	local name = string.match(TRAIN.Asset, "/([%w_]+)$")
+	local asset = if assets and name then assets:FindFirstChild(name) else nil
+	return if asset and asset:IsA("Model") then asset else nil
+end
+
+-- ===== Construction d'un train =====
+
+local function buildTrain(index: number): Train
+	local root = Instance.new("Model")
+	root.Name = `Train_{index}`
+	local cars: { Car } = {}
+	local asset = findTrainAsset()
+	if asset then
+		local copy = asset:Clone()
+		for _, descendant in copy:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				descendant.Anchored = true
+				descendant.CanCollide = false
+				descendant.CanQuery = false
+				descendant.CanTouch = false
+			end
+		end
+		copy.Parent = root
+		local length = copy:GetExtentsSize().Z
+		table.insert(cars, { model = copy, length = length, hidden = false })
+	else
+		local loco = Instance.new("Model")
+		loco.Name = "Loco"
+		local body = greyBlock("Body", TRAIN.LocoSize, Color3.fromRGB(150, 40, 40), loco)
+		loco.PrimaryPart = body
+		loco.Parent = root
+		table.insert(cars, { model = loco, length = TRAIN.LocoSize.Z, hidden = false })
+		for k = 1, TRAIN.CarsBase + 1 do
+			local car = Instance.new("Model")
+			car.Name = `Car{k}`
+			local part = greyBlock("Body", TRAIN.CarSize, Color3.fromRGB(110, 80, 60), car)
+			car.PrimaryPart = part
+			car.Parent = root
+			table.insert(cars, { model = car, length = TRAIN.CarSize.Z, hidden = false })
+		end
+	end
+	return {
+		index = index,
+		root = root,
+		cars = cars,
+		asset = asset ~= nil,
+		carCount = #cars,
+		length = 0,
+		lastDistance = -1,
+		stopped = false,
+	}
+end
+
+local function setCarHidden(car: Car, hidden: boolean)
+	if car.hidden == hidden then
+		return
+	end
+	car.hidden = hidden
+	for _, descendant in car.model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.LocalTransparencyModifier = if hidden then 1 else 0
+		end
+	end
+end
+
+-- Longueur du train (studs) avec `count` voitures derrière la locomotive.
+local function trainLength(train: Train, count: number): number
+	if train.asset then
+		return train.cars[1].length
+	end
+	local total = train.cars[1].length
+	for k = 2, 1 + count do
+		total += TRAIN.Gap + train.cars[k].length
+	end
+	return total
+end
+
+-- ===== Mouvement (chaque image, aucune allocation de table) =====
+
+local function updateTrain(train: Train, now: number, camera: Vector3?)
+	local model = valleyModel(train.index)
+	local origin = if model then valleyOrigin(model) else nil
+	local decor = if model then model:FindFirstChild(Village.FolderName) else nil
+	if model == nil or origin == nil or decor == nil then
+		train.root.Parent = nil
+		return
+	end
+	local vg = occupantVg(model)
+	local count = if train.asset then 0 else VillageRules.TrainCars(vg, TRAIN.CarsBase, TRAIN.CarsAfterPlate)
+	local length = trainLength(train, count)
+	-- Trajet : tête partie de +X (train entier caché derrière la façade est), jusqu'à -X (caché derrière l'ouest).
+	local startX = FACADE_X + TRAIN.HideBehindStuds + length
+	local path = 2 * startX
+	local stopAt: number? = nil
+	if VillageRules.HasId(vg, "Station1") then
+		local sites = ValleyTemplate.Village.Buildings.Station.sites
+		local site = sites[VillageRules.SiteOf(vg, "Station")] or sites[1]
+		-- Centre du train face au centre de la gare : la tête est à (x de la gare - longueur / 2).
+		stopAt = startX - (site.x * S - length / 2)
+	end
+	local phase = (now + train.index * TRAIN.PhasePerValley) % TRAIN.PeriodSeconds
+	local distance, stopped = VillageRules.TrainDistance(phase, path, stopAt, MOTION)
+	train.lastDistance = distance
+	train.stopped = stopped
+	local headX = startX - distance
+	if distance >= path or headX > FACADE_X + TRAIN.HideBehindStuds then
+		train.root.Parent = nil -- dans un tunnel
+		return
+	end
+	local railAttr = decor:GetAttribute(VATTR.RailLocalY)
+	local railY = if typeof(railAttr) == "number" then railAttr else SCULPT.RailHeight * S
+	local center = origin * CFrame.new(headX + length / 2, railY, RAIL_Z)
+	if camera and (camera - center.Position).Magnitude > TRAIN.VisibleStuds then
+		train.root.Parent = nil
+		return
+	end
+	-- Le train regarde -X local (sens de la marche) ; chaque véhicule posé par son centre.
+	local facing = FACING
+	local x = headX
+	for k, car in train.cars do
+		local active = train.asset or k <= 1 + count
+		local height = if train.asset then 0 elseif k == 1 then TRAIN.LocoSize.Y else TRAIN.CarSize.Y
+		local mid = x + car.length / 2
+		local hidden = not active or math.abs(mid) > FACADE_X + TRAIN.HideBehindStuds
+		setCarHidden(car, hidden)
+		if active then
+			if train.asset then
+				car.model:PivotTo(origin * CFrame.new(mid, railY, RAIL_Z) * facing)
+			else
+				car.model:PivotTo(origin * CFrame.new(mid, railY + height / 2, RAIL_Z) * facing)
+			end
+			x += car.length + TRAIN.Gap
+		end
+	end
+	train.root.Parent = folder
+end
+
+-- ===== Apparition des étapes (« sortie de neige ») =====
+
+local function heightOf(model: Model): number
+	local ok, size = pcall(function()
+		return model:GetExtentsSize()
+	end)
+	return if ok then size.Y else 0
+end
+
+local function tryAppear(instance: Instance)
+	if not instance:IsA("Model") then
+		return
+	end
+	local at = instance:GetAttribute(VATTR.AppearAt)
+	if typeof(at) ~= "number" or at <= 0 then
+		return
+	end
+	local age = Workspace:GetServerTimeNow() - at
+	if age < 0 or age > Village.AppearWindowSeconds or reducedMotion() then
+		return
+	end
+	local target = instance:GetPivot()
+	local offset = if instance:GetAttribute(VATTR.Appear) == "Drop"
+		then Village.AppearDropStuds
+		else -heightOf(instance)
+	local from = target + Vector3.new(0, offset, 0)
+	instance:PivotTo(from)
+	table.insert(appearing, { model = instance, target = target, from = from, startedAt = os.clock() })
+end
+
+local function stepAppearing()
+	for k = #appearing, 1, -1 do
+		local entry = appearing[k]
+		local alpha = math.clamp((os.clock() - entry.startedAt) / Village.AppearSeconds, 0, 1)
+		if entry.model.Parent == nil then
+			table.remove(appearing, k)
+		else
+			local eased = 1 - (1 - alpha) * (1 - alpha) -- ralentit à l'arrivée
+			entry.model:PivotTo(entry.from:Lerp(entry.target, eased))
+			if alpha >= 1 then
+				table.remove(appearing, k)
+			end
+		end
+	end
+end
+
+-- Surveille les étapes ajoutées sous Valley_<i> (Station/Village/Plate_<id>), sans parcourir tout Workspace.
+local function watchValley(model: Instance)
+	if watched[model] then
+		return
+	end
+	watched[model] = true
+	model.DescendantAdded:Connect(function(instance: Instance)
+		if instance:IsA("Model") and instance.Parent and instance.Parent.Name == Village.FolderName then
+			tryAppear(instance)
+		end
+	end)
+end
+
+-- ===== Debug =====
+
+function VillageController.GetTrainDebug(index: number): { [string]: any }?
+	local train = trains[index]
+	if train == nil then
+		return nil
+	end
+	return {
+		distance = math.round(train.lastDistance),
+		stopped = train.stopped,
+		visible = train.root.Parent ~= nil,
+		asset = train.asset,
+	}
+end
+
+-- ===== Init / Start =====
+
+function VillageController.Init() end
+
+function VillageController.Start()
+	local container = Instance.new("Folder")
+	container.Name = FOLDER_NAME
+	container.Parent = Workspace
+	folder = container
+	for index = 1, World.ValleyCount do
+		trains[index] = buildTrain(index)
+	end
+	-- Vallées (la carte peut arriver après le client avec le streaming) : contrôle léger toutes les 2 s.
+	task.spawn(function()
+		while true do
+			for index = 1, World.ValleyCount do
+				local model = valleyModel(index)
+				if model then
+					watchValley(model)
+				end
+			end
+			task.wait(2)
+		end
+	end)
+	RunService.Heartbeat:Connect(function()
+		local now = Workspace:GetServerTimeNow()
+		local camera = Workspace.CurrentCamera
+		local eye = if camera then camera.CFrame.Position else nil
+		for _, train in trains do
+			updateTrain(train, now, eye)
+		end
+		if #appearing > 0 then
+			stepAppearing()
+		end
+	end)
+end
+
+return VillageController

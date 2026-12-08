@@ -101,6 +101,14 @@
 --   D:Invoke("SummitOpenSeconds", s, cible?)       -> secondes « sentier ouvert » de la session (indice à 1 200 s)
 --   D:Invoke("SummitBuy" | "SummitTravel" | "SummitMove" | "SummitParty" | "SpawnChoose", args..., cible?)
 --                                                  -> VRAIE Remote (Net.DebugDispatch : débit, validation, contrôles)
+--   D:Invoke("Village", cible?)                    -> `vg` décodé (ouvert, plaques, plaques visibles, sites, effets)
+--   D:Invoke("VillageOpen", cible?)                -> village ouvert sans les 1 000 clients (Studio)
+--   D:Invoke("VillageBuyAll", n?, site?, cible?)   -> pose les n premières plaques (25 par défaut) SANS débit NI XP
+--   D:Invoke("VillageReset", cible?)               -> village SEUL remis à zéro (vg = 0 ; profil intact)
+--   D:Invoke("VillageBuy", n, site?, cible?)       -> achat RÉEL de la plaque n (PadService.BuyForDebug : débit, XP,
+--                                                    tous les contrôles sauf la distance)
+--   D:Invoke("VillageMove", bâtiment, site, cible?) -> VRAIE Remote VillageMove (bâtiment 1..5 : Station, Rink,
+--                                                    Resto, Inn, Igloo)
 --   D:Invoke("Story", cible?)                      -> missions, trouvailles, anti-malchance, souvenirs, secondes
 --                                                    ouvertes, revenu récent (fenêtre), plafond D11
 --   D:Invoke("StoryComplete", mission, cible?)     -> réussit une mission comme en jeu (trouvaille tirée et versée)
@@ -177,6 +185,7 @@ local ProgressService = require(script.Parent.ProgressService)
 local PadService = require(script.Parent.PadService)
 local UpgradeService = require(script.Parent.UpgradeService)
 local SummitService = require(script.Parent.SummitService)
+local VillageService = require(script.Parent.VillageService)
 local LookRules = require(ReplicatedStorage.Shared.Utilities.LookRules)
 
 local BINDABLE_NAME = "MET_Debug"
@@ -281,6 +290,12 @@ COMMANDS.Help = function(): Reply
 			"SummitMove <site 1|2> [cible]",
 			"SummitParty [cible]",
 			"SpawnChoose <Base|Summit|Chalet> [cible]",
+			"Village [cible]",
+			"VillageOpen [cible]",
+			"VillageBuyAll [n 0..25 = 25] [site 1|2] [cible]  (sans débit ni XP)",
+			"VillageReset [cible]  (village seul, profil intact)",
+			"VillageBuy <n 1..25> [site 1|2] [cible]  (débit et XP réels)",
+			"VillageMove <bâtiment 1..5> <site 1|2> [cible]",
 			"Story [cible]",
 			"StoryComplete <mission> [cible]",
 			"StoryAck [id = FirstGlow] [cible]",
@@ -1770,6 +1785,95 @@ end
 
 COMMANDS.SpawnChoose = function(choice: unknown, target: unknown): Reply
 	return summitDispatch(Network.Names.SpawnChoose, { choice }, target)
+end
+
+-- ===== Village de montagne (DEC-062, lot 1) =====
+-- Jamais de remise à zéro du profil : VillageReset ne touche que `vg`.
+
+local function villageReply(player: Player, done: boolean?, why: string?): Reply
+	local reply = VillageService.GetDebugState(player)
+	if done ~= nil then
+		reply.ok = reply.ok and done
+		reply.error = if done then reply.error else (why or "refusé")
+	end
+	return reply
+end
+
+COMMANDS.Village = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return villageReply(player)
+end
+
+COMMANDS.VillageOpen = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return villageReply(player, VillageService.OpenForDebug(player), "déjà ouvert, profil absent ou hors Studio")
+end
+
+COMMANDS.VillageBuyAll = function(n: unknown, site: unknown, target: unknown): Reply
+	if target == nil and site ~= nil and site ~= 1 and site ~= 2 then
+		site, target = nil, site -- le second argument n'est pas un site : c'est la cible
+	end
+	if target == nil and site == nil and n ~= nil and typeof(n) ~= "number" then
+		n, target = nil, n -- un seul argument qui n'est pas un nombre : c'est la cible
+	end
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local count = if typeof(n) == "number" then n else 25
+	local chosen: number? = if site == 2 then 2 else 1
+	local reply =
+		villageReply(player, VillageService.SetPlatesForDebug(player, count, chosen), "hors Studio ou profil absent")
+	reply.xp = "aucune (plaques posées sans débit ni XP)"
+	return reply
+end
+
+COMMANDS.VillageReset = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return villageReply(player, VillageService.ResetForDebug(player), "hors Studio ou profil absent")
+end
+
+COMMANDS.VillageBuy = function(n: unknown, site: unknown, target: unknown): Reply
+	if target == nil and site ~= nil and site ~= 1 and site ~= 2 then
+		site, target = nil, site
+	end
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	if typeof(n) ~= "number" or n ~= math.floor(n) or n < 1 or n > 25 then
+		return { ok = false, error = "usage : VillageBuy <n 1..25> [site 1|2] [cible]" }
+	end
+	local before = balanceOf(player)
+	local padId = `Village_{n}_{if site == 2 then "B" else "A"}`
+	local bought, refusal, price = PadService.BuyForDebug(player, padId)
+	local reply = villageReply(player, bought, tostring(refusal))
+	reply.padId = padId
+	reply.price = price
+	reply.before = before
+	reply.after = balanceOf(player)
+	return reply
+end
+
+COMMANDS.VillageMove = function(building: unknown, site: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local dispatched, why = Net.DebugDispatch(Network.Names.VillageMove, player, building, site)
+	local reply = villageReply(player)
+	reply.dispatched = dispatched
+	reply.dispatchError = why
+	return reply
 end
 
 COMMANDS.Story = function(target: unknown): Reply
