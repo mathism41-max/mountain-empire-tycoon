@@ -1,6 +1,6 @@
 # Bible narrative — « L'héritage de la montagne »
 
-Propriétaire : narrative-designer · Dernière mise à jour : 2026-12-07 · Statut : **v1.2 (généré ; v1.1 + DEC-049 à DEC-052 : découpage des chapitres 1 et 2, vieux télésiège, vieille buvette)**
+Propriétaire : narrative-designer · Dernière mise à jour : 2026-12-08 · Statut : **v1.3 (généré ; v1.2 + chapitres 2 à 7 écrits pour la V1, `docs/narrative/CHAPITRE_02_*` à `CHAPITRE_07_*` et `CHAPITRES_02_07_RESUME.md`)**
 **Ce qui prime (v1.2)** : pour l'ouverture (8 s, DEC-043 ; le prologue n'est plus joué au lancement, il est rangé au journal), le carnet d'Émile, Léa et le découpage du chapitre 1, `docs/narrative/CINEMATIQUE_OUVERTURE_V2.md` **v2.2** l'emporte sur les §6.3, §10.1 (ligne 1) et §10.2 ci-dessous.
 Cadre : décision **D13** (`docs/Audit_2026-12-06.md`, sections « Histoire et missions », « Cinématiques », « Décisions du créateur » ; `docs/Decisions.md` DEC-028), **D12** (DEC-015), **D11** (DEC-012, DEC-014), DEC-020 (satisfaction), DEC-027 (phase 3), **DEC-029** (alpha : télésiège dans le 2e couloir), **DEC-030** (vestiges), **DEC-031** (questions du chapitre 1), GDD **v1.4 §11** (vestiges, trouvailles d'Émile). **D13 prime sur DEC-016** : la vallée du joueur démarre avec les vestiges de la station d'Émile.
 Détail du chapitre 1 (tutoriel), des deux premières cinématiques, des demandes aux autres agents et des questions ouvertes : `docs/narrative/CHAPITRE_01_HERITAGE.md`.
@@ -97,7 +97,7 @@ Le journal de quêtes affiche ces questions en tête, cochées une à une quand 
 - *Ce qu'il cache* : la page elle-même, jusqu'à ce que la station mérite sa note.
 - *Façon de parler* : poli, précis, vouvoie le joueur, note tout dans un petit carnet ; humour discret.
 - *Exclamations sonores* : « Intéressant… », raclement de gorge.
-- *Nom* : non fixé par l'audit (question ouverte Q10).
+- *Nom* : non fixé par l'audit (question ouverte Q10). **Proposé (v1.3)** : Augustin Vallier (chapitre 4).
 
 **Victor Darmont**
 - *Rôle* : patron de Darmont Resorts, rival du chapitre 6 [Audit] ; offre de rachat, puis station concurrente en face ; à la fin, vient skier en beau joueur [Audit, ch. 10].
@@ -108,13 +108,14 @@ Le journal de quêtes affiche ces questions en tête, cochées une à une quand 
 
 **Le père Darmont** (personnage de flash-back)
 - *Rôle* : l'homme en costume de la photo (ch. 3), qui voulait exploiter le sommet [Audit] ; face à Émile dans le flash-back de la Grotte de Cristal (ch. 9) [Audit].
-- *Nom* : non fixé (question ouverte Q10). Jamais montré de face avant le chapitre 6 **[Ajout]**.
+- *Nom* : non fixé (question ouverte Q10 ; **proposé v1.3** : Edmond Darmont, jamais affiché avant le chapitre 9). Jamais montré de face avant le chapitre 6 **[Ajout]**. Signe distinctif (v1.3) : une **montre de gousset** au couvercle gravé d'un aigle, dont la chaîne brille sur la photo du chapitre 3 ; Victor porte la même au chapitre 6.
 
 **Lina**
 - *Rôle* : ancienne pilote de dameuse, alliée du chapitre 7 ; détient le dernier morceau de carte, qu'elle échange contre l'organisation du plus grand événement de nuit [Audit].
 - *Façon de parler* : énergique, franche, blagues de mécanicienne, parle de sa dameuse comme d'une personne.
 - *Exclamations sonores* : sifflet admiratif, « Yes ! ».
 - *Lien avec le jeu* **[Ajout]** : arrive après que le joueur a appris à damer (dameuse de la phase 3, GDD §10.2) ; elle peut donner des missions secondaires de damage.
+- *v1.3* : elle a damé la dernière piste d'Émile, la nuit de la fermeture ; Émile lui a confié le dernier morceau « pour celui qui rallumera les nuits » ; elle ne sait pas où il mène. Sa vieille dameuse s'appelle **Marmotte** (chapitre 7).
 
 **La bête des neiges**
 - *Rôle* : légende locale, rumeurs dès le chapitre 2 ; expliquée au chapitre 9 (les empreintes étaient les raquettes spéciales d'Émile) ; relancée à la fin du chapitre 10 par de nouvelles empreintes qui ne sont pas des raquettes [Audit].
@@ -164,10 +165,10 @@ Le journal de quêtes affiche ces questions en tête, cochées une à une quand 
 | 1 | Histoire n° 2 « La première Lueur » (le prologue ouvre le chapitre) | **1er** (dans l'enveloppe d'Émile) | Qui a allumé la Lueur bleue ce soir ? |
 | 2 | Histoire n° 3 « Les empreintes » | — | Qui (ou quoi) laisse des empreintes qui s'arrêtent net ? |
 | 3 | Histoire n° 4 « Le réveil du vieux télésiège » (titre proposé, question Q12) | **2e** (au vieux télésiège) | Qui est l'homme en costume sur la photo ? |
-| 4 | **[Interprétation]** pas de cinématique d'histoire dans l'audit : cinématique de palier « Nouvelle note du Guide des Neiges » (question Q7) | — | Qu'as-tu lu dans les couleurs des pistes ? |
-| 5 | **[Interprétation]** pas de cinématique d'histoire : cinématique de palier « Cabane dans les arbres » + plan des traces de motoneige (question Q7) | **3e** | Qui d'autre cherche le chemin du flocon ? |
-| 6 | Histoire n° 5 « L'arrivée de Darmont » | — | Que voulait vraiment le père de Victor ? |
-| 7 | Histoire n° 6 « L'alliance » | **4e** (Lina) | Où mène la carte complète ? |
+| 4 | **[Interprétation v1.3, Q-E]** courte scène **sans voix** « La boîte d'Émile » (≈ 30 s) ; le palier « Nouvelle note du Guide des Neiges » ouvre le chapitre | — | Pourquoi Émile a-t-il arraché des pages de son journal ? *(v1.2 : « Qu'as-tu lu dans les couleurs des pistes ? », sans objet une fois le code résolu)* |
+| 5 | **[Interprétation v1.3, Q-E]** courte scène **sans voix** « Les traces » (≈ 35 s) | **3e** (rocher fendu, au bout des six pierres) | Qui d'autre cherche le chemin du flocon ? |
+| 6 | **[Interprétation v1.3, Q-E]** histoire n° 5 « L'arrivée de Darmont » **au début** du chapitre ; fin : courte scène **sans voix** « La montre » (≈ 30 s) | — | Que voulait vraiment le père de Victor ? |
+| 7 | Histoire n° 6 « L'alliance » | **4e** (Lina) ; carte **assemblée**, destination sans nom jusqu'au chapitre 8 | Où mène la carte complète ? |
 | 8 | Histoire n° 7 « La nuit des aurores » | carte complète | Pourquoi Marcel a-t-il gardé le secret si longtemps ? |
 | 9 | Histoires n° 8 « La poursuite du sommet » et n° 9 « La Grotte de Cristal » | — | Aurais-tu fermé la station, toi aussi ? |
 | 10 | Histoire n° 10 « L'empire de la montagne » | — | À qui sont ces nouvelles empreintes ? |
@@ -179,6 +180,8 @@ Le journal de quêtes affiche ces questions en tête, cochées une à une quand 
   - **Chapitre 1** : le Réveil (0:00 → ≈ 12:41, fin de la cinématique du carnet d'Émile), puis son **épilogue**, la mission 1.3 « La première Lueur » (≈ 13:45 à 15 min, au moins 60 s après le carnet), qui le referme (audit : « fin du chapitre 1 »).
   - **Chapitre 2** : **s'ouvre à la fin du carnet (≈ 12:41)**. Il contient les **sections 1 (≈ 13:44) et 2 du vieux télésiège** (DEC-049, réparations « techniques », aucun siège ne repart), les rumeurs et les empreintes. Fin proposée : cinématique « Les empreintes » (repère économique du GDD : 2e piste ouverte, à recaler sur la courbe de la refonte).
   - **Chapitre 3** : s'ouvre avec la **section 3** du vieux télésiège et se termine par « Le réveil du vieux télésiège » (premier siège qui repart, photo, 2e morceau de carte).
+  - **[v1.3] Chapitre 3** : précisé dans `CHAPITRE_03_VIEILLE_REMONTEE.md` : il s'ouvre quand la plaque de la section 3 est proposée (section 2 achetée, chapitre 2 fini) et se termine par la cinématique déclenchée à l'achat de la section 3 (ouverture et fin ne tombent donc plus au même instant).
+  - **[v1.3] Chapitres 4 à 7** : ouverture en chaîne (palier atteint **et** chapitre précédent fini), paliers de l'audit (1re note du Guide, cabane, hôtel, nouvelle vallée), sauf le chapitre 7 en V1 : **éclairage nocturne** proposé à la place de la nouvelle vallée absente de la V1 (question Q-A). Règles communes et durées : `docs/narrative/CHAPITRES_02_07_RESUME.md`.
   - **[Ajout] Chevauchement** des chapitres 1 et 2 (≈ 1 à 2 min) : le journal affiche déjà le chapitre 2 comme chapitre en cours ; la mission 1.3 reste listée sous le chapitre 1 (« Ce soir… », rien à faire) ; la carte de fin dit « Fin du chapitre 1 — L'héritage. Le chapitre 2 a déjà commencé : Les premiers clients. » (détail : `CINEMATIQUE_OUVERTURE_V2.md` §4.1).
 
 ---
@@ -193,10 +196,10 @@ Le journal de quêtes affiche ces questions en tête, cochées une à une quand 
 - Une question **« Et toi, qu'en penses-tu ? »** dans le journal de quêtes à chaque chapitre, qui nourrit les débats sur Discord et les vidéos de théories.
 
 **[Ajout] Règles de fonctionnement**
-- **Morceaux de carte** : 1er dans l'enveloppe (ch. 1), 2e au vieux téléski (ch. 3), 3e sur le chemin du flocon (ch. 5), 4e chez Lina (ch. 7). Ils s'assemblent dans un onglet « Carte » du journal ; le symbole du **flocon à six branches** est le fil rouge (gravé sur des cairns du massif au chapitre 5 : le modèle `MET_Landmark_Cairn_A` existe déjà).
+- **Morceaux de carte** : 1er dans l'enveloppe (ch. 1), 2e au vieux **télésiège** (ch. 3, boîte en fer sous le siège qui pendait au câble), 3e sur le chemin du flocon (ch. 5, dans la fente d'un rocher, au bout des six pierres), 4e chez Lina (ch. 7, le centre de la carte). Ils s'assemblent dans un onglet « Carte » du journal ; le symbole du **flocon à six branches** est le fil rouge (gravé sur des cairns du massif au chapitre 5 : le modèle `MET_Landmark_Cairn_A` existe déjà).
 - **Question « Et toi, qu'en penses-tu ? »** : 3 ou 4 réponses au choix + « Je ne sais pas encore ». **Aucune bonne réponse, aucun effet de jeu, aucune récompense** (on ne punit pas une théorie). La réponse est gardée et **rappelée au moment de la révélation** (« Au chapitre 1, tu soupçonnais Marcel… »). Le joueur peut changer d'avis à tout moment.
 - **Faux suspect** : Marcel accumule des indices ambigus (lanterne, absences le soir, phrases qu'il ne termine pas, enveloppe posée sur le quai pendant sa ronde, il en sait trop sur « ce soir »). Ils sont tous **vrais** (il allume bien la Lueur), mais présentés de façon à faire croire qu'il cache quelque chose de mal. Il **esquive sans jamais mentir**. Révélation au chapitre 8 : il tenait une promesse faite à Émile, guider l'héritier [DEC-031].
-- **Code des couleurs** : contenu exact **à écrire avec le chapitre 4** (alpha). Règle : il doit pouvoir se résoudre avec les seules couleurs des pistes (verte, bleue, rouge, noire, GDD §5) visibles dans le jeu. Aucun indice du code n'est posé au chapitre 1.
+- **Code des couleurs** : contenu exact **à écrire avec le chapitre 4** (alpha). Règle : il doit pouvoir se résoudre avec les seules couleurs des pistes (verte, bleue, rouge, noire, GDD §5) visibles dans le jeu. Aucun indice du code n'est posé au chapitre 1. **[v1.3, Q-D]** Écrit : la page de l'inspecteur ouvre une boîte d'Émile « avec rouge, vert, noir, bleu ; compte comme on apprend à skier » → **3-1-4-2** ; indices de plus en plus clairs, puis la solution ; dans la boîte, la fin de la page déchirée : « Six branches, six **pierres** » (proposition qui ferme Q9). Détail : `CHAPITRE_04_GUIDE_DES_NEIGES.md` §3.
 
 ---
 
@@ -260,12 +263,14 @@ Le journal de quêtes affiche ces questions en tête, cochées une à une quand 
 | 2 | La première Lueur | 1 (fin) | La caméra remonte la montagne jusqu'au sommet, où la lumière clignote puis s'éteint | Scénario complet dans `CHAPITRE_01_HERITAGE.md` |
 | 3 | Les empreintes | 2 | Au crépuscule, un long plan suit les empreintes géantes jusqu'à leur arrêt net ; la neige tombe, une ombre passe entre les sapins | L'ombre ne montre jamais de forme claire |
 | 4 | Le réveil du vieux télésiège *(audit : « vieux téléski » ; titre proposé, question Q12)* | 3 | Engrenages, poussière, premier siège qui repart, soleil qui perce ; gros plan sur la photo mystérieuse | **[DEC-031]** C'est le **vieux télésiège d'Émile** : le siège qui pendait au câble depuis le chapitre 1 repart le premier (rime avec le prologue). C'est le télésiège de l'alpha (2e couloir). Visage de l'homme en costume caché (chapeau, contre-jour) |
-| 5 | L'arrivée de Darmont | 6 | Hélicoptère sur le plateau, Victor Darmont lunettes noires ; le soir, les lumières de sa station s'allument en face | — |
-| 6 | L'alliance | 7 | Lina surgit de nuit en dameuse dans une pluie de neige ; poignée de main et survol de la nouvelle vallée | — |
+| 5 | L'arrivée de Darmont | 6 | Hélicoptère sur le plateau, Victor Darmont lunettes noires ; le soir, les lumières de sa station s'allument en face | **[v1.3, Q-E]** Jouée **au début** du chapitre 6 ; station d'en face = décor sur l'horizon, jamais une vallée voisine (D1) |
+| 6 | L'alliance | 7 | Lina surgit de nuit en dameuse dans une pluie de neige ; poignée de main et survol de la nouvelle vallée | **[v1.3, Q-A]** En V1 (pas de nouvelle vallée), le plan de survol montre la station illuminée ; ce plan n'a pas de voix, pour être remplacé plus tard |
 | 7 | La nuit des aurores | 8 | La plus spectaculaire. Feux d'artifice, aurores, foule ; la Lueur s'allume devant tous, puis Marcel avoue autour du feu | Rappel de la théorie du joueur au chapitre 1 |
 | 8 | La poursuite du sommet | 9 | Séquence jouable. Course de nuit en motoneige contre Darmont dans la tempête, avec des angles de caméra de cinéma | Jamais d'échec définitif : on peut recommencer tout de suite |
 | 9 | La Grotte de Cristal | 9 | La paroi de glace cède, la caverne s'illumine en bleu ; flash-back d'Émile face au père Darmont | Premier plan où l'on voit le visage d'Émile jeune et celui du père Darmont |
 | 10 | L'empire de la montagne | 10 | Festival, grand plan aérien, générique qui défile sur la station du joueur ; après le générique, de nouvelles empreintes | Plan aérien soumis à la contrainte de rendu (voir 10.4) |
+
+**[v1.3, Q-E] Trois courtes scènes d'histoire sans voix** (sous-titres seulement, hors des 10 doublées, aucun fichier de voix en plus) : « La boîte d'Émile » (fin du ch. 4), « Les traces » (fin du ch. 5), « La montre » (fin du ch. 6). Liste complète des cinématiques des chapitres 2 à 7 : `CHAPITRES_02_07_RESUME.md` §4.
 
 ### 10.2 Cinématiques d'arrivée et de paliers **[Audit]** (D12)
 - **Premier lancement (20 à 40 s)** : survol de la vallée dans la brume, découverte de la station abandonnée, lettre d'héritage, accueil par le gardien ; ouvre l'histoire et lance le tutoriel. **[Ajout]** Fusionnée avec le prologue : flash-back (≈ 29 s) + arrivée (≈ 40 s, dans la fourchette D12) = ≈ 69 s.
@@ -316,6 +321,7 @@ Tout texte, dialogue, image, nom d'objet, clé de texte visible ou description d
 | **Lina détient le dernier morceau de carte** | **7** | — | La citer comme gardienne de la carte avant le ch. 7 |
 | **La carte mène à la grotte gelée** | **8** | Le symbole du flocon ; la direction du sommet | Nommer la destination |
 | **Les nouvelles empreintes de la fin** | jamais (saison suivante) | — | Toute explication |
+| **Les traces de motoneige du chapitre 5 viennent de chez Darmont** [v1.3] | **6** (mission secrète 6.S) | Traces sans couleur ni logo ; bourdonnement lointain | Un logo, une couleur de marque, un nom de clé `Darmont…` au chapitre 5 |
 | **Pourquoi Marcel allume la Lueur : pour guider l'héritier d'Émile**, comme il l'a promis à Émile la nuit de la fermeture **[DEC-031 point 5]**. **[Interprétation]** Pendant trente ans, il l'a allumée certaines nuits d'hiver, fidèlement, « pour que le chemin reste allumé le jour où ton petit-enfant viendra » ; le premier soir de l'héritier, il l'allume pour lui. Revers (sert les chapitres 5 et 9) : une lumière qui guide l'héritier peut aussi guider d'autres chercheurs, d'où « Ne laisse personne l'atteindre avant toi » | **8** | La lettre « Suis la Lueur bleue » (Émile savait qu'elle brillerait encore) ; la Lueur brille le tout premier soir de l'héritier ; Émile (cinématique 2) : « Quand la Lueur brille, quelqu'un te montre le chemin » ; Marcel pousse le joueur à regarder la montagne | Dire que la Lueur est allumée **pour le joueur** par quelqu'un de nommé ; un nom d'objet ou de clé qui le dit |
 
 ---
@@ -362,8 +368,10 @@ Tout texte, dialogue, image, nom d'objet, clé de texte visible ou description d
 
 ## 15. Questions ouvertes
 Q1 à Q6 tranchées par DEC-031 (intégrées en v1.1). Restent Q7 à Q10, plus Q11 (durée des chapitres 2 et 3) et Q12 (titre de la cinématique 4) : liste classée et demandes aux autres agents dans `docs/narrative/CHAPITRE_01_HERITAGE.md`, sections 9 et 10 ; idées écartées en section 11.
+**v1.3** : 5 nouvelles questions (Q-A à Q-E : chapitre 7 sans nouvelle vallée en V1 ; sommet et grand chalet avant les chapitres 9 et 10 ; règles du rival ; code des couleurs et « six pierres », qui ferme Q9 ; place des cinématiques, qui ferme Q7) et 14 contradictions signalées : `docs/narrative/CHAPITRES_02_07_RESUME.md` §5 et §6. Propositions pour Q10 (noms), Q11 (durées) et Q12 (titre) dans le même document, §6.
 
 ## 16. Journal des changements
+- **v1.3 (2026-12-08)** : chapitres 2 à 7 écrits, alignés sur le contenu de la V1 (`CHAPITRE_02_PREMIERS_CLIENTS.md`, `CHAPITRE_03_VIEILLE_REMONTEE.md`, `CHAPITRE_04_GUIDE_DES_NEIGES.md`, `CHAPITRE_05_LEGENDE_DU_SOMMET.md`, `CHAPITRE_06_RIVAL.md`, `CHAPITRE_07_NOUVELLE_VALLEE.md`, résumé `CHAPITRES_02_07_RESUME.md`). §6.2 : cinématiques des chapitres 4 à 6 et question du chapitre 4 revues ; §6.3 : ouverture du chapitre 3 précisée, ouverture en chaîne des chapitres 4 à 7 ; §7 : code des couleurs écrit, 2e morceau au vieux télésiège ; §4.2 : noms proposés (Q10), montre du père Darmont, Lina et Marmotte ; §10.1 : n° 5 au début du chapitre 6, n° 6 en V1, 3 scènes courtes sans voix ; §12 : traces de motoneige ; §15 : questions Q-A à Q-E.
 - **v1.0** : bible et chapitre 1 (D13).
 - **v1.2 (2026-12-07)** : DEC-049 à DEC-052 : chapitre 2 ouvert à la fin du carnet (≈ 12:41), la Première Lueur devient l'épilogue du chapitre 1 (chevauchement) ; vieux télésiège à x ≈ −125, sections 1 et 2 au chapitre 2, section 3 au chapitre 3, jamais dégageable ; vieille buvette restaurée en 3 plaques, seul café, non dégageable ; renvoi vers `CINEMATIQUE_OUVERTURE_V2.md` v2.2 pour l'ouverture et le carnet.
 - **v1.1 (2026-12-06)** : DEC-030 et DEC-031 intégrées : vieille remontée = télésiège (ch. 3) ; trouvailles d'Émile (enveloppes) ; vieille buvette (vallée, 100 €) distincte du refuge d'Émile (plus haut, ch. 8, D9) ; vérité de la Lueur (Marcel guide l'héritier) et indices revus ; Darmont seulement au ch. 6 ; repli de la mission 1.3 à 5 min ; aucune pression obligatoire avant l'ouverture ; rythme des chapitres 2 et 3 (GDD §11.4).
