@@ -450,6 +450,49 @@ function V1Rules.StoreRefusal(v1: number, isDecor: boolean, storedCount: number,
 	return nil
 end
 
+-- Variante de collection d'un objet de la station (relecture sécurité V1, M2). Forme de `collection.applied`.
+export type AppliedVariant = { objectId: number, variant: string }
+
+-- Rangement : variante appliquée à l'objet `objectId` ("" si aucune) et NOUVELLE liste sans cet objet (l'entrée part
+-- avec la décoration dans le coffre ; jamais d'entrée orpheline pour un identifiant qui n'est plus dans la station).
+function V1Rules.TakeVariant(applied: { AppliedVariant }, objectId: number): (string, { AppliedVariant })
+	local variant = ""
+	local rest: { AppliedVariant } = {}
+	for _, entry in applied do
+		if entry.objectId == objectId then
+			if variant == "" then
+				variant = entry.variant
+			end
+		else
+			table.insert(rest, entry)
+		end
+	end
+	return variant, rest
+end
+
+-- Repose : NOUVELLE liste avec `variant` appliquée au nouvel identifiant `objectId`, seulement si la variante est encore
+-- possédée et non vide, l'objet sans variante et la liste sous `cap` ; sinon une copie inchangée (la décoration est
+-- reposée avec son apparence d'origine, jamais refusée pour autant). Aucun gain : la variante ne sort que du coffre.
+function V1Rules.GiveVariant(
+	applied: { AppliedVariant },
+	objectId: number,
+	variant: string,
+	owned: { [string]: boolean },
+	cap: number
+): { AppliedVariant }
+	local result = table.clone(applied)
+	if variant == "" or owned[variant] ~= true or #result >= cap then
+		return result
+	end
+	for _, entry in result do
+		if entry.objectId == objectId then
+			return result
+		end
+	end
+	table.insert(result, { objectId = objectId, variant = variant })
+	return result
+end
+
 -- Recette d'une aube (centimes entiers) pour la note `flakes` : 2 754,00 € à 3 flocons et plus, 2 592,00 € à 2,
 -- 2 430,00 € à 1 (24 chambres à 135 €). 0 sans hôtel.
 function V1Rules.HotelNightCents(env: HotelEnv?, flakes: number): number

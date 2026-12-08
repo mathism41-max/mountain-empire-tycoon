@@ -222,4 +222,60 @@ return function(test: TestKit.TestFn)
 		Equal(loaded.chalet.stored[3].gifted, false)
 		Equal(loaded.chalet.stored[4].gifted, true)
 	end)
+
+	-- ===== M2 (relecture sécurité V1) : apparence gardée au rangement et à la repose =====
+
+	test("M2 : rangement, la variante de l'objet part dans le coffre et quitte collection.applied", function()
+		local applied = {
+			{ objectId = 4, variant = "LampLantern" },
+			{ objectId = 9, variant = "BenchCarved" },
+		}
+		local variant, rest = V1Rules.TakeVariant(applied, 9)
+		Equal(variant, "BenchCarved")
+		Equal(#rest, 1, "l'objet rangé n'a plus d'entrée orpheline")
+		Equal(rest[1].objectId, 4)
+		Equal(#applied, 2, "liste d'origine intacte (copie)")
+		local none, same = V1Rules.TakeVariant(applied, 12)
+		Equal(none, "", "objet sans variante : apparence d'origine")
+		Equal(#same, 2)
+	end)
+
+	test("M2 : repose, la variante possédée revient au NOUVEL identifiant, jamais de gain", function()
+		local owned = { BenchCarved = true }
+		local applied = { { objectId = 4, variant = "LampLantern" } }
+		local given = V1Rules.GiveVariant(applied, 31, "BenchCarved", owned, Limits.SchemaMaxApplied)
+		Equal(#given, 2)
+		Equal(given[2].objectId, 31)
+		Equal(given[2].variant, "BenchCarved")
+		Equal(#applied, 1, "liste d'origine intacte (copie)")
+		Equal(#V1Rules.GiveVariant(applied, 31, "", owned, 60), 1, "variante vide : rien")
+		Equal(#V1Rules.GiveVariant(applied, 31, "Forged", owned, 60), 1, "variante non possédée : rien")
+		Equal(#V1Rules.GiveVariant(applied, 4, "BenchCarved", owned, 60), 1, "objet déjà habillé : rien")
+		Equal(#V1Rules.GiveVariant(applied, 31, "BenchCarved", owned, 1), 1, "plafond atteint : rien")
+	end)
+
+	test("M2 : aller-retour complet coffre -> sauvegarde -> repose (couleurs de palette et variante)", function()
+		-- Rangement : l'objet #9 peint (Paint 9 3 0 8) et habillé de BenchCarved.
+		local variant, rest = V1Rules.TakeVariant({ { objectId = 9, variant = "BenchCarved" } }, 9)
+		local data = profileWith({
+			ownedAt = NOW,
+			paid = 0,
+			spawn = "Base",
+			nextId = 1,
+			items = {},
+			stored = { { kind = "Bench", paid = 1_500, gifted = false, variant = variant, colors = { 3, 0, 8 } } },
+		}, CABIN)
+		data.collection = { owned = { BenchCarved = true }, applied = rest, chests = 0, shards = 0, coopDay = 0 }
+		local loaded = reload(data)
+		local entry = loaded.chalet.stored[1]
+		assert(entry, "entrée du coffre attendue")
+		Equal(entry.variant, "BenchCarved", "variante gardée dans le coffre après sauvegarde")
+		Equal(table.concat(entry.colors, ","), "3,0,8", "couleurs de palette gardées après sauvegarde")
+		Equal(#loaded.collection.applied, 0)
+		-- Repose sous le nouvel identifiant #31 (ConstructionService.PlaceStoredDecor recopie `colors`).
+		local after = V1Rules.GiveVariant(loaded.collection.applied, 31, entry.variant, loaded.collection.owned, 60)
+		Equal(#after, 1)
+		Equal(after[1].objectId, 31)
+		Equal(after[1].variant, "BenchCarved")
+	end)
 end

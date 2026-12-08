@@ -15,6 +15,9 @@
 --   PlaceStoredDecor). Rangement en un pas SYNCHRONE : objet retiré de la station puis écrit dans le coffre, sans yield.
 --   Repose : l'entrée est retirée du coffre AVANT la pose et remise au même rang si la pose est refusée (« état avant
 --   récompense » : jamais deux exemplaires).
+-- - Apparence gardée (M2) : couleurs de palette (`colors`) ET variante de collection (`variant`, retirée de
+--   `collection.applied` au rangement, rendue au nouvel identifiant à la repose si toujours possédée). Aucun octet de
+--   plus : les deux plafonds (coffre, variantes appliquées) sont déjà au pire cas de SaveV8.spec.
 -- - Champ `chalet.stored` du schéma v8 (déjà au pire cas de SaveV8.spec, aucun octet de plus) ; il n'est gardé au
 --   chargement que si `chalet.ownedAt` > 0 : posé (horodatage serveur) au 1er rangement. Seul écrivain de
 --   `chalet.stored` ; `chalet.spawn` reste à SummitService.
@@ -85,6 +88,13 @@ local function writeStored(player: Player, data: any, stored: { StoredDecor })
 	PlayerDataService.MarkDirty(player)
 end
 
+-- `collection.applied` remplacé par une copie (relecture M2) ; sauvegarde demandée par l'appelant.
+local function writeCollection(data: any, applied: { V1Rules.AppliedVariant })
+	local collection = table.clone(data.collection)
+	collection.applied = applied
+	data.collection = collection
+end
+
 local function contentsOf(data: any): string
 	local kinds: { string } = {}
 	for _, entry in data.chalet.stored do
@@ -140,14 +150,18 @@ local function onStore(player: Player, idArg: unknown)
 		return
 	end
 	-- Aucun yield depuis ici : l'objet n'est plus dans la station, il entre dans le coffre dans le même pas.
+	-- M2 (relecture sécurité V1) : la variante de collection appliquée à l'objet part avec lui dans le coffre (retirée
+	-- de `collection.applied`) ; les couleurs de palette (Paint) voyagent dans `colors`.
+	local variant, rest = V1Rules.TakeVariant(data.collection.applied, id)
 	local stored = table.clone(data.chalet.stored)
 	table.insert(stored, {
 		kind = record.kind,
 		paid = record.paid,
 		gifted = record.gifted,
-		variant = "",
+		variant = variant,
 		colors = table.clone(record.colors),
 	})
+	writeCollection(data, rest)
 	writeStored(player, data, stored)
 	publish(player, data)
 	print(`[Treehouse] {player.UserId} : {record.kind} #{id} rangé (coffre {#stored}/{Limits.Alpha.MaxStoredDecor})`)
@@ -198,6 +212,18 @@ local function onRestore(player: Player, slotArg: unknown, x: unknown, z: unknow
 		)
 		return
 	end
+	-- M2 : variante rendue au nouvel identifiant (si toujours possédée ; sinon apparence d'origine, sans refus).
+	writeCollection(
+		data,
+		V1Rules.GiveVariant(
+			data.collection.applied,
+			record.id,
+			entry.variant,
+			data.collection.owned,
+			Limits.SchemaMaxApplied
+		)
+	)
+	PlayerDataService.MarkDirty(player)
 	publish(player, data)
 	print(`[Treehouse] {player.UserId} : {record.kind} reposé #{record.id} depuis la place {slot} (gratuit)`)
 	sendResult(player, {
@@ -275,7 +301,12 @@ function TreehouseService.GetDebugState(player: Player): { [string]: any }
 	local today = V1Rules.UtcDay(os.time())
 	local entries: { string } = {}
 	for slot, entry in data.chalet.stored do
-		table.insert(entries, `{slot}: {entry.kind} payé {entry.paid} c{if entry.gifted then " (offert)" else ""}`)
+		local variant = if entry.variant ~= "" then `, variante {entry.variant}` else ""
+		local look = `couleurs {table.concat(entry.colors, "/")}{variant}`
+		table.insert(
+			entries,
+			`{slot}: {entry.kind} payé {entry.paid} c{if entry.gifted then " (offert)" else ""}, {look}`
+		)
 	end
 	return {
 		ok = true,
