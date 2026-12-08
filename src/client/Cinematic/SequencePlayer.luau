@@ -326,36 +326,47 @@ function SequencePlayer.Begin(
 	local music, volume = makeMusic(ctx.sequence.id)
 	streamAround(sceneModule.StreamPoints(ctx))
 	local scene = sceneModule.Build(ctx)
-	local stage: ShotRules.Stage = {
-		subjects = scene.subjects,
-		origin = ctx.world.origin,
-		studsPerMeter = ctx.world.studsPerMeter,
-		groundAt = ctx.world.groundAt,
-		gameCamera = scene.gameCamera or ctx.gameCamera,
-		gameFocus = scene.gameFocus or ctx.gameFocus,
-		defaultFov = ctx.defaultFov,
-	}
-	local built = ShotRules.Build(ctx.sequence, stage)
-	-- Textes d'écran de la séquence (logo : titre et sous-titre ensemble).
-	local defs: { CinematicOverlay.TextDef } = {}
-	for _, event in ctx.sequence.texts do
-		local text = ctx.text(event.key)
-		if event.slot == "Hint" then
-			local keyName = if device == "Gamepad" then "BuildKeyGamepad" else "BuildKeyKeyboard"
-			text = `{ctx.text(keyName)} {text}`
+	-- A3 (revue QA) : une erreur APRÈS la scène construite défait ses masquages (cleanup) avant d'être relancée.
+	local prepared, stage, built, counts = pcall(function()
+		local stage: ShotRules.Stage = {
+			subjects = scene.subjects,
+			origin = ctx.world.origin,
+			studsPerMeter = ctx.world.studsPerMeter,
+			groundAt = ctx.world.groundAt,
+			gameCamera = scene.gameCamera or ctx.gameCamera,
+			gameFocus = scene.gameFocus or ctx.gameFocus,
+			defaultFov = ctx.defaultFov,
+		}
+		local built = ShotRules.Build(ctx.sequence, stage)
+		-- Textes d'écran de la séquence (logo : titre et sous-titre ensemble).
+		local defs: { CinematicOverlay.TextDef } = {}
+		for _, event in ctx.sequence.texts do
+			local text = ctx.text(event.key)
+			if event.slot == "Hint" then
+				local keyName = if device == "Gamepad" then "BuildKeyGamepad" else "BuildKeyKeyboard"
+				text = `{ctx.text(keyName)} {text}`
+			end
+			table.insert(defs, {
+				id = event.id,
+				style = event.style,
+				slot = event.slot,
+				text = text,
+				subtitle = if event.slot == "Logo" then ctx.text("Subtitle") else nil,
+			})
 		end
-		table.insert(defs, {
-			id = event.id,
-			style = event.style,
-			slot = event.slot,
-			text = text,
-			subtitle = if event.slot == "Logo" then ctx.text("Subtitle") else nil,
-		})
-	end
-	CinematicOverlay.Prepare(defs)
-	local counts: { [string]: number } = {}
-	for _, event in ctx.sequence.texts do
-		counts[event.id] = CinematicOverlay.UnitCount(event.id)
+		CinematicOverlay.Prepare(defs)
+		local counts: { [string]: number } = {}
+		for _, event in ctx.sequence.texts do
+			counts[event.id] = CinematicOverlay.UnitCount(event.id)
+		end
+		return stage, built, counts
+	end)
+	if not prepared then
+		local cleaned, cleanErr = pcall(scene.cleanup)
+		if not cleaned then
+			warn(`[SequencePlayer] {ctx.sequence.id} : nettoyage après échec : {cleanErr}`)
+		end
+		error(stage, 0)
 	end
 	return {
 		id = ctx.sequence.id,

@@ -679,12 +679,16 @@ return function(test: TestKit.TestFn)
 		for id in life.Warm do
 			True(VillageRules.IndexOf(id) ~= nil, `fenêtres : {id}`)
 		end
-		-- Lampadaires (1 lumière sur LampLightEvery) + fenêtres chaudes + fenêtre de Mamie Jo + sapin : dans le budget.
-		local warm = 0
-		for _ in life.Warm do
-			warm += 1
+		-- M2 (revue QA) : quotas de lumières (somme = MaxLights) ; lampadaires (1 sur LampLightEvery) dans leur quota ;
+		-- une lumière par étape « chaude » au plus.
+		local quota = 0
+		for _, n in life.LightQuota do
+			quota += n
 		end
-		True(#ValleyTemplate.Village.Lamps // life.LampLightEvery + warm + 2 <= life.MaxLights, "lumières")
+		Equal(quota, life.MaxLights, "quotas")
+		True(#ValleyTemplate.Village.Lamps // life.LampLightEvery <= life.LightQuota.Lamps, "lampadaires")
+		Equal(life.LightQuota.Tree, 1)
+		Equal(life.LightQuota.Grandma, 1)
 		True(#ValleyTemplate.Village.Lamps * life.LampStepSeconds <= life.ShowSeconds, "lampadaires en 10 s")
 		True(Village.AppearSeconds + life.Garland.Seconds + 1 <= life.ShowSeconds, "guirlande en 10 s")
 		local doorZ = life.Travellers.DoorMeters
@@ -762,7 +766,7 @@ return function(test: TestKit.TestFn)
 		end
 		True(Village.CinematicLockSeconds >= CinematicShots.Sequences.VillageOpen.duration)
 		True(Village.CinematicLockSeconds >= CinematicShots.Sequences.VillageComplete.duration)
-		True(Village.CinematicLockSeconds <= 12, "fenêtre courte")
+		True(Village.CinematicLockSeconds <= 15, "fenêtre courte")
 	end)
 
 	test("lot 3 : aucun voyageur avant la 1re étape de la gare ; jamais d'arrêt sans gare", function()

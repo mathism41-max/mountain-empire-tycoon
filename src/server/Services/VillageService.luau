@@ -901,6 +901,7 @@ function VillageService.GetDebugState(player: Player): { [string]: any }
 		table.insert(sites, `{building}={if VillageRules.SiteOf(vg, building) == 2 then "B" else "A"}`)
 	end
 	local env = VillageService.GetEnv(player)
+	local effects = VillageRules.Effects(vg)
 	local shops: { string } = {}
 	for _, shop in if env then env.shops else {} do
 		table.insert(shops, `{shop.kind} {shop.sharePoints} % x {shop.priceCents} c`)
@@ -916,6 +917,8 @@ function VillageService.GetDebugState(player: Player): { [string]: any }
 		visible = visible,
 		sites = table.concat(sites, ", "),
 		housesAwake = VillageRules.HousesAwake(vg),
+		beauty = effects.beauty, -- ajoutée à la beauté de la station (BeautyRules.WithVillage)
+		satisfaction = effects.satisfaction, -- ajoutée à la satisfaction des clients (VisitorRules)
 		arrivalsPct = if env then env.arrivalsPct else 0,
 		shops = shops,
 		counterPatienceSeconds = if env then env.counterPatienceSeconds else 0,

@@ -133,6 +133,7 @@ end
 
 -- Masque localement ; rendre remet le modificateur d'AVANT (volets fermés cachés par VillageLifeController, etc.).
 local savedModifier: { [BasePart]: number } = setmetatable({}, { __mode = "k" }) :: any
+local pendingGuis: { SurfaceGui } = {} -- enseignes coupées par la scène en cours (A3 : rendues si Build échoue)
 
 local function setHidden(parts: { BasePart }, hidden: boolean)
 	for _, part in parts do
@@ -144,10 +145,13 @@ local function setHidden(parts: { BasePart }, hidden: boolean)
 				part.LocalTransparencyModifier = 1
 			end
 		else
+			-- A1 (revue QA) : seulement les pièces masquées ici (un 2e appel ne touche plus rien).
 			local before = savedModifier[part]
-			savedModifier[part] = nil
-			if part.Parent then
-				part.LocalTransparencyModifier = before or 0
+			if before ~= nil then
+				savedModifier[part] = nil
+				if part.Parent then
+					part.LocalTransparencyModifier = before
+				end
 			end
 		end
 	end
@@ -257,8 +261,10 @@ local function buildOpen(ctx: SceneContext): Scene
 				while os.clock() - from < 0.3 do
 					local value = 1 - (os.clock() - from) / 0.3
 					for _, part in pad.parts do
-						if part.Parent then
-							part.LocalTransparencyModifier = value
+						-- Seulement tant que la pièce est encore masquée ici (la fin de la scène a pu la rendre).
+						local before = savedModifier[part]
+						if part.Parent and before ~= nil then
+							part.LocalTransparencyModifier = math.max(before, value)
 						end
 					end
 					task.wait()
@@ -425,6 +431,7 @@ local function buildComplete(ctx: SceneContext): Scene
 			if descendant:IsA("SurfaceGui") then
 				descendant.Enabled = false
 				table.insert(signs, descendant)
+				table.insert(pendingGuis, descendant)
 			end
 		end
 	end
@@ -676,10 +683,28 @@ function VillageScene.Build(ctx: SceneContext): Scene
 			error("village non chargé (décor ou station absents)")
 		end
 	end
-	if isOpen(ctx) then
-		return buildOpen(ctx)
+	-- A3 (revue QA) : une erreur en cours de construction défait ce qui a déjà été masqué (plaques, dernier bâtiment,
+	-- enseignes, vrai train) avant d'être relancée ; le contrôleur joue alors la version désactivée.
+	table.clear(pendingGuis)
+	local ok, result = pcall(if isOpen(ctx) then buildOpen else buildComplete, ctx)
+	if ok then
+		table.clear(pendingGuis)
+		return result
 	end
-	return buildComplete(ctx)
+	local parts: { BasePart } = {}
+	for part in savedModifier do
+		table.insert(parts, part)
+	end
+	setHidden(parts, false)
+	for _, gui in pendingGuis do
+		gui.Enabled = true
+	end
+	table.clear(pendingGuis)
+	local index = valleyIndex(ctx)
+	if index then
+		VillageController.SetTrainHidden(index, false)
+	end
+	error(result, 0)
 end
 
 -- « Désactivées » (§3.1) : ouverture : sifflet de train lointain et réplique de Marcel sur la ligne du bas (3 s, au

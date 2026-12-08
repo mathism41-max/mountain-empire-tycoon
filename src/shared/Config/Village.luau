@@ -211,7 +211,7 @@ local Village = {
 	-- Cinématiques « Le village se réveille » / « Le village renaît » (CINEMATIQUES_VILLAGE §5.1) : pendant ce temps
 	-- après VillageOpened et après le 25e achat, le SERVEUR refuse achats et déplacements du village ("Busy"), comme
 	-- le sommet (fenêtre fixe : le serveur ne sait pas si le client a passé la cinématique).
-	CinematicLockSeconds = 12, -- 8 s + attente de la « sortie de neige » (≈ 1,9 s, VillageLifeController) + chargement
+	CinematicLockSeconds = 14, -- 8 s + attente de la fumée du dernier bâtiment (≈ 2,9 s, VillageLifeController) + chargement (≤ 3 s)
 	-- Effets vivants (VILLAGE.md §3.1 dernière colonne, §6, §10 ; lot 2) : CLIENT seul (VillageLifeController), aucun
 	-- réseau. Repères de l'Art (§9) : `Sign` (enseigne), `Smoke_*` (fumée), `Lights_*` (lumières chaudes),
 	-- `Garland*` (guirlandes du sapin), `ShuttersClosed` / `ShuttersOpen` (maison endormie) ; sans eux, repli greybox.
@@ -255,6 +255,9 @@ local Village = {
 		-- lueur seule (ni fumée ni volets), client seul, 0 octet, hors du compte des maisons réveillées.
 		GrandmaHouse = 6,
 		MaxLights = 24, -- PointLight par village (§10), sans ombre
+		-- M2 (revue QA) : quotas de lumières par genre (somme = MaxLights), lumières des modèles de l'Art comprises ; au
+		-- plus une lumière par étape (Plates), par lampadaire sur LampLightEvery (Lamps), par maison réveillée (Houses).
+		LightQuota = table.freeze({ Plates = 12, Lamps = 4, Houses = 6, Tree = 1, Grandma = 1 }),
 		MaxEmitters = 8, -- émetteurs de particules par village (§10)
 		LightRange = 14, -- studs (≤ 16, §10)
 		LightBrightness = 1.2,
@@ -262,7 +265,7 @@ local Village = {
 		ParticlesCutStuds = 600, -- particules coupées au-delà (§10)
 		-- Lampadaires : allumés un par un en descendant la rue ; une lumière sur LampLightEvery (budget des lumières).
 		LampStepSeconds = 0.5,
-		LampLightEvery = 2,
+		LampLightEvery = 4, -- M2 (revue QA) : 4 lumières pour 16 lampadaires (quota Lamps)
 		-- Grand sapin : guirlande allumée de bas en haut, étoile au sommet (repli greybox : ampoules en spirale).
 		Garland = table.freeze({
 			Bulbs = 24,
@@ -307,6 +310,11 @@ assert(
 
 local life = Village.Life
 assert(life.MaxLights <= 24 and life.MaxEmitters <= 8 and life.LightRange <= 16, "[Config.Village] budgets du §10")
+local quota = 0
+for _, n in life.LightQuota do
+	quota += n
+end
+assert(quota == life.MaxLights, "[Config.Village] quotas de lumières = MaxLights")
 assert(life.SmokeRate <= 10 and life.Travellers.Max <= 4, "[Config.Village] fumée ≤ 10 / s, voyageurs ≤ 4")
 assert(life.GrandmaHouse >= 1 and life.GrandmaHouse <= 12, "[Config.Village] maison de Mamie Jo : 1..12")
 assert(Village.CinematicLockSeconds >= 8, "[Config.Village] verrou ≥ durée des cinématiques (8 s)")

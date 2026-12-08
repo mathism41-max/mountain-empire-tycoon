@@ -77,6 +77,7 @@ type Train = {
 	stopAt: number?,
 	stationX: number, -- studs (repère de la vallée) : x du centre de la gare, 0 sans gare
 	vg: number, -- dernier `vg` lu (refresh)
+	vgKnown: boolean, -- M1 (revue QA) : un `vg` numérique a déjà été lu pour cet occupant
 	watchForce: boolean, -- l'attribut de l'occupant vient de changer : comparer l'ancien et le nouveau `vg`
 	pendingForce: boolean, -- 1re étape de la gare achetée à l'instant : arrivée spéciale à programmer
 	forcedAt: number?, -- départ de l'arrivée spéciale (heure du serveur) ; nil : horaire normal
@@ -218,6 +219,7 @@ local function buildTrain(index: number): Train
 		stopAt = nil,
 		stationX = 0,
 		vg = 0,
+		vgKnown = false,
 		watchForce = false,
 		pendingForce = false,
 		forcedAt = nil,
@@ -272,6 +274,7 @@ local function bindOwner(train: Train)
 			end)
 		end
 		train.watchForce = false -- nouvel occupant : pas d'arrivée spéciale
+		train.vgKnown = false
 	end
 	train.dirty = true
 end
@@ -282,6 +285,11 @@ local function refresh(train: Train)
 	local owner = train.owner
 	local raw = if owner then owner:GetAttribute(PATTR.VillageState) else nil
 	local vg = if typeof(raw) == "number" then raw else 0
+	-- M1 (revue QA) : la 1re valeur publiée (connexion, nil -> vg) n'est pas un achat : pas d'arrivée spéciale.
+	if not train.vgKnown then
+		train.watchForce = false
+	end
+	train.vgKnown = typeof(raw) == "number"
 	local count = VillageRules.TrainCars(vg, TRAIN.CarsBase, TRAIN.CarsAfterPlate)
 	local length = trainLength(train, count)
 	-- Trajet : tête partie de +X (train entier caché derrière la façade est), jusqu'à -X (caché derrière l'ouest).

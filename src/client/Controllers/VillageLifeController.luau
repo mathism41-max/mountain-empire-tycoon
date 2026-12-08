@@ -20,9 +20,12 @@
 -- - Maisons : au réveil, volets ouverts, congère cachée, vitres allumées, 1 lumière (repère `Lights_2`), fumée.
 --   Maison de Mamie Jo (Life.GrandmaHouse, lot 3) : une seule fenêtre en lueur dès le début (lumière faible sur
 --   `Lights_2`, ou petit carreau chaud en greybox), sans fumée ni volets ; 0 octet, rien côté serveur.
--- - Budgets PAR VALLÉE (§10) : au plus MaxLights PointLight (sans ombre, portée LightRange) et MaxEmitters émetteurs
---   (SmokeRate particules/s) créés ici ; au-delà, l'effet garde sa lueur (néon) sans lumière ni fumée. Lumières
---   coupées au-delà de LightsCutStuds de la caméra, fumée au-delà de ParticlesCutStuds (contrôle toutes les secondes).
+-- - Budgets PAR VALLÉE (§10) : au plus MaxLights PointLight (sans ombre, portée LightRange), répartis par quotas
+--   (Life.LightQuota : étapes, lampadaires, maisons, sapin, Mamie Jo), lumières des modèles de l'Art COMPRISES (une
+--   seule gardée par étape, les autres éteintes), et MaxEmitters émetteurs (SmokeRate particules/s) ; au-delà, l'effet
+--   garde sa lueur (néon) sans lumière ni fumée. Budget rendu à la destruction (purge des effets morts avant tout
+--   refus, et chaque seconde). Lumières coupées au-delà de LightsCutStuds de la caméra, fumée au-delà de
+--   ParticlesCutStuds (contrôle toutes les secondes).
 -- - Voyageurs : à l'arrêt du train (front montant ; jamais avant la 1re étape de la gare : VillageRules.TravellersAtStop),
 --   si la caméra est à moins de Travellers.CutStuds de la gare, min(Max, Base + étapes de la gare) silhouettes (2
 --   pièces, ni collision ni requête) descendent sur le quai (repères `Alight_*` de l'Art), sortent par l'escalier ou
@@ -76,14 +79,16 @@ local LEA_NAME = "StaffFigure_Tickets" -- Léa au guichet (CounterService, seule
 local LEA_AFTER_SECONDS = 20 -- bulle au moins 20 s après la cinématique (CINEMATIQUES_VILLAGE §1.3, §2.3)
 local LEA_WAIT_MAX = 180 -- facultative : abandonnée sans moment calme en 3 min
 local LEA_SHOW_SECONDS = 5
-local COMPLETE_DELAY = Village.AppearSeconds + 1.5 -- après la « sortie de neige », l'enseigne et les volets (+1,2 s)
+local COMPLETE_DELAY = Village.AppearSeconds + 2.5 -- M5 : après la « sortie de neige », l'enseigne, les volets et la fumée (+2,2 s)
 
 local player = Players.LocalPlayer
 
 export type Milestone = "Open" | "Complete"
 
-type Budget = { lights: number, emitters: number }
-type Effect = { inst: Light | ParticleEmitter, budget: Budget, light: boolean, on: boolean }
+type LightKind = "Plates" | "Lamps" | "Houses" | "Tree" | "Grandma"
+type Budget = { lights: { [string]: number }, emitters: number }
+-- kind : genre de la lumière (nil : émetteur) ; adopted : lumière d'un modèle de l'Art (jamais détruite ici).
+type Effect = { inst: Light | ParticleEmitter, budget: Budget, kind: LightKind?, on: boolean, adopted: boolean }
 type Walker = {
 	model: Model,
 	points: { Vector3 }, -- monde
@@ -127,7 +132,7 @@ end
 local function budgetOf(valley: Instance): Budget
 	local budget = budgets[valley]
 	if budget == nil then
-		budget = { lights = 0, emitters = 0 }
+		budget = { lights = {}, emitters = 0 }
 		budgets[valley] = budget
 	end
 	return budget
@@ -256,7 +261,7 @@ end
 local function apply(effect: Effect)
 	local parent = effect.inst.Parent
 	local at = if parent then worldPosition(parent) else nil
-	local cut = if effect.light then LIFE.LightsCutStuds else LIFE.ParticlesCutStuds
+	local cut = if effect.kind then LIFE.LightsCutStuds else LIFE.ParticlesCutStuds
 	local near = false
 	if eye and at then
 		near = (eye - at).Magnitude <= cut
@@ -264,12 +269,87 @@ local function apply(effect: Effect)
 	effect.inst.Enabled = effect.on and near
 end
 
-local function addLight(valley: Instance, parent: Instance, on: boolean): Effect?
+-- Retire un effet de la liste et rend son budget (sans rien détruire).
+local function release(k: number)
+	local effect = effects[k]
+	local kind = effect.kind
+	if kind then
+		effect.budget.lights[kind] = math.max(0, (effect.budget.lights[kind] or 0) - 1)
+	else
+		effect.budget.emitters = math.max(0, effect.budget.emitters - 1)
+	end
+	table.remove(effects, k)
+end
+
+-- A2 (revue QA) : effets détruits ou sortis du monde (reconstruction après « Déplacer », streaming) : budget rendu.
+local function purgeDead()
+	for k = #effects, 1, -1 do
+		if not effects[k].inst:IsDescendantOf(Workspace) then
+			release(k)
+		end
+	end
+end
+
+-- Détruit un effet créé ici et rend son budget tout de suite.
+local function removeEffect(effect: Effect)
+	local k = table.find(effects, effect)
+	if k then
+		release(k)
+	end
+	if not effect.adopted then
+		effect.inst:Destroy()
+	end
+end
+
+local function lightRoom(budget: Budget, kind: LightKind): boolean
+	local quota = (LIFE.LightQuota :: any)[kind] or 0
+	if (budget.lights[kind] or 0) < quota then
+		return true
+	end
+	purgeDead()
+	return (budget.lights[kind] or 0) < quota
+end
+
+-- Lumières déjà présentes dans un modèle de l'Art (hors pièces locales).
+local function artLights(model: Instance): { Light }
+	local list: { Light } = {}
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("Light") and not isMine(descendant) then
+			table.insert(list, descendant)
+		end
+	end
+	return list
+end
+
+-- M2 (revue QA) : la 1re lumière du modèle de l'Art est comptée dans le quota (et coupée à distance), les autres
+-- sont éteintes. Renvoie l'effet adopté (nil si aucune ou quota plein).
+local function adoptArtLights(model: Instance, valley: Instance, on: boolean, kind: LightKind): (Effect?, number)
+	local own = artLights(model)
+	local adopted: Effect? = nil
+	for k, light in own do
+		if k == 1 then
+			local budget = budgetOf(valley)
+			if lightRoom(budget, kind) then
+				budget.lights[kind] = (budget.lights[kind] or 0) + 1
+				local effect: Effect = { inst = light, budget = budget, kind = kind, on = on, adopted = true }
+				table.insert(effects, effect)
+				apply(effect)
+				adopted = effect
+			end
+		end
+		if adopted == nil or k > 1 then
+			light.Enabled = false
+		end
+	end
+	return adopted, #own
+end
+
+local function addLight(valley: Instance, parent: Instance, on: boolean, kind: LightKind): Effect?
 	local budget = budgetOf(valley)
-	if budget.lights >= LIFE.MaxLights then
+	if not lightRoom(budget, kind) then
 		return nil
 	end
-	budget.lights += 1
+	budget.lights[kind] = (budget.lights[kind] or 0) + 1
 	local light = Instance.new("PointLight")
 	light.Name = PREFIX .. "Light"
 	light.Color = LIFE.WarmColor
@@ -278,7 +358,7 @@ local function addLight(valley: Instance, parent: Instance, on: boolean): Effect
 	light.Shadows = false
 	light.Enabled = false
 	light.Parent = parent
-	local effect: Effect = { inst = light, budget = budget, light = true, on = on }
+	local effect: Effect = { inst = light, budget = budget, kind = kind, on = on, adopted = false }
 	table.insert(effects, effect)
 	apply(effect)
 	return effect
@@ -287,7 +367,10 @@ end
 local function addSmoke(valley: Instance, parent: Instance, on: boolean): Effect?
 	local budget = budgetOf(valley)
 	if budget.emitters >= LIFE.MaxEmitters then
-		return nil
+		purgeDead()
+		if budget.emitters >= LIFE.MaxEmitters then
+			return nil
+		end
 	end
 	budget.emitters += 1
 	local emitter = Instance.new("ParticleEmitter")
@@ -307,7 +390,7 @@ local function addSmoke(valley: Instance, parent: Instance, on: boolean): Effect
 	emitter.EmissionDirection = Enum.NormalId.Top
 	emitter.Enabled = false
 	emitter.Parent = parent
-	local effect: Effect = { inst = emitter, budget = budget, light = false, on = on }
+	local effect: Effect = { inst = emitter, budget = budget, kind = nil, on = on, adopted = false }
 	table.insert(effects, effect)
 	apply(effect)
 	return effect
@@ -325,18 +408,9 @@ local function cullTick()
 	local camera = Workspace.CurrentCamera
 	eye = if camera then camera.CFrame.Position else nil
 	calm = reducedMotion()
-	for k = #effects, 1, -1 do
-		local effect = effects[k]
-		if not effect.inst:IsDescendantOf(Workspace) then
-			if effect.light then
-				effect.budget.lights -= 1
-			else
-				effect.budget.emitters -= 1
-			end
-			table.remove(effects, k)
-		else
-			apply(effect)
-		end
+	purgeDead()
+	for _, effect in effects do
+		apply(effect)
 	end
 end
 
@@ -550,12 +624,17 @@ end
 -- ===== Fenêtres chaudes et fumée =====
 
 local function setupWarm(model: Model, valley: Instance)
+	-- M2 : une seule lumière par étape (1er repère `Lights_*` ; les autres restent en néon).
 	local lights = anchors(model, "Lights_")
+	table.sort(lights, function(a: Instance, b: Instance): boolean
+		return a.Name < b.Name
+	end)
 	if #lights > 0 then
 		for _, anchor in lights do
 			local parent = holder(anchor)
 			if parent then
-				addLight(valley, parent, true)
+				addLight(valley, parent, true, "Plates")
+				break
 			end
 		end
 		return
@@ -589,12 +668,12 @@ local function setupWarm(model: Model, valley: Instance)
 			true,
 			model
 		)
-		addLight(valley, strip, true)
+		addLight(valley, strip, true, "Plates")
 		return
 	end
 	local attachment = attachAt(model, (at * CFrame.new(0, 0, -1.5)).Position, "Warm")
 	if attachment then
-		addLight(valley, attachment, true)
+		addLight(valley, attachment, true, "Plates")
 	end
 end
 
@@ -667,6 +746,9 @@ local function setupLamps(model: Model, valley: Instance, fresh: boolean, delay:
 	for _, child in model:GetChildren() do
 		local k = lampIndex(child.Name)
 		if k then
+			for _, own in artLights(child) do
+				own.Enabled = false -- M2 : lumières de lampadaire au quota Lamps seulement (les nôtres)
+			end
 			local bulbs = bulbsOf(child)
 			if fresh then
 				setBulbs(bulbs, false)
@@ -676,7 +758,7 @@ local function setupLamps(model: Model, valley: Instance, fresh: boolean, delay:
 				local lightAnchor = anchors(child, "Lights_")[1]
 				local parent = if lightAnchor then holder(lightAnchor) elseif bulbs[1] then bulbs[1].part else nil
 				if parent then
-					light = addLight(valley, parent, not fresh)
+					light = addLight(valley, parent, not fresh, "Lamps")
 				end
 			end
 			table.insert(lamps, { k = k, bulbs = bulbs, light = light })
@@ -735,7 +817,10 @@ local function setupTree(model: Model, valley: Instance, fresh: boolean, delay: 
 		star = top
 	end
 	local glowParent: BasePart? = star or garland[#garland] or largestPart(model)
-	local glow = if glowParent then addLight(valley, glowParent, not fresh) else nil
+	for _, own in artLights(model) do
+		own.Enabled = false -- M2 : une seule lumière pour le sapin (la nôtre)
+	end
+	local glow = if glowParent then addLight(valley, glowParent, not fresh, "Tree") else nil
 	if not fresh then
 		return
 	end
@@ -811,6 +896,8 @@ local function setupPlate(model: Model, valley: Instance)
 			table.insert(garland, { part = part, color = part.Color, material = part.Material })
 		end
 	end
+	-- M2 : lumière du modèle de l'Art comptée (une par étape) ; sans elle, la nôtre (setupWarm).
+	local artLight, artCount = adoptArtLights(model, valley, not fresh, "Plates")
 	if fresh then
 		setShutters(model, false)
 		setBulbs(garland, false)
@@ -827,7 +914,8 @@ local function setupPlate(model: Model, valley: Instance)
 		setGlass(model, true)
 		setBulbs(garland, true)
 		setState(model, "Open")
-		if LIFE.Warm[id] then
+		setOn(artLight, true)
+		if LIFE.Warm[id] and artCount == 0 then
 			setupWarm(model, valley)
 		end
 	end)
@@ -873,7 +961,7 @@ local function watchHouse(model: Model, valley: Instance)
 			smoke = setupSmoke(model, valley)
 		elseif not awake and #smoke > 0 then
 			for _, effect in smoke do
-				effect.inst:Destroy() -- budget rendu au prochain contrôle
+				removeEffect(effect) -- budget rendu tout de suite
 			end
 			smoke = {}
 		end
@@ -883,9 +971,9 @@ local function watchHouse(model: Model, valley: Instance)
 		if want and light == nil then
 			local mark = anchors(model, "Lights_2")[1]
 			local parent = if mark then holder(mark) else pane or model:FindFirstChild("Windows", true)
-			light = if parent then addLight(valley, parent, true) else nil
+			light = if parent then addLight(valley, parent, true, if grandma then "Grandma" else "Houses") else nil
 		elseif not want and light then
-			light.inst:Destroy()
+			removeEffect(light)
 			light = nil
 		end
 		local inst = if light then light.inst else nil
@@ -1234,7 +1322,9 @@ end
 function VillageLifeController.GetDebug(): { [string]: any }
 	local lights, emitters, travellers = 0, 0, 0
 	for _, budget in budgets do
-		lights += budget.lights
+		for _, n in budget.lights do
+			lights += n
+		end
 		emitters += budget.emitters
 	end
 	for _, list in walkers do
