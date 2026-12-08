@@ -126,6 +126,7 @@ local skiersText: TextLabel
 local skiersDelta: TextLabel
 local boostLabels: { [string]: TextLabel } = {}
 local boostGifts: { [string]: Frame } = {}
+local guideChip: Frame? = nil -- lot V1-G : « Le Guide des Neiges est dans ta station » (attribut GuideVisitLeft)
 local board: Frame
 local boardTitle: TextLabel
 local boardTrack: Frame
@@ -440,6 +441,21 @@ local function refreshGiftDot()
 	RefonteKit.SetDot(tiles.Gift, if known and readyAt <= RefonteView.ServerNow() then 1 else 0)
 end
 
+-- ===== Guide des Neiges : ligne discrète pendant la visite (lot V1-G, CONTENU_V1 §3.10) =====
+
+-- Visible tant que le serveur dit qu'une visite est en cours (GuideVisitLeft > 0 : ne bouge pas station fermée).
+local function refreshGuide()
+	local chip = guideChip
+	if chip == nil then
+		return
+	end
+	local left = player:GetAttribute(ATTR.GuideVisitLeft)
+	chip.Visible = player:GetAttribute(ATTR.DataState) == "Loaded"
+		and typeof(left) == "number"
+		and left == left
+		and left > 0
+end
+
 -- ===== Message d'une ligne (≤ 30 caractères, 2,5 s) : vue de la file unique UI/Notices =====
 
 -- Une seule file pour tout l'écran (UI/Notices) : ce module ne fait qu'afficher le message choisi, sous la carte
@@ -591,6 +607,33 @@ local function build(playerGui: Instance)
 		TextColor3 = C.Pine,
 		Visible = false,
 	}, 24)
+
+	-- Lot V1-G : ligne discrète « Le Guide des Neiges est dans ta station » pendant la visite de l'inspecteur (3 min de
+	-- station ouverte). À droite de la colonne d'icônes, au-dessus des skieurs : ni l'invite du bas ni la planche du haut.
+	-- Flocon + deux lignes de 20 px : lisible à 2-3 m, jamais sélectionnable, aucune touche.
+	local guide = Components.panel(parent, {
+		Name = "GuideVisit",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, MARGIN_X + TILE + 14, 1, -(MARGIN_Y + 72 + 10 + 44 + 10)),
+		Size = UDim2.fromOffset(300, 56),
+		BackgroundTransparency = 0.25,
+		Visible = false,
+	})
+	Components.stroke(guide, C.Glacier, 2, "Glacier")
+	Icons.Make(guide, "Flake", {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 10, 0.5, 0),
+		Size = UDim2.fromOffset(36, 36),
+	})
+	Components.label(guide, {
+		Name = "Text",
+		Position = UDim2.fromOffset(56, 4),
+		Size = UDim2.new(1, -66, 1, -8),
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.Frost,
+		Text = Strings.SnowGuide.Visit,
+	}, 20)
+	guideChip = guide
 
 	-- Plus de pastilles de boosts actifs en bas (elles passaient sous l'invite, constat 3) : la tuile du boost à droite
 	-- porte l'anneau doré et le minuteur.
@@ -941,7 +984,10 @@ function RefonteHud.Init(dependencies: Deps)
 
 	local watched: { [string]: () -> () } = {
 		[ATTR.Cents] = refreshBalance,
-		[ATTR.DataState] = refreshBalance, -- point de départ des gains (aucun « +x € » au chargement)
+		[ATTR.DataState] = function() -- point de départ des gains (aucun « +x € » au chargement) ; ligne du Guide
+			refreshBalance()
+			refreshGuide()
+		end,
 		[ATTR.SkiersPresent] = refreshSkiers,
 		[ATTR.VisitorCount] = refreshSkiers,
 		[ATTR.Level] = refreshLevel,
@@ -959,6 +1005,7 @@ function RefonteHud.Init(dependencies: Deps)
 		[ATTR.SpeedEndsAt] = refreshBoosts,
 		[ATTR.DailyReadyAt] = refreshGiftDot,
 		[ATTR.DailyNextDay] = refreshBoosts, -- « Cadeau jour 6 » d'un boost épuisé
+		[ATTR.GuideVisitLeft] = refreshGuide, -- lot V1-G : visite du Guide des Neiges en cours
 	}
 	for name, refresh in watched do
 		player:GetAttributeChangedSignal(name):Connect(refresh)
@@ -973,6 +1020,7 @@ function RefonteHud.Init(dependencies: Deps)
 	refreshBoosts()
 	refreshGiftDot()
 	refreshKeys()
+	refreshGuide()
 	Components.connect(deps.input, "DeviceChanged", refreshKeys)
 	for _, key in { "Gift", "Journal", "Station", "Settings", "Party", "Speed" } do
 		introduce(key)

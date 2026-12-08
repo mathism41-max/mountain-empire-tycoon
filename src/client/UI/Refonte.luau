@@ -30,6 +30,8 @@
 -- - Cadeau du jour (retour du 2026-12-07) : ouvert tout seul une fois par session, après la cinématique d'arrivée
 --   (CinematicController.IsArrivalDone), après le 1er bouton acheté au premier lancement et la fin de son effet
 --   (DailyRules.ShouldAutoOpen) ; ensuite, badge seulement. ProgressEvent « Coin » : pièce des employés (CounterPrompt).
+-- - Guide des Neiges (lot V1-G, ui-ux 2026-12-08) : UI/GuideCard (carte de fin de visite, Remote Notice « GuideVisit »,
+--   file UI/Notices) ; ligne « dans ta station » dans UI/RefonteHud ; ligne du journal dans UI/StoryJournal.
 -- - Carte de retour (DEC-066, lot V1-1, ui-ux 2026-12-08) : UI/OfflineCard (écouteur de la Remote Notice « OfflineIncome »,
 --   repli par les attributs OfflineIncomeCents / Minutes) ; ouverte une fois par session par tryOfflineCard, avant le cadeau
 --   du jour, après la cinématique d'arrivée ; fermée si une cinématique démarre (elle revient après).
@@ -65,6 +67,7 @@ local DailyGift = require(script.Parent:WaitForChild("DailyGift"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local MarcelLine = require(script.Parent:WaitForChild("MarcelLine"))
 local Notices = require(script.Parent:WaitForChild("Notices"))
+local GuideCard = require(script.Parent:WaitForChild("GuideCard"))
 local OfflineCard = require(script.Parent:WaitForChild("OfflineCard"))
 local PadGuide = require(script.Parent:WaitForChild("PadGuide"))
 local RefonteHud = require(script.Parent:WaitForChild("RefonteHud"))
@@ -599,6 +602,11 @@ function Refonte.Init(dependencies: Deps)
 	DailyGift.Init(common :: any)
 	OfflineCard.Init({
 		input = deps.input,
+		getUiScalePreference = deps.getUiScalePreference,
+		uiScaleChanged = deps.uiScaleChanged,
+	})
+	-- Lot V1-G : carte de fin de visite du Guide des Neiges (Remote Notice « GuideVisit », file UI/Notices).
+	GuideCard.Init({
 		getUiScalePreference = deps.getUiScalePreference,
 		uiScaleChanged = deps.uiScaleChanged,
 	})

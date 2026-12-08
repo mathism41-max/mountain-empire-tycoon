@@ -337,8 +337,7 @@ local function createView(info: RefonteView.PadInfo): PadView
 end
 
 local function conditionText(condition: string): string
-	local value = (S.Pads.Condition :: any)[condition]
-	return if typeof(value) == "string" then value else S.Pads.Condition.Requires
+	return Strings.PadCondition(condition)
 end
 
 -- ===== Plaque de l'Art : anneau, bois et lanterne colorés localement (PadRules.RingLook) =====

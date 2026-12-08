@@ -1520,12 +1520,17 @@ Strings.Refonte = table.freeze({
 		-- Bouton apparu sous les pieds (marche désarmée, relecture ui-ux constat 11) : {key} = touche d'achat.
 		StepOff = "{key} ou fais un pas",
 		KeyName = table.freeze({ Gamepad = "Carré", KeyboardMouse = "E", Touch = "Acheter" }),
+		-- Modèles des conditions V1 sans texte propre (Strings.PadCondition) : « 6 000 clients », « 4 flocons du Guide ».
+		ClientsCount = "{n} clients",
+		GuideFlakes = "{n} flocons du Guide",
 		-- Clients<n> : plaque V1 grise jusqu'au n-ième client accueilli (Types/V1.V1Condition, CONTENU_V1 §3.2).
 		Condition = table.freeze({
 			Stars1 = "★",
 			Stars2 = "★★",
 			Stars3 = "★★★",
 			Clients1500 = "1 500 clients",
+			-- Lot V1-G : l'hôtel attend 3 flocons du Guide des Neiges (Strings.PadCondition gère aussi les autres n).
+			NeedsGuideFlakes3 = "3 flocons du Guide",
 			Requires = "Bientôt",
 		}),
 		-- Noms courts (≤ 24 caractères) des 43 boutons de Config/EconomyProgression.Pads (repli : l'identifiant).
@@ -2350,9 +2355,13 @@ Strings.V1 = deepFreeze({
 	NewGoal = "Nouvel objectif : {text} (prime {amount})",
 	-- Plaque grise refusée : ce qu'il faut faire (Locked), selon V1Condition.
 	NeedClients = "Pas encore : accueille {count} clients pour débloquer cette plaque.",
+	-- Autre nombre de flocons (« GuideFlakes<n> » sans texte propre).
+	NeedGuideFlakes = "Pas encore : obtiens {n} flocons du Guide des Neiges pour débloquer cette plaque.",
 	Needs = {
 		NeedsChairlift = "Pas encore : répare d'abord le télésiège d'Émile.",
 		NeedsSchoolOpen = "Pas encore : ouvre d'abord ton école de ski.",
+		-- Lot V1-G (DEC-067 point 2) : l'hôtel demande 3 flocons du Guide des Neiges (meilleur niveau atteint).
+		NeedsGuideFlakes3 = "Pas encore : obtiens 3 flocons du Guide des Neiges pour débloquer l'hôtel.",
 	},
 	-- Carte « Objectifs de la station » du journal (UI/StoryJournal).
 	Journal = {
@@ -2363,8 +2372,55 @@ Strings.V1 = deepFreeze({
 		SchoolHelp = "Les plaques de l'école sont au front de neige : marche dessus pour acheter.",
 		SchoolDone = "École ouverte : les élèves skient sur le terrain des débutants.",
 		ThirdSlopeHelp = "Trace-la depuis le menu Construire, en partant du télésiège.",
+		-- Lot V1-G : ligne du Guide des Neiges (seulement après sa 1re visite).
+		GuideBest = "Guide des Neiges : meilleur niveau {n} / 5",
+		GuideHelp = "Il repasse de temps en temps : soigne la neige, les remontées, l'accueil, le repas et le décor.",
 	},
 })
+
+-- Guide des Neiges, version simple (lot V1-G, DEC-066 point 5, DEC-067 ; CONTENU_V1 §3.10 ; Types/V1.GuideVisitNotice).
+-- Écrans : UI/GuideCard (carte de fin de visite), UI/RefonteHud (ligne « dans ta station »), UI/StoryJournal (ligne du
+-- journal). Les conseils sont dits par Marcel (docs/narrative/CHAPITRE_04_GUIDE_DES_NEIGES.md, « Conseils de Marcel »).
+Strings.SnowGuide = deepFreeze({
+	-- Ligne discrète du HUD, tant que la visite est en cours (attribut GuideVisitLeft > 0).
+	Visit = "Le Guide des Neiges est dans ta station",
+	-- Carte de fin de visite : 4 s ; palier de 8 s quand le meilleur niveau monte.
+	Title = "Le Guide des Neiges : {flakes}",
+	Raised = "Le Guide des Neiges t'a noté !",
+	Score = "{score} / 100",
+	ScoreRaised = "{flakes} · {score} / 100",
+	Cell = "{n} / 20",
+	Lowest = "À soigner",
+	Marcel = "Marcel : « {tip} »",
+	-- 1re visite (previous = 0) : toujours 1 flocon.
+	First = "C'est sa première visite : voici ton premier flocon. Il repassera, et la note peut monter !",
+	Prime = "Prime du Guide : {amount}",
+	-- Nom court d'un critère (clé = Types/V1.GuideCriterion), 12 caractères au plus.
+	Criteria = {
+		Slopes = "Pistes",
+		Lifts = "Remontées",
+		Welcome = "Accueil",
+		Food = "Restauration",
+		Beauty = "Beauté",
+	},
+	-- Conseil de Marcel sur le critère le plus bas : une phrase, aucun chiffre.
+	Tips = {
+		Slopes = "L'inspecteur regarde la neige de près. Un petit coup de dameuse, cette nuit ?",
+		Lifts = "Il n'aime pas les files d'attente. Améliore tes remontées !",
+		Welcome = "Il compte les sourires à la location. Soigne l'accueil !",
+		Food = "Un chocolat chaud, ça compte aussi pour le Guide.",
+		Beauty = "Quelques sapins, un banc, des lanternes… Le Guide aime les jolies stations.",
+	},
+	-- Flocons : singulier pour 0 et 1 (« 1 flocon », « 3 flocons »).
+	Flake = "{n} flocon",
+	Flakes = "{n} flocons",
+})
+
+-- « 3 flocons », « 1 flocon » (note du Guide des Neiges).
+function Strings.GuideFlakes(n: number): string
+	local count = math.floor(n)
+	return Strings.Fill(if count > 1 then Strings.SnowGuide.Flakes else Strings.SnowGuide.Flake, { n = count })
+end
 
 -- « 1500 » -> « 1 500 » (espace entre les milliers, comme Utilities/Format.Money).
 local function groupDigits(digits: string): string
@@ -2385,11 +2441,33 @@ function Strings.V1Locked(condition: string?): string
 	if typeof(own) == "string" then
 		return own
 	end
+	local flakes = if condition then string.match(condition, "^NeedsGuideFlakes(%d+)$") else nil
+	if flakes then
+		return Strings.Fill(Strings.V1.NeedGuideFlakes, { n = flakes })
+	end
 	local count = if condition then string.match(condition, "^Clients(%d+)$") else nil
 	if count then
 		return Strings.Fill(Strings.V1.NeedClients, { count = groupDigits(count) })
 	end
 	return Strings.RefonteError("Locked")
+end
+
+-- Texte court d'une plaque grise (ligne d'état) : « 1 500 clients », « 3 flocons du Guide », « Bientôt » (inconnue).
+function Strings.PadCondition(condition: string?): string
+	local conditions = Strings.Refonte.Pads.Condition
+	local own = if condition then (conditions :: any)[condition] else nil
+	if typeof(own) == "string" then
+		return own
+	end
+	local flakes = if condition then string.match(condition, "^NeedsGuideFlakes(%d+)$") else nil
+	if flakes then
+		return Strings.Fill(Strings.Refonte.Pads.GuideFlakes, { n = flakes })
+	end
+	local count = if condition then string.match(condition, "^Clients(%d+)$") else nil
+	if count then
+		return Strings.Fill(Strings.Refonte.Pads.ClientsCount, { n = groupDigits(count) })
+	end
+	return conditions.Requires
 end
 
 -- Nom court d'un bouton au sol (repli : l'identifiant).

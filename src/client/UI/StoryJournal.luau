@@ -18,6 +18,8 @@
 --   la découverte du replat (secret, D9) ; prochaine étape et son prix ; « Y aller » est dans Ma station.
 -- - Contenu V1 (lot V1-2, 2026-12-08) : carte « Objectifs de la station » (3e piste après la pose du télésiège ; école de ski
 --   dès la 1re plaque, prime et prochaine étape), lue dans ThirdSlopeGoal, V1State et Config/Economy.Objectives.
+--   Lot V1-G (2026-12-08) : une ligne « Guide des Neiges : meilleur niveau n / 5 » (attribut BestFlakes), seulement
+--   après la 1re visite.
 --
 -- API (branchement par le Lead Luau, UiController ; docs/ui/PHASE3_UI_HISTOIRE.md §7) :
 --   StoryJournal.Init(deps: Deps)
@@ -368,7 +370,12 @@ local function fillV1(frame: ScrollingFrame)
 	local owned = if typeof(v1) == "number" then V1Rules.StepsOwned(v1, "School") else 0
 	local slope = if goal == "Open" or goal == "Done" then objectiveSpec("ThirdSlope") else nil
 	local school = if owned > 0 then objectiveSpec("OpenSkiSchool") else nil
-	if slope == nil and school == nil then
+	-- Lot V1-G : le Guide des Neiges n'apparaît qu'après sa 1re visite (BestFlakes > 0).
+	local bestValue = player:GetAttribute(ATTR.BestFlakes)
+	local best = if typeof(bestValue) == "number" and bestValue == bestValue
+		then math.clamp(math.floor(bestValue), 0, 5)
+		else 0
+	if slope == nil and school == nil and best <= 0 then
 		return
 	end
 	local box = card(frame)
@@ -408,6 +415,11 @@ local function fillV1(frame: ScrollingFrame)
 			text(box, Strings.Fill(T.Prime, { amount = Format.Money(school.reward) }), 18, C.Frost)
 			text(box, T.SchoolHelp, 18, C.Frost)
 		end
+	end
+	if best > 0 then
+		-- Meilleur niveau atteint (jamais la note du moment) : le chiffre dit tout, la couleur n'est qu'un renfort.
+		text(box, Strings.Fill(T.GuideBest, { n = best }), 20, if best >= 5 then C.Pine else C.Glacier)
+		text(box, T.GuideHelp, 18, C.Frost)
 	end
 end
 
@@ -824,6 +836,7 @@ function StoryJournal.Init(dependencies: Deps)
 	player:GetAttributeChangedSignal(ATTR.VillageState):Connect(StoryJournal.Refresh)
 	player:GetAttributeChangedSignal(ATTR.V1State):Connect(StoryJournal.Refresh)
 	player:GetAttributeChangedSignal(ATTR.ThirdSlopeGoal):Connect(StoryJournal.Refresh)
+	player:GetAttributeChangedSignal(ATTR.BestFlakes):Connect(StoryJournal.Refresh) -- lot V1-G : ligne du Guide
 	player:GetAttributeChangedSignal(ATTR.ObjectivesDone):Connect(StoryJournal.Refresh)
 end
 
