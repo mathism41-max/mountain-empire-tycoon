@@ -21,3 +21,14 @@ Statut : **envoyés sur Roblox** (14 envois Open Cloud, type Model, créateur 12
 - Contrôle visuel : j'ai empilé les étapes de chaque bâtiment sur un même pivot, dans un aperçu temporaire aujourd'hui supprimé. L'école, le bar, la cabane (sur ses pins) et l'hôtel s'affichent sans trou.
 - **Reste pour le code (V1-4)** : la grue et les pièces `*_Worksite_*` de l'hôtel restent visibles quand les 3 étapes sont posées. Le code doit les cacher à l'étape 3, comme le prévoit la fiche de l'hôtel.
 - Non vérifié en jeu : le branchement de ces modèles sur les plaques, que les lots V1-2 à V1-4 doivent faire.
+
+## Niveaux 2 de l'école et de l'hôtel (2026-12-08, statut : **importé dans Studio**, place v287)
+
+| Modèle | Asset |
+|---|---|
+| MET_School_Annex_1 / 2 | 132972832162617 / 102701593496725 |
+| MET_Hotel_Annex_1 / 2 | 83849584312111 / 132547843246487 |
+
+- 4 envois Open Cloud (Model, « Approved »), `insert_asset` puis `FinishImport` : tailles exactes (40 × 17 × 28 et 48 × 42 × 36 studs), nombre de MeshParts conforme, lien de package retiré, demi-tour retiré (contrôle visuel à faire en jeu).
+- Finitions `finish_v1_school_l2_studio.luau` et `finish_v1_hotel_l2_studio.luau` passées sans erreur (dossier Rojo temporaire retiré) : Colliders et Markers présents, SurfaceAppearance 1 / 4 / 3 / 4.
+- Non vérifié en jeu : l'aspect des annexes posées par les plaques du lot V1-6.
