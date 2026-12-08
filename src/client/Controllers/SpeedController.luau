@@ -18,6 +18,7 @@
 --   SpeedController.IsOn(): boolean                    -- état du serveur (×2 du début actif)
 --   SpeedController.IsAvailable(): boolean             -- encore disponible (outil pas débloqué)
 --   SpeedController.Changed : Signal<(on: boolean, available: boolean)>
+--   SpeedController.SetInputGate(gate: (() -> boolean)?) -- porte de la touche (UI/Refonte, ajout ui-ux U1-UI-2)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -43,6 +44,14 @@ local PENDING_SECONDS = 2 -- au-delà, une demande sans réponse (refusée, jet�
 
 local pending: boolean? = nil -- demande envoyée, pas encore reflétée par l'attribut du serveur
 local lastSentAt = -math.huge
+-- Porte de la touche SpeedToggle (ajout ui-ux, lot U1-UI-2, à relire par le Lead) : posée par UI/Refonte
+-- (Refonte.CanToggleSpeed) ; faux = touche ignorée (cinématique, fenêtre de la refonte dont le carrousel qui lit aussi
+-- L1, Paramètres, gel, construction, dameuse). Absente : comportement d'origine.
+local inputGate: (() -> boolean)? = nil
+
+function SpeedController.SetInputGate(gate: (() -> boolean)?)
+	inputGate = gate
+end
 
 function SpeedController.IsOn(): boolean
 	return player:GetAttribute(ATTR.EarlySpeedOn) == true
@@ -87,6 +96,10 @@ function SpeedController.Start()
 	local action = InputController.GetAction("SpeedToggle")
 	if action then
 		action.Pressed:Connect(function()
+			local gate = inputGate
+			if gate ~= nil and not gate() then
+				return
+			end
 			SpeedController.Toggle()
 		end)
 	end

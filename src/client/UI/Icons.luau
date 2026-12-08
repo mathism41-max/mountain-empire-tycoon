@@ -72,6 +72,24 @@ local ICONS: { [string]: IconSpec } = {
 	OldSignGreen = icon("📋"),
 	OldSignBlue = icon("📋"),
 	OldStation = icon("🏠"), -- 🏚 à risque (constat 4) ; image dessinée à venir
+	-- Lot U1-UI-2 (retour des testeurs, DEC-073 point 7 : « petites icônes affichées par une étoile ») : genres de décor
+	-- du plateau « Construire » (cartes du Décor) et des plaques d'apparence (attribut Icon = genre de l'objet), qui
+	-- n'avaient pas de clé et tombaient sur l'étoile. Glyphes DÉJÀ utilisés ailleurs dans ce module (rendus par la
+	-- police de Roblox, contrôlés sur UI/IconSheet) ; approximations à remplacer par les images de l'Art.
+	Tree = icon("🌲"), -- sapin de la vallée (genre Tree)
+	FirLarge = icon("🌲"),
+	FirSnow = icon("🎄"), -- sapin enneigé (même glyphe que VillageTree)
+	Parasol = icon("⛱\u{FE0F}"),
+	SkiRack = icon("🎿"),
+	BollardLight = icon("💡"),
+	Snowman = icon("❄\u{FE0F}"), -- ⛄ jamais contrôlé sur console : flocon en attendant l'image
+	Woodpile = icon("🔥"),
+	WelcomeArch = icon("🚪"),
+	-- Plaques d'embauche (attribut Icon = poste « Tickets » : HireTickets, SecondCounter) et pupitres d'emplacement
+	-- (famille School de l'alpha, famille Summit) : étoile avant ce lot.
+	Tickets = icon("🎫"),
+	School = icon("⛷\u{FE0F}"), -- école de ski (V1Look, plaques SchoolL2_1/2, famille School)
+	Summit = icon("🏡"), -- emplacement du grand chalet (même glyphe que Chalet)
 	Hire = icon("🙋"),
 	-- Grand chalet du sommet (DEC-059) : plaques, onglet Chalet, ligne d'objectif, invites.
 	Chalet = icon("🏡"),
@@ -133,8 +151,25 @@ local EFFECT_ICONS: { [string]: string } = {
 
 local Icons = {}
 
+-- Clés inconnues déjà signalées (Studio seulement : une ligne par clé, jamais en production).
+local warned: { [string]: boolean } = {}
+local isStudio = (function(): boolean
+	local ok, value = pcall(function(): boolean
+		return game:GetService("RunService"):IsStudio()
+	end)
+	return ok and value == true
+end)()
+
+function Icons.Has(key: string?): boolean
+	return key ~= nil and ICONS[key] ~= nil
+end
+
 function Icons.Get(key: string?): IconSpec
 	local spec = if key then ICONS[key] else nil
+	if spec == nil and key ~= nil and key ~= "" and isStudio and not warned[key] then
+		warned[key] = true
+		warn(`[Icons] clé sans pictogramme : « {key} » (étoile affichée à la place ; voir UI/Icons)`)
+	end
 	return spec or ICONS.Star
 end
 

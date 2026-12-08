@@ -283,7 +283,8 @@ Strings.Actions = table.freeze({
 	RotateFine = "maintenir : au degré",
 	-- Histoire (docs/ui/PHASE3_UI_HISTOIRE.md : action ToggleJournal proposée au Lead).
 	Journal = "journal",
-	-- DEC-061 : sprint maintenu (L3 manette, Maj gauche PC). Majuscule : MovementController s'en sert aussi comme texte
+	-- OBSOLÈTE depuis DEC-071 (plus de bouton pour courir, lot U0-A) ; gardé pour un éventuel retour. DEC-061 : sprint
+	-- maintenu (L3 manette, Maj gauche PC). Majuscule : MovementController s'en servait aussi comme texte
 	-- du bouton tactile (Strings.Touch.Sprint est la clé visée, à lire par le Lead).
 	Sprint = "Courir",
 })
@@ -306,7 +307,7 @@ Strings.Touch = table.freeze({
 	GroomerStart = "Damer",
 	-- Histoire : sur tactile, toucher la ligne de mission du HUD ouvre le journal (UI/StoryHud).
 	Journal = "Journal",
-	-- DEC-061 : bouton tactile du sprint (maintenu ; MovementController).
+	-- OBSOLÈTE depuis DEC-071 (course au joystick poussé à fond) : DEC-061, bouton tactile du sprint.
 	Sprint = "Courir",
 })
 
@@ -725,7 +726,8 @@ Strings.Onboarding = deepFreeze({
 	Keys = {
 		Upgrade = { Gamepad = "[Carré]", KeyboardMouse = "[E]", Touch = "Touche" },
 		Station = { Gamepad = "[croix haut]", KeyboardMouse = "[N]", Touch = "Icône 🌲 :" },
-		Speed = { Gamepad = "L1", KeyboardMouse = "V", Touch = "La tuile 👟" },
+		-- Speed : manette et clavier lus dans Config/InputActions (UI/SpeedTileRules, lot U1-UI-2) ; seul Touch sert.
+		Speed = { Gamepad = "L1", KeyboardMouse = "G", Touch = "La tuile 👟" },
 	},
 	-- Mini-scènes (vraies briques du jeu : icônes, pastilles, jauge, badge de niveau).
 	Scene = {
@@ -2100,10 +2102,35 @@ Strings.Refonte = table.freeze({
 			Party = "Fête ! Les skieurs dépensent ×2",
 			Speed = "Vitesse ×2 : tu cours plus vite !",
 		}),
-		-- DEC-061 : astuce du sprint (UI/Refonte : 2 fois par session au plus, jamais après une 1re course). {key} :
-		-- touche du sprint selon l'appareil.
-		SprintTip = "Maintiens {key} pour courir",
-		SprintKey = table.freeze({ Gamepad = "L3", KeyboardMouse = "Maj", Touch = "« Courir »" }),
+		-- Astuce de course (UI/Refonte : 2 fois par session au plus, jamais après une 1re course). DEC-071 point 3 (lot
+		-- U1-UI-2) : plus de bouton pour courir. Manette et tactile : stick (ou joystick) poussé à fond ; clavier : avance
+		-- gardée environ 0,6 s. {key} (clavier) : touche d'avance dans la disposition du joueur (Z en AZERTY, W en QWERTY).
+		SprintTip = table.freeze({
+			Gamepad = "Pousse le stick gauche à fond pour courir !",
+			KeyboardMouse = "Garde {key} enfoncée : au bout d'un instant, tu cours !",
+			Touch = "Pousse le joystick jusqu'au bord pour courir !",
+		}),
+		SprintKeyFallback = "la touche d'avance", -- disposition du clavier illisible
+		SprintTipEnglish = table.freeze({ -- traduction future (non affichée)
+			Gamepad = "Push the left stick all the way to run!",
+			KeyboardMouse = "Hold {key}: after a moment, you run!",
+			Touch = "Push the joystick to the edge to run!",
+		}),
+		-- Vitesse ×2 du début (PRISE_EN_MAIN_ULTRA §3, lot U1-UI-2) : tuile de la colonne droite, à la place du boost
+		-- « Vitesse » tant que le ×2 est disponible. {key} : « L1 », touche du clavier, ou EarlySpeedTouch en tactile.
+		EarlySpeed = "Vitesse ×2", -- nom à côté de la tuile (1re fois) et étiquette quand elle est désactivée
+		EarlySpeedBadge = "×2",
+		EarlySpeedOn = "Activée",
+		EarlySpeedFirst = "Vitesse ×2 activée. {key} pour revenir à la normale.",
+		EarlySpeedTouch = "Touche la tuile 👟",
+		EarlySpeedSkis = "Tes skis prennent le relais de la vitesse ×2 !",
+		EarlySpeedEnglish = table.freeze({ -- traduction future (non affichée)
+			EarlySpeed = "Speed ×2",
+			EarlySpeedOn = "On",
+			EarlySpeedFirst = "Speed ×2 on. {key} to go back to normal.",
+			EarlySpeedTouch = "Tap the 👟 tile",
+			EarlySpeedSkis = "Your skis take over from speed ×2!",
+		}),
 	}),
 	Prompt = table.freeze({
 		Buy = "Acheter",

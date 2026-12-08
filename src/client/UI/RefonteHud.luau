@@ -32,6 +32,13 @@
 -- - Prise en main Ultra (ui-ux, 2026-12-09, PRISE_EN_MAIN_ULTRA §2.3) : le message est une carte UI/MessageCard
 --   (famille : couleur + icône + mot ; hauteur automatique, 4 lignes ; entrée et sortie animées) ; sans durée donnée,
 --   il dure selon sa longueur (NoticeRules.DurationFor). RefonteHud.Info accepte une famille (Objective, Money…).
+-- - Vitesse ×2 du début (ui-ux, 2026-12-09, PRISE_EN_MAIN_ULTRA §3, lot U1-UI-2) : tuile 👟 + badge « ×2 » dans la case
+--   du boost « Vitesse » (BoostY(2)) tant que le ×2 est disponible (boost caché, stock gardé) ; Désactivée : cadre bois,
+--   « Vitesse ×2 » en Givre ; Activée : anneau Sapin clair, traînées fixes, « Activée » en Sapin clair ; glyphe L1 / lettre
+--   au coin (Config/InputActions). État confirmé par le serveur seulement (EarlySpeedOn / EarlySpeedAvailable, signal
+--   Changed de SpeedController). Changement : son UiConfirm + pop (activée) ou UiBack (désactivée) ; 1re activation de la
+--   session : « Vitesse ×2 activée. L1 pour revenir à la normale. » ; skis reçus : fondu vers la droite (0,4 s), message
+--   Progrès, le boost revient. Règles pures : UI/SpeedTileRules.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -53,6 +60,7 @@ local MessageCard = require(script.Parent:WaitForChild("MessageCard"))
 local Notices = require(script.Parent:WaitForChild("Notices"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
+local SpeedTileRules = require(script.Parent:WaitForChild("SpeedTileRules"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -90,6 +98,10 @@ export type Deps = {
 	onSettings: (() -> ())?,
 	onBuild: (() -> ())?, -- B6, partie 4 : tuile « Construire » (menu encadré), visible après le carnet d'Émile
 	onBoost: ((kind: string) -> ())?,
+	-- Vitesse ×2 du début (PRISE_EN_MAIN_ULTRA §3, lot U1-UI-2) : tuile touchée (Refonte.ToggleSpeed, porte comprise) et
+	-- contrôleur (Controllers/SpeedController : IsOn, IsAvailable, Changed) ; absent : attributs lus directement.
+	onSpeed: (() -> ())?,
+	speed: any?,
 	autoLevelUp: boolean?, -- vrai si aucun ProgressEvent n'arrive : le passage de niveau se déduit de l'attribut Level
 }
 
@@ -133,6 +145,13 @@ local boostLabels: { [string]: TextLabel } = {}
 local boostGifts: { [string]: Frame } = {}
 local rushChip: TextLabel? = nil -- DEC-068 : « Coup de feu 1:42 », sous les tuiles de boosts, seulement pendant l'effet
 local guideChip: Frame? = nil -- lot V1-G : « Le Guide des Neiges est dans ta station » (attribut GuideVisitLeft)
+-- Vitesse ×2 du début (lot U1-UI-2) : tuile à la place du boost « Vitesse » (même case), étiquette, traînées.
+local earlyTile: RefonteKit.IconTile? = nil
+local earlyLabel: TextLabel? = nil
+local earlyTrails: Frame? = nil
+local earlyState: SpeedTileRules.TileState? = nil -- nil : état du serveur pas encore lu (rien à fêter)
+local earlyFirstOn = false -- 1re activation de la session : message « {touche} pour revenir à la normale »
+local earlyRetiring = false -- animation de disparition en cours (skis reçus)
 local board: Frame
 local boardTitle: TextLabel
 local boardTrack: Frame
@@ -390,6 +409,12 @@ local function emptyBoostText(kind: "Party" | "Speed"): (string, boolean)
 	return Strings.Fill(S.Hud.BoostIn, { time = shortWait(wait) }), false
 end
 
+-- Vitesse ×2 du début affichée (ou en train de partir) : la tuile du boost « Vitesse » et son étiquette laissent la
+-- place (stock gardé, rien n'est consommé : PRISE_EN_MAIN_ULTRA §3.1).
+local function earlyShown(): boolean
+	return earlyState == "Off" or earlyState == "On" or earlyRetiring
+end
+
 local function refreshBoosts()
 	local stock = RefonteView.BoostStock()
 	for _, kind in BOOST_KINDS do
@@ -405,7 +430,9 @@ local function refreshBoosts()
 		else
 			label.Text, dayText = emptyBoostText(kind) -- jamais « Gratuit ×0 »
 		end
-		label.Visible = label.Text ~= ""
+		local replaced = kind == "Speed" and earlyShown()
+		tiles[kind].button.Visible = not replaced
+		label.Visible = label.Text ~= "" and not replaced
 		label.TextColor3 = if left > 0 and left <= BOOST_WARN_SECONDS
 			then C.Lantern
 			elseif available then C.Gold
@@ -460,6 +487,131 @@ local function refreshBoosts()
 	local stroke = balanceFrame:FindFirstChild("Wood") :: UIStroke?
 	if stroke then
 		stroke.Color = if RefonteView.BoostLeft("Party") > 0 then C.Gold else C.Wood
+	end
+end
+
+-- ===== Vitesse ×2 du début (PRISE_EN_MAIN_ULTRA §3, lot U1-UI-2) =====
+
+-- État CONFIRMÉ par le serveur : contrôleur s'il est là, sinon les mêmes attributs. Attribut EarlySpeedAvailable
+-- absent (serveur pas prêt) : état inconnu, tuile cachée, aucun retour (SpeedTileRules.State).
+local function readEarlySpeed(): SpeedTileRules.TileState
+	local known = player:GetAttribute(ATTR.EarlySpeedAvailable) ~= nil
+	local available = Components.call(deps.speed, "IsAvailable")
+	if typeof(available) ~= "boolean" then
+		available = player:GetAttribute(ATTR.EarlySpeedAvailable) ~= false
+	end
+	local on = Components.call(deps.speed, "IsOn")
+	if typeof(on) ~= "boolean" then
+		on = player:GetAttribute(ATTR.EarlySpeedOn) == true
+	end
+	return SpeedTileRules.State(known, available :: boolean, on :: boolean)
+end
+
+local function earlyKeyText(): string
+	return SpeedTileRules.KeyText(device(), S.Hud.EarlySpeedTouch)
+end
+
+-- Apparence selon l'état : anneau Sapin clair + traînées + « Activée » (On), cadre bois + « Vitesse ×2 » (Off).
+local function paintEarly(state: SpeedTileRules.TileState)
+	local entry, label, trails = earlyTile, earlyLabel, earlyTrails
+	if entry == nil or label == nil or trails == nil then
+		return
+	end
+	local on = state == "On"
+	local ring = entry.button:FindFirstChild("Wood") :: UIStroke?
+	if ring then
+		ring.Color = if on then C.Pine else C.Wood
+	end
+	trails.Visible = on
+	label.Text = if on then S.Hud.EarlySpeedOn else S.Hud.EarlySpeed
+	label.TextColor3 = if on then C.Pine else C.Frost
+end
+
+local function setEarlyVisible(value: boolean)
+	local entry, label = earlyTile, earlyLabel
+	if entry == nil or label == nil then
+		return
+	end
+	entry.button.Visible = value
+	label.Visible = value
+	if value then
+		entry.button.Position = UDim2.new(1, -MARGIN_X, 0, HudLayout.BoostY(2))
+		entry.button.BackgroundTransparency = Components.panelTransparency()
+	end
+end
+
+-- Skis reçus : fondu et glissement vers la droite (0,4 s), puis le boost « Vitesse » revient à sa place.
+local function retireEarly()
+	local entry = earlyTile
+	if entry == nil then
+		return
+	end
+	if Components.reducedMotion() or not visible then
+		setEarlyVisible(false)
+		refreshBoosts()
+		return
+	end
+	earlyRetiring = true
+	local info = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	local tween = TweenService:Create(entry.button, info, {
+		Position = UDim2.new(1, -MARGIN_X + 80, 0, HudLayout.BoostY(2)),
+		BackgroundTransparency = 1,
+	})
+	tween.Completed:Connect(function()
+		earlyRetiring = false
+		if earlyState == "Hidden" then
+			setEarlyVisible(false)
+		end
+		refreshBoosts()
+	end)
+	if earlyLabel then
+		(earlyLabel :: TextLabel).Visible = false
+	end
+	tween:Play()
+end
+
+-- Relu à chaque changement d'attribut (ou signal Changed du contrôleur) : affichage + retour à la pression.
+local function refreshEarlySpeed()
+	if earlyTile == nil then
+		return
+	end
+	local state = readEarlySpeed()
+	local change = SpeedTileRules.ChangeOf(earlyState, state)
+	earlyState = state
+	if state == "Hidden" then
+		if change == "Retire" then
+			retireEarly()
+			Notices.Toast(S.Hud.EarlySpeedSkis, {
+				key = "EarlySpeedSkis",
+				priority = Notices.Priority.Progress,
+				maxWait = 20,
+				kind = "Progress",
+			})
+		elseif not earlyRetiring then
+			setEarlyVisible(false)
+		end
+		refreshBoosts()
+		return
+	end
+	setEarlyVisible(true)
+	paintEarly(state)
+	refreshBoosts()
+	introduce("EarlySpeed") -- nom à côté de la tuile la 1re fois qu'elle se montre (2 s)
+	local button = (earlyTile :: RefonteKit.IconTile).button
+	if change == "On" then
+		-- Pop (pas sur la tuile si mouvements réduits : Feedback s'en charge), son, petite vibration.
+		Feedback.Play("UiConfirm", { gui = button, strength = 2 })
+		if not earlyFirstOn then
+			earlyFirstOn = true
+			Notices.Toast(Strings.Fill(S.Hud.EarlySpeedFirst, { key = earlyKeyText() }), {
+				key = "EarlySpeedFirst",
+				immediate = true,
+				kind = "Info",
+			})
+		end
+	elseif change == "Off" then
+		Feedback.Play("UiBack")
+		Feedback.Play("HudPop", { gui = button })
 	end
 end
 
@@ -721,6 +873,96 @@ local function build(playerGui: Instance)
 			Visible = false,
 		})
 		boostLabels[kind] = label
+	end
+
+	-- Vitesse ×2 du début (PRISE_EN_MAIN_ULTRA §3, lot U1-UI-2) : MÊME case que le boost « Vitesse » (BoostY(2)), qui
+	-- laisse la place tant que le ×2 est disponible : aucune mise en page nouvelle, aucun chevauchement. Glyphe et
+	-- lettre lus dans Config/InputActions (action SpeedToggle : L1 / G aujourd'hui). Toucher ou cliquer = la touche.
+	do
+		local y = HudLayout.BoostY(2)
+		local entry = RefonteKit.IconTile(parent, "Speed", SpeedTileRules.PadKeyCode(), SpeedTileRules.KeyLetter(), {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -MARGIN_X, 0, y),
+			Size = UDim2.fromOffset(TILE, TILE),
+			Visible = false,
+		})
+		entry.button.Name = "EarlySpeed"
+		entry.name.AnchorPoint = Vector2.new(1, 0.5)
+		entry.name.Position = UDim2.new(0, -12, 0.5, 0)
+		entry.name.Text = S.Hud.EarlySpeed
+		entry.button.Activated:Connect(function()
+			if deps.onSpeed then
+				deps.onSpeed()
+			end
+		end)
+		entry.button.MouseEnter:Connect(function()
+			entry.name.Visible = true
+		end)
+		entry.button.MouseLeave:Connect(function()
+			entry.name.Visible = false
+		end)
+		-- Petit badge « ×2 » (bas gauche ; la touche est en bas à droite, la pastille en haut à droite).
+		local badge = Components.label(entry.button, {
+			Name = "Times2",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.14, 0.86),
+			Size = UDim2.fromScale(0.46, 0.34),
+			BackgroundColor3 = C.NightDeep,
+			BackgroundTransparency = 0.05,
+			FontFace = Theme.Fonts.Bold,
+			TextColor3 = C.Gold,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Text = S.Hud.EarlySpeedBadge,
+			ZIndex = 3,
+		}, 18)
+		Components.corner(badge, 0.4)
+		-- Traînées de vitesse dessinées (fixes, aucune animation) à gauche du pictogramme, seulement si activée.
+		local trails = make("Frame", {
+			Name = "Trails",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromScale(0.04, 0.3),
+			Size = UDim2.fromScale(0.22, 0.4),
+			Visible = false,
+			ZIndex = 2,
+		}, entry.button) :: Frame
+		for index, width in { 0.9, 0.6, 0.9 } do
+			local line = make("Frame", {
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.fromScale(1, (index - 1) * 0.4 + 0.1),
+				Size = UDim2.new(width, 0, 0, 3),
+				BackgroundColor3 = C.Pine,
+				BackgroundTransparency = 0.15,
+				BorderSizePixel = 0,
+				ZIndex = 2,
+			}, trails)
+			Components.corner(line :: GuiObject, 0.5)
+		end
+		-- Étiquette d'une ligne sous la tuile (120 × 26, 20 px), comme celles des boosts.
+		local label = Components.label(parent, {
+			Name = "EarlySpeedState",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -MARGIN_X, 0, y + TILE + 4),
+			Size = UDim2.fromOffset(BOOST_LABEL_W, BOOST_LABEL_H),
+			BackgroundColor3 = C.NightDeep,
+			BackgroundTransparency = 0.15,
+			FontFace = Theme.Fonts.Bold,
+			TextColor3 = C.Frost,
+			TextWrapped = false,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			Text = S.Hud.EarlySpeed,
+			Visible = false,
+		}, 20)
+		make("UIPadding", {
+			PaddingLeft = UDim.new(0, 6),
+			PaddingRight = UDim.new(0, 8),
+			PaddingTop = UDim.new(0, 2),
+			PaddingBottom = UDim.new(0, 2),
+		}, label)
+		Components.corner(label, 0.4)
+		tiles.EarlySpeed = entry
+		earlyTile = entry
+		earlyLabel = label
+		earlyTrails = trails
 	end
 	-- DEC-068 : Coup de feu au guichet (boost gratuit sans tuile : il se lance depuis le guichet). Compteur de la même
 	-- forme que les étiquettes de boosts, sous la dernière ; caché hors effet.
@@ -1046,9 +1288,17 @@ function RefonteHud.Init(dependencies: Deps)
 		[ATTR.DailyNextDay] = refreshBoosts, -- « Cadeau jour 6 » d'un boost épuisé
 		[ATTR.GuideVisitLeft] = refreshGuide, -- lot V1-G : visite du Guide des Neiges en cours
 	}
+	-- Vitesse ×2 du début : signal Changed du contrôleur s'il est là, sinon les attributs (mêmes valeurs).
+	if typeof(deps.speed) == "table" and deps.speed.Changed ~= nil then
+		Components.connect(deps.speed, "Changed", refreshEarlySpeed)
+	else
+		watched[ATTR.EarlySpeedOn] = refreshEarlySpeed
+		watched[ATTR.EarlySpeedAvailable] = refreshEarlySpeed
+	end
 	for name, refresh in watched do
 		player:GetAttributeChangedSignal(name):Connect(refresh)
 	end
+	refreshEarlySpeed() -- avant refreshBoosts : la case du boost « Vitesse » est peut-être prise
 	refreshBalance()
 	refreshSkiers()
 	refreshLevel()
@@ -1210,6 +1460,9 @@ local function obstacles(): { GuiObject }
 	end
 	if rushChip then
 		table.insert(list, rushChip)
+	end
+	if earlyLabel then
+		table.insert(list, earlyLabel)
 	end
 	return list
 end

@@ -47,15 +47,22 @@
 --   « Montrer », « Déplacer »). Aucun contrôleur requis : intentions par `send`, état lu dans l'attribut VillageState.
 -- - Contenu V1 (lot V1-2, ui-ux 2026-12-08) : UI/V1Ui reçoit le ProgressEvent « V1Plate » (message d'une ligne après chaque
 --   plaque de l'école de ski) et annonce les primes « 3e piste » et « école ouverte » (attributs ObjectivesDone, ThirdSlopeGoal).
--- - Astuce du sprint (DEC-061) : après 8 s de marche continue sans jamais avoir couru, « Maintiens L3 pour courir »
---   (2 fois par session au plus, 2 min d'écart ; plus jamais après une 1re course).
+-- - Astuce de course : après 8 s de marche continue sans jamais avoir couru (2 fois par session au plus, 2 min d'écart ;
+--   plus jamais après une 1re course). DEC-071 (lot U1-UI-2) : « Pousse le stick gauche à fond pour courir ! »,
+--   « Garde Z enfoncée : au bout d'un instant, tu cours ! », « Pousse le joystick jusqu'au bord… » selon l'appareil.
 -- - Prise en main Ultra (ui-ux, 2026-12-09, PRISE_EN_MAIN_ULTRA §1.4) : carrousel UI/Onboarding ouvert par
 --   tryOnboarding AVANT la carte de retour et le cadeau du jour (qui attendent Onboarding.IsPending), après l'arrivée et
 --   0,6 s de calme ; pendant le carrousel, les messages (Toast) et les répliques de Marcel (Voice) attendent dans la file ;
 --   carte 4 en bandeau : UI/PadGuide montre les empreintes (garde `isBlocked` levée pour lui seul).
+-- - Vitesse ×2 du début (PRISE_EN_MAIN_ULTRA §3, lot U1-UI-2) : tuile de UI/RefonteHud (toucher, clic) et touche
+--   SpeedToggle (L1 / clavier, liée par Controllers/SpeedController) passent par la MÊME porte (Refonte.CanToggleSpeed,
+--   SpeedTileRules.CanToggle) : rien pendant une cinématique, une fenêtre (dont le carrousel, qui lit aussi L1), les
+--   Paramètres, un gel, la construction ou la dameuse. Contrôleur : `deps.speed`, sinon Controllers/SpeedController
+--   retrouvé et requis ici (comme le grand chalet) ; porte posée par SpeedController.SetInputGate s'il l'expose.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
@@ -78,6 +85,7 @@ local PadGuide = require(script.Parent:WaitForChild("PadGuide"))
 local RefonteHud = require(script.Parent:WaitForChild("RefonteHud"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
+local SpeedTileRules = require(script.Parent:WaitForChild("SpeedTileRules"))
 local SpotPads = require(script.Parent:WaitForChild("SpotPads"))
 local StationMenu = require(script.Parent:WaitForChild("StationMenu"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
@@ -121,6 +129,7 @@ export type Deps = {
 	getUiScalePreference: (() -> number)?,
 	uiScaleChanged: any?,
 	summit: any?, -- Controllers/SummitController (grand chalet) ; absent : retrouvé par Refonte.Init
+	speed: any?, -- Controllers/SpeedController (vitesse ×2 du début) ; absent : retrouvé par Refonte.Init
 }
 
 local player = Players.LocalPlayer
@@ -140,6 +149,7 @@ local lastPurchaseAt: number? = nil -- os.clock() du dernier bouton acheté pend
 local lastPadsBought = 0
 local marcelMemory: MarcelRules.Memory? = nil -- répliques de Marcel (créée au 1er passage de la boucle)
 local summit: any? = nil -- Controllers/SummitController
+local speed: any? = nil -- Controllers/SpeedController (vitesse ×2 du début)
 local sprintUsed = false
 local sprintTips = 0
 local sprintTipAt = -math.huge
@@ -543,10 +553,28 @@ local function tickMarcel()
 	end
 end
 
--- ===== Astuce du sprint (DEC-061 : L3 / Maj / bouton « Courir ») =====
+-- ===== Astuce de course (DEC-071 point 3 : stick à fond, avance maintenue au clavier ; plus de bouton) =====
 
--- Lu à 5 Hz. Vitesse lue sur le Humanoid (le serveur seul la fixe) : à la vitesse du sprint, le joueur sait courir
--- (plus jamais d'astuce) ; au-dessus (boost Vitesse) ou à l'arrêt, le compteur repart.
+-- Touche d'avance dans la disposition du joueur (Z en AZERTY, W en QWERTY : GetStringForKeyCode lit la disposition).
+local function forwardKey(): string
+	local ok, value = pcall(function(): string
+		return UserInputService:GetStringForKeyCode(Enum.KeyCode.W)
+	end)
+	if ok and typeof(value) == "string" and value ~= "" then
+		return string.upper(value)
+	end
+	return S.Hud.SprintKeyFallback
+end
+
+-- Texte de l'astuce selon l'appareil (manette, clavier, tactile).
+local function sprintTipText(): string
+	local current = RefonteKit.Device(deps.input)
+	local text = (S.Hud.SprintTip :: any)[current] or S.Hud.SprintTip.Gamepad
+	return Strings.Fill(text, { key = forwardKey() })
+end
+
+-- Lu à 5 Hz. Vitesse lue sur le Humanoid (le serveur seul la fixe) : à la vitesse de course, le joueur sait courir
+-- (plus jamais d'astuce) ; au-dessus (boost Vitesse, vitesse ×2 du début) ou à l'arrêt, le compteur repart.
 local function tickSprintTip()
 	if sprintUsed or sprintTips >= SPRINT_TIP_MAX then
 		return
@@ -574,28 +602,50 @@ local function tickSprintTip()
 		sprintTips += 1
 		sprintTipAt = now
 		walkSince = nil
-		local key = (S.Hud.SprintKey :: any)[RefonteKit.Device(deps.input)] or S.Hud.SprintKey.Gamepad
-		RefonteHud.Info(Strings.Fill(S.Hud.SprintTip, { key = key }), "SprintTip", Notices.Priority.Info, 5)
+		RefonteHud.Info(sprintTipText(), "SprintTip", Notices.Priority.Info, 5)
 	end
 end
 
--- Contrôleur du grand chalet : fourni par UiController (`summit`), sinon retrouvé (déjà chargé par Lifecycle).
-local function findSummitController(): any?
-	if deps.summit ~= nil then
-		return deps.summit
+-- Contrôleur fourni par UiController (`summit`, `speed`), sinon retrouvé (déjà chargé par Lifecycle ; ni l'un ni
+-- l'autre ne requiert Refonte).
+local function findController(provided: any?, name: string): any?
+	if provided ~= nil then
+		return provided
 	end
 	local client = script.Parent.Parent
 	local controllers = if client then client:FindFirstChild("Controllers") else nil
-	local module = if controllers then controllers:FindFirstChild("SummitController") else nil
+	local module = if controllers then controllers:FindFirstChild(name) else nil
 	if module == nil or not module:IsA("ModuleScript") then
 		return nil
 	end
 	local ok, result = pcall(require, module)
 	if not ok then
-		warn(`[Refonte] SummitController : {result}`)
+		warn(`[Refonte] {name} : {result}`)
 		return nil
 	end
 	return result
+end
+
+-- ===== Vitesse ×2 du début (PRISE_EN_MAIN_ULTRA §3) =====
+
+-- Porte commune de la touche SpeedToggle et de la tuile : relue À CHAQUE appui (pas le cache à 5 Hz : une fenêtre qui
+-- vient de s'ouvrir, comme le carrousel qui lit aussi L1, compte tout de suite).
+function Refonte.CanToggleSpeed(): boolean
+	return SpeedTileRules.CanToggle({
+		playing = playing,
+		blocked = computeBlocked(),
+		windowOpen = RefonteKit.OpenCount() > 0,
+		carousel = Onboarding.IsOpen(),
+	})
+end
+
+-- Tuile « Vitesse ×2 » touchée ou cliquée : intention envoyée par SpeedController (le serveur décide ; la tuile change
+-- quand l'attribut revient). Aucun refus affiché (spec §3.3).
+function Refonte.ToggleSpeed()
+	if speed == nil or not Refonte.CanToggleSpeed() then
+		return
+	end
+	Components.call(speed, "Toggle")
 end
 
 -- ===== API =====
@@ -606,7 +656,12 @@ function Refonte.Init(dependencies: Deps)
 	end
 	started = true
 	deps = dependencies
-	summit = findSummitController()
+	summit = findController(deps.summit, "SummitController")
+	speed = findController(deps.speed, "SpeedController")
+	-- Touche SpeedToggle (liée par SpeedController) : même porte que la tuile, si le contrôleur l'expose.
+	if speed ~= nil and typeof((speed :: any).SetInputGate) == "function" then
+		(speed :: any).SetInputGate(Refonte.CanToggleSpeed)
+	end
 	local common = {
 		send = send,
 		isBlocked = isBlocked,
@@ -630,6 +685,8 @@ function Refonte.Init(dependencies: Deps)
 		onSettings = deps.onSettings,
 		onBuild = deps.onBuild,
 		onBoost = Refonte.UseBoost,
+		onSpeed = Refonte.ToggleSpeed,
+		speed = speed,
 		autoLevelUp = deps.progress == nil,
 	})
 	-- Carte 4 du carrousel (bandeau bas) : les vraies empreintes se montrent derrière la fenêtre.
