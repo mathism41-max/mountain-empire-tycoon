@@ -424,3 +424,15 @@ Retour PS5 du créateur : « on finit vite les améliorations pour tout ». Prop
 
 ## DEC-065 — Budget de sauvegarde porté à 24 Ko (2026-12-08, Studio Director)
 `SaveV8.spec` mesure enfin le pire cas avec les champs de la refonte : 19 926 octets, au-dessus du budget interne de 16 384 (la part de DEC-064 n'est que de +32 octets ; le reste vient des compétences, records et boutons déjà en jeu). Le budget de 16 Ko était une marge maison, très loin de la limite Roblox (4 Mo par clé). Décision réversible : budget interne porté à **24 576 octets**, seuil d'anomalie inchangé (32 Ko) ; compactage seulement si le pire cas dépasse 24 Ko.
+
+## DEC-066 — Contenu V1 et chapitres 2 à 7 validés (2026-12-08)
+Le créateur valide toutes les recommandations (« Je valide toutes tes recommandations, tu peux y aller », 2026-12-08) sur `docs/design/CONTENU_V1.md` v0.1 (simulation 19/19) et `docs/narrative/CHAPITRES_02_07_RESUME.md` :
+1. Tapis de l'école actif dès la 1re étape (exception à la règle par défaut de DEC-060, pour l'école seulement).
+2. École niv. 2 et hôtel niv. 2 font partie de la V1.
+3. Améliorations finies vers 6 h 25 (au lieu de 6 h 13) : accepté ; après, une plaque toutes les ~30 min ; nouveaux types d'améliorations après le prochain test.
+4. Cabane dans les arbres : 5 000 € en 2 étapes, ouverte avec l'école ; apparition, coffre, boost Vitesse ×2 offert une fois par jour (gratuit, D11).
+5. **Guide des Neiges** ajouté à la V1 en version simple (absent du code ; l'hôtel à 3 flocons et le chapitre 4 en dépendent) : spec courte à écrire par game-economy-designer.
+6. Pas de 2e vallée en V1 : le chapitre 7 s'ouvre avec l'éclairage nocturne ; « La vallée de Lina » plus tard.
+7. Darmont : station en décor à l'horizon, ne prend jamais rien au joueur, défis toujours retentables. Q-B, Q-D, Q-E du résumé narratif : recommandations retenues.
+8. Gains hors ligne : DEC-029 point 5 sans écart (conforme à D11) ; garde-fou `Limits.MaxOfflineRefCents` porté à 15 000 €/min.
+Ordre : V1-1 (hors ligne) → V1-2 (école) → V1-4 (hôtel), puis V1-3, V1-5, V1-6 ; Art V1-0 en parallèle.
