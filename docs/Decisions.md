@@ -510,8 +510,8 @@ Réponses du créateur aux questions de `docs/design/ARBRE_ATELIER.md` §5 ; ell
 - 2026-12-09 : valeurs fixées par game-economy-designer (`ARBRE_COMPETENCES_XP.md` v2, commit dd5bc41, simulation `tools/validation/economy_skilltree_feel_sim.py` : au pire +8,3 %). **La v2 remplace les tableaux §2.3 de DEC-046.** Les 7 signatures B « game changer » sont montrées au créateur ; code du lot 1 après son accord.
 
 ## DEC-076 — Style d'interface « Carnet d'Émile » et pistes larges (2026-12-09, choix du créateur relayé par le coordinateur)
-Référence : `docs/ui/maquettes/101_interface_carnet_emile.jpg` (planche 101).
-- **Toutes les interfaces en jeu** prennent ce style : papier crème texturé, cuir brun surpiqué, coins et détails en laiton brossé, chiffres dorés et à l'encre, écriture manuscrite pour les titres, teintes naturelles. **Les emplacements actuels restent les mêmes** (on rhabille, on ne déplace pas ; DEC « garder l'interface actuelle » inchangée sur la disposition).
+Référence : `assets/references/objets/101_interface-carnet-emile_CHOISIE.jpg` (planche 101). **Ce choix remplace la consigne du 2026-12-08 « garder l interface déjà faite ».**
+- **Toutes les interfaces en jeu** prennent ce style : papier crème texturé, cuir brun surpiqué, coins et détails en laiton brossé, chiffres dorés et à l'encre, écriture manuscrite pour les titres, teintes naturelles. **Emplacements de la planche** : zone des boutons Roblox libre en haut à gauche avec Paramètres juste à côté, parfaitement aligné ; argent, réputation et niveau en haut au centre ; Boutique, Construire, Carte, Améliorations et Quêtes sur le bord gauche ; barre d'objets en bas. **Tout plus petit** que sur la planche. Une autre icône de pièce pour l'argent. Les annotations de la planche (bulles bleu nuit, encadré « Détails des éléments ») sont ignorées.
 - **Réputation et niveau** s'affichent avec une petite barre qui se remplit.
 - **Pistes** : une piste bien large, comme sur la planche, rend très bien ; c'est le croquis de référence pour l'Art (étape pistes U3).
 - Le nom et le logo écrits en haut de la planche ne sont pas ceux du jeu : on ne les reprend pas.
