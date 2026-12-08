@@ -38,6 +38,7 @@ local CARD_Y = 84
 local CARD_COUNT = 3
 local ROW_Y = 304 -- « Montrer » et titre de « Déplacer »
 local MOVE_Y = 378
+local CHEST_Y = 450 -- coffre de la cabane (lot V1-3 bis) : titre, contenu et bouton « Reposer »
 local MOVE_GAP = 15
 local MOVE_W = (PAGE_W - 4 * MOVE_GAP) / 5
 
@@ -72,6 +73,9 @@ local showButton: TextButton
 local moveTitle: TextLabel
 local moveButtons: { TextButton } = {}
 local spawnButton: TextButton? = nil -- « Apparition : station / cabane » (visible quand la cabane est finie)
+local chestTitle: TextLabel? = nil -- « Coffre de la cabane : 3 / 20 »
+local chestText: TextLabel? = nil -- contenu en clair ou aide
+local restoreButton: TextButton? = nil -- « Reposer » (visible si le mode construction a branché la repose)
 
 local function offerCard(parent: Frame, index: number): OfferCard
 	local frame = make("Frame", {
@@ -278,6 +282,37 @@ function VillageView.Build(parent: Frame, dependencies: Deps)
 			v1Ui.ToggleSpawn()
 		end)
 		spawnButton = button
+		-- Coffre de la cabane : contenu en clair ; « Reposer » ouvre la pose de décor limitée au contenu du coffre.
+		chestTitle = Components.label(parent, {
+			Name = "ChestTitle",
+			Position = UDim2.fromOffset(0, CHEST_Y),
+			Size = UDim2.fromOffset(PAGE_W - 300, 30),
+			FontFace = Theme.Fonts.Bold,
+			TextColor3 = C.Gold,
+			Visible = false,
+			ZIndex = 22,
+		}, 24)
+		chestText = Components.label(parent, {
+			Name = "ChestText",
+			Position = UDim2.fromOffset(0, CHEST_Y + 32),
+			Size = UDim2.fromOffset(PAGE_W - 300, 26),
+			TextColor3 = C.Frost,
+			Visible = false,
+			ZIndex = 22,
+		}, 20)
+		local restore = RefonteKit.Button(parent, Strings.V1.Chest.Restore, C.Night, {
+			Name = "Restore",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.fromOffset(PAGE_W, CHEST_Y),
+			Size = UDim2.fromOffset(280, 56),
+			Visible = false,
+			ZIndex = 23,
+		})
+		Components.stroke(restore, C.WoodLight, 2, "Wood")
+		restore.Activated:Connect(function()
+			v1Ui.BeginRestore()
+		end)
+		restoreButton = restore
 	end
 end
 
@@ -368,6 +403,18 @@ function VillageView.Refresh()
 		spawnButton.Visible = v1Ui.CanChooseSpawn() == true
 		spawnButton.Text = v1Ui.SpawnLabel()
 	end
+	local chest, chestBody, restore = chestTitle, chestText, restoreButton
+	if chest and chestBody and restore and v1Ui then
+		local canStore = v1Ui.CanStore() == true
+		chest.Visible = canStore
+		chestBody.Visible = canStore
+		if canStore then
+			chest.Text = v1Ui.ChestTitle()
+			local summaryText = v1Ui.ChestSummary()
+			chestBody.Text = if summaryText ~= "" then summaryText else Strings.V1.Chest.Empty
+		end
+		restore.Visible = v1Ui.CanRestore() == true
+	end
 end
 
 -- Élément choisi d'office à la manette.
@@ -385,6 +432,9 @@ function VillageView.FirstSelectable(): GuiObject?
 	end
 	if spawnButton and spawnButton.Visible then
 		return spawnButton
+	end
+	if restoreButton and restoreButton.Visible then
+		return restoreButton
 	end
 	return nil
 end

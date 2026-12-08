@@ -17,6 +17,16 @@
 --   V1Ui.CanChooseSpawn()        -- cabane finie : le choix existe (bouton de l'onglet Village de Ma station)
 --   V1Ui.SpawnLabel()            -- « Apparition : station » ou « Apparition : cabane » (attribut SpawnChoice)
 --   V1Ui.ToggleSpawn()           -- intention SpawnChoose("Chalet" ou "Base") ; le serveur décide
+--   Chocolat d'Émile (lot V1-3 bis) : ProgressEvent « Chocolate » -> message d'une ligne + son (le compteur de boost
+--   Vitesse est déjà celui de UI/RefonteHud, attribut SpeedEndsAt) ; attribut ChocolateReady -> rappel d'une ligne.
+--   Coffre de la cabane (lot V1-3 bis) : ActionResult « DecorStore » / « DecorRestore » (messages), attribut ChestContents.
+--   V1Ui.ChestKinds(): { string }   -- genres rangés, sans doublon, dans l'ordre des places (liste du bouton « Reposer »)
+--   V1Ui.ChestCount(): number / V1Ui.ChestCap(): number / V1Ui.ChestTitle(): string
+--   V1Ui.CanStore(): boolean        -- cabane finie : le coffre existe
+--   V1Ui.StoreDecor(id)             -- intention DecorStore(id) pour la décoration VISÉE en construction (le serveur décide)
+--   V1Ui.RestoreDecor(place, x, z, cran, degrees?) -- intention DecorRestore (le mode construction l'appelle à la pose)
+--   V1Ui.SetRestoreHandler(fn?)     -- fn(kinds): ouvre la pose de décor limitée à ces genres (BuildController.EnterDecor)
+--   V1Ui.BeginRestore(): boolean    -- bouton « Reposer » de Ma station : appelle le handler avec ChestKinds()
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,6 +37,7 @@ local EconomyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("Econ
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local V1Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("V1Rules"))
 
+local ConstructionRules = require(Shared:WaitForChild("Utilities"):WaitForChild("ConstructionRules"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Notices = require(script.Parent:WaitForChild("Notices"))
@@ -35,6 +46,7 @@ local Strings = require(script.Parent:WaitForChild("Strings"))
 local VillageText = require(script.Parent:WaitForChild("VillageText"))
 
 local V = Strings.V1
+local CHEST_CAP = 20 -- places du coffre (contrat Types/V1 : refus « Cap » à 20)
 local ATTR = ClientContract.PlayerAttributes
 
 -- Objectifs de la V1 dont la prime est annoncée ici (Config/Economy.Objectives).
@@ -52,6 +64,8 @@ local deps: Deps? = nil
 local done: { [string]: boolean }? = nil -- objectifs réussis connus (nil : profil pas encore chargé)
 local goal: string? = nil -- dernière valeur de ThirdSlopeGoal (nil : profil pas encore chargé)
 local spawnAsked: string? = nil -- dernier choix envoyé (« Chalet » ou « Base »), pour le message du résultat
+local restoreHandler: ((kinds: { string }) -> boolean)? = nil
+local chocolateSeen: boolean? = nil -- dernier état de ChocolateReady (nil : profil pas encore chargé)
 
 local function hudCall(name: string, ...: any): any
 	return Components.call(if deps then deps.hud else nil, name, ...)
@@ -121,11 +135,28 @@ local function onGoalChanged()
 	)
 end
 
+-- Rappel d'une ligne : un chocolat chaud t'attend (au chargement, puis à chaque nouveau jour ou cabane finie).
+local function onChocolateChanged()
+	if not loaded() then
+		return
+	end
+	local ready = player:GetAttribute(ATTR.ChocolateReady) == true
+	local before = chocolateSeen
+	chocolateSeen = ready
+	if ready and before ~= true then
+		hudCall("Info", V.ChocolateWaiting, "ChocolateWaiting", Notices.Priority.Progress, 12)
+	end
+end
+
 local function onLoadedChanged()
 	if not loaded() then
 		done = nil
 		goal = nil
+		chocolateSeen = nil
 		return
+	end
+	if chocolateSeen == nil then
+		onChocolateChanged()
 	end
 	if done == nil then
 		done = EconomyRules.ParseCompletedList(player:GetAttribute(ATTR.ObjectivesDone))
@@ -154,6 +185,12 @@ end
 function V1Ui.OnProgress(event: any)
 	if typeof(event) == "table" and event.kind == "HotelNight" then
 		onHotelNight(event)
+		return
+	end
+	if typeof(event) == "table" and event.kind == "Chocolate" then
+		-- Chocolat d'Émile : Vitesse x2 de 5 min (le compteur est celui du boost Vitesse, attribut SpeedEndsAt).
+		Feedback.Play("BoostOn", { gui = hudCall("TileGui", "Station") })
+		hudCall("Info", V.Chocolate, "Chocolate", Notices.Priority.Star, 8)
 		return
 	end
 	if typeof(event) ~= "table" or event.kind ~= "V1Plate" then
@@ -224,7 +261,158 @@ function V1Ui.ToggleSpawn()
 	end
 end
 
+-- ===== Coffre de la cabane (lot V1-3 bis) =====
+
+local function chestList(): { string }
+	local value = player:GetAttribute(ATTR.ChestContents)
+	local out: { string } = {}
+	if typeof(value) ~= "string" then
+		return out
+	end
+	for part in string.gmatch(value, "[^,]+") do
+		local kind = string.match(part, "^%s*(.-)%s*$")
+		if kind ~= nil and kind ~= "" then
+			table.insert(out, kind)
+		end
+	end
+	return out
+end
+
+function V1Ui.ChestCap(): number
+	return CHEST_CAP
+end
+
+function V1Ui.ChestCount(): number
+	return #chestList()
+end
+
+function V1Ui.ChestKinds(): { string }
+	local seen: { [string]: boolean } = {}
+	local out: { string } = {}
+	for _, kind in chestList() do
+		if not seen[kind] then
+			seen[kind] = true
+			table.insert(out, kind)
+		end
+	end
+	return out
+end
+
+function V1Ui.ChestTitle(): string
+	return Strings.Fill(V.Chest.Title, { count = #chestList(), cap = CHEST_CAP })
+end
+
+-- Contenu en clair : « Banc ×2, Sapin » (noms des décorations, doublons regroupés).
+function V1Ui.ChestSummary(): string
+	local counts: { [string]: number } = {}
+	for _, kind in chestList() do
+		counts[kind] = (counts[kind] or 0) + 1
+	end
+	local parts: { string } = {}
+	for _, kind in V1Ui.ChestKinds() do
+		local spec = ConstructionRules.GetSpec(kind)
+		local name = if spec then spec.displayName else kind
+		local n = counts[kind] or 1
+		table.insert(parts, if n > 1 then name .. " ×" .. tostring(n) else name)
+	end
+	return table.concat(parts, ", ")
+end
+
+function V1Ui.CanStore(): boolean
+	return V1Ui.CanChooseSpawn() -- même condition : cabane finie (bit Treehouse de V1State)
+end
+
+function V1Ui.StoreDecor(id: number)
+	local send = if deps then deps.send else nil
+	if send == nil then
+		return
+	end
+	if not V1Ui.CanStore() then
+		Feedback.Play("Refuse")
+		hudCall("Toast", V.Chest.NeedCabin)
+		return
+	end
+	if #chestList() >= CHEST_CAP then
+		Feedback.Play("Refuse")
+		hudCall("Toast", Strings.Fill(V.Chest.Full, { cap = CHEST_CAP }))
+		return
+	end
+	if not send("DecorStore", id) then
+		Feedback.Play("Refuse")
+	end
+end
+
+function V1Ui.RestoreDecor(place: string, x: number, z: number, notch: number, degrees: number?): boolean
+	local send = if deps then deps.send else nil
+	if send == nil then
+		return false
+	end
+	if degrees == nil then
+		return send("DecorRestore", place, x, z, notch)
+	end
+	return send("DecorRestore", place, x, z, notch, degrees)
+end
+
+function V1Ui.SetRestoreHandler(handler: ((kinds: { string }) -> boolean)?)
+	restoreHandler = handler
+end
+
+function V1Ui.CanRestore(): boolean
+	return restoreHandler ~= nil and V1Ui.CanStore() and #chestList() > 0
+end
+
+function V1Ui.BeginRestore(): boolean
+	local handler = restoreHandler
+	if handler == nil or #chestList() == 0 then
+		return false
+	end
+	local ok, started = pcall(handler, V1Ui.ChestKinds())
+	if not ok or started ~= true then
+		Feedback.Play("Refuse")
+		return false
+	end
+	return true
+end
+
+local function onChestResult(result: any)
+	local name = ""
+	if typeof(result.kind) == "string" then
+		local spec = ConstructionRules.GetSpec(result.kind)
+		name = if spec then spec.displayName else result.kind
+	end
+	if result.ok == true then
+		if result.action == "DecorStore" then
+			Feedback.Play("UiConfirm")
+			local count = if typeof(result.stored) == "number" then result.stored else #chestList()
+			hudCall("Toast", Strings.Fill(V.Chest.Stored, { name = name, count = count, cap = CHEST_CAP }))
+		else
+			Feedback.Play("Place")
+			hudCall("Toast", Strings.Fill(V.Chest.Restored, { name = name }))
+		end
+		return
+	end
+	Feedback.Play("Refuse")
+	local code = if typeof(result.error) == "string" then result.error else "Invalid"
+	local text: string
+	if code == "Locked" then
+		text = V.Chest.NeedCabin
+	elseif code == "Cap" then
+		text = if result.action == "DecorStore"
+			then Strings.Fill(V.Chest.Full, { cap = CHEST_CAP })
+			else V.Chest.RestoreCap
+	elseif code == "Invalid" then
+		text = V.Chest.Invalid
+	else
+		text = Strings.RefonteError(code) -- refus d'une pose normale (OutOfZone, Overlap, OnSpot…)
+	end
+	hudCall("Toast", text)
+end
+
 function V1Ui.OnResult(result: any)
+	if typeof(result) == "table" and (result.action == "DecorStore" or result.action == "DecorRestore") then
+		onChestResult(result)
+		return
+	end
 	if typeof(result) ~= "table" or result.action ~= "SpawnChoose" or spawnAsked == nil then
 		return -- une réponse que ce module n'a pas demandée (autre écran) : rien à dire
 	end
@@ -248,6 +436,7 @@ function V1Ui.Init(dependencies: Deps)
 	player:GetAttributeChangedSignal(ATTR.DataState):Connect(onLoadedChanged)
 	player:GetAttributeChangedSignal(ATTR.ObjectivesDone):Connect(onObjectivesChanged)
 	player:GetAttributeChangedSignal(ATTR.ThirdSlopeGoal):Connect(onGoalChanged)
+	player:GetAttributeChangedSignal(ATTR.ChocolateReady):Connect(onChocolateChanged)
 end
 
 return V1Ui

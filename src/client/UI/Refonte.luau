@@ -79,6 +79,7 @@ local StationView = require(script.Parent:WaitForChild("StationView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local SummitUi = require(script.Parent:WaitForChild("SummitUi"))
 local UpgradePanel = require(script.Parent:WaitForChild("UpgradePanel"))
+local SoloUi = require(script.Parent:WaitForChild("SoloUi"))
 local V1Ui = require(script.Parent:WaitForChild("V1Ui"))
 local VillageUi = require(script.Parent:WaitForChild("VillageUi"))
 
@@ -290,6 +291,10 @@ local OWNERS: { [string]: string } = {
 	BuildMove = "Spot",
 	VillageMove = "Village",
 	SpawnChoose = "V1", -- apparition à la cabane (lot V1-3)
+	DecorStore = "V1", -- coffre de la cabane (lot V1-3 bis)
+	DecorRestore = "V1",
+	SoloPlay = "Solo", -- « Jouer seul » et retour public (lot V1-5)
+	PublicJoin = "Solo",
 }
 
 local function onResult(result: any)
@@ -316,6 +321,8 @@ local function onResult(result: any)
 		VillageUi.OnResult(result)
 	elseif owner == "V1" then
 		V1Ui.OnResult(result)
+	elseif owner == "Solo" then
+		SoloUi.OnResult(result)
 	end
 	if deps.progress == nil and typeof(result.xp) == "number" and result.xp > 0 then
 		RefonteHud.FloatXp(result.xp)
@@ -392,6 +399,8 @@ local function onProgress(event: any)
 		V1Ui.OnProgress(event) -- contenu V1 (école, bar, cabane, hôtel) : message d'une ligne
 	elseif kind == "HotelNight" then
 		V1Ui.OnProgress(event) -- nuit d'hôtel payée à l'aube : « Hôtel : +2 754 € »
+	elseif kind == "Chocolate" then
+		V1Ui.OnProgress(event) -- chocolat chaud d'Émile : message d'une ligne (boost Vitesse : compteur existant)
 	elseif kind == "FreeBuildUnlocked" then
 		Feedback.Play("Star", { gui = RefonteHud.TileGui("Station") })
 		RefonteHud.Info(S.Hud.FreeBuild, "FreeBuild", Notices.Priority.Star)
@@ -656,6 +665,7 @@ function Refonte.Init(dependencies: Deps)
 		end,
 	})
 	V1Ui.Init({ hud = RefonteHud, send = send })
+	SoloUi.Init({ hud = RefonteHud, send = send })
 	MarcelLine.Init({ getUiScalePreference = deps.getUiScalePreference, uiScaleChanged = deps.uiScaleChanged })
 	-- Réplique demandée pendant une cinématique, une fenêtre ou un gel (indice du sommet) : dite dès que c'est libre.
 	MarcelLine.SetGate(function(): boolean

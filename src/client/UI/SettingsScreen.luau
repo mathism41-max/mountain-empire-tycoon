@@ -43,6 +43,7 @@ local SettingsRules = require(Utilities:WaitForChild("SettingsRules"))
 local Signal = require(Utilities:WaitForChild("Signal"))
 
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local SoloUi = require(script.Parent:WaitForChild("SoloUi"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -70,6 +71,7 @@ type RowSpec = {
 	info: ((settings: Settings) -> string)?, -- lignes d'information (lecture seule)
 	visible: ((settings: Settings) -> boolean)?,
 	action: (() -> ())?, -- ligne d'action (2026-12-08) : Croix / clic lance l'action, les flèches ne font rien
+	actionText: string?, -- valeur affichée sur une ligne d'action (défaut : « Regarder »)
 }
 type TabSpec = {
 	id: string, -- clé de Strings.Settings.Tabs
@@ -629,6 +631,37 @@ local TABS: { TabSpec } = {
 		end,
 	},
 	{
+		-- Lot V1-5 : « Jouer seul » sur un serveur public, « Rejoindre un serveur public » sur un serveur réservé (UI/SoloUi).
+		id = "Session",
+		rows = {
+			{
+				id = "soloPlay",
+				kind = "choice",
+				actionText = S.Go,
+				action = function()
+					SoloUi.Request()
+				end,
+				visible = function(_: Settings): boolean
+					return not SoloUi.IsSolo()
+				end,
+			},
+			{
+				id = "publicJoin",
+				kind = "choice",
+				actionText = S.Go,
+				action = function()
+					SoloUi.Request()
+				end,
+				visible = function(_: Settings): boolean
+					return SoloUi.IsSolo()
+				end,
+			},
+		},
+		reset = function(): any
+			return {}
+		end,
+	},
+	{
 		id = "Geek",
 		rows = {
 			{
@@ -864,7 +897,7 @@ local function refreshWidget(widget: RowWidget, settings: Settings)
 		return
 	end
 	if spec.action then
-		widget.value.Text = S.Watch or ""
+		widget.value.Text = spec.actionText or S.Watch or ""
 		local prevArrow, nextArrow = widget.prev, widget.next -- ligne d'action : pas de flèches
 		if prevArrow then
 			prevArrow.Visible = false
@@ -1784,6 +1817,14 @@ function SettingsScreen.Init(settingsController: Controller)
 		end)
 	end)
 	onSettingsChanged(current())
+	-- Messages de « Jouer seul » : au pied de cet écran quand il est ouvert (sinon bandeau du HUD).
+	SoloUi.SetStatusSink(function(text: string, isError: boolean): boolean
+		if not isOpen then
+			return false
+		end
+		showStatus(text, isError)
+		return true
+	end)
 end
 
 function SettingsScreen.IsOpen(): boolean

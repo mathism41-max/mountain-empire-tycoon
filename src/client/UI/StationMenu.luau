@@ -300,6 +300,7 @@ function StationMenu.Init(dependencies: Deps)
 			ATTR.VillageState,
 			ATTR.V1State,
 			ATTR.SpawnChoice,
+			ATTR.ChestContents,
 		}
 	do
 		player:GetAttributeChangedSignal(name):Connect(function()

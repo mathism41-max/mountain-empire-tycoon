@@ -476,6 +476,7 @@ Strings.Settings = table.freeze({
 	Title = "Paramètres",
 	Loading = "Chargement de tes réglages…",
 	Watch = "Regarder", -- valeur affichée sur une ligne d'action (replayOpening)
+	Go = "Partir", -- valeur affichée sur la ligne d'action « Jouer seul » / « Rejoindre un serveur public »
 	Tabs = table.freeze({
 		Graphics = "Graphismes",
 		Controls = "Contrôles",
@@ -483,6 +484,7 @@ Strings.Settings = table.freeze({
 		Interface = "Interface",
 		Comfort = "Confort",
 		Cinematics = "Cinématiques",
+		Session = "Partie",
 		Geek = "Mode geek",
 	}),
 	-- Libellé et explication de chaque réglage (id = nom de la ligne dans SettingsScreen).
@@ -554,6 +556,15 @@ Strings.Settings = table.freeze({
 		replayOpening = {
 			label = "Revoir l'arrivée dans la vallée",
 			help = "Rejoue la cinématique d'arrivée. Passable d'une touche ; rien n'est redonné ni changé.",
+		},
+		-- Lot V1-5 : onglet « Partie » (UI/SoloUi). Une seule des deux lignes est visible, selon l'attribut ServerKind.
+		soloPlay = {
+			label = "Jouer seul",
+			help = "Ta station dans un serveur rien qu'à toi, sans autres joueurs. Rien n'est perdu.",
+		},
+		publicJoin = {
+			label = "Rejoindre un serveur public",
+			help = "Retrouve les autres joueurs. Ta station est sauvegardée avant de partir.",
 		},
 		geek = { label = "Infos techniques", help = "Pour les curieux : fluidité, réseau, mémoire." },
 		fps = { label = "Images par seconde", help = "Moyenne sur la dernière seconde." },
@@ -1981,6 +1992,27 @@ function Strings.RefonteError(code: string?): string
 	return if typeof(common) == "string" then common else Strings.Errors.Invalid
 end
 
+-- « Jouer seul » et retour public (lot V1-5, SoloService ; UI/SoloUi, ligne de l'onglet « Partie » des Paramètres).
+Strings.Solo = table.freeze({
+	ConfirmSolo = "Tu vas jouer seul, sur ta propre copie du jeu. Appuie encore pour confirmer.",
+	ConfirmPublic = "Tu vas rejoindre un serveur public avec d'autres joueurs. Appuie encore pour confirmer.",
+	Starting = "Départ dans quelques secondes… ta station est sauvegardée.",
+	Waiting = "Demande envoyée…",
+	Reasons = table.freeze({
+		Studio = "Pas disponible dans Studio.",
+		Unpublished = "Pas disponible : le jeu n'est pas encore publié.",
+		NotLoaded = "Ta station se charge encore : réessaie dans un instant.",
+		AlreadySolo = "Tu joues déjà seul.",
+		AlreadyPublic = "Tu es déjà sur un serveur public.",
+		Busy = "Un départ est déjà en cours.",
+		Cooldown = "Patiente une minute avant de changer de serveur.",
+		ReserveFailed = "Impossible de préparer ta partie : tu restes ici, réessaie plus tard.",
+		SaveFailed = "Ta station n'a pas pu être sauvegardée : tu restes ici pour ne rien perdre.",
+		TeleportFailed = "Le départ a échoué : tu restes ici, réessaie plus tard.",
+		Unknown = "Départ impossible pour le moment.",
+	}),
+})
+
 -- Grand chalet du sommet (GRAND_CHALET v1.1, DEC-059, DEC-060 ; relu par l'ui-ux le 2026-12-07, docs/ui/GRAND_CHALET_UI.md).
 -- Écrans : UI/SummitUi (invites, ligne d'objectif, longue-vue, trajets), UI/SummitView (onglet « Chalet » de Ma
 -- station), UI/StoryJournal (ligne du journal), UI/PadGuide (nom court des plaques).
@@ -2383,6 +2415,24 @@ Strings.V1 = deepFreeze({
 	},
 	-- Nuit d'hôtel payée à l'aube (ProgressEvent « HotelNight », UI/V1Ui) et choix d'apparition (UI/VillageView).
 	HotelNight = "Hôtel : +{amount}",
+	-- Chocolat chaud d'Émile (ProgressEvent « Chocolate », attribut ChocolateReady ; boost Vitesse x2 de 5 min).
+	Chocolate = "Émile : « Tiens, un chocolat chaud ! Ça donne des jambes. » Vitesse x2 pendant 5 minutes.",
+	ChocolateWaiting = "Un chocolat chaud t'attend à la cabane dans les arbres (Vitesse x2, gratuit, une fois par jour).",
+	-- Coffre de la cabane (ActionResult « DecorStore » / « DecorRestore », attribut ChestContents ; UI/V1Ui, UI/VillageView).
+	Chest = {
+		Title = "Coffre de la cabane : {count} / {cap}",
+		Empty = "Vide : en construction, vise une décoration et range-la ici.",
+		Locked = "Se débloque quand la cabane dans les arbres est finie.",
+		Restore = "Reposer",
+		Stored = "Rangé dans le coffre : {name} ({count} / {cap}).",
+		Restored = "Reposé depuis le coffre : {name} (gratuit).",
+		StoreHint = "Ranger dans le coffre",
+		NeedCabin = "Le coffre s'ouvre quand la cabane dans les arbres est finie.",
+		NotDecor = "Seules tes décorations se rangent dans le coffre.",
+		Full = "Le coffre est plein ({cap} places) : repose-en une d'abord.",
+		RestoreCap = "Tu as déjà posé le maximum de décorations.",
+		Invalid = "Ça ne se range pas : choisis une de tes décorations.",
+	},
 	Spawn = {
 		Base = "Apparition : station",
 		Treehouse = "Apparition : cabane",
