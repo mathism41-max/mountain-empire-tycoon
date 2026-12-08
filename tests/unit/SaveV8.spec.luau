@@ -14,6 +14,7 @@ local HeritageTypes = require(ReplicatedStorage.Shared.Types.Heritage)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
 local PlayerData = require(ReplicatedStorage.Shared.Types.PlayerData)
 local SettingsRules = require(ReplicatedStorage.Shared.Utilities.SettingsRules)
+local Story = require(ReplicatedStorage.Shared.Config.Story)
 local Station = require(ReplicatedStorage.Shared.Types.Station)
 local StationCodec = require(ReplicatedStorage.Shared.Utilities.StationCodec)
 local StoryRules = require(ReplicatedStorage.Shared.Utilities.StoryRules)
@@ -651,11 +652,28 @@ return function(test: TestKit.TestFn)
 			data.heritage[id] = HeritageTypes.CLEARED
 		end
 		-- Histoire de l'alpha : chapitres 1 à 7 (D13 : 8 à 10 au lancement), 6 missions par chapitre au plus.
+		-- U0-C (U0B-05) : identifiants de même longueur que les vrais (« Ch01M1 ») mais distincts des missions de la
+		-- Config (lettre N), pour que les missions à compte et à attente ci-dessous restent NON réussies.
 		for i = 1, 42 do
-			local mission = string.format("Ch%02dM%d", (i - 1) // 6 + 1, (i - 1) % 6 + 1)
+			local mission = string.format("Ch%02dN%d", (i - 1) // 6 + 1, (i - 1) % 6 + 1)
 			data.story.done[mission] = NOW
 			data.story.finds[mission] = { cents = 123_450, souvenir = 0, at = NOW }
 		end
+		-- U0-C (U0B-05) : comptes sauvegardés au pire (U0-A `g`, U0-B `w`) : une entrée par mission à compte de skieurs
+		-- (point de départ 2^31 - 1, compteur très grand) et par mission à attente (au plafond waitSeconds).
+		local storyGains, storyWaits = 0, 0
+		for _, mission in Story.Order do
+			local spec = Story.Missions[mission]
+			if spec.gainSkiers ~= nil then
+				data.story.gains[mission] = 2 ^ 31 - 1
+				storyGains += 1
+			end
+			if spec.waitSeconds ~= nil then
+				data.story.waits[mission] = spec.waitSeconds
+				storyWaits += 1
+			end
+		end
+		True(storyGains >= 1 and storyWaits >= 1, "pire cas : g et w remplis")
 		-- Identifiant de longueur maximale (préfixe + chiffres, tous distincts).
 		local function id(prefix: string, i: number): string
 			local digits = Limits.CatalogIdMaxLength - #prefix
@@ -765,6 +783,13 @@ return function(test: TestKit.TestFn)
 		end
 		Nil(fixed.gc, "aucune correction gc au pire cas de jeu")
 		Equal(reread.gc, gc, "grand chalet relu à l'identique")
+		Nil(fixed.story, "aucune correction story au pire cas de jeu (g et w compris)")
+		SameDeep(reread.story.gains, data.story.gains, "g relu")
+		SameDeep(reread.story.waits, data.story.waits, "w relu")
+		local storyEncoded = (encoded :: any).story
+		local gBytes = #HttpService:JSONEncode(storyEncoded.g)
+		local wBytes = #HttpService:JSONEncode(storyEncoded.w)
+		print(`[SaveV8] Histoire au pire cas : g {gBytes} octets, w {wBytes} octets`)
 		Nil(fixed.vg, "aucune correction vg au pire cas de jeu")
 		Equal(reread.vg, VillageRules.VgMax, "village relu à l'identique")
 		Nil(fixed.v1, "aucune correction v1 au pire cas de jeu")
