@@ -464,3 +464,7 @@ Nouveau lot V1-G (Guide) entre V1-2 (école) et V1-4 (hôtel).
 ## DEC-069 — Ouverture du chapitre 7 en V1 (2026-12-08)
 
 - Question Q-A (docs/design/STORY_CH2_7_INTEGRATION.md) : sans nouvelle vallée en V1, le chapitre 7 « nuit » s'ouvre quand 4 éclairages (lampadaires ou bornes) sont posés et que le chapitre 6 est fini. Validé par le créateur (« Oui sa me vas »). La mission « La vallée de Lina » attend la nouvelle vallée.
+
+## DEC-070 — Étape « Embellir » des grands bâtiments du village (2026-12-08)
+
+- Demande du créateur après son test PS5 (« la première version paraît encore un peu cubique ») : une étape « Embellir » en fin de construction des grands bâtiments du village (balcons, volets, guirlandes, lumières, neige sur les rebords, détails de toit). Validée (« oui, on ajoute l'étape embellir »). Le créateur envoie des photos d'exemples de bâtiments à embellir ; la liste finale en dépend. Interface actuelle gardée.
