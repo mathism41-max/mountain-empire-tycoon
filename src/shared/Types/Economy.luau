@@ -29,7 +29,8 @@ export type CreditReason =
 -- Refonte B2 : "Pad" (bouton au sol sans objet propre : carnet, petits plus), "Step" (pastille d'amélioration ou de
 -- qualité d'employé), "Hire" (embauche d'un employé).
 -- Grand chalet (DEC-059) : "Summit" (bloc du grand chalet, jamais remboursé). Village (DEC-062) : "Village" (plaque du
--- village, jamais remboursée).
+-- village, jamais remboursée). Contenu V1 (lot V1-2, DEC-066) : "V1" (plaque d'un bâtiment par étapes de la V1,
+-- jamais remboursée).
 export type DebitReason =
 	"Slope"
 	| "Lift"
@@ -42,6 +43,7 @@ export type DebitReason =
 	| "Hire"
 	| "Summit"
 	| "Village"
+	| "V1"
 
 export type MoneyReason = CreditReason | DebitReason
 
@@ -61,6 +63,8 @@ export type ObjectiveId =
 	| "PostcardStation" -- phase 3 : « Station de carte postale » (beauté de la station >= 90), récompense en OBJET
 	| "Welcome100Skiers"
 	| "Welcome200Skiers" -- phase 3 : « Accueille 200 skieurs »
+	| "ThirdSlope" -- V1-2 (CONTENU_V1 §3.1) : « Trace une 3e piste depuis le télésiège » (condition SlopeCount 3)
+	| "OpenSkiSchool" -- V1-2 (CONTENU_V1 §3.2) : « Ouvre ton école de ski » (condition SchoolOpen, V1Service)
 
 -- Condition de réussite (évaluée par le serveur ; le branchement réel arrive avec construction et visiteurs).
 --   threshold : réputation minimale (Reputation), niveau (LiftLevel), compteur (ChocolatesServed, SkiersWelcomed).
@@ -80,6 +84,8 @@ export type ObjectiveConditionKind =
 	| "SlopeCount" -- pistes valides reliées à une remontée >= threshold
 	| "SlopeColors" -- couleurs différentes parmi ces pistes >= threshold (« 2e piste d'une autre couleur » : 2)
 	| "ChairOpen" -- télésiège valide relié à au moins une piste valide
+	-- Contenu V1 (lot V1-2) : école ouverte (3e étape achetée). Validé par V1Service seulement (achat, chargement).
+	| "SchoolOpen"
 
 -- reward : prime en centimes, entier > 0, versée une seule fois par sauvegarde ; OU 0 avec `gift` (phase 3,
 -- DEC-027 point 3 : récompense en OBJET, AUCUN argent). gift : genre de bâtiment « repère » (catégorie Landmark de
@@ -121,6 +127,7 @@ local DEBIT_REASONS: { [string]: boolean } = table.freeze({
 	Hire = true,
 	Summit = true,
 	Village = true,
+	V1 = true,
 })
 
 return table.freeze({

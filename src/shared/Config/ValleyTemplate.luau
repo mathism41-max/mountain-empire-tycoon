@@ -656,8 +656,8 @@ local SPOT_LIST: { SpotSpec } = {
 	spot("Shop_4", "Shop", -25, -45, 18, 16, 16, "Front"),
 	spot("Sled_A", "Sled", -105, -50, 0, 20, 60, "Front"),
 	spot("Sled_B", "Sled", 140, -60, 0, 20, 60, "Front"),
-	spot("School_A", "School", -75, -75, 18, 48, 40, "Front"),
-	spot("School_B", "School", 100, -85, 6, 48, 40, "Front"),
+	spot("School_A", "School", -75, -75, 6, 48, 40, "Front"), -- V1-2 (2026-12-08) : cran 18 -> 6, façade vers le terrain des débutants
+	spot("School_B", "School", -130, -101, 12, 48, 40, "Front"), -- V1-2 : (100 ; -85) cran 6 -> (-130 ; -101) cran 12, au pied du terrain
 	spot("Hotel_A", "Hotel", -100, -100, 0, 64, 44, "Front"),
 	spot("Hotel_B", "Hotel", 125, -98, 0, 64, 44, "Front"),
 	spot("AltBar_A", "AltBar", -164, 345, 18, 32, 24, "Altitude"),
@@ -675,6 +675,21 @@ for _, entry in SPOT_LIST do
 end
 ValleyTemplate.EmplacementList = table.freeze(SPOT_LIST)
 ValleyTemplate.Emplacements = table.freeze(SPOT_MAP)
+
+-- Terrain des débutants de l'école de ski (lot V1-2, CONTENU_V1 §3.2 et §7 n° 8 ; zone proposée par l'Art,
+-- docs/reports/import-v1-beginner-2026-12-08.md, retenue par le Studio Director le 2026-12-08). Zone FIXE (la même
+-- pour School_A et School_B) : rectangle x -150 à -110, z -86 à -26 (m), 40 × 60 m = 100 × 150 studs, modèle
+-- `MET_School_Ground_A` posé au cran 0 (entrée côté -Z, vers le village ; on monte vers la montagne), tapis au repère
+-- `Carpet_1`. Relief du jeu inchangé (D2) : la butte est un modèle posé sur le sol plat de la zone Building. Sortie des
+-- avatars présents quand le terrain sort de la neige : devant l'entrée (z -89). Posé par Services/V1Service.
+ValleyTemplate.SchoolGround = table.freeze({
+	x = -130,
+	z = -56,
+	rot = 0,
+	size = Vector2.new(100, 150), -- studs (L × P)
+	plaque = Vector2.new(-130, -84), -- m : non utilisé pour une plaque (la plaque est sur l'emplacement de l'école)
+	exit = Vector2.new(-130, -89), -- m
+})
 
 -- Familles (spec §3.2) : genres acceptés, plafond, déblocage, ordre d'affichage. Genres de l'alpha (SkiSchool, Hotel,
 -- AltitudeBar, Treehouse, SummitChalet) : pas encore dans Types/Station, donc jamais acceptés par le serveur.

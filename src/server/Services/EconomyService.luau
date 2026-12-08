@@ -145,7 +145,9 @@ local function credit(player: Player, cents: number, reason: CreditReason): bool
 	end
 	-- Gains hors ligne : montant borné par leurs propres règles (OfflineRules : référence <= Limits.MaxOfflineRefCents,
 	-- 25 %, 2 h 30 au plus), versé une fois par chargement ; il dépasse toujours ce seuil, sans être une anomalie.
-	if cents > Economy.Guards.LargeCreditCents and reason ~= "Offline" then
+	-- V1-2 : une prime d'objectif (montant lu dans Config/Economy.Objectives, une fois par sauvegarde, payeur réservé)
+	-- n'est pas une anomalie non plus (école : 2 500 €).
+	if cents > Economy.Guards.LargeCreditCents and reason ~= "Offline" and reason ~= "Objective" then
 		recordAnomaly(
 			profile.UserId,
 			"largeCredit",

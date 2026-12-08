@@ -1,0 +1,183 @@
+--!strict
+-- V1Look (Config) : aspect des bâtiments par étapes de la V1 (DEC-060, DEC-066 ; lot V1-2 : école de ski) : emplacements, modèle de l'Art de chaque étape et blocs de secours, terrain des débutants et tapis, échafaudages, réglages des effets client (tapis, élèves, moniteurs). Propriétaire : lead-luau-developer.
+--
+-- Valeurs de jeu (prix, élèves, cours, primes) : Config/EconomyAlpha.V1 ; positions : Config/ValleyTemplate
+-- (Emplacements School_A / School_B, SchoolGround). Fiches de l'Art : docs/reports/import-v1-school-2026-12-08.md et
+-- import-v1-beginner-2026-12-08.md (repères `Belt_0..3`, `Carpet_1`, `GroomFrom` / `GroomTo`, `Beginner_*`,
+-- `Instructor_*`, `Kids_*`, `Scaffold_*`, `Pile_*`, pièces `*_Groomed_*`, `*_Worksite_*`, `*_RailLight_*`).
+-- Repère d'un bâtiment (comme le village) : centre de l'emplacement, au sol, façade vers -Z local tournée du cran du
+-- site. Les étapes d'un bâtiment partagent ce repère et S'AJOUTENT (même pivot `_Anchor` 48 × 30 × 40 pour l'école).
+-- Un modèle `MET_Assets.<Dossier>.<Nom>` absent : boîtes grises sans collision (attribut VillagePlaceholder) ; le
+-- moteur (Services/V1Service) ne casse jamais faute de modèle.
+-- Seuls les bâtiments présents dans `Buildings` ont des plaques (lot V1-2 : School). Lots suivants : AltBar, Treehouse,
+-- Hotel, SchoolL2, HotelL2 (entrée à ajouter ici, effets dans leur service).
+
+local EconomyAlpha = require(script.Parent.EconomyAlpha)
+local Village = require(script.Parent.Village)
+
+type VillagePiece = Village.VillagePiece
+type VillageBox = Village.VillageBox
+
+export type V1StepLook = {
+	appear: Village.VillageAppear, -- "Rise" : sort de la neige ; "Drop" : descend en place
+	pieces: { VillagePiece },
+}
+
+-- Terrain fixe d'un bâtiment (école : terrain des débutants + tapis), posé avec l'étape `fromStep`.
+export type V1GroundLook = {
+	fromStep: number,
+	piece: VillagePiece, -- posé sur ValleyTemplate.SchoolGround
+	carpet: VillagePiece, -- posé au repère `Carpet_1` du terrain (repli : carpetFallback)
+	carpetFallback: CFrame, -- repère du terrain
+}
+
+export type V1BuildingLook = {
+	sites: { string }, -- identifiants de ValleyTemplate.Emplacements ; rang = site (1 = A, 2 = B, 3 = C)
+	icon: string, -- clé d'icône de la plaque (PadAttributes.Icon)
+	previewShare: number, -- plaque grise (Locked) montrée dès cette part du nombre de clients du déblocage
+	steps: { V1StepLook },
+	scaffoldUntil: number, -- échafaudages et tas de l'étape 1 gardés jusqu'à cette étape incluse (retirés après)
+	scaffoldOffsets: { Vector3 }, -- repli sans repères `Scaffold_*` / `Pile_*` sur le modèle de l'étape 1
+	scaffoldPiles: { string }, -- tas n° n (repère `Pile_<n>`)
+	worksiteHiddenFrom: number?, -- pièces `*Worksite*` de l'étape 1 cachées dès cette étape (échelle)
+	ground: V1GroundLook?,
+}
+
+local GREY = Color3.fromRGB(150, 150, 150)
+local WOOD = Color3.fromRGB(138, 90, 52) -- #8A5A34
+local TIMBER = Color3.fromRGB(74, 48, 32) -- #4A3020
+local ROOF = Color3.fromRGB(59, 63, 70) -- #3B3F46
+local SNOW = Color3.fromRGB(238, 243, 250) -- #EEF3FA
+local RUBBER = Color3.fromRGB(28, 28, 30) -- #1C1C1E
+local BLUE = Color3.fromRGB(47, 111, 214) -- #2F6FD6 (PisteBlue : moniteurs, Art Bible §29)
+local WARM = Color3.fromRGB(255, 182, 92) -- #FFB65C
+
+local function box(cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, color: Color3?): VillageBox
+	return table.freeze({ center = Vector3.new(cx, cy, cz), size = Vector3.new(sx, sy, sz), color = color or GREY })
+end
+
+local function glow(cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, color: Color3): VillageBox
+	return table.freeze({ center = Vector3.new(cx, cy, cz), size = Vector3.new(sx, sy, sz), color = color, neon = true })
+end
+
+local function piece(path: string, boxes: { VillageBox }): VillagePiece
+	return table.freeze({ asset = path, at = Vector3.zero, boxes = table.freeze(boxes) })
+end
+
+local SCHOOL: V1BuildingLook = {
+	sites = { "School_A", "School_B" },
+	icon = "School",
+	previewShare = 0.5, -- plaque grise « 1 500 clients » visible dès 750 clients (choix réversible du Lead)
+	steps = {
+		-- 1. Terrain des débutants et tapis : dalle, soubassement, plancher à moitié posé, poteaux (+ terrain fixe).
+		{
+			appear = "Rise",
+			pieces = {
+				piece("School/MET_School_Building_1", {
+					box(0, 0.5, 0, 30, 1, 24, GREY),
+					box(-13, 5, -10, 1, 10, 1, TIMBER),
+					box(13, 5, -10, 1, 10, 1, TIMBER),
+					box(-13, 5, 10, 1, 10, 1, TIMBER),
+					box(13, 5, 10, 1, 10, 1, TIMBER),
+				}),
+			},
+		},
+		-- 2. Chalet de l'école : murs de madriers, casiers à skis, drapeaux.
+		{
+			appear = "Rise",
+			pieces = {
+				piece("School/MET_School_Building_2", {
+					box(0, 7.9, 0, 28, 10.2, 22, WOOD),
+					box(18, 3.5, 1, 6, 7, 10, BLUE),
+				}),
+			},
+		},
+		-- 3. Toit, balcon, enseigne, mât du point de rassemblement.
+		{
+			appear = "Drop",
+			pieces = {
+				piece("School/MET_School_Building_3", {
+					box(0, 18, 0, 31, 9, 25, ROOF),
+					glow(0, 11.8, -11.5, 14, 0.6, 0.4, WARM),
+					box(16, 5, -13.3, 0.6, 10, 0.6, BLUE),
+				}),
+			},
+		},
+	},
+	scaffoldUntil = 2, -- DEC-060 : chantier visible entre les étapes ; retirés à l'étape 3 (fiche de l'Art)
+	scaffoldOffsets = { Vector3.new(-7, 0, 17.62), Vector3.new(7, 0, 17.62) },
+	scaffoldPiles = { "Buildings/MET_SummitChalet_Piles_A", "Buildings/MET_SummitChalet_Piles_B" }, -- pierres, rondins
+	worksiteHiddenFrom = 3,
+	ground = {
+		fromStep = 1,
+		piece = piece("School/MET_School_Ground_A", {
+			box(0, 0.15, 0, 100, 0.3, 150, SNOW),
+			box(0, 4.4, 40, 74, 8.8, 40, SNOW),
+		}),
+		carpet = piece("School/MET_School_Carpet_A", {
+			box(0, 0.5, 1, 3.2, 1, 120, RUBBER),
+		}),
+		carpetFallback = CFrame.new(33, 0, -7),
+	},
+}
+
+local V1Look = {
+	FolderName = "V1", -- Station/V1 : étapes et terrains des bâtiments V1 du joueur
+	GroundPlate = "SchoolGround", -- VillagePlate du terrain des débutants (Model « Plate_SchoolGround »)
+	PlateReachStuds = 12, -- personnage -> plaque (3D, serveur), comme le village
+	UnlockPollSeconds = 1, -- contrôle du déblocage (plaque grise -> ouverte) par le serveur
+	Buildings = { School = SCHOOL } :: { [string]: V1BuildingLook },
+	-- Tapis (serveur : collisions `Belt_1..3` qui portent les avatars ; client : lamelles qui défilent).
+	BeltSpeedStuds = 3, -- studs / s (≈ 1,2 m/s, vitesse d'un tapis de débutants)
+	-- Effets client (Controllers/SchoolController ; aucun réseau). Budgets : au plus 4 élèves et 1 moniteur MOBILES
+	-- (CONTENU_V1 §3.2, pris dans les 15 PNJ mobiles de D3) ; moniteurs et file d'enfants de l'étape 3 au mât.
+	Life = table.freeze({
+		CutStuds = 260, -- au-delà (caméra -> terrain), ni élèves, ni lamelles, ni file d'enfants
+		MaxStudents = 4,
+		SlatCount = 14, -- lamelles visibles sur le tapis
+		SlatSpacing = 9, -- studs entre deux lamelles
+		GroomFadeSeconds = 2.5, -- stries de damage révélées à l'achat (fondu)
+		RailLightAfter = 0.8, -- s après la « sortie de neige » : bandeaux du tapis allumés
+		SkiStuds = 6, -- vitesse d'un élève qui descend (studs / s)
+		WalkStuds = 3.5,
+		KidsSpacing = 2, -- studs entre deux enfants de la file
+		InstructorLoopStuds = 5, -- rayon de la petite boucle du moniteur devant l'école (la file le suit)
+		InstructorColor = BLUE, -- moniteurs en bleu (Art Bible §29 ; décision du Studio Director)
+		StudentColors = table.freeze({
+			Color3.fromRGB(242, 194, 48),
+			Color3.fromRGB(47, 168, 79),
+			Color3.fromRGB(200, 40, 46),
+			Color3.fromRGB(170, 80, 130),
+		}),
+		ChildModel = "Characters/MET_NPC_Child_A", -- modèles P9 existants (Config/Characters), repli : silhouette
+		InstructorModel = "Characters/MET_NPC_Skier_A",
+	}),
+}
+
+-- ===== Cohérence au chargement =====
+for name, building in V1Look.Buildings do
+	assert(#building.sites >= 1 and #building.sites <= 3, `[Config.V1Look] {name} : 1 à 3 sites`)
+	local economy = (EconomyAlpha.V1 :: any)[name]
+	assert(economy ~= nil and #building.steps == #economy.Steps, `[Config.V1Look] {name} : une étape par plaque`)
+	assert(building.previewShare >= 0 and building.previewShare <= 1, `[Config.V1Look] {name} : previewShare`)
+	assert(
+		building.scaffoldUntil >= 0 and building.scaffoldUntil < #building.steps,
+		`[Config.V1Look] {name} : scaffoldUntil`
+	)
+	table.freeze(building.sites)
+	for _, step in building.steps do
+		table.freeze(step.pieces)
+		table.freeze(step)
+	end
+	table.freeze(building.steps)
+	table.freeze(building.scaffoldOffsets)
+	table.freeze(building.scaffoldPiles)
+	if building.ground then
+		table.freeze(building.ground)
+	end
+	table.freeze(building)
+end
+assert(V1Look.BeltSpeedStuds > 0 and V1Look.PlateReachStuds > 0, "[Config.V1Look] réglages")
+table.freeze(V1Look.Buildings)
+
+return table.freeze(V1Look)

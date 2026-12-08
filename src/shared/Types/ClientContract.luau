@@ -121,6 +121,10 @@ local PlayerAttributes = table.freeze({
 	-- seule : repli pour montrer la carte « Pendant ton absence… » après une cinématique.
 	OfflineIncomeCents = "OfflineIncomeCents", -- number : CENTIMES versés au chargement de cette session (0 = rien)
 	OfflineIncomeMinutes = "OfflineIncomeMinutes", -- number : minutes d'absence comptées (plafond 120, 150 avec le chalet)
+	-- Contenu V1, lot V1-2 (V1Service, VisitorService ; contrat : Types/V1). Lecture seule côté client.
+	V1State = "V1State", -- number : entier `v1` du profil (Utilities/V1Save.Decode : plaques V1, sites)
+	SchoolStudents = "SchoolStudents", -- number : élèves passés au tapis de l'école sur les 60 dernières secondes
+	ThirdSlopeGoal = "ThirdSlopeGoal", -- string : "" | "Open" (télésiège posé, objectif 3e piste) | "Done"
 })
 
 -- Refonte : bouton au sol (Model Station/Pad_<PadId>, PadService, B2). Lecture seule côté client : l'état « trop cher /
@@ -421,6 +425,10 @@ local VillageAttributes = table.freeze({
 	HousesAwake = "VillageHousesAwake", -- number : maisons réveillées (dossier Valley_<i>/Village)
 	RailLocalY = "VillageRailLocalY", -- number : hauteur du rail (studs, repère Origin) mesurée par le serveur
 })
+-- Contenu V1 (lot V1-2, V1Service) : les étapes posées dans Station/V1 (Model « Plate_<V1PlateId> », et
+-- « Plate_SchoolGround » pour le terrain des débutants et son tapis) portent les MÊMES attributs VillagePlate,
+-- VillageBuilding, VillageAppear, VillageAppearAt et VillagePlaceholder que le village : la « sortie de neige »
+-- (VillageController) et les effets vivants (VillageLifeController : enseigne, lumières, fumée) leur sont appliqués.
 
 return table.freeze({
 	PlayerAttributes = PlayerAttributes,

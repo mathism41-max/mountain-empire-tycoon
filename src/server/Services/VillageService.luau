@@ -32,6 +32,7 @@
 --   VillageService.GetEnv(player): VisitorTypes.VillageEnv?                    -- VisitorService (chaque seconde)
 --   VillageService.GetState(player): number?                                   -- `vg`
 --   VillageService.GetDebugState(player) / OpenForDebug / SetPlatesForDebug / ResetForDebug (Studio, MET_Debug)
+--   VillageService.MakePiece / GroundY / SiteFrame(index, site, key) / Eject(index, site)  -- moteur réutilisé par V1Service
 -- Verrou (lot 3) : pendant Config/Village.CinematicLockSeconds après l'ouverture ou le 25e achat, achats (PadBuy) et
 --   déplacements (VillageMove) du village sont refusés "Busy" (horloge serveur).
 -- Remote : VillageMove -> ActionResult. ProgressEvent : VillageOpened, VillagePlate (count, plate), PadsChanged.
@@ -982,6 +983,22 @@ function VillageService.ResetForDebug(player: Player): boolean
 	rebuild(player)
 	fireProgress(player, { kind = "PadsChanged" })
 	return true
+end
+
+-- ===== Moteur de plaques par étapes, réutilisé par V1Service (lot V1-2, DEC-066) =====
+-- Mêmes fonctions que pour le village, SANS changement de comportement : pièce de l'Art ou boîtes grises, hauteur du
+-- sol (cache par vallée et par clé : V1Service préfixe ses clés « V1# »), repère d'un emplacement, sortie des avatars.
+-- `site` : toute table { x, z, rot, size, plaque, exit } (Config/ValleyTemplate.Emplacements, SchoolGround).
+
+VillageService.MakePiece = makePiece
+VillageService.GroundY = groundY
+
+function VillageService.SiteFrame(index: number, site: any, key: string): CFrame?
+	return siteFrame(index, site :: VillageSite, key)
+end
+
+function VillageService.Eject(index: number, site: any)
+	eject(index, site :: VillageSite)
 end
 
 -- ===== Init / Start =====

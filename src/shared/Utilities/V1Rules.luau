@@ -1,0 +1,395 @@
+--!strict
+-- V1Rules : règles PURES des bâtiments par étapes de la V1 (DEC-060, DEC-066 ; lot V1-2 : école de ski) : identifiants de plaque, étapes possédées, site retenu, déblocage, plaques visibles, contrôle d'achat, environnement de l'école, échafaudages. Propriétaire : lead-luau-developer.
+-- Aucun service ni Instance : testé par tests/unit/V1School.spec. Appliqué par Services/V1Service (serveur, autorité).
+-- Sauvegarde : entier `v1` (Utilities/V1Save, Types/V1). Valeurs : Config/EconomyAlpha.V1. Aspect : Config/V1Look.
+--
+-- Règles (CONTENU_V1 §3 « Règles communes », §3.2, §3.9) :
+-- - une plaque par étape ; à la 1re étape, une plaque par site (le joueur choisit) ; ensuite une seule, sur le site
+--   retenu (bit de site écrit avec la 1re étape) ;
+-- - déblocage : n-ième client accueilli (UnlockSkiers, stats.skiersWelcomed, jamais perdu) ET condition `Needs`
+--   ("Chairlift", "SchoolOpen", "HotelOpen", "SchoolL2Done") ; avant : plaque GRISE (Locked + condition), montrée
+--   dès previewShare × UnlockSkiers clients (Config/V1Look), achat refusé "Locked" sans débit ;
+-- - ordre des refus de CheckBuy : "Invalid" (identifiant, bâtiment sans aspect, site hors liste, autre site qu'au
+--   départ), "Owned", "Locked" (étape précédente manquante, clients, condition), "Funds" ;
+-- - aucune démolition, aucun remboursement ; une plaque achetée sans l'étape précédente (sauvegarde éditée) est
+--   gardée (V1Save) et n'ouvre rien de plus que ses étapes contiguës (StepsOwned compte depuis l'étape 1).
+
+local Config = script.Parent.Parent.Config
+local EconomyAlpha = require(Config.EconomyAlpha)
+local V1 = require(script.Parent.Parent.Types.V1)
+local V1Save = require(script.Parent.V1Save)
+
+type V1Building = V1.V1Building
+type V1PlateId = V1.V1PlateId
+type V1Context = V1.V1Context
+type V1VisiblePlate = V1.V1VisiblePlate
+type SchoolEnv = V1.SchoolEnv
+type V1BuildingConfig = EconomyAlpha.V1BuildingConfig
+type V1StepConfig = EconomyAlpha.V1StepConfig
+
+-- Description minimale de l'aspect d'un bâtiment (Config/V1Look) : injectée pour garder ce module testable.
+export type LookInfo = { sites: number, previewShare: number }
+
+local PREFIX = "V1_"
+local LETTERS = { "A", "B", "C" }
+local SITE_OF_LETTER: { [string]: number } = { A = 1, B = 2, C = 3 }
+local BUILDINGS: { V1Building } = { "School", "AltBar", "Treehouse", "Hotel", "SchoolL2", "HotelL2" }
+
+local V1Rules = {}
+
+V1Rules.PadPrefix = PREFIX
+V1Rules.Buildings = table.freeze(table.clone(BUILDINGS))
+
+-- ===== Identifiants =====
+
+function V1Rules.IsPadId(padId: unknown): boolean
+	return typeof(padId) == "string" and string.sub(padId, 1, #PREFIX) == PREFIX
+end
+
+function V1Rules.PadId(plate: V1PlateId, site: number): string
+	return `{PREFIX}{plate}_{LETTERS[site] or "A"}`
+end
+
+-- (plaque, site) d'un identifiant « V1_<plaque>_<A|B|C> » ; nil, nil s'il est mal formé ou inconnu.
+function V1Rules.ParsePadId(padId: unknown): (V1PlateId?, number?)
+	if typeof(padId) ~= "string" or #padId > 40 then
+		return nil, nil
+	end
+	local plate, letter = string.match(padId, "^V1_([%w_]+)_([ABC])$")
+	if plate == nil or letter == nil or V1.PlateBuilding[plate] == nil then
+		return nil, nil
+	end
+	return plate :: V1PlateId, SITE_OF_LETTER[letter]
+end
+
+-- ===== Lecture de `v1` =====
+
+function V1Rules.Config(building: string): V1BuildingConfig?
+	return (EconomyAlpha.V1 :: any)[building]
+end
+
+function V1Rules.BuildingOf(plate: string): V1Building?
+	return V1.PlateBuilding[plate]
+end
+
+function V1Rules.StepOf(plate: string): number?
+	return V1.PlateStep[plate]
+end
+
+-- Fiche économique d'une plaque (prix, élèves…).
+function V1Rules.StepConfig(plate: string): V1StepConfig?
+	local building = V1.PlateBuilding[plate]
+	local step = V1.PlateStep[plate]
+	local config = if building then V1Rules.Config(building) else nil
+	return if config and step then config.Steps[step] else nil
+end
+
+function V1Rules.HasPlate(v1: number, plate: V1PlateId): boolean
+	return V1Save.HasPlate(v1, plate)
+end
+
+-- Étapes possédées D'AFFILÉE depuis la 1re (0 = rien).
+function V1Rules.StepsOwned(v1: number, building: string): number
+	local config = V1Rules.Config(building)
+	if config == nil then
+		return 0
+	end
+	local count = 0
+	for _, step in config.Steps do
+		if not V1Save.HasPlate(v1, step.Plate :: V1PlateId) then
+			break
+		end
+		count += 1
+	end
+	return count
+end
+
+function V1Rules.IsDone(v1: number, building: string): boolean
+	local config = V1Rules.Config(building)
+	return config ~= nil and V1Rules.StepsOwned(v1, building) == #config.Steps
+end
+
+-- Bâtiment qui porte le choix de site (niv. 2 : celui du niv. 1).
+local function siteHolder(building: string): string
+	if building == "SchoolL2" then
+		return "School"
+	elseif building == "HotelL2" then
+		return "Hotel"
+	end
+	return building
+end
+
+-- Site retenu (1 = A, 2 = B, 3 = C).
+function V1Rules.SiteOf(v1: number, building: string): number
+	local state = V1Save.Decode(v1)
+	local holder = siteHolder(building)
+	if holder == "School" then
+		return if state.schoolSiteB then 2 else 1
+	elseif holder == "Hotel" then
+		return if state.hotelSiteB then 2 else 1
+	elseif holder == "AltBar" then
+		return state.barSite + 1
+	elseif holder == "Treehouse" then
+		return state.treehouseSite + 1
+	end
+	return 1
+end
+
+-- `v1` avec le site du bâtiment (site hors format : valeur inchangée).
+function V1Rules.WithSite(v1: number, building: string, site: number): number
+	local state = V1Save.Decode(v1)
+	local holder = siteHolder(building)
+	if holder == "School" and (site == 1 or site == 2) then
+		state.schoolSiteB = site == 2
+	elseif holder == "Hotel" and (site == 1 or site == 2) then
+		state.hotelSiteB = site == 2
+	elseif holder == "AltBar" and (site == 1 or site == 2 or site == 3) then
+		state.barSite = site - 1
+	elseif holder == "Treehouse" and (site == 1 or site == 2 or site == 3) then
+		state.treehouseSite = site - 1
+	else
+		return v1
+	end
+	return V1Save.Encode(state)
+end
+
+function V1Rules.WithPlate(v1: number, plate: V1PlateId): number
+	return V1Save.WithPlate(v1, plate)
+end
+
+-- Plaque retirée (retour arrière d'un achat dont le débit a échoué ; jamais une plaque payée).
+function V1Rules.WithoutPlate(v1: number, plate: V1PlateId): number
+	if not V1Save.HasPlate(v1, plate) then
+		return v1
+	end
+	local index = table.find(V1.Plates, plate)
+	if index == nil then
+		return v1
+	end
+	local state = V1Save.Decode(v1)
+	state.plates -= 2 ^ (index - 1)
+	return V1Save.Encode(state)
+end
+
+-- ===== Déblocage =====
+
+local function needMet(need: string?, v1: number, ctx: V1Context): boolean
+	if need == nil then
+		return true
+	elseif need == "Chairlift" then
+		return ctx.chairlift == true
+	elseif need == "SchoolOpen" then
+		return V1Rules.IsDone(v1, "School")
+	elseif need == "HotelOpen" then
+		return V1Rules.IsDone(v1, "Hotel")
+	elseif need == "SchoolL2Done" then
+		return V1Rules.IsDone(v1, "SchoolL2")
+	end
+	return false -- condition inconnue : jamais ouverte
+end
+
+local function welcomed(ctx: V1Context): number
+	local value = ctx.skiersWelcomed
+	return if typeof(value) == "number" and value == value then value else 0
+end
+
+-- Condition manquante ("" : bâtiment débloqué) : "Clients<n>" d'abord, puis "Needs<condition>".
+function V1Rules.Condition(v1: number, building: string, ctx: V1Context): string
+	local config = V1Rules.Config(building)
+	if config == nil then
+		return "Needs"
+	end
+	if welcomed(ctx) < config.UnlockSkiers then
+		return `Clients{config.UnlockSkiers}`
+	end
+	if not needMet(config.Needs, v1, ctx) then
+		return `Needs{config.Needs or ""}`
+	end
+	return ""
+end
+
+function V1Rules.IsUnlocked(v1: number, building: string, ctx: V1Context): boolean
+	return V1Rules.Condition(v1, building, ctx) == ""
+end
+
+-- ===== Plaques visibles =====
+
+-- Plaques à poser, pour les bâtiments décrits dans `looks` (Config/V1Look), dans l'ordre de V1Rules.Buildings :
+-- étape suivante de chaque bâtiment non fini ; 1re étape : une par site ; ensuite le site retenu. Bâtiment verrouillé :
+-- plaques grises (Locked) seulement dès previewShare × UnlockSkiers clients (et si sa condition `Needs` est remplie ou
+-- seule manque la condition de clients… sinon rien : on ne montre pas un bâtiment encore lointain).
+function V1Rules.Visible(v1: number, ctx: V1Context, looks: { [string]: LookInfo }): { V1VisiblePlate }
+	local out: { V1VisiblePlate } = {}
+	for _, building in BUILDINGS do
+		local look = looks[building]
+		local config = V1Rules.Config(building)
+		if look == nil or config == nil then
+			continue
+		end
+		local owned = V1Rules.StepsOwned(v1, building)
+		local stepConfig = config.Steps[owned + 1]
+		if stepConfig == nil then
+			continue
+		end
+		local condition = V1Rules.Condition(v1, building, ctx)
+		local open = condition == ""
+		if not open then
+			local preview = welcomed(ctx) >= look.previewShare * config.UnlockSkiers
+			if not preview or not needMet(config.Needs, v1, ctx) then
+				continue
+			end
+		end
+		local sites: { number } = {}
+		if owned == 0 then
+			for site = 1, math.clamp(look.sites, 1, 3) do
+				table.insert(sites, site)
+			end
+		else
+			table.insert(sites, V1Rules.SiteOf(v1, building))
+		end
+		for _, site in sites do
+			table.insert(out, {
+				padId = V1Rules.PadId(stepConfig.Plate :: V1PlateId, site),
+				plate = stepConfig.Plate :: V1PlateId,
+				building = building,
+				step = owned + 1,
+				site = site,
+				price = stepConfig.Price,
+				state = if open then "Open" else "Locked",
+				condition = condition,
+			})
+		end
+	end
+	return out
+end
+
+-- ===== Achat =====
+
+-- Contrôle d'un achat (aucun effet) : (accepté, refus?, prix?, plaque?, site?). Prix lu dans la Config.
+function V1Rules.CheckBuy(
+	v1: number,
+	padId: unknown,
+	ctx: V1Context,
+	looks: { [string]: LookInfo }
+): (boolean, string?, number?, V1PlateId?, number?)
+	local plate, site = V1Rules.ParsePadId(padId)
+	if plate == nil or site == nil then
+		return false, "Invalid", nil, nil, nil
+	end
+	local building = V1.PlateBuilding[plate]
+	local step = V1.PlateStep[plate]
+	local look = looks[building]
+	local stepConfig = V1Rules.StepConfig(plate)
+	if look == nil or stepConfig == nil or site > look.sites then
+		return false, "Invalid", nil, nil, nil
+	end
+	local price = stepConfig.Price
+	local owned = V1Rules.StepsOwned(v1, building)
+	if step > 1 and owned >= 1 and site ~= V1Rules.SiteOf(v1, building) then
+		return false, "Invalid", price, nil, nil
+	end
+	if V1Save.HasPlate(v1, plate) then
+		return false, "Owned", price, nil, nil
+	end
+	if owned ~= step - 1 or not V1Rules.IsUnlocked(v1, building, ctx) then
+		return false, "Locked", price, nil, nil
+	end
+	local cents = ctx.cents
+	if typeof(cents) ~= "number" or cents ~= cents or cents < price then
+		return false, "Funds", price, nil, nil
+	end
+	return true, nil, price, plate, site
+end
+
+-- ===== Effets =====
+
+-- Environnement de l'école (DEC-066 point 1 : dès l'étape 1) : la dernière étape possédée d'affilée de l'école, puis
+-- de l'école niv. 2 si elle est commencée (l'école doit être finie). nil sans aucune étape.
+function V1Rules.SchoolEnv(v1: number): SchoolEnv?
+	local best: V1StepConfig? = nil
+	local school = V1Rules.Config("School")
+	local owned = V1Rules.StepsOwned(v1, "School")
+	if school and owned > 0 then
+		best = school.Steps[owned]
+	end
+	local level2 = V1Rules.Config("SchoolL2")
+	local owned2 = V1Rules.StepsOwned(v1, "SchoolL2")
+	if level2 and owned2 > 0 and school and owned == #school.Steps then
+		best = level2.Steps[owned2]
+	end
+	if best == nil then
+		return nil
+	end
+	return {
+		studentsPerMinute = best.StudentsPerMin or 0,
+		share = best.StudentShare or 0,
+		lessonCents = best.LessonCents or 0,
+	}
+end
+
+-- Échafaudages et tas de l'étape 1 visibles (étape 1 posée, pas encore au-delà de `scaffoldUntil`).
+function V1Rules.ScaffoldsVisible(v1: number, building: string, scaffoldUntil: number): boolean
+	local owned = V1Rules.StepsOwned(v1, building)
+	return owned >= 1 and owned <= scaffoldUntil
+end
+
+-- Nombre de plaques V1 possédées (toutes, pour les messages).
+function V1Rules.Count(v1: number, building: string): number
+	return V1Rules.StepsOwned(v1, building)
+end
+
+-- ===== Affichage (Controllers/SchoolController ; aucune décision de jeu) =====
+
+-- Élèves montrés au tapis : 2 au moins dès l'étape 1 (« 2 débutants montent dessus »), un de plus par tranche de 4
+-- élèves de la dernière minute (attribut SchoolStudents), au plus `max` (4, budget de CONTENU_V1 §3.2).
+function V1Rules.StudentsShown(recent: unknown, steps: number, max: number): number
+	if steps <= 0 or max <= 0 then
+		return 0
+	end
+	local count = if typeof(recent) == "number" and recent == recent and recent > 0 then math.ceil(recent / 4) else 0
+	return math.clamp(math.max(2, count), 0, max)
+end
+
+-- Boucle d'un élève : points successifs (repère du terrain) et vitesse (studs/s) de chaque tronçon (points[k] ->
+-- points[k + 1], le dernier revient au premier). Tronçons de longueur nulle ou vitesse invalide : ignorés.
+export type Route = { points: { Vector3 }, starts: { number }, durations: { number }, total: number }
+
+function V1Rules.Route(points: { Vector3 }, speeds: { number }): Route
+	local starts: { number } = {}
+	local durations: { number } = {}
+	local total = 0
+	for k, from in points do
+		local to = points[k % #points + 1]
+		local speed = speeds[k] or 0
+		local length = (to - from).Magnitude
+		local duration = if speed == speed and speed > 0 then length / speed else 0
+		starts[k] = total
+		durations[k] = duration
+		total += duration
+	end
+	return { points = points, starts = starts, durations = durations, total = total }
+end
+
+-- Position et direction (unitaire, ou -Z par défaut) à l'instant `t` (secondes, bouclé) d'une boucle ; tronçon en cours.
+function V1Rules.RouteAt(route: Route, t: number): (Vector3, Vector3, number)
+	local points = route.points
+	if #points == 0 then
+		return Vector3.zero, Vector3.new(0, 0, -1), 0
+	end
+	if route.total <= 0 or t ~= t then
+		return points[1], Vector3.new(0, 0, -1), 1
+	end
+	local time = t % route.total
+	for k, from in points do
+		local duration = route.durations[k]
+		if duration > 0 and time <= route.starts[k] + duration then
+			local to = points[k % #points + 1]
+			local alpha = math.clamp((time - route.starts[k]) / duration, 0, 1)
+			local delta = to - from
+			return from:Lerp(to, alpha), delta.Unit, k
+		end
+	end
+	return points[1], Vector3.new(0, 0, -1), 1
+end
+
+return table.freeze(V1Rules)

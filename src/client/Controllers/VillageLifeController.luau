@@ -43,6 +43,8 @@
 --   par CinematicController) part quand la séquence est jouée ou passée, ou si le réglage coupe les cinématiques ; un
 --   échec (village non chargé) ne l'envoie pas : nouvel essai au chargement suivant. Le serveur reste seul juge de
 --   l'ouverture (bit du village) ; l'accusé n'a aucun effet de jeu.
+-- - Contenu V1 (lot V1-2) : les étapes de Station/V1 (V1Service, mêmes attributs) reçoivent les mêmes effets
+--   (enseigne Strings.Village.Signs[plaque], lumières `Lights_*`, fumée Life.Smoke, guirlande), dans le même budget.
 -- - N'envoie rien d'autre au serveur et ne décide rien ; les pièces créées ici sont locales (préfixe « Life_ »).
 --
 -- API publique (client) :
@@ -62,6 +64,7 @@ local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
 local CinematicLoading = require(Shared:WaitForChild("Utilities"):WaitForChild("CinematicLoading"))
 local CinematicRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CinematicRules"))
 local ValleyTemplate = require(Shared:WaitForChild("Config"):WaitForChild("ValleyTemplate"))
+local V1Look = require(Shared:WaitForChild("Config"):WaitForChild("V1Look"))
 local Village = require(Shared:WaitForChild("Config"):WaitForChild("Village"))
 local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("VillageRules"))
 local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
@@ -1007,7 +1010,10 @@ local function consider(instance: Instance, valley: Instance)
 	if parent == nil then
 		return
 	end
-	if parent.Name == Village.FolderName and startsWith(instance.Name, "Plate_") then
+	if
+		(parent.Name == Village.FolderName or parent.Name == V1Look.FolderName) and startsWith(instance.Name, "Plate_")
+	then
+		-- V1-2 : étapes de la V1 (Station/V1, V1Service) : enseigne, lumières, fumée comme une étape du village.
 		setupPlate(instance, valley)
 	elseif parent.Name == "Houses" and parent.Parent and parent.Parent.Name == Village.FolderName then
 		watchHouse(instance, valley)

@@ -43,6 +43,15 @@
 --   × Fête (VillageShopSales) ; comptés dans report.villageSales / villageCents ;
 -- - satisfaction + env.village.satisfaction (VillageSatisfaction), plafond 0..100 inchangé. La beauté du village passe
 --   par env.stationBeauty (BeautyService, BeautyRules.WithVillage).
+-- Contenu V1, lot V1-2 (école de ski, DEC-066 point 1, CONTENU_V1 §3.2 ; RIEN ne change si env.school est nil) :
+-- - à chaque client ENCAISSÉ (simulé ou agrégé), part env.school.share ajoutée à state.studentAcc ; dès 1, il devient
+--   ÉLÈVE si le tapis a de la place : crédit de places (studentsPerMinute / 60 par pas, au plus 1) ET moins de
+--   ⌊studentsPerMinute⌋ élèves sur les 60 derniers pas (anneau) : élèves = min(capacité, part × clients), jamais plus
+--   que la capacité sur une minute. Sans place, la part n'est pas mise de côté (plafonnée à 1) ;
+-- - l'élève paie comme les autres (forfait, location, petits endroits, village) + le cours env.school.lessonCents ×
+--   Fête, puis va au terrain des débutants : ni téléski ni télésiège. Il reste présent comme un client agrégé
+--   (ghostStaySeconds) et n'est plus simulé : aucun effet sur la réputation (limite assumée, comme les agrégés) ;
+-- - report.students, report.lessonCents ; StudentsRecent (affichage du nombre d'élèves de la dernière minute).
 -- Montants en CENTIMES entiers (Config/Economy).
 
 local BeautyRules = require(script.Parent.BeautyRules)
@@ -295,6 +304,10 @@ function VisitorRules.NewState(reputation: number, stars: number): SimState
 		ghostRing = table.create(GHOST_RING, 0),
 		ghostPresent = 0,
 		smallCredit = {},
+		studentAcc = 0,
+		studentCredit = 0,
+		studentRing = table.create(INCOME_WINDOW, 0),
+		studentRecent = 0,
 	}
 end
 
@@ -322,6 +335,8 @@ function VisitorRules.NewReport(): StepReport
 		smallCents = 0,
 		villageSales = {},
 		villageCents = 0,
+		students = 0,
+		lessonCents = 0,
 	}
 end
 
@@ -685,6 +700,77 @@ local function addRecent(state: SimState, cents: number)
 	state.recentCents[index] += cents
 end
 
+-- ===== Contenu V1, lot V1-2 : école de ski =====
+
+local function studentSlot(state: SimState): number
+	return state.tick % INCOME_WINDOW + 1
+end
+
+-- Début d'un pas : la case de l'anneau qui revient est vidée (fenêtre glissante de 60 pas), le crédit de places du
+-- tapis grandit de studentsPerMinute / 60 (au plus 1 : aucune réserve). Sans école : tout revient à 0.
+local function stepSchool(state: SimState, env: StationEnv)
+	local school = env.school
+	local ring: { number } = state.studentRing or table.create(INCOME_WINDOW, 0)
+	state.studentRing = ring
+	local slot = studentSlot(state)
+	state.studentRecent = math.max(0, (state.studentRecent or 0) - ring[slot])
+	ring[slot] = 0
+	if school == nil then
+		state.studentAcc = 0
+		state.studentCredit = 0
+		return
+	end
+	local capacity = school.studentsPerMinute
+	if capacity ~= capacity or capacity <= 0 then
+		state.studentCredit = 0
+		return
+	end
+	state.studentCredit = math.min(1, (state.studentCredit or 0) + capacity / 60)
+end
+
+-- Le client qu'on encaisse devient-il élève ? Renvoie le prix du cours (centimes, × Fête ; 0 avant l'étape 3) s'il
+-- l'est, nil sinon. Déterministe (aucun hasard) : exactement min(capacité, ⌊N × part⌋) élèves sur N clients.
+function VisitorRules.TakeStudent(state: SimState, env: StationEnv, report: StepReport): number?
+	local school = env.school
+	if school == nil then
+		return nil
+	end
+	local share = school.share
+	if share ~= share or share <= 0 then
+		return nil
+	end
+	local acc = (state.studentAcc or 0) + clamp(share, 0, 1)
+	local capacity = school.studentsPerMinute
+	local credit = state.studentCredit or 0
+	local recent = state.studentRecent or 0
+	if acc < 1 - EPSILON then
+		state.studentAcc = acc
+		return nil
+	end
+	if capacity ~= capacity or credit < 1 - EPSILON or recent >= math.floor(capacity + EPSILON) then
+		state.studentAcc = 1 -- tapis plein : la part n'est pas mise de côté
+		return nil
+	end
+	state.studentAcc = math.max(0, acc - 1)
+	state.studentCredit = math.max(0, credit - 1)
+	local ring: { number } = state.studentRing or table.create(INCOME_WINDOW, 0)
+	state.studentRing = ring
+	local slot = studentSlot(state)
+	ring[slot] += 1
+	state.studentRecent = recent + 1
+	local counter = env.counter
+	local multiplier = if counter then counter.spendMultiplier else 1
+	local lesson = math.max(0, math.floor(math.max(0, school.lessonCents) * multiplier + 0.5))
+	report.students += 1
+	report.lessonCents += lesson
+	return lesson
+end
+
+-- Élèves passés au tapis sur les 60 derniers pas (affichage : attribut SchoolStudents).
+function VisitorRules.StudentsRecent(state: SimState): number
+	return state.studentRecent or 0
+end
+
 -- Client encaissé (premier de la file) : paiement, puis téléski (simulé) ou présence agrégée (ghost).
 local function serveFront(state: SimState, env: StationEnv, report: StepReport): number?
 	local visitor = table.remove(state.ticketQueue, 1)
@@ -696,6 +782,11 @@ local function serveFront(state: SimState, env: StationEnv, report: StepReport):
 	local paid = VisitorRules.TicketPrice(env, visitor.needsRental)
 		+ VisitorRules.SmallSpotSales(state, env, report)
 		+ VisitorRules.VillageShopSales(state, env, report)
+	-- V1-2 : élève de l'école ? (cours payé au même encaissement ; il ne prendra aucune remontée).
+	local lesson = VisitorRules.TakeStudent(state, env, report)
+	if lesson ~= nil then
+		paid += lesson
+	end
 	report.passes += 1
 	if visitor.needsRental then
 		report.rentals += 1
@@ -703,7 +794,11 @@ local function serveFront(state: SimState, env: StationEnv, report: StepReport):
 			visitor.satExtra += SAT.RentalLevel2Bonus
 		end
 	end
-	if visitor.ghost then
+	if visitor.ghost or lesson ~= nil then
+		-- Agrégé, ou élève (simulé : retiré des visiteurs, présent comme un agrégé pendant son cours).
+		if not visitor.ghost then
+			removeFrom(state.visitors, visitor)
+		end
 		local counter = env.counter
 		local stay = math.clamp(
 			math.floor(if counter and counter.ghostStaySeconds then counter.ghostStaySeconds else DEFAULT_GHOST_STAY),
@@ -837,6 +932,7 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 	-- 1. Arrivées (seulement si moins de MaxSimulated visiteurs simulés ; lot 2 : x attractivité, plafond alpha).
 	-- Refonte : débit calculé par le serveur, en pause quand la file du guichet est pleine, agrégées au-delà du plafond.
 	local maxSimulated = env.maxSimulated or V.MaxSimulated
+	stepSchool(state, env)
 	if counter then
 		releaseGhosts(state)
 		if VisitorRules.ArrivalsPaused(state, env) then

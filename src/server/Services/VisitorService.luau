@@ -40,6 +40,8 @@
 --   Attractiveness, OperatingLifts (affichage). Accroche des objectifs du domaine (conditions SlopeCount, SlopeColors,
 --   ChairOpen : DomainRules.ObjectiveMet ; AUCUN objectif de la Config ne les utilise encore). Sans ligne (ouverture
 --   forcée en Studio sans liaison) : environnement du prototype (téléski du niveau le plus haut, piste la plus longue).
+-- - Contenu V1, lot V1-2 : env.school = V1Service.GetSchoolEnv (élèves au tapis : ni téléski ni télésiège ; cours
+--   payé au même encaissement, journal « Customer ») ; attributs SchoolStudents et ThirdSlopeGoal (affichage).
 -- - Village de montagne (DEC-062, VILLAGE.md §5) : env.village = VillageService.GetEnv (arrivées × (1 + %), commerces
 --   du village au même encaissement, poste de secours dans la patience du guichet). Aucun revenu par seconde (D11).
 --
@@ -101,6 +103,7 @@ local BoostService = require(script.Parent.BoostService)
 local CrewService = require(script.Parent.CrewService)
 local ProgressService = require(script.Parent.ProgressService)
 local UpgradeService = require(script.Parent.UpgradeService)
+local V1Service = require(script.Parent.V1Service)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
 local GroomerService = require(script.Parent.GroomerService)
@@ -363,6 +366,8 @@ local function computeEnv(player: Player): (StationEnv, number?, number?, Domain
 	-- Refonte B2 : le client paie au guichet (mode guichet pour toutes les stations).
 	-- Village de montagne (VillageService, DEC-062) : arrivées, commerces, poste de secours ; nil sans plaque.
 	env.village = VillageService.GetEnv(player)
+	-- Contenu V1, lot V1-2 : école de ski (élèves au tapis dès l'étape 1, cours à l'étape 3) ; nil sans école.
+	env.school = V1Service.GetSchoolEnv(player)
 	env.counter = counterEnv(player, env, smallKinds)
 	return env, slopeId, chairSlopeId, domain
 end
@@ -407,6 +412,8 @@ local function publishAttributes(sim: Sim)
 		else 0
 	player:SetAttribute(PATTR.ArrivalsPerMinute, perMinute)
 	player:SetAttribute(PATTR.SkiersPresent, if sim.running then VisitorRules.Present(state) else 0)
+	-- V1-2 : élèves de la dernière minute (affichage des élèves au tapis, Controllers/SchoolController).
+	player:SetAttribute(PATTR.SchoolStudents, if sim.running then VisitorRules.StudentsRecent(state) else 0)
 	if perMinute > sim.arrivalsShown and sim.arrivalsShown > 0 then
 		Net.FireClient(Network.Names.ProgressEvent, player, { kind = "Arrivals", perMinute = perMinute })
 	end
@@ -418,6 +425,19 @@ end
 local function checkDomainObjectives(player: Player, domain: DomainState?)
 	if domain == nil then
 		return
+	end
+	-- V1-2 (CONTENU_V1 §3.1) : objectif « Trace une 3e piste depuis le télésiège » montré dès qu'un télésiège est posé
+	-- (affichage seulement ; la prime passe par l'objectif "ThirdSlope", condition SlopeCount 3, ci-dessous).
+	local chair = false
+	for _, lift in domain.lifts do
+		if lift.kind == "Chair" then
+			chair = true
+			break
+		end
+	end
+	local goal = if ObjectiveService.IsCompleted(player, "ThirdSlope") then "Done" elseif chair then "Open" else ""
+	if player:GetAttribute(PATTR.ThirdSlopeGoal) ~= goal then
+		player:SetAttribute(PATTR.ThirdSlopeGoal, goal)
 	end
 	for _, spec in Economy.Objectives do
 		if

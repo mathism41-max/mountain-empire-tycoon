@@ -15,6 +15,7 @@
 -- - Apparition : une étape posée par VillageService (Model avec l'attribut VillageAppearAt récent, moins de
 --   AppearWindowSeconds) monte de sa hauteur (« Rise ») ou descend de AppearDropStuds (« Drop ») en AppearSeconds, en
 --   déplaçant LOCALEMENT sa copie ; mouvements réduits : aucun effet. Reconstruction (AppearAt = 0) : aucun effet.
+-- - Contenu V1 (lot V1-2) : les étapes posées par V1Service dans Station/V1 ont le même effet d'apparition.
 -- - N'ENVOIE RIEN au serveur et ne décide rien.
 --
 -- API publique (client) :
@@ -36,6 +37,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local ValleyTemplate = require(Shared:WaitForChild("Config"):WaitForChild("ValleyTemplate"))
+local V1Look = require(Shared:WaitForChild("Config"):WaitForChild("V1Look"))
 local Village = require(Shared:WaitForChild("Config"):WaitForChild("Village"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("VillageRules"))
@@ -455,7 +457,13 @@ local function watchValley(model: Instance)
 	end
 	watched[model] = true
 	model.DescendantAdded:Connect(function(instance: Instance)
-		if instance:IsA("Model") and instance.Parent and instance.Parent.Name == Village.FolderName then
+		-- V1-2 : les étapes de la V1 (Station/V1, V1Service) ont les mêmes attributs et le même effet.
+		local parent = instance.Parent
+		if
+			instance:IsA("Model")
+			and parent
+			and (parent.Name == Village.FolderName or parent.Name == V1Look.FolderName)
+		then
 			tryAppear(instance)
 		end
 	end)

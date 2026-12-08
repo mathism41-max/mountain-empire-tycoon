@@ -533,6 +533,22 @@ local Economy: EconomyConfig = deepFreeze({
 			condition = "SkiersWelcomed",
 			threshold = 200,
 		},
+		-- Contenu V1, lot V1-2 (DEC-066, CONTENU_V1 §3.1 et §3.2) : primes reprises de Config/EconomyAlpha.V1 (aucune
+		-- nouvelle valeur ici). 3e piste : validée par VisitorService (DomainRules, 3 pistes reliées ; la 3e n'est
+		-- permise qu'avec le télésiège). École : validée par V1Service à l'achat de la 3e étape (condition SchoolOpen).
+		{
+			id = "ThirdSlope",
+			text = "Trace une 3e piste depuis le télésiège",
+			reward = EconomyAlpha.V1.ThirdSlopeBonusCents, -- 800 €
+			condition = "SlopeCount",
+			threshold = 3,
+		},
+		{
+			id = "OpenSkiSchool",
+			text = "Ouvre ton école de ski",
+			reward = EconomyAlpha.V1.School.OpenBonusCents, -- 2 500 €
+			condition = "SchoolOpen",
+		},
 	},
 
 	DemolishRefundPercent = 100,

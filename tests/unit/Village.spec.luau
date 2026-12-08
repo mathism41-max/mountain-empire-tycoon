@@ -21,6 +21,7 @@ local PlayerData = require(Shared.Types.PlayerData)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 local Settings = require(Shared.Types.Settings)
 local ShotRules = require(Shared.Utilities.ShotRules)
+local V1Types = require(Shared.Types.V1)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local Village = require(Shared.Config.Village)
 local VillageRequests = require(Shared.Utilities.VillageRequests)
@@ -673,11 +674,15 @@ return function(test: TestKit.TestFn)
 		Equal(life.ParticlesCutStuds, 600)
 		Equal(life.Travellers.Max, 4)
 		Nil((life :: any).Signs, "lot 3 : enseignes dans Strings.Village.Signs")
+		-- V1-2 : les étapes de la V1 (Types/V1.PlateBuilding) partagent ces effets (Station/V1).
+		local function known(id: string): boolean
+			return VillageRules.IndexOf(id) ~= nil or V1Types.PlateBuilding[id] ~= nil
+		end
 		for id in life.Smoke do
-			True(VillageRules.IndexOf(id) ~= nil, `fumée : {id}`)
+			True(known(id), `fumée : {id}`)
 		end
 		for id in life.Warm do
-			True(VillageRules.IndexOf(id) ~= nil, `fenêtres : {id}`)
+			True(known(id), `fenêtres : {id}`)
 		end
 		-- M2 (revue QA) : quotas de lumières (somme = MaxLights) ; lampadaires (1 sur LampLightEvery) dans leur quota ;
 		-- une lumière par étape « chaude » au plus.

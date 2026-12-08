@@ -47,6 +47,8 @@
 -- Village de montagne (DEC-062) : plaques « Village_<n>_<A|B> » posées par VillageService (Station/Pad_Village_…), même
 -- Remote PadBuy : un identifiant de ce format est acheté par VillageService.BuyPad (tous les contrôles de VILLAGE.md §8,
 -- aucune inscription dans `onboarding`).
+-- Contenu V1 (DEC-066, lot V1-2) : plaques « V1_<plaque>_<A|B|C> » posées par V1Service (Station/Pad_V1_…), même
+-- Remote PadBuy : un identifiant de ce format est acheté par V1Service.BuyPad (aucune inscription dans `onboarding`).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -71,6 +73,7 @@ local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 local SlopeRules = require(Shared.Utilities.SlopeRules)
 local SummitRules = require(Shared.Utilities.SummitRules)
 local UpgradeRules = require(Shared.Utilities.UpgradeRules)
+local V1Rules = require(Shared.Utilities.V1Rules)
 local VillageRules = require(Shared.Utilities.VillageRules)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
@@ -86,6 +89,7 @@ local ProgressService = require(script.Parent.ProgressService)
 local SlopeService = require(script.Parent.SlopeService)
 local SummitService = require(script.Parent.SummitService)
 local UpgradeService = require(script.Parent.UpgradeService)
+local V1Service = require(script.Parent.V1Service)
 local ValleyService = require(script.Parent.ValleyService)
 local VillageService = require(script.Parent.VillageService)
 
@@ -536,6 +540,11 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 	if VillageRules.IsPadId(padId) then
 		local bought, failure, price, villageXp = VillageService.BuyPad(player, padId, skipReach)
 		return bought, failure, price, villageXp
+	end
+	-- Contenu V1 (lot V1-2) : plaque « V1_<plaque>_<A|B|C> » (V1Service : état avant argent, distance serveur).
+	if V1Rules.IsPadId(padId) then
+		local bought, failure, price, v1Xp = V1Service.BuyPad(player, padId, skipReach)
+		return bought, failure, price, v1Xp
 	end
 	-- Pastille déjà achetée par le panneau d'amélioration : bouton marqué fait (gratuit) AVANT le contrôle, réponse
 	-- « Owned » au lieu de « Cap » (bug du 2026-12-08) ; la plaque suivante apparaît.

@@ -70,6 +70,57 @@ export type OfflineSettlement = {
 -- répond rien (aucune Remote de réclamation : R3).
 export type OfflineIncomeNotice = { kind: "OfflineIncome", cents: number, minutes: number }
 
+-- ===== Plaques par étapes de la V1 (lot V1-2, moteur commun : Utilities/V1Rules, Services/V1Service) =====
+
+-- Identifiant d'une plaque V1 (Remote PadBuy existante, aucune Remote en plus) : « V1_<V1PlateId>_<A|B|C> »
+-- (ex. "V1_School1_A", "V1_SchoolL2_1_B"). Le site (A, B, C) n'est choisi qu'à la 1re étape ; les suivantes sont
+-- posées sur le site retenu. Modèles : Station/Pad_V1_<…> (mêmes attributs ClientContract.PadAttributes que les autres
+-- plaques ; Icon = bâtiment ; State "Locked" + Condition avant le déblocage, voir V1Condition).
+export type V1PadId = string
+
+-- Condition affichée sur une plaque grise (PadAttributes.Condition) : "Clients<n>" (n-ième client accueilli, ex.
+-- "Clients1500"), ou "Needs<condition>" (ex. "NeedsChairlift", "NeedsSchoolOpen"). "" : plaque ouverte. Textes : ui-ux.
+export type V1Condition = string
+
+-- Contexte d'un achat ou de l'affichage (lu par le serveur dans le profil : jamais fourni par le client).
+export type V1Context = {
+	skiersWelcomed: number, -- stats.skiersWelcomed
+	chairlift: boolean, -- un télésiège est posé (profil : station.lifts)
+	cents: number, -- solde
+}
+
+-- Plaque visible (V1Rules.Visible) : une par site possible à la 1re étape, une seule (site retenu) ensuite.
+export type V1VisiblePlate = {
+	padId: V1PadId,
+	plate: V1PlateId,
+	building: V1Building,
+	step: number,
+	site: number, -- 1 = A, 2 = B, 3 = C
+	price: number, -- centimes (Config/EconomyAlpha.V1)
+	state: "Open" | "Locked",
+	condition: V1Condition,
+}
+
+-- École de ski (CONTENU_V1 §3.2, DEC-066 point 1 : effet dès l'étape 1), calculée par le SERVEUR à partir de `v1`
+-- (V1Rules.SchoolEnv) et lue par la simulation (Types/Visitor.StationEnv.school). nil : aucune école.
+-- Règle des élèves : à chaque client encaissé, part `share` ; un élève de plus si le tapis a de la place (au plus
+-- `studentsPerMinute` sur toute fenêtre de 60 s). L'élève paie comme les autres + `lessonCents` × Fête, puis skie sur
+-- le terrain des débutants (ni téléski ni télésiège). Détail : Utilities/VisitorRules.
+export type SchoolEnv = {
+	studentsPerMinute: number, -- capacité du tapis (8, 14, 18 ; niv. 2 : 27, 36)
+	share: number, -- part des clients encaissés qui prennent un cours (0,10 ; 0,15 ; 0,20…)
+	lessonCents: number, -- prix du cours (0 avant l'étape 3, puis 650)
+}
+
+-- CONTRAT pour ui-ux (lecture seule, aucune Remote en plus) :
+-- - Attribut Player `V1State` (number) = entier `v1` du profil (Utilities/V1Save.Decode) : plaques et sites.
+-- - Attribut Player `SchoolStudents` (number) : élèves passés au tapis pendant les 60 dernières secondes simulées.
+-- - Attribut Player `ThirdSlopeGoal` (string) : "" (pas encore de télésiège), "Open" (télésiège posé, objectif « Trace
+--   une 3e piste depuis le télésiège » à montrer), "Done" (prime versée). Prime : objectif "ThirdSlope" de
+--   Config/Economy.Objectives (ObjectiveService, attribut ObjectivesDone).
+-- - ProgressEvent { kind = "V1Plate", building, step, plate, count } après chaque achat payé ; { kind = "PadsChanged" }.
+-- - Prime « Ouvre ton école de ski » : objectif "OpenSkiSchool" (versé par V1Service à l'achat de School3).
+
 -- ===== Listes fermées =====
 
 local V1_PLATES: { V1PlateId } = table.freeze({

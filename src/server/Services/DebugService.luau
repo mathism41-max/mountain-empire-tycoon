@@ -109,6 +109,13 @@
 --                                                    tous les contrôles sauf la distance)
 --   D:Invoke("VillageMove", bâtiment, site, cible?) -> VRAIE Remote VillageMove (bâtiment 1..5 : Station, Rink,
 --                                                    Resto, Inn, Igloo)
+-- Lot V1-2 (école de ski, objectif 3e piste, DEC-066) :
+--   D:Invoke("V1", cible?)                         -> `v1` décodé, étapes et site par bâtiment, plaques visibles (état,
+--                                                    condition), environnement de l'école, primes versées, élèves
+--   D:Invoke("V1Steps", "School", n, site?, cible?) -> pose les n premières étapes SANS débit NI XP (site 1 = A, 2 = B)
+--   D:Invoke("V1Reset", cible?)                    -> `v1` = 0 (plaques V1 seulement ; primes déjà versées gardées)
+--   D:Invoke("V1Buy", "V1_School1_A", cible?)      -> achat RÉEL (PadService.BuyForDebug : débit, XP, prime, tous les
+--                                                    contrôles sauf la distance)
 -- Lot V1-1 (gains hors ligne, DEC-066) :
 --   D:Invoke("Offline", cible?)                    -> `away` en mémoire, référence courante, règlement du chargement,
 --                                                    aperçu (SANS versement) pour 4 min, 1 h, 3 h ; `v1` décodé
@@ -195,6 +202,7 @@ local PadService = require(script.Parent.PadService)
 local UpgradeService = require(script.Parent.UpgradeService)
 local SummitService = require(script.Parent.SummitService)
 local VillageService = require(script.Parent.VillageService)
+local V1Service = require(script.Parent.V1Service)
 local OfflineService = require(script.Parent.OfflineService)
 local LookRules = require(ReplicatedStorage.Shared.Utilities.LookRules)
 
@@ -1885,6 +1893,72 @@ COMMANDS.VillageMove = function(building: unknown, site: unknown, target: unknow
 	local reply = villageReply(player)
 	reply.dispatched = dispatched
 	reply.dispatchError = why
+	return reply
+end
+
+-- ===== Contenu V1, lot V1-2 (école de ski) =====
+
+local function v1Reply(player: Player, done: boolean?, why: string?): Reply
+	local reply = V1Service.GetDebugState(player)
+	if done ~= nil then
+		reply.ok = reply.ok and done
+		reply.error = if done then reply.error else (why or "refusé")
+	end
+	return reply
+end
+
+COMMANDS.V1 = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return v1Reply(player)
+end
+
+COMMANDS.V1Steps = function(building: unknown, n: unknown, site: unknown, target: unknown): Reply
+	if target == nil and site ~= nil and typeof(site) ~= "number" then
+		site, target = nil, site
+	end
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	if typeof(building) ~= "string" or typeof(n) ~= "number" then
+		return { ok = false, error = "usage : V1Steps <bâtiment> <n> [site 1|2|3] [cible]" }
+	end
+	local chosen = if typeof(site) == "number" then site else 1
+	local reply = v1Reply(
+		player,
+		V1Service.SetStepsForDebug(player, building, n, chosen),
+		"bâtiment inconnu, hors Studio ou profil absent"
+	)
+	reply.xp = "aucune (étapes posées sans débit ni XP)"
+	return reply
+end
+
+COMMANDS.V1Reset = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return v1Reply(player, V1Service.ResetForDebug(player), "hors Studio ou profil absent")
+end
+
+COMMANDS.V1Buy = function(padId: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	if typeof(padId) ~= "string" then
+		return { ok = false, error = "usage : V1Buy <V1_<plaque>_<A|B>> [cible]" }
+	end
+	local before = balanceOf(player)
+	local bought, refusal, price = PadService.BuyForDebug(player, padId)
+	local reply = v1Reply(player, bought, tostring(refusal))
+	reply.padId = padId
+	reply.price = price
+	reply.before = before
+	reply.after = balanceOf(player)
 	return reply
 end
 

@@ -5,6 +5,8 @@
 -- §3 (VisitorService) et §8 quinquies. AUCUN objet par visiteur côté serveur : un visiteur simulé est une petite
 -- table ; le client anime au plus Economy.Visitors.MaxVisible figurants à partir de l'instantané.
 
+local V1Types = require(script.Parent.V1)
+
 -- Étapes du cycle (codes sur 1 octet dans l'instantané). Ordre du GDD : arrivée à pied -> location si besoin ->
 -- forfait à la gare aval -> file -> montée -> descente (x Descents) -> café (si présent et file < QueueSkip) ->
 -- départ à pied. LeaveLost : reparti faute de location (bulle « Pas de skis à louer ! »). Terrace (phase 3,
@@ -100,6 +102,13 @@ export type SimState = {
 	-- B6 (CONSTRUCTION_ENCADREE §5.5) : accumulateur d'achats par genre de petit endroit (fraction de client ; un
 	-- achat dès qu'il atteint 1). Déterministe : exactement ⌊N × part⌋ achats sur N clients encaissés.
 	smallCredit: { [string]: number },
+	-- Contenu V1, lot V1-2 (école de ski, StationEnv.school) : part d'élèves accumulée (fraction de client encaissé),
+	-- crédit de places du tapis (au plus 1, + studentsPerMinute / 60 par pas), élèves des 60 derniers pas (anneau
+	-- indexé par `tick`) et leur somme (jamais plus de studentsPerMinute sur une fenêtre de 60 pas). Absents = 0.
+	studentAcc: number?,
+	studentCredit: number?,
+	studentRing: { number }?,
+	studentRecent: number?,
 }
 
 -- B6 (§5.5) : un petit endroit CONSTRUIT (un seul par genre), calculé par le serveur (VisitorService) à partir des
@@ -161,6 +170,9 @@ export type StationEnv = {
 	chair: ChairEnv?,
 	counter: CounterEnv?, -- refonte B2 : mode guichet
 	village: VillageEnv?, -- village de montagne (VillageService)
+	-- Contenu V1, lot V1-2 : école de ski (V1Service, Utilities/V1Rules.SchoolEnv ; contrat Types/V1.SchoolEnv). nil :
+	-- aucune école (rien ne change).
+	school: V1Types.SchoolEnv?,
 	-- 2026-12-08 (retour PS5 du créateur) : dameuse du joueur en route (GroomerService.IsDriving) : aucune remontée
 	-- n'embarque pendant le passage (les skieurs déjà en route finissent ; la file attend).
 	liftsPaused: boolean?,
@@ -197,6 +209,10 @@ export type StepReport = {
 	-- Village (§5.2) : achats aux commerces du village par genre (compris dans earned) et leur recette (centimes).
 	villageSales: { [string]: number },
 	villageCents: number,
+	-- Contenu V1, lot V1-2 : élèves de l'école (clients encaissés partis au tapis au lieu des remontées) et recette
+	-- des cours (centimes, comprise dans earned, journal « Customer »).
+	students: number,
+	lessonCents: number,
 }
 
 -- Visiteur dans l'instantané répliqué (6 octets).

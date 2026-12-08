@@ -107,8 +107,10 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
-	test("Config : 13 objectifs (GDD v1.3 §10.5), primes, identifiants uniques et sauvegardables", function()
-		local expected = { 500, 1_000, 1_500, 3_000, 4_000, 4_000, 5_000, 6_000, 5_000, 8_000, 0, 9_000, 11_000 }
+	test("Config : 15 objectifs (GDD v1.3 §10.5 + V1-2), primes, identifiants uniques et sauvegardables", function()
+		-- V1-2 (DEC-066, CONTENU_V1 §3.1, §3.2) : 3e piste 800 €, école 2 500 € (valeurs de EconomyAlpha.V1).
+		local expected =
+			{ 500, 1_000, 1_500, 3_000, 4_000, 4_000, 5_000, 6_000, 5_000, 8_000, 0, 9_000, 11_000, 80_000, 250_000 }
 		Equal(#Economy.Objectives, #expected)
 		local seen: { [string]: boolean } = {}
 		local total = 0
@@ -126,12 +128,17 @@ return function(test: TestKit.TestFn)
 			True(#objective.text > 0)
 			total += objective.reward
 		end
-		Equal(total, 58_000, "580,00 € de primes au total")
+		Equal(total, 388_000, "580,00 € de la phase 3 + 3 300,00 € de la V1")
 		Equal(Economy.Objectives[1].id, "TraceSlope", "premier objectif affiché")
 		Equal(Economy.Objectives[9].id, "GroomSlope")
 		Equal(Economy.Objectives[11].id, "PostcardStation")
 		Equal(Economy.Objectives[11].gift, "WelcomeArch")
 		Equal(Economy.Objectives[13].id, "Welcome200Skiers")
+		Equal(Economy.Objectives[14].id, "ThirdSlope")
+		Equal(Economy.Objectives[14].condition, "SlopeCount")
+		Equal(Economy.Objectives[14].threshold, 3)
+		Equal(Economy.Objectives[15].id, "OpenSkiSchool")
+		Equal(Economy.Objectives[15].condition, "SchoolOpen")
 	end)
 
 	test("Config : seuils présents pour les conditions qui en ont besoin", function()
@@ -142,6 +149,7 @@ return function(test: TestKit.TestFn)
 			SkiersWelcomed = true,
 			SnowQuality = true,
 			StationBeauty = true,
+			SlopeCount = true, -- V1-2 : objectif ThirdSlope
 		}
 		for _, objective in Economy.Objectives do
 			if needsThreshold[objective.condition] then
@@ -164,14 +172,16 @@ return function(test: TestKit.TestFn)
 		Equal(Economy.GiftedRefundPercent, 0)
 	end)
 
-	test("Config : le seuil « gros crédit » dépasse tout crédit légitime unique", function()
-		local largest = Economy.StartingBalance
-		for _, objective in Economy.Objectives do
-			largest = math.max(largest, objective.reward)
+	test(
+		"Config : le seuil « gros crédit » dépasse tout crédit légitime unique (hors primes et hors ligne)",
+		function()
+			-- V1-2 : les primes d'objectif (montant de la Config, une fois par sauvegarde) et les gains hors ligne (bornés par
+			-- OfflineRules) ne sont pas journalisés « largeCredit » (EconomyService) ; la prime de l'école vaut 2 500 €.
+			local largest = Economy.StartingBalance
+			largest = math.max(largest, Economy.Lift.Cost + Economy.Lift.Level2Cost) -- remboursement téléski niv. 2
+			True(Economy.Guards.LargeCreditCents > largest)
 		end
-		largest = math.max(largest, Economy.Lift.Cost + Economy.Lift.Level2Cost) -- remboursement téléski niv. 2
-		True(Economy.Guards.LargeCreditCents > largest)
-	end)
+	)
 
 	-- ===== Argent =====
 
@@ -266,7 +276,7 @@ return function(test: TestKit.TestFn)
 		Equal(refusal, "AlreadyCompleted")
 	end)
 
-	test("objectifs : ordre libre, chacun payé une fois, total 580,00 €", function()
+	test("objectifs : ordre libre, chacun payé une fois, total 3 880,00 € (V1-2 comprise)", function()
 		local completed: { [string]: number } = {}
 		local balance = 0
 		-- Ordre inverse de l'affichage, puis une seconde passe complète.
@@ -275,9 +285,9 @@ return function(test: TestKit.TestFn)
 				local _, newBalance = completeSim(completed, balance, Economy.Objectives[index].id)
 				balance = newBalance
 			end
-			Equal(balance, 58_000, `après la passe {pass}`)
+			Equal(balance, 388_000, `après la passe {pass}`)
 		end
-		Equal(EconomyRules.CompletedCount(completed), 13)
+		Equal(EconomyRules.CompletedCount(completed), 15)
 		Nil(EconomyRules.CurrentObjective(completed), "tous réussis : plus d'objectif affiché")
 	end)
 
