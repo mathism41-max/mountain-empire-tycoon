@@ -16,7 +16,7 @@ Sources relues : « Décisions du créateur » de `docs/Audit_2026-12-06.md` (au
 
 ## 0. À décider avec Mathis (avant de lancer)
 
-**Mise à jour 22 h 54 UTC : points 1 à 4 tranchés (DEC-071).** Point 3 modifié par Mathis : pas de bouton pour courir, il suffit de pousser le joystick au maximum ; et une vitesse ×2 activable à volonté dès le début, jusqu'au premier outil de déplacement. Restent les points 5 et 6.
+**Mise à jour 22 h 54 UTC : points 1 à 4 tranchés (DEC-071).** Point 3 modifié par Mathis : pas de bouton pour courir, il suffit de pousser le joystick au maximum ; et une vitesse ×2 activable à volonté dès le début, jusqu'au premier outil de déplacement. Points 5 et 6 et détails tranchés à 23 h 15 UTC (DEC-073) : voir les tâches marquées « DEC-073 ».
 
 Chaque point a ma recommandation. Les points 1 à 4 bloquent le début ; les autres peuvent attendre leur phase.
 
@@ -87,7 +87,8 @@ Légende : **h** = heures de travail des agents (toutes personnes confondues). L
 |---|---|---|
 | Spec du **carrousel de prise en main** après la cinématique : 4 cartes très courtes (1. améliorer un bâtiment augmente sa beauté ; 2. la ligne bleue : améliorer = plus de visites et plus d'argent, et il faut monter la capacité ; 3. l'arbre de compétences en 10 s ; 4. « c'est parti »), animées, passables, revoyables dans Paramètres | ui-ux | B |
 | Code du carrousel (cartes animées, illustrations prises en jeu) | ui-ux | B |
-| **Courir** (L3 / Maj) + **« Y aller » en trajet rapide** | Lead | A |
+| **Courir** en poussant le joystick à fond (DEC-071) + **vitesse ×2** du début + **« Y aller » en trajet rapide** | Lead | A |
+| **Tuto guidé « point par point » refait** pour stimuler le joueur ; les petits objets améliorables (transat, banc…) n'y sont plus montrés (DEC-073) | ui-ux + Economy | B, D |
 | **Textes à l'écran plus agréables** : nouveau style des messages (cartes arrondies, icône, apparition douce), file unique, hauteur automatique, plus jamais de chevauchement ni de texte coupé | ui-ux | B |
 | Courbe des distances du début : rapprocher les premières plaques (avec la refonte U3) | game-economy-designer | D |
 | Relecture + Play du parcours « nouveau joueur » | QA | Barrière |
@@ -104,6 +105,7 @@ Légende : **h** = heures de travail des agents (toutes personnes confondues). L
 | **Niveaux des bâtiments principaux du village** (boutique, café avec terrasse, restaurant…) : 3 niveaux chacun, même logique que l'école et l'hôtel | Economy (prix) puis Art (modèles) puis Lead | D, C, A |
 | **Plusieurs hôtels** dans le village, même schéma d'amélioration | Economy, Art, Lead | D, C, A |
 | **Dameuse améliorable** (vitesse, largeur damée, confort) | Economy puis Lead | D, A |
+| **La beauté qui rapporte vraiment** : effet clair et visible de la beauté (« +4 beauté » = quoi ?), affiché dans le jeu (DEC-073) | Economy puis ui-ux + Lead | D, B, A |
 | Fin de l'étape Embellir, poste de secours niv. 1-3, montée en beauté du téléski d'Émile (déjà validés) | Lead, Art | A, C |
 
 ### Phase U3 : le monde et la construction (≈ 40 h, jours 5 à 10)
@@ -112,8 +114,8 @@ Légende : **h** = heures de travail des agents (toutes personnes confondues). L
 |---|---|---|
 | **Plan de la refonte des emplacements** (vu de dessus, zones, distances), montré avant code | Economy + Studio Director | D |
 | Refonte de la carte et des emplacements dans `BuildMountain` et la Config | Lead | A |
-| **Système de pistes revu** (selon ta réponse au point 5) | Economy (spec) puis Lead | D, A |
-| **Pistes plus belles** : bords damés, balises, panneaux, sapins, traces | Art + Lead | C, A |
+| **Pistes en 2 systèmes** (DEC-073) : tracé libre gardé en bas ; **pistes rouges et noires déjà dessinées** plus haut, avec un vrai level design, à débloquer et à améliorer | Economy (spec) puis Lead + Art | D, A, C |
+| **Pistes plus belles** : fin des bords moyens et de l'aspect cubique, bords damés, balises, panneaux, sapins, filets, lumières de nuit, traces, **portique de départ** ; **effets de neige autour des skieurs** | Art + Lead | C, A |
 | **Télésièges animés** (sièges qui tournent, pinces, poulies, skieurs assis) et téléski animé | Art (modèles) + Lead (mouvement) | C, A |
 | Niveaux et beauté du télésiège (planche 67) | Art + Lead | C, A |
 | **Éclairage de nuit** et **transition jour/nuit** soignée (coucher de soleil, lumières qui s'allument une à une, ciel) | Lead | A |
@@ -125,13 +127,13 @@ Légende : **h** = heures de travail des agents (toutes personnes confondues). L
 
 | Tâche | Agent | Parallèle |
 |---|---|---|
-| **PNJ en avatars Roblox** (R15, tenues de ski variées), plus nombreux, simplifiés au loin | Lead + Art | A, C |
+| **PNJ en avatars Roblox** (R15, tenues de ski variées), **moins nombreux mais avec des routines d'animation**, monde qui reste vivant (DEC-073) | Lead + Art | A, C |
 | **Animations** : les 30 animations satisfaisantes (liste validée le 8/12 + ajouts Gemini), animations des PNJ (faire la queue, s'asseoir, applaudir, tomber dans la neige, se réchauffer…), via les outils gratuits de Roblox (Animation Editor, `generate_animation` de Studio si disponible) | Art + ui-ux (animations d'interface) | C, B |
 | **RP du guichet** (storyboard Gemini tâche 6, passable) | Lead + ui-ux | A, B |
 | **Pannes + cinématiques RP de réparation** (5 types, point 4) | Narrative (scénarios) puis Lead | D, A |
 | **Histoire plus présente** : une petite cinématique (8 à 15 s) aux moments clés de chaque chapitre, Lina, cinématique « L'alliance », les 7 cinématiques des chapitres 2 à 7 pas encore codées | Narrative puis Lead | D, A |
-| **Nouvelle cinématique d'ouverture** (tu as dit « plus tard » : placée ici, à confirmer) | Narrative + Lead | D, A |
-| **Plus de musique** : 8 à 12 pistes gratuites de Roblox (village, sommet, nuit, Fête, cinématiques) et les sons manquants (liste SONS de Gemini) | Studio Director + Lead | — |
+| **Nouvelle cinématique d'ouverture** : présentation cinématographique et animée en 3D de l'histoire, ambiance calme (DEC-073) | Narrative + Lead | D, A |
+| **Plus de musique** : 8 à 12 pistes gratuites de Roblox par style, **mode Auto** (par défaut) et **mode playlists** au choix dans Paramètres (DEC-073) et les sons manquants (liste SONS de Gemini) | Studio Director + Lead | — |
 
 **Jalon PS5 n° 4** : immersion (PNJ, animations, pannes, cinématiques).
 
@@ -143,7 +145,7 @@ Ordre fixé par la relecture Gemini : **rien n'est collé tel quel**, tout passe
 |---|---|---|
 | Recaler les prix de la boutique, des coffres, de l'album et des 8 raretés sur la vraie courbe de revenu ; retirer les objets sans mécanique | game-economy-designer | D |
 | **MàJ 1** : CoffreService, BoutiqueJourService (versions texte Gemini corrigées : remboursement en cas d'erreur, album crédité) + **récompenses exclusives de l'histoire** (point 7) | Lead | A |
-| Écrans boutique, coffres, ouverture animée, album | ui-ux | B |
+| Écrans boutique, coffres, ouverture animée, album ; **icônes manquantes** (étoile à la place du vrai logo, DEC-073) | ui-ux | B |
 | Modèles des coffres et des objets cosmétiques | Art | C |
 | **MàJ 2** : quêtes (réclamation automatique avant le reset), VIP (renommer l'inspecteur, gains bornés), classements (noms en cache), courses (gain à la 1re médaille seulement, abandon après 3 min, portes détectées par le serveur sur les vraies pistes) | Lead | A |
 | Codes promo (montants recalés) | Economy + Lead | D, A |
@@ -175,7 +177,7 @@ Ordre fixé par la relecture Gemini : **rien n'est collé tel quel**, tout passe
 | MàJ 5 | Vie de station : événements surprises, météo (sans Poudreuse ×3), bulles d'envie, **compagnons (pets)** | 5 jours |
 | MàJ 6 | Prestige et social : visites, cadeaux, classements avancés | 4 à 5 jours |
 | MàJ 7 | Vallées solo, neige physique (effets de damage), événements saisonniers, pass de saison | 5 à 6 jours |
-| En continu | Engins de déplacement (skis, motoneige, le « jet ski » dont tu parlais : à préciser), vue première personne dans les bâtiments, mini-jeux | — |
+| En continu | Engins de déplacement (skis, motoneige, motoneige (DEC-073)), vue première personne dans les bâtiments, mini-jeux | — |
 
 Chaque MàJ suit le même cycle : spec, 4 couloirs, Play, relecture, ton test PS5, publication.
 
