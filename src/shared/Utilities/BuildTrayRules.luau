@@ -23,7 +23,7 @@ export type Tab = "Build" | "Slopes" | "Decor"
 -- État d'une carte (couleur + pictogramme + mot, REFONTE_UI §9.2).
 export type CardState = "Available" | "TooExpensive" | "Built" | "Soon"
 -- Ce que fait la Croix sur la carte : écran 2 (emplacement), écran 2 en mode Déplacer, 3 tracés, pose de décor, rien.
-export type CardAction = "Spot" | "Move" | "Slope" | "Decor" | "Chair" | "None"
+export type CardAction = "Spot" | "Move" | "Slope" | "Decor" | "Chair" | "Demolish" | "None"
 
 export type Card = {
 	id: string, -- clé stable : genre, "NewSlope" ou "Soon"
@@ -38,7 +38,12 @@ export type Card = {
 	freeSpots: number, -- emplacements libres de la famille (bâtiments)
 	condition: string?, -- Bientôt : "Stars2" | "Open" | "Alpha" | refus ou besoin du domaine (pistes)
 	gift: boolean?, -- décor offert (GiftsPending)
+	slopeId: number?, -- Démolir : piste visée (2026-12-08)
+	difficulty: string?, -- Démolir : couleur de la piste
 }
+
+-- Piste posée du joueur (onglet Pistes, carte « Démolir »).
+export type PlacedSlope = { id: number, refund: number, difficulty: string? }
 
 -- État de la station vu par le client (attributs répliqués ; indicatif).
 export type TrayInput = {
@@ -50,6 +55,7 @@ export type TrayInput = {
 	giftsPending: number,
 	slopeRefusal: string?, -- DomainRules.SlopeRefusal (nil : une nouvelle piste est permise)
 	slopeNeed: string?, -- condition manquante du domaine (affichage « Bientôt »)
+	slopes: { PlacedSlope }?, -- 2026-12-08 : pistes démolissables (cartes « Démolir la piste … »)
 	chairAllowed: boolean?, -- 2026-12-08 : DomainRules.LiftRefusal("Chair") == nil -> carte « Télésiège » (onglet Pistes)
 	mission: string?, -- genre conseillé par la mission en cours (sinon : l'achat abordable le plus utile)
 }
@@ -338,6 +344,22 @@ function BuildTrayRules.SlopeCards(input: TrayInput): { Card }
 			price = cost,
 			recommended = affordable and input.slopeRefusal ~= nil,
 			freeSpots = 0,
+		})
+	end
+	-- 2026-12-08 (bug PS5 : démolir une piste à la manette n'était possible que par le mode Décor) : une carte par
+	-- piste posée, en fin de liste ; le contrôleur demande une 2e pression avant d'envoyer SlopeRemove.
+	for _, slope in input.slopes or {} do
+		table.insert(cards, {
+			id = `Demolish:{slope.id}`,
+			tab = "Slopes",
+			kind = nil,
+			state = "Available",
+			action = "Demolish",
+			price = slope.refund,
+			recommended = false,
+			freeSpots = 0,
+			slopeId = slope.id,
+			difficulty = slope.difficulty,
 		})
 	end
 	return cards

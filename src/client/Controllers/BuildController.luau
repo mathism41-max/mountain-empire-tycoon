@@ -556,6 +556,37 @@ local function describePlaced(model: Model): (string?, number?, number?, number?
 	return nil, nil, nil, nil
 end
 
+-- 2026-12-08 : pistes posées du joueur (carte « Démolir » de l'onglet Pistes), remboursement indicatif.
+function BuildController.PlacedSlopes(): { { id: number, refund: number, difficulty: string? } }
+	local list: { { id: number, refund: number, difficulty: string? } } = {}
+	local current = valley
+	if current == nil then
+		return list
+	end
+	for _, child in current.station:GetChildren() do
+		if child:IsA("Model") and typeof(child:GetAttribute(K.SATTR.SlopeId)) == "number" then
+			local placedKind, id, refund = describePlaced(child)
+			if placedKind == "Slope" and id then
+				local difficulty = child:GetAttribute(K.SATTR.Difficulty)
+				table.insert(list, {
+					id = id,
+					refund = refund or 0,
+					difficulty = if typeof(difficulty) == "string" then difficulty else nil,
+				})
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.id < b.id
+	end)
+	return list
+end
+
+-- 2026-12-08 : démolition d'une piste depuis le menu « Construire » (le serveur valide et rembourse).
+function BuildController.RemoveSlope(id: number)
+	Net.FireServer(Network.Names.SlopeRemove, id)
+end
+
 -- Prix indicatif de l'amélioration d'un objet posé (nil : piste, décoration, objet offert, niveau maximal).
 local function upgradeCostOf(model: Model, placedKind: string?, level: number?): number?
 	if placedKind == nil or level == nil or model:GetAttribute(K.BATTR.Gifted) == true then

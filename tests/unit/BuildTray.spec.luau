@@ -193,6 +193,13 @@ return function(test: TestKit.TestFn)
 		Equal(withChair[1].action, "Chair")
 		True(withChair[1].recommended)
 		Equal(withChair[2].state, "Soon")
+		-- 2026-12-08 : une carte « Démolir » par piste posée, en fin de liste.
+		capped.slopes = { { id = 7, refund = 1234, difficulty = "Red" } }
+		local withDemolish = BuildTrayRules.SlopeCards(capped)
+		Equal(#withDemolish, 3)
+		Equal(withDemolish[3].action, "Demolish")
+		Equal(withDemolish[3].slopeId, 7)
+		Equal(withDemolish[3].price, 1234)
 	end)
 
 	test("décor : conseillé = premier abordable jamais posé ; offert = 0 € ; poser = 4 pressions", function()

@@ -98,6 +98,7 @@ GuidedBuildController.Opened = Signal.new() :: Signal.Signal<()>
 
 -- État mutable regroupé (limite de locales de premier niveau, tools/code/check_top_locals.py).
 local st = {
+	demolishArmed = nil :: string?, -- 2026-12-08 : carte « Démolir » pressée une fois (2e pression = démolir)
 	state = "Closed" :: State,
 	tray = nil :: BuildTrayRules.Tray?,
 	tab = 1,
@@ -212,6 +213,7 @@ local function trayInput(): BuildTrayRules.TrayInput
 		slopeRefusal = status.slopeRefusal,
 		slopeNeed = status.slopeNeed,
 		chairAllowed = status.chairRefusal == nil,
+		slopes = BuildController.PlacedSlopes(),
 		mission = nil, -- missions de construction : à brancher (StoryController), le conseillé suit l'achat le plus utile
 	}
 end
@@ -355,6 +357,9 @@ end
 local function cardName(card: Card): string
 	if card.id == "NewSlope" then
 		return B.NewSlope
+	elseif card.action == "Demolish" then
+		local color = (Strings.Difficulty :: any)[card.difficulty or ""]
+		return Strings.Fill(B.DemolishSlope, { color = if typeof(color) == "string" then color else "" })
 	elseif card.state == "Soon" then
 		local family = if card.family then (B.Families :: any)[card.family] else nil
 		return Strings.Fill(B.Soon, { name = if typeof(family) == "string" then family else displayName(card.kind) })
@@ -379,19 +384,25 @@ local function cardView(card: Card): BuildTray.CardView
 		price = B.Built
 	elseif card.id == "NewSlope" then
 		price = Strings.Fill(B.From, { price = RefonteView.MoneyShort(card.price) })
+	elseif card.action == "Demolish" then
+		price = "+" .. RefonteView.MoneyShort(card.price)
 	elseif card.gift then
 		price = B.Offered
 	else
 		price = money(card.price)
 	end
 	local sub: string? = nil
-	if card.state == "Built" and card.action == "Move" then
+	if card.action == "Demolish" then
+		sub = if st.demolishArmed == card.id
+			then B.DemolishConfirm
+			else Strings.Fill(B.DemolishRefund, { price = RefonteView.MoneyShort(card.price) })
+	elseif card.state == "Built" and card.action == "Move" then
 		sub = B.MoveFree
 	elseif card.state == "TooExpensive" then
 		sub = waitText(card.price)
 	end
 	return {
-		icon = if card.id == "NewSlope" then "Slope" elseif card.state == "Soon" then "Lock" else (card.kind or "Star"),
+		icon = if card.id == "NewSlope" or card.action == "Demolish" then "Slope" elseif card.state == "Soon" then "Lock" else (card.kind or "Star"),
 		name = cardName(card),
 		price = price,
 		state = card.state,
@@ -1037,6 +1048,27 @@ local function activateCard()
 		renderTray()
 		return
 	end
+	if card.action == "Demolish" then
+		local slopeId = card.slopeId
+		if st.demolishArmed ~= card.id or slopeId == nil then
+			-- 1re pression : la carte demande confirmation (aucune démolition par erreur).
+			st.demolishArmed = card.id
+			Feedback.Play("UiMove")
+			renderTray()
+			return
+		end
+		st.demolishArmed = nil
+		Feedback.Play("UiConfirm")
+		BuildController.RemoveSlope(slopeId)
+		task.delay(0.8, function()
+			if st.state == "Tray" then
+				refreshTray(nil)
+				renderTray()
+			end
+		end)
+		return
+	end
+	st.demolishArmed = nil
 	st.lastTab = BuildTrayRules.Tabs[st.tab]
 	Feedback.Play("UiConfirm")
 	if card.action == "Spot" or card.action == "Move" then
@@ -1070,6 +1102,7 @@ end
 local function step(delta: number)
 	local state = st.state
 	if state == "Tray" then
+		st.demolishArmed = nil
 		st.card = BuildTrayRules.Wrap(st.card, delta, #currentCards())
 		Feedback.Play("UiMove")
 		renderTray()
