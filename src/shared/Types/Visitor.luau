@@ -125,6 +125,14 @@ export type CounterEnv = {
 	smallSpots: { SmallSpotEnv }?, -- B6 (§5.5) : petits endroits construits (nil ou vide : aucun achat)
 }
 
+-- Village de montagne (DEC-062, docs/design/VILLAGE.md §5, §8 ; VillageService, Utilities/VillageRules.Env) : calculé
+-- par le SERVEUR à partir de `vg` et de l'arbre. nil ou absent : aucun effet (rien ne change sans lui).
+export type VillageEnv = {
+	arrivalsPct: number, -- % de clients en plus : taux d'arrivée × (1 + arrivalsPct / 100)
+	shops: { SmallSpotEnv }, -- commerces du village (genre « Village<bâtiment> »), même règle que les petits endroits
+	counterPatienceSeconds: number, -- poste de secours : +10 s au guichet, sans faire dépasser 80 s (CrewRules)
+}
+
 -- Alpha, lot 2 : ligne du télésiège dans l'environnement (nil = pas de télésiège en service).
 export type ChairEnv = {
 	lengthMeters: number, -- longueur du télésiège
@@ -151,6 +159,7 @@ export type StationEnv = {
 	passPrice: number?, -- forfait domaine en centimes (5 € : 1 remontée, 8 € : 2)
 	chair: ChairEnv?,
 	counter: CounterEnv?, -- refonte B2 : mode guichet
+	village: VillageEnv?, -- village de montagne (VillageService)
 }
 
 -- Bilan cumulé d'un ou plusieurs pas (VisitorService crédite et sauvegarde à partir de ce bilan).
@@ -178,6 +187,9 @@ export type StepReport = {
 	-- leur recette totale (centimes, comprise dans earned).
 	smallSales: { [string]: number },
 	smallCents: number,
+	-- Village (§5.2) : achats aux commerces du village par genre (compris dans earned) et leur recette (centimes).
+	villageSales: { [string]: number },
+	villageCents: number,
 }
 
 -- Visiteur dans l'instantané répliqué (6 octets).

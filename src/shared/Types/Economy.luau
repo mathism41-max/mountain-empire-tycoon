@@ -18,7 +18,8 @@ export type CreditReason = "Starting" | "Customer" | "Objective" | "StoryFind" |
 -- Raison d'un débit (EconomyService.TryDebit). Toutes sauf "Debug" comptent dans stats.totalSpent.
 -- Refonte B2 : "Pad" (bouton au sol sans objet propre : carnet, petits plus), "Step" (pastille d'amélioration ou de
 -- qualité d'employé), "Hire" (embauche d'un employé).
--- Grand chalet (DEC-059) : "Summit" (bloc du grand chalet, jamais remboursé).
+-- Grand chalet (DEC-059) : "Summit" (bloc du grand chalet, jamais remboursé). Village (DEC-062) : "Village" (plaque du
+-- village, jamais remboursée).
 export type DebitReason =
 	"Slope"
 	| "Lift"
@@ -30,6 +31,7 @@ export type DebitReason =
 	| "Step"
 	| "Hire"
 	| "Summit"
+	| "Village"
 
 export type MoneyReason = CreditReason | DebitReason
 
@@ -107,6 +109,7 @@ local DEBIT_REASONS: { [string]: boolean } = table.freeze({
 	Step = true,
 	Hire = true,
 	Summit = true,
+	Village = true,
 })
 
 return table.freeze({

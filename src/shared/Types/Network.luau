@@ -81,6 +81,7 @@ export type RemoteName =
 	| "SummitTravel"
 	| "SummitMove"
 	| "SummitParty"
+	| "VillageMove"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -495,6 +496,17 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 0.1 }),
 		description = "Client -> serveur : lancer la soirée au salon du grand chalet",
 	},
+	-- ===== Village de montagne (DEC-062, DEC-063, docs/design/VILLAGE.md §8 ; Services/VillageService) =====
+	-- Achat : PadBuy("Village_<n>_<A|B>"), aucune Remote en plus. Déblocage, train, maisons : aucune Remote.
+	-- Client -> serveur : (building: entier 1..5, site: entier 1..2) déplacer GRATUITEMENT un grand bâtiment (toutes ses
+	-- étapes) vers l'autre emplacement. Schéma : Utilities/VillageRequests. Serveur : profil, SA vallée, quarantaine,
+	-- 1re étape possédée, site différent ; avatars présents déplacés à la sortie. Réponse : ActionResult.
+	VillageMove = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 0.1 }),
+		description = "Client -> serveur : déplacer un grand bâtiment du village (bâtiment, site)",
+	},
 	-- Client -> serveur : (padId: identifiant de Config/EconomyProgression.Pads) acheter un bouton au sol visible.
 	PadBuy = {
 		kind = "RemoteEvent",
@@ -634,6 +646,7 @@ local NAMES = table.freeze({
 	SummitTravel = "SummitTravel" :: RemoteName,
 	SummitMove = "SummitMove" :: RemoteName,
 	SummitParty = "SummitParty" :: RemoteName,
+	VillageMove = "VillageMove" :: RemoteName,
 })
 
 for name in NAMES do

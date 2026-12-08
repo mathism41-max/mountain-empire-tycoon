@@ -1,0 +1,208 @@
+--!strict
+-- Village (Config) : aspect du village de montagne (docs/design/VILLAGE.md v1.1 §3.2, §6, §9) : modèle de l'Art de chaque étape, blocs de secours (greybox) en attendant l'Art, effet d'apparition, échafaudages, maisons endormies, portails du tunnel, voie, petit train. Propriétaire : lead-luau-developer.
+--
+-- Valeurs de jeu : Config/EconomyVillage ; positions et emprises : Config/ValleyTemplate.Village.
+-- Repère d'un bâtiment (comme le grand chalet, VILLAGE.md §9) : origine = centre de l'emprise de son emplacement, au
+-- sol (rayon sur le terrain), façade vers -Z local (cran du site), +Y vers le haut ; studs. Les étapes d'un bâtiment
+-- partagent cette origine et S'AJOUTENT. Un modèle de l'Art `MET_Assets.Village.MET_Village_<Nom>` est posé par son
+-- pivot sur l'origine de la pièce ; s'il manque, les boîtes grises de la pièce (sans collision) le remplacent.
+
+export type VillageBox = {
+	center: Vector3, -- studs, repère de la pièce
+	size: Vector3,
+	color: Color3?, -- gris par défaut
+	neon: boolean?, -- lueur (fenêtres, croix du poste de secours)
+}
+
+-- Une pièce : un modèle de l'Art (chemin « Village/MET_Village_<Nom> ») posé en `at` (repère du bâtiment, tourné de
+-- `yaw` degrés), ou ses boîtes grises.
+export type VillagePiece = { asset: string, at: Vector3, yaw: number?, boxes: { VillageBox } }
+
+-- "Rise" : sort de la neige (monte de sa hauteur) ; "Drop" : descend en place de 8 studs (étage, toit, verrière).
+export type VillageAppear = "Rise" | "Drop"
+
+export type VillageLook = {
+	appear: VillageAppear,
+	pieces: { VillagePiece },
+	lamps: boolean?, -- éclairage : la pièce est répétée sur chaque lampadaire (ValleyTemplate.Village.Lamps)
+}
+
+export type TrainConfig = {
+	Asset: string, -- modèle de l'Art (s'il manque : locomotive et voitures grises)
+	PeriodSeconds: number, -- un passage toutes les 90 s
+	StopSeconds: number, -- arrêt si la gare existe (étape 1)
+	SpeedStuds: number, -- vitesse de croisière (studs/s)
+	BrakeStuds: number, -- distance de freinage et d'accélération autour de l'arrêt
+	HideBehindStuds: number, -- voiture masquée dès qu'elle dépasse ce fond derrière la façade d'un portail
+	VisibleStuds: number, -- train masqué au-delà de cette distance de la caméra
+	CarsBase: number, -- voitures (2)…
+	CarsAfterPlate: string, -- …une de plus après cette plaque (horloge de la gare)
+	PhasePerValley: number, -- décalage (s) entre les trains des vallées voisines
+	LocoSize: Vector3, -- greybox (X largeur, Y hauteur, Z longueur)
+	CarSize: Vector3,
+	Gap: number, -- studs entre deux voitures
+}
+
+local GREY = Color3.fromRGB(150, 150, 150)
+local WOOD = Color3.fromRGB(140, 110, 85)
+local ROOF = Color3.fromRGB(95, 85, 80)
+local RED = Color3.fromRGB(200, 40, 46) -- #C8282E, signalétique des secours (Art Bible)
+local WHITE = Color3.fromRGB(242, 242, 238) -- #F2F2EE
+local ICE = Color3.fromRGB(190, 225, 240)
+local FIR = Color3.fromRGB(60, 95, 70)
+local WARM = Color3.fromRGB(255, 182, 92) -- #FFB65C : fenêtres chaudes
+local STONE = Color3.fromRGB(125, 125, 130)
+
+local function box(cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, color: Color3?): VillageBox
+	return table.freeze({ center = Vector3.new(cx, cy, cz), size = Vector3.new(sx, sy, sz), color = color })
+end
+
+local function glow(cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, color: Color3): VillageBox
+	return table.freeze({ center = Vector3.new(cx, cy, cz), size = Vector3.new(sx, sy, sz), color = color, neon = true })
+end
+
+local function piece(name: string, at: Vector3?, boxes: { VillageBox }, yaw: number?): VillagePiece
+	return table.freeze({
+		asset = `Village/MET_Village_{name}`,
+		at = at or Vector3.zero,
+		yaw = yaw,
+		boxes = table.freeze(boxes),
+	})
+end
+
+local function look(appear: VillageAppear, pieces: { VillagePiece }, lamps: boolean?): VillageLook
+	return table.freeze({ appear = appear, pieces = table.freeze(pieces), lamps = lamps })
+end
+
+local function igloo(x: number, z: number): VillagePiece
+	return piece("Igloo", Vector3.new(x, 0, z), { box(0, 3.5, 0, 9, 7, 9, WHITE) })
+end
+
+-- Une entrée par plaque de Config/EconomyVillage.Plates (même identifiant ; Village.spec le vérifie).
+local PLATES: { [string]: VillageLook } = {
+	Gate = look("Rise", {
+		piece("Gate", nil, {
+			box(-14, 7, 0, 4, 14, 6, WOOD),
+			box(14, 7, 0, 4, 14, 6, WOOD),
+			box(0, 12.5, 0, 32, 3, 8, ROOF),
+		}),
+	}),
+	Station1 = look("Rise", {
+		piece("Station_1", nil, { box(0, 0.5, 4, 64, 1, 20, STONE), box(0, 6, 8, 24, 10, 8, WOOD) }),
+	}),
+	Station2 = look("Drop", { piece("Station_2", nil, { box(0, 9, -4, 40, 18, 14, WOOD) }) }),
+	Station3 = look("Drop", {
+		piece("Station_3", nil, { box(0, 23, -4, 6, 10, 6, ROOF), box(0, 12, 8, 40, 1, 12, ICE) }),
+	}),
+	Shop1 = look("Rise", { piece("Shop", nil, { box(0, 8, 0, 22, 16, 18, WOOD) }) }),
+	Shop2 = look("Rise", { piece("Shop", nil, { box(0, 8, 0, 22, 16, 18, WOOD) }) }),
+	Shop3 = look("Rise", { piece("Shop", nil, { box(0, 8, 0, 22, 16, 18, WOOD) }) }),
+	Lodge1 = look("Rise", { piece("Lodge", nil, { box(0, 10, 0, 22, 20, 22, WOOD) }) }),
+	Lodge2 = look("Rise", { piece("Lodge", nil, { box(0, 10, 0, 22, 20, 22, WOOD) }) }),
+	Lodge3 = look("Rise", { piece("Lodge", nil, { box(0, 10, 0, 22, 20, 22, WOOD) }) }),
+	Cafe = look("Rise", {
+		piece("Cafe", nil, { box(0, 8, 3, 26, 16, 14, WOOD), box(0, 0.5, -7, 26, 1, 8, WOOD) }),
+	}),
+	-- Poste de secours (DEC-063) : façade rouge, pastille à croix blanche sur le toit (lisible du dessus).
+	Rescue = look("Rise", {
+		piece("Rescue", nil, {
+			box(0, 7, 0, 22, 14, 18, RED),
+			glow(0, 14.3, 0, 6, 0.6, 2, WHITE),
+			glow(0, 14.3, 0, 2, 0.6, 6, WHITE),
+		}),
+	}),
+	Fountain = look("Rise", {
+		piece("Fountain", nil, { box(0, 1.5, 0, 14, 3, 14, STONE), box(0, 5, 0, 3, 6, 3, ICE) }),
+	}),
+	XmasTree = look("Rise", { piece("Tree", nil, { box(0, 2, 0, 2, 4, 2, WOOD), box(0, 17, 0, 9, 26, 9, FIR) }) }),
+	Bandstand = look("Rise", {
+		piece("Bandstand", nil, {
+			box(0, 1, 0, 20, 2, 20, WOOD),
+			box(0, 6, 0, 2, 8, 2, WOOD),
+			box(0, 11, 0, 20, 2, 20, ROOF),
+		}),
+	}),
+	Resto1 = look("Rise", { piece("Resto_1", nil, { box(0, 9, 2, 38, 18, 26, WOOD) }) }),
+	Resto2 = look("Drop", {
+		piece("Resto_2", nil, { box(0, 0.5, -13, 38, 1, 6, WOOD), box(14, 22, 6, 4, 8, 4, STONE) }),
+	}),
+	Rink1 = look("Rise", { piece("Rink_1", nil, { box(-6, 0.3, 0, 56, 0.6, 44, ICE) }) }),
+	Rink2 = look("Rise", { piece("Rink_2", nil, { box(29, 7, 0, 12, 14, 20, WOOD) }) }),
+	Inn1 = look("Rise", { piece("Inn_1", nil, { box(0, 7, 0, 54, 14, 38, WOOD) }) }),
+	Inn2 = look("Drop", { piece("Inn_2", nil, { box(0, 19, 0, 54, 10, 38, WOOD) }) }),
+	Inn3 = look("Drop", { piece("Inn_3", nil, { box(0, 28, 0, 56, 8, 40, ROOF) }) }),
+	Igloo1 = look("Rise", { igloo(-16, -10), igloo(0, -12), igloo(16, -10) }),
+	Igloo2 = look("Rise", {
+		piece("IceBar", Vector3.new(0, 0, 10), { glow(0, 4, 0, 16, 8, 12, ICE) }),
+		igloo(-16, 12),
+		igloo(16, 12),
+	}),
+	-- Éclairage : un lampadaire par position de ValleyTemplate.Village.Lamps (repère de la vallée, pas du bâtiment).
+	StreetLights = look("Rise", {
+		piece("StreetLamp", nil, { box(0, 5, 0, 0.8, 10, 0.8, ROOF), glow(0, 10.3, 0, 1.6, 1, 1.6, WARM) }),
+	}, true),
+}
+
+local Village = {
+	FolderName = "Village", -- Station/Village (bâtiments du joueur) et Valley_<i>/Village (décor fixe de la vallée)
+	Plates = table.freeze(PLATES),
+	AppearSeconds = 0.4, -- « sortie de neige » (effet joué par les clients, Controllers/VillageController)
+	AppearDropStuds = 8,
+	AppearWindowSeconds = 2.5, -- un client ne joue l'effet que si l'achat date de moins de 2,5 s
+	-- Échafaudages et tas (§3.2 point 4) : visibles dès la 1re étape d'un bâtiment à plusieurs étapes, retirés à sa
+	-- dernière ; positions dans le repère du bâtiment.
+	Scaffold = piece("Scaffold", nil, { box(0, 10, 0, 8, 20, 4, WOOD) }),
+	Scaffolds = table.freeze({
+		Station = table.freeze({ Vector3.new(-26, 0, 10), Vector3.new(26, 0, 10) }),
+		Rink = table.freeze({ Vector3.new(29, 0, -14), Vector3.new(29, 0, 14) }),
+		Resto = table.freeze({ Vector3.new(-21, 0, 12), Vector3.new(21, 0, 12) }),
+		Inn = table.freeze({ Vector3.new(-30, 0, 16), Vector3.new(30, 0, 16) }),
+		Igloo = table.freeze({ Vector3.new(-20, 0, 0), Vector3.new(20, 0, 0) }),
+	}) :: { [string]: { Vector3 } },
+	-- Maison endormie (§3.2 point 6) : volets clos ; réveillée = fenêtres chaudes (`Windows`, lueur #FFB65C).
+	House = piece("HouseSleeping", nil, {
+		box(0, 8, 0, 22, 16, 22, WOOD),
+		box(0, 18, 0, 24, 4, 24, ROOF),
+	}),
+	HouseWindows = box(0, 8, -11.2, 14, 4, 0.4, Color3.fromRGB(70, 60, 55)),
+	HouseWindowsAwakeColor = WARM,
+	-- Portail du tunnel (asset 116039524445648, docs/reports/import-village-tunnel-portal-2026-12-08.md) : pivot = milieu
+	-- du bas de l'ouverture, dans le plan de la façade, LookVector côté village. Terrain creusé (FillBlock Air) dans la
+	-- boîte CarveCenter / CarveSize (attributs du modèle ; repli : valeurs de la fiche) AVANT la pose.
+	PortalAsset = "Village/MET_Village_TunnelPortal_A",
+	PortalCarveCenter = Vector3.new(0, 11.85, 14.05),
+	PortalCarveSize = Vector3.new(21, 23.7, 20.1),
+	PortalGreybox = table.freeze({
+		box(-16.5, 15.15, 1.4, 15, 30.3, 5.2, STONE),
+		box(16.5, 15.15, 1.4, 15, 30.3, 5.2, STONE),
+		box(0, 26.15, 1.75, 18, 8.3, 4.5, STONE),
+	}),
+	-- Voie (greybox, décor : 2 rails le long de Sculpt.RailFrom -> RailTo) tant que MET_Village_TrackTunnel manque.
+	RailGauge = 5, -- studs entre les rails
+	RailSize = Vector2.new(0.6, 0.6), -- section d'un rail (studs)
+	Train = table.freeze({
+		Asset = "Village/MET_Village_Train",
+		PeriodSeconds = 90,
+		StopSeconds = 12,
+		SpeedStuds = 25,
+		BrakeStuds = 50,
+		HideBehindStuds = 24,
+		VisibleStuds = 800,
+		CarsBase = 2,
+		CarsAfterPlate = "Station3",
+		PhasePerValley = 13,
+		LocoSize = Vector3.new(10, 10, 16),
+		CarSize = Vector3.new(10, 8.5, 14),
+		Gap = 1.5,
+	}) :: TrainConfig,
+	PlaceholderColor = GREY,
+}
+
+assert(Village.AppearSeconds > 0 and Village.AppearWindowSeconds > Village.AppearSeconds, "[Config.Village] apparition")
+local train = Village.Train
+assert(
+	train.PeriodSeconds > train.StopSeconds and train.SpeedStuds > 0 and train.BrakeStuds > 0,
+	"[Config.Village] train : période > arrêt, vitesse et freinage > 0"
+)
+
+return table.freeze(Village)

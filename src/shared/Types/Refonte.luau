@@ -452,6 +452,9 @@ export type ProgressEventKind =
 	| "SummitBlock" -- count, block : bloc posé (count = blocs possédés ; block = identifiant), journal « n / 11 » ;
 	-- le bloc qui achève le chalet déclenche la cinématique « SummitComplete » chez le client (SummitController)
 	| "SummitVip" -- cents : un hôte de la suite VIP a payé (déjà dans le solde)
+	-- Village de montagne (VillageService, DEC-062) : affichage seulement ; l'état durable est l'attribut VillageState.
+	| "VillageOpened" -- 1 000e client (une fois par profil) : cinématique d'ouverture et 1res plaques (lot 2 : client)
+	| "VillagePlate" -- count, plate : plaque posée (count = plaques possédées ; plate = identifiant), « n / 25 »
 
 export type ProgressEvent = {
 	kind: ProgressEventKind,
@@ -465,6 +468,7 @@ export type ProgressEvent = {
 	cents: number?,
 	sales: { [string]: number }?, -- "SmallSales" : genre de petit endroit -> centimes encaissés (déjà dans le solde)
 	block: string?, -- "SummitBlock" : identifiant du bloc posé (Config/EconomySummit)
+	plate: string?, -- "VillagePlate" : identifiant de la plaque posée (Config/EconomyVillage)
 }
 
 local STAFF_POSTS: { [string]: boolean } = table.freeze({ Tickets = true, Rental = true, Bar = true })

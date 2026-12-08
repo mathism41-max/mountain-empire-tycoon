@@ -549,6 +549,8 @@ return function(test: TestKit.TestFn)
 				SummitTravel = true,
 				SummitMove = true,
 				SummitParty = true,
+				-- DEC-062 : village (bâtiment et site ; achat par PadBuy ; VillageRequests, Village.spec).
+				VillageMove = true,
 			}
 			for name, spec in Network.Remotes do
 				if spec.direction ~= "ToClient" then

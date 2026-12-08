@@ -20,12 +20,13 @@ local function v8Record(): { [string]: any }
 		record[field] = nil
 	end
 	record.gc = nil -- champ v11 (grand chalet)
+	record.vg = nil -- champ v12 (village)
 	return record
 end
 
 return function(test: TestKit.TestFn)
 	test("schéma v9 : version 9, profil neuf au Réveil, niveau 1, personne d'embauché, cadeau prêt", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 11)
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 12)
 		local data = PlayerData.Default(NOW)
 		Equal(data.onboarding.phase, "Awakening")
 		Equal(data.onboarding.servedByHand, 0)
@@ -41,7 +42,7 @@ return function(test: TestKit.TestFn)
 		Nil(err)
 		assert(data, "profil attendu")
 		Equal(migratedFrom, 8)
-		Equal(data.schemaVersion, 11)
+		Equal(data.schemaVersion, 12)
 		Equal(data.onboarding.phase, "FreeBuild")
 		local lea = data.crew.Tickets
 		assert(lea, "Léa attendue")

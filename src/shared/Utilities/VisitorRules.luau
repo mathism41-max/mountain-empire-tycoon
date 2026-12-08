@@ -37,6 +37,10 @@
 -- - téléski : capacité env.counter.liftPerMinute (pastilles « Téléski », cadence non entière : crédit de perches).
 -- - B6 (CONSTRUCTION_ENCADREE §5.5) : petits endroits construits (env.counter.smallSpots) : achats déterministes à
 --   l'encaissement (SmallSpotSales), ajoutés au paiement ; comptés par genre dans report.smallSales.
+-- Village de montagne (DEC-062, docs/design/VILLAGE.md §5 ; RIEN ne change si env.village est nil) :
+-- - taux d'arrivée (guichet et prototype) × (1 + env.village.arrivalsPct / 100) (VillageArrivalFactor) ;
+-- - commerces du village (env.village.shops) : même règle déterministe que les petits endroits, au même encaissement,
+--   × Fête (VillageShopSales) ; comptés dans report.villageSales / villageCents.
 -- Montants en CENTIMES entiers (Config/Economy).
 
 local BeautyRules = require(script.Parent.BeautyRules)
@@ -292,6 +296,8 @@ function VisitorRules.NewReport(): StepReport
 		ghosts = 0,
 		smallSales = {},
 		smallCents = 0,
+		villageSales = {},
+		villageCents = 0,
 	}
 end
 
@@ -585,6 +591,47 @@ function VisitorRules.SmallSpotSales(state: SimState, env: StationEnv, report: S
 	return total
 end
 
+-- Village (§5.2) : achats aux commerces du village d'un client ENCAISSÉ, même règle que SmallSpotSales (accumulateur
+-- par genre dans state.smallCredit, genres « Village<bâtiment> » jamais partagés avec un petit endroit ; exactement
+-- ⌊N × part⌋ achats sur N clients) ; recette = prix × Fête (env.counter.spendMultiplier, 1 sans guichet), arrondie
+-- au centime. Renvoie les centimes à ajouter au paiement.
+function VisitorRules.VillageShopSales(state: SimState, env: StationEnv, report: StepReport): number
+	local village = env.village
+	local shops = if village then village.shops else nil
+	if shops == nil or #shops == 0 then
+		return 0
+	end
+	local counter = env.counter
+	local multiplier = if counter then counter.spendMultiplier else 1
+	local total = 0
+	local seen: { [string]: boolean } = {}
+	for _, shop in shops do
+		local share = shop.sharePoints
+		if not seen[shop.kind] and share == share then
+			seen[shop.kind] = true
+			local credit = (state.smallCredit[shop.kind] or 0) + clamp(share, 0, 100) / 100
+			if credit >= 1 - EPSILON then
+				credit -= 1
+				total += math.max(0, math.floor(shop.priceCents * multiplier + 0.5))
+				report.villageSales[shop.kind] = (report.villageSales[shop.kind] or 0) + 1
+			end
+			state.smallCredit[shop.kind] = math.max(0, credit)
+		end
+	end
+	report.villageCents += total
+	return total
+end
+
+-- Village (§5.1) : facteur du taux d'arrivée, 1 + arrivalsPct / 100 (1 sans village ; jamais moins de 1).
+function VisitorRules.VillageArrivalFactor(env: StationEnv): number
+	local village = env.village
+	local pct = if village then village.arrivalsPct else 0
+	if pct ~= pct or pct <= 0 then
+		return 1
+	end
+	return 1 + pct / 100
+end
+
 -- Clients présents dans la station (simulés + agrégés) : affichage « skieurs présents ».
 function VisitorRules.Present(state: SimState): number
 	return #state.visitors + state.ghostPresent
@@ -621,7 +668,10 @@ local function serveFront(state: SimState, env: StationEnv, report: StepReport):
 		return nil
 	end
 	-- B6 (§5.5) : achats aux petits endroits ajoutés au paiement (même crédit « Customer », aucune XP en plus).
-	local paid = VisitorRules.TicketPrice(env, visitor.needsRental) + VisitorRules.SmallSpotSales(state, env, report)
+	-- Village (§5.2) : commerces du village au même encaissement.
+	local paid = VisitorRules.TicketPrice(env, visitor.needsRental)
+		+ VisitorRules.SmallSpotSales(state, env, report)
+		+ VisitorRules.VillageShopSales(state, env, report)
 	report.passes += 1
 	if visitor.needsRental then
 		report.rentals += 1
@@ -768,7 +818,7 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 		if VisitorRules.ArrivalsPaused(state, env) then
 			state.arrivalAcc = math.min(state.arrivalAcc, 1)
 		else
-			state.arrivalAcc += math.max(0, counter.arrivalsPerMinute) / 60
+			state.arrivalAcc += math.max(0, counter.arrivalsPerMinute) * VisitorRules.VillageArrivalFactor(env) / 60
 			while state.arrivalAcc >= 1 do
 				state.arrivalAcc -= 1
 				arrive(state, env, report, maxSimulated)
@@ -778,7 +828,8 @@ local function runStep(state: SimState, env: StationEnv, report: StepReport): nu
 			end
 		end
 	else
-		state.arrivalAcc += VisitorRules.ArrivalsPerMinute(state.reputation) * (env.attract or 1) / 60
+		local factor = (env.attract or 1) * VisitorRules.VillageArrivalFactor(env)
+		state.arrivalAcc += VisitorRules.ArrivalsPerMinute(state.reputation) * factor / 60
 	end
 	while counter == nil and state.arrivalAcc >= 1 do
 		state.arrivalAcc -= 1
