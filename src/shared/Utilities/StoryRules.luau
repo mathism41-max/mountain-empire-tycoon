@@ -295,7 +295,11 @@ end
 -- départ -> `skiers` (stats.skiersWelcomed de maintenant) ; mission réussie ou inconnue -> retiré. Une mission
 -- verrouillée garde son point de départ (aucune perte si un état passe un instant à Locked). Renvoie true si
 -- quelque chose a changé (l'appelant marque le profil à sauvegarder).
-function StoryRules.SyncGains(story: StoryData, states: { [string]: MissionState }, skiers: number): boolean
+-- U0-B (U0A-06, QA sécurité) : `skiers` est la valeur BRUTE du profil (stats.skiersWelcomed). Une valeur invalide
+-- (NaN, négative, infinie, absente) ne pose ni ne rabaisse aucun point de départ : avant, elle valait 0 (StoryFacts) et
+-- rabaissait le départ à 0 pour de bon (mission réussie d'un coup au retour d'un compteur valide). Une vraie baisse
+-- (remise à zéro MET_Debug, futur reset de partie) rabaisse toujours le départ : le compte repart de là.
+function StoryRules.SyncGains(story: StoryData, states: { [string]: MissionState }, skiers: number?): boolean
 	local gains = story.gains
 	local changed = false
 	for id in table.clone(gains) do
@@ -305,7 +309,10 @@ function StoryRules.SyncGains(story: StoryData, states: { [string]: MissionState
 			changed = true
 		end
 	end
-	local start = if skiers == skiers then math.clamp(math.floor(skiers), 0, INT_MAX) else 0
+	if typeof(skiers) ~= "number" or skiers ~= skiers or skiers < 0 or skiers >= math.huge then
+		return changed -- compteur invalide : aucun départ posé ni rabaissé
+	end
+	local start = math.clamp(math.floor(skiers :: number), 0, INT_MAX)
 	for _, id in Story.Order do
 		local baseline = gains[id]
 		if Story.Missions[id].gainSkiers ~= nil and states[id] == "Open" and baseline == nil then

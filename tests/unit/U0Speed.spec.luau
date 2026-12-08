@@ -137,6 +137,35 @@ return function(test: TestKit.TestFn)
 		Equal(AlphaRequests.IsForbiddenName("EarlySpeedSet"), false)
 	end)
 
+	test(
+		"×2 (boost ou début) : 40 dans tous les contextes, voulu (dameuse et siège : avatar ancré ou assis)",
+		function()
+			-- Relecture QA U0-A, spec manquante 6 : le ×2 ignore le contexte. Sans effet de jeu : dans la dameuse l'avatar est
+			-- ancré et déplacé par le serveur, assis il ne marche pas ; la course, elle, reste coupée hors « à pied ».
+			local doubled = Movement.BaseWalkSpeed * 2
+			for _, context in { "OnFoot", "Groomer", "Seated", "Build", "Menu" } :: { MovementRules.MoveContext } do
+				Equal(
+					MovementRules.WalkSpeed({ sprint = false, speedBoost = true, context = context }),
+					doubled,
+					context
+				)
+				Equal(
+					MovementRules.WalkSpeed({ sprint = true, speedBoost = true, context = context }),
+					doubled,
+					"pas de cumul"
+				)
+			end
+			Equal(
+				MovementRules.WalkSpeed({ sprint = true, speedBoost = false, context = "Groomer" }),
+				Movement.BaseWalkSpeed
+			)
+			Equal(
+				MovementRules.WalkSpeed({ sprint = true, speedBoost = false, context = "Seated" }),
+				Movement.BaseWalkSpeed
+			)
+		end
+	)
+
 	test("attributs du Player : EarlySpeedOn et EarlySpeedAvailable déclarés (lecture par le HUD)", function()
 		Equal(ClientContract.PlayerAttributes.EarlySpeedOn, "EarlySpeedOn")
 		Equal(ClientContract.PlayerAttributes.EarlySpeedAvailable, "EarlySpeedAvailable")

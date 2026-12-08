@@ -22,7 +22,7 @@
 --   versés que sur un gain pendant la simulation, ou par SetReputation en Studio.
 -- - Réplication : Remote ToClient VisitorState (UnreliableRemoteEvent), une fois par seconde réelle, envoyée
 --   seulement au joueur dont le personnage se trouve dans la vallée (ValleyService.FindViewValleyAt : gabarit, replat
---   et rampe du grand chalet, SUM-02) : 13 octets + 6 par visiteur (<= 253 octets). Le client choisit au plus MaxVisible figurants (VisitorRules.SelectVisible).
+--   et rampe du grand chalet, SUM-02) : 13 octets + 6 par visiteur (<= 613 octets au pire depuis U0-A : 80 simulés + 20 marcheurs agrégés). Le client choisit au plus MaxVisible figurants (VisitorRules.SelectVisible).
 -- - Studio seulement : SetTimeScale(n) (0..MAX_TIME_SCALE pas simulés par seconde réelle ; 0 = pause),
 --   SetReputation, DebugReset, DebugStep (n pas immédiats : mesure exacte et déterministe).
 -- - Chaque simulation tourne dans un pcall : une erreur sur une station n'arrête pas les autres.

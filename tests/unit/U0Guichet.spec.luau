@@ -174,6 +174,42 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
+	test("U0A-02 : guichet retiré pendant la marche, l'agrégé repart (ni facturé, ni skieur simulé)", function()
+		local state = VisitorRules.NewState(50, 0)
+		local env = stationEnv(0, counterEnv({ arrivalsPerMinute = 0 }))
+		state.arrivalAcc = 1 -- une seule arrivée
+		run(state, env, 1)
+		local walker = state.visitors[1]
+		True(walker ~= nil and walker.ghost == true, "marcheur agrégé")
+		env.counter = nil -- mode sans guichet (retour futur) : plus de file à rejoindre
+		local report = run(state, env, WALK_IN)
+		Equal(walker.stage, S.LeaveLost, "demi-tour à la fin de sa marche")
+		Equal(report.lost, 1)
+		Equal(report.earned, 0, "rien encaissé")
+		Equal(report.passes, 0, "aucun forfait")
+		Equal(#state.rentalQueue, 0, "pas dans la file de la location")
+		Equal(state.reputation, 50, "aucun effet sur la réputation (pas de depart)")
+		run(state, env, WALK_OUT)
+		Equal(#state.visitors, 0, "retiré : le plafond simulé n'est jamais dépassé")
+	end)
+
+	test("location démolie pendant que des marcheurs sont dans la file du guichet : ils repartent", function()
+		local state = VisitorRules.NewState(50, 0)
+		local env = stationEnv(0, counterEnv({ arrivalsPerMinute = 120 }))
+		run(state, env, 2) -- 4 marcheurs agrégés ; NeedsRental : la 2e et la 4e arrivée
+		env.counter = counterEnv({ arrivalsPerMinute = 0 })
+		run(state, env, WALK_IN)
+		Equal(countStage(state, S.TicketQueue, true), 4, "tous dans la file du guichet")
+		env.rentalLevel = 0 -- location démolie
+		local report = run(state, env, 1)
+		Equal(report.lost, 2, "les deux clients sans matériel repartent")
+		Equal(countStage(state, S.LeaveLost, true), 2)
+		Equal(countStage(state, S.TicketQueue, true), 2, "les autres restent dans la file")
+		Equal(state.reputation, 50, "agrégés : réputation inchangée")
+		run(state, env, WALK_OUT)
+		Equal(#state.visitors, 2, "demi-tours retirés")
+	end)
+
 	test("station non pleine : rien ne change (aucun marcheur agrégé)", function()
 		local state = VisitorRules.NewState(50, 0)
 		local env =

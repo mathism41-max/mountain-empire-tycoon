@@ -94,8 +94,59 @@ return function(test: TestKit.TestFn)
 		True(StoryRules.SyncGains(reset, { [MISSION] = "Open" }, 0), "skieurs remis à zéro (MET_Debug)")
 		Equal(reset.gains[MISSION], 0)
 		local nan = StoryRules.Empty()
-		StoryRules.SyncGains(nan, { [MISSION] = "Open" }, 0 / 0)
-		Equal(nan.gains[MISSION], 0, "NaN : départ à 0")
+		Equal(StoryRules.SyncGains(nan, { [MISSION] = "Open" }, 0 / 0), false)
+		Nil(nan.gains[MISSION], "U0-B (U0A-06) : NaN, aucun départ posé (repli sur l'ouverture vue en session)")
+	end)
+
+	test("U0A-06 : un compteur invalide ne rabaisse jamais le point de départ ; une vraie baisse, si", function()
+		local story = StoryRules.Empty()
+		story.gains[MISSION] = 1_000
+		local open: { [string]: MissionState } = { [MISSION] = "Open" }
+		for _, bad in { 0 / 0, -1, math.huge } do
+			Equal(StoryRules.SyncGains(story, open, bad), false, `valeur invalide {bad}`)
+			Equal(story.gains[MISSION], 1_000, "départ gardé")
+		end
+		Equal(StoryRules.SyncGains(story, open, nil), false, "compteur absent")
+		Equal(story.gains[MISSION], 1_000)
+		-- Mission réussie : retirée même si le compteur est invalide (nettoyage indépendant du compteur).
+		local done = StoryRules.Empty()
+		done.gains[MISSION] = 10
+		done.done[MISSION] = NOW
+		True(StoryRules.SyncGains(done, { [MISSION] = "Done" }, 0 / 0))
+		Nil(done.gains[MISSION])
+		-- Le compte ne saute pas : avec un départ gardé, revenir à un compteur valide ne réussit pas la mission.
+		local gain = Story.Missions[MISSION].gainSkiers or 0
+		local opened = { [MISSION] = { at = NOW, skiers = 1_000 } }
+		Equal(StoryRules.GainProgress(input(story, 1_000 + 5, opened), MISSION), 5)
+		Equal(StoryRules.ConditionsMet(input(story, 1_000 + gain - 1, opened), MISSION), false)
+		True(StoryRules.SyncGains(story, open, 0), "remise à zéro réelle (MET_Debug) : départ rabaissé")
+		Equal(story.gains[MISSION], 0)
+	end)
+
+	test("réussite : le point de départ disparaît dans le même passage (ordre de StoryService.evaluate)", function()
+		local gain = Story.Missions[MISSION].gainSkiers or 0
+		local story = StoryRules.Empty()
+		doneBefore(story, MISSION)
+		story.gains[MISSION] = 500
+		local opened = { [MISSION] = { at = NOW, skiers = 500 } }
+		local state = input(story, 500 + gain, opened)
+		-- evaluate : réussites d'abord (NextCompletion puis complete marque done), puis États, puis SyncGains.
+		Equal(StoryRules.NextCompletion(state), MISSION)
+		story.done[MISSION] = NOW
+		local states = StoryRules.States(state)
+		Equal(states[MISSION], "Done")
+		True(StoryRules.SyncGains(story, states, 500 + gain))
+		Nil(story.gains[MISSION], "retiré avant la sauvegarde de la réussite")
+		Nil(StoryRules.Encode(story).g, "rien d'orphelin sur le disque")
+	end)
+
+	test("aller-retour JSON réel de g avec une grande valeur (2^31 - 1)", function()
+		local story = StoryRules.Empty()
+		story.gains[MISSION] = 2 ^ 31 - 1
+		local json = HttpService:JSONEncode(StoryRules.Encode(story))
+		local again, invalid = StoryRules.Sanitize(HttpService:JSONDecode(json))
+		Equal(invalid, 0)
+		Equal(again.gains[MISSION], 2 ^ 31 - 1, "valeur exacte après JSON")
 	end)
 
 	test("reconnexion : le compte continue depuis le point de départ sauvegardé", function()

@@ -241,8 +241,9 @@ local function evaluate(player: Player)
 	session.states = states
 	-- Instant d'ouverture vu dans la session (attentes et skieurs) ; oublié dès que la mission n'est plus en cours.
 	local skiers = if input.facts then input.facts.Skiers or 0 else 0
-	-- U0-A : point de départ SAUVEGARDÉ des comptes « accueille N skieurs » (survit aux reconnexions).
-	if StoryRules.SyncGains(profile.Data.story, states, skiers) then
+	-- U0-A : point de départ SAUVEGARDÉ des comptes « accueille N skieurs » (survit aux reconnexions). U0-B (U0A-06) :
+	-- valeur brute du profil (une valeur invalide ne rabaisse plus le départ à 0).
+	if StoryRules.SyncGains(profile.Data.story, states, profile.Data.stats.skiersWelcomed) then
 		PlayerDataService.MarkDirty(player)
 	end
 	for _, id in Story.Order do
