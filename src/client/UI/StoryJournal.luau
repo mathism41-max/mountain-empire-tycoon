@@ -521,66 +521,143 @@ local function fillV1(frame: ScrollingFrame)
 	end
 end
 
+-- Mission principale : ni secrète ni secondaire (même règle que UI/StoryHud).
+local function isMain(spec: any): boolean
+	return spec ~= nil and not spec.secret and spec.optional ~= true
+end
+
+local function chapterDone(states: { [string]: string }, chapter: number): boolean
+	local any = false
+	for _, id in Story.Order do
+		local spec = Story.Missions[id]
+		if spec and isMain(spec) and spec.chapter == chapter then
+			any = true
+			if states[id] ~= "Done" then
+				return false
+			end
+		end
+	end
+	return any
+end
+
+-- Rumeurs / indices déjà montrés par UI/StoryHud pendant une scène (lecture seule ; {} si le module manque).
+local function revealedLines(missionId: string): { string }
+	local moduleScript = script.Parent:FindFirstChild("StoryHud")
+	if moduleScript == nil or not moduleScript:IsA("ModuleScript") then
+		return {}
+	end
+	local ok, hud = pcall(require, moduleScript)
+	local lines = if ok then call(hud, "Revealed", missionId) else nil
+	return if typeof(lines) == "table" then lines else {}
+end
+
+-- Carte d'une mission ouverte ou réussie : titre et état, but, texte du journal, ce qui s'est dit (scène en cours),
+-- étapes, trouvaille. Jamais d'identifiant brut (« Ch02M1 ») : sans texte, « Mission secrète ».
+local function missionCard(frame: ScrollingFrame, id: string, spec: any, state: string)
+	local texts = Strings.StoryMission(id) or {}
+	local box = card(frame)
+	local stateWord = (J.States :: any)[state] or state
+	local prefix = if spec.secret then `{J.Secret} · ` elseif spec.optional then `{J.Side} · ` else ""
+	local title = if typeof(texts.Title) == "string" then texts.Title else J.Secret
+	text(box, `{prefix}{title}  —  {stateWord}`, 24, if state == "Done" then C.Pine else C.Lantern, true)
+	if typeof(texts.Goal) == "string" then
+		text(box, Strings.Fill(texts.Goal, Strings.StoryValues(spec.facts, spec.gainSkiers)), 20, C.Snow)
+	end
+	local journalText = if state == "Done"
+		then texts.After or texts.JournalAfter
+		else texts.Before or texts.JournalBefore
+	if typeof(journalText) == "string" then
+		text(box, journalText, 18, C.Frost)
+	end
+	if spec.secret or spec.optional then
+		text(box, J.Optional, 18, C.Frost)
+	end
+	-- Scène en cours (attente du serveur) : le dialogue reste lisible ici, avec les rumeurs ou indices déjà montrés.
+	if state == "Open" and spec.waitSeconds ~= nil then
+		local heard: { string } = {}
+		if typeof(texts.Open) == "table" then
+			for _, value in texts.Open do
+				table.insert(heard, value)
+			end
+		end
+		for _, value in revealedLines(id) do
+			table.insert(heard, value)
+		end
+		if #heard > 0 then
+			text(box, J.Heard, 18, C.Frost, true)
+			for _, value in heard do
+				if typeof(value) == "string" then
+					text(box, Strings.StoryText(value, player.DisplayName), 18, C.Snow)
+				end
+			end
+		end
+	end
+	if spec.objectives then
+		text(box, J.Steps, 18, C.Frost, true)
+		for _, objective in spec.objectives do
+			step(box, objectiveText(objective), stepState(objective, state == "Done"))
+		end
+	elseif spec.clearVestiges then
+		local count, total = signsCleared()
+		text(
+			box,
+			Strings.Fill(J.SignsProgress, { count = count, total = total }),
+			20,
+			if count >= total then C.Pine else C.Snow
+		)
+	end
+	local line, color = findLine(id, state)
+	text(box, line, 20, color, state == "Done")
+end
+
+-- Chapitres du plus récent (en tête, DEC-053) au chapitre 1 ; dans chaque chapitre, missions dans l'ordre de
+-- Config/Story, une seule carte « À venir » pour les principales verrouillées (secrètes et secondaires cachées tant
+-- qu'elles sont fermées), puis la carte de fin quand le chapitre est fini. Chapitre fini et suivant pas encore
+-- ouvert : carte « Chapitre N+1 — À venir » avec ce qui l'ouvre.
 local function fillStory(frame: ScrollingFrame)
 	fillSummit(frame)
 	fillVillage(frame)
 	fillV1(frame)
 	local states = missions()
-	-- DEC-053 : dès la fin du carnet, le chapitre 2 est le chapitre EN COURS (en tête) ; le chapitre 1 reste listé
-	-- dessous avec son épilogue 1.3 (« Ce soir… »).
 	local chapterValue = call(deps and deps.story, "GetChapter")
-	if typeof(chapterValue) == "number" and chapterValue >= 2 then
-		text(frame, Strings.Story.Ch02.Title, 28, C.Gold, true)
-		local soon = card(frame)
-		text(soon, Strings.Story.Ch02.Soon, 20, C.Snow)
-	end
-	local chapter = (Strings.Story :: any).Ch01
-	text(frame, chapter.Title, 28, C.Gold, true)
+	local top = if typeof(chapterValue) == "number" and chapterValue >= 1
+		then math.clamp(math.floor(chapterValue), 1, Story.CurrentChapter)
+		else 1
 	text(frame, J.NeverRequired, 18, C.Frost)
-	local shownLocked = false
-	for _, id in Story.Order do
-		local spec = Story.Missions[id]
-		local state = states[id] or "Locked"
-		local texts = Strings.StoryMission(id) or {}
-		if state == "Locked" then
-			if not spec.secret and not shownLocked then
-				shownLocked = true
-				local box = card(frame)
-				text(box, J.States.Locked, 22, C.Frost, true)
-				text(box, J.NextMission, 18, C.Frost)
-			end
-		else
-			local box = card(frame)
-			local stateWord = (J.States :: any)[state] or state
-			local prefix = if spec.secret then `{J.Secret} · ` else ""
-			local title = if typeof(texts.Title) == "string" then texts.Title else id
-			text(box, `{prefix}{title}  —  {stateWord}`, 24, if state == "Done" then C.Pine else C.Lantern, true)
-			if typeof(texts.Goal) == "string" then
-				text(box, texts.Goal, 20, C.Snow)
-			end
-			local journalText = if state == "Done" then texts.JournalAfter else texts.JournalBefore
-			if typeof(journalText) == "string" then
-				text(box, journalText, 18, C.Frost)
-			end
-			if spec.secret then
-				text(box, J.Optional, 18, C.Frost)
-			end
-			if spec.objectives then
-				text(box, J.Steps, 18, C.Frost, true)
-				for _, objective in spec.objectives do
-					step(box, objectiveText(objective), stepState(objective, state == "Done"))
+	local nextTexts = Strings.StoryChapter(top + 1)
+	if top < Story.CurrentChapter and chapterDone(states, top) and nextTexts then
+		local box = card(frame)
+		local nextTitle = if typeof(nextTexts.Title) == "string" then nextTexts.Title else ""
+		text(box, Strings.Fill(J.ChapterLocked, { title = nextTitle }), 24, C.Frost, true)
+		local spec = Story.Chapters[top + 1]
+		if typeof(nextTexts.Unlock) == "string" then
+			text(box, Strings.Fill(nextTexts.Unlock, Strings.StoryValues(spec and spec.opensWhen)), 20, C.Snow)
+		end
+	end
+	for chapter = top, 1, -1 do
+		local chapterTexts = Strings.StoryChapter(chapter) or {}
+		if typeof(chapterTexts.Title) == "string" then
+			text(frame, chapterTexts.Title, 28, C.Gold, true)
+		end
+		local shownLocked = false
+		for _, id in Story.Order do
+			local spec = Story.Missions[id]
+			if spec and spec.chapter == chapter then
+				local state = states[id] or "Locked"
+				if state ~= "Locked" then
+					missionCard(frame, id, spec, state)
+				elseif isMain(spec) and not shownLocked then
+					shownLocked = true
+					local box = card(frame)
+					text(box, J.States.Locked, 22, C.Frost, true)
+					text(box, J.NextMission, 18, C.Frost)
 				end
-			elseif spec.clearVestiges then
-				local count, total = signsCleared()
-				text(
-					box,
-					Strings.Fill(J.SignsProgress, { count = count, total = total }),
-					20,
-					if count >= total then C.Pine else C.Snow
-				)
 			end
-			local line, color = findLine(id, state)
-			text(box, line, 20, color, state == "Done")
+		end
+		if chapterDone(states, chapter) and typeof(chapterTexts.End) == "string" then
+			local box = card(frame)
+			Components.stroke(box, C.Gold, 2)
+			text(box, chapterTexts.End, 22, C.Gold, true)
 		end
 	end
 	local help = card(frame)

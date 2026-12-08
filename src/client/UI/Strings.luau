@@ -1003,6 +1003,10 @@ Strings.Story = deepFreeze({
 		StepCurrent = "en cours",
 		StepDone = "fait",
 		NextMission = "La suite de l'histoire s'ouvre quand la mission en cours est réussie.",
+		Side = "Mission secondaire",
+		Heard = "Ce qui s'est dit",
+		-- Carte du prochain chapitre (pas encore ouvert) : « Chapitre 3 — La vieille remontée · À venir ».
+		ChapterLocked = "{title}  —  À venir",
 		FindPending = "Une enveloppe d'Émile t'attend à la fin de cette mission.",
 		FindNone = "Réussie avant l'arrivée de l'histoire : pas d'enveloppe.",
 		SignsProgress = "Vieux panneaux dégagés : {count} / {total}",
@@ -1020,7 +1024,8 @@ Strings.Story = deepFreeze({
 	-- Ligne de mission du HUD (UI/StoryHud) : discrète, jamais bloquante.
 	Hud = {
 		Label = "Histoire",
-		ChapterDone = "Chapitre 1 terminé : la suite arrive bientôt",
+		-- Ligne du HUD quand le dernier chapitre disponible est fini (sinon : ChNN.End + Ch(N+1).Unlock).
+		MoreSoon = "La suite de l'histoire arrive bientôt.",
 		OpenJournal = "journal",
 	},
 	-- Bandeau « Nouvelle mission » (StoryEvent MissionOpened) ; « Mission réussie » en tête de la trouvaille.
@@ -1055,17 +1060,420 @@ Strings.Story = deepFreeze({
 			Text = "La Douce pour apprendre, la Sapinière pour flâner, le Rouge-Gorge pour les braves.",
 		},
 	},
+	-- Chapitres 2 à 7 (docs/narrative/CHAPITRE_02..07_*.md, raccourcis pour l'écran ; contrat :
+	-- docs/design/STORY_CH2_7_INTEGRATION.md §4). Par chapitre : Title (journal), Opened (message d'ouverture), End
+	-- (message et carte de fin), Unlock (ligne du HUD tant que ce chapitre attend son palier ; « {Fait} » = seuil de
+	-- Config/Story.Chapters). Par mission : Title, Goal (ligne du HUD, ≤ 70 caractères ; « {n} » = skieurs à
+	-- accueillir, « {Fait} » = seuil de la condition), Before / After (journal), Open / Done (répliques montrées en
+	-- message d'une ligne à l'ouverture et à la réussite ; « Nom : » en tête quand quelqu'un parle). Missions
+	-- « scène » (attente pendant le dialogue, personnage ou cinématique pas encore là) : Goal finit par « la suite
+	-- arrive toute seule » ; rien à trouver dans le monde. Écarts avec le texte : STORY_CH2_7_INTEGRATION §3.
 	-- DEC-052 / DEC-053 (CINEMATIQUE_OUVERTURE_V2 v2.2 §4.1, §6) : chapitre 2 ouvert à la fin du carnet d'Émile.
 	Ch02 = {
 		Title = "Chapitre 2 — Les premiers clients",
 		Opened = "Chapitre 2 : Les premiers clients", -- bannière (Story.Ch02.Opened)
-		Soon = "Les missions de ce chapitre arrivent bientôt.",
+		End = "Fin du chapitre 2 — Les premiers clients",
+		Unlock = "Pour la suite : achète le carnet d'Émile",
+		M1 = {
+			Title = "Les sièges d'Émile",
+			Goal = "Répare les sections 1 et 2 du télésiège d'Émile",
+			Before = "Le vieux télésiège d'Émile dort dans le deuxième couloir. Ses pylônes tiennent encore. Marcel propose de le remettre en état, section par section.",
+			After = "Le bas et le milieu de la ligne sont réparés. Les poulies tournent, mais aucun siège ne repart encore. Il reste le haut de la ligne.",
+			Open = {
+				"Marcel : Le vieux télésiège d'Émile… Trente ans qu'il dort, mais ses pylônes tiennent encore debout.",
+				"Marcel : Trois sections à remettre en état. On commence par le bas ?",
+			},
+			Done = {
+				"Marcel : Deux sections sur trois ! Il ne manque plus que le haut de la ligne.",
+				"Marcel : Tiens, une enveloppe d'Émile, coincée dans la gare du bas.",
+			},
+		},
+		-- Scène de 3 min : les 3 rumeurs arrivent une à une (UI/StoryHud), sans rien à faire.
+		M2 = {
+			Title = "Les rumeurs du guichet",
+			Goal = "Laisse tourner ta station : écoute ce que racontent les clients",
+			Before = "Les clients reviennent, et ils parlent beaucoup. Tends l'oreille.",
+			After = "Tout le monde parle de la bête des neiges. Un client a vu des traces gigantesques au-dessus des sapins. Marcel, lui, dit qu'il n'a jamais vu que des traces.",
+			Rumor1 = "Un client : « Au village, on dit qu'une bête énorme vit là-haut ! »",
+			Rumor2 = "Une cliente : « Mon grand-père l'appelait la bête des neiges. Il n'y croyait pas… enfin, presque. »",
+			Rumor3 = "Un client : « Ce matin, j'ai vu des traces gigantesques au-dessus des sapins ! »",
+			Done = {
+				"Marcel : La bête des neiges ? Hum. Les histoires de la vallée ont la vie dure.",
+				"Marcel : Moi, en trente ans, je n'ai jamais vu que des traces. Jamais de bête.",
+			},
+		},
+		-- Scène (empreintes et cinématique n° 3 pas encore là).
+		M3 = {
+			Title = "Les empreintes",
+			Goal = "Marcel parle d'empreintes géantes : la suite arrive toute seule",
+			Before = "Des traces gigantesques au-dessus des sapins ? Il faut en savoir plus.",
+			After = "Les empreintes montaient depuis la forêt… puis s'arrêtaient net, au milieu de la pente, comme si celui qui les faisait s'était envolé. Marcel est parti faire sa ronde.",
+			Open = {
+				"Marcel : Un client jure avoir vu des traces énormes, près de la forêt, à côté du vieux télésiège.",
+				"Marcel : Je suis allé voir. Elles montent de la forêt… et s'arrêtent net, au milieu de la pente.",
+			},
+			Done = {
+				"Marcel : Des traces qui s'arrêtent net ? Hum. La neige garde bien ses secrets.",
+				"Marcel : Rentre te mettre au chaud, {player}. Moi, je vais faire ma ronde.",
+			},
+		},
+		-- Secrète : Firmin n'est pas encore dans le monde ; un banc posé suffit.
+		MS = {
+			Title = "Le banc des habitués",
+			Goal = "Pose un banc au soleil pour un vieil habitué",
+			Before = "Un vieux monsieur regarde les skieurs. Il lui manque un banc au soleil.",
+			After = "Firmin, le premier habitué, a retrouvé son banc au soleil. Ton grand-père lui a appris à skier.",
+			Done = {
+				"Firmin : J'ai skié ici à six ans ! Ton grand-père m'a appris le chasse-neige.",
+				"Firmin : Un banc au soleil, comme avant. Je reviendrai tous les jours, tu verras.",
+			},
+		},
+	},
+	Ch03 = {
+		Title = "Chapitre 3 — La vieille remontée",
+		Opened = "Chapitre 3 : La vieille remontée",
+		End = "Fin du chapitre 3 — La vieille remontée",
+		Unlock = "Pour la suite : répare la section 2 du télésiège d'Émile",
+		M1 = {
+			Title = "Le haut de la ligne",
+			Goal = "Répare la section 3 du télésiège d'Émile",
+			Before = "Il ne manque plus que le haut de la ligne. Après, les vieux sièges d'Émile pourront repartir.",
+			After = "Le dernier tronçon est réparé. Le vieux télésiège s'est remis à chanter.",
+			Open = {
+				"Marcel : Le dernier tronçon, tout en haut. Après ça, les sièges d'Émile pourront repartir.",
+				"Marcel : Le siège qui pendait au câble, le premier jour ? Il attend ce moment depuis trente ans.",
+			},
+			Done = { "Marcel : Tu entends ? Le vieux télésiège chante à nouveau. Trente ans que j'attendais ça." },
+		},
+		-- Scène (cinématique n° 4 pas encore là).
+		M2 = {
+			Title = "La photo",
+			Goal = "Le vieux siège a lâché une boîte : la suite arrive toute seule",
+			Before = "Le vieux télésiège va repartir.",
+			After = "Sous le siège qui pendait au câble, une boîte en fer : une photo d'Émile avec un homme en costume, prise la veille de la fermeture, et un deuxième morceau de carte. Marcel connaît la date… mais pas le nom de l'homme. Ou il ne veut pas le dire.",
+			Open = {
+				"Marcel : Tu as vu ? Le siège qui pendait au câble a lâché une petite boîte en fer.",
+				"Dans la boîte : une photo d'Émile avec un homme en costume… et un morceau de carte.",
+			},
+			Done = {
+				"Marcel : Cette photo… Hum. La date ? C'était la veille de la fermeture.",
+				"Marcel : Range bien ça, {player}. Les vieilles photos n'aiment pas le froid.",
+			},
+		},
+		-- Secrète (D9 : rien ne signale le site du sommet).
+		MS = {
+			Title = "La pierre d'Émile",
+			Goal = "???",
+			Before = "???",
+			After = "Au-dessus de la gare du haut, un sentier menait à un replat. Émile y avait posé une pierre, avec un flocon gravé. Le même flocon que sur ta carte.",
+			Done = { "Sur la pierre d'Émile, un flocon à six branches est gravé. Le même que sur ta carte." },
+		},
+		-- Secondaire : la couleur de la piste n'est pas vérifiée (SecondSlopeColor absent) ; 2 pistes tracées suffisent.
+		MA = {
+			Title = "La deuxième piste",
+			Goal = "Trace une 2e piste",
+			Before = "Une piste, c'est bien. Deux, c'est une vraie station.",
+			After = "Ta station a sa deuxième piste. Émile donnait un nom à chacune : la Douce, la Sapinière, le Rouge-Gorge.",
+			Open = { "Marcel : Une piste, c'est bien. Deux, c'est une vraie station !" },
+			Done = {
+				"Marcel : Une deuxième piste ! Du temps d'Émile, la verte s'appelait « la Douce » et la bleue « la Sapinière ».",
+			},
+		},
+	},
+	Ch04 = {
+		Title = "Chapitre 4 — Le Guide des Neiges",
+		Opened = "Chapitre 4 : Le Guide des Neiges",
+		End = "Fin du chapitre 4 — Le Guide des Neiges",
+		Unlock = "Pour la suite : obtiens ton premier flocon du Guide des Neiges",
+		-- Scène (l'inspecteur n'est pas encore dans le monde).
+		M1 = {
+			Title = "L'homme au carnet rouge",
+			Goal = "L'inspecteur du Guide te parle : la suite arrive toute seule",
+			Before = "Un monsieur au carnet rouge est venu voir ta station.",
+			After = "Augustin Vallier, l'inspecteur du Guide des Neiges, était l'ami d'Émile. Il garde une page de son journal, et il la donnera quand ta station aura 2 flocons du Guide.",
+			Open = {
+				"Marcel : Le monsieur au carnet rouge ? C'est l'inspecteur du Guide des Neiges. Un vieil ami d'Émile.",
+				"L'inspecteur : Augustin Vallier. Vous avez le regard de votre grand-père, {player}.",
+				"L'inspecteur : Émile m'a confié une page de son journal. « Pour celui qui rouvrira ma station. »",
+			},
+			Done = {
+				"L'inspecteur : Deux flocons du Guide : voilà ce que j'appelle retrouver sa place. Je repasserai.",
+			},
+		},
+		M2 = {
+			Title = "Deux flocons",
+			Goal = "Obtiens 2 flocons du Guide des Neiges",
+			Before = "Pour retrouver sa place, ta station doit obtenir 2 flocons du Guide des Neiges.",
+			After = "Deux flocons ! L'inspecteur t'a remis une page d'Émile, avec quatre couleurs de pistes. Lui ne l'a jamais comprise.",
+			Open = {
+				"Marcel : Deux flocons… L'inspecteur regarde tout : les pistes, les files, l'accueil, le chocolat.",
+			},
+			Done = {
+				"L'inspecteur : Deux flocons. Émile serait fier. Voici sa page, comme promis.",
+				"L'inspecteur : Je l'ai lue cent fois sans la comprendre. Peut-être que vous, vous y arriverez.",
+			},
+		},
+		-- Énigme sans cadenas (Remote absente) : la page, deux indices puis la solution arrivent seuls (UI/StoryHud).
+		M3 = {
+			Title = "Le code des couleurs",
+			Goal = "Devine le code de la boîte d'Émile : des indices vont arriver",
+			Before = "Une boîte d'Émile dort « au chaud, sous le poêle ». Elle s'ouvre avec quatre couleurs de pistes.",
+			After = "Rouge, vert, noir, bleu : 3, 1, 4, 2. La boîte s'est ouverte. Dedans, l'autre moitié de la page du flocon : six branches, six pierres. Chaque flocon montre la suivante.",
+			Open = {
+				"La page d'Émile : « Ma boîte dort au chaud, sous le poêle. »",
+				"« Elle s'ouvre avec : rouge, vert, noir, bleu. Compte comme on apprend à skier. »",
+			},
+			Hint1 = "Marcel : Comment on apprend à skier ? D'abord la piste la plus facile… puis la suivante. Hum.",
+			Hint2 = "Note de l'inspecteur : « Les débutants commencent par la verte. Vert = 1. — A. V. »",
+			Solution = "Vert 1, bleu 2, rouge 3, noir 4 : la boîte s'ouvre avec 3 – 1 – 4 – 2.",
+			Done = {
+				"La boîte s'ouvre ! Dedans, l'autre moitié de la page du flocon : « Six branches, six pierres. »",
+				"Marcel : Six pierres… Ton grand-père aimait les jeux de piste. Il y en a une au-dessus de la gare du haut.",
+			},
+		},
+		MA = {
+			Title = "Les enfants du village",
+			Goal = "Ouvre ton école de ski",
+			Before = "Les enfants du village veulent apprendre à skier.",
+			After = "L'école de ski est ouverte. Les petits skieurs du village sont revenus.",
+			Open = {
+				"Marcel : Du temps d'Émile, les enfants du village apprenaient ici. Une école de ski, ce serait bien.",
+			},
+			Done = { "Marcel : Une école de ski ! Ton grand-père aurait enfilé son bonnet de moniteur." },
+		},
+		MB = {
+			Title = "La piste du haut",
+			Goal = "Trace une 3e piste depuis le télésiège",
+			Before = "Le vieux télésiège monte haut : une piste pourrait partir de sa gare du haut.",
+			After = "Une troisième piste part de la gare du haut du télésiège d'Émile.",
+			Open = { "Marcel : Du haut du vieux télésiège, la vue est belle. Il y a de la place pour une piste !" },
+			Done = { "Marcel : Une piste qui part de la gare du haut ! Émile en aurait été fier." },
+		},
+	},
+	Ch05 = {
+		Title = "Chapitre 5 — La légende du sommet",
+		Opened = "Chapitre 5 : La légende du sommet",
+		End = "Fin du chapitre 5 — La légende du sommet",
+		Unlock = "Pour la suite : termine ta cabane dans les arbres",
+		-- Pierre 1 absente : entrer dans la cabane (chocolat d'Émile pris aujourd'hui).
+		M1 = {
+			Title = "Le carnet du gardien",
+			Goal = "Prends le chocolat chaud de ta cabane dans les arbres",
+			Before = "Marcel t'a prêté son vieux carnet de ronde. Il est posé dans ta cabane dans les arbres.",
+			After = "Dans ta cabane, le carnet de ronde de Marcel : trente ans de chemins… et des pierres marquées d'un flocon.",
+			Open = {
+				"Marcel : Tiens, prends mon vieux carnet de ronde. Je l'ai posé dans ta cabane dans les arbres.",
+				"Marcel : Trente ans de rondes, tout est dedans. Prends un chocolat chaud en passant !",
+			},
+			Done = {
+				"Marcel : Les pierres à flocon ? Hum. On marche beaucoup, quand on est gardien.",
+			},
+		},
+		-- Six pierres absentes : la pierre d'Émile (site du sommet), puis une marche de 2 min.
+		M2 = {
+			Title = "Six pierres",
+			Goal = "Retrouve la pierre d'Émile au-dessus de la gare du haut",
+			Before = "Six branches, six pierres. Chaque flocon montre la suivante.",
+			After = "Le flocon de la pierre d'Émile t'a mené de pierre en pierre. La dernière branche montre un rocher fendu, plus haut.",
+			Open = {
+				"Marcel : Six branches, six pierres… Celle d'Émile est là-haut, au-dessus de la gare du haut.",
+				"Marcel : Chaque flocon montre la suivante. Mais ne monte jamais plus haut que les pierres, hein.",
+			},
+			Done = { "D'ici, la branche longue du flocon montre un gros rocher fendu, plus haut, au bord du massif." },
+		},
+		-- Scène (6e pierre et scène « Les traces » pas encore là).
+		M3 = {
+			Title = "Quelqu'un d'autre cherche",
+			Goal = "Le rocher fendu cache quelque chose : la suite arrive toute seule",
+			Before = "La dernière branche montre un rocher fendu, au bord du massif.",
+			After = "Dans la fente du rocher, Émile avait caché le troisième morceau de carte. Autour, la neige était fouillée, et des traces de motoneige toutes fraîches repartaient vers l'autre versant. Quelqu'un d'autre cherche.",
+			Open = {
+				"Dans la fente du rocher, une boîte en fer d'Émile. Dedans : un troisième morceau de carte.",
+				"Autour, la neige a été fouillée… et des traces de motoneige toutes fraîches repartent vers l'autre versant.",
+			},
+			Done = {
+				"Marcel : Des traces de motoneige, tout là-haut ? Ça, ce n'est pas moi : je n'ai jamais su conduire ces engins.",
+				"Marcel : Quelqu'un d'autre suit le flocon, {player}. Ne laisse personne l'atteindre avant toi.",
+			},
+		},
+		MA = {
+			Title = "Le chocolat d'altitude",
+			Goal = "Ouvre le bar d'altitude",
+			Before = "Émile montait du chocolat chaud à la gare du haut.",
+			After = "Le bar d'altitude sert le chocolat d'Émile, tout en haut du vieux télésiège.",
+			Open = {
+				"Marcel : Émile montait un thermos de chocolat à la gare du haut, pour les pisteurs.",
+				"Marcel : Un bar là-haut, ce serait comme au bon vieux temps.",
+			},
+			Done = { "Marcel : Un chocolat à la gare du haut ! Les pisteurs d'Émile en auraient pleuré de joie." },
+		},
+		-- Secrète : nuits de Lueur et empreintes absentes ; être là une nuit suffit.
+		MS = {
+			Title = "Les empreintes reviennent",
+			Goal = "Une nuit, les traces de la bête reviendront peut-être…",
+			Before = "On dit que les traces de la bête reviennent, certaines nuits.",
+			After = "Les empreintes géantes sont revenues, une nuit. Elles montent vers le sommet et s'arrêtent net, comme la première fois.",
+			Done = {
+				"Les mêmes empreintes géantes… Elles montent vers le sommet, puis s'arrêtent net, encore une fois.",
+			},
+		},
+	},
+	Ch06 = {
+		Title = "Chapitre 6 — Le rival",
+		Opened = "Chapitre 6 : Le rival",
+		End = "Fin du chapitre 6 — Le rival",
+		Unlock = "Pour la suite : construis l'hôtel",
+		-- Scène (lettres, cinématique n° 5 et réponse à Victor pas encore là ; la réponse n'est pas gardée).
+		M1 = {
+			Title = "L'offre",
+			Goal = "Des lettres de Darmont Resorts… la suite arrive toute seule",
+			Before = "Ton hôtel attire du monde… et pas seulement des skieurs.",
+			After = "Victor Darmont, le patron de Darmont Resorts, est venu racheter ta station. Tu as refusé. « On se reverra. En face. »",
+			Open = {
+				"Marcel : Sous le guichet, des lettres de Darmont Resorts. Une par an, depuis trente ans.",
+				"Marcel : Ils veulent racheter la station. Une station en ruine… Pourquoi s'y intéresser autant ? Hum.",
+				"Victor Darmont : Votre station m'intéresse. Votre prix sera le mien.",
+			},
+			Done = {
+				"Tu secoues la tête : « Cette station n'est pas à vendre. »",
+				"Victor Darmont : Pas à vendre ? Charmant. Tout le monde dit ça… au début. On se reverra. En face.",
+			},
+		},
+		-- Manches : cibles calculées absentes ; 4 étoiles, puis {n} skieurs depuis l'ouverture, puis une Fête.
+		M2a = {
+			Title = "Défi Darmont : la réputation",
+			Goal = "Atteins 4 étoiles de réputation",
+			Before = "Darmont lance un défi en trois manches : la réputation, les clients, la fête.",
+			After = "Manche 1 gagnée : ta station est plus aimée que celle de Darmont. Victor : « Hum. Coup de chance. »",
+			Open = {
+				"Victor Darmont : Darmont Resorts, la station la plus aimée de la vallée. Faites mieux, si vous pouvez.",
+			},
+			Done = { "Marcel : Ta station est plus aimée que la sienne ! Les gens d'ici ne se trompent pas." },
+		},
+		M2b = {
+			Title = "Défi Darmont : les clients",
+			Goal = "Accueille encore {n} skieurs dans ta station",
+			Before = "Deuxième manche : Darmont se vante de ses clients.",
+			After = "Manche 2 gagnée : ton guichet n'a jamais vu autant de monde. Victor : « Charmant. Vraiment charmant. »",
+			Open = { "Victor Darmont : Chez moi, les clients se bousculent. Qui dit mieux ?" },
+			Done = {
+				"Marcel : Le guichet n'a jamais vu autant de monde ! Il paraît que chez Darmont, ils attendent encore.",
+			},
+		},
+		M2c = {
+			Title = "Défi Darmont : la fête",
+			Goal = "Lance une Fête dans ta station",
+			Before = "Troisième manche : ce soir, gala chez Darmont.",
+			After = "Trois manches, trois victoires ! La station d'Émile est plus aimée, plus fréquentée et plus joyeuse. Victor a annoncé qu'il viendrait en personne.",
+			Open = {
+				"Victor Darmont : Ce soir, gala chez Darmont ! Et chez vous ?",
+				"Marcel : Une Fête, ça se garde pour les grands soirs. Le cadeau du jour en donne parfois.",
+			},
+			Done = {
+				"Marcel : Quelle fête ! Émile aurait dansé. Hum… moi aussi, un peu.",
+				"Victor Darmont : … Je reviendrai. En personne.",
+			},
+		},
+		-- Scène (Victor et scène « La montre » pas encore là).
+		M3 = {
+			Title = "La montre",
+			Goal = "Victor Darmont vient en personne : la suite arrive toute seule",
+			Before = "Victor Darmont est venu en personne.",
+			After = "Victor a sorti une montre de gousset : la même que celle de l'homme de la photo. L'homme en costume était son père. Il voulait quelque chose, au sommet. Et Victor compte bien découvrir quoi.",
+			Open = {
+				"Victor Darmont : Bravo. Vous ressemblez à votre grand-père : têtu comme une montagne.",
+				"Victor Darmont : Mon père le connaissait bien. Il disait que le sommet valait plus que toutes mes stations.",
+				"Victor sort une montre de gousset… la même que sur la photo d'Émile !",
+			},
+			Done = {
+				"Marcel : Le père de Victor… Hum. Oui. Il est venu ici, la veille de la fermeture.",
+				"Marcel : Il y a des choses que ton grand-père voulait te dire lui-même. Continue de suivre son chemin.",
+			},
+		},
+		-- Secrète : point haut et 10 s absents ; être là une nuit suffit.
+		MS = {
+			Title = "Les lumières d'en face",
+			Goal = "Une nuit, regarde vers le sommet…",
+			Before = "La nuit, quelque chose bouge du côté du sommet.",
+			After = "De nuit, une motoneige est partie de chez Darmont vers le sommet. Les traces du rocher fendu, c'était donc lui.",
+			Done = { "Dans la nuit, une motoneige file vers le sommet… Comme les traces du rocher fendu." },
+		},
+	},
+	-- Titre gardé tant que la question Q-A (V1 sans nouvelle vallée) n'est pas tranchée.
+	Ch07 = {
+		Title = "Chapitre 7 — La nouvelle vallée",
+		Opened = "Chapitre 7 : La nouvelle vallée",
+		End = "Fin du chapitre 7 — La nouvelle vallée",
+		-- Palier provisoire (Q-A) : éclairages posés en attendant l'éclairage nocturne.
+		Unlock = "Pour la suite : pose {Lights} lampadaires ou bornes dans ta station",
+		-- Scène de nuit (Marmotte et Lina pas encore dans le monde).
+		M1 = {
+			Title = "La dameuse de nuit",
+			Goal = "Attends la nuit : une dameuse inconnue passe sur tes pistes",
+			Before = "Une dameuse inconnue passe sur tes pistes, la nuit.",
+			After = "Lina, l'ancienne pilote de dameuse d'Émile, est revenue avec sa vieille dameuse, Marmotte. C'est elle qui a damé la dernière piste d'Émile, la nuit de la fermeture.",
+			Open = {
+				"Marcel : Une vieille dameuse orange passerait sur tes pistes, la nuit ? Ces phares-là…",
+				"Marcel : Je crois que je les connais. Attends la nuit, tu verras.",
+			},
+			Done = {
+				"Lina : Enfin quelqu'un qui rallume cette montagne ! Moi, c'est Lina. Et voici Marmotte, ma dameuse.",
+				"Lina : C'est moi qui ai damé la dernière piste d'Émile. La nuit où il a tout fermé.",
+			},
+		},
+		-- Session de damage dédiée absente : de nuit, toutes les pistes au moins « Damée » ({MinSnow} %).
+		M2 = {
+			Title = "Le marché de Lina",
+			Goal = "De nuit, dame toutes tes pistes jusqu'à « Damée »",
+			Before = "Lina garde un papier d'Émile. Elle te le donnera si tu organises la plus grande nuit de la montagne. D'abord : des pistes parfaites.",
+			After = "Tes pistes sont lisses comme du velours. Lina attend ta grande nuit.",
+			Open = {
+				"Lina : La nuit de la fermeture, Émile m'a donné un papier : « Pour celui qui rallumera les nuits. »",
+				"Lina : Tu le veux ? Organise une grande nuit. Mais d'abord : des pistes lisses comme du velours !",
+			},
+			Done = {
+				"Lina : Lisses comme du velours ! Marmotte est jalouse, et ça, c'est un compliment.",
+				"Lina : Maintenant, la fête. Choisis ta nuit, je serai là.",
+			},
+		},
+		-- De nuit, une Fête en cours et {n} skieurs accueillis depuis l'ouverture (cinématique n° 6 pas encore là).
+		M3 = {
+			Title = "La grande nuit",
+			Goal = "De nuit, lance une Fête et accueille {n} skieurs",
+			Before = "Lina attend la plus grande nuit que la montagne ait jamais vue. Lance une Fête, de nuit.",
+			After = "Quelle nuit ! Lina t'a donné le dernier morceau de carte. Le chemin du flocon finit sous le sommet, sur un grand flocon bleu. Ce soir-là, Marcel n'a pas fait sa ronde… et la Lueur n'a pas brillé.",
+			Open = {
+				"Lina : Une Fête, de nuit, sous tes pistes éclairées. Voilà ce que j'appelle une grande nuit !",
+			},
+			Done = {
+				"Marcel : Ce soir, pas de ronde. Je reste avec toi : je ne veux pas rater ça !",
+				"Lina : Voici le papier d'Émile. Il disait qu'il mène « là où la montagne garde son cœur ».",
+				"La carte est complète. Le chemin du flocon finit sous le sommet… mais où, exactement ?",
+			},
+		},
+		-- Secrète : vieux garage en forêt absent ; le garage d'Émile (plaque) suffit.
+		MS = {
+			Title = "Le garage de Marmotte",
+			Goal = "Remets en état le garage d'Émile",
+			Before = "Lina rangeait Marmotte dans un vieux garage, du temps d'Émile.",
+			After = "Dans le garage d'Émile, là où Lina rangeait Marmotte, ses dessins sont encore sur le mur.",
+			Done = { "Sur le mur du garage, des dizaines de dessins de dameuses… signés « Lina, 20 ans »." },
+		},
+		-- Secondaire : piste choisie par Lina absente ; une piste à {MaxSnow} % de neige, de nuit.
+		MA = {
+			Title = "Les leçons de Lina",
+			Goal = "De nuit, dame une piste jusqu'à {MaxSnow} % de neige",
+			Before = "Lina veut voir une piste parfaite, de nuit.",
+			After = "Une piste parfaite : on n'y entend que le vent. Lina est impressionnée.",
+			Open = {
+				"Lina : Une piste parfaite, c'est une piste où on n'entend que le vent. Montre-moi ça, une nuit !",
+			},
+			Done = { "Lina : Là, on n'entend que le vent. Marmotte n'en revient pas !" },
+		},
 	},
 	Ch01 = {
 		Title = "Chapitre 1 — L'héritage",
-		End = "Fin du chapitre 1 — L'héritage. La suite de l'histoire arrive bientôt.",
-		-- Carte de fin de « La première Lueur » quand le chapitre 2 est déjà ouvert (Story.Ch01.EndCh2Started).
-		EndCh2Started = "Le chapitre 2 a déjà commencé : Les premiers clients.",
+		End = "Fin du chapitre 1 — L'héritage",
 		MapReveal = "Le flocon de la carte… il est exactement là où la Lueur s'est allumée.",
 		QuestionTitle = "Et toi, qu'en penses-tu ?",
 		Question = "Qui a allumé la Lueur bleue ce soir ?",
@@ -1220,6 +1628,47 @@ Strings.Story = deepFreeze({
 				M3 = "Elle t'attendait sur le quai de la gare. Qui l'a posée là ?",
 				MS = "Elle était glissée sous le vieux panneau.",
 			},
+			Ch02 = {
+				M1 = "Elle était coincée dans la gare du bas du vieux télésiège.",
+				M2 = "Elle dormait sous le comptoir du guichet.",
+				M3 = "Elle était glissée sous un vieux banc, au bord de la piste.",
+				MS = "Firmin l'avait gardée trente ans dans sa poche.",
+			},
+			Ch03 = {
+				M1 = "Elle était coincée dans la gare du haut du vieux télésiège.",
+				M2 = "Elle était dans la boîte en fer, sous le vieux siège.",
+				MS = "Elle était calée au pied de la pierre d'Émile.",
+				MA = "Elle t'attendait dans la cabane de la gare du haut.",
+			},
+			Ch04 = {
+				M1 = "L'inspecteur l'avait glissée dans son carnet rouge.",
+				M2 = "Elle était cachée derrière la plaque du Guide des Neiges.",
+				M3 = "Elle était au fond de la boîte d'Émile, sous la demi-page.",
+				MA = "Elle t'attendait dans un vieux casier de moniteur.",
+				MB = "Elle était coincée sous le panneau de départ.",
+			},
+			Ch05 = {
+				M1 = "Elle était glissée entre les pages du carnet de ronde.",
+				M2 = "Elle était coincée sous une pierre à flocon.",
+				M3 = "Elle était tout au fond de la fente, là où personne n'avait cherché.",
+				MA = "Elle t'attendait derrière le comptoir du bar d'altitude.",
+				MS = "Elle dépassait de la neige, près de la dernière empreinte.",
+			},
+			Ch06 = {
+				M1 = "Elle était cachée au milieu des lettres de Darmont. Émile, lui, l'avait écrite à la main.",
+				M2a = "Elle t'attendait sous le paillasson de l'hôtel.",
+				M2b = "Elle était au fond du tiroir-caisse.",
+				M2c = "Elle pendait à une guirlande de la Fête.",
+				M3 = "Elle était coincée derrière l'affiche de Darmont.",
+				MS = "Elle était plantée dans la neige, face à l'horizon.",
+			},
+			Ch07 = {
+				M1 = "Lina l'a sortie de la boîte à gants de Marmotte.",
+				M2 = "Elle était scotchée sous un lampadaire de piste.",
+				M3 = "Elle était pliée avec le dernier morceau de carte.",
+				MS = "Elle t'attendait sur l'établi du vieux garage.",
+				MA = "Elle était coincée sous le siège de ta dameuse.",
+			},
 		},
 	},
 	-- Souvenirs d'Émile par identifiant (Config/Story.Souvenirs : le rang sauvegardé donne l'identifiant).
@@ -1228,6 +1677,19 @@ Strings.Story = deepFreeze({
 		ChippedMug = "Une tasse ébréchée de la vieille buvette",
 		BrassCompass = "Une boussole en laiton à l'aiguille un peu tordue",
 		StationBadge = "L'écusson cousu de la station d'Émile",
+		-- Souvenirs 5 à 16 (CHAPITRES_02_07_RESUME §3).
+		EnamelPlate7 = "Une plaque émaillée « 7 », tombée d'un siège du vieux télésiège",
+		PatrolWhistle = "Le sifflet de chef de piste d'Émile",
+		OldPostcard = "Une carte postale de la station, aux couleurs passées",
+		RedMittens = "Les moufles rouges d'Émile, reprisées au fil blanc",
+		TablePlan = "Le premier plan de la station, dessiné sur une nappe de la buvette",
+		NightTicket = "Un ticket « Ski de nuit » en carton, jamais utilisé",
+		FirstRaceMedal = "La médaille de la première course de la station",
+		InstructorBeanie = "Un bonnet de moniteur à pompon",
+		MusicBox = "Une boîte à musique qui joue l'air de la buvette",
+		StationKeys = "Le porte-clés de la gare, avec ses trois clés",
+		YellowGoggles = "Une paire de lunettes de ski aux verres jaunes",
+		PatrolMug = "Une tasse en fer-blanc gravée « Pisteurs »",
 	},
 })
 
@@ -1240,6 +1702,32 @@ function Strings.StoryMission(missionId: string): { [string]: any }?
 	local chapterTable = (Strings.Story :: any)[chapter]
 	local value = if typeof(chapterTable) == "table" then chapterTable[mission] else nil
 	return if typeof(value) == "table" then value else nil
+end
+
+-- Textes d'un chapitre par numéro (3 -> Strings.Story.Ch03), nil si inconnu.
+function Strings.StoryChapter(chapter: number): { [string]: any }?
+	if typeof(chapter) ~= "number" or chapter ~= chapter or chapter < 1 or chapter > 99 then
+		return nil
+	end
+	local value = (Strings.Story :: any)[string.format("Ch%02d", math.floor(chapter))]
+	return if typeof(value) == "table" then value else nil
+end
+
+-- Valeurs d'un texte d'histoire : « {n} » = skieurs à accueillir, « {Fait} » = seuil d'une condition de
+-- Config/Story ({ fact, atLeast }) ; à passer à Strings.Fill.
+function Strings.StoryValues(conditions: { any }?, gainSkiers: number?): { [string]: string | number }
+	local values: { [string]: string | number } = {}
+	if typeof(gainSkiers) == "number" then
+		values.n = gainSkiers
+	end
+	if typeof(conditions) == "table" then
+		for _, condition in conditions do
+			if typeof(condition) == "table" and typeof(condition.fact) == "string" then
+				values[condition.fact] = condition.atLeast
+			end
+		end
+	end
+	return values
 end
 
 -- Lieu de l'enveloppe (Config/Story findPlace « Ch01.M1 » -> Strings.Story.Find.Place.Ch01.M1), "" si inconnu.
