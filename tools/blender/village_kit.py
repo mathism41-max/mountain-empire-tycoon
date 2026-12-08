@@ -305,18 +305,20 @@ def frv(p, n=2):
 
 
 class Cols(list):
-    """Parts de collision (studs Blender). roty : rotation autour de Z Blender (= Y Roblox) ; rotx : autour de X."""
-    def add(self, name, mn, mx, rotz=0.0, rotx=0.0):
+    """Parts de collision (studs Blender). rotz : rotation autour de Z Blender (= Y Roblox) ; rotx : autour de X ;
+    roty : autour de Y Blender (= -Z Roblox), ajoute pour les talus lateraux (lot V1-0)."""
+    def add(self, name, mn, mx, rotz=0.0, rotx=0.0, roty=0.0):
         mn, mx = Vector(mn), Vector(mx)
-        self.append(dict(name=name, c=(mn + mx) / 2, size=mx - mn, rotz=rotz, rotx=rotx))
+        self.append(dict(name=name, c=(mn + mx) / 2, size=mx - mn, rotz=rotz, rotx=rotx, roty=roty))
 
-    def add_c(self, name, c, size, rotz=0.0, rotx=0.0):
-        self.append(dict(name=name, c=Vector(c), size=Vector(size), rotz=rotz, rotx=rotx))
+    def add_c(self, name, c, size, rotz=0.0, rotx=0.0, roty=0.0):
+        self.append(dict(name=name, c=Vector(c), size=Vector(size), rotz=rotz, rotx=rotx, roty=roty))
 
     def luau(self):
         out = []
         for b in self:
-            rot = (Matrix.Rotation(b["rotz"], 3, "Z") @ Matrix.Rotation(b["rotx"], 3, "X"))
+            rot = (Matrix.Rotation(b["rotz"], 3, "Z") @ Matrix.Rotation(b["rotx"], 3, "X")
+                   @ Matrix.Rotation(b.get("roty", 0.0), 3, "Y"))
             s = b["size"]
             out.append((b["name"], rb_cf(b["c"], rot), (s.x, s.z, s.y)))
         return out
@@ -693,7 +695,8 @@ def write_fiche(path, d):
         L += ["", f"## {title}", ""] + lines
     L += ["", "## Checklist d'import (Studio Director, DEC-025, après accord)", "",
           "1. Open Cloud `POST /assets/v1/assets` : un seul envoi par FBX (type Model), puis `insert_asset` dans `MET_ImportStaging`.",
-          "2. `FinishImport` avec les valeurs ci-dessous (contrôle ± 2 %, rangement `ReplicatedStorage.MET_Assets.Village`) :"]
+          "2. `FinishImport` avec les valeurs ci-dessous (contrôle ± 2 %, rangement `ReplicatedStorage.MET_Assets."
+          + d["models"][0]["folder"] + "`) :"]
     for m in d["models"]:
         x, y, z = m["rr"]["size_studio"]
         L.append(f"   - `FinishImport {{ name = \"{m['name']}\", folder = \"{m['folder']}\", x = {num(x, 2)}, y = {num(y, 2)}, "
@@ -717,12 +720,14 @@ def save_blend(path):
     bpy.ops.wm.save_as_mainfile(filepath=path)
 
 
-def run_pipeline(root, script, slug, title, specs, render_fn=None, do_render=True, fiche=None, finish_title=None):
+def run_pipeline(root, script, slug, title, specs, render_fn=None, do_render=True, fiche=None, finish_title=None,
+                 category="village", fiche_prefix="import-village", finish_prefix="finish_village"):
     """specs : liste de dict(name, builder, folder, budget, args=()) ; builder(a, *args) -> dict(cols, markers, attrs,
     hidden_groups, groups_doc, expect=(x, y, z) studs Studio facultatif).
-    render_fn(sc, built, out_dir) -> liste de chemins d'images (relatifs a root)."""
+    render_fn(sc, built, out_dir) -> liste de chemins d'images (relatifs a root).
+    category / fiche_prefix / finish_prefix : dossiers et noms de sortie (defaut = village ; lot V1-0 : « v1 »)."""
     sc = K.reset_scene()
-    top = bpy.data.collections.new("MET_Village_" + slug)
+    top = bpy.data.collections.new("MET_" + category + "_" + slug)
     sc.collection.children.link(top)
     built = []
     for s in specs:
@@ -733,14 +738,14 @@ def run_pipeline(root, script, slug, title, specs, render_fn=None, do_render=Tru
         print(f"BUILT {s['name']} tris={b['tris']} parts={len(b['objs'])} size_studio=({mx.x - mn.x:.2f}, {mx.z - mn.z:.2f}, "
               f"{mx.y - mn.y:.2f}) min=({mn.x:.2f}, {mn.y:.2f}, {mn.z:.2f}) max=({mx.x:.2f}, {mx.y:.2f}, {mx.z:.2f})", flush=True)
         built.append(b)
-    mdir = os.path.join(root, "assets", "models", "village")
+    mdir = os.path.join(root, "assets", "models", category)
     for b in built:
-        b["fbx_rel"] = f"assets/models/village/{b['spec'].get('file', slug)}.fbx"
+        b["fbx_rel"] = f"assets/models/{category}/{b['spec'].get('file', slug)}.fbx"
         export_fbx(b["objs"], os.path.join(root, b["fbx_rel"]))
     renders = []
     if do_render and render_fn:
         renders = render_fn(sc, built, mdir) or []
-    blend_rel = f"assets/blender/village/{slug}.blend"
+    blend_rel = f"assets/blender/{category}/{slug}.blend"
     save_blend(os.path.join(root, blend_rel))
     report = []
     models = []
@@ -765,11 +770,11 @@ def run_pipeline(root, script, slug, title, specs, render_fn=None, do_render=Tru
             json.dump(dict(name=s["name"], triangles=rr["triangles"], parts=rr["parts"], size_studio=rr["size_studio"],
                            markers={k: [round(c, 3) for c in rb(p)] for k, (p, _) in info.get("markers", {}).items()},
                            colliders=[c["name"] for c in info.get("cols", [])], date=TODAY), f, indent=1, ensure_ascii=False)
-    finish = f"finish_village_{slug}_studio.luau"
+    finish = f"{finish_prefix}_{slug}_studio.luau"
     write_finish(os.path.join(root, "tools", "blender", finish), finish_title or title, models, script)
     d = dict(title=title, script=script, blend=blend_rel, models=models, renders=renders, finish=finish)
     d.update(fiche or {})
-    write_fiche(os.path.join(root, "docs", "reports", f"import-village-{slug.replace('_', '-')}-{TODAY}.md"), d)
+    write_fiche(os.path.join(root, "docs", "reports", f"{fiche_prefix}-{slug.replace('_', '-')}-{TODAY}.md"), d)
     print(f"PIPELINE_DONE {slug} ok={all(report)} renders={len(renders)}", flush=True)
     return models
 

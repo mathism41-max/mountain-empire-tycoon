@@ -1,0 +1,81 @@
+{
+ "name": "MET_School_Building_1",
+ "triangles": 1176,
+ "parts": {
+  "MET_School_Building_1_Anchor": 8,
+  "MET_School_Building_1_Concrete": 220,
+  "MET_School_Building_1_Iron": 180,
+  "MET_School_Building_1_Light": 24,
+  "MET_School_Building_1_Snow": 132,
+  "MET_School_Building_1_SnowShade": 60,
+  "MET_School_Building_1_Stone": 60,
+  "MET_School_Building_1_Timber": 264,
+  "MET_School_Building_1_WoodLight": 96,
+  "MET_School_Building_1_Worksite_Timber": 36,
+  "MET_School_Building_1_Worksite_WoodLight": 96
+ },
+ "size_studio": [
+  48.0,
+  30.0,
+  40.0
+ ],
+ "markers": {
+  "Lights_1": [
+   -14.0,
+   6.475,
+   -7.9
+  ],
+  "Lights_2": [
+   14.0,
+   6.475,
+   -7.9
+  ],
+  "Scaffold_1": [
+   -7.0,
+   0.0,
+   17.62
+  ],
+  "Scaffold_2": [
+   7.0,
+   0.0,
+   17.62
+  ],
+  "Scaffold_3": [
+   -16.12,
+   0.0,
+   10.0
+  ],
+  "Scaffold_4": [
+   -16.12,
+   0.0,
+   2.0
+  ],
+  "Pile_1": [
+   -18.5,
+   0.0,
+   -14.5
+  ],
+  "Pile_2": [
+   18.5,
+   0.0,
+   -14.5
+  ],
+  "Door": [
+   0.0,
+   0.0,
+   -10.5
+  ]
+ },
+ "colliders": [
+  "Base",
+  "Step_1",
+  "Step_2",
+  "Step_3",
+  "Post_1",
+  "Post_2",
+  "Post_3",
+  "Post_4",
+  "Planks"
+ ],
+ "date": "2026-12-08"
+}

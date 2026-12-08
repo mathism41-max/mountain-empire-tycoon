@@ -1,0 +1,51 @@
+{
+ "name": "MET_School_Building_2",
+ "triangles": 2060,
+ "parts": {
+  "MET_School_Building_2_Anchor": 8,
+  "MET_School_Building_2_Concrete": 84,
+  "MET_School_Building_2_Fabric": 12,
+  "MET_School_Building_2_FabricBlue": 12,
+  "MET_School_Building_2_FabricGreen": 12,
+  "MET_School_Building_2_Glass": 132,
+  "MET_School_Building_2_Iron": 132,
+  "MET_School_Building_2_PisteBlue": 60,
+  "MET_School_Building_2_Roof": 44,
+  "MET_School_Building_2_Snow": 196,
+  "MET_School_Building_2_SnowShade": 96,
+  "MET_School_Building_2_Steel": 96,
+  "MET_School_Building_2_Stone": 108,
+  "MET_School_Building_2_Timber": 444,
+  "MET_School_Building_2_WoodDark": 192,
+  "MET_School_Building_2_WoodLight": 432
+ },
+ "size_studio": [
+  48.0,
+  30.0,
+  40.0
+ ],
+ "markers": {
+  "Lights_3": [
+   0.0,
+   7.0,
+   -4.5
+  ],
+  "Lights_4": [
+   18.0,
+   6.0,
+   1.0
+  ]
+ },
+ "colliders": [
+  "Body",
+  "Lockers",
+  "LeanToRoof",
+  "LeanToPostF",
+  "LeanToPostB",
+  "Bench",
+  "Flag_1",
+  "Flag_2",
+  "Flag_3"
+ ],
+ "date": "2026-12-08"
+}

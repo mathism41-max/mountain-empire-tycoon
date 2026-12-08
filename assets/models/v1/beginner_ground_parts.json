@@ -1,0 +1,125 @@
+{
+ "name": "MET_School_Ground_A",
+ "triangles": 3796,
+ "parts": {
+  "MET_School_Ground_A_Anchor": 8,
+  "MET_School_Ground_A_Bark": 60,
+  "MET_School_Ground_A_FabricGreen": 24,
+  "MET_School_Ground_A_Fir": 162,
+  "MET_School_Ground_A_Groomed_SnowShade": 1242,
+  "MET_School_Ground_A_Iron": 224,
+  "MET_School_Ground_A_PisteGreen": 436,
+  "MET_School_Ground_A_Sign_WoodLight": 44,
+  "MET_School_Ground_A_Snow": 118,
+  "MET_School_Ground_A_SnowPack": 350,
+  "MET_School_Ground_A_SnowShade": 60,
+  "MET_School_Ground_A_Timber": 84,
+  "MET_School_Ground_A_White": 628,
+  "MET_School_Ground_A_WoodLight": 356
+ },
+ "size_studio": [
+  100.0,
+  14.0,
+  150.0
+ ],
+ "markers": {
+  "Sign": [
+   -22.0,
+   4.6,
+   -71.21
+  ],
+  "Carpet_1": [
+   33.0,
+   0.0,
+   -7.0
+  ],
+  "Carpet_2": [
+   -33.0,
+   0.0,
+   -7.0
+  ],
+  "Entrance": [
+   0.0,
+   0.25,
+   -74.0
+  ],
+  "Start": [
+   -10.0,
+   8.89,
+   56.0
+  ],
+  "Finish": [
+   -6.0,
+   0.25,
+   -64.0
+  ],
+  "Beginner_1": [
+   -14.0,
+   2.01,
+   -36.0
+  ],
+  "Beginner_2": [
+   0.0,
+   3.13,
+   -22.0
+  ],
+  "Beginner_3": [
+   -10.0,
+   5.21,
+   4.0
+  ],
+  "Beginner_4": [
+   4.0,
+   6.49,
+   20.0
+  ],
+  "Instructor": [
+   -4.0,
+   0.89,
+   -50.0
+  ],
+  "GroomFrom": [
+   0.0,
+   0.25,
+   -73.0
+  ],
+  "GroomTo": [
+   0.0,
+   8.89,
+   63.0
+  ],
+  "Lights_1": [
+   -22.0,
+   6.0,
+   -72.5
+  ]
+ },
+ "colliders": [
+  "Slope_1",
+  "Slope_2",
+  "BankL_2",
+  "BankR_2",
+  "Slope_3",
+  "BankL_3",
+  "BankR_3",
+  "Slope_4",
+  "BankL_4",
+  "BankR_4",
+  "Slope_5",
+  "BankL_5",
+  "BankR_5",
+  "Slope_6",
+  "BankL_6",
+  "BankR_6",
+  "Top",
+  "BankL_Top",
+  "BankR_Top",
+  "BankBack",
+  "Arch_1L",
+  "Arch_1R",
+  "Arch_2L",
+  "Arch_2R",
+  "SignPosts"
+ ],
+ "date": "2026-12-08"
+}

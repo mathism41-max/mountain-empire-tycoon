@@ -1,0 +1,116 @@
+{
+ "name": "MET_School_Building_3",
+ "triangles": 2309,
+ "parts": {
+  "MET_School_Building_3_Anchor": 8,
+  "MET_School_Building_3_Concrete": 108,
+  "MET_School_Building_3_FabricBlue": 12,
+  "MET_School_Building_3_Garland_Light": 144,
+  "MET_School_Building_3_Glass": 36,
+  "MET_School_Building_3_Iron": 204,
+  "MET_School_Building_3_Light": 24,
+  "MET_School_Building_3_Meet_White": 12,
+  "MET_School_Building_3_Picto_White": 60,
+  "MET_School_Building_3_PisteBlue": 108,
+  "MET_School_Building_3_PisteGreen": 34,
+  "MET_School_Building_3_Red": 34,
+  "MET_School_Building_3_Roof": 88,
+  "MET_School_Building_3_Sign_WoodLight": 44,
+  "MET_School_Building_3_Snow": 240,
+  "MET_School_Building_3_SnowShade": 312,
+  "MET_School_Building_3_Steel": 32,
+  "MET_School_Building_3_Stone": 36,
+  "MET_School_Building_3_Timber": 276,
+  "MET_School_Building_3_WoodDark": 56,
+  "MET_School_Building_3_WoodLight": 408,
+  "MET_School_Building_3_Yellow": 33
+ },
+ "size_studio": [
+  48.0,
+  30.0,
+  40.0
+ ],
+ "markers": {
+  "Sign": [
+   0.0,
+   14.75,
+   -9.64
+  ],
+  "Lights_5": [
+   0.0,
+   11.8,
+   -9.4
+  ],
+  "Lights_6": [
+   -3.9,
+   6.75,
+   -7.55
+  ],
+  "Lights_7": [
+   3.9,
+   6.75,
+   -7.55
+  ],
+  "Lights_8": [
+   0.0,
+   15.6,
+   -7.09
+  ],
+  "Smoke_1": [
+   -6.0,
+   26.4,
+   10.0
+  ],
+  "MeetPanel": [
+   16.0,
+   9.5,
+   -13.3
+  ],
+  "MeetingPoint": [
+   14.5,
+   0.0,
+   -14.5
+  ],
+  "Instructor_1": [
+   13.5,
+   0.0,
+   -15.0
+  ],
+  "Instructor_2": [
+   -10.0,
+   0.0,
+   -13.5
+  ],
+  "Kids_1": [
+   18.5,
+   0.0,
+   -15.5
+  ],
+  "Kids_2": [
+   20.1,
+   0.0,
+   -16.1
+  ],
+  "Kids_3": [
+   21.7,
+   0.0,
+   -16.7
+  ],
+  "Kids_4": [
+   23.3,
+   0.0,
+   -17.3
+  ]
+ },
+ "colliders": [
+  "Roof",
+  "BalconyDeck",
+  "BalconyRail",
+  "BalconyPostL",
+  "BalconyPostR",
+  "SkiRack",
+  "Bench",
+  "Mast"
+ ],
+ "date": "2026-12-08"
+}
