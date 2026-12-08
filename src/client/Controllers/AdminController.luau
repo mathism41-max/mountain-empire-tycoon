@@ -1,0 +1,115 @@
+--!strict
+-- AdminController : mini menu admin du créateur (2026-12-08), à la manette d'abord. Propriétaire : lead-luau-developer.
+--
+-- - Visible seulement si le serveur a posé l'attribut Player « IsAdmin » (AdminService vérifie le UserId ; le client
+--   n'envoie que des intentions, ignorées pour les autres joueurs).
+-- - R3 (clic du stick droit) ou F6 : ouvre / ferme le panneau. Panneau ouvert (contexte Admin, prioritaire) :
+--   Carré (1) vitesse x2, Triangle (2) nuit / jour, Rond ou R3 (F6) ferme.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Net = require(Shared:WaitForChild("Net"))
+local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
+
+local DayCycleController = require(script.Parent:WaitForChild("DayCycleController"))
+local InputController = require(script.Parent:WaitForChild("InputController"))
+
+local player = Players.LocalPlayer
+
+local AdminController = {}
+
+local gui: ScreenGui? = nil
+local label: TextLabel? = nil
+local open = false
+
+local function text(): string
+	local speed = if player:GetAttribute("AdminSpeed") == true then "OUI" else "non"
+	local state = DayCycleController.GetState()
+	local night = state ~= nil and state.phase == "Night"
+	return `ADMIN\n□  Vitesse ×2 : {speed}\n△  {if night then "Passer au jour" else "Passer à la nuit"}\n○  Fermer`
+end
+
+local function refresh()
+	if label then
+		label.Text = text()
+	end
+end
+
+local function ensureGui(): ScreenGui
+	if gui then
+		return gui
+	end
+	local screen = Instance.new("ScreenGui")
+	screen.Name = "MET_Admin"
+	screen.ResetOnSpawn = false
+	screen.DisplayOrder = 50
+	screen.Enabled = false
+	local box = Instance.new("TextLabel")
+	box.AnchorPoint = Vector2.new(0, 0.5)
+	box.Position = UDim2.new(0, 24, 0.5, 0)
+	box.Size = UDim2.fromOffset(320, 170)
+	box.BackgroundColor3 = Color3.fromRGB(16, 24, 40)
+	box.BackgroundTransparency = 0.15
+	box.TextColor3 = Color3.fromRGB(240, 244, 250)
+	box.Font = Enum.Font.GothamBold
+	box.TextSize = 24
+	box.TextXAlignment = Enum.TextXAlignment.Left
+	box.TextWrapped = true
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 16)
+	pad.Parent = box
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = box
+	box.Parent = screen
+	screen.Parent = player:WaitForChild("PlayerGui")
+	gui, label = screen, box
+	return screen
+end
+
+local function setOpen(value: boolean)
+	if value and player:GetAttribute("IsAdmin") ~= true then
+		return
+	end
+	open = value
+	ensureGui().Enabled = value
+	InputController.SetContext("Admin", value)
+	refresh()
+end
+
+local function onPressed(name: any, callback: () -> ())
+	local action = InputController.GetAction(name)
+	if action then
+		action.Pressed:Connect(callback)
+	end
+end
+
+function AdminController.Init() end
+
+function AdminController.Start()
+	onPressed("AdminMenu", function()
+		setOpen(not open)
+	end)
+	onPressed("AdminClose", function()
+		setOpen(false)
+	end)
+	onPressed("AdminSpeed", function()
+		if open then
+			Net.FireServer(Network.Names.AdminCommand, "Speed")
+		end
+	end)
+	onPressed("AdminNight", function()
+		if open then
+			Net.FireServer(Network.Names.AdminCommand, "Night")
+			task.delay(1.2, refresh)
+		end
+	end)
+	player:GetAttributeChangedSignal("AdminSpeed"):Connect(refresh)
+	DayCycleController.PhaseChanged:Connect(function()
+		refresh()
+	end)
+end
+
+return AdminController

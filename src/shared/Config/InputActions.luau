@@ -79,9 +79,22 @@
 -- Director : pas de nouvel écran de l'ui-ux). À vérifier en Studio : Maj gauche est aussi la touche du « verrouillage
 -- Maj » de Roblox (Shift Lock) quand le joueur l'a activé dans ses paramètres Roblox.
 
-export type ContextName = "Explore" | "Heritage" | "Interact" | "Build" | "Tray" | "Cinematic" | "Groomer" | "Debug"
+export type ContextName =
+	"Explore"
+	| "Heritage"
+	| "Interact"
+	| "Build"
+	| "Tray"
+	| "Cinematic"
+	| "Groomer"
+	| "Debug"
+	| "Admin"
 export type ActionName =
-	"ToggleBuild"
+	"AdminMenu"
+	| "AdminSpeed"
+	| "AdminNight"
+	| "AdminClose"
+	| "ToggleBuild"
 	| "Confirm"
 	| "Cancel"
 	| "RotateLeft"
@@ -232,6 +245,15 @@ local InputActions: InputActionsConfig = deepFreeze({
 					bindings = {
 						{ device = "Gamepad", key = "ButtonL3" }, -- clic du stick gauche
 						{ device = "KeyboardMouse", key = "LeftShift" }, -- Maj gauche
+					},
+				},
+				{
+					-- 2026-12-08 : mini menu admin (AdminController, compte du créateur seulement ; ignoré sinon).
+					name = "AdminMenu",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonR3" }, -- clic du stick droit
+						{ device = "KeyboardMouse", key = "F6" },
 					},
 				},
 			},
@@ -524,6 +546,41 @@ local InputActions: InputActionsConfig = deepFreeze({
 						{ device = "Gamepad", key = "ButtonB" }, -- Rond
 						{ device = "KeyboardMouse", key = "X" },
 						{ device = "KeyboardMouse", key = "Backspace" },
+					},
+				},
+			},
+		},
+		{
+			-- 2026-12-08 : menu admin ouvert (AdminController) : Carré vitesse x2, Triangle nuit / jour, Rond ou R3 ferme.
+			name = "Admin",
+			priority = 3500,
+			sink = true,
+			enabledAtStart = false,
+			studioOnly = false,
+			actions = {
+				{
+					name = "AdminSpeed",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonX" },
+						{ device = "KeyboardMouse", key = "One" },
+					},
+				},
+				{
+					name = "AdminNight",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonY" },
+						{ device = "KeyboardMouse", key = "Two" },
+					},
+				},
+				{
+					name = "AdminClose",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonB" },
+						{ device = "Gamepad", key = "ButtonR3" },
+						{ device = "KeyboardMouse", key = "F6" },
 					},
 				},
 			},

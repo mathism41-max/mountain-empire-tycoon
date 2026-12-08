@@ -102,6 +102,18 @@ function DayCycleService.SetOffsetForDebug(seconds: number): boolean
 	return true
 end
 
+-- 2026-12-08 (menu admin du créateur, AdminService) : passe tout de suite à la phase suivante (jour -> nuit ou
+-- nuit -> jour). Décale l'horloge du serveur (attribut DayCycleOffset répliqué), y compris hors Studio.
+function DayCycleService.SkipPhaseForAdmin(): DayCycleState
+	local config = DayCycleRules.Default
+	local state = DayCycleService.GetState()
+	local period = config.DaySeconds + config.NightSeconds
+	offset = (offset + math.ceil(state.secondsLeft) + 1) % period
+	Workspace:SetAttribute(ATTR.DayCycleOffset, offset)
+	step()
+	return DayCycleService.GetState()
+end
+
 function DayCycleService.Init() end
 
 function DayCycleService.Start()

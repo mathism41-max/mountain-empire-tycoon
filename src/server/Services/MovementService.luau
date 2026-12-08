@@ -63,6 +63,10 @@ function MovementService.Refresh(player: Player)
 		speedBoost = boosted[player] == true,
 		context = contextOf(player, humanoid),
 	})
+	-- 2026-12-08 : vitesse x2 du menu admin (AdminService, créateur seulement ; attribut posé par le serveur).
+	if player:GetAttribute("AdminSpeed") == true then
+		speed *= 2
+	end
 	if humanoid.WalkSpeed ~= speed then
 		humanoid.WalkSpeed = speed
 	end

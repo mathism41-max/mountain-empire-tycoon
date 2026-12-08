@@ -38,6 +38,7 @@ export type RemoteName =
 	| "GroomerStart"
 	| "GroomerDrive"
 	| "GroomerExit"
+	| "AdminCommand"
 	| "HeritageRepair"
 	| "HeritageClear"
 	| "StoryEvent"
@@ -242,6 +243,14 @@ local REMOTES: Catalog = {
 		direction = "ToServer",
 		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 1 }),
 		description = "Client -> serveur : quitter la dameuse",
+	},
+	-- 2026-12-08 : mini menu admin du créateur (AdminService : UserId vérifié par le serveur ; autres joueurs ignorés).
+	-- (command: "Speed" | "Night") : vitesse x2 à pied, passer à la nuit / au jour.
+	AdminCommand = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 1 }),
+		description = "Client -> serveur : commande du menu admin (créateur seulement)",
 	},
 	-- Client -> serveur : (id: string) d'un vestige réparable de SA vallée (Config/Heritage : la vieille buvette). Le
 	-- serveur pose le café niv. 1 à la place fixe, au prix Config/Economy.Heritage (contrôles de ConstructionService).
@@ -603,6 +612,7 @@ local NAMES = table.freeze({
 	GroomerStart = "GroomerStart" :: RemoteName,
 	GroomerDrive = "GroomerDrive" :: RemoteName,
 	GroomerExit = "GroomerExit" :: RemoteName,
+	AdminCommand = "AdminCommand" :: RemoteName,
 	HeritageRepair = "HeritageRepair" :: RemoteName,
 	HeritageClear = "HeritageClear" :: RemoteName,
 	StoryEvent = "StoryEvent" :: RemoteName,
