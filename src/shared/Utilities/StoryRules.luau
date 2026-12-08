@@ -186,6 +186,18 @@ function StoryRules.IsTransient(id: string): boolean
 	return false
 end
 
+-- U0-C (U0B-01, QA sécurité 2026-12-09) : la mission se réussit EN JEU seulement (jamais rattrapée en silence au
+-- chargement) : condition passagère, attente (`waitSeconds`) ou compte de skieurs (`gainSkiers`). Avant, le 2e
+-- rattrapage du service (ouverture déjà vue, compte sauvegardé w / g) pouvait cocher une attente ou un compte sans
+-- trouvaille, si une durée ou un compte de la Config baissait.
+function StoryRules.IsInGameOnly(id: string): boolean
+	local spec = Story.Missions[id]
+	if spec ~= nil and (spec.waitSeconds ~= nil or spec.gainSkiers ~= nil) then
+		return true
+	end
+	return StoryRules.IsTransient(id)
+end
+
 -- Condition de réussite remplie par l'état du jeu (objectifs, vestiges, grandeurs, attente et skieurs depuis
 -- l'ouverture vue dans la session). Une mission à accusé (`ack`) n'est jamais réussie ici : seulement par AckTarget.
 -- Attente ou skieurs sans instant d'ouverture (`opened`, rattrapage du chargement) : non remplie (la mission se
@@ -238,12 +250,10 @@ function StoryRules.WaitedSeconds(input: EvalInput, id: string): number
 	return math.max(live, saved)
 end
 
--- Tient `story.waits` à jour, une fois par seconde de jeu (table de travail du service, modifiée ici) : chaque
--- mission à attente OUVERTE gagne `seconds` (entier, borné à son waitSeconds) ; mission réussie, inconnue ou sans
--- attente -> retirée ; mission verrouillée -> gardée telle quelle (aucune perte si un état passe un instant à Locked).
--- Renvoie true si quelque chose a changé. Aucune sauvegarde forcée : l'autosauvegarde et le départ du joueur
--- l'emportent (comme stats.openSeconds).
-function StoryRules.TickWaits(story: StoryData, states: { [string]: MissionState }, seconds: number): boolean
+-- Retire de `story.waits` les entrées des missions réussies, inconnues ou sans attente (table de travail du service).
+-- U0-C (U0B-02) : appelée aussi par StoryService.evaluate juste après les réussites (comme SyncGains pour `g`) :
+-- l'entrée d'une mission réussie ne reste plus jusqu'au battement suivant. Renvoie true si quelque chose a changé.
+function StoryRules.PruneWaits(story: StoryData): boolean
 	local waits = story.waits
 	local changed = false
 	for id in table.clone(waits) do
@@ -253,6 +263,17 @@ function StoryRules.TickWaits(story: StoryData, states: { [string]: MissionState
 			changed = true
 		end
 	end
+	return changed
+end
+
+-- Tient `story.waits` à jour, une fois par seconde de jeu (table de travail du service, modifiée ici) : chaque
+-- mission à attente OUVERTE gagne `seconds` (entier, borné à son waitSeconds) ; mission réussie, inconnue ou sans
+-- attente -> retirée ; mission verrouillée -> gardée telle quelle (aucune perte si un état passe un instant à Locked).
+-- Renvoie true si quelque chose a changé. Aucune sauvegarde forcée : l'autosauvegarde et le départ du joueur
+-- l'emportent (comme stats.openSeconds).
+function StoryRules.TickWaits(story: StoryData, states: { [string]: MissionState }, seconds: number): boolean
+	local waits = story.waits
+	local changed = StoryRules.PruneWaits(story)
 	local step = if seconds == seconds and seconds > 0 and seconds < math.huge then math.floor(seconds) else 0
 	for _, id in Story.Order do
 		local wait = Story.Missions[id].waitSeconds
@@ -328,11 +349,12 @@ end
 
 -- Prochaine mission OUVERTE dont la condition est remplie (ordre de la Config), nil sinon. L'appelant la marque réussie
 -- puis rappelle (une réussite peut en ouvrir une autre déjà remplie : 1.1 puis 1.S).
--- `durableOnly` (rattrapage) : ignore les missions dont une condition est passagère (TRANSIENT_FACTS).
+-- `durableOnly` (rattrapage) : ignore les missions à réussir en jeu (StoryRules.IsInGameOnly : condition passagère,
+-- attente, compte de skieurs).
 function StoryRules.NextCompletion(input: EvalInput, durableOnly: boolean?): string?
 	for _, id in Story.Order do
 		if
-			not (durableOnly and StoryRules.IsTransient(id))
+			not (durableOnly and StoryRules.IsInGameOnly(id))
 			and StoryRules.MissionState(input, id) == "Open"
 			and StoryRules.ConditionsMet(input, id)
 		then
@@ -359,7 +381,8 @@ end
 
 -- Rattrapage au chargement (profil d'avant l'histoire, DEC-030) : marque réussies EN SILENCE (aucune trouvaille) les
 -- missions déjà remplies. Modifie `input.story.done` (table de travail du service). Renvoie les missions cochées.
--- Jamais une mission à condition passagère (nuit, Fête, cabane du jour) : elle se joue en jeu, avec sa trouvaille.
+-- Jamais une mission à condition passagère (nuit, Fête, cabane du jour), à attente ou à compte de skieurs (U0-C,
+-- U0B-01), même si `input.opened` est déjà rempli : elle se joue en jeu, avec sa trouvaille.
 function StoryRules.CatchUp(input: EvalInput): { string }
 	local caught: { string } = {}
 	for _ = 1, #Story.Order do
@@ -537,14 +560,24 @@ function StoryRules.Encode(data: StoryData): EncodedStory
 		finds[key] = { find.cents, find.souvenir, find.at }
 	end
 	local encoded: EncodedStory = { d = table.clone(data.done), f = finds, p = data.pity, n = data.souvenirs }
-	local gains = data.gains
-	if gains ~= nil and next(gains) ~= nil then
-		encoded.g = table.clone(gains)
+	-- U0-C (U0B-02) : jamais d'entrée g / w d'une mission déjà réussie sur le disque (Sanitize la compterait comme
+	-- une correction au chargement suivant), même si l'entrée n'a pas encore été retirée en mémoire.
+	local function pending(source: { [string]: number }?): { [string]: number }?
+		if source == nil then
+			return nil
+		end
+		local out: { [string]: number } = {}
+		local kept = false
+		for id, value in source do
+			if data.done[id] == nil then
+				out[id] = value
+				kept = true
+			end
+		end
+		return if kept then out else nil
 	end
-	local waits = data.waits
-	if waits ~= nil and next(waits) ~= nil then
-		encoded.w = table.clone(waits)
-	end
+	encoded.g = pending(data.gains)
+	encoded.w = pending(data.waits)
 	return encoded
 end
 

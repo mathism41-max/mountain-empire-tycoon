@@ -13,6 +13,9 @@
       },
       "ClientStrings": {
         "$path": "src/client/UI/Strings.luau"
+      },
+      "ClientUI": {
+        "$path": "src/client/UI"
       }
     }
   }

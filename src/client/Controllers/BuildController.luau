@@ -293,6 +293,14 @@ K.RESULT_KINDS = {
 	BuildUpgrade = true,
 	BuildPaint = true, -- tranche B
 } :: { [string]: boolean }
+-- U0-C (U0B-03, QA 2026-12-09) : seau local UNIQUE des démolitions de pistes (menu guidé GuidedBuildController ET
+-- mode Construire classique), calqué sur celui du serveur (Network SlopeRemove, un peu plus lent) : une démolition
+-- que le serveur ignorerait (débit) est refusée ici, avec un message, au lieu d'être perdue en silence.
+K.SLOPE_REMOVE_RATE = Network.Remotes.SlopeRemove.rateLimit or Network.DefaultRateLimit
+K.slopeRemoveLimiter = require(Shared:WaitForChild("Utilities"):WaitForChild("RateLimiter")).new(
+	K.SLOPE_REMOVE_RATE.capacity,
+	K.SLOPE_REMOVE_RATE.refillPerSecond * 0.9
+)
 
 local BuildController = {}
 
@@ -583,8 +591,19 @@ function BuildController.PlacedSlopes(): { { id: number, refund: number, difficu
 end
 
 -- 2026-12-08 : démolition d'une piste depuis le menu « Construire » (le serveur valide et rembourse).
-function BuildController.RemoveSlope(id: number)
+-- U0-C (U0B-03) : passe par le seau local commun (K.slopeRemoveLimiter) ; false = refusée ici, rien n'est envoyé
+-- (l'appelant affiche BuildController.SlopeRemoveWaitText()).
+function BuildController.RemoveSlope(id: number): boolean
+	if not K.slopeRemoveLimiter:Consume(player, "SlopeRemove") then
+		return false
+	end
 	Net.FireServer(Network.Names.SlopeRemove, id)
+	return true
+end
+
+-- Texte du refus local d'une démolition de piste (UI/Strings, ui-ux).
+function BuildController.SlopeRemoveWaitText(): string
+	return Strings.Refonte.Build.DemolishWait
 end
 
 -- Prix indicatif de l'amélioration d'un objet posé (nil : piste, décoration, objet offert, niveau maximal).
@@ -1916,11 +1935,19 @@ local function sendRemove(model: Model)
 	if id == nil then
 		return
 	end
+	if placedKind == "Slope" then
+		-- U0-C (U0B-03) : même seau que le menu guidé ; refus local avec message (sinon demande perdue en silence).
+		if not BuildController.RemoveSlope(id) then
+			message(BuildController.SlopeRemoveWaitText(), "error")
+			return
+		end
+		st.pendingUntil = os.clock() + K.PENDING_TIMEOUT
+		message(Strings.Removing(BuildController.DisplayName(placedKind)), "info")
+		return
+	end
 	st.pendingUntil = os.clock() + K.PENDING_TIMEOUT
 	message(Strings.Removing(BuildController.DisplayName(placedKind)), "info")
-	if placedKind == "Slope" then
-		Net.FireServer(Network.Names.SlopeRemove, id)
-	elseif placedKind == "Lift" then
+	if placedKind == "Lift" then
 		Net.FireServer(Network.Names.LiftRemove, id)
 	else
 		Net.FireServer(Network.Names.BuildRemove, id)
