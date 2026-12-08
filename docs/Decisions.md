@@ -408,3 +408,10 @@ Spec `docs/design/VILLAGE.md` v1.0 (simulation `tools/validation/economy_village
 - La buvette d'Émile reste le seul café **du front de neige** (DEC-052 précisée) ; l'auberge du village et l'hôtel de l'alpha sont distincts.
 - Sauvegarde : un entier `vg` (≤ 16 octets).
 - Sommet du grand chalet : accord du créateur (« oui fait ca », 2026-12-07) pour régénérer la carte avec le replat intégré à BuildMountain (pentes douces) et ajuster la silhouette lointaine. Version de départ du place : **v215**. La régénération inclura aussi le relief du village (une seule régénération).
+
+## DEC-063 — Village v1.1 : poste de secours du village (2026-12-08)
+Demande du créateur transmise par le coordinateur (« poste de secours du village : patience des clients 60 s → 70 s, plafond 80 s »). Appliqué par le Studio Director (carte blanche du créateur) dans `docs/design/VILLAGE.md` v1.1 :
+- 25e plaque, n° 6 de la liste (850 €, place fixe (22 ; −290)) ; village 59 450 €, complet vers 2 h 56 (central), simulation 28/28.
+- Effet : +10 s de patience au guichet après la 1re embauche, sans jamais faire dépasser 80 s **à cause du poste** ; aucune autre source n'est plafonnée (ce qui est déjà acheté reste acquis).
+- Sauvegarde `vg` : plaques bits 0 à 24, sites B bits 25 à 29, intro bit 30 (16 octets au pire).
+- Point ouvert (question 5 de VILLAGE.md §12) : un joueur à 90 s n'en tire rien ; alternative « +10 s toujours ». Réversible, à revoir après le test du créateur.

@@ -19,8 +19,10 @@ Modèle (hypothèses écrites, ce n'est PAS un miroir du serveur) :
     la croissance qui vient du village et la rentabilité de chaque plaque.
   * « au-dessus de la courbe » (sensibilité, pire cas d'inflation) : l'effet du village s'ajoute à la courbe.
 - Effet d'une plaque : `arr` = % de clients en plus (toutes les dépenses suivent) ; `shop` = (part %, prix €) payé par
-  chaque client encaissé (même règle que les petits endroits, CONSTRUCTION_ENCADREE §5.5) ; `beauty`, `sat` : pas
-  d'argent compté (décor, satisfaction).
+  chaque client encaissé (même règle que les petits endroits, CONSTRUCTION_ENCADREE §5.5) ; `beauty`, `sat`, `pat`
+  (patience au guichet, secondes) : pas d'argent compté (décor, satisfaction, confort ; prudent).
+- Poste de secours (v1.1) : `pat` = +10 s de patience au guichet, plafonné à 80 s au total (règle `rescue_bonus`) :
+  le poste ne retire rien aux autres sources et ne fait jamais dépasser 80 s ; sans effet si les autres sources y sont déjà.
 
 Contrôles :
 1. Déblocage : central entre 35 et 45 min ; jamais avant le télésiège d'Émile (26 min) ; tous les profils avant 50 min.
@@ -34,12 +36,16 @@ Contrôles :
 6. Rentabilité (central, au moment de l'achat) : les 5 premières plaques qui rapportent <= 35 min ; toutes <= 120 min.
 7. Effet total : clients en plus <= 40 % ; part de la croissance des recettes (déblocage -> 3 h) venue du village
    <= 50 % (le reste : alpha, pastilles, arbre) ; au-dessus de la courbe, le grand chalet central reste >= 5 h ;
-   XP des 24 plaques <= 4 niveaux et <= 10 % des niveaux gagnés pendant la construction.
+   XP des 25 plaques <= 4 niveaux et <= 10 % des niveaux gagnés pendant la construction.
 8. Plaques visibles : 3 offres au plus, 4 plaques au plus (une 1re étape à 2 emplacements = 2 plaques).
 9. Chaque plaque a un effet visible écrit (satisfaction : rien d'invisible).
-10. Sauvegarde : un entier `vg` (24 plaques, 5 sites, 1 bit d'intro) : aller-retour exact ; JSON du pire cas
+10. Sauvegarde : un entier `vg` (25 plaques, 5 sites, 1 bit d'intro) : aller-retour exact ; JSON du pire cas
     <= 16 octets ; profil au pire cas (15 451 + vg + record XP éventuel) <= 16 384 avec >= 900 octets de marge.
 11. Budgets : triangles du village complet <= 120 000 ; PNJ du village dans le budget de la vallée.
+12. Poste de secours : +10 s de patience au guichet, plafond 80 s au total ; la règle ne réduit jamais la patience
+    d'une autre source, ne dépasse jamais max(autres sources, 80 s) et reste sans effet avant la 1re embauche.
+13. Emprises du §2.3 (VILLAGE.md) : aucun recouvrement entre bâtiments (sites A et B compris), rien sur la Grand-Rue
+    (hors porte) ni sur la place ronde (hors fontaine, sapin, kiosque).
 """
 
 from __future__ import annotations
@@ -57,7 +63,7 @@ import economy_grand_chalet_sim as GC  # noqa: E402
 VERBOSE = "-v" in sys.argv
 
 # ---------------------------------------------------------------------------
-# Plaques du village, ordre conseillé (= index sauvegardé, bit 0 à 23 ; ne jamais réordonner).
+# Plaques du village, ordre conseillé (= index sauvegardé, bit 0 à 24 ; ne jamais réordonner).
 # (n, id, bâtiment, étape/étapes, nom, prix centimes, sites ("AB" = 2 emplacements au choix, "F" = place fixe),
 #  effet {arr: %, shop: (part %, prix €) total après l'étape, beauty, sat}, effet visible)
 # ---------------------------------------------------------------------------
@@ -72,43 +78,45 @@ PLATES = [
      dict(arr=3), "volets qui s'ouvrent, fumée de cheminée, une famille sort avec ses skis"),
     (5, "Cafe", "Cafe", (1, 1), "Café du village", 75_000, "F",
      dict(shop=(25, 2.00)), "terrasse et parasols, enseigne « Café », deux clients s'attablent"),
-    (6, "Fountain", "Fontaine", (1, 1), "Fontaine gelée", 95_000, "F",
+    (6, "Rescue", "Poste", (1, 1), "Poste de secours", 85_000, "F",
+     dict(pat=10), "pastille à croix blanche qui s'allume sur le toit rouge, un pisteur sort et salue ; « Patience au guichet +10 s »"),
+    (7, "Fountain", "Fontaine", (1, 1), "Fontaine gelée", 95_000, "F",
      dict(beauty=5), "l'eau gèle en stalactites (particules), la place prend vie"),
-    (7, "Station2", "Gare", (2, 3), "Gare : bâtiment voyageurs", 110_000, "F",
+    (8, "Station2", "Gare", (2, 3), "Gare : bâtiment voyageurs", 110_000, "F",
      dict(arr=3), "le bâtiment descend en place, guichet de la gare allumé, le train amène plus de monde"),
-    (8, "Rink1", "Patinoire", (1, 2), "Patinoire : glace et bordures", 135_000, "AB",
+    (9, "Rink1", "Patinoire", (1, 2), "Patinoire : glace et bordures", 135_000, "AB",
      dict(shop=(10, 2.50), sat=1), "la glace se forme en un balayage, deux patineurs entrent"),
-    (9, "Lodge2", "Hotes2", (1, 1), "Chalet d'hôtes 2", 145_000, "F",
+    (10, "Lodge2", "Hotes2", (1, 1), "Chalet d'hôtes 2", 145_000, "F",
      dict(arr=2), "volets, fumée, lumière aux fenêtres"),
-    (10, "Shop2", "Boutique2", (1, 1), "Boutique (sport)", 170_000, "F",
+    (11, "Shop2", "Boutique2", (1, 1), "Boutique (sport)", 170_000, "F",
      dict(shop=(20, 2.50)), "enseigne « Boutique », skis en vitrine"),
-    (11, "XmasTree", "Sapin", (1, 1), "Grand sapin illuminé", 180_000, "F",
+    (12, "XmasTree", "Sapin", (1, 1), "Grand sapin illuminé", 180_000, "F",
      dict(beauty=5), "les guirlandes s'allument de bas en haut, étoile au sommet"),
-    (12, "Resto1", "Restaurant", (1, 2), "Restaurant : salle et cuisine", 210_000, "AB",
+    (13, "Resto1", "Restaurant", (1, 2), "Restaurant : salle et cuisine", 210_000, "AB",
      dict(shop=(10, 4.00)), "le restaurant sort de la neige, cuisine éclairée, fumée"),
-    (13, "Station3", "Gare", (3, 3), "Gare : horloge, verrière, 3e voiture", 255_000, "F",
+    (14, "Station3", "Gare", (3, 3), "Gare : horloge, verrière, 3e voiture", 255_000, "F",
      dict(arr=4), "l'horloge sonne, la verrière se pose, le train passe à 3 voitures"),
-    (14, "Lodge3", "Hotes3", (1, 1), "Chalet d'hôtes 3", 270_000, "F",
+    (15, "Lodge3", "Hotes3", (1, 1), "Chalet d'hôtes 3", 270_000, "F",
      dict(arr=2), "volets, fumée, un couple sort"),
-    (15, "Inn1", "Auberge", (1, 3), "Auberge : rez et premières chambres", 290_000, "AB",
+    (16, "Inn1", "Auberge", (1, 3), "Auberge : rez et premières chambres", 290_000, "AB",
      dict(arr=2), "fondations et rez sortent de la neige, échafaudage, lanternes"),
-    (16, "Bandstand", "Kiosque", (1, 1), "Kiosque à musique", 305_000, "F",
+    (17, "Bandstand", "Kiosque", (1, 1), "Kiosque à musique", 305_000, "F",
      dict(beauty=5, sat=1), "le kiosque se pose, une musique douce démarre sur la place"),
-    (17, "Resto2", "Restaurant", (2, 2), "Restaurant : terrasse et cheminée", 330_000, "F",
+    (18, "Resto2", "Restaurant", (2, 2), "Restaurant : terrasse et cheminée", 330_000, "F",
      dict(shop=(20, 4.50)), "terrasse chauffée, braseros, plus de couverts"),
-    (18, "Shop3", "Boutique3", (1, 1), "Boutique (fromages et douceurs)", 350_000, "F",
+    (19, "Shop3", "Boutique3", (1, 1), "Boutique (fromages et douceurs)", 350_000, "F",
      dict(shop=(20, 2.50)), "enseigne « Boutique », étal dehors"),
-    (19, "Inn2", "Auberge", (2, 3), "Auberge : étage et balcons", 390_000, "F",
+    (20, "Inn2", "Auberge", (2, 3), "Auberge : étage et balcons", 390_000, "F",
      dict(arr=3), "l'étage descend en place, balcons fleuris de sapin"),
-    (20, "Rink2", "Patinoire", (2, 2), "Patinoire : chalet des patins et guirlandes", 410_000, "F",
+    (21, "Rink2", "Patinoire", (2, 2), "Patinoire : chalet des patins et guirlandes", 410_000, "F",
      dict(shop=(20, 3.00), sat=1), "chalet des patins, guirlandes au-dessus de la glace, plus de patineurs"),
-    (21, "StreetLights", "Rue", (1, 1), "Éclairage de la Grand-Rue", 460_000, "F",
+    (22, "StreetLights", "Rue", (1, 1), "Éclairage de la Grand-Rue", 460_000, "F",
      dict(beauty=5), "16 lampadaires s'allument l'un après l'autre en descendant la rue"),
-    (22, "Igloo1", "Igloos", (1, 2), "Village d'igloos : 3 igloos", 485_000, "AB",
+    (23, "Igloo1", "Igloos", (1, 2), "Village d'igloos : 3 igloos", 485_000, "AB",
      dict(arr=3), "trois igloos se montent bloc par bloc, entrées éclairées"),
-    (23, "Igloo2", "Igloos", (2, 2), "Village d'igloos : bar de glace et 2 igloos", 500_000, "F",
+    (24, "Igloo2", "Igloos", (2, 2), "Village d'igloos : bar de glace et 2 igloos", 500_000, "F",
      dict(beauty=5, sat=1), "bar de glace bleuté qui s'allume, deux igloos de plus, clients assis aux peaux"),
-    (24, "Inn3", "Auberge", (3, 3), "Auberge : toit, enseigne et lumières", 525_000, "F",
+    (25, "Inn3", "Auberge", (3, 3), "Auberge : toit, enseigne et lumières", 525_000, "F",
      dict(arr=4), "toit enneigé, enseigne « Auberge », échafaudage retiré, cinématique « Le village renaît »"),
 ]
 IDS = [p[1] for p in PLATES]
@@ -118,7 +126,7 @@ EFFECT = {p[1]: p[7] for p in PLATES}
 NAME = {p[1]: p[4] for p in PLATES}
 BUILDING = {p[1]: p[2] for p in PLATES}
 VISIBLE = {p[1]: p[8] for p in PLATES}
-TWO_SITE_BUILDINGS = ["Gare", "Patinoire", "Restaurant", "Auberge", "Igloos"]  # bit 24 + index = site B
+TWO_SITE_BUILDINGS = ["Gare", "Patinoire", "Restaurant", "Auberge", "Igloos"]  # bit 25 + index = site B
 
 UNLOCK_CLIENTS = 1000  # 1 000e client accueilli (stats.skiersWelcomed)
 EMILE_CHAIR_S = 26 * 60  # télésiège d'Émile réparé (parcours conseillé)
@@ -136,17 +144,18 @@ LEVEL_AT_3H = 60
 
 # Sauvegarde
 PROFILE_BUDGET = 16_384
+N_PLATES = 25  # bits 0 à 24
 PROFILE_WORST_NOW = 15_451  # pire cas après le grand chalet (Lead, SaveV8.spec, 2026-12-07)
 XP_RECORD_BYTES = 12  # si le Lead garde un record d'XP « copies.Village » comme pour le chalet (sinon 0)
 
 # Art et performance (budgets proposés, VILLAGE.md §9 et §10)
 ART = {  # modèle : (triangles, nombre d'exemplaires)
     "Porte": (2_000, 1), "Gare_1": (3_000, 1), "Gare_2": (5_500, 1), "Gare_3": (3_000, 1),
-    "Train": (6_000, 1), "Boutique": (4_000, 3), "Cafe": (4_500, 1), "Hotes": (4_000, 3),
+    "Train": (6_000, 1), "Boutique": (4_000, 3), "Cafe": (4_500, 1), "Hotes": (4_000, 3), "PosteSecours": (3_000, 1),
     "Fontaine": (2_500, 1), "Sapin": (2_500, 1), "Kiosque": (3_000, 1), "Restaurant_1": (5_000, 1),
     "Restaurant_2": (2_500, 1), "Patinoire_1": (2_500, 1), "Patinoire_2": (3_500, 1), "Auberge_1": (4_500, 1),
     "Auberge_2": (4_000, 1), "Auberge_3": (3_500, 1), "Igloo": (600, 5), "BarGlace": (1_500, 1),
-    "Lampadaire": (200, 16), "MaisonEndormie": (2_000, 12), "Echafaudage": (500, 4), "Voie_Tunnels": (3_000, 1),
+    "Lampadaire": (200, 16), "MaisonEndormie": (1_800, 12), "Echafaudage": (500, 4), "Voie_Tunnels": (3_000, 1),
 }
 TRI_BUDGET = 120_000
 NPC_VALLEY_MOBILE = 15  # TechnicalArchitecture §6 (D3), inchangé
@@ -197,6 +206,76 @@ def totals(owned) -> tuple:
             shops[BUILDING[p]] = EFFECT[p]["shop"]
     eur = sum(part / 100.0 * price for part, price in shops.values())
     return arr, eur
+
+
+# Poste de secours : patience au guichet (CrewRules.CounterPatience + village). Sources existantes (Config, 2026-12-08) :
+# base 60 s (Patience.AfterHireSeconds) + Amabilité 5 x 10 s + pastilles « Confort de la file » 3 x 10 s + arbre <= 40 s
+# = 180 s au plus, sans plafond total. Règle du poste : +10 s, mais jamais au-delà de 80 s au total.
+PATIENCE_BASE = 60
+RESCUE_SECONDS = 10
+PATIENCE_CAP = 80
+PATIENCE_SOURCES_MAX = PATIENCE_BASE + 5 * 10 + 3 * 10 + 40
+
+
+def rescue_bonus(others_s: float, ever_hired: bool = True) -> float:
+    """Secondes ajoutées par le poste, `others_s` = patience au guichet sans le poste (0 = infinie, avant la 1re embauche)."""
+    if not ever_hired or others_s <= 0:
+        return 0.0
+    return min(RESCUE_SECONDS, max(0.0, PATIENCE_CAP - others_s))
+
+
+# Emprises (VILLAGE.md §2.3) : (x m, z m, cran, largeur, profondeur en studs) ; 1 stud = 0,4 m ; crans 6 et 18 : largeur le long de Z.
+STUD_M = 0.4
+FOOTPRINTS = {
+    "Gate": (0, -130, 0, 32, 8),
+    "Shop1": (-20, -150, 18, 24, 20), "Shop2": (20, -150, 6, 24, 20), "Shop3": (-20, -175, 18, 24, 20),
+    "Cafe": (20, -180, 6, 28, 22),
+    "Fountain": (0, -218, 0, 16, 16), "Tree": (-12, -206, 0, 12, 12), "Bandstand": (12, -230, 0, 20, 20),
+    "RestoA": (-42, -215, 18, 40, 32), "RestoB": (42, -210, 6, 40, 32),
+    "RinkA": (-95, -215, 18, 72, 48), "RinkB": (95, -215, 6, 72, 48),
+    "Lodge1": (-22, -262, 18, 24, 24), "Lodge2": (22, -262, 6, 24, 24), "Lodge3": (-22, -290, 18, 24, 24),
+    "Rescue": (22, -290, 6, 24, 20),
+    "InnA": (-70, -285, 18, 56, 40), "InnB": (70, -280, 6, 56, 40),
+    "IglooA": (-140, -255, 18, 48, 40), "IglooB": (140, -255, 6, 48, 40),
+    "StationA": (-55, -342, 12, 64, 28), "StationB": (55, -342, 12, 64, 28),
+}
+HOUSES = [(-45, -150), (45, -160), (-50, -180), (50, -185), (-48, -250), (48, -245), (-45, -310), (45, -305),
+          (-100, -300), (100, -300), (-110, -170), (110, -165)]
+for _i, (_x, _z) in enumerate(HOUSES, 1):
+    FOOTPRINTS[f"House{_i}"] = (_x, _z, 6, 24, 24)
+STREET = (-6.0, 6.0, -375.0, -125.0)  # Grand-Rue : 12 m de large
+PLAZA = (0.0, -218.0, 18.0)  # place ronde : centre, rayon (m)
+PLAZA_DECOR = {"Fountain", "Tree", "Bandstand"}
+
+
+def rect(fp) -> tuple:
+    x, z, cran, w_st, d_st = fp
+    w, d = w_st * STUD_M, d_st * STUD_M
+    if cran in (6, 18):
+        w, d = d, w
+    return (x - w / 2, x + w / 2, z - d / 2, z + d / 2)
+
+
+def overlap(a, b) -> bool:
+    return a[0] < b[1] and b[0] < a[1] and a[2] < b[3] and b[2] < a[3]
+
+
+def footprint_problems() -> list:
+    rects = {k: rect(v) for k, v in FOOTPRINTS.items()}
+    out = []
+    names = list(rects)
+    for i, k1 in enumerate(names):
+        for k2 in names[i + 1:]:
+            if overlap(rects[k1], rects[k2]):
+                out.append(f"{k1} / {k2}")
+    for k, a in rects.items():
+        if k != "Gate" and k not in PLAZA_DECOR and overlap(a, STREET):
+            out.append(f"{k} sur la rue")
+        cx, cz, r = PLAZA
+        nx, nz = min(max(cx, a[0]), a[1]), min(max(cz, a[2]), a[3])
+        if k not in PLAZA_DECOR and ((nx - cx) ** 2 + (nz - cz) ** 2) ** 0.5 < r:
+            out.append(f"{k} sur la place")
+    return out
 
 
 def multiplier(owned, t_min: float, scn: dict) -> float:
@@ -264,16 +343,16 @@ def run(scn_name: str, share: float, chalet_share: float = 0.0, chalet_discover_
 
 
 # ---------------------------------------------------------------------------
-# Sauvegarde : un entier. bits 0-23 = plaques ; bits 24-28 = site B (Gare, Patinoire, Restaurant, Auberge, Igloos) ;
-# bit 29 = intro vue (cinématique de déblocage jouée).
+# Sauvegarde : un entier. bits 0-24 = plaques ; bits 25-29 = site B (Gare, Patinoire, Restaurant, Auberge, Igloos) ;
+# bit 30 = intro vue (cinématique de déblocage jouée).
 # ---------------------------------------------------------------------------
 def encode(mask: int, sites_b: int, intro: bool) -> int:
-    assert 0 <= mask < 2**24 and 0 <= sites_b < 2**5
-    return mask | (sites_b << 24) | (int(intro) << 29)
+    assert 0 <= mask < 2**N_PLATES and 0 <= sites_b < 2**5
+    return mask | (sites_b << N_PLATES) | (int(intro) << (N_PLATES + 5))
 
 
 def decode(v: int):
-    return v & 0xFFFFFF, (v >> 24) & 0x1F, bool((v >> 29) & 1)
+    return v & (2**N_PLATES - 1), (v >> N_PLATES) & 0x1F, bool((v >> (N_PLATES + 5)) & 1)
 
 
 def main() -> int:
@@ -299,6 +378,8 @@ def main() -> int:
             e.append(f"beauté +{eff['beauty']}")
         if "sat" in eff:
             e.append(f"satisf. +{eff['sat']}")
+        if "pat" in eff:
+            e.append(f"patience guichet +{eff['pat']} s (plafond {PATIENCE_CAP} s)")
         price_txt = f"{p / 100:>7,.0f}".replace(",", " ")
         print(f"  {n:>2}. {name:<44} {st}/{nst} {sites:<2} {price_txt} €  " + " ; ".join(e).replace(".", ","))
     print(f"  Total : {total / 100:,.0f} €\n".replace(",", " "))
@@ -411,7 +492,7 @@ def main() -> int:
     # --- Contrôle 7 (suite) : XP (1re étape et étapes suivantes = nouvel objet, 15 % ; décor de la place = 5 %)
     xp = sum(XP_DECOR if p in DECOR else XP_BUILD for p in IDS)
     gained = LEVEL_AT_3H - LEVEL_AT_UNLOCK
-    check("7. XP des 24 plaques <= 4 niveaux et <= 10 % des niveaux gagnés du déblocage à 3 h", xp <= 4 and
+    check("7. XP des 25 plaques <= 4 niveaux et <= 10 % des niveaux gagnés du déblocage à 3 h", xp <= 4 and
           xp / gained <= 0.10, f"{xp:.2f} niveau(x) sur {gained} ({xp / gained * 100:.0f} %)")
 
     # --- Contrôle 8 : plaques visibles
@@ -433,12 +514,12 @@ def main() -> int:
 
     # --- Contrôle 10 : sauvegarde
     roundtrip = True
-    for mask in list(range(0, 2**24, 4099)) + [2**24 - 1]:
+    for mask in list(range(0, 2**N_PLATES, 4099)) + [2**N_PLATES - 1]:
         for sb in range(2**5):
             for intro in (False, True):
                 if decode(encode(mask, sb, intro)) != (mask, sb, intro):
                     roundtrip = False
-    worst_v = encode(2**24 - 1, 2**5 - 1, True)
+    worst_v = encode(2**N_PLATES - 1, 2**5 - 1, True)
     field = json.dumps({"vg": worst_v}, separators=(",", ":"))[1:-1] + ","
     added = len(field.encode())
     after = PROFILE_WORST_NOW + added + XP_RECORD_BYTES
@@ -455,6 +536,22 @@ def main() -> int:
     check("11. triangles du village complet <= 120 000", tri <= TRI_BUDGET, f"{tri:,}".replace(",", " "))
     check("11. PNJ : 6 mobiles au plus au village, pris dans les 15 de la vallée ; 6 PNJ posés au plus",
           NPC_VILLAGE_MOBILE_MAX <= NPC_VALLEY_MOBILE and NPC_VILLAGE_STATIC_MAX <= 6)
+
+    # --- Contrôle 12 : poste de secours (patience au guichet)
+    cases = [(60, 70), (65, 75), (70, 80), (75, 80), (80, 80), (90, 90), (PATIENCE_SOURCES_MAX, PATIENCE_SOURCES_MAX)]
+    rule_ok = all(others + rescue_bonus(others) == want for others, want in cases)
+    rule_ok &= all(rescue_bonus(o) >= 0 and o + rescue_bonus(o) <= max(o, PATIENCE_CAP) for o in range(1, 200))
+    rule_ok &= rescue_bonus(0) == 0 and rescue_bonus(60, ever_hired=False) == 0
+    check("12. poste de secours : 60 -> 70 s ; jamais plus de 80 s à cause du poste ; aucune source retirée ; "
+          "nul avant la 1re embauche", rule_ok, " ; ".join(f"{o} -> {o + rescue_bonus(o):.0f}" for o, _ in cases))
+    check("12. sans plafond total existant, les sources atteignent déjà 80 s (60 + 2 pastilles de confort)",
+          PATIENCE_SOURCES_MAX > PATIENCE_CAP and PATIENCE_BASE + 2 * 10 == PATIENCE_CAP,
+          f"sources existantes : jusqu'à {PATIENCE_SOURCES_MAX} s (60 + 50 amabilité + 30 confort + 40 arbre)")
+
+    # --- Contrôle 13 : emprises
+    problems = footprint_problems()
+    check("13. emprises du §2.3 : aucun recouvrement, rien sur la rue ni sur la place (hors décors prévus)",
+          not problems, f"{len(FOOTPRINTS)} emprises" if not problems else "; ".join(problems))
 
     print("Contrôles :")
     for line in checks:
