@@ -1001,6 +1001,62 @@ Strings.Groomer = deepFreeze({
 	SlopesGroomed = "Pistes damées {n} / {total}", -- ligne d'objectif de la 7.2 (haut de l'écran)
 	NextSlope = "Prochaine sortie : la piste {color}",
 	AllGroomed = "Toutes tes pistes sont damées !",
+	-- DEC-085 (dameuse améliorable, UI/GroomerSheetRules) : fin d'une session enchaînée (GroomerController remplace
+	-- {count}), réplique de Lina quand elle apprend l'enchaînement (PROVISOIRE : texte définitif du narrative-designer).
+	DoneChain = "{count} pistes damées !",
+	LinaChain = "Lina : « Pas besoin de rentrer au garage entre deux pistes : enchaîne-les ! » Enchaînement appris.",
+	-- Écran de conduite : régulateur (voyant ● allumé / ○ prêt, jamais la couleur seule) et enchaînement.
+	CruiseOn = "● Régulateur",
+	CruiseOff = "○ Régulateur",
+	ThrottleCruise = "une pression : régulateur · maintenir : avancer",
+	CruiseIdle = "Appuie une fois sur {key} : la dameuse avance seule",
+	CruiseRunning = "La dameuse avance seule. Rappuie sur {key} pour t'arrêter.",
+	Leg = "Piste {leg} / {legs}", -- titre pendant un enchaînement, couleur inconnue
+	LegTitle = "Piste {leg} / {legs} · {color}", -- « Piste 2 / 5 · bleue »
+	Transfer = "En route vers la piste suivante…",
+	ArrivedChain = "Dernière piste finie ! Retour au garage…",
+	ExitChain = "quitter (les pistes damées le restent)",
+	TouchCruise = "Régulateur",
+	TouchStop = "Arrêter",
+	TouchKey = "le bouton", -- {key} des phrases du régulateur sur écran tactile
+	-- Panneau du garage (UI/UpgradePanel) : « avant → après » en unités du jeu, aide de la ligne choisie, porte.
+	Sheet = {
+		SpeedSlope = "Piste {color} : {before} s → {after} s",
+		SpeedSlopeMax = "Piste {color} : {before} s",
+		SpeedAny = "Ta piste : {before} s → {after} s",
+		SpeedAnyMax = "Ta piste : {before} s",
+		SpeedKmh = "Vitesse : {before} → {after} km/h",
+		SpeedKmhMax = "Vitesse : {before} km/h",
+		WidthFirst = "Reste damée +{after} % plus longtemps",
+		Width = "Reste damée +{before} % → +{after} %",
+		WidthMax = "Reste damée +{before} % plus longtemps",
+		Comfort = "{feature} · sortie {before} → {after} s",
+		ComfortLearned = "Déjà appris · sortie {before} → {after} s",
+		ComfortMax = "Tout le confort · sortie {before} s",
+		Features = {
+			Cruise = "Régulateur",
+			Chain = "Enchaînement",
+			Cab = "Cabine chauffée",
+			Panorama = "Cabine panoramique",
+		},
+		Parts = {
+			Speed = { "Crampons d'acier", "Fraise haute vitesse", "Moteur V8" },
+			Width = { "Lame élargie", "Fraise à ailes", "Peigne de finition", "Lame 12 voies" },
+		},
+		HelpSpeed = "{part} : la dameuse monte plus vite ({before} → {after} km/h). Tes nuits de damage raccourcissent.",
+		HelpWidth = "{part} : la bande damée s'élargit, ta neige reste « Damée » plus longtemps.",
+		HelpCruise = "Régulateur : une pression sur {key} et la dameuse avance seule. Rappuie pour t'arrêter.",
+		HelpChainLearned = "Lina t'a déjà appris l'enchaînement : cette pastille raccourcit la sortie du garage.",
+		Help = {
+			Chain = "Enchaînement : une seule sortie dame toutes tes pistes, sans repasser au garage.",
+			Cab = "Cabine chauffée : la dameuse sort du garage plus vite.",
+			Panorama = "Cabine panoramique, toit vitré : la sortie la plus rapide.",
+		},
+		HelpMax = "Cette ligne est complète : ta dameuse est au top.",
+		ThrottleWord = "l'accélérateur",
+		Gate = "🔒 S'ouvre au niveau {level} (tu es niveau {now}).",
+		GateShort = "🔒 Niv. {level}",
+	},
 	English = { -- traduction future (non affichée)
 		StartSlope = "Groom the {color} run",
 		TitleSlope = "Groomer · {color} run",
@@ -2393,6 +2449,7 @@ Strings.Refonte = table.freeze({
 			Cafe = "Buvette d'Émile",
 			SmallSpots = "Petits endroits",
 			Chair = "Télésiège d'Émile",
+			Groomer = "Ta dameuse", -- DEC-085 : panneau du garage (pastilles attachées au joueur, sans niveau)
 		}),
 		Lines = table.freeze({
 			Ads = "Publicité",
@@ -2415,6 +2472,10 @@ Strings.Refonte = table.freeze({
 			Common = "Améliorations communes",
 			Sections = "Sections",
 			Seats = "Sièges et vitesse",
+			-- DEC-085 : dameuse améliorable (cible "Groomer").
+			Speed = "Vitesse",
+			Width = "Largeur damée",
+			Comfort = "Confort",
 		}),
 		Effects = table.freeze({
 			Arrivals = "+ skieurs",
@@ -2428,6 +2489,10 @@ Strings.Refonte = table.freeze({
 			SmallShare = "+ clients",
 			Opens = "Ouvre",
 			Satisfaction = "+ satisfaction",
+			-- DEC-085 : dameuse améliorable.
+			GroomerSpeedMps = "+ vitesse",
+			GroomerWear = "+ tenue de la neige",
+			GroomerBoardSeconds = "+ confort",
 		}),
 	}),
 	Tree = table.freeze({

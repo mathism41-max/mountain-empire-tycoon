@@ -162,6 +162,10 @@ local EFFECT_ICONS: { [string]: string } = {
 	SmallShare = "SmallSpots",
 	Opens = "Star",
 	Satisfaction = "TraitKindness",
+	-- DEC-085 : dameuse améliorable (vitesse, largeur damée, confort).
+	GroomerSpeedMps = "TraitSpeed",
+	GroomerWear = "Flake",
+	GroomerBoardSeconds = "GroomerMachine",
 }
 
 local Icons = {}

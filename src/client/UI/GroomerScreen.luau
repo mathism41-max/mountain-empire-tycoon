@@ -16,6 +16,12 @@
 --   d'origine. Relu à chaque Refresh (StateChanged, boucle à 2 Hz).
 -- - Vibration douce tant que la dameuse avance (Feedback « GroomRumble », réglable et désactivable) ; « GroomDone »
 --   (visuel + son + vibration) quand la piste est entièrement damée.
+-- - DEC-085 (dameuse améliorable, docs/ui/DAMEUSE_UI.md ; textes : UI/GroomerSheetRules) : GetStatus() donne aussi
+--   cruiseReady, cruise, leg, legs. Voyant « ● Régulateur » (engagé, vert) / « ○ Régulateur » (prêt) en bas à droite
+--   de l'avancement, jamais la couleur seule ; titre « Piste 2 / 5 · bleue » pendant un enchaînement ; transfert entre
+--   deux pistes (état "Boarding" avec leg > 1) : « En route vers la piste suivante… » ; aides « une pression :
+--   régulateur · maintenir : avancer » et « quitter (les pistes damées le restent) ». Tactile : le bouton « Avancer »
+--   devient « Régulateur » / « Arrêter » (une touche brève engage ou coupe, comme R2 ; GroomerController décide).
 --
 -- API (branchement par le Lead Luau ; voir docs/ui/PHASE3_UI.md §6) :
 --   GroomerScreen.Init(deps: Deps)
@@ -28,6 +34,7 @@ local TweenService = game:GetService("TweenService")
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local GroomGoalRules = require(script.Parent:WaitForChild("GroomGoalRules"))
+local GroomerSheetRules = require(script.Parent:WaitForChild("GroomerSheetRules"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -57,6 +64,7 @@ local progressFill: Frame? = nil
 local progressText: TextLabel? = nil
 local driveStatus: TextLabel? = nil
 local driveTitle: TextLabel? = nil
+local cruiseLamp: TextLabel? = nil -- DEC-085 : voyant du régulateur
 local hints: TextLabel? = nil
 local touchThrottle: TextButton? = nil
 local touchExit: TextButton? = nil
@@ -113,14 +121,16 @@ local function playFade()
 	end)
 end
 
-local function driveHints(current: string): string
+local function driveHints(current: string, info: any): string
 	if current == "Touch" then
 		return ""
 	end
+	local cruiseReady = info ~= nil and info.cruiseReady == true
+	local legs = if info and typeof(info.legs) == "number" then info.legs else 0
 	local parts: { string } = {}
 	local throttle = keyLabel("GroomerThrottle", current)
 	if throttle then
-		table.insert(parts, `{throttle} : {Strings.Groomer.Throttle}`)
+		table.insert(parts, `{throttle} : {GroomerSheetRules.ThrottleHint(cruiseReady)}`)
 	end
 	local steer = keyLabel("GroomerSteer", current)
 	if steer then
@@ -128,7 +138,7 @@ local function driveHints(current: string): string
 	end
 	local exit = keyLabel("GroomerExit", current)
 	if exit then
-		table.insert(parts, `{exit} : {Strings.Groomer.Exit}`)
+		table.insert(parts, `{exit} : {GroomerSheetRules.ExitHint(legs)}`)
 	end
 	return table.concat(parts, "  ·  ")
 end
@@ -222,26 +232,38 @@ function GroomerScreen.Refresh()
 	if progressText then
 		progressText.Text = Strings.GroomerProgress(progress)
 	end
+	-- DEC-085 : « Piste 2 / 5 · bleue » pendant un enchaînement (leg / legs), sinon « Dameuse · piste bleue ».
+	local leg = if info and typeof(info.leg) == "number" then info.leg else 0
+	local legs = if info and typeof(info.legs) == "number" then info.legs else 0
 	if driveTitle then
 		local word = if driving then slopeColorWord(true) else nil
-		driveTitle.Text = if word
-			then Strings.Fill(Strings.Groomer.TitleSlope, { color = word })
-			else Strings.Groomer.Title
+		driveTitle.Text = GroomerSheetRules.DriveTitle(leg, legs, word)
+	end
+	-- DEC-085 : voyant du régulateur (● engagé, vert ; ○ prêt, givre), absent sans la pastille Confort 1.
+	local lampText, lampOn = GroomerSheetRules.CruiseLamp(info)
+	local lamp = cruiseLamp
+	if lamp then
+		lamp.Visible = lampText ~= nil
+		lamp.Text = lampText or ""
+		lamp.TextColor3 = if lampOn then C.NightDeep else C.Frost
+		lamp.BackgroundColor3 = if lampOn then C.Pine else C.NightDeep
 	end
 	if driveStatus then
-		driveStatus.Text = if state == "Boarding"
-			then Strings.Groomer.Boarding
-			elseif state == "Done" then Strings.Groomer.Arrived
-			elseif info and info.throttle then ""
-			else Strings.Groomer.Idle
+		local key = if current == "Touch" then Strings.Groomer.TouchKey else keyLabel("GroomerThrottle", current)
+		driveStatus.Text = GroomerSheetRules.DriveStatus(info, key)
+		driveStatus.Size = if lampText then UDim2.new(1, -176, 0, 28) else UDim2.new(1, 0, 0, 28)
 	end
 	if hints then
-		hints.Text = driveHints(current)
+		hints.Text = driveHints(current, info)
 		hints.Visible = driving and current ~= "Touch"
 	end
 	local touch = driving and current == "Touch"
 	if touchThrottle then
 		touchThrottle.Visible = touch and state == "Driving"
+		touchThrottle.Text = GroomerSheetRules.TouchThrottleText(
+			info ~= nil and info.cruiseReady == true,
+			info ~= nil and info.cruise == true
+		)
 	end
 	if touchExit then
 		touchExit.Visible = touch
@@ -382,6 +404,23 @@ local function build(playerGui: Instance, preference: () -> number)
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Text = "",
 	}, top)
+	-- DEC-085 : voyant du régulateur, à droite de la ligne d'état.
+	local lamp = Components.make("TextLabel", {
+		Name = "CruiseLamp",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, 66),
+		Size = UDim2.fromOffset(164, 30),
+		BackgroundColor3 = C.NightDeep,
+		BorderSizePixel = 0,
+		FontFace = Theme.Fonts.Bold,
+		TextColor3 = C.Frost,
+		TextSize = Theme.TextSizes.Small,
+		Text = "",
+		Visible = false,
+	}, top) :: TextLabel
+	Components.corner(lamp, 0.5)
+	Components.stroke(lamp, C.Pine, 2)
+	cruiseLamp = lamp
 	hints = Components.make("TextLabel", {
 		Name = "Hints",
 		AnchorPoint = Vector2.new(0.5, 1),

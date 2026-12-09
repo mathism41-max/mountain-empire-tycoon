@@ -33,6 +33,7 @@ local EXPECTED_SPECS = {
 	"Forest.spec",
 	"Groomer.spec",
 	"GroomerUpgrades.spec", -- DEC-085 : dameuse améliorable
+	"GroomerUi.spec", -- DEC-085 : interface de la dameuse améliorable (ui-ux)
 	"Guard.spec",
 	"Guichet1208.spec",
 	"Guide.spec",
