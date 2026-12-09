@@ -1000,12 +1000,13 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	end
 	local shots = CFG.Shots
 	local cams: { Cam } = {}
-	local cam1, pick1 = wideOnLift(shots[1].fov or 50, false)
-	cams[1] = cam1
-	note(`plan 1 : point de vue {if pick1 > 0 then tostring(pick1) else "1 (aucun dégagé)"}`)
+	-- Plan 1 (Studio Director, v2.1) : plan large FIXE depuis l'aval, la file de skieurs mène à la poulie et à Émile
+	-- jeune ; le kit est toujours visible au plan 1 (le vrai téléski fait partie des constructions, cachées au passé).
+	cams[1] = fixed(kitFoot, Vector3.new(-13, 7.5, -30), Vector3.new(0, 3, 2), shots[1].fov or 50)
+	note("plan 1 : plan large fixe depuis l'aval (kit, skieurs, Émile jeune)")
 	cams[2] = fixed(kitFoot, Vector3.new(-6.4, 5.0, 0.9), Vector3.new(0, 4.2, -4.8), shots[2].fov or 45)
 	cams[3] = fixed(benchFoot, Vector3.new(3, 3.4, -12), Vector3.new(-1.5, 2.8, 2.5), shots[3].fov or 45)
-	cams[4] = fixed(cabinFoot, Vector3.new(6.5, 5.0, -9.5), Vector3.new(0.3, 4.0, -1.2), shots[4].fov or 55)
+	cams[4] = fixed(cabinFoot, Vector3.new(7.5, 5.2, -3.5), Vector3.new(0.4, 4.6, -1.4), shots[4].fov or 55) -- v2.1 : Émile de profil au levier
 	cams[5] = fixed(kitFoot, Vector3.new(-8.5, 4.0, -10), Vector3.new(0, 3.2, -3.8), shots[5].fov or 50)
 	-- Plan 6 : le téléski au premier plan, la fenêtre de la gare historique au fond, tous deux dans les 60 % centraux.
 	do
@@ -1064,7 +1065,7 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	local function inShots(list: { number }, index: number): boolean
 		return table.find(list, index) ~= nil
 	end
-	local kitShots = if realLift then { 2, 4 } else { 1, 2, 4, 6 }
+	local kitShots = if realLift then { 1, 2, 4 } else { 1, 2, 4, 6 }
 	local fades: { [string]: Fadeable } = {
 		pulleyNew = fadeable(pulleyNew or Instance.new("Model")),
 		pulleyRusty = fadeable(pulleyRusty or Instance.new("Model")),
@@ -1091,13 +1092,13 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 	local VIS: { [string]: { number } } = {
 		pulleyNew = kitShots,
 		pulleyRusty = if realLift then { 5 } else { 5 },
-		cabin = if realLift then { 2, 4 } else { 1, 2, 4 },
-		fallback = if realLift then { 2, 4, 5 } else { 1, 2, 4, 5, 6 },
-		cable = if realLift then { 2, 4, 5 } else { 1, 2, 4, 5, 6 },
+		cabin = { 1, 2, 4 },
+		fallback = if realLift then { 1, 2, 4, 5 } else { 1, 2, 4, 5, 6 },
+		cable = if realLift then { 1, 2, 4, 5 } else { 1, 2, 4, 5, 6 },
 		lamps = { 5, 6 },
-		young = { 2 },
-		youngWrench = { 2 },
-		youngWrenchHead = { 2 },
+		young = { 1, 2 },
+		youngWrench = { 1, 2 },
+		youngWrenchHead = { 1, 2 },
 		bench = { 3 },
 		booth = { 3 },
 		seated = { 3 },
@@ -1121,7 +1122,7 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Sce
 		end
 		setAlpha(cabinFade, if inShots(VIS.cabin, index) then 1 else 0)
 		setHidden(builtGroup, index <= 4)
-		setHidden(liftGroup, realLift and index >= 2 and index <= 5)
+		setHidden(liftGroup, realLift and index <= 5)
 		setHidden(visitorsGroup, index <= 5)
 		-- Particules de l'ambiance : posées autour de la nouvelle caméra et pré-remplies (aucune neige qui « arrive »).
 		local cf = cams[index].cf

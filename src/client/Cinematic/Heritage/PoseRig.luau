@@ -58,6 +58,28 @@ function PoseRig.Prepare(model: Model): Rig?
 	if root == nil then
 		return nil
 	end
+	-- Avatars à articulations AnimationConstraint (mise à niveau des articulations Roblox) : chaque AnimationConstraint
+	-- est remplacée par un Motor6D équivalent (C0/C1 = repères des deux Attachments) sur la COPIE de la cinématique,
+	-- pour que la pose et la cinématique directe ci-dessous s'appliquent comme sur nos mannequins (Studio Director).
+	for _, item in model:GetDescendants() do
+		if item:IsA("AnimationConstraint") then
+			local a0, a1 = item.Attachment0, item.Attachment1
+			local p0 = if a0 and a0.Parent and a0.Parent:IsA("BasePart") then a0.Parent else nil
+			local p1 = if a1 and a1.Parent and a1.Parent:IsA("BasePart") then a1.Parent else nil
+			if a0 and a1 and p0 and p1 then
+				local motor = Instance.new("Motor6D")
+				motor.Name = item.Name
+				motor.Part0 = p0
+				motor.Part1 = p1
+				motor.C0 = a0.CFrame
+				motor.C1 = a1.CFrame
+				motor.Parent = p1
+				item:Destroy()
+			end
+		elseif item:IsA("BallSocketConstraint") or item:IsA("HingeConstraint") then
+			item.Enabled = false
+		end
+	end
 	local motors: { [string]: Motor6D } = {}
 	local parentOf: { [BasePart]: Motor6D } = {}
 	local parts: { [string]: BasePart } = {}
