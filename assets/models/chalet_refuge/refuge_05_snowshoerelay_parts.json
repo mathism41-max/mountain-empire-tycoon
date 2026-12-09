@@ -1,0 +1,65 @@
+{
+ "name": "MET_Refuge_05_SnowshoeRelay",
+ "triangles": 1932,
+ "parts": {
+  "MET_Refuge_05_SnowshoeRelay_Anchor": 8,
+  "MET_Refuge_05_SnowshoeRelay_Arrow_WoodLight": 32,
+  "MET_Refuge_05_SnowshoeRelay_Bark": 56,
+  "MET_Refuge_05_SnowshoeRelay_Iron": 234,
+  "MET_Refuge_05_SnowshoeRelay_Light": 12,
+  "MET_Refuge_05_SnowshoeRelay_Rope": 360,
+  "MET_Refuge_05_SnowshoeRelay_Sign_WoodLight": 12,
+  "MET_Refuge_05_SnowshoeRelay_Snow": 102,
+  "MET_Refuge_05_SnowshoeRelay_SnowShade": 72,
+  "MET_Refuge_05_SnowshoeRelay_Timber": 672,
+  "MET_Refuge_05_SnowshoeRelay_WoodDark": 12,
+  "MET_Refuge_05_SnowshoeRelay_WoodLight": 360
+ },
+ "size_studio": [
+  72.0,
+  58.0,
+  56.0
+ ],
+ "markers": {
+  "Clerk": [
+   -30.0,
+   0.8,
+   7.8
+  ],
+  "Queue": [
+   -35.2,
+   0.0,
+   7.8
+  ],
+  "Trailhead": [
+   -34.0,
+   0.0,
+   -13.0
+  ],
+  "Sign": [
+   -35.2,
+   6.8,
+   4.0
+  ],
+  "Lights_1": [
+   -35.3,
+   7.6,
+   -5.4
+  ],
+  "Rack": [
+   -26.65,
+   5.0,
+   -1.4
+  ]
+ },
+ "colliders": [
+  "Deck",
+  "Post_1",
+  "Post_2",
+  "Post_3",
+  "Counter",
+  "Bench",
+  "Roof"
+ ],
+ "date": "2026-12-09"
+}

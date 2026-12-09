@@ -1,0 +1,97 @@
+{
+ "name": "MET_LakeChalet_05_FishingHuts",
+ "triangles": 1539,
+ "parts": {
+  "MET_LakeChalet_05_FishingHuts_Anchor": 8,
+  "MET_LakeChalet_05_FishingHuts_Glass": 36,
+  "MET_LakeChalet_05_FishingHuts_Iron": 162,
+  "MET_LakeChalet_05_FishingHuts_Oxblood": 14,
+  "MET_LakeChalet_05_FishingHuts_PaintBlue": 14,
+  "MET_LakeChalet_05_FishingHuts_PaintFir": 14,
+  "MET_LakeChalet_05_FishingHuts_Rubber": 108,
+  "MET_LakeChalet_05_FishingHuts_Sign_WoodLight": 44,
+  "MET_LakeChalet_05_FishingHuts_Snow": 320,
+  "MET_LakeChalet_05_FishingHuts_SnowShade": 108,
+  "MET_LakeChalet_05_FishingHuts_Timber": 471,
+  "MET_LakeChalet_05_FishingHuts_WoodLight": 240
+ },
+ "size_studio": [
+  84.0,
+  60.0,
+  64.0
+ ],
+ "markers": {
+  "Smoke_1": [
+   26.46,
+   7.3,
+   -25.367
+  ],
+  "Fisher_1": [
+   23.367,
+   1.3,
+   -19.922
+  ],
+  "Hole_1": [
+   24.792,
+   0.0,
+   -19.366
+  ],
+  "HutDoor_1": [
+   24.41,
+   0.35,
+   -20.652
+  ],
+  "Smoke_2": [
+   34.466,
+   7.3,
+   -28.751
+  ],
+  "Fisher_2": [
+   33.207,
+   1.3,
+   -22.617
+  ],
+  "Hole_2": [
+   34.734,
+   0.0,
+   -22.528
+  ],
+  "HutDoor_2": [
+   33.973,
+   0.35,
+   -23.633
+  ],
+  "Smoke_3": [
+   39.764,
+   7.3,
+   -19.443
+  ],
+  "Fisher_3": [
+   35.367,
+   1.3,
+   -14.983
+  ],
+  "Hole_3": [
+   36.6,
+   0.0,
+   -14.077
+  ],
+  "HutDoor_3": [
+   36.563,
+   0.35,
+   -15.419
+  ],
+  "Sign": [
+   30.0,
+   3.2,
+   -21.55
+  ]
+ },
+ "colliders": [
+  "Hut_1",
+  "Hut_2",
+  "Hut_3",
+  "Crate"
+ ],
+ "date": "2026-12-09"
+}

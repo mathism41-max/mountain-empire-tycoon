@@ -1,0 +1,87 @@
+{
+ "name": "MET_LakeChalet_Style_GlassHouse",
+ "triangles": 1236,
+ "parts": {
+  "MET_LakeChalet_Style_GlassHouse_Anchor": 8,
+  "MET_LakeChalet_Style_GlassHouse_Curtain_Pane": 48,
+  "MET_LakeChalet_Style_GlassHouse_Curtain_Steel": 144,
+  "MET_LakeChalet_Style_GlassHouse_LakeLights_Light": 444,
+  "MET_LakeChalet_Style_GlassHouse_Snow": 44,
+  "MET_LakeChalet_Style_GlassHouse_SnowShade": 176,
+  "MET_LakeChalet_Style_GlassHouse_Steel": 348,
+  "MET_LakeChalet_Style_GlassHouse_Verriere_Pane": 12,
+  "MET_LakeChalet_Style_GlassHouse_WoodLight": 12
+ },
+ "size_studio": [
+  84.0,
+  60.0,
+  64.0
+ ],
+ "markers": {
+  "LakeLight_1": [
+   -6.0,
+   0.1,
+   -23.5
+  ],
+  "LakeLight_2": [
+   0.0,
+   0.1,
+   -23.5
+  ],
+  "LakeLight_3": [
+   6.0,
+   0.1,
+   -23.5
+  ],
+  "LakeLight_4": [
+   20.0,
+   0.1,
+   -23.5
+  ],
+  "LakeLight_5": [
+   26.0,
+   0.1,
+   -23.5
+  ],
+  "LakeLight_6": [
+   -4.0,
+   0.1,
+   -27.5
+  ],
+  "LakeLight_7": [
+   3.0,
+   0.1,
+   -27.5
+  ],
+  "LakeLight_8": [
+   22.0,
+   0.1,
+   -27.5
+  ],
+  "LakeLight_9": [
+   28.0,
+   0.1,
+   -27.5
+  ],
+  "LakeLight_10": [
+   -1.0,
+   0.1,
+   -31.0
+  ],
+  "LakeLight_11": [
+   4.0,
+   0.1,
+   -31.0
+  ],
+  "LakeLight_12": [
+   24.5,
+   0.1,
+   -31.0
+  ]
+ },
+ "colliders": [
+  "FlatRoof",
+  "Verriere"
+ ],
+ "date": "2026-12-09"
+}

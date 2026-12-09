@@ -1,0 +1,101 @@
+{
+ "name": "MET_LakeChalet_04_Pontoon",
+ "triangles": 2236,
+ "parts": {
+  "MET_LakeChalet_04_Pontoon_Anchor": 8,
+  "MET_LakeChalet_04_Pontoon_Cream": 84,
+  "MET_LakeChalet_04_Pontoon_Fabric": 12,
+  "MET_LakeChalet_04_Pontoon_Ice": 124,
+  "MET_LakeChalet_04_Pontoon_Iron": 300,
+  "MET_LakeChalet_04_Pontoon_Light": 24,
+  "MET_LakeChalet_04_Pontoon_Sign_WoodLight": 44,
+  "MET_LakeChalet_04_Pontoon_Snow": 488,
+  "MET_LakeChalet_04_Pontoon_Timber": 240,
+  "MET_LakeChalet_04_Pontoon_WoodDark": 36,
+  "MET_LakeChalet_04_Pontoon_WoodLight": 876
+ },
+ "size_studio": [
+  84.0,
+  60.0,
+  64.0
+ ],
+ "markers": {
+  "Barista": [
+   17.0,
+   1.2,
+   -28.6
+  ],
+  "Counter": [
+   13.0,
+   1.2,
+   -28.6
+  ],
+  "SkateRental": [
+   17.6,
+   1.2,
+   -28.6
+  ],
+  "Rink": [
+   -23.0,
+   0.06,
+   -26.4
+  ],
+  "RinkEntry": [
+   -25.0,
+   0.06,
+   -22.4
+  ],
+  "Sign": [
+   17.1,
+   6.2,
+   -26.2
+  ],
+  "Skater_1": [
+   -30.0,
+   0.06,
+   -26.4
+  ],
+  "Skater_2": [
+   -17.0,
+   0.06,
+   -27.4
+  ],
+  "Skater_3": [
+   -23.0,
+   0.06,
+   -23.4
+  ],
+  "Seat_1": [
+   -33.0,
+   1.6,
+   -21.25
+  ],
+  "Seat_2": [
+   -15.0,
+   1.6,
+   -21.25
+  ]
+ },
+ "colliders": [
+  "StairJ_1",
+  "StairR_1",
+  "StairJ_2",
+  "StairR_2",
+  "StairJ_3",
+  "StairR_3",
+  "StairJ_4",
+  "StairR_4",
+  "StairJ_5",
+  "StairR_5",
+  "StairJ_6",
+  "StairR_6",
+  "StairJ_7",
+  "StairR_7",
+  "Jetty",
+  "JettyEnd",
+  "Kiosk_Back",
+  "Kiosk_Side",
+  "Kiosk_Counter"
+ ],
+ "date": "2026-12-09"
+}

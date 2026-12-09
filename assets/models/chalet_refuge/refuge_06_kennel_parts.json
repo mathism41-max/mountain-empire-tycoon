@@ -1,0 +1,102 @@
+{
+ "name": "MET_Refuge_06_Kennel",
+ "triangles": 2894,
+ "parts": {
+  "MET_Refuge_06_Kennel_Anchor": 8,
+  "MET_Refuge_06_Kennel_Fabric": 24,
+  "MET_Refuge_06_Kennel_Iron": 72,
+  "MET_Refuge_06_Kennel_Rope": 192,
+  "MET_Refuge_06_Kennel_Rubber": 144,
+  "MET_Refuge_06_Kennel_Sign_WoodLight": 44,
+  "MET_Refuge_06_Kennel_Snow": 634,
+  "MET_Refuge_06_Kennel_SnowShade": 192,
+  "MET_Refuge_06_Kennel_Steel": 112,
+  "MET_Refuge_06_Kennel_Straw": 220,
+  "MET_Refuge_06_Kennel_Timber": 576,
+  "MET_Refuge_06_Kennel_WoodDark": 36,
+  "MET_Refuge_06_Kennel_WoodLight": 640
+ },
+ "size_studio": [
+  72.0,
+  58.0,
+  56.0
+ ],
+ "markers": {
+  "Dog_1": [
+   31.0,
+   0.0,
+   23.0
+  ],
+  "Dog_2": [
+   31.0,
+   0.0,
+   16.5
+  ],
+  "Dog_3": [
+   31.0,
+   0.0,
+   10.0
+  ],
+  "Dog_4": [
+   31.0,
+   0.0,
+   3.5
+  ],
+  "Dog_5": [
+   30.5,
+   0.0,
+   21.25
+  ],
+  "Dog_6": [
+   30.5,
+   0.0,
+   12.75
+  ],
+  "Dog_7": [
+   30.5,
+   0.0,
+   4.25
+  ],
+  "Dog_8": [
+   30.5,
+   0.0,
+   -3.0
+  ],
+  "Sled": [
+   31.2,
+   0.0,
+   -6.4
+  ],
+  "RideStart": [
+   31.2,
+   0.0,
+   -14.0
+  ],
+  "Musher": [
+   33.6,
+   0.0,
+   -3.0
+  ],
+  "Sign": [
+   33.6,
+   3.6,
+   -9.85
+  ]
+ },
+ "colliders": [
+  "Niche_1",
+  "Niche_2",
+  "Niche_3",
+  "Niche_4",
+  "Sled",
+  "Sign",
+  "Barrel",
+  "Straw",
+  "Stake_1",
+  "Stake_2",
+  "Stake_3",
+  "Stake_4",
+  "Stake_5"
+ ],
+ "date": "2026-12-09"
+}

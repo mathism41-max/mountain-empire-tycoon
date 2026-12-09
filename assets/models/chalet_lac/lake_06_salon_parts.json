@@ -1,0 +1,68 @@
+{
+ "name": "MET_LakeChalet_06_Salon",
+ "triangles": 1198,
+ "parts": {
+  "MET_LakeChalet_06_Salon_Anchor": 8,
+  "MET_LakeChalet_06_Salon_Brass": 84,
+  "MET_LakeChalet_06_Salon_Lantern_Light": 28,
+  "MET_LakeChalet_06_Salon_Roof": 28,
+  "MET_LakeChalet_06_Salon_RugRed": 60,
+  "MET_LakeChalet_06_Salon_Salon_Pane": 84,
+  "MET_LakeChalet_06_Salon_Sign_WoodLight": 36,
+  "MET_LakeChalet_06_Salon_Snow": 58,
+  "MET_LakeChalet_06_Salon_Stone": 96,
+  "MET_LakeChalet_06_Salon_Timber": 312,
+  "MET_LakeChalet_06_Salon_WoodDark": 156,
+  "MET_LakeChalet_06_Salon_WoodLight": 248
+ },
+ "size_studio": [
+  84.0,
+  60.0,
+  64.0
+ ],
+ "markers": {
+  "Banner_1": [
+   40.028,
+   12.8,
+   8.0
+  ],
+  "Banner_2": [
+   38.555,
+   12.8,
+   4.445
+  ],
+  "Banner_3": [
+   35.0,
+   12.8,
+   2.972
+  ],
+  "SalonCenter": [
+   35.0,
+   6.4,
+   8.0
+  ],
+  "Lantern": [
+   35.0,
+   24.5,
+   8.0
+  ],
+  "TrailPost_Lake": [
+   38.0,
+   0.0,
+   22.0
+  ]
+ },
+ "colliders": [
+  "SalonFloor",
+  "Bridge",
+  "Table",
+  "Glass_1",
+  "Glass_2",
+  "Glass_3",
+  "Glass_5",
+  "Glass_6",
+  "Glass_7",
+  "Glass_8"
+ ],
+ "date": "2026-12-09"
+}

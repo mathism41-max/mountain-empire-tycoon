@@ -1,0 +1,712 @@
+{
+ "chalet": "Lake",
+ "pieces": [
+  "MET_LakeChalet_01_Stilts",
+  "MET_LakeChalet_02_Walls",
+  "MET_LakeChalet_03_Roof",
+  "MET_LakeChalet_04_Pontoon",
+  "MET_LakeChalet_05_FishingHuts",
+  "MET_LakeChalet_06_Salon"
+ ],
+ "trailPost": "MET_Chalet_TrailPost",
+ "box_studs": {
+  "min": [
+   -42.0,
+   0.0,
+   32.0
+  ],
+  "max": [
+   42.0,
+   60.0,
+   -32.0
+  ]
+ },
+ "site": {
+  "scaffold": "MET_SummitChalet_Scaffold_A",
+  "piles": [
+   "MET_Refuge_LogPile",
+   "MET_SummitChalet_Piles_A"
+  ],
+  "removeAtPiece": 3
+ },
+ "exterior": [
+  {
+   "id": "Fisher",
+   "name": "Pêcheur",
+   "free": true,
+   "overlay": null,
+   "roofLift": 0,
+   "hidePieces": [],
+   "palette": []
+  },
+  {
+   "id": "GlassHouse",
+   "name": "Maison de verre",
+   "free": false,
+   "overlay": "MET_LakeChalet_Style_GlassHouse",
+   "roofLift": 0,
+   "hidePieces": [
+    "MET_LakeChalet_03_Roof"
+   ],
+   "palette": [
+    {
+     "match": "_Shutters_",
+     "hide": true
+    },
+    {
+     "match": "_WoodDark_",
+     "tint": "9C9690"
+    }
+   ]
+  },
+  {
+   "id": "Manor",
+   "name": "Manoir du lac",
+   "free": false,
+   "overlay": "MET_LakeChalet_Style_Manor",
+   "roofLift": 0,
+   "hidePieces": [],
+   "palette": [
+    {
+     "match": "_Stone_",
+     "tint": "F2ECE0"
+    },
+    {
+     "match": "_Shutters_Timber",
+     "color": "2B3A55"
+    },
+    {
+     "match": "_WoodDark_",
+     "maps": "WoodLight",
+     "tint": "E0B27C"
+    }
+   ]
+  }
+ ],
+ "interior": [
+  {
+   "id": "Pontoon",
+   "name": "Ponton",
+   "free": true,
+   "palette": [],
+   "items": [
+    {
+     "asset": "MET_KitIn_TableLong",
+     "pos": [
+      -12.0,
+      6.4,
+      -2.0
+     ],
+     "rotY": 0.0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_BenchLong",
+     "pos": [
+      -12.0,
+      6.4,
+      0.7
+     ],
+     "rotY": 0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_BenchLong",
+     "pos": [
+      -12.0,
+      6.4,
+      -4.7
+     ],
+     "rotY": 180,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_TableLong",
+     "pos": [
+      12.0,
+      6.4,
+      -2.0
+     ],
+     "rotY": 0.0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_BenchLong",
+     "pos": [
+      12.0,
+      6.4,
+      0.7
+     ],
+     "rotY": 0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_BenchLong",
+     "pos": [
+      12.0,
+      6.4,
+      -4.7
+     ],
+     "rotY": 180,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_TableLong",
+     "pos": [
+      -12.0,
+      6.4,
+      9.0
+     ],
+     "rotY": 0.0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_BenchLong",
+     "pos": [
+      -12.0,
+      6.4,
+      11.7
+     ],
+     "rotY": 0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_BenchLong",
+     "pos": [
+      -12.0,
+      6.4,
+      6.3
+     ],
+     "rotY": 180,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Stove_Iron",
+     "pos": [
+      -25.4,
+      6.4,
+      3.0
+     ],
+     "rotY": -90,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Oars_Net",
+     "pos": [
+      -4.0,
+      10.4,
+      18.4
+     ],
+     "rotY": 0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Oars_Net",
+     "pos": [
+      8.0,
+      10.4,
+      18.4
+     ],
+     "rotY": 0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Lantern_Storm",
+     "pos": [
+      -12.0,
+      10.12,
+      -2.0
+     ],
+     "rotY": 0.0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Lantern_Storm",
+     "pos": [
+      12.0,
+      10.12,
+      -2.0
+     ],
+     "rotY": 0.0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Lantern_Storm",
+     "pos": [
+      -12.0,
+      10.12,
+      9.0
+     ],
+     "rotY": 0.0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Buffet",
+     "pos": [
+      18.0,
+      6.4,
+      17.6
+     ],
+     "rotY": 0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Skis_Wall",
+     "pos": [
+      25.9,
+      6.4,
+      10.0
+     ],
+     "rotY": 90,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitV_Woodpile_4",
+     "pos": [
+      -25.7,
+      6.4,
+      -4.0
+     ],
+     "rotY": -90,
+     "recolor": {
+      "Snow": "4A3222"
+     }
+    }
+   ]
+  },
+  {
+   "id": "Panorama",
+   "name": "Salon panoramique",
+   "free": false,
+   "palette": [],
+   "items": [
+    {
+     "asset": "MET_KitIn_Fireplace_Hanging",
+     "pos": [
+      0.0,
+      6.4,
+      -6.0
+     ],
+     "rotY": 0.0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Rug_8",
+     "pos": [
+      0.0,
+      6.4,
+      -0.5
+     ],
+     "rotY": 0,
+     "recolor": {
+      "RugRed": "D9CDB8",
+      "Cushion": "8A7A62"
+     }
+    },
+    {
+     "asset": "MET_KitIn_Sofa_Plaid",
+     "pos": [
+      -5.0,
+      6.4,
+      2.0
+     ],
+     "rotY": 0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Sofa_Plaid",
+     "pos": [
+      5.0,
+      6.4,
+      2.0
+     ],
+     "rotY": 0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_CoffeeTable",
+     "pos": [
+      0.0,
+      6.4,
+      -1.0
+     ],
+     "rotY": 0.0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Armchair_Club",
+     "pos": [
+      -10.0,
+      6.4,
+      -3.5
+     ],
+     "rotY": -60,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Armchair_Club",
+     "pos": [
+      10.0,
+      6.4,
+      -3.5
+     ],
+     "rotY": 60,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Sheepskin",
+     "pos": [
+      -10.0,
+      6.45,
+      -6.5
+     ],
+     "rotY": 0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Sheepskin",
+     "pos": [
+      10.0,
+      6.45,
+      -6.5
+     ],
+     "rotY": 0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_FloorLamp",
+     "pos": [
+      -11.5,
+      6.4,
+      2.5
+     ],
+     "rotY": 0.0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_FloorLamp",
+     "pos": [
+      11.5,
+      6.4,
+      2.5
+     ],
+     "rotY": 0.0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Plant_Pot",
+     "pos": [
+      -24.0,
+      6.4,
+      -10.5
+     ],
+     "rotY": 0.0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Plant_Pot",
+     "pos": [
+      24.0,
+      6.4,
+      -10.5
+     ],
+     "rotY": 0.0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Bookcase",
+     "pos": [
+      -6.0,
+      6.4,
+      17.85
+     ],
+     "rotY": 0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Bookcase",
+     "pos": [
+      6.0,
+      6.4,
+      17.85
+     ],
+     "rotY": 0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_TableLong",
+     "pos": [
+      17.0,
+      6.4,
+      9.0
+     ],
+     "rotY": 0.0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_BenchLong",
+     "pos": [
+      17.0,
+      6.4,
+      11.7
+     ],
+     "rotY": 0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_BenchLong",
+     "pos": [
+      17.0,
+      6.4,
+      6.3
+     ],
+     "rotY": 180,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Lantern_Storm",
+     "pos": [
+      17.0,
+      10.12,
+      9.0
+     ],
+     "rotY": 0.0,
+     "recolor": {}
+    }
+   ]
+  },
+  {
+   "id": "IceHall",
+   "name": "Grand salon des glaces",
+   "free": false,
+   "palette": [
+    {
+     "match": "_Floor_WoodDark",
+     "maps": "WoodLight",
+     "tint": "EFE3CF"
+    }
+   ],
+   "items": [
+    {
+     "asset": "MET_KitIn_Chandelier_Crystal",
+     "pos": [
+      -8.0,
+      11.3,
+      0.0
+     ],
+     "rotY": 0.0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Chandelier_Crystal",
+     "pos": [
+      8.0,
+      11.3,
+      0.0
+     ],
+     "rotY": 0.0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Rug_8",
+     "pos": [
+      0.0,
+      6.4,
+      0.0
+     ],
+     "rotY": 0,
+     "recolor": {
+      "RugRed": "8EB8D6",
+      "Cushion": "EAF2F8"
+     }
+    },
+    {
+     "asset": "MET_KitIn_Sofa_Plaid",
+     "pos": [
+      0.0,
+      6.4,
+      4.4
+     ],
+     "rotY": 0,
+     "recolor": {
+      "LeatherTan": "8EB8D6",
+      "Plaid": "EAF2F8",
+      "PlaidDark": "C9DCEB",
+      "WoodDark": "EFE3CF"
+     }
+    },
+    {
+     "asset": "MET_KitIn_Sofa_Plaid",
+     "pos": [
+      0.0,
+      6.4,
+      -4.4
+     ],
+     "rotY": 180,
+     "recolor": {
+      "LeatherTan": "8EB8D6",
+      "Plaid": "EAF2F8",
+      "PlaidDark": "C9DCEB",
+      "WoodDark": "EFE3CF"
+     }
+    },
+    {
+     "asset": "MET_KitIn_Armchair_Club",
+     "pos": [
+      -6.0,
+      6.4,
+      0.0
+     ],
+     "rotY": -90,
+     "recolor": {
+      "LeatherTan": "EAF2F8",
+      "WoodDark": "EFE3CF"
+     }
+    },
+    {
+     "asset": "MET_KitIn_Armchair_Club",
+     "pos": [
+      6.0,
+      6.4,
+      0.0
+     ],
+     "rotY": 90,
+     "recolor": {
+      "LeatherTan": "EAF2F8",
+      "WoodDark": "EFE3CF"
+     }
+    },
+    {
+     "asset": "MET_KitIn_CoffeeTable",
+     "pos": [
+      0.0,
+      6.4,
+      0.0
+     ],
+     "rotY": 0,
+     "recolor": {
+      "WoodDark": "EFE3CF",
+      "WoodLight": "EFE3CF"
+     }
+    },
+    {
+     "asset": "MET_KitIn_Sheepskin",
+     "pos": [
+      -14.0,
+      6.45,
+      -6.0
+     ],
+     "rotY": 30,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Sheepskin",
+     "pos": [
+      14.0,
+      6.45,
+      -6.0
+     ],
+     "rotY": -30,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Plant_Pot",
+     "pos": [
+      -24.0,
+      6.4,
+      -10.5
+     ],
+     "rotY": 0.0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Plant_Pot",
+     "pos": [
+      24.0,
+      6.4,
+      -10.5
+     ],
+     "rotY": 0.0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_FloorLamp",
+     "pos": [
+      -11.0,
+      6.4,
+      -9.5
+     ],
+     "rotY": 0.0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_FloorLamp",
+     "pos": [
+      11.0,
+      6.4,
+      -9.5
+     ],
+     "rotY": 0.0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Frame_L",
+     "pos": [
+      -5.0,
+      11.4,
+      18.55
+     ],
+     "rotY": 0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Frame_L",
+     "pos": [
+      5.0,
+      11.4,
+      18.55
+     ],
+     "rotY": 0,
+     "recolor": {}
+    },
+    {
+     "asset": "MET_KitIn_Bookcase",
+     "pos": [
+      25.85,
+      6.4,
+      9.0
+     ],
+     "rotY": 90,
+     "recolor": {
+      "WoodDark": "EFE3CF",
+      "WoodLight": "EFE3CF",
+      "Timber": "C9B79A"
+     }
+    },
+    {
+     "asset": "MET_KitIn_TableLong",
+     "pos": [
+      17.0,
+      6.4,
+      9.0
+     ],
+     "rotY": 0,
+     "recolor": {
+      "WoodDark": "EFE3CF",
+      "Timber": "C9B79A"
+     }
+    },
+    {
+     "asset": "MET_KitIn_Lantern_Storm",
+     "pos": [
+      17.0,
+      10.12,
+      9.0
+     ],
+     "rotY": 0.0,
+     "recolor": {}
+    }
+   ]
+  }
+ ]
+}

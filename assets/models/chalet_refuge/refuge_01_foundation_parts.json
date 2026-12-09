@@ -1,0 +1,82 @@
+{
+ "name": "MET_Refuge_01_Foundation",
+ "triangles": 1308,
+ "parts": {
+  "MET_Refuge_01_Foundation_Anchor": 8,
+  "MET_Refuge_01_Foundation_Concrete": 48,
+  "MET_Refuge_01_Foundation_Floor_WoodDark": 12,
+  "MET_Refuge_01_Foundation_Iron": 96,
+  "MET_Refuge_01_Foundation_Snow": 352,
+  "MET_Refuge_01_Foundation_SnowShade": 200,
+  "MET_Refuge_01_Foundation_Stone": 304,
+  "MET_Refuge_01_Foundation_Timber": 204,
+  "MET_Refuge_01_Foundation_WoodLight": 84
+ },
+ "size_studio": [
+  72.0,
+  58.0,
+  56.0
+ ],
+ "markers": {
+  "Scaffold_1": [
+   -14.0,
+   0.0,
+   23.4
+  ],
+  "Scaffold_2": [
+   12.0,
+   0.0,
+   23.4
+  ],
+  "Scaffold_3": [
+   -28.4,
+   0.0,
+   8.0
+  ],
+  "Scaffold_4": [
+   19.0,
+   0.0,
+   -15.4
+  ],
+  "Piles_1": [
+   -20.0,
+   0.0,
+   -21.0
+  ],
+  "Piles_2": [
+   20.5,
+   0.0,
+   -21.5
+  ],
+  "Plate_1": [
+   -8.0,
+   0.0,
+   -25.0
+  ],
+  "Plate_2": [
+   8.0,
+   0.0,
+   -25.0
+  ],
+  "TrailPost": [
+   -30.0,
+   0.0,
+   -20.0
+  ],
+  "Door": [
+   0.0,
+   0.0,
+   -21.0
+  ]
+ },
+ "colliders": [
+  "Base",
+  "Porch",
+  "Step_1",
+  "Step_2",
+  "Step_3",
+  "Cheek_L",
+  "Cheek_R"
+ ],
+ "date": "2026-12-09"
+}

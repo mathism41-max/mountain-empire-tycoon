@@ -786,3 +786,33 @@ Statut : **généré, exporté, FBX relus** ; rien d'importé. Images dessinées
 - Drapeaux : `assets/textures/catalog/MET_Flag_{Fir,Snowflake,Mountain}.png` (600 × 400). Particules blanches à colorer par le code : `assets/textures/fx/MET_FX_{SnowSpray,SnowPuff,FrostSparkle,FireworkSpark}.png` (128 × 128).
 - Commun = autre couleur ou petit accessoire (§47.3) : banc de bouleau, lanterne basse, volets et auvents, panneaux de bois, guirlandes chaudes sont des recolorations ou des réemplois (table de la fiche).
 - **Nouvelles clés** (finition, table `EXTRA`) : `SkiWood`, `SkiTop`, `SkiSole`, `SkiEngrave`, `PaperOld`, `Wax`, `LetterPaper`, `MapPaper`, `PhotoPrint`, `LeatherTan`, `LampGlass`, `FlagCloth`, `FabricFir`, `Straw` ; `Brass` et `PaintGreen` reprises des lots K et de l'arbre.
+
+## 51. Chalets 2 et 3 : « Refuge de la forêt » et « Chalet du lac gelé » (DEC-092, DEC-084, DEC-088, 2026-12-09)
+Même méthode que le grand chalet d'Émile : un modèle par morceau acheté, tous au **même pivot** (repère `_Anchor`), posés par le code avec un seul `PivotTo`. Bibliothèque commune : `tools/blender/chalet_kit.py` (rondins, murs percés, encadrements d'ouvertures, toits à deux pans enneigés, pignons en planches, garde-corps à planches découpées, palettes de style, sections de fiche).
+
+### 51.1 Chaque chalet plus grand que le précédent (mesuré par Blender)
+| Chalet | Boîte commune (studs X × Y × Z Roblox) | Corps | Point le plus haut (base) |
+|---|---|---|---|
+| Grand chalet d'Émile | 64 × 48 × 48 | 44 × 30 | 48 (cheminées) |
+| Refuge de la forêt | 72 × 58 × 56 | 52 × 34 | 46 (cheminée) ; **55,6 en Grand lodge** |
+| Chalet du lac gelé | 84 × 60 × 64 | 56 × 34 sur pilotis | 47,5 (faîte), 49,2 (cheminée) |
+
+Planche : `assets/models/chalet_lac/chalets_comparaison.png` (silhouettes d'avatar de 5 studs, emprises en rouge).
+
+### 51.2 Refuge de la forêt (7 morceaux, 18 922 triangles en base)
+Rondins de bois clair (rough_wood, fil le long du rondin), soubassement de pierre, volets sombres, toit à 42° enneigé avec lucarne, porche à poteaux, grand poêle de faïence crème. Script `tools/blender/model_refuge_foret.py`, fiche `docs/reports/import-refuge-foret-2026-12-09.md`, contrat `assets/models/chalet_refuge/refuge_styles.json`.
+- Styles extérieurs : **Rondins bruts** (gratuit) ; **Cabane de trappeur** (bois assombri, volets presque noirs, peaux, bois de cerf, lampes à pétrole, raquettes) ; **Grand lodge** (étage de rondins en plus, baie, balcon à planches découpées, volets vert sapin, rondins miel, pierre claire ; le toit monte de 9,6).
+- Styles intérieurs : Salle commune (longues tables, lustres de bois de cerf), Coin du poêle (fauteuils club, tapis rouge, peaux), Scandinave clair (plancher blond, canapés blancs, plantes).
+
+### 51.3 Chalet du lac gelé (6 morceaux, 16 606 triangles en base)
+Maison sur pilotis de rondins posée sur la glace, rez en pierre côté rive, bois côté lac, étage en planches, toit à 45° et **grande verrière** de 20 studs de large sur deux niveaux et le pignon, au centre de la façade, terrasse à garde-corps découpé, ponton avec kiosque (chocolat et patins), patinoire ovale, 3 cabanes de pêche peintes (sang-de-bœuf, vert sapin, bleu des moniteurs), pavillon octogonal vitré du « salon des 3 chalets ». Script `tools/blender/model_lac_gele.py`, fiche `docs/reports/import-lac-gele-2026-12-09.md`, contrat `assets/models/chalet_lac/lac_styles.json`.
+- Styles extérieurs : **Pêcheur** (gratuit) ; **Maison de verre** (toit plat enneigé à rive d'acier, verrière et mur-rideau vitrés, galets lumineux sur la glace ; cache le morceau 3) ; **Manoir du lac** (2 tourelles de pierre à toit en poivrière d'ardoise, ponton à garde-corps sculpté et lanternes, pierre claire, bois miel, volets bleu nuit).
+- Styles intérieurs : Ponton (tables de pêcheurs, poêle de fonte, filet et rames), Salon panoramique (canapés face au lac, **cheminée suspendue**), Grand salon des glaces (**lustres de cristal**, parquet clair, bleu glacier #8EB8D6 et blanc glace #EAF2F8).
+
+### 51.4 Règles des styles (valables pour les futurs chalets)
+- **Un style = une palette + un habillage facultatif**, jamais un second modèle complet : la géométrie de base est réutilisée ; un habillage ne contient que ce qui s'ajoute (tourelles, balcon, étage, toit plat).
+- Palette par règles sur le nom des MeshParts (1re règle qui correspond) : `tint` (teinte d'une pièce texturée), `maps` (reprendre le bois clair pour éclaircir), `color` (pièce unie), `hide`. Teintes multiplicatives : pour un bois plus clair que la texture, partir de `WoodLight`. Une règle ne vise jamais un nom de morceau (`_Roof_` attraperait aussi la neige du toit) : viser la clé ou le groupe.
+- Styles intérieurs : **uniquement** des pièces de kit (lots B, C + 3 nouvelles pièces `MET_KitIn_Fireplace_Hanging`, `MET_KitIn_Chandelier_Crystal`, `MET_KitIn_Oars_Net`), recolorées par clé ; listes de pose dans le JSON du chalet.
+- Aucune nouvelle texture : les 3 scans CC0 déjà envoyés (wood_plank_wall, rough_wood, rustic_stone_wall_02).
+- Enseignes, bannières et panneaux **vierges** (DEC-050) : le jeu pose emblèmes et textes.
+- **Nouvelles clés** (finition, table `EXTRA`) : `Hide`, `Fur`, `Bone`, `Pane` (vitrage clair, transparence 0,45), `Oxblood`, `Crystal` (transparence 0,3), `Float` ; `Brass`, `Fire`, `Cream`, `Straw`, `RugRed`, `PaintFir`, `PaintBlue`, `Ice`, `Rope` reprises.
