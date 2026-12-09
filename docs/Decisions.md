@@ -723,3 +723,11 @@ Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **u
     6. **Compteur de garantie** sur le coffre, par exemple « Divine garanti dans 12 coffres ».
     7. **Option « Ouverture rapide »** dans les Paramètres.
 24. Manette du sac : **A** (créateur, 2026-12-09 13:04 UTC, « À avec la possibilité de revoir la décision »). Les places du sac s'utilisent en maintenant L2 et en appuyant sur la croix, et R2 donne la 5e place. Les raccourcis de la croix seule ne changent pas : Ma station, Paramètres, Quêtes, Cadeaux. Le créateur peut revenir sur ce choix après l'avoir essayé : la variante B (la croix seule) est déjà prête et s'active par le réglage `GadgetBagRules.GamepadMode = "Direct"`.
+25. Mots réservés à l'histoire (Studio Director, 2026-12-09, signalé par la narration). La bible interdit à l'écran le mot « grotte » avant le chapitre 8 et le mot « cristal » avant le chapitre 9 : les objets de coffre doivent donc les éviter.
+    - La clé de glace ouvre la **« Salle de glace »** (c'était la « grotte » de la demande du créateur, sur le même principe).
+    - « Couronne de cristal » devient **« Couronne des cimes »**.
+    - Le « cristal » disparaît des descriptions de la flèche, de la motoneige et de la baguette de l'aurore : on parle de glace taillée et de givre.
+    - Changements de mots seulement, rien d'autre ne bouge. Liste v6 corrigée dans §17.
+    - Autres choix de la narration (`docs/narrative/OBJETS_SECRETS_ET_EASTER_EGGS.md`) :
+      - la chapelle de la Combe sur un replat du massif commun ; son modèle `MET_Landmark_Chapel_A` attend le « oui » du créateur pour l'import ;
+      - la fenêtre du chamois va de 6 h à 8 h du jeu.
