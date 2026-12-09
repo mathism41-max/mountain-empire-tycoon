@@ -45,6 +45,7 @@ local Limits = require(Shared.Config.Limits)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local Signal = require(Shared.Utilities.Signal)
+local SkillTreeRules = require(Shared.Utilities.SkillTreeRules)
 local SnowGuideRules = require(Shared.Utilities.SnowGuideRules)
 local V1 = require(Shared.Types.V1)
 local V1Rules = require(Shared.Utilities.V1Rules)
@@ -155,6 +156,15 @@ local function countedSlopes(player: Player): number
 	return #DomainRules.CountedSlopes({ slopes = domainSlopes, lifts = domainLifts })
 end
 
+-- Arbre v2 : points « note des pistes » des compétences acquises (plafonnés), 0 sans profil complet.
+local function treeSlopeNote(data: any): number
+	local progress = data.progress
+	if typeof(progress) ~= "table" or typeof(progress.skills) ~= "table" then
+		return 0
+	end
+	return SkillTreeRules.Totals(progress.skills).SlopeNote or 0
+end
+
 -- Grandeurs du serveur à cet instant (CONTENU_V1 §3.10, tableau des 5 critères).
 local function inputOf(player: Player, data: any): GuideInput
 	local wait, welcome, food = SnowGuideRules.ParseServiceDetail(player:GetAttribute(PATTR.ServiceDetail))
@@ -169,6 +179,9 @@ local function inputOf(player: Player, data: any): GuideInput
 		schoolSteps = V1Rules.StepsOwned(v1, "School"),
 		altBarOpen = V1Rules.IsDone(v1, "AltBar"),
 		beauty = BeautyService.GetStation(player),
+		-- Arbre v2 (PIS) : note des pistes. Totaux recalculés depuis le profil (règles pures) : GuideService ne peut pas
+		-- requérir ProgressService (cycle ProgressService -> StoryService -> GuideService).
+		slopeNote = treeSlopeNote(data),
 	}
 end
 

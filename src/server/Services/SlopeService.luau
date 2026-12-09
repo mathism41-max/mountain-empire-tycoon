@@ -515,10 +515,20 @@ end
 
 -- Usure de la neige de la piste `id` après `descents` descentes terminées (VisitorService, une fois par seconde
 -- réelle). Synchrone. Aucune sauvegarde anticipée : autosauvegarde ou départ (la neige n'a aucune valeur d'argent).
-function SlopeService.ApplyWear(player: Player, id: unknown, descents: unknown): boolean
+-- Arbre v2 (DEC-074, PIS) : `wearFactor` (1 − SnowWear, borné à [0,5 ; 1]) et `floor` (neige de culture PIS_SA : 60),
+-- calculés par VisitorService à partir des compétences ; absents = usure d'avant.
+function SlopeService.ApplyWear(
+	player: Player,
+	id: unknown,
+	descents: unknown,
+	wearFactor: number?,
+	floor: number?
+): boolean
 	if not Guard.Integer(descents, 1, 100_000) or not Guard.Integer(id, 1, Limits.MaxId) then
 		return false
 	end
+	local factor = if wearFactor ~= nil and wearFactor == wearFactor then math.clamp(wearFactor, 0.5, 1) else 1
+	local minimum = if floor ~= nil and floor == floor then math.clamp(floor, 0, 100) else nil
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
 		return false
@@ -528,7 +538,7 @@ function SlopeService.ApplyWear(player: Player, id: unknown, descents: unknown):
 			if record.snow == nil then
 				return false
 			end
-			SnowRules.WearInPlace(record.snow, descents :: number)
+			SnowRules.WearInPlace(record.snow, (descents :: number) * factor, minimum)
 			publishSnow(player, record)
 			return true
 		end

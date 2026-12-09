@@ -292,17 +292,25 @@ export type SkillStat =
 	| "VillageSatisfaction" -- satisfaction au village, points (provisoire)
 	| "VillagePartySatisfaction" -- pendant une Fête, au village (provisoire)
 	| "VillageBeauty" -- beauté du village (provisoire)
+	-- Arbre v2 (DEC-074, lot 1) :
+	| "CounterHelper" -- ACC_06 « le saisonnier » : part d'un caissier en plus au guichet (plafond 0,30), avec Léa
+	| "LiftRepairSpeed" -- REM_12 : durée des pannes réduite (0,5 = 2 fois plus vite ; plafond 0,50 ; pannes DEC-071)
 
 -- Règles qualitatives des signatures et de quelques compétences (aucun chiffre plafonné, ou hors plafond annoncé).
+-- Arbre v2 (DEC-074, ARBRE_COMPETENCES_XP §2.3 et §2.3 bis) : réglages dans Config Tree.SignatureRules ; règles pures
+-- Utilities/SignatureRules (levier, cloche) et Utilities/VisitorRules (groupes, files, terrasse, nocturne).
 export type SkillRule =
-	"WeekendBus" -- ACC_SA : car de 8 skieurs toutes les 12 min de station ouverte
-	| "NeverLeaves" -- ACC_SB : un client de la file du guichet ne repart plus sans payer (patience infinie)
-	| "SharedQueues" -- REM_SA : files partagées entre remontées
-	| "RushHour" -- REM_SB : +20 % de vitesse quand la file dépasse 12, jusqu'à 4 (temporaire)
+	"WeekendBus" -- ACC_SA : car du week-end, 10 skieurs toutes les 10 min de station ouverte (en plus)
+	| "ClubShuttle" -- ACC_03 : la navette du ski-club livre les arrivées de portée "Shuttle" par groupes (minibus)
+	| "TrainShuttle" -- ACC_12 : 2e véhicule de la navette (bus jaune), mêmes groupes
+	| "EmileBus" -- ACC_SB : cloche du guichet -> car d'Émile, 30 skieurs REGROUPÉS (pris sur les arrivées suivantes)
+	| "NeverLeaves" -- ACC_SB (règle en plus d'EmileBus) : un client de la file du guichet ne repart plus sans payer
+	| "SharedQueues" -- REM_SA : une file 2 fois plus longue que l'autre envoie ses derniers skieurs vers l'autre
+	| "RushHour" -- REM_SB : levier rouge, 60 s à +20 % sur toutes les remontées puis 240 s de repos ; Marcel le tire
 	| "DishOfTheDay" -- SER_SA : ardoise visible (le +5 points est un effet BarShare)
-	| "TerraceService" -- SER_SB : buvette et petits endroits servent 2 clients à la fois
-	| "ArtificialSnow" -- PIS_SA : neige jamais sous « Bonne »
-	| "NightSkiing" -- PIS_SB : ski de nuit (repli sans cycle jour-nuit : effet Arrivals +3 % compté)
+	| "TerraceService" -- SER_SB : café 2 clients à la fois ; le serveur vend dans les files des remontées (12/min)
+	| "ArtificialSnow" -- PIS_SA : neige jamais sous « Damée » (Economy.Snow.GroomedLabel, 60)
+	| "NightSkiing" -- PIS_SB : chaque nuit devient une nocturne, arrivées × 1,20 la nuit seulement
 	| "ServeTogether" -- EQU_SA : employé +25 % quand le joueur sert à côté (hors plafond, pendant le service)
 	| "Versatility" -- EQU_SB : employé inoccupé 10 s -> aide le poste le plus chargé
 	| "PartyShuttle" -- EVE_04 : navette de 4 skieurs au début de chaque Fête
@@ -319,7 +327,9 @@ export type SkillRule =
 export type SkillEffect = {
 	stat: SkillStat,
 	amount: number, -- fraction (0,02 = +2 %) ou unité du chiffre (s, points)
-	scope: string?, -- restriction d'application (ex. "Tickets" : guichet seulement) ; ne change pas le plafond
+	-- Restriction d'application ; ne change pas le plafond. "Tickets" : guichet seulement ; "AllPosts" : patience à
+	-- tous les postes ; "Shuttle" (v2) : arrivées LIVRÉES PAR GROUPES par la navette (SkillTreeRules.ArrivalsSplit).
+	scope: string?,
 }
 
 export type SkillNodeSpec = {
@@ -329,7 +339,50 @@ export type SkillNodeSpec = {
 	index: number, -- 1..14 dans la chaîne ; SA = 6,5 ; SB = 14,5 (ordre d'affichage)
 	effects: { SkillEffect },
 	rule: SkillRule?,
+	-- v2 (DEC-074) : règles EN PLUS de `rule` (ACC_SB : EmileBus + NeverLeaves) ; SkillTreeRules.HasRule les lit.
+	rules: { SkillRule }?,
+	-- v2 : palier ◆ (maillons 3, 6, 9, 12) : bannière « Palier ! » et vue de 2 s sur l'endroit (interface). Les
+	-- signatures (SA, SB) sont toujours des moments forts (stage), sans ce drapeau.
+	milestone: boolean?,
 }
+
+-- ===== 5 bis. Signatures B du lot 1 (arbre v2, DEC-074 / DEC-080 ; ARBRE §2.3 bis) =====
+-- Véhicule d'un groupe d'arrivées (ProgressEvent "Group".vehicle ; objet visible : Config/SkillVisuals).
+export type GroupVehicle = "ClubShuttle" | "TrainShuttle" | "WeekendBus" | "EmileBus"
+
+-- Geste d'une signature (Remote SignatureUse) : "Bell" = cloche du guichet (ACC_SB, car d'Émile) ;
+-- "Lever" = levier rouge de l'Heure de pointe (REM_SB).
+export type SignatureUseKind = "Bell" | "Lever"
+
+-- Réglages (Config/EconomyProgression.Tree.SignatureRules ; valeurs : game-economy-designer, ARBRE §3.7).
+export type SignatureRulesConfig = {
+	Shuttle: { MinGroup: number, IntervalSeconds: number }, -- navettes : groupe de 3 au moins, 1 passage / 120 s au plus
+	WeekendBus: { Skiers: number, IntervalSeconds: number }, -- ACC_SA : 10 skieurs / 600 s de station ouverte
+	EmileBus: { Skiers: number, CooldownSeconds: number, DelaySeconds: number }, -- 30 skieurs, recharge 480 s, 15 s
+	RushHour: {
+		Bonus: number, -- +0,20 de capacité sur toutes les remontées (temporaire, hors plafond permanent)
+		DurationSeconds: number, -- 60 (levier tiré par le joueur)
+		RestSeconds: number, -- 240 de repos après la fin
+		AutoQueue: number, -- Marcel tire le levier si une file DÉPASSE 12 skieurs…
+		AutoAfterSeconds: number, -- … depuis 30 s
+		AutoDurationSeconds: number, -- 40 (Marcel : l'action directe vaut mieux)
+	},
+	TerraceService: {
+		ServeAtOnce: number, -- 2 clients à la fois au café
+		QueueWaitSeconds: number, -- un skieur qui attend plus de 20 s commande au serveur (une fois par visite)
+		QueueSalesPerMinute: number, -- 12 ventes par minute au plus dans les files
+		BaseSharePoints: number, -- chance de commander au serveur dans une file (30 points = queue_wait_share 0,3 de la simulation de l'économie)
+	},
+	NightSkiing: { NightArrivals: number }, -- +0,20 d'arrivées pendant la nuit
+}
+
+-- Heure de pointe (levier) : état en MÉMOIRE de session (jamais sauvegardé, comme le Coup de feu).
+-- endsAt : fin de l'Heure de pointe en cours (os.time, 0 = jamais) ; readyAt : premier instant où le levier se retire.
+export type LeverState = { endsAt: number, readyAt: number, by: "Player" | "Marcel" | "" }
+
+-- Cloche du car d'Émile : état en mémoire de session. readyAt : fin de la recharge ; arrivesAt : arrivée du car en
+-- route (0 = aucun car en route).
+export type BellState = { readyAt: number, arrivesAt: number }
 
 -- Refus d'un achat de compétence (SkillTreeRules.CanUnlock ; renvoyé dans ActionResult.error par le service).
 export type SkillRefusal =
@@ -439,7 +492,7 @@ export type ProgressEventKind =
 	"LevelUp" -- level, points : « Niveau 13 ! +1 ❄ » (son LevelUp)
 	| "Xp" -- xp : gains REGROUPÉS, au plus 1 message par seconde (« +14 XP »)
 	| "Arrivals" -- perMinute : « Nouveau : 11 skieurs/min » après un achat qui change un débit
-	| "Group" -- count : « +6 skieurs ! » (car du week-end, navette de Fête)
+	| "Group" -- count, vehicle : « +6 skieurs ! » (navettes, car du week-end, car d'Émile, navette de Fête)
 	| "Left" -- post : un client est reparti sans payer (« Trop d'attente ! ») ; au plus 1 par 5 s
 	| "Coin" -- post, cents, count : argent encaissé par les employés, REGROUPÉ (au plus 1 message par seconde de jeu)
 	| "BoostEnded" -- boost : fin d'un boost (toast + son BoostOff)
@@ -471,11 +524,13 @@ export type ProgressEvent = {
 	sales: { [string]: number }?, -- "SmallSales" : genre de petit endroit -> centimes encaissés (déjà dans le solde)
 	block: string?, -- "SummitBlock" : identifiant du bloc posé (Config/EconomySummit)
 	plate: string?, -- "VillagePlate" : identifiant de la plaque posée (Config/EconomyVillage)
+	vehicle: GroupVehicle?, -- "Group" (v2) : véhicule qui amène le groupe (toast « Un car arrive ! », objet visible)
 }
 
 local STAFF_POSTS: { [string]: boolean } = table.freeze({ Tickets = true, Rental = true, Bar = true })
 local STAFF_TRAITS: { [string]: boolean } = table.freeze({ Speed = true, Kindness = true, Extra = true })
 local BOOST_KINDS: { [string]: boolean } = table.freeze({ Party = true, Speed = true })
+local SIGNATURE_USE_KINDS: { [string]: boolean } = table.freeze({ Bell = true, Lever = true })
 local SKILL_BRANCHES: { [string]: boolean } =
 	table.freeze({ ACC = true, REM = true, SER = true, PIS = true, EQU = true, EVE = true, REP = true, VIL = true })
 -- Ordre d'affichage des branches (ARBRE §2.1 : ordre d'ouverture).
@@ -486,6 +541,7 @@ return table.freeze({
 	StaffPosts = STAFF_POSTS,
 	StaffTraits = STAFF_TRAITS,
 	BoostKinds = BOOST_KINDS,
+	SignatureUseKinds = SIGNATURE_USE_KINDS,
 	SkillBranches = SKILL_BRANCHES,
 	BranchOrder = BRANCH_ORDER,
 })

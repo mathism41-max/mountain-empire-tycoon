@@ -39,6 +39,10 @@
 --   DailyGiftOpen()          os.time() >= lastAt + 20 h ("NotReady") ; jour suivant du cycle ; montant = minutes du
 --                            revenu de référence enregistré par le serveur, plancher, arrondi à 0,50 € en dessous ;
 --                            crédit par un payeur RÉSERVÉ (comme les primes d'objectif), jamais par Credit public.
+--   SignatureUse(use)        arbre v2 (SignatureService) : compétence acquise ("Locked" : ACC_SB pour "Bell", REM_SB
+--                            pour "Lever") ; vallée occupée par le joueur ("NotOwner") ; station ouverte
+--                            ("Unavailable") ; recharge ("NotReady") ; geste déjà en cours ("Busy" : car en route,
+--                            Heure de pointe active). Aucun argent ni XP ; refus comptés (SignatureService.GetRefusals).
 
 local Guard = require(script.Parent.Guard)
 local Limits = require(script.Parent.Parent.Config.Limits)
@@ -102,6 +106,10 @@ local VALIDATORS: { [string]: Validator } = {
 		return count(...) == 1 and (Guard.OneOf((...), Refonte.BoostKinds) or (...) == "Rush")
 	end,
 	DailyGiftOpen = noArgument,
+	-- Arbre v2 (DEC-074) : un geste ("Bell" | "Lever"), rien d'autre (aucun instant, aucun nombre de skieurs).
+	SignatureUse = function(...: unknown): boolean
+		return count(...) == 1 and Guard.OneOf((...), Refonte.SignatureUseKinds)
+	end,
 }
 
 local NAMES: { string } = {}

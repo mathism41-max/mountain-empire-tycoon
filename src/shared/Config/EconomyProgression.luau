@@ -50,6 +50,8 @@ export type TreeConfig = {
 	Cost: { Stage: number, Signature: number, Mastery: number },
 	RespecFree: boolean,
 	Caps: { [string]: number }, -- SkillStat -> plafond (ARBRE §2.2)
+	-- v2 (DEC-074, ARBRE §2.3 bis, §3.7) : réglages des signatures B du lot 1, des navettes et du car du week-end.
+	SignatureRules: Refonte.SignatureRulesConfig,
 	Nodes: { SkillNodeSpec }, -- 128 compétences, ordre : branche (BranchOrder) puis index
 }
 
@@ -103,11 +105,12 @@ local function e(stat: SkillStat, amount: number, scope: string?): SkillEffect
 	return { stat = stat, amount = amount, scope = scope }
 end
 
--- Une entrée de branche : effets chiffrés (plafonnés) et règle qualitative éventuelle.
-type Entry = { effects: { SkillEffect }, rule: SkillRule? }
-local function k(effects: { SkillEffect }, rule: SkillRule?): Entry
-	return { effects = effects, rule = rule }
+-- Une entrée de branche : effets chiffrés (plafonnés), règle qualitative éventuelle, palier ◆ (v2), règles en plus.
+type Entry = { effects: { SkillEffect }, rule: SkillRule?, milestone: boolean?, rules: { SkillRule }? }
+local function k(effects: { SkillEffect }, rule: SkillRule?, milestone: boolean?, rules: { SkillRule }?): Entry
+	return { effects = effects, rule = rule, milestone = milestone, rules = rules }
 end
+local MILESTONE = true -- palier ◆ (maillons 3, 6, 9, 12 des branches v2)
 
 -- Construit les 16 nœuds d'une branche à partir de 16 entrées dans l'ordre : 1..6, SA, 7..14, SB.
 local function branch(code: SkillBranch, entries: { Entry }): { SkillNodeSpec }
@@ -127,10 +130,16 @@ local function branch(code: SkillBranch, entries: { Entry }): { SkillNodeSpec }
 			stage = if chain <= 6 then "I" elseif chain <= 11 then "II" else "III"
 			index, id = chain, string.format("%s_%02d", code, chain)
 		end
-		table.insert(
-			nodes,
-			{ id = id, branch = code, stage = stage, index = index, effects = entry.effects, rule = entry.rule }
-		)
+		table.insert(nodes, {
+			id = id,
+			branch = code,
+			stage = stage,
+			index = index,
+			effects = entry.effects,
+			rule = entry.rule,
+			rules = entry.rules,
+			milestone = entry.milestone,
+		})
 	end
 	return nodes
 end
@@ -142,84 +151,94 @@ local function add(nodes: { SkillNodeSpec })
 	end
 end
 
--- Accueil et guichet (ARBRE §2.3). Effets « encaissement » : guichet seulement (scope "Tickets").
+-- Arbre v2 (DEC-074, DEC-080 ; docs/design/ARBRE_COMPETENCES_XP.md v2 §2.3, lot 1 : Accueil, Remontées, Services,
+-- Pistes). Les identifiants (ACC_01…) sont SAUVEGARDÉS : seuls leurs effets changent (même coût en ❄, chaîne dans le
+-- même ordre ; un profil v1 garde toutes ses compétences, sans remboursement ni perte : docs/TechnicalArchitecture.md
+-- « Arbre v2, lot 1 »). Objet visible de chaque compétence : Config/SkillVisuals (Services/SkillVisualService).
+
+-- Accueil et guichet. Effets « encaissement » : guichet seulement (scope "Tickets"). Arrivées de portée "Shuttle" :
+-- livrées par groupes par la navette (VisitorRules, SkillTreeRules.ArrivalsSplit). Totaux : arrivées +20 %, guichet
+-- +12 % + le saisonnier, patience +25 s.
 add(branch("ACC", {
-	k({ e("Arrivals", 0.02) }), -- 01 Bouche-à-oreille
-	k({ e("CounterPatience", 10) }), -- 02 Accueil chaleureux
-	k({ e("Arrivals", 0.03) }), -- 03 Navette du ski-club
-	k({ e("StaffSpeed", 0.04, "Tickets") }), -- 04 Monnaie préparée
-	k({ e("Arrivals", 0.02) }), -- 05 Affiches au col
-	k({ e("CounterPatience", 5) }), -- 06 Banc de la file
-	k({}, "WeekendBus"), -- SA Car du week-end (niv. 15)
-	k({ e("StaffSpeed", 0.04, "Tickets") }), -- 07 Forfaits à la journée
-	k({ e("Arrivals", 0.02) }), -- 08 Panneaux sur la route
-	k({ e("CounterPatience", 10) }), -- 09 Thé offert dans la file
-	k({ e("Arrivals", 0.03) }), -- 10 Office du tourisme
-	k({ e("StaffSpeed", 0.04, "Tickets") }), -- 11 Deuxième file
-	k({ e("Arrivals", 0.03) }), -- 12 Navette de la gare
-	k({ e("Arrivals", 0.03) }), -- 13 Accueil en plusieurs langues
-	k({ e("StaffSpeed", 0.04, "Tickets") }), -- 14 Bornes de forfaits
-	k({}, "NeverLeaves"), -- SB La file d'Émile (niv. 60)
+	k({ e("CounterPatience", 10) }), -- 01 Accueil chaleureux
+	k({ e("Arrivals", 0.02) }), -- 02 Affiches au col
+	k({ e("Arrivals", 0.06, "Shuttle") }, "ClubShuttle", MILESTONE), -- 03 ◆ Navette du ski-club
+	k({ e("StaffSpeed", 0.03, "Tickets") }), -- 04 Monnaie préparée
+	k({ e("CounterPatience", 10) }), -- 05 Thé offert dans la file
+	k({ e("CounterHelper", 0.30) }, nil, MILESTONE), -- 06 ◆ Le saisonnier (DEC-074 point 3)
+	k({}, "WeekendBus"), -- SA Car du week-end (niv. 10)
+	k({ e("Arrivals", 0.02) }), -- 07 Panneaux sur la route
+	k({ e("StaffSpeed", 0.03, "Tickets") }), -- 08 Forfaits à la journée
+	k({ e("Arrivals", 0.04, "Shuttle") }, nil, MILESTONE), -- 09 ◆ Office du tourisme
+	k({ e("StaffSpeed", 0.03, "Tickets") }), -- 10 Bornes de forfaits
+	k({ e("Arrivals", 0.02) }), -- 11 Accueil en plusieurs langues
+	k({ e("Arrivals", 0.04, "Shuttle") }, "TrainShuttle", MILESTONE), -- 12 ◆ Navette de la gare
+	k({ e("StaffSpeed", 0.03, "Tickets") }), -- 13 Deuxième file
+	k({ e("CounterPatience", 5) }), -- 14 Banc chauffé
+	k({}, "EmileBus", nil, { "NeverLeaves" }), -- SB Le car d'Émile (niv. 40) + la file d'Émile
 }))
 
--- Remontées.
+-- Remontées. La capacité vaut pour TOUTES les remontées (téléski et télésiège). Totaux : capacité +12 %, patience en
+-- file +30 s, remises −15 %, satisfaction +1, pannes −50 %.
 add(branch("REM", {
-	k({ e("LiftCapacity", 0.02) }), -- 01 Perches bien réglées
+	k({ e("LiftCapacity", 0.01) }), -- 01 Perches bien réglées
 	k({ e("LiftPatience", 10) }), -- 02 Musique au départ
-	k({ e("LiftUpgradeDiscount", 0.03) }), -- 03 Graissage régulier
-	k({ e("LiftCapacity", 0.03) }), -- 04 Pisteur au départ
+	k({ e("LiftCapacity", 0.03) }, nil, MILESTONE), -- 03 ◆ Pisteur au départ
+	k({ e("LiftUpgradeDiscount", 0.03) }), -- 04 Graissage régulier
 	k({ e("LiftPatience", 10) }), -- 05 Abri de file
-	k({ e("LiftCapacity", 0.02) }), -- 06 Câbles contrôlés
-	k({}, "SharedQueues"), -- SA Files partagées (niv. 20)
-	k({ e("LiftCapacity", 0.03) }), -- 07 Moteurs révisés
+	k({ e("LiftCapacity", 0.03) }, nil, MILESTONE), -- 06 ◆ Moteurs révisés
+	k({}, "SharedQueues"), -- SA Files partagées (niv. 14)
+	k({ e("LiftCapacity", 0.01) }), -- 07 Câbles contrôlés
 	k({ e("LiftUpgradeDiscount", 0.04) }), -- 08 Plans d'Émile
-	k({ e("LiftPatience", 10) }), -- 09 Gare chauffée d'Émile
+	k({ e("LiftCapacity", 0.02) }, nil, MILESTONE), -- 09 ◆ Commande électronique
 	k({ e("Satisfaction", 1) }), -- 10 Sièges rembourrés
-	k({ e("LiftCapacity", 0.04) }), -- 11 Commande électronique
-	k({ e("LiftUpgradeDiscount", 0.04) }), -- 12 Achats en gros
-	k({ e("LiftCapacity", 0.04) }), -- 13 Équipe de maintenance
+	k({ e("LiftUpgradeDiscount", 0.04) }), -- 11 Achats en gros
+	k({ e("LiftCapacity", 0.02), e("LiftRepairSpeed", 0.5) }, nil, MILESTONE), -- 12 ◆ Équipe de maintenance
+	k({ e("LiftPatience", 10) }), -- 13 Gare chauffée d'Émile
 	k({ e("LiftUpgradeDiscount", 0.04) }), -- 14 Pièces d'avance
-	k({}, "RushHour"), -- SB Heure de pointe (niv. 70) : +20 % temporaire
+	k({}, "RushHour"), -- SB Heure de pointe (niv. 50) : levier, +20 % pendant 60 s (temporaire)
 }))
 
--- Restauration et petits endroits.
+-- Restauration et petits endroits. Totaux identiques à la v1 : buvette +11 points, petits endroits +7, pack +3,
+-- prix +5 % / +2 % / +3 %, remises −15 %.
 add(branch("SER", {
 	k({ e("BarShare", 2) }), -- 01 Chocolat bien chaud
 	k({ e("RentalPrice", 0.02) }), -- 02 Skis bien fartés
-	k({ e("SmallShare", 2) }), -- 03 Casiers bien rangés
+	k({ e("BarShare", 3) }, nil, MILESTONE), -- 03 ◆ Terrasse au soleil
 	k({ e("BarPrice", 0.02) }), -- 04 Crêpes au sucre
-	k({ e("BarShare", 2) }), -- 05 Terrasse au soleil
-	k({ e("ServiceUpgradeDiscount", 0.05) }), -- 06 Fournisseurs de la vallée
-	k({ e("BarShare", 5) }, "DishOfTheDay"), -- SA Plat du jour (niv. 30)
-	k({ e("SmallShare", 2) }), -- 07 Photo souvenir
+	k({ e("SmallShare", 2) }), -- 05 Casiers bien rangés
+	k({ e("SmallShare", 3) }, nil, MILESTONE), -- 06 ◆ Photo souvenir
+	k({ e("BarShare", 5) }, "DishOfTheDay"), -- SA Plat du jour (niv. 14)
+	k({ e("ServiceUpgradeDiscount", 0.05) }), -- 07 Fournisseurs de la vallée
 	k({ e("RentalPackShare", 3) }), -- 08 Pack casque et bâtons
-	k({ e("BarPrice", 0.03) }), -- 09 Vin chaud maison
-	k({ e("BarShare", 2) }), -- 10 Banc chauffant
+	k({ e("BarPrice", 0.03) }, nil, MILESTONE), -- 09 ◆ Vin chaud maison
+	k({ e("BarShare", 1) }), -- 10 Banc chauffant
 	k({ e("ServiceUpgradeDiscount", 0.05) }), -- 11 Remises fournisseurs
-	k({ e("SmallShare", 3) }), -- 12 Luge du soir
-	k({ e("SmallPrice", 0.03) }), -- 13 Recettes d'Émile
+	k({ e("SmallPrice", 0.03) }, nil, MILESTONE), -- 12 ◆ Luge du soir
+	k({ e("SmallShare", 2) }), -- 13 Recettes d'Émile
 	k({ e("ServiceUpgradeDiscount", 0.05) }), -- 14 Achats groupés
-	k({}, "TerraceService"), -- SB Service en terrasse (niv. 90)
+	k({}, "TerraceService"), -- SB Service en terrasse (niv. 70)
 }))
 
--- Pistes et neige. PIS_SB : repli +3 % d'arrivées sans cycle jour-nuit (scope "NoDayCycle", compté dans le plafond).
+-- Pistes et neige. Totaux : note des pistes +5, usure −30 %, dameuse +20 %, arrivées +4 %, satisfaction +1. PIS_SB :
+-- le repli v1 « +3 % sans cycle jour-nuit » est retiré (le cycle existe) ; la nocturne est une règle (NightSkiing).
 add(branch("PIS", {
 	k({ e("SlopeNote", 1) }), -- 01 Balisage soigné
 	k({ e("SnowWear", 0.05) }), -- 02 Neige tassée
-	k({ e("GroomerSpeed", 0.05) }), -- 03 Dameuse rodée
+	k({ e("GroomerSpeed", 0.10) }, nil, MILESTONE), -- 03 ◆ Dameuse rodée
 	k({ e("Arrivals", 0.02) }), -- 04 Pistes damées
 	k({ e("SlopeNote", 1) }), -- 05 Filets et matelas
-	k({ e("SnowWear", 0.05) }), -- 06 Neige du matin
-	k({}, "ArtificialSnow"), -- SA Neige de culture (niv. 25)
+	k({ e("SnowWear", 0.10) }, nil, MILESTONE), -- 06 ◆ Canons d'appoint
+	k({}, "ArtificialSnow"), -- SA Neige de culture (niv. 16)
 	k({ e("GroomerSpeed", 0.05) }), -- 07 Dameuse chauffée
 	k({ e("SlopeNote", 1) }), -- 08 Pistes élargies
-	k({ e("SnowWear", 0.05) }), -- 09 Canons d'appoint
-	k({ e("Arrivals", 0.02) }), -- 10 Panorama noté
-	k({ e("SlopeNote", 1) }), -- 11 Bosses sculptées
-	k({ e("GroomerSpeed", 0.10) }), -- 12 Dameuse à treuil
-	k({ e("SnowWear", 0.10) }), -- 13 Neige d'altitude
-	k({ e("SnowWear", 0.05) }), -- 14 Canons sur les crêtes
-	k({ e("Arrivals", 0.03, "NoDayCycle") }, "NightSkiing"), -- SB Ski de nuit (niv. 80)
+	k({ e("Arrivals", 0.02), e("SlopeNote", 1) }, nil, MILESTONE), -- 09 ◆ Panorama noté
+	k({ e("SnowWear", 0.05) }), -- 10 Neige du matin
+	k({ e("GroomerSpeed", 0.05) }), -- 11 Dameuse à treuil
+	k({ e("SnowWear", 0.10) }, nil, MILESTONE), -- 12 ◆ Canons sur les crêtes
+	k({ e("SlopeNote", 1) }), -- 13 Bosses sculptées
+	k({ e("Satisfaction", 1) }), -- 14 Pisteur-secouriste
+	k({}, "NightSkiing"), -- SB Ski de nuit (niv. 50) : nocturnes, +20 % d'arrivées la nuit
 }))
 
 -- Équipe. « Patience à tous les postes » : scope "AllPosts".
@@ -381,14 +400,16 @@ local EconomyProgression: ProgressionConfig = {
 		BranchOpenLevel = { ACC = 3, REM = 5, SER = 7, PIS = 10, EQU = 13, EVE = 16, REP = 20, VIL = 0 },
 		VillageAvailable = false,
 		StageLevel = { II = 10, III = 30 },
+		-- v2 (DEC-074, DEC-080 ; ARBRE §3.7), tout le tableau d'un coup (v1 : 15/60 · 20/70 · 30/90 · 25/80 · 35/100 ·
+		-- 40/110 · 45/120). Signatures B : niveaux ronds (2 ❄ ce niveau-là). Village inchangé.
 		SignatureLevel = {
-			ACC = { 15, 60 },
-			REM = { 20, 70 },
-			PIS = { 25, 80 },
-			SER = { 30, 90 },
-			EQU = { 35, 100 },
-			EVE = { 40, 110 },
-			REP = { 45, 120 },
+			ACC = { 10, 40 },
+			REM = { 14, 50 },
+			PIS = { 16, 50 },
+			SER = { 14, 70 },
+			EQU = { 18, 60 },
+			EVE = { 22, 60 },
+			REP = { 26, 70 },
 			VIL = { 50, 130 },
 		},
 		Cost = { Stage = 1, Signature = 2, Mastery = 1 },
@@ -430,6 +451,26 @@ local EconomyProgression: ProgressionConfig = {
 			VillageSatisfaction = 3,
 			VillagePartySatisfaction = 2,
 			VillageBeauty = 0.10,
+			-- v2 (DEC-074, ARBRE §2.2) : chiffres nouveaux du lot 1.
+			CounterHelper = 0.30, -- le saisonnier : 0,30 caissier au plus
+			LiftRepairSpeed = 0.50, -- pannes réparées 2 fois plus vite au plus (durée × 0,5)
+		},
+		-- v2 (ARBRE §2.3 bis, §3.7) : signatures B du lot 1, navettes, car du week-end. Hors plafonds permanents, bornés
+		-- ici ; aucun ne verse d'argent ni d'XP, la Fête reste ×2 (assertions en fin de fichier).
+		SignatureRules = {
+			Shuttle = { MinGroup = 3, IntervalSeconds = 120 },
+			WeekendBus = { Skiers = 10, IntervalSeconds = 600 },
+			EmileBus = { Skiers = 30, CooldownSeconds = 480, DelaySeconds = 15 },
+			RushHour = {
+				Bonus = 0.20,
+				DurationSeconds = 60,
+				RestSeconds = 240,
+				AutoQueue = 12,
+				AutoAfterSeconds = 30,
+				AutoDurationSeconds = 40,
+			},
+			TerraceService = { ServeAtOnce = 2, QueueWaitSeconds = 20, QueueSalesPerMinute = 12, BaseSharePoints = 30 },
+			NightSkiing = { NightArrivals = 0.20 },
 		},
 		Nodes = NODES,
 	},
@@ -1564,6 +1605,27 @@ do
 			assert(effect.amount > 0 and effect.amount == effect.amount, `[Config.EconomyProgression] {node.id} effet`)
 		end
 	end
+	-- v2 (ARBRE §2.3 bis) : signatures B bornées ; le levier ne dépasse pas le plafond temporaire de +20 %, la recharge
+	-- du car d'Émile couvre au moins son délai, les ventes du serveur restent bornées (D11 : jamais d'argent direct).
+	local sig = p.Tree.SignatureRules
+	assert(
+		sig.RushHour.Bonus > 0 and sig.RushHour.Bonus <= 0.20,
+		"[Config.EconomyProgression] Heure de pointe <= +20 %"
+	)
+	assert(
+		sig.RushHour.AutoDurationSeconds <= sig.RushHour.DurationSeconds and sig.RushHour.RestSeconds > 0,
+		"[Config.EconomyProgression] levier : Marcel <= joueur, repos > 0"
+	)
+	assert(
+		isPositiveInteger(sig.EmileBus.Skiers) and sig.EmileBus.CooldownSeconds > sig.EmileBus.DelaySeconds,
+		"[Config.EconomyProgression] car d'Émile"
+	)
+	assert(
+		isPositiveInteger(sig.TerraceService.QueueSalesPerMinute) and sig.TerraceService.ServeAtOnce <= 2,
+		"[Config.EconomyProgression] service en terrasse borné"
+	)
+	assert(sig.NightSkiing.NightArrivals <= 0.20, "[Config.EconomyProgression] nocturne <= +20 %")
+	assert(sig.Shuttle.MinGroup >= 1 and sig.Shuttle.IntervalSeconds > 0, "[Config.EconomyProgression] navettes")
 	assert(#p.Daily.Days == 7, "[Config.EconomyProgression] cadeau du jour : 7 jours")
 	for index, day in p.Daily.Days do
 		assert(day.day == index, "[Config.EconomyProgression] Daily.Days dans l'ordre")
