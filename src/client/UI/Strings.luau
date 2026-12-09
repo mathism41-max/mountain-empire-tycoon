@@ -4664,14 +4664,14 @@ Strings.Quarter = deepFreeze({
 Strings.Equip = deepFreeze({
 	Items = {
 		Hand = { Name = "Mains libres", Equip = "Mains libres", Unequip = "Mains libres" },
-		Skis = { Name = "Skis d'Émile", Equip = "Chausser", Unequip = "Déchausser" },
+		Skis = { Name = "Skis de Steve", Equip = "Chausser", Unequip = "Déchausser" },
 	},
 	Worn = "Skis chaussés",
 	Removed = "Skis déchaussés : tu marches",
 	English = { -- traduction future (non affichée)
 		Items = {
 			Hand = { Name = "Free hands", Equip = "Free hands", Unequip = "Free hands" },
-			Skis = { Name = "Émile's skis", Equip = "Put on", Unequip = "Take off" },
+			Skis = { Name = "Steve's skis", Equip = "Put on", Unequip = "Take off" },
 		},
 		Worn = "Skis on",
 		Removed = "Skis off: you're walking",
