@@ -1,6 +1,6 @@
 # Niveaux des commerces du village : café, restaurant, 3 boutiques (plan Ultra U2)
 
-Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (Config, sauvegarde, plaques), art-blender-artist (kits et modèles), ui-ux (plaques, fiches) · Dernière mise à jour : 2026-12-09 · Statut : **v0.1, PROPOSITION** (prix et effets simulés ; rien n'est codé). Points « à valider par Mathis » au §7.
+Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (Config, sauvegarde, plaques), art-blender-artist (kits et modèles), ui-ux (plaques, fiches) · Dernière mise à jour : 2026-12-09 · Statut : **v0.1.1, validée par le créateur (DEC-087)**, codée (statut *généré*, rien n'est vérifié en jeu). v0.1.1 (2026-12-09, relecture QA M2) : §1.4 corrigé (le palier Superbe du village demande aussi 75 de beauté) ; valeurs des 12 plaques inchangées.
 
 Cadre : D11 (argent payé par les clients), DEC-043 (rythme rapide et constant), DEC-060 (grands bâtiments en étapes, chaque étape rapporte), DEC-066 (école et hôtel niv. 2 : même logique), DEC-068 / DEC-070 (village regroupé, Embellir), DEC-084 (kits réutilisables, priorité au village), `VILLAGE.md` (25 plaques, commerces « part × prix »), `CONTENU_V1.md` §3.6 (agrandissements de l'école et de l'hôtel), `BEAUTE_QUI_RAPPORTE.md` (beauté du village).
 Simulation : `py -I -X utf8 tools/validation/economy_village_levels_sim.py` → **« TOUS LES CONTRÔLES PASSENT » (11 contrôles), exécutée localement le 2026-12-09.**
@@ -19,7 +19,7 @@ Simulation : `py -I -X utf8 tools/validation/economy_village_levels_sim.py` → 
 1. **Déblocage** : la plaque d'un niveau apparaît devant le commerce quand le N-ième client est accueilli **et** que le niveau d'avant du même commerce est fini (2e étape comprise). Avant : plaque grise « 45 000 clients ».
 2. **Étapes** : le niveau 3 du café et du restaurant se fait en 2 étapes (DEC-060) ; la 1re étape donne **la moitié** du gain du niveau (règle 4 du village : chaque étape rapporte). Échafaudage entre les deux.
 3. **Effet** : la part et le prix du niveau **remplacent** ceux d'avant. Vente déterministe à l'encaissement (même compteur que les commerces du village, `VillageShopSales`), Fête × 2, station fermée : rien. Aucun revenu par seconde, aucun multiplicateur (D11).
-4. **Beauté** : +5 au lieu « Village » par plaque. Le **1er commerce au niveau 2** ouvre le palier Superbe du village, le **1er au niveau 3** le palier Carte postale (`BEAUTE_QUI_RAPPORTE.md` §2.1, si Mathis valide).
+4. **Beauté** : +5 au lieu « Village » par plaque. Le palier **Superbe** du village demande **75 de beauté et un commerce au niveau 2** ; **Carte postale**, **100 de beauté et un commerce au niveau 3** (`BEAUTE_QUI_RAPPORTE.md` §2.1 et §2.6). Le village fini vaut 50 (10 plaques à +5) : Superbe arrive au 5e niveau acheté (central **7 h 34**), Carte postale au 10e (**8 h 29**), au plus tard au 12e. (v0.1 disait « le 1er commerce au niveau 2 ouvre Superbe » : faux sans la beauté, relecture QA M2.)
 5. **Comme le reste du village** : ni démolition ni remboursement ; déplacer un grand bâtiment reste gratuit (le niveau suit) ; XP d'un « niveau de bâtiment » (30 % du niveau en cours, ARBRE §1.2, une fois par niveau).
 6. **Plaque** : même dalle que le village (8 × 8), nom, prix, effet en clair : « Café : terrasse chauffée · 1 500 € · 30 clients sur 100 · 2,50 € ».
 

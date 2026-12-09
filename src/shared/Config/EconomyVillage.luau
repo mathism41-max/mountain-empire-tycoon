@@ -114,6 +114,9 @@ end
 local RESCUE_PATIENCE_SECONDS = 10
 
 -- VILLAGE.md §3.1 (= PLATES de economy_village_sim.py, 2026-12-08, v1.1). Total 59 450 €.
+-- 2026-12-09 (relecture QA M2, BEAUTE_QUI_RAPPORTE v0.2 §2.6, tools/validation/economy_beauty_sim.py) : +5 de
+-- beauté aussi sur Station3, Resto2, Inn2, Rink2 et Inn3 : 10 plaques à +5, 50 au plus ; avec les 12 niveaux (+60),
+-- le village atteint 100 (Carte postale possible). Aucun autre effet changé.
 local PLATES: { VillagePlateSpec } = {
 	plate("Gate", "Gate", 1, 1, 15_000, "Build", { arrivalsPct = 2 }), -- 1 Porte du village
 	plate("Station1", "Station", 1, 3, 40_000, "Build", { arrivalsPct = 5 }), -- 2 Gare : quai et abri (A ou B)
@@ -128,18 +131,18 @@ local PLATES: { VillagePlateSpec } = {
 	plate("Shop2", "Shop2", 1, 1, 170_000, "Build", { shop = shop(20, 250) }), -- 11 Boutique (sport)
 	plate("XmasTree", "Tree", 1, 1, 180_000, "Step", { beauty = 5 }), -- 12 Grand sapin illuminé
 	plate("Resto1", "Resto", 1, 2, 210_000, "Build", { shop = shop(10, 400) }), -- 13 Restaurant (A ou B)
-	plate("Station3", "Station", 3, 3, 255_000, "Build", { arrivalsPct = 4 }), -- 14 Gare : horloge, 3e voiture
+	plate("Station3", "Station", 3, 3, 255_000, "Build", { arrivalsPct = 4, beauty = 5 }), -- 14 Gare : horloge, 3e voiture
 	plate("Lodge3", "Lodge3", 1, 1, 270_000, "Build", { arrivalsPct = 2 }), -- 15 Chalet d'hôtes 3
 	plate("Inn1", "Inn", 1, 3, 290_000, "Build", { arrivalsPct = 2 }), -- 16 Auberge : rez (A ou B)
 	plate("Bandstand", "Bandstand", 1, 1, 305_000, "Step", { beauty = 5, satisfaction = 1 }), -- 17 Kiosque
-	plate("Resto2", "Resto", 2, 2, 330_000, "Build", { shop = shop(20, 450) }), -- 18 Restaurant : terrasse
+	plate("Resto2", "Resto", 2, 2, 330_000, "Build", { shop = shop(20, 450), beauty = 5 }), -- 18 Restaurant : terrasse
 	plate("Shop3", "Shop3", 1, 1, 350_000, "Build", { shop = shop(20, 250) }), -- 19 Boutique (fromages)
-	plate("Inn2", "Inn", 2, 3, 390_000, "Build", { arrivalsPct = 3 }), -- 20 Auberge : étage et balcons
-	plate("Rink2", "Rink", 2, 2, 410_000, "Build", { shop = shop(20, 300), satisfaction = 1 }), -- 21 Chalet des patins
+	plate("Inn2", "Inn", 2, 3, 390_000, "Build", { arrivalsPct = 3, beauty = 5 }), -- 20 Auberge : étage et balcons
+	plate("Rink2", "Rink", 2, 2, 410_000, "Build", { shop = shop(20, 300), satisfaction = 1, beauty = 5 }), -- 21 Chalet des patins
 	plate("StreetLights", "Lights", 1, 1, 460_000, "Step", { beauty = 5 }), -- 22 Éclairage de la Grand-Rue
 	plate("Igloo1", "Igloo", 1, 2, 485_000, "Build", { arrivalsPct = 3 }), -- 23 Igloos (A ou B)
 	plate("Igloo2", "Igloo", 2, 2, 500_000, "Build", { beauty = 5, satisfaction = 1 }), -- 24 Bar de glace
-	plate("Inn3", "Inn", 3, 3, 525_000, "Build", { arrivalsPct = 4 }), -- 25 Auberge : toit (« Le village renaît »)
+	plate("Inn3", "Inn", 3, 3, 525_000, "Build", { arrivalsPct = 4, beauty = 5 }), -- 25 Auberge : toit (« Le village renaît »)
 }
 
 -- DEC-068 (VILLAGE_V2_ETOILES §3.2 = LOT_PRICES de economy_village_v2_sim.py) : prix = part de 30 % des recettes de
