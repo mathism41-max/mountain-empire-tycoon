@@ -42,3 +42,6 @@ Statuts : `généré`, `exécuté localement`, `importé dans Studio`, `vérifi�
 
 ## Rapport (10 lignes max)
 Résultat → fichiers → vérifications réelles → limites et actions manuelles → propositions pour le propriétaire (classées) → agents à solliciter.
+
+## Règle DEC-103 (créateur, 2026-12-09) : monde vivant et accueillant
+Pour chaque livrable, utilise les astuces du jeu vidéo actuel (particules, lumières, traces, sons, petites animations) pour que le monde paraisse réaliste et accueillant et que le joueur s'y sente bien, tout en restant arcade. Reste dans le budget PS5 et mobile (Art Bible §55.3) et respecte l'option « réduire les mouvements ».

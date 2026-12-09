@@ -78,3 +78,6 @@ Le code compile sans erreur d'analyse (luau-analyze/selene quand installés), re
 - Aucune suppression importante ou réécriture massive sans accord passé par le Studio Director.
 - Aucun secret, mot de passe ou clé API dans les fichiers ou les logs.
 - Aucune copie de scripts, modèles, cartes, interfaces ou sons d'autres jeux.
+
+## Règle DEC-103 (créateur, 2026-12-09) : monde vivant et accueillant
+Pour chaque livrable, utilise les astuces du jeu vidéo actuel (particules, lumières, traces, sons, petites animations) pour que le monde paraisse réaliste et accueillant et que le joueur s'y sente bien, tout en restant arcade. Reste dans le budget PS5 et mobile (Art Bible §55.3) et respecte l'option « réduire les mouvements ».

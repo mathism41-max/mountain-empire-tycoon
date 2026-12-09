@@ -119,3 +119,6 @@ Les kits d'assets réutilisables sont la méthode par défaut. Avant de modélis
 - **Priorité : agrandir et améliorer le village.**
 - Règles d'un kit : grille commune (même échelle, pivot au sol, points d'accroche alignés), palette de l'ART_BIBLE, variantes par palier (palier 1 en bois, DEC-077), une planche de présentation, une fiche d'import, et la liste des combinaisons possibles.
 - Réutiliser les mêmes maillages est la meilleure économie pour la PS5 : préférer 20 pièces combinées à 200 objets uniques.
+
+## Règle DEC-103 (créateur, 2026-12-09) : monde vivant et accueillant
+Pour chaque livrable, utilise les astuces du jeu vidéo actuel (particules, lumières, traces, sons, petites animations) pour que le monde paraisse réaliste et accueillant et que le joueur s'y sente bien, tout en restant arcade. Reste dans le budget PS5 et mobile (Art Bible §55.3) et respecte l'option « réduire les mouvements ».

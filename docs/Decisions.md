@@ -895,3 +895,8 @@ Le créateur garde 8 objets. Aucun ne sert en course.
   - Lead : particules devant la lame, traces derrière la fraise (texture ou bande posée sur la piste, qui reste un temps), lumières et gyrophares.
   - Le tout dans le budget PS5 de l'Art Bible §55.3.
 - **Planification.** À faire avec l'animation (DEC-099), après le télésiège animé.
+
+## DEC-103 — Règle générale : un monde vivant et accueillant (créateur, 2026-12-09 17:14 UTC)
+- **Règle.** Utiliser toutes les astuces du jeu vidéo d'aujourd'hui pour que le monde paraisse réaliste et accueillant, et que le joueur s'y sente bien, tout en restant arcade : particules, lumières, traces, sons, petites animations.
+- **Portée.** Elle vaut pour tout le projet et pour tous les agents (Art, programmeur, interface). Elle s'applique à chaque livrable.
+- **Limites.** Elle se fait toujours dans le budget PS5 et mobile (Art Bible §55.3) et avec l'option « réduire les mouvements ».
