@@ -1,5 +1,5 @@
 --!strict
--- GroomerKitController : pièces du kit de l'Art sur les dameuses (garées et en route), bande de stries derrière la dameuse en route, gerbe de neige et fumée, d'après les attributs Kit / Steps, BandStuds et Colors ; affichage seulement. Propriétaire : lead-luau-developer.
+-- GroomerKitController : pièces du kit de l'Art sur les dameuses (garées et en route), gerbe de neige et fumée, d'après les attributs Kit / Steps et Colors ; affichage seulement. Propriétaire : lead-luau-developer.
 --
 -- QA M2 (2026-12-09, arbitrage du Studio Director : C3 et C4 gardés) ; fiche docs/reports/import-groomer-kit-2026-12-09.md ;
 -- règles pures : Utilities/GroomerKitRules (pastilles -> pièces, groupes, ailes, bande, gerbe).
@@ -8,25 +8,24 @@
 --   dans l'attribut Steps du garage (ligne commune "Groomer", UpgradeService), couleurs dans son attribut Colors ;
 --   ailes repliées, gerbe et buée cachées. Relu toutes les SCAN_SECONDS (reconstruit seulement si la signature change).
 -- - Dameuse en route : GroomerController appelle AttachDriving(copie, modèle serveur) à la création de la copie lissée,
---   StepDriving à chaque image (après la pose), Detach avant de la détruire. Pastilles : attribut Kit ; largeur de la
---   bande : BandStuds ; couleurs : Colors (GroomerService). Ailes dépliées pendant le damage (L3, L4), gerbe quand la
+--   StepDriving à chaque image (après la pose), Detach avant de la détruire. Pastilles : attribut Kit ; couleurs :
+--   Colors (GroomerService). DEC-102 (2026-12-09) : la bande de stries (BandStuds, modèles Tracks_W*) est passée à
+--   Controllers/GroomerFxController (anneau de segments réutilisés, toutes largeurs, effacement lent). Ailes dépliées pendant le damage (L3, L4), gerbe quand la
 --   dameuse avance, fumée du V8 pendant la session, buée montrée puis effacée à la montée en cabine (C3).
 -- - Pose : `piece:PivotTo(<pivot de MET_Vehicle_Groomer_A dans cette dameuse>)` (contrat de la fiche ; pivot retrouvé
 --   depuis une pièce de la copie « Asset », referenceOf) ; pièces rangées dans le Model « MET_GroomerKit » de la
 --   dameuse : BuildingModels.ApplyColors y trouve les _Primary / _Accent (recolorées ici, et par tout ApplyColors
 --   ultérieur sur la dameuse).
--- - Modèles absents (pas encore importés) : aucune pièce, aucune erreur ; la bande de stries reste (bande simple de la
---   bonne largeur, matière neige, sans texture) tant que les modèles Tracks_W* manquent. Dameuse greybox (sans
---   « Asset ») : aucune pièce (le kit ne s'aligne que sur le modèle de l'Art), bande gardée.
--- - Réglages : « Traces dans la neige » (longueur de la bande, GroomerKitRules.SegmentsFor) ; effets d'action et mode
---   performance (gerbe en particules, en maillage ou rien, GroomerKitRules.SprayStyle).
+-- - Modèles absents (pas encore importés) : aucune pièce, aucune erreur. Dameuse greybox (sans « Asset ») : aucune
+--   pièce (le kit ne s'aligne que sur le modèle de l'Art).
+-- - Réglages : effets d'action et mode performance (gerbe en particules, en maillage ou rien,
+--   GroomerKitRules.SprayStyle).
 --
 -- API (GroomerController) :
 --   GroomerKitController.AttachDriving(copy: Model, source: Model)
 --   GroomerKitController.StepDriving(copy: Model, source: Model, dt: number)
 --   GroomerKitController.Detach(copy: Model)
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
@@ -68,18 +67,14 @@ type Kit = {
 	sprayOn: boolean?,
 }
 
-type Band = { width: number, model: string?, segments: { Instance }, last: Vector3? }
-
-type Driving = { kit: Kit, band: Band?, lastPos: Vector3?, speed: number, smokeOn: boolean? }
+type Driving = { kit: Kit, lastPos: Vector3?, speed: number, smokeOn: boolean? }
 
 local BATTR = ClientContract.BuildingAttributes
 local GATTR = ClientContract.GroomerAttributes
-local SETTINGS_ENUMS = SettingsRules.Enums
 
 local GARAGE_KIND = "Groomer"
 local PARKED_NAME = "Groomer" -- dameuse garée, enfant du garage (BuildingModels.Create)
 local REFERENCE_NAME = "Asset" -- copie de MET_Vehicle_Groomer_A dans la dameuse (BuildingModels.CreateGroomer)
-local BANDS_FOLDER = "MET_GroomerBands"
 local SCAN_SECONDS = 1.5
 local FOLD_SECONDS = 0.8 -- ailes qui se déplient / se replient
 local SNOW_COLOR = Color3.fromHex("F4F7FB")
@@ -90,7 +85,6 @@ local GroomerKitController = {}
 
 local parked: { [Model]: Kit } = setmetatable({}, { __mode = "k" }) :: any
 local driving: { [Model]: Driving } = {}
-local segmentLimit = GroomerKitRules.SegmentsFor(nil)
 local sprayStyle: GroomerKitRules.SprayStyle = "Particles"
 
 -- ===== Réglages =====
@@ -101,10 +95,6 @@ local function readSettings()
 		return
 	end
 	local s = settings :: any
-	local graphics = if s.perf
-		then SettingsRules.PresetGraphics(SETTINGS_ENUMS.Preset.Low, s.graphics)
-		else SettingsRules.PresetGraphics(s.preset, s.graphics)
-	segmentLimit = GroomerKitRules.SegmentsFor((graphics or s.graphics).tracks)
 	sprayStyle = GroomerKitRules.SprayStyle(s.comfort.visualEffects, s.perf)
 end
 
@@ -385,106 +375,6 @@ local function scanParked()
 	end
 end
 
--- ===== Bande de stries =====
-
-local function bandsFolder(): Folder
-	local folder = Workspace:FindFirstChild(BANDS_FOLDER)
-	if folder and folder:IsA("Folder") then
-		return folder
-	end
-	local created = Instance.new("Folder")
-	created.Name = BANDS_FOLDER
-	created.Parent = Workspace
-	return created
-end
-
-local function groundAt(center: Vector3, up: Vector3): (Vector3, Vector3)
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	local ignore: { Instance } = { bandsFolder() }
-	if Workspace.CurrentCamera then
-		table.insert(ignore, Workspace.CurrentCamera)
-	end
-	for _, other in Players:GetPlayers() do
-		if other.Character then
-			table.insert(ignore, other.Character)
-		end
-	end
-	params.FilterDescendantsInstances = ignore
-	local hit = Workspace:Raycast(center + up * 6, -up * 14, params)
-	if hit then
-		return hit.Position, hit.Normal
-	end
-	return center, up
-end
-
-local function placeSegment(band: Band, from: Vector3, to: Vector3, up: Vector3)
-	local length = (to - from).Magnitude
-	if length < 1e-3 then
-		return
-	end
-	local ground, normal = groundAt((from + to) / 2, up)
-	local along = (to - from) / length
-	local flat = along - normal * along:Dot(normal)
-	if flat.Magnitude < 1e-3 then
-		return
-	end
-	local frame = CFrame.lookAt(ground + normal * 0.05, ground + normal * 0.05 + flat.Unit, normal)
-	local asset = if band.model then findAsset(band.model) else nil
-	local segment: Instance
-	if asset then
-		local copy = asset:Clone()
-		prepare(copy)
-		copy:PivotTo(frame)
-		segment = copy
-	else
-		-- Repli (modèles Tracks_W* pas encore importés) : bande simple de la bonne largeur, matière neige.
-		local part = Instance.new("Part")
-		part.Name = "MET_GroomerBand"
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.CastShadow = false
-		part.Material = Enum.Material.Snow
-		part.Color = SNOW_COLOR
-		part.TopSurface = Enum.SurfaceType.Smooth
-		part.BottomSurface = Enum.SurfaceType.Smooth
-		part.Size = Vector3.new(band.width, GroomerKitRules.SegmentThickness, length)
-		part.CFrame = frame * CFrame.new(0, GroomerKitRules.SegmentThickness / 2 - 0.04, 0)
-		segment = part
-	end
-	segment.Parent = bandsFolder()
-	table.insert(band.segments, segment)
-	while #band.segments > segmentLimit do
-		local oldest = table.remove(band.segments, 1)
-		if oldest then
-			oldest:Destroy()
-		end
-	end
-end
-
-local function fadeOut(segments: { Instance })
-	local info = TweenInfo.new(GroomerKitRules.BandFadeSeconds, Enum.EasingStyle.Linear)
-	for _, segment in segments do
-		local parts: { BasePart } = {}
-		if segment:IsA("BasePart") then
-			table.insert(parts, segment)
-		end
-		for _, d in segment:GetDescendants() do
-			if d:IsA("BasePart") then
-				table.insert(parts, d)
-			end
-		end
-		for _, part in parts do
-			TweenService:Create(part, info, { Transparency = 1 }):Play()
-		end
-		task.delay(GroomerKitRules.BandFadeSeconds + 0.2, function()
-			segment:Destroy()
-		end)
-	end
-end
-
 -- ===== Dameuse en route =====
 
 function GroomerKitController.AttachDriving(copy: Model, source: Model)
@@ -494,12 +384,8 @@ function GroomerKitController.AttachDriving(copy: Model, source: Model)
 	local names = GroomerKitRules.PieceNames(levels)
 	local signature = GroomerKitRules.Signature(levels, colors, "Driving", anyAsset(names))
 	local kit = buildKit(copy, levels, colors, signature, true)
-	local width = GroomerKitRules.BandWidth(source:GetAttribute(GATTR.BandStuds))
 	local entry: Driving = {
 		kit = kit,
-		band = if width
-			then { width = width, model = GroomerKitRules.BandModel(width), segments = {}, last = nil }
-			else nil,
 		lastPos = nil,
 		speed = 0,
 		smokeOn = nil,
@@ -543,21 +429,6 @@ function GroomerKitController.StepDriving(copy: Model, source: Model, dt: number
 			emitter.Enabled = smoke
 		end
 	end
-	local band = entry.band
-	if band then
-		if grooming then
-			local rear = (pivot * CFrame.new(0, 0, GroomerKitRules.RearOffset)).Position
-			local last = band.last
-			if last == nil then
-				band.last = rear
-			elseif (rear - last).Magnitude >= GroomerKitRules.SegmentLength then
-				placeSegment(band, last, rear, pivot.UpVector)
-				band.last = rear
-			end
-		else
-			band.last = nil -- transfert ou fin : aucune bande à travers le transfert
-		end
-	end
 end
 
 function GroomerKitController.Detach(copy: Model)
@@ -566,10 +437,6 @@ function GroomerKitController.Detach(copy: Model)
 		return
 	end
 	driving[copy] = nil
-	if entry.band and #entry.band.segments > 0 then
-		fadeOut(entry.band.segments)
-		entry.band.segments = {}
-	end
 	for _, emitter in entry.kit.sprayEmitters do
 		emitter.Enabled = false
 	end
