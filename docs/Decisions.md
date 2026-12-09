@@ -833,3 +833,16 @@ Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **u
 - **Radio.** C'est un objet de coffre, et non un achat Robux. Quand on l'obtient, elle augmente ce que les clients paient dans la station. C'est le premier objet de coffre qui touche l'argent ; l'économie (game-economy-designer) fixe la valeur avec les simulateurs.
 - **Reporté aux mises à jour.** Téléportation rapide, pass de saison, packs d'événement.
 - **À faire.** L'économie revoit le plafond des primes (`BonusCap` 35 %) et les documents qui citent D11 et DEC-091 comme interdits. Le Studio signale tout autre conflit au créateur.
+
+### DEC-100 : impacts de boule de neige et visiteurs touchés (créateur, 2026-12-09 16:35 UTC)
+- **Impacts validés.** Quatre impacts sont retenus :
+  - « POF ! » (Commun) ;
+  - Bonhomme de neige (Épique) ;
+  - Statue de glace (Légendaire) ;
+  - Mini-avalanche (Mythique).
+
+  Ils sont purement visuels : un joueur touché n'est jamais bloqué plus de 2 s. Ils marchent aussi sur les visiteurs (PNJ).
+- **Visiteur touché par une boule.** Il donne un petit pourboire et dit une phrase drôle au-dessus de sa tête, par exemple « Ouf, ça fait du bien ! ».
+  - Les répliques sont écrites par narrative-designer, une vingtaine environ, et les textes à l'écran sont faits par ui-ux.
+  - Garde-fous proposés par le Studio, à simuler par l'économie : un pourboire au plus par visiteur toutes les 5 min, quelques secondes de revenu chacun, avec un plafond par heure. Cela évite de vider la station à coups de boules.
+  - La réplique s'affiche même sans pourboire.
