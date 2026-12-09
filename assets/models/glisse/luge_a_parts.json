@@ -1,0 +1,57 @@
+{
+ "name": "MET_Glisse_Luge_A",
+ "triangles": 1192,
+ "parts": {
+  "MET_Glisse_Luge_A_Anchor": 8,
+  "MET_Glisse_Luge_A_Iron": 224,
+  "MET_Glisse_Luge_A_Primary": 484,
+  "MET_Glisse_Luge_A_Rope": 224,
+  "MET_Glisse_Luge_A_Secondary": 252
+ },
+ "size_studio": [
+  1.42,
+  1.52,
+  4.5
+ ],
+ "markers": {
+  "Seat": [
+   0.0,
+   1.14,
+   0.4
+  ],
+  "Runner_FL": [
+   -0.62,
+   0.0,
+   -0.95
+  ],
+  "Runner_FR": [
+   0.62,
+   0.0,
+   -0.95
+  ],
+  "Runner_BL": [
+   -0.62,
+   0.0,
+   1.7
+  ],
+  "Runner_BR": [
+   0.62,
+   0.0,
+   1.7
+  ],
+  "Rope": [
+   0.0,
+   0.05,
+   -2.22
+  ],
+  "Trail": [
+   0.0,
+   0.05,
+   1.85
+  ]
+ },
+ "colliders": [
+  "Hull"
+ ],
+ "date": "2026-12-09"
+}

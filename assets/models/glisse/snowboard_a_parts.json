@@ -1,0 +1,50 @@
+{
+ "name": "MET_Glisse_Snowboard_A",
+ "triangles": 1360,
+ "parts": {
+  "MET_Glisse_Snowboard_A_Anchor": 8,
+  "MET_Glisse_Snowboard_A_BoardBase": 228,
+  "MET_Glisse_Snowboard_A_BoardTop": 224,
+  "MET_Glisse_Snowboard_A_Brass": 128,
+  "MET_Glisse_Snowboard_A_Iron": 340,
+  "MET_Glisse_Snowboard_A_LeatherDark": 208,
+  "MET_Glisse_Snowboard_A_Light": 104,
+  "MET_Glisse_Snowboard_A_WoodLight": 120
+ },
+ "size_studio": [
+  1.22,
+  0.96,
+  5.35
+ ],
+ "markers": {
+  "Seat": [
+   0.0,
+   0.06,
+   0.0
+  ],
+  "Foot_Front": [
+   0.0,
+   0.12,
+   -0.93
+  ],
+  "Foot_Back": [
+   0.0,
+   0.12,
+   0.93
+  ],
+  "Nose": [
+   0.0,
+   0.12,
+   -2.6
+  ],
+  "Trail": [
+   0.0,
+   0.05,
+   2.4
+  ]
+ },
+ "colliders": [
+  "Board"
+ ],
+ "date": "2026-12-09"
+}
