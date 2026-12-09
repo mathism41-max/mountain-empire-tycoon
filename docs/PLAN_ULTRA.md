@@ -130,7 +130,7 @@ Légende : **h** = heures de travail des agents (toutes personnes confondues). L
 
 | Tâche | Agent | Parallèle |
 |---|---|---|
-| **PNJ en avatars Roblox** (R15, tenues de ski variées), **moins nombreux mais avec des routines d'animation**, monde qui reste vivant (DEC-073). **Moniteur de ski** habillé d après la planche 117 avec des vêtements du catalogue Roblox (DEC-079) | Lead + Art | A, C |
+| **PNJ en avatars Roblox** (R15, tenues de ski variées), **moins nombreux mais avec des routines d'animation**, monde qui reste vivant (DEC-073). Tenues d après les planches 117 à 130b (122-123 : guides des animations des clients et de Léa ; 124b : mécanicien des pannes). **Moniteur de ski** habillé d après la planche 117 avec des vêtements du catalogue Roblox (DEC-079) | Lead + Art | A, C |
 | **Animations** : les 30 animations satisfaisantes (liste validée le 8/12 + ajouts Gemini), animations des PNJ (faire la queue, s'asseoir, applaudir, tomber dans la neige, se réchauffer…), via les outils gratuits de Roblox (Animation Editor, `generate_animation` de Studio si disponible) | Art + ui-ux (animations d'interface) | C, B |
 | **RP du guichet** (storyboard Gemini tâche 6, passable) | Lead + ui-ux | A, B |
 | **Pannes + cinématiques RP de réparation** (5 types, point 4) | Narrative (scénarios) puis Lead | D, A |
