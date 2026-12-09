@@ -1004,7 +1004,7 @@ Apparence seulement (sauf le lagopède, point 15). 14 objets de mobilier, façad
 | Nom affiché | id | Catégorie | Ce qu'on voit | Ce qu'il fait | Emplacement |
 |---|---|---|---|---|---|
 | Lagopède des neiges | `PalPtarmigan` | Compagnon | petit oiseau blanc qui trottine derrière soi | **suit et réagit** (point 15) : se cache dans la neige quand la dameuse passe, sautille aux émotes | – |
-| Lagopède moucheté **(idée nouvelle)** | `PalPtarmiganGry` | Compagnon | même oiseau, plumage gris moucheté | idem | – |
+| Hermine | `PalStoat` | Compagnon | petite hermine blanche d'hiver, bout de queue noir (point 15 : « lagopède ou hermine ») | idem | – |
 | Banc de fonte | `BenchCastIron` | Décor | banc à pieds de fonte noire, lattes de mélèze | – | `Bench` |
 | Lampadaire à couronne | `LampCrown` | Décor | modélisé ; ramené à l'aspect Commun (laiton terne, sans scintillement) | – | `Lamp` |
 | Borne-lanterne **(idée nouvelle)** | `PathLightLantern` | Décor | petite lanterne de fer sur un piquet de bois | – | `PathLight` |
@@ -1131,7 +1131,7 @@ Apparence seulement, sauf la luge et la marmotte (point 15, question 3).
 
 | Nom affiché | id | Catégorie | Ce qu'on voit | **Capacité** (palier 4) | Emplacement |
 |---|---|---|---|---|---|
-| Esprit de l'aurore | `PalAuroraSpirit` | Compagnon | esprit de lumière aux couleurs d'aurore, en forme de lièvre variable (forme : idée nouvelle) | **emmène en un instant** (point 15) jusqu'à un ami du serveur ou jusqu'à l'objectif en cours (recharge 3 min) + capacités d'avant | – |
+| Esprit de l'aurore | `PalAuroraSpirit` | Compagnon | loup de lumière translucide aux couleurs d'aurore (forme choisie par l'Art : se lit mieux en petit) | **emmène en un instant** (point 15) jusqu'à un ami du serveur ou jusqu'à l'objectif en cours (recharge 3 min) + capacités d'avant | – |
 | Motoneige de l'aurore | `SnowmobileAurora` | Glisse | carrosserie nuit et givre, liseré `_Aurora`, ruban d'aurore dans la trace | **+25 %**, **Passager** et **Grimpe** (point 15) : remonte les pentes sans remontée | – |
 | Flèche de l'aurore | `AuroraSpire` | Monument | flèche de glace taillée d'où se déroule une aurore, carillon | **phare de l'aurore** : toi et tes amis revenez à la flèche en un instant depuis tout le massif (recharge 2 min) ; la nuit, l'aurore se voit de toute la vallée | `Monument` |
 | Cape de l'aurore | `CapeAurora` | Tenue | velours nuit, liseré `_Aurora`, étincelles | **vol plané** : en sautant d'une crête ou d'une bosse, on plane 6 s (chute ralentie) | – |

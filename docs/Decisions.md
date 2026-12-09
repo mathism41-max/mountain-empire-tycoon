@@ -731,3 +731,7 @@ Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **u
     - Autres choix de la narration (`docs/narrative/OBJETS_SECRETS_ET_EASTER_EGGS.md`) :
       - la chapelle de la Combe sur un replat du massif commun ; son modèle `MET_Landmark_Chapel_A` attend le « oui » du créateur pour l'import ;
       - la fenêtre du chamois va de 6 h à 8 h du jeu.
+26. Compagnons (Studio Director, 2026-12-09), d'après les modèles de l'Art et le point 15, qui laissait le choix « lagopède ou hermine » :
+    - le 2e compagnon Commun est l'**Hermine** (`PalStoat`), à la place du « lagopède moucheté », qui était une idée nouvelle ;
+    - l'**Esprit de l'aurore** prend la forme d'un **loup** de lumière translucide, plus lisible en petit qu'un lièvre.
+    - Liste v6 corrigée dans §17.
