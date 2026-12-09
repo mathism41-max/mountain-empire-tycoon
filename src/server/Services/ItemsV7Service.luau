@@ -28,8 +28,11 @@ local Shared = ReplicatedStorage.Shared
 local AuroraRules = require(Shared.Utilities.AuroraRules)
 local ClientContract = require(Shared.Types.ClientContract)
 local CollectionSave = require(Shared.Utilities.CollectionSave)
+local EconomyShop = require(Shared.Config.EconomyShop)
 local Features = require(Shared.Config.Features)
 local PotionRules = require(Shared.Utilities.PotionRules)
+local RenownTier = require(Shared.Utilities.RenownTier)
+local SpendRules = require(Shared.Utilities.SpendRules)
 
 local BagService = require(script.Parent.BagService)
 local CustomerSpend = require(script.Parent.CustomerSpend)
@@ -50,6 +53,7 @@ local ItemsV7Service = {}
 
 local sky: AuroraRules.SkyState = AuroraRules.NewSky()
 local refusals: { [string]: number } = {}
+local radioGrants = 0 -- radios données par la progression depuis le démarrage (DEC-107 C, diagnostic)
 
 local function count(reason: string)
 	refusals[reason] = (refusals[reason] or 0) + 1
@@ -95,9 +99,38 @@ local function setAttr(instance: Instance, name: string, value: any)
 	end
 end
 
+-- DEC-107 C : radio DONNÉE par la progression (palier de renommée Config/EconomyShop.Radio.GrantTier, calculé d'après
+-- les ouvreurs possédés : Utilities/RenownTier.TierOf). Une seule écriture : bit de possession (copie puis écriture),
+-- MarkDirty, attribut RadioGiftAt (célébration côté client). Un joueur qui la possède déjà (coffre d'avant DEC-107)
+-- la garde : rien n'est écrit. Drapeau ItemsV7 éteint : jamais appelée (Refresh sort avant).
+local function grantRadioIfDue(player: Player, collection: any)
+	local radioId = EconomyShop.Radio.ItemId
+	local owned = collection.owned
+	if typeof(owned) ~= "table" or owned[radioId] == true then
+		return
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or (profile.Data :: any).collection ~= collection then
+		return
+	end
+	if not SpendRules.RadioDue(false, RenownTier.TierOf(profile.Data)) then
+		return
+	end
+	local copy = table.clone(owned)
+	copy[radioId] = true
+	collection.owned = copy
+	PlayerDataService.MarkDirty(player)
+	radioGrants += 1
+	setAttr(player, PATTR.RadioGiftAt, os.time())
+	print(`[ItemsV7] {player.UserId} reçoit la radio de la station (palier {EconomyShop.Radio.GrantTier}, DEC-107 C)`)
+end
+
 function ItemsV7Service.Refresh(player: Player)
 	local on = FeatureGate.IsOn(FEATURE, player)
 	local collection = if on then collectionOf(player) else nil
+	if collection ~= nil then
+		grantRadioIfDue(player, collection)
+	end
 	if collection == nil then
 		for _, name in
 			{
@@ -268,6 +301,7 @@ function ItemsV7Service.Register(commands: Commands, resolvePlayer: (unknown) ->
 			return noPlayer(target)
 		end
 		local collection = collectionOf(player)
+		local profile = PlayerDataService.GetProfile(player)
 		return {
 			ok = true,
 			on = FeatureGate.IsOn(FEATURE, player),
@@ -278,6 +312,9 @@ function ItemsV7Service.Register(commands: Commands, resolvePlayer: (unknown) ->
 			now = os.time(),
 			cocoaCups = ItemsV7Service.CocoaCups(player),
 			radio = CustomerSpend.OwnsRadio(player),
+			radioGrantTier = EconomyShop.Radio.GrantTier,
+			renownTier = if profile then RenownTier.TierOf(profile.Data) else nil,
+			radioGrants = radioGrants,
 			spendPermanent = CustomerSpend.Permanent(player),
 			spendTemporary = CustomerSpend.Temporary(player),
 			refusals = ItemsV7Service.GetRefusals(),

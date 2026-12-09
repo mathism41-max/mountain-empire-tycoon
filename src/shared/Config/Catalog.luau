@@ -1,5 +1,5 @@
 --!strict
--- Catalog (Config) : catalogue v7 de la collection : 115 objets de coffre, 4 Limited, 3 objets secrets (identifiant, rareté, catégorie, emplacement, équipement, usage, capacité) et ORDRE FIGÉ de la sauvegarde (122 places). Propriétaire : lead-luau-developer (forme) ; liste : décision du créateur, valeurs : game-economy-designer.
+-- Catalog (Config) : catalogue v7 de la collection : 115 objets de coffre, 4 Limited, 3 objets secrets, 1 récompense de progression (radio, DEC-107 C) (identifiant, rareté, catégorie, emplacement, équipement, usage, capacité) et ORDRE FIGÉ de la sauvegarde (123 places). Propriétaire : lead-luau-developer (forme) ; liste : décision du créateur, valeurs : game-economy-designer.
 --
 -- Source : docs/design/COFFRES_V7.md (DEC-100 : aucun vêtement, 23 objets retirés et 31 ajoutés ; DEC-101 : radio et
 -- affiche, seules capacités d'argent ; réponses du créateur du 2026-12-09 17:31 UTC : cadre « éclipse » au carnaval).
@@ -174,9 +174,12 @@ local ITEMS: { CatalogItem } = table.freeze({
 	),
 	worn("SkisAuroraPaint", "Epic", "RideSkin", "SkinSkis", cap("StarTrail", 1, { duration = 60 })),
 	worn("ImpactSnowman", "Epic", "Impact", "Impact"),
-	-- Radio (§7, DEC-101, validée par le créateur 17:31 UTC) : +10 % sur ce que paient les clients, dès qu'on la possède
-	-- (valeur : Config/EconomyShop.Radio.ClientPct).
-	placed("RadioVintage", "Epic", "Decor", "SmallDecor", cap("ClientSpend", 1, { effectPct = 10 })),
+	-- DEC-107 C : la radio (RadioVintage) SORT des coffres (liste REWARDS ci-dessous, donnée par la progression). Sa place
+	-- d'Épique est tenue par un objet PROVISOIRE, à remplacer par un vrai objet Épique (économie, Art, ui-ux) : même
+	-- catégorie et même emplacement que la radio, capacité « point de rendez-vous » (comme BigFirLantern), aucun argent.
+	-- Identifiant limité à 16 caractères (Limits.CatalogIdMaxLength) : "EpicPlaceholdV7". Son rang dans l'ordre figé est
+	-- NEUF (123, ajouté à la fin) : le rang 69 de la radio n'est jamais réutilisé.
+	placed("EpicPlaceholdV7", "Epic", "Decor", "SmallDecor", cap("MeetPoint", 1)),
 	-- Affiche (§5.3, DEC-101) : +20 % de clients pendant 15 min (facteur sur la recette « Customer »).
 	bagged("PosterAdvert", "Epic", "Potion", "Consumable", cap("Affluence", 1, { effectPct = 20, duration = 900 })),
 	bagged("GearPogo", "Epic", "Gear", "Hold", cap("PogoJump", 1, { effectPct = 200, range = 22 })),
@@ -289,6 +292,16 @@ local SECRETS: { CatalogItem } = table.freeze({
 		cap("SnowGlobe", 4, { speedPct = 10, duration = 600, cooldown = 7_200, count = 5 })
 	),
 	gadget("SecretIceKey", "Divine", "Instant", cap("IceKey", 4, { count = 5 })),
+})
+
+-- ===== Récompenses de progression (DEC-107 C) : objets du catalogue donnés par le jeu, JAMAIS tirés en coffre =====
+-- Hors des coffres, de la vitrine, de l'atelier et des éclats (absents de ITEMS, donc de Config/EconomyShop.Items) ;
+-- présents dans BY_ID (possession, pose, capacité) et dans l'ordre figé à leur rang d'origine (un joueur qui possédait
+-- déjà la radio la garde : même bit). Don : Services/ItemsV7Service (palier Config/EconomyShop.Radio.GrantTier).
+local REWARDS: { CatalogItem } = table.freeze({
+	-- Radio (§7, DEC-101, validée par le créateur 17:31 UTC) : +10 % sur ce que paient les clients, dès qu'on la possède
+	-- (valeur : Config/EconomyShop.Radio.ClientPct). Rang 69 de l'ordre figé, gardé.
+	placed("RadioVintage", "Epic", "Decor", "SmallDecor", cap("ClientSpend", 1, { effectPct = 10 })),
 })
 
 -- ===== ORDRE FIGÉ v7 de la sauvegarde (COFFRES_V7 §11.1 ; ajouter À LA FIN seulement) =====
@@ -423,6 +436,8 @@ local ORDER: { string } = table.freeze({
 	"SecretLantern",
 	"SecretSnowGlobe",
 	"SecretIceKey",
+	-- 123 : DEC-107 C, objet Épique PROVISOIRE qui tient la place de la radio dans les coffres (la radio garde le 69).
+	"EpicPlaceholdV7",
 	-- Suite : objets exclusifs (chapitres, visiteurs légendaires, courses), Limited des années suivantes : ICI.
 })
 
@@ -433,7 +448,7 @@ for position, id in ORDER do
 end
 table.freeze(INDEX)
 local BY_ID: { [string]: CatalogItem } = {}
-for _, list in { ITEMS, SECRETS } do
+for _, list in { ITEMS, SECRETS, REWARDS } do
 	for _, entry in list do
 		BY_ID[entry.id] = entry
 	end
@@ -444,11 +459,18 @@ for _, entry in SECRETS do
 	SECRET_IDS[entry.id] = true
 end
 table.freeze(SECRET_IDS)
+local REWARD_IDS: { [string]: boolean } = {}
+for _, entry in REWARDS do
+	REWARD_IDS[entry.id] = true
+end
+table.freeze(REWARD_IDS)
 
 return table.freeze({
 	Items = ITEMS,
 	Secrets = SECRETS,
 	SecretIds = SECRET_IDS,
+	Rewards = REWARDS,
+	RewardIds = REWARD_IDS,
 	Order = ORDER,
 	Index = INDEX,
 	ById = BY_ID,

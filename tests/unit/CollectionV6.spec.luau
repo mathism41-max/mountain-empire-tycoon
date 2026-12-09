@@ -292,7 +292,14 @@ return function(test: TestKit.TestFn)
 		Equal(Catalog.Order[2], "PalStoat")
 		Equal(Catalog.Order[112], "LauncherAurora")
 		Equal(Catalog.Order[122], "SecretIceKey")
-		Equal(#Catalog.Order, 122)
+		-- DEC-107 C : la radio sort des coffres (récompense de progression, rang 69 gardé), son remplaçant provisoire
+		-- prend un rang NEUF à la fin.
+		Equal(Catalog.Order[69], "RadioVintage")
+		Equal(Catalog.Order[123], "EpicPlaceholdV7")
+		Equal(#Catalog.Order, 123)
+		for _, entry in Catalog.Rewards do
+			True(seen[entry.id] == true, `{entry.id} dans l'ordre figé`)
+		end
 	end)
 
 	test("LiveChecks.Catalog : la Config réelle passe ; chaque règle refuse une fiche fautive", function()

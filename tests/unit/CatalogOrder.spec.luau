@@ -43,11 +43,13 @@ local SNAPSHOT: { string } = {
 	"SkyAurora", "FrameAurora", "GearAuroraBoard", "LtdNoelLauncher",
 	"LtdNoelSleigh", "LtdCarnivalFloat", "LtdFrameEclipse", "SecretLantern",
 	"SecretSnowGlobe", "SecretIceKey",
+	-- 123 : DEC-107 C (objet Épique provisoire à la place de la radio dans les coffres ; la radio garde le 69).
+	"EpicPlaceholdV7",
 }
 
 return function(test: TestKit.TestFn)
 	test(
-		"ordre figé : les 122 premières places sont identiques à l'instantané (ajout à la fin seulement)",
+		"ordre figé : les 123 premières places sont identiques à l'instantané (ajout à la fin seulement)",
 		function()
 			True(#Catalog.Order >= #SNAPSHOT, `l'ordre a perdu des places : {#Catalog.Order} < {#SNAPSHOT}`)
 			for position, id in SNAPSHOT do

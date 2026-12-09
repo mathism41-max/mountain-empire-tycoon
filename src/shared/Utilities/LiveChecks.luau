@@ -183,7 +183,9 @@ function LiveChecks.Catalog(config: any?, catalog: any?): { string }
 	local problems: { string } = {}
 	local seenIds: { [string]: boolean } = {}
 	local counts: { [string]: number } = {}
-	local function visit(entry: any, secret: boolean)
+	-- `reward` (DEC-107 C) : récompense de progression (Catalog.Rewards), contrôlée comme un objet de coffre de sa rareté
+	-- mais jamais comptée dans ItemsPerRarity (elle n'est pas tirable) et jamais présente dans Items.
+	local function visit(entry: any, secret: boolean, reward: boolean?)
 		if not AlphaSave.IsCatalogId(entry.id) or seenIds[entry.id] then
 			table.insert(problems, `Items : objet invalide ou en double ({tostring(entry.id)})`)
 			return
@@ -192,7 +194,7 @@ function LiveChecks.Catalog(config: any?, catalog: any?): { string }
 		if k.Index[entry.id] == nil then
 			table.insert(problems, `{entry.id} : absent de l'ordre figé (Config/Catalog.Order)`)
 		end
-		if not secret and RANK[entry.rarity] ~= nil then
+		if not secret and not reward and RANK[entry.rarity] ~= nil then
 			counts[entry.rarity] = (counts[entry.rarity] or 0) + 1
 		end
 		checkItem(entry, secret, problems)
@@ -202,6 +204,9 @@ function LiveChecks.Catalog(config: any?, catalog: any?): { string }
 	end
 	for _, entry in k.Secrets do
 		visit(entry, true)
+	end
+	for _, entry in k.Rewards or {} do
+		visit(entry, false, true)
 	end
 	if #k.Secrets ~= 3 then
 		table.insert(problems, `Secrets : {#k.Secrets} objets au lieu de 3 (§17.9)`)

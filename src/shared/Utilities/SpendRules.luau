@@ -16,6 +16,13 @@ function SpendRules.Permanent(ownsRadio: boolean): number
 	return if ownsRadio then 1 + EconomyShop.Radio.ClientPct / 100 else 1
 end
 
+-- DEC-107 C : la radio est-elle due par la progression ? (pas encore possédée ET palier de renommée >= GrantTier).
+-- `tier` invalide (NaN, négatif, non nombre) : jamais due. Le don lui-même est fait par Services/ItemsV7Service.
+function SpendRules.RadioDue(owned: boolean, tier: unknown, grantTier: number?): boolean
+	local want = grantTier or EconomyShop.Radio.GrantTier
+	return not owned and typeof(tier) == "number" and tier == tier and tier >= want and tier < math.huge
+end
+
 -- Facteur temporaire (affiche active, soir en cours).
 function SpendRules.Temporary(posterActive: boolean, evening: EveningRules.EveningKind?): number
 	local poster = if posterActive then 1 + ItemCapabilities.Potions.AffluencePct / 100 else 1

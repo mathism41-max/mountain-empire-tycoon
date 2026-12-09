@@ -10,6 +10,7 @@ local TestKit = require(script.Parent.TestKit)
 local EXPECTED_SPECS = {
 	"AfterChalet.spec",
 	"AlphaSocle.spec",
+	"Analytics.spec", -- 2026-12-09 : DEC-107 G (entonnoir, départs, argent, budget, boutique), E (PolicyService), C (radio)
 	"Arrival.spec", -- 2026-12-09 : arrivée sans caméra volante (chargement de la station, fondu, titre, neige)
 	"ArbreV2.spec",
 	"ArbreV2Qa.spec",

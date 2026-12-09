@@ -59,6 +59,11 @@ export type EconomyShopConfig = {
 	Radio: {
 		ItemId: string, -- objet du catalogue qui porte la capacité ClientSpend
 		ClientPct: number, -- +10 % sur toute recette « Customer » dès qu'on la possède (posée ou non) ; compté dans R_ref
+		-- DEC-107 C : la radio n'est plus tirée en coffre ; elle est DONNÉE à tous au palier de renommée GrantTier
+		-- (Utilities/RenownTier.TierOf, calculé d'après les ouvreurs possédés, même courbe B éteinte). PROVISOIRE : palier 2
+		-- (« Station du village », télésiège d'Émile réparé, ~26,6 min pour le joueur central) en attendant la simulation
+		-- de l'économie (COFFRES_V7 §7.1 simulait le pire cas « radio dès 40 min »).
+		GrantTier: number,
 	},
 	-- v7 (COFFRES_V7 §8) : pourboire du visiteur touché par une boule de neige (prime, raison "Tip", dans BonusCap).
 	Tip: {
@@ -219,7 +224,7 @@ local EconomyShop: EconomyShopConfig = {
 		VariantLuckCap = 2.25,
 		PotionStackMax = 10,
 	}),
-	Radio = table.freeze({ ItemId = "RadioVintage", ClientPct = 10 }),
+	Radio = table.freeze({ ItemId = "RadioVintage", ClientPct = 10, GrantTier = 2 }),
 	Tip = table.freeze({
 		RefSeconds = 4,
 		RoundDownCents = 10,
