@@ -5,6 +5,10 @@
 -- SpotRules) revalide tout. Les plaques (Model Station/SpotPad_<SpotId>, attributs ClientContract.SpotPadAttributes)
 -- sont posées par SpotService ; ce module ne crée qu'un SurfaceGui local sur leur pièce « Pictogram ».
 -- Performance : une passe à 5 Hz sur les enfants du dossier Station (≤ 70 objets), aucune boucle par image.
+-- Carnet d'Émile (ui-ux, 2026-12-09, DEC-076, STYLE_CARNET_EMILE §7.1 n° 8) : fenêtres « Construire ici » et
+-- « Déplacer » en cuir et papier (CarnetKit.DressWindow), cartes en boutons Carnet à l'encre : abordable = vert clair,
+-- trop cher = papier ombré (le prix reste écrit : jamais la couleur seule). L'invite « [Carré] Construire ici » est
+-- celle du HUD (UI/RefonteHud, lot 2) ; le pictogramme posé sur la plaque (plan d'Émile) ne change pas.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +19,7 @@ local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("Client
 local PadRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PadRules"))
 local SpotRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SpotRules"))
 
+local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -22,9 +27,9 @@ local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
-local Theme = require(script.Parent:WaitForChild("Theme"))
 
-local C = Theme.Colors
+local GO = CarnetKit.ButtonColors.Go -- abordable, gratuit
+local OFF = CarnetKit.ButtonColors.Off -- trop cher (le prix est écrit)
 local T = Strings.Spots
 local ATTR = ClientContract.PlayerAttributes
 local BATTR = ClientContract.BuildingAttributes
@@ -169,15 +174,16 @@ local function build(playerGui: Instance)
 	screen.gui.Enabled = true
 	local win = RefonteKit.Window(screen.root, "SpotPads", Vector2.new(460, 60 + MAX_CARDS * CARD_H), {}, false)
 	window = win
+	CarnetKit.DressWindow(win)
 	for index = 1, MAX_CARDS do
-		local button = RefonteKit.Button(win.body, "", C.Pine, {
+		local button = RefonteKit.Button(win.body, "", GO, {
 			Name = `Card{index}`,
 			Position = UDim2.fromOffset(0, 16 + (index - 1) * CARD_H),
 			Size = UDim2.new(1, 0, 0, CARD_H - 10),
-			TextColor3 = C.NightDeep,
 			Visible = false,
 			ZIndex = 24,
 		})
+		CarnetKit.DressButton(button)
 		local card: Card = { button = button, action = nil }
 		button.Activated:Connect(function()
 			local action = card.action
@@ -281,7 +287,7 @@ function SpotPads.OpenOffer()
 		local price = if spec then spec.cost else 0
 		table.insert(entries, {
 			text = `{displayName(kind)} · {RefonteView.MoneyShort(price)}`,
-			color = if cents >= price then C.Pine else C.Locked,
+			color = if cents >= price then GO else OFF,
 			action = function()
 				send("BuildAtSpot", kind, current.spotId)
 			end,
@@ -306,7 +312,7 @@ function SpotPads.OpenMove(id: number, kind: string): boolean
 	for index, spot in SpotRules.FreeSpots(livePlaced(), family) do
 		table.insert(entries, {
 			text = `{Strings.Fill(T.Spot, { n = index })} · {T.Free}`,
-			color = C.Pine,
+			color = GO,
 			action = function()
 				send("BuildMove", id, spot.id)
 			end,

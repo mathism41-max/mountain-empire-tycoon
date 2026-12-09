@@ -41,6 +41,12 @@
 --   StoryHud.ShowChapter(chapter: number)       -- carte « Chapitre n : … » (file UI/Notices)
 --   StoryHud.Revealed(missionId: string): { string }  -- rumeurs / indices déjà montrés dans la session (journal)
 --   StoryHud.GoalText(missionId: string): string      -- ligne d'objectif remplie ({n}, seuils), "" si inconnue
+--
+-- Carnet d'Émile (ui-ux, 2026-12-09, DEC-076, STYLE_CARNET_EMILE §7.1 n° 6) : ligne de mission, carte de trouvaille
+-- et carte de chapitre en papier opaque (bord de cuir ; cartes : laiton), titres manuscrits (or d'encre : nouveau,
+-- chapitre ; encre : mission en cours ; encre douce : chapitre fini), gain en vert d'encre, souvenir à l'encre ;
+-- enveloppe cerclée de cuir (elle se détache du papier), cachet de cire rouge « É » ; glyphe de touche sur pastille
+-- de cuir.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -51,6 +57,8 @@ local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("Client
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local Story = require(Config:WaitForChild("Story"))
 
+local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Notices = require(script.Parent:WaitForChild("Notices"))
@@ -59,6 +67,8 @@ local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local C = Theme.Colors
+local K = CarnetTheme.Colors
+local F = CarnetTheme.Fonts
 local ATTR = ClientContract.PlayerAttributes
 local JOURNAL_ACTION = "ToggleJournal" -- action proposée au Lead (manette croix gauche, clavier J)
 local NEW_MISSION_SECONDS = 6
@@ -268,7 +278,7 @@ function StoryHud.Refresh()
 			-- Ouverture d'un chapitre (DEC-053 pour le 2) : « Chapitre N : … » et le but de sa première mission.
 			local texts = Strings.StoryChapter(newChapterNumber)
 			tag.Text = if texts and typeof(texts.Opened) == "string" then texts.Opened else Strings.Story.Hud.Label
-			tag.TextColor3 = C.Gold
+			tag.TextColor3 = K.GoldInk
 			goal.Text = if current then StoryHud.GoalText(current) else ""
 			goal.Visible = goal.Text ~= ""
 		elseif current then
@@ -276,14 +286,14 @@ function StoryHud.Refresh()
 			local texts = Strings.StoryMission(current) or {}
 			local prefix = if isNew then Strings.Story.MissionOpened else Strings.Story.Hud.Label
 			tag.Text = if typeof(texts.Title) == "string" then `{prefix} · {texts.Title}` else prefix
-			tag.TextColor3 = if isNew then C.Gold else C.Lantern
+			tag.TextColor3 = if isNew then K.GoldInk else K.Ink
 			goal.Text = StoryHud.GoalText(current)
 			goal.Visible = goal.Text ~= ""
 		else
 			-- Chapitre fini : « Fin du chapitre N — … » puis ce qui ouvre le suivant (ou « la suite arrive bientôt »).
 			local texts = Strings.StoryChapter(chapter)
 			tag.Text = if texts and typeof(texts.End) == "string" then texts.End else Strings.Story.Hud.Label
-			tag.TextColor3 = C.Frost
+			tag.TextColor3 = K.InkSoft
 			local unlock = if chapter < Story.CurrentChapter then unlockText(chapter + 1) else ""
 			goal.Text = if unlock ~= "" then unlock else Strings.Story.Hud.MoreSoon
 			goal.Visible = true
@@ -447,7 +457,7 @@ local function setBannerTexts(mission: string, find: Find)
 	if find.kind == "Money" then
 		if big then
 			big.Text = "+" .. Format.Money(find.cents or 0)
-			big.TextColor3 = C.Gold
+			big.TextColor3 = K.ForestInk -- gain : vert d'encre (5,1:1 sur le papier)
 		end
 		if detail then
 			detail.Text = if place ~= "" then `{Strings.Story.Find.Money} {place}` else Strings.Story.Find.Money
@@ -457,7 +467,7 @@ local function setBannerTexts(mission: string, find: Find)
 		local name = if id then Strings.StorySouvenir(id) else ""
 		if big then
 			big.Text = name
-			big.TextColor3 = C.Snow
+			big.TextColor3 = K.Ink
 		end
 		if detail then
 			local text = if name ~= "" then Strings.StoryFindSouvenir(name) else ""
@@ -704,12 +714,11 @@ local function buildLine(root: GuiObject): TextButton
 		AnchorPoint = Vector2.new(0, 0),
 		Position = UDim2.fromScale(0, LINE_TOP),
 		Size = UDim2.fromScale(0.34, 0.085),
-		BackgroundColor3 = C.Night,
-		BackgroundTransparency = Components.panelTransparency(),
 		BorderSizePixel = 0,
 		Visible = false,
 	}, root) :: TextButton
 	Components.corner(button, 0.2)
+	CarnetKit.DressPanel(button)
 	button:SetAttribute(Components.BlocksPointer, true)
 	-- Sous le solde, qui grandit avec la taille d'interface (UIScale posé sur chaque panneau par HudController).
 	local function reposition()
@@ -732,8 +741,8 @@ local function buildLine(root: GuiObject): TextButton
 	lineTag = Components.label(content, {
 		Name = "Tag",
 		Size = UDim2.fromScale(0.8, 0.52),
-		FontFace = Theme.Fonts.Bold,
-		TextColor3 = C.Lantern,
+		FontFace = F.Hand,
+		TextColor3 = K.Ink,
 		TextWrapped = false,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, 22)
@@ -741,7 +750,7 @@ local function buildLine(root: GuiObject): TextButton
 		Name = "Goal",
 		Position = UDim2.fromScale(0, 0.52),
 		Size = UDim2.fromScale(1, 0.48),
-		TextColor3 = C.Frost,
+		TextColor3 = K.InkSoft,
 		TextWrapped = false,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, 20)
@@ -752,8 +761,11 @@ local function buildLine(root: GuiObject): TextButton
 		Size = UDim2.fromScale(0.3, 0.5),
 	}, 18)
 	local hint = lineHint :: Components.KeyHint
-	hint.text.TextColor3 = C.Frost
+	hint.text.TextColor3 = K.InkSoft
 	hint.text.TextXAlignment = Enum.TextXAlignment.Right
+	hint.icon.BackgroundColor3 = K.LeatherDark -- glyphe de manette lisible sur le papier
+	hint.icon.BackgroundTransparency = 0
+	Components.corner(hint.icon, 0.5)
 	button.Activated:Connect(function()
 		call(journalModule(), "Toggle")
 	end)
@@ -777,7 +789,7 @@ local function bannerLabel(
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		FontFace = if bold then Theme.Fonts.Bold else Theme.Fonts.Medium,
+		FontFace = if bold then F.Hand else F.Body,
 		TextColor3 = color,
 		TextScaled = false,
 		TextSize = 18,
@@ -801,13 +813,12 @@ local function buildBanner(root: GuiObject): TextButton
 		Position = UDim2.fromScale(0.5, 0.1),
 		Size = UDim2.fromScale(BANNER_WIDTH, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = C.Night,
-		BackgroundTransparency = Components.panelTransparency(),
 		BorderSizePixel = 0,
 		Visible = false,
 	}, root) :: TextButton
 	Components.make("UICorner", { CornerRadius = UDim.new(0, 18) }, button)
-	Components.stroke(button, C.Gold, 2)
+	Components.stroke(button, K.Brass, 2)
+	CarnetKit.DressPanel(button, K.Brass, 2)
 	button:SetAttribute(Components.BlocksPointer, true)
 	-- Un clic ou un toucher ferme la carte plus tôt ; la file passe à la suite (UI/Notices).
 	button.Activated:Connect(function()
@@ -880,13 +891,13 @@ local function buildBanner(root: GuiObject): TextButton
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.55),
 		Size = UDim2.fromScale(0.55, 0.6),
-		BackgroundColor3 = C.Glacier,
+		BackgroundColor3 = K.PaperLight,
 		BorderSizePixel = 0,
 		ZIndex = 1,
 		Visible = false,
 	}, holder) :: Frame
 	Components.corner(card, 0.1)
-	Components.stroke(card, C.Gold, 2)
+	Components.stroke(card, K.Brass, 2)
 	parts.card = card
 	local body = Components.make("Frame", {
 		Name = "Body",
@@ -896,6 +907,7 @@ local function buildBanner(root: GuiObject): TextButton
 		ZIndex = 2,
 	}, holder) :: Frame
 	Components.corner(body, 0.06)
+	Components.stroke(body, K.Leather, 1.5, "Edge") -- l'enveloppe se détache du papier de la carte
 	-- Rabat fermé (bande sombre en haut) et rabat ouvert (au-dessus du bord).
 	local flap = Components.make("Frame", {
 		Name = "Flap",
@@ -923,10 +935,10 @@ local function buildBanner(root: GuiObject): TextButton
 		Position = UDim2.fromScale(0.5, 0.55),
 		Size = UDim2.fromScale(0.3, 0.3),
 		SizeConstraint = Enum.SizeConstraint.RelativeYY,
-		BackgroundColor3 = C.Lantern,
+		BackgroundColor3 = K.RedInk, -- cachet de cire
 		BorderSizePixel = 0,
-		FontFace = Theme.Fonts.Bold,
-		TextColor3 = C.NightDeep,
+		FontFace = F.Hand,
+		TextColor3 = K.PaperLight,
 		TextScaled = true,
 		Text = "É",
 		ZIndex = 4,
@@ -946,10 +958,10 @@ local function buildBanner(root: GuiObject): TextButton
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Padding = UDim.new(0, 4),
 	}, texts)
-	parts.header = bannerLabel(texts, "Header", 1, C.Frost, false, false)
-	parts.title = bannerLabel(texts, "Title", 2, C.Gold, true, true)
-	parts.big = bannerLabel(texts, "Big", 3, C.Gold, true, true)
-	parts.detail = bannerLabel(texts, "Detail", 4, C.Snow, false, true)
+	parts.header = bannerLabel(texts, "Header", 1, K.InkSoft, false, false)
+	parts.title = bannerLabel(texts, "Title", 2, K.GoldInk, true, true)
+	parts.big = bannerLabel(texts, "Big", 3, K.ForestInk, true, true)
+	parts.detail = bannerLabel(texts, "Detail", 4, K.Ink, false, true)
 	applyBannerSizes(true)
 	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		applyBannerSizes(bannerIsMoney)
@@ -967,13 +979,12 @@ local function buildChapterCard(root: GuiObject): TextButton
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0.1),
 		Size = UDim2.fromScale(0.46, 0.14),
-		BackgroundColor3 = C.Night,
-		BackgroundTransparency = Components.panelTransparency(),
 		BorderSizePixel = 0,
 		Visible = false,
 	}, root) :: TextButton
 	Components.corner(button, 0.2)
-	Components.stroke(button, C.Gold, 2)
+	Components.stroke(button, K.Brass, 2)
+	CarnetKit.DressPanel(button, K.Brass, 2)
 	button:SetAttribute(Components.BlocksPointer, true)
 	button.Activated:Connect(function()
 		Notices.Dismiss("Card")
@@ -987,15 +998,15 @@ local function buildChapterCard(root: GuiObject): TextButton
 	chapterTitle = Components.label(content, {
 		Name = "Title",
 		Size = UDim2.fromScale(1, 0.55),
-		FontFace = Theme.Fonts.Bold,
-		TextColor3 = C.Gold,
+		FontFace = F.Hand,
+		TextColor3 = K.GoldInk,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, 30)
 	chapterLine = Components.label(content, {
 		Name = "Detail",
 		Position = UDim2.fromScale(0, 0.58),
 		Size = UDim2.fromScale(1, 0.42),
-		TextColor3 = C.Snow,
+		TextColor3 = K.Ink,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, 20)
 	return button
