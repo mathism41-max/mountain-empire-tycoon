@@ -634,3 +634,23 @@ Rappel du même jour : la dameuse (PNJ traversés la nuit, sauts latéraux, pivo
     - il demande que chaque rareté de glisse aille plus vite, et des capacités spéciales (« bonus ou autre ») à partir de Mythique, 2 en Divine ;
     - cela contredit la règle « objets de coffre uniquement cosmétiques » (Audit « Boutique et fidélisation », DEC-009, D11) et l'égalité des courses.
 14. Vitesse et capacités des objets de coffre (créateur, 2026-12-09 11:59 UTC, voie B) : « tous les bonus s'appliquent hors course ; en course, la vitesse est réglée ; en mode libre, la vitesse dépend de la rareté et des bonus ». **Exception à la règle « objets de coffre uniquement cosmétiques »** (Audit, DEC-009) : la glisse (luge, snowboard, skis, traîneau, motoneige) et les compagnons peuvent donner de la vitesse et des capacités, **seulement hors course**. Pendant une course, la vitesse et les capacités sont remises à égalité pour tous les joueurs. Garde-fous de la voie B présentée au créateur : les coffres ne seront **jamais vendus en Robux**, ce qui remplace l'ouverture possible en U6 pour les coffres ; et aucun bonus ne touche l'argent, la recette, la réputation ni l'XP (D11 : aucun multiplicateur). Les capacités spéciales commencent à Mythique (1), puis 2 en Divine ; le détail sera fixé à l'étape 2. Chance du diamant givré : 1 sur 100 000 proposé par le créateur, à confirmer (calcul du Studio Director : environ 1 pour 900 000 coffres du Sommet).
+15. Étape 2a validée (créateur, 2026-12-09 12:02 UTC, « Ok ») :
+    - **Glisse**, vitesse en mode libre, égalité en course :
+      - luge en bois (Rare, +5 %) ;
+      - snowboard (Épique, +10 %) ;
+      - skis (Légendaire, +15 %) ;
+      - traîneau à chiens (Mythique, +20 %, capacité *Passager*) ;
+      - motoneige (Divine, +25 %, *Passager* et *Grimpe*, qui remonte les pentes sans remontée).
+    - **Compagnons**, une capacité de plus à chaque rareté :
+      - lagopède ou hermine (Commun) : suit et réagit ;
+      - marmotte (Rare) : rapporte les boules de neige ;
+      - chouette (Épique) : éclaire la nuit ;
+      - renard (Légendaire) : flaire les secrets ;
+      - chamois de braise (Mythique) : petit élan hors course ;
+      - esprit de l'aurore (Divine) : emmène en un instant jusqu'à un ami ou un objectif.
+    - **Lecture retenue** : un animal par rareté décliné en couleurs, tant que le créateur ne demande pas plusieurs animaux.
+    - **Surprises** (12:02 UTC) : la chance du diamant givré doit baisser pour devenir atteignable en ouvrant beaucoup de coffres. Il faut aussi d'autres chances très rares mais atteignables, et au moins 3 objets secrets à inventer avec le Studio Director. Proposé, en attente de son choix :
+      - givré : environ 1 sur 50 ;
+      - diamant givré : 1 ou 2 par an pour un joueur très actif ;
+      - catégorie « Objets secrets » : environ 1 par an ;
+      - 5 idées d'objets secrets : Lanterne d'Émile, Yéti en peluche, Boule à neige, Clé de glace, Boussole des sommets.
