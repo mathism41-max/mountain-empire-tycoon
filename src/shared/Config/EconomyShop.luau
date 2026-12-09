@@ -2,11 +2,12 @@
 -- EconomyShop (Config) : valeurs de la boutique V2 : raretés, coffres (prix, mise en vente, chances, pitié), éclats, coffres gagnés, boutique du jour, album, récompenses des quêtes, primes des visiteurs légendaires et des courses (DEC-089, DEC-090, lot G1). Propriétaire : lead-luau-developer (forme) ; valeurs : game-economy-designer.
 --
 -- Source : docs/design/ECONOMIE_BOUTIQUE_V2.md §10 (valeurs simulées par tools/validation/economy_shop_v2_sim.py,
--- 48/48) ; décisions du créateur DEC-090 (quêtes du jour SANS argent) et DEC-091 (7 raretés de Config/Rarities ;
--- coffre de l'aurore = "Glow").
+-- 7 raretés, contrôle K1 = recopie exacte) ; décisions du créateur DEC-090 (quêtes du jour SANS argent) et DEC-091
+-- (7 raretés de Config/Rarities ; coffre de l'aurore = "Glow").
 -- Remplace Config/EconomyAlpha.Chests (4 raretés de l'alpha, jamais branché ; retiré au lot G3 avec AlphaSocle.spec).
 -- CONTRAT : aucun service ne lit ce module tant que les drapeaux Config/Features sont éteints. Utilities/LiveChecks
--- refuse de les allumer tant que le catalogue `Items` (55 objets, fourni par l'Art) est vide ou incohérent.
+-- refuse de les allumer tant que le catalogue `Items` (54 objets de coffre + 4 Limited, fourni par l'Art) est vide ou
+-- incohérent.
 -- Montants en CENTIMES entiers ; minutes de revenu de référence en nombres (0,5 autorisé). Gelée.
 
 local Alpha = require(script.Parent.Parent.Types.Alpha)
@@ -98,19 +99,20 @@ local function reward(refMinutes: number, xpShare: number, shards: number, chest
 end
 
 local EconomyShop: EconomyShopConfig = {
-	-- PROVISOIRE (DEC-091) : le §10 est écrit pour 8 raretés ; la conversion à 7 ci-dessous est MÉCANIQUE (Basique ajouté
-	-- à Commun, Céleste -> Divine, chances de l'Aurore ajoutées à Divine car Limited ne sort jamais d'un coffre ; prix,
-	-- éclats et pages de Commun et Divine repris tels quels). À RECALCULER par le game-economy-designer
-	-- (economy_shop_v2_sim.py), puis passer Provisional à false.
+	-- Valeurs DÉFINITIVES pour 7 raretés (re-simulées le 2026-12-09, economy_shop_v2_sim.py, contrôle K1 = cette Config).
+	-- Provisional reste à true : refonte de l'économie à l'étude chez le créateur (Studio Director, 2026-12-09 ; prix
+	-- définis en minutes de revenu dans §2.2, euros à recalculer si la courbe change). Avant de passer à false, le Lead
+	-- doit aussi : (1) condition « au moins 3 Fêtes en stock » pour QH06 / QH12 et QH02 en Difficile (Config/Quests,
+	-- §4.3) ; (2) mettre à jour tests/unit/LiveContracts.spec (il attend « Provisional » pour chaque système).
 	Provisional = true,
 	ItemsPerRarity = table.freeze({
-		Common = 24, -- 12 Basique + 12 Commun (§2.1), fusion DEC-091
-		Rare = 10,
-		Epic = 8,
+		Common = 20, -- §2.1 : 54 objets de coffre = 9 par catégorie (6 catégories)
+		Rare = 12,
+		Epic = 9,
 		Legendary = 6,
 		Mythic = 4,
-		Divine = 2,
-		Limited = 1, -- objets d'événements seulement (hors coffres et hors vitrine)
+		Divine = 3,
+		Limited = 4, -- objets d'événements seulement : 2 à Noël, 2 au carnaval (1re année) ; hors coffres et hors vitrine
 	}),
 	Items = table.freeze({}), -- à remplir avec l'Art (lot G2/G3) : chaque objet est l'apparence d'un objet gratuit
 	-- §2.2 à §2.4 : prix, mise en vente, chances sur 10 000, pitié (« garanti au plus tard au N-ième coffre »).
@@ -151,7 +153,7 @@ local EconomyShop: EconomyShopConfig = {
 	-- §2.5 : « 4 doublons d'une rareté = l'objet de ton choix dans cette rareté » ; éclats communs à toutes les raretés.
 	-- L'atelier ne propose que les raretés des coffres (Config/Rarities.inChests) : Limited n'y est jamais.
 	DuplicateShards = table.freeze({
-		Common = 10,
+		Common = 5,
 		Rare = 25,
 		Epic = 60,
 		Legendary = 150,
@@ -159,7 +161,7 @@ local EconomyShop: EconomyShopConfig = {
 		Divine = 1_000,
 	}),
 	CraftShards = table.freeze({
-		Common = 40,
+		Common = 20,
 		Rare = 100,
 		Epic = 240,
 		Legendary = 600,
@@ -185,7 +187,7 @@ local EconomyShop: EconomyShopConfig = {
 			table.freeze({ rarities = table.freeze({}), offer = true }),
 		} :: { Shop.SlotSpec }),
 		Prices = table.freeze({
-			Common = 80_000,
+			Common = 50_000,
 			Rare = 250_000,
 			Epic = 750_000,
 			Legendary = 2_000_000,
@@ -197,16 +199,16 @@ local EconomyShop: EconomyShopConfig = {
 		RotationMaxDays = 28,
 		OpensWith = "Pine",
 	}),
-	-- §3.3 : une page par rareté (ordre de Config/Rarities) puis 6 pages de catégorie ; JAMAIS d'argent. Indice
-	-- SAUVEGARDÉ (bit) : liste figée au lancement.
+	-- §3.3 : une page par rareté DES COFFRES (ordre de Config/Rarities) puis 6 pages de catégorie ; JAMAIS d'argent.
+	-- AUCUNE page Limited (un événement manqué ne doit bloquer aucune récompense) ; les pages de catégorie ne comptent que
+	-- les objets de coffre. Indice SAUVEGARDÉ (bit) : liste figée au lancement.
 	Album = table.freeze({
 		page("Common", nil, { Summit = 1 }, 0, false),
 		page("Rare", nil, { Summit = 2 }, 0, false),
 		page("Epic", nil, { Glow = 1 }, 0, false),
 		page("Legendary", nil, { Glow = 2 }, 0, false),
 		page("Mythic", nil, { Glow = 3 }, 0, false),
-		page("Divine", nil, {}, 2_500, false),
-		page("Limited", nil, {}, 0, true), -- cadre doré de l'album
+		page("Divine", nil, {}, 2_500, true), -- + cadre doré de l'album (cosmétique)
 		page(nil, "Decor", { Summit = 1 }, 0, false),
 		page(nil, "Facade", { Summit = 1 }, 0, false),
 		page(nil, "Outfit", { Summit = 1 }, 0, false),
