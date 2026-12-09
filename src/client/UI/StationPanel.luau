@@ -107,12 +107,14 @@ export type Report = {
 	liftsColor: Color3,
 	beautyTitle: string, -- « Beauté 31 » ; avec les paliers : « Beauté 87 · rapporte ≈ +14 €/min »
 	-- Lieux (Base, Rental, Cafe, puis Village avec les paliers) : beauté, construit, palier 0..4 et ses étoiles.
+	-- `stars` : « ★★☆☆ », suivi avec les paliers de ce que le lieu rapporte (« ★★☆☆ · ≈ +4 €/min », QA m2).
 	places: { [string]: { value: number, exists: boolean, tier: number, stars: string } },
 	tiers: boolean, -- paliers publiés par le serveur (DEC-087) : 4 lieux, étoiles, lignes ci-dessous
 	beautyFocus: string?, -- lieu mis en avant (BeautyTierRules.Focus) : contour Lanterne
 	beautyTierLine: string, -- « Café · Superbe : +4 clients sur 100 prennent un chocolat (≈ +9 €/min) »
 	beautyAdvice: string, -- avec les paliers : ce qu'il manque au lieu mis en avant (version, beauté)
 	beautyAdviceColor: Color3,
+	beautyHelp: string, -- v0.2 M3 : « Le village compte pour 25 au plus dans la beauté de la station » ("" : village fermé)
 	serviceTitle: string, -- « Service 68 »
 	criteria: { [string]: number },
 	weakest: string?,
@@ -253,6 +255,11 @@ local function tierAttr(prefix: string, place: string): string
 	return if typeof(value) == "string" then value else prefix .. place
 end
 
+local function optionalNumber(name: string): number?
+	local value = player:GetAttribute(name)
+	return if typeof(value) == "number" and value == value then value else nil
+end
+
 -- État de chaque lieu à paliers, dans l'ordre d'Economy.Beauty.TierPlaces (lecture seule des attributs).
 local function tierStates(): { BeautyTierRules.PlaceState }
 	local states: { BeautyTierRules.PlaceState } = {}
@@ -265,6 +272,9 @@ local function tierStates(): { BeautyTierRules.PlaceState }
 			tier = BeautyTierRules.Clean(player:GetAttribute(tierAttr("BeautyTier", place))),
 			need = num(tierAttr("BeautyNeed", place)),
 			earn = num(tierAttr("BeautyEarn", place)),
+			-- v0.2 §3 (QA M2) : ce qui reste à acheter au village (nil : serveur qui ne les publie pas).
+			platesLeft = if place == "Village" then optionalNumber(ATTR.BeautyVillagePlatesLeft) else nil,
+			levelsLeft = if place == "Village" then optionalNumber(ATTR.BeautyVillageLevelsLeft) else nil,
 		})
 	end
 	return states
@@ -671,6 +681,7 @@ function StationPanel.Report(): Report
 	local tiers = tiersActive()
 	local focusPlace: string? = nil
 	local tierLine = ""
+	local help = ""
 	if tiers then
 		local states = tierStates()
 		for _, state in states do
@@ -678,8 +689,11 @@ function StationPanel.Report(): Report
 				value = state.beauty,
 				exists = state.exists,
 				tier = state.tier,
-				stars = BeautyTierRules.Stars(state.tier),
+				stars = BeautyTierRules.PlaceEarn(state),
 			}
+			if state.place == "Village" and state.exists then
+				help = BeautyTierRules.VillageCapHelp()
+			end
 		end
 		local earn = BeautyTierRules.Earn(BeautyTierRules.TotalEarn(states))
 		if earn ~= "" then
@@ -721,6 +735,7 @@ function StationPanel.Report(): Report
 		beautyTierLine = tierLine,
 		beautyAdvice = beautyLine,
 		beautyAdviceColor = beautyColor,
+		beautyHelp = help,
 		serviceTitle = `{Strings.Notes.Service} {math.floor(num(ATTR.ServiceNote) + 0.5)}`,
 		criteria = criteria,
 		weakest = weakest,

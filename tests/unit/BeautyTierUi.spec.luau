@@ -38,6 +38,14 @@ local function state(place: string, tier: number, beauty: number, need: number?,
 	}
 end
 
+-- Village avec ce qui reste à acheter (v0.2 §3, attributs BeautyVillagePlatesLeft / BeautyVillageLevelsLeft).
+local function village(tier: number, beauty: number, platesLeft: number?, levelsLeft: number?): any
+	local value = state("Village", tier, beauty)
+	value.platesLeft = platesLeft
+	value.levelsLeft = levelsLeft
+	return value
+end
+
 return function(test: TestKit.TestFn)
 	local R = uiModule("BeautyTierRules")
 	local L = uiModule("VillageLevelText")
@@ -86,10 +94,18 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test("ce qu'il manque : version d'un bâtiment, niveau d'un commerce, points de beauté, maximum", function()
-		Equal(R.Advice(state("Cafe", 2, 80, 2)), "Passe un bâtiment du café en version « Bois » pour Superbe")
+		Equal(
+			R.Advice(state("Cafe", 2, 80, 2)),
+			"Passe la buvette (ou un objet tout près) en version « Bois » pour Superbe"
+		)
 		Equal(
 			R.Advice(state("Cafe", 3, 100, 3)),
-			"Passe un bâtiment du café en version « Réaliste » pour Carte postale"
+			"Passe la buvette (ou un objet tout près) en version « Réaliste » pour Carte postale"
+		)
+		Equal(R.Advice(state("Rental", 2, 80, 2)), "Passe le guichet en version « Bois » pour Superbe", "M5")
+		Equal(
+			R.Advice(state("Base", 2, 80, 2)),
+			"Passe le téléski (ou un objet du pied des pistes) en version « Bois » pour Superbe"
 		)
 		Equal(R.Advice(state("Village", 3, 100, 3)), "Monte un commerce du village au niveau 3 pour Carte postale")
 		Equal(R.Advice(state("Rental", 1, 43)), "Encore 7 beauté pour Charmant : décore autour")
@@ -98,7 +114,25 @@ return function(test: TestKit.TestFn)
 			"Encore 1 beauté pour Coquet : décore autour",
 			"jamais « encore 0 »"
 		)
-		Equal(R.Advice(state("Village", 1, 30)), "Encore 20 beauté pour Charmant : améliore les commerces du village")
+		Equal(
+			R.Advice(state("Village", 1, 30)),
+			"Encore 20 beauté pour Charmant : améliore les commerces du village",
+			"serveur sans BeautyVillage*Left"
+		)
+		-- v0.2 §3 (QA M2) : plaques du village d'abord, puis niveaux, jamais une promesse impossible.
+		Equal(R.Advice(village(1, 30, 25, 60)), "Encore 20 beauté pour Charmant : continue le village")
+		Equal(R.Advice(village(1, 30, 0, 60)), "Encore 20 beauté pour Charmant : améliore les commerces du village")
+		Equal(
+			R.Advice(village(3, 85, 0, 0)),
+			"Village : Superbe, le plus beau palier du village pour l'instant",
+			"plus rien à acheter"
+		)
+		Equal(
+			R.Advice(village(3, 85, 5, 5)),
+			"Village : Superbe, le plus beau palier du village pour l'instant",
+			"ce qui reste ne suffit pas (10 < 15)"
+		)
+		Equal(R.Advice(village(0, 10, 0, 0)), "Village : pas encore de palier (Coquet à 25 de beauté)")
 		Equal(R.Advice(state("Cafe", 4, 100)), "Café : Carte postale, le plus beau palier !")
 	end)
 
@@ -140,11 +174,59 @@ return function(test: TestKit.TestFn)
 	test("aperçu de pose : palier atteint, points qui manquent, version demandée, serveur sans paliers", function()
 		Equal(R.PreviewSuffix(48, 22, 1, 0, "Cafe"), " · Charmant !")
 		Equal(R.PreviewSuffix(60, 10, 2, 0, "Cafe"), " · encore 5 pour Superbe")
-		Equal(R.PreviewSuffix(70, 10, 2, 0, "Cafe"), " · Superbe avec la version « Bois »")
+		Equal(R.PreviewSuffix(70, 10, 2, 0, "Cafe"), " · Superbe avec la version « Bois »", "serveur ancien")
+		Equal(R.PreviewSuffix(70, 10, 2, 0, "Cafe", 2), " · Superbe !", "QA m1 : version Bois déjà là")
+		Equal(
+			R.PreviewSuffix(70, 10, 2, 0, "Cafe", 0),
+			" · Superbe avec la version « Bois »",
+			"QA m1 : aucune version"
+		)
+		Equal(
+			R.PreviewSuffix(95, 10, 3, 0, "Cafe", 2),
+			" · Carte postale avec la version « Réaliste »",
+			"Bois ne suffit pas à Carte postale"
+		)
+		Equal(R.PreviewSuffix(70, 10, 2, 0, "Village", 2), " · Superbe !", "village : un commerce déjà au niveau 2")
 		Equal(R.PreviewSuffix(80, 5, 2, 2, "Cafe"), " · Superbe avec la version « Bois »", "lieu bloqué")
 		Equal(R.PreviewSuffix(70, 10, 2, 0, "Village"), " · Superbe avec un commerce niveau 2")
 		Equal(R.PreviewSuffix(80, 5, nil, nil, "Cafe"), "", "serveur sans paliers")
 		Equal(R.PreviewSuffix(100, 5, 4, 0, "Cafe"), "", "déjà Carte postale")
+	end)
+
+	test("plaque d'apparence (QA M4) : palier ouvert, look seulement, repli", function()
+		Equal(R.LookStatus(4, "Cafe", 3, 2), "+4 beauté → Superbe")
+		Equal(R.LookStatus(4, "Cafe", 2, 1), "+4 beauté → Charmant")
+		Equal(R.LookStatus(4, "Cafe", 4, 3), "+4 → Carte postale", "plus de 20 caractères : forme serrée")
+		Equal(R.LookStatus(4, "", 0, nil), "Look seulement", "hors des lieux")
+		Equal(R.LookStatus(4, "Cafe", 0, 4), "Look seulement", "lieu déjà Carte postale")
+		Nil(R.LookStatus(4, "Cafe", 0, 1), "le palier ne bouge pas encore : « +4 beauté » d'avant")
+		Nil(R.LookStatus(4, nil, nil, nil), "serveur sans LookOpensTier")
+		for tier = 1, 4 do
+			local text = R.LookStatus(4, "Base", tier, 0) or ""
+			True((utf8.len(text) or 99) <= 20, `ligne de plaque ≤ 20 caractères : « {text} »`)
+		end
+	end)
+
+	test("ligne courte d'un lieu (QA m2) et aide du village (v0.2 M3)", function()
+		Equal(R.PlaceEarn(state("Cafe", 2, 60, 0, 400)), "★★☆☆ · ≈ +4 €/min")
+		Equal(R.PlaceEarn(state("Cafe", 2, 60)), "★★☆☆", "ne rapporte rien en ce moment : étoiles seules")
+		Equal(R.VillageCapHelp(), "Le village compte pour 25 au plus dans la beauté de la station")
+	end)
+
+	test("plaques du village à deux effets (v0.2 §2.6) : la beauté s'ajoute, forme serrée sur la plaque", function()
+		local VT = uiModule("VillageText")
+		local found = 0
+		for _, spec in EconomyVillage.Plates do
+			if (spec.beauty or 0) > 0 and (spec.shop or spec.arrivalsPct) then
+				found += 1
+				local short = VT.Effect(spec)
+				True(string.find(short, `+{spec.beauty} beauté`, 1, true) ~= nil, `{spec.id} : « {short} »`)
+				True((utf8.len(short) or 99) <= 20, `{spec.id} : ligne de plaque ≤ 20 caractères « {short} »`)
+				local long = VT.Effect(spec, true)
+				True(string.find(long, "beauté au village", 1, true) ~= nil, `{spec.id} : « {long} »`)
+			end
+		end
+		Equal(found, 5, "Station3, Resto2, Inn2, Rink2, Inn3")
 	end)
 
 	test("plaques de niveau : identifiants, noms (≤ 18 caractères), icônes, ordre de la Config", function()
@@ -189,7 +271,8 @@ return function(test: TestKit.TestFn)
 		local _, step = L.Built("CafeL3a", 6, nil)
 		Equal(
 			step,
-			"Café du village : véranda vitrée · étape 1 / 2, la moitié du gain tout de suite, puis 40 clients sur 100 à 3,50 €"
+			"Café du village : véranda vitrée · étape 1 / 2, la moitié du gain tout de suite, puis 40 clients sur 100 à 3,50 € · +5 beauté au village",
+			"QA m11"
 		)
 		local _, done = L.Built("RestoL3b", 12, 3)
 		Equal(done, "Les 5 commerces sont au niveau 3 : le village brille !")

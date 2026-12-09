@@ -24,14 +24,21 @@ local make = Components.make
 
 local PLACES = { "Base", "Rental", "Cafe", "Village" } -- Village : seulement avec les paliers (DEC-087)
 local CRITERIA = { "Wait", "Welcome", "Food", "Upkeep" }
-local CARD_W, CARD_H = 528, 300
+local CARD_W, CARD_H = 528, 326 -- 326 (v0.2 M3) : une ligne d'aide sous la carte Beauté
 local CARD_Y = 56
 local GAUGE_Y, GAUGE_STEP, GAUGE_H = 54, 44, 38
 -- Carte Beauté avec les paliers (DEC-087) : 4 lignes plus serrées, étoiles à droite, 2 phrases dessous.
 local TIER_Y, TIER_STEP, TIER_H = 50, 38, 34
-local STARS_W = 96 -- « ★★★☆ » en 24 px
+local STARS_W = 176 -- « ★★★☆ · ≈ +4 €/min » en 22-24 px (QA m2 : ce que chaque lieu rapporte)
+local BEAUTY_NAME_SPLIT = 0.46 -- part du nom dans une jauge de lieu (jauge raccourcie par les étoiles et le €/min)
 local TIER_LINE_Y = TIER_Y + 4 * TIER_STEP + 2 -- 204
 local TIER_LINE_H = 46 -- 2 lignes de 22 px
+local HELP_H = 24 -- aide « Le village compte pour 25 au plus… » (v0.2 M3), en bas de la carte Beauté
+local HELP_Y = CARD_H - HELP_H - 4
+-- Bas de page (page 1080 × 484) : neige et dameuse sous les cartes, puis la prochaine chose à faire.
+local LOW_Y = CARD_Y + CARD_H + 6 -- 388
+local NEXT_Y = LOW_Y + 46 -- 434
+local NEXT_H = 484 - NEXT_Y -- 50
 
 export type Deps = {
 	onGroom: (() -> ())?, -- ferme la fenêtre puis demande le départ de la dameuse
@@ -49,6 +56,7 @@ local cards: { Frame } = {}
 local beautyTitle: TextLabel
 local beautyAdvice: TextLabel
 local beautyTierLine: TextLabel
+local beautyHelp: TextLabel
 local stars: { [string]: TextLabel } = {}
 local serviceTitle: TextLabel
 local serviceAdvice: TextLabel
@@ -87,7 +95,7 @@ local function title(parent: Frame): TextLabel
 end
 
 local function gauge(parent: Frame, name: string, index: number, text: string, beautyRow: boolean?)
-	local created = Components.gauge(parent, name, index, 0.4)
+	local created = Components.gauge(parent, name, index, if beautyRow then BEAUTY_NAME_SPLIT else 0.4)
 	if beautyRow then
 		-- Ligne de lieu : jauge raccourcie, étoiles du palier à droite (jamais la couleur seule : forme + mot dessous).
 		created.frame.Position = UDim2.fromOffset(16, TIER_Y + (index - 1) * TIER_STEP)
@@ -176,6 +184,14 @@ function StationBoardView.Build(parent: Frame, dependencies: Deps)
 	end
 	beautyTierLine = advice(beauty, TIER_LINE_Y, TIER_LINE_H)
 	beautyAdvice = advice(beauty, TIER_LINE_Y + TIER_LINE_H + 2, TIER_LINE_H)
+	beautyHelp = Components.label(beauty, {
+		Name = "Help",
+		Position = UDim2.fromOffset(16, HELP_Y),
+		Size = UDim2.fromOffset(CARD_W - 32, HELP_H),
+		TextColor3 = C.Frost,
+		Visible = false,
+		ZIndex = 23,
+	}, 22)
 
 	-- Service : 4 critères, le plus faible en évidence.
 	local service = card(parent, "Service", 1080 - CARD_W)
@@ -189,14 +205,14 @@ function StationBoardView.Build(parent: Frame, dependencies: Deps)
 	-- Neige et dameuse.
 	snowText = Components.label(parent, {
 		Name = "Snow",
-		Position = UDim2.fromOffset(0, 368),
+		Position = UDim2.fromOffset(0, LOW_Y),
 		Size = UDim2.fromOffset(CARD_W, 40),
 		FontFace = Theme.Fonts.Bold,
 		ZIndex = 22,
 	}, 26)
 	groomText = Components.label(parent, {
 		Name = "GroomerInfo",
-		Position = UDim2.fromOffset(1080 - CARD_W, 368),
+		Position = UDim2.fromOffset(1080 - CARD_W, LOW_Y),
 		Size = UDim2.fromOffset(CARD_W, 40),
 		TextColor3 = C.Frost,
 		ZIndex = 22,
@@ -204,8 +220,8 @@ function StationBoardView.Build(parent: Frame, dependencies: Deps)
 	groomButton = RefonteKit.Button(parent, Strings.Groomer.Start, C.Night, {
 		Name = "Groom",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.fromOffset(1080, 364),
-		Size = UDim2.fromOffset(300, 48),
+		Position = UDim2.fromOffset(1080, LOW_Y - 2),
+		Size = UDim2.fromOffset(300, 44),
 		Visible = false,
 		ZIndex = 23,
 	})
@@ -225,8 +241,8 @@ function StationBoardView.Build(parent: Frame, dependencies: Deps)
 	-- La prochaine chose à faire, en bas, sur toute la largeur.
 	adviceBox = make("Frame", {
 		Name = "Next",
-		Position = UDim2.fromOffset(0, 422),
-		Size = UDim2.fromOffset(1080, 58),
+		Position = UDim2.fromOffset(0, NEXT_Y),
+		Size = UDim2.fromOffset(1080, NEXT_H),
 		BackgroundColor3 = C.NightDeep,
 		BackgroundTransparency = 0.15,
 		BorderSizePixel = 0,
@@ -312,8 +328,12 @@ function StationBoardView.Refresh()
 	beautyTierLine.TextColor3 = C.Snow
 	-- Sans paliers : la phrase reprend sa place sous les 3 jauges (affichage d'avant DEC-087).
 	local adviceY = if report.tiers then TIER_LINE_Y + TIER_LINE_H + 2 else TIER_Y + 3 * TIER_STEP + 8
+	local helpShown = report.tiers and report.beautyHelp ~= ""
+	beautyHelp.Visible = helpShown
+	beautyHelp.Text = report.beautyHelp
+	local adviceBottom = if helpShown then HELP_Y - 2 else CARD_H - 8
 	beautyAdvice.Position = UDim2.fromOffset(16, adviceY)
-	beautyAdvice.Size = UDim2.fromOffset(CARD_W - 32, CARD_H - adviceY - 8)
+	beautyAdvice.Size = UDim2.fromOffset(CARD_W - 32, adviceBottom - adviceY)
 	beautyAdvice.Text = report.beautyAdvice
 	beautyAdvice.TextColor3 = report.beautyAdviceColor
 
