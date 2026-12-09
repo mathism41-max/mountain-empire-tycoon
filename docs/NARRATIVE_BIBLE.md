@@ -1,6 +1,6 @@
 # Bible narrative — « L'héritage de la montagne »
 
-Propriétaire : narrative-designer · Dernière mise à jour : 2026-12-08 · Statut : **v1.3 (généré ; v1.2 + chapitres 2 à 7 écrits pour la V1, `docs/narrative/CHAPITRE_02_*` à `CHAPITRE_07_*` et `CHAPITRES_02_07_RESUME.md`)**
+Propriétaire : narrative-designer · Dernière mise à jour : 2026-12-09 · Statut : **v1.4 (généré ; catalogues des quêtes et des visiteurs légendaires, §8 et §16)** · v1.3 (généré ; v1.2 + chapitres 2 à 7 écrits pour la V1, `docs/narrative/CHAPITRE_02_*` à `CHAPITRE_07_*` et `CHAPITRES_02_07_RESUME.md`)**
 **Ce qui prime (v1.2)** : pour l'ouverture (8 s, DEC-043 ; le prologue n'est plus joué au lancement, il est rangé au journal), le carnet d'Émile, Léa et le découpage du chapitre 1, `docs/narrative/CINEMATIQUE_OUVERTURE_V2.md` **v2.2** l'emporte sur les §6.3, §10.1 (ligne 1) et §10.2 ci-dessous.
 Cadre : décision **D13** (`docs/Audit_2026-12-06.md`, sections « Histoire et missions », « Cinématiques », « Décisions du créateur » ; `docs/Decisions.md` DEC-028), **D12** (DEC-015), **D11** (DEC-012, DEC-014), DEC-020 (satisfaction), DEC-027 (phase 3), **DEC-029** (alpha : télésiège dans le 2e couloir), **DEC-030** (vestiges), **DEC-031** (questions du chapitre 1), GDD **v1.4 §11** (vestiges, trouvailles d'Émile). **D13 prime sur DEC-016** : la vallée du joueur démarre avec les vestiges de la station d'Émile.
 Détail du chapitre 1 (tutoriel), des deux premières cinématiques, des demandes aux autres agents et des questions ouvertes : `docs/narrative/CHAPITRE_01_HERITAGE.md`.
@@ -211,6 +211,8 @@ Le journal de quêtes affiche ces questions en tête, cochées une à une quand 
 - Objectifs quotidiens et hebdomadaires.
 - Secrets d'exploration qui complètent le musée de la station.
 
+**[v1.4]** Catalogues : quêtes quotidiennes et hebdomadaires dans `docs/narrative/QUETES_V2.md` ; visiteurs légendaires (« clients VIP ») dans `docs/narrative/CLIENTS_VIP_V2.md`.
+
 **[Ajout] Fiche type d'une mission** (format suivi dans `docs/narrative/`)
 - Identifiant (`Ch01.M1`…), titre, durée visée (5 à 15 min).
 - Déclencheur d'ouverture (état du jeu lu par le serveur).
@@ -371,6 +373,7 @@ Q1 à Q6 tranchées par DEC-031 (intégrées en v1.1). Restent Q7 à Q10, plus Q
 **v1.3** : 5 nouvelles questions (Q-A à Q-E : chapitre 7 sans nouvelle vallée en V1 ; sommet et grand chalet avant les chapitres 9 et 10 ; règles du rival ; code des couleurs et « six pierres », qui ferme Q9 ; place des cinématiques, qui ferme Q7) et 14 contradictions signalées : `docs/narrative/CHAPITRES_02_07_RESUME.md` §5 et §6. Propositions pour Q10 (noms), Q11 (durées) et Q12 (titre) dans le même document, §6.
 
 ## 16. Journal des changements
+- **v1.4 (2026-12-09)** : §8 complété par deux catalogues (MàJ 2) : `docs/narrative/QUETES_V2.md` (27 quêtes quotidiennes données par Léa, 15 hebdomadaires données par Marcel, format QueteService) et `docs/narrative/CLIENTS_VIP_V2.md` (15 visiteurs légendaires, Album des légendes ; l'inspecteur « Marcel » de Gemini devient Odile Ferrand). Récompenses et mécanique à fixer par game-economy-designer / Lead.
 - **v1.3 (2026-12-08)** : chapitres 2 à 7 écrits, alignés sur le contenu de la V1 (`CHAPITRE_02_PREMIERS_CLIENTS.md`, `CHAPITRE_03_VIEILLE_REMONTEE.md`, `CHAPITRE_04_GUIDE_DES_NEIGES.md`, `CHAPITRE_05_LEGENDE_DU_SOMMET.md`, `CHAPITRE_06_RIVAL.md`, `CHAPITRE_07_NOUVELLE_VALLEE.md`, résumé `CHAPITRES_02_07_RESUME.md`). §6.2 : cinématiques des chapitres 4 à 6 et question du chapitre 4 revues ; §6.3 : ouverture du chapitre 3 précisée, ouverture en chaîne des chapitres 4 à 7 ; §7 : code des couleurs écrit, 2e morceau au vieux télésiège ; §4.2 : noms proposés (Q10), montre du père Darmont, Lina et Marmotte ; §10.1 : n° 5 au début du chapitre 6, n° 6 en V1, 3 scènes courtes sans voix ; §12 : traces de motoneige ; §15 : questions Q-A à Q-E.
 - **v1.0** : bible et chapitre 1 (D13).
 - **v1.2 (2026-12-07)** : DEC-049 à DEC-052 : chapitre 2 ouvert à la fin du carnet (≈ 12:41), la Première Lueur devient l'épilogue du chapitre 1 (chevauchement) ; vieux télésiège à x ≈ −125, sections 1 et 2 au chapitre 2, section 3 au chapitre 3, jamais dégageable ; vieille buvette restaurée en 3 plaques, seul café, non dégageable ; renvoi vers `CINEMATIQUE_OUVERTURE_V2.md` v2.2 pour l'ouverture et le carnet.
