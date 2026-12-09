@@ -1,5 +1,5 @@
 --!strict
--- StoryJournal : journal de l'histoire (vue complète) : missions du chapitre avec leur but, leurs étapes et leur trouvaille, souvenirs d'Émile obtenus, règle honnête des trouvailles, lettre d'Émile. Propriétaire : ui-ux.
+-- StoryJournal : carnet des quêtes (vue complète) : missions du chapitre avec leur but, leurs étapes et leur trouvaille, souvenirs de Steve obtenus, règle honnête des trouvailles, lettre de Steve. Propriétaire : ui-ux.
 -- Spécification : docs/ui/PHASE3_UI_HISTOIRE.md §3 ; docs/narrative/CHAPITRE_01_HERITAGE.md §4 et §5 (textes de journal,
 -- souvenirs, lettre) ; GDD v1.4 §11.3 (règle affichée : 1 chance sur 2, jamais deux missions de suite sans argent) ;
 -- D13 (jamais obligatoire) ; DEC-018.
@@ -10,25 +10,29 @@
 --   réseau ; le jeu continue derrière (le journal ne met rien en pause, il ne bloque rien).
 -- - Manette d'abord, sans sélection GuiService (rien à choisir, tout se lit) : L1 / R1 changent d'onglet, croix haut /
 --   bas défilent, Rond ferme ; l'action ToggleJournal du Lead (croix gauche, J) ouvre et ferme. Clavier : flèches
---   gauche / droite (onglets), haut / bas (défiler), Retour arrière (fermer), molette. Souris et tactile : onglets et
---   « Fermer » cliquables, glisser pour défiler.
+--   gauche / droite (onglets), haut / bas (défiler), Retour arrière (fermer), molette. Souris et tactile : onglets,
+--   flèches et « Fermer » cliquables, glisser pour défiler.
 -- - Missions secrètes : affichées seulement une fois ouvertes. Mission à venir : une ligne « À venir », sans titre.
 -- - Souvenirs : seuls ceux obtenus sont montrés (jamais de case vide « ratée ») + une phrase « d'autres t'attendent ».
--- - Grand chalet (DEC-059, 2026-12-07) : carte « Grand chalet : n / 11 » en tête de l'onglet Histoire, seulement après
---   la découverte du replat (secret, D9) ; prochaine étape et son prix ; « Y aller » est dans Ma station.
--- - Contenu V1 (lot V1-2, 2026-12-08) : carte « Objectifs de la station » (3e piste après la pose du télésiège ; école de ski
---   dès la 1re plaque, prime et prochaine étape), lue dans ThirdSlopeGoal, V1State et Config/Economy.Objectives.
---   Lots V1-3 et V1-4 (2026-12-08) : même carte pour le bar d'altitude, la cabane dans les arbres et l'hôtel.
---   Lot V1-G (2026-12-08) : une ligne « Guide des Neiges : meilleur niveau n / 5 » (attribut BestFlakes), seulement
---   après la 1re visite.
--- - Prise en main Ultra (ui-ux, 2026-12-09, PRISE_EN_MAIN_ULTRA §4 ajout 3) : dans « Comment ça marche », bouton
---   « Revoir la prise en main » (Triangle à la manette, clic ou toucher) : le journal se ferme, puis le carrousel
---   UI/Onboarding s'ouvre dès que le joueur est libre (aucun « déjà vu » renvoyé).
+-- - Grand chalet (DEC-059) : carte « Grand chalet : n / 11 » seulement après la découverte du replat (secret, D9).
+-- - Contenu V1 (lots V1-2 à V1-6, V1-G) : carte « Objectifs de la station » (3e piste, école de ski, bar d'altitude,
+--   cabane, hôtel, agrandissements ; « Guide des Neiges : meilleur niveau n / 5 » après la 1re visite).
+-- - Prise en main Ultra : bouton « Revoir la prise en main » (Triangle à la manette, clic ou toucher) dans « Comment ça
+--   marche » : le journal se ferme, puis le carrousel UI/Onboarding s'ouvre dès que le joueur est libre.
+-- - Histoire v2.0 : bouton « Y aller » sur la mission ouverte qui a un texte Goto (Carré à la manette, clic ou toucher) ;
+--   le journal se ferme puis deps.gotoMission(missionId). Sans deps.gotoMission, pas de bouton.
 --
--- - Histoire v2.0 (ui-ux, 2026-12-09, PHASE3_UI_HISTOIRE §11) : bouton « Y aller » sur la carte d'une mission ouverte
---   qui a un texte Goto (2.S « Le banc des habitués ») : Carré à la manette, clic ou toucher ; le journal se ferme
---   puis deps.gotoMission(missionId) (Lead : onglet Décor sur l'emplacement de banc conseillé). Sans deps.gotoMission,
---   pas de bouton. Carte de fin du chapitre 1 : + « Le chapitre 2 a déjà commencé » (Story.Ch01.EndCh2Started).
+-- Menus v2 (ui-ux, 2026-12-09, DEC-113, direction A « carnet de terrain de Steve », maquette
+-- docs/ui/maquettes/menus-v2/A-quetes.png ; socle UI/MenuKit) :
+-- - Carnet ouvert sur une couverture de cuir surpiquée à gros coins de laiton, titre « Quêtes » doré, onglets
+--   intercalaires de papier (L1 / R1 à la manette, flèches dessinées au clavier, cliquables), bouton Fermer en haut à
+--   droite (Rond / Retour arrière / croix), barre d'aides de touches en bas.
+-- - Deux pages lignées : à gauche ce qui compte maintenant (la mission en cours : chapitre, titre, tampon « EN COURS »,
+--   but, texte, étapes cochées ou barrées au crayon, enveloppe de Steve, « Y aller ») ; à droite le reste (missions
+--   secrètes en fiche bristol trombonée, « À venir » en pointillés, chapitre suivant, Objectifs de la station, grand
+--   chalet, village, chapitres passés, « Comment ça marche »). Souvenirs : souvenirs à gauche, trouvailles à droite ;
+--   Lettre : la lettre à gauche, le prologue à droite.
+-- - Aucune rotation dans une liste qui défile (le tampon du titre est hors liste). Inventaire MENUS_V2 §1.2 : rien retiré.
 --
 -- API (branchement par le Lead Luau, UiController ; docs/ui/PHASE3_UI_HISTOIRE.md §7) :
 --   StoryJournal.Init(deps: Deps)
@@ -36,12 +40,6 @@
 --   StoryJournal.IsOpen(): boolean
 --   StoryJournal.Opened : Signal<()>   -- le Lead gèle la construction et ignore OpenSettings (croix bas) pendant ce temps
 --   StoryJournal.Closed : Signal<()>
---
--- Carnet d'Émile (ui-ux, 2026-12-09, DEC-076, STYLE_CARNET_EMILE §7.1 n° 9) : le journal devient une page du carnet :
--- papier opaque bordé de cuir et coins de laiton, cartes de papier clair au liseré de papier (accent : or d'encre),
--- titres manuscrits (Kalam), encres : texte Ink, aide InkSoft, en cours / chapitre / trouvailles en or d'encre, fait en
--- vert d'encre, titres d'aide en cuir ; étapes : case pleine verte + « (fait) », case or + « (en cours) » ; onglet
--- actif en cuir couleur fil ; boutons Carnet. Voile adouci (le jeu reste visible).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -58,10 +56,11 @@ local SummitRules = require(Shared:WaitForChild("Utilities"):WaitForChild("Summi
 local V1Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("V1Rules"))
 local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("VillageRules"))
 
-local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local MenuKit = require(script.Parent:WaitForChild("MenuKit"))
+local MenuRules = require(script.Parent:WaitForChild("MenuRules"))
 local Onboarding = require(script.Parent:WaitForChild("Onboarding"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local VillageText = require(script.Parent:WaitForChild("VillageText"))
@@ -69,19 +68,25 @@ local VillageText = require(script.Parent:WaitForChild("VillageText"))
 local K = CarnetTheme.Colors
 local F = CarnetTheme.Fonts
 local J = Strings.Story.Journal
+local V2 = Strings.MenusV2
 local ATTR = ClientContract.PlayerAttributes
 local DISPLAY_ORDER = 18 -- au-dessus du HUD et de la dameuse, sous les Paramètres (20)
-local PANEL_W, PANEL_H = 940, 600 -- référence 1280 x 720
+local PANEL_W, PANEL_H = 1120, 600 -- référence 1280 x 720 (carnet ouvert à deux pages)
+local PAGES_TOP = 72 -- haut des pages (sous le titre et les intercalaires)
+local PAGES_BOTTOM = 60 -- bas : barre d'aides sur le cuir
+local PAGE_LINES_H = PANEL_H - PAGES_TOP - PAGES_BOTTOM -- hauteur des lignes du carnet (pages pleines)
+local MARGIN_X = 52 -- marge rouge de la page de gauche
 local SCROLL_STEP = 120
 -- Marges horizontales (2026-12-08, test PS5 : signature de la lettre coupée) : aucun UIPadding horizontal dans les
--- cartes ni dans la liste ; chaque texte a la largeur du parent MOINS sa marge (Scale 1 + Offset négatif) et la liste
--- le centre. Le texte ne dépend donc plus de la façon dont Roblox combine UIPadding et AutomaticSize.
+-- cartes ni dans la liste ; chaque texte a la largeur du parent MOINS sa marge (Scale 1 + Offset négatif).
 local CARD_PAD = 18 -- marge intérieure gauche et droite d'une carte
-local LIST_INSET = 10 -- marge droite de la liste (barre de défilement)
+local LIST_INSET = 10 -- marge droite d'une liste (barre de défilement)
 local INSET_ATTR = "MET_TextInset" -- largeur retirée aux enfants d'un conteneur (pixels de référence)
-local SCREEN_MARGIN = 16 -- le panneau garde au moins cette marge autour de lui (TV, mobile, Télévision)
+local SCREEN_MARGIN = 16 -- le carnet garde au moins cette marge autour de lui (TV, mobile, Télévision)
 local PAPER = Color3.fromHex("F3E9D2")
 local INK = Color3.fromHex("2B2418")
+local BRISTOL = Color3.fromHex("FBF7EC")
+local TAB_TINTS = { Color3.fromHex("EFE0BC"), Color3.fromHex("E9D6AA"), Color3.fromHex("E4D2B2") }
 
 export type Deps = {
 	story: any, -- StoryController : GetMissions(), GetFinds(), GetSouvenirCount(), GetChapter(), Changed
@@ -95,7 +100,9 @@ export type Deps = {
 }
 
 type TabId = "Story" | "Souvenirs" | "Letter"
-local TABS: { TabId } = { "Story", "Souvenirs", "Letter" }
+local TABS: { TabId } = MenuRules.JournalTabs :: any
+
+type CardKind = "Plain" | "Bristol" | "Dashed" | "Gold" | "Letter" | "Photo"
 
 local StoryJournal = {}
 StoryJournal.Opened = Signal.new() :: Signal.Signal<()>
@@ -105,12 +112,20 @@ local player = Players.LocalPlayer
 local deps: Deps? = nil
 local screen: Components.ScaledScreen? = nil
 local panel: Frame? = nil
-local list: ScrollingFrame? = nil
-local hints: TextLabel? = nil
-local tabButtons: { [TabId]: TextButton } = {}
+local list: ScrollingFrame? = nil -- page de droite
+local leftList: ScrollingFrame? = nil -- page de gauche (sous l'en-tête)
+local leftChapter: TextLabel? = nil
+local leftTitle: TextLabel? = nil
+local leftStamp: TextLabel? = nil
+local spreadScale: UIScale? = nil
+local hintBar: MenuKit.HintBar? = nil
+local closeButton: MenuKit.CloseButton? = nil
+local tabButtons: { [TabId]: MenuKit.PaperTab } = {}
+local tabKeys: { Frame } = {} -- [1] = avant les onglets (L1 / ←), [2] = après (R1 / →)
 local currentTab = 1
 local isOpen = false
 local gotoTarget: string? = nil -- mission du bouton « Y aller » affiché (Carré à la manette), nil sans bouton
+local replayShown = false
 
 local function call(target: any, name: string, ...: any): any
 	return Components.call(target, name, ...)
@@ -136,6 +151,7 @@ local function insetOf(parent: Instance): number
 	return if typeof(value) == "number" then value else 0
 end
 
+-- Texte de la page : `bold` = écriture manuscrite (Kalam) ; sinon Builder Sans.
 local function text(parent: Instance, value: string, size: number, color: Color3, bold: boolean?): TextLabel
 	return Components.make("TextLabel", {
 		BackgroundTransparency = 1,
@@ -152,23 +168,51 @@ local function text(parent: Instance, value: string, size: number, color: Color3
 	}, parent) :: TextLabel
 end
 
-local function card(parent: Instance, background: Color3?): Frame
+-- Carte du carnet selon son rôle (jamais deux fois le même cadre côte à côte, MENUS_V2 §4.1) :
+-- Plain = écrit sur la page (trait de crayon au-dessus) ; Bristol = fiche blanche (missions secrètes, secondaires,
+-- passées) ; Dashed = « À venir » en pointillés ; Gold = fin de chapitre ; Letter = feuille de la lettre ; Photo =
+-- souvenir collé.
+-- Fiche et lettre : posées dans un support sans mise en page (`Decor`, le parent de la carte) pour que le trombone et
+-- les bouts de ruban adhésif gardent leur place (une UIListLayout placerait tous les enfants de la carte).
+local function card(parent: Instance, kind: CardKind?): Frame
+	local k: CardKind = kind or "Plain"
+	local painted = k ~= "Plain" and k ~= "Dashed"
+	local holder: Instance = parent
+	local width = UDim2.new(1, -insetOf(parent), 0, 0)
+	if k == "Bristol" or k == "Letter" then
+		holder = Components.make("Frame", {
+			Name = "Decor",
+			BackgroundTransparency = 1,
+			LayoutOrder = nextOrder(),
+			Size = width,
+			AutomaticSize = Enum.AutomaticSize.Y,
+		}, parent)
+		width = UDim2.fromScale(1, 0)
+	end
 	local frame = Components.make("Frame", {
-		BackgroundColor3 = background or K.PaperLight,
-		BackgroundTransparency = 0,
+		BackgroundColor3 = if k == "Letter" then PAPER elseif k == "Gold" then K.PaperLight else BRISTOL,
+		BackgroundTransparency = if painted then 0 else 1,
 		BorderSizePixel = 0,
 		LayoutOrder = nextOrder(),
-		Size = UDim2.new(1, -insetOf(parent), 0, 0),
+		Size = width,
 		AutomaticSize = Enum.AutomaticSize.Y,
-	}, parent) :: Frame
+	}, holder) :: Frame
 	frame:SetAttribute(INSET_ATTR, 2 * CARD_PAD)
-	Components.make("UICorner", { CornerRadius = UDim.new(0, 12) }, frame)
-	-- Liseré de papier (un seul UIStroke par carte : accent() le recolore).
-	Components.stroke(frame, K.PaperEdge, 1.5, "Edge")
-	-- Marges haut / bas seulement ; gauche / droite : largeur des textes (insetOf) + liste centrée.
+	Components.make("UICorner", { CornerRadius = UDim.new(0, if k == "Gold" then 8 else 3) }, frame)
+	if painted then
+		-- Liseré (un seul UIStroke par carte : accent() le recolore).
+		Components.stroke(
+			frame,
+			if k == "Gold" then K.GoldInk elseif k == "Letter" then K.Leather else K.PaperEdge,
+			if k == "Gold" then 2 else 1.2,
+			"Edge"
+		)
+	elseif k == "Dashed" then
+		MenuKit.Dashed(frame, K.InkSoft, 2, 0.15)
+	end
 	Components.make("UIPadding", {
-		PaddingTop = UDim.new(0, 12),
-		PaddingBottom = UDim.new(0, 12),
+		PaddingTop = UDim.new(0, if k == "Plain" then 4 else 12),
+		PaddingBottom = UDim.new(0, if k == "Plain" then 4 else 12),
 	}, frame)
 	Components.make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Vertical,
@@ -176,6 +220,17 @@ local function card(parent: Instance, background: Color3?): Frame
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Padding = UDim.new(0, 6),
 	}, frame)
+	if k == "Plain" then
+		-- Trait de crayon qui sépare les rubriques écrites sur la page.
+		Components.make("Frame", {
+			Name = "Pencil",
+			LayoutOrder = nextOrder(),
+			Size = UDim2.new(0.35, 0, 0, 2),
+			BackgroundColor3 = K.InkSoft,
+			BackgroundTransparency = 0.55,
+			BorderSizePixel = 0,
+		}, frame)
+	end
 	return frame
 end
 
@@ -188,45 +243,74 @@ local function accent(frame: Frame, color: Color3)
 	end
 end
 
--- Étape : case dessinée (pleine = faite) + texte + mot (« fait », « en cours ») : jamais la couleur seule.
--- Texte long : il passe à la ligne (la rangée grandit), jamais coupé.
+-- Étape : case à cocher au crayon (coche verte = faite) + texte (barré + « (fait) », en gras + « — en cours », ou
+-- seul) : jamais la couleur seule. Texte long : il passe à la ligne (la rangée grandit), jamais coupé.
 local function step(parent: Instance, label: string, state: "Done" | "Current" | "Todo")
 	local row = Components.make("Frame", {
 		BackgroundTransparency = 1,
 		LayoutOrder = nextOrder(),
-		Size = UDim2.new(1, -insetOf(parent), 0, 28),
+		Size = UDim2.new(1, -insetOf(parent), 0, 30),
 		AutomaticSize = Enum.AutomaticSize.Y,
 	}, parent) :: Frame
-	local box = Components.make("Frame", {
-		Position = UDim2.fromOffset(4, 6),
-		Size = UDim2.fromOffset(16, 16),
-		BackgroundColor3 = K.LevelFill,
-		BackgroundTransparency = if state == "Done" then 0 else 1,
-		BorderSizePixel = 0,
-	}, row) :: Frame
-	Components.make("UICorner", { CornerRadius = UDim.new(0, 4) }, box)
-	Components.stroke(
-		box,
-		if state == "Current" then K.GoldInk elseif state == "Done" then K.ForestInk else K.InkSoft,
-		2
-	)
-	local suffix = if state == "Done" then ` ({J.StepDone})` elseif state == "Current" then ` ({J.StepCurrent})` else ""
+	MenuKit.Checkbox(row, state, { Position = UDim2.fromOffset(2, 3) })
 	Components.make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(30, 0),
-		Size = UDim2.new(1, -30, 0, 28),
+		Position = UDim2.fromOffset(38, 0),
+		Size = UDim2.new(1, -38, 0, 30),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		FontFace = F.Body,
 		TextSize = 20,
-		TextColor3 = if state == "Current" then K.GoldInk elseif state == "Done" then K.InkSoft else K.Ink,
+		TextColor3 = if state == "Done" then K.InkSoft else K.Ink,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
-		Text = label .. suffix,
+		RichText = true, -- textes du jeu seulement (jamais un texte de joueur), échappés par MenuRules.StepMarkup
+		Text = MenuRules.StepMarkup(label, state, J.StepDone, J.StepCurrent, K.GoldInk:ToHex()),
 	}, row)
 end
 
-local function clearList()
-	local frame = list
+-- Bouton doré du carnet (« Y aller », « Revoir la prise en main ») : texte + touche (Carré, Triangle) à la manette.
+local function brassButton(parent: Instance, label: string, padKey: string, onClick: () -> ()): TextButton
+	local button = Components.make("TextButton", {
+		Name = "Brass",
+		LayoutOrder = nextOrder(),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(150, 46),
+		AutoButtonColor = true,
+		BackgroundColor3 = K.Brass,
+		BorderSizePixel = 0,
+		Selectable = false,
+		Text = "",
+	}, parent) :: TextButton
+	Components.make("UICorner", { CornerRadius = UDim.new(0, 8) }, button)
+	Components.make("UIGradient", { Color = ColorSequence.new(K.BrassLight, K.Brass), Rotation = 90 }, button)
+	Components.stroke(button, K.BrassDark, 2, "Edge")
+	Components.make("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 12) }, button)
+	Components.make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 10),
+	}, button)
+	MenuKit.Text(button, {
+		Name = "Label",
+		LayoutOrder = 1,
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 40),
+		FontFace = F.BodyBold,
+		TextSize = 22,
+		TextColor3 = K.Ink,
+		Text = label,
+	})
+	if device() == "Gamepad" then
+		MenuKit.PadGlyph(button, padKey, 30, 2)
+	end
+	button:SetAttribute(Components.BlocksPointer, true)
+	button.Activated:Connect(onClick)
+	return button
+end
+
+local function clearFrame(frame: Instance?)
 	if frame == nil then
 		return
 	end
@@ -235,8 +319,14 @@ local function clearList()
 			child:Destroy()
 		end
 	end
+end
+
+local function clearList()
+	clearFrame(list)
+	clearFrame(leftList)
 	order = 0
 	gotoTarget = nil
+	replayShown = false
 end
 
 -- ===== Données lues =====
@@ -331,7 +421,7 @@ end
 
 -- Grand chalet (DEC-059) : une carte en tête du journal APRÈS la découverte du replat (rien avant : secret, D9) :
 -- « Grand chalet : 4 / 11 », prochaine étape et son prix, où trouver « Y aller ». Lecture de l'attribut SummitState.
-local function fillSummit(frame: ScrollingFrame)
+local function fillSummit(frame: Instance)
 	local value = player:GetAttribute(ATTR.SummitState)
 	local gc = if typeof(value) == "number" then value else 0
 	if not SummitRules.IsDiscovered(gc) then
@@ -370,7 +460,7 @@ end
 
 -- Village (DEC-062) : une carte APRÈS l'ouverture (1 000e client) : « Village : 7 / 25 », prochain achat (le moins
 -- cher des achats ouverts) et son prix, où trouver « Montrer ». Lecture de l'attribut VillageState.
-local function fillVillage(frame: ScrollingFrame)
+local function fillVillage(frame: Instance)
 	local vg = VillageText.Vg()
 	if not VillageRules.IsOpen(vg) then
 		return
@@ -502,7 +592,7 @@ local function fillExtraBuilding(box: Frame, v1: number, building: string, objec
 	text(box, (T.Help :: any)[building], 18, K.InkSoft)
 end
 
-local function fillV1(frame: ScrollingFrame)
+local function fillV1(frame: Instance)
 	local T = Strings.V1.Journal
 	local goal = player:GetAttribute(ATTR.ThirdSlopeGoal)
 	local v1 = player:GetAttribute(ATTR.V1State)
@@ -629,26 +719,51 @@ local function goToMission(missionId: string)
 	end
 end
 
--- Carte d'une mission ouverte ou réussie : titre et état, but, texte du journal, ce qui s'est dit (scène en cours),
--- étapes, trouvaille. Jamais d'identifiant brut (« Ch02M1 ») : sans texte, « Mission secrète ».
-local function missionCard(frame: ScrollingFrame, id: string, spec: any, state: string)
+-- Trouvaille : enveloppe dessinée + phrase tant que la mission n'est pas réussie ; sinon ce qui a été trouvé.
+local function findRow(parent: Instance, missionId: string, state: string)
+	local line, color = findLine(missionId, state)
+	if state == "Done" then
+		text(parent, line, 20, color, true)
+		return
+	end
+	local row = Components.make("Frame", {
+		BackgroundTransparency = 1,
+		LayoutOrder = nextOrder(),
+		Size = UDim2.new(1, -insetOf(parent), 0, 62),
+		AutomaticSize = Enum.AutomaticSize.Y,
+	}, parent) :: Frame
+	MenuKit.Envelope(row, { Position = UDim2.fromOffset(0, 2), Size = UDim2.fromOffset(80, 56) })
+	Components.make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(98, 0),
+		Size = UDim2.new(1, -98, 0, 60),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		FontFace = F.Body,
+		TextSize = 20,
+		TextColor3 = K.Ink,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = line,
+	}, row)
+end
+
+-- Contenu d'une mission ouverte ou réussie (sans son titre) : but, texte du journal, « Facultative », ce qui s'est dit
+-- (scène en cours), étapes, vieux panneaux, trouvaille, « Y aller ». `big` : page de gauche (textes plus grands).
+local function missionBody(parent: Instance, id: string, spec: any, state: string, big: boolean)
 	local texts = Strings.StoryMission(id) or {}
-	local box = card(frame)
-	local stateWord = (J.States :: any)[state] or state
-	local prefix = if spec.secret then `{J.Secret} · ` elseif spec.optional then `{J.Side} · ` else ""
-	local title = if typeof(texts.Title) == "string" then texts.Title else J.Secret
-	text(box, `{prefix}{title}  —  {stateWord}`, 24, if state == "Done" then K.ForestInk else K.GoldInk, true)
 	if typeof(texts.Goal) == "string" then
-		text(box, Strings.Fill(texts.Goal, Strings.StoryValues(spec.facts, spec.gainSkiers)), 20, K.Ink)
+		local goal = text(parent, Strings.Fill(texts.Goal, Strings.StoryValues(spec.facts, spec.gainSkiers)), 0, K.Ink)
+		goal.FontFace = F.BodyBold
+		goal.TextSize = if big then 22 else 20
 	end
 	local journalText = if state == "Done"
 		then texts.After or texts.JournalAfter
 		else texts.Before or texts.JournalBefore
 	if typeof(journalText) == "string" then
-		text(box, journalText, 18, K.InkSoft)
+		text(parent, journalText, if big then 20 else 18, if big then K.Ink else K.InkSoft)
 	end
 	if spec.secret or spec.optional then
-		text(box, J.Optional, 18, K.InkSoft)
+		text(parent, J.Optional, 18, K.InkSoft)
 	end
 	-- Scène en cours (attente du serveur) : le dialogue reste lisible ici, avec les rumeurs ou indices déjà montrés.
 	if state == "Open" and spec.waitSeconds ~= nil then
@@ -662,69 +777,157 @@ local function missionCard(frame: ScrollingFrame, id: string, spec: any, state: 
 			table.insert(heard, value)
 		end
 		if #heard > 0 then
-			text(box, J.Heard, 18, K.InkSoft, true)
+			text(parent, J.Heard, 20, K.InkSoft, true)
 			for _, value in heard do
 				if typeof(value) == "string" then
-					text(box, Strings.StoryText(value, player.DisplayName), 18, K.Ink)
+					text(parent, Strings.StoryText(value, player.DisplayName), 18, K.Ink)
 				end
 			end
 		end
 	end
 	if spec.objectives then
-		text(box, J.Steps, 18, K.InkSoft, true)
+		text(parent, J.Steps, 22, K.InkSoft, true)
 		for _, objective in spec.objectives do
-			step(box, objectiveText(objective), stepState(objective, state == "Done"))
+			step(parent, objectiveText(objective), stepState(objective, state == "Done"))
 		end
 	elseif spec.clearVestiges then
 		local count, total = signsCleared()
-		text(
-			box,
+		step(
+			parent,
 			Strings.Fill(J.SignsProgress, { count = count, total = total }),
-			20,
-			if count >= total then K.ForestInk else K.Ink
+			if count >= total then "Done" else "Current"
 		)
 	end
-	local line, color = findLine(id, state)
-	text(box, line, 20, color, state == "Done")
+	findRow(parent, id, state)
 	-- « Y aller » (narration CHAPITRE_02 §3, 2.S) : mission ouverte avec un texte Goto et une destination branchée.
 	if state == "Open" and typeof(texts.Goto) == "string" and deps and deps.gotoMission and gotoTarget == nil then
 		gotoTarget = id
-		local key = (J.GotoKey :: any)[device()] or ""
-		local button = Components.make("TextButton", {
-			Name = "Goto",
-			LayoutOrder = nextOrder(),
-			Size = UDim2.fromOffset(260, 44),
-			AutoButtonColor = true,
-			BorderSizePixel = 0,
-			Selectable = false,
-			TextSize = 20,
-			Text = if key ~= "" then `{texts.Goto}  ·  {key}` else texts.Goto,
-		}, box) :: TextButton
-		Components.corner(button, 0.3)
-		CarnetKit.DressButton(button)
-		button.Activated:Connect(function()
+		brassButton(parent, texts.Goto, "ButtonX", function()
 			goToMission(id)
 		end)
 	end
 end
 
--- Chapitres du plus récent (en tête, DEC-053) au chapitre 1 ; dans chaque chapitre, missions dans l'ordre de
--- Config/Story, une seule carte « À venir » pour les principales verrouillées (secrètes et secondaires cachées tant
--- qu'elles sont fermées), puis la carte de fin quand le chapitre est fini. Chapitre fini et suivant pas encore
--- ouvert : carte « Chapitre N+1 — À venir » avec ce qui l'ouvre.
-local function fillStory(frame: ScrollingFrame)
-	fillSummit(frame)
-	fillVillage(frame)
-	fillV1(frame)
+-- Fiche bristol d'une mission de la page de droite (secrète, secondaire, réussie) : trombone, « Mission secrète » tapé
+-- à la machine, titre manuscrit, état écrit (« En cours », « Réussie ») puis le contenu.
+local function missionCard(parent: Instance, id: string, spec: any, state: string)
+	local texts = Strings.StoryMission(id) or {}
+	local box = card(parent, "Bristol")
+	MenuKit.Paperclip(box.Parent :: Instance, UDim2.new(0, 22, 0, -14))
+	local stateWord = (J.States :: any)[state] or state
+	local prefix = if spec.secret then J.Secret elseif spec.optional then J.Side else nil
+	if prefix then
+		local tag = text(box, `{prefix}  ·  {stateWord}`, 18, K.RedInk)
+		tag.FontFace = F.Stamp
+	end
+	local title = if typeof(texts.Title) == "string" then texts.Title else J.Secret
+	text(
+		box,
+		if prefix then title else `{title}  —  {stateWord}`,
+		26,
+		if state == "Done" then K.ForestInk else K.Ink,
+		true
+	)
+	missionBody(box, id, spec, state, false)
+end
+
+-- En-tête de la page de gauche : ligne du chapitre, titre manuscrit, tampon (nil : aucun).
+local function setHeader(chapterLine: string, title: string, stamp: string?, stampColor: Color3?)
+	if leftChapter then
+		leftChapter.Text = chapterLine
+		leftChapter.Visible = chapterLine ~= ""
+	end
+	if leftTitle then
+		leftTitle.Text = title
+	end
+	local label = leftStamp
+	if label then
+		label.Visible = stamp ~= nil
+		label.Text = stamp or ""
+		local color = stampColor or K.RedInk
+		label.TextColor3 = color
+		local edge = label:FindFirstChild("Ink")
+		if edge and edge:IsA("UIStroke") then
+			edge.Color = color
+		end
+	end
+end
+
+-- Chapitres : la mission en cours sur la page de gauche (sinon la fin du chapitre ou « À venir ») ; à droite, les
+-- autres missions du chapitre, « À venir », le chapitre suivant, les Objectifs de la station, le grand chalet, le
+-- village, les chapitres passés, puis « Comment ça marche ».
+local function fillStory(left: ScrollingFrame, right: ScrollingFrame)
 	local states = missions()
 	local chapterValue = call(deps and deps.story, "GetChapter")
 	local top = if typeof(chapterValue) == "number" and chapterValue >= 1
 		then math.clamp(math.floor(chapterValue), 1, Story.CurrentChapter)
 		else 1
-	text(frame, J.NeverRequired, 18, K.InkSoft)
+	local topTexts = Strings.StoryChapter(top) or {}
+	local topTitle = if typeof(topTexts.Title) == "string" then topTexts.Title else ""
+	local featured = MenuRules.FeaturedMission(Story.Order, states, Story.Missions, top, isMain)
+	local topDone = chapterDone(states, top)
+
+	-- Page de gauche.
+	local shownLocked = false
+	local endShown = false
+	if featured then
+		local spec = Story.Missions[featured]
+		local texts = Strings.StoryMission(featured) or {}
+		setHeader(
+			topTitle,
+			if typeof(texts.Title) == "string" then texts.Title else J.Secret,
+			V2.Journal.Stamps.Open,
+			K.RedInk
+		)
+		if spec.secret or spec.optional then
+			local tag = text(left, if spec.secret then J.Secret else J.Side, 18, K.RedInk)
+			tag.FontFace = F.Stamp
+		end
+		missionBody(left, featured, spec, "Open", true)
+	elseif topDone and typeof(topTexts.End) == "string" then
+		setHeader(topTitle, topTexts.End, V2.Journal.Stamps.Done, K.ForestInk)
+		endShown = true
+		if typeof(topTexts.EndCh2Started) == "string" then
+			text(left, topTexts.EndCh2Started, 20, K.Ink) -- chapitre 1 : le 2 a déjà commencé (DEC-052)
+		end
+		text(left, J.NeverRequired, 18, K.InkSoft)
+	else
+		setHeader(topTitle, J.States.Locked, V2.Journal.Stamps.Locked, K.InkSoft)
+		shownLocked = true
+		text(left, J.NextMission, 20, K.Ink)
+		text(left, J.NeverRequired, 18, K.InkSoft)
+	end
+
+	-- Page de droite : le chapitre en cours.
+	local function chapterMissions(chapter: number, skip: string?)
+		local lockedDone = chapter == top and shownLocked
+		for _, id in Story.Order do
+			local spec = Story.Missions[id]
+			if spec and spec.chapter == chapter and id ~= skip then
+				local state = states[id] or "Locked"
+				if state ~= "Locked" then
+					missionCard(right, id, spec, state)
+				elseif isMain(spec) and not lockedDone then
+					lockedDone = true
+					local box = card(right, "Dashed")
+					text(box, J.States.Locked, 24, K.InkSoft, true)
+					text(box, J.NextMission, 18, K.Ink)
+				end
+			end
+		end
+	end
+	chapterMissions(top, featured)
+	if topDone and not endShown and typeof(topTexts.End) == "string" then
+		local box = card(right, "Gold")
+		text(box, topTexts.End, 24, K.GoldInk, true)
+		if typeof(topTexts.EndCh2Started) == "string" then
+			text(box, topTexts.EndCh2Started, 18, K.Ink)
+		end
+	end
+	-- Chapitre suivant pas encore ouvert : « Chapitre 3 — La vieille remontée — À venir » + ce qui l'ouvre.
 	local nextTexts = Strings.StoryChapter(top + 1)
-	if top < Story.CurrentChapter and chapterDone(states, top) and nextTexts then
-		local box = card(frame)
+	if top < Story.CurrentChapter and topDone and nextTexts then
+		local box = card(right, "Dashed")
 		local nextTitle = if typeof(nextTexts.Title) == "string" then nextTexts.Title else ""
 		text(box, Strings.Fill(J.ChapterLocked, { title = nextTitle }), 24, K.InkSoft, true)
 		local spec = Story.Chapters[top + 1]
@@ -732,79 +935,58 @@ local function fillStory(frame: ScrollingFrame)
 			text(box, Strings.Fill(nextTexts.Unlock, Strings.StoryValues(spec and spec.opensWhen)), 20, K.Ink)
 		end
 	end
-	for chapter = top, 1, -1 do
+	fillV1(right)
+	fillSummit(right)
+	fillVillage(right)
+	-- Chapitres passés (du plus récent au 1er).
+	for chapter = top - 1, 1, -1 do
 		local chapterTexts = Strings.StoryChapter(chapter) or {}
 		if typeof(chapterTexts.Title) == "string" then
-			text(frame, chapterTexts.Title, 28, K.GoldInk, true)
+			text(right, chapterTexts.Title, 28, K.GoldInk, true)
 		end
-		local shownLocked = false
-		for _, id in Story.Order do
-			local spec = Story.Missions[id]
-			if spec and spec.chapter == chapter then
-				local state = states[id] or "Locked"
-				if state ~= "Locked" then
-					missionCard(frame, id, spec, state)
-				elseif isMain(spec) and not shownLocked then
-					shownLocked = true
-					local box = card(frame)
-					text(box, J.States.Locked, 22, K.InkSoft, true)
-					text(box, J.NextMission, 18, K.InkSoft)
-				end
-			end
-		end
+		chapterMissions(chapter, nil)
 		if chapterDone(states, chapter) and typeof(chapterTexts.End) == "string" then
-			local box = card(frame)
-			accent(box, K.GoldInk)
+			local box = card(right, "Gold")
 			text(box, chapterTexts.End, 22, K.GoldInk, true)
 			if typeof(chapterTexts.EndCh2Started) == "string" then
 				text(box, chapterTexts.EndCh2Started, 18, K.Ink) -- chapitre 1 : le 2 a déjà commencé (DEC-052)
 			end
 		end
 	end
-	local help = card(frame)
-	text(help, J.HelpTitle, 20, K.Leather, true)
+	if featured then
+		text(right, J.NeverRequired, 18, K.InkSoft)
+	end
+	local help = card(right, "Plain")
+	text(help, J.HelpTitle, 22, K.Leather, true)
 	text(help, Strings.Story.Find.Help, 18, K.Ink)
 	if Onboarding.IsReady() then
-		local O = Strings.Onboarding
-		local key = (O.JournalKey :: any)[device()] or ""
-		local button = Components.make("TextButton", {
-			Name = "ReplayOnboarding",
-			LayoutOrder = nextOrder(),
-			Size = UDim2.fromOffset(420, 44),
-			AutoButtonColor = true,
-			BorderSizePixel = 0,
-			TextSize = 20,
-			Text = if key ~= "" then `{O.JournalLine}  ·  {key}` else O.JournalLine,
-		}, help) :: TextButton
-		Components.corner(button, 0.3)
-		CarnetKit.DressButton(button)
-		button.Activated:Connect(replayOnboarding)
+		replayShown = true
+		brassButton(help, Strings.Onboarding.JournalLine, "ButtonY", replayOnboarding)
 	end
 end
 
-local function fillSouvenirs(frame: ScrollingFrame)
-	text(frame, J.SouvenirsTitle, 28, K.GoldInk, true)
-	text(frame, J.SouvenirsIntro, 18, K.InkSoft)
+local function fillSouvenirs(left: ScrollingFrame, right: ScrollingFrame)
+	setHeader("", J.SouvenirsTitle, nil)
+	text(left, J.SouvenirsIntro, 18, K.InkSoft)
 	local count = souvenirCount()
 	if count == 0 then
-		local box = card(frame)
-		text(box, J.SouvenirsEmpty, 20, K.Ink)
+		text(left, J.SouvenirsEmpty, 20, K.Ink)
 	else
 		for rank = 1, count do
 			local id = Story.Souvenirs[rank]
 			if id then
-				local box = card(frame)
+				-- Souvenir collé dans un cadre photo, légende manuscrite.
+				local box = card(left, "Photo")
 				accent(box, K.Brass)
 				text(box, Strings.StorySouvenir(id), 22, K.Ink, true)
 			end
 		end
 	end
 	if count < #Story.Souvenirs then
-		text(frame, J.SouvenirsMore, 18, K.InkSoft)
+		text(left, J.SouvenirsMore, 18, K.InkSoft)
 	end
-	-- Trouvailles d'argent (montants du serveur) : la règle et ce qui a été trouvé.
-	local box = card(frame)
-	text(box, J.FindsTitle, 20, K.Leather, true)
+	-- Trouvailles d'argent (montants du serveur) : ce qui a été trouvé, puis la règle.
+	text(right, J.FindsTitle, 28, K.Leather, true)
 	local any = false
 	for _, id in Story.Order do
 		local find = finds()[id]
@@ -812,72 +994,107 @@ local function fillSouvenirs(frame: ScrollingFrame)
 			any = true
 			local texts = Strings.StoryMission(id) or {}
 			local title = if typeof(texts.Title) == "string" then texts.Title else id
-			text(box, `+{Format.Money(find.cents or 0)} · {title}`, 20, K.ForestInk) -- argent gagné : vert (2026-12-09)
+			-- Ticket de caisse : argent gagné en vert (2026-12-09).
+			local ticket = card(right, "Bristol")
+			local line = text(ticket, `+{Format.Money(find.cents or 0)} · {title}`, 20, K.ForestInk)
+			line.FontFace = F.BodyBold
 		end
 	end
 	if not any and count == 0 then
-		text(box, J.FindPending, 18, K.InkSoft)
+		text(right, J.FindPending, 18, K.InkSoft)
 	end
-	text(box, Strings.Story.Find.Help, 18, K.Ink)
+	local rule = card(right, "Plain")
+	text(rule, Strings.Story.Find.Help, 18, K.Ink)
 end
 
-local function fillLetter(frame: ScrollingFrame)
+local function fillLetter(left: ScrollingFrame, right: ScrollingFrame)
+	setHeader("", V2.Journal.LetterTitle, nil)
 	local letter = Strings.Story.Letter
-	local paper = card(frame, PAPER)
-	accent(paper, K.Leather) -- la lettre d'Émile : feuille bordée de cuir sur la page
+	local paper = card(left, "Letter") -- la lettre de Steve : feuille bordée de cuir, scotchée sur la page
+	for _, side in { 0, 1 } do
+		Components.make("Frame", {
+			Name = "Tape",
+			AnchorPoint = Vector2.new(side, 0.5),
+			Position = UDim2.new(side, if side == 0 then 18 else -18, 0, 0),
+			Size = UDim2.fromOffset(70, 20),
+			BackgroundColor3 = Color3.fromHex("E8DDB5"),
+			BackgroundTransparency = 0.25,
+			BorderSizePixel = 0,
+			ZIndex = 3,
+		}, paper.Parent)
+	end
 	for _, line in { letter.Greeting, letter.Body1, letter.Body2 } do
 		text(paper, line, 22, INK)
 	end
 	-- Signature alignée à droite DANS la marge de la feuille (largeur = feuille moins ses marges, voir text()).
-	local signature = text(paper, letter.Signature, 22, INK, true)
+	local signature = text(paper, letter.Signature, 24, INK, true)
 	signature.TextXAlignment = Enum.TextXAlignment.Right
-	text(frame, J.PrologueSummary, 18, K.InkSoft)
+	text(right, J.PrologueSummary, 20, K.InkSoft, true)
 end
 
+local HINT_WORDS = {
+	Tabs = V2.Hints.JournalTabs,
+	Wheel = V2.Hints.Wheel,
+	Scroll = V2.Hints.Scroll,
+	Goto = V2.Hints.Goto,
+	Replay = V2.Hints.Replay,
+	Close = V2.Hints.JournalClose,
+}
+
 local function refreshHints()
-	local label = hints
-	if label == nil then
+	local bar = hintBar
+	if bar == nil then
 		return
 	end
 	local current = device()
-	label.Text = if current == "Gamepad"
-		then J.HintsGamepad
-		elseif current == "Touch" then J.HintsTouch
-		else J.HintsKeyboard
+	bar.set(MenuRules.JournalHints(gotoTarget ~= nil, replayShown, HINT_WORDS), current, J.HintsTouch, V2.Hints.ClickOr)
+	if closeButton then
+		closeButton.set(current)
+	end
+end
+
+-- Glyphes autour des intercalaires : L1 / R1 à la manette, flèches dessinées (cliquables) au clavier, rien au toucher.
+local function refreshTabKeys()
+	local current = device()
+	for index, holder in tabKeys do
+		clearFrame(holder)
+		local key = if index == 1 then "Left" else "Right"
+		if current == "Gamepad" then
+			MenuKit.PadGlyph(holder, if index == 1 then "ButtonL1" else "ButtonR1", 34)
+		elseif current == "KeyboardMouse" then
+			MenuKit.KeyCap(holder, key, 32)
+		end
+	end
 end
 
 local function refreshTabs()
 	for index, id in TABS do
-		local button = tabButtons[id]
-		if button then
-			local active = index == currentTab
-			-- Onglet actif : cuir, texte couleur fil (9,4:1) ; inactif : papier ombré, encre douce.
-			button.BackgroundColor3 = if active then K.Leather else K.PaperShade
-			button.TextColor3 = if active then K.Stitch else K.InkSoft
-			local stroke = button:FindFirstChild("Selection")
-			if stroke and stroke:IsA("UIStroke") then
-				stroke.Enabled = active
-			end
+		local tab = tabButtons[id]
+		if tab then
+			tab.setActive(index == currentTab)
 		end
 	end
 end
 
 function StoryJournal.Refresh()
-	local frame = list
-	if frame == nil or not isOpen then
+	local right = list
+	local left = leftList
+	if right == nil or left == nil or not isOpen then
 		return
 	end
-	local keep = frame.CanvasPosition
+	local keepRight = right.CanvasPosition
+	local keepLeft = left.CanvasPosition
 	clearList()
 	local tab = TABS[currentTab]
 	if tab == "Story" then
-		fillStory(frame)
+		fillStory(left, right)
 	elseif tab == "Souvenirs" then
-		fillSouvenirs(frame)
+		fillSouvenirs(left, right)
 	else
-		fillLetter(frame)
+		fillLetter(left, right)
 	end
-	frame.CanvasPosition = keep
+	right.CanvasPosition = keepRight
+	left.CanvasPosition = keepLeft
 	refreshTabs()
 	refreshHints()
 end
@@ -889,22 +1106,31 @@ local function switchTab(index: number)
 		return
 	end
 	currentTab = target
-	if list then
-		(list :: ScrollingFrame).CanvasPosition = Vector2.zero
+	for _, frame in { list, leftList } do
+		if frame then
+			(frame :: ScrollingFrame).CanvasPosition = Vector2.zero
+		end
 	end
 	StoryJournal.Refresh()
-	Feedback.Play("UiConfirm", { gui = tabButtons[TABS[currentTab]] })
+	-- La page tourne : petit repli des deux pages (aucun mouvement si « Réduire les mouvements »).
+	local scale = spreadScale
+	if scale and not Components.reducedMotion() then
+		scale.Scale = 0.985
+		Components.tween(scale, 0.1, { Scale = 1 })
+	end
+	Feedback.Play("UiTab")
 end
 
 local function scrollBy(amount: number)
-	local frame = list
-	if frame == nil then
-		return
-	end
-	local maxY = math.max(0, frame.AbsoluteCanvasSize.Y - frame.AbsoluteWindowSize.Y)
 	local factor = if screen then (screen :: Components.ScaledScreen).scale.Scale else 1
-	local target = math.clamp(frame.CanvasPosition.Y + amount * factor, 0, maxY)
-	Components.tween(frame, 0.12, { CanvasPosition = Vector2.new(0, target) })
+	for _, frame in { list, leftList } do
+		if frame then
+			local scroll = frame :: ScrollingFrame
+			local maxY = math.max(0, scroll.AbsoluteCanvasSize.Y - scroll.AbsoluteWindowSize.Y)
+			local target = math.clamp(scroll.CanvasPosition.Y + amount * factor, 0, maxY)
+			Components.tween(scroll, 0.12, { CanvasPosition = Vector2.new(0, target) })
+		end
+	end
 end
 
 local function onInputBegan(input: InputObject, processed: boolean)
@@ -947,6 +1173,35 @@ end
 
 -- ===== Construction =====
 
+local function scrollList(parent: Instance, name: string, props: { [string]: any }): ScrollingFrame
+	local scroll = Components.make("ScrollingFrame", {
+		Name = name,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		CanvasSize = UDim2.fromScale(1, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar, -- la barre ne recouvre jamais le texte
+		ScrollBarThickness = 6,
+		ScrollBarImageColor3 = K.Leather,
+		ElasticBehavior = Enum.ElasticBehavior.Never,
+		Selectable = false,
+		ZIndex = 4,
+	}, nil) :: ScrollingFrame
+	for key, value in props do
+		(scroll :: any)[key] = value
+	end
+	scroll.Parent = parent
+	Components.make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Vertical,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 12),
+	}, scroll)
+	Components.make("UIPadding", { PaddingTop = UDim.new(0, 16), PaddingBottom = UDim.new(0, 14) }, scroll)
+	scroll:SetAttribute(INSET_ATTR, LIST_INSET)
+	return scroll
+end
+
 local function build(playerGui: Instance, current: Deps)
 	local preference = current.getUiScalePreference or function(): number
 		return 1
@@ -969,13 +1224,12 @@ local function build(playerGui: Instance, current: Deps)
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(PANEL_W, PANEL_H),
 		BorderSizePixel = 0,
+		ZIndex = 1,
 	}, root) :: Frame
-	Components.make("UICorner", { CornerRadius = UDim.new(0, 16) }, box)
-	CarnetKit.DressPanel(box, K.LeatherDark, 4) -- page du carnet bordée de cuir
-	CarnetKit.BrassCorners(box)
 	box:SetAttribute(Components.BlocksPointer, true)
+	MenuKit.DressBook(box) -- couverture de cuir surpiquée, gros coins de laiton
 	panel = box
-	-- Le panneau ne dépasse jamais l'écran (taille Télévision ou Mobile : 940 x 600 peut être plus grand que la place).
+	-- Le carnet ne dépasse jamais l'écran (taille Télévision ou Mobile) : tout l'intérieur est en Scale + Offset.
 	local function fitPanel()
 		local factor = scaled.scale.Scale
 		local area = root.AbsoluteSize
@@ -991,29 +1245,32 @@ local function build(playerGui: Instance, current: Deps)
 	scaled.scale:GetPropertyChangedSignal("Scale"):Connect(fitPanel)
 	fitPanel()
 
-	-- En-tête : titre + onglets (L1 / R1 autour).
-	Components.make("TextLabel", {
+	-- Titre doré embossé sur le cuir.
+	MenuKit.Text(box, {
 		Name = "Title",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(24, 14),
-		Size = UDim2.new(0.4, 0, 0, 40),
+		Position = UDim2.fromOffset(34, 12),
+		Size = UDim2.fromOffset(240, 54),
 		FontFace = F.Hand,
-		TextSize = 32,
-		TextColor3 = K.Ink,
+		TextSize = 42,
+		TextColor3 = K.Gold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Text = J.Title,
-	}, box)
+		Text = V2.Journal.Title,
+		ZIndex = 5,
+	})
+
+	-- Intercalaires : [L1 / ←] Histoire · Souvenirs · Lettre [R1 / →], posés sur le haut des pages.
 	local tabsBar = Components.make("Frame", {
 		Name = "Tabs",
 		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -24, 0, 14),
-		Size = UDim2.fromOffset(560, 44),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, -40, 0, PAGES_TOP),
+		Size = UDim2.fromOffset(620, 54),
+		ZIndex = 6,
 	}, box) :: Frame
 	Components.make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
-		HorizontalAlignment = Enum.HorizontalAlignment.Right,
-		VerticalAlignment = Enum.VerticalAlignment.Center,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		VerticalAlignment = Enum.VerticalAlignment.Bottom,
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Padding = UDim.new(0, 8),
 	}, tabsBar)
@@ -1022,116 +1279,152 @@ local function build(playerGui: Instance, current: Deps)
 		Souvenirs = J.Tabs.Souvenirs,
 		Letter = J.Tabs.Letter,
 	}
-	local function badge(keyCode: Enum.KeyCode, fallback: string, layout: number)
-		local image = Components.gamepadImage(keyCode)
-		local holder = Components.make("Frame", {
-			Name = `Badge{fallback}`,
+	for side = 1, 2 do
+		local holder = Components.make("TextButton", {
+			Name = if side == 1 then "KeyBefore" else "KeyAfter",
 			BackgroundTransparency = 1,
-			LayoutOrder = layout,
-			Size = UDim2.fromOffset(40, 40),
-		}, tabsBar) :: Frame
-		Components.make(if image then "ImageLabel" else "TextLabel", {
-			BackgroundTransparency = 1,
-			Size = UDim2.fromScale(1, 1),
-			Image = image,
-			Text = if image then nil else fallback,
-			FontFace = if image then nil else F.BodyBold,
-			TextSize = if image then nil else 20,
-			TextColor3 = if image then nil else K.InkSoft,
-		}, holder)
-		return holder
-	end
-	local l1 = badge(Enum.KeyCode.ButtonL1, "L1", 0)
-	for index, id in TABS do
-		local button = Components.make("TextButton", {
-			Name = id,
-			LayoutOrder = index,
-			Text = tabNames[id],
-			AutoButtonColor = true,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, 40),
+			LayoutOrder = if side == 1 then 0 else #TABS + 1,
 			Selectable = false,
-			FontFace = F.Hand,
-			TextSize = 22,
-			TextColor3 = K.InkSoft,
-			BackgroundColor3 = K.PaperShade,
-			BackgroundTransparency = 0,
-			Size = UDim2.fromOffset(140, 40),
+			Text = "",
+			ZIndex = 6,
 		}, tabsBar) :: TextButton
-		Components.make("UICorner", { CornerRadius = UDim.new(0, 10) }, button)
-		local stroke = Components.stroke(button, K.Brass, 2, "Selection")
-		stroke.Enabled = false
-		button.Activated:Connect(function()
+		Components.make("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+		}, holder)
+		holder.Activated:Connect(function()
+			switchTab(if side == 1 then currentTab - 1 else currentTab + 1)
+		end)
+		tabKeys[side] = holder :: any
+	end
+	for index, id in TABS do
+		local tab = MenuKit.PaperTab(tabsBar, tabNames[id], TAB_TINTS[index] or K.Paper, index)
+		tab.button.ZIndex = 6
+		tab.button.Activated:Connect(function()
 			switchTab(index)
 		end)
-		tabButtons[id] = button
+		tabButtons[id] = tab
 	end
-	local r1 = badge(Enum.KeyCode.ButtonR1, "R1", #TABS + 1)
 
-	-- Contenu défilant (vertical : hauteur automatique, aucune taille en Scale dans la toile).
-	local scroll = Components.make("ScrollingFrame", {
-		Name = "Content",
+	-- Bouton Fermer sur le cuir, en haut à droite.
+	closeButton = MenuKit.CloseButton(
+		box,
+		{
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -30, 0, 14),
+			ZIndex = 7,
+		},
+		K.LeatherDark,
+		function()
+			StoryJournal.Close()
+		end
+	)
+
+	-- Double page : gauche (marge rouge) et droite, reliure au milieu.
+	local spread = Components.make("Frame", {
+		Name = "Spread",
 		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(24, PAGES_TOP),
+		Size = UDim2.new(1, -48, 1, -(PAGES_TOP + PAGES_BOTTOM)),
+		ZIndex = 3,
+	}, box) :: Frame
+	spreadScale = Components.make("UIScale", { Name = "TurnScale", Scale = 1 }, spread) :: UIScale
+	local leftPage = MenuKit.BookPage(spread, {
+		Size = UDim2.new(0.5, 0, 1, 0),
+		ClipsDescendants = true,
+		ZIndex = 3,
+	}, "Left", MARGIN_X, PAGE_LINES_H)
+	local rightPage = MenuKit.BookPage(spread, {
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.new(0.5, 0, 1, 0),
+		ClipsDescendants = true,
+		ZIndex = 3,
+	}, "Right", nil, PAGE_LINES_H)
+	Components.make("Frame", {
+		Name = "Spine",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.new(0, 18, 1, 0),
+		BackgroundColor3 = K.LeatherDark,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(24, 70),
-		Size = UDim2.new(1, -48, 1, -70 - 64),
-		CanvasSize = UDim2.fromScale(1, 0),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
-		VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar, -- la barre ne recouvre jamais le texte
-		ScrollBarThickness = 6,
-		ScrollBarImageColor3 = K.Leather,
-		ElasticBehavior = Enum.ElasticBehavior.Never,
-		Selectable = false,
-	}, box) :: ScrollingFrame
-	Components.make("UIListLayout", {
-		FillDirection = Enum.FillDirection.Vertical,
-		SortOrder = Enum.SortOrder.LayoutOrder,
-		Padding = UDim.new(0, 10),
-	}, scroll)
-	Components.make("UIPadding", { PaddingBottom = UDim.new(0, 12) }, scroll)
-	scroll:SetAttribute(INSET_ATTR, LIST_INSET)
-	list = scroll
+		ZIndex = 5,
+	}, spread)
+	local spine = spread:FindFirstChild("Spine") :: Frame
+	Components.make("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 0.45),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Rotation = 0,
+	}, spine)
 
-	-- Pied : aides de touches + « Fermer » (souris, tactile).
-	hints = Components.make("TextLabel", {
-		Name = "Hints",
+	-- Page de gauche : en-tête (chapitre, titre, tampon) hors liste, puis la liste qui défile.
+	local header = Components.make("Frame", {
+		Name = "Header",
 		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 24, 1, -14),
-		Size = UDim2.new(1, -220, 0, 44),
-		FontFace = F.Body,
-		TextSize = 18,
+		Position = UDim2.fromOffset(MARGIN_X + 16, 12),
+		Size = UDim2.new(1, -(MARGIN_X + 32), 0, 92),
+		ZIndex = 4,
+	}, leftPage.frame) :: Frame
+	leftChapter = MenuKit.Text(header, {
+		Name = "Chapter",
+		Size = UDim2.new(1, -170, 0, 28),
+		FontFace = F.Hand,
+		TextScaled = true,
 		TextColor3 = K.InkSoft,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true, -- 2 lignes au plus ; coupure en dernier recours seulement
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		Text = "",
-	}, box) :: TextLabel
-	local close = Components.make("TextButton", {
-		Name = "Close",
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -24, 1, -12),
-		Size = UDim2.fromOffset(160, 44),
-		Text = J.Close,
-		AutoButtonColor = true,
-		Selectable = false,
-		TextSize = 22,
-	}, box) :: TextButton
-	Components.make("UICorner", { CornerRadius = UDim.new(0, 10) }, close)
-	CarnetKit.DressButton(close)
-	close.Activated:Connect(function()
-		StoryJournal.Close()
-	end)
+		ZIndex = 4,
+	})
+	Components.make("UITextSizeConstraint", { MinTextSize = Components.MinText, MaxTextSize = 22 }, leftChapter)
+	leftTitle = MenuKit.Text(header, {
+		Name = "MissionTitle",
+		Position = UDim2.fromOffset(0, 30),
+		Size = UDim2.new(1, 0, 0, 56),
+		FontFace = F.Hand,
+		TextScaled = true,
+		TextColor3 = K.Ink,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 4,
+	})
+	Components.make("UITextSizeConstraint", { MinTextSize = Components.MinText, MaxTextSize = 38 }, leftTitle)
+	leftStamp = MenuKit.Stamp(header, "", K.RedInk, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, -4),
+		Rotation = -6, -- l'en-tête ne découpe pas : seul objet penché du carnet
+		Visible = false,
+		ZIndex = 6,
+	})
+	leftList = scrollList(leftPage.frame, "LeftContent", {
+		Position = UDim2.fromOffset(MARGIN_X + 14, 104),
+		Size = UDim2.new(1, -(MARGIN_X + 14 + 10), 1, -112),
+	})
+	list = scrollList(rightPage.frame, "Content", {
+		Position = UDim2.fromOffset(28, 0),
+		Size = UDim2.new(1, -40, 1, -6),
+	})
 
-	-- Badges L1 / R1 seulement à la manette.
-	local function refreshBadges()
-		local gamepad = device() == "Gamepad"
-		l1.Visible = gamepad
-		r1.Visible = gamepad
-	end
-	refreshBadges()
+	-- Pied : barre d'aides de touches sur le cuir.
+	hintBar = MenuKit.HintBar(box, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -12),
+		Size = UDim2.new(1, -120, 0, 38),
+		ZIndex = 6,
+	}, K.Stitch)
+
+	-- Survol, pression et sons sur tout ce qui se clique.
+	MenuKit.InteractiveAll(box)
+	refreshTabKeys()
+	refreshTabs()
 	Components.connect(current.input, "DeviceChanged", function()
-		refreshBadges()
-		refreshHints()
+		refreshTabKeys()
+		if isOpen then
+			StoryJournal.Refresh() -- touches des boutons « Y aller » et « Revoir »
+		else
+			refreshHints()
+		end
 	end)
 end
 
@@ -1178,7 +1471,7 @@ function StoryJournal.Open()
 		Components.tween(box, 0.18, { Position = UDim2.fromScale(0.5, 0.5) })
 	end
 	StoryJournal.Refresh()
-	Feedback.Play("UiConfirm")
+	Feedback.Play("UiOpen")
 	StoryJournal.Opened:Fire()
 end
 
@@ -1189,7 +1482,7 @@ function StoryJournal.Close()
 	end
 	isOpen = false
 	scaled.gui.Enabled = false
-	Feedback.Play("UiBack")
+	Feedback.Play("UiClose")
 	StoryJournal.Closed:Fire()
 end
 
