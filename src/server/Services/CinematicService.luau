@@ -63,14 +63,20 @@ local function onSeen(player: Player, id: unknown, ending: unknown)
 	end
 	local key = id :: string
 	local set = profile.Data.cinematicsSeen
+	local fresh = false
 	if set[key] == nil and countOf(set) < Limits.SchemaMaxCinematics then
 		set[key] = os.time()
+		fresh = true
 		publish(player, set)
 		PlayerDataService.MarkDirty(player)
 	end
 	CinematicService.SeenReceived:Fire(player, key)
 	-- DEC-107 G : mesure seulement (entonnoir d'arrivée, part des joueurs qui passent la cinématique).
 	TelemetryService.CinematicEnded(player, key, FunnelRules.Ending(ending))
+	if fresh then
+		-- U1 (DEC-108, scénario §4) : aide du projecteur réussie ou passée, une fois par joueur et par notion.
+		TelemetryService.HintEnded(player, key, FunnelRules.Ending(ending))
+	end
 end
 
 local function onProfileLoaded(player: Player, profile: PlayerDataService.Profile)

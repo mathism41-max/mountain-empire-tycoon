@@ -36,6 +36,10 @@
 -- API publique (serveur) :
 --   TelemetryService.Milestone(player, "LeaHired" | "FirstLift")
 --   TelemetryService.CinematicEnded(player, seenId, ending?)          -- CinematicService (accusé valide)
+--   TelemetryService.HintEnded(player, notionId, ending?)             -- CinematicService (1er accusé d'une aide)
+--       U1 (DEC-108, scénario §4) : LogCustomEvent « HintFinished » / « HintSkipped », valeur = secondes depuis
+--       l'arrivée dans la session, CustomField01 = identifiant de la notion (liste fermée Utilities/SpotlightRules).
+--       Priorité « Shop » (après l'entonnoir et les départs), sans nouvelle tentative : mesure de confort.
 --   TelemetryService.WithCustomerNote(player, note, credit): boolean  -- annonce la répartition, puis crédite :
 --       note = { parts = ReportParts(report) } (VisitorService) ou { sku = "Customer:..." } (encaissement à la main,
 --       VIP du sommet, nuit d'hôtel) ; `credit` appelle EconomyService (synchrone) et renvoie son résultat.
@@ -56,6 +60,7 @@ local FunnelRules = require(Shared.Utilities.FunnelRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local RenownTier = require(Shared.Utilities.RenownTier)
+local SpotlightRules = require(Shared.Utilities.SpotlightRules)
 
 local EconomyService = require(script.Parent.EconomyService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -295,6 +300,23 @@ function TelemetryService.CinematicEnded(player: Player, seenId: string, ending:
 		}
 	end
 	flushFunnel(player)
+end
+
+local HINT_EVENTS: { [string]: string } = { Finished = "HintFinished", Skipped = "HintSkipped" }
+
+function TelemetryService.HintEnded(player: Player, notionId: string, ending: FunnelRules.CinematicEnding?)
+	if not SpotlightRules.IsNotion(notionId) or ending == nil then
+		return
+	end
+	local name = HINT_EVENTS[ending]
+	local session = sessions[player]
+	if name == nil or session == nil then
+		return
+	end
+	local seconds = math.floor(os.clock() - session.joinedAt)
+	emit(player, "Shop", { kind = "Custom", name = name, value = seconds, field = notionId }, function()
+		AnalyticsService:LogCustomEvent(player, name, seconds, { [CF1] = notionId })
+	end)
 end
 
 -- ===== Argent =====
