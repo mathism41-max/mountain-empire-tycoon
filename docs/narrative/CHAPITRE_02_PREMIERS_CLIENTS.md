@@ -1,6 +1,6 @@
 # Chapitre 2 — Les premiers clients
 
-Propriétaire : narrative-designer · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 · Statut : **v1.1 (généré ; document seulement, rien n'est codé ni vu en jeu)** · v1.1 : scène « Les skis d'Émile » à la fin de 2.3 (DEC-071, DEC-089, DEC-090), détail dans `docs/narrative/SCENE_CH02_SKIS_D_EMILE.md`
+Propriétaire : narrative-designer · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 · Statut : **v1.2 (généré ; document seulement, rien n'est codé ni vu en jeu)** · v1.2 : mission 2.S adaptée aux emplacements de décor des plans d'Émile (DEC-098, `docs/design/MODELES_STATION.md`) · v1.1 : scène « Les skis d'Émile » à la fin de 2.3 (DEC-071, DEC-089, DEC-090), détail dans `docs/narrative/SCENE_CH02_SKIS_D_EMILE.md`
 Cadre : `docs/NARRATIVE_BIBLE.md` v1.3 (même légende **[Audit]** / **[Ajout]** / **[Interprétation]** / **[DEC-0xx]**), D13 (DEC-028), D12 (DEC-015), D11, DEC-031, **DEC-049** (sections 1 et 2 du télésiège d'Émile au chapitre 2), **DEC-052** et **DEC-053** (chapitre 2 ouvert à la fin du carnet, ≈ 12:41, chevauchement avec la fin du chapitre 1), DEC-056 (message d'une ligne de 4 s pour les trouvailles et les ouvertures de chapitre), GDD §10.7 et §11.3 (aucune prime nouvelle avant 25 min ; trouvailles plafonnées à 5 €). Règles communes aux chapitres 2 à 7 : `docs/narrative/CHAPITRES_02_07_RESUME.md` §2.
 Modèle de format : `docs/narrative/CHAPITRE_01_HERITAGE.md`.
 
@@ -149,20 +149,28 @@ Les skis sont à lui dès la réussite de 2.3, même s'il ne les chausse pas (il
 ### Mission secrète 2.S — « Le banc des habitués » (facultative)
 - **Type** : mission secondaire d'un habitué [Audit : « missions secondaires confiées par les habitués »].
 - **Durée** : 5 à 10 min, quand le joueur veut ; reste ouverte après la fin du chapitre.
-- **Déclencheur d'ouverture** : mission 2.2 réussie. Un **vieux client** apparaît parfois sur un banc près de la buvette : **Firmin** [Ajout], qui skiait ici du temps d'Émile (modèle de visiteur réaliste existant, avec un bonnet rouge délavé).
-- **Condition de réussite** : parler à Firmin (proximité), puis **poser un banc** dans la zone de décor du front de neige (n'importe quel banc, état lu par le serveur) ; Firmin vient s'y asseoir.
-- **Prime** : aucune prime nouvelle. **Trouvaille d'Émile** à la réussite.
+- **Déclencheur d'ouverture** : mission 2.2 réussie. Un **vieux client** apparaît parfois près de la buvette, sur le banc du Réveil (`Bench1`, emplacement fixe de tous les plans, `MODELES_STATION.md` §3.3) ou debout à côté s'il est vide : **Firmin** [Ajout], qui skiait ici du temps d'Émile (modèle de visiteur réaliste existant, avec un bonnet rouge délavé).
+- **Condition de réussite** (v1.2, DEC-098 : plus de pose libre) : parler à Firmin (proximité), puis **remplir un emplacement « Banc » du front de neige autre que `Bench1`**. Ce sont les 3 emplacements de banc qui s'ouvrent avec le carnet (étape E1 de `MODELES_STATION.md` §3.2 ; les 10 plans en ont 3 à cette étape). Tout ce qui remplit l'emplacement compte : la base « Banc » achetée, un banc de la Collection, ou « Décorer pour moi ». État lu par le serveur. Firmin s'assoit sur le banc rempli le plus important du plan.
+- **Déjà fait** : si un de ces emplacements est déjà rempli quand le joueur parle à Firmin (par exemple après « Décorer pour moi »), Firmin s'y rend aussitôt : réplique « Déjà fait » ci-dessous, la mission est réussie.
+- **Guidage** : après la réplique, le journal propose « Y aller » : il ouvre l'onglet **Décor** sur l'emplacement de banc vide le plus important du front de neige, présélectionné. Aucun repère au sol en plus (règle des emplacements : contour visible seulement en mode Décor).
+- **Prime** : aucune prime nouvelle. Le banc s'achète au prix du décor d'aujourd'hui (base « Banc », `Config/Economy`), comme n'importe quel décor. **Trouvaille d'Émile** à la réussite.
 
 > **Firmin** : J'ai skié ici à six ans, mon petit. Ton grand-père m'a appris le chasse-neige !
-> Il manque juste un banc au soleil, pour regarder les skieurs. Comme avant.
+> Il me faudrait un banc à moi, face aux pistes, pour regarder les skieurs. Comme avant.
 
 Réussite :
 > **Firmin** : Parfait ! Je reviendrai tous les jours, tu verras.
 > Et si tu croises la bête des neiges, dis-lui bonjour de la part de Firmin.
 
-Ensuite, Firmin s'assoit parfois sur ce banc (au plus une fois par jour de jeu, simple figurant).
+Déjà fait (un banc du front de neige est déjà posé) :
+> **Firmin** : Oh ! Tu y avais déjà pensé ? Émile aussi devinait tout.
+> Et si tu croises la bête des neiges, dis-lui bonjour de la part de Firmin.
 
-**Journal** — *Avant* : « Un vieux monsieur regarde les skieurs, près de la buvette. » · *Après* : « Firmin, le premier habitué, a retrouvé son banc au soleil. Ton grand-père lui a appris à skier. »
+Ensuite, Firmin s'assoit parfois sur ce banc (au plus une fois par jour de jeu, simple figurant).
+- **Changement de plan** : le banc suit son rang (`MODELES_STATION.md` §4.2) ; Firmin va sur le banc rempli le plus important du nouveau plan. La mission reste réussie.
+- **Banc rangé** : la mission reste réussie (rien ne se retire). Firmin prend un autre banc rempli du front de neige ; s'il n'y en a aucun, il ne vient pas ce jour-là.
+
+**Journal** — *Avant* : « Un vieux monsieur regarde les skieurs, près de la buvette. Il aimerait un banc face aux pistes. » · *Après* : « Firmin, le premier habitué, a retrouvé son banc, face aux pistes. Ton grand-père lui a appris à skier. »
 
 ---
 
@@ -253,13 +261,14 @@ Souvenirs : on continue la liste ordonnée (`CHAPITRES_02_07_RESUME.md` §3).
 
 **Lead Luau**
 - `Config/Story` : missions `Ch02.M1`, `M2`, `M3`, `MS`, déclencheurs du §3 (sections de `EmileChair` ; 3 prochains encaissements ; proximité de 10 m des empreintes ; proximité de Firmin ; banc posé), repli « section 3 achetée ».
+- **2.S (v1.2, DEC-098)** : aujourd'hui `Ch02MS` se réussit avec `facts = { Benches >= 1 }`, déjà vrai pour presque tous les joueurs (le banc `Bench1` s'achète au Réveil). Proposé : une grandeur `FrontBenches` = nombre d'emplacements de type `Bench` remplis dans le front de neige, **sans compter `Bench1`**, et `facts = { FrontBenches >= 1 }`. Repli si la zone n'est pas connue du serveur : `Benches >= 2`. Le choix de Firmin (banc rempli le plus important) se lit dans l'ordre d'importance des emplacements du plan (`StationModelSpec`).
 - Rumeurs : émises par le serveur aux encaissements, au plus une par minute ; puis la liste au hasard (une toutes les 5 min au plus).
 - Accessoires locaux : `Ch02_Prints` (≈ 25 empreintes, effacées à l'aube suivante), `Ch02_Shadow` (ombre floue, plan E5), neige locale.
 - Cinématique `Footprints` (genre `Story`) : plans E1 à E6, courte, mouvements réduits, désactivée ; lumière locale restaurée à la fin.
 - Figurant Firmin (visiteur réaliste existant, bonnet rouge), une fois par jour de jeu au plus.
 - Skis du joueur donnés à la réussite de `Ch02M3` ; figurant local Marcel et skis plantés `Ch02_Skis` ; invite « Chausser » : `SCENE_CH02_SKIS_D_EMILE.md` §9.
 
-**UI/UX** (`Strings.luau`) : `Story.Ch02.M1/M2/M3/MS.Title/JournalBefore/JournalAfter` ; dialogues `Story.Ch02.<Étape>.<Moment>` (`ChairOpen`, `Section1`, `Section2`, `RumorsDone`, `PrintsOpen`, `PrintsNudge`, `AfterPrints`, `FirminIntro`, `FirminDone`) ; `Story.Ch02.Rumors[1..3]`, `Story.Rumors.Idle[1..4]` ; `Story.Lea.Ch02Rumor` ; `Story.JournalPages.Chairlift` ; `Story.Ch02.Skis.*` (`SCENE_CH02_SKIS_D_EMILE.md` §8) ; `Story.Ch02.Question`, `Story.Ch02.Answers[1..4]`, `Story.Ch02.End`, `Story.Ch02.EndCh3Started` ; `Story.Find.Place.Ch02.M1/M2/M3/MS` ; `Cinematic.Footprints.*` et `Strings.CinematicEnglish.Footprints.*`.
+**UI/UX** (`Strings.luau`) : `Story.Ch02.M1/M2/M3/MS.Title/JournalBefore/JournalAfter` ; dialogues `Story.Ch02.<Étape>.<Moment>` (`ChairOpen`, `Section1`, `Section2`, `RumorsDone`, `PrintsOpen`, `PrintsNudge`, `AfterPrints`, `FirminIntro`, `FirminDone`, `FirminAlready` [v1.2]) ; `Story.Ch02.MS.Goto` (« Y aller » : ouvre l'onglet Décor sur l'emplacement de banc conseillé, v1.2) ; `Story.Ch02.Rumors[1..3]`, `Story.Rumors.Idle[1..4]` ; `Story.Lea.Ch02Rumor` ; `Story.JournalPages.Chairlift` ; `Story.Ch02.Skis.*` (`SCENE_CH02_SKIS_D_EMILE.md` §8) ; `Story.Ch02.Question`, `Story.Ch02.Answers[1..4]`, `Story.Ch02.End`, `Story.Ch02.EndCh3Started` ; `Story.Find.Place.Ch02.M1/M2/M3/MS` ; `Cinematic.Footprints.*` et `Strings.CinematicEnglish.Footprints.*`.
 
 **Game & Economy** : aucune valeur nouvelle. Confirmer que les trouvailles du chapitre 2 tombent bien sous le plafond de 5 € (avant 25 min) avec la courbe actuelle.
 

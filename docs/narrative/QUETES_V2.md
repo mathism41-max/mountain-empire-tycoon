@@ -1,6 +1,8 @@
 # Quêtes quotidiennes et hebdomadaires (catalogue V2)
 
-Propriétaire : narrative-designer · Relecteurs : game-economy-designer (objectifs chiffrés, récompenses), lead-luau-developer (événements serveur, QueteService), ui-ux (panneau Quêtes, textes) · 2026-12-09 · Statut : **v1.1, généré** (document seulement ; rien n'est codé ni vérifié en jeu)
+Propriétaire : narrative-designer · Relecteurs : game-economy-designer (objectifs chiffrés, récompenses), lead-luau-developer (événements serveur, QueteService), ui-ux (panneau Quêtes, textes) · 2026-12-09 · Statut : **v1.2, généré** (document seulement ; rien n'est codé ni vérifié en jeu)
+
+**v1.2 (2026-12-09)** : DEC-098 (plans d'Émile, plus de démolition ni de pose libre) : QJ04 / QH04 sans retrait par démolition ; QJ06 compte les emplacements remplis (base payée ou objet de la Collection une fois par jour), « Décorer pour moi » compris, et n'est tirée que s'il reste de quoi poser ; tableau des actions au §3.1 ; garde-fous du §6 point 5 réécrits.
 
 **v1.1 (2026-12-09)** : objectifs et récompenses repris de `docs/design/ECONOMIE_BOUTIQUE_V2.md` §4 (simulation 48/48) ; 4e palier **P4** (30 000 clients et plus) ; **QJ24 et QH14 passent en Moyenne** ; QJ15 seulement quand l'école est **ouverte** (étape 3) ; plus de « clés » (écartées par l'économie, §12) : les quêtes donnent XP, éclats, coffres, et de l'argent pour celles de la semaine seulement. **Quêtes du jour sans argent : validé par le créateur (DEC-090).**
 
@@ -67,9 +69,9 @@ Léa épingle chaque matin « les demandes du jour » sur le tableau du guichet 
 | QJ01 | Facile | Accueille {n} skieurs | `SkierWelcomed` | +1 à chaque arrivée comptée dans `stats.skiersWelcomed` (VisitorService) | 150 / 180 / 300 / 450 | socle | 0 € · XP 0,10 · 10 éclats |
 | QJ02 | Facile | Sers {n} chocolats chauds | `ChocolateServed` | +1 à chaque tasse comptée dans `stats.chocolatesServed` | 30 / 35 / 60 / 90 | socle (buvette restaurée au Réveil) | 0 € · XP 0,10 · 10 éclats |
 | QJ03 | Facile | Encaisse {n} forfaits toi-même | `TicketServedByHand` | +1 à chaque encaissement validé par CounterService (Remote `CounterServe`, vrai client au comptoir) | 10 / 12 / 15 / 15 | socle, **seulement si la file du guichet n'est pas vide au tirage** ; **à vérifier** : le joueur peut encore encaisser après l'embauche de Léa | 0 € · XP 0,10 · 10 éclats |
-| QJ04 | Facile | Achète {n} améliorations | `UpgradeBought` | +1 par pastille achetée (UpgradeService) ; −1 si elle est remboursée par une démolition le même jour | 2 / 2 / 3 / 3 | socle, s'il reste au moins {n} pastilles achetables | 0 € · XP 0,10 · 10 éclats |
+| QJ04 | Facile | Achète {n} améliorations | `UpgradeBought` | +1 par pastille achetée (UpgradeService). **Rien ne la retire** (v1.2, DEC-098) : il n'y a plus de démolition ; changer de plan d'Émile replace les bâtiments avec leur niveau et leurs pastilles ; poser, ranger un décor ou « Décorer pour moi » ne touche aucune pastille | 2 / 2 / 3 / 3 | socle, s'il reste au moins {n} pastilles achetables | 0 € · XP 0,10 · 10 éclats |
 | QJ05 | Facile | Dame une piste cette nuit | `GroomPassDone` | +1 par passage terminé (GroomerService) qui a fait monter la neige de la piste (piste pas déjà « Damée ») | 1 / 1 / 1 / 1 | socle (garage et dameuse achetés au Réveil) | 0 € · XP 0,10 · 10 éclats |
-| QJ06 | Facile | Pose {n} décorations | `DecorPlaced` | +1 par décoration neuve encore en place 2 min après sa pose (ConstructionService) ; une décoration sortie du coffre de la cabane ne compte pas | 3 / 3 / 4 / 4 | socle | 0 € · XP 0,10 · 10 éclats |
+| QJ06 | Facile | Pose {n} décorations | `DecorPlaced` | v1.2 (DEC-098, règle détaillée au §3.1) : +1 par **emplacement de décor rempli** (ConstructionService : `DecorSet` ou « Décorer pour moi », un +1 par emplacement) avec **une base achetée** (débit réel) ou **un objet de la Collection pas encore posé ce jour-là** ; l'objet doit être encore posé 2 min après. Ne comptent pas : une base reposée depuis la réserve (gratuite), un changement de plan, ranger | 3 / 3 / 4 / 4 | il reste au moins {n} emplacements vides dans le plan actuel, ou au moins {n} objets de décor dans la Collection, non posés en ce moment | 0 € · XP 0,10 · 10 éclats |
 | QJ07 | Facile | Lance le Coup de feu au guichet | `RushStarted` | +1 par activation acceptée de `BoostActivate("Rush")` (BoostService) | 1 / 1 / 1 / 1 | socle | 0 € · XP 0,10 · 10 éclats |
 | QJ08 | Facile | Bois le chocolat d'Émile dans ta cabane | `CabinChocolate` | +1 quand TreehouseService offre le chocolat du jour (entrée dans la cabane finie) | 1 / 1 / 1 / 1 | cabane finie | 0 € · XP 0,10 · 10 éclats |
 | QJ09 | Facile | Améliore ta dameuse | `GroomerUpgradeBought` | +1 par pastille du garage achetée (dameuse améliorable, DEC-085) | 1 / 1 / 1 / 1 | il reste une pastille de dameuse ouverte | 0 € · XP 0,10 · 10 éclats |
@@ -92,7 +94,27 @@ Léa épingle chaque matin « les demandes du jour » sur le tableau du guichet 
 | QJ26 | Difficile | Fais dormir {n} clients à l'hôtel | `HotelNight` | +1 par nuit payée à l'aube (hôtel, CONTENU_V1 §3.5) | — / — / 40 / 80 | hôtel fini | 0 € · XP 0,30 · 1 coffre en pin |
 | QJ27 | Difficile | Accueille {n} skieurs pendant les Fêtes | `PartySkierWelcomed` | comme QJ14 (le total se cumule sur plusieurs Fêtes) | 150 / 180 / 300 / 460 | au moins 2 Fêtes en stock au tirage | 0 € · XP 0,30 · 1 coffre en pin |
 
-Socle par difficulté : Facile QJ01, QJ02, QJ04 à QJ07 (QJ03 si la file n'est pas vide) ; Moyenne QJ10 à QJ12 (et QJ13 presque toujours) ; Difficile QJ19, QJ20.
+Socle par difficulté : Facile QJ01, QJ02, QJ04, QJ05, QJ07 (QJ03 si la file n'est pas vide ; QJ06 s'il reste des emplacements vides ou des objets de décor à poser) ; Moyenne QJ10 à QJ12 (et QJ13 presque toujours) ; Difficile QJ19, QJ20.
+
+### 3.1 Décor et pastilles avec les plans d'Émile (v1.2, DEC-098)
+Depuis DEC-098 (`docs/design/MODELES_STATION.md` §4 à §6), on ne pose plus le décor librement, on ne déplace plus un bâtiment et on ne démolit plus rien. Les actions qui existent, et ce qu'elles font aux quêtes :
+
+| Action du joueur | QJ04 / QH04 « Achète {n} améliorations » | QJ06 « Pose {n} décorations » |
+|---|---|---|
+| Acheter une pastille | +1 | — |
+| Choisir un objet pour un emplacement vide (Décor, `DecorSet`) : **base achetée** | — | +1 (si l'objet est encore posé 2 min après) |
+| Choisir un objet pour un emplacement : **objet de la Collection** pas encore posé aujourd'hui | — | +1 (même condition) |
+| Remplacer l'objet d'un emplacement rempli par un autre | — | +1 seulement si le nouvel objet remplit l'une des deux lignes ci-dessus ; l'ancien part en réserve ou dans la Collection, sans rien retirer |
+| « Décorer pour moi » | — | +1 par emplacement rempli selon les deux lignes ci-dessus (un appui peut finir la quête : il coûte les bases achetées, et la station s'embellit vraiment) |
+| Reposer une base depuis la réserve (gratuit) | — | 0 |
+| Reposer un objet de la Collection déjà compté aujourd'hui | — | 0 |
+| Ranger un décor (« Ranger », gratuit) | 0 (aucune pastille ne bouge) | 0 (rien n'est retiré non plus) |
+| Changer de plan d'Émile (gratuit) | 0 (bâtiments replacés avec leurs pastilles) | 0 (le décor suit son rang, rien n'est « posé ») |
+
+- **Pourquoi ces règles** : la base payée ne se rembourse plus (« Ranger » la garde en réserve) : elle ne peut pas être comptée deux fois sans être rachetée. Un objet de la Collection, lui, est gratuit à reposer : il ne compte qu'une fois par jour. La boucle « poser, ranger, reposer » ne rapporte donc rien.
+- **Jamais impossible** : QJ06 n'est tirée que s'il reste au moins {n} emplacements vides dans le plan actuel, ou au moins {n} objets de décor dans la Collection, non posés en ce moment. Une station déjà toute décorée ne la reçoit plus (QJ01, QJ02, QJ05, QJ07 restent au socle Facile).
+- **Mémoire** : la liste des objets de la Collection déjà comptés aujourd'hui (remise à zéro au reset). Le Lead choisit où la garder (session ou état de la quête).
+
 
 ---
 
@@ -120,7 +142,7 @@ Marcel note chaque lundi « les grands travaux de la semaine » dans son carnet 
 
 Socle par difficulté : Facile QH01 à QH04 ; Moyenne QH06 à QH08 ; Difficile QH11, QH12.
 
-**Pas dans le catalogue** (écarté) : snowboard, parapente, motoneige du joueur, pêche, observatoire, piste noire avant U3 (absents du lancement, relecture Gemini) ; « Ouvre un coffre », « Achète en boutique » (principe 1) ; « Joue avec un ami » (D1) ; « Connecte-toi N jours » (pression de présence, contraire au ton de la bible) ; « Atteins N étoiles » (déjà des objectifs à prime, et impossible une fois atteint). L'économie écarte les mêmes (§12).
+**Pas dans le catalogue** (écarté) : snowboard, parapente, motoneige du joueur, pêche, observatoire, piste noire avant U3 (absents du lancement, relecture Gemini) ; « Ouvre un coffre », « Achète en boutique » (principe 1) ; « Joue avec un ami » (D1) ; « Connecte-toi N jours » (pression de présence, contraire au ton de la bible) ; « Atteins N étoiles » (déjà des objectifs à prime, et impossible une fois atteint). **v1.2 (DEC-098)** : « Change de plan d'Émile » (gratuit, sans effort, et pousserait à défaire un plan qu'on aime) ; « Utilise Décorer pour moi » (déjà compté par QJ06, emplacement par emplacement). L'économie écarte les mêmes (§12).
 
 ---
 
@@ -173,7 +195,7 @@ PS5 : le panneau s'ouvre par son bouton du bord gauche (DEC-076) ; Croix récup�
 2. Ajouter à chaque définition un champ `disponible` (condition lue par le serveur au tirage, colonne « Disponible quand ») et `objectifs = { P1, P2, P3, P4 }` (ou `dynamiqueMinutes`) ; paliers `{ 1_000, 6_000, 30_000 }` (économie §10) ; calculer `objectif` au tirage. La récompense vient de la Config de l'économie par type et difficulté (`EconomyShop.Quests.Rewards`), pas de la définition de la quête.
 3. Difficultés : QJ24 et QH14 en **Moyenne** ; QJ15 disponible seulement école **ouverte** (étape 3).
 4. Réclamation automatique au reset des quêtes finies non réclamées, avec le message `Quests.AutoClaimed`.
-5. Émettre les événements de la colonne `evenement` depuis les services qui valident déjà l'action (liste : `SkierWelcomed`, `NightSkierWelcomed`, `PartySkierWelcomed`, `ChocolateServed`, `TicketServedByHand`, `RentalServed`, `UpgradeBought`, `GroomerUpgradeBought`, `GroomPassDone`, `PerfectGroom`, `DecorPlaced`, `RushStarted`, `PartyStarted`, `CabinChocolate`, `PadBought`, `VillagePadBought`, `ChaletBlockBought`, `BigStepBought`, `SchoolPupil`, `VillageSale`, `HotelNight`, `GuideVisitDone`, `BreakdownFixed`, `RaceFinished`, `VipSatisfied`, `CustomerCents`). Les garde-fous de la colonne « Ce que le serveur compte » (décoration gardée 2 min, remboursement qui retire 1, passage utile de la dameuse) empêchent la boucle poser / démolir.
+5. Émettre les événements de la colonne `evenement` depuis les services qui valident déjà l'action (liste : `SkierWelcomed`, `NightSkierWelcomed`, `PartySkierWelcomed`, `ChocolateServed`, `TicketServedByHand`, `RentalServed`, `UpgradeBought`, `GroomerUpgradeBought`, `GroomPassDone`, `PerfectGroom`, `DecorPlaced`, `RushStarted`, `PartyStarted`, `CabinChocolate`, `PadBought`, `VillagePadBought`, `ChaletBlockBought`, `BigStepBought`, `SchoolPupil`, `VillageSale`, `HotelNight`, `GuideVisitDone`, `BreakdownFixed`, `RaceFinished`, `VipSatisfied`, `CustomerCents`). Les garde-fous de la colonne « Ce que le serveur compte » (décoration gardée 2 min, un objet de la Collection compté une seule fois par jour, base comptée seulement quand elle est payée, changement de plan jamais compté, passage utile de la dameuse) empêchent la boucle poser / ranger / reposer (v1.2 : la démolition n'existe plus, DEC-098).
 6. Ouvrir le tableau selon §2 (chapitre 1 fini et `openSeconds >= 1500`).
 
 **game-economy-designer** : question 5 (QH12 et QH06 au P3 / P4 si le joueur n'a que les 2 Fêtes du cadeau du jour) ; confirmer en Play les taux de la note d'hypothèses (§4.3).
