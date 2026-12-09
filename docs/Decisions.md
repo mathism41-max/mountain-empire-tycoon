@@ -1104,3 +1104,34 @@ Après l'audit du 2e consultant (`docs/reports/point-tuto-ftue-2026-12-09.md`), 
   - **Sons et vibrations** : un petit son satisfaisant et une vibration pour chaque action du jeu, c'est indispensable. La musique réactive est optionnelle.
   - **2e « waouh »** : avec des sons de caisse qui encaisse.
   - **Clients chaleureux, but visible, station qui se réveille** : oui. Le Studio en détaille le fonctionnement.
+
+## DEC-111 — Techniques retenues pour 10 à 60 min, bilan de séance (créateur, 2026-12-09 21:09 heure de Mathis)
+Choix du créateur parmi les 20 techniques de la 2e étude des grands débuts (tranches 10-15, 15-30 et 30-60 min).
+
+**Retenues**
+- **6.** La dameuse sous une bâche, avec le mot « Lina passera un soir ».
+- **7.** La file trop longue fait découvrir la capacité et les embauches, sans perte de clients.
+- **8.** Le 1er coffre est offert par Marcel vers 18 min.
+- **10.** La 1re soirée orangée vers 24 min, à l'ouverture du chantier du chalet.
+- **11.** L'arbre de compétences : au début, une partie seulement est accessible. Il se débloque en entier à un moment précis, pour ne pas submerger le joueur.
+- **14.** Darmont propose de racheter la station et le joueur refuse. Ce moment est **une cinématique**.
+- **15.** Le 1er soir violet est garanti, et il arrive **plus tôt que 50 min**, car beaucoup de premiers joueurs seront partis avant. Il sert à faire comprendre cette mécanique.
+- **18.** Un bilan de séance quand le joueur quitte. Le fonctionnement est expliqué au créateur (voir ci-dessous), à valider.
+- **19.** Avant de partir, le jeu annonce « Demain : cadeau du jour et colis de Marcel ».
+- **20.** Marcel montre la grande montagne d'en face : « Un jour, peut-être… ».
+
+**Non retenues pour l'instant** : 1 à 5, 9, 12, 13, 16, 17.
+
+**Bilan de séance (18), fonctionnement proposé.** Roblox ne laisse pas un jeu intercepter son bouton « Quitter » du menu système. Le bilan passe donc par trois voies :
+1. **Notre bouton « Fin de séance »**, dans le menu du jeu (Paramètres, et le bouton Options de la manette). Il ouvre une carte du carnet avec :
+   - l'argent gagné ;
+   - les clients servis ;
+   - ce qui a été construit ;
+   - le coffre ou l'objet du jour ;
+   - « Demain : … » (19).
+
+   La carte a deux boutons : « Continuer » et « Quitter ». « Quitter » sauvegarde, puis fait sortir le joueur avec un message « À demain ! ». C'est Roblox qui affiche cette fenêtre de sortie : à vérifier sur PS5.
+2. **Un bilan court à l'arrivée**, « Depuis ta dernière visite », pour ceux qui sont partis par le menu Roblox. Il s'ajoute à la carte « Bon retour » existante.
+3. **Un petit rappel « Demain : … »** affiché en douceur vers la fin d'une longue séance (après 25 min, une seule fois). Il touche aussi ceux qui partiront par le menu Roblox.
+
+**Calendrier** : rien n'est codé avant la cinématique. Tout est à intégrer au plan des 30 à 60 premières minutes et à l'étude des profils.
