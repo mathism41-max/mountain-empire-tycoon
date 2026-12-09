@@ -601,3 +601,6 @@ Rappel du même jour : la dameuse (PNJ traversés la nuit, sauts latéraux, pivo
 « 1 mais je veux qu on reste sur un achat à chaque fois satisfaisant » (2026-12-09 09:09 UTC), docs/design/ARGENT_QUI_ACCELERE.md v2 §4 :
 1. On garde l attente courte entre deux achats (≤ 2,5 min pour le joueur central) ; les morceaux des chalets 2 et 3 restent abordables, la fin de partie repose surtout sur les niveaux sans fin.
 2. Chaque achat doit rester satisfaisant : effet visible et immédiat (revenu, beauté, objet posé, animation et son de l achat, annonce), jamais un achat « vide ». Les niveaux sans fin montrent leur gain (+x €/min) et marquent des paliers visibles.
+
+## DEC-096 — Catalogue cosmétique agrandi à ~100 objets (2026-12-09, créateur)
+« Oui » (2026-12-09 09:53 UTC) à la proposition : passer de 58 à environ 100 objets, 16 par catégorie au lieu de 9, en gardant la pyramide des raretés de DEC-091 : Commun 30, Rare 24, Épique 18, Légendaire 12, Mythique 8, Divine 4 (96 objets de coffre), Limited 4 ou plus (événements, toujours hors coffres). Les objets ajoutés sont surtout des variantes (couleurs, matières, effets) pour rester légers sur PS5. L'économie recalcule les chances par objet, la pitié et le temps de collection (contrôles A2, A7, A9 de ECONOMIE_BOUTIQUE_V2) avant tout code. Les objets déjà produits gardent leur rareté.

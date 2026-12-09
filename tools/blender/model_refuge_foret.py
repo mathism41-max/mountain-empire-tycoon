@@ -527,14 +527,18 @@ def b_kennel(a):
     cols.add("Straw", (27.8, -27.2, 0.0), (30.6, -25.6, 1.3))
     for i, y in enumerate(pys):
         cols.add(f"Stake_{i + 1}", (xl - 0.25, y - 0.25, 0.0), (xl + 0.25, y + 0.25, 3.2))
-    marks = {f"Dog_{i + 1}": ((31.0, y, 0.0), (-1, 0, 0)) for i, y in enumerate(ys)}
-    marks.update({f"Dog_{i + 5}": ((xl + 0.9, (y0_ + y1_) / 2, 0.0), (-1, 0, 0))
-                  for i, (y0_, y1_) in enumerate(zip(pys[:-1], pys[1:]))})
+    # Reperes des chiens (lot des chiens de traineau, model_sled_dogs.py, 2026-12-09) : pivot du chien au sol au centre de
+    # son emprise. Dog_1 a Dog_4 devant les portes (vers -X ; assis a 30,5 : oreilles derriere la corde ; couches a 29,95 :
+    # sous la corde) ; Dog_5 a Dog_8 entre la ligne d'attache et les niches, dans les intervalles, tournes vers le traineau.
+    dogs = [((30.5, -23.3), (-1, 0, 0)), ((29.95, -15.6), (-1, 0, 0)), ((30.5, -10.3), (-1, 0, 0)), ((29.95, -3.8), (-1, 0, 0)),
+            ((30.4, -19.5), (0, 1, 0)), ((30.4, -13.0), (0, 1, 0)), ((30.4, -6.75), (0, 1, 0)), ((30.4, 0.75), (0, 1, 0))]
+    marks = {f"Dog_{i + 1}": ((x, y, 0.0), look) for i, ((x, y), look) in enumerate(dogs)}
     marks.update({"Sled": ((31.2, 6.4, 0.0), (0, 1, 0)), "RideStart": ((31.2, 14.0, 0.0), (0, 1, 0)),
                   "Musher": ((33.6, 3.0, 0.0), (0, 1, 0)), "Sign": ((33.6, 9.85, 3.6), (0, 1, 0))})
     info.update(cols=cols, markers=marks, groups_doc=[
-        "Les chiens ne sont pas modélisés : repères `Dog_1` à `Dog_8` (4 devant les niches, 4 le long de la ligne "
-        "d'attache) pour un modèle de chien animé (proposition : pack CC0, à valider avant tout téléchargement).",
+        "Chiens : modèles `MET_Animal_SledDog_{Lying,Sitting,Standing}` (fiche `import-sled-dogs-2026-12-09.md`), posés par "
+        "le code aux repères `Dog_1` à `Dog_8` (`PivotTo` du repère) : 4 devant les portes (assis, couché, assis, couché), "
+        "4 entre la ligne d'attache et les niches, tournés vers le traîneau (debout, assis, debout, couché).",
         "`Sign` : panneau VIERGE des balades (planche 41 : « Balades en traîneau » et prix posés par SurfaceGui).",
         "Repères `Sled` (traîneau de balade), `RideStart` (départ vers le village), `Musher` (meneur)."])
     return info
@@ -1094,7 +1098,8 @@ FICHE = dict(
         "`MET_Refuge_03_Roof` de 9,6 studs** (attribut `RoofLift` sur l'habillage) ; sa collision suit (même Model).",
         "Morceau 7 : `MET_Chalet_TrailPost` est un modèle autonome (pivot au pied, repère `Teleport`), posé au repère "
         "`TrailPost` du morceau 1 ; il resservira pour le chalet du lac (repère `TrailPost` et `TrailPost_Lake`).",
-        "Chiens de traîneau : **non modélisés** (repères `Dog_1` à `_8`, `Sled`, `RideStart`, `Musher` du chenil)."]) + [
+        "Chiens de traîneau : modèles à part `MET_Animal_SledDog_{Lying,Sitting,Standing}` (fiche "
+        "`import-sled-dogs-2026-12-09.md`), posés aux repères `Dog_1` à `_8` ; repères `Sled`, `RideStart`, `Musher` du chenil."]) + [
         ("Économie PS5", [
             "Base complète (6 morceaux + poteau) : 18 922 triangles, 77 MeshParts ; habillages : trappeur 2 120, lodge 8 816. "
             "Textures : uniquement les 3 scans CC0 déjà envoyés (wood_plank_wall, rough_wood, rustic_stone_wall_02) ; "
@@ -1102,8 +1107,8 @@ FICHE = dict(
             "partagées)."])],
     limits=["Rien n'est importé dans Studio ni vérifié en jeu ; aucun code de pose des styles n'existe encore (Lead Luau).",
             "`SurfaceAppearance.Color` (teintes des styles) : rendu Blender par multiplication, **non vérifié dans Studio**.",
-            "Chiens absents : proposition de ressource gratuite à valider par le créateur (voir rapport Art), sinon chiens "
-            "modélisés par l'Art dans un lot suivant.",
+            "Chiens : modélisés par l'Art dans un lot à part (fiche `import-sled-dogs-2026-12-09.md`), statiques ; "
+            "repères `Dog_*` déplacés le 2026-12-09 pour ces modèles.",
             "Hauteur du style de base (46) un peu sous les cheminées du grand chalet (48) : si le créateur veut un refuge "
             "plus haut dès la base, monter la pente du toit (42° → 48°) ou une rangée de rondins de plus."])
 

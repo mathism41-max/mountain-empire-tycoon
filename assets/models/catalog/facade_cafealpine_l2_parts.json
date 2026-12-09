@@ -1,0 +1,18 @@
+{
+ "name": "MET_Facade_CafeAlpine_L2",
+ "triangles": 564,
+ "parts": {
+  "MET_Facade_CafeAlpine_L2_Anchor": 8,
+  "MET_Facade_CafeAlpine_L2_Plaster": 16,
+  "MET_Facade_CafeAlpine_L2_Timber": 212,
+  "MET_Facade_CafeAlpine_L2_WoodLight": 328
+ },
+ "size_studio": [
+  24.72,
+  15.85,
+  15.94
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

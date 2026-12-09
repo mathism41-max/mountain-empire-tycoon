@@ -1,0 +1,22 @@
+{
+ "name": "MET_Facade_GroomerHangar",
+ "triangles": 1716,
+ "parts": {
+  "MET_Facade_GroomerHangar_Anchor": 8,
+  "MET_Facade_GroomerHangar_Iron": 1252,
+  "MET_Facade_GroomerHangar_Lanterns_Light": 24,
+  "MET_Facade_GroomerHangar_Timber": 120,
+  "MET_Facade_GroomerHangar_WoodDark": 312
+ },
+ "size_studio": [
+  20.0,
+  20.0,
+  28.0
+ ],
+ "markers": {},
+ "colliders": [
+  "DoorL",
+  "DoorR"
+ ],
+ "date": "2026-12-09"
+}

@@ -1,6 +1,6 @@
 # Art Bible — Mountain Empire Tycoon
 
-Propriétaire : art-blender-artist (D5) · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 (§49 kit de la forêt et des rochers, lot I ; §48 kit du télésiège, lot H ; §46 kit des récompenses, lot K ; §47 traitement visuel des 7 raretés, proposition, DEC-091 ; §38 kit étals et vitrines, §39 kit intérieurs, DEC-088 ; §35 kit village n° 1, grille commune des kits, DEC-084 ; §15 interface « Carnet d'Émile », DEC-076 ; §32 palier 1 « blocs » en couleurs bois, DEC-077, références série 5 ; §28.3 file d'attente du portique, DEC-078) · Précédente : 2026-12-07 (§32 trois versions par objet, lot V1, DEC-056 ; §29 plaques d'achat, guidage et tenues, proposition ; §27.5 rendu lointain ; `RockFar` #4E596B validé, DEC-046) · Statut : **v0.3 — phase 3 : horizon, montagne, lumière et pistes** (v0.2 : charte du kit, direction artistique validée par le propriétaire, DEC-021 ; v0.1 : exigences tirées des planches). Les sections 20 à 28 complètent les sections 1 à 19 sans les remplacer. Les 15 idées du §26 sont toutes retenues (DEC-022) ; leur ordre de production est au §26 bis. Les valeurs de lumière et de terrain du §27 sont des **valeurs de départ, non testées en jeu**.
+Propriétaire : art-blender-artist (D5) · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 (§54 objets Épiques du catalogue ; §53 chiens de traîneau du refuge ; §50 à §52 skis d'Émile, chalets 2 et 3, objets Rare ; §49 kit de la forêt et des rochers, lot I ; §48 kit du télésiège, lot H ; §46 kit des récompenses, lot K ; §47 traitement visuel des 7 raretés, proposition, DEC-091 ; §38 kit étals et vitrines, §39 kit intérieurs, DEC-088 ; §35 kit village n° 1, grille commune des kits, DEC-084 ; §15 interface « Carnet d'Émile », DEC-076 ; §32 palier 1 « blocs » en couleurs bois, DEC-077, références série 5 ; §28.3 file d'attente du portique, DEC-078) · Précédente : 2026-12-07 (§32 trois versions par objet, lot V1, DEC-056 ; §29 plaques d'achat, guidage et tenues, proposition ; §27.5 rendu lointain ; `RockFar` #4E596B validé, DEC-046) · Statut : **v0.3 — phase 3 : horizon, montagne, lumière et pistes** (v0.2 : charte du kit, direction artistique validée par le propriétaire, DEC-021 ; v0.1 : exigences tirées des planches). Les sections 20 à 28 complètent les sections 1 à 19 sans les remplacer. Les 15 idées du §26 sont toutes retenues (DEC-022) ; leur ordre de production est au §26 bis. Les valeurs de lumière et de terrain du §27 sont des **valeurs de départ, non testées en jeu**.
 
 > Les planches de `assets/references/moodboard-2026-12-06/` sont une **référence de direction artistique**, pas une spécification technique. On n'en reproduit aucune image : on en tire des règles, puis on crée des assets 3D originaux (Blender + Roblox Studio) optimisés pour Roblox. Aucune planche n'est intégrée dans le jeu.
 
@@ -832,3 +832,36 @@ Rare = **un accessoire en plus** (§47.3). Script `tools/blender/model_catalog_r
 | `JacketNight`, `SweaterNordic` | vêtements classiques : **en attente du gabarit officiel** Roblox | — |
 
 - **Nouvelles clés** : `Curtain`, `IceLight` ; `Leather`, `Brass`, `Rope` reprises.
+
+## 53. Chiens de traîneau du Refuge de la forêt (DEC-092, DEC-088, 2026-12-09)
+Statut : **généré, exporté, FBX relus** ; rien d'importé. Script `tools/blender/model_sled_dogs.py` (bibliothèque `tools/blender/dog_kit.py`), fiche `docs/reports/import-sled-dogs-2026-12-09.md`, planches `assets/models/animals/sled_dogs_sheet.png`, `sled_dogs_robes.png`, `sled_dogs_chenil.png`. Modélisés par l'Art, aucune ressource extérieure.
+
+| Modèle | Pose | Size Studio (studs) | Triangles |
+|---|---|---|---|
+| `MET_Animal_SledDog_Lying` | couché (sphinx, tête levée) | 1,65 × 1,88 × 3,34 | 790 |
+| `MET_Animal_SledDog_Sitting` | assis | 1,74 × 2,87 × 2,46 | 783 |
+| `MET_Animal_SledDog_Standing` | debout, harnais facultatif (groupe `Harness`, caché par défaut ; repère `Tug`) | 0,89 × 2,59 × 3,59 | 1 009 |
+
+- **Chien nordique stylisé** (façon husky, aucune race ni marque copiée) : 1,75 stud au garrot (0,49 m, un tiers de l'avatar), oreilles dressées, queue en panache, masque clair, collier rouge signalétique.
+- **Méthode des formes organiques** (réutilisable pour d'autres animaux) : ellipsoïdes et chapelets de boules → metaball (surfaces fondues) → Decimate symétrique au budget (corps ≈ 560 triangles) → robe en 2 MeshParts par règle de dominance (dos sombre, ventre, pattes et masque clairs) → **normales personnalisées du corps entier** sur les deux pièces (ombrage continu à la frontière des couleurs, aucune arête vive) → collier et harnais en **coques** (tranche du corps coupée net, poussée de 0,03 à 0,05 stud). Yeux et truffe posés sur la surface par BVH.
+- **Robes par le code** (une couleur de `DogCoat` par chien, aucun nouveau modèle) : gris loup #5A6068, noir et blanc #2E3136, cuivre #8A5333, sable #8C7A63 ; `DogLight` crème #EEE9E0 ; `DogNose` #1E1B1A.
+- Repères `Dog_1` à `Dog_8` du chenil **déplacés** (model_refuge_foret.py) : 4 devant les portes, 4 entre la ligne d'attache et les niches tournés vers le traîneau ; aucun chien ne traverse une niche, un piquet, une gamelle ni la corde.
+- **Nouvelles clés** (finition, table `EXTRA`) : `DogCoat`, `DogLight`, `DogNose` ; `Fabric`, `Brass` reprises.
+- Statiques : une animation squelettique (galop) serait souhaitable pour l'attelage de la balade ; proposition dans la fiche, à décider.
+
+## 54. Objets Épiques du catalogue (proposition, ids non gelés ; DEC-087, DEC-091, 2026-12-09)
+Statut : **généré, exporté, FBX relus** ; rien d'importé. Script `tools/blender/model_catalog_epic.py`, fiche `docs/reports/import-catalog-epic-2026-12-09.md`, finition `tools/blender/finish_catalog_epic_studio.luau`, planches `assets/models/catalog/catalog_epic_sheet.png`, `catalog_epic_contexte.png`, `catalog_epic_particules.png`. Épique = **fer forgé et sculpture** (§47.3). Réemploi maximal : 4 des 6 modèles sont des **habillages** posés sur un modèle existant, les 3 images reprennent un modèle existant (skis) ou un effet gratuit.
+
+| Modèle | Objet | Size Studio (studs) | Triangles / budget |
+|---|---|---|---|
+| `MET_Decor_Deckchair_Plaid` | `DeckchairPlaid` : transat sculpté (pieds tournés, accoudoirs à volute, fronton festonné), plaid écossais, coussin crème | 2,32 × 2,88 × 4,24 | 1 128 / 1 200 |
+| `MET_Facade_CafeAlpine_L1` / `_L2` | `CafeAlpine` : fermes de pignon sculptées, lambrequins, épis et pendentifs, sur le café niv. 2 et niv. 3 | 21,72 × 16,51 × 14,32 / 24,72 × 15,85 × 15,94 | 564 / 1 600 chacun |
+| `MET_Facade_GroomerHangar` | `GroomerHangar` : portes coulissantes à chevrons sur rail de fer, lanternes ; bois brûlé #4A3B33 (teinte posée par le code) | 20,00 × 20,00 × 28,00 | 1 716 / 2 000 |
+| `MET_Acc_HatFur` | `HatFur` : chapka, calotte de cuir #3E2C22, revers et 4 rabats de fourrure #8A6A4E, lacet noué ; repère `HatAttachment` | 1,72 × 1,23 × 1,69 | 736 / 800 |
+| `MET_Sign_PisteIron_Frame` | `PisteSignIron` : cadre de fer forgé commun aux 4 panneaux de piste (6 volutes, 2 consoles, bagues, pied de fonte) | 2,93 × 6,88 × 0,88 | 672 / 700 |
+
+- **Règle des habillages** (reprise du lot Rare) : boîte `_Anchor` centrée en plan sur la base, de 0 à la hauteur de la base, donc **même pivot** ; pose par le code `PivotTo(base:GetPivot())`. Attribut `OverlayOf` sur chaque habillage. Les versions « blocs » (palier 1, DEC-077) n'ont pas d'habillage.
+- Le panneau garde sa couleur et son symbole (lisibilité, daltonisme) : le fer forgé n'encadre que le bord.
+- **Images** dessinées par le script (aucune ressource extérieure) : `MET_SkiTop_Carbon.png` (512 × 128, dessus des skis d'Émile, bande `Stripe` cachée), `MET_FX_PaperLantern.png` et `MET_FX_GoldDust.png` (128 × 128, particules `PartyLanterns` et `TrailGoldDust`, mêmes taux que l'effet gratuit).
+- **Nouvelles clés** (finition, table `EXTRA`) : `PlaidRed` #9E2B2B, `PlaidGreen` #2F4F3A, `FurHat` #8A6A4E, `LeatherDark` #3E2C22 ; `Brass`, `Iron` reprises.
+- `CoatPisteur` (vêtement) : **non produit**, gabarit officiel de vêtement toujours manquant.

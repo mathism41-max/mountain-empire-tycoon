@@ -1,6 +1,6 @@
 # Import — Catalogue : objets Rare — 2026-12-09
 
-Statut : **généré, exporté, FBX relu dans Blender** (exécuté localement). **Rien n'est importé dans Studio**, pas vérifié en jeu.
+Statut : **importé dans Studio** le 2026-12-09 (MET_Sandbox, version 355, voir « Résultat de l'import » en fin de fiche) ; pas vérifié en jeu. Préparation : généré, exporté, FBX relu dans Blender.
 
 Suite du catalogue (agent Art permanent, DEC-088) : les **12 objets Rare** de la proposition `docs/reports/art-catalogue-cosmetiques-2026-12-09.md` (ids non gelés). Rare = **un accessoire en plus** (§47.3) : 4 nouvelles pièces, 3 images, 5 réemplois, 2 vêtements en attente du gabarit officiel.
 Planches : `catalog_rare_sheet.png` (chaque pièce seule, silhouette d'avatar de 5 studs) et `catalog_rare_contexte.png` (guirlande sur l'arche d'accueil, skis 1960 et glacier, rideaux et glaçons à une fenêtre).
@@ -106,7 +106,7 @@ Collisions : dossier `Colliders`, 0 Parts invisibles () ; aucune MeshPart ne col
 |---|---|---|---|---|
 | `MET_Skis_Retro_Kit_Anchor` | 8 | SmoothPlastic | #F4F7FB | — |
 | `MET_Skis_Retro_Kit_Brass` | 48 | Metal | #B08D57 | — |
-| `MET_Skis_Retro_Kit_Leather` | 288 | Leather | #3B2A20 | — |
+| `MET_Skis_Retro_Kit_Leather` | 288 | Leather | #6B4226 | — |
 
 Pièces nommées pour le code :
 - Se pose **au même CFrame** que `MET_Skis_Emile` (même boîte `_Anchor`, `FinishImport` avec `groundOffset = -0.05` comme les skis) : longues lanières de cuir croisées, boucles et butées de laiton. Avec l'image `MET_SkiTop_Retro1960.png` et la bande `Stripe` cachée.
@@ -170,3 +170,33 @@ Rare sans nouveau modèle (finition ou code) :
 - Pose par le code (Lead) : rideaux derrière les fenêtres de l'auberge (mise à l'échelle si la fenêtre diffère), modules de glaçons entre les points d'accroche de `LightsWarm`, guirlande et kit des skis au CFrame de leur base.
 - `JacketNight`, `SweaterNordic` : non produits (gabarit officiel à fournir, voir « Vêtements »).
 - SkisRetro1960 : spatule haute non modélisée (voir la pièce).
+
+## Résultat de l'import (Studio Director, 2026-12-09, après accord du créateur du 2026-12-09 09:28 UTC, « Ouiii », pour le lot chalets 2 et 3 + objets Rare)
+
+### Envoi Open Cloud
+Statut : **7 envoyés, 7 approuvés par la modération** (Open Cloud `POST /assets/v1/assets`, créateur 12118595570, un seul envoi par fichier) : 4 modèles (type Model) et 3 images (type **Image**). Aucun refus, aucun renvoi. Aucune clé API dans un fichier ni dans un log (jeton temporaire de Studio).
+
+| Modèle | Asset ID |
+|---|---|
+| `MET_Facade_Curtains_A` | 134973688612526 |
+| `MET_Decor_Garland_Icicle` | 134817924141941 |
+| `MET_Decor_ArchGarland` | 131927254473783 |
+| `MET_Skis_Retro_Kit` | 91636754951717 |
+
+| Image | Asset ID |
+|---|---|
+| `assets/textures/skis/MET_SkiTop_Glacier.png` | 73706571271200 |
+| `assets/textures/skis/MET_SkiTop_Retro1960.png` | 120076862169633 |
+| `assets/textures/fx/MET_FX_Snowflake6.png` | 95975364325778 |
+
+Les 3 IDs d'image ne sont posés nulle part (la finition n'en utilise aucun) : à reporter par le Lead dans la config des apparences de skis (`SkisGlacier`, `SkisRetro1960`) et de l'effet `TrailFlakes`. `tools/blender/finish_catalog_rare_studio.luau` non modifié.
+
+### Dans Studio
+Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en version 355). **Pas vérifié en jeu** (pas de Play) : pose par le code (Lead).
+- Dossier `ReplicatedStorage.MET_Assets.Catalog` **créé** (il n'existait pas) ; les 4 modèles y sont rangés. `FinishImport` : **4 tailles exactes au centième** (4,75 × 4,97 × 1,24 ; 8,24 × 2,64 × 0,24 ; 27,28 × 14,30 × 3,61 ; 1,30 × 0,64 × 5,22), facteur 3,5714 à 3,5719, **MeshParts conformes pour les 4** (13 au total), aucun quart de tour, aucune MeshPart sans clé. `MET_Skis_Retro_Kit` avec `groundOffset = -0.05` (comme `MET_Skis_Emile`, d'après la fiche). Lien de package : aucun.
+- Finition (`finish_catalog_rare_studio.luau`, sur les 4) : sortie `[MET] catalogue, objets Rare : 4 modèle(s) finis` ; total **0 SurfaceAppearance** (aucune clé texturée), **0 Part de collision** (prévu), **3 repères** (`WindowBottom`, `Hook_L`, `Hook_R`). Aucun avertissement. Aucune MeshPart ne collisionne.
+- **Écart de couleur** : la fiche annonce `MET_Skis_Retro_Kit_Leather` en **#3B2A20**, mais la table `EXTRA` du script pose `Leather` = **#6B4226** (cuir plus clair) : c'est #6B4226 qui est dans Studio. **Tranché par l'Art (2026-12-09) : #6B4226** (cuir fauve, déjà dans Studio) ; fiche et script alignés (`model_catalog_rare.py` force `Leather` = #6B4226 dans sa palette ; `met_kit.PALETTE.Leather` reste #3B2A20 pour les tenues P7). Rien à changer dans Studio.
+- Contrôle visuel : `docs/reports/import-catalog-rare-studio-2026-12-09.jpg` (copies sur un sol temporaire, caméra côté −Z : guirlande posée au même CFrame qu'une copie de `MET_Landmark_WelcomeArch_A` (festons sous la poutre, nœuds rouges, spirales sur les poteaux, passage libre), 3 modules de glaçons bout à bout (glaçons vers le bas), rideaux, lanières des skis seules (`MET_Skis_Emile` n'est pas dans le place, donc pas de contrôle de pose sur les skis). Copies et sol supprimés après. Une seule capture (qualité d'édition par défaut, pas de paire haute/basse).
+- Mode d'insertion et de finition : comme les chalets 2 et 3.
+- Aucun objet existant supprimé, renommé ni remplacé ; `MET_ImportStaging` vide ; pas de Play, pas de publication, aucun DataStore touché.
+- Pas fait : `JacketNight`, `SweaterNordic` (gabarit officiel à fournir) ; pose sur les skis d'Émile (modèle absent du place) ; IDs du catalogue dans `Config/EconomyShop`.

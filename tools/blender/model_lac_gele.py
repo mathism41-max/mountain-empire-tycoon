@@ -223,7 +223,10 @@ def b_walls(a):
     cols.add("Wall_F_ML", (-19.5, Y1 - WT, ZF), (-17.0, Y1, Z_ROOF))
     cols.add("Wall_F_MR", (17.0, Y1 - WT, ZF), (19.5, Y1, Z_ROOF))
     cols.add("Wall_F_R", (23.5, Y1 - WT, ZF), (X1, Y1, Z_ROOF))
-    cols.add("Wall_F_C", (-13.0, Y1 - WT, ZF), (13.0, Y1, ZF + 0.01))
+    # trumeaux pleins entre les portes-fenetres centrales et la travee de la verriere (corrige le 2026-12-09 : l'ancienne
+    # Part « Wall_F_C » de 26 x 0,01 stud ne bloquait rien ; la travee reste ouverte jusqu'au morceau 3, Part `Verriere`)
+    cols.add("Wall_F_CL", (-13.0, Y1 - WT, ZF), (BAY[0], Y1, Z1))
+    cols.add("Wall_F_CR", (BAY[1], Y1 - WT, ZF), (13.0, Y1, Z1))
     cols.add("Wall_F_Up", (X0, Y1 - WT, Z1), (X1, Y1, Z_ROOF))
     cols.add("Floor_Up_A", (X0 + WT, Y0 + WT, Z1 - 0.2), (-16.0, Y1 - WT, Z1 + 0.6))
     cols.add("Floor_Up_B", (-16.0, -14.4, Z1 - 0.2), (X1 - WT, Y1 - WT, Z1 + 0.6))

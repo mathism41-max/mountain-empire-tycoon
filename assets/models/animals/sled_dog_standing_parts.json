@@ -1,0 +1,34 @@
+{
+ "name": "MET_Animal_SledDog_Standing",
+ "triangles": 1009,
+ "parts": {
+  "MET_Animal_SledDog_Standing_Anchor": 8,
+  "MET_Animal_SledDog_Standing_DogCoat": 217,
+  "MET_Animal_SledDog_Standing_DogLight": 373,
+  "MET_Animal_SledDog_Standing_DogNose": 120,
+  "MET_Animal_SledDog_Standing_Fabric": 89,
+  "MET_Animal_SledDog_Standing_Harness_Brass": 28,
+  "MET_Animal_SledDog_Standing_Harness_Fabric": 174
+ },
+ "size_studio": [
+  0.89,
+  2.59,
+  3.59
+ ],
+ "markers": {
+  "Head": [
+   0.0,
+   2.08,
+   -1.16
+  ],
+  "Tug": [
+   0.0,
+   1.84,
+   0.45
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

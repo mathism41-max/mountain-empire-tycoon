@@ -1,6 +1,6 @@
 # Import — Chalet 3 « Chalet du lac gelé » (DEC-092) — 2026-12-09
 
-Statut : **généré, exporté, FBX relu dans Blender** (exécuté localement). **Rien n'est importé dans Studio**, pas vérifié en jeu.
+Statut : **importé dans Studio** le 2026-12-09 (MET_Sandbox, version 355, voir « Résultat de l'import » en fin de fiche) ; pas vérifié en jeu. Préparation : généré, exporté, FBX relu dans Blender.
 
 Chalet 3 de la liste validée (DEC-092) : **6 morceaux** (pilotis, murs de pierre et de bois, toit et grande verrière, ponton et patinoire, cabanes de pêche, salon des 3 chalets), **3 styles extérieurs** (Pêcheur gratuit, Maison de verre, Manoir du lac) et **3 styles intérieurs** (Ponton gratuit, Salon panoramique, Grand salon des glaces) ; 3 pièces nouvelles pour le kit intérieur (cheminée suspendue, lustre de cristal, filet et rames).
 Taille : boîte commune 84 × 60 × 64 studs (refuge 72 × 58 × 56, grand chalet 64 × 48 × 48) ; corps 56 × 34 sur pilotis ; faîte du toit 47,5 et cheminée 49,2 studs (refuge 46, grand chalet 48) : **le plus grand des trois** (planche `chalets_comparaison.png`).
@@ -111,7 +111,7 @@ Repères (Attachments sous la Part invisible `Markers`, repère Roblox du pivot,
 | `Door_Lake` | (0,00 ; 6,40 ; -16,00) | LookVector (0 ; 0 ; -1) |
 | `Inside` | (0,00 ; 6,40 ; 0,00) | LookVector (0 ; 0 ; -1) |
 
-Collisions : dossier `Colliders`, 16 Parts invisibles (Wall_B_L, Wall_B_R, Wall_B_Top, Wall_L, Wall_R, Wall_F_L, Wall_F_ML, Wall_F_MR, Wall_F_R, Wall_F_C, Wall_F_Up, Floor_Up_A, Floor_Up_B, Chimney, Stairs, Rail_F) ; aucune MeshPart ne collisionne.
+Collisions : dossier `Colliders`, 17 Parts invisibles (Wall_B_L, Wall_B_R, Wall_B_Top, Wall_L, Wall_R, Wall_F_L, Wall_F_ML, Wall_F_MR, Wall_F_R, Wall_F_CL, Wall_F_CR, Wall_F_Up, Floor_Up_A, Floor_Up_B, Chimney, Stairs, Rail_F) ; aucune MeshPart ne collisionne.
 Attributs posés sur le Model : `ChaletId` = "Lake", `Piece` = 2.
 
 ## `MET_LakeChalet_03_Roof`
@@ -512,3 +512,36 @@ Base complète (6 morceaux) : 16 606 triangles, 62 MeshParts ; habillages : mais
 - Patineurs, pêcheurs et barista : repères seulement (PNJ existants du jeu à poser par le code).
 - Transparence des vitrages (`Pane` 0,45, `Crystal` 0,3) et teintes des styles : non vérifiées dans Studio ; à contrôler en qualité haute et basse.
 - Le grand chalet de la comparaison n'a que ses blocs 1 à 3 dans le dépôt (les autres blocs ne sont pas exportés ici) : son emprise est montrée en rouge.
+
+## Résultat de l'import (Studio Director, 2026-12-09, après accord du créateur du 2026-12-09 09:28 UTC, « Ouiii », pour le lot chalets 2 et 3 + objets Rare)
+
+### Envoi Open Cloud
+Statut : **11 envoyés, 11 approuvés par la modération** (Open Cloud `POST /assets/v1/assets`, type Model, créateur 12118595570, un seul envoi par FBX). Aucune image pour ce chalet. Aucun refus, aucun renvoi. Aucune clé API dans un fichier ni dans un log (jeton temporaire de Studio).
+
+| Modèle | Asset ID |
+|---|---|
+| `MET_LakeChalet_01_Stilts` | 77719909297311 |
+| `MET_LakeChalet_02_Walls` | 97024406693870 |
+| `MET_LakeChalet_03_Roof` | 108060320670017 |
+| `MET_LakeChalet_04_Pontoon` | 93237020139088 |
+| `MET_LakeChalet_05_FishingHuts` | 131170637449616 |
+| `MET_LakeChalet_06_Salon` | 80080612621006 |
+| `MET_LakeChalet_Style_GlassHouse` | 123228991579821 |
+| `MET_LakeChalet_Style_Manor` | 111067196131392 |
+| `MET_KitIn_Fireplace_Hanging` | 117029809588298 |
+| `MET_KitIn_Chandelier_Crystal` | 101447969163893 |
+| `MET_KitIn_Oars_Net` | 90358779267654 |
+
+`tools/blender/finish_lac_gele_studio.luau` non modifié (aucun ID à coller).
+
+### Dans Studio
+Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en version 355). **Pas vérifié en jeu** (pas de Play) : pose des morceaux et des styles, glace du lac (Terrain) = code et Studio Director plus tard.
+- 8 modèles rangés dans `ReplicatedStorage.MET_Assets.Buildings`, 3 dans `ReplicatedStorage.MET_Assets.KitInterior` (29 → 32). `FinishImport` : **11 tailles exactes au centième** (boîte commune 84,00 × 60,00 × 64,00 ; `Fireplace_Hanging` 5,20 × 10,00 × 5,20 ; `Chandelier_Crystal` 4,83 × 4,90 × 4,83 ; `Oars_Net` 7,69 × 6,09 × 1,11), facteur 3,5711 à 3,5714, **MeshParts conformes pour les 11** (98 au total), aucun quart de tour, aucune MeshPart sans clé, rotation d'insertion 0. Lien de package : aucun.
+- Finition (`finish_lac_gele_studio.luau`, sur les 11) : sortie `[MET] chalet du lac gelé (chalet 3) : 11 modèle(s) finis`, une ligne `[MET] <nom>` par modèle ; total **22 SurfaceAppearance**, **69 Parts de collision**, **68 repères**, 0 pièce cachée, 0 vitre éteinte ; transparences posées : `Pane` 0,45 (verrière, salon, mur-rideau), `Crystal` 0,3 ; attributs `ChaletId`, `Piece`, `Style`, `HidePieces` posés. Aucune SurfaceAppearance refusée, aucun avertissement. Aucune MeshPart ne collisionne. Couleurs et matières relues par clé : conformes à la fiche.
+- **Écart trouvé dans le script de finition (non corrigé, propriétaire : Art)** : 3 collisions ont une taille Z **négative** dans `SPECS` (`-1.150`) : `MET_LakeChalet_04_Pontoon.Colliders.Jetty` (6 × 1,2 × −1,15) et `MET_LakeChalet_Style_Manor.Colliders.Rail_JL` / `Rail_JR` (0,6 × 3,2 × −1,15). Roblox les ramène à **0,001 stud** d'épaisseur : la passerelle entre l'escalier et le bout de la jetée et les 2 garde-corps de la jetée du manoir ne bloquent rien en pratique. `Wall_F_C` (morceau 2) fait 0,01 stud de haut (valeur du script, à confirmer par l'Art). À corriger dans `tools/blender/model_lac_gele.py`, puis remplacer ces 3 Parts (petite modification dans Studio, à faire sur accord).
+  - **Corrigé par l'Art (2026-12-09, scripts seulement, Studio non touché)** : `village_kit.Cols.add` remet les coins dans l'ordre (l'escalier de la jetée finit à y = 27,15, après le début du bout de jetée à 26 : la « passerelle » n'existe pas, ces 3 Parts couvrent le bas de l'escalier). Valeurs régénérées dans `finish_lac_gele_studio.luau` (même CFrame, taille positive) : `Jetty` `CFrame.new(11, 0.6, -26.575)`, `Size (6, 1.2, 1.15)` ; `Rail_JL` `CFrame.new(8.2, 2.8, -26.575)`, `Size (0.6, 3.2, 1.15)` ; `Rail_JR` `CFrame.new(13.8, 2.8, -26.575)`, `Size (0.6, 3.2, 1.15)`.
+  - `Wall_F_C` : **non voulu** (erreur de l'Art). Remplacé par 2 trumeaux pleins entre les portes-fenêtres centrales et la travée de la verrière : `Wall_F_CL` `CFrame.new(-11.5, 11.4, -13.4)`, `Size (3, 10, 1.2)` et `Wall_F_CR` `CFrame.new(11.5, 11.4, -13.4)`, `Size (3, 10, 1.2)` (repère du pivot du chalet, sans rotation) ; la travée de la verrière reste ouverte jusqu'au morceau 3 (Part `Verriere`). FBX inchangés.
+- Contrôle visuel : `docs/reports/import-lac-gele-studio-2026-12-09.jpg` (copies sur un sol de glace temporaire, caméra côté −Z = côté lac ; de gauche à droite à l'écran : Manoir du lac (tourelles), Maison de verre (morceau 3 caché, toit plat), Pêcheur ; devant : filet et rames, lustre de cristal, cheminée suspendue). Verrière, ponton, patinoire, cabanes de pêche et salon octogonal du bon côté, rien à l'envers. Copies et sol supprimés après. Une seule capture (qualité d'édition par défaut, pas de paire haute/basse).
+- Mode d'insertion et de finition : comme le refuge (`InsertService:LoadAsset` dans `MET_ImportStaging`, `FinishImport` tel quel, boucle de finition identique appelée avec les tables du script).
+- Aucun objet existant supprimé, renommé ni remplacé ; `MET_ImportStaging` vide ; pas de Play, pas de publication, aucun DataStore touché.
+- Pas fait : glace du lac (Terrain `Ice`), PNJ aux repères, code de pose des morceaux et des styles (Lead).
