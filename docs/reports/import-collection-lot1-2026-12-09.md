@@ -411,3 +411,34 @@ Total : **8018 triangles** pour 12 modèles, 54 MeshParts. Paliers (§55.2) : Co
 - Vitres `Light` (borne, lampadaire, arche, guirlande) : Neon en permanence après la finition ; « éteintes le jour » suppose que le code les passe en verre éteint de jour, comme pour les autres lumières (à confirmer par le Lead).
 - `BigFirWool`, `SnowmanFamily` et `ArchLantern` dépassent les 600 triangles visés (sous les 2 000) : formes rondes et objet de 30 studs ; à alléger si la mesure PS5 le demande (moins de segments sur les boules).
 - Les 7 objets « à adapter » reprennent l'idée des Légendaires v5 du même nom (`MET_Decor_LampCrown`, `MET_Decor_Garland_Star`, `MET_Decor_FlagPole_GoldTop`, `MET_Landmark_WelcomeArch_Lantern`, `MET_Facade_InnGoldSign`, `MET_Facade_RestoChalet`) : ceux-ci, jamais importés, ne correspondent plus à la v6 (ils sont Communs) ; ne pas les envoyer.
+
+## Résultat de l'import (2026-12-09, 15:17 à 15:30 UTC, Studio Director, accord du créateur à 15:17 UTC)
+
+Statut : **importé dans Studio** (MET_Sandbox, version **392** du place). Pas encore vérifié en jeu : la pose sur les emplacements n'est pas encore branchée.
+
+| Objet | Asset ID | Size après FinishImport |
+|---|---|---|
+| `MET_Collection_PathLightLantern` | 113445334838029 | 1,06 × 3,95 × 0,94 |
+| `MET_Collection_ParasolStripe` | 134212319821681 | 7,76 × 8,48 × 7,76 |
+| `MET_Collection_SkiRackPainted` | 87133414134421 | 7,32 × 5,54 × 2,91 |
+| `MET_Collection_LampCrown` | 79171648042669 | 1,57 × 12,94 × 1,57 |
+| `MET_Collection_LightsGolden` | 139091333633097 | 8,24 × 2,64 × 0,28 |
+| `MET_Collection_FlagGold` | 104877400963267 | 6,78 × 21,60 × 1,62 |
+| `MET_Collection_ArchLantern` | 91682647806969 | 30,60 × 19,63 × 4,74 |
+| `MET_Collection_InnGoldSign` | 119585654091023 | 56,00 × 32,00 × 40,00 |
+| `MET_Collection_RestoChalet` | 134696858529634 | 40,00 × 27,00 × 32,00 |
+| `MET_Collection_SnowmanSkier` | 88625862719461 | 5,12 × 6,02 × 5,23 |
+| `MET_Collection_SnowmanFamily` | 101039394863798 | 5,44 × 5,14 × 4,69 |
+| `MET_Collection_BigFirWool` | 117686258911012 | 13,29 × 28,07 × 13,72 |
+
+- Les 12 envois sont tous modérés « Approved ».
+- Le dossier `MET_Assets.Collection` a été créé. Écarts de taille : 0,01 stud au plus. Le nombre de MeshParts correspond à la fiche pour les 12 objets.
+- La finition a donné « 12 modèle(s) finis ». Chaque objet a ses SurfaceAppearance, ses collisions et ses repères, comme prévu par la table `SPECS`.
+- Captures : `import-collection-lot1-studio-2026-12-09.jpg` (qualité haute) et `import-collection-lot1-studio-bas-2026-12-09.jpg` (qualité basse). Les 10 décors autonomes sont posés à côté d'un repère d'avatar de 5 studs.
+  - Rendu conforme à la planche.
+  - Lisible en qualité basse.
+  - Les bonshommes de neige restent visibles sur la neige grâce aux bonnets rouges et aux ombres.
+  - Les 2 habillages de façade n'ont pas été posés : ils se montent sur un bâtiment.
+- Pas fait :
+  - l'essai des habillages `InnGoldSign` et `RestoChalet` sur leur bâtiment ;
+  - la pose sur un emplacement de plan, qui attend le branchement des modèles de station par le Lead.
