@@ -104,10 +104,11 @@ return function(test: TestKit.TestFn)
 
 	test("pente le long d'une direction : descente > 0, montée < 0, travers 0", function()
 		local normal = slopeNormal(0.3)
-		Near(SkiRules.GradeAlong(normal, 1, 0), 0.3, 1e-9)
-		Near(SkiRules.GradeAlong(normal, -1, 0), -0.3, 1e-9)
-		Near(SkiRules.GradeAlong(normal, 0, 1), 0, 1e-9)
-		Near(SkiRules.GradeAlong(normal, 2, 0), 0.3, 1e-9, "direction non unitaire")
+		-- Vector3 en simple précision : tolérance 1e-6 sur les valeurs issues de la normale (Play 2026-12-09).
+		Near(SkiRules.GradeAlong(normal, 1, 0), 0.3, 1e-6)
+		Near(SkiRules.GradeAlong(normal, -1, 0), -0.3, 1e-6)
+		Near(SkiRules.GradeAlong(normal, 0, 1), 0, 1e-6)
+		Near(SkiRules.GradeAlong(normal, 2, 0), 0.3, 1e-6, "direction non unitaire")
 		Equal(SkiRules.GradeAlong(nil, 1, 0), 0, "en l'air")
 		Equal(SkiRules.GradeAlong(normal, 0, 0), 0, "sans direction")
 		Equal(SkiRules.GradeAlong(normal, 0 / 0, 1), 0, "NaN")
@@ -204,6 +205,107 @@ return function(test: TestKit.TestFn)
 		Equal(SkiRules.MoveScale(30, 0), 0, "personnage figé")
 		Equal(SkiRules.MoveScale(0 / 0, 70), 0)
 		Equal(SkiRules.MoveScale(-5, 70), 0)
+	end)
+
+	test("intention : MoveDirection lue telle quelle, bornée à 1, NaN ignoré", function()
+		local x, z, state = SkiRules.ReadIntent(SkiRules.NewIntent(), 0.6, -0.3, DT)
+		Near(x, 0.6, 1e-12)
+		Near(z, -0.3, 1e-12)
+		Equal(state.echoSeconds, 0)
+		local bx, bz = SkiRules.ReadIntent(SkiRules.NewIntent(), 3, 4, DT)
+		Near(bx * bx + bz * bz, 1, 1e-9, "amplitude bornée à 1")
+		local nx, nz = SkiRules.ReadIntent(SkiRules.NewIntent(), 0 / 0, 1, DT)
+		Equal(nx, 0, "NaN -> 0")
+		Equal(nz, 1)
+		local zx, zz = SkiRules.ReadIntent(SkiRules.NewIntent(), 0, 0, DT)
+		Equal(zx, 0, "stick relâché")
+		Equal(zz, 0)
+	end)
+
+	test("intention : écriture de la glisse décalée d'un angle alterné, amplitude gardée", function()
+		local state = SkiRules.NewIntent()
+		local x1, z1
+		x1, z1, state = SkiRules.WriteVector(state, 1, 0, 0.5)
+		Near(math.sqrt(x1 * x1 + z1 * z1), 0.5, 1e-9, "amplitude = MoveScale")
+		Near(math.abs(math.atan2(z1, x1)), SkiRules.EchoNudge, 1e-9)
+		local x2, z2
+		x2, z2, state = SkiRules.WriteVector(state, 1, 0, 0.5)
+		Near(math.atan2(z2, x2), -math.atan2(z1, x1), 1e-12, "signe alterné : moyenne nulle")
+		True(SkiRules.EchoNudge < math.rad(0.5), "invisible à l'écran")
+		True(
+			SkiRules.EchoTolerance < math.sin(SkiRules.EchoNudge),
+			"un stick dans l'axe de la glisse n'est pas un écho"
+		)
+		local x0, z0, cleared = SkiRules.WriteVector(state, 1, 0, 0)
+		Equal(x0, 0)
+		Equal(z0, 0)
+		Equal(cleared.writtenX, 0, "rien à reconnaître sans glisse")
+		local xn = SkiRules.WriteVector(state, 0 / 0, 0, 1)
+		Equal(xn, 0, "direction NaN : vecteur nul")
+	end)
+
+	test("intention : contrôles qui écrivent chaque image -> jamais d'écho, même stick dans l'axe", function()
+		local state = SkiRules.NewIntent()
+		for _ = 1, 120 do
+			local x, z
+			-- Les contrôles écrivent le stick (clavier : amplitude 1, droit devant), puis la glisse écrit le sien.
+			x, z, state = SkiRules.ReadIntent(state, 1, 0, DT)
+			Equal(x, 1)
+			Equal(z, 0)
+			local _wx, _wz
+			_wx, _wz, state = SkiRules.WriteVector(state, 1, 0, 1)
+		end
+		Equal(state.echoSeconds, 0)
+		-- Stick analogique à moitié, glisse convergée à la même amplitude : toujours pas d'écho.
+		for _ = 1, 120 do
+			local x, _z, _wx, _wz
+			x, _z, state = SkiRules.ReadIntent(state, 0.5, 0, DT)
+			Near(x, 0.5, 1e-12)
+			_wx, _wz, state = SkiRules.WriteVector(state, 1, 0, 0.5)
+		end
+		Equal(state.echoSeconds, 0)
+	end)
+
+	test("intention : contrôles muets -> écho reconnu, dernière intention gardée puis relâchée", function()
+		local state = SkiRules.NewIntent()
+		local x, z
+		x, z, state = SkiRules.ReadIntent(state, 0, 1, DT)
+		local wx, wz
+		wx, wz, state = SkiRules.WriteVector(state, 0, 1, 0.8)
+		-- Plus personne n'écrit : MoveDirection garde (en simple précision) notre dernière écriture.
+		local released = false
+		local frames = 0
+		while frames < 120 do
+			frames += 1
+			local read = Vector3.new(wx, 0, wz)
+			x, z, state = SkiRules.ReadIntent(state, read.X, read.Z, DT)
+			if x == 0 and z == 0 then
+				released = true
+				break
+			end
+			Equal(x, 0, "écho bref : dernière vraie intention")
+			Equal(z, 1)
+			wx, wz, state = SkiRules.WriteVector(state, 0, 1, 0.8)
+		end
+		True(released, "glisse relâchée")
+		True(frames * DT >= SkiRules.EchoSeconds - 1e-9 and frames * DT <= SkiRules.EchoSeconds + 2 * DT)
+		-- Les contrôles reprennent : l'intention revient tout de suite.
+		x, z, state = SkiRules.ReadIntent(state, 1, 0, DT)
+		Equal(x, 1)
+		Equal(state.echoSeconds, 0)
+		-- Glisse quittée : plus d'écho possible.
+		local cleared = SkiRules.ClearWritten(state)
+		Equal(cleared.writtenX, 0)
+		Equal(cleared.writtenZ, 0)
+	end)
+
+	test("intention : même direction à la tolérance près, NaN et vecteurs nuls exclus", function()
+		True(SkiRules.SameDirection(1, 0, 2, 0))
+		Equal(SkiRules.SameDirection(1, 0, -1, 0), false, "sens opposé")
+		Equal(SkiRules.SameDirection(1, 0, 0, 0), false, "vecteur nul")
+		Equal(SkiRules.SameDirection(0 / 0, 0, 1, 0), false, "NaN")
+		local c, s = math.cos(SkiRules.EchoNudge), math.sin(SkiRules.EchoNudge)
+		Equal(SkiRules.SameDirection(1, 0, c, s), false, "décalage de l'écriture reconnu")
 	end)
 
 	test("mode : neige -> skis (après le délai), hors neige -> à pied, montée raide -> épaule", function()
