@@ -4036,11 +4036,147 @@ Strings.Collection = deepFreeze({
 		Gadget = "Objets à utiliser",
 		Companion = "Compagnons",
 		Monument = "Monuments",
-		Emote = "Émotes et titres",
+		Emote = "Émotes", -- liste v6 : les titres ont leur propre page (bit 15)
+		Title = "Titres",
+		Trinket = "Petits plaisirs", -- pin's et autocollants (bit 16)
 		Secret = "Objets secrets",
 	},
 	RarityPage = "Page {rarity}", -- « Page Légendaire »
+	-- Noms affichés des objets de la liste v6 (Config/Catalog.Order : 106 de coffre + 4 Limited + 3 secrets), d'après
+	-- ECONOMIE_BOUTIQUE_V2 §17.4 et §17.9 ; DEC-097 point 25 (« Couronne des cimes ») et point 26 (Hermine, Esprit de
+	-- l'aurore en forme de loup). Lus par Controllers/BagController, la vitrine, l'album et les cartes de révélation.
+	-- Titres : entre guillemets français, comme sous le nom du joueur. 40 caractères au plus.
+	Items = {
+		-- Commun (30)
+		PalPtarmigan = "Lagopède des neiges",
+		PalStoat = "Hermine",
+		BenchCastIron = "Banc de fonte",
+		LampCrown = "Lampadaire à couronne",
+		PathLightLantern = "Borne-lanterne",
+		LightsGolden = "Guirlandes d'étoiles",
+		DeckchairPlaid = "Transat au plaid",
+		ParasolStripe = "Parasol à rayures",
+		FlagGold = "Drapeau brodé",
+		ArchLantern = "Arche aux lanternes",
+		SkiRackPainted = "Râtelier aux skis peints",
+		FirRibbon = "Sapin enrubanné",
+		RentalShutRed = "Location aux volets rouges",
+		CafeAwnStripe = "Café à l'auvent rayé",
+		RestoChalet = "Restaurant à la fresque",
+		InnGoldSign = "Auberge à l'enseigne",
+		PinFlake = "Pin's flocon",
+		PinChamois = "Pin's chamois",
+		PinChairlift = "Pin's du télésiège d'Émile",
+		PinEdelweiss = "Pin's edelweiss",
+		StickerPeak = "Autocollant « Sommet »",
+		StickerGroomer = "Autocollant « Dameuse »",
+		StickerCocoa = "Autocollant « Chocolat chaud »",
+		StickerHeart = "Autocollant « Cœur des neiges »",
+		EmoteWave = "Salut de la moufle",
+		EmoteThumb = "Pouce levé",
+		EmoteRubHands = "Se frotter les mains",
+		TitleSunday = "« Skieur du dimanche »",
+		TitleMarmot = "« Ami des marmottes »",
+		TitleCocoa = "« Buveur de chocolat »",
+		-- Rare (24)
+		PalMarmot = "Marmotte",
+		PalMarmotBeanie = "Marmotte au bonnet tricoté",
+		RideSledWood = "Luge en bois",
+		RideSledRed = "Luge à patins rouges",
+		BeaniePompom = "Bonnet à pompon",
+		BeanieNordic = "Bonnet à flocons",
+		BeanieEarflap = "Bonnet à oreillettes",
+		ScarfStripe = "Écharpe rayée",
+		ScarfTartan = "Écharpe écossaise",
+		MittensKnit = "Moufles à flocon",
+		MittensLeather = "Moufles de cuir fourrées",
+		GogglesRetro = "Lunettes de glacier",
+		GogglesAmber = "Lunettes ambrées",
+		TrailFlakes = "Traîne de flocons",
+		TrailBlueMist = "Brume bleutée",
+		TrailStars = "Traîne d'étoiles",
+		DanceChamois = "Danse du chamois",
+		DanceWaltz = "Valse des moufles",
+		DanceJig = "Gigue du bûcheron",
+		GadgetThermos = "Thermos",
+		GadgetShovel = "Pelle à igloo",
+		SnowmanSkier = "Bonhomme skieur",
+		SnowmanFamily = "Famille de bonshommes",
+		BigFirWool = "Grand sapin aux nœuds de laine",
+		-- Épique (18)
+		PalOwlSnowy = "Chouette harfang",
+		PalOwlLantern = "Chouette à la lanterne",
+		RideBoardPine = "Snowboard de pin",
+		RideBoardCarved = "Snowboard gravé",
+		HatFur = "Chapka",
+		PackGuide = "Sac de guide",
+		PackSnowshoe = "Sac aux raquettes",
+		PackIceAxe = "Sac au piolet",
+		SprayIce = "Gerbe de glace",
+		SprayStars = "Gerbe d'étoiles",
+		EmoteCocoa = "Chocolat partagé",
+		EmoteSnowman = "Bonhomme express",
+		GadgetCamera = "Appareil photo",
+		GadgetCowbell = "Clarine",
+		LauncherPine = "Lance-boules en pin",
+		IglooLantern = "Igloo aux lanternes",
+		IglooForged = "Igloo à la porte forgée",
+		BigFirLantern = "Grand sapin aux lanternes",
+		-- Légendaire (16)
+		PalFoxGold = "Renard au collier d'or",
+		SkisGoldLeaf = "Skis à la feuille d'or",
+		SkisIvoryGold = "Skis ivoire et or",
+		StatueChamois = "Statue d'or du chamois",
+		ClockAutomaton = "Horloge aux automates",
+		FirGoldStar = "Grand sapin à l'étoile d'or",
+		Carousel = "Carrousel de chevaux de bois",
+		CoatLoden = "Manteau de guide 1960",
+		HatTyrol = "Chapeau tyrolien à l'edelweiss d'or",
+		FireGolden = "Feu d'artifice doré",
+		FireGoldComet = "Feu des comètes d'or",
+		EmoteGoldRain = "Pluie d'or",
+		TitleKeeper = "« Gardien de la vallée »",
+		GadgetSkyLantern = "Lanterne volante",
+		HornGold = "Cor des Alpes doré",
+		LauncherGold = "Lance-boules doré",
+		-- Mythique (12)
+		PalChamoisEmber = "Chamois de braise",
+		RideDogSled = "Traîneau à chiens",
+		Montgolfiere = "Montgolfière captive",
+		BrazierSummit = "Grand brasero",
+		ForgeEmber = "Forge de braise",
+		SnowWheel = "Grande roue des neiges",
+		CrownRockCrystal = "Couronne des cimes", -- DEC-097 point 25 (était « Couronne de cristal »)
+		BootsEmber = "Bottes de braise",
+		LandEmber = "Réception de braises",
+		GadgetTorch = "Torche des flambeaux",
+		GadgetCompass = "Boussole des sommets",
+		LauncherEmber = "Lance-boules de braise",
+		-- Divine (6)
+		PalAuroraSpirit = "Esprit de l'aurore", -- loup de lumière (DEC-097 point 26)
+		SnowmobileAurora = "Motoneige de l'aurore",
+		AuroraSpire = "Flèche de l'aurore",
+		CapeAurora = "Cape de l'aurore",
+		GadgetAuroraWand = "Baguette d'aurore",
+		LauncherAurora = "Lance-boules de l'aurore",
+		-- Limited (4)
+		LtdNoelLauncher = "Lance-boules de la nuit de Noël",
+		LtdNoelSleigh = "Traîneau de la nuit de Noël",
+		LtdCarnivalMask = "Masque du carnaval",
+		LtdCarnivalFloat = "Char du carnaval",
+		-- Objets secrets (3) ; la clé ouvre la « Salle de glace » (DEC-097 point 25)
+		SecretLantern = "Lanterne d'Émile",
+		SecretSnowGlobe = "Boule à neige de la vallée",
+		SecretIceKey = "Clé de glace",
+	},
+	IceHall = "Salle de glace", -- lieu ouvert par la clé de glace (DEC-097 point 25 ; « grotte » interdite avant le ch. 8)
 })
+
+-- Nom affiché d'un objet de la collection (Config/Catalog) ; l'identifiant si inconnu.
+function Strings.ItemName(id: string): string
+	local name = (Strings.Collection.Items :: any)[id]
+	return if typeof(name) == "string" then name else id
+end
 
 -- Nom d'une page d'album depuis sa clé ("r:<rareté>" ou "c:<catégorie>", Types/Shop.AlbumPageKey) ; la clé si inconnue.
 function Strings.AlbumPageName(key: string): string
@@ -4276,14 +4412,20 @@ Strings.BuildMenu = deepFreeze({
 			name = "La rue de la buvette",
 			idea = "La station s'étire en rue, du guichet à la buvette.",
 		},
-		OldStation = { name = "Côté gare d'Émile", idea = "Le côté patrimoine : tout se tourne vers la vieille gare." },
+		OldStation = {
+			name = "Côté gare d'Émile",
+			idea = "Le côté patrimoine : tout se tourne vers la vieille gare.",
+		},
 		TwoBanks = { name = "Les deux rives", idea = "Les grands bâtiments alternent des deux côtés de la rue." },
 		FirHamlets = { name = "Les hameaux des sapins", idea = "Des hameaux dans les sapins, igloos en lisière." },
 		Perched = { name = "La station perchée", idea = "Le cœur monte en altitude, terrasses au soleil." },
 		GrandRue = { name = "La Grand-Rue", idea = "Un vrai village-rue : lampadaires, guirlandes, façades." },
 		VillageSquare = { name = "La place du village", idea = "Tout regarde la place : patinoire et restaurant." },
 		Lights = { name = "Le village des lumières", idea = "La station de nuit : deux fois plus de lumières." },
-		WholeValley = { name = "La vallée entière", idea = "Le plus étendu : les hameaux occupent toute la vallée." },
+		WholeValley = {
+			name = "La vallée entière",
+			idea = "Le plus étendu : les hameaux occupent toute la vallée.",
+		},
 	},
 	-- Conditions des plans fermés (clé `condition` de Config/StationModels, contrat provisoire §6.1 de la spec)
 	Unlock = {
