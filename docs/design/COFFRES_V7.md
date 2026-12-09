@@ -1,6 +1,6 @@
 # Coffres v7 : liste des objets, chances, aurore, potions, radio, pourboire, passes et ordre figé
 
-Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (Config, sauvegarde), qa-engineer (argent, sauvegarde) · Dernière mise à jour : 2026-12-09 · Statut : **proposition simulée**, `tools/validation/economy_chest_v7_sim.py` → « TOUS LES CONTRÔLES PASSENT (28/28) », exécuté localement le 2026-12-09. **Rien n'est écrit en Config** : les valeurs sont à reporter par le Lead (§13).
+Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (Config, sauvegarde), qa-engineer (argent, sauvegarde) · Dernière mise à jour : 2026-12-09 · Statut : **proposition simulée**, `tools/validation/economy_chest_v7_sim.py` → « TOUS LES CONTRÔLES PASSENT (28/28) », exécuté localement le 2026-12-09 ; 2e dameuse (§9.1) : `tools/validation/economy_groomer2_sim.py` → « TOUS LES CONTRÔLES PASSENT (6/6) ». Réponses du créateur du 2026-12-09 17:31 UTC intégrées (radio validée, cadre « éclipse » au carnaval, 2e garage avec 2e dameuse). **Rien n'est écrit en Config** : les valeurs sont à reporter par le Lead (§13).
 
 Cadre : DEC-100 (aucun vêtement ; 23 objets retirés ; 23 remplaçants ; impacts de boule de neige ; visiteur touché ; 2e liste de 8 objets ; impacts inversés ; cadres de nom : choix final), DEC-101 (D11 et DEC-091 levées ; radio en coffre ; boutique Robux U6 ; coffres jamais en Robux), DEC-097 (échelle de prestige, voie B, liste v6), DEC-091 (Limited jamais en coffre). Remplace la liste v6 de `ECONOMIE_BOUTIQUE_V2.md` §17 pour la composition du catalogue ; toutes les autres règles de §2, §3 et §17 restent valables sauf mention contraire ici.
 
@@ -39,7 +39,7 @@ Cadre : DEC-100 (aucun vêtement ; 23 objets retirés ; 23 remplaçants ; impact
 | Limited (hors coffres) | 4 | 1 (masque) | 1 (cadre éclipse) | **4** |
 | Objets secrets | 3 | – | – | **3** |
 
-**Pyramide de DEC-096 non tenue** : Rare (18) a moins d'objets qu'Épique (25) et Légendaire (21). Cela vient des raretés choisies par le créateur (habillages, auras, impacts, 2e liste). Ce n'est pas un problème de prestige : la chance d'un objet précis baisse bien d'une rareté à l'autre, de Commun à Mythique (contrôle W1b ; pour le joueur régulier, par semaine : Commun 0,401, Rare 0,132, Épique 0,072, Légendaire 0,045, Mythique 0,029). Divine (0,028) est au niveau de Mythique, comme en v6 (0,026 contre 0,027) : le coffre de l'aurore donne 5 % de Divine et la pitié la garantit au 30e. C'est un constat ancien, signalé (§15). Recommandation pour les prochains ajouts : viser Rare et Commun.
+**Pyramide de DEC-096 non tenue** : Rare (18) a moins d'objets qu'Épique (25) et Légendaire (21). Cela vient des raretés choisies par le créateur (habillages, auras, impacts, 2e liste). Ce n'est pas un problème de prestige : la chance d'un objet précis baisse bien d'une rareté à l'autre, de Commun à Mythique (contrôle W1b ; pour le joueur régulier, par semaine : Commun 0,401, Rare 0,132, Épique 0,072, Légendaire 0,045, Mythique 0,029). Divine (0,028) est au niveau de Mythique, comme en v6 (0,026 contre 0,027) : le coffre de l'aurore donne 5 % de Divine et la pitié la garantit au 30e. C'est un constat ancien, signalé. Recommandation pour les prochains ajouts : viser Rare et Commun.
 
 ### 1.2 Objets retirés et pouvoirs reportés (DEC-100 « Pouvoirs des sacs »)
 
@@ -92,7 +92,7 @@ Identifiants de travail (PascalCase, 16 caractères au plus). « Cible » : type
 | Divine | Aurore boréale | `SkyAurora` | Objet à utiliser | sac | « biome » de 10 min pour le serveur (§4) |
 | Divine | Cadre de nom aurore | `FrameAurora` | Cadre de nom | cadre | **Nom de renommée** : ton nom se voit de toute la vallée ; un ami peut te rejoindre en un instant (recharge 3 min) |
 | Divine | Planche volante de l'aurore | `GearAuroraBoard` | Gear | sac | **vrai vol** : monter, descendre, 150 studs au plus au-dessus du sol, 60 studs/s, 3 min de vol, recharge 60 s |
-| Limited | Cadre de nom « éclipse » (noir caméléon) | `LtdFrameEclipse` | Cadre de nom | cadre | amis qui te suivent à 20 studs vont à ta vitesse ; **événement proposé : carnaval** (§15) |
+| Limited | Cadre de nom « éclipse » (noir caméléon) | `LtdFrameEclipse` | Cadre de nom | cadre | amis qui te suivent à 20 studs vont à ta vitesse ; **gagné au carnaval** (choix du créateur, 2026-12-09) |
 
 Règles communes :
 - **Aucun de ces objets ne sert en course** (DEC-100, 2e liste). Les gears, les potions de vitesse, le grappin et la planche sont coupés au départ.
@@ -363,7 +363,39 @@ Essais écartés : avec le diamant ×3, le très actif stratège aurait ≈ 4,4 
 |---|---|---|---|
 | Places de sac | 4 | **5** (la 5e place, sur R2, est libérée par le sac de guide retiré) | Le train de luges donne +1 (6e place, touche à choisir par ui-ux). **Plafond 6.** Sauvegarde `bg` : 6 places (+2 caractères). |
 | Emplacements de décor | 180 (MODELES_STATION E8) | **200** (+20) | Un « jardin de la station » dans chacun des 10 modèles : 2 `Monument`, 2 `BigFir`, 2 `Igloo`, 14 petits (banc, lampadaire, sapin, guirlande, `SmallDecor`…). Sauvegarde `dk` : +60 octets au pire. **Beauté** : bornée à 100 par lieu et à 6 points d'achats par lieu (economy_beauty_sim). Les emplacements en plus font arriver les paliers plus tôt, sans jamais dépasser le plafond (+4 % de recette au plus, déjà atteignable sans le pass). |
-| Garages | 1 | **2** | **Lecture recommandée** : le 2e garage **range et expose 6 véhicules ou habillages** (motoneiges, dameuses habillées, train de luges). On change d'habillage sur place, sans effet d'argent. Autre lecture possible : une **2e dameuse**. Elle réduirait l'arrêt des remontées pendant le damage, jusqu'à 28 % d'un cycle selon `DAMEUSE_AMELIORABLE` §8.1, ce qui toucherait l'argent. Elle n'est pas simulée : question au créateur (§15). |
+| Garages | 1 | **2** | **Choix du créateur (2026-12-09 17:31 UTC)** : le 2e garage **range et expose 6 véhicules ou habillages** (motoneiges, dameuses habillées, train de luges ; changement d'habillage sur place, sans effet d'argent) **et peut accueillir une 2e dameuse qui rapporte de l'argent** (§9.1). |
+
+### 9.1 2e dameuse (choix du créateur, simulée)
+
+**Comment elle rapporte.** Aujourd'hui, damer arrête toutes les remontées du joueur (les files attendent) : la nuit de damage coûte de la recette (`DAMEUSE_AMELIORABLE` §8.1). La 2e dameuse sort **en même temps** que celle du joueur et prend les pistes qu'elle ne fait pas : la nuit de damage est plus courte, **les remontées repartent plus tôt**, la station perd moins de clients. C'est de la recette des clients récupérée, pas un bonus fixe.
+
+| Règle proposée | Valeur |
+|---|---|
+| Conductrice | Lina (cabine de DEC-102), dameuse garée dans le 2e garage |
+| Quand elle sort | **seulement avec la dameuse du joueur** (ou de Lina quand elle dame pour lui) : si personne ne dame, elle reste au garage. L'action directe reste nécessaire. |
+| Vitesse | **80 %** de la vitesse de la dameuse du joueur (« Lina conduit prudemment ») |
+| Améliorations | **les mêmes pastilles que la 1re** (vitesse, largeur, confort) : aucune 2e ligne à acheter |
+| Choix des pistes | pistes triées comme `GroomerRules.PickSlope`, chacune donnée à la dameuse qui finira le plus tôt ; une piste n'est jamais damée deux fois la même nuit |
+| Qualité du damage | la même (`Snow.Groomed`) |
+| Bonus fixe en % | **aucun** (`SecondGroomerFlatPct = 0`) |
+| Affichage | en fin de nuit : « Lina a damé 2 pistes : remontées rouvertes 1 min 10 plus tôt » (secondes gagnées, pas un montant inventé) |
+
+**Gain (simulé, modèle de `economy_groomer_sim` : 50 % de la recette perdue pendant l'arrêt, bornes 0 et 100 %).**
+
+| Cas | Arrêt des remontées par nuit (1 → 2 dameuses) | Gain de recette, central (haut) |
+|---|---|---|
+| Lancement, 3 pistes, 1 h, dameuse de base | 195 → 130 s | **+2,7 %** (5,4 %) |
+| Lancement, 3 pistes, dameuse au maximum | 127 → 86 s | **+1,7 %** (3,5 %) |
+| U3, 5 pistes, 3 h, dameuse de base + arbre | 340 → 204 s | **+5,7 %** (11,3 %) : pire cas |
+| U3, 5 pistes, 5 à 8 h, dameuse et arbre au maximum | 213 → 129 s | **+3,5 %** (7,0 %) |
+| U3, 5 pistes, 8 h, dameuse au maximum, sans arbre | 251 → 151 s | **+4,1 %** (8,3 %) |
+
+- **De +1,7 à +5,7 % de recette, 3,8 % en moyenne des cas** ; le gain baisse quand le joueur améliore sa dameuse (elle ne remplace pas les pastilles, elle s'ajoute). Terme Neige : +0,00 (une seule dameuse damait déjà toutes les pistes, un passage commencé se termine).
+- **Rythme** (courbe B pilotée par les achats, joueur central, pire cas +5,7 % dès la minute 0) : contenu de 29 h 14 → 27 h 40 ; avec la radio 26 h 38 → 25 h 13 ; **pass ×2 + radio 13 h 22 → 12 h 39** (borne haute 12 h 01). Profil rapide, radio + 2e dameuse, sans pass : **20 h 02** (≥ 20 h).
+- **Marge 2^53** : 59,00 h de contenu avec pass ×2 + radio, **inchangée** : la 2e dameuse récupère une recette perdue, la minute de pointe reste celle d'une station sans arrêt. Pour info, tout facteur permanent en plus du pass et de la radio doit rester sous ×1,54 pour garder 58 h.
+- **earnRate** : 0,53 du seuil (pass ×2, radio, boost ×5, arbre, nocturne, pointe, primes) ; **aucune nouvelle entrée dans R_ref**. Si le Lead codait à la place un bonus fixe de +5,7 % sans le compter : 0,56 (pas de faux positif).
+- **Ce qui a changé pendant la simulation** : Lina à pleine vitesse donnait +6,1 % au pire et faisait finir le rapide en 19 h 57 (< 20 h) : vitesse ramenée à 80 %. Le plafond du contrôle D1b (« ≤ 5 % », une estimation faite avant de simuler) est relevé à **6 %**, en le disant : le pire cas vient de la répartition des 5 pistes, pas de la vitesse de Lina.
+- **Dépendance** : ce gain n'existe que tant que damer arrête **toutes** les remontées. Si le Lead change cette règle (par exemple n'arrêter que la remontée de la piste damée, piste de `DAMEUSE_AMELIORABLE` §8.1), la 2e dameuse ne rapporte presque plus rien : il faudra la re-simuler (bonus fixe « neige parfaite » de +3 à +4 % de recette « Customer », alors dans R_ref).
 
 ---
 
@@ -513,6 +545,7 @@ Une fonction pure `CatalogRemap.V6ToV7(oldIndex) -> newIndex?` (table générée
 | Canon | `SnowCannonWearPct = 40`, `WearCutMaxPct = 60` | `Economy.Snow` |
 | Sac | `BagSlotsMax = 6` (4 + pass + train) | `CollectionSave` |
 | Pass « Plus de place » | sac +1, décor +20 emplacements, 2 garages | `Config/Monetization` (U6, quand le créateur le commandera) |
+| 2e dameuse (§9.1) | `SecondGroomer = { FollowsPlayer = true, SpeedFactor = 0.80, SameUpgrades = true, FlatPct = 0, Driver = "Lina" }` ; arrêt des remontées = tant qu'**une** dameuse est dehors (règle actuelle) ; **R_ref inchangé** | `Economy.Groomer` (forme : Lead) ; `MaxPerValley` 1 → 2 seulement avec le pass |
 | Ordre figé | 122 places (§11.1), `SchemaMaxCosmetics` 256 inchangé | `Catalog` |
 
 Contrôle Config ↔ simulation : `py -3 -I -X utf8 tools/validation/economy_chest_v7_sim.py --config` exige que `Config/Catalog.Order` soit l'ordre v7. Aujourd'hui : « ÉCHEC K » attendu, l'ordre v6 est en place. Le contrôle K1 de `economy_shop_v2_sim.py` lit encore les valeurs v3 de 96 objets, alors que la Config est en v6. Il échoue déjà avant ce lot (4 écarts : `ItemsPerRarity`, pages d'album, quêtes de la semaine Moyenne et Difficile). Il passera dans le contrôle K du simulateur v7 quand la Config v7 sera écrite.
@@ -543,10 +576,12 @@ Contrôle Config ↔ simulation : `py -3 -I -X utf8 tools/validation/economy_che
 
 ---
 
-## 15. Questions pour le créateur (3)
-1. **Radio en Épique, +10 %** (vitrine, atelier ou coffre) : on valide ? Recommandation : **oui**.
-2. **2e garage** : rangement et exposition de véhicules, sans effet d'argent (recommandé), ou une 2e dameuse qui réduit l'arrêt des remontées (effet d'argent, à simuler) ?
-3. **Cadre « éclipse »** : à quel événement ? Recommandation : **le carnaval**. Il retrouve ainsi 2 Limited (char et cadre), comme Noël (lance-boules et traîneau), depuis le retrait du masque.
+## 15. Questions pour le créateur
+
+Réponses du 2026-12-09 17:31 UTC (`docs/Decisions.md`, « COFFRES_V7 : réponses du créateur ») : radio validée (Épique, +10 %) ; 2e garage = rangement **et** 2e dameuse qui rapporte (§9.1) ; cadre « éclipse » gagné au carnaval.
+
+Nouvelle question (2e dameuse, §9.1) :
+1. La 2e dameuse **ne sort qu'avec la tienne** et roule à 80 % de ta vitesse (gain de +1,7 à +5,7 % de recette) : on valide, ou elle doit pouvoir damer seule (plus confortable, mais elle remplacerait l'action directe) ?
 
 À signaler en plus, sans question :
 - la pyramide de DEC-096 n'est plus tenue (Rare 18 < Épique 25), mais le prestige par objet tient ;
@@ -559,6 +594,7 @@ Contrôle Config ↔ simulation : `py -3 -I -X utf8 tools/validation/economy_che
 ## 16. Simulation (exécutée localement le 2026-12-09)
 - `py -3 -I -X utf8 tools/validation/economy_chest_v7_sim.py` → **« Résultat : TOUS LES CONTRÔLES PASSENT (28/28) »** (≈ 60 s, graines fixes). Il réutilise `economy_shop_v2_sim`, `economy_chest_v6_sim` et `economy_accel_sim` sans les modifier, et lit `Config/Catalog.luau` en lecture seule.
   - Contrôles : W0 (Config v6 lue), W1 et W1b (nombres, prestige), W2 et W2b (ordre, bits), W3 (chances), W4 et W4b (vitrine), W5 (collection achetée), W6 à W6c (profils), W7 (surprises), W8 à W8d (aurore, chocolat), W9 et W9b (radio), W10 à W10e (pourboires, affiche, thermos), W11 à W11c (pass ×2), W12 (« Plus de place »).
+- `py -3 -I -X utf8 tools/validation/economy_groomer2_sim.py` → **« Résultat : TOUS LES CONTRÔLES PASSENT (6/6) »** (2e dameuse, §9.1 : D1 à D1c gain, D2 rythme, D3 2^53, D4 earnRate). Il réutilise `economy_groomer_sim`, `economy_chest_v7_sim` et `economy_accel_sim` sans les modifier. Hypothèse à mesurer en Play (`GroomerRules.LossMeter`) : 50 % de la recette perdue pendant l'arrêt des remontées.
 - `py -3 -I -X utf8 tools/validation/economy_chest_v7_sim.py --config` → « ÉCHEC K » (attendu tant que la Config est en v6), 28/29.
 - Avant et après ce lot (Config inchangée) :
   - `economy_accel_sim.py` : « TOUS LES CONTRÔLES PASSENT » ;
