@@ -268,6 +268,7 @@ local Cinematics: CinematicsConfig = deepFreeze({
 		"HintHire",
 		"HintUpgrade",
 		"HintSkill",
+		"HintSkillOpen",
 		"HintCapacity",
 	},
 	Plans = {

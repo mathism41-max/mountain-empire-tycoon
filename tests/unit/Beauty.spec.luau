@@ -598,6 +598,10 @@ return function(test: TestKit.TestFn)
 				-- DEC-107 G : entonnoir de la boutique Robux ("Open" | "View", produit de la liste fermée) ; mesure
 				-- seulement, aucun effet de jeu (Utilities/FunnelRules.ValidShopIntent, Analytics.spec).
 				ShopFunnel = true,
+				-- U1 (DEC-110 technique 1) : dernier boulon de la grande réparation, SANS argument (1 jeton / 5 s) ; le
+				-- serveur vérifie tout (profil, vallée occupée, plaque TBar6 payée, boulon pas encore serré) ; aucun argent
+				-- ni XP, seulement le « déjà vu » Heritage et la cinématique (HeritageCinematic.Repair, HeritageBolt.spec).
+				HeritageBolt = true,
 			}
 			for name, spec in Network.Remotes do
 				if spec.direction ~= "ToClient" then

@@ -58,6 +58,7 @@ local GroomerController = require(script.Parent:WaitForChild("GroomerController"
 local GuidedBuildController = require(script.Parent:WaitForChild("GuidedBuildController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local MenuController = require(script.Parent:WaitForChild("MenuController"))
+local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 local SkiController = require(script.Parent:WaitForChild("SkiController"))
 
 local ATTR = ClientContract.PlayerAttributes
@@ -78,6 +79,10 @@ local hold: HeritageBoltRules.Hold = HeritageBoltRules.NewHold()
 local offer: HeritageBoltRules.Offer? = nil
 local inputHeld = false
 local pointerHeld = false
+-- Paramètres > Aides : « appui simple au lieu de maintenir » (réglage `assist.simplePress`, SettingsRules du 2e Lead) :
+-- un appui lance la réparation jusqu'au bout, comme un maintien (mêmes crans, vibration et sons).
+local simplePress = false
+local latched = false
 local sentAt: number? = nil
 local heartbeat: RBXScriptConnection? = nil
 local lastRumble = 0
@@ -204,9 +209,13 @@ end
 
 local function setInputHeld(on: boolean)
 	inputHeld = on
+	if on and simplePress then
+		latched = true
+	end
 end
 
 local function resetHold()
+	latched = false
 	hold = HeritageBoltRules.NewHold()
 	RepairButton.SetProgress(0, 0)
 	restoreFov()
@@ -229,7 +238,7 @@ local function onFrame(dt: number)
 	if sentAt ~= nil then
 		return
 	end
-	local held = inputHeld or pointerHeld
+	local held = inputHeld or pointerHeld or latched
 	local nextHold, crossed = HeritageBoltRules.Step(hold, held, dt)
 	hold = nextHold
 	RepairButton.SetProgress(hold.progress, hold.notch)
@@ -273,6 +282,7 @@ local function applyOffer(nextOffer: HeritageBoltRules.Offer?, markerAt: Vector3
 		InputController.SetContext("Repair", button)
 		if not button then
 			inputHeld = false
+			latched = false
 			InputController.ResetStates({ "RepairHold" })
 		end
 		setHeartbeat(button)
@@ -489,7 +499,18 @@ function HeritageBoltController.Start()
 	})
 	RepairButton.HoldChanged:Connect(function(down: boolean)
 		pointerHeld = down
+		if down and simplePress then
+			latched = true
+		end
 	end)
+	-- Lecture défensive : la section `assist` peut manquer (réglages d'avant), faux par défaut.
+	local function readAssist(settings: any)
+		local assist = if typeof(settings) == "table" then settings.assist else nil
+		simplePress = typeof(assist) == "table" and assist.simplePress == true
+		RepairButton.SetSimplePress(simplePress)
+	end
+	readAssist(SettingsController.Get())
+	SettingsController.Changed:Connect(readAssist)
 	local action = InputController.GetAction("RepairHold")
 	if action then
 		action.Pressed:Connect(function()

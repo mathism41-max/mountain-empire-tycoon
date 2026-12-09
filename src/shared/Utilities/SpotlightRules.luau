@@ -54,7 +54,10 @@ SpotlightRules.Notions = table.freeze({
 	table.freeze({ id = "HintServe", form = "World", delay = FIRST }) :: NotionSpec, -- « Encaisse les clients »
 	table.freeze({ id = "HintHire", form = "World", delay = FIRST }) :: NotionSpec, -- « Embauche Léa »
 	table.freeze({ id = "HintUpgrade", form = "Ui", delay = FIRST }) :: NotionSpec, -- « Plus beau = plus de clients »
-	table.freeze({ id = "HintSkill", form = "Ui", delay = LATER }) :: NotionSpec, -- 1re compétence de l'arbre
+	-- 1re compétence en DEUX temps (demande ui-ux) : d'abord l'icône « Ma station » du HUD (8 s), puis, menu ouvert, la
+	-- 1re compétence de l'arbre (3 s : le joueur vient de suivre l'aide). Un clic sur l'icône ne marque que le 1er temps.
+	table.freeze({ id = "HintSkillOpen", form = "Ui", delay = LATER }) :: NotionSpec, -- icône « Ma station »
+	table.freeze({ id = "HintSkill", form = "Ui", delay = FIRST }) :: NotionSpec, -- 1re compétence de l'arbre
 	table.freeze({ id = "HintCapacity", form = "Ui", delay = LATER }) :: NotionSpec, -- « + capacité » (file pleine)
 })
 
