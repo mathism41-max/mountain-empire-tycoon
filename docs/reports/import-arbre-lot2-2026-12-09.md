@@ -1054,3 +1054,45 @@ Total : **14998 triangles** pour 28 modèles. Y = hauteur ; Z = profondeur (avan
 - Effets au sol (neige tassée, traces du matin, bosses) : maillages plats posés sur un sol plat ; sur la pente, le code doit les aligner sur la normale du relief.
 - Objets en matières Roblox et couleurs de la palette ; SurfaceAppearance (images Poly Haven CC0 déjà envoyées) posées par la finition sur les pièces `_WoodDark`, `_WoodLight`, `_Stone` ; aucun nouvel envoi d'image.
 - Aucun téléchargement (DEC-083) : aucune ressource gratuite ne correspond mieux à ces objets très propres au jeu (caisse d'Émile, plans, carnet, comptoir à crêpes) ; pas de liste proposée.
+
+## Envoi Open Cloud (Studio Director, 2026-12-09, après accord du créateur DEC-085)
+Statut : **28 envoyés, 28 approuvés par la modération** (Open Cloud `POST /assets/v1/assets`, type Model, créateur 12118595570). Aucun refus, aucune limite de débit rencontrée.
+
+| Modèle | Asset ID |
+|---|---|
+| `MET_Tree_CashRegister` | 103337536873051 |
+| `MET_Tree_TeaThermos` | 132060417727316 |
+| `MET_Tree_PassDisplay` | 119926779844243 |
+| `MET_Tree_PaintedPoles` | 134759758256955 |
+| `MET_Tree_Loudspeaker` | 130621081472165 |
+| `MET_Tree_OilDrum` | 117038144218662 |
+| `MET_Tree_QueueShelter` | 98221620569152 |
+| `MET_Tree_LiftMotor` | 78115357366915 |
+| `MET_Tree_ServicePlatform` | 97794000614951 |
+| `MET_Tree_EmilePlans` | 119509532916119 |
+| `MET_Tree_ControlDesk` | 116932014677152 |
+| `MET_Tree_RedCushions` | 140517935163881 |
+| `MET_Tree_PartsCrates` | 102726657166106 |
+| `MET_Tree_StoveChimney` | 97817621208967 |
+| `MET_Tree_CocoaTable` | 110805888390791 |
+| `MET_Tree_CrepeStand` | 119754835901363 |
+| `MET_Tree_Lockers` | 139126227806407 |
+| `MET_Tree_PhotoTripod` | 78366664198593 |
+| `MET_Tree_DeliveryTruck` | 140674767732033 |
+| `MET_Tree_HelmetShelf` | 93609846847014 |
+| `MET_Tree_StampDesk` | 94106886677849 |
+| `MET_Tree_EmileNotebook` | 108714514666187 |
+| `MET_Tree_WaiterTray` | 96466241451224 |
+| `MET_Tree_PackedSnow` | 108797141910901 |
+| `MET_Tree_GroomTracks` | 84616250490752 |
+| `MET_Tree_Moguls` | 81310712907464 |
+| `MET_Tree_EngineHeater` | 85953706101605 |
+| `MET_Tree_GroomerWinch` | 115227930803357 |
+
+## Dans Studio (Studio Director, 2026-12-09)
+Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en version 324). **Pas vérifié en jeu** (les emplacements de `SkillVisuals.luau` ont encore `asset = nil` : le Lead doit les brancher, reporter les tailles dans `AssetSizes` et relancer `SkillVisuals.spec`).
+- `insert_asset` des 28 modèles dans `MET_ImportStaging`, puis `FinishImport` vers `ReplicatedStorage.MET_Assets.Tree` (42 modèles au total avec le lot 1) : **28 tailles conformes** (« ok », tout dans ± 2 % ; seuls écarts d'arrondi : `LiftMotor` z 4,12 au lieu de 4,13, `PackedSnow` z 14,83 au lieu de 14,84), **nombre de MeshParts conforme pour les 28**, facteur d'échelle 3,57 partout (0,28 m/stud), aucun quart de tour, lien de package coupé, pivot au sol au centre.
+- Palette : les avertissements « clé inconnue » d'ApplyPalette ne portent que sur les clés prévues par la fiche (`Brass`, `Cocoa`, `Cream`, `Crepe`, `PaintGreen`, `PaintBlue`, `Rope`, `Screen`, `Fire`, `Ice`) ; la finition les a posées (table `EXTRA`).
+- Finition (contenu de `tools/blender/finish_tree_lot2_studio.luau`, collé tel quel avec la sélection posée sur les 28 modèles) : sortie `[MET] arbre v2 lot 2 : 28 modèle(s) finis`, une ligne par modèle ; total **32 SurfaceAppearance, 35 Parts de collision invisibles, 51 repères** (Attachments sous `Markers`), attribut `HalfLength` = 8,6 sur `MET_Tree_DeliveryTruck`, transparence 0,35 sur la glace de `MET_Tree_PackedSnow`. Aucune SurfaceAppearance refusée.
+- Contrôle visuel : `docs/reports/import-arbre-lot2-studio-2026-12-09.jpg` (copie des 28 modèles en 2 rangées sur un plateau de neige provisoire, avant tourné vers la caméra ; copie supprimée après la capture). Rien à l'envers, façades vers −Z, textures bois et pierre visibles. Une seule capture (qualité d'édition par défaut), pas de paire haute/basse qualité.
+- `MET_ImportStaging` vidé, aucun autre objet du place modifié, pas de Play, pas de publication.
