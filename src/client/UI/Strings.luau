@@ -2636,6 +2636,7 @@ Strings.Refonte = table.freeze({
 				NotOwner = "Ce geste se fait dans ta propre station.",
 				Locked = "Pas encore débloqué : achète d'abord le game changer dans l'Arbre.",
 				Unavailable = "Impossible pour l'instant : la station doit être ouverte.",
+				Full = "Trop de monde arrive déjà : réessaie dans un instant.",
 				BellBusy = "Le car d'Émile est déjà en route.",
 				LeverBusy = "L'Heure de pointe est déjà lancée.",
 				BellNotReady = "La cloche se recharge : encore {time}.",
