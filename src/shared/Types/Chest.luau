@@ -204,7 +204,7 @@ export type OpenResult = {
 	starAdded: boolean,
 	pity: boolean,
 	variant: Variant,
-	serial: number?, -- diamant : 0 = « n° en attente » (le numéro arrive par ChestSerial)
+	serial: number?, -- diamant : 0 = « n° en attente » (le numéro arrive par ChestState, historique, et l'annonce)
 	secret: string?,
 	bagFull: boolean, -- objet à utiliser gagné alors que le sac est plein (il reste dans la Collection)
 }

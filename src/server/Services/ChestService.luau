@@ -1,0 +1,282 @@
+--!strict
+-- ChestService : ouverture des coffres GAGNÉS de la collection v6 (1 à 10 d'un coup), tirés par le serveur avant l'animation, puis numéros de série et annonce des diamants givrés. Propriétaire : lead-luau-developer.
+-- DEC-097 points 23 et 28 ; docs/ui/OUVERTURE_COFFRE.md §7, §11, §12 ; ECONOMIE_BOUTIQUE_V2 §17. Règles pures :
+-- Utilities/ChestOpenRules (lot, réserve, sac, historique, état du menu) et Utilities/ChestRules (tirage d'un coffre).
+--
+-- Garanties :
+-- - ÉTEINT tant que Config/Features.Chests est faux, sauf dérogation Studio du joueur (FeatureGate « Chests »,
+--   MET_Debug « ChestsOn ») : ChestOpenKind répond "Unavailable", aucune lecture ni écriture, aucun ChestState.
+-- - Intention seulement : (genre, nombre 1..10). Réserve, chances, pitié, tirage (Random du serveur) : serveur. Tout est
+--   calculé sur des COPIES puis écrit dans le MÊME pas, sans yield (réserve décomptée, collection, éclats, pitié,
+--   historique, sac), puis MarkDirty. Les résultats partent APRÈS l'écriture (ChestResult), puis l'état (ChestState).
+-- - Aucun effet sur l'argent, l'XP ni la réputation (D11) : ce service ne requiert aucun service d'argent.
+-- - Diamant givré : inscrit « n° en attente » (0), puis SerialService.Request ; quand le numéro est écrit
+--   (SerialService.Assigned, même à une session suivante), l'historique le reçoit et AnnounceService l'annonce à tout
+--   le serveur (« n° X ») : une seule fois, car le passage 0 -> numéro n'a lieu qu'une fois.
+-- - Plafond des éclats : le lot s'arrête avant le coffre en trop (il reste en réserve) ; aucun coffre perdu.
+-- - Neige de la boule à neige : pas encore de service (globe = false : givré à sa chance normale).
+--
+-- API publique :
+--   ChestService.Open(player, kind, count, rig?): (BatchResult?, string?) -- chemin de la Remote (et de MET_Debug)
+--   ChestService.SendState(player)                    -- ChestState (menu, historique)
+--   ChestService.GiveChests(player, kind, n): number?  -- MET_Debug « GiveChests » (Studio, store de test) : réserve
+--   ChestService.SetPity(player, kind, counters): boolean -- MET_Debug « ChestPity » (Studio, store de test)
+--   ChestService.SetRig(player, rig?): boolean         -- MET_Debug « ChestRig » (Studio) : prochaine ouverture forcée
+--   ChestService.GetDebugState(player): { [string]: any }
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage.Shared
+local Chest = require(Shared.Types.Chest)
+local ChestOpenRules = require(Shared.Utilities.ChestOpenRules)
+local ChestRules = require(Shared.Utilities.ChestRules)
+local ClientContract = require(Shared.Types.ClientContract)
+local Limits = require(Shared.Config.Limits)
+local LiveRequests = require(Shared.Utilities.LiveRequests)
+local Net = require(Shared.Net)
+local Network = require(Shared.Types.Network)
+
+local AnnounceService = require(script.Parent.AnnounceService)
+local BagService = require(script.Parent.BagService)
+local FeatureGate = require(script.Parent.FeatureGate)
+local PlayerDataService = require(script.Parent.PlayerDataService)
+local SerialService = require(script.Parent.SerialService)
+
+type BatchResult = ChestOpenRules.BatchResult
+
+local IS_STUDIO = RunService:IsStudio()
+
+local ChestService = {}
+
+local rng = Random.new()
+local rigs: { [Player]: ChestOpenRules.Rig } = {}
+local stats = { batches = 0, chests = 0, refused = {} :: { [string]: number } }
+
+local function enabled(player: Player): boolean
+	return FeatureGate.IsOn("Chests", player)
+end
+
+local function refuse(player: Player, reason: string, err: string)
+	stats.refused[reason] = (stats.refused[reason] or 0) + 1
+	if player.Parent ~= Players then
+		return
+	end
+	local result: ClientContract.ActionResult = { action = "ChestOpenKind", ok = false, error = err :: any }
+	Net.FireClient(Network.Names.ActionResult, player, result)
+end
+
+local function pickerState(player: Player): Chest.PickerState?
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return nil
+	end
+	local data = profile.Data
+	return ChestOpenRules.PickerState({
+		chests = data.collection.chests,
+		chestStock = data.chestStock,
+		pity = data.chestPity,
+		owned = data.collection.owned,
+		history = data.collection.history,
+		globe = false,
+	})
+end
+
+function ChestService.SendState(player: Player)
+	if not enabled(player) or player.Parent ~= Players then
+		return
+	end
+	local state = pickerState(player)
+	if state ~= nil then
+		Net.FireClient(Network.Names.ChestState, player, state)
+	end
+end
+
+-- Ouvre `count` coffres gagnés du genre `kind` (sans yield). Renvoie le lot écrit, ou nil et la raison du refus.
+function ChestService.Open(
+	player: Player,
+	kind: Chest.ChestKind,
+	count: number,
+	rig: ChestOpenRules.Rig?
+): (BatchResult?, string?)
+	if not enabled(player) then
+		return nil, "Unavailable"
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return nil, "NotLoaded"
+	end
+	local data = profile.Data
+	local collection = data.collection
+	local before = ChestOpenRules.PitySlice(data.chestPity, kind)
+	local stock = ChestOpenRules.StockOf(collection.chests, data.chestStock, kind)
+	local batch = ChestOpenRules.Batch({
+		kind = kind,
+		count = count,
+		stock = stock,
+		state = {
+			owned = collection.owned,
+			stars = collection.stars,
+			frost = collection.frost,
+			diamonds = collection.diamonds,
+		},
+		shards = collection.shards,
+		pity = data.chestPity,
+		history = collection.history,
+		bag = collection.bag,
+		equip = collection.equip,
+		now = os.time(),
+		globe = false,
+		rig = if IS_STUDIO then rig else nil,
+	}, rng)
+	if batch.opened <= 0 then
+		-- Réserve vide ou genre inconnu : "Invalid" ; plafond des éclats : "Cap" (rien n'est écrit).
+		return nil, if batch.stopped == "Cap" then "Cap" else "Invalid"
+	end
+	-- Écriture : un seul pas, sans yield.
+	local chests, chestStock = ChestOpenRules.WithStock(collection.chests, data.chestStock, kind, stock - batch.opened)
+	collection.chests = chests
+	data.chestStock = chestStock
+	collection.owned = batch.state.owned
+	collection.stars = batch.state.stars
+	collection.frost = batch.state.frost
+	collection.diamonds = batch.state.diamonds
+	collection.shards = batch.shards
+	collection.history = batch.history
+	collection.bag = batch.bag
+	data.chestPity = batch.pity
+	PlayerDataService.MarkDirty(player)
+	stats.batches += 1
+	stats.chests += batch.opened
+	-- Après l'écriture : résultats, état, sac, numéros de série.
+	local payload: Chest.OpenPayload = { kind = kind, results = batch.results, pityCounters = before }
+	Net.FireClient(Network.Names.ChestResult, player, payload)
+	ChestService.SendState(player)
+	BagService.Refresh(player)
+	for _, itemId in batch.newDiamonds do
+		SerialService.Request(player, itemId)
+	end
+	return batch, nil
+end
+
+-- Studio ET store de test (mêmes conditions que les dérogations).
+local function debugAllowed(): boolean
+	return FeatureGate.OverridesAllowed()
+end
+
+function ChestService.GiveChests(player: Player, kind: Chest.ChestKind, n: number): number?
+	if not debugAllowed() or ChestRules.Spec(kind) == nil then
+		return nil
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return nil
+	end
+	local data = profile.Data
+	local current = ChestOpenRules.StockOf(data.collection.chests, data.chestStock, kind)
+	local target = math.clamp(current + math.floor(n), 0, Limits.SchemaMaxChests)
+	local chests, chestStock = ChestOpenRules.WithStock(data.collection.chests, data.chestStock, kind, target)
+	data.collection.chests = chests
+	data.chestStock = chestStock
+	PlayerDataService.MarkDirty(player)
+	ChestService.SendState(player)
+	return target
+end
+
+function ChestService.SetPity(player: Player, kind: Chest.ChestKind, counters: { number }): boolean
+	if not debugAllowed() or ChestRules.Spec(kind) == nil then
+		return false
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false
+	end
+	local start, count = ChestRules.PityRange(kind)
+	local pity = table.clone(profile.Data.chestPity)
+	for index = 1, count do
+		local value = counters[index]
+		if typeof(value) == "number" and value == value then
+			pity[start + index - 1] = math.clamp(math.floor(value), 0, Limits.SchemaMaxChestPity)
+		end
+	end
+	for index = 1, start + count - 1 do
+		pity[index] = pity[index] or 0
+	end
+	profile.Data.chestPity = pity
+	PlayerDataService.MarkDirty(player)
+	ChestService.SendState(player)
+	return true
+end
+
+function ChestService.SetRig(player: Player, rig: ChestOpenRules.Rig?): boolean
+	if not IS_STUDIO then
+		return false
+	end
+	rigs[player] = rig
+	return true
+end
+
+function ChestService.GetDebugState(player: Player): { [string]: any }
+	return {
+		enabled = enabled(player),
+		rig = rigs[player],
+		state = pickerState(player),
+		batches = stats.batches,
+		chests = stats.chests,
+		refused = table.clone(stats.refused),
+	}
+end
+
+local function onAssigned(player: Player, itemId: string, serial: number)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile ~= nil then
+		local history = ChestOpenRules.WithSerial(profile.Data.collection.history, itemId, serial)
+		if history ~= nil then
+			profile.Data.collection.history = history
+			PlayerDataService.MarkDirty(player)
+		end
+	end
+	AnnounceService.Announce(player, "DiamondFrost", itemId, serial)
+	ChestService.SendState(player)
+end
+
+function ChestService.Init() end
+
+function ChestService.Start()
+	-- Toujours branchée (AlphaGateService ne la refuse plus) : "Unavailable" tant que le drapeau est éteint.
+	Net.OnServerEvent(
+		Network.Names.ChestOpenKind,
+		LiveRequests.Validators.ChestOpenKind,
+		function(player: Player, kind: unknown, count: unknown)
+			if not enabled(player) then
+				refuse(player, "Off", "Unavailable")
+				return
+			end
+			local rig = rigs[player]
+			rigs[player] = nil
+			local amount = if typeof(count) == "number" then count else 1
+			local batch, err = ChestService.Open(player, kind :: Chest.ChestKind, amount, rig)
+			if batch == nil then
+				refuse(player, err or "Invalid", err or "Invalid")
+			end
+		end
+	)
+	SerialService.Assigned:Connect(onAssigned)
+	PlayerDataService.ProfileLoaded:Connect(function(player: Player)
+		ChestService.SendState(player)
+	end)
+	FeatureGate.Changed:Connect(function(feature: string, player: Player, on: boolean)
+		if feature == "Chests" and on then
+			ChestService.SendState(player)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		rigs[player] = nil
+	end)
+	for _, player in Players:GetPlayers() do
+		ChestService.SendState(player)
+	end
+end
+
+return ChestService
