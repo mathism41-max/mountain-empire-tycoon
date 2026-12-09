@@ -236,6 +236,7 @@ local PadRules = require(ReplicatedStorage.Shared.Utilities.PadRules)
 local Network = require(ReplicatedStorage.Shared.Types.Network)
 local EconomyAlpha = require(ReplicatedStorage.Shared.Config.EconomyAlpha)
 local OfflineRules = require(ReplicatedStorage.Shared.Utilities.OfflineRules)
+local AfterChaletRules = require(ReplicatedStorage.Shared.Utilities.AfterChaletRules)
 local SummitRules = require(ReplicatedStorage.Shared.Utilities.SummitRules)
 local V1Save = require(ReplicatedStorage.Shared.Utilities.V1Save)
 
@@ -2694,7 +2695,9 @@ COMMANDS.Offline = function(target: unknown): Reply
 		return { ok = false, error = "profil non chargé" }
 	end
 	local data = profile.Data
+	-- Même plafond qu'OfflineService.settle : base, grand chalet achevé, + chalets 2 et 3 ouverts (revue QA 2026-12-09).
 	local maxSeconds = SummitRules.OfflineMaxSeconds(data.gc, EconomyAlpha.Offline.MaxSeconds)
+		+ AfterChaletRules.OfflineExtraSeconds(data.ac)
 	local previews: { [string]: number } = {}
 	for label, seconds in { ["4 min"] = 240, ["1 h"] = 3600, ["3 h"] = 3 * 3600 } do
 		local away = table.clone(data.away)
