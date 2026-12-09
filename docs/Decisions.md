@@ -1054,3 +1054,17 @@ Après l'audit du 2e consultant (`docs/reports/point-tuto-ftue-2026-12-09.md`), 
   - la grande réparation vers 9 min, avec la cinématique de 21 s.
 
   Les points de la 2e réponse du consultant y sont intégrés (§6). Le code est prévu du 10 au 12/12, en commençant par l'économie.
+
+## DEC-109 — Cinématique « L'héritage d'Émile » (créateur, 2026-12-09 20:02 heure de Mathis)
+- **Elle remplace la cinématique de 21 s** rejouée à la grande réparation du téléski (DEC-108), vers 9 min. Elle dure environ 45 s, en 8 plans :
+  1. Noir, piano, « Il y a 30 ans… ».
+  2. La station vivante en lumière dorée de vieille photo.
+  3. Les mains d'Émile jeune sur la poulie, et l'enfant sur une perche.
+  4. Les saisons défilent en gris, puis Émile âgé seul sur un banc.
+  5. La nuit, le levier, l'arrêt dans un grincement, la main sur le pylône.
+  6. Le présent : les mains du joueur sur le même boulon, piano et cordes.
+  7. Le levier, le moteur qui toussote, la neige dorée qui tombe du câble, les lampes.
+  8. Plan large, puis la silhouette à la fenêtre du vieux chalet.
+- **Consignes du créateur** : transitions en fondus soignés, rendu cinématographique, musique calée sur chaque plan, belle lumière (filtres de DEC-104). Le seul texte à l'écran est « Il y a 30 ans… ». Elle reste passable.
+- **Outils** : on garde notre système de plans (`CinematicShots`, `ShotRules`, `SequencePlayer`), avec ses fondus, ses repères et sa musique calée à 0,25 s. **Aucun logiciel à acheter ni à installer.** Les animations R15 sont faites avec l'outil d'animation de Studio, et la musique vient de la bibliothèque sous licence de Roblox.
+- **Repli au gel** : si elle n'est pas prête et belle sur PS5 le 14/12 au soir, on lance la bêta avec la cinématique de 21 s actuelle à ce moment-là, et « L'héritage d'Émile » arrive dans la 1re mise à jour.
