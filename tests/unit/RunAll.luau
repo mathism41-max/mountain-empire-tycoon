@@ -148,6 +148,8 @@ local EXPECTED_SPECS = {
 	"LiftLife.spec",
 	-- 2026-12-09 (retour du créateur sur « L'héritage ») : téléski de Steve restauré et persistant.
 	"HeritageLift.spec",
+	-- DEC-113 (2026-12-09, ui-ux) : menus v2 (Fermer, onglets, voyants, survol, aides, carnet des quêtes).
+	"MenusV2.spec",
 }
 
 return function(): boolean

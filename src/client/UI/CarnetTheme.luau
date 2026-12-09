@@ -73,6 +73,46 @@ CarnetTheme.FromNight = table.freeze({
 	Locked = Colors.LockedInk,
 })
 
+-- Menus v2, direction B « panneau de la cabane du gardien » (DEC-113, MENUS_V2 §3) : planches, plaque émaillée,
+-- vis, punaises, voyants, ardoise. Contrastes calculés (formule WCAG, non mesurés en jeu) : Fil (Stitch) sur Planche
+-- 5,8:1 ; Laiton clair (Colors.BrassLight, « rapporte », lieu mis en avant) sur Planche 5,2:1 (l'Or seul : 4,45:1, refusé) ; titre gravé (Engrave) sur la planche du haut (HeaderPlank) 4,0:1 (gros texte,
+-- ≥ 3:1) ; Craie sur Ardoise 11:1 ; Fil sur le cartouche rouge (Alert) 4,6:1 ; Encre sur Émail 13:1.
+-- Aucune valeur n'est égale à une couleur de UI/Theme (CarnetKit.DressLive ne les touche donc jamais).
+CarnetTheme.Board = table.freeze({
+	Plank = Color3.fromHex("6E4526"), -- planches du tableau (texte Fil, Or)
+	PlankAlt = Color3.fromHex("754A29"), -- une planche sur deux, un peu plus claire
+	PlankLight = Color3.fromHex("8B5B35"), -- reflet haut des planches
+	PlankGap = Color3.fromHex("3A2312"), -- joints entre les planches
+	Frame = Color3.fromHex("3E2614"), -- cadre extérieur
+	HeaderPlank = Color3.fromHex("A0703F"), -- planche du titre (plus claire : titre gravé sombre lisible)
+	Engrave = Color3.fromHex("2A170B"), -- lettres gravées
+	EngraveLight = Color3.fromHex("C89A63"), -- reflet sous les lettres gravées
+	TabWood = Color3.fromHex("5A3820"), -- flèche de direction inactive (texte Fil)
+	TabShadow = Color3.fromHex("2E1B0D"),
+	Enamel = Color3.fromHex("F6EEDC"), -- plaque émaillée, flèche active
+	EnamelShade = Color3.fromHex("E6D8B8"),
+	EnamelEdge = Color3.fromHex("3B2A1C"),
+	Screw = Color3.fromHex("BFB8A8"),
+	ScrewDark = Color3.fromHex("6F675A"),
+	Pin = Color3.fromHex("C0392B"), -- tête de punaise
+	PinLight = Color3.fromHex("E8665A"),
+	Ticket = Color3.fromHex("F3E6C4"), -- forfait, note épinglée
+	Tag = Color3.fromHex("E2C98F"), -- étiquette de bagage
+	Slate = Color3.fromHex("2F3534"), -- ardoise
+	SlateFrame = Color3.fromHex("5A3A20"),
+	Chalk = Color3.fromHex("EEEBE2"),
+	ChalkYellow = Color3.fromHex("F2DC8A"), -- craie jaune (ce qui demande d'agir)
+	ChalkGreen = Color3.fromHex("BDE3A8"), -- craie verte (fait, piste damée)
+	SegOff = Color3.fromHex("2B1A0E"), -- voyant éteint
+	SegOn = Color3.fromHex("5DBB4C"), -- voyant vert
+	SegOnLight = Color3.fromHex("8BD877"),
+	SegGold = Color3.fromHex("E9B949"), -- lieu mis en avant, palier maximal
+	SegRed = Color3.fromHex("D9534A"), -- critère le plus faible
+	Alert = Color3.fromHex("A8302A"), -- cartouche « à améliorer » (texte Fil)
+	FocusBand = Color3.fromHex("C08A22"), -- bande du lieu mis en avant (translucide)
+	InkSoftLight = Color3.fromHex("D9C79C"), -- texte secondaire sur les planches
+})
+
 -- Encres claires (texte posé sur un fond sombre : cuir, encre or, vert d'encre), même rôle que les encres foncées.
 CarnetTheme.LightInks = table.freeze({
 	Ink = Colors.Stitch,
@@ -93,6 +133,9 @@ CarnetTheme.Fonts = table.freeze({
 	Numbers = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold),
 	Body = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Medium),
 	BodyBold = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold),
+	-- Menus v2 (DEC-113) : titres gravés du tableau de bois (Oswald) ; tampons et étiquettes tapées (Special Elite).
+	Engraved = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold),
+	Stamp = Font.new("rbxasset://fonts/families/SpecialElite.json", Enum.FontWeight.Regular),
 })
 
 -- Tailles de texte (référence 1280 × 720, UIScale). Plancher 18 (lisible à 2-3 m sur télé 1080p).

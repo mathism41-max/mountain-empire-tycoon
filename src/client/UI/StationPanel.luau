@@ -127,6 +127,15 @@ export type Report = {
 	groomer: GroomerState,
 	groomerText: string,
 	groomerNightIn: number?, -- minutes avant la nuit (le jour, garage construit) : bouton grisé
+	-- Menus v2 (DEC-113, ui-ux) : mêmes informations, en morceaux, pour les objets du tableau (plaque, forfait, étiquette).
+	note: number, -- note de la station (arrondie)
+	reputation: number, -- réputation (arrondie)
+	trendWord: string, -- « en hausse », « en baisse », « stable »
+	passPrice: string?, -- « 12,00 € » (nil : pas publié par le serveur)
+	attract: number?, -- attrait (×1,15) ; nil avec passPrice
+	liftsIdle: boolean, -- au moins une remontée posée à l'arrêt (étiquette d'alerte)
+	beautyHead: string, -- « Beauté 64 »
+	beautyEarn: string, -- « ≈ +14 €/min » quand les paliers rapportent, sinon ""
 }
 
 local StationPanel = {}
@@ -677,6 +686,8 @@ function StationPanel.Report(): Report
 		beautyLine, beautyColor = Strings.BeautyMagnificent(magnificentPlace), C.Gold
 	end
 	local beautyTitle = `{Strings.Beauty.Title} {math.floor(num(ATTR.StationBeauty) + 0.5)}`
+	local beautyHead = beautyTitle
+	local beautyEarn = ""
 	-- DEC-087 : paliers par lieu. Chaque chiffre de beauté dit ce qu'il fait (BEAUTE_QUI_RAPPORTE §3).
 	local tiers = tiersActive()
 	local focusPlace: string? = nil
@@ -697,6 +708,7 @@ function StationPanel.Report(): Report
 		end
 		local earn = BeautyTierRules.Earn(BeautyTierRules.TotalEarn(states))
 		if earn ~= "" then
+			beautyEarn = earn
 			beautyTitle = Strings.Fill(Strings.BeautyTiers.Title, { title = beautyTitle, earn = earn })
 		end
 		local focus = BeautyTierRules.Focus(states)
@@ -748,6 +760,14 @@ function StationPanel.Report(): Report
 		groomer = groomer,
 		groomerText = groomerText,
 		groomerNightIn = nightIn,
+		note = math.floor(num(ATTR.GlobalNote) + 0.5),
+		reputation = math.floor(num(ATTR.Reputation) + 0.5),
+		trendWord = (Strings.Notes.Trend :: any)[direction] or Strings.Notes.Trend.Flat,
+		passPrice = if hasDomain then Format.Money(num(ATTR.LiftPassPrice)) else nil,
+		attract = if hasDomain then attract else nil,
+		liftsIdle = hasDomain and operating < summary.liftCount,
+		beautyHead = beautyHead,
+		beautyEarn = beautyEarn,
 	}
 end
 

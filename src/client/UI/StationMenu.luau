@@ -16,6 +16,11 @@
 -- - Carnet d'Émile (ui-ux, 2026-12-09, DEC-076, STYLE_CARNET_EMILE §7.1 n° 9) : fenêtre habillée (CarnetKit.DressWindow),
 --   onglets en cartouches (actif : cuir au fil crème), pastilles L1 / R1 en cuir ; contenu des onglets migré par
 --   CarnetKit.DressLive (papier, encres, cuir) en plus de la palette CarnetTheme.FromNight de chaque vue.
+-- - Menus v2 (ui-ux, 2026-12-09, DEC-113, direction B, docs/ui/MENUS_V2.md) : « panneau de la cabane du gardien »
+--   (UI/MenuKit.DressBoard) : planches, titre gravé « MA STATION », onglets en flèches de direction entre L1 et R1,
+--   bouton Fermer en haut à droite (Rond / Retour arrière / croix), barre d'aides de touches en bas, survol et pression
+--   sur tout ce qui se clique, image de sélection du carnet. Onglet Station : objets du tableau (UI/StationBoardView) ;
+--   les autres onglets gardent leur contenu sur une feuille de papier épinglée (page opaque, encres foncées).
 -- Affichage et intentions seulement ; le serveur décide de chaque achat.
 
 local GuiService = game:GetService("GuiService")
@@ -26,11 +31,14 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local ChaletStylesView = require(script.Parent:WaitForChild("ChaletStylesView"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local CrewView = require(script.Parent:WaitForChild("CrewView"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local GuideView = require(script.Parent:WaitForChild("GuideView"))
+local MenuKit = require(script.Parent:WaitForChild("MenuKit"))
+local MenuRules = require(script.Parent:WaitForChild("MenuRules"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local SkillTreeView = require(script.Parent:WaitForChild("SkillTreeView"))
 local StationBoardView = require(script.Parent:WaitForChild("StationBoardView"))
@@ -43,8 +51,10 @@ local ATTR = ClientContract.PlayerAttributes
 local make = Components.make
 
 local DISPLAY_ORDER = 12
-local TABS = { "Board", "Guide", "Tree", "Crew", "Summit", "Village", "Styles" } -- 2026-12-07 : « Station » en premier (retour du créateur)
-local TAB_W, TAB_STEP, TAB_X = 132, 140, 44 -- 7 onglets au plus : 44 + 7 × 140 + R1 tiennent dans 1 080
+local TABS = MenuRules.StationTabs -- 2026-12-07 : « Station » en premier (retour du créateur)
+local WINDOW = Vector2.new(1120, 612) -- en-tête 56 + page 1080 × 484 (inchangée pour les vues) + aides 44
+local BADGE_W, TAB_GAP = 40, 6
+local HINTS = Strings.MenusV2.Hints
 local GROOM_DELAY = 0.35 -- s : la fenêtre fermée libère le gel (boucle de UI/Refonte à 5 Hz) avant le départ
 local BOARD_POLL = 1 -- s : relecture de l'onglet Station pendant qu'il est affiché
 
@@ -69,10 +79,11 @@ local deps: Deps
 local window: RefonteKit.Window? = nil
 local stationGui: ScreenGui? = nil -- écran de la fenêtre (caché pendant la vue d'un palier de l'arbre, UI/TreeMoments)
 local tab = 1
-local tabLabels: { TextLabel } = {}
+local tabs: { MenuKit.ArrowTab } = {}
 local pages: { [string]: Frame } = {}
 local l1: RefonteKit.KeyBadge
 local r1: RefonteKit.KeyBadge
+local board: MenuKit.Board? = nil
 
 local function refreshPage(name: string)
 	if name == "Tree" then
@@ -121,32 +132,74 @@ local function tabShown(name: string): boolean
 	return true
 end
 
--- Place les onglets visibles côte à côte et la pastille R1 après le dernier.
+local function tabText(key: string): string
+	return (T.Tabs :: any)[key]
+		or (
+			if key == "Summit"
+				then Strings.Summit.Tab
+				elseif key == "Village" then Strings.Village.Tab
+				elseif key == "Guide" then Strings.Guide.Tab
+				elseif key == "Styles" then Strings.Chalets.Tab
+				else key
+		)
+end
+
+-- Place les flèches visibles côte à côte (largeur selon le texte, réduites ensemble si la place manque), L1 avant,
+-- R1 après la dernière.
 local function layoutTabs()
-	local slot = 0
+	local host = board and board.tabsHost
+	if host == nil then
+		return
+	end
+	local labels: { string } = {}
+	local shownIndex: { number } = {}
 	for index, key in TABS do
-		local label = tabLabels[index]
 		local shown = tabShown(key)
-		label.Visible = shown
+		tabs[index].frame.Visible = shown
 		if shown then
-			label.Position = UDim2.fromOffset(TAB_X + slot * TAB_STEP, 8)
-			slot += 1
+			table.insert(labels, tabText(key))
+			table.insert(shownIndex, index)
 		end
 	end
-	r1.frame.Position = UDim2.fromOffset(TAB_X + slot * TAB_STEP, 10)
+	-- Largeur de référence de la bande des onglets (en-tête 1080 moins titre et Fermer) : pas d'AbsoluteSize, qui
+	-- change pendant l'animation d'ouverture.
+	local room = (WINDOW.X - 40) * host.Size.X.Scale + host.Size.X.Offset
+	local widths = MenuRules.TabWidths(labels, room - 2 * (BADGE_W + TAB_GAP), TAB_GAP, 72, 140)
+	local x = BADGE_W + TAB_GAP
+	l1.frame.Position = UDim2.fromOffset(0, 6)
+	for slot, index in shownIndex do
+		local arrow = tabs[index]
+		arrow.setWidth(widths[slot])
+		arrow.frame.Position = UDim2.fromOffset(x, 2)
+		x += widths[slot] + TAB_GAP
+	end
+	r1.frame.Position = UDim2.fromOffset(x, 6)
 end
 
 -- Onglet voisin visible dans la direction (L1 / R1), en boucle ; l'onglet courant s'il est seul.
 local function neighbour(direction: number): number
-	local count = #TABS
-	local index = tab
-	for _ = 1, count do
-		index = ((index - 1 + direction) % count) + 1
-		if tabShown(TABS[index]) then
-			return index
-		end
+	return MenuRules.Neighbour(#TABS, tab, direction, function(index: number): boolean
+		return tabShown(TABS[index])
+	end)
+end
+
+local lastHints = ""
+
+-- Barre d'aides : reconstruite seulement quand l'onglet, l'appareil ou l'état de « Damer la piste » change.
+local function refreshHints()
+	local current = board
+	if current == nil then
+		return
 	end
-	return tab
+	local device = RefonteKit.Device(deps.input)
+	local name = TABS[tab]
+	local groom = name == "Board" and StationBoardView.GroomReady()
+	local key = `{name}|{device}|{groom}`
+	if key == lastHints then
+		return
+	end
+	lastHints = key
+	current.hints.set(MenuRules.StationHints(name, groom, HINTS), device, nil)
 end
 
 local function showTab(index: number, select: boolean)
@@ -156,13 +209,18 @@ local function showTab(index: number, select: boolean)
 	end
 	local name = TABS[tab]
 	layoutTabs()
-	for position, label in tabLabels do
-		CarnetKit.DressTab(label, position == tab)
+	for position, arrow in tabs do
+		arrow.setActive(position == tab)
 	end
 	for key, page in pages do
 		page.Visible = key == name
 	end
+	-- Onglet Station : objets posés sur les planches ; les autres : feuille de papier épinglée.
+	if board then
+		board.sheet.Visible = name ~= "Board"
+	end
 	refreshPage(name)
+	refreshHints()
 	if select and window then
 		local target = firstSelectable(name)
 		local selected = GuiService.SelectedObject
@@ -178,6 +236,11 @@ local function refreshKeys()
 	local device = RefonteKit.Device(deps.input)
 	l1.set(device)
 	r1.set(device)
+	if board then
+		board.close.set(device)
+	end
+	StationBoardView.SetDevice(device)
+	refreshHints()
 end
 
 local function build(playerGui: Instance)
@@ -192,7 +255,7 @@ local function build(playerGui: Instance)
 	)
 	screen.gui.Enabled = true
 	stationGui = screen.gui
-	local win = RefonteKit.Window(screen.root, "Station", Vector2.new(1120, 600), {
+	local win = RefonteKit.Window(screen.root, "Station", WINDOW, {
 		onTab = function(direction: number)
 			Feedback.Play("UiTab")
 			showTab(neighbour(direction), true)
@@ -209,62 +272,58 @@ local function build(playerGui: Instance)
 		end,
 	})
 	window = win
-	CarnetKit.DressWindow(win)
 	win.title.Text = Strings.Refonte.Hud.Station
+	-- Panneau de la cabane du gardien (DEC-113, B) : planches, titre gravé, Fermer, aides en bas.
+	local dressed = MenuKit.DressBoard(win, Strings.MenusV2.Station.Title, function()
+		StationMenu.Close()
+	end)
+	board = dressed
 	local body = win.body
-	-- Onglets : [L1] Arbre · Équipe · Station [R1].
-	l1 = RefonteKit.KeyBadge(body, Enum.KeyCode.ButtonL1, nil, {
-		Position = UDim2.fromOffset(0, 10),
+	-- Onglets : [L1] Station > Guide > Arbre > Équipe > … [R1] (flèches de direction).
+	l1 = RefonteKit.KeyBadge(dressed.tabsHost, Enum.KeyCode.ButtonL1, nil, {
+		Position = UDim2.fromOffset(0, 6),
 		Size = UDim2.fromOffset(36, 36),
-		ZIndex = 23,
+		ZIndex = 26,
 	})
 	for index, key in TABS do
-		local label = Components.label(body, {
-			Name = "Tab" .. key,
-			Position = UDim2.fromOffset(TAB_X + (index - 1) * TAB_STEP, 8),
-			Size = UDim2.fromOffset(TAB_W, 40),
-			BackgroundTransparency = 0,
-			TextXAlignment = Enum.TextXAlignment.Center,
-			Text = (T.Tabs :: any)[key] or (if key == "Summit"
-				then Strings.Summit.Tab
-				elseif key == "Village" then Strings.Village.Tab
-				elseif key == "Guide" then Strings.Guide.Tab
-				elseif key == "Styles" then Strings.Chalets.Tab
-				else key),
-			ZIndex = 23,
-		}, 24)
-		Components.corner(label, 0.3)
-		CarnetKit.DressTab(label, index == 1)
-		local hit = make("TextButton", {
-			Name = "Hit",
-			BackgroundTransparency = 1,
-			Size = UDim2.fromScale(1, 1),
-			Text = "",
-			Selectable = false,
-			ZIndex = 24,
-		}, label) :: TextButton
-		hit.Activated:Connect(function()
-			Feedback.Play("UiTab")
-			showTab(index, true)
+		local arrow = MenuKit.ArrowTab(dressed.tabsHost, tabText(key), 24)
+		arrow.frame.Name = "Tab" .. key
+		arrow.setActive(index == 1)
+		arrow.hit.Activated:Connect(function()
+			if index ~= tab then
+				Feedback.Play("UiTab")
+				showTab(index, true)
+			end
 		end)
-		tabLabels[index] = label
+		tabs[index] = arrow
 	end
-	r1 = RefonteKit.KeyBadge(body, Enum.KeyCode.ButtonR1, nil, {
-		Position = UDim2.fromOffset(TAB_X + #TABS * TAB_STEP, 10),
+	r1 = RefonteKit.KeyBadge(dressed.tabsHost, Enum.KeyCode.ButtonR1, nil, {
+		Position = UDim2.fromOffset(BADGE_W + TAB_GAP, 6),
 		Size = UDim2.fromOffset(36, 36),
-		ZIndex = 23,
+		ZIndex = 26,
 	})
 	CarnetKit.DressKeyBadge(l1)
 	CarnetKit.DressKeyBadge(r1)
 	for _, key in TABS do
+		-- Page 1080 × 484 (inchangée pour les vues). Hors Station : papier opaque (la feuille épinglée), pour que
+		-- CarnetKit.DressLive choisisse les encres foncées du papier.
+		local onPaper = key ~= "Board"
 		pages[key] = make("Frame", {
 			Name = key,
 			Position = UDim2.fromOffset(0, 60),
 			Size = UDim2.new(1, 0, 1, -60),
-			BackgroundTransparency = 1,
+			BackgroundColor3 = CarnetTheme.Colors.Paper,
+			BackgroundTransparency = if onPaper then 0 else 1,
+			BorderSizePixel = 0,
 			Visible = false,
 			ZIndex = 21,
 		}, body) :: Frame
+		if onPaper then
+			make("UIGradient", {
+				Color = ColorSequence.new(CarnetTheme.Colors.PaperLight, CarnetTheme.Colors.Paper),
+				Rotation = 90,
+			}, pages[key])
+		end
 	end
 	if deps.summitUi then
 		SummitView.Build(pages.Summit, {
@@ -300,6 +359,8 @@ local function build(playerGui: Instance)
 	})
 	-- Carnet : tout ce qui garde une couleur de la Nuit (défauts, lignes reconstruites) passe en papier et encre.
 	CarnetKit.DressLive(win.body)
+	-- Survol, pression et image de sélection des menus v2 sur tout ce qui se clique (vues comprises).
+	MenuKit.InteractiveAll(win.body)
 end
 
 -- ===== API =====
@@ -357,6 +418,7 @@ function StationMenu.Init(dependencies: Deps)
 				if not ok then
 					warn(`[StationMenu] {err}`)
 				end
+				refreshHints()
 			end
 		end
 	end)
@@ -397,6 +459,7 @@ function StationMenu.Refresh()
 		return
 	end
 	refreshPage(TABS[tab])
+	refreshHints()
 end
 
 -- Réponses : PostHire, PostTrain (Équipe) ; SkillUnlock, SkillRespec, MasteryBuy (Arbre).

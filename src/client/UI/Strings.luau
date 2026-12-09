@@ -4678,4 +4678,115 @@ Strings.Equip = deepFreeze({
 	},
 })
 
+-- Menus v2 (DEC-113, docs/ui/MENUS_V2.md) : socle commun (bouton Fermer, aides de touches), « Ma station » en panneau de
+-- la cabane du gardien (B), « Quêtes » en carnet de terrain de Steve (A). Textes affichés en français ; `English` :
+-- traduction future (non affichée). Majuscules seulement sur les tampons et le titre gravé.
+Strings.MenusV2 = deepFreeze({
+	Close = "Fermer",
+	-- Touches du clavier dessinées en touches (keycaps) ; les flèches sont dessinées (aucun glyphe ← → dans la police).
+	Keys = {
+		Backspace = "Retour",
+		BackspaceLong = "Retour arrière",
+		Click = "clic",
+		Wheel = "molette",
+	},
+	-- Noms des boutons de manette quand Roblox ne donne pas d'icône (GetImageForKeyCode vide).
+	Pads = {
+		ButtonA = "Croix",
+		ButtonB = "Rond",
+		ButtonX = "Carré",
+		ButtonY = "Triangle",
+		ButtonL1 = "L1",
+		ButtonR1 = "R1",
+		ButtonL2 = "L2",
+		ButtonR2 = "R2",
+		DPadUp = "Haut",
+		DPadDown = "Bas",
+	},
+	Hints = {
+		Tabs = "Onglets",
+		Groom = "Damer",
+		Choose = "Choisir",
+		Trees = "Sapins",
+		NextBuy = "Prochain achat",
+		Close = "Fermer",
+		Click = "clic",
+		Wheel = "molette",
+		Scroll = "défiler",
+		Goto = "Y aller",
+		Replay = "Revoir la prise en main",
+		ClickOr = "Clic ou",
+		JournalTabs = "onglets",
+		JournalClose = "fermer",
+	},
+	Station = {
+		Title = "MA STATION",
+		NoteTitle = "NOTE DE LA STATION",
+		NoNote = "—",
+		Reputation = "Réputation {n}",
+		Pass = "FORFAIT",
+		Attract = "Attrait ×{value}",
+		BeautyEarn = "rapporte {earn}",
+		WeakValue = "{value} · à améliorer",
+		Bulletin = "Bulletin du jour",
+	},
+	Journal = {
+		Title = "Quêtes",
+		LetterTitle = "La lettre de Steve",
+		Stamps = {
+			Open = "EN COURS",
+			Done = "RÉUSSIE",
+			Locked = "À VENIR",
+		},
+	},
+	English = { -- traduction future (non affichée)
+		Close = "Close",
+		Keys = { Backspace = "Back", BackspaceLong = "Backspace", Click = "click", Wheel = "wheel" },
+		Pads = {
+			ButtonA = "Cross",
+			ButtonB = "Circle",
+			ButtonX = "Square",
+			ButtonY = "Triangle",
+			ButtonL1 = "L1",
+			ButtonR1 = "R1",
+			ButtonL2 = "L2",
+			ButtonR2 = "R2",
+			DPadUp = "Up",
+			DPadDown = "Down",
+		},
+		Hints = {
+			Tabs = "Tabs",
+			Groom = "Groom",
+			Choose = "Choose",
+			Trees = "Trees",
+			NextBuy = "Next purchase",
+			Close = "Close",
+			Click = "click",
+			Wheel = "wheel",
+			Scroll = "scroll",
+			Goto = "Go there",
+			Replay = "Replay the tutorial",
+			ClickOr = "Click or",
+			JournalTabs = "tabs",
+			JournalClose = "close",
+		},
+		Station = {
+			Title = "MY RESORT",
+			NoteTitle = "RESORT RATING",
+			NoNote = "—",
+			Reputation = "Reputation {n}",
+			Pass = "LIFT PASS",
+			Attract = "Appeal ×{value}",
+			BeautyEarn = "earns {earn}",
+			WeakValue = "{value} · needs work",
+			Bulletin = "Today's bulletin",
+		},
+		Journal = {
+			Title = "Quests",
+			LetterTitle = "Steve's letter",
+			Stamps = { Open = "IN PROGRESS", Done = "DONE", Locked = "COMING" },
+		},
+	},
+})
+
 return table.freeze(Strings)
