@@ -482,7 +482,7 @@ local HeritageCinematic: HeritageCinematicConfig = deepFreeze({
 	Cues = {
 		{ at = 2.0, sound = "HeritageBell" }, -- cloche de remontée de la station vivante
 		{ at = 35.2, sound = "HeritageShimmer" }, -- poudre dorée
-		{ at = 40.0, sound = "HeritageCheer" },
+		-- 40,0 s « HeritageCheer » retiré (créateur, 2026-12-09 : « petit bruit insatisfaisant » sur la dernière image).
 	},
 	-- Bruitages : sons GRATUITS de la bibliothèque de Roblox (ProSoundEffects), relevés par le Studio Director le
 	-- 2026-12-09. Volumes bas : la musique (0,5) reste devant. Instants vérifiés par HeritageCinematic.spec (bon plan,
