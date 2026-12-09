@@ -1,0 +1,57 @@
+/* Menus v2 : base commune des maquettes (ui-ux, 2026-12-09). Polices de Roblox copiées dans fonts/ par render.sh
+   (non versionnées). Aucune image externe : textures en SVG inline (feTurbulence). Format 1920 x 1080. */
+@font-face { font-family: "Kalam"; src: url("fonts/Kalam-Regular.ttf"); }
+@font-face { font-family: "Merri"; src: url("fonts/Merriweather-Regular.ttf"); }
+@font-face { font-family: "Merri"; font-style: italic; src: url("fonts/Merriweather-Italic.ttf"); }
+@font-face { font-family: "Builder"; font-weight: 500; src: url("fonts/BuilderSans-Medium.otf"); }
+@font-face { font-family: "Builder"; font-weight: 700; src: url("fonts/BuilderSans-Bold.otf"); }
+@font-face { font-family: "Builder"; font-weight: 800; src: url("fonts/BuilderSans-ExtraBold.otf"); }
+@font-face { font-family: "Elite"; src: url("fonts/SpecialElite-Regular.ttf"); }
+@font-face { font-family: "Oswald"; font-weight: 700; src: url("fonts/Oswald-Bold.ttf"); }
+@font-face { font-family: "Oswald"; font-weight: 400; src: url("fonts/Oswald-Regular.ttf"); }
+@font-face { font-family: "Josefin"; src: url("fonts/JosefinSans-Regular.ttf"); }
+@font-face { font-family: "Monts"; font-weight: 900; src: url("fonts/Montserrat-Black.ttf"); }
+@font-face { font-family: "Monts"; font-weight: 700; src: url("fonts/Montserrat-Bold.ttf"); }
+
+:root {
+  /* Jetons de CarnetTheme (couleurs approuvées par le créateur, inchangées) */
+  --paper: #F2E4C4; --paper-light: #FAF1DC; --paper-shade: #E2CDA0; --paper-edge: #C9AE7C;
+  --leather: #6E4326; --leather-light: #8C5833; --leather-dark: #45281A; --stitch: #EBD7A8;
+  --brass: #B8924A; --brass-light: #E6CC80; --brass-dark: #7C5C26;
+  --ink: #2F2216; --ink-soft: #5C4632; --gold-ink: #74500C; --gold: #E8B840; --gold-deep: #C08A22;
+  --forest: #2F6B2A; --red: #A3322A; --locked: #6B6255; --blue: #245A86;
+  --rep: #D9A531; --level: #4E8A3E; --select: #FFD27A;
+  --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .36  0 0 0 0 .26  0 0 0 0 .12  0 0 0 .11 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --fibres: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='4' seed='4'/><feColorMatrix values='0 0 0 0 .55  0 0 0 0 .40  0 0 0 0 .18  0 0 0 .16 0'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>");
+  --leather-tex: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='400'><filter id='l'><feTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='4' seed='9'/><feColorMatrix values='0 0 0 0 .12  0 0 0 0 .06  0 0 0 0 .02  0 0 0 .32 0'/></filter><rect width='100%' height='100%' filter='url(%23l)'/></svg>");
+  --wood-tex: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='300'><filter id='w'><feTurbulence type='fractalNoise' baseFrequency='.003 .16' numOctaves='4' seed='3'/><feColorMatrix values='0 0 0 0 .16  0 0 0 0 .08  0 0 0 0 .03  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23w)'/></svg>");
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+body { font-family: "Builder", sans-serif; font-weight: 500; color: var(--ink); position: relative; background: #cfe0ee; }
+
+/* ===== Le jeu derrière : vallée enneigée dessinée (flou + voile 35 %, comme CarnetKit.DressWindow) ===== */
+.scene { position: absolute; inset: 0; filter: blur(3px) saturate(.9);
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1920 1080' preserveAspectRatio='none'><defs><linearGradient id='s' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%2389b4d8'/><stop offset='.55' stop-color='%23f3dcc0'/><stop offset='1' stop-color='%23fff4e2'/></linearGradient><linearGradient id='m' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffffff'/><stop offset='1' stop-color='%23c9d6e6'/></linearGradient></defs><rect width='1920' height='1080' fill='url(%23s)'/><path d='M0 520 L230 330 L380 430 L610 210 L820 410 L1010 300 L1240 470 L1450 250 L1700 420 L1920 330 L1920 1080 L0 1080Z' fill='%23b7c6db'/><path d='M0 600 L300 420 L520 560 L760 380 L1020 590 L1300 400 L1560 560 L1920 450 L1920 1080 L0 1080Z' fill='url(%23m)'/><path d='M0 760 C400 680 800 720 1200 690 C1500 670 1750 700 1920 680 L1920 1080 L0 1080Z' fill='%23f7f9fc'/><g fill='%232f4a3a'><path d='M120 760 l40 -150 l40 150z'/><path d='M190 780 l52 -190 l52 190z'/><path d='M1640 740 l44 -170 l44 170z'/><path d='M1720 760 l56 -210 l56 210z'/><path d='M1500 720 l30 -110 l30 110z'/><path d='M360 740 l28 -100 l28 100z'/></g><g fill='%235b3a22'><rect x='840' y='610' width='220' height='120'/><path d='M820 615 L950 540 L1080 615Z' fill='%23ffffff'/><rect x='880' y='650' width='34' height='30' fill='%23ffc96b'/><rect x='980' y='650' width='34' height='30' fill='%23ffc96b'/></g><path d='M640 700 L700 440' stroke='%23555' stroke-width='4'/><path d='M700 440 L980 520' stroke='%23555' stroke-width='2'/></svg>") center/cover no-repeat; }
+.veil { position: absolute; inset: 0; background: rgba(38, 24, 12, .38); }
+
+/* Rappel du HUD (inchangé, sous le voile) : plaques du haut */
+.hud-top { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 18px; filter: blur(1px); opacity: .55; }
+.hud-top div { height: 62px; padding: 0 22px; border: 4px solid var(--leather); border-radius: 10px; background: var(--paper); font: 34px "Merri"; line-height: 54px; color: var(--ink); }
+
+/* Zone sûre télé (5 % : 96 x 54) : rappel discret */
+.safe { position: absolute; left: 96px; top: 54px; right: 96px; bottom: 54px; border: 2px dashed rgba(255,255,255,.18); pointer-events: none; }
+
+/* ===== Glyphes de manette (en jeu : UserInputService:GetImageForKeyCode) ===== */
+.pad { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%;
+  background: #1d1d1f; color: #fff; font: 700 26px "Builder"; vertical-align: middle; box-shadow: 0 2px 0 rgba(0,0,0,.35); flex: none; }
+.pad.sh { width: 58px; border-radius: 12px; font-size: 22px; }
+.pad svg { width: 24px; height: 24px; }
+/* Symboles PlayStation dessinés (la police n'a pas de rond assez gros) : <span class="pad o"></span> */
+.pad.x, .pad.o, .pad.sq, .pad.tri { background-repeat: no-repeat; background-position: center; background-size: 24px 24px; background-color: #1d1d1f; }
+.pad.x { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 4 L20 20 M20 4 L4 20' stroke='%239ab8ff' stroke-width='3.4' stroke-linecap='round'/></svg>"); }
+.pad.o { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='8.4' fill='none' stroke='%23ff8f9a' stroke-width='3.2'/></svg>"); }
+.pad.sq { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect x='4.5' y='4.5' width='15' height='15' rx='1.5' fill='none' stroke='%23f2a6ff' stroke-width='3'/></svg>"); }
+.pad.tri { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 4 L21 19.5 L3 19.5 Z' fill='none' stroke='%2378e0c8' stroke-width='3' stroke-linejoin='round'/></svg>"); }

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>C · Quêtes · plan des pistes (PC, souris)</title>
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="C.css">
+<style>
+  .rub{font-size:25px;gap:8px}.rub b{width:40px;height:40px;font-size:21px}
+  .stop { position: absolute; display: flex; align-items: center; gap: 14px; }
+  .dot { width: 34px; height: 34px; border-radius: 50%; border: 4px solid var(--leather-dark); background: var(--paper-light); flex: none; }
+  .dot.done { background: var(--forest); } .dot.cur { background: var(--gold); box-shadow: 0 0 0 8px rgba(232,184,64,.45); }
+  .lab { font: 700 25px/1.15 "Builder"; color: var(--ink); background: rgba(250,241,220,.92); padding: 4px 10px; border: 2px solid var(--leather-dark); }
+  .stepn { display: grid; grid-template-columns: 52px 1fr; align-items: center; height: 54px; font: 500 26px "Builder"; }
+  .stepn b { width: 38px; height: 38px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font: 900 20px "Monts"; border: 3px solid var(--leather-dark); }
+  .stepn.done { color: var(--ink-soft); } .stepn.done b { background: var(--forest); color: #fff; border-color: var(--forest); }
+  .stepn.cur { font-weight: 700; } .stepn.cur b { background: var(--gold); }
+  .card { position: absolute; border: 3px solid var(--leather-dark); background: var(--paper-light); }
+  .btnc.hover { transform: translateY(-4px) scale(1.04); box-shadow: 0 10px 0 -2px var(--leather-dark); filter: brightness(1.08); }
+</style></head>
+<body>
+<div class="scene"></div><div class="veil"></div>
+<div class="hud-top"><div>12 450,00 €</div><div>★ 61</div><div>NIV. 14</div></div>
+
+<div class="leaflet">
+  <div class="band" style="height:150px">
+    <svg width="1680" height="150" viewBox="0 0 1680 150" preserveAspectRatio="none">
+      <path d="M0 150 L0 120 L260 70 L420 112 L640 60 L860 120 L1080 84 L1300 130 L1500 76 L1680 118 L1680 150Z" fill="#8C5833"/>
+      <path d="M0 150 L0 136 L400 124 L800 142 L1200 128 L1680 140 L1680 150Z" fill="#45281A"/></svg>
+    <div class="title" style="left:52px;top:30px">Quêtes</div>
+  </div>
+  <div class="rubs" style="left:420px;top:34px">
+    <span class="key">←</span>
+    <span class="rub on"><b>1</b>Histoire</span><span class="rub"><b>2</b>Souvenirs</span><span class="rub"><b>3</b>Lettre</span>
+    <span class="key">→</span>
+  </div>
+  <div class="close"><span class="key">⌫ Retour</span>Fermer</div>
+  <div class="fold" style="left:540px"></div><div class="fold" style="left:1100px"></div>
+
+  <!-- Volet 1 : le plan de la montagne, l'histoire qui monte vers le sommet -->
+  <svg class="in" style="left:0;top:150px" width="560" height="696" viewBox="0 0 560 696">
+    <rect width="560" height="696" fill="#f6ead0"/>
+    <path d="M0 696 L0 300 L120 160 L210 230 L300 40 L400 190 L470 120 L560 230 L560 696Z" fill="#FAF1DC" stroke="#45281A" stroke-width="4"/>
+    <path d="M300 40 L330 100 L312 96 L298 112 L282 92 L268 98Z M120 160 L146 196 L120 190 L102 198Z" fill="#8C5833"/>
+    <g fill="#2F6B2A"><path d="M30 690 l22 -70 l22 70z"/><path d="M80 690 l18 -54 l18 54z"/><path d="M470 690 l22 -70 l22 70z"/><path d="M510 690 l16 -50 l16 50z"/><path d="M40 560 l14 -44 l14 44z"/></g>
+    <circle cx="300" cy="40" r="16" fill="#245A86" opacity=".35"/><circle cx="300" cy="40" r="7" fill="#245A86"/>
+    <path d="M170 640 C260 600 330 600 300 520 C270 440 160 470 190 390 C220 300 330 330 330 250 C330 180 300 120 300 60" fill="none" stroke="#45281A" stroke-width="5" stroke-dasharray="14 10" stroke-linecap="round"/>
+  </svg>
+  <div class="stop" style="left:154px;top:752px"><span class="dot done"></span><span class="lab">Chapitre 1 — L'héritage<br><span style="color:var(--forest)">✓ réussi</span></span></div>
+  <div class="stop" style="left:172px;top:524px"><span class="dot cur"></span><span class="lab" style="background:var(--gold);">Chapitre 2<br>en cours</span></div>
+  <div class="stop" style="left:313px;top:380px"><span class="dot"></span><span class="lab" style="font-weight:500">Chapitre 3<br>à venir</span></div>
+  <div class="in txt" style="left:24px;top:170px;width:250px;font-size:24px;color:var(--ink-soft)">Pour la suite : répare la section 2 du télésiège de Steve</div>
+
+  <!-- Volet 2 : la mission en cours -->
+  <div class="in" style="left:592px;top:178px;font:24px 'Josefin';color:var(--leather)">Chapitre 2 — Les premiers clients</div>
+  <div class="in h" style="left:592px;top:214px;width:490px;font-size:44px">Les sièges de Steve</div>
+  <div class="in" style="left:968px;top:174px;font:900 20px 'Monts';color:var(--leather-dark);background:var(--gold);padding:4px 10px;transform:rotate(4deg)">EN COURS</div>
+  <div class="in txt" style="left:592px;top:272px;width:490px;font-weight:700">Pose un télésiège, puis achète ses sections 1 et 2</div>
+  <div class="in txt" style="left:592px;top:340px;width:490px;font-size:24px;color:var(--ink-soft)">Le vieux télésiège de Steve dort dans le deuxième couloir. Marcel propose de reprendre son idée : pose un télésiège neuf avec le marteau (Triangle, onglet Pistes), puis remets-le en état section par section dans son menu d'améliorations.</div>
+  <div class="in" style="left:592px;top:560px;width:490px">
+    <div class="stepn done"><b>✓</b>Pose un télésiège (fait)</div>
+    <div class="stepn cur"><b>2</b>Achète la section 1 (en cours)</div>
+    <div class="stepn"><b>3</b>Achète la section 2</div>
+  </div>
+  <div class="in dots" style="left:592px;top:742px;width:490px;height:90px;border:3px solid var(--leather-dark);padding:10px 14px 0 96px;font:500 24px/1.2 'Builder'">
+    <svg style="position:absolute;left:12px;top:16px" width="70" height="50" viewBox="0 0 128 86"><rect x="3" y="3" width="122" height="80" rx="4" fill="#FAF1DC" stroke="#45281A" stroke-width="5"/><path d="M4 6 L64 50 L124 6" fill="none" stroke="#45281A" stroke-width="5"/><circle cx="64" cy="50" r="12" fill="#A3322A"/></svg>
+    Une enveloppe de Steve t'attend à la fin de cette mission.</div>
+
+  <!-- Volet 3 : le reste -->
+  <div class="card" style="left:1136px;top:176px;width:510px;height:234px;transform:translateY(-4px);box-shadow:8px 8px 0 var(--leather)">
+    <div style="position:absolute;left:0;top:0;bottom:0;width:16px;background:var(--red)"></div>
+    <div class="cap" style="position:absolute;left:36px;top:16px;color:var(--red)">Mission secrète</div>
+    <div class="h" style="position:absolute;left:36px;top:50px;font-size:32px">Le banc des habitués</div>
+    <div class="txt" style="position:absolute;left:36px;right:20px;top:96px;font-size:25px">Remplis un emplacement de banc du front de neige pour Firmin</div>
+    <div class="btnc hover" style="left:36px;top:160px;height:56px">Y aller <span class="key">clic</span></div>
+  </div>
+  <div class="cursor" style="left:1250px;top:370px"></div>
+  <div class="card" style="left:1136px;top:432px;width:510px;height:116px;border-style:dashed;background:transparent">
+    <div class="cap" style="position:absolute;left:20px;top:14px">À venir</div>
+    <div class="txt" style="position:absolute;left:20px;right:16px;top:44px;font-size:25px">La suite de l'histoire s'ouvre quand la mission en cours est réussie.</div>
+  </div>
+  <div class="in h" style="left:1136px;top:574px;font-size:32px">Objectifs de la station</div>
+  <div class="in txt" style="left:1136px;top:618px;width:510px;font-size:26px"><b>École de ski : 1 / 3</b> · <span style="color:var(--gold-ink);font-weight:700">Prime : 3 000,00 €</span></div>
+  <div class="in txt" style="left:1136px;top:660px;width:510px;font-size:25px;color:var(--ink-soft)">Prochaine étape : École : chalet · 6 000,00 €</div>
+  <div class="in txt" style="left:1136px;top:702px;width:510px;font-size:26px">Guide des Neiges : meilleur niveau 3 / 5</div>
+  <div class="in" style="left:1136px;top:758px;width:510px;height:70px;background:linear-gradient(rgba(250,241,220,0),var(--paper-light))"></div>
+  <div class="in" style="left:1660px;top:176px;width:8px;height:650px;background:var(--paper-shade)"><div style="height:240px;background:var(--leather)"></div></div>
+
+  <div class="hints">
+    <span>Clic ou <span class="key">←</span><span class="key">→</span> rubriques</span>
+    <span><span class="key">molette</span> défiler</span>
+    <span><span class="key">⌫ Retour</span> fermer</span>
+  </div>
+</div>
+</body></html>

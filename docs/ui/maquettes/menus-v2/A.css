@@ -1,0 +1,95 @@
+/* Direction A : « Carnet de terrain de Steve » : le carnet ouvert à plat, deux pages, objets collés dedans. */
+
+.book { position: absolute; left: 120px; top: 84px; width: 1680px; height: 912px; }
+/* Couverture de cuir (déborde des pages), surpiqûre en pointillés, coins de laiton */
+.cover { position: absolute; inset: 0; border-radius: 26px;
+  background: var(--leather-tex), radial-gradient(120% 90% at 30% 20%, var(--leather-light), var(--leather) 55%, var(--leather-dark));
+  box-shadow: 0 18px 40px rgba(0,0,0,.45), inset 0 0 0 3px var(--leather-dark); }
+.cover::after { content: ""; position: absolute; inset: 11px; border-radius: 18px; border: 2px dashed rgba(235,215,168,.55); }
+.corner { position: absolute; width: 46px; height: 46px; background: linear-gradient(135deg, var(--brass-light), var(--brass) 45%, var(--brass-dark));
+  box-shadow: 0 2px 3px rgba(0,0,0,.4); }
+.corner.tl { left: 0; top: 0; border-radius: 26px 0 46px 0; } .corner.tr { right: 0; top: 0; border-radius: 0 26px 0 46px; }
+.corner.bl { left: 0; bottom: 0; border-radius: 0 46px 0 26px; } .corner.br { right: 0; bottom: 0; border-radius: 46px 0 26px 0; }
+
+/* Titre doré embossé sur le cuir */
+.cover-title { position: absolute; left: 66px; top: 6px; font: 60px/1 "Kalam"; color: var(--gold);
+  text-shadow: 0 -1px 0 rgba(0,0,0,.55), 0 1px 0 rgba(255,235,170,.35); letter-spacing: .5px; }
+
+/* Onglets intercalaires : bandes de papier qui dépassent du haut des pages, hauteurs et teintes un peu différentes */
+.tabs { position: absolute; left: 560px; top: 22px; display: flex; align-items: flex-end; gap: 10px; height: 74px; }
+.tab { position: relative; height: 56px; padding: 6px 26px 0; border-radius: 12px 12px 0 0; font: 30px/1.4 "Kalam"; color: var(--ink-soft);
+  background: var(--grain), linear-gradient(var(--paper-shade), #d8bf8e); box-shadow: inset 0 -6px 8px -6px rgba(0,0,0,.3); }
+.tab:nth-child(3) { background: var(--grain), linear-gradient(#e9d7ad, #d3b98a); height: 52px; }
+.tab:nth-child(4) { height: 58px; }
+.tab:nth-child(5) { background: var(--grain), linear-gradient(#ead9b4, #d6c094); height: 54px; }
+.tab.on { height: 74px; color: var(--ink); background: var(--grain), var(--paper-light); box-shadow: none; z-index: 3; padding-top: 10px; }
+.tab.on::after { content: ""; position: absolute; left: 18px; right: 18px; bottom: 16px; height: 5px; border-radius: 3px;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='6' preserveAspectRatio='none'><path d='M1 4 C30 1 60 5 90 2 S118 4 119 3' stroke='%232F2216' stroke-width='2.4' fill='none' stroke-linecap='round'/></svg>") center/100% 100% no-repeat; }
+.tabs .pad { margin: 0 8px 14px; }
+
+/* Pages */
+.page { overflow: hidden; position: absolute; top: 96px; height: 724px; width: 812px; background: var(--grain), var(--fibres), var(--paper-light); }
+.page.left { left: 28px; border-radius: 10px 2px 2px 10px; box-shadow: inset -40px 0 40px -30px rgba(90,60,25,.45); }
+.page.right { left: 840px; border-radius: 2px 10px 10px 2px; box-shadow: inset 40px 0 40px -30px rgba(90,60,25,.45); }
+/* Lignes du carnet, très pâles ; marge rouge à gauche de la page de gauche */
+.ruled { background-image: var(--grain), repeating-linear-gradient(transparent 0 47px, rgba(36,90,134,.10) 47px 49px), var(--fibres);
+  background-color: var(--paper-light); background-position: 0 0, 0 18px, 0 0; }
+.page.left.ruled::before { content: ""; position: absolute; left: 70px; top: 0; bottom: 0; width: 2px; background: rgba(163,50,42,.28); }
+.spine { position: absolute; left: 834px; top: 92px; width: 12px; height: 732px; background: linear-gradient(90deg, #5a361f, #2c180d 50%, #5a361f); border-radius: 6px; }
+
+.in { position: absolute; }
+.hand { font-family: "Kalam"; }
+.label { font: 28px/1.15 "Kalam"; color: var(--ink-soft); }
+.big { font: 96px/1 "Merri"; color: var(--ink); }
+.h2 { font: 46px/1 "Kalam"; color: var(--ink); }
+.txt { font: 500 27px/1.25 "Builder"; color: var(--ink); }
+.soft { color: var(--ink-soft); }
+.gold { color: var(--gold-ink); } .green { color: var(--forest); } .red { color: var(--red); } .blue { color: var(--blue); }
+
+/* Barre au crayon : rail tracé, remplissage hachuré (jamais la couleur seule : le nombre est écrit) */
+.prow { display: grid; grid-template-columns: 236px 250px 1fr; align-items: center; height: 56px; }
+.pname { font: 500 28px "Builder"; }
+.pbar { position: relative; height: 22px; border: 2.5px solid var(--ink); border-radius: 6px 3px 7px 4px; transform: rotate(-.4deg); }
+.pbar i { position: absolute; left: 2px; top: 2px; bottom: 2px; border-radius: 3px;
+  background: repeating-linear-gradient(-55deg, var(--level) 0 5px, #6fa85c 5px 9px); }
+.pbar.gold i { background: repeating-linear-gradient(-55deg, var(--gold-deep) 0 5px, var(--gold) 5px 9px); }
+.pbar.weak i { background: repeating-linear-gradient(-55deg, #b8574c 0 5px, #d98c7f 5px 9px); }
+.pval { font: 30px "Merri"; padding-left: 14px; }
+.pval small { font: 500 25px "Builder"; color: var(--gold-ink); }
+
+/* Objets collés */
+.tape { position: absolute; width: 120px; height: 34px; background: rgba(232,214,160,.78);
+  box-shadow: 0 1px 2px rgba(0,0,0,.15); clip-path: polygon(3% 8%, 97% 0, 100% 50%, 96% 100%, 2% 94%, 0 45%); }
+.ticket { position: absolute; background: var(--grain), linear-gradient(#fffaf0, #f4e6c6); border: 2px solid var(--paper-edge);
+  box-shadow: 2px 4px 6px rgba(60,40,15,.28); }
+.ticket::before { content: ""; position: absolute; left: -2px; top: 10px; bottom: 10px; width: 10px;
+  background: radial-gradient(circle at 0 50%, var(--paper-light) 5px, transparent 6px) 0 0/10px 18px repeat-y; }
+.sticky { position: absolute; background: var(--grain), linear-gradient(#f9eab8, #f1d98e); box-shadow: 3px 6px 10px rgba(60,40,15,.3); }
+.stamp { position: absolute; font: 700 30px "Elite"; letter-spacing: 2px; padding: 4px 14px; border: 4px double currentColor; border-radius: 8px; opacity: .82;
+  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='s'><feTurbulence baseFrequency='.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.6 1.5'/></filter><rect width='200' height='200' filter='url(%23s)'/></svg>"); }
+
+/* Bouton du carnet : étiquette de papier fort au bord de cuir */
+.btn { position: absolute; display: flex; align-items: center; gap: 14px; padding: 0 22px; height: 64px; border-radius: 10px;
+  font: 700 28px "Builder"; color: var(--ink); background: var(--grain), linear-gradient(var(--brass-light), var(--brass)); border: 3px solid var(--brass-dark); }
+/* Sélection manette : contour d'encre épais + halo doré + petite flèche de laiton (visible sur papier ET sur cuir) */
+.sel { outline: 4px solid var(--leather-dark); box-shadow: 0 0 0 9px rgba(255,210,122,.95), 0 6px 14px rgba(0,0,0,.3); transform: scale(1.05); }
+.sel::before { content: ""; position: absolute; left: -40px; top: 50%; margin-top: -14px; border: 14px solid transparent; border-left: 22px solid var(--brass-dark); }
+
+/* Barre d'aides sur le cuir */
+.hints { position: absolute; left: 0; right: 0; bottom: 18px; display: flex; justify-content: center; gap: 46px;
+  font: 500 27px "Builder"; color: var(--stitch); }
+.hints span { display: flex; align-items: center; gap: 12px; }
+
+/* Bouton Fermer (demande du créateur, 21:36) : toujours visible, en haut à droite, sur le cuir ; glyphe selon l'entrée */
+.close { position: absolute; right: 30px; top: 22px; height: 58px; display: flex; align-items: center; gap: 12px; padding: 0 18px 0 10px;
+  border-radius: 29px; background: var(--leather-dark); border: 2px solid rgba(235,215,168,.6); font: 700 26px "Builder"; color: var(--stitch); }
+.key { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 40px; padding: 0 8px; border-radius: 8px;
+  background: var(--paper-light); border: 2px solid var(--ink); border-bottom-width: 5px; font: 700 21px "Builder"; color: var(--ink); vertical-align: middle; }
+/* Survol souris : soulèvement de 4 px, ombre plus longue, papier plus clair (son « UiHover » discret) */
+.hover { transform: translateY(-4px) rotate(-.6deg); box-shadow: 0 10px 18px rgba(60,40,15,.35) !important; filter: brightness(1.06); }
+.cursor { position: absolute; width: 34px; height: 46px; z-index: 50;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 23'><path d='M1 1 L1 19 L5.5 14.5 L8.5 21.5 L11.5 20 L8.5 13.5 L14.5 13.5 Z' fill='white' stroke='black' stroke-width='1.4' stroke-linejoin='round'/></svg>") no-repeat; }
+.note-hover { position: absolute; font: 24px "Kalam"; color: #fff7e2; text-shadow: 0 2px 3px #000; z-index: 51; }
+.prow { grid-template-columns: 214px 196px 1fr; height: 52px; }
+.pval { font-size: 27px; padding-left: 12px; white-space: nowrap; }
+.pval small { font-size: 23px; }

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>B · Ma station · panneau du gardien</title>
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="B.css">
+<style>
+  .lights i { width: 14px; } .lights { gap: 4px; }
+  .srow { grid-template-columns: 204px 172px 1fr; } .sname { font-size: 26px; }
+  .sval { font-size: 23px; padding: 2px 10px; }
+  .sval small { font-size: 21px; }
+  .paper { position: absolute; background: var(--grain), linear-gradient(#fffaf0, #f3e5c4); box-shadow: 0 6px 10px rgba(0,0,0,.45); padding: 18px 22px; }
+  .painted { font: 700 38px/1 "Oswald"; color: var(--stitch); letter-spacing: 1px; text-shadow: 0 2px 0 rgba(0,0,0,.45); }
+</style></head>
+<body>
+<div class="scene"></div><div class="veil"></div>
+<div class="hud-top"><div>12 450,00 €</div><div>★ 61</div><div>NIV. 14</div></div>
+
+<div class="board">
+  <div class="planks"></div>
+  <div class="nail" style="left:40px;top:40px"></div><div class="nail" style="right:40px;top:120px"></div><div class="nail" style="left:40px;bottom:40px"></div><div class="nail" style="right:40px;bottom:40px"></div>
+
+  <div class="carved" style="left:70px;top:58px">MA STATION</div>
+  <div class="signs">
+    <span class="pad sh">L1</span>
+    <div class="sign on">Station</div><div class="sign">Guide</div><div class="sign">Arbre</div><div class="sign">Équipe</div><div class="sign">Village</div>
+    <span class="pad sh">R1</span>
+  </div>
+  <div class="close"><span class="pad o"></span>Fermer</div>
+
+  <!-- Plaque émaillée : note et réputation -->
+  <div class="enamel" style="left:56px;top:200px;width:400px;height:250px">
+    <span class="screw" style="left:12px;top:12px"></span><span class="screw" style="right:12px;top:12px"></span><span class="screw" style="left:12px;bottom:12px"></span><span class="screw" style="right:12px;bottom:12px"></span>
+    <span class="chip" style="right:40px;bottom:6px"></span>
+    <div style="position:absolute;left:0;right:0;top:22px;text-align:center;font:700 26px 'Oswald';letter-spacing:4px;color:var(--leather)">NOTE DE LA STATION</div>
+    <div style="position:absolute;left:0;right:0;top:56px;text-align:center;font:104px/1 'Merri';color:var(--ink)">82</div>
+    <div style="position:absolute;left:0;right:0;top:178px;text-align:center;font:500 27px 'Builder';color:var(--ink)">Réputation 61 <b style="color:var(--forest)">↗ en hausse</b></div>
+  </div>
+
+  <!-- Forfait punaisé -->
+  <div class="pass" style="left:70px;top:486px;width:370px;height:168px;transform:rotate(-3deg)">
+    <div class="stripe" style="top:0;border-radius:8px 8px 0 0"></div>
+    <div class="hole" style="right:26px;top:34px"></div>
+    <div style="position:absolute;left:24px;top:28px;font:24px 'Elite';letter-spacing:3px;color:var(--ink-soft)">FORFAIT · JOURNÉE</div>
+    <div style="position:absolute;left:24px;top:62px;font:50px 'Merri';color:var(--ink)">12,00 €</div>
+    <div style="position:absolute;left:24px;top:124px;font:500 26px 'Builder';color:var(--ink-soft)">Attrait ×1,15</div>
+  </div>
+  <div class="pin" style="left:240px;top:474px"></div>
+
+  <!-- Étiquette de bagage -->
+  <svg class="in" style="left:70px;top:676px" width="60" height="40"><path d="M6 4 C20 30 40 30 56 20" stroke="#d9c59a" stroke-width="3" fill="none"/></svg>
+  <div class="tag" style="left:104px;top:690px;width:360px;height:70px;padding-top:16px;transform:rotate(2deg)"><span style="font:700 27px 'Builder';color:var(--ink)">3 remontées en service</span></div>
+
+  <!-- Tableau d'état : Beauté -->
+  <div class="status" style="left:500px;top:200px;width:590px">
+    <div class="painted">Beauté 64 <span style="font:500 26px 'Builder';color:var(--gold);letter-spacing:0">rapporte ≈ +14 €/min</span></div>
+    <div style="margin-top:14px">
+      <div class="srow"><span class="sname">Pied des pistes</span><span class="lights"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><span class="sval">★★☆☆ <small>≈ +4 €/min</small></span></div>
+      <div class="srow"><span class="sname">Location</span><span class="lights"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i></span><span class="sval">★★☆☆ <small>≈ +3 €/min</small></span></div>
+      <div class="srow" style="background:rgba(232,184,64,.16)"><span class="sname" style="color:var(--gold)">▶ Café</span><span class="lights gold"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><span class="sval">★★★☆ <small>≈ +6 €/min</small></span></div>
+      <div class="srow"><span class="sname">Village</span><span class="lights"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="sval">★☆☆☆ <small>≈ +1 €/min</small></span></div>
+    </div>
+  </div>
+  <div class="paper" style="left:506px;top:500px;width:600px;height:226px;transform:rotate(.8deg)">
+    <div class="txt" style="font-size:26px">Café · Superbe : +4 clients sur 100 prennent un chocolat (≈ +6 €/min)</div>
+    <div class="txt" style="font-size:26px;color:var(--gold-ink);font-weight:700;margin-top:6px">Encore 19 beauté pour Carte postale : décore autour</div>
+    <div class="txt" style="font-size:24px;color:var(--ink-soft);margin-top:6px">Le village compte pour 25 au plus dans la beauté de la station</div>
+  </div>
+  <div class="pin" style="left:784px;top:496px"></div>
+
+  <!-- Bouton dameuse (choisi d'office à la manette) -->
+  <div class="btnb sel" style="left:600px;top:752px"><span class="pad x"></span>Damer la piste</div>
+
+  <!-- Tableau d'état : Service -->
+  <div class="status" style="left:1124px;top:200px;width:530px">
+    <div class="painted">Service 68</div>
+    <div style="margin-top:14px">
+      <div class="srow" style="grid-template-columns:172px 172px 1fr"><span class="sname">Attente</span><span class="lights red"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></span><span class="sval" style="background:var(--red);color:#fff2e0;border-color:#5e1712;font-size:21px">52 · à améliorer</span></div>
+      <div class="srow" style="grid-template-columns:172px 172px 1fr"><span class="sname">Accueil</span><span class="lights"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><span class="sval">80</span></div>
+      <div class="srow" style="grid-template-columns:172px 172px 1fr"><span class="sname">Restauration</span><span class="lights"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><span class="sval">74</span></div>
+      <div class="srow" style="grid-template-columns:172px 172px 1fr"><span class="sname">Entretien</span><span class="lights"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><span class="sval">66</span></div>
+    </div>
+  </div>
+    <div class="paper" style="left:1150px;top:500px;width:480px;height:96px;padding:14px 20px;transform:rotate(-.8deg)">
+    <div class="txt" style="font-size:26px;color:var(--red);font-weight:700">Attente : la file est longue, améliore le téléski</div></div>
+
+  <!-- Ardoise du jour -->
+  <div class="slate" style="left:1150px;top:616px;width:480px;height:196px;padding:12px 22px">
+    <div class="chalk" style="font-size:28px;text-decoration:underline 2px">Bulletin du jour</div>
+    <div class="chalk" style="font-size:28px;margin-top:2px">Neige : Damée (82 %)</div>
+    <div class="chalk" style="font-size:27px;line-height:1.1;margin-top:2px">À faire : la file est longue, améliore le téléski</div>
+  </div>
+
+  <div class="hints" style="right:560px">
+    <span><span class="pad sh">L1</span><span class="pad sh">R1</span>Onglets</span>
+    <span><span class="pad x"></span>Damer</span>
+    <span><span class="pad o"></span>Fermer</span>
+  </div>
+</div>
+</body></html>

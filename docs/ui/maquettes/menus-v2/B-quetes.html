@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>B · Quêtes · panneau du gardien (PC, souris)</title>
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="B.css">
+<style>
+  .stamp { position: absolute; font: 30px "Elite"; letter-spacing: 2px; padding: 4px 14px; border: 4px double currentColor; border-radius: 8px; opacity: .85; }
+  .punch { display: grid; grid-template-columns: 64px 1fr; align-items: center; height: 60px; border-top: 2px dashed var(--paper-edge); font: 500 27px "Builder"; color: var(--ink); }
+  .punch .p { width: 34px; height: 34px; border: 3px solid var(--ink-soft); border-radius: 50%; margin-left: 14px; }
+  .punch.done { color: var(--ink-soft); } .punch.done .p { background: #5a361f; border-color: #3a2114; box-shadow: inset 0 3px 4px rgba(0,0,0,.6); }
+  .punch.cur { background: rgba(232,184,64,.22); font-weight: 700; } .punch.cur .p { border-color: var(--gold-ink); border-width: 4px; }
+  .back { position: absolute; border-radius: 8px; background: repeating-linear-gradient(45deg, #dcc597 0 10px, #d3ba88 10px 20px); box-shadow: 0 6px 10px rgba(0,0,0,.45); border: 3px solid #7d6238; }
+  .btnb.hover { transform: translateY(-4px) scale(1.04); box-shadow: 0 12px 16px rgba(0,0,0,.5) !important; filter: brightness(1.1); }
+  .rail { position: absolute; right: 44px; top: 210px; width: 10px; height: 600px; border-radius: 5px; background: rgba(20,10,4,.55); }
+  .rail i { position: absolute; left: 0; top: 0; width: 10px; height: 230px; border-radius: 5px; background: var(--brass); }
+</style></head>
+<body>
+<div class="scene"></div><div class="veil"></div>
+<div class="hud-top"><div>12 450,00 €</div><div>★ 61</div><div>NIV. 14</div></div>
+
+<div class="board">
+  <div class="planks"></div>
+  <div class="nail" style="left:40px;top:40px"></div><div class="nail" style="right:40px;top:120px"></div><div class="nail" style="left:40px;bottom:40px"></div><div class="nail" style="right:40px;bottom:40px"></div>
+
+  <div class="carved" style="left:70px;top:58px">QUÊTES</div>
+  <div class="signs" style="left:360px">
+    <span class="key">←</span>
+    <div class="sign on">Histoire</div><div class="sign">Souvenirs</div><div class="sign">Lettre</div>
+    <span class="key">→</span>
+  </div>
+  <div class="close"><span class="key">⌫ Retour</span>Fermer</div>
+
+  <!-- Le grand forfait de la mission en cours : chaque étape est une case à poinçonner -->
+  <div class="pass" style="left:60px;top:196px;width:760px;height:616px;transform:rotate(-.8deg)">
+    <div class="stripe" style="top:0;border-radius:8px 8px 0 0;height:20px"></div>
+    <div style="position:absolute;left:30px;top:36px;font:25px 'Elite';letter-spacing:2px;color:var(--ink-soft)">Chapitre 2 — Les premiers clients</div>
+    <div style="position:absolute;left:30px;top:74px;font:54px/1 'Kalam';color:var(--ink)">Les sièges de Steve</div>
+    <div class="stamp" style="right:34px;top:84px;color:var(--gold-ink);transform:rotate(7deg)">EN COURS</div>
+    <div style="position:absolute;left:30px;right:30px;top:146px;font:700 28px/1.2 'Builder'">Pose un télésiège, puis achète ses sections 1 et 2</div>
+    <div style="position:absolute;left:30px;right:30px;top:188px;font:500 25px/1.3 'Builder';color:var(--ink-soft)">Le vieux télésiège de Steve dort dans le deuxième couloir. Marcel propose de reprendre son idée : pose un télésiège neuf avec le marteau (Triangle, onglet Pistes), puis remets-le en état section par section dans son menu d'améliorations.</div>
+    <div style="position:absolute;left:0;right:0;top:346px">
+      <div class="punch done"><span class="p"></span>Pose un télésiège (fait)</div>
+      <div class="punch cur"><span class="p"></span>Achète la section 1 (en cours)</div>
+      <div class="punch"><span class="p"></span>Achète la section 2</div>
+    </div>
+    <div style="position:absolute;left:30px;right:200px;top:546px;font:500 26px/1.2 'Builder';color:var(--ink)">Une enveloppe de Steve t'attend à la fin de cette mission.</div>
+    <svg style="position:absolute;right:34px;top:520px;transform:rotate(6deg)" width="132" height="88" viewBox="0 0 128 86">
+      <rect x="3" y="3" width="122" height="80" rx="4" fill="#f4e3bd" stroke="#8C5833" stroke-width="3"/>
+      <path d="M4 6 L64 50 L124 6" fill="none" stroke="#8C5833" stroke-width="3"/><circle cx="64" cy="50" r="11" fill="#A3322A"/></svg>
+  </div>
+  <div class="pin" style="left:420px;top:184px"></div>
+
+  <!-- Mission secrète : petit forfait à bande rouge, survolé -->
+  <div class="pass" style="left:880px;top:200px;width:720px;height:178px;transform:rotate(.7deg) translateY(-4px);box-shadow:0 14px 18px rgba(0,0,0,.5)">
+    <div class="stripe" style="top:0;border-radius:8px 8px 0 0;background:repeating-linear-gradient(90deg,var(--red) 0 22px,#d46a5d 22px 30px)"></div>
+    <div style="position:absolute;left:26px;top:30px;font:24px 'Elite';letter-spacing:2px;color:var(--red)">Mission secrète</div>
+    <div style="position:absolute;left:26px;top:60px;font:40px 'Kalam';color:var(--ink)">Le banc des habitués</div>
+    <div style="position:absolute;left:26px;right:220px;top:112px;font:500 25px/1.2 'Builder'">Remplis un emplacement de banc du front de neige pour Firmin</div>
+    <div class="btnb hover" style="right:22px;top:92px;height:60px">Y aller <span class="key">clic</span></div>
+  </div>
+  <div class="cursor" style="left:1540px;top:322px"></div>
+
+  <!-- À venir : forfait retourné -->
+  <div class="back" style="left:886px;top:404px;width:708px;height:124px;transform:rotate(-.6deg)">
+    <div style="position:absolute;left:22px;top:12px;font:30px 'Kalam';color:var(--ink)">À venir</div>
+    <div style="position:absolute;left:22px;right:20px;top:50px;font:500 25px/1.2 'Builder';color:var(--ink)">La suite de l'histoire s'ouvre quand la mission en cours est réussie.</div>
+  </div>
+
+  <div class="in" style="left:888px;top:548px;font:700 32px 'Oswald';color:var(--stitch);text-shadow:0 2px 0 rgba(0,0,0,.45)">Chapitre 3 — La vieille remontée · À venir</div>
+  <div class="in txt" style="left:888px;top:592px;color:var(--stitch);font-size:26px">Pour la suite : répare la section 2 du télésiège de Steve</div>
+
+  <!-- Objectifs : plaque émaillée -->
+  <div class="enamel" style="left:886px;top:640px;width:708px;height:176px">
+    <span class="screw" style="left:12px;top:12px"></span><span class="screw" style="right:12px;top:12px"></span>
+    <div style="position:absolute;left:30px;top:16px;font:700 28px 'Oswald';letter-spacing:2px;color:var(--leather)">OBJECTIFS DE LA STATION</div>
+    <div style="position:absolute;left:30px;top:58px;font:700 26px 'Builder'">École de ski : 1 / 3 <span style="color:var(--gold-ink)">· Prime : 3 000,00 €</span></div>
+    <div style="position:absolute;left:30px;top:94px;font:500 25px 'Builder';color:var(--ink-soft)">Prochaine étape : École : chalet · 6 000,00 €</div>
+    <div style="position:absolute;left:30px;top:128px;font:500 25px 'Builder'">Guide des Neiges : meilleur niveau 3 / 5</div>
+  </div>
+  <div class="rail"><i></i></div>
+
+  <div class="hints" style="right:860px">
+    <span>Clic ou <span class="key">←</span><span class="key">→</span></span>
+    <span><span class="key">molette</span> défiler</span>
+    <span><span class="key">⌫ Retour</span> fermer</span>
+  </div>
+</div>
+</body></html>

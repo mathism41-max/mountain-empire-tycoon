@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>A · Quêtes · carnet de terrain (PC, souris)</title>
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="A.css">
+<style>
+  .step { display: flex; align-items: center; gap: 18px; height: 52px; font: 500 28px "Builder"; }
+  .box { width: 34px; height: 34px; border: 3px solid var(--ink); border-radius: 4px 7px 3px 6px; transform: rotate(-3deg); position: relative; flex: none; }
+  .done { color: var(--ink-soft); text-decoration: line-through 2px rgba(47,34,22,.55); }
+  .done .box::after { content: ""; position: absolute; left: 4px; top: -12px; width: 30px; height: 40px;
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 40'><path d='M3 24 L12 34 L28 3' fill='none' stroke='%232F6B2A' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/></svg>") no-repeat; }
+  .card { position: absolute; background: var(--grain), #fffaee; border: 2px solid var(--paper-edge); box-shadow: 2px 5px 8px rgba(60,40,15,.25); }
+  .clip { position: absolute; width: 26px; height: 74px; border: 4px solid #8d8d8d; border-radius: 13px; border-bottom-color: #6d6d6d; }
+  .dashed { position: absolute; border: 2.5px dashed rgba(92,70,50,.55); border-radius: 10px; }
+  .fade { position: absolute; left: 0; right: 0; bottom: 0; height: 90px; background: linear-gradient(rgba(250,241,220,0), var(--paper-light) 75%); border-radius: 0 0 10px 0; }
+  .scroll { position: absolute; right: 16px; top: 30px; bottom: 30px; width: 8px; border-left: 2px dotted var(--paper-edge); }
+  .scroll i { position: absolute; left: -5px; top: 0; height: 210px; width: 8px; background: var(--ink-soft); border-radius: 4px; }
+  .btnp { position: absolute; display: flex; align-items: center; gap: 12px; padding: 0 20px; height: 58px; border-radius: 10px;
+    font: 700 27px "Builder"; color: var(--ink); background: var(--grain), linear-gradient(var(--brass-light), var(--brass)); border: 3px solid var(--brass-dark); box-shadow: 0 3px 5px rgba(60,40,15,.25); }
+</style></head>
+<body>
+<div class="scene"></div><div class="veil"></div>
+<div class="hud-top"><div>12 450,00 €</div><div>★ 61</div><div>NIV. 14</div></div>
+
+<div class="book">
+  <div class="cover"></div>
+  <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+  <div class="cover-title">Quêtes</div>
+
+  <div class="tabs" style="left:420px">
+    <span class="key" style="margin:0 8px 16px">←</span>
+    <div class="tab on">Histoire</div><div class="tab">Souvenirs</div><div class="tab">Lettre</div>
+    <span class="key" style="margin:0 8px 16px">→</span>
+  </div>
+  <div class="close"><span class="key">⌫ Retour</span>Fermer</div>
+
+  <!-- Page de gauche : la mission en cours, en grand -->
+  <div class="page left ruled">
+    <div class="in hand soft" style="left:100px;top:26px;font-size:30px">Chapitre 2 — Les premiers clients</div>
+    <div class="in h2" style="left:100px;top:76px;font-size:54px">Les sièges de Steve</div>
+    <div class="stamp" style="left:560px;top:30px;color:var(--gold-ink);transform:rotate(-8deg)">EN COURS</div>
+    <div class="in txt" style="left:100px;top:150px;right:44px;font-weight:700;font-size:29px">Pose un télésiège, puis achète ses sections 1 et 2</div>
+    <div class="in txt soft" style="left:100px;top:190px;right:44px;font-size:26px;line-height:1.28">Le vieux télésiège de Steve dort dans le deuxième couloir. Marcel propose de reprendre son idée : pose un télésiège neuf avec le marteau (Triangle, onglet Pistes), puis remets-le en état section par section dans son menu d'améliorations.</div>
+
+    <div class="in label" style="left:100px;top:372px">Étapes</div>
+    <div class="in" style="left:100px;top:410px;right:40px">
+      <div class="step done"><span class="box"></span>Pose un télésiège <span class="soft" style="text-decoration:none">(fait)</span></div>
+      <div class="step"><span class="box" style="border-color:var(--gold-ink)"></span><b style="font-weight:700">Achète la section 1</b> <span class="gold hand" style="font-size:28px">← en cours</span></div>
+      <div class="step"><span class="box"></span>Achète la section 2</div>
+    </div>
+
+    <!-- Enveloppe de Steve, scotchée -->
+    <svg class="in" style="left:96px;top:608px;transform:rotate(-4deg)" width="128" height="86" viewBox="0 0 128 86">
+      <rect x="3" y="3" width="122" height="80" rx="4" fill="#f4e3bd" stroke="#8C5833" stroke-width="3"/>
+      <path d="M4 6 L64 50 L124 6" fill="none" stroke="#8C5833" stroke-width="3"/>
+      <circle cx="64" cy="50" r="11" fill="#A3322A"/><text x="64" y="55" font-size="13" text-anchor="middle" fill="#fbe7c8" font-family="Kalam">S</text></svg>
+    <div class="tape" style="left:120px;top:596px;width:80px;transform:rotate(-10deg)"></div>
+    <div class="in txt" style="left:250px;top:620px;right:44px;font-size:27px">Une enveloppe de Steve t'attend à la fin de cette mission.</div>
+    
+  </div>
+
+  <div class="spine"></div>
+
+  <!-- Page de droite : le reste, qui défile -->
+  <div class="page right">
+    <div class="card hover" style="left:46px;top:36px;width:700px;height:210px;transform:rotate(.6deg) translateY(-4px)">
+      <div style="position:absolute;left:28px;top:16px;font:26px 'Elite';color:var(--red);letter-spacing:1px">Mission secrète</div>
+      <div style="position:absolute;left:28px;top:50px;font:40px 'Kalam';color:var(--ink)">Le banc des habitués</div>
+      <div style="position:absolute;left:28px;top:104px;right:220px;font:500 26px/1.25 'Builder'">Remplis un emplacement de banc du front de neige pour Firmin</div>
+      <div class="btnp" style="right:24px;top:128px;transform:translateY(-4px);box-shadow:0 10px 16px rgba(60,40,15,.35);filter:brightness(1.08)">Y aller<span class="key">clic</span></div>
+    </div>
+    <div class="clip" style="left:96px;top:14px;transform:rotate(-6deg)"></div>
+    <div class="cursor" style="left:700px;top:200px"></div>
+    
+
+    <div class="dashed" style="left:46px;top:270px;width:700px;height:130px"></div>
+    <div class="in" style="left:72px;top:280px;width:660px"><span class="hand soft" style="font-size:30px">À venir</span><div class="txt soft" style="font-size:26px">La suite de l'histoire s'ouvre quand la mission en cours est réussie.</div></div>
+
+    <div class="in hand soft" style="left:48px;top:420px;font-size:34px">Chapitre 3 — La vieille remontée <span style="font-size:28px">· À venir</span></div>
+    <div class="in txt" style="left:48px;top:464px;width:700px;font-size:26px">Pour la suite : répare la section 2 du télésiège de Steve</div>
+
+    <div class="in h2" style="left:48px;top:520px;font-size:40px">Objectifs de la station</div>
+    <div class="in txt" style="left:48px;top:570px;width:700px;font-size:27px"><b>École de ski : 1 / 3</b> · <span class="gold">Prime : 3 000,00 €</span></div>
+    <div class="in txt soft" style="left:48px;top:608px;width:700px;font-size:26px">Prochaine étape : École : chalet · 6 000,00 €</div>
+    <div class="in txt" style="left:48px;top:650px;width:700px;font-size:27px">Guide des Neiges : meilleur niveau 3 / 5</div>
+    <div class="in" style="left:48px;top:694px;width:700px;"><span class="hand" style="font-size:34px">Chapitre 1 — L'héritage</span>
+      <span class="stamp" style="position:relative;display:inline-block;margin-left:14px;font-size:22px;color:var(--forest);transform:rotate(-4deg)">RÉUSSI</span></div>
+    <div class="fade"></div>
+    <div class="scroll"><i></i></div>
+  </div>
+
+  <div class="hints">
+    <span>Clic ou <span class="key">←</span><span class="key">→</span> onglets</span>
+    <span><span class="key">molette</span> défiler</span>
+    <span><span class="key">⌫ Retour</span> fermer</span>
+  </div>
+</div>
+</body></html>

@@ -1,0 +1,72 @@
+/* Direction B : « Le panneau de la cabane du gardien » : planches de bois, plaques émaillées, forfaits, ardoise. */
+
+.board { position: absolute; left: 120px; top: 84px; width: 1680px; height: 912px; border-radius: 14px;
+  background: var(--wood-tex), linear-gradient(var(--leather-dark), #3a2114); box-shadow: 0 18px 40px rgba(0,0,0,.5); }
+/* Planches horizontales (5) avec joints sombres et nœuds */
+.planks { position: absolute; left: 22px; right: 22px; top: 22px; bottom: 22px; border-radius: 6px; overflow: hidden;
+  background: var(--wood-tex),
+    repeating-linear-gradient(180deg, transparent 0 171px, rgba(20,10,4,.85) 171px 174px, rgba(255,220,170,.10) 174px 176px),
+    linear-gradient(90deg, #7a4a2a, #8c5833 30%, #7d4c2c 60%, #8f5b36);
+  box-shadow: inset 0 0 0 3px #2c180d, inset 0 0 40px rgba(0,0,0,.45); }
+.nail { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #d9d2c4, #6e6a62 60%, #3a3630); box-shadow: 0 2px 2px rgba(0,0,0,.5); }
+
+/* Titre gravé dans la planche du haut */
+.carved { position: absolute; font: 700 58px/1 "Oswald"; letter-spacing: 3px; color: #4a2a16;
+  text-shadow: 0 2px 0 rgba(255,214,160,.28), 0 -2px 1px rgba(0,0,0,.55); }
+
+/* Onglets = flèches de direction en bois (actif : plaque émaillée crème) */
+.signs { position: absolute; left: 470px; top: 40px; display: flex; gap: 6px; align-items: center; }
+.sign { height: 62px; padding: 0 44px 0 24px; font: 700 28px/62px "Oswald"; letter-spacing: 1px; color: var(--stitch);
+  background: var(--wood-tex), linear-gradient(#6a3e22, #54301a); clip-path: polygon(0 0, 86% 0, 100% 50%, 86% 100%, 0 100%, 5% 50%);
+  filter: drop-shadow(0 3px 2px rgba(0,0,0,.5)); }
+.sign.on { color: var(--ink); background: var(--grain), linear-gradient(var(--paper-light), var(--paper)); height: 70px; line-height: 70px; }
+.sign.on::after { content: ""; }
+
+/* Plaque émaillée : face crème, bord épais sombre, éclat d'émail, 4 vis */
+.enamel { position: absolute; border-radius: 16px; background: var(--grain), radial-gradient(130% 120% at 30% 15%, #fffaf0, var(--paper) 60%, var(--paper-shade));
+  border: 7px solid var(--leather-dark); box-shadow: inset 0 0 0 3px var(--paper-light), inset 0 0 0 6px var(--leather), 0 6px 10px rgba(0,0,0,.45); }
+.enamel .screw { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #eee, #888 60%, #444); }
+.enamel .chip { position: absolute; width: 26px; height: 18px; background: #3b3b3b; border-radius: 40% 60% 50% 45%; opacity: .55; }
+
+/* Forfait : carton à trou de poinçon et bande dorée, punaisé */
+.pass { position: absolute; background: var(--grain), linear-gradient(#fffaf0, #f2e2bf); border-radius: 8px; box-shadow: 0 6px 10px rgba(0,0,0,.45); }
+.pass .stripe { position: absolute; left: 0; right: 0; height: 16px; background: repeating-linear-gradient(90deg, var(--gold-deep) 0 22px, var(--brass-light) 22px 30px); }
+.pass .hole { position: absolute; width: 22px; height: 22px; border-radius: 50%; background: #5a361f; box-shadow: inset 0 2px 3px rgba(0,0,0,.6); }
+.pin { position: absolute; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #e97a6e, var(--red) 55%, #5e1712); box-shadow: 0 3px 3px rgba(0,0,0,.5); }
+
+/* Étiquette de bagage suspendue par une ficelle */
+.tag { position: absolute; background: var(--grain), linear-gradient(#e9d3a2, #d7bb82); clip-path: polygon(14% 0, 100% 0, 100% 100%, 14% 100%, 0 50%); padding-left: 44px;
+  filter: drop-shadow(0 4px 3px rgba(0,0,0,.45)); }
+
+/* Tableau d'état (comme ceux des remontées) : nom peint, voyants, plaquette de valeur */
+.status { position: absolute; }
+.srow { display: grid; grid-template-columns: 230px 250px 1fr; align-items: center; height: 58px; border-bottom: 2px solid rgba(20,10,4,.45); }
+.sname { font: 700 28px "Builder"; color: var(--stitch); text-shadow: 0 2px 0 rgba(0,0,0,.4); }
+.lights { display: flex; gap: 4px; }
+.lights i { width: 20px; height: 26px; border-radius: 3px; background: #3a2214; box-shadow: inset 0 2px 3px rgba(0,0,0,.6); }
+.lights i.on { background: linear-gradient(#9fd18a, var(--level)); box-shadow: 0 0 6px rgba(140,210,120,.6); }
+.lights.gold i.on { background: linear-gradient(#ffe08a, var(--gold-deep)); box-shadow: 0 0 6px rgba(255,210,110,.6); }
+.lights.red i.on { background: linear-gradient(#f0a090, #c0473b); box-shadow: 0 0 6px rgba(240,120,100,.6); }
+.sval { justify-self: start; margin-left: 14px; padding: 2px 14px; border-radius: 6px; font: 26px "Merri"; color: var(--ink);
+  background: var(--paper); border: 3px solid var(--leather-dark); white-space: nowrap; }
+.sval small { font: 500 23px "Builder"; color: var(--gold-ink); }
+
+/* Ardoise du jour, cadre de bois, texte à la craie */
+.slate { position: absolute; border: 12px solid #7a4a2a; border-radius: 8px; box-shadow: 0 6px 12px rgba(0,0,0,.5), inset 0 0 30px rgba(0,0,0,.5);
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='c'><feTurbulence baseFrequency='.03' numOctaves='3' seed='2'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .07 0'/></filter><rect width='100%' height='100%' filter='url(%23c)'/></svg>"), #2d2a26; }
+.chalk { font-family: "Kalam"; color: #f3ead6; text-shadow: 0 0 1px rgba(255,255,255,.6); }
+
+.btnb { position: absolute; display: flex; align-items: center; gap: 14px; padding: 0 24px; height: 66px; border-radius: 8px;
+  font: 700 28px "Builder"; color: var(--ink); background: linear-gradient(135deg, var(--brass-light), var(--brass) 50%, var(--brass-dark)); border: 3px solid #4f3a14; box-shadow: 0 4px 6px rgba(0,0,0,.5); }
+.sel { outline: 4px solid var(--leather-dark); box-shadow: 0 0 0 10px rgba(255,210,122,.95), 0 8px 14px rgba(0,0,0,.45) !important; transform: scale(1.05); }
+
+.close { position: absolute; right: 40px; top: 40px; height: 62px; display: flex; align-items: center; gap: 12px; padding: 0 22px 0 12px;
+  border-radius: 8px; background: var(--wood-tex), #4a2a16; border: 3px solid #2c180d; font: 700 27px "Builder"; color: var(--stitch); box-shadow: 0 3px 4px rgba(0,0,0,.5); }
+.key { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 40px; padding: 0 8px; border-radius: 8px;
+  background: var(--paper-light); border: 2px solid var(--ink); border-bottom-width: 5px; font: 700 21px "Builder"; color: var(--ink); }
+.hints { position: absolute; left: 0; right: 0; bottom: 34px; display: flex; justify-content: center; gap: 46px; font: 500 27px "Builder"; color: var(--stitch); }
+.hints span { display: flex; align-items: center; gap: 12px; }
+.cursor { position: absolute; width: 34px; height: 46px; z-index: 50;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 23'><path d='M1 1 L1 19 L5.5 14.5 L8.5 21.5 L11.5 20 L8.5 13.5 L14.5 13.5 Z' fill='white' stroke='black' stroke-width='1.4' stroke-linejoin='round'/></svg>") no-repeat; }
+.in { position: absolute; }
+.txt { font: 500 27px/1.25 "Builder"; }
