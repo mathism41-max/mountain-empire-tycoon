@@ -15,9 +15,18 @@
 -- - Véhicule ("Vehicle") : à SkillArriveAt (heure serveur où il est garé), le véhicule quitte sa place (caché), réapparaît
 --   en fondu au départ de la voie (Config/SkillVisuals.Parking, SkillVisualRules.ParkingPath), roule jusqu'à sa place,
 --   hauteurs par rayon sur le Terrain ; collisions du dossier `Colliders` (Hull) coupées pendant le trajet ; garé : jusqu'à
---   Parking.SkiersShown figurants (modèles Characters) descendent au repère Door_1 et s'éloignent en fondu.
+--   Parking.SkiersShown figurants (modèles Characters) descendent au repère Door_1, font Parking.SkierStepStuds de côté
+--   puis marchent vers l'AVANT du véhicule (la station) le long de son flanc, et s'éloignent en fondu (2026-12-09 : ils
+--   ne traversent plus le véhicule voisin).
+-- - Lot 2 (docs/reports/import-arbre-lot2-2026-12-09.md) : "Drawer" (tiroir `*_Drawer_*` rentré le long de DrawerSlide
+--   puis ressorti vite), "Wheel" (volant `*_Wheel_*` autour de WheelAxis), "Stamp" (tampon `*_Stamp_*` levé le long de
+--   StampPivot puis frappé), "Drum" (tambour `*_Drum_*` autour de DrumAxis), "Flash" (`*_Flash_*` en Neon un instant,
+--   matière éteinte sinon). Rythmes : SkillVisualRules (DrawerIn, StampUp, FlashOn), décalés par objet.
+-- - Particules légères (budget PS5) sur les repères Smoke_*, Steam_*, Shine_* (ParticleEmitter, textures du moteur) et
+--   notes de musique sur Notes (BillboardGui « ♪ ») : créées à la première approche, actives seulement à moins de
+--   EFFECT_STUDS de la caméra et pour les MAX_EMITTERS repères les plus proches (vérifié chaque seconde).
 -- - Coupé au-delà de CULL_STUDS de la caméra (vérifié chaque seconde) ; « Mouvements réduits » : ni oscillation ni
---   rotation ni trajet (état final directement).
+--   rotation ni trajet (état final directement), ni notes qui montent.
 --
 -- API publique (client) :
 --   SkillVisualController.GetDebug(): { [string]: any }   -- objets suivis, animés, figurants (MET_Debug)
@@ -55,9 +64,27 @@ local SKIER_STAGGER = 0.35
 local SKIER_SECONDS = 4
 local SKIER_FADE = 1
 local GLOW_OFF = Enum.Material.SmoothPlastic
+-- Lot 2 :
+local WHEEL_TURNS_PER_SECOND = 1.2
+local DRUM_TURNS_PER_SECOND = 0.2
+local EFFECT_STUDS = 140 -- particules et notes : seulement plus près de la caméra
+local MAX_EMITTERS = 12 -- au plus, les repères les plus proches (budget PS5)
+local NOTE_SECONDS = 2.4 -- une note monte et s'efface
+local NOTE_RISE = 3 -- studs
+local SMOKE_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
+local SPARKLE_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 
 type Group = { parts: { BasePart }, rel: { CFrame }, angle: number? } -- angle : dernier appliqué (rien si inchangé)
 type Glow = { part: BasePart }
+-- Repère d'effet (lot 2) : `holder` = Attachment créée localement à la position du repère, axes du monde (Top = haut).
+type Effect = {
+	marker: Attachment,
+	kind: string, -- "Smoke" | "Steam" | "Shine" | "Notes" (SkillVisualRules.EffectOf)
+	holder: Attachment?,
+	emitter: ParticleEmitter?,
+	notes: { TextLabel }?,
+	on: boolean,
+}
 type Tracked = {
 	model: Model,
 	motion: string?,
@@ -77,8 +104,14 @@ type Tracked = {
 	yaw: number,
 	state: string, -- "Parked" | "Away" | "Driving"
 	skiersFor: number, -- SkillArriveAt dont les figurants sont déjà descendus
+	-- Lot 2 :
+	phase: number, -- décalage des rythmes (deux objets ne bougent pas ensemble)
+	effects: { Effect },
+	distance: number, -- studs de la caméra (dernier contrôle)
+	flashOn: boolean?, -- dernier état du flash appliqué
 }
-type Skier = { model: Model, parts: { BasePart }, from: CFrame, born: number }
+-- Figurant descendu d'un véhicule : `from` (Door_1 décalé), pas de côté `out` puis marche vers l'avant `fwd` (plats).
+type Skier = { model: Model, parts: { BasePart }, from: CFrame, out: Vector3, fwd: Vector3, born: number }
 
 local SkillVisualController = {}
 
@@ -133,6 +166,10 @@ local function scan(item: Tracked)
 				local parent = descendant.Parent
 				if parent and parent.Name == "Markers" then
 					item.markers[descendant.Name] = rest:ToObjectSpace(descendant.WorldCFrame)
+					local kind = SkillVisualRules.EffectOf(descendant.Name)
+					if kind then
+						table.insert(item.effects, { marker = descendant, kind = kind, on = false })
+					end
 				end
 			end
 		end
@@ -174,7 +211,13 @@ local function track(model: Instance)
 		yaw = if typeof(yaw) == "number" then yaw else 0,
 		state = "Parked",
 		skiersFor = 0,
+		phase = 0,
+		effects = {},
+		distance = math.huge,
+		flashOn = nil,
 	}
+	local restAt = item.rest.Position
+	item.phase = (restAt.X * 0.37 + restAt.Z * 0.61) % 11
 	local itemSlot = item.slot
 	if item.motion == "Vehicle" and itemSlot then
 		item.path = SkillVisualRules.ParkingPath(itemSlot, item.yaw)
@@ -198,9 +241,23 @@ local function track(model: Instance)
 	end)
 end
 
+local function dropEffects(item: Tracked)
+	for _, effect in item.effects do
+		local holder = effect.holder
+		if holder then
+			holder:Destroy()
+		end
+	end
+	table.clear(item.effects)
+end
+
 local function untrack(model: Instance)
 	if model:IsA("Model") then
+		local item = tracked[model]
 		tracked[model] = nil
+		if item then
+			dropEffects(item)
+		end
 	end
 end
 
@@ -301,6 +358,188 @@ local function stepCannon(item: Tracked, t: number)
 	end
 end
 
+-- ===== Mouvements du lot 2 =====
+
+-- Translation de `studs` le long du LookVector d'un repère relatif.
+local function alongLook(marker: CFrame, studs: number): CFrame
+	return CFrame.new(marker.LookVector * studs)
+end
+
+-- Tiroir de la caisse : rentré (vers l'arrière, contre le LookVector de DrawerSlide, tourné vers l'avant du meuble).
+local function stepDrawer(item: Tracked, t: number)
+	local marker = item.markers.DrawerSlide
+	if marker then
+		local d = SkillVisualRules.DrawerIn(t, item.phase)
+		moveGroup(item, item.groups.Drawer, alongLook(marker, -d), d)
+	end
+end
+
+local function stepStamp(item: Tracked, t: number)
+	local marker = item.markers.StampPivot
+	if marker then
+		local up = SkillVisualRules.StampUp(t, item.phase)
+		moveGroup(item, item.groups.Stamp, alongLook(marker, up), up)
+	end
+end
+
+local function spin(item: Tracked, markerName: string, groupName: string, t: number, turnsPerSecond: number)
+	local marker = item.markers[markerName]
+	if marker then
+		local angle = ((t + item.phase) * turnsPerSecond * 2 * math.pi) % (2 * math.pi)
+		moveGroup(item, item.groups[groupName], aroundLook(marker, angle), angle)
+	end
+end
+
+-- Flash de l'appareil photo : Neon pendant l'éclair, matière éteinte sinon (aucune lumière, relecture QA M2).
+local function stepFlash(item: Tracked, t: number, calm: boolean)
+	local group = item.groups.Flash
+	if group == nil then
+		return
+	end
+	local on = not calm and SkillVisualRules.FlashOn(t, item.phase)
+	if item.flashOn == on then
+		return
+	end
+	item.flashOn = on
+	for _, part in group.parts do
+		part.Material = if on then Enum.Material.Neon else GLOW_OFF
+	end
+end
+
+-- ===== Particules et notes (lot 2) =====
+
+local function newEmitter(kind: string): ParticleEmitter
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.EmissionDirection = Enum.NormalId.Top
+	emitter.LockedToPart = false
+	if kind == "Smoke" then
+		emitter.Texture = SMOKE_TEXTURE
+		emitter.Color = ColorSequence.new(Color3.fromRGB(205, 205, 200))
+		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 3) })
+		emitter.Transparency =
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 1) })
+		emitter.Lifetime = NumberRange.new(3, 4)
+		emitter.Rate = 2.5
+		emitter.Speed = NumberRange.new(2, 3)
+		emitter.SpreadAngle = Vector2.new(10, 10)
+		emitter.Acceleration = Vector3.new(0.6, 0.3, 0)
+		emitter.RotSpeed = NumberRange.new(-20, 20)
+	elseif kind == "Steam" then
+		emitter.Texture = SMOKE_TEXTURE
+		emitter.Color = ColorSequence.new(Color3.fromRGB(245, 245, 245))
+		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) })
+		emitter.Transparency =
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1) })
+		emitter.Lifetime = NumberRange.new(1.5, 2.2)
+		emitter.Rate = 1.5
+		emitter.Speed = NumberRange.new(0.8, 1.2)
+		emitter.SpreadAngle = Vector2.new(15, 15)
+		emitter.Acceleration = Vector3.new(0, 0.2, 0)
+	else -- "Shine" : étincelle rare, sur place
+		emitter.Texture = SPARKLE_TEXTURE
+		emitter.Color = ColorSequence.new(Color3.fromRGB(255, 244, 214))
+		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
+		emitter.Lifetime = NumberRange.new(0.6, 0.9)
+		emitter.Rate = 0.8
+		emitter.Speed = NumberRange.new(0, 0)
+		emitter.LightEmission = 1
+	end
+	return emitter
+end
+
+local function newNotes(holder: Attachment): { TextLabel }
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "MET_Notes"
+	gui.Size = UDim2.fromScale(1.6, 1.6)
+	gui.LightInfluence = 0
+	gui.MaxDistance = EFFECT_STUDS
+	gui.ResetOnSpawn = false
+	local labels: { TextLabel } = {}
+	for index, glyph in { "♪", "♫" } do
+		local label = Instance.new("TextLabel")
+		label.Name = `Note{index}`
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Text = glyph
+		label.TextScaled = true
+		label.TextColor3 = Color3.fromRGB(58, 48, 40)
+		label.TextTransparency = 1
+		label.Parent = gui
+		table.insert(labels, label)
+	end
+	gui.Parent = holder
+	return labels
+end
+
+-- Allume ou éteint un repère d'effet ; créé à la première demande (Attachment locale aux axes du monde).
+local function setEffect(effect: Effect, on: boolean)
+	if effect.on == on then
+		return
+	end
+	effect.on = on
+	if on and effect.holder == nil then
+		local parent = effect.marker.Parent
+		if parent == nil or not parent:IsA("BasePart") then
+			return
+		end
+		local holder = Instance.new("Attachment")
+		holder.Name = "MET_Effect"
+		holder.Parent = parent
+		holder.WorldCFrame = CFrame.new(effect.marker.WorldPosition)
+		effect.holder = holder
+		if effect.kind == "Notes" then
+			effect.notes = newNotes(holder)
+		else
+			local emitter = newEmitter(effect.kind)
+			emitter.Parent = holder
+			effect.emitter = emitter
+		end
+	end
+	local emitter = effect.emitter
+	if emitter then
+		emitter.Enabled = on
+	end
+	for _, label in effect.notes or {} do
+		label.TextTransparency = 1
+	end
+end
+
+-- Notes qui montent et s'effacent (chaque note décalée d'une demi-période).
+local function stepNotes(effect: Effect, t: number, phase: number)
+	local labels = effect.notes
+	if labels == nil or not effect.on then
+		return
+	end
+	for index, label in labels do
+		local u = ((t + phase + (index - 1) * NOTE_SECONDS / 2) % NOTE_SECONDS) / NOTE_SECONDS
+		label.Position = UDim2.fromScale(0.25 * math.sin(u * 2 * math.pi + index), -NOTE_RISE * u / 1.6)
+		label.TextTransparency = math.clamp(math.max(1 - u * 4, (u - 0.5) * 2), 0, 1)
+	end
+end
+
+-- Budget : seuls les MAX_EMITTERS repères les plus proches (à moins de EFFECT_STUDS) sont allumés.
+local function refreshEffects(calm: boolean)
+	local candidates: { Tracked } = {}
+	for _, item in tracked do
+		if #item.effects > 0 then
+			table.insert(candidates, item)
+		end
+	end
+	table.sort(candidates, function(a: Tracked, b: Tracked): boolean
+		return a.distance < b.distance
+	end)
+	local left = MAX_EMITTERS
+	for _, item in candidates do
+		for _, effect in item.effects do
+			local wanted = item.distance <= EFFECT_STUDS and left > 0 and not (calm and effect.kind == "Notes")
+			if wanted then
+				left -= 1
+			end
+			setEffect(effect, wanted)
+		end
+	end
+end
+
 -- ===== Véhicules =====
 
 local function setVisible(item: Tracked, transparency: number)
@@ -355,6 +594,15 @@ local function spawnSkiers(item: Tracked)
 		return
 	end
 	local start = item.rest * door
+	-- 2026-12-09 : pas de côté (vers l'extérieur de la porte) puis marche vers l'avant du véhicule (la station).
+	local outLook = start.LookVector
+	local out = Vector3.new(outLook.X, 0, outLook.Z)
+	local fwdLook = item.rest.LookVector
+	local fwd = Vector3.new(fwdLook.X, 0, fwdLook.Z)
+	if out.Magnitude < 1e-3 or fwd.Magnitude < 1e-3 then
+		return
+	end
+	out, fwd = out.Unit, fwd.Unit
 	for index = 1, PARKING.SkiersShown do
 		local asset = npcAsset(index)
 		if asset == nil then
@@ -374,14 +622,20 @@ local function spawnSkiers(item: Tracked)
 				descendant:Destroy()
 			end
 		end
+		-- Décalés le long du flanc (axe X du repère de la porte = le long du véhicule).
 		local side = ((index % 3) - 1) * 1.6
-		local from = start * CFrame.new(side, 0, 0) * CFrame.Angles(0, math.rad((index % 5 - 2) * 12), 0)
+		local at = (start * CFrame.new(side, 0, 0)).Position
+		local from = CFrame.lookAt(at, at + out)
 		model:PivotTo(from)
 		model.Parent = parent
-		table.insert(
-			skiers,
-			{ model = model, parts = parts, from = from, born = os.clock() + (index - 1) * SKIER_STAGGER }
-		)
+		table.insert(skiers, {
+			model = model,
+			parts = parts,
+			from = from,
+			out = out,
+			fwd = fwd,
+			born = os.clock() + (index - 1) * SKIER_STAGGER,
+		})
 	end
 end
 
@@ -401,7 +655,15 @@ local function stepSkiers()
 			for _, part in skier.parts do
 				part.LocalTransparencyModifier = fade
 			end
-			skier.model:PivotTo(skier.from * CFrame.new(0, 0, -PARKING.SkierWalkStuds * age / SKIER_SECONDS))
+			local stepStuds = PARKING.SkierStepStuds
+			local walked = (stepStuds + PARKING.SkierWalkStuds) * age / SKIER_SECONDS
+			local origin = skier.from.Position
+			local stepping = walked <= stepStuds
+			local at = if stepping
+				then origin + skier.out * walked
+				else origin + skier.out * stepStuds + skier.fwd * (walked - stepStuds)
+			local dir = if stepping then skier.out else skier.fwd
+			skier.model:PivotTo(CFrame.lookAt(at, at + dir))
 		end
 	end
 end
@@ -454,12 +716,15 @@ local function refreshNear()
 	for model, item in tracked do
 		if model.Parent == nil then
 			tracked[model] = nil
+			dropEffects(item)
 		else
 			-- Véhicules : distance à la voie aussi (ils roulent loin de leur place).
 			local reach = if item.motion == "Vehicle" then CULL_STUDS + 300 else CULL_STUDS
-			item.near = (item.rest.Position - eye).Magnitude <= reach
+			item.distance = (item.rest.Position - eye).Magnitude
+			item.near = item.distance <= reach
 		end
 	end
+	refreshEffects(reducedMotion())
 end
 
 local function step(dt: number)
@@ -482,6 +747,24 @@ local function step(dt: number)
 					stepBell(item, t)
 				elseif motion == "Cannon" then
 					stepCannon(item, t)
+				elseif motion == "Drawer" then
+					stepDrawer(item, t)
+				elseif motion == "Wheel" then
+					spin(item, "WheelAxis", "Wheel", t, WHEEL_TURNS_PER_SECOND)
+				elseif motion == "Stamp" then
+					stepStamp(item, t)
+				elseif motion == "Drum" then
+					spin(item, "DrumAxis", "Drum", t, DRUM_TURNS_PER_SECOND)
+				end
+			end
+			if motion == "Flash" then
+				stepFlash(item, t, calm)
+			end
+		end
+		if item.near and not calm then
+			for _, effect in item.effects do
+				if effect.kind == "Notes" then
+					stepNotes(effect, t, item.phase)
 				end
 			end
 		end
@@ -492,7 +775,7 @@ local function step(dt: number)
 end
 
 function SkillVisualController.GetDebug(): { [string]: any }
-	local count, near, driving = 0, 0, 0
+	local count, near, driving, effects, effectsOn = 0, 0, 0, 0, 0
 	for _, item in tracked do
 		count += 1
 		if item.near then
@@ -501,8 +784,21 @@ function SkillVisualController.GetDebug(): { [string]: any }
 		if item.state ~= "Parked" then
 			driving += 1
 		end
+		for _, effect in item.effects do
+			effects += 1
+			if effect.on then
+				effectsOn += 1
+			end
+		end
 	end
-	return { tracked = count, near = near, vehiclesMoving = driving, skiers = #skiers }
+	return {
+		tracked = count,
+		near = near,
+		vehiclesMoving = driving,
+		skiers = #skiers,
+		effects = effects, -- repères Smoke_ / Steam_ / Shine_ / Notes suivis (lot 2)
+		effectsOn = effectsOn, -- allumés (au plus MAX_EMITTERS)
+	}
 end
 
 function SkillVisualController.Init() end

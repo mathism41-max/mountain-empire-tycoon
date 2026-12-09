@@ -31,6 +31,13 @@
 -- Mouvements (client, `motion`) : "Lever" (levier qui bascule autour de LeverPivot + gyrophare), "Beacon" (gyrophare
 -- qui tourne), "Bell" (cloche qui oscille autour de BellPivot), "Cannon" (tête et hélice), "Vehicle" (arrivée animée
 -- jusqu'à sa place, skieurs à Door_1 ; `vehicle` = véhicule du groupe, Types/Refonte.GroupVehicle).
+-- Lot 2 (docs/reports/import-arbre-lot2-2026-12-09.md, 28 modèles `Tree/MET_Tree_*`) : "Drawer" (tiroir de la caisse
+-- rentré puis ressorti vite le long de DrawerSlide), "Wheel" (volant du moteur autour de WheelAxis), "Stamp" (tampon
+-- levé puis frappé le long de StampPivot), "Drum" (tambour du treuil autour de DrumAxis), "Flash" (éclair du flash de
+-- l'appareil photo, Neon un instant). Particules légères du client sur les repères Smoke_*, Steam_*, Shine_* et notes de
+-- musique sur Notes (coupées loin du joueur). `attach` : 2e modèle soudé (figurant P9 sur le repère Stand, plateau du
+-- serveur) ; `look` : figurant P9 À PIED (skis et bâtons retirés, abaissé de SoleHeight) et recoloré ; `ground` : effet
+-- au sol aligné sur la normale du relief (neige tassée, traces du matin, bosses).
 
 local Refonte = require(script.Parent.Parent.Types.Refonte)
 
@@ -53,7 +60,25 @@ export type Shape =
 	| "Beacon"
 	| "Mound"
 export type Lit = "Night" | "Lever"
-export type Motion = "Lever" | "Beacon" | "Bell" | "Cannon" | "Vehicle"
+export type Motion =
+	"Lever"
+	| "Beacon"
+	| "Bell"
+	| "Cannon"
+	| "Vehicle"
+	| "Drawer"
+	| "Wheel"
+	| "Stamp"
+	| "Drum"
+	| "Flash"
+
+-- Figurant P9 à pied (veste `Jacket`, couvre-chef `Helmet` ou `Beanie`) : couleurs posées à la pose (nil = celle du modèle).
+export type Look = { coat: Color3?, hat: Color3? }
+
+-- 2e modèle soudé à l'objet : pivot posé sur le repère `marker` du modèle principal (Attachment sous `Markers`) s'il
+-- existe, sinon en `at` (studs, repère du pivot ; aussi l'emprise des tests). Seulement avec le modèle de l'Art
+-- (jamais sur une forme provisoire) ; absent du jeu -> rien.
+export type Attach = { asset: string, marker: string?, at: Vector3 }
 
 export type Visual = {
 	model: string, -- identifiant stable (MET_Skill_*), attribut SkillModel
@@ -69,6 +94,9 @@ export type Visual = {
 	spacing: number?, -- "SlopeLine" : mètres entre deux objets
 	pole: number?, -- studs : poteau de bois sous l'objet (gyrophare de la dameuse)
 	onto: string?, -- obstacle que l'objet peut toucher (tests)
+	attach: Attach?, -- 2e modèle soudé (figurant, plateau)
+	look: Look?, -- figurants P9 de l'objet (modèle principal ou `attach`) à pied et recolorés
+	ground: boolean?, -- effet au sol : aligné sur la normale du relief (pose du serveur)
 }
 
 -- Pièce d'une forme provisoire (mètres ; `at` = centre de la pièce, pied au sol en y = 0) ; `glow` : pièce Neon.
@@ -81,7 +109,8 @@ export type ParkingConfig = {
 	SpeedMetersPerSecond: number, -- vitesse sur la voie
 	FadeSeconds: number, -- fondu d'apparition au départ
 	SkiersShown: number, -- skieurs montrés qui descendent à Door_1 (DEC-073 : environ 10, figurants courts)
-	SkierWalkStuds: number, -- distance parcourue par un figurant depuis Door_1, droit devant (vers l'extérieur)
+	SkierStepStuds: number, -- pas de côté depuis Door_1 (vers l'extérieur du véhicule) avant de tourner
+	SkierWalkStuds: number, -- marche ensuite vers l'AVANT du véhicule (vers la station), le long de son flanc
 	DoorClearStuds: number, -- espace libre exigé au-delà de cette marche (tests : aucun véhicule dans le couloir)
 }
 
@@ -100,6 +129,9 @@ local function v(
 		spacing: number?,
 		pole: number?,
 		onto: string?,
+		attach: Attach?,
+		look: Look?,
+		ground: boolean?,
 	}?
 ): Visual
 	return {
@@ -116,6 +148,9 @@ local function v(
 		spacing = if extra then extra.spacing else nil,
 		pole = if extra then extra.pole else nil,
 		onto = if extra then extra.onto else nil,
+		attach = if extra and extra.attach then table.freeze(extra.attach) else nil,
+		look = if extra and extra.look then table.freeze(extra.look) else nil,
+		ground = if extra then extra.ground else nil,
 	}
 end
 
@@ -143,6 +178,35 @@ local TREE = table.freeze({
 	MET_Skill_PIS06_CanonsAppoint = "Tree/MET_Tree_SnowCannon",
 	MET_Skill_PIS12_CanonsCrete = "Tree/MET_Tree_SnowCannon",
 	MET_Skill_PIS03_GyrophareDameuse = "Tree/MET_Tree_Beacon",
+	-- Lot 2 (docs/reports/import-arbre-lot2-2026-12-09.md, table « Emplacements -> modèles ») : le 28e modèle,
+	-- MET_Tree_WaiterTray, est le plateau soudé au serveur (SER_SB, `attach`).
+	MET_Skill_ACC04_CaissePieces = "Tree/MET_Tree_CashRegister",
+	MET_Skill_ACC05_ThermosThe = "Tree/MET_Tree_TeaThermos",
+	MET_Skill_ACC08_PresentoirForfaits = "Tree/MET_Tree_PassDisplay",
+	MET_Skill_REM01_PerchesRepeintes = "Tree/MET_Tree_PaintedPoles",
+	MET_Skill_REM02_HautParleur = "Tree/MET_Tree_Loudspeaker",
+	MET_Skill_REM04_BidonHuile = "Tree/MET_Tree_OilDrum",
+	MET_Skill_REM05_AbriFile = "Tree/MET_Tree_QueueShelter",
+	MET_Skill_REM06_MoteurRevise = "Tree/MET_Tree_LiftMotor",
+	MET_Skill_REM07_TechnicienPylone = "Tree/MET_Tree_ServicePlatform",
+	MET_Skill_REM08_PlansEmile = "Tree/MET_Tree_EmilePlans",
+	MET_Skill_REM09_EcranCommande = "Tree/MET_Tree_ControlDesk",
+	MET_Skill_REM10_CoussinsRouges = "Tree/MET_Tree_RedCushions",
+	MET_Skill_REM11_CaissesPieces = "Tree/MET_Tree_PartsCrates",
+	MET_Skill_REM13_ChemineeGare = "Tree/MET_Tree_StoveChimney",
+	MET_Skill_SER01_VapeurTasses = "Tree/MET_Tree_CocoaTable",
+	MET_Skill_SER04_Crepiere = "Tree/MET_Tree_CrepeStand",
+	MET_Skill_SER05_CasiersRanges = "Tree/MET_Tree_Lockers",
+	MET_Skill_SER06_Photographe = "Tree/MET_Tree_PhotoTripod",
+	MET_Skill_SER07_CamionLivraison = "Tree/MET_Tree_DeliveryTruck",
+	MET_Skill_SER08_EtagereCasques = "Tree/MET_Tree_HelmetShelf",
+	MET_Skill_SER11_TamponRemise = "Tree/MET_Tree_StampDesk",
+	MET_Skill_SER13_CarnetEmile = "Tree/MET_Tree_EmileNotebook",
+	MET_Skill_PIS02_NeigeTassee = "Tree/MET_Tree_PackedSnow",
+	MET_Skill_PIS07_EchappementDameuse = "Tree/MET_Tree_EngineHeater",
+	MET_Skill_PIS10_TracesMatin = "Tree/MET_Tree_GroomTracks",
+	MET_Skill_PIS11_TreuilDameuse = "Tree/MET_Tree_GroomerWinch",
+	MET_Skill_PIS13_ChampBosses = "Tree/MET_Tree_Moguls",
 })
 
 -- Décors déjà importés, réutilisés (kit phase 3 : tools/studio/ImportManifest.luau ; P9 : Characters).
@@ -161,6 +225,12 @@ local STAKES = "Signage/MET_Sign_Stakes_A"
 local QUEUE_BARRIER = "Lift/MET_Lift_QueueBarrier_A"
 local PATROL_HUT = "Buildings/MET_Building_PatrolHut_A"
 local PISTEUR = "Characters/MET_NPC_Expert_A" -- visiteur « expert » (veste coque) : pisteur en attendant les PNJ DEC-073
+-- Lot 2 : personnel joué par les figurants P9 (fiche import-arbre-lot2, « PNJ proposés »), à pied (`look`).
+local TOURIST = "Characters/MET_NPC_Tourist_A"
+local WAITER_TRAY = "Tree/MET_Tree_WaiterTray"
+local RED = Color3.fromHex("C8282E") -- rouge station (palette)
+local CREAM = Color3.fromHex("EDE3CF")
+local NIGHT_BLUE = Color3.fromHex("2B3A55")
 
 local function tree(model: string): string
 	return (TREE :: any)[model]
@@ -180,9 +250,19 @@ local VISUALS: { [string]: { Visual } } = {
 			vehicle = "ClubShuttle",
 		}),
 	},
-	ACC_04 = { v("MET_Skill_ACC04_CaissePieces", nil, F, 23.8, -58.0, 0, "Crate") },
-	ACC_05 = { v("MET_Skill_ACC05_ThermosThe", nil, F, 17.4, -66.0, 0, "Post") },
-	ACC_06 = { v("MET_Skill_ACC06_Saisonnier", nil, F, 21.3, -59.05, 0, "Person", { onto = "Counter" }) },
+	ACC_04 = {
+		v("MET_Skill_ACC04_CaissePieces", tree("MET_Skill_ACC04_CaissePieces"), F, 23.8, -58.0, 0, "Crate", {
+			motion = "Drawer",
+		}),
+	},
+	ACC_05 = { v("MET_Skill_ACC05_ThermosThe", tree("MET_Skill_ACC05_ThermosThe"), F, 17.4, -66.0, 0, "Post") },
+	-- Saisonnier : figurant touriste à pied, doudoune rouge station, bonnet crème, derrière le comptoir à côté de Léa.
+	ACC_06 = {
+		v("MET_Skill_ACC06_Saisonnier", TOURIST, F, 21.3, -59.05, 0, "Person", {
+			onto = "Counter",
+			look = { coat = RED, hat = CREAM },
+		}),
+	},
 	ACC_SA = {
 		v("MET_Skill_ACCSA_AutocarBleu", tree("MET_Skill_ACCSA_AutocarBleu"), F, -53, -102, 12, "Bus", {
 			motion = "Vehicle",
@@ -190,7 +270,9 @@ local VISUALS: { [string]: { Visual } } = {
 		}),
 	},
 	ACC_07 = { v("MET_Skill_ACC07_PanneauxRoute", SIGN_BLUE, F, 1.6, -96.1, 10, "Sign") },
-	ACC_08 = { v("MET_Skill_ACC08_PresentoirForfaits", nil, F, 16.2, -58.0, 0, "Crate") },
+	ACC_08 = {
+		v("MET_Skill_ACC08_PresentoirForfaits", tree("MET_Skill_ACC08_PresentoirForfaits"), F, 16.2, -58.0, 0, "Crate"),
+	},
 	-- 2026-12-09 : (-69 ; -104) -> (-60 ; -89). L'ancienne place était DANS l'annexe de l'hôtel niv. 2 sur Hotel_A
 	-- (V1Look.HotelL2 : x -84,8 à -65,6, z -107,2 à -92,8) ; ici, devant le parking (façade vers les cars), hors des
 	-- annexes de l'école et de l'hôtel.
@@ -224,20 +306,45 @@ local VISUALS: { [string]: { Visual } } = {
 	},
 	-- ===== Remontées (au pied de chaque remontée posée ; socle de la gare : 4,8 m téléski, 6,4 m télésiège ; file
 	-- derrière la gare ; plaques du téléski à x local -7 à -15, z local -4) =====
-	REM_01 = { v("MET_Skill_REM01_PerchesRepeintes", nil, L, -3.9, 1.5, 0, "Post") },
-	REM_02 = { v("MET_Skill_REM02_HautParleur", nil, L, 2.4, -7.5, 0, "Post") },
+	-- Lot 2 (emprises plus grandes que les formes provisoires) : REM_01 (-3,9 ; 1,5) -> (-4,1 ; 2,2), REM_02 (2,4 ; -7,5)
+	-- -> (3,9 ; -6,2) tourné vers la file (il était SOUS l'abri de la file), REM_06 x -4,2 -> -4,6, REM_10 (-5,6 ; 2,6) ->
+	-- (-5,4 ; 4,0), REM_13 (4,0 ; 2,2) -> (3,9 ; 2,2) dos à la gare (le poêle touchait le socle du télésiège, 6,4 m).
+	REM_01 = {
+		v("MET_Skill_REM01_PerchesRepeintes", tree("MET_Skill_REM01_PerchesRepeintes"), L, -4.1, 2.2, 0, "Post"),
+	},
+	REM_02 = { v("MET_Skill_REM02_HautParleur", tree("MET_Skill_REM02_HautParleur"), L, 3.9, -6.2, 6, "Post") },
 	REM_03 = { v("MET_Skill_REM03_PisteurDepart", PISTEUR, L, -2.5, -4.6, 18, "Person") },
-	REM_04 = { v("MET_Skill_REM04_BidonHuile", nil, L, -4.2, -6.2, 0, "Crate") },
-	REM_05 = { v("MET_Skill_REM05_AbriFile", nil, L, 0, -9, 0, "Shelter", { onto = "LiftQueue" }) },
-	REM_06 = { v("MET_Skill_REM06_MoteurRevise", nil, L, -4.2, -1.0, 0, "Crate") },
+	REM_04 = { v("MET_Skill_REM04_BidonHuile", tree("MET_Skill_REM04_BidonHuile"), L, -4.2, -6.2, 0, "Crate") },
+	-- Abri AU-DESSUS de la file (faîtage le long de la ligne) ; lanterne Neon la nuit.
+	REM_05 = {
+		v("MET_Skill_REM05_AbriFile", tree("MET_Skill_REM05_AbriFile"), L, 0, -9, 0, "Shelter", {
+			onto = "LiftQueue",
+			lit = "Night",
+		}),
+	},
+	REM_06 = {
+		v("MET_Skill_REM06_MoteurRevise", tree("MET_Skill_REM06_MoteurRevise"), L, -4.6, -1.0, 0, "Crate", {
+			motion = "Wheel",
+		}),
+	},
 	REM_SA = { v("MET_Skill_REMSA_PanneauFiles", DIRECTIONS, L, 5.5, -8.5, 6, "Sign") },
-	REM_07 = { v("MET_Skill_REM07_TechnicienPylone", nil, L, 4.2, 10, 6, "Person") },
-	REM_08 = { v("MET_Skill_REM08_PlansEmile", nil, L, 4.2, -1.0, 6, "Sign") },
-	REM_09 = { v("MET_Skill_REM09_EcranCommande", nil, L, -4.0, -2.4, 0, "Post", { lit = "Night" }) },
-	REM_10 = { v("MET_Skill_REM10_CoussinsRouges", nil, L, -5.6, 2.6, 0, "Crate") },
-	REM_11 = { v("MET_Skill_REM11_CaissesPieces", nil, L, -5.6, 0.8, 0, "Crate") },
+	-- Technicien : figurant expert à pied sur le plancher de la plateforme (repère Stand, regard vers la ligne).
+	REM_07 = {
+		v("MET_Skill_REM07_TechnicienPylone", tree("MET_Skill_REM07_TechnicienPylone"), L, 4.2, 10, 6, "Person", {
+			attach = { asset = PISTEUR, marker = "Stand", at = Vector3.new(0, 6.9, -0.2) },
+			look = {},
+		}),
+	},
+	REM_08 = { v("MET_Skill_REM08_PlansEmile", tree("MET_Skill_REM08_PlansEmile"), L, 4.2, -1.0, 6, "Sign") },
+	REM_09 = {
+		v("MET_Skill_REM09_EcranCommande", tree("MET_Skill_REM09_EcranCommande"), L, -4.0, -2.4, 0, "Post", {
+			lit = "Night",
+		}),
+	},
+	REM_10 = { v("MET_Skill_REM10_CoussinsRouges", tree("MET_Skill_REM10_CoussinsRouges"), L, -5.4, 4.0, 0, "Crate") },
+	REM_11 = { v("MET_Skill_REM11_CaissesPieces", tree("MET_Skill_REM11_CaissesPieces"), L, -5.6, 0.8, 0, "Crate") },
 	REM_12 = { v("MET_Skill_REM12_CabaneMecaniciens", PATROL_HUT, L, -9, 4.5, 18, "Kiosk") },
-	REM_13 = { v("MET_Skill_REM13_ChemineeGare", nil, L, 4.0, 2.2, 0, "Post") },
+	REM_13 = { v("MET_Skill_REM13_ChemineeGare", tree("MET_Skill_REM13_ChemineeGare"), L, 3.9, 2.2, 18, "Post") },
 	REM_14 = { v("MET_Skill_REM14_RatelierPieces", SKI_RACK, L, -6.5, -8.5, 0, "Fence") },
 	REM_SB = {
 		v("MET_Skill_REMSB_LevierRouge", tree("MET_Skill_REMSB_LevierRouge"), L, 3.8, -4.2, 18, "Lever", {
@@ -251,33 +358,73 @@ local VISUALS: { [string]: { Visual } } = {
 	},
 	-- ===== Restauration (buvette 60 ; -70, façade -Z en z -73,2, file en x = 60 ; plaques x 63,4 à 74,6, z -78,4 à
 	-- -75,2 ; coin détente z -62 ; location -5 ; -45, file en x = -5 ; boutique 0 ; -25) =====
-	SER_01 = { v("MET_Skill_SER01_VapeurTasses", nil, F, 56.5, -74.2, 0, "Post") },
+	SER_01 = { v("MET_Skill_SER01_VapeurTasses", tree("MET_Skill_SER01_VapeurTasses"), F, 56.5, -74.2, 0, "Post") },
 	SER_02 = { v("MET_Skill_SER02_RatelierSkis", SKI_RACK, F, -15, -52.5, 0, "Fence") },
 	SER_03 = {
 		v("MET_Skill_SER03_TerrasseParasols", PARASOL, F, 66, -82.5, 0, "Table"),
 		v("MET_Skill_SER03_TerrasseParasols", PARASOL, F, 71, -82.5, 0, "Table"),
 	},
-	SER_04 = { v("MET_Skill_SER04_Crepiere", nil, F, 63.5, -74.2, 0, "Crate") },
-	SER_05 = { v("MET_Skill_SER05_CasiersRanges", nil, F, 4.5, -23, 0, "Crate") },
-	SER_06 = { v("MET_Skill_SER06_Photographe", nil, F, -4.5, -23, 0, "Person") },
+	SER_04 = { v("MET_Skill_SER04_Crepiere", tree("MET_Skill_SER04_Crepiere"), F, 63.5, -74.2, 0, "Crate") },
+	-- Lot 2 : x 4,5 -> 4,7 (casiers à 0,3 m de la boutique Shop_1).
+	SER_05 = { v("MET_Skill_SER05_CasiersRanges", tree("MET_Skill_SER05_CasiersRanges"), F, 4.7, -23, 0, "Crate") },
+	-- Photographe : figurant touriste à pied, doudoune bleu nuit, derrière l'appareil (repère Stand) ; flash qui éclaire.
+	SER_06 = {
+		v("MET_Skill_SER06_Photographe", tree("MET_Skill_SER06_Photographe"), F, -4.5, -23, 0, "Person", {
+			motion = "Flash",
+			attach = { asset = TOURIST, marker = "Stand", at = Vector3.new(0, 0, 1.7) },
+			look = { coat = NIGHT_BLUE },
+		}),
+	},
 	SER_SA = { v("MET_Skill_SERSA_ArdoisePlat", tree("MET_Skill_SERSA_ArdoisePlat"), F, 54, -74.5, 0, "Sign") },
-	SER_07 = { v("MET_Skill_SER07_CamionLivraison", nil, F, 84, -72, 0, "Vehicle") },
-	SER_08 = { v("MET_Skill_SER08_EtagereCasques", nil, F, -13, -49, 0, "Crate") },
+	SER_07 = {
+		v("MET_Skill_SER07_CamionLivraison", tree("MET_Skill_SER07_CamionLivraison"), F, 84, -72, 0, "Vehicle", {
+			lit = "Night",
+		}),
+	},
+	SER_08 = { v("MET_Skill_SER08_EtagereCasques", tree("MET_Skill_SER08_EtagereCasques"), F, -13, -49, 0, "Crate") },
 	SER_09 = {
 		v("MET_Skill_SER09_ChaudronVinChaud", tree("MET_Skill_SER09_ChaudronVinChaud"), F, 52, -79, 0, "Crate", {
 			lit = "Night",
 		}),
 	},
 	SER_10 = { v("MET_Skill_SER10_BancBraises", BENCH, F, 76.5, -82.5, 0, "Bench") },
-	SER_11 = { v("MET_Skill_SER11_TamponRemise", nil, F, 66.5, -73.9, 0, "Crate") },
+	SER_11 = {
+		v("MET_Skill_SER11_TamponRemise", tree("MET_Skill_SER11_TamponRemise"), F, 66.5, -73.9, 0, "Crate", {
+			motion = "Stamp",
+		}),
+	},
 	SER_12 = { v("MET_Skill_SER12_LanternesLuge", LAMP, F, 80.5, -62.5, 0, "Lamp", { lit = "Night" }) },
-	SER_13 = { v("MET_Skill_SER13_CarnetEmile", nil, F, 66.3, -70.5, 0, "Crate") },
+	SER_13 = {
+		v("MET_Skill_SER13_CarnetEmile", tree("MET_Skill_SER13_CarnetEmile"), F, 66.3, -70.5, 0, "Crate", {
+			lit = "Night",
+		}),
+	},
 	SER_14 = { v("MET_Skill_SER14_PalettesCaisses", WOODPILE, F, 61, -64.5, 0, "Crate") },
-	SER_SB = { v("MET_Skill_SERSB_ServeurPlateau", nil, F, 68.5, -81, 0, "Person") },
+	-- Serveur : figurant touriste à pied (doudoune crème, bonnet rouge), plateau soudé devant lui (repère Grip à 3,3
+	-- studs du sol, 0,9 stud devant le pivot ; fiche : pas de bras séparés, plateau « à la taille »).
+	SER_SB = {
+		v("MET_Skill_SERSB_ServeurPlateau", TOURIST, F, 68.5, -81, 0, "Person", {
+			attach = { asset = WAITER_TRAY, at = Vector3.new(0, 3.3, -0.9) },
+			look = { coat = CREAM, hat = RED },
+		}),
+	},
 	-- ===== Pistes (le long de la 1re piste : z = mètres depuis le haut ; lampadaires à l'ouest, x = -11, tous les 40 m
 	-- depuis 20 m : les objets sont à 40, 80, 120... m, entre deux lampadaires) ; garage de la dameuse (-40 ; -40) =====
 	PIS_01 = { v("MET_Skill_PIS01_JalonsOrange", MARKER, S, 10.5, 160, 6, "Post") },
-	PIS_02 = { v("MET_Skill_PIS02_NeigeTassee", nil, S, 10.5, 120, 6, "Post") },
+	-- Lot 2 : effets au sol (avant = aval, alignés sur le relief) au BORD de la piste (la plaque de 4 × 6 m ne touche
+	-- pas la piste verte) : PIS_02 (10,5 ; 120, cran 6) -> (12,5 ; 140, cran 0), loin du coude du tracé conseillé.
+	PIS_02 = {
+		v(
+			"MET_Skill_PIS02_NeigeTassee",
+			tree("MET_Skill_PIS02_NeigeTassee"),
+			S,
+			12.5,
+			140,
+			0,
+			"Post",
+			{ ground = true }
+		),
+	},
 	PIS_03 = {
 		v("MET_Skill_PIS03_GyrophareDameuse", tree("MET_Skill_PIS03_GyrophareDameuse"), F, -34, -35, 0, "Beacon", {
 			lit = "Night",
@@ -300,17 +447,48 @@ local VISUALS: { [string]: { Visual } } = {
 			motion = "Cannon",
 		}),
 	},
-	PIS_07 = { v("MET_Skill_PIS07_EchappementDameuse", nil, F, -46.3, -40, 0, "Post") },
+	-- Préchauffeur : gaine (avant) tournée vers la dameuse garée (+X) ; x -46,3 -> -46,6.
+	PIS_07 = {
+		v("MET_Skill_PIS07_EchappementDameuse", tree("MET_Skill_PIS07_EchappementDameuse"), F, -46.6, -40, 18, "Post"),
+	},
 	PIS_08 = { v("MET_Skill_PIS08_JalonsEcartes", STAKES, S, 10.5, 200, 6, "Post") },
 	PIS_09 = { v("MET_Skill_PIS09_TableOrientation", tree("MET_Skill_PIS09_TableOrientation"), S, 0, -12, 0, "Table") },
-	PIS_10 = { v("MET_Skill_PIS10_TracesMatin", nil, S, 12, 80, 6, "Mound") },
-	PIS_11 = { v("MET_Skill_PIS11_TreuilDameuse", nil, F, -46.5, -44, 0, "Crate") },
+	-- Traces du matin : (12 ; 80, cran 6) -> (12,5 ; 80, cran 0) : bande de 4 × 6,4 m le long de la pente.
+	PIS_10 = {
+		v(
+			"MET_Skill_PIS10_TracesMatin",
+			tree("MET_Skill_PIS10_TracesMatin"),
+			S,
+			12.5,
+			80,
+			0,
+			"Mound",
+			{ ground = true }
+		),
+	},
+	PIS_11 = {
+		v("MET_Skill_PIS11_TreuilDameuse", tree("MET_Skill_PIS11_TreuilDameuse"), F, -46.5, -44, 0, "Crate", {
+			motion = "Drum",
+		}),
+	},
 	PIS_12 = {
 		v("MET_Skill_PIS12_CanonsCrete", tree("MET_Skill_PIS12_CanonsCrete"), S, 12, 40, 6, "Cannon", {
 			motion = "Cannon",
 		}),
 	},
-	PIS_13 = { v("MET_Skill_PIS13_ChampBosses", nil, S, -13, 200, 18, "Mound") },
+	PIS_13 = {
+		-- Lot 2 : cran 18 -> 0 (rangées de bosses dans le sens de la pente, avant = aval).
+		v(
+			"MET_Skill_PIS13_ChampBosses",
+			tree("MET_Skill_PIS13_ChampBosses"),
+			S,
+			-13,
+			200,
+			0,
+			"Mound",
+			{ ground = true }
+		),
+	},
 	PIS_14 = { v("MET_Skill_PIS14_PisteurSecouriste", PISTEUR, S, -11.5, 280, 18, "Person") },
 	PIS_SB = {
 		v(
@@ -362,6 +540,37 @@ local ASSET_SIZES: { [string]: Vector3 } = {
 	[QUEUE_BARRIER] = Vector3.new(8.29, 3.14, 1.14),
 	[PATROL_HUT] = Vector3.new(14.14, 19.94, 12.9),
 	[PISTEUR] = Vector3.new(2.6, 5.7, 5), -- skis compris (fiche npc_expert : 2,6 de large, skis ≈ 5 studs)
+	-- Touriste : seulement À PIED ici (skis retirés, `look`) : 3,03 de large (Art Bible §P9), ≈ 2 studs de profondeur.
+	[TOURIST] = Vector3.new(3.03, 5.69, 2),
+	-- Lot 2 (fiche import-arbre-lot2-2026-12-09, « Synthèse »).
+	["Tree/MET_Tree_CashRegister"] = Vector3.new(3.5, 5.1, 2.7),
+	["Tree/MET_Tree_TeaThermos"] = Vector3.new(2, 4.98, 2),
+	["Tree/MET_Tree_PassDisplay"] = Vector3.new(2.2, 5.4, 1.4),
+	["Tree/MET_Tree_PaintedPoles"] = Vector3.new(3.6, 8.58, 2.18),
+	["Tree/MET_Tree_Loudspeaker"] = Vector3.new(4.24, 9.18, 3.38),
+	["Tree/MET_Tree_OilDrum"] = Vector3.new(3.6, 4.03, 3.2),
+	["Tree/MET_Tree_QueueShelter"] = Vector3.new(14.99, 13.32, 10.6),
+	["Tree/MET_Tree_LiftMotor"] = Vector3.new(5.9, 2.97, 4.13),
+	["Tree/MET_Tree_ServicePlatform"] = Vector3.new(5.13, 9.4, 7.6),
+	["Tree/MET_Tree_EmilePlans"] = Vector3.new(4.9, 7.2, 1.8),
+	["Tree/MET_Tree_ControlDesk"] = Vector3.new(2.5, 5.41, 1.9),
+	["Tree/MET_Tree_RedCushions"] = Vector3.new(4.12, 2.96, 3.2),
+	["Tree/MET_Tree_PartsCrates"] = Vector3.new(4.72, 2.76, 3.4),
+	["Tree/MET_Tree_StoveChimney"] = Vector3.new(5.42, 13.04, 2.1),
+	["Tree/MET_Tree_CocoaTable"] = Vector3.new(2.7, 3.98, 2.7),
+	["Tree/MET_Tree_CrepeStand"] = Vector3.new(6, 9.05, 3.58),
+	["Tree/MET_Tree_Lockers"] = Vector3.new(5.9, 6.93, 2.55),
+	["Tree/MET_Tree_PhotoTripod"] = Vector3.new(2.54, 6.55, 2.8),
+	["Tree/MET_Tree_DeliveryTruck"] = Vector3.new(7.92, 7.4, 17.24),
+	["Tree/MET_Tree_HelmetShelf"] = Vector3.new(6.3, 6.33, 2),
+	["Tree/MET_Tree_StampDesk"] = Vector3.new(2.6, 4.11, 1.83),
+	["Tree/MET_Tree_EmileNotebook"] = Vector3.new(3.29, 4.16, 1.83),
+	[WAITER_TRAY] = Vector3.new(1.6, 0.49, 1.6),
+	["Tree/MET_Tree_PackedSnow"] = Vector3.new(10.08, 0.09, 14.84),
+	["Tree/MET_Tree_GroomTracks"] = Vector3.new(10, 0.32, 16),
+	["Tree/MET_Tree_Moguls"] = Vector3.new(13.09, 1.1, 13.4),
+	["Tree/MET_Tree_EngineHeater"] = Vector3.new(3.13, 5.78, 6),
+	["Tree/MET_Tree_GroomerWinch"] = Vector3.new(4.13, 4.29, 5.7),
 }
 
 local function p(w: number, h: number, d: number, x: number, y: number, z: number, tone: string, glow: boolean?): Piece
@@ -407,11 +616,20 @@ end
 
 local PARKING: ParkingConfig = table.freeze({
 	LaneZ = -118,
-	StartX = -150,
+	-- 2026-12-09 : -150 -> -110. L'annexe de l'école niv. 2 sur School_B (x -138 à -122, z -122,6 à -111,4) est SUR la
+	-- voie : les véhicules apparaissent (en fondu, derrière l'hôtel du site A) APRÈS elle, quels que soient les sites et
+	-- les niveaux (tests/unit/SkillVisuals.spec : 0 obstacle, toutes les annexes comprises ; car de 16 m : arrière à
+	-- x -118, 4 m de l'annexe).
+	StartX = -110,
 	TurnRadius = 6,
-	SpeedMetersPerSecond = 9, -- ≈ 32 km/h : le car d'Émile (15 s, EmileBus.DelaySeconds) arrive avec son groupe
+	-- ≈ 32 km/h : trajet de 6,5 à 9,6 s (< 15 s, EmileBus.DelaySeconds) ; le serveur fait partir le car d'Émile à
+	-- BellArrivesAt moins la durée du trajet, il arrive donc avec son groupe.
+	SpeedMetersPerSecond = 9,
 	FadeSeconds = 1,
 	SkiersShown = 8,
+	-- 2026-12-09 : les skieurs ne traversent plus le véhicule voisin (portes côté -X, vers le voisin) : 2 studs de côté,
+	-- puis marche vers l'avant du véhicule (la station) le long de son flanc.
+	SkierStepStuds = 2,
 	SkierWalkStuds = 9,
 	DoorClearStuds = 4, -- Play du 2026-12-09 : au moins 4 studs libres pour les skieurs du car d'Émile
 })

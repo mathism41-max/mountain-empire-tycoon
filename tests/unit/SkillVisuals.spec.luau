@@ -233,6 +233,46 @@ local EXPECTED_TREE = {
 	MET_Skill_PIS09_TableOrientation = "MET_Tree_ViewTable",
 }
 
+-- Lot 2 (docs/reports/import-arbre-lot2-2026-12-09.md, table « Emplacements -> modèles ») : 27 objets + le plateau
+-- du serveur (`attach` de SER_SB) = 28 modèles.
+local EXPECTED_LOT2 = {
+	MET_Skill_ACC04_CaissePieces = "MET_Tree_CashRegister",
+	MET_Skill_ACC05_ThermosThe = "MET_Tree_TeaThermos",
+	MET_Skill_ACC08_PresentoirForfaits = "MET_Tree_PassDisplay",
+	MET_Skill_REM01_PerchesRepeintes = "MET_Tree_PaintedPoles",
+	MET_Skill_REM02_HautParleur = "MET_Tree_Loudspeaker",
+	MET_Skill_REM04_BidonHuile = "MET_Tree_OilDrum",
+	MET_Skill_REM05_AbriFile = "MET_Tree_QueueShelter",
+	MET_Skill_REM06_MoteurRevise = "MET_Tree_LiftMotor",
+	MET_Skill_REM07_TechnicienPylone = "MET_Tree_ServicePlatform",
+	MET_Skill_REM08_PlansEmile = "MET_Tree_EmilePlans",
+	MET_Skill_REM09_EcranCommande = "MET_Tree_ControlDesk",
+	MET_Skill_REM10_CoussinsRouges = "MET_Tree_RedCushions",
+	MET_Skill_REM11_CaissesPieces = "MET_Tree_PartsCrates",
+	MET_Skill_REM13_ChemineeGare = "MET_Tree_StoveChimney",
+	MET_Skill_SER01_VapeurTasses = "MET_Tree_CocoaTable",
+	MET_Skill_SER04_Crepiere = "MET_Tree_CrepeStand",
+	MET_Skill_SER05_CasiersRanges = "MET_Tree_Lockers",
+	MET_Skill_SER06_Photographe = "MET_Tree_PhotoTripod",
+	MET_Skill_SER07_CamionLivraison = "MET_Tree_DeliveryTruck",
+	MET_Skill_SER08_EtagereCasques = "MET_Tree_HelmetShelf",
+	MET_Skill_SER11_TamponRemise = "MET_Tree_StampDesk",
+	MET_Skill_SER13_CarnetEmile = "MET_Tree_EmileNotebook",
+	MET_Skill_PIS02_NeigeTassee = "MET_Tree_PackedSnow",
+	MET_Skill_PIS07_EchappementDameuse = "MET_Tree_EngineHeater",
+	MET_Skill_PIS10_TracesMatin = "MET_Tree_GroomTracks",
+	MET_Skill_PIS11_TreuilDameuse = "MET_Tree_GroomerWinch",
+	MET_Skill_PIS13_ChampBosses = "MET_Tree_Moguls",
+}
+
+-- Repères Door_1 des véhicules (studs, fiche import-arbre-lot1 : côté +X du modèle, tourné vers +X).
+local DOORS: { [string]: Vector2 } = {
+	ClubShuttle = Vector2.new(5.1, -2.4), -- MET_Tree_Minibus
+	WeekendBus = Vector2.new(5.9, -17.95), -- MET_Tree_Coach
+	TrainShuttle = Vector2.new(5.8, -14.55), -- MET_Tree_ShuttleBus
+	EmileBus = Vector2.new(5.5, -6.3), -- MET_Tree_EmileBus
+}
+
 return function(test: TestKit.TestFn)
 	test("objets visibles : les 14 modèles de l'arbre branchés par la table explicite, sans renommage", function()
 		local found = 0
@@ -250,6 +290,116 @@ return function(test: TestKit.TestFn)
 		for model, name in EXPECTED_TREE do
 			Equal(SkillVisuals.TreeAssets[model], `Tree/{name}`, model)
 		end
+	end)
+
+	test("objets visibles, lot 2 : 28 modèles branchés, personnel joué par les figurants P9 à pied", function()
+		local byModel: { [string]: Visual } = {}
+		for _, list in SkillVisuals.Visuals do
+			for _, visual in list do
+				byModel[visual.model] = visual
+			end
+		end
+		local count = 0
+		for model, name in EXPECTED_LOT2 do
+			local visual = byModel[model]
+			assert(visual, model)
+			Equal(visual.asset, `Tree/{name}`, model)
+			Equal(SkillVisuals.TreeAssets[model], `Tree/{name}`, model)
+			True(SkillVisuals.AssetSizes[`Tree/{name}`] ~= nil, `taille de {name}`)
+			count += 1
+		end
+		Equal(count, 27)
+		-- Les 4 personnages proposés : saisonnier et serveur (touriste), technicien (expert sur Stand), photographe
+		-- (touriste sur Stand) ; tous à pied (`look`).
+		local saison = byModel.MET_Skill_ACC06_Saisonnier
+		Equal(saison.asset, "Characters/MET_NPC_Tourist_A")
+		True(saison.look ~= nil and saison.look.coat ~= nil, "saisonnier recoloré")
+		Equal(saison.onto, "Counter")
+		local waiter = byModel.MET_Skill_SERSB_ServeurPlateau
+		Equal(waiter.asset, "Characters/MET_NPC_Tourist_A")
+		local tray = waiter.attach
+		assert(tray, "plateau du serveur")
+		Equal(tray.asset, "Tree/MET_Tree_WaiterTray", "28e modèle")
+		Near(tray.at.Y, 3.3, 1e-9, "plateau à 3,3 studs du sol")
+		Near(tray.at.Z, -0.9, 1e-9, "0,9 stud devant le pivot")
+		True(waiter.look ~= nil)
+		local tech = byModel.MET_Skill_REM07_TechnicienPylone
+		local techFigure = tech.attach
+		assert(techFigure, "technicien")
+		True(tech.look ~= nil, "technicien à pied")
+		Equal(techFigure.asset, "Characters/MET_NPC_Expert_A")
+		Equal(techFigure.marker, "Stand")
+		local photo = byModel.MET_Skill_SER06_Photographe
+		local photoFigure = photo.attach
+		assert(photoFigure, "photographe")
+		True(photo.look ~= nil, "photographe à pied")
+		Equal(photoFigure.asset, "Characters/MET_NPC_Tourist_A")
+		Equal(photoFigure.marker, "Stand")
+		Equal(photo.motion, "Flash")
+		-- Mouvements du lot 2 sur les bons objets ; effets au sol alignés sur le relief, le long de la piste seulement.
+		Equal(byModel.MET_Skill_ACC04_CaissePieces.motion, "Drawer")
+		Equal(byModel.MET_Skill_REM06_MoteurRevise.motion, "Wheel")
+		Equal(byModel.MET_Skill_SER11_TamponRemise.motion, "Stamp")
+		Equal(byModel.MET_Skill_PIS11_TreuilDameuse.motion, "Drum")
+		for _, model in { "MET_Skill_PIS02_NeigeTassee", "MET_Skill_PIS10_TracesMatin", "MET_Skill_PIS13_ChampBosses" } do
+			Equal(byModel[model].ground, true, model)
+			Equal(byModel[model].anchor, "SlopeAt", model)
+			Equal(byModel[model].rot, 0, `{model} : avant = aval`)
+		end
+		-- Les tailles des modèles soudés sont connues (emprises) ; toute pièce animée a son groupe.
+		for _, visual in byModel do
+			local attach = visual.attach
+			if attach then
+				True(SkillVisuals.AssetSizes[attach.asset] ~= nil, `{visual.model} : taille de {attach.asset}`)
+				True(visual.asset ~= nil, `{visual.model} : un modèle soudé demande un modèle principal`)
+			end
+		end
+		Equal(SkillVisualRules.GroupOf("MET_Tree_CashRegister_Drawer_WoodLight"), "Drawer")
+		Equal(SkillVisualRules.GroupOf("MET_Tree_LiftMotor_Wheel_Iron"), "Wheel")
+		Equal(SkillVisualRules.GroupOf("MET_Tree_StampDesk_Stamp_Iron"), "Stamp")
+		Nil(SkillVisualRules.GroupOf("MET_Tree_StampDesk_Paper"), "« _StampDesk_ » n'est pas le tampon")
+		Equal(SkillVisualRules.GroupOf("MET_Tree_GroomerWinch_Drum_Steel"), "Drum")
+		Equal(SkillVisualRules.GroupOf("MET_Tree_PhotoTripod_Flash_Light"), "Flash")
+		True(SkillVisualRules.IsGlowPart("MET_Tree_QueueShelter_Light"), "lanterne de l'abri")
+		True(SkillVisualRules.IsGlowPart("MET_Tree_DeliveryTruck_Light"), "phares du camion")
+	end)
+
+	test("SkillVisualRules, lot 2 : repères d'effets, rythmes bornés, emprise avec le modèle soudé", function()
+		Equal(SkillVisualRules.EffectOf("Smoke_1"), "Smoke")
+		Equal(SkillVisualRules.EffectOf("Steam_3"), "Steam")
+		Equal(SkillVisualRules.EffectOf("Shine_1"), "Shine")
+		Equal(SkillVisualRules.EffectOf("Notes"), "Notes")
+		for _, name in { "Coins_1", "Stand", "Grip", "Sound_1", "Smoke", "Fire_1", "Lights_FL", "Door_1" } do
+			Nil(SkillVisualRules.EffectOf(name), name)
+		end
+		local d, lift = SkillVisualRules.DrawerStuds, SkillVisualRules.StampLiftStuds
+		Near(d, 0.9, 1e-9)
+		local flashes = 0
+		for step = 0, 400 do
+			local t = step * 0.05
+			local drawer = SkillVisualRules.DrawerIn(t, 1.3)
+			True(drawer >= 0 and drawer <= d + 1e-9, `tiroir borné à {t}`)
+			local up = SkillVisualRules.StampUp(t, 0.7)
+			True(up >= 0 and up <= lift + 1e-9, `tampon borné à {t}`)
+			if SkillVisualRules.FlashOn(t, 0) then
+				flashes += 1
+			end
+		end
+		-- 0,12 s toutes les 9 s, échantillonné toutes les 0,05 s sur 20 s : 3 éclairs de 3 images au plus.
+		True(flashes >= 3 and flashes <= 12, `flash bref et rare ({flashes} images sur 20 s)`)
+		Equal(SkillVisualRules.DrawerIn(0 / 0, 0), 0, "NaN : ouvert, comme dessiné")
+		Equal(SkillVisualRules.StampUp(math.huge, 0), 0)
+		True(not SkillVisualRules.FlashOn(0 / 0, 0))
+		-- Ressort plus vite qu'il ne rentre (« la caisse s'ouvre plus vite »).
+		Near(SkillVisualRules.DrawerIn(1, 0), d, 1e-9, "fermé")
+		Near(SkillVisualRules.DrawerIn(2.2, 0), 0, 1e-9, "rouvert en 0,15 s")
+		-- Emprise : le photographe derrière l'appareil (Stand à 1,7 stud) et le plateau devant le serveur comptent.
+		local photo = SkillVisuals.Visuals.SER_06[1]
+		local foot = SkillVisualRules.Footprint(photo)
+		Near(foot.X, 3.03 / S, 1e-6, "largeur du figurant")
+		Near(foot.Y, 2 * (1.7 + 1) / S, 1e-6, "profondeur : figurant derrière l'appareil")
+		local waiter = SkillVisualRules.Footprint(SkillVisuals.Visuals.SER_SB[1])
+		Near(waiter.Y, 2 * (0.9 + 0.8) / S, 1e-6, "plateau devant le serveur")
 	end)
 
 	test(
@@ -349,6 +499,15 @@ return function(test: TestKit.TestFn)
 	test("objets visibles : les véhicules n'empruntent que la voie libre (aucun obstacle sur le trajet)", function()
 		local ctx = context()
 		local list = obstacles(ctx)
+		-- Toutes les combinaisons de sites et de niveaux : les emplacements A ET B, et les annexes de l'école et de
+		-- l'hôtel niv. 2 sur CHAQUE site (même emprise aux deux étapes) sont dans la liste en même temps.
+		local annexes = 0
+		for _, obstacle in list do
+			if string.sub(obstacle.name, 1, 6) == "Annex:" then
+				annexes += 1
+			end
+		end
+		Equal(annexes, 4, "annexes école et hôtel, sites A et B")
 		for skillId, items in SkillVisuals.Visuals do
 			for _, visual in items do
 				if visual.motion == "Vehicle" then
@@ -362,13 +521,12 @@ return function(test: TestKit.TestFn)
 						local pose = SkillVisualRules.ParkingPose(path, distance)
 						local body = rect(skillId, pose.at, size, pose.yaw)
 						for _, obstacle in list do
-							-- La voie passe sous l'entrée des visiteurs (allée A1) : seuls les emplacements, l'école,
-							-- l'héritage et les annexes de l'hôtel niv. 2 (Play du 2026-12-09 : « le car passe-t-il
-							-- dans l'hôtel ? ») bloquent. Annexe de l'école niv. 2 sur School_B (x -138 à -122, z -122,6
-							-- à -111,4) : sur la voie (z -118), écart CONNU signalé au Studio Director, pas encore testé.
+							-- La voie passe sous l'entrée des visiteurs (allée A1) : les emplacements, l'école, l'héritage
+							-- et TOUTES les annexes niv. 2 bloquent (2026-12-09 : le départ Parking.StartX est après
+							-- l'annexe de l'école sur School_B, exclusion retirée).
 							local name = obstacle.name
-							local annexBlocks = string.sub(name, 1, 13) == "Annex:HotelL2" or name == "Annex:SchoolL2:1"
-							if ValleyTemplate.Emplacements[name] or Heritage.Specs[name] or annexBlocks then
+							local annex = string.sub(name, 1, 6) == "Annex:"
+							if ValleyTemplate.Emplacements[name] or Heritage.Specs[name] or annex then
 								True(not overlaps(body, obstacle), `{skillId} à {distance} m touche {obstacle.name}`)
 							end
 						end
@@ -383,31 +541,62 @@ return function(test: TestKit.TestFn)
 		end
 	end)
 
-	test("objets visibles : skieurs du car d'Émile, couloir libre devant Door_1 (Play du 2026-12-09)", function()
-		local ctx = context()
-		local parking = SkillVisuals.Parking
-		local emile = SkillVisuals.Visuals.ACC_SB[1]
-		Equal(emile.model, "MET_Skill_ACCSB_CarRougeEmile")
-		local place = SkillVisualRules.Places(emile, ctx, { n = 0 })[1]
-		-- Door_1 (fiche de l'Art, docs/reports/import-arbre-lot1-2026-12-09.md) : (5,5 ; 0 ; -6,3) studs, tourné vers +X
-		-- du modèle ; les figurants marchent droit devant SkierWalkStuds, décalés de ±1,6 stud le long du car.
-		local door = place.at + BuildGeometry.Rotate(Vector2.new(5.5, -6.3) / S, place.yaw)
-		local out = BuildGeometry.Rotate(Vector2.new(1, 0), place.yaw)
-		True(out.X < -0.99, "porte côté -X (vers le bus jaune)")
-		Equal(parking.DoorClearStuds, 4)
-		local reach = (parking.SkierWalkStuds + parking.DoorClearStuds) / S
-		local corridor = band("Door_1", door, door + out * reach, (2 * 1.6 + 2) / S)
-		for _, item in placeAll(ctx) do
-			if item.visual ~= emile and (item.visual.motion == "Vehicle" or item.visual.shape == "Kiosk") then
-				True(not overlaps(corridor, item.rect), `couloir des skieurs du car d'Émile : touche {item.id}`)
+	test(
+		"objets visibles : skieurs des véhicules, 2 studs de côté puis vers l'avant, jamais dans le voisin",
+		function()
+			local ctx = context()
+			local parking = SkillVisuals.Parking
+			Equal(parking.SkierStepStuds, 2)
+			Equal(parking.DoorClearStuds, 4)
+			local placed = placeAll(ctx)
+			local list = obstacles(ctx)
+			local width = (2 * 1.6 + 2) / S -- figurants décalés de ±1,6 stud le long du flanc, 1 stud de chaque côté
+			local checked = 0
+			for _, items in SkillVisuals.Visuals do
+				for _, visual in items do
+					local vehicle = visual.vehicle
+					if visual.motion == "Vehicle" and vehicle then
+						local doorAt = DOORS[vehicle]
+						assert(doorAt, `Door_1 de {vehicle}`)
+						local place = SkillVisualRules.Places(visual, ctx, { n = 0 })[1]
+						local door = place.at + BuildGeometry.Rotate(doorAt / S, place.yaw)
+						local out = BuildGeometry.Rotate(Vector2.new(1, 0), place.yaw)
+						local forward = BuildGeometry.Rotate(Vector2.new(0, -1), place.yaw)
+						True(out.X < -0.99, `{vehicle} : porte côté -X (vers le voisin)`)
+						True(forward.Y > 0.99, `{vehicle} : avant vers la station`)
+						-- Pas de côté (+ un demi-figurant), puis marche le long du flanc vers l'avant (+ espace libre).
+						local stepped = door + out * (parking.SkierStepStuds / S)
+						local corridors = {
+							band(`{vehicle}:Step`, door, door + out * ((parking.SkierStepStuds + 1.5) / S), width),
+							band(
+								`{vehicle}:Walk`,
+								stepped,
+								stepped + forward * ((parking.SkierWalkStuds + parking.DoorClearStuds) / S),
+								width
+							),
+						}
+						for _, corridor in corridors do
+							for _, item in placed do
+								if item.visual ~= visual then
+									True(not overlaps(corridor, item.rect), `{corridor.name} : touche {item.id}`)
+								end
+							end
+							for _, obstacle in list do
+								if
+									ValleyTemplate.Emplacements[obstacle.name]
+									or string.sub(obstacle.name, 1, 6) == "Annex:"
+								then
+									True(not overlaps(corridor, obstacle), `{corridor.name} : touche {obstacle.name}`)
+								end
+							end
+						end
+						checked += 1
+					end
+				end
 			end
+			Equal(checked, 4, "minibus, car du week-end, bus jaune, car d'Émile")
 		end
-		for _, obstacle in obstacles(ctx) do
-			if ValleyTemplate.Emplacements[obstacle.name] or string.sub(obstacle.name, 1, 6) == "Annex:" then
-				True(not overlaps(corridor, obstacle), `couloir des skieurs du car d'Émile : touche {obstacle.name}`)
-			end
-		end
-	end)
+	)
 
 	test("SkillVisualRules : le long d'un tracé, lampadaires bornés, clés stables", function()
 		local points = { Vector2.new(0, 100), Vector2.new(0, 0) }

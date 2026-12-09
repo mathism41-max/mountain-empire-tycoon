@@ -665,6 +665,10 @@ local function tickSim(sim: Sim, steps: number): StepReport?
 		debt = VisitorRules.ArrivalDebt(sim.state),
 		groupRoom = VisitorRules.GroupRoom(sim.state),
 	})
+	-- QA m13 : dette de pire cas de la garde d'arrivée (changement de serveur rapide) : au moins le car entier.
+	if sig.arrivalDebt > 0 then
+		VisitorRules.SetArrivalDebt(sim.state, math.max(VisitorRules.ArrivalDebt(sim.state), sig.arrivalDebt))
+	end
 	applySignature(env, sig)
 	sim.env = env
 	sim.slopeId = slopeId

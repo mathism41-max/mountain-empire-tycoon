@@ -135,11 +135,22 @@ function SkillVisualRules.Places(visual: Visual, context: Context, budget: { n: 
 end
 
 -- Emprise au sol (MÈTRES, X × Z locaux avant rotation) : taille du modèle (Config.AssetSizes) ou de la forme provisoire.
+-- Lot 2 : avec `attach`, boîte centrée sur le pivot qui contient aussi le 2e modèle posé en `attach.at` (figurant
+-- derrière l'appareil photo, plateau devant le serveur).
 function SkillVisualRules.Footprint(visual: Visual): Vector2
 	local asset = visual.asset
 	local size = if asset then SkillVisuals.AssetSizes[asset] else nil
 	if size then
-		return Vector2.new(size.X, size.Z) / S
+		local half = Vector2.new(size.X, size.Z) / 2
+		local attach = visual.attach
+		local extra = if attach then SkillVisuals.AssetSizes[attach.asset] else nil
+		if attach and extra then
+			half = Vector2.new(
+				math.max(half.X, math.abs(attach.at.X) + extra.X / 2),
+				math.max(half.Y, math.abs(attach.at.Z) + extra.Z / 2)
+			)
+		end
+		return half * 2 / S
 	end
 	local half = Vector2.zero
 	for _, piece in SkillVisuals.Shapes[visual.shape] or SkillVisuals.Shapes.Crate do
@@ -168,9 +179,10 @@ function SkillVisualRules.IsGlowPart(name: string): boolean
 	return name == "Glow" or string.sub(name, -6) == "_Light" or string.find(name, "_Beacon_", 1, true) ~= nil
 end
 
--- Groupe animé d'une pièce de l'Art ("Lever", "Beacon", "Bell", "Head", "Fan"), nil sinon (fiches import-arbre-lot1 :
--- `<Modèle>_<Groupe>_<Clé>`).
-local GROUPS = { "Lever", "Beacon", "Bell", "Head", "Fan" }
+-- Groupe animé d'une pièce de l'Art ("Lever", "Beacon", "Bell", "Head", "Fan" ; lot 2 : "Drawer", "Wheel", "Stamp",
+-- "Drum", "Flash"), nil sinon (fiches import-arbre-lot1 et lot2 : `<Modèle>_<Groupe>_<Clé>` ; « _StampDesk_ » n'est
+-- pas le groupe « _Stamp_ »).
+local GROUPS = { "Lever", "Beacon", "Bell", "Head", "Fan", "Drawer", "Wheel", "Stamp", "Drum", "Flash" }
 function SkillVisualRules.GroupOf(name: string): string?
 	for _, group in GROUPS do
 		if string.find(name, `_{group}_`, 1, true) ~= nil then
@@ -178,6 +190,66 @@ function SkillVisualRules.GroupOf(name: string): string?
 		end
 	end
 	return nil
+end
+
+-- Lot 2 : genre de particules d'un repère de l'Art (Attachment sous `Markers`) : "Smoke" (Smoke_*), "Steam"
+-- (Steam_*), "Shine" (Shine_*), "Notes" (Notes) ; nil pour tout autre repère.
+function SkillVisualRules.EffectOf(markerName: string): string?
+	if markerName == "Notes" then
+		return "Notes"
+	end
+	for _, kind in { "Smoke", "Steam", "Shine" } do
+		if string.sub(markerName, 1, #kind + 1) == `{kind}_` then
+			return kind
+		end
+	end
+	return nil
+end
+
+-- ===== Mouvements du lot 2 (client ; horloge injectée, `phase` propre à chaque objet) =====
+
+SkillVisualRules.DrawerStuds = 0.9 -- fiche CashRegister : tiroir rentré de 0,9 stud le long de DrawerSlide
+SkillVisualRules.StampLiftStuds = 0.6 -- tampon levé le long de StampPivot avant la frappe
+local DRAWER_PERIOD, STAMP_PERIOD, FLASH_PERIOD, FLASH_SECONDS = 7, 5, 9, 0.12
+
+local function cycle(t: number, phase: number, period: number): number
+	if not finite(t) or not finite(phase) then
+		return period -- hors cycle : état de repos
+	end
+	return (t + phase) % period
+end
+
+-- Tiroir (studs rentrés, 0 = ouvert comme dessiné) : rentre en 0,5 s, reste fermé 1,5 s, ressort VITE (0,15 s).
+function SkillVisualRules.DrawerIn(t: number, phase: number): number
+	local u = cycle(t, phase, DRAWER_PERIOD)
+	local d = SkillVisualRules.DrawerStuds
+	if u < 0.5 then
+		return d * u / 0.5
+	elseif u < 2 then
+		return d
+	elseif u < 2.15 then
+		return d * (1 - (u - 2) / 0.15)
+	end
+	return 0
+end
+
+-- Tampon (studs levés le long de StampPivot) : monte en 0,3 s, attend 0,2 s, frappe en 0,08 s (puis repos).
+function SkillVisualRules.StampUp(t: number, phase: number): number
+	local u = cycle(t, phase, STAMP_PERIOD)
+	local d = SkillVisualRules.StampLiftStuds
+	if u < 0.3 then
+		return d * u / 0.3
+	elseif u < 0.5 then
+		return d
+	elseif u < 0.58 then
+		return d * (1 - (u - 0.5) / 0.08)
+	end
+	return 0
+end
+
+-- Flash de l'appareil photo : allumé FLASH_SECONDS toutes les FLASH_PERIOD secondes.
+function SkillVisualRules.FlashOn(t: number, phase: number): boolean
+	return cycle(t, phase, FLASH_PERIOD) < FLASH_SECONDS
 end
 
 -- ===== Arrivée des véhicules (client, Config.Parking) =====
