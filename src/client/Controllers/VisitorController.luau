@@ -35,6 +35,9 @@
 --   figurants visibles prend l'allure de l'inspecteur : modèle Characters/MET_NPC_Inspector_A recoloré (manteau
 --   #2B3A55, chapeau #1B2A4E, écharpe) s'il est importé ; sinon REPLI : son corps habituel (Art ou blocs) aux couleurs
 --   de l'inspecteur, avec un carnet rouge à la main gauche (couleurs rendues après la visite).
+-- - 2026-12-09 (« la nuit, on traverse encore les PNJ ») : les figurants au sol s'écartent devant chaque dameuse en
+--   route (GroomerController.GetObstacles, GroomerRules.YieldOffset), puis reprennent leur place ; diagnostics
+--   GroomerController.NoteNpc (écartés, entrés dans l'emprise).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -63,8 +66,11 @@ local AlphaTypes = require(Types:WaitForChild("Alpha"))
 local World = require(Config:WaitForChild("World"))
 local ValleyTemplate = require(Config:WaitForChild("ValleyTemplate"))
 
+local GroomerRules = require(Utilities:WaitForChild("GroomerRules"))
+
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
+local GroomerController = require(script.Parent:WaitForChild("GroomerController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 
 type Snapshot = VisitorTypes.Snapshot
@@ -131,6 +137,9 @@ type Figure = {
 	position: Vector3?, -- point au sol (dessous des skis), lissé
 	facing: CFrame, -- orientation seule (LookVector = sens de la marche)
 	stride: number, -- studs parcourus à pied (balancement des jambes)
+	-- 2026-12-09 : écart devant une dameuse (côté gardé tant qu'il s'écarte) ; dans son emprise (diagnostic).
+	yieldSide: number?,
+	inside: boolean,
 }
 
 type Coin = { part: Part, gui: BillboardGui, label: TextLabel, startedAt: number, base: Vector3, active: boolean }
@@ -421,7 +430,16 @@ end
 
 local function newFigure(index: number): Figure
 	local block = newBlockBody(index)
-	return { block = block, body = block, id = nil, position = nil, facing = CFrame.identity, stride = 0 }
+	return {
+		block = block,
+		body = block,
+		id = nil,
+		position = nil,
+		facing = CFrame.identity,
+		stride = 0,
+		yieldSide = nil,
+		inside = false,
+	}
 end
 
 -- Lot V1-G, repli (modèle de l'inspecteur absent ou visiteurs en blocs) : le corps du visiteur choisi prend le manteau
@@ -1006,6 +1024,69 @@ local function onSnapshot(payload: unknown)
 	end
 end
 
+-- ===== Dameuses : les figurants s'écartent (2026-12-09, « la nuit, on traverse encore les PNJ ») =====
+-- Les figurants sont des Parts locales sans collision : aucune physique ne les sépare de la dameuse (modèle serveur
+-- ancré, sans collision). Chaque image, le point visé d'un figurant au sol est écarté de chaque dameuse en route
+-- (GroomerController.GetObstacles, GroomerRules.YieldOffset) AVANT le lissage habituel : il glisse de côté à
+-- l'approche, garde son côté, puis reprend sa place derrière. Assis sur le télésiège : jamais déplacé.
+
+local NO_FOOTPRINTS: { GroomerRules.Footprint } = {} -- jamais modifiée
+
+-- Emprises des dameuses dans le plan local de la vallée.
+local function groomerFootprints(geo: Geometry): { GroomerRules.Footprint }
+	local list: { GroomerRules.Footprint } = {}
+	for _, obstacle in GroomerController.GetObstacles() do
+		local relative = geo.origin:ToObjectSpace(obstacle.cframe)
+		local look = Vector2.new(relative.LookVector.X, relative.LookVector.Z)
+		if look.Magnitude > 1e-3 then
+			table.insert(list, {
+				center = Vector2.new(relative.X, relative.Z),
+				forward = look.Unit,
+				halfWidth = obstacle.halfWidth,
+				halfLength = obstacle.halfLength,
+			})
+		end
+	end
+	return list
+end
+
+-- Point visé `p` (plan local) écarté des dameuses ; côté gardé par le figurant tant qu'il s'écarte.
+local function yieldFrom(figure: Figure, p: Vector2, footprints: { GroomerRules.Footprint }): Vector2
+	local moved = p
+	local side: number? = nil
+	for _, footprint in footprints do
+		local push, used = GroomerRules.YieldOffset(moved, footprint, figure.yieldSide or side)
+		if used ~= 0 then
+			moved += push
+			side = used
+		end
+	end
+	if side ~= nil and figure.yieldSide == nil then
+		GroomerController.NoteNpc(true, false)
+	end
+	figure.yieldSide = side
+	return moved
+end
+
+-- Diagnostic : le figurant MONTRÉ (position lissée) entre-t-il dans l'emprise d'une dameuse ?
+local function noteInside(figure: Figure, geo: Geometry, position: Vector3, footprints: { GroomerRules.Footprint })
+	local inside = false
+	if #footprints > 0 then
+		local relative = geo.origin:PointToObjectSpace(position)
+		local flat = Vector2.new(relative.X, relative.Z)
+		for _, footprint in footprints do
+			if GroomerRules.InFootprint(flat, footprint) then
+				inside = true
+				break
+			end
+		end
+	end
+	if inside and not figure.inside then
+		GroomerController.NoteNpc(false, true)
+	end
+	figure.inside = inside
+end
+
 local function update(dt: number)
 	local now = os.clock()
 	updateCoins(now)
@@ -1050,6 +1131,7 @@ local function update(dt: number)
 	local bubbles = 0
 	local elapsed = now - receivedAt
 	local follow = 1 - math.exp(-FOLLOW_RATE * dt)
+	local footprints = groomerFootprints(geo)
 	for _, visitor in selected do
 		local figure: Figure? = byId[visitor.id] or table.remove(free, 1)
 		if figure == nil then
@@ -1059,6 +1141,8 @@ local function update(dt: number)
 			figure.id = visitor.id
 			figure.position = nil
 			figure.stride = 0
+			figure.yieldSide = nil
+			figure.inside = false
 		end
 		shown[visitor.id] = true
 		-- DEC-058 : modèle P9 de l'archétype du visiteur, sinon blocs (secours ou qualité basse).
@@ -1083,8 +1167,13 @@ local function update(dt: number)
 			t = visitor.progress / 255 + elapsed * current.timeScale / visitor.duration
 		end
 		local p, onSkis = localPosition(geo, visitor, t)
-		local targetPosition = groundPosition(geo, p)
 		local seated = visitor.stage == S.Chair and geo.chairBottom ~= nil
+		if #footprints > 0 and not seated then
+			p = yieldFrom(figure, p, footprints) -- 2026-12-09 : s'écarte devant une dameuse
+		else
+			figure.yieldSide = nil
+		end
+		local targetPosition = groundPosition(geo, p)
 		if seated then
 			targetPosition += Vector3.new(0, chairSeatHeight(math.clamp(t, 0, 1)), 0) -- lot 2 : assis sur le siège
 		end
@@ -1105,6 +1194,7 @@ local function update(dt: number)
 		showFigure(figure)
 		poseBody(body, CFrame.new(position) * figure.facing, onSkis, CharacterLooks.LegAngle(walking, figure.stride))
 		figure.position = position
+		noteInside(figure, geo, position, if seated then NO_FOOTPRINTS else footprints)
 		local bubbleText = if visitor.bubble ~= 0 then (Strings.Bubbles :: any)[visitor.bubble] else nil
 		if bubbleText and bubbles < MAX_BUBBLES then
 			bubbles += 1

@@ -77,6 +77,9 @@
 --   D:Invoke("GroomerHold", secondes, cible?)      -> accélérateur maintenu n s par la VRAIE Remote GroomerDrive
 --                                                    (une intention toutes les 0,2 s, puis relâché)
 --   D:Invoke("GroomerExit", cible?)                -> sortie par la VRAIE Remote GroomerExit
+--   D:Invoke("GroomerNight", s?, remontées?, cible?) -> 2026-12-09 : nuit forcée (>= 150 s devant soi), remontées
+--                                                    laissées en marche (défaut, Studio), départ par la VRAIE Remote,
+--                                                    accélérateur maintenu s secondes si s > 0 ; mesures dans `motion`
 --   Passage complet (critère 3) : SetSnow 0 ; GroomerStart ; GroomerHold 70 ; attendre ~65 s ; Groomer
 --   (lastRun.completedAfter ≈ 62,7 s pour 316 m ; Snow : tous les tronçons à 100). Garage : 2 étoiles
 --   (Reputation 80 si besoin), Place Groomer x z rot.
@@ -344,6 +347,7 @@ COMMANDS.Help = function(): Reply
 			"GroomerStart [cible]",
 			"GroomerHold <secondes> [cible]",
 			"GroomerExit [cible]",
+			"GroomerNight [secondesAccélérateur] [remontéesEnMarche=true] [cible]",
 			"Heritage [cible]",
 			"HeritageRepair <id> [cible]",
 			"HeritageClear <id> [cible]",
@@ -1712,6 +1716,47 @@ COMMANDS.GroomerExit = function(target: unknown): Reply
 	end
 	local dispatched, why = Net.DebugDispatch(Network.Names.GroomerExit, player)
 	return groomerReply(player, dispatched, why)
+end
+
+-- 2026-12-09 (procédure des 3 points du créateur : téléportations, pivot, PNJ traversés) : force la NUIT avec au moins
+-- GROOMER_NIGHT_MIN secondes devant soi (DayCycleService.SkipPhaseForAdmin, une ou deux fois), laisse les remontées
+-- en marche si `keepLifts` (skieurs sur la piste pendant le damage : Studio seulement), puis « Damer la piste » par la
+-- VRAIE Remote GroomerStart. `holdSeconds` > 0 : accélérateur maintenu par la vraie Remote (sinon : R2 / Z à la main).
+local GROOMER_NIGHT_MIN = 150
+
+COMMANDS.GroomerNight = function(holdSeconds: unknown, keepLifts: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local state = DayCycleService.GetState()
+	for _ = 1, 2 do
+		if state.phase == "Night" and state.secondsLeft >= GROOMER_NIGHT_MIN then
+			break
+		end
+		state = DayCycleService.SkipPhaseForAdmin()
+	end
+	if state.phase ~= "Night" then
+		return { ok = false, error = `nuit impossible à forcer (phase {state.phase})` }
+	end
+	GroomerService.SetDebugKeepLifts(player, keepLifts ~= false)
+	local dispatched: boolean, why: string? = true, nil
+	if not GroomerService.IsDriving(player) then
+		dispatched, why = Net.DebugDispatch(Network.Names.GroomerStart, player)
+	end
+	local reply = groomerReply(player, dispatched, why)
+	if dispatched and not reply.driving then
+		reply.ok = false
+		reply.error = "départ refusé (ActionResult GroomerStart : NoGroomer, NoSlope, Busy, Maintenance, Invalid…)"
+		return reply
+	end
+	if typeof(holdSeconds) == "number" and holdSeconds > 0 then
+		reply.holding = GroomerService.DebugHold(player, holdSeconds)
+	end
+	reply.nightSecondsLeft = math.floor(state.secondsLeft)
+	reply.note = "mesures : Groomer (motion), attributs Diag* du modèle Groomer_<id>, attributs locaux GroomerClient* "
+		.. "/ GroomerNpc* du joueur (client), ligne « [Groomer] Bilan client » à la fin"
+	return reply
 end
 
 -- ===== Vestiges d'Émile et histoire =====
