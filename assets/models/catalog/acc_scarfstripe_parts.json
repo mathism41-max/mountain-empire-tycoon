@@ -1,0 +1,23 @@
+{
+ "name": "MET_Acc_ScarfStripe",
+ "triangles": 354,
+ "parts": {
+  "MET_Acc_ScarfStripe_Anchor": 8,
+  "MET_Acc_ScarfStripe_FabricCream": 169,
+  "MET_Acc_ScarfStripe_FabricFir": 177
+ },
+ "size_studio": [
+  1.66,
+  0.45,
+  1.78
+ ],
+ "markers": {
+  "NeckAttachment": [
+   0.0,
+   0.35,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

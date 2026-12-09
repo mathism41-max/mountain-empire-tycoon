@@ -1,0 +1,19 @@
+{
+ "name": "MET_Decor_FirSmall_Ribbon",
+ "triangles": 782,
+ "parts": {
+  "MET_Decor_FirSmall_Ribbon_Anchor": 8,
+  "MET_Decor_FirSmall_Ribbon_Bark": 28,
+  "MET_Decor_FirSmall_Ribbon_Fabric": 504,
+  "MET_Decor_FirSmall_Ribbon_Fir": 88,
+  "MET_Decor_FirSmall_Ribbon_Snow": 154
+ },
+ "size_studio": [
+  5.77,
+  10.96,
+  6.01
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

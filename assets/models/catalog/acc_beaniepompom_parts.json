@@ -1,0 +1,23 @@
+{
+ "name": "MET_Acc_BeaniePompom",
+ "triangles": 528,
+ "parts": {
+  "MET_Acc_BeaniePompom_Anchor": 8,
+  "MET_Acc_BeaniePompom_Fabric": 380,
+  "MET_Acc_BeaniePompom_FabricCream": 140
+ },
+ "size_studio": [
+  1.53,
+  1.29,
+  1.53
+ ],
+ "markers": {
+  "HatAttachment": [
+   0.0,
+   0.55,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}
