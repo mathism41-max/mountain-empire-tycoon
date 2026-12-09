@@ -662,3 +662,14 @@ Rappel du même jour : la dameuse (PNJ traversés la nuit, sauts latéraux, pivo
     - **Clé de glace** : elle ouvre une grotte **remplie de coffres Légendaires**.
     - Chiffres, rythme de recharge et bonus exacts : proposés par le Studio Director, à valider, puis simulés par l'économie (D11 : aucun bonus sur l'argent, la recette, la réputation ni l'XP, point 14).
     - Demande pour plus tard : faire la même recherche d'idées pour ajouter des objets dans chaque catégorie.
+17. Étape 2b validée (créateur, 2026-12-09 12:20 UTC, « tout ce que tu m'as dit me va très bien ») :
+    - les 13 objets à utiliser sont gardés : thermos, appareil photo, clarine, pelle à igloo, lanterne volante, torche des flambeaux, baguette d'aurore, et l'échelle des lance-boules, du cor et de la boussole ;
+    - les 5 easter eggs sont gardés : cor au sommet au coucher du soleil, carnet de nature de l'appareil photo, clarine et chamois, cloche de la chapelle, flambeaux de la piste noire ;
+    - les chiffres de la boule à neige et de la clé de glace sont acceptés ;
+    - la lanterne d'Émile passe à 4 gravures proches, autour des vestiges de la station d'Émile, et une quête en 3 étapes.
+    
+    Où va un objet gagné : le créateur demande « inventaire, puis stock s'il est plein ». Proposé par le Studio Director, en attente du nombre de places :
+    - la Collection, illimitée, sert de stock ;
+    - un sac de 4 places (une par direction de la croix de la manette) reçoit les objets à utiliser tant qu'il a de la place ;
+    - la carte de révélation propose Poser, Équiper ou Mettre dans le sac, plus « Plus tard » ;
+    - un doublon donne une étoile et des éclats, sans prendre de place.
