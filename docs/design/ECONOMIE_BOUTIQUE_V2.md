@@ -1,8 +1,10 @@
 # Économie de la boutique V2 : coffres, éclats, boutique du jour, album, quêtes, visiteurs légendaires, courses, skis
 
-Propriétaire : game-economy-designer · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-09 (v2 : 7 raretés de DEC-091 ; §15 : prix par palier de la courbe B, DEC-093) · Statut : **simulée** (`tools/validation/economy_shop_v2_sim.py`, 56/56 contrôles) ; valeurs recopiées dans `Config/EconomyShop.luau` (contrôle K1 : recopie exacte). Drapeaux éteints, rien n'est branché.
+Propriétaire : game-economy-designer · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-09 (**v3 : catalogue de 96 objets de coffre, DEC-096, et échelle de prestige, DEC-097, §16** ; v2 : 7 raretés de DEC-091 ; §15 : prix par palier de la courbe B, DEC-093) · Statut : **simulée** (`tools/validation/economy_shop_v2_sim.py`, 57/57 contrôles) ; valeurs recopiées dans `Config/EconomyShop.luau` (contrôle K1 : recopie exacte). Drapeaux éteints, rien n'est branché.
 
 Remplace le document `ECONOMIE_BOUTIQUE_V2.md` que Gemini n'a pas livré (lot G0 de `docs/gemini/PLAN_INTEGRATION_V2.md`). Cadre : **DEC-089** (coffres en argent du jeu, jamais en Robux pour l'instant ; chances affichées ; doublons → éclats → objet choisi ; skis avant les courses), **DEC-090** (quêtes du jour sans argent, ×2 à pied gardé), **DEC-091** (7 raretés : Commun, Rare, Épique, Légendaire, Mythique, Divine, Limited ; Limited = objets d'événements seulement, sans compte à rebours ; coffre le plus cher = « coffre de l'aurore »), D11 (aucun bonus ni multiplicateur vendu, primes minoritaires, plafond 35 %), DEC-009 (cosmétique seulement), **DEC-087** (une variante garde exactement la beauté de l'objet gratuit), DEC-043 (rythme constant), DEC-065 (sauvegarde 24 Ko), Audit « Boutique et fidélisation » (règles des coffres). Sources narratives : `docs/narrative/QUETES_V2.md`, `docs/narrative/CLIENTS_VIP_V2.md`.
+
+**v3 (DEC-096, DEC-097) en une ligne** : **96 objets de coffre** (16 par catégorie : Commun 30, Rare 24, Épique 18, Légendaire 12, Mythique 8, Divine 4) + 4 Limited ; chances par rareté, pitié, éclats et prix **inchangés** ; le cadeau du jour 7 donne un **coffre de l'aurore** (avant : sommet) ; offre Mythique le **mercredi et le dimanche** (avant : dimanche) ; collection complète ≈ 1,7 fois plus longue ; liste des 42 objets à ajouter pour l'Art au §16.
 
 **v2 (DEC-091) en une ligne** : Basique fusionnée dans Commun (prix 500 €), Divine remplace Céleste et reprend les chances de l'ancienne Aurore (3 objets), **54 objets de coffre** (9 par catégorie) + **4 Limited** d'événements (2 à Noël, 2 au carnaval, gagnés en jouant, jamais achetés) ; chances des coffres inchangées ; aucune page d'album Limited ; QH06 / QH12 tirées seulement avec 3 Fêtes en stock ; skis à la fin du chapitre 2 vers **25 min** (tranché pour la narration).
 
@@ -11,10 +13,10 @@ Remplace le document `ECONOMIE_BOUTIQUE_V2.md` que Gemini n'a pas livré (lot G0
 ## 0. En bref
 
 - **4 coffres** à prix fixe, **définis en minutes de revenu** (0,83 / 1,16 / 2,12 / 3,0 min à leur mise en vente, §2.2), soit avec la courbe actuelle : pin 500 €, alpin 1 500 €, sommet 4 500 €, aurore 12 000 €, mis en vente au fil de la partie (1 000e client, 4 000e client, hôtel, 30 000e client). Chacun coûte **0,8 à 3 min de revenu** quand il arrive.
-- **7 raretés** (DEC-091) : 6 dans les coffres (**54 objets**, 9 par catégorie) et **Limited** (4 objets d'événements la 1re année), uniquement des apparences. Chances entières sur 10 000, affichées en % (total 100 %). **Pitié** affichée (« Épique ou mieux garanti au plus tard au 10e coffre alpin »). Doublon → **éclats** ; 4 doublons d'une rareté = l'objet voulu à l'atelier.
-- **Coffre gratuit** : un coffre par cadeau du jour (pin, alpin le jour 5, sommet le jour 7), plus quêtes, visiteurs, chapitres, Guide, courses. Un joueur qui n'achète rien a **54 % de la collection en 4 semaines** (1 h par jour) et **tout en un an**.
+- **7 raretés** (DEC-091) : 6 dans les coffres (**96 objets**, 16 par catégorie, DEC-096) et **Limited** (4 objets d'événements la 1re année), uniquement des apparences. Chances entières sur 10 000, affichées en % (total 100 %). **Pitié** affichée (« Épique ou mieux garanti au plus tard au 10e coffre alpin »). Doublon → **éclats** ; 4 doublons d'une rareté = l'objet voulu à l'atelier.
+- **Coffre gratuit** : un coffre par cadeau du jour (pin, alpin le jour 5, **aurore le jour 7**), plus quêtes, visiteurs, chapitres, Guide, courses. Un joueur qui n'achète rien (1 h par jour) a **46 % de la collection en 4 semaines** (médiane de 200 parties) et **tout en un an** (médiane ; 9 parties sur 10, album non compté).
 - **Limited** : gagnés **en jouant** pendant Noël et le carnaval (14 jours au moins), 2 objets par événement ; jamais en coffre, jamais en vitrine, aucun éclat, aucun achat, **aucun compte à rebours** ; 15 min par jour suffisent pour les deux.
-- **Boutique du jour** : 6 vitrines, offre **-25 %** sur un Légendaire (Mythique le dimanche), **aucun compte à rebours** ; chaque objet revient en **28 jours au plus**. **Album** : pages complètes → coffres et éclats, **jamais d'argent**, aucune page Limited.
+- **Boutique du jour** : 6 vitrines, offre **-25 %** sur un Légendaire (Mythique le mercredi et le dimanche), **aucun compte à rebours** ; chaque objet revient en **28 jours au plus**. **Album** : pages complètes → coffres et éclats, **jamais d'argent**, aucune page Limited.
 - **La marge D11 est presque pleine** : les primes déjà en jeu (trouvailles, cadeau du jour, objectifs, Guide) font déjà **27 %** de l'argent gagné à 1 h par jour, **35 %** à 30 min par jour. Donc : **quêtes du jour sans argent** (XP, éclats, coffre), argent seulement aux **quêtes de la semaine** (2, 3, 5 min), aux **visiteurs** (1 à 2 min, 1re fois seulement) et aux **courses** (0,5 / 1 / 2 min, 1re médaille seulement). Total des nouvelles primes : **5,2 %** des recettes (1 h par jour), part des primes au plus **28,8 %**.
 - **Skis du joueur** : offerts par Marcel à la fin du chapitre 2 (≈ 25 min, repère de la narration, tranché au §8), **gratuits**, **88 à 103 min avant les courses** (chapitre 5, pistes du haut).
 
@@ -34,26 +36,27 @@ Repères : 1 000e client 40 min 26 ; école ouverte 1 h 29 ; 4 000e client 1 h 3
 
 ## 2. Coffres
 
-### 2.1 Raretés et catalogue (54 objets de coffre + 4 Limited)
+### 2.1 Raretés et catalogue (96 objets de coffre + 4 Limited, DEC-096)
 
 Liste et couleurs : **DEC-091** (créateur), source unique `Config/Rarities` (Lead). Teintes exactes : ui-ux.
 
 | Rang | Rareté (affichée) | Id code | Couleur | Objets | Valeur de référence | Coffres | En boutique du jour |
 |---|---|---|---|---|---|---|---|
-| 1 | Commun | `Common` | vert | 20 | 500 € | oui | oui (2 vitrines) |
-| 2 | Rare | `Rare` | bleu | 12 | 2 500 € | oui | oui (2 vitrines) |
-| 3 | Épique | `Epic` | violet | 9 | 7 500 € | oui | oui (1 vitrine) |
-| 4 | Légendaire | `Legendary` | or | 6 | 20 000 € | oui | offre du jour (-25 %) |
-| 5 | Mythique | `Mythic` | rouge brillant | 4 | 50 000 € | oui | offre du dimanche (-25 %) |
-| 6 | Divine | `Divine` | arc-en-ciel doré | 3 | (150 000 €) | oui | jamais |
+| 1 | Commun | `Common` | vert | 30 (v2 : 20) | 500 € | oui | oui (2 vitrines) |
+| 2 | Rare | `Rare` | bleu | 24 (12) | 2 500 € | oui | oui (2 vitrines) |
+| 3 | Épique | `Epic` | violet | 18 (9) | 7 500 € | oui | oui (1 vitrine) |
+| 4 | Légendaire | `Legendary` | or | 12 (6) | 20 000 € | oui | offre du jour (-25 %) |
+| 5 | Mythique | `Mythic` | rouge brillant | 8 (4) | 50 000 € | oui | offre du mercredi et du dimanche (-25 %) |
+| 6 | Divine | `Divine` | arc-en-ciel doré | 4 (3) | (150 000 €) | oui | jamais |
 | 7 | Limited | `Limited` | noir caméléon brillant | 4 (1re année) | aucune (jamais vendue) | **jamais** | **jamais** |
 
+- **Passage à 96 objets de coffre (DEC-096, v3)** : 16 par catégorie au lieu de 9, même pyramide. Les 54 objets déjà proposés gardent leur rareté ; les 42 ajouts et leur répartition sont au §16. Chaque rareté est nettement au-dessus de la précédente dans chaque catégorie (DEC-097, §16.1).
 - **Passage de 8 à 7 raretés (DEC-091)** : Basique (12 objets, 300 €) et Commun (12, 800 €) deviennent **Commun : 20 objets à 500 €** (la vitrine la moins chère reste sous 1 min de revenu à l'ouverture de la boutique : 0,83 min). Céleste (2) et Aurore (1) deviennent **Divine : 3 objets** (chances Céleste + Aurore additionnées). Rare passe de 10 à 12 et Épique de 8 à 9 pour que les **54 objets de coffre** fassent **9 par catégorie** (6 catégories) : l'Art peut répartir sans reste.
 - **Nom affiché** : DEC-091 écrit « Divin » ; `Config/Rarities` affiche « Divine » (accord avec « rareté »). Choix de texte pour ui-ux, sans effet économique.
 - **Coffre le plus cher** : garde le nom « coffre de l'aurore » (id `Glow`), même si plus aucune rareté ne s'appelle Aurore.
-- **Catégories** (6) : décor (variantes des décorations gratuites : bancs, sapins, lampadaires, transats, bonhommes de neige), façades (variantes d'apparence des bâtiments), tenues (avatar), skis (apparence des skis du joueur), effets (traces de ski, feux de la Fête, illuminations), enseignes et drapeaux (portique, drapeaux de piste). **9 objets de coffre par catégorie** ; les 4 Limited sont rangés dans une catégorie (au choix de l'Art) mais ne comptent pas dans sa page d'album (§3.3). Aucune activité absente du lancement (pas de snowboard, parapente, pêche). Aucun nom de marque (DEC-050).
+- **Catégories** (6) : décor (variantes des décorations gratuites : bancs, sapins, lampadaires, transats, bonhommes de neige), façades (variantes d'apparence des bâtiments), tenues (avatar), skis (apparence des skis du joueur), effets (traces de ski, feux de la Fête, illuminations), enseignes et drapeaux (portique, drapeaux de piste). **16 objets de coffre par catégorie** (v2 : 9) ; les 4 Limited sont rangés dans une catégorie (au choix de l'Art) mais ne comptent pas dans sa page d'album (§3.3). Aucune activité absente du lancement (pas de snowboard, parapente, pêche). Aucun nom de marque (DEC-050).
 - **Règle DEC-087 / D11 (non négociable)** : un objet de coffre est **une apparence d'un objet gratuit** et en garde **exactement** les effets : même beauté, même plafond, même satisfaction, même place. Des skis de coffre vont **à la même vitesse** que les skis offerts (courses équitables). Aucun objet de coffre n'existe sans son équivalent gratuit.
-- **Exclusifs (hors coffres et hors boutique)** : souvenir de chaque visiteur légendaire, trophée d'or de chaque course, objet de fin de chapitre (plan Ultra point 7). Ils ne comptent ni dans les 54 ni parmi les Limited (ils n'ont pas de rareté de collection).
+- **Exclusifs (hors coffres et hors boutique)** : souvenir de chaque visiteur légendaire, trophée d'or de chaque course, objet de fin de chapitre (plan Ultra point 7). Ils ne comptent ni dans les 96 ni parmi les Limited (ils n'ont pas de rareté de collection).
 
 ### 2.2 Les 4 coffres : prix et moment de vente
 
@@ -81,7 +84,17 @@ Les prix deviennent légers en fin de partie : c'est voulu, la collection devien
 
 - **v2** : Commun = Basique + Commun d'avant ; Divine = Céleste + Aurore d'avant. Les chances de chaque coffre pour les raretés Rare à Mythique sont **inchangées** ; la valeur attendue reste entre 1,80 et 2,02 (contrôle A2 : 1,5 à 2,2).
 - **Limited : 0 partout, toujours** (DEC-091 ; `LiveChecks` refuse une chance Limited > 0).
-- Dans une rareté, chaque objet a la même chance (affichée : « Rare : 30 %, soit 2,5 % pour chacun des 12 objets »).
+- Dans une rareté, chaque objet a la même chance (affichée : « Rare : 30 %, soit 1,25 % pour chacun des 24 objets »).
+- **Chance d'un objet précis (v3, 96 objets)** ; avant DEC-096, multiplier par 1,5 (Commun), 2 (Rare à Mythique) ou 1,33 (Divine) :
+
+| Coffre | Commun (30) | Rare (24) | Épique (18) | Légendaire (12) | Mythique (8) | Divine (4) |
+|---|---|---|---|---|---|---|
+| Pin | 2,87 % | 0,46 % | 0,14 % | 0,038 % | 0,006 % | — |
+| Alpin | 1,83 % | 1,25 % | 0,61 % | 0,28 % | 0,075 % | 0,025 % |
+| Sommet | 0,50 % | 1,67 % | 1,67 % | 0,92 % | 0,40 % | 0,20 % |
+| Aurore | — | 0,83 % | 2,11 % | 2,17 % | 1,38 % | 1,25 % |
+
+  Un objet précis rare reste atteignable sans chance : boutique du jour (≤ 28 jours, §3.1) ou atelier (§2.5).
 - **Mêmes chances quelle que soit l'origine du coffre** (gagné, acheté en euros du jeu, et plus tard en Robux si le créateur l'accepte en U6) : un coffre alpin est toujours le même coffre alpin.
 - Valeur / prix ≈ 2 : en moyenne, un coffre « contient » deux fois son prix en valeur de boutique (doublons comptés), ce qui le rend attirant sans écraser la boutique du jour, qui vend l'objet **choisi**.
 
@@ -96,7 +109,7 @@ Un compteur **par type de coffre** ; « garanti au plus tard au N-ième coffre �
 | Sommet | Légendaire ou mieux au 10e | Mythique ou mieux au 40e | Légendaire 13,47 %, Mythique 4,49 %, Divine 1,13 % |
 | Aurore | Mythique ou mieux au 10e | **Divine** ou mieux au 30e | Mythique 12,93 %, Divine 7,04 % |
 
-v2 : mêmes seuils ; la garantie haute du coffre de l'aurore porte sur Divine (5 % de base, attente 20 coffres, seuil 30 = 1,5 fois l'attente). 7 compteurs de pitié, comme avant.
+v3 (DEC-096) : **mêmes seuils et mêmes taux réels** : la pitié porte sur une rareté, pas sur un objet, donc le nombre d'objets ne la change pas (contrôles A4 à A6 inchangés). v2 : mêmes seuils ; la garantie haute du coffre de l'aurore porte sur Divine (5 % de base, attente 20 coffres, seuil 30 = 1,5 fois l'attente). 7 compteurs de pitié, comme avant.
 
 - Chaque seuil vaut au moins **1,4 fois l'attente moyenne** : c'est un filet contre la malchance, pas un raccourci (il sert dans 20 à 23 % des séries).
 - **Jamais moins cher que la boutique** : la garantie la plus « rentable » (10 coffres alpins = 15 000 € pour un Épique) coûte plus que l'Épique en boutique (7 500 €). Corrige l'arbitrage relevé par le Lead (Mythique garanti à 15 000 € chez Gemini contre 30 000 € en boutique).
@@ -113,13 +126,14 @@ v2 : mêmes seuils ; la garantie haute du coffre de l'aurore porte sur Divine (5
 - **v2** : Commun prend les éclats de l'ancien Basique (5 / 20 : 1 % du prix de vitrine, comme Rare à Mythique) ; Divine garde ceux de Céleste (1 000 / 4 000).
 - **Limited : valeur en éclats nulle.** Un Limited ne sort jamais d'un coffre, donc jamais en doublon ; un événement ne donne jamais un objet déjà possédé (il passe au suivant, sinon ne donne rien) ; l'atelier ne le propose jamais (sinon les éclats deviendraient une façon de rattraper un événement manqué, ce qui retirerait le sens de « Limited »).
 - L'atelier ne propose que les objets **non possédés** de la collection des coffres (ni exclusifs, ni Limited).
+- v3 (DEC-096) : valeurs inchangées. Avec deux fois plus d'objets, les doublons arrivent plus tard (les premières semaines donnent moins d'éclats) ; l'atelier sert surtout à finir les Mythiques et Divines.
 - Contrôle A7 : fabriquer un Mythique avec les seuls doublons du coffre en pin coûte ≈ 84 900 € (170 coffres ; avant v2 ≈ 73 000 €), plus que le Mythique de la boutique (50 000 €) : l'atelier est le filet de fin de collection, pas une ferme.
 
 ### 2.6 Coffre gratuit et autres coffres gagnés en jouant
 
 | Source | Coffres | Fréquence |
 |---|---|---|
-| **Cadeau du jour** (coffre gratuit) | pin les jours 1 à 4 et 6, **alpin le jour 5**, **sommet le jour 7** (remplacent les « décor » Commun et Rare actuels des jours 5 et 7) | 1 par cadeau (toutes les 20 h, rien n'est perdu : `DailyGiftService`, stock `collection.chests`) |
+| **Cadeau du jour** (coffre gratuit) | pin les jours 1 à 4 et 6, **alpin le jour 5**, **aurore le jour 7** (v3, DEC-096 ; v2 : sommet) (remplacent les « décor » Commun et Rare actuels des jours 5 et 7) | 1 par cadeau (toutes les 20 h, rien n'est perdu : `DailyGiftService`, stock `collection.chests`) |
 | Quête du jour Difficile | pin | 1 par jour |
 | Quêtes de la semaine | pin (Facile), alpin (Moyenne), sommet (Difficile) | 3 par semaine |
 | Fin des chapitres 2 à 7 | alpin + l'objet exclusif du chapitre | 6 en tout |
@@ -134,18 +148,21 @@ v2 : mêmes seuils ; la garantie haute du coffre de l'aurore porte sur Divine (5
 
 ### 2.7 Collection : combien d'ouvertures pour tout avoir (400 parties simulées, atelier compris)
 
-54 objets de coffre (les Limited ne s'obtiennent pas par les coffres). Entre parenthèses : avant v2 (55 objets, 8 raretés).
+**96 objets de coffre (v3, DEC-096)** ; les Limited ne s'obtiennent pas par les coffres. Entre parenthèses : v2 (54 objets).
 
 | Le joueur n'ouvre que… | Ouvertures (médiane) | Euros (médiane) | Minutes de revenu à 10 h | 9 joueurs sur 10 |
 |---|---|---|---|---|
-| des coffres en pin | 1 959 (2 192) | 979 500 € | 143 (160) | 2 161 |
-| des coffres alpins | 544 (666) | 816 000 € | 119 (146) | 642 |
-| des coffres du sommet | 171 (218) | 769 500 € | 112 (143) | 222 |
-| des coffres de l'aurore | 61 (63) | 732 000 € | 107 (110) | 78 |
+| des coffres en pin | 3 191 (1 959) | 1 595 500 € | 232 (143) | 3 449 |
+| des coffres alpins | 866 (544) | 1 299 000 € | 189 (119) | 1 001 |
+| des coffres du sommet | 275 (171) | 1 237 500 € | 180 (112) | 322 |
+| des coffres de l'aurore | 106 (61) | 1 272 000 € | 185 (107) | 124 |
 
-La collection se finit un peu plus vite qu'avant (la Divine a 3 objets à 5 % dans le coffre de l'aurore, contre un objet Aurore à 1 %) ; elle reste un objectif de long terme (contrôle A9 : au moins 90 min de revenu à 10 h ; mesuré 107 min).
+v3 : tout avoir coûte **≈ 1,7 fois plus** qu'en v2 (179 min de revenu à 10 h au moins cher, sommet + aurore ; v2 : 106) : environ **15 h de jeu** en y mettant 20 % des recettes (v2 : ≈ 9 h). C'est l'effet voulu d'un catalogue plus grand ; contrôle A9 (au moins 90 min) largement tenu. v2 : la collection se finissait un peu plus vite qu'en v1 (la Divine a 3 objets à 5 % dans le coffre de l'aurore, contre un objet Aurore à 1 %).
 
-Joueur qui n'achète **rien** (1 h par jour, coffres gratuits seulement) : 20 coffres la 1re semaine ; collection à **24 %** (semaine 1), **54 %** (semaine 4), **69 %** (semaine 8), **76 %** (semaine 12), **87 %** (semaine 26), **100 %** (semaine 52). Avant v2 : 22 / 55 / 75 / 85 / 100 %. Avant DEC-089 : 24 objets, 4 raretés, 82 ouvertures en médiane (PHASE4 §B4, DEC-029 point 9).
+Joueur qui n'achète **rien** (1 h par jour, coffres gratuits seulement, album non compté) :
+- **v3 (96 objets, cadeau du jour 7 = aurore)** : partie affichée : **15 %** (semaine 1), **25 %** (2), **41 %** (4), **61 %** (8), **70 %** (12), **85 %** (26), **95 %** (52). Sur 200 parties : **46 %** en 4 semaines (médiane ; 1 sur 10 sous 43 %), **100 % en un an** (médiane), **179 parties sur 200** ont tout en un an (contrôle A11 : au moins 160). Avec l'album compté (exploration, 200 parties) : 195 sur 200.
+- **Sans changer le cadeau du jour 7** (sommet), 96 objets : 94 % en un an (médiane), **6 parties sur 200** complètes : il manque des Mythiques et des Divines. D'où le coffre de l'aurore au jour 7 : +52 coffres de l'aurore par an au lieu de 52 du sommet, aucun argent (D11 non touchée). Autres voies essayées : un coffre du sommet de plus par semaine (78 sur 200, insuffisant) ; quête de la semaine Difficile en aurore (165 sur 200, proche, mais elle touche `Config/Quests`).
+- **v2 (54 objets)** : 24 / 54 / 69 / 76 / 87 / 100 %. Avant v2 : 22 / 55 / 75 / 85 / 100 %. Avant DEC-089 : 24 objets, 4 raretés, 82 ouvertures en médiane (PHASE4 §B4, DEC-029 point 9).
 
 ### 2.8 Ouverture et règles d'honnêteté (Audit, règles Roblox)
 
@@ -181,7 +198,7 @@ Joueur qui n'achète **rien** (1 h par jour, coffres gratuits seulement) : 20 co
 
 ### 3.1 Vitrine
 
-- **6 vitrines**, identiques pour tous les joueurs du jour UTC : 2 Commun, 2 Rare, 1 Épique, 1 **offre du jour à -25 %** (Légendaire 15 000 € ; le dimanche UTC, Mythique 37 500 €).
+- **6 vitrines**, identiques pour tous les joueurs du jour UTC : 2 Commun, 2 Rare, 1 Épique, 1 **offre du jour à -25 %** (Légendaire 15 000 € ; le **mercredi et le dimanche** UTC, Mythique 37 500 € ; v2 : dimanche seulement).
 - Prix de référence **en minutes de revenu à l'ouverture de la boutique** (§2.2) : Commun **0,83**, Rare **4,13**, Épique **12,4**, Légendaire **33**, Mythique **82,5** ; Divine (valeur de référence seulement, jamais vendue) **248**. Avec la courbe actuelle : 500 €, 2 500 €, 7 500 €, 20 000 €, 50 000 € (150 000 €). **Divine et Limited : jamais en vitrine** (`Config/Rarities.inShop = false`, vérifié au démarrage par `LiveChecks`, pas par un prix nul).
 
 | Rareté | Prix de référence (min) | Prix (courbe actuelle) | Minutes de revenu à 40 min · 1 h 30 · 3 h · 6 h · 10 h |
@@ -190,9 +207,11 @@ Joueur qui n'achète **rien** (1 h par jour, coffres gratuits seulement) : 20 co
 | Rare | 4,13 | 2 500 € | 4,2 · 2,0 · 1,1 · 0,6 · 0,4 |
 | Épique | 12,4 | 7 500 € | 12,5 · 6,0 · 3,2 · 1,7 · 1,1 |
 | Légendaire (offre -25 %) | 33 × 0,75 | 15 000 € | 25 · 12 · 6,5 · 3,5 · 2,2 |
-| Mythique (offre du dimanche, -25 %) | 82,5 × 0,75 | 37 500 € | 62 · 30 · 16 · 8,7 · 5,5 |
+| Mythique (offre du mercredi et du dimanche, -25 %) | 82,5 × 0,75 | 37 500 € | 62 · 30 · 16 · 8,7 · 5,5 |
 
-- **Rotation garantie** (pas de hasard au jour le jour) : chaque rareté a une liste mélangée une fois pour toutes ; chaque jour prend les objets suivants de la liste. Simulé sur 400 jours : **chaque objet revient en 28 jours au plus** (Commun : 10 jours ; Rare : 6 ; Épique : 9 ; Légendaire : ≈ 7 ; Mythique : un dimanche sur 4). Manquer un jour ne fait rien perdre.
+- **Rotation garantie** (pas de hasard au jour le jour) : chaque rareté a une liste mélangée une fois pour toutes ; chaque jour prend les objets suivants de la liste. Simulé sur 400 jours : **chaque objet revient en 28 jours au plus**. v3 (96 objets) : Commun 15 jours, Rare 12, Épique 18, Légendaire 17, **Mythique 28** (v2 : 10, 6, 9, ≈ 7, 28). Manquer un jour ne fait rien perdre.
+- **La règle des 28 jours reste tenable avec 96 objets (DEC-096), à une condition** : l'offre Mythique passe à **2 jours par semaine** (mercredi et dimanche). Avec le dimanche seul, 8 Mythiques reviendraient en **56 jours** (contrôle B1 en échec). Conséquence : l'offre Légendaire passe de 6 à 5 jours par semaine (12 objets en 17 jours au plus). **Le Mythique est maintenant à la limite exacte (28 jours)** : ajouter un Mythique au catalogue demandera un 3e jour d'offre Mythique ou une 7e vitrine. Divine : jamais en vitrine (inchangé).
+- **Pour le Lead** (structure) : `Shop.SundayOfferRarity` ne suffit plus ; ajouter par exemple `MythicOfferWeekdays = { 0, 3 }` (0 = dimanche, 3 = mercredi, jour UTC), lu par la rotation. Tant que ce champ n'existe pas, la valeur est seulement dans la simulation (`MYTHIC_OFFER_WD`) et en commentaire dans `Config/EconomyShop`.
 - Un objet déjà possédé reste visible avec « Déjà dans ta collection » (pas achetable). Achat : `vérifier → TryDebit("Shop") → écrire`, sans yield.
 - **Aucun compte à rebours, aucun message pressant.** Texte autorisé : « La vitrine change chaque jour. » Interdits : minuteur, « Dernière chance », « Plus que 2 h ».
 - La boutique s'ouvre avec les coffres (1 000e client, ≈ 40 min).
@@ -209,14 +228,15 @@ Joueur qui n'achète **rien** (1 h par jour, coffres gratuits seulement) : 20 co
 
 | N° | Page complète | Récompense |
 |---|---|---|
-| 1 | Commun (20 objets) | 1 coffre du sommet |
-| 2 | Rare (12) | 2 coffres du sommet |
-| 3 | Épique (9) | 1 coffre de l'aurore |
-| 4 | Légendaire (6) | 2 coffres de l'aurore |
-| 5 | Mythique (4) | 3 coffres de l'aurore |
-| 6 | Divine (3) | 2 500 éclats + **cadre doré de l'album** (cosmétique) |
-| 7 à 12 | Chaque catégorie (9 objets de coffre ; décor, façades, tenues, skis, effets, enseignes) | 1 coffre du sommet |
+| 1 | Commun (30 objets) | 1 coffre du sommet |
+| 2 | Rare (24) | 2 coffres du sommet |
+| 3 | Épique (18) | 1 coffre de l'aurore |
+| 4 | Légendaire (12) | 2 coffres de l'aurore |
+| 5 | Mythique (8) | 3 coffres de l'aurore |
+| 6 | Divine (4) | 2 500 éclats + **cadre doré de l'album** (cosmétique) |
+| 7 à 12 | Chaque catégorie (16 objets de coffre, v2 : 9 ; décor, façades, tenues, skis, effets, enseignes) | 1 coffre du sommet |
 
+- **v3** : mêmes 12 pages et mêmes récompenses (aucune page n'est ajoutée : l'ordre des bits sauvegardés ne bouge pas). Les pages sont plus longues à finir ; elles ne sont pas comptées dans le joueur qui n'achète rien (prudent).
 - **v2** : la page Basique (1 coffre alpin) disparaît avec la rareté ; la page Céleste devient Divine et reçoit aussi le cadre doré (qui était sur la page Aurore). **Aucune page Limited** : un joueur arrivé après un événement ne pourrait jamais la finir. Les pages de catégorie ne comptent **que les objets de coffre** : un Limited rangé dans « décor » ne bloque jamais la page décor (règle pour `ShopRules`, Lead).
 
 **Aucun argent** dans l'album (choix de l'économie, alors que Gemini donnait 600 € à 25 000 €) : avec des coffres à prix fixe, « acheter des coffres pour toucher la prime de page » deviendrait une boucle rentable en fin de partie, et la marge D11 est déjà prise (§5). Conséquence pour le Lead : pas de payeur `IssueAlbumPayer`, pas de raison `"Album"`. Les titres de Gemini (« Collectionneur d'Or ») n'existent pas dans le jeu : retirés.
@@ -395,16 +415,18 @@ Conséquences : aucune valeur économique ne change (skis gratuits, pas de prime
 | earnRate et largeCredit | Les 10 primes nouvelles en argent dépassent 300 € dès 1 h et parfois la moitié du seuil earnRate : elles passent par des **payeurs réservés** (`IssueQuestPayer`, `IssueVipPayer`, `IssueRacePayer`), montants bornés par la Config, **exclus des deux gardes comme la prime du Guide**. Les coffres et la boutique ne font que des débits (`"Chest"`, `"Shop"`, comptés dans `totalSpent`, jamais remboursés sauf échec technique) | G1, G2 ; `economy_earnrate_guard_check` inchangé (passe) |
 | Temps sans achat (DEC-043) | Jamais plus de 4 min sans achat ; les cosmétiques ne retardent la station que de quelques minutes (5 %) à 26 min (10 %) | F1 à F3 |
 | Limited (DEC-091) | Jamais en coffre, en vitrine, à l'atelier ; aucun éclat ; aucune page d'album ; gagnés en jouant 15 min par jour pendant l'événement ; aucun compte à rebours | L1 à L3, §2.9 |
-| Sauvegarde (DEC-065) | + ≈ 578 octets : pire cas estimé **21 078 / 24 576** (base : 20 100 mesurés + 400 pour le lot village). Estimation du Lead au lot G1 (champs v16 au plafond du format, 96 objets) : 22 400, + 19 pour la progression d'événement = **22 419**. À mesurer par `RunAll` | H1 |
+| Sauvegarde (DEC-065) | + ≈ 585 octets (v3 : 100 objets en bits, +7 octets) : pire cas estimé **21 085 / 24 576** (base : 20 100 mesurés + 400 pour le lot village). Estimation du Lead au lot G1 (champs v16 au plafond du format, 96 objets) : 22 400, + 19 pour la progression d'événement = **22 419**. À mesurer par `RunAll` | H1 |
 
-Détail sauvegarde (JSON compact estimé) : objets possédés en bits (58 objets dont 4 Limited, 16 o), objet posé par emplacement (220 o), 4 coffres en stock + éclats + 7 compteurs de pitié (58 o), boutique et 12 pages d'album (35 o), événement en cours (19 o), quêtes (140 o), visiteurs (37 o), courses (38 o), skis (15 o).
+Détail sauvegarde (JSON compact estimé) : objets possédés en bits (100 objets dont 4 Limited, 23 o ; v2 : 58 objets, 16 o), objet posé par emplacement (220 o), 4 coffres en stock + éclats + 7 compteurs de pitié (58 o), boutique et 12 pages d'album (35 o), événement en cours (19 o), quêtes (140 o), visiteurs (37 o), courses (38 o), skis (15 o).
 
 ---
 
 ## 10. Valeurs pour la Config (à reporter par le Lead)
 
 Module `src/shared/Config/EconomyShop.luau` (structure : Lead, lot G1 ; valeurs : ce document), qui **remplace** `EconomyAlpha.Chests`. **État au 2026-12-09 : valeurs v2 (7 raretés) recopiées par l'économie** ; contrôle K1 de la simulation : Config = simulation (objets par rareté, prix, mise en vente, chances, pitié, éclats, vitrine, album, récompenses des quêtes), 0 écart.
-- `ItemsPerRarity` : Common 20, Rare 12, Epic 9, Legendary 6, Mythic 4, Divine 3, Limited 4 ; `DuplicateShards` 5 / 25 / 60 / 150 / 400 / 1 000 ; `CraftShards` 20 / 100 / 240 / 600 / 1 600 / 4 000 (aucune entrée Limited) ;
+- `ItemsPerRarity` (v3, DEC-096, recopié) : Common 30, Rare 24, Epic 18, Legendary 12, Mythic 8, Divine 4, Limited 4 ;
+- `DailyChests` (v3, recopié) : Pine ×4, Alpine, Pine, **Glow** (jour 7 ; v2 : Summit) ; contrôlé par K1 depuis la v3 ;
+- `Shop` : offre Mythique le mercredi et le dimanche (champ à créer par le Lead, §3.1) ; `DuplicateShards` 5 / 25 / 60 / 150 / 400 / 1 000 ; `CraftShards` 20 / 100 / 240 / 600 / 1 600 / 4 000 (aucune entrée Limited) ;
 - `Chests` : prix 50 000 / 150 000 / 450 000 / 1 200 000 centimes (= 0,83 / 1,16 / 2,12 / 3,0 min à la mise en vente), chances du §2.3, pitié du §2.4 (du plus bas au plus haut) ;
 - `Shop.Prices` : Common 50 000, Rare 250 000, Epic 750 000, Legendary 2 000 000, Mythic 5 000 000 centimes ; 2 vitrines Commun ;
 - `Album` : 12 pages (§3.3), cadre doré sur la page Divine, aucune page Limited ;
@@ -425,7 +447,7 @@ Vérifications au démarrage (`LiveChecks`, Lead) : chances = 10 000 par coffre 
 - [ ] Doublon → éclats du §2.5 ; l'atelier refuse un objet déjà possédé, un exclusif ou des éclats insuffisants ; il accepte un objet d'une rareté plus haute payé avec des éclats de doublons plus bas.
 - [ ] Achat de coffre ou de vitrine sans assez d'argent : refusé, rien ne change (ni pitié, ni inventaire, ni vitrine) ; erreur simulée après le débit : remboursé (`"Refund"`).
 - [ ] Une variante posée a la même beauté et le même plafond que l'objet gratuit (spec du lot beauté, DEC-087) ; des skis de coffre ont la même vitesse que les skis offerts.
-- [ ] Deux horodatages du même jour UTC donnent la même vitrine ; dimanche → Mythique ; sur 60 jours simulés, chaque objet de vitrine apparaît au moins une fois tous les 28 jours.
+- [ ] Deux horodatages du même jour UTC donnent la même vitrine ; mercredi et dimanche → Mythique ; sur 60 jours simulés, chaque objet de vitrine apparaît au moins une fois tous les 28 jours.
 - [ ] Aucun texte de la boutique ne contient de minuteur ni de compte à rebours (relecture des `Strings.Shop.*` par le QA).
 - [ ] Une page d'album se réclame une fois ; elle ne donne jamais d'argent.
 - [ ] Quêtes : une quête du jour ne crédite jamais d'argent ; une quête de la semaine crédite k × référence bornée [20 € ; 60 € × niveau], arrondie à 10 € ; plafond D11 → montant réduit et affiché.
@@ -436,7 +458,7 @@ Vérifications au démarrage (`LiveChecks`, Lead) : chances = 10 000 par coffre 
 - [ ] Limited : aucune chance Limited dans un coffre (Config refusée sinon) ; aucun prix Limited en vitrine ; l'atelier refuse un Limited ; un événement donne ses 2 objets aux objectifs de 45 et 150 minutes de revenu de référence gagnées pendant l'événement, une seule fois, jamais un objet déjà possédé ; aucun texte d'événement ne contient de minuteur (relecture QA des `Strings`).
 - [ ] Album : aucune page Limited ; une page de catégorie se complète sans les Limited de sa catégorie ; la page Divine donne 2 500 éclats et le cadre doré.
 - [ ] Quêtes : QH06 et QH12 ne sont jamais tirées avec moins de 3 Fêtes en stock ; QH02 est une quête de la semaine Difficile ; `LiveChecks.Quests` ne signale que « Provisional ».
-- [ ] `economy_shop_v2_sim.py` : 56/56 (dont K1 : Config = simulation) ; toutes les autres simulations `economy_*` inchangées.
+- [ ] `economy_shop_v2_sim.py` : 57/57 (dont K1 : Config = simulation, coffres du cadeau du jour compris ; A11 : 200 parties du joueur qui n'achète rien) ; toutes les autres simulations `economy_*` inchangées.
 
 ---
 
@@ -448,7 +470,7 @@ Robux (coffres, objets, boosts) : rien avant la décision du créateur en U6 · 
 
 ## 13. Simulation
 
-Commande (vérifiée le 2026-12-09, v2) : `py -3 -I -X utf8 tools/validation/economy_shop_v2_sim.py` → « TOUS LES CONTRÔLES PASSENT (56/56) » (v1 : 48/48 ; ajoutés : C8 parts d'XP, D2 Fêtes, D3 quêtes socle, E4 skis, L1 à L3 Limited, K1 Config = simulation). Déterministe (graines fixes), lecture seule de la Config (`EconomyShop`, `EconomyProgression`, `Quests`). Prix définis en minutes, euros dérivés (§2.2). Avant / après v2 : tableaux du §2.3 (valeur / prix), §2.5 (A7), §2.7 (collection), §4.3 (D2, D3), §8 (skis) ; §5 et F inchangés (aucune prime ni prix de coffre changé). Toutes les autres simulations `economy_*` relancées le même jour : inchangées (seule `Config/EconomyShop` a changé, aucune autre simulation ne la lit), `economy_sim.py` toujours en échec connu (« ElementOrder introuvable », relevé le 2026-12-08, hors de ce lot).
+Commande (vérifiée le 2026-12-09, v3) : `py -3 -I -X utf8 tools/validation/economy_shop_v2_sim.py` → « TOUS LES CONTRÔLES PASSENT (57/57) » (v3 : A10 assoupli à 90 % en un an pour la partie affichée, A11 ajouté sur 200 parties, K1 vérifie aussi `DailyChests` ; avant / après au §2.7 et §3.1 ; v2 : 56/56) (v1 : 48/48 ; ajoutés : C8 parts d'XP, D2 Fêtes, D3 quêtes socle, E4 skis, L1 à L3 Limited, K1 Config = simulation). Déterministe (graines fixes), lecture seule de la Config (`EconomyShop`, `EconomyProgression`, `Quests`). Prix définis en minutes, euros dérivés (§2.2). Avant / après v2 : tableaux du §2.3 (valeur / prix), §2.5 (A7), §2.7 (collection), §4.3 (D2, D3), §8 (skis) ; §5 et F inchangés (aucune prime ni prix de coffre changé). Toutes les autres simulations `economy_*` relancées le même jour : inchangées (seule `Config/EconomyShop` a changé, aucune autre simulation ne la lit), `economy_sim.py` toujours en échec connu (« ElementOrder introuvable », relevé le 2026-12-08, hors de ce lot).
 
 Hypothèses principales (à confirmer en Play) : moments des missions de l'histoire (§1 du script) ; taux de chocolats (20 %), de locations (50 %), de ventes du village (25 %), arrivées de nuit (moitié) ; 70 % des visiteurs exaucés ; médailles de course 10, 40 et 150 min après l'ouverture ; part des primes sans les objectifs du village (marge de 2 points gardée) ; joueur qui n'achète rien : coffres de l'album non comptés (prudent), visiteurs légendaires tous gardés sur l'hôtel niv. 2 dans le calcul des primes (V15 arrive en vrai au grand chalet, 6 h 08).
 
@@ -458,7 +480,8 @@ Hypothèses principales (à confirmer en Play) : moments des missions de l'histo
 
 Points 1 à 3 de la v1 : **tranchés** (DEC-090 : quêtes du jour sans argent, ×2 à pied gardé ; DEC-091 : 7 raretés, le nom « Aurore » est remplacé). Nouveaux points de la v2, à faire valider par le Studio Director (aucun ne change la vision) :
 1. **Limited** : 2 objets par événement (Noël, carnaval), gagnés en jouant (45 et 150 minutes de revenu pendant 14 jours au moins), jamais réédités, sans page d'album ; la date de fin peut être écrite une fois dans le journal, sans décompte. **Recommandation : oui.**
-2. **Commun à 500 €** (fusion de Basique 300 € et Commun 800 €), 54 objets de coffre (9 par catégorie). **Recommandation : oui.**
+2. **Commun à 500 €** (fusion de Basique 300 € et Commun 800 €), 54 objets de coffre (9 par catégorie). **Recommandation : oui.** (v3 : 96 objets, DEC-096.)
+4. **v3 (DEC-096)**, à faire valider par le Studio Director : cadeau du jour 7 = **coffre de l'aurore** (au lieu du sommet) pour que le joueur qui n'achète rien finisse toujours la collection en un an (médiane) ; offre Mythique **2 jours par semaine** pour tenir la règle des 28 jours. **Recommandation : oui** pour les deux ; aucun des deux ne touche D11 (aucun argent).
 3. **Refonte de l'économie à l'étude** (multiplicateur global, boosts) : les prix de ce document sont en minutes de revenu, donc un multiplicateur global se reporte en relançant la simulation. Les boosts payants n'y sont pas simulés (D11 en vigueur).
 
 ## 15. Courbe B (DEC-093, étape 2) : prix par palier de renommée
@@ -481,6 +504,110 @@ Règle : prix = minutes de recette du §2.2 et du §3.1 × revenu de début du p
 | 9 | 3,7 Md € | 5,2 Md € | 9,5 Md € | 14 Md € | 3,7 Md € | 19 Md € | 56 Md € | 150 Md € | 370 Md € |
 | 10 | 15 Md € | 21 Md € | 38 Md € | 54 Md € | 15 Md € | 74 Md € | 220 Md € | 590 Md € | 1,5 Bn € |
 
-- **Quêtes** (§4) : objectifs en minutes de revenu (QH11 : 200 min) plafonnés par `Tiers[p].questRefCapCents` = 1,5 × revenu de fin du palier. Cette valeur remplace `RefCapPerLevelCents × niveau`. Les primes fixes en euros sont multipliées par `TierScale[p]`.
+- **Quêtes** (§4) : objectifs en minutes de revenu (QH11 : 200 min) plafonnés par `Tiers[p].questRefCapCents` = 1,5 × revenu de fin du palier. Cette valeur remplace `RefCapPerLevelCents × niveau`. Les primes fixes en euros sont multipliées par `TierScale[p]`, **lu au moment du tirage de la quête et sauvegardé avec elle** (relecture QA m11 : sinon, attendre le palier suivant pour récupérer une quête rapporterait ×1,5 à ×2).
 - **Visiteurs légendaires** (§6) : primes fixes × `TierScale[p]`. Les primes en minutes suivent la recette.
 - **Part des primes D11 (§5)** : elle reste calculée en minutes de recette. Elle ne change donc pas, puisque les deux suivent la même échelle. Le nouveau simulateur ne l'a **pas** re-vérifiée : à faire quand le Lead branchera la couche B.
+
+## 16. Catalogue de 96 objets (DEC-096) et échelle de prestige (DEC-097) : liste pour l'Art
+
+### 16.1 Règle de prestige appliquée à la liste (DEC-097)
+Dans **chaque catégorie**, chaque rareté est nettement au-dessus de la précédente : le Commun le plus beau reste sous le Rare le moins beau, et ainsi jusqu'à Divine. La rareté se voit dans l'objet lui-même (travail, matières, rareté réelle), pas seulement dans la couleur du cadre. Barème de l'Art (Art Bible §47.3, à compléter par la grille notée de DEC-097 point 2) :
+
+| Rareté | Ce qui change (minimum) | Les ajouts de ce lot |
+|---|---|---|
+| Commun | autre couleur, autre bois, autre motif de la palette (variante légère) | 10 : recolorations et textures seulement |
+| Rare | + un accessoire (coussin, jardinière, franges, lanière de cuir) | 12 : un accessoire posé sur un objet existant |
+| Épique | fer forgé, sculpture, marqueterie : un vrai travail d'artisan | 9 : habillage nouveau sur la même emprise |
+| Légendaire | **objet vraiment nouveau** : dorures, laiton, lanterne, gravure ; silhouette reconnaissable de loin | 6 : modèles nouveaux |
+| Mythique | **forme unique et spectaculaire** (glace taillée, cristal, clocher) | 4 : modèles nouveaux |
+| Divine | forme unique + une pièce `_Aurora` animée (arc-en-ciel doré) | 1 : effet nouveau |
+
+Contraintes inchangées : DEC-087 (apparence d'un objet gratuit, mêmes effets, **même emprise**), DEC-050 (aucune marque, aucun texte), aucune PointLight ni particule permanente pour un objet posé (§47.3, DEC-082), mêmes taux de particules que l'effet gratuit, aucune activité absente du lancement (pas de snowboard, parapente, pêche). Les **noms et identifiants sont des noms de travail** (≤ 16 caractères, `IsCatalogId`), gelés seulement à la première sauvegarde publiée.
+
+### 16.2 Répartition (16 par catégorie)
+
+| Catégorie | Commun | Rare | Épique | Légendaire | Mythique | Divine | Total | Ajouts |
+|---|---|---|---|---|---|---|---|---|
+| `Decor` | 5 (+1) | 4 (+2) | 3 (+2) | 2 (+1) | 2 (+1) | 0 | 16 | 7 |
+| `Facade` | 5 (+2) | 4 (+2) | 3 (+1) | 2 (+1) | 1 (+1) | 1 | 16 | 7 |
+| `Outfit` | 5 (+2) | 4 (+2) | 3 (+1) | 2 (+1) | 2 (+1) | 0 | 16 | 7 |
+| `Skis` | 5 (+2) | 4 (+2) | 3 (+2) | 2 (+1) | 1 | 1 | 16 | 7 |
+| `Effect` | 5 (+2) | 4 (+2) | 3 (+1) | 2 (+1) | 1 | 1 (+1) | 16 | 7 |
+| `Sign` | 5 (+1) | 4 (+2) | 3 (+2) | 2 (+1) | 1 (+1) | 1 | 16 | 7 |
+| **Total** | **30 (+10)** | **24 (+12)** | **18 (+9)** | **12 (+6)** | **8 (+4)** | **4 (+1)** | **96** | **42** |
+
+Le 4e Divin va aux **effets** (un feu d'artifice de la Fête se voit de toute la station et ne coûte qu'une texture de particules) ; décor et tenues prennent un 2e Mythique à la place.
+
+### 16.3 Les 42 objets à ajouter (noms de travail)
+
+**Décor** (`Decor`, 7)
+| id | Nom | Rareté | Base | Idée |
+|---|---|---|---|---|
+| `DeckchairStripe` | Transat rayé | Commun | `Deckchair` | toile rayée crème et rouge, recoloration |
+| `SnowmanSkier` | Bonhomme skieur | Rare | `Snowman` | + paire de vieux skis et bâtons plantés |
+| `DeckchairFur` | Transat aux peaux | Rare | `Deckchair` | + peau et coussin de laine |
+| `BenchCarved` | Banc sculpté | Épique | `Bench` | dossier sculpté de sapins et de chamois |
+| `LampForged` | Lampadaire forgé | Épique | `Lamp` | fût de fer forgé à volutes, lanterne ajourée |
+| `SleighBench` | Banc-traîneau doré | Légendaire | `Bench` | traîneau ancien sur patins dorés, lanterne de laiton à l'avant, couverture de velours ; même emprise que le banc |
+| `LampIceCrystal` | Lampadaire de glace | Mythique | `Lamp` | colonne de glace taillée, lanterne de cristal (Neon, aucune PointLight) |
+
+**Façades** (`Facade`, 7)
+| id | Nom | Rareté | Base | Idée |
+|---|---|---|---|---|
+| `InnShutGreen` | Auberge vert sapin | Commun | `Inn1` | volets et porte vert sapin, recoloration |
+| `GroomerOxblood` | Garage sang-de-bœuf | Commun | `Groomer` | bardage sang-de-bœuf, recoloration |
+| `ShopAwning` | Boutique à l'auvent | Rare | `Shop1` | + auvent rayé et jardinières (réemploi lots A et F) |
+| `CafeSkiRack` | Café aux râteliers | Rare | `Cafe` | + râteliers de vieux skis et luges contre la façade |
+| `InnCarvedBalc` | Auberge aux balcons découpés | Épique | `Inn1` | balcons à planches découpées, consoles sculptées |
+| `RentalMaster` | Location du maître artisan | Légendaire | `Rental` | frise peinte sous le toit, enseigne de fer forgé doré, lanternes de laiton |
+| `CafeClockTower` | Café à l'horloge | Mythique | `Cafe` | clocheton à horloge peinte et cloche sur le faîte (habillage, même emprise au sol) |
+
+**Tenues** (`Outfit`, 7) : accessoires rigides de préférence (les vêtements classiques attendent le gabarit officiel, §3.3 du catalogue de l'Art).
+| id | Nom | Rareté | Idée |
+|---|---|---|---|
+| `BeanieGlacier` | Bonnet bleu glacier | Commun | recoloration du bonnet à pompon |
+| `MittensKnit` | Moufles tricotées | Commun | moufles rouges à flocon (accessoires de mains) |
+| `GogglesRetro` | Lunettes de glacier | Rare | verres ronds, œillères de cuir |
+| `EarmuffsFur` | Cache-oreilles fourrés | Rare | arceau de laiton, fourrure claire |
+| `PackGuide` | Sac de guide | Épique | sac de cuir et de toile, corde lovée, piolet de bois (dos) |
+| `LanternStaff` | Bâton du veilleur | Légendaire | bâton sculpté à lanterne de laiton doré (main) |
+| `CrownRockCrystal` | Couronne de cristal de roche | Mythique | couronne de cristaux de roche taillés sur cercle d'argent |
+
+**Skis** (`Skis`, 7) : même modèle et même vitesse (§2.1) ; Commun et Rare = image du dessus, Épique et plus = pièces en plus.
+| id | Nom | Rareté | Idée |
+|---|---|---|---|
+| `SkisBirch` | Skis de bouleau | Commun | bois de bouleau clair |
+| `SkisNavy` | Skis bleu nuit | Commun | bleu nuit à filet crème |
+| `SkisNordic` | Skis jacquard | Rare | motif de pull nordique + fixations de cuir |
+| `SkisChamois` | Skis au chamois | Rare | chamois peint sur la spatule |
+| `SkisMarquetry` | Skis en marqueterie | Épique | trois essences de bois, filets |
+| `SkisEngraved` | Skis gravés | Épique | dessus gravé à l'acier, fixations de fer forgé |
+| `SkisSilverWolf` | Skis au loup d'argent | Légendaire | incrustations d'argent, spatule sculptée en tête de loup, fixations ciselées |
+
+**Effets** (`Effect`, 7) : mêmes taux de particules que l'effet gratuit.
+| id | Nom | Rareté | Base | Idée |
+|---|---|---|---|---|
+| `TrailBlueMist` | Brume bleutée | Commun | `SkiTrail` | poudreuse teintée bleu glacier |
+| `FireRedGreen` | Feu rouge et vert | Commun | `PartyFire` | couleurs du feu d'artifice |
+| `TrailStars` | Traîne d'étoiles | Rare | `SkiTrail` | petites étoiles à 5 branches |
+| `LightsBaubles` | Guirlandes de boules | Rare | `StreetLights` | boules de verre entre les ampoules |
+| `FireComet` | Feu des comètes | Épique | `PartyFire` | fusées à longue traîne qui se croisent |
+| `LightsGoldLamp` | Guirlandes de lanternes dorées | Légendaire | `StreetLights` | lanternes de laiton ajouré en guirlande (Neon, aucune PointLight) |
+| `FireAurora` | Feu de l'aurore | **Divine** | `PartyFire` | bouquet final qui dessine une aurore boréale (arc-en-ciel doré), mêmes taux |
+
+**Enseignes et drapeaux** (`Sign`, 7)
+| id | Nom | Rareté | Base | Idée |
+|---|---|---|---|---|
+| `FlagChamois` | Drapeau chamois | Commun | `FlagPole` | chamois blanc sur toile brune |
+| `FlagFringed` | Drapeau à franges | Rare | `FlagPole` | + franges et pompons |
+| `PisteSignFir` | Panneaux aux branches | Rare | `PisteSign` | + branches de sapin et nœud rouge |
+| `ArchCarved` | Arche sculptée | Épique | `WelcomeArch` | poteaux sculptés de chamois et de sapins |
+| `GateIron` | Portique de fer forgé | Épique | `StartGate` | arceaux de fer forgé à volutes |
+| `FlagGoldBanner` | Bannière brodée d'or | Légendaire | `FlagPole` | bannière de velours brodée d'or, mât à pommeau doré |
+| `ArchIce` | Arche de glace | Mythique | `WelcomeArch` | arche de blocs de glace taillés, flocon de cristal au sommet |
+
+### 16.4 Charge de production estimée et ordre conseillé
+- **Variantes légères** : 10 Communs (recolorations ou images) et 12 Rares (un accessoire chacun, souvent un réemploi des lots A, C, F, K) : 22 objets sur 42.
+- **Habillages nouveaux** : 9 Épiques. **Modèles vraiment nouveaux** : 6 Légendaires, 4 Mythiques, 1 Divin (effet).
+- Ordre conseillé : d'abord les Communs et les Rares (ils sortent le plus souvent des coffres), puis un objet Légendaire et un Mythique par catégorie pour la planche comparative de DEC-097.
+- Les doutes de prestige sont à trancher **par l'Art** sur la planche comparative par catégorie : un objet sous le palier de sa rareté est refait ou changé de rareté. **Changer de rareté change la répartition** : me le signaler pour relancer la simulation (les contrôles A et B dépendent du nombre d'objets par rareté, pas des objets eux-mêmes).

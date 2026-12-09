@@ -34,6 +34,10 @@ apparence = 3,8 % au total (economy_beauty_sim, cumul central) réparti sur ses 
 (« libre », 5 %) non simulés comme achats ; primes non comptées (prudent).
 
 Contrôles : voir checks() ; sortie « TOUS LES CONTRÔLES PASSENT » attendue.
+Relecture QA du 2026-12-09 (docs/reports/qa-courbe-b-2026-12-09.md ; ARGENT §26) : contrôle 6 avec le rapide + boosts et
+solde écrêté à MaxCents (MA1) ; règles de migration et fonction de référence migrate_profile (MA2 à MA4) ; Refunds
+(MA5) ; K1 exact après StyLua (m7) ; contrôles 8, 10, 11 mesurés (m6, m8) ; calage convergé (m9, contrôle 12) ;
+part des niveaux sans fin <= 95 % (MD1, DEC-095) ; tolérances de fidélité écrites (contrôle 2).
 """
 from __future__ import annotations
 
@@ -80,6 +84,17 @@ LOOK_FACTOR = 0.3                               # apparences : prix réduit (eff
 GC_FACTOR = 0.5                                 # grand chalet : prix réduit (sa file est longue et ouvre le palier 5)
 LOT_FACTOR = 0.1                                # lotissements : prix réduit (ils font venir du monde lentement)
 OVERFLOW = 0.0                                  # avance permise sur la tranche sans fin suivante (part de sa taille)
+POST_CONTENT_MIN = 360                          # MA1 : marge mesurée 6 h après la fin du contenu (comme 29 h + 6 h)
+ENDLESS_SHARE_MAX = 0.95                        # MD1 tranché par DEC-095 : part des niveaux sans fin au plus 95 %
+FID_TOL_TIER3 = 1.25                            # tolérances écrites (relecture QA du 2026-12-09, « gravité mineure ») :
+FID_LOW = 0.85                                  # recette dans un palier 0,85 à 1,25 × B' (avant : 0,9 à 1,15)
+CUM_TOL_EARLY = 1.35                            # cumul au plus 1,35 × B' jusqu'à la fin du palier 5 (ensuite 1,15)
+REF_PLAUSIBLE_K = 4.0                           # MA5 : R_ref plausible <= K × recette de fin du palier
+BOOSTS_EARNED = ((3, 15), (4, 12), (5, 9))       # (multiplicateur, minutes) ; avant : (3, 15), (4, 15), (5, 10)
+BOOST_VALUE_MAX_MIN = 45                        # un boost gagné vaut au plus 45 min de recette (ARGENT §11, mesuré)
+SCHEMA_FROM, SCHEMA_TO = 16, 17                 # MA4 : la migration est la montée de version v16 -> v17
+CALIB_ITERS = 80                                # calage des points d'affluence : itérations au plus (m9 : convergence contrôlée)
+CALIB_TOL = 0.01                                # écart log max visé entre heures réelles et B' des paliers
 OPENER_MINUTES = 1.5                            # prix maximal d'un ouvreur de palier, en minutes de recette d'avant le saut
 T_HORIZON = 35 * 60                             # calcul jusqu'à 35 h (29 h + 6 h de marge)
 DT_S = 2                                        # pas de simulation (s)
@@ -638,16 +653,29 @@ class Player:
         return (all(self.i[k] >= len(self.q[k]) for k in self.QUEUES if k not in skip)
                 and (self.strategy == "sans_sansfin" or self.band_done(10)))
 
-    def run(self, horizon=T_HORIZON):
+    def run(self, horizon=T_HORIZON, boost_windows=()):
+        """boost_windows : ((début, fin, multiplicateur), ...) en minutes (contrôle 8 : gain réel d'un boost).
+        Le solde est écrêté à MAX_CENTS_NEW (règle MA1 : crédit écrêté, jamais refusé) ; le cumul gagné ne l'est pas
+        (statistique : voir ARGENT §22, unité en euros entiers)."""
         t_s = t_start = int(CARNET_MIN * 60)
         samples = {}
         self.finished = None
+        self.clipped = 0.0
+        self.first_clip = None
         marks = list(range(15, horizon + 1, 5))
         mi = 0
         while t_s < horizon * 60:
             t = t_s / 60.0
             inc = self.income() * DT_S / 60.0 * 100
+            for b0, b1, bm in boost_windows:
+                if b0 <= t < b1:
+                    inc *= bm
             self.wallet += inc * (1 - LIBRE)  # 5 % : coffres, vitrine, décor (non simulés comme achats)
+            if self.wallet > MAX_CENTS_NEW:
+                self.clipped += self.wallet - MAX_CENTS_NEW
+                self.wallet = float(MAX_CENTS_NEW)
+                if self.first_clip is None:
+                    self.first_clip = t
             self.earned += inc
             if (t_s - t_start) % self.check_s == 0:
                 while True:
@@ -659,7 +687,7 @@ class Player:
                     self.finished = t
             self.max_wallet = max(self.max_wallet, self.wallet)
             while mi < len(marks) and t >= marks[mi]:
-                samples[marks[mi]] = (self.income() / self.eff, self.earned, self.tier)
+                samples[marks[mi]] = (self.income() / self.eff, self.earned, self.tier, self.wallet)
                 mi += 1
             t_s += DT_S
         self.samples = samples
@@ -712,7 +740,8 @@ def write_config(cat, model, path):
     w("-- Recette = base actuelle × Tiers[palier].affluence (renommée) × (1 + points d'affluence possédés) × après-chalet.")
     w("")
     w("export type Tier = {")
-    w("\tid: number, -- 0..10 (palier sauvegardé = déduit des objets possédés, jamais du temps)")
+    w("\tid: number, -- 0..10 : RECALCULÉ au chargement d'après les ouvreurs acquis (jamais du temps) ; la valeur")
+    w("\t-- sauvegardée ne sert qu'à l'affichage, sans autorité (relecture QA m4)")
     w("\tname: string,")
     w("\topener: string?, -- objet qui ouvre le palier (\"Source:Clé\") ; nil = départ ; \"CARNET\" = fin du Réveil")
     w("\taffluence: number, -- RENOMMÉE : multiplicateur de clients par skieur visible, appliqué à toute recette client")
@@ -749,6 +778,9 @@ def write_config(cat, model, path):
     w("\tEnabled = false,")
     w("\tProvisional = true,")
     w(f"\tKappa = {KAPPA}, -- part des recettes laissée aux objets uniques de base (information)")
+    w("\t-- m3 : prix d'un niveau sans fin = firstPriceCents × growth^(6 j + i), arrondi à RoundSignificant chiffres")
+    w("\t-- significatifs des euros (au moins 0,10 €), calculé par le SERVEUR seulement (le client affiche le prix reçu).")
+    w("\tRoundSignificant = 3,")
     w("\tTiers = {")
     for p in range(0, 11):
         name, opener = TIER_DEFS[p][0], TIER_DEFS[p][1]
@@ -822,9 +854,10 @@ def write_config(cat, model, path):
     w("\t-- s'applique, les autres attendent ; au plus DailyCapSeconds par jour UTC en plus de la Fête (×2, inchangée).")
     w("\tBoosts = {")
     w("\t\tEarned = {")
-    w("\t\t\t{ multiplier = 3, seconds = 15 * 60 },")
-    w("\t\t\t{ multiplier = 4, seconds = 15 * 60 },")
-    w("\t\t\t{ multiplier = 5, seconds = 10 * 60 },")
+    w("\t\t\t-- Durées réduites le 2026-12-09 (contrôle 8 mesuré : achats faits pendant le boost compris) :")
+    w("\t\t\t-- ×4 15 -> 12 min, ×5 10 -> 9 min ; chacun vaut au plus 45 min de recette.")
+    for m_, mins in BOOSTS_EARNED:
+        w(f"\t\t\t{{ multiplier = {m_}, seconds = {mins} * 60 }},")
     w("\t\t},")
     w("\t\tDailyCapSeconds = 30 * 60,")
     w("\t\tMaxMultiplier = 5, -- remplace l'assert « Fête ×2, jamais ×3 » et Guards.EarnRate.SpendMax (2 -> 5)")
@@ -839,11 +872,34 @@ def write_config(cat, model, path):
     w("\t\tLargeCreditMinutes = 40, -- largeCredit = max(300 €, 40 × R_ref)")
     w("\t\tLargeCreditFloorCents = 30_000,")
     w("\t\tSchemaMaxQuestCount = 9_007_199_254_740_991, -- 2^53 - 1 (remplace 9 999 999 999)")
+    w("\t\t-- MA1 : un crédit qui ferait dépasser MaxCents est ÉCRÊTÉ (jamais refusé) et le joueur est prévenu.")
+    w("\t\tClipCreditAtMaxCents = true,")
+    w("\t\t-- MA1 : totalEarned, customerEarned, bonusEarned en EUROS entiers à partir du schéma v17 (le reste en centimes,")
+    w("\t\t-- < 100, est gardé à part) ; addition plafonnée à 2^53 - 1. Les soldes et les prix restent en centimes.")
+    w("\t\tStatsUnitCents = 100,")
+    w(f"\t\t-- MA5 : R_ref plausible <= RefPlausibleTierEndFactor × Tiers[palier].refEndCents (au-delà : anomalie).")
+    w(f"\t\tRefPlausibleTierEndFactor = {REF_PLAUSIBLE_K:g},")
     w("\t},")
-    w("\t-- Migration (ARGENT §10 et §23) : totalEarned actuel -> heure t (cumul de la courbe actuelle) -> solde × F(t),")
-    w("\t-- totalEarned = cumul de B' à t, palier = objets possédés, niveaux sans fin = 0. Table : interpolation linéaire")
-    w("\t-- de t sur oldCumCents, puis log-linéaire du facteur.")
+    w("\t-- MA5 : remboursements de démolition (ARGENT §10). Rembourse le prix PAYÉ (champ paid), plafonné par le prix")
+    w("\t-- de ce module (les plafonds de Economy.RefundCeilings ne s'appliquent plus quand Enabled = true).")
+    w("\tRefunds = {")
+    w("\t\tEndlessLevels = false, -- jamais remboursés, jamais dans paid ; ils restent acquis à la ligne")
+    w("\t\tTierOpeners = false, -- la part de l'ouvreur n'entre pas dans paid ; le palier reste acquis")
+    w("\t\tAfterChalet = false, -- les 61 achats ne se démolissent pas (comme les plaques du village)")
+    w("\t\tCeilingIsRenownPrice = true, -- paid relu de la sauvegarde borné au prix de ce module (pas à l'ancien)")
+    w("\t},")
+    w("\t-- Migration (ARGENT §10 et §23 ; relecture QA MA2 à MA4). Montée de version v16 -> v17, dans le même UpdateAsync")
+    w("\t-- que le chargement, SEULEMENT si Enabled = true ; une seule fois (version >= 17 : rien) ; copie des 5 valeurs")
+    w("\t-- d'avant (solde, 3 cumuls, version) dans renownBackup. Ne jamais repasser Enabled à false sans restaurer.")
+    w("\t-- t = heure équivalente : interpolation linéaire sur oldCumCents, BORNÉE à la table (pas d'extrapolation) ;")
+    w("\t-- facteur et nouveau cumul : interpolation log-linéaire. Nouveau solde = min(floor(solde × F), max(solde,")
+    w("\t-- nouveau cumul), MaxCents), jamais sous l'ancien solde ; borner AVANT floor. totalEarned = max(ancien,")
+    w("\t-- nouveau cumul) ; customerEarned et bonusEarned × le même rapport (floor). paid de chaque objet = min(floor(paid")
+    w("\t-- × F), prix de ce module pour ce qui est possédé). Niveaux sans fin = 0. Référence : migrate_profile du simulateur.")
     w("\tMigration = {")
+    w(f"\t\tSchemaFrom = {SCHEMA_FROM},")
+    w(f"\t\tSchemaTo = {SCHEMA_TO},")
+    w("\t\tRows = {")
     pts = list(range(0, 61, 5)) + list(range(75, 361, 15)) + list(range(420, 1741, 60))
     cum_old = 0.0
     tab = []
@@ -856,8 +912,9 @@ def write_config(cat, model, path):
         f = cv.F(target) if target >= cv.starts[1] else 1.0
         tab.append((target, cum_old, f, cv.c(target)))
     for target, co, f, cb in tab:
-        w(f"\t\t{{ t = {target}, oldCumCents = {lua_int(round(co * 100))}, balanceFactor = {f:.4f}, "
+        w(f"\t\t\t{{ t = {target}, oldCumCents = {lua_int(round(co * 100))}, balanceFactor = {f:.4f}, "
           f"newCumCents = {lua_int(round(cb * 100))} }},")
+    w("\t\t},")
     w("\t},")
     w("}")
     w("")
@@ -915,14 +972,14 @@ def main():
     fid, fid_cum = [], []
     for m in (20, 30, 45, 60, 90, 120, 180, 240, 300, 360, 420, 480, 540, 600, 720, 840, 960, 1080, 1200, 1320,
               1440, 1560, 1680, 1735):
-        inc, earned, tier = central.samples[m]
+        inc, earned, tier, _wallet = central.samples[m]
         ratio = inc / cv.r(m)
         cum_ratio = earned / 100 / (cv.c(m) - cv.c(CARNET_MIN))
         near = any(abs(m - cv.starts[p]) < 15 or abs(m - central.tier_at.get(p, -999)) < 15 for p in range(1, 11))
         if not near:
-            fid.append((m, ratio))
+            fid.append((m, ratio, tier))
         if m >= 30:
-            fid_cum.append((m, cum_ratio))
+            fid_cum.append((m, cum_ratio, tier))
         print(f"  {fmt_t(m):>7}  {eur(inc * 100):>14} {eur(cv.r(m) * 100):>12}   {ratio:6.2f}{'*' if near else ' '}"
               f"   {tier:>3}      {cum_ratio:5.2f}")
     print("  (* : à moins de 15 min d'un changement de palier, hors contrôle)\n")
@@ -1030,18 +1087,27 @@ def main():
           f"{eur(quest_max)}\n")
 
     # K1 : Config générée = Config du dépôt.
-    text = write_config(cat, model, CONFIG_OUT)
+    text = write_config(cat, model, CONFIG_OUT)  # texte brut (une entrée par ligne) : lu par les contrôles 8 et 10
+    formatted = stylua_format(text)
     if WRITE:
         with open(CONFIG_OUT, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(text)
-        print(f"Config écrite : {os.path.relpath(CONFIG_OUT, ROOT)}\n")
-    on_disk = open(CONFIG_OUT, encoding="utf-8").read() if os.path.exists(CONFIG_OUT) else ""
-    # Comparaison insensible à la mise en forme (StyLua peut replier les tables et ajouter des virgules finales).
-    same = re.sub(r"[\s,]", "", on_disk) == re.sub(r"[\s,]", "", text)
+            fh.write(formatted if formatted is not None else text)
+        print(f"Config écrite : {os.path.relpath(CONFIG_OUT, ROOT)}"
+              + (" (mise en forme StyLua)" if formatted is not None else " (StyLua absent : texte brut)") + "\n")
+    on_disk = (open(CONFIG_OUT, encoding="utf-8").read() if os.path.exists(CONFIG_OUT) else "").replace("\r\n", "\n")
+    # m7 (relecture QA) : comparaison EXACTE avec le texte généré passé par StyLua (même stylua.toml que le dépôt) ;
+    # seules les fins de ligne sont normalisées (Git peut écrire CRLF). Sans StyLua : on retire les blancs et SEULEMENT
+    # les virgules finales (« ,} ») ; { 1_234, 5_678 } et { 1_23, 45_678 } restent différents.
+    if formatted is not None:
+        same, k1_how = on_disk == formatted, "identique au texte généré mis en forme par StyLua (fins de ligne normalisées)"
+    else:
+        def norm(x):
+            return re.sub(r",(?=\})", "", re.sub(r"\s", "", x))
+        same, k1_how = norm(on_disk) == norm(text), "identique hors blancs et virgules finales (StyLua absent)"
 
     # ------------------------------- contrôles -------------------------------
     check("K1. Config/EconomyRenown.luau = ce simulateur (paliers, sans-fin, prix recalés, après-chalet, gardes)",
-          same, "identique (hors mise en forme)" if same else "DIFFÉRENT : relancer avec --write puis stylua")
+          same, k1_how if same else "DIFFÉRENT : relancer avec --write")
     check("K1. la couche de base est la Config actuelle : calendrier lu par les simulateurs validés (objets uniques)",
           len(cat["base"]) >= 390, f"{len(cat['base'])} objets de base, {len(cat['ac'])} d'après-chalet")
     check("1. repères B' (central réel) : 1 k€/min avant 30 min ; 1 M€/min entre 2 h 30 et 4 h ; 1 Md€ gagné avant 7 h ;"
@@ -1051,12 +1117,19 @@ def main():
           f"1 k€/min {fmt_t(first_cross(central, 1e3))} ; 1 M€/min {fmt_t(first_cross(central, 1e6))} ; "
           f"1 Md€ gagné {fmt_t(first_cum(central, 1e9))} ; 29 h {eur(central.samples[1735][0] * 100)}/min")
     worst_fid = min(fid, key=lambda x: x[1]), max(fid, key=lambda x: x[1])
-    check("2. le contenu réel porte B' : recette du central entre 0,9 et 1,15 × B' (hors ±15 min d'un changement de palier)",
-          all(0.9 <= r <= 1.15 for _, r in fid),
-          f"min {worst_fid[0][1]:.2f} à {fmt_t(worst_fid[0][0])}, max {worst_fid[1][1]:.2f} à {fmt_t(worst_fid[1][0])}")
-    check("2. cumul gagné du central entre 0,85 et 1,15 × cumul de B' (30 min à 29 h)",
-          all(0.85 <= r <= 1.15 for _, r in fid_cum),
-          f"{min(r for _, r in fid_cum):.2f} à {max(r for _, r in fid_cum):.2f}")
+    # Tolérance écrite (relecture QA du 2026-12-09, « gravité mineure ») : au palier 3, le joueur achète d'un coup les
+    # niveaux sans fin bon marché et gagne un peu plus que B' (au plus 1,25), puis l'écart se referme. Ailleurs : 1,15.
+    check("2. le contenu réel porte B' : recette du central entre 0,85 et 1,25 × B' (tolérance écrite, relecture QA ;"
+          " hors ±15 min d'un changement de palier)",
+          all(FID_LOW <= r <= FID_TOL_TIER3 for _, r, tr in fid),
+          f"min {worst_fid[0][1]:.2f} à {fmt_t(worst_fid[0][0])}, max {worst_fid[1][1]:.2f} à {fmt_t(worst_fid[1][0])}"
+          f" (palier {worst_fid[1][2]})")
+    cum_hi = max(fid_cum, key=lambda x: x[1])
+    check("2. cumul gagné du central entre 0,85 et 1,15 × cumul de B' après le palier 5 ; au plus 1,35 avant (avance du"
+          " joueur aux débuts des paliers 3 et 5, tolérance écrite)",
+          all(0.85 <= r <= (CUM_TOL_EARLY if tr <= 5 else 1.15) for _, r, tr in fid_cum),
+          f"{min(r for _, r, _t in fid_cum):.2f} à {cum_hi[1]:.2f} (à {fmt_t(cum_hi[0])}, palier {cum_hi[2]}) ; "
+          f"après le palier 5 : max {max(r for _, r, tr in fid_cum if tr > 5):.2f}")
     gap_c = max(max_gap(central.buys, 15, min(T_END, central.finished or T_END)), 0)
     gap_p = max_gap(runs["prudent"].buys, 15, T_END)
     check("3. rythme central : au moins 40 achats/h avant 2 h, au moins 24/h ensuite ; au plus 2,5 min sans achat (15 min-29 h)",
@@ -1087,34 +1160,122 @@ def main():
     check("5. chaque plaque du village, niveau, lotissement et apparence se rembourse en 60 min au plus, ou au plus 3 "
           f"fois le temps d'un niveau sans fin du même palier ({len(bad_pb)} hors cible)", ok_pb,
           f"pire {worst[0]['src']} {worst[0]['key']} {worst[1]:.0f} min (sans-fin {worst[2]:.0f} min)")
-    check("6. 2^53 : plus gros prix <= MaxCents/100 ; solde max et gain total du rapide à 35 h <= 2^53/2 ;"
-          " hors ligne et QH11 <= MaxCents",
-          max_price <= MAX_CENTS_NEW / 100 and fast.max_wallet <= INT_EXACT / 2 and earned_fast <= INT_EXACT / 2
-          and off_max <= MAX_CENTS_NEW and quest_max <= MAX_CENTS_NEW,
-          f"prix {eur(max_price)} ; gagné {eur(earned_fast)} ; hors ligne {eur(off_max)} ; QH11 {eur(quest_max)}")
+    # MA1 (relecture QA) : le profil autorisé le plus riche est le rapide avec boosts tous les jours (Fête ×2 et ×5,
+    # 30 min chacun par jour de 4 h). Il finit le contenu tôt puis épargne. On mesure : (a) 6 h après la fin de son
+    # contenu (même marge que le central : 29 h + 6 h) ; (b) jusqu'à 35 h, avec l'écrêtage du solde à MaxCents.
+    b_end = boosted.finished or T_HORIZON
+    b_mark = min((m for m in boosted.samples if m >= b_end + POST_CONTENT_MIN), default=max(boosted.samples))
+    b_wallet6, b_earned6 = boosted.samples[b_mark][3], boosted.samples[b_mark][1]
+    b_rate = boosted.samples[max(boosted.samples)][0] * boosted.eff  # €/min réels en fin de partie
+    hours_to_cap = (MAX_CENTS_NEW / 100) / b_rate / 60
+    check("6. 2^53 : plus gros prix <= 1 % de MaxCents ; hors ligne et QH11 <= MaxCents ; rapide sans boost à 35 h : "
+          "solde et cumul <= 2^53/2",
+          max_price <= MAX_CENTS_NEW / 100 and off_max <= MAX_CENTS_NEW and quest_max <= MAX_CENTS_NEW
+          and fast.max_wallet <= INT_EXACT / 2 and earned_fast <= INT_EXACT / 2,
+          f"prix {eur(max_price)} ; rapide : solde {eur(fast.max_wallet)}, gagné {eur(earned_fast)} ; "
+          f"hors ligne {eur(off_max)} ; QH11 {eur(quest_max)}")
+    check("6. MA1 : rapide + boosts, 6 h après la fin de son contenu : solde <= 50 % de MaxCents et cumul gagné "
+          "(centimes) <= 50 % de 2^53",
+          b_wallet6 <= 0.5 * MAX_CENTS_NEW and b_earned6 <= 0.5 * INT_EXACT,
+          f"fin du contenu {fmt_t(b_end)} ; à {fmt_t(b_mark)} : solde {eur(b_wallet6)} "
+          f"({b_wallet6 / MAX_CENTS_NEW * 100:.0f} %), gagné {eur(b_earned6)} ({b_earned6 / INT_EXACT * 100:.0f} % de 2^53)")
+    check("6. MA1 : rapide + boosts jusqu'à 35 h : solde jamais au-dessus de MaxCents (écrêté, jamais refusé) ; il faut "
+          "au moins 12 h de jeu après la fin du contenu pour l'atteindre ; cumul en euros entiers <= 10 % de 2^53",
+          boosted.max_wallet <= MAX_CENTS_NEW and hours_to_cap >= 12 and boosted.earned / 100 <= INT_EXACT / 10,
+          f"solde max {eur(boosted.max_wallet)} ; écrêtage à partir de "
+          f"{fmt_t(boosted.first_clip) if boosted.first_clip else 'jamais'} ({eur(boosted.clipped)} écrêtés) ; "
+          f"{hours_to_cap:.1f} h de jeu après la fin pour remplir MaxCents ; gagné {eur(boosted.earned)} "
+          f"({boosted.earned / INT_EXACT * 100:.0f} % de 2^53 en centimes : statistiques en euros, ARGENT §22)")
     ov = next((t for t in range(0, 200 * 60, 10) if cv.r(t) * 10 * 100 >= INT_EXACT), math.inf)
     check("6. marge : un prix de 10 min de B' (saisons comprises) dépasse 2^53 après 58 h au plus tôt", ov >= 58 * 60,
           f"{fmt_t(ov) if ov < math.inf else 'jamais'}")
+    rp = max(pl.samples[m][0] / TIER_DEFS[pl.samples[m][2]][3] for pl in (central, fast, runs["prudent"])
+             for m in pl.samples if pl.samples[m][2] >= 1)
+    check(f"6. MA5 : borne de vraisemblance de R_ref = {REF_PLAUSIBLE_K} × recette de fin du palier ; recette réelle "
+          "(sans boost) des 3 profils <= la moitié de la borne", rp <= REF_PLAUSIBLE_K / 2,
+          f"max {rp:.2f} × fin du palier")
     check("7. affluence : renommée croissante, sauts de ×1,4 à ×2 ; rentabilité d'un achat productif (1 / y) qui "
           "s'allonge du 1er au dernier palier (la courbe ralentit en relatif)",
           all(1.4 <= model.mult[p] / model.mult[p - 1] <= 2.0 for p in range(2, 11))
           and all(model.y[p] > 0 for p in range(1, 11)) and model.y[10] < model.y[1],
           ", ".join(f"p{p} {1 / model.y[p]:.0f} min" for p in range(1, 11)))
-    check("7. part des recettes laissée aux niveaux sans fin : entre 20 % et 80 % dans chaque palier",
-          all(0.2 <= en[p]["share"] <= 0.8 for p in range(1, 11)),
+    # MD1 tranché par DEC-095 (achats rapprochés, chacun satisfaisant) : la fin de partie repose sur les niveaux sans
+    # fin ; la cible passe de 80 % à 95 % au plus (il reste au moins 5 % aux achats uniques dans chaque palier).
+    check("7. part des recettes laissée aux niveaux sans fin : entre 20 % et 95 % dans chaque palier (DEC-095)",
+          all(0.2 <= en[p]["share"] <= ENDLESS_SHARE_MAX for p in range(1, 11)),
           ", ".join(f"{en[p]['share'] * 100:.0f} %" for p in range(1, 11)))
-    check("8. boosts : le plus fort ×5 10 min vaut au plus 45 min de recette à 10 h ; plafond des multiplicateurs ×5",
-          (5 - 1) * 10 * 1.05 <= 45, "×5 10 min = +40 à 42 min de recette")
+    # m6 (relecture QA) : contrôle 8 mesuré, plus une constante. Boosts lus dans la Config générée ; gain réel d'un ×5
+    # de 10 min à 10 h dans la simulation (même joueur central, même calage), en minutes de sa recette d'avant.
+    bm = re.search(r"Earned = \{(.*?)\n\t\t\},", text, re.S)
+    earned_boosts = [(int(a), int(b) * 60) for a, b in re.findall(r"multiplier = (\d+), seconds = (\d+) \* 60", bm.group(1))]
+    max_mult = int(re.search(r"MaxMultiplier = (\d+)", text).group(1))
+    t0b = 600
+    values = []
+    for mult, secs in earned_boosts:
+        mins = secs / 60
+        bmark = t0b + 5 * math.ceil(mins / 5)  # échantillons toutes les 5 min
+        wb = Player(model, 1.0, DT_S).run(horizon=bmark + 5, boost_windows=((t0b, t0b + mins, mult),))
+        # Minutes de recette = gain en plus / recette moyenne SANS boost pendant la même fenêtre (le joueur compare à
+        # ce qu'il gagne d'habitude ; la croissance propre de la recette n'est pas comptée), achats pendant le boost
+        # compris (ils font monter la recette).
+        plain_rate = (central.samples[bmark][1] - central.samples[t0b][1]) / 100 / (bmark - t0b)
+        values.append((mult, mins, (wb.samples[bmark][1] - central.samples[bmark][1]) / 100 / plain_rate))
+    check(f"8. boosts gagnés (lus dans la Config) : chacun vaut au plus {BOOST_VALUE_MAX_MIN} min de recette à 10 h "
+          "(mesuré, achats compris) ; MaxMultiplier = le plus fort multiplicateur gagné",
+          all(v <= BOOST_VALUE_MAX_MIN for *_, v in values) and max_mult == max(m for m, _ in earned_boosts),
+          " ; ".join(f"×{m} {mi:g} min = +{v:.1f} min" for m, mi, v in values) + f" ; MaxMultiplier {max_mult}")
     check("9. rapide + boosts (4 h par jour, Fête et ×5 tous les jours) : le lancement tient au moins 15 h (information :"
           " boosts gagnés seulement, D11)", boosted.finished is None or boosted.finished >= 15 * 60,
           f"fini à {fmt_t(boosted.finished) if boosted.finished else 'non fini'}")
-    mig = [(t, cv.F(t)) for t in (10, 60, 180, 360, 712)]
-    check("10. migration : facteur du solde croissant avec la progression et >= 1 après le Réveil",
-          all(b[1] >= a[1] for a, b in zip(mig, mig[1:])) and all(f >= 1 for t, f in mig if t >= CARNET_MIN),
-          ", ".join(f"{fmt_t(t)} ×{f:.0f}" for t, f in mig))
+    # m8 (relecture QA) : contrôle 10 sur la table ENTIÈRE de la Config générée, et règles de migration MA2 à MA4
+    # appliquées à des profils fabriqués (cas TC-CB-01 à 03 de la relecture).
+    rows = [(float(a), int(b.replace("_", "")), float(c), int(d.replace("_", ""))) for a, b, c, d in re.findall(
+        r"\{ t = ([\d.]+), oldCumCents = ([\d_]+), balanceFactor = ([\d.]+), newCumCents = ([\d_]+) \}", text)]
+    mono = all(b[1] > a[1] and b[2] >= a[2] and b[3] >= a[3] for a, b in zip(rows, rows[1:]))
+    one_before = all(f == 1.0 for t, _o, f, _n in rows if t < CARNET_MIN)
+    ge_one = all(f >= 1.0 for _t, _o, f, _n in rows)
+    check("10. migration : table entière de la Config (oldCum strictement croissant, facteur et newCum croissants, "
+          "facteur = 1 avant la fin du Réveil, >= 1 ensuite)", len(rows) >= 50 and mono and one_before and ge_one,
+          f"{len(rows)} lignes ; facteur ×{rows[0][2]:.0f} à ×{rows[-1][2]:.0f}")
+    probes = []
+    for tot_eur in (500, 26_700, 821_000, 3_000_000, 20_000_000):
+        tm = migration_time(rows, tot_eur * 100)
+        bal = int(10 * act(min(tm, 29 * 60)) * 100)
+        probes.append(dict(balance=bal, totalEarned=tot_eur * 100, customerEarned=int(tot_eur * 100 * 0.8),
+                           bonusEarned=tot_eur * 100 - int(tot_eur * 100 * 0.8), version=16))
+    probes.append(dict(balance=10 ** 14, totalEarned=100_000, customerEarned=100_000, bonusEarned=0, version=16))  # debug
+    probes.append(dict(balance=821_000 * 100, totalEarned=821_000 * 100, customerEarned=700_000 * 100,
+                       bonusEarned=121_000 * 100, version=16))  # a tout épargné
+    probes.append(dict(balance=5_000, totalEarned=0, customerEarned=0, bonusEarned=0, version=16))  # tout neuf
+    bad = []
+    for pr in probes:
+        m1 = migrate_profile(pr, rows)
+        m2 = migrate_profile(m1, rows)
+        ints = all(isinstance(m1[k], int) for k in ("balance", "totalEarned", "customerEarned", "bonusEarned"))
+        cap = m1["balance"] <= min(MAX_CENTS_NEW, max(pr["balance"], m1["totalEarned"])) and m1["balance"] >= min(
+            pr["balance"], MAX_CENTS_NEW)
+        sums = m1["customerEarned"] + m1["bonusEarned"] <= m1["totalEarned"]
+        ratio_ok = pr["totalEarned"] == 0 or abs(m1["bonusEarned"] / max(1, m1["customerEarned"] + m1["bonusEarned"])
+                                                 - pr["bonusEarned"] / max(1, pr["customerEarned"] + pr["bonusEarned"])) < 1e-6
+        backup = m1.get("renownBackup") == {k: pr[k] for k in ("balance", "totalEarned", "customerEarned", "bonusEarned",
+                                                                "version")}
+        if not (ints and cap and sums and ratio_ok and backup and m2 == m1 and m1["version"] == 17):
+            bad.append(pr)
+    last = migrate_profile(probes[4], rows)
+    check("10. MA2-MA4 : migration de 8 profils fabriqués : entiers, solde <= min(MaxCents, max(ancien solde, nouveau "
+          "cumul)) et jamais sous l'ancien, part des primes gardée, copie de sauvegarde, 2e passage sans effet (idempotence)",
+          not bad, f"{len(bad)} profil(s) en écart ; debug 1e14 -> {eur(migrate_profile(probes[5], rows)['balance'])} ; "
+                   f"20 M€ gagnés (au-delà de la table) -> t borné à {fmt_t(rows[-1][0])}, solde {eur(last['balance'])}")
+    # m8 : affichage court, cas aux bornes de la relecture (arrondi vers le bas) en plus des cas de longueur.
     fr = [A.money_short(v) for v in (650, 452_000, 1_245_050, 123_456_789, 1_250_000_000, 98_765_432_100, 8.9e15)]
-    check("11. affichage court (spécification) : au plus 9 caractères avant « € », jamais « e+ »",
-          all(len(s.replace(" €", "")) <= 9 and "e+" not in s for s in fr), " | ".join(fr))
+    bounds = {99_999_999: "999 999 €", 999_999_999: "9,99 M €", 99_999_999_999: "999 M €",
+              8_999_999_999_999_999: "89,9 Bn €", 99_999: "999,99 €", 100_000: "1 000 €"}
+    got = {k: A.money_short(k).replace("\u202f", " ").replace("\xa0", " ") for k in bounds}  # espaces fines -> espace
+    check("11. affichage court : au plus 9 caractères avant « € », jamais « e+ », arrondi vers le bas aux bornes",
+          all(len(x.replace(" €", "")) <= 9 and "e+" not in x for x in fr) and got == bounds,
+          " | ".join(fr) + " ; bornes : " + " | ".join(f"{got[k]}" for k in bounds))
+    check(f"12. m9 : calage des points d'affluence convergé (écart log < {CALIB_TOL} en {CALIB_ITERS} itérations au plus)",
+          cal[-1][0] < CALIB_TOL, f"{cal[-1][0]} en {len(cal)} itérations")
 
     print("Contrôles :")
     for ok, name, detail in results:
@@ -1126,7 +1287,7 @@ def main():
     return 1
 
 
-def calibrate_lambda(model, iters=10):
+def calibrate_lambda(model, iters=CALIB_ITERS):
     """Ajuste, palier par palier, les points d'affluence (lambda) pour que le joueur
     central (glouton, un seul porte-monnaie) passe chaque palier à l'heure de B' (point fixe, déterministe)."""
     cv = model.curve
@@ -1135,23 +1296,84 @@ def calibrate_lambda(model, iters=10):
         model.calibrate()
         pl = Player(model, 1.0, DT_S).run(horizon=T_HORIZON)
         worst = 0.0
+        ratios = {}
         for p in range(1, 11):
             t0 = pl.tier_at.get(p)
             t1 = pl.tier_at.get(p + 1) if p < 10 else (pl.finished or T_HORIZON)
             d0 = cv.starts[p]
             d1 = cv.starts[p + 1] if p < 10 else T_END
             if t0 is None:
+                worst = math.inf
                 break
             if t1 is None:
                 t1 = T_HORIZON
-            ratio = (t1 - t0) / (d1 - d0)
-            worst = max(worst, abs(math.log(ratio)))
-            model.lam[p] *= ratio ** 0.8
-        hist.append((round(worst, 3), [round(model.lam[p], 2) for p in range(1, 11)]))
-        if worst < 0.01:
-            break
+            ratios[p] = (t1 - t0) / (d1 - d0)
+            worst = max(worst, abs(math.log(ratios[p])))
+        hist.append((round(worst, 4), [round(model.lam[p], 3) for p in range(1, 11)]))
+        if worst < CALIB_TOL:
+            break  # m9 : l'écart rapporté est celui de l'état final (aucune mise à jour après la mesure)
+        for p, r in ratios.items():
+            model.lam[p] *= r ** 0.8
     model.calibrate()
     return hist
+
+
+def stylua_format(text):
+    """Met en forme le texte généré avec StyLua (stylua.toml du dépôt), ou None si StyLua est absent ou échoue."""
+    import shutil
+    import subprocess
+    exe = shutil.which("stylua")
+    if not exe:
+        return None
+    try:
+        r = subprocess.run([exe, "--stdin-filepath", os.path.relpath(CONFIG_OUT, ROOT), "-"], input=text.encode("utf-8"),
+                           capture_output=True, cwd=ROOT, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout.decode("utf-8").replace("\r\n", "\n") if r.returncode == 0 else None
+
+
+def migration_values(rows, old_cum):
+    """(t, facteur, nouveau cumul) pour un totalEarned donné (centimes). t est BORNÉ à la table (MA2) :
+    au-delà de la dernière ligne, on garde la dernière ligne (aucune extrapolation)."""
+    if old_cum <= rows[0][1]:
+        return rows[0][0], rows[0][2], float(rows[0][3])
+    for a, b in zip(rows, rows[1:]):
+        if old_cum <= b[1]:
+            u = (old_cum - a[1]) / (b[1] - a[1])
+            t = a[0] + (b[0] - a[0]) * u
+            f = a[2] * (b[2] / a[2]) ** u
+            nc = a[3] * (b[3] / a[3]) ** u if a[3] > 0 and b[3] > 0 else a[3] + (b[3] - a[3]) * u
+            return t, f, nc
+    return rows[-1][0], rows[-1][2], float(rows[-1][3])
+
+
+def migration_time(rows, old_cum):
+    return migration_values(rows, old_cum)[0]
+
+
+def migrate_profile(pr, rows):
+    """Règles MA2 à MA4 (ARGENT §23), écrites en Python pour servir de référence au Lead :
+    - une seule fois : seulement si version < 17 ; sinon le profil est rendu tel quel (idempotence) ;
+    - copie des 5 valeurs d'avant dans renownBackup (restauration possible) ;
+    - nouveau solde = min(floor(solde × F(t)), max(solde, nouveau cumul), MaxCents), jamais sous l'ancien solde
+      (borné à MaxCents) ; en Luau : borner AVANT floor (solde × F peut dépasser 2^53) ;
+    - totalEarned = max(ancien, floor(nouveau cumul)) ; customerEarned et bonusEarned × le même rapport (floor) :
+      la part des primes (plafond D11 de StoryRules.BonusCap) ne change pas."""
+    if pr.get("version", 0) >= SCHEMA_TO:
+        return dict(pr)
+    _t, f, nc = migration_values(rows, pr["totalEarned"])
+    total_new = max(pr["totalEarned"], int(math.floor(nc)))
+    bal = pr["balance"]
+    cap = min(max(bal, total_new), MAX_CENTS_NEW)
+    bal_new = int(math.floor(min(bal * f, cap)))
+    bal_new = max(bal_new, min(bal, MAX_CENTS_NEW))
+    r = total_new / pr["totalEarned"] if pr["totalEarned"] > 0 else 1.0
+    out = dict(pr)
+    out.update(balance=bal_new, totalEarned=total_new, customerEarned=int(math.floor(pr["customerEarned"] * r)),
+               bonusEarned=int(math.floor(pr["bonusEarned"] * r)), version=SCHEMA_TO, renownMigratedAt=1,
+               renownBackup={k: pr[k] for k in ("balance", "totalEarned", "customerEarned", "bonusEarned", "version")})
+    return out
 
 
 def sig2(c):

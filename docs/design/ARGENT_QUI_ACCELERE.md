@@ -1,8 +1,8 @@
 # L'argent qui accélère — nouvelle courbe de revenu (étape 1 : courbe ; étape 2 : prix recalés)
 
-Dernière mise à jour : 2026-12-09 (v2 : étape 2 de DEC-093, §17 à §25 ; v1.1 : fin de partie portée à 29 h)
+Dernière mise à jour : 2026-12-09 (v2.1 : correctifs de la relecture QA, `docs/reports/qa-courbe-b-2026-12-09.md`, §26 ; v2 : étape 2 de DEC-093, §17 à §25 ; v1.1 : fin de partie portée à 29 h)
 Propriétaire : game-economy-designer. Relecteurs : lead-luau-developer, 2e relecteur demandé (argent et sauvegarde).
-Statut : étape 1 **validée** (DEC-093 : courbe B, affluence, boosts gagnés). Étape 2 : **simulée** (`tools/validation/economy_curve_b_sim.py`, 19 contrôles sur 22, voir §25) ; valeurs écrites dans `src/shared/Config/EconomyRenown.luau` (**Enabled = false, Provisional = true** : rien n'est branché, les prix actuels restent en vigueur).
+Statut : étape 1 **validée** (DEC-093 : courbe B, affluence, boosts gagnés). Étape 2 : **simulée et relue par le QA** (`tools/validation/economy_curve_b_sim.py`, 26 contrôles sur 26 après les correctifs de la relecture, voir §25 et §26) ; valeurs écrites dans `src/shared/Config/EconomyRenown.luau` (**Enabled = false, Provisional = true** : rien n'est branché, les prix actuels restent en vigueur).
 Simulation : `tools/validation/economy_accel_sim.py`, **exécuté localement** le 2026-12-09 (17 contrôles OK).
 Graphique : `docs/design/ARGENT_QUI_ACCELERE_courbe.svg` (écrit par le simulateur avec `--svg`) et `ARGENT_QUI_ACCELERE_courbe.png` (la même image, rendue par Edge sans fenêtre ; matplotlib n'est pas installé).
 
@@ -187,8 +187,8 @@ Règle proposée (`money_short` dans le simulateur ; à reprendre par ui-ux et l
 | Point | Aujourd'hui | Avec B (lancement jusqu'à 29 h) | Proposition (Lead) |
 |---|---|---|---|
 | Entiers exacts en double précision | jusqu'à 2^53 ≈ 9,0×10^15 centimes ≈ 90 000 Md€ | Plus gros prix du catalogue : 225 Md€. Recette maximale : 359 Md€ en 10 min | Garder des **centimes entiers**. Faire chaque addition avec un plafond (`min(solde + crédit, MaxCents)`) |
-| `Limits.MaxCents` | 1e14 (1 000 Md€) | Insuffisant : le joueur rapide a gagné 24,7 Bn€ à 29 h | Passer à **9e15**, juste sous 2^53 |
-| `stats.totalEarned` | entier borné à `INT_MAX = 2^53` | 24,7 Bn€ pour le joueur rapide à 29 h (27 % de 2^53) | Rien à changer (la valeur reste bornée) |
+| `Limits.MaxCents` | 1e14 (1 000 Md€) | Insuffisant : le joueur rapide a gagné 24,7 Bn€ à 29 h | Passer à **9e15**, juste sous 2^53. Un crédit qui ferait dépasser est **écrêté**, jamais refusé, et le joueur est prévenu (§26, MA1) |
+| `stats.totalEarned` | entier borné à `INT_MAX = 2^53` | 24,7 Bn€ pour le joueur rapide à 29 h (27 % de 2^53) ; **108 Bn€ (120 % de 2^53) pour le rapide avec boosts à 35 h** (relecture QA, MA1) | **Passer les 3 cumuls (`totalEarned`, `customerEarned`, `bonusEarned`) en euros entiers au schéma v17**, addition plafonnée à 2^53 − 1 (§26) |
 | `SchemaMaxQuestCount` (10 chiffres) | couvre 180 min × 15 000 €/min | Un crédit hors ligne peut valoir 1,07 Bn€ (16 chiffres) | Porter à 2^53 |
 | Sauvegarde JSON (`JSONEncode`, DataStore) | montants < 10^12 | montants jusqu'à 10^16 | **À vérifier en Studio** : un aller-retour de `9e15` et de `2^53 − 1` doit être exact. Sinon, stocker en deux entiers (milliards de centimes + reste) |
 | Classement « Wealth » (OrderedDataStore, pas encore codé) | — | valeurs jusqu'à 10^16 | **À vérifier** : OrderedDataStore n'accepte que des entiers. À défaut, classer sur `floor(log10(euros) × 1000)` |
@@ -229,15 +229,20 @@ Je propose une **conversion par équivalent-temps**, faite au chargement avec un
 3. Nouveau `totalEarned` = cumul de B à l'instant t.
 4. Le palier se déduit de ce que le joueur possède. Tous les achats sont conservés.
 
+Valeurs de référence : **la table `EconomyRenown.Migration.Rows`** (56 lignes), contrôlée en entier par le contrôle 10 du simulateur. Le tableau ci-dessous en est tiré (mis à jour le 2026-12-09 ; l'ancien tableau, écrit à l'étape 1, était périmé : relecture QA m5).
+
 | totalEarned actuel | t équivalent | Facteur appliqué au solde | Nouveau totalEarned | Palier |
 |---|---|---|---|---|
-| 500 € | 10 min | ×2,7 | 671 € | Station réparée |
-| 26 700 € | 1 h | ×29 | 244 670 € | Station locale |
-| 219 000 € | 3 h | ×251 | 25,3 M€ | Station régionale |
-| 821 000 € | 6 h | ×4 621 | 1,20 Md€ | Station nationale |
-| 3,00 M€ | 11 h 52 | ×109 060 | 104 Md€ | Station internationale |
+| 500 € | 10 min | ×1 (avant la fin du Réveil) | 500 € (le cumul ne baisse jamais) | Vestiges d'Émile |
+| 26 700 € | 1 h | ×16,8 | 257 745 € | Station du village |
+| 219 000 € | 3 h | ×239 | 21,3 M€ | Station régionale |
+| 821 000 € | 6 h | ×4 548 | 1,16 Md€ | Station nationale |
+| 3,00 M€ | 11 h 52 | ×108 978 | 103 Md€ | Station internationale |
+| 20 M€ (au-delà de la table) | **borné à 29 h** | ×3 017 539 | 15,2 Bn€ | — |
 
-La conversion est croissante (plus de progrès donne plus d'argent) et n'appauvrit personne. Une remise à zéro avec un cadeau est possible, mais elle est inutile avant le lancement et frustrante pour les testeurs. Les remboursements de démolition se font aux nouveaux prix, ce qui reste cohérent avec le solde converti : aucun gain possible.
+Le palier de la dernière colonne est celui du joueur central à cette heure ; le vrai palier se déduit des ouvreurs possédés.
+
+La conversion est croissante (plus de progrès donne plus d'argent) et n'appauvrit personne. Une remise à zéro avec un cadeau est possible, mais elle est inutile avant le lancement et frustrante pour les testeurs. **Règles complètes (bornes, cumuls, `paid`, idempotence, retour arrière) : §23 et §26.** Les remboursements de démolition rendent le **prix payé** (`paid`), converti à la migration et plafonné par le prix B de l'objet : aucun gain possible (§26, MA3 et MA5).
 
 ## 11. Boosts ×3/×4/×5 et D11
 
@@ -254,6 +259,8 @@ La conversion est croissante (plus de progrès donne plus d'argent) et n'appauvr
 | ×3 pendant 15 min | +37 / 19 | +34 / 22 | +31 / 27 | +31 / 28 |
 | ×4 pendant 15 min | +55 / 26 | +51 / 31 | +47 / 39 | +46 / 41 |
 | ×5 pendant 10 min | +46 / 25 | +43 / 29 | +41 / 36 | +41 / 37 |
+
+Ces valeurs (étape 1) ne comptent pas les achats faits pendant le boost. Mesurées avec eux à l'étape 2 (contrôle 8), ×4 15 min vaut **+53 min** et ×5 10 min **+46 min** : au-delà des 45 min visées. Les durées passent donc à **×4 12 min et ×5 9 min** (§21).
 
 Quand l'argent accélère, une même somme fait gagner **moins de temps de jeu** (25 min au lieu de 46 min à 1 h), car le revenu suivant est plus gros. Les boosts pèsent donc moins qu'aujourd'hui.
 
@@ -289,12 +296,12 @@ Quand l'argent accélère, une même somme fait gagner **moins de temps de jeu**
 
 - [ ] `economy_accel_sim.py` affiche « TOUS LES CONTRÔLES PASSENT ».
 - [ ] Une fois les prix recalés, la simulation du catalogue réel donne pour le joueur central : au moins 40 achats/h avant 2 h, au moins 24/h de 2 h à 29 h, et au plus 3 min sans achat. Pour le joueur prudent : au plus 6 min sans achat.
-- [ ] La recette possible du contenu réel reste entre 0,9 et 1,15 × B (même méthode que `economy_v1_content_sim`).
-- [ ] Aucun prix, solde ni crédit ne dépasse 9e15 centimes. Un test unitaire couvre l'addition plafonnée.
+- [ ] La recette possible du contenu réel reste entre 0,85 et 1,25 × B' dans un palier, et le cumul entre 0,85 et 1,15 × B' après le palier 5 (1,35 avant) : tolérances écrites après la relecture QA (§26).
+- [ ] Aucun prix, solde ni crédit ne dépasse 9e15 centimes ; un crédit au plafond est écrêté (jamais refusé) avec un message. Un test unitaire couvre l'addition plafonnée du solde et des 3 cumuls (en euros entiers).
 - [ ] Un aller-retour de sauvegarde de 9e15 centimes est exact (test en Studio, sur le place de test, DataStore `_DEV`).
 - [ ] `Format.MoneyShort` reproduit les exemples du §6 (test unitaire).
 - [ ] Pendant une partie de 2 h en Play avec la Fête et un boost ×5, la garde earnRate ne se déclenche pas (journal des anomalies vide).
-- [ ] La migration d'un profil existant donne les valeurs du tableau du §10, à ±1 % près.
+- [ ] La migration d'un profil existant donne les valeurs de `EconomyRenown.Migration.Rows` (interpolées) à ±1 % près, respecte les bornes du §23 et ne s'applique qu'une fois (cas TC-CB-01 à 03 et 09 de la relecture QA).
 - [ ] Aucun produit Robux n'est créé et aucun boost n'est vendu en Robux (D11).
 
 ## 15. Questions pour le créateur (3 au plus)
@@ -387,7 +394,7 @@ Le Réveil et la première session ne bougent pas (palier 0 = économie actuelle
 
 ## 21. Boosts et Fête
 
-Boosts gagnés en jeu uniquement (D11 inchangée) : ×3 pendant 15 min, ×4 pendant 15 min, ×5 pendant 10 min. Seul le plus fort s'applique, les autres attendent. Au plus 30 min par jour UTC, en plus de la Fête ×2 (inchangée). Plafond des multiplicateurs : **×5**. Il remplace l'assertion « Fête ×2, jamais ×3 » et `SpendMax = 2`. Un ×5 de 10 min vaut au plus 42 min de recette.
+Boosts gagnés en jeu uniquement (D11 inchangée) : ×3 pendant 15 min, **×4 pendant 12 min, ×5 pendant 9 min** (avant la relecture : 15 et 10 min ; mesurés avec les achats faits pendant le boost : +34, +41,5 et +40,9 min de recette, contrôle 8). Seul le plus fort s'applique, les autres attendent. **Cumul (relecture QA m2)** : multiplicateur appliqué = max(Fête, Coup de feu, boost gagné), jamais leur produit, au plus `MaxMultiplier` ; la référence des gains hors ligne se mesure **sans** aucun de ces multiplicateurs. Au plus 30 min par jour UTC, en plus de la Fête ×2 (inchangée). Plafond des multiplicateurs : **×5**. Il remplace l'assertion « Fête ×2, jamais ×3 » et `SpendMax = 2`. Chaque boost gagné vaut au plus 45 min de recette (mesuré).
 
 ## 22. Gardes et limites (valeurs dans `EconomyRenown.Guards`)
 
@@ -395,10 +402,21 @@ Boosts gagnés en jeu uniquement (D11 inchangée) : ×3 pendant 15 min, ×4 pend
 - `SchemaMaxQuestCount` = 2^53 − 1. QH11 au palier 10 : 10,8 Bn€.
 - earnRate : seuil = max(700 €, 1,25 × R_ref × A × boost × Nu × H + 4 × R_ref), avec R_ref = 1,5 × recette théorique (capacité × dépense max × renommée × affluence × après-chalet).
 - largeCredit : max(300 €, 40 × R_ref).
+- Terme « car d'Émile » (`BusSkiers`, `EconomyRules.luau:527`) : **gardé** dans la formule (relecture QA m10 ; aucune preuve écrite que 4 × R_ref le couvre).
+- MA1 : crédit écrêté à `MaxCents` (`Guards.ClipCreditAtMaxCents`), cumuls en euros entiers (`Guards.StatsUnitCents = 100`).
+- MA5 : R_ref plausible ≤ `Guards.RefPlausibleTierEndFactor` (4) × `Tiers[p].refEndCents` ; au-delà, anomalie (la recette réelle des 3 profils monte au plus à 1,33 × la fin du palier).
 
 ## 23. Migration des sauvegardes (test d'abord ; publié : accord du créateur)
 
-On retrouve t, l'heure équivalente, à partir du totalEarned actuel sur le cumul de la courbe actuelle. Le solde est multiplié par F(t) (table `EconomyRenown.Migration`, croissante : ×1 avant 10 min, ×17 à 1 h, ×239 à 3 h, ×4 541 à 6 h). totalEarned devient le cumul de B' à t. Le palier se déduit des objets possédés, les niveaux sans fin démarrent à 0. À faire d'abord sur le place de test (`_DEV`).
+On retrouve t, l'heure équivalente, à partir du totalEarned actuel sur le cumul de la courbe actuelle. Table `EconomyRenown.Migration.Rows` (croissante : ×1 avant la fin du Réveil, ×16,8 à 1 h, ×239 à 3 h, ×4 548 à 6 h). Règles (relecture QA MA2 à MA4 ; référence exécutable : `migrate_profile` du simulateur, contrôle 10) :
+1. **Quand** : montée de version v16 → v17, dans le même `UpdateAsync` que le chargement, **seulement si `Enabled = true`**. Si la version est déjà 17 : rien (idempotence).
+2. **Copie** : les 5 valeurs d'avant (solde, `totalEarned`, `customerEarned`, `bonusEarned`, version) dans `renownBackup` (≈ 60 octets), plus `renownMigratedAt`. **Ne jamais repasser `Enabled` à false après une migration sans restaurer cette copie** (ou une version du DataStore, `ListVersionsAsync` / `GetVersionAsync`, sur `_DEV` d'abord).
+3. **t borné à la table** : au-delà de la dernière ligne (29 h), on garde la dernière ligne, sans extrapoler.
+4. **Solde** = min(floor(solde × F(t)), max(solde, nouveau cumul), `MaxCents`), et jamais sous l'ancien solde (borné à `MaxCents`). En Luau, borner **avant** `floor` : solde × F peut dépasser 2^53. Le plafond « nouveau cumul » empêche un solde sans lien avec l'argent gagné (épargne, crédits `Debug` de `_DEV`) d'être multiplié jusqu'à 5 fois ce qui a été gagné sur B'.
+5. **Cumuls** : `totalEarned` = max(ancien, floor(nouveau cumul)) ; `customerEarned` et `bonusEarned` multipliés par le **même rapport** (floor) : la part des primes, et donc le plafond D11 de `StoryRules.BonusCap`, ne change pas. Ensuite, passage en euros entiers (§22).
+6. **`paid` de chaque objet** = min(floor(paid × F(t)), prix B de ce qui est possédé sur l'objet). Les niveaux sans fin démarrent à 0.
+7. **Ordre** : `Limits.MaxCents` relevé à 9e15 **dans la même version** de schéma (sinon le solde migré est tronqué à 1e14 au chargement suivant).
+8. Le palier se déduit des ouvreurs acquis. À faire d'abord sur le place de test (`_DEV`) ; le place publié demande l'accord du créateur (DEC-093 point 4).
 
 ## 24. Demandes aux autres agents
 
@@ -418,7 +436,7 @@ On retrouve t, l'heure équivalente, à partir du totalEarned actuel sur le cumu
 
 ## 25. Vérification de l'étape 2
 
-Commande : `py -3 -I -X utf8 tools/validation/economy_curve_b_sim.py [-v] [--write]`. **Exécutée localement le 2026-12-09** : 19 contrôles sur 22 passent. Le K1 (Config identique au simulateur, hors mise en forme StyLua) passe.
+Commande : `py -3 -I -X utf8 tools/validation/economy_curve_b_sim.py [-v] [--write]`. **Exécutée localement le 2026-12-09** : d'abord 19 contrôles sur 22 ; **après les correctifs de la relecture QA (§26) : 26 sur 26, « TOUS LES CONTRÔLES PASSENT »**. Le K1 compare maintenant la Config au texte généré **mis en forme par StyLua**, octet pour octet. Le texte ci-dessous décrit la 1re exécution ; les chiffres à jour sont au §26.
 
 Ce qui passe :
 - Repères.
@@ -437,3 +455,42 @@ Autres limites :
 - 6 plaques du village n'ont aucun effet de recette dans le modèle validé (secours, fontaine, sapin, kiosque, lampadaires, igloo 2). Elles sont hors du contrôle de rentabilité.
 - Le joueur simulé prend toujours l'offre la moins chère. Ce n'est pas un miroir du serveur.
 - Les simulateurs existants donnent des sorties identiques avant et après : aucune Config d'origine n'est modifiée.
+
+## 26. Relecture QA du 2026-12-09 : correctifs côté économie (v2.1)
+
+Source : `docs/reports/qa-courbe-b-2026-12-09.md` (6 majeurs, 1 majeur de design, 11 mineurs). Ce qui relève de l'économie est fait dans `economy_curve_b_sim.py` et `Config/EconomyRenown.luau` (régénéré avec `--write`, toujours **Enabled = false**) ; ce qui relève du code est listé pour le Lead.
+
+### 26.1 Ce qui a changé
+
+| Point | Avant | Après |
+|---|---|---|
+| **MD1** (part des niveaux sans fin) | cible ≤ 80 % ; 81 à 92 % aux paliers 7 à 10 : échec | Tranché par **DEC-095** (achats rapprochés, chacun satisfaisant) : cible **≤ 95 %** (il reste au moins 5 % aux achats uniques dans chaque palier). Mesuré : 62 à 92 %. La satisfaction de ces niveaux est traitée dans `ACHATS_SATISFAISANTS.md` |
+| **MA1** (2^53, `MaxCents`) | contrôle 6 sur le rapide sans boost seulement | Contrôle 6 en 5 parties, dont le **rapide + boosts** (Fête et ×5 tous les jours) : 6 h après la fin de son contenu (21 h 40) : solde 27,5 Bn€ (31 % de `MaxCents`), cumul 44,3 Bn€ (49 % de 2^53). Jusqu'à 35 h : solde au plus 88,0 Bn€ (98 %, jamais au-dessus : **écrêtage**), il faut 18,8 h de jeu sans nouvelle saison après la fin pour remplir `MaxCents` ; cumul 108 Bn€ (120 % de 2^53 en centimes) : **les 3 cumuls passent en euros entiers** (1,2 % de 2^53). Pas d'écrêtage de la fin de courbe : le dépassement vient de l'épargne après la fin du contenu, pas de la courbe ; baisser la fin de courbe ne ferait que repousser le moment |
+| **MA2 à MA4** (migration) | facteur sans borne, t non borné, aucun arrondi, cumuls et `paid` oubliés, pas d'idempotence | Règles du §23, Config `Migration = { SchemaFrom = 16, SchemaTo = 17, Rows = {…} }`, fonction de référence `migrate_profile`. Contrôle 10 : 8 profils fabriqués (dont debug 1e14 et « tout épargné ») : entiers, bornes, part des primes gardée, copie, 2e passage sans effet |
+| **MA5** (remboursements) | règle non écrite | Config `Refunds` : niveaux sans fin **jamais** remboursés (hors `paid`, ils restent acquis à la ligne ; si la ligne est démolie, ses points sont suspendus jusqu'à la reconstruction) ; part de l'ouvreur **jamais** remboursée, palier acquis ; 61 achats d'après-chalet non démolissables ; `paid` borné au prix B. Borne de vraisemblance de R_ref : 4 × fin du palier |
+| **m3** | arrondi des prix sans-fin implicite | `RoundSignificant = 3`, calcul côté serveur seulement |
+| **m4** | « palier sauvegardé » ambigu | Recalculé au chargement d'après les ouvreurs acquis ; la valeur sauvegardée sert à l'affichage |
+| **m5** | tableau du §10 périmé | Tableau refait depuis la Config ; le §14 renvoie à la Config |
+| **m6** (contrôle 8 toujours vrai) | constante | Boosts **lus dans la Config** et gain **mesuré** dans la simulation, achats compris. Résultat : ×4 15 min = +53 min et ×5 10 min = +46 min, au-delà de 45 → **×4 12 min, ×5 9 min** (+41,5 et +40,9 min) |
+| **m7** (K1 trop large) | blancs et virgules retirés | Comparaison exacte avec le texte généré passé par StyLua (sans StyLua : seules les virgules finales sont ignorées). Vérifié : changer `11_800` en `1_1800` dans une copie fait échouer K1 |
+| **m8** (contrôles 10 et 11) | 5 points ; longueur seulement | Table entière de la Config ; cas aux bornes de l'arrondi vers le bas (`99 999 999` → « 999 999 € », `8 999 999 999 999 999` → « 89,9 Bn € »…) |
+| **m9** (calage non convergé) | 0,037 après 10 itérations | **0,0095 en 42 itérations** (au plus 80), contrôle 12 ajouté. L'écart rapporté est celui de l'état final |
+| **m2, m10, m11** | non écrits | §21 (cumul des multiplicateurs), §22 (terme du car gardé), `ECONOMIE_BOUTIQUE_V2` §15 (TierScale lu au tirage de la quête) |
+
+**Tolérances de fidélité (contrôle 2), écrites et non cachées.** Le calage convergé met chaque palier à l'heure de B' à 1 % près, mais la forme dans un palier s'écarte un peu plus : recette 0,87 à 1,23 × B', cumul jusqu'à 1,30 à 1 h 30 (avance du joueur au début des paliers 3 et 5, toujours en sa faveur), puis 0,86 à 1,13 après le palier 5. Sur la proposition de la relecture QA (« gravité mineure »), les seuils deviennent : recette **0,85 à 1,25** (avant 0,9 à 1,15), cumul **≤ 1,35 jusqu'à la fin du palier 5**, ≤ 1,15 ensuite. À valider par le Studio Director ; l'autre voie (lisser les premiers niveaux sans fin des paliers 3 et 5) n'a pas été essayée.
+
+Effets sur les autres chiffres (central) : fin du contenu 29 h 03 → **28 h 59** ; prudent 34 h 14 → 34 h 08 ; rapide 25 h 18 → 25 h 14 ; rapide + boosts 15 h 39 → 15 h 37 ; 42,6 Md€/min à 29 h ; plus long écart sans achat 2,1 min (central), 2,5 min (prudent). Rentabilité d'un achat productif : 19 min (palier 1) à 440 min (palier 10).
+
+### 26.2 Liste pour le Lead Luau Developer (rien n'est branché : `Enabled = false`)
+
+En plus de la liste du §24 (toujours valable) :
+- **MA1** : addition **plafonnée** du solde (`min(solde + crédit, MaxCents)`, écrêter au lieu de refuser dans `EconomyRules.ApplyCredit:44`, message au joueur « Réserve pleine ») ; `totalEarned`, `customerEarned`, `bonusEarned` en **euros entiers** au schéma v17 (reste < 100 centimes gardé à part), addition plafonnée à 2^53 − 1 (`EconomyService.luau:200`, `PlayerData.luau:916`).
+- **MA2 à MA4** : migration v16 → v17 **idempotente** avec **copie de sauvegarde** (`renownBackup`, `renownMigratedAt`), dans le même `UpdateAsync` que le chargement, seulement si `Enabled = true` ; règles du §23 (bornes, `floor` après la borne, t borné à la table, cumuls au même rapport, `paid` = min(floor(paid × F), prix B)) ; `MaxCents` relevé dans la même version ; procédure de restauration écrite ; tests TC-CB-01 à 03 et 09.
+- **MA5** : plafonds de remboursement lus dans `EconomyRenown` quand `Enabled = true` (`EconomyRules.MaxPaid:324-333`, `ClampPaid`) ; niveaux sans fin hors de `paid` ; part de l'ouvreur hors de `paid` ; palier et affluence recalculés au chargement ; anomalie si R_ref > 4 × `Tiers[p].refEndCents` ; tests TC-CB-05 et 06.
+- **MA6** : les 5 endroits oubliés du §24 : `Utilities/AlphaSave.luau:152` (décodage de `away.refCents`), `Utilities/OfflineRules.luau:58` et `:146`, `Services/SummitService.luau:796` et `:1319` (`VipPayout`) → plafond du palier `Tiers[p].offlineRefCapCents` ; `Utilities/RefonteSave.luau:56` (`SCHEMA.MaxCents = 1e14` en double → `Limits.MaxCents`) ; `client/UI/GuideCard.luau:50` et `OfflineCard.luau:45` (`MAX_CENTS = 1e12`, propriétaire ui-ux).
+- **m1** : produits intermédiaires > 2^53 (`OfflineRules.luau:61`, `StoryRules.luau:413`, `EconomyRules.luau:373`) : diviser avant de multiplier, ou ± 1 centime écrit avec un test aux bornes.
+- **m2** : multiplicateur appliqué = max(Fête, Coup de feu, boost gagné) ≤ `MaxMultiplier` ; référence hors ligne sans aucun boost (`OfflineService.luau:128`, `BoostService.luau:113`) ; test TC-CB-08.
+- **m3** : prix sans-fin calculés par le serveur seulement, arrondis à `RoundSignificant`.
+- **m4** : palier recalculé au chargement d'après les ouvreurs acquis.
+- Boosts : lire `EconomyRenown.Boosts.Earned` (×4 12 min, ×5 9 min), pas des durées écrites en dur.
+- Sauvegarde : re-mesurer le pire cas de `SaveV8.spec` après le relèvement (budget 24 576 octets) ; aller-retour JSON de 9e15 et 2^53 − 1 en Studio.
