@@ -76,6 +76,7 @@ Préconditions : place de test publiée distincte de la production, store `_DEV`
 2. Menu, « Jouer seul ». À l'arrivée sur le serveur réservé, lire `BellReadyAt` et `BellRegrouping` (console développeur F9, attributs du joueur), puis sonner.
 3. Revenir avec « Retour public » et sonner encore.
 Attendu (spec) : `NotReady` aux étapes 2 et 3 jusqu'au `BellReadyAt` de l'étape 1. Avec le code de c21ac4a, le résultat prévu est `BellReadyAt = 0` et le car accepté : **défaut M4 à confirmer**.
+Avec 60e77c7 : `NotReady` à l'arrivée, `BellReadyAt` = dernier instant sur l'ancien serveur + 480 s, `LeverReadyAt` = ce même instant + 300 s (voir TC-SIG-18 et TC-SIG-20).
 
 ## TC-SIG-13 m1 : « Rendre mes ❄ » pendant l'Heure de pointe et la recharge de la cloche
 1. Tirer le levier, puis rendre ses ❄ 10 s plus tard : `LeverEndsAt` passe à maintenant (gyrophares éteints), `LeverReadyAt` reste à l'heure prévue.
@@ -107,3 +108,28 @@ Préconditions : 2 joueurs, les 2 avec les 4 branches complètes.
 2. `D:Invoke("Level", 5)`, puis `D:Invoke("VisitorsStep", 600)` (10 minutes créditées d'un coup) : si la recette dépasse 700 € : `earnRate` augmente de 1. Le message `[Economy]` cite « seuil 700,00 € ».
 3. Fête en cours au niveau 100 : le seuil cité dans le message (s'il y en a un) est plus haut que sans Fête (F = 2).
 Note : la recette d'une station de test peut rester sous les seuils. Dans ce cas, noter « Bloqué (recette trop faible) » : la formule est couverte par `ArbreV2Qa.spec`.
+
+---
+
+# Correctifs du Lead, 2e passe (60e77c7, revue `docs/reports/qa-arbre-v2-lot1-correctifs2-2026-12-09.md`)
+Statut : **non exécuté** (procédure), sauf le Play du Studio Director du 2026-12-09 (RunAll 936/936, cloche acceptée puis `Busy` au 2e appel). **TC-SIG-12 change d'attendu** : avec 60e77c7, le résultat prévu est le résultat « spec » (`NotReady` à l'arrivée, `BellReadyAt` = dernier instant sur l'ancien serveur + 480 s).
+
+## TC-SIG-18 M4 en Studio : garde d'arrivée et `SignatureReset`
+Préconditions : Play (Clients et serveur, 1 joueur), store `_DEV`, ACC_SB et REM_SB acquises, station ouverte.
+1. Arrêter le Play, noter l'heure, relancer le Play en moins de 2 min.
+2. Console serveur : une ligne `[Signature] <UserId> : arrivée N s après un départ, recharges posées`. `D:Invoke("Anomalies").signatureArrivalGuards` = 1. Attributs du joueur : `BellReadyAt` ≈ heure de l'arrêt + 480 s, `LeverReadyAt` ≈ heure de l'arrêt + 300 s, `LeverEndsAt` = 0, `BellArrivesAt` = 0.
+3. Sonner : refus `NotReady` (texte « La cloche se recharge : encore … »), `BellReadyAt` inchangé.
+4. `D:Invoke("SignatureReset")` : `ok = true`, `BellReadyAt` = 0 et `LeverReadyAt` = 0. Sonner : accepté. Aucun mouvement du solde (`Cents`) dû à la commande.
+5. Relancer le Play plus de 8 min après l'arrêt : aucune ligne `[Signature] … recharges posées`, `signatureArrivalGuards` = 0, cloche prête.
+
+## TC-SIG-19 m9 : texte du refus « Full »
+Préconditions : celles de TC-SIG-14 étape 2 (file des groupes pleine), cloche PRÊTE.
+1. Sonner. Attendu : texte « Trop de monde arrive déjà : réessaie dans un instant. », `BellReadyAt` inchangé, `Anomalies().signature["Bell:Full"]` augmente de 1.
+2. Même file pleine, cloche en recharge : refus `NotReady` (et non `Full`). Car en route : `Busy`.
+
+## TC-SIG-20 m12 : retour sur le MÊME serveur public après un serveur réservé (place de test PUBLIÉE)
+Préconditions : place de test publiée distincte de la production, store `_DEV`, ACC_SB acquise, un 2e compte de test qui reste sur le serveur public A (pour qu'il ne s'arrête pas et pour pouvoir le rejoindre).
+1. Sur A : sonner à t0, attendre le car. Noter `BellReadyAt` (= t0 + 480).
+2. « Jouer seul » à t0 + 20 s. Sur le serveur réservé : `NotReady` jusqu'à t0 + 20 + 480 (attendu, M4). Sonner dès que la cloche est prête (vers t0 + 500).
+3. Rejoindre A (« Retour public » jusqu'à tomber sur A, ou rejoindre le 2e compte) avant t0 + 20 + 900 s.
+Attendu (spec) : `NotReady` jusqu'à l'instant du coup de cloche de l'étape 2 + 480 s. Avec 60e77c7, le résultat prévu est la cloche **prête** (état de A repris tel quel, sans garde) : **défaut m12 à confirmer**.
