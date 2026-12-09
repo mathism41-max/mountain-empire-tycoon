@@ -1,0 +1,56 @@
+{
+ "name": "MET_Refuge_Style_GrandLodge",
+ "triangles": 8816,
+ "parts": {
+  "MET_Refuge_Style_GrandLodge_Anchor": 8,
+  "MET_Refuge_Style_GrandLodge_Glass": 156,
+  "MET_Refuge_Style_GrandLodge_Logs_WoodLight": 2252,
+  "MET_Refuge_Style_GrandLodge_Snow": 472,
+  "MET_Refuge_Style_GrandLodge_Stone": 12,
+  "MET_Refuge_Style_GrandLodge_Timber": 1020,
+  "MET_Refuge_Style_GrandLodge_WoodLight": 4896
+ },
+ "size_studio": [
+  72.0,
+  58.0,
+  56.0
+ ],
+ "markers": {
+  "BayGlow": [
+   0.0,
+   28.4,
+   -12.4
+  ],
+  "Balcony_F": [
+   0.0,
+   24.0,
+   -14.6
+  ],
+  "Balcony_L": [
+   -27.6,
+   24.0,
+   4.0
+  ],
+  "Balcony_R": [
+   27.6,
+   24.0,
+   4.0
+  ]
+ },
+ "colliders": [
+  "Wall_F",
+  "Wall_B",
+  "Wall_L",
+  "Wall_R",
+  "Floor_Up",
+  "Bal_F",
+  "Bal_B",
+  "Bal_L",
+  "Bal_R",
+  "Rail_F",
+  "Rail_B",
+  "Rail_L",
+  "Rail_R"
+ ],
+ "date": "2026-12-09"
+}

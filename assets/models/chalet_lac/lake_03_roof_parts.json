@@ -1,0 +1,37 @@
+{
+ "name": "MET_LakeChalet_03_Roof",
+ "triangles": 1490,
+ "parts": {
+  "MET_LakeChalet_03_Roof_Anchor": 8,
+  "MET_LakeChalet_03_Roof_Glass": 48,
+  "MET_LakeChalet_03_Roof_Snow": 296,
+  "MET_LakeChalet_03_Roof_SnowShade": 528,
+  "MET_LakeChalet_03_Roof_Timber": 276,
+  "MET_LakeChalet_03_Roof_Verriere_Pane": 18,
+  "MET_LakeChalet_03_Roof_WoodDark": 16,
+  "MET_LakeChalet_03_Roof_WoodLight": 300
+ },
+ "size_studio": [
+  84.0,
+  60.0,
+  64.0
+ ],
+ "markers": {
+  "RoofTop": [
+   0.0,
+   46.663,
+   3.0
+  ],
+  "Verriere": [
+   0.0,
+   16.0,
+   -13.6
+  ]
+ },
+ "colliders": [
+  "Roof_B",
+  "Roof_F",
+  "Verriere"
+ ],
+ "date": "2026-12-09"
+}

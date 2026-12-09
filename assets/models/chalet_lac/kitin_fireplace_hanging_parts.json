@@ -1,0 +1,31 @@
+{
+ "name": "MET_KitIn_Fireplace_Hanging",
+ "triangles": 506,
+ "parts": {
+  "MET_KitIn_Fireplace_Hanging_Anchor": 8,
+  "MET_KitIn_Fireplace_Hanging_Fire_Fire": 74,
+  "MET_KitIn_Fireplace_Hanging_Iron": 364,
+  "MET_KitIn_Fireplace_Hanging_Stone": 60
+ },
+ "size_studio": [
+  5.2,
+  10.0,
+  5.2
+ ],
+ "markers": {
+  "Fire": [
+   0.0,
+   2.9,
+   0.0
+  ],
+  "Mount": [
+   0.0,
+   10.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Hearth"
+ ],
+ "date": "2026-12-09"
+}

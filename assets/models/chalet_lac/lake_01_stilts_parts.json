@@ -1,0 +1,83 @@
+{
+ "name": "MET_LakeChalet_01_Stilts",
+ "triangles": 3741,
+ "parts": {
+  "MET_LakeChalet_01_Stilts_Anchor": 8,
+  "MET_LakeChalet_01_Stilts_Concrete": 12,
+  "MET_LakeChalet_01_Stilts_Floor_WoodDark": 12,
+  "MET_LakeChalet_01_Stilts_Snow": 84,
+  "MET_LakeChalet_01_Stilts_SnowShade": 160,
+  "MET_LakeChalet_01_Stilts_Stone": 1772,
+  "MET_LakeChalet_01_Stilts_Timber": 393,
+  "MET_LakeChalet_01_Stilts_WoodLight": 1300
+ },
+ "size_studio": [
+  84.0,
+  60.0,
+  64.0
+ ],
+ "markers": {
+  "Scaffold_1": [
+   -14.0,
+   0.0,
+   23.6
+  ],
+  "Scaffold_2": [
+   14.0,
+   0.0,
+   23.6
+  ],
+  "Scaffold_3": [
+   -30.4,
+   0.0,
+   6.0
+  ],
+  "Scaffold_4": [
+   30.4,
+   0.0,
+   -6.0
+  ],
+  "Piles_1": [
+   -22.0,
+   0.0,
+   27.5
+  ],
+  "Piles_2": [
+   22.0,
+   0.0,
+   27.5
+  ],
+  "Plate_1": [
+   -9.0,
+   0.0,
+   29.0
+  ],
+  "Plate_2": [
+   9.0,
+   0.0,
+   29.0
+  ],
+  "TrailPost": [
+   -36.0,
+   0.0,
+   24.0
+  ],
+  "Arrive": [
+   0.0,
+   0.0,
+   29.0
+  ]
+ },
+ "colliders": [
+  "Platform",
+  "ShoreWall",
+  "Step_1",
+  "Step_2",
+  "Step_3",
+  "Step_4",
+  "Step_5",
+  "Step_6",
+  "Step_7"
+ ],
+ "date": "2026-12-09"
+}

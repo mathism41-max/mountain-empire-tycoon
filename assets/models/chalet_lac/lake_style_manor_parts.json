@@ -1,0 +1,47 @@
+{
+ "name": "MET_LakeChalet_Style_Manor",
+ "triangles": 1826,
+ "parts": {
+  "MET_LakeChalet_Style_Manor_Anchor": 8,
+  "MET_LakeChalet_Style_Manor_Brass": 168,
+  "MET_LakeChalet_Style_Manor_Concrete": 296,
+  "MET_LakeChalet_Style_Manor_Glass": 96,
+  "MET_LakeChalet_Style_Manor_Iron": 234,
+  "MET_LakeChalet_Style_Manor_Light": 36,
+  "MET_LakeChalet_Style_Manor_Roof": 52,
+  "MET_LakeChalet_Style_Manor_Snow": 152,
+  "MET_LakeChalet_Style_Manor_Stone": 104,
+  "MET_LakeChalet_Style_Manor_Timber": 120,
+  "MET_LakeChalet_Style_Manor_WoodLight": 560
+ },
+ "size_studio": [
+  84.0,
+  60.0,
+  64.0
+ ],
+ "markers": {
+  "Lights_1": [
+   6.2,
+   6.85,
+   -31.4
+  ],
+  "Lights_2": [
+   8.2,
+   6.85,
+   -27.15
+  ],
+  "Lights_3": [
+   13.8,
+   6.85,
+   -27.15
+  ]
+ },
+ "colliders": [
+  "Turret_L",
+  "Turret_R",
+  "Rail_JL",
+  "Rail_JR",
+  "Rail_End"
+ ],
+ "date": "2026-12-09"
+}

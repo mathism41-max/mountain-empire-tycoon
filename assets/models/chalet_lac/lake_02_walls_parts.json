@@ -1,0 +1,78 @@
+{
+ "name": "MET_LakeChalet_02_Walls",
+ "triangles": 6402,
+ "parts": {
+  "MET_LakeChalet_02_Walls_Anchor": 8,
+  "MET_LakeChalet_02_Walls_Concrete": 92,
+  "MET_LakeChalet_02_Walls_Glass": 300,
+  "MET_LakeChalet_02_Walls_Iron": 342,
+  "MET_LakeChalet_02_Walls_Light": 36,
+  "MET_LakeChalet_02_Walls_Shutters_Timber": 96,
+  "MET_LakeChalet_02_Walls_Snow": 680,
+  "MET_LakeChalet_02_Walls_Stone": 372,
+  "MET_LakeChalet_02_Walls_Timber": 948,
+  "MET_LakeChalet_02_Walls_WoodDark": 636,
+  "MET_LakeChalet_02_Walls_WoodLight": 2892
+ },
+ "size_studio": [
+  84.0,
+  60.0,
+  64.0
+ ],
+ "markers": {
+  "Lights_1": [
+   -18.2,
+   10.8,
+   -15.05
+  ],
+  "Lights_2": [
+   18.2,
+   10.8,
+   -15.05
+  ],
+  "Lights_3": [
+   3.4,
+   10.4,
+   21.05
+  ],
+  "Smoke_1": [
+   -29.7,
+   48.4,
+   3.0
+  ],
+  "Door_Shore": [
+   0.0,
+   6.4,
+   21.0
+  ],
+  "Door_Lake": [
+   0.0,
+   6.4,
+   -16.0
+  ],
+  "Inside": [
+   0.0,
+   6.4,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Wall_B_L",
+  "Wall_B_R",
+  "Wall_B_Top",
+  "Wall_L",
+  "Wall_R",
+  "Wall_F_L",
+  "Wall_F_ML",
+  "Wall_F_MR",
+  "Wall_F_R",
+  "Wall_F_C",
+  "Wall_F_Up",
+  "Floor_Up_A",
+  "Floor_Up_B",
+  "Chimney",
+  "Stairs",
+  "Rail_F"
+ ],
+ "date": "2026-12-09"
+}
