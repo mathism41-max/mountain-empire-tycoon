@@ -48,11 +48,19 @@
    ],
    "margin": 4.0
   },
-  "Pierre du flocon 4 (pierre d'Émile, replat du sommet)": {
+  "Pierre du flocon 4 (pierre d'Émile, Config/Summit.Cairn)": {
    "kind": "disc",
    "geom": [
     0.0,
-    505.0
+    514.0
+   ],
+   "margin": 4.0
+  },
+  "Point d'arrivée du replat du sommet (« Y aller », Config/Summit.Arrival)": {
+   "kind": "disc",
+   "geom": [
+    0.0,
+    504.0
    ],
    "margin": 4.0
   },

@@ -28,7 +28,7 @@ Contrôles (pour chacun des 10 plans) :
      ruelle, un quartier et sa ruelle, un chalet, la glace du lac, une plaque, la Grand-Rue, la place ronde, un
      lampadaire du village, la voie ferrée, une allée des skieurs, une réserve ou un vestige (écarts de la règle de
      chaque objet). L'arche peut enjamber une allée : seuls ses deux piliers sont contrôlés.
- P6. Lieux d'histoire vides dans les 10 plans : aucun emplacement, aucun bâtiment, aucune maison de quartier dessus.
+ P6. Lieux d'histoire vides dans les 10 plans (pierre 4 = Summit.Cairn, point d'arrivée Summit.Arrival libre) : aucun emplacement, aucun bâtiment, aucune maison de quartier dessus.
  P7. Guirlandes : portée <= 20 studs (8 m), chaque bout accroché à une façade ou à un lampadaire.
  P8. Quartiers de renommée : 5 par plan (paliers 6 à 10), 8 maisons chacun ; paliers 6 et 7 sur les terrasses du
      village, 8 à 10 dans le bas de la vallée (sous la voie ferrée) ; aucune maison sur une autre emprise.
@@ -43,6 +43,7 @@ import importlib.util
 import json
 import math
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -69,15 +70,21 @@ STAGE_IDS = [s[0] for s in ECO.STAGES]
 REVEIL_CORE = ECO.REVEIL_CORE
 
 # ---------------------------------------------------------------------------------------------------------------
-# Lieux d'histoire (narration : docs/narrative/CARNET_PLANS_EMILE.md §4, chapitres 2, 5 et 7). Positions en m.
-# Empreintes : données par la narration. Pierres et garage : PROPOSÉS par l'Art (la narration ne donne qu'un lieu).
+# Lieux d'histoire (narration : docs/narrative/CARNET_PLANS_EMILE.md §4, chapitres 2, 5 et 7 ; positions relues par la
+# narration, commit bceef38). Positions en m. Pierre 4 = pierre d'Émile EXISTANTE (Config/Summit.Cairn, lue dans la
+# Config par economy_station_models_check), pas une nouvelle pierre. Le point d'arrivée « Y aller » du replat
+# (Config/Summit.Arrival, à 10 m devant la pierre) reste libre : réserve à part.
+CAIRN = ECO.CAIRN
+_arr = re.search(r"\bArrival = Vector2\.new\((-?[\d.]+), (-?[\d.]+)\)", ECO.SUMMIT)
+ARRIVAL = (float(_arr.group(1)), float(_arr.group(2)))
 STORY = {
     "Empreintes du chapitre 2 (ligne)": ("seg", ((-170.0, 150.0), (-150.0, 230.0)), 4.0),
     "Empreintes du chapitre 2 (arrêt net, neige lisse)": ("disc", (-150.0, 230.0), 6.0),
     "Pierre du flocon 1 (lisière, entre les cabanes A et B)": ("disc", (-178.0, 120.0), 4.0),
     "Pierre du flocon 2 (gare aval du télésiège d'Émile)": ("disc", (-143.0, -6.0), 4.0),
     "Pierre du flocon 3 (gare amont, bord du replat du bar)": ("disc", (-160.0, 327.0), 4.0),
-    "Pierre du flocon 4 (pierre d'Émile, replat du sommet)": ("disc", (0.0, 505.0), 4.0),
+    "Pierre du flocon 4 (pierre d'Émile, Config/Summit.Cairn)": ("disc", CAIRN, 4.0),
+    "Point d'arrivée du replat du sommet (« Y aller », Config/Summit.Arrival)": ("disc", ARRIVAL, 4.0),
     "Pierre du flocon 5 (crête du cirque, hors gabarit)": ("disc", (15.0, 575.0), 4.0),
     "Pierre du flocon 6 (rocher fendu, bord du massif commun)": ("disc", (-40.0, 650.0), 6.0),
     "Vieux garage des dameuses (chapitre 7, forêt du 2e couloir)": ("rect", (-187.0, 39.0, -173.0, 51.0), 3.0),
@@ -472,7 +479,7 @@ def check_plan(plan, res, beauty_points):
             for st in story:
                 if ob_dist(st, o["geom"]) < st["gap"]:
                     bad.append(f"{o['name']} / {st['name']}")
-    chk(f"{mid} P6 lieux d'histoire vides (empreintes, 6 pierres, vieux garage, gravures)", not bad, "; ".join(bad[:10]))
+    chk(f"{mid} P6 lieux d'histoire vides (empreintes, 6 pierres dont la pierre d'Émile, arrivée du sommet, vieux garage, gravures)", not bad, "; ".join(bad[:10]))
 
     # P7 guirlandes
     lamp_pts = [o["geom"][0] for o in obstacles if o["cat"] == "lamp"] + \
