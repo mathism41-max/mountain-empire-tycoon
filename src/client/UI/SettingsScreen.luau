@@ -32,6 +32,7 @@
 --   SettingsScreen.UiScaleChanged : Signal<(number)>
 --   SettingsScreen.GetEffectiveGraphics(): Graphics  -- graphismes à appliquer (préréglage, Personnalisé, ou Bas
 --                                         -- si Mode performance) ; fov et luminosité du joueur conservés
+--   SettingsScreen.SetReplayHints(fn)     -- 2026-12-09 (ui-ux) : action « Revoir les aides » (à brancher par le Lead)
 --   SettingsScreen.SetReplayOpening(fn)   -- 2026-12-08 (Lead Luau, MenuController) : action de la ligne « Revoir
 --                                         -- l'arrivée dans la vallée » (onglet Cinématiques) ; l'écran se ferme puis
 --                                         -- fn() est appelée (lecture locale, CinematicController.ReplayOpening)
@@ -454,6 +455,18 @@ local function runReplayOpening()
 end
 
 -- « Revoir la prise en main » : fermer d'abord (dégel), le carrousel s'ouvre dès que le joueur est libre (UI/Refonte).
+-- « Revoir les aides » : action branchée par le Lead (SpotlightController : oublier les aides vues ou passées).
+local replayHints: (() -> boolean)? = nil
+
+local function runReplayHints()
+	local replay = replayHints
+	if replay == nil then
+		return
+	end
+	local ok, done = pcall(replay)
+	Feedback.Play(if ok and done == true then "UiConfirm" else "Refuse")
+end
+
 local function runReplayOnboarding()
 	SettingsScreen.Close()
 	if not Onboarding.Replay() then
@@ -508,6 +521,22 @@ local function fastOpenRow(): RowSpec
 	row.visible = function(settings: Settings): boolean
 		local section = (settings :: any).chests
 		return typeof(section) == "table" and typeof(section.fastOpen) == "boolean"
+	end
+	return row
+end
+
+-- Nouveau début (DEC-108, ui-ux 2026-12-09) : réglages d'aide de la section « assist » (proposée au Lead :
+-- SettingsRules, nouvelle FORMAT_VERSION, champs screenHints = true, simplePress = false). Tant que la section n'existe
+-- pas dans les réglages, la ligne reste cachée (rien n'est envoyé).
+local function assistRow(key: string, format: (any, Settings) -> string): RowSpec
+	local row = sectionRow("assist", key, "toggle", BOOL_VALUES, format)
+	row.get = function(settings: Settings): any
+		local section = (settings :: any).assist
+		return typeof(section) == "table" and section[key] == true
+	end
+	row.visible = function(settings: Settings): boolean
+		local section = (settings :: any).assist
+		return typeof(section) == "table" and typeof(section[key]) == "boolean"
 	end
 	return row
 end
@@ -600,6 +629,7 @@ local TABS: { TabSpec } = {
 				end
 			),
 			sectionRow("controls", "invertY", "toggle", BOOL_VALUES, toggleFormat(YES_NO)),
+			assistRow("simplePress", toggleFormat(YES_NO)), -- accessibilité de la réparation jouée
 		},
 		reset = function(_: Settings, family: Device): any
 			local d = DEFAULTS.controls
@@ -633,6 +663,18 @@ local TABS: { TabSpec } = {
 			deviceRow("ui", "scale", "uiScale", "choice", enumValues(Enums.UiScale), enumFormat(VALUES.UiScale)),
 			sectionRow("ui", "keyHints", "choice", enumValues(Enums.KeyHints), enumFormat(VALUES.KeyHints)),
 			sectionRow("ui", "colorblind", "choice", enumValues(Enums.Colorblind), enumFormat(VALUES.Colorblind)),
+			assistRow("screenHints", toggleFormat(TOGGLES.FemininePlural)),
+			{
+				id = "replayHints",
+				kind = "choice",
+				actionText = S.Again,
+				action = function()
+					runReplayHints()
+				end,
+				visible = function(_: Settings): boolean
+					return replayHints ~= nil
+				end,
+			},
 			{
 				id = "replayOnboarding",
 				kind = "choice",
@@ -2019,6 +2061,11 @@ function SettingsScreen.Toggle()
 	else
 		SettingsScreen.Open()
 	end
+end
+
+-- Action de la ligne « Revoir les aides » (Lead : SpotlightController) ; nil = ligne cachée. fn() rend true si fait.
+function SettingsScreen.SetReplayHints(fn: (() -> boolean)?)
+	replayHints = fn
 end
 
 function SettingsScreen.SetReplayOpening(fn: (() -> boolean)?)

@@ -484,6 +484,7 @@ Strings.Settings = table.freeze({
 	Loading = "Chargement de tes réglages…",
 	Watch = "Regarder", -- valeur affichée sur une ligne d'action (replayOpening)
 	Go = "Partir", -- valeur affichée sur la ligne d'action « Jouer seul » / « Rejoindre un serveur public »
+	Again = "Revoir", -- valeur affichée sur la ligne d'action « Revoir les aides » (2026-12-09)
 	Tabs = table.freeze({
 		Graphics = "Graphismes",
 		Controls = "Contrôles",
