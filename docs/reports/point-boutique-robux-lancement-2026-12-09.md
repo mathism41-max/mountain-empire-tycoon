@@ -134,3 +134,20 @@ Avec le ×2, un acheteur atteint la fin du contenu en environ 14 h 38. **Le pres
 | Joueurs signalés par earnRate | plus de 0 (vérifier un par un) |
 | Écart entre achats lancés et achats crédités | plus de 0 |
 | J1 de la bêta | sous 10 % |
+
+## 8. Ajouts après le 5e avis du consultant (2026-12-09, 18:35 UTC)
+
+**Réponse au consultant (prête à coller)**
+1. **Sauvegarde automatique : toutes les 120 s.** Elle rafraîchit aussi le verrou, qui expire en 10 min : 5 rafraîchissements peuvent donc manquer avant l'expiration. Une action importante (achat, construction) déclenche en plus une sauvegarde groupée sous 10 s.
+2. **Fermeture du serveur (BindToClose) : déjà en parallèle.** Un `task.spawn` par joueur, une attente bornée à 25 s, et les chargements en cours sont aussi attendus.
+3. **ProcessReceipt** (pas encore codé) : il passera par `PlayerDataService.GetProfile`, qui renvoie `nil` tant que le profil n'est pas chargé et verrouillé par ce serveur, et aussi pendant le départ ou après une perte du verrou. Dans ces cas : `NotProcessedYet`.
+4. **Reprise du verrou après 15 s sans réponse** : accepté, avec votre raisonnement. Nos sauvegardes vérifient déjà le verrou, donc un ancien serveur qui revient n'écrit rien.
+5. **Test de charge au redémarrage** : ajouté pendant la bêta (au moins 2 serveurs occupés, mise à jour publiée, comptage des déconnexions, contrôle des achats et des diamants).
+6. **Pass ×2 et pack** : accepté. Pour un joueur qui possède le pass, le ×2 de 30 min devient 30 min de recette de référence en €, affichées avant l'achat. Ce boost est compté sous le plafond des boosts temporaires.
+7. **Test de performances, 6 stations pleines** : le 13/12 sur PS5 et le 14/12 sur téléphone, avec un outil de test qui remplit les 6 vallées de stations complètes. Résultats avant le gel du 15 ou 16.
+
+**Ajouts au plan**
+- **Lead, avant la bêta**, relu par le QA car cela touche à la sauvegarde : reprise du verrou après 15 s sans réponse de l'ancien serveur, au lieu de déconnecter le joueur. Ajouter un interrupteur de panne `FakeDeadServer` pour le tester.
+- **Lead** : commande de test `FillValleys` (6 stations pleines), seulement dans Studio et sur le place de test.
+- **Économie** : la compensation pour les acheteurs du pass ×2, déjà demandée.
+- **Bêta** : test de charge au redémarrage, une fois au moins, avec Mathis qui publie la mise à jour.
