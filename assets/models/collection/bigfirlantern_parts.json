@@ -1,0 +1,28 @@
+{
+ "name": "MET_Collection_BigFirLantern",
+ "triangles": 1734,
+ "parts": {
+  "MET_Collection_BigFirLantern_Bark": 28,
+  "MET_Collection_BigFirLantern_Brass": 580,
+  "MET_Collection_BigFirLantern_Fir": 154,
+  "MET_Collection_BigFirLantern_Iron": 512,
+  "MET_Collection_BigFirLantern_Light": 168,
+  "MET_Collection_BigFirLantern_Snow": 292
+ },
+ "size_studio": [
+  12.9,
+  29.16,
+  13.33
+ ],
+ "markers": {
+  "Meet": [
+   0.0,
+   0.0,
+   -7.5
+  ]
+ },
+ "colliders": [
+  "Trunk"
+ ],
+ "date": "2026-12-09"
+}

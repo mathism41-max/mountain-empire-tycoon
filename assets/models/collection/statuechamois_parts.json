@@ -1,0 +1,36 @@
+{
+ "name": "MET_Collection_StatueChamois",
+ "triangles": 2800,
+ "parts": {
+  "MET_Collection_StatueChamois_Brass": 456,
+  "MET_Collection_StatueChamois_Flame_GoldLight": 48,
+  "MET_Collection_StatueChamois_Gold": 1792,
+  "MET_Collection_StatueChamois_Iron": 80,
+  "MET_Collection_StatueChamois_Rock": 76,
+  "MET_Collection_StatueChamois_Snow": 216,
+  "MET_Collection_StatueChamois_Stone": 132
+ },
+ "size_studio": [
+  12.4,
+  15.98,
+  12.4
+ ],
+ "markers": {
+  "Glint": [
+   0.914,
+   14.84,
+   -3.118
+  ],
+  "Spawn": [
+   0.0,
+   0.0,
+   -8.5
+  ]
+ },
+ "colliders": [
+  "Plinth",
+  "Die",
+  "Rock"
+ ],
+ "date": "2026-12-09"
+}

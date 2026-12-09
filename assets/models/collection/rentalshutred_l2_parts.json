@@ -1,0 +1,20 @@
+{
+ "name": "MET_Collection_RentalShutRed_L2",
+ "triangles": 864,
+ "parts": {
+  "MET_Collection_RentalShutRed_L2_Anchor": 8,
+  "MET_Collection_RentalShutRed_L2_Fir": 56,
+  "MET_Collection_RentalShutRed_L2_Iron": 144,
+  "MET_Collection_RentalShutRed_L2_PaintRed": 304,
+  "MET_Collection_RentalShutRed_L2_Snow": 88,
+  "MET_Collection_RentalShutRed_L2_Timber": 264
+ },
+ "size_studio": [
+  19.68,
+  17.83,
+  13.9
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

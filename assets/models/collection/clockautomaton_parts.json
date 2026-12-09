@@ -1,0 +1,57 @@
+{
+ "name": "MET_Collection_ClockAutomaton",
+ "triangles": 3020,
+ "parts": {
+  "MET_Collection_ClockAutomaton_Automatons_Gold": 928,
+  "MET_Collection_ClockAutomaton_Bell_Gold": 56,
+  "MET_Collection_ClockAutomaton_GlassDark": 36,
+  "MET_Collection_ClockAutomaton_Gold": 588,
+  "MET_Collection_ClockAutomaton_GoldLight": 72,
+  "MET_Collection_ClockAutomaton_Hands_Gold": 52,
+  "MET_Collection_ClockAutomaton_Iron": 168,
+  "MET_Collection_ClockAutomaton_Plaster": 92,
+  "MET_Collection_ClockAutomaton_Roof": 18,
+  "MET_Collection_ClockAutomaton_Snow": 238,
+  "MET_Collection_ClockAutomaton_Stone": 132,
+  "MET_Collection_ClockAutomaton_Timber": 288,
+  "MET_Collection_ClockAutomaton_WoodDark": 12,
+  "MET_Collection_ClockAutomaton_WoodLight": 340
+ },
+ "size_studio": [
+  10.6,
+  28.25,
+  11.35
+ ],
+ "markers": {
+  "Glint": [
+   0.0,
+   16.4,
+   -3.225
+  ],
+  "HandsPivot": [
+   0.0,
+   13.7,
+   -3.025
+  ],
+  "AutomatonPivot": [
+   0.0,
+   9.3,
+   -3.425
+  ],
+  "BellPivot": [
+   0.0,
+   24.45,
+   0.375
+  ],
+  "Gather": [
+   0.0,
+   0.0,
+   -8.625
+  ]
+ },
+ "colliders": [
+  "Plinth",
+  "Tower"
+ ],
+ "date": "2026-12-09"
+}

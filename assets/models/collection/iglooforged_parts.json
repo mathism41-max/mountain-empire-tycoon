@@ -1,0 +1,63 @@
+{
+ "name": "MET_Collection_IglooForged",
+ "triangles": 1940,
+ "parts": {
+  "MET_Collection_IglooForged_Bark": 92,
+  "MET_Collection_IglooForged_FurBrown": 96,
+  "MET_Collection_IglooForged_Iron": 981,
+  "MET_Collection_IglooForged_Light": 60,
+  "MET_Collection_IglooForged_Snow": 497,
+  "MET_Collection_IglooForged_SnowShade": 178,
+  "MET_Collection_IglooForged_WoodLight": 36
+ },
+ "size_studio": [
+  9.0,
+  7.6,
+  10.6
+ ],
+ "markers": {
+  "Seat_1": [
+   -2.384,
+   1.5,
+   2.07
+  ],
+  "Seat_2": [
+   -0.968,
+   1.5,
+   3.323
+  ],
+  "Seat_3": [
+   0.968,
+   1.5,
+   3.323
+  ],
+  "Seat_4": [
+   2.384,
+   1.5,
+   2.07
+  ],
+  "Entrance": [
+   0.0,
+   0.0,
+   -5.648
+  ]
+ },
+ "colliders": [
+  "Wall_1",
+  "Wall_2",
+  "Wall_3",
+  "Wall_4",
+  "Wall_5",
+  "Wall_6",
+  "Wall_7",
+  "Wall_8",
+  "Wall_9",
+  "WallHigh_1",
+  "WallHigh_2",
+  "WallHigh_3",
+  "WallHigh_4",
+  "PorchL",
+  "PorchR"
+ ],
+ "date": "2026-12-09"
+}
