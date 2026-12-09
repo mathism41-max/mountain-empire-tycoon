@@ -1097,3 +1097,10 @@ Après l'audit du 2e consultant (`docs/reports/point-tuto-ftue-2026-12-09.md`), 
   9. **3 à 5 secrets près du départ**, pour ceux qui attendent devant une plaque.
   10. **Des clients chaleureux** : ils saluent et lâchent de petites répliques drôles.
 - **Le cadeau du jour 2 doit être exceptionnel.** Le créateur choisit avec le Studio le cadeau du jour 2 et ceux des jours suivants. Des propositions lui seront faites ; rien n'est codé avant son choix.
+- **Précisions du créateur, 20:47 heure de Mathis.** Le détail est dans `docs/reports/point-techniques-debut-2026-12-09.md`.
+  - **Un seul souvenir d'Émile, pas 2 ou 3.** Il est facile à trouver, obligatoirement sur le chemin du tutoriel, avec très peu de texte. On comprend tout de suite ce que c'est, et on le revoit dans la cinématique. Le Studio propose sa clé au ruban rouge.
+  - **Réparation jouée** : un grand bouton bien visible. Sur manette, on maintient R2 longtemps, avec une vibration qui monte.
+  - **Secrets** : on les inspecte de près en appuyant dessus, dans le respect de l'interface, avec très peu de texte. Le Studio propose une liste de secrets intrigants.
+  - **Sons et vibrations** : un petit son satisfaisant et une vibration pour chaque action du jeu, c'est indispensable. La musique réactive est optionnelle.
+  - **2e « waouh »** : avec des sons de caisse qui encaisse.
+  - **Clients chaleureux, but visible, station qui se réveille** : oui. Le Studio en détaille le fonctionnement.
