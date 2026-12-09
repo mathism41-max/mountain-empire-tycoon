@@ -1,0 +1,30 @@
+{
+ "name": "MET_KitV_Sign_Hanging",
+ "triangles": 224,
+ "parts": {
+  "MET_KitV_Sign_Hanging_Anchor": 8,
+  "MET_KitV_Sign_Hanging_Iron": 80,
+  "MET_KitV_Sign_Hanging_Sign_WoodLight": 44,
+  "MET_KitV_Sign_Hanging_Snow": 44,
+  "MET_KitV_Sign_Hanging_Timber": 48
+ },
+ "size_studio": [
+  0.7,
+  3.9,
+  6.97
+ ],
+ "markers": {
+  "Sign": [
+   0.11,
+   1.0,
+   -1.8
+  ],
+  "Sign_B": [
+   -0.11,
+   1.0,
+   -1.8
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

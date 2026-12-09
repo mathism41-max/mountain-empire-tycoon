@@ -1,0 +1,19 @@
+{
+ "name": "MET_KitV_FlowerBox",
+ "triangles": 142,
+ "parts": {
+  "MET_KitV_FlowerBox_Anchor": 8,
+  "MET_KitV_FlowerBox_Fir": 30,
+  "MET_KitV_FlowerBox_Iron": 24,
+  "MET_KitV_FlowerBox_Snow": 68,
+  "MET_KitV_FlowerBox_WoodLight": 12
+ },
+ "size_studio": [
+  3.6,
+  4.45,
+  2.7
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

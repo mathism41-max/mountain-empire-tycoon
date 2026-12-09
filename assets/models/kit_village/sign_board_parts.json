@@ -1,0 +1,25 @@
+{
+ "name": "MET_KitV_Sign_Board",
+ "triangles": 168,
+ "parts": {
+  "MET_KitV_Sign_Board_Anchor": 8,
+  "MET_KitV_Sign_Board_Iron": 24,
+  "MET_KitV_Sign_Board_Sign_WoodLight": 44,
+  "MET_KitV_Sign_Board_Snow": 44,
+  "MET_KitV_Sign_Board_Timber": 48
+ },
+ "size_studio": [
+  6.32,
+  2.22,
+  0.89
+ ],
+ "markers": {
+  "Sign": [
+   0.0,
+   1.1,
+   -0.325
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

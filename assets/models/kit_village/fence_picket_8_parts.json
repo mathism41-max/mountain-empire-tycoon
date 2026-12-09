@@ -1,0 +1,36 @@
+{
+ "name": "MET_KitV_Fence_Picket_8",
+ "triangles": 364,
+ "parts": {
+  "MET_KitV_Fence_Picket_8_Anchor": 8,
+  "MET_KitV_Fence_Picket_8_Snow": 100,
+  "MET_KitV_Fence_Picket_8_Timber": 112,
+  "MET_KitV_Fence_Picket_8_WoodLight": 144
+ },
+ "size_studio": [
+  8.48,
+  3.56,
+  0.68
+ ],
+ "markers": {
+  "Snap_L": [
+   -4.0,
+   0.0,
+   0.0
+  ],
+  "Snap_R": [
+   4.0,
+   0.0,
+   0.0
+  ],
+  "Snap_Up": [
+   0.0,
+   3.4,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Fence"
+ ],
+ "date": "2026-12-09"
+}

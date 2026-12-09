@@ -1,0 +1,35 @@
+{
+ "name": "MET_KitV_Wall_Plaster_Plain4",
+ "triangles": 80,
+ "parts": {
+  "MET_KitV_Wall_Plaster_Plain4_Anchor": 8,
+  "MET_KitV_Wall_Plaster_Plain4_Plaster": 12,
+  "MET_KitV_Wall_Plaster_Plain4_Timber": 60
+ },
+ "size_studio": [
+  3.99,
+  10.0,
+  2.0
+ ],
+ "markers": {
+  "Snap_L": [
+   -2.0,
+   0.0,
+   0.0
+  ],
+  "Snap_R": [
+   2.0,
+   0.0,
+   0.0
+  ],
+  "Snap_Up": [
+   0.0,
+   10.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Wall"
+ ],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,26 @@
+{
+ "name": "MET_KitV_Brasero",
+ "triangles": 207,
+ "parts": {
+  "MET_KitV_Brasero_Anchor": 8,
+  "MET_KitV_Brasero_Bark": 40,
+  "MET_KitV_Brasero_Fire": 20,
+  "MET_KitV_Brasero_Iron": 139
+ },
+ "size_studio": [
+  2.4,
+  3.12,
+  2.4
+ ],
+ "markers": {
+  "Fire_1": [
+   0.0,
+   3.1,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Brasero"
+ ],
+ "date": "2026-12-09"
+}

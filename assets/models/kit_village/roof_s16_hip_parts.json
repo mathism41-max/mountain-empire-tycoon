@@ -1,0 +1,29 @@
+{
+ "name": "MET_KitV_Roof_S16_Hip",
+ "triangles": 292,
+ "parts": {
+  "MET_KitV_Roof_S16_Hip_Anchor": 8,
+  "MET_KitV_Roof_S16_Hip_Snow": 182,
+  "MET_KitV_Roof_S16_Hip_SnowShade": 88,
+  "MET_KitV_Roof_S16_Hip_WoodDark": 14
+ },
+ "size_studio": [
+  19.9,
+  9.29,
+  16.65
+ ],
+ "markers": {
+  "WallTop": [
+   0.0,
+   2.05,
+   0.0
+  ],
+  "Ridge": [
+   0.0,
+   8.995,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,31 @@
+{
+ "name": "MET_KitV_Fence_Pillar_Stone",
+ "triangles": 140,
+ "parts": {
+  "MET_KitV_Fence_Pillar_Stone_Anchor": 8,
+  "MET_KitV_Fence_Pillar_Stone_Concrete": 44,
+  "MET_KitV_Fence_Pillar_Stone_Snow": 44,
+  "MET_KitV_Fence_Pillar_Stone_Stone": 44
+ },
+ "size_studio": [
+  1.9,
+  4.15,
+  1.9
+ ],
+ "markers": {
+  "Rail_L": [
+   -0.8,
+   0.0,
+   0.0
+  ],
+  "Rail_R": [
+   0.8,
+   0.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Pillar"
+ ],
+ "date": "2026-12-09"
+}

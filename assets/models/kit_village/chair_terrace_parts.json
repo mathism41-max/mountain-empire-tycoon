@@ -1,0 +1,30 @@
+{
+ "name": "MET_KitV_Chair_Terrace",
+ "triangles": 128,
+ "parts": {
+  "MET_KitV_Chair_Terrace_Anchor": 8,
+  "MET_KitV_Chair_Terrace_Timber": 72,
+  "MET_KitV_Chair_Terrace_WoodLight": 48
+ },
+ "size_studio": [
+  1.7,
+  3.4,
+  1.6
+ ],
+ "markers": {
+  "Seat": [
+   0.0,
+   1.75,
+   0.0
+  ],
+  "Plaid": [
+   0.0,
+   3.4,
+   0.69
+  ]
+ },
+ "colliders": [
+  "Seat"
+ ],
+ "date": "2026-12-09"
+}

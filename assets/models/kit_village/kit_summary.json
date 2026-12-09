@@ -1,0 +1,948 @@
+{
+ "MET_KitV_Wall_Wood_Plain8": {
+  "tris": 44,
+  "parts": 3,
+  "size": [
+   7.99,
+   10.0,
+   2.0
+  ],
+  "kb": 23,
+  "role": "mur plein bois (bardage), 8 × 10"
+ },
+ "MET_KitV_Wall_Wood_Plain4": {
+  "tris": 44,
+  "parts": 3,
+  "size": [
+   3.99,
+   10.0,
+   2.0
+  ],
+  "kb": 23,
+  "role": "mur plein bois (bardage), 4 × 10"
+ },
+ "MET_KitV_Wall_Wood_Window": {
+  "tris": 80,
+  "parts": 3,
+  "size": [
+   7.99,
+   10.0,
+   2.0
+  ],
+  "kb": 23,
+  "role": "mur bois (bardage) à ouverture de fenêtre 3 × 4,5"
+ },
+ "MET_KitV_Wall_Wood_Door": {
+  "tris": 68,
+  "parts": 3,
+  "size": [
+   7.99,
+   10.0,
+   2.0
+  ],
+  "kb": 23,
+  "role": "mur bois (bardage) à ouverture de porte 4 × 7,5"
+ },
+ "MET_KitV_Wall_Stone_Plain8": {
+  "tris": 20,
+  "parts": 2,
+  "size": [
+   7.99,
+   10.0,
+   2.0
+  ],
+  "kb": 19,
+  "role": "mur plein pierre, 8 × 10"
+ },
+ "MET_KitV_Wall_Stone_Plain4": {
+  "tris": 20,
+  "parts": 2,
+  "size": [
+   3.99,
+   10.0,
+   2.0
+  ],
+  "kb": 19,
+  "role": "mur plein pierre, 4 × 10"
+ },
+ "MET_KitV_Wall_Stone_Window": {
+  "tris": 100,
+  "parts": 3,
+  "size": [
+   7.99,
+   10.0,
+   2.0
+  ],
+  "kb": 24,
+  "role": "mur pierre à ouverture de fenêtre 3 × 4,5"
+ },
+ "MET_KitV_Wall_Stone_Door": {
+  "tris": 88,
+  "parts": 3,
+  "size": [
+   7.99,
+   10.0,
+   2.0
+  ],
+  "kb": 24,
+  "role": "mur pierre à ouverture de porte 4 × 7,5"
+ },
+ "MET_KitV_Wall_Plaster_Plain8": {
+  "tris": 92,
+  "parts": 3,
+  "size": [
+   7.99,
+   10.0,
+   2.0
+  ],
+  "kb": 24,
+  "role": "mur plein crépi à colombages, 8 × 10"
+ },
+ "MET_KitV_Wall_Plaster_Plain4": {
+  "tris": 80,
+  "parts": 3,
+  "size": [
+   3.99,
+   10.0,
+   2.0
+  ],
+  "kb": 23,
+  "role": "mur plein crépi à colombages, 4 × 10"
+ },
+ "MET_KitV_Wall_Plaster_Window": {
+  "tris": 176,
+  "parts": 3,
+  "size": [
+   7.99,
+   10.0,
+   2.0
+  ],
+  "kb": 25,
+  "role": "mur crépi à colombages à ouverture de fenêtre 3 × 4,5"
+ },
+ "MET_KitV_Wall_Plaster_Door": {
+  "tris": 152,
+  "parts": 3,
+  "size": [
+   7.99,
+   10.0,
+   2.0
+  ],
+  "kb": 25,
+  "role": "mur crépi à colombages à ouverture de porte 4 × 7,5"
+ },
+ "MET_KitV_Wall_Wood_Shop": {
+  "tris": 80,
+  "parts": 3,
+  "size": [
+   7.99,
+   10.0,
+   2.0
+  ],
+  "kb": 23,
+  "role": "mur bois à ouverture de vitrine 6 × 6,5"
+ },
+ "MET_KitV_Wall_Plaster_Shop": {
+  "tris": 176,
+  "parts": 3,
+  "size": [
+   7.99,
+   10.0,
+   2.0
+  ],
+  "kb": 25,
+  "role": "mur crépi à ouverture de vitrine 6 × 6,5"
+ },
+ "MET_KitV_Corner_Timber": {
+  "tris": 20,
+  "parts": 2,
+  "size": [
+   2.0,
+   10.0,
+   2.0
+  ],
+  "kb": 19,
+  "role": "poteau d'angle (bois et crépi)"
+ },
+ "MET_KitV_Corner_Stone": {
+  "tris": 240,
+  "parts": 3,
+  "size": [
+   4.4,
+   10.0,
+   4.4
+  ],
+  "kb": 27,
+  "role": "angle en pierres de taille alternées"
+ },
+ "MET_KitV_Plinth_8": {
+  "tris": 44,
+  "parts": 4,
+  "size": [
+   7.99,
+   1.66,
+   2.0
+  ],
+  "kb": 26,
+  "role": "socle de pierre 8 × 1,5 avec couvertine et neige"
+ },
+ "MET_KitV_Plinth_4": {
+  "tris": 44,
+  "parts": 4,
+  "size": [
+   3.99,
+   1.66,
+   2.0
+  ],
+  "kb": 26,
+  "role": "socle de pierre 4 × 1,5"
+ },
+ "MET_KitV_Plinth_Corner": {
+  "tris": 44,
+  "parts": 4,
+  "size": [
+   2.0,
+   1.68,
+   2.0
+  ],
+  "kb": 26,
+  "role": "angle du socle"
+ },
+ "MET_KitV_Band_8": {
+  "tris": 32,
+  "parts": 3,
+  "size": [
+   7.99,
+   0.72,
+   0.6
+  ],
+  "kb": 22,
+  "role": "bandeau d'étage (cache le joint entre étages)"
+ },
+ "MET_KitV_Band_4": {
+  "tris": 32,
+  "parts": 3,
+  "size": [
+   3.99,
+   0.72,
+   0.6
+  ],
+  "kb": 22,
+  "role": "bandeau d'étage 4"
+ },
+ "MET_KitV_Window_A": {
+  "tris": 160,
+  "parts": 6,
+  "size": [
+   4.2,
+   8.72,
+   1.1
+  ],
+  "kb": 36,
+  "role": "fenêtre à croisillon, appui et linteau enneigés"
+ },
+ "MET_KitV_Window_Shop": {
+  "tris": 208,
+  "parts": 6,
+  "size": [
+   7.2,
+   8.8,
+   1.9
+  ],
+  "kb": 37,
+  "role": "vitrine agrandie (tablette, allège)"
+ },
+ "MET_KitV_Shutters_A": {
+  "tris": 104,
+  "parts": 2,
+  "size": [
+   6.68,
+   8.05,
+   0.88
+  ],
+  "kb": 20,
+  "role": "volets ouverts à écharpe en Z (recolorables)"
+ },
+ "MET_KitV_Door_Plank": {
+  "tris": 188,
+  "parts": 6,
+  "size": [
+   5.2,
+   8.25,
+   1.0
+  ],
+  "kb": 36,
+  "role": "porte en planches, pentures, judas"
+ },
+ "MET_KitV_Door_Glazed": {
+  "tris": 176,
+  "parts": 6,
+  "size": [
+   5.2,
+   8.25,
+   1.0
+  ],
+  "kb": 36,
+  "role": "porte vitrée : boutique ou porte-fenêtre de balcon"
+ },
+ "MET_KitV_FlowerBox": {
+  "tris": 142,
+  "parts": 5,
+  "size": [
+   3.6,
+   4.45,
+   2.7
+  ],
+  "kb": 33,
+  "role": "jardinière enneigée à petits sapins"
+ },
+ "MET_KitV_Gable_S16_Wood": {
+  "tris": 132,
+  "parts": 7,
+  "size": [
+   15.99,
+   5.95,
+   2.0
+  ],
+  "kb": 39,
+  "role": "pignon bois, portée 16"
+ },
+ "MET_KitV_Gable_S16_Plaster": {
+  "tris": 180,
+  "parts": 7,
+  "size": [
+   15.99,
+   5.95,
+   2.0
+  ],
+  "kb": 41,
+  "role": "pignon crépi à colombages, portée 16"
+ },
+ "MET_KitV_Roof_S16_Mid8": {
+  "tris": 260,
+  "parts": 5,
+  "size": [
+   19.9,
+   9.29,
+   7.99
+  ],
+  "kb": 36,
+  "role": "toit à deux pans, portée 16, tronçon 8"
+ },
+ "MET_KitV_Roof_S16_Mid4": {
+  "tris": 196,
+  "parts": 5,
+  "size": [
+   19.9,
+   9.29,
+   3.99
+  ],
+  "kb": 35,
+  "role": "toit à deux pans, portée 16, tronçon 4"
+ },
+ "MET_KitV_Roof_S16_End": {
+  "tris": 208,
+  "parts": 5,
+  "size": [
+   19.9,
+   9.29,
+   3.5
+  ],
+  "kb": 34,
+  "role": "bout de toit (débord de pignon, rives, pannes), portée 16"
+ },
+ "MET_KitV_Gable_S24_Wood": {
+  "tris": 156,
+  "parts": 7,
+  "size": [
+   23.99,
+   8.75,
+   2.0
+  ],
+  "kb": 40,
+  "role": "pignon bois, portée 24"
+ },
+ "MET_KitV_Gable_S24_Plaster": {
+  "tris": 180,
+  "parts": 7,
+  "size": [
+   23.99,
+   8.75,
+   2.0
+  ],
+  "kb": 41,
+  "role": "pignon crépi à colombages, portée 24"
+ },
+ "MET_KitV_Roof_S24_Mid8": {
+  "tris": 260,
+  "parts": 5,
+  "size": [
+   27.9,
+   12.1,
+   7.99
+  ],
+  "kb": 36,
+  "role": "toit à deux pans, portée 24, tronçon 8"
+ },
+ "MET_KitV_Roof_S24_Mid4": {
+  "tris": 196,
+  "parts": 5,
+  "size": [
+   27.9,
+   12.1,
+   3.99
+  ],
+  "kb": 35,
+  "role": "toit à deux pans, portée 24, tronçon 4"
+ },
+ "MET_KitV_Roof_S24_End": {
+  "tris": 208,
+  "parts": 5,
+  "size": [
+   27.9,
+   12.1,
+   3.5
+  ],
+  "kb": 35,
+  "role": "bout de toit (débord de pignon, rives, pannes), portée 24"
+ },
+ "MET_KitV_Roof_S16_Hip": {
+  "tris": 292,
+  "parts": 4,
+  "size": [
+   19.9,
+   9.29,
+   16.65
+  ],
+  "kb": 35,
+  "role": "croupe (bout de toit à 4 pans), portée 16"
+ },
+ "MET_KitV_Roof_LeanTo_8": {
+  "tris": 140,
+  "parts": 5,
+  "size": [
+   7.99,
+   4.43,
+   14.46
+  ],
+  "kb": 33,
+  "role": "appentis 8 × 6,8 (bûcher, porche, abri)"
+ },
+ "MET_KitV_Chimney_Stone": {
+  "tris": 144,
+  "parts": 4,
+  "size": [
+   2.8,
+   9.15,
+   2.8
+  ],
+  "kb": 28,
+  "role": "souche de cheminée en pierre"
+ },
+ "MET_KitV_Chimney_Stove": {
+  "tris": 152,
+  "parts": 3,
+  "size": [
+   1.6,
+   5.92,
+   1.52
+  ],
+  "kb": 26,
+  "role": "conduit de poêle en tôle"
+ },
+ "MET_KitV_Steps_Stone": {
+  "tris": 180,
+  "parts": 3,
+  "size": [
+   5.28,
+   1.5,
+   6.0
+  ],
+  "kb": 26,
+  "role": "3 marches de pierre (sol → seuil 1,5)"
+ },
+ "MET_KitV_Stairs_Wood": {
+  "tris": 332,
+  "parts": 5,
+  "size": [
+   17.77,
+   14.92,
+   5.79
+  ],
+  "kb": 37,
+  "role": "escalier extérieur de bois (sol → étage, 11,5)"
+ },
+ "MET_KitV_Balcony_8": {
+  "tris": 168,
+  "parts": 4,
+  "size": [
+   7.99,
+   2.15,
+   8.0
+  ],
+  "kb": 29,
+  "role": "balcon 8 × 4 sur consoles"
+ },
+ "MET_KitV_Railing_8": {
+  "tris": 344,
+  "parts": 4,
+  "size": [
+   8.48,
+   3.66,
+   0.48
+  ],
+  "kb": 32,
+  "role": "garde-corps à balustres découpés, 8"
+ },
+ "MET_KitV_Railing_4": {
+  "tris": 200,
+  "parts": 4,
+  "size": [
+   4.48,
+   3.66,
+   0.48
+  ],
+  "kb": 29,
+  "role": "garde-corps à balustres découpés, 4"
+ },
+ "MET_KitV_Deck_4x4": {
+  "tris": 140,
+  "parts": 4,
+  "size": [
+   3.99,
+   1.5,
+   3.99
+  ],
+  "kb": 28,
+  "role": "plancher de terrasse modulaire 4 × 4 (dessus à 1,5)"
+ },
+ "MET_KitV_Deck_8x4": {
+  "tris": 164,
+  "parts": 4,
+  "size": [
+   7.99,
+   1.5,
+   3.99
+  ],
+  "kb": 28,
+  "role": "plancher de terrasse 8 × 4 (dessus à 1,5)"
+ },
+ "MET_KitV_Stilt_10": {
+  "tris": 44,
+  "parts": 4,
+  "size": [
+   1.3,
+   10.0,
+   1.3
+  ],
+  "kb": 26,
+  "role": "pilotis de 10 (terrasse surélevée, palier)"
+ },
+ "MET_KitV_Post_Timber": {
+  "tris": 120,
+  "parts": 3,
+  "size": [
+   3.64,
+   8.04,
+   1.2
+  ],
+  "kb": 25,
+  "role": "poteau de porche à jambes de force (8)"
+ },
+ "MET_KitV_Fence_Rail_8": {
+  "tris": 188,
+  "parts": 4,
+  "size": [
+   8.68,
+   3.4,
+   0.68
+  ],
+  "kb": 30,
+  "role": "clôture à lisses sur rondins"
+ },
+ "MET_KitV_Fence_Picket_8": {
+  "tris": 364,
+  "parts": 4,
+  "size": [
+   8.48,
+   3.56,
+   0.68
+  ],
+  "kb": 33,
+  "role": "palissade à piquets"
+ },
+ "MET_KitV_Fence_Gate_4": {
+  "tris": 292,
+  "parts": 5,
+  "size": [
+   4.6,
+   4.28,
+   0.72
+  ],
+  "kb": 36,
+  "role": "portillon à piquets"
+ },
+ "MET_KitV_Fence_Pillar_Stone": {
+  "tris": 140,
+  "parts": 4,
+  "size": [
+   1.9,
+   4.15,
+   1.9
+  ],
+  "kb": 28,
+  "role": "pilier de pierre"
+ },
+ "MET_KitV_Sign_Board": {
+  "tris": 168,
+  "parts": 5,
+  "size": [
+   6.32,
+   2.22,
+   0.89
+  ],
+  "kb": 33,
+  "role": "enseigne murale VIERGE"
+ },
+ "MET_KitV_Sign_Hanging": {
+  "tris": 224,
+  "parts": 5,
+  "size": [
+   0.7,
+   3.9,
+   6.97
+  ],
+  "kb": 35,
+  "role": "enseigne potence VIERGE (2 faces)"
+ },
+ "MET_KitV_Sign_Lit": {
+  "tris": 284,
+  "parts": 6,
+  "size": [
+   7.32,
+   3.0,
+   3.74
+  ],
+  "kb": 40,
+  "role": "enseigne éclairée VIERGE (lampes Neon)"
+ },
+ "MET_KitV_Lamp_Street": {
+  "tris": 296,
+  "parts": 4,
+  "size": [
+   2.01,
+   11.96,
+   1.24
+  ],
+  "kb": 33,
+  "role": "lampadaire de rue en fonte"
+ },
+ "MET_KitV_Lamp_Wall": {
+  "tris": 122,
+  "parts": 3,
+  "size": [
+   0.69,
+   1.95,
+   2.79
+  ],
+  "kb": 24,
+  "role": "lanterne murale (aussi lanterne d'enseigne)"
+ },
+ "MET_KitV_Table_Terrace": {
+  "tris": 146,
+  "parts": 3,
+  "size": [
+   4.2,
+   2.65,
+   2.36
+  ],
+  "kb": 25,
+  "role": "table de terrasse en bois"
+ },
+ "MET_KitV_Chair_Terrace": {
+  "tris": 128,
+  "parts": 3,
+  "size": [
+   1.7,
+   3.4,
+   1.6
+  ],
+  "kb": 24,
+  "role": "chaise de terrasse"
+ },
+ "MET_KitV_Bench_Wood": {
+  "tris": 202,
+  "parts": 4,
+  "size": [
+   5.6,
+   3.42,
+   2.26
+  ],
+  "kb": 30,
+  "role": "banc à dossier, pieds de fer"
+ },
+ "MET_KitV_Parasol": {
+  "tris": 86,
+  "parts": 6,
+  "size": [
+   6.28,
+   8.15,
+   6.28
+  ],
+  "kb": 35,
+  "role": "parasol rayé enneigé"
+ },
+ "MET_KitV_Brasero": {
+  "tris": 207,
+  "parts": 4,
+  "size": [
+   2.4,
+   3.12,
+   2.4
+  ],
+  "kb": 32,
+  "role": "brasero (braises en Neon)"
+ },
+ "MET_KitV_Plaid": {
+  "tris": 164,
+  "parts": 3,
+  "size": [
+   1.32,
+   1.6,
+   0.64
+  ],
+  "kb": 26,
+  "role": "plaid plié sur un dossier"
+ },
+ "MET_KitV_Garland_8": {
+  "tris": 236,
+  "parts": 3,
+  "size": [
+   8.16,
+   1.75,
+   0.37
+  ],
+  "kb": 28,
+  "role": "guirlande d'ampoules, 8"
+ },
+ "MET_KitV_Awning_8": {
+  "tris": 324,
+  "parts": 5,
+  "size": [
+   8.0,
+   2.67,
+   8.12
+  ],
+  "kb": 37,
+  "role": "auvent rayé de boutique, 8"
+ },
+ "MET_KitV_Veranda_Post": {
+  "tris": 96,
+  "parts": 3,
+  "size": [
+   1.2,
+   10.0,
+   1.2
+  ],
+  "kb": 24,
+  "role": "poteau de véranda (10)"
+ },
+ "MET_KitV_Veranda_Panel_4": {
+  "tris": 104,
+  "parts": 4,
+  "size": [
+   3.2,
+   10.0,
+   0.6
+  ],
+  "kb": 27,
+  "role": "panneau vitré de véranda 4 × 10"
+ },
+ "MET_KitV_Veranda_Roof_4": {
+  "tris": 200,
+  "parts": 5,
+  "size": [
+   4.1,
+   3.14,
+   17.36
+  ],
+  "kb": 35,
+  "role": "toit vitré enneigé de véranda, 4 × 8,6"
+ },
+ "MET_KitV_Woodpile_4": {
+  "tris": 256,
+  "parts": 4,
+  "size": [
+   4.54,
+   2.0,
+   2.46
+  ],
+  "kb": 32,
+  "role": "pile de bûches enneigée"
+ },
+ "MET_KitV_Wall_Look1_Plain8": {
+  "tris": 20,
+  "parts": 2,
+  "size": [
+   7.99,
+   10.0,
+   2.0
+  ],
+  "kb": 19,
+  "role": "palier 1 : mur plein en bloc"
+ },
+ "MET_KitV_Wall_Look1_Plain4": {
+  "tris": 20,
+  "parts": 2,
+  "size": [
+   3.99,
+   10.0,
+   2.0
+  ],
+  "kb": 19,
+  "role": "palier 1 : mur plein 4"
+ },
+ "MET_KitV_Wall_Look1_Window": {
+  "tris": 68,
+  "parts": 3,
+  "size": [
+   7.99,
+   10.0,
+   2.0
+  ],
+  "kb": 23,
+  "role": "palier 1 : mur à fenêtre découpée au carré"
+ },
+ "MET_KitV_Wall_Look1_Door": {
+  "tris": 56,
+  "parts": 3,
+  "size": [
+   7.99,
+   10.0,
+   2.0
+  ],
+  "kb": 23,
+  "role": "palier 1 : mur à porte"
+ },
+ "MET_KitV_Corner_Look1": {
+  "tris": 20,
+  "parts": 2,
+  "size": [
+   2.0,
+   10.0,
+   2.0
+  ],
+  "kb": 19,
+  "role": "palier 1 : angle"
+ },
+ "MET_KitV_Plinth_Look1_8": {
+  "tris": 32,
+  "parts": 3,
+  "size": [
+   7.99,
+   1.66,
+   2.0
+  ],
+  "kb": 22,
+  "role": "palier 1 : socle gris"
+ },
+ "MET_KitV_Plinth_Look1_Corner": {
+  "tris": 32,
+  "parts": 3,
+  "size": [
+   2.0,
+   1.68,
+   2.0
+  ],
+  "kb": 22,
+  "role": "palier 1 : angle du socle"
+ },
+ "MET_KitV_Roof_Look1_S24_Mid8": {
+  "tris": 68,
+  "parts": 4,
+  "size": [
+   27.0,
+   3.1,
+   7.99
+  ],
+  "kb": 27,
+  "role": "palier 1 : dalle de toit à gradin, portée 24"
+ },
+ "MET_KitV_Roof_Look1_S24_End": {
+  "tris": 32,
+  "parts": 3,
+  "size": [
+   27.0,
+   1.45,
+   3.0
+  ],
+  "kb": 22,
+  "role": "palier 1 : bout de dalle"
+ },
+ "MET_KitV_House_A": {
+  "tris": 5766,
+  "parts": 12,
+  "size": [
+   30.0,
+   21.55,
+   26.08
+  ],
+  "kb": 182,
+  "role": "Maison A : bois, pignon sur rue, terrasse"
+ },
+ "MET_KitV_House_B": {
+  "tris": 5878,
+  "parts": 13,
+  "size": [
+   38.46,
+   20.65,
+   22.0
+  ],
+  "kb": 196,
+  "role": "Maison B : pierre, bûcher en appentis"
+ },
+ "MET_KitV_House_C": {
+  "tris": 9484,
+  "parts": 14,
+  "size": [
+   33.28,
+   30.65,
+   28.77
+  ],
+  "kb": 276,
+  "role": "Maison C : colombages, 2 étages, croupe, balcon, escalier"
+ },
+ "MET_KitV_House_A_Look1": {
+  "tris": 1128,
+  "parts": 8,
+  "size": [
+   27.0,
+   14.6,
+   22.0
+  ],
+  "kb": 64,
+  "role": "Maison A au palier 1 « blocs » (DEC-077)"
+ },
+ "MET_KitV_Storey_W20": {
+  "tris": 4098,
+  "parts": 10,
+  "size": [
+   23.5,
+   20.42,
+   24.48
+  ],
+  "kb": 147,
+  "role": "Module d'étage 20 × 16"
+ },
+ "MET_KitV_Storey_W24": {
+  "tris": 4484,
+  "parts": 10,
+  "size": [
+   27.5,
+   20.42,
+   24.48
+  ],
+  "kb": 155,
+  "role": "Module d'étage 24 × 16"
+ }
+}

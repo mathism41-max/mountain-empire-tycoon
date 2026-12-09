@@ -1,0 +1,26 @@
+{
+ "name": "MET_KitV_Window_A",
+ "triangles": 160,
+ "parts": {
+  "MET_KitV_Window_A_Anchor": 8,
+  "MET_KitV_Window_A_Concrete": 12,
+  "MET_KitV_Window_A_Glass": 12,
+  "MET_KitV_Window_A_Snow": 56,
+  "MET_KitV_Window_A_Timber": 12,
+  "MET_KitV_Window_A_WoodLight": 60
+ },
+ "size_studio": [
+  4.2,
+  8.72,
+  1.1
+ ],
+ "markers": {
+  "Glow": [
+   0.0,
+   5.75,
+   0.4
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

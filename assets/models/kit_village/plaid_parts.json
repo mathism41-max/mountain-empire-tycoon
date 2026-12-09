@@ -1,0 +1,23 @@
+{
+ "name": "MET_KitV_Plaid",
+ "triangles": 164,
+ "parts": {
+  "MET_KitV_Plaid_Anchor": 8,
+  "MET_KitV_Plaid_Fabric": 24,
+  "MET_KitV_Plaid_FabricCream": 132
+ },
+ "size_studio": [
+  1.32,
+  1.6,
+  0.64
+ ],
+ "markers": {
+  "Hang": [
+   0.0,
+   1.4,
+   0.05
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

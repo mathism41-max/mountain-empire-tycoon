@@ -1,0 +1,23 @@
+{
+ "name": "MET_KitV_Chimney_Stove",
+ "triangles": 152,
+ "parts": {
+  "MET_KitV_Chimney_Stove_Anchor": 8,
+  "MET_KitV_Chimney_Stove_Iron": 126,
+  "MET_KitV_Chimney_Stove_Snow": 18
+ },
+ "size_studio": [
+  1.6,
+  5.92,
+  1.52
+ ],
+ "markers": {
+  "Smoke_1": [
+   0.0,
+   5.15,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

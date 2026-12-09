@@ -1,0 +1,25 @@
+{
+ "name": "MET_KitV_Table_Terrace",
+ "triangles": 146,
+ "parts": {
+  "MET_KitV_Table_Terrace_Anchor": 8,
+  "MET_KitV_Table_Terrace_Timber": 102,
+  "MET_KitV_Table_Terrace_WoodLight": 36
+ },
+ "size_studio": [
+  4.2,
+  2.65,
+  2.36
+ ],
+ "markers": {
+  "Top": [
+   0.0,
+   2.65,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Table"
+ ],
+ "date": "2026-12-09"
+}

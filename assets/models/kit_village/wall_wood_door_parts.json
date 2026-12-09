@@ -1,0 +1,37 @@
+{
+ "name": "MET_KitV_Wall_Wood_Door",
+ "triangles": 68,
+ "parts": {
+  "MET_KitV_Wall_Wood_Door_Anchor": 8,
+  "MET_KitV_Wall_Wood_Door_Timber": 24,
+  "MET_KitV_Wall_Wood_Door_WoodDark": 36
+ },
+ "size_studio": [
+  7.99,
+  10.0,
+  2.0
+ ],
+ "markers": {
+  "Snap_L": [
+   -4.0,
+   0.0,
+   0.0
+  ],
+  "Snap_R": [
+   4.0,
+   0.0,
+   0.0
+  ],
+  "Snap_Up": [
+   0.0,
+   10.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Wall_L",
+  "Wall_R",
+  "Wall_T"
+ ],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,31 @@
+{
+ "name": "MET_KitV_Door_Glazed",
+ "triangles": 176,
+ "parts": {
+  "MET_KitV_Door_Glazed_Anchor": 8,
+  "MET_KitV_Door_Glazed_Glass": 12,
+  "MET_KitV_Door_Glazed_Iron": 24,
+  "MET_KitV_Door_Glazed_Snow": 12,
+  "MET_KitV_Door_Glazed_Timber": 12,
+  "MET_KitV_Door_Glazed_WoodLight": 108
+ },
+ "size_studio": [
+  5.2,
+  8.25,
+  1.0
+ ],
+ "markers": {
+  "Door": [
+   0.0,
+   0.0,
+   -0.6
+  ],
+  "Glow": [
+   0.0,
+   4.6,
+   0.4
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

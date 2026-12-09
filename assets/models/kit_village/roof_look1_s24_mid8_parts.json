@@ -1,0 +1,24 @@
+{
+ "name": "MET_KitV_Roof_Look1_S24_Mid8",
+ "triangles": 68,
+ "parts": {
+  "MET_KitV_Roof_Look1_S24_Mid8_Anchor": 8,
+  "MET_KitV_Roof_Look1_S24_Mid8_BlockDark": 12,
+  "MET_KitV_Roof_Look1_S24_Mid8_BlockLight": 12,
+  "MET_KitV_Roof_Look1_S24_Mid8_Snow": 36
+ },
+ "size_studio": [
+  27.0,
+  3.1,
+  7.99
+ ],
+ "markers": {
+  "WallTop": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,26 @@
+{
+ "name": "MET_KitV_Door_Plank",
+ "triangles": 188,
+ "parts": {
+  "MET_KitV_Door_Plank_Anchor": 8,
+  "MET_KitV_Door_Plank_Glass": 12,
+  "MET_KitV_Door_Plank_Iron": 60,
+  "MET_KitV_Door_Plank_Snow": 12,
+  "MET_KitV_Door_Plank_Timber": 60,
+  "MET_KitV_Door_Plank_WoodLight": 36
+ },
+ "size_studio": [
+  5.2,
+  8.25,
+  1.0
+ ],
+ "markers": {
+  "Door": [
+   0.0,
+   0.0,
+   -0.6
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

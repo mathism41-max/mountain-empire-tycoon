@@ -1,0 +1,51 @@
+{
+ "name": "MET_KitV_House_B",
+ "triangles": 5878,
+ "parts": {
+  "MET_KitV_House_B_Anchor": 8,
+  "MET_KitV_House_B_Bark": 180,
+  "MET_KitV_House_B_Concrete": 1344,
+  "MET_KitV_House_B_Glass": 96,
+  "MET_KitV_House_B_Iron": 162,
+  "MET_KitV_House_B_Light": 12,
+  "MET_KitV_House_B_PaintFir": 480,
+  "MET_KitV_House_B_Snow": 1196,
+  "MET_KitV_House_B_SnowShade": 200,
+  "MET_KitV_House_B_Stone": 640,
+  "MET_KitV_House_B_Timber": 1024,
+  "MET_KitV_House_B_WoodDark": 128,
+  "MET_KitV_House_B_WoodLight": 408
+ },
+ "size_studio": [
+  38.46,
+  20.65,
+  22.0
+ ],
+ "markers": {
+  "Door_1": [
+   0.0,
+   0.0,
+   -11.4
+  ],
+  "Smoke_1": [
+   -6.0,
+   19.9,
+   2.0
+  ],
+  "Lights_1": [
+   3.3,
+   6.75,
+   -9.0
+  ]
+ },
+ "colliders": [
+  "Body",
+  "Step_1",
+  "Step_2",
+  "Step_3",
+  "Post_N",
+  "Post_S",
+  "Woodpile"
+ ],
+ "date": "2026-12-09"
+}

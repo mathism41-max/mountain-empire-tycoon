@@ -1,0 +1,32 @@
+{
+ "name": "MET_KitV_Gable_S16_Plaster",
+ "triangles": 180,
+ "parts": {
+  "MET_KitV_Gable_S16_Plaster_Anchor": 8,
+  "MET_KitV_Gable_S16_Plaster_Concrete": 12,
+  "MET_KitV_Gable_S16_Plaster_Glass": 12,
+  "MET_KitV_Gable_S16_Plaster_Plaster": 8,
+  "MET_KitV_Gable_S16_Plaster_Snow": 44,
+  "MET_KitV_Gable_S16_Plaster_Timber": 60,
+  "MET_KitV_Gable_S16_Plaster_WoodLight": 36
+ },
+ "size_studio": [
+  15.99,
+  5.95,
+  2.0
+ ],
+ "markers": {
+  "Snap_Base": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Glow": [
+   0.0,
+   2.45,
+   -0.2
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

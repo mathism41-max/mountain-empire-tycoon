@@ -1,0 +1,27 @@
+{
+ "name": "MET_KitV_Corner_Timber",
+ "triangles": 20,
+ "parts": {
+  "MET_KitV_Corner_Timber_Anchor": 8,
+  "MET_KitV_Corner_Timber_Timber": 12
+ },
+ "size_studio": [
+  2.0,
+  10.0,
+  2.0
+ ],
+ "markers": {
+  "Corner": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Snap_Up": [
+   0.0,
+   10.0,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

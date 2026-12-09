@@ -1,0 +1,26 @@
+{
+ "name": "MET_KitV_Deck_8x4",
+ "triangles": 164,
+ "parts": {
+  "MET_KitV_Deck_8x4_Anchor": 8,
+  "MET_KitV_Deck_8x4_Stone": 72,
+  "MET_KitV_Deck_8x4_Timber": 24,
+  "MET_KitV_Deck_8x4_WoodLight": 60
+ },
+ "size_studio": [
+  7.99,
+  1.5,
+  3.99
+ ],
+ "markers": {
+  "Floor": [
+   0.0,
+   1.5,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Deck"
+ ],
+ "date": "2026-12-09"
+}

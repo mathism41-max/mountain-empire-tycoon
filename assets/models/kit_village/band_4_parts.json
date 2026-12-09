@@ -1,0 +1,33 @@
+{
+ "name": "MET_KitV_Band_4",
+ "triangles": 32,
+ "parts": {
+  "MET_KitV_Band_4_Anchor": 8,
+  "MET_KitV_Band_4_Snow": 12,
+  "MET_KitV_Band_4_Timber": 12
+ },
+ "size_studio": [
+  3.99,
+  0.72,
+  0.6
+ ],
+ "markers": {
+  "Snap_L": [
+   -2.0,
+   0.0,
+   0.0
+  ],
+  "Snap_R": [
+   2.0,
+   0.0,
+   0.0
+  ],
+  "Snap_Up": [
+   0.0,
+   0.6,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}
