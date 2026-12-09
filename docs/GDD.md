@@ -19,6 +19,7 @@ La refonte des 10 premières minutes (DEC-040 à DEC-051) a changé le parcours 
 | Garage et dameuse | ARBRE §3.3 : garage 50 € puis dameuse 50 €, achetés par plaques pendant le Réveil | §10.2 (120 € garage compris, à 2 étoiles : modèle v1.3) |
 | Vieille buvette | ARBRE §3.3 : restaurée en 3 plaques (crêpes 25 €, comptoir 35 €, poêle niv. 2 45 €) ; **pas de café neuf** (DEC-051) | §10.3, §11.1, §11.2 |
 | Paliers visuels (3 versions par objet, achetées sur une plaque devant l'objet) | `design/PALIERS_VISUELS.md` v1.2 (DEC-056 ; **PNJ réalistes dès le départ, sans plaque**, DEC-058) | §5 (apparence des éléments) |
+| Améliorations de la dameuse (vitesse, largeur damée, confort de conduite : 11 pastilles au garage) | `design/DAMEUSE_AMELIORABLE.md` v0.1 (**proposée**, Plan Ultra U2, 2026-12-09 ; points à valider par le créateur au §11) | §10.2 (dameuse) |
 | Grand chalet du sommet (11 étapes, ~6 h pour le joueur central) | `design/GRAND_CHALET.md` v1.1, **validée** (DEC-057, DEC-059) | §3 (« chalets (D9) » hors prototype : le grand chalet est avancé avant l'alpha), §5 (familles) |
 | Vieux télésiège d'Émile | DEC-049 (sections 1 et 2 au chapitre 2, section 3 au chapitre 3) ; DEC-051 (vestige à x ≈ −125, une seule ligne jusqu'à l'alpha) ; étude §4.4 (3 sections 200 / 400 / 600 €) | §11.1, §11.4 |
 
