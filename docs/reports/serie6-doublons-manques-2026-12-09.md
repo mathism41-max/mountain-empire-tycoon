@@ -75,7 +75,7 @@ l'histoire (ui-ux, Lead, narrative), pas un modèle Art.
 | 189 | Chalet personnalisable | en partie | `chalet_refuge/refuge_style_*`, `chalet_lac/lake_style_*` | 3 décorations du grand chalet du sommet |
 | 190 | Mini-jeux | manque | — | **pêche sur glace hors lancement** (§16.1) : à retirer ou à garder pour plus tard |
 
-Bilan : **15 déjà** (dont 182b à relever), **27 en partie**, **8 manque**, **7 hors 3D**. Les planches les plus utiles
+Bilan sur 61 planches : **20 déjà** (dont 182b à relever), **26 en partie**, **9 manque**, **6 hors 3D**. Les planches les plus utiles
 pour l'Art (vrais manques ou gros compléments) : 163, 144, 145, 151, 181, 182d, 178, 161, 137, 141.
 Les planches 143, 147, 150, 152, 154, 156, 164, 165, 167, 170, 185, 188b et 188c font **doublon** : à passer en fin de liste
 ou à supprimer si le quota de Gemini est limité.
