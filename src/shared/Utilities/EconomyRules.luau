@@ -78,6 +78,7 @@ function EconomyRules.CountsAsBonus(reason: EconomyTypes.CreditReason): boolean
 		or reason == "Quest"
 		or reason == "Vip"
 		or reason == "Race"
+		or reason == "Tip" -- v7 (COFFRES_V7 §7.2, §8) : pourboires dans le plafond des primes
 end
 
 function EconomyRules.CountsAsSpent(reason: EconomyTypes.DebitReason): boolean

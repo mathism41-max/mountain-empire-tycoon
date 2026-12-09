@@ -122,6 +122,10 @@ export type SnowConfig = {
 	Groomed: number, -- qualité après le passage de la dameuse
 	GroomedLabel: number, -- affichage « Damée » à partir de cette qualité
 	TrackedLabel: number, -- affichage « Tracée » en dessous (« Marquée » entre les deux)
+	-- v7 (COFFRES_V7 §5.5) : canon à neige doré posé au départ d'une piste : usure de CETTE piste -40 % ; toutes les
+	-- réductions d'usure cumulées (arbre, largeur damée, canon) ne dépassent jamais -60 %. Effet non simulé (à mesurer).
+	SnowCannonWearPct: number,
+	WearCutMaxPct: number,
 }
 
 -- Phase 3 (GDD v1.3 §10.2) : dameuse. Achat du garage (Config/Buildings "Groomer"), conduite (GroomerRules,
@@ -427,6 +431,8 @@ local Economy: EconomyConfig = deepFreeze({
 		Groomed = 100,
 		GroomedLabel = 60,
 		TrackedLabel = 20,
+		SnowCannonWearPct = 40,
+		WearCutMaxPct = 60,
 	},
 
 	-- Phase 3 (GDD v1.3 §10.2) : garage "Groomer" (Config/Buildings) et conduite (GroomerRules), tranche B.

@@ -177,7 +177,7 @@ export type CollectionData = {
 	stars: { [string]: number }, -- étoiles des doublons 1..3 (absent = 0)
 	frost: { [string]: boolean }, -- version givrée débloquée
 	diamonds: { [string]: number }, -- diamant givré : numéro de série ; 0 = « n° en attente » (SerialService)
-	bag: { string }, -- sac : 5 places (la 5e avec le sac de guide), "" = vide ; objets à utiliser possédés
+	bag: { string }, -- sac : 6 places (v7 : 4, +1 pass « Plus de place », +1 train de luges), "" = vide
 	equip: { [string]: string }, -- Types/Chest.EquipSlotList -> identifiant possédé (compagnon, glisse, tenue…)
 	lantern: number, -- lanterne d'Émile : étape 0..3 (bits 0-1) + 4 gravures (bits 2-5)
 	key: KeyState, -- clé de glace : semaine du dernier remplissage, coffres qui attendent dans la Salle de glace
@@ -188,6 +188,14 @@ export type CollectionData = {
 	notebook: number, -- carnet de nature : 6 animaux photographiés (bits)
 	-- Schéma v19 (DEC-097 point 28.2) : 20 dernières ouvertures de coffres, la plus ancienne d'abord (ChestService).
 	history: { HistoryEntry },
+	-- Schéma v23 / v24 (catalogue v7, COFFRES_V7 §4, §5.4, §8 ; DEC-105) : codés par Utilities/CollectionSave (au, pc,
+	-- pa, tp, vp). Propriétaires : AuroraService (auroraNext), PotionService (potions, potionEnds), TipService (tip),
+	-- EveningService (purpleSeen). Aucun n'écrit tant que son drapeau est éteint.
+	auroraNext: number, -- os.time() du serveur du retour de la charge d'aurore (0 = prête)
+	potions: { [string]: number }, -- charges par potion (1..PotionStackMax ; absent = 0)
+	potionEnds: { cocoa1: number, cocoa2: number, speed: number, poster: number }, -- fins des effets (os.time())
+	tip: { start: number, count: number }, -- fenêtre de 60 min des pourboires
+	purpleSeen: number, -- soirs violets vus (souvenir d'album « Vu 10 soirs violets »)
 }
 
 -- Découverte cachée (12 en alpha, positions fixes : Config du lot 6). Champ v8 `discoveries` : identifiant ->
@@ -364,6 +372,12 @@ export type EncodedCollection = {
 	cn: number?,
 	hi: string?, -- v19 : historique des coffres (CollectionSave.DecodeHistory)
 	n: number?, -- v19 : longueur de l'ordre figé du serveur qui a écrit (refus si plus long que le nôtre)
+	-- v23 / v24 (catalogue v7) :
+	au: number?, -- aurore : os.time() du retour de la charge
+	pc: { number }?, -- charges des potions (ordre figé)
+	pa: { number }?, -- fins des effets : tasse 1, tasse 2, thermos, affiche
+	tp: { number }?, -- pourboires : début de la fenêtre, nombre
+	vp: number?, -- soirs violets vus
 }
 export type EncodedGuide = { f: number, b: number, v: number, l: number, p: number }
 export type EncodedSocial = { r: number, g: { [string]: number } }

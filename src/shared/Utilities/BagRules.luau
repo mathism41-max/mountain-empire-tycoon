@@ -48,10 +48,11 @@ function BagRules.IsAssignRequest(...: unknown): boolean
 	return isItemId(itemId) and isSlot(slot)
 end
 
--- Objet qui peut aller dans le sac : catégorie Gadget (objets secrets compris).
+-- Objet qui peut aller dans le sac : catégories Gadget, Gear et Potion (v7, Types/Chest.BagCategories ; objets secrets
+-- compris). Une potion (« Consumable ») s'utilise comme un objet « Instant » : PotionService boit une charge.
 function BagRules.IsBaggable(itemId: string): boolean
 	local entry = Catalog.ById[itemId]
-	return entry ~= nil and entry.category == "Gadget"
+	return entry ~= nil and Chest.BagCategories[entry.category] == true
 end
 
 -- Range `itemId` ("" = vider) dans `slot` d'une COPIE du sac. Déjà dans une autre place : échange (l'objet qui était
@@ -117,7 +118,7 @@ function BagRules.Use(
 		return nil, "NotOwned"
 	end
 	local entry = Catalog.ById[itemId]
-	if entry == nil or entry.category ~= "Gadget" then
+	if entry == nil or not Chest.BagCategories[entry.category] then
 		return nil, "NotGadget"
 	end
 	local kind: "Hold" | "Instant" = if entry.use == "Hold" then "Hold" else "Instant"

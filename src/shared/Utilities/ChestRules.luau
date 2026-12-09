@@ -33,7 +33,10 @@ export type OddsContext = {
 	globe: boolean, -- neige de la boule à neige du propriétaire en cours (givré x2)
 	secretsOwned: { [string]: boolean }, -- objets secrets déjà possédés
 	ice: boolean?, -- coffre de glace
+	luck: Chest.LuckInput?, -- v7 : aurore, chocolat, soir (absent = aucun)
 }
+
+local PPM = 1_000_000
 
 local ChestRules = {}
 
@@ -135,17 +138,48 @@ function ChestRules.Odds(kind: ChestKind, context: OddsContext): OpenOdds?
 	if not ice and #ChestRules.SecretsLeft(context.secretsOwned) > 0 then
 		secretOneIn = surprises.SecretOneIn[kind] or 0
 	end
+	local luckFrost, luckDiamond = ChestRules.LuckMultipliers(context.globe, context.luck)
+	local frostPpm = math.floor(PPM / surprises.FrostOneIn * luckFrost + 0.5)
+	local diamondPpm = math.floor(PPM / surprises.DiamondOneIn * luckDiamond + 0.5)
 	return {
 		kind = kind,
 		ice = ice,
 		rarities = lines,
 		total = total,
 		pityFloor = floor,
-		frostOneIn = if context.globe then surprises.FrostGlobeOneIn else surprises.FrostOneIn,
-		diamondOneIn = surprises.DiamondOneIn,
+		frostOneIn = math.floor(PPM / frostPpm + 0.5),
+		diamondOneIn = math.floor(PPM / diamondPpm + 0.5),
 		diamondMinRank = RANK[surprises.DiamondMinRarity],
 		secretOneIn = secretOneIn,
+		frostPpm = frostPpm,
+		diamondPpm = diamondPpm,
+		luckFrost = luckFrost,
+		luckDiamond = luckDiamond,
 	}
+end
+
+-- v7 (COFFRES_V7 §5.1, SOIREES §4.1) : multiplicateurs (givré, diamant) de la chance de variantes. Sources ADDITIONNÉES
+-- en %, puis plafond Surprises.VariantLuckCap (×2,25) :
+--   givré   = max(aurore, boule à neige) + chocolat × tasses + soir ;
+--   diamant = aurore + chocolat × tasses + soir (la boule à neige ne touche que le givré).
+-- Entrées invalides bornées (tasses 0..CocoaMaxCups, soir 0..100 %). Les objets secrets ne sont jamais touchés.
+function ChestRules.LuckMultipliers(globe: boolean, luck: Chest.LuckInput?): (number, number)
+	local s = EconomyShop.Surprises
+	local aurora = luck ~= nil and luck.aurora == true
+	local rawCups = if luck then luck.cocoaCups else 0
+	local cups = if typeof(rawCups) == "number" and rawCups == rawCups
+		then math.clamp(math.floor(rawCups), 0, s.CocoaMaxCups)
+		else 0
+	local rawEvening = if luck then luck.eveningPct else 0
+	local evening = if typeof(rawEvening) == "number" and rawEvening == rawEvening
+		then math.clamp(rawEvening, 0, 100)
+		else 0
+	local auroraFrost = if aurora then (s.AuroraFrostMult - 1) * 100 else 0
+	local globeFrost = if globe then (s.GlobeFrostMult - 1) * 100 else 0
+	local common = cups * s.CocoaPct + evening
+	local frost = math.max(auroraFrost, globeFrost) + common
+	local diamond = (if aurora then (s.AuroraDiamondMult - 1) * 100 else 0) + common
+	return math.min(1 + frost / 100, s.VariantLuckCap), math.min(1 + diamond / 100, s.VariantLuckCap)
 end
 
 -- Pourcentage affiché d'une ligne de rareté (0..100), à partir de la même table.
@@ -176,15 +210,22 @@ local function pickRarity(odds: OpenOdds, rng: Random): string?
 	return nil
 end
 
--- Version de l'objet (diamant d'abord si le rang le permet, sinon givré), tirée avec la table.
+-- Version de l'objet (diamant d'abord si le rang le permet, sinon givré), tirée avec la table (v7 : chances exactes en
+-- millionièmes, chance de variantes comprise).
 function ChestRules.RollVariant(odds: OpenOdds, rarity: string, rng: Random): Chest.Variant
-	if (RANK[rarity] or 0) >= odds.diamondMinRank and rng:NextInteger(1, odds.diamondOneIn) == 1 then
+	if (RANK[rarity] or 0) >= odds.diamondMinRank and rng:NextInteger(1, PPM) <= odds.diamondPpm then
 		return "DiamondFrost"
 	end
-	if rng:NextInteger(1, odds.frostOneIn) == 1 then
+	if rng:NextInteger(1, PPM) <= odds.frostPpm then
 		return "Frost"
 	end
 	return "Normal"
+end
+
+-- v7 : une potion n'a ni givré, ni diamant, ni étoile (COFFRES_V7 §5.4).
+function ChestRules.IsPotion(item: string): boolean
+	local entry = Catalog.ById[item]
+	return entry ~= nil and entry.category == "Potion"
 end
 
 -- Compteurs de pitié après une rareté tirée (copie complète du champ `chestPity`).
@@ -215,7 +256,9 @@ function ChestRules.Draw(kind: ChestKind, state: DrawState, context: OddsContext
 	end
 	local pool = POOLS[rarity]
 	local item = pool[rng:NextInteger(1, #pool)]
-	local variant = ChestRules.RollVariant(odds, rarity, rng)
+	local potion = ChestRules.IsPotion(item)
+	-- v7 : le tirage du givré est SAUTÉ pour une potion (« Givré : 2 % (hors potions) »).
+	local variant: Chest.Variant = if potion then "Normal" else ChestRules.RollVariant(odds, rarity, rng)
 	local secret: string? = nil
 	if odds.secretOneIn > 0 and rng:NextInteger(1, odds.secretOneIn) == 1 then
 		local left = ChestRules.SecretsLeft(context.secretsOwned)
@@ -226,7 +269,16 @@ function ChestRules.Draw(kind: ChestKind, state: DrawState, context: OddsContext
 	local stars = state.stars[item] or 0
 	local shards = 0
 	local starAdded = false
-	if duplicate then
+	local chargeAdded = false
+	if potion then
+		-- v7 : 1re fois = 1 charge ; doublon : +1 charge jusqu'à PotionStackMax, puis les éclats ; jamais d'étoile.
+		local charges = if state.charges then state.charges[item] or 0 else 0
+		if not duplicate or charges < surprises.PotionStackMax then
+			chargeAdded = true
+		else
+			shards += EconomyShop.DuplicateShards[rarity] or 0
+		end
+	elseif duplicate then
 		shards += EconomyShop.DuplicateShards[rarity] or 0
 		if stars < surprises.StarMax then
 			stars += 1
@@ -259,6 +311,7 @@ function ChestRules.Draw(kind: ChestKind, state: DrawState, context: OddsContext
 		stars = stars,
 		starAdded = starAdded,
 		secret = secret,
+		chargeAdded = chargeAdded,
 	}
 end
 
@@ -269,6 +322,7 @@ export type Applied = {
 	stars: { [string]: number },
 	frost: { [string]: boolean },
 	diamonds: { [string]: number },
+	charges: { [string]: number }, -- v7 : charges des potions
 	shards: number,
 }
 function ChestRules.Apply(state: DrawState, shards: number, draw: ChestDraw): (Applied?, string?)
@@ -280,7 +334,11 @@ function ChestRules.Apply(state: DrawState, shards: number, draw: ChestDraw): (A
 	local stars = table.clone(state.stars)
 	local frost = table.clone(state.frost)
 	local diamonds = table.clone(state.diamonds)
+	local charges = table.clone(state.charges or {})
 	owned[draw.item] = true
+	if draw.chargeAdded then
+		charges[draw.item] = math.min((charges[draw.item] or 0) + 1, EconomyShop.Surprises.PotionStackMax)
+	end
 	if draw.stars > 0 then
 		stars[draw.item] = draw.stars
 	end
@@ -293,7 +351,7 @@ function ChestRules.Apply(state: DrawState, shards: number, draw: ChestDraw): (A
 	if draw.secret ~= nil then
 		owned[draw.secret] = true
 	end
-	return { owned = owned, stars = stars, frost = frost, diamonds = diamonds, shards = total }, nil
+	return { owned = owned, stars = stars, frost = frost, diamonds = diamonds, charges = charges, shards = total }, nil
 end
 
 -- Rareté d'un objet de coffre (nil : Limited, secret ou inconnu).
@@ -302,21 +360,23 @@ function ChestRules.RarityOf(item: string): string?
 end
 
 -- Jour de la semaine UTC d'un jour os.time() // 86 400 (0 = dimanche ... 6 = samedi ; le 1er janvier 1970 était un
--- jeudi). Même convention que Config/EconomyShop.Shop.MythicOfferWeekdays.
+-- jeudi).
 function ChestRules.Weekday(utcDay: number): number
 	return (utcDay + 4) % 7
 end
 
--- Rareté de l'offre du jour (§3.1, §17.13) : Mythique les jours de MythicOfferWeekdays, Légendaire sinon.
-function ChestRules.OfferRarity(utcDay: number): string
-	local shop = EconomyShop.Shop
-	local weekday = ChestRules.Weekday(utcDay)
-	for _, day in shop.MythicOfferWeekdays do
-		if day == weekday then
-			return shop.SundayOfferRarity
+-- v7 (COFFRES_V7 §6) : raretés des offres du jour (une par emplacement « offer » de Config/EconomyShop.Shop.Slots :
+-- Légendaire et Mythique, CHAQUE jour). Remplace l'offre unique des jours MythicOfferWeekdays (retirée).
+function ChestRules.OfferRarities(): { string }
+	local out: { string } = {}
+	for _, slot in EconomyShop.Shop.Slots do
+		if slot.offer then
+			for _, rarity in slot.rarities do
+				table.insert(out, rarity)
+			end
 		end
 	end
-	return shop.OfferRarity
+	return out
 end
 
 return table.freeze(ChestRules)

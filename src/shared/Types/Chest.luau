@@ -5,7 +5,8 @@
 -- Plan : docs/gemini/PLAN_INTEGRATION_V2.md §3.
 --
 -- Règles non négociables (rappel) :
--- - Aucun effet sur l'argent, la recette, la réputation ni l'XP (D11). Un décor de coffre posé donne exactement la
+-- - Aucun effet sur l'argent, la recette, la réputation ni l'XP (D11), SAUF les 2 exceptions de DEC-101 (radio
+--   `ClientSpend`, affiche `Affluence` : facteur sur la recette « Customer », COFFRES_V7 §5.3 et §7). Un décor de coffre posé donne exactement la
 --   beauté de sa base (DEC-098). Voie B (DEC-097 points 14 et 20) : glisse, compagnons et objets Épique et plus ont une
 --   capacité (vitesse, portée, recharge) HORS COURSE seulement ; égalité en course.
 -- - Mêmes chances et même compteur de pitié pour un coffre gagné ou acheté du même genre.
@@ -51,14 +52,16 @@ export type ChestPity = { number }
 -- ordre. Entiers 0..Limits.SchemaMaxChests. Les coffres en pin restent dans `collection.chests`.
 export type ChestStock = { number }
 
--- Catégorie d'un objet (pages d'album par catégorie). Identifiants publiés. Liste v6 (DEC-097 points 21 et 22,
--- ECONOMIE_BOUTIQUE_V2 §17.2) : 11 catégories. "Sign" (« Enseignes ») n'existe plus : les enseignes sont des façades.
+-- Catégorie d'un objet (pages d'album par catégorie). Identifiants publiés. Liste v7 (DEC-100, COFFRES_V7 §1.4) :
+-- 18 catégories. "Outfit" (tenues) n'existe plus ; "Trinket" ne garde que les 4 autocollants (« Petit plaisir »).
 -- Renommage SANS risque : le nom de catégorie n'est jamais sauvegardé (l'album garde l'INDICE de sa page, et aucun
 -- profil n'a de page récupérée : drapeau Shop éteint depuis le lot G1, vérifié le 2026-12-09).
+-- v7 : "Impact" (boule de neige), "Skin" (habillage d'installation), "Aura", "Frame" (cadre de nom), "RideSkin"
+-- (habillage de glisse : motoneige, skis), "Potion" (consommable), "Gear" (objet de déplacement du sac), "Equipment"
+-- (matériel de station posé : canon à neige doré).
 export type CatalogCategory =
 	"Decor"
 	| "Facade"
-	| "Outfit"
 	| "Ride"
 	| "Effect"
 	| "Companion"
@@ -67,6 +70,14 @@ export type CatalogCategory =
 	| "Emote"
 	| "Title"
 	| "Trinket"
+	| "Impact"
+	| "Skin"
+	| "Aura"
+	| "Frame"
+	| "RideSkin"
+	| "Potion"
+	| "Gear"
+	| "Equipment"
 
 -- Type d'emplacement de décor (docs/design/MODELES_STATION.md annexe A, DEC-098 ; identifiants exacts). Un objet de
 -- décor, de façade ou de monument ne se pose que sur un emplacement de son type ; il donne la beauté de sa base.
@@ -77,8 +88,9 @@ export type DecorSlotType = string
 export type EquipSlot = string
 
 -- Manière d'utiliser un objet du sac (docs/ui/SAC_ET_REVELATION.md §1.2) : "Instant" (l'effet part) ou "Hold" (en
--- main : 1re pression prend, 2e range ; lance-boules).
-export type UseKind = "Instant" | "Hold"
+-- main : 1re pression prend, 2e range ; lance-boules). v7 : "Consumable" (potion : une charge est bue, l'effet dure
+-- quelques minutes ; COFFRES_V7 §5.4).
+export type UseKind = "Instant" | "Hold" | "Consumable"
 
 -- Capacité d'un objet (DEC-097 points 14, 15 et 20 ; voie B). Données GÉNÉRIQUES lues par les services des capacités
 -- (aucun ne lit d'argent, d'XP ni de réputation : tests/unit/CollectionV6.spec). tier : palier = rang de la rareté
@@ -134,6 +146,9 @@ export type Variant = "Normal" | "Frost" | "DiamondFrost"
 
 -- Chances AFFICHÉES et TIRÉES d'une ouverture (Utilities/ChestRules.Odds) : la même table sert à l'écran du coffre et
 -- au tirage (Audit « Boutique et fidélisation », §17.6 : « même liste pour l'affichage et le tirage »).
+-- v7 (COFFRES_V7 §4, §5.1 ; SOIREES §4.1) : frostPpm / diamondPpm = chances EXACTES tirées, en millionièmes, après la
+-- chance de variantes (aurore, boule à neige, chocolat, soir ; plafond ×2,25) ; frostOneIn / diamondOneIn = arrondis
+-- d'affichage (« 1 sur N »). Les objets secrets ne sont jamais touchés.
 -- rarities : poids entiers sur `total` dans l'ordre de Config/Rarities (pitié appliquée) ; frostOneIn : 1 chance sur N
 -- (2 %, 4 % pendant la neige de la boule) ; diamondOneIn : 1 sur N des objets de rang >= diamondMinRank ;
 -- secretOneIn : 1 sur N par ouverture, 0 = aucune ligne (les 3 secrets possédés, ou coffre de glace).
@@ -148,6 +163,17 @@ export type OpenOdds = {
 	diamondOneIn: number,
 	diamondMinRank: number,
 	secretOneIn: number,
+	frostPpm: number, -- v7 : givré, millionièmes (20 000 = 2 %)
+	diamondPpm: number, -- v7 : diamant (Légendaire ou mieux), millionièmes (1 000 = 1 sur 1 000)
+	luckFrost: number, -- v7 : multiplicateur appliqué au givré (1..VariantLuckCap)
+	luckDiamond: number, -- v7 : multiplicateur appliqué au diamant (1..VariantLuckCap)
+}
+
+-- v7 : sources de la chance de variantes d'une ouverture (serveur ; ChestRules.LuckMultipliers).
+export type LuckInput = {
+	aurora: boolean, -- aurore boréale en cours sur le serveur, à l'heure du TIRAGE
+	cocoaCups: number, -- tasses de chocolat actives du joueur (0..CocoaMaxCups)
+	eveningPct: number, -- soir orangé (+25) ou violet (+75), 0 sinon (Config/Evenings)
 }
 
 -- État de la collection lu par le tirage (champs de Alpha.CollectionData, schéma compact v6) : jamais modifié par
@@ -157,6 +183,7 @@ export type DrawState = {
 	stars: { [string]: number }, -- 1..StarMax (absent = 0)
 	frost: { [string]: boolean },
 	diamonds: { [string]: number }, -- numéro de série, 0 = « n° en attente »
+	charges: { [string]: number }?, -- v7 : charges des potions (absent = 0)
 }
 
 -- Annonce sur le serveur (Remote ServerAnnounce, collection v6 point 6 ; affichage : UI/ServerBanner). Le serveur limite
@@ -186,6 +213,9 @@ export type ChestDraw = {
 	stars: number, -- étoiles de l'objet après ce tirage
 	starAdded: boolean,
 	secret: string?, -- objet secret gagné EN PLUS de l'objet (§17.6), jamais déjà possédé
+	-- v7 (COFFRES_V7 §5.4) : potion : 1re fois = 1 charge ; doublon = +1 charge jusqu'à PotionStackMax (sans éclats ni
+	-- étoile), puis les éclats. Jamais givrée ni diamant.
+	chargeAdded: boolean,
 }
 
 -- Schéma v19 : entrée de l'historique des 20 dernières ouvertures (champ collection.history, Utilities/CollectionSave).
@@ -207,6 +237,7 @@ export type OpenResult = {
 	serial: number?, -- diamant : 0 = « n° en attente » (le numéro arrive par ChestState, historique, et l'annonce)
 	secret: string?,
 	bagFull: boolean, -- objet à utiliser gagné alors que le sac est plein (il reste dans la Collection)
+	charges: number?, -- v7 : potion : charges APRÈS ce tirage
 }
 
 -- Charge utile de ChestResult (serveur -> client qui a ouvert) : genre, résultats, compteurs de pitié du genre AVANT
@@ -252,12 +283,11 @@ local CHEST_KINDS: { [string]: boolean } = table.freeze({ Pine = true, Alpine = 
 local CHEST_KIND_LIST: { ChestKind } = table.freeze({ "Pine", "Alpine", "Summit", "Glow" } :: { ChestKind })
 -- Genres rangés dans `chestStock` (le pin reste dans collection.chests).
 local STOCK_KINDS: { ChestKind } = table.freeze({ "Alpine", "Summit", "Glow" } :: { ChestKind })
--- Ordre des pages de catégorie de l'album (Types/Shop.AlbumOrder, bits 6 à 16) : ne jamais réordonner, ajouter à la fin.
--- Liste v6 : les 5 premières gardent leur bit ; "Companion" prend le bit de l'ancienne "Sign" (jamais récupérée).
+-- Ordre des catégories (pages de l'album : Types/Shop.AlbumOrder, qui garde son ordre figé de bits). Liste v7.
 local CATEGORY_LIST: { CatalogCategory } = table.freeze({
 	"Decor",
 	"Facade",
-	"Outfit",
+	"Impact",
 	"Ride",
 	"Effect",
 	"Companion",
@@ -266,6 +296,13 @@ local CATEGORY_LIST: { CatalogCategory } = table.freeze({
 	"Emote",
 	"Title",
 	"Trinket",
+	"Skin",
+	"Aura",
+	"Frame",
+	"RideSkin",
+	"Potion",
+	"Gear",
+	"Equipment",
 } :: { CatalogCategory })
 local CATEGORIES: { [string]: boolean } = {}
 for _, category in CATEGORY_LIST do
@@ -292,11 +329,18 @@ local SLOT_RANKS: { [string]: { number } } = table.freeze({
 	SmallDecor = table.freeze({ 1, 3 }),
 	Monument = table.freeze({ 4, 7 }),
 	Facade = table.freeze({ 1, 3 }),
+	SnowCannon = table.freeze({ 4, 4 }), -- v7 : un canon par piste, au départ (COFFRES_V7 §5.5) ; Légendaire seulement
 })
 -- Catégories posées sur un emplacement (slot obligatoire) ; les autres n'en ont jamais.
-local PLACED_CATEGORIES: { [string]: boolean } = table.freeze({ Decor = true, Facade = true, Monument = true })
+local PLACED_CATEGORIES: { [string]: boolean } =
+	table.freeze({ Decor = true, Facade = true, Monument = true, Equipment = true })
+-- v7 : catégories rangées dans le SAC (usage obligatoire : Instant, Hold ou Consumable). Seuls ces objets vont dans
+-- `bg` et dans l'emplacement "Held".
+local BAG_CATEGORIES: { [string]: boolean } = table.freeze({ Gadget = true, Gear = true, Potion = true })
 
 -- Emplacements d'équipement, ordre SAUVEGARDÉ (indices du champ `eq` de la collection) : ajouter à la fin seulement.
+-- Liste v7 (COFFRES_V7 §11.3, schéma v23 / v24) : les emplacements de tenue (Head, Neck, Hands, Face, Back, Body, Feet)
+-- sont retirés ; l'ancien ordre v6 vit dans Utilities/CatalogRemap.V6EquipSlots (migration du champ `eq`).
 local EQUIP_SLOT_LIST: { EquipSlot } = table.freeze({
 	"Companion",
 	"Ride",
@@ -306,15 +350,17 @@ local EQUIP_SLOT_LIST: { EquipSlot } = table.freeze({
 	"Emote2",
 	"Emote3",
 	"Emote4",
-	"Head",
-	"Neck",
-	"Hands",
-	"Face",
-	"Back",
-	"Body",
-	"Feet",
 	"Effect",
-	"Badge", -- pin's et autocollants
+	"Badge", -- autocollants
+	"Aura",
+	"Frame", -- cadre de nom
+	"Impact", -- impact de boule de neige
+	"SkinChair", -- habillage des sièges du télésiège
+	"SkinTBar", -- habillage de la cabine du téléski
+	"SkinGroomer", -- habillage de la dameuse
+	"SkinSigns", -- habillage des panneaux de piste
+	"SkinSnowmob", -- habillage de la motoneige du joueur
+	"SkinSkis", -- habillage des skis du joueur
 })
 -- Familles d'équipement d'un objet (CatalogItem.equip) : "Emote" va dans Emote1..4, les autres dans le même nom.
 local EQUIP_FAMILIES: { [string]: boolean } = table.freeze({
@@ -322,15 +368,28 @@ local EQUIP_FAMILIES: { [string]: boolean } = table.freeze({
 	Ride = true,
 	Title = true,
 	Emote = true,
-	Head = true,
-	Neck = true,
-	Hands = true,
-	Face = true,
-	Back = true,
-	Body = true,
-	Feet = true,
 	Effect = true,
 	Badge = true,
+	Aura = true,
+	Frame = true,
+	Impact = true,
+	SkinChair = true,
+	SkinTBar = true,
+	SkinGroomer = true,
+	SkinSigns = true,
+	SkinSnowmob = true,
+	SkinSkis = true,
+})
+-- v7 : cible d'un habillage (Skin, RideSkin) -> emplacement d'équipement (COFFRES_V7 §11.3). Lu par les services
+-- d'installations : un habillage équipé change l'APPARENCE seulement (jamais la capacité d'une remontée, la vitesse
+-- de la dameuse ni la satisfaction).
+local SKIN_TARGETS: { [string]: string } = table.freeze({
+	Chairlift = "SkinChair",
+	TBar = "SkinTBar",
+	Groomer = "SkinGroomer",
+	PisteSigns = "SkinSigns",
+	Snowmobile = "SkinSnowmob",
+	Skis = "SkinSkis",
 })
 
 -- Genres de capacité (liste FERMÉE, CatalogItem.capability.kind). Aucun ne touche l'argent, l'XP ni la réputation.
@@ -380,6 +439,23 @@ local CAPABILITY_LIST: { string } = table.freeze({
 	"Lantern", -- lanterne d'Émile (§17.9.1)
 	"SnowGlobe", -- boule à neige (§17.9.2)
 	"IceKey", -- clé de glace (§17.9.3)
+	-- v7 (COFFRES_V7 §11.3) : habillages, gears, aurore, cadres, matériel de station.
+	"DuoRide", -- un ami monte avec toi (siège, cabine)
+	"LiftPriority", -- passage du pisteur : TOI seul sans file (les clients ne sont pas touchés)
+	"ClientSpend", -- radio : DEC-101, exception explicite (facteur sur la recette « Customer »)
+	"Convoy", -- train de luges : 3 joueurs qui acceptent s'accrochent derrière
+	"PogoJump", -- bâton sauteur
+	"Grapple", -- grappin
+	"Paraglide", -- parapente
+	"Flight", -- planche volante de l'aurore (vrai vol)
+	"AuroraBiome", -- aurore boréale : « biome » du serveur (variantes des coffres, jamais d'argent)
+	"RenownBeacon", -- cadre aurore : nom vu de toute la vallée, ami qui rejoint
+	"GoldBeams", -- dameuse dorée : phares d'or la nuit
+	"SnowWear", -- canon à neige doré : neige de sa piste qui s'use moins vite
+	-- Potions (Consumable) :
+	"VariantLuck", -- chocolat chaud : chance de variantes
+	"SpeedBoost", -- thermos : vitesse hors course
+	"Affluence", -- affiche : DEC-101, exception explicite (facteur sur la recette « Customer »)
 })
 local CAPABILITIES: { [string]: boolean } = {}
 for _, kind in CAPABILITY_LIST do
@@ -388,6 +464,13 @@ end
 table.freeze(CAPABILITIES)
 -- Point 15 (exceptions gardées au point 20) : seules capacités admises en Commun et Rare, au palier 0.
 local TIER0_KINDS: { [string]: boolean } = table.freeze({ Follow = true, Fetch = true, RideSpeed = true })
+-- v7 (COFFRES_V7 §5) : potions Commun et Rare, au palier 0 (consommables ; DEC-100 2e liste).
+local POTION_TIER0_KINDS: { [string]: boolean } = table.freeze({ VariantLuck = true, SpeedBoost = true })
+-- v7 : catégories SANS capacité, même en Épique et plus (impacts : « purement visuels », créateur 16:35 UTC).
+local NO_CAPABILITY_CATEGORIES: { [string]: boolean } = table.freeze({ Impact = true })
+-- DEC-101 : seules capacités qui touchent l'argent (facteur sur la recette « Customer », hors BonusCap). Liste FERMÉE
+-- relue par tests/unit/CapabilityRules.spec.
+local MONEY_KINDS: { [string]: boolean } = table.freeze({ ClientSpend = true, Affluence = true })
 
 local ODDS_TOTAL = 10_000
 local MAX_PITY_RULES_PER_CHEST = 2
@@ -400,12 +483,17 @@ return table.freeze({
 	Categories = CATEGORIES,
 	SlotRanks = SLOT_RANKS,
 	PlacedCategories = PLACED_CATEGORIES,
+	BagCategories = BAG_CATEGORIES,
+	SkinTargets = SKIN_TARGETS,
 	EquipSlotList = EQUIP_SLOT_LIST,
 	EquipFamilies = EQUIP_FAMILIES,
 	CapabilityList = CAPABILITY_LIST,
 	Capabilities = CAPABILITIES,
 	Tier0Kinds = TIER0_KINDS,
-	UseKinds = table.freeze({ Instant = true, Hold = true } :: { [string]: boolean }),
+	PotionTier0Kinds = POTION_TIER0_KINDS,
+	NoCapabilityCategories = NO_CAPABILITY_CATEGORIES,
+	MoneyKinds = MONEY_KINDS,
+	UseKinds = table.freeze({ Instant = true, Hold = true, Consumable = true } :: { [string]: boolean }),
 	OddsTotal = ODDS_TOTAL,
 	MaxOpenBatch = 10, -- coffres ouverts d'un coup au plus (ChestOpenKind ; QA security-chests-v19 m5 : constante unique)
 	MaxPityRulesPerChest = MAX_PITY_RULES_PER_CHEST,

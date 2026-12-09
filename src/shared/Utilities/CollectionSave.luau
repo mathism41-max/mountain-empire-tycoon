@@ -1,5 +1,5 @@
 --!strict
--- CollectionSave : codage COMPACT de la collection v6 dans le champ `collection` de la sauvegarde (objets possédés en bits sur l'ordre figé du catalogue, étoiles, givré, diamants et numéros de série, sac, équipement, lanterne, clé de glace, boule à neige, boussole, easter eggs, carnet de nature) et décodage défensif. Propriétaire : lead-luau-developer.
+-- CollectionSave : codage COMPACT de la collection v6 / v7 dans le champ `collection` de la sauvegarde (objets possédés en bits sur l'ordre figé du catalogue, étoiles, givré, diamants et numéros de série, sac, équipement, lanterne, clé de glace, boule à neige, boussole, easter eggs, carnet de nature) et décodage défensif. Propriétaire : lead-luau-developer.
 -- Module PUR. Appelé par Utilities/AlphaSave (decodeCollection, Encode). Référence : ECONOMIE_BOUTIQUE_V2 §17.12,
 -- DEC-065 (budget 24 576 octets au pire cas, mesuré par tests/unit/SaveV8.spec), DEC-097 point 22.
 --
@@ -10,8 +10,8 @@
 --        figé passent en bits à la sauvegarde suivante), sans changer la version du schéma.
 --   st : étoiles, 2 bits par place ; fr : givré, 1 bit par place
 --   dm : diamants, 6 caractères chacun (place sur 12 bits, numéro de série sur 24 bits ; 0 = « n° en attente »)
---   bg : sac, 2 caractères par place (place du catalogue sur 12 bits, 0 = vide), 5 places
---   eq : équipement, 2 caractères par emplacement de Types/Chest.EquipSlotList (0 = rien)
+--   bg : sac, 2 caractères par place (place du catalogue sur 12 bits, 0 = vide), 6 places (v7 : 4 + pass + train)
+--   eq : équipement, 2 caractères par emplacement de Types/Chest.EquipSlotList (0 = rien ; liste v7 depuis la v23)
 --   ln : lanterne d'Émile (étape 0..3 sur 2 bits, 4 gravures sur 4 bits)
 --   ky : clé de glace { semaine du dernier remplissage, coffres du sommet restants 0..4, coffre de glace restant 0..1 }
 --   kf : semaine du dernier coffre d'ami reçu ; gb : prochaine charge de la boule à neige (os.time() du serveur)
@@ -22,6 +22,14 @@
 --   hi : schéma v19 (DEC-097 point 28.2) : historique des 20 dernières ouvertures de coffres, 74 bits par entrée
 --        (os.time() 32, genre 2, place 12, version 2, numéro de série 24, doublon 1, objet secret 1), la plus ancienne
 --        d'abord
+--   Schéma v23 / v24 (catalogue v7, COFFRES_V7 §4, §5.4, §8 ; SOIREES §6) : écrits à partir de la v23, absents avant =
+--        défauts sans correction.
+--   au : aurore boréale : os.time() du serveur où la charge du propriétaire revient (0 = prête), une charge au plus
+--   pc : charges des potions, une par potion dans l'ordre figé (Catalog.Order, catégorie Potion), 0..PotionStackMax
+--   pa : fins des effets actifs (os.time()) : { tasse 1, tasse 2, thermos, affiche } (0 = rien)
+--   tp : pourboires : { début de la fenêtre de 60 min (os.time()), nombre dans la fenêtre } (SAUVEGARDÉ : un joueur qui
+--        sort et revient ne remet pas son plafond à zéro, COFFRES_V7 §8)
+--   vp : soirs violets vus (souvenir d'album « Vu 10 soirs violets », DEC-105 point 4), 0..1023
 -- Chaînes de bits : alphabet base 64 sûr pour JSON (A-Z a-z 0-9 - _), 6 bits par caractère, bit de poids faible
 -- d'abord, caractères nuls de fin retirés (un profil sans étoile écrit "").
 -- Décodage (mêmes principes que AlphaSave) : champ absent = défaut sans correction ; caractère hors alphabet = champ
@@ -54,7 +62,18 @@ export type V6Fields = {
 	eggs: number,
 	notebook: number,
 	history: { HistoryEntry }, -- schéma v19 : 20 dernières ouvertures, la plus ancienne d'abord
+	-- Schéma v23 / v24 (catalogue v7).
+	auroraNext: number, -- `au` : os.time() du retour de la charge d'aurore (0 = prête)
+	potions: { [string]: number }, -- `pc` : charges par potion (absent = 0)
+	potionEnds: PotionEnds, -- `pa`
+	tip: TipWindow, -- `tp`
+	purpleSeen: number, -- `vp`
 }
+
+-- Fins des effets de potion actifs (os.time() du serveur ; 0 = rien).
+export type PotionEnds = { cocoa1: number, cocoa2: number, speed: number, poster: number }
+-- Fenêtre des pourboires (COFFRES_V7 §8) : début (os.time(), 0 = aucune fenêtre ouverte) et nombre.
+export type TipWindow = { start: number, count: number }
 
 type Tally = { count: number }
 
@@ -80,11 +99,27 @@ local HISTORY_KIND_BITS = 2
 local HISTORY_VARIANT_BITS = 2
 local HISTORY_BITS = HISTORY_TIME_BITS + HISTORY_KIND_BITS + INDEX_BITS + HISTORY_VARIANT_BITS + SERIAL_BITS + 2
 local VARIANTS: { Chest.Variant } = { "Normal", "Frost", "DiamondFrost" }
+local POTION_CHARGES_MAX = 15 -- borne du format (Config : PotionStackMax = 10)
+local PURPLE_SEEN_MAX = 1_023
+local TIP_COUNT_MAX = 255
+
+-- Potions dans l'ordre figé (champ `pc`).
+local POTION_IDS: { string } = {}
+for _, id in Catalog.Order do
+	local entry = Catalog.ById[id]
+	if entry and entry.category == "Potion" then
+		table.insert(POTION_IDS, id)
+	end
+end
+table.freeze(POTION_IDS)
 local VARIANT_CODE: { [string]: number } = { Normal = 0, Frost = 1, DiamondFrost = 2 }
 
 local CollectionSave = {}
 
-CollectionSave.BagSlotsMax = 5
+-- v7 (COFFRES_V7 §9, §13) : 4 places, +1 avec le pass « Plus de place », +1 avec le train de luges équipé ; plafond 6.
+CollectionSave.BagSlotsMax = 6
+CollectionSave.BagSlotsBase = 4
+CollectionSave.PotionIds = POTION_IDS
 CollectionSave.SerialMax = 2 ^ SERIAL_BITS - 1
 CollectionSave.HistoryMax = HISTORY_MAX
 
@@ -197,6 +232,11 @@ function CollectionSave.Defaults(): V6Fields
 		eggs = 0,
 		notebook = 0,
 		history = {},
+		auroraNext = 0,
+		potions = {},
+		potionEnds = { cocoa1 = 0, cocoa2 = 0, speed = 0, poster = 0 },
+		tip = { start = 0, count = 0 },
+		purpleSeen = 0,
 	}
 end
 
@@ -243,6 +283,13 @@ function CollectionSave.Encode(collection: { [string]: any }): { [string]: any }
 	local equip: { [string]: string } = collection.equip or defaults.equip
 	local key: KeyState = collection.key or defaults.key
 	local compass: CompassState = collection.compass or defaults.compass
+	local potions: { [string]: number } = collection.potions or defaults.potions
+	local ends: PotionEnds = collection.potionEnds or defaults.potionEnds
+	local tip: TipWindow = collection.tip or defaults.tip
+	local charges: { number } = {}
+	for index, id in POTION_IDS do
+		charges[index] = math.clamp(math.floor(potions[id] or 0), 0, POTION_CHARGES_MAX)
+	end
 	local order = Catalog.Order
 	local ownedBits, starBits, frostBits = newWriter(), newWriter(), newWriter()
 	for _, id in order do
@@ -315,6 +362,11 @@ function CollectionSave.Encode(collection: { [string]: any }): { [string]: any }
 		cn = collection.notebook or 0,
 		hi = finish(historyWriter),
 		n = #order,
+		au = collection.auroraNext or 0,
+		pc = charges,
+		pa = { ends.cocoa1, ends.cocoa2, ends.speed, ends.poster },
+		tp = { tip.start, tip.count },
+		vp = collection.purpleSeen or 0,
 	}
 end
 
@@ -489,7 +541,7 @@ function CollectionSave.DecodeExtras(raw: { [any]: any }, owned: { [string]: boo
 			if position ~= 0 then
 				local id = itemAt(position)
 				local entry = if id then Catalog.ById[id] else nil
-				if id == nil or entry == nil or entry.category ~= "Gadget" or seen[id] then
+				if id == nil or entry == nil or not Chest.BagCategories[entry.category] or seen[id] then
 					tally.count += 1
 				else
 					fields.bag[slot] = id
@@ -540,6 +592,41 @@ function CollectionSave.DecodeExtras(raw: { [any]: any }, owned: { [string]: boo
 	fields.eggs = clampInt(raw.ee, 0, EGGS_MAX, tally)
 	fields.notebook = clampInt(raw.cn, 0, NOTEBOOK_MAX, tally)
 	fields.history = CollectionSave.DecodeHistory(raw.hi, tally)
+	-- v23 / v24 (catalogue v7).
+	fields.auroraNext = clampInt(raw.au, 0, TIME_MAX, tally)
+	local charges = raw.pc
+	if typeof(charges) == "table" then
+		for index, id in POTION_IDS do
+			local n = clampInt((charges :: any)[index], 0, POTION_CHARGES_MAX, tally)
+			if n > 0 then
+				fields.potions[id] = n
+			end
+		end
+	elseif charges ~= nil then
+		tally.count += 1
+	end
+	local ends = raw.pa
+	if typeof(ends) == "table" then
+		local e = ends :: any
+		fields.potionEnds = {
+			cocoa1 = clampInt(e[1], 0, TIME_MAX, tally),
+			cocoa2 = clampInt(e[2], 0, TIME_MAX, tally),
+			speed = clampInt(e[3], 0, TIME_MAX, tally),
+			poster = clampInt(e[4], 0, TIME_MAX, tally),
+		}
+	elseif ends ~= nil then
+		tally.count += 1
+	end
+	local tip = raw.tp
+	if typeof(tip) == "table" then
+		fields.tip = {
+			start = clampInt((tip :: any)[1], 0, TIME_MAX, tally),
+			count = clampInt((tip :: any)[2], 0, TIP_COUNT_MAX, tally),
+		}
+	elseif tip ~= nil then
+		tally.count += 1
+	end
+	fields.purpleSeen = clampInt(raw.vp, 0, PURPLE_SEEN_MAX, tally)
 	return fields
 end
 
@@ -586,7 +673,7 @@ end
 -- autres : même nom que la famille d'équipement de l'objet.
 function CollectionSave.Fits(entry: Chest.CatalogItem, slot: string): boolean
 	if slot == "Held" then
-		return entry.category == "Gadget"
+		return Chest.BagCategories[entry.category] == true
 	end
 	if string.match(slot, "^Emote%d$") ~= nil then
 		return entry.equip == "Emote"
@@ -594,15 +681,21 @@ function CollectionSave.Fits(entry: Chest.CatalogItem, slot: string): boolean
 	return entry.equip == slot
 end
 
--- Nombre de places du sac : 4, 5 avec un objet BagSlot équipé (sac de guide ; deux sacs ne se cumulent pas).
-function CollectionSave.BagSize(equip: { [string]: string }): number
+-- Nombre de places du sac (v7, COFFRES_V7 §9) : 4 ; +1 avec le pass « Plus de place » (`morePass`, U6, pas encore
+-- vendu) ; +1 avec un objet équipé qui porte « BagSlot » (capacité ou avantage de glisse : train de luges ; deux ne se
+-- cumulent pas). Plafond BagSlotsMax (6).
+function CollectionSave.BagSize(equip: { [string]: string }, morePass: boolean?): number
+	local extra = 0
 	for _, id in equip do
 		local entry = Catalog.ById[id]
-		if entry and entry.capability and entry.capability.kind == "BagSlot" then
-			return CollectionSave.BagSlotsMax
+		local capability = if entry then entry.capability else nil
+		if capability and (capability.kind == "BagSlot" or table.find(capability.perks or {}, "BagSlot") ~= nil) then
+			extra = 1
+			break
 		end
 	end
-	return CollectionSave.BagSlotsMax - 1
+	local size = CollectionSave.BagSlotsBase + extra + (if morePass == true then 1 else 0)
+	return math.min(size, CollectionSave.BagSlotsMax)
 end
 
 CollectionSave.Limits = table.freeze({
@@ -615,6 +708,9 @@ CollectionSave.Limits = table.freeze({
 	DiamondChars = DIAMOND_CHARS,
 	HistoryBits = HISTORY_BITS,
 	HistoryKindBits = HISTORY_KIND_BITS, -- genres de coffre codables : 2 ^ HistoryKindBits (QA m7, testé)
+	PotionChargesMax = POTION_CHARGES_MAX,
+	PurpleSeenMax = PURPLE_SEEN_MAX,
+	TipCountMax = TIP_COUNT_MAX,
 })
 
 return table.freeze(CollectionSave)

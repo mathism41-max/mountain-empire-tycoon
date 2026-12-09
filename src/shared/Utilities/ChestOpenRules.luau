@@ -46,6 +46,7 @@ export type BatchInput = {
 	equip: { [string]: string },
 	now: number, -- os.time() du serveur
 	globe: boolean, -- neige de la boule à neige en cours (givré x2)
+	luck: Chest.LuckInput?, -- v7 : aurore, chocolat, soir (lu par le serveur à l'heure du tirage)
 	rig: Rig?,
 }
 
@@ -149,7 +150,8 @@ local function draw(
 	rng: Random,
 	rigged: boolean
 ): Chest.ChestDraw?
-	local context: ChestRules.OddsContext = { pity = pity, globe = input.globe, secretsOwned = state.owned }
+	local context: ChestRules.OddsContext =
+		{ pity = pity, globe = input.globe, secretsOwned = state.owned, luck = input.luck }
 	local result = ChestRules.Draw(input.kind, state, context, rng)
 	local rig = if rigged then input.rig else nil
 	if rig == nil or result == nil then
@@ -216,7 +218,13 @@ function ChestOpenRules.Batch(input: BatchInput, rng: Random): BatchResult
 			out.stopped = err or "Cap"
 			break
 		end
-		state = { owned = applied.owned, stars = applied.stars, frost = applied.frost, diamonds = applied.diamonds }
+		state = {
+			owned = applied.owned,
+			stars = applied.stars,
+			frost = applied.frost,
+			diamonds = applied.diamonds,
+			charges = applied.charges,
+		}
 		shards = applied.shards
 		pity = drawn.nextPity
 		local bagFull = false
@@ -246,6 +254,7 @@ function ChestOpenRules.Batch(input: BatchInput, rng: Random): BatchResult
 			serial = serial,
 			secret = secret,
 			bagFull = bagFull,
+			charges = if ChestRules.IsPotion(drawn.item) then (state.charges or {})[drawn.item] or 0 else nil,
 		})
 		history = CollectionSave.PushHistory(history, {
 			at = input.now,
@@ -288,6 +297,7 @@ export type PickerInput = {
 	owned: { [string]: boolean },
 	history: { HistoryEntry },
 	globe: boolean,
+	luck: Chest.LuckInput?, -- v7
 }
 
 -- État du menu des coffres (Remote ChestState) : chances lues dans LA table de ChestRules.Odds.
@@ -299,11 +309,15 @@ function ChestOpenRules.PickerState(input: PickerInput): Chest.PickerState
 	for _, kind in Chest.ChestKindList do
 		stock[kind] = ChestOpenRules.StockOf(input.chests, input.chestStock, kind)
 		pity[kind] = ChestOpenRules.PitySlice(input.pity, kind)
-		local odds = ChestRules.Odds(kind, { pity = input.pity, globe = input.globe, secretsOwned = input.owned })
+		local odds = ChestRules.Odds(
+			kind,
+			{ pity = input.pity, globe = input.globe, secretsOwned = input.owned, luck = input.luck }
+		)
 		if odds ~= nil then
 			secretOneIn[kind] = odds.secretOneIn
-			frost = if odds.frostOneIn > 0 then 1 / odds.frostOneIn else 0
-			diamond = if odds.diamondOneIn > 0 then 1 / odds.diamondOneIn else 0
+			-- v7 : chances EXACTES du tirage (millionièmes), chance de variantes comprise.
+			frost = odds.frostPpm / 1_000_000
+			diamond = odds.diamondPpm / 1_000_000
 		end
 	end
 	return {
