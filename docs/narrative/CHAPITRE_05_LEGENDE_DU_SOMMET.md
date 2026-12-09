@@ -1,6 +1,6 @@
 # Chapitre 5 — La légende du sommet
 
-Propriétaire : narrative-designer · Relecteur : Studio Director · Dernière mise à jour : 2026-12-08 · Statut : **v1.0 (généré ; document seulement, rien n'est codé ni vu en jeu)**
+Propriétaire : narrative-designer · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 · Statut : **v1.1 (généré ; document seulement, rien n'est codé ni vu en jeu)** · v1.1 : positions des pierres (points fixes F1 des plans d'Émile, DEC-098) vérifiées, pierre 1 décrite sans la cabane, pierre 4 = la pierre d'Émile existante
 Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, **D9** (cabane dans les arbres ; son « carnet du gardien qui signale les découvertes cachées proches »), D1 (chacun sa vallée, massif commun), `docs/design/PHASE4_ALPHA_SPEC.md` B3 (cabane : 1 étoile + argent du jeu ; carnet du gardien à 150 m) et A2 (bar d'altitude près de la gare du haut), `docs/design/GRAND_CHALET.md` §2 (pierre d'Émile), objectifs existants `Serve200Chocolates`, `BuildAltitudeBar`, `BuyTreehouse`. Règles communes : `CHAPITRES_02_07_RESUME.md` §2.
 
 ---
@@ -26,7 +26,7 @@ Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, **D9** (cabane dans les arbres
 | Moment | Jeu | Histoire | Mission |
 |---|---|---|---|
 | cabane achetée + chapitre 4 fini | Palier D12 « Cabane dans les arbres » (8 s) | Message d'une ligne « Chapitre 5 : La légende du sommet » | 5.1 |
-| première visite de la cabane | Carnet du gardien (avantage D9) | Marcel prête son carnet ; 1re pierre près de la cabane | 5.1 → fin |
+| première visite de la cabane | Carnet du gardien (avantage D9) | Marcel prête son carnet ; 1re pierre à la lisière de la forêt | 5.1 → fin |
 | exploration | — | Pierres 2 à 6 | 5.2 |
 | 6e pierre | — | Fente, 3e morceau de carte, traces de motoneige ; **cinématique « Les traces »** ; question | 5.3 → fin du chapitre |
 | libre | Bar d'altitude | Le chocolat d'Émile en altitude | 5.A |
@@ -34,18 +34,18 @@ Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, **D9** (cabane dans les arbres
 
 ---
 
-## 3. Les six pierres [Ajout ; positions = intentions, réglées par le Lead et l'Art]
+## 3. Les six pierres [Ajout ; positions v1.1 : proposées par l'Art, relues par la narration, points fixes F1 des plans d'Émile]
 
-Toutes dans **la vallée du joueur** (gabarit commun : chaque joueur a les siennes, au même endroit ; personne ne gêne personne), sauf la 6e, au bord du massif commun. Toutes **accessibles au stick seul**, sans saut ni passage de précision, hors des pistes, des couloirs de remontée et des emplacements. Modèle : `MET_Landmark_Cairn_A` (existant) avec une plaque gravée du **même flocon** que la pierre d'Émile (`MET_Summit_Cairn_A`).
+Toutes dans **la vallée du joueur** (gabarit commun : chaque joueur a les siennes, au même endroit ; personne ne gêne personne), sauf la 6e, au bord du massif commun. La 5e est sur la crête du cirque de la vallée, au-dessus du replat (hors du gabarit des constructions, mais pas encore dans le massif commun). Toutes **accessibles au stick seul**, sans saut ni passage de précision, hors des pistes, des couloirs de remontée et des emplacements. Modèle : `MET_Landmark_Cairn_A` (existant) avec une plaque gravée du **même flocon** que la pierre d'Émile (`MET_Summit_Cairn_A`).
 
-| N° | Lieu proposé | Repère | Branche longue vers |
-|---|---|---|---|
-| 1 | Lisière de forêt, à ≈ 30 m de la cabane dans les arbres | Visible depuis la terrasse de la cabane | Pierre 2 |
-| 2 | Près de la gare du bas du vieux télésiège d'Émile (x ≈ −125) | À côté des vieux sièges empilés | Pierre 3 |
-| 3 | Près de la gare du haut (≈ −125 ; 330 m), au bord du replat du bar d'altitude | Au départ du sentier du sommet | Pierre 4 |
-| 4 | **La pierre d'Émile** (replat du sommet, ≈ 0 ; 505 m) | Déjà trouvée par beaucoup de joueurs (chapitre 3, mission 3.S) : elle compte d'office | Pierre 5 |
-| 5 | Au-dessus du replat, sur la crête du cirque, par un passage en pente douce | Un vieux jalon de bois à côté | Pierre 6 |
-| 6 | Au pied d'un gros rocher fendu, au bord du massif commun, **en direction du sommet** sans l'atteindre | Neige fouillée, traces de motoneige | La fente du rocher |
+| N° | Lieu | Position (x ; z, m, repère de la vallée) | Repère | Branche longue vers |
+|---|---|---|---|---|
+| 1 | Lisière de la forêt, à gauche des pistes, au-dessus du front de neige | (−178 ; 120) | Entre les places A et B de la cabane dans les arbres ; **le texte ne dépend pas de la cabane** (4 plans sur 10 la mettent à droite, place C, à ≈ 330 m) | Pierre 2 |
+| 2 | Près de la gare du bas du vieux télésiège d'Émile (−125 ; 10) | (−143 ; −6), à ≈ 24 m de la gare | À côté des vieux sièges empilés | Pierre 3 |
+| 3 | Près de la gare du haut (−125 ; 330), au bord du replat du bar d'altitude | (−160 ; 327), entre les places A et B du bar, à ≈ 30 m du portillon du sentier (−132 ; 338) | À côté de la gare du haut, près du portillon du sentier du sommet | Pierre 4 |
+| 4 | **La pierre d'Émile**, déjà dans le jeu (`Config/Summit.Cairn`, `MET_Summit_Cairn_A`) : aucune pierre en plus | **(0 ; 514)** | Déjà trouvée par beaucoup de joueurs (chapitre 3, mission 3.S) : elle compte d'office | Pierre 5 |
+| 5 | Au-dessus du replat, sur la crête du cirque, par un passage en pente douce | (15 ; 575), à ≈ 37 m derrière le replat (bord arrière z = 538) | Un vieux jalon de bois à côté | Pierre 6 |
+| 6 | Au pied d'un gros rocher fendu, au bord du massif commun, **en direction du sommet** sans l'atteindre | (−40 ; 650) | Neige fouillée, traces de motoneige | La fente du rocher |
 
 - **Découverte** : comme les découvertes cachées de l'alpha (B4) : le **serveur** regarde la position (≤ 8 m) ; aucune Remote de réclamation. Chaque pierre trouvée fait **briller une branche** du flocon dans l'onglet « Carte » du journal (6 branches = 6 pierres).
 - **Ordre libre** : on peut trouver les pierres dans n'importe quel ordre ; l'histoire suit le nombre trouvé.
@@ -76,7 +76,10 @@ Toutes dans **la vallée du joueur** (gabarit commun : chaque joueur a les sienn
 **Pierre 1 trouvée**
 > **Texte à l'écran** (4 s) : Un flocon gravé… avec une branche plus longue que les autres. Elle montre la vieille ligne du télésiège.
 
-**Journal** — *Avant* : « Marcel t'a prêté son vieux carnet de ronde. Il est rangé dans ta cabane. » · *Après* : « Près de ta cabane, une pierre à flocon. Une de ses branches est plus longue : elle montre la pierre suivante. »
+**Aide si la pierre 1 n'est pas trouvée en 10 min** (v1.1 ; la cabane peut être loin de la pierre, place C) :
+> **Marcel** : Mon carnet parle d'une pierre à la lisière de la forêt, à gauche des pistes. Au-dessus du front de neige.
+
+**Journal** — *Avant* : « Marcel t'a prêté son vieux carnet de ronde. Il est rangé dans ta cabane. » · *Après* : « À la lisière de la forêt, une pierre à flocon. Une de ses branches est plus longue : elle montre la pierre suivante. »
 
 ---
 
@@ -88,7 +91,7 @@ Toutes dans **la vallée du joueur** (gabarit commun : chaque joueur a les sienn
 - **Prime** : aucune prime nouvelle. **Trouvaille d'Émile** à la réussite.
 - **Aide si le joueur tourne en rond** (au plus une par 10 min) : une réplique de Marcel qui décrit le lieu de la prochaine pierre, sans flèche :
   - Pierre 2 : « Les vieux sièges empilés, en bas du télésiège d'Émile… Il aimait s'y asseoir. »
-  - Pierre 3 : « Là où commence le sentier, au-dessus de la gare du haut. »
+  - Pierre 3 : « Près de la gare du haut, à côté du portillon du sentier. »
   - Pierre 4 : (réplique du grand chalet déjà prévue, si le site n'est pas découvert) « Émile montait souvent au-dessus de la gare du haut. Il disait que la plus belle vue de la vallée était là-haut. »
   - Pierre 5 : « Au-dessus du replat, il y a un vieux jalon tout seul, sur la crête. »
 
@@ -101,7 +104,7 @@ Toutes dans **la vallée du joueur** (gabarit commun : chaque joueur a les sienn
 **À la 5e pierre** (sur la crête, au-dessus du replat)
 > **Texte à l'écran** : D'ici, la branche longue montre un gros rocher fendu, plus haut, au bord du massif.
 
-**Journal** — *Avant* : « Six branches, six pierres. Chaque flocon montre la suivante. » · *Après* : « Cinq pierres trouvées : près de ta cabane, au pied du vieux télésiège, au départ du sentier, sur le replat d'Émile et sur la crête. La dernière branche montre un rocher fendu, plus haut. »
+**Journal** — *Avant* : « Six branches, six pierres. Chaque flocon montre la suivante. » · *Après* : « Cinq pierres trouvées : à la lisière de la forêt, au pied du vieux télésiège, au départ du sentier, sur le replat d'Émile et sur la crête. La dernière branche montre un rocher fendu, plus haut. »
 
 ---
 
@@ -208,9 +211,9 @@ Contraintes : caméra près du relief (le rocher est haut : rester à ≤ 60 stu
 
 ## 8. Demandes aux autres agents (via le Studio Director)
 
-**Lead Luau** : ouverture du chapitre à « cabane achetée + chapitre 4 fini » ; 6 pierres = 6 découvertes serveur (≤ 8 m, comme B4), état gardé dans la progression de l'histoire (6 bits) ; la pierre 4 = le bit « site découvert » du grand chalet (`gc`), sans double compte ; le carnet du gardien de la cabane signale aussi les pierres non trouvées ; accessoires locaux `Ch05_RockBox`, `Ch05_SledTracks`, `Ch05_DugSnow`, `Ch05_NewPrints` ; cinématique `SledTracks` (sans voix) ; vérifier que la pierre 6 et la pierre 5 sont joignables au stick et que la Lueur reste **hors** de leur champ ; positions des pierres à poser avec l'Art (tableau §3).
+**Lead Luau** : ouverture du chapitre à « cabane achetée + chapitre 4 fini » ; 6 pierres = 6 découvertes serveur (≤ 8 m, comme B4), état gardé dans la progression de l'histoire (6 bits) ; la pierre 4 = le bit « site découvert » du grand chalet (`gc`), sans double compte ; le carnet du gardien de la cabane signale aussi les pierres non trouvées ; accessoires locaux `Ch05_RockBox`, `Ch05_SledTracks`, `Ch05_DugSnow`, `Ch05_NewPrints` ; cinématique `SledTracks` (sans voix) ; vérifier que la pierre 6 et la pierre 5 sont joignables au stick et que la Lueur reste **hors** de leur champ ; positions des pierres : tableau §3 (v1.1, proposées par l'Art) ; **pierre 4 = `Config/Summit.Cairn` (0 ; 514)**, pas une 2e pierre à (0 ; 505), qui serait à 1 m du point d'arrivée du sentier (`Summit.Arrival`, (0 ; 504)) ; pierres 5 et 6 hors du gabarit (relief du massif) : vérifier en Play l'accès au stick seul (passage en pente douce depuis le replat pour la 5) ; contrôle F1 et test 20 de `MODELES_STATION.md` sur les 6 positions.
 
-**UI/UX** : onglet « Carte » : un flocon dont les branches s'allument (pierres trouvées) ; couverture du carnet « Carnet de ronde — Marcel » ; textes `Story.Ch05.*`, `Story.Stones.Found[1..6]`, `Story.Marcel.StoneHints[2..5]`, `Story.Rumors.NewPrints` ; `Cinematic.SledTracks.*` FR et EN.
+**UI/UX** : onglet « Carte » : un flocon dont les branches s'allument (pierres trouvées) ; couverture du carnet « Carnet de ronde — Marcel » ; textes `Story.Ch05.*`, `Story.Stones.Found[1..6]`, `Story.Marcel.StoneHints[1..5]` (la 1 ajoutée en v1.1), `Story.Rumors.NewPrints` ; `Cinematic.SledTracks.*` FR et EN.
 
 **Game & Economy** : aucune valeur nouvelle ; confirmer que la cabane (prix et condition dans `CONTENU_V1.md`) ouvre bien ce chapitre « avec les revenus des clients, sans farmer » (D13).
 

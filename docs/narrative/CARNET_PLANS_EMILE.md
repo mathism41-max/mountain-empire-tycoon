@@ -101,10 +101,12 @@ Les % viennent de la Config (`EconomyRenown`, régénérée par l'économie) : l
 - **Art** : les 10 vignettes « plan d'Émile » du menu = les pages du carnet (crayon sur papier, note manuscrite, dessins du §2.2 ; « Plus tard » en haut des 7 dernières) ; double page des 3 plans pour la cinématique (`CINEMATIQUE_OUVERTURE_V2.md` §2.4).
 - **Économie** : rien à chiffrer ; reporter les noms du §3.2 dans `MODELES_STATION.md` §9 bis.2 et les noms des plans 1 et 3 dans §2.1, si le créateur les valide.
 
-## 5. Ce que DEC-098 change dans mes autres documents (à reprendre plus tard)
+## 5. Ce que DEC-098 change dans mes autres documents (fait le 2026-12-09)
 - `CHAPITRE_02_PREMIERS_CLIENTS.md`, mission 2.S « Le banc des habitués » : « poser un banc dans la zone de décor du front de neige » devient « remplir un emplacement de banc du front de neige » ; si le banc du Réveil (`Bench1`) est déjà posé, Firmin s'y assoit dès qu'on lui a parlé.
 - `QUETES_V2.md`, QJ04 et §5 : « démolition » et « boucle poser / démolir » n'existent plus (« Ranger » remplace « Démolir », `MODELES_STATION.md` §6.1) ; garde-fou à revoir avec le Lead.
 - `CHAPITRE_01_HERITAGE.md` (v1.1, déjà marqué à réécrire) : le carnet débloque le choix du plan.
+- **Fait (2026-12-09)** : 2.S réécrite (`CHAPITRE_02_PREMIERS_CLIENTS.md` v1.2 : un emplacement « Banc » du front de neige autre que `Bench1`) ; `QUETES_V2.md` v1.2 (QJ04 / QH04 sans démolition, QJ06 sur les emplacements, tableau des actions §3.1) ; `CHAPITRE_01_HERITAGE.md` v2.0 (réécrit sur le Réveil, le carnet v2.3 et les plans d'Émile).
+- **Positions des lieux d'histoire proposées par l'Art (F1), relues le 2026-12-09** : empreintes, pierres 2, 3, 5, 6 et vieux garage cohérents avec les chapitres 2, 5 et 7. **Pierre 4** : c'est la pierre d'Émile qui existe déjà, `Config/Summit.Cairn` (0 ; 514), et non une pierre à (0 ; 505), à 1 m du point d'arrivée du sentier (0 ; 504). **Pierre 1** (−178 ; 120) : juste, mais le texte du chapitre 5 la disait « près de la cabane » ; 4 plans sur 10 mettent la cabane à droite (place C, ≈ 330 m) : texte corrigé (`CHAPITRE_05_LEGENDE_DU_SOMMET.md` v1.1).
 
 ## 6. Questions pour le créateur (classées)
 1. **Noms** : d'accord pour les 2 plans renommés (« Autour du guichet », « Côté vieille gare ») et les 4 quartiers renommés (« Les Balcons », « Les Myrtilles », « Le Quartier du train », « Le Pré d'Émile ») ?

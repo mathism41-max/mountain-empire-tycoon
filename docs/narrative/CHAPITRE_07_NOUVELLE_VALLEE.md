@@ -1,6 +1,6 @@
 # Chapitre 7 — La nouvelle vallée
 
-Propriétaire : narrative-designer · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 (v1.1 : leçon de l'enchaînement, mission 7.1, DEC-085) · Statut : **v1.1 (généré ; document seulement, rien n'est codé ni vu en jeu)**
+Propriétaire : narrative-designer · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 (v1.2 : position du vieux garage, point fixe F1 des plans d'Émile, DEC-098 ; v1.1 : leçon de l'enchaînement, mission 7.1, DEC-085) · Statut : **v1.2 (généré ; document seulement, rien n'est codé ni vu en jeu)**
 Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, D11, D1, `docs/design/PHASE4_ALPHA_SPEC.md` A2 (éclairage nocturne, cycle jour et nuit de 20 min dont 5 min de nuit), dameuse **de nuit seulement** (passation du 2026-12-08), `docs/design/ARBRE_COMPETENCES_XP.md` (Fête ×2, « retraite aux flambeaux » EVE-13), `docs/design/VILLAGE.md` (Grand-Rue, éclairage, kiosque). Règles communes : `CHAPITRES_02_07_RESUME.md` §2.
 
 ---
@@ -169,7 +169,7 @@ Réponse rappelée au chapitre 8.
 ### Mission secrète 7.S — « Le garage de Marmotte » (facultative)
 - **Durée** : 5 à 10 min.
 - **Déclencheur** : mission 7.1 réussie.
-- **Condition** : trouver le **vieux garage des dameuses d'Émile**, dans la forêt au bord du 2e couloir (porte de bois, toit couvert de neige ; accessoire du décor, hors des emplacements), et s'en approcher à 8 m. Indice de Lina : « Mon vieux garage ? Dans la forêt, près du télésiège d'Émile. Cherche la porte qui grince. »
+- **Condition** : trouver le **vieux garage des dameuses d'Émile**, dans la forêt au bord du 2e couloir (porte de bois, toit couvert de neige ; accessoire du décor, hors des emplacements), et s'en approcher à 8 m. **Position (v1.2, proposée par l'Art)** : x de −187 à −173, z de 39 à 51 m, à ≈ 23 m du bord du 2e couloir et ≈ 50 m de la ligne du télésiège d'Émile ; point fixe de tous les plans d'Émile (`MODELES_STATION.md` §2.3). Indice de Lina : « Mon vieux garage ? Dans la forêt, près du télésiège d'Émile. Cherche la porte qui grince. »
 - **Prime** : aucune prime nouvelle. **Trouvaille d'Émile**.
 > **Texte à l'écran** : Sur le mur du garage, des dizaines de dessins de dameuses… signés « Lina, 20 ans ».
 
@@ -240,7 +240,7 @@ Contraintes : caméra près du relief (≤ 280 studs, ici ≤ 120), cibles à mo
 - Cible de clients pendant la Fête de 7.3 (toujours atteignable sans farmer) ; prime de « la grande nuit » : oui ou non ? Par défaut **aucune**, seulement la trouvaille d'Émile (la Fête rapporte déjà ×2).
 - Vérifier que l'**éclairage nocturne** est atteignable avec les revenus des clients au moment du chapitre 7 (D13).
 
-**Lead Luau** : ouverture du chapitre (V1 : éclairage nocturne acheté + chapitre 6 fini) ; figurant Marmotte et Lina, de nuit, local ; condition de 7.2 lue sur l'état des pistes après une session de damage ; condition de 7.3 (nuit + éclairage + Fête lancée + clients comptés pendant la Fête) ; **aucune Lueur pendant la nuit de 7.3** ; descente aux flambeaux et lanternes locales ; cinématique `Alliance` (doublée), plan A7 en deux versions ; carte assemblée (4 morceaux) ; garage de 7.S (décor fixe dans la forêt du 2e couloir, à poser avec l'Art).
+**Lead Luau** : ouverture du chapitre (V1 : éclairage nocturne acheté + chapitre 6 fini) ; figurant Marmotte et Lina, de nuit, local ; condition de 7.2 lue sur l'état des pistes après une session de damage ; condition de 7.3 (nuit + éclairage + Fête lancée + clients comptés pendant la Fête) ; **aucune Lueur pendant la nuit de 7.3** ; descente aux flambeaux et lanternes locales ; cinématique `Alliance` (doublée), plan A7 en deux versions ; carte assemblée (4 morceaux) ; garage de 7.S (décor fixe dans la forêt du 2e couloir : x −187 à −173, z 39 à 51 m ; il est sur le flanc de la crête gauche, x < −165 : vérifier qu'il repose à plat, sans flotter ni s'enfoncer, et que la porte est joignable au stick).
 
 **UI/UX** : carte complète dans l'onglet « Carte » (animation du centre qui se pose, grand flocon bleu final) ; textes `Story.Ch07.*`, `Story.Lina.*`, `Cinematic.Alliance.*` FR et EN ; titre de fin à revoir selon Q-A.
 
