@@ -2,7 +2,7 @@
 
 Propriétaire : ui-ux · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-09 (v0.2 : relecture QA `docs/reports/qa-beaute-village-2026-12-09.md`, BEAUTE_QUI_RAPPORTE v0.2 §3 et §7) · Statut : **généré** (stylua, `check_top_locals`, `rojo build` ; `BeautyTierUi.spec` écrite, non exécutée ; rien de vérifié en jeu).
 
-Sources : `docs/design/BEAUTE_QUI_RAPPORTE.md` (§2, §3), `docs/design/VILLAGE_NIVEAUX.md` (§1, §2, §4), contrats `Types/Beauty`, `Types/VillageLevels`, `ClientContract` (attributs `BeautyTier<Lieu>`, `BeautyNeed<Lieu>`, `BeautyEarn<Lieu>`, `VillageLevels` ; v0.2 : `BeautyVersion<Lieu>`, `BeautyVillagePlatesLeft`, `BeautyVillageLevelsLeft`, attributs de plaque `LookPlace`, `LookOpensTier`). Style : fenêtres existantes (Carnet d'Émile, DEC-076), aucun nouvel écran.
+Sources : `docs/design/BEAUTE_QUI_RAPPORTE.md` (§2, §3), `docs/design/VILLAGE_NIVEAUX.md` (§1, §2, §4), contrats `Types/Beauty`, `Types/VillageLevels`, `ClientContract` (attributs `BeautyTier<Lieu>`, `BeautyNeed<Lieu>`, `BeautyEarn<Lieu>`, `VillageLevels` ; v0.2 : `BeautyVersion<Lieu>`, `BeautyVillagePlatesLeft`, `BeautyVillageLevelsLeft`, attributs de plaque `LookPlace`, `LookOpensTier`). Style : fenêtres existantes (Carnet de Steve, DEC-076), aucun nouvel écran.
 
 ## 1. Règle d'affichage
 Chaque chiffre de beauté dit **ce qu'il fait** (« clients sur 100 ») et **ce qu'il rapporte en ce moment** (« ≈ +9 €/min », moyenne des 5 dernières minutes publiée par le serveur). Jamais la couleur seule : étoiles (forme) + nom du palier + phrase.

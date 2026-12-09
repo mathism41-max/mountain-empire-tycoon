@@ -14,44 +14,44 @@ Règles d'écriture suivies partout :
 
 ---
 
-## 1. Quête de la lanterne d'Émile (`SecretLantern`)
+## 1. Quête de la lanterne de Steve (`SecretLantern`)
 
 ### 1.1 Résumé
-**[Spec]** Dès que le joueur obtient la lanterne, une quête en 3 étapes s'ouvre, **une seule fois** : (1) allumer la lanterne aux vestiges d'Émile ; (2) trouver 4 gravures à moins de 60 studs des vestiges, invisibles sans la lanterne allumée (visibles à 15 studs d'elle) ; la flamme change de couleur quand on approche ; (3) ouvrir la cache sous l'ancien guichet : 1 coffre de l'aurore et une page du journal. Durée visée : 8 à 12 min. Le renard ne montre pas les gravures.
+**[Spec]** Dès que le joueur obtient la lanterne, une quête en 3 étapes s'ouvre, **une seule fois** : (1) allumer la lanterne aux vestiges de Steve ; (2) trouver 4 gravures à moins de 60 studs des vestiges, invisibles sans la lanterne allumée (visibles à 15 studs d'elle) ; la flamme change de couleur quand on approche ; (3) ouvrir la cache sous l'ancien guichet : 1 coffre de l'aurore et une page du journal. Durée visée : 8 à 12 min. Le renard ne montre pas les gravures.
 
-**[Ajout] Le lieu** : tout se passe autour de la **gare historique d'Émile** (`Config/Heritage` `OldStation`, (−158 ; −60) m, jamais dégageable, présente dans toute vallée de joueur). Son **guichet au rideau métallique** est « l'ancien guichet » : c'est celui que ferme Émile dans le prologue et derrière lequel Marcel trouve l'enveloppe du chapitre 1. Ce n'est **pas** le comptoir où le joueur encaisse ses clients (20 ; −60). Dans tous les textes : « la vieille gare » ou « la gare d'Émile », jamais « la gare » seule (risque de confusion avec la gare du village, CINEMATIQUES_VILLAGE C6).
+**[Ajout] Le lieu** : tout se passe autour de la **gare historique de Steve** (`Config/Heritage` `OldStation`, (−158 ; −60) m, jamais dégageable, présente dans toute vallée de joueur). Son **guichet au rideau métallique** est « l'ancien guichet » : c'est celui que ferme Steve dans le prologue et derrière lequel Marcel trouve l'enveloppe du chapitre 1. Ce n'est **pas** le comptoir où le joueur encaisse ses clients (20 ; −60). Dans tous les textes : « la vieille gare » ou « la gare de Steve », jamais « la gare » seule (risque de confusion avec la gare du village, CINEMATIQUES_VILLAGE C6).
 
-**[Ajout] Pourquoi les gravures sont invisibles** (explication du monde, jamais affichée en entier) : Émile les a gravées si légèrement que seule la lumière rasante de sa lanterne les fait ressortir. C'est un tour d'artisan, pas de la magie ; la page de la cache le dit avec ses mots.
+**[Ajout] Pourquoi les gravures sont invisibles** (explication du monde, jamais affichée en entier) : Steve les a gravées si légèrement que seule la lumière rasante de sa lanterne les fait ressortir. C'est un tour d'artisan, pas de la magie ; la page de la cache le dit avec ses mots.
 
-**[Ajout] Comment la lanterne arrive** : la carte de révélation dit qu'elle était au fond du coffre, enveloppée dans une vieille écharpe rouge (l'écharpe d'Émile, Art Bible et bible §4.2). Aucun texte n'explique comment elle est arrivée là : c'est un trésor, pas une énigme de plus.
+**[Ajout] Comment la lanterne arrive** : la carte de révélation dit qu'elle était au fond du coffre, enveloppée dans une vieille écharpe rouge (l'écharpe de Steve, Art Bible et bible §4.2). Aucun texte n'explique comment elle est arrivée là : c'est un trésor, pas une énigme de plus.
 
 **Sans spoiler** : la quête parle d'accueil, de chaleur et de lanterne. Elle ne dit rien de la Lueur, du sommet, de la fermeture, de la carte ni de Darmont. Elle peut se jouer à n'importe quel chapitre, même si le joueur ignore l'histoire (D13 : jamais obligatoire, rien n'est verrouillé).
 
 ### 1.2 Titre et textes du journal
-- **Titre de la quête** : **La lanterne d'Émile**
+- **Titre de la quête** : **La lanterne de Steve**
 - *Journal, avant* (2 lignes) : « La lanterne de grand-père a refait surface. » / « Marcel dit qu'elle voit ce que les yeux ne voient pas. »
-- *Journal, après* (2 lignes) : « Émile avait gravé quatre phrases autour de sa vieille gare. » / « Sous le guichet, il t'avait gardé une surprise. »
+- *Journal, après* (2 lignes) : « Steve avait gravé quatre phrases autour de sa vieille gare. » / « Sous le guichet, il t'avait gardé une surprise. »
 - Rangement : section **« Secrets »** du journal, hors des chapitres (elle ne compte dans aucun chapitre et n'en retarde aucun).
 
 ### 1.3 Les 3 étapes (objectif affiché, une ligne)
 
 | Étape | Objectif affiché | Condition de réussite (serveur) | Durée visée |
 |---|---|---|---|
-| 1 | **Allume la lanterne d'Émile près de sa vieille gare.** | Lanterne utilisée (allumée) par son propriétaire, dans **sa** vallée, à moins de 40 studs du centre de `OldStation` | 1 à 2 min (trajet compris) |
-| 2 | **Trouve les gravures d'Émile autour de la vieille gare ({n}/4).** | Chaque gravure compte quand le joueur, lanterne allumée, s'en approche à moins de 15 studs et qu'elle s'est affichée **2 s** (le temps de la lire) | 5 à 8 min |
+| 1 | **Allume la lanterne de Steve près de sa vieille gare.** | Lanterne utilisée (allumée) par son propriétaire, dans **sa** vallée, à moins de 40 studs du centre de `OldStation` | 1 à 2 min (trajet compris) |
+| 2 | **Trouve les gravures de Steve autour de la vieille gare ({n}/4).** | Chaque gravure compte quand le joueur, lanterne allumée, s'en approche à moins de 15 studs et qu'elle s'est affichée **2 s** (le temps de la lire) | 5 à 8 min |
 | 3 | **Ouvre la cachette sous le vieux guichet.** | Action (Carré / E / toucher) sur la latte du plancher derrière le comptoir, après les 4 gravures | 1 à 2 min (coffre et page compris) |
 
 Messages courts de l'étape 1 (une ligne, en bulle) :
 - Allumée loin de la gare, dans sa vallée : « La flamme reste toute petite. Elle attend la vieille gare. »
-- Allumée dans la vallée d'un autre joueur : « Ce n'est pas la gare d'Émile. La lanterne veut rentrer chez toi. »
+- Allumée dans la vallée d'un autre joueur : « Ce n'est pas la gare de Steve. La lanterne veut rentrer chez toi. »
 - Réussite : « La flamme grandit. Quelque chose, ici, l'attendait. »
 
 Messages de l'étape 2 :
-- À chaque gravure : « Une gravure d'Émile ! ({n}/4) » (la phrase gravée s'affiche en même temps, §1.4).
+- À chaque gravure : « Une gravure de Steve ! ({n}/4) » (la phrase gravée s'affiche en même temps, §1.4).
 - À la 4e : « Les quatre phrases sont là. Le vieux guichet t'attend. »
 
 Message de l'étape 3 :
-- Ouverture : « Une latte se soulève. Dessous, une boîte d'Émile. »
+- Ouverture : « Une latte se soulève. Dessous, une boîte de Steve. »
 
 ### 1.4 Les 4 gravures
 
@@ -71,9 +71,9 @@ Le joueur les trouve **dans n'importe quel ordre** ; le journal les range toujou
 > Si tu lis ces mots, tu as rallumé la mienne.
 > Garde-la allumée. Sous le guichet, je t'ai laissé de quoi continuer. — É.
 
-Lecture voulue : « la mienne » = ma fenêtre allumée, ma station. C'est un message sur l'accueil, cohérent avec Émile (« ma montagne », note d'espoir) ; il ne parle d'aucune lumière au sommet.
+Lecture voulue : « la mienne » = ma fenêtre allumée, ma station. C'est un message sur l'accueil, cohérent avec Steve (« ma montagne », note d'espoir) ; il ne parle d'aucune lumière au sommet.
 
-**Toutes les gravures sont à moins de 60 studs de la gare d'Émile, la cache comprise** ; elles couvrent ses quatre côtés (amont, quai, arrière, chemin), pour qu'on tourne autour de la ruine comme Émile faisait sa ronde.
+**Toutes les gravures sont à moins de 60 studs de la gare de Steve, la cache comprise** ; elles couvrent ses quatre côtés (amont, quai, arrière, chemin), pour qu'on tourne autour de la ruine comme Steve faisait sa ronde.
 
 ### 1.5 La flamme et l'aide (le mystère ne bloque jamais)
 **[Ajout]** La flamme se règle sur la gravure non trouvée la plus proche :
@@ -90,9 +90,9 @@ Lecture voulue : « la mienne » = ma fenêtre allumée, ma station. C'est un me
 - Les gravures sont **locales** : seul le porteur de la lanterne les voit. Ses amis ne voient rien (ils peuvent l'accompagner).
 
 ### 1.6 La cache et la page du journal
-**[Ajout] La cache** : derrière le comptoir du guichet, une latte du plancher plus claire que les autres porte la petite lanterne gravée. À l'étape 3 elle se soulève : une **boîte en fer** d'Émile. Dedans, **le coffre de l'aurore** [Spec] et **une page volante de son journal**. Aucun argent (§17.8 règle 2 : un objet de coffre ne touche jamais l'argent) : pas de trouvaille d'Émile ici.
+**[Ajout] La cache** : derrière le comptoir du guichet, une latte du plancher plus claire que les autres porte la petite lanterne gravée. À l'étape 3 elle se soulève : une **boîte en fer** de Steve. Dedans, **le coffre de l'aurore** [Spec] et **une page volante de son journal**. Aucun argent (§17.8 règle 2 : un objet de coffre ne touche jamais l'argent) : pas de trouvaille de Steve ici.
 
-**Page volante du journal d'Émile — « Le soir de la lanterne »** (rangée dans le journal, onglet « Pages », marquée « page volante » pour ne pas la confondre avec les **pages arrachées** de l'histoire) :
+**Page volante du journal de Steve — « Le soir de la lanterne »** (rangée dans le journal, onglet « Pages », marquée « page volante » pour ne pas la confondre avec les **pages arrachées** de l'histoire) :
 > Grosse journée. La file du guichet descendait jusqu'à la buvette.
 > Ce soir, j'ai fait le tour de la gare avec ma lanterne, comme chaque soir.
 > Je compte les skis rangés. Quand il n'en manque aucun, je souffle la flamme.
@@ -103,22 +103,22 @@ Lecture voulue : « la mienne » = ma fenêtre allumée, ma station. C'est un me
 La page n'a pas de date (rien sur les années ni sur la fermeture).
 
 ### 1.7 Marcel (2 répliques au plus)
-Marcel reste à la gare d'Émile. Ses deux répliques sont des boîtes de dialogue (2 lignes, passables d'une touche), jouées au premier « moment calme » (bible §9), jamais pendant la pose ni un menu ; si le joueur est loin, elles vont au journal.
+Marcel reste à la gare de Steve. Ses deux répliques sont des boîtes de dialogue (2 lignes, passables d'une touche), jouées au premier « moment calme » (bible §9), jamais pendant la pose ni un menu ; si le joueur est loin, elles vont au journal.
 
 | Quand | Marcel |
 |---|---|
-| La quête s'ouvre (lanterne obtenue) | « Ho là ! La lanterne d'Émile… Je la croyais perdue depuis trente ans. » / « Allume-la près de sa vieille gare. Il disait qu'elle voyait ce que les yeux ne voient pas. » |
+| La quête s'ouvre (lanterne obtenue) | « Ho là ! La lanterne de Steve… Je la croyais perdue depuis trente ans. » / « Allume-la près de sa vieille gare. Il disait qu'elle voyait ce que les yeux ne voient pas. » |
 | Après l'étape 3 | « Hum. Il t'a laissé un mot, hein ? Il en cachait partout, ce vieux renard. » / « Garde-la allumée, {joueur}. Ça lui ferait plaisir. » |
 
 Exclamations sonores : « Ho là ! », puis « Hum. » (bible §4.2). Marcel ne parle ni de sa propre lanterne, ni de « ronde », ni de « promesse » (indices du faux suspect gardés pour l'histoire).
 
 ### 1.8 Après la quête
 - **[Spec]** La lanterne reste un objet à utiliser (lumière chaude de 20 studs) et **rallume les gravures** quand on la porte près de la gare.
-- Bulle quand on rallume une gravure déjà trouvée (au plus une fois par visite) : « Les mots d'Émile brillent encore. »
-- La quête ne se rejoue pas ; la cache reste ouverte et vide (« La boîte d'Émile est vide. Tu as déjà tout trouvé. »).
+- Bulle quand on rallume une gravure déjà trouvée (au plus une fois par visite) : « Les mots de Steve brillent encore. »
+- La quête ne se rejoue pas ; la cache reste ouverte et vide (« La boîte de Steve est vide. Tu as déjà tout trouvé. »).
 
 ### 1.9 Carte de révélation et description
-- **Nom affiché** : Lanterne d'Émile
+- **Nom affiché** : Lanterne de Steve
 - **Description** (2 lignes) : « Sa vieille lanterne de laiton, un É gravé sur le chapeau. » / « Elle voit ce que les yeux ne voient pas. »
 - **Sous-titre de la carte** : « Trouvée au fond du coffre, enveloppée dans une écharpe rouge. »
 
@@ -132,7 +132,7 @@ Exclamations sonores : « Ho là ! », puis « Hum. » (bible §4.2). Marcel ne 
 - **Déclencheur** : jouer du Cor des Alpes doré à moins de 60 studs du **point le plus haut du massif commun** (`MET_Map.Massif.Summit`), quand l'heure du jeu est entre **17 h 30 et 18 h 30** (plateau « Coucher » de `Config/DayLighting` : 17,4 à 18,5 h, ≈ 80 s réelles).
 - **Ce qui se passe** : trois échos de plus en plus lointains, puis la montagne « répond » : un air de cor doux revient de l'autre versant (son seul, **sans voix**). Les joueurs à moins de 100 studs l'entendent ; la récompense va à celui qui a joué.
 - **Message** : « Le soleil se couche, et la montagne te répond. »
-- **Page du Carnet** — *La montagne qui chante* : « Émile disait que la montagne répond à qui lui joue un air au coucher du soleil. »
+- **Page du Carnet** — *La montagne qui chante* : « Steve disait que la montagne répond à qui lui joue un air au coucher du soleil. »
 - Garde-fou : aucune lumière ni effet sur le sommet lui-même (le sommet est le lieu de la Lueur, bible §12).
 
 ### 2.2 Carnet de nature (`GadgetCamera`)
@@ -149,7 +149,7 @@ Exclamations sonores : « Ho là ! », puis « Hum. » (bible §4.2). Marcel ne 
 | Oiseaux sur la branche | « Les petits oiseaux : ils gonflent leurs plumes pour rester au chaud. » |
 | Chouette | « La chouette : elle chasse sans bruit, ses plumes sont douces comme la neige. » |
 
-- **Message à la 6e** : « Ton carnet de nature est complet. Émile aurait adoré. »
+- **Message à la 6e** : « Ton carnet de nature est complet. Steve aurait adoré. »
 - **Page du Carnet des secrets** — *Le carnet de nature* : « Six animaux, six portraits. La montagne a ses habitants, et tu les connais tous. »
 
 *Note* : la page de la chouette dit « chasse » au sens de l'animal qui se nourrit ; si l'on veut zéro ambiguïté pour les plus jeunes, variante : « La chouette : elle vole sans un bruit, ses plumes sont douces comme la neige. » **Variante recommandée.**
@@ -158,28 +158,28 @@ Exclamations sonores : « Ho là ! », puis « Hum. » (bible §4.2). Marcel ne 
 - **Déclencheur** : sonner la clarine à moins de 40 studs de la **harde de chamois**, entre **6 h et 8 h** (heure du jeu : aube puis début du matin, ≈ 100 s réelles ; l'aube seule, 6 h à 7 h, ne dure que ≈ 25 s, trop court pour s'y rendre).
 - **Ce qui se passe** : les chamois relèvent la tête, s'approchent, puis suivent le joueur **1 min** à distance polie (ils ne bloquent jamais le passage), puis repartent vers leurs rochers.
 - **Message** : « Les chamois s'approchent : la clarine leur plaît. Ils te suivent un moment. »
-- **Page du Carnet** — *Le réveil des chamois* : « Émile disait qu'à l'aube, les chamois suivent le son d'une clarine. Il avait raison. »
+- **Page du Carnet** — *Le réveil des chamois* : « Steve disait qu'à l'aube, les chamois suivent le son d'une clarine. Il avait raison. »
 - **[Question 3]** La harde n'a pas encore de lieu : proposé, un **pierrier ensoleillé du massif commun**, visible de loin, à l'écart des pistes, du chemin du flocon (ch. 5) et du sommet.
 
 ### 2.4 Cloche de la chapelle (`GadgetSkyLantern`)
 
 **La chapelle n'existe dans aucun document d'histoire** ; mais l'Art a déjà un modèle (`MET_Landmark_Chapel_A`, chapelle d'alpage à clocher, 1 502 triangles, lot P4, **généré et exporté, pas importé**, fiche `assets/models/landmarks/chapel_FICHE.md`, avec une lanterne à la porte), et le GDD la range parmi les **repères du massif** (GDD l.382, Art Bible §26 n° 5).
 
-**[Ajout] Proposition de lieu** : dans le **massif commun**, sur un **replat en lisière de forêt, à mi-pente**, visible depuis les vallées des joueurs, au bout d'un **chemin de raquettes** bordé de **8 à 10 bornes-lanternes** éteintes. À l'écart du sommet, du chemin du flocon (ch. 5), du vieux télésiège d'Émile et des pistes de course. Nom proposé : **la chapelle de la Combe** (combe = petit vallon). Ce n'est qu'un repère d'alpage : aucun texte religieux.
+**[Ajout] Proposition de lieu** : dans le **massif commun**, sur un **replat en lisière de forêt, à mi-pente**, visible depuis les vallées des joueurs, au bout d'un **chemin de raquettes** bordé de **8 à 10 bornes-lanternes** éteintes. À l'écart du sommet, du chemin du flocon (ch. 5), du vieux télésiège de Steve et des pistes de course. Nom proposé : **la chapelle de la Combe** (combe = petit vallon). Ce n'est qu'un repère d'alpage : aucun texte religieux.
 
-**[Ajout] Sa petite histoire, liée à Émile** : bien avant la station, les bergers l'avaient bâtie sur le replat. Émile y a remonté une cloche. De son temps, chaque soir, **trois coups** voulaient dire « dernière descente : tout le monde rentre au chaud », et Émile allumait les lanternes du chemin pour que personne ne se perde. Depuis la fermeture, la cloche se tait (rien n'explique pourquoi : on reste loin du secret du ch. 9).
+**[Ajout] Sa petite histoire, liée à Steve** : bien avant la station, les bergers l'avaient bâtie sur le replat. Steve y a remonté une cloche. De son temps, chaque soir, **trois coups** voulaient dire « dernière descente : tout le monde rentre au chaud », et Steve allumait les lanternes du chemin pour que personne ne se perde. Depuis la fermeture, la cloche se tait (rien n'explique pourquoi : on reste loin du secret du ch. 9).
 
 - **Déclencheur** : lâcher la Lanterne volante à moins de 20 studs de la porte de la chapelle, **la nuit** (19 h à 7 h, heure du jeu).
 - **Ce qui se passe** : la lanterne monte devant le clocher ; la cloche sonne **3 coups** lents ; les bornes-lanternes du chemin s'allument **une à une**, de la chapelle vers la vallée (lumière ambre), pendant 2 min. Les joueurs à moins de 100 studs voient et entendent ; la récompense va à celui qui a lâché la lanterne.
 - **Message** : « Trois coups de cloche : la dernière descente. Les lanternes du chemin s'allument. »
-- **Page du Carnet** — *La cloche du soir* : « Du temps d'Émile, la cloche du soir ramenait tous les skieurs au chaud. » / « Et lui, il allumait les lanternes du chemin, une à une. »
+- **Page du Carnet** — *La cloche du soir* : « Du temps de Steve, la cloche du soir ramenait tous les skieurs au chaud. » / « Et lui, il allumait les lanternes du chemin, une à une. »
 - Ambre seulement, jamais de bleu ; sonnerie douce, volume réglé avec les effets sonores.
 
 ### 2.5 Flambeaux de la piste noire (`GadgetTorch`)
 - **Déclencheur** : descendre **une piste noire** (porte de départ → arrivée, ou haut → bas du tracé si la piste n'a pas de portes), **la nuit**, la Torche des flambeaux allumée tout du long. **Pas pendant une course** chronométrée (§17.8 règle 1) : la descente se fait en ski libre.
 - **Ce qui se passe** : dès le premier virage, des **pisteurs** apparaissent au bord de la piste, torche levée, tous les 30 à 40 studs, et forment une haie de lumière jusqu'en bas (effet local, vu par le joueur et ses amis qui descendent avec lui, à moins de 30 studs) ; ils saluent au passage, puis s'éteignent doucement.
 - **Message** (à l'arrivée) : « Descente aux flambeaux ! Les pisteurs ont éclairé la noire pour toi. »
-- **Page du Carnet** — *La descente aux flambeaux* : « Chaque hiver, Émile et ses pisteurs descendaient la noire, torches à la main. » / « C'était leur façon de fêter la neige. »
+- **Page du Carnet** — *La descente aux flambeaux* : « Chaque hiver, Steve et ses pisteurs descendaient la noire, torches à la main. » / « C'était leur façon de fêter la neige. »
 
 ---
 
@@ -266,7 +266,7 @@ Aucune réplique de ce document n'est une réplique de cinématique : pas de ver
 ## 7. Questions pour le créateur (classées)
 
 1. **« Grotte de glace » → « Salle de glace » à l'écran ?** La bible interdit « grotte » avant le chapitre 8, et l'histoire a déjà sa grotte gelée (ch. 8) et sa Grotte de Cristal (ch. 9). **Recommandation : oui**, « la Salle de glace », sans cristal ni lumière bleue.
-2. **La chapelle de la Combe** dans le massif commun, au bout d'un chemin de bornes-lanternes, avec la cloche du soir d'Émile ? **Recommandation : oui** (le modèle existe déjà).
+2. **La chapelle de la Combe** dans le massif commun, au bout d'un chemin de bornes-lanternes, avec la cloche du soir de Steve ? **Recommandation : oui** (le modèle existe déjà).
 3. **La harde de chamois** sur un pierrier du massif commun, fenêtre de **6 h à 8 h** au lieu de « l'aube » seule (25 s réelles) ? **Recommandation : oui.**
 4. **Hors de mon périmètre, signalé seulement** : la **« Couronne de cristal »** (Mythique, §17.4.5) affiche le mot « cristal », que la bible garde pour le chapitre 9 (Grotte de Cristal) ; « cristal » apparaît aussi dans les descriptions de la Flèche, de la Motoneige et de la Baguette de l'aurore. Proposé : **« Couronne des cimes »** et « glace » ou « verre de givre » dans les descriptions. À trancher avec l'économie (propriétaire du catalogue).
 
@@ -277,7 +277,7 @@ Aucune réplique de ce document n'est une réplique de cinématique : pas de ver
 - **Art** : (a) placer les 4 gravures et la latte de la cache sur `MET_Heritage_OldStation` (poutre tombée près de la poulie ; dessous du banc du quai ; pierre du soubassement arrière ; borne de pierre sur le chemin du panneau), petite lanterne gravée + 1 à 4 encoches, invisibles par défaut ; (b) chapelle `MET_Landmark_Chapel_A` à importer (après le « oui », DEC-025), replat du massif commun, cloche visible, 8 à 10 bornes-lanternes ; (c) pierrier des chamois ; (d) Salle de glace (porte scellée, intérieur sans cristal ni bleu pulsé) ; (e) flocons dorés, flamme ambre / or / blanc chaud ; (f) pisteurs à torche (silhouettes simples, locaux).
 - **Lead** : quête `SecretLantern` dans la sauvegarde (`ln` du §17.12 : étape 0 à 3 + 4 bits) ; conditions serveur du §1.3 (distance à `OldStation`, 15 studs + 2 s, action sur la latte) ; aide à 2 et 4 min ; gravures **exclues** des capacités de découverte (renard, couronne, montgolfière) ; easter eggs : zones et fenêtres horaires du §2 (heure du cycle serveur), compagnons exclus du carnet de nature, course exclue des flambeaux, bits `ee` et `cn` ; annonces : choix modèle / variante courte à 90 caractères, annonce de la boule seulement si les visites sont ouvertes (sinon amis), sans son en cinématique.
 - **UI/UX** : clés du §6 ; section « Secrets » et onglet « Pages » (page volante) du journal ; Carnet des secrets (5 pages) et carnet de nature (6 pages) ; article de chaque nom d'objet pour `{objet}`.
-- **Économie** : aucune valeur nouvelle ; confirmer que la quête de la lanterne **ne donne pas** de trouvaille d'Émile (aucun argent) ; trancher le nom de la Couronne (question 4).
+- **Économie** : aucune valeur nouvelle ; confirmer que la quête de la lanterne **ne donne pas** de trouvaille de Steve (aucun argent) ; trancher le nom de la Couronne (question 4).
 
 ### Contrôle des longueurs
 Toutes les lignes affichées de ce document (objectifs, gravures, page, répliques, messages, annonces) font **au plus 90 caractères** une fois les variables remplacées par une valeur courte ; les deux annonces qui peuvent dépasser (boule à neige, diamant) ont une variante courte. Contrôle exécuté localement le 2026-12-09 : script de la session (texte entre « », variables remplacées par `Joueur_12345`, « la Statue d'or du chamois », 4, 12, « 1 h 20 ») → « trop longues: 0 ».

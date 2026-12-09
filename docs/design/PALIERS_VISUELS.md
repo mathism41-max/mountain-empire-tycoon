@@ -7,7 +7,7 @@ Simulation : `PYTHONPATH=tools/validation py -3 -X utf8 tools/validation/economy
 ## 0. En bref
 - **3 versions** par objet : **1 = blocs** (greybox actuelle), **2 = bois et détails** (style du kit de la phase 3, couleurs de la palette, sans texture photo), **3 = réaliste** (niveau des lots P8 et P9, textures PBR).
 - **Une plaque d'apparence** (payante) devant l'objet fait passer à la version suivante. L'objet s'enfonce dans la neige et ressort dans sa nouvelle version, avec le son et les pièces d'un achat.
-- **Rien ne change pendant le Réveil** (0 à 12:41) : les plaques d'apparence apparaissent avec le carnet d'Émile. Les 10 premières minutes restent identiques.
+- **Rien ne change pendant le Réveil** (0 à 12:41) : les plaques d'apparence apparaissent avec le carnet de Steve. Les 10 premières minutes restent identiques.
 - **Prix** : version 2 de 10 à 150 €, version 3 = **10 × la version 2** (le créateur : « un peu moins long pour réaliste »). Simulé : toutes les versions 2 vers **29 min 30**, tout en réaliste vers **1 h 33** (scénario central, 17 objets et 34 plaques depuis DEC-058).
 - **PNJ (DEC-058)** : visiteurs, Léa et chaque employé sont **réalistes dès le départ** (modèles P9). Ils n'ont **ni version 1, ni version 2, ni plaque d'apparence**.
 - **Effet** : surtout visuel, plus un **petit bonus de beauté** (+4 au lieu par version, plafond 100 inchangé) et l'XP d'une pastille.
@@ -18,21 +18,21 @@ Simulation : `PYTHONPATH=tools/validation py -3 -X utf8 tools/validation/economy
 **Exceptions, réalistes dès le départ** (pas de plaque d'apparence) :
 - **La location de skis, à tous ses niveaux**. C'est la lecture retenue pour « le grand chalet » : c'est le seul chalet du Réveil, et il est déjà réaliste (niv. 1 `MET_Building_Rental_L1_V3`, niv. 2 `MET_Building_Rental_L2_V2`). Ses niveaux changent la taille du bâtiment (DEC-036), pas sa finition. Le niveau 3 (grand chalet de luxe, planche 31) sera fait directement en réaliste.
 - **Le grand chalet du sommet** (D9, avancé avant l'alpha par DEC-057, spec `GRAND_CHALET.md` validée par DEC-059) : réaliste dès le 1er bloc. La précision de DEC-056 confirme que c'est **lui** le « grand chalet réaliste dès l'étape 1 ».
-- **La dameuse** (véhicule déjà réaliste, importé, conduit par le joueur) : **confirmé par le créateur** (« garde la dameuse », 2026-12-07). **Marcel et Émile** (personnages des cinématiques, déjà réalistes) : confirmés par le Studio Director.
+- **La dameuse** (véhicule déjà réaliste, importé, conduit par le joueur) : **confirmé par le créateur** (« garde la dameuse », 2026-12-07). **Marcel et Steve** (personnages des cinématiques, déjà réalistes) : confirmés par le Studio Director.
 - **Tous les PNJ (DEC-058)** : visiteurs, Léa et chaque futur employé apparaissent **directement en version réaliste** (modèles P9), dès leur arrivée ou leur embauche. Aucune plaque d'apparence pour eux.
-- **Hors périmètre pour l'instant** : les vestiges d'Émile (ils ont déjà leur passage « ruine → restauré »), les pistes, la forêt et l'horizon (décor du monde, jamais acheté).
+- **Hors périmètre pour l'instant** : les vestiges de Steve (ils ont déjà leur passage « ruine → restauré »), les pistes, la forêt et l'horizon (décor du monde, jamais acheté).
 
 Légende : ✓ = existe (importé dans Studio sauf mention) ; **à faire** = à produire par l'Art.
 
 | Objet | Clé | Version 1 (blocs) | Version 2 (bois et détails) | Version 3 (réaliste) | Ce que l'Art doit produire |
 |---|---|---|---|---|---|
-| Guichet d'Émile | objet fixe `Counter` | ✓ greybox du serveur | ✓ kit `MET_Building_TicketBooth_A`, à recaler sur le comptoir et le tapis | à faire (planche 32) | v3 ; vérifier que la v2 du kit va avec le comptoir |
+| Guichet de Steve | objet fixe `Counter` | ✓ greybox du serveur | ✓ kit `MET_Building_TicketBooth_A`, à recaler sur le comptoir et le tapis | à faire (planche 32) | v3 ; vérifier que la v2 du kit va avec le comptoir |
 | Panneau d'accueil | objet fixe `WelcomeSign` | ✓ greybox | à faire | à faire | v2 et v3 |
-| Téléski d'Émile (gares, pylônes, perches) | objet `TBar` | ✓ repli greybox de `TrackModels` | ✓ kit lot 1 (`MET_Lift_StationBottom_A`, `StationTop_A`, `Pylon_A`, `TBar_*`) | à faire | v3 (4 pièces) |
-| Vieille buvette | objet `Cafe` | ✓ greybox | ✓ kit `MET_Building_Cafe_L2` (avec cheminée), à accorder à la buvette d'Émile | à faire | v3 ; avis sur la v2 du kit |
+| Téléski de Steve (gares, pylônes, perches) | objet `TBar` | ✓ repli greybox de `TrackModels` | ✓ kit lot 1 (`MET_Lift_StationBottom_A`, `StationTop_A`, `Pylon_A`, `TBar_*`) | à faire | v3 (4 pièces) |
+| Vieille buvette | objet `Cafe` | ✓ greybox | ✓ kit `MET_Building_Cafe_L2` (avec cheminée), à accorder à la buvette de Steve | à faire | v3 ; avis sur la v2 du kit |
 | Garage de la dameuse | objet `Groomer` | ✓ greybox | à faire (`MET_Building_GroomerGarage_A` attendu par le code, jamais livré) | à faire | v2 et v3 |
 | Point photo, casiers à skis, piste de luge, stand de vin chaud | objets (B6) | ✓ greybox | à faire (le plus simple : partir des modèles P8, sans textures photo, détails réduits) | ✓ P8 (importés, branchés) | v2 des 4 |
-| Télésiège d'Émile, une fois réparé | objet `Chair` | ✓ greybox des vestiges | à faire | à faire (planches 27, 28, 05, 06) ; siège P7 ✓ | gares et pylône v2 et v3 |
+| Télésiège de Steve, une fois réparé | objet `Chair` | ✓ greybox des vestiges | à faire | à faire (planches 27, 28, 05, 06) ; siège P7 ✓ | gares et pylône v2 et v3 |
 | Sapins (petit sapin) | genre `FirSmall` | ✓ greybox `Tree` | ✓ kit `MET_Tree_Fir_S` | à faire | v3 |
 | Bancs | genre `Bench` | ✓ greybox | ✓ kit `MET_Decor_Bench_A` | à faire | v3 |
 | Fanions | genre `Bunting` | à faire (genre neuf de B2) | à faire | à faire | v2 et v3 (v1 en blocs : Lead) |
@@ -51,7 +51,7 @@ Définition des versions pour l'Art (à confirmer dans l'Art Bible) : la v2 gard
 ### 2.1 Pour le joueur
 - **Où** : une plaque carrée (DEC-050 : 6 × 6 studs pour le décor, 8 × 8 pour les bâtiments et les remontées) posée **devant l'objet**, sur le côté de la façade, jamais sur une allée. Pour un genre de décor : devant le plus ancien exemplaire. **Aucune plaque pour les PNJ** (DEC-058) : ni devant le guichet pour Léa, ni à l'entrée de la vallée pour les visiteurs.
 - **Ce qu'elle affiche** : en petit au-dessus, « Bois · 25 € » ou « Réaliste · 500 € », et l'aperçu de l'effet « +4 Beauté (Café) ». Lueur verte quand le joueur peut payer (DEC-050). Rester 0,5 s sur la plaque au-delà de 50 €, comme pendant le Réveil.
-- **Quand** : à partir du carnet d'Émile (12:41), jamais pendant le Réveil ni pendant une cinématique.
+- **Quand** : à partir du carnet de Steve (12:41), jamais pendant le Réveil ni pendant une cinématique.
 - **Combien à la fois** : **3 plaques d'apparence visibles au plus** dans la vallée : **les versions 2 restantes d'abord** (la station passe d'abord toute en bois), puis les moins chères. Le menu « Ma station » liste tous les objets avec leur version et leur prix ; « Montrer » fait apparaître la plaque de cet objet (elle remplace la 3e) et pose la flèche de guidage. Le menu ne vend rien : on achète sur la plaque, comme l'a choisi le créateur.
 - **L'achat** : l'objet s'enfonce dans la neige et ressort dans sa nouvelle version (même effet, même son et mêmes vibrations qu'un bâtiment acheté sur une plaque du Réveil). Pour un genre de décor, tous les exemplaires ressortent l'un après l'autre (0,1 s d'écart).
 - **Ordre** : version 3 seulement après la version 2 du même objet. **Une plaque n'est jamais proposée si le modèle de la version visée n'est pas importé** (on ne vend jamais un changement invisible).
@@ -85,16 +85,16 @@ Ce que le Lead doit ajouter (proposition, il tranche) :
 
 | Objet | Disponible | Version 2 | Version 3 |
 |---|---|---|---|
-| Guichet d'Émile | carnet (12:41) | 25 € | 250 € |
+| Guichet de Steve | carnet (12:41) | 25 € | 250 € |
 | Panneau d'accueil | carnet | 20 € | 200 € |
-| Téléski d'Émile | carnet | 60 € | 600 € |
+| Téléski de Steve | carnet | 60 € | 600 € |
 | Vieille buvette | carnet | 50 € | 500 € |
 | Garage de la dameuse | carnet | 40 € | 400 € |
 | Point photo | construit (≈ 14:01) | 30 € | 300 € |
 | Casiers à skis | construit (≈ 14:14) | 20 € | 200 € |
 | Piste de luge des enfants | construite (≈ 14:36) | 40 € | 400 € |
 | Stand de vin chaud | construit (≈ 15:54) | 60 € | 600 € |
-| Télésiège d'Émile | 3 sections réparées (≈ 26 min) | 150 € | 1 500 € |
+| Télésiège de Steve | 3 sections réparées (≈ 26 min) | 150 € | 1 500 € |
 | Chaque genre de décor (sapins, bancs, fanions, lanternes, luges, mâts, transats et parasols ; plus tard les autres décors du kit) | dès qu'un exemplaire existe | 10 € | 100 € |
 | ~~Léa, puis chaque employé~~ | — | **retiré (DEC-058)** | **retiré** |
 | ~~Visiteurs (tous)~~ | — | **retiré (DEC-058)** | **retiré** |
@@ -126,7 +126,7 @@ Modèle : recettes des skieurs de la courbe v4 (0 à 25 min), puis les 3 scénar
 ## 4. PNJ (DEC-058 : réalistes dès le départ, sans plaque)
 - **Visiteurs** : les 4 types (skieur, enfant, touriste, expert) arrivent **directement en version réaliste** (modèles P9). Il n'y a **pas de plaque** « Visiteurs mieux équipés » ni « Visiteurs réalistes », et rien à acheter.
 - **Léa et chaque employé** : chacun apparaît à son poste **modélisé dès son embauche** (Léa au guichet). Chaque futur employé suit la même règle : son modèle réaliste doit exister avant que son poste ouvre. **Pas de plaque d'apparence.** Les couvre-chefs du lot P5 restent posés sur le modèle.
-- **Marcel et Émile** : réalistes dès le départ (exception confirmée, §1).
+- **Marcel et Steve** : réalistes dès le départ (exception confirmée, §1).
 - **Ce que DEC-058 ne change pas** : les 3 versions de DEC-056 restent valables pour les bâtiments, les remontées, le décor et les petits endroits. Les PNJ ne donnaient déjà aucune beauté : l'économie de la beauté est intacte.
 - **Performance (QA, à mesurer)** : 15 visiteurs visibles en réaliste ≈ 15 × 2 100 à 2 500 triangles ≈ 37 000 triangles. En qualité graphique basse, un affichage simplifié reste possible côté client si la QA mesure un vrai problème (DEC-058 ; aujourd'hui désactivé : `Config/Characters.LowQualityBlocks = false`). C'est un choix d'affichage seulement, sans effet de jeu et sans achat.
 
@@ -134,12 +134,12 @@ Modèle : recettes des skieurs de la courbe v4 (0 à 25 min), puis les 3 scénar
 1. **Lead, sans attendre l'Art** : ligne « Apparence », voie de plaques `Look` après le carnet, sortie de neige, bonus de beauté, versions 1 en blocs pour tous les genres (dont fanions, luges, mâts, transats et les décors du kit qui n'ont qu'une boîte de repli), versions 2 branchées sur les modèles du kit déjà importés (guichet, téléski, buvette, sapin, banc, lanterne, luge, mât, transat), versions 3 des 4 petits endroits (P8). Valeurs : les prix du §3.1, à reporter dans `EconomyProgression` (je peux les écrire dès que le Lead a posé la structure).
 2. **Art, lot V1** (ce que le joueur achète entre 13 et 25 min) : versions 2 des 4 petits endroits (partir de P8), du panneau d'accueil et du garage ; fanions v1 à v3. Avis sur la v2 du kit pour le guichet et la buvette.
 3. ~~Lot V2 (versions 2 de Léa et des visiteurs)~~ : **supprimé par DEC-058**. P9 (Léa et 4 visiteurs) est branché en réaliste. Pour chaque futur poste : un modèle réaliste seulement.
-4. **Art, lot V3** (versions 3 dans l'ordre d'achat simulé, de 31 min à 1 h 33) : bancs, fanions, transats, sapins, mâts, lanternes, luges, panneau, guichet (planche 32), garage, buvette, téléski. Puis le télésiège d'Émile (v2 et v3) et la location niv. 3 (réaliste).
+4. **Art, lot V3** (versions 3 dans l'ordre d'achat simulé, de 31 min à 1 h 33) : bancs, fanions, transats, sapins, mâts, lanternes, luges, panneau, guichet (planche 32), garage, buvette, téléski. Puis le télésiège de Steve (v2 et v3) et la location niv. 3 (réaliste).
 5. **QA** : mesure de performance des visiteurs réalistes sur PS5 et sur un mobile d'entrée de gamme ; relecture sécurité de l'achat par plaque (prix lu par le serveur, version suivante seulement, modèle présent).
 
 ## 6. Critères d'acceptation (testables)
-- [ ] Aucune plaque d'apparence n'apparaît avant la fin du carnet d'Émile ; les 43 boutons du Réveil et leurs prix sont inchangés.
-- [ ] Un objet neuf apparaît en version 1 (sauf les exceptions du §1 : location, grand chalet du sommet, dameuse, Marcel, Émile, et tous les PNJ).
+- [ ] Aucune plaque d'apparence n'apparaît avant la fin du carnet de Steve ; les 43 boutons du Réveil et leurs prix sont inchangés.
+- [ ] Un objet neuf apparaît en version 1 (sauf les exceptions du §1 : location, grand chalet du sommet, dameuse, Marcel, Steve, et tous les PNJ).
 - [ ] Les visiteurs et chaque employé (Léa dès son embauche) apparaissent directement avec leur modèle réaliste ; aucune plaque d'apparence de PNJ n'existe, ni dans la vallée, ni dans « Ma station » (DEC-058).
 - [ ] Au plus 3 plaques d'apparence sont visibles à la fois dans la vallée : les versions 2 restantes d'abord, puis les moins chères ; « Montrer » dans « Ma station » fait apparaître celle de l'objet choisi.
 - [ ] La plaque est devant l'objet, hors des allées, et indique la version visée, le prix et le gain de beauté.
@@ -153,9 +153,9 @@ Modèle : recettes des skieurs de la courbe v4 (0 à 25 min), puis les 3 scénar
 - [ ] La simulation `economy_visual_tiers_sim.py` passe (10 contrôles) après tout changement de prix.
 
 ## 7. Question pour le créateur (une seule, non bloquante)
-Dameuse, Marcel et Émile : confirmés réalistes dès le départ (2026-12-07). Tous les PNJ : réalistes dès le départ (DEC-058). Le « grand chalet réaliste dès l'étape 1 » est le grand chalet du sommet (précision de DEC-056, spec validée par DEC-059). Reste en attente de l'avis du créateur : **le chalet de location** garde-t-il son exception « réaliste à tous ses niveaux » (provisoire, précision de DEC-056) ? Sans réponse, l'exception est gardée.
+Dameuse, Marcel et Steve : confirmés réalistes dès le départ (2026-12-07). Tous les PNJ : réalistes dès le départ (DEC-058). Le « grand chalet réaliste dès l'étape 1 » est le grand chalet du sommet (précision de DEC-056, spec validée par DEC-059). Reste en attente de l'avis du créateur : **le chalet de location** garde-t-il son exception « réaliste à tous ses niveaux » (provisoire, précision de DEC-056) ? Sans réponse, l'exception est gardée.
 
 ## 8. Journal
 - **v1.0 (2026-12-07)** : spec initiale (v3 = 20 × v2, tout en réaliste à 2 h 32).
-- **v1.1 (2026-12-07)** : v3 = 10 × v2 (1 h 48) ; règle des plaques visibles « versions 2 d'abord » ; contrôle 2 ramené à 1 h 30 - 3 h ; dameuse, Marcel et Émile confirmés réalistes dès le départ.
+- **v1.1 (2026-12-07)** : v3 = 10 × v2 (1 h 48) ; règle des plaques visibles « versions 2 d'abord » ; contrôle 2 ramené à 1 h 30 - 3 h ; dameuse, Marcel et Steve confirmés réalistes dès le départ.
 - **v1.2 (2026-12-07)** : DEC-058, PNJ réalistes dès le départ. Les 4 lignes PNJ (Léa, employé de la buvette, employé de la location, visiteurs) sont retirées des prix et de la simulation : 17 objets, 34 plaques, 565 € / 5 650 €. Central 10 % : toutes les v2 à 29:32, tout en réaliste à 1 h 33 (avant : 33:28 et 1 h 48). Contrôle 3 (rapide) ramené à « pas avant 1 h 15 ». Lot V2 de l'Art supprimé. 10 contrôles sur 10 passent.

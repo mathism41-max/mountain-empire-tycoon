@@ -1,6 +1,6 @@
 # Chapitre 7 — La nouvelle vallée
 
-Propriétaire : narrative-designer · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 (v1.2 : position du vieux garage, point fixe F1 des plans d'Émile, DEC-098 ; v1.1 : leçon de l'enchaînement, mission 7.1, DEC-085) · Statut : **v1.2 (généré ; document seulement, rien n'est codé ni vu en jeu)**
+Propriétaire : narrative-designer · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 (v1.2 : position du vieux garage, point fixe F1 des plans de Steve, DEC-098 ; v1.1 : leçon de l'enchaînement, mission 7.1, DEC-085) · Statut : **v1.2 (généré ; document seulement, rien n'est codé ni vu en jeu)**
 Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, D11, D1, `docs/design/PHASE4_ALPHA_SPEC.md` A2 (éclairage nocturne, cycle jour et nuit de 20 min dont 5 min de nuit), dameuse **de nuit seulement** (passation du 2026-12-08), `docs/design/ARBRE_COMPETENCES_XP.md` (Fête ×2, « retraite aux flambeaux » EVE-13), `docs/design/VILLAGE.md` (Grand-Rue, éclairage, kiosque). Règles communes : `CHAPITRES_02_07_RESUME.md` §2.
 
 ---
@@ -16,13 +16,13 @@ Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, D11, D1, `docs/design/PHASE4_A
 - La mission **7.4 « La vallée de Lina »** (l'ouverture de la nouvelle vallée) est écrite, mais **rangée jusqu'à l'arrivée de la nouvelle vallée** dans le jeu. Dans la cinématique n° 6, le plan de survol de la nouvelle vallée est remplacé en V1 par un survol de la station illuminée, **sans voix sur ce plan** : on pourra le remplacer plus tard sans refaire le doublage.
 
 **[Ajout]**
-- **Lina** (bible §4.2) : la jeune pilote qui a damé la dernière piste d'Émile, la nuit de la fermeture ; Émile lui a confié un bout de papier « pour celui qui rallumera les nuits ». Elle ne sait pas où il mène. Elle veut revoir la montagne illuminée une dernière fois au volant de sa vieille dameuse, **Marmotte**.
+- **Lina** (bible §4.2) : la jeune pilote qui a damé la dernière piste de Steve, la nuit de la fermeture ; Steve lui a confié un bout de papier « pour celui qui rallumera les nuits ». Elle ne sait pas où il mène. Elle veut revoir la montagne illuminée une dernière fois au volant de sa vieille dameuse, **Marmotte**.
 - **Indice loyal inversé** : pendant la grande nuit, Marcel reste **toute la soirée** avec le joueur… et c'est la seule nuit de fête **sans Lueur**.
 - À la fin, les **quatre morceaux** s'assemblent : le chemin du flocon monte vers un dernier flocon, dessiné sous le sommet, **sans nom**. Où mène-t-il ? Réponse au chapitre 8 (bible §12).
 
 **Durée** : ≈ 45 min à 1 h (quatre missions en V1, dont une de damage de nuit).
 
-**Argent** : aucune prime nouvelle. Chaque mission se termine par une **trouvaille d'Émile**. L'éclairage nocturne est un **achat** (prix de l'économie). Une prime pour « la grande nuit » n'est **pas** fixée ici (proposition, §8).
+**Argent** : aucune prime nouvelle. Chaque mission se termine par une **trouvaille de Steve**. L'éclairage nocturne est un **achat** (prix de l'économie). Une prime pour « la grande nuit » n'est **pas** fixée ici (proposition, §8).
 
 ---
 
@@ -43,8 +43,8 @@ Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, D11, D1, `docs/design/PHASE4_A
 ## 3. Lina [Audit : rôle ; Ajout : détails]
 
 - Ancienne pilote de dameuse, la cinquantaine, énergique, franche, blagues de mécanicienne ; elle parle de sa dameuse comme d'une personne (« Marmotte n'aime pas le froid aux pieds »). Exclamations : sifflet admiratif, « Yes ! ».
-- **Ce qu'elle sait** : Émile lui a donné un papier la nuit de la fermeture (« Garde-le pour celui qui rallumera les nuits ») ; elle l'a gardé trente ans sans oser suivre le chemin seule. Elle **ne sait rien** de la Lueur, de la grotte ni de Darmont (elle a seulement vu ses motoneiges passer, et ne les aime pas).
-- **Ce qu'elle veut** : revoir la montagne illuminée, la nuit, au volant de Marmotte, comme la dernière nuit d'Émile. Ce n'est pas un chantage : c'est sa façon de vérifier que le joueur aime les nuits de la montagne autant qu'Émile.
+- **Ce qu'elle sait** : Steve lui a donné un papier la nuit de la fermeture (« Garde-le pour celui qui rallumera les nuits ») ; elle l'a gardé trente ans sans oser suivre le chemin seule. Elle **ne sait rien** de la Lueur, de la grotte ni de Darmont (elle a seulement vu ses motoneiges passer, et ne les aime pas).
+- **Ce qu'elle veut** : revoir la montagne illuminée, la nuit, au volant de Marmotte, comme la dernière nuit de Steve. Ce n'est pas un chantage : c'est sa façon de vérifier que le joueur aime les nuits de la montagne autant que Steve.
 - **Après le chapitre** : elle donne des missions secondaires de damage (bible §4.2) ; Marmotte passe parfois sur les pistes, la nuit (figurant local).
 
 ---
@@ -56,18 +56,18 @@ Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, D11, D1, `docs/design/PHASE4_A
 - **But** : découvrir à qui est la dameuse inconnue.
 - **Déclencheur d'ouverture** : ouverture du chapitre 7. Dès la **nuit suivante**, une **deuxième dameuse** (Marmotte, figurant local, vieux modèle orange délavé) passe sur une piste éclairée, phares allumés.
 - **Condition de réussite** : de nuit, s'approcher à 10 m de Marmotte (elle s'arrête quand le joueur arrive) et parler à Lina.
-- **Prime** : aucune prime nouvelle. **Trouvaille d'Émile** à la réussite.
+- **Prime** : aucune prime nouvelle. **Trouvaille de Steve** à la réussite.
 - **Si la nuit se termine** avant que le joueur la trouve : Marmotte revient la nuit suivante (jamais perdue).
 
 **Ouverture** (au premier moment calme de la première nuit)
 > **Marcel** : Une deuxième dameuse ? Ce n'est pas la tienne… Ces phares-là, je les connais.
-> Lina ! Elle damait les pistes d'Émile, la nuit. Elle avait vingt ans. Va lui dire bonjour !
+> Lina ! Elle damait les pistes de Steve, la nuit. Elle avait vingt ans. Va lui dire bonjour !
 
 **Lina**
 > **Lina** : Yes ! Enfin quelqu'un qui rallume cette montagne !
 > Moi, c'est Lina. Et voici Marmotte, ma dameuse. Elle n'aime pas le froid aux pieds, mais elle adore la nuit.
 >
-> **Lina** : C'est moi qui ai damé la dernière piste d'Émile. La nuit où il a tout fermé.
+> **Lina** : C'est moi qui ai damé la dernière piste de Steve. La nuit où il a tout fermé.
 > Depuis, Marmotte et moi, on n'avait plus jamais vu ces pistes éclairées.
 
 **La leçon de Lina : l'enchaînement** (DEC-085, `docs/design/DAMEUSE_AMELIORABLE.md` §8.2 ; **à la réussite de 7.1**, juste après le dialogue ci-dessus, en un seul message passable d'une touche)
@@ -81,7 +81,7 @@ Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, D11, D1, `docs/design/PHASE4_A
 - **Jeu d'acteur / ton** : complice, de pilote à pilote ; elle tutoie, elle parle de Marmotte comme d'une personne ; aucune obligation, un conseil.
 - **Sens** : la fonction est offerte (la pastille d'achat n'est pas donnée) ; un joueur qui ignore l'histoire achète toujours l'enchaînement dans l'atelier. Aucune prime d'argent.
 
-**Journal** — *Avant* : « Une dameuse inconnue passe sur tes pistes, la nuit. » · *Après* : « Lina, l'ancienne pilote de dameuse d'Émile, est revenue avec sa vieille dameuse, Marmotte. C'est elle qui a damé la dernière piste d'Émile, la nuit de la fermeture. »
+**Journal** — *Avant* : « Une dameuse inconnue passe sur tes pistes, la nuit. » · *Après* : « Lina, l'ancienne pilote de dameuse de Steve, est revenue avec sa vieille dameuse, Marmotte. C'est elle qui a damé la dernière piste de Steve, la nuit de la fermeture. »
 
 ---
 
@@ -90,10 +90,10 @@ Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, D11, D1, `docs/design/PHASE4_A
 - **But** : préparer des pistes parfaites pour la grande nuit.
 - **Déclencheur d'ouverture** : mission 7.1 réussie (dialogue enchaîné).
 - **Condition de réussite** : **une session de damage de nuit** avec la dameuse du joueur, qui laisse **toutes ses pistes** au-dessus d'un seuil de qualité (système de damage et d'usure existant ; seuil : game-economy-designer, §8). Si une piste n'est pas assez lisse, Lina le dit et on recommence la nuit suivante.
-- **Prime** : aucune prime nouvelle. **Trouvaille d'Émile** à la réussite.
+- **Prime** : aucune prime nouvelle. **Trouvaille de Steve** à la réussite.
 
 **Le marché** (suite du dialogue de 7.1, ou au prochain moment calme)
-> **Lina** : La nuit de la fermeture, Émile m'a donné un bout de papier. Il m'a dit : « Garde-le pour celui qui rallumera les nuits. »
+> **Lina** : La nuit de la fermeture, Steve m'a donné un bout de papier. Il m'a dit : « Garde-le pour celui qui rallumera les nuits. »
 > Je ne sais pas où il mène. Je n'ai jamais osé y aller seule.
 >
 > **Lina** : Tu veux ce papier ? Organise la plus grande nuit que cette montagne ait jamais vue.
@@ -103,7 +103,7 @@ Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, D11, D1, `docs/design/PHASE4_A
 > **Lina** : Lisses comme du velours ! Marmotte est jalouse, et ça, c'est un compliment.
 > Maintenant, la fête. Choisis ta nuit, je serai là.
 
-**Journal** — *Avant* : « Lina garde un papier d'Émile. Elle te le donnera si tu organises la plus grande nuit que la montagne ait jamais vue. D'abord : des pistes parfaites. » · *Après* : « Tes pistes sont lisses comme du velours. Lina attend ta grande nuit. »
+**Journal** — *Avant* : « Lina garde un papier de Steve. Elle te le donnera si tu organises la plus grande nuit que la montagne ait jamais vue. D'abord : des pistes parfaites. » · *Après* : « Tes pistes sont lisses comme du velours. Lina attend ta grande nuit. »
 
 ---
 
@@ -113,9 +113,9 @@ Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, D11, D1, `docs/design/PHASE4_A
 - **Déclencheur d'ouverture** : mission 7.2 réussie.
 - **Condition de réussite** : **de nuit**, avec l'éclairage nocturne, le joueur **lance une Fête** (système existant ×2), et **au moins {cible} clients** sont accueillis pendant cette Fête (cible : game-economy-designer, §8 ; toujours atteignable sans farmer). Puis la cinématique n° 6 (jouée, passée ou désactivée) et le dialogue.
 - **Si la cible n'est pas atteinte** : la fête a quand même lieu (elle rapporte comme toute Fête) ; Lina dit « Belle fête ! Mais la montagne peut faire encore mieux. » et on peut recommencer la nuit suivante. Rien n'est perdu.
-- **Ce que l'histoire ajoute pendant la Fête** (local, visuel seulement, aucun chiffre) : une **descente aux flambeaux** sur la piste principale (rappel de la compétence EVE-13 si elle est déjà prise), des lanternes au départ du télésiège d'Émile, et, si le village est ouvert, la Grand-Rue en fête.
+- **Ce que l'histoire ajoute pendant la Fête** (local, visuel seulement, aucun chiffre) : une **descente aux flambeaux** sur la piste principale (rappel de la compétence EVE-13 si elle est déjà prise), des lanternes au départ du télésiège de Steve, et, si le village est ouvert, la Grand-Rue en fête.
 - **Marcel** reste près du joueur pendant **toute** la soirée (au pied des pistes, ou sur la ligne du bas). **Aucune Lueur cette nuit-là.**
-- **Prime** : aucune prime nouvelle fixée ici (proposition §8). **Trouvaille d'Émile** à la réussite.
+- **Prime** : aucune prime nouvelle fixée ici (proposition §8). **Trouvaille de Steve** à la réussite.
 - **Récompense sans argent** : **4e morceau de carte** ; la carte est **assemblée**.
 
 **Au lancement de la Fête**
@@ -130,7 +130,7 @@ Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, D11, D1, `docs/design/PHASE4_A
 > **Texte à l'écran** : La carte est complète. Le chemin du flocon finit ici… mais où, exactement ?
 
 **Lina**
-> **Lina** : Émile disait que ce papier menait « là où la montagne garde son cœur ».
+> **Lina** : Steve disait que ce papier menait « là où la montagne garde son cœur ».
 > Moi, je n'y suis jamais allée. Toi, tu iras. Et si tu as besoin d'une dameuse, tu sais où me trouver !
 
 **Marcel**
@@ -141,7 +141,7 @@ Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, D11, D1, `docs/design/PHASE4_A
 
 **« Et toi, qu'en penses-tu ? »**
 > **Où mène la carte complète ?**
-> - Au trésor d'Émile
+> - Au trésor de Steve
 > - À l'endroit où brille la Lueur bleue
 > - À un secret que Darmont cherche aussi
 > - Je ne sais pas encore…
@@ -158,7 +158,7 @@ Réponse rappelée au chapitre 8.
 ### Mission 7.4 — « La vallée de Lina » (rangée jusqu'à la nouvelle vallée) [Audit : ouverture d'une nouvelle vallée]
 - **Statut** : écrite pour mémoire ; **absente du journal en V1**.
 - **Déclencheur** : la nouvelle vallée existe dans le jeu (contenu après la V1, à spécifier par l'économie) et mission 7.3 réussie.
-- **But** : ouvrir la nouvelle vallée avec l'aide de Lina, qui connaît le chemin (elle y damait l'ancien domaine d'Émile).
+- **But** : ouvrir la nouvelle vallée avec l'aide de Lina, qui connaît le chemin (elle y damait l'ancien domaine de Steve).
 - **Condition** : le palier « nouvelle vallée » du tycoon (sa règle et son prix : économie).
 > **Lina** : De l'autre côté de la crête, il y a une vallée que plus personne ne damait. Marmotte connaît le chemin par cœur.
 > On l'ouvre ensemble ? Toi, tu construis. Moi, je fais la neige !
@@ -169,17 +169,17 @@ Réponse rappelée au chapitre 8.
 ### Mission secrète 7.S — « Le garage de Marmotte » (facultative)
 - **Durée** : 5 à 10 min.
 - **Déclencheur** : mission 7.1 réussie.
-- **Condition** : trouver le **vieux garage des dameuses d'Émile**, dans la forêt au bord du 2e couloir (porte de bois, toit couvert de neige ; accessoire du décor, hors des emplacements), et s'en approcher à 8 m. **Position (v1.2, proposée par l'Art)** : x de −187 à −173, z de 39 à 51 m, à ≈ 23 m du bord du 2e couloir et ≈ 50 m de la ligne du télésiège d'Émile ; point fixe de tous les plans d'Émile (`MODELES_STATION.md` §2.3). Indice de Lina : « Mon vieux garage ? Dans la forêt, près du télésiège d'Émile. Cherche la porte qui grince. »
-- **Prime** : aucune prime nouvelle. **Trouvaille d'Émile**.
+- **Condition** : trouver le **vieux garage des dameuses de Steve**, dans la forêt au bord du 2e couloir (porte de bois, toit couvert de neige ; accessoire du décor, hors des emplacements), et s'en approcher à 8 m. **Position (v1.2, proposée par l'Art)** : x de −187 à −173, z de 39 à 51 m, à ≈ 23 m du bord du 2e couloir et ≈ 50 m de la ligne du télésiège de Steve ; point fixe de tous les plans de Steve (`MODELES_STATION.md` §2.3). Indice de Lina : « Mon vieux garage ? Dans la forêt, près du télésiège de Steve. Cherche la porte qui grince. »
+- **Prime** : aucune prime nouvelle. **Trouvaille de Steve**.
 > **Texte à l'écran** : Sur le mur du garage, des dizaines de dessins de dameuses… signés « Lina, 20 ans ».
 
-**Journal** — *Après* : « Dans la forêt, le vieux garage où Lina rangeait Marmotte, du temps d'Émile. Ses dessins sont encore sur le mur. »
+**Journal** — *Après* : « Dans la forêt, le vieux garage où Lina rangeait Marmotte, du temps de Steve. Ses dessins sont encore sur le mur. »
 
 ### Mission secondaire 7.A — « Les leçons de Lina » (facultative, après le chapitre)
 - **Durée** : 5 à 10 min.
 - **Déclencheur** : chapitre 7 fini.
 - **Condition** : une session de damage de nuit où une piste choisie par Lina atteint la **qualité maximale** (seuil : économie).
-- **Prime** : aucune prime nouvelle. **Trouvaille d'Émile**.
+- **Prime** : aucune prime nouvelle. **Trouvaille de Steve**.
 > **Lina** : Une piste parfaite, c'est une piste où on n'entend que le vent. Montre-moi ça sur la {nom de la piste} !
 
 ---
@@ -198,7 +198,7 @@ Contraintes : caméra près du relief (≤ 280 studs, ici ≤ 120), cibles à mo
 | A3 | 5 | Plan vers le haut de la piste | Deux **phares** percent la nuit tout en haut ; une silhouette de dameuse apparaît | Moteur lointain qui gronde | — | — |
 | A4 | 7 | **Coup** : la caméra recule devant la dameuse qui descend ; elle pivote et s'arrête de côté devant la foule dans une **pluie de neige** (**Ralenti** sur la gerbe, retour de temps) | Marmotte, phares, gerbe de neige qui scintille dans les lumières | Moteur, chenilles, « fshhh » de neige ; retour de temps sur un coup de klaxon joyeux | — | — |
 | A5 | 6 | Plan moyen sur la portière | Lina saute de la cabine, siffle, lève les bras | Sifflet admiratif | Lina : « Yes ! Ça, c'est une nuit ! » | Lina: "Yes! Now THAT's a night!" |
-| A6 | 9 | Gros plan sur les mains : **poignée de main** ; Lina glisse un papier plié dans la main du personnage | Le papier : un coin de carte, encre bleue | Musique qui se pose | Lina : « Le dernier morceau. Émile m'avait dit : “Pour celui qui rallumera les nuits.” » | Lina: "The last piece. Émile told me: 'For whoever lights up the nights again.'" |
+| A6 | 9 | Gros plan sur les mains : **poignée de main** ; Lina glisse un papier plié dans la main du personnage | Le papier : un coin de carte, encre bleue | Musique qui se pose | Lina : « Le dernier morceau. Steve m'avait dit : “Pour celui qui rallumera les nuits.” » | Lina: "The last piece. Steve told me: 'For whoever lights up the nights again.'" |
 | A7 | 8 | **V1** : vol bas le long des pistes illuminées, du pied à la gare du haut (près du relief, ≤ 120 studs). **Après la V1** : survol de la nouvelle vallée (audit) | Toute la station en fête, Marmotte qui repart en clignotant des phares (lentement) | Musique (aucune voix) | — | — |
 | A8 | 3 | Retour derrière le personnage, Lina et Marcel à côté (si les modèles existent) | — | Accord final | « Fin du chapitre 7 — La nouvelle vallée » | "End of Chapter 7 — The New Valley" |
 
@@ -206,11 +206,11 @@ Contraintes : caméra près du relief (≤ 280 studs, ici ≤ 120), cibles à mo
 
 **Version courte (≈ 14 s)** : A4 (4 s) → A5 (3 s) → A6 (5 s) → A8 (2 s).
 **Mouvements réduits** : A4 en plan fixe (la dameuse entre dans le cadre et s'arrête) ; A7 en deux plans fixes reliés par un fondu ; gerbe de neige à 40 %.
-**Désactivée** : pas de caméra ; Marmotte s'arrête au pied des pistes (figurant) ; les répliques de Lina en boîte de dialogue ; le papier en insert fixe ; puis la carte. Résumé : « En pleine fête, Lina a surgi en dameuse dans une pluie de neige. Elle t'a serré la main et t'a donné le dernier morceau de carte d'Émile. »
+**Désactivée** : pas de caméra ; Marmotte s'arrête au pied des pistes (figurant) ; les répliques de Lina en boîte de dialogue ; le papier en insert fixe ; puis la carte. Résumé : « En pleine fête, Lina a surgi en dameuse dans une pluie de neige. Elle t'a serré la main et t'a donné le dernier morceau de carte de Steve. »
 
 ---
 
-## 6. Trouvailles d'Émile du chapitre 7
+## 6. Trouvailles de Steve du chapitre 7
 
 | Mission | Lieu | Texte de lieu |
 |---|---|---|
@@ -227,7 +227,7 @@ Contraintes : caméra près du relief (≤ 280 studs, ici ≤ 120), cibles à mo
 - **La destination** de la carte (chapitre 8) : aucun mot, aucun nom ; « là où la montagne garde son cœur » reste une image.
 - Les mots « **grotte** » (chapitre 8) et « **cristal** » (chapitre 9).
 - **Marcel et la Lueur** (chapitre 8) : on souligne sa présence, jamais le lien.
-- **Les raquettes d'Émile** (chapitre 9).
+- **Les raquettes de Steve** (chapitre 9).
 - Noms neutres : `Ch07_Groomer2`, `Ch07_Lina`, `MapPiece4`, `Ch07_GrandNight` ; jamais `NoGlowTonight` ni `MarcelStays`.
 
 ---
@@ -237,7 +237,7 @@ Contraintes : caméra près du relief (≤ 280 studs, ici ≤ 120), cibles à mo
 **Game & Economy**
 - **Q-A** : la nouvelle vallée est-elle prévue après la V1 ? Si oui, son palier ouvrira la mission 7.4.
 - Seuil de qualité de damage pour 7.2 et 7.A (système d'usure existant).
-- Cible de clients pendant la Fête de 7.3 (toujours atteignable sans farmer) ; prime de « la grande nuit » : oui ou non ? Par défaut **aucune**, seulement la trouvaille d'Émile (la Fête rapporte déjà ×2).
+- Cible de clients pendant la Fête de 7.3 (toujours atteignable sans farmer) ; prime de « la grande nuit » : oui ou non ? Par défaut **aucune**, seulement la trouvaille de Steve (la Fête rapporte déjà ×2).
 - Vérifier que l'**éclairage nocturne** est atteignable avec les revenus des clients au moment du chapitre 7 (D13).
 
 **Lead Luau** : ouverture du chapitre (V1 : éclairage nocturne acheté + chapitre 6 fini) ; figurant Marmotte et Lina, de nuit, local ; condition de 7.2 lue sur l'état des pistes après une session de damage ; condition de 7.3 (nuit + éclairage + Fête lancée + clients comptés pendant la Fête) ; **aucune Lueur pendant la nuit de 7.3** ; descente aux flambeaux et lanternes locales ; cinématique `Alliance` (doublée), plan A7 en deux versions ; carte assemblée (4 morceaux) ; garage de 7.S (décor fixe dans la forêt du 2e couloir : x −187 à −173, z 39 à 51 m ; il est sur le flanc de la crête gauche, x < −165 : vérifier qu'il repose à plat, sans flotter ni s'enfoncer, et que la porte est joignable au stick).

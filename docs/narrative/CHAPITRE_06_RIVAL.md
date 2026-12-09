@@ -18,7 +18,7 @@ Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, D11 (l'argent vient des client
 
 **Durée** : ≈ 45 min à 1 h 15 (trois manches de 5 à 15 min, entre lesquelles le joueur joue librement).
 
-**Argent** : la mission 6.1 suit l'objectif existant `BuildHotel` (sa prime, selon la règle d'économie, est versée par le système d'objectifs au moment où l'hôtel ouvre le chapitre). Chaque mission se termine par une **trouvaille d'Émile**. Une éventuelle **prime de victoire** par manche n'est **pas** fixée ici : c'est une proposition au game-economy-designer (§8).
+**Argent** : la mission 6.1 suit l'objectif existant `BuildHotel` (sa prime, selon la règle d'économie, est versée par le système d'objectifs au moment où l'hôtel ouvre le chapitre). Chaque mission se termine par une **trouvaille de Steve**. Une éventuelle **prime de victoire** par manche n'est **pas** fixée ici : c'est une proposition au game-economy-designer (§8).
 
 ---
 
@@ -50,7 +50,7 @@ Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, D11 (l'argent vient des client
 - **But** : découvrir qui veut racheter la station, et lui répondre.
 - **Déclencheur d'ouverture** : ouverture du chapitre 6 (hôtel construit, objectif `BuildHotel`, et chapitre 5 fini).
 - **Condition de réussite** : dialogue des lettres affiché ou passé ; cinématique n° 5 jouée, passée ou désactivée ; **réponse à Victor** choisie (les deux réponses refusent, seul le ton change).
-- **Prime** : aucune prime nouvelle (la prime de `BuildHotel` est déjà versée par le système d'objectifs). **Trouvaille d'Émile** à la réussite.
+- **Prime** : aucune prime nouvelle (la prime de `BuildHotel` est déjà versée par le système d'objectifs). **Trouvaille de Steve** à la réussite.
 
 **Étape a — Les lettres** (au premier moment calme après l'ouverture du chapitre)
 > **Marcel** : Un hôtel ! Maintenant, ta station se voit de loin. Hum… trop loin, peut-être.
@@ -84,12 +84,12 @@ Puis, à la nuit suivante (ou tout de suite si c'est déjà la nuit) : les lumi�
 
 ### Mission 6.2 — « Le défi Darmont » (trois manches)
 - **Durée visée** : 5 à 15 min **par manche** ; entre deux manches, le joueur joue librement.
-- **But** : montrer que la station d'Émile est la meilleure de la vallée.
+- **But** : montrer que la station de Steve est la meilleure de la vallée.
 - **Déclencheur d'ouverture** : mission 6.1 réussie. Une **grande affiche** de Darmont Resorts apparaît (local) : près de la porte du village si le village est ouvert, sinon à l'entrée des visiteurs de la station. Elle affiche **le chiffre de Darmont** pour la manche en cours.
 - **Ordre** : les trois manches s'ouvrent une par une (la suivante quand la précédente est gagnée).
 - **Le chiffre de Darmont** : fixé par le **serveur** au début de chaque manche, d'après la station **du joueur** (règle et valeurs : game-economy-designer, §8), pour qu'il soit **toujours battable** en jouant normalement, sans farmer. Il ne monte jamais pendant une manche.
 - **Si le joueur ne gagne pas** : rien ne se passe ; Victor change seulement une phrase sur l'affiche, et la manche recommence tout de suite. **Aucun client volé, aucune perte d'argent, de réputation ou de note.** La station d'en face est un décor.
-- **Prime** : **trouvaille d'Émile** à chaque manche gagnée (trois missions, donc trois trouvailles). Prime de victoire : proposition à l'économie (§8), rien de fixé.
+- **Prime** : **trouvaille de Steve** à chaque manche gagnée (trois missions, donc trois trouvailles). Prime de victoire : proposition à l'économie (§8), rien de fixé.
 
 | Manche | Objectif affiché (une ligne) | Condition (état lu par le serveur) | Victor sur l'affiche (avant → après) |
 |---|---|---|---|
@@ -100,13 +100,13 @@ Puis, à la nuit suivante (ou tout de suite si c'est déjà la nuit) : les lumi�
 **Répliques** (au prochain moment calme après chaque manche gagnée)
 - Manche 1 : **Marcel** : « Ta station est plus aimée que la sienne ! Les gens d'ici ne se trompent pas. »
 - Manche 2 : **Léa** (ou Marcel) : « Le guichet n'a jamais vu autant de monde ! Il paraît que chez Darmont, ils attendent encore. »
-- Manche 3 : **Marcel** : « Quelle fête ! Émile aurait dansé. Hum… moi aussi, un peu. »
+- Manche 3 : **Marcel** : « Quelle fête ! Steve aurait dansé. Hum… moi aussi, un peu. »
 
 **Si le joueur n'a pas de Fête en stock pour la manche 3** : Marcel le dit une fois (« Une Fête, ça se garde pour les grands soirs. Le cadeau du jour en donne parfois. ») ; la manche attend, sans pression. *(À vérifier par l'économie : un joueur doit pouvoir obtenir une Fête en jouant, sans Robux, dans un délai raisonnable.)*
 
 **Journal de quêtes**
-- *Avant* : « Darmont a affiché ses chiffres sur une grande affiche. Montre-lui ce que vaut la station d'Émile : la réputation, les clients, la fête. »
-- *Après* : « Trois manches, trois victoires ! La station d'Émile est plus aimée, plus fréquentée et plus joyeuse que celle de Darmont. Victor a annoncé qu'il viendrait en personne. »
+- *Avant* : « Darmont a affiché ses chiffres sur une grande affiche. Montre-lui ce que vaut la station de Steve : la réputation, les clients, la fête. »
+- *Après* : « Trois manches, trois victoires ! La station de Steve est plus aimée, plus fréquentée et plus joyeuse que celle de Darmont. Victor a annoncé qu'il viendrait en personne. »
 
 ---
 
@@ -115,7 +115,7 @@ Puis, à la nuit suivante (ou tout de suite si c'est déjà la nuit) : les lumi�
 - **But** : recevoir la visite de Victor… et comprendre qui il est.
 - **Déclencheur d'ouverture** : mission 6.2 réussie. Victor attend **devant l'affiche** (figurant local, lunettes noires, long manteau).
 - **Condition de réussite** : parler à Victor (proximité 6 m) ; cinématique « La montre » jouée, passée ou désactivée ; dialogue de Marcel affiché ou passé. Question facultative.
-- **Prime** : aucune prime nouvelle. **Trouvaille d'Émile** à la réussite.
+- **Prime** : aucune prime nouvelle. **Trouvaille de Steve** à la réussite.
 
 **Victor** (avant la cinématique)
 > **Victor** : Bravo. Vraiment. Vous ressemblez à votre grand-père : têtu comme une montagne.
@@ -127,19 +127,19 @@ Puis la cinématique « La montre » (§6).
 > **Victor** : Mon père disait que le sommet de cette montagne valait plus que toutes mes stations réunies.
 > Je n'ai jamais compris pourquoi. Mais je compte bien le découvrir. Bonne soirée, {joueur}.
 
-**Texte à l'écran** (bannière, 4 s) : La montre de Victor… c'est la même que sur la photo d'Émile !
+**Texte à l'écran** (bannière, 4 s) : La montre de Victor… c'est la même que sur la photo de Steve !
 
 **Marcel** (au prochain moment calme)
 > **Marcel** : Le père de Victor… Hum. Oui. Il est venu ici, la veille de la fermeture.
 > Il y a des choses que ton grand-père voulait te dire lui-même. Continue de suivre son chemin.
 
-*Marcel ne ment pas : il confirme ce que le joueur a compris, et ne dit pas pourquoi Émile a fermé (chapitre 9).*
+*Marcel ne ment pas : il confirme ce que le joueur a compris, et ne dit pas pourquoi Steve a fermé (chapitre 9).*
 
 **Révélation** : le journal remplace « l'homme en costume » par « **le père de Victor Darmont** » sous la photo. La 3e grande question reçoit une **réponse partielle** : « Le père de Victor voulait quelque chose, au sommet. » (réponse complète au chapitre 9). Rappel de la théorie du chapitre 3 : « Au chapitre 3, tu pensais que l'homme de la photo était… ».
 
 **« Et toi, qu'en penses-tu ? »**
 > **Que voulait vraiment le père de Victor ?**
-> - La station d'Émile
+> - La station de Steve
 > - Quelque chose de caché au sommet
 > - La Lueur bleue
 > - Je ne sais pas encore…
@@ -157,7 +157,7 @@ Réponse rappelée au chapitre 9.
 - **Déclencheur** : mission 6.1 réussie ; la nuit.
 - **Condition** : être, **de nuit**, sur un point haut de sa vallée qui regarde l'horizon (gare du haut, cabane dans les arbres, belvédère du grand chalet s'il existe), et y rester 10 s (lu par le serveur : position et heure du jour).
 - **Ce qu'on voit** (local) : une **petite lumière** part de la station d'en face, glisse vers le massif, et disparaît derrière une crête. Un bourdonnement très lointain.
-- **Prime** : aucune prime nouvelle. **Trouvaille d'Émile**.
+- **Prime** : aucune prime nouvelle. **Trouvaille de Steve**.
 > **Texte à l'écran** : Une motoneige quitte la station d'en face… vers le sommet. Comme les traces du rocher fendu.
 
 **Journal** — *Après* : « De nuit, une motoneige est partie de la station de Darmont vers le sommet. Les traces du rocher fendu, c'était donc lui. »
@@ -207,15 +207,15 @@ Contraintes : caméra près du sol (≤ 40 studs ici), aucun plan vu du ciel ; l
 
 **Version courte (≈ 8 s)** : W1 (2 s) → W3 (4 s) → W5 (2 s).
 **Mouvements réduits** : pas de ralenti ; fondu plus long entre W2 et W3.
-**Désactivée** : insert fixe des deux montres côte à côte (photo et Victor), avec « La même montre… » ; puis Victor et Marcel. Résumé : « Victor a ouvert sa montre de gousset. La même chaîne brillait sur la photo d'Émile : l'homme en costume était son père. »
+**Désactivée** : insert fixe des deux montres côte à côte (photo et Victor), avec « La même montre… » ; puis Victor et Marcel. Résumé : « Victor a ouvert sa montre de gousset. La même chaîne brillait sur la photo de Steve : l'homme en costume était son père. »
 
 ---
 
-## 7. Trouvailles d'Émile du chapitre 6
+## 7. Trouvailles de Steve du chapitre 6
 
 | Mission | Lieu | Texte de lieu |
 |---|---|---|
-| 6.1 | Dans le paquet de lettres de Darmont | « Elle était cachée au milieu des lettres de Darmont. Émile, lui, l'avait écrite à la main. » |
+| 6.1 | Dans le paquet de lettres de Darmont | « Elle était cachée au milieu des lettres de Darmont. Steve, lui, l'avait écrite à la main. » |
 | 6.2 (manche 1) | Sous le paillasson de l'hôtel | « Elle t'attendait sous le paillasson de l'hôtel. » |
 | 6.2 (manche 2) | Dans le tiroir-caisse du guichet | « Elle était au fond du tiroir-caisse. » |
 | 6.2 (manche 3) | Accrochée à une guirlande de la Fête | « Elle pendait à une guirlande de la Fête. » |
@@ -230,7 +230,7 @@ Contraintes : caméra près du sol (≤ 40 studs ici), aucun plan vu du ciel ; l
 
 **Game & Economy** (aucune valeur fixée ici)
 - **Cibles des trois manches** : règle à écrire pour qu'elles soient battables en jouant normalement, sans farmer, à partir de la station **du joueur** (proposition de principe : un peu au-dessus de sa moyenne récente, jamais au-dessus de ce que sa station peut faire). Réputation : valeur ; clients : sur 10 min ; Fête : clients pendant une Fête.
-- **Prime de victoire** par manche : oui ou non ? Si oui, montant selon D11 et la marge des primes. Par défaut : **aucune**, seulement les trouvailles d'Émile.
+- **Prime de victoire** par manche : oui ou non ? Si oui, montant selon D11 et la marge des primes. Par défaut : **aucune**, seulement les trouvailles de Steve.
 - **Accès à une Fête** pour la manche 3 sans Robux (cadeau du jour, arbre « Événements et Fête ») : délai attendu au moment du chapitre 6.
 
 **Lead Luau** : ouverture du chapitre à « hôtel construit + chapitre 5 fini » ; 3e grande question démasquée (journal) ; cinématique `DarmontArrives` (doublée) et `TheWatch` (sans voix) ; accessoires locaux : hélicoptère, Victor (figurant), affiche (texte variable), lumières de la station d'en face sur l'horizon (local, nuit, chapitre ≥ 6, visibles de loin comme la Lueur) ; manches de 6.2 (état serveur : cible fixée au début, fenêtre de 10 min, Fête lancée et clients comptés) ; point haut de 6.S (zones et heure) ; réponse de 6.1 gardée (1 bit, pour un rappel futur).

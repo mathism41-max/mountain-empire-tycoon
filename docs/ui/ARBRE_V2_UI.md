@@ -41,7 +41,7 @@ Ordre : nom ; branche · rang (« 3 · ◆ Palier », « ★ Signature · Niv. 1
 - Refus (local puis serveur) : un texte par raison (NotLoaded, NotOwner, Locked, Unavailable, Busy, NotReady,
   regroupement du car).
 - Toasts : car en route, Heure de pointe lancée, « Marcel a tiré le levier », fin de l'Heure de pointe, « Nocturne ! »
-  (front montant de `NightSkiing`), cartes « Group » par véhicule (navette, car du week-end, car d'Émile).
+  (front montant de `NightSkiing`), cartes « Group » par véhicule (navette, car du week-end, car de Steve).
 - Files partagées (REM_SA) : petit cartouche « Files : téléski 12 s · télésiège 30 s » si un télésiège existe.
 
 ## 5. À vérifier en jeu (Studio Director)

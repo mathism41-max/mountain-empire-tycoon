@@ -261,7 +261,7 @@ Joueur qui n'achète **rien** (1 h par jour, coffres gratuits seulement, album n
 | De la semaine | Difficile | 5 | 0,80 | 1 coffre du sommet | 3 h 30 cumulées |
 
 - **Revenu de référence** : celui du cadeau du jour (`daily.refCentsPerMin`, moyenne des 5 dernières minutes de station ouverte), **borné entre 20 €/min et 60 € × niveau du joueur** (même enveloppe que la garde earnRate §4 ter) : une Fête lancée juste avant ne double pas la prime. Montant calculé à la réclamation, arrondi à 10 € en dessous.
-- **Pourquoi pas d'argent au jour le jour** (le plan proposait 1 / 2 / 4 min par jour) : la simulation montre que les primes existantes prennent déjà 27,3 % de l'argent gagné (1 h par jour) et 34,8 % (30 min par jour). Avec 1 / 2 / 4 min par jour en plus, la part dépasse 35 % pour tous les rythmes courts et le serveur rognerait les trouvailles d'Émile. Les quêtes du jour récompensent en XP, éclats et coffre : de vraies satisfactions, sans argent.
+- **Pourquoi pas d'argent au jour le jour** (le plan proposait 1 / 2 / 4 min par jour) : la simulation montre que les primes existantes prennent déjà 27,3 % de l'argent gagné (1 h par jour) et 34,8 % (30 min par jour). Avec 1 / 2 / 4 min par jour en plus, la part dépasse 35 % pour tous les rythmes courts et le serveur rognerait les trouvailles de Steve. Les quêtes du jour récompensent en XP, éclats et coffre : de vraies satisfactions, sans argent.
 - **XP des quêtes : confirmée (2026-12-09)**. Source `"Quest"` = **part du niveau en cours** (`XpRules.PercentXp(xpShare, niveau)`, arrondi au-dessus, minimum 1), lue dans `Config/EconomyShop.Quests.Rewards[...].xpShare` (pas d'entrée dans `Xp.Pct`) : jour Facile **0,10**, Moyenne **0,20**, Difficile **0,30** ; semaine Facile **0,30**, Moyenne **0,50**, Difficile **0,80**. Repères de la même échelle (`Config/EconomyProgression.Xp.Pct`) : mission 0,30, fin de chapitre 0,50, étoile 0,50. Une quête du jour Difficile vaut une mission ; aucune quête ne donne un niveau entier. Total : 0,6 niveau par jour + 1,6 par semaine = **9 %** des niveaux gagnés pour 30 min par jour (5 % pour 1 h). Contrôles C6 (≤ 12 %) et C8 (cohérence avec `Xp.Pct`, lue dans la Config).
 - Réclamation automatique au changement de jour ou de semaine (aucune perte) ; plafond D11 : si `StoryRules.BonusCap` est atteint, l'argent de la quête est réduit et la carte le dit (« Plafond des primes atteint : 4 200 € au lieu de 6 000 € ») ; XP et objets restent entiers.
 - Relance gratuite d'une quête du jour par jour (question 3 de QUETES_V2) : aucun effet économique, d'accord.
@@ -285,7 +285,7 @@ Les objectifs du palier P3 (« 6 000 clients et plus ») deviennent gratuits ver
 | QJ05 | F | Dame une piste cette nuit | 1 / 1 / 1 / 1 | | |
 | QJ06 | F | Pose {n} décorations | 3 / 3 / 4 / 4 | | gardées 2 min |
 | QJ07 | F | Lance le Coup de feu | 1 / 1 / 1 / 1 | | 2 demanderait 12 min (recharge 600 s) : trop long pour Facile |
-| QJ08 | F | Chocolat d'Émile dans ta cabane | 1 | | |
+| QJ08 | F | Chocolat de Steve dans ta cabane | 1 | | |
 | QJ09 | F | Améliore ta dameuse | 1 | | |
 | QJ10 | M | Skieurs de nuit | 50 / 60 / 100 / 160 | 12-13 → 6 à 9 | |
 | QJ11 | M | Loue {n} paires de skis | 200 / 250 / 400 / 650 | 12-13 → 6 à 9 | la narration proposait 30 / 60 / 150 : trop facile (2 min) |
@@ -314,7 +314,7 @@ Les objectifs du palier P3 (« 6 000 clients et plus ») deviennent gratuits ver
 | QH02 | **D** | Chocolats | **1 200 / 1 400 / 2 450 / 3 850** | 121-184 → 75 à 93 | **passe en Difficile** (objectifs ×3,5 ; avant : Facile 350 / 400 / 700 / 1 100) pour garder 2 quêtes socle de la semaine en Difficile (voir sous le tableau) |
 | QH03 | F | Dame {n} pistes | 6 / 6 / 8 / 8 | | 3 nuits par heure |
 | QH04 | F | Améliorations | 8 / 10 / 12 / 12 | | s'il reste {n} pastilles |
-| QH05 | F | Chocolat d'Émile {n} jours | 3 | | |
+| QH05 | F | Chocolat de Steve {n} jours | 3 | | |
 | QH06 | M | Lance {n} Fêtes | 2 / 2 / 3 / 3 | | **condition : au moins 3 Fêtes en stock au tirage** (voir sous le tableau) |
 | QH07 | M | Skieurs de nuit | 450 / 500 / 850 / 1 300 | 80-103 → 45 à 63 | |
 | QH08 | M | Argent des clients | k = **100** min | ≈ 100 | la narration proposait 90 |
@@ -395,7 +395,7 @@ Réputation : **aucun effet chiffré** au lancement (la note du Guide ne doit pa
 
 | Point | Valeur proposée |
 |---|---|
-| Arrivée | **fin du chapitre 2** (mission Ch02M3 réussie, scène `SCENE_CH02_SKIS_D_EMILE.md`) : Marcel offre « les skis d'Émile » vers **25 min** (joueur central ; 18 min au plus tôt, ≈ 30 min au plus tard) |
+| Arrivée | **fin du chapitre 2** (mission Ch02M3 réussie, scène `SCENE_CH02_SKIS_D_EMILE.md`) : Marcel offre « les skis de Steve » vers **25 min** (joueur central ; 18 min au plus tôt, ≈ 30 min au plus tard) |
 | Prix | **gratuit** (objet de l'histoire). Le ×2 à pied hors des pistes reste jusqu'à la motoneige (DEC-090) |
 | Avance sur les courses | **88 min (rapide), 93 min (central), 103 min (prudent)** pour apprendre à skier sur ses propres pistes |
 | Vitesse sur neige (studs/s) | plat (pas de patineur) **36** ; croisière en descente **55** ; maximum piste verte ou bleue **70**, rouge ou noire **80** |
@@ -405,7 +405,7 @@ Réputation : **aucun effet chiffré** au lancement (la note du Guide ne doit pa
 - Sur la neige, les skis vont aussi vite que le ×2 (plat 36, soit 90 % de 40) et plus vite en descente (55). Hors neige, le ×2 à pied est gardé (DEC-090).
 - Valeurs pour `Config/Movement` (propriétaire : Lead, déjà reportées au lot G1) ; la scène existe : `docs/narrative/SCENE_CH02_SKIS_D_EMILE.md`.
 
-**Écart avec la narration, tranché le 2026-12-09 : la narration a raison (≈ 25 min).** La v1 de ce document comptait la fin du chapitre 2 vers 36 à 41 min, une hypothèse d'avant DEC-049 / DEC-052 (chapitre 2 calé sur les sections 1 et 2 du télésiège d'Émile, ouvert à la fin du carnet). Recalcul sur le parcours central (`economy_upgrades_sim`) : carnet 12:41 ; sections 1 et 2 achetées à 14:04 et 16:05 ; rumeurs du guichet (2.2) finies 180 s après le carnet ; empreintes + cinématique + scène des skis ≈ 2 min → **18 min au plus tôt** si le joueur y va tout de suite. Le repère de la narration (`CHAPITRE_02_PREMIERS_CLIENTS.md` §1 : ≈ 12:41 → ≈ 25 min) compte le joueur qui construit d'abord ; au plus tard, 2.3 s'ouvre de toute façon avec la section 3 (26:27) → ≈ 30 min. Retenu : **18 / 25 / 30 min** (rapide / central / prudent).
+**Écart avec la narration, tranché le 2026-12-09 : la narration a raison (≈ 25 min).** La v1 de ce document comptait la fin du chapitre 2 vers 36 à 41 min, une hypothèse d'avant DEC-049 / DEC-052 (chapitre 2 calé sur les sections 1 et 2 du télésiège de Steve, ouvert à la fin du carnet). Recalcul sur le parcours central (`economy_upgrades_sim`) : carnet 12:41 ; sections 1 et 2 achetées à 14:04 et 16:05 ; rumeurs du guichet (2.2) finies 180 s après le carnet ; empreintes + cinématique + scène des skis ≈ 2 min → **18 min au plus tôt** si le joueur y va tout de suite. Le repère de la narration (`CHAPITRE_02_PREMIERS_CLIENTS.md` §1 : ≈ 12:41 → ≈ 25 min) compte le joueur qui construit d'abord ; au plus tard, 2.3 s'ouvre de toute façon avec la section 3 (26:27) → ≈ 30 min. Retenu : **18 / 25 / 30 min** (rapide / central / prudent).
 Conséquences : aucune valeur économique ne change (skis gratuits, pas de prime) ; l'avance sur les courses grandit (88 à 103 min au lieu de 70 à 92) ; les skis arrivent avant l'ouverture des quêtes (26 min), sans effet sur elles. Les trouvailles du chapitre 2 tombent avant 25 min (plafond 5 €, GDD §11.3) : la simulation garde ses moments de missions à partir de 28 min (chapitre 3 et suivants), ce qui surestime un peu la part des primes (prudent). Contrôle E4.
 
 ---
@@ -703,7 +703,7 @@ Les façades et les enseignes gardent leurs 12 objets Commun, Rare et Épique et
 Règles :
 - **Aucune conséquence pour la cible** : ni dégât, ni recul, ni ralentissement, ni chute, ni perte d'argent ou d'objet, ni écran masqué. Seul effet : une petite gerbe de neige sur l'avatar, visible de tous, et un son.
 - **Ne pas être visé** : réglage dans les Paramètres « Les boules de neige peuvent me toucher » : Tout le monde / Amis seulement / Personne, **par défaut « Amis seulement »** (à confirmer par ui-ux). Une boule qui ne peut pas toucher un joueur le traverse.
-- **Zones sans boules** (le lancer y est grisé) : intérieurs et comptoirs, files des remontées, mode construction, cinématiques et dialogues, **course en cours** (du départ à l'arrivée, pour tous les joueurs : courses équitables), personnages de l'histoire (Émile, Marcel, Léa : la boule fond avant de les toucher).
+- **Zones sans boules** (le lancer y est grisé) : intérieurs et comptoirs, files des remontées, mode construction, cinématiques et dialogues, **course en cours** (du départ à l'arrivée, pour tous les joueurs : courses équitables), personnages de l'histoire (Steve, Marcel, Léa : la boule fond avant de les toucher).
 - **Seul aussi, c'est amusant** (D1) : les grands sapins lâchent la neige de leurs branches, le chapeau des bonshommes de neige saute puis revient, les visiteurs touchés se secouent en riant (au plus une réaction par visiteur toutes les 10 s, **aucun effet sur leur satisfaction** ni sur la recette). Rien n'est sauvegardé.
 - **Cadence fixée par le serveur** : main 1 boule par seconde ; lanceurs 1 tir (ou 1 rafale) toutes les 1,5 s ; au plus 40 boules par minute et 6 boules en vol par joueur, 60 par serveur ; au-delà, refus silencieux. Le client envoie une intention (origine, direction), jamais un joueur touché : le serveur vérifie la cadence, l'origine (près du joueur) et la zone, et décide des touches.
 - **Règles Roblox** : un jouet de neige, pas une arme (forme de jouet en bois et laiton, aucun canon, aucun viseur, aucun mot comme « fusil » ou « tuer »), aucun gain, aucun classement de touches.
@@ -1021,7 +1021,7 @@ Apparence seulement (sauf le lagopède, point 15). 14 objets de mobilier, façad
 | Auberge à l'enseigne | `InnGoldSign` | Façade (enseigne) | modélisée ; enseigne de fer, fixe | – | `Facade` |
 | Pin's flocon **(idée nouvelle)** | `PinFlake` | Petit plaisir | pin's émaillé sur la veste | – | – |
 | Pin's chamois **(idée nouvelle)** | `PinChamois` | Petit plaisir | idem | – | – |
-| Pin's du télésiège d'Émile **(idée nouvelle)** | `PinChairlift` | Petit plaisir | idem | – | – |
+| Pin's du télésiège de Steve **(idée nouvelle)** | `PinChairlift` | Petit plaisir | idem | – | – |
 | Pin's edelweiss **(idée nouvelle)** | `PinEdelweiss` | Petit plaisir | idem | – | – |
 | Autocollant « Sommet » **(idée nouvelle)** | `StickerPeak` | Petit plaisir | autocollant de casque (et sur la glisse) | – | – |
 | Autocollant « Dameuse » **(idée nouvelle)** | `StickerGroomer` | Petit plaisir | idem | – | – |
@@ -1201,8 +1201,8 @@ Tirés par le serveur **après** l'objet, à chaque ouverture, et **affichés av
 ### 17.9 Les objets secrets et la boussole
 Objets secrets : hors coffres de rareté, ni vitrine, ni atelier, ni éclats, ni échange. Apparence au niveau Divine au moins. Chacun ne s'obtient qu'une fois.
 
-#### 17.9.1 Lanterne d'Émile (`SecretLantern`)
-- Dès qu'on l'obtient, une **quête en 3 étapes** s'ouvre (textes : narrative-designer) : (1) allumer la lanterne aux vestiges de la station d'Émile ; (2) trouver les **4 gravures**, toutes à moins de 60 studs des vestiges, **invisibles sans la lanterne allumée** (visibles à 15 studs d'elle) ; la flamme change de couleur quand on approche ; (3) les 4 gravures ouvrent la **cache secrète** sous l'ancien guichet : **1 coffre de l'aurore** (le plus rare, point 16) et une page du journal.
+#### 17.9.1 Lanterne de Steve (`SecretLantern`)
+- Dès qu'on l'obtient, une **quête en 3 étapes** s'ouvre (textes : narrative-designer) : (1) allumer la lanterne aux vestiges de la station de Steve ; (2) trouver les **4 gravures**, toutes à moins de 60 studs des vestiges, **invisibles sans la lanterne allumée** (visibles à 15 studs d'elle) ; la flamme change de couleur quand on approche ; (3) les 4 gravures ouvrent la **cache secrète** sous l'ancien guichet : **1 coffre de l'aurore** (le plus rare, point 16) et une page du journal.
 - **Une seule fois** par joueur. Durée visée : 8 à 12 min. Le renard ne montre pas les gravures.
 - Ensuite, la lanterne reste un objet à utiliser : lumière chaude de 20 studs, et elle rallume les gravures (souvenir).
 - Effet sur la collection : 1 coffre de l'aurore une fois, négligeable.
@@ -1278,7 +1278,7 @@ Hypothèses à confirmer en Play ou par les mesures : 63 coffres de l'aurore par
 ### 17.15 Planches de référence pour l'Art (noms exacts ; numéros à confirmer par l'Art)
 - **183a Compagnons** : Lagopède des neiges (`PalPtarmigan`), Lagopède moucheté (`PalPtarmiganGry`), Marmotte (`PalMarmot`), Marmotte au bonnet tricoté (`PalMarmotBeanie`), Chouette harfang (`PalOwlSnowy`), Chouette à la lanterne (`PalOwlLantern`), Renard au collier d'or (`PalFoxGold`), Chamois de braise (`PalChamoisEmber`), Esprit de l'aurore (`PalAuroraSpirit`). Base : animaux de la planche 163.
 - **183b Glisse** : Luge en bois (`RideSledWood`), Luge à patins rouges (`RideSledRed`), Snowboard de pin (`RideBoardPine`), Snowboard gravé (`RideBoardCarved`), Skis à la feuille d'or (`SkisGoldLeaf`, modélisés), Skis ivoire et or (`SkisIvoryGold`, modélisés), Traîneau à chiens (`RideDogSled`), Motoneige de l'aurore (`SnowmobileAurora`).
-- **183c Objets à utiliser et objets secrets** : Thermos (`GadgetThermos`), Pelle à igloo (`GadgetShovel`), Appareil photo (`GadgetCamera`), Clarine (`GadgetCowbell`), Lanterne volante (`GadgetSkyLantern`), Cor des Alpes doré (`HornGold`), Torche des flambeaux (`GadgetTorch`), Boussole des sommets (`GadgetCompass`), Baguette d'aurore (`GadgetAuroraWand`) ; Lanterne d'Émile (`SecretLantern`), Boule à neige de la vallée (`SecretSnowGlobe`), Clé de glace (`SecretIceKey`). Les lance-boules restent sur la planche 182g.
+- **183c Objets à utiliser et objets secrets** : Thermos (`GadgetThermos`), Pelle à igloo (`GadgetShovel`), Appareil photo (`GadgetCamera`), Clarine (`GadgetCowbell`), Lanterne volante (`GadgetSkyLantern`), Cor des Alpes doré (`HornGold`), Torche des flambeaux (`GadgetTorch`), Boussole des sommets (`GadgetCompass`), Baguette d'aurore (`GadgetAuroraWand`) ; Lanterne de Steve (`SecretLantern`), Boule à neige de la vallée (`SecretSnowGlobe`), Clé de glace (`SecretIceKey`). Les lance-boules restent sur la planche 182g.
 - **183d Monuments** : Statue d'or du chamois (`StatueChamois`), Horloge aux automates (`ClockAutomaton`), Grand sapin à l'étoile d'or (`FirGoldStar`, modélisé), Carrousel de chevaux de bois (`Carousel`), Montgolfière captive (`Montgolfiere`), Grand brasero (`BrazierSummit`), Forge de braise (`ForgeEmber`), Grande roue des neiges (`SnowWheel`), Flèche de l'aurore (`AuroraSpire`) ; Limited : Traîneau de la nuit de Noël (`LtdNoelSleigh`), Char du carnaval (`LtdCarnivalFloat`).
 - **183e Tenues** : Rare : bonnets (`BeaniePompom`, `BeanieNordic`, `BeanieEarflap`), écharpes (`ScarfStripe`, `ScarfTartan`), moufles (`MittensKnit`, `MittensLeather`), lunettes (`GogglesRetro`, `GogglesAmber`) ; Épique : Chapka (`HatFur`, modélisée), Sac de guide (`PackGuide`), Sac aux raquettes (`PackSnowshoe`), Sac au piolet (`PackIceAxe`) ; Légendaire : Manteau de guide 1960 (`CoatLoden`), Chapeau tyrolien (`HatTyrol`) ; Mythique : Couronne des cimes (`CrownRockCrystal`), Bottes de braise (`BootsEmber`) ; Divine : Cape de l'aurore (`CapeAurora`) ; Limited : Masque du carnaval (`LtdCarnivalMask`).
 - **183f Communs** : Banc de fonte, Lampadaire à couronne, Borne-lanterne, Guirlandes d'étoiles, Transat au plaid, Parasol à rayures, Drapeau brodé, Arche aux lanternes, Râtelier aux skis peints, Sapin enrubanné, 4 façades ; 4 pin's et 4 autocollants (ids au §17.4.1).

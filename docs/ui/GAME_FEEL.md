@@ -168,6 +168,6 @@ Fusion du TweenUtils de Gemini V2 (`docs/gemini/PLAN_INTEGRATION_V2.md` §1). R�
 
 Non repris de Gemini : `FormaterCentimes` (doublon de `Format.Money`), `Pop` (2e UIScale qui écraserait l'échelle PS5 : le pop reste celui de Feedback), `Shake` (écrivait Position : la secousse reste la rotation de Feedback). Tables fortes nettoyées à la fin, à l'annulation et sur `Destroying` (jamais de clés faibles sur des Instances, revue QA m4).
 
-**Calme** (rien ne bouge, valeur finale tout de suite) : « Réduire les mouvements » de Roblox, OU Confort « réduire les secousses », OU effets d'action « Désactivés ». Le style Carnet d'Émile (DEC-076) ne change pas : même billet vert, mêmes sons (le billet de l'achat est muet, le son reste celui de « Purchase »).
+**Calme** (rien ne bouge, valeur finale tout de suite) : « Réduire les mouvements » de Roblox, OU Confort « réduire les secousses », OU effets d'action « Désactivés ». Le style Carnet de Steve (DEC-076) ne change pas : même billet vert, mêmes sons (le billet de l'achat est muet, le son reste celui de « Purchase »).
 
 Test en Play : acheter une plaque à l'écran (billet du solde vers la plaque, solde qui descend en défilant), servir au guichet (pièce vers le solde, solde qui monte), puis activer « Réduire les mouvements » : plus de vol, solde direct.

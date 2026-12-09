@@ -1,14 +1,14 @@
 # Construction encadrée : des emplacements au choix (DEC-048, tâche B6)
 
 Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (contrats, gabarit), ui-ux (menu), art-blender-artist (repères au sol) · Dernière mise à jour : 2026-12-07 · Statut : **retenue par le Studio Director (DEC-051, 2026-12-07)** ; points du §8 tranchés (vestige du télésiège à x ≈ −125, une seule ligne par remontée jusqu'à l'alpha, plan K3, pas de café neuf) ; reporté dans le GDD v1.5 ; **grand chalet du sommet avancé avant l'alpha** (DEC-057, spec validée DEC-059, mis à jour le 2026-12-07)
-Cadre : DEC-048 (emplacements au choix ; pistes en tracé libre par points de contrôle ; petit décor libre dans une zone ; « tout au maximum simplifié et extrêmement intuitif »), DEC-040 à DEC-047, DEC-049 (carnet d'Émile, plan K3), DEC-050 (plaques carrées), D1, D2, D6, D11, DEC-011 (même relief pour les 6 vallées), DEC-018, DEC-020.
+Cadre : DEC-048 (emplacements au choix ; pistes en tracé libre par points de contrôle ; petit décor libre dans une zone ; « tout au maximum simplifié et extrêmement intuitif »), DEC-040 à DEC-047, DEC-049 (carnet de Steve, plan K3), DEC-050 (plaques carrées), D1, D2, D6, D11, DEC-011 (même relief pour les 6 vallées), DEC-018, DEC-020.
 Contrôle : `py -I -X utf8 tools/validation/economy_construction_spots_check.py` (**exécuté le 2026-12-07 : 53 contrôles, puis 57 une fois les emplacements lus dans la Config, tous passent**). Aucun prix ne change : `economy_progression_check.py` relancé, **39 puis 44 contrôles, tous passent** (§5.4) ; petits endroits : `economy_small_spots_sim.py`, **6 contrôles** (§5.5).
 
 > **2026-12-09, DEC-098** : remplacée en partie par `MODELES_STATION.md` (v0.1, en conception, à valider par le créateur) : modèles de station au lieu d'un emplacement par bâtiment, décor sur emplacements typés au lieu du décor libre, « changer de modèle » au lieu de « déplacer » et « démolir ». Les emplacements et les contrôles de ce document restent la base des modèles.
 
 ## 0. En bref
 - Les **bâtiments et les chalets** se construisent sur des **emplacements prédéfinis** : 2 à 4 par famille, le joueur en choisit un. Aucune grille, aucune rotation, aucune position envoyée par le client.
-- Les **remontées** suivent des **lignes prédéfinies**. Le téléski et le télésiège d'Émile ont une seule ligne (vestiges, réparés sur place). Les remontées neuves de l'après-alpha auront 2 ou 3 lignes chacune.
+- Les **remontées** suivent des **lignes prédéfinies**. Le téléski et le télésiège de Steve ont une seule ligne (vestiges, réparés sur place). Les remontées neuves de l'après-alpha auront 2 ou 3 lignes chacune.
 - Les **pistes** gardent un tracé libre : **3 tracés proposés** (3 pressions), et « Modifier » pour déplacer leurs virages au stick.
 - Le **petit décor** se pose librement sur le front de neige, sauf sur les emplacements et les allées des skieurs.
 - **Déplacer est gratuit et démolir rembourse** : aucun choix n'est définitif, aucun emplacement ne rapporte plus qu'un autre (le choix est esthétique). Vallée 1 : **432 stations différentes** dès le carnet, **15 552** avec l'alpha. Toutes sont harmonieuses : c'est vérifié par le script pour toutes les combinaisons.
@@ -23,15 +23,15 @@ Contrôle : `py -I -X utf8 tools/validation/economy_construction_spots_check.py`
 ## 2. Moments de déblocage
 | Moment (parcours conseillé, étude v4) | Ce qui s'ouvre | Ce que le joueur voit |
 |---|---|---|
-| 0:00 à 12:41, **Réveil** | **Boutons au sol seulement** (43 plaques, `Config/EconomyProgression.Pads`). Chaque objet acheté se pose à sa **place par défaut** : piste d'Émile (tracé conseillé), téléski (ligne d'Émile), location sur `Rental_A`, buvette (vestige), garage sur `Groomer_A`, décors aux places `Fir1`… du gabarit. | Plaques d'achat, empreintes de la Lueur. **Aucun menu, aucun contour, aucune plaque d'emplacement** : une seule chose à comprendre à la fois. |
-| **12:41, carnet d'Émile** (bouton gratuit `Notebook`) | Menu **Construire** (Triangle). **Bâtir** : petits commerces (4 emplacements), piste de luge (2), et « Déplacer » pour la location (3) et le garage (3). **Pistes** : nouvelle piste (selon sa condition actuelle), retracer. **Décor** : le kit, et les petits plus du Réveil pas encore achetés, au même prix (ARBRE §3.3). | Cinématique K3 (DEC-049) : les contours des emplacements se tracent au sol, par familles ; ils restent visibles 60 s. Les **plaques d'emplacement** apparaissent sur les emplacements libres où l'on peut construire. Icône « [Triangle] Construire » avec la pastille « Nouveau ». |
+| 0:00 à 12:41, **Réveil** | **Boutons au sol seulement** (43 plaques, `Config/EconomyProgression.Pads`). Chaque objet acheté se pose à sa **place par défaut** : piste de Steve (tracé conseillé), téléski (ligne de Steve), location sur `Rental_A`, buvette (vestige), garage sur `Groomer_A`, décors aux places `Fir1`… du gabarit. | Plaques d'achat, empreintes de la Lueur. **Aucun menu, aucun contour, aucune plaque d'emplacement** : une seule chose à comprendre à la fois. |
+| **12:41, carnet de Steve** (bouton gratuit `Notebook`) | Menu **Construire** (Triangle). **Bâtir** : petits commerces (4 emplacements), piste de luge (2), et « Déplacer » pour la location (3) et le garage (3). **Pistes** : nouvelle piste (selon sa condition actuelle), retracer. **Décor** : le kit, et les petits plus du Réveil pas encore achetés, au même prix (ARBRE §3.3). | Cinématique K3 (DEC-049) : les contours des emplacements se tracent au sol, par familles ; ils restent visibles 60 s. Les **plaques d'emplacement** apparaissent sur les emplacements libres où l'on peut construire. Icône « [Triangle] Construire » avec la pastille « Nouveau ». |
 | ≈ 14:01, 14:14, 14:36, 15:54 | Point photo (60 €), casiers à skis (40 €), piste de luge des enfants (80 €), stand de vin chaud (300 €) : **premiers usages du menu**. La 1re mission après le carnet guide le premier (« Installe le point photo »). | La Lueur mène à l'icône Construire, puis le menu s'ouvre sur la carte conseillée. |
-| Chapitres 2 et 3 (DEC-049) | Télésiège d'Émile : réparé **sur sa ligne** (sections, panneau du vestige). Pas de choix (vestige). | Panneau de sous-améliorations du vestige (Carré devant). |
-| Après la réparation du télésiège d'Émile (≈ 26 min), **avant l'alpha** (DEC-057, DEC-059) | **Grand chalet du sommet** : le portillon de la gare du haut s'ouvre sur le sentier ; 2 emplacements (`Summit_A`, `Summit_B`), **révélés seulement à la découverte du site secret** (≈ 34 min pour le joueur central). **Aucun prérequis** (ni cabane, ni refuge). Construit en 11 étapes, chacune achetée sur sa propre plaque au chantier (DEC-060). Détail : `GRAND_CHALET.md` v1.1. | Rien ne signale le chalet avant la découverte (D9). À la pierre d'Émile : cinématique de 8 s, puis 2 plaques « Fondations · 3 000 € ». |
+| Chapitres 2 et 3 (DEC-049) | Télésiège de Steve : réparé **sur sa ligne** (sections, panneau du vestige). Pas de choix (vestige). | Panneau de sous-améliorations du vestige (Carré devant). |
+| Après la réparation du télésiège de Steve (≈ 26 min), **avant l'alpha** (DEC-057, DEC-059) | **Grand chalet du sommet** : le portillon de la gare du haut s'ouvre sur le sentier ; 2 emplacements (`Summit_A`, `Summit_B`), **révélés seulement à la découverte du site secret** (≈ 34 min pour le joueur central). **Aucun prérequis** (ni cabane, ni refuge). Construit en 11 étapes, chacune achetée sur sa propre plaque au chantier (DEC-060). Détail : `GRAND_CHALET.md` v1.1. | Rien ne signale le chalet avant la découverte (D9). À la pierre de Steve : cinématique de 8 s, puis 2 plaques « Fondations · 3 000 € ». |
 | Alpha (lots à venir) | École de ski (2 emplacements), hôtel (2), bar d'altitude (3), cabane dans les arbres (3), chacun à **son** déblocage (conditions de la spec alpha, à recaler avec la refonte). | Contours de la famille pendant 3 s, puis toast « Nouveaux emplacements : école de ski ». Une carte « Bientôt » annonce le suivant. |
-| Après l'alpha | Refuge d'Émile (vestige, chapitre 8 : place fixe) ; village (DEC-043 : même système, gabarit propre ; DEC-057 le développe juste après le grand chalet, sa place par rapport à l'alpha sera fixée avec sa spec) ; remontées neuves (2 ou 3 lignes chacune). Le grand chalet du sommet n'est plus ici : il est avancé (ligne au-dessus). | — |
+| Après l'alpha | Refuge de Steve (vestige, chapitre 8 : place fixe) ; village (DEC-043 : même système, gabarit propre ; DEC-057 le développe juste après le grand chalet, sa place par rapport à l'alpha sera fixée avec sa spec) ; remontées neuves (2 ou 3 lignes chacune). Le grand chalet du sommet n'est plus ici : il est avancé (ligne au-dessus). | — |
 
-**Ce qui reste à place fixe (une seule place, jamais déplaçable)** : le guichet et son 2e comptoir, le panneau d'accueil (entrée de la vallée), la buvette d'Émile (vestige réparé sur place), le téléski d'Émile (ligne posée par le bouton `OpenTBar`), le télésiège d'Émile, la gare historique, le refuge d'Émile. Deux raisons : l'histoire (on répare les vestiges là où Émile les a laissés) et le guidage (le guichet, cœur des 12 premières minutes, est toujours au même endroit). C'est cohérent avec la cinématique du carnet (« aucun emplacement du télésiège d'Émile », DEC-049). Je recommande aussi de **ne pas proposer de « café neuf »** à la place de la buvette (question 4 de `CINEMATIQUE_OUVERTURE_V2.md` §7) : le prochain restaurant est le bar d'altitude, qui a 3 emplacements.
+**Ce qui reste à place fixe (une seule place, jamais déplaçable)** : le guichet et son 2e comptoir, le panneau d'accueil (entrée de la vallée), la buvette de Steve (vestige réparé sur place), le téléski de Steve (ligne posée par le bouton `OpenTBar`), le télésiège de Steve, la gare historique, le refuge de Steve. Deux raisons : l'histoire (on répare les vestiges là où Steve les a laissés) et le guidage (le guichet, cœur des 12 premières minutes, est toujours au même endroit). C'est cohérent avec la cinématique du carnet (« aucun emplacement du télésiège de Steve », DEC-049). Je recommande aussi de **ne pas proposer de « café neuf »** à la place de la buvette (question 4 de `CINEMATIQUE_OUVERTURE_V2.md` §7) : le prochain restaurant est le bar d'altitude, qui a 3 emplacements.
 
 ## 3. Vallée 1 : emplacements, allées et schéma
 Repère local du gabarit (`Config/ValleyTemplate`) : **X en travers, Z vers le haut de la vallée**, positions en **mètres** (comme `ValleyTemplate.Spots`), studs = mètres × 2,5 (`World.StudsPerMeter`). Tailles des emplacements en **studs** (comme les emprises de `Config/Buildings`). Orientation en cran de 15° (comme `rot`) : seuls **0, 6, 12, 18** sont utilisés (façade vers −Z, −X, +Z, +X ; convention de `Heritage.ClosedSign` : −90° = façade vers +X ; à vérifier par le Lead sur un modèle). Front de neige (zone Building) : x de −150 à 150 m, z de −112 à −3 m.
@@ -45,7 +45,7 @@ Un emplacement ne touche jamais :
 | Panneau d'accueil | (−25 ; −93) → (−15 ; −87) |
 | Vieille buvette + terrasse | (53 ; −78) → (67 ; −64) |
 | Spawn (disque de 8 m) | (−8 ; −108) → (8 ; −92) |
-| Clôture d'Émile (vestige dégageable : on la garde) | (−67 ; −21,5) → (−53 ; −18,5) |
+| Clôture de Steve (vestige dégageable : on la garde) | (−67 ; −21,5) → (−53 ; −18,5) |
 | Pied des pistes (arrivées, file du téléski) | (0 ; −18) → (60 ; −3) |
 | Gare aval du télésiège (couloir gauche, recommandé §3.4) | (−135 ; −15) → (−115 ; −3) |
 | Vestiges hors zone (gare historique, panneau « Station fermée », vieux télésiège : x = 112 dans la Config actuelle, **x ≈ −125 décidé par DEC-051**, à reporter par le Lead ; 3 vieux panneaux) | positions de `Config/Heritage` |
@@ -71,7 +71,7 @@ Un emplacement ne touche jamais :
 | Hôtel | **`Hotel`** | 1 | 2 | alpha | 64 × 44 |
 | Bar d'altitude | **`AltitudeBar`** | 1 | 3 | alpha (provisoire) | 32 × 24 |
 | Cabane dans les arbres (D9) | **`Treehouse`** | 1 | 3 | alpha (provisoire) | 24 × 24 |
-| Grand chalet du sommet (D9) | **`SummitChalet`** | 1 | 2 | avant l'alpha, après le télésiège d'Émile (DEC-057, DEC-059 ; secret) | 64 × 48 |
+| Grand chalet du sommet (D9) | **`SummitChalet`** | 1 | 2 | avant l'alpha, après le télésiège de Steve (DEC-057, DEC-059 ; secret) | 64 × 48 |
 
 Règle de nombre : **2 à 4 emplacements, et toujours au moins (plafond + 1)**. Le dernier objet d'une famille garde donc 2 choix, et une famille n'est jamais « pleine » au point de bloquer. La taille max couvre **tous les niveaux** de l'objet : une amélioration ne déborde jamais.
 
@@ -82,7 +82,7 @@ Règle de nombre : **2 à 4 emplacements, et toujours au moins (plafond + 1)**. 
 | `Rental_B` | Location | −30 ; −68 | −75 ; −170 | 18 | +X (la place) | 32 × 26 | 12,8 × 10,4 | côté entrée |
 | `Rental_C` | Location | 90 ; −50 | 225 ; −125 | 6 | −X (la place) | 32 × 26 | 12,8 × 10,4 | côté téléski |
 | `Groomer_A` | Garage | −40 ; −40 | −100 ; −100 | 12 | +Z (pistes) | 24 × 32 | 9,6 × 12,8 | place du bouton `Garage` ; **porte vers les pistes : cran 12 au lieu de 0** |
-| `Groomer_B` | Garage | −85 ; −30 | −212,5 ; −75 | 12 | +Z (pistes) | 24 × 32 | 9,6 × 12,8 | près de la clôture d'Émile |
+| `Groomer_B` | Garage | −85 ; −30 | −212,5 ; −75 | 12 | +Z (pistes) | 24 × 32 | 9,6 × 12,8 | près de la clôture de Steve |
 | `Groomer_C` | Garage | 125 ; −30 | 312,5 ; −75 | 12 | +Z (pistes) | 24 × 32 | 9,6 × 12,8 | côté droit |
 | `Shop_1` | Petit commerce | 0 ; −25 | 0 ; −62,5 | 0 | −Z (la place) | 16 × 16 | 6,4 × 6,4 | au bas des pistes |
 | `Shop_2` | Petit commerce | 72 ; −30 | 180 ; −75 | 6 | −X (la place) | 16 × 16 | 6,4 × 6,4 | derrière la buvette |
@@ -115,7 +115,7 @@ Les emplacements du front de neige sont **définitifs pour le prototype** (contr
 **Tranché par DEC-051 : vestige déplacé à x ≈ −125** (report dans `Config/Heritage` par le Lead). Analyse d'origine : le vestige du vieux télésiège est à **x = 112** (`Config/Heritage.OldChairlift`, bord droit, hors couloir). Le 2e couloir de remontée du gabarit est **à gauche** (x de −150 à −100, `ValleyTemplate.Zones`), et le GDD §11.4 E5 dit « télésiège de l'alpha, 2e couloir ». À x = 112, aucune 3e piste ne peut partir de la gare amont : le couloir des pistes (x ≤ 20) est à plus de 90 m, et la liaison est de 30 m au plus. Ma recommandation : **déplacer le vestige dans le couloir gauche (x ≈ −125)**. Ce couloir est déjà plat, dans la zone des pistes et loin du téléski. Le plan 3 de l'ouverture (panneau « Station fermée », puis câble du télésiège, puis buvette) passe alors sous le câble dans le bon ordre, de gauche à droite. Décision : Studio Director, avec la narration et l'Art (**prise : DEC-051**).
 
 ### 3.5 Schémas vus de dessus
-**Vue d'ensemble de la vallée 1** (le massif en haut ; non à l'échelle ; `,` couloir des pistes, `:` 2e couloir (télésiège), `|` couloir du téléski, `T` gares du télésiège recommandé, `t` gares du téléski, `x` vestige actuel du vieux télésiège, `1`→`4` tracé conseillé de la piste d'Émile) :
+**Vue d'ensemble de la vallée 1** (le massif en haut ; non à l'échelle ; `,` couloir des pistes, `:` 2e couloir (télésiège), `|` couloir du téléski, `T` gares du télésiège recommandé, `t` gares du téléski, `x` vestige actuel du vieux télésiège, `1`→`4` tracé conseillé de la piste de Steve) :
 ```
   x = -200          -150       -100                20  40          100  120            200
  z~520  ######### [Summit_A] ################ [Summit_B] ##############   sommet (avant l'alpha, DEC-057 ; secret)
@@ -134,7 +134,7 @@ Les emplacements du front de neige sont **définitifs pour le prototype** (contr
                          entrée (-30)  |  sortie (30)  des visiteurs
 ```
 
-**Front de neige** (sortie du script de dessin ; 1 caractère = 4 m en x et 6 m en z ; minuscules = taille max de l'emplacement, majuscules = identifiant : `RA` = `Rental_A`, `GB` = `Groomer_B`, `S1` = `Shop_1`, `LA` = `Sled_A`, `EA` = `School_A`, `HA` = `Hotel_A` ; `C` guichet, `q` file, `B` buvette, `W` panneau d'accueil, `@` Spawn, `^` pied des pistes et gare aval du télésiège, `~` clôture d'Émile, `.` allées) :
+**Front de neige** (sortie du script de dessin ; 1 caractère = 4 m en x et 6 m en z ; minuscules = taille max de l'emplacement, majuscules = identifiant : `RA` = `Rental_A`, `GB` = `Groomer_B`, `S1` = `Shop_1`, `LA` = `Sled_A`, `EA` = `School_A`, `HA` = `Hotel_A` ; `C` guichet, `q` file, `B` buvette, `W` panneau d'accueil, `@` Spawn, `^` pied des pistes et gare aval du télésiège, `~` clôture de Steve, `.` allées) :
 ```
 z=-3   +---------------------------------------------------------------------------+
        |    ^^^^^                            ^^^^^^^^^^^^^^^^                      |
@@ -166,7 +166,7 @@ z=-112 +------------------------------------------------------------------------
 |---|---|---|---|---|---|---|
 | **« Le village serré »** | `Rental_A` | `Groomer_A` | `Shop_3` / `Shop_1` / `Shop_4` | `Sled_A` | `School_A` / `Hotel_A` / `Treehouse_A` | Location et commerces à 50 m au plus du guichet, garage à 63 m. |
 | **« La rue de la buvette »** | `Rental_C` | `Groomer_C` | `Shop_2` / `Shop_1` / `Shop_3` | `Sled_B` | `School_B` / `Hotel_B` / `Treehouse_C` | La station s'étire vers le téléski, côté droit. |
-| **« Côté gare d'Émile »** | `Rental_B` | `Groomer_B` | `Shop_4` / `Shop_3` / `Shop_1` | `Sled_A` | `School_A` / `Hotel_A` / `Treehouse_B` | Le côté patrimoine : l'hôtel près de la gare historique. |
+| **« Côté gare de Steve »** | `Rental_B` | `Groomer_B` | `Shop_4` / `Shop_3` / `Shop_1` | `Sled_A` | `School_A` / `Hotel_A` / `Treehouse_B` | Le côté patrimoine : l'hôtel près de la gare historique. |
 
 **Pourquoi c'est toujours harmonieux** (vérifié par le script pour **toutes** les combinaisons, pas seulement ces trois) :
 - deux emplacements ne se touchent jamais (au moins 4,2 m entre deux bords) ;
@@ -260,9 +260,9 @@ Clavier : B ouvre, clic sur une carte, clic sur un contour ou son numéro, clic 
 
 ### 5.3 Sauvegarde et migration (schéma +1, au chargement, avant la reconstruction)
 1. **Bâtiments de genre `Spot` sans `spot`**, par `id` croissant : rattachés à l'**emplacement libre compatible le plus proche** de leur ancien (x, z) ; `x`, `z`, `rot` réécrits depuis le gabarit ; niveau, prix payé, `gifted` et couleurs gardés ; `fineRot` retiré.
-2. **Café** : toujours la buvette d'Émile (place fixe). Si le vestige était encore en ruine alors qu'un café était posé ailleurs (ancienne pose libre), le café passe à la place de la buvette et le vestige est marqué réparé (`HeritageService`).
+2. **Café** : toujours la buvette de Steve (place fixe). Si le vestige était encore en ruine alors qu'un café était posé ailleurs (ancienne pose libre), le café passe à la place de la buvette et le vestige est marqué réparé (`HeritageService`).
 3. **Aucun emplacement libre** (impossible par construction : au moins plafond + 1 emplacements) : l'objet est retiré et son prix payé remboursé (0 € s'il était offert, cadeau rendu), anomalie `spotMigrationRefund`, message au joueur.
-4. **Décors** : gardés à leur place, sauf s'ils sont sur un emplacement ou une allée. Dans ce cas, ils sont remboursés de leur prix payé (un décor offert rend son cadeau, `giftsPending` + 1 ; un repère offert garde son droit de pose), avec l'anomalie `decorMigrationRefund` et le message « Émile a rangé 3 décorations (remboursées) ».
+4. **Décors** : gardés à leur place, sauf s'ils sont sur un emplacement ou une allée. Dans ce cas, ils sont remboursés de leur prix payé (un décor offert rend son cadeau, `giftsPending` + 1 ; un repère offert garde son droit de pose), avec l'anomalie `decorMigrationRefund` et le message « Steve a rangé 3 décorations (remboursées) ».
 5. **Pistes et remontées : inchangées**. Un téléski posé librement avant la refonte reste où il est jusqu'à sa démolition : le déplacer de force pourrait délier la piste et fermer la station. Une fois démoli, il ne se repose que sur une ligne.
 6. **Emplacement inconnu au chargement** (identifiant retiré du gabarit) : même règle que le point 1.
 7. **Idempotente** : recharger deux fois ne change plus rien. Aujourd'hui, seuls les profils de test `_DEV` sont concernés (aucune sauvegarde publique).
@@ -348,7 +348,7 @@ Types à ajouter par le Lead : `CounterEnv.smallSpots`, `SimState.smallCredit`, 
 
 ## 6. Besoins Art et UI
 ### 6.1 Art (art-blender-artist)
-1. **Plaque d'emplacement** : variante de la plaque carrée de DEC-050 (Art Bible §29), en **8 × 8 studs**, bois cerclé de fer, même anneau d'état et même lanterne. Au lieu de l'icône de l'objet, un **plan d'Émile** : une feuille bleu-gris clouée sur un petit pupitre, avec le pictogramme de la famille dessiné au crayon. Elle se pose au milieu du bord côté façade, sur l'allée ; même animation d'enfoncement que les plaques d'achat. Lueur verte pour « disponible » (charte), jamais la couleur seule.
+1. **Plaque d'emplacement** : variante de la plaque carrée de DEC-050 (Art Bible §29), en **8 × 8 studs**, bois cerclé de fer, même anneau d'état et même lanterne. Au lieu de l'icône de l'objet, un **plan de Steve** : une feuille bleu-gris clouée sur un petit pupitre, avec le pictogramme de la famille dessiné au crayon. Elle se pose au milieu du bord côté façade, sur l'allée ; même animation d'enfoncement que les plaques d'achat. Lueur verte pour « disponible » (charte), jamais la couleur seule.
 2. **Pas de piquets ni de marquage permanent** des emplacements dans la vallée, pour éviter le fouillis. Le contour lumineux est un effet du jeu, pas un modèle (§6.2).
 3. **Modèles qui tiennent dans la taille max** de leur famille, **tous niveaux compris** (§3.2), pivot au centre, façade vers −Z (comme aujourd'hui) : point photo, casiers à skis, stand de vin chaud (16 × 16 studs au plus) ; piste de luge des enfants avec sa butte (20 × 60) ; location niv. 3, le grand chalet (32 × 26) ; puis école (48 × 40), hôtel (64 × 44), bar d'altitude (32 × 24), cabane (24 × 24), grand chalet (64 × 48).
 4. **Garage** : ouverture du hangar côté façade, qui regarde maintenant les pistes (cran 12) ; à vérifier sur le modèle.
@@ -361,7 +361,7 @@ Types à ajouter par le Lead : `CounterEnv.smallSpots`, `SimState.smallCredit`, 
 3. Fenêtre « Construire ici » (plaque) : 1 à 3 cartes au plus.
 4. Pistes : 3 rubans étiquetés (couleur, longueur, prix) ; mode Modifier (virages numérotés, aides L1 / R1 / stick).
 5. Décor : zone permise surlignée, allées en pointillés, refus en une ligne.
-6. Textes (`Strings`, 30 caractères au plus) : « Construire ici », « Nouveaux emplacements débloqués ! », « Déplacer (gratuit) », « Ici », « Sur une allée », « Sur un emplacement », « Virage ramené dans le couloir », « Émile a rangé N décorations (remboursées) ».
+6. Textes (`Strings`, 30 caractères au plus) : « Construire ici », « Nouveaux emplacements débloqués ! », « Déplacer (gratuit) », « Ici », « Sur une allée », « Sur un emplacement », « Virage ramené dans le couloir », « Steve a rangé N décorations (remboursées) ».
 7. **Cinématique du carnet (K3)** (**retenu par DEC-051**) : les exemples du plan (restaurant d'altitude, 2e remontée, magasin) ne sont **pas achetables à 12:41**. Je propose de montrer les 3 groupes disponibles : petits commerces (4 emplacements), luge (2), location (3). À transmettre à la narration (Studio Director).
 
 ## 7. Critères d'acceptation (testables)
@@ -383,7 +383,7 @@ Types à ajouter par le Lead : `CounterEnv.smallSpots`, `SimState.smallCredit`, 
 
 ## 8. Points à risque et questions
 1. **Ligne du télésiège** (§3.4) **— tranché, DEC-051 (x ≈ −125)** : le vestige à x = 112 contredit le 2e couloir à gauche et empêche une 3e piste. Recommandé : déplacer le vestige à x ≈ −125. Décision : Studio Director, avec la narration (plan 3 de l'ouverture) et l'Art.
-2. **Remontées sans vrai choix à court terme** **— tranché, DEC-051 (une ligne chacune jusqu'à l'alpha)** : le téléski et le télésiège sont des lignes d'Émile (fixes). DEC-048 est respecté (pas de placement libre, lignes prédéfinies), mais le premier choix de ligne n'arrivera qu'avec une remontée neuve, après l'alpha. À confirmer auprès du créateur.
+2. **Remontées sans vrai choix à court terme** **— tranché, DEC-051 (une ligne chacune jusqu'à l'alpha)** : le téléski et le télésiège sont des lignes de Steve (fixes). DEC-048 est respecté (pas de placement libre, lignes prédéfinies), mais le premier choix de ligne n'arrivera qu'avec une remontée neuve, après l'alpha. À confirmer auprès du créateur.
 3. **Cinématique du carnet** **— tranché, DEC-051 (petits commerces, luge, location ; pas de café neuf)** : changer les exemples de K3 (§6.2 point 7) ; question 4 de la cinématique (« café neuf ») : je recommande non.
 4. **Terrasses d'altitude et des chalets** : il faut changer le relief (bloc RELIEF recopié dans `BuildMountain`, terrain à régénérer). C'est permis par D2, mais c'est un vrai chantier du Lead, pour l'alpha. Le sommet est hors du gabarit actuel et **passe avant l'alpha** (DEC-057, DEC-059) : son replat et son sentier sont à modeler en premier, avant les modèles du chalet (`GRAND_CHALET.md` §2.4).
 5. **Réécriture du `BuildController`** (2 586 lignes) : risque de régression. Je recommande un contrôleur neuf pour les emplacements, en gardant le tracé de piste (`AutoRoute`) et la pose de décor.

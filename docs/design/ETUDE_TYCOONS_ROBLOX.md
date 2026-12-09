@@ -5,7 +5,7 @@ Origine : test du créateur sur PS5 (2026-12-07) : « 5 minutes sans rien faire 
 Cadre : D1 à D14 (`docs/Decisions.md`), D11 (argent des clients seulement), GDD v1.4 §4, §10, §11, `docs/ui/HUD.md`, `docs/ui/PHASE3_UI.md`, `docs/narrative/CHAPITRE_01_HERITAGE.md`.
 
 **Légende des sources.** **[Lu]** : page ouverte et lue le 2026-12-07. **[Extrait]** : vu seulement dans un résultat de recherche (la page refusait la lecture automatique). **[Calculé]** : déduit par moi de chiffres vérifiés. **[Supposé]** : connaissance générale ou hypothèse, non vérifiée en ligne. Aucune vidéo n'a été regardée : quand une vidéo est citée, c'est son résumé écrit.
-**Règle respectée** : on étudie des mécaniques, jamais des assets, textes, interfaces ou noms d'autres jeux. La proposition du §4 réinvente l'exécution (plaques d'Émile, empreintes bleues de la Lueur, Marcel).
+**Règle respectée** : on étudie des mécaniques, jamais des assets, textes, interfaces ou noms d'autres jeux. La proposition du §4 réinvente l'exécution (plaques de Steve, empreintes bleues de la Lueur, Marcel).
 
 ---
 
@@ -149,7 +149,7 @@ Sources internes : GDD v1.4 §4 et §10.5 (simulation `economy_phase3_sim.py`, p
 5. **Toujours : les consignes sont du texte loin de l'action**, sur un écran de télévision à 2-3 m. Le joueur PS5 doit lire 4 zones de texte et retenir 13 touches (fiche du test) avant d'avoir vu sa station vivre.
 6. **Le menu de construction arrive trop tôt et en entier** (piste, remontées, bâtiments, 14 décorations, repères, couleurs, panneau de la station) : c'est un menu de milieu de partie montré à la 1re minute.
 
-Ce qui est bon et qu'on garde : la vallée et les vestiges d'Émile (une histoire de station qui renaît se prête parfaitement aux boutons), l'économie D11 propre, les bulles des skieurs (problème lisible), les étoiles, l'anti-blocage (valeur nette jamais sous 180 €).
+Ce qui est bon et qu'on garde : la vallée et les vestiges de Steve (une histoire de station qui renaît se prête parfaitement aux boutons), l'économie D11 propre, les bulles des skieurs (problème lisible), les étoiles, l'anti-blocage (valeur nette jamais sous 180 €).
 
 ---
 
@@ -158,7 +158,7 @@ Ce qui est bon et qu'on garde : la vallée et les vestiges d'Émile (une histoir
 Cette section suit **DEC-041** et **DEC-042** (2026-12-07, synthèse `docs/reports/point-vision-progression-2026-12-07.md`) : chaque achat amène le suivant ; le but est d'attirer le plus de clients possible ; 1 à 2 skieurs au tout début, **chacun visible** ; **le joueur encaisse lui-même au guichet**, puis embauche des employés et les améliore ; un achat toutes les 20 à 40 s au début ; encore des choses à acheter à 20 min et au-delà ; boosts **gratuits seulement** ; **D11 reste** (l'argent vient des skieurs, rien d'automatique).
 
 ### 4.1 Principes
-- **Phase « Réveil de la station » (0 à ≈ 12 min 40) : uniquement des boutons au sol**, deux visibles à la fois : un **chantier** et un **petit plus** (décor ou vestige d'Émile, 2 à 15 €). Aucun menu de construction. Identique au clavier, au toucher et à la manette PS5 (D6).
+- **Phase « Réveil de la station » (0 à ≈ 12 min 40) : uniquement des boutons au sol**, deux visibles à la fois : un **chantier** et un **petit plus** (décor ou vestige de Steve, 2 à 15 €). Aucun menu de construction. Identique au clavier, au toucher et à la manette PS5 (D6).
 - **Trois débits qui se répondent** (le cœur de la courbe rapide) ; quand l'un bloque, le problème se voit dans le monde et le bouton qui le règle est déjà là :
   - **« Faire venir du monde »** (affiche, panneau, radio, navette, parking…) : **+28 % d'arrivées** par palier ;
   - **« Améliorer le téléski »** (perches rapprochées, moteur, câble, archets biplaces…) : **+25 % de capacité** par palier ; trop d'arrivées → file au téléski, bulle « Trop d'attente » ;
@@ -166,15 +166,15 @@ Cette section suit **DEC-041** et **DEC-042** (2026-12-07, synthèse `docs/repor
 - **Tous les boutons à moins de 15 m du guichet**, autour du front de neige : le joueur fait l'aller-retour en 3 s.
 - **L'argent vient seulement des skieurs (D11)** : un bouton ne rapporte rien lui-même ; un skieur paie quand il est servi au guichet. Station fermée ou guichet vide = 0 €.
 - **Chaque bouton construit un vrai objet** à une place fixe du gabarit de vallée (D2, DEC-011) ; après le déblocage ce sont des objets normaux (démolissables au prix payé, E4-03). Les paliers « Faire venir du monde » se voient à l'entrée de la vallée (affiche sur la route, navette qui arrive, parking) : **[Supposé]**, à confirmer avec l'Art.
-- **Fin = moment de joie (R9)** : « le carnet de plans d'Émile » ouvre la construction libre **et** l'arbre de compétences (§4.11).
+- **Fin = moment de joie (R9)** : « le carnet de plans de Steve » ouvre la construction libre **et** l'arbre de compétences (§4.11).
 
 ### 4.2 À quoi ressemble un bouton, et le guichet (exécution originale, à confier à l'UI/UX et à l'Art)
-- **Plaque d'Émile** : une planche de bois gravée posée dans la neige, avec une lanterne ; une icône + un prix (« ⛷ +28 % · 8,60 € ») ; le nom complet en s'approchant. Pas de pad vert générique.
+- **Plaque de Steve** : une planche de bois gravée posée dans la neige, avec une lanterne ; une icône + un prix (« ⛷ +28 % · 8,60 € ») ; le nom complet en s'approchant. Pas de pad vert générique.
 - **Anneau qui se remplit** autour de la lanterne quand le solde approche du prix, avec « encore 12 s ». Plein : la lanterne s'allume, carillon, vibration douce.
 - **Faisceau de guidage = empreintes bleues lumineuses de la Lueur** (D13) jusqu'au prochain bouton **abordable**, ou **jusqu'au guichet quand un client attend et que personne n'y est** (priorité au guichet tant que Léa n'est pas embauchée).
 - **Achat** : marcher dessus. Au-delà de 50 € : rester 0,5 s dessus.
 - **Construction** (2 à 3 s) : l'objet sort de la neige pièce par pièce, « ding », vibration ; « -8,60 € » flotte ; puis « Nouveau : 3,2 skieurs/min ».
-- **Le guichet d'Émile** (forfaits et location au même comptoir ; la buvette a son propre comptoir) : le joueur se place derrière ; quand un skieur est au comptoir, l'invite « Croix : servir » apparaît ; **une pression = un client servi** : le skieur tend la main, une pièce saute, « +6,50 € », petit son de caisse, vibration courte ; il part vers le téléski avec ses skis. Les skieurs qui attendent font la queue devant le comptoir (visible). **Patience (DEC-046, remplace les 45 s de la v2)** : **sans limite tant qu'aucun employé n'est embauché** (au-delà de 12 dans la file, les nouveaux attendent au parking, aucun client perdu) ; **après la 1re embauche, 60 s** (+ Amabilité, + arbre), puis le skieur repart sans payer avec la bulle « Trop d'attente ! » (0 €). Détail : ARBRE §3.6.
+- **Le guichet de Steve** (forfaits et location au même comptoir ; la buvette a son propre comptoir) : le joueur se place derrière ; quand un skieur est au comptoir, l'invite « Croix : servir » apparaît ; **une pression = un client servi** : le skieur tend la main, une pièce saute, « +6,50 € », petit son de caisse, vibration courte ; il part vers le téléski avec ses skis. Les skieurs qui attendent font la queue devant le comptoir (visible). **Patience (DEC-046, remplace les 45 s de la v2)** : **sans limite tant qu'aucun employé n'est embauché** (au-delà de 12 dans la file, les nouveaux attendent au parking, aucun client perdu) ; **après la 1re embauche, 60 s** (+ Amabilité, + arbre), puis le skieur repart sans payer avec la bulle « Trop d'attente ! » (0 €). Détail : ARBRE §3.6.
 - **Léa** (PNJ employée, à modéliser) prend la place derrière le comptoir quand on l'embauche ; on la voit servir (1 client toutes les 8 s au départ). Le joueur peut toujours servir à côté d'elle (ça va plus vite).
 - **Marcel** (PNJ) montre le 1er bouton puis le guichet ; **indice temporisé** : si rien ne se passe pendant 10 s, il appelle le joueur et la caméra se tourne vers la plaque ou le comptoir (R4).
 - **Une seule ligne de texte** à l'écran pendant cette phase ; le reste en icônes.
@@ -182,27 +182,27 @@ Cette section suit **DEC-041** et **DEC-042** (2026-12-07, synthèse `docs/repor
 ### 4.3 Timeline minute par minute (simulée, 0 à 25 min)
 Modèle de travail « v4 » (§4.6, dernier paragraphe) : les skieurs arrivent **un par un** (1,5/min à l'ouverture) ; sans location, la moitié repart ; ceux qui restent font la queue au guichet ; **servi = paie** forfait 5 € + location (la moitié des skieurs, 3 € puis 3,50 € puis 4 €) + chocolat et petits endroits (part qui monte avec les améliorations) ; puis ils prennent le téléski (capacité limitée). Le joueur sert d'abord les clients qui attendent (3 s de marche, 1 s par client), sinon il prend le 1er des 2 boutons qu'il peut payer (4 s par bouton) ; après le déblocage, il prend l'achat qui rapporte le plus par euro. Cadeau du jour 1 (20 €) à 0:08. **Les boosts gratuits (Fête, vitesse) ne sont pas comptés** : chiffres prudents.
 
-**a) Les boutons, dans l'ordre (43 jusqu'au carnet d'Émile).** Liste définitive (identifiants, voies « chantier » et « petit plus », prix) : ARBRE §3.3 et `Config/EconomyProgression.Pads` (DEC-047) ; mêmes boutons et mêmes prix, la crêpe y restaure la buvette et le comptoir en est la 1re pastille.
+**a) Les boutons, dans l'ordre (43 jusqu'au carnet de Steve).** Liste définitive (identifiants, voies « chantier » et « petit plus », prix) : ARBRE §3.3 et `Config/EconomyProgression.Pads` (DEC-047) ; mêmes boutons et mêmes prix, la crêpe y restaure la buvette et le comptoir en est la 1re pastille.
 
 | Temps | Bouton (histoire) | Prix | Effet |
 |---|---|---|---|
-| 0:00-0:08 | **Cinématique courte (8 s, passable)** : la vallée, la gare d'Émile au rideau baissé, Marcel lève la main | — | cadeau du jour 1 : 20 € (cagnotte d'Émile) |
-| 0:10 | 1. **Rouvrir la piste d'Émile** (tracé conseillé déjà posé) | 71,60 € | piste bleue 316 m |
+| 0:00-0:08 | **Cinématique courte (8 s, passable)** : la vallée, la gare de Steve au rideau baissé, Marcel lève la main | — | cadeau du jour 1 : 20 € (cagnotte de Steve) |
+| 0:10 | 1. **Rouvrir la piste de Steve** (tracé conseillé déjà posé) | 71,60 € | piste bleue 316 m |
 | 0:14 | 2. **Remettre le téléski en route** → **station ouverte** | 100,00 € | 1,5 arrivée/min ; téléski ≈ 3 places/min |
-| 0:18 | 3. **Cabane de location d'Émile** | **8,00 €** | plus personne ne repart faute de skis |
+| 0:18 | 3. **Cabane de location de Steve** | **8,00 €** | plus personne ne repart faute de skis |
 | 0:22-0:48 | 4-9. Venir 1 : affiche (3 €) ; sapin (3 €) ; Venir 2 : panneau sur la route du col (4,30 €) ; Téléski 1 : perches rapprochées (5 €) ; banc (5 €) ; Venir 3 : radio locale (6 €) | 26,30 € | arrivées × 2,1 ; **1er client vers 0:50 : Marcel montre le guichet, le joueur le sert (1re pression)** |
 | 1:07-1:42 | 10-12. Fanions ; Téléski 2 : moteur révisé (7,20 €) ; Téléski 3 : câble neuf (10,50 €) | 19,70 € | entre deux boutons, le joueur sert les skieurs un par un |
 | 2:14-2:41 | 13-15. Venir 4 : navette du village (8,60 €) ; lanterne ; Téléski 4 : perches doubles (15,20 €) | 25,80 € | ≈ 4 skieurs/min servis à la main |
 | 3:21-4:23 | 16-19. Skis neufs (location 3,50 €, 15 €) ; Venir 5 : forfait famille (12,20 €) ; Téléski 5 : poulies graissées (22,10 €) ; luge en bois (décor) | 52,30 € | ≈ 5 skieurs/min ; aller-retour guichet-boutons de plus en plus serré |
 | **5:09** | 20. **Embaucher Léa, caissière du guichet** (1er grand achat) | **30,00 €** | Léa sert 1 client / 8 s (7,5/min) ; **le joueur est libéré** ; 20 clients servis à la main avant elle |
-| 5:38-6:40 | 21-25. **Crêpes à la vieille buvette** (25 €) ; Venir 6 : parking (17,30 €) ; **comptoir de la buvette réparé** (35 €, chocolat 2 €) ; **caisse enregistreuse** (Léa : 1 client / 6 s, 15 €) ; **mât et drapeau d'Émile** (10 €) | 102,30 € | Marcel : une ligne d'émotion au drapeau |
+| 5:38-6:40 | 21-25. **Crêpes à la vieille buvette** (25 €) ; Venir 6 : parking (17,30 €) ; **comptoir de la buvette réparé** (35 €, chocolat 2 €) ; **caisse enregistreuse** (Léa : 1 client / 6 s, 15 €) ; **mât et drapeau de Steve** (10 €) | 102,30 € | Marcel : une ligne d'émotion au drapeau |
 | 6:55-7:57 | 26-28. Venir 7 : car des écoles (24,60 €) ; Téléski 6 : départ automatique (32 €) ; Téléski 7 : **archets biplaces** (46,50 €) | 103,10 € | **prime 40 €** à 30 skieurs servis |
 | 8:33-9:37 | 29-32. **Poêle de la buvette** (= café niv. 2, 2,50 €, 45 €) ; transat ; **2e guichet et 2e caissier** (×2, 60 €) ; **agrandir la location** (= niv. 2, chalet en pierre, 4 €, 55 €) | 170,00 € | guichet : 20 skieurs/min |
-| 10:00-11:59 | 33-40. Venir 8 : site de la station (34,90 €) ; **vieux panneau d'Émile n° 1** ; **garage d'Émile** (50 €) ; Venir 9 : navette de la gare (49,60 €) ; **terminal de paiement** (+33 %, 45 €) ; **façade de la gare d'Émile** (15 €) ; **dameuse remise en route** (50 €) ; vieux panneau n° 2 | 254,50 € | **prime 40 €** à 60 skieurs ; « Damer la piste » possible |
+| 10:00-11:59 | 33-40. Venir 8 : site de la station (34,90 €) ; **vieux panneau de Steve n° 1** ; **garage de Steve** (50 €) ; Venir 9 : navette de la gare (49,60 €) ; **terminal de paiement** (+33 %, 45 €) ; **façade de la gare de Steve** (15 €) ; **dameuse remise en route** (50 €) ; vieux panneau n° 2 | 254,50 € | **prime 40 €** à 60 skieurs ; « Damer la piste » possible |
 | 12:33-12:37 | 41-42. Téléski 8 : deuxième voie (67,40 €) ; Venir 10 : partenariat avec les hôtels (70,40 €) | 137,80 € | — |
-| **12:41** | 43. **Le carnet de plans d'Émile** | gratuit | cinématique de palier (≤ 8 s) ; **construction libre + arbre de compétences** (2 points déjà gagnés) |
+| **12:41** | 43. **Le carnet de plans de Steve** | gratuit | cinématique de palier (≤ 8 s) ; **construction libre + arbre de compétences** (2 points déjà gagnés) |
 
-**b) Après le déblocage (simulé, joueur qui suit le conseil).** 13:44 **télésiège d'Émile, section 1 sur 3** (200 €, +5 skieurs/min) · 14:01-14:49 point photo, casiers à skis, piste de luge des enfants, buvette niv. 1 · 15:54 stand de vin chaud (300 €) · 16:11-16:26 petits endroits et location niv. 1 · 17:34 télésiège section 2 (400 €) · 18:11 **formation des employés** niv. 1 · 18:27 **2e piste** (80 €) · 18:52-23:55 douze sous-améliorations (petits endroits, location, buvette). À 25 min, le joueur épargne pour la **section 3 du télésiège** (600 €, solde 430 €). Arbre : 6 nœuds pris entre 12:42 et 20:28.
+**b) Après le déblocage (simulé, joueur qui suit le conseil).** 13:44 **télésiège de Steve, section 1 sur 3** (200 €, +5 skieurs/min) · 14:01-14:49 point photo, casiers à skis, piste de luge des enfants, buvette niv. 1 · 15:54 stand de vin chaud (300 €) · 16:11-16:26 petits endroits et location niv. 1 · 17:34 télésiège section 2 (400 €) · 18:11 **formation des employés** niv. 1 · 18:27 **2e piste** (80 €) · 18:52-23:55 douze sous-améliorations (petits endroits, location, buvette). À 25 min, le joueur épargne pour la **section 3 du télésiège** (600 €, solde 430 €). Arbre : 6 nœuds pris entre 12:42 et 20:28.
 
 **c) Minute par minute, 0 à 25 min.** « Présents » = skieurs servis dans les 4,5 dernières minutes + file au guichet (chiffre utile pour l'affichage, §4.10 g).
 
@@ -269,7 +269,7 @@ Le menu Triangle s'ouvre avec une première mission de construction libre (« Da
 |---|---|---|---|
 | Faire venir du monde | 5 niveaux (reportage télé, salon du ski, navette de la vallée voisine, guide touristique, festival d'hiver) | 109 → 630 € | +15 % d'arrivées |
 | Téléski | 1 niveau (commande électronique) | 97,70 € | +25 % de capacité |
-| Télésiège d'Émile | 3 sections (réparation), puis 8 niveaux « sièges et vitesse » | 200 / 400 / 600 € ; 120 € × 1,3ⁿ | +5 puis +2 skieurs/min |
+| Télésiège de Steve | 3 sections (réparation), puis 8 niveaux « sièges et vitesse » | 200 / 400 / 600 € ; 120 € × 1,3ⁿ | +5 puis +2 skieurs/min |
 | Employés du guichet | formation (8 niveaux) ; caissiers supplémentaires (4) | 80 € × 1,4ⁿ ; 150 € × 1,6ⁿ | +15 % ; +10 skieurs/min |
 | Buvette | 8 niveaux « service et terrasse » | 50 € × 1,4ⁿ | +4 points de part des skieurs qui s'arrêtent |
 | Location | 6 niveaux « guichets et matériel » | 60 € × 1,4ⁿ | +0,25 € par location |
@@ -308,23 +308,23 @@ Variantes v4 simulées :
 | Élément | Actuel | Proposé | Pourquoi |
 |---|---|---|---|
 | Cinématique d'arrivée (1er lancement) | 39 s (prologue prévu 69 s) | **8 s**, passable ; prologue complet au journal ou en fin de chapitre 1 | R1 ; verdict du créateur. **Contredit D12** |
-| 1er geste | tracer la piste (outil) | **acheter la piste d'Émile déjà tracée** (DEC-018), 71,60 € | R2 |
+| 1er geste | tracer la piste (outil) | **acheter la piste de Steve déjà tracée** (DEC-018), 71,60 € | R2 |
 | **Encaissement** (nouveau, DEC-042) | automatique, dès qu'un skieur passe | **le joueur sert au guichet (1 pression = 1 client)** ; patience sans limite avant la 1re embauche, puis 60 s (DEC-046) ; puis employés | DEC-042, DEC-046 : **validé** |
 | **Employés du guichet** (nouveau) | — | Léa 30 € (7,5/min) ; caisse enregistreuse 15 € (10/min) ; 2e guichet 60 € (×2) ; terminal 45 € (+33 %) ; puis formation et caissiers supplémentaires | DEC-042 |
 | **Arrivées de skieurs** | 2 + 0,04 × réputation /min | **1,5 /min à l'ouverture × 1,28 par palier « Faire venir du monde »** (10 paliers de 3 à 70,40 €, puis 5 à +15 %) × 1,03 par décor ; la réputation garde son rôle (étoiles, satisfaction) | DEC-041 ; nouvelle mécanique, **à valider** |
 | Téléski niv. 2 | 150 € d'un bloc (9 s → 5 s) | **9 paliers de +25 %** (5 → 97,70 €) | un achat de capacité toutes les 1 à 2 min |
-| Location (cabane d'Émile) | 45 € | **8 €**, puis « skis neufs » 15 € (3,50 €) | rentabilisée en ≈ 30 s |
+| Location (cabane de Steve) | 45 € | **8 €**, puis « skis neufs » 15 € (3,50 €) | rentabilisée en ≈ 30 s |
 | Location niv. 2 | 120 € | **55 €** (location 4 €) | rythme |
 | Buvette | café 100 € | **crêpes 25 €, comptoir 35 €** | fin du 2e désert |
 | Café niv. 2 (poêle) | 100 € | **45 €** | rythme |
 | Garage + dameuse | 120 € (1 achat, 2 étoiles) | **50 € + 50 €** | 2 moments |
-| Décors et vestiges | prix GDD §10.6 ; panneaux « dégagés » gratuitement | 2 à 15 € à places fixes ; panneaux 5 € × 2, façade 15 € | l'histoire d'Émile en petits achats |
-| Cadeau du jour 1 (nouveau) | — | **20 €** à 0:08 (cagnotte d'Émile) | enchaînement de la 1re minute ; compté comme prime (D11) |
+| Décors et vestiges | prix GDD §10.6 ; panneaux « dégagés » gratuitement | 2 à 15 € à places fixes ; panneaux 5 € × 2, façade 15 € | l'histoire de Steve en petits achats |
+| Cadeau du jour 1 (nouveau) | — | **20 €** à 0:08 (cagnotte de Steve) | enchaînement de la 1re minute ; compté comme prime (D11) |
 | Primes | objectifs 1 à 13 (5 à 110 €) | **aux paliers de skieurs servis** : 30 → 40 €, 60 → 40 €, 100 → 90 €, 150 → 60 €, 200 → 110 €, 300 → 80 €, 500 → 120 €, 800 → 150 € | même ordre de grandeur, primes < 18 % |
 | Télésiège (alpha) | 1 200 € d'un bloc, après « 100 skieurs » | **3 sections : 200 + 400 + 600 € = 1 200 €** (+5 skieurs/min chacune), puis 8 niveaux | prix total inchangé, pas de long désert |
 | Sous-améliorations et petits endroits (nouveaux) | — | §4.4 | DEC-041 et DEC-042 |
 | Arbre de compétences (nouveau) | — | §4.11 | DEC-041 |
-| Menu de construction | dès 0:00 | **débloqué par le carnet d'Émile (≈ 12 min 40)** | R6, R9, R12 |
+| Menu de construction | dès 0:00 | **débloqué par le carnet de Steve (≈ 12 min 40)** | R6, R9, R12 |
 
 **Conséquence majeure à mesurer avant de valider** : avec cette courbe, le télésiège de l'alpha (prévu vers **1 h 40** dans `EconomyAlpha`) est réparé **entre 13 et 26 min**, et les skieurs rapportent **≈ 4 500 € en 25 min** (≈ 390 €/min à la fin). Tout le contenu actuel de l'alpha arrive dans la 1re session. Voir §4.10 h.
 
@@ -351,7 +351,7 @@ Simulations : fichiers de travail **hors du dépôt**, dans `C:\Users\Mathis\App
 - [ ] Au parcours conseillé : **≥ 8 achats dans la 1re minute**, **≥ 30 achats en 10 min**, Léa embauchée **entre 4 et 7 min**, et jamais plus de **40 s sans achat abordable** pendant les 25 premières minutes (relevé chronométré).
 - [ ] Skieurs servis : **≥ 10 /min à 10 min** et **≥ 30 /min à 25 min** au parcours conseillé (relevé serveur).
 - [ ] Chaque bouton débite exactement son prix et construit son objet à sa place fixe en 2 à 3 s ; acheter sans fonds suffisants est refusé par le serveur sans changer le solde ; marcher sur le bouton ou servir au guichet d'un autre joueur ne fait rien (D1).
-- [ ] Le carnet d'Émile débloque le menu de construction et l'arbre **entre 10 et 15 min** au parcours conseillé ; à ce moment, au moins 1 point de compétence est disponible.
+- [ ] Le carnet de Steve débloque le menu de construction et l'arbre **entre 10 et 15 min** au parcours conseillé ; à ce moment, au moins 1 point de compétence est disponible.
 - [ ] À 25 min, au moins **10 sous-améliorations** restent achetables ou visibles (verrouillées avec leur prix).
 - [ ] Les primes et cadeaux représentent **< 40 %** de l'argent gagné à 5, 10, 15 et 25 min ; station fermée : le solde ne monte jamais (relevé serveur).
 - [ ] La Fête de la station double **seulement les dépenses des skieurs** pendant sa durée, ne se cumule pas avec une 2e Fête et ne rapporte rien si la station est fermée ou si personne ne sert au guichet.
@@ -365,12 +365,12 @@ Proposer au Lead une étape d'entonnoir serveur (`LogOnboardingFunnelStepEvent`)
 ### 4.10 Demandes du créateur (captures du tycoon de manoir, DEC-041, DEC-042)
 **a) Argent et revenu toujours visibles en bas à gauche.** Le solde en gros ; dessous, **le revenu réel des skieurs** : ce qu'ils ont payé pendant les 60 dernières secondes, affiché « ≈ 1,5 €/s » (ou « 88 €/min »), avec l'icône skieur et « 11 skieurs/min ». **Ce n'est pas un revenu automatique** (D11, DEC-041) : c'est une mesure ; il tombe à 0 si la station ferme ou si personne ne sert au guichet. Après chaque achat : « Nouveau : 11 skieurs/min » (chez nous l'achat change le **nombre de skieurs** ; l'argent suit). Question 7 : €/s ou €/min ?
 **b) Faisceau fléché** : les empreintes bleues de la Lueur (§4.2), aussi vers le guichet.
-**c) Icônes au bord, peu de texte** : à gauche, une colonne d'icônes (Journal, Calendrier, Boosts, Carnet d'Émile = arbre, Paramètres), avec une pastille quand il y a du nouveau ; à droite, rien à vendre (pas de boutique avant le feu vert écrit du créateur après G4). À confier à l'UI/UX (`docs/ui/`).
+**c) Icônes au bord, peu de texte** : à gauche, une colonne d'icônes (Journal, Calendrier, Boosts, Carnet de Steve = arbre, Paramètres), avec une pastille quand il y a du nouveau ; à droite, rien à vendre (pas de boutique avant le feu vert écrit du créateur après G4). À confier à l'UI/UX (`docs/ui/`).
 **d) Calendrier de 5 jours (récompense quotidienne).** *(Remplacé le 2026-12-07 par le cadeau du jour sur 7 jours de `docs/design/ARBRE_COMPETENCES_XP.md` §3.1.)* Ne punit jamais une absence (on reprend au jour suivant, pas de remise à zéro) ; le cadeau du jour **remplace** la récompense de retour de DEC-029 point 6 (DEC-047).
 
 | Jour | Récompense | Effet sur D11 |
 |---|---|---|
-| 1 | Cagnotte d'Émile : 20 € (donnée dès l'arrivée) | prime |
+| 1 | Cagnotte de Steve : 20 € (donnée dès l'arrivée) | prime |
 | 2 | Une Fête de la station (×2 sur les dépenses des skieurs pendant 3 min) | multiplicateur temporaire sur les clients, autorisé |
 | 3 | 5 minutes de revenu moyen des skieurs (dernière journée jouée, plafonné à 300 €) | prime |
 | 4 | Navette spéciale : un groupe de 10 skieurs (à servir !) | argent des skieurs |
@@ -386,10 +386,10 @@ La « collecte automatique » du manoir n'a pas d'équivalent chez nous : elle e
 **g) Ce que ça demande au code (au Lead et au QA performance).** Au-delà du plafond, les skieurs « en plus » doivent être **comptés et servis sans être simulés un par un** (flux agrégé : coût fixe) ; relever le plafond demande un test de performance sur PS5 et mobile. Le prototype vise ≈ 15 PNJ affichés (D3) : les 40 à 80 du plafond sont des skieurs **simulés** ; le nombre d'**affichés** reste à fixer par le QA.
 **h) Ordre de grandeur et contenu après 25 min : à faire trancher.** La courbe donne ≈ 4 500 € de skieurs en 25 min ; l'audit parlait de « quelques centaines d'euros par session » et `EconomyAlpha` place le télésiège vers 1 h 40. Il faut **plus de contenu** pour la 2e session et au-delà (lots du domaine, 3e piste, restaurant d'altitude, moniteurs, pisteurs, conducteurs de dameuse, grand chalet final), ou **ralentir la courbe après 15 min** (paliers à +10 %, prix × 1,7). Je propose de garder la courbe des 15 premières minutes (c'est elle qui corrige le test PS5) et de refaire la simulation de l'alpha avec ces règles avant de chiffrer la suite.
 
-### 4.11 Arbre de compétences : « le carnet d'Émile »
+### 4.11 Arbre de compétences : « le carnet de Steve »
 > **Remplacé le 2026-12-07 (DEC-045)** par `docs/design/ARBRE_COMPETENCES_XP.md` : 128 compétences payées en points gagnés par l'XP (et non plus aux paliers de skieurs servis). Le texte ci-dessous est gardé pour l'historique.
 
-- **Débloqué avec le carnet d'Émile** (≈ 12 min 40). **4 branches × 6 nœuds = 24 nœuds**, coûts **1, 1, 2, 2, 3, 3 points** par branche (12 points par branche, **48 en tout**). Une 5e branche « Équipe » (employés) pourra s'ajouter avec les moniteurs et pisteurs.
+- **Débloqué avec le carnet de Steve** (≈ 12 min 40). **4 branches × 6 nœuds = 24 nœuds**, coûts **1, 1, 2, 2, 3, 3 points** par branche (12 points par branche, **48 en tout**). Une 5e branche « Équipe » (employés) pourra s'ajouter avec les moniteurs et pisteurs.
 - **Points gagnés en jouant, jamais avec des euros ni des Robux** : 1 point à 50, 80, 120, 170, 230, 300, 380, 470, 570, 680, 800, 950 et 1 100 skieurs servis, puis tous les 200 ; +1 point par chapitre de l'histoire terminé. Simulé (v4) : **2 points au déblocage, 7 points à 25 min** (≈ 1 toutes les 2 min), soit 1/6 de l'arbre ; l'arbre complet demande **plusieurs sessions** (objectif long, R11).
 - **Effets petits et bornés** (au total, par branche : ≤ +15 % sur un même chiffre ; aucun nœud ne donne d'argent). Réattribuer ses points est gratuit.
 
@@ -405,7 +405,7 @@ Le modèle simulé prend les nœuds dans un ordre fixe et simplifié (effets de 
 ---
 
 ## 5. Recommandations clés
-1. **Passer au début hybride** : ≈ 12 min 40 de boutons au sol (plaques d'Émile, deux visibles, empreintes bleues), puis le carnet d'Émile qui ouvre la construction libre et l'arbre.
+1. **Passer au début hybride** : ≈ 12 min 40 de boutons au sol (plaques de Steve, deux visibles, empreintes bleues), puis le carnet de Steve qui ouvre la construction libre et l'arbre.
 2. **Construire la courbe rapide sur trois débits qui se répondent** : « Faire venir du monde » (+28 % d'arrivées par palier), « Améliorer le téléski » (+25 % de capacité) et **le guichet** (le joueur sert chaque client d'une pression, puis Léa à ≈ 5 min, puis ses améliorations). Résultat simulé : 9 achats la 1re minute, un achat toutes les 22 à 24 s jusqu'à 10 min, 11 skieurs servis/min à 10 min, 31 à 25 min, sans argent automatique (primes < 18 %).
 3. **Raccourcir l'arrivée à 8 s** (D12 à reprendre) et **montrer l'argent** : chaque client visible, pièce et son à chaque pression au guichet, solde + revenu réel des skieurs en bas à gauche, « Nouveau : X skieurs/min » après chaque achat.
 4. **Remplir les 25 premières minutes et au-delà** : ≈ 76 sous-améliorations (dont les employés), petits endroits, télésiège réparé en 3 sections, arbre de 24 nœuds payé en points de skieurs ; boosts **gratuits** (Fête ×2 sur les dépenses des skieurs, skis de fond) et calendrier de 5 jours qui ne punit pas.
@@ -420,7 +420,7 @@ Le modèle simulé prend les nœuds dans un ordre fixe et simplifié (effets de 
 6. **Joueurs existants** : les sauvegardes déjà commencées passent-elles directement en construction libre, avec Léa déjà embauchée (recommandé) ?
 7. **Revenu affiché** : en **€ par seconde** (comme le tycoon de manoir) ou en **€ par minute** (plus lisible avec nos montants) ?
 8. **Prix** : acceptez-vous les baisses (location 45 → 8 €, buvette 100 → 25 + 35 €, poêle 100 → 45 €, location niv. 2 120 → 55 €, téléski niv. 2 en 9 paliers, garage et dameuse 50 + 50 €) et les primes déplacées vers des paliers de skieurs ? (DEC-014 et chapitre 1 à mettre à jour.)
-9. **Prénom et rôle** : la caissière s'appelle-t-elle Léa (proposition de travail), et est-elle liée à l'histoire d'Émile (à voir avec le narrative-designer) ?
+9. **Prénom et rôle** : la caissière s'appelle-t-elle Léa (proposition de travail), et est-elle liée à l'histoire de Steve (à voir avec le narrative-designer) ?
 10. **Après l'embauche** : faut-il un petit **pourboire** (+0,50 €) quand le joueur sert lui-même, et, plus tard, un **salaire** pour les employés ? (Je recommande le pourboire, pas de salaire au prototype.)
 
 ---

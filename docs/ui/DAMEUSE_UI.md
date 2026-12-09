@@ -2,7 +2,7 @@
 
 Propriétaire : ui-ux · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-09 (QA m1 : cycle inconnu, ligne grisée de nuit) · Statut : **généré** (stylua, `check_top_locals`, `rojo build` des deux projets ; `GroomerUi.spec` et Play non exécutés).
 
-Spécification : `docs/design/DAMEUSE_AMELIORABLE.md` v0.1 §2 et §10 « UI/UX » ; contrat du Lead : section « Dameuse améliorable » de `docs/TechnicalArchitecture.md`. Règles pures : `src/client/UI/GroomerSheetRules.luau` (testées par `tests/unit/GroomerUi.spec.luau`). Style Carnet d'Émile (DEC-076) inchangé : on réutilise le panneau d'améliorations et l'écran de conduite existants.
+Spécification : `docs/design/DAMEUSE_AMELIORABLE.md` v0.1 §2 et §10 « UI/UX » ; contrat du Lead : section « Dameuse améliorable » de `docs/TechnicalArchitecture.md`. Règles pures : `src/client/UI/GroomerSheetRules.luau` (testées par `tests/unit/GroomerUi.spec.luau`). Style Carnet de Steve (DEC-076) inchangé : on réutilise le panneau d'améliorations et l'écran de conduite existants.
 
 ## 1. Panneau du garage (`UI/UpgradePanel`)
 - Carré devant le garage, **le jour** : panneau « Ta dameuse » (sans niveau de bâtiment), 3 lignes : **Vitesse** (3 pastilles), **Largeur damée** (4), **Confort** (4). Pastilles, prix, croix haut / bas, Croix = acheter, Rond = fermer : comme les autres bâtiments.

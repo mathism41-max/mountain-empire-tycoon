@@ -2,7 +2,7 @@
 
 Statut : **généré** le 2026-12-09 (ui-ux). Code : `src/client/UI/RarityRevealRules.luau` (règles pures), `src/client/UI/RarityReveal.luau` (affichage), sons provisoires dans `FeedbackSounds`, tests `tests/unit/RarityReveal.spec.luau` (écrits, **pas encore exécutés** : Studio). `stylua --check` et `rojo build` passent. Rien n'est vu en Play : aucun écran d'ouverture de coffre n'existe encore (lot G3).
 
-Sources : DEC-097 points 1 à 6 (`docs/Decisions.md`), Art Bible §55-56 (grille de prestige, signature dans le monde), Config/Rarities (noms, ordre, couleurs), DEC-076 (carnet d'Émile).
+Sources : DEC-097 points 1 à 6 (`docs/Decisions.md`), Art Bible §55-56 (grille de prestige, signature dans le monde), Config/Rarities (noms, ordre, couleurs), DEC-076 (carnet de Steve).
 
 ## 1. Principe
 

@@ -1,7 +1,7 @@
 # Chapitre 5 — La légende du sommet
 
-Propriétaire : narrative-designer · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 · Statut : **v1.1 (généré ; document seulement, rien n'est codé ni vu en jeu)** · v1.1 : positions des pierres (points fixes F1 des plans d'Émile, DEC-098) vérifiées, pierre 1 décrite sans la cabane, pierre 4 = la pierre d'Émile existante
-Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, **D9** (cabane dans les arbres ; son « carnet du gardien qui signale les découvertes cachées proches »), D1 (chacun sa vallée, massif commun), `docs/design/PHASE4_ALPHA_SPEC.md` B3 (cabane : 1 étoile + argent du jeu ; carnet du gardien à 150 m) et A2 (bar d'altitude près de la gare du haut), `docs/design/GRAND_CHALET.md` §2 (pierre d'Émile), objectifs existants `Serve200Chocolates`, `BuildAltitudeBar`, `BuyTreehouse`. Règles communes : `CHAPITRES_02_07_RESUME.md` §2.
+Propriétaire : narrative-designer · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 · Statut : **v1.1 (généré ; document seulement, rien n'est codé ni vu en jeu)** · v1.1 : positions des pierres (points fixes F1 des plans de Steve, DEC-098) vérifiées, pierre 1 décrite sans la cabane, pierre 4 = la pierre de Steve existante
+Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, **D9** (cabane dans les arbres ; son « carnet du gardien qui signale les découvertes cachées proches »), D1 (chacun sa vallée, massif commun), `docs/design/PHASE4_ALPHA_SPEC.md` B3 (cabane : 1 étoile + argent du jeu ; carnet du gardien à 150 m) et A2 (bar d'altitude près de la gare du haut), `docs/design/GRAND_CHALET.md` §2 (pierre de Steve), objectifs existants `Serve200Chocolates`, `BuildAltitudeBar`, `BuyTreehouse`. Règles communes : `CHAPITRES_02_07_RESUME.md` §2.
 
 ---
 
@@ -17,7 +17,7 @@ Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, **D9** (cabane dans les arbres
 
 **Durée** : ≈ 30 à 45 min de missions (marche et exploration comprises), réparties sur une ou deux sessions.
 
-**Argent** : aucune prime nouvelle. Chaque mission se termine par une **trouvaille d'Émile** (règle d'économie). La mission secondaire du bar d'altitude reprend les objectifs existants `Serve200Chocolates` et `BuildAltitudeBar` et leurs primes. La cabane elle-même **ne paie aucune prime** (règle de l'alpha : non remboursable).
+**Argent** : aucune prime nouvelle. Chaque mission se termine par une **trouvaille de Steve** (règle d'économie). La mission secondaire du bar d'altitude reprend les objectifs existants `Serve200Chocolates` et `BuildAltitudeBar` et leurs primes. La cabane elle-même **ne paie aucune prime** (règle de l'alpha : non remboursable).
 
 ---
 
@@ -29,21 +29,21 @@ Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, **D9** (cabane dans les arbres
 | première visite de la cabane | Carnet du gardien (avantage D9) | Marcel prête son carnet ; 1re pierre à la lisière de la forêt | 5.1 → fin |
 | exploration | — | Pierres 2 à 6 | 5.2 |
 | 6e pierre | — | Fente, 3e morceau de carte, traces de motoneige ; **cinématique « Les traces »** ; question | 5.3 → fin du chapitre |
-| libre | Bar d'altitude | Le chocolat d'Émile en altitude | 5.A |
+| libre | Bar d'altitude | Le chocolat de Steve en altitude | 5.A |
 | une nuit de Lueur | — | Nouvelles empreintes géantes | 5.S |
 
 ---
 
-## 3. Les six pierres [Ajout ; positions v1.1 : proposées par l'Art, relues par la narration, points fixes F1 des plans d'Émile]
+## 3. Les six pierres [Ajout ; positions v1.1 : proposées par l'Art, relues par la narration, points fixes F1 des plans de Steve]
 
-Toutes dans **la vallée du joueur** (gabarit commun : chaque joueur a les siennes, au même endroit ; personne ne gêne personne), sauf la 6e, au bord du massif commun. La 5e est sur la crête du cirque de la vallée, au-dessus du replat (hors du gabarit des constructions, mais pas encore dans le massif commun). Toutes **accessibles au stick seul**, sans saut ni passage de précision, hors des pistes, des couloirs de remontée et des emplacements. Modèle : `MET_Landmark_Cairn_A` (existant) avec une plaque gravée du **même flocon** que la pierre d'Émile (`MET_Summit_Cairn_A`).
+Toutes dans **la vallée du joueur** (gabarit commun : chaque joueur a les siennes, au même endroit ; personne ne gêne personne), sauf la 6e, au bord du massif commun. La 5e est sur la crête du cirque de la vallée, au-dessus du replat (hors du gabarit des constructions, mais pas encore dans le massif commun). Toutes **accessibles au stick seul**, sans saut ni passage de précision, hors des pistes, des couloirs de remontée et des emplacements. Modèle : `MET_Landmark_Cairn_A` (existant) avec une plaque gravée du **même flocon** que la pierre de Steve (`MET_Summit_Cairn_A`).
 
 | N° | Lieu | Position (x ; z, m, repère de la vallée) | Repère | Branche longue vers |
 |---|---|---|---|---|
 | 1 | Lisière de la forêt, à gauche des pistes, au-dessus du front de neige | (−178 ; 120) | Entre les places A et B de la cabane dans les arbres ; **le texte ne dépend pas de la cabane** (4 plans sur 10 la mettent à droite, place C, à ≈ 330 m) | Pierre 2 |
-| 2 | Près de la gare du bas du vieux télésiège d'Émile (−125 ; 10) | (−143 ; −6), à ≈ 24 m de la gare | À côté des vieux sièges empilés | Pierre 3 |
+| 2 | Près de la gare du bas du vieux télésiège de Steve (−125 ; 10) | (−143 ; −6), à ≈ 24 m de la gare | À côté des vieux sièges empilés | Pierre 3 |
 | 3 | Près de la gare du haut (−125 ; 330), au bord du replat du bar d'altitude | (−160 ; 327), entre les places A et B du bar, à ≈ 30 m du portillon du sentier (−132 ; 338) | À côté de la gare du haut, près du portillon du sentier du sommet | Pierre 4 |
-| 4 | **La pierre d'Émile**, déjà dans le jeu (`Config/Summit.Cairn`, `MET_Summit_Cairn_A`) : aucune pierre en plus | **(0 ; 514)** | Déjà trouvée par beaucoup de joueurs (chapitre 3, mission 3.S) : elle compte d'office | Pierre 5 |
+| 4 | **La pierre de Steve**, déjà dans le jeu (`Config/Summit.Cairn`, `MET_Summit_Cairn_A`) : aucune pierre en plus | **(0 ; 514)** | Déjà trouvée par beaucoup de joueurs (chapitre 3, mission 3.S) : elle compte d'office | Pierre 5 |
 | 5 | Au-dessus du replat, sur la crête du cirque, par un passage en pente douce | (15 ; 575), à ≈ 37 m derrière le replat (bord arrière z = 538) | Un vieux jalon de bois à côté | Pierre 6 |
 | 6 | Au pied d'un gros rocher fendu, au bord du massif commun, **en direction du sommet** sans l'atteindre | (−40 ; 650) | Neige fouillée, traces de motoneige | La fente du rocher |
 
@@ -60,8 +60,8 @@ Toutes dans **la vallée du joueur** (gabarit commun : chaque joueur a les sienn
 - **Durée visée** : ≈ 5 à 10 min.
 - **But** : recevoir le carnet de Marcel et trouver la 1re pierre.
 - **Déclencheur d'ouverture** : ouverture du chapitre 5 (cabane achetée, chapitre 4 fini).
-- **Condition de réussite** : pierre 1 trouvée (ou déjà 1 pierre trouvée, hors pierre d'Émile).
-- **Prime** : aucune prime nouvelle. **Trouvaille d'Émile** à la réussite.
+- **Condition de réussite** : pierre 1 trouvée (ou déjà 1 pierre trouvée, hors pierre de Steve).
+- **Prime** : aucune prime nouvelle. **Trouvaille de Steve** à la réussite.
 
 **Ouverture** (au premier passage dans la cabane, ou au prochain moment calme si le joueur n'y va pas dans les 3 min)
 > **Marcel** : Tiens, prends mon vieux carnet de ronde. Je l'ai posé dans ta cabane.
@@ -88,15 +88,15 @@ Toutes dans **la vallée du joueur** (gabarit commun : chaque joueur a les sienn
 - **But** : suivre le flocon de pierre en pierre.
 - **Déclencheur d'ouverture** : mission 5.1 réussie.
 - **Condition de réussite** : 5 pierres trouvées sur 6 (la 6e est la mission 5.3).
-- **Prime** : aucune prime nouvelle. **Trouvaille d'Émile** à la réussite.
+- **Prime** : aucune prime nouvelle. **Trouvaille de Steve** à la réussite.
 - **Aide si le joueur tourne en rond** (au plus une par 10 min) : une réplique de Marcel qui décrit le lieu de la prochaine pierre, sans flèche :
-  - Pierre 2 : « Les vieux sièges empilés, en bas du télésiège d'Émile… Il aimait s'y asseoir. »
+  - Pierre 2 : « Les vieux sièges empilés, en bas du télésiège de Steve… Il aimait s'y asseoir. »
   - Pierre 3 : « Près de la gare du haut, à côté du portillon du sentier. »
-  - Pierre 4 : (réplique du grand chalet déjà prévue, si le site n'est pas découvert) « Émile montait souvent au-dessus de la gare du haut. Il disait que la plus belle vue de la vallée était là-haut. »
+  - Pierre 4 : (réplique du grand chalet déjà prévue, si le site n'est pas découvert) « Steve montait souvent au-dessus de la gare du haut. Il disait que la plus belle vue de la vallée était là-haut. »
   - Pierre 5 : « Au-dessus du replat, il y a un vieux jalon tout seul, sur la crête. »
 
 **À la 3e pierre trouvée**
-> **Marcel** : Trois pierres déjà ! Émile serait content : il disait qu'on ne connaît une montagne qu'à pied.
+> **Marcel** : Trois pierres déjà ! Steve serait content : il disait qu'on ne connaît une montagne qu'à pied.
 > Ne monte jamais plus haut que les pierres, hein. Le sommet, c'est pour plus tard.
 
 *Indice loyal* : Marcel protège le sommet (Lueur, grotte). Il ne dit pas pourquoi.
@@ -104,7 +104,7 @@ Toutes dans **la vallée du joueur** (gabarit commun : chaque joueur a les sienn
 **À la 5e pierre** (sur la crête, au-dessus du replat)
 > **Texte à l'écran** : D'ici, la branche longue montre un gros rocher fendu, plus haut, au bord du massif.
 
-**Journal** — *Avant* : « Six branches, six pierres. Chaque flocon montre la suivante. » · *Après* : « Cinq pierres trouvées : à la lisière de la forêt, au pied du vieux télésiège, au départ du sentier, sur le replat d'Émile et sur la crête. La dernière branche montre un rocher fendu, plus haut. »
+**Journal** — *Avant* : « Six branches, six pierres. Chaque flocon montre la suivante. » · *Après* : « Cinq pierres trouvées : à la lisière de la forêt, au pied du vieux télésiège, au départ du sentier, sur le replat de Steve et sur la crête. La dernière branche montre un rocher fendu, plus haut. »
 
 ---
 
@@ -113,7 +113,7 @@ Toutes dans **la vallée du joueur** (gabarit commun : chaque joueur a les sienn
 - **But** : trouver ce que cache le rocher fendu.
 - **Déclencheur d'ouverture** : mission 5.2 réussie.
 - **Condition de réussite** : le joueur arrive à moins de 8 m de la 6e pierre ; cinématique jouée, passée ou désactivée ; dialogue de Marcel affiché ou passé. La question est facultative.
-- **Prime** : aucune prime nouvelle. **Trouvaille d'Émile** à la réussite.
+- **Prime** : aucune prime nouvelle. **Trouvaille de Steve** à la réussite.
 - **Récompense sans argent** : **3e morceau de carte**.
 
 **Ce qu'on trouve** (dans la cinématique) : dans la fente du rocher, une **boîte en fer** comme celle du télésiège, bien enfoncée. Dedans, le 3e morceau de carte. Autour du rocher, la neige a été **creusée à plusieurs endroits**, et des **traces de motoneige toutes fraîches** tournent autour du rocher, puis repartent vers l'autre versant. Celui qui cherchait n'a pas trouvé la fente.
@@ -131,14 +131,14 @@ Toutes dans **la vallée du joueur** (gabarit commun : chaque joueur a les sienn
 > **Qui d'autre cherche le chemin du flocon ?**
 > - Marcel, pendant ses rondes
 > - Un chasseur de trésor venu d'ailleurs
-> - Quelqu'un qui a connu Émile
+> - Quelqu'un qui a connu Steve
 > - Je ne sais pas encore…
 
 Réponse rappelée au chapitre 6 (les traces mènent à Darmont) et au chapitre 9.
 
 **Fin du chapitre** : « Fin du chapitre 5 — La légende du sommet. »
 
-**Journal** — *Avant* : « La dernière branche montre un rocher fendu, au bord du massif. » · *Après* : « Dans la fente du rocher, Émile avait caché le troisième morceau de carte. Autour, la neige était fouillée, et des traces de motoneige toutes fraîches repartaient vers l'autre versant. Quelqu'un d'autre cherche. »
+**Journal** — *Avant* : « La dernière branche montre un rocher fendu, au bord du massif. » · *Après* : « Dans la fente du rocher, Steve avait caché le troisième morceau de carte. Autour, la neige était fouillée, et des traces de motoneige toutes fraîches repartaient vers l'autre versant. Quelqu'un d'autre cherche. »
 
 ---
 
@@ -146,19 +146,19 @@ Réponse rappelée au chapitre 6 (les traces mènent à Darmont) et au chapitre 
 - **Durée** : 5 à 15 min.
 - **Déclencheur** : chapitre 5 ouvert **et** le bar d'altitude débloqué (contenu V1 ; aujourd'hui objectif `Serve200Chocolates` et télésiège).
 - **Condition** : objectif existant `BuildAltitudeBar` réussi.
-- **Prime** : celle de `BuildAltitudeBar` (et de `Serve200Chocolates` si elle n'est pas encore réussie), selon la règle d'économie. **Trouvaille d'Émile**.
-> **Marcel** : Émile montait un thermos de chocolat à la gare du haut, pour les pisteurs. Ils l'adoraient.
+- **Prime** : celle de `BuildAltitudeBar` (et de `Serve200Chocolates` si elle n'est pas encore réussie), selon la règle d'économie. **Trouvaille de Steve**.
+> **Marcel** : Steve montait un thermos de chocolat à la gare du haut, pour les pisteurs. Ils l'adoraient.
 > Un bar là-haut, ce serait comme au bon vieux temps.
 Réussite :
-> **Marcel** : Un chocolat à la gare du haut ! Les pisteurs d'Émile en auraient pleuré de joie.
+> **Marcel** : Un chocolat à la gare du haut ! Les pisteurs de Steve en auraient pleuré de joie.
 
-**Journal** — *Avant* : « Émile montait du chocolat chaud à la gare du haut. » · *Après* : « Le bar d'altitude sert le chocolat d'Émile, tout en haut du vieux télésiège. »
+**Journal** — *Avant* : « Steve montait du chocolat chaud à la gare du haut. » · *Après* : « Le bar d'altitude sert le chocolat de Steve, tout en haut du vieux télésiège. »
 
 ### Mission secrète 5.S — « Les empreintes reviennent » (facultative)
 - **Durée** : 5 à 10 min.
 - **Déclencheur** : chapitre 5 ouvert ; **le matin qui suit une nuit de Lueur** (règle commune §2.4), une nouvelle ligne d'empreintes géantes (local) apparaît, cette fois **sur la crête** près de la pierre 5. Rien ne l'annonce, sauf une rumeur au guichet : « Les traces de la bête sont revenues, près de la crête ! »
 - **Condition** : s'approcher à 10 m des nouvelles empreintes.
-- **Prime** : aucune prime nouvelle. **Trouvaille d'Émile**.
+- **Prime** : aucune prime nouvelle. **Trouvaille de Steve**.
 > **Texte à l'écran** : Les mêmes empreintes géantes… Elles montent vers le sommet, puis s'arrêtent net, encore une fois.
 - Ne montre rien de plus ; ces empreintes s'effacent à l'aube suivante. *(Pour le chapitre 9 : elles suivent le chemin des rondes de Marcel ; jamais dit ici.)*
 
@@ -187,7 +187,7 @@ Contraintes : caméra près du relief (le rocher est haut : rester à ≤ 60 stu
 
 ---
 
-## 6. Trouvailles d'Émile du chapitre 5
+## 6. Trouvailles de Steve du chapitre 5
 
 | Mission | Lieu | Texte de lieu |
 |---|---|---|
@@ -204,7 +204,7 @@ Contraintes : caméra près du relief (le rocher est haut : rester à ≤ 60 stu
 - **Qui** conduit la motoneige (Darmont, chapitre 6) : aucun logo, aucune couleur de marque sur les traces ; aucun nom de clé `Darmont…` (utiliser `Ch05_SledTracks`).
 - La **destination** de la ligne pointillée ; le mot « grotte » (chapitre 8), le mot « cristal » (chapitre 9).
 - Le **sommet** : aucun plan ne le cadre ; aucune pierre n'y mène ; la 6e pierre est à bonne distance de l'endroit de la Lueur.
-- Les raquettes d'Émile (chapitre 9) : les nouvelles empreintes n'ont toujours aucun détail.
+- Les raquettes de Steve (chapitre 9) : les nouvelles empreintes n'ont toujours aucun détail.
 - Lina (chapitre 7) : non citée comme gardienne d'un morceau.
 
 ---

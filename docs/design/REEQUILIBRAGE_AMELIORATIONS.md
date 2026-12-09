@@ -10,7 +10,7 @@ Retour du créateur (mot pour mot) : « Je trouve aussi que on finit vite les am
 
 ## 0. En bref
 1. **Constat simulé** : aujourd'hui, le joueur central a **tout acheté vers 1 h 23** (vers **54 min** s'il ne construit ni le village ni le chalet). L'équipe est finie vers **1 h**, la publicité vers **1 h 10**, le téléski vers **30 min**. Ensuite, de 1 h 23 à 6 h, la station n'a **plus rien à vendre** : jusqu'à **32 min sans aucun achat**.
-2. **Proposition** : on **allonge les lignes existantes** (mêmes améliorations, plus de pastilles) : **92 → 284 achats** après le carnet d'Émile. Les nouvelles pastilles ont un **effet plus petit** (+1,5 % de clients au lieu de +15 %) et des **prix qui montent plus vite** (jusqu'à 8 000 à 16 000 €).
+2. **Proposition** : on **allonge les lignes existantes** (mêmes améliorations, plus de pastilles) : **92 → 284 achats** après le carnet de Steve. Les nouvelles pastilles ont un **effet plus petit** (+1,5 % de clients au lieu de +15 %) et des **prix qui montent plus vite** (jusqu'à 8 000 à 16 000 €).
 3. **Résultat simulé** : **plus rien n'est « fini » avant 4 h 46** ; tout est fini vers **6 h 13** (en même temps que le grand chalet, 6 h 08) ; **un achat toutes les 1,2 min** en médiane (90 % des attentes ≤ 2,4 min, la plus longue 4,5 min).
 4. **Rien ne change avant 25 min** : boutons du Réveil, prix et effets déjà achetés, mêmes achats aux mêmes secondes. **Village (2 h 56) et chalet (6 h 08) inchangés.** Arbre inchangé.
 5. **La puissance ne s'emballe pas** : la recette possible reste **sous la courbe validée** (au plus 1,00 × la courbe), et elle la **soutient enfin** après 2 h (0,95 à 6 h au lieu de 0,27).
@@ -25,8 +25,8 @@ Retour du créateur (mot pour mot) : « Je trouve aussi que on finit vite les am
 | Famille | Pastilles (dont boutons) | Après le carnet | Prix après le carnet | **Finie à** (central) | Finie à (tout à la station) |
 |---|---|---|---|---|---|
 | Publicité « Faire venir du monde » (3 lignes) | 15 | 5 | 1 576 € | **1 h 10** | 48 min |
-| Téléski d'Émile (capacité, gare chauffée, niv. 2) | 13 | 5 | 438 € | **30 min** | 29 min |
-| Télésiège d'Émile (sièges et vitesse) | 8 | 8 | 2 863 € | **1 h 15** | 50 min |
+| Téléski de Steve (capacité, gare chauffée, niv. 2) | 13 | 5 | 438 € | **30 min** | 29 min |
+| Télésiège de Steve (sièges et vitesse) | 8 | 8 | 2 863 € | **1 h 15** | 50 min |
 | Guichet (équipement, confort de la file) | 5 | 3 | 180 € | **21 min** | 20 min |
 | Location (guichets et matériel) | 8 | 6 | 979 € | **51 min** | 40 min |
 | Buvette (service et terrasse) | 10 | 8 | 1 720 € | **1 h 04** | 46 min |
@@ -59,12 +59,12 @@ Deux constats de plus (même simulation) :
 | **Publicité** | Publicité | 5 → **20** | **+1,5 %** d'arrivées | 147,20 → 9 828,80 € | × 1,35 |
 | | Transports | 5 → **20** | +1,5 % | 223,10 → 10 876,90 € | × 1,32 |
 | | Partenariats | 5 → **20** | +1,5 % | 756 → 9 706,20 € | × 1,20 |
-| **Téléski d'Émile** | Perches | 3 → **15** | **+2,5 %** de capacité | 130 → 16 129 € | × 1,55 |
+| **Téléski de Steve** | Perches | 3 → **15** | **+2,5 %** de capacité | 130 → 16 129 € | × 1,55 |
 | | Moteur | 4 → **16** | +2,5 % | 141,70 → 8 442,80 € | × 1,45 |
 | | Câble | 2 → **14** | +2,5 % | 130 → 11 246,10 € | × 1,50 |
 | | Gare chauffée | 3 → **8** | +5 s de patience en file | 144 → 943,70 € | × 1,60 |
 | | **Niveaux** | 2 → **4** | niv. 3 (barre 30 pastilles, **3 000 €**) et niv. 4 (barre 45, **15 000 €**) : satisfaction +1 chacun, comme le niv. 2 | | |
-| **Télésiège d'Émile** | Sièges et vitesse | 8 → **30** | **+4 skieurs/min** | 847,10 → 10 049,20 € | × 1,125 |
+| **Télésiège de Steve** | Sièges et vitesse | 8 → **30** | **+4 skieurs/min** | 847,10 → 10 049,20 € | × 1,125 |
 | **Guichet** | Confort de la file | 3 → **12** | +5 s de patience | 144 → 6 184,50 € | × 1,60 |
 | | Équipement | 2 (inchangé) | — (sinon le guichet irait trop vite pour les arrivées) | | |
 | **Location** | Guichets et matériel | 6 → **24** | **+0,20 €** par location | 387,20 → 8 590,60 € | × 1,20 |

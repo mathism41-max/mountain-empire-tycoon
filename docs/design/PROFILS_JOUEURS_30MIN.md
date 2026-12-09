@@ -8,9 +8,9 @@ sans leur dire d'obligatoirement aller ici, ici et là. »
 
 **Base de départ.**
 - **ACCUEIL_10_MIN v1.1**, validé par DEC-110 : Léa à 2:30, réparation en 3 étapes, choix A, B et C.
-- La cinématique « L'héritage d'Émile » de 45 s (DEC-109).
+- La cinématique « L'héritage de Steve » de 45 s (DEC-109).
 - Les 10 techniques de DEC-110, avec les précisions de `docs/reports/point-techniques-debut-2026-12-09.md` :
-  - une seule clé d'Émile sur le chemin ;
+  - une seule clé de Steve sur le chemin ;
   - 5 secrets d'environ 10 s ;
   - une réparation jouée de 3 s ;
   - une navette de 15 à 20 clients.
@@ -82,7 +82,7 @@ Les 3 plus efficaces :
 |---|---|---|
 | Acheter (4 s) | Marcher vers un but | Attendre devant une plaque |
 | Encaisser un client soi-même (dans les 4 s) | Chercher la plaque suivante avec le faisceau | Rester à un guichet vide |
-| Regarder une cinématique, lire une ligne d'Émile | Attendre devant une plaque payable dans 20 s au plus, si la jauge le montre | Errer sans rien de nouveau |
+| Regarder une cinématique, lire une ligne de Steve | Attendre devant une plaque payable dans 20 s au plus, si la jauge le montre | Errer sans rien de nouveau |
 | Explorer tant qu'il reste du nouveau | Regarder Léa servir, voir un client arriver dans les 8 s | Être distrait loin de tout (l'enfant) |
 | Poser un décor, inspecter un secret | | |
 
@@ -113,7 +113,7 @@ Le joueur passif, quand il est absent, n'est compté nulle part.
 | **L'optimiseur** (toi) | Achète dès qu'il peut ce qui fait rentrer plus d'argent ; sinon il aide au guichet. | Voir ses rentrées grimper. | Avoir l'argent sans rien d'utile à acheter. Un guichet où Léa fait tout. |
 | **Le caissier** | Reste au guichet à encaisser. Il part acheter seulement quand il a de quoi payer 2 plaques. | Le geste d'encaisser, le « +5 € », le son de caisse. | Un guichet vide. Léa qui lui « vole » les clients. |
 | **L'explorateur** | Part 90 s se balader, revient acheter, repart. | Découvrir la vallée, les vestiges, les animaux ; skier. | Revoir ce qu'il a déjà vu. |
-| **Le lecteur d'histoire** | Suit le faisceau et la quête, lit chaque ligne d'Émile. | Savoir ce qui est arrivé à Émile ; finir la quête. | Une étape de quête trop chère : il attend devant. |
+| **Le lecteur d'histoire** | Suit le faisceau et la quête, lit chaque ligne de Steve. | Savoir ce qui est arrivé à Steve ; finir la quête. | Une étape de quête trop chère : il attend devant. |
 | **Le décorateur** | Achète d'abord le décor et l'apparence ; pose et déplace ses objets. | Rendre sa station belle. | Rien à poser pendant longtemps. |
 | **Le pressé** (téléphone) | Sessions de 5 min, 3 h d'absence entre deux : 6 sessions pour 30 min de jeu. | Une victoire par session. | Une session sans progrès visible. |
 | **L'hésitant** (enfant de 9 à 14 ans, ajouté) | Ne lit pas ; met du temps à trouver la plaque suivante ; se laisse distraire. | Bouger, voir des choses réagir. | Ne pas savoir où aller. |
@@ -173,7 +173,7 @@ Temps morts sur 30 min : avant → avec l'ajustement seul.
 | **H** | **Aide « Y aller »** si aucun achat depuis 20 s alors que la plaque est payable. | **Hésitant 256 → 182** | aucun | ui-ux (le bouton existe déjà) |
 | **B** | **L'oiseau guide** (DEC-110 n° 4). L'enfant trouve la plaque en 5 s au lieu de 8 s, et l'oiseau vient le chercher au bout de 15 s. | **Hésitant 256 → 183** | aucun | Art (oiseau) ; Lead (trajet) ; ui-ux (réglage) |
 | **E** | **Curiosités de la vallée** : vestiges à inspecter, animaux, puis pistes à découvrir à ski. | **Explorateur 35 → 16** ; avec les secrets, nouveauté à pied jusqu'à 12:53 au lieu de 5:03 | aucun | narrative-designer ; Art ; Lead |
-| **D** | **2 vestiges d'Émile offerts à poser** : un banc et une lanterne, sans effet d'argent. | Décorateur 49 → 43 ; **1er décor à 2:27 au lieu de 8:26** | aucun | Lead ; Art (modèles existants) |
+| **D** | **2 vestiges de Steve offerts à poser** : un banc et une lanterne, sans effet d'argent. | Décorateur 49 → 43 ; **1er décor à 2:27 au lieu de 8:26** | aucun | Lead ; Art (modèles existants) |
 | **O** | **Hors ligne pendant le Réveil** : l'absence compte **30 min au plus** au lieu de 2 h, jusqu'au carnet. | Pressé : 1er retour 563 € → 141 €, carnet 7:06 → 10:21 de jeu | moins d'argent pour le pressé avant le carnet ; rien après | économie (Config) ; Lead (`OfflineRules`) |
 | **W** | **La réparation se joue** (DEC-110 n° 1) : maintien de R2 pendant 3 s, pylônes qui s'allument. | Un pic de plaisir de 3 s ; temps morts presque inchangés | aucun | Lead ; ui-ux ; Art |
 | **M** | **La navette** (DEC-110 n° 6) : 20 clients d'un coup, **2 min après la section 2 du télésiège** (vers 18:55-21:40, jamais avant 15:00 ni après 25:00). | Aucun client perdu (§4.3) | **+218 €**, environ 40 s de recette ; section 3 −17 s | Lead (`VisitorService`) ; Art (navette) ; son |
@@ -235,17 +235,17 @@ Avant le 2e guichet, Léa seule ne suffirait pas. Il ne faut **jamais** déclenc
 | N° | Technique (précisions du point-techniques) | Profils servis | Temps morts comblés | Simulée ? |
 |---|---|---|---|---|
 | 1 | La réparation se joue : 3 s de maintien sur R2 vers 8:20 | lecteur d'histoire, optimiseur, hésitant | aucun en secondes ; c'est un pic de plaisir juste avant la cinématique | oui (W) |
-| 2 | **Un seul souvenir** : la clé d'Émile, sur le chemin obligatoire vers 0:16 (3 s d'inspection) | lecteur d'histoire, hésitant (il ne peut pas la rater) | aucun : elle est sur le chemin, elle n'occupe pas une attente. Elle donne du sens à la réparation et à la cinématique | non (3 s, sans effet sur les temps) |
+| 2 | **Un seul souvenir** : la clé de Steve, sur le chemin obligatoire vers 0:16 (3 s d'inspection) | lecteur d'histoire, hésitant (il ne peut pas la rater) | aucun : elle est sur le chemin, elle n'occupe pas une attente. Elle donne du sens à la réparation et à la cinématique | non (3 s, sans effet sur les temps) |
 | 3 | Fin de chapitre vers 30 à 40 min : récompense et lettre scellée | tous, surtout le lecteur d'histoire et le pressé | l'épargne de la section 3 du télésiège (jusqu'à 1:41 sans achat pour l'attentiste sans jauge) | moment seulement (voir plus bas) |
 | 4 | Oiseau guide en plus du faisceau | hésitant ; explorateur (il montre le retour) | distractions de l'enfant (256 → 183 s) | oui (B) |
 | 5 | Sons et vibrations à chaque action | caissier (chaque « ding »), attentiste (la jauge qui monte) | ils rendent agréables les **secondes neutres** : 1 027 s chez l'attentiste avec les ajustements | non (ni temps ni argent) |
 | 6 | 2e « waouh » : navette de 15 à 20 clients, 30 s de rafale de caisse | tous ; caissier et optimiseur au guichet | le creux d'épargne entre les sections 2 et 3 du télésiège | oui (M et N), §4.3 |
 | 7 | La station se réveille à chaque achat | optimiseur, décorateur, attentiste (grâce à l'aperçu fantôme) | chaque achat devient visible : 83 à 156 en 30 min selon le profil | non |
-| 8 | Le télésiège d'Émile visible au loin, caméra de 2 s vers 1:00 | explorateur (un but), lecteur d'histoire | il donne une direction à la balade | non (2 s) |
+| 8 | Le télésiège de Steve visible au loin, caméra de 2 s vers 1:00 | explorateur (un but), lecteur d'histoire | il donne une direction à la balade | non (2 s) |
 | 9 | 5 secrets à moins de 60 studs du départ, environ 10 s chacun, sans argent | **attentiste**, explorateur, hésitant | les attentes devant la plaque, les guichets vides, les distractions de l'enfant | oui (S) |
 | 10 | Clients chaleureux (1 sur 6 parle ; « Merci patron ! ») | caissier, optimiseur | les secondes au guichet | non |
 
-**Fin de chapitre (n° 3).** Je propose de la placer à la **section 3 du télésiège d'Émile**. C'est déjà l'ouvreur du
+**Fin de chapitre (n° 3).** Je propose de la placer à la **section 3 du télésiège de Steve**. C'est déjà l'ouvreur du
 palier 2 de la courbe B.
 
 Moments simulés avec les ajustements :
@@ -264,7 +264,7 @@ C'est un peu avant la fenêtre de 30 à 40 min.
 
 Récompense, sans argent de plus :
 - une **Fête** de 3 min et une **Vitesse** : la fin de chapitre en donne déjà (ARBRE §3.2) ;
-- la **lettre scellée** d'Émile.
+- la **lettre scellée** de Steve.
 
 Le GDD place aujourd'hui la section 3 au **début** du chapitre 3 (§9).
 
@@ -282,7 +282,7 @@ facultatif : les secrets, la quête, le guichet, la balade. Chaque profil trouve
 | Optimiseur | Le faisceau ; le « +€/min » de chaque achat | Ses rentrées qui grimpent ; la navette |
 | Caissier | L'anneau au-dessus du guichet ; Léa qui lui laisse le client | « +5 € » et pourboire, « ding », « Merci patron ! », la rafale de la navette |
 | Explorateur | Le télésiège visible au loin ; l'oiseau ; les secrets et les curiosités | Trouvailles du carnet (« 3 / 5 »), animaux, pistes à découvrir à ski |
-| Lecteur d'histoire | La carte de quête ; la clé d'Émile ; la jauge sur l'étape de quête | Les lignes d'Émile, la réparation jouée avec la clé, la cinématique, la lettre scellée |
+| Lecteur d'histoire | La carte de quête ; la clé de Steve ; la jauge sur l'étape de quête | Les lignes de Steve, la réparation jouée avec la clé, la cinématique, la lettre scellée |
 | Décorateur | La 1re amélioration du guichet (2:57) ; les 2 vestiges à poser | Le décor qui se débloque à la réparation ; le mode construction après le carnet |
 | Pressé | Une victoire claire par session ; le chiffre réel du gain hors ligne | Une petite rafale d'achats au retour, sans sauter l'accueil (O) |
 | Hésitant | L'oiseau ; « Y aller » au bout de 20 s | Les secrets trouvés « par hasard » quand il s'éloigne |
@@ -295,7 +295,7 @@ facultatif : les secrets, la quête, le guichet, la balade. Chaque profil trouve
 | **Optimiseur** | 8 achats ; Léa 2:26 ; 1re amélioration 2:57 | Réparation 8:14 ; 35 achats à 10:00 | Carnet 13:25 ; section 1 à 14:50 | Section 2 à 16:55 ; navette 18:55 ; section 3 à 27:21 ; 91 achats | 49 → **31 s** (8) |
 | **Caissier** | 6 achats ; Léa 3:07 (il encaisse d'abord) | Réparation 8:51 | Carnet 13:51 | Section 2 à 17:18 ; navette 19:18, il est au guichet ; section 3 à 27:45 | 70 → **42 s** (15) |
 | **Explorateur** | 7 achats ; Léa 2:45 ; 1re balade | Balades et achats en alternance ; réparation 10:05 | Plus rien de nouveau à pied à 12:53 ; carnet 14:59 et les skis | Pistes à découvrir jusqu'à 27:30 ; navette 21:37 ; section 3 à 27:54 | 35 → **32 s** (16) |
-| **Lecteur d'histoire** | 8 achats ; la clé d'Émile ; carte de quête à 3:00 | Réparation jouée avec la clé, cinématique 8:14 | Carnet 13:25 | Lignes de mission ; section 3 et lettre scellée à 27:25 | 166 → **29 s** (8) |
+| **Lecteur d'histoire** | 8 achats ; la clé de Steve ; carte de quête à 3:00 | Réparation jouée avec la clé, cinématique 8:14 | Carnet 13:25 | Lignes de mission ; section 3 et lettre scellée à 27:25 | 166 → **29 s** (8) |
 | **Décorateur** | 1re amélioration 3:10 ; 2 vestiges posés | Le décor s'ouvre à la réparation (8:17) | Carnet 14:35 : mode construction | Il pose et déplace ; section 3 à 28:52 | 49 → **29 s** (8) ; 1er décor 8:26 → 2:27 |
 | **Pressé** | Session 1 : Léa 2:26, 1re amélioration | Session 2 : 143 € hors ligne, réparation 6:04 | Session 3 : carnet 10:21 | Sessions 4 à 6 : 4 200 à 6 700 € hors ligne par retour, après le carnet ; navette 15:44 ; section 3 à 24:34 | 46 → **31 s** (8) |
 | **Hésitant** | 7 achats ; Léa 2:44 (au lieu de 2:59) | Réparation 8:34 (au lieu de 9:13) ; secrets trouvés en se perdant | Carnet 14:01 | Section 3 à 28:03 | 256 → **94 s** (15) ; 49 s avec 8 secrets |

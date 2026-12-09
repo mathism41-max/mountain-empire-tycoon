@@ -1,4 +1,4 @@
-# Scène du chapitre 2 — « Les skis d'Émile »
+# Scène du chapitre 2 — « Les skis de Steve »
 
 Propriétaire : narrative-designer · Relecteurs : Studio Director, lead-luau-developer (déclencheur, objet, contrôles), ui-ux (invite, textes), art-blender-artist (skis) · 2026-12-09 · Statut : **généré** (document seulement ; rien n'est codé ni vu en jeu)
 Cadre : `docs/NARRATIVE_BIBLE.md` v1.5 (légende **[Audit]** / **[Ajout]** / **[DEC-0xx]**), **DEC-071 point 3** (vitesse ×2 jusqu'aux skis du chapitre 2), **DEC-089 point 3** (skis avant les courses), **DEC-090** (le ×2 à pied hors des pistes reste avec les skis, jusqu'à la motoneige), `docs/design/ECONOMIE_BOUTIQUE_V2.md` §8 (skis gratuits, valeurs de vitesse), DEC-055 (répliques de Marcel sur la ligne du bas tant qu'il n'est pas dans le monde). Fait partie de la mission 2.3 « Les empreintes » (`CHAPITRE_02_PREMIERS_CLIENTS.md` §3).
@@ -7,10 +7,10 @@ Cadre : `docs/NARRATIVE_BIBLE.md` v1.5 (légende **[Audit]** / **[Ajout]** / **[
 
 ## 1. Résumé
 
-**[DEC-071, DEC-089]** Le joueur reçoit ses skis à la fin du chapitre 2. **[Ajout]** Après la cinématique « Les empreintes », Marcel monte jusqu'au joueur avec une paire de vieux skis sur l'épaule : **les skis d'Émile**, qu'il a fartés chaque hiver pendant trente ans. Le joueur les chausse d'une pression et redescend la pente sur ses propres skis. Gratuits, offerts par l'histoire, ils ne se perdent jamais.
+**[DEC-071, DEC-089]** Le joueur reçoit ses skis à la fin du chapitre 2. **[Ajout]** Après la cinématique « Les empreintes », Marcel monte jusqu'au joueur avec une paire de vieux skis sur l'épaule : **les skis de Steve**, qu'il a fartés chaque hiver pendant trente ans. Le joueur les chausse d'une pression et redescend la pente sur ses propres skis. Gratuits, offerts par l'histoire, ils ne se perdent jamais.
 
 **Durée** : ≈ 40 s à 1 min (2 boîtes de dialogue, une pression, une boîte, puis la descente libre).
-**Argent** : aucun (objet de l'histoire, gratuit, économie §8). La trouvaille d'Émile de la mission 2.3 reste à sa place (sous le vieux banc, en redescendant : la descente à skis y mène naturellement).
+**Argent** : aucun (objet de l'histoire, gratuit, économie §8). La trouvaille de Steve de la mission 2.3 reste à sa place (sous le vieux banc, en redescendant : la descente à skis y mène naturellement).
 
 ---
 
@@ -34,12 +34,12 @@ Ordre (remplace le bloc « Après la cinématique » de la mission 2.3) :
 > Tu vas plus vite que mes genoux, alors je t'ai monté quelque chose.
 
 **Boîte B**
-> **Marcel** : Les skis d'Émile. Je les ai fartés chaque hiver… au cas où.
+> **Marcel** : Les skis de Steve. Je les ai fartés chaque hiver… au cas où.
 > Sur la neige, tu iras bien plus vite qu'à pied. Allez, chausse !
 
 **Invite** (au-dessus des skis plantés, dès la fin de la boîte B) : **« [Carré] Chausser les skis »**
 - **PS5** : **Carré** (même bouton que toutes les actions de proximité : réparer, damer, améliorer). Clavier : **E**. Tactile : bouton « Chausser ». Souris : clic sur le bouton.
-- Effet : petit saut du personnage, **« clac, clac »** des deux fixations (deux sons secs, l'un après l'autre), vibration double légère (réglable, DEC-020), une gerbe de neige aux pieds. Message d'une ligne (4 s) : « Tu as reçu les skis d'Émile ! »
+- Effet : petit saut du personnage, **« clac, clac »** des deux fixations (deux sons secs, l'un après l'autre), vibration double légère (réglable, DEC-020), une gerbe de neige aux pieds. Message d'une ligne (4 s) : « Tu as reçu les skis de Steve ! »
 
 **Boîte C** (après le chaussage)
 > **Marcel** : Ho là ! Tu as la même allure que lui.
@@ -57,7 +57,7 @@ Marcel repart vers la forêt (il s'efface derrière les sapins, comme d'habitude
 - **Hors de la neige** (rues pavées du village, intérieurs, terrasses) : les skis se **déchaussent tout seuls** (skis à l'épaule) et **le ×2 à pied reste disponible jusqu'à la motoneige (DEC-090)**. Aucun bouton à apprendre pour enlever les skis.
 - **Montée raide** : on marche skis à l'épaule (économie §8).
 - Carré n'est **jamais** pris par les skis après la première fois : il reste aux vestiges, au garage, aux plaques et aux bâtiments (pas de conflit avec `HeritageAction` ni `GroomerStart`).
-- Les apparences de skis des coffres (catégorie « skis ») changent seulement l'allure : **même vitesse** que les skis d'Émile (économie §2.1). Les skis d'Émile restent toujours choisissables (on ne les perd jamais).
+- Les apparences de skis des coffres (catégorie « skis ») changent seulement l'allure : **même vitesse** que les skis de Steve (économie §2.1). Les skis de Steve restent toujours choisissables (on ne les perd jamais).
 
 ---
 
@@ -70,10 +70,10 @@ Marcel repart vers la forêt (il s'efface derrière les sapins, comme d'habitude
   Boîtes B et C inchangées.
 - **Mission 2.3 en « scène » (état du code au 2026-12-08, sans empreintes ni cinématique)** : à la fin de l'attente, si le joueur est sur la neige, les skis apparaissent plantés près de lui (version ci-dessus) ; sinon, boîtes A (version ligne du bas, sans « pendant que tu regardais ») et B, puis message « Tes skis t'attendent : marche sur la neige pour les chausser. » ; la première fois qu'il marche sur la neige, l'invite « [Carré] Chausser les skis » apparaît.
 - **Invite ignorée** (le joueur s'en va sans chausser) : après 30 s ou à 20 m des skis, les skis disparaissent (ils sont déjà à lui) ; message « Tes skis se chausseront tout seuls sur la neige. » ; aucun rappel ensuite.
-- **Dialogues « journal seulement »** : pas de boîte ; message « Tu as reçu les skis d'Émile ! » et l'invite « Chausser » restent (ce sont des actions de jeu) ; les répliques vont au journal.
+- **Dialogues « journal seulement »** : pas de boîte ; message « Tu as reçu les skis de Steve ! » et l'invite « Chausser » restent (ce sont des actions de jeu) ; les répliques vont au journal.
 - **Cinématiques désactivées** : rien ne change pour la scène (ce n'est pas une cinématique).
 - **Joueur rapide** (chapitre 3 déjà commencé) : même scène ; elle attend la fin de la cinématique du chapitre 3 et un moment calme (au moins 60 s entre deux cinématiques, la scène n'en est pas une).
-- **Sauvegarde où 2.3 est déjà réussie** : skis donnés en silence au chargement, message d'une ligne « Tu as reçu les skis d'Émile ! » (pas de scène).
+- **Sauvegarde où 2.3 est déjà réussie** : skis donnés en silence au chargement, message d'une ligne « Tu as reçu les skis de Steve ! » (pas de scène).
 - **Serveur partagé** : chaque joueur voit son propre Marcel et ses propres skis plantés ; les autres joueurs voient seulement un skieur de plus.
 
 ---
@@ -82,17 +82,17 @@ Marcel repart vers la forêt (il s'efface derrière les sapins, comme d'habitude
 
 | Élément | Ce que le joueur voit | Vérité | Règle |
 |---|---|---|---|
-| « Je les ai fartés chaque hiver… au cas où. » | Marcel a préparé les skis pendant trente ans, sans dire pour qui | Il attendait l'héritier d'Émile (chapitre 8, DEC-031) | Vrai ; le mot « promesse » n'est pas dit ; rien sur la Lueur |
+| « Je les ai fartés chaque hiver… au cas où. » | Marcel a préparé les skis pendant trente ans, sans dire pour qui | Il attendait l'héritier de Steve (chapitre 8, DEC-031) | Vrai ; le mot « promesse » n'est pas dit ; rien sur la Lueur |
 | Lanterne **éteinte** à la main | Marcel monte avec sa lanterne, puis part « faire sa ronde » | Indice déjà connu du faux suspect | Il n'allume rien devant le joueur |
-| Gravure sous la spatule (voir §7) | « La montagne se monte à pied et se descend en chantant. — É. » | Émile montait à pied (ses raquettes, chapitre 9) | Les raquettes ne sont **jamais** montrées ni nommées |
+| Gravure sous la spatule (voir §7) | « La montagne se monte à pied et se descend en chantant. — É. » | Steve montait à pied (ses raquettes, chapitre 9) | Les raquettes ne sont **jamais** montrées ni nommées |
 
 ---
 
-## 7. Les skis d'Émile (pour l'Art et l'ui-ux)
+## 7. Les skis de Steve (pour l'Art et l'ui-ux)
 
-- **Allure** : skis anciens en **bois verni** couleur miel, spatules bien relevées, fine bande **rouge signal** sur le dessus (la couleur de l'écharpe d'Émile, Art Bible), fixations à câble anciennes en métal ; aucune marque, aucun logo (DEC-050). Bâtons en bois assortis, rondelles en cuir.
+- **Allure** : skis anciens en **bois verni** couleur miel, spatules bien relevées, fine bande **rouge signal** sur le dessus (la couleur de l'écharpe de Steve, Art Bible), fixations à câble anciennes en métal ; aucune marque, aucun logo (DEC-050). Bâtons en bois assortis, rondelles en cuir.
 - **Gravure** sous la spatule (visible dans l'inventaire, en gros plan) : « La montagne se monte à pied et se descend en chantant. — É. »
-- **Nom et description** (inventaire, catégorie « skis ») : « Les skis d'Émile » · « Fartés chaque hiver par Marcel. Ils glissent comme au premier jour. »
+- **Nom et description** (inventaire, catégorie « skis ») : « Les skis de Steve » · « Fartés chaque hiver par Marcel. Ils glissent comme au premier jour. »
 - C'est l'**apparence de base** des skis : toutes les apparences de coffre en sont des variantes (même vitesse).
 
 ---
@@ -106,13 +106,13 @@ Marcel repart vers la forêt (il s'efface derrière les sapins, comme d'habitude
 | `Story.Ch02.Skis.Gift` | (boîte B, 2 lignes) |
 | `Story.Ch02.Skis.Worn` | (boîte C, 2 lignes) |
 | `Story.Ch02.Skis.Prompt` | Chausser les skis |
-| `Story.Ch02.Skis.Received` | Tu as reçu les skis d'Émile ! |
+| `Story.Ch02.Skis.Received` | Tu as reçu les skis de Steve ! |
 | `Story.Ch02.Skis.Wait` | Tes skis t'attendent : marche sur la neige pour les chausser. |
 | `Story.Ch02.Skis.Auto` | Tes skis se chausseront tout seuls sur la neige. |
 | `Story.Ch02.Skis.Tip` | Pousse le stick vers la pente pour glisser. (variantes clavier et tactile, §3) |
 | `Items.Skis.Emile.Name` / `.Desc` / `.Engraving` | §7 |
 
-Journal de la mission 2.3, *Après* (remplace le texte actuel) : « Les empreintes montaient depuis la forêt… puis s'arrêtaient net, au milieu de la pente, comme si celui qui les faisait s'était envolé. Une ombre est passée entre les sapins. Marcel t'a offert les skis d'Émile, puis il est parti faire sa ronde. »
+Journal de la mission 2.3, *Après* (remplace le texte actuel) : « Les empreintes montaient depuis la forêt… puis s'arrêtaient net, au milieu de la pente, comme si celui qui les faisait s'était envolé. Une ombre est passée entre les sapins. Marcel t'a offert les skis de Steve, puis il est parti faire sa ronde. »
 
 ---
 
@@ -120,5 +120,5 @@ Journal de la mission 2.3, *Après* (remplace le texte actuel) : « Les empreint
 
 - **lead-luau-developer** : skis donnés à la réussite de `Ch02M3` (sauvegarde : 1 drapeau, déjà compté par l'économie §9) ; figurant local Marcel + skis plantés (objet local `Ch02_Skis`, nom neutre) ; invite de proximité `[Carré]` (contexte du type `Heritage`, coupé pendant les cinématiques) ; chaussage et déchaussage automatiques selon le sol (§4) ; ×2 à pied hors neige gardé jusqu'à la motoneige (DEC-090) ; cas du §5.
 - **ui-ux** : clés du §8 ; invite « [Carré] Chausser les skis » (glyphe PS5, E, bouton tactile) ; aide d'une ligne une seule fois.
-- **art-blender-artist** : skis et bâtons d'Émile (§7), version plantée dans la neige et version portée à l'épaule (Marcel, puis le joueur hors neige).
+- **art-blender-artist** : skis et bâtons de Steve (§7), version plantée dans la neige et version portée à l'épaule (Marcel, puis le joueur hors neige).
 - **game-economy-designer** : aucune valeur nouvelle. Le chapitre 2 compte ≈ 25 min pour le joueur central (`CHAPITRE_02` §1) alors que l'économie §8 compte ≈ 36 à 41 min pour la réussite de 2.3 : à recaler ensemble (l'avance sur les courses n'en devient que plus grande).

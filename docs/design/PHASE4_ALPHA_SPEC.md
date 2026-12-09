@@ -1,7 +1,7 @@
 # Spécification de la phase 4 — Alpha
 
 Propriétaire : game-economy-designer (seconde instance, DEC-026) · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-07 (A3 et B2 marqués remplacés, DEC-047)
-Statut : **validée par le propriétaire (DEC-029)** ; mise à jour le 2026-12-06 pour DEC-028 à DEC-031 (vestiges d'Émile, rôles Narration et Animation). Rien n'est codé. Aucun code de la phase 4 avant le passage des portes G2 et G3 (DEC-026, DEC-023, DEC-029).
+Statut : **validée par le propriétaire (DEC-029)** ; mise à jour le 2026-12-06 pour DEC-028 à DEC-031 (vestiges de Steve, rôles Narration et Animation). Rien n'est codé. Aucun code de la phase 4 avant le passage des portes G2 et G3 (DEC-026, DEC-023, DEC-029).
 Cadre : `docs/Decisions.md` (D1 à D8 priment ; D9 à D12, DEC-007 à DEC-026), `docs/GDD.md` v1.2 (v1.3 en cours d'écriture par une autre instance : dameuse, usure des pistes, notes de beauté et de service), `docs/TechnicalArchitecture.md` v2.2, `docs/Audit_2026-12-06.md`.
 Toutes les valeurs chiffrées de ce document sont **proposées**. Elles ne sont pas reportées dans `src/shared/Config/Economy*` (fichier en cours de modification par la phase 3).
 Simulation : script en annexe A (exécuté localement le 2026-12-06 : « tous les contrôles passent »).
@@ -15,7 +15,7 @@ Simulation : script en annexe A (exécuté localement le 2026-12-06 : « tous le
 6. Gains hors ligne : 15 % du revenu de référence (+5 % par rôle d'employé, max 25 %), plafond 2 h, soit au plus **30 min de jeu actif**.
 7. « Jouer seul » sur serveur privé et visites + collaborateur (D1, D8) : optionnels, rien n'exige un autre joueur.
 8. Coffres gagnables en jouant, **cosmétiques seulement**, aucune vente : la boutique reste hors sujet (DEC-009).
-9. Vraies cinématiques (D12) réécrites pour la vallée des vestiges d'Émile (D13, DEC-028 et DEC-030 ; DEC-016 est remplacée).
+9. Vraies cinématiques (D12) réécrites pour la vallée des vestiges de Steve (D13, DEC-028 et DEC-030 ; DEC-016 est remplacée).
 10. Porte de sortie proposée G4 : 10 testeurs extérieurs pendant 7 jours, indicateurs de l'audit (1re session, retour, 2e piste), budgets de performance tenus sur mobile et PS5.
 
 ## 1. Objectif de l'alpha et porte de sortie
@@ -247,7 +247,7 @@ Pour chaque fonctionnalité : piliers, but, règles, valeurs proposées, dépend
 
 #### D1. Vraies cinématiques (D12) (Socle, réduit)
 - **Règles.** Celles de D12 (passables d'une touche, dans le moteur, vues par le seul joueur concerné, station qui tourne, mouvements adoucis, réglage « complètes, courtes, désactivées » déjà prévu dans `docs/ui/SETTINGS_SPEC.md`).
-- **Arrivée réécrite (D13, DEC-028 ; DEC-016 remplacée)** : 1er lancement = prologue du chapitre 1 (survol de la vallée et des vestiges d'Émile, lettre, accueil de Marcel, `docs/narrative/CHAPITRE_01_HERITAGE.md` §6.1) ; retours 5 à 8 s (survol de la station actuelle).
+- **Arrivée réécrite (D13, DEC-028 ; DEC-016 remplacée)** : 1er lancement = prologue du chapitre 1 (survol de la vallée et des vestiges de Steve, lettre, accueil de Marcel, `docs/narrative/CHAPITRE_01_HERITAGE.md` §6.1) ; retours 5 à 8 s (survol de la station actuelle).
 - **Paliers de l'alpha (5 à 15 s)** : première piste, première remontée, télésiège, premier hôtel, nouvelle note du Guide, cabane. Les autres (nouvelle vallée, sommet, visiteur légendaire, million, fin de saison) attendent leur contenu.
 - **Économie** : aucune prime liée aux cinématiques en alpha (le premier million n'est pas atteint : 42 500 € de solde à 3 h simulées).
 - **CA**
@@ -344,7 +344,7 @@ Rien n'est décidé à sa place. Monétisation : aucune dans ce document.
 ## 8. Contradictions relevées entre documents (signalées, non tranchées)
 1. **Plan en 6 phases et portes** : décrit par un schéma intégré à l'audit, illisible dans le dépôt ; G3 et G4 n'ont aucun critère écrit. `.claude/agents/01-game-economy-designer.md` et l'audit renvoient pourtant à G4 pour la boutique.
 2. **Annuler / rétablir** : audit « Indispensable (version simple), 20 actions » ; TechnicalArchitecture §9 « prévu pour l'alpha » ; GDD §3 « annuler/rétablir (remplacé par la démolition remboursée) ».
-3. **Gardien et histoire d'héritage** : *résolue par D13 (DEC-028), DEC-030 et DEC-031*. La vallée du joueur démarre avec les vestiges d'Émile (DEC-016 est remplacée) ; le gardien est Marcel ; l'arrivée est le prologue du chapitre 1 ; la vieille buvette de la vallée (réparable en café) est distincte du refuge D9 du chapitre 8 (DEC-031 point 4). Valeurs : GDD v1.4 §11.
+3. **Gardien et histoire d'héritage** : *résolue par D13 (DEC-028), DEC-030 et DEC-031*. La vallée du joueur démarre avec les vestiges de Steve (DEC-016 est remplacée) ; le gardien est Marcel ; l'arrivée est le prologue du chapitre 1 ; la vieille buvette de la vallée (réparable en café) est distincte du refuge D9 du chapitre 8 (DEC-031 point 4). Valeurs : GDD v1.4 §11.
 4. **D7** : DEC-007 et l'audit disent « import manuel par le créateur » ; DEC-025 lève D7 (import par Claude via Studio). Les lots Art de l'alpha suivront DEC-025 sauf avis contraire.
 5. **Gabarit et alpha** : `Limits.SchemaMaxLifts` = 4 et `SchemaMaxSlopes` = 8 prévoient plusieurs remontées, mais `ValleyTemplate` n'a qu'un couloir de remontée (point n° 3).
 6. **Visiteurs simulés** : `Economy.Visitors.MaxSimulated` = 40 (prototype, vérifié au chargement) ; l'alpha a besoin de 80 (A1). TechnicalArchitecture §6 borne `VisitorService` à 1 ms par tic pour 6 vallées : à remesurer.

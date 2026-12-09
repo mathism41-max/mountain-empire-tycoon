@@ -7,10 +7,10 @@ Simulation : `PYTHONPATH=tools/validation py -3 -X utf8 tools/validation/economy
 
 ## 0. En bref
 - **11 blocs** tirés des 6 étapes de la planche 75 : 7 blocs de **gros œuvre** (le « tronc », l'un après l'autre) et 4 **aménagements** (terrasse, bain nordique, salon, suite VIP). Chaque bloc est un modèle réaliste qui **s'ajoute** aux précédents, sans rien remplacer. Les échafaudages et les tas de bois et de pierres restent visibles pendant le chantier et partent avec le dernier bloc du tronc.
-- **Le site est secret** (D9) : un sentier balisé de vieux jalons part de la gare du haut du télésiège d'Émile, une fois celui-ci réparé (≈ 26 min). Au bout, la « pierre d'Émile » : s'en approcher suffit pour **découvrir** le site (aucun bouton). Puis une cinématique de 8 s, et les plaques apparaissent.
+- **Le site est secret** (D9) : un sentier balisé de vieux jalons part de la gare du haut du télésiège de Steve, une fois celui-ci réparé (≈ 26 min). Au bout, la « pierre de Steve » : s'en approcher suffit pour **découvrir** le site (aucun bouton). Puis une cinématique de 8 s, et les plaques apparaissent.
 - **Achat par plaque au sol**, là où le bloc apparaît. **Deux plaques au plus** : le prochain bloc du gros œuvre et l'aménagement ouvert le moins cher. **Ni démolition ni remboursement** (§4.3).
 - **Prix** (v1.1, DEC-059) : de 3 000 € à 42 000 €, **255 000 € au total**. Joueur central : **1er bloc à 50 min**, un bloc toutes les **30 à 33 min**, **chalet complet vers 6 h 08** de jeu. Joueur pressé (tout l'argent dans le chalet) : 1er bloc à 34 min, complet vers **3 h 17**.
-- **Aucun prérequis** (DEC-059) : ni la cabane ni le refuge ne sont exigés. Seule la réparation du télésiège d'Émile ouvre le sentier.
+- **Aucun prérequis** (DEC-059) : ni la cabane ni le refuge ne sont exigés. Seule la réparation du télésiège de Steve ouvre le sentier.
 - **Avantages modestes** : point d'apparition au sommet, longue-vue du belvédère, soirée au salon (+3 de réputation par jour), plafond hors ligne de 2 h à 2 h 30, suite VIP louée (un hôte toutes les 40 min, soit 2,5 % des recettes). Luge privée, score de chaleur, mode photo avant / après et missions VIP sont **reportés après l'alpha**.
 - **Sauvegarde** : un seul entier (blocs, site, découverte, jour de la dernière soirée), **16 octets** au pire. Le profil passe de 15 425 à 15 441 octets (marge de 943 sous 16 384).
 
@@ -60,19 +60,19 @@ P1 = plaque du gros œuvre (au pied de l'escalier, à gauche du porche) ; P2 = p
 Avant la découverte, **rien ne signale le chalet** : pas de plaque, pas de carte dans le menu Construire, pas de flèche, pas de marque sur la carte. Le joueur le trouve en explorant.
 
 ### 2.2 Version simple à jouer à la manette
-1. **Le sentier s'ouvre avec le télésiège d'Émile** (3 sections réparées, ≈ 26 min au parcours conseillé). Le portillon de la gare du haut, fermé par une chaîne, s'ouvre à la dernière section. C'est le « haut palier » de D9, rendu visible dans le monde : on ne monte pas tant que la remontée d'Émile est en ruine.
+1. **Le sentier s'ouvre avec le télésiège de Steve** (3 sections réparées, ≈ 26 min au parcours conseillé). Le portillon de la gare du haut, fermé par une chaîne, s'ouvre à la dernière section. C'est le « haut palier » de D9, rendu visible dans le monde : on ne monte pas tant que la remontée de Steve est en ruine.
 2. **Un sentier balisé** d'environ 20 vieux jalons de bois à tête rouge monte de la gare du haut (≈ −125 ; 330 m) jusqu'au replat du sommet (≈ 0 ; 505 m) par un couloir doux dans le mur du cirque. Il fait environ 215 m (≈ 35 s de marche), avec une pente faible, 10 studs de large au moins, **sans saut ni passage de précision** : le stick suffit. Les jalons se voient depuis les pistes et invitent à monter.
-3. **La pierre d'Émile** (cairn) entre les deux emplacements : s'en approcher à **15 studs** suffit. Il n'y a aucun bouton à presser. La découverte compte seulement dans **sa propre vallée** (les 6 vallées ont le même relief).
-4. **Découverte** : une cinématique de palier de **8 s** (DEC-043), passable. La caméra part de la pierre, balaie toute la vallée en contrebas, puis revient sur les deux emplacements, où les plaques des fondations s'allument. Ensuite, un message d'une ligne pendant 4 s (DEC-056) : « Le replat d'Émile : ton grand chalet peut naître ici. » Le journal reçoit la ligne « Grand chalet : 0 / 11 ».
+3. **La pierre de Steve** (cairn) entre les deux emplacements : s'en approcher à **15 studs** suffit. Il n'y a aucun bouton à presser. La découverte compte seulement dans **sa propre vallée** (les 6 vallées ont le même relief).
+4. **Découverte** : une cinématique de palier de **8 s** (DEC-043), passable. La caméra part de la pierre, balaie toute la vallée en contrebas, puis revient sur les deux emplacements, où les plaques des fondations s'allument. Ensuite, un message d'une ligne pendant 4 s (DEC-056) : « Le replat de Steve : ton grand chalet peut naître ici. » Le journal reçoit la ligne « Grand chalet : 0 / 11 ».
 5. **Après la découverte, « Y aller »** : dans le menu « Ma station », la carte « Grand chalet » propose « Y aller » (Croix), avec un fondu de 1 s vers le replat. Sur le replat, un poteau indicateur propose « Redescendre » (Carré). Ce trajet ne fonctionne que dans sa propre vallée. Il est nécessaire, car on achète sur place. La luge privée viendra plus tard (§5.2).
 
 ### 2.3 Anti-frustration (sans trahir le secret)
-- Si le site n'est pas découvert **20 min de jeu après l'ouverture du sentier**, Marcel dit une seule fois une réplique d'une ligne (4 s) : « Émile montait souvent au-dessus de la gare du haut. Il disait que la plus belle vue de la vallée était là-haut. » Il n'y a ni flèche ni carte, et il faut toujours explorer. **Accepté par le créateur (DEC-059)** : compatible avec « secret jusqu'à sa découverte ».
+- Si le site n'est pas découvert **20 min de jeu après l'ouverture du sentier**, Marcel dit une seule fois une réplique d'une ligne (4 s) : « Steve montait souvent au-dessus de la gare du haut. Il disait que la plus belle vue de la vallée était là-haut. » Il n'y a ni flèche ni carte, et il faut toujours explorer. **Accepté par le créateur (DEC-059)** : compatible avec « secret jusqu'à sa découverte ».
 - Le sentier ne fait jamais tomber : un bord en neige douce ramène vers le sentier, sans dégât.
 - Un visiteur dans la vallée d'un autre joueur peut monter voir le chalet de son hôte (D1), mais il ne découvre rien pour lui-même.
 
 ### 2.4 Points à signaler
-- **Ordre des 3 chalets de D9** (cabane, refuge, grand chalet, « chacun plus haut et un peu plus utile que le précédent ») : avec DEC-057, le grand chalet arrive **avant** la cabane (alpha) et le refuge (chapitre 8 d'une histoire **non obligatoire**, D13). **Décision du créateur (DEC-059) : aucun prérequis.** Ni la cabane ni le refuge ne sont exigés ; seule la réparation du télésiège d'Émile ouvre le sentier. Les trois chalets restent trois objectifs distincts, chacun plus haut sur la montagne ; seul l'ordre dans le temps change.
+- **Ordre des 3 chalets de D9** (cabane, refuge, grand chalet, « chacun plus haut et un peu plus utile que le précédent ») : avec DEC-057, le grand chalet arrive **avant** la cabane (alpha) et le refuge (chapitre 8 d'une histoire **non obligatoire**, D13). **Décision du créateur (DEC-059) : aucun prérequis.** Ni la cabane ni le refuge ne sont exigés ; seule la réparation du télésiège de Steve ouvre le sentier. Les trois chalets restent trois objectifs distincts, chacun plus haut sur la montagne ; seul l'ordre dans le temps change.
 - **Terrain** : le replat du sommet et le sentier sont **hors du gabarit actuel**, au-dessus du mur du cirque (CONSTRUCTION_ENCADREE §8, point 4). D2 le permet (terrain fixe fait main), mais c'est un chantier du Lead (bloc RELIEF de `ValleyTemplate` et `BuildMountain`). Il faut le prévoir avant les modèles.
 
 ## 3. Prix et minutage
@@ -136,7 +136,7 @@ Le serveur refuse un bloc dont les prérequis ne sont pas possédés et une plaq
 | 3. Rez et entrée | Le chalet se visite ; point d'apparition « Sommet » (en plus de « Front de neige » et, plus tard, « Cabane ») | — | Confort |
 | 4. Terrasse et belvédère | Longue-vue : la caméra survole toute la station depuis le belvédère (client seul) | zoom ×3, 1 s pour entrer et sortir | Regarder, rien de plus |
 | 9. Salon | **Soirée au chalet** : au coin du feu (Carré), 60 s d'ambiance avec Marcel et deux habitués ; la station gagne **+3 de réputation** (plafond 100) | **une soirée par jour** (jour UTC du serveur, comme la Fête) ; jouable seul (D1), les amis présents en profitent | Un petit coup de pouce qui retombe vers la satisfaction réelle (lissage de la réputation) ; une étoile gagnée reste gagnée, comme aujourd'hui |
-| 9. Salon | Salle des trophées : objectifs réussis, étoiles, souvenirs d'Émile accrochés au mur | — | Affichage seul |
+| 9. Salon | Salle des trophées : objectifs réussis, étoiles, souvenirs de Steve accrochés au mur | — | Affichage seul |
 | 10. Baie et lumières (chalet achevé) | **Plafond hors ligne : 2 h → 2 h 30** (`Offline.MaxSeconds`) ; cinématique de palier « Le chalet du sommet » (8 s) ; objectif du journal (1 coffre, 0 €) | +30 min (+25 %) au même taux (15 à 25 %) | Au taux maximal, +7,5 min de recettes actives par absence longue |
 | 11. Suite VIP | **Un hôte VIP** toutes les **40 min de station ouverte** (jamais hors ligne) : il arrive à pied au chalet (un seul visible, modèle de visiteur réaliste), et paie **1 min du revenu de référence** (moyenne des 10 dernières minutes, même référence et même garde-fou que le hors-ligne) | **2,5 %** des recettes ; rentabilité **6,3 h** de jeu au moment de l'achat (central, 6 h 08) | C'est un client (D11) : rien sans station ouverte. Le compteur repart de 0 à chaque session, donc changer de serveur ne rapporte rien. |
 
@@ -176,7 +176,7 @@ Budget de l'Art Bible §23 : bâtiment ≤ 10 000 triangles et 12 à 16 MeshPart
 | `MET_SummitChalet_11_Suite` (intérieur) | Mezzanine et balustrade sculptée, lit, coin lecture, fauteuil, lanterne | 40 × 14 × 12 | ≤ 5 500 | ≤ 18 |
 | `MET_SummitChalet_Scaffold_A` (temporaire) | 4 modules d'échafaudage, posés et retirés par le code | 8 × 4 × 20 chacun | ≤ 500 chacun | ≤ 3 chacun |
 | `MET_SummitChalet_Piles_A` (temporaire) | Tas de pierres de taille, pile de rondins | 8 × 6 × 3 chacun | ≤ 400 chacun | ≤ 2 chacun |
-| `MET_Summit_Cairn_A` | Pierre d'Émile : cairn avec une plaque gravée (motif, sans texte) | 4 × 4 × 5 | ≤ 600 | ≤ 3 |
+| `MET_Summit_Cairn_A` | Pierre de Steve : cairn avec une plaque gravée (motif, sans texte) | 4 × 4 × 5 | ≤ 600 | ≤ 3 |
 | `MET_Summit_TrailPole_A` | Jalon de bois à tête rouge (≈ 20 copies) | 0,6 × 0,6 × 6 | ≤ 60 | 1 |
 | `MET_Summit_TrailGate_A` | Portillon de la gare du haut, avec sa chaîne (2 poses : fermé et ouvert) | 8 × 1 × 5 | ≤ 400 | ≤ 3 |
 
@@ -244,8 +244,8 @@ Contrôles au chargement : prix entiers et croissants dans l'ordre, prérequis v
 - Fumée et vapeur : 2 + 1 émetteurs par chalet, coupés au-delà de 1 000 studs.
 
 ## 8. Critères d'acceptation (testables)
-- [ ] Avant les 3 sections du télésiège d'Émile, le portillon est fermé, et aucune plaque, carte ou marque ne signale le chalet.
-- [ ] Après la réparation, le portillon s'ouvre et le sentier se parcourt au stick seul, sans saut, de la gare du haut jusqu'à la pierre d'Émile.
+- [ ] Avant les 3 sections du télésiège de Steve, le portillon est fermé, et aucune plaque, carte ou marque ne signale le chalet.
+- [ ] Après la réparation, le portillon s'ouvre et le sentier se parcourt au stick seul, sans saut, de la gare du haut jusqu'à la pierre de Steve.
 - [ ] S'approcher à 15 studs de la pierre, dans sa propre vallée, déclenche la découverte une seule fois : cinématique de 8 s au plus (passable), message d'une ligne, 2 plaques « Fondations · 3 000 € » (une par emplacement). Dans la vallée d'un autre joueur, rien n'est découvert.
 - [ ] Si le site n'est pas découvert 20 min de jeu après l'ouverture, Marcel dit sa réplique une seule fois, sans flèche ni marque.
 - [ ] Il n'y a jamais plus de 2 plaques visibles : le prochain bloc du gros œuvre et l'aménagement ouvert le moins cher.
@@ -264,10 +264,10 @@ Contrôles au chargement : prix entiers et croissants dans l'ordre, prérequis v
 
 ## 9. Réponses du créateur (DEC-059, 2026-12-07)
 La v1.0 a été présentée au créateur en 4 questions. Réponses : « 1 donne des précision 2 . Non 3. Oui 4. Oui et explique moi », puis « 6h ».
-1. **Prérequis** : **aucun**. La cabane (D9) n'est pas exigée avant le grand chalet, et le refuge (chapitre 8 d'une histoire facultative) non plus. Seule la réparation du télésiège d'Émile ouvre le sentier (§2.2, §2.4).
+1. **Prérequis** : **aucun**. La cabane (D9) n'est pas exigée avant le grand chalet, et le refuge (chapitre 8 d'une histoire facultative) non plus. Seule la réparation du télésiège de Steve ouvre le sentier (§2.2, §2.4).
 2. **Durée** : chalet complet vers **6 h** de jeu cumulé pour le joueur central (au lieu de 8 h). Prix revus à la baisse (§1.1, §3) : **6 h 08** simulé pour le joueur central, **3 h 17** pour le joueur pressé (≈ 3 h 20 demandé).
 3. **Indice de Marcel** 20 min après l'ouverture du sentier, sans flèche ni marque : **accepté** (§2.3).
-4. **Premier bloc vers 50 min** (34 min pour un joueur pressé), après la réparation du télésiège d'Émile, le sentier et la pierre d'Émile : **accepté** (49:58 et 34:16 simulés, inchangés en v1.1).
+4. **Premier bloc vers 50 min** (34 min pour un joueur pressé), après la réparation du télésiège de Steve, le sentier et la pierre de Steve : **accepté** (49:58 et 34:16 simulés, inchangés en v1.1).
 Le reste de la v1.0 (11 blocs, plaques, avantages modestes, ni démolition ni remboursement, codage `gc`) est validé ; D9 est respectée (argent du jeu, site secret découvert en explorant).
 
 ## 10. Ce que ça demande aux autres (ordre proposé)

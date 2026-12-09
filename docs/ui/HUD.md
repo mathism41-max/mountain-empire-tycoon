@@ -2,7 +2,7 @@
 
 Propriétaire : ui-ux · Relecteur : lead-luau-developer · Version 0.2 · 2026-12-06
 Remplace la v0.1 (HUD de l'ancienne phase 1, mise en pause par DEC-008). Charte : `STYLE_GUIDE.md`. Retours d'action : `GAME_FEEL.md`.
-**2026-12-09 (DEC-076)** : nouveaux emplacements et style « Carnet d'Émile » du HUD (Paramètres à côté des boutons de Roblox, argent, réputation et niveau en haut au centre, colonne de médaillons à gauche) : voir `STYLE_CARNET_EMILE.md` §4, qui prime sur ce document.
+**2026-12-09 (DEC-076)** : nouveaux emplacements et style « Carnet de Steve » du HUD (Paramètres à côté des boutons de Roblox, argent, réputation et niveau en haut au centre, colonne de médaillons à gauche) : voir `STYLE_CARNET_EMILE.md` §4, qui prime sur ce document.
 **Phase 3** (2026-12-06) : panneau de la station, catalogue défilant, nuancier et écran de la dameuse sont des modules de l'ui-ux à brancher dans le HUD : voir `PHASE3_UI.md` (§6 : branchements à faire par le Lead).
 **Histoire et vestiges** (2026-12-07) : ligne de mission sous le solde, journal, trouvailles, invites des vestiges : voir `PHASE3_UI_HISTOIRE.md` (§7 : branchements à faire par le Lead).
 Code actuel : `src/client/Controllers/HudController.luau` (propriété du Lead Luau, **non modifié** par l'UI/UX ; les changements ci-dessous sont des propositions). Contrat : `src/shared/Types/ClientContract.luau` (attributs `Cents`, `CurrentObjective`, `ObjectivesCompleted`, `StationOpen`, `Stars`, `Reputation`, `IncomePerMinute`, `VisitorCount`, `GiftsPending`, `DataState`).

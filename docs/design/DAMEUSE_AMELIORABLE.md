@@ -40,7 +40,7 @@ Simulation : `py -I -X utf8 tools/validation/economy_groomer_sim.py` → **« TO
 
 **Piliers** : Construction et gestion (améliorer un équipement, gérer la neige et les nuits) ; Activités directes (conduire).
 **Objectif joueur** : damer toutes ses pistes chaque nuit, plus vite et plus confortablement, et garder des pistes « Damées » plus longtemps.
-**Déblocage** : le panneau d'améliorations du garage (Carré devant le garage, comme les autres bâtiments) dès le carnet d'Émile (12:41) ; chaque pastille s'ouvre à un **niveau du joueur** (porte), puis s'achète en euros du jeu (portes par niveau du joueur : validées, DEC-085 choix 3 ; codé : `playerLevels`, refus `"Locked"` ; garage construit exigé) (sans porte, tout serait acheté avant 30 min : retour du créateur « on finit vite les améliorations »).
+**Déblocage** : le panneau d'améliorations du garage (Carré devant le garage, comme les autres bâtiments) dès le carnet de Steve (12:41) ; chaque pastille s'ouvre à un **niveau du joueur** (porte), puis s'achète en euros du jeu (portes par niveau du joueur : validées, DEC-085 choix 3 ; codé : `playerLevels`, refus `"Locked"` ; garage construit exigé) (sans porte, tout serait acheté avant 30 min : retour du créateur « on finit vite les améliorations »).
 
 ### 2.1 Vitesse (3 niveaux)
 
@@ -176,7 +176,7 @@ Après la Neige de culture (≈ 2 h à 3 h, arbre réparti), la neige ne descend
 5. Tests : `Groomer.spec` (vitesse, plafond, régulateur, enchaînement, refus de jour), `Snow.spec` (usure combinée), achat et porte des pastilles.
 6. Relire le §8.1 (perte pendant l'arrêt des remontées) et proposer la mesure.
 
-**UI/UX (couloir B)** : lignes « Vitesse », « Largeur damée », « Confort » dans le panneau du garage, avec **avant → après en unités du jeu** (« Piste d'Émile : 59 s → 54 s », « Reste Damée : 20 → 22 min », « Plus besoin de tenir R2 ») ; voyant du régulateur et compteur « Piste 2 / 5 » dans l'écran de conduite ; choix de caméra (C4) à la manette ; textes dans `Strings`.
+**UI/UX (couloir B)** : lignes « Vitesse », « Largeur damée », « Confort » dans le panneau du garage, avec **avant → après en unités du jeu** (« Piste de Steve : 59 s → 54 s », « Reste Damée : 20 → 22 min », « Plus besoin de tenir R2 ») ; voyant du régulateur et compteur « Piste 2 / 5 » dans l'écran de conduite ; choix de caméra (C4) à la manette ; textes dans `Strings`.
 
 **Art (couloir C)** : variantes de `MET_Vehicle_Groomer_A` en **pièces ajoutées** sur la dameuse existante (kit DEC-084, aucun nouveau véhicule, réaliste dès le départ, rouge #C8282E seule couleur vive) :
 - Vitesse : `MET_GroomerKit_TrackCleats` (crampons d'acier sur les chenilles), `MET_GroomerKit_TillerFast` (dents de fraise et gerbe), `MET_GroomerKit_V8Exhaust` (double échappement chromé, compatible avec la fumée PIS-07).

@@ -28,7 +28,7 @@ Statut : **généré et exécuté localement** (simulation). Rien n'est appliqu�
 | Patience de 60 s | dès Léa | **à la fin de l'accueil** (8:45 ; au plus tard 10:00) |
 | Seulement des achats qui apprennent une base avant la réparation | décor, buvette, caisse, garage, dameuse dès 0:54 | **aucun** décor, buvette, caisse, skis neufs, garage ni dameuse avant 8:45 |
 | Grande réparation vers 7-9 min | — | **6:38, 7:21, 8:20** (pylône 35 €, câble 50 €, gare 75 €) ; cinématique 8:24-8:45 |
-| Cadeau du jour 1 à la fin de l'accueil | 0:08 (20 € + vitesse) | **8:45** (20 € + bonnet d'Émile) |
+| Cadeau du jour 1 à la fin de l'accueil | 0:08 (20 € + vitesse) | **8:45** (20 € + bonnet de Steve) |
 | La capacité ne fait rien perdre avant 5 min | 0 client perdu | **0 client perdu jusqu'au carnet** |
 | Courbe après 10 min inchangée | carnet à 13:39 (modèle) | **carnet à 13:35**, même station au carnet |
 
@@ -46,11 +46,11 @@ AVANT et APRÈS dans le même modèle.**
 2. **Léa** : 2:30 dans la simulation (2:23 à 2:40 selon le joueur). **On garde 30 €.**
 3. **Patience de 60 s : option 1 retenue.** Elle démarre à la **fin de l'accueil** : fin de la cinématique de la grande réparation, ou 10:00 au plus tard pour un joueur qui ne répare pas. Jusque-là, on garde les règles d'avant Léa : patience infinie et arrivées en pause à 12 dans la file.
    - L'option 2 est aussi tenue : Léa (15/min) reste au-dessus des arrivées (11,2/min au plus) jusqu'au carnet.
-4. **Plaques 1 et 2 « Offert »** (cadeau d'Émile) : leur prix passe à 0 et le départ à **10 €**, au lieu de 180 € dont il restait 8,40 €. Le joueur a donc **1,60 € de plus** en poche ; la simulation l'absorbe sans effet sur Léa ni sur le carnet. Les prix sont **ronds** jusqu'à la réparation :
+4. **Plaques 1 et 2 « Offert »** (cadeau de Steve) : leur prix passe à 0 et le départ à **10 €**, au lieu de 180 € dont il restait 8,40 €. Le joueur a donc **1,60 € de plus** en poche ; la simulation l'absorbe sans effet sur Léa ni sur le carnet. Les prix sont **ronds** jusqu'à la réparation :
    - avant Léa : 8, 6, 12, 20, puis Léa 30 € ;
    - après Léa : 9, 5, 7, 10, 12,20, 15,20, 22,10, 17,30, 24,60 et 20 €. Les 4 prix à décimales sont gardés tels quels : ils sont repris dans d'autres simulations.
-5. **Grande réparation** : voir §5. C'est la 2e partie de la quête « Réparer le téléski d'Émile » ; Téléski 1 à 5 en sont la 1re partie.
-6. **Cadeau du jour 1** : voir §6 (bonnet d'Émile à la place de la vitesse, 20 € à la fin de l'accueil).
+5. **Grande réparation** : voir §5. C'est la 2e partie de la quête « Réparer le téléski de Steve » ; Téléski 1 à 5 en sont la 1re partie.
+6. **Cadeau du jour 1** : voir §6 (bonnet de Steve à la place de la vitesse, 20 € à la fin de l'accueil).
 7. **Effets visibles** : voir §8 (exigence pour ui-ux et Art).
 8. **Créateur : seulement des achats qui apprennent** : voir §3.3 et §4.
    - La voie Small est cachée jusqu'à la fin de la réparation.
@@ -127,14 +127,14 @@ achète 10 entre 9:01 et 9:37, entre les plaques de la buvette.
 | `Economy.Objectives` BuildRental `reward` | 1 500 | **500** | moins de rafale à 0:20 (une prime vaut au moins 1 centime) |
 | `Economy.Objectives` BuildCafe `reward` | 3 000 | **4 000** | les 10 € vont à la buvette ; **total des primes 580 € inchangé** |
 | Looks, `Counter` version 2 | 2 500 | **1 000** | seule apparence avant la fin de l'accueil (2:58) ; garder la version 3 à 25 000 (5e argument de `look()`, sinon elle tomberait à 100 €) |
-| `Daily.Days[1]` | `speedSeconds = 300` | **`cosmetic = "EmileBeanie"`** (bonnet d'Émile, §6) | la vitesse ×2 est déjà active par défaut |
+| `Daily.Days[1]` | `speedSeconds = 300` | **`cosmetic = "EmileBeanie"`** (bonnet de Steve, §6) | la vitesse ×2 est déjà active par défaut |
 | `Staff.Tickets.BaseRatePerMinute`, `HireCost` | 15 ; 3 000 | inchangés | la courbe après 10 min dépend du débit |
 | `Daily.FirstEverDay1Cents` | 2 000 | inchangé | seul le **moment** change |
 
 ### 3.5 Règles à coder (pas des valeurs de Config)
 
 1. **Plaques « Offert »** :
-   - prix 0, panneau « Offert » (le cadeau d'Émile) ;
+   - prix 0, panneau « Offert » (le cadeau de Steve) ;
    - **sécurité : la démolition de ces objets ne rembourse rien**, sinon un joueur gagnerait 171,60 € en démolissant (remboursement E4-03, `RefundCeilings`) ;
    - une reconstruction plus tard se paie au prix normal.
 2. **Clients de l'ouverture** :
@@ -199,7 +199,7 @@ La quête n'a pas besoin de la buvette, de la caisse, du garage ni de la dameuse
 
 ---
 
-## 5. La grande réparation du téléski d'Émile
+## 5. La grande réparation du téléski de Steve
 
 | Étape | Plaque (identifiant gardé) | Ligne | Prix | Effet | Temps simulé |
 |---|---|---|---|---|---|
@@ -210,7 +210,7 @@ La quête n'a pas besoin de la buvette, de la caisse, du garage ni de la dameuse
 - **Coût : 160 €** ; **capacité ×1,95** (de 20,3 à 39,7 skieurs/min).
 - **Vrai modèle** : à la 3e étape, le téléski reçoit gratuitement sa **version d'apparence 2** (ligne « Look » de `TBar`, 60 € aujourd'hui). Aucun effet d'argent.
 - **Cinématique « héritage »** de 21 s, passable, de 8:24 à 8:45. Ensuite viennent la fin de l'accueil, le cadeau du jour 1, la voie Small et le minuteur de patience.
-- **Quête « Réparer le téléski d'Émile »** :
+- **Quête « Réparer le téléski de Steve »** :
   - 1re partie, **Téléski 1 à 5** (5 pastilles, 3:32 à 5:01, capacité ×3,05) ;
   - 2e partie, la **grande réparation** (3 plaques).
   - La carte s'affiche à 3:00, comme dans le scénario.
@@ -221,7 +221,7 @@ La quête n'a pas besoin de la buvette, de la caisse, du garage ni de la dameuse
 
 ## 6. Cadeau du jour 1
 
-- **Remplacer la vitesse** (invisible, puisque le déplacement ×2 est déjà actif) par le **bonnet d'Émile** : un accessoire d'avatar, cosmétique, **sans aucun effet d'argent**. Un boost de clients a été écarté : une Fête de 3 min à 9 min, c'est +3 min de recette (~200 €) avant le carnet, donc la courbe avancerait.
+- **Remplacer la vitesse** (invisible, puisque le déplacement ×2 est déjà actif) par le **bonnet de Steve** : un accessoire d'avatar, cosmétique, **sans aucun effet d'argent**. Un boost de clients a été écarté : une Fête de 3 min à 9 min, c'est +3 min de recette (~200 €) avant le carnet, donc la courbe avancerait.
 - **Les 20 €** (`FirstEverDay1Cents`) :
   - ils ne sont plus donnés au début ;
   - l'icône du cadeau pulse à la fin de la cinématique de la réparation (8:45 dans la simulation) ;
@@ -288,7 +288,7 @@ Secondes sans rien d'abordable : **75 s avant 3:00, 411 s avant 10:00**. Carnet 
 | 1:15 | 6 | Welcome3 (+33 %) | 20,00 € | 4,00 € | 3,5 | 20 |
 | **2:30** | 7 | **HireTickets (Léa)** | 30,00 € | 0,00 € | 3,5 | 51 |
 | 2:58 | — | 1re amélioration : apparence du guichet | 10,00 € | 3,00 € | 3,5 | 24 |
-| 3:00 | — | carte de quête « Réparer le téléski d'Émile » | | | | |
+| 3:00 | — | carte de quête « Réparer le téléski de Steve » | | | | |
 | 3:15 | 8 | Welcome4 | 9,00 € | 2,00 € | 4,4 | 13 |
 | 3:32 | 9 | TBar1 | 5,00 € | 2,00 € | 4,4 | 13 |
 | 3:46 | 10 | TBar2 | 7,00 € | 3,00 € | 4,4 | 10 |

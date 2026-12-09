@@ -1,7 +1,7 @@
 # Prise en main Ultra : carrousel, messages à l'écran, bouton Vitesse ×2 (phase U1)
 
 Propriétaire : ui-ux · Relecteurs : lead-luau-developer (branchements, API), qa-engineer (parcours « nouveau joueur ») · Version 0.1 · 2026-12-09
-Statut : **§1 et §2 codés le 2026-12-09 ; §3 (tuile Vitesse ×2) codé au lot U1-UI-2 (voir §6) ; statut `généré` : `stylua --check` et `rojo build` réussis, aucun Play.** Décisions du Studio Director (réversibles) : « ligne bleue » = barre de pastilles ; stock du boost Vitesse gardé pour après les skis ; carrousel montré une fois aux joueurs qui ont déjà commencé. Écarts de la livraison : fenêtre 720 × 500 (au lieu de 470, pour loger la zone visuelle de 240 px) ; pas de titre par défaut sur les cartes de message (les textes portent déjà « Objectif réussi : », « Trouvaille d'Émile ! ») ; réglage Haut / Bas des messages (`ui.notifications`) pas encore branché ; empreintes de la carte 4 sans éclat renforcé. Cadre : `docs/PLAN_ULTRA.md` phase U1, DEC-071 (point 3), DEC-018 (quelques pressions, jamais bloqué), D12 (cinématiques), mémoire du créateur « garder l'interface actuelle » : **on améliore l'existant, on ne remplace rien** (charte « Nuit de chalet », `RefonteKit`, `Notices`, `StepBar`, tuiles du HUD).
+Statut : **§1 et §2 codés le 2026-12-09 ; §3 (tuile Vitesse ×2) codé au lot U1-UI-2 (voir §6) ; statut `généré` : `stylua --check` et `rojo build` réussis, aucun Play.** Décisions du Studio Director (réversibles) : « ligne bleue » = barre de pastilles ; stock du boost Vitesse gardé pour après les skis ; carrousel montré une fois aux joueurs qui ont déjà commencé. Écarts de la livraison : fenêtre 720 × 500 (au lieu de 470, pour loger la zone visuelle de 240 px) ; pas de titre par défaut sur les cartes de message (les textes portent déjà « Objectif réussi : », « Trouvaille de Steve ! ») ; réglage Haut / Bas des messages (`ui.notifications`) pas encore branché ; empreintes de la carte 4 sans éclat renforcé. Cadre : `docs/PLAN_ULTRA.md` phase U1, DEC-071 (point 3), DEC-018 (quelques pressions, jamais bloqué), D12 (cinématiques), mémoire du créateur « garder l'interface actuelle » : **on améliore l'existant, on ne remplace rien** (charte « Nuit de chalet », `RefonteKit`, `Notices`, `StepBar`, tuiles du HUD).
 Sources relues : `STYLE_GUIDE.md` v0.2, `HUD.md` v0.2, `GAME_FEEL.md`, `REFONTE_UI.md` §3 à §10, code de `src/client/UI` et `src/client/Controllers`, `Config/InputActions.luau`.
 
 ---
@@ -16,8 +16,8 @@ Les cartes et les messages reprennent les mots que le joueur voit déjà à l'é
 | « la beauté » | « Beauté » (`Strings.Beauty.Title`), jauges des 3 lieux | `UI/StationBoardView` (onglet « Station » de Ma station) | |
 | **« la ligne bleue »** | ligne d'amélioration à **pastilles** : ronds jusqu'à 10, **barre segmentée** + « 12 / 20 » au-delà | `UI/StepBar` dans `UI/UpgradePanel` et `UI/CrewView` | Segments vides en Givre transparent sur fond Nuit : **la barre vide paraît bleu pâle**, elle devient or en se remplissant. Seul élément **rempli** en bleu : la barre d'XP sous le niveau (`RefonteHud`, remplissage Glacier). Voir question 1. |
 | « plus de visites » | « + skieurs », « + skieurs/min », « +6 skieurs ! » | `Strings.Refonte.Upgrade.Effects`, `Hud.Group` | Lignes Publicité, Transports, Partenariats (« Faire venir du monde ») |
-| « la capacité » | « + capacité » (`Effects.LiftCapacity`) ; « Trop d'attente ! » (`Hud.Left`) | Téléski d'Émile : Perches, Moteur, Câble | |
-| « l'arbre de compétences » | « Savoir-faire d'Émile », onglet « Arbre » de « Ma station » (croix haut / N), points « ❄ », « L'arbre s'ouvre au niveau 3 » | `UI/SkillTreeView`, `UI/StationMenu` | `EconomyProgression.Tree.OpenLevel = 3` |
+| « la capacité » | « + capacité » (`Effects.LiftCapacity`) ; « Trop d'attente ! » (`Hud.Left`) | Téléski de Steve : Perches, Moteur, Câble | |
+| « l'arbre de compétences » | « Savoir-faire de Steve », onglet « Arbre » de « Ma station » (croix haut / N), points « ❄ », « L'arbre s'ouvre au niveau 3 » | `UI/SkillTreeView`, `UI/StationMenu` | `EconomyProgression.Tree.OpenLevel = 3` |
 | « le guide » | empreintes bleues de la Lueur, chevron, flèche au bord, **« prochain achat »** sous la planche « Réveil de la station » | `UI/PadGuide`, `UI/RefonteHud` (`SetNext`) | Marcel : « Suis les empreintes bleues ! » (`Story.Marcel.Hint.M3`) |
 | « la vitesse » | tuile « Vitesse » (boost gratuit de 5 min, `SpeedEndsAt`), chocolat « Vitesse x2 » de la cabane | `UI/RefonteHud`, `UI/DailyGift` | À distinguer de la vitesse ×2 du début (§3) |
 
@@ -38,7 +38,7 @@ Les textes comptent **15 mots au plus**. L'anglais sert à la future table de tr
 
 | | Carte 1 | Carte 2 | Carte 3 | Carte 4 |
 |---|---|---|---|---|
-| **Titre FR / EN** | Plus beau, plus de monde / *Prettier means busier* | Remplis les pastilles / *Fill the pips* | L'arbre d'Émile / *Émile's tree* | C'est parti ! / *Let's go!* |
+| **Titre FR / EN** | Plus beau, plus de monde / *Prettier means busier* | Remplis les pastilles / *Fill the pips* | L'arbre de Steve / *Steve's tree* | C'est parti ! / *Let's go!* |
 | **Texte FR** | Améliore un bâtiment : il gagne en beauté, et ta station attire plus de skieurs. (14) | Chaque pastille = plus de skieurs et plus d'argent. Monte aussi la capacité ! (12) | Chaque niveau donne des ❄. Dépense-les dans l'arbre pour améliorer toute ta station. (13) | Suis les empreintes bleues jusqu'à la plaque. Pressé ? {touche} : vitesse ×2 ! (11) |
 | **Texte EN** | *Upgrade a building: it gets prettier, and your resort draws more skiers.* | *Each pip means more skiers and more money. Raise capacity too!* | *Each level gives ❄. Spend them in the tree to improve your whole resort.* | *Follow the blue footprints to the plate. In a hurry? {key}: speed ×2!* |
 | **Où (petite ligne, 20 px)** | [Carré] Améliorer, devant un bâtiment | Dans la fenêtre d'amélioration | Dès le niveau 3 · [croix haut] Ma station › Arbre | (le « prochain achat » réel : icône, nom, prix) |
@@ -71,7 +71,7 @@ Règles des visuels :
 ### 1.4 Où le brancher (flux actuel)
 
 ```
-Cinématique « Opening » (21 s ; « OpeningShort » 10 s ; « désactivées » : fondu + bannière « Une lettre d'Émile » 3 s)
+Cinématique « Opening » (21 s ; « OpeningShort » 10 s ; « désactivées » : fondu + bannière « Une lettre de Steve » 3 s)
   -> CinematicController.ArrivalDone
   -> 0,6 s de pause (la caméra se pose derrière l'avatar, regard vers la 1re plaque)
   -> CARROUSEL (si « Onboarding » n'est pas encore vu ; après la bannière dans le cas « désactivées »)
@@ -107,7 +107,7 @@ Cinématique « Opening » (21 s ; « OpeningShort » 10 s ; « désactivées »
 | Famille | Priorité (`Notices.Priority`) | Contour, titre | Icône | Exemples | Son |
 |---|---|---|---|---|---|
 | Réponse à une action | Action 100, immédiate (inchangé) | Sapin clair (succès) ou Signal + « Impossible : » (refus) | ✓ / ! | « Casiers construit ! », « Encore 12,40 € » | joué par l'appelant (inchangé) |
-| **Histoire** | Story **40** | Or, titre « Histoire » ou nom du personnage | lanterne d'Émile / carnet | trouvaille, chapitre, Marcel | `StoryMission` |
+| **Histoire** | Story **40** | Or, titre « Histoire » ou nom du personnage | lanterne de Steve / carnet | trouvaille, chapitre, Marcel | `StoryMission` |
 | **Objectif** | **Objective 35** (nouveau) | Glacier, titre « Objectif » | drapeau / étoile | mission réussie, nouvel objectif, prime de mission | `UiConfirm` |
 | Progrès | Level 30, Star 25, Progress 20 (inchangés) | Or | étoile | « Niveau 4 ! +3 ❄ », étoile, palier | inchangé |
 | **Argent** | **Money 15** (nouveau) | Sapin clair | pièce | « 1 000 € gagnés ! », prime | aucun (les pièces ont déjà le leur) |
@@ -130,7 +130,7 @@ Cinématique « Opening » (21 s ; « OpeningShort » 10 s ; « désactivées »
 | `src/client/UI/MarcelLine.luau` | Lead (en-tête ; relecture ui-ux) | Passer par la file (« Voice ») et par `MessageCard` ; corrige au passage le texte coupé |
 | `src/client/UI/StoryHud.luau` | ui-ux | Famille Histoire + titre (chapitre, trouvaille) sur ses 4 appels à `Notices.Toast` |
 | `src/client/UI/HeritagePrompt.luau` | ui-ux | Résultat (« Réparé », « Dégagé ») envoyé à la file au lieu de son propre texte |
-| `src/client/UI/CinematicOverlay.luau` | ui-ux (écrit par le Lead) | Bannière « Une lettre d'Émile » au style `MessageCard` (famille Histoire) |
+| `src/client/UI/CinematicOverlay.luau` | ui-ux (écrit par le Lead) | Bannière « Une lettre de Steve » au style `MessageCard` (famille Histoire) |
 | `src/client/UI/V1Ui.luau`, `VillageUi.luau`, `SummitUi.luau`, `UpgradePanel.luau`, `CrewView.luau`, `DailyGift.luau`, `SkillTreeView.luau` | ui-ux | Préciser la famille quand ce n'est pas une réponse d'action (objectif, argent, progrès) ; rien à changer sinon |
 | `src/client/Controllers/HudController.luau`, `SummitController.luau` | Lead | Même précision de famille sur leurs appels (`showToast`, découverte du sommet) |
 | `src/client/UI/Strings.luau` | ui-ux | Titres des familles (« Histoire », « Objectif », « Argent »), textes du carrousel, de la tuile de vitesse |

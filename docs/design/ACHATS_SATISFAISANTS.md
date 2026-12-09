@@ -1,7 +1,7 @@
 # Achats satisfaisants : ce que le joueur voit et ressent à chaque achat (DEC-095)
 
 Dernière mise à jour : 2026-12-09 (v1.1 : chiffres refaits après le calage convergé de la courbe B, relecture QA) · Propriétaire : game-economy-designer · Relecteurs : ui-ux (retours), lead-luau-developer (événements)
-Cadre : DEC-095 (achats rapprochés, **chacun satisfaisant**), DEC-093 (courbe B, affluence, boosts gagnés), D11 (aucun multiplicateur vendu, l'argent vient des clients servis), DEC-020 (`Feedback.Play`), DEC-050 (plaques carrées), DEC-056 (objets qui sortent de la neige), DEC-076 (style carnet d'Émile).
+Cadre : DEC-095 (achats rapprochés, **chacun satisfaisant**), DEC-093 (courbe B, affluence, boosts gagnés), D11 (aucun multiplicateur vendu, l'argent vient des clients servis), DEC-020 (`Feedback.Play`), DEC-050 (plaques carrées), DEC-056 (objets qui sortent de la neige), DEC-076 (style carnet de Steve).
 Statut : **proposée, simulée** (`tools/validation/economy_satisfying_buys_sim.py`, **exécuté localement** le 2026-12-09 après le calage convergé : 8 contrôles sur 8). **Aucune valeur n'est écrite dans la Config** et rien n'est branché : la couche B elle-même est encore `Enabled = false`.
 
 ## 0. En bref
@@ -96,7 +96,7 @@ Résultat (simulé) : une étoile toutes les **3,7 min** en moyenne (central), 4
 
 - Décalé aussi : la ligne i a son grand palier aux niveaux ≡ **{0, 8, 16, 24, 33, 41}[i] (mod 50)**.
 - **Pas de points en plus.** C'est un gros moment de décor. Chaque ligne a **7 ou 8 grands paliers** jusqu'au niveau 384 (fin du lancement), 46 en tout pour le central.
-- Ce qui change : un élément de décor ajouté au bâtiment de la ligne, dans l'ordre (le même pour toutes les lignes, pour limiter le travail de l'Art) : 1 fanions, 2 guirlande lumineuse, 3 enseigne en bois sculpté, 4 drapeaux de la station, 5 lanternes dorées, 6 enseigne dorée, 7 sapin illuminé devant l'entrée, 8 couronne d'Émile (étoile dorée sur le toit). Au-delà (saisons), la couronne change de couleur.
+- Ce qui change : un élément de décor ajouté au bâtiment de la ligne, dans l'ordre (le même pour toutes les lignes, pour limiter le travail de l'Art) : 1 fanions, 2 guirlande lumineuse, 3 enseigne en bois sculpté, 4 drapeaux de la station, 5 lanternes dorées, 6 enseigne dorée, 7 sapin illuminé devant l'entrée, 8 couronne de Steve (étoile dorée sur le toit). Au-delà (saisons), la couronne change de couleur.
 - **À demander à l'Art** : un jeu de 8 éléments génériques, posés par des points d'attache nommés sur chaque bâtiment de ligne (le Lead fournit la liste des attaches).
 
 ### 3.4 Palier 10 : les exceptions ouvrent les niveaux sans fin (proposition P3)
@@ -133,7 +133,7 @@ Comptés depuis la fin du Réveil (les achats du Réveil ne comptent pas : la pr
 | 1 000e | 8 h 56 | 7 h 35 | 6 h 37 | coffre de l'aurore + titre « Bâtisseur de la vallée » |
 | 1 500e | 15 h 56 | 13 h 32 | 11 h 48 | coffre de l'aurore |
 | 2 000e | 22 h 57 | 19 h 29 | 16 h 58 | coffre de l'aurore |
-| 2 500e | 30 h 31 | 25 h 54 | 22 h 33 | souvenir « Carnet d'or d'Émile » (objet de collection, aucun effet) |
+| 2 500e | 30 h 31 | 25 h 54 | 22 h 33 | souvenir « Carnet d'or de Steve » (objet de collection, aucun effet) |
 
 - Pourquoi pas 25 et 50 : ils tombent à 16 et 18 min, en pleine première session, à 2 min d'écart. Ils noieraient le chapitre 1 (« rien ne distrait des 25 premières minutes », ECONOMIE_BOUTIQUE_V2 §2.9).
 - Un coffre gagné peut contenir un boost ×3 / ×4 / ×5 (DEC-093). Il entre dans le plafond de 30 min par jour, comme tous les boosts.
@@ -170,7 +170,7 @@ Tout est calculé et envoyé par le **serveur** ; le client affiche seulement. A
 
 ## 8. Demandes à l'ui-ux (animations, sons, annonces)
 
-Toutes dans le style carnet d'Émile (DEC-076), à la manette PS5 d'abord, avec les réglages de `GAME_FEEL.md` §3. Sons de la bibliothèque gratuite de Roblox ou originaux (aucun son d'un autre jeu).
+Toutes dans le style carnet de Steve (DEC-076), à la manette PS5 d'abord, avec les réglages de `GAME_FEEL.md` §3. Sons de la bibliothèque gratuite de Roblox ou originaux (aucun son d'un autre jeu).
 
 - **U1. Achat de niveau 1** (niveau sans fin ordinaire) : pop 8 % de la carte, son « tic » court qui monte d'un demi-ton par niveau acheté dans les 5 dernières secondes (au plus 6 demi-tons, puis on revient au départ), vibration Small 0,2 · 40 ms, texte « +37,9 M €/min » qui vole jusqu'au compteur de recette.
 - **U2. Compteur de recette** : à chaque gain, il affiche **4 chiffres pendant 2 s** (« 25,43 Md €/min »), avec un petit éclat, puis revient au format court. Il n'affiche jamais plus que la vraie valeur (arrondi vers le bas, ARGENT §6).

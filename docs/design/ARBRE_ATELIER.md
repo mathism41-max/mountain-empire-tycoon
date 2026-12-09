@@ -15,7 +15,7 @@ Légende : ◆ = **palier** (un achat sur trois, plus fort) · ★ = **signature
 1. **Trop petit** : un achat donne +2 à +4 % sur un chiffre (arrivées, capacité, encaissement). Au même moment, une pastille « Publicité » à 3 € donne **+28 %**. L'arbre complet (6 h 48 de jeu) ne fait que **+21 % de recette en jeu** (+37 % sur le papier), soit environ **0,2 % par compétence**.
 2. **Invisible** : rien ne change dans le monde. L'achat joue un son sur la case ; la fiche dit « +2 % d'arrivées », sans avant → après ni unité que l'on peut observer.
 3. **Souvent sans effet visible** : les clients servis sont le plus petit de trois débits (arrivées, remontées, guichet). « +2 % d'arrivées » ne change rien quand le téléski est déjà plein.
-4. **48 compétences sur 112 ne font rien en jeu** (Réputation 14/16, Pistes 10/16, Services 9/16, Remontées 6/16, Fêtes 5/16, Équipe 3/16, Accueil 1/16) : leur chiffre n'est lu par aucun service. **13 signatures sur 14 n'ont pas leur règle codée** : seule « La file d'Émile » fonctionne. En plus, « vitesse des employés » (Équipe) n'accélère que le guichet.
+4. **48 compétences sur 112 ne font rien en jeu** (Réputation 14/16, Pistes 10/16, Services 9/16, Remontées 6/16, Fêtes 5/16, Équipe 3/16, Accueil 1/16) : leur chiffre n'est lu par aucun service. **13 signatures sur 14 n'ont pas leur règle codée** : seule « La file de Steve » fonctionne. En plus, « vitesse des employés » (Équipe) n'accélère que le guichet.
 5. **Trop tard et toujours pareil** : 1re signature à **33 min** si on se concentre sur une branche, **1 h 35** si on répartit ses ❄ ; 14 maillons de même taille, sans aucun moment fort entre deux.
 
 Chiffres réels (Config du 2026-12-08, simulation du §4) :
@@ -78,7 +78,7 @@ Les chiffres sont ceux de la **variante A « même puissance »** (§4). « Avan
 | 12 ◆ | Navette de la gare : +3 % | **Navette de la gare** | un 2e véhicule (bus jaune) dessert la station | arrivées +4 % |
 | 13 | Plusieurs langues : +3 % | **Deuxième file** | une 2e rangée de barrières : la file se coupe en deux | guichet +3 % |
 | 14 | Bornes de forfaits : +4 % | **Banc chauffé** | un banc avec des braises | patience 80 → 85 s |
-| SB ★ | La file d'Émile (niv. 60) | **La file d'Émile** (niv. **40**) | le portrait d'Émile au-dessus du guichet ; plus aucun « ! » rouge dans la file | plus personne ne quitte la file |
+| SB ★ | La file de Steve (niv. 60) | **La file de Steve** (niv. **40**) | le portrait de Steve au-dessus du guichet ; plus aucun « ! » rouge dans la file | plus personne ne quitte la file |
 
 Totaux : arrivées +20 % (aujourd'hui +18 %), guichet +12 % + le saisonnier (aujourd'hui +16 %), patience +25 s (inchangé).
 **Variantes du palier 6 (choix du créateur)** : (a) **le saisonnier** à 30 % d'un caissier (recommandé, on voit un personnage) ; (b) une **2e fenêtre** au guichet : +10 % d'encaissement, sans personnage ; (c) **« Coup de main »** : quand tu encaisses toi-même, Léa va 50 % plus vite pendant 10 s.
@@ -95,12 +95,12 @@ Totaux : arrivées +20 % (aujourd'hui +18 %), guichet +12 % + le saisonnier (auj
 | 6 ◆ | Câbles contrôlés : +2 % | **Moteurs révisés** | le moteur fume moins et sonne plus aigu ; perches visiblement plus serrées | capacité +3 % |
 | SA ★ | Files partagées (niv. 20, **sans effet**) | **Files partagées** (niv. **14**) | panneau au départ « Télésiège 2 min · Téléski 5 min » ; les skieurs vont vers la file la plus courte | files équilibrées |
 | 7 | Moteurs révisés : +3 % | **Câbles contrôlés** | un technicien sur un pylône | capacité +1 % |
-| 8 | Plans d'Émile : −4 % | **Plans d'Émile** | les plans d'Émile affichés dans la cabane | pastilles −4 % |
+| 8 | Plans de Steve : −4 % | **Plans de Steve** | les plans de Steve affichés dans la cabane | pastilles −4 % |
 | 9 ◆ | Gare chauffée : patience +10 s (**sans effet**) | **Commande électronique** | la cabane du téléski a un écran lumineux | capacité +2 % |
 | 10 | Sièges rembourrés : satisfaction +1 (**sans effet**) | **Sièges rembourrés** | coussins rouges sur le télésiège | note de la station +1 |
 | 11 | Commande électronique : +4 % | **Achats en gros** | caisses de pièces au pied du pylône | pastilles −4 % |
 | 12 ◆ | Achats en gros : −4 % | **Équipe de maintenance** | 2 mécaniciens et leur cabane | capacité +2 % et **pannes (DEC-071) réparées 2 fois plus vite** |
-| 13 | Équipe de maintenance : +4 % | **Gare chauffée d'Émile** | fumée de la cheminée de la gare | patience en file +10 s |
+| 13 | Équipe de maintenance : +4 % | **Gare chauffée de Steve** | fumée de la cheminée de la gare | patience en file +10 s |
 | 14 | Pièces d'avance : −4 % | **Pièces d'avance** | un râtelier de pièces neuves | pastilles −4 % |
 | SB ★ | Heure de pointe (niv. 70, **sans effet**) | **Heure de pointe** (niv. **50**) | gyrophare orange et musique rapide quand la file dépasse 12 | +25 % de vitesse pendant 60 s, puis 4 min de repos |
 
@@ -124,7 +124,7 @@ Totaux : capacité **+12 % sur toutes les remontées, télésiège compris** (au
 | 10 | Banc chauffant : +2 points (**sans effet**) | **Banc chauffant** | un banc avec des braises sur la terrasse | buvette +1 sur 100 |
 | 11 | Remises fournisseurs : −5 % | **Remises fournisseurs** | un tampon « Remise » sur les factures du comptoir | pastilles −5 % |
 | 12 ◆ | Luge du soir : +3 points | **Luge du soir** | des lanternes le long de la piste de luge, allumées la nuit | prix des petits endroits +3 % |
-| 13 | Recettes d'Émile : prix +3 % | **Recettes d'Émile** | le carnet d'Émile ouvert sur le comptoir | petits endroits +2 sur 100 |
+| 13 | Recettes de Steve : prix +3 % | **Recettes de Steve** | le carnet de Steve ouvert sur le comptoir | petits endroits +2 sur 100 |
 | 14 | Achats groupés : −5 % | **Achats groupés** | des palettes de caisses derrière la buvette | pastilles −5 % |
 | SB ★ | Service en terrasse (niv. 90, **sans effet**) | **Service en terrasse** (niv. **75**) | un serveur circule entre les tables | buvette et petits endroits servent 2 clients à la fois |
 
@@ -135,7 +135,7 @@ Totaux : **inchangés** (buvette +11 points, petits endroits +7, prix +5 % / +2 
 
 | n° | Aujourd'hui | Proposé | Ce qu'on voit | Avant → après |
 |---|---|---|---|---|
-| 1 | Balisage soigné : note +1 (**sans effet**) | **Balisage soigné** | des jalons orange le long de la piste d'Émile | note des pistes +1 |
+| 1 | Balisage soigné : note +1 (**sans effet**) | **Balisage soigné** | des jalons orange le long de la piste de Steve | note des pistes +1 |
 | 2 | Neige tassée : usure −5 % (**sans effet**) | **Neige tassée** | la piste brille un peu plus | reste « damée » 640 → 674 passages |
 | 3 ◆ | Dameuse rodée : +5 % | **Dameuse rodée** | phares et gyrophare sur la dameuse, trace plus nette | dameuse +10 % : 6,0 → 6,6 m/s |
 | 4 | Pistes damées : arrivées +2 % | **Pistes damées** | un panneau « Pistes damées ce matin » | arrivées +2 % |
@@ -164,7 +164,7 @@ Totaux : note des pistes +5 (aujourd'hui +4, plafond 5), usure −30 %, dameuse 
 | 3 ◆ | Pause chocolat : +3 % | **Pause chocolat** | un coin pause avec thermos derrière le guichet ; les employés reviennent en courant | vitesse +4 % : Léa 20 → 20,8 clients/min |
 | 4 | Badge : patience +5 s | **Badge du personnel** | un badge doré sur chaque employé | patience à tous les postes +5 s |
 | 5 | Rotation des postes : +2 % | **Rotation des postes** | un planning affiché derrière le comptoir | vitesse +1 % |
-| 6 ◆ | Uniformes d'Émile : satisfaction +1 (**sans effet**) | **Uniformes d'Émile** | tout le personnel en veste rouge d'Émile | vitesse +3 % et note de la station +1 |
+| 6 ◆ | Uniformes de Steve : satisfaction +1 (**sans effet**) | **Uniformes de Steve** | tout le personnel en veste rouge de Steve | vitesse +3 % et note de la station +1 |
 | SA ★ | Encaisser à deux (niv. 35, **sans effet**) | **Encaisser à deux** (niv. **18**) | quand tu sers à côté d'un employé, vous faites un « check » de la main | l'employé va 25 % plus vite tant que tu sers |
 | 7 | Caisse rapide : +3 % | **Recrutement au village** | une affiche « On embauche ! » au village | embauche −10 % |
 | 8 | Recrutement : embauche −10 % | **Caisse rapide** | un tiroir-caisse neuf qui claque | vitesse +1 % |
@@ -220,7 +220,7 @@ Totaux : Fête +60 s, Vitesse +2 min, réserve +2, plafond quotidien +10 min (in
 | 10 | Réponses aux avis : +4 % (**sans effet**) | **Réponses aux avis** | Marcel au téléphone dans le chalet | la note monte 4 % plus vite |
 | 11 | Station photogénique : beauté +5 % (**sans effet**) | **Station photogénique** | des cadres photo de la station aux points de vue | beauté +5 % |
 | 12 ◆ | Label « Station familiale » : +2 % | **Label « Station familiale »** | un grand panneau du label au parking | arrivées +2 % |
-| 13 | Vitrine d'Émile : beauté +5 % (**sans effet**) | **Vitrine d'Émile** | une vitrine avec les objets d'Émile | la note monte 4 % plus vite |
+| 13 | Vitrine de Steve : beauté +5 % (**sans effet**) | **Vitrine de Steve** | une vitrine avec les objets de Steve | la note monte 4 % plus vite |
 | 14 | Critiques élogieuses : +4 % (**sans effet**) | **Critiques élogieuses** | un article de journal encadré au guichet | arrivées +2 % |
 | SB ★ | Ambassadeurs (niv. 120, **sans effet**) | **Ambassadeurs** (niv. **70**) | à chaque nouvelle étoile, une vague de skieurs « fans » avec écharpes | +10 % d'arrivées pendant 10 min |
 
@@ -312,7 +312,7 @@ Chacune change la façon de jouer et se voit dans le monde. Aucune ne donne d'ar
 
 | Branche | Game changer (niveau) | Ce qui change pour toi | Ce que tu vois |
 |---|---|---|---|
-| Accueil | **Le car d'Émile** (40) | Tu fais venir **30 skieurs d'un coup** en sonnant la cloche du guichet, quand tu veux (toutes les 8 min) : pile au début d'une Fête, ou juste après un coup de levier. Et plus personne ne quitte la file du guichet. | le vieux car rouge d'Émile qui se gare, les skieurs qui en descendent |
+| Accueil | **Le car de Steve** (40) | Tu fais venir **30 skieurs d'un coup** en sonnant la cloche du guichet, quand tu veux (toutes les 8 min) : pile au début d'une Fête, ou juste après un coup de levier. Et plus personne ne quitte la file du guichet. | le vieux car rouge de Steve qui se gare, les skieurs qui en descendent |
 | Remontées | **Heure de pointe** (50) | Tu tires un **levier rouge** : toutes les remontées vont **+20 % plus vite pendant 60 s**, la file fond. Si tu es loin, Marcel le tire pour toi (moins longtemps). | gyrophares orange, musique rapide, chrono |
 | Services | **Service en terrasse** (70) | **Les files rapportent** : un serveur vend des chocolats aux skieurs qui attendent aux remontées, et les comptoirs servent 2 clients à la fois. | le serveur et son plateau le long des files |
 | Pistes | **Ski de nuit** (50) | **Chaque nuit devient une nocturne** : pistes éclairées et **+20 % de skieurs la nuit**. Une nuit, c'est juste le temps d'un coup de levier. | lampadaires allumés, skieurs à la frontale |

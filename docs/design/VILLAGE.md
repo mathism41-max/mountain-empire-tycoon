@@ -7,7 +7,7 @@ Simulation : `PYTHONPATH=tools/validation py -3 -X utf8 tools/validation/economy
 
 ## 0. En bref
 - **Où** : une zone de 400 × 250 m **sous chaque vallée**, entre le front de neige et le bord de la carte, en pente douce aménagée en terrasses. Les clients y arrivent en **petit train**, descendent à la gare, remontent la **Grand-Rue** et arrivent au guichet de la station. Le village est le chemin naturel des clients.
-- **Quand** : il s'ouvre au **1 000e client accueilli** (≈ **40 min** de jeu pour tous les profils), après le télésiège d'Émile (26 min) et la découverte du site du chalet (28 à 34 min), juste avant les fondations du grand chalet (50 min). DEC-043 disait 20 à 30 min : §1.2 explique le recalage.
+- **Quand** : il s'ouvre au **1 000e client accueilli** (≈ **40 min** de jeu pour tous les profils), après le télésiège de Steve (26 min) et la découverte du site du chalet (28 à 34 min), juste avant les fondations du grand chalet (50 min). DEC-043 disait 20 à 30 min : §1.2 explique le recalage.
 - **Quoi** : **25 plaques** pour 13 bâtiments et décors : porte du village, gare et petit train (3 étapes), 3 boutiques, café, **poste de secours**, 3 chalets d'hôtes, fontaine gelée, grand sapin, kiosque à musique, patinoire (2 étapes), restaurant (2 étapes), auberge (3 étapes), éclairage de la Grand-Rue, village d'igloos (2 étapes).
 - **Comme le Réveil, en plus grand** : des plaques au sol, à l'endroit même du bâtiment, **3 achats ouverts à la fois** (le suivant et les deux d'après, prix affichés en petit). Chaque achat fait sortir quelque chose de la neige **et** produit un effet visible dans les 10 s (train qui s'arrête, volets qui s'ouvrent, enseigne qui s'allume, patineurs).
 - **Prix** : de **150 €** à **5 250 €**, **59 450 €** au total. Joueur central (30 % de ses recettes dans le village) : **1re plaque à 41 min**, un achat toutes les **2 à 8 min** (5,6 min en moyenne), **village complet vers 2 h 56**. Joueur pressé (100 %) : complet vers **1 h 40**.
@@ -19,23 +19,23 @@ Simulation : `PYTHONPATH=tools/validation py -3 -X utf8 tools/validation/economy
 ## 1. Intention et place dans la progression
 
 ### 1.1 Ce que le joueur doit ressentir
-« Ma station fait revivre toute la vallée. » Le village est endormi depuis la fermeture de la station d'Émile : volets clos, rue sous la neige, un train qui passe sans s'arrêter. À chaque plaque, il se réveille un peu : une maison rouvre, une enseigne s'allume, plus de monde descend du train et monte skier. Le joueur voit **d'où viennent ses clients** (DEC-042 : « attirer le plus de clients possible ») et sa station devient une vraie destination.
+« Ma station fait revivre toute la vallée. » Le village est endormi depuis la fermeture de la station de Steve : volets clos, rue sous la neige, un train qui passe sans s'arrêter. À chaque plaque, il se réveille un peu : une maison rouvre, une enseigne s'allume, plus de monde descend du train et monte skier. Le joueur voit **d'où viennent ses clients** (DEC-042 : « attirer le plus de clients possible ») et sa station devient une vraie destination.
 
 Piliers servis : **construction** (25 plaques, choix d'emplacement des grands bâtiments) et **gestion** (plus de clients au guichet : il faut embaucher et améliorer), avec l'**exploration** en soutien (une nouvelle zone à parcourir, le train, la patinoire).
 
 ### 1.2 Moment du déblocage : le 1 000e client (≈ 40 min)
 | Moment (joueur central) | Ce qui arrive |
 |---|---|
-| 0:00 à 12:41 | Réveil (plaques au sol), carnet d'Émile |
-| 13:44 à ≈ 26:00 | Télésiège d'Émile, 3 sections (chapitres 2 et 3) |
+| 0:00 à 12:41 | Réveil (plaques au sol), carnet de Steve |
+| 13:44 à ≈ 26:00 | Télésiège de Steve, 3 sections (chapitres 2 et 3) |
 | 26:00 | Sentier du sommet ouvert ; site du chalet découvert entre 28 et 34 min |
 | **≈ 40:26** | **1 000e client : le village s'ouvre** (cinématique de 8 s, 1re plaque à 150 €) |
 | 49:58 | Fondations du grand chalet |
 | 41:15 à 2 h 56 | 25 plaques du village, en parallèle des 11 blocs du chalet (jusqu'à 6 h 08) |
 
-**Pourquoi pas 20 à 30 min (DEC-043)** : à ce moment, le joueur répare le télésiège d'Émile (13:44 à 26:00) et ouvre le chapitre 2. Ouvrir le village là ferait trois grands objectifs en même temps, et le joueur n'aurait pas l'argent pour en profiter (≈ 400 €/min à 25 min). À 40 min, le village comble exactement le creux entre la découverte du site du chalet (34 min) et ses fondations (50 min) : le rythme reste constant, comme le veut DEC-043.
+**Pourquoi pas 20 à 30 min (DEC-043)** : à ce moment, le joueur répare le télésiège de Steve (13:44 à 26:00) et ouvre le chapitre 2. Ouvrir le village là ferait trois grands objectifs en même temps, et le joueur n'aurait pas l'argent pour en profiter (≈ 400 €/min à 25 min). À 40 min, le village comble exactement le creux entre la découverte du site du chalet (34 min) et ses fondations (50 min) : le rythme reste constant, comme le veut DEC-043.
 
-**Pourquoi le 1 000e client** plutôt qu'une minute fixe : c'est un vrai jalon de jeu, lisible (« Ta station a accueilli son 1 000e client : les gens de la vallée veulent revenir »), déjà sauvegardé (`stats.skiersWelcomed`, 0 octet de plus), jamais perdu, et il récompense l'objectif principal du jeu (les clients). Simulé : prudent 41:12, central 40:26, rapide 39:44. Un joueur qui n'a pas réparé le télésiège d'Émile y arrive quand même (l'histoire est facultative, D13).
+**Pourquoi le 1 000e client** plutôt qu'une minute fixe : c'est un vrai jalon de jeu, lisible (« Ta station a accueilli son 1 000e client : les gens de la vallée veulent revenir »), déjà sauvegardé (`stats.skiersWelcomed`, 0 octet de plus), jamais perdu, et il récompense l'objectif principal du jeu (les clients). Simulé : prudent 41:12, central 40:26, rapide 39:44. Un joueur qui n'a pas réparé le télésiège de Steve y arrive quand même (l'histoire est facultative, D13).
 
 ### 1.3 La session type autour du village (2e session, 40 min à 1 h 40)
 - **40 à 50 min** : cinématique, porte du village (150 €), gare (400 €), 1re boutique (500 €), 1er chalet d'hôtes (650 €) : quatre achats en 8 min, le train s'arrête, les premiers voyageurs montent. Fondations du chalet à 50 min.
@@ -203,7 +203,7 @@ Détail du joueur central (30 %) : porte 41:15 ; gare quai 43:21 ; boutique 45:5
 - **Garde-fou** : le village complet pèse **47 %** de la croissance des recettes entre 40 min et 3 h (contrôle ≤ 50 %), soit ×1,53 sur les recettes à 3 h : le reste de la croissance doit venir de l'alpha, des pastilles et de l'arbre.
 
 ### 5.4 Poste de secours : patience au guichet (v1.1, demande du créateur)
-**Comment la patience est calculée aujourd'hui** (lu dans `CrewRules.CounterPatience`, `VisitorService`, `SkillTreeRules.CounterPatienceBonus`, `EconomyProgression`, 2026-12-08) : patience du guichet = **0 (infinie)** tant que personne n'est embauché (DEC-046) ou avec la signature « La file d'Émile » (ACC_SB) ; sinon **60 s** (`Patience.AfterHireSeconds`) + **Amabilité** de l'employé (5 pastilles × 10 s = 50 s) + pastilles **Confort de la file** (3 × 10 s = 30 s, ligne `QueueComfort` du guichet) + **arbre** (ACC_02/06/09 et EQU_04/11 = 35 s, plus EVE_11 pendant une Fête ; plafond de l'arbre **40 s**, `Tree.Caps.CounterPatience`). Il n'existe **aucun plafond sur le total** : le maximum actuel est **180 s** (60 + 50 + 30 + 40), et 80 s sont déjà atteints avec 60 s + deux pastilles de confort.
+**Comment la patience est calculée aujourd'hui** (lu dans `CrewRules.CounterPatience`, `VisitorService`, `SkillTreeRules.CounterPatienceBonus`, `EconomyProgression`, 2026-12-08) : patience du guichet = **0 (infinie)** tant que personne n'est embauché (DEC-046) ou avec la signature « La file de Steve » (ACC_SB) ; sinon **60 s** (`Patience.AfterHireSeconds`) + **Amabilité** de l'employé (5 pastilles × 10 s = 50 s) + pastilles **Confort de la file** (3 × 10 s = 30 s, ligne `QueueComfort` du guichet) + **arbre** (ACC_02/06/09 et EQU_04/11 = 35 s, plus EVE_11 pendant une Fête ; plafond de l'arbre **40 s**, `Tree.Caps.CounterPatience`). Il n'existe **aucun plafond sur le total** : le maximum actuel est **180 s** (60 + 50 + 30 + 40), et 80 s sont déjà atteints avec 60 s + deux pastilles de confort.
 
 **Sens exact du « plafond 80 s »** (règle la plus simple, proposée au créateur) : le poste de secours ajoute **+10 s à la patience du guichet, sans jamais la faire dépasser 80 s au total**. Formule : `bonus = min(10, max(0, 80 − patience sans le poste))`. Le poste ne retire rien à personne et ne change aucune autre source :
 
@@ -304,7 +304,7 @@ Si la mesure PS5 est défavorable : maisons endormies en un seul MeshPart chacun
 - [ ] Avec la 1re boutique et 100 clients encaissés : exactement 25 ventes et 50,00 € de plus (même test que les petits endroits) ; pendant la Fête, le double.
 - [ ] Les échafaudages d'un bâtiment à étapes sont visibles dès sa 1re étape et retirés à sa dernière.
 - [ ] Une maison endormie se réveille toutes les 2 plaques ; à 24 et à 25 plaques, les 12 sont allumées ; après reconnexion, le même nombre.
-- [ ] Poste de secours (test Luau de `CrewRules.CounterPatience` avec `env.village.counterPatienceSeconds = 10`) : sans le poste 60 s, avec 70 s ; sans le poste 75 s, avec 80 s ; sans le poste 90 s ou plus, inchangé ; avant la 1re embauche et avec « La file d'Émile », patience toujours infinie ; jamais une source existante en moins.
+- [ ] Poste de secours (test Luau de `CrewRules.CounterPatience` avec `env.village.counterPatienceSeconds = 10`) : sans le poste 60 s, avec 70 s ; sans le poste 75 s, avec 80 s ; sans le poste 90 s ou plus, inchangé ; avant la 1re embauche et avec « La file de Steve », patience toujours infinie ; jamais une source existante en moins.
 - [ ] Le poste de secours est à (22 ; −290), tourné vers la rue, sans recouvrir un autre bâtiment ni la Grand-Rue ; façade rouge et pastille à croix blanche visibles du dessus.
 - [ ] « Déplacer » fait passer un grand bâtiment (toutes ses étapes) de A à B gratuitement ; aucune démolition ni aucun remboursement n'existe au village.
 - [ ] Après reconnexion : mêmes plaques, mêmes sites, intro non rejouée ; profil au pire cas ≤ 16 384 octets (test de taille du Lead, 25 plaques, 5 sites B, intro, `vg` = 2 147 483 647).
@@ -313,10 +313,10 @@ Si la mesure PS5 est défavorable : maisons endormies en un seul MeshPart chacun
 - [ ] `economy_village_sim.py` passe (28 contrôles) après tout changement de prix, d'effet ou d'ordre.
 
 ## 12. Questions pour le créateur (les 4 premières **validées** le 2026-12-07, DEC-062 ; la 5e est nouvelle, v1.1)
-1. **Déblocage au 1 000e client, vers 40 min** (au lieu de 20 à 30 min, DEC-043) ? Le village tombe alors entre la découverte du site du chalet (34 min) et ses fondations (50 min), au lieu de s'empiler avec le télésiège d'Émile. **Recommandation : oui.**
+1. **Déblocage au 1 000e client, vers 40 min** (au lieu de 20 à 30 min, DEC-043) ? Le village tombe alors entre la découverte du site du chalet (34 min) et ses fondations (50 min), au lieu de s'empiler avec le télésiège de Steve. **Recommandation : oui.**
 2. **Durée : village complet vers 3 h** de jeu pour le joueur central (1 h 40 pour un joueur pressé), 25 plaques de 150 € à 5 250 € (v1.1 ; 24 en v1.0), un achat toutes les 2 à 8 min ? **Recommandation : oui** (le grand chalet, lui, reste l'objectif long jusqu'à 6 h).
 3. **Village réaliste dès la 1re étape**, sans plaques « Apparence » (comme le grand chalet) ? Avec les 3 paliers de DEC-056, il faudrait 3 versions de chaque modèle et jusqu'à 48 plaques de plus : le contraire de « simplifié au maximum ». **Recommandation : oui, réaliste tout de suite.**
-4. **Village endormi visible dès le début** (maisons aux volets clos, rue enneigée, train qui passe sans s'arrêter), qui se réveille maison par maison au fil des plaques ? Il donne envie d'y aller, colle à l'histoire d'Émile (D13 : la vallée démarre avec les vestiges) et ne coûte aucun octet. **Recommandation : oui** (le Narrative relit la cohérence avec le chapitre 1).
+4. **Village endormi visible dès le début** (maisons aux volets clos, rue enneigée, train qui passe sans s'arrêter), qui se réveille maison par maison au fil des plaques ? Il donne envie d'y aller, colle à l'histoire de Steve (D13 : la vallée démarre avec les vestiges) et ne coûte aucun octet. **Recommandation : oui** (le Narrative relit la cohérence avec le chapitre 1).
 5. **Poste de secours : que veut dire « plafond 80 s » ?** Aujourd'hui rien ne plafonne la patience totale du guichet : 60 s + Amabilité (50 s) + pastilles Confort de la file (30 s, 180 € au total) + arbre (40 s) = jusqu'à 180 s. **Recommandation (appliquée dans cette spec)** : le poste ajoute +10 s mais ne fait jamais dépasser 80 s au total ; il ne retire rien aux autres sources. **Mais** : un joueur qui a les 3 pastilles Confort (90 s) ne gagne rien avec le poste. Si tu veux que le poste serve à tout le monde, il faut abandonner le plafond (+10 s toujours, maximum 190 s) ; si tu veux un vrai plafond de 80 s sur tout, il faut réduire des pastilles et des compétences déjà validées (non recommandé).
 
 Points tranchables par le Studio Director (pas des questions pour le créateur) :

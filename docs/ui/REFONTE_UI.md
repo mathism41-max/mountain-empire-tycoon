@@ -2,16 +2,16 @@
 
 Propriétaire : ui-ux · Relecteurs : lead-luau-developer (faisabilité), game-economy-designer (chiffres), art-blender-artist (charte, boutons au sol) · Version 0.3 · 2026-12-07 (§9 et §16 : construction encadrée, DEC-048 / DEC-051 ; §3 et §7 : relecture `RELECTURE_REFONTE_2026-12-07.md`)
 Statut : maquettes a, b, b bis, c, e, f, g **validées** (DEC-045, DEC-046), maquettes d à d4 de la construction encadrée **proposées** (version 0.3) ; **code B3 généré** le 2026-12-07 (`src/client/UI/`, §15), non exécuté en Studio, à brancher par le Lead (§15.2). Maquettes : `docs/ui/maquettes/refonte.html` (11 cadres 1280 × 720, ouvrir dans un navigateur ; rendus PNG à côté, dont `d-menu-construction.png`, `d2-choix-emplacement.png`, `d3-pistes-traces.png`, `d4-plaque-emplacement.png`).
-Cadre : DEC-018, DEC-020, DEC-040, DEC-041, DEC-042 (encaisser soi-même au guichet, puis employés ; `docs/reports/point-vision-progression-2026-12-07.md`), D10, D11, D12 ; étude A1 `docs/design/ETUDE_TYCOONS_ROBLOX.md` (plaques d'Émile, empreintes de la Lueur) ; `STYLE_GUIDE.md`, `GAME_FEEL.md`. Références du créateur (`assets/references/tycoons/`) : **principes seulement** (icônes au bord, cadeau du jour, faisceau, petits achats), rien n'est repris de leur dessin ni de leurs textes.
+Cadre : DEC-018, DEC-020, DEC-040, DEC-041, DEC-042 (encaisser soi-même au guichet, puis employés ; `docs/reports/point-vision-progression-2026-12-07.md`), D10, D11, D12 ; étude A1 `docs/design/ETUDE_TYCOONS_ROBLOX.md` (plaques de Steve, empreintes de la Lueur) ; `STYLE_GUIDE.md`, `GAME_FEEL.md`. Références du créateur (`assets/references/tycoons/`) : **principes seulement** (icônes au bord, cadeau du jour, faisceau, petits achats), rien n'est repris de leur dessin ni de leurs textes.
 Chiffres : tout montant marqué **[A1]** vient de l'étude économie (en cours) ; ceux des maquettes sont des exemples tirés de l'étude A1 ou des emplacements.
 
 ## 1. Ce qui change, en une phrase par point
 1. **Presque plus de texte** : des icônes au bord de l'écran, une seule ligne au centre-haut, des prix et des chiffres.
-2. **Le monde guide** : des empreintes bleues lumineuses (la Lueur d'Émile) mènent au prochain bouton ; une flèche au bord de l'écran si le bouton est hors champ.
+2. **Le monde guide** : des empreintes bleues lumineuses (la Lueur de Steve) mènent au prochain bouton ; une flèche au bord de l'écran si le bouton est hors champ.
 3. **Acheter = marcher sur un bouton au sol** (ou Carré devant). L'objet sort de la neige avec son, effet et vibration.
 4. **Encaisser soi-même** : derrière le comptoir, une pression de Carré par client, la pièce saute vers le solde. Plus tard, des **employés** encaissent à sa place et s'améliorent.
 5. **Un cadeau dès l'arrivée** (7 jours), des **boosts gratuits** visibles avec un minuteur, des **sous-améliorations** et un **arbre** pour qu'il reste toujours quelque chose à acheter.
-6. **Le choix des emplacements arrive à ≈ 12 min 40** avec le carnet d'Émile (DEC-048) : un menu court en deux écrans (choisir l'objet, puis sa place parmi 2 à 4 emplacements numérotés), 3 pressions pour le conseillé.
+6. **Le choix des emplacements arrive à ≈ 12 min 40** avec le carnet de Steve (DEC-048) : un menu court en deux écrans (choisir l'objet, puis sa place parmi 2 à 4 emplacements numérotés), 3 pressions pour le conseillé.
 
 ## 2. Charte : « Nuit de chalet » v0.3 (proposition, complète `STYLE_GUIDE.md` v0.2)
 Ajouts demandés par le créateur (« ça ne donne pas envie ») : plus chaud, plus de matière, plus de récompense visuelle.
@@ -34,7 +34,7 @@ Référence 1280 × 720, `UIScale`, zone sûre TV : `CoreUISafeInsets` + **64 px
 | | **Ma station** (sapin étoilé) : onglets Arbre · Équipe · Station | pastille si un nœud ou une amélioration d'employé est achetable | croix haut | N | appui |
 | | **Paramètres** (roue) | — | croix bas | P | appui |
 | Droite, colonne sous les étoiles et le niveau | **Boosts** ×2 argent et Vitesse | « Gratuit ×1 » en stock, « Jour 2 » / « Dans 19 h » s'il est épuisé ; **pendant l'effet** : anneau doré + minuteur « 2:41 » (remplace les pastilles du bas, supprimées le 2026-12-07) | croix droite (glyphe dessiné si un boost est en stock) | R | appui |
-| Haut centre | **Planche d'avancement** « Réveil de la station » | barre + « 9 / 30 » ; à droite le carnet d'Émile avec cadenas = le but | — | — | — |
+| Haut centre | **Planche d'avancement** « Réveil de la station » | barre + « 9 / 30 » ; à droite le carnet de Steve avec cadenas = le but | — | — | — |
 | Haut centre, dessous | **Une ligne** (toast) | « +6 skieurs ! », « Station ouverte ! » (≤ 30 caractères, 2,5 s) | — | — | — |
 | Haut droite | **Étoiles** ★★☆, puis **niveau** (badge + barre d'XP) juste dessous | note de la station ; niveau du joueur | — | — | — |
 | Bas centre | **Invite** (seulement près d'un bouton, d'un comptoir ou d'un bâtiment) | « [Carré] Acheter », « [Carré] Encaisser » ou « [Carré] Améliorer » | Carré | E | bouton contextuel |
@@ -58,7 +58,7 @@ Règles : le nom d'une icône s'affiche à côté d'elle **la première fois** q
 - **Indice temporisé** : sans achat depuis 10 s alors qu'un bouton est abordable, les empreintes brillent plus fort, petit appel sonore, Marcel montre le bouton (étude A1 §4.2).
 - **Réduire les mouvements** : chevron fixe, empreintes sans pulsation.
 
-## 6. Bouton d'achat au sol : la « plaque d'Émile » (cadres b et b bis)
+## 6. Bouton d'achat au sol : la « plaque de Steve » (cadres b et b bis)
 - **Aspect 3D** (à modéliser par l'Art) : disque de planches de bois (Ø ≈ 3 m) posé dans la neige, bordé d'un **anneau** de couleur d'état ; une **lanterne** sur un petit poteau à côté ; au-dessus, un panneau flottant (BillboardGui) : icône de l'objet, **prix en gros**, nom court (≤ 24 caractères) en petit.
 - **États** (couleur + icône + mot, jamais la couleur seule) :
 | État | Anneau | Lanterne | Panneau |
@@ -102,12 +102,12 @@ Les lignes passent de 3-5 à **12-30 pastilles** (téléski, publicité, locatio
 - **Niveau suivant** : la barre « Niveau n : x / N » est **cumulée** (téléski : 12, puis 30, puis 45). Le bouton « Passer au niveau n · prix » est maintenant **toujours visible** quand un niveau suivant existe : doré et sélectionnable quand la barre est pleine (grisé si l'argent manque) ; sinon grisé, non sélectionnable à la manette, avec « 🔒 Encore 18 pastilles pour le niveau 3 » (un clic ou un toucher rejoue ce texte en toast, rien n'est envoyé). Si le bouton choisi se grise (niveau acheté), la sélection revient à la 1re ligne.
 - **Refus du serveur** (toast) : niveau « Locked » = « Encore n pastilles pour le niveau n » (ou « Remplis d'abord la barre du niveau. ») ; niveau « Cap » = « Déjà au niveau maximum. » ; pastille « Cap » = « Cette ligne est complète. » ; pastille « Locked » = « Niveau 2 requis » / « ★★ requis ». Les autres refus gardent `Strings.RefonteError` (« Cap » générique corrigé : « Déjà au maximum. » au lieu de « Au maximum pour aujourd'hui. », retour du test PS5 ; boosts et cadeau du jour ont leur propre texte).
 
-## 9. Construction encadrée, après le carnet d'Émile (cadres d, d2, d3, d4 ; DEC-048, DEC-051)
+## 9. Construction encadrée, après le carnet de Steve (cadres d, d2, d3, d4 ; DEC-048, DEC-051)
 Remplace l'ancien menu à 5 onglets et pose libre (version 0.2). Spec de jeu : `docs/design/CONSTRUCTION_ENCADREE.md` (validée, DEC-051). Règle d'or : **une chose à choisir par écran, 2 écrans au plus, la sélection de départ est toujours le conseillé**. Aucune grille, aucune rotation de bâtiment, aucun outil à choisir.
 
 ### 9.1 Déblocage et première fois
 - Pendant le Réveil (0:00 à 12:41) : **rien** de ce paragraphe n'existe (ni icône Construire, ni contour, ni plaque d'emplacement).
-- Carnet d'Émile (bouton gratuit, 12:41) : cinématique K3 ≤ 8 s (contours des emplacements tracés au sol par familles, restent 60 s). Ensuite : la tuile **« Construire »** (marteau, glyphe Triangle) apparaît en bas à droite avec la pastille rouge « Nouveau » et son nom 2 s ; les **plaques d'emplacement** (§9.5) sortent de la neige sur les emplacements libres constructibles (6 au carnet : 4 commerces, 2 luges).
+- Carnet de Steve (bouton gratuit, 12:41) : cinématique K3 ≤ 8 s (contours des emplacements tracés au sol par familles, restent 60 s). Ensuite : la tuile **« Construire »** (marteau, glyphe Triangle) apparaît en bas à droite avec la pastille rouge « Nouveau » et son nom 2 s ; les **plaques d'emplacement** (§9.5) sortent de la neige sur les emplacements libres constructibles (6 au carnet : 4 commerces, 2 luges).
 - 1re mission (« Installe le point photo ») : la ligne « prochain achat » du haut dit « Point photo · 60 € » ; tant que le joueur n'a pas 60 €, l'étiquette dit « encore 1 min » comme un bouton au sol. Quand il les a : la tuile Construire respire (contour Lueur) **et** les empreintes mènent à la plaque n° 1 des commerces. Les deux chemins mènent au même écran 2.
 
 ### 9.2 Écran 1 : le plateau (Triangle) — cadre d
@@ -146,7 +146,7 @@ Remplace l'ancien menu à 5 onglets et pose libre (version 0.2). Spec de jeu : `
 - **Retracer** : un 4e ruban gris en pointillés « Actuel » ; les prix des 3 propositions s'affichent en différence (« +3,20 € », « −5,00 € »).
 
 ### 9.5 Plaques d'emplacement dans le monde (le geste du Réveil) — cadre d4
-- **Aspect 3D** (Art, cohérent avec DEC-050 et l'Art Bible §29) : la plaque carrée de 8 × 8 studs, bois cerclé de fer, même anneau d'état en `Neon` et même lanterne que les plaques d'achat ; **au centre, le plan d'Émile** (feuille bleu-gris clouée sur un petit pupitre, pictogramme de la famille au crayon) au lieu de l'icône de l'objet. Posée au milieu du bord côté façade, sur l'allée. C'est ce pupitre qui distingue d'un coup d'œil « choisir quoi construire ici » de « acheter cet objet ».
+- **Aspect 3D** (Art, cohérent avec DEC-050 et l'Art Bible §29) : la plaque carrée de 8 × 8 studs, bois cerclé de fer, même anneau d'état en `Neon` et même lanterne que les plaques d'achat ; **au centre, le plan de Steve** (feuille bleu-gris clouée sur un petit pupitre, pictogramme de la famille au crayon) au lieu de l'icône de l'objet. Posée au milieu du bord côté façade, sur l'allée. C'est ce pupitre qui distingue d'un coup d'œil « choisir quoi construire ici » de « acheter cet objet ».
 - **Panneau flottant** (BillboardGui, même gabarit que les plaques d'achat) : pictogramme de la famille, **« Construire ici »**, et le prix du moins cher : « dès 40 € ».
 - **États** : disponible (anneau Sapin clair qui respire, lanterne allumée, « dès 40 € » sur fond vert) ; trop cher (anneau qui se remplit d'or vers le moins cher, « dès 60 € · encore 1 min ») ; pas de plaque si rien n'est constructible ici maintenant (famille verrouillée ou plafond atteint, CONSTRUCTION_ENCADREE §4.3).
 - **Marcher dessus n'achète rien** (il y a un choix à faire) : l'invite du bas dit `[Carré] Construire ici`. **Carré** ouvre la petite fenêtre « Construire ici » : 1 à 3 cartes de la famille (le conseillé présélectionné, mêmes états que §9.2), `[Croix] Construire · [←][→] Autre · [Rond] Fermer`. **Croix construit** sur cette plaque : **2 pressions**. La plaque s'enfonce, l'objet sort de la neige.
@@ -181,7 +181,7 @@ Remplace l'ancien menu à 5 onglets et pose libre (version 0.2). Spec de jeu : `
 
 ## 10. Arbre de compétences (cadre e, forme seulement)
 - **Ouverture** : croix haut (« Ma station »), onglets **L1 / R1** : Arbre · Équipe (§10 bis) · Station (le panneau de la station DANS la fenêtre, `UI/StationBoardView` : note et réputation, forfait, remontées, beauté des 3 lieux, 4 critères de service, neige, bouton « Damer la piste », prochaine chose à faire). Retour PS5 du créateur (2026-12-07) : l'ancien onglet « Tableau » refermait la fenêtre et laissait le panneau ouvert en permanence au centre-droit du HUD, par-dessus le prochain achat ; il n'apparaît plus dans le HUD qu'en construction (jauges de beauté).
-- **Forme** : un **grand sapin** dessiné en fond ; tronc = « Station d'Émile » ; 3 branches de bas en haut : **Accueil** (venue des skieurs), **Remontées** (débit), **Services** (location, buvette). Nœuds ronds de 64 px reliés par des traits ; acquis = or + trait doré, achetable = contour Lanterne + pastille, verrouillé = gris + cadenas. Le sommet (étoile) est un gros nœud de fin de branche.
+- **Forme** : un **grand sapin** dessiné en fond ; tronc = « Station de Steve » ; 3 branches de bas en haut : **Accueil** (venue des skieurs), **Remontées** (débit), **Services** (location, buvette). Nœuds ronds de 64 px reliés par des traits ; acquis = or + trait doré, achetable = contour Lanterne + pastille, verrouillé = gris + cadenas. Le sommet (étoile) est un gros nœud de fin de branche.
 - **Fiche à droite** : icône, nom, effet (« + [A1] % de skieurs à l'arrivée »), coût dans la monnaie de l'arbre [A1], condition.
 - **Touches** : stick gauche ou croix = passer d'un nœud à l'autre, Croix = débloquer (le nœud s'allume, la lumière court le long du trait jusqu'aux nœuds suivants), Rond = fermer.
 - Les nœuds, leur nombre, leur monnaie et leurs effets viennent de l'économie ; la maquette montre 3 × 4 nœuds pour la forme.
@@ -230,7 +230,7 @@ Famille commune : **bois, neige, cloches, grelots** (identité alpine). Courts (
 | Déplacer la sélection | tic très léger | neuf `UiMove` |
 | Changer d'onglet (L1 / R1) | page de carnet qui tourne | neuf `UiTab` |
 | Valider / retour | clic / clic grave | `UiConfirm`, `UiBack` |
-| Carnet d'Émile : construction libre débloquée | court thème musical (≤ 3 s) + page qui tourne | neuf `FreeBuildUnlock` |
+| Carnet de Steve : construction libre débloquée | court thème musical (≤ 3 s) + page qui tourne | neuf `FreeBuildUnlock` |
 | Pose en construction libre ; tourner ; démolir | toc feutré ; clic cranté ; souffle + pièces | `Place` ; neuf `Rotate` ; `Remove` |
 | Musique d'ambiance | boucle calme, instruments acoustiques, volume bas | tâche A5 (groupe Musique) |
 Vibrations : celles de `GAME_FEEL.md` §2 ; nouveaux événements alignés (achat = `Purchase`, nœud = `Upgrade`, cadeau = `Reward`).
@@ -245,7 +245,7 @@ Vibrations : celles de `GAME_FEEL.md` §2 ; nouveaux événements alignés (acha
 3. **« Vitesse en plus »** : l'avatar court plus vite (proposé, sans effet d'argent) ou la station va plus vite (skieurs plus rapides, donc un multiplicateur soumis au plafond D11) ?
 4. **Cadeau du jour** : 7 jours (demande du 2026-12-07) au lieu des 5 de l'étude A1 ; jour manqué : la série repart au jour 1 ?
 5. Achat en marchant **et** avec Carré : d'accord ? (Carré seul serait plus sûr contre les achats par erreur.)
-6. Nom de l'arbre (« Ma station », « Savoir-faire d'Émile » ?) et de sa monnaie.
+6. Nom de l'arbre (« Ma station », « Savoir-faire de Steve » ?) et de sa monnaie.
 Tranché : boosts **gratuits seulement**, version Robux suspendue (D11 maintenue, synthèse du 2026-12-07 §7).
 
 ## 14. Propositions au Lead Luau (plus tard, après validation)
@@ -286,7 +286,7 @@ Version 0.3 du 2026-12-07, après la spec validée `CONSTRUCTION_ENCADREE.md` (D
 ### 16.1 Arbitrages ui-ux (autonomie du créateur jusqu'à la version PS5 ; réversibles)
 1. **Les 3 tracés de piste** s'appellent **Court · Conseillé · Long** (et non vert / bleu / rouge comme dans la note 0.2) : sur ce relief, la couleur n'est pas un choix (spec §4.4). La couleur réelle est affichée en mot + pictogramme.
 2. **Construire tout de suite** à la Croix de l'écran 2, sans confirmation (déplacer gratuit, démolir remboursé).
-3. **Marcher sur une plaque d'emplacement n'achète rien** (contrairement aux plaques d'achat) : il y a un objet à choisir. Carré ouvre « Construire ici ». Le pupitre au plan d'Émile, au centre de la plaque, la distingue d'une plaque d'achat.
+3. **Marcher sur une plaque d'emplacement n'achète rien** (contrairement aux plaques d'achat) : il y a un objet à choisir. Carré ouvre « Construire ici ». Le pupitre au plan de Steve, au centre de la plaque, la distingue d'une plaque d'achat.
 4. **Pas de flèches de bord** pour les emplacements : la caméra cadre toujours tous les emplacements libres, puis glisse vers le choisi.
 5. **Ligne « Déplacer · gratuit »** ajoutée au panneau de sous-améliorations (raccourci depuis le bâtiment).
 6. **Pastilles de boosts actifs du bas supprimées** (relecture du 2026-12-07, constat 3) : le minuteur reste sous la tuile du boost à droite (§3, §7).
@@ -321,7 +321,7 @@ Version 0.3 du 2026-12-07, après la spec validée `CONSTRUCTION_ENCADREE.md` (D
 | `OnAlley` / `OnSpot` / `OutOfZone` | Sur une allée / Sur un emplacement / Hors de la zone | On a path / On a building spot / Outside the area |
 | `Demolish` | Démolir · rembourse {price} | Demolish · refunds {price} |
 | `Colors` | Couleurs | Colors |
-| `DecorRefund` | Émile a rangé {n} décorations (remboursées) | Émile tidied {n} decorations (refunded) |
+| `DecorRefund` | Steve a rangé {n} décorations (remboursées) | Steve tidied {n} decorations (refunded) |
 Les mots de difficulté (Verte, Bleue, Rouge, Noire) existent déjà dans `Strings` (pistes).
 
 ### 16.3 Ce que le Lead devra coder côté interface (après les contrats de la spec §5.1)

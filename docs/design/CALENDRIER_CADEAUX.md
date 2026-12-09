@@ -4,17 +4,17 @@ Version 0.1 · 2026-12-09 · Propriétaire : game-economy-designer · Relecteur 
 Statut : **propositions à choisir par le créateur**. Aucune Config n'est modifiée. Rien n'est codé avant son choix (DEC-110).
 Demande du créateur : « il faut que le cadeau du jour 2 soit exceptionnel. On va décider ensemble de ce cadeau, ainsi que des autres. »
 Simulateur : `py -3 -I -X utf8 tools/validation/economy_daily_gifts_sim.py [-v]` (24 contrôles, tous passent, exécuté le 2026-12-09).
-Cadre : D11 (l'argent vient des clients, aucun multiplicateur vendu), DEC-110 A (bonnet d'Émile au jour 1), COFFRES_V7 §13 (coffres du calendrier), §17 (pack « Pionnier »), §18 (budget des multiplicateurs), ACCUEIL_10_MIN v1.1.
+Cadre : D11 (l'argent vient des clients, aucun multiplicateur vendu), DEC-110 A (bonnet de Steve au jour 1), COFFRES_V7 §13 (coffres du calendrier), §17 (pack « Pionnier »), §18 (budget des multiplicateurs), ACCUEIL_10_MIN v1.1.
 
 ---
 
 ## 0. En bref
 
-- **Jour 2 recommandé : A, « le chien d'Émile »**. C'est un bouvier bernois qui attend à la gare depuis le départ d'Émile. Il devient le compagnon du joueur et le suit partout dans la station.
+- **Jour 2 recommandé : A, « le chien de Steve »**. C'est un bouvier bernois qui attend à la gare depuis le départ de Steve. Il devient le compagnon du joueur et le suit partout dans la station.
   - Il n'a aucun effet sur l'argent. Il n'est jamais vendu et jamais dans un coffre.
   - L'écran de fin du jour 1 annonce : « **Demain : quelqu'un t'attend à la gare.** », avec la silhouette du chien.
-  - Repli si l'Art ne peut pas le livrer avant le lancement : **B, la cabine-œuf d'Émile**. Le chien passe alors au 30e cadeau.
-- **La 1re semaine devient unique** : jours 1 à 7, une seule fois, avec la tenue d'Émile en 3 pièces et un sommet au jour 7. Les semaines suivantes reprennent le cycle actuel, sans les vitesses invisibles.
+  - Repli si l'Art ne peut pas le livrer avant le lancement : **B, la cabine-œuf de Steve**. Le chien passe alors au 30e cadeau.
+- **La 1re semaine devient unique** : jours 1 à 7, une seule fois, avec la tenue de Steve en 3 pièces et un sommet au jour 7. Les semaines suivantes reprennent le cycle actuel, sans les vitesses invisibles.
 - **Deux jalons** s'ajoutent : au 14e et au 30e cadeau ouvert. Ils comptent les cadeaux ouverts, pas les jours de suite : un jour manqué ne fait toujours rien perdre.
 - **Argent** : exactement le même qu'aujourd'hui sur 30 cadeaux, soit 119,3 min de recette. Le calendrier recommandé ne change que des objets sans effet de simulation.
 - **Réveil** : la Fête actuelle du jour 2 paie **37 %** des plaques qui restent avant le carnet à un joueur parti juste après l'accueil. Le chien, lui, ne paie rien.
@@ -27,7 +27,7 @@ Il est lu dans `EconomyProgression.Daily` et `EconomyShop.DailyChests`. Il tourn
 
 | Jour | Contenu (Config) | Coffre | Ce que le joueur voit |
 |---|---|---|---|
-| 1 | 3 min de recette (au moins 20 €), vitesse 5 min | pin | 20 € ; la vitesse est **invisible** (le déplacement ×2 est déjà actif). DEC-110 A : la vitesse devient le bonnet d'Émile |
+| 1 | 3 min de recette (au moins 20 €), vitesse 5 min | pin | 20 € ; la vitesse est **invisible** (le déplacement ×2 est déjà actif). DEC-110 A : la vitesse devient le bonnet de Steve |
 | 2 | Fête de 3 min | pin | une Fête en réserve |
 | 3 | 5 min (au moins 30 €) | pin | de l'argent |
 | 4 | vitesse 5 min | pin | **rien** (vitesse invisible) |
@@ -70,7 +70,7 @@ Hypothèses :
 
 Toutes les propositions suivent ces règles :
 1. **Il se voit et il dure.** Un objet présent à chaque session vaut mieux qu'un nombre qui fond en 4 secondes. Pour le joueur central, 9 000 € au jour 2 représentent 3 minutes de recette.
-2. **Il a une histoire.** Il vient d'Émile ou de Marcel et prolonge le bonnet du jour 1. Il prépare la question ouverte du chapitre 1.
+2. **Il a une histoire.** Il vient de Steve ou de Marcel et prolonge le bonnet du jour 1. Il prépare la question ouverte du chapitre 1.
 3. **Il ne touche pas à l'argent.** Il n'a aucun effet de simulation, sauf la Fête déjà prévue. Le pilier construction + gestion (D4) et le budget des multiplicateurs, déjà plein en permanents (§18 de COFFRES_V7), restent intacts.
 4. **Il ne double pas le pack Pionnier.** Il ne donne ni ×2, ni gros crédit, ni véhicule, ni enseigne dorée : la motoneige et l'enseigne dorée sont réservées au pack (COFFRES_V7 §17.1).
 5. **Il ne vend aucune chance.** Les chocolats de chance du calendrier sont gagnés et ne s'achètent jamais. Aucun coffre n'est vendu en Robux.
@@ -82,12 +82,12 @@ Toutes les propositions suivent ces règles :
 
 Pour chaque proposition, la valeur économique est mesurée au moment du cadeau du jour 2 : à 8,8 min de jeu pour le départ rapide, à 30 min (P2) pour le joueur central.
 
-### A. Le chien d'Émile (recommandé)
+### A. Le chien de Steve (recommandé)
 
 **Ce que le joueur voit et ressent**
 - **Fin du jour 1** : « Demain : quelqu'un t'attend à la gare. », avec une silhouette assise, une queue et deux oreilles.
 - **À l'ouverture**, une scène de 5 s :
-  - Marcel est sur le quai avec un bouvier bernois et dit : « Il n'a pas quitté la gare depuis qu'Émile est parti. Je crois qu'il t'a choisi. » ;
+  - Marcel est sur le quai avec un bouvier bernois et dit : « Il n'a pas quitté la gare depuis que Steve est parti. Je crois qu'il t'a choisi. » ;
   - le chien court vers le joueur et s'assoit.
 - **Ensuite, le chien suit le joueur partout dans la station** :
   - il se couche près du guichet quand le joueur sert ;
@@ -134,13 +134,13 @@ Pour chaque proposition, la valeur économique est mesurée au moment du cadeau 
 - Le rig et les animations quadrupèdes sont une première pour l'Art. Le repli est B.
 - Le chien ne doit jamais gêner la file du guichet : il ne bloque pas les clients et passe à travers eux.
 
-### B. La cabine-œuf d'Émile
+### B. La cabine-œuf de Steve
 
 **Ce que le joueur voit et ressent**
-- **Fin du jour 1** : « Demain : la vieille cabine d'Émile redescend à la station. »
+- **Fin du jour 1** : « Demain : la vieille cabine de Steve redescend à la station. »
 - **À l'ouverture** : la cabine rouge des années 60, restaurée par Marcel, se pose sur un socle de la place.
 - **Ensuite** :
-  - on peut s'asseoir dedans : on y voit les initiales gravées et une photo d'Émile ;
+  - on peut s'asseoir dedans : on y voit les initiales gravées et une photo de Steve ;
   - elle s'allume la nuit ;
   - les clients s'y prennent en photo, avec un flash et une petite réplique.
 
@@ -156,10 +156,10 @@ Pour chaque proposition, la valeur économique est mesurée au moment du cadeau 
 
 **Limite** : elle est très visible, mais elle reste à sa place. On ne la voit que sur la place, alors que le chien accompagne le joueur.
 
-### C. La clé de glace d'Émile (coffre garanti Légendaire ou mieux)
+### C. La clé de glace de Steve (coffre garanti Légendaire ou mieux)
 
 **Ce que le joueur voit et ressent**
-- **Fin du jour 1** : « Demain : la clé de glace d'Émile. »
+- **Fin du jour 1** : « Demain : la clé de glace de Steve. »
 - **À l'ouverture** : un coffre de glace s'ouvre et donne au moins un objet Légendaire. Les chances (Légendaire 62 %, Mythique 26 %, Divin 12 %) viennent de `EconomyShop.IceChestOdds`.
 
 **Valeur pour l'économie** : 0 €, puisque l'objet est cosmétique. La collection, elle, change.
@@ -176,13 +176,13 @@ Pour chaque proposition, la valeur économique est mesurée au moment du cadeau 
 **Limites**
 - Le gain est tiré au hasard, donc l'annonce « Demain » reste vague.
 - Le joueur ne connaît pas encore les coffres au jour 2.
-- Le lien avec Émile est faible.
+- Le lien avec Steve est faible.
 - **Meilleur placement : le jalon du 14e cadeau** (§4).
 
-### D. Les skis en bois d'Émile
+### D. Les skis en bois de Steve
 
 **Ce que le joueur voit et ressent**
-- **Fin du jour 1** : « Demain : les skis d'Émile. »
+- **Fin du jour 1** : « Demain : les skis de Steve. »
 - **Ensuite** : le joueur skie sur des skis en bois verni avec des fixations à câble, qui laissent une traînée de poudreuse.
 
 **Valeur pour l'économie** : 0 €. La glisse est exclusive, sans aucun bonus de vitesse.
@@ -202,7 +202,7 @@ Pour chaque proposition, la valeur économique est mesurée au moment du cadeau 
 
 | Piste | Pourquoi elle est écartée |
 |---|---|
-| **Remontée ou piste offerte** (1re section du télésiège d'Émile, 200 €) | C'est de l'argent déguisé, au mauvais niveau pour tout le monde. Pour le départ rapide, cela paie **36 % du reste du Réveil**. Pour le joueur central (3 000 €/min), cela vaut **4 secondes** de recette. Cela retire aussi un achat satisfaisant et une étape de l'histoire (chapitres 2 et 3). |
+| **Remontée ou piste offerte** (1re section du télésiège de Steve, 200 €) | C'est de l'argent déguisé, au mauvais niveau pour tout le monde. Pour le départ rapide, cela paie **36 % du reste du Réveil**. Pour le joueur central (3 000 €/min), cela vaut **4 secondes** de recette. Cela retire aussi un achat satisfaisant et une étape de l'histoire (chapitres 2 et 3). |
 | **PNJ employé offert** | Un employé qui encaisse est un facteur d'argent **permanent**, alors que ce budget est plein (×2,20, COFFRES_V7 §18). Un PNJ sans effet devient un compagnon : c'est A. |
 | **Fête ou ×2** (jour 2 actuel) | On ne la voit pas sur l'écran « Demain ». Elle tombe dans la fenêtre de 24 h du pack Pionnier, qui vend lui-même un ×2. Elle paie 37 % du reste du Réveil au départ rapide. |
 | **Argent** (10 min ou plus) | Il dévalorise le pack Pionnier : celui-ci vaut 20 min, le même jour. Une telle somme fond en quelques secondes et ne surprend personne (§1.1). |
@@ -216,18 +216,18 @@ La 1re semaine n'est donnée **qu'une fois**. Les coffres du calendrier v7 (pin,
 
 | Jour | Option A | Option B | Écran de la veille « Demain : … » | Argent |
 |---|---|---|---|---|
-| 1 (validé, DEC-110) | bonnet d'Émile + 20 € | — | — | 20 € |
-| 2 | **chien d'Émile** (§3 A) | cabine-œuf (§3 B) | « quelqu'un t'attend à la gare » | 0 |
-| 3 | **5 min de recette + photo d'Émile encadrée** (décor exclusif dans la gare : Émile jeune devant son téléski) | 5 min + Fête de 3 min | « une photo retrouvée dans le grenier de Marcel » | 5 min (+ 3 min en B) |
-| 4 (remplace la vitesse) | Fête de 3 min + 2 chocolats chauds de chance | **Fête de 3 min + écharpe d'Émile** (tenue 2/3) | « l'écharpe d'Émile » | 3 min (Fête) |
+| 1 (validé, DEC-110) | bonnet de Steve + 20 € | — | — | 20 € |
+| 2 | **chien de Steve** (§3 A) | cabine-œuf (§3 B) | « quelqu'un t'attend à la gare » | 0 |
+| 3 | **5 min de recette + photo de Steve encadrée** (décor exclusif dans la gare : Steve jeune devant son téléski) | 5 min + Fête de 3 min | « une photo retrouvée dans le grenier de Marcel » | 5 min (+ 3 min en B) |
+| 4 (remplace la vitesse) | Fête de 3 min + 2 chocolats chauds de chance | **Fête de 3 min + écharpe de Steve** (tenue 2/3) | « l'écharpe de Steve » | 3 min (Fête) |
 | 5 | **coffre de l'aurore + décor Commun** (actuel v7) | coffre de l'aurore + titre « Ami de Marcel » | « un coffre de l'aurore » | 0 |
-| 6 | 5 min + Fête de 3 min (actuel) | **5 min + Fête de 3 min + veste rouge d'Émile** (tenue complète) | « la veste d'Émile » | 8 min |
-| 7 (sommet) | 10 min + décor Rare + coffre de l'aurore + cabine-œuf + titre « Héritier d'Émile » | **10 min + décor Rare + coffre de l'aurore + skis en bois d'Émile + titre « Héritier d'Émile »** | « le grand cadeau de la semaine » | 10 min |
-| 14e cadeau (en plus du cadeau du jour) | **clé de glace** (Légendaire ou mieux garanti) | cloche de l'ancienne gare (décor Épique exclusif, sonne au 100e client de la session) | « la clé de glace d'Émile » | 0 |
-| 30e cadeau (en plus) | **cabine-œuf d'Émile** (ou statue d'Émile sculptée par Marcel si la cabine est déjà donnée) + titre « Gardien de la vallée » | clé de glace + cadre « Carnet d'Émile » | « Marcel a une surprise » | 0 |
+| 6 | 5 min + Fête de 3 min (actuel) | **5 min + Fête de 3 min + veste rouge de Steve** (tenue complète) | « la veste de Steve » | 8 min |
+| 7 (sommet) | 10 min + décor Rare + coffre de l'aurore + cabine-œuf + titre « Héritier de Steve » | **10 min + décor Rare + coffre de l'aurore + skis en bois de Steve + titre « Héritier de Steve »** | « le grand cadeau de la semaine » | 10 min |
+| 14e cadeau (en plus du cadeau du jour) | **clé de glace** (Légendaire ou mieux garanti) | cloche de l'ancienne gare (décor Épique exclusif, sonne au 100e client de la session) | « la clé de glace de Steve » | 0 |
+| 30e cadeau (en plus) | **cabine-œuf de Steve** (ou statue de Steve sculptée par Marcel si la cabine est déjà donnée) + titre « Gardien de la vallée » | clé de glace + cadre « Carnet de Steve » | « Marcel a une surprise » | 0 |
 
 **En gras : la combinaison recommandée** (2 A, 3 A, 4 B, 5 A, 6 B, 7 B, 14 A, 30 A).
-- La tenue d'Émile se complète en 3 cadeaux : bonnet au jour 1, écharpe au jour 4, veste au jour 6. Elle se termine juste avant les skis du jour 7.
+- La tenue de Steve se complète en 3 cadeaux : bonnet au jour 1, écharpe au jour 4, veste au jour 6. Elle se termine juste avant les skis du jour 7.
 - Si le jour 2 prend **B** (la cabine), le **chien passe au 30e cadeau**. Le 7A ne reprend alors pas la cabine.
 
 ### 4.1 Semaines suivantes (cycle, à partir du 8e cadeau)
@@ -332,7 +332,7 @@ Ils sont à juger sur PS5. La beauté d'un décor seul est négligée.
 ## 7. Questions pour le créateur
 
 1. **Jour 2** : A (chien, recommandé), B (cabine-œuf), C (clé de glace) ou D (skis) ?
-2. **Tenue d'Émile en 3 pièces** : bonnet (jour 1), écharpe (jour 4), veste (jour 6). Oui ou non ?
+2. **Tenue de Steve en 3 pièces** : bonnet (jour 1), écharpe (jour 4), veste (jour 6). Oui ou non ?
 3. **Jour 7** : skis en bois (7 B, recommandé) ou cabine-œuf (7 A) ?
 4. **Jour 4 des semaines suivantes** : 2 chocolats de chance (recommandé, aucun argent en plus) ou une Fête de 3 min (+7,5 % d'argent offert) ?
 5. **Jalons** : 14e cadeau, clé de glace ou cloche ? 30e cadeau, cabine-œuf ou statue, ou bien clé de glace et cadre ?

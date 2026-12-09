@@ -9,7 +9,7 @@ Graphique : `docs/design/ARGENT_QUI_ACCELERE_courbe.svg` (écrit par le simulate
 ## 0. En bref
 
 - **Aujourd'hui**, le revenu suit `393 € × (t/25)^0,9` par minute. Il n'est multiplié que par 15 entre 25 min et 20 h : on reste dans les milliers d'euros, et un achat qui coûtait 10 minutes de recettes en coûte encore 5 dix heures plus tard.
-- **Je recommande la courbe B, « paliers de renommée ».** La station franchit 11 paliers, de « Vestiges d'Émile » à « Maître de la vallée ». Le dernier palier correspond aux 9 achats d'exception et à la cinématique de fin, vers 29 h (liste v3). Dans un palier, les recettes doublent à intervalle régulier ; à chaque nouveau palier, elles font un saut de ×1,5 à ×1,67.
+- **Je recommande la courbe B, « paliers de renommée ».** La station franchit 11 paliers, de « Vestiges de Steve » à « Maître de la vallée ». Le dernier palier correspond aux 9 achats d'exception et à la cinématique de fin, vers 29 h (liste v3). Dans un palier, les recettes doublent à intervalle régulier ; à chaque nouveau palier, elles font un saut de ×1,5 à ×1,67.
 - **Repères du joueur central** : 1 000 €/min vers 23 min ; 1 M€ gagné à 1 h 22 ; 1 M€/min à 3 h 30 ; 1 Md€ gagné à 5 h 49 ; 500 M€/min à 10 h ; 10 Md€/min à 20 h ; 36 Md€/min à 29 h.
 - **Les achats deviennent réguliers**, car les prix suivent la courbe : 60 achats/h au début, 30/h de 7 h à 29 h, jamais plus de 2,5 min sans achat. Aujourd'hui, on attend 30 à 65 min après 6 h 30, et la liste v3 prévoit 40 à 65 min entre deux exceptions.
 - **D11 est respectée** : l'argent vient toujours des clients servis, et la renommée multiplie ce que rapporte chaque skieur.
@@ -130,9 +130,9 @@ Exemples de prix rédigés sur B (joueur central) :
 
 | # | Palier (noms provisoires) | Contenu qui l'ouvre (à confirmer à l'étape 2) | Début | R au début | R à la fin | Saut | Doublement |
 |---|---|---|---|---|---|---|---|
-| 0 | Vestiges d'Émile | Départ | 0 | 6,50 € | 200 € | — | 2 min |
+| 0 | Vestiges de Steve | Départ | 0 | 6,50 € | 200 € | — | 2 min |
 | 1 | Station réparée | Fin des boutons au sol, construction libre | 10 min | 300 € | 2 000 € | ×1,5 | 7 min |
-| 2 | Station du village | Télésiège d'Émile réparé, village ouvert | 30 min | 3 000 € | 15 000 € | ×1,5 | 13 min |
+| 2 | Station du village | Télésiège de Steve réparé, village ouvert | 30 min | 3 000 € | 15 000 € | ×1,5 | 13 min |
 | 3 | Station locale | École, bar d'altitude | 1 h | 25 000 € | 120 000 € | ×1,67 | 27 min |
 | 4 | Station régionale | Hôtel, 5 flocons | 2 h | 200 000 € | 1 M€ | ×1,67 | 39 min |
 | 5 | Station réputée | Pistes rouges et noires, portique (DEC-079) | 3 h 30 | 1,5 M€ | 6 M€ | ×1,5 | 45 min |
@@ -233,7 +233,7 @@ Valeurs de référence : **la table `EconomyRenown.Migration.Rows`** (56 lignes)
 
 | totalEarned actuel | t équivalent | Facteur appliqué au solde | Nouveau totalEarned | Palier |
 |---|---|---|---|---|
-| 500 € | 10 min | ×1 (avant la fin du Réveil) | 500 € (le cumul ne baisse jamais) | Vestiges d'Émile |
+| 500 € | 10 min | ×1 (avant la fin du Réveil) | 500 € (le cumul ne baisse jamais) | Vestiges de Steve |
 | 26 700 € | 1 h | ×16,8 | 257 745 € | Station du village |
 | 219 000 € | 3 h | ×239 | 21,3 M€ | Station régionale |
 | 821 000 € | 6 h | ×4 548 | 1,16 Md€ | Station nationale |
@@ -353,7 +353,7 @@ Limites du modèle :
 
 | Palier | Nom | Ouvreur | Début prévu | Début réel (central) | Revenu visé début → fin (€/min) | Renommée | Niveaux sans fin par ligne |
 |---|---|---|---|---|---|---|---|
-| 0 | Vestiges d'Émile | départ | 0 | 0 | courbe v4 | ×1 | — |
+| 0 | Vestiges de Steve | départ | 0 | 0 | courbe v4 | ×1 | — |
 | 1 | Station réparée | fin du Réveil (CARNET) | 12,7 min | 12,7 min | 300 → 2 000 | ×2,31 | 2 |
 | 2 | Station du village | télésiège, section 3 | 26,6 min | 26,4 min | 3 000 → 15 000 | ×3,46 | 8 |
 | 3 | Station locale | école (V1 School1) | 1 h 01 | 1 h 02 | 25 k → 120 k | ×5,77 | 16 |
@@ -374,7 +374,7 @@ Revenu réel du central divisé par B' (hors ±15 min autour d'un changement de 
 | Famille | Règle | Exemples (central) |
 |---|---|---|
 | Améliorations, V1, village, niveaux du village | prix actuel × F(t) × 0,4, avec F = B'(t) / ACT(t) à l'heure prévue | téléski niv. 3 : 3 000 € → 1,01 M€ ; hôtel 5 : 32 000 € → 191 M€ |
-| Grand chalet d'Émile | même règle, × 0,5 en plus (sa file est longue et ouvre les paliers 5 et 6) | fondations : 3 000 € → 7 370 € ; suite : 42 000 € → 41,4 M€ |
+| Grand chalet de Steve | même règle, × 0,5 en plus (sa file est longue et ouvre les paliers 5 et 6) | fondations : 3 000 € → 7 370 € ; suite : 42 000 € → 41,4 M€ |
 | Lotissements | même règle, × 0,1 en plus (effet lent, ils doivent se rembourser) | lot 6 : 34 500 € → 3,90 M€ |
 | Apparence (versions 2 et 3) | même règle, × 0,3 en plus (beauté +3,8 % en tout) | comptoir v3 : 250 € → 388 € |
 | Ouvreur d'un palier | au plus 1,5 min de la recette de fin du palier d'avant | — |
@@ -402,7 +402,7 @@ Boosts gagnés en jeu uniquement (D11 inchangée) : ×3 pendant 15 min, **×4 pe
 - `SchemaMaxQuestCount` = 2^53 − 1. QH11 au palier 10 : 10,8 Bn€.
 - earnRate : seuil = max(700 €, 1,25 × R_ref × A × boost × Nu × H + 4 × R_ref), avec R_ref = 1,5 × recette théorique (capacité × dépense max × renommée × affluence × après-chalet).
 - largeCredit : max(300 €, 40 × R_ref).
-- Terme « car d'Émile » (`BusSkiers`, `EconomyRules.luau:527`) : **gardé** dans la formule (relecture QA m10 ; aucune preuve écrite que 4 × R_ref le couvre).
+- Terme « car de Steve » (`BusSkiers`, `EconomyRules.luau:527`) : **gardé** dans la formule (relecture QA m10 ; aucune preuve écrite que 4 × R_ref le couvre).
 - MA1 : crédit écrêté à `MaxCents` (`Guards.ClipCreditAtMaxCents`), cumuls en euros entiers (`Guards.StatsUnitCents = 100`).
 - MA5 : R_ref plausible ≤ `Guards.RefPlausibleTierEndFactor` (4) × `Tiers[p].refEndCents` ; au-delà, anomalie (la recette réelle des 3 profils monte au plus à 1,33 × la fin du palier).
 

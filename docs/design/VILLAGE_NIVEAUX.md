@@ -80,7 +80,7 @@ Aucun bâtiment entier à refaire : on ajoute des **pièces de kit** sur `MET_Vi
 | **Module d'étage chalet** | étage bois à poser sur un rez (largeur 20 et 24), balcon, 2 types de fenêtres, toit enneigé | 3 boutiques niv. 3, restaurant niv. 2 | futurs lotissements du village (DEC-068), auberge |
 | **Kit Auvent et vitrine** | auvent rayé (3 couleurs de la palette), vitrine agrandie, râtelier à skis, étal (meules, bocaux), présentoir de souvenirs | 3 boutiques niv. 2 | toutes les futures boutiques |
 | **Enseignes vierges** | enseigne bois, enseigne lumineuse (lettres posées par le jeu), lanterne d'enseigne | boutiques niv. 3, salon de thé | tout le village (DEC-050 : texte posé par le jeu) |
-| **Intérieurs visibles** | poêle en fonte, banquettes, établi de fartage, tonneaux et meules, grande cheminée de pierre, table du chef | café niv. 3, sport niv. 3, fromages niv. 3, restaurant niv. 3 | chalet d'Émile, cabane, refuges |
+| **Intérieurs visibles** | poêle en fonte, banquettes, établi de fartage, tonneaux et meules, grande cheminée de pierre, table du chef | café niv. 3, sport niv. 3, fromages niv. 3, restaurant niv. 3 | chalet de Steve, cabane, refuges |
 | **Échafaudage** | reprendre `MET_Village_Scaffold` | étapes 1/2 des niveaux 3 | déjà existant |
 
 Ressources gratuites d'abord pour les petits objets (DEC-083 : Creator Store, Kenney, Poly Haven, Quaternius ; licence commerciale vérifiée, scripts supprimés, recoloration). Budget de polygones : à fixer par l'Art avec la règle PS5 du village (le tableau de `VILLAGE.md` §9 donne 2 500 à 5 500 triangles par bâtiment).

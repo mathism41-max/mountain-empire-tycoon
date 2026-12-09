@@ -703,7 +703,7 @@ Contrôle Config ↔ simulation : `py -3 -I -X utf8 tools/validation/economy_che
 
 ## 15. Questions pour le créateur
 
-Réponses du 2026-12-09 17:31 UTC (`docs/Decisions.md`, « COFFRES_V7 : réponses du créateur ») : radio validée (Épique, +10 %) ; 2e garage = rangement **et** 2e dameuse qui rapporte (§9.1) ; cadre « éclipse » gagné au carnaval. 17:43 UTC : Lina sort avec le joueur ou seule. DEC-106 (17:50, 18:10, correction de 18:18 UTC) : Noël confirmé (Limited de Noël non numéroté) ; Lina, 1 piste + enchaînement ; 1 sur N **par objet** ; **pas de stock** ; ciel étoilé validé ; montre d'Émile : bonus pendant la durée normale du moment. DEC-107 : radio en progression (C), hors ligne 2 h → 8 h (J), pack « Pionnier » validé.
+Réponses du 2026-12-09 17:31 UTC (`docs/Decisions.md`, « COFFRES_V7 : réponses du créateur ») : radio validée (Épique, +10 %) ; 2e garage = rangement **et** 2e dameuse qui rapporte (§9.1) ; cadre « éclipse » gagné au carnaval. 17:43 UTC : Lina sort avec le joueur ou seule. DEC-106 (17:50, 18:10, correction de 18:18 UTC) : Noël confirmé (Limited de Noël non numéroté) ; Lina, 1 piste + enchaînement ; 1 sur N **par objet** ; **pas de stock** ; ciel étoilé validé ; montre de Steve : bonus pendant la durée normale du moment. DEC-107 : radio en progression (C), hors ligne 2 h → 8 h (J), pack « Pionnier » validé.
 
 Nouvelles questions :
 1. **Pack, moment de l'offre** : l'offre apparaît au **carnet** (fin du Réveil, ≈ 12 min 41) et ses 24 h partent de là ? Un achat pendant le Réveil donnerait 500 € = 67 % des plaques du Réveil d'un coup (§17.2). Recommandation : **oui**.
@@ -711,7 +711,7 @@ Nouvelles questions :
 3. **Hors ligne** : au-delà de 2 h, le taux est **divisé par 5** (« heures de nuit » : 8 h paient 48 min de recette au lieu de 30 aujourd'hui), et le crédit est plafonné à **25 % des recettes du palier** ? Sans la division, le joueur d'1 h par jour tirerait 67 % de ses gains du hors ligne (§19.3). Recommandation : **oui**.
 4. **Hors ligne, chemin vers 8 h** : une ligne « Veilleur de nuit » de 6 niveaux (paliers 2 à 7), plus le grand chalet et les chalets 2 et 3 (§19.2) ? Recommandation : **oui**.
 5. **Prestige** : avec la radio au palier 2, l'acheteur du pass ×2 qui a aussi Lina finit le contenu en **12 h 39** (pass seul : 13 h 22). L'échéance de DEC-107 D (« ≈ 13 h ») devient **12 h 30**. On la note ?
-6. **Montre à gousset d'Émile** : place à réserver après les rangs du Lead (123 = longue-vue) ; à simuler quand elle sera commandée.
+6. **Montre à gousset de Steve** : place à réserver après les rangs du Lead (123 = longue-vue) ; à simuler quand elle sera commandée.
 
 À signaler en plus, sans question :
 - la pyramide de DEC-096 n'est plus tenue (Rare 18 < Épique 25), mais le prestige par objet tient ;
@@ -762,7 +762,7 @@ Simulateur : `tools/validation/economy_robux_shop_sim.py`, section P (contrôles
 | ×2 argent | **30 min de jeu en ligne** | entre dans le **groupe des temporaires** (Fête, boost gagné, ×2 du pack) : seul le plus fort s'applique, les autres **attendent** (règle de DEC-093 §3) ; le minuteur ne tourne qu'en ligne ; compté comme **boost actif** par earnRate |
 | Thermos | 3 charges | vitesse de déplacement seulement (+10 % à pied et à ski) : **aucun effet d'argent** (contrôle P8) |
 | Motoneige « Pionnier », enseigne dorée | exclusives **pour toujours** | jamais en coffre, pass de saison ni événement ; hors de l'ordre figé (liste `o`), aucun effet d'argent |
-| Offre | **à partir du carnet** (fin du Réveil, ≈ 12 min 41), puis 24 h réelles (`os.time` du serveur) | si un achat arrive avant (boutique ouverte tôt), l'argent et le ×2 **attendent le carnet** : « Émile te remet ta prime à la fin de la visite » |
+| Offre | **à partir du carnet** (fin du Réveil, ≈ 12 min 41), puis 24 h réelles (`os.time` du serveur) | si un achat arrive avant (boutique ouverte tôt), l'argent et le ×2 **attendent le carnet** : « Steve te remet ta prime à la fin de la visite » |
 | Crédit | raison réservée **`"Pack"`** | payeur réservé (comme `"Offline"`) : ni largeCredit, ni earnRate, ni prime (hors `BonusCap`), jamais dans le revenu de référence du cadeau du jour |
 
 **Pass ×2 et pack ne se multiplient jamais (contrôle P6).**
@@ -795,7 +795,7 @@ Simulateur : `tools/validation/economy_robux_shop_sim.py`, section P (contrôles
 
 ### 17.4 Ce qui reste hors simulation
 - Le tirage des 30 min de ×2 suppose un joueur toujours en ligne ; le minuteur « en ligne seulement » le garantit.
-- La mise en scène (Émile, pluie de pièces, confettis, motoneige, son) : ui-ux et Lead, aucun effet d'argent.
+- La mise en scène (Steve, pluie de pièces, confettis, motoneige, son) : ui-ux et Lead, aucun effet d'argent.
 
 ### 17.5 Critères d'acceptation (pack)
 - [ ] Achat au carnet, puis reconnexion et changement de serveur : un seul crédit, égal à max(500 €, 20 × recette de base) ± 1 centime ; `PurchaseId` dans l'historique.
@@ -854,7 +854,7 @@ Simulateur : section H (contrôles H1 à H5).
 | 8 | refuge de la forêt (+15 min, existant) | 7 h 45 | — |
 | 9 | chalet du lac gelé (+15 min, existant) | **8 h** | — |
 
-Le « Veilleur de nuit » est une ligne d'étapes : chaque niveau coûte **3 min de recette** au début de son palier (famille « étapes », 1,1 à 4 min). Le nom et l'objet (lanterne d'Émile au guichet ?) sont à confirmer par narrative-designer et ui-ux.
+Le « Veilleur de nuit » est une ligne d'étapes : chaque niveau coûte **3 min de recette** au début de son palier (famille « étapes », 1,1 à 4 min). Le nom et l'objet (lanterne de Steve au guichet ?) sont à confirmer par narrative-designer et ui-ux.
 
 ### 19.3 Simulation
 

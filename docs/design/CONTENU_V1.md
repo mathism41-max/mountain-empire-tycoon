@@ -29,8 +29,8 @@ Relevé en lisant `src/` (sans rien modifier) le 2026-12-08.
 | Élément | Déjà en code | Manque pour la V1 |
 |---|---|---|
 | 2e piste | **En jeu** : `Config/Features.AlphaDomain = true`, déblocage `Welcome100Skiers`, attractivité +0,30 (`DomainRules`). Dans la courbe v4 : tracée vers 18:27 (≈ 80 €) | Rien (contenu existant) |
-| 3e piste | **Codée** : débloquée quand le télésiège est posé (`DomainRules`), attractivité +0,15, forfait domaine 8 € avec 2 remontées | Un objectif qui la propose (aujourd'hui, rien ne la montre) ; vérifier en Play qu'elle part bien de la gare amont du télésiège d'Émile |
-| Télésiège | **En jeu** (télésiège d'Émile, 3 sections, 30 pastilles « sièges ») | Rien |
+| 3e piste | **Codée** : débloquée quand le télésiège est posé (`DomainRules`), attractivité +0,15, forfait domaine 8 € avec 2 remontées | Un objectif qui la propose (aujourd'hui, rien ne la montre) ; vérifier en Play qu'elle part bien de la gare amont du télésiège de Steve |
+| Télésiège | **En jeu** (télésiège de Steve, 3 sections, 30 pastilles « sièges ») | Rien |
 | École, bar d'altitude, hôtel | Valeurs **anciennes** dans `Config/EconomyAlpha` (école 500 €, bar 500 €, hôtel 1 400 €, calculées sur ≈ 390 €/min à 3 h) ; emplacements `School_A/B`, `AltBar_A/B/C`, `Hotel_A/B` dans `Config/ValleyTemplate` ; genres **refusés** par le serveur (absents de `Types/Station`) | Service, plaques par étape, élèves et tapis, nuits à l'aube, modèles (aucun dans `assets/models`), valeurs de ce document |
 | Cabane dans les arbres | Remotes `ChaletBuy`, `ChaletPlace`, `ChaletRemove`, `DecorStore`, `DecorRestore` **déclarées mais fermées** (`AlphaGateService` répond « Unavailable ») ; choix d'apparition « Chalet » refusé ; emplacements `Treehouse_A/B/C` ; prix ancien 2 400 € | Service, plaques, modèle, avantages |
 | Jour et nuit | **Codé** (`DayCycleService`, jour de 20 min : 15 jour + 5 nuit) | Rien pour l'hôtel ; à noter : le serveur n'applique pas encore le « 60 % d'arrivées la nuit » (contradiction n° 4) |
@@ -52,7 +52,7 @@ Règles communes à toutes les plaques V1 :
 - Déblocage par **le n-ième client accueilli** (`stats.skiersWelcomed`, déjà sauvegardé, comme le village) : lisible (« Ta station a accueilli 1 500 clients ») et jamais perdu. Heures ci-dessous : joueur central.
 
 ### 3.1 3e piste (objectif guidé)
-- **Déblocage** : télésiège d'Émile réparé (≈ 26 min ; règle codée : télésiège posé).
+- **Déblocage** : télésiège de Steve réparé (≈ 26 min ; règle codée : télésiège posé).
 - **Prix** : inchangé, 40 € + 0,10 €/m (≈ 60 à 80 €).
 - **Emplacement** : départ calé sur la gare amont du télésiège, 3 tracés proposés (CONSTRUCTION_ENCADREE §4).
 - **Effet** : +0,15 d'attractivité (codé) ≈ **+8 % d'arrivées**.
@@ -83,7 +83,7 @@ Règles communes à toutes les plaques V1 :
   - [ ] Les élèves comptent dans les clients accueillis et dans le revenu de référence hors ligne.
 
 ### 3.3 Bar d'altitude (2 étapes)
-- **Déblocage** : **4 000e client** (≈ 1 h 34) et télésiège d'Émile réparé. Ouvert vers **1 h 40**.
+- **Déblocage** : **4 000e client** (≈ 1 h 34) et télésiège de Steve réparé. Ouvert vers **1 h 40**.
 - **Emplacements** : `AltBar_A`, `AltBar_B` ou `AltBar_C`, à 40-70 m de la gare amont du télésiège (terrasse à modeler).
 - Nom : on garde « bar d'altitude » (le « restaurant d'altitude » de DEC-060 est lu comme le même bâtiment, contradiction n° 5).
 
@@ -109,7 +109,7 @@ Règles communes à toutes les plaques V1 :
 - **Avantages (modestes, aucun argent, D9)** :
   1. **Point d'apparition « Cabane »** (le choix « Chalet » de `SpawnChoose` existe déjà, aujourd'hui refusé).
   2. **Coffre de rangement** : ranger une décoration posée au lieu de la démolir (prix payé gardé, repose gratuite ; 20 au plus, `Limits.MaxStoredDecor` existe ; Remotes `DecorStore` / `DecorRestore` déjà déclarées).
-  3. **Le chocolat d'Émile** : un **boost Vitesse ×2 de 5 min offert une fois par jour réel** en entrant dans la cabane (boost gratuit, D11, DEC-061 ; aucun boost d'argent).
+  3. **Le chocolat de Steve** : un **boost Vitesse ×2 de 5 min offert une fois par jour réel** en entrant dans la cabane (boost gratuit, D11, DEC-061 ; aucun boost d'argent).
 - Le « carnet du gardien » de DEC-029 (indique les découvertes cachées) attend les découvertes, hors V1. Décoration de l'intérieur (30 objets) : **après la V1**.
 - **Pas de prime** (comme le grand chalet : une prime la rendrait moins chère qu'affiché), pas de démolition, visitable par les autres joueurs (seul le propriétaire modifie).
 - **Critères**
@@ -239,7 +239,7 @@ Reprend PHASE4_ALPHA_SPEC §A5 en plus simple ; cadre narratif : `docs/narrative
 | **V1-0** (en parallèle dès la validation) | Modèles par étape : école (3) + tapis + terrain, bar (2), cabane (2), hôtel (3) ; puis école niv. 2 et hôtel niv. 2. Proposition de la zone du terrain des débutants (avec le Lead). | Art | Validation de ce document |
 | **V1-1** | **Gains hors ligne** (service, référence, carte de retour, garde-fou à 15 000 €/min, retrait de l'`assert`) ; reprise de mes valeurs dans `Config/EconomyAlpha` ; champ `v1` du profil | Lead, puis ui-ux (carte), QA (abus : horloge, sauts de serveur) | Rien (indépendant du reste) |
 | **V1-2** | **École** : plaques sur le moteur du village, élèves et tapis, cours ; **objectif 3e piste** ; primes | Lead + ui-ux (fiche de plaque, objectif) | V1-1 (champ `v1`), modèles école |
-| **V1-3** | **Bar d'altitude** et **cabane** (apparition, rangement, chocolat d'Émile) | Lead + ui-ux | V1-2 (moteur de plaques V1), modèles |
+| **V1-3** | **Bar d'altitude** et **cabane** (apparition, rangement, chocolat de Steve) | Lead + ui-ux | V1-2 (moteur de plaques V1), modèles |
 | **V1-G** (v0.2) | **Guide des Neiges simple** (§3.10) : visites, note, primes, attractivité, plaque à flocons ; Config et `AlphaSocle.spec` mis à jour ensemble | Lead + ui-ux (HUD, carte, palier) ; Art (inspecteur, plaque) | V1-1 ; avant V1-4 |
 | **V1-4** | **Hôtel** : nuits à l'aube, arrivées, cinématique « Premier hôtel », condition 3 flocons, occupation selon la note | Lead + ui-ux ; narrative (texte 8 s) | V1-2, **V1-G** ; `DayCycleService` (codé) |
 | **V1-5** | **« Jouer seul »** et retour public | Lead, QA (sécurité, téléportation) ; **créateur** (publication) | V1-1 (référence hors ligne : la téléportation ne compte pas comme absence) |
@@ -379,7 +379,7 @@ Essais de mutation (même date) : primes × 2 → G3 échoue ; occupation jusqu'
 2. **Agrandissements dans la V1** (école niv. 2 et hôtel niv. 2, 80 000 €, vers 5 h 40 – 7 h 30) ? Ils sont la seule chose qui porte la courbe après 6 h. *Recommandation : oui, dans la V1, au lot V1-6 (après le reste).*
 3. **Améliorations finies à 6 h 25 au lieu de 6 h 13** (DEC-064 disait « vers 6 h, pas plus long ») : l'argent mis dans les chantiers V1 retarde un peu les pastilles. *Recommandation : accepter (+12 min, et le jeu gagne 1 h 15 de contenu).*
 4. **Après ≈ 6 h 25**, seuls les agrandissements restent (une plaque toutes les ≈ 30 min). Les nouveaux types d'améliorations (prix du forfait, carte de la buvette…) sont prévus après ton prochain test. *Recommandation : accepter ce rythme pour la V1 et en reparler après le test.*
-5. **Cabane** : 5 000 € en 2 plaques, ouverte quand l'école est ouverte (≈ 1 h 30) au lieu de « 1 étoile, 2 400 € » ; avantages V1 : apparition, coffre de rangement, chocolat d'Émile (boost Vitesse ×2 de 5 min, 1 fois par jour) ; intérieur à décorer après la V1. *Recommandation : oui.*
+5. **Cabane** : 5 000 € en 2 plaques, ouverte quand l'école est ouverte (≈ 1 h 30) au lieu de « 1 étoile, 2 400 € » ; avantages V1 : apparition, coffre de rangement, chocolat de Steve (boost Vitesse ×2 de 5 min, 1 fois par jour) ; intérieur à décorer après la V1. *Recommandation : oui.*
 
 ---
 

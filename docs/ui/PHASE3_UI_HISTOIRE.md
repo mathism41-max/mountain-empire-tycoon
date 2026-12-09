@@ -7,7 +7,7 @@ Statut : **généré** (`stylua --check src/client/UI` et `rojo build` des deux 
 ## 1. Modules livrés (`src/client/UI/`)
 | Module | Rôle |
 |---|---|
-| `StoryHud` (nouveau) | Ligne de la mission en cours sous le solde ; bandeau « Nouvelle mission » ; révélation des trouvailles d'Émile |
+| `StoryHud` (nouveau) | Ligne de la mission en cours sous le solde ; bandeau « Nouvelle mission » ; révélation des trouvailles de Steve |
 | `StoryJournal` (nouveau) | Vue complète du journal : onglets Histoire, Souvenirs, Lettre |
 | `HeritagePrompt` (nouveau) | Invite près d'un vestige (Réparer / Dégager), refus, confirmation, résultat ; repère au-dessus de la vieille buvette (mission 1.2) |
 | `BuildCatalog` | Avertissement « … sera dégagé » dans la bulle d'aperçu ; **défilement corrigé** (§6) |
@@ -24,7 +24,7 @@ Statut : **généré** (`stylua --check src/client/UI` et `rojo build` des deux 
 | Objectif : Trace ta piste |
 | ...                       |
 +---------------------------+
-| Histoire · Rouvrir la station d'Émile   [<] journal |   titre en Lanterne (Or + « Nouvelle mission » 6 s)
+| Histoire · Rouvrir la station de Steve   [<] journal |   titre en Lanterne (Or + « Nouvelle mission » 6 s)
 | Rouvre la station : plus aucun skieur ne doit repartir |   but en Givre
 +---------------------------+
 ```
@@ -35,16 +35,16 @@ Statut : **généré** (`stylua --check src/client/UI` et `rojo build` des deux 
 
 ## 3. Journal (`StoryJournal`)
 Fenêtre centrale 940 × 600 (référence 720), voile léger : **le jeu continue derrière**.
-- **Histoire** : chapitre, « L'histoire n'est jamais obligatoire… » ; une carte par mission ouverte ou réussie : titre + état en mot (« En cours », « Réussie »), but, texte de journal avant / après (narration), **étapes** (objectifs de la mission : case pleine + « (fait) », contour Lanterne + « (en cours) »), trouvaille (« Trouvaille d'Émile ! +5,00 € », le souvenir, « Une enveloppe d'Émile t'attend à la fin de cette mission », ou « Réussie avant l'arrivée de l'histoire : pas d'enveloppe »). Mission secrète : visible une fois ouverte, avec « Vieux panneaux dégagés : 1 / 3 ». Mission à venir : une seule carte « À venir », sans titre (pas de révélation). En bas : **la règle honnête** (« 1 chance sur 2 de contenir de l'argent ; jamais deux missions de suite sans argent », formulation de la narration, plus claire que celle du GDD).
-- **Souvenirs** : seulement ceux obtenus (contour Or), jamais de case vide « ratée » ; « D'autres souvenirs d'Émile t'attendent plus loin dans l'histoire » ; trouvailles d'argent reçues (montants du serveur) et la règle.
-- **Lettre** : la lettre d'Émile sur papier, puis le résumé du prologue.
+- **Histoire** : chapitre, « L'histoire n'est jamais obligatoire… » ; une carte par mission ouverte ou réussie : titre + état en mot (« En cours », « Réussie »), but, texte de journal avant / après (narration), **étapes** (objectifs de la mission : case pleine + « (fait) », contour Lanterne + « (en cours) »), trouvaille (« Trouvaille de Steve ! +5,00 € », le souvenir, « Une enveloppe de Steve t'attend à la fin de cette mission », ou « Réussie avant l'arrivée de l'histoire : pas d'enveloppe »). Mission secrète : visible une fois ouverte, avec « Vieux panneaux dégagés : 1 / 3 ». Mission à venir : une seule carte « À venir », sans titre (pas de révélation). En bas : **la règle honnête** (« 1 chance sur 2 de contenir de l'argent ; jamais deux missions de suite sans argent », formulation de la narration, plus claire que celle du GDD).
+- **Souvenirs** : seulement ceux obtenus (contour Or), jamais de case vide « ratée » ; « D'autres souvenirs de Steve t'attendent plus loin dans l'histoire » ; trouvailles d'argent reçues (montants du serveur) et la règle.
+- **Lettre** : la lettre de Steve sur papier, puis le résumé du prologue.
 - Manette : **L1 / R1** onglets, **croix haut / bas** défiler, **Rond** fermer (et la touche d'ouverture). Clavier : flèches, molette, Retour arrière. Souris et tactile : onglets, « Fermer », glisser.
-- Onglets prévus plus tard (narration §9) : pages du journal d'Émile, carte, cinématiques à revoir, question « Et toi, qu'en penses-tu ? » (données à ajouter par le Lead).
+- Onglets prévus plus tard (narration §9) : pages du journal de Steve, carte, cinématiques à revoir, question « Et toi, qu'en penses-tu ? » (données à ajouter par le Lead).
 
 ## 4. Vestiges (`HeritagePrompt`, `BuildCatalog`)
 ```
 +------------------------------------------------+
-| Vieille buvette d'Émile                        |
+| Vieille buvette de Steve                        |
 | [Carré] Réparer : 100,00 €                     |
 | Impossible : Il te manque 21,60 € pour la réparer. |   (Signal + contour rouge, si bloqué)
 +------------------------------------------------+
@@ -54,16 +54,16 @@ Fenêtre centrale 940 × 600 (référence 720), voile léger : **le jeu continue
 - **Réparer** (vieille buvette) : une pression. Grisé avec la raison, dans cet ordre : station fermée (« Ouvre d'abord ta station, puis reviens la réparer. »), café existant (`RepairBlocked.Cap`), argent (« Il te manque X »). Refus du serveur (si le Lead branche `ResultReceived`) : « Impossible : … ».
 - **Dégager** : vieux panneau (mission 1.S) : **une pression** (« Dégager le panneau ») ; clôture et buvette (perte définitive) : **deux pressions de la même touche**, la première affiche `Heritage.ClearConfirm.*` en Lanterne ; Rond / Retour arrière, s'éloigner ou 5 s annulent. Tactile : « Touche encore pour confirmer ».
 - **Vieux télésiège** : invite d'information 6 s par approche (« Il dort sous la rouille. Tu pourras le réparer au chapitre 3 de l'histoire. »), sans action.
-- **Résultat** (état du vestige changé par le serveur) : « La vieille buvette est réparée : c'est ton café ! » + `Purchase` (« -100,00 € » au-dessus) ; « Dégagé : Clôture d'Émile » + `Remove`. Silencieux pendant 3 s après le chargement (état relu de la sauvegarde). En construction, le message s'affiche en haut (la barre occupe le bas).
-- **Repère** au-dessus de la vieille buvette pendant la mission 1.2 tant qu'aucun café n'existe : « Vieille buvette d'Émile / Réparable : 100,00 € » (BillboardGui local, 700 studs, pas à travers le relief).
-- **Construction** : la bulle d'aperçu dit « La clôture d'Émile sera dégagée » / « La vieille buvette sera dégagée : tu ne pourras plus la réparer » pour toute pose (bâtiment, piste, téléski) qui chevauche un vestige dégageable (`Status.heritageClears`).
+- **Résultat** (état du vestige changé par le serveur) : « La vieille buvette est réparée : c'est ton café ! » + `Purchase` (« -100,00 € » au-dessus) ; « Dégagé : Clôture de Steve » + `Remove`. Silencieux pendant 3 s après le chargement (état relu de la sauvegarde). En construction, le message s'affiche en haut (la barre occupe le bas).
+- **Repère** au-dessus de la vieille buvette pendant la mission 1.2 tant qu'aucun café n'existe : « Vieille buvette de Steve / Réparable : 100,00 € » (BillboardGui local, 700 studs, pas à travers le relief).
+- **Construction** : la bulle d'aperçu dit « La clôture de Steve sera dégagée » / « La vieille buvette sera dégagée : tu ne pourras plus la réparer » pour toute pose (bâtiment, piste, téléski) qui chevauche un vestige dégageable (`Status.heritageClears`).
 
 ## 5. Révélation d'une trouvaille (`StoryHud`)
 Bandeau en haut au centre (sous les messages), contour Or, **aucune pression demandée** (un clic le ferme plus tôt), 7 s (argent) ou 8 s (souvenir), un à la fois ; il attend la fin d'une cinématique, d'un menu ou du journal.
 ```
 +---------------------------------------------------------+
-|  (o)(o)(o)   Mission réussie · Rouvrir la station d'Émile |
-|  [  É  ]     Trouvaille d'Émile !                        |
+|  (o)(o)(o)   Mission réussie · Rouvrir la station de Steve |
+|  [  É  ]     Trouvaille de Steve !                        |
 |  enveloppe   +104,50 €                         (Or)      |
 |              Une enveloppe « Pour la station ». Dedans : |
 |              les économies de ton grand-père. Marcel l'a |
@@ -107,13 +107,13 @@ Buts (« Goal ») repris du « But » de chaque mission (narration §5), raccour
 6. Réglage « Dialogues de l'histoire : affichés / journal seulement » (demande de la narration).
 
 ## 10. Procédure de test (Studio Director, après les branchements du §7)
-1. `ResetProfile`, arrivée : sous le solde, « Nouvelle mission · Rouvrir la station d'Émile » en Or (6 s), puis « Histoire · … » ; le but en dessous. Aucune pression demandée ; la station s'ouvre toujours en 3 / 5 pressions.
+1. `ResetProfile`, arrivée : sous le solde, « Nouvelle mission · Rouvrir la station de Steve » en Or (6 s), puis « Histoire · … » ; le but en dessous. Aucune pression demandée ; la station s'ouvre toujours en 3 / 5 pressions.
 2. Croix gauche (ou J, ou clic sur la ligne) : journal ; L1 / R1 : onglets ; croix haut / bas : défiler ; Rond : fermer. Le jeu tourne derrière ; croix bas n'ouvre pas les Paramètres pendant ce temps.
-3. Mission 1.1 réussie (location) : bandeau « Mission réussie · … », « Trouvaille d'Émile ! », l'enveloppe s'ouvre, une carte sort, « Le forfait n° 1 de la station… », grelots et vibration douce ; il disparaît seul. Onglet Souvenirs : le forfait.
+3. Mission 1.1 réussie (location) : bandeau « Mission réussie · … », « Trouvaille de Steve ! », l'enveloppe s'ouvre, une carte sort, « Le forfait n° 1 de la station… », grelots et vibration douce ; il disparaît seul. Onglet Souvenirs : le forfait.
 4. Version argent : barre de commande côté client `require(game.Players.LocalPlayer.PlayerScripts.Client.UI.StoryHud).ShowFind("Ch01MS", { kind = "Money", cents = 10450 })` : trois pièces, « +104,50 € », carillon, vibration.
 5. Mission 1.2 : repère au-dessus de la vieille buvette ; à côté : « Carré : Réparer : 100,00 € » ; station fermée / café existant / argent manquant : « Impossible : … » ; Carré : café posé, « La vieille buvette est réparée… », « -100,00 € ».
-6. Clôture : « Dégager (gratuit, sans remboursement) » ; Carré : texte de confirmation ; Rond annule ; Carré deux fois : « Dégagé : Clôture d'Émile ».
-7. Construction : sapin sur la clôture → bulle « La clôture d'Émile sera dégagée » ; après la pose : « Dégagé : … ».
+6. Clôture : « Dégager (gratuit, sans remboursement) » ; Carré : texte de confirmation ; Rond annule ; Carré deux fois : « Dégagé : Clôture de Steve ».
+7. Construction : sapin sur la clôture → bulle « La clôture de Steve sera dégagée » ; après la pose : « Dégagé : … ».
 8. Vieux télésiège : en longeant le couloir, information 6 s, aucune action.
 9. Vieux panneaux : une pression chacun ; journal « Vieux panneaux dégagés : n / 3 » ; au 3e, bandeau de trouvaille.
 10. Panneau de la station, vue complète sans piste : « Pas encore de piste » une seule fois, dernière ligne dans le cadre, « Croix dir. haut : réduire ».
@@ -122,7 +122,7 @@ Buts (« Goal ») repris du « But » de chaque mission (narration §5), raccour
 13. Tactile (simulateur) : toucher la ligne ouvre le journal ; toucher l'invite ; « Touche encore pour confirmer ».
 14. « Réduire les mouvements » : enveloppe directement ouverte, aucun pop ; vibrations désactivées : aucune ; sons d'action désactivés : aucun son.
 
-## 11. Textes de l'histoire v2.0 (2026-12-09, plans d'Émile, DEC-098)
+## 11. Textes de l'histoire v2.0 (2026-12-09, plans de Steve, DEC-098)
 Statut : **généré** (`stylua --check` et `rojo build` des deux projets OK ; rien n'est vu en jeu). Sources : `docs/narrative/CHAPITRE_01_HERITAGE.md` v2.0 §9, `CHAPITRE_02_PREMIERS_CLIENTS.md` v1.2 §9, `QUETES_V2.md` v1.2. Test des textes : `tests/unit/StoryTexts.spec.luau` (à ajouter à `EXPECTED_SPECS` par le Lead).
 - **Ajoutées** : `Story.Ch01.Notebook.Evening`, `.EndCh2Started`, `.ResortReopens`, `.Star1` (une ligne), `.Queue` ; `Story.Marcel.TBarOpen`, `.Facade`, `.Rental`, `.LeaHired`, `.CafeCrepes`, `.CafeCounter`, `.Flag`, `.Groomer`, `.Idle[1..7]` (conditions par rang dans le commentaire), `.StoneHints[1..5]` (chapitre 5) ; `Story.Ch02.MS.Goto`, `.MS.Open` (Firmin), `.MS.DoneAlready` = `Story.Ch02.FirminAlready` ; `Story.Journal.GotoKey` ; `Strings.Quests.QJ04 / QH04 / QJ06` ; utilitaire `Strings.StoryDoneLines(missionId, variant)`.
 - **Changées** : `Story.Ch01.M1/M2/M3/MS` (buts et journal v2.0), `Story.Find.Place.Ch01.M1/M2`, `Story.JournalPages.Slope`, `Story.Journal.SignsProgress` (« restaurés »), `Story.Ch01.FlakePage` et `.AfterGlow` (listes simples), `Story.Ch02.MS` (emplacement de banc au lieu d'un banc posé librement).

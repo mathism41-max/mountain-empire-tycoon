@@ -1,4 +1,4 @@
-# Style d'interface « Carnet d'Émile » (DEC-076)
+# Style d'interface « Carnet de Steve » (DEC-076)
 
 Propriétaire : ui-ux · Relecteurs : art-blender-artist (matières, icônes), lead-luau-developer (code) · Version 0.3 · 2026-12-09
 Référence : `assets/references/objets/101_interface-carnet-emile_CHOISIE.jpg` (planche 101, choisie par le créateur). **Remplace** la consigne « garder l'interface actuelle » et, écran par écran, la charte « Nuit de chalet » (`STYLE_GUIDE.md`). On ignore les annotations de la planche (bulles bleu nuit, encadré « Détails des éléments ») et le nom écrit en haut.
@@ -65,7 +65,7 @@ Tailles (référence 1280 × 720, `UIScale`) : chiffres 26, étiquettes 18 (**pl
 | Niveau + barre d'XP (haut droite) | Plaque **niveau** + barre + cartouche XP ; « +14 XP » et « Niveau 5 ! » inchangés | 1 ✔ |
 | Paramètres (colonne gauche, croix bas / P) | **À côté des boutons de Roblox**, mêmes touches | 1 ✔ |
 | Cadeau du jour (croix droite / R) | Case 1 de la colonne « **CADEAUX** » tant que la Boutique n'existe pas ; ensuite case « BOUTIQUE » avec un onglet Cadeaux | 1 ✔ |
-| Construire (bas droite, Triangle / B, visible après le carnet) | Case 2 « **CONSTRUIRE** », visible dès le début, **verrouillée** avant le carnet d'Émile (pression : « Construire s'ouvre avec le carnet d'Émile : achète d'abord les boutons au sol. ») | 1 ✔ |
+| Construire (bas droite, Triangle / B, visible après le carnet) | Case 2 « **CONSTRUIRE** », visible dès le début, **verrouillée** avant le carnet de Steve (pression : « Construire s'ouvre avec le carnet de Steve : achète d'abord les boutons au sol. ») | 1 ✔ |
 | — (n'existait pas) | Case 3 « **CARTE** » : ouvre Ma station sur l'onglet **Guide** (« Y aller ») en attendant une vraie carte ; pas de touche de manette | 1 ✔ |
 | Ma station (croix haut / N) | Case 4 « **AMÉLIORATIONS** » (même fenêtre : Arbre, Équipe, Station, Guide, Chalet, Village) | 1 ✔ |
 | Journal (croix gauche / J) | Case 5 « **QUÊTES** » (même journal) | 1 ✔ |
@@ -111,12 +111,12 @@ Déjà livré (commit `ab176a8` de prototype-d3, **pas encore envoyé sur Roblox
 
 ### 7.1 Écrans encore en « Nuit de chalet » qui s'ouvrent dans les 10 premières minutes (relevé du 2026-12-09)
 Classés par ordre d'apparition probable ; à migrer avec `CarnetKit.DressWindow` / `DressButton` / `Cartouche` (même procédé que la carte de retour).
-1. `CinematicOverlay` : indice « Passer » et sous-titres de la cinématique d'arrivée (la bannière « Une lettre d'Émile » est déjà en papier via `MessageCard`).
+1. `CinematicOverlay` : indice « Passer » et sous-titres de la cinématique d'arrivée (la bannière « Une lettre de Steve » est déjà en papier via `MessageCard`).
 2. `RefonteHud` (lot 2) : planche du Réveil, prochain achat, invite « [Carré] Acheter · 20 € » (fond Nuit), boosts Fête / Vitesse.
 3. `PadGuide` : prochain achat et flèche au bord de l'écran (les pas au sol ne changent pas).
 4. `HeritagePrompt` : invite « Réparer / Dégager » près des vestiges, confirmation avant de dégager (buvette, mission 1.2).
 5. `CounterPrompt` : bulle du premier client, file « +4 », invite « [Carré] Encaisser ».
-6. `StoryHud` : ligne de la mission en cours et révélation des trouvailles d'Émile (enveloppe).
+6. `StoryHud` : ligne de la mission en cours et révélation des trouvailles de Steve (enveloppe).
 7. `DailyGift` : fenêtre « Cadeau du jour » (7 jours) et boosts gratuits (fenêtre `RefonteKit.Window` : lot 3, la plus simple à suivre).
 8. `SpotPads` : invite « [Carré] Construire ici » et fenêtre des objets de la famille (après le carnet).
 9. `StoryJournal` (Quêtes, J) et `StationMenu` avec ses onglets (`SkillTreeView`, `CrewView`, `StationBoardView`, `GuideView`) : ouverts par la colonne de médaillons dès le début.

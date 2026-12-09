@@ -1,4 +1,4 @@
-# Cinématique « L'héritage d'Émile » : découpage plan par plan (DEC-109)
+# Cinématique « L'héritage de Steve » : découpage plan par plan (DEC-109)
 
 Propriétaire : narrative-designer · Relecteur : Studio Director · Date : 2026-12-09 · Statut : **généré** (document seulement ; rien n'est en jeu).
 
@@ -23,7 +23,7 @@ Propriétaire : narrative-designer · Relecteur : Studio Director · Date : 2026
 
 | | |
 |---|---|
-| **Quand** | Juste après la **grande réparation du téléski d'Émile** (3e étape payée, vers 9 min). Le serveur répare **avant** le lancement : la cinématique ne décide de rien (risque 8). |
+| **Quand** | Juste après la **grande réparation du téléski de Steve** (3e étape payée, vers 9 min). Le serveur répare **avant** le lancement : la cinématique ne décide de rien (risque 8). |
 | **Durée** | **45,0 s** en 8 plans [Script]. Les limites de plan peuvent glisser de ± 0,5 s pour tomber sur la musique (§3). |
 | **Vue par** | Le seul joueur concerné. La station continue de tourner : Léa sert, les clients skient (D12). |
 | **Texte à l'écran** | **Un seul** : « Il y a 30 ans… » / "30 years ago…" [Script]. Aucune voix, aucun sous-titre. |
@@ -44,14 +44,14 @@ Propriétaire : narrative-designer · Relecteur : Studio Director · Date : 2026
 
 | Sujet | Où | Face (−Z) |
 |---|---|---|
-| `TBarFoot` | Pied du **mât de la poulie motrice** du téléski d'Émile (gare aval de la ligne `EmileTBar`), au sol | Vers l'aval, côté file et levier. +Z = la ligne qui monte |
+| `TBarFoot` | Pied du **mât de la poulie motrice** du téléski de Steve (gare aval de la ligne `EmileTBar`), au sol | Vers l'aval, côté file et levier. +Z = la ligne qui monte |
 | `Bolt` | Tête du **boulon du palier de la poulie**, sur le mât, à environ 3,8 studs du sol (proposition : `at("TBarFoot", 0, 3.8, -0.7)`) | Vers la personne qui le serre |
 | `Lever` | Pied du **levier de commande**, sur le flanc de la cabane moteur, à gauche du mât (proposition : `at("TBarFoot", -5, 0, -1.5)`) | Vers la personne qui le tire |
 | `Counter` | Le **guichet d'accueil**, `ValleyTemplate.Spots.Counter`, soit (20, −60) m, cran 0 | Vers le parking (aval) |
-| `Bench` | Place du **banc d'Émile**, devant le guichet (proposition : `at("Counter", 4, 0, -4)`) | Vers l'aval |
+| `Bench` | Place du **banc de Steve**, devant le guichet (proposition : `at("Counter", 4, 0, -4)`) | Vers l'aval |
 | `OldWindow` | Centre de la vitre de la **fenêtre du vieux chalet** (choix du bâtiment : question Q2) | Vers l'extérieur, côté téléski |
 
-Personnages au boulon : Émile jeune (plan 3), puis la copie de l'avatar (plan 6), les pieds à `at("Bolt", 0.2, -3.8, -1.7)`, tournés vers +Z (vers le mât).
+Personnages au boulon : Steve jeune (plan 3), puis la copie de l'avatar (plan 6), les pieds à `at("Bolt", 0.2, -3.8, -1.7)`, tournés vers +Z (vers le mât).
 
 ### 1.2 Courbes de caméra (celles de ShotRules)
 - **Coup** : départ très rapide, long freinage.
@@ -101,72 +101,72 @@ Total des coupes et changements de plan : 12,0 · 15,25 · 18,0 · 25,0 · 27,25
 |---|---|
 | **Temps** | 0,0 : noir total. 0,25 : **1re note de piano**. 1,0 : le texte entre en fondu (0,75 s). 1,75 à 3,75 : il est tenu. 3,75 à 4,5 : il sort en fondu (0,75 s). 4,0 : l'ambiance du plan 2 arrive avant l'image (son « en avance »). 4,5 à 5,0 : noir sans texte |
 | **Cadrage** | Écran noir. Derrière le noir, la caméra est déjà posée au **départ du plan 2** (Fixe), pour que le décor ait le temps de se charger (risque 3) |
-| **Texte** | « Il y a 30 ans… » / "30 years ago…". Blanc cassé (#F4F1EA), petit (environ 3,5 % de la hauteur de l'écran), centré, un peu sous le milieu, police du « Carnet d'Émile » (DEC-076, choix de l'UI/UX). **Nouveau style « Fondu »** (ni Mots 12 ni Rebond 12) : entrée et sortie en fondu, sans mouvement |
+| **Texte** | « Il y a 30 ans… » / "30 years ago…". Blanc cassé (#F4F1EA), petit (environ 3,5 % de la hauteur de l'écran), centré, un peu sous le milieu, police du « Carnet de Steve » (DEC-076, choix de l'UI/UX). **Nouveau style « Fondu »** (ni Mots 12 ni Rebond 12) : entrée et sortie en fondu, sans mouvement |
 | **Lumière** | Aucune (noir) |
 | **Animations** | Aucune |
 | **Sons** | Le piano seul (« My Mother B »). À partir de 4,0, l'ambiance du plan 2 monte de −24 à −12 dB : vent léger, ronron lointain du téléski, rires très lointains |
 | **Transition** | **Fondu depuis le noir** de 5,0 à 6,5 s (plan 2) |
 
-### Plan 2 « La station d'Émile » (5,0 → 12,0 s) [Script]
+### Plan 2 « La station de Steve » (5,0 → 12,0 s) [Script]
 
 | | |
 |---|---|
-| **Temps** | 5,0 à 6,5 : **l'image se révèle comme une vieille photo** [Ajout], d'abord surexposée et chaude, puis elle se pose. 6,0, 8,25 et 10,5 : rires lointains. De 6,5 à 11,5, la caméra descend. 10,0 : **Émile jeune** devient lisible, petit, au pied du mât, en train de travailler. 11,75 à 12,25 : fondu flou |
-| **Sujet** | La vallée vivante, puis la gare aval du téléski d'Émile |
+| **Temps** | 5,0 à 6,5 : **l'image se révèle comme une vieille photo** [Ajout], d'abord surexposée et chaude, puis elle se pose. 6,0, 8,25 et 10,5 : rires lointains. De 6,5 à 11,5, la caméra descend. 10,0 : **Steve jeune** devient lisible, petit, au pied du mât, en train de travailler. 11,75 à 12,25 : fondu flou |
+| **Sujet** | La vallée vivante, puis la gare aval du téléski de Steve |
 | **Caméra** | Plan `H2`, sans coupe (`cut = false` : la caméra est déjà là). **Glisse** (départ doux, `soft` 0,35) de 5,0 à 12,0 en passant par 3 points : `valley(-5, -125, 90)` → `valley(10, -70, 40)` → `at("TBarFoot", 12, 8, -24)`. Le regard va de `valley(25, 10, 5)` à `at("TBarFoot", 0, 4, 0)`. Angle de vue de 55° à 45°. Roulis 0° |
 | **Profondeur de champ** | Aucune jusqu'à 10,0, puis un léger flou au loin (`FarIntensity` 0,15), net sur la gare |
-| **Zone sûre** | La ligne du téléski et la gare aval entre x 0 et +15 %. Émile à x −5 %, y +10 % à partir de 10,0 |
+| **Zone sûre** | La ligne du téléski et la gare aval entre x 0 et +15 %. Steve à x −5 %, y +10 % à partir de 10,0 |
 | **Lumière** | Étalonnage **G1 « Photo dorée »** (§4). Révélation : `ColorCorrection.Brightness` de +0,35 à +0,04 et `Saturation` de −0,6 à −0,35, de 5,0 à 6,5 |
-| **Ce qu'on voit** | La piste d'Émile damée, 8 à 10 skieurs qui descendent, le téléski qui tourne avec des skieurs sur les perches, de la fumée sur la cheminée de la buvette, le guichet ouvert avec 3 clients. **Cadre tourné vers le téléski et la buvette** : la gare historique et le vieux télésiège restent hors champ, sinon on verrait leurs ruines dans le passé |
-| **Animations** | Émile jeune : `Heritage_EmileYoung_TightenBolt` en boucle, vu de loin. Skieurs : accessoires déplacés par la scène, avec `Heritage_Skier_TBarRide` sur les perches |
+| **Ce qu'on voit** | La piste de Steve damée, 8 à 10 skieurs qui descendent, le téléski qui tourne avec des skieurs sur les perches, de la fumée sur la cheminée de la buvette, le guichet ouvert avec 3 clients. **Cadre tourné vers le téléski et la buvette** : la gare historique et le vieux télésiège restent hors champ, sinon on verrait leurs ruines dans le passé |
+| **Animations** | Steve jeune : `Heritage_EmileYoung_TightenBolt` en boucle, vu de loin. Skieurs : accessoires déplacés par la scène, avec `Heritage_Skier_TBarRide` sur les perches |
 | **Sons** | Vent léger de jour, ronron et cliquetis du téléski (en boucle), glisse de skis, rires lointains (sans mots), petite cloche du guichet à 9,0 |
 | **Transition** | **Fondu flou FF1** de 11,75 à 12,25, coupe à 12,0, voile doré à 25 % |
 
-### Plan 3 « Les mains d'Émile » (12,0 → 18,0 s) [Script]
+### Plan 3 « Les mains de Steve » (12,0 → 18,0 s) [Script]
 
 Trois sous-plans : les mains, le sourire (sans coupe), puis l'enfant.
 
 | Sous-plan | Temps | Cadrage et mouvement | Ce qui se passe |
 |---|---|---|---|
-| **3a Les mains** (`H3a`, coupe sous le flou) | 12,0 → 13,75 | **Gros plan** de côté, sur les mains d'Émile serrant le boulon avec une clé. Caméra en **Dérive** de `at("Bolt", 1.3, 0.3, -1.9)` à `at("Bolt", 1.2, 0.25, -1.7)` : elle avance de 0,2 stud. Regard sur `at("Bolt", -0.1, -0.05, -0.2)`. Angle de vue de 32° | 12,5 : 1er quart de tour (« cronk »). 13,25 : 2e quart de tour. 13,6 : il relâche la clé et lève la tête |
+| **3a Les mains** (`H3a`, coupe sous le flou) | 12,0 → 13,75 | **Gros plan** de côté, sur les mains de Steve serrant le boulon avec une clé. Caméra en **Dérive** de `at("Bolt", 1.3, 0.3, -1.9)` à `at("Bolt", 1.2, 0.25, -1.7)` : elle avance de 0,2 stud. Regard sur `at("Bolt", -0.1, -0.05, -0.2)`. Angle de vue de 32° | 12,5 : 1er quart de tour (« cronk »). 13,25 : 2e quart de tour. 13,6 : il relâche la clé et lève la tête |
 | **3b Le sourire** (`H3b`, sans coupe) | 13,75 → 15,25 | **Glisse** qui monte des mains au visage, de `at("Bolt", 1.2, 0.25, -1.7)` à `at("Bolt", 2.3, 1.5, -0.3)`. Le regard passe du boulon aux yeux, `at("Bolt", 0.2, 1.3, -1.7)`. Angle de vue de 32° à 36° : visage de trois quarts face | 14,25 : **il sourit** (changement de visage, voir §6) et tourne la tête vers le haut de la ligne. Il a entendu l'enfant |
-| **3c L'enfant** (`H3c`, **coupe** à 15,25 sur un temps) | 15,25 → 18,0 | **Par-dessus l'épaule gauche d'Émile**, vers le haut de la ligne. Dérive de `at("Bolt", -0.9, 1.7, -3.3)` à `at("Bolt", -0.8, 1.8, -3.0)`. Le regard suit l'enfant, de `at("TBarFoot", 1.5, 3.5, 14)` à `at("TBarFoot", 2, 4.5, 20)`. Angle de vue de 40° (× 0,92 sur téléphone) | 15,25 : un enfant vient de partir sur une perche, à 6 studs. 15,5 : il se retourne et fait signe 3 fois (jusqu'à 16,75). 16,5 : **la main d'Émile entre au premier plan** et répond d'un petit geste (jusqu'à 17,5). 17,5 à 18,0 : l'enfant s'éloigne |
+| **3c L'enfant** (`H3c`, **coupe** à 15,25 sur un temps) | 15,25 → 18,0 | **Par-dessus l'épaule gauche de Steve**, vers le haut de la ligne. Dérive de `at("Bolt", -0.9, 1.7, -3.3)` à `at("Bolt", -0.8, 1.8, -3.0)`. Le regard suit l'enfant, de `at("TBarFoot", 1.5, 3.5, 14)` à `at("TBarFoot", 2, 4.5, 20)`. Angle de vue de 40° (× 0,92 sur téléphone) | 15,25 : un enfant vient de partir sur une perche, à 6 studs. 15,5 : il se retourne et fait signe 3 fois (jusqu'à 16,75). 16,5 : **la main de Steve entre au premier plan** et répond d'un petit geste (jusqu'à 17,5). 17,5 à 18,0 : l'enfant s'éloigne |
 
 | | |
 |---|---|
-| **Profondeur de champ** | 3a : mise au point à 2 studs, `InFocusRadius` 0,8, `FarIntensity` 0,6, `NearIntensity` 0,3. 3b : la mise au point suit le visage (3 studs). 3c : mise au point sur l'enfant (environ 10 studs, rayon 4), épaule et main d'Émile floues au premier plan (`NearIntensity` 0,7) |
-| **Zone sûre** | 3a : mains et boulon au centre (x 0 %, y +5 %). 3b : visage à x −5 %, y −10 %. 3c : enfant à x +10 %, y −5 % ; main d'Émile à x −18 %, y +5 % (dans la zone : son geste est un élément clé) |
+| **Profondeur de champ** | 3a : mise au point à 2 studs, `InFocusRadius` 0,8, `FarIntensity` 0,6, `NearIntensity` 0,3. 3b : la mise au point suit le visage (3 studs). 3c : mise au point sur l'enfant (environ 10 studs, rayon 4), épaule et main de Steve floues au premier plan (`NearIntensity` 0,7) |
+| **Zone sûre** | 3a : mains et boulon au centre (x 0 %, y +5 %). 3b : visage à x −5 %, y −10 %. 3c : enfant à x +10 %, y −5 % ; main de Steve à x −18 %, y +5 % (dans la zone : son geste est un élément clé) |
 | **Lumière** | G1 « Photo dorée », avec un contre-jour plus doux : le soleil est placé derrière la ligne (la scène fixe la direction du soleil) |
-| **Animations** | Émile jeune : `Heritage_EmileYoung_TightenBolt` (3a), `Heritage_EmileYoung_LookUpSmile` (3b), `Heritage_EmileYoung_WaveBack` (3c). Enfant : `Heritage_Child_TBarRide_Wave`. La perche et l'enfant avancent avec le câble, déplacés par la scène |
-| **Accessoires** | La **clé d'Émile** dans sa main droite [Ajout : on la retrouve au plan 6], ses gants de cuir, la perche |
+| **Animations** | Steve jeune : `Heritage_EmileYoung_TightenBolt` (3a), `Heritage_EmileYoung_LookUpSmile` (3b), `Heritage_EmileYoung_WaveBack` (3c). Enfant : `Heritage_Child_TBarRide_Wave`. La perche et l'enfant avancent avec le câble, déplacés par la scène |
+| **Accessoires** | La **clé de Steve** dans sa main droite [Ajout : on la retrouve au plan 6], ses gants de cuir, la perche |
 | **Sons** | « Cronk » de la clé à 12,5 et 13,25. Ronron du téléski. Petit rire d'enfant lointain, sans mot, à 15,5 |
 | **Transition** | **Fondu flou FF2** de 17,75 à 18,25, coupe à 18,0. Pendant le flou, l'étalonnage passe de G1 à G2 |
 
 ### Plan 4 « Les hivers passent » (18,0 → 25,0 s) [Script]
 
 **[Interprétation]** « Les saisons défilent » devient **plusieurs hivers successifs**, chacun avec son temps et sa lumière. Cela respecte l'hiver permanent du jeu (question Q4).
-**[Interprétation]** « Son guichet » est le **guichet d'accueil**, celui où le joueur encaisse depuis le début : c'était celui d'Émile.
+**[Interprétation]** « Son guichet » est le **guichet d'accueil**, celui où le joueur encaisse depuis le début : c'était celui de Steve.
 
 | | |
 |---|---|
 | **Cadrage** | **Un seul plan fixe**, large, devant le guichet, depuis l'aval, avec la pente et le téléski au fond. Plan `H4` en **Dérive** très lente de `at("Counter", -9, 5, -30)` à `at("Counter", -7.5, 4.6, -26.5)`. Le regard passe de `at("Counter", 1, 6, 8)` à `at("Counter", 2, 4, 0)`, il descend un peu vers le banc à la fin. Angle de vue de 50° à 46°. Profondeur de champ presque nette (mise au point à 26 studs, `FarIntensity` 0,1) |
-| **Zone sûre** | Guichet à x −5 %. Banc et Émile âgé à x +8 %, y +15 %. La pente au fond entre y −30 et −10 % |
+| **Zone sûre** | Guichet à x −5 %. Banc et Steve âgé à x +8 %, y +15 %. La pente au fond entre y −30 et −10 % |
 
 Les hivers changent par **fondu sur place** (FP), sans bouger la caméra :
 
 | Hiver | Temps | Ce qu'on voit | Étalonnage |
 |---|---|---|---|
-| **H1** | 18,0 → 19,5 | 4 clients font la queue. **Émile jeune**, derrière le comptoir, tend un forfait (18,5). Ses skis sont posés contre le mur [Ajout facultatif, rappel du chapitre 2]. 8 skieurs sur la pente | G2a : la fin de l'or, déjà moins saturé |
+| **H1** | 18,0 → 19,5 | 4 clients font la queue. **Steve jeune**, derrière le comptoir, tend un forfait (18,5). Ses skis sont posés contre le mur [Ajout facultatif, rappel du chapitre 2]. 8 skieurs sur la pente | G2a : la fin de l'or, déjà moins saturé |
 | FP | 19,25 → 19,75 | Les clients s'effacent, la lumière se couvre | |
-| **H2** | 19,5 → 21,0 | 1 seul client. Émile jeune attend, accoudé au comptoir. 3 skieurs sur la pente. Brume | G2b : ciel couvert, gris |
-| FP | 20,75 → 21,25 | Émile et le client s'effacent, la neige commence à tomber | |
+| **H2** | 19,5 → 21,0 | 1 seul client. Steve jeune attend, accoudé au comptoir. 3 skieurs sur la pente. Brume | G2b : ciel couvert, gris |
+| FP | 20,75 → 21,25 | Steve et le client s'effacent, la neige commence à tomber | |
 | **H3** | 21,0 → 22,5 | Personne. Le volet du guichet est à moitié baissé. Il neige. **Des nappes de neige recouvrent la piste** (les traces de dameuse disparaissent). Le téléski tourne encore, **à vide** | G2c : gris froid |
-| FP | 22,25 → 22,75 | Émile âgé apparaît sur le banc, la neige s'épaissit sur le banc et le toit | |
-| **H4** | 22,5 → 25,0 | **Émile âgé, seul sur le banc**, les mains sur les genoux. 24,0 : il lève la tête vers la pente vide. 24,5 : la lumière baisse vers le soir | G2d : crépuscule gris-bleu |
+| FP | 22,25 → 22,75 | Steve âgé apparaît sur le banc, la neige s'épaissit sur le banc et le toit | |
+| **H4** | 22,5 → 25,0 | **Steve âgé, seul sur le banc**, les mains sur les genoux. 24,0 : il lève la tête vers la pente vide. 24,5 : la lumière baisse vers le soir | G2d : crépuscule gris-bleu |
 
 | | |
 |---|---|
-| **Animations** | Émile jeune : `Heritage_EmileYoung_GiveTicket` (H1), `Heritage_EmileYoung_LeanWait` (H2). Émile âgé : `Heritage_EmileOld_BenchSit` (H4), avec le marqueur `LookUp` à 24,0 |
+| **Animations** | Steve jeune : `Heritage_EmileYoung_GiveTicket` (H1), `Heritage_EmileYoung_LeanWait` (H2). Steve âgé : `Heritage_EmileOld_BenchSit` (H4), avec le marqueur `LookUp` à 24,0 |
 | **Sons** | H1 : brouhaha léger, « tchac » du tampon du forfait (18,6). H2 : vent, une seule paire de skis. H3 : neige qui tombe, vent plus creux. H4 : vent seul, le ronron du téléski au loin. Chaque fondu sur place passe dans un léger souffle |
 | **Particules** | Neige qui tombe en H3 et H4. **Le plan tient sans elles** : les nappes de neige, le volet baissé et le banc vide portent le sens |
 | **Transition** | **Fondu au noir FN1** : sortie de 24,75 à 25,0, noir tenu de 25,0 à 25,25, entrée de 25,25 à 25,75 |
@@ -177,15 +177,15 @@ Les temps sont donnés pour un accord final de « My Mother B » à **29,25 s**.
 
 | Sous-plan | Temps | Cadrage et mouvement | Ce qui se passe |
 |---|---|---|---|
-| **5a Le levier** (`H5a`, coupe sous le noir) | 25,0 → 27,25 | **Plan moyen** de trois quarts sur la cabane moteur et le levier, la lanterne accrochée au mur. Dérive de `at("Lever", 7, 4.5, -11)` à `at("Lever", 6, 4.2, -9.5)`. Regard sur `at("Lever", -0.5, 3.2, 0)`. Angle de vue de 45°. Mise au point à 11 studs, la ligne qui monte dans le noir est floue | 25,5 : Émile âgé entre dans le cercle de la lanterne. 26,25 : il arrive au levier. 26,5 : il le saisit à deux mains. 26,75 : il tire. **27,0 : « clac »** |
-| **5b La poulie s'arrête** (`H5b`, **coupe** à 27,25, juste après le clac) | 27,25 → 29,5 | **Contre-plongée** près du mât, sur la poulie. Fixe à `at("TBarFoot", 3, 1.2, -6)`, regard sur `at("TBarFoot", 0, 7.5, 0)`. Angle de vue de 42°. Émile est flou au fond à gauche, près du levier | 27,25 à 29,25 : la poulie ralentit (courbe douce), les perches se balancent, le câble grince de plus en plus. **29,25 : arrêt, sur l'accord final** |
-| **5c Au revoir** (`H5c`, sans coupe) | 29,5 → 31,0 | **Glisse** vers le mât à hauteur de main, de `at("TBarFoot", 3, 1.2, -6)` à `at("TBarFoot", 2.2, 3.6, -3.0)`. Le regard descend vers `at("TBarFoot", 0, 4.4, -0.5)`. **Bascule de point** de la poulie (6 studs) à la main (2,5 studs) | 29,5 : Émile fait un pas vers le mât. **30,0 : il pose la main gantée à plat sur le pylône.** 30,25 : il baisse la tête, et son pouce caresse le métal une fois. L'accord se tient |
+| **5a Le levier** (`H5a`, coupe sous le noir) | 25,0 → 27,25 | **Plan moyen** de trois quarts sur la cabane moteur et le levier, la lanterne accrochée au mur. Dérive de `at("Lever", 7, 4.5, -11)` à `at("Lever", 6, 4.2, -9.5)`. Regard sur `at("Lever", -0.5, 3.2, 0)`. Angle de vue de 45°. Mise au point à 11 studs, la ligne qui monte dans le noir est floue | 25,5 : Steve âgé entre dans le cercle de la lanterne. 26,25 : il arrive au levier. 26,5 : il le saisit à deux mains. 26,75 : il tire. **27,0 : « clac »** |
+| **5b La poulie s'arrête** (`H5b`, **coupe** à 27,25, juste après le clac) | 27,25 → 29,5 | **Contre-plongée** près du mât, sur la poulie. Fixe à `at("TBarFoot", 3, 1.2, -6)`, regard sur `at("TBarFoot", 0, 7.5, 0)`. Angle de vue de 42°. Steve est flou au fond à gauche, près du levier | 27,25 à 29,25 : la poulie ralentit (courbe douce), les perches se balancent, le câble grince de plus en plus. **29,25 : arrêt, sur l'accord final** |
+| **5c Au revoir** (`H5c`, sans coupe) | 29,5 → 31,0 | **Glisse** vers le mât à hauteur de main, de `at("TBarFoot", 3, 1.2, -6)` à `at("TBarFoot", 2.2, 3.6, -3.0)`. Le regard descend vers `at("TBarFoot", 0, 4.4, -0.5)`. **Bascule de point** de la poulie (6 studs) à la main (2,5 studs) | 29,5 : Steve fait un pas vers le mât. **30,0 : il pose la main gantée à plat sur le pylône.** 30,25 : il baisse la tête, et son pouce caresse le métal une fois. L'accord se tient |
 
 | | |
 |---|---|
-| **Zone sûre** | 5a : levier et Émile à x −8 %, lanterne à x +10 %. 5b : poulie à x 0 %, y −15 %. 5c : main sur le mât à x 0 %, y 0 % ; l'écharpe rouge à x +12 % |
+| **Zone sûre** | 5a : levier et Steve à x −8 %, lanterne à x +10 %. 5b : poulie à x 0 %, y −15 %. 5c : main sur le mât à x 0 %, y 0 % ; l'écharpe rouge à x +12 % |
 | **Lumière** | **G3 « Nuit bleue »** (§4). La lanterne (`PointLight` chaude, portée 16) est la seule source chaude ; l'écharpe rouge est la seule couleur vive. **Pas de tempête ni de Lueur** : neige fine qui s'épaissit à la fin [Interprétation, Q1] |
-| **Animations** | Émile âgé : `Heritage_EmileOld_Walk` (25,5 → 26,25), `Heritage_EmileOld_PullLever` (marqueur `Click` à 27,0), `Heritage_EmileOld_StepToPylon_HandOn` (marqueurs `Touch` à 30,0 et `Bow` à 30,25) |
+| **Animations** | Steve âgé : `Heritage_EmileOld_Walk` (25,5 → 26,25), `Heritage_EmileOld_PullLever` (marqueur `Click` à 27,0), `Heritage_EmileOld_StepToPylon_HandOn` (marqueurs `Touch` à 30,0 et `Bow` à 30,25) |
 | **Accessoires** | Lanterne en laiton, levier propre (état « passé »), gants de cuir, écharpe rouge |
 | **Sons** | Vent de nuit, chuintement de la lanterne, pas dans la neige. **Clac métallique à 27,0.** Ronron du moteur qui descend et grincement du câble qui monte jusqu'à l'arrêt (29,25). Petit « tap » du gant sur le métal à 30,0. Puis seulement l'accord qui se tient et le vent |
 | **Transition** | **Fondu au noir FN2** de 30,5 à 31,0, sur la note tenue. 30,75 à 31,0 : silence (vent seul) |
@@ -195,7 +195,7 @@ Les temps sont donnés pour un accord final de « My Mother B » à **29,25 s**.
 | Sous-plan | Temps | Cadrage et mouvement | Ce qui se passe |
 |---|---|---|---|
 | **6a Le pylône rouillé** (`H6a`, coupe sous le noir) | 31,0 → 33,0 | **Fondu depuis le noir** de 31,0 à 31,75. Descente lente le long du mât rouillé, de la poulie au boulon. Dérive de `at("Bolt", 0.9, 3.6, -2.2)` à `at("Bolt", 0.9, 0.5, -1.4)`. Le regard passe de `at("Bolt", 0, 3.4, 0)` à `at("Bolt", 0, 0, 0)`. Angle de vue de 34° | Rouille, stalactites de glace sur la poulie, neige sur le palier. Le même endroit qu'au plan 3, trente ans plus tard |
-| **6b Les mains du joueur** (`H6b`, sans coupe) | 33,0 → 36,0 | **La caméra recule** [Script]. Glisse de 33,0 à 34,25 jusqu'au **cadre exact du plan 3a**, `at("Bolt", 1.3, 0.3, -1.9)` (**raccord** : même cadre que 12,0 s, couleurs du présent), puis Dérive jusqu'à `at("Bolt", 1.8, 0.8, -3.4)` à 36,0. Le regard va de `at("Bolt", 0, 0, 0)` à `at("Bolt", -0.1, -0.2, -0.7)`. Angle de vue de 34° à 40° | 33,5 : pendant que la caméra recule, les **mains gantées du joueur** apparaissent dans le cadre, déjà sur la clé. 34,25 : 1er quart de tour (« cronk », écailles de rouille). 35,0 : 2e quart de tour. 35,5 : la main tapote le palier, comme Émile |
+| **6b Les mains du joueur** (`H6b`, sans coupe) | 33,0 → 36,0 | **La caméra recule** [Script]. Glisse de 33,0 à 34,25 jusqu'au **cadre exact du plan 3a**, `at("Bolt", 1.3, 0.3, -1.9)` (**raccord** : même cadre que 12,0 s, couleurs du présent), puis Dérive jusqu'à `at("Bolt", 1.8, 0.8, -3.4)` à 36,0. Le regard va de `at("Bolt", 0, 0, 0)` à `at("Bolt", -0.1, -0.2, -0.7)`. Angle de vue de 34° à 40° | 33,5 : pendant que la caméra recule, les **mains gantées du joueur** apparaissent dans le cadre, déjà sur la clé. 34,25 : 1er quart de tour (« cronk », écailles de rouille). 35,0 : 2e quart de tour. 35,5 : la main tapote le palier, comme Steve |
 
 | | |
 |---|---|
@@ -203,7 +203,7 @@ Les temps sont donnés pour un accord final de « My Mother B » à **29,25 s**.
 | **Zone sûre** | Boulon et mains au centre (x 0 à −8 %, y 0 à +10 %) |
 | **Lumière** | **G4 « Matin froid »** (§4). Même heure que la fin, mais le soleil est caché par un nuage. À partir de 35,5, un premier réchauffement très léger |
 | **Animations** | Copie de l'avatar : `Heritage_Player_TightenBolt` (marqueurs `Grip` 33,5, `Turn1` 34,25, `Turn2` 35,0, `Pat` 35,5) |
-| **Les mains du joueur** | Voir §5.2 : bras de la copie de l'avatar, tout le reste caché, **gants de travail** (même modèle que ceux d'Émile, mais plus usés [Ajout]) |
+| **Les mains du joueur** | Voir §5.2 : bras de la copie de l'avatar, tout le reste caché, **gants de travail** (même modèle que ceux de Steve, mais plus usés [Ajout]) |
 | **Accessoires** | La **même clé** qu'au plan 3, plus vieille [Ajout]. Palier, poulie et mât rouillés (état « présent ») |
 | **Sons** | Le piano revient, puis les cordes (« Returning Hope »). Vent froid, grincement de la rouille, « cronk » à 34,25 et 35,0 (plus sourd qu'au plan 3), écailles qui tombent, petit « tap » à 35,5 |
 | **Transition** | **Fondu flou court FF3** de 35,85 à 36,15, coupe à 36,0 |
@@ -240,7 +240,7 @@ Les temps sont donnés pour un accord final de « My Mother B » à **29,25 s**.
 | **« Disparaît »** [Interprétation] | La silhouette **recule dans la pièce** et le rideau retombe. **Pas d'effacement en transparence** : pas d'effet de fantôme, rien qui puisse faire peur à un enfant, et le mystère reste entier (Q3) |
 | **Zone sûre et lisibilité** | Fenêtre à x −6 %, y +12 %. Silhouette d'au moins **7 % de la hauteur visible** en 16/9 et de **8 % sur téléphone**. Contrôle en jeu (risque 7) : si la fenêtre sort de la zone ou fait moins de 6 %, l'angle de vue se resserre de 2° en 2°, jusqu'à 20° au plus serré |
 | **Lumière** | G5 « Or chaud ». Dans la fenêtre : une `PointLight` chaude (#FFB65C, portée 10) derrière la silhouette et un fond intérieur sombre, pour un contraste fort même en tout petit |
-| **Animations** | Émile âgé (la silhouette) : `Heritage_EmileOld_WindowWatch` (43,25 → 44,5), puis `Heritage_EmileOld_WindowStepBack` (44,5 → 45,0) |
+| **Animations** | Steve âgé (la silhouette) : `Heritage_EmileOld_WindowWatch` (43,25 → 44,5), puis `Heritage_EmileOld_WindowStepBack` (44,5 → 45,0) |
 | **Sons** | 8a : ronron du téléski, cliquetis des perches, joie lointaine des skieurs, la musique en fondu de sortie. 8b : **aucun bruitage** ; la fin de la musique et le vent léger. À 45,0, silence |
 | **Fin** | 45,0 : noir. **Chemin de sortie commun** (risque 8) : l'interface, la lumière du jeu (fondu de 1 s sous le noir), les autres joueurs et la caméra de jeu reviennent. La caméra est derrière le personnage, **face au téléski réparé**. Le noir s'ouvre en 0,75 s |
 | **Option** | **+0,5 s** pour ce plan (total 45,5 s) si la fin naturelle de la musique le permet : la silhouette serait visible 1,6 s au lieu de 1,1 s. C'est ma recommandation pour les enfants (Q7) |
@@ -319,8 +319,8 @@ Pendant 45 s, la lumière du jeu est **figée chez ce joueur**. La cinématique 
   - toute l'interface et les notifications (risque 5).
 - **Plans 2 à 5 (le passé)** : tout ce que le joueur a construit est caché, ainsi que Léa et les vrais clients. Restent :
   - le terrain et les sapins ;
-  - le vrai téléski réparé (il ressemble au téléski d'Émile dans sa jeunesse ; l'étalonnage fait le reste) ;
-  - les accessoires du passé : guichet d'Émile dans son état d'origine, buvette au passé, skieurs, Émile, l'enfant.
+  - le vrai téléski réparé (il ressemble au téléski de Steve dans sa jeunesse ; l'étalonnage fait le reste) ;
+  - les accessoires du passé : guichet de Steve dans son état d'origine, buvette au passé, skieurs, Steve, l'enfant.
 
   La gare historique et le vieux télésiège restent **hors champ**.
 - **Plans 6 à 7b** : le vrai téléski est caché ; la gare aval rouillée locale est à sa place.
@@ -328,9 +328,9 @@ Pendant 45 s, la lumière du jeu est **figée chez ce joueur**. La cinématique 
 - Le serveur ne bouge rien. La station tourne : Léa sert, et la patience de 60 s (DEC-046) dépasse les 45 s de la cinématique (à vérifier par la QA, §9).
 
 ### 5.2 Filmer les mains du joueur (plans 6 et 7)
-1. On part de la **copie locale de l'avatar** (`Props.AvatarCopy`), placée là où se tenait Émile. On ne déplace jamais le vrai personnage.
+1. On part de la **copie locale de l'avatar** (`Props.AvatarCopy`), placée là où se tenait Steve. On ne déplace jamais le vrai personnage.
 2. On cache toute la copie (`LocalTransparencyModifier = 1`), sauf `LeftLowerArm`, `LeftHand`, `RightLowerArm` et `RightHand` : on voit les manches et la peau de l'avatar du joueur, c'est donc bien lui.
-3. On soude **deux gants de travail** (accessoires de l'Art) sur les mains, à la taille de chaque main. Le joueur porte les **mêmes gants qu'Émile**, plus usés [Ajout]. Ils cachent les mains de forme bizarre de certains avatars.
+3. On soude **deux gants de travail** (accessoires de l'Art) sur les mains, à la taille de chaque main. Le joueur porte les **mêmes gants que Steve**, plus usés [Ajout]. Ils cachent les mains de forme bizarre de certains avatars.
 4. **Calage sur le boulon** : les bras n'ont pas tous la même longueur. On pose la copie, on joue l'animation jusqu'au marqueur `Grip`, on lit la position de `RightHand`, puis on place **le palier rouillé local** pour que le boulon soit dans la clé. Ce palier n'existe qu'en gros plan, donc ce petit décalage ne se voit jamais.
 5. **Repli** :
    - si l'avatar n'a pas de bras R15 standard (bras plus de 1,6 fois ou moins de 0,6 fois la taille standard, avatar R6, vêtement en couches qui déborde), on utilise des **bras neutres** (`MET_Rig_PlayerArms`) aux couleurs du haut de l'avatar ;
@@ -358,12 +358,12 @@ Les coupes, les fondus (au noir, flous et sur place) et le ralenti restent : ce 
 | Plan ShotRules | Début | Coupe | `restAt` | `reducedFade` | Image fixe montrée |
 |---|---|---|---|---|---|
 | H1 Noir | 0,0 | — | 0,0 | — | Noir et texte |
-| H2 La station d'Émile | 5,0 | non | 8,5 | 1,5 | La vallée vivante et le téléski, à mi-descente |
+| H2 La station de Steve | 5,0 | non | 8,5 | 1,5 | La vallée vivante et le téléski, à mi-descente |
 | H3a Les mains | 12,0 | oui | 12,75 | — | Les mains sur le boulon |
 | H3b Le sourire | 13,75 | non | 14,75 | — | Le visage qui sourit |
-| H3c L'enfant | 15,25 | oui | 16,75 | — | L'enfant qui fait signe, la main d'Émile |
+| H3c L'enfant | 15,25 | oui | 16,75 | — | L'enfant qui fait signe, la main de Steve |
 | H4 Les hivers | 18,0 | oui | 23,75 | — | Le guichet et le banc (les hivers passent quand même en fondu sur place) |
-| H5a Le levier | 25,0 | oui | 26,5 | 0,5 | Émile au levier, sous la lanterne |
+| H5a Le levier | 25,0 | oui | 26,5 | 0,5 | Steve au levier, sous la lanterne |
 | H5b La poulie s'arrête | 27,25 | oui | 28,5 | — | La poulie et les perches |
 | H5c Au revoir | 29,5 | non | 30,25 | — | La main sur le pylône |
 | H6a Le pylône rouillé | 31,0 | oui | 32,0 | 0,75 | Le palier rouillé |
@@ -385,9 +385,9 @@ Les coupes, les fondus (au noir, flous et sur place) et le ralenti restent : ce 
 
 ### 5.5 Réglage « Cinématiques »
 - **Complètes** : la version de 45 s.
-- **Courtes** [Ajout] : **plans 6, 7 et 8 seulement** (14 s), avec la piste 2 et les mêmes points M9 à M13. Entrée par un fondu au noir de 0,5 s depuis l'image de jeu. On garde le cœur du moment (le geste du joueur, la renaissance, la silhouette) ; le souvenir d'Émile reste au journal.
-- **Désactivées** : aucune prise de caméra. Dans le jeu, le téléski redémarre avec ses vrais effets (la poulie tourne, les lampes s'allument, poudre × 0,33) et un bruitage. Bannière non bloquante de 3 s : « Le téléski d'Émile tourne de nouveau ! » / "Émile's T-bar lift is running again!"
-- **Revoir** : « L'héritage d'Émile » / "Émile's Legacy" s'ajoute aux souvenirs du journal (risque 9), avec une pastille « nouveau ». Le revoir passe par le même lecteur, avec la station telle qu'elle est ce jour-là.
+- **Courtes** [Ajout] : **plans 6, 7 et 8 seulement** (14 s), avec la piste 2 et les mêmes points M9 à M13. Entrée par un fondu au noir de 0,5 s depuis l'image de jeu. On garde le cœur du moment (le geste du joueur, la renaissance, la silhouette) ; le souvenir de Steve reste au journal.
+- **Désactivées** : aucune prise de caméra. Dans le jeu, le téléski redémarre avec ses vrais effets (la poulie tourne, les lampes s'allument, poudre × 0,33) et un bruitage. Bannière non bloquante de 3 s : « Le téléski de Steve tourne de nouveau ! » / "Steve's T-bar lift is running again!"
+- **Revoir** : « L'héritage de Steve » / "Steve's Legacy" s'ajoute aux souvenirs du journal (risque 9), avec une pastille « nouveau ». Le revoir passe par le même lecteur, avec la station telle qu'elle est ce jour-là.
 
 ---
 
@@ -399,25 +399,25 @@ J'ai cherché dans `assets/blender/`, `assets/models/`, `src/client/Cinematic/Pr
 
 | # | Modèle ou accessoire | Plans | Existe déjà ? | Ce qu'il faut |
 |---|---|---|---|---|
-| 1 | **Émile jeune** (environ 35 ans : cheveux bruns, bonnet bleu marine, écharpe rouge signal, veste de travail anthracite, gants de cuir) | 2, 3, 4 (H1, H2) | **Non** | Avatar R15 habillé avec le catalogue, plus l'écharpe rouge si le catalogue n'en a pas une bonne. **Deux visages** : neutre et sourire, changés au marqueur `Smile`. Ce choix marche partout ; une tête dynamique est possible mais pas nécessaire |
-| 2 | **Émile âgé** (environ 65 ans : cheveux gris, manteau anthracite, même écharpe un peu passée, gants de cuir) | 4 (H4), 5, 8b | **En partie** : `MET_Char_Emile_A` (`assets/blender/characters/npc_emile.blend`, importé en P7 d'après `Props.luau`), mais **fixe, sans os, vu de dos** | Avatar R15 habillé selon la palette de `MET_Char_Emile_A`. Visage neutre. Il sert aussi pour la silhouette de la fenêtre |
+| 1 | **Steve jeune** (environ 35 ans : cheveux bruns, bonnet bleu marine, écharpe rouge signal, veste de travail anthracite, gants de cuir) | 2, 3, 4 (H1, H2) | **Non** | Avatar R15 habillé avec le catalogue, plus l'écharpe rouge si le catalogue n'en a pas une bonne. **Deux visages** : neutre et sourire, changés au marqueur `Smile`. Ce choix marche partout ; une tête dynamique est possible mais pas nécessaire |
+| 2 | **Steve âgé** (environ 65 ans : cheveux gris, manteau anthracite, même écharpe un peu passée, gants de cuir) | 4 (H4), 5, 8b | **En partie** : `MET_Char_Emile_A` (`assets/blender/characters/npc_emile.blend`, importé en P7 d'après `Props.luau`), mais **fixe, sans os, vu de dos** | Avatar R15 habillé selon la palette de `MET_Char_Emile_A`. Visage neutre. Il sert aussi pour la silhouette de la fenêtre |
 | 3 | **L'enfant** (casque, masque, petits skis) | 3c | **En partie** : `MET_NPC_Child_A` (`npc_child.blend`, fixe, sans os) | Avatar R15 enfant (petite échelle), skis en accessoires soudés aux pieds |
 | 4 | **Skieurs du passé** (8 à 10, plus 3 pour les perches du plan 8) | 2, 4, 8a | **Oui** : `MET_NPC_Skier_A` (`ASSETS.Skier`) et les clients du jeu | Réutiliser, déplacés par la scène. Pour ceux des perches : la pose `Heritage_Skier_TBarRide` sur des avatars R15 |
-| 5 | **Gare aval du téléski d'Émile : gros plan poulie, palier et boulon**, en 2 états (**passé** peint et propre, **présent** rouillé et enneigé, avec stalactites) | 3, 5, 6, 7b | **Non**. `MET_Lift_StationBottom_A` (P1, 1 020 triangles) est trop simple pour un gros plan ; `MET_Story_Pulley_Bent` est la poulie **tordue du télésiège** | Nouveau kit « gros plan » (`MET_Heritage_TBarDrive_A`), 2 états. Le boulon et le palier sont des pièces nommées |
-| 6 | **Mât de la poulie (le pylône touché par Émile)**, 2 états | 5, 6 | **En partie** : `lift_pylon.blend` (P1) | État passé et état rouillé, dans le même kit que le n° 5 |
+| 5 | **Gare aval du téléski de Steve : gros plan poulie, palier et boulon**, en 2 états (**passé** peint et propre, **présent** rouillé et enneigé, avec stalactites) | 3, 5, 6, 7b | **Non**. `MET_Lift_StationBottom_A` (P1, 1 020 triangles) est trop simple pour un gros plan ; `MET_Story_Pulley_Bent` est la poulie **tordue du télésiège** | Nouveau kit « gros plan » (`MET_Heritage_TBarDrive_A`), 2 états. Le boulon et le palier sont des pièces nommées |
+| 6 | **Mât de la poulie (le pylône touché par Steve)**, 2 états | 5, 6 | **En partie** : `lift_pylon.blend` (P1) | État passé et état rouillé, dans le même kit que le n° 5 |
 | 7 | **Levier de commande et son boîtier**, 2 états | 5, 7a | **Non** | Nouveau (`MET_Heritage_TBarLever_A`). Le manche est une pièce à part, qui pivote |
 | 8 | **Cabane moteur** avec pot d'échappement (fumée) | 5, 7a | **En partie** : `MET_Story_Motor_Rusty` (moteur rouillé du télésiège, kit `kit_story`, généré, non importé) et `MET_Tree_LiftMotor` (moteur révisé) | Vérifier si on peut les réutiliser pour le téléski. Sinon, une petite cabane en bois avec le levier sur son flanc |
-| 9 | **Clé d'Émile** (clé plate ancienne, en acier) [Ajout] | 3, 6 | **Non** | Petit accessoire, 2 états (neuve, puis usée). Tenue par `RightHand` |
-| 10 | **Gants de travail** (cuir sombre), pour Émile et pour la copie de l'avatar | 3, 5, 6, 7 | **Non** (le cuir des gants de `MET_Char_Emile_A` donne la couleur) | Accessoire, 2 états (neufs, usés), avec une version « main fermée » facultative pour la prise |
+| 9 | **Clé de Steve** (clé plate ancienne, en acier) [Ajout] | 3, 6 | **Non** | Petit accessoire, 2 états (neuve, puis usée). Tenue par `RightHand` |
+| 10 | **Gants de travail** (cuir sombre), pour Steve et pour la copie de l'avatar | 3, 5, 6, 7 | **Non** (le cuir des gants de `MET_Char_Emile_A` donne la couleur) | Accessoire, 2 états (neufs, usés), avec une version « main fermée » facultative pour la prise |
 | 11 | **Bras neutres** du joueur (repli) | 6, 7 | **Non** | Petit rig R15 des avant-bras et des mains (`MET_Rig_PlayerArms`) |
 | 12 | **Perches et enrouleurs** | 2, 3, 5, 7c | **Oui** : `lift_tbar_extended.blend` et `lift_tbar_retracted.blend` | Réutiliser (rentrées, puis sorties, au plan 7c) |
 | 13 | **Lampes de la ligne** (sur chaque pylône) | 7c, 7d, 8 | **Non** sur le téléski | **À ajouter au vrai modèle du téléski restauré**, pour qu'elles restent après la cinématique (sinon le joueur les verrait disparaître). Elles s'allument le soir dans le jeu |
 | 14 | **Lanterne** accrochée à la cabane moteur | 5 | **Oui** : `MET_Story_LanternBrass` (`kit_story`, généré, non importé) | Réutiliser |
-| 15 | **Banc d'Émile** | 4 | **Oui** : `assets/models/decor/bench.fbx` (`decor/bench.blend`) | Réutiliser, avec une **couche de neige** à ajouter (petit accessoire, fondu sur place) |
-| 16 | **Guichet d'Émile, état d'origine** | 4 | **Oui** : `assets/models/buildings/ticket_booth.fbx` (le modèle de base) | Réutiliser. Le vrai guichet du joueur, peut-être amélioré, est caché pendant le passé |
+| 15 | **Banc de Steve** | 4 | **Oui** : `assets/models/decor/bench.fbx` (`decor/bench.blend`) | Réutiliser, avec une **couche de neige** à ajouter (petit accessoire, fondu sur place) |
+| 16 | **Guichet de Steve, état d'origine** | 4 | **Oui** : `assets/models/buildings/ticket_booth.fbx` (le modèle de base) | Réutiliser. Le vrai guichet du joueur, peut-être amélioré, est caché pendant le passé |
 | 17 | **Volet du guichet** (à moitié baissé en H3) | 4 | **Oui** : `MET_Prop_MetalCurtain` (`ASSETS.Curtain`) | Réutiliser, à la bonne taille |
 | 18 | **Forfait** (petit carton) | 4 (H1) | **Non** | Pièce simple (`Props.Part`), sans texte lisible |
-| 19 | **Skis d'Émile** contre le mur du guichet [Ajout facultatif] | 4 (H1) | **Oui** : `assets/blender/skis/skis_emile.blend` | Réutiliser |
+| 19 | **Skis de Steve** contre le mur du guichet [Ajout facultatif] | 4 (H1) | **Oui** : `assets/blender/skis/skis_emile.blend` | Réutiliser |
 | 20 | **Buvette au passé** (cheminée qui fume) | 2 | **En partie** : `MET_Heritage_Buvette_Ruin` (ruine) et le café restauré | Montrer le café restauré pendant le passé, même si le joueur ne l'a pas encore réparé |
 | 21 | **Nappes de neige** sur la piste et congères | 4 | **Non** | Grandes surfaces de neige à bords doux, en fondu sur place (Lead ou Art) |
 | 22 | **Câble avec neige** en gros plan | 5, 7b | **Non** | Simple cylindre avec une couche de neige qui tombe en poudre (Lead) |
@@ -429,7 +429,7 @@ J'ai cherché dans `assets/blender/`, `assets/models/`, `src/client/Cinematic/Pr
 
 ## 7. Animations R15 à produire (outil d'animation de Studio)
 
-Les marqueurs (`GetMarkerReachedSignal`) servent à caler les sons et les changements d'accessoires. Les durées tiennent dans leur plan. Les animations d'Émile, de l'enfant et des skieurs se font sur des rigs R15 standard. Celles du joueur doivent rester justes sur **tous les corps R15** : on les fait sur un rig standard et on les vérifie sur un avatar petit, puis sur un grand.
+Les marqueurs (`GetMarkerReachedSignal`) servent à caler les sons et les changements d'accessoires. Les durées tiennent dans leur plan. Les animations de Steve, de l'enfant et des skieurs se font sur des rigs R15 standard. Celles du joueur doivent rester justes sur **tous les corps R15** : on les fait sur un rig standard et on les vérifie sur un avatar petit, puis sur un grand.
 
 | # | Nom | Durée | Geste | Marqueurs |
 |---|---|---|---|---|
@@ -458,8 +458,8 @@ Les marqueurs (`GetMarkerReachedSignal`) servent à caler les sons et les change
 | Clé | FR | EN |
 |---|---|---|
 | `Cinematic.Heritage.Years` | Il y a 30 ans… | 30 years ago… |
-| `Cinematic.Heritage.Banner` (seulement « désactivées ») | Le téléski d'Émile tourne de nouveau ! | Émile's T-bar lift is running again! |
-| `Journal.Memories.Heritage.Title` | L'héritage d'Émile | Émile's Legacy |
+| `Cinematic.Heritage.Banner` (seulement « désactivées ») | Le téléski de Steve tourne de nouveau ! | Steve's T-bar lift is running again! |
+| `Journal.Memories.Heritage.Title` | L'héritage de Steve | Steve's Legacy |
 | `Journal.Memories.Heritage.Watch` | Revoir | Watch again |
 
 L'indication « Passer » reprend la clé existante des cinématiques.
@@ -490,7 +490,7 @@ L'indication « Passer » reprend la clé existante des cinématiques.
 
 **UI/UX** :
 - les clés du §8 ;
-- le style « Fondu » pour « Il y a 30 ans… », avec la police du Carnet d'Émile ;
+- le style « Fondu » pour « Il y a 30 ans… », avec la police du Carnet de Steve ;
 - la vignette en dégradés, sans image ;
 - les bandes noires selon le format ;
 - l'entrée « Souvenirs » du journal.
@@ -499,7 +499,7 @@ L'indication « Passer » reprend la clé existante des cinématiques.
 - les n° 5, 6, 7, 9, 10, 11, 21 et 23 du §6, à faire ;
 - les n° 8 et 20, à vérifier ;
 - **les lampes de la ligne sur le vrai modèle du téléski restauré** (n° 13) ;
-- avec le Studio Director, l'habillage R15 d'Émile jeune, d'Émile âgé et de l'enfant (DEC-073).
+- avec le Studio Director, l'habillage R15 de Steve jeune, de Steve âgé et de l'enfant (DEC-073).
 
 Le « oui » du créateur est demandé avant chaque import.
 
@@ -516,17 +516,17 @@ Le « oui » du créateur est demandé avant chaque import.
 
 1. **La chronologie (la plus importante).** L'audit dit : « **il y a trente ans**, il a tout fermé **du jour au lendemain, sans explication** ». Le script montre « Il y a 30 ans… », puis plusieurs hivers où les skieurs se raréfient, puis la fermeture. On peut comprendre que la station a fermé **après** ces 30 ans, et **faute de clients**. Or la vraie raison, révélée au chapitre 9, est la Grotte de Cristal.
    - **Ma proposition** : garder le script tel quel. Le déclin est vrai, mais il n'explique pas la fermeture d'une seule nuit, qui reste un mystère. On l'écrira plus tard dans le journal (« Les clients venaient moins. Mais ce n'est pas pour ça que j'ai fermé. »).
-   - **Autre choix** : en H2 et H3, garder les skieurs et ne faire vieillir qu'Émile.
+   - **Autre choix** : en H2 et H3, garder les skieurs et ne faire vieillir que Steve.
    - Le plan 5 montre une nuit calme, sans tempête et sans Lueur. Est-ce la **même nuit** que le prologue (« La nuit de la fermeture ») ? Je propose oui, juste avant : la neige s'épaissit à la fin.
 2. **Le « vieux chalet » : quel bâtiment ?** Il faut une fenêtre tournée vers le téléski.
-   - **Ma recommandation** : la **gare historique d'Émile** (elle a l'air d'un vieux chalet, planche 30). Sa fenêtre côté est regarde le front de neige, elle ne se dégage jamais, et ce n'est pas un café plein de clients.
+   - **Ma recommandation** : la **gare historique de Steve** (elle a l'air d'un vieux chalet, planche 30). Sa fenêtre côté est regarde le front de neige, elle ne se dégage jamais, et ce n'est pas un café plein de clients.
    - **Autre choix** : le grenier de la **vieille buvette**, plus proche du téléski (environ 80 m).
 3. **Qui est la silhouette ?**
-   - La bible dit qu'Émile « n'apparaît jamais au présent » (un ajout de ma part, pas de l'audit). Mais DEC-108 montre Émile **au présent** : il tend la lettre dans le plan de 6 s, et il parle sur la carte de quête et dans une bulle (« Reviens demain… »). Or, dans la bible et dans l'ouverture v2, c'est **Marcel** qui donne la lettre.
-   - **Émile est-il vivant aujourd'hui ?** La réponse change les chapitres 8 à 10. Je n'ai rien tranché.
+   - La bible dit que Steve « n'apparaît jamais au présent » (un ajout de ma part, pas de l'audit). Mais DEC-108 montre Steve **au présent** : il tend la lettre dans le plan de 6 s, et il parle sur la carte de quête et dans une bulle (« Reviens demain… »). Or, dans la bible et dans l'ouverture v2, c'est **Marcel** qui donne la lettre.
+   - **Steve est-il vivant aujourd'hui ?** La réponse change les chapitres 8 à 10. Je n'ai rien tranché.
    - Ma mise en scène garde le mystère : une silhouette à contre-jour, un peu de rouge, elle recule, **sans effet de fantôme**.
-   - Dites-moi si la touche de rouge (qui désigne Émile) vous va, ou si vous préférez une silhouette sans couleur, qui pourrait aussi être Marcel.
+   - Dites-moi si la touche de rouge (qui désigne Steve) vous va, ou si vous préférez une silhouette sans couleur, qui pourrait aussi être Marcel.
 4. **« Les saisons » = plusieurs hivers** (temps, brume, neige, crépuscule), pour garder l'hiver permanent. D'accord ?
-5. **Les mêmes gants et la même clé** pour Émile et pour le joueur [Ajout] : on les garde ? La clé pourrait plus tard entrer au musée de la station.
-6. **« Son guichet » = le guichet d'accueil** du joueur (l'ancien guichet d'Émile, comme dans DEC-108), et non le guichet à rideau de la gare historique. D'accord ?
+5. **Les mêmes gants et la même clé** pour Steve et pour le joueur [Ajout] : on les garde ? La clé pourrait plus tard entrer au musée de la station.
+6. **« Son guichet » = le guichet d'accueil** du joueur (l'ancien guichet de Steve, comme dans DEC-108), et non le guichet à rideau de la gare historique. D'accord ?
 7. **+0,5 s au plan 8** (45,5 s au total), pour que la silhouette reste visible 1,6 s au lieu de 1,1 s ? Je le recommande pour les enfants, si la fin de la musique le permet.

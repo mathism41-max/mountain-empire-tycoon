@@ -38,7 +38,7 @@ Poste de secours : bonus = min(10, max(0, 80 − patience actuelle du guichet)),
 - Textes des cinématiques : `Strings.Cinematic.Village.OpenCount` (« 1 000 clients ! »), `OpenMarcel`, `OpenTitle` (« Le village se réveille ! »), `CompleteMarcel`, `CompleteTitle` (« Le village renaît ! ») ; anglais pour le doublage : `Strings.CinematicEnglish.Village.*`. Les deux répliques de Marcel sont gardées (Studio Director).
 - Bulles facultatives de Léa (au prochain moment calme, ≥ 20 s après) : `Strings.Village.LeaOpen`, `Strings.Village.LeaComplete` ; anglais : `Strings.VillageEnglish`.
 - Enseignes des bâtiments : `Strings.Village.Signs[<plaque>]` (« Gare », « Boutique », « Café », « Secours », « Restaurant », « Patinoire », « Auberge » ; noms communs, DEC-050).
-- « Gare du village » dans les noms complets, le journal, les messages et « Déplacer » (C6 : « la gare » désigne la gare d'Émile dans l'histoire) ; la plaque garde « Gare : quai » (≤ 18 caractères, posée au pied de la gare).
+- « Gare du village » dans les noms complets, le journal, les messages et « Déplacer » (C6 : « la gare » désigne la gare de Steve dans l'histoire) ; la plaque garde « Gare : quai » (≤ 18 caractères, posée au pied de la gare).
 
 ## 6. Branchements
 Aucun contrôleur requis : `UI/Refonte` reçoit déjà toutes les `ActionResult` et tous les `ProgressEvent` (UiController) et envoie `VillageMove` par `send`. `Strings.Village.Order` est une **copie** de l'ordre de `Config/EconomyVillage.Plates` (Strings ne requiert aucun module) : `UI/VillageText` avertit au chargement s'ils divergent  ; contrôlé par `Village.spec` (lot 2 du Lead).

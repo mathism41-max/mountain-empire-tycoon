@@ -58,7 +58,7 @@ Format : **Qui** · **Vient si** (condition d'arrivée) · **Demande** (ce que l
 
 **V01 — Papi Gaston et ses trois petits-enfants**
 - **Qui** : un grand-père jovial qui emmène Lou, Sacha et Noé à la neige pour la première fois.
-- **Vient si** : village ouvert (la buvette d'Émile est toujours là).
+- **Vient si** : village ouvert (la buvette de Steve est toujours là).
 - **Demande** : « Sers 4 chocolats chauds à ma petite troupe » : 4 chocolats servis pendant la visite (`ChocolateServed`).
 - **Arrivée** : « Bonjour ! Les enfants n'ont parlé que de ta montagne dans le train. » / « Ils veulent voir les traces de la bête des neiges… et boire un chocolat ! »
 - **Merci** : « Quatre moustaches de chocolat, quatre sourires. » / « On reviendra, c'est promis ! »
@@ -159,16 +159,16 @@ Format : **Qui** · **Vient si** (condition d'arrivée) · **Demande** (ce que l
 - **Exclamation** : un « Laaa ! » à plusieurs voix.
 
 **V10 — Rémi Godille, moniteur de légende** *(exemple de l'audit)*
-- **Qui** : un moniteur très âgé, célèbre dans toutes les vallées pour ses virages parfaits ; il a skié avec Émile quand ils étaient jeunes.
+- **Qui** : un moniteur très âgé, célèbre dans toutes les vallées pour ses virages parfaits ; il a skié avec Steve quand ils étaient jeunes.
 - **Vient si** : 1re note du Guide des Neiges.
 - **Demande** : « Prépare-moi une piste bien lisse » : une piste avec la neige à 90 ou plus pendant la visite (`MaxSnow >= 90`).
-- **Arrivée** : « Alors c'est toi, le petit-enfant d'Émile ? » / « On faisait la course, lui et moi. Il trichait toujours dans les virages ! »
-- **Merci** : « Une neige comme ça, on n'en voit pas souvent. » / « Émile serait fier de sa montagne. »
+- **Arrivée** : « Alors c'est toi, le petit-enfant de Steve ? » / « On faisait la course, lui et moi. Il trichait toujours dans les virages ! »
+- **Merci** : « Une neige comme ça, on n'en voit pas souvent. » / « Steve serait fier de sa montagne. »
 - **Une autre fois** : « Mes vieux genoux attendront une neige plus douce. »
 - **Album** : « Rémi Godille : quatre-vingt-un ans, et toujours les plus beaux virages de la vallée. »
 - **Allure** : veste rouge d'ancien moniteur sans écusson de marque (emblème de la montagne seulement, DEC-050), bonnet de laine, lunettes rondes.
 - **Exclamation** : « Hop, hop, godille ! »
-- **Secret** : il parle d'Émile jeune et de ski, **jamais** de la fermeture, de la Lueur ni du sommet ; il ne connaît pas les secrets (bible §12).
+- **Secret** : il parle de Steve jeune et de ski, **jamais** de la fermeture, de la Lueur ni du sommet ; il ne connaît pas les secrets (bible §12).
 
 ### Épiques
 
@@ -245,14 +245,14 @@ Donnés une seule fois, à la 1re demande exaucée (économie §2.1 : hors coffr
 | V07 | La photo de ta station la nuit, par Capucine | cadre (Album) |
 | V08 | Le dessin de la classe : « Notre semaine au ski » | cadre (Album) |
 | V09 | La partition « La valse des Sapins-Blancs » | Album |
-| V10 | Le dossard n° 2 de Rémi (« Émile avait toujours le 1 ») | Album |
+| V10 | Le dossard n° 2 de Rémi (« Steve avait toujours le 1 ») | Album |
 | V11 | Le dossard signé de Solène | Album |
 | V12 | La bouillotte de la docteure Saugeais | Album |
 | V13 | La carte magique du Grand Gustave (elle change de couleur) | Album |
 | V14 | Le petit drapeau au bouquetin argenté de Hautebise | drapeau (variante d'un drapeau gratuit) |
 | V15 | La maquette de la montgolfière de Mira | Album |
 
-Aucun souvenir ne montre Émile (son visage est gardé pour les flash-backs, bible §4.2) ni un lieu secret. Le sifflet est déjà un souvenir d'Émile (liste des trouvailles, `CHAPITRES_02_07_RESUME.md` §3) : Odile donne donc un insigne.
+Aucun souvenir ne montre Steve (son visage est gardé pour les flash-backs, bible §4.2) ni un lieu secret. Le sifflet est déjà un souvenir de Steve (liste des trouvailles, `CHAPITRES_02_07_RESUME.md` §3) : Odile donne donc un insigne.
 
 ---
 
@@ -288,7 +288,7 @@ Identifiants neutres `V01` à `V15` (rien ne trahit l'histoire). Écriture inclu
 
 1. **Les « clients VIP » de Gemini et les « visiteurs légendaires » de l'audit sont-ils le même système ?** Recommandation : oui, un seul système, appelé à l'écran **« visiteur légendaire »** avec son **Album des légendes** (mot de l'audit, plus parlant pour les enfants que « VIP ») ; « VIP » reste le nom de travail et celui de la suite du grand chalet.
 2. **Premier visiteur à l'ouverture du village (≈ 40 min) ?** Recommandation : oui ; plus tôt, il se mêlerait au Réveil et aux premières primes.
-3. **Rémi Godille a connu Émile jeune : d'accord ?** Recommandation : oui ; il parle seulement de ski et de souvenirs heureux, jamais des secrets, ce qui donne de la chaleur sans rien dévoiler.
+3. **Rémi Godille a connu Steve jeune : d'accord ?** Recommandation : oui ; il parle seulement de ski et de souvenirs heureux, jamais des secrets, ce qui donne de la chaleur sans rien dévoiler.
 4. **La montgolfière de Mira (V15) ?** Recommandation : oui, mais après les autres modèles (gros objet, à mesurer sur PS5) ; en attendant, Mira arrive à pied par le sentier du sommet, avec les mêmes répliques sauf « Bonjour d'en haut ! ».
 5. **Garder la liste de 15 VIP de Gemini à la place ?** Elle n'est pas dans le dépôt. Recommandation : garder ce casting (cohérent avec la bible et les PNJ existants) et reprendre au cas par cas un nom ou une réplique de Gemini si tu y tiens : il suffit de déposer son texte dans `docs/gemini/`.
 6. **Réputation** : l'audit dit que les visiteurs légendaires « font monter la réputation » ; l'économie propose **aucun effet chiffré au lancement** (la note du Guide ne doit pas dépendre d'un hasard de visite). Recommandation : suivre l'économie au lancement (le tampon doré de l'Album suffit), et ajouter plus tard un petit effet visible qui ne touche pas la note du Guide.

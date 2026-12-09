@@ -29,7 +29,7 @@ Guidage (empreintes, flèche, prochain achat) : jamais vers une plaque du sommet
 
 ## 4. HUD et messages
 - **Ligne d'objectif** (haut centre, place de la planche du Réveil, jamais en même temps) : seulement au sommet, jusqu'au chalet achevé. « Grand chalet 4 / 11 » + « Toit enneigé · 9 400 € / 24 000 € » + barre. Dans la vallée, pas de ligne permanente : un message « Grand chalet : Toit enneigé à ta portée ! » une fois par étape et par session.
-- **Découverte** : cinématique (SummitController), puis « Le replat d'Émile : ton grand chalet peut naître ici. » (4 s), son de palier, pastille sur Ma station.
+- **Découverte** : cinématique (SummitController), puis « Le replat de Steve : ton grand chalet peut naître ici. » (4 s), son de palier, pastille sur Ma station.
 - **Étape posée** : « Toit enneigé : 6 / 11 ! », puis l'avantage débloqué s'il y en a un (« Longue-vue prête, au bout de la terrasse ! »).
 - **Chalet achevé** : après la cinématique, « Ton grand chalet est achevé ! ».
 - **Suite VIP** : pièce qui vole vers le solde et « Un hôte VIP loue ta suite : +12,40 € ».

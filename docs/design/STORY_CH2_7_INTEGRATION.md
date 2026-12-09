@@ -8,7 +8,7 @@ Sources : `docs/narrative/CHAPITRE_02..07_*.md`, `CHAPITRES_02_07_RESUME.md`. Co
 
 - Aucune nouvelle mécanique de jeu, aucune nouvelle Remote, aucun champ de sauvegarde (schéma v14 inchangé : `story.done` / `story.finds` gardent les identifiants ; 33 missions de 6 à 7 caractères, sous le pire cas mesuré par `SaveV8.spec` : 42 missions).
 - Conditions lues par le **serveur** : objectifs existants, grandeurs du profil (`StoryFacts.Of`), attente depuis l'ouverture de la mission (`waitSeconds`) ou skieurs accueillis depuis l'ouverture (`gainSkiers`). Attente et skieurs sont comptés **en mémoire** depuis l'instant où la mission est vue « en cours » dans la session (reconnexion = l'attente repart).
-- Chaque mission réussie en jeu : trouvaille d'Émile (règle existante, plafonds D11) et XP fixe « Mission » (ProgressService). Rattrapage silencieux au chargement (DEC-030), **jamais** pour une condition passagère (nuit, Fête, cabane du jour).
+- Chaque mission réussie en jeu : trouvaille de Steve (règle existante, plafonds D11) et XP fixe « Mission » (ProgressService). Rattrapage silencieux au chargement (DEC-030), **jamais** pour une condition passagère (nuit, Fête, cabane du jour).
 - Une mission ne s'ouvre jamais avant son chapitre. Missions secondaires (`optional`) et secrètes : restent ouvertes après leur chapitre.
 
 ## 2. Ouverture des chapitres (`StoryRules.ChapterOf`, en chaîne)
@@ -28,21 +28,21 @@ Sources : `docs/narrative/CHAPITRE_02..07_*.md`, `CHAPITRES_02_07_RESUME.md`. Co
 
 | Id | Mission | Ouverture | Réussite retenue | Écart avec le texte |
 |---|---|---|---|---|
-| Ch02M1 | Les sièges d'Émile | chapitre 2 | `ChairSections >= 2` | aucun |
+| Ch02M1 | Les sièges de Steve | chapitre 2 | `ChairSections >= 2` | aucun |
 | Ch02M2 | Les rumeurs du guichet | `Ch01M3` | attente 180 s | rumeurs envoyées par le serveur -> attente ; l'interface montre 3 rumeurs |
 | Ch02M3 | Les empreintes | `Ch02M1` + `Ch02M2`, ou `ChairSections >= 3` | scène 60 s | empreintes, proximité 10 m et cinématique n° 3 absentes |
 | Ch02MS | Le banc des habitués (secrète) | `Ch02M2` | `Benches >= 1` | Firmin absent ; un banc déjà posé suffit |
 | Ch03M1 | Le haut de la ligne | chapitre 3 | `ChairSections >= 3` | aucun |
 | Ch03M2 | La photo | `Ch03M1` | scène 60 s | cinématique n° 4 absente |
-| Ch03MS | La pierre d'Émile (secrète) | `Ch03M1` | `SummitFound = 1` | aucun (découverte du site existante) |
+| Ch03MS | La pierre de Steve (secrète) | `Ch03M1` | `SummitFound = 1` | aucun (découverte du site existante) |
 | Ch03MA | La deuxième piste (secondaire) | `Ch03M1` | `Slopes >= 2` | `SecondSlopeColor` n'existe pas : couleur non vérifiée |
 | Ch04M1 | L'homme au carnet rouge | chapitre 4 | scène 60 s | inspecteur absent |
 | Ch04M2 | Deux flocons | `Ch04M1` | `GuideBest >= 2` | aucun ; tant qu'elle est ouverte, `GuideService` avance la visite (sonde `SetMissionProbe`) |
 | Ch04M3 | Le code des couleurs | `Ch04M2` | attente 120 s | cadenas et Remote `StoryLockTry` absents : énigme montrée par l'interface (indices puis solution) |
 | Ch04MA | Les enfants du village (4.A1) | chapitre 4 | objectif `OpenSkiSchool` | `BuildSchool` -> `OpenSkiSchool` |
 | Ch04MB | La piste du haut (4.A2) | chapitre 4 | objectif `ThirdSlope` | `OpenThirdSlope` -> `ThirdSlope` |
-| Ch05M1 | Le carnet du gardien | chapitre 5 | `CabinToday = 1` (chocolat d'Émile pris aujourd'hui = entrée dans la cabane) | pierre 1 absente : le carnet est « posé dans ta cabane » |
-| Ch05M2 | Six pierres | `Ch05M1` | `SummitFound = 1` + attente 120 s | 6 pierres absentes : la pierre d'Émile (site du sommet) |
+| Ch05M1 | Le carnet du gardien | chapitre 5 | `CabinToday = 1` (chocolat de Steve pris aujourd'hui = entrée dans la cabane) | pierre 1 absente : le carnet est « posé dans ta cabane » |
+| Ch05M2 | Six pierres | `Ch05M1` | `SummitFound = 1` + attente 120 s | 6 pierres absentes : la pierre de Steve (site du sommet) |
 | Ch05M3 | Quelqu'un d'autre cherche | `Ch05M2` | scène 60 s | 6e pierre et scène « Les traces » absentes |
 | Ch05MA | Le chocolat d'altitude | chapitre 5 | objectif `OpenAltBar` | `BuildAltitudeBar` -> `OpenAltBar` |
 | Ch05MS | Les empreintes reviennent (secrète) | `Ch05M1` | `Night = 1` | nuits de Lueur et empreintes absentes : être là une nuit |
