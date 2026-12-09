@@ -116,6 +116,10 @@ local SequencePlayer = require(CinematicFolder:WaitForChild("SequencePlayer"))
 local StreamKeeper = require(CinematicFolder:WaitForChild("StreamKeeper"))
 local SummitScene = require(CinematicFolder:WaitForChild("SummitScene"))
 local VillageScene = require(CinematicFolder:WaitForChild("VillageScene"))
+local HeritagePlayer = require(CinematicFolder:WaitForChild("HeritagePlayer"))
+local HeritageRules = require(Utilities:WaitForChild("HeritageCinematicRules"))
+local HeritageConfig = require(Config:WaitForChild("HeritageCinematic"))
+local MusicProbe = require(CinematicFolder:WaitForChild("Heritage"):WaitForChild("MusicProbe"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
@@ -201,6 +205,18 @@ type SequencePlayback = {
 	markSeen: boolean,
 }
 local sequencePlaying: SequencePlayback? = nil
+
+-- « L'héritage d'Émile » (DEC-109) : lecteur à part (client/Cinematic/HeritagePlayer), horloge calée sur la musique.
+type HeritagePlayback = {
+	info: Info,
+	session: HeritagePlayer.Session?,
+	ack: boolean, -- accusé CinematicSeen (mesure seulement : le « déjà vu » est écrit par le serveur à la réparation)
+	finished: boolean,
+}
+local heritagePlaying: HeritagePlayback? = nil
+local heritageStarting = false
+local heritageResumeBlend: number? = nil
+local HERITAGE_STEP_NAME = "MET_CinematicHeritage"
 local lastEndedAt = -math.huge -- os.clock() de la fin de la dernière cinématique (écart de 60 s)
 local notebookPending = false
 local inBuildMode = false
@@ -572,7 +588,8 @@ local function finish(playback: Playback, skipped: boolean)
 	lastEndedAt = os.clock()
 	local seenId = playback.timeline.seenId
 	if seenId and playback.info.first then
-		Net.FireServer(Network.Names.CinematicSeen, seenId)
+		-- DEC-107 G / K : façon de finir (mesure seulement, TelemetryService).
+		Net.FireServer(Network.Names.CinematicSeen, seenId, if skipped then "Skipped" else "Finished")
 	end
 	local info = table.clone(playback.info)
 	info.skipped = skipped
@@ -647,7 +664,20 @@ local function step(_dt: number)
 end
 
 function CinematicController.IsPlaying(): boolean
-	return playing ~= nil or starting or sequencePlaying ~= nil or arrivalPlaying ~= nil
+	return playing ~= nil
+		or starting
+		or sequencePlaying ~= nil
+		or arrivalPlaying ~= nil
+		or heritagePlaying ~= nil
+		or heritageStarting
+end
+
+-- Durée du fondu de reprise du cycle jour / nuit demandée par la dernière cinématique (lue une fois par
+-- LightingController ; nil = sa durée habituelle).
+function CinematicController.TakeResumeBlend(): number?
+	local value = heritageResumeBlend
+	heritageResumeBlend = nil
+	return value
 end
 
 -- Secondes écoulées depuis la fin de la dernière cinématique (math.huge si aucune ; bulles de Léa, lot 3 du village).
@@ -656,6 +686,15 @@ function CinematicController.SecondsSinceLastEnded(): number
 end
 
 function CinematicController.Skip()
+	local heritage = heritagePlaying
+	if heritage then
+		-- Manette et clavier : maintenir (HeritagePlayer.Step) ; tactile : le bouton passe au premier appui.
+		local session = heritage.session
+		if session and InputController.GetDevice() == "Touch" then
+			HeritagePlayer.RequestSkip(session)
+		end
+		return
+	end
 	local sequence = sequencePlaying
 	if sequence then
 		local session = sequence.session
@@ -784,7 +823,8 @@ local function finishSequence(playback: SequencePlayback, skipped: boolean)
 	lastEndedAt = os.clock()
 	local seenId = playback.sequence.seenId
 	if seenId and (playback.info.first or playback.markSeen) then
-		Net.FireServer(Network.Names.CinematicSeen, seenId)
+		-- DEC-107 G / K : façon de finir (mesure seulement, TelemetryService).
+		Net.FireServer(Network.Names.CinematicSeen, seenId, if skipped then "Skipped" else "Finished")
 	end
 	if skipped then
 		SequencePlayer.FadeBack()
@@ -977,7 +1017,7 @@ function CinematicController.PlayMilestone(kind: Cinematics.Kind, onDone: (() ->
 			local sequence = CinematicShots.Sequences[kind]
 			local seenId = if sequence then sequence.seenId else nil
 			if markSeen and seenId then
-				Net.FireServer(Network.Names.CinematicSeen, seenId)
+				Net.FireServer(Network.Names.CinematicSeen, seenId, "Off")
 			end
 		else
 			local before = startedCount
@@ -1000,6 +1040,136 @@ function CinematicController.PlayMilestone(kind: Cinematics.Kind, onDone: (() ->
 			end
 		end
 	end)
+end
+
+-- ===== « L'héritage d'Émile » (DEC-108, DEC-109) =====
+
+export type HeritageOptions = {
+	skipAt: number?,
+	slowAudio: boolean?,
+	aspect: string?,
+	replay: boolean?, -- revoir depuis le journal : jamais d'accusé
+	short: boolean?,
+	debug: boolean?, -- lancement de débogage (Studio) : jamais d'accusé, réglage « désactivées » ignoré
+}
+
+local function finishHeritage(playback: HeritagePlayback)
+	if playback.finished then
+		return
+	end
+	playback.finished = true
+	RunService:UnbindFromRenderStep(HERITAGE_STEP_NAME)
+	local session = playback.session
+	local ending = if session then HeritagePlayer.Ending(session) else "Skipped"
+	InputController.SetContext("Cinematic", false)
+	InputController.ResetStates({ "SkipCinematic" })
+	BuildController.SetPaused(PAUSE_REASON, false)
+	heritagePlaying = nil
+	lastEndedAt = os.clock()
+	-- La lumière du jeu a été rendue sous le noir : le cycle jour / nuit reprend en fondu de 1 s (risque 4).
+	heritageResumeBlend = HeritageConfig.LightResumeSeconds
+	if playback.ack then
+		Net.FireServer(Network.Names.CinematicSeen, HeritageConfig.SeenId, ending)
+	end
+	local info = table.clone(playback.info)
+	info.skipped = ending == "Skipped"
+	CinematicController.Ended:Fire(info)
+end
+
+local function stepHeritage(dt: number)
+	local playback = heritagePlaying
+	local session = if playback then playback.session else nil
+	if playback == nil or session == nil or playback.finished then
+		return
+	end
+	local ok, status = pcall(HeritagePlayer.Step, session, dt)
+	if not ok then
+		warn(`[Heritage] {status}`)
+		pcall(HeritagePlayer.Abort, session)
+		finishHeritage(playback)
+	elseif status == "Done" then
+		finishHeritage(playback)
+	end
+end
+
+-- Préchargement (musique, gestes, décor) : appelé à l'étape 2 de la quête de la grande réparation (ProgressEvent
+-- « HeritagePrepare ») et au départ.
+function CinematicController.PrepareHeritage()
+	local world = worldContext()
+	local ctx = if world then sceneContext(HeritageConfig.SequenceId) else nil
+	HeritagePlayer.Prepare(ctx)
+end
+
+-- Joue « L'héritage d'Émile » (non bloquant). Attend au plus 10 s que le monde soit prêt et qu'aucune autre cinématique
+-- ne joue. Réglage « Cinématiques » : désactivées -> rien (sauf revoir et débogage) ; courtes -> plans 6 à 8.
+function CinematicController.PlayHeritage(options: HeritageOptions?): boolean
+	local raw = options or {}
+	if heritagePlaying ~= nil or heritageStarting then
+		return false
+	end
+	local replay = raw.replay == true
+	local debug = raw.debug == true
+	local setting = if SettingsController.IsLoaded() then SettingsController.Get().cinematics else 0
+	if setting == 2 and not replay and not debug then
+		print("[Heritage] réglage « Cinématiques : désactivées » : pas de cinématique")
+		return false
+	end
+	heritageStarting = true
+	task.spawn(function()
+		local ready = waitFor(function()
+			return milestoneWorldReady()
+				and playing == nil
+				and not starting
+				and sequencePlaying == nil
+				and arrivalPlaying == nil
+		end, 10)
+		local ctx = if ready then sceneContext(HeritageConfig.SequenceId) else nil
+		if ctx == nil then
+			heritageStarting = false
+			warn("[Heritage] non jouée : monde pas prêt ou autre cinématique en cours après 10 s")
+			return
+		end
+		local parsed = HeritageRules.ParseOptions(raw, HeritageConfig.Aspects)
+		parsed.short = parsed.short or (setting == 1 and not debug and not replay)
+		local playback: HeritagePlayback = {
+			info = { id = "Heritage", short = parsed.short, reduced = ctx.reduced, first = false, skipped = false },
+			session = nil,
+			ack = not replay and not debug,
+			finished = false,
+		}
+		heritagePlaying = playback
+		heritageStarting = false
+		local ok, result = pcall(HeritagePlayer.Begin, ctx, parsed, InputController.GetDevice(), function()
+			BuildController.SetPaused(PAUSE_REASON, true)
+			Feedback.SetSuppressed(true)
+		end)
+		if not ok then
+			warn(`[Heritage] préparation impossible : {result}`)
+			heritagePlaying = nil
+			Feedback.SetSuppressed(false)
+			BuildController.SetPaused(PAUSE_REASON, false)
+			return
+		end
+		playback.session = result
+		local button = SequencePlayer.SkipButton()
+		if button and not skipButtonBound then
+			skipButtonBound = true
+			button.Activated:Connect(function()
+				CinematicController.Skip()
+			end)
+			InputController.BindUIButton("SkipCinematic", button)
+		end
+		InputController.ResetStates({ "SkipCinematic" })
+		InputController.SetContext("Cinematic", true)
+		CinematicController.Started:Fire(table.clone(playback.info))
+		RunService:BindToRenderStep(HERITAGE_STEP_NAME, Enum.RenderPriority.Camera.Value + 2, stepHeritage)
+	end)
+	return true
+end
+
+-- Revoir depuis le journal (souvenir « L'héritage d'Émile », risque 9) : même lecteur, station telle qu'elle est.
+function CinematicController.ReplayHeritage(): boolean
+	return CinematicController.PlayHeritage({ replay = true })
 end
 
 function CinematicController.SetNotebookSpotsProvider(provider: (() -> { { NotebookScene.Spot } })?)
@@ -1137,7 +1307,7 @@ local function playFirstArrival(refs: ValleyRefs, planId: string?, short: boolea
 	if planId == nil then
 		-- Désactivées : l'arrivée du premier lancement est considérée comme vue (pas de rattrapage plus tard) ; v2 :
 		-- fondu depuis le noir sur l'avatar tourné vers la 1re plaque + bannière « Une lettre d'Émile ».
-		Net.FireServer(Network.Names.CinematicSeen, "Arrival")
+		Net.FireServer(Network.Names.CinematicSeen, "Arrival", "Off")
 		playDisabled("Opening")
 		ArrivalScreen.HideCover()
 		return
@@ -1254,8 +1424,30 @@ function CinematicController.Start()
 	end)
 	-- Carnet d'Émile : achat de la plaque du carnet (PadService -> ProgressEvent existant, aucune Remote ajoutée).
 	local okEvent, errEvent = pcall(Net.OnClientEvent, Network.Names.ProgressEvent, function(payload: unknown)
-		if typeof(payload) == "table" and (payload :: any).kind == "FreeBuildUnlocked" then
+		if typeof(payload) ~= "table" then
+			return
+		end
+		local kind = (payload :: any).kind
+		if kind == "FreeBuildUnlocked" then
 			requestNotebook(false)
+		elseif kind == "HeritagePrepare" then
+			CinematicController.PrepareHeritage()
+		elseif kind == "HeritageCinematic" then
+			-- Options de débogage (skipAt, slowAudio, aspect) : lues en Studio seulement.
+			local sent = (payload :: any).heritage
+			local options: HeritageOptions = {}
+			if RunService:IsStudio() and typeof(sent) == "table" then
+				options = {
+					skipAt = sent.skipAt,
+					slowAudio = sent.slowAudio,
+					aspect = sent.aspect,
+					short = sent.short,
+					debug = sent.debug == true,
+				}
+			end
+			CinematicController.PlayHeritage(options)
+		elseif kind == "HeritageProbe" and RunService:IsStudio() then
+			task.spawn(MusicProbe.Run)
 		end
 	end)
 	if not okEvent then
@@ -1269,6 +1461,15 @@ function CinematicController.Start()
 				return
 			end
 			player:SetAttribute(DEBUG_ATTRIBUTE, nil)
+			if wanted == "Heritage" or wanted == "HeritageShort" then
+				if not CinematicController.PlayHeritage({ debug = true, short = wanted == "HeritageShort" }) then
+					warn("[Heritage] débogage : refusée (une cinématique joue déjà ?)")
+				end
+				return
+			elseif wanted == "HeritageProbe" then
+				task.spawn(MusicProbe.Run)
+				return
+			end
 			if wanted == "OpeningOff" then
 				playDisabled("Opening")
 			elseif wanted == "NotebookOff" then

@@ -78,6 +78,7 @@ local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 local StationService = require(script.Parent.StationService)
+local TelemetryService = require(script.Parent.TelemetryService)
 local UpgradeService = require(script.Parent.UpgradeService)
 local V1Service = require(script.Parent.V1Service)
 local ValleyService = require(script.Parent.ValleyService)
@@ -795,7 +796,13 @@ end
 local function payVip(player: Player, session: Session, data: any): number
 	-- Relecture QA MA6 : plafond du palier pour un profil v18 (courbe B), garde-fou actuel sinon.
 	local cents = SummitRules.VipPayout(session.vipSamples, RenownTier.OfflineRefCap(data))
-	if cents > 0 and not EconomyService.Credit(player, cents, "Customer") then
+	-- DEC-107 G (mesure seulement) : SKU annoncé avant le crédit, montant réellement crédité (relecture QA AN-02, m1).
+	if
+		cents > 0
+		and not TelemetryService.WithCustomerNote(player, { sku = "Customer:SummitVip" }, function()
+			return EconomyService.Credit(player, cents, "Customer")
+		end)
+	then
 		cents = 0
 	end
 	placeVipGuest(session, data.gc)

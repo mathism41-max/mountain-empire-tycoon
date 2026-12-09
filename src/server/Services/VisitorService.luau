@@ -59,6 +59,9 @@
 --   VisitorService.GetDomain(player): DomainState?              -- lot 2 : domaine de la dernière seconde (MET_Debug "Domain")
 --   VisitorService.ServeTicket(player): number?                 -- refonte B2 : le joueur encaisse le 1er client (CounterService)
 --   VisitorService.GetCounterView(player): CounterView?         -- refonte B2 : file du guichet (attributs du comptoir)
+--   VisitorService.GetLiveVisitors(owner): ({ SnapshotVisitor }?, number, number) -- coffres v7 : visiteurs de la
+--     station telle qu'envoyée aux clients (VisitorRules.SnapshotVisitors), accélération et secondes depuis le dernier
+--     pas (VisitorHitService : boules qui touchent un visiteur). nil : station fermée ou absente.
 --   VisitorService.GroupArrived : Signal<(Player, string)>  -- arbre v2 : groupe arrivé (véhicule animé, SkillVisualService)
 -- - Refonte B2 (DEC-042, DEC-046, DEC-047 ; §8 novodecies) : MODE GUICHET (env.counter) pour toutes les stations.
 --   Le client paie au guichet (forfait + location éventuelle, × Fête) : encaissé par le JOUEUR (ServeTicket, crédit
@@ -97,6 +100,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
 local AlphaTypes = require(Shared.Types.Alpha)
+local AnalyticsRules = require(Shared.Utilities.AnalyticsRules)
 local BeautyRules = require(Shared.Utilities.BeautyRules)
 local DomainRules = require(Shared.Utilities.DomainRules)
 local Economy = require(Shared.Config.Economy)
@@ -123,6 +127,7 @@ local UpgradeRules = require(Shared.Utilities.UpgradeRules)
 local BeautyService = require(script.Parent.BeautyService)
 local BoostService = require(script.Parent.BoostService)
 local CrewService = require(script.Parent.CrewService)
+local CustomerSpend = require(script.Parent.CustomerSpend)
 local ProgressService = require(script.Parent.ProgressService)
 local UpgradeService = require(script.Parent.UpgradeService)
 local V1Service = require(script.Parent.V1Service)
@@ -137,6 +142,7 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 local SignatureService = require(script.Parent.SignatureService)
 local SlopeService = require(script.Parent.SlopeService)
 local StationService = require(script.Parent.StationService)
+local TelemetryService = require(script.Parent.TelemetryService)
 local ValleyService = require(script.Parent.ValleyService)
 local VillageService = require(script.Parent.VillageService)
 
@@ -316,6 +322,7 @@ local sims: { [Player]: Sim } = {}
 local anomalies: { [string]: number } = {}
 local warned: { [string]: boolean } = {}
 local timeScale = 1
+local lastTickAt = os.clock() -- coffres v7 : heure du dernier pas (extrapolation des trajets, GetLiveVisitors)
 
 local function countAnomaly(kind: string, player: Player, message: string)
 	anomalies[kind] = (anomalies[kind] or 0) + 1
@@ -512,12 +519,15 @@ end
 -- Courbe B (DEC-093, ARGENT §17 ; D11 : l'argent vient toujours des clients servis) : recette client × facteur de
 -- recette du profil (renommée du palier × affluence × après-chalet : chaque skieur visible représente un groupe de
 -- clients). Profil v17 : montant inchangé. Entier, arrondi en dessous, borné au plafond du solde.
+-- Coffres v7 et soirs (DEC-101, DEC-105) : × CustomerSpend.Factor (radio, affiche, soir ; 1 drapeaux éteints). C'est
+-- de la recette client (raison "Customer"), jamais une prime : BonusCap n'est pas touché, le taux d'arrivée non plus.
 local function renownRevenue(player: Player, cents: number): number
 	local factor = EconomyService.GetRenownFactor(player)
-	if factor == nil or cents <= 0 then
+	local spend = CustomerSpend.Factor(player)
+	if (factor == nil and spend == 1) or cents <= 0 then
 		return cents
 	end
-	return math.floor(math.min(cents * factor, Limits.MaxCents))
+	return math.floor(math.min(cents * (factor or 1) * spend, Limits.MaxCents))
 end
 
 local function publishAttributes(sim: Sim)
@@ -564,6 +574,7 @@ local function publishAttributes(sim: Sim)
 	-- (largeCredit, borne MA5) ; nil pour un profil v17 : formule d'avant.
 	local renownFactor = EconomyService.GetRenownFactor(player)
 	local playerLevel = ProgressService.GetLevel(player) or 1
+	local permanentSpend = CustomerSpend.Permanent(player)
 	EconomyService.SetEarnRateThreshold(
 		player,
 		EconomyRules.EarnRateThresholdCents({
@@ -574,8 +585,10 @@ local function publishAttributes(sim: Sim)
 			rush = SignatureService.IsLeverActive(player),
 			bus = ProgressService.HasRule(player, "EmileBus"),
 			renownFactor = renownFactor,
+			permanentFactor = permanentSpend,
+			tempFactor = CustomerSpend.Temporary(player),
 		}),
-		if renownFactor then EconomyRules.RenownReferenceCents(playerLevel, renownFactor) else nil
+		if renownFactor then EconomyRules.RenownReferenceCents(playerLevel, renownFactor) * permanentSpend else nil
 	)
 	player:SetAttribute(PATTR.SkiersPresent, if sim.running then VisitorRules.Present(state) else 0)
 	-- DEC-087 : recette des paliers de beauté par lieu, centimes par minute (5 dernières minutes ; affichage seulement).
@@ -779,8 +792,19 @@ local function tickSim(sim: Sim, steps: number, realSecond: boolean?): StepRepor
 	-- DEC-087 : recette des paliers de beauté (affichage « ≈ +x €/min », déjà comprise dans report.earned).
 	BeautyRules.EarnAdd(sim.beautyEarn, report.beautyCents, os.clock())
 	-- 2. Recettes des clients : un seul crédit pour la seconde (courbe B : × facteur de recette, renownRevenue).
+	-- DEC-107 G : recettes par type de bâtiment (mesure seulement) : répartition annoncée AVANT le crédit, appliquée au
+	-- montant réellement crédité (écrêtage au plafond compris ; relecture QA AN-02, m1).
 	local earned = renownRevenue(player, report.earned)
-	if earned > 0 and not EconomyService.Credit(player, earned, "Customer") then
+	if
+		earned > 0
+		and not TelemetryService.WithCustomerNote(
+			player,
+			{ parts = AnalyticsRules.ReportParts(report :: any) },
+			function()
+				return EconomyService.Credit(player, earned, "Customer")
+			end
+		)
+	then
 		countAnomaly("creditRefused", player, `recette de {Format.Money(earned)} refusée (plafond ?)`)
 	end
 	-- DEC-085 (spec §8.1, « mesurer d'abord ») : recette perdue pendant un damage (remontées arrêtées), mesure seule.
@@ -883,6 +907,7 @@ local function replicate()
 end
 
 local function tickAll()
+	lastTickAt = os.clock()
 	for player, sim in sims do
 		local ok, err = pcall(tickSim, sim, timeScale, true)
 		if not ok then
@@ -1186,7 +1211,12 @@ function VisitorService.ServeTicket(player: Player): number?
 	sim.rentals += report.rentals
 	BeautyRules.EarnAdd(sim.beautyEarn, report.beautyCents, os.clock()) -- DEC-087 (affichage)
 	local cashed = renownRevenue(player, paid)
-	if cashed > 0 and not EconomyService.Credit(player, cashed, "Customer") then
+	if
+		cashed > 0
+		and not TelemetryService.WithCustomerNote(player, { sku = "Customer:ServedByHand" }, function() -- DEC-107 G
+			return EconomyService.Credit(player, cashed, "Customer")
+		end)
+	then
 		countAnomaly("creditRefused", player, `encaissement de {Format.Money(cashed)} refusé (plafond ?)`)
 	end
 	announceSmallSales(sim, report)
@@ -1211,6 +1241,16 @@ function VisitorService.GetCounterView(player: Player): CounterView?
 		patience = counter.patienceSeconds,
 		staffCount = CrewRules.StaffCount(crew.Tickets),
 	}
+end
+
+-- Coffres v7 (VisitorHitService) : visiteurs de la station de `owner` tels qu'envoyés aux clients, accélération et
+-- secondes depuis le dernier pas. Lecture seule (liste neuve) ; nil si la station est fermée ou absente.
+function VisitorService.GetLiveVisitors(owner: Player): ({ VisitorTypes.SnapshotVisitor }?, number, number)
+	local sim = sims[owner]
+	if sim == nil or not sim.running then
+		return nil, 0, 0
+	end
+	return VisitorRules.SnapshotVisitors(sim.state, sim.env), timeScale, os.clock() - lastTickAt
 end
 
 function VisitorService.GetAnomalies(): { [string]: number }

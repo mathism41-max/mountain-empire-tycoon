@@ -144,6 +144,7 @@ export type ActionError =
 	| "Busy"
 	| "Daytime" -- dameuse : elle ne sort que la nuit (GroomerRules.CanStartIn, 2026-12-08)
 	| "Unavailable"
+	| "RegionRestricted" -- DEC-107 E : achat de coffre en € refusé (PolicyService, Services/RegionPolicyService)
 	-- Refonte (Types/Refonte, B2) :
 	| "Phase" -- action d'une autre phase (bouton au sol après le carnet d'Émile, arbre pendant le Réveil)
 	| "Owned" -- déjà acheté (bouton, embauche, compétence)
@@ -156,6 +157,14 @@ export type ActionError =
 	| "SpotTaken" -- emplacement déjà occupé par un objet vivant
 	| "OnSpot" -- décor refusé sur un emplacement (libre ou pris, + 1 m)
 	| "OnAlley" -- décor refusé sur une allée des skieurs
+	-- Modèles de station (DEC-098, Types/StationModels.ModelRefusal ; textes : Strings.BuildMenu.Refusals) :
+	| "Current" -- modèle déjà adopté, ou objet déjà posé sur cet emplacement
+	| "Cooldown" -- 1 changement de modèle / 20 s
+	| "Grooming" -- dameuse en route : pas de changement de modèle
+	| "Race" -- descente chronométrée en cours
+	| "Collaborator" -- réservé (station d'un autre joueur) : jamais renvoyé tant que les collaborateurs n'existent pas
+	| "NotOwned" -- objet de la Collection non possédé
+	| "WrongType" -- objet d'un autre type que l'emplacement
 
 -- Métriques calculées par le serveur (jamais sauvegardées, jamais acceptées du client) : Utilities/SlopeRules
 -- (SlopeMetrics) et Utilities/LiftRules (LiftMetrics), jalon 4.

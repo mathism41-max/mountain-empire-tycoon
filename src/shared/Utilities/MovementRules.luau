@@ -186,4 +186,17 @@ function MovementRules.IsValidEarlySpeedRequest(...: unknown): boolean
 	return select("#", ...) == 1 and typeof((...)) == "boolean"
 end
 
+-- ===== Coffres v7 : thermos de vitesse (COFFRES_V7 §5.2) =====
+-- Vitesse avec le thermos : `plain` = vitesse SANS boost (marche, course ou plafond des skis), `boosted` = vitesse
+-- retenue (boost Vitesse, x2 du début, admin compris), `bonus` = fraction du thermos (0,10), bornée à `capPct` %
+-- (ItemCapabilities.WalkCapPct / RideCapPct : +50 %). Le x2 ne se cumule pas : le plus fort s'applique. Bonus nul,
+-- négatif, NaN ou infini : `boosted` inchangée. En course, l'appelant passe 0 (ItemsV7Service.SpeedBonus).
+function MovementRules.PotionSpeed(plain: number, boosted: number, bonus: number, capPct: number): number
+	if typeof(bonus) ~= "number" or bonus ~= bonus or bonus <= 0 or bonus == math.huge then
+		return boosted
+	end
+	local cap = math.clamp(if capPct == capPct then capPct else 0, 0, 100) / 100
+	return math.max(boosted, plain * (1 + math.min(bonus, cap)))
+end
+
 return table.freeze(MovementRules)

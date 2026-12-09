@@ -33,6 +33,7 @@ local World = require(Shared.Config.World)
 
 local BeautyService = require(script.Parent.BeautyService)
 local ConstructionService = require(script.Parent.ConstructionService)
+local LiftService = require(script.Parent.LiftService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local UpgradeService = require(script.Parent.UpgradeService)
 local ValleyService = require(script.Parent.ValleyService)
@@ -113,7 +114,11 @@ function LookService.Pin(player: Player, key: string?): boolean
 end
 
 local function refresh(player: Player, id: number)
-	local ok, err = pcall(ConstructionService.RefreshLook, player, id)
+	-- DEC-099 : une remontée (télésiège, kit du lot H) est refaite par LiftService ; un bâtiment par ConstructionService.
+	local refreshLook = if LiftService.GetModel(player, id)
+		then LiftService.RefreshLook
+		else ConstructionService.RefreshLook
+	local ok, err = pcall(refreshLook, player, id)
 	if not ok then
 		warn(`[Look] Modèle non refait ({player.UserId}, #{id}) : {err}`)
 	end

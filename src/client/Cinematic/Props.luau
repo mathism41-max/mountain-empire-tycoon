@@ -35,6 +35,18 @@ local ASSETS: { [string]: string } = table.freeze({
 	StreetLamp = "Props/MET_Prop_OldStreetLamp",
 	HangingSeat = "Lift/MET_Lift_ChairSeat_A",
 	Coin = "Props/MET_Prop_Coin",
+	-- « L'héritage d'Émile » (import du 2026-12-09, docs/reports/import-heritage-cine-2026-12-09.md) : rigs R15
+	-- (HumanoidRootPart + Humanoid + Animator, 15 Motor6D, pivot au sol entre les pieds, face -Z) et accessoires (Part
+	-- `Markers` et ses Attachments ; versions neuve et rouillée au même pivot).
+	EmileOld = "Characters/MET_Char_EmileOld_R15",
+	EmileYoung = "Characters/MET_Char_EmileYoung_R15",
+	ChildPerche = "Characters/MET_Char_ChildPerche_R15",
+	PulleyNew = "Cinematic/MET_Cine_Pulley_New",
+	PulleyRusty = "Cinematic/MET_Cine_Pulley_Rusty",
+	LeverNew = "Cinematic/MET_Cine_Lever_New",
+	LeverRusty = "Cinematic/MET_Cine_Lever_Rusty",
+	ChaletWindow = "Cinematic/MET_Cine_ChaletWindow_Lit",
+	Perche = "Cinematic/MET_Cine_Perche_New",
 })
 
 local COLORS = table.freeze({

@@ -35,9 +35,19 @@
 --   figurants visibles prend l'allure de l'inspecteur : modèle Characters/MET_NPC_Inspector_A recoloré (manteau
 --   #2B3A55, chapeau #1B2A4E, écharpe) s'il est importé ; sinon REPLI : son corps habituel (Art ou blocs) aux couleurs
 --   de l'inspecteur, avec un carnet rouge à la main gauche (couleurs rendues après la visite).
+-- - DEC-099 (routines animées, Utilities/VisitorMotion) : file du télésiège par rangées de 4 sous les places, tournée
+--   vers la ligne ; montée ASSISE sur un siège du télésiège animé (ChairLiftController : siège le plus proche de
+--   l'avancement du visiteur, gardé ensuite, place libre ni joueur ni autre figurant ; jambes à l'équerre), attente à
+--   la ligne avant le passage du siège et à côté de la gare amont après l'arrivée ; descente en virages en S avec
+--   inclinaison ; piétinement dans les files et en terrasse ; gorgée au café. Détail par distance : gestes à moins de
+--   VisitorMotion.GestureStuds de la caméra, figurant rangé au-delà de HideStuds. Sans ligne animée : ancien trajet.
 -- - 2026-12-09 (« la nuit, on traverse encore les PNJ ») : les figurants au sol s'écartent devant chaque dameuse en
 --   route (GroomerController.GetObstacles, GroomerRules.YieldOffset), puis reprennent leur place ; diagnostics
 --   GroomerController.NoteNpc (écartés, entrés dans l'emprise).
+-- - Coffres v7 (COFFRES_V7 §8, Features.ItemsV7) : réplique d'un visiteur touché par une boule (Remote ToClient
+--   VisitorReply, décidée par Services/VisitorHitService) : bulle prioritaire ReplySeconds s, petit sursaut du corps
+--   (coupé avec « réduire les mouvements ») et pièce « +0,40 € » pour le lanceur seulement. Textes : Strings.TipReplies
+--   de ui-ux s'il existe, sinon textes PROVISOIRES ci-dessous (TIP_REPLY_FALLBACK).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -50,26 +60,29 @@ local Types = Shared:WaitForChild("Types")
 local Utilities = Shared:WaitForChild("Utilities")
 local BuildGeometry = require(Utilities:WaitForChild("BuildGeometry"))
 local BuildingModels = require(Utilities:WaitForChild("BuildingModels"))
-local Buildings = require(Config:WaitForChild("Buildings"))
+local ChairCycle = require(Utilities:WaitForChild("ChairCycle"))
+local ChairLift = require(Config:WaitForChild("ChairLift"))
 local Characters = require(Config:WaitForChild("Characters"))
 local CharacterLooks = require(Utilities:WaitForChild("CharacterLooks"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
-local DomainRules = require(Utilities:WaitForChild("DomainRules"))
 local Economy = require(Config:WaitForChild("Economy"))
 local Format = require(Utilities:WaitForChild("Format"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Types:WaitForChild("Network"))
 local VisitorCodec = require(Utilities:WaitForChild("VisitorCodec"))
+local VisitorHitRules = require(Utilities:WaitForChild("VisitorHitRules"))
+local VisitorMotion = require(Utilities:WaitForChild("VisitorMotion"))
+local VisitorPlaces = require(Utilities:WaitForChild("VisitorPlaces"))
 local VisitorRules = require(Utilities:WaitForChild("VisitorRules"))
 local VisitorTypes = require(Types:WaitForChild("Visitor"))
-local AlphaTypes = require(Types:WaitForChild("Alpha"))
 local World = require(Config:WaitForChild("World"))
-local ValleyTemplate = require(Config:WaitForChild("ValleyTemplate"))
 
 local GroomerRules = require(Utilities:WaitForChild("GroomerRules"))
 
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
+local ChairLiftController = require(script.Parent:WaitForChild("ChairLiftController"))
+local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 local GroomerController = require(script.Parent:WaitForChild("GroomerController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 
@@ -101,6 +114,10 @@ type Geometry = {
 	-- de l'inspecteur utilisable (importé, visiteurs modélisés).
 	guideVisit: boolean,
 	inspectorModel: boolean,
+	-- DEC-099 : propriétaire de la vallée (télésiège animé de SA station, ChairLiftController.FindLine).
+	ownerUserId: number,
+	-- 2026-12-09 : lieux partagés avec le serveur (Utilities/VisitorPlaces) ; champs ci-dessus copiés de places.
+	places: VisitorPlaces.Places,
 }
 
 -- Jambe d'un modèle de l'Art : soudure à la racine, balancée autour de la hanche (haut de la boîte de la jambe).
@@ -118,6 +135,7 @@ type Body = {
 	gearShown: boolean,
 	legs: { Leg },
 	legAngle: number,
+	legSit: number, -- DEC-099 : jambes tournées vers l'avant (assis sur le télésiège), rad
 	jacket: BasePart?, -- recolorés par visiteur (modèles de l'Art)
 	hat: BasePart?,
 	skis: BasePart?,
@@ -128,7 +146,12 @@ type Body = {
 	notebook: Part?,
 	bubble: BillboardGui,
 	bubbleText: TextLabel,
+	-- DEC-103 : bras qui salue dans la file (manche + moufle, caché hors du geste ; les modèles P9 n'ont pas de bras
+	-- séparés). Soudure réglée à l'épaule droite (repère de la racine).
+	wave: WaveArm?,
 }
+
+type WaveArm = { arm: BasePart, mitten: BasePart, weld: Weld, shoulder: CFrame, shown: boolean, angle: number }
 
 type Figure = {
 	block: Body, -- corps en blocs de ce figurant (toujours prêt)
@@ -140,14 +163,16 @@ type Figure = {
 	-- 2026-12-09 : écart devant une dameuse (côté gardé tant qu'il s'écarte) ; dans son emprise (diagnostic).
 	yieldSide: number?,
 	inside: boolean,
+	-- DEC-099 : siège k et place 1..4 du télésiège animé tenus par ce figurant pendant la montée du visiteur chairFor.
+	chairSeat: number?,
+	chairPlace: number?,
+	chairFor: number?,
+	hiddenFar: boolean, -- rangé parce que trop loin de la caméra (VisitorMotion.HideStuds)
 }
 
 type Coin = { part: Part, gui: BillboardGui, label: TextLabel, startedAt: number, base: Vector3, active: boolean }
 
 local S = VisitorTypes.Stages
-local SATTR = ClientContract.SlopeAttributes
-local LATTR = ClientContract.LiftAttributes
-local BATTR = ClientContract.BuildingAttributes
 local VATTR = ClientContract.ValleyAttributes
 
 local FOLDER_NAME = "MET_Visitors"
@@ -157,7 +182,6 @@ local COIN_POOL = 8
 local COIN_SECONDS = 1.8
 local SNAP_DISTANCE = 60
 local FOLLOW_RATE = 8
-local QUEUE_SPACING = 2.4
 local GROUND_CACHE_MAX = 4000
 local JACKETS = {
 	Color3.fromHex("C8282E"),
@@ -181,6 +205,18 @@ local INSPECTOR = Characters.Inspector
 local NOTEBOOK_SIZE = Vector3.new(0.7, 0.9, 0.2)
 local NOTEBOOK_AT = CFrame.new(-0.95, 2.5, -0.55)
 
+-- Coffres v7 : répliques d'un visiteur touché (clés TipService.ReplyKeys) ; textes PROVISOIRES tant que ui-ux n'a pas
+-- ajouté Strings.TipReplies (textes définitifs : narrative-designer).
+local TIP_REPLY_FALLBACK: { [string]: string } = {
+	["Tip.Reply.Tip"] = "Bien visé ! Tenez, pour la peine.",
+	["Tip.Reply.NoTip"] = "Hé ! Ça pique, cette neige !",
+	["Tip.Reply.Evening"] = "Quel soir magnifique… Tenez !",
+}
+local FLINCH_SECONDS = 0.45 -- sursaut du visiteur touché
+local FLINCH_ANGLE = math.rad(12)
+
+type TipReply = { text: string, untilClock: number, startedAt: number, cents: number, coinShown: boolean }
+
 local VisitorController = {}
 
 local folder: Folder? = nil
@@ -192,6 +228,7 @@ local snapshot: Snapshot? = nil
 local inspectorId: number? = nil -- lot V1-G : visiteur qui a l'allure de l'inspecteur pendant une visite du Guide
 local receivedAt = 0
 local geometry: Geometry? = nil
+local replies: { [number]: TipReply } = {} -- coffres v7 : répliques en cours, par identifiant de visiteur
 local shown: { [number]: boolean } = {}
 local groundCache: { [number]: number } = {}
 local groundCacheSize = 0
@@ -228,6 +265,50 @@ local function weldTo(root: Part, part: BasePart, offset: CFrame)
 	weld.Part0 = root
 	weld.Part1 = part
 	weld.Parent = part
+end
+
+-- DEC-103 : bras qui salue (manche + moufle) soudé à l'épaule droite `shoulderPivot` (repère du pivot du corps), caché.
+local WAVE_ARM_LENGTH = 1.5
+local MITTEN_COLOR = Color3.fromHex("2A2F3A")
+
+local function newWaveArm(model: Model, root: BasePart, rootOffset: CFrame, shoulderPivot: Vector3): WaveArm
+	local arm = newPart("WaveArm", Vector3.new(0.42, WAVE_ARM_LENGTH, 0.42), MITTEN_COLOR, model)
+	arm.Transparency = 1
+	local mitten = newPart("WaveMitten", Vector3.new(0.5, 0.5, 0.5), MITTEN_COLOR, model, Enum.PartType.Ball)
+	mitten.Transparency = 1
+	local shoulder = rootOffset:Inverse() * CFrame.new(shoulderPivot)
+	local weld = Instance.new("Weld")
+	weld.Part0 = root
+	weld.Part1 = arm
+	weld.C0 = shoulder * CFrame.new(0, -WAVE_ARM_LENGTH / 2, 0)
+	arm.CFrame = root.CFrame * weld.C0
+	weld.Parent = arm
+	mitten.CFrame = arm.CFrame * CFrame.new(0, -WAVE_ARM_LENGTH / 2 - 0.15, 0)
+	local hold = Instance.new("WeldConstraint")
+	hold.Part0 = arm
+	hold.Part1 = mitten
+	hold.Parent = mitten
+	return { arm = arm, mitten = mitten, weld = weld, shoulder = shoulder, shown = false, angle = 0 }
+end
+
+-- Montre le bras levé à `angle` (rad, autour de l'axe avant à l'épaule), ou le cache. N'écrit que ce qui change.
+local function setWave(body: Body, shown: boolean, angle: number, color: Color3?)
+	local wave = body.wave
+	if wave == nil or (not shown and not wave.shown) then
+		return
+	end
+	if wave.shown ~= shown then
+		wave.shown = shown
+		wave.arm.Transparency = if shown then 0 else 1
+		wave.mitten.Transparency = if shown then 0 else 1
+		if shown and color then
+			wave.arm.Color = color
+		end
+	end
+	if shown and math.abs(wave.angle - angle) > 0.01 then
+		wave.angle = angle
+		wave.weld.C0 = wave.shoulder * CFrame.Angles(0, 0, angle) * CFrame.new(0, -WAVE_ARM_LENGTH / 2, 0)
+	end
 end
 
 local function newBubble(model: Model, adornee: BasePart, offsetY: number): (BillboardGui, TextLabel)
@@ -280,6 +361,8 @@ local function newBlockBody(index: number): Body
 	end
 	local bubble, text = newBubble(model, head, 4.2)
 	model.PrimaryPart = root
+	local wave =
+		newWaveArm(model, root, CFrame.new(0, BLOCK_ROOT_HEIGHT, 0), Vector3.new(0.9, BLOCK_ROOT_HEIGHT + 0.8, 0))
 	-- Créé rangé (hors du Workspace) : showFigure le sort à sa première attribution. Les soudures gardent les
 	-- décalages posés par weldTo.
 	return {
@@ -292,6 +375,7 @@ local function newBlockBody(index: number): Body
 		gearShown = true,
 		legs = {},
 		legAngle = 0,
+		legSit = 0,
 		jacket = nil,
 		hat = nil,
 		skis = nil,
@@ -301,6 +385,7 @@ local function newBlockBody(index: number): Body
 		notebook = nil,
 		bubble = bubble,
 		bubbleText = text,
+		wave = wave,
 	}
 end
 
@@ -341,6 +426,8 @@ local function newArtBody(path: string): Body?
 	local gear: { BasePart } = {}
 	local legs: { Leg } = {}
 	local top = 0
+	local jacketHigh: Vector3? = nil
+	local jacketLow: Vector3? = nil
 	for _, descendant in model:GetDescendants() do
 		if not descendant:IsA("BasePart") then
 			continue
@@ -352,6 +439,9 @@ local function newArtBody(path: string): Body?
 		part.CastShadow = false
 		local low, high = boundsIn(pivot, part)
 		top = math.max(top, high.Y)
+		if part.Name == "Jacket" then
+			jacketLow, jacketHigh = low, high
+		end
 		if part.Name == "Skis" or part.Name == "Poles" then
 			table.insert(gear, part)
 		end
@@ -382,6 +472,11 @@ local function newArtBody(path: string): Body?
 	local jacket = model:FindFirstChild("Jacket")
 	local skis = model:FindFirstChild("Skis")
 	local bubble, text = newBubble(model, root, top - rootOffset.Position.Y + BUBBLE_ABOVE_TOP)
+	-- DEC-103 : épaule droite = haut de la veste, côté +X (droite du visiteur, face -Z) ; repli sous la tête.
+	local shoulder = if jacketLow and jacketHigh
+		then Vector3.new(jacketHigh.X - 0.2, jacketHigh.Y - 0.3, (jacketLow.Z + jacketHigh.Z) / 2)
+		else Vector3.new(0.75, top - 1.4, 0)
+	local wave = newWaveArm(model, root, rootOffset, shoulder)
 	model.Name = `Visitor_{model:GetAttribute("Archetype") or "Art"}`
 	model.PrimaryPart = root
 	return {
@@ -394,6 +489,7 @@ local function newArtBody(path: string): Body?
 		gearShown = true,
 		legs = legs,
 		legAngle = 0,
+		legSit = 0,
 		jacket = if jacket and jacket:IsA("BasePart") then jacket :: BasePart else nil,
 		hat = if hat and hat:IsA("BasePart") then hat :: BasePart else nil,
 		skis = if skis and skis:IsA("BasePart") then skis :: BasePart else nil,
@@ -403,6 +499,7 @@ local function newArtBody(path: string): Body?
 		notebook = nil,
 		bubble = bubble,
 		bubbleText = text,
+		wave = wave,
 	}
 end
 
@@ -439,6 +536,10 @@ local function newFigure(index: number): Figure
 		stride = 0,
 		yieldSide = nil,
 		inside = false,
+		chairSeat = nil,
+		chairPlace = nil,
+		chairFor = nil,
+		hiddenFar = false,
 	}
 end
 
@@ -514,6 +615,7 @@ end
 local function parkFigure(figure: Figure)
 	local body = figure.body
 	setInspectorLook(body, false)
+	setWave(body, false, 0)
 	body.bubble.Enabled = false
 	body.model.Parent = nil
 	if body ~= figure.block then
@@ -570,7 +672,7 @@ local function paintFor(body: Body, id: number)
 end
 
 -- Pose le corps : pivot au sol (abaissé de la semelle à pied), skis et bâtons masqués à pied, jambes balancées.
-local function poseBody(body: Body, pivot: CFrame, onSkis: boolean, legAngle: number)
+local function poseBody(body: Body, pivot: CFrame, onSkis: boolean, legAngle: number, sit: number?)
 	local ground = if onSkis then pivot else pivot * CFrame.new(0, -body.sole, 0)
 	body.root.CFrame = ground * body.rootOffset
 	if body.gearShown ~= onSkis then
@@ -579,10 +681,12 @@ local function poseBody(body: Body, pivot: CFrame, onSkis: boolean, legAngle: nu
 			part.Transparency = if onSkis then 0 else 1
 		end
 	end
-	if math.abs(body.legAngle - legAngle) > 0.002 then
+	local sitAngle = sit or 0
+	if math.abs(body.legAngle - legAngle) > 0.002 or math.abs(body.legSit - sitAngle) > 0.002 then
 		body.legAngle = legAngle
+		body.legSit = sitAngle
 		for _, leg in body.legs do
-			leg.weld.C0 = leg.before * CFrame.Angles(legAngle * leg.sign, 0, 0) * leg.after
+			leg.weld.C0 = leg.before * CFrame.Angles(legAngle * leg.sign + sitAngle, 0, 0) * leg.after
 		end
 	end
 end
@@ -640,40 +744,6 @@ end
 
 -- ===== Géométrie de la station =====
 
-local function numberAttr(instance: Instance, name: string): number?
-	local value = instance:GetAttribute(name)
-	return if typeof(value) == "number" then value else nil
-end
-
-local function parsePoints(value: unknown): { Vector2 }
-	local points: { Vector2 } = {}
-	if typeof(value) ~= "string" then
-		return points
-	end
-	for pair in string.gmatch(value, "[^;]+") do
-		local x, z = string.match(pair, "^(-?[%d%.]+),(-?[%d%.]+)$")
-		local px, pz = tonumber(x), tonumber(z)
-		if px and pz and #points < Economy.Slope.MaxPoints then
-			table.insert(points, Vector2.new(px, pz))
-		end
-	end
-	return points
-end
-
--- Devant d'un bâtiment (porte côté -Z local) et direction de sa file.
-local function frontOf(instance: Instance, kind: string): (Vector2?, Vector2)
-	local x, z, rot = numberAttr(instance, BATTR.X), numberAttr(instance, BATTR.Z), numberAttr(instance, BATTR.Rot)
-	local spec = Buildings.Specs[kind]
-	if x == nil or z == nil or rot == nil or spec == nil then
-		return nil, Vector2.new(0, -1)
-	end
-	-- Tranche B : orientation au degré (FineRot 0..14 ajoutés au cran).
-	local fine = numberAttr(instance, BATTR.FineRot)
-	local yaw = BuildGeometry.YawOf(rot + math.clamp(fine or 0, 0, 14) / 15)
-	local out = BuildGeometry.Rotate(Vector2.new(0, -1), yaw)
-	return Vector2.new(x, z) + out * (spec.footprint.Y / 2 + 2.5), out
-end
-
 local function readGeometry(index: number): Geometry?
 	local map = Workspace:FindFirstChild(World.MapName)
 	local container = if map then map:FindFirstChild(World.ValleysFolderName) else nil
@@ -704,10 +774,13 @@ local function readGeometry(index: number): Geometry?
 		visitorModels = false,
 		guideVisit = false,
 		inspectorModel = false,
+		ownerUserId = 0,
+		places = VisitorPlaces.Empty(),
 	}
 	-- Lot 2 : forfait domaine du propriétaire (attribut répliqué du Player ; affichage seulement).
 	local ownerId = model:GetAttribute(VATTR.OwnerUserId)
 	local owner = if typeof(ownerId) == "number" and ownerId > 0 then Players:GetPlayerByUserId(ownerId) else nil
+	geo.ownerUserId = if typeof(ownerId) == "number" then ownerId else 0
 	local pass = if owner then owner:GetAttribute(ClientContract.PlayerAttributes.LiftPassPrice) else nil
 	if typeof(pass) == "number" and pass >= 0 then
 		geo.passPrice = pass
@@ -718,126 +791,19 @@ local function readGeometry(index: number): Geometry?
 	local visitLeft = if owner then owner:GetAttribute(ClientContract.PlayerAttributes.GuideVisitLeft) else nil
 	geo.guideVisit = typeof(visitLeft) == "number" and visitLeft > 0
 	geo.inspectorModel = geo.visitorModels and BuildingModels.HasAsset(INSPECTOR.model)
-	local station = model:FindFirstChild(World.StationName)
-	if station == nil then
-		return geo
-	end
-	-- Listes du DOMAINE lues sur les attributs (noms distincts des listes de la station : check_field_ownership.py).
-	local domainSlopes: { AlphaTypes.DomainSlope } = {}
-	local domainLifts: { AlphaTypes.DomainLift } = {}
-	for _, child in station:GetChildren() do
-		local bx, bz = numberAttr(child, LATTR.BottomX), numberAttr(child, LATTR.BottomZ)
-		local tx, tz = numberAttr(child, LATTR.TopX), numberAttr(child, LATTR.TopZ)
-		local liftId = numberAttr(child, LATTR.LiftId)
-		if liftId and bx and bz and tx and tz then
-			local bottom, top = Vector2.new(bx, bz), Vector2.new(tx, tz)
-			local liftKind = child:GetAttribute(LATTR.LiftKind)
-			table.insert(domainLifts, {
-				id = liftId,
-				kind = if liftKind == "Chair" then "Chair" else "TBar",
-				bottom = bottom,
-				top = top,
-				level = numberAttr(child, LATTR.Level) or 1,
-				lengthMeters = numberAttr(child, LATTR.LengthMeters) or 0,
-			})
-			if liftKind ~= "Chair" then
-				geo.liftBottom, geo.liftTop = bottom, top
-				if (bottom - top).Magnitude > 1 then
-					geo.liftAway = (bottom - top).Unit
-				end
-			end
-		end
-		local slopeId = numberAttr(child, SATTR.SlopeId)
-		if slopeId then
-			local points = parsePoints(child:GetAttribute(SATTR.Points))
-			if #points >= 2 then
-				geo.slope = points
-				local difficulty = child:GetAttribute(SATTR.Difficulty)
-				table.insert(domainSlopes, {
-					id = slopeId,
-					points = points,
-					lengthMeters = numberAttr(child, SATTR.LengthMeters) or 0,
-					difficulty = if typeof(difficulty) == "string" then difficulty else "",
-				})
-			end
-		end
-		local kind = child:GetAttribute(BATTR.Kind)
-		if numberAttr(child, BATTR.BuildingId) and (kind == "Rental" or kind == "Cafe") then
-			local front, out = frontOf(child, kind)
-			if kind == "Rental" then
-				geo.rentalFront, geo.rentalOut = front, out
-			else
-				geo.cafeFront, geo.cafeOut = front, out
-			end
-		end
-	end
-	-- Lot 2 : mêmes lignes que le serveur (identifiants triés : ordre de la station).
-	if DomainRules.Enabled() then
-		table.sort(domainSlopes, function(a: AlphaTypes.DomainSlope, b: AlphaTypes.DomainSlope): boolean
-			return a.id < b.id
-		end)
-		table.sort(domainLifts, function(a: AlphaTypes.DomainLift, b: AlphaTypes.DomainLift): boolean
-			return a.id < b.id
-		end)
-		local lines = DomainRules.Lines({ slopes = domainSlopes, lifts = domainLifts })
-		local tbar, chair = lines.tbar, lines.chair
-		if tbar then
-			geo.liftBottom, geo.liftTop = tbar.lift.bottom, tbar.lift.top
-			if (tbar.lift.bottom - tbar.lift.top).Magnitude > 1 then
-				geo.liftAway = (tbar.lift.bottom - tbar.lift.top).Unit
-			end
-			geo.slope = tbar.slope.points
-		end
-		if chair then
-			geo.chairBottom, geo.chairTop = chair.lift.bottom, chair.lift.top
-			if (chair.lift.bottom - chair.lift.top).Magnitude > 1 then
-				geo.chairAway = (chair.lift.bottom - chair.lift.top).Unit
-			end
-			geo.chairSlope = chair.slope.points
-		end
-	end
+	-- 2026-12-09 : lieux lus par Utilities/VisitorPlaces (même lecture que le serveur, VisitorHitService).
+	local places = VisitorPlaces.Read(model:FindFirstChild(World.StationName))
+	geo.places = places
+	geo.liftBottom, geo.liftTop, geo.liftAway = places.liftBottom, places.liftTop, places.liftAway
+	geo.slope = places.slope
+	geo.rentalFront, geo.rentalOut = places.rentalFront, places.rentalOut
+	geo.cafeFront, geo.cafeOut = places.cafeFront, places.cafeOut
+	geo.chairBottom, geo.chairTop, geo.chairAway = places.chairBottom, places.chairTop, places.chairAway
+	geo.chairSlope = places.chairSlope
 	return geo
 end
 
 -- ===== Trajets =====
-
-local function lerp2(a: Vector2, b: Vector2, t: number): Vector2
-	return a + (b - a) * math.clamp(t, 0, 1)
-end
-
-local function alongPath(points: { Vector2 }, t: number): Vector2
-	local total = 0
-	for index = 2, #points do
-		total += (points[index] - points[index - 1]).Magnitude
-	end
-	local remaining = total * math.clamp(t, 0, 1)
-	for index = 2, #points do
-		local segment = (points[index] - points[index - 1]).Magnitude
-		if remaining <= segment and segment > 0 then
-			return lerp2(points[index - 1], points[index], remaining / segment)
-		end
-		remaining -= segment
-	end
-	return points[#points]
-end
-
-local function liftQueueSpot(geo: Geometry, rank: number): Vector2
-	local bottom = geo.liftBottom or World.VisitorEntrance
-	-- File en léger zigzag au-delà de la gare aval.
-	local side = Vector2.new(-geo.liftAway.Y, geo.liftAway.X) * (if rank % 2 == 0 then 0.6 else -0.6)
-	return bottom + geo.liftAway * (4 + rank * QUEUE_SPACING) + side
-end
-
--- Lot 2 : file du télésiège, par rangées de 4 (un siège) au-delà de sa gare aval.
-local function chairQueueSpot(geo: Geometry, rank: number): Vector2
-	local bottom = geo.chairBottom
-	if bottom == nil then
-		return liftQueueSpot(geo, rank)
-	end
-	local row, seat = rank // 4, rank % 4
-	local side = Vector2.new(-geo.chairAway.Y, geo.chairAway.X) * ((seat - 1.5) * 1.6)
-	return bottom + geo.chairAway * (6 + row * QUEUE_SPACING) + side
-end
 
 -- Lot 2 : hauteur (studs) d'un skieur assis au-dessus du sol pendant la montée : bas aux gares, sièges ensuite.
 local CHAIR_SEAT_LOW, CHAIR_SEAT_HIGH = 6, 13
@@ -847,82 +813,9 @@ local function chairSeatHeight(t: number): number
 	return CHAIR_SEAT_LOW + (CHAIR_SEAT_HIGH - CHAIR_SEAT_LOW) * ramp
 end
 
-local function serviceSpot(front: Vector2?, out: Vector2, rank: number, geo: Geometry): Vector2
-	if front == nil then
-		return liftQueueSpot(geo, 6 + rank)
-	end
-	return front + out * (rank * QUEUE_SPACING)
-end
-
--- Refonte B2 : file du guichet d'Émile (Config/ValleyTemplate.Spots.Counter), vers l'entrée, 1er client au comptoir.
-local function ticketQueueSpot(rank: number): Vector2
-	local counter = ValleyTemplate.Spots.Counter
-	local front = Vector2.new(World.MetersToStuds(counter.x), World.MetersToStuds(counter.z - 2))
-	return front + Vector2.new(0, -1) * (rank * QUEUE_SPACING)
-end
-
--- Position locale d'un visiteur (t : avancement 0..1 de l'étape minutée).
+-- Position locale d'un visiteur (t : avancement 0..1 de l'étape minutée) : Utilities/VisitorPlaces.
 local function localPosition(geo: Geometry, visitor: SnapshotVisitor, t: number): (Vector2, boolean)
-	local stage = visitor.stage
-	local rank = visitor.progress
-	local entrance, exit = World.VisitorEntrance, World.VisitorExit
-	-- Lot 2 : ligne du télésiège.
-	if stage == S.ChairQueue then
-		return chairQueueSpot(geo, rank), true
-	elseif stage == S.Chair then
-		local bottom, top = geo.chairBottom, geo.chairTop
-		if bottom and top then
-			return lerp2(bottom, top, t), true
-		end
-		return chairQueueSpot(geo, 0), true
-	elseif stage == S.ChairDescent then
-		local path = if #geo.chairSlope >= 2 then geo.chairSlope else geo.slope
-		if #path >= 2 then
-			return alongPath(path, t), true
-		end
-		return chairQueueSpot(geo, 0), true
-	end
-	if stage == S.WalkIn then
-		-- Refonte B2 : tout client passe d'abord au guichet (mode guichet du serveur).
-		return lerp2(entrance, ticketQueueSpot(3), t), false
-	elseif stage == S.TicketQueue then
-		return ticketQueueSpot(rank), false
-	elseif stage == S.RentalQueue then
-		return serviceSpot(geo.rentalFront, geo.rentalOut, rank + 1, geo), false
-	elseif stage == S.Renting then
-		return serviceSpot(geo.rentalFront, geo.rentalOut, 0, geo), false
-	elseif stage == S.LiftQueue then
-		return liftQueueSpot(geo, rank), true
-	elseif stage == S.Lift then
-		local bottom, top = geo.liftBottom, geo.liftTop
-		if bottom and top then
-			return lerp2(bottom, top, t), true
-		end
-		return liftQueueSpot(geo, 0), true
-	elseif stage == S.Descent then
-		if #geo.slope >= 2 then
-			return alongPath(geo.slope, t), true
-		end
-		return liftQueueSpot(geo, 0), true
-	elseif stage == S.CafeQueue then
-		return serviceSpot(geo.cafeFront, geo.cafeOut, rank + 1, geo), false
-	elseif stage == S.Cafe then
-		return serviceSpot(geo.cafeFront, geo.cafeOut, 0, geo), false
-	elseif stage == S.Terrace then
-		-- Phase 3 : 2e tasse en terrasse, à côté de la porte du café (décalé de la file), selon l'identifiant.
-		local front = geo.cafeFront
-		if front == nil then
-			return liftQueueSpot(geo, 6), false
-		end
-		local out = geo.cafeOut
-		local side = Vector2.new(-out.Y, out.X) * (5 + (visitor.id % 4) * 2.5)
-		return front + out * (3 + (visitor.id % 3) * 2) + side, false
-	elseif stage == S.WalkOut then
-		local from = geo.cafeFront or (if #geo.slope > 0 then geo.slope[#geo.slope] else nil) or liftQueueSpot(geo, 0)
-		return lerp2(from, exit, t), false
-	end
-	-- LeaveLost : demi-tour près de l'entrée.
-	return lerp2(entrance + Vector2.new(0, 16), exit, t), false
+	return VisitorPlaces.LocalPosition(geo.places, visitor.stage, visitor.progress, t, visitor.id)
 end
 
 local function groundHeight(geo: Geometry, p: Vector2): number
@@ -1087,7 +980,110 @@ local function noteInside(figure: Figure, geo: Geometry, position: Vector3, foot
 	figure.inside = inside
 end
 
+-- ===== DEC-099 : routines animées (VisitorMotion ; télésiège animé, ChairLiftController) =====
+
+local PLACE_X = {
+	ChairLift.SeatPlaces[1].X,
+	ChairLift.SeatPlaces[2].X,
+	ChairLift.SeatPlaces[3].X,
+	ChairLift.SeatPlaces[4].X,
+}
+-- Étapes où le visiteur attend debout (piétinement).
+local QUEUE_STAGES: { [number]: boolean } = {
+	[S.LiftQueue] = true,
+	[S.ChairQueue] = true,
+	[S.TicketQueue] = true,
+	[S.RentalQueue] = true,
+	[S.CafeQueue] = true,
+	[S.Renting] = true,
+}
+
+local pathLengths: { [{ Vector2 }]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+local function pathLength(points: { Vector2 }): number
+	local cached = pathLengths[points]
+	if cached then
+		return cached
+	end
+	local total = 0
+	for index = 2, #points do
+		total += (points[index] - points[index - 1]).Magnitude
+	end
+	pathLengths[points] = total
+	return total
+end
+
+local function toLocal(geo: Geometry, world: Vector3): Vector2
+	local relative = geo.origin:PointToObjectSpace(world)
+	return Vector2.new(relative.X, relative.Z)
+end
+
+-- File du télésiège : rangées de 4 derrière la ligne d'embarquement, chaque colonne sous une place du siège.
+local function chairQueueLocal(geo: Geometry, line: ChairLiftController.Line, rank: number, _now: number): Vector2
+	local loop = line.loop
+	local board = ChairCycle.SeatCFrame(loop, loop.boardS, ChairLift.GripDrop)
+	return toLocal(geo, (board * CFrame.new(VisitorMotion.ChairQueueOffset(rank, PLACE_X))).Position)
+end
+
+-- Visiteur en montée : siège k (le plus proche de son avancement, gardé ensuite) et place libre (ni un joueur, ni un
+-- autre figurant). Renvoie le pivot assis, ou le point (plan local) où il attend debout : à sa place sur la ligne
+-- d'embarquement avant le passage du siège, à côté de la gare amont une fois arrivé.
+local function chairPlacement(
+	figure: Figure,
+	visitor: SnapshotVisitor,
+	geo: Geometry,
+	line: ChairLiftController.Line,
+	t: number,
+	serverNow: number
+): (CFrame?, Vector2?)
+	local loop = line.loop
+	if figure.chairFor ~= visitor.id or figure.chairSeat == nil or figure.chairPlace == nil then
+		local seat = ChairCycle.NearestSeat(loop, VisitorMotion.ChairProgressDistance(loop, t), serverNow)
+		local used = ChairLiftController.TakenPlaces(line, seat)
+		for _, other in figures do
+			if other ~= figure and other.chairSeat == seat and other.chairPlace ~= nil then
+				used[other.chairPlace :: number] = true
+			end
+		end
+		local place = VisitorMotion.FreePlace(used)
+		figure.chairSeat = seat
+		figure.chairPlace = if place > 0 then place else 1 + visitor.id % 4
+		figure.chairFor = visitor.id
+	end
+	local seat, place = figure.chairSeat :: number, figure.chairPlace :: number
+	local offset = ChairLift.SeatPlaces[place]
+	local s = ChairCycle.SeatDistance(loop, seat, serverNow)
+	local phase = VisitorMotion.ChairPhase(loop, s)
+	if phase == "Seated" then
+		local seatCFrame = ChairCycle.SeatCFrame(loop, s, ChairLift.GripDrop)
+		return seatCFrame * CFrame.new(offset) * CFrame.new(0, -VisitorMotion.SeatHipDrop, 0), nil
+	end
+	local at = if phase == "Waiting" then loop.boardS else loop.unloadS
+	local stand = ChairCycle.SeatCFrame(loop, at, ChairLift.GripDrop) * CFrame.new(offset)
+	local point = stand.Position
+	if phase == "Arrived" then
+		point += loop.right * ChairLift.UnloadStep
+	end
+	return nil, toLocal(geo, point)
+end
+
+-- Ski : virage en S autour de l'axe de la piste. Renvoie (point, décalage, inclinaison).
+local function carvePoint(geo: Geometry, visitor: SnapshotVisitor, t: number, p: Vector2): (Vector2, number, number)
+	local path = if visitor.stage == S.ChairDescent and #geo.chairSlope >= 2 then geo.chairSlope else geo.slope
+	return VisitorPlaces.CarvePoint(geo.places, visitor.stage, visitor.id, t, p, pathLength(path))
+end
+
+-- DEC-103 : « réduire les mouvements » relu au plus une fois par seconde (gestes de la file coupés).
+local reducedMotion = false
+local reducedAt = 0
+
 local function update(dt: number)
+	local clockNow = os.clock()
+	if clockNow >= reducedAt then
+		reducedAt = clockNow + 1
+		local ok, value = pcall(CinematicController.IsReducedMotion)
+		reducedMotion = ok and value == true
+	end
 	local now = os.clock()
 	updateCoins(now)
 	local current, geo = snapshot, geometry
@@ -1132,6 +1128,11 @@ local function update(dt: number)
 	local elapsed = now - receivedAt
 	local follow = 1 - math.exp(-FOLLOW_RATE * dt)
 	local footprints = groomerFootprints(geo)
+	-- DEC-099 : télésiège animé de la vallée (nil : pas de télésiège, ou ligne pas encore reçue) et caméra (détail).
+	local chairLine = if geo.chairBottom ~= nil then ChairLiftController.FindLine(geo.ownerUserId) else nil
+	local serverNow = Workspace:GetServerTimeNow()
+	local camera = Workspace.CurrentCamera
+	local cameraPosition = if camera then camera.CFrame.Position else nil
 	for _, visitor in selected do
 		local figure: Figure? = byId[visitor.id] or table.remove(free, 1)
 		if figure == nil then
@@ -1166,8 +1167,59 @@ local function update(dt: number)
 		if visitor.duration > 0 then
 			t = visitor.progress / 255 + elapsed * current.timeScale / visitor.duration
 		end
+		-- DEC-099 : télésiège animé de la vallée (siège du cycle déterministe) : file par rangées de 4 alignées sur les
+		-- places, puis assis sur un siège qui défile ; sans ligne animée, ancien trajet (montée en ligne droite).
+		local seatedPivot: CFrame? = nil
+		local standLocal: Vector2? = nil
+		if visitor.stage == S.Chair and chairLine ~= nil then
+			seatedPivot, standLocal = chairPlacement(figure, visitor, geo, chairLine, t, serverNow)
+		elseif figure.chairFor ~= nil then
+			figure.chairSeat, figure.chairPlace, figure.chairFor = nil, nil, nil
+		end
 		local p, onSkis = localPosition(geo, visitor, t)
-		local seated = visitor.stage == S.Chair and geo.chairBottom ~= nil
+		if standLocal then
+			p = standLocal
+		elseif visitor.stage == S.ChairQueue and chairLine ~= nil then
+			p = chairQueueLocal(geo, chairLine, visitor.progress, serverNow)
+		end
+		-- Détail par distance (VisitorMotion) : gestes en deçà de GestureStuds ; figurant rangé au-delà de HideStuds.
+		-- Distance à plat (aucun rayon de plus) : la hauteur de la caméra compte peu à ces paliers.
+		local flatAt = BuildGeometry.ToWorldFlat(geo.origin, p)
+		local distance = if cameraPosition
+			then Vector2.new(flatAt.X - cameraPosition.X, flatAt.Z - cameraPosition.Z).Magnitude
+			else 0
+		if distance > VisitorMotion.HideStuds then
+			if not figure.hiddenFar then
+				figure.hiddenFar = true
+				body.bubble.Enabled = false
+				body.model.Parent = nil
+			end
+			figure.position = nil
+			continue
+		end
+		figure.hiddenFar = false
+		local gestures = distance <= VisitorMotion.GestureStuds
+		if seatedPivot then
+			-- Assis : le corps suit exactement son siège (aucun lissage, aucun écart devant les dameuses).
+			figure.yieldSide = nil
+			figure.facing = seatedPivot.Rotation
+			showFigure(figure)
+			poseBody(body, seatedPivot, true, 0, if gestures then VisitorMotion.SitAngle else 0)
+			setWave(body, false, 0)
+			figure.position = seatedPivot.Position
+			figure.inside = false
+			body.bubble.Enabled = false
+			continue
+		end
+		local roll = 0
+		if gestures and (visitor.stage == S.Descent or visitor.stage == S.ChairDescent) then
+			local offset
+			p, offset, roll = carvePoint(geo, visitor, t, p)
+			if offset == 0 then
+				roll = 0
+			end
+		end
+		local seated = visitor.stage == S.Chair and geo.chairBottom ~= nil and chairLine == nil
 		if #footprints > 0 and not seated then
 			p = yieldFrom(figure, p, footprints) -- 2026-12-09 : s'écarte devant une dameuse
 		else
@@ -1191,11 +1243,65 @@ local function update(dt: number)
 		if walking then
 			figure.stride += flatHeading.Magnitude
 		end
+		if visitor.stage == S.ChairQueue and chairLine ~= nil and not walking then
+			figure.facing = CFrame.lookAt(Vector3.zero, chairLine.loop.direction) -- file tournée vers la ligne
+		end
+		-- Gestes (VisitorMotion) : piétinement dans les files et en terrasse, inclinaison dans les virages, gorgée au café.
+		local posed = CFrame.new(position) * figure.facing
+		local gesture: VisitorMotion.Gesture, gestureProgress = "None", 0
+		if gestures and not walking then
+			local stage = visitor.stage
+			if QUEUE_STAGES[stage] or stage == S.Terrace then
+				local yaw, step = VisitorMotion.Sway(os.clock(), visitor.id)
+				posed = CFrame.new(position + figure.facing.RightVector * step)
+					* figure.facing
+					* CFrame.Angles(0, yaw, 0)
+			end
+			-- DEC-103 : petits gestes dans les files (salut, mains frottées contre le froid), jamais avec « réduire
+			-- les mouvements ».
+			if QUEUE_STAGES[stage] then
+				gesture, gestureProgress = VisitorMotion.QueueGesture(os.clock(), visitor.id, reducedMotion)
+			end
+			if gesture == "Rub" then
+				local hunch = VisitorMotion.RubAngles(gestureProgress, os.clock())
+				posed *= CFrame.Angles(-hunch * 0.08, VisitorMotion.Shiver(gestureProgress, os.clock()), 0)
+			end
+			if stage == S.Cafe or stage == S.Terrace then
+				posed *= CFrame.Angles(VisitorMotion.Sip(os.clock(), visitor.id), 0, 0)
+			end
+		end
+		if roll ~= 0 then
+			posed *= CFrame.Angles(0, 0, roll)
+		end
+		-- Coffres v7 : visiteur touché par une boule : petit sursaut (sauf « réduire les mouvements ») et pièce du
+		-- pourboire (une seule fois, pour le lanceur).
+		local tipReply = replies[visitor.id]
+		if tipReply ~= nil then
+			local since = now - tipReply.startedAt
+			if not reducedMotion and since < FLINCH_SECONDS then
+				local k = 1 - since / FLINCH_SECONDS
+				posed *= CFrame.Angles(-FLINCH_ANGLE * 0.5 * k, 0, FLINCH_ANGLE * k * math.sin(since * 40))
+			end
+			if tipReply.cents > 0 and not tipReply.coinShown then
+				tipReply.coinShown = true
+				spawnCoin(geo, p, tipReply.cents)
+			end
+		end
 		showFigure(figure)
-		poseBody(body, CFrame.new(position) * figure.facing, onSkis, CharacterLooks.LegAngle(walking, figure.stride))
+		poseBody(body, posed, onSkis, CharacterLooks.LegAngle(walking, figure.stride))
+		local jacketPart = body.jacket
+		setWave(
+			body,
+			gesture == "Wave",
+			if gesture == "Wave" then VisitorMotion.WaveAngle(gestureProgress, os.clock()) else 0,
+			if jacketPart then jacketPart.Color else nil
+		)
 		figure.position = position
 		noteInside(figure, geo, position, if seated then NO_FOOTPRINTS else footprints)
 		local bubbleText = if visitor.bubble ~= 0 then (Strings.Bubbles :: any)[visitor.bubble] else nil
+		if tipReply ~= nil and now < tipReply.untilClock then
+			bubbleText = tipReply.text -- coffres v7 : la réplique passe avant la bulle habituelle
+		end
 		if bubbleText and bubbles < MAX_BUBBLES then
 			bubbles += 1
 			body.bubbleText.Text = bubbleText
@@ -1210,6 +1316,59 @@ local function update(dt: number)
 			parkFigure(figure)
 		end
 	end
+end
+
+-- ===== Coffres v7 : visiteur touché par une boule =====
+
+local function replyText(key: string): string?
+	local fromUi = (Strings :: any).TipReplies
+	local text = if typeof(fromUi) == "table" then fromUi[key] else nil
+	if typeof(text) == "string" then
+		return text
+	end
+	return TIP_REPLY_FALLBACK[key]
+end
+
+-- Remote ToClient VisitorReply (Types/Gadget.VisitorReply), décodée avec méfiance ; affichage seulement.
+local function onReply(payload: unknown)
+	if typeof(payload) ~= "table" then
+		return
+	end
+	local data = payload :: any
+	local valley, visitor, key, cents = data.valley, data.visitor, data.reply, data.cents
+	if
+		typeof(valley) ~= "number"
+		or typeof(visitor) ~= "number"
+		or typeof(key) ~= "string"
+		or #key > 40
+		or typeof(cents) ~= "number"
+		or cents ~= cents
+		or cents < 0
+		or cents > 1e12
+	then
+		return
+	end
+	local current = snapshot
+	if current == nil or current.valley ~= valley then
+		return
+	end
+	local text = replyText(key)
+	if text == nil then
+		return
+	end
+	local now = os.clock()
+	for id, reply in replies do
+		if now >= reply.untilClock then
+			replies[id] = nil
+		end
+	end
+	replies[visitor] = {
+		text = text,
+		untilClock = now + VisitorHitRules.ReplySeconds,
+		startedAt = now,
+		cents = math.floor(cents),
+		coinShown = false,
+	}
 end
 
 -- ===== Cycle de vie =====
@@ -1227,6 +1386,7 @@ function VisitorController.Start()
 		table.insert(coins, newCoin())
 	end
 	Net.OnClientEvent(Network.Names.VisitorState, onSnapshot)
+	Net.OnClientEvent(Network.Names.VisitorReply, onReply)
 	RunService.Heartbeat:Connect(function(dt: number)
 		local ok, err = pcall(update, dt)
 		if not ok then

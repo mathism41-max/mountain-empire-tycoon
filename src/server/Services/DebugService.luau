@@ -93,12 +93,23 @@
 --   D:Invoke("SnowmobileSeat", ouverte, cible?)    -> le conducteur ouvre ou ferme sa place (VRAIE Remote)
 --   D:Invoke("Snowballs", cible?)                  -> QA m12 : boules de neige (drapeau, dérogation, zone, refus comptés)
 --   D:Invoke("SnowballsOn", on?, cible?)           -> Studio : dérogation du joueur (drapeau Snowballs ignoré)
+--   Collection v6 (B8 à B10, DEC-097 point 30) : ChestsOn, BagOn, RenownOn, Collection, GiveChests, GiveItem, Shards,
+--   ChestPity, ChestRig, ChestOpen, Serials, SerialsOffline, SerialRetry : voir Services/CollectionDebug.
+--   Modèles de station (DEC-098) : ModelsOn, Models, ModelAdopt, DecorSet, DecorClear, DecorAuto : voir
+--   Services/StationModelDebug.
+-- DEC-099 (animation) : ChairRide, ChairBoard (Services/ChairRideService) ; CompanionsOn, Companion
+--   (Services/CompanionService).
 --   D:Invoke("RaceSim", on?, cible?)               -> QA M2 : course simulée (RaceService.DebugSetRacing, Studio) :
 --                                                    motoneige rangée, boules bloquées pour ce coureur seulement (m9)
 --   Passage complet (critère 3) : SetSnow 0 ; GroomerStart ; GroomerHold 70 ; attendre ~65 s ; Groomer
 --   (lastRun.completedAfter ≈ 62,7 s pour 316 m ; Snow : tous les tronçons à 100). Garage : 2 étoiles
 --   (Reputation 80 si besoin), Place Groomer x z rot.
 -- Vestiges d'Émile et histoire (GDD v1.4 §11, schéma v7) :
+--   D:Invoke("HeritageCinematic", { skipAt = 3, slowAudio = true, aspect = "4:3", short = false }, cible?)
+--                                                  -> joue « L'héritage d'Émile » sans la quête (rien n'est écrit) ;
+--                                                    { real = true } : chemin réel (déjà vu + sauvegarde, puis ordre)
+--   D:Invoke("HeritagePrepare", cible?)            -> préchargement (étape 2 de la quête)
+--   D:Invoke("HeritageProbe", cible?)              -> mesure RMS des 2 morceaux (sortie du client, ≈ 65 s)
 --   D:Invoke("Heritage", cible?)                   -> état de chaque vestige (Ruin / Repaired + objet / Cleared),
 --                                                    attribut Heritage, modèles présents, position du personnage
 --   D:Invoke("HeritageRepair", id, cible?)         -> « Réparer » par la VRAIE Remote HeritageRepair (Net.DebugDispatch)
@@ -267,6 +278,7 @@ local AfterChaletService = require(script.Parent.AfterChaletService)
 local AlphaGateService = require(script.Parent.AlphaGateService)
 local BeautyService = require(script.Parent.BeautyService)
 local CinematicService = require(script.Parent.CinematicService)
+local HeritageCinematic = require(script.Parent.HeritageCinematic)
 local ConstructionService = require(script.Parent.ConstructionService)
 local DayCycleService = require(script.Parent.DayCycleService)
 local EconomyService = require(script.Parent.EconomyService)
@@ -298,11 +310,22 @@ local MovementService = require(script.Parent.MovementService)
 local SkiService = require(script.Parent.SkiService)
 local SnowmobileService = require(script.Parent.SnowmobileService)
 local SnowballService = require(script.Parent.SnowballService)
+local CollectionDebug = require(script.Parent.CollectionDebug)
+local StationModelDebug = require(script.Parent.StationModelDebug)
+local EveningService = require(script.Parent.EveningService)
+local ItemsV7Service = require(script.Parent.ItemsV7Service)
+local VisitorHitService = require(script.Parent.VisitorHitService)
+local WornV7Service = require(script.Parent.WornV7Service)
+local ChairRideService = require(script.Parent.ChairRideService)
+local CompanionService = require(script.Parent.CompanionService)
 local RaceService = require(script.Parent.RaceService)
+local RegionPolicyService = require(script.Parent.RegionPolicyService)
+local TelemetryService = require(script.Parent.TelemetryService)
 local LookRules = require(ReplicatedStorage.Shared.Utilities.LookRules)
 local EconomyRenown = require(ReplicatedStorage.Shared.Config.EconomyRenown)
 local RenownRules = require(ReplicatedStorage.Shared.Utilities.RenownRules)
 local RenownTier = require(ReplicatedStorage.Shared.Utilities.RenownTier)
+local Renown = require(ReplicatedStorage.Shared.Types.Renown)
 
 local BINDABLE_NAME = "MET_Debug"
 
@@ -404,6 +427,9 @@ COMMANDS.Help = function(): Reply
 			"Snowballs [cible]",
 			"SnowballsOn [true|false] [cible]  (Studio : drapeau Snowballs ignoré pour ce joueur)",
 			"RaceSim [true|false] [cible]  (Studio : course simulée, égalité et boules bloquées)",
+			'HeritageCinematic { skipAt = 1..8, slowAudio = true, aspect = "4:3" | "16:9" | "19.5:9", short = true, real = true } [cible]',
+			"HeritagePrepare [cible]",
+			"HeritageProbe [cible]",
 			"Heritage [cible]",
 			"HeritageRepair <id> [cible]",
 			"HeritageClear <id> [cible]",
@@ -1623,6 +1649,47 @@ COMMANDS.CinematicsForget = function(target: unknown, id: unknown): Reply
 		error = if done then nil else "profil non chargé ou hors Studio",
 		attribute = player:GetAttribute(ATTR.CinematicsSeen),
 		note = "rejoindre la partie (ou relancer le test) pour revoir l'arrivée du premier lancement",
+	}
+end
+
+-- « L'héritage d'Émile » (DEC-109) sans la quête : rien n'est écrit (ni « déjà vu », ni sauvegarde). Le nom
+-- « Heritage » est déjà pris par l'état des vestiges : d'où « HeritageCinematic ».
+COMMANDS.HeritageCinematic = function(options: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local raw = if typeof(options) == "table" then options :: { [string]: any } else {}
+	if raw.real == true then
+		-- Chemin réel (après la réparation) : « déjà vu » écrit et sauvegardé AVANT l'ordre (force : même déjà vue).
+		local played = HeritageCinematic.Play(player, true)
+		return { ok = played, note = "chemin réel : « déjà vu » écrit et sauvegardé avant l'ordre" }
+	end
+	local sent = HeritageCinematic.DebugPlay(player, raw)
+	return {
+		ok = sent,
+		options = raw,
+		note = "voir la sortie : lignes « [Heritage] » (départ, plans, écart image/son, cadre, fin)",
+	}
+end
+
+COMMANDS.HeritagePrepare = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	HeritageCinematic.Prepare(player)
+	return { ok = true }
+end
+
+COMMANDS.HeritageProbe = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return {
+		ok = HeritageCinematic.DebugProbe(player),
+		note = "≈ 65 s : lignes « [HeritageProbe] » dans la sortie (RMS toutes les 0,05 s, attaques, par seconde)",
 	}
 end
 
@@ -3098,22 +3165,23 @@ COMMANDS.RenownDryRun = function(target: unknown): Reply
 	local now = os.time()
 	-- Copie de la forme disque ACTUELLE : le profil vivant n'est jamais touché.
 	local original = PlayerData.DeepCopy((PlayerData.Encode(profile.Data)))
-	if original.schemaVersion >= RenownRules.SchemaVersion then
+	if Renown.IsCurveB(original.schemaVersion) then
 		local restored = RenownRules.Restore(PlayerData.DeepCopy(original) :: any)
 		return {
 			ok = true,
-			note = "profil déjà en v18 (courbe B active) : seule la restauration est simulée",
+			note = "profil déjà dans la courbe B (v18, v20, v22 ou v24) : seule la restauration est simulée",
 			restoredVersion = if restored then restored.schemaVersion else nil,
 			restoredCents = if restored then restored.cents else nil,
 		}
 	end
-	local migrated, err, dropped, corrections = PlayerData.MigrateTo(PlayerData.DeepCopy(original), now, 18)
+	local migrated, err, dropped, corrections =
+		PlayerData.MigrateTo(PlayerData.DeepCopy(original), now, PlayerData.CATALOG_CURVE_B_SCHEMA_VERSION)
 	if migrated == nil then
 		return { ok = false, error = `migration refusée : {tostring(err)}` }
 	end
 	local encoded18 = PlayerData.Encode(migrated)
 	-- Idempotence (TC-CB-02) : relire le profil migré ne change rien.
-	local again = PlayerData.MigrateTo(PlayerData.DeepCopy(encoded18), now, 18)
+	local again = PlayerData.MigrateTo(PlayerData.DeepCopy(encoded18), now, PlayerData.CATALOG_CURVE_B_SCHEMA_VERSION)
 	local againDiff = if again then firstDiff(PlayerData.Encode(again), encoded18, "v18") else "relecture refusée"
 	-- Restauration (TC-CB-09) : copie rn.b -> forme v17 ; argent identique à l'original, prix payés jamais au-dessus.
 	local restored = RenownRules.Restore(PlayerData.DeepCopy(encoded18) :: any)
@@ -3211,6 +3279,62 @@ COMMANDS.RenownJson = function(): Reply
 		}
 	end
 	return { ok = allOk, results = results }
+end
+
+-- Collection v6 : commandes de Services/CollectionDebug (et leurs lignes d'aide, ajoutées à la suite de « Help »).
+CollectionDebug.Register(COMMANDS, resolvePlayer, noPlayer)
+-- Modèles de station (DEC-098) : commandes de Services/StationModelDebug.
+StationModelDebug.Register(COMMANDS, resolvePlayer, noPlayer)
+-- DEC-099 (animation) : télésiège animé (ChairRide, ChairBoard) et compagnons (CompanionsOn, Companion).
+ChairRideService.Register(COMMANDS, resolvePlayer, noPlayer)
+CompanionService.Register(COMMANDS, resolvePlayer, noPlayer)
+-- Coffres v7 (ItemsV7On, Potion, AuroraReset, ItemsV7) et soirs (EveningsOn, Evening ; DEC-105).
+ItemsV7Service.Register(COMMANDS, resolvePlayer, noPlayer)
+EveningService.Register(COMMANDS, resolvePlayer, noPlayer)
+-- Coffres v7, suite : visiteurs touchés (VisitorHits), auras et impacts portés (Aura, Impact).
+VisitorHitService.Register(COMMANDS, resolvePlayer, noPlayer)
+WornV7Service.Register(COMMANDS, resolvePlayer, noPlayer)
+-- DEC-107 G et E : journal des événements d'analyse (Analytics…) et PolicyService des coffres payants (Policy…).
+TelemetryService.Register(COMMANDS, resolvePlayer, noPlayer)
+RegionPolicyService.Register(COMMANDS, resolvePlayer, noPlayer)
+do
+	local help = COMMANDS.Help
+	COMMANDS.Help = function(...: unknown): Reply
+		local reply = help(...)
+		if typeof(reply.commands) == "table" then
+			for _, line in CollectionDebug.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in StationModelDebug.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in ChairRideService.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in CompanionService.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in ItemsV7Service.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in EveningService.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in VisitorHitService.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in WornV7Service.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in TelemetryService.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in RegionPolicyService.Help do
+				table.insert(reply.commands, line)
+			end
+		end
+		return reply
+	end
 end
 
 function DebugService.Init()

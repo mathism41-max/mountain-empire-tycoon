@@ -161,6 +161,14 @@ local SCHEMA: { Section } = {
 			enumField("snowballHits", Enums.SnowballHits, Enums.SnowballHits.Friends),
 		},
 	},
+	{
+		-- Format 3 (collection v6, docs/ui/OUVERTURE_COFFRE.md §8) : « Ouverture rapide » des coffres, défaut Non.
+		name = "chests",
+		since = 3,
+		fields = {
+			bool("fastOpen", false),
+		},
+	},
 }
 
 -- Clés connues du premier niveau : "v", champs scalaires, sections.
@@ -269,7 +277,7 @@ local SettingsRules = {}
 SettingsRules.FORMAT_VERSION = FORMAT_VERSION
 SettingsRules.MAX_ENCODED_BYTES = MAX_ENCODED_BYTES
 SettingsRules.ENCODED_LENGTH = ENCODED_LENGTH
-SettingsRules.LENGTH_BY_VERSION = table.freeze(LENGTH_BY_VERSION) -- 37 au format 1, 38 au format 2
+SettingsRules.LENGTH_BY_VERSION = table.freeze(LENGTH_BY_VERSION) -- 37 au format 1, 38 au format 2, 39 au format 3
 SettingsRules.Enums = Enums
 
 function SettingsRules.Defaults(): Settings

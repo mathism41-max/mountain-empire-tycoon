@@ -3,8 +3,9 @@
 --
 -- Garanties (docs/TechnicalArchitecture.md §8 decies) :
 -- - Seul service qui écrit profile.Data.cinematicsSeen (ajout synchrone d'une entrée, puis MarkDirty).
--- - CinematicSeen : seau de 2 jetons rechargé de 0,1 / s (Net + RateLimiter), un seul argument, identifiant de
---   Config/Cinematics.SeenIds (CinematicRules.IsSeenId). Déjà vue : rien n'est écrit. Plafond Limits.SchemaMaxCinematics.
+-- - CinematicSeen : seau de 2 jetons rechargé de 0,1 / s (Net + RateLimiter), identifiant de Config/Cinematics.SeenIds
+--   (CinematicRules.IsSeenId), plus un 2e argument facultatif (DEC-107 G : "Finished" | "Skipped" | "Off", transmis
+--   à TelemetryService pour la mesure seulement). Déjà vue : rien n'est écrit. Plafond Limits.SchemaMaxCinematics.
 -- - AUCUN effet sur la simulation, l'économie, la construction ou les objectifs : seul le client lit cet indicateur
 --   (premier lancement : arrivée longue ; ensuite : arrivée courte). Un client qui ment ne gagne rien : il choisit
 --   seulement quelle cinématique il voit.
@@ -18,6 +19,7 @@
 -- API publique (serveur) :
 --   CinematicService.SeenReceived : Signal<(Player, string)>  -- accusé valide reçu (identifiant de Config SeenIds)
 --   CinematicService.HasSeen(player, id): boolean
+--   CinematicService.MarkSeen(player, id): boolean          -- écriture serveur (HeritageCinematic, à la réparation)
 --   CinematicService.ResetProfileForDebug(player): boolean   -- Studio seulement (MET_Debug) : oublie tout
 
 local Players = game:GetService("Players")
@@ -30,9 +32,11 @@ local ClientContract = require(Shared.Types.ClientContract)
 local Limits = require(Shared.Config.Limits)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
+local FunnelRules = require(Shared.Utilities.FunnelRules)
 local Signal = require(Shared.Utilities.Signal)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local TelemetryService = require(script.Parent.TelemetryService)
 
 local ATTR = ClientContract.PlayerAttributes
 
@@ -52,15 +56,7 @@ local function countOf(set: { [string]: number }): number
 	return count
 end
 
--- Validation Net (sous pcall) : exactement un argument, identifiant déclaré.
-local function validateSeen(id: unknown, ...: unknown): boolean
-	if select("#", ...) > 0 then
-		return false
-	end
-	return CinematicRules.IsSeenId(id)
-end
-
-local function onSeen(player: Player, id: unknown)
+local function onSeen(player: Player, id: unknown, ending: unknown)
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil or not CinematicRules.IsSeenId(id) then
 		return
@@ -73,6 +69,8 @@ local function onSeen(player: Player, id: unknown)
 		PlayerDataService.MarkDirty(player)
 	end
 	CinematicService.SeenReceived:Fire(player, key)
+	-- DEC-107 G : mesure seulement (entonnoir d'arrivée, part des joueurs qui passent la cinématique).
+	TelemetryService.CinematicEnded(player, key, FunnelRules.Ending(ending))
 end
 
 local function onProfileLoaded(player: Player, profile: PlayerDataService.Profile)
@@ -80,6 +78,24 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 		return
 	end
 	publish(player, profile.Data.cinematicsSeen)
+end
+
+-- Écrit « déjà vu » par le SERVEUR (sans accusé du client) : « L'héritage d'Émile » est marqué vu au moment de la
+-- grande réparation, avant l'ordre de lancement (risque 9 : une déconnexion pendant la cinématique ne la relance
+-- jamais). Vrai si l'entrée vient d'être ajoutée. L'appelant sauvegarde (PlayerDataService.SaveAsync).
+function CinematicService.MarkSeen(player: Player, id: string): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or not CinematicRules.IsSeenId(id) then
+		return false
+	end
+	local set = profile.Data.cinematicsSeen
+	if set[id] ~= nil or countOf(set) >= Limits.SchemaMaxCinematics then
+		return false
+	end
+	set[id] = os.time()
+	publish(player, set)
+	PlayerDataService.MarkDirty(player)
+	return true
 end
 
 function CinematicService.HasSeen(player: Player, id: string): boolean
@@ -110,7 +126,8 @@ end
 function CinematicService.Init() end
 
 function CinematicService.Start()
-	Net.OnServerEvent(Network.Names.CinematicSeen, validateSeen, onSeen)
+	-- Validation : CinematicRules.ValidSeenArgs (identifiant déclaré, au plus une façon de finir ; Analytics.spec).
+	Net.OnServerEvent(Network.Names.CinematicSeen, CinematicRules.ValidSeenArgs, onSeen)
 	PlayerDataService.ProfileLoaded:Connect(onProfileLoaded)
 	for _, player in Players:GetPlayers() do
 		local profile = PlayerDataService.GetProfile(player)

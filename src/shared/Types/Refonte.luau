@@ -65,6 +65,11 @@ export type OnboardingData = {
 	phase: Phase,
 	pads: { [PadId]: number }, -- boutons achetés : id -> os.time() d'achat (ensemble ; jamais rendu à la démolition)
 	servedByHand: number, -- clients encaissés par le joueur lui-même (compteur, entonnoir « 1er client servi »)
+	-- DEC-107 G : drapeau de l'entonnoir d'arrivée (Utilities/FunnelRules, entier 0..FunnelRules.MaxEncoded ; clé disque
+	-- `af`, écrite seulement si > 0). Champ de TelemetryService ; aucun effet de jeu. nil / 0 = pas encore évalué.
+	-- Champ FACULTATIF ajouté sans changer de schéma (aucun effet de jeu) : un serveur plus ancien l'ignore et le perd à
+	-- sa sauvegarde, et l'entonnoir le réévalue alors comme profil « ancien » (rien n'est renvoyé).
+	funnel: number?,
 }
 
 -- ===== 2. Guichet tenu par le joueur, puis par les employés (DEC-042, ARBRE §3.5, §3.6) =====
@@ -571,6 +576,14 @@ export type ProgressEventKind =
 	| "LegendLeft" -- legend, count = 1 si la demande est exaucée (tampon doré), 0 sinon (« une autre fois »)
 	| "RaceStarted" -- track : départ détecté par le serveur au portique (chrono : attribut RaceStartedAt)
 	| "RaceGate" -- track, count = portes passées, points = portes manquées jusqu'ici
+	-- Modèles de station (DEC-098, StationModelService ; contrat docs/ui/CONSTRUIRE_MODELES.md §6.3) :
+	| "QuarterOpened" -- tier = palier 6..10 : quartier de maisons ouvert (le % est lu dans la Config)
+	| "ModelUnlocked" -- id = StationModelSpec.id : « Nouveau plan d'Émile » (une fois par profil, champ `mu`)
+	-- DEC-109, « L'héritage d'Émile » (Services/HeritageCinematic ; affichage seulement, le téléski est DÉJÀ réparé et
+	-- sauvegardé, le drapeau « déjà vue » aussi, avant l'envoi) :
+	| "HeritagePrepare" -- étape 2 de la grande réparation : précharger musique, gestes et décor (aucune image)
+	| "HeritageCinematic" -- jouer la cinématique (heritage = options de débogage en Studio seulement)
+	| "HeritageProbe" -- Studio seulement : mesure de l'enveloppe des 2 morceaux (calage musical)
 
 export type ProgressEvent = {
 	kind: ProgressEventKind,
@@ -591,6 +604,20 @@ export type ProgressEvent = {
 	quest: string?, -- "QuestDone" (lot G1) : identifiant de quête (Config/Quests)
 	legend: string?, -- "LegendArrived" / "LegendLeft" (lot G1) : identifiant du visiteur (Config/Legends)
 	track: string?, -- "RaceStarted" / "RaceGate" (lot G1) : identifiant de la piste (Config/Races)
+	tier: number?, -- "QuarterOpened" : palier 6..10
+	id: string?, -- "ModelUnlocked" : identifiant du modèle (Config/StationModels)
+	-- "HeritageCinematic" (DEC-109) : options de débogage (MET_Debug, Studio) ; ignorées par le client hors Studio.
+	heritage: HeritageOptions?,
+}
+
+-- Options du lancement de « L'héritage d'Émile » (validées par Utilities/HeritageCinematicRules.ParseOptions).
+export type HeritageOptions = {
+	skipAt: number?, -- plan 1..8 : « passer » au début de ce plan
+	slowAudio: boolean?, -- simule une musique lente à charger
+	aspect: string?, -- "4:3" | "16:9" | "19.5:9" (bandes noires)
+	replay: boolean?, -- revoir (journal) : aucun accusé envoyé
+	short: boolean?, -- version courte (plans 6 à 8)
+	debug: boolean?, -- lancement de débogage (Studio, MET_Debug) : aucun accusé, réglage « désactivées » ignoré
 }
 
 local STAFF_POSTS: { [string]: boolean } = table.freeze({ Tickets = true, Rental = true, Bar = true })

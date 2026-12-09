@@ -133,6 +133,7 @@ local function setOnboarding(data: any, changes: { [string]: any }): OnboardingD
 		phase = changes.phase or current.phase,
 		pads = changes.pads or current.pads,
 		servedByHand = changes.servedByHand or current.servedByHand,
+		funnel = current.funnel, -- DEC-107 G : drapeau de l'entonnoir (TelemetryService), jamais perdu ici
 	}
 	data.onboarding = out
 	return out

@@ -26,6 +26,8 @@
 --   `LightsOver_<vallée>`, GetDebug `over`) au lieu de passer inaperçu.
 -- - Streaming (M1, même revue) : une vitre ou une ampoule sortie du monde reste au registre « en sommeil » (aspect
 --   d'origine remis) jusqu'à sa destruction ; à son retour, elle reprend son état logique et son aspect d'origine.
+-- - DEC-104 (2026-12-09) : le filtre d'image choisi (Controllers/ImageGradeController, Config/ImageGrade) est posé
+--   par-dessus le rendu de chaque pas (exposition, Bloom, SunRays, Decay : ImageGradeRules.Grade), même cadence.
 -- - Studio seulement : attribut Lighting.MET_ManualLighting = true -> plus aucune écriture dans Lighting (calibrage à
 --   la main) ; attribut numérique Lighting.MET_LightingClock (0..24) -> aperçu de cette heure (captures jour, coucher,
 --   nuit) ; absent ou négatif : heure du cycle.
@@ -48,11 +50,13 @@ local BuildingModels = require(Shared:WaitForChild("Utilities"):WaitForChild("Bu
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local DayLighting = require(Shared:WaitForChild("Config"):WaitForChild("DayLighting"))
 local DayLightingRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DayLightingRules"))
+local ImageGradeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("ImageGradeRules"))
 local NightGlow = require(Shared:WaitForChild("Utilities"):WaitForChild("NightGlow"))
 local SkillVisuals = require(Shared:WaitForChild("Config"):WaitForChild("SkillVisuals"))
 local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 local DayCycleController = require(script.Parent:WaitForChild("DayCycleController"))
+local ImageGradeController = require(script.Parent:WaitForChild("ImageGradeController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 
 type LightingLook = DayLighting.LightingLook
@@ -95,6 +99,7 @@ local shown: LightingLook? = nil -- dernier rendu appliqué
 local lastClock: number? = nil
 local blendFrom: LightingLook? = nil
 local blendAt = 0
+local blendSeconds = CONFIG.TransitionSeconds -- ou la reprise de « L'héritage d'Émile » (1 s)
 local jumpBefore: number? = nil -- heure juste avant le dernier saut
 local jumpAt: number? = nil -- os.clock() du dernier saut
 local paused = false
@@ -221,6 +226,7 @@ local function lightingStep()
 		jumpAt = now
 		blendFrom = shown
 		blendAt = now
+		blendSeconds = CONFIG.TransitionSeconds
 	end
 	lastClock = clock
 	if CinematicController.IsPlaying() or manualInStudio() then
@@ -232,19 +238,23 @@ local function lightingStep()
 		paused = false
 		blendFrom = shown
 		blendAt = now
+		-- « L'héritage d'Émile » : reprise en 1 s (risque 4) ; les autres cinématiques : TransitionSeconds.
+		blendSeconds = CinematicController.TakeResumeBlend() or CONFIG.TransitionSeconds
 	end
 	local target = DayLightingRules.Sample(clock)
 	local look = target
 	local from = blendFrom
 	if from then
-		local alpha = (now - blendAt) / math.max(0.01, CONFIG.TransitionSeconds)
+		local alpha = (now - blendAt) / math.max(0.01, blendSeconds)
 		if alpha >= 1 then
 			blendFrom = nil
 		else
 			look = DayLightingRules.LerpLook(from, target, DayLightingRules.Smooth(alpha))
 		end
 	end
-	applyLook(look)
+	-- DEC-104 : filtre d'image choisi posé par-dessus l'éclairage (« Actuel » : rendu d'origine). `shown` reste
+	-- l'éclairage sans filtre : les fondus du cycle ne dépendent pas du filtre.
+	applyLook(ImageGradeRules.Grade(look, ImageGradeController.Current()))
 	shown = look
 end
 
