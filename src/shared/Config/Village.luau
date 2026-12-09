@@ -338,7 +338,10 @@ local Village = {
 		MaxLights = 24, -- PointLight par village (§10), sans ombre
 		-- M2 (revue QA) : quotas de lumières par genre (somme = MaxLights), lumières des modèles de l'Art comprises ; au
 		-- plus une lumière par étape (Plates), par lampadaire sur LampLightEvery (Lamps), par maison réveillée (Houses).
-		LightQuota = table.freeze({ Plates = 12, Lamps = 4, Houses = 6, Tree = 1, Grandma = 1 }),
+		-- Revue QA éclairage du 2026-12-09 (M2) : lanternes des plaques (UI/PadGuide, une PointLight par plaque
+		-- disponible) dans le même budget : quota Pads pris sur Plates (12 -> 8). Rien d'autre n'allume de PointLight
+		-- dans une vallée côté client (Utilities/LightQuota).
+		LightQuota = table.freeze({ Plates = 8, Pads = 4, Lamps = 4, Houses = 6, Tree = 1, Grandma = 1 }),
 		MaxEmitters = 8, -- émetteurs de particules par village (§10)
 		LightRange = 14, -- studs (≤ 16, §10)
 		LightBrightness = 1.2,

@@ -30,6 +30,15 @@
 --   posé par LightingController.SetGlow (néon ambre la nuit, chacune à son tour au crépuscule ; lueur discrète sans
 --   néon le jour) et chaque PointLight ne s'allume que si LightingController.LightAllowed (nuit à sa graine, pas en
 --   mode bas). Les quotas ci-dessous ne changent pas ; aucune lumière en plus.
+-- - Revue QA éclairage du 2026-12-09 (docs/reports/perf-eclairage-arbre-lot2-2026-12-09.md) :
+--   M2 : lanternes des plaques (UI/PadGuide, MET_PadLight) confiées ici par PadLight (quota Pads pris sur Plates,
+--   Utilities/LightQuota) : allumées seulement si LightAllowed (nuit à leur graine, jamais en mode bas : néon seul) et
+--   à moins de LightsCutStuds ; au-delà du quota, éteintes (en attente d'une place). Somme des quotas = 24 par vallée.
+--   M1 / m1 / m2 : tables FORTES (plus de clés faibles sur des Instances). Une étape ou une maison sortie du monde
+--   (streaming : reparentée à nil, la même Instance revient) est « désinstallée » au contrôle suivant (pièces locales
+--   « Life_ » détruites, connexions coupées, entrée effacée) : son retour la réinstalle toujours, sans doublon, dans
+--   l'état logique du moment (maison endormie comprise). Les vitres gardent leur aspect d'origine (NightGlow le garde
+--   jusqu'à leur destruction et les remet éteintes hors du monde).
 -- - Voyageurs : à l'arrêt du train (front montant ; jamais avant la 1re étape de la gare : VillageRules.TravellersAtStop),
 --   si la caméra est à moins de Travellers.CutStuds de la gare, min(Max, Base + étapes de la gare) silhouettes (2
 --   pièces, ni collision ni requête) descendent sur le quai (repères `Alight_*` de l'Art), sortent par l'escalier ou
@@ -54,6 +63,8 @@
 -- API publique (client) :
 --   VillageLifeController.PlayMilestone(kind: "Open" | "Complete", plateId?)  -- cinématique du village, puis Léa
 --   VillageLifeController.GetDebug(): { [string]: any }               -- budgets utilisés, voyageurs (MET_Debug)
+--   VillageLifeController.PadLight(light, lit): boolean               -- M2 : lanterne d'une plaque (UI/PadGuide) ;
+--                                                                        renvoie l'état Enabled à poser maintenant
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -68,6 +79,7 @@ local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
 local DayLighting = require(Shared:WaitForChild("Config"):WaitForChild("DayLighting"))
 local CinematicLoading = require(Shared:WaitForChild("Utilities"):WaitForChild("CinematicLoading"))
 local CinematicRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CinematicRules"))
+local LightQuota = require(Shared:WaitForChild("Utilities"):WaitForChild("LightQuota"))
 local ValleyTemplate = require(Shared:WaitForChild("Config"):WaitForChild("ValleyTemplate"))
 local V1Look = require(Shared:WaitForChild("Config"):WaitForChild("V1Look"))
 local Village = require(Shared:WaitForChild("Config"):WaitForChild("Village"))
@@ -104,7 +116,7 @@ local player = Players.LocalPlayer
 
 export type Milestone = "Open" | "Complete"
 
-type LightKind = "Plates" | "Lamps" | "Houses" | "Tree" | "Grandma"
+type LightKind = "Plates" | "Pads" | "Lamps" | "Houses" | "Tree" | "Grandma"
 type Budget = { lights: { [string]: number }, emitters: number }
 -- kind : genre de la lumière (nil : émetteur) ; adopted : lumière d'un modèle de l'Art (jamais détruite ici) ;
 -- group : position du bâtiment ou du lampadaire (graine d'allumage commune, LightingController, U3 DEC-082).
@@ -130,7 +142,11 @@ local VillageLifeController = {}
 local budgets: { [Instance]: Budget } = {}
 local effects: { Effect } = {}
 local walkers: { [number]: { Walker } } = {}
-local done: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+-- m2 (revue QA) : étapes et maisons installées, références FORTES ; effacées par purgeInstalled quand le modèle quitte
+-- le monde (destruction ou streaming), pour que son retour réinstalle toujours (jamais selon le ramasse-miettes).
+-- `outside` : pièces locales posées hors du modèle (enseigne sur l'étape sœur) ; `glass` : vitres de glassSaved.
+type Installed = { outside: { Instance }, glass: { BasePart }, connections: { RBXScriptConnection } }
+local done: { [Instance]: Installed } = {}
 local watched: { [Instance]: boolean } = {}
 local paths: { [string]: { Vector3 } } = {} -- chemin des voyageurs (repère de la vallée), par vallée et gare
 local folder: Folder? = nil
@@ -140,7 +156,15 @@ local lastMilestone: Milestone? = nil
 local leaPending: Milestone? = nil
 local openRequested = false -- ouverture du village déjà demandée dans cette session (événement ou rattrapage)
 type GlassState = { color: Color3, material: Enum.Material }
-local glassSaved: { [BasePart]: GlassState } = setmetatable({}, { __mode = "k" }) :: any
+-- m1 (revue QA) : référence FORTE, purgée avec l'étape ou la maison (purgeInstalled) : jamais de recapture au hasard du
+-- ramasse-miettes (l'aspect d'origine reste de toute façon celui gardé par NightGlow jusqu'à la destruction).
+local glassSaved: { [BasePart]: GlassState } = {}
+-- M2 : lanternes des plaques confiées par UI/PadGuide (une entrée par PointLight) et celles qui attendent une place.
+local padEffects: { [Light]: Effect } = {}
+-- Valeur : os.clock() de la mise en attente (quota plein, ou lanterne sortie du monde : streaming). Une lanterne hors du
+-- monde depuis plus de PAD_AWAY_SECONDS est oubliée (détruite, ou revenue éteinte : néon seul jusqu'au prochain état).
+local padWaiting: { [Light]: number } = {}
+local PAD_AWAY_SECONDS = 600
 
 -- ===== Outils =====
 
@@ -307,7 +331,19 @@ local function release(k: number)
 	local effect = effects[k]
 	local kind = effect.kind
 	if kind then
-		effect.budget.lights[kind] = math.max(0, (effect.budget.lights[kind] or 0) - 1)
+		LightQuota.Release(effect.budget.lights, kind)
+		if kind == "Pads" then
+			-- M2 : lanterne d'une plaque rendue (sortie du monde, plaque éteinte) : éteinte ; si elle voulait sa lumière,
+			-- elle attend son retour (streaming) ou une place (retryPads). Jamais allumée hors du quota.
+			local inst = effect.inst :: Light
+			if padEffects[inst] == effect then
+				padEffects[inst] = nil
+			end
+			inst.Enabled = false
+			if effect.on then
+				padWaiting[inst] = os.clock()
+			end
+		end
 	else
 		effect.budget.emitters = math.max(0, effect.budget.emitters - 1)
 	end
@@ -334,13 +370,14 @@ local function removeEffect(effect: Effect)
 	end
 end
 
-local function lightRoom(budget: Budget, kind: LightKind): boolean
-	local quota = (LIFE.LightQuota :: any)[kind] or 0
-	if (budget.lights[kind] or 0) < quota then
+-- Prend une place du quota de ce genre (Utilities/LightQuota) ; purge des effets morts avant tout refus.
+local function takeLight(budget: Budget, kind: LightKind): boolean
+	local quotas = (LIFE.LightQuota :: any) :: LightQuota.Quotas -- table gelée à champs nommés -> table par genre
+	if LightQuota.Take(budget.lights, quotas, kind) then
 		return true
 	end
 	purgeDead()
-	return (budget.lights[kind] or 0) < quota
+	return LightQuota.Take(budget.lights, quotas, kind)
 end
 
 -- Lumières déjà présentes dans un modèle de l'Art (hors pièces locales).
@@ -368,8 +405,7 @@ local function adoptArtLights(model: Instance, valley: Instance, on: boolean, ki
 	for k, light in own do
 		if k == 1 then
 			local budget = budgetOf(valley)
-			if lightRoom(budget, kind) then
-				budget.lights[kind] = (budget.lights[kind] or 0) + 1
+			if takeLight(budget, kind) then
 				local effect: Effect =
 					{ inst = light, budget = budget, kind = kind, on = on, adopted = true, group = groupOf(light) }
 				table.insert(effects, effect)
@@ -386,10 +422,9 @@ end
 
 local function addLight(valley: Instance, parent: Instance, on: boolean, kind: LightKind): Effect?
 	local budget = budgetOf(valley)
-	if not lightRoom(budget, kind) then
+	if not takeLight(budget, kind) then
 		return nil
 	end
-	budget.lights[kind] = (budget.lights[kind] or 0) + 1
 	local light = Instance.new("PointLight")
 	light.Name = PREFIX .. "Light"
 	light.Color = LIFE.WarmColor
@@ -506,7 +541,7 @@ end
 
 -- Vitres de l'Art (attribut GlowColor) : allumées = Color GlowColor + Neon ; éteintes = couleur et matière d'origine.
 -- U3 (DEC-082) : l'aspect est posé par LightingController (néon la nuit, à son tour ; le jour, lueur discrète).
-local function setGlass(model: Instance, on: boolean)
+local function setGlass(model: Instance, on: boolean, record: Installed)
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") and not isMine(part) then
 			-- Play du 2026-12-09 : des vitres `*_Glass` n'ont pas d'attribut GlowColor -> lueur ambre par défaut.
@@ -517,6 +552,7 @@ local function setGlass(model: Instance, on: boolean)
 				if saved == nil then
 					saved = { color = part.Color, material = part.Material }
 					glassSaved[part] = saved
+					table.insert(record.glass, part) -- m1 : purgé avec l'étape ou la maison
 				end
 				LightingController.SetGlow(part, on, {
 					onColor = glow,
@@ -544,7 +580,7 @@ end
 
 -- ===== Enseigne (§3.1 : SurfaceGui sur le repère `Sign`, sinon panneau greybox en haut de la façade) =====
 
-local function signGui(part: BasePart, text: string)
+local function signGui(part: BasePart, text: string): SurfaceGui
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = PREFIX .. "SignGui"
 	gui.Face = Enum.NormalId.Front
@@ -569,6 +605,7 @@ local function signGui(part: BasePart, text: string)
 	padding.Parent = label
 	label.Parent = gui
 	gui.Parent = part
+	return gui
 end
 
 local function signAnchor(model: Instance): Instance?
@@ -617,11 +654,16 @@ local function signPanelSize(model: Instance): Vector2
 	return Vector2.new(6, 1.5)
 end
 
-local function setupSign(model: Model, id: string, text: string)
+-- `record.outside` : pièces posées sur une étape sœur (détruites avec CETTE étape, purgeInstalled : pas de doublon au
+-- retour de streaming).
+local function setupSign(model: Model, id: string, text: string, record: Installed)
 	local anchor, host = findSign(model, id)
 	if anchor and host then
 		if anchor:IsA("BasePart") then
-			signGui(anchor, text)
+			local gui = signGui(anchor, text)
+			if host ~= model then
+				table.insert(record.outside, gui)
+			end
 		elseif anchor:IsA("Attachment") then
 			-- Planche invisible locale collée à la face avant (LookVector du repère = -Z = face Front).
 			local size = signPanelSize(host)
@@ -635,6 +677,9 @@ local function setupSign(model: Model, id: string, text: string)
 			)
 			board.Transparency = 1
 			signGui(board, text)
+			if host ~= model then
+				table.insert(record.outside, board)
+			end
 		end
 		return
 	end
@@ -904,11 +949,17 @@ end
 
 -- ===== Étapes du joueur =====
 
+local function newInstalled(model: Instance): Installed
+	local record: Installed = { outside = {}, glass = {}, connections = {} }
+	done[model] = record
+	return record
+end
+
 local function setupPlate(model: Model, valley: Instance)
 	if done[model] then
 		return
 	end
-	done[model] = true
+	local record = newInstalled(model)
 	local id = model:GetAttribute(VATTR.Plate)
 	if typeof(id) ~= "string" then
 		return
@@ -922,7 +973,8 @@ local function setupPlate(model: Model, valley: Instance)
 	local base = if fresh then Village.AppearSeconds + 0.2 else 0.1
 	local function later(seconds: number, callback: () -> ())
 		task.delay(base + (if fresh then seconds else 0), function()
-			if model.Parent then
+			-- m2 : rien si l'étape a été désinstallée entre-temps (sortie du monde ; son retour la réinstalle).
+			if model.Parent and done[model] == record then
 				callback()
 			end
 		end)
@@ -961,12 +1013,12 @@ local function setupPlate(model: Model, valley: Instance)
 	local sign = (Strings.Village.Signs :: any)[id]
 	if typeof(sign) == "string" then
 		later(0, function()
-			setupSign(model, id, sign)
+			setupSign(model, id, sign, record)
 		end)
 	end
 	later(1, function()
 		setShutters(model, true)
-		setGlass(model, true)
+		setGlass(model, true, record)
 		setBulbs(garland, true)
 		setState(model, "Open")
 		setOn(artLight, true)
@@ -987,7 +1039,7 @@ local function watchHouse(model: Model, valley: Instance)
 	if done[model] then
 		return
 	end
-	done[model] = true
+	local record = newInstalled(model)
 	local digits = string.match(model.Name, "^House_(%d+)$")
 	local grandma = digits ~= nil and tonumber(digits) == LIFE.GrandmaHouse
 	local placeholder = model:GetAttribute(VATTR.Placeholder) == true
@@ -1007,10 +1059,13 @@ local function watchHouse(model: Model, valley: Instance)
 		)
 	end
 	local function update()
+		if done[model] ~= record then
+			return -- m2 : maison désinstallée (sortie du monde) ; son retour la réinstalle
+		end
 		local awake = model:GetAttribute(VATTR.Awake) == true
 		setShutters(model, awake)
 		setDrift(model, not awake)
-		setGlass(model, awake)
+		setGlass(model, awake, record)
 		setState(model, if awake then "Awake" else "Sleeping")
 		if awake and #smoke == 0 then
 			smoke = setupSmoke(model, valley)
@@ -1039,8 +1094,42 @@ local function watchHouse(model: Model, valley: Instance)
 			pane.LocalTransparencyModifier = if awake then 1 else 0
 		end
 	end
-	model:GetAttributeChangedSignal(VATTR.Awake):Connect(update)
+	table.insert(record.connections, model:GetAttributeChangedSignal(VATTR.Awake):Connect(update))
 	task.defer(update)
+end
+
+-- m2 / M1 (revue QA éclairage) : étape ou maison sortie du monde (destruction, ou streaming : reparentée à nil, la même
+-- Instance revient) : connexions coupées, pièces locales « Life_ » détruites (les effets ont déjà rendu leur budget,
+-- purgeDead), lumières de l'Art éteintes, vitres oubliées de glassSaved, entrée effacée. Le retour réinstalle tout.
+local function uninstall(model: Instance, record: Installed)
+	done[model] = nil
+	for _, connection in record.connections do
+		connection:Disconnect()
+	end
+	for _, part in record.glass do
+		glassSaved[part] = nil
+	end
+	for _, piece in record.outside do
+		piece:Destroy()
+	end
+	for _, descendant in model:GetDescendants() do
+		if isMine(descendant) then
+			descendant:Destroy()
+		elseif descendant:IsA("Light") then
+			descendant.Enabled = false -- lumière de l'Art adoptée : reprise (ou non) à la réinstallation
+		end
+	end
+	table.clear(record.connections)
+	table.clear(record.glass)
+	table.clear(record.outside)
+end
+
+local function purgeInstalled()
+	for model, record in done do
+		if not model:IsDescendantOf(Workspace) then
+			uninstall(model, record)
+		end
+	end
 end
 
 local function consider(instance: Instance, valley: Instance)
@@ -1394,6 +1483,86 @@ local function catchUpOpening()
 	end
 end
 
+-- ===== Lanternes des plaques (M2, revue QA éclairage du 2026-12-09) =====
+
+-- Vallée (Valley_<i> sous le dossier des vallées) qui porte `instance`, nil hors des vallées.
+local function valleyOf(instance: Instance): Instance?
+	local map = Workspace:FindFirstChild(World.MapName)
+	local container = if map then map:FindFirstChild(World.ValleysFolderName) else nil
+	if container == nil then
+		return nil
+	end
+	local node: Instance? = instance.Parent
+	while node and node.Parent ~= container do
+		node = node.Parent
+	end
+	return node
+end
+
+-- Confie la lanterne à son quota (Pads) ; nil : quota plein (elle reste en attente). Plaques du joueur sous
+-- Valley_<i>/Station ; une lanterne hors des vallées partage un quota Pads commun (clé Workspace), jamais sans quota.
+local function adoptPad(light: Light): Effect?
+	if not light:IsDescendantOf(Workspace) then
+		return nil
+	end
+	local budget = budgetOf(valleyOf(light) or Workspace)
+	if not takeLight(budget, "Pads") then
+		return nil
+	end
+	local effect: Effect =
+		{ inst = light, budget = budget, kind = "Pads", on = true, adopted = true, group = groupOf(light) }
+	table.insert(effects, effect)
+	padWaiting[light] = nil
+	padEffects[light] = effect
+	apply(effect)
+	return effect
+end
+
+-- Lanternes en attente (quota plein, ou sorties du monde) : adoptées dès qu'une place se libère ou à leur retour
+-- (contrôle d'une seconde) ; oubliées après PAD_AWAY_SECONDS hors du monde.
+local function retryPads()
+	local now = os.clock()
+	for light, since in padWaiting do
+		if not light:IsDescendantOf(Workspace) then
+			if now - since > PAD_AWAY_SECONDS then
+				padWaiting[light] = nil
+			end
+		elseif adoptPad(light) == nil then
+			light.Enabled = false -- quota encore plein dans cette vallée
+		end
+	end
+end
+
+-- UI/PadGuide : lanterne `light` (MET_PadLight) d'une plaque, `lit` = la plaque veut sa lumière (disponible,
+-- maintien). La lumière n'est jamais allumée hors du quota Pads de sa vallée, hors de la nuit à sa graine, en mode
+-- bas ou au-delà de LightsCutStuds ; elle est ensuite tenue à jour ici chaque seconde. Renvoie l'état Enabled à poser
+-- tout de suite (false hors quota : le néon de la lanterne reste, sans lumière).
+function VillageLifeController.PadLight(light: Light, lit: boolean): boolean
+	local effect = padEffects[light]
+	if not lit then
+		-- Plaque éteinte (verrouillée, trop chère) : sa place est rendue tout de suite aux autres lanternes.
+		if effect then
+			effect.on = false -- release ne la remet pas en attente
+			removeEffect(effect) -- adoptée : rien n'est détruit, budget rendu (release efface padEffects)
+		end
+		padWaiting[light] = nil
+		light.Enabled = false
+		return false
+	end
+	if effect == nil then
+		effect = adoptPad(light)
+		if effect == nil then
+			padWaiting[light] = os.clock()
+			light.Enabled = false
+			return false
+		end
+	end
+	local adopted = effect :: Effect
+	adopted.on = true
+	apply(adopted)
+	return adopted.inst.Enabled
+end
+
 -- ===== Debug =====
 
 function VillageLifeController.GetDebug(): { [string]: any }
@@ -1407,7 +1576,20 @@ function VillageLifeController.GetDebug(): { [string]: any }
 	for _, list in walkers do
 		travellers += #list
 	end
+	local installed, pads, padsWaiting = 0, 0, 0
+	for _ in done do
+		installed += 1
+	end
+	for _ in padEffects do
+		pads += 1
+	end
+	for _ in padWaiting do
+		padsWaiting += 1
+	end
 	return {
+		installed = installed, -- étapes et maisons installées (m2)
+		pads = pads, -- lanternes des plaques dans le quota Pads (M2)
+		padsWaiting = padsWaiting,
 		lights = lights,
 		emitters = emitters,
 		travellers = travellers,
@@ -1470,6 +1652,8 @@ function VillageLifeController.Start()
 			end
 			round += 1
 			cullTick()
+			purgeInstalled() -- m2 / M1 : étapes et maisons sorties du monde désinstallées (retour = réinstallation)
+			retryPads() -- M2 : lanternes des plaques en attente d'une place
 			task.wait(1)
 		end
 	end)

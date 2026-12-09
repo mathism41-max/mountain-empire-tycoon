@@ -36,6 +36,7 @@ local EXPECTED_SPECS = {
 	"Guichet1208.spec",
 	"Guide.spec",
 	"Heritage.spec",
+	"LightingQa.spec",
 	"Look.spec",
 	"Mountain.spec",
 	"Movement.spec",

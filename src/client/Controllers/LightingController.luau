@@ -21,6 +21,11 @@
 --   graine, et pas en mode bas). Lumières des lampadaires du joueur : allumées la nuit, au plus
 --   Budget.MaxLightsPerValley - (lumières déjà allumées dans la vallée), les plus proches de la caméra d'abord, coupées
 --   au-delà de LampCutStuds. Toutes les lumières des vallées sont comptées (GetDebug, attributs du module).
+--   Revue QA du 2026-12-09 (M2) : les autres lumières d'une vallée (village, lanternes des plaques) passent toutes par
+--   les quotas de VillageLifeController (somme = MaxLightsPerValley) ; un dépassement est signalé (attribut
+--   `LightsOver_<vallée>`, GetDebug `over`) au lieu de passer inaperçu.
+-- - Streaming (M1, même revue) : une vitre ou une ampoule sortie du monde reste au registre « en sommeil » (aspect
+--   d'origine remis) jusqu'à sa destruction ; à son retour, elle reprend son état logique et son aspect d'origine.
 -- - Studio seulement : attribut Lighting.MET_ManualLighting = true -> plus aucune écriture dans Lighting (calibrage à
 --   la main) ; attribut numérique Lighting.MET_LightingClock (0..24) -> aperçu de cette heure (captures jour, coucher,
 --   nuit) ; absent ou négatif : heure du cycle.
@@ -65,6 +70,8 @@ export type GlowSpec = {
 
 type LampLight = { light: Light, seed: number }
 type ValleyLights = { all: { [Light]: boolean }, lamps: { [Light]: LampLight } }
+-- m5 (revue QA) : connexion DescendantAdded gardée pour être coupée quand la vallée quitte le monde.
+type WatchedValley = { connection: RBXScriptConnection }
 
 local CONFIG = DayLighting
 local GLOW = CONFIG.Glow
@@ -81,7 +88,7 @@ local LightingController = {}
 -- plus aucune vitre ne s'allumait la nuit ; voir Utilities/NightGlow).
 local glow = NightGlow.new()
 local valleys: { [Instance]: ValleyLights } = {}
-local watchedValleys: { [Instance]: boolean } = {}
+local watchedValleys: { [Instance]: WatchedValley } = {}
 local levelName: DayLightingRules.LevelName = "Full"
 local level: LevelConfig = CONFIG.Full
 local shown: LightingLook? = nil -- dernier rendu appliqué
@@ -276,7 +283,7 @@ end
 local function glowStep()
 	NightGlow.Step(glow, litNow, inWorld)
 	local counts = NightGlow.Counts(glow)
-	local text = `{counts.night}/{counts.on} ({counts.total})`
+	local text = `{counts.night}/{counts.on} ({counts.total}, {counts.asleep} hors du monde)`
 	script:SetAttribute("GlowNight", text)
 	Lighting:SetAttribute("MET_GlowNight", text)
 end
@@ -387,10 +394,11 @@ local function watchValley(valley: Instance)
 	if watchedValleys[valley] then
 		return
 	end
-	watchedValleys[valley] = true
-	valley.DescendantAdded:Connect(function(instance: Instance)
-		onValleyDescendant(instance, valley)
-	end)
+	watchedValleys[valley] = {
+		connection = valley.DescendantAdded:Connect(function(instance: Instance)
+			onValleyDescendant(instance, valley)
+		end),
+	}
 	for _, instance in valley:GetDescendants() do
 		onValleyDescendant(instance, valley)
 	end
@@ -422,7 +430,11 @@ local function budgetStep()
 	for valley, lights in valleys do
 		if not valley:IsDescendantOf(Workspace) then
 			valleys[valley] = nil
+			local watched = watchedValleys[valley]
 			watchedValleys[valley] = nil
+			if watched then
+				watched.connection:Disconnect() -- m5 : un retour de la vallée ne double pas les connexions
+			end
 		else
 			local total, othersOn = 0, 0
 			for light in lights.all do
@@ -459,8 +471,11 @@ local function budgetStep()
 					lampsOn += 1
 				end
 			end
-			report[valley.Name] = { total = total, othersOn = othersOn, lamps = #list, lampsOn = lampsOn }
+			local over = math.max(0, othersOn + lampsOn - BUDGET.MaxLightsPerValley)
+			report[valley.Name] = { total = total, othersOn = othersOn, lamps = #list, lampsOn = lampsOn, over = over }
 			script:SetAttribute(`Lights_{valley.Name}`, `{othersOn + lampsOn}/{BUDGET.MaxLightsPerValley} ({total})`)
+			-- M2 : alerte visible (MET_Debug, Propriétés) si les lumières des autres sources dépassent le budget.
+			script:SetAttribute(`LightsOver_{valley.Name}`, if over > 0 then over else nil)
 		end
 	end
 	return report
@@ -479,6 +494,7 @@ function LightingController.GetDebug(): { [string]: any }
 		glowParts = counts.total,
 		glowOn = counts.on,
 		glowNight = counts.night,
+		glowAsleep = counts.asleep, -- M1 : vitres et ampoules hors du monde (streaming), gardées en sommeil
 		valleys = lastReport,
 		budget = BUDGET.MaxLightsPerValley,
 	}
