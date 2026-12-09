@@ -365,7 +365,8 @@ def write_finish(path, title, models, script_name):
           "}",
           "",
           "type Box = { name: string, cf: CFrame, size: Vector3, truss: boolean? }",
-          "type Spec = { colliders: { Box }, markers: { [string]: CFrame }, hidden: { string }, sleepGlass: boolean,",
+          "type Spec = { colliders: { Box }, markers: { [string]: CFrame }, hosts: { [string]: { [string]: CFrame } },",
+          "\thidden: { string }, sleepGlass: boolean,",
           "\tattrs: { [string]: any }, transp: { [string]: number } }",
           "local SPECS: { [string]: Spec } = {"]
     for m in models:
@@ -375,15 +376,32 @@ def write_finish(path, title, models, script_name):
             tr = ", truss = true" if truss else ""
             L.append(f"\t\t\t{{ name = \"{name}\", cf = CFrame.new({c}), size = Vector3.new({s[0]:.3f}, {s[1]:.3f}, {s[2]:.3f}){tr} }},")
         L.append("\t\t},")
-        L.append("\t\tmarkers = {")
-        for nm, (p, look) in m["markers"].items():
+        sep = m.get("sep_hosts", {})
+
+        def host_of(nm):
+            return next((h for pre, h in sep.items() if nm.startswith(pre)), None)
+
+        def cf_line(nm, p, look, ind):
             q = rb(p)
             if look is None:
-                L.append(f"\t\t\t{nm} = CFrame.new({num(q[0])}, {num(q[1])}, {num(q[2])}),")
-            else:
-                d = rb(look)
-                L.append(f"\t\t\t{nm} = CFrame.lookAt(Vector3.new({num(q[0])}, {num(q[1])}, {num(q[2])}), "
-                         f"Vector3.new({num(q[0] + d[0])}, {num(q[1] + d[1])}, {num(q[2] + d[2])})),")
+                return f"{ind}{nm} = CFrame.new({num(q[0])}, {num(q[1])}, {num(q[2])}),"
+            d = rb(look)
+            return (f"{ind}{nm} = CFrame.lookAt(Vector3.new({num(q[0])}, {num(q[1])}, {num(q[2])}), "
+                    f"Vector3.new({num(q[0] + d[0])}, {num(q[1] + d[1])}, {num(q[2] + d[2])})),")
+        L.append("\t\tmarkers = {")
+        for nm, (p, look) in m["markers"].items():
+            if host_of(nm) is None:
+                L.append(cf_line(nm, p, look, "\t\t\t"))
+        L.append("\t\t},")
+        # 2026-12-09 : reperes d'un groupe separe et desactivable (Glint, braises) : Part invisible a part, que le code
+        # peut ignorer ou detruire sans toucher aux reperes de `Markers`
+        L.append("\t\thosts = {")
+        for h in dict.fromkeys(sep.values()):
+            L.append(f"\t\t\t{h} = {{")
+            for nm, (p, look) in m["markers"].items():
+                if host_of(nm) == h:
+                    L.append(cf_line(nm, p, look, "\t\t\t\t"))
+            L.append("\t\t\t},")
         L.append("\t\t},")
         L.append("\t\thidden = { " + ", ".join(f"\"{g}\"" for g in m.get("hidden_groups", [])) + " },")
         L.append(f"\t\tsleepGlass = {'true' if m.get('sleep_glass') else 'false'},")
@@ -490,6 +508,28 @@ def write_finish(path, title, models, script_name):
           "\t\thost.Size = Vector3.new(0.2, 0.2, 0.2)",
           "\t\thost.CFrame = pivot",
           "\t\tfor nm, cf in spec.markers do",
+          "\t\t\tlocal att = Instance.new(\"Attachment\")",
+          "\t\t\tatt.Name = nm",
+          "\t\t\tatt.CFrame = cf",
+          "\t\t\tatt.Parent = host",
+          "\t\tend",
+          "\t\thost.Parent = model",
+          "\tend",
+          "\tfor hostName, marks in spec.hosts do",
+          "\t\tif model:FindFirstChild(hostName) then",
+          "\t\t\tcontinue",
+          "\t\tend",
+          "\t\tlocal host = Instance.new(\"Part\")",
+          "\t\thost.Name = hostName",
+          "\t\thost.Anchored = true",
+          "\t\thost.CanCollide = false",
+          "\t\thost.CanQuery = false",
+          "\t\thost.CanTouch = false",
+          "\t\thost.CastShadow = false",
+          "\t\thost.Transparency = 1",
+          "\t\thost.Size = Vector3.new(0.2, 0.2, 0.2)",
+          "\t\thost.CFrame = pivot",
+          "\t\tfor nm, cf in marks do",
           "\t\t\tlocal att = Instance.new(\"Attachment\")",
           "\t\t\tatt.Name = nm",
           "\t\t\tatt.CFrame = cf",
@@ -695,6 +735,12 @@ def write_fiche(path, d):
             for nm, (p, look) in m["markers"].items():
                 o = "—" if look is None else "LookVector " + frv(rb(look), 0)
                 L.append(f"| `{nm}` | {frv(rb(p))} | {o} |")
+            for pre, h in m.get("sep_hosts", {}).items():
+                names = [nm for nm in m["markers"] if nm.startswith(pre)]
+                if names:
+                    L.append(f"\nRepères " + ", ".join(f"`{x}`" for x in names) + f" : sous une Part invisible **séparée** `{h}` "
+                             "(pas dans `Markers`) : groupe désactivable, le code peut l'ignorer ou la détruire sans rien "
+                             "changer d'autre ; le palier de prestige n'en dépend pas.")
         L += ["", f"Collisions : dossier `Colliders`, {len(m['cols'])} Parts invisibles ("
               + ", ".join(c["name"] for c in m["cols"]) + ") ; aucune MeshPart ne collisionne."]
         if m.get("attrs"):
@@ -773,7 +819,8 @@ def run_pipeline(root, script, slug, title, specs, render_fn=None, do_render=Tru
                            cols=info.get("cols", Cols()), markers=info.get("markers", {}),
                            hidden_groups=info.get("hidden_groups", []), attrs=info.get("attrs", {}),
                            groups_doc=info.get("groups_doc", []), size=rr["size_studio"], parts=len(rr["parts"]),
-                           sleep_glass=info.get("sleep_glass", False), transp=info.get("transp", {})))
+                           sleep_glass=info.get("sleep_glass", False), transp=info.get("transp", {}),
+                           sep_hosts=info.get("sep_hosts", {})))
         with open(os.path.join(mdir, f"{s.get('file', slug)}_parts.json"), "w", encoding="utf-8") as f:
             json.dump(dict(name=s["name"], triangles=rr["triangles"], parts=rr["parts"], size_studio=rr["size_studio"],
                            markers={k: [round(c, 3) for c in rb(p)] for k, (p, _) in info.get("markers", {}).items()},

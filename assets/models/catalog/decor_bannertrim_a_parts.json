@@ -1,0 +1,20 @@
+{
+ "name": "MET_Decor_BannerTrim_A",
+ "triangles": 176,
+ "parts": {
+  "MET_Decor_BannerTrim_A_Anchor": 8,
+  "MET_Decor_BannerTrim_A_Brass": 40,
+  "MET_Decor_BannerTrim_A_FabricCream": 72,
+  "MET_Decor_BannerTrim_A_Iron": 20,
+  "MET_Decor_BannerTrim_A_Red": 16,
+  "MET_Decor_BannerTrim_A_Rope": 20
+ },
+ "size_studio": [
+  5.4,
+  14.18,
+  1.6
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

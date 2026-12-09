@@ -1,21 +1,21 @@
 {
  "name": "MET_Decor_FlagPole_GoldTop",
- "triangles": 324,
+ "triangles": 454,
  "parts": {
   "MET_Decor_FlagPole_GoldTop_Anchor": 8,
   "MET_Decor_FlagPole_GoldTop_Gold": 244,
-  "MET_Decor_FlagPole_GoldTop_Star_Gold": 36,
+  "MET_Decor_FlagPole_GoldTop_Star_Gold": 166,
   "MET_Decor_FlagPole_GoldTop_Star_GoldLight": 36
  },
  "size_studio": [
   6.67,
-  23.87,
+  25.07,
   1.9
  ],
  "markers": {
   "Glint": [
    0.0,
-   23.171,
+   23.371,
    0.0
   ]
  },

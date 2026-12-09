@@ -718,7 +718,7 @@ Liste, ordre et couleurs de départ : `Config/Rarities` (source unique). Ce para
 - **Commun à Mythique** : aucun effet ajouté. La différence vient de l'objet lui-même (exemple pour un banc : Commun = autre bois, Rare = coussins et plaid, Épique = fer forgé ouvragé, Légendaire = dorures et lanterne, Mythique = forme unique). Règle pour l'Art : un objet plus rare a **plus de détails et de matières**, pas plus de lumières.
 - **Divin** : une seule pièce `_Aurora` (Neon) par objet, dont la couleur parcourt doucement les 7 clés de l'arc-en-ciel doré (un seul script client pour tous les objets Divins posés, 10 mises à jour par seconde au plus, arrêt au-delà de 120 studs).
 - **Limited** : matière sombre brillante (`Foil` ou `Glass` sombre, Reflectance 0,2 à 0,3, **à vérifier en qualité basse**) et liseré Neon dont la teinte glisse entre les 4 couleurs irisées (même script que Divin, plus lent). `Highlight` **déconseillé** dans le monde (coût, limite d'instances) : seulement dans l'album ou l'aperçu.
-- Aucune PointLight ajoutée par un objet de collection posé (quota de lumières, DEC-082) ; aucune particule permanente.
+- Aucune PointLight ajoutée par un objet de collection posé (quota de lumières, DEC-082). Commun, Rare, Épique : aucune particule. **À partir de Légendaire** : signatures de §55 (scintillement `Glint` validé, DEC-097 point 8 ; mouvement ; braises Mythiques ; pièce `_Aurora` Divine), avec le budget PS5 de **§55.3**, qui prime sur ce paragraphe.
 
 ### 47.4 Faisabilité dans Roblox
 - Sûr : `UIGradient` (Color, Transparency, Offset, Rotation animables par TweenService ou Heartbeat), `UIStroke` avec `UIGradient`, `ImageLabel` en 9-slice pour les cadres de cuir, Neon, `ParticleEmitter` avec `ColorSequence`, `Beam`, `PointLight`, `ViewportFrame` (sans lumière dynamique : la couleur Neon y reste visible).
@@ -896,9 +896,9 @@ Pour les **Effets**, D note la richesse de l'image (aucune matière) et n'a pas 
 
 Règle d'ordre (contrôlée par le script) : dans une catégorie, le total le plus haut d'une rareté reste **strictement sous** le plus bas de la rareté suivante.
 
-### 55.3 Budget PS5 des signatures (nuance de §47.3, à valider par le créateur)
+### 55.3 Budget PS5 des signatures (nuance de §47.3, validé (DEC-097 point 8))
 - **Aucune PointLight** ajoutée par un objet de collection (inchangé) : la lumière est en Neon (`Light`, `GoldLight`, `_Aurora`).
-- **Scintillement `Glint`** (Légendaire et plus) : un seul `ParticleEmitter` par objet, sur l'Attachment `Glint` (`Glint_1`, `Glint_2`, `Glint_L`, `Glint_R` pour les objets doubles), image `MET_FX_FrostSparkle.png` du lot Commun teintée #FFD27A (aucune nouvelle image), `Rate` 1,5, durée 0,6 à 1 s ; activé par le client seulement à moins de 80 studs et en qualité graphique ≥ 4 ; **6 émetteurs actifs au plus** dans la vue. Remplace, pour Légendaire et au-dessus, « aucune particule permanente » de §47.3.
+- **Scintillement `Glint`** (Légendaire et plus) : un seul `ParticleEmitter` par objet, sur l'Attachment `Glint` (`Glint_1`, `Glint_2`, `Glint_L`, `Glint_R` pour les objets doubles), image `MET_FX_FrostSparkle.png` du lot Commun teintée #FFD27A (aucune nouvelle image), `Rate` 1,5, durée 0,6 à 1 s ; activé par le client seulement à moins de 80 studs et en qualité graphique ≥ 4 ; **6 émetteurs actifs au plus** dans la vue. **Validé par le créateur (DEC-097 point 8)**. Remplace, pour Légendaire et au-dessus, « aucune particule permanente » de §47.3 ; Commun, Rare, Épique : toujours aucune particule. Les repères `Glint*` sont sous une Part séparée `Glint` (coupée en qualité basse) ; chaque Légendaire tient son palier même sans lui (12 sans, 14 avec).
 - **Mouvement** : un seul script client pour tous les objets posés (10 mises à jour par seconde au plus, arrêt au-delà de 120 studs) : groupes `Star` (rotation lente, 1 tour en 8 s), `HangSign` (balancement ± 4°, 3 s), cœurs `GoldLight` et flammes `Light` (Transparency), pièces `_Aurora` (couleur).
 - Mythique : braises 20 particules au plus par objet, 4 objets actifs au plus. Divine : 1 pièce animée par objet.
 
