@@ -20,6 +20,10 @@
 --   « Tableau » (UI/StationBoardView, lue par StationPanel.Report). Seule la vue construction (jauges de beauté pendant
 --   la pose d'un bâtiment ou d'une décoration) reste dans le HUD.
 -- - Jamais la couleur seule : flèche dessinée + mot (« en hausse »), critère le plus faible = contour + phrase.
+-- - DEC-087 (2026-12-09, docs/ui/BEAUTE_PALIERS_UI.md) : avec les paliers (attributs BeautyTier<Lieu>, BeautyNeed<Lieu>,
+--   BeautyEarn<Lieu>), Report donne 4 lieux (+ Village), leurs étoiles, le total en €/min dans le titre, le lieu mis
+--   en avant (UI/BeautyTierRules.Focus) avec sa ligne et ce qu'il lui manque. « Lieu magnifique » n'est plus fêté :
+--   la bannière de palier (UI/BeautyUi) le remplace.
 -- - Corrections du 2026-12-07 (vu en jeu) : « Pas encore de piste » n'apparaît plus deux fois dans la vue complète ;
 --   les lignes tiennent dans le cadre (écarts comptés) ; aide de la touche de bascule (deps.toggleAction, défaut
 --   ToggleStationPanel : « Croix dir. haut : détails » / « N : réduire ») ; sur tactile, le panneau passe sous la
@@ -42,7 +46,9 @@ local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("Client
 local Economy = require(Config:WaitForChild("Economy"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local SnowRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SnowRules"))
+local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("VillageRules"))
 
+local BeautyTierRules = require(script.Parent:WaitForChild("BeautyTierRules"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
@@ -58,6 +64,15 @@ local PLACE_ATTR: { [string]: string } = {
 	Base = ATTR.BeautyBase,
 	Rental = ATTR.BeautyRental,
 	Cafe = ATTR.BeautyCafe,
+}
+-- DEC-087 : paliers par lieu (Base, Rental, Cafe, Village) : beauté, palier, version qui manque, €/min (attributs du
+-- serveur, ClientContract). Clés absentes (serveur sans paliers) : le tableau garde l'affichage d'avant.
+local TIER_PLACES = BeautyTierRules.Places
+local TIER_BEAUTY_ATTR: { [string]: string } = {
+	Base = ATTR.BeautyBase,
+	Rental = ATTR.BeautyRental,
+	Cafe = ATTR.BeautyCafe,
+	Village = ATTR.BeautyVillage,
 }
 local CRITERIA = { "Wait", "Welcome", "Food", "Upkeep" }
 -- Ordre de priorité à égalité (le plus facile à corriger d'abord).
@@ -90,9 +105,13 @@ export type Report = {
 	domain: string?, -- « Forfait 5,00 € · Attrait ×1,00 » (nil : pas publié par le serveur)
 	lifts: string?, -- « 1 remontée en service »
 	liftsColor: Color3,
-	beautyTitle: string, -- « Beauté 31 »
-	places: { [string]: { value: number, exists: boolean } },
-	beautyAdvice: string,
+	beautyTitle: string, -- « Beauté 31 » ; avec les paliers : « Beauté 87 · rapporte ≈ +14 €/min »
+	-- Lieux (Base, Rental, Cafe, puis Village avec les paliers) : beauté, construit, palier 0..4 et ses étoiles.
+	places: { [string]: { value: number, exists: boolean, tier: number, stars: string } },
+	tiers: boolean, -- paliers publiés par le serveur (DEC-087) : 4 lieux, étoiles, lignes ci-dessous
+	beautyFocus: string?, -- lieu mis en avant (BeautyTierRules.Focus) : contour Lanterne
+	beautyTierLine: string, -- « Café · Superbe : +4 clients sur 100 prennent un chocolat (≈ +9 €/min) »
+	beautyAdvice: string, -- avec les paliers : ce qu'il manque au lieu mis en avant (version, beauté)
 	beautyAdviceColor: Color3,
 	serviceTitle: string, -- « Service 68 »
 	criteria: { [string]: number },
@@ -221,6 +240,34 @@ local function beautyAdvice(): (string?, string)
 		end
 	end
 	return nil, Strings.Beauty.AllMax
+end
+
+-- Paliers publiés par le serveur (attribut BeautyTierBase présent).
+local function tiersActive(): boolean
+	return typeof(player:GetAttribute(ATTR.BeautyTierBase)) == "number"
+end
+
+-- Nom d'attribut du contrat (ClientContract.PlayerAttributes : BeautyTier<Lieu>, BeautyNeed<Lieu>, BeautyEarn<Lieu>).
+local function tierAttr(prefix: string, place: string): string
+	local value = (ATTR :: any)[prefix .. place]
+	return if typeof(value) == "string" then value else prefix .. place
+end
+
+-- État de chaque lieu à paliers, dans l'ordre d'Economy.Beauty.TierPlaces (lecture seule des attributs).
+local function tierStates(): { BeautyTierRules.PlaceState }
+	local states: { BeautyTierRules.PlaceState } = {}
+	for _, place in TIER_PLACES do
+		local exists = if place == "Village" then VillageRules.IsOpen(num(ATTR.VillageState)) else placeExists(place)
+		table.insert(states, {
+			place = place,
+			exists = exists,
+			beauty = num(TIER_BEAUTY_ATTR[place]),
+			tier = BeautyTierRules.Clean(player:GetAttribute(tierAttr("BeautyTier", place))),
+			need = num(tierAttr("BeautyNeed", place)),
+			earn = num(tierAttr("BeautyEarn", place)),
+		})
+	end
+	return states
 end
 
 local function snowState(): string
@@ -585,7 +632,9 @@ local function onBeautyChanged(place: string)
 	local value = num(PLACE_ATTR[place])
 	local previous = lastBeauty[place]
 	lastBeauty[place] = value
-	if previous ~= nil and previous < 100 and value >= 100 then
+	-- DEC-087 : avec les paliers, 100 de beauté sans bâtiment en version 3 n'est que « Superbe » : la fête est la
+	-- bannière de palier (UI/BeautyUi, ProgressEvent « BeautyTier »), jamais « Lieu magnifique » en plus.
+	if previous ~= nil and previous < 100 and value >= 100 and not tiersActive() then
 		magnificentUntil = os.clock() + MAGNIFICENT_SECONDS
 		magnificentPlace = place
 		local gauge = gauges[place]
@@ -607,14 +656,42 @@ function StationPanel.Report(): Report
 	local attractValue = player:GetAttribute(ATTR.Attractiveness)
 	local attract = if typeof(attractValue) == "number" and attractValue == attractValue then attractValue else 1
 	local operating = num(ATTR.OperatingLifts)
-	local places: { [string]: { value: number, exists: boolean } } = {}
+	local places: { [string]: { value: number, exists: boolean, tier: number, stars: string } } = {}
 	for _, place in PLACES do
-		places[place] = { value = num(PLACE_ATTR[place]), exists = placeExists(place) }
+		places[place] =
+			{ value = num(PLACE_ATTR[place]), exists = placeExists(place), tier = 0, stars = BeautyTierRules.Stars(0) }
 	end
 	local weakPlace, beautyText = beautyAdvice()
 	local beautyLine, beautyColor = beautyText, if weakPlace then C.Lantern else C.Pine
 	if os.clock() < magnificentUntil then
 		beautyLine, beautyColor = Strings.BeautyMagnificent(magnificentPlace), C.Gold
+	end
+	local beautyTitle = `{Strings.Beauty.Title} {math.floor(num(ATTR.StationBeauty) + 0.5)}`
+	-- DEC-087 : paliers par lieu. Chaque chiffre de beauté dit ce qu'il fait (BEAUTE_QUI_RAPPORTE §3).
+	local tiers = tiersActive()
+	local focusPlace: string? = nil
+	local tierLine = ""
+	if tiers then
+		local states = tierStates()
+		for _, state in states do
+			places[state.place] = {
+				value = state.beauty,
+				exists = state.exists,
+				tier = state.tier,
+				stars = BeautyTierRules.Stars(state.tier),
+			}
+		end
+		local earn = BeautyTierRules.Earn(BeautyTierRules.TotalEarn(states))
+		if earn ~= "" then
+			beautyTitle = Strings.Fill(Strings.BeautyTiers.Title, { title = beautyTitle, earn = earn })
+		end
+		local focus = BeautyTierRules.Focus(states)
+		if focus then
+			focusPlace = focus.place
+			tierLine = BeautyTierRules.Line(focus)
+			beautyLine = BeautyTierRules.Advice(focus)
+			beautyColor = if focus.tier >= BeautyTierRules.MaxTier then C.Gold else C.Lantern
+		end
 	end
 	local criteria = serviceCriteria()
 	local weakest = weakestCriterion(criteria)
@@ -637,8 +714,11 @@ function StationPanel.Report(): Report
 		domain = if hasDomain then Strings.DomainLine(Format.Money(num(ATTR.LiftPassPrice)), attract) else nil,
 		lifts = if hasDomain then Strings.OperatingLifts(operating, summary.liftCount) else nil,
 		liftsColor = if operating < summary.liftCount then C.Lantern else C.Frost,
-		beautyTitle = `{Strings.Beauty.Title} {math.floor(num(ATTR.StationBeauty) + 0.5)}`,
+		beautyTitle = beautyTitle,
 		places = places,
+		tiers = tiers,
+		beautyFocus = focusPlace,
+		beautyTierLine = tierLine,
 		beautyAdvice = beautyLine,
 		beautyAdviceColor = beautyColor,
 		serviceTitle = `{Strings.Notes.Service} {math.floor(num(ATTR.ServiceNote) + 0.5)}`,

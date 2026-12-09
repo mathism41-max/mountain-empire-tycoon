@@ -1,5 +1,5 @@
 --!strict
--- StationBoardView : onglet « Station » de la fenêtre Ma station : note et réputation, forfait et remontées, beauté (3 lieux), service (4 critères), neige, dameuse et la prochaine chose à faire. Propriétaire : ui-ux.
+-- StationBoardView : onglet « Station » de la fenêtre Ma station : note et réputation, forfait et remontées, beauté (3 lieux ; 4 avec étoiles de palier, DEC-087), service (4 critères), neige, dameuse et la prochaine chose à faire. Propriétaire : ui-ux.
 -- Retour PS5 du créateur (2026-12-07, photos de la télé) : l'ancien panneau de la station restait ouvert au
 -- centre-droit de l'écran, sous la planche « Réveil de la station », par-dessus le prochain achat, le personnage et le
 -- décor. Son contenu est désormais ici, dans une fenêtre centrée fermée par défaut (croix haut / N ou l'icône « Ma
@@ -22,11 +22,16 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 local C = Theme.Colors
 local make = Components.make
 
-local PLACES = { "Base", "Rental", "Cafe" }
+local PLACES = { "Base", "Rental", "Cafe", "Village" } -- Village : seulement avec les paliers (DEC-087)
 local CRITERIA = { "Wait", "Welcome", "Food", "Upkeep" }
 local CARD_W, CARD_H = 528, 300
 local CARD_Y = 56
 local GAUGE_Y, GAUGE_STEP, GAUGE_H = 54, 44, 38
+-- Carte Beauté avec les paliers (DEC-087) : 4 lignes plus serrées, étoiles à droite, 2 phrases dessous.
+local TIER_Y, TIER_STEP, TIER_H = 50, 38, 34
+local STARS_W = 96 -- « ★★★☆ » en 24 px
+local TIER_LINE_Y = TIER_Y + 4 * TIER_STEP + 2 -- 204
+local TIER_LINE_H = 46 -- 2 lignes de 22 px
 
 export type Deps = {
 	onGroom: (() -> ())?, -- ferme la fenêtre puis demande le départ de la dameuse
@@ -43,6 +48,8 @@ local liftsText: TextLabel
 local cards: { Frame } = {}
 local beautyTitle: TextLabel
 local beautyAdvice: TextLabel
+local beautyTierLine: TextLabel
+local stars: { [string]: TextLabel } = {}
 local serviceTitle: TextLabel
 local serviceAdvice: TextLabel
 local gauges: { [string]: Components.Gauge } = {}
@@ -79,10 +86,25 @@ local function title(parent: Frame): TextLabel
 	}, 28)
 end
 
-local function gauge(parent: Frame, name: string, index: number, text: string)
+local function gauge(parent: Frame, name: string, index: number, text: string, beautyRow: boolean?)
 	local created = Components.gauge(parent, name, index, 0.4)
-	created.frame.Position = UDim2.fromOffset(16, GAUGE_Y + (index - 1) * GAUGE_STEP)
-	created.frame.Size = UDim2.fromOffset(CARD_W - 32, GAUGE_H)
+	if beautyRow then
+		-- Ligne de lieu : jauge raccourcie, étoiles du palier à droite (jamais la couleur seule : forme + mot dessous).
+		created.frame.Position = UDim2.fromOffset(16, TIER_Y + (index - 1) * TIER_STEP)
+		created.frame.Size = UDim2.fromOffset(CARD_W - 32 - STARS_W - 8, TIER_H)
+		stars[name] = Components.label(parent, {
+			Name = `Stars{name}`,
+			Position = UDim2.fromOffset(CARD_W - 16 - STARS_W, TIER_Y + (index - 1) * TIER_STEP),
+			Size = UDim2.fromOffset(STARS_W, TIER_H),
+			FontFace = Theme.Fonts.Bold,
+			TextColor3 = C.Gold,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			ZIndex = 23,
+		}, 24)
+	else
+		created.frame.Position = UDim2.fromOffset(16, GAUGE_Y + (index - 1) * GAUGE_STEP)
+		created.frame.Size = UDim2.fromOffset(CARD_W - 32, GAUGE_H)
+	end
 	created.name.Text = text
 	for _, child in created.frame:GetDescendants() do
 		if child:IsA("GuiObject") then
@@ -145,14 +167,15 @@ function StationBoardView.Build(parent: Frame, dependencies: Deps)
 		ZIndex = 22,
 	}, 22)
 
-	-- Beauté : 3 lieux.
+	-- Beauté : 3 lieux, 4 avec les paliers (DEC-087 : étoiles, ce que le lieu mis en avant fait acheter, ce qu'il
+	-- lui manque). Les positions sont celles des paliers ; sans paliers, la phrase remonte sous les 3 jauges.
 	local beauty = card(parent, "Beauty", 0)
 	beautyTitle = title(beauty)
 	for index, place in PLACES do
-		gauge(beauty, place, index, (Strings.Beauty.Places :: any)[place] or place)
+		gauge(beauty, place, index, (Strings.Beauty.Places :: any)[place] or place, true)
 	end
-	beautyAdvice =
-		advice(beauty, GAUGE_Y + #PLACES * GAUGE_STEP + 8, CARD_H - (GAUGE_Y + #PLACES * GAUGE_STEP + 8) - 12)
+	beautyTierLine = advice(beauty, TIER_LINE_Y, TIER_LINE_H)
+	beautyAdvice = advice(beauty, TIER_LINE_Y + TIER_LINE_H + 2, TIER_LINE_H)
 
 	-- Service : 4 critères, le plus faible en évidence.
 	local service = card(parent, "Service", 1080 - CARD_W)
@@ -258,16 +281,39 @@ function StationBoardView.Refresh()
 	for _, place in PLACES do
 		local entry = gauges[place]
 		local data = report.places[place]
-		if entry and data then
+		local starLabel = stars[place]
+		local shown = data ~= nil and (place ~= "Village" or report.tiers)
+		if entry then
+			entry.frame.Visible = shown
+		end
+		if starLabel then
+			starLabel.Visible = shown and report.tiers
+		end
+		if entry and data and shown then
+			local top = if report.tiers then data.tier >= 4 else data.value >= 100
 			Components.setGauge(
 				entry,
 				data.value,
 				nil,
 				if data.exists then nil else "—",
-				if data.value >= 100 then C.Gold else C.Pine
+				if top then C.Gold else C.Pine
 			)
+			-- Lieu mis en avant : contour Lanterne + nom Lanterne + phrase dessous (jamais la couleur seule).
+			local focused = report.tiers and report.beautyFocus == place
+			entry.focus.Enabled = focused
+			entry.name.TextColor3 = if focused then C.Lantern else C.Frost
+			if starLabel then
+				starLabel.Text = if data.exists then data.stars else ""
+			end
 		end
 	end
+	beautyTierLine.Visible = report.tiers and report.beautyTierLine ~= ""
+	beautyTierLine.Text = report.beautyTierLine
+	beautyTierLine.TextColor3 = C.Snow
+	-- Sans paliers : la phrase reprend sa place sous les 3 jauges (affichage d'avant DEC-087).
+	local adviceY = if report.tiers then TIER_LINE_Y + TIER_LINE_H + 2 else TIER_Y + 3 * TIER_STEP + 8
+	beautyAdvice.Position = UDim2.fromOffset(16, adviceY)
+	beautyAdvice.Size = UDim2.fromOffset(CARD_W - 32, CARD_H - adviceY - 8)
 	beautyAdvice.Text = report.beautyAdvice
 	beautyAdvice.TextColor3 = report.beautyAdviceColor
 

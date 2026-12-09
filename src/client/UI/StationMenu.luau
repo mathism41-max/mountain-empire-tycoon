@@ -313,6 +313,7 @@ function StationMenu.Init(dependencies: Deps)
 			ATTR.SummitState,
 			ATTR.SummitVipAt,
 			ATTR.VillageState,
+			ATTR.VillageLevels, -- DEC-087 : « Commerces : niveaux 3 / 12 » (onglet Village)
 			ATTR.V1State,
 			ATTR.SpawnChoice,
 			ATTR.ChestContents,

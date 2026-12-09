@@ -47,6 +47,8 @@
 -- Réveil, jusqu'à 3 m de la plaque, son achat, sa disparition ou la fin du délai.
 -- Lotissements (DEC-068) : « Village_Lot<n> » = nom du lotissement (« Les Mélèzes »), prix et « +0,5 % de clients »
 -- dans la ligne d'état ; icône des chalets d'hôtes ; listée par l'onglet « Guide » comme toute plaque répliquée.
+-- Niveaux des commerces (DEC-087) : « Village_N<n> » = nom court (« Café : terrasse »), prix, « 30 sur 100 · 2,50 € »
+-- (UI/VillageLevelText) ; grise : « 15 000 clients » ; icône du commerce ; refus « Locked » : le N-ième client à atteindre.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -72,6 +74,7 @@ local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local VillageLevelText = require(script.Parent:WaitForChild("VillageLevelText"))
 local VillageText = require(script.Parent:WaitForChild("VillageText"))
 
 local C = Theme.Colors
@@ -225,6 +228,10 @@ local function iconFor(info: RefonteView.PadInfo): string
 	local _, villageSpec = VillageText.PlateOf(info.id)
 	if villageSpec then
 		return VillageText.IconFor(villageSpec)
+	end
+	local levelIndex = VillageLevelText.IndexOf(info.id)
+	if levelIndex then
+		return VillageLevelText.Icon(levelIndex) -- DEC-087 : niveau d'un commerce, icône du commerce (pas « Village »)
 	end
 	if VillageText.LotOf(info.id) then
 		return VillageText.LotIcon() -- lotissement (DEC-068) : chalets d'hôtes
@@ -1138,6 +1145,7 @@ function PadGuide.Focus(padId: string, seconds: number, fallback: Vector3?): boo
 		icon = if view
 			then iconFor(view.info)
 			elseif VillageText.LotOf(padId) then VillageText.LotIcon()
+			elseif VillageLevelText.IsPad(padId) then VillageLevelText.Icon(VillageLevelText.IndexOf(padId))
 			elseif v1Plate then VillageText.V1IconFor(v1Plate)
 			else VillageText.IconFor(spec),
 		seen = view ~= nil,
@@ -1296,10 +1304,21 @@ function PadGuide.OnResult(result: any)
 			Components.call(deps.hud, "ShakePrompt")
 		end
 		-- Plaque V1 grise : dit quoi faire (« accueille 1 500 clients »), comme les refus lisibles de DEC-064.
-		local text = if result.error == "Locked"
+		-- DEC-087 : plaque de niveau grise : « accueille 45 000 clients pour ouvrir ce niveau ».
+		local levelCount = if result.error == "Locked"
 				and id ~= nil
-				and VillageText.V1PlateOf(id) ~= nil
-			then Strings.V1Locked(if view then view.info.condition else nil)
+				and VillageLevelText.IsPad(id)
+				and view
+			then string.match(view.info.condition, "^Clients(%d+)$")
+			else nil
+		local text = if levelCount
+			then Strings.Fill(
+				Strings.VillageLevels.NeedClients,
+				{ count = VillageText.Count(tonumber(levelCount) or 0) }
+			)
+			elseif result.error == "Locked" and id ~= nil and VillageText.V1PlateOf(id) ~= nil then Strings.V1Locked(
+				if view then view.info.condition else nil
+			)
 			else Strings.RefonteError(result.error)
 		Components.call(deps.hud, "Refuse", text)
 	end

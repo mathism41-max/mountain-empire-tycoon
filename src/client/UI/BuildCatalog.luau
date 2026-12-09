@@ -41,6 +41,7 @@ local Economy = require(Config:WaitForChild("Economy"))
 local EconomyRules = require(Shared:WaitForChild("Utilities"):WaitForChild("EconomyRules"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 
+local BeautyTierRules = require(script.Parent:WaitForChild("BeautyTierRules"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
@@ -282,7 +283,18 @@ local function refreshChip(status: any)
 	local beautyLine = chipBeauty
 	if beautyLine then
 		if status.beautyApplies and status.beautyPlace and (status.beautyGain or 0) > 0 then
-			beautyLine.Text = Strings.BeautyPreview(status.beautyGain, status.beautyPlace)
+			-- DEC-087 : suite « · Charmant ! » / « · encore 5 pour Superbe » (paliers lus dans les attributs du serveur ;
+			-- rien de plus si le serveur ne les publie pas).
+			local place = status.beautyPlace
+			local beautyNow = player:GetAttribute(`Beauty{place}`)
+			local suffix = BeautyTierRules.PreviewSuffix(
+				beautyNow,
+				status.beautyGain,
+				player:GetAttribute(`BeautyTier{place}`),
+				player:GetAttribute(`BeautyNeed{place}`),
+				place
+			)
+			beautyLine.Text = Strings.BeautyPreview(status.beautyGain, place) .. suffix
 			beautyLine.TextColor3 = C.Pine
 		elseif status.beautyApplies then
 			beautyLine.Text = Strings.Beauty.OutOfPlaces
