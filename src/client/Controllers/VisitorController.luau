@@ -44,6 +44,14 @@
 -- - 2026-12-09 (« la nuit, on traverse encore les PNJ ») : les figurants au sol s'écartent devant chaque dameuse en
 --   route (GroomerController.GetObstacles, GroomerRules.YieldOffset), puis reprennent leur place ; diagnostics
 --   GroomerController.NoteNpc (écartés, entrés dans l'emprise).
+-- - DEC-115 (2026-12-10, vrais personnages Roblox) : si Config/CharacterRigs.VisitorRigs = "R15" et que les gabarits
+--   du serveur sont prêts (Services/CharacterRigService), chaque figurant est un rig R15 (Characters/R15Rig : copie
+--   locale, AnimationController + Animator, apparence R15Rules.AppearanceOf déterministe, couleurs cuites dans le
+--   gabarit, pool par apparence comme les modèles P9). Clips (R15Rules.Clip) : Sit sur le télésiège, Ski sur les skis,
+--   Walk à pied (vitesse suivant la marche), Wave pour le salut, Queue dans les files, Idle sinon ; animés seulement à
+--   moins de CharacterRigs.AnimateStuds de la caméra et au plus MaxAnimated à la fois (les premiers de
+--   VisitorRules.SelectVisible) ; au-delà, pose figée. Les petits gestes du corps entier (VisitorMotion) restent.
+--   Sinon (réglage "Legacy" ou aucun gabarit) : ancien système ci-dessus, inchangé.
 -- - Coffres v7 (COFFRES_V7 §8, Features.ItemsV7) : réplique d'un visiteur touché par une boule (Remote ToClient
 --   VisitorReply, décidée par Services/VisitorHitService) : bulle prioritaire ReplySeconds s, petit sursaut du corps
 --   (coupé avec « réduire les mouvements ») et pièce « +0,40 € » pour le lanceur seulement. Textes : Strings.TipReplies
@@ -75,10 +83,12 @@ local VisitorMotion = require(Utilities:WaitForChild("VisitorMotion"))
 local VisitorPlaces = require(Utilities:WaitForChild("VisitorPlaces"))
 local VisitorRules = require(Utilities:WaitForChild("VisitorRules"))
 local VisitorTypes = require(Types:WaitForChild("Visitor"))
+local R15Rules = require(Utilities:WaitForChild("R15Rules"))
 local World = require(Config:WaitForChild("World"))
 
 local GroomerRules = require(Utilities:WaitForChild("GroomerRules"))
 
+local R15Rig = require(script.Parent.Parent:WaitForChild("Characters"):WaitForChild("R15Rig"))
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local ChairLiftController = require(script.Parent:WaitForChild("ChairLiftController"))
@@ -149,6 +159,8 @@ type Body = {
 	-- DEC-103 : bras qui salue dans la file (manche + moufle, caché hors du geste ; les modèles P9 n'ont pas de bras
 	-- séparés). Soudure réglée à l'épaule droite (repère de la racine).
 	wave: WaveArm?,
+	-- DEC-115 : vrai personnage R15 (Characters/R15Rig) : couleurs cuites dans le gabarit, clips au lieu des soudures.
+	r15: R15Rig.Rig?,
 }
 
 type WaveArm = { arm: BasePart, mitten: BasePart, weld: Weld, shoulder: CFrame, shown: boolean, angle: number }
@@ -386,6 +398,7 @@ local function newBlockBody(index: number): Body
 		bubble = bubble,
 		bubbleText = text,
 		wave = wave,
+		r15 = nil,
 	}
 end
 
@@ -500,10 +513,44 @@ local function newArtBody(path: string): Body?
 		bubble = bubble,
 		bubbleText = text,
 		wave = wave,
+		r15 = nil,
 	}
 end
 
 -- Corps de l'Art libre pour ce modèle (pool ; créé au besoin, au plus un par figurant).
+-- DEC-115 : corps R15 (gabarit `appearance` du serveur, copie locale). nil : gabarit absent (repli sur les blocs).
+local function newR15Body(key: string, appearance: number): Body?
+	local rig = R15Rig.New(appearance)
+	if rig == nil then
+		return nil
+	end
+	local rootOffset = CFrame.new(0, rig.rootHeight, 0)
+	local bubble, text = newBubble(rig.holder, rig.root, rig.top - rig.rootHeight + BUBBLE_ABOVE_TOP)
+	return {
+		key = key,
+		model = rig.holder,
+		root = rig.root,
+		rootOffset = rootOffset,
+		sole = 0,
+		gear = {},
+		gearShown = true,
+		legs = {},
+		legAngle = 0,
+		legSit = 0,
+		jacket = rig.torso, -- recoloré seulement pour l'inspecteur (repli), jamais par visiteur
+		hat = nil,
+		skis = nil,
+		colorId = nil,
+		inspector = false,
+		saved = nil,
+		notebook = nil,
+		bubble = bubble,
+		bubbleText = text,
+		wave = nil,
+		r15 = rig,
+	}
+end
+
 local function takeArtBody(path: string): Body?
 	local pool = artPools[path]
 	if pool == nil then
@@ -517,7 +564,8 @@ local function takeArtBody(path: string): Body?
 	if artBroken[path] then
 		return nil
 	end
-	local made = newArtBody(path)
+	local appearance = R15Rules.ParseKey(path)
+	local made = if appearance then newR15Body(path, appearance) else newArtBody(path)
 	if made == nil then
 		artBroken[path] = true
 		warn(`[Visitor] Modèle de visiteur illisible ({path}) : figurants en blocs`)
@@ -616,6 +664,9 @@ local function parkFigure(figure: Figure)
 	local body = figure.body
 	setInspectorLook(body, false)
 	setWave(body, false, 0)
+	if body.r15 then
+		R15Rig.Freeze(body.r15)
+	end
 	body.bubble.Enabled = false
 	body.model.Parent = nil
 	if body ~= figure.block then
@@ -652,7 +703,7 @@ end
 
 -- Couleurs d'un corps de l'Art pour ce visiteur (veste, casque ou bonnet, skis), posées seulement au changement.
 local function paintFor(body: Body, id: number)
-	if body.colorId == id then
+	if body.r15 ~= nil or body.colorId == id then
 		return
 	end
 	body.colorId = id
@@ -673,6 +724,11 @@ end
 
 -- Pose le corps : pivot au sol (abaissé de la semelle à pied), skis et bâtons masqués à pied, jambes balancées.
 local function poseBody(body: Body, pivot: CFrame, onSkis: boolean, legAngle: number, sit: number?)
+	local rig = body.r15
+	if rig then
+		R15Rig.Place(rig, pivot, onSkis) -- DEC-115 : jambes et gestes joués par les clips (animateR15)
+		return
+	end
 	local ground = if onSkis then pivot else pivot * CFrame.new(0, -body.sole, 0)
 	body.root.CFrame = ground * body.rootOffset
 	if body.gearShown ~= onSkis then
@@ -1078,6 +1134,21 @@ end
 -- DEC-103 : « réduire les mouvements » relu au plus une fois par seconde (gestes de la file coupés).
 local reducedMotion = false
 local reducedAt = 0
+local animatedCount = 0 -- DEC-115 : figurants R15 animés pendant cette image (plafond CharacterRigs.MaxAnimated)
+
+-- DEC-115 : clip du corps R15 (aucun effet sur un autre corps) ; au-delà de la distance ou du plafond : pose figée.
+local function animateR15(body: Body, clip: R15Rules.ClipKey, speed: number, distance: number)
+	local rig = body.r15
+	if rig == nil then
+		return
+	end
+	if R15Rules.Animated(distance, animatedCount) then
+		animatedCount += 1
+		R15Rig.Play(rig, clip, speed)
+	else
+		R15Rig.Freeze(rig)
+	end
+end
 
 local function update(dt: number)
 	local clockNow = os.clock()
@@ -1094,6 +1165,10 @@ local function update(dt: number)
 		return
 	end
 	local selected = VisitorRules.SelectVisible(current.visitors, math.min(visibleMax(), #figures), shown)
+	animatedCount = 0
+	-- DEC-115 : vrais personnages R15 dès que les gabarits du serveur sont prêts (réglage CharacterRigs.VisitorRigs) ;
+	-- sinon ancien système (modèles P9, blocs en secours).
+	local r15Count = if R15Rig.Ready() then R15Rig.Count() else 0
 	local wanted: { [number]: SnapshotVisitor } = {}
 	for _, visitor in selected do
 		wanted[visitor.id] = visitor
@@ -1152,8 +1227,9 @@ local function update(dt: number)
 		-- Lot V1-G : l'inspecteur prend le modèle de l'Art s'il est importé ; sinon (repli) son corps habituel, recoloré,
 		-- avec un carnet rouge.
 		local isInspector = visitor.id == inspector
-		local key = if isInspector and geo.inspectorModel
-			then INSPECTOR.model
+		local key = if r15Count > 0
+			then R15Rules.Key(R15Rules.AppearanceOf(visitor.id, r15Count))
+			elseif isInspector and geo.inspectorModel then INSPECTOR.model
 			else CharacterLooks.VisitorModel(visitor.id, visitor.needsRental, geo.visitorModels) or BLOCKS
 		setBody(figure, key)
 		local body = figure.body
@@ -1207,6 +1283,7 @@ local function update(dt: number)
 			figure.facing = seatedPivot.Rotation
 			showFigure(figure)
 			poseBody(body, seatedPivot, true, 0, if gestures then VisitorMotion.SitAngle else 0)
+			animateR15(body, "Sit", 1, distance)
 			setWave(body, false, 0)
 			figure.position = seatedPivot.Position
 			figure.inside = false
@@ -1291,6 +1368,18 @@ local function update(dt: number)
 		end
 		showFigure(figure)
 		poseBody(body, posed, onSkis, CharacterLooks.LegAngle(walking, figure.stride))
+		animateR15(
+			body,
+			R15Rules.Clip({
+				seated = seated,
+				onSkis = onSkis,
+				walking = walking,
+				gesture = gesture,
+				queued = QUEUE_STAGES[visitor.stage] == true,
+			}),
+			if walking and dt > 0 then R15Rules.WalkSpeed(flatHeading.Magnitude / dt) else 1,
+			distance
+		)
 		local jacketPart = body.jacket
 		setWave(
 			body,

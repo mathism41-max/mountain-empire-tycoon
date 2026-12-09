@@ -158,6 +158,8 @@ local EXPECTED_SPECS = {
 	"Welcome.spec",
 	-- U1 (2026-12-10, DEC-110 §1, §4, §5) : kit du début (réveil de la station, clé de Steve, secrets, oiseau guide).
 	"StartKit.spec",
+	-- DEC-115 (2026-12-10) : vrais personnages Roblox R15 (visiteurs d'abord).
+	"CharacterRigs.spec",
 }
 
 return function(): boolean
