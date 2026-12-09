@@ -110,3 +110,25 @@ Branchement proposé (Lead, game-economy-designer) :
 - Rien n'est importé ; pas de capture Studio en qualité haute et basse (à faire à l'import, DEC-025).
 - Marmotte sculptée : formes simples arrondies (assumées pour une sculpture de neige), lisible de loin ; aucun détail fin cuit dans une carte de normales (neige unie, matériau Snow de Roblox).
 - Le tas de l'emplacement vide est très léger mais répété : à mesurer en jeu avec 180 tas (MeshPart unique réutilisée, aucun script dedans).
+
+## Résultat de l'import (2026-12-09, 14:20 à 14:40 UTC, Studio Director, accord du créateur à 14:19 UTC)
+
+Statut : **importé dans Studio** (MET_Sandbox, version **384** du place). Pas encore vérifié en jeu.
+
+| Objet | Asset ID | Modération |
+|---|---|---|
+| `MET_Decor_GardenIgloo_A` | 70543712689075 | Approved |
+| `MET_Landmark_SnowSculpture_A` | 73885389543221 | Approved |
+| `MET_Decor_SlotPile_A` | 123585843945003 | Approved |
+
+- `FinishImport` :
+  - igloo : 7,68 × 5,90 × 10,05 (−0,1 %) ;
+  - sculpture : 14,00 × 32,70 × 14,00 ;
+  - tas : 2,47 × 0,55 × 2,30.
+- Rangement : `MET_Assets.Decor` pour l'igloo et le tas, `MET_Assets.Landmarks` pour la sculpture.
+- Finition :
+  - igloo : 1 SurfaceAppearance, 0 collision ;
+  - sculpture : 0 SurfaceAppearance, 2 collisions ;
+  - tas : rien.
+- **À corriger par l'Art** : la fiche dit « la boîte du dôme suffit », mais aucune collision n'est posée sur l'igloo. Les joueurs le traversent tant qu'aucune boîte n'est ajoutée.
+- Capture : `import-bases-studio-2026-12-09.jpg`. La sculpture se lit comme un ours ; le créateur a validé l'import tel quel.

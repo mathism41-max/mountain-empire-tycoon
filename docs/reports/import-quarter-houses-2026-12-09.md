@@ -699,3 +699,40 @@ Correspondance avec les plans (`assets/plans/station_models/plan_XX_<Id>.json`, 
 - Rien n'est importé ; pas de capture Studio en qualité haute et basse (à faire à l'import, DEC-025).
 - Bascule proche / lointaine : à coder par le Lead (distance ou `StreamingEnabled` + modèle de niveau de détail) ; la mesure du budget PS5 reste à faire (QA).
 - Pas de glaçons ni de bois sous la neige (économie de triangles) ; les maisons du village gardent ces détails.
+
+## Résultat de l'import (2026-12-09, 14:20 à 14:40 UTC, Studio Director, accord du créateur à 14:19 UTC)
+
+Statut : **importé dans Studio** (MET_Sandbox, version **384** du place). Pas encore vérifié en jeu.
+
+| Objet | Asset ID | Modération |
+|---|---|---|
+| `MET_Village_Quarter6_A` | 99754258247574 | Approved |
+| `MET_Village_Quarter6_A_Far` | 72629862483853 | Approved |
+| `MET_Village_Quarter6_B` | 107249537849694 | Approved |
+| `MET_Village_Quarter6_B_Far` | 122468452023889 | Approved |
+| `MET_Village_Quarter7_A` | 120314084089181 | Approved |
+| `MET_Village_Quarter7_A_Far` | 89657542273310 | Approved |
+| `MET_Village_Quarter7_B` | 72047654168218 | Approved |
+| `MET_Village_Quarter7_B_Far` | 114817207064794 | Approved |
+| `MET_Village_Quarter8_A` | 134475527473746 | Approved |
+| `MET_Village_Quarter8_A_Far` | 71279737923272 | Approved |
+| `MET_Village_Quarter8_B` | 77050738967093 | Approved |
+| `MET_Village_Quarter8_B_Far` | 129017432588261 | Approved |
+| `MET_Village_Quarter9_A` | 123338734793109 | Approved |
+| `MET_Village_Quarter9_A_Far` | 137571078826298 | Approved |
+| `MET_Village_Quarter9_B` | 77300418244596 | Approved |
+| `MET_Village_Quarter9_B_Far` | 96542040637105 | Approved |
+| `MET_Village_Quarter10_A` | 95821242074571 | Approved |
+| `MET_Village_Quarter10_A_Far` | 94749597273137 | Approved |
+| `MET_Village_Quarter10_B` | 93982180592321 | Approved |
+| `MET_Village_Quarter10_B_Far` | 125236712722437 | Approved |
+
+- Un envoi par FBX, rien n'a été renvoyé. Insertion avec `InsertService:LoadAsset` dans `MET_ImportStaging`, sans `PackageLink`.
+- Nombre de MeshParts conforme à la fiche pour les 20 modèles.
+- `FinishImport` : facteur 3,5714. La taille après finition est de 24,00 × 20,00 × 24,00 pour les 20 modèles, soit 0 % d'écart. Aucune clé de palette inconnue et aucun quart de tour.
+- Rangement : `ReplicatedStorage.MET_Assets.Village.Quarters`, dossier créé pour l'occasion. Comme `FinishImport` ne gère pas les sous-dossiers, les modèles ont été rangés dans `Village` puis déplacés.
+- Finition (`finish_quarter_houses_studio.luau`) : 20 modèles finis.
+  - Versions proches : de 2 à 4 SurfaceAppearance, 1 collision et 2 repères chacune.
+  - Versions lointaines : 0 ou 1 SurfaceAppearance, ni collision ni repère.
+- Captures sur une copie posée sur un sol temporaire, supprimé ensuite : `import-quartiers-studio-2026-12-09.jpg` (qualité haute) et `import-quartiers-studio-bas-2026-12-09.jpg` (qualité basse). Les façades sont vers −Z, rien n'est à l'envers, et les maisons restent lisibles en basse qualité.
+- Pas fait : la mesure des 40 maisons sur PS5, et la bascule proche / lointaine à environ 60 m (Lead).

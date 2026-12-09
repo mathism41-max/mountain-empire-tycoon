@@ -136,3 +136,20 @@ Les contrôles faits pour chaque plan :
 - Le **modèle du tas de neige vide** est livré avec le point 3 : `MET_Decor_SlotPile_A`, 88 triangles (fiche `import-station-bases-2026-12-09.md`).
 - **Décor en montagne** : le placement est volontairement sobre (E3 et E5 autour du bar d'altitude, des cabanes et des bords des pistes du haut). Les zones de piste de la Config couvrent x −150..20 et −150..−100 sur toute la hauteur. Les plans ne mettent donc rien entre les pistes.
 - **Planches** : document de travail, 1,1 Mo chacune. Le texte est petit à pleine échelle (lisible en zoomant).
+
+## Résultat de l'envoi des vignettes (2026-12-09, 14:21 UTC, Studio Director, accord du créateur)
+
+Les 10 images ont été envoyées en type Image. Elles sont toutes **Approved** et ne sont posées nulle part dans le place (l'UI les lira).
+
+| Vignette | Asset ID |
+|---|---|
+| `MET_PlanEmile_01_Heritage` | rbxassetid://110388060470753 |
+| `MET_PlanEmile_02_BuvetteStreet` | rbxassetid://83524231284747 |
+| `MET_PlanEmile_03_OldStation` | rbxassetid://108038941651736 |
+| `MET_PlanEmile_04_TwoBanks` | rbxassetid://92260255529041 |
+| `MET_PlanEmile_05_FirHamlets` | rbxassetid://135351972979948 |
+| `MET_PlanEmile_06_Perched` | rbxassetid://133400371961410 |
+| `MET_PlanEmile_07_GrandRue` | rbxassetid://101266219897619 |
+| `MET_PlanEmile_08_VillageSquare` | rbxassetid://101082483554152 |
+| `MET_PlanEmile_09_Lights` | rbxassetid://114714304705357 |
+| `MET_PlanEmile_10_WholeValley` | rbxassetid://122309147023082 |
