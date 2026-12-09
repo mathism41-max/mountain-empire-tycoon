@@ -70,6 +70,7 @@ local EXPECTED_SPECS = {
 	"SaveV6.spec",
 	"SaveV7.spec",
 	"SaveV8.spec",
+	"SerialRules.spec", -- 2026-12-09 : numéros de série des diamants givrés (collection v6, point 4)
 	"SaveV9.spec",
 	"Settings.spec",
 	"SkillVisuals.spec",

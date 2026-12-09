@@ -35,6 +35,8 @@
 --   PlayerDataService.MarkDirty(player)                   -- sauvegarde regroupée sous DIRTY_SAVE_DELAY s
 --   PlayerDataService.SaveAsync(player): boolean          -- yield ; sauvegarde sans libérer le verrou
 --   PlayerDataService.GetStoreName(): string             -- diagnostic ("AUCUN …" si données désactivées)
+--   PlayerDataService.GetStoreKind(): StoreKind          -- "Production" | "Dev" | "Memory" | "None" : les autres
+--                                                         -- stores (SerialService) suivent la MÊME règle
 --   PlayerDataService.CanResetProfile(): boolean          -- MET_Debug "ResetProfile" permis ? (Studio ET store
 --                                                         -- en mémoire ou suffixé Deployment.DevSuffix)
 --   PlayerDataService.GetAnomalies(): { [string]: number } -- "stationDropped" | "encodedSize" | "sanitized"
@@ -54,7 +56,8 @@
 -- OfflineService depuis le lot V1-1, DEC-066) ; v1 (schéma v13, contenu de la V1) -> services des lots V1-2 à V1-6 ;
 -- champs v16 (lot G1, DEC-089 ; Utilities/LiveSave) : chestPity -> ChestService, shop -> ShopService, quests ->
 -- QuestService, races -> RaceService, legends -> LegendService (aucun n'existe encore : drapeaux Config/Features
--- éteints, valeurs par défaut gardées telles quelles) ;
+-- éteints, valeurs par défaut gardées telles quelles) ; numéros de série des diamants (collection.diamonds, valeur 0
+-- -> numéro) -> SerialService (collection v6, derrière Features.Chests) ;
 -- le reste -> PlayerDataService.
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -833,6 +836,26 @@ function PlayerDataService.GetStoreName(): string
 		return `{storeName} (indisponible)`
 	end
 	return if current.isMemory then `{storeName} (mémoire)` else storeName
+end
+
+export type StoreKind = "Production" | "Dev" | "Memory" | "None"
+
+-- Genre du store résolu par Init (règle « fermé par défaut », Config.Deployment). Les autres stores du jeu (compteurs
+-- de numéros de série) en dépendent : "Production" -> nom sans suffixe ; "Dev" -> suffixé Deployment.DevSuffix ;
+-- "Memory" -> en mémoire (Studio sans accès aux API) ; "None" -> aucun store, aucune écriture.
+function PlayerDataService.GetStoreKind(): StoreKind
+	local current = store
+	if dataDisabled or current == nil then
+		return "None"
+	end
+	if current.isMemory then
+		return "Memory"
+	end
+	local suffix = Deployment.DevSuffix
+	if #suffix > 0 and #storeName > #suffix and storeName:sub(-#suffix) == suffix then
+		return "Dev"
+	end
+	return "Production"
 end
 
 -- MET_Debug "ResetProfile" : permis seulement en Studio ET si le store est en mémoire ou est le store de test

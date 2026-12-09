@@ -13,6 +13,7 @@
 
 export type DeploymentConfig = {
 	StoreName: string,
+	SerialStoreName: string,
 	DevSuffix: string,
 	ProductionPlaceIds: { [number]: boolean },
 	TestPlaceIds: { [number]: boolean },
@@ -20,6 +21,9 @@ export type DeploymentConfig = {
 
 local Deployment: DeploymentConfig = table.freeze({
 	StoreName = "MET_PlayerData",
+	-- Compteurs des numéros de série des diamants givrés (Services/SerialService, collection v6) : même règle que le
+	-- store joueur (suffixe DevSuffix en Studio et sur les places de test, rien si les données sont désactivées).
+	SerialStoreName = "MET_Serials",
 	DevSuffix = "_DEV",
 	-- Vide : aucune place de production n'existe encore. Format : [123456789] = true.
 	ProductionPlaceIds = table.freeze({}),
