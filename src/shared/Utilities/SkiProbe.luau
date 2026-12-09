@@ -29,7 +29,7 @@ local SkiProbe = {}
 local function slopeDifficulty(part: Instance): string?
 	local ribbon = part.Parent
 	local slope = if ribbon and ribbon.Name == "Ribbon" then ribbon.Parent else nil
-	if slope and slope:IsA("Model") and slope.Name == "Slope" then
+	if slope and slope:IsA("Model") and slope:GetAttribute(DIFFICULTY_ATTR) ~= nil then
 		local value = slope:GetAttribute(DIFFICULTY_ATTR)
 		return if typeof(value) == "string" then value else nil
 	end
