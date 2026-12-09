@@ -25,6 +25,11 @@
 --   « Revoir la prise en main » (Triangle à la manette, clic ou toucher) : le journal se ferme, puis le carrousel
 --   UI/Onboarding s'ouvre dès que le joueur est libre (aucun « déjà vu » renvoyé).
 --
+-- - Histoire v2.0 (ui-ux, 2026-12-09, PHASE3_UI_HISTOIRE §11) : bouton « Y aller » sur la carte d'une mission ouverte
+--   qui a un texte Goto (2.S « Le banc des habitués ») : Carré à la manette, clic ou toucher ; le journal se ferme
+--   puis deps.gotoMission(missionId) (Lead : onglet Décor sur l'emplacement de banc conseillé). Sans deps.gotoMission,
+--   pas de bouton. Carte de fin du chapitre 1 : + « Le chapitre 2 a déjà commencé » (Story.Ch01.EndCh2Started).
+--
 -- API (branchement par le Lead Luau, UiController ; docs/ui/PHASE3_UI_HISTOIRE.md §7) :
 --   StoryJournal.Init(deps: Deps)
 --   StoryJournal.Open() / Close() / Toggle()
@@ -84,6 +89,9 @@ export type Deps = {
 	input: any?, -- InputController : GetDevice(), GetLabel(name, device), GetKeyImage(name), DeviceChanged
 	getUiScalePreference: (() -> number)?,
 	uiScaleChanged: any?, -- MenuController.UiScaleChanged (taille de l'interface changée en cours de partie)
+	-- « Y aller » d'une mission ouverte qui a un texte Goto (mission 2.S : onglet Décor sur l'emplacement de banc
+	-- conseillé). Appelée juste APRÈS la fermeture du journal ; vrai si la destination est prise en charge.
+	gotoMission: ((missionId: string) -> boolean)?,
 }
 
 type TabId = "Story" | "Souvenirs" | "Letter"
@@ -102,6 +110,7 @@ local hints: TextLabel? = nil
 local tabButtons: { [TabId]: TextButton } = {}
 local currentTab = 1
 local isOpen = false
+local gotoTarget: string? = nil -- mission du bouton « Y aller » affiché (Carré à la manette), nil sans bouton
 
 local function call(target: any, name: string, ...: any): any
 	return Components.call(target, name, ...)
@@ -227,6 +236,7 @@ local function clearList()
 		end
 	end
 	order = 0
+	gotoTarget = nil
 end
 
 -- ===== Données lues =====
@@ -603,6 +613,22 @@ local function replayOnboarding()
 	end
 end
 
+-- « Y aller » : le journal se ferme, puis le Lead ouvre la destination (deps.gotoMission) ; refus = son de refus.
+local function goToMission(missionId: string)
+	local go = if deps then deps.gotoMission else nil
+	StoryJournal.Close()
+	if go == nil then
+		return
+	end
+	local ok, handled = pcall(go, missionId)
+	if not ok then
+		warn(`[StoryJournal] gotoMission({missionId}) : {handled}`)
+	end
+	if not (ok and handled == true) then
+		Feedback.Play("Refuse")
+	end
+end
+
 -- Carte d'une mission ouverte ou réussie : titre et état, but, texte du journal, ce qui s'est dit (scène en cours),
 -- étapes, trouvaille. Jamais d'identifiant brut (« Ch02M1 ») : sans texte, « Mission secrète ».
 local function missionCard(frame: ScrollingFrame, id: string, spec: any, state: string)
@@ -660,6 +686,26 @@ local function missionCard(frame: ScrollingFrame, id: string, spec: any, state: 
 	end
 	local line, color = findLine(id, state)
 	text(box, line, 20, color, state == "Done")
+	-- « Y aller » (narration CHAPITRE_02 §3, 2.S) : mission ouverte avec un texte Goto et une destination branchée.
+	if state == "Open" and typeof(texts.Goto) == "string" and deps and deps.gotoMission and gotoTarget == nil then
+		gotoTarget = id
+		local key = (J.GotoKey :: any)[device()] or ""
+		local button = Components.make("TextButton", {
+			Name = "Goto",
+			LayoutOrder = nextOrder(),
+			Size = UDim2.fromOffset(260, 44),
+			AutoButtonColor = true,
+			BorderSizePixel = 0,
+			Selectable = false,
+			TextSize = 20,
+			Text = if key ~= "" then `{texts.Goto}  ·  {key}` else texts.Goto,
+		}, box) :: TextButton
+		Components.corner(button, 0.3)
+		CarnetKit.DressButton(button)
+		button.Activated:Connect(function()
+			goToMission(id)
+		end)
+	end
 end
 
 -- Chapitres du plus récent (en tête, DEC-053) au chapitre 1 ; dans chaque chapitre, missions dans l'ordre de
@@ -710,6 +756,9 @@ local function fillStory(frame: ScrollingFrame)
 			local box = card(frame)
 			accent(box, K.GoldInk)
 			text(box, chapterTexts.End, 22, K.GoldInk, true)
+			if typeof(chapterTexts.EndCh2Started) == "string" then
+				text(box, chapterTexts.EndCh2Started, 18, K.Ink) -- chapitre 1 : le 2 a déjà commencé (DEC-052)
+			end
 		end
 	end
 	local help = card(frame)
@@ -865,6 +914,11 @@ local function onInputBegan(input: InputObject, processed: boolean)
 	local key = input.KeyCode
 	if key == Enum.KeyCode.ButtonY then
 		replayOnboarding() -- Triangle : revoir la prise en main (ToggleBuild est ignoré pendant le journal)
+	elseif key == Enum.KeyCode.ButtonX then
+		local target = gotoTarget -- Carré : « Y aller » de la mission affichée (aucun effet sans bouton)
+		if target then
+			goToMission(target)
+		end
 	elseif key == Enum.KeyCode.ButtonR1 then
 		switchTab(currentTab + 1)
 	elseif key == Enum.KeyCode.ButtonL1 then

@@ -668,9 +668,11 @@ local function onEvent(event: any)
 	elseif event.kind == "MissionCompleted" and typeof(event.mission) == "string" then
 		local id: string = event.mission
 		doneLive[id] = true
-		local texts = Strings.StoryMission(id)
-		if texts then
-			sayLines(texts.Done, `StoryDone:{id}`)
+		-- Variante « Already » (mission 2.S réussie d'office, banc déjà là) : Story.ChNN.Mxx.DoneAlready, sinon Done.
+		local variant = event.variant
+		local lines = Strings.StoryDoneLines(id, if typeof(variant) == "string" then variant else nil)
+		if lines then
+			sayLines(lines, `StoryDone:{id}`)
 		end
 		if typeof(event.find) == "table" then
 			local find = event.find
@@ -686,8 +688,12 @@ local function onEvent(event: any)
 			local chapterTexts = Strings.StoryChapter(spec.chapter)
 			if chapterTexts and typeof(chapterTexts.End) == "string" then
 				local chapter = spec.chapter
+				-- Chapitre suivant déjà commencé (chapitre 1, DEC-052) : « Fin du chapitre 1 — L'héritage. Le chapitre 2… »
+				local endText = if typeof(chapterTexts.EndCh2Started) == "string"
+					then `{chapterTexts.End}. {chapterTexts.EndCh2Started}`
+					else chapterTexts.End
 				enqueue(function(): number
-					local result = Notices.Toast(chapterTexts.End, {
+					local result = Notices.Toast(endText, {
 						key = `ChapterEnd:{chapter}`,
 						priority = Notices.Priority.Story,
 						duration = SMALL_NOTICE_SECONDS,
