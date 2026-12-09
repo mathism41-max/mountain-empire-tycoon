@@ -1,0 +1,20 @@
+{
+ "name": "MET_Prop_HandCart_A",
+ "triangles": 756,
+ "parts": {
+  "MET_Prop_HandCart_A_Iron": 172,
+  "MET_Prop_HandCart_A_Snow": 120,
+  "MET_Prop_HandCart_A_Steel": 112,
+  "MET_Prop_HandCart_A_Timber": 220,
+  "MET_Prop_HandCart_A_WoodLight": 132
+ },
+ "size_studio": [
+  4.65,
+  3.55,
+  7.12
+ ],
+ "colliders": [
+  "Cart"
+ ],
+ "date": "2026-12-09"
+}

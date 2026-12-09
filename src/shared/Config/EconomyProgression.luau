@@ -1558,8 +1558,9 @@ local EconomyProgression: ProgressionConfig = {
 			},
 			levels = {},
 		},
-		-- DEC-085 : dameuse améliorable. VALEURS DE LA SPEC v0.1 (docs/design/DAMEUSE_AMELIORABLE.md §2.1 à §2.4), À
-		-- CONFIRMER PAR LE GAME-ECONOMY-DESIGNER (contrôle 12 de tools/validation/economy_groomer_sim.py).
+		-- DEC-085 : dameuse améliorable. Valeurs de docs/design/DAMEUSE_AMELIORABLE.md v0.2 (§2.1 à §2.4), confirmées par
+		-- le game-economy-designer le 2026-12-09 (contrôle 12 de tools/validation/economy_groomer_sim.py : prix, portes,
+		-- effets, bandes, fonctions = la spec ; toute modification passe par cette simulation).
 		-- 3 lignes, 11 pastilles, euros du jeu seulement (D11) ; aucune remise de l'arbre (famille None) ; aucune XP
 		-- (xp = false) ; aucun niveau de bâtiment. Installation fixe ATTACHÉE AU JOUEUR (clé "Groomer") : la démolition
 		-- du garage ne les retire pas et ne les rembourse pas (c'est sa machine, DEC-048). Porte par pastille = niveau du

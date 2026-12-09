@@ -1,0 +1,29 @@
+{
+ "name": "MET_GroomerKit_V8Exhaust",
+ "triangles": 476,
+ "parts": {
+  "MET_GroomerKit_V8Exhaust_Anchor": 8,
+  "MET_GroomerKit_V8Exhaust_Chrome": 156,
+  "MET_GroomerKit_V8Exhaust_Iron": 240,
+  "MET_GroomerKit_V8Exhaust_Steel": 72
+ },
+ "size_studio": [
+  13.6,
+  10.6,
+  25.54
+ ],
+ "markers": {
+  "Smoke_1": [
+   -2.5,
+   10.464,
+   -2.088
+  ],
+  "Smoke_2": [
+   2.5,
+   10.464,
+   -2.088
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

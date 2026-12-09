@@ -1,0 +1,16 @@
+{
+ "name": "MET_GroomerKit_TrackCleats",
+ "triangles": 622,
+ "parts": {
+  "MET_GroomerKit_TrackCleats_Anchor": 8,
+  "MET_GroomerKit_TrackCleats_Steel": 614
+ },
+ "size_studio": [
+  13.6,
+  3.47,
+  25.54
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

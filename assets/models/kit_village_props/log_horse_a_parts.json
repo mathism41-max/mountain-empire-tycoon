@@ -1,0 +1,21 @@
+{
+ "name": "MET_Prop_LogHorse_A",
+ "triangles": 540,
+ "parts": {
+  "MET_Prop_LogHorse_A_Bark": 120,
+  "MET_Prop_LogHorse_A_Iron": 12,
+  "MET_Prop_LogHorse_A_Snow": 80,
+  "MET_Prop_LogHorse_A_Timber": 80,
+  "MET_Prop_LogHorse_A_WoodLight": 248
+ },
+ "size_studio": [
+  6.85,
+  3.54,
+  4.65
+ ],
+ "colliders": [
+  "Horse",
+  "Block"
+ ],
+ "date": "2026-12-09"
+}

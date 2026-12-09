@@ -1,0 +1,56 @@
+{
+ "date_published": 1585605600,
+ "name": "CheeseBox_01",
+ "old_id": 12,
+ "type": 2,
+ "authors": {
+  "Gabriel Radić": "All"
+ },
+ "categories": [
+  "props",
+  "containers",
+  "collection: the_shed"
+ ],
+ "tags": [
+  "box",
+  "wood",
+  "storage",
+  "crate",
+  "wooden",
+  "vintage",
+  "farmhouse",
+  "aged",
+  "distressed",
+  "weathered",
+  "carpentry"
+ ],
+ "max_resolution": [
+  4096,
+  4096
+ ],
+ "polycount": 884,
+ "texel_density": 9632.370636084637,
+ "dimensions": [
+  240.39557576179504,
+  135.5806179344654,
+  92.68356184475124
+ ],
+ "files_hash": "2bbc42bb8b45c087b98a46d205691999e440daaa",
+ "description": "Free 4K model - weathered wooden cheese crate with dovetail joints, interior divider and distressed red stamp; aged, farmhouse-style finish.",
+ "category_id": "7db08e6b-4676-50ac-8387-ecec2d7ffeb2",
+ "category": "Containers & Storage/Boxes & Crates/Wooden Crates",
+ "collections": [
+  "the_shed"
+ ],
+ "attributes": {
+  "condition": [
+   "weathered"
+  ],
+  "material": [
+   "wood"
+  ]
+ },
+ "img_version": "4d5440f9",
+ "download_count": 14015,
+ "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/CheeseBox_01.png?width=256&height=256&format=webp&v=4d5440f9"
+}

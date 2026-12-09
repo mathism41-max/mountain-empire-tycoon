@@ -1,0 +1,40 @@
+{
+ "name": "MET_GroomerKit_CabHeated",
+ "triangles": 412,
+ "parts": {
+  "MET_GroomerKit_CabHeated_Anchor": 8,
+  "MET_GroomerKit_CabHeated_Defrost_Brass": 96,
+  "MET_GroomerKit_CabHeated_Fog_Fog": 72,
+  "MET_GroomerKit_CabHeated_Iron": 44,
+  "MET_GroomerKit_CabHeated_Light": 48,
+  "MET_GroomerKit_CabHeated_Radio_Iron": 28,
+  "MET_GroomerKit_CabHeated_Radio_Light": 12,
+  "MET_GroomerKit_CabHeated_Radio_Rubber": 44,
+  "MET_GroomerKit_CabHeated_Radio_Steel": 48,
+  "MET_GroomerKit_CabHeated_Voyant_Light": 12
+ },
+ "size_studio": [
+  13.6,
+  13.78,
+  25.54
+ ],
+ "markers": {
+  "Radio": [
+   0.0,
+   9.643,
+   -7.195
+  ],
+  "Voyant": [
+   1.429,
+   5.857,
+   -8.016
+  ],
+  "Antenna": [
+   2.679,
+   13.786,
+   -2.695
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,48 @@
+{
+ "type": 1,
+ "name": "White Stucco 02",
+ "categories": [
+  "outdoor",
+  "wall",
+  "plaster",
+  "plaster-concrete",
+  "man made"
+ ],
+ "category": "Concrete/Plaster & Stucco/Bare Plaster",
+ "attributes": {
+  "surface_use": "wall",
+  "origin": "man_made",
+  "setting": "outdoor",
+  "condition": [
+   "clean"
+  ]
+ },
+ "tags": [
+  "stucco",
+  "rough",
+  "coarse",
+  "exterior",
+  "architectural",
+  "rendered",
+  "skim-coat"
+ ],
+ "description": "Free 8K texture: white stucco material with rough, pitted grain, soft matte sheen and subtle gray variation, crisp normal detail and natural plaster relief.",
+ "authors": {
+  "Dimitrios Savva": "All"
+ },
+ "category_id": "ebaa964c-b45c-52e2-bd50-892d64616d87",
+ "max_resolution": [
+  8192,
+  8192
+ ],
+ "img_version": "eb848324",
+ "date_published": 1791158400,
+ "staging": null,
+ "dimensions": [
+  1800.0000715255737,
+  1800.0000715255737
+ ],
+ "files_hash": "9706a53f7beb59e340627443d2d97cd0eafc1a4c",
+ "download_count": 12428,
+ "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/white_stucco_02.png?width=256&height=256&format=webp&v=eb848324"
+}

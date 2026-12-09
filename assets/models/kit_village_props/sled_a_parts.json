@@ -1,0 +1,19 @@
+{
+ "name": "MET_Prop_Sled_A",
+ "triangles": 316,
+ "parts": {
+  "MET_Prop_Sled_A_Iron": 10,
+  "MET_Prop_Sled_A_Snow": 80,
+  "MET_Prop_Sled_A_Steel": 18,
+  "MET_Prop_Sled_A_WoodLight": 208
+ },
+ "size_studio": [
+  2.57,
+  1.54,
+  4.11
+ ],
+ "colliders": [
+  "Sled"
+ ],
+ "date": "2026-12-09"
+}

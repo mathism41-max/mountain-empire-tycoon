@@ -1,0 +1,16 @@
+{
+ "name": "MET_GroomerKit_Tracks_W22",
+ "triangles": 74,
+ "parts": {
+  "MET_GroomerKit_Tracks_W22_Groom": 12,
+  "MET_GroomerKit_Tracks_W22_SnowShade": 62
+ },
+ "size_studio": [
+  21.95,
+  0.23,
+  16.0
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}
