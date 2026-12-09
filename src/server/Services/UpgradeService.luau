@@ -25,6 +25,11 @@
 --   ligne "Level" de la clé "Counter" (UpgradeRules.FixtureLevel : aucun champ de sauvegarde de plus). Achat par la
 --   Remote BuildUpgrade(identifiant réservé du guichet) -> ConstructionService.UpgradeAny -> BuyLevel (barre de
 --   pastilles pleine : "Locked" ; fonds : "Funds" ; dernier niveau : "Cap"). Effets : UpgradeRules.Totals.
+-- - DEC-085 (docs/design/DAMEUSE_AMELIORABLE.md) : dameuse améliorable = installation fixe "Groomer" (identifiant
+--   réservé Limits.MaxId − 3, clé "Groomer"), StepBuy depuis le panneau du garage. Porte par pastille = niveau du
+--   joueur (ProgressService.GetLevel, "Locked" sinon) ; garage construit exigé ("Locked") ; prix Config sans remise
+--   (famille None) ; aucun `paid` (jamais remboursée), jamais purgée à la démolition du garage (clé d'installation
+--   fixe) ; aucune XP (cible `xp = false`, ProgressService). Attribut Steps recopié sur le garage (refreshSharedSteps).
 --
 -- API publique (serveur) :
 --   UpgradeService.BuyStep(player, objectId, line, padPrice?): (ok, error?, price?, steps?, xp?)  -- PadService : prix du bouton
@@ -158,6 +163,13 @@ end
 local function publishSteps(player: Player, objectId: number, record: any, lines: { [string]: number })
 	local model = ConstructionService.GetModel(player, objectId)
 	if model then
+		-- DEC-085 : un bâtiment à ligne commune (petit endroit, garage de la dameuse) montre les pastilles de SA clé
+		-- partagée, pas celles de son objet (un achat d'apparence sur le garage n'efface plus la dameuse du panneau).
+		local shared = if typeof(record.kind) == "string" then UpgradeRules.SharedFixture(record.kind) else nil
+		local profile = if shared then PlayerDataService.GetProfile(player) else nil
+		if shared and profile then
+			lines = profile.Data.upgrades[shared] or {}
+		end
 		model:SetAttribute(BATTR.Steps, UpgradeRules.StepsAttribute(lines))
 		model:SetAttribute(BATTR.Paid, record.paid)
 		return
@@ -206,6 +218,7 @@ function UpgradeService.BuyStep(
 		level = if record then record.level else if target then UpgradeRules.FixtureLevel(target, lines) else 1,
 		stars = data.stars,
 		discount = if target then UpgradeRules.Discount(target.family, ProgressService.GetTreeTotals(player)) else 0,
+		playerLevel = ProgressService.GetLevel(player), -- DEC-085 : portes de la dameuse (niveau du joueur)
 	})
 	if ok and objectKind == "Chair" and line == "Seats" and (lines.Sections or 0) < 3 then
 		ok, refusal = false, "Locked"
@@ -218,6 +231,11 @@ function UpgradeService.BuyStep(
 		if not UpgradeRules.SmallSpotsOpen(kinds) then
 			ok, refusal = false, "Locked"
 		end
+	end
+	-- DEC-085 : la dameuse s'améliore depuis le panneau du garage : refusée ("Locked") tant qu'aucun garage n'est
+	-- construit. Les pastilles déjà achetées restent au joueur si le garage est démoli.
+	if ok and fixture == "Groomer" and UpgradeService.FirstOfKind(player, "Groomer") == nil then
+		ok, refusal = false, "Locked"
 	end
 	if not ok or price == nil or nextSteps == nil then
 		return false, refusal or "Invalid", price, nil, nil
@@ -246,8 +264,8 @@ function UpgradeService.BuyStep(
 		publishSteps(player, objectId, record, newLines)
 	end
 	PlayerDataService.MarkDirty(player)
-	if fixture == "SmallSpots" then
-		refreshSharedSteps(player)
+	if fixture == "SmallSpots" or fixture == "Groomer" then
+		refreshSharedSteps(player) -- DEC-085 : aussi l'attribut Steps du garage (pastilles de la dameuse)
 	end
 	UpgradeService.StepsChanged:Fire(player, key)
 	local xp = ProgressService.Refresh(player)

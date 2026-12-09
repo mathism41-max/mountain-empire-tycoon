@@ -32,6 +32,7 @@ local EXPECTED_SPECS = {
 	"Footings.spec",
 	"Forest.spec",
 	"Groomer.spec",
+	"GroomerUpgrades.spec", -- DEC-085 : dameuse améliorable
 	"Guard.spec",
 	"Guichet1208.spec",
 	"Guide.spec",

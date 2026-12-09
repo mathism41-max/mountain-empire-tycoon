@@ -12,6 +12,10 @@
 -- station (sinon 4 petits endroits donneraient 4 × l'effet) : installation fixe "SmallSpots" (Limits.MaxId − 2, clé
 -- "SmallSpots"), achetable depuis le panneau de n'importe quel petit endroit (SharedFixture) dès qu'il en existe un
 -- (SmallSpotsOpen, porté par UpgradeService).
+-- DEC-085 (docs/design/DAMEUSE_AMELIORABLE.md v0.1) : la DAMEUSE du joueur est une installation fixe "Groomer"
+-- (Limits.MaxId − 3, clé "Groomer"), achetée depuis le panneau du garage (SharedFixture("Groomer") = "Groomer") : ses
+-- pastilles sont attachées au joueur (jamais retirées ni remboursées à la démolition du garage). Chaque pastille a une
+-- PORTE de niveau du joueur (ligne `playerLevels`, StepContext.playerLevel) ; aucune XP (cible `xp = false`).
 
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
 local Limits = require(script.Parent.Parent.Config.Limits)
@@ -28,6 +32,9 @@ export type StepContext = {
 	level: number, -- niveau du bâtiment (1 pour une installation fixe)
 	stars: number, -- étoiles du joueur (profil)
 	discount: number, -- remise de l'arbre de la famille, déjà plafonnée (0..1)
+	-- DEC-085 : niveau du JOUEUR, lu par les lignes à porte (`playerLevels`). Absent : une ligne à porte est refusée
+	-- "Locked" (fermé par défaut ; le serveur passe toujours ProgressService.GetLevel).
+	playerLevel: number?,
 }
 
 local UpgradeRules = {}
@@ -38,19 +45,39 @@ local DEFAULT = EconomyProgression
 local MULTIPLICATIVE: { [string]: boolean } =
 	table.freeze({ Arrivals = true, LiftCapacity = true, CounterSpeed = true })
 UpgradeRules.Multiplicative = MULTIPLICATIVE
+-- DEC-085 : effets dont la valeur est celle de la DERNIÈRE pastille achetée (ni somme ni produit).
+local ABSOLUTE: { [string]: boolean } = table.freeze({ GroomerBoardSeconds = true })
+UpgradeRules.Absolute = ABSOLUTE
 
 -- Identifiants réservés des installations fixes.
 local FIXTURE_IDS: { [string]: number } = table.freeze({
 	WelcomeSign = Limits.MaxId,
 	Counter = Limits.MaxId - 1,
 	SmallSpots = Limits.MaxId - 2,
+	Groomer = Limits.MaxId - 3, -- DEC-085 : la dameuse du joueur
 })
 UpgradeRules.FixtureIds = FIXTURE_IDS
 
--- Installation fixe dont les pastilles servent à un genre de bâtiment (petit endroit -> "SmallSpots"), nil sinon.
+-- Installation fixe dont les pastilles servent à un genre de bâtiment (petit endroit -> "SmallSpots" ; DEC-085 :
+-- garage de la dameuse -> "Groomer"), nil sinon.
 function UpgradeRules.SharedFixture(kind: string, config: ProgressionConfig?): string?
-	local spots = (config or DEFAULT).SmallSpots
-	return if spots ~= nil and (spots :: any)[kind] ~= nil then "SmallSpots" else nil
+	local source = config or DEFAULT
+	local spots = source.SmallSpots
+	if spots ~= nil and (spots :: any)[kind] ~= nil then
+		return "SmallSpots"
+	end
+	if kind == "Groomer" and source.Upgrades.Groomer ~= nil then
+		return "Groomer"
+	end
+	return nil
+end
+
+-- DEC-085 : niveau du joueur requis pour la pastille SUIVANTE d'une ligne (`current` déjà achetées), nil sans porte
+-- ou ligne pleine. Pour l'interface (« s'ouvre au niveau 16 ») ; CheckStep applique la même règle.
+function UpgradeRules.PlayerGate(line: UpgradeLineSpec, current: number): number?
+	local gates = line.playerLevels
+	local index = math.max(0, math.floor(if current == current then current else 0)) + 1
+	return if gates ~= nil and index <= #line.steps then gates[index] else nil
 end
 
 -- La ligne commune des petits endroits s'achète dès qu'un petit endroit est construit (`kinds` : genres vivants).
@@ -111,7 +138,8 @@ function UpgradeRules.Discounted(price: number, discount: number): number
 end
 
 -- Pastille suivante d'une ligne : (accepté, refus, prix remisé, pastilles après l'achat).
--- Refus : "Invalid" (genre sans lignes, ligne inconnue), "Cap" (ligne pleine), "Locked" (niveau ou étoiles).
+-- Refus : "Invalid" (genre sans lignes, ligne inconnue), "Cap" (ligne pleine), "Locked" (niveau du bâtiment, étoiles
+-- ou, DEC-085, niveau du joueur sous la porte de la pastille ; niveau du joueur absent = sous la porte).
 function UpgradeRules.CheckStep(context: StepContext, config: ProgressionConfig?): (boolean, string?, number?, number?)
 	local target = UpgradeRules.Target(context.kind, config)
 	if target == nil then
@@ -129,6 +157,11 @@ function UpgradeRules.CheckStep(context: StepContext, config: ProgressionConfig?
 	if
 		(line.minLevel ~= nil and context.level < line.minLevel) or (line.stars ~= nil and context.stars < line.stars)
 	then
+		return false, "Locked", price, nil
+	end
+	local gate = UpgradeRules.PlayerGate(line, current)
+	local playerLevel = context.playerLevel
+	if gate ~= nil and (typeof(playerLevel) ~= "number" or playerLevel ~= playerLevel or playerLevel < gate) then
 		return false, "Locked", price, nil
 	end
 	return true, nil, price, current + 1
@@ -224,6 +257,13 @@ function UpgradeRules.ObjectTotals(target: UpgradeTargetSpec, lines: { [string]:
 	local totals: { [string]: number } = {}
 	for _, line in target.lines do
 		local bought = math.clamp(math.floor(lines[line.id] or 0), 0, #line.steps)
+		if ABSOLUTE[line.effect] then
+			-- DEC-085 : valeur de la dernière pastille achetée (absente sans pastille).
+			if bought > 0 then
+				totals[line.effect] = line.perStep[bought]
+			end
+			continue
+		end
 		for index = 1, bought do
 			local amount = line.perStep[index] or 0
 			if MULTIPLICATIVE[line.effect] then
@@ -248,7 +288,9 @@ function UpgradeRules.Totals(
 		local target = if kind then UpgradeRules.Target(kind, config) else nil
 		if target then
 			for effect, value in UpgradeRules.ObjectTotals(target, lines) do
-				if MULTIPLICATIVE[effect] then
+				if ABSOLUTE[effect] then
+					totals[effect] = value
+				elseif MULTIPLICATIVE[effect] then
 					totals[effect] = (totals[effect] or 1) * value
 				else
 					totals[effect] = (totals[effect] or 0) + value

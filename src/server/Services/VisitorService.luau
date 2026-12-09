@@ -104,7 +104,9 @@ local VisitorTypes = require(Shared.Types.Visitor)
 local Signal = require(Shared.Utilities.Signal)
 
 local CrewRules = require(Shared.Utilities.CrewRules)
+local DayCycleRules = require(Shared.Utilities.DayCycleRules)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
+local GroomerRules = require(Shared.Utilities.GroomerRules)
 local SkillTreeRules = require(Shared.Utilities.SkillTreeRules)
 local UpgradeRules = require(Shared.Utilities.UpgradeRules)
 
@@ -151,6 +153,7 @@ type Sim = {
 	arrivalsShown: number, -- refonte : dernier débit d'arrivées publié (événement « Nouveau : x skieurs/min »)
 	arrivalsBaseShown: number, -- même débit sans la nocturne : seul lui déclenche le message (2026-12-09)
 	leftAt: number, -- refonte : dernier événement « Trop d'attente ! » (au plus 1 par 5 s)
+	groomLoss: GroomerRules.LossMeter, -- DEC-085 (§8.1) : recette perdue pendant un damage (MET_Debug seulement)
 }
 
 export type CounterView = {
@@ -346,7 +349,11 @@ local function treeEnv(player: Player, env: StationEnv)
 	env.liftPatience = if liftPatience > 0 then liftPatience else nil
 	-- Capacité de TOUTES les remontées : le téléski l'a déjà dans liftPerMinute ; le télésiège ici.
 	env.chairCapacityFactor = if (tree.LiftCapacity or 0) > 0 then 1 + tree.LiftCapacity else nil
-	env.snowWearFactor = if (tree.SnowWear or 0) > 0 then 1 - tree.SnowWear else nil
+	-- DEC-085 (spec §2.5) : usure = max(0,5 ; (1 − arbre) × (1 − largeur de la dameuse)) ; pastilles du joueur (clé
+	-- "Groomer"), gardées même sans garage. nil = usure d'avant (aucun effet).
+	local machine = GroomerRules.Machine(UpgradeService.GetLines(player, GroomerRules.UpgradeKey))
+	local wearFactor = GroomerRules.WearFactor(tree.SnowWear, machine.wearCut)
+	env.snowWearFactor = if wearFactor < 1 then wearFactor else nil
 	env.snowFloor = if ProgressService.HasRule(player, "ArtificialSnow") then Economy.Snow.GroomedLabel else nil
 	env.cafePriceFactor = if (tree.BarPrice or 0) > 0 then 1 + tree.BarPrice else nil
 	env.sharedQueues = if ProgressService.HasRule(player, "SharedQueues") then true else nil
@@ -649,7 +656,7 @@ end
 
 -- Avance la station de `steps` pas simulés (timeScale en jeu ; MET_Debug "VisitorsStep" en Studio), puis écrit
 -- le profil, crédite la recette en UNE fois, récompense paliers et objectifs. Renvoie le bilan (nil si arrêtée).
-local function tickSim(sim: Sim, steps: number): StepReport?
+local function tickSim(sim: Sim, steps: number, realSecond: boolean?): StepReport?
 	local player = sim.player
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
@@ -720,6 +727,24 @@ local function tickSim(sim: Sim, steps: number): StepReport?
 	-- 2. Recettes des clients : un seul crédit pour la seconde.
 	if report.earned > 0 and not EconomyService.Credit(player, report.earned, "Customer") then
 		countAnomaly("creditRefused", player, `recette de {Format.Money(report.earned)} refusée (plafond ?)`)
+	end
+	-- DEC-085 (spec §8.1, « mesurer d'abord ») : recette perdue pendant un damage (remontées arrêtées), mesure seule.
+	if realSecond == true then
+		local record = GroomerRules.LossTick(
+			sim.groomLoss,
+			env.liftsPaused == true,
+			report.earned,
+			report.lost + report.counterLeft,
+			DayCycleRules.CycleSeconds()
+		)
+		if record then
+			print(
+				`[Groomer] Mesure §8.1 de {player.UserId} : {record.pausedSeconds} s de remontées arrêtées (fenêtre `
+					.. `{record.seconds} s), recette {Format.Money(record.earned)} pour {Format.Money(record.expected)} `
+					.. `attendus : perte {Format.Money(record.loss)}, {math.floor(record.share * 1000 + 0.5) / 10} % `
+					.. `d'un cycle, {record.lost} client(s) reparti(s)`
+			)
+		end
 	end
 	-- Refonte : XP des clients servis par les employés, paliers de recettes, départs du guichet.
 	if report.servedStaff > 0 then
@@ -804,7 +829,7 @@ end
 
 local function tickAll()
 	for player, sim in sims do
-		local ok, err = pcall(tickSim, sim, timeScale)
+		local ok, err = pcall(tickSim, sim, timeScale, true)
 		if not ok then
 			countAnomaly("simError", player, tostring(err))
 		end
@@ -849,6 +874,7 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 		arrivalsShown = 0,
 		arrivalsBaseShown = 0,
 		leftAt = 0,
+		groomLoss = GroomerRules.NewLossMeter(),
 	}
 	-- QA M1 : dette du car d'Émile gardée au départ (quitter et revenir ne l'efface plus).
 	VisitorRules.SetArrivalDebt(sim.state, SignatureService.TakeCarriedDebt(player))
@@ -909,6 +935,24 @@ function VisitorService.GetDebugState(player: Player): { [string]: any }?
 		giftsPending = profile.Data.giftsPending,
 		cents = profile.Data.cents,
 		totals = table.clone(sim.totals),
+		groomLoss = VisitorService.GetGroomLoss(player), -- DEC-085 (§8.1)
+	}
+end
+
+-- DEC-085 (spec §8.1) : mesure de la recette perdue pendant les damages de cette session (MET_Debug "Groomer" et
+-- "Visitors") : dernière fenêtre terminée, fenêtre en cours, nombre de fenêtres et perte cumulée (centimes).
+function VisitorService.GetGroomLoss(player: Player): { [string]: any }?
+	local sim = sims[player]
+	if sim == nil then
+		return nil
+	end
+	local meter = sim.groomLoss
+	return {
+		last = if meter.last then table.clone(meter.last) else nil,
+		active = if meter.active then table.clone(meter.active) else nil,
+		count = meter.count,
+		totalLoss = meter.totalLoss,
+		baselineSeconds = meter.filled,
 	}
 end
 

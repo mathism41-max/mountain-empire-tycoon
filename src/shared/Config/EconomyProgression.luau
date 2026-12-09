@@ -1558,6 +1558,46 @@ local EconomyProgression: ProgressionConfig = {
 			},
 			levels = {},
 		},
+		-- DEC-085 : dameuse améliorable. VALEURS DE LA SPEC v0.1 (docs/design/DAMEUSE_AMELIORABLE.md §2.1 à §2.4), À
+		-- CONFIRMER PAR LE GAME-ECONOMY-DESIGNER (contrôle 12 de tools/validation/economy_groomer_sim.py).
+		-- 3 lignes, 11 pastilles, euros du jeu seulement (D11) ; aucune remise de l'arbre (famille None) ; aucune XP
+		-- (xp = false) ; aucun niveau de bâtiment. Installation fixe ATTACHÉE AU JOUEUR (clé "Groomer") : la démolition
+		-- du garage ne les retire pas et ne les rembourse pas (c'est sa machine, DEC-048). Porte par pastille = niveau du
+		-- joueur (playerLevels). Plafonds et règles : Utilities/GroomerRules (Machine, DriveSpeed, WearFactor).
+		Groomer = {
+			kind = "Groomer",
+			family = "None",
+			xp = false,
+			lines = {
+				{
+					id = "Speed", -- 6,0 -> 6,8 -> 7,6 -> 8,4 m/s (crampons, fraise rapide, moteur V8)
+					steps = { 10000, 30000, 70000 },
+					effect = "GroomerSpeedMps",
+					perStep = { 0.8, 0.8, 0.8 },
+					playerLevels = { 16, 30, 55 },
+					countsForLevel = false,
+				},
+				{
+					id = "Width", -- bande 16 / 19 / 22 / 25 studs, usure × 0,925 / 0,85 / 0,775 / 0,70
+					steps = { 6000, 20000, 45000, 90000 },
+					effect = "GroomerWear",
+					perStep = { 0.075, 0.075, 0.075, 0.075 },
+					playerLevels = { 14, 27, 45, 70 },
+					bandStuds = { 16, 19, 22, 25 },
+					countsForLevel = false,
+				},
+				{
+					id = "Comfort", -- sortie du garage 8 / 6 / 5 / 4 s ; régulateur, enchaînement, cabine chauffée, panoramique
+					steps = { 6000, 25000, 60000, 150000 },
+					effect = "GroomerBoardSeconds",
+					perStep = { 8, 6, 5, 4 },
+					playerLevels = { 8, 18, 32, 65 },
+					features = { "Cruise", "Chain", "Cab", "Panorama" },
+					countsForLevel = false,
+				},
+			},
+			levels = {},
+		},
 	},
 	-- B6 (CONSTRUCTION_ENCADREE §5.5, valeurs de l'étude §4.4 inchangées) : petits endroits construits sur un emplacement
 	-- (famille Shop : photo, casiers, vin chaud ; famille Sled : luge des enfants), 1 par vallée, 1 seul niveau.
@@ -1677,6 +1717,28 @@ do
 		p.Boosts.Speed.Multiplier >= 1 and p.Boosts.Speed.Multiplier <= 2,
 		"[Config.EconomyProgression] Vitesse : ×1 à ×2"
 	)
+	-- DEC-085 : listes par pastille de même longueur que les prix (porte de niveau du joueur, bande, fonction), prix
+	-- entiers > 0 ; portes croissantes (jamais une pastille ouverte avant la précédente).
+	for kind, target in p.Upgrades do
+		for _, line in target.lines do
+			assert(#line.perStep == #line.steps, `[Config.EconomyProgression] Upgrades.{kind}.{line.id} : perStep`)
+			for _, list in { line.playerLevels, line.bandStuds, line.features } :: { { any }? } do
+				assert(
+					list == nil or #list == #line.steps,
+					`[Config.EconomyProgression] Upgrades.{kind}.{line.id} : une valeur par pastille`
+				)
+			end
+			local gates = line.playerLevels
+			if gates then
+				for index, gate in gates do
+					assert(
+						isPositiveInteger(gate) and (index == 1 or gate >= gates[index - 1]),
+						`[Config.EconomyProgression] Upgrades.{kind}.{line.id} : portes de niveau croissantes`
+					)
+				end
+			end
+		end
+	end
 	-- B6 (§5.5) : petits endroits. Prix et recettes entiers > 0 ; part maximale atteignable <= SmallSpotShareMax <= 100 ;
 	-- ancienne ligne « Opens » : absente, ou miroir exact du prix ET neutralisée (jamais achetable : pas de double achat).
 	local commonPoints = 0

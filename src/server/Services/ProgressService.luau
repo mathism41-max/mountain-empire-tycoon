@@ -204,7 +204,9 @@ local function scan(player: Player, silent: boolean): number
 	-- Installations fixes (guichet, panneau d'accueil) : rang 1.
 	for kind in UpgradeRules.FixtureIds do
 		local lines = data.upgrades[kind]
-		if lines then
+		local fixtureTarget = UpgradeRules.Target(kind)
+		-- DEC-085 : cible sans XP (dameuse améliorable, `xp = false`) : aucune pastille ne rapporte d'XP.
+		if lines and not (fixtureTarget and fixtureTarget.xp == false) then
 			for line, count in lines do
 				-- DEC-068 : la ligne "Level" est le niveau du guichet (XP « niveau » ci-dessous), pas une pastille.
 				if line ~= UpgradeRules.LevelLine then

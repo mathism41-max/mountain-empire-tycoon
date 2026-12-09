@@ -17,6 +17,13 @@
 -- - Fin d'un passage complet : le retour « GroomDone » est joué par UI/GroomerScreen ; le retour de repli « Place »
 --   n'est joué ici que si l'écran n'est pas chargé (SetScreenAttached), jamais les deux.
 --
+-- - DEC-085 (dameuse améliorable) : avec le régulateur (attribut GroomerCruiseReady, décidé par le serveur), une
+--   PRESSION brève sur R2 (GroomerThrottle) engage le régulateur : une seule intention « avancer », le serveur tient
+--   l'accélérateur ; une nouvelle pression l'arrête (intention « relâcher ») ; R2 TENU plus de HOLD_TO_DRIVE s puis
+--   relâché = conduite à la main (relâcher arrête). Rond quitte toujours (GroomerExit). Sans régulateur : inchangé.
+--   Enchaînement : rien à envoyer (le serveur passe seul à la piste suivante ; GroomerLeg / GroomerLegs). Réplique de
+--   Lina (ProgressEvent "GroomerLesson") : message, texte UI/Strings.Groomer.LinaChain (repli provisoire ici).
+--
 -- API (pour l'ui-ux : écran de conduite, bouton « Damer la piste », boutons tactiles) :
 --   GroomerController.StateChanged : Signal<()>       -- relire GetStatus() (état, avancement, accélérateur, proximité)
 --   GroomerController.Ended : Signal<(ActionResult)>   -- fin d'un passage (progress, completed, reason)
@@ -59,6 +66,11 @@ export type Status = {
 	nearGarage: boolean, -- à pied, près de son garage construit : « Damer la piste » possible
 	hasGarage: boolean, -- garage construit dans sa station
 	pending: boolean, -- un départ attend sa réponse
+	-- DEC-085 (attributs serveur ; affichage : voyant « Régulateur », compteur « Piste 2 / 5 ») :
+	cruiseReady: boolean, -- régulateur disponible pendant cette session
+	cruise: boolean, -- régulateur engagé
+	leg: number, -- piste en cours dans la session (0 à pied)
+	legs: number, -- pistes prévues dans la session (0 à pied)
 }
 
 local ATTR = ClientContract.PlayerAttributes
@@ -72,6 +84,7 @@ local LATERAL_STEP = 0.1 -- latéral arrondi (moins d'envois)
 local MIN_SEND = 0.1 -- s entre deux envois provoqués par un changement
 local PENDING_TIMEOUT = 3
 local BLOCK_REASON = "Groomer"
+local HOLD_TO_DRIVE = 0.6 -- s (DEC-085) : R2 tenu au-delà puis relâché = conduite à la main, pas le régulateur
 
 -- Textes de REPLI (définitifs : UI/Strings.Groomer de l'ui-ux, mêmes clés), si une clé manque.
 local FALLBACK: { [string]: string } = table.freeze({
@@ -83,6 +96,10 @@ local FALLBACK: { [string]: string } = table.freeze({
 	Busy = "La dameuse est déjà en route.",
 	-- 2026-12-08 : damage de nuit seulement ({minutes} : minutes avant la nuit, heure du serveur recalculée ici).
 	Daytime = "La dameuse sort la nuit, comme dans une vraie station. Nuit dans {minutes} min.",
+	-- DEC-085 : fin d'une session enchaînée ({count} pistes) ; réplique de Lina PROVISOIRE (texte : narrative-designer,
+	-- clé GroomerRules.LinaChainTextKey = "Groomer.LinaChain", à poser dans UI/Strings.Groomer par l'ui-ux).
+	DoneChain = "{count} pistes damées !",
+	LinaChain = "Lina : « Marmotte et moi, on enchaîne les pistes sans rentrer au garage. » (Enchaînement appris)",
 })
 
 local GroomerController = {}
@@ -100,6 +117,10 @@ local hasGarage = false
 local nextNearCheck = 0
 local lastSignature = ""
 local screenAttached = false
+-- DEC-085 : régulateur (état local de l'intention ; le serveur décide, attribut GroomerCruise).
+local cruiseOn = false
+local wasPressed = false
+local pressedAt: number? = nil
 
 -- Texte de UI/Strings.Groomer (repli local si la table ou la clé manque).
 local function text(key: string): string
@@ -122,6 +143,10 @@ function GroomerController.GetStatus(): Status
 		nearGarage = nearGarage,
 		hasGarage = hasGarage,
 		pending = os.clock() < pendingUntil,
+		cruiseReady = player:GetAttribute(ATTR.GroomerCruiseReady) == true,
+		cruise = player:GetAttribute(ATTR.GroomerCruise) == true,
+		leg = math.max(0, math.floor(tonumber(player:GetAttribute(ATTR.GroomerLeg)) or 0)),
+		legs = math.max(0, math.floor(tonumber(player:GetAttribute(ATTR.GroomerLegs)) or 0)),
 	}
 end
 
@@ -131,8 +156,8 @@ end
 
 local function publishIfChanged()
 	local status = GroomerController.GetStatus()
-	local signature =
-		`{status.state}|{status.progress}|{status.throttle}|{status.nearGarage}|{status.hasGarage}|{status.pending}`
+	local signature = `{status.state}|{status.progress}|{status.throttle}|{status.nearGarage}|{status.hasGarage}|`
+		.. `{status.pending}|{status.cruiseReady}|{status.cruise}|{status.leg}|{status.legs}`
 	if signature ~= lastSignature then
 		lastSignature = signature
 		GroomerController.StateChanged:Fire()
@@ -230,15 +255,47 @@ end
 
 -- Chaque image pendant le passage : intention au changement (au plus toutes les MIN_SEND s) et renvoyée toutes
 -- les ResendSeconds tant que l'accélérateur est tenu (le serveur ne le tient que ThrottleHoldSeconds).
+-- DEC-085, régulateur : fronts de R2 -> état voulu du régulateur (pression brève = bascule ; tenu puis relâché =
+-- conduite à la main). Renvoie (accélérateur à envoyer, envoi immédiat). Gel (menu) : aucun front lu, état gardé.
+local function cruiseIntent(pressed: boolean, paused: boolean, now: number): (boolean, boolean)
+	if paused then
+		return cruiseOn, false
+	end
+	local force = false
+	if pressed and not wasPressed then
+		cruiseOn = not cruiseOn
+		pressedAt = if cruiseOn then now else nil
+		force = true
+	elseif not pressed and wasPressed then
+		if cruiseOn and pressedAt ~= nil and now - pressedAt >= HOLD_TO_DRIVE then
+			cruiseOn = false -- R2 tenu puis relâché : conduite à la main, relâcher arrête (comme sans régulateur)
+			force = true
+		end
+		pressedAt = nil
+	end
+	wasPressed = pressed
+	return cruiseOn, force
+end
+
 local function updateDrive()
 	local now = os.clock()
 	local paused = BuildController.IsPaused()
-	local throttle = not paused and (InputController.GetState("GroomerThrottle") == true or touchThrottle)
+	local pressed = not paused and (InputController.GetState("GroomerThrottle") == true or touchThrottle)
 	local steer = InputController.GetState("GroomerSteer")
 	local rawLateral = if typeof(steer) == "Vector2" and not paused then steer.X else 0
 	local lateral = math.clamp(math.round(rawLateral / LATERAL_STEP) * LATERAL_STEP, -1, 1)
-	local changed = throttle ~= lastSent.throttle or math.abs(lateral - lastSent.lateral) > 1e-6
 	local elapsed = now - lastSent.at
+	if player:GetAttribute(ATTR.GroomerCruiseReady) == true then
+		-- Le serveur tient l'accélérateur jusqu'à « relâcher » : aucun renvoi périodique nécessaire.
+		local throttle, force = cruiseIntent(pressed, paused, now)
+		local changed = throttle ~= lastSent.throttle or math.abs(lateral - lastSent.lateral) > 1e-6
+		if force or (changed and elapsed >= MIN_SEND) then
+			sendDrive(throttle, lateral, now)
+		end
+		return
+	end
+	local throttle = pressed
+	local changed = throttle ~= lastSent.throttle or math.abs(lateral - lastSent.lateral) > 1e-6
 	if (changed and elapsed >= MIN_SEND) or (throttle and elapsed >= GroomerRules.ResendSeconds) then
 		sendDrive(throttle, lateral, now)
 	end
@@ -524,6 +581,7 @@ local function setDriving(active: boolean)
 	end
 	lastSent.throttle, lastSent.lateral, lastSent.at = false, 0, 0
 	nearGarage = false
+	cruiseOn, wasPressed, pressedAt = false, false, nil
 end
 
 local function onStateChanged()
@@ -556,7 +614,11 @@ local function onActionResult(payload: unknown)
 			return
 		end
 		if result.completed then
-			message(text("Done"), "success")
+			local slopes = if typeof(result.slopes) == "number" then result.slopes else 1
+			message(
+				if slopes > 1 then (string.gsub(text("DoneChain"), "{count}", tostring(slopes))) else text("Done"),
+				"success"
+			)
 			if not screenAttached then
 				-- Repli : UI/GroomerScreen absent (il joue « GroomDone » sinon ; jamais deux effets).
 				local character = player.Character
@@ -612,6 +674,16 @@ function GroomerController.Start()
 	end
 	player:GetAttributeChangedSignal(ATTR.GroomerProgress):Connect(publishIfChanged)
 	player:GetAttributeChangedSignal(ATTR.GroomerThrottle):Connect(publishIfChanged)
+	-- DEC-085 : voyant du régulateur et compteur « Piste n / N » (écran de conduite de l'ui-ux).
+	for _, name in { ATTR.GroomerCruiseReady, ATTR.GroomerCruise, ATTR.GroomerLeg, ATTR.GroomerLegs } do
+		player:GetAttributeChangedSignal(name):Connect(publishIfChanged)
+	end
+	-- DEC-085 (spec §8.2 b) : Lina apprend l'enchaînement (affichage seulement ; l'effet est décidé par le serveur).
+	Net.OnClientEvent(Network.Names.ProgressEvent, function(payload: unknown)
+		if typeof(payload) == "table" and (payload :: any).kind == "GroomerLesson" then
+			message(text("LinaChain"), "info")
+		end
+	end)
 	RunService.Heartbeat:Connect(function()
 		local now = os.clock()
 		if driving then

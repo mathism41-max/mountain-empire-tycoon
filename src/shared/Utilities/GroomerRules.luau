@@ -16,9 +16,23 @@
 -- Tronçons : ceux de SnowRules (Economy.Snow.SectionLength, indice 1 = départ de la piste, en HAUT). La dameuse part
 -- du BAS : un tronçon passe à Snow.Groomed quand elle l'a entièrement traversé (son bord amont atteint). Quitter à
 -- mi-chemin garde les tronçons déjà damés (ils sont écrits au fur et à mesure par SlopeService).
+--
+-- DEC-085 (docs/design/DAMEUSE_AMELIORABLE.md v0.1 ; §11 choix 1, 2, 3 et 5) : dameuse améliorable.
+--   Machine (pastilles de la clé "Groomer" de `upgrades`, Config/EconomyProgression.Upgrades.Groomer) : vitesse de la
+--   machine (6 -> 8,4 m/s, plafond MachineSpeedCap), largeur (usure −7,5 % par pastille, plafond MaxWidthCut ; bande
+--   de stries), confort (sortie du garage 10 -> 4 s ; régulateur, enchaînement, cabine chauffée, panoramique).
+--   Vitesse d'un passage = vitesse machine × (1 + arbre GroomerSpeed plafonné à 0,25), jamais plus de TotalSpeedCap.
+--   Usure de la neige = max(WearFloor ; (1 − arbre SnowWear) × (1 − largeur)) (WearFactor).
+--   Régulateur (Cruise) : une intention « avancer » tient l'accélérateur jusqu'à une intention « relâcher » (Intent).
+--   Enchaînement (Chain) : à la fin d'une piste, la session passe seule à la suivante (NextLeg, NewLeg : transfert de
+--   TransferSeconds, chaque piste au plus une fois, seulement celles connues au départ). Appris aussi par Lina
+--   (mission LinaMission réussie, spec §8.2 point 5).
+--   §8.1 (point 4, « mesurer d'abord ») : LossMeter, mesure en debug de la recette perdue pendant un damage.
 
 local BuildGeometry = require(script.Parent.BuildGeometry)
 local Economy = require(script.Parent.Parent.Config.Economy)
+local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
+local Refonte = require(script.Parent.Parent.Types.Refonte)
 local SnowRules = require(script.Parent.SnowRules)
 local World = require(script.Parent.Parent.Config.World)
 
@@ -26,6 +40,7 @@ local GROOMER = Economy.Groomer
 local SECTION = Economy.Snow.SectionLength
 local EPSILON = 1e-9
 
+export type Machine = Refonte.GroomerMachine
 export type Phase = "Boarding" | "Driving" | "Done"
 
 -- Trajet de la dameuse : du BAS de la piste (index 1) vers le HAUT, repère local de la vallée.
@@ -50,6 +65,9 @@ export type Drive = {
 	lastStep: number,
 	doneAt: number?,
 	speedBonus: number?, -- 2026-12-08 : arbre « GroomerSpeed » (0..0,25), +x % de vitesse
+	-- DEC-085 : vitesse du passage (m/s, machine × arbre, plafonnée ; absente = ancienne règle) et régulateur.
+	speed: number?,
+	cruise: boolean?,
 }
 
 local GroomerRules = {}
@@ -62,6 +80,20 @@ GroomerRules.ExitClearance = 6 -- studs devant l'ouverture du garage où le joue
 GroomerRules.HalfWidth = 6.5 -- demi-largeur de la dameuse greybox (studs, échelle du kit)
 GroomerRules.SpeedMps = GROOMER.SpeedMps
 GroomerRules.BoardSeconds = GROOMER.BoardSeconds
+
+-- DEC-085 : plafonds de la spec §6 et constantes de la dameuse améliorable.
+GroomerRules.UpgradeKey = "Groomer" -- clé du champ `upgrades` (UpgradeRules.FixtureIds.Groomer)
+GroomerRules.MachineSpeedCap = 8.4 -- m/s, vitesse de la machine seule (V3)
+GroomerRules.TreeSpeedCap = 0.25 -- bonus de l'arbre GroomerSpeed
+GroomerRules.TotalSpeedCap = 10.5 -- m/s, machine × arbre (8,4 × 1,25)
+GroomerRules.MaxWidthCut = 0.30 -- usure en moins due à la largeur (L4)
+GroomerRules.WearFloor = 0.5 -- facteur d'usure combiné (arbre × largeur) jamais sous la moitié
+GroomerRules.MinBoardSeconds = 4 -- sortie du garage (C4)
+GroomerRules.BaseBandStuds = 13.6 -- bande de stries sans pastille (largeur de MET_Vehicle_Groomer_A)
+GroomerRules.TransferSeconds = 4 -- enchaînement : transfert d'une piste à la suivante (au lieu du garage)
+GroomerRules.LinaMission = "Ch07M1" -- mission où Lina apprend l'enchaînement (spec §8.2 b, DEC-085 point 5)
+-- Clé de texte PROVISOIRE de la réplique de Lina (texte : narrative-designer ; UI/Strings.Groomer.LinaChain : ui-ux).
+GroomerRules.LinaChainTextKey = "Groomer.LinaChain"
 
 local function unitOr(v: Vector2, fallback: Vector2): Vector2
 	if v.Magnitude < 1e-6 or v.X ~= v.X or v.Y ~= v.Y then
@@ -113,6 +145,143 @@ function GroomerRules.PickSlope(candidates: { SlopeCandidate }): number?
 		end
 	end
 	return bestId
+end
+
+-- ===== Dameuse améliorable (DEC-085) =====
+
+local function finite(value: unknown, fallback: number): number
+	return if typeof(value) == "number" and value == value and math.abs(value) ~= math.huge then value else fallback
+end
+
+-- Pastilles achetées d'une ligne (entier 0..#steps ; valeur absente ou invalide : 0).
+local function bought(lines: { [string]: number }?, line: Refonte.UpgradeLineSpec): number
+	local raw = if lines then lines[line.id] else nil
+	return math.clamp(math.floor(finite(raw, 0)), 0, #line.steps)
+end
+
+-- Machine du joueur : `lines` = pastilles de la clé "Groomer" (nil = aucune), `linaChain` = mission de Lina réussie
+-- (l'enchaînement est appris sans la pastille Confort 2). Lignes reconnues par leur EFFET (GroomerSpeedMps,
+-- GroomerWear, GroomerBoardSeconds). Tous les plafonds de la spec §6 sont appliqués ici.
+function GroomerRules.Machine(lines: { [string]: number }?, linaChain: boolean?, config: any?): Machine
+	local machine: Machine = {
+		speedLevel = 0,
+		widthLevel = 0,
+		comfortLevel = 0,
+		speedMps = GROOMER.SpeedMps,
+		wearCut = 0,
+		bandStuds = GroomerRules.BaseBandStuds,
+		boardSeconds = GROOMER.BoardSeconds,
+		cruise = false,
+		chain = false,
+		chainFromLina = false,
+		cab = false,
+		panorama = false,
+	}
+	local progression = (config or EconomyProgression) :: any
+	local target = progression.Upgrades.Groomer :: Refonte.UpgradeTargetSpec?
+	local lineSpecs: { Refonte.UpgradeLineSpec } = if target then target.lines else {}
+	for _, line in lineSpecs do
+		local n = bought(lines, line)
+		if line.effect == "GroomerSpeedMps" then
+			machine.speedLevel = n
+			local add = 0
+			for index = 1, n do
+				add += math.max(0, finite(line.perStep[index], 0))
+			end
+			machine.speedMps = math.clamp(GROOMER.SpeedMps + add, GROOMER.SpeedMps, GroomerRules.MachineSpeedCap)
+		elseif line.effect == "GroomerWear" then
+			machine.widthLevel = n
+			local cut = 0
+			for index = 1, n do
+				cut += math.max(0, finite(line.perStep[index], 0))
+			end
+			machine.wearCut = math.clamp(cut, 0, GroomerRules.MaxWidthCut)
+			local bands = line.bandStuds
+			if n > 0 and bands then
+				machine.bandStuds = math.max(GroomerRules.BaseBandStuds, finite(bands[n], GroomerRules.BaseBandStuds))
+			end
+		elseif line.effect == "GroomerBoardSeconds" then
+			machine.comfortLevel = n
+			if n > 0 then
+				machine.boardSeconds = math.clamp(
+					finite(line.perStep[n], GROOMER.BoardSeconds),
+					GroomerRules.MinBoardSeconds,
+					GROOMER.BoardSeconds
+				)
+			end
+			for index = 1, n do
+				local feature = if line.features then line.features[index] else nil
+				if feature == "Cruise" then
+					machine.cruise = true
+				elseif feature == "Chain" then
+					machine.chain = true
+				elseif feature == "Cab" then
+					machine.cab = true
+				elseif feature == "Panorama" then
+					machine.panorama = true
+				end
+			end
+		end
+	end
+	if linaChain == true and not machine.chain then
+		machine.chain = true
+		machine.chainFromLina = true
+	end
+	return machine
+end
+
+-- Lina apprend-elle l'enchaînement (mission réussie, pastille Confort 2 pas encore achetée) ? Spec §8.2 b.
+function GroomerRules.LinaTeachesChain(lines: { [string]: number }?, missionDone: boolean): boolean
+	return missionDone and not GroomerRules.Machine(lines, false).chain
+end
+
+-- Vitesse d'un passage (m/s, serveur seulement) : machine × (1 + arbre plafonné à TreeSpeedCap), jamais plus de
+-- TotalSpeedCap. `machine` absente : machine de base (6 m/s).
+function GroomerRules.DriveSpeed(machine: Machine?, treeBonus: number?): number
+	local base = if machine
+		then math.clamp(finite(machine.speedMps, GROOMER.SpeedMps), GROOMER.SpeedMps, GroomerRules.MachineSpeedCap)
+		else GROOMER.SpeedMps
+	local bonus = math.clamp(finite(treeBonus, 0), 0, GroomerRules.TreeSpeedCap)
+	return math.min(GroomerRules.TotalSpeedCap, base * (1 + bonus))
+end
+
+-- Facteur d'usure de la neige (spec §2.5) : max(WearFloor ; (1 − arbre SnowWear) × (1 − largeur)), 1 sans effet.
+function GroomerRules.WearFactor(treeWear: number?, widthCut: number?): number
+	local tree = math.clamp(finite(treeWear, 0), 0, 1)
+	local width = math.clamp(finite(widthCut, 0), 0, GroomerRules.MaxWidthCut)
+	return math.clamp((1 - tree) * (1 - width), GroomerRules.WearFloor, 1)
+end
+
+-- Enchaînement : piste suivante de la session parmi `candidates` (SlopeService.GetGroomCandidates), sans celles déjà
+-- prises (`done`) et, si `allowed` est donné, seulement celles connues au départ de la session (une piste tracée
+-- pendant la session attend la suivante, spec §7). Même ordre que PickSlope. nil s'il n'en reste aucune.
+function GroomerRules.NextLeg(
+	candidates: { SlopeCandidate },
+	done: { [number]: boolean },
+	allowed: { [number]: boolean }?
+): number?
+	local rest: { SlopeCandidate } = {}
+	for _, candidate in candidates do
+		if not done[candidate.id] and (allowed == nil or allowed[candidate.id] == true) then
+			table.insert(rest, candidate)
+		end
+	end
+	return GroomerRules.PickSlope(rest)
+end
+
+-- Pistes encore possibles dans la session (même filtre que NextLeg), pour le compteur « Piste 2 / 5 ».
+function GroomerRules.RemainingLegs(
+	candidates: { SlopeCandidate },
+	done: { [number]: boolean },
+	allowed: { [number]: boolean }?
+): number
+	local count = 0
+	for _, candidate in candidates do
+		if not done[candidate.id] and (allowed == nil or allowed[candidate.id] == true) then
+			count += 1
+		end
+	end
+	return count
 end
 
 -- ===== Trajet =====
@@ -167,12 +336,24 @@ function GroomerRules.SectionCount(lengthMeters: number): number
 	return SnowRules.SectionCount(lengthMeters)
 end
 
-function GroomerRules.NewDrive(lengthMeters: number, now: number, speedBonus: number?): Drive
+-- Nouveau passage. DEC-085 : `machine` (GroomerRules.Machine, absente = machine de base) donne la vitesse, la sortie
+-- du garage et le régulateur ; la vitesse est figée pour tout le passage (un achat compte au passage suivant).
+function GroomerRules.NewDrive(lengthMeters: number, now: number, speedBonus: number?, machine: Machine?): Drive
+	local bonus = math.clamp(finite(speedBonus, 0), 0, GroomerRules.TreeSpeedCap)
+	local board = if machine
+		then math.clamp(
+			finite(machine.boardSeconds, GROOMER.BoardSeconds),
+			GroomerRules.MinBoardSeconds,
+			GROOMER.BoardSeconds
+		)
+		else GROOMER.BoardSeconds
 	return {
-		speedBonus = math.clamp(speedBonus or 0, 0, 0.25),
+		speedBonus = bonus,
+		speed = GroomerRules.DriveSpeed(machine, bonus),
+		cruise = machine ~= nil and machine.cruise == true,
 		phase = "Boarding",
 		startedAt = now,
-		boardEnd = now + GROOMER.BoardSeconds,
+		boardEnd = now + board,
 		progress = 0,
 		total = lengthMeters,
 		sectionCount = SnowRules.SectionCount(lengthMeters),
@@ -184,11 +365,46 @@ function GroomerRules.NewDrive(lengthMeters: number, now: number, speedBonus: nu
 	}
 end
 
+-- DEC-085, enchaînement : passage sur la piste suivante de la même session (transfert de TransferSeconds en phase
+-- Boarding, sans retour au garage). Même vitesse et même régulateur ; un régulateur ENGAGÉ le reste (une seule
+-- pression pour toute la nuit) ; un accélérateur tenu à la main doit être renouvelé (comme avant).
+function GroomerRules.NewLeg(previous: Drive, lengthMeters: number, now: number): Drive
+	local leg: Drive = {
+		speedBonus = previous.speedBonus,
+		speed = previous.speed,
+		cruise = previous.cruise,
+		phase = "Boarding",
+		startedAt = now,
+		boardEnd = now + GroomerRules.TransferSeconds,
+		progress = 0,
+		total = lengthMeters,
+		sectionCount = SnowRules.SectionCount(lengthMeters),
+		passed = 0,
+		throttleUntil = if previous.cruise == true and previous.throttleUntil == math.huge then math.huge else 0,
+		lateral = 0,
+		lastStep = now,
+		doneAt = nil,
+	}
+	return leg
+end
+
 -- Intention du client (déjà validée par IsValidDrive) : maintenir (renouvelle l'accélérateur pour
 -- ThrottleHoldSeconds) ou relâcher (arrêt immédiat). Ne fait JAMAIS avancer la dameuse : seul Step le fait.
+-- DEC-085, régulateur (drive.cruise, contrôlé par le SERVEUR : Confort 1 acheté) : « avancer » tient l'accélérateur
+-- jusqu'à une intention « relâcher » (ou la sortie). La vitesse reste celle du serveur : un client muet n'avance pas
+-- plus vite, il finit seulement la piste (spec §7).
 function GroomerRules.Intent(drive: Drive, now: number, throttle: boolean, lateral: number)
-	drive.throttleUntil = if throttle then now + GroomerRules.ThrottleHoldSeconds else 0
+	if drive.cruise == true then
+		drive.throttleUntil = if throttle then math.huge else 0
+	else
+		drive.throttleUntil = if throttle then now + GroomerRules.ThrottleHoldSeconds else 0
+	end
 	drive.lateral = math.clamp(lateral, -1, 1)
+end
+
+-- Régulateur engagé (voyant « Régulateur ») ?
+function GroomerRules.IsCruising(drive: Drive): boolean
+	return drive.cruise == true and drive.throttleUntil == math.huge
 end
 
 -- Tronçons entièrement traversés depuis le bas quand la dameuse est à `progress` m du bas.
@@ -228,7 +444,7 @@ function GroomerRules.Step(drive: Drive, now: number): { number }
 	local dt = math.clamp(to - from, 0, GroomerRules.MaxStepSeconds)
 	drive.lastStep = math.max(drive.lastStep, now)
 	if dt > 0 then
-		local speed = GROOMER.SpeedMps * (1 + (drive.speedBonus or 0))
+		local speed = drive.speed or GroomerRules.DriveSpeed(nil, drive.speedBonus)
 		drive.progress = math.min(drive.total, drive.progress + dt * speed)
 	end
 	local passed = GroomerRules.PassedCount(drive.sectionCount, drive.total, drive.progress)
@@ -272,10 +488,131 @@ function GroomerRules.SmoothPose(pose: CFrame?, target: CFrame, dt: number): CFr
 end
 
 -- Durée d'un passage complet, accélérateur tenu (GDD : 63 s pour 316 m). U0-B (P10) : `speedBonus` = bonus de vitesse
--- de l'arbre (GroomerSpeed), borné comme NewDrive (0..0,25) ; absent : 0.
-function GroomerRules.ExpectedSeconds(lengthMeters: number, speedBonus: number?): number
-	local bonus = math.clamp(if speedBonus == speedBonus then speedBonus or 0 else 0, 0, 0.25)
-	return GROOMER.BoardSeconds + lengthMeters / (GROOMER.SpeedMps * (1 + bonus))
+-- de l'arbre (GroomerSpeed), borné comme NewDrive (0..0,25) ; absent : 0. DEC-085 : `machine` (vitesse et sortie du
+-- garage améliorées) ; absente : machine de base. Pour l'interface : « Piste d'Émile : 59 s -> 54 s ».
+function GroomerRules.ExpectedSeconds(lengthMeters: number, speedBonus: number?, machine: Machine?): number
+	local board = if machine
+		then math.clamp(
+			finite(machine.boardSeconds, GROOMER.BoardSeconds),
+			GroomerRules.MinBoardSeconds,
+			GROOMER.BoardSeconds
+		)
+		else GROOMER.BoardSeconds
+	return board + lengthMeters / GroomerRules.DriveSpeed(machine, speedBonus)
+end
+
+-- ===== §8.1 : recette perdue pendant un damage (mesure en debug, DEC-085 point 4 « mesurer d'abord ») =====
+-- Une fois par seconde réelle (VisitorService) : recette de la seconde, clients repartis, remontées arrêtées ou non.
+-- Référence = recette moyenne par seconde des LossBaselineSeconds dernières secondes SANS damage. Une fenêtre s'ouvre
+-- à la première seconde arrêtée et se ferme LossRecoverySeconds après la dernière (les skieurs restés en file
+-- remontent ensuite : leur recette est rattrapée). Perte = référence × durée − recette de la fenêtre (>= 0) ; part
+-- d'un cycle = perte / (référence × durée d'un cycle jour + nuit). Affichage MET_Debug seulement, rien n'est décidé.
+GroomerRules.LossBaselineSeconds = 120
+GroomerRules.LossRecoverySeconds = 60
+
+export type LossRecord = {
+	seconds: number, -- durée de la fenêtre (arrêt + rattrapage), s
+	pausedSeconds: number, -- secondes avec les remontées arrêtées
+	earned: number, -- centimes encaissés pendant la fenêtre
+	expected: number, -- centimes attendus sans damage (référence × durée)
+	loss: number, -- centimes perdus (>= 0)
+	share: number, -- part de la recette d'un cycle (0..1)
+	lost: number, -- clients repartis pendant la fenêtre
+	baselinePerSecond: number, -- centimes par seconde avant le damage
+}
+
+export type LossMeter = {
+	ring: { number },
+	index: number,
+	filled: number,
+	active: {
+		seconds: number,
+		pausedSeconds: number,
+		earned: number,
+		lost: number,
+		quiet: number,
+		baseline: number,
+	}?,
+	last: LossRecord?,
+	count: number, -- fenêtres terminées
+	totalLoss: number, -- centimes perdus, toutes fenêtres
+}
+
+function GroomerRules.NewLossMeter(): LossMeter
+	return {
+		ring = table.create(GroomerRules.LossBaselineSeconds, 0),
+		index = 0,
+		filled = 0,
+		active = nil,
+		last = nil,
+		count = 0,
+		totalLoss = 0,
+	}
+end
+
+local function baselineOf(meter: LossMeter): number
+	if meter.filled == 0 then
+		return 0
+	end
+	local sum = 0
+	for index = 1, meter.filled do
+		sum += meter.ring[index]
+	end
+	return sum / meter.filled
+end
+
+-- Une seconde réelle. Renvoie la fenêtre qui vient de se fermer (sinon nil).
+function GroomerRules.LossTick(
+	meter: LossMeter,
+	paused: boolean,
+	earned: number,
+	lost: number,
+	cycleSeconds: number
+): LossRecord?
+	local cents = math.max(0, finite(earned, 0))
+	local gone = math.max(0, finite(lost, 0))
+	local active = meter.active
+	if paused and active == nil then
+		active = { seconds = 0, pausedSeconds = 0, earned = 0, lost = 0, quiet = 0, baseline = baselineOf(meter) }
+		meter.active = active
+	end
+	if active == nil then
+		local size = #meter.ring
+		meter.index = meter.index % size + 1
+		meter.ring[meter.index] = cents
+		meter.filled = math.min(size, meter.filled + 1)
+		return nil
+	end
+	active.seconds += 1
+	active.earned += cents
+	active.lost += gone
+	if paused then
+		active.pausedSeconds += 1
+		active.quiet = 0
+		return nil
+	end
+	active.quiet += 1
+	if active.quiet < GroomerRules.LossRecoverySeconds then
+		return nil
+	end
+	local expected = active.baseline * active.seconds
+	local loss = math.max(0, expected - active.earned)
+	local cycleRevenue = active.baseline * math.max(1, finite(cycleSeconds, 1))
+	local record: LossRecord = {
+		seconds = active.seconds,
+		pausedSeconds = active.pausedSeconds,
+		earned = active.earned,
+		expected = math.floor(expected + 0.5),
+		loss = math.floor(loss + 0.5),
+		share = if cycleRevenue > 0 then math.clamp(loss / cycleRevenue, 0, 1) else 0,
+		lost = active.lost,
+		baselinePerSecond = active.baseline,
+	}
+	meter.active = nil
+	meter.last = record
+	meter.count += 1
+	meter.totalLoss += record.loss
+	return record
 end
 
 -- ===== Sortie du garage et descente du joueur =====

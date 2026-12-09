@@ -50,6 +50,7 @@
 --   SlopeService.SetSnowForDebug(player, quality): boolean  -- Studio : toute la neige de la piste à `quality`
 --   SlopeService.GetDriveInfo(player): DriveInfo?          -- tranche B : piste des visiteurs pour la dameuse
 --   SlopeService.GroomSections(player, id, indices): number -- tranche B : tronçons damés (refus hors piste)
+--   SlopeService.GetGroomCandidates(player): { SlopeCandidate } -- DEC-085 : pistes de l'enchaînement (copies)
 --   SlopeService.GetAnomalies(): { [string]: number } -- "rebuildRemoved", "rebuildQuarantine", "paidClamped", "modelMissing"
 -- Remotes : SlopePlace, SlopeRemove (Net : débit, Guard) -> ActionResult.
 -- Attributs : SnowQuality et Snow du modèle de piste, SnowQuality du Player (piste des visiteurs). U0-B (P3) : Player
@@ -602,6 +603,17 @@ function SlopeService.GetDriveInfo(player: Player, id: number?): DriveInfo?
 		sectionCount = #record.snow,
 		difficulty = metrics.difficulty,
 	}
+end
+
+-- DEC-085 (enchaînement des pistes) : pistes que la dameuse peut prendre (mêmes que GetDriveInfo : valides, avec
+-- neige et modèle, ordre de la station) ; vide sans état construit ou pendant une quarantaine. Copies.
+function SlopeService.GetGroomCandidates(player: Player): { GroomerRules.SlopeCandidate }
+	local state = built[player]
+	local profile = PlayerDataService.GetProfile(player)
+	if state == nil or state.quarantine ~= nil or profile == nil then
+		return {}
+	end
+	return groomCandidates(profile, state)
 end
 
 -- Tranche B : damage des tronçons `indices` (1 = départ en haut) de SA piste `id`, décidés par GroomerService.

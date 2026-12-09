@@ -25,6 +25,15 @@
 --   joueur ou libération de la vallée (aucun message). Réponse : ActionResult GroomerExit (progress, completed, reason).
 -- - Une seule boucle Heartbeat pour tous les passages (au plus un par joueur, 6 joueurs) ; chaque passage sous pcall
 --   (une erreur termine CE passage, journalisée). Aucun objet serveur si personne ne dame.
+-- - DEC-085 (docs/design/DAMEUSE_AMELIORABLE.md v0.1) : dameuse améliorable. Au départ, la MACHINE du joueur est figée
+--   pour la session (GroomerRules.Machine : pastilles de la clé "Groomer" lues dans le profil + mission de Lina) :
+--   vitesse machine × arbre (plafonds 8,4 et 10,5 m/s), sortie du garage (10 -> 4 s), régulateur (une intention
+--   « avancer » tient l'accélérateur jusqu'à « relâcher », seulement si Confort 1 est acheté : contrôle SERVEUR),
+--   enchaînement (Confort 2 ou Lina) : une session commencée la NUIT continue sur la piste suivante (NextLeg, chaque
+--   piste une fois, seulement celles connues au départ) avec un transfert de 4 s en phase Boarding, sans retour au
+--   garage ; une seule pause « Pistes damées ! » à la fin ; piste démolie ou retracée en route : piste suivante.
+--   Remontées arrêtées pendant toute la session (règle actuelle, §8.1 mesuré par VisitorService). Lina (mission 7.1
+--   réussie sans Confort 2) : ProgressEvent "GroomerLesson" (clé de texte provisoire GroomerRules.LinaChainTextKey).
 --
 -- API publique (serveur seulement) :
 --   GroomerService.StartDrive(player): (boolean, ActionError?)
@@ -36,7 +45,8 @@
 --   GroomerService.DriveEnded : Signal<(Player, { reason: string, progress: number, completed: boolean })>
 -- Remotes : GroomerStart, GroomerDrive, GroomerExit (Net : débit, validation) -> ActionResult (GroomerStart,
 -- GroomerExit). Attributs Player : GroomerState, GroomerProgress, GroomerThrottle, GroomerSlope, GroomerColor
--- (ClientContract ; les deux derniers depuis U0-B : piste du passage en cours, 0 / "" à pied).
+-- (ClientContract ; les deux derniers depuis U0-B : piste du passage en cours, 0 / "" à pied) ; DEC-085 :
+-- GroomerCruiseReady, GroomerCruise, GroomerLeg, GroomerLegs. Attributs du Model en route : BandStuds, Kit.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -55,20 +65,33 @@ local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local Signal = require(Shared.Utilities.Signal)
 local Station = require(Shared.Types.Station)
+local UpgradeRules = require(Shared.Utilities.UpgradeRules)
 
 local ConstructionService = require(script.Parent.ConstructionService)
 local DayCycleService = require(script.Parent.DayCycleService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 local SlopeService = require(script.Parent.SlopeService)
+local StoryService = require(script.Parent.StoryService)
 local ValleyService = require(script.Parent.ValleyService)
 
 type ActionError = Station.ActionError
 type BuildingRecord = Station.BuildingRecord
 
-export type EndInfo = { reason: string, progress: number, completed: boolean }
+-- DEC-085 : `slopes` = pistes entièrement damées pendant la session (1..n avec l'enchaînement).
+export type EndInfo = { reason: string, progress: number, completed: boolean, slopes: number }
 
 type Session = {
+	-- DEC-085 : machine figée au départ, enchaînement (pistes prises, pistes connues au départ, compteur).
+	machine: GroomerRules.Machine,
+	done: { [number]: boolean },
+	allowed: { [number]: boolean },
+	leg: number,
+	legs: number,
+	slopesDone: number,
+	legCounted: boolean,
+	chainEnded: boolean,
+	startedAt: number,
 	drive: GroomerRules.Drive,
 	path: GroomerRules.Path,
 	slopeId: number,
@@ -91,7 +114,7 @@ type Session = {
 	root: BasePart,
 	humanoid: Humanoid?,
 	connections: { RBXScriptConnection },
-	published: { state: string, progress: number, throttle: boolean },
+	published: { state: string, progress: number, throttle: boolean, cruise: boolean },
 	completed: boolean,
 }
 
@@ -162,6 +185,84 @@ local function seatCharacter(session: Session)
 	session.character:PivotTo(target)
 end
 
+-- ===== DEC-085 : machine du joueur et enchaînement des pistes =====
+
+-- Machine du joueur (pastilles de la clé "Groomer" du profil, mission de Lina réussie) ; machine de base sans profil.
+local function machineOf(player: Player): GroomerRules.Machine
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return GroomerRules.Machine(nil, false)
+	end
+	local data = profile.Data
+	local story = data.story
+	local lina = typeof(story) == "table"
+		and typeof(story.done) == "table"
+		and story.done[GroomerRules.LinaMission] ~= nil
+	return GroomerRules.Machine(data.upgrades[GroomerRules.UpgradeKey], lina)
+end
+
+-- Pistes possibles et compteur « Piste n / N » (piste en cours comprise).
+local function legsOf(player: Player, session: Session): number
+	if not session.machine.chain then
+		return 1
+	end
+	return session.leg
+		+ GroomerRules.RemainingLegs(SlopeService.GetGroomCandidates(player), session.done, session.allowed)
+end
+
+local function publishLegs(player: Player, session: Session)
+	session.legs = math.max(session.leg, legsOf(player, session))
+	player:SetAttribute(PATTR.GroomerLeg, session.leg)
+	player:SetAttribute(PATTR.GroomerLegs, session.legs)
+end
+
+-- Position et regard actuels de la dameuse en route, dans le plan local de la vallée.
+local function currentFlatPose(session: Session): (Vector2, Vector2)
+	local pivot = session.model:GetPivot()
+	local localPos = session.origin:PointToObjectSpace(pivot.Position)
+	local look = session.origin:VectorToObjectSpace(pivot.LookVector)
+	local dir = Vector2.new(look.X, look.Z)
+	return Vector2.new(localPos.X, localPos.Z), if dir.Magnitude > 1e-3 then dir.Unit else Vector2.new(0, 1)
+end
+
+-- Enchaînement : passe à la piste suivante de la session (transfert de GroomerRules.TransferSeconds depuis la
+-- position actuelle jusqu'au bas de la piste). false (et chainEnded) s'il n'en reste aucune de praticable.
+local function startNextLeg(player: Player, session: Session, now: number): boolean
+	if not session.machine.chain or session.chainEnded then
+		return false
+	end
+	local from, fromDir = currentFlatPose(session)
+	-- Au plus autant d'essais que de pistes connues au départ (une piste illisible est sautée, jamais reprise).
+	for _ in session.allowed do
+		local nextId = GroomerRules.NextLeg(SlopeService.GetGroomCandidates(player), session.done, session.allowed)
+		if nextId == nil then
+			break
+		end
+		session.done[nextId] = true
+		local info = SlopeService.GetDriveInfo(player, nextId)
+		local path = if info then GroomerRules.BuildPath(info.samples, info.heights, info.lengthMeters) else nil
+		if info and path then
+			local _, _, upDir = GroomerRules.PoseAt(path, 0)
+			session.drive = GroomerRules.NewLeg(session.drive, path.total, now)
+			session.path = path
+			session.slopeId = info.id
+			session.ribbonWidth = info.ribbonWidth
+			session.boardFrom, session.boardFromDir = from, fromDir
+			session.boardTo, session.boardToDir = path.points[1], upDir
+			session.leg += 1
+			session.legCounted = false
+			player:SetAttribute(PATTR.GroomerSlope, info.id)
+			player:SetAttribute(PATTR.GroomerColor, info.difficulty)
+			publishLegs(player, session)
+			print(`[Groomer] {player.UserId} enchaîne : piste #{info.id} ({session.leg} / {session.legs})`)
+			return true
+		end
+	end
+	session.chainEnded = true
+	publishLegs(player, session)
+	return false
+end
+
 -- Avance un passage d'une image : tronçons damés, pose, attributs. Renvoie true si le passage est terminé.
 local function update(player: Player, session: Session, now: number): boolean
 	local drive = session.drive
@@ -169,9 +270,21 @@ local function update(player: Player, session: Session, now: number): boolean
 	if #groomed > 0 then
 		SlopeService.GroomSections(player, session.slopeId, groomed)
 	end
+	if drive.phase == "Done" then
+		session.completed = true
+		if not session.legCounted then
+			session.legCounted = true
+			session.slopesDone += 1
+		end
+		-- DEC-085 : enchaînement, piste suivante sans pause ni retour au garage.
+		if startNextLeg(player, session, now) then
+			drive = session.drive
+		end
+	end
 	local cframe: CFrame
 	if drive.phase == "Boarding" then
-		local t = (now - drive.startedAt) / math.max(GroomerRules.BoardSeconds, 1e-3)
+		-- Sortie du garage ou transfert (enchaînement) : durée propre à ce passage.
+		local t = (now - drive.startedAt) / math.max(drive.boardEnd - drive.startedAt, 1e-3)
 		local p, dir =
 			GroomerRules.BoardingPose(session.boardFrom, session.boardFromDir, session.boardTo, session.boardToDir, t)
 		cframe = poseCFrame(session, p, dir, session.path.heights[1])
@@ -185,16 +298,18 @@ local function update(player: Player, session: Session, now: number): boolean
 	if session.root.Parent ~= nil then
 		seatCharacter(session)
 	end
-	if drive.phase == "Done" and not session.completed then
-		session.completed = true
-	end
 	local progress = math.floor(GroomerRules.Progress(drive) * 100 + 1e-6) / 100
 	local throttle = GroomerRules.IsThrottling(drive, now)
+	local cruise = GroomerRules.IsCruising(drive)
 	local published = session.published
 	if published.state ~= drive.phase or published.progress ~= progress or published.throttle ~= throttle then
 		published.state, published.progress, published.throttle = drive.phase, progress, throttle
 		publish(player, drive.phase, progress, throttle)
 		session.model:SetAttribute(GATTR.Phase, drive.phase)
+	end
+	if published.cruise ~= cruise then
+		published.cruise = cruise
+		player:SetAttribute(PATTR.GroomerCruise, cruise)
 	end
 	return GroomerRules.IsFinished(drive, now)
 end
@@ -277,6 +392,7 @@ local function finish(player: Player, reason: string, notify: boolean): boolean
 		reason = reason,
 		progress = GroomerRules.Progress(drive),
 		completed = session.completed,
+		slopes = session.slopesDone,
 	}
 	lastRuns[player] = {
 		reason = reason,
@@ -285,9 +401,15 @@ local function finish(player: Player, reason: string, notify: boolean): boolean
 		lengthMeters = drive.total,
 		sections = drive.sectionCount,
 		passed = drive.passed,
-		-- Critère 3 : durée de la pression « Damer » jusqu'à la piste entièrement damée (63 s ± 3 pour 316 m).
+		-- Critère 3 : durée de la pression « Damer » jusqu'à la piste entièrement damée (63 s ± 3 pour 316 m) ;
+		-- DEC-085 : avec l'enchaînement, durée du DERNIER passage (depuis le début de son transfert).
 		completedAfter = if drive.doneAt then drive.doneAt - drive.startedAt else nil,
-		expectedSeconds = GroomerRules.ExpectedSeconds(drive.total, drive.speedBonus), -- U0-B (P10) : bonus compris
+		-- U0-B (P10) : bonus compris ; DEC-085 : machine comprise (sortie du garage du 1er passage).
+		expectedSeconds = GroomerRules.ExpectedSeconds(drive.total, drive.speedBonus, session.machine),
+		speedMps = drive.speed,
+		slopes = session.slopesDone,
+		legs = session.leg,
+		sessionSeconds = os.clock() - session.startedAt,
 	}
 	pcall(releaseCharacter, player, session)
 	session.model:Destroy()
@@ -309,6 +431,10 @@ local function finish(player: Player, reason: string, notify: boolean): boolean
 		publish(player, "", 0, false)
 		player:SetAttribute(PATTR.GroomerSlope, 0)
 		player:SetAttribute(PATTR.GroomerColor, "")
+		player:SetAttribute(PATTR.GroomerCruiseReady, false)
+		player:SetAttribute(PATTR.GroomerCruise, false)
+		player:SetAttribute(PATTR.GroomerLeg, 0)
+		player:SetAttribute(PATTR.GroomerLegs, 0)
 	end
 	if notify then
 		sendResult(player, {
@@ -316,12 +442,13 @@ local function finish(player: Player, reason: string, notify: boolean): boolean
 			ok = true,
 			progress = math.floor(info.progress * 100 + 1e-6) / 100,
 			completed = info.completed,
+			slopes = info.slopes,
 			reason = reason,
 		})
 	end
 	print(
 		`[Groomer] Passage de {player.UserId} terminé ({reason}) : {math.floor(info.progress * 100)} %, `
-			.. `{drive.passed}/{drive.sectionCount} tronçon(s) traversé(s)`
+			.. `{drive.passed}/{drive.sectionCount} tronçon(s) traversé(s), {info.slopes} piste(s) damée(s)`
 	)
 	GroomerService.DriveEnded:Fire(player, info)
 	return true
@@ -330,7 +457,8 @@ end
 -- ===== API publique =====
 
 function GroomerService.StartDrive(player: Player): (boolean, ActionError?)
-	if PlayerDataService.GetProfile(player) == nil then
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
 		return false, "NotLoaded"
 	end
 	local index = ValleyService.GetValleyIndex(player)
@@ -388,9 +516,35 @@ function GroomerService.StartDrive(player: Player): (boolean, ActionError?)
 		parked.Parent = nil
 	end
 	local seat = model:FindFirstChild("DriverSeat", true)
+	-- DEC-085 : machine du joueur figée pour la session ; pistes de l'enchaînement = celles connues au départ.
+	local machine = machineOf(player)
+	local allowed: { [number]: boolean } = {}
+	if machine.chain then
+		for _, candidate in SlopeService.GetGroomCandidates(player) do
+			allowed[candidate.id] = true
+		end
+	end
+	allowed[info.id] = true
+	model:SetAttribute(GATTR.BandStuds, machine.bandStuds)
+	model:SetAttribute(GATTR.Kit, UpgradeRules.StepsAttribute(profile.Data.upgrades[GroomerRules.UpgradeKey]))
 	local session: Session = {
+		machine = machine,
+		done = { [info.id] = true },
+		allowed = allowed,
+		leg = 1,
+		legs = 1,
+		slopesDone = 0,
+		legCounted = false,
+		chainEnded = false,
+		startedAt = now,
 		-- 2026-12-08 : les pastilles « Dameuse rodée / chauffée / à treuil » de l'arbre accélèrent enfin la dameuse.
-		drive = GroomerRules.NewDrive(path.total, now, ProgressService.GetTreeTotals(player).GroomerSpeed or 0),
+		-- DEC-085 : × vitesse de la machine améliorée, plafonnée (GroomerRules.DriveSpeed).
+		drive = GroomerRules.NewDrive(
+			path.total,
+			now,
+			ProgressService.GetTreeTotals(player).GroomerSpeed or 0,
+			machine
+		),
 		path = path,
 		slopeId = info.id,
 		valley = index,
@@ -412,13 +566,17 @@ function GroomerService.StartDrive(player: Player): (boolean, ActionError?)
 		root = root :: BasePart,
 		humanoid = humanoid,
 		connections = {},
-		published = { state = "", progress = -1, throttle = false },
+		published = { state = "", progress = -1, throttle = false, cruise = false },
 		completed = false,
 	}
 	sessions[player] = session
 	-- U0-B (P3) : piste du passage en cours, pour l'écran de conduite (ui-ux) ; remis à 0 / "" par finish.
 	player:SetAttribute(PATTR.GroomerSlope, info.id)
 	player:SetAttribute(PATTR.GroomerColor, info.difficulty)
+	-- DEC-085 : régulateur disponible, compteur « Piste 1 / N » (remis à false / 0 par finish).
+	player:SetAttribute(PATTR.GroomerCruiseReady, machine.cruise)
+	player:SetAttribute(PATTR.GroomerCruise, false)
+	publishLegs(player, session)
 	model.Parent = folder
 	-- Avatar assis et ancré dans la cabine (critère 14 : libéré par finish quelle que soit la raison).
 	session.root.Anchored = true
@@ -445,7 +603,12 @@ function GroomerService.StartDrive(player: Player): (boolean, ActionError?)
 		finish(player, "Error", false)
 		return false, "Invalid"
 	end
-	print(`[Groomer] {player.UserId} monte dans la dameuse : piste #{info.id}, {math.round(path.total)} m`)
+	print(
+		`[Groomer] {player.UserId} monte dans la dameuse : piste #{info.id}, {math.round(path.total)} m, `
+			.. `{math.floor((session.drive.speed or 0) * 100 + 0.5) / 100} m/s, sortie {machine.boardSeconds} s`
+			.. (if machine.cruise then ", régulateur" else "")
+			.. (if machine.chain then `, enchaînement ({session.legs} piste(s))` else "")
+	)
 	return true, nil
 end
 
@@ -483,9 +646,19 @@ function GroomerService.GetDebugState(player: Player): { [string]: any }
 		state.lateral = drive.lateral
 		state.slopeId = session.slopeId
 		state.garageId = session.garageId
-		state.expectedSeconds = GroomerRules.ExpectedSeconds(drive.total, drive.speedBonus)
+		state.expectedSeconds = GroomerRules.ExpectedSeconds(drive.total, drive.speedBonus, session.machine)
 		state.speedBonus = drive.speedBonus or 0
 		state.anchored = session.root.Anchored
+		-- DEC-085 : vitesse serveur du passage (critère §9 : 6,8 / 7,6 / 8,4 m/s, jamais plus de 10,5), régulateur,
+		-- enchaînement.
+		state.speedMps = drive.speed
+		state.cruise = GroomerRules.IsCruising(drive)
+		state.leg = session.leg
+		state.legs = session.legs
+		state.slopesDone = session.slopesDone
+		state.machine = table.clone(session.machine)
+	else
+		state.machine = machineOf(player) -- machine du prochain départ
 	end
 	return state
 end
@@ -533,7 +706,28 @@ local function onSlopesChanged(player: Player)
 	end
 	local info = SlopeService.GetDriveInfo(player, session.slopeId)
 	if info == nil or info.id ~= session.slopeId then
-		finish(player, "SlopeChanged", true)
+		-- DEC-085 (spec §7) : avec l'enchaînement, la session passe à la piste suivante (tronçons déjà damés gardés).
+		if not startNextLeg(player, session, os.clock()) then
+			finish(player, "SlopeChanged", true)
+		end
+	elseif session.machine.chain then
+		publishLegs(player, session) -- une piste prévue a pu disparaître : « Piste 2 / 4 » au lieu de « 2 / 5 »
+	end
+end
+
+-- DEC-085 (spec §8.2 b, point 5 du créateur) : Lina apprend l'enchaînement au joueur qui ne l'a pas acheté (mission
+-- 7.1). L'effet est permanent (GroomerRules.Machine : mission réussie) ; ce message ne sert qu'à afficher sa réplique.
+local function onMissionCompleted(player: Player, missionId: string)
+	if missionId ~= GroomerRules.LinaMission or player.Parent ~= Players then
+		return
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile and GroomerRules.LinaTeachesChain(profile.Data.upgrades[GroomerRules.UpgradeKey], true) then
+		Net.FireClient(
+			Network.Names.ProgressEvent,
+			player,
+			{ kind = "GroomerLesson", key = GroomerRules.LinaChainTextKey }
+		)
 	end
 end
 
@@ -591,6 +785,7 @@ function GroomerService.Start()
 	Net.OnServerEvent(Network.Names.GroomerExit, validateNoArgs, onGroomerExit)
 	ConstructionService.BuildingsChanged:Connect(onBuildingsChanged)
 	SlopeService.SlopesChanged:Connect(onSlopesChanged)
+	StoryService.MissionCompleted:Connect(onMissionCompleted)
 	ValleyService.ValleyReleased:Connect(function(player: Player, _index: number)
 		finish(player, "Released", false)
 	end)
