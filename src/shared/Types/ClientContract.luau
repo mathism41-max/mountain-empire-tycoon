@@ -270,7 +270,7 @@ local PlayerAttributes = table.freeze({
 	-- du compagnon qui suit ce joueur (Config/Companions.Models) ; absent : aucun. Posé seulement si Features.Companions
 	-- est allumé, ou par la dérogation Studio « CompanionsOn » de MET_Debug.
 	Companion = "Companion",
-	-- Coffres v7 (Features.ItemsV7 ou dérogation « ItemsV7On » ; Services/PotionService, AuroraService, LuckService).
+	-- Coffres v7 (Features.ItemsV7 ou dérogation « ItemsV7On » ; Services/ItemsV7Service, LuckService).
 	-- Lecture seule, affichage seulement (écran du coffre, HUD) ; le serveur décide de tout.
 	CocoaCups = "CocoaCups", -- number : tasses de chocolat actives (0..2)
 	CocoaEnds = "CocoaEnds", -- string : « <fin tasse 1>|<fin tasse 2> » (os.time(), 0 = vide)
@@ -367,7 +367,7 @@ local WorldAttributes = table.freeze({
 	EveningNext = "EveningNext", -- string : soir suivant ("Orange" | "Purple")
 	EveningNextAt = "EveningNextAt", -- number : os.time() de son début
 	EveningAnnounce = "EveningAnnounce", -- boolean : soir violet dans moins d'une minute (« Le ciel rosit… »)
-	-- Coffres v7, aurore (Services/AuroraService ; lecture : Controllers/EveningSkyController). Absents drapeau éteint.
+	-- Coffres v7, aurore (Services/ItemsV7Service ; lecture : Controllers/EveningSkyController). Absents drapeau éteint.
 	AuroraUntil = "AuroraUntil", -- number : os.time() de fin de l'aurore du serveur (0 = aucune)
 	AuroraCalmUntil = "AuroraCalmUntil", -- number : fin du ciel calme (aucune nouvelle aurore avant)
 	AuroraOwner = "AuroraOwner", -- string : DisplayName de qui a lancé l'aurore ("" = aucune)

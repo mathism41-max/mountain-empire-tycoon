@@ -56,7 +56,7 @@
 
 -- Coffres v7 et soirs (2026-12-09, DEC-100, DEC-101, DEC-105 ; docs/design/COFFRES_V7.md, docs/design/SOIREES.md) :
 --   ItemsV7      : nouveaux objets du catalogue v7 : aurore (SkyAurora), potions (chocolat, thermos, affiche), radio,
---                  pourboires, chance de variantes (Services/LuckService, AuroraService, PotionService, TipService,
+--                  pourboires, chance de variantes (Services/LuckService, ItemsV7Service, TipService,
 --                  CustomerSpend). Éteint : aucun effet, aucune charge dépensée, recette inchangée ; le catalogue et la
 --                  sauvegarde v23 / v24 restent actifs (ils ne dépendent d'aucun drapeau). Dérogation Studio : MET_Debug
 --                  « ItemsV7On ». À allumer après : relecture QA (argent, sauvegarde), textes (ui-ux), Play à 2 joueurs.

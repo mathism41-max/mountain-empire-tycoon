@@ -49,7 +49,7 @@ function BagRules.IsAssignRequest(...: unknown): boolean
 end
 
 -- Objet qui peut aller dans le sac : catégories Gadget, Gear et Potion (v7, Types/Chest.BagCategories ; objets secrets
--- compris). Une potion (« Consumable ») s'utilise comme un objet « Instant » : PotionService boit une charge.
+-- compris). Une potion (« Consumable ») s'utilise comme un objet « Instant » : ItemsV7Service boit une charge.
 function BagRules.IsBaggable(itemId: string): boolean
 	local entry = Catalog.ById[itemId]
 	return entry ~= nil and Chest.BagCategories[entry.category] == true

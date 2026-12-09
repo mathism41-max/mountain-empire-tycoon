@@ -189,7 +189,7 @@ export type CollectionData = {
 	-- Schéma v19 (DEC-097 point 28.2) : 20 dernières ouvertures de coffres, la plus ancienne d'abord (ChestService).
 	history: { HistoryEntry },
 	-- Schéma v23 / v24 (catalogue v7, COFFRES_V7 §4, §5.4, §8 ; DEC-105) : codés par Utilities/CollectionSave (au, pc,
-	-- pa, tp, vp). Propriétaires : AuroraService (auroraNext), PotionService (potions, potionEnds), TipService (tip),
+	-- pa, tp, vp). Propriétaires : ItemsV7Service (auroraNext, potions, potionEnds), TipService (tip),
 	-- EveningService (purpleSeen). Aucun n'écrit tant que son drapeau est éteint.
 	auroraNext: number, -- os.time() du serveur du retour de la charge d'aurore (0 = prête)
 	potions: { [string]: number }, -- charges par potion (1..PotionStackMax ; absent = 0)
