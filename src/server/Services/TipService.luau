@@ -2,12 +2,12 @@
 -- TipService : pourboire d'un visiteur de SA station touché par une boule de neige (COFFRES_V7 §8 ; soirs : SOIREES §4.3), payeur RÉSERVÉ "Tip". ÉTEINT tant que Config/Features.ItemsV7 = false. Propriétaire : lead-luau-developer.
 --
 -- - Entrée : TipService.OnVisitorHit(joueur, propriétaireDuVisiteur, cléDuVisiteur), appelée par le SERVEUR seul quand
---   il a décidé qu'une boule a touché un visiteur (branchement de la détection à faire : les visiteurs sont dessinés
---   par le client ; voir docs/TechnicalArchitecture.md « Coffres v7 »). Aucune Remote ici : le client n'envoie jamais
+--   il a décidé qu'une boule a touché un visiteur (Services/VisitorHitService : positions recalculées par le serveur,
+--   sonde de SnowballService). Aucune Remote ici : le client n'envoie jamais
 --   ni visiteur, ni montant.
 -- - Règles : Utilities/TipRules (montant : 4 s de R_ref × soir, arrondi à 0,10 €, 0,10 € au moins ; 1 par visiteur
 --   toutes les 5 min ; 6 par minute ; 12 par fenêtre de 60 min SAUVEGARDÉE dans collection.tip, `tp`).
--- - Jamais : visiteur d'une autre station, course, plafond des primes atteint (StoryRules.BonusCap, 35 %). La
+-- - Jamais : visiteur d'une autre station, course, cinématique (état déclaré, SnowballService.IsInCinematic), plafond des primes atteint (StoryRules.BonusCap, 35 %). La
 --   réplique du visiteur est toujours renvoyée (clé de texte PROVISOIRE, narrative-designer / ui-ux).
 -- - Ordre sûr : calculer sur des copies -> créditer -> en cas de succès seulement, écrire la fenêtre et la session.
 --
@@ -33,6 +33,7 @@ local FeatureGate = require(script.Parent.FeatureGate)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 local RaceService = require(script.Parent.RaceService)
+local SnowballService = require(script.Parent.SnowballService)
 
 local TipService = {}
 
@@ -72,6 +73,12 @@ function TipService.OnVisitorHit(player: Player, ownerUserId: number, visitorKey
 	end
 	if RaceService.IsRacing(player) then
 		count("Racing")
+		return 0, TipService.ReplyKeys.NoTip
+	end
+	-- QA CV7-03 (COFFRES_V7 §8 : « jamais pendant une course, une cinématique ») : état déclaré par le client, qui ne
+	-- peut que restreindre (Services/SnowballService.IsInCinematic).
+	if SnowballService.IsInCinematic(player) then
+		count("Cinematic")
 		return 0, TipService.ReplyKeys.NoTip
 	end
 	local profile = PlayerDataService.GetProfile(player)

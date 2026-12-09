@@ -56,6 +56,7 @@
 --   SnowballService.GetRefusals(): { [string]: number }              -- refus comptés par motif (MET_Debug)
 --   SnowballService.GetDebugState(player): { [string]: any }         -- MET_Debug "Snowballs"
 --   SnowballService.SetDebugOverride(player, on): boolean            -- Studio : drapeau ignoré pour ce joueur
+--   SnowballService.IsInCinematic(player): boolean                  -- état « Cinematic » déclaré (TipService, QA CV7-03)
 --   SnowballService.SetVisitorProbe(factory?)                        -- coffres v7 : sonde des visiteurs (VisitorHitService)
 
 local CollectionService = game:GetService("CollectionService")
@@ -541,6 +542,12 @@ function SnowballService.SetDebugOverride(player: Player, on: boolean): boolean
 		player:SetAttribute(ATTR.SnowballGadget, nil)
 	end
 	return true
+end
+
+-- QA CV7-03 : cinématique déclarée par le client (SnowballBusy, bit Cinematic). Un état déclaré ne peut que RESTREINDRE
+-- (le serveur n'a pas d'autre source de cinématique) : TipService refuse le pourboire pendant ce temps.
+function SnowballService.IsInCinematic(player: Player): boolean
+	return bit32.band(busyFlags[player] or 0, Gadget.BusyBits.Cinematic) ~= 0
 end
 
 -- Coffres v7 : sonde des visiteurs (Services/VisitorHitService) ; nil la retire. La fabrique renvoie nil quand le
