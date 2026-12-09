@@ -6,8 +6,8 @@
 --
 -- Égalité en course :
 -- - SnowmobileService.SetRacing(player, true) : la motoneige est quittée au départ, aucun bonus de glisse.
--- - SnowballService.SetRaceRunning(player, true) : une clé par coureur (QA m3), les lancers sont bloqués pour tout le
---   serveur pendant une course.
+-- - SnowballService.SetRaceRunning(player, true) : le coureur ne lance pas de boules et n'en reçoit pas (DEC-097
+--   point 29, m9) ; les autres joueurs du serveur continuent de jouer.
 -- - RaceService.IsRacing(player) : lu par les capacités (Utilities/CapabilityRules, `racing`), aucune en course.
 -- Aucun effet sur l'argent, l'XP ni la réputation : ce service ne requiert aucun service d'économie ni d'XP.
 --

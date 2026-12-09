@@ -94,7 +94,7 @@
 --   D:Invoke("Snowballs", cible?)                  -> QA m12 : boules de neige (drapeau, dérogation, zone, refus comptés)
 --   D:Invoke("SnowballsOn", on?, cible?)           -> Studio : dérogation du joueur (drapeau Snowballs ignoré)
 --   D:Invoke("RaceSim", on?, cible?)               -> QA M2 : course simulée (RaceService.DebugSetRacing, Studio) :
---                                                    motoneige rangée, boules bloquées pour tout le serveur
+--                                                    motoneige rangée, boules bloquées pour ce coureur seulement (m9)
 --   Passage complet (critère 3) : SetSnow 0 ; GroomerStart ; GroomerHold 70 ; attendre ~65 s ; Groomer
 --   (lastRun.completedAfter ≈ 62,7 s pour 316 m ; Snow : tous les tronçons à 100). Garage : 2 étoiles
 --   (Reputation 80 si besoin), Place Groomer x z rot.

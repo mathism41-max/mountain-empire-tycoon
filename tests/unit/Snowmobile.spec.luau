@@ -457,4 +457,35 @@ return function(test: TestKit.TestFn)
 		True(seat.rateLimit ~= nil and seat.rateLimit.capacity <= 3, "débit bas")
 		Equal(ClientContract.SnowmobileAttributes.SeatOpen, "SeatOpen")
 	end)
+	test(
+		"m11 : en balade, L2 et R2 vont à la motoneige, jamais au sac (contexte Snowmobile au-dessus de BagHold et Bag)",
+		function()
+			local byName: { [string]: any } = {}
+			for _, context in InputActions.Contexts do
+				byName[context.name] = context
+			end
+			local ride, hold, bag = byName.Snowmobile, byName.BagHold, byName.Bag
+			assert(ride and hold and bag, "contextes Snowmobile, BagHold et Bag")
+			True(ride.sink == true, "Snowmobile absorbe ses touches")
+			True(ride.priority > hold.priority and ride.priority > bag.priority, "Snowmobile au-dessus du sac")
+			local rideKeys: { [string]: boolean } = {}
+			for _, action in ride.actions do
+				for _, binding in action.bindings do
+					local key = (binding :: any).key
+					if binding.device == "Gamepad" and key ~= nil then
+						rideKeys[key] = true
+					end
+				end
+			end
+			True(rideKeys.ButtonL2 == true and rideKeys.ButtonR2 == true, "gâchettes de conduite")
+			for _, action in hold.actions do
+				for _, binding in action.bindings do
+					local key = (binding :: any).key
+					if binding.device == "Gamepad" and (key == "ButtonL2" or key == "ButtonR2") then
+						True(rideKeys[key] == true, `{action.name} : {key} recouvert pendant une balade`)
+					end
+				end
+			end
+		end
+	)
 end

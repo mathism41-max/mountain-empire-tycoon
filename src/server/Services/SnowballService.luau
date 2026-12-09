@@ -29,7 +29,9 @@
 --   départ du joueur, connexions sur l'objet Player comprises (QA m13).
 --
 -- Zones sans boules (§16.5.6) et leur source côté serveur :
---   course en cours (tout le serveur)     -> SetRaceRunning(clé, true / false), appelé par Services/RaceService
+--   coureur en course (lui seul)          -> SetRaceRunning(coureur, true / false), appelé par Services/RaceService
+--                                            (DEC-097 point 29, m9 : il ne lance pas et n'est pas touché ; les
+--                                            autres joueurs du serveur continuent de jouer)
 --                                            (BeginRun / EndRun) ; une clé par course (QA m3)
 --   construction, cinématique, dialogue,  -> SnowballBusy (états du joueur LUI-MÊME ; ne peut que le restreindre)
 --   écran plein
@@ -45,7 +47,7 @@
 --   SnowballService.Enabled(player?): boolean                        -- drapeau (ou dérogation Studio du joueur)
 --   SnowballService.SetEquipped(player, gadgetId: string?): boolean  -- lanceur tenu (session) ; nil = à la main.
 --       L'APPELANT vérifie la possession (collection, lot des coffres) ; ce service ne vérifie que l'identifiant.
---   SnowballService.SetRaceRunning(key: any, active: boolean)        -- course `key` en cours sur le serveur
+--   SnowballService.SetRaceRunning(racer: Player, active: boolean)   -- ce joueur court (lui seul est bloqué)
 --   SnowballService.ThrowBlock(player): string?                      -- motif de zone sans boules (diagnostic)
 --   SnowballService.GetRefusals(): { [string]: number }              -- refus comptés par motif (MET_Debug)
 --   SnowballService.GetDebugState(player): { [string]: any }         -- MET_Debug "Snowballs"
@@ -93,7 +95,7 @@ local equipped: { [Player]: string } = {}
 local friends: { [string]: FriendEntry } = {}
 local friendLookups: { [string]: boolean } = {}
 local serverLanding: { number } = {}
-local races: { [any]: boolean } = {}
+local races: { [Player]: boolean } = {} -- coureurs en course (DEC-097 point 29)
 -- Zones sans boules : pièce (boîte relue en direct) ou Model (boîte calculée à l'apparition de l'étiquette).
 local noSnowParts: { [BasePart]: boolean } = {}
 local noSnowModels: { [Model]: Zone } = {}
@@ -141,7 +143,7 @@ local function zoneBlock(player: Player, ignoreDeclared: boolean?): string?
 		busy = if ignoreDeclared then 0 else busyFlags[player] or 0,
 		interior = root ~= nil and inNoSnowVolume(root.Position),
 		groomer = GROOMER_ON_BOARD[tostring(player:GetAttribute(ATTR.GroomerState))] == true,
-		raceRunning = next(races) ~= nil,
+		raceRunning = races[player] == true,
 	})
 end
 
@@ -437,13 +439,13 @@ function SnowballService.SetEquipped(player: Player, gadgetId: string?): boolean
 	return true
 end
 
--- Course `key` en cours (QA m3 : une clé par course, plus de compteur ; RaceService passe le coureur, et la clé d'un
--- joueur parti est retirée ici aussi : une course mal terminée ne bloque pas le serveur jusqu'au redémarrage).
-function SnowballService.SetRaceRunning(key: any, active: boolean)
-	if key == nil then
+-- `racer` court (DEC-097 point 29, m9 : seuls les coureurs sont bloqués ; QA m3 : plus de compteur, et l'entrée d'un
+-- joueur parti est retirée ici aussi).
+function SnowballService.SetRaceRunning(racer: Player, active: boolean)
+	if typeof(racer) ~= "Instance" or not racer:IsA("Player") then
 		return
 	end
-	races[key] = if active then true else nil
+	races[racer] = if active then true else nil
 end
 
 function SnowballService.ThrowBlock(player: Player): string?

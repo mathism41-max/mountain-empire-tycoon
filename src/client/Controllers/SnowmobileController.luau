@@ -26,6 +26,9 @@
 --   SnowmobileController.RequestExit(): boolean
 --   SnowmobileController.SetTouchThrottle(held) / SetTouchBrake(held) -- boutons tactiles maintenus
 --   SnowmobileController.ToggleSeat(): boolean          -- conducteur : ouvre ou ferme sa place passager
+--   SnowmobileController.SetBoardPromptShown(shown)     -- l'ui-ux signale que l'invite « Monter derrière » est
+--       VISIBLE. QA m6 (réserve) : une invite cachée ne fait jamais monter ; sans invite visible, Rond sort sa propre
+--       motoneige si elle est prête, et ne monte derrière un ami que si elle ne l'est pas.
 --   SnowmobileController.IsRiding(): boolean
 
 local CollectionService = game:GetService("CollectionService")
@@ -96,6 +99,7 @@ local touchThrottle = false
 local touchBrake = false
 local lastSent = { throttle = 0, steer = 0, at = 0 }
 local boardTarget = 0
+local boardPromptShown = false
 local nextBoardCheck = 0
 local lastSignature = ""
 
@@ -335,7 +339,8 @@ function SnowmobileController.RequestSummon(): boolean
 		return false
 	end
 	local target = findBoardTarget()
-	if target ~= 0 then
+	local ownReady = player:GetAttribute(ATTR.SnowmobileReady) == true
+	if target ~= 0 and (boardPromptShown or not ownReady) then
 		pendingUntil = os.clock() + PENDING_TIMEOUT
 		Net.FireServer(Network.Names.SnowmobileBoard, target)
 		publishIfChanged()
@@ -364,6 +369,10 @@ function SnowmobileController.ToggleSeat(): boolean
 	end
 	Net.FireServer(Network.Names.SnowmobileSeat, not seatOpen())
 	return true
+end
+
+function SnowmobileController.SetBoardPromptShown(shown: boolean)
+	boardPromptShown = shown == true
 end
 
 function SnowmobileController.SetTouchThrottle(held: boolean)
