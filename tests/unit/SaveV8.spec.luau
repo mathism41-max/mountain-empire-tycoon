@@ -825,7 +825,8 @@ return function(test: TestKit.TestFn)
 		local bagged = 0
 		for _, orderId in Catalog.Order do
 			local entry = Catalog.ById[orderId]
-			if table.find(Chest.BagCategories, entry.category) ~= nil and bagged < CollectionSave.BagSlotsMax then
+			-- QA m5 : BagCategories est un dictionnaire (table.find renvoyait toujours nil : sac jamais rempli).
+			if Chest.BagCategories[entry.category] == true and bagged < CollectionSave.BagSlotsMax then
 				bagged += 1
 				collection.bag[bagged] = orderId
 			end
