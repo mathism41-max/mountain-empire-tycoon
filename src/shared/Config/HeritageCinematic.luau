@@ -74,6 +74,29 @@ export type Subtitle = { key: string, at: number, out: number, fr: string, en: s
 
 export type TypeClick = { sound: string, volume: number, pitch: number } -- clé de UI/FeedbackSounds
 
+-- Bruitages (demande du créateur, 2026-12-09) : calés sur l'horloge de la musique, SOUS la musique (discrets).
+-- Bus : « Effects » = réglage « Effets » du joueur ; « Ambience » = réglage « Ambiance », et coupé aussi quand « Effets »
+-- est à 0 (un seul geste coupe tous les bruitages).
+export type FoleyBus = "Effects" | "Ambience"
+-- Son : `volume` 0..1 avant le réglage du joueur ; `startAt` : position de départ dans le fichier ; `length` : durée
+-- jouée (cinématique), terminée par un fondu de `fadeOut` s (nil : jusqu'au bout du fichier) ; `voices` : voix
+-- simultanées (réserve, 1 par défaut) ; `loop` : nappe en boucle (voir FoleyBeds).
+export type FoleySound = {
+	asset: string,
+	volume: number,
+	bus: FoleyBus,
+	loop: boolean?,
+	startAt: number?,
+	length: number?,
+	fadeOut: number?,
+	voices: number?,
+}
+-- Coup ponctuel à `at` (temps de la cinématique), hauteur `pitch` (1 par défaut, variée à la main : pas de hasard).
+export type FoleyHit = { at: number, sound: string, pitch: number? }
+-- Nappe en boucle : gain 0..1 interpolé entre les clés (0 avant la 1re et après la dernière).
+export type FoleyKey = { at: number, gain: number }
+export type FoleyBed = { sound: string, keys: { FoleyKey } }
+
 export type FramingConfig = {
 	Letterbox: number, -- bandes noires (part de la hauteur) en 16/9 et 4/3
 	LetterboxWide: number, -- sur les écrans de 2:1 et plus
@@ -148,6 +171,10 @@ export type HeritageCinematicConfig = {
 	TypeClickFrames: number, -- au plus un clic toutes les N images
 	TypeDuck: number, -- part du volume de la musique gardée pendant que la ligne se tape
 	Cues: { { at: number, sound: string } }, -- sons (clés de Config/CinematicShots.Sounds)
+	FoleySounds: { [string]: FoleySound },
+	Foley: { FoleyHit },
+	FoleyBeds: { FoleyBed },
+	FoleyLate: number, -- un coup en retard de plus de ça (saut, reprise, image lente) n'est pas joué
 	Framing: FramingConfig,
 	Aspects: { [string]: number },
 	Tiers: { [TierName]: Tier },
@@ -450,25 +477,80 @@ local HeritageCinematic: HeritageCinematicConfig = deepFreeze({
 	TypePitchJitter = 0.02, -- hauteur finale toujours entre 0,95 et 1,05 (demande du créateur)
 	TypeClickFrames = 2,
 	TypeDuck = 0.9,
+	-- Ponctuations de l'ancienne liste (sons d'interface en repli, Config/CinematicShots.Sounds). Clé, levier, banc,
+	-- lampes et moteur sont passés aux bruitages ci-dessous (2026-12-09).
 	Cues = {
 		{ at = 2.0, sound = "HeritageBell" }, -- cloche de remontée de la station vivante
-		{ at = 9.2, sound = "HeritageBolt" }, -- cliquet de la clé (Strokes.EmileBolt)
-		{ at = 10.8, sound = "HeritageBolt" },
-		{ at = 12.4, sound = "HeritageBolt" },
-		{ at = 14.0, sound = "HeritageBolt" },
-		{ at = 27.45, sound = "HeritageLever" }, -- clac du levier, la lampe s'éteint
-		{ at = 27.9, sound = "HeritageCreak" },
-		{ at = 33.6, sound = "HeritageBolt" }, -- Strokes.Player
-		{ at = 35.2, sound = "HeritageBolt" },
 		{ at = 35.2, sound = "HeritageShimmer" }, -- poudre dorée
-		{ at = 35.2, sound = "HeritageLamp" },
-		{ at = 35.65, sound = "HeritageLamp" },
-		{ at = 36.1, sound = "HeritageLamp" },
-		{ at = 36.55, sound = "HeritageLamp" },
-		{ at = 37.0, sound = "HeritageLamp" },
-		{ at = 38.6, sound = "HeritageMotor" }, -- le téléski tourne
 		{ at = 40.0, sound = "HeritageCheer" },
 	},
+	-- Bruitages : sons GRATUITS de la bibliothèque de Roblox (ProSoundEffects), relevés par le Studio Director le
+	-- 2026-12-09. Volumes bas : la musique (0,5) reste devant. Instants vérifiés par HeritageCinematic.spec (bon plan,
+	-- coups de clé sur les retours du geste, lampes, levier, rien après la fin). À régler à l'oreille en Play.
+	FoleySounds = {
+		Ratchet = { asset = "rbxassetid://9118046636", volume = 0.3, bus = "Effects", length = 0.8, fadeOut = 0.15 },
+		Wind = { asset = "rbxassetid://9113286969", volume = 0.18, bus = "Ambience", loop = true },
+		BenchCreak = { asset = "rbxassetid://9120829478", volume = 0.3, bus = "Effects", length = 2.0, fadeOut = 0.5 },
+		LeverClack = { asset = "rbxassetid://9117881523", volume = 0.38, bus = "Effects", length = 1.2, fadeOut = 0.3 },
+		SwitchOff = { asset = "rbxassetid://9117028855", volume = 0.28, bus = "Effects", length = 0.6, fadeOut = 0.1 },
+		LampClick = {
+			asset = "rbxassetid://9117029050",
+			volume = 0.22,
+			bus = "Effects",
+			length = 0.5,
+			fadeOut = 0.1,
+			voices = 2,
+		},
+		-- Moteur du téléski qui part : seulement le début du fichier, fondu de sortie.
+		MotorStart = {
+			asset = "rbxassetid://9113910518",
+			volume = 0.28,
+			bus = "Effects",
+			startAt = 0,
+			length = 3.6,
+			fadeOut = 1.6,
+		},
+	},
+	Foley = {
+		-- Plan 2 : Émile serre le boulon, un cliquet à chaque retour du geste (Strokes.EmileBolt, origine 7,6, 1,6 s).
+		{ at = 9.2, sound = "Ratchet", pitch = 1.0 },
+		{ at = 10.8, sound = "Ratchet", pitch = 0.97 },
+		{ at = 12.4, sound = "Ratchet", pitch = 1.03 },
+		{ at = 14.0, sound = "Ratchet", pitch = 0.99 },
+		-- Plan 3 : le banc craque quand le voile se lève sur Émile âgé.
+		{ at = 15.3, sound = "BenchCreak", pitch = 1.0 },
+		-- Plan 4 : le « clac » du levier (Pull.to), puis le petit clic de l'interrupteur de la lampe qui s'éteint.
+		{ at = 27.45, sound = "LeverClack", pitch = 1.0 },
+		{ at = 27.5, sound = "SwitchOff", pitch = 1.0 },
+		-- Plan 5 : le joueur serre le boulon (Strokes.Player), puis les lampes s'allument une à une (Lamps).
+		{ at = 33.6, sound = "Ratchet", pitch = 1.02 },
+		{ at = 35.2, sound = "Ratchet", pitch = 0.98 },
+		{ at = 35.2, sound = "LampClick", pitch = 1.0 },
+		{ at = 35.65, sound = "LampClick", pitch = 1.05 },
+		{ at = 36.1, sound = "LampClick", pitch = 0.97 },
+		{ at = 36.55, sound = "LampClick", pitch = 1.08 },
+		{ at = 37.0, sound = "LampClick", pitch = 1.02 },
+		-- Plan 5 -> 6 : la machinerie du téléski redémarre sous le voile.
+		{ at = 37.5, sound = "MotorStart", pitch = 1.0 },
+	},
+	FoleyBeds = {
+		-- Vent d'hiver : plans 3 et 4 surtout (plus fort la nuit), un souffle dans le plan 5, éteint quand le moteur part.
+		{
+			sound = "Wind",
+			keys = {
+				{ at = 14.3, gain = 0 },
+				{ at = 15.8, gain = 0.8 },
+				{ at = 22.6, gain = 0.8 },
+				{ at = 23.6, gain = 1 },
+				{ at = 30.2, gain = 1 },
+				{ at = 31.0, gain = 0.45 },
+				{ at = 32.0, gain = 0.35 },
+				{ at = 37.2, gain = 0.35 },
+				{ at = 38.4, gain = 0 },
+			},
+		},
+	},
+	FoleyLate = 0.15,
 	Framing = { Letterbox = 0.1, LetterboxWide = 0.03, WideAspect = 2.0, SafeShare = 0.6 },
 	Aspects = { ["4:3"] = 4 / 3, ["16:9"] = 16 / 9, ["19.5:9"] = 19.5 / 9 },
 	Tiers = {

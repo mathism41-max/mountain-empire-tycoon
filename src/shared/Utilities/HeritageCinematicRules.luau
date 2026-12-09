@@ -26,6 +26,8 @@
 --   Rules.Tier(preset?, perf, post?, quality?) ; Rules.HintAlpha(now, lastInput, seconds, fade)
 --   Rules.TextAlpha(t, at, out, fade) ; Rules.HoldStep(heldSince?, down, now, hold)
 --   Rules.ParseOptions(raw, aspects, shotCount): Options
+--   Rules.FoleyHitState(at, t, late): ("Wait" | "Play" | "Missed", offset) ; Rules.FoleyTail(elapsed, length?, fadeOut?)
+--   Rules.FoleyEnvelope(keys, t): number ; Rules.FoleyBusFactor(bus, effects, ambience): number
 
 local HeritageCinematic = require(script.Parent.Parent.Config.HeritageCinematic)
 
@@ -40,6 +42,8 @@ type Play = HeritageCinematic.Play
 type Animation = HeritageCinematic.Animation
 type Stroke = HeritageCinematic.Stroke
 type TierName = HeritageCinematic.TierName
+type FoleyKey = HeritageCinematic.FoleyKey
+type FoleyBus = HeritageCinematic.FoleyBus
 
 export type ClockSource = "Music" | "Internal"
 export type ClockState = {
@@ -471,6 +475,66 @@ function Rules.SubtitleAlpha(t: number, at: number, out: number, fade: number): 
 	local fadeIn = if fade > 0 then smooth((t - at) / fade) else 1
 	local fadeOut = if fade > 0 then 1 - smooth((t - out) / fade) else (if t <= out then 1 else 0)
 	return math.min(fadeIn, fadeOut), fadeOut
+end
+
+-- ===== Bruitages (calés sur l'horloge de la musique) =====
+
+export type FoleyState = "Wait" | "Play" | "Missed"
+
+-- Coup prévu à `at`, temps de la cinématique `t` : pas encore ; à jouer, avec `offset` s de retard rattrapées en
+-- démarrant le son plus loin (jamais en retard à l'oreille) ; ou manqué (saut, reprise : plus de `late` s de retard).
+function Rules.FoleyHitState(at: number, t: number, late: number): (FoleyState, number)
+	if t ~= t or t < at then
+		return "Wait", 0
+	end
+	local offset = t - at
+	if offset > math.max(late, 0) then
+		return "Missed", offset
+	end
+	return "Play", offset
+end
+
+-- Gain de fin d'un coup joué depuis `elapsed` s : 1, puis fondu linéaire sur les `fadeOut` dernières secondes de
+-- `length` ; 0 au-delà. Sans `length` : 1 (le fichier va au bout).
+function Rules.FoleyTail(elapsed: number, length: number?, fadeOut: number?): number
+	if length == nil then
+		return 1
+	end
+	if elapsed ~= elapsed or elapsed >= length then
+		return 0
+	end
+	local fade = math.clamp(fadeOut or 0, 0, length)
+	if fade <= EPS or elapsed <= length - fade then
+		return 1
+	end
+	return math.clamp((length - elapsed) / fade, 0, 1)
+end
+
+-- Gain d'une nappe : interpolation linéaire entre les clés (triées), 0 avant la 1re et après la dernière.
+function Rules.FoleyEnvelope(keys: { FoleyKey }, t: number): number
+	local count = #keys
+	if count == 0 or t ~= t or t < keys[1].at or t > keys[count].at then
+		return 0
+	end
+	for index = 2, count do
+		local a, b = keys[index - 1], keys[index]
+		if t <= b.at then
+			local span = b.at - a.at
+			local u = if span > EPS then (t - a.at) / span else 1
+			return math.clamp(a.gain + (b.gain - a.gain) * u, 0, 1)
+		end
+	end
+	return math.clamp(keys[count].gain, 0, 1)
+end
+
+-- Part du volume d'un bus selon les réglages (0..1) : « Effets » coupe tous les bruitages, « Ambiance » la nappe.
+function Rules.FoleyBusFactor(bus: FoleyBus, effects: number, ambience: number): number
+	local e = if effects == effects then math.clamp(effects, 0, 1) else 0
+	if bus == "Ambience" then
+		local a = if ambience == ambience then math.clamp(ambience, 0, 1) else 0
+		return if e > 0 then a else 0
+	end
+	return e
 end
 
 -- ===== Particules =====

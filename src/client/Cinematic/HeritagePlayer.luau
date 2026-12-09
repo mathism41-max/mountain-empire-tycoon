@@ -14,6 +14,10 @@
 -- Textes : Strings.Cinematic.Heritage.Sub1..Sub4 (anglais : Strings.CinematicEnglish.Heritage), repli
 -- Config/HeritageCinematic.Subtitles.
 --
+-- Bruitages (demande du créateur, 2026-12-09) : Heritage/Foley, calés sur la MÊME horloge que les sous-titres, sous la
+-- musique, préchargés avec elle, coupés en fondu au passage, réglés par « Effets » (et « Ambiance » pour le vent).
+-- Ponctuations restantes (Config.Cues) : jouées seulement si elles ne sont pas en retard de plus de FoleyLate.
+--
 -- Journal : « [Heritage] … » (départ, notes de la scène, chaque plan avec l'écart image/son, bilan de fin).
 --
 -- API :
@@ -45,6 +49,7 @@ local SettingsController = require(Controllers:WaitForChild("SettingsController"
 
 local HeritageFolder = script.Parent:WaitForChild("Heritage")
 local AnimationBank = require(HeritageFolder:WaitForChild("AnimationBank"))
+local Foley = require(HeritageFolder:WaitForChild("Foley"))
 local LightFreeze = require(HeritageFolder:WaitForChild("LightFreeze"))
 local MusicClock = require(HeritageFolder:WaitForChild("MusicClock"))
 local ParticleBudget = require(HeritageFolder:WaitForChild("ParticleBudget"))
@@ -82,6 +87,7 @@ export type Session = {
 	options: Rules.Options,
 	scene: HeritageScene.Scene,
 	clock: MusicClock.Clock,
+	foley: Foley.Foley,
 	freeze: LightFreeze.Freeze,
 	ui: UiHider.State,
 	hider: PlayerHider.Hider,
@@ -266,6 +272,7 @@ end
 
 function HeritagePlayer.Prepare(ctx: SceneContext?)
 	MusicClock.Preload()
+	Foley.Preload()
 	AnimationBank.Preload()
 	if ctx then
 		local okPoints, points = pcall(HeritageScene.StreamPoints, ctx)
@@ -336,6 +343,8 @@ function HeritagePlayer.Begin(ctx: SceneContext, options: Rules.Options, device:
 	local ok, result = pcall(function(): Session
 		AnimationBank.Preload()
 		local clock = MusicClock.New(percent("audio", "music", 0.8), options.slowAudio)
+		-- Bruitages créés tout de suite : ils se chargent pendant l'attente de la musique (noir, 2 s au plus).
+		local foley = Foley.New(percent("audio", "effects", 0.8), percent("audio", "ambience", 0.8), t0)
 		local scene = HeritageScene.Build(ctx, tier, options.anims)
 		local points = HeritageScene.StreamPoints(ctx)
 		for _, shot in CFG.Shots do
@@ -389,6 +398,7 @@ function HeritagePlayer.Begin(ctx: SceneContext, options: Rules.Options, device:
 			options = options,
 			scene = scene,
 			clock = clock,
+			foley = foley,
 			freeze = freeze,
 			ui = ui,
 			hider = hider,
@@ -435,6 +445,12 @@ function HeritagePlayer.Begin(ctx: SceneContext, options: Rules.Options, device:
 	if not ok then
 		warn(`[Heritage] préparation impossible : {result}`)
 		pcall(Props.ClearAll)
+		pcall(Foley.ReleaseFolder)
+		-- Musique créée avant l'échec : son dossier ferait taire MusicController pour toujours.
+		local music = SoundService:FindFirstChild("MET_CinematicMusic")
+		if music then
+			music:Destroy()
+		end
 		PlayerHider.End(partial.hider)
 		LightFreeze.End(partial.freeze)
 		UiHider.End(partial.ui)
@@ -480,6 +496,9 @@ local function restore(session: Session)
 	end
 	step("musique", function()
 		MusicClock.Release(session.clock)
+	end)
+	step("bruitages", function()
+		Foley.Release(session.foley)
 	end)
 	step("clics", function()
 		if session.clickFolder then
@@ -624,6 +643,7 @@ function HeritagePlayer.Step(session: Session, dt: number): Status
 		fx.subtitle.BackgroundTransparency =
 			math.max(fx.subtitle.BackgroundTransparency, 1 - (1 - u) * CFG.SubtitleBand)
 		MusicClock.SetFade(session.clock, 1 - u)
+		Foley.SetFade(session.foley, 1 - u)
 		if u >= 1 then
 			restore(session)
 			session.doneAt = now
@@ -721,11 +741,17 @@ function HeritagePlayer.Step(session: Session, dt: number): Status
 	local typing = stepSubtitles(session, t, viewport, viewport.Y * (1 - topShare - box))
 	local wantDuck = if typing then CFG.TypeDuck else 1
 	session.duck += (wantDuck - session.duck) * math.clamp(dt * 6, 0, 1)
-	-- Sons.
+	-- Sons : bruitages sur l'horloge de la musique ; ponctuations jamais jouées en retard (saut, reprise).
+	Foley.Step(session.foley, t)
 	for i, cue in CFG.Cues do
-		if t >= cue.at and not session.cuesFired[i] then
-			session.cuesFired[i] = true
-			SequencePlayer.PlayCue(cue.sound)
+		if not session.cuesFired[i] then
+			local state = Rules.FoleyHitState(cue.at, t, CFG.FoleyLate)
+			if state ~= "Wait" then
+				session.cuesFired[i] = true
+				if state == "Play" then
+					SequencePlayer.PlayCue(cue.sound)
+				end
+			end
 		end
 	end
 	UiHider.SetHintAlpha(Rules.HintAlpha(now, session.lastInput, CFG.HintSeconds, CFG.HintFade))

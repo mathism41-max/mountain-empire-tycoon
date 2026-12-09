@@ -3,7 +3,8 @@
 -- ses données (Config/HeritageCinematic, Config/CinematicShots.Heritage, UI/Strings) : horloge calée sur la musique,
 -- pistes, 6 plans fixes (au moins 6 s, avancée de 2 studs au plus), transitions au noir ou par voile (1 à 1,5 s, tout
 -- change pendant la tenue), étalonnages, gestes et poses (coup de clé continu), format d'écran, sous-titres (4 lignes
--- approuvées, frappe, clics, durées), particules, passage, options de débogage, « déjà vu ».
+-- approuvées, frappe, clics, durées), bruitages (calés sur l'image, jamais en retard, rien après la fin), particules,
+-- passage, options de débogage, « déjà vu ».
 -- Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -395,6 +396,170 @@ return function(test: TestKit.TestFn)
 		Equal(bad.slowAudio, false)
 		Equal(bad.anims, false)
 		Equal(Rules.ParseOptions(nil, Config.Aspects, count).replay, false)
+	end)
+
+	test(
+		"Bruitages : sons de la Config (bibliothèque Roblox), volumes discrets sous la musique, réserve bornée",
+		function()
+			local musicMin = math.huge
+			for _, track in Config.Tracks do
+				musicMin = math.min(musicMin, track.volume)
+			end
+			local voices = 0
+			for key, sound in Config.FoleySounds do
+				True(string.match(sound.asset, "^rbxassetid://%d+$") ~= nil, `{key} : identifiant d'asset`)
+				True(sound.volume > 0 and sound.volume < musicMin, `{key} : sous la musique ({sound.volume})`)
+				True(sound.bus == "Effects" or sound.bus == "Ambience", `{key} : bus connu`)
+				if sound.length then
+					True(sound.length > 0 and (sound.fadeOut or 0) <= sound.length, `{key} : durée et fondu`)
+				end
+				voices += sound.voices or 1
+			end
+			True(voices <= 12, `réserve de voix bornée ({voices})`)
+			True(Config.FoleyLate > 0 and Config.FoleyLate <= 0.2, "retard toléré court")
+			Equal(Config.FoleySounds.Wind.loop, true, "vent en boucle")
+			Equal(Config.FoleySounds.Wind.bus, "Ambience")
+		end
+	)
+
+	test("Bruitages : chaque coup dans le bon plan, hors du noir, aucun bruitage après la fin", function()
+		-- Plan attendu de chaque son (le moteur part sous le voile 5 -> 6, encore dans le plan 5).
+		local expected: { [string]: { [number]: boolean } } = {
+			Ratchet = { [2] = true, [5] = true },
+			BenchCreak = { [3] = true },
+			LeverClack = { [4] = true },
+			SwitchOff = { [4] = true },
+			LampClick = { [5] = true },
+			MotorStart = { [5] = true },
+		}
+		local last = -1
+		for index, hit in Config.Foley do
+			local sound = Config.FoleySounds[hit.sound]
+			True(sound ~= nil, `coup {index} : son {hit.sound} connu`)
+			True(hit.at >= last, `coup {index} : coups triés`)
+			last = hit.at
+			local shot = Config.Shots[Rules.ShotIndexAt(Config.Shots, hit.at)]
+			local allowed = expected[hit.sound]
+			True(allowed ~= nil and allowed[shot.code] == true, `{hit.sound} à {hit.at} s : plan {shot.code}`)
+			if sound then
+				local length = sound.length or 3
+				True(
+					hit.at + length <= Config.Duration - Config.ExitFade,
+					`{hit.sound} à {hit.at} s : fini avant la fin`
+				)
+				True(Config.FoleySounds[hit.sound].loop ~= true, `{hit.sound} : un coup n'est pas une boucle`)
+			end
+			local pitch = hit.pitch or 1
+			True(pitch >= 0.9 and pitch <= 1.1, `{hit.sound} à {hit.at} s : hauteur légèrement variée`)
+		end
+		for _, bed in Config.FoleyBeds do
+			True(Config.FoleySounds[bed.sound] ~= nil, `nappe {bed.sound} connue`)
+			local keys = bed.keys
+			Equal(keys[1].gain, 0, "nappe : entre depuis le silence")
+			Equal(keys[#keys].gain, 0, "nappe : finit dans le silence")
+			True(keys[#keys].at <= Config.Duration, "nappe : éteinte avant la fin")
+			Equal(Rules.FoleyEnvelope(keys, Config.Duration), 0, "nappe muette à la fin")
+			Equal(Rules.FoleyEnvelope(keys, Config.Duration + 1), 0)
+			for index = 2, #keys do
+				True(keys[index].at > keys[index - 1].at, `nappe {bed.sound} : clés triées`)
+			end
+		end
+	end)
+
+	test("Bruitages : calés sur l'image (coups de clé, levier, lampes, vent des plans 3 et 4)", function()
+		local function hitsOf(name: string): { number }
+			local out = {}
+			for _, hit in Config.Foley do
+				if hit.sound == name then
+					table.insert(out, hit.at)
+				end
+			end
+			return out
+		end
+		-- Coups de clé : un cliquet à chaque retour du geste au maximum, geste pleinement monté.
+		local ratchets = hitsOf("Ratchet")
+		Equal(#ratchets, 6, "4 coups d'Émile (plan 2), 2 du joueur (plan 5)")
+		for _, at in ratchets do
+			local stroke = if at < 20 then Config.Strokes.EmileBolt else Config.Strokes.Player
+			True(at >= stroke.from + 0.4 and at <= stroke.to, `cliquet à {at} s : pendant le geste`)
+			Near(Rules.StrokeAngle(stroke, at), stroke.amplitude, 1e-3, `cliquet à {at} s : au retour du bras`)
+		end
+		-- Levier : clac à la fin de la course (la lampe s'éteint), puis l'interrupteur juste après.
+		local clack = hitsOf("LeverClack")
+		Equal(#clack, 1)
+		Near(clack[1], Config.Pull.to, 1e-6, "clac du levier à Pull.to")
+		local switch = hitsOf("SwitchOff")
+		Equal(#switch, 1)
+		True(switch[1] >= Config.Pull.to and switch[1] <= Config.Pull.to + 0.1, "interrupteur collé au clac")
+		-- Lampes : un clic par lampe, à l'instant où elle s'allume.
+		local lamps = hitsOf("LampClick")
+		Equal(#lamps, Config.Lamps.count)
+		for index, at in lamps do
+			Near(at, Config.Lamps.from + (index - 1) * Config.Lamps.interval, 1e-6, `lampe {index}`)
+		end
+		-- Banc : quand le plan 3 commence (sous la fin du voile).
+		local creak = hitsOf("BenchCreak")
+		Equal(#creak, 1)
+		local plan3 = assert(Rules.ShotStart(Config.Shots, 3))
+		True(creak[1] >= plan3 and creak[1] <= plan3 + 1, "craquement au début du plan 3")
+		-- Moteur : sous le voile 5 -> 6, au plus 1 s avant le plan 6.
+		local motor = hitsOf("MotorStart")
+		Equal(#motor, 1)
+		local plan6 = assert(Rules.ShotStart(Config.Shots, 6))
+		True(motor[1] < plan6 and motor[1] >= plan6 - 1, "moteur qui part sous le voile")
+		True(blocksAt(motor[1]), "moteur : départ sous le voile")
+		-- Vent : surtout plans 3 et 4 (plus fort la nuit), silencieux au plan 1, 2 et 6.
+		local wind = Config.FoleyBeds[1]
+		Equal(wind.sound, "Wind")
+		Equal(Rules.FoleyEnvelope(wind.keys, 4), 0, "plan 1 : pas de vent")
+		Equal(Rules.FoleyEnvelope(wind.keys, 11), 0, "plan 2 : pas de vent")
+		True(Rules.FoleyEnvelope(wind.keys, 19) >= 0.7, "plan 3 : vent")
+		Near(Rules.FoleyEnvelope(wind.keys, 27), 1, 1e-6, "plan 4 : vent plein")
+		True(Rules.FoleyEnvelope(wind.keys, 34) < Rules.FoleyEnvelope(wind.keys, 19), "plan 5 : un souffle")
+		Equal(Rules.FoleyEnvelope(wind.keys, 41), 0, "plan 6 : pas de vent")
+	end)
+
+	test("Bruitages : jamais en retard (rattrapage, saut), fin en fondu, bus des réglages", function()
+		local state, offset = Rules.FoleyHitState(10, 9.99, 0.15)
+		Equal(state, "Wait")
+		state, offset = Rules.FoleyHitState(10, 10, 0.15)
+		Equal(state, "Play")
+		Near(offset, 0, 1e-9)
+		state, offset = Rules.FoleyHitState(10, 10.05, 0.15)
+		Equal(state, "Play", "une image de retard : joué")
+		Near(offset, 0.05, 1e-9, "démarré 0,05 s plus loin dans le fichier")
+		state = Rules.FoleyHitState(10, 10.5, 0.15)
+		Equal(state, "Missed", "saut ou reprise : pas joué en retard")
+		Equal((Rules.FoleyHitState(10, 0 / 0, 0.15)), "Wait", "temps invalide")
+		-- Version courte : à partir de ShortFrom, aucun coup des plans 1 à 4 n'est joué.
+		for _, hit in Config.Foley do
+			if hit.at < Config.ShortFrom then
+				Equal(
+					(Rules.FoleyHitState(hit.at, Config.ShortFrom, Config.FoleyLate)),
+					"Missed",
+					`{hit.sound} {hit.at}`
+				)
+			end
+		end
+		-- Fin d'un coup : plein, puis fondu sur fadeOut, muet après length.
+		Equal(Rules.FoleyTail(0.2, 1, 0.4), 1)
+		Near(Rules.FoleyTail(0.8, 1, 0.4), 0.5, 1e-9)
+		Equal(Rules.FoleyTail(1, 1, 0.4), 0)
+		Equal(Rules.FoleyTail(5, nil, nil), 1, "sans durée : jusqu'au bout du fichier")
+		Equal(Rules.FoleyTail(0.3, 1, 0), 1)
+		-- Nappe : interpolation entre clés, 0 hors des clés.
+		local keys = { { at = 1, gain = 0 }, { at = 2, gain = 1 }, { at = 4, gain = 0.5 } }
+		Equal(Rules.FoleyEnvelope(keys, 0.5), 0)
+		Near(Rules.FoleyEnvelope(keys, 1.5), 0.5, 1e-9)
+		Near(Rules.FoleyEnvelope(keys, 3), 0.75, 1e-9)
+		Equal(Rules.FoleyEnvelope(keys, 4.5), 0)
+		Equal(Rules.FoleyEnvelope({}, 1), 0)
+		-- Réglages : « Effets » à 0 coupe tout, « Ambiance » ne coupe que la nappe.
+		Near(Rules.FoleyBusFactor("Effects", 0.8, 0.5), 0.8, 1e-9)
+		Near(Rules.FoleyBusFactor("Ambience", 0.8, 0.5), 0.5, 1e-9)
+		Equal(Rules.FoleyBusFactor("Ambience", 0, 1), 0, "Effets à 0 : vent coupé aussi")
+		Equal(Rules.FoleyBusFactor("Effects", 1, 0), 1, "Ambiance à 0 : coups gardés")
+		Equal(Rules.FoleyBusFactor("Effects", 0 / 0, 1), 0)
 	end)
 
 	test("Séquence Heritage : dérivée de la Config, ShotRules.Check, sons reliés, aucun texte, 44 s", function()
