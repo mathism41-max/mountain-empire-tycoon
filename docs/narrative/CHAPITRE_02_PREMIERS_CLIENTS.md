@@ -1,6 +1,6 @@
 # Chapitre 2 — Les premiers clients
 
-Propriétaire : narrative-designer · Relecteur : Studio Director · Dernière mise à jour : 2026-12-08 · Statut : **v1.0 (généré ; document seulement, rien n'est codé ni vu en jeu)**
+Propriétaire : narrative-designer · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 · Statut : **v1.1 (généré ; document seulement, rien n'est codé ni vu en jeu)** · v1.1 : scène « Les skis d'Émile » à la fin de 2.3 (DEC-071, DEC-089, DEC-090), détail dans `docs/narrative/SCENE_CH02_SKIS_D_EMILE.md`
 Cadre : `docs/NARRATIVE_BIBLE.md` v1.3 (même légende **[Audit]** / **[Ajout]** / **[Interprétation]** / **[DEC-0xx]**), D13 (DEC-028), D12 (DEC-015), D11, DEC-031, **DEC-049** (sections 1 et 2 du télésiège d'Émile au chapitre 2), **DEC-052** et **DEC-053** (chapitre 2 ouvert à la fin du carnet, ≈ 12:41, chevauchement avec la fin du chapitre 1), DEC-056 (message d'une ligne de 4 s pour les trouvailles et les ouvertures de chapitre), GDD §10.7 et §11.3 (aucune prime nouvelle avant 25 min ; trouvailles plafonnées à 5 €). Règles communes aux chapitres 2 à 7 : `docs/narrative/CHAPITRES_02_07_RESUME.md` §2.
 Modèle de format : `docs/narrative/CHAPITRE_01_HERITAGE.md`.
 
@@ -32,7 +32,7 @@ Repères du joueur central (`docs/design/VILLAGE.md` §1.2, `GRAND_CHALET.md` §
 | libre | Clients encaissés au guichet | 3 rumeurs sur la bête des neiges | 2.2 |
 | section 2 achetée | Plaque « section 2 » | Réplique de Marcel ; trouvaille | 2.1 → fin |
 | 2.1 et 2.2 finies | — | Des clients ont vu des traces : le joueur va voir | 2.3 |
-| sur place | — | **Cinématique « Les empreintes »**, Marcel, question, trouvaille, fin du chapitre | 2.3 → fin |
+| sur place | — | **Cinématique « Les empreintes »**, Marcel offre **les skis d'Émile**, question, trouvaille, fin du chapitre | 2.3 → fin |
 | libre, dès 2.2 | — | Mission secrète « Le banc des habitués » | 2.S |
 
 ---
@@ -122,17 +122,27 @@ Puis la trouvaille (§6).
 **Si le joueur n'y est pas allé 5 min plus tard** (une seule fois)
 > **Marcel** : Les traces sont toujours là-haut, près de la forêt du deuxième couloir. Prends un bonnet !
 
-**Après la cinématique**
+**Après la cinématique : scène « Les skis d'Émile »** (v1.1, détail et cas particuliers : `SCENE_CH02_SKIS_D_EMILE.md`)
+Marcel monte jusqu'au joueur, lanterne éteinte à la main, de vieux skis sur l'épaule, et les plante dans la neige.
 > **Marcel** : Des traces qui s'arrêtent net, au milieu de la pente ? Hum. La neige garde bien ses secrets.
-> Rentre te mettre au chaud, {joueur}. Moi, je vais faire ma ronde.
+> Tu vas plus vite que mes genoux, alors je t'ai monté quelque chose.
 
-*Indice loyal* : la ronde de Marcel, encore (secret du chapitre 8). Il ne dit rien de faux.
+> **Marcel** : Les skis d'Émile. Je les ai fartés chaque hiver… au cas où.
+> Sur la neige, tu iras bien plus vite qu'à pied. Allez, chausse !
+
+Invite **« [Carré] Chausser les skis »** (PS5 Carré, clavier E, bouton tactile) : « clac, clac », vibration double légère, « Tu as reçu les skis d'Émile ! »
+> **Marcel** : Ho là ! Tu as la même allure que lui.
+> Descends doucement, {joueur}. Moi, je vais faire ma ronde.
+
+Les skis sont à lui dès la réussite de 2.3, même s'il ne les chausse pas (ils se chaussent tout seuls sur la neige ensuite) ; le ×2 à pied hors des pistes reste jusqu'à la motoneige (DEC-090).
+
+*Indices loyaux* : la ronde de Marcel, encore (secret du chapitre 8) ; « fartés chaque hiver… au cas où » (il attendait l'héritier, chapitre 8). Il ne dit rien de faux.
 
 **Après la question** : message d'une ligne (4 s) « Fin du chapitre 2 — Les premiers clients. » puis, si le chapitre 3 est ouvert, « Chapitre 3 : La vieille remontée ».
 
 **Journal de quêtes**
 - *Avant* : « Des traces gigantesques au-dessus des sapins ? Il faut aller voir. »
-- *Après* : « Les empreintes montaient depuis la forêt… puis s'arrêtaient net, au milieu de la pente, comme si celui qui les faisait s'était envolé. Une ombre est passée entre les sapins. Marcel est parti faire sa ronde. »
+- *Après* : « Les empreintes montaient depuis la forêt… puis s'arrêtaient net, au milieu de la pente, comme si celui qui les faisait s'était envolé. Une ombre est passée entre les sapins. Marcel t'a offert les skis d'Émile, puis il est parti faire sa ronde. »
 
 ---
 
@@ -163,6 +173,7 @@ Ensuite, Firmin s'assoit parfois sur ce banc (au plus une fois par jour de jeu, 
 | Empreintes géantes | Ovales, très grandes, espacées comme des pas ; elles **ne brillent jamais** ; elles partent de la forêt et s'arrêtent net sur une neige lisse | Raquettes spéciales d'Émile (chapitre 9). **Interdit avant** : montrer les raquettes d'Émile de près |
 | Ombre entre les sapins | Une forme floue derrière les troncs, une branche qui lâche sa neige | Jamais expliquée ici. Aucune forme claire, aucun œil, aucun bruit menaçant |
 | Ronde de Marcel | Il part « faire sa ronde » à la nuit tombée | Il allume la Lueur (chapitre 8) |
+| Skis d'Émile « fartés chaque hiver… au cas où » | Marcel a préparé les skis pendant trente ans | Il attendait l'héritier (chapitre 8) ; gravure « La montagne se monte à pied… » : Émile montait à pied (raquettes, chapitre 9, jamais montrées) |
 | « Je n'ai jamais vu que des traces » | Marcel | Vrai, et relu au chapitre 9 |
 
 **Les nuits de Lueur** [Ajout, règle commune, `CHAPITRES_02_07_RESUME.md` §2.4] : à partir de ce chapitre, la Lueur peut pulser au sommet **certaines nuits** (local, lent, jamais de flash). Les empreintes géantes de 2.3 apparaissent de préférence **le matin qui suit une nuit de Lueur** (un joueur très attentif peut relier les deux).
@@ -246,9 +257,10 @@ Souvenirs : on continue la liste ordonnée (`CHAPITRES_02_07_RESUME.md` §3).
 - Accessoires locaux : `Ch02_Prints` (≈ 25 empreintes, effacées à l'aube suivante), `Ch02_Shadow` (ombre floue, plan E5), neige locale.
 - Cinématique `Footprints` (genre `Story`) : plans E1 à E6, courte, mouvements réduits, désactivée ; lumière locale restaurée à la fin.
 - Figurant Firmin (visiteur réaliste existant, bonnet rouge), une fois par jour de jeu au plus.
+- Skis du joueur donnés à la réussite de `Ch02M3` ; figurant local Marcel et skis plantés `Ch02_Skis` ; invite « Chausser » : `SCENE_CH02_SKIS_D_EMILE.md` §9.
 
-**UI/UX** (`Strings.luau`) : `Story.Ch02.M1/M2/M3/MS.Title/JournalBefore/JournalAfter` ; dialogues `Story.Ch02.<Étape>.<Moment>` (`ChairOpen`, `Section1`, `Section2`, `RumorsDone`, `PrintsOpen`, `PrintsNudge`, `AfterPrints`, `FirminIntro`, `FirminDone`) ; `Story.Ch02.Rumors[1..3]`, `Story.Rumors.Idle[1..4]` ; `Story.Lea.Ch02Rumor` ; `Story.JournalPages.Chairlift` ; `Story.Ch02.Question`, `Story.Ch02.Answers[1..4]`, `Story.Ch02.End`, `Story.Ch02.EndCh3Started` ; `Story.Find.Place.Ch02.M1/M2/M3/MS` ; `Cinematic.Footprints.*` et `Strings.CinematicEnglish.Footprints.*`.
+**UI/UX** (`Strings.luau`) : `Story.Ch02.M1/M2/M3/MS.Title/JournalBefore/JournalAfter` ; dialogues `Story.Ch02.<Étape>.<Moment>` (`ChairOpen`, `Section1`, `Section2`, `RumorsDone`, `PrintsOpen`, `PrintsNudge`, `AfterPrints`, `FirminIntro`, `FirminDone`) ; `Story.Ch02.Rumors[1..3]`, `Story.Rumors.Idle[1..4]` ; `Story.Lea.Ch02Rumor` ; `Story.JournalPages.Chairlift` ; `Story.Ch02.Skis.*` (`SCENE_CH02_SKIS_D_EMILE.md` §8) ; `Story.Ch02.Question`, `Story.Ch02.Answers[1..4]`, `Story.Ch02.End`, `Story.Ch02.EndCh3Started` ; `Story.Find.Place.Ch02.M1/M2/M3/MS` ; `Cinematic.Footprints.*` et `Strings.CinematicEnglish.Footprints.*`.
 
 **Game & Economy** : aucune valeur nouvelle. Confirmer que les trouvailles du chapitre 2 tombent bien sous le plafond de 5 € (avant 25 min) avec la courbe actuelle.
 
-**Art** : empreintes géantes (décalque ou petite pièce, sans détail de raquette) ; ombre floue ; Firmin = variante d'un visiteur P9 (bonnet rouge délavé, aucun nouveau modèle si possible).
+**Art** : empreintes géantes (décalque ou petite pièce, sans détail de raquette) ; ombre floue ; Firmin = variante d'un visiteur P9 (bonnet rouge délavé, aucun nouveau modèle si possible) ; skis et bâtons d'Émile (`SCENE_CH02_SKIS_D_EMILE.md` §7).
