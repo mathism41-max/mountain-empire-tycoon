@@ -129,6 +129,10 @@ local EXPECTED_SPECS = {
 	-- Points 6.5 à 6.8 (2026-12-09) : décors visibles et quartiers, ligne du télésiège d'Émile (mission 2.1).
 	"ChairLine.spec",
 	"StationDecor.spec",
+	-- DEC-099 (2026-12-09) : télésiège animé (cycle des sièges, embarquement), compagnons, routines des visiteurs.
+	"ChairCycle.spec",
+	"Companions.spec",
+	"VisitorMotion.spec",
 }
 
 return function(): boolean
