@@ -123,3 +123,39 @@ Ordre tenu : Commun 2 < Rare 4 < Épique 8 < Légendaire 13 < Mythique 15 < Divi
 - Pelage et plumage peints (image 512², bruit de poil) ; pas de poils en géométrie, pas de carte de normales (budget PS5).
 - Ailes des oiseaux : une seule pièce rigide par aile (pas de plumes séparées) ; ouvertes en vol, elles restent courtes (style réaliste stylisé). Le contact des pattes avec le sol est approché (pas de cinématique inverse).
 - Aucun son (à proposer par ui-ux et le son : cri bref à la joie, battements d'ailes, crépitement du chamois, carillon de l'aurore, §55.6).
+
+## Résultat de l'import (Studio Director, 2026-12-09, « oui » du créateur à 13:16 UTC)
+
+Statut : **importé dans Studio** (MET_Sandbox, version 378). Pas encore « vérifié en jeu » : aucun code ne fait encore suivre un compagnon.
+
+| Modèle | Asset ID (Model) | Image (couleur) | Size de la peau mesurée (studs) |
+|---|---|---|---|
+| `MET_Companion_Ptarmigan` | 129540553632028 | 138363524342907 | 0,76 × 1,24 × 1,84 |
+| `MET_Companion_Ermine` | 108589198820414 | 137217910229000 | 0,48 × 0,90 × 2,27 |
+| `MET_Companion_Marmot` | 92289457378510 | 108231294368099 | 1,00 × 1,03 × 2,49 |
+| `MET_Companion_Owl` | 77733055599870 | 73531355357920 | 1,02 × 1,59 × 0,83 (peau seule ; 1,06 avec la lanterne) |
+| `MET_Companion_Fox` | 110537825643027 | 91642236982063 | 0,67 × 1,91 × 4,01 |
+| `MET_Companion_EmberChamois` | 97461763846519 | 123533878315572 | 0,82 × 2,64 × 2,51 (peau seule ; 2,84 avec les cornes) |
+| `MET_Companion_AuroraWolf` | 105854064179867 | 128720340775154 | 0,99 × 2,66 × 4,08 |
+
+Animations (type Animation, toutes « Approved ») :
+
+| Compagnon | Idle | Walk | Run | Joy | Fly |
+|---|---|---|---|---|---|
+| Ptarmigan | 129229902986189 | 107752000494222 | 139933965394612 | 113457931251891 | 86779919802678 |
+| Ermine | 125926206515906 | 120229116976511 | 122483971977452 | 134322696555952 | – |
+| Marmot | 108241007052258 | 72943342866192 | 71462491288233 | 114864375550525 | – |
+| Owl | 78647987650030 | 105993403300818 | 96245721416669 | 116157224202526 | 122816511707153 |
+| Fox | 137142660727755 | 109408415651927 | 83473777620088 | 96581483543668 | – |
+| EmberChamois | 80584110087215 | 99596021026468 | 81380848083655 | 106392238716668 | – |
+| AuroraWolf | 104691026750483 | 87404360763850 | 138389848838539 | 133863661148133 | – |
+
+Constats :
+- **Échelle** : arrivés à 1 m = 1 stud, `ScaleTo(1/0,28)` ; tailles conformes au tableau (écart < 1 %).
+- **RootPart** : créée par l'importeur pour les 7 (la boîte `_Anchor` seule suffit).
+- **Plusieurs MeshParts sur un squelette** : vérifié sur le renard (animation Run et Joy, capture `import-compagnons-renard-squelette-2026-12-09.jpg`) : le collier et la médaille suivent le cou. Aucun repli nécessaire.
+- **Orientation, écart à la fiche** : les 7 arrivent **tête vers +Z** (et non −Z). Correction dans la finition : demi-tour de toutes les pièces, puis `RootPart.PivotOffset = CFrame.Angles(0, π, 0)` pour que le pivot du modèle regarde la tête (`GetPivot().LookVector` = avant du compagnon) ; attribut `MET_FacadeFix = "180"`. Les repères `Markers` sont posés après, sur ce pivot. À corriger dans `model_companions.py` pour un prochain lot (Art).
+- **Animator absent** : l'importeur crée un `AnimationController` sans `Animator`, et la finition ne l'ajoutait pas. Ajouté à la main sur les 7 (et le chien de traîneau). À corriger dans les scripts de finition (Art).
+- Sortie de la finition : `[MET] <nom> : n os, n animations, texture=true` pour les 7, `compagnons finis : 7`.
+- Loup en `Glass` 0,35 : reste lisible en qualité basse (capture `import-compagnons-studio-basse-2026-12-09.jpg`), pas de repli.
+- Rangement : `ReplicatedStorage.MET_Assets.Companions`. `MET_ImportStaging` vide. Captures : `import-compagnons-studio-2026-12-09.jpg` (haute), `import-compagnons-studio-basse-2026-12-09.jpg` (basse).

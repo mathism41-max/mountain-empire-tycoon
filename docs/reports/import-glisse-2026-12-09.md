@@ -230,3 +230,22 @@ Le M du traîneau (2) vient des chiens qui courent et des lanternes de braise (f
 - Lignes de l'attelage statiques : elles suivent le traîneau, pas le rebond des chiens (écart de quelques centièmes de stud au galop). Pas de physique des chiens : posés par le code.
 - Particules (braises, gerbe de neige), lueur animée et sons : à la charge du code (Lead, ui-ux, son) ; repères fournis.
 - Snowboard : pose de l'avatar (de profil, genoux fléchis) à faire par le code ou une animation dédiée (DEC-094, animations gratuites d'abord).
+
+## Résultat de l'import (Studio Director, 2026-12-09, « oui » du créateur à 13:16 UTC)
+
+Statut : **importé dans Studio** (MET_Sandbox, version 378). Pas encore « vérifié en jeu ».
+
+| Modèle | Asset ID | Size mesurée (studs) | MeshParts | Finition |
+|---|---|---|---|---|
+| `MET_Glisse_Luge_A` | 71545514205492 | 1,42 × 1,52 × 4,49 | 5 | 0 SurfaceAppearance, 1 collision, 7 repères |
+| `MET_Glisse_Snowboard_A` | 125659623604094 | 1,22 × 0,96 × 5,35 | 8 | 1 SurfaceAppearance, 1 collision, 5 repères |
+| `MET_Glisse_DogSled_A` | 117862210798987 | 2,54 × 3,75 × 27,07 | 10 | 1 SurfaceAppearance, 2 collisions, 15 repères |
+| `MET_Animal_SledDog_Run` | 87744884453718 | 0,88 × 2,59 × 3,18 (MeshParts seules) | 6 | 17 os, 3 animations |
+
+- Image `MET_BoardTop_Artisan` : 109238290921235, posée en `TextureID` sur `MET_Glisse_Snowboard_A_BoardTop` (couleur blanche) à la main : le script de finition ne le faisait pas.
+- Animations du chien : Idle 76309488601937, Walk 110233750580544, Run 122673191710625 (« Approved »).
+- `FinishImport` : écart ± 2 % respecté sur les 3 objets, demi-tour de façade appliqué, palette ; les clés hors palette (Rope, Primary, BoardTop, Brass…) sont posées par la finition comme prévu.
+- **Chien, écart à la fiche** : il arrive **tête vers +Z**. Demi-tour, `RootPart.PivotOffset = CFrame.Angles(0, π, 0)`, puis `Markers` replacé sur le pivot (repère `Head` à −1,16 en Z, devant). `Animator` absent sous l'`AnimationController` : ajouté à la main.
+- Contrôle : les 4 chiens posés aux repères `Dog_*` du traîneau, Run joué avec un décalage, tirent bien vers l'avant. Captures `import-glisse-studio-2026-12-09.jpg`, `-detail-` et `-basse-` (qualité basse).
+- Rangement : `ReplicatedStorage.MET_Assets.Glisse` (le chien y est aussi). `MET_ImportStaging` vide.
+- La chapelle `MET_Landmark_Chapel_A` (easter egg de la cloche du soir) était déjà importée le 2026-12-06 (140495137126377, `MET_Assets.Landmarks`) : rien n'a été renvoyé.
