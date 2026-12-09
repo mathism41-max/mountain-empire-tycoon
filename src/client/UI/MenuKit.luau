@@ -224,7 +224,7 @@ local function drawnArrow(parent: Instance, color: Color3, left: boolean, size: 
 	arrow.frame.Rotation = if left then 180 else 0
 end
 
--- Touche du clavier dessinée : « Left » / « Right » (flèche), « Backspace » (flèche + « Retour »), sinon un mot.
+-- Touche du clavier dessinée : « Left » / « Right » (◀ / ▶), « Backspace » (flèche + « Retour »), sinon un mot.
 function MenuKit.KeyCap(parent: Instance, key: string, height: number?, layoutOrder: number?): Frame
 	local h = height or 30
 	local cap = make("Frame", {
@@ -249,7 +249,17 @@ function MenuKit.KeyCap(parent: Instance, key: string, height: number?, layoutOr
 		Padding = UDim.new(0, 4),
 	}, cap)
 	if key == "Left" or key == "Right" then
-		drawnArrow(cap, K.Ink, key == "Left", math.floor(h * 0.6))
+		-- Triangles pleins ◀ ▶ (Play du 2026-12-09 : les flèches dessinées se confondaient entre elles et avec
+		-- Retour) ; mêmes glyphes que les flèches tactiles de ChestPicker.
+		textLabel(cap, {
+			Name = "Text",
+			LayoutOrder = 1,
+			Size = UDim2.fromOffset(math.floor(h * 0.6), h),
+			FontFace = F.BodyBold,
+			TextSize = math.floor(h * 0.62),
+			TextColor3 = K.Ink,
+			Text = if key == "Left" then "◀" else "▶",
+		})
 	else
 		if key == "Backspace" then
 			drawnArrow(cap, K.Ink, true, math.floor(h * 0.5))
