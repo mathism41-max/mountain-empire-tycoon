@@ -4814,7 +4814,7 @@ Strings.Spotlight = deepFreeze({
 	HintSkill = "Choisis ta 1re compétence",
 	HintCapacity = "File pleine : ajoute de la capacité",
 	Skip = "Passer",
-	SkipKeyboard = "Passer",
+	SkipKeyboard = "Passer (Retour arrière)",
 	English = { -- traduction future (non affichée)
 		HintPad = "Step on the plate",
 		HintServe = "Serve the customers",
@@ -4823,7 +4823,7 @@ Strings.Spotlight = deepFreeze({
 		HintSkill = "Pick your first skill",
 		HintCapacity = "Queue full: add capacity",
 		Skip = "Skip",
-		SkipKeyboard = "Skip",
+		SkipKeyboard = "Skip (Backspace)",
 	},
 })
 

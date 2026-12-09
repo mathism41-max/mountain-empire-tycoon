@@ -1,5 +1,5 @@
 --!strict
--- Spotlight : le projecteur du nouveau début (DEC-108) : forme « monde » (bords assombris, faisceau doré, anneau et bulle sur la cible) et forme « interface » (écran grisé avec un trou autour du bouton, seul le trou répond), petite flèche discrète, bouton « Passer ». Propriétaire : lead-luau-developer (D5). À RELIRE par ui-ux (charte du carnet, textes provisoires à déplacer dans UI/Strings, placement de la bulle).
+-- Spotlight : le projecteur du nouveau début (DEC-108) : forme « monde » (bords assombris, faisceau doré, anneau et bulle sur la cible) et forme « interface » (écran grisé avec un trou autour du bouton, seul le trou répond), petite flèche discrète, bouton « Passer ». Propriétaire : ui-ux (créé par le Lead Luau, relu et repris par ui-ux le 2026-12-09 ; textes dans Strings.Spotlight).
 --
 -- Spécification : docs/reports/point-tuto-scenario-2026-12-09.md §1 (validé, DEC-108). Affichage seulement : rien n'est
 -- envoyé ici (Controllers/SpotlightController décide quand montrer, passer et marquer « vu »). Module indépendant des
@@ -12,6 +12,8 @@
 -- - « Passer » : bouton (souris, tactile) + aide de touche (Rond maintenu, Retour arrière).
 -- - « Réduire les mouvements » : ni pulsation ni respiration (contours et faisceau fixes). Jamais la couleur seule :
 --   la bulle a toujours un texte.
+-- - Relecture ui-ux : la bulle et « Passer » suivent la taille de l'écran (référence 720 px de haut, comme les écrans
+--   mis à l'échelle) ; sans icône de Roblox pour la manette, le nom du bouton (Strings.MenusV2.Pads) remplace le point.
 --
 -- API :
 --   Spotlight.Init(deps)
@@ -41,18 +43,6 @@ local Strings = require(script.Parent:WaitForChild("Strings"))
 local K = CarnetTheme.Colors
 local F = CarnetTheme.Fonts
 local make = Components.make
-
--- Textes PROVISOIRES (8 mots au plus, scénario §2) : repris de UI/Strings.Spotlight s'il existe (ui-ux).
-local DEFAULT_TEXT: { [string]: string } = {
-	HintPad = "Marche sur la plaque",
-	HintServe = "Encaisse les clients",
-	HintHire = "Embauche Léa",
-	HintUpgrade = "Plus beau = plus de clients",
-	HintSkill = "Choisis ta 1re compétence",
-	HintCapacity = "File pleine : ajoute de la capacité",
-	Skip = "Passer",
-	SkipKeyboard = "Passer (Retour arrière)",
-}
 
 local DISPLAY_ORDER = 40 -- au-dessus des fenêtres (forme interface) ; sous le grand bouton de réparation : jamais ensemble
 local UI_DIM = 0.4 -- transparence des voiles de la forme interface (= 60 % d'assombrissement)
@@ -92,11 +82,19 @@ local follow: RBXScriptConnection? = nil
 local tweens: { Tween } = {}
 local device: RefonteKit.Device = "KeyboardMouse"
 local current: string? = nil
+local bubbleScale: UIScale
+local skipScale: UIScale
+
+-- Facteur d'échelle de l'écran (référence 1280 × 720, comme Components.scaledScreen), borné.
+local function factor(): number
+	local screen = gui
+	local height = if screen then screen.AbsoluteSize.Y else 720
+	return math.clamp(height / 720, 0.8, 2)
+end
 
 function Spotlight.TextOf(id: string): string
-	local custom = (Strings :: any).Spotlight
-	local value = if typeof(custom) == "table" then custom[id] else nil
-	return if typeof(value) == "string" then value else (DEFAULT_TEXT[id] or "")
+	local value = (Strings.Spotlight :: any)[id]
+	return if typeof(value) == "string" then value else ""
 end
 
 local function reduced(): boolean
@@ -214,6 +212,7 @@ local function build(playerGui: Instance)
 	local frame, label, key = paperBubble(screen, "Bubble")
 	bubble, bubbleText, bubbleKey = frame, label, key
 	bubble.Visible = false
+	bubbleScale = make("UIScale", { Scale = 1 }, bubble) :: UIScale
 	-- « Passer » (souris, tactile) + aide de touche ; jauge du Rond maintenu.
 	skipButton = make("TextButton", {
 		Name = "Skip",
@@ -227,6 +226,7 @@ local function build(playerGui: Instance)
 	}, screen) :: TextButton
 	CarnetKit.Cartouche(skipButton, K.Leather, K.PaperLight)
 	skipButton:SetAttribute(Components.BlocksPointer, true)
+	skipScale = make("UIScale", { Scale = 1 }, skipButton) :: UIScale
 	skipFill = make("Frame", {
 		Name = "Fill",
 		BackgroundColor3 = K.Gold,
@@ -394,7 +394,7 @@ local function setKey(badge: RefonteKit.KeyBadge?, keyCode: Enum.KeyCode?, lette
 		end
 		if text then
 			text.Visible = img == nil
-			text.Text = if img == nil then "•" else ""
+			text.Text = if img == nil then ((Strings.MenusV2.Pads :: any)[keyCode.Name] or keyCode.Name) else ""
 		end
 		frame.Visible = true
 	elseif device == "KeyboardMouse" and letter then
@@ -419,6 +419,7 @@ local function refreshSkip()
 	skipLabel.Position = UDim2.fromOffset(if device == "Gamepad" then 46 else 12, 0)
 	skipLabel.Size = UDim2.new(1, if device == "Gamepad" then -54 else -20, 1, 0)
 	skipButton.Size = UDim2.fromOffset(if keyboard then 260 else 150, 48)
+	skipScale.Scale = factor()
 end
 
 local function showEdges(on: boolean)
@@ -462,10 +463,13 @@ local function layoutHole()
 	dims[3].Position, dims[3].Size = UDim2.fromOffset(0, y0), UDim2.fromOffset(math.max(0, x0), h)
 	dims[4].Position, dims[4].Size = UDim2.fromOffset(x1, y0), UDim2.fromOffset(math.max(0, size.X - x1), h)
 	outline.Position, outline.Size = UDim2.fromOffset(x0, y0), UDim2.fromOffset(w, h)
-	-- Bulle du côté libre : dessous si la cible est dans la moitié haute, sinon dessus.
-	local bw = math.min(300, size.X - 16)
-	local bx = math.clamp(cx - bw / 2, 8, size.X - bw - 8)
-	local by = if cy < size.Y / 2 then y1 + 10 else y0 - 66
+	-- Bulle du côté libre : dessous si la cible est dans la moitié haute, sinon dessus ; taille à l'échelle de l'écran
+	-- (UIScale depuis le coin haut gauche : la place réelle est bw × f sur 56 × f).
+	local f = factor()
+	bubbleScale.Scale = f
+	local bw = math.min(300, (size.X - 16) / f)
+	local bx = math.clamp(cx - bw * f / 2, 8, math.max(8, size.X - bw * f - 8))
+	local by = if cy < size.Y / 2 then y1 + 10 else y0 - 56 * f - 10
 	bubble.Position, bubble.Size = UDim2.fromOffset(bx, by), UDim2.fromOffset(bw, 56)
 end
 

@@ -1,13 +1,15 @@
 --!strict
--- RepairButton : grand bouton rond « Maintiens pour réparer » de la réparation jouée du téléski de Steve (anneau de crans, clé au ruban rouge, aide de touche) et repère discret au-dessus de la gare aval quand le joueur est loin. Propriétaire : lead-luau-developer (D5). À RELIRE par ui-ux (charte du carnet, textes provisoires à déplacer dans UI/Strings).
+-- RepairButton : grand bouton rond « Maintiens pour réparer » de la réparation jouée du téléski de Steve (anneau de crans, clé au ruban rouge, aide de touche) et repère discret au-dessus de la gare aval quand le joueur est loin. Propriétaire : ui-ux (créé par le Lead Luau, relu et repris par ui-ux le 2026-12-09 ; textes dans Strings.HeritageBolt).
 --
--- U1 (DEC-110 technique 1, point-techniques-debut §2) : un grand bouton rond au centre-bas de l'écran, la clé d'Émile
+-- U1 (DEC-110 technique 1, point-techniques-debut §2) : un grand bouton rond au centre-bas de l'écran, la clé de Steve
 -- (ruban rouge, le rouge de son écharpe) au centre, la touche en dessous (R2 manette, F clavier ; rien en tactile : on
 -- maintient le bouton lui-même), le seul texte « Maintiens pour réparer ». L'anneau de 24 points se remplit pendant le
 -- maintien ; la clé tourne d'un cran à chaque « clac ». Affichage seulement : aucune autorité, rien n'est envoyé ici
 -- (Controllers/HeritageBoltController décide et envoie l'intention).
 -- Charte « Carnet d'Émile » (DEC-076) : médaillon de cuir à cœur de papier, points d'or, cartouche de papier bordé de cuir.
 -- « Réduire les mouvements » : pas de rebond ni de pulsation du repère.
+-- « Appui simple au lieu de maintenir » (Paramètres, accessibilité) : SetSimplePress(true) change la consigne ; le
+-- contrôleur (HeritageBoltController, Lead) décide comment un appui fait avancer la réparation.
 --
 -- API :
 --   RepairButton.Init(deps)
@@ -16,6 +18,7 @@
 --   RepairButton.SetDevice(device: "Gamepad" | "KeyboardMouse" | "Touch")
 --   RepairButton.Pop()                                          -- petit rebond (cran franchi)
 --   RepairButton.SetMarker(position: Vector3?)                  -- repère au-dessus de la gare aval (nil : caché)
+--   RepairButton.SetSimplePress(on: boolean)                    -- consigne « Appuie » au lieu de « Maintiens »
 --   RepairButton.HoldChanged : Signal<(boolean)>                -- souris / tactile : appui maintenu sur le bouton
 
 local Players = game:GetService("Players")
@@ -36,13 +39,6 @@ local Strings = require(script.Parent:WaitForChild("Strings"))
 local K = CarnetTheme.Colors
 local F = CarnetTheme.Fonts
 local make = Components.make
-
--- Textes PROVISOIRES (Steve, DEC-112) : repris de UI/Strings.HeritageBolt s'il existe (ui-ux), sinon ceux-ci.
-local DEFAULT_TEXT = {
-	Hold = "Maintiens pour réparer",
-	Done = "Serré !",
-	Marker = "Le dernier boulon",
-}
 
 local DISPLAY_ORDER = 13
 local DOTS = 24
@@ -76,11 +72,15 @@ local pointerDown = false
 local markerAttachment: Attachment? = nil
 local markerGui: BillboardGui? = nil
 local markerTween: Tween? = nil
+local simplePress = false
 
 local function text(key: string): string
-	local custom = (Strings :: any).HeritageBolt
-	local value = if typeof(custom) == "table" then custom[key] else nil
-	return if typeof(value) == "string" then value else (DEFAULT_TEXT :: any)[key]
+	local value = (Strings.HeritageBolt :: any)[key]
+	return if typeof(value) == "string" then value else ""
+end
+
+local function holdText(): string
+	return text(if simplePress then "Tap" else "Hold")
 end
 
 local function reduced(): boolean
@@ -241,7 +241,7 @@ local function build(playerGui: Instance, deps: Deps)
 		FontFace = F.Hand,
 		TextColor3 = K.Ink,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Text = text("Hold"),
+		Text = holdText(),
 		ZIndex = 4,
 	}, 30)
 
@@ -361,7 +361,7 @@ function RepairButton.SetMode(nextMode: Mode)
 		end
 		return
 	end
-	caption.Text = if nextMode == "Done" then text("Done") else text("Hold")
+	caption.Text = if nextMode == "Done" then text("Done") else holdText()
 	created.gui.Enabled = true
 	if nextMode == "Button" and not reduced() then
 		scale.Scale = 0.6
@@ -390,6 +390,13 @@ function RepairButton.SetDevice(device: "Gamepad" | "KeyboardMouse" | "Touch")
 	local key = badge
 	if key then
 		key.set(device)
+	end
+end
+
+function RepairButton.SetSimplePress(on: boolean)
+	simplePress = on == true
+	if screen and mode == "Button" then
+		caption.Text = holdText()
 	end
 end
 

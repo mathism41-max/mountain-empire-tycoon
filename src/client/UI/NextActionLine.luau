@@ -1,5 +1,5 @@
 --!strict
--- NextActionLine : texte de « une amélioration à faire » sur la carte « Bon retour » (DEC-111 point 18 corrigé), à partir de l'attribut Player NextAction (Services/NextActionService). Propriétaire : lead-luau-developer (D5). À RELIRE par ui-ux (textes provisoires à déplacer dans UI/Strings.Refonte.Offline, ton du carnet).
+-- NextActionLine : texte de « une amélioration à faire » sur la carte « Bon retour » (DEC-111 point 18 corrigé), à partir de l'attribut Player NextAction (Services/NextActionService). Propriétaire : ui-ux (créé par le Lead Luau, relu par ui-ux le 2026-12-09 ; textes dans Strings.Refonte.Offline.Next).
 --
 -- Affichage seulement : aucun calcul de jeu (le serveur a choisi l'action ; Utilities/NextActionRules.Decode relit la
 -- chaîne de façon défensive). Noms repris des tables existantes : plaques (Strings.Refonte.Pads.Names), postes et
@@ -19,24 +19,11 @@ local NextActionRules = require(Shared:WaitForChild("Utilities"):WaitForChild("N
 
 local Strings = require(script.Parent:WaitForChild("Strings"))
 
--- Textes PROVISOIRES (ui-ux : à déplacer dans Strings.Refonte.Offline.Next).
-local DEFAULT_TEXT: { [string]: string } = {
-	Lead = "Une amélioration à faire :",
-	Repair = "serrer le dernier boulon du téléski de Steve",
-	Pad = "{name} ({price})",
-	PadFree = "{name} (offert)",
-	Hire = "embaucher {name}, {post} ({price})",
-	Step = "{object} : {line} ({price})",
-	Mission = "{title}",
-	Generic = "une amélioration ({price})",
-}
-
 local NextActionLine = {}
 
 local function text(key: string): string
-	local offline = (Strings :: any).Refonte and (Strings :: any).Refonte.Offline
-	local custom = if typeof(offline) == "table" and typeof(offline.Next) == "table" then offline.Next[key] else nil
-	return if typeof(custom) == "string" then custom else DEFAULT_TEXT[key] or ""
+	local value = (Strings.Refonte.Offline.Next :: any)[key]
+	return if typeof(value) == "string" then value else ""
 end
 
 local function lookup(path: { string }): string?

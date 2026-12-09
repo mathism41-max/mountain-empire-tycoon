@@ -17,7 +17,7 @@
 -- Touches : Croix (A) = « Super ! » (bouton déjà choisi), Rond (B) / Retour arrière = fermer. Jamais bloquante : un bouton,
 -- aucun délai, aucune obligation de la fermer pour jouer ailleurs que dans la fenêtre.
 -- Son : « ObjectiveReward » (carillon + pièces), le son d'encaissement existant du cadeau du jour ; respecte les Paramètres.
--- U1 lot 3 (DEC-111 point 18 corrigé ; lead-luau-developer, À RELIRE par ui-ux) : ligne « Une amélioration à faire : … »
+-- U1 lot 3 (DEC-111 point 18 corrigé ; lead-luau-developer, relu par ui-ux le 2026-12-09) : ligne « Une amélioration à faire : … »
 -- sous l'absence (UI/NextActionLine, attribut NextAction posé par Services/NextActionService pour un joueur qui
 -- revient). Sans gains mais avec une action conseillée, la carte s'ouvre quand même (« Bon retour ! » + la ligne, sans
 -- montant). La ligne suit l'attribut s'il arrive après l'ouverture. Aucun pas au sol.
