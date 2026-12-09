@@ -63,4 +63,42 @@ export type ShopData = {
 -- possédé, page déjà récupérée), "NotReady" (page incomplète), "Funds", "Cap" (stock ou éclats au plafond).
 export type ShopRefusal = "NotLoaded" | "Unavailable" | "Locked" | "Invalid" | "Owned" | "NotReady" | "Funds" | "Cap"
 
-return table.freeze({})
+-- Clé d'une page d'album : "r:<rareté>" (page de rareté) ou "c:<catégorie>" (page de catégorie).
+export type AlbumPageKey = string
+
+-- ORDRE FIGÉ des pages d'album (liste v5, DEC-097 points 10 et 11 ; ECONOMIE_BOUTIQUE_V2 §16.6.2) : la position est
+-- l'identifiant SAUVEGARDÉ (bit position - 1 de `shop.album`). Les 12 premières pages sont celles du lot G1 (DEC-089) ;
+-- la 10e s'appelait « Skis » et devient « Glisse » ("Ride") SANS changer de bit ; la 13e (« Objets à utiliser ») est
+-- ajoutée à la fin. Config/EconomyShop.Album doit suivre cet ordre (tests/unit/CollectionV5.spec) ; la récompense de
+-- chaque page reste une valeur de l'économie. Ajouter une page = l'ajouter À LA FIN ici et dans la Config.
+local ALBUM_ORDER: { AlbumPageKey } = table.freeze({
+	"r:Common", -- bit 0
+	"r:Rare", -- bit 1
+	"r:Epic", -- bit 2
+	"r:Legendary", -- bit 3
+	"r:Mythic", -- bit 4
+	"r:Divine", -- bit 5
+	"c:Decor", -- bit 6
+	"c:Facade", -- bit 7
+	"c:Outfit", -- bit 8
+	"c:Ride", -- bit 9 (ancienne page « Skis », même bit)
+	"c:Effect", -- bit 10
+	"c:Sign", -- bit 11
+	"c:Gadget", -- bit 12 (nouvelle, liste v5)
+})
+
+-- Clé d'une page de la Config (nil si la page n'a ni rareté ni catégorie).
+local function albumPageKey(page: AlbumPage): AlbumPageKey?
+	if page.rarity ~= nil then
+		return `r:{page.rarity}`
+	elseif page.category ~= nil then
+		return `c:{page.category}`
+	end
+	return nil
+end
+
+return table.freeze({
+	AlbumOrder = ALBUM_ORDER,
+	AlbumPageCount = #ALBUM_ORDER, -- 13
+	AlbumPageKey = albumPageKey,
+})

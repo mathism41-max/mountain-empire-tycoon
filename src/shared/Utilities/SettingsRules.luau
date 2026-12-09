@@ -8,7 +8,12 @@
 -- - LISIBLE (Types/Settings.Settings) : mémoire, charge de la Remote SettingsSave, API du client.
 -- - COMPACTE (tableau d'entiers) : disque (profile.data.settings) et attribut Player "Settings" (entiers séparés
 --   par des virgules). Ordre : FORMAT_VERSION, puis les champs de SCHEMA dans l'ordre ; booléen = 0 | 1 ;
---   DeviceValues = 3 entiers (Gamepad, KeyboardMouse, Touch). 37 entiers, environ 100 octets en JSON.
+--   DeviceValues = 3 entiers (Gamepad, KeyboardMouse, Touch). 38 entiers au format 2 (37 au format 1), environ
+--   100 octets en JSON.
+-- Format 2 (2026-12-09, liste v5, DEC-097 point 10) : section `social` (snowballHits) ajoutée À LA FIN. Decode lit
+-- toujours le format 1 (37 entiers) : les sections plus récentes prennent leurs défauts SANS correction (conversion,
+-- pas une anomalie) ; l'écriture suivante enregistre le format 2. Validate (charge du client) n'accepte que le format
+-- courant. Règle : ajouter un champ = l'ajouter À LA FIN (section avec `since` = nouvelle FORMAT_VERSION).
 --
 -- API :
 --   SettingsRules.Defaults(): Settings
@@ -40,7 +45,8 @@ type Field = {
 	allowed: { [number]: boolean }?, -- ensemble fermé (ex. intensité 25/50/75/100), en plus des bornes
 	default: number | boolean,
 }
-type Section = { name: string, fields: { Field } }
+-- since : FORMAT_VERSION où la section est apparue (nil = 1). Les sections sont rangées par `since` croissant.
+type Section = { name: string, fields: { Field }, since: number? }
 
 local Enums = SettingsTypes.Enums
 local FAMILIES = SettingsTypes.DeviceFamilies
@@ -147,6 +153,14 @@ local SCHEMA: { Section } = {
 			bool("reduceFlashes", false),
 		},
 	},
+	{
+		-- Format 2 (DEC-097 point 10, ECONOMIE_BOUTIQUE_V2 §16.5.6) : défaut « Amis seulement ».
+		name = "social",
+		since = 2,
+		fields = {
+			enumField("snowballHits", Enums.SnowballHits, Enums.SnowballHits.Friends),
+		},
+	},
 }
 
 -- Clés connues du premier niveau : "v", champs scalaires, sections.
@@ -166,13 +180,29 @@ for _, family in FAMILIES do
 	FAMILY_KEYS[family] = true
 end
 
--- Nombre d'entiers de la forme compacte (version comprise).
-local ENCODED_LENGTH = 1
-for _, section in SCHEMA do
-	for _, field in section.fields do
-		ENCODED_LENGTH += if field.kind == "device" then #FAMILIES else 1
-	end
+local function sectionSince(section: Section): number
+	return section.since or 1
 end
+
+-- Nombre d'entiers de la forme compacte (version comprise) d'un format donné : sections apparues jusqu'à ce format.
+local LENGTH_BY_VERSION: { number } = {}
+for version = 1, FORMAT_VERSION do
+	local length = 1
+	for _, section in SCHEMA do
+		if sectionSince(section) <= version then
+			for _, field in section.fields do
+				length += if field.kind == "device" then #FAMILIES else 1
+			end
+		end
+	end
+	LENGTH_BY_VERSION[version] = length
+end
+local lastSince = 1
+for _, section in SCHEMA do
+	assert(sectionSince(section) >= lastSince, "[SettingsRules] sections non rangées par format")
+	lastSince = sectionSince(section)
+end
+local ENCODED_LENGTH = LENGTH_BY_VERSION[FORMAT_VERSION]
 
 local function isInteger(value: unknown): boolean
 	return typeof(value) == "number"
@@ -239,6 +269,7 @@ local SettingsRules = {}
 SettingsRules.FORMAT_VERSION = FORMAT_VERSION
 SettingsRules.MAX_ENCODED_BYTES = MAX_ENCODED_BYTES
 SettingsRules.ENCODED_LENGTH = ENCODED_LENGTH
+SettingsRules.LENGTH_BY_VERSION = table.freeze(LENGTH_BY_VERSION) -- 37 au format 1, 38 au format 2
 SettingsRules.Enums = Enums
 
 function SettingsRules.Defaults(): Settings
@@ -414,22 +445,28 @@ function SettingsRules.Decode(raw: unknown): (Settings, number)
 		return settings, 1
 	end
 	local list = raw :: { [any]: any }
-	if list[1] ~= FORMAT_VERSION then
+	-- Format lu : 1..FORMAT_VERSION (un format plus ancien est converti : sections plus récentes = défauts).
+	local version = list[1]
+	if typeof(version) ~= "number" or LENGTH_BY_VERSION[version] == nil then
 		return settings, 1
 	end
+	local expectedLength = LENGTH_BY_VERSION[version]
 	local corrections = 0
 	local count = 0
 	for _ in list do
 		count += 1
-		if count > ENCODED_LENGTH then
+		if count > expectedLength then
 			break
 		end
 	end
-	if count ~= ENCODED_LENGTH or #list ~= ENCODED_LENGTH then
+	if count ~= expectedLength or #list ~= expectedLength then
 		corrections += 1 -- entrées en trop ou manquantes (les manquantes prennent leur défaut ci-dessous)
 	end
 	local index = 1
 	for _, section in SCHEMA do
+		if sectionSince(section) > version then
+			break -- section absente de ce format (rangées par `since`) : défauts déjà posés, aucune correction
+		end
 		local target = sectionTable(settings :: any, section)
 		for _, field in section.fields do
 			if field.kind == "device" then

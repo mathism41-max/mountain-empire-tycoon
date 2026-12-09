@@ -9,6 +9,7 @@
 local AlphaSave = require(script.Parent.AlphaSave)
 local Alpha = require(script.Parent.Parent.Types.Alpha)
 local Chest = require(script.Parent.Parent.Types.Chest)
+local CollectionBases = require(script.Parent.Parent.Config.CollectionBases)
 local EconomyShop = require(script.Parent.Parent.Config.EconomyShop)
 local Features = require(script.Parent.Parent.Config.Features)
 local Legend = require(script.Parent.Parent.Types.Legend)
@@ -134,6 +135,10 @@ function LiveChecks.Chests(config: any?): { string }
 			or typeof(item.base) ~= "string"
 		then
 			table.insert(problems, `Items : objet invalide ou en double ({tostring(item.id)})`)
+		elseif CollectionBases.ById[item.base] ~= nil and not CollectionBases.ById[item.base].available then
+			-- DEC-097 point 11 b : objet d'une base RÉSERVÉE (ex. SnowmobileAurora sur PlayerSnowmobile) : hors des
+			-- coffres jusqu'à la mise à jour qui apporte la base (un objet tiré doit être utilisable).
+			table.insert(problems, `Items : {item.id} repose sur la base réservée {item.base} (hors coffres)`)
 		else
 			seenIds[item.id] = true
 			items[item.rarity] = (items[item.rarity] or 0) + 1

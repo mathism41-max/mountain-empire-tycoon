@@ -839,6 +839,17 @@ return function(test: TestKit.TestFn)
 		True(bytes < Limits.MaxEncodedBytes, "sous le seuil d'anomalie")
 		local gcSlack = #tostring(SummitRules.GcMax) - #tostring(gc)
 		True(bytes + gcSlack < BUDGET_BYTES, "gc au plafond du format : toujours sous le budget")
+		-- Liste v5 (DEC-097 points 10 et 11, 2026-12-09) : déjà comptés ci-dessus : réglage des boules de neige
+		-- (`settings` au format 2, +1 entier) et 13 pages d'album (shop.album au plafond du FORMAT, 30 bits). PRÉVUS,
+		-- pas encore au schéma : objet à utiliser équipé (`gd`) et apparence de la motoneige (`sm`), identifiants de
+		-- longueur maximale : ajoutés à la mesure pour garder la marge (ECONOMIE_BOUTIQUE_V2 §16.6.2 : ≈ +50 octets).
+		local longestId = string.rep("x", Limits.CatalogIdMaxLength)
+		local plannedV5 = #`,"gd":"{longestId}"` + #`,"sm":"{longestId}"`
+		print(
+			`[SaveV8] Pire cas : {bytes} octets ; + champs prévus de la liste v5 ({plannedV5}) = {bytes + plannedV5}`
+				.. ` / {BUDGET_BYTES}`
+		)
+		True(bytes + gcSlack + plannedV5 < BUDGET_BYTES, "liste v5 (champs prévus compris) : toujours sous le budget")
 		-- Le pire cas de jeu tient dans les plafonds du FORMAT : rien n'est écarté ni corrigé à la relecture.
 		local reread, err, dropped, corrections = PlayerData.Migrate(PlayerData.DeepCopy(encoded), NOW)
 		Nil(err)

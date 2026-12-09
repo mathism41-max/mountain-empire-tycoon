@@ -206,7 +206,10 @@ local EconomyShop: EconomyShopConfig = {
 	}),
 	-- §3.3 : une page par rareté DES COFFRES (ordre de Config/Rarities) puis 6 pages de catégorie ; JAMAIS d'argent.
 	-- AUCUNE page Limited (un événement manqué ne doit bloquer aucune récompense) ; les pages de catégorie ne comptent que
-	-- les objets de coffre. Indice SAUVEGARDÉ (bit) : liste figée au lancement.
+	-- les objets de coffre. Indice SAUVEGARDÉ (bit) : liste figée au lancement, ordre de Types/Shop.AlbumOrder.
+	-- Liste v5 (DEC-097 point 11, forme seulement, Lead) : la 10e page « Skis » devient « Glisse » ("Ride"), même bit.
+	-- La 13e page « Objets à utiliser » ("Gadget") s'ajoutera À LA FIN quand l'économie aura fixé et simulé sa
+	-- récompense (economy_shop_v2_sim.py, ALBUM_CATEGORIES = 7, contrôle K1).
 	Album = table.freeze({
 		page("Common", nil, { Summit = 1 }, 0, false),
 		page("Rare", nil, { Summit = 2 }, 0, false),
@@ -217,7 +220,7 @@ local EconomyShop: EconomyShopConfig = {
 		page(nil, "Decor", { Summit = 1 }, 0, false),
 		page(nil, "Facade", { Summit = 1 }, 0, false),
 		page(nil, "Outfit", { Summit = 1 }, 0, false),
-		page(nil, "Skis", { Summit = 1 }, 0, false),
+		page(nil, "Ride", { Summit = 1 }, 0, false), -- « Glisse » (ancienne page « Skis », bit 9 inchangé)
 		page(nil, "Effect", { Summit = 1 }, 0, false),
 		page(nil, "Sign", { Summit = 1 }, 0, false),
 	}),
