@@ -37,6 +37,11 @@ local TUNING: { [string]: Tuning } = {
 	RevealDivine = table.freeze({ volume = 1.0, pitch = 1.12 }), -- carillon montant + souffle, plus clair
 	RevealBell = table.freeze({ volume = 0.7, pitch = 0.8 }), -- cloche grave (couche finale, Mythique et plus)
 	RevealLimited = table.freeze({ volume = 1.0, pitch = 0.8 }), -- scintillement grave (caméléon)
+	-- DEC-097 points 13 à 18 (docs/ui/SAC_ET_REVELATION.md) : PROVISOIRES, sons déjà présents à une autre hauteur.
+	RevealFrost = table.freeze({ volume = 0.8, pitch = 1.35 }), -- givre : scintillement plus aigu
+	RevealDiamond = table.freeze({ volume = 1.0, pitch = 1.3 }), -- diamant givré : carillon montant, cristallin
+	BannerChime = table.freeze({ volume = 0.45, pitch = 1.15 }), -- annonce sur le serveur : petit carillon doux
+	BagUse = table.freeze({ volume = 0.5, pitch = 1.25 }), -- place du sac utilisée : petit coup de bois clair
 	JoyTick = table.freeze({ volume = 0.35, pitch = 1.5 }), -- U1 : tic d'un niveau sans fin (monte d'un demi-ton)
 	JoyFanfare = table.freeze({ volume = 0.8, pitch = 1.05 }), -- U6 : gros moment (fanfare courte)
 }
@@ -102,6 +107,11 @@ return table.freeze({
 	RevealDivine = "rbxassetid://15675043410", -- LevelUp : carillon montant + souffle
 	RevealBell = "rbxassetid://9114826593", -- StationOpen : cloche
 	RevealLimited = "rbxassetid://9126073001", -- PlaceBeauty100 : scintillement, plus grave
+	-- DEC-097 (UI/RarityReveal, UI/ServerBanner, UI/GadgetBag) : PROVISOIRES, ids repris ci-dessus (Tuning).
+	RevealFrost = "rbxassetid://9126073001", -- PlaceBeauty100 : scintillement, plus aigu
+	RevealDiamond = "rbxassetid://15675043410", -- LevelUp : carillon montant, plus aigu
+	BannerChime = "rbxassetid://9126073001", -- PlaceBeauty100 : ding doux
+	BagUse = "rbxassetid://9126267420", -- Tick : petit coup de bois
 	-- DEC-095 (UI/PurchaseJoy) :
 	JoyTick = "rbxassetid://9126267420", -- Tick : petit coup de bois (hauteur montante)
 	JoyFanfare = "rbxassetid://9125644661", -- Star : fanfare courte

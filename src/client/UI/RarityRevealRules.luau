@@ -22,6 +22,14 @@
 --   RarityRevealRules.Phase(plan, t): Phase                  -- "Build" | "Burst" | "Reveal" | "Card"
 --   RarityRevealRules.CanSkip(plan, t): boolean              -- passable dès SkipAfter (évite le double appui)
 --   RarityRevealRules.Intensity(plan): number                -- score croissant avec la rareté (tests d'échelle)
+-- Carte v2 (DEC-097 points 13 à 17, docs/ui/SAC_ET_REVELATION.md §2) :
+--   RarityRevealRules.Plan(id, options?, extras?)             -- extras : { variant = "Frost" | "DiamondFrost", secret = true }
+--   RarityRevealRules.Variant(id, variant): Variant?          -- diamant givré ramené à givré sous Légendaire
+--   RarityRevealRules.ActionFor(category?, explicit?): Action? -- "Place" | "Equip" | "Bag" selon le genre de l'objet
+--   RarityRevealRules.Buttons(card, available): Buttons      -- bouton principal (s'il a un rappel) + « Plus tard » / « Super ! »
+--   RarityRevealRules.StarsText(stars): string               -- « ★★☆ » (3 au plus)
+--   RarityRevealRules.DuplicateNote(info, strings): string   -- « +1 étoile · +12 éclats », 3e étoile, déjà 3 étoiles
+--   RarityRevealRules.NameVisible(plan, t): boolean          -- objet secret : « ??? » jusqu'à nameAt
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -38,6 +46,14 @@ export type Options = {
 	reduceFlashes: boolean?, -- Confort : aucun éclair, particules divisées par deux
 	reduceShake: boolean?, -- Confort : aucune secousse d'écran
 	short: boolean?, -- « Cinématiques courtes » (D12) : temps forts raccourcis de 40 %, jamais sous 2 s
+}
+
+export type Variant = "Frost" | "DiamondFrost"
+
+-- Ce qui change la mise en scène en plus de la rareté (fourni par l'appelant, résultat du serveur).
+export type Extras = {
+	variant: string?, -- "Frost" (givré) | "DiamondFrost" (diamant givré, dès Légendaire) ; autre : ignoré
+	secret: boolean?, -- objet secret : nom caché jusqu'après l'éclatement
 }
 
 export type Plan = {
@@ -72,6 +88,13 @@ export type Plan = {
 	riseSound: string?, -- montée sonore pendant l'anticipation (palier Épique), clé FeedbackSounds
 	extraSound: string?, -- couche de son finale (Mythique et plus)
 	haptic: { Pulse },
+	-- Carte v2 : versions givrées et objet secret (0 / false / nil pour un objet ordinaire : plan inchangé).
+	frost: number, -- 0 = ordinaire, 1 = givré, 2 = diamant givré
+	frostParticles: number, -- cristaux de givre (ou éclats de diamant) en plus à l'éclatement
+	twinkle: boolean, -- diamant givré : scintillement de la carte pendant la révélation (pas si mouvement réduit)
+	variantSound: string?, -- clé FeedbackSounds jouée juste après le son de la rareté
+	secret: boolean,
+	nameAt: number, -- s : instant où le nom de l'objet apparaît (objet secret : après l'éclatement)
 }
 
 -- ===== Lecture de la Config =====
@@ -299,6 +322,39 @@ local LIMITED_ROW: Row = {
 	haptic = { pulse("Large", 0.5, 80, 60), pulse("Small", 0.7, 60, 60), pulse("Large", 0.85, 200) },
 }
 
+-- Versions givrées (DEC-097 point 13) : en plus de la rareté ; le diamant givré n'existe qu'à partir de Légendaire.
+type VariantRow = {
+	frost: number,
+	extra: number, -- s de plus (avant « Cinématiques courtes »)
+	particles: number,
+	flash: number, -- éclair ajouté (borné à 0,8)
+	twinkle: boolean,
+	sound: string,
+	pulse: Pulse,
+}
+local VARIANTS: { [string]: VariantRow } = {
+	Frost = {
+		frost = 1,
+		extra = 0.8,
+		particles = 24,
+		flash = 0,
+		twinkle = false,
+		sound = "RevealFrost",
+		pulse = pulse("Small", 0.5, 80),
+	},
+	DiamondFrost = {
+		frost = 2,
+		extra = 1.6,
+		particles = 60,
+		flash = 0.15,
+		twinkle = true,
+		sound = "RevealDiamond",
+		pulse = pulse("Large", 0.9, 220),
+	},
+}
+local DIAMOND_MIN_RANK = 4 -- Légendaire
+local SECRET_NAME_DELAY = 0.6 -- s après l'éclatement
+
 local SKIP_AFTER = 0.35 -- s : l'appui qui a ouvert le coffre ne passe pas la révélation
 local SHORT_FACTOR = 0.6 -- Cinématiques courtes (D12)
 local MIN_SHORT = 2.0
@@ -353,7 +409,17 @@ end
 
 -- ===== Plan =====
 
-function RarityRevealRules.Plan(id: any, options: Options?): Plan
+-- Version givrée retenue pour une rareté : nil si inconnue ; diamant givré sous Légendaire ramené à givré.
+function RarityRevealRules.Variant(id: any, variant: any): Variant?
+	if variant == "Frost" then
+		return "Frost"
+	elseif variant == "DiamondFrost" then
+		return if RarityRevealRules.Rank(id) >= DIAMOND_MIN_RANK then "DiamondFrost" else "Frost"
+	end
+	return nil
+end
+
+function RarityRevealRules.Plan(id: any, options: Options?, extras: Extras?): Plan
 	local known = typeof(id) == "string" and SPECS[id] ~= nil
 	local rarity = if known then id :: string else ORDER[1]
 	local limited = rarity == LIMITED
@@ -377,6 +443,23 @@ function RarityRevealRules.Plan(id: any, options: Options?): Plan
 		burst = burst * SHORT_FACTOR
 	end
 	local haptic: { Pulse } = table.clone(row.haptic)
+	local e: Extras = extras or {}
+	local variant = RarityRevealRules.Variant(rarity, e.variant)
+	local vrow = if variant then VARIANTS[variant] else nil
+	local frostParticles = 0
+	local flashBonus = 0
+	if vrow then
+		duration += if o.short == true then vrow.extra * SHORT_FACTOR else vrow.extra
+		frostParticles = vrow.particles
+		if visual == "Off" then
+			frostParticles = 0
+		elseif visual == "Reduced" or o.reduceFlashes == true then
+			frostParticles = math.floor(frostParticles / 2)
+		end
+		flashBonus = vrow.flash
+		table.insert(haptic, vrow.pulse)
+	end
+	local secret = e.secret == true
 	local plan: Plan = {
 		rarity = rarity,
 		rank = rank,
@@ -394,7 +477,7 @@ function RarityRevealRules.Plan(id: any, options: Options?): Plan
 		beam = row.beam and visual ~= "Off",
 		rays = if visual == "Off" then 0 else row.rays,
 		raySpeed = if still then 0 else row.raySpeed,
-		flash = if o.reduceFlashes == true or visual ~= "Full" then 0 else row.flash,
+		flash = if o.reduceFlashes == true or visual ~= "Full" then 0 else math.min(0.8, row.flash + flashBonus),
 		screenShake = if still or o.reduceShake == true then 0 else row.screenShake,
 		veil = row.veil,
 		tint = row.tint,
@@ -409,8 +492,116 @@ function RarityRevealRules.Plan(id: any, options: Options?): Plan
 		riseSound = row.riseSound,
 		extraSound = row.extraSound,
 		haptic = haptic,
+		frost = if vrow then vrow.frost else 0,
+		frostParticles = frostParticles,
+		twinkle = vrow ~= nil and vrow.twinkle and not still and visual ~= "Off",
+		variantSound = if vrow then vrow.sound else nil,
+		secret = secret,
+		nameAt = if secret then build + burst + SECRET_NAME_DELAY else build,
 	}
 	return plan
+end
+
+-- Objet secret : le nom (et l'image) restent cachés jusqu'à `nameAt` ; ordinaire : visible dès l'éclatement.
+function RarityRevealRules.NameVisible(plan: Plan, t: number): boolean
+	return t == t and t >= plan.nameAt
+end
+
+-- ===== Carte v2 : boutons selon le genre de l'objet (point 17) =====
+
+export type Action = "Place" | "Equip" | "Bag"
+
+-- Genre -> action. Liste ouverte : les catégories de Types/Chest.CatalogCategory et celles prévues par la liste v6
+-- (compagnons, monuments, émotes et titres, objets secrets). Façade et enseigne : « Poser » (à confirmer).
+local ACTION_BY_CATEGORY: { [string]: Action } = {
+	Decor = "Place",
+	Monument = "Place",
+	Facade = "Place",
+	Sign = "Place",
+	Outfit = "Equip",
+	Ride = "Equip",
+	Companion = "Equip",
+	Effect = "Equip",
+	Emote = "Equip",
+	Title = "Equip",
+	Gadget = "Bag",
+	Secret = "Bag",
+}
+
+function RarityRevealRules.ActionFor(category: any, explicit: any): Action?
+	if explicit == "Place" or explicit == "Equip" or explicit == "Bag" then
+		return explicit
+	end
+	return if typeof(category) == "string" then ACTION_BY_CATEGORY[category] else nil
+end
+
+export type CardInfo = {
+	category: string?,
+	action: string?,
+	duplicate: boolean?,
+	canPlace: boolean?, -- ancien champ (U10) : équivaut à action = "Place"
+}
+
+export type Buttons = {
+	primary: Action?, -- bouton principal (nil : aucun)
+	secondary: "Later" | "Continue", -- « Plus tard » quand il y a un bouton principal, sinon « Super ! »
+}
+
+-- `available[action]` : l'appelant a fourni le rappel (onPlace, onEquip, onBag). Doublon : aucun bouton principal
+-- (l'objet ne prend pas de place, point 17).
+function RarityRevealRules.Buttons(card: CardInfo, available: { [string]: boolean }): Buttons
+	if card.duplicate == true then
+		return { primary = nil, secondary = "Continue" }
+	end
+	local action = RarityRevealRules.ActionFor(card.category, card.action)
+	if action == nil and card.canPlace == true then
+		action = "Place"
+	end
+	if action ~= nil and available[action] == true then
+		return { primary = action, secondary = "Later" }
+	end
+	return { primary = nil, secondary = "Continue" }
+end
+
+local MAX_STARS = 3
+
+-- Étoiles d'un objet (doublons, point 13) : « ★★☆ » ; 0 étoile : « ☆☆☆ ».
+function RarityRevealRules.StarsText(stars: any): string
+	local n = if typeof(stars) == "number" and stars == stars then math.clamp(math.floor(stars), 0, MAX_STARS) else 0
+	return string.rep("★", n) .. string.rep("☆", MAX_STARS - n)
+end
+
+export type DuplicateInfo = {
+	stars: number?, -- étoiles APRÈS ce tirage (0..3)
+	starAdded: boolean?, -- ce doublon a donné une étoile
+	shards: number?,
+}
+
+-- Ligne du doublon : « +1 étoile · +12 éclats », « 3 étoiles : effet en plus ! · +12 éclats », « Déjà 3 étoiles · … ».
+-- `strings` = Strings.Rarity. Sans étoiles connues : ancienne ligne (Duplicate).
+function RarityRevealRules.DuplicateNote(info: DuplicateInfo, strings: any): string
+	local shards = if typeof(info.shards) == "number" and info.shards == info.shards
+		then math.max(0, math.floor(info.shards))
+		else 0
+	local stars = info.stars
+	if typeof(stars) ~= "number" then
+		return (string.gsub(strings.Duplicate, "{shards}", tostring(shards)))
+	end
+	local head: string
+	if info.starAdded == true and stars >= MAX_STARS then
+		head = strings.StarsFull
+	elseif info.starAdded == true then
+		head = strings.StarGained
+	elseif stars >= MAX_STARS then
+		head = strings.StarsMax
+	else
+		head = strings.StarGained
+	end
+	if shards <= 0 then
+		return head
+	end
+	local shardText = string.gsub(strings.Shards, "{shards}", tostring(shards))
+	return `{head} · {shardText}`
 end
 
 -- Temps fort à l'instant t (secondes depuis l'ouverture) : anticipation, éclatement, révélation, puis carte finale.
@@ -450,10 +641,14 @@ function RarityRevealRules.Intensity(plan: Plan): number
 		+ (if plan.riseSound then 1 else 0)
 		+ (if plan.extraSound then 1 else 0)
 		+ pulses
+		+ plan.frost * 2
+		+ plan.frostParticles / 10
 end
 
 RarityRevealRules.MaxRank = MAX_RANK
 RarityRevealRules.LimitedRank = LIMITED_RANK
 RarityRevealRules.SkipAfter = SKIP_AFTER
+RarityRevealRules.MaxStars = MAX_STARS
+RarityRevealRules.DiamondMinRank = DIAMOND_MIN_RANK
 
 return table.freeze(RarityRevealRules)

@@ -474,6 +474,20 @@ local BOOL_VALUES = { false, true }
 
 local DEFAULTS = SettingsRules.Defaults()
 
+-- DEC-097 point 10 (ui-ux, 2026-12-09, docs/ui/SAC_ET_REVELATION.md §3) : « Les boules de neige peuvent me toucher »
+-- (Tout le monde / Amis seulement, défaut / Personne), onglet Partie. Visible seulement quand le serveur propose les
+-- boules (attribut SnowballsOn, Types/ClientContract) : drapeau Config/Features.Snowballs éteint = ligne cachée.
+local SNOWBALLS_ON_ATTRIBUTE = "SnowballsOn"
+
+local function snowballHitsRow(): RowSpec
+	local row =
+		sectionRow("social", "snowballHits", "choice", enumValues(Enums.SnowballHits), enumFormat(VALUES.SnowballHits))
+	row.visible = function(_: Settings): boolean
+		return player ~= nil and player:GetAttribute(SNOWBALLS_ON_ATTRIBUTE) == true
+	end
+	return row
+end
+
 local TABS: { TabSpec } = {
 	{
 		id = "Graphics",
@@ -682,9 +696,10 @@ local TABS: { TabSpec } = {
 					return SoloUi.IsSolo()
 				end,
 			},
+			snowballHitsRow(),
 		},
 		reset = function(): any
-			return {}
+			return { social = { snowballHits = DEFAULTS.social.snowballHits } }
 		end,
 	},
 	{

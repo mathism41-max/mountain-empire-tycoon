@@ -81,10 +81,12 @@ local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 local BeautyUi = require(script.Parent:WaitForChild("BeautyUi"))
 local PurchaseJoy = require(script.Parent:WaitForChild("PurchaseJoy"))
 local RarityReveal = require(script.Parent:WaitForChild("RarityReveal"))
+local ServerBanner = require(script.Parent:WaitForChild("ServerBanner"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local CounterPrompt = require(script.Parent:WaitForChild("CounterPrompt"))
 local DailyGift = require(script.Parent:WaitForChild("DailyGift"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local GadgetBag = require(script.Parent:WaitForChild("GadgetBag"))
 local GroomGoalRules = require(script.Parent:WaitForChild("GroomGoalRules"))
 local MarcelLine = require(script.Parent:WaitForChild("MarcelLine"))
 local Notices = require(script.Parent:WaitForChild("Notices"))
@@ -142,6 +144,7 @@ export type Deps = {
 	uiScaleChanged: any?,
 	summit: any?, -- Controllers/SummitController (grand chalet) ; absent : retrouvé par Refonte.Init
 	speed: any?, -- Controllers/SpeedController (vitesse ×2 du début) ; absent : retrouvé par Refonte.Init
+	snowball: any?, -- Controllers/SnowballController (boules de neige, DEC-097) ; absent : retrouvé par Refonte.Init
 }
 
 local player = Players.LocalPlayer
@@ -162,6 +165,9 @@ local lastPadsBought = 0
 local marcelMemory: MarcelRules.Memory? = nil -- répliques de Marcel (créée au 1er passage de la boucle)
 local summit: any? = nil -- Controllers/SummitController
 local speed: any? = nil -- Controllers/SpeedController (vitesse ×2 du début)
+local snowball: any? = nil -- Controllers/SnowballController (boules de neige, éteint tant que SnowballsOn est absent)
+local screenBusy = false -- écran plein signalé à SnowballController (SetBusy "Screen")
+local hudShown = true
 local sprintUsed = false
 local sprintTips = 0
 local sprintTipAt = -math.huge
@@ -308,7 +314,28 @@ local function refreshPrompt()
 	end
 end
 
+-- Écran plein (fenêtre de la refonte, déblocage, Paramètres) : pas de lancer de boule, et le joueur n'est pas touché
+-- (SnowballController.SetBusy("Screen"), Types/Gadget.BusyBits) ; la porte de la touche R1 suit le même état.
+local function screenOpen(): boolean
+	return RefonteKit.OpenCount() > 0
+		or RarityReveal.IsOpen()
+		or GadgetBag.IsPicking()
+		or Components.call(deps.menu, "IsOpen") == true
+end
+
+local function syncSnowballBusy()
+	if snowball == nil then
+		return
+	end
+	local open = screenOpen()
+	if open ~= screenBusy then
+		screenBusy = open
+		Components.call(snowball, "SetBusy", "Screen", open)
+	end
+end
+
 local function syncWindows()
+	syncSnowballBusy()
 	local open = RefonteKit.OpenCount() > 0
 	if open ~= windowOpen then
 		windowOpen = open
@@ -772,6 +799,12 @@ function Refonte.Init(dependencies: Deps)
 	deps = dependencies
 	summit = findController(deps.summit, "SummitController")
 	speed = findController(deps.speed, "SpeedController")
+	snowball = findController(deps.snowball, "SnowballController")
+	if snowball ~= nil and typeof((snowball :: any).SetInputGate) == "function" then
+		(snowball :: any).SetInputGate(function(): boolean
+			return not screenOpen() and not blockedCache
+		end)
+	end
 	-- Touche SpeedToggle (liée par SpeedController) : même porte que la tuile, si le contrôleur l'expose.
 	if speed ~= nil and typeof((speed :: any).SetInputGate) == "function" then
 		(speed :: any).SetInputGate(Refonte.CanToggleSpeed)
@@ -888,6 +921,39 @@ function Refonte.Init(dependencies: Deps)
 				or OfflineCard.IsOpen()
 				or Onboarding.IsOpen()
 				or modalPending()
+				or Components.call(deps.cinematic, "IsPlaying") == true
+				or Components.call(deps.menu, "IsOpen") == true
+		end,
+	})
+	-- DEC-097 points 14 à 18 (docs/ui/SAC_ET_REVELATION.md) : sac, bouton tactile « Lancer », annonces du serveur.
+	-- Éteints : le sac attend l'attribut BagOn et GadgetBag.SetSlots, le bouton attend SnowballsOn, l'annonce attend
+	-- ServerBanner.Show (Remote du Lead).
+	GadgetBag.Init({
+		input = deps.input,
+		getUiScalePreference = deps.getUiScalePreference,
+		uiScaleChanged = deps.uiScaleChanged,
+		snowball = snowball,
+		toast = function(text: string)
+			RefonteHud.Toast(text)
+		end,
+		isHidden = function(): boolean
+			return not hudShown
+				or playing
+				or blockedCache
+				or RarityReveal.IsOpen()
+				or Components.call(deps.build, "IsBuilding") == true
+				or Components.call(deps.guided, "IsOpen") == true
+		end,
+	})
+	ServerBanner.Init({
+		getUiScalePreference = deps.getUiScalePreference,
+		uiScaleChanged = deps.uiScaleChanged,
+		topBandBottom = RefonteHud.TopBandBottom,
+		isBusy = function(): boolean
+			return playing
+				or RefonteKit.OpenCount() > 0
+				or RarityReveal.IsOpen()
+				or Onboarding.IsOpen()
 				or Components.call(deps.cinematic, "IsPlaying") == true
 				or Components.call(deps.menu, "IsOpen") == true
 		end,
@@ -1065,6 +1131,7 @@ function Refonte.IsWindowOpen(): boolean
 end
 
 function Refonte.SetHudVisible(value: boolean)
+	hudShown = value
 	RefonteHud.SetVisible(value)
 	SignatureUi.SetVisible(value)
 end
