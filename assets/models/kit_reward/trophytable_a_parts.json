@@ -1,0 +1,41 @@
+{
+ "name": "MET_KitReward_TrophyTable_A",
+ "triangles": 148,
+ "parts": {
+  "MET_KitReward_TrophyTable_A_Anchor": 8,
+  "MET_KitReward_TrophyTable_A_BannerNavy": 12,
+  "MET_KitReward_TrophyTable_A_Timber": 84,
+  "MET_KitReward_TrophyTable_A_WoodLight": 44
+ },
+ "size_studio": [
+  5.04,
+  2.6,
+  2.08
+ ],
+ "markers": {
+  "Trophy_1": [
+   0.0,
+   2.6,
+   0.0
+  ],
+  "Trophy_2": [
+   1.6,
+   2.6,
+   0.0
+  ],
+  "Trophy_3": [
+   -1.6,
+   2.6,
+   0.0
+  ],
+  "Sign": [
+   0.0,
+   2.05,
+   -1.05
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,123 @@
+{
+ "MET_KitReward_Chest_Pine": {
+  "tris": 1048,
+  "parts": 11,
+  "size": [
+   3.5,
+   2.73,
+   2.7
+  ],
+  "kb": 70,
+  "role": "coffre en pin (petit coffre, planche 91)"
+ },
+ "MET_KitReward_Chest_Alpine": {
+  "tris": 1880,
+  "parts": 11,
+  "size": [
+   4.87,
+   3.25,
+   3.68
+  ],
+  "kb": 87,
+  "role": "coffre alpin (coffre moyen à renforts de fer, planche 91)"
+ },
+ "MET_KitReward_Chest_Summit": {
+  "tris": 2442,
+  "parts": 13,
+  "size": [
+   5.47,
+   4.41,
+   4.08
+  ],
+  "kb": 118,
+  "role": "coffre du sommet (grand coffre doré, planche 91)"
+ },
+ "MET_KitReward_Chest_Glow": {
+  "tris": 2774,
+  "parts": 16,
+  "size": [
+   5.87,
+   5.35,
+   4.28
+  ],
+  "kb": 134,
+  "role": "coffre de l'aurore (4e genre, DEC-091)"
+ },
+ "MET_KitReward_Podium_A": {
+  "tris": 872,
+  "parts": 6,
+  "size": [
+   19.73,
+   3.2,
+   7.9
+  ],
+  "kb": 55,
+  "role": "podium à 3 marches et chiffres dorés (planche 42)"
+ },
+ "MET_KitReward_Trophy_Gold": {
+  "tris": 724,
+  "parts": 4,
+  "size": [
+   2.76,
+   2.6,
+   1.85
+  ],
+  "kb": 49,
+  "role": "trophée d'or (planche 42)"
+ },
+ "MET_KitReward_Trophy_Silver": {
+  "tris": 724,
+  "parts": 4,
+  "size": [
+   2.34,
+   2.2,
+   1.56
+  ],
+  "kb": 49,
+  "role": "trophée d'argent"
+ },
+ "MET_KitReward_Trophy_Bronze": {
+  "tris": 724,
+  "parts": 4,
+  "size": [
+   2.02,
+   1.9,
+   1.35
+  ],
+  "kb": 49,
+  "role": "trophée de bronze"
+ },
+ "MET_KitReward_TrophyTable_A": {
+  "tris": 148,
+  "parts": 4,
+  "size": [
+   5.04,
+   2.6,
+   2.08
+  ],
+  "kb": 29,
+  "role": "table à trophées à bandeau vierge"
+ },
+ "MET_KitReward_Timer_A": {
+  "tris": 313,
+  "parts": 6,
+  "size": [
+   4.2,
+   7.82,
+   3.04
+  ],
+  "kb": 41,
+  "role": "chronomètre sur trépied, écrans vierges (planche 42)"
+ },
+ "MET_KitReward_Barrier_8": {
+  "tris": 356,
+  "parts": 3,
+  "size": [
+   8.0,
+   3.4,
+   2.0
+  ],
+  "kb": 29,
+  "role": "barrière de bois de 8 studs (planche 42)"
+ }
+}

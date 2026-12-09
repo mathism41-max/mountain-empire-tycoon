@@ -1,0 +1,26 @@
+{
+ "name": "MET_KitReward_Trophy_Gold",
+ "triangles": 724,
+ "parts": {
+  "MET_KitReward_Trophy_Gold_Anchor": 8,
+  "MET_KitReward_Trophy_Gold_Brass": 12,
+  "MET_KitReward_Trophy_Gold_Gold": 660,
+  "MET_KitReward_Trophy_Gold_Timber": 44
+ },
+ "size_studio": [
+  2.76,
+  2.6,
+  1.85
+ ],
+ "markers": {
+  "Plate": [
+   0.0,
+   0.271,
+   -0.65
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

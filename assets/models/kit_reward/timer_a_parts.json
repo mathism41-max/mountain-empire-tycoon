@@ -1,0 +1,33 @@
+{
+ "name": "MET_KitReward_Timer_A",
+ "triangles": 313,
+ "parts": {
+  "MET_KitReward_Timer_A_Anchor": 8,
+  "MET_KitReward_Timer_A_Display": 24,
+  "MET_KitReward_Timer_A_Iron": 133,
+  "MET_KitReward_Timer_A_Rubber": 60,
+  "MET_KitReward_Timer_A_Snow": 44,
+  "MET_KitReward_Timer_A_WoodLight": 44
+ },
+ "size_studio": [
+  4.2,
+  7.82,
+  3.04
+ ],
+ "markers": {
+  "Display": [
+   0.0,
+   6.95,
+   -0.315
+  ],
+  "Display_Back": [
+   0.0,
+   6.95,
+   0.315
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}
