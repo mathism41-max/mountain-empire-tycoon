@@ -3,14 +3,16 @@
 Propriétaire : game-economy-designer. Références : docs/design/ARBRE_COMPETENCES_XP.md (v2, §2.3 et §4 bis),
 docs/design/ARBRE_ATELIER.md (§6 « Décisions de l'atelier »), docs/Decisions.md DEC-074.
 Usage : py -I -X utf8 tools/validation/economy_skilltree_feel_sim.py [-v]
-Python 3 standard, sans dépendance, déterministe, LECTURE SEULE : lit src/shared/Config/EconomyProgression.luau (arbre
-d'aujourd'hui, plafonds, boosts) et réutilise skilltree_xp_sim (niveaux et ❄), economy_upgrades_sim (pastilles achetées,
+Python 3 standard, sans dépendance, déterministe, LECTURE SEULE : lit l'arbre v1 validé FIGÉ
+(tools/validation/economy_skilltree_v1_reference.luau, copie du commit 4c98c73), src/shared/Config/EconomyProgression.luau
+(arbre v2 en jeu, plafonds, boosts) et réutilise skilltree_xp_sim (niveaux et ❄), economy_upgrades_sim (pastilles achetées,
 « recette possible » = clients servis × dépense) et economy_progression_check (lecteur de la Config).
 Version de travail de l'atelier : arbre_atelier_sim.py (dossier de travail, 2026-12-09), versée ici et complétée.
 
 Ce que le script compare (scénario central, deux façons de dépenser ses ❄) :
-- « papier »  : l'arbre validé en DEC-046 (Config actuelle, tous les chiffres comptés) ;
-- « jeu »     : la Config actuelle, en ne comptant que les chiffres qu'un service lit vraiment (relevé du 2026-12-09) ;
+- « papier »  : l'arbre v1 validé en DEC-046 (référence figée, tous les chiffres comptés) ;
+- « jeu »     : l'arbre v1 tel qu'il était en jeu, en ne comptant que les chiffres qu'un service lisait (relevé du
+                2026-12-09, avant la v2) ;
 - « atelier » : la proposition A de l'atelier (ARBRE_ATELIER §3), signatures B d'avant DEC-074 ;
 - « retenu »  : l'arbre retenu (DEC-074 : force A, petits achats A, saisonnier, Heure de pointe 60 s, Vitesse remplacée
                 par des éléments de Fête avant les skis) avec les 7 signatures B « game changer » ;
@@ -49,6 +51,8 @@ Contrôles (sortie « TOUS LES CONTRÔLES PASSENT » attendue) :
  8. Point 6 de DEC-074 : aucune Vitesse dans les maillons 1 à 9 des Fêtes ; les maillons à Vitesse (10, 11, 13) ont
     un élément de Fête tant que les skis ne sont pas débloqués.
  9. Concentré : 1re signature B entre 1 h et 2 h 30 de jeu.
+10. Config d'aujourd'hui = ce qui est mesuré : Accueil, Remontées, Services, Pistes de la Config = arbre retenu
+    (effets, règle, palier) ; Équipe, Fêtes, Réputation de la Config = v1 figée (DEC-074 point 8).
 """
 from __future__ import annotations
 
@@ -65,6 +69,7 @@ import economy_progression_check as PC  # noqa: E402
 
 VERBOSE = "-v" in sys.argv
 LUAU = os.path.join(HERE, "..", "..", "src", "shared", "Config", "EconomyProgression.luau")
+V1_REF = os.path.join(HERE, "economy_skilltree_v1_reference.luau")
 BR = ["ACC", "REM", "SER", "PIS", "EQU", "EVE", "REP"]
 LOT1 = ["ACC", "REM", "SER", "PIS"]
 POS = ["01", "02", "03", "04", "05", "06", "SA", "07", "08", "09", "10", "11", "12", "13", "14", "SB"]
@@ -72,10 +77,14 @@ P = "palier"
 
 
 # ---------------------------------------------------------------------------
-# 1. Arbre d'aujourd'hui (Config) : effets et règles lus dans le fichier Luau.
+# 1. Arbres lus dans les fichiers Luau : v1 validé (référence figée) et Config d'aujourd'hui (v2 lot 1).
 # ---------------------------------------------------------------------------
-def parse_tree():
-    src = open(LUAU, encoding="utf-8").read()
+NODE_RE = re.compile(r'^\s*k\(\{(.*?)\}(?:,\s*(?:"(\w+)"|nil))?(?:,\s*(MILESTONE|nil))?(?:,\s*\{([^}]*)\})?\)')
+
+
+def parse_tree(path):
+    """Lit les 7 branches d'un fichier Luau (Config v2 ou référence v1 figée) : effets, règle, palier, règles en plus."""
+    src = open(path, encoding="utf-8").read()
     tree = {}
     for b in BR:
         start = src.index(f'add(branch("{b}", {{')
@@ -83,16 +92,22 @@ def parse_tree():
         entries = [ln for ln in src[start:end].splitlines() if ln.strip().startswith("k(")]
         assert len(entries) == 16, (b, len(entries))
         for pos, ln in zip(POS, entries):
+            m = NODE_RE.match(ln)
+            assert m, (b, pos, ln)
             eff = {}
-            for stat, val, scope in re.findall(r'e\("(\w+)", ([\d.]+)(?:, "(\w+)")?\)', ln):
+            for stat, val, scope in re.findall(r'e\("(\w+)", ([\d.]+)(?:, "(\w+)")?\)', m.group(1)):
                 key = stat + (":" + scope if scope else "")
                 eff[key] = eff.get(key, 0) + float(val)
-            rule = re.search(r'\}, "(\w+)"\)', ln)
-            tree[f"{b}_{pos}"] = dict(eff=eff, rule=rule.group(1) if rule else None)
+            extra = re.findall(r'"(\w+)"', m.group(4) or "")
+            tree[f"{b}_{pos}"] = dict(eff=eff, rule=m.group(2), milestone=m.group(3) == "MILESTONE", rules=extra)
     return tree
 
 
-TODAY = parse_tree()
+# Référence « validé v1 » FIGÉE (DEC-046) : l'arbre v1 tel qu'il était dans la Config au commit 4c98c73, copié dans
+# tools/validation/economy_skilltree_v1_reference.luau. Depuis le commit 8e924a2 la Config est en v2 : la relire comme
+# « validé » comparerait la v2 à elle-même (constat du 2026-12-09 : faux échecs +18,2 % et +12,4 %).
+TODAY = parse_tree(V1_REF)  # arbre v1 validé (DEC-046), figé
+CONFIG = parse_tree(LUAU)  # arbre de la Config d'aujourd'hui (v2 lot 1 depuis 8e924a2)
 # Chiffres réellement lus par un service (relevé du 2026-12-09 : VisitorService, CrewService, BoostService,
 # UpgradeService, GroomerService ; SkillTreeRules.CounterPatienceBonus ; règle NeverLeaves). Le reste : sans effet.
 WIRED = {"Arrivals", "Arrivals:NoDayCycle", "StaffSpeed", "StaffSpeed:Tickets", "CounterPatience",
@@ -475,6 +490,14 @@ def power_tree(lines, nn, t, side, tr):
                 queue_sales=tr.get("QueueSales", 0), poly_offers=tr.get("PolyOffers", 0))
 
 
+# Chance de commander au serveur dans une file (SER_SB). None = la part de la buvette (spec §2.3 bis : « même chance
+# qu'à la buvette » = comptoir 40 + poêle 5 + pastilles Terrasse + arbre BarShare, bornée à 100) ; un nombre = chance
+# fixe (sensibilité : 0,30 = première interprétation du Lead, qui recompte queue_wait_share).
+# queue_wait_share (0,30) = part des skieurs servis qui attendent plus de 20 s : hypothèse du MODÈLE, que le serveur
+# mesure pour de vrai (attente réelle de chaque skieur) ; ce n'est pas une chance.
+QUEUE_CHANCE_OVERRIDE = None
+
+
 def implied_one(pw, a0, base, arr_factor=1.0, lift_factor=1.0):
     lifts = pw["lifts"] * lift_factor
     arr = pw["arrivals"] * a0 * arr_factor + pw["bus"]
@@ -489,7 +512,8 @@ def implied_one(pw, a0, base, arr_factor=1.0, lift_factor=1.0):
     extra = 0.0
     if pw["queue_sales"] and lifts < min(arr, pw["counter"]):  # files des remontées : le serveur vend
         rule = SB_RULES["TerraceService"]
-        extra = min(rule["queue_sales_per_min"], served * rule["queue_wait_share"] * pw["bar_share"]) * pw["bar_price"]
+        chance = pw["bar_share"] if QUEUE_CHANCE_OVERRIDE is None else QUEUE_CHANCE_OVERRIDE
+        extra = min(rule["queue_sales_per_min"], served * rule["queue_wait_share"] * chance) * pw["bar_price"]
     return served * (base + pw["value"]) + off + extra
 
 
@@ -542,6 +566,26 @@ def static_checks(cfg, chk):
     party_before = all(any(sc == "BeforeSkis" for _, _, sc in RETAINED[i]["eff"]) for i in eve_speed)
     chk("DEC-074 point 6 : pas de Vitesse dans les maillons 1 à 9 ; élément de Fête avant les skis",
         not eve_speed_early and party_before and len(eve_speed) == 3, (eve_speed_early, eve_speed))
+    # La Config d'aujourd'hui est bien ce que le script mesure (« retenu » et « lot 1 »).
+    diff_lot1 = []
+    for i, nd in RETAINED.items():
+        if i[:3] not in LOT1:
+            continue
+        want = {}
+        for stat, val, scope in nd["eff"]:
+            key = stat + (":" + scope if scope else "")
+            want[key] = round(want.get(key, 0) + val, 6)
+        got = {k2: round(v, 6) for k2, v in CONFIG[i]["eff"].items()}
+        if got != want or CONFIG[i]["rule"] != nd["rule"] or CONFIG[i]["milestone"] != nd["palier"]:
+            diff_lot1.append(i)
+    chk("Config v2 : Accueil, Remontées, Services, Pistes = arbre retenu (effets, règle, palier)", not diff_lot1, diff_lot1)
+    diff_rest = [i for i in TODAY if i[:3] not in LOT1
+                 and (CONFIG[i]["eff"] != TODAY[i]["eff"] or CONFIG[i]["rule"] != TODAY[i]["rule"])]
+    chk("Config v2 : Équipe, Fêtes, Réputation = v1 figée (DEC-074 point 8)", not diff_rest, diff_rest)
+    v1_lot1_same = sum(1 for i in TODAY if i[:3] in LOT1 and CONFIG[i]["eff"] == TODAY[i]["eff"]
+                       and CONFIG[i]["rule"] == TODAY[i]["rule"])
+    chk("référence v1 figée différente de la Config v2 (la comparaison n'est pas v2 / v2)", v1_lot1_same < 64,
+        v1_lot1_same)
     return tot, caps
 
 
@@ -650,6 +694,26 @@ def main():
     print(f"\nSensibilité Grande Fête (Fête hors modèle) : {fetes_h} Fêtes/h × {gp['max_extra_s']} s de lanternes"
           f" = +{extra * 100:.1f} % de recette sur l'heure, dans le plafond quotidien de Fête"
           f" ({(cfg['Boosts']['Party']['DailyCapSeconds'] + caps['PartyDailyCap']) // 60} min par jour au plus).")
+
+    global QUEUE_CHANCE_OVERRIDE
+    print("\nSensibilité « Service en terrasse » : chance de commander dans une file (arbre retenu, concentré)")
+    for mark in (240, 360, 600):
+        t = mark * 60
+        nn = US.owned_at(lines, buys, t)
+        tr = totals(effs["retenu"], owned_at(tl[("retenu", "concentré")], t))
+        pw = power_tree(lines, nn, t, sc, tr)
+        vals = []
+        for ov in (None, 0.30):
+            QUEUE_CHANCE_OVERRIDE = ov
+            vals.append(implied(pw, a0, base, tr))
+        QUEUE_CHANCE_OVERRIDE = None
+        print(f"  {US.mmss(t)} : part de la buvette ({pw['bar_share'] * 100:.0f} %) contre chance fixe de 30 % :"
+              f" recette {(vals[0] / vals[1] - 1) * 100:+.2f} % (0 tant que les remontées ne limitent pas)")
+    rule = SB_RULES["TerraceService"]
+    for served in (20, 40, 80, 150):
+        q = [min(rule["queue_sales_per_min"], served * rule["queue_wait_share"] * c) for c in (0.98, 0.45, 0.30)]
+        print(f"  remontées saturées, {served} skieurs servis/min : ventes dans les files/min = {q[0]:.1f} (part 98 %),"
+              f" {q[1]:.1f} (part 45 %), {q[2]:.1f} (chance fixe 30 %) ; plafond {rule['queue_sales_per_min']}")
 
     print("\nContrôles de la courbe")
     w = max(worst[("retenu", "papier", p)][0] for p in ("réparti", "concentré"))
