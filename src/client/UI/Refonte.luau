@@ -879,6 +879,18 @@ function Refonte.Init(dependencies: Deps)
 		input = deps.input,
 		getUiScalePreference = deps.getUiScalePreference,
 		uiScaleChanged = deps.uiScaleChanged,
+		-- Attend que le reste soit fermé (vu en Play le 2026-12-09 : s'ouvrait par-dessus la carte « Bon retour ») :
+		-- cinématique, fenêtres de la refonte (carte de retour, cadeau, Ma station…), carrousel, menu, fenêtre sur le
+		-- point de s'ouvrir seule.
+		isBusy = function(): boolean
+			return playing
+				or RefonteKit.OpenCount() > 0
+				or OfflineCard.IsOpen()
+				or Onboarding.IsOpen()
+				or modalPending()
+				or Components.call(deps.cinematic, "IsPlaying") == true
+				or Components.call(deps.menu, "IsOpen") == true
+		end,
 	})
 	VillageUi.Init({
 		send = send,

@@ -12,7 +12,13 @@
 -- - Temps de l'interface (os.clock), jamais celui du jeu ; « Réduire les mouvements » de Roblox, Effets visuels et
 --   Confort (UI/Feedback.VisualOptions) adoucissent le plan (RarityRevealRules.Plan) ; sons et vibrations passent par
 --   UI/Feedback (réglages Sons et Vibrations respectés, rien pendant une cinématique).
--- - Plusieurs déblocages d'affilée : file d'attente, un à la fois.
+-- - Plusieurs déblocages d'affilée : file d'attente, un à la fois. Le déblocage ATTEND que les autres fenêtres soient
+--   fermées (carte « Bon retour », carrousel, menus, cinématique : `deps.isBusy`, fourni par UI/Refonte).
+-- - Mise en page (retours Play du 2026-12-09) : scène, titre crié et boutons accrochés au CENTRE de l'écran (cadre
+--   « Center »), en colonne : titre, carte, boutons sous la carte avec une marge ; la colonne rétrécit pour tenir dans
+--   la zone sûre (fenêtre basse, Taille de l'interface 120 %), quel que soit le format (16:9, 21:9, téléphone).
+-- - Une seule instance : rien n'est construit hors du client ; un 2e exemplaire du module (barre de commande de
+--   Studio) transmet ses déblocages à celui du jeu par l'événement « PlayRequest » au lieu de construire ses écrans.
 -- - Jamais la couleur seule : nom de la rareté, losanges de rang (◆◆◆◇◇◇) et titre crié dès Légendaire.
 --
 -- API :
@@ -63,14 +69,17 @@ export type Deps = {
 	getUiScalePreference: (() -> number)?,
 	uiScaleChanged: any?,
 	isShort: (() -> boolean)?, -- réglage « Cinématiques courtes » (D12)
+	isBusy: (() -> boolean)?, -- une autre fenêtre, une cinématique ou une fenêtre sur le point de s'ouvrir : attendre
 }
 
 local DISPLAY_ORDER = 30 -- au-dessus des fenêtres (12 à 20), sous rien d'autre du jeu
-local STAGE = Vector2.new(640, 330) -- centre de la scène (référence 1280 × 720)
 local CARD_SIZE = Vector2.new(360, 400)
+-- Colonne centrée (référence 1280 × 720) : titre crié, marge, carte (agrandie selon la rareté), marge, boutons.
+local SHOUT_H, SHOUT_GAP = 80, 8
+local BUTTONS_W, BUTTONS_H, BUTTONS_GAP = 560, 56, 28
+local WAIT_STEP = 0.3 -- relecture des fenêtres ouvertes pendant l'attente (s)
+local RELAY = "PlayRequest"
 local GOLD = Color3.fromHex("F0C85A")
-
-local player = Players.LocalPlayer
 
 local RarityReveal = {}
 
@@ -78,8 +87,13 @@ type Entry = { item: Item, callbacks: Callbacks? }
 
 local deps: Deps = {}
 local built = false
+local relayTo: BindableEvent? = nil -- 2e exemplaire du module : transmet au premier
 local veilGui: ScreenGui
 local fxGui: ScreenGui
+local fxScale: UIScale
+local center: Frame
+local centerFit: UIScale
+local cardY = 0 -- centre de la carte, relatif au centre de l'écran (référence)
 local veil: Frame
 local tint: Frame
 local flash: Frame
@@ -114,6 +128,7 @@ local rainClock = 0
 local stepConnection: RBXScriptConnection? = nil
 local inputConnection: RBXScriptConnection? = nil
 local previousSelection: GuiObject? = nil
+local waiting = false
 
 -- ===== Construction (une fois) =====
 
@@ -122,6 +137,19 @@ local function gamepad(): boolean
 end
 
 local function build(playerGui: Instance)
+	local existing = playerGui:FindFirstChild("MET_RarityRevealVeil")
+	if existing then
+		local relay = existing:FindFirstChild(RELAY)
+		if relay and relay:IsA("BindableEvent") then
+			relayTo = relay :: BindableEvent -- les écrans du jeu existent déjà : on leur transmet, on n'en crée pas d'autres
+			return
+		end
+		existing:Destroy()
+		local stale = playerGui:FindFirstChild("MET_RarityReveal")
+		if stale then
+			stale:Destroy()
+		end
+	end
 	veilGui = make("ScreenGui", {
 		Name = "MET_RarityRevealVeil",
 		ResetOnSpawn = false,
@@ -172,6 +200,7 @@ local function build(playerGui: Instance)
 		deps.uiScaleChanged
 	)
 	fxGui = screen.gui
+	fxScale = screen.scale
 	local root = screen.root
 	-- Toucher ou cliquer n'importe où : passer (puis rien : la carte attend son bouton).
 	local catcher = make("TextButton", {
@@ -185,14 +214,23 @@ local function build(playerGui: Instance)
 	catcher.Activated:Connect(function()
 		RarityReveal.Skip()
 	end)
+	-- Centre de l'écran : la scène, le titre et les boutons s'y accrochent (positions relatives au centre).
+	center = make("Frame", {
+		Name = "Center",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(0, 0),
+		BackgroundTransparency = 1,
+	}, root) :: Frame
+	centerFit = make("UIScale", { Scale = 1 }, center) :: UIScale
 	stage = make("Frame", {
 		Name = "Stage",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(STAGE.X, STAGE.Y),
+		Position = UDim2.fromOffset(0, 0),
 		Size = UDim2.fromOffset(900, 900),
 		BackgroundTransparency = 1,
 		SelectionGroup = true,
-	}, root) :: Frame
+	}, center) :: Frame
 	beam = make("Frame", {
 		Name = "Beam",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -303,11 +341,11 @@ local function build(playerGui: Instance)
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 9,
 	}, 22)
-	shout = Components.label(root, {
+	shout = Components.label(center, {
 		Name = "Shout",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.fromOffset(STAGE.X, STAGE.Y - CARD_SIZE.Y / 2 - 8),
-		Size = UDim2.fromOffset(900, 80),
+		Position = UDim2.fromOffset(0, -CARD_SIZE.Y / 2 - SHOUT_GAP),
+		Size = UDim2.fromOffset(900, SHOUT_H),
 		FontFace = F.Hand,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextStrokeColor3 = K.LeatherDark,
@@ -330,13 +368,13 @@ local function build(playerGui: Instance)
 	buttons = make("Frame", {
 		Name = "Buttons",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromOffset(STAGE.X, STAGE.Y + CARD_SIZE.Y / 2 + 18),
-		Size = UDim2.fromOffset(560, 56),
+		Position = UDim2.fromOffset(0, CARD_SIZE.Y / 2 + BUTTONS_GAP),
+		Size = UDim2.fromOffset(BUTTONS_W, BUTTONS_H),
 		BackgroundTransparency = 1,
 		Visible = false,
 		SelectionGroup = true,
 		ZIndex = 14,
-	}, root) :: Frame
+	}, center) :: Frame
 	make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,
@@ -372,7 +410,41 @@ local function build(playerGui: Instance)
 		end
 	end)
 	fxGui.Enabled = false
+	-- Relais : un autre exemplaire du module (barre de commande) passe par ici au lieu de construire ses écrans.
+	local relay = make("BindableEvent", { Name = RELAY }, veilGui) :: BindableEvent
+	relay.Event:Connect(function(item: any)
+		if typeof(item) == "table" then
+			RarityReveal.Play(item)
+		end
+	end)
 	built = true
+end
+
+-- Colonne centrée : titre au-dessus de la carte, boutons dessous avec une marge (la carte grandit avec la rareté) ;
+-- la colonne rétrécit si la zone sûre est trop basse ou trop étroite (jamais de chevauchement ni de coupure).
+local function layout()
+	if not built then
+		return
+	end
+	local p = plan
+	local cardScaleValue = if p then p.itemScale else 1
+	local half = CARD_SIZE.Y / 2 * cardScaleValue
+	local total = SHOUT_H + SHOUT_GAP + 2 * half + BUTTONS_GAP + BUTTONS_H
+	cardY = -total / 2 + SHOUT_H + SHOUT_GAP + half
+	stage.Position = UDim2.fromOffset(0, cardY)
+	shout.Position = UDim2.fromOffset(0, cardY - half - SHOUT_GAP)
+	buttons.Position = UDim2.fromOffset(0, cardY + half + BUTTONS_GAP)
+	local screenSize = fxGui.AbsoluteSize
+	local uiScale = math.max(fxScale.Scale, 0.01)
+	local fit = 1
+	if screenSize.X > 0 and screenSize.Y > 0 then
+		local sizes = CarnetTheme.Sizes
+		local availH = screenSize.Y / uiScale - 2 * sizes.SafeY
+		local availW = screenSize.X / uiScale - 2 * sizes.SafeX
+		local width = math.max(BUTTONS_W, CARD_SIZE.X * cardScaleValue)
+		fit = math.clamp(math.min(1, availH / total, availW / width), 0.4, 1)
+	end
+	centerFit.Scale = fit
 end
 
 -- ===== Effets =====
@@ -593,12 +665,10 @@ local function step()
 		if p.screenShake > 0 and phase == "Burst" then
 			local left = 1 - (t - p.build) / math.max(0.01, p.burst)
 			local amount = p.screenShake * math.max(0, left)
-			stage.Position = UDim2.fromOffset(
-				STAGE.X + math.random(-100, 100) / 100 * amount,
-				STAGE.Y + math.random(-100, 100) / 100 * amount
-			)
+			stage.Position =
+				UDim2.fromOffset(math.random(-100, 100) / 100 * amount, cardY + math.random(-100, 100) / 100 * amount)
 		else
-			stage.Position = UDim2.fromOffset(STAGE.X, STAGE.Y)
+			stage.Position = UDim2.fromOffset(0, cardY)
 		end
 		if p.raySpeed > 0 then
 			rays.Rotation = (t * p.raySpeed) % 360
@@ -692,7 +762,7 @@ local function start(entry: Entry)
 	shout.Visible = false
 	shout.Text = (R.Shout :: any)[p.rarity] or ""
 	shout.TextSize = p.titleSize + 8
-	stage.Position = UDim2.fromOffset(STAGE.X, STAGE.Y)
+	layout()
 	itemHolder.Rotation = 0
 	itemHolder.Position = UDim2.new(0.5, 0, 0, 24)
 	setItem(entry.item)
@@ -713,29 +783,18 @@ local function start(entry: Entry)
 	end
 end
 
-function RarityReveal.Init(dependencies: Deps)
-	deps = dependencies
-	if built then
-		return
+local function busy(): boolean
+	local check = deps.isBusy
+	if check == nil then
+		return false
 	end
-	local playerGui = player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui")
-	build(playerGui)
+	local ok, value = pcall(check)
+	return ok and value == true
 end
 
-function RarityReveal.Play(item: Item, callbacks: Callbacks?)
-	if typeof(item) ~= "table" or typeof(item.name) ~= "string" then
-		return
-	end
-	if not built then
-		RarityReveal.Init(deps)
-	end
-	local entry: Entry = { item = item, callbacks = callbacks }
-	if current ~= nil then
-		table.insert(queue, entry)
-		return
-	end
-	previousSelection = GuiService.SelectedObject
+local function openSession()
 	if stepConnection == nil then
+		previousSelection = GuiService.SelectedObject
 		stepConnection = RunService.RenderStepped:Connect(function()
 			local ok, err = pcall(step)
 			if not ok then
@@ -747,7 +806,91 @@ function RarityReveal.Play(item: Item, callbacks: Callbacks?)
 	if inputConnection == nil then
 		inputConnection = UserInputService.InputBegan:Connect(onInput)
 	end
+end
+
+local function closeSession()
+	veilGui.Enabled = false
+	fxGui.Enabled = false
+	if stepConnection then
+		stepConnection:Disconnect()
+		stepConnection = nil
+	end
+	if inputConnection then
+		inputConnection:Disconnect()
+		inputConnection = nil
+	end
+	local selected = GuiService.SelectedObject
+	if selected == nil or selected:IsDescendantOf(fxGui) then
+		GuiService.SelectedObject = if previousSelection and previousSelection.Parent then previousSelection else nil
+	end
+	previousSelection = nil
+end
+
+-- Lance le prochain déblocage de la file dès que plus rien d'autre n'est ouvert (relu toutes les 0,3 s).
+local function pump()
+	if current ~= nil or #queue == 0 then
+		return
+	end
+	if busy() then
+		if not waiting then
+			waiting = true
+			task.delay(WAIT_STEP, function()
+				waiting = false
+				pump()
+			end)
+		end
+		return
+	end
+	local entry = table.remove(queue, 1) :: Entry
+	openSession()
 	start(entry)
+end
+
+function RarityReveal.Init(dependencies: Deps)
+	deps = dependencies
+	if built or relayTo ~= nil then
+		return
+	end
+	-- Jamais hors du client (barre de commande côté serveur, Studio en édition) : pas d'écrans en double.
+	local localPlayer = Players.LocalPlayer
+	if not RunService:IsClient() or localPlayer == nil then
+		return
+	end
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui") or localPlayer:WaitForChild("PlayerGui")
+	build(playerGui)
+	if built then
+		fxGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+		fxScale:GetPropertyChangedSignal("Scale"):Connect(layout)
+		layout()
+	end
+end
+
+function RarityReveal.Play(item: Item, callbacks: Callbacks?)
+	if typeof(item) ~= "table" or typeof(item.name) ~= "string" then
+		return
+	end
+	if not built and relayTo == nil then
+		RarityReveal.Init(deps)
+	end
+	local relay = relayTo
+	if relay then
+		-- Les rappels (fonctions) ne traversent pas un BindableEvent entre deux exemplaires : objet seulement.
+		relay:Fire({
+			rarity = item.rarity,
+			name = item.name,
+			icon = item.icon,
+			image = item.image,
+			duplicate = item.duplicate,
+			shards = item.shards,
+			pity = item.pity,
+		})
+		return
+	end
+	if not built then
+		return
+	end
+	table.insert(queue, { item = item, callbacks = callbacks })
+	pump()
 end
 
 -- Saute à la carte finale (sons de la rareté joués s'ils ne l'ont pas encore été).
@@ -777,28 +920,14 @@ function RarityReveal.Close(advance: boolean?)
 	current = nil
 	plan = nil
 	clearFx()
-	if advance == true and #queue > 0 then
-		local nextEntry = table.remove(queue, 1) :: Entry
-		start(nextEntry)
+	if advance == true and #queue > 0 and not busy() then
+		start(table.remove(queue, 1) :: Entry)
 	else
-		table.clear(queue)
-		veilGui.Enabled = false
-		fxGui.Enabled = false
-		if stepConnection then
-			stepConnection:Disconnect()
-			stepConnection = nil
+		if advance ~= true then
+			table.clear(queue)
 		end
-		if inputConnection then
-			inputConnection:Disconnect()
-			inputConnection = nil
-		end
-		local selected = GuiService.SelectedObject
-		if selected == nil or selected:IsDescendantOf(fxGui) then
-			GuiService.SelectedObject = if previousSelection and previousSelection.Parent
-				then previousSelection
-				else nil
-		end
-		previousSelection = nil
+		closeSession()
+		pump() -- file gardée : reprend quand les autres fenêtres sont fermées
 	end
 	local callback = if entry.callbacks then entry.callbacks.onClosed else nil
 	if callback then

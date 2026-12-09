@@ -90,4 +90,5 @@ Déjà initialisé par `UI/Refonte` ; plusieurs déblocages d'affilée passent e
 2. Manette : Croix passe, Croix ferme ; Rond passe puis ferme ; après la fermeture, la sélection revient où elle était.
 3. Réduire les mouvements, Effets visuels Désactivés, Confort : §3.
 4. Deux appels d'affilée : le second attend la fermeture du premier.
-5. Lisibilité à 2-3 m : nom de la rareté sur le ruban, losanges, titre crié ; texte jamais coupé à 80 / 100 / 120 % de Taille de l'interface.
+5. Corrigé après le Play du 2026-12-09 (fenêtre 1734 × 514) : colonne centrée sur l'écran (titre, carte, boutons 28 px sous la carte agrandie), réduite pour tenir dans la zone sûre ; un seul couple d'écrans (un 2e exemplaire du module, barre de commande, transmet au premier par « PlayRequest », rien n'est construit côté serveur) ; attente des autres fenêtres (carte « Bon retour », carrousel, cadeau, Ma station, menu, cinématique). À revérifier : 16:9, 21:9, fenêtre basse, téléphone portrait ; ouvrir pendant la carte « Bon retour » : le déblocage part après sa fermeture.
+6. Lisibilité à 2-3 m : nom de la rareté sur le ruban, losanges, titre crié ; texte jamais coupé à 80 / 100 / 120 % de Taille de l'interface.
