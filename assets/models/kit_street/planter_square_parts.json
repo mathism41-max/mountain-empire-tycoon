@@ -1,0 +1,23 @@
+{
+ "name": "MET_KitStreet_Planter_Square",
+ "triangles": 584,
+ "parts": {
+  "MET_KitStreet_Planter_Square_Anchor": 8,
+  "MET_KitStreet_Planter_Square_Berry": 100,
+  "MET_KitStreet_Planter_Square_Fir": 42,
+  "MET_KitStreet_Planter_Square_Iron": 216,
+  "MET_KitStreet_Planter_Square_Snow": 74,
+  "MET_KitStreet_Planter_Square_Timber": 12,
+  "MET_KitStreet_Planter_Square_WoodLight": 132
+ },
+ "size_studio": [
+  2.92,
+  3.8,
+  3.01
+ ],
+ "markers": {},
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

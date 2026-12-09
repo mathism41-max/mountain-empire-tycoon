@@ -1,0 +1,32 @@
+{
+ "name": "MET_KitStreet_WoodShed_A",
+ "triangles": 1184,
+ "parts": {
+  "MET_KitStreet_WoodShed_A_Anchor": 8,
+  "MET_KitStreet_WoodShed_A_Bark": 568,
+  "MET_KitStreet_WoodShed_A_EndGrain": 184,
+  "MET_KitStreet_WoodShed_A_Iron": 12,
+  "MET_KitStreet_WoodShed_A_Snow": 44,
+  "MET_KitStreet_WoodShed_A_SnowShade": 116,
+  "MET_KitStreet_WoodShed_A_Timber": 168,
+  "MET_KitStreet_WoodShed_A_WoodDark": 24,
+  "MET_KitStreet_WoodShed_A_WoodLight": 60
+ },
+ "size_studio": [
+  14.45,
+  8.36,
+  8.4
+ ],
+ "markers": {
+  "Axe": [
+   5.5,
+   1.6,
+   -2.05
+  ]
+ },
+ "colliders": [
+  "Body",
+  "Block"
+ ],
+ "date": "2026-12-09"
+}

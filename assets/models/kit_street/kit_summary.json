@@ -1,0 +1,211 @@
+{
+ "MET_KitStreet_Lamp_Classic": {
+  "tris": 728,
+  "parts": 7,
+  "size": [
+   5.41,
+   12.87,
+   2.44
+  ],
+  "kb": 58,
+  "role": "lampadaire classique à bannière (planche 17, modèle 1)"
+ },
+ "MET_KitStreet_Lamp_Double": {
+  "tris": 1460,
+  "parts": 7,
+  "size": [
+   6.64,
+   13.45,
+   2.84
+  ],
+  "kb": 80,
+  "role": "lampadaire à double lanterne (planche 17, modèle 2)"
+ },
+ "MET_KitStreet_Lamp_Alpine": {
+  "tris": 826,
+  "parts": 8,
+  "size": [
+   7.32,
+   11.3,
+   2.64
+  ],
+  "kb": 65,
+  "role": "lampadaire alpin à potence (planche 17, modèle 3)"
+ },
+ "MET_KitStreet_Lamp_Low": {
+  "tris": 356,
+  "parts": 6,
+  "size": [
+   1.2,
+   5.71,
+   1.2
+  ],
+  "kb": 43,
+  "role": "lampadaire bas de chemin (planche 51)"
+ },
+ "MET_KitStreet_Planter_Long": {
+  "tris": 972,
+  "parts": 8,
+  "size": [
+   6.12,
+   3.73,
+   2.81
+  ],
+  "kb": 68,
+  "role": "bac à fleurs long, plaque vierge (planche 18)"
+ },
+ "MET_KitStreet_Planter_Square": {
+  "tris": 584,
+  "parts": 7,
+  "size": [
+   2.92,
+   3.8,
+   3.01
+  ],
+  "kb": 51,
+  "role": "bac à fleurs carré (planche 18)"
+ },
+ "MET_KitStreet_Bench_Cast": {
+  "tris": 1274,
+  "parts": 4,
+  "size": [
+   7.0,
+   3.72,
+   2.53
+  ],
+  "kb": 62,
+  "role": "banc à joues de fonte (planche 18)"
+ },
+ "MET_KitStreet_Bin_Wood": {
+  "tris": 428,
+  "parts": 4,
+  "size": [
+   2.08,
+   3.26,
+   2.08
+  ],
+  "kb": 35,
+  "role": "poubelle en douelles (planche 18)"
+ },
+ "MET_KitStreet_Path_Straight_8": {
+  "tris": 444,
+  "parts": 3,
+  "size": [
+   8.0,
+   0.45,
+   7.99
+  ],
+  "kb": 32,
+  "role": "dalle de chemin enneigée 8 × 8 (planche 51)"
+ },
+ "MET_KitStreet_Path_Paved_8": {
+  "tris": 520,
+  "parts": 4,
+  "size": [
+   8.0,
+   0.45,
+   7.99
+  ],
+  "kb": 37,
+  "role": "dalle pavée dégagée 8 × 8 (planches 17, 77, 82)"
+ },
+ "MET_KitStreet_Path_Curve_8": {
+  "tris": 388,
+  "parts": 3,
+  "size": [
+   12.0,
+   0.45,
+   12.0
+  ],
+  "kb": 32,
+  "role": "dalle de virage 12 × 12 (planche 51)"
+ },
+ "MET_KitStreet_Path_Cross_8": {
+  "tris": 980,
+  "parts": 3,
+  "size": [
+   15.99,
+   0.5,
+   15.99
+  ],
+  "kb": 42,
+  "role": "croisement 16 × 16 (planche 51)"
+ },
+ "MET_KitStreet_Curb_Snow_8": {
+  "tris": 120,
+  "parts": 4,
+  "size": [
+   7.99,
+   1.05,
+   1.23
+  ],
+  "kb": 28,
+  "role": "bordure de neige, module 8 (planche 51)"
+ },
+ "MET_KitStreet_Wall_Stone_8": {
+  "tris": 172,
+  "parts": 5,
+  "size": [
+   7.99,
+   2.6,
+   2.32
+  ],
+  "kb": 34,
+  "role": "muret de pierre, module 8 (planche 51)"
+ },
+ "MET_KitStreet_Steps_Stone_5": {
+  "tris": 720,
+  "parts": 4,
+  "size": [
+   8.2,
+   6.11,
+   21.63
+  ],
+  "kb": 44,
+  "role": "escalier de pierre de 5 marches (planche 51)"
+ },
+ "MET_KitStreet_Bridge_Stone": {
+  "tris": 4356,
+  "parts": 7,
+  "size": [
+   44.04,
+   14.74,
+   10.3
+  ],
+  "kb": 146,
+  "role": "pont de pierre à lanternes (planche 82)"
+ },
+ "MET_KitStreet_Torrent_16": {
+  "tris": 786,
+  "parts": 6,
+  "size": [
+   24.0,
+   5.0,
+   15.99
+  ],
+  "kb": 58,
+  "role": "torrent gelé, module 16 (planche 82)"
+ },
+ "MET_KitStreet_Mailbox_A": {
+  "tris": 416,
+  "parts": 7,
+  "size": [
+   1.91,
+   5.69,
+   2.53
+  ],
+  "kb": 48,
+  "role": "boîte aux lettres, numéro vierge (planche 81)"
+ },
+ "MET_KitStreet_WoodShed_A": {
+  "tris": 1184,
+  "parts": 9,
+  "size": [
+   14.45,
+   8.36,
+   8.4
+  ],
+  "kb": 82,
+  "role": "bûcher ouvert, bois empilé, billot (planche 81)"
+ }
+}

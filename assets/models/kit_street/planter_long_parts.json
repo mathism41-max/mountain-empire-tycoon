@@ -1,0 +1,30 @@
+{
+ "name": "MET_KitStreet_Planter_Long",
+ "triangles": 972,
+ "parts": {
+  "MET_KitStreet_Planter_Long_Anchor": 8,
+  "MET_KitStreet_Planter_Long_Berry": 300,
+  "MET_KitStreet_Planter_Long_Fir": 126,
+  "MET_KitStreet_Planter_Long_Iron": 216,
+  "MET_KitStreet_Planter_Long_Sign_WoodDark": 44,
+  "MET_KitStreet_Planter_Long_Snow": 134,
+  "MET_KitStreet_Planter_Long_Timber": 12,
+  "MET_KitStreet_Planter_Long_WoodLight": 132
+ },
+ "size_studio": [
+  6.12,
+  3.73,
+  2.81
+ ],
+ "markers": {
+  "Sign": [
+   0.0,
+   1.05,
+   -1.41
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

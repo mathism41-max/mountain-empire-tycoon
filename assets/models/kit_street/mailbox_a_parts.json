@@ -1,0 +1,35 @@
+{
+ "name": "MET_KitStreet_Mailbox_A",
+ "triangles": 416,
+ "parts": {
+  "MET_KitStreet_Mailbox_A_Anchor": 8,
+  "MET_KitStreet_Mailbox_A_Iron": 72,
+  "MET_KitStreet_Mailbox_A_Sign_WoodDark": 12,
+  "MET_KitStreet_Mailbox_A_Snow": 160,
+  "MET_KitStreet_Mailbox_A_Timber": 24,
+  "MET_KitStreet_Mailbox_A_WoodDark": 88,
+  "MET_KitStreet_Mailbox_A_WoodLight": 52
+ },
+ "size_studio": [
+  1.91,
+  5.69,
+  2.53
+ ],
+ "markers": {
+  "Sign": [
+   0.0,
+   3.83,
+   -1.02
+  ],
+  "Mail": [
+   0.0,
+   4.3,
+   -1.05
+  ]
+ },
+ "colliders": [
+  "Body_1",
+  "Body_2"
+ ],
+ "date": "2026-12-09"
+}

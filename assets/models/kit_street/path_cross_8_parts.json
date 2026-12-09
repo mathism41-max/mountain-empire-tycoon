@@ -1,0 +1,41 @@
+{
+ "name": "MET_KitStreet_Path_Cross_8",
+ "triangles": 980,
+ "parts": {
+  "MET_KitStreet_Path_Cross_8_Anchor": 8,
+  "MET_KitStreet_Path_Cross_8_Snow": 44,
+  "MET_KitStreet_Path_Cross_8_Stone": 928
+ },
+ "size_studio": [
+  15.99,
+  0.5,
+  15.99
+ ],
+ "markers": {
+  "Snap_F": [
+   0.0,
+   0.0,
+   -8.0
+  ],
+  "Snap_B": [
+   0.0,
+   0.0,
+   8.0
+  ],
+  "Snap_R": [
+   8.0,
+   0.0,
+   0.0
+  ],
+  "Snap_L": [
+   -8.0,
+   0.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Body_X",
+  "Body_Y"
+ ],
+ "date": "2026-12-09"
+}

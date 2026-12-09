@@ -1,0 +1,37 @@
+{
+ "name": "MET_KitStreet_Steps_Stone_5",
+ "triangles": 720,
+ "parts": {
+  "MET_KitStreet_Steps_Stone_5_Anchor": 8,
+  "MET_KitStreet_Steps_Stone_5_Concrete": 332,
+  "MET_KitStreet_Steps_Stone_5_Snow": 288,
+  "MET_KitStreet_Steps_Stone_5_Stone": 92
+ },
+ "size_studio": [
+  8.2,
+  6.11,
+  21.63
+ ],
+ "markers": {
+  "Top": [
+   0.0,
+   5.0,
+   -1.0
+  ],
+  "Bottom": [
+   0.0,
+   0.0,
+   -11.0
+  ]
+ },
+ "colliders": [
+  "Step_1",
+  "Step_2",
+  "Step_3",
+  "Step_4",
+  "Step_5",
+  "Cheek_L",
+  "Cheek_R"
+ ],
+ "date": "2026-12-09"
+}

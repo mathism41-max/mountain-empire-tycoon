@@ -1,0 +1,31 @@
+{
+ "name": "MET_KitStreet_Curb_Snow_8",
+ "triangles": 120,
+ "parts": {
+  "MET_KitStreet_Curb_Snow_8_Anchor": 8,
+  "MET_KitStreet_Curb_Snow_8_Snow": 44,
+  "MET_KitStreet_Curb_Snow_8_SnowShade": 24,
+  "MET_KitStreet_Curb_Snow_8_Stone": 44
+ },
+ "size_studio": [
+  7.99,
+  1.05,
+  1.23
+ ],
+ "markers": {
+  "Snap_L": [
+   -4.0,
+   0.0,
+   0.0
+  ],
+  "Snap_R": [
+   4.0,
+   0.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

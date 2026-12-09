@@ -1,0 +1,89 @@
+{
+ "name": "MET_KitStreet_Bridge_Stone",
+ "triangles": 4356,
+ "parts": {
+  "MET_KitStreet_Bridge_Stone_Anchor": 8,
+  "MET_KitStreet_Bridge_Stone_Concrete": 960,
+  "MET_KitStreet_Bridge_Stone_Iron": 736,
+  "MET_KitStreet_Bridge_Stone_Light": 80,
+  "MET_KitStreet_Bridge_Stone_Snow": 976,
+  "MET_KitStreet_Bridge_Stone_SnowShade": 352,
+  "MET_KitStreet_Bridge_Stone_Stone": 1244
+ },
+ "size_studio": [
+  44.04,
+  14.74,
+  10.3
+ ],
+ "markers": {
+  "Light_1": [
+   -13.6,
+   12.983,
+   4.35
+  ],
+  "Light_2": [
+   13.6,
+   12.983,
+   4.35
+  ],
+  "Light_3": [
+   -13.6,
+   12.983,
+   -4.35
+  ],
+  "Light_4": [
+   13.6,
+   12.983,
+   -4.35
+  ],
+  "Bank_W": [
+   -22.0,
+   5.0,
+   0.0
+  ],
+  "Bank_E": [
+   22.0,
+   5.0,
+   0.0
+  ],
+  "Crown": [
+   0.0,
+   9.0,
+   0.0
+  ],
+  "Water": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Deck_1",
+  "Deck_2",
+  "Deck_3",
+  "Deck_4",
+  "Deck_5",
+  "Deck_6",
+  "Deck_7",
+  "Deck_8",
+  "Parapet_S1",
+  "Parapet_S2",
+  "Parapet_S3",
+  "Parapet_S4",
+  "Pillar_SW",
+  "Wing_SW",
+  "Pillar_SE",
+  "Wing_SE",
+  "Parapet_N1",
+  "Parapet_N2",
+  "Parapet_N3",
+  "Parapet_N4",
+  "Pillar_NW",
+  "Wing_NW",
+  "Pillar_NE",
+  "Wing_NE",
+  "Abutment_W",
+  "Abutment_E"
+ ],
+ "date": "2026-12-09"
+}

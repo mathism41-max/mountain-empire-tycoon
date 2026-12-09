@@ -1,0 +1,40 @@
+{
+ "name": "MET_KitStreet_Lamp_Classic",
+ "triangles": 728,
+ "parts": {
+  "MET_KitStreet_Lamp_Classic_Anchor": 8,
+  "MET_KitStreet_Lamp_Classic_Concrete": 44,
+  "MET_KitStreet_Lamp_Classic_Iron": 536,
+  "MET_KitStreet_Lamp_Classic_Light": 20,
+  "MET_KitStreet_Lamp_Classic_Sign_Fabric": 12,
+  "MET_KitStreet_Lamp_Classic_Snow": 64,
+  "MET_KitStreet_Lamp_Classic_Stone": 44
+ },
+ "size_studio": [
+  5.41,
+  12.87,
+  2.44
+ ],
+ "markers": {
+  "Sign": [
+   1.45,
+   6.125,
+   -0.05
+  ],
+  "Sign_Back": [
+   1.45,
+   6.125,
+   0.05
+  ],
+  "Light": [
+   0.0,
+   11.08,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Body_1",
+  "Body_2"
+ ],
+ "date": "2026-12-09"
+}

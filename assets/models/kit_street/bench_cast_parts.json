@@ -1,0 +1,37 @@
+{
+ "name": "MET_KitStreet_Bench_Cast",
+ "triangles": 1274,
+ "parts": {
+  "MET_KitStreet_Bench_Cast_Anchor": 8,
+  "MET_KitStreet_Bench_Cast_Iron": 782,
+  "MET_KitStreet_Bench_Cast_Snow": 176,
+  "MET_KitStreet_Bench_Cast_WoodLight": 308
+ },
+ "size_studio": [
+  7.0,
+  3.72,
+  2.53
+ ],
+ "markers": {
+  "Seat_1": [
+   -1.7,
+   1.75,
+   -0.2
+  ],
+  "Seat_2": [
+   0.0,
+   1.75,
+   -0.2
+  ],
+  "Seat_3": [
+   1.7,
+   1.75,
+   -0.2
+  ]
+ },
+ "colliders": [
+  "Body_1",
+  "Body_2"
+ ],
+ "date": "2026-12-09"
+}
