@@ -38,6 +38,11 @@ Contrôles (vrais pour TOUTES les combinaisons de sites A / B) :
    décors du Réveil, gare aval) et de son propre bâtiment ; au moins 4 m de tout autre emplacement (comme les
    emplacements entre eux), de toute annexe d'un autre bâtiment (toutes combinaisons de sites) et de toute emprise du
    village ; allées des skieurs à 3 m + 1 m ; plaque du bâtiment hors de l'annexe.
+13. Chalets 2 et 3 de l'après-chalet (DEC-092, src/shared/Config/AfterChalet.luau et la boîte commune de
+   Config/AfterChaletModels) : boîte de chaque chalet, disque de glace du lac (carré englobant) et plaques d'achat
+   dans le rectangle du village et sur le palier plat à -10 m (VillageProfile, hors raccords de VillageFillet ; 3 m de
+   tolérance pour les boîtes, tout le raccord pour la glace) ; hors de la Grand-Rue, de toute emprise du village, de toute annexe de la V1
+   (tous les sites), des plaques de lotissement et des lampadaires ; les deux chalets ne se chevauchent pas.
 """
 
 import importlib.util
@@ -54,6 +59,8 @@ SIM = os.path.join(ROOT, "tools", "validation", "economy_village_sim.py")
 STRINGS = os.path.join(ROOT, "src", "client", "UI", "Strings.luau")
 ECONOMY_VILLAGE = os.path.join(ROOT, "src", "shared", "Config", "EconomyVillage.luau")
 LOOK = os.path.join(ROOT, "src", "shared", "Config", "Village.luau")
+AFTER_CHALET = os.path.join(ROOT, "src", "shared", "Config", "AfterChalet.luau")
+AFTER_CHALET_MODELS = os.path.join(ROOT, "src", "shared", "Config", "AfterChaletModels.luau")
 LANE_METERS = 1.0  # couloir des voyageurs (±2,5 studs)
 S = 2.5  # studs par mètre
 EXIT_METERS = 3
@@ -192,6 +199,91 @@ def load():
         "plaza": vector2(village, "PlazaCenter") + (number(village, "PlazaRadius"),),
         "allowed": allowed,
     }
+
+
+def to_world(x, z, rot, lx, lz):
+    """Point local (studs, repère du pivot) -> vallée (m) ; même rotation que CFrame.Angles(0, rot * 15°, 0)."""
+    yaw = math.radians(rot * 15)
+    return x + (lx * math.cos(yaw) + lz * math.sin(yaw)) / S, z + (-lx * math.sin(yaw) + lz * math.cos(yaw)) / S
+
+
+def world_rect(x, z, rot, x0, x1, z0, z1):
+    pts = [to_world(x, z, rot, a, c) for a in (x0, x1) for c in (z0, z1)]
+    return (min(q[0] for q in pts), max(q[0] for q in pts), min(q[1] for q in pts), max(q[1] for q in pts))
+
+
+def after_chalet():
+    """Contrôle 13 : [(nom, rect (x0, x1, z0, z1) en m, palier strict ?)] des chalets 2 et 3, de la glace et des plaques."""
+    text = read(AFTER_CHALET)
+    models = read(AFTER_CHALET_MODELS)
+    out = []
+    for chalet, nxt in (("Refuge", "Lake = {"), ("Lake", "LakeIce = {")):
+        body = block(text, f"\t\t{chalet} = {{", nxt)
+        x, z, rot = (number(body, k) for k in ("x", "z", "rot"))
+        mbody = block(models, f'id = "{chalet}"', "exterior =")
+        box = [
+            tuple(float(v) for v in re.search(k + r" = Vector3\.new\(" + r",\s*".join([NUM] * 3) + r"\)", mbody).groups())
+            for k in ("boxMin", "boxMax")
+        ]
+        out.append((chalet, world_rect(x, z, rot, box[0][0], box[1][0], box[0][2], box[1][2]), False))
+        plates = re.search(r"plates = \{(.*?)\},?\s*(--.*)?\n", body).group(1)
+        for k, (px, _, pz) in enumerate(re.findall(r"Vector3\.new\(" + r",\s*".join([NUM] * 3) + r"\)", plates), 1):
+            cx, cz = to_world(x, z, rot, float(px), float(pz))
+            out.append((f"{chalet}.Plate_{k}", (cx - 1.6, cx + 1.6, cz - 1.6, cz + 1.6), True))
+        if chalet == "Lake":
+            ice = block(text, "\n\tLakeIce = {", "}")
+            c = re.search(r"center = Vector3\.new\(" + r",\s*".join([NUM] * 3) + r"\)", ice).groups()
+            radius = number(ice, "diameter") / 2
+            out.append(("LakeIce", world_rect(x, z, rot, float(c[0]) - radius, float(c[0]) + radius,
+                                              float(c[2]) - radius, float(c[2]) + radius), False))
+    return out
+
+
+def check_after_chalet(cfg, sites, street, problems, verbose):
+    """Contrôle 13 : chalets 2 et 3 de l'après-chalet (voir l'en-tête)."""
+    items = after_chalet()
+    area = cfg["area"]
+    area_rect = (area[0], area[2], area[1], area[3])
+    profile_text = read(TEMPLATE)
+    profile = [(float(a), float(b)) for a, b in re.findall(
+        r"\{\s*" + NUM + r",\s*" + NUM + r"\s*\}", block(profile_text, "VillageProfile =", "\n"))]
+    fillet = number(profile_text, "VillageFillet")
+    flats = [(a[0], b[0]) for a, b in zip(profile, profile[1:]) if a[1] == b[1] == -10]
+    if len(flats) != 1:
+        problems.append("13. palier à -10 m introuvable dans VillageProfile")
+        return 0
+    flat = (flats[0][0] + fillet, flats[0][1] - fillet)
+    annexes = [a[4] for a in annex_rects()[0]]
+    lot_plates = [(p[0] - 1.6, p[0] + 1.6, p[1] - 1.6, p[1] + 1.6) for _, p, _ in cfg["lots"]]
+    for name, r, strict in items:
+        # Boîtes : 3 m dans les raccords (bord de terrasse, rien de construit là). Glace (disque de 0,4 m d'épaisseur,
+        # dessus 0,1 m au-dessus du sol mesuré au centre) : tout le raccord, où le sol s'écarte de moins de 0,13 m du
+        # palier (pente 12,8 % moyennée sur 2 x VillageFillet) : la glace couvre toujours le terrain.
+        tolerance = 0.0 if strict else (fillet if name == "LakeIce" else 3.0)
+        if not contains(area_rect, r) or not contains(cfg["sculpt"], r):
+            problems.append(f"13. {name} hors du rectangle du village ou des terrasses")
+        if r[2] < flat[0] - tolerance or r[3] > flat[1] + tolerance:
+            problems.append(f"13. {name} (z {r[2]:.1f} .. {r[3]:.1f}) hors du palier plat (z {flat[0]} .. {flat[1]})")
+        if overlap(r, street):
+            problems.append(f"13. {name} sur la Grand-Rue")
+        for site_name, _, s in sites:
+            if overlap(r, s["rect"]):
+                problems.append(f"13. {name} / {site_name} se chevauchent")
+        for a in annexes:
+            if overlap(r, (a[0], a[2], a[1], a[3])):
+                problems.append(f"13. {name} sur une annexe de la V1")
+        for pr in lot_plates:
+            if overlap(r, pr):
+                problems.append(f"13. {name} sur une plaque de lotissement")
+        for lamp in cfg["lamps"]:
+            if inside(lamp, r, 1.0):
+                problems.append(f"13. {name} sur un lampadaire {lamp}")
+        if verbose:
+            print(f"  {name:16} x {r[0]:7.1f} .. {r[1]:7.1f}  z {r[2]:7.1f} .. {r[3]:7.1f}")
+    boxes = {n: r for n, r, _ in items}
+    if overlap(boxes["Refuge"], boxes["Lake"]) or overlap(boxes["Refuge"], boxes["LakeIce"]):
+        problems.append("13. le refuge chevauche le chalet du lac ou sa glace")
+    return len(items)
 
 
 def sim_footprints():
@@ -457,6 +549,8 @@ def main():
             if building != "Igloo" and overlap(s["rect"], strip):
                 problems.append(f"12. {name} dans la ruelle z = {alley}")
     annex_count = check_annexes(sites, problems, verbose)
+    # 13. Chalets 2 et 3 de l'après-chalet (DEC-092).
+    after_count = check_after_chalet(cfg, sites, street, problems, verbose)
     if verbose:
         print(f"  ordre de l'onglet Village : {order}")
         print(f"  voyageurs : sortie z = {door_z} m, porte z = {gate_z} m")
@@ -477,7 +571,8 @@ def main():
     print(
         "[village] OK : aucun chevauchement, rue et place libres, tout sur les terrasses, miroir de la simulation, "
         "ordre de l'onglet Village, chemin des voyageurs, enseignes, quai de la gare, "
-        f"{annex_count} annexes de la V1 (école et hôtel niv. 2, tous les sites)"
+        f"{annex_count} annexes de la V1 (école et hôtel niv. 2, tous les sites), "
+        f"{after_count} emprises des chalets 2 et 3 (boîtes, glace, plaques)"
     )
     return 0
 

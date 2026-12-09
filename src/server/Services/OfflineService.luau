@@ -19,7 +19,8 @@
 --   sauvegarde anticipée : l'autosauvegarde (120 s) et la sauvegarde de départ emportent ces valeurs.
 -- - « Jouer seul » (lot V1-5) : MarkTeleport(player) AVANT la sauvegarde de départ ; au chargement de l'autre côté,
 --   le règlement voit `teleport` et ne verse rien (ce n'est pas une absence). ClearTeleport si la téléportation échoue.
--- - Plafond d'absence : 2 h, 2 h 30 avec le grand chalet achevé (SummitRules.OfflineMaxSeconds sur `gc`).
+-- - Plafond d'absence : 2 h, 2 h 30 avec le grand chalet achevé (SummitRules.OfflineMaxSeconds sur `gc`), + 15 min par
+--   chalet 2 ou 3 ouvert (AfterChaletRules.OfflineExtraSeconds sur `ac`, valeur PROVISOIRE de la liste v3).
 --
 -- API publique (serveur) :
 --   OfflineService.MarkTeleport(player): boolean        -- lot V1-5 : la prochaine arrivée n'est pas une absence
@@ -35,6 +36,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
+local AfterChaletRules = require(Shared.Utilities.AfterChaletRules)
 local ClientContract = require(Shared.Types.ClientContract)
 local CrewRules = require(Shared.Utilities.CrewRules)
 local EconomyAlpha = require(Shared.Config.EconomyAlpha)
@@ -89,6 +91,7 @@ end
 -- Règle `away` (consommé AVANT le crédit) et verse. Synchrone (aucun yield entre la lecture et le crédit).
 local function settle(player: Player, data: PlayerData.PlayerData, now: number): OfflineSettlement
 	local maxSeconds = SummitRules.OfflineMaxSeconds(data.gc, EconomyAlpha.Offline.MaxSeconds)
+		+ AfterChaletRules.OfflineExtraSeconds(data.ac)
 	local result, consumed = OfflineRules.Settle(data.away, now, maxSeconds)
 	data.away = consumed
 	local cents = math.min(result.cents, math.max(0, Limits.MaxCents - data.cents))

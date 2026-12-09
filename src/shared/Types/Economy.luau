@@ -49,6 +49,8 @@ export type CreditReason =
 -- village, jamais remboursée). Contenu V1 (lot V1-2, DEC-066) : "V1" (plaque d'un bâtiment par étapes de la V1,
 -- jamais remboursée). Lot G1 (DEC-089) : "Chest" (coffre acheté en euros du jeu, ChestService), "Shop" (objet de la
 -- boutique du jour, ShopService) ; jamais remboursés, sauf échec technique après le débit (IssuePurchaseRefundPayer).
+-- Chalets 2 et 3 (DEC-092) : "AfterChalet" (morceau ou style d'un chalet de l'après-chalet, AfterChaletService, jamais
+-- remboursé).
 export type DebitReason =
 	"Slope"
 	| "Lift"
@@ -64,6 +66,7 @@ export type DebitReason =
 	| "V1"
 	| "Chest"
 	| "Shop"
+	| "AfterChalet"
 
 export type MoneyReason = CreditReason | DebitReason
 
@@ -162,6 +165,7 @@ local DEBIT_REASONS: { [string]: boolean } = table.freeze({
 	V1 = true,
 	Chest = true,
 	Shop = true,
+	AfterChalet = true,
 })
 
 return table.freeze({

@@ -5,6 +5,7 @@
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AfterChaletRules = require(ReplicatedStorage.Shared.Utilities.AfterChaletRules)
 local Alpha = require(ReplicatedStorage.Shared.Types.Alpha)
 local AlphaSave = require(ReplicatedStorage.Shared.Utilities.AlphaSave)
 local Buildings = require(ReplicatedStorage.Shared.Config.Buildings)
@@ -374,9 +375,9 @@ end
 
 return function(test: TestKit.TestFn)
 	test("schéma v8 : version 8, profil neuf avec les champs de l'alpha à leurs défauts", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 16)
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 17)
 		local data = PlayerData.Default(NOW)
-		Equal(data.schemaVersion, 16)
+		Equal(data.schemaVersion, 17)
 		assertAlphaDefaults(data)
 		Equal(#Alpha.V8Fields, 9)
 	end)
@@ -389,7 +390,7 @@ return function(test: TestKit.TestFn)
 		Equal(migratedFrom, 7)
 		Equal(dropped, 0, "aucun objet de station écarté")
 		Equal(#corrections, 0, "aucune correction")
-		Equal(data.schemaVersion, 16)
+		Equal(data.schemaVersion, 17)
 		-- Tout ce que le v7 contenait repart identique sur disque.
 		local encoded = PlayerData.Encode(data) :: any
 		for key, value in record do
@@ -411,7 +412,7 @@ return function(test: TestKit.TestFn)
 		local fresh, freshErr = PlayerData.Migrate(nil, NOW)
 		Nil(freshErr)
 		assert(fresh, "profil neuf attendu")
-		Equal(fresh.schemaVersion, 16)
+		Equal(fresh.schemaVersion, 17)
 		assertAlphaDefaults(fresh)
 		local minimal, err, dropped, _, migratedFrom = PlayerData.Migrate({ schemaVersion = 7 }, NOW)
 		Nil(err)
@@ -424,7 +425,7 @@ return function(test: TestKit.TestFn)
 		local fromV1, errV1 = PlayerData.Migrate({ schemaVersion = 1, euros = 0 }, NOW)
 		Nil(errV1)
 		assert(fromV1, "profil attendu")
-		Equal(fromV1.schemaVersion, 16)
+		Equal(fromV1.schemaVersion, 17)
 		assertAlphaDefaults(fromV1)
 	end)
 
@@ -813,6 +814,19 @@ return function(test: TestKit.TestFn)
 		end
 		data.races = { tracks = raceTracks, finished = Limits.SchemaMaxRaceFinished }
 		data.legends = LiveSave.LegendsMax
+		-- Chalets 2 et 3 (v17, DEC-092) : pire cas de JEU = tous les morceaux, tous les styles payants possédés, style 3
+		-- choisi partout (9 chiffres comme AcMax : `,"ac":358612991`, 15 octets) ; aucune correction à la relecture.
+		local acGameMax = 0
+		for chalet = 1, AfterChaletRules.ChaletCount do
+			acGameMax = AfterChaletRules.WithPieces(acGameMax, chalet, AfterChaletRules.PieceCount(chalet))
+			for side = 1, 2 do
+				acGameMax = AfterChaletRules.WithStyleOwned(acGameMax, chalet, side, 2)
+				acGameMax = AfterChaletRules.WithStyleOwned(acGameMax, chalet, side, 3)
+				acGameMax = AfterChaletRules.WithSelected(acGameMax, chalet, side, 3)
+			end
+		end
+		Equal(#tostring(acGameMax), #tostring(AfterChaletRules.AcMax), "chiffres du plafond du format")
+		data.ac = acGameMax
 		local encoded, droppedOnEncode = PlayerData.Encode(data)
 		Equal(droppedOnEncode, 0)
 		local record = {
@@ -856,6 +870,8 @@ return function(test: TestKit.TestFn)
 		SameDeep(reread.quests, data.quests, "quêtes relues à l'identique")
 		SameDeep(reread.races, data.races, "courses relues à l'identique")
 		Equal(reread.legends, LiveSave.LegendsMax, "album des légendes relu à l'identique")
+		Nil(fixed.ac, "aucune correction ac au pire cas de jeu (v17)")
+		Equal(reread.ac, acGameMax, "chalets 2 et 3 relus à l'identique")
 		local v16Bytes = 0
 		for _, field in LiveSave.V16Fields do
 			v16Bytes += #HttpService:JSONEncode(field) + 1 + #HttpService:JSONEncode((encoded :: any)[field]) + 1

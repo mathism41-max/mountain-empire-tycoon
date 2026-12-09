@@ -50,12 +50,15 @@
 -- aucune inscription dans `onboarding`).
 -- Contenu V1 (DEC-066, lot V1-2) : plaques « V1_<plaque>_<A|B|C> » posées par V1Service (Station/Pad_V1_…), même
 -- Remote PadBuy : un identifiant de ce format est acheté par V1Service.BuyPad (aucune inscription dans `onboarding`).
+-- Chalets 2 et 3 (DEC-092) : plaques « Refuge_<n> » / « Lake_<n> » posées par AfterChaletService (Station/Pad_…),
+-- même Remote PadBuy : achetées par AfterChaletService.BuyPad (aucune inscription dans `onboarding`).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
+local AfterChaletRules = require(Shared.Utilities.AfterChaletRules)
 local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local CrewRules = require(Shared.Utilities.CrewRules)
 local Buildings = require(Shared.Config.Buildings)
@@ -79,6 +82,7 @@ local VillageRules = require(Shared.Utilities.VillageRules)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
 
+local AfterChaletService = require(script.Parent.AfterChaletService)
 local BeautyService = require(script.Parent.BeautyService)
 local ConstructionService = require(script.Parent.ConstructionService)
 local CrewService = require(script.Parent.CrewService)
@@ -570,6 +574,12 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 	if VillageRules.IsPadId(padId) then
 		local bought, failure, price, villageXp = VillageService.BuyPad(player, padId, skipReach)
 		return bought, failure, price, villageXp
+	end
+	-- Chalets 2 et 3 (DEC-092) : plaque « Refuge_<n> » / « Lake_<n> » (AfterChaletService : état avant argent, distance
+	-- serveur, ordre et déblocage par AfterChaletRules.CheckBuy).
+	if AfterChaletRules.IsPadId(padId) then
+		local bought, failure, price, afterXp = AfterChaletService.BuyPad(player, padId, skipReach)
+		return bought, failure, price, afterXp
 	end
 	-- Contenu V1 (lot V1-2) : plaque « V1_<plaque>_<A|B|C> » (V1Service : état avant argent, distance serveur).
 	if V1Rules.IsPadId(padId) then

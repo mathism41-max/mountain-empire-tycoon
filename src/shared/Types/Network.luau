@@ -87,6 +87,7 @@ export type RemoteName =
 	| "SummitMove"
 	| "SummitParty"
 	| "VillageMove"
+	| "ChaletStyle"
 	| "ChestBuy"
 	| "ChestOpenKind"
 	| "ShopBuy"
@@ -565,6 +566,19 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 0.1 }),
 		description = "Client -> serveur : déplacer un grand bâtiment du village (bâtiment, site)",
 	},
+	-- ===== Chalets 2 et 3 de l'après-chalet (DEC-092 ; Services/AfterChaletService) =====
+	-- Achat des morceaux : PadBuy("Refuge_<n>" | "Lake_<n>"), aucune Remote en plus. Sentier rapide : aucune Remote
+	-- (le serveur voit le personnage entrer dans l'anneau du poteau).
+	-- Client -> serveur : (chalet: "Refuge" | "Lake", side: "Ext" | "Int", style: entier 1..3) choisir un style ; le
+	-- 1er est gratuit, un autre s'achète UNE fois (prix de la Config, débit serveur) puis se choisit gratuitement.
+	-- Schéma : Utilities/AfterChaletRequests. Serveur : profil, SA vallée, quarantaine, chalet assez construit, prix,
+	-- fonds (Utilities/AfterChaletRules.CheckStyle). Réponse : ActionResult (cost = prix débité, 0 pour un choix).
+	ChaletStyle = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : choisir (ou acheter une fois) un style d'un chalet 2 ou 3",
+	},
 	-- Client -> serveur : (padId: identifiant de Config/EconomyProgression.Pads) acheter un bouton au sol visible.
 	PadBuy = {
 		kind = "RemoteEvent",
@@ -788,6 +802,7 @@ local NAMES = table.freeze({
 	SummitMove = "SummitMove" :: RemoteName,
 	SummitParty = "SummitParty" :: RemoteName,
 	VillageMove = "VillageMove" :: RemoteName,
+	ChaletStyle = "ChaletStyle" :: RemoteName,
 	ChestBuy = "ChestBuy" :: RemoteName,
 	ChestOpenKind = "ChestOpenKind" :: RemoteName,
 	ShopBuy = "ShopBuy" :: RemoteName,

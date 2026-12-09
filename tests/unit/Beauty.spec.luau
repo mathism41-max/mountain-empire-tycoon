@@ -559,6 +559,9 @@ return function(test: TestKit.TestFn)
 				SummitParty = true,
 				-- DEC-062 : village (bâtiment et site ; achat par PadBuy ; VillageRequests, Village.spec).
 				VillageMove = true,
+				-- DEC-092 : style d'un chalet 2 ou 3 (chalet, côté, style ; prix et fonds : serveur ; AfterChaletRequests,
+				-- AfterChalet.spec).
+				ChaletStyle = true,
 				-- DEC-089 (lot G1) : genre de coffre, indices d'emplacement / de page / de quête, abandon ; prix, tirage,
 				-- récompense, temps : serveur (Utilities/LiveRequests, LiveContracts.spec).
 				ChestBuy = true,

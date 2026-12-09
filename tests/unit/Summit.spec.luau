@@ -414,7 +414,7 @@ return function(test: TestKit.TestFn)
 	-- ===== Sauvegarde =====
 
 	test("migration v10 -> v11 : gc = 0 (aucun gain), garde contre la re-migration", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 16) -- v12 : village (Village.spec)
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 17) -- v12 : village (Village.spec)
 		Equal(PlayerData.Default(NOW).gc, 0)
 		local record = PlayerData.Encode(PlayerData.Default(NOW - 100)) :: any
 		record.schemaVersion = 10
@@ -425,6 +425,7 @@ return function(test: TestKit.TestFn)
 		record.vn = nil -- champ v15 (niveaux des commerces du village)
 		record.chestPity, record.chestStock, record.shop, record.quests, record.races, record.legends =
 			nil, nil, nil, nil, nil, nil -- champs v16 (lot G1, DEC-089)
+		record.ac = nil -- champ v17 (chalets 2 et 3, DEC-092)
 		local data, err, _, _, from = PlayerData.Migrate(PlayerData.DeepCopy(record), NOW)
 		Nil(err)
 		assert(data, "profil attendu")

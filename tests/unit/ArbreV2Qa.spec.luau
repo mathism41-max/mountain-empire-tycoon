@@ -466,6 +466,7 @@ return function(test: TestKit.TestFn)
 		onDisk.gc, onDisk.vg, onDisk.v1, onDisk.vl, onDisk.vn = nil, nil, nil, nil, nil
 		onDisk.chestPity, onDisk.chestStock, onDisk.shop, onDisk.quests, onDisk.races, onDisk.legends =
 			nil, nil, nil, nil, nil, nil -- champs v16 (lot G1)
+		onDisk.ac = nil -- champ v17 (chalets 2 et 3, DEC-092)
 		True(typeof(onDisk.progress) == "table" and typeof(onDisk.progress.sk) == "table", "compétences sur disque")
 		local data, err, _, _, migratedFrom = PlayerData.Migrate(onDisk, NOW)
 		Nil(err)
