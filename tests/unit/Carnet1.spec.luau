@@ -270,6 +270,37 @@ return function(test: TestKit.TestFn)
 		True(contrast(K.GoldInk, K.Paper) >= 4.5, "compteur « 12 / 20 » lisible sur la cartouche")
 	end)
 
+	test("cadeau du jour, invite, planche : style Carnet lisible (lot 3, 2026-12-09)", function()
+		local Theme = clientModule("CarnetTheme")
+		local Rules = clientModule("CarnetRules")
+		if Theme == nil or Rules == nil then
+			return
+		end
+		local K = Theme.Colors
+		-- Jour du jour prêt : contour or foncé épais et carte soulevée ; jour pris : papier ombré ; jour 7 : laiton.
+		local today = Rules.DayCard(false, true, true, false)
+		Equal(today.edge, K.GoldDeep, "jour du jour : or foncé")
+		Equal(today.thickness, 4, "jour du jour : contour épais")
+		Equal(today.scale, 1.08, "jour du jour prêt : soulevé")
+		Equal(Rules.DayCard(false, true, false, false).scale, 1, "pas encore prêt : pas soulevé")
+		local taken = Rules.DayCard(true, false, false, false)
+		Equal(taken.face, K.PaperShade, "jour pris : papier ombré")
+		Equal(taken.edge, K.Leather, "jour pris : bord de cuir")
+		local big = Rules.DayCard(false, false, false, true)
+		Equal(big.edge, K.Brass, "jour 7 : bord de laiton")
+		Equal(big.titleInk, K.GoldInk, "jour 7 : titre en or d'encre")
+		for _, card in { today, taken, big, Rules.DayCard(false, false, false, false) } do
+			True(contrast(card.titleInk, card.face) >= 4.5, "titre du jour lisible sur sa carte")
+			True(contrast(K.Ink, card.face) >= 4.5, "contenu du jour lisible sur sa carte")
+			True(contrast(card.edge, card.face) >= 1.5, "bord visible sur la carte")
+		end
+		True(contrast(K.Ink, K.LevelFillLight) >= 4.5, "coche des jours pris (encre sur vert clair)")
+		-- Invite, prochain achat, objectif : prêt en vert d'encre, sinon encre douce, sur le papier.
+		True(contrast(K.ForestInk, K.PaperLight) >= 4.5, "prix prêt sur le haut du papier")
+		True(contrast(K.InkSoft, K.PaperShade) >= 4.5, "verbe pas prêt sur le bas du papier")
+		True(contrast(K.Stitch, K.LeatherDark) >= 4.5, "indice « Passer » des cinématiques (fil sur cuir sombre)")
+	end)
+
 	test("textes et icônes du carnet", function()
 		local Strings = clientModule("Strings")
 		local Icons = clientModule("Icons")

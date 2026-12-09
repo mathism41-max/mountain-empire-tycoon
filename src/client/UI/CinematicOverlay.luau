@@ -26,12 +26,19 @@
 -- cinématiques sont désactivées) prend le style des messages : carte UI/MessageCard de la famille Histoire (contour Or,
 -- lanterne, titre « Histoire », hauteur calculée, jamais de texte réduit ni coupé), dans un calque 1280 x 720 à
 -- l'échelle de l'écran, au-dessus du noir de passage. Elle reste une carte de la file unique (SequencePlayer).
+--
+-- Charte « Carnet d'Émile » (DEC-076, STYLE_CARNET_EMILE §7.1 n° 1, 2026-12-09) : indice « ◯ Passer » dans une
+-- étiquette de cuir sombre bordée de laiton, texte couleur fil (5,9:1 et plus sur le cuir) ; bouton tactile pareil.
+-- Sous-titres (lignes du bas, indice de touche) et sous-titre du logo : encre couleur fil et laiton clair, contour de
+-- cuir sombre (lisibles sur la neige comme sur les bandes noires). La police des mots animés ne change pas (largeurs
+-- mesurées avec TextService:GetTextSize, qui ne connaît que les Enum.Font) ; le titre du logo reste en blanc.
 
 local TextService = game:GetService("TextService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local ShotRules = require(Shared:WaitForChild("Utilities"):WaitForChild("ShotRules"))
 
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local MessageCard = require(script.Parent:WaitForChild("MessageCard"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -47,6 +54,7 @@ export type TextDef = {
 }
 
 local C = Theme.Colors
+local K = CarnetTheme.Colors
 local GUI_NAME = "MET_CinematicV2"
 local BASE = Vector2.new(1280, 720)
 local MAX_LINE = 1180
@@ -55,10 +63,10 @@ local FONT_LIGHT = Enum.Font.GothamBold
 
 -- Emplacements des textes dans la scène de 1280 x 720 : centre (y), taille de police.
 local SLOTS: { [string]: { y: number, size: number, color: Color3 } } = {
-	Low = { y = 566, size = 40, color = C.Snow },
-	High = { y = 212, size = 92, color = C.Gold },
+	Low = { y = 566, size = 40, color = K.Stitch }, -- sous-titres : encre couleur fil (carnet)
+	High = { y = 212, size = 92, color = K.Gold },
 	Logo = { y = 196, size = 74, color = C.Snow },
-	Hint = { y = 640, size = 30, color = C.Snow },
+	Hint = { y = 640, size = 30, color = K.Stitch },
 }
 
 type Unit = { label: GuiObject, scale: UIScale, labels: { TextLabel } }
@@ -181,16 +189,29 @@ function CinematicOverlay.Mount(playerGui: Instance)
 		Name = "SkipHint",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(0.97, 0, 0.975, 0),
-		Size = UDim2.fromScale(0.3, 0.045),
-		Font = FONT_LIGHT,
+		Position = UDim2.new(0.97, 0, 0.965, 0),
+		Size = UDim2.fromScale(0.15, 0.055),
+		BackgroundColor3 = K.LeatherDark,
+		BackgroundTransparency = 0.08,
+		FontFace = CarnetTheme.Fonts.BodyBold, -- glyphe ◯ sûr (Kalam n'a pas toutes les formes)
 		TextScaled = true,
-		TextColor3 = C.Frost,
-		TextTransparency = 0.15,
-		TextXAlignment = Enum.TextXAlignment.Right,
+		TextColor3 = K.Stitch,
+		TextXAlignment = Enum.TextXAlignment.Center,
 		Text = "",
 		ZIndex = 10,
 	}, screen) :: TextLabel
+	make("UICorner", { CornerRadius = UDim.new(0, CarnetTheme.Corners.Plate) }, hintLabel)
+	make("UIStroke", {
+		Color = K.BrassDark,
+		Thickness = 1.5,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, hintLabel)
+	make("UIPadding", {
+		PaddingLeft = UDim.new(0, 10),
+		PaddingRight = UDim.new(0, 10),
+		PaddingTop = UDim.new(0.14, 0),
+		PaddingBottom = UDim.new(0.14, 0),
+	}, hintLabel)
 	make("UITextSizeConstraint", { MaxTextSize = 26, MinTextSize = 14 }, hintLabel)
 	hint = hintLabel
 	local button = make("TextButton", {
@@ -198,16 +219,21 @@ function CinematicOverlay.Mount(playerGui: Instance)
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(0.97, 0, 0.975, 0),
 		Size = UDim2.fromScale(0.16, 0.07),
-		BackgroundColor3 = C.Night,
-		BackgroundTransparency = 0.1,
-		Font = FONT_LIGHT,
+		BackgroundColor3 = K.LeatherDark,
+		BackgroundTransparency = 0.05,
+		FontFace = CarnetTheme.Fonts.Hand,
 		TextScaled = true,
-		TextColor3 = C.Snow,
+		TextColor3 = K.Stitch,
 		Text = "",
 		Visible = false,
 		ZIndex = 11,
 	}, screen) :: TextButton
-	make("UICorner", { CornerRadius = UDim.new(0.3, 0) }, button)
+	make("UICorner", { CornerRadius = UDim.new(0, CarnetTheme.Corners.Plate) }, button)
+	make("UIStroke", {
+		Color = K.BrassDark,
+		Thickness = 2,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, button)
 	make("UITextSizeConstraint", { MaxTextSize = 30, MinTextSize = 14 }, button)
 	skipButton = button
 	-- Bannière non bloquante (haut de l'écran) : carte de message de la famille Histoire, dans un calque 1280 x 720 à
@@ -323,7 +349,8 @@ local function wordLabel(text: string, size: number, color: Color3, parent: Inst
 		Visible = false,
 		ZIndex = 7,
 	}, parent) :: TextLabel
-	make("UIStroke", { Color = C.NightDeep, Thickness = math.max(2, size / 22), Transparency = 0.15 }, label)
+	-- Contour de cuir sombre (carnet) : le texte couleur fil reste lisible sur la neige claire.
+	make("UIStroke", { Color = K.LeatherDark, Thickness = math.max(2, size / 22), Transparency = 0.1 }, label)
 	return label
 end
 
@@ -395,7 +422,7 @@ local function prepareBounce(def: TextDef, slot: { y: number, size: number, colo
 	main.Position = UDim2.new(0.5, 0, 0, size * 0.65)
 	table.insert(labels, main)
 	if def.subtitle then
-		local sub = wordLabel(def.subtitle, math.floor(size * 0.5), C.Glacier, holder)
+		local sub = wordLabel(def.subtitle, math.floor(size * 0.5), K.BrassLight, holder)
 		sub.Visible = true
 		sub.Font = FONT_LIGHT
 		sub.Size = UDim2.fromOffset(MAX_LINE, size * 0.7)

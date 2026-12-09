@@ -232,4 +232,21 @@ function CarnetRules.SkiersKey(count: number): "SkiersOne" | "SkiersMany"
 	return if num(count) <= 1 then "SkiersOne" else "SkiersMany"
 end
 
+-- Carte d'un jour du cadeau (UI/DailyGift, lot 3) : jour du jour = contour or foncé épais et carte soulevée (si prêt) ;
+-- jour pris = papier ombré + coche (la coche et le mot portent l'état, jamais la couleur seule) ; jour 7 = bord de
+-- laiton ; sinon bord de cuir. Encre du titre : or d'encre pour le jour 7, encre sinon.
+export type DayCard = { edge: Color3, thickness: number, face: Color3, scale: number, titleInk: Color3 }
+
+function CarnetRules.DayCard(taken: boolean, current: boolean, ready: boolean, big: boolean): DayCard
+	local K = CarnetTheme.Colors
+	local edge = if current then K.GoldDeep elseif big then K.Brass else K.Leather
+	return {
+		edge = edge,
+		thickness = if current then 4 else 2,
+		face = if taken then K.PaperShade elseif big then K.PaperLight else K.Paper,
+		scale = if current and ready then 1.08 else 1,
+		titleInk = if big then K.GoldInk else K.Ink,
+	}
+end
+
 return table.freeze(CarnetRules)
