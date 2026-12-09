@@ -285,3 +285,60 @@ Attributs : `MET_State` = "New"
 - Captures en qualité basse.
 
 Le mannequin de l'outil d'animation (`Workspace.Rig`) a été rangé dans `ServerStorage.RBX_ASSISTANT_ANIMGEN.Rig`.
+
+## Lot v3 (2026-12-09)
+
+Statut : **généré, exporté, FBX relu** dans Blender 5.3 (exécuté localement, `tools/blender/model_heritage_cine_v3.py`). **Rien n'est importé dans Studio.** Import par le Studio Director après le « oui » du créateur pour ce lot (DEC-025).
+
+Reproduire : `blender --background --factory-startup --python tools/blender/model_heritage_cine_v3.py -- .`
+
+Retour du créateur : décors cubiques (cabane du levier, guichet en 4 blocs, banc), tête d'Émile « buggée ». Les FBX déjà envoyés ne sont pas modifiés : nouveaux noms, l'ancien `MET_Cine_Lever_New` est gardé.
+
+- Planche (avatar de 5 studs, gros plans des têtes, plan 4 vu de `CamLever`, plan 3 composé comme dans la scène) : `assets/models/heritage_cine/heritage_cine_v3_sheet.png`.
+- Source : `assets/blender/heritage_cine/heritage_cine_v3.blend`.
+- **Aucune nouvelle image** : les têtes v2 utilisent les cases existantes de l'atlas `MET_Cine_Characters_Color.png` (`rbxassetid://115343121218772`), les décors les SurfaceAppearance déjà envoyées (`_WoodDark`, `_WoodLight`, `_Stone`).
+
+**Total du lot v3 : 5 modèles, 19062 triangles.**
+
+| Modèle | Rôle | Triangles / budget | MeshParts | Size attendue (studs, X × Y × Z) | FBX |
+|---|---|---|---|---|---|
+| `MET_Char_EmileOld_R15_v2` | Émile âgé v2 : visage lisible (yeux, sourcils, nez, moustache et barbe blanches), écharpe sous le menton | 3988 / 4000 | 15 | 1,81 × 5,60 × 1,23 | `assets/models/heritage_cine/emile_old_r15_v2.fbx` (170 Ko) |
+| `MET_Char_EmileYoung_R15_v2` | Émile jeune v2 : sans lunettes de soleil, yeux, sourcils, bouche | 3380 / 4000 | 15 | 1,81 × 5,51 × 1,15 | `assets/models/heritage_cine/emile_young_r15_v2.fbx` (149 Ko) |
+| `MET_Cine_LeverCabin_New` | Cabane de commande du téléski (années 90), levier neuf (plan 4) ; remplace MET_Cine_Lever_New | 5402 / 6000 | 14 | 7,28 × 9,58 × 9,04 | `assets/models/heritage_cine/lever_cabin_new.fbx` (218 Ko) |
+| `MET_Cine_Booth_Closed` | Guichet d'Émile fermé, volet roulant baissé (plan 3) | 4624 / 5000 | 12 | 7,88 × 7,62 × 5,27 | `assets/models/heritage_cine/booth_closed.fbx` (177 Ko) |
+| `MET_Cine_Bench_Old` | Banc de station : lattes arrondies, fonte, neige sur le dossier (plan 3) | 1668 / 2000 | 4 | 4,90 × 3,47 × 2,27 | `assets/models/heritage_cine/bench_old.fbx` (73 Ko) |
+
+### Lignes `FinishImport` (lot v3)
+
+```
+FinishImport { name = "MET_Char_EmileOld_R15_v2", folder = "Characters", x = 1.81, y = 5.6, z = 1.23, parts = 15 }
+FinishImport { name = "MET_Char_EmileYoung_R15_v2", folder = "Characters", x = 1.81, y = 5.51, z = 1.15, parts = 15 }
+FinishImport { name = "MET_Cine_LeverCabin_New", folder = "Cinematic", x = 7.28, y = 9.58, z = 9.04, parts = 14 }
+FinishImport { name = "MET_Cine_Booth_Closed", folder = "Cinematic", x = 7.88, y = 7.62, z = 5.27, parts = 12 }
+FinishImport { name = "MET_Cine_Bench_Old", folder = "Cinematic", x = 4.9, y = 3.47, z = 2.27, parts = 4 }
+```
+
+Finitions : décors → `tools/blender/finish_heritage_cine_studio.luau` (entrées ajoutées : pas de collision, `Markers`, attributs, SurfaceAppearance) ; Émile v2 → `tools/blender/finish_heritage_cine_rigs_studio.luau` (entrées `RIGS` ajoutées, `ATLAS` déjà rempli). `Props.ASSETS` pointe déjà `LeverCabinNew`, `BoothClosed`, `BenchOld` ; pour Émile, faire pointer `EmileOld` / `EmileYoung` vers les noms `_v2` (Lead).
+
+### Têtes d'Émile v2 : cause et correction
+
+- **Émile jeune** : la « bande noire » était la paire de **lunettes de soleil enveloppantes** modélisée en v1 (verre bleu nuit). Retirée ; yeux, sourcils foncés, bouche ajoutés.
+- **Émile âgé** : l'**écharpe remontait jusqu'au nez** (choix v1 « jamais de visage ») et le **bonnet descendait à 1,452 m** : il restait une fente de peau de 3 cm, en retrait derrière ces deux bourrelets, donc dans l'ombre → « masque de ninja ». Les yeux de la v1 (sphères de 18 mm) étaient **sous la surface du visage** au centre de l'orbite (invisibles). v2 : écharpe en col **sous le menton** (haut à 1,346 m), bonnet remonté (bord à 1,466 m), yeux (blanc, iris, paupière) posés sur la surface par lancer de rayon, sourcils, nez, bouche, moustache et barbe blanches courtes.
+- **À valider par le Studio Director** : la v1 suivait la règle narrative « jamais de visage » pour Émile âgé ; la v2 montre son visage (demande du créateur relayée).
+- **Squelette identique** : mêmes 15 pièces R15, mêmes noms, mêmes articulations. Contrôle imprimé par le script (comparaison avec `rig_emile_*_r15.json`) :
+
+  - `MET_Char_EmileOld_R15_v2` : écart max d'articulation 0.0000 stud, écart max de taille des pièces 0.0000 stud (tête comprise).
+  - `MET_Char_EmileYoung_R15_v2` : écart max d'articulation 0.0000 stud, écart max de taille des pièces 0.0000 stud (tête comprise).
+
+### Décors v3
+
+- **Cabane du levier** (`MET_Cine_LeverCabin_New`) : soubassement de pierre (texture + pierres d'angle), planches verticales à couvre-joints, poteaux d'angle chanfreinés, toit à deux pans enneigé (25°, lèvre de neige, faîtière, glaçons), débord avant de 2,6 studs sur jambes de force = **auvent au-dessus du levier**, pannes apparentes, porte latérale (+X Blender = +X Roblox) à planches et écharpe en Z, fenêtre encadrée avec larmier et appui enneigé, terrasse de planches (Émile à 0,18 stud), conduit de poêle (`ChimneySmoke` pour une fumée légère, DEC-103). Coffret, levier et lampe **repris à l'identique** de `MET_Cine_Lever_New` : repères `LeverAxis`, `LeverGrip`, `Gauge`, `LampBulb`, `PilotLamp`, `Stand`, `CamLever` aux mêmes coordonnées, mêmes attributs, poignée `…_Lever_Steel`, lampes `…_Lamp_Light`. **Emprise plus grande** que la v1 (débords de toit) : la boîte reste centrée sur le même pivot, donc les repères ne bougent pas.
+- **Guichet fermé** (`MET_Cine_Booth_Closed`) : kiosque sur soubassement de pierre, toit à deux pans (faîtage le long de X) avec chevrons apparents et glaçons, tablette de comptoir sur consoles enneigée, **volet roulant métallique baissé** (7 lames, coulisses, coffre), enseigne vierge `…_Sign_WoodLight` (SurfaceGui éventuel, DEC-050), porte latérale, fenêtre à volets fermés. Repères `Counter`, `Sign`, `Shutter`. Pivot au sol au centre ; dans la scène : `counterFoot * CFrame.new(0, 0, 2.2)` (déjà codé).
+- **Banc de station** (`MET_Cine_Bench_Old`) : 4 lattes d'assise et 3 de dossier à section arrondie, flancs en fonte (pied avant, pied arrière et montant de dossier courbé, accoudoir à volute), neige sur la latte haute et un accoudoir. Repère `Seat_1` au centre de l'assise (attribut `MET_SeatHeight`).
+- Aucune collision (décors locaux de cinématique) : `Colliders` vide.
+
+### Non fait (lot v3)
+
+- Pas d'import, pas de capture Studio en qualité haute et basse : à faire à l'import.
+- Poses de la planche faites dans Blender (contrôle) ; dans le jeu, c'est `PoseRig` qui pose les rigs.
+

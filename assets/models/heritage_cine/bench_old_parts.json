@@ -1,0 +1,23 @@
+{
+ "name": "MET_Cine_Bench_Old",
+ "triangles": 1668,
+ "parts": {
+  "MET_Cine_Bench_Old_Anchor": 8,
+  "MET_Cine_Bench_Old_Iron": 1040,
+  "MET_Cine_Bench_Old_Snow": 200,
+  "MET_Cine_Bench_Old_WoodLight": 420
+ },
+ "size_studio": [
+  4.9,
+  3.47,
+  2.27
+ ],
+ "markers": {
+  "Seat_1": [
+   0.0,
+   1.557,
+   -0.03
+  ]
+ },
+ "date": "2026-12-09"
+}

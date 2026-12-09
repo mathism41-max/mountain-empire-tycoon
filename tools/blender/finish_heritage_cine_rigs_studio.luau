@@ -7,6 +7,8 @@
 --   FinishImport { name = "MET_Char_EmileOld_R15", folder = "Characters", x = 1.81, y = 5.6, z = 1.23, parts = 15 }
 --   FinishImport { name = "MET_Char_EmileYoung_R15", folder = "Characters", x = 1.81, y = 5.51, z = 1.15, parts = 15 }
 --   FinishImport { name = "MET_Char_ChildPerche_R15", folder = "Characters", x = 1.25, y = 4.21, z = 3.3, parts = 15 }
+--   FinishImport { name = "MET_Char_EmileOld_R15_v2", folder = "Characters", x = 1.81, y = 5.6, z = 1.23, parts = 15 }
+--   FinishImport { name = "MET_Char_EmileYoung_R15_v2", folder = "Characters", x = 1.81, y = 5.51, z = 1.15, parts = 15 }
 -- puis remplir ATLAS ci-dessous, sélectionner le ou les Models rangés et coller ce fichier dans la barre de commande.
 -- Pour chaque personnage : 1. les 15 MeshParts sont renommées aux noms R15 (Head, UpperTorso, ...) ; 2. atlas en
 -- TextureID (couleur blanche), matière par pièce, sans collision ni requête, Massless ; 3. HumanoidRootPart invisible
@@ -15,6 +17,7 @@
 -- pivot du Model AU SOL entre les pieds, face avant = -Z ; les membres ne sont PAS ancrés (les Motor6D les tiennent).
 -- Contrôle : chaque articulation est calculée depuis ses DEUX pièces ; un écart > 0,08 stud signale un demi-tour ou un
 -- miroir (rig non construit). Ne refait rien si un Humanoid existe déjà. Annulable (Ctrl+Z). Statut : généré, NON exécuté.
+-- Lot v3 (2026-12-09) : Émile v2 (têtes refaites, même squelette) ajoutés par tools/blender/model_heritage_cine_v3.py ; même atlas (ATLAS ci-dessous), aucune nouvelle image.
 local Selection = game:GetService("Selection")
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
 
@@ -143,6 +146,86 @@ local RIGS: { [string]: Rig } = {
 		hrpOff = Vector3.new(0.0000, -0.0243, -0.0097),
 		groundOff = Vector3.new(0.0000, -2.1536, -0.0097),
 		hipHeight = 1.449,
+	},
+	MET_Char_EmileOld_R15_v2 = {
+		parts = {
+			Head = Enum.Material.SmoothPlastic,
+			UpperTorso = Enum.Material.Fabric,
+			LowerTorso = Enum.Material.Fabric,
+			LeftUpperArm = Enum.Material.Fabric,
+			LeftLowerArm = Enum.Material.Fabric,
+			LeftHand = Enum.Material.Leather,
+			RightUpperArm = Enum.Material.Fabric,
+			RightLowerArm = Enum.Material.Fabric,
+			RightHand = Enum.Material.Leather,
+			LeftUpperLeg = Enum.Material.Fabric,
+			LeftLowerLeg = Enum.Material.Fabric,
+			LeftFoot = Enum.Material.Leather,
+			RightUpperLeg = Enum.Material.Fabric,
+			RightLowerLeg = Enum.Material.Fabric,
+			RightFoot = Enum.Material.Leather,
+		},
+		joints = {
+			{ name = "Root", p0 = "HumanoidRootPart", p1 = "LowerTorso", off0 = Vector3.new(0.0000, 0.0000, 0.0000), off1 = Vector3.new(0.0000, -0.0714, -0.0055) },
+			{ name = "Waist", p0 = "LowerTorso", p1 = "UpperTorso", off0 = Vector3.new(0.0000, 0.3393, -0.0055), off1 = Vector3.new(0.0000, -0.6250, -0.0107) },
+			{ name = "Neck", p0 = "UpperTorso", p1 = "Head", off0 = Vector3.new(0.0000, 0.6429, -0.0107), off1 = Vector3.new(0.0000, -0.3804, 0.0268) },
+			{ name = "LeftShoulder", p0 = "UpperTorso", p1 = "LeftUpperArm", off0 = Vector3.new(-0.6500, 0.4464, -0.0107), off1 = Vector3.new(0.0135, 0.4384, 0.0000) },
+			{ name = "LeftElbow", p0 = "LeftUpperArm", p1 = "LeftLowerArm", off0 = Vector3.new(-0.0508, -0.4723, 0.0179), off1 = Vector3.new(0.0129, 0.3347, 0.0009) },
+			{ name = "LeftWrist", p0 = "LeftLowerArm", p1 = "LeftHand", off0 = Vector3.new(-0.0299, -0.5046, -0.0170), off1 = Vector3.new(0.0000, 0.2321, 0.0322) },
+			{ name = "RightShoulder", p0 = "UpperTorso", p1 = "RightUpperArm", off0 = Vector3.new(0.6500, 0.4464, -0.0107), off1 = Vector3.new(-0.0135, 0.4384, 0.0000) },
+			{ name = "RightElbow", p0 = "RightUpperArm", p1 = "RightLowerArm", off0 = Vector3.new(0.0508, -0.4723, 0.0179), off1 = Vector3.new(-0.0129, 0.3347, 0.0009) },
+			{ name = "RightWrist", p0 = "RightLowerArm", p1 = "RightHand", off0 = Vector3.new(0.0299, -0.5046, -0.0170), off1 = Vector3.new(0.0000, 0.2321, 0.0322) },
+			{ name = "LeftHip", p0 = "LowerTorso", p1 = "LeftUpperLeg", off0 = Vector3.new(-0.3143, -0.2143, -0.0055), off1 = Vector3.new(0.0714, 0.5932, -0.0143) },
+			{ name = "LeftKnee", p0 = "LeftUpperLeg", p1 = "LeftLowerLeg", off0 = Vector3.new(0.0571, -0.6747, -0.0321), off1 = Vector3.new(0.0021, 0.6225, -0.0366) },
+			{ name = "LeftAnkle", p0 = "LeftLowerLeg", p1 = "LeftFoot", off0 = Vector3.new(-0.0050, -0.6632, 0.0170), off1 = Vector3.new(0.0000, 0.0179, 0.2589) },
+			{ name = "RightHip", p0 = "LowerTorso", p1 = "RightUpperLeg", off0 = Vector3.new(0.3143, -0.2143, -0.0055), off1 = Vector3.new(-0.0714, 0.5932, -0.0143) },
+			{ name = "RightKnee", p0 = "RightUpperLeg", p1 = "RightLowerLeg", off0 = Vector3.new(-0.0571, -0.6747, -0.0321), off1 = Vector3.new(-0.0021, 0.6225, -0.0366) },
+			{ name = "RightAnkle", p0 = "RightLowerLeg", p1 = "RightFoot", off0 = Vector3.new(0.0050, -0.6632, 0.0170), off1 = Vector3.new(0.0000, 0.0179, 0.2589) },
+		},
+		hrpSize = Vector3.new(2.0000, 2.0000, 1.0000),
+		hrpOff = Vector3.new(0.0000, -0.0714, -0.0055),
+		groundOff = Vector3.new(0.0000, -3.0714, -0.0055),
+		hipHeight = 2.000,
+	},
+	MET_Char_EmileYoung_R15_v2 = {
+		parts = {
+			Head = Enum.Material.SmoothPlastic,
+			UpperTorso = Enum.Material.Fabric,
+			LowerTorso = Enum.Material.Fabric,
+			LeftUpperArm = Enum.Material.Fabric,
+			LeftLowerArm = Enum.Material.Fabric,
+			LeftHand = Enum.Material.Fabric,
+			RightUpperArm = Enum.Material.Fabric,
+			RightLowerArm = Enum.Material.Fabric,
+			RightHand = Enum.Material.Fabric,
+			LeftUpperLeg = Enum.Material.Fabric,
+			LeftLowerLeg = Enum.Material.Fabric,
+			LeftFoot = Enum.Material.Leather,
+			RightUpperLeg = Enum.Material.Fabric,
+			RightLowerLeg = Enum.Material.Fabric,
+			RightFoot = Enum.Material.Leather,
+		},
+		joints = {
+			{ name = "Root", p0 = "HumanoidRootPart", p1 = "LowerTorso", off0 = Vector3.new(0.0000, 0.0000, 0.0000), off1 = Vector3.new(0.0000, -0.0357, -0.0143) },
+			{ name = "Waist", p0 = "LowerTorso", p1 = "UpperTorso", off0 = Vector3.new(0.0000, 0.3750, -0.0143), off1 = Vector3.new(0.0000, -0.6696, 0.0000) },
+			{ name = "Neck", p0 = "UpperTorso", p1 = "Head", off0 = Vector3.new(0.0000, 0.5982, 0.0000), off1 = Vector3.new(0.0000, -0.3362, -0.0011) },
+			{ name = "LeftShoulder", p0 = "UpperTorso", p1 = "LeftUpperArm", off0 = Vector3.new(-0.6500, 0.4018, 0.0000), off1 = Vector3.new(0.0135, 0.4384, 0.0000) },
+			{ name = "LeftElbow", p0 = "LeftUpperArm", p1 = "LeftLowerArm", off0 = Vector3.new(-0.0508, -0.4723, 0.0179), off1 = Vector3.new(0.0129, 0.3347, 0.0009) },
+			{ name = "LeftWrist", p0 = "LeftLowerArm", p1 = "LeftHand", off0 = Vector3.new(-0.0299, -0.5046, -0.0170), off1 = Vector3.new(-0.0031, 0.2946, 0.0322) },
+			{ name = "RightShoulder", p0 = "UpperTorso", p1 = "RightUpperArm", off0 = Vector3.new(0.6500, 0.4018, 0.0000), off1 = Vector3.new(-0.0135, 0.4384, 0.0000) },
+			{ name = "RightElbow", p0 = "RightUpperArm", p1 = "RightLowerArm", off0 = Vector3.new(0.0508, -0.4723, 0.0179), off1 = Vector3.new(-0.0129, 0.3347, 0.0009) },
+			{ name = "RightWrist", p0 = "RightLowerArm", p1 = "RightHand", off0 = Vector3.new(0.0299, -0.5046, -0.0170), off1 = Vector3.new(0.0031, 0.2946, 0.0322) },
+			{ name = "LeftHip", p0 = "LowerTorso", p1 = "LeftUpperLeg", off0 = Vector3.new(-0.3143, -0.1786, -0.0143), off1 = Vector3.new(0.0000, 0.5898, 0.0000) },
+			{ name = "LeftKnee", p0 = "LeftUpperLeg", p1 = "LeftLowerLeg", off0 = Vector3.new(-0.0143, -0.6781, -0.0179), off1 = Vector3.new(0.0021, 0.6225, -0.0366) },
+			{ name = "LeftAnkle", p0 = "LeftLowerLeg", p1 = "LeftFoot", off0 = Vector3.new(-0.0050, -0.6632, 0.0170), off1 = Vector3.new(0.0000, 0.0179, 0.2589) },
+			{ name = "RightHip", p0 = "LowerTorso", p1 = "RightUpperLeg", off0 = Vector3.new(0.3143, -0.1786, -0.0143), off1 = Vector3.new(0.0000, 0.5898, 0.0000) },
+			{ name = "RightKnee", p0 = "RightUpperLeg", p1 = "RightLowerLeg", off0 = Vector3.new(0.0143, -0.6781, -0.0179), off1 = Vector3.new(-0.0021, 0.6225, -0.0366) },
+			{ name = "RightAnkle", p0 = "RightLowerLeg", p1 = "RightFoot", off0 = Vector3.new(0.0050, -0.6632, 0.0170), off1 = Vector3.new(0.0000, 0.0179, 0.2589) },
+		},
+		hrpSize = Vector3.new(2.0000, 2.0000, 1.0000),
+		hrpOff = Vector3.new(0.0000, -0.0357, -0.0143),
+		groundOff = Vector3.new(0.0000, -3.0357, -0.0143),
+		hipHeight = 2.000,
 	},
 }
 

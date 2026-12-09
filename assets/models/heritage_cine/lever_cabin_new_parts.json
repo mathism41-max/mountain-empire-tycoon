@@ -1,0 +1,68 @@
+{
+ "name": "MET_Cine_LeverCabin_New",
+ "triangles": 5402,
+ "parts": {
+  "MET_Cine_LeverCabin_New_Anchor": 8,
+  "MET_Cine_LeverCabin_New_Box_Iron": 572,
+  "MET_Cine_LeverCabin_New_Box_Red": 48,
+  "MET_Cine_LeverCabin_New_Box_White": 96,
+  "MET_Cine_LeverCabin_New_GlassDark": 12,
+  "MET_Cine_LeverCabin_New_Lamp_Light": 244,
+  "MET_Cine_LeverCabin_New_Lever_Steel": 216,
+  "MET_Cine_LeverCabin_New_Roof": 86,
+  "MET_Cine_LeverCabin_New_Snow": 310,
+  "MET_Cine_LeverCabin_New_SnowShade": 344,
+  "MET_Cine_LeverCabin_New_Stone": 440,
+  "MET_Cine_LeverCabin_New_Timber": 552,
+  "MET_Cine_LeverCabin_New_WoodDark": 1134,
+  "MET_Cine_LeverCabin_New_WoodLight": 1340
+ },
+ "size_studio": [
+  7.28,
+  9.58,
+  9.04
+ ],
+ "markers": {
+  "LeverAxis": [
+   0.32,
+   3.6,
+   -0.62
+  ],
+  "LeverGrip": [
+   0.32,
+   5.116,
+   -0.298
+  ],
+  "Gauge": [
+   -0.85,
+   4.45,
+   -0.9
+  ],
+  "LampBulb": [
+   1.7,
+   7.1,
+   -0.75
+  ],
+  "PilotLamp": [
+   -1.0,
+   4.95,
+   -0.85
+  ],
+  "Stand": [
+   1.071,
+   0.18,
+   -2.5
+  ],
+  "CamLever": [
+   2.6,
+   5.0,
+   -3.2
+  ],
+  "ChimneySmoke": [
+   -1.55,
+   9.62,
+   2.5
+  ]
+ },
+ "date": "2026-12-09"
+}

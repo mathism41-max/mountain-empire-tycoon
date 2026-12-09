@@ -1,0 +1,28 @@
+{
+ "name": "MET_Char_EmileYoung_R15_v2",
+ "triangles": 3380,
+ "parts": {
+  "MET_Char_EmileYoung_R15_v2_Head_Skin": 952,
+  "MET_Char_EmileYoung_R15_v2_LeftFoot_Leather": 136,
+  "MET_Char_EmileYoung_R15_v2_LeftHand_Gear": 216,
+  "MET_Char_EmileYoung_R15_v2_LeftLowerArm_Fabric": 116,
+  "MET_Char_EmileYoung_R15_v2_LeftLowerLeg_Gear": 176,
+  "MET_Char_EmileYoung_R15_v2_LeftUpperArm_Fabric": 136,
+  "MET_Char_EmileYoung_R15_v2_LeftUpperLeg_Gear": 136,
+  "MET_Char_EmileYoung_R15_v2_LowerTorso_Fabric": 220,
+  "MET_Char_EmileYoung_R15_v2_RightFoot_Leather": 136,
+  "MET_Char_EmileYoung_R15_v2_RightHand_Gear": 216,
+  "MET_Char_EmileYoung_R15_v2_RightLowerArm_Fabric": 116,
+  "MET_Char_EmileYoung_R15_v2_RightLowerLeg_Gear": 176,
+  "MET_Char_EmileYoung_R15_v2_RightUpperArm_Fabric": 136,
+  "MET_Char_EmileYoung_R15_v2_RightUpperLeg_Gear": 136,
+  "MET_Char_EmileYoung_R15_v2_UpperTorso_Fabric": 376
+ },
+ "size_studio": [
+  1.81,
+  5.51,
+  1.15
+ ],
+ "markers": {},
+ "date": "2026-12-09"
+}

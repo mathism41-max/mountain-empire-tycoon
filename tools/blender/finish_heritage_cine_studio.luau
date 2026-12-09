@@ -9,12 +9,16 @@
 --   FinishImport { name = "MET_Cine_Lever_Rusty", folder = "Cinematic", x = 6.8, y = 8, z = 7.2, parts = 10 }
 --   FinishImport { name = "MET_Cine_ChaletWindow_Lit", folder = "Cinematic", x = 8, y = 8, z = 3.6, parts = 8 }
 --   FinishImport { name = "MET_Cine_Perche_New", folder = "Cinematic", x = 0.8, y = 18.21, z = 0.9, parts = 4 }
+--   FinishImport { name = "MET_Cine_LeverCabin_New", folder = "Cinematic", x = 7.28, y = 9.58, z = 9.04, parts = 14 }
+--   FinishImport { name = "MET_Cine_Booth_Closed", folder = "Cinematic", x = 7.88, y = 7.62, z = 5.27, parts = 12 }
+--   FinishImport { name = "MET_Cine_Bench_Old", folder = "Cinematic", x = 4.9, y = 3.47, z = 2.27, parts = 4 }
 -- puis sélectionner le ou les Models rangés dans ReplicatedStorage.MET_Assets et coller ce fichier dans la barre
 -- de commande. Pour chaque Model : 1. aucune MeshPart ne collisionne (collisions = Parts simples), ancrage ;
 -- 2. repère `_Anchor` invisible ; 3. SurfaceAppearance (images DÉJÀ envoyées, aucun nouvel envoi) sur `_WoodDark`,
 -- `_WoodLight`, `_Stone` ; 4. couleurs hors palette (table EXTRA) ; 5. dossier `Colliders` ; 6. Part invisible `Markers`
 -- au pivot avec les Attachments nommés pour le code ; 7. état par défaut (groupes cachés, vitres éteintes), attributs.
 -- Ne refait rien de ce qui existe déjà. Annulable (Ctrl+Z). Statut : généré, NON exécuté dans Studio à ce jour.
+-- Lot v3 (2026-12-09) : entrées MET_Cine_LeverCabin_New, MET_Cine_Booth_Closed, MET_Cine_Bench_Old ajoutées par tools/blender/model_heritage_cine_v3.py.
 local Selection = game:GetService("Selection")
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
 
@@ -168,6 +172,64 @@ local SPECS: { [string]: Spec } = {
 		transp = {  },
 		attrs = {
 			MET_State = "New",
+		},
+	},
+	MET_Cine_LeverCabin_New = {
+		colliders = {
+		},
+		markers = {
+			LeverAxis = CFrame.new(0.32, 3.6, -0.62),
+			LeverGrip = CFrame.new(0.32, 5.1161, -0.2977),
+			Gauge = CFrame.lookAt(Vector3.new(-0.85, 4.45, -0.9), Vector3.new(-0.85, 4.45, -1.9)),
+			LampBulb = CFrame.new(1.7, 7.1, -0.75),
+			PilotLamp = CFrame.new(-1, 4.95, -0.85),
+			Stand = CFrame.lookAt(Vector3.new(1.0714, 0.18, -2.5), Vector3.new(1.0714, 0.18, -1.5)),
+			CamLever = CFrame.lookAt(Vector3.new(2.6, 5, -3.2), Vector3.new(0.2, 4.2, -0.6)),
+			ChimneySmoke = CFrame.lookAt(Vector3.new(-1.55, 9.62, 2.5), Vector3.new(-1.55, 10.62, 2.5)),
+		},
+		hosts = {
+		},
+		hidden = {  },
+		sleepGlass = false,
+		transp = {  },
+		attrs = {
+			MET_State = "New",
+			MET_LeverModeled = "On",
+			MET_LeverOnToOffDeg = -70,
+			MET_LightGroups = "Lamp",
+		},
+	},
+	MET_Cine_Booth_Closed = {
+		colliders = {
+		},
+		markers = {
+			Counter = CFrame.lookAt(Vector3.new(0, 2.95, -1.95), Vector3.new(0, 2.95, -2.95)),
+			Sign = CFrame.lookAt(Vector3.new(0, 5.275, -1.9), Vector3.new(0, 5.275, -2.9)),
+			Shutter = CFrame.lookAt(Vector3.new(0, 3.725, -1.6), Vector3.new(0, 3.725, -2.6)),
+		},
+		hosts = {
+		},
+		hidden = {  },
+		sleepGlass = false,
+		transp = {  },
+		attrs = {
+			MET_State = "Closed",
+		},
+	},
+	MET_Cine_Bench_Old = {
+		colliders = {
+		},
+		markers = {
+			Seat_1 = CFrame.lookAt(Vector3.new(0, 1.5571, -0.03), Vector3.new(0, 1.5571, -1.03)),
+		},
+		hosts = {
+		},
+		hidden = {  },
+		sleepGlass = false,
+		transp = {  },
+		attrs = {
+			MET_State = "Old",
+			MET_SeatHeight = 1.557,
 		},
 	},
 }

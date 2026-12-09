@@ -1532,4 +1532,6 @@ def write_fiche(results, rigdata, renders):
     print("FICHE", path, flush=True)
 
 
-main()
+# lot v3 (2026-12-09) : model_heritage_cine_v3.py importe ce module sans relancer le lot d'origine
+if not getattr(sys, "MET_IMPORT_ONLY", False):
+    main()

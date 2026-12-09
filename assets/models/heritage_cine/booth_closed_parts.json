@@ -1,0 +1,41 @@
+{
+ "name": "MET_Cine_Booth_Closed",
+ "triangles": 4624,
+ "parts": {
+  "MET_Cine_Booth_Closed_Anchor": 8,
+  "MET_Cine_Booth_Closed_Box_Iron": 24,
+  "MET_Cine_Booth_Closed_Iron": 140,
+  "MET_Cine_Booth_Closed_Roof": 86,
+  "MET_Cine_Booth_Closed_Sign_WoodLight": 44,
+  "MET_Cine_Booth_Closed_Snow": 234,
+  "MET_Cine_Booth_Closed_SnowShade": 248,
+  "MET_Cine_Booth_Closed_Steel": 308,
+  "MET_Cine_Booth_Closed_Stone": 440,
+  "MET_Cine_Booth_Closed_Timber": 828,
+  "MET_Cine_Booth_Closed_WoodDark": 1216,
+  "MET_Cine_Booth_Closed_WoodLight": 1048
+ },
+ "size_studio": [
+  7.88,
+  7.62,
+  5.27
+ ],
+ "markers": {
+  "Counter": [
+   0.0,
+   2.95,
+   -1.95
+  ],
+  "Sign": [
+   0.0,
+   5.275,
+   -1.9
+  ],
+  "Shutter": [
+   0.0,
+   3.725,
+   -1.6
+  ]
+ },
+ "date": "2026-12-09"
+}
