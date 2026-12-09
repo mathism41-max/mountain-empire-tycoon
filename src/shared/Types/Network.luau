@@ -110,6 +110,14 @@ export type RemoteName =
 	| "ChestResult"
 	| "ChestState"
 	| "RarityBeam"
+	-- Modèles de station (DEC-098, StationModelService ; "Unavailable" tant que Features.StationModels est éteint) :
+	| "BuildKind"
+	| "ModelAdopt"
+	| "DecorSet"
+	| "DecorClear"
+	| "DecorAuto"
+	| "DecorAutoPreview"
+	| "ModelsState"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -886,6 +894,63 @@ local REMOTES: Catalog = {
 		direction = "ToClient",
 		description = "Serveur -> clients : rayon de lumière d'un objet Légendaire ou mieux, affichage seulement",
 	},
+	-- ===== Modèles de station (DEC-098, docs/design/MODELES_STATION.md, docs/ui/CONSTRUIRE_MODELES.md §6.3) =====
+	-- Services/StationModelService ; arguments : Utilities/StationModelRequests. "Unavailable" tant que
+	-- FeatureGate.IsOn("StationModels", joueur) est faux. INTENTIONS seulement : le serveur revérifie modèle débloqué,
+	-- emplacement du modèle adopté et ouvert (étape), objet possédé dans la Collection et du bon type, prix et solde.
+	-- Client -> serveur : (kind: genre de Types/StationModels.KindToBuilding) poser ce bâtiment sur la place que le
+	-- modèle adopté lui donne (ConstructionService.PlaceAtSpot ; prix du serveur). Réponse : ActionResult "BuildKind".
+	BuildKind = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 1 }),
+		description = "Client -> serveur : poser un bâtiment à la place du modèle adopté (genre)",
+	},
+	-- Client -> serveur : (id: StationModelSpec.id) adopter un modèle débloqué : bâtiments déplacés, décors reposés
+	-- selon les listes ordonnées (§4.2). 1 changement / 20 s (cooldown du serveur, attribut ModelCooldownEnds).
+	ModelAdopt = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 0.05 }),
+		description = "Client -> serveur : adopter un modèle de station débloqué (id)",
+	},
+	-- Client -> serveur : (slotId, objectIndex 0..256, baseKey?) poser un objet de la Collection (index de l'ordre figé,
+	-- possédé) ou une base (objectIndex 0 + baseKey : réserve d'abord, sinon achetée au prix du décor).
+	DecorSet = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 6, refillPerSecond = 3 }),
+		description = "Client -> serveur : poser un objet ou une base sur un emplacement de décor",
+	},
+	-- Client -> serveur : (slotId) vider un emplacement (objet de coffre gardé, base rangée en réserve, rien remboursé).
+	DecorClear = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 6, refillPerSecond = 3 }),
+		description = "Client -> serveur : vider un emplacement de décor",
+	},
+	-- Client -> serveur : (scope "Fill" | "Redo") « Décorer pour moi » (§5.1). Réponse : ActionResult "DecorAuto"
+	-- (placed, empty, cost).
+	DecorAuto = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : décorer automatiquement (portée)",
+	},
+	-- Client -> serveur, RemoteFunction : (scope) -> { cost, slots, empty } ou nil (calcul pur, rien n'est écrit).
+	DecorAutoPreview = {
+		kind = "RemoteFunction",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 4, refillPerSecond = 2 }),
+		description = "Client -> serveur : aperçu de « Décorer pour moi » (portée), lecture seule",
+	},
+	-- Serveur -> client : Types/StationModels.ModelsSnapshot (modèle, débloqués, annoncés, attente, étape,
+	-- emplacements du modèle adopté, objets par type). Au chargement et après chaque changement. Affichage seulement.
+	ModelsState = {
+		kind = "RemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> client : état des modèles de station et des décors (affichage)",
+	},
 }
 
 local NAMES = table.freeze({
@@ -976,6 +1041,13 @@ local NAMES = table.freeze({
 	ChestResult = "ChestResult" :: RemoteName,
 	ChestState = "ChestState" :: RemoteName,
 	RarityBeam = "RarityBeam" :: RemoteName,
+	BuildKind = "BuildKind" :: RemoteName,
+	ModelAdopt = "ModelAdopt" :: RemoteName,
+	DecorSet = "DecorSet" :: RemoteName,
+	DecorClear = "DecorClear" :: RemoteName,
+	DecorAuto = "DecorAuto" :: RemoteName,
+	DecorAutoPreview = "DecorAutoPreview" :: RemoteName,
+	ModelsState = "ModelsState" :: RemoteName,
 })
 
 for name in NAMES do

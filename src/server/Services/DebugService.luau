@@ -95,6 +95,8 @@
 --   D:Invoke("SnowballsOn", on?, cible?)           -> Studio : dérogation du joueur (drapeau Snowballs ignoré)
 --   Collection v6 (B8 à B10, DEC-097 point 30) : ChestsOn, BagOn, RenownOn, Collection, GiveChests, GiveItem, Shards,
 --   ChestPity, ChestRig, ChestOpen, Serials, SerialsOffline, SerialRetry : voir Services/CollectionDebug.
+--   Modèles de station (DEC-098) : ModelsOn, Models, ModelAdopt, DecorSet, DecorClear, DecorAuto : voir
+--   Services/StationModelDebug.
 --   D:Invoke("RaceSim", on?, cible?)               -> QA M2 : course simulée (RaceService.DebugSetRacing, Studio) :
 --                                                    motoneige rangée, boules bloquées pour ce coureur seulement (m9)
 --   Passage complet (critère 3) : SetSnow 0 ; GroomerStart ; GroomerHold 70 ; attendre ~65 s ; Groomer
@@ -301,6 +303,7 @@ local SkiService = require(script.Parent.SkiService)
 local SnowmobileService = require(script.Parent.SnowmobileService)
 local SnowballService = require(script.Parent.SnowballService)
 local CollectionDebug = require(script.Parent.CollectionDebug)
+local StationModelDebug = require(script.Parent.StationModelDebug)
 local RaceService = require(script.Parent.RaceService)
 local LookRules = require(ReplicatedStorage.Shared.Utilities.LookRules)
 local EconomyRenown = require(ReplicatedStorage.Shared.Config.EconomyRenown)
@@ -3220,12 +3223,17 @@ end
 
 -- Collection v6 : commandes de Services/CollectionDebug (et leurs lignes d'aide, ajoutées à la suite de « Help »).
 CollectionDebug.Register(COMMANDS, resolvePlayer, noPlayer)
+-- Modèles de station (DEC-098) : commandes de Services/StationModelDebug.
+StationModelDebug.Register(COMMANDS, resolvePlayer, noPlayer)
 do
 	local help = COMMANDS.Help
 	COMMANDS.Help = function(...: unknown): Reply
 		local reply = help(...)
 		if typeof(reply.commands) == "table" then
 			for _, line in CollectionDebug.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in StationModelDebug.Help do
 				table.insert(reply.commands, line)
 			end
 		end

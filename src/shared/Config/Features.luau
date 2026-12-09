@@ -40,6 +40,13 @@
 --                  barre ne s'affiche pas, aucune touche du sac ne fait rien). À allumer après : Features.Chests (les
 --                  objets du sac viennent des coffres), noms des objets (ui-ux), relecture sécurité du QA, Play.
 
+-- Modèles de station (DEC-098, point 6 du Studio Director ; docs/design/MODELES_STATION.md) :
+--   StationModels : 10 modèles, décors par emplacements (objets de la Collection et bases), « Décorer pour moi »,
+--                  quartiers de renommée (Services/StationModelService ; Remotes BuildKind, ModelAdopt, Decor*).
+--                  Éteint : Remotes refusées "Unavailable", aucun état envoyé, aucun décor ni quartier posé ; les
+--                  champs v21 (md, mu, dk, dr) restent à leurs valeurs. À allumer après : relecture QA (sauvegarde,
+--                  argent), onglets de l'interface (ui-ux), Play (adoption, décor, quartiers, 2 joueurs).
+
 export type FeaturesConfig = {
 	AlphaDomain: boolean,
 	Chests: boolean,
@@ -52,6 +59,7 @@ export type FeaturesConfig = {
 	Wildlife: boolean,
 	Snowmobile: boolean,
 	Bag: boolean,
+	StationModels: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
@@ -66,6 +74,7 @@ local Features: FeaturesConfig = table.freeze({
 	Wildlife = true,
 	Snowmobile = false,
 	Bag = false,
+	StationModels = false,
 })
 
 return Features
