@@ -922,3 +922,8 @@ Le créateur garde 8 objets. Aucun ne sert en course.
 - **À faire.**
   - L'économie propose les bonus des deux soirs et la fréquence du soir violet, à faire valider par le créateur. DEC-101 permet maintenant des bonus d'argent.
   - Le Lead règle l'éclairage dans le code jour/nuit existant, en accord avec les filtres d'image de DEC-104.
+
+### COFFRES_V7 : réponses du créateur (2026-12-09 17:31 UTC)
+1. La **radio** est validée : Épique, +10 % sur la recette des clients.
+2. Le **2e garage** sert à ranger des véhicules. Il peut aussi accueillir une **2e dameuse qui rapporte de l'argent**. L'économie doit simuler son effet.
+3. Le **cadre de nom « éclipse »** (Limited) se gagne au carnaval.
