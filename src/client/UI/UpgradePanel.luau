@@ -16,6 +16,12 @@
 -- B6 (CONSTRUCTION_ENCADREE §5.5, règle 3) : un petit endroit affiche la ligne COMMUNE de la station (installation fixe
 -- "SmallSpots", UpgradeRules.SharedFixture) : StepBuy part avec l'identifiant réservé de l'installation (`stepId`),
 -- le serveur recopie ses pastilles sur chaque petit endroit (attribut Steps).
+-- DEC-085 (dameuse améliorable, docs/ui/DAMEUSE_UI.md) : le garage affiche les 3 lignes de l'installation fixe "Groomer"
+-- (Vitesse, Largeur damée, Confort ; UpgradeRules.SharedFixture). Chaque ligne dit son « avant → après » en unités du
+-- jeu sous les pastilles (UI/GroomerSheetRules : « Piste bleue : 65 s → 59 s ») ; une ligne d'aide sous les lignes
+-- explique la ligne choisie à la manette (pièce, régulateur, enchaînement) et la porte « S'ouvre au niveau 16 ».
+-- Le niveau du JOUEUR (attribut Level) est passé à UpgradeRules.CheckStep (portes `playerLevels`). La nuit, l'invite
+-- du garage est retirée : Carré y fait sortir la dameuse (UI/GroomerScreen), le panneau s'ouvre le jour.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -25,10 +31,12 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local CustomizeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("CustomizeRules"))
 local SkillTreeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SkillTreeRules"))
+local StoryRules = require(Shared:WaitForChild("Utilities"):WaitForChild("StoryRules"))
 local UpgradeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("UpgradeRules"))
 
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local GroomerSheetRules = require(script.Parent:WaitForChild("GroomerSheetRules"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
@@ -43,6 +51,7 @@ local U = Strings.Refonte.Upgrades
 local ATTR = ClientContract.PlayerAttributes
 local BATTR = ClientContract.BuildingAttributes
 local LATTR = ClientContract.LiftAttributes
+local SATTR = ClientContract.SlopeAttributes
 local make = Components.make
 
 local DISPLAY_ORDER = 12
@@ -81,8 +90,11 @@ type Row = {
 	name: TextLabel,
 	bar: StepBar.Bar,
 	effect: TextLabel,
+	detail: TextLabel, -- DEC-085 : « avant → après » de la dameuse (ligne 2, à droite des pastilles)
 	buy: TextButton,
 	line: string,
+	gate: number?, -- DEC-085 : porte de niveau du joueur de la pastille suivante (dameuse), nil sinon
+	help: string, -- DEC-085 : aide de la ligne (dameuse), "" sinon
 }
 
 local player = Players.LocalPlayer
@@ -109,6 +121,9 @@ local rushState: TextLabel
 local rushHelp: TextLabel
 local rushIsReady = false
 local rushWaitText = "" -- « Le Coup de feu est déjà en cours. » / « Pas encore prêt : encore 7:30. »
+-- DEC-085 : ligne d'aide de la dameuse (ligne choisie à la manette, sinon la première ligne à compléter).
+local helpFrame: Frame
+local helpText: TextLabel
 
 -- ===== Lecture de la station =====
 
@@ -233,6 +248,101 @@ local function treeTotals(): { [string]: number }
 	return SkillTreeRules.Totals(owned)
 end
 
+-- ===== Dameuse (DEC-085) =====
+
+local function isGroomer(target: Target?): boolean
+	return target ~= nil and target.stepKind == GroomerSheetRules.Kind
+end
+
+-- Piste montrée dans l'« avant → après » : prochaine sortie (GroomerNextSlope), sinon la plus longue de la station.
+local function groomerSlope(): (number?, string?)
+	local station = StationView.Folder()
+	if station == nil then
+		return nil, nil
+	end
+	local slopes: { GroomerSheetRules.Slope } = {}
+	for _, child in station:GetChildren() do
+		local id = child:GetAttribute(SATTR.SlopeId)
+		local length = child:GetAttribute(SATTR.LengthMeters)
+		if typeof(id) == "number" and typeof(length) == "number" then
+			local color = child:GetAttribute(SATTR.Difficulty)
+			table.insert(slopes, { id = id, length = length, color = if typeof(color) == "string" then color else nil })
+		end
+	end
+	local nextId = player:GetAttribute(ATTR.GroomerNextSlope)
+	local slope = GroomerSheetRules.PickSlope(slopes, if typeof(nextId) == "number" then nextId else nil)
+	if slope == nil then
+		return nil, nil
+	end
+	local word = if slope.color then (Strings.Difficulty :: any)[slope.color] else nil
+	return slope.length, if typeof(word) == "string" then word else nil
+end
+
+-- Touche de l'accélérateur pour l'aide du régulateur (« R2 », « Z » ; tactile : le mot du bouton).
+local function throttleKey(): string?
+	local device = RefonteKit.Device(deps.input)
+	if device == "Touch" then
+		return Strings.Groomer.TouchCruise
+	end
+	local label = Components.call(deps.input, "GetLabel", "GroomerThrottle", device)
+	return if typeof(label) == "string" and label ~= "" and label ~= "?" then label else nil
+end
+
+local function groomerContext(lines: { [string]: number }, playerLevel: number): GroomerSheetRules.Context
+	local totals = treeTotals()
+	local length, color = groomerSlope()
+	local missions = StoryRules.ParseMissionsAttribute(player:GetAttribute(ATTR.StoryMissions))
+	return {
+		lines = lines,
+		linaChain = GroomerSheetRules.LinaChainDone(missions :: any),
+		treeSpeed = totals.GroomerSpeed,
+		treeWear = totals.SnowWear,
+		slopeLength = length,
+		slopeColor = color,
+		playerLevel = playerLevel,
+		key = throttleKey(),
+	}
+end
+
+-- Ligne d'aide : `preferred` (ligne qui vient d'être choisie ou survolée), sinon celle choisie à la manette, sinon la
+-- première ligne qui n'est pas complète.
+local helpRow: Row? = nil -- dernière ligne choisie ou survolée (dameuse)
+local function refreshHelp(preferred: Row?)
+	local show = isGroomer(current)
+	helpFrame.Visible = show
+	if not show then
+		helpRow = nil
+		return
+	end
+	local function usable(row: Row?): boolean
+		return row ~= nil and row.frame.Visible and row.help ~= ""
+	end
+	if usable(preferred) then
+		helpRow = preferred
+	end
+	local chosen: Row? = if usable(preferred) then preferred else nil
+	if chosen == nil then
+		for _, row in rows do
+			if usable(row) and GuiService.SelectedObject == row.buy then
+				chosen = row
+			end
+		end
+	end
+	if chosen == nil and usable(helpRow) then
+		chosen = helpRow
+	end
+	if chosen == nil then
+		-- Première ligne à compléter, sinon la première ligne.
+		for _, row in rows do
+			if usable(row) and (chosen == nil or (chosen :: Row).buy.Text == "✔") then
+				chosen = row
+			end
+		end
+	end
+	local name = if chosen then (U.Lines :: any)[chosen.line] or chosen.line else ""
+	helpText.Text = if chosen then `{name} · {chosen.help}` else ""
+end
+
 -- ===== Rendu =====
 
 -- Genre vu par le nuancier : un téléski est « Lift » (UiController.Customize, PaletteScreen).
@@ -262,6 +372,7 @@ local function render()
 	local spec = UpgradeRules.Target(target.stepKind)
 	-- DEC-068 : le bouton « Coup de feu » prend la place libre sous les lignes du guichet (2 lignes sur 5 emplacements).
 	rushButton.Position = UDim2.fromOffset(0, 16 + (if spec then math.min(#spec.lines, MAX_LINES) else 0) * ROW_H)
+	helpFrame.Position = rushButton.Position -- DEC-085 : aide de la dameuse à la même place (jamais les deux)
 	refreshRush()
 	if spec == nil then
 		-- B6 : bâtiment sur emplacement sans sous-améliorations : seulement « Déplacer (gratuit) ».
@@ -274,13 +385,20 @@ local function render()
 		levelUp.Visible = false
 		levelUp.Selectable = false
 		levelReady, levelNeed = false, ""
+		refreshHelp()
 		return
 	end
 	local levelValue = target.model:GetAttribute(BATTR.Level)
 	local level = if typeof(levelValue) == "number" then levelValue else 1
 	local lines = RefonteView.ParseCounts(target.model:GetAttribute(BATTR.Steps))
-	local kindName = (U.Kinds :: any)[target.kind] or target.kind
-	win.title.Text = `{kindName} · {Strings.Fill(Strings.Refonte.Crew.Level, { level = level })}`
+	-- DEC-085 : la dameuse n'a pas de niveau de bâtiment ; ses pastilles s'ouvrent au niveau du JOUEUR.
+	local groomer = isGroomer(target)
+	local playerLevel = RefonteView.Number(ATTR.Level)
+	local context = if groomer then groomerContext(lines, playerLevel) else nil
+	local kindName = (U.Kinds :: any)[if groomer then target.stepKind else target.kind] or target.kind
+	win.title.Text = if groomer
+		then kindName
+		else `{kindName} · {Strings.Fill(Strings.Refonte.Crew.Level, { level = level })}`
 	local cents = RefonteView.Number(ATTR.Cents)
 	local stars = RefonteView.Number(ATTR.Stars)
 	local discount = UpgradeRules.Discount(spec.family, treeTotals())
@@ -288,6 +406,8 @@ local function render()
 		local line = spec.lines[index]
 		row.frame.Visible = line ~= nil
 		row.buy.Selectable = line ~= nil
+		row.detail.Visible = false
+		row.gate, row.help = nil, ""
 		if line then
 			row.line = line.id
 			local count = math.clamp(lines[line.id] or 0, 0, #line.steps)
@@ -295,6 +415,18 @@ local function render()
 			StepBar.Set(row.bar, count, #line.steps)
 			row.effect.Text = (U.Effects :: any)[line.effect] or ""
 			Icons.Set(row.icon, Icons.ForEffect(line.effect))
+			local view = if context then GroomerSheetRules.Row(line.id, context) else nil
+			if view then
+				-- « avant → après » à droite des pastilles (ronds jusqu'à 10 : largeur connue par StepBar.Layout).
+				local slots = StepBar.Layout(#line.steps, BAR_W, BAR_H)
+				local last = slots[#slots]
+				local x = BAR_X + (if last then last.x + last.width else 0) + 12
+				row.detail.Position = UDim2.fromOffset(x, 28)
+				row.detail.Size = UDim2.new(1, -(x + BUY_W + 16), 0, 26)
+				row.detail.Text = view.detail
+				row.detail.Visible = true
+				row.gate, row.help = view.gate, view.help
+			end
 			local ok, refusal, price = UpgradeRules.CheckStep({
 				kind = target.stepKind,
 				line = line.id,
@@ -302,13 +434,16 @@ local function render()
 				level = level,
 				stars = stars,
 				discount = discount,
+				playerLevel = playerLevel, -- DEC-085 : portes de niveau du joueur (dameuse)
 			})
 			if refusal == "Cap" then
 				row.buy.Text = "✔"
 				row.buy.BackgroundColor3 = C.Locked
 			elseif refusal == "Locked" then
-				row.buy.Text = if line.stars and stars < line.stars
-					then "🔒 " .. string.rep("★", line.stars)
+				local gate = if view and view.gated then view.gate else nil
+				row.buy.Text = if gate
+					then GroomerSheetRules.GateButton(gate)
+					elseif line.stars and stars < line.stars then "🔒 " .. string.rep("★", line.stars)
 					else "🔒 " .. Strings.Fill(Strings.Refonte.Crew.Level, { level = line.minLevel or 2 })
 				row.buy.BackgroundColor3 = C.Locked
 			elseif ok and price then
@@ -317,6 +452,7 @@ local function render()
 			end
 		end
 	end
+	refreshHelp()
 	-- Barre « Niveau n : x / N » (CUMULÉE : niv. 3 = 30, niv. 4 = 45 pastilles du téléski, DEC-064) et bouton du niveau
 	-- suivant : doré quand la barre est pleine, sinon grisé avec ce qu'il reste à faire (DEC-018 : ne jamais bloquer
 	-- sans dire quoi faire). Le serveur refuse « Locked » si la barre n'est pas pleine (niv. 3 et plus).
@@ -460,6 +596,16 @@ local function build(playerGui: Instance)
 			height = BAR_H,
 			zIndex = 23,
 		}, counter)
+		-- DEC-085 : ligne 2, à droite des pastilles : « avant → après » de la dameuse (placé par render).
+		local detail = Components.label(frame, {
+			Name = "Detail",
+			Position = UDim2.fromOffset(BAR_X + 100, 28),
+			Size = UDim2.fromOffset(200, 26),
+			FontFace = Theme.Fonts.Bold,
+			TextColor3 = C.Snow,
+			Visible = false,
+			ZIndex = 23,
+		}, 18)
 		local buy = RefonteKit.Button(frame, "", C.Pine, {
 			Name = "Buy",
 			AnchorPoint = Vector2.new(1, 0.5),
@@ -468,7 +614,26 @@ local function build(playerGui: Instance)
 			TextColor3 = C.NightDeep,
 			ZIndex = 24,
 		})
-		local row: Row = { frame = frame, icon = icon, name = name, bar = bar, effect = effect, buy = buy, line = "" }
+		local row: Row = {
+			frame = frame,
+			icon = icon,
+			name = name,
+			bar = bar,
+			effect = effect,
+			detail = detail,
+			buy = buy,
+			line = "",
+			gate = nil,
+			help = "",
+		}
+		-- Ligne d'aide de la dameuse : suit la ligne choisie (manette) ou survolée (souris).
+		local function follow()
+			if isGroomer(current) then
+				refreshHelp(row)
+			end
+		end
+		buy.SelectionGained:Connect(follow)
+		buy.MouseEnter:Connect(follow)
 		buy.Activated:Connect(function()
 			if current and row.line ~= "" then
 				send("StepBuy", (current :: Target).stepId, row.line)
@@ -476,6 +641,26 @@ local function build(playerGui: Instance)
 		end)
 		rows[index] = row
 	end
+	-- DEC-085 : ligne d'aide de la dameuse, sous ses 3 lignes (texte seul, jamais sélectionnable).
+	helpFrame = make("Frame", {
+		Name = "GroomerHelp",
+		Position = UDim2.fromOffset(0, 16 + 3 * ROW_H),
+		Size = UDim2.new(1, 0, 0, 76),
+		BackgroundColor3 = C.NightDeep,
+		BackgroundTransparency = 0.45,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 22,
+	}, win.body) :: Frame
+	Components.corner(helpFrame, 0.15)
+	helpText = Components.label(helpFrame, {
+		Name = "Text",
+		Position = UDim2.fromOffset(12, 6),
+		Size = UDim2.new(1, -24, 1, -12),
+		TextColor3 = C.Frost,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		ZIndex = 23,
+	}, 20)
 	-- DEC-068 : « Coup de feu au guichet » : nom à gauche, état à droite, mention dessous. Croix Bas depuis la dernière
 	-- ligne, Croix = lancer ; indisponible, il dit pourquoi (jamais muet).
 	rushButton = RefonteKit.Button(win.body, "", C.Gold, {
@@ -627,8 +812,14 @@ local function step()
 	end
 	local best: Target? = nil
 	local bestDistance = OFFER_RADIUS
+	-- DEC-085 : la nuit, Carré devant le garage fait sortir la dameuse (UI/GroomerScreen, contexte Explore) : l'invite
+	-- « Améliorer » du garage (contexte Interact, prioritaire) ne lui prend plus la touche. Le jour, elle revient.
+	local night = RefonteView.NightIn() == nil
 	for _, target in targets() do
 		local distance = RefonteView.Flat(feet, target.position)
+		if night and target.kind == GroomerSheetRules.Kind then
+			distance = math.huge
+		end
 		if distance < bestDistance then
 			best, bestDistance = target, distance
 		end
@@ -651,6 +842,16 @@ local function refusalText(result: any): string
 			return U.LineFull
 		elseif code == "Locked" then
 			local target = current
+			-- DEC-085 : pastille de la dameuse sous la porte de niveau du joueur.
+			if isGroomer(target) then
+				local playerLevel = RefonteView.Number(ATTR.Level)
+				for _, row in rows do
+					local gate = row.gate
+					if row.line == result.line and gate ~= nil and playerLevel < gate then
+						return GroomerSheetRules.GateRefusal(gate, playerLevel) or Strings.RefonteError(code)
+					end
+				end
+			end
 			local spec = if target then UpgradeRules.Target(target.stepKind) else nil
 			local line = if spec and typeof(result.line) == "string" then UpgradeRules.Line(spec, result.line) else nil
 			if line and line.stars then
@@ -673,11 +874,15 @@ function UpgradePanel.Init(dependencies: Deps)
 	deps = dependencies
 	local playerGui = player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui")
 	build(playerGui)
-	player:GetAttributeChangedSignal(ATTR.Cents):Connect(function()
-		if window and window.isOpen() then
-			render()
-		end
-	end)
+	-- DEC-085 : le niveau du joueur ouvre les pastilles de la dameuse ; la mission de Lina apprend l'enchaînement ; la
+	-- prochaine sortie change la piste de l'« avant → après ».
+	for _, name in { ATTR.Cents, ATTR.Level, ATTR.StoryMissions, ATTR.GroomerNextSlope } do
+		player:GetAttributeChangedSignal(name):Connect(function()
+			if window and window.isOpen() then
+				render()
+			end
+		end)
+	end
 	for _, name in { ATTR.RushEndsAt, ATTR.RushReadyAt, ATTR.PartyEndsAt } do
 		player:GetAttributeChangedSignal(name):Connect(function()
 			if window and window.isOpen() then
