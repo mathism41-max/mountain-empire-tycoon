@@ -11,6 +11,11 @@
 -- - Village (clé "Village", DEC-062) : UI/VillageView ; onglet présent seulement quand le village est ouvert (1 000e
 --   client) ; le menu ne vend rien (« Montrer », « Déplacer »).
 -- - Guide (clé "Guide", 2026-12-08) : UI/GuideView, la liste des plaques avec « Y aller » (repère + pas au sol, PadGuide.Pin) ; 2e onglet (R1 depuis Station).
+-- - Styles (clé "Styles", DEC-092, relecture QA M3 du 2026-12-09) : UI/ChaletStylesView, les 12 styles des chalets 2 et 3
+--   (Remote ChaletStyle) ; onglet présent dès qu'un chalet a le morceau d'un style.
+-- - Carnet d'Émile (ui-ux, 2026-12-09, DEC-076, STYLE_CARNET_EMILE §7.1 n° 9) : fenêtre habillée (CarnetKit.DressWindow),
+--   onglets en cartouches (actif : cuir au fil crème), pastilles L1 / R1 en cuir ; contenu des onglets migré par
+--   CarnetKit.DressLive (papier, encres, cuir) en plus de la palette CarnetTheme.FromNight de chaque vue.
 -- Affichage et intentions seulement ; le serveur décide de chaque achat.
 
 local GuiService = game:GetService("GuiService")
@@ -20,6 +25,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 
+local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
+local ChaletStylesView = require(script.Parent:WaitForChild("ChaletStylesView"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local CrewView = require(script.Parent:WaitForChild("CrewView"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
@@ -29,17 +36,15 @@ local SkillTreeView = require(script.Parent:WaitForChild("SkillTreeView"))
 local StationBoardView = require(script.Parent:WaitForChild("StationBoardView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local SummitView = require(script.Parent:WaitForChild("SummitView"))
-local Theme = require(script.Parent:WaitForChild("Theme"))
 local VillageView = require(script.Parent:WaitForChild("VillageView"))
 
-local C = Theme.Colors
 local T = Strings.Refonte.Tree
 local ATTR = ClientContract.PlayerAttributes
 local make = Components.make
 
 local DISPLAY_ORDER = 12
-local TABS = { "Board", "Guide", "Tree", "Crew", "Summit", "Village" } -- 2026-12-07 : « Station » en premier (retour du créateur)
-local TAB_W, TAB_STEP, TAB_X = 160, 170, 44
+local TABS = { "Board", "Guide", "Tree", "Crew", "Summit", "Village", "Styles" } -- 2026-12-07 : « Station » en premier (retour du créateur)
+local TAB_W, TAB_STEP, TAB_X = 132, 140, 44 -- 7 onglets au plus : 44 + 7 × 140 + R1 tiennent dans 1 080
 local GROOM_DELAY = 0.35 -- s : la fenêtre fermée libère le gel (boucle de UI/Refonte à 5 Hz) avant le départ
 local BOARD_POLL = 1 -- s : relecture de l'onglet Station pendant qu'il est affiché
 
@@ -80,6 +85,8 @@ local function refreshPage(name: string)
 		SummitView.Refresh()
 	elseif name == "Village" then
 		VillageView.Refresh()
+	elseif name == "Styles" then
+		ChaletStylesView.Refresh()
 	else
 		StationBoardView.Refresh()
 	end
@@ -96,6 +103,8 @@ local function firstSelectable(name: string): GuiObject?
 		return SummitView.FirstSelectable()
 	elseif name == "Village" then
 		return VillageView.FirstSelectable()
+	elseif name == "Styles" then
+		return ChaletStylesView.FirstSelectable()
 	end
 	return StationBoardView.FirstSelectable()
 end
@@ -106,6 +115,8 @@ local function tabShown(name: string): boolean
 		return SummitView.IsAvailable()
 	elseif name == "Village" then
 		return VillageView.IsAvailable()
+	elseif name == "Styles" then
+		return ChaletStylesView.IsAvailable()
 	end
 	return true
 end
@@ -146,9 +157,7 @@ local function showTab(index: number, select: boolean)
 	local name = TABS[tab]
 	layoutTabs()
 	for position, label in tabLabels do
-		local active = position == tab
-		label.BackgroundColor3 = if active then C.Lantern else C.NightDeep
-		label.TextColor3 = if active then C.NightDeep else C.Snow
+		CarnetKit.DressTab(label, position == tab)
 	end
 	for key, page in pages do
 		page.Visible = key == name
@@ -200,6 +209,7 @@ local function build(playerGui: Instance)
 		end,
 	})
 	window = win
+	CarnetKit.DressWindow(win)
 	win.title.Text = Strings.Refonte.Hud.Station
 	local body = win.body
 	-- Onglets : [L1] Arbre · Équipe · Station [R1].
@@ -213,18 +223,18 @@ local function build(playerGui: Instance)
 			Name = "Tab" .. key,
 			Position = UDim2.fromOffset(TAB_X + (index - 1) * TAB_STEP, 8),
 			Size = UDim2.fromOffset(TAB_W, 40),
-			BackgroundColor3 = C.NightDeep,
 			BackgroundTransparency = 0,
-			FontFace = Theme.Fonts.Bold,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Text = (T.Tabs :: any)[key] or (if key == "Summit"
 				then Strings.Summit.Tab
 				elseif key == "Village" then Strings.Village.Tab
 				elseif key == "Guide" then Strings.Guide.Tab
+				elseif key == "Styles" then Strings.Chalets.Tab
 				else key),
 			ZIndex = 23,
 		}, 24)
 		Components.corner(label, 0.3)
+		CarnetKit.DressTab(label, index == 1)
 		local hit = make("TextButton", {
 			Name = "Hit",
 			BackgroundTransparency = 1,
@@ -244,6 +254,8 @@ local function build(playerGui: Instance)
 		Size = UDim2.fromOffset(36, 36),
 		ZIndex = 23,
 	})
+	CarnetKit.DressKeyBadge(l1)
+	CarnetKit.DressKeyBadge(r1)
 	for _, key in TABS do
 		pages[key] = make("Frame", {
 			Name = key,
@@ -273,6 +285,7 @@ local function build(playerGui: Instance)
 	})
 	SkillTreeView.Build(pages.Tree, { send = deps.send, hud = deps.hud, input = deps.input })
 	CrewView.Build(pages.Crew, { send = deps.send, hud = deps.hud, input = deps.input })
+	ChaletStylesView.Build(pages.Styles, { send = deps.send, hud = deps.hud })
 	StationBoardView.Build(pages.Board, {
 		onGroom = function()
 			-- La fenêtre se ferme d'abord (la construction et la caméra sont dégelées au tour suivant), puis l'intention.
@@ -285,6 +298,8 @@ local function build(playerGui: Instance)
 			end)
 		end,
 	})
+	-- Carnet : tout ce qui garde une couleur de la Nuit (défauts, lignes reconstruites) passe en papier et encre.
+	CarnetKit.DressLive(win.body)
 end
 
 -- ===== API =====
@@ -317,6 +332,7 @@ function StationMenu.Init(dependencies: Deps)
 			ATTR.V1State,
 			ATTR.SpawnChoice,
 			ATTR.ChestContents,
+			ATTR.AfterChaletState, -- DEC-092 : onglet Styles (chalets 2 et 3)
 		}
 	do
 		player:GetAttributeChangedSignal(name):Connect(function()
@@ -387,6 +403,8 @@ end
 function StationMenu.OnResult(result: any)
 	if result.action == "PostHire" or result.action == "PostTrain" then
 		CrewView.OnResult(result)
+	elseif result.action == "ChaletStyle" then
+		ChaletStylesView.OnResult(result)
 	else
 		SkillTreeView.OnResult(result)
 	end

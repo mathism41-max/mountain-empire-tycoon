@@ -26,6 +26,19 @@ local TUNING: { [string]: Tuning } = {
 	StationOpen = table.freeze({ volume = 0.8, pitch = 1.0 }),
 	Star = table.freeze({ volume = 0.7, pitch = 1.0 }),
 	BuildRise = table.freeze({ volume = 0.9, pitch = 0.95 }),
+	-- DEC-097 (docs/ui/RARITY_REVEAL.md §4) : un son PROPRE à chaque rareté au déblocage. PROVISOIRE : sons déjà
+	-- présents repris à une hauteur différente (aucun nouvel envoi) ; 8 sons originaux demandés au créateur.
+	RevealCommon = table.freeze({ volume = 0.8, pitch = 1.1 }), -- grelots clairs
+	RevealRare = table.freeze({ volume = 0.9, pitch = 1.0 }), -- arpège de cloches
+	RevealEpic = table.freeze({ volume = 1.0, pitch = 0.85 }), -- carillon de verre, plus grave et plus long
+	RevealRise = table.freeze({ volume = 0.8, pitch = 0.9 }), -- souffle qui monte (anticipation, Épique et plus)
+	RevealLegendary = table.freeze({ volume = 1.0, pitch = 1.0 }), -- fanfare de cloches
+	RevealMythic = table.freeze({ volume = 1.0, pitch = 0.84 }), -- fanfare plus grave
+	RevealDivine = table.freeze({ volume = 1.0, pitch = 1.12 }), -- carillon montant + souffle, plus clair
+	RevealBell = table.freeze({ volume = 0.7, pitch = 0.8 }), -- cloche grave (couche finale, Mythique et plus)
+	RevealLimited = table.freeze({ volume = 1.0, pitch = 0.8 }), -- scintillement grave (caméléon)
+	JoyTick = table.freeze({ volume = 0.35, pitch = 1.5 }), -- U1 : tic d'un niveau sans fin (monte d'un demi-ton)
+	JoyFanfare = table.freeze({ volume = 0.8, pitch = 1.05 }), -- U6 : gros moment (fanfare courte)
 }
 
 return table.freeze({
@@ -79,4 +92,17 @@ return table.freeze({
 	UiTab = "rbxassetid://9117230665", -- onglet : page de carnet qui tourne, ≤ 0,3 s
 	UiOpen = "rbxassetid://9118835650", -- fenêtre ouverte : bois qui glisse, ≤ 0,3 s
 	UiClose = "rbxassetid://9118835420", -- fenêtre fermée : bois qui se pose, ≤ 0,3 s
+	-- DEC-097 : déblocage par rareté (UI/RarityReveal) ; PROVISOIRES, ids repris ci-dessus (Tuning les distingue).
+	RevealCommon = "rbxassetid://9125635297", -- Gift : grelots
+	RevealRare = "rbxassetid://9126072453", -- Upgrade : arpège
+	RevealEpic = "rbxassetid://9126076030", -- SkillUnlock : carillon de verre
+	RevealRise = "rbxassetid://9125805579", -- BoostOn : souffle montant
+	RevealLegendary = "rbxassetid://9125644661", -- Star : fanfare de cloches
+	RevealMythic = "rbxassetid://9125644661", -- Star, plus grave
+	RevealDivine = "rbxassetid://15675043410", -- LevelUp : carillon montant + souffle
+	RevealBell = "rbxassetid://9114826593", -- StationOpen : cloche
+	RevealLimited = "rbxassetid://9126073001", -- PlaceBeauty100 : scintillement, plus grave
+	-- DEC-095 (UI/PurchaseJoy) :
+	JoyTick = "rbxassetid://9126267420", -- Tick : petit coup de bois (hauteur montante)
+	JoyFanfare = "rbxassetid://9125644661", -- Star : fanfare courte
 })

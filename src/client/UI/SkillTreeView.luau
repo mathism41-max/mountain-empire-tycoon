@@ -37,10 +37,11 @@ local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local SkillSheetRules = require(script.Parent:WaitForChild("SkillSheetRules"))
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local TreeMoments = require(script.Parent:WaitForChild("TreeMoments"))
 
-local C = Theme.Colors
+local C = CarnetTheme.FromNight -- carnet d'Émile (DEC-076) : mêmes clés que Theme.Colors, valeurs du carnet
 local T = Strings.Refonte.Tree
 local ATTR = ClientContract.PlayerAttributes
 local make = Components.make
@@ -392,8 +393,8 @@ local function renderTree(view: TreeView, current: State): (number, boolean)
 		if can or masteryReady then
 			buyable = true
 		end
-		nodeView.button.BackgroundColor3 = if has then C.Gold else C.Night
-		nodeView.stroke.Color = if has then C.Gold elseif can then C.Lantern else C.Locked
+		nodeView.button.BackgroundColor3 = if has then CarnetTheme.Colors.Gold else C.Night -- or vif sous l'icône (carnet)
+		nodeView.stroke.Color = if has then CarnetTheme.Colors.GoldDeep elseif can then C.Lantern else C.Locked
 		nodeView.dot.Visible = can or masteryReady
 		local iconKey = if has or can then (if node.stage == "SB" then "Star" else branch) else "Lock"
 		Icons.Set(nodeView.icon, iconKey)
@@ -403,7 +404,7 @@ local function renderTree(view: TreeView, current: State): (number, boolean)
 		local toNode = view.nodes[link.to]
 		local hidden = toNode ~= nil and not toNode.button.Visible
 		link.frame.Visible = not hidden
-		link.frame.BackgroundColor3 = if ownedTo then C.Gold else C.Locked
+		link.frame.BackgroundColor3 = if ownedTo then CarnetTheme.Colors.GoldDeep else C.Locked
 	end
 	local pill = pills[branch]
 	if pill then

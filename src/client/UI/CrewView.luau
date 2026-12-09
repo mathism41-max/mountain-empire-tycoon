@@ -25,9 +25,10 @@ local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
 local StepBar = require(script.Parent:WaitForChild("StepBar"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
-local C = Theme.Colors
+local C = CarnetTheme.FromNight -- carnet d'Émile (DEC-076) : mêmes clés que Theme.Colors, valeurs du carnet
 local K = Strings.Refonte.Crew
 local make = Components.make
 local BATTR = ClientContract.BuildingAttributes

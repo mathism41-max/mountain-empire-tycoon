@@ -79,6 +79,8 @@ local StoryRules = require(Shared:WaitForChild("Utilities"):WaitForChild("StoryR
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 
 local BeautyUi = require(script.Parent:WaitForChild("BeautyUi"))
+local PurchaseJoy = require(script.Parent:WaitForChild("PurchaseJoy"))
+local RarityReveal = require(script.Parent:WaitForChild("RarityReveal"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local CounterPrompt = require(script.Parent:WaitForChild("CounterPrompt"))
 local DailyGift = require(script.Parent:WaitForChild("DailyGift"))
@@ -183,7 +185,7 @@ end
 -- ===== État « bloqué » (aucune invite ni guidage) =====
 
 local function computeBlocked(): boolean
-	if playing or RefonteKit.OpenCount() > 0 then
+	if playing or RefonteKit.OpenCount() > 0 or RarityReveal.IsOpen() then
 		return true
 	end
 	if Components.call(deps.cinematic, "IsPlaying") == true then
@@ -343,6 +345,7 @@ local OWNERS: { [string]: string } = {
 	SoloPlay = "Solo", -- « Jouer seul » et retour public (lot V1-5)
 	PublicJoin = "Solo",
 	SignatureUse = "Signature", -- arbre v2 : cloche du car d'Émile, levier de l'Heure de pointe
+	ChaletStyle = "Station", -- DEC-092 : onglet Styles de Ma station (UI/ChaletStylesView)
 }
 
 local function onResult(result: any)
@@ -412,6 +415,10 @@ end
 
 local function onProgress(event: any)
 	if typeof(event) ~= "table" then
+		return
+	end
+	-- DEC-095 (UI/PurchaseJoy) : retours d'achat (Bought, EndlessLevel, paliers, morceaux, styles, jalons).
+	if PurchaseJoy.OnProgress(event) then
 		return
 	end
 	local kind = event.kind
@@ -862,6 +869,17 @@ function Refonte.Init(dependencies: Deps)
 		uiScaleChanged = deps.uiScaleChanged,
 	})
 	BeautyUi.Init({ hud = RefonteHud })
+	PurchaseJoy.Init({
+		hud = RefonteHud,
+		getUiScalePreference = deps.getUiScalePreference,
+		uiScaleChanged = deps.uiScaleChanged,
+	})
+	-- DEC-097 : déblocage par rareté, prêt pour le lot coffres G3 (appelé par le futur contrôleur des coffres).
+	RarityReveal.Init({
+		input = deps.input,
+		getUiScalePreference = deps.getUiScalePreference,
+		uiScaleChanged = deps.uiScaleChanged,
+	})
 	VillageUi.Init({
 		send = send,
 		hud = RefonteHud,
@@ -891,7 +909,7 @@ function Refonte.Init(dependencies: Deps)
 	-- (`modalPending`). Les retours d'action passent toujours. Fenêtres relues directement (RefonteKit.OpenCount) : la
 	-- copie `windowOpen` n'est rafraîchie qu'à 5 Hz.
 	Notices.AddGate("Toast", function(): boolean
-		return playing or RefonteKit.OpenCount() > 0 or Onboarding.IsOpen() or modalPending()
+		return playing or RefonteKit.OpenCount() > 0 or Onboarding.IsOpen() or modalPending() or RarityReveal.IsOpen()
 	end)
 	Notices.AddGate("Card", function(): boolean
 		return playing or RefonteKit.OpenCount() > 0
@@ -1031,7 +1049,7 @@ function Refonte.UseBoost(kind: string)
 end
 
 function Refonte.IsWindowOpen(): boolean
-	return RefonteKit.OpenCount() > 0
+	return RefonteKit.OpenCount() > 0 or RarityReveal.IsOpen()
 end
 
 function Refonte.SetHudVisible(value: boolean)
