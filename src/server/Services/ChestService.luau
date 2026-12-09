@@ -24,6 +24,8 @@
 --   ChestService.GiveChests(player, kind, n): number?  -- MET_Debug « GiveChests » (Studio, store de test) : réserve
 --   ChestService.SetPity(player, kind, counters): boolean -- MET_Debug « ChestPity » (Studio, store de test)
 --   ChestService.SetRig(player, rig?): boolean         -- MET_Debug « ChestRig » (Studio) : prochaine ouverture forcée
+--   ChestService.DebugGrant(player, itemId): boolean   -- MET_Debug « GiveItem » (Studio, store de test)
+--   ChestService.DebugSetShards(player, n): number?    -- MET_Debug « Shards » (Studio, store de test)
 --   ChestService.GetDebugState(player): { [string]: any }
 
 local Players = game:GetService("Players")
@@ -31,6 +33,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
+local Catalog = require(Shared.Config.Catalog)
 local Chest = require(Shared.Types.Chest)
 local ChestOpenRules = require(Shared.Utilities.ChestOpenRules)
 local ChestRules = require(Shared.Utilities.ChestRules)
@@ -247,6 +250,39 @@ function ChestService.SetPity(player: Player, kind: Chest.ChestKind, counters: {
 	PlayerDataService.MarkDirty(player)
 	ChestService.SendState(player)
 	return true
+end
+
+-- MET_Debug « GiveItem » (Studio, store de test) : objet du catalogue possédé (rien d'autre : ni étoile, ni givré).
+function ChestService.DebugGrant(player: Player, itemId: string): boolean
+	if not debugAllowed() or Catalog.ById[itemId] == nil then
+		return false
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return false
+	end
+	local owned = table.clone(profile.Data.collection.owned)
+	owned[itemId] = true
+	profile.Data.collection.owned = owned
+	PlayerDataService.MarkDirty(player)
+	BagService.Refresh(player)
+	ChestService.SendState(player)
+	return true
+end
+
+-- MET_Debug « Shards » (Studio, store de test) : éclats fixés (bornés au format).
+function ChestService.DebugSetShards(player: Player, shards: number): number?
+	if not debugAllowed() or shards ~= shards then
+		return nil
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return nil
+	end
+	local value = math.clamp(math.floor(shards), 0, Limits.SchemaMaxShards)
+	profile.Data.collection.shards = value
+	PlayerDataService.MarkDirty(player)
+	return value
 end
 
 function ChestService.SetRig(player: Player, rig: ChestOpenRules.Rig?): boolean
