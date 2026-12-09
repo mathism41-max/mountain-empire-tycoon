@@ -26,7 +26,8 @@
 --   GroomerFxController.Attach(copy: Model, source: Model)
 --   GroomerFxController.Step(copy: Model, source: Model, dt: number)
 --   GroomerFxController.Detach(copy: Model)
---   GroomerFxController.GetDebug(): { [string]: any }   -- MET_Debug / Play : dameuses suivies, segments, détail
+--   GroomerFxController.GetDebug(): { [string]: any }   -- Play : dameuses suivies, segments, détail (aussi en
+--                                                        attributs Fx* de ce module, une fois par seconde)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1038,9 +1039,21 @@ function GroomerFxController.Start()
 			entry.powderRate, entry.chunkRate = -1, -1
 		end
 	end)
+	-- Diagnostic lisible dans l'Explorer du client en Play (attributs de ce module, une fois par seconde).
+	local debugAt = 0
 	RunService.Heartbeat:Connect(function()
+		local now = os.clock()
 		if next(trails) ~= nil then
-			stepFade(os.clock())
+			stepFade(now)
+		end
+		if now >= debugAt then
+			debugAt = now + 1
+			local info = GroomerFxController.GetDebug()
+			script:SetAttribute("FxGroomers", info.groomers)
+			script:SetAttribute("FxSegments", info.segments)
+			script:SetAttribute("FxDetail", info.details)
+			script:SetAttribute("FxStyle", info.style)
+			script:SetAttribute("FxReducedMotion", info.reducedMotion)
 		end
 	end)
 end
