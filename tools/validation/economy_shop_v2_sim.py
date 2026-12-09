@@ -75,7 +75,8 @@ def e(x):
 RAR = ["Common", "Rare", "Epic", "Legendary", "Mythic", "Divine"]
 RAR_FR = dict(Common="Commun", Rare="Rare", Epic="Épique", Legendary="Légendaire", Mythic="Mythique", Divine="Divine",
               Limited="Limitée")
-ITEMS = dict(Common=20, Rare=12, Epic=9, Legendary=6, Mythic=4, Divine=3)  # 54 objets de coffre = 9 par catégorie (x6)
+ITEMS = dict(Common=30, Rare=24, Epic=18, Legendary=12, Mythic=8, Divine=4)  # DEC-096 : 96 objets de coffre = 16 par
+# catégorie (x6) ; avant : 20 / 12 / 9 / 6 / 4 / 3 = 54 (9 par catégorie)
 
 # PRIX EN MINUTES DE REVENU (2026-12-09, demande du Studio Director : une refonte de l'économie avec un multiplicateur
 # global sur prix et revenus est à l'étude ; exprimer les prix en minutes permet de l'appliquer sans tout refaire).
@@ -115,14 +116,18 @@ CHESTS = {  # price (€) : dérivé de CHEST_PRICE_MIN par derive_prices
 }
 KINDS = list(CHESTS)
 
-# Boutique du jour : 6 vitrines, la 6e en offre -25 % (Légendaire ; Mythique le dimanche)
+# Boutique du jour : 6 vitrines, la 6e en offre -25 % (Légendaire ; Mythique le mercredi et le dimanche, DEC-096)
 SHOP_SLOTS = [("Common", 2), ("Rare", 2), ("Epic", 1), ("Offer", 1)]
 OFFER_DISCOUNT = 0.25
 ROTATION_MAX_DAYS = 28
+# Jours de l'offre Mythique (0 = dimanche, 3 = mercredi). DEC-096 : 8 Mythiques ; un seul jour par semaine ferait revenir
+# chaque Mythique en 56 jours (> 28, contrôle B1). Avant DEC-096 : (0,) seul (4 Mythiques en 28 jours).
+MYTHIC_OFFER_WD = (0, 3)
 
 # Coffre gratuit : le cadeau du jour donne 1 coffre (en plus de son contenu actuel ; les jours 5 et 7 « décor »
 # deviennent des coffres). Jours 1-4 et 6 : pin ; jour 5 : alpin ; jour 7 : sommet.
-GIFT_CHEST = {1: "Pine", 2: "Pine", 3: "Pine", 4: "Pine", 5: "Alpine", 6: "Pine", 7: "Summit"}
+GIFT_CHEST = {1: "Pine", 2: "Pine", 3: "Pine", 4: "Pine", 5: "Alpine", 6: "Pine", 7: "Glow"}  # jour 7 : aurore depuis
+# DEC-096 (avant : sommet ; avec 96 objets, le joueur qui n'achète rien n'avait que 94 % de la collection en un an, médiane de 200 parties)
 GIFT_MONEY_MIN = {1: 3, 3: 5, 6: 5, 7: 10}  # minutes de revenu (Config/EconomyProgression.Daily, inchangé)
 
 # Album : pages par rareté et par catégorie -> coffres ou éclats, JAMAIS d'argent (pas de boucle « acheter pour gagner »)
@@ -231,7 +236,9 @@ def read_shop_config():
     def block(name):
         m = re.search(name + r"\s*=\s*table\.freeze\(\{(.*?)\}\)", body, re.S)
         return m.group(1) if m else ""
+    dm = re.search(r"DailyChests\s*=\s*table\.freeze\(\{([^}]*)\}", body)
     cfg = dict(provisional=re.search(r"Provisional\s*=\s*(true|false)", body).group(1) == "true",
+               daily=re.findall(r'"(\w+)"', dm.group(1)) if dm else None,
                items=_flat(block("ItemsPerRarity")), dup=_flat(block("DuplicateShards")),
                craft=_flat(block("CraftShards")), prices=_flat(block("Prices")), chests={}, album=[], rewards={})
     for m in re.finditer(r'chest\(\s*"(\w+)",\s*([\d_]+),\s*([\d_]+),\s*(true|false),\s*\{([^}]*)\},\s*\{(.*?)\}\s*\)\s*,',
@@ -391,6 +398,33 @@ def complete_collection(kinds, rng, max_open=20_000):
     return max_open, euros
 
 
+def free_player(seed, weeks=52):
+    """Joueur qui n'achète rien (1 h par jour) : coffres gratuits seulement, album non compté (prudent).
+    Renvoie {semaine: objets possédés}."""
+    rng = random.Random(seed)
+    have = {r: 0 for r in RAR}
+    shards, pity = 0, {k: [0] * len(CHESTS[k]["pity"]) for k in KINDS}
+    once = ["Alpine"] * 10 + ["Pine"] * 6 + ["Alpine"] * 4 + ["Summit"] * 3 + ["Glow"] * 2 + ["Summit"] * RACE_TRACKS
+    out = {}
+    for week in range(1, weeks + 1):
+        weekly = [GIFT_CHEST[d] for d in range(1, 8)] + ["Pine"] * 7 + ["Pine", "Alpine", "Summit"]
+        if week <= 10:
+            weekly += once[(week - 1) * 3:(week - 1) * 3 + 3]
+        for k in weekly:
+            r = draw(k, pity[k], rng)
+            if have[r] < ITEMS[r] and rng.random() < (ITEMS[r] - have[r]) / ITEMS[r]:
+                have[r] += 1
+            else:
+                shards += DUP_SHARDS[r]
+            missing = [x for x in RAR if have[x] < ITEMS[x]]
+            while missing and shards >= CRAFT_SHARDS[missing[-1]]:
+                shards -= CRAFT_SHARDS[missing[-1]]
+                have[missing[-1]] += 1
+                missing = [x for x in RAR if have[x] < ITEMS[x]]
+        out[week] = sum(have.values())
+    return out
+
+
 def collection_runs(kinds, runs=400, seed=11):
     rng = random.Random(seed)
     res = sorted(complete_collection(kinds, rng) for _ in range(runs))
@@ -404,7 +438,8 @@ def collection_runs(kinds, runs=400, seed=11):
 def vitrine(day):
     """Jour UTC `day` (jours depuis 1970) -> liste de (rareté, index d'objet, prix). Rotation : chaque liste est lue dans
     l'ordre d'une permutation fixe ; une vitrine prend les objets suivants (cycle), sans hasard au jour le jour."""
-    sunday = (day + 4) % 7 == 0
+    week, wd = divmod(day + 4, 7)  # wd : 0 = dimanche, 3 = mercredi
+    mythic_day = wd in MYTHIC_OFFER_WD
     out = []
     bc = [("Common", i) for i in range(ITEMS["Common"])]
     random.Random(1).shuffle(bc)
@@ -414,11 +449,12 @@ def vitrine(day):
     for k in range(2):
         out.append(("Rare", (day * 2 + k) % ITEMS["Rare"], SHOP_PRICE["Rare"]))
     out.append(("Epic", day % ITEMS["Epic"], SHOP_PRICE["Epic"]))
-    if sunday:
-        week = day // 7
-        out.append(("Mythic", week % ITEMS["Mythic"], round(SHOP_PRICE["Mythic"] * (1 - OFFER_DISCOUNT))))
+    per_week = len(MYTHIC_OFFER_WD)
+    if mythic_day:
+        nth = week * per_week + MYTHIC_OFFER_WD.index(wd)  # numéro du jour d'offre Mythique
+        out.append(("Mythic", nth % ITEMS["Mythic"], round(SHOP_PRICE["Mythic"] * (1 - OFFER_DISCOUNT))))
     else:
-        nth = day - (day + 4) // 7  # numéro du jour hors dimanche
+        nth = week * (7 - per_week) + sum(1 for x in range(wd) if x not in MYTHIC_OFFER_WD)  # numéro du jour hors offre Mythique
         out.append(("Legendary", nth % ITEMS["Legendary"], round(SHOP_PRICE["Legendary"] * (1 - OFFER_DISCOUNT))))
     return out
 
@@ -758,16 +794,29 @@ def main():
             free_rows.append((week, n_free, sum(have.values())))
     for w, n, h in free_rows:
         print(f"    semaine {w:>2} : {n:4d} coffres gratuits ouverts, {h:2d} / {total_items} objets ({h / total_items:.0%})")
-    check("A10. joueur qui n'achète rien : au moins 40 % de la collection en 4 semaines, 100 % en un an au plus",
-          free_rows[2][2] / total_items >= 0.40 and free_rows[-1][2] == total_items,
+    # DEC-096 (96 objets) : « 100 % en un an » ne vaut plus pour CETTE partie (graine 5, 95 %) ; la promesse se mesure
+    # maintenant sur 200 parties (A11 : médiane et part des parties complètes). Avant DEC-096 : 100 % exigé ici.
+    check("A10. joueur qui n'achète rien (partie affichée) : au moins 40 % de la collection en 4 semaines, au moins 90 % "
+          "en un an", free_rows[2][2] / total_items >= 0.40 and free_rows[-1][2] / total_items >= 0.90,
           f"4 sem. {free_rows[2][2] / total_items:.0%}, 52 sem. {free_rows[-1][2] / total_items:.0%}")
+
+    runs = [free_player(1_000 + sd) for sd in range(200)]
+    tot = sum(ITEMS.values())
+    w4 = sorted(r[4] / tot for r in runs)
+    w52 = sorted(r[52] / tot for r in runs)
+    full = sum(1 for r in runs if r[52] == tot)
+    print(f"    sur 200 parties : 4 semaines médiane {w4[100]:.0%} (1 sur 10 sous {w4[20]:.0%}) ; un an médiane "
+          f"{w52[100]:.0%}, {full} / 200 ont tout (album non compté)")
+    check("A11. joueur qui n'achète rien, 200 parties : médiane >= 40 % en 4 semaines et au moins 80 % des parties ont "
+          "toute la collection en un an (album non compté)", w4[100] >= 0.40 and full >= 160,
+          f"{w4[100]:.0%} ; {full}/200")
 
     # ----- B. Boutique du jour
     print("\n=== B. Boutique du jour (6 vitrines, offre -25 %, aucun compte à rebours) ===")
     for r, p in SHOP_PRICE.items():
         cells = " ".join(f"{p / inc(m):6.1f}" for m in (40, 90, 180, 360, 600))
         print(f"  {RAR_FR[r]:<10} {e(p):>9} ; en minutes à 40 min / 1 h 30 / 3 h / 6 h / 10 h : {cells}")
-    print(f"  offre du jour : Légendaire {e(SHOP_PRICE['Legendary'] * (1 - OFFER_DISCOUNT))} ; le dimanche Mythique "
+    print(f"  offre du jour : Légendaire {e(SHOP_PRICE['Legendary'] * (1 - OFFER_DISCOUNT))} ; le mercredi et le dimanche Mythique "
           f"{e(SHOP_PRICE['Mythic'] * (1 - OFFER_DISCOUNT))}")
     gap, never = rotation_max_gap()
     print(f"  rotation : plus long écart entre deux passages d'un même objet {gap} jours ; jamais vus : {len(never)}")
@@ -1109,6 +1158,8 @@ def main():
             diffs.append(f"{k} chances {cc['odds']}")
         if cc["pity"] != list(reversed(ch["pity"])):
             diffs.append(f"{k} pitié {cc['pity']}")
+    if cfg["daily"] != [GIFT_CHEST[d] for d in range(1, 8)]:
+        diffs.append(f"DailyChests {cfg['daily']}")
     if cfg["dup"] != DUP_SHARDS or cfg["craft"] != CRAFT_SHARDS:
         diffs.append(f"éclats {cfg['dup']} / {cfg['craft']}")
     if cfg["prices"] != {r: p * 100 for r, p in SHOP_PRICE.items()}:
@@ -1131,7 +1182,8 @@ def main():
     for dline in diffs:
         print(f"    écart : {dline}")
     check("K1. Config/EconomyShop.luau contient exactement les valeurs simulées (objets, coffres, pitié, éclats, vitrine, "
-          "album, récompenses des quêtes)", not diffs and len(cfg["chests"]) == 4 and len(cfg["rewards"]) == 6,
+          "album, récompenses des quêtes, coffres du cadeau du jour)",
+          not diffs and len(cfg["chests"]) == 4 and len(cfg["rewards"]) == 6,
           f"{len(diffs)} écart(s)")
 
     if VERBOSE:

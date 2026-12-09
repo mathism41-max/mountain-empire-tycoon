@@ -6,7 +6,7 @@
 -- (7 raretés de Config/Rarities ; coffre de l'aurore = "Glow").
 -- Remplace Config/EconomyAlpha.Chests (4 raretés de l'alpha, jamais branché ; retiré au lot G3 avec AlphaSocle.spec).
 -- CONTRAT : aucun service ne lit ce module tant que les drapeaux Config/Features sont éteints. Utilities/LiveChecks
--- refuse de les allumer tant que le catalogue `Items` (54 objets de coffre + 4 Limited, fourni par l'Art) est vide ou
+-- refuse de les allumer tant que le catalogue `Items` (96 objets de coffre + 4 Limited, DEC-096, fourni par l'Art) est vide ou
 -- incohérent.
 -- Montants en CENTIMES entiers ; minutes de revenu de référence en nombres (0,5 autorisé). Gelée.
 
@@ -23,7 +23,7 @@ export type RewardSpec = { refMinutes: number, chest: ChestKind? }
 
 export type EconomyShopConfig = {
 	Provisional: boolean,
-	ItemsPerRarity: { [CosmeticRarity]: number }, -- catalogue visé (§2.1 : 55 objets)
+	ItemsPerRarity: { [CosmeticRarity]: number }, -- catalogue visé (§2.1 : 96 objets de coffre + Limited, DEC-096)
 	Items: { Chest.CatalogItem }, -- catalogue réel (Art) ; vide : coffres et boutique refusés par LiveChecks
 	Chests: { Chest.ChestSpec }, -- ordre Types/Chest.ChestKindList
 	DuplicateShards: { [CosmeticRarity]: number }, -- éclats par doublon (§2.5)
@@ -106,12 +106,12 @@ local EconomyShop: EconomyShopConfig = {
 	-- §4.3) ; (2) mettre à jour tests/unit/LiveContracts.spec (il attend « Provisional » pour chaque système).
 	Provisional = true,
 	ItemsPerRarity = table.freeze({
-		Common = 20, -- §2.1 : 54 objets de coffre = 9 par catégorie (6 catégories)
-		Rare = 12,
-		Epic = 9,
-		Legendary = 6,
-		Mythic = 4,
-		Divine = 3,
+		Common = 30, -- §2.1 (DEC-096) : 96 objets de coffre = 16 par catégorie (6 catégories) ; avant 54
+		Rare = 24,
+		Epic = 18,
+		Legendary = 12,
+		Mythic = 8,
+		Divine = 4,
 		Limited = 4, -- objets d'événements seulement : 2 à Noël, 2 au carnaval (1re année) ; hors coffres et hors vitrine
 	}),
 	Items = table.freeze({}), -- à remplir avec l'Art (lot G2/G3) : chaque objet est l'apparence d'un objet gratuit
@@ -168,9 +168,10 @@ local EconomyShop: EconomyShopConfig = {
 		Mythic = 1_600,
 		Divine = 4_000,
 	}),
-	-- §2.6 : pin les jours 1 à 4 et 6, alpin le jour 5, sommet le jour 7 (remplaceront les « decor » des jours 5 et 7
+	-- §2.6 : pin les jours 1 à 4 et 6, alpin le jour 5, AURORE le jour 7 (DEC-096 : avant sommet ; sans ce changement, le
+	-- joueur qui n'achète rien n'a que 94 % des 96 objets en un an, médiane) (remplaceront les « decor » des jours 5 et 7
 	-- de Config/EconomyProgression.Daily au lot G3, quand les coffres s'ouvriront : rien n'est retiré avant).
-	DailyChests = table.freeze({ "Pine", "Pine", "Pine", "Pine", "Alpine", "Pine", "Summit" } :: { ChestKind }),
+	DailyChests = table.freeze({ "Pine", "Pine", "Pine", "Pine", "Alpine", "Pine", "Glow" } :: { ChestKind }),
 	ChestSources = table.freeze({
 		ChapterEnd = "Alpine", -- fin des chapitres 2 à 7 (+ objet exclusif du chapitre)
 		GuideFirstNote = "Alpine", -- Guide des Neiges, 2 à 5 flocons, 1re fois
@@ -193,7 +194,7 @@ local EconomyShop: EconomyShopConfig = {
 			Legendary = 2_000_000,
 			Mythic = 5_000_000,
 		}),
-		OfferDiscountPercent = 25, -- Légendaire 15 000 € ; Mythique 37 500 € le dimanche
+		OfferDiscountPercent = 25, -- Légendaire 15 000 € ; Mythique 37 500 € le dimanche (et le mercredi : DEC-096, champ à créer par le Lead, §3.1)
 		OfferRarity = "Legendary",
 		SundayOfferRarity = "Mythic",
 		RotationMaxDays = 28,
