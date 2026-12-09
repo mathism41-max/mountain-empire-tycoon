@@ -4098,8 +4098,28 @@ Strings.Chest = deepFreeze({
 		Window = "Ferme d'abord la fenêtre ouverte.",
 		NoCharacter = "Attends d'être dans la vallée.",
 		Moving = "Arrête-toi pour ouvrir ton coffre.",
+		Snowmobile = "Descends de la motoneige pour ouvrir ton coffre.",
 	},
 	Waiting = "Ton coffre s'ouvrira juste après.",
+	-- « Ouvrir encore » sur le résumé (DEC-097 point 28.1) : coffres DÉJÀ en réserve seulement, jamais un achat.
+	Again = "Ouvrir encore",
+	AgainCount = "Ouvrir encore {n}",
+	-- Historique des 20 dernières ouvertures (DEC-097 point 28.2, UI/ChestHistory) : lecture seule.
+	History = "Dernières ouvertures",
+	HistoryEmpty = "Aucun coffre ouvert pour l'instant.",
+	HistoryCount = "{n} dernières ouvertures",
+	HistoryLine = "{item} · {rarity}",
+	HistoryWhen = {
+		Now = "à l'instant",
+		Minutes = "il y a {n} min",
+		Hours = "il y a {n} h",
+		Days = "il y a {n} j",
+	},
+	HistoryHint = {
+		Gamepad = "Haut / bas : faire défiler · Rond : fermer",
+		KeyboardMouse = "Molette : faire défiler · Retour arrière : fermer",
+		Touch = "Fais glisser pour voir la suite",
+	},
 	-- Menu de choix (UI/ChestPicker).
 	PickerTitle = "Mes coffres",
 	Stock = "{n} en réserve",
@@ -4186,6 +4206,40 @@ Strings.Joy = deepFreeze({
 		Summit = "Coffre Sommet",
 		Glow = "Coffre de l'aurore",
 	},
+})
+
+-- Motoneige du joueur (DEC-097 points 12, 14 et 27 ; docs/ui/MOTONEIGE_UI.md). Les 11 premières clés sont lues par
+-- Controllers/SnowmobileController (mêmes clés que son FALLBACK) ; le reste par UI/SnowmobileUi.
+-- Longueurs : messages 60 caractères au plus, aides 16 au plus, boutons tactiles 12 au plus.
+Strings.Snowmobile = deepFreeze({
+	Refused = "Impossible de prendre la motoneige ici.",
+	Locked = "La motoneige se débloque plus tard dans l'aventure.",
+	Busy = "Tu es déjà occupé.",
+	OutOfZone = "Pas de place pour la motoneige ici.",
+	Overlap = "Quelque chose gêne devant toi.",
+	Full = "Il n'y a plus de place derrière.",
+	TooFar = "Approche-toi de la motoneige.",
+	NotOwner = "Seuls les amis du conducteur peuvent monter derrière.",
+	Unavailable = "La motoneige n'est pas disponible.",
+	Driver = "Le conducteur s'est arrêté : tu descends.",
+	Race = "Course en cours : la motoneige attendra.",
+	-- Écran de conduite (UI/SnowmobileUi).
+	Title = "Motoneige",
+	Speed = "{n} km/h",
+	Reverse = "Marche arrière",
+	Passenger = "Derrière {name}",
+	PassengerNoName = "Passager",
+	Throttle = "Accélérer",
+	Brake = "Freiner",
+	Steer = "Diriger",
+	Exit = "Descendre",
+	-- Invite distincte (relecture QA m6) : la même touche sort sa propre motoneige quand aucune place n'est proposée.
+	Board = "Monter derrière {name}",
+	BoardNoName = "Monter derrière",
+	-- Boutons tactiles (maintenus : Accélérer, Freiner).
+	TouchThrottle = "Accélérer",
+	TouchBrake = "Freiner",
+	TouchExit = "Descendre",
 })
 
 return table.freeze(Strings)

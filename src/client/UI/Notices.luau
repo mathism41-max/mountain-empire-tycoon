@@ -331,6 +331,22 @@ function Notices.Showing(slot: Slot): boolean
 	return NoticeRules.Current(queue, slot) ~= nil
 end
 
+-- Une réplique de l'histoire est à l'écran : réplique de personnage (emplacement « Voice ») ou message de la famille
+-- « Story » (répliques des chapitres, trouvailles). Relecture QA M4 (2026-12-09) : pendant ce temps, le joueur ne
+-- reçoit pas de boules de neige (UI/Refonte -> SnowballController.SetBusy("Dialogue")).
+function Notices.StoryShowing(): boolean
+	if NoticeRules.Current(queue, "Voice") ~= nil then
+		return true
+	end
+	local toast = NoticeRules.Current(queue, "Toast")
+	if toast == nil then
+		return false
+	end
+	local data = toast.data
+	local tone = if typeof(data) == "table" then data.tone else nil
+	return (toast.kind or NoticeRules.KindFor(toast.priority, toast.immediate, tone)) == "Story"
+end
+
 -- Une fenêtre modale vient de s'ouvrir (Toast, Voice) : le message ordinaire à l'écran ne reste pas derrière elle
 -- (Play du 2026-12-09 : il dépassait au-dessus de la carte « Bon retour ! ») ; il s'efface et repart en file avec son
 -- temps restant (MinResume au moins) ; il revient quand la garde de l'emplacement s'ouvre. Un retour immédiat (réponse

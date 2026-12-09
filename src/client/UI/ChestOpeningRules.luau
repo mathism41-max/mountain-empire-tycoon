@@ -39,6 +39,11 @@
 --   ChestOpeningRules.Percent(tenThousandths): string      -- « 86 % », « 0,45 % »
 --   ChestOpeningRules.OddsLines(odds): { { rarity, value } }
 --   ChestOpeningRules.BlockReason(state): string?          -- "Race" | "Cinematic" | "Build" | "Groomer" | ...
+--   ChestOpeningRules.AgainCount(lastCount, stock): number   -- « Ouvrir encore » : 0 = pas de bouton (DEC-097 pt 28.1)
+--   ChestOpeningRules.HeartbeatIndex(items): number?         -- bande qui bat comme un cœur à l'arrêt (pt 28.3)
+--   ChestOpeningRules.Heartbeat                              -- impulsions du battement (UI/Feedback.PlayPulses)
+--   ChestOpeningRules.History(entries): { HistoryEntry }     -- 20 dernières ouvertures, la plus récente d'abord (pt 28.2)
+--   ChestOpeningRules.HistoryWhen(seconds): (string, number) -- "Now" | "Minutes" | "Hours" | "Days", nombre
 
 local RarityRevealRules = require(script.Parent:WaitForChild("RarityRevealRules"))
 
@@ -120,11 +125,25 @@ export type BeamSpec = {
 
 export type PityLine = { floor: string, remaining: number, top: boolean }
 
+-- Une ouverture passée (contrat du serveur : docs/ui/OUVERTURE_COFFRE.md §12 point 9, champ de profil `chestHistory`).
+export type HistoryEntry = {
+	at: number, -- os.time() de l'ouverture (horloge du serveur)
+	kind: string, -- Types/Chest.ChestKind
+	rarity: string,
+	name: string, -- nom affiché (objet secret : le serveur envoie déjà le nom qu'on a le droit de voir)
+	icon: string?,
+	variant: string?, -- "Frost" | "DiamondFrost"
+	serial: number?,
+	secret: boolean?,
+	duplicate: boolean?,
+}
+
 export type BlockState = {
 	racing: boolean?,
 	cinematic: boolean?,
 	building: boolean?,
 	groomer: boolean?,
+	snowmobile: boolean?, -- en balade (conducteur ou passager)
 	window: boolean?, -- une fenêtre, un menu, une révélation déjà ouverte
 	noCharacter: boolean?,
 	airborne: boolean?,
@@ -676,6 +695,8 @@ function ChestOpeningRules.BlockReason(state: BlockState): string?
 		return "Build"
 	elseif state.groomer == true then
 		return "Groomer"
+	elseif state.snowmobile == true then
+		return "Snowmobile"
 	elseif state.window == true then
 		return "Window"
 	elseif state.noCharacter == true then
@@ -686,6 +707,82 @@ function ChestOpeningRules.BlockReason(state: BlockState): string?
 	return nil
 end
 
+-- ===== Après l'ouverture (DEC-097 point 28) =====
+
+-- « Ouvrir encore » : même coffre, même nombre, borné par la réserve et par 10. 0 = pas de bouton : jamais d'achat
+-- proposé, seulement des coffres DÉJÀ en réserve.
+function ChestOpeningRules.AgainCount(lastCount: any, stock: any): number
+	if typeof(lastCount) ~= "number" or typeof(stock) ~= "number" or lastCount ~= lastCount or stock ~= stock then
+		return 0
+	end
+	local n = math.min(math.floor(lastCount), math.floor(stock), MAX_BATCH)
+	return if n >= 1 then n else 0
+end
+
+-- Battement de cœur : à l'ARRÊT de la bande qui porte le meilleur gain du lot (jamais pendant le défilement : aucun
+-- faux « presque gagné »), seulement si ce gain est Épique ou mieux (ou un objet secret). nil : aucune bande ne bat.
+function ChestOpeningRules.HeartbeatIndex(items: { any }): number?
+	if typeof(items) ~= "table" or #items < 2 then
+		return nil
+	end
+	local order = ChestOpeningRules.SummaryOrder(items)
+	local best = order[#order]
+	local item = if best then items[best] else nil
+	if item == nil or (item.secret ~= true and RarityRevealRules.Rank(item.rarity) < 3) then
+		return nil
+	end
+	return best
+end
+
+-- Deux coups (fort, puis plus fort), comme un cœur ; réglage Vibrations appliqué par UI/Feedback.
+ChestOpeningRules.Heartbeat = table.freeze({
+	table.freeze({ motor = "Large", intensity = 0.55, ms = 70, gapMs = 110 }),
+	table.freeze({ motor = "Large", intensity = 0.85, ms = 120 }),
+})
+
+local HISTORY_MAX = 20
+
+-- Historique : entrées valides seulement, la plus récente d'abord, 20 au plus.
+function ChestOpeningRules.History(entries: any): { HistoryEntry }
+	local list: { HistoryEntry } = {}
+	if typeof(entries) ~= "table" then
+		return list
+	end
+	for _, entry in entries do
+		if
+			typeof(entry) == "table"
+			and typeof(entry.at) == "number"
+			and entry.at == entry.at
+			and typeof(entry.kind) == "string"
+			and typeof(entry.rarity) == "string"
+			and typeof(entry.name) == "string"
+		then
+			table.insert(list, entry :: HistoryEntry)
+		end
+	end
+	table.sort(list, function(a: HistoryEntry, b: HistoryEntry): boolean
+		return a.at > b.at
+	end)
+	for index = #list, HISTORY_MAX + 1, -1 do
+		list[index] = nil
+	end
+	return list
+end
+
+-- Âge d'une ouverture en mots : moins d'une minute = "Now" ; puis minutes, heures, jours (arrondis vers le bas).
+function ChestOpeningRules.HistoryWhen(seconds: number): (string, number)
+	local s = if typeof(seconds) == "number" and seconds == seconds then math.max(0, seconds) else 0
+	if s < 60 then
+		return "Now", 0
+	elseif s < 3600 then
+		return "Minutes", math.floor(s / 60)
+	elseif s < 86400 then
+		return "Hours", math.floor(s / 3600)
+	end
+	return "Days", math.floor(s / 86400)
+end
+
+ChestOpeningRules.HistoryMax = HISTORY_MAX
 ChestOpeningRules.MaxBatch = MAX_BATCH
 ChestOpeningRules.StripLength = STRIP_LENGTH
 ChestOpeningRules.MaxVisible = MAX_VISIBLE

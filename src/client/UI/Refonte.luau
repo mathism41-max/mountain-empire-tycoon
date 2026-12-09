@@ -64,6 +64,10 @@
 -- - Mission 7.2 (lot U0-B, P3) : « Pistes damées 1 / 3 » + « Prochaine sortie : la piste bleue » sur la ligne d'objectif
 --   du haut (RefonteHud.SetStoryGoal ; le sommet passe devant), seulement mission Ch07M2 ouverte et hors conduite
 --   (UI/GroomerScreen dit alors la piste en cours). Règles pures : UI/GroomGoalRules.
+-- - Relecture QA du 2026-12-09 (DEC-097 points 27 et 28) : réplique de l'histoire à l'écran -> SnowballController
+--   .SetBusy("Dialogue") (M4) ; en motoneige (SnowmobileController.IsRiding) : « bloqué », sac caché et touches du sac
+--   inactives (m11), pas de lancer ; UI/SnowmobileUi (invite « Monter derrière », m6 ; écran de conduite) ;
+--   « Ouvrir encore » du résumé des coffres -> UI/ChestPicker.Request.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -102,6 +106,7 @@ local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local SpeedTileRules = require(script.Parent:WaitForChild("SpeedTileRules"))
 local SpotPads = require(script.Parent:WaitForChild("SpotPads"))
 local SignatureUi = require(script.Parent:WaitForChild("SignatureUi"))
+local SnowmobileUi = require(script.Parent:WaitForChild("SnowmobileUi"))
 local StationMenu = require(script.Parent:WaitForChild("StationMenu"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
@@ -147,6 +152,7 @@ export type Deps = {
 	summit: any?, -- Controllers/SummitController (grand chalet) ; absent : retrouvé par Refonte.Init
 	speed: any?, -- Controllers/SpeedController (vitesse ×2 du début) ; absent : retrouvé par Refonte.Init
 	snowball: any?, -- Controllers/SnowballController (boules de neige, DEC-097) ; absent : retrouvé par Refonte.Init
+	snowmobile: any?, -- Controllers/SnowmobileController (motoneige, DEC-097) ; absent : retrouvé par Refonte.Init
 }
 
 local player = Players.LocalPlayer
@@ -169,6 +175,8 @@ local summit: any? = nil -- Controllers/SummitController
 local speed: any? = nil -- Controllers/SpeedController (vitesse ×2 du début)
 local snowball: any? = nil -- Controllers/SnowballController (boules de neige, éteint tant que SnowballsOn est absent)
 local screenBusy = false -- écran plein signalé à SnowballController (SetBusy "Screen")
+local snowmobile: any? = nil -- Controllers/SnowmobileController (éteint tant que SnowmobileReady est faux)
+local dialogueBusy = false -- réplique de l'histoire à l'écran, signalée à SnowballController (SetBusy "Dialogue")
 local hudShown = true
 local sprintUsed = false
 local sprintTips = 0
@@ -196,10 +204,19 @@ local function revealOpen(): boolean
 	return RarityReveal.IsOpen() or ChestOpening.IsOpen()
 end
 
+-- En balade en motoneige (conducteur ou passager) : sac caché et touches inactives (L2 / R2 conduisent, DEC-097
+-- point 27, relecture QA m11), pas de lancer de boule, aucune invite ni fenêtre qui s'ouvre seule.
+local function riding(): boolean
+	return Components.call(snowmobile, "IsRiding") == true
+end
+
 -- ===== État « bloqué » (aucune invite ni guidage) =====
 
 local function computeBlocked(): boolean
 	if playing or RefonteKit.OpenCount() > 0 or revealOpen() then
+		return true
+	end
+	if riding() then
 		return true
 	end
 	if Components.call(deps.cinematic, "IsPlaying") == true then
@@ -339,6 +356,19 @@ local function syncSnowballBusy()
 	if open ~= screenBusy then
 		screenBusy = open
 		Components.call(snowball, "SetBusy", "Screen", open)
+	end
+end
+
+-- Relecture QA M4 : pendant une réplique de l'histoire (Marcel, répliques des chapitres, trouvailles), le joueur ne
+-- reçoit pas de boules de neige (SnowballController.SetBusy("Dialogue"), Types/Gadget.BusyBits). Relu à 5 Hz.
+local function syncDialogueBusy()
+	if snowball == nil then
+		return
+	end
+	local talking = Notices.StoryShowing()
+	if talking ~= dialogueBusy then
+		dialogueBusy = talking
+		Components.call(snowball, "SetBusy", "Dialogue", talking)
 	end
 end
 
@@ -808,9 +838,11 @@ function Refonte.Init(dependencies: Deps)
 	summit = findController(deps.summit, "SummitController")
 	speed = findController(deps.speed, "SpeedController")
 	snowball = findController(deps.snowball, "SnowballController")
+	snowmobile = findController(deps.snowmobile, "SnowmobileController")
 	if snowball ~= nil and typeof((snowball :: any).SetInputGate) == "function" then
+		-- DEC-097 point 27 : pas de lancer en motoneige (relu à chaque appui, pas seulement à 5 Hz).
 		(snowball :: any).SetInputGate(function(): boolean
-			return not screenOpen() and not blockedCache
+			return not screenOpen() and not blockedCache and not riding()
 		end)
 	end
 	-- Touche SpeedToggle (liée par SpeedController) : même porte que la tuile, si le contrôleur l'expose.
@@ -957,6 +989,11 @@ function Refonte.Init(dependencies: Deps)
 		isBuilding = function(): boolean
 			return Components.call(deps.build, "IsBuilding") == true or Components.call(deps.guided, "IsOpen") == true
 		end,
+		-- DEC-097 point 28.1 : « Ouvrir encore » sur le résumé (coffres déjà en réserve, mêmes contrôles que le menu).
+		againCount = ChestPicker.Stock,
+		onAgain = function(kind: string, count: number)
+			ChestPicker.Request(kind, count)
+		end,
 	})
 	ChestPicker.Init({
 		input = deps.input,
@@ -982,10 +1019,29 @@ function Refonte.Init(dependencies: Deps)
 				or playing
 				or blockedCache
 				or revealOpen()
+				or riding() -- QA m11 : relu à chaque appui (UseSlot, SetModifierHeld)
 				or Components.call(deps.build, "IsBuilding") == true
 				or Components.call(deps.guided, "IsOpen") == true
 		end,
 	})
+	-- DEC-097 points 12 et 27 (docs/ui/MOTONEIGE_UI.md) : invite « Monter derrière », écran de conduite, tactile.
+	-- Éteint tant que SnowmobileReady est faux et qu'aucune motoneige d'ami n'est proche.
+	if snowmobile ~= nil then
+		SnowmobileUi.Init({
+			controller = snowmobile,
+			input = deps.input,
+			getUiScalePreference = deps.getUiScalePreference,
+			uiScaleChanged = deps.uiScaleChanged,
+			isHidden = function(): boolean
+				return not hudShown
+					or playing
+					or RefonteKit.OpenCount() > 0
+					or revealOpen()
+					or Components.call(deps.cinematic, "IsPlaying") == true
+					or Components.call(deps.menu, "IsOpen") == true
+			end,
+		})
+	end
 	ServerBanner.Init({
 		getUiScalePreference = deps.getUiScalePreference,
 		uiScaleChanged = deps.uiScaleChanged,
@@ -1067,6 +1123,7 @@ function Refonte.Init(dependencies: Deps)
 			local ok, err = pcall(function()
 				blockedCache = computeBlocked()
 				syncWindows()
+				syncDialogueBusy()
 				SummitUi.Tick(blockedCache) -- avant refreshPrompt : invite du sommet à jour
 				refreshPrompt()
 				tryOnboarding() -- avant la carte de retour et le cadeau du jour (Onboarding.IsPending)
