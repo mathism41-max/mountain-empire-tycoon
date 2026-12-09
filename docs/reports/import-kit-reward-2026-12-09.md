@@ -481,3 +481,33 @@ Collisions : dossier `Colliders`, 1 Parts invisibles (Body) ; aucune MeshPart ne
 - Ressources gratuites (DEC-083) : aucun coffre ni podium dans les packs déjà téléchargés qui suive les planches ; tout est modélisé.
 - Arche d'arrivée de la planche 42 : déjà dans le dépôt (`MET_KitSlope_BannerArch_A`, `MET_Sign_FinishArch_A`) ; fanions : `village_kit.garland` ou fanions du lot V1.
 - Volutes et filigranes : tiges simples (pas de sculpture fine) ; chiffres du podium en traits (police simple).
+
+## Résultat de l'import (Studio Director, 2026-12-09, après accord du créateur DEC-093 §5)
+
+### Envoi Open Cloud
+Statut : **11 envoyés, 11 approuvés par la modération** (Open Cloud `POST /assets/v1/assets`, type Model, créateur 12118595570, un seul envoi par FBX). Aucune image à envoyer. Aucun refus. Aucune clé API dans un fichier ni dans un log (jeton temporaire de Studio).
+
+| Modèle | Asset ID |
+|---|---|
+| `MET_KitReward_Chest_Pine` | 136468975641376 |
+| `MET_KitReward_Chest_Alpine` | 90144461400775 |
+| `MET_KitReward_Chest_Summit` | 128362478800296 |
+| `MET_KitReward_Chest_Glow` | 109828601133563 |
+| `MET_KitReward_Podium_A` | 84051186503987 |
+| `MET_KitReward_Trophy_Gold` | 134400869415459 |
+| `MET_KitReward_Trophy_Silver` | 105891696196857 |
+| `MET_KitReward_Trophy_Bronze` | 105025639976707 |
+| `MET_KitReward_TrophyTable_A` | 102228988138071 |
+| `MET_KitReward_Timer_A` | 107026801200990 |
+| `MET_KitReward_Barrier_8` | 77569938733033 |
+
+`tools/blender/finish_kit_reward_studio.luau` non modifié (aucun ID à coller).
+
+### Dans Studio
+Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en version 347). **Pas vérifié en jeu** (pas de Play) : pose dans le monde et comportements = code (Lead).
+- Dossier `ReplicatedStorage.MET_Assets.KitReward` créé ; les 11 modèles y sont rangés. `FinishImport` : **11 tailles dans ± 2 %**, **MeshParts conformes pour les 11**, facteur 3,568 à 3,575, aucun quart de tour, aucune MeshPart sans clé. Écart d'arrondi : `Chest_Summit` 5,48 au lieu de 5,47 (X). Lien de package : aucun (voir mode d'insertion).
+- Finition (`finish_kit_reward_studio.luau`, sélection sur les 11) : sortie `[MET] kit des récompenses (lot K) : 11 modèle(s) finis`, une ligne `[MET] <nom>` par modèle ; total **9 SurfaceAppearance**, **17 Parts de collision**, **47 repères**, **4 pièces cachées** (groupe `Shards` des 4 coffres, état fermé par défaut), attributs `ChestKind` et `LidOpenDeg` posés. Aucun avertissement. Aucune MeshPart ne collisionne.
+- Contrôle visuel : `docs/reports/import-kit-reward-studio-2026-12-09.jpg` (copie des 11 objets sur un sol temporaire, chronomètre, coffres de l'aurore, du sommet, alpin et en pin, barrière, podium, table et trophées ; caméra côté −Z. Rien à l'envers : chiffres du podium lisibles (2, 1, 3), cadenas côté −Z. Copie et sol supprimés après). Une seule capture (qualité d'édition par défaut, pas de paire haute/basse).
+- Mode d'insertion : `InsertService:LoadAsset` dans `execute_luau` (Édition) au lieu de `insert_asset` un par un. Contrôle préalable sur `Lamp_Classic` : même contenu et même orientation (rotation 0) que `insert_asset`, sans `PackageLink` ; la copie de contrôle a été supprimée. `FinishImport` (copie Studio identique à `tools/studio/FinishImport.luau`, 5973 octets) appliqué tel quel, demi-tour de façade compris.
+- Mode d'exécution de la finition : la boucle de finition (identique, ligne à ligne, dans les scripts des lots F, G, H, I, K) a été chargée une fois dans Studio, puis appelée avec les tables `SPECS`, `EXTRA` et `MAPS` du script (mêmes valeurs ; certaines tables recopiées en écriture compacte). Le résultat est le même que le collage du fichier entier.
+- Aucun objet existant supprimé ni renommé ; `MET_ImportStaging` vide ; pas de Play, pas de publication, aucun DataStore touché.

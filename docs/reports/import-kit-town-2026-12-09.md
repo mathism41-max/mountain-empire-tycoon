@@ -577,3 +577,34 @@ Collisions : dossier `Colliders`, 4 Parts invisibles (Body, Step_1_50, Step_2_50
 - Chalets de la planche 77 : façades à grands pignons à fermes apparentes ; ici pignons du kit n° 1 (fenêtre de pignon, potelets), sans ferme décorative.
 - La maisonnette D (16 de large) ne reçoit aucun module d'étage du kit n° 1 (20 et 24 seulement).
 - Les pièces nouvelles ne sont pas ajoutées à `model_kit_village.py` (fichier du kit n° 1 inchangé) : elles vivent dans `model_kit_town.py`, qui charge les pièces du kit n° 1 sans relancer son pipeline.
+
+## Résultat de l'import (Studio Director, 2026-12-09, après accord du créateur DEC-093 §5)
+
+### Envoi Open Cloud
+Statut : **12 envoyés, 12 approuvés par la modération** (Open Cloud `POST /assets/v1/assets`, type Model, créateur 12118595570, un seul envoi par FBX). Aucune image à envoyer. Aucun refus. Aucune clé API dans un fichier ni dans un log (jeton temporaire de Studio).
+
+| Modèle | Asset ID |
+|---|---|
+| `MET_KitTown_Belfry` | 136607630175178 |
+| `MET_KitTown_Clock_Face` | 119347338620202 |
+| `MET_KitTown_Notice_Board` | 102662869107326 |
+| `MET_KitTown_Flag_Wall` | 107805768789878 |
+| `MET_KitTown_Perron_8` | 73438471918366 |
+| `MET_KitTown_Door_Double` | 106669701260401 |
+| `MET_KitTown_Wall_Stone_Shop` | 121295311426247 |
+| `MET_KitTown_TownHall` | 109362636832997 |
+| `MET_KitTown_ShopChalet_A` | 112142175972569 |
+| `MET_KitTown_ShopChalet_B` | 133908709185417 |
+| `MET_KitTown_House_D` | 96359405224330 |
+| `MET_KitTown_House_E` | 85351149007721 |
+
+`tools/blender/finish_kit_town_studio.luau` non modifié (aucun ID à coller).
+
+### Dans Studio
+Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en version 347). **Pas vérifié en jeu** (pas de Play) : pose dans le monde et comportements = code (Lead).
+- Dossier `ReplicatedStorage.MET_Assets.KitTown` créé ; les 12 modèles y sont rangés. `FinishImport` : **12 tailles dans ± 2 %**, **MeshParts conformes pour les 12**, facteur 3,570 à 3,575, aucun quart de tour, aucune MeshPart sans clé. Écarts d'arrondi (≤ 0,2 %) : `Flag_Wall` 6,98 au lieu de 6,97 (Z), `TownHall` 26,84 au lieu de 26,85 (Z). Lien de package : aucun (voir mode d'insertion).
+- Finition (`finish_kit_town_studio.luau`, sélection sur les 12) : sortie `[MET] bâtiments du village (lot G) : 12 modèle(s) finis`, une ligne `[MET] <nom>` par modèle ; total **38 SurfaceAppearance**, **39 Parts de collision**, **47 repères**, 0 pièce cachée. Aucune SurfaceAppearance refusée, aucun avertissement. Aucune MeshPart ne collisionne.
+- Contrôle visuel : `docs/reports/import-kit-town-studio-2026-12-09.jpg` (copie des 12 objets sur un sol temporaire, mairie, chalets à boutiques et maisons D et E, pièces nouvelles à droite ; caméra côté −Z. Rien à l'envers : portes, balcons, perrons et panneau d'affichage côté −Z, toits enneigés en haut. Copie et sol supprimés après). Une seule capture (qualité d'édition par défaut, pas de paire haute/basse).
+- Mode d'insertion : `InsertService:LoadAsset` dans `execute_luau` (Édition) au lieu de `insert_asset` un par un. Contrôle préalable sur `Lamp_Classic` : même contenu et même orientation (rotation 0) que `insert_asset`, sans `PackageLink` ; la copie de contrôle a été supprimée. `FinishImport` (copie Studio identique à `tools/studio/FinishImport.luau`, 5973 octets) appliqué tel quel, demi-tour de façade compris.
+- Mode d'exécution de la finition : la boucle de finition (identique, ligne à ligne, dans les scripts des lots F, G, H, I, K) a été chargée une fois dans Studio, puis appelée avec les tables `SPECS`, `EXTRA` et `MAPS` du script (mêmes valeurs ; certaines tables recopiées en écriture compacte). Le résultat est le même que le collage du fichier entier.
+- Aucun objet existant supprimé ni renommé ; `MET_ImportStaging` vide ; pas de Play, pas de publication, aucun DataStore touché.

@@ -547,3 +547,42 @@ Collisions : dossier `Colliders`, 1 Parts invisibles (Body) ; aucune MeshPart ne
 - Rien n'est importé ; pas de capture Studio en qualité haute et basse (à faire à l'import, DEC-025).
 - Les 5 rochers et 2 falaises plus anciens (P3) restent en place ; ce kit les complète au style de la planche 54.
 - Ressources gratuites (DEC-083) : les rochers scannés Poly Haven sont trop lourds et trop réalistes pour le style « plat » de la planche ; buissons et tronc modélisés pour rester légers.
+
+## Résultat de l'import (Studio Director, 2026-12-09, après accord du créateur DEC-093 §5)
+
+### Envoi Open Cloud
+Statut : **20 envoyés, 20 approuvés par la modération** (Open Cloud `POST /assets/v1/assets`, type Model, créateur 12118595570, un seul envoi par FBX). Aucune image à envoyer. Aucun refus. Aucune clé API dans un fichier ni dans un log (jeton temporaire de Studio).
+
+| Modèle | Asset ID |
+|---|---|
+| `MET_KitForest_Rock_S_A` | 127801156457691 |
+| `MET_KitForest_Rock_S_B` | 123118057010446 |
+| `MET_KitForest_Rock_S_C` | 114089243049648 |
+| `MET_KitForest_Rock_M_A` | 118772575335080 |
+| `MET_KitForest_Rock_M_B` | 139297468908925 |
+| `MET_KitForest_Rock_M_C` | 77850509251340 |
+| `MET_KitForest_Rock_L_A` | 84623788596984 |
+| `MET_KitForest_Rock_L_B` | 101812579463100 |
+| `MET_KitForest_Rock_L_C` | 124670418182171 |
+| `MET_KitForest_Rock_Cluster` | 92663353796538 |
+| `MET_KitForest_Cliff_Straight_A` | 111499653901244 |
+| `MET_KitForest_Cliff_Straight_B` | 114961175771077 |
+| `MET_KitForest_Cliff_Corner_A` | 136785344381094 |
+| `MET_KitForest_Cliff_Corner_B` | 123084248378461 |
+| `MET_KitForest_Spur_A` | 94146837823008 |
+| `MET_KitForest_Log_Fallen` | 85933913566430 |
+| `MET_KitForest_Bush_S` | 108255275666241 |
+| `MET_KitForest_Bush_M` | 128907083571007 |
+| `MET_KitForest_Bush_L` | 93708159034950 |
+| `MET_KitForest_Stump_Split` | 107716444671029 |
+
+`tools/blender/finish_kit_forest_studio.luau` non modifié (aucun ID à coller).
+
+### Dans Studio
+Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en version 347). **Pas vérifié en jeu** (pas de Play) : pose dans le monde et comportements = code (Lead).
+- Dossier `ReplicatedStorage.MET_Assets.KitForest` créé ; les 20 modèles y sont rangés. `FinishImport` : **20 tailles dans ± 2 %**, **MeshParts conformes pour les 20**, facteur 3,563 à 3,575, aucun quart de tour, aucune MeshPart sans clé. Écarts d'arrondi de 0,01 stud (≤ 0,4 %) sur 11 rochers, buissons et tronc (ex. `Rock_S_A` 3,11 × 1,54 × 2,60 au lieu de 3,12 × 1,54 × 2,61, `Bush_L` Z 7,14 au lieu de 7,13). Lien de package : aucun (voir mode d'insertion).
+- Finition (`finish_kit_forest_studio.luau`, sélection sur les 20) : sortie `[MET] kit de la forêt et des rochers (lot I) : 20 modèle(s) finis`, une ligne `[MET] <nom>` par modèle ; total **0 SurfaceAppearance** (aucune clé texturée dans ce kit), **20 Parts de collision**, **9 repères**, 0 pièce cachée. Aucun avertissement. Aucune MeshPart ne collisionne.
+- Contrôle visuel : `docs/reports/import-kit-forest-studio-2026-12-09.jpg` (copie des 20 objets sur un sol temporaire, falaises et éperon à gauche, rochers, buissons, tronc et souche à droite ; caméra côté −Z. Rien à l'envers, neige sur le dessus. Copie et sol supprimés après). Une seule capture (qualité d'édition par défaut, pas de paire haute/basse).
+- Mode d'insertion : `InsertService:LoadAsset` dans `execute_luau` (Édition) au lieu de `insert_asset` un par un. Contrôle préalable sur `Lamp_Classic` : même contenu et même orientation (rotation 0) que `insert_asset`, sans `PackageLink` ; la copie de contrôle a été supprimée. `FinishImport` (copie Studio identique à `tools/studio/FinishImport.luau`, 5973 octets) appliqué tel quel, demi-tour de façade compris.
+- Mode d'exécution de la finition : la boucle de finition (identique, ligne à ligne, dans les scripts des lots F, G, H, I, K) a été chargée une fois dans Studio, puis appelée avec les tables `SPECS`, `EXTRA` et `MAPS` du script (mêmes valeurs ; certaines tables recopiées en écriture compacte). Le résultat est le même que le collage du fichier entier.
+- Aucun objet existant supprimé ni renommé ; `MET_ImportStaging` vide ; pas de Play, pas de publication, aucun DataStore touché.

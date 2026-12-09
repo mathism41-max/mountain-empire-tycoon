@@ -679,3 +679,41 @@ Collisions : dossier `Colliders`, 2 Parts invisibles (Body, Block) ; aucune Mesh
 - Les clôtures, le portillon, le pilier de pierre et l'escalier de bois de la planche 51 existent déjà dans le kit n° 1 (`MET_KitV_Fence_*`, `Fence_Pillar_Stone`, `Stairs_Wood`) : non refaits.
 - Pont : le relief des rives (terrain) n'est pas modélisé ; l'eau ne coule pas (texture fixe) : écume et courant = particules du code au repère `Flow`. L'intrados n'a pas de collision.
 - Volutes de fer forgé en segments droits (10 à 12 par volute) ; houx et baies stylisés ; bûches hexagonales.
+
+## Résultat de l'import (Studio Director, 2026-12-09, après accord du créateur DEC-093 §5)
+
+### Envoi Open Cloud
+Statut : **19 envoyés, 19 approuvés par la modération** (Open Cloud `POST /assets/v1/assets`, type Model, créateur 12118595570, un seul envoi par FBX). Aucune image à envoyer. Aucun refus. Aucune clé API dans un fichier ni dans un log (jeton temporaire de Studio).
+
+| Modèle | Asset ID |
+|---|---|
+| `MET_KitStreet_Lamp_Classic` | 114123869718430 |
+| `MET_KitStreet_Lamp_Double` | 82327346770492 |
+| `MET_KitStreet_Lamp_Alpine` | 125966962823185 |
+| `MET_KitStreet_Lamp_Low` | 137092520445734 |
+| `MET_KitStreet_Planter_Long` | 81659759826597 |
+| `MET_KitStreet_Planter_Square` | 122699205571913 |
+| `MET_KitStreet_Bench_Cast` | 95475538273825 |
+| `MET_KitStreet_Bin_Wood` | 90501707247883 |
+| `MET_KitStreet_Path_Straight_8` | 134707590537059 |
+| `MET_KitStreet_Path_Paved_8` | 83701792968112 |
+| `MET_KitStreet_Path_Curve_8` | 95521588332846 |
+| `MET_KitStreet_Path_Cross_8` | 123113234072005 |
+| `MET_KitStreet_Curb_Snow_8` | 110622286001414 |
+| `MET_KitStreet_Wall_Stone_8` | 95194412271618 |
+| `MET_KitStreet_Steps_Stone_5` | 99539355792685 |
+| `MET_KitStreet_Bridge_Stone` | 135649552992553 |
+| `MET_KitStreet_Torrent_16` | 116565313905822 |
+| `MET_KitStreet_Mailbox_A` | 72004266640582 |
+| `MET_KitStreet_WoodShed_A` | 108208110313931 |
+
+`tools/blender/finish_kit_street_studio.luau` non modifié (aucun ID à coller).
+
+### Dans Studio
+Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en version 347). **Pas vérifié en jeu** (pas de Play) : pose dans le monde et comportements = code (Lead).
+- Dossier `ReplicatedStorage.MET_Assets.KitStreet` créé ; les 19 modèles y sont rangés. `FinishImport` : **19 tailles dans ± 2 %**, **MeshParts conformes pour les 19**, facteur 3,568 à 3,576, aucun quart de tour, aucune MeshPart sans clé. Écarts d'arrondi (≤ 0,2 %) : `Planter_Long` 6,13 au lieu de 6,12 (X), `Bench_Cast` 6,99 au lieu de 7,00 (X), `Mailbox_A` 2,54 au lieu de 2,53 (Z), `Bridge_Stone` 44,03 au lieu de 44,04 (X). Lien de package : aucun (voir mode d'insertion).
+- Finition (`finish_kit_street_studio.luau`, sélection sur les 19) : sortie `[MET] kit de la rue (lot F) : 19 modèle(s) finis`, une ligne `[MET] <nom>` par modèle ; total **22 SurfaceAppearance**, **64 Parts de collision**, **45 repères**, 0 pièce cachée. Aucune SurfaceAppearance refusée, aucun avertissement. `_Water` du torrent à transparence 0,25. Aucune MeshPart ne collisionne.
+- Contrôle visuel : `docs/reports/import-kit-street-studio-2026-12-09.jpg` (copie des 19 objets sur un sol temporaire, petits objets à droite, pont, lampadaires, bûcher, escalier et torrent à gauche ; caméra côté −Z. Rien à l'envers, bannières et lanternes visibles côté −Z, neige en haut. Copie et sol supprimés après). Une seule capture (qualité d'édition par défaut, pas de paire haute/basse).
+- Mode d'insertion : `InsertService:LoadAsset` dans `execute_luau` (Édition) au lieu de `insert_asset` un par un. Contrôle préalable sur `Lamp_Classic` : même contenu et même orientation (rotation 0) que `insert_asset`, sans `PackageLink` ; la copie de contrôle a été supprimée. `FinishImport` (copie Studio identique à `tools/studio/FinishImport.luau`, 5973 octets) appliqué tel quel, demi-tour de façade compris.
+- Mode d'exécution de la finition : la boucle de finition (identique, ligne à ligne, dans les scripts des lots F, G, H, I, K) a été chargée une fois dans Studio, puis appelée avec les tables `SPECS`, `EXTRA` et `MAPS` du script (mêmes valeurs ; certaines tables recopiées en écriture compacte). Le résultat est le même que le collage du fichier entier.
+- Aucun objet existant supprimé ni renommé ; `MET_ImportStaging` vide ; pas de Play, pas de publication, aucun DataStore touché.

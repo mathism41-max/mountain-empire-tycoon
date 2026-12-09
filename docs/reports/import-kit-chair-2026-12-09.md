@@ -550,3 +550,34 @@ Attributs posés sur le Model : `CableHeight` = 9.7, `CableOffset` = 5.0.
 - Animation (sièges qui avancent, poulie qui tourne, garde-corps) : code du Lead (U3) ; aucune animation dans les FBX. La poulie est une pièce fixe : pour la faire tourner, le Lead peut la séparer (proposition : groupe `Wheel` dans une version suivante).
 - Câbles : non modélisés (Beam ou Parts posés par le code entre les repères).
 - Ressources gratuites (DEC-083) : aucun télésiège libre de droits qui suive les planches dans les packs déjà téléchargés ; tout est modélisé.
+
+## Résultat de l'import (Studio Director, 2026-12-09, après accord du créateur DEC-093 §5)
+
+### Envoi Open Cloud
+Statut : **12 envoyés, 12 approuvés par la modération** (Open Cloud `POST /assets/v1/assets`, type Model, créateur 12118595570, un seul envoi par FBX). Aucune image à envoyer. Aucun refus. Aucune clé API dans un fichier ni dans un log (jeton temporaire de Studio).
+
+| Modèle | Asset ID |
+|---|---|
+| `MET_KitChair_Seat_A` | 112346716250001 |
+| `MET_KitChair_Seat_A_Look2` | 73132465341602 |
+| `MET_KitChair_Seat_A_Look1` | 105206885529097 |
+| `MET_KitChair_Pylon_A` | 91859267520276 |
+| `MET_KitChair_Pylon_A_Look2` | 110052842692540 |
+| `MET_KitChair_Pylon_A_Look1` | 92814063746685 |
+| `MET_KitChair_StationBottom_A` | 78174644994721 |
+| `MET_KitChair_StationBottom_A_Look2` | 85478346701680 |
+| `MET_KitChair_StationBottom_A_Look1` | 126730300788133 |
+| `MET_KitChair_StationTop_A` | 93827115850738 |
+| `MET_KitChair_StationTop_A_Look2` | 108918008580153 |
+| `MET_KitChair_StationTop_A_Look1` | 99206572732384 |
+
+`tools/blender/finish_kit_chair_studio.luau` non modifié (aucun ID à coller).
+
+### Dans Studio
+Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en version 347). **Pas vérifié en jeu** (pas de Play) : pose dans le monde et comportements = code (Lead).
+- Dossier `ReplicatedStorage.MET_Assets.KitChair` créé ; les 12 modèles y sont rangés. `FinishImport` : **12 tailles dans ± 2 %**, **MeshParts conformes pour les 12**, facteur 3,571 à 3,572, aucun quart de tour, aucune MeshPart sans clé. Écart d'arrondi : `StationBottom_A_Look2` 30,20 au lieu de 30,19 (X). Lien de package : aucun (voir mode d'insertion).
+- Finition (`finish_kit_chair_studio.luau`, sélection sur les 12) : sortie `[MET] kit du télésiège (lot H) : 12 modèle(s) finis`, une ligne `[MET] <nom>` par modèle ; total **18 SurfaceAppearance**, **16 Parts de collision**, **60 repères**, 0 pièce cachée, attributs `GripDrop`, `BarOpenDeg`, `CableHeight`, `CableOffset` posés. Aucune MeshPart `_Void` dans les modèles (la clé magenta de la table EXTRA ne sert pas). Aucun avertissement. Aucune MeshPart ne collisionne.
+- Contrôle visuel : `docs/reports/import-kit-chair-studio-2026-12-09.jpg` (copie des 12 objets sur un sol temporaire, gares aval et amont (3 apparences), pylônes et sièges ; caméra côté −Z. Rien à l'envers, toits enneigés en haut, poulies visibles. Copie et sol supprimés après). Une seule capture (qualité d'édition par défaut, pas de paire haute/basse).
+- Mode d'insertion : `InsertService:LoadAsset` dans `execute_luau` (Édition) au lieu de `insert_asset` un par un. Contrôle préalable sur `Lamp_Classic` : même contenu et même orientation (rotation 0) que `insert_asset`, sans `PackageLink` ; la copie de contrôle a été supprimée. `FinishImport` (copie Studio identique à `tools/studio/FinishImport.luau`, 5973 octets) appliqué tel quel, demi-tour de façade compris.
+- Mode d'exécution de la finition : la boucle de finition (identique, ligne à ligne, dans les scripts des lots F, G, H, I, K) a été chargée une fois dans Studio, puis appelée avec les tables `SPECS`, `EXTRA` et `MAPS` du script (mêmes valeurs ; certaines tables recopiées en écriture compacte). Le résultat est le même que le collage du fichier entier.
+- Aucun objet existant supprimé ni renommé ; `MET_ImportStaging` vide ; pas de Play, pas de publication, aucun DataStore touché.
