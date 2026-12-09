@@ -71,7 +71,7 @@ return function(test: TestKit.TestFn)
 		function()
 			local data = PlayerData.Default(NOW)
 			local c = data.collection
-			for _, id in { "PalStoat", "SkisGoldLeaf", "LauncherPine", "GadgetCompass", "PackGuide", "EmoteWave" } do
+			for _, id in { "PalStoat", "SkisGoldLeaf", "LauncherPine", "GadgetCompass", "RideSledTrain", "EmoteWave" } do
 				c.owned[id] = true
 			end
 			c.owned.SecretSnowGlobe = true
@@ -84,7 +84,6 @@ return function(test: TestKit.TestFn)
 			c.bag = { "LauncherPine", "", "GadgetCompass", "", "SecretSnowGlobe" }
 			c.equip.Companion = "PalStoat"
 			c.equip.Ride = "SkisGoldLeaf"
-			c.equip.Back = "PackGuide"
 			c.equip.Emote2 = "EmoteWave"
 			c.equip.Held = "LauncherPine"
 			c.lantern = 2 + 4 * 5 -- étape 2, gravures 1 et 3
@@ -118,9 +117,11 @@ return function(test: TestKit.TestFn)
 			Equal(r.compass.bits, 5)
 			Equal(r.eggs, 19)
 			Equal(r.notebook, 42)
-			Equal(CollectionSave.BagSize(r.equip), 5, "sac de guide équipé : 5 places")
-			r.equip.Back = nil
-			Equal(CollectionSave.BagSize(r.equip), 4, "sans le sac de guide : 4 places")
+			Equal(CollectionSave.BagSize(r.equip), 4, "sans le train de luges : 4 places (v7)")
+			r.equip.Ride = "RideSledTrain"
+			Equal(CollectionSave.BagSize(r.equip), 5, "train de luges équipé (avantage BagSlot) : 5 places")
+			Equal(CollectionSave.BagSize(r.equip, true), 6, "avec le pass : 6 places (BagSlotsMax)")
+			Equal(CollectionSave.BagSize(r.equip, true), CollectionSave.BagSlotsMax)
 		end
 	)
 

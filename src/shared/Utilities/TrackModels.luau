@@ -37,6 +37,8 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BuildGeometry = require(script.Parent.BuildGeometry)
+local ChairCycle = require(script.Parent.ChairCycle)
+local ChairLift = require(script.Parent.Parent.Config.ChairLift)
 local CustomizeRules = require(script.Parent.CustomizeRules)
 local DistantView = require(script.Parent.Parent.Config.DistantView)
 local SnowRules = require(script.Parent.SnowRules)
@@ -708,13 +710,14 @@ local TBAR_LOOK: LiftLook = {
 	topHouse = Vector3.new(5, 5, 5),
 	hangerSpacing = HANGER_SPACING,
 }
--- Télésiège 4 places : câbles plus hauts et plus écartés, gares plus grandes, sièges fixes sur les deux câbles (montée
--- et descente) tous les 40 studs (animation : plus tard, côté client sur l'horloge serveur).
+-- Télésiège 4 places : câbles plus hauts et plus écartés, gares plus grandes. DEC-099 : contrat du kit du lot H
+-- (câbles à ±5, câble des gares à 9,70, Config/ChairLift) ; AUCUN siège sur le serveur : ils défilent côté client
+-- (ChairLiftController, Utilities/ChairCycle, horloge du serveur).
 local CHAIR_LOOK: LiftLook = {
 	sizes = TrackModels.ChairStationSizes,
-	cableOffset = 3.5,
-	cableHeight = 20,
-	stationCableHeight = 12,
+	cableOffset = ChairLift.CableOffset,
+	cableHeight = ChairLift.PylonCableHeight,
+	stationCableHeight = ChairLift.StationCableHeight,
 	bottomHouse = Vector3.new(11, 9, 11),
 	topHouse = Vector3.new(8, 8, 8),
 	hangerSpacing = 40,
@@ -732,7 +735,55 @@ export type LiftShape = {
 	bottomLow: number?,
 	topLow: number?,
 	chair: boolean?, -- alpha, lot 2 : télésiège (greybox plus grand, sièges 4 places) ; nil = téléski
+	-- DEC-099 : apparence du télésiège (LookRules : 1 blocs, 2 bois, 3 réaliste) -> modèles MET_KitChair_* de cette
+	-- apparence (Config/ChairLift) ; greybox si l'un d'eux manque. nil = 1.
+	look: number?,
 }
+
+-- DEC-099 : modèle du kit du télésiège (gare aval, gare amont, pylône) de cette apparence, nil s'il n'est pas importé.
+local function chairKit(names: { [number]: string }, look: number): Instance?
+	local name = names[math.clamp(look, 1, 3)]
+	return if name then TrackModels.FindAsset(ChairLift.AssetsFolder, name) else nil
+end
+
+-- Copie d'un modèle du kit posée au pivot `cframe` (pivot au sol, -Z vers le haut de la ligne) : ancrée ; MeshParts sans
+-- collision ni requête ; Parts du dossier « Colliders » gardées solides (invisibles) et interrogeables (visée de la
+-- démolition), comme les gares greybox.
+local function placeKit(asset: Instance, cframe: CFrame, name: string, parent: Instance): Instance
+	local copy = asset:Clone()
+	copy.Name = name
+	for _, descendant in copy:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.Anchored = true
+			descendant.CanTouch = false
+			local parentName = if descendant.Parent then descendant.Parent.Name else ""
+			if parentName == "Colliders" then
+				descendant.Transparency = 1
+				descendant.CanCollide = true
+				descendant.CanQuery = true
+				descendant.CastShadow = false
+			else
+				descendant.CanCollide = false
+				descendant.CanQuery = false
+			end
+		elseif descendant:IsA("LuaSourceContainer") then
+			descendant:Destroy()
+		end
+	end
+	if copy:IsA("Model") then
+		copy:PivotTo(cframe)
+	elseif copy:IsA("BasePart") then
+		copy.CFrame = cframe
+	end
+	copy.Parent = parent
+	return copy
+end
+
+-- Hauteur du câble d'un modèle du kit (attribut CableHeight), sinon `default`.
+local function kitCableHeight(asset: Instance?, default: number): number
+	local value = if asset then asset:GetAttribute("CableHeight") else nil
+	return if typeof(value) == "number" and value == value and value > 0 then value else default
+end
 
 local FOUNDATION_TOP = 0.3 -- = centre du socle (posé à height + 0,3, épaisseur 1) : remonte dans le socle
 local FOUNDATION_BURY = 0.3 -- enterrée sous le point le plus bas
@@ -773,60 +824,79 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 	local bottomHouse, topHouse = look.bottomHouse, look.topHouse
 	addFoundation("BottomFoundation", shape.bottom, shape.bottomHeight, shape.bottomLow, bottomSide)
 	addFoundation("TopFoundation", shape.top, shape.topHeight, shape.topLow, topSide)
-	-- Gare aval (plus grande, avec moteur) et gare amont.
-	addPart(
-		model,
-		"BottomBase",
-		Vector3.new(bottomSide, 1, bottomSide),
-		stationCFrame(shape.bottom, shape.bottomHeight, 0.3),
-		COLORS.Metal,
-		true
-	)
-	addPart(
-		model,
-		"BottomHouse",
-		bottomHouse,
-		stationCFrame(shape.bottom, shape.bottomHeight, 0.8 + bottomHouse.Y / 2),
-		COLORS.Station,
-		true
-	)
-	addPart(
-		model,
-		"BottomRoof",
-		Vector3.new(bottomHouse.X + 1.5, 0.8, bottomHouse.Z + 1.5),
-		stationCFrame(shape.bottom, shape.bottomHeight, 1.2 + bottomHouse.Y),
-		COLORS.Roof,
-		true
-	)
-	addPart(
-		model,
-		"TopBase",
-		Vector3.new(topSide, 1, topSide),
-		stationCFrame(shape.top, shape.topHeight, 0.3),
-		COLORS.Metal,
-		true
-	)
-	addPart(
-		model,
-		"TopHouse",
-		topHouse,
-		stationCFrame(shape.top, shape.topHeight, 0.8 + topHouse.Y / 2),
-		COLORS.Station,
-		true
-	)
-	addPart(
-		model,
-		"TopRoof",
-		Vector3.new(topHouse.X + 1.5, 0.8, topHouse.Z + 1.5),
-		stationCFrame(shape.top, shape.topHeight, 1.2 + topHouse.Y),
-		COLORS.Roof,
-		true
-	)
+	-- DEC-099 : télésiège avec le kit du lot H (les 3 modèles de l'apparence doivent être importés ; sinon greybox).
+	local lookIndex = math.clamp(math.round(shape.look or 1), 1, 3)
+	local kitBottom = if shape.chair then chairKit(ChairLift.StationsBottom, lookIndex) else nil
+	local kitTop = if shape.chair then chairKit(ChairLift.StationsTop, lookIndex) else nil
+	local kitPylon = if shape.chair then chairKit(ChairLift.Pylons, lookIndex) else nil
+	local useKit = kitBottom ~= nil and kitTop ~= nil and kitPylon ~= nil
+	if useKit then
+		stationCableHeight = kitCableHeight(kitBottom, stationCableHeight)
+		cableHeight = kitCableHeight(kitPylon, cableHeight)
+		placeKit(kitBottom :: Instance, stationCFrame(shape.bottom, shape.bottomHeight, 0), "BottomStation", model)
+		placeKit(kitTop :: Instance, stationCFrame(shape.top, shape.topHeight, 0), "TopStation", model)
+	end
+	-- Gare aval (plus grande, avec moteur) et gare amont (greybox).
+	if not useKit then
+		addPart(
+			model,
+			"BottomBase",
+			Vector3.new(bottomSide, 1, bottomSide),
+			stationCFrame(shape.bottom, shape.bottomHeight, 0.3),
+			COLORS.Metal,
+			true
+		)
+		addPart(
+			model,
+			"BottomHouse",
+			bottomHouse,
+			stationCFrame(shape.bottom, shape.bottomHeight, 0.8 + bottomHouse.Y / 2),
+			COLORS.Station,
+			true
+		)
+		addPart(
+			model,
+			"BottomRoof",
+			Vector3.new(bottomHouse.X + 1.5, 0.8, bottomHouse.Z + 1.5),
+			stationCFrame(shape.bottom, shape.bottomHeight, 1.2 + bottomHouse.Y),
+			COLORS.Roof,
+			true
+		)
+		addPart(
+			model,
+			"TopBase",
+			Vector3.new(topSide, 1, topSide),
+			stationCFrame(shape.top, shape.topHeight, 0.3),
+			COLORS.Metal,
+			true
+		)
+		addPart(
+			model,
+			"TopHouse",
+			topHouse,
+			stationCFrame(shape.top, shape.topHeight, 0.8 + topHouse.Y / 2),
+			COLORS.Station,
+			true
+		)
+		addPart(
+			model,
+			"TopRoof",
+			Vector3.new(topHouse.X + 1.5, 0.8, topHouse.Z + 1.5),
+			stationCFrame(shape.top, shape.topHeight, 1.2 + topHouse.Y),
+			COLORS.Roof,
+			true
+		)
+	end
 	-- Points d'appui du câble : gare aval, pylônes, gare amont.
 	local supports: { { p: Vector2, y: number } } =
 		{ { p = shape.bottom, y = shape.bottomHeight + stationCableHeight } }
 	for index, pylon in shape.pylons do
 		local ground = shape.pylonHeights[index]
+		if useKit then
+			placeKit(kitPylon :: Instance, stationCFrame(pylon, ground, 0), `Pylon_{index}`, model)
+			table.insert(supports, { p = pylon, y = ground + cableHeight })
+			continue
+		end
 		addPart(
 			model,
 			`Pylon_{index}`,
@@ -861,53 +931,22 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 				COLORS.Cable
 			)
 		end
-		-- Perches fixes sur le câble montant (côté -side) ; télésiège : sièges sur les deux câbles.
+		-- Perches fixes sur le câble montant (côté -side). Télésiège (DEC-099) : aucun siège ici, ils défilent côté client.
 		local span = (b.p - a.p).Magnitude
-		while hangerDistance < span do
+		while not shape.chair and hangerDistance < span do
 			local t = hangerDistance / span
 			local y = a.y + (b.y - a.y) * t
-			if shape.chair then
-				for sign = -1, 1, 2 do
-					local p = a.p + (b.p - a.p) * t + side * cableOffset * sign
-					local head = worldAt(originCFrame, p, y)
-					addPart(
-						model,
-						"ChairHanger",
-						Vector3.new(0.25, 6, 0.25),
-						CFrame.new(head - Vector3.new(0, 3, 0)),
-						COLORS.Pole,
-						false
-					)
-					addPart(
-						model,
-						"ChairSeat",
-						Vector3.new(4.4, 0.4, 1.6),
-						stationCFrame(p, y - 6, 0),
-						COLORS.Bar,
-						false
-					)
-					addPart(
-						model,
-						"ChairBack",
-						Vector3.new(4.4, 1.8, 0.3),
-						stationCFrame(p, y - 6, 1.1) * CFrame.new(0, 0, -0.8 * sign), -- dos du siège à l'arrière du sens de marche
-						COLORS.Bar,
-						false
-					)
-				end
-			else
-				local p = a.p + (b.p - a.p) * t - side * cableOffset
-				local head = worldAt(originCFrame, p, y)
-				addPart(
-					model,
-					"Hanger",
-					Vector3.new(0.2, 5, 0.2),
-					CFrame.new(head - Vector3.new(0, 2.5, 0)),
-					COLORS.Pole,
-					false
-				)
-				addPart(model, "Bar", Vector3.new(1.8, 0.25, 0.25), stationCFrame(p, y - 5, 0), COLORS.Bar, false)
-			end
+			local p = a.p + (b.p - a.p) * t - side * cableOffset
+			local head = worldAt(originCFrame, p, y)
+			addPart(
+				model,
+				"Hanger",
+				Vector3.new(0.2, 5, 0.2),
+				CFrame.new(head - Vector3.new(0, 2.5, 0)),
+				COLORS.Pole,
+				false
+			)
+			addPart(model, "Bar", Vector3.new(1.8, 0.25, 0.25), stationCFrame(p, y - 5, 0), COLORS.Bar, false)
 			hangerDistance += look.hangerSpacing
 		end
 		hangerDistance -= span
@@ -923,7 +962,24 @@ function TrackModels.CreateLift(originCFrame: CFrame, shape: LiftShape): Model
 		end
 	end
 	model.WorldPivot = CFrame.new(worldAt(originCFrame, shape.bottom, shape.bottomHeight))
+	-- DEC-099 : ligne publiée pour les sièges animés (ChairCycle côté client et serveur) : appuis du câble (monde, axe de
+	-- la ligne), demi-écart des câbles, apparence. La vitesse (ChairSpeed) est posée par LiftService.
+	if shape.chair then
+		local points: { Vector3 } = {}
+		for _, support in supports do
+			table.insert(points, worldAt(originCFrame, support.p, support.y))
+		end
+		model:SetAttribute("ChairPath", ChairCycle.EncodePath(points))
+		model:SetAttribute("ChairOffset", cableOffset)
+		model:SetAttribute("LookVersion", lookIndex)
+		model:SetAttribute("ChairKit", useKit)
+	end
 	return model
+end
+
+-- DEC-099 : appuis du câble d'un télésiège publiés par CreateLift (attribut ChairPath), nil s'ils sont absents ou mal formés.
+function TrackModels.ChairSupports(model: Instance): { Vector3 }?
+	return ChairCycle.DecodePath(model:GetAttribute("ChairPath"))
 end
 
 return table.freeze(TrackModels)

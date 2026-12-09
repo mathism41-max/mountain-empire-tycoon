@@ -285,22 +285,19 @@ return function(test: TestKit.TestFn)
 		end
 	end)
 
-	test("offre Mythique dimanche, mercredi et samedi ; quêtes de la semaine sommet et aurore (§17.13)", function()
-		local mythic = 0
-		for day = 20_000, 20_006 do
-			if ChestRules.OfferRarity(day) == "Mythic" then
-				mythic += 1
-				local weekday = ChestRules.Weekday(day)
-				True(weekday == 0 or weekday == 3 or weekday == 6, `jour {weekday}`)
-			end
+	test(
+		"v7 : offre Légendaire ET offre Mythique chaque jour ; quêtes de la semaine sommet et aurore (COFFRES_V7 §6)",
+		function()
+			local offers = ChestRules.OfferRarities()
+			Equal(#offers, 2, "2 offres par jour")
+			Equal(offers[1], "Legendary")
+			Equal(offers[2], "Mythic")
+			Equal(ChestRules.Weekday(0), 4, "1er janvier 1970 : jeudi")
+			Equal((EconomyShop.Shop :: any).MythicOfferWeekdays, nil, "MythicOfferWeekdays retiré")
+			local weekly = EconomyShop.Quests.Rewards.Weekly
+			Equal(weekly.Easy.chest, "Pine")
+			Equal(weekly.Medium.chest, "Summit")
+			Equal(weekly.Hard.chest, "Glow")
 		end
-		Equal(mythic, 3, "3 jours par semaine")
-		Equal(ChestRules.Weekday(0), 4, "1er janvier 1970 : jeudi")
-		Equal(ChestRules.OfferRarity(0), "Legendary")
-		Equal(ChestRules.OfferRarity(3), "Mythic", "dimanche 4 janvier 1970")
-		local weekly = EconomyShop.Quests.Rewards.Weekly
-		Equal(weekly.Easy.chest, "Pine")
-		Equal(weekly.Medium.chest, "Summit")
-		Equal(weekly.Hard.chest, "Glow")
-	end)
+	)
 end

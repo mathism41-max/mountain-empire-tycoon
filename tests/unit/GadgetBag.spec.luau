@@ -213,7 +213,6 @@ return function(test: TestKit.TestFn)
 		local cases = {
 			Decor = "Place",
 			Monument = "Place",
-			Outfit = "Equip",
 			Ride = "Equip",
 			Companion = "Equip",
 			Effect = "Equip",

@@ -585,6 +585,16 @@ return function(test: TestKit.TestFn)
 				-- cadence : serveur, aucun effet sur l'argent ni l'XP (Utilities/BagRules, BagRules.spec).
 				BagUse = true,
 				BagAssign = true,
+				-- DEC-098 : modèles de station (genre, identifiants de modèle et d'emplacement ; prix, possession, places :
+				-- serveur, Utilities/StationModelRequests, StationModelRequests.spec). Ajoutés le 2026-12-09 (DEC-099).
+				BuildKind = true,
+				ModelAdopt = true,
+				DecorSet = true,
+				DecorClear = true,
+				DecorAuto = true,
+				DecorAutoPreview = true,
+				-- DEC-099 : télésiège animé (booléen seul ; siège, place, heure : serveur ; aucun argent ni XP ; ChairCycle.spec).
+				ChairRide = true,
 			}
 			for name, spec in Network.Remotes do
 				if spec.direction ~= "ToClient" then

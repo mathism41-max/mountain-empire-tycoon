@@ -35,8 +35,8 @@ export type Showcase = {
 	slots: { ShopSlot },
 }
 
--- Composition d'un emplacement (Config/EconomyShop.Shop.Slots) : raretés possibles ; offer = offre du jour (rareté
--- OfferRarity, ou SundayOfferRarity les jours UTC de MythicOfferWeekdays : dimanche, mercredi et samedi, §17.13).
+-- Composition d'un emplacement (Config/EconomyShop.Shop.Slots) : raretés possibles ; offer = offre du jour à
+-- -OfferDiscountPercent (v7, COFFRES_V7 §6 : une offre Légendaire ET une offre Mythique chaque jour, rareté de l'emplacement).
 export type SlotSpec = { rarities: { CosmeticRarity }, offer: boolean }
 
 -- Page d'album (Config/EconomyShop.Album ; l'indice dans la liste est l'identifiant SAUVEGARDÉ : bit index - 1 du
@@ -69,7 +69,7 @@ export type AlbumPageKey = string
 -- ORDRE FIGÉ des pages d'album (N pages, AJOUT À LA FIN seulement ; catégories du 2026-12-09) : la position est
 -- l'identifiant SAUVEGARDÉ (bit position - 1 de `shop.album`). Les 12 premières pages sont celles du lot G1 (DEC-089) ;
 -- la 10e s'appelait « Skis » et devient « Glisse » ("Ride") SANS changer de bit ; la 13e (« Objets à utiliser ») est
--- ajoutée à la fin ; liste v6 : 17 pages (bit 11 remappé, §17.13). Config/EconomyShop.Album suit cet ordre (CollectionV6.spec) ; la récompense de
+-- ajoutée à la fin ; liste v6 : 17 pages (bit 11 remappé, §17.13) ; liste v7 : 24 pages (bit 8 remappé, COFFRES_V7 §1.4). Config/EconomyShop.Album suit cet ordre (CollectionV6.spec) ; la récompense de
 -- chaque page reste une valeur de l'économie. Ajouter une page = l'ajouter À LA FIN ici et dans la Config.
 local ALBUM_ORDER: { AlbumPageKey } = table.freeze({
 	"r:Common", -- bit 0
@@ -80,7 +80,7 @@ local ALBUM_ORDER: { AlbumPageKey } = table.freeze({
 	"r:Divine", -- bit 5
 	"c:Decor", -- bit 6
 	"c:Facade", -- bit 7
-	"c:Outfit", -- bit 8
+	"c:Impact", -- bit 8 (v7 : ancienne page « Tenues », jamais récupérée ; bit effacé par la migration v23 / v24)
 	"c:Ride", -- bit 9 (ancienne page « Skis », même bit)
 	"c:Effect", -- bit 10
 	"c:Companion", -- bit 11 (liste v6 ; ancienne page « Enseignes », jamais récupérée : drapeau Shop éteint)
@@ -89,7 +89,14 @@ local ALBUM_ORDER: { AlbumPageKey } = table.freeze({
 	"c:Emote", -- bit 14
 	"c:Title", -- bit 15
 	"c:Trinket", -- bit 16 (« Petits plaisirs »)
-	-- Pages suivantes : ici, bits 17 à 29 (LiveSave.AlbumBitsMax = 30 pages).
+	"c:Skin", -- bit 17 (v7 : habillages d'installations)
+	"c:Aura", -- bit 18
+	"c:Frame", -- bit 19 (cadres de nom)
+	"c:RideSkin", -- bit 20 (habillages de glisse)
+	"c:Potion", -- bit 21
+	"c:Gear", -- bit 22
+	"c:Equipment", -- bit 23 (matériel de station)
+	-- Pages suivantes : ici, bits 24 à 29 (LiveSave.AlbumBitsMax = 30 pages).
 })
 
 -- Clé d'une page de la Config (nil si la page n'a ni rareté ni catégorie).
@@ -104,6 +111,6 @@ end
 
 return table.freeze({
 	AlbumOrder = ALBUM_ORDER,
-	AlbumPageCount = #ALBUM_ORDER, -- 17 (liste v6)
+	AlbumPageCount = #ALBUM_ORDER, -- 24 (liste v7)
 	AlbumPageKey = albumPageKey,
 })

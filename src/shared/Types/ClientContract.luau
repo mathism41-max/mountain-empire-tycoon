@@ -255,6 +255,36 @@ local PlayerAttributes = table.freeze({
 	BagSlots = "BagSlots", -- string : identifiants des 5 places séparés par « , » ("" = place vide)
 	BagSize = "BagSize", -- number : 4, ou 5 avec le sac de guide équipé (Utilities/CollectionSave.BagSize)
 	BagInHand = "BagInHand", -- number : place tenue en main (objet « Hold »), 0 = rien
+	-- Modèles de station (DEC-098, StationModelService ; absents tant que Features.StationModels est éteint pour ce
+	-- joueur ; contrat docs/ui/CONSTRUIRE_MODELES.md §6.2). Le détail (emplacements, objets) : Remote ModelsState.
+	StationModel = "StationModel", -- string : id du modèle adopté (Config/StationModels)
+	ModelsUnlocked = "ModelsUnlocked", -- string : ids débloqués séparés par « , »
+	ModelsSeen = "ModelsSeen", -- string : ids déjà annoncés (champ `mu`) séparés par « , »
+	ModelCooldownEnds = "ModelCooldownEnds", -- number : Workspace:GetServerTimeNow() de fin d'attente (0 = aucune)
+	-- DEC-099 (télésiège animé, Services/ChairRideService ; lecture : Controllers/ChairRideController et, pour les places
+	-- prises, ChairLiftController / VisitorController). string : siège attribué au joueur,
+	-- « <OwnerUserId>|<LiftId>|<siège k>|<place 1..4>|<heure d'embarquement (serveur)>|<heure d'arrivée> » ; absent :
+	-- pas sur le télésiège. Lecture seule : le serveur décide, le client ne fait qu'asseoir son personnage.
+	ChairRide = "ChairRide",
+	-- DEC-099, compagnons (Services/CompanionService ; lecture : Controllers/CompanionController). string : nom du modèle
+	-- du compagnon qui suit ce joueur (Config/Companions.Models) ; absent : aucun. Posé seulement si Features.Companions
+	-- est allumé, ou par la dérogation Studio « CompanionsOn » de MET_Debug.
+	Companion = "Companion",
+	-- Coffres v7 (Features.ItemsV7 ou dérogation « ItemsV7On » ; Services/ItemsV7Service, LuckService).
+	-- Lecture seule, affichage seulement (écran du coffre, HUD) ; le serveur décide de tout.
+	CocoaCups = "CocoaCups", -- number : tasses de chocolat actives (0..2)
+	CocoaEnds = "CocoaEnds", -- string : « <fin tasse 1>|<fin tasse 2> » (os.time(), 0 = vide)
+	SpeedPotionEnds = "SpeedPotionEnds", -- number : fin du thermos (os.time(), 0 = aucun)
+	PosterEnds = "PosterEnds", -- number : fin de l'affiche (os.time(), 0 = aucune)
+	PotionCharges = "PotionCharges", -- string : « <chocolat>|<thermos>|<affiche> » charges restantes
+	AuroraNext = "AuroraNext", -- number : os.time() du retour de la charge d'aurore (0 = prête ; propriétaire seulement)
+	RadioOwned = "RadioOwned", -- boolean : radio possédée (clients +10 %)
+	SpendFactor = "SpendFactor", -- number : facteur de la recette « Customer » (radio × affiche × soir), affichage
+	PurpleSeen = "PurpleSeen", -- number : soirs violets vus (souvenir d'album à Config/Evenings.PurpleSeenGoal)
+	-- Coffres v7, objets portés (Services/WornV7Service ; lecture : Controllers/WornFxController). string : id du
+	-- catalogue équipé ET possédé à la place "Aura" / "Impact" (Config/WornFx) ; absent : aucun ou drapeau éteint.
+	Aura = "Aura",
+	Impact = "Impact",
 })
 
 -- Refonte : bouton au sol (Model Station/Pad_<PadId>, PadService, B2). Lecture seule côté client : l'état « trop cher /
@@ -330,6 +360,17 @@ local WorldAttributes = table.freeze({
 	DayCycleOffset = "DayCycleOffset", -- number : décalage d'horloge (0 ; Studio : MET_Debug DayCycleSkip)
 	DayPhase = "DayPhase", -- string : "Day" | "Night" (mis à jour au changement de phase)
 	DayIndex = "DayIndex", -- number : numéro du jour de jeu
+	-- DEC-105 (Services/EveningService ; lecture : Controllers/EveningSkyController et HUD de ui-ux). Absents quand
+	-- Features.Evenings est éteint (et sans dérogation Studio « EveningsOn »).
+	Evening = "Evening", -- string : "Orange" | "Purple" pendant le soir, "" sinon
+	EveningEnds = "EveningEnds", -- number : os.time() de fin du soir en cours (0 hors soir)
+	EveningNext = "EveningNext", -- string : soir suivant ("Orange" | "Purple")
+	EveningNextAt = "EveningNextAt", -- number : os.time() de son début
+	EveningAnnounce = "EveningAnnounce", -- boolean : soir violet dans moins d'une minute (« Le ciel rosit… »)
+	-- Coffres v7, aurore (Services/ItemsV7Service ; lecture : Controllers/EveningSkyController). Absents drapeau éteint.
+	AuroraUntil = "AuroraUntil", -- number : os.time() de fin de l'aurore du serveur (0 = aucune)
+	AuroraCalmUntil = "AuroraCalmUntil", -- number : fin du ciel calme (aucune nouvelle aurore avant)
+	AuroraOwner = "AuroraOwner", -- string : DisplayName de qui a lancé l'aurore ("" = aucune)
 })
 
 -- Attributs du Model de vallée Workspace.MET_Map.Valleys.Valley_<i> (ValleyService ; OriginCFrame, BoundsMin et
@@ -347,6 +388,12 @@ local ValleyAttributes = table.freeze({
 	-- 0 si libre. Pas mis à jour ensuite (constructions, démolitions) : sert seulement à l'arrivée du joueur
 	-- (client/Cinematic/ArrivalLoader, 2026-12-09). Absent : l'arrivée attend la stabilité du compte.
 	StationModels = "StationModels",
+	-- Quartiers de renommée (DEC-098 §9 bis, point 6.6 ; Services/QuarterService, lu par Controllers/QuarterController) :
+	-- number : palier dont les quartiers sont ouverts (6..10 ; 0 ou absent : aucun quartier). Changé PENDANT la
+	-- session (achat de l'ouvreur) : les nouvelles maisons sortent de la neige en 3 s ; au chargement : posées tout de suite.
+	QuarterTier = "QuarterTier",
+	-- number : n° (StationModelSpec.order, 1..10) du plan dont les quartiers donnent les places des maisons.
+	QuarterModel = "QuarterModel",
 })
 
 -- Attributs d'une Part de zone (Zones/*, tag World.ZoneTag), posés par l'outil greybox.
@@ -415,6 +462,12 @@ local LiftAttributes = table.freeze({
 	Colors = "Colors", -- string : « c1,c2,c3 » (phase 3, tranche B : couleurs des gares, CustomizeRules)
 	-- Alpha, lot 2 : genre de remontée, "TBar" (téléski) | "Chair" (télésiège). Absent sur un ancien serveur : "TBar".
 	LiftKind = "LiftKind",
+	-- DEC-099, télésiège animé (TrackModels.CreateLift, LiftService ; lu par Utilities/ChairCycle côté client et serveur).
+	-- Aucune position de siège n'est répliquée : chaque client calcule la boucle depuis ces attributs et l'heure du serveur.
+	ChairPath = "ChairPath", -- string : appuis du câble (monde, « x,y,z;… », ChairCycle.EncodePath), gare aval d'abord
+	ChairOffset = "ChairOffset", -- number : demi-écart des câbles (studs) = rayon des poulies
+	ChairSpeed = "ChairSpeed", -- number : vitesse du câble (studs/s), calée sur la montée des visiteurs
+	LookVersion = "LookVersion", -- number : apparence 1..3 (LookRules : blocs, bois, réaliste) des gares et des sièges
 })
 
 -- Vestiges d'Émile : Model Station/Heritage/Heritage_<Id> (HeritageService), un par vestige non dégagé. Lecture seule
@@ -450,6 +503,8 @@ local GroomerAttributes = table.freeze({
 -- U0-B (P2) : tag CollectionService de ce Model (posé par GroomerService) ; chaque client en montre une copie lissée
 -- (GroomerController), pour le conducteur comme pour les autres joueurs. Model en diffusion atomique (Atomic).
 local GROOMER_TAG = "MET_Groomer"
+-- DEC-099 : tag CollectionService du Model d'un télésiège (LiftService) : sièges animés et embarquement des joueurs.
+local CHAIR_LIFT_TAG = "MET_ChairLift"
 
 -- Motoneige en route (Model Station/Rides/Snowmobile_<UserId>, SnowmobileService ; tag Types/Ride.Tag, diffusion
 -- atomique). Visuel seulement : chaque client en montre une copie lissée (SnowmobileController).
@@ -539,6 +594,12 @@ export type ActionKind =
 	-- Sac (collection v6, BagService ; refusées "Unavailable" tant que Config/Features.Bag est éteint) :
 	| "BagUse"
 	| "BagAssign"
+	-- Modèles de station (StationModelService ; "Unavailable" tant que Features.StationModels est éteint) :
+	| "BuildKind"
+	| "ModelAdopt"
+	| "DecorSet"
+	| "DecorClear"
+	| "DecorAuto"
 
 -- Charge unique du Remote "ActionResult" (ToClient, RemoteEvent). Une réponse par intention admise.
 export type ActionResult = {
@@ -562,7 +623,10 @@ export type ActionResult = {
 	objectId: number?, -- HeritageRepair accepté : identifiant de l'objet de station qui remplace le vestige (le café)
 	cleared: { string }?, -- BuildPlace accepté : vestiges dégagés à la même pression (GDD v1.4 §11.1, 0 €)
 	reason: string?, -- GroomerExit envoyé par le serveur : "Exit" (demande du joueur), "Completed", "GarageRemoved",
-	-- "SlopeChanged", "Character" (personnage perdu ou mort), "Maintenance" ; SnowmobileExit : Types/Ride.EndReason
+	-- "SlopeChanged", "Character" (personnage perdu ou mort), "Maintenance" ; SnowmobileExit : Types/Ride.EndReason ;
+	-- BagUse refusé (QA m2) : raison exacte ("CupsFull", "AtMax", "NoCharge", "Recharging", "Active", "SkyResting",
+	-- "Cooldown", "Empty"…)
+	waitSeconds: number?, -- BagUse refusé (QA m2) : secondes avant de réessayer (« Le ciel se repose : encore X min »)
 	-- Refonte (B2) : valeurs CALCULÉES PAR LE SERVEUR, affichage seulement.
 	xp: number?, -- XP gagnée par cette action (0 si record déjà atteint)
 	padId: string?, -- PadBuy : bouton acheté
@@ -677,4 +741,5 @@ return table.freeze({
 	VillageAttributes = VillageAttributes,
 	SkillObjectAttributes = SkillObjectAttributes,
 	GroomerTag = GROOMER_TAG,
+	ChairLiftTag = CHAIR_LIFT_TAG,
 })

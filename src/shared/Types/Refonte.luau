@@ -571,6 +571,9 @@ export type ProgressEventKind =
 	| "LegendLeft" -- legend, count = 1 si la demande est exaucée (tampon doré), 0 sinon (« une autre fois »)
 	| "RaceStarted" -- track : départ détecté par le serveur au portique (chrono : attribut RaceStartedAt)
 	| "RaceGate" -- track, count = portes passées, points = portes manquées jusqu'ici
+	-- Modèles de station (DEC-098, StationModelService ; contrat docs/ui/CONSTRUIRE_MODELES.md §6.3) :
+	| "QuarterOpened" -- tier = palier 6..10 : quartier de maisons ouvert (le % est lu dans la Config)
+	| "ModelUnlocked" -- id = StationModelSpec.id : « Nouveau plan d'Émile » (une fois par profil, champ `mu`)
 
 export type ProgressEvent = {
 	kind: ProgressEventKind,
@@ -591,6 +594,8 @@ export type ProgressEvent = {
 	quest: string?, -- "QuestDone" (lot G1) : identifiant de quête (Config/Quests)
 	legend: string?, -- "LegendArrived" / "LegendLeft" (lot G1) : identifiant du visiteur (Config/Legends)
 	track: string?, -- "RaceStarted" / "RaceGate" (lot G1) : identifiant de la piste (Config/Races)
+	tier: number?, -- "QuarterOpened" : palier 6..10
+	id: string?, -- "ModelUnlocked" : identifiant du modèle (Config/StationModels)
 }
 
 local STAFF_POSTS: { [string]: boolean } = table.freeze({ Tickets = true, Rental = true, Bar = true })

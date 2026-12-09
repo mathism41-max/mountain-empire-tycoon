@@ -41,10 +41,17 @@
 --   LiftService.LiftsChanged : Signal<(Player)>
 --   LiftService.SetColors(player, id, c1, c2, c3): (boolean, ActionError?, { number }? colors)  -- tranche B
 --   LiftService.Place(player, bx, bz, tx, tz, kind?): (boolean, ActionError?, LiftRecord?, number? cost, LiftMetrics?)
+--   LiftService.PlaceOnLine(player, kind): mêmes retours que Place ; ligne unique du genre (télésiège : EmileChair)
 --   LiftService.Remove(player, id): (boolean, ActionError?, number? refund, LiftRecord?)
 --   LiftService.Upgrade(player, id): (boolean, ActionError?, number? cost, LiftRecord?)  -- "Invalid" si id inconnu
 --   LiftService.Describe(player): { LiftSummary }?
 --   LiftService.GetModel(player, id): Model?  -- modèle d'une remontée de SA station (UpgradeService : attribut Steps)
+--   LiftService.RefreshLook(player, id): (boolean, ActionError?)  -- DEC-099 : modèle refait à son apparence (LookService)
+-- DEC-099 (télésiège animé) : le télésiège prend le kit MET_KitChair_* de son apparence (LookRules : 1 blocs, 2 bois,
+-- 3 réaliste ; greybox si le kit manque), sans aucun siège côté serveur. Le Model porte la ligne (ChairPath, ChairOffset,
+-- TrackModels), la vitesse du câble (ChairSpeed, calée sur VisitorRules.ChairRideSeconds) et le tag ChairLiftTag :
+-- chaque client fait défiler les sièges sur l'horloge du serveur (ChairLiftController, Utilities/ChairCycle) ;
+-- ChairRideService y assoit les joueurs.
 --   LiftService.ResetProfileForDebug(player): boolean  -- MET_Debug "ResetProfile" (Studio, store _DEV)
 --   LiftService.GetAnomalies(): { [string]: number } -- "rebuildRemoved", "rebuildQuarantine", "paidClamped", "modelMissing"
 -- Remotes : LiftPlace, LiftRemove (Net : débit, Guard) -> ActionResult.
@@ -52,8 +59,10 @@
 -- là où le client vise : le serveur IGNORE les gares envoyées et pose sur la ligne de la Config (téléski : EmileTBar,
 -- gares conseillées LiftRules.Suggest depuis la 1re piste, comme le bouton du Réveil ; télésiège : EmileChair, gares
 -- fixes de Config/ValleyTemplate.Lines). Un téléski posé librement avant B6 reste où il est jusqu'à sa démolition.
--- MET_Debug (LiftService.Place) garde la pose libre (Studio).
+-- MET_Debug (LiftService.Place) garde la pose libre (Studio) pour le téléski ; le télésiège est TOUJOURS posé sur la
+-- ligne EmileChair (mission 2.1, DEC-098, point 6.8 : un seul, jamais ailleurs ; Utilities/ChairLine).
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -68,6 +77,11 @@ local BuildingModels = require(Shared.Utilities.BuildingModels)
 local CustomizeRules = require(Shared.Utilities.CustomizeRules)
 local Format = require(Shared.Utilities.Format)
 local Guard = require(Shared.Utilities.Guard)
+local ChairCycle = require(Shared.Utilities.ChairCycle)
+local ChairLift = require(Shared.Config.ChairLift)
+local ChairLine = require(Shared.Utilities.ChairLine)
+local LookRules = require(Shared.Utilities.LookRules)
+local VisitorRules = require(Shared.Utilities.VisitorRules)
 local LiftRules = require(Shared.Utilities.LiftRules)
 local NoSnowZone = require(Shared.Utilities.NoSnowZone)
 local Snowball = require(Shared.Config.Snowball)
@@ -165,6 +179,34 @@ local function applyLevel(model: Model, index: number, record: LiftRecord, metri
 	BuildingModels.AddLevelBadge(model, record.level, at)
 end
 
+-- DEC-099 : apparence du télésiège (LookRules : 1 + pastilles « Look » de l'objet ; 1 = blocs, 2 = bois, 3 = réaliste).
+local function chairLook(player: Player, record: LiftRecord): number
+	local profile = PlayerDataService.GetProfile(player)
+	local version = if profile then LookRules.BuildingVersion(profile.Data.upgrades, record.kind, record.id) else nil
+	return math.clamp(version or 1, 1, LookRules.MaxVersion)
+end
+
+-- DEC-099 : vitesse du câble calée sur la montée des visiteurs (VisitorRules.ChairRideSeconds, même longueur que la
+-- simulation) : un visiteur assis arrive en haut quand le serveur le fait descendre. Bornée (Config/ChairLift.SpeedRange).
+-- Tag ChairLiftTag : sièges animés (ChairLiftController) et embarquement des joueurs (ChairRideService).
+local function publishChair(model: Model, metrics: LiftMetrics)
+	local supports = TrackModels.ChairSupports(model)
+	local offset = model:GetAttribute(LATTR.ChairOffset)
+	local loop = if supports and typeof(offset) == "number"
+		then ChairCycle.Build(supports, offset, 1, ChairLift.SeatSpacing, ChairLift.BoardAlong, ChairLift.UnloadAlong)
+		else nil
+	if loop == nil then
+		countAnomaly("chairLineInvalid")
+		warn(`[Lift] Ligne du télésiège illisible ({model.Name}) : sièges non animés`)
+		return
+	end
+	local seconds = VisitorRules.ChairRideSeconds(metrics.lengthMeters)
+	local range = ChairLift.SpeedRange
+	local speed = math.clamp((loop.unloadS - loop.boardS) / math.max(1, seconds), range.min, range.max)
+	model:SetAttribute(LATTR.ChairSpeed, math.round(speed * 1000) / 1000)
+	CollectionService:AddTag(model, ClientContract.ChairLiftTag)
+end
+
 local function spawnModel(player: Player, index: number, record: LiftRecord, metrics: LiftMetrics): Model?
 	local folder = ValleyService.GetStationFolder(index)
 	local origin = ValleyService.GetOriginCFrame(index)
@@ -195,6 +237,7 @@ local function spawnModel(player: Player, index: number, record: LiftRecord, met
 		bottomLow = bottomLow,
 		topLow = topLow,
 		chair = record.kind == "Chair",
+		look = if record.kind == "Chair" then chairLook(player, record) else nil,
 	})
 	model.Name = `Lift_{record.id}`
 	model:SetAttribute(LATTR.LiftId, record.id)
@@ -214,6 +257,9 @@ local function spawnModel(player: Player, index: number, record: LiftRecord, met
 	)
 	BuildingModels.ApplyColors(model, record.colors)
 	applyLevel(model, index, record, metrics)
+	if record.kind == "Chair" then
+		publishChair(model, metrics)
+	end
 	-- File d'attente au pied de la remontée : sans boules de neige (QA M4, §16.5.6). Boîte de LiftQueueSize centrée un
 	-- peu en aval de la gare de départ, dans l'axe de la ligne (aucune pièce ajoutée au modèle).
 	local queue = Snowball.LiftQueueSize
@@ -327,6 +373,11 @@ function LiftService.Place(
 	tz: unknown,
 	kindArg: unknown?
 ): (boolean, ActionError?, LiftRecord?, number?, LiftMetrics?)
+	if kindArg == "Chair" then
+		-- Mission 2.1 (DEC-098, point 6.8) : le télésiège ne se pose QUE sur la ligne EmileChair, même par MET_Debug.
+		local bottom, top = ChairLine.Bottom(), ChairLine.Top()
+		return placeLift(player, bottom.X, bottom.Y, top.X, top.Y, kindArg, nil, true)
+	end
 	return placeLift(player, bx, bz, tx, tz, kindArg, nil)
 end
 
@@ -527,6 +578,39 @@ function LiftService.Describe(player: Player): { LiftSummary }?
 	return list
 end
 
+-- DEC-099 (LookService, plaque d'apparence du télésiège) : modèle refait à sa version actuelle (gares, pylônes, sièges
+-- du kit de cette apparence). Refus : NotOwner, Maintenance, Invalid (identifiant inconnu ou sans modèle).
+function LiftService.RefreshLook(player: Player, id: number): (boolean, ActionError?)
+	local profile = PlayerDataService.GetProfile(player)
+	local index, state = ownValley(player)
+	if profile == nil or index == nil or state == nil then
+		return false, "NotOwner"
+	end
+	if state.quarantine ~= nil then
+		return false, "Maintenance"
+	end
+	local record: LiftRecord? = nil
+	for _, candidate in profile.Data.station.lifts do
+		if candidate.id == id then
+			record = candidate
+			break
+		end
+	end
+	local old = if record then state.models[record.id] else nil
+	local metrics = if record then state.metrics[record.id] else nil
+	if record == nil or old == nil or metrics == nil then
+		return false, "Invalid"
+	end
+	local fresh = spawnModel(player, index, record, metrics)
+	if fresh == nil then
+		return false, "Invalid"
+	end
+	old:Destroy()
+	state.models[record.id] = fresh
+	LiftService.LiftsChanged:Fire(player)
+	return true, nil
+end
+
 -- Modèle d'une remontée de SA station (nil si absent ou vallée non reconstruite).
 function LiftService.GetModel(player: Player, id: number): Model?
 	local state = built[player]
@@ -706,12 +790,7 @@ local function lineFor(player: Player, kind: unknown): (Vector2?, Vector2?, Acti
 		return nil, nil, "NotLoaded"
 	end
 	if kind == "Chair" then
-		local line = ValleyTemplate.Lines.EmileChair
-		local bottom, top = line.bottom, line.top
-		if bottom == nil or top == nil then
-			return nil, nil, "Invalid"
-		end
-		return bottom * World.StudsPerMeter, top * World.StudsPerMeter, nil
+		return ChairLine.Bottom(), ChairLine.Top(), nil
 	end
 	local data = profile.Data
 	local slope = data.station.slopes[1]
@@ -733,17 +812,28 @@ local function lineFor(player: Player, kind: unknown): (Vector2?, Vector2?, Acti
 	return bottom, top, nil
 end
 
-local function onLiftPlace(player: Player, _bx: unknown, _bz: unknown, _tx: unknown, _tz: unknown, kind: unknown)
+-- B6 / point 6.8 : pose sur la ligne UNIQUE du genre (télésiège : EmileChair ; téléski : EmileTBar conseillée),
+-- jamais ailleurs ; "Phase" pendant le Réveil. Chemin de la Remote LiftPlace et de BuildKind("Chair") (StationModelService).
+function LiftService.PlaceOnLine(
+	player: Player,
+	kind: unknown
+): (boolean, ActionError?, LiftRecord?, number?, LiftMetrics?)
 	if inAwakening(player) then
-		sendResult(player, { action = "LiftPlace", ok = false, error = "Phase" })
-		return
+		return false, "Phase", nil, nil, nil
 	end
 	local bottom, top, lineRefusal = lineFor(player, kind)
 	if bottom == nil or top == nil then
-		sendResult(player, { action = "LiftPlace", ok = false, error = lineRefusal or "Invalid", kind = "Lift" })
+		return false, lineRefusal or "Invalid", nil, nil, nil
+	end
+	return placeLift(player, bottom.X, bottom.Y, top.X, top.Y, kind, nil, true)
+end
+
+local function onLiftPlace(player: Player, _bx: unknown, _bz: unknown, _tx: unknown, _tz: unknown, kind: unknown)
+	local ok, refusal, record, cost, metrics = LiftService.PlaceOnLine(player, kind)
+	if refusal == "Phase" then
+		sendResult(player, { action = "LiftPlace", ok = false, error = refusal })
 		return
 	end
-	local ok, refusal, record, cost, metrics = placeLift(player, bottom.X, bottom.Y, top.X, top.Y, kind, nil, true)
 	sendResult(player, {
 		action = "LiftPlace",
 		ok = ok,

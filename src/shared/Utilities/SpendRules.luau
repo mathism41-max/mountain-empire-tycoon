@@ -1,0 +1,34 @@
+--!strict
+-- SpendRules : facteurs de la recette « Customer » ajoutés par le catalogue v7 et les soirs (DEC-101, DEC-105 ; COFFRES_V7 §5.3 et §7, SOIREES §4.2), calcul PUR. Propriétaire : lead-luau-developer.
+-- Ce ne sont PAS des primes : le surplus est crédité avec la recette, raison "Customer" (customerEarned), hors BonusCap.
+--   permanent  = radio possédée (×1,10)                       -> compté dans R_ref de la garde earnRate et des primes
+--   temporaire = affiche active (×1,20) × soir (×1,10 / ×1,20) -> compté dans le boost actif de la garde, jamais dans R_ref
+-- Le taux d'arrivée n'est JAMAIS touché. Testé : tests/unit/ItemsV7.spec.
+
+local EconomyShop = require(script.Parent.Parent.Config.EconomyShop)
+local EveningRules = require(script.Parent.EveningRules)
+local ItemCapabilities = require(script.Parent.Parent.Config.ItemCapabilities)
+
+local SpendRules = {}
+
+-- Facteur permanent (radio possédée, posée ou non ; une étoile, un givré ou un diamant ne le change pas).
+function SpendRules.Permanent(ownsRadio: boolean): number
+	return if ownsRadio then 1 + EconomyShop.Radio.ClientPct / 100 else 1
+end
+
+-- Facteur temporaire (affiche active, soir en cours).
+function SpendRules.Temporary(posterActive: boolean, evening: EveningRules.EveningKind?): number
+	local poster = if posterActive then 1 + ItemCapabilities.Potions.AffluencePct / 100 else 1
+	return poster * EveningRules.SpendFactor(evening)
+end
+
+-- Plafond de sûreté du produit (radio × affiche × soir violet = 1,584) : une Config fautive ne peut pas dépasser ×2.
+SpendRules.MaxFactor = 2
+
+function SpendRules.Factor(permanent: number, temporary: number): number
+	local p = if permanent == permanent then permanent else 1
+	local t = if temporary == temporary then temporary else 1
+	return math.clamp(p * t, 1, SpendRules.MaxFactor)
+end
+
+return table.freeze(SpendRules)

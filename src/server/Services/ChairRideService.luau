@@ -1,0 +1,346 @@
+--!strict
+-- ChairRideService : embarquement des joueurs sur le télésiège animé (siège et place choisis par le serveur sur le cycle déterministe, attribut Player ChairRide, fin de montée). Propriétaire : lead-luau-developer.
+--
+-- Garanties (DEC-099 ; skill roblox-security-review ; docs/TechnicalArchitecture.md, télésiège animé) :
+-- - Remote ChairRide(board: boolean) : INTENTION seulement (booléen, rien d'autre ; seau 3 / 0,5 par s de
+--   Types/Network ; rejet silencieux compté par Net). true : le serveur vérifie personnage vivant, ni dameuse ni
+--   motoneige, pas déjà assis, un télésiège (tag ChairLiftTag, ligne lisible) dont le point d'embarquement est à moins
+--   de Config/ChairLift.BoardReach studs (plan) de la position VUE PAR LE SERVEUR ; puis il choisit LUI-MÊME le siège
+--   et la place (Utilities/ChairCycle.Assign, heure du serveur, places des autres joueurs exclues). false : retire
+--   l'attribution (le joueur renonce ou est arrivé).
+-- - Rien n'est sauvegardé, aucun argent, aucune XP, aucune réputation : la montée est un déplacement. La position du
+--   personnage reste au client (propriétaire réseau) : il s'assoit (Humanoid.Sit, déjà exempté du contrôle de vitesse
+--   de MovementService) et suit son siège (Controllers/ChairRideController).
+-- - L'attribution est retirée par le serveur RideGrace s après l'arrivée, au départ du joueur, à la perte du
+--   personnage et si le télésiège disparaît (démolition, vallée libérée).
+--
+-- API publique (serveur) :
+--   ChairRideService.Board(player): (boolean, string?)     -- même chemin que la Remote (true) ; refus en clair
+--   ChairRideService.Leave(player)                         -- même chemin que la Remote (false)
+--   ChairRideService.GetDebug(player?): { [string]: any }   -- MET_Debug « ChairRide »
+--   ChairRideService.Register(commands, resolvePlayer, noPlayer) / ChairRideService.Help -- commandes MET_Debug
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage.Shared
+local ChairCycle = require(Shared.Utilities.ChairCycle)
+local ChairLift = require(Shared.Config.ChairLift)
+local ClientContract = require(Shared.Types.ClientContract)
+local Net = require(Shared.Net)
+local Network = require(Shared.Types.Network)
+local TrackModels = require(Shared.Utilities.TrackModels)
+
+local GroomerService = require(script.Parent.GroomerService)
+local SnowmobileService = require(script.Parent.SnowmobileService)
+
+type Loop = ChairCycle.Loop
+type Reply = { [string]: any }
+type Commands = { [string]: (...unknown) -> Reply }
+
+type Rider = {
+	model: Model,
+	owner: number,
+	liftId: number,
+	seat: number,
+	place: number,
+	boardAt: number,
+	arriveAt: number,
+}
+
+type LineCache = { path: string, offset: number, speed: number, loop: Loop }
+
+local LATTR = ClientContract.LiftAttributes
+local PATTR = ClientContract.PlayerAttributes
+
+local ChairRideService = {}
+
+local riders: { [Player]: Rider } = {}
+local lines: { [Model]: LineCache } = {}
+local refusals: { [string]: number } = {}
+local boarded = 0
+
+local function countRefusal(reason: string)
+	refusals[reason] = (refusals[reason] or 0) + 1
+end
+
+-- Boucle d'un télésiège (mise en cache tant que ses attributs ne changent pas), nil si la ligne est illisible.
+local function loopOf(model: Model): Loop?
+	local path = model:GetAttribute(LATTR.ChairPath)
+	local offset = model:GetAttribute(LATTR.ChairOffset)
+	local speed = model:GetAttribute(LATTR.ChairSpeed)
+	if typeof(path) ~= "string" or typeof(offset) ~= "number" or typeof(speed) ~= "number" then
+		return nil
+	end
+	local cached = lines[model]
+	if cached and cached.path == path and cached.offset == offset and cached.speed == speed then
+		return cached.loop
+	end
+	local supports = TrackModels.ChairSupports(model)
+	local loop = if supports
+		then ChairCycle.Build(
+			supports,
+			offset,
+			speed,
+			ChairLift.SeatSpacing,
+			ChairLift.BoardAlong,
+			ChairLift.UnloadAlong
+		)
+		else nil
+	if loop == nil then
+		return nil
+	end
+	lines[model] = { path = path, offset = offset, speed = speed, loop = loop }
+	return loop
+end
+
+local function clear(player: Player)
+	riders[player] = nil
+	if player:GetAttribute(PATTR.ChairRide) ~= nil then
+		player:SetAttribute(PATTR.ChairRide, nil)
+	end
+end
+
+-- Places déjà données aux joueurs sur le siège k de ce télésiège.
+local function takenOn(model: Model, seat: number): { [number]: boolean }
+	local used: { [number]: boolean } = {}
+	for _, rider in riders do
+		if rider.model == model and rider.seat == seat then
+			used[rider.place] = true
+		end
+	end
+	return used
+end
+
+local function rootOf(player: Player): BasePart?
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if humanoid == nil or humanoid.Health <= 0 or root == nil or not root:IsA("BasePart") then
+		return nil
+	end
+	return root
+end
+
+-- Télésiège dont le point d'embarquement est le plus proche (plan), à moins de BoardReach studs.
+local function nearestLine(position: Vector3): (Model?, Loop?)
+	local bestModel: Model?, bestLoop: Loop? = nil, nil
+	local bestGap = ChairLift.BoardReach
+	for _, instance in CollectionService:GetTagged(ClientContract.ChairLiftTag) do
+		if instance:IsA("Model") and instance:IsDescendantOf(Workspace) then
+			local loop = loopOf(instance)
+			if loop then
+				local board = ChairCycle.SeatCFrame(loop, loop.boardS, ChairLift.GripDrop).Position
+				local flat = Vector3.new(board.X - position.X, 0, board.Z - position.Z).Magnitude
+				if flat <= bestGap and math.abs(board.Y - position.Y) <= ChairLift.BoardReach then
+					bestModel, bestLoop, bestGap = instance, loop, flat
+				end
+			end
+		end
+	end
+	return bestModel, bestLoop
+end
+
+function ChairRideService.Board(player: Player): (boolean, string?)
+	if riders[player] ~= nil then
+		return false, "AlreadyRiding"
+	end
+	local root = rootOf(player)
+	if root == nil then
+		return false, "NoCharacter"
+	end
+	if GroomerService.IsDriving(player) or SnowmobileService.IsRiding(player) then
+		return false, "Busy"
+	end
+	local model, loop = nearestLine(root.Position)
+	if model == nil or loop == nil then
+		return false, "TooFar"
+	end
+	local owner = model:GetAttribute(LATTR.OwnerUserId)
+	local liftId = model:GetAttribute(LATTR.LiftId)
+	if typeof(owner) ~= "number" or typeof(liftId) ~= "number" then
+		return false, "Invalid"
+	end
+	local assignment = ChairCycle.Assign(
+		loop,
+		Workspace:GetServerTimeNow() + ChairLift.BoardLead,
+		function(seat: number)
+			return takenOn(model, seat)
+		end,
+		ChairLift.PlayerPlaces,
+		8
+	)
+	if assignment == nil then
+		return false, "Full"
+	end
+	local rider: Rider = {
+		model = model,
+		owner = owner,
+		liftId = liftId,
+		seat = assignment.seat,
+		place = assignment.place,
+		boardAt = assignment.boardAt,
+		arriveAt = assignment.arriveAt,
+	}
+	riders[player] = rider
+	boarded += 1
+	player:SetAttribute(
+		PATTR.ChairRide,
+		`{owner}|{liftId}|{assignment.seat}|{assignment.place}|{string.format("%.3f", assignment.boardAt)}|{string.format(
+			"%.3f",
+			assignment.arriveAt
+		)}`
+	)
+	local delay = assignment.arriveAt - Workspace:GetServerTimeNow() + ChairLift.RideGrace
+	task.delay(math.max(0, delay), function()
+		if riders[player] == rider then
+			clear(player)
+		end
+	end)
+	return true, nil
+end
+
+function ChairRideService.Leave(player: Player)
+	clear(player)
+end
+
+function ChairRideService.GetDebug(player: Player?): { [string]: any }
+	local list: { { [string]: any } } = {}
+	for _, instance in CollectionService:GetTagged(ClientContract.ChairLiftTag) do
+		if instance:IsA("Model") then
+			local loop = loopOf(instance)
+			table.insert(list, {
+				name = instance:GetFullName(),
+				owner = instance:GetAttribute(LATTR.OwnerUserId),
+				look = instance:GetAttribute(LATTR.LookVersion),
+				kit = instance:GetAttribute("ChairKit"),
+				speed = instance:GetAttribute(LATTR.ChairSpeed),
+				seats = if loop then loop.seatCount else nil,
+				length = if loop then math.round(loop.length) else nil,
+				rideSeconds = if loop then math.round((loop.unloadS - loop.boardS) / loop.speed * 10) / 10 else nil,
+				valid = loop ~= nil,
+			})
+		end
+	end
+	local rider = if player then riders[player] else nil
+	return {
+		ok = true,
+		lines = list,
+		boarded = boarded,
+		refusals = table.clone(refusals),
+		riding = if player then player:GetAttribute(PATTR.ChairRide) else nil,
+		seat = if rider then rider.seat else nil,
+		place = if rider then rider.place else nil,
+		secondsToBoard = if rider then math.round((rider.boardAt - Workspace:GetServerTimeNow()) * 10) / 10 else nil,
+		secondsToArrive = if rider then math.round((rider.arriveAt - Workspace:GetServerTimeNow()) * 10) / 10 else nil,
+	}
+end
+
+-- ===== MET_Debug (Studio seulement : DebugService enregistre ces commandes) =====
+
+ChairRideService.Help = table.freeze({
+	"ChairRide [cible]  (télésièges animés : lignes, vitesse, sièges ; siège du joueur ; refus)",
+	"ChairBoard [cible]  (Studio : porte le joueur au point d'embarquement du télésiège le plus proche, puis Board)",
+})
+
+function ChairRideService.Register(
+	commands: Commands,
+	resolvePlayer: (unknown) -> Player?,
+	noPlayer: (unknown) -> Reply
+)
+	commands.ChairRide = function(target: unknown): Reply
+		local player = resolvePlayer(target)
+		if player == nil then
+			return noPlayer(target)
+		end
+		return ChairRideService.GetDebug(player)
+	end
+	commands.ChairBoard = function(target: unknown): Reply
+		local player = resolvePlayer(target)
+		if player == nil then
+			return noPlayer(target)
+		end
+		if not RunService:IsStudio() then
+			return { ok = false, error = "Studio seulement" }
+		end
+		local root = rootOf(player)
+		if root == nil then
+			return { ok = false, error = "personnage absent" }
+		end
+		-- Télésiège le plus proche, quelle que soit la distance (Studio) : le personnage est posé à l'embarquement.
+		local best: Model?, bestLoop: Loop?, bestGap = nil, nil, math.huge
+		for _, instance in CollectionService:GetTagged(ClientContract.ChairLiftTag) do
+			if instance:IsA("Model") then
+				local loop = loopOf(instance)
+				if loop then
+					local board = ChairCycle.SeatCFrame(loop, loop.boardS, ChairLift.GripDrop).Position
+					local gap = (board - root.Position).Magnitude
+					if gap < bestGap then
+						best, bestLoop, bestGap = instance, loop, gap
+					end
+				end
+			end
+		end
+		if best == nil or bestLoop == nil then
+			return { ok = false, error = "aucun télésiège animé (ligne absente ou illisible)" }
+		end
+		local seatAt = ChairCycle.SeatCFrame(bestLoop, bestLoop.boardS, ChairLift.GripDrop)
+		root.CFrame = seatAt * CFrame.new(0, 3, 4)
+		local ok, refusal = ChairRideService.Board(player)
+		local reply = ChairRideService.GetDebug(player)
+		reply.ok = ok
+		reply.error = refusal
+		return reply
+	end
+end
+
+-- ===== Remote =====
+
+local function validate(board: unknown, ...: unknown): boolean
+	return typeof(board) == "boolean" and select("#", ...) == 0
+end
+
+local function onChairRide(player: Player, board: unknown)
+	if board == true then
+		local ok, refusal = ChairRideService.Board(player)
+		if not ok then
+			countRefusal(refusal or "Invalid")
+		end
+	else
+		ChairRideService.Leave(player)
+	end
+end
+
+function ChairRideService.Init() end
+
+function ChairRideService.Start()
+	Net.OnServerEvent(Network.Names.ChairRide, validate, onChairRide)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		riders[player] = nil
+	end)
+	local function watch(player: Player)
+		player.CharacterRemoving:Connect(function()
+			clear(player)
+		end)
+	end
+	Players.PlayerAdded:Connect(watch)
+	for _, player in Players:GetPlayers() do
+		watch(player)
+	end
+	-- Télésiège retiré (démolition, nouvelle apparence, vallée libérée) : ses passagers sont libérés.
+	CollectionService:GetInstanceRemovedSignal(ClientContract.ChairLiftTag):Connect(function(instance: Instance)
+		if instance:IsA("Model") then
+			lines[instance] = nil
+			for player, rider in riders do
+				if rider.model == instance then
+					clear(player)
+				end
+			end
+		end
+	end)
+end
+
+return ChairRideService
