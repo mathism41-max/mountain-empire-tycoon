@@ -342,3 +342,17 @@ Finitions : décors → `tools/blender/finish_heritage_cine_studio.luau` (entré
 - Pas d'import, pas de capture Studio en qualité haute et basse : à faire à l'import.
 - Poses de la planche faites dans Blender (contrôle) ; dans le jeu, c'est `PoseRig` qui pose les rigs.
 
+
+## Lot v3 : envois Open Cloud (2026-12-09, Studio Director, accord permanent du créateur du 09/12)
+
+5 envois, tous approuvés par la modération (21:35 UTC).
+
+| Modèle | Asset ID |
+|---|---|
+| MET_Cine_LeverCabin_New | 94379431805791 |
+| MET_Cine_Booth_Closed | 105922797217217 |
+| MET_Cine_Bench_Old | 119346446848655 |
+| MET_Char_EmileOld_R15_v2 | 116079530750488 |
+| MET_Char_EmileYoung_R15_v2 | 86862880240484 |
+
+Insertion, FinishImport et finition : à faire en mode Édition (Studio en Play au moment de l'envoi).
