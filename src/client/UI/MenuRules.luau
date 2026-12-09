@@ -148,6 +148,15 @@ function MenuRules.JournalHints(hasGoto: boolean, hasReplay: boolean, words: { [
 	return hints
 end
 
+-- Aides du Cadeau du jour (carnet A) : Croix valide le bouton choisi (Récupérer ou Utiliser) ; Rond ferme (« Plus
+-- tard » quand le cadeau attend, sinon « Fermer »). `words` : Choose, Later, Close.
+function MenuRules.GiftHints(ready: boolean, words: { [string]: string }): { Hint }
+	return {
+		{ pads = { "ButtonA" }, keys = {}, text = words.Choose },
+		{ pads = { "ButtonB" }, keys = { "Backspace" }, text = if ready then words.Later else words.Close },
+	}
+end
+
 -- Touches d'une aide pour l'appareil (manette : boutons ; clavier : touches ; tactile : aucune).
 function MenuRules.HintKeys(hint: Hint, device: string?): { string }
 	if device == "Gamepad" then

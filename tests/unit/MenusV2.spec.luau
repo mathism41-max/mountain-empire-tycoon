@@ -165,6 +165,9 @@ return function(test: TestKit.TestFn)
 		True(#journal == 4, "carnet : onglets, défiler, Y aller, fermer")
 		Equal(journal[3].pads[1], "ButtonX", "Y aller : Carré")
 		Equal(table.concat(journal[1].keys, ","), "Left,Right", "onglets au clavier : flèches")
+		local words2 = { Choose = "Choisir", Later = "Plus tard", Close = "Fermer" }
+		Equal(texts(Rules.GiftHints(true, words2)), "Choisir|Plus tard", "cadeau prêt : Rond = plus tard")
+		Equal(texts(Rules.GiftHints(false, words2)), "Choisir|Fermer", "cadeau déjà pris : Rond = fermer")
 	end)
 
 	test("carnet : mission mise en avant (principale ouverte, sinon la 1re ouverte, sinon rien)", function()

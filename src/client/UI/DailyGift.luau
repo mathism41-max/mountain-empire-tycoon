@@ -12,6 +12,8 @@
 -- (CarnetKit.DressWindow), jours en cartouches de papier bordées de cuir (jour 7 : laiton ; jour du jour : or foncé
 -- épais et carte soulevée ; jours pris : papier ombré + coche verte), textes à l'encre, boutons Carnet. Règle pure du
 -- style d'un jour : CarnetRules.DayCard (testée par Carnet1.spec).
+-- Menus v2 (DEC-113, carnet A, 2026-12-09) : socle commun MenuKit (bouton Fermer en haut à droite, barre d'aides de
+-- touches en bas, survol et pression) ; aides : MenuRules.GiftHints (testée par MenusV2.spec).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,6 +28,8 @@ local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
+local MenuKit = require(script.Parent:WaitForChild("MenuKit"))
+local MenuRules = require(script.Parent:WaitForChild("MenuRules"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
@@ -64,6 +68,30 @@ local countdown: TextLabel
 local partyLeft: TextLabel
 local boostRows: { [string]: BoostRow } = {}
 local pending = false
+local hintBar: MenuKit.HintBar? = nil
+local closeButton: MenuKit.CloseButton? = nil
+local hintKey = ""
+
+-- Aides de touches et glyphe du bouton Fermer selon l'entrée (refaites seulement si quelque chose a changé).
+local function refreshHints(ready: boolean)
+	local current = MenuKit.Device(deps.input)
+	local key = `{current}|{ready}`
+	if key == hintKey then
+		return
+	end
+	hintKey = key
+	if hintBar then
+		hintBar.set(
+			MenuRules.GiftHints(ready, { Choose = Strings.MenusV2.Hints.Choose, Later = D.Later, Close = D.Close }),
+			current,
+			nil,
+			Strings.MenusV2.Hints.ClickOr
+		)
+	end
+	if closeButton then
+		closeButton.set(current)
+	end
+end
 
 -- Contenu affiché d'un jour (sans montant : il dépend du revenu de référence, décidé par le serveur à l'ouverture).
 local function dayContent(spec: any): (string, string)
@@ -140,6 +168,7 @@ local function refresh()
 		row.use.BackgroundColor3 = if count > 0 then CarnetKit.ButtonColors.Go else CarnetKit.ButtonColors.Off
 		row.use.TextColor3 = K.Ink
 	end
+	refreshHints(ready)
 	local leftToday = player:GetAttribute(ATTR.PartyLeftToday)
 	partyLeft.Visible = typeof(leftToday) == "number"
 	if typeof(leftToday) == "number" then
@@ -159,7 +188,7 @@ local function build(playerGui: Instance)
 	)
 	created.gui.Enabled = true
 	screen = created
-	local win = RefonteKit.Window(created.root, "Daily", Vector2.new(1040, 560), {})
+	local win = RefonteKit.Window(created.root, "Daily", Vector2.new(1040, 604), {})
 	window = win
 	win.title.Text = D.Title
 	CarnetKit.DressWindow(win)
@@ -348,6 +377,25 @@ local function build(playerGui: Instance)
 		end)
 		boostRows[kind] = { use = use, state = state }
 	end
+	-- Socle des menus v2 : Fermer sur le cuir en haut à droite, aides de touches au pied de la page.
+	closeButton = MenuKit.CloseButton(
+		win.frame,
+		{
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -24, 0, 12),
+			ZIndex = 26,
+		},
+		K.LeatherDark,
+		function()
+			win.close()
+		end
+	)
+	hintBar = MenuKit.HintBar(win.frame, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -16),
+		Size = UDim2.new(1, -80, 0, 36),
+		ZIndex = 26,
+	}, K.Ink)
 	partyLeft = Components.label(body, {
 		Name = "PartyLeft",
 		AnchorPoint = Vector2.new(1, 0),
@@ -358,6 +406,7 @@ local function build(playerGui: Instance)
 		Visible = false,
 		ZIndex = 23,
 	}, 20)
+	MenuKit.InteractiveAll(win.frame)
 end
 
 -- ===== API =====
@@ -382,6 +431,10 @@ function DailyGift.Init(dependencies: Deps)
 	do
 		player:GetAttributeChangedSignal(name):Connect(refresh)
 	end
+	Components.connect(dependencies.input, "DeviceChanged", function()
+		hintKey = ""
+		refresh()
+	end)
 	-- Minuteurs à 1 Hz, seulement pendant que la fenêtre est ouverte.
 	task.spawn(function()
 		while screen ~= nil do
