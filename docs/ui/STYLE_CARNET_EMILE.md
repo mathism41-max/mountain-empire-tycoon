@@ -1,8 +1,8 @@
 # Style d'interface « Carnet d'Émile » (DEC-076)
 
-Propriétaire : ui-ux · Relecteurs : art-blender-artist (matières, icônes), lead-luau-developer (code) · Version 0.1 · 2026-12-09
+Propriétaire : ui-ux · Relecteurs : art-blender-artist (matières, icônes), lead-luau-developer (code) · Version 0.2 · 2026-12-09
 Référence : `assets/references/objets/101_interface-carnet-emile_CHOISIE.jpg` (planche 101, choisie par le créateur). **Remplace** la consigne « garder l'interface actuelle » et, écran par écran, la charte « Nuit de chalet » (`STYLE_GUIDE.md`). On ignore les annotations de la planche (bulles bleu nuit, encadré « Détails des éléments ») et le nom écrit en haut.
-Statut du lot 1 : **généré** (code + tests écrits, `stylua --check` et `rojo build` passés). Ni importé dans Studio, ni vérifié en jeu.
+Statut du lot 1 : fusionné dans prototype-d3 et **vu en Play** (PC, 2026-12-09) ; correctifs 1b (colonne, Paramètres, chat, Or d'encre, billet vert) : **générés** (`stylua --check`, `rojo build`), pas encore vus en Play.
 
 ## 1. Intention
 Un carnet de montagne tenu à la main : **papier crème texturé, cuir brun surpiqué, coins et détails en laiton brossé, chiffres à l'encre (et dorés sur le cuir), titres manuscrits, teintes naturelles**. Le décor reste la vedette : **tout est plus petit que sur la planche**, la zone centrale reste dégagée. Règles inchangées : manette PS5 d'abord, lisible à 2-3 m, zone sûre télé, jamais la couleur seule, aucune fonction perdue.
@@ -15,13 +15,13 @@ Un carnet de montagne tenu à la main : **papier crème texturé, cuir brun surp
 | Stitch | `#EBD7A8` | Fil de la surpiqûre, texte crème sur le cuir |
 | Brass / BrassLight / BrassDark | `#B8924A` / `#E6CC80` / `#7C5C26` | Coins, anneaux, rivets (dégradé en biais = laiton brossé) |
 | Ink / InkSoft | `#2F2216` / `#5C4632` | Chiffres et titres / texte secondaire sur le papier |
-| GoldInk | `#8A5F0E` | Chiffres dorés sur le papier (étoiles gagnées, primes) |
+| GoldInk | `#74500C` (assombri : `#8A5F0E` = 4,48:1, refusé par le test) | **Texte** doré sur le papier (étoiles gagnées, primes) ; l'or clair (Brass, Gold) reste pour les filets et le décor |
 | Gold / GoldDeep | `#E8B840` / `#C08A22` | Doré sur le cuir, contour de la plaque d'argent pendant la Fête |
 | ForestInk / RedInk / LockedInk | `#2F6B2A` / `#A3322A` / `#6B6255` | Gains / refus (toujours avec « Impossible : » + icône) / verrouillé (toujours avec cadenas + raison) |
 | RepFill / LevelFill | `#D9A531` / `#4E8A3E` (+ teinte claire en dégradé) | Petite barre de réputation (or) / de niveau (vert sapin) |
 | Selection | `#FFD27A`, 3 px + agrandissement 5 % | Sélection manette dans les fenêtres (lot 3) |
 
-Contrastes calculés (WCAG, non mesurés en jeu ; vérifiés par `tests/unit/Carnet1.spec.luau`) : Encre sur Papier 12,2:1 ; Encre douce 7,0:1 ; Or d'encre 4,5:1 ; Vert d'encre 5,1:1 ; Rouge d'encre 5,5:1 ; Gris verrou 4,8:1 ; Fil sur Cuir 5,9:1 ; Or sur Cuir 4,6:1. **Le papier seul sur la neige ne se voit pas (1,2:1)** : tout élément de papier a un bord de cuir (Cuir sur neige 7,8:1).
+Contrastes calculés (WCAG, non mesurés en jeu ; vérifiés par `tests/unit/Carnet1.spec.luau`) : Encre sur Papier 12,2:1 ; Encre douce 7,0:1 ; Or d'encre 5,8:1 ; Vert d'encre 5,1:1 ; Rouge d'encre 5,5:1 ; Gris verrou 4,8:1 ; Fil sur Cuir 5,9:1 ; Or sur Cuir 4,6:1. **Le papier seul sur la neige ne se voit pas (1,2:1)** : tout élément de papier a un bord de cuir (Cuir sur neige 7,8:1).
 
 ## 3. Polices (gratuites, fournies par Roblox, aucun import)
 | Rôle | Police | Pourquoi |
@@ -35,7 +35,7 @@ Tailles (référence 1280 × 720, `UIScale`) : chiffres 26, étiquettes 18 (**pl
 ### 4.1 Emplacements
 ```
 +--------------------------------------------------------------------------------+
-| [Roblox ≡ 💬](⚙)       [🪙 1 250,00 €] [★ 61 ★★★☆☆] [NIV. 14]                 |
+| [Roblox ≡ 💬](⚙)       [💵 1 250,00 €] [★ 61 ★★★☆☆] [NIV. 14]                 |
 |           PARAMÈTRES     ( 21 SKIEURS )  (RÉPUTATION)  (120 / 300 XP)          |
 |                              barre ▬▬▬▬     barre ▬▬▬                        [🎉] |
 |   (🎁)                [ planche du Réveil / objectif : sous la bande ]   [👟] |
@@ -51,15 +51,15 @@ Tailles (référence 1280 × 720, `UIScale`) : chiffres 26, étiquettes 18 (**pl
 | [Guide des Neiges]          [Carré] Acheter · 20 €          (barre d'objets : lot 2) |
 +--------------------------------------------------------------------------------+
 ```
-- **Paramètres** : barre de Roblox présente (PC, mobile) : juste après la zone des boutons de Roblox (`GuiService.TopbarInset`, + 12 px réels), **même taille (44 px réels) et même milieu de ligne** que ces boutons ; étiquette à l'échelle du médaillon. Sans barre (console, hauteur < 24 px) : médaillon de 54 px dans la zone sûre (64, 36).
+- **Paramètres** : barre de Roblox présente (PC, mobile) : juste après la zone des boutons de Roblox (`GuiService.TopbarInset`, + 12 px réels), **même taille (44 px réels) et même milieu de ligne** que ces boutons, jamais à moins de 4 px réels du haut ; étiquette à l'échelle du médaillon, **dessous**. Sans barre (console, hauteur < 24 px) : médaillon de 64 px dans la zone sûre (64, 36).
 - **Plaques du haut** (argent 212, réputation 196, niveau 140, écart 12, hauteur 44 ; cartouche de cuir de 22 qui passe sous la plaque) : centrées, alignées sur le milieu de Paramètres, jamais à gauche de son étiquette. Réputation : valeur, étoiles gagnées (DEC-068 : 5), **petite barre vers la prochaine étoile** (seuils 50, 65, 80, 88, 95 ; toutes les étoiles : pleine ; réputation sous le seuil acquis : vide). Niveau : « NIV. 14 », **petite barre d'XP**, cartouche « 120 / 300 XP » ; caché tant que le niveau vaut 0.
-- **Colonne gauche** : médaillons ronds de 54 px (cuir + anneau de laiton + cœur de papier), **étiquette toujours visible** qui chevauche le bas (15 % du diamètre), pas de 84 px (70 au plus serré), sous la bande du haut, bas gauche libre (Guide des Neiges, joystick tactile). Pastille = sceau de cire rouge ; glyphe de la touche en bas à droite ; cadenas en haut à gauche si verrouillé.
+- **Colonne gauche** (corrigée après le Play du 2026-12-09) : médaillons ronds de **64 px** (disque de laiton, cuir à 84 %, cœur de papier à 60 % : rien ne dépasse du cadre), **étiquette toujours visible, SOUS le médaillon** (écart de 10 % du diamètre : la pastille de touche ne la touche plus), devant tout. Écart de 10 px entre les cases. Haut de la colonne : sous la bande du haut **et sous la fenêtre du chat de Roblox** (PC, mobile : `ChatWindowConfiguration.AbsolutePosition / AbsoluteSize`, sinon estimation prudente ; jamais sur console). Écran bas : l'écart descend à 4 px, puis le diamètre jusqu'à 48 px ; les étiquettes restent à 18 px. La ligne du Guide des Neiges passe à droite de la colonne, au-dessus de l'invite. Pastille = sceau de cire rouge ; glyphe de la touche en bas à droite ; cadenas en haut à gauche si verrouillé.
 - Tout ce qui se posait en haut au centre (planche du Réveil, objectif du sommet ou de l'histoire, prochain achat, message, cartes de l'histoire et du Guide) **descend sous la bande du haut** (`RefonteHud.TopBandBottom` couvre maintenant la bande).
 
 ### 4.2 Correspondance de chaque élément du HUD actuel
 | Élément actuel (`UI/RefonteHud`) | Nouvelle place | Lot |
 |---|---|---|
-| Solde (bas gauche, pièce d'or) | Plaque **argent** en haut au centre, nouvelle **pièce de laiton** (`MoneyCoin`) ; pièces volantes vers elle ; contour doré pendant la Fête | 1 ✔ |
+| Solde (bas gauche, pièce d'or) | Plaque **argent** en haut au centre, **billet vert** (choix du créateur, 2026-12-09 ; clé `MoneyCoin` gardée) ; billets volants vers elle ; contour doré pendant la Fête | 1 ✔ |
 | Skieurs présents (au-dessus du solde) | Cartouche sous l'argent « 21 SKIEURS », « +3 » dessous 2 s | 1 ✔ |
 | Étoiles (haut droite) | Plaque **réputation** : valeur + ★★★☆☆ + barre + cartouche « RÉPUTATION » | 1 ✔ |
 | Niveau + barre d'XP (haut droite) | Plaque **niveau** + barre + cartouche XP ; « +14 XP » et « Niveau 5 ! » inchangés | 1 ✔ |
@@ -82,13 +82,13 @@ Tailles (référence 1280 × 720, `UIScale`) : chiffres 26, étiquettes 18 (**pl
 Croix droite / R : Cadeaux · Triangle / B : Construire · croix haut / N : Améliorations · croix gauche / J : Quêtes · croix bas / P : Paramètres · Carte : tactile et souris seulement. Aucun élément du HUD n'est sélectionnable (touches directes, `SelectedObject` jamais volé au jeu).
 
 ## 5. Formes et tailles
-Coins : plaque 8 px, papier 4, étiquettes 5 ; coins de laiton 10 × 10 avec rivet. Contours : cuir 2 px (`LeatherDark`), anneau de laiton 3 px en dégradé, surpiqûre provisoire = trait de 1 px couleur fil à 35 % de transparence, à 3 px du bord (un seul `UIStroke` par objet). Barres : 6 px, fond `PaperShade` cerclé d'encre. Zone sûre : 64 × 36 px de référence (5 %). Mouvement : barres en 0,3 s, pop au déverrouillage ; **Réduire les mouvements** : valeurs directes.
+Coins : plaque 8 px, papier 4, étiquettes 5 ; coins de laiton 10 × 10 avec rivet. Contours : cuir 2 px (`LeatherDark`), anneau de laiton = disque de laiton (8 % du diamètre) sous le cuir, surpiqûre provisoire = trait de 1 px couleur fil à 35 % de transparence, à 3 px du bord (un seul `UIStroke` par objet). Barres : 6 px, fond `PaperShade` cerclé d'encre. Zone sûre : 64 × 36 px de référence (5 %). Mouvement : barres en 0,3 s, pop au déverrouillage ; **Réduire les mouvements** : valeurs directes.
 
 ## 6. Images à demander à l'Art (et comment les poser)
 Déjà livré (commit `ab176a8` de prototype-d3, **pas encore envoyé sur Roblox**) : 14 icônes (Gift, Journal, Station, Settings, Build, Party, Speed, Coin, Skier, Flake, Lock, Star, Notebook, Lantern) et le **médaillon vide** `MET_Icon_Medallion.png`.
-**Pose dès que les `rbxassetid` arrivent** (Studio Director, envoi Open Cloud) : `image = "rbxassetid://…"` dans `src/client/UI/Icons.luau` pour chaque clé ; `MoneyCoin` reçoit **le même id que `Coin`** (pièce de laiton au sapin) ; l'id du médaillon va dans `CarnetTheme.Assets.Medallion.image` : le médaillon devient l'image pleine taille, l'icône se pose dessus à **58 % du diamètre** (fiche de l'Art : 55 à 60 %), sans autre retouche d'écran.
+**Pose dès que les `rbxassetid` arrivent** (Studio Director, envoi Open Cloud) : `image = "rbxassetid://…"` dans `src/client/UI/Icons.luau` pour chaque clé ; `MoneyCoin` (l'argent) reçoit l'id du **billet vert** `MET_Icon_Banknote.png` (à dessiner par l'Art ; d'ici là, rectangle vert arrondi dessiné en UI, `makeBanknote`) ; la pièce au sapin (`Coin`) reste pour les autres usages ; l'id du médaillon va dans `CarnetTheme.Assets.Medallion.image` : le médaillon devient l'image pleine taille, l'icône se pose dessus à **58 % du diamètre** (fiche de l'Art : 55 à 60 %), sans autre retouche d'écran.
 À demander (classé) :
-1. **Icônes Map** (carte pliée) et **Boutique** (panier), même procédé (`tools/blender/render_hud_icons.py`).
+1. **Billet vert** `MET_Icon_Banknote.png` (argent du HUD, choix du créateur du 2026-12-09), puis **icônes Map** (carte pliée) et **Boutique** (panier), même procédé (`tools/blender/render_hud_icons.py`).
 2. **Papier crème** 256 × 256 (bords nets, 9 parties, centre 24-232) → `Assets.Paper`.
 3. **Cuir surpiqué** 256 × 256 (points de couture visibles, 9 parties, centre 20-236) → `Assets.Leather`.
 4. **Coin de laiton** 64 × 64 (haut gauche, tourné pour les 3 autres) → `Assets.BrassCorner`.
@@ -110,20 +110,21 @@ Déjà livré (commit `ab176a8` de prototype-d3, **pas encore envoyé sur Roblox
 | | **Total** | **≈ 55 h** (≈ 50 h restantes) |
 
 ## 8. À venir
-- **U3 (DEC-078)** : retour visuel du paiement au portique de départ des pistes (le client paie au portique, au bout de la file) : même style que les bulles de gain existantes (pièce + « +x € »), **pas de nouvel écran**.
+- **U3 (DEC-078)** : retour visuel du paiement au portique de départ des pistes (le client paie au portique, au bout de la file) : même style que les bulles de gain existantes (billet + « +x € »), **pas de nouvel écran**.
 
 ## 9. Propositions au Lead Luau (classées)
-1. `tests/unit/RunAll.luau` : ajouter `"Carnet1.spec"` à `EXPECTED_SPECS`.
+1. ~~`tests/unit/RunAll.luau` : ajouter `"Carnet1.spec"` à `EXPECTED_SPECS`~~ : fait par l'ui-ux avec l'accord du coordinateur (2026-12-09).
 2. Triangle pendant le Réveil (`GuidedBuildController`) : afficher `Strings.Carnet.BuildLocked` (même texte que le médaillon verrouillé) au lieu de ne rien faire.
 3. Touche de manette pour la Carte : aucune croix libre ; proposition : **pavé tactile** (`ButtonSelect`, à vérifier sur PS5) dans `Config/InputActions`.
 4. `Utilities/HudLayout` (lot 2) : remonter `BoostTop` maintenant que les étoiles et le niveau ont quitté la colonne droite (valeurs proposées au lot 2).
 
 ## 10. Cas à vérifier en Play (Studio Director)
-1. PC 1080p : Paramètres collé à droite des boutons de Roblox, même taille, même ligne (si l'écart paraît double, `RobloxGap` passe de 12 à 0) ; chat ouvert : chevauche-t-il la colonne ?
-2. PS5 sur la télé à 2-3 m : `TopbarInset` est-il vide (mode zone sûre attendu) ? Lisibilité des chiffres, des étiquettes (18 px) et des cartouches ; Kalam et Merriweather bien chargées ; ★ ☆ affichées.
-3. Plaques : jamais sous les boutons de droite de Roblox ; « 1 234 567,00 € » tient (texte réduit).
-4. Planche du Réveil, prochain achat, message, cartes de l'histoire et du Guide : sous la bande, sans chevauchement, à 80 / 100 / 120 % de Taille de l'interface.
-5. Construire verrouillé (cadenas, raison à la pression) puis déverrouillé après le carnet (rebond + pastille) ; Carte ouvre Ma station sur Guide ; Cadeaux garde sa pastille.
-6. Mobile (téléphone paysage) : colonne et joystick, Paramètres dans la barre de Roblox, étiquette lisible.
-7. Fête : contour doré de la plaque d'argent ; pièces volantes qui arrivent sur la pièce de laiton ; réputation qui monte : la barre avance ; niveau 0 : plaque cachée.
-8. Réduire les mouvements : pas d'animation.
+1. PC 1080p : Paramètres collé à droite des boutons de Roblox, même taille, même ligne, **plus coupé en haut**, étiquette dessous (si l'écart paraît double, `RobloxGap` passe de 12 à 0) ; chat ouvert puis fermé : la colonne commence sous la fenêtre du chat (si `ChatWindowConfiguration` ne donne pas sa taille, l'estimation prudente s'applique : à vérifier).
+2. Colonne : étiquettes sous les médaillons, pastilles de touche R / B / N / J qui ne les touchent pas, médaillons à la bonne taille face aux étiquettes ; fenêtre basse (1734 × 572) : la colonne tient.
+3. PS5 sur la télé à 2-3 m : `TopbarInset` est-il vide (mode zone sûre attendu) ? Lisibilité des chiffres, des étiquettes (18 px) et des cartouches ; Kalam et Merriweather bien chargées ; ★ ☆ affichées.
+4. Plaques : jamais sous les boutons de droite de Roblox ; « 1 234 567,00 € » tient (texte réduit).
+5. Planche du Réveil, prochain achat, message, cartes de l'histoire et du Guide : sous la bande, sans chevauchement, à 80 / 100 / 120 % de Taille de l'interface.
+6. Construire verrouillé (cadenas, raison à la pression) puis déverrouillé après le carnet (rebond + pastille) ; Carte ouvre Ma station sur Guide ; Cadeaux garde sa pastille.
+7. Mobile (téléphone paysage) : colonne et joystick, Paramètres dans la barre de Roblox, étiquette lisible.
+8. Fête : contour doré de la plaque d'argent ; billets volants qui arrivent sur le billet vert ; réputation qui monte : la barre avance ; niveau 0 : plaque cachée.
+9. Réduire les mouvements : pas d'animation.

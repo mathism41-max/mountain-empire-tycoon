@@ -111,15 +111,20 @@ return function(test: TestKit.TestFn)
 		Equal(row.mode, "Safe")
 		Equal(row.settings.x, 64, "Paramètres dans la zone sûre (5 %)")
 		Equal(row.settings.y, 36)
-		Equal(row.settings.w, 54)
+		Equal(row.settings.w, 64)
 		Equal(row.money.x, 640 - (212 + 196 + 140 + 24) / 2, "plaques centrées")
-		Equal(row.money.y, 41, "milieu des plaques = milieu du médaillon")
+		Equal(row.money.y, 46, "milieu des plaques = milieu du médaillon")
 		Equal(row.reputation.x, row.money.x + 212 + 12)
 		Equal(row.level.x, row.reputation.x + 196 + 12)
 		True(row.bandBottom >= row.money.y + 44, "la bande couvre les plaques")
 		True(row.bandBottom >= row.settingsLabel.y + row.settingsLabel.h - 1e-6, "et l'étiquette de Paramètres")
 		Equal(row.overflow, false)
 		True(row.money.x >= row.settingsLabel.x + row.settingsLabel.w, "jamais sur l'étiquette de Paramètres")
+		True(
+			row.settingsLabel.y >= row.settings.y + row.settings.h,
+			"étiquette SOUS le médaillon (Play du 2026-12-09)"
+		)
+		Near(Rules.ColumnTop(row, 1.5, 400), row.bandBottom + 18, 1e-6, "console : pas de chat à éviter")
 		-- Barre de hauteur nulle (console) : même résultat que sans barre.
 		Equal(Rules.TopRow(1920, 1080, 1.5, { x = 0, y = 0, w = 1920, h = 0 }).mode, "Safe")
 	end)
@@ -135,6 +140,14 @@ return function(test: TestKit.TestFn)
 		Near(row.settings.x * s, 200 + 12, 1e-6, "juste après la zone des boutons de Roblox")
 		Near(row.settings.w * s, 44, 1e-6, "même taille que les boutons de Roblox")
 		Near((row.settings.y + row.settings.h / 2) * s, 29, 1e-6, "même ligne (milieu de la barre)")
+		True(row.settings.y * s >= 4 - 1e-6, "jamais coupé en haut de l'écran (Play du 2026-12-09)")
+		True(row.settingsLabel.y >= row.settings.y + row.settings.h, "étiquette sous le médaillon")
+		Near(Rules.ColumnTop(row, s, 400), 400 / s + 12, 1e-6, "colonne sous la fenêtre du chat")
+		Near(Rules.ColumnTop(row, s, nil), row.bandBottom + 18, 1e-6, "chat absent : sous la bande")
+		True(
+			Rules.TopRow(1920, 1080, s, { x = 200, y = 0, w = 1500, h = 30 }).settings.y * s >= 4 - 1e-6,
+			"barre basse"
+		)
 		True(row.money.y >= 4, "plaques jamais collées au bord")
 		True(row.money.x >= row.settings.x + row.settings.w, "plaques à droite de Paramètres")
 		-- Zone libre trop étroite : signalé (à voir en Play), jamais d'erreur.
@@ -155,15 +168,25 @@ return function(test: TestKit.TestFn)
 		Equal(keys[5], "Journal")
 		Equal(Rules.ColumnKeys(true)[1], "Shop")
 		Equal(Rules.ColumnOrder[1], "Shop", "ordre de référence intact (ColumnKeys copie)")
-		local tops = Rules.Column(keys, 100, 720)
-		Equal(tops.Build - tops.Gift, 84, "pas normal")
-		True(tops.Gift >= 100 + 10, "sous la bande du haut")
+		local slot = Rules.SlotHeight(64)
+		Equal(slot, 64 + 7 + 22, "médaillon + écart + étiquette")
+		True(Rules.LabelGapShare >= 0.07, "la pastille de touche (6 % de débord) ne touche pas l'étiquette")
+		local layout = Rules.Column(keys, 100, 720)
+		Equal(layout.diameter, 64)
+		Equal(layout.tops.Gift, 100, "commence au haut donné (sous la bande et le chat)")
+		Equal(layout.tops.Build - layout.tops.Gift, slot + 10, "pas normal")
+		Equal(layout.overflow, false)
 		local low = Rules.Column(keys, 100, 600)
-		Equal(low.Build - low.Gift, 70, "écran bas : pas resserré, jamais sous 70")
+		Equal(low.diameter, 56, "écran bas : écart réduit puis diamètre réduit")
+		Equal(low.tops.Build - low.tops.Gift, Rules.SlotHeight(56) + 4)
+		Equal(low.overflow, false)
+		local tiny = Rules.Column(keys, 100, 360)
+		Equal(tiny.diameter, 48, "jamais sous 48 px")
+		Equal(tiny.overflow, true, "signalé, jamais d'erreur")
 		local three = Rules.Column({ "Gift", "Station", "Journal" }, 100, 720)
-		Equal(three.Station - three.Gift, 84, "médaillon caché : la colonne se resserre sans trou")
-		Nil(three.Map)
-		Equal(next(Rules.Column({}, 100, 720)), nil, "aucun médaillon")
+		Equal(three.tops.Station - three.tops.Gift, slot + 10, "médaillon caché : la colonne se resserre sans trou")
+		Nil(three.tops.Map)
+		Equal(next(Rules.Column({}, 100, 720).tops), nil, "aucun médaillon")
 		Equal(Rules.ColumnCenterX(), 64 + 150 / 2, "l'étiquette la plus large tient dans la zone sûre")
 	end)
 
@@ -228,8 +251,8 @@ return function(test: TestKit.TestFn)
 		end
 		Equal(
 			Icons.Get("MoneyCoin").drawn,
-			"BrassCoin",
-			"nouvelle pièce de laiton (provisoire avant l'image de l'Art)"
+			"Banknote",
+			"argent = billet vert (créateur, 2026-12-09), provisoire avant l'image de l'Art"
 		)
 	end)
 end

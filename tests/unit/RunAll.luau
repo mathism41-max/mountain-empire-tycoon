@@ -13,6 +13,7 @@ local EXPECTED_SPECS = {
 	"Beauty.spec",
 	"BuildGeometry.spec",
 	"BuildTray.spec",
+	"Carnet1.spec",
 	"Characters.spec",
 	"Cinematic.spec",
 	"CinematicLoading.spec",

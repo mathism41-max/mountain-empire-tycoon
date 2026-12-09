@@ -282,7 +282,10 @@ function CarnetKit.Plate(
 	}
 end
 
--- ===== Médaillon rond (cuir + anneau de laiton + cœur de papier) avec étiquette =====
+-- ===== Médaillon rond (anneau de laiton + cuir + cœur de papier) avec étiquette dessous =====
+-- Play du 2026-12-09 : l'étiquette chevauchait le bas du médaillon, la pastille de touche la recouvrait, et l'anneau
+-- (UIStroke hors cadre) débordait. Désormais : rien ne dépasse du cadre du bouton sauf les pastilles (6 %), l'étiquette
+-- est SOUS le médaillon (écart CarnetRules.LabelGapShare) et passe devant tout.
 
 export type Medallion = {
 	button: ImageButton,
@@ -291,7 +294,7 @@ export type Medallion = {
 	key: RefonteKit.KeyBadge,
 	name: TextLabel,
 	lock: Frame,
-	ring: UIStroke,
+	ring: Frame, -- disque de laiton (l'anneau visible autour du cuir)
 	art: ImageLabel?, -- médaillon de l'Art (MET_Icon_Medallion), si son id est renseigné
 }
 
@@ -305,16 +308,30 @@ local function setFaded(icon: Frame, faded: number)
 	end
 end
 
--- Taille du médaillon et de son étiquette (proportionnelle : un Paramètres à la taille des boutons de Roblox garde
--- une étiquette à sa mesure). `diameter` : pixels de référence.
-function CarnetKit.SizeMedallion(medallion: Medallion, diameter: number)
-	local k = diameter / Z.Medallion
+local function disc(parent: Instance, name: string, share: number, zIndex: number): Frame
+	local frame = make("Frame", {
+		Name = name,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(share, share),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = zIndex,
+	}, parent) :: Frame
+	Components.corner(frame, 0.5)
+	return frame
+end
+
+-- Taille du médaillon (`diameter`, pixels de référence) et de son étiquette. `labelScale` : 1 dans la colonne (texte au
+-- plancher de 18 même quand le médaillon rétrécit) ; Paramètres à la taille des boutons de Roblox : diamètre / 64.
+function CarnetKit.SizeMedallion(medallion: Medallion, diameter: number, labelScale: number?)
+	local k = labelScale or 1
 	medallion.button.Size = UDim2.fromOffset(diameter, diameter)
 	local name = medallion.name
 	local base = name:GetAttribute("BaseWidth")
 	local width = if typeof(base) == "number" then base else Z.MedallionLabelWidth
 	name.Size = UDim2.fromOffset(math.floor(width * k + 0.5), math.floor(Z.MedallionLabelHeight * k + 0.5))
-	name.Position = UDim2.new(0.5, 0, 1, -math.floor(diameter * CarnetRules.LabelOverlapShare + 0.5))
+	name.Position = UDim2.new(0.5, 0, 1, math.ceil(diameter * CarnetRules.LabelGapShare))
 	local limit = name:FindFirstChildOfClass("UITextSizeConstraint")
 	if limit then
 		limit.MaxTextSize = math.max(Components.MinText, math.floor(CarnetTheme.TextSizes.Label * k + 0.5))
@@ -323,7 +340,7 @@ end
 
 -- `labelText` : étiquette toujours affichée (planche 101) ; nil : aucune. Taille : CarnetKit.SizeMedallion.
 -- Médaillon de l'Art (CarnetTheme.Assets.Medallion renseigné) : image pleine taille, icône à 58 % du diamètre
--- (fiche d'import de l'Art : 55 à 60 %) ; sinon matière provisoire (cuir, anneau de laiton, cœur de papier à 70 %).
+-- (fiche d'import de l'Art : 55 à 60 %) ; sinon matière provisoire : disque de laiton, cuir à 84 %, papier à 60 %.
 function CarnetKit.Medallion(
 	parent: Instance,
 	key: string,
@@ -336,28 +353,18 @@ function CarnetKit.Medallion(
 	local artId = CarnetTheme.Assets.Medallion.image
 	local button = make("ImageButton", {
 		Name = key,
-		AutoButtonColor = true,
+		AutoButtonColor = false,
+		BackgroundTransparency = 1,
 		Image = "",
 		Selectable = false,
 		Size = UDim2.fromOffset(size, size),
 		ZIndex = 2,
 	}, parent) :: ImageButton
 	button:SetAttribute(Components.BlocksPointer, true)
-	local ring: UIStroke
+	local ring = disc(button, "Brass", 1, 2)
 	local art: ImageLabel? = nil
-	local heart = make("Frame", {
-		Name = "Heart",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.7, 0.7),
-		BackgroundTransparency = 1,
-		ZIndex = 2,
-	}, button) :: Frame
+	local heart: Frame
 	if artId ~= "" then
-		button.BackgroundTransparency = 1
-		Components.corner(button, 0.5)
-		ring = Components.stroke(button, K.Brass, 0, "Brass")
-		ring.Enabled = false
 		art = make("ImageLabel", {
 			Name = "Art",
 			BackgroundTransparency = 1,
@@ -366,24 +373,27 @@ function CarnetKit.Medallion(
 			ScaleType = Enum.ScaleType.Fit,
 			ZIndex = 2,
 		}, button) :: ImageLabel
-		heart.Size = UDim2.fromScale(0.58, 0.58)
+		heart = disc(button, "Heart", 0.58, 3)
 	else
-		CarnetKit.Leather(button, size, true, true) -- rayon ≥ moitié : disque ; l'anneau de laiton est son contour
-		ring = Components.stroke(button, K.Brass, CarnetTheme.Strokes.BrassRing, "Brass")
+		ring.BackgroundColor3 = K.Brass
+		ring.BackgroundTransparency = 0
 		gradient(ring, K.BrassLight, K.BrassDark, 45)
+		local leather = disc(button, "Leather", 1 - 2 * CarnetTheme.Strokes.BrassRing, 2)
+		CarnetKit.Leather(leather, size, true, true)
+		heart = disc(button, "Heart", 0.6, 3)
 		CarnetKit.Paper(heart, size, true)
 	end
 	local icon = Icons.Make(heart, iconKey, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(if art then 1 else 0.74, if art then 1 else 0.74),
-		ZIndex = 3,
+		Size = UDim2.fromScale(if art then 1 else 0.78, if art then 1 else 0.78),
+		ZIndex = 4,
 	})
 	-- Pastille (sceau de cire rouge) en haut à droite : nouveauté, cadeau prêt.
 	local dot = Components.label(button, {
 		Name = "Dot",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.9, 0.1),
+		Position = UDim2.fromScale(0.88, 0.12),
 		Size = UDim2.fromScale(0.36, 0.36),
 		BackgroundColor3 = K.RedInk,
 		BackgroundTransparency = 0,
@@ -395,11 +405,11 @@ function CarnetKit.Medallion(
 	}, 18)
 	Components.corner(dot, 0.5)
 	Components.stroke(dot, K.PaperLight, 1, "Seal")
-	-- Glyphe de la touche (manette) ou lettre (clavier) en bas à droite ; rien en tactile.
+	-- Glyphe de la touche (manette) ou lettre (clavier) en bas à droite, au-dessus de l'étiquette ; rien en tactile.
 	local keyBadge = RefonteKit.KeyBadge(button, padKey, letter, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.92, 0.84),
-		Size = UDim2.fromScale(0.4, 0.4),
+		Position = UDim2.fromScale(0.88, 0.88),
+		Size = UDim2.fromScale(0.36, 0.36),
 		BackgroundColor3 = K.LeatherDark,
 		ZIndex = 5,
 	})
@@ -407,7 +417,7 @@ function CarnetKit.Medallion(
 	local lock = Icons.Make(button, "Lock", {
 		Name = "LockBadge",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.1, 0.1),
+		Position = UDim2.fromScale(0.12, 0.12),
 		Size = UDim2.fromScale(0.36, 0.36),
 		BackgroundColor3 = K.PaperLight,
 		BackgroundTransparency = 0,
@@ -416,7 +426,7 @@ function CarnetKit.Medallion(
 	})
 	Components.corner(lock, 0.5)
 	Components.stroke(lock, K.LeatherDark, 1, "Edge")
-	-- Étiquette de papier : toujours visible, chevauche le bas du médaillon (planche 101).
+	-- Étiquette de papier : toujours visible, sous le médaillon, devant tout.
 	local text = labelText or ""
 	local name = Components.label(button, {
 		Name = "Name",
@@ -427,7 +437,7 @@ function CarnetKit.Medallion(
 		TextWrapped = false,
 		Text = text,
 		Visible = text ~= "",
-		ZIndex = 4,
+		ZIndex = 6,
 	}, CarnetTheme.TextSizes.Label)
 	name:SetAttribute("BaseWidth", CarnetRules.LabelWidth(text))
 	CarnetKit.Paper(name, CarnetTheme.Corners.Tab)
@@ -439,6 +449,15 @@ function CarnetKit.Medallion(
 	else
 		Components.stroke(name, K.Leather, 1.5, "PaperEdge")
 	end
+	-- Pression : léger assombrissement du cuir (AutoButtonColor ne voit pas un fond transparent).
+	button.MouseButton1Down:Connect(function()
+		ring.BackgroundTransparency = if art then 1 else 0.25
+	end)
+	local function release()
+		ring.BackgroundTransparency = if art then 1 else 0
+	end
+	button.MouseButton1Up:Connect(release)
+	button.MouseLeave:Connect(release)
 	local medallion: Medallion = {
 		button = button,
 		icon = icon,
@@ -460,7 +479,7 @@ function CarnetKit.SetMedallionState(medallion: Medallion, state: CarnetRules.Me
 	medallion.lock.Visible = locked
 	setFaded(medallion.icon, if locked then 0.55 else 0)
 	medallion.name.TextColor3 = if locked then K.LockedInk else K.Ink
-	medallion.ring.Color = if locked then K.LockedInk else K.Brass
+	medallion.ring.BackgroundColor3 = if locked then K.LockedInk else K.Brass
 	local shine = medallion.ring:FindFirstChildOfClass("UIGradient")
 	if shine then
 		shine.Enabled = not locked
@@ -546,6 +565,62 @@ function CarnetKit.TopbarRect(): CarnetRules.TopbarRect?
 		return nil
 	end
 	return { x = rect.Min.X, y = rect.Min.Y, w = rect.Width, h = rect.Height }
+end
+
+-- ===== Fenêtre du chat de Roblox (Play du 2026-12-09 : la colonne chevauchait le chat en haut à gauche) =====
+
+local function chatWindow(): any
+	local ok, config = pcall(function(): any
+		local service = game:GetService("TextChatService") :: any
+		if service.ChatVersion ~= Enum.ChatVersion.TextChatService then
+			return "Legacy"
+		end
+		return service:FindFirstChildOfClass("ChatWindowConfiguration")
+	end)
+	return if ok then config else nil
+end
+
+-- Bas de la fenêtre du chat (pixels réels depuis le haut de l'écran), nil si le chat est désactivé ou absent.
+-- ChatWindowConfiguration.AbsolutePosition / AbsoluteSize si lisibles (repère sous la barre de Roblox : la marge du haut
+-- est ajoutée si la position est plus haute que la barre) ; sinon estimation prudente (barre + 35 % de l'écran, 300 px
+-- au plus). À vérifier en Play (STYLE_CARNET_EMILE §10).
+function CarnetKit.ChatBottomReal(screenHeight: number): number?
+	local config = chatWindow()
+	if config == nil then
+		return nil
+	end
+	local inset = CarnetKit.TopInset()
+	local estimate = inset + math.min(screenHeight * 0.35, 300)
+	if config == "Legacy" then
+		return estimate
+	end
+	local ok, enabled, position, size = pcall(function(): (any, any, any)
+		return config.Enabled, config.AbsolutePosition, config.AbsoluteSize
+	end)
+	if not ok then
+		return estimate
+	end
+	if enabled == false then
+		return nil
+	end
+	if typeof(position) ~= "Vector2" or typeof(size) ~= "Vector2" or size.Y <= 0 then
+		return estimate
+	end
+	local top = if position.Y < inset then position.Y + inset else position.Y
+	return top + size.Y
+end
+
+-- Rappelle `callback` quand la fenêtre du chat change de place ou de taille (sans effet si illisible).
+function CarnetKit.OnChatChanged(callback: () -> ())
+	local config = chatWindow()
+	if typeof(config) ~= "Instance" then
+		return
+	end
+	for _, property in { "AbsolutePosition", "AbsoluteSize", "Enabled" } do
+		pcall(function()
+			config:GetPropertyChangedSignal(property):Connect(callback)
+		end)
+	end
 end
 
 return table.freeze(CarnetKit)

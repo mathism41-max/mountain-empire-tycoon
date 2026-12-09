@@ -8,7 +8,9 @@
 -- - Paramètres : juste après la zone des boutons de Roblox, même taille et même ligne que ces boutons (barre de Roblox
 --   présente : PC, mobile) ; sans barre (console, ou barre masquée) : médaillon dans la zone sûre télé, en haut à gauche.
 -- - Plaques (argent, réputation, niveau) : centrées, sur la ligne de Paramètres, jamais à gauche de son étiquette.
--- - Colonne gauche : sous la bande du haut, dans la zone sûre ; se resserre sur un écran bas, jamais sous 70 px.
+-- - Colonne gauche : sous la bande du haut ET sous la fenêtre du chat de Roblox (barre présente : PC, mobile), dans la
+--   zone sûre ; étiquette SOUS le médaillon (jamais de chevauchement, Play du 2026-12-09) ; sur un écran bas, l'écart
+--   puis le diamètre se réduisent (64 -> 48 px).
 -- - Barres : réputation = progrès vers la prochaine étoile (seuils de Config/Economy.Reputation.Stars, DEC-068) ;
 --   toutes les étoiles : barre pleine. Niveau = XP / XP du niveau. Valeur absente ou invalide : barre vide.
 
@@ -19,7 +21,6 @@ local Z = CarnetTheme.Sizes
 local REF_W, REF_H = 1280, 720
 local MIN_TOP = 4 -- jamais collé au bord haut de l'écran (px de référence)
 local SETTINGS_LABEL_W = 130 -- « PARAMÈTRES » en 18 px (CarnetRules.LabelWidth), à l'échelle du médaillon
-local COLUMN_BOTTOM_FREE = 120 -- bas gauche libre : ligne du Guide des Neiges, joystick tactile
 
 export type TopbarRect = { x: number, y: number, w: number, h: number } -- GuiService.TopbarInset, pixels réels
 
@@ -42,8 +43,9 @@ export type MedallionState = "Normal" | "Locked" | "Hidden"
 
 local CarnetRules = {}
 
--- Part du diamètre d'un médaillon recouverte par le haut de son étiquette (planche 101 : l'étiquette chevauche le bas).
-CarnetRules.LabelOverlapShare = 0.15
+-- Écart entre le bas d'un médaillon et le haut de son étiquette, en part du diamètre (la pastille de touche, en bas à
+-- droite, dépasse de 6 % : l'étiquette reste dessous).
+CarnetRules.LabelGapShare = Z.MedallionLabelGap
 
 -- Ordre de la colonne gauche (planche 101). "Shop" devient "Gift" tant que la Boutique n'existe pas (§4.2).
 CarnetRules.ColumnOrder = table.freeze({ "Shop", "Build", "Map", "Station", "Journal" })
@@ -105,10 +107,11 @@ function CarnetRules.TopRow(width: number, height: number, scale: number, topbar
 	if hasBar then
 		local bar = topbar :: TopbarRect
 		mode = "Topbar"
-		local sizeReal = math.min(Z.RobloxButton, num(bar.h) - 4)
+		-- Même taille que les boutons de Roblox, centré dans la barre, jamais à moins de 4 px réels du haut.
+		local sizeReal = math.max(16, math.min(Z.RobloxButton, num(bar.h) - 8))
 		settings = {
 			x = (num(bar.x) + Z.RobloxGap) / s,
-			y = (num(bar.y) + (num(bar.h) - sizeReal) / 2) / s,
+			y = math.max(num(bar.y) + 4, num(bar.y) + (num(bar.h) - sizeReal) / 2) / s,
 			w = sizeReal / s,
 			h = sizeReal / s,
 		}
@@ -121,7 +124,7 @@ function CarnetRules.TopRow(width: number, height: number, scale: number, topbar
 	local labelW = SETTINGS_LABEL_W * k
 	local settingsLabel = {
 		x = math.max(MIN_TOP, settings.x + settings.w / 2 - labelW / 2),
-		y = settings.y + settings.h - settings.h * CarnetRules.LabelOverlapShare,
+		y = settings.y + settings.h * (1 + CarnetRules.LabelGapShare),
 		w = labelW,
 		h = Z.MedallionLabelHeight * k,
 	}
@@ -167,22 +170,49 @@ function CarnetRules.MedallionState(key: string, hasHandler: boolean, phase: str
 	return "Normal"
 end
 
--- Haut de chaque médaillon visible (clés dans l'ordre), sous `bandBottom`, pour une hauteur de référence `refHeight`.
--- Le pas se resserre (84 -> 70 px) si la colonne ne tient pas au-dessus du bas gauche réservé.
-function CarnetRules.Column(keys: { string }, bandBottom: number, refHeight: number): { [string]: number }
+-- Haut de la colonne (pixels de référence) : sous la bande du haut et, s'il est donné, sous le bas de la fenêtre du chat
+-- de Roblox (`chatBottomReal`, pixels réels depuis le haut de l'écran ; ignoré sans barre de Roblox : console).
+function CarnetRules.ColumnTop(row: TopRow, scale: number, chatBottomReal: number?): number
+	local s = if finite(scale) and scale > 0 then scale else 1
+	local top = row.bandBottom + Z.BandGap + 8
+	if row.mode == "Topbar" and finite(chatBottomReal) and (chatBottomReal :: number) > 0 then
+		top = math.max(top, (chatBottomReal :: number) / s + Z.ChatGap)
+	end
+	return top
+end
+
+-- Hauteur d'une case de la colonne (médaillon + écart + étiquette) pour un diamètre `d`.
+function CarnetRules.SlotHeight(d: number): number
+	return d + math.ceil(d * CarnetRules.LabelGapShare) + Z.MedallionLabelHeight
+end
+
+export type ColumnLayout = { tops: { [string]: number }, diameter: number, overflow: boolean }
+
+-- Colonne de médaillons visibles (clés dans l'ordre) à partir de `top`, pour une hauteur de référence `refHeight`.
+-- Trop haute : l'écart se réduit (10 -> 4), puis le diamètre (64 -> 48) ; si elle ne tient toujours pas : overflow.
+function CarnetRules.Column(keys: { string }, top: number, refHeight: number): ColumnLayout
 	local tops: { [string]: number } = {}
 	local count = #keys
+	local d = Z.Medallion
 	if count == 0 then
-		return tops
+		return { tops = tops, diameter = d, overflow = false }
 	end
-	local first = num(bandBottom) + Z.BandGap + 8
-	local limit = math.max(num(refHeight), REF_H * 0.5) - Z.SafeY - COLUMN_BOTTOM_FREE
-	local fit = math.floor((limit - first) / count)
-	local step = math.clamp(fit, Z.ColumnStepMin, Z.ColumnStep)
+	local first = num(top)
+	local avail = math.max(num(refHeight), REF_H * 0.5) - Z.SafeY - Z.ColumnBottomFree - first
+	local gaps = math.max(count - 1, 1)
+	local spacing = Z.ColumnSpacing
+	if count * CarnetRules.SlotHeight(d) + (count - 1) * spacing > avail then
+		spacing = math.max(Z.ColumnSpacingMin, math.floor((avail - count * CarnetRules.SlotHeight(d)) / gaps))
+	end
+	while d > Z.MedallionMin and count * CarnetRules.SlotHeight(d) + (count - 1) * spacing > avail do
+		d -= 2
+	end
+	local step = CarnetRules.SlotHeight(d) + spacing
 	for index, key in keys do
 		tops[key] = first + (index - 1) * step
 	end
-	return tops
+	local bottom = first + count * CarnetRules.SlotHeight(d) + (count - 1) * spacing
+	return { tops = tops, diameter = d, overflow = bottom > first + avail }
 end
 
 -- Centre horizontal de la colonne : l'étiquette la plus large tient dans la zone sûre.
