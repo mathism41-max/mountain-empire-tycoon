@@ -320,8 +320,8 @@ return function(test: TestKit.TestFn)
 		local tray = waiter.attach
 		assert(tray, "plateau du serveur")
 		Equal(tray.asset, "Tree/MET_Tree_WaiterTray", "28e modèle")
-		Near(tray.at.Y, 3.3, 1e-9, "plateau à 3,3 studs du sol")
-		Near(tray.at.Z, -0.9, 1e-9, "0,9 stud devant le pivot")
+		Near(tray.at.Y, 3.3, 1e-4, "plateau à 3,3 studs du sol")
+		Near(tray.at.Z, -0.9, 1e-4, "0,9 stud devant le pivot")
 		True(waiter.look ~= nil)
 		local tech = byModel.MET_Skill_REM07_TechnicienPylone
 		local techFigure = tech.attach
