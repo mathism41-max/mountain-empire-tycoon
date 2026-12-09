@@ -553,3 +553,6 @@ Les specs BEAUTE_QUI_RAPPORTE et VILLAGE_NIVEAUX ne sont pas couvertes par ce «
 
 ## DEC-086 — Import du kit dameuse, des accessoires de rue et de leurs textures (2026-12-09, créateur)
 « Oui » du créateur (2026-12-09 06:14 UTC) : import dans le place de test des 12 FBX de `docs/reports/import-groomer-kit-2026-12-09.md`, des 9 FBX de `docs/reports/import-kit-village-props-2026-12-09.md` et de leurs 13 images (atlas des accessoires, enduit, planches de toit, `groom_tracks`).
+
+## DEC-087 — La beauté rapporte et niveaux du village validés (2026-12-09, créateur)
+« Oui au deux » du créateur (2026-12-09 06:15 UTC) : `docs/design/BEAUTE_QUI_RAPPORTE.md` (4 paliers ★ à ★★★★, jusqu à +6 % d acheteurs, les 2 derniers paliers demandent un bâtiment amélioré) et `docs/design/VILLAGE_NIVEAUX.md` (niveaux 2 et 3 du café, du restaurant et des 3 boutiques : 12 plaques, 53 500 €). À coder.
