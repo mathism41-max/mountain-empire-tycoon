@@ -3,7 +3,9 @@
 --
 -- Sources : docs/narrative/QUETES_V2.md §2 à §4 (identifiants, événements, conditions « Disponible quand ») ;
 -- objectifs recalés et palier P4 : docs/design/ECONOMIE_BOUTIQUE_V2.md §4.2 et §4.3 (« — » = 0 = non tirée à ce
--- palier ; QJ24 et QH14 passent en Moyenne ; QJ20 / QH08 / QH11 : 30 / 100 / 200 min). Récompenses par cadence et
+-- palier ; QJ24 et QH14 passent en Moyenne ; QJ20 / QH08 / QH11 : 30 / 100 / 200 min ; v2 du 2026-12-09 : QH06 et
+-- QH12 sous condition « au moins 3 Fêtes en stock » (PartyStock3), QH02 passe en Difficile, objectifs ×3,5, pour garder
+-- 2 quêtes socle de la semaine en Difficile). Récompenses par cadence et
 -- difficulté : Config/EconomyShop.Quests (quêtes du jour sans argent, DEC-090). Ouverture du tableau (25 min) :
 -- QUETES_V2 §2 (proposition). CONTRAT : aucun service ne lit ce module tant que Config/Features.Quests est éteint.
 
@@ -79,17 +81,17 @@ local Quests: QuestsConfig = {
 		q("QJ27", "Daily", "Hard", "PartySkierWelcomed", { 150, 180, 300, 460 }, nil, "PartyStock2"),
 		-- Hebdomadaires (carnet de Marcel), ECONOMIE_BOUTIQUE_V2 §4.3.
 		q("QH01", "Weekly", "Easy", "SkierWelcomed", { 1_800, 2_000, 3_500, 5_500 }, nil, "Base"),
-		q("QH02", "Weekly", "Easy", "ChocolateServed", { 350, 400, 700, 1_100 }, nil, "Base"),
+		q("QH02", "Weekly", "Hard", "ChocolateServed", { 1_200, 1_400, 2_450, 3_850 }, nil, "Base"), -- v2 : Difficile
 		q("QH03", "Weekly", "Easy", "GroomPassDone", { 6, 6, 8, 8 }, nil, "Base"),
 		q("QH04", "Weekly", "Easy", "UpgradeBought", { 8, 10, 12, 12 }, nil, "UpgradesLeft"),
 		q("QH05", "Weekly", "Easy", "CabinChocolate", { 3, 3, 3, 3 }, nil, "Treehouse"),
-		q("QH06", "Weekly", "Medium", "PartyStarted", { 2, 2, 3, 3 }, nil, "Base"),
+		q("QH06", "Weekly", "Medium", "PartyStarted", { 2, 2, 3, 3 }, nil, "PartyStock3"),
 		q("QH07", "Weekly", "Medium", "NightSkierWelcomed", { 450, 500, 850, 1_300 }, nil, "Base"),
 		q("QH08", "Weekly", "Medium", "CustomerCents", nil, 100, "Base"),
 		q("QH09", "Weekly", "Medium", "GuideVisitDone", { 0, 3, 3, 3 }, nil, "Guide"),
 		q("QH10", "Weekly", "Medium", "BreakdownFixed", { 3, 4, 4, 4 }, nil, "Breakdowns"),
 		q("QH11", "Weekly", "Hard", "CustomerCents", nil, 200, "Base"),
-		q("QH12", "Weekly", "Hard", "PartySkierWelcomed", { 225, 270, 450, 700 }, nil, "Base"),
+		q("QH12", "Weekly", "Hard", "PartySkierWelcomed", { 225, 270, 450, 700 }, nil, "PartyStock3"),
 		q("QH13", "Weekly", "Hard", "BigStepBought", { 0, 5, 5, 4 }, nil, "BigStepsLeft"),
 		q("QH14", "Weekly", "Medium", "PerfectGroom", { 0, 4, 5, 6 }, nil, "GroomWidth"),
 		q("QH15", "Weekly", "Hard", "VipSatisfied", { 0, 3, 4, 4 }, nil, "Legends"),

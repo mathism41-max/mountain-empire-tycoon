@@ -62,6 +62,7 @@ local EXPECTED_SPECS = {
 	"SaveV9.spec",
 	"Settings.spec",
 	"SkillVisuals.spec",
+	"Skis.spec", -- DEC-089 point 3, DEC-090 : skis du joueur
 	"Snow.spec",
 	"Spots.spec",
 	"StationCodec.spec",

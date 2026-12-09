@@ -6,7 +6,12 @@
 -- DEC-071 point 3 (2026-12-09, lot U0-A) : PAS de bouton pour courir. Manette et tactile : stick (ou joystick tactile)
 -- poussé au maximum (amplitude >= RunStartMagnitude) ; clavier : déplacement maintenu KeyboardRunDelay s. Course
 -- = marche + 60 % (32). Vitesse ×2 du début : gratuite, activable à volonté tant que l'outil `EarlySpeedUntil` n'est
--- pas débloqué (nil = toujours disponible ; les skis du chapitre 2 ne sont pas encore codés).
+-- pas débloqué (nil = toujours disponible ; DEC-090 : les skis du chapitre 2 ne le retirent pas, il reste à pied hors de
+-- la neige jusqu'à la motoneige).
+-- Lot des skis (DEC-089 point 3, DEC-090, ECONOMIE_BOUTIQUE_V2 §8, SCENE_CH02_SKIS_D_EMILE §4) : bloc `Skis` lu par
+-- Utilities/SkiRules (glisse, mode, plafonds), Services/SkiService (possession, plafond du sol, modèle porté),
+-- Services/MovementService (vitesse sur skis) et Controllers/SkiController (glisse côté client). Bloc `SpeedCheck` :
+-- contrôle serveur de la vitesse réelle du personnage (MovementService, SkiRules.SpeedVerdict).
 -- Lu par Utilities/MovementRules (vitesse effective, course voulue, rampe), Services/MovementService (seul écrivain
 -- de Humanoid.WalkSpeed côté serveur), Controllers/MovementController (intention de course),
 -- Controllers/SpeedController (vitesse ×2 du début) et Controllers/BuildController (repli quand la marche est rendue
@@ -28,8 +33,9 @@ export type MovementConfig = {
 	EarlySpeedUntil: string?, -- outil de déplacement qui retire le ×2 du début (nil : toujours disponible ; "Skis" plus tard)
 	EarlySpeedSendInterval: number, -- écart minimal entre deux demandes EarlySpeedSet du client (seau serveur 4, 2 / s)
 	-- Lot G1 (DEC-089 point 3, ECONOMIE_BOUTIQUE_V2 §8) : skis du joueur, offerts par Marcel à la fin du chapitre 2.
-	-- CONTRAT seulement : aucun code ne lit ce bloc avant le lot des skis (MovementRules, MovementService).
 	Skis: SkisConfig,
+	-- Lot des skis : contrôle serveur de la vitesse réelle (déplacement horizontal mesuré sur une fenêtre).
+	SpeedCheck: SpeedCheckConfig,
 }
 
 export type SkisConfig = {
@@ -39,9 +45,46 @@ export type SkisConfig = {
 	MaxSpeedSteep: number, -- maximum sur piste rouge ou noire (80)
 	CarryWalkSpeed: number, -- montée raide : skis à l'épaule, marche (20)
 	CarryRunSpeed: number, -- montée raide : skis à l'épaule, course (32)
-	-- En attente du créateur (ECONOMIE_BOUTIQUE_V2 §14 point 2) : vrai = la vitesse ×2 du début reste à pied hors des
-	-- pistes (rues du village, intérieurs) après les skis ; faux = les skis retirent le ×2 partout (DEC-071).
+	-- DEC-090 (tranché) : vrai = la vitesse ×2 du début reste à pied hors de la neige (rues du village, intérieurs)
+	-- après les skis ; faux = les skis retirent le ×2 partout (DEC-071).
 	KeepEarlySpeedOnFoot: boolean,
+	-- ===== Lot des skis (réglages de sensation : PROPOSÉS par le Lead, à valider en Play) =====
+	GrantMission: string, -- mission dont la réussite donne les skis (SCENE_CH02_SKIS_D_EMILE §2 : "Ch02M3")
+	MaxSpeedOffPiste: number, -- maximum sur la neige hors des pistes (proposition : croisière, 55)
+	CruiseGrade: number, -- pente (fraction) où la croisière est atteinte (0,15 = début des bleues)
+	SteepGrade: number, -- pente où le maximum de la piste est atteint (0,40 = début des noires)
+	PushAccel: number, -- studs/s² : accélération du joueur qui pousse (pas de patineur)
+	GravityAccel: number, -- studs/s² par unité de pente : la pente accélère
+	Drag: number, -- studs/s² : ralentissement naturel au-dessus de la vitesse visée (replat, virage, plafond plus bas)
+	GlideDecel: number, -- studs/s² : stick relâché, chasse-neige doux jusqu'à l'arrêt
+	BrakeDecel: number, -- studs/s² : stick tiré à l'opposé de la glisse (freinage franc)
+	BrakeDot: number, -- produit scalaire glisse·stick sous lequel on freine (-0,5 : plus de 120° d'écart)
+	PivotSpeed: number, -- studs/s : sous cette vitesse, on pivote d'un coup vers le stick (pas de freinage)
+	TurnRateSlow: number, -- rad/s : virage à basse vitesse
+	TurnRateFast: number, -- rad/s : virage au maximum de la piste
+	CarryGradeOn: number, -- montée plus raide que cette pente (fraction) et lent : skis à l'épaule
+	CarryGradeOff: number, -- on rechausse quand la montée devient plus douce que cette pente (hystérésis)
+	CarryMaxSpeed: number, -- studs/s : on ne passe à l'épaule que sous cette vitesse
+	SnowEnterSeconds: number, -- temps sur la neige avant de chausser (évite le clignotement aux bords)
+	SnowLeaveSeconds: number, -- temps hors neige avant de déchausser
+	ProbeDepth: number, -- studs sous les pieds : profondeur du rayon qui lit le sol
+	WearSendInterval: number, -- s : écart minimal entre deux intentions SkisWear du client
+	ServerSampleSeconds: number, -- s : le serveur relit le sol des joueurs sur skis (plafond de la piste)
+	OwnershipCheckSeconds: number, -- s : le serveur relit la possession (mission réussie au rattrapage du chargement)
+	-- Scène du chapitre 2 (SCENE_CH02_SKIS_D_EMILE §3 et §5), en mètres (World.MetersToStuds) et secondes :
+	PlantedDistanceMeters: number, -- skis plantés à 3 m du joueur
+	PromptSeconds: number, -- invite ignorée : les skis plantés disparaissent après 30 s
+	PromptLeaveMeters: number, -- … ou à 20 m des skis
+	PromptReachMeters: number, -- portée de l'invite « Chausser » (Carré / E / toucher)
+}
+
+export type SpeedCheckConfig = {
+	Enabled: boolean,
+	WindowSeconds: number, -- fenêtre de mesure du déplacement horizontal
+	Tolerance: number, -- marge multiplicative sur la plus haute WalkSpeed écrite par le serveur pendant la fenêtre
+	SlackStuds: number, -- marge fixe par fenêtre (tapis roulant, poussée d'un autre joueur, latence)
+	Strikes: number, -- fenêtres consécutives en excès avant de ramener le personnage
+	TeleportStuds: number, -- saut plus grand en une fenêtre = téléportation du jeu (base remise à zéro, pas de faute)
 }
 
 local Movement: MovementConfig = table.freeze({
@@ -63,7 +106,41 @@ local Movement: MovementConfig = table.freeze({
 		MaxSpeedSteep = 80,
 		CarryWalkSpeed = 20,
 		CarryRunSpeed = 32,
-		KeepEarlySpeedOnFoot = true, -- recommandation de l'économie (§14 point 2), à confirmer par le créateur
+		KeepEarlySpeedOnFoot = true, -- DEC-090
+		GrantMission = "Ch02M3",
+		MaxSpeedOffPiste = 55,
+		CruiseGrade = 0.15,
+		SteepGrade = 0.40,
+		PushAccel = 14,
+		GravityAccel = 60,
+		Drag = 10,
+		GlideDecel = 9,
+		BrakeDecel = 45,
+		BrakeDot = -0.5,
+		PivotSpeed = 6,
+		TurnRateSlow = math.rad(360),
+		TurnRateFast = math.rad(110),
+		CarryGradeOn = 0.30,
+		CarryGradeOff = 0.18,
+		CarryMaxSpeed = 4,
+		SnowEnterSeconds = 0.15,
+		SnowLeaveSeconds = 0.3,
+		ProbeDepth = 6,
+		WearSendInterval = 0.25,
+		ServerSampleSeconds = 0.25,
+		OwnershipCheckSeconds = 5,
+		PlantedDistanceMeters = 3,
+		PromptSeconds = 30,
+		PromptLeaveMeters = 20,
+		PromptReachMeters = 4,
+	}),
+	SpeedCheck = table.freeze({
+		Enabled = true,
+		WindowSeconds = 0.5,
+		Tolerance = 1.35,
+		SlackStuds = 4,
+		Strikes = 3,
+		TeleportStuds = 120,
 	}),
 })
 
@@ -85,6 +162,30 @@ assert(
 		and Movement.Skis.MaxSpeedGentle >= Movement.Skis.CruiseSpeed
 		and Movement.Skis.MaxSpeedSteep >= Movement.Skis.MaxSpeedGentle,
 	"[Config.Movement] skis : plat <= croisière <= maximum vert/bleu <= maximum rouge/noir"
+)
+assert(
+	Movement.Skis.MaxSpeedOffPiste >= Movement.Skis.FlatSpeed
+		and Movement.Skis.MaxSpeedOffPiste <= Movement.Skis.MaxSpeedSteep,
+	"[Config.Movement] skis : hors piste entre le plat et le maximum"
+)
+assert(
+	Movement.Skis.CruiseGrade > 0 and Movement.Skis.SteepGrade > Movement.Skis.CruiseGrade,
+	"[Config.Movement] skis : 0 < pente de croisière < pente du maximum"
+)
+assert(
+	Movement.Skis.CarryGradeOn > Movement.Skis.CarryGradeOff and Movement.Skis.CarryGradeOff > 0,
+	"[Config.Movement] skis : hystérésis de la montée à l'épaule"
+)
+assert(
+	Movement.Skis.BrakeDecel > Movement.Skis.GlideDecel and Movement.Skis.GlideDecel > 0 and Movement.Skis.Drag > 0,
+	"[Config.Movement] skis : freinage > chasse-neige > 0"
+)
+assert(
+	Movement.SpeedCheck.Tolerance >= 1
+		and Movement.SpeedCheck.WindowSeconds > 0
+		and Movement.SpeedCheck.Strikes >= 1
+		and Movement.SpeedCheck.TeleportStuds > Movement.Skis.MaxSpeedSteep * Movement.SpeedCheck.WindowSeconds * 2,
+	"[Config.Movement] contrôle de vitesse : téléportation bien au-delà du maximum sur skis"
 )
 
 return Movement

@@ -213,6 +213,34 @@ return function(test: TestKit.TestFn)
 		end
 	end)
 
+	test("quêtes v2 (ECONOMIE_BOUTIQUE_V2 §4.3) : QH06 / QH12 avec 3 Fêtes en stock, QH02 en Difficile", function()
+		True(Quest.Requirements.PartyStock3 == true, "condition PartyStock3 déclarée")
+		local byId: { [string]: any } = {}
+		for _, def in Quests.Catalog do
+			byId[def.id] = def
+		end
+		Equal(byId.QH06.requires, "PartyStock3")
+		Equal(byId.QH12.requires, "PartyStock3")
+		Equal(byId.QH02.difficulty, "Hard")
+		Equal(byId.QH02.requires, "Base")
+		local targets = byId.QH02.targets
+		Equal(targets[1], 1_200)
+		Equal(targets[2], 1_400)
+		Equal(targets[3], 2_450)
+		Equal(targets[4], 3_850)
+		-- Quêtes socle de la semaine au palier P1 (contrôle D3) : 2 par difficulté.
+		local base: { [string]: number } = {}
+		for _, def in Quests.Catalog do
+			local p1 = if def.targets then def.targets[1] else (def.dynamicMinutes or 0)
+			if def.cadence == "Weekly" and def.requires == "Base" and p1 > 0 then
+				base[def.difficulty] = (base[def.difficulty] or 0) + 1
+			end
+		end
+		Equal(base.Easy, 2)
+		Equal(base.Medium, 2)
+		Equal(base.Hard, 2)
+	end)
+
 	test("visiteurs et skis : primes par rareté, vitesse ×2 à pied gardée (DEC-090)", function()
 		for _, problem in LiveChecks.Legends() do
 			Equal(problem, "Provisional", `problème inattendu : {problem}`)

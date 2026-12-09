@@ -45,7 +45,11 @@ return function(test: TestKit.TestFn)
 			Equal(Movement.RunStartMagnitude, 0.9)
 			Equal(Movement.RunStopMagnitude, 0.8)
 			Equal(Movement.KeyboardRunDelay, 0.6)
-			Equal(Movement.EarlySpeedUntil, nil, "skis du chapitre 2 pas encore codés : toujours disponible")
+			Equal(
+				Movement.EarlySpeedUntil,
+				nil,
+				"DEC-090 : toujours disponible (gardé à pied hors neige jusqu'à la motoneige)"
+			)
 		end
 	)
 

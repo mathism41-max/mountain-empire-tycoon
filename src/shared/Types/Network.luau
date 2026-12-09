@@ -80,6 +80,8 @@ export type RemoteName =
 	| "BuildMove"
 	| "SprintSet"
 	| "EarlySpeedSet"
+	| "SkisWear"
+	| "SkisGift"
 	| "SummitBuy"
 	| "SummitTravel"
 	| "SummitMove"
@@ -493,6 +495,30 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 4, refillPerSecond = 2 }),
 		description = "Client -> serveur : activer ou couper la vitesse ×2 du début (intention ; serveur décide)",
 	},
+	-- Skis du joueur (DEC-089 point 3, DEC-090 ; Services/SkiService) : client -> serveur : (mode: "Foot" | "Skis" |
+	-- "Carry") skis chaussés, à l'épaule en montée raide, ou à pied hors de la neige. INTENTION seulement (schéma
+	-- Utilities/SkiRules.IsValidWearRequest : exactement une chaîne connue) : refusée sans possession (mission
+	-- Config/Movement.Skis.GrantMission réussie, ou don de debug en Studio) -> "Foot". La vitesse n'est jamais lue du
+	-- client : sur skis, WalkSpeed = plafond du sol relu par le SERVEUR (rayon sous le personnage : piste 70 / 80, hors
+	-- piste 55, hors neige 36) ; à l'épaule : marche 20 / course 32 ; à pied : vitesses habituelles (×2 du début gardé,
+	-- DEC-090). Le contrôle de vitesse réelle (MovementService, Config/Movement.SpeedCheck) ramène un personnage plus
+	-- rapide que la WalkSpeed du serveur. Client (Controllers/SkiController) : seulement les changements, au plus un envoi
+	-- toutes les Config/Movement.Skis.WearSendInterval s (4 / s) ; seau 6, 4 / s. Aucune réponse : état lu sur les
+	-- attributs SkisOwned / SkisMode du Player. Aucun effet sur l'économie.
+	SkisWear = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 6, refillPerSecond = 4 }),
+		description = "Client -> serveur : skis chaussés, à l'épaule ou à pied (intention ; vitesse décidée par le serveur)",
+	},
+	-- Serveur -> client : () les skis d'Émile viennent d'être donnés EN JEU (réussite de la mission 2.3) : scène du
+	-- chapitre 2 (skis plantés, invite « Chausser »). Jamais au chargement (possession rattrapée en silence : attribut
+	-- SkisOwned seulement). Affichage seulement.
+	SkisGift = {
+		kind = "RemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> client : skis d'Émile donnés en jeu (scène du chapitre 2), affichage seulement",
+	},
 	-- ===== Grand chalet du sommet (DEC-059, docs/design/GRAND_CHALET.md §7.3 ; Services/SummitService) =====
 	-- Intentions seulement ; schéma : Utilities/SummitRequests (nombre exact d'arguments, Guard). Aucun prix, aucune
 	-- position, aucune distance ne vient du client. Réponse : ActionResult. Pas de Remote pour la découverte (le serveur
@@ -755,6 +781,8 @@ local NAMES = table.freeze({
 	BuildMove = "BuildMove" :: RemoteName,
 	SprintSet = "SprintSet" :: RemoteName,
 	EarlySpeedSet = "EarlySpeedSet" :: RemoteName,
+	SkisWear = "SkisWear" :: RemoteName,
+	SkisGift = "SkisGift" :: RemoteName,
 	SummitBuy = "SummitBuy" :: RemoteName,
 	SummitTravel = "SummitTravel" :: RemoteName,
 	SummitMove = "SummitMove" :: RemoteName,

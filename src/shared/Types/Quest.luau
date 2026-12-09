@@ -60,6 +60,8 @@ export type QuestRequirement =
 	| "UpgradesLeft" -- il reste au moins {n} pastilles achetables
 	| "PartyStock1" -- au moins 1 Fête en stock
 	| "PartyStock2" -- au moins 2 Fêtes en stock
+	| "PartyStock3" -- au moins 3 Fêtes en stock (QH06, QH12 : ECONOMIE_BOUTIQUE_V2 §4.3, la semaine n'a que 2 Fêtes
+	-- garanties par le cadeau du jour ; même lecture que PartyStock1 / 2 : boosts.stock.Party >= n au tirage, lot G5)
 	| "School" -- école OUVERTE (étape 3, ECONOMIE_BOUTIQUE_V2 §4.3 QJ15)
 	| "VillageShop" -- village ouvert et au moins 1 commerce construit
 	| "VillagePadsLeft" -- village ouvert et au moins {n} plaques restantes
@@ -171,6 +173,7 @@ local REQUIREMENTS: { [string]: boolean } = table.freeze({
 	UpgradesLeft = true,
 	PartyStock1 = true,
 	PartyStock2 = true,
+	PartyStock3 = true,
 	School = true,
 	VillageShop = true,
 	VillagePadsLeft = true,
