@@ -8,9 +8,10 @@
 --   bords, obstacles) sur SON horloge.
 -- - Inerte tant que l'attribut Player SnowmobileReady est faux (drapeau Config/Features.Snowmobile éteint, ou motoneige
 --   pas encore débloquée) : SnowmobileSummon ne fait rien, sauf monter derrière un ami dont la motoneige a une place.
--- - Entrées (D6) : SnowmobileSummon (contexte Explore : L2 / H, provisoire) ; pendant une balade, contexte Snowmobile
---   (SnowmobileThrottle R2, SnowmobileBrake L2, SnowmobileSteer stick gauche, SnowmobileExit Rond). Construction
---   bloquée pendant la balade (BuildController.SetBlocked("Snowmobile")).
+-- - Entrées (D6) : SnowmobileSummon (contexte Explore : Rond / H, provisoire, DEC-097 point 24) ; pendant une balade,
+--   contexte Snowmobile (SnowmobileThrottle R2, SnowmobileBrake L2, SnowmobileSteer stick gauche, SnowmobileExit Rond,
+--   SnowmobileSeat Triangle / K : le conducteur ouvre ou ferme sa place passager, DEC-097 point 27). Construction
+--   bloquée pendant la balade (BuildController.SetBlocked("Snowmobile")) ; boules de neige et sac aussi (serveur).
 -- - Copie lissée (comme la dameuse, U0-B) : pour CHAQUE motoneige en route (tag Types/Ride.Tag), le modèle du serveur
 --   est caché localement et une copie rejoint sa pose en douceur (GroomerRules.SmoothPose) ; les avatars du conducteur
 --   et du passager sont reposés LOCALEMENT sur les sièges de la copie à chaque image, juste avant la caméra
@@ -24,6 +25,7 @@
 --   SnowmobileController.RequestSummon(): boolean       -- prendre sa motoneige, ou monter derrière un ami tout proche
 --   SnowmobileController.RequestExit(): boolean
 --   SnowmobileController.SetTouchThrottle(held) / SetTouchBrake(held) -- boutons tactiles maintenus
+--   SnowmobileController.ToggleSeat(): boolean          -- conducteur : ouvre ou ferme sa place passager
 --   SnowmobileController.IsRiding(): boolean
 
 local CollectionService = game:GetService("CollectionService")
@@ -55,6 +57,7 @@ export type Status = {
 	speed: number, -- studs/s (attribut serveur, conducteur seulement)
 	pending: boolean, -- une demande attend sa réponse
 	boardTarget: number, -- UserId d'un ami tout proche dont la motoneige a une place, 0 sinon
+	seatOpen: boolean, -- conducteur : sa place passager est ouverte (attribut SeatOpen de son modèle)
 }
 
 local ATTR = ClientContract.PlayerAttributes
@@ -64,7 +67,8 @@ local PENDING_TIMEOUT = 3
 local STEER_STEP = 0.1
 local BOARD_CHECK = 0.25 -- s entre deux recherches d'une place libre à proximité
 local POSE_BIND = "MET_SnowmobileSmoothPose"
-local RIDE_ACTIONS: { any } = { "SnowmobileThrottle", "SnowmobileBrake", "SnowmobileSteer", "SnowmobileExit" }
+local RIDE_ACTIONS: { any } =
+	{ "SnowmobileThrottle", "SnowmobileBrake", "SnowmobileSteer", "SnowmobileExit", "SnowmobileSeat" }
 
 -- Textes de REPLI (définitifs : UI/Strings.Snowmobile de l'ui-ux, mêmes clés).
 local FALLBACK: { [string]: string } = table.freeze({
@@ -106,6 +110,19 @@ local function state(): string
 	return if typeof(value) == "string" then value else ""
 end
 
+-- Place passager de la motoneige que ce joueur conduit (attribut SeatOpen de son modèle ; ouverte par défaut).
+local function seatOpen(): boolean
+	if state() ~= "Driving" then
+		return true
+	end
+	for _, model in CollectionService:GetTagged(Ride.Tag) do
+		if model:IsA("Model") and model:GetAttribute(SATTR.OwnerUserId) == player.UserId then
+			return model:GetAttribute(SATTR.SeatOpen) ~= false
+		end
+	end
+	return true
+end
+
 function SnowmobileController.GetStatus(): Status
 	local speed = player:GetAttribute(ATTR.SnowmobileSpeed)
 	return {
@@ -114,6 +131,7 @@ function SnowmobileController.GetStatus(): Status
 		speed = if typeof(speed) == "number" then speed else 0,
 		pending = os.clock() < pendingUntil,
 		boardTarget = boardTarget,
+		seatOpen = seatOpen(),
 	}
 end
 
@@ -123,7 +141,7 @@ end
 
 local function publishIfChanged()
 	local s = SnowmobileController.GetStatus()
-	local signature = `{s.ready}|{s.state}|{s.speed}|{s.pending}|{s.boardTarget}`
+	local signature = `{s.ready}|{s.state}|{s.speed}|{s.pending}|{s.boardTarget}|{s.seatOpen}`
 	if signature ~= lastSignature then
 		lastSignature = signature
 		SnowmobileController.StateChanged:Fire()
@@ -340,6 +358,14 @@ function SnowmobileController.RequestExit(): boolean
 	return true
 end
 
+function SnowmobileController.ToggleSeat(): boolean
+	if not riding or state() ~= "Driving" then
+		return false
+	end
+	Net.FireServer(Network.Names.SnowmobileSeat, not seatOpen())
+	return true
+end
+
 function SnowmobileController.SetTouchThrottle(held: boolean)
 	touchThrottle = held == true
 end
@@ -407,6 +433,10 @@ local function onActionResult(payload: unknown)
 	end
 	local result = payload :: ClientContract.ActionResult
 	local action = result.action
+	if action == "SnowmobileSeat" then
+		task.defer(publishIfChanged) -- l'attribut SeatOpen du modèle arrive avec la réponse
+		return
+	end
 	if action == "SnowmobileStart" or action == "SnowmobileBoard" then
 		pendingUntil = 0
 		if not result.ok then
@@ -437,6 +467,12 @@ function SnowmobileController.Start()
 	if exitAction then
 		exitAction.Pressed:Connect(function()
 			SnowmobileController.RequestExit()
+		end)
+	end
+	local seatAction = InputController.GetAction("SnowmobileSeat")
+	if seatAction then
+		seatAction.Pressed:Connect(function()
+			SnowmobileController.ToggleSeat()
 		end)
 	end
 	Net.OnClientEvent(Network.Names.ActionResult, onActionResult)

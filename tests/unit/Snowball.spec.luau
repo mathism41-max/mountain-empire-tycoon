@@ -337,4 +337,43 @@ return function(test: TestKit.TestFn)
 		end
 		True(buildKeepsR1, "Build garde R1")
 	end)
+	-- ===== Relecture QA du 2026-12-09 (DEC-097 point 27) =====
+
+	test("M1 : la tolérance d'origine grandit avec la vitesse (skis), bornée ; vitesse illisible = base", function()
+		Equal(SnowballRules.OriginTolerance(0), Snowball.OriginMaxOffset)
+		local ski = SnowballRules.OriginTolerance(80)
+		Equal(ski, Snowball.OriginMaxOffset + 80 * Snowball.OriginLagSeconds)
+		True(ski >= 80 * 0.1 + Snowball.OriginMaxOffset, "retard de 0,1 s à 80 studs/s couvert")
+		local capped = Snowball.OriginMaxOffset + Snowball.OriginMaxSpeed * Snowball.OriginLagSeconds
+		Equal(SnowballRules.OriginTolerance(1e9), capped, "vitesse annoncée absurde : bornée")
+		Equal(SnowballRules.OriginTolerance(0 / 0), Snowball.OriginMaxOffset)
+		Equal(SnowballRules.OriginTolerance(-50), Snowball.OriginMaxOffset)
+		True(capped <= 40, "jamais une origine lointaine")
+	end)
+
+	test("m1 : réciprocité (« Personne » ne lance pas) ; un lanceur reste touchable 3 s après son tir", function()
+		Equal(SnowballRules.MayThrow(HITS.Everyone), true)
+		Equal(SnowballRules.MayThrow(HITS.Friends), true)
+		Equal(SnowballRules.MayThrow(HITS.Nobody), false)
+		Equal(SnowballRules.MayThrow(99), false, "valeur inconnue : prudent")
+		Equal(SnowballRules.Exposed(nil, 10), false, "jamais tiré")
+		Equal(SnowballRules.Exposed(9, 10), true)
+		Equal(SnowballRules.Exposed(10 - Snowball.ExposedSeconds, 10), false)
+		-- Un joueur occupé (états déclarés) ne lance pas : ZoneBlock du lanceur.
+		True(
+			SnowballRules.ZoneBlock({ busy = BUSY.Dialogue, interior = false, groomer = false, raceRunning = false })
+				~= nil
+		)
+	end)
+
+	test("M4 : zone d'un Model étiqueté = boîte élargie sur les côtés et vers le haut seulement", function()
+		local frame, size = SnowballRules.ZoneBox(CFrame.new(0, 1, 0), Vector3.new(10, 2, 6), 4, 12)
+		Equal(size, Vector3.new(18, 14, 14))
+		Equal(frame.Position, Vector3.new(0, 7, 0))
+		True(SnowballRules.InsideBox(Vector3.new(8, 3, 0), frame, size), "à côté du comptoir")
+		True(SnowballRules.InsideBox(Vector3.new(0, 13, 0), frame, size), "debout dans le chalet")
+		Equal(SnowballRules.InsideBox(Vector3.new(0, -1, 0), frame, size), false, "pas sous le plancher")
+		Equal(SnowballRules.InsideBox(Vector3.new(10, 3, 0), frame, size), false, "au-delà de la marge")
+		True(Snowball.LiftQueueSize.X > 0 and Snowball.LiftQueueSize.Y > 0 and Snowball.LiftQueueSize.Z > 0)
+	end)
 end

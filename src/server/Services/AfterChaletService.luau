@@ -47,6 +47,7 @@ local EconomyAfterChalet = require(Shared.Config.EconomyAfterChalet)
 local LookRules = require(Shared.Utilities.LookRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
+local NoSnowZone = require(Shared.Utilities.NoSnowZone)
 local PadModels = require(Shared.Utilities.PadModels)
 local PadRules = require(Shared.Utilities.PadRules)
 local SummitGeometry = require(Shared.Utilities.SummitGeometry)
@@ -499,6 +500,9 @@ local function buildChalet(session: Session, chalet: number, ac: number)
 				model:SetAttribute("AfterChalet", id)
 				model:SetAttribute("AfterChaletPiece", piece)
 				applyPalette(model, rules)
+				if piece == 1 then
+					NoSnowZone.Mark(model) -- intérieur du chalet (plancher élargi, en hauteur) : sans boules (QA M4)
+				end
 				model.Parent = session.folder
 				view.pieces[piece] = model
 			end

@@ -217,6 +217,30 @@ function SnowballRules.OriginOk(origin: Vector3, rootPosition: Vector3, maxOffse
 	return (origin - rootPosition).Magnitude <= maxOffset
 end
 
+-- Tolérance d'origine (studs) pour un lanceur qui va à `speed` studs/s (QA M1) : OriginMaxOffset, plus le chemin
+-- parcouru pendant OriginLagSeconds à une vitesse bornée à OriginMaxSpeed. Vitesse illisible : tolérance de base.
+function SnowballRules.OriginTolerance(speed: number): number
+	local v = if typeof(speed) == "number" and speed == speed and speed > 0 then speed else 0
+	return Snowball.OriginMaxOffset + math.min(v, Snowball.OriginMaxSpeed) * Snowball.OriginLagSeconds
+end
+
+-- Réciprocité (DEC-097 point 27) : un joueur réglé sur « Personne » ne lance pas non plus de boules.
+function SnowballRules.MayThrow(ownPolicy: number): boolean
+	return ownPolicy == HITS.Everyone or ownPolicy == HITS.Friends
+end
+
+-- Zone sans boules d'un Model étiqueté (QA M4) : sa boîte englobante élargie de `margin` studs sur les côtés (X, Z) et
+-- de `headroom` studs vers le haut seulement. Renvoie (centre, taille).
+function SnowballRules.ZoneBox(cframe: CFrame, size: Vector3, margin: number, headroom: number): (CFrame, Vector3)
+	local grown = Vector3.new(size.X + 2 * margin, size.Y + headroom, size.Z + 2 * margin)
+	return cframe * CFrame.new(0, headroom / 2, 0), grown
+end
+
+-- Lanceur « exposé » (QA m1) : il a tiré il y a moins de ExposedSeconds ; ses états déclarés ne le protègent plus.
+function SnowballRules.Exposed(lastThrowAt: number?, now: number): boolean
+	return lastThrowAt ~= nil and now - lastThrowAt < Snowball.ExposedSeconds
+end
+
 -- Point dans une boîte orientée (pièce étiquetée Config/Snowball.NoSnowTag).
 function SnowballRules.InsideBox(point: Vector3, cframe: CFrame, size: Vector3): boolean
 	local localPoint = cframe:PointToObjectSpace(point)

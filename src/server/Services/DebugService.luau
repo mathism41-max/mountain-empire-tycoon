@@ -85,6 +85,16 @@
 --   D:Invoke("SnowmobileOn", on?, cible?)          -> Studio : dérogation du joueur (drapeau et déblocage ignorés)
 --   D:Invoke("SnowmobileStart" | "SnowmobileExit", cible?) -> par les VRAIES Remotes
 --   D:Invoke("SnowmobileDrive", gâchette, direction, s, cible?) -> intentions par la VRAIE Remote pendant s secondes
+--   D:Invoke("SnowmobileStats", bonus, "Passenger,Climb", cible?) -> QA M3 : données de glisse imposées (bonus 0..0,25 ;
+--                                                    capacités séparées par des virgules) ; bonus nil = celles de
+--                                                    l'objet équipé (collection)
+--   D:Invoke("SnowmobileBoard", conducteur, cible?) -> QA M3 : la cible monte derrière ce conducteur (UserId ou nom),
+--                                                    par la VRAIE Remote SnowmobileBoard
+--   D:Invoke("SnowmobileSeat", ouverte, cible?)    -> le conducteur ouvre ou ferme sa place (VRAIE Remote)
+--   D:Invoke("Snowballs", cible?)                  -> QA m12 : boules de neige (drapeau, dérogation, zone, refus comptés)
+--   D:Invoke("SnowballsOn", on?, cible?)           -> Studio : dérogation du joueur (drapeau Snowballs ignoré)
+--   D:Invoke("RaceSim", on?, cible?)               -> QA M2 : course simulée (RaceService.DebugSetRacing, Studio) :
+--                                                    motoneige rangée, boules bloquées pour tout le serveur
 --   Passage complet (critère 3) : SetSnow 0 ; GroomerStart ; GroomerHold 70 ; attendre ~65 s ; Groomer
 --   (lastRun.completedAfter ≈ 62,7 s pour 316 m ; Snow : tous les tronçons à 100). Garage : 2 étoiles
 --   (Reputation 80 si besoin), Place Groomer x z rot.
@@ -287,6 +297,8 @@ local SkillVisualService = require(script.Parent.SkillVisualService)
 local MovementService = require(script.Parent.MovementService)
 local SkiService = require(script.Parent.SkiService)
 local SnowmobileService = require(script.Parent.SnowmobileService)
+local SnowballService = require(script.Parent.SnowballService)
+local RaceService = require(script.Parent.RaceService)
 local LookRules = require(ReplicatedStorage.Shared.Utilities.LookRules)
 local EconomyRenown = require(ReplicatedStorage.Shared.Config.EconomyRenown)
 local RenownRules = require(ReplicatedStorage.Shared.Utilities.RenownRules)
@@ -386,6 +398,12 @@ COMMANDS.Help = function(): Reply
 			"SnowmobileStart [cible]  (VRAIE Remote)",
 			"SnowmobileDrive <gâchette -1..1> <direction -1..1> <secondes> [cible]  (VRAIE Remote)",
 			"SnowmobileExit [cible]  (VRAIE Remote)",
+			'SnowmobileStats <bonus|nil> <"Passenger,Climb"> [cible]  (Studio : données de glisse imposées)',
+			"SnowmobileBoard <conducteur> [cible]  (VRAIE Remote)",
+			"SnowmobileSeat <true|false> [cible]  (VRAIE Remote)",
+			"Snowballs [cible]",
+			"SnowballsOn [true|false] [cible]  (Studio : drapeau Snowballs ignoré pour ce joueur)",
+			"RaceSim [true|false] [cible]  (Studio : course simulée, égalité et boules bloquées)",
 			"Heritage [cible]",
 			"HeritageRepair <id> [cible]",
 			"HeritageClear <id> [cible]",
@@ -1857,6 +1875,92 @@ COMMANDS.SnowmobileExit = function(target: unknown): Reply
 	end
 	local dispatched, why = Net.DebugDispatch(Network.Names.SnowmobileExit, player)
 	return snowmobileReply(player, dispatched, why)
+end
+
+-- QA M3 : données de glisse imposées (Studio). `bonus` nil : retour à l'objet équipé dans la collection.
+COMMANDS.SnowmobileStats = function(bonus: unknown, abilities: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	if bonus == nil then
+		SnowmobileService.SetRideStats(player, nil)
+		return snowmobileReply(player, true, nil)
+	end
+	if typeof(bonus) ~= "number" then
+		return snowmobileReply(player, false, "bonus : nombre (0,25 = +25 %) ou nil")
+	end
+	local list: { string } = {}
+	if typeof(abilities) == "string" then
+		for name in string.gmatch(abilities, "[^,%s]+") do
+			table.insert(list, name)
+		end
+	end
+	SnowmobileService.SetRideStats(player, { speedBonus = bonus, abilities = list })
+	return snowmobileReply(player, true, nil)
+end
+
+-- QA M3 : la cible monte derrière `driver` par la VRAIE Remote (débit, schéma, amitié : acceptée en Studio).
+COMMANDS.SnowmobileBoard = function(driver: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local driverPlayer = resolvePlayer(driver)
+	if driverPlayer == nil then
+		return noPlayer(driver)
+	end
+	local dispatched, why = Net.DebugDispatch(Network.Names.SnowmobileBoard, player, driverPlayer.UserId)
+	return snowmobileReply(player, dispatched, why)
+end
+
+COMMANDS.SnowmobileSeat = function(open: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local dispatched, why = Net.DebugDispatch(Network.Names.SnowmobileSeat, player, open ~= false)
+	return snowmobileReply(player, dispatched, why)
+end
+
+-- ===== Boules de neige (SnowballService, éteintes tant que Features.Snowballs = false ; QA m12) =====
+
+COMMANDS.Snowballs = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local reply: Reply = SnowballService.GetDebugState(player)
+	reply.ok = true
+	return reply
+end
+
+COMMANDS.SnowballsOn = function(on: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local done = SnowballService.SetDebugOverride(player, on ~= false)
+	local reply: Reply = SnowballService.GetDebugState(player)
+	reply.ok = done
+	reply.error = if done then nil else "Studio seulement"
+	return reply
+end
+
+-- QA M2 : course simulée (Studio) : même chemin que RaceService.BeginRun / EndRun, drapeau Races ignoré.
+COMMANDS.RaceSim = function(on: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local done = RaceService.DebugSetRacing(player, on ~= false)
+	return {
+		ok = done,
+		error = if done then nil else "Studio seulement",
+		racing = RaceService.IsRacing(player),
+		snowmobile = SnowmobileService.GetDebugState(player).racing,
+		snowballBlock = SnowballService.ThrowBlock(player),
+	}
 end
 
 -- ===== Vestiges d'Émile et histoire =====

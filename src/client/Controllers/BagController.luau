@@ -36,8 +36,15 @@ local BagController = {}
 
 local modifierHeld = false
 
+-- Pendant une balade en motoneige, le sac est inactif : L2 et R2 servent à conduire (DEC-097 point 27, QA m11 ; le
+-- serveur refuse aussi BagUse). Le masquage du sac à l'écran est fait par l'ui-ux (GadgetBag / Refonte).
+local function riding(): boolean
+	local value = player:GetAttribute(ATTR.SnowmobileState)
+	return typeof(value) == "string" and value ~= ""
+end
+
 local function isOn(): boolean
-	return player:GetAttribute(ATTR.BagOn) == true
+	return player:GetAttribute(ATTR.BagOn) == true and not riding()
 end
 
 -- Nom affiché d'un objet : Strings.Collection.Items[id] quand l'ui-ux l'aura écrit ; sinon l'identifiant.
@@ -156,6 +163,7 @@ function BagController.Start()
 		refreshContexts()
 		refreshSlots()
 	end)
+	player:GetAttributeChangedSignal(ATTR.SnowmobileState):Connect(refreshContexts)
 	InputController.DeviceChanged:Connect(refreshContexts)
 	Net.OnClientEvent(Network.Names.ServerAnnounce, onAnnounce)
 	refreshContexts()

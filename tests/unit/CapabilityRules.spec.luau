@@ -151,6 +151,7 @@ return function(test: TestKit.TestFn)
 		-- 4. CapabilityRules : API fermée, chaque résultat est une vitesse, une capacité ou l'état de la garde.
 		local api = {
 			RideItemPct = true,
+			RideStatsOf = true, -- QA M3 : données de glisse (vitesse, capacités) de l'objet équipé et possédé
 			RideBonusPct = true,
 			WalkMultiplier = true,
 			AllowedSpeed = true,

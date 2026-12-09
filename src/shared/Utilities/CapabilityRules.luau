@@ -55,6 +55,30 @@ function CapabilityRules.RideItemPct(itemId: string?): number
 	return pct(capability.speedPct)
 end
 
+-- Données de glisse (forme Types/Ride.RideStats) de l'objet ÉQUIPÉ à la place "Ride" de la collection, s'il est
+-- POSSÉDÉ et porte la capacité RideSpeed (QA M3) ; nil sinon. Lu par SnowmobileService au départ d'une balade.
+-- Bonus en fraction (speedPct / 100), capacités du catalogue (perks) ; SnowmobileRules.SanitizeStats borne le tout.
+function CapabilityRules.RideStatsOf(collection: { [string]: any }?): { speedBonus: number, abilities: { string } }?
+	if typeof(collection) ~= "table" then
+		return nil
+	end
+	local equip, owned = collection.equip, collection.owned
+	local id = if typeof(equip) == "table" then equip.Ride else nil
+	if typeof(id) ~= "string" or typeof(owned) ~= "table" or owned[id] ~= true then
+		return nil
+	end
+	local entry = Catalog.ById[id]
+	local capability = if entry and entry.category == "Ride" then entry.capability else nil
+	if capability == nil or capability.kind ~= "RideSpeed" then
+		return nil
+	end
+	local abilities: { string } = {}
+	for _, perk in capability.perks or {} do
+		table.insert(abilities, perk)
+	end
+	return { speedBonus = pct(capability.speedPct) / 100, abilities = abilities }
+end
+
 -- Bonus total (%) de la glisse hors course, plafonné à RideCapPct ; 0 en course.
 function CapabilityRules.RideBonusPct(sources: RideSources, racing: boolean, config: ItemCapabilitiesConfig?): number
 	if racing then

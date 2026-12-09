@@ -458,6 +458,8 @@ local SnowmobileAttributes = table.freeze({
 	PassengerUserId = "PassengerUserId", -- number : passager, 0 si aucun
 	-- boolean : un ami peut monter derrière (capacité Passager de l'objet du conducteur, hors course, place libre)
 	PassengerOpen = "PassengerOpen",
+	-- boolean : le conducteur accepte un passager (DEC-097 point 27 ; SnowmobileSeat). Fausse : place fermée.
+	SeatOpen = "SeatOpen",
 })
 
 export type DataState = "Loading" | "Loaded"
@@ -533,6 +535,7 @@ export type ActionKind =
 	| "SnowmobileStart"
 	| "SnowmobileBoard"
 	| "SnowmobileExit"
+	| "SnowmobileSeat"
 	-- Sac (collection v6, BagService ; refusées "Unavailable" tant que Config/Features.Bag est éteint) :
 	| "BagUse"
 	| "BagAssign"

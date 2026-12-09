@@ -61,6 +61,8 @@ export type ThrowRefusal =
 	| "Minute" -- plus de MaxPerMinute boules sur 60 s
 	| "InFlight" -- MaxInFlightPerPlayer boules déjà en vol
 	| "ServerFull" -- MaxInFlightServer boules en vol sur le serveur
+	| "Riding" -- en motoneige (conducteur ou passager) : pas de boules (DEC-097 point 27)
+	| "Hidden" -- le lanceur est réglé sur « Personne » : il ne lance pas non plus (réciprocité, DEC-097 point 27)
 
 -- Ce qu'une boule a rencontré (décidé par le serveur) :
 -- "Player" : un joueur qui accepte d'être touché par ce lanceur (gerbe sur l'avatar, aucun autre effet) ;

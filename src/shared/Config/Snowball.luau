@@ -16,6 +16,14 @@ export type SnowballConfig = {
 	MaxInFlightServer: number, -- boules en vol sur tout le serveur
 	-- Vérifications de l'intention :
 	OriginMaxOffset: number, -- studs : l'origine annoncée doit être à moins de cette distance du HumanoidRootPart
+	-- QA M1 (2026-12-09) : à ski, la position vue par le serveur suit celle du client avec retard ; la tolérance grandit
+	-- avec la vitesse du personnage : OriginMaxOffset + min(vitesse, OriginMaxSpeed) × OriginLagSeconds.
+	OriginLagSeconds: number,
+	OriginMaxSpeed: number, -- studs/s : vitesse prise en compte au plus (skis : 80)
+	-- QA m1 : un lanceur reste touchable ExposedSeconds après son dernier tir, quels que soient ses états déclarés.
+	ExposedSeconds: number,
+	-- QA m2 : une amitié inconnue (ou « pas ami ») est relue au plus toutes les FriendRecheckSeconds, hors d'un tir.
+	FriendRecheckSeconds: number,
 	MinDirection: number, -- norme minimale du vecteur de direction reçu (avant normalisation)
 	-- Trajet (simulé par le serveur pour décider des touches, rejoué par les clients pour l'affichage) :
 	Gravity: number, -- studs/s² (jouet : bien plus faible que la gravité du monde)
@@ -23,6 +31,14 @@ export type SnowballConfig = {
 	BallRadius: number, -- studs : rayon du lancer de sphère
 	-- Zones sans boules :
 	NoSnowTag: string, -- CollectionService : volumes (BasePart) des intérieurs, comptoirs et files des remontées
+	-- QA M4 : un Model peut aussi porter NoSnowTag (Utilities/NoSnowZone.Mark, posé par les services qui construisent
+	-- ces lieux). Sa zone : boîte NoSnowFrameAttribute / NoSnowSizeAttribute (attributs CFrame / Vector3) si elle est
+	-- posée, sinon sa boîte englobante élargie de NoSnowMargin studs sur les côtés et de NoSnowHeadroom vers le haut.
+	NoSnowFrameAttribute: string,
+	NoSnowSizeAttribute: string,
+	NoSnowMargin: number,
+	NoSnowHeadroom: number,
+	LiftQueueSize: Vector3, -- studs : file d'attente au pied d'une remontée (largeur, hauteur, longueur vers l'aval)
 	StoryCharacterTag: string, -- CollectionService : modèles des personnages de l'histoire (la boule fond)
 	BusySendInterval: number, -- s : au plus un envoi de SnowballBusy par intervalle (client)
 	Gadgets: { [string]: GadgetSpec },
@@ -38,11 +54,20 @@ local Snowball: SnowballConfig = table.freeze({
 	MaxInFlightPerPlayer = 6,
 	MaxInFlightServer = 60,
 	OriginMaxOffset = 6,
+	OriginLagSeconds = 0.3,
+	OriginMaxSpeed = 90,
+	ExposedSeconds = 3,
+	FriendRecheckSeconds = 60,
 	MinDirection = 0.5,
 	Gravity = 40,
 	Samples = 8,
 	BallRadius = 0.6,
 	NoSnowTag = "MET_NoSnowball",
+	NoSnowFrameAttribute = "MET_NoSnowFrame",
+	NoSnowSizeAttribute = "MET_NoSnowSize",
+	NoSnowMargin = 4,
+	NoSnowHeadroom = 12,
+	LiftQueueSize = Vector3.new(30, 16, 36),
 	StoryCharacterTag = "MET_StoryCharacter",
 	BusySendInterval = 0.25,
 	HandGadget = "Snowball",

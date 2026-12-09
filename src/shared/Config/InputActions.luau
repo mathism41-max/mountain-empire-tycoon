@@ -82,12 +82,13 @@
 -- DEC-097 point 12 (motoneige du joueur, Client/Controllers/SnowmobileController ; inactif tant que
 -- Config/Features.Snowmobile est éteint : l'attribut SnowmobileReady reste faux) :
 -- - SnowmobileSummon (contexte Explore) : prendre sa motoneige, ou monter derrière un ami tout proche dont la motoneige
---   a une place (capacité Passager) ; manette L2 (libre en exploration), clavier H (même place en AZERTY et QWERTY).
---   Touches PROVISOIRES (l'ui-ux peut les déplacer : la croix est réservée au sac de 4 places, DEC-097 point 18).
+--   a une place (capacité Passager) ; manette Rond (DEC-097 point 24 : L2 et R2 vont au sac), clavier H (même place
+--   en AZERTY et QWERTY). Touches PROVISOIRES (l'ui-ux peut les déplacer : la croix est réservée au sac, point 18).
 -- - Contexte Snowmobile (priorité 2 200 comme Groomer, Sink ; jamais actif en même temps que la dameuse), activé par
 --   SnowmobileController seulement pendant une balade : SnowmobileThrottle (R2 ; Z / flèche haut), SnowmobileBrake
 --   (L2 ; S / flèche bas : freine puis recule), SnowmobileSteer (stick gauche ; Q / D, flèches gauche / droite),
---   SnowmobileExit (Rond ; X ou Retour arrière). Tactile : boutons de l'ui-ux (repli SnowmobileController.SetTouch*).
+--   SnowmobileExit (Rond ; X ou Retour arrière), SnowmobileSeat (Triangle ; K : le conducteur ouvre ou ferme sa place
+--   passager, DEC-097 point 27). Tactile : boutons de l'ui-ux (repli SnowmobileController.SetTouch*, ToggleSeat).
 -- Collection v6, point 6 (sac, docs/ui/SAC_ET_REVELATION.md §1, mode Hold de UI/GadgetBagRules ; Controllers/
 -- BagController ; inactif tant que Config/Features.Bag est éteint : l'attribut BagOn reste absent) :
 -- - Contexte BagHold (priorité 1 100, sans Sink, inactif au départ ; activé par BagController quand le sac est proposé
@@ -157,6 +158,7 @@ export type ActionName =
 	| "SnowmobileBrake"
 	| "SnowmobileSteer"
 	| "SnowmobileExit"
+	| "SnowmobileSeat"
 	| "BagModifier"
 	| "BagSlot1"
 	| "BagSlot2"
@@ -716,6 +718,15 @@ local InputActions: InputActionsConfig = deepFreeze({
 						{ device = "Gamepad", key = "ButtonB" }, -- Rond
 						{ device = "KeyboardMouse", key = "X" },
 						{ device = "KeyboardMouse", key = "Backspace" },
+					},
+				},
+				{
+					-- DEC-097 point 27 : le conducteur ouvre ou ferme sa place passager (sans effet pour un passager).
+					name = "SnowmobileSeat",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonY" }, -- Triangle
+						{ device = "KeyboardMouse", key = "K" }, -- libre partout (P ouvre les Paramètres)
 					},
 				},
 			},

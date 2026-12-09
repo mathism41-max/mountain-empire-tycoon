@@ -6,7 +6,8 @@
 --
 -- Égalité en course :
 -- - SnowmobileService.SetRacing(player, true) : la motoneige est quittée au départ, aucun bonus de glisse.
--- - SnowballService.SetRaceRunning(true) : compteur du serveur, les lancers sont bloqués pendant une course.
+-- - SnowballService.SetRaceRunning(player, true) : une clé par coureur (QA m3), les lancers sont bloqués pour tout le
+--   serveur pendant une course.
 -- - RaceService.IsRacing(player) : lu par les capacités (Utilities/CapabilityRules, `racing`), aucune en course.
 -- Aucun effet sur l'argent, l'XP ni la réputation : ce service ne requiert aucun service d'économie ni d'XP.
 --
@@ -15,9 +16,12 @@
 --   RaceService.EndRun(player)                -- arrivée ou abandon (sans effet si le joueur ne court pas)
 --   RaceService.IsRacing(player): boolean
 --   RaceService.RacingChanged : Signal<(Player, boolean)>
+--   RaceService.DebugSetRacing(player, on): boolean -- Studio seulement (MET_Debug "RaceSim", QA M2) : même chemin
+--       que BeginRun / EndRun, drapeau Races ignoré (égalité de la motoneige et blocage des boules vérifiables en Play)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local Features = require(Shared.Config.Features)
@@ -35,18 +39,22 @@ function RaceService.IsRacing(player: Player): boolean
 	return racers[player] == true
 end
 
-function RaceService.BeginRun(player: Player): boolean
-	if not Features.Races then
-		return false
-	end
+local function begin(player: Player): boolean
 	if racers[player] then
 		return true
 	end
 	racers[player] = true
 	SnowmobileService.SetRacing(player, true)
-	SnowballService.SetRaceRunning(true)
+	SnowballService.SetRaceRunning(player, true)
 	RaceService.RacingChanged:Fire(player, true)
 	return true
+end
+
+function RaceService.BeginRun(player: Player): boolean
+	if not Features.Races then
+		return false
+	end
+	return begin(player)
 end
 
 function RaceService.EndRun(player: Player)
@@ -55,8 +63,19 @@ function RaceService.EndRun(player: Player)
 	end
 	racers[player] = nil
 	SnowmobileService.SetRacing(player, false)
-	SnowballService.SetRaceRunning(false)
+	SnowballService.SetRaceRunning(player, false)
 	RaceService.RacingChanged:Fire(player, false)
+end
+
+function RaceService.DebugSetRacing(player: Player, on: boolean): boolean
+	if not RunService:IsStudio() then
+		return false
+	end
+	if on then
+		return begin(player)
+	end
+	RaceService.EndRun(player)
+	return true
 end
 
 function RaceService.Init() end

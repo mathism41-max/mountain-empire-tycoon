@@ -7,41 +7,54 @@
 -- Garanties (skill roblox-security-review) :
 -- - Le client n'envoie que des INTENTIONS : SnowballThrow(origin, direction) et SnowballBusy(flags). Jamais un joueur
 --   visé, jamais un objet tenu, jamais un résultat. Net : seau de débit + schéma exact (SnowballRules.IsThrowRequest).
--- - Le serveur vérifie, dans l'ordre : drapeau, profil chargé, déblocage (skis du joueur, attribut SkisOwned de
---   SkiService), personnage présent, origine près du HumanoidRootPart, zone sans boules du lanceur, cadence du lanceur
---   tenu (main 1 / s, lanceurs 1 tir ou 1 rafale / 1,5 s), 40 boules / min, 6 en vol par joueur, 60 par serveur.
---   Chaque refus est silencieux et compté (GetRefusals, MET_Debug).
+-- - Le serveur vérifie, dans l'ordre : drapeau (ou dérogation Studio du joueur), profil chargé, déblocage (skis du
+--   joueur, attribut SkisOwned de SkiService), pas en motoneige ("Riding", DEC-097 point 27), réglage du lanceur
+--   (« Personne » ne lance pas : "Hidden", réciprocité), personnage présent, origine près du HumanoidRootPart
+--   (tolérance qui grandit avec la vitesse, QA M1 : SnowballRules.OriginTolerance), zone sans boules du lanceur
+--   (un joueur occupé ne lance pas), cadence du lanceur tenu (main 1 / s, lanceurs 1 tir ou 1 rafale / 1,5 s),
+--   40 boules / min, 6 en vol par joueur, 60 par serveur. Chaque refus est silencieux et compté (GetRefusals,
+--   MET_Debug "Snowballs").
 -- - Touches décidées par le serveur seul (lancers de sphère le long du trajet simulé) : une boule ne peut toucher qu'un
 --   joueur dont le réglage l'accepte (Tout le monde / Amis seulement / Personne, SettingsService.SnowballHits ; amitié
---   lue une fois par paire à l'arrivée, pcall, inconnue = pas ami) et qui n'est pas lui-même en zone sans boules ; les
---   autres sont TRAVERSÉS (exclus du lancer). Personnages de l'histoire (étiquette Config/Snowball.StoryCharacterTag) :
+--   en cache par paire, lue sous pcall à l'arrivée puis relue hors d'un tir au plus toutes les FriendRecheckSeconds,
+--   inconnue = pas ami ; dans Studio, les joueurs de test sont amis) et qui n'est pas lui-même en zone sans boules ;
+--   les autres sont TRAVERSÉS (exclus du lancer).
+--   Un lanceur reste touchable ExposedSeconds après son dernier tir, quels que soient ses états déclarés (QA m1).
+--   Personnages de l'histoire (étiquette Config/Snowball.StoryCharacterTag) :
 --   la boule fond ("Melt").
 -- - AUCUNE conséquence : ce service ne lit ni n'écrit l'argent, la satisfaction, la recette, l'XP, la sauvegarde, la
 --   vitesse, la position ou la santé de quiconque. Il ne requiert ni EconomyService, ni VisitorService, ni aucun
 --   service d'argent. Seule sortie : la Remote ToClient SnowballFlight (affichage), à tous les clients.
 -- - État en mémoire seulement (cadence, états déclarés, amitiés, lanceur tenu) : rien n'est sauvegardé ; nettoyé au
---   départ du joueur.
+--   départ du joueur, connexions sur l'objet Player comprises (QA m13).
 --
 -- Zones sans boules (§16.5.6) et leur source côté serveur :
---   course en cours (tout le serveur)     -> SetRaceRunning(true / false), appelé par Services/RaceService (BeginRun / EndRun)
+--   course en cours (tout le serveur)     -> SetRaceRunning(clé, true / false), appelé par Services/RaceService
+--                                            (BeginRun / EndRun) ; une clé par course (QA m3)
 --   construction, cinématique, dialogue,  -> SnowballBusy (états du joueur LUI-MÊME ; ne peut que le restreindre)
 --   écran plein
---   intérieurs, comptoirs, files des      -> volumes BasePart étiquetés Config/Snowball.NoSnowTag (à poser dans le place
---   remontées                                ou par les services qui construisent ces lieux ; aucun n'est étiqueté à ce jour)
+--   intérieurs, comptoirs, files des      -> BasePart ou Model étiquetés Config/Snowball.NoSnowTag : guichet
+--   remontées                                (CounterService), pied des remontées (LiftService), chalets d'après
+--                                            (AfterChaletService), par Utilities/NoSnowZone.Mark (QA M4)
+--   motoneige                             -> SnowmobileService.IsRiding (lanceur : "Riding")
 --   dameuse                               -> attribut Player GroomerState ("Boarding" | "Driving") de GroomerService
---   personnages de l'histoire             -> étiquette Config/Snowball.StoryCharacterTag sur leur Model (à poser)
+--   personnages de l'histoire             -> étiquette Config/Snowball.StoryCharacterTag sur leur Model (Léa au
+--                                            guichet : CounterService ; Émile et Marcel n'existent que côté client)
 --
 -- API publique (serveur) :
---   SnowballService.Enabled(): boolean
+--   SnowballService.Enabled(player?): boolean                        -- drapeau (ou dérogation Studio du joueur)
 --   SnowballService.SetEquipped(player, gadgetId: string?): boolean  -- lanceur tenu (session) ; nil = à la main.
 --       L'APPELANT vérifie la possession (collection, lot des coffres) ; ce service ne vérifie que l'identifiant.
---   SnowballService.SetRaceRunning(active: boolean)                  -- course en cours sur le serveur (compteur)
+--   SnowballService.SetRaceRunning(key: any, active: boolean)        -- course `key` en cours sur le serveur
 --   SnowballService.ThrowBlock(player): string?                      -- motif de zone sans boules (diagnostic)
 --   SnowballService.GetRefusals(): { [string]: number }              -- refus comptés par motif (MET_Debug)
+--   SnowballService.GetDebugState(player): { [string]: any }         -- MET_Debug "Snowballs"
+--   SnowballService.SetDebugOverride(player, on): boolean            -- Studio : drapeau ignoré pour ce joueur
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
@@ -55,6 +68,7 @@ local SnowballRules = require(Shared.Utilities.SnowballRules)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local SettingsService = require(script.Parent.SettingsService)
+local SnowmobileService = require(script.Parent.SnowmobileService)
 
 type GadgetSpec = Gadget.GadgetSpec
 type BallOutcome = Gadget.BallOutcome
@@ -64,21 +78,32 @@ type ThrowState = SnowballRules.ThrowState
 
 local ATTR = ClientContract.PlayerAttributes
 local GROOMER_ON_BOARD: { [string]: boolean } = { Boarding = true, Driving = true }
+local IS_STUDIO = RunService:IsStudio()
+
+type Zone = { frame: CFrame, size: Vector3 }
+type FriendEntry = { value: boolean, at: number }
 
 local SnowballService = {}
 
 local states: { [Player]: ThrowState } = {}
 local busyFlags: { [Player]: number } = {}
 local equipped: { [Player]: string } = {}
--- Amitiés connues : friends[a][b.UserId] = true (symétrique) ; absente = pas ami (prudent).
-local friends: { [Player]: { [number]: boolean } } = {}
+-- Amitiés connues, par paire "petit:grand" (symétrique) ; absente ou fausse = pas ami (prudent). `at` : dernière
+-- lecture (une réponse « pas ami » est relue au plus toutes les FriendRecheckSeconds, une erreur n'est pas retenue).
+local friends: { [string]: FriendEntry } = {}
+local friendLookups: { [string]: boolean } = {}
 local serverLanding: { number } = {}
-local raceCount = 0
+local races: { [any]: boolean } = {}
+-- Zones sans boules : pièce (boîte relue en direct) ou Model (boîte calculée à l'apparition de l'étiquette).
 local noSnowParts: { [BasePart]: boolean } = {}
+local noSnowModels: { [Model]: Zone } = {}
 local refusals: { [string]: number } = {}
+local lastThrowAt: { [Player]: number } = {}
+local overrides: { [Player]: boolean } = {} -- Studio seulement
+local playerConnections: { [Player]: { RBXScriptConnection } } = {}
 
-local function enabled(): boolean
-	return Features.Snowballs == true
+local function enabled(player: Player?): boolean
+	return Features.Snowballs == true or (IS_STUDIO and player ~= nil and overrides[player] == true)
 end
 
 local function refuse(reason: ThrowRefusal | string)
@@ -100,18 +125,56 @@ local function inNoSnowVolume(position: Vector3): boolean
 			return true
 		end
 	end
+	for model, zone in noSnowModels do
+		if model.Parent ~= nil and SnowballRules.InsideBox(position, zone.frame, zone.size) then
+			return true
+		end
+	end
 	return false
 end
 
 -- Contexte de zone d'un joueur (lanceur ou cible) : uniquement des données du serveur et ses propres états déclarés.
-local function zoneBlock(player: Player): string?
+-- `ignoreDeclared` : états déclarés ignorés (lanceur qui vient de tirer, QA m1).
+local function zoneBlock(player: Player, ignoreDeclared: boolean?): string?
 	local root = rootOf(player)
 	return SnowballRules.ZoneBlock({
-		busy = busyFlags[player] or 0,
+		busy = if ignoreDeclared then 0 else busyFlags[player] or 0,
 		interior = root ~= nil and inNoSnowVolume(root.Position),
 		groomer = GROOMER_ON_BOARD[tostring(player:GetAttribute(ATTR.GroomerState))] == true,
-		raceRunning = raceCount > 0,
+		raceRunning = next(races) ~= nil,
 	})
+end
+
+local function pairKey(a: Player, b: Player): string
+	return `{math.min(a.UserId, b.UserId)}:{math.max(a.UserId, b.UserId)}`
+end
+
+-- Lit l'amitié de la paire hors du chemin d'un tir (task.spawn, pcall) ; une erreur n'est pas retenue.
+local function lookupFriends(a: Player, b: Player)
+	local key = pairKey(a, b)
+	if friendLookups[key] then
+		return
+	end
+	friendLookups[key] = true
+	task.spawn(function()
+		local ok, result = pcall(a.IsFriendsWith, a, b.UserId)
+		friendLookups[key] = nil
+		if ok and a.Parent ~= nil and b.Parent ~= nil then
+			friends[key] = { value = result == true, at = os.clock() }
+		end
+	end)
+end
+
+-- Amitié connue (QA m2) : inconnue ou « pas ami » ancienne -> nouvelle lecture en arrière-plan, réponse prudente.
+local function areFriends(a: Player, b: Player): boolean
+	if IS_STUDIO then
+		return true -- joueurs de test de Studio : IsFriendsWith n'a pas de sens (comme SnowmobileService)
+	end
+	local entry = friends[pairKey(a, b)]
+	if entry == nil or (not entry.value and os.clock() - entry.at >= Snowball.FriendRecheckSeconds) then
+		lookupFriends(a, b)
+	end
+	return entry ~= nil and entry.value
 end
 
 local function unlocked(player: Player): boolean
@@ -123,7 +186,7 @@ local function gadgetOf(player: Player): GadgetSpec
 end
 
 local function publishState(player: Player)
-	if not enabled() then
+	if not enabled(player) then
 		return
 	end
 	player:SetAttribute(ATTR.SnowballsOn, unlocked(player) and PlayerDataService.GetProfile(player) ~= nil)
@@ -141,21 +204,21 @@ local function pruneServer(now: number)
 end
 
 -- Joueurs que cette boule doit TRAVERSER (réglage, amitié, zone de la cible) : exclus du lancer de sphère.
-local function excludedCharacters(thrower: Player): { Instance }
+local function excludedCharacters(thrower: Player, now: number): { Instance }
 	local excluded: { Instance } = {}
 	local own = thrower.Character
 	if own ~= nil then
 		table.insert(excluded, own)
 	end
-	local known = friends[thrower] or {}
 	for _, target in Players:GetPlayers() do
 		local character = target.Character
 		if target ~= thrower and character ~= nil then
+			local exposed = SnowballRules.Exposed(lastThrowAt[target], now)
 			local canHit = SnowballRules.CanHit(
 				SettingsService.SnowballHits(target),
-				known[target.UserId] == true,
+				areFriends(thrower, target),
 				false,
-				zoneBlock(target) ~= nil
+				zoneBlock(target, exposed) ~= nil
 			)
 			if not canHit then
 				table.insert(excluded, character)
@@ -208,7 +271,7 @@ local function resolveBall(origin: Vector3, velocity: Vector3, spec: GadgetSpec,
 end
 
 local function onThrow(player: Player, rawOrigin: unknown, rawDirection: unknown)
-	if not enabled() then
+	if not enabled(player) then
 		refuse("Disabled")
 		return
 	end
@@ -220,9 +283,18 @@ local function onThrow(player: Player, rawOrigin: unknown, rawDirection: unknown
 		refuse("Locked")
 		return
 	end
+	if SnowmobileService.IsRiding(player) then
+		refuse("Riding")
+		return
+	end
+	if not SnowballRules.MayThrow(SettingsService.SnowballHits(player)) then
+		refuse("Hidden")
+		return
+	end
 	local origin, direction = rawOrigin :: Vector3, rawDirection :: Vector3
 	local root = rootOf(player)
-	if root == nil or not SnowballRules.OriginOk(origin, root.Position, Snowball.OriginMaxOffset) then
+	local tolerance = if root then SnowballRules.OriginTolerance(root.AssemblyLinearVelocity.Magnitude) else 0
+	if root == nil or not SnowballRules.OriginOk(origin, root.Position, tolerance) then
 		refuse("Origin")
 		return
 	end
@@ -245,7 +317,7 @@ local function onThrow(player: Player, rawOrigin: unknown, rawDirection: unknown
 	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = excludedCharacters(player)
+	params.FilterDescendantsInstances = excludedCharacters(player, now)
 	local balls: { FlightBall } = {}
 	local landTimes: { number } = {}
 	for index, unit in SnowballRules.BurstDirections(direction, spec.balls) do
@@ -256,6 +328,7 @@ local function onThrow(player: Player, rawOrigin: unknown, rawDirection: unknown
 		landTimes[index] = now + delay + outcome.time
 	end
 	SnowballRules.Commit(state, spec, now, landTimes)
+	lastThrowAt[player] = now
 	for _, at in landTimes do
 		table.insert(serverLanding, at)
 	end
@@ -273,57 +346,86 @@ local function validateBusy(flags: unknown, ...: unknown): boolean
 end
 
 local function onBusy(player: Player, flags: unknown)
-	if not enabled() then
+	if not enabled(player) then
 		return
 	end
 	busyFlags[player] = flags :: number
 end
 
--- Amitiés lues une fois par paire (appel web sous pcall, hors du chemin d'un tir).
+-- Amitiés lues à l'arrivée (seulement si les boules sont allumées : aucun appel web sinon).
 local function learnFriends(newcomer: Player)
+	if Features.Snowballs ~= true then
+		return
+	end
 	for _, other in Players:GetPlayers() do
 		if other ~= newcomer then
-			task.spawn(function()
-				local ok, result = pcall(newcomer.IsFriendsWith, newcomer, other.UserId)
-				if ok and result == true and newcomer.Parent ~= nil and other.Parent ~= nil then
-					friends[newcomer] = friends[newcomer] or {}
-					friends[other] = friends[other] or {}
-					friends[newcomer][other.UserId] = true
-					friends[other][newcomer.UserId] = true
-				end
-			end)
+			lookupFriends(newcomer, other)
 		end
 	end
 end
 
 local function watchPlayer(player: Player)
+	if playerConnections[player] ~= nil then
+		return
+	end
 	learnFriends(player)
-	player:GetAttributeChangedSignal(ATTR.SkisOwned):Connect(function()
-		publishState(player)
-	end)
+	playerConnections[player] = {
+		player:GetAttributeChangedSignal(ATTR.SkisOwned):Connect(function()
+			publishState(player)
+		end),
+	}
 	if PlayerDataService.GetProfile(player) ~= nil then
 		publishState(player)
 	end
 end
 
 local function forget(player: Player)
+	for _, connection in playerConnections[player] or {} do
+		connection:Disconnect()
+	end
+	playerConnections[player] = nil
 	states[player] = nil
 	busyFlags[player] = nil
 	equipped[player] = nil
-	friends[player] = nil
-	for _, known in friends do
-		known[player.UserId] = nil
+	lastThrowAt[player] = nil
+	overrides[player] = nil
+	races[player] = nil
+	local id = tostring(player.UserId)
+	for key in friends do
+		local low, high = string.match(key, "^(%-?%d+):(%-?%d+)$")
+		if low == id or high == id then
+			friends[key] = nil
+		end
 	end
 end
 
 local function trackVolume(instance: Instance)
 	if instance:IsA("BasePart") then
 		noSnowParts[instance] = true
+	elseif instance:IsA("Model") then
+		local frame = instance:GetAttribute(Snowball.NoSnowFrameAttribute)
+		local size = instance:GetAttribute(Snowball.NoSnowSizeAttribute)
+		if typeof(frame) == "CFrame" and typeof(size) == "Vector3" then
+			noSnowModels[instance] = { frame = frame, size = size }
+		else
+			local box, extent = instance:GetBoundingBox()
+			local zoneFrame, zoneSize =
+				SnowballRules.ZoneBox(box, extent, Snowball.NoSnowMargin, Snowball.NoSnowHeadroom)
+			noSnowModels[instance] = { frame = zoneFrame, size = zoneSize }
+		end
 	end
 end
 
-function SnowballService.Enabled(): boolean
-	return enabled()
+local function untrackVolume(instance: Instance)
+	if instance:IsA("BasePart") then
+		noSnowParts[instance] = nil
+	elseif instance:IsA("Model") then
+		noSnowModels[instance] = nil
+	end
+end
+
+function SnowballService.Enabled(player: Player?): boolean
+	return enabled(player)
 end
 
 function SnowballService.SetEquipped(player: Player, gadgetId: string?): boolean
@@ -335,8 +437,13 @@ function SnowballService.SetEquipped(player: Player, gadgetId: string?): boolean
 	return true
 end
 
-function SnowballService.SetRaceRunning(active: boolean)
-	raceCount = math.max(0, raceCount + (if active then 1 else -1))
+-- Course `key` en cours (QA m3 : une clé par course, plus de compteur ; RaceService passe le coureur, et la clé d'un
+-- joueur parti est retirée ici aussi : une course mal terminée ne bloque pas le serveur jusqu'au redémarrage).
+function SnowballService.SetRaceRunning(key: any, active: boolean)
+	if key == nil then
+		return
+	end
+	races[key] = if active then true else nil
 end
 
 function SnowballService.ThrowBlock(player: Player): string?
@@ -347,21 +454,58 @@ function SnowballService.GetRefusals(): { [string]: number }
 	return table.clone(refusals)
 end
 
+local function countKeys(map: { [any]: any }): number
+	local n = 0
+	for _ in map do
+		n += 1
+	end
+	return n
+end
+
+function SnowballService.GetDebugState(player: Player): { [string]: any }
+	return {
+		flag = Features.Snowballs,
+		override = overrides[player] == true,
+		enabled = enabled(player),
+		snowballsOn = player:GetAttribute(ATTR.SnowballsOn),
+		gadget = gadgetOf(player).id,
+		throwBlock = zoneBlock(player),
+		riding = SnowmobileService.IsRiding(player),
+		mayThrow = SnowballRules.MayThrow(SettingsService.SnowballHits(player)),
+		busyFlags = busyFlags[player] or 0,
+		noSnowZones = countKeys(noSnowParts) + countKeys(noSnowModels),
+		racesRunning = countKeys(races),
+		refusals = table.clone(refusals),
+	}
+end
+
+-- Studio seulement : drapeau ignoré pour ce joueur (Play avant d'allumer Config/Features.Snowballs, QA m12).
+function SnowballService.SetDebugOverride(player: Player, on: boolean): boolean
+	if not IS_STUDIO then
+		return false
+	end
+	overrides[player] = if on == true then true else nil
+	if on == true then
+		publishState(player)
+	else
+		player:SetAttribute(ATTR.SnowballsOn, nil)
+		player:SetAttribute(ATTR.SnowballGadget, nil)
+	end
+	return true
+end
+
 function SnowballService.Init() end
 
 function SnowballService.Start()
-	-- Les Remotes sont toujours écoutées (sinon les envois d'un client s'accumuleraient) ; éteint, tout est ignoré.
+	-- Les Remotes sont toujours écoutées (sinon les envois d'un client s'accumuleraient) ; éteint, tout est ignoré
+	-- (en Studio, la suite reste branchée pour la dérogation SnowballsOn de MET_Debug).
 	Net.OnServerEvent(Network.Names.SnowballThrow, SnowballRules.IsThrowRequest, onThrow)
 	Net.OnServerEvent(Network.Names.SnowballBusy, validateBusy, onBusy)
-	if not enabled() then
+	if not enabled() and not IS_STUDIO then
 		return
 	end
 	CollectionService:GetInstanceAddedSignal(Snowball.NoSnowTag):Connect(trackVolume)
-	CollectionService:GetInstanceRemovedSignal(Snowball.NoSnowTag):Connect(function(instance)
-		if instance:IsA("BasePart") then
-			noSnowParts[instance] = nil
-		end
-	end)
+	CollectionService:GetInstanceRemovedSignal(Snowball.NoSnowTag):Connect(untrackVolume)
 	for _, instance in CollectionService:GetTagged(Snowball.NoSnowTag) do
 		trackVolume(instance)
 	end
