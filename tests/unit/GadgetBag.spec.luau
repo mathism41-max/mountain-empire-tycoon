@@ -345,14 +345,14 @@ return function(test: TestKit.TestFn)
 		Equal(Rules.MinGap, 60, "une fois par minute au plus")
 	end)
 
-	test("libellés : Glisse, Objets à utiliser, 13 pages d'album, réglage des boules", function()
+	test("libellés : Glisse, Objets à utiliser, 17 pages d'album (liste v6), réglage des boules", function()
 		local Strings = clientModule("Strings")
 		if Strings == nil then
 			return
 		end
 		Equal(Strings.Collection.Categories.Ride, "Glisse")
 		Equal(Strings.Collection.Categories.Gadget, "Objets à utiliser")
-		Equal(#Shop.AlbumOrder, 13, "13 pages")
+		Equal(#Shop.AlbumOrder, 17, "17 pages (liste v6 : 6 raretés + 11 catégories)")
 		for index, key in Shop.AlbumOrder do
 			local name = Strings.AlbumPageName(key)
 			True(name ~= key and name ~= "", `page {index} ({key}) nommée`)

@@ -26,7 +26,7 @@ local EXPECTED_SPECS = {
 	"CinematicLoading.spec",
 	"CinematicV2.spec",
 	"Collision.spec",
-	"CollectionV5.spec", -- 2026-12-09 : contrats génériques de la collection : catégories Ride et Gadget, album à N pages
+	"CollectionV6.spec", -- 2026-12-09 : catalogue v6 (106 + 4 + 3 objets), capacités, album à 17 pages, tirage, sauvegarde compacte
 	"Construction.spec",
 	"CourbeB.spec", -- 2026-12-09 : branchement de la courbe B (DEC-093), TC-CB-01 à 10, règles pures
 	"Customize.spec",

@@ -51,6 +51,7 @@ export type LimitsConfig = {
 	SchemaMaxChaletItems: number, -- objets intérieurs de la cabane (jeu : Alpha.MaxChaletItems)
 	SchemaMaxStoredDecor: number, -- décorations rangées dans le coffre de la cabane
 	SchemaMaxCosmetics: number, -- objets de collection possédés (alpha : 24)
+	SchemaMaxCatalog: number, -- places de l'ordre figé du catalogue (Config/Catalog.Order, bits de la collection)
 	SchemaMaxApplied: number, -- variantes appliquées à des objets de la station (au plus un par bâtiment)
 	SchemaMaxDiscoveries: number, -- découvertes trouvées (alpha : 12)
 	SchemaMaxChests: number, -- coffres gagnés non ouverts
@@ -130,6 +131,8 @@ local Limits: LimitsConfig = table.freeze({
 	-- Lot G1 (DEC-089, DEC-091) : 64 -> 96 (55 objets de coffre + ≈ 24 exclusifs : visiteurs, courses, chapitres).
 	-- Relèvement seulement : aucune sauvegarde existante n'est tronquée.
 	SchemaMaxCosmetics = 96,
+	-- Liste v6 (DEC-097 point 22, ECONOMIE_BOUTIQUE_V2 §17.12) : 256 places de l'ordre figé = 43 caractères en bits.
+	SchemaMaxCatalog = 256,
 	SchemaMaxApplied = 60, -- = SchemaMaxBuildings
 	SchemaMaxDiscoveries = 32,
 	SchemaMaxChests = 99,
