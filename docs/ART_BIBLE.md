@@ -756,3 +756,33 @@ Liste, ordre et couleurs de départ : `Config/Rarities` (source unique). Ce para
 - **Falaises** : face sculptée vers +Z Roblox, dos plat contre le talus de Terrain (la falaise habille le relief, elle ne le remplace pas, §27).
 - **Réutilisation** : tourner et mettre à l'échelle (0,8 à 1,3) les 9 rochers pour en tirer des dizaines sans nouveau maillage (DEC-084).
 - **Nouvelles clés** : `RockFlat` #8C8C88 (Rock, ombrage plat), `EndGrain` #C99A62 (Wood), `Shrub` #2C4A33 (Grass) (distinct de `Leaf`, plante d'intérieur).
+
+## 50. Skis d'Émile, objets de l'histoire (lot J) et premiers objets Commun du catalogue (DEC-084, DEC-088 à DEC-091, 2026-12-09)
+Statut : **généré, exporté, FBX relus** ; rien d'importé. Images dessinées par les scripts (numpy, `tools/blender/tex_tools.py`), aucune ressource extérieure, aucun texte lisible ni logo (DEC-050).
+
+### 50.1 Skis d'Émile (skis du joueur, base `PlayerSkis`)
+`MET_Skis_Emile` (940 triangles, 1,30 × 0,64 × 5,22 studs) et `MET_Skis_Emile_Pole` (un bâton, 404) ; script `tools/blender/model_skis_emile.py`, fiche `docs/reports/import-skis-emile-2026-12-09.md`, planches `assets/models/skis/skis_emile_*.png`.
+- Contrat de `Utilities/SkiModels` : à plat, spatules vers −Z, pivot au centre de la paire **0,05 stud au-dessus de la semelle** (`FinishImport` avec `groundOffset = -0.05`), toutes pièces silencieuses.
+- Allure (SCENE_CH02 §7) : bois verni miel, spatule relevée de 0,6 stud, bande rouge signal (groupe `Stripe`), fixations à câble (groupe `Binding`), semelle goudronnée, plaque claire sous le ski droit pour la gravure (groupe `Engraving`, SurfaceGui de l'ui-ux).
+- **Règle des skis du catalogue** : un seul modèle ; une apparence = une image 512 × 128 sur la pièce `_SkiTop` (UV dédiées le long du ski) + couleur ou visibilité de `Stripe`. Images : `assets/textures/skis/MET_SkiTop_{Emile,Oak,RedStripe,Fir}.png`.
+- Bâtons : modèle à part (repères `Grip`, `Tip`, `Basket`) pour ne jamais finir à plat sous les pieds.
+
+### 50.2 Objets de l'histoire, lot J (planches 85, 84, 52, 86)
+10 objets `MET_Story_*` (7 215 triangles) : script `tools/blender/model_kit_story.py`, fiche `docs/reports/import-kit-story-2026-12-09.md`, planches `assets/models/kit_story/kit_story_sheet.png`, `kit_story_objets.png` et `kit_story_vs_planches.png` (planche à gauche, rendu sous le même angle à droite).
+
+| Objet | Triangles | Note |
+|---|---|---|
+| `Envelope`, `Letter`, `Journal`, `Map`, `Photo` | 24 à 288 | ≈ 2 fois la taille réelle (objets à ramasser) ; lettre, carte, photo : image entière sur la feuille (UV dédiées) |
+| `LanternBrass` | 1 120 | lanterne-tempête, verre `LampGlass` (transparence 0,45), flamme `Flame` |
+| `OldCabin_1` | 2 432 | cabine verte et crème n° 1, vitres `Glass` (cachées = vestiges), repères `TrackCable`, `HaulCable`, `Door` |
+| `Pulley_Bent`, `Motor_Rusty` | 730, 1 712 | morceaux du vieux télésiège à réparer (matière CorrodedMetal) |
+| `GlowBeacon` | 555 | support de la Lueur (cairn, mât, lentille `Lens`) ; halo `assets/textures/fx/MET_FX_GlowHalo.png` |
+
+- **Papier ancien** : `PaperOld` #E3D3B0 (revers, enveloppe), feuilles à image `LetterPaper`, `MapPaper`, `PhotoPrint` ; cire `Wax` #9E1E22 ; cuir fauve `LeatherTan` #7A4A2A ; laiton `Brass` #B08D57.
+- **Vieille cabine** : bas vert sapin `PaintGreen` #3C6B4E, haut et toit `Cream` #E6DCC3, liserés `Steel` ; le numéro est le seul chiffre modélisé (crème, en relief).
+
+### 50.3 Premiers objets Commun du catalogue (proposition, ids non gelés)
+5 modèles (3 294 triangles) : `MET_Decor_FirSmall_Ribbon` (`FirRibbon`), `MET_Decor_Snowman_Knit` (`SnowmanScarf`), `MET_Acc_BeaniePompom`, `MET_Acc_ScarfStripe` (accessoires rigides, repères `HatAttachment`, `NeckAttachment`), `MET_Decor_FlagCloth_A` (toile à UV dédiées posée sur le mât `MET_Decor_FlagPole_A`) ; script `tools/blender/model_catalog_commun.py`, fiche `docs/reports/import-catalog-commun-2026-12-09.md`.
+- Drapeaux : `assets/textures/catalog/MET_Flag_{Fir,Snowflake,Mountain}.png` (600 × 400). Particules blanches à colorer par le code : `assets/textures/fx/MET_FX_{SnowSpray,SnowPuff,FrostSparkle,FireworkSpark}.png` (128 × 128).
+- Commun = autre couleur ou petit accessoire (§47.3) : banc de bouleau, lanterne basse, volets et auvents, panneaux de bois, guirlandes chaudes sont des recolorations ou des réemplois (table de la fiche).
+- **Nouvelles clés** (finition, table `EXTRA`) : `SkiWood`, `SkiTop`, `SkiSole`, `SkiEngrave`, `PaperOld`, `Wax`, `LetterPaper`, `MapPaper`, `PhotoPrint`, `LeatherTan`, `LampGlass`, `FlagCloth`, `FabricFir`, `Straw` ; `Brass` et `PaintGreen` reprises des lots K et de l'arbre.

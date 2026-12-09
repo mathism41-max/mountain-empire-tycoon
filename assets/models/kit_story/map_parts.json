@@ -1,0 +1,23 @@
+{
+ "name": "MET_Story_Map",
+ "triangles": 115,
+ "parts": {
+  "MET_Story_Map_Anchor": 11,
+  "MET_Story_Map_MapPaper": 52,
+  "MET_Story_Map_PaperOld": 52
+ },
+ "size_studio": [
+  2.39,
+  0.08,
+  1.96
+ ],
+ "markers": {
+  "Snowflake": [
+   0.648,
+   0.06,
+   -0.666
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

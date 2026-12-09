@@ -1,0 +1,23 @@
+{
+ "name": "MET_Story_Letter",
+ "triangles": 35,
+ "parts": {
+  "MET_Story_Letter_Anchor": 11,
+  "MET_Story_Letter_LetterPaper": 12,
+  "MET_Story_Letter_PaperOld": 12
+ },
+ "size_studio": [
+  1.3,
+  0.08,
+  1.75
+ ],
+ "markers": {
+  "Text": [
+   0.0,
+   0.05,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

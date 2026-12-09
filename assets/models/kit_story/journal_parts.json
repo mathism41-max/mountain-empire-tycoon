@@ -1,0 +1,25 @@
+{
+ "name": "MET_Story_Journal",
+ "triangles": 288,
+ "parts": {
+  "MET_Story_Journal_Anchor": 8,
+  "MET_Story_Journal_Brass": 28,
+  "MET_Story_Journal_FabricCream": 12,
+  "MET_Story_Journal_LeatherTan": 180,
+  "MET_Story_Journal_PaperOld": 60
+ },
+ "size_studio": [
+  1.59,
+  0.5,
+  2.27
+ ],
+ "markers": {
+  "Cover": [
+   0.0,
+   0.5,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

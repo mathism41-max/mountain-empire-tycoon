@@ -1,0 +1,112 @@
+{
+ "MET_Story_Envelope": {
+  "tris": 204,
+  "parts": 3,
+  "size": [
+   1.5,
+   0.13,
+   1.0
+  ],
+  "kb": 28,
+  "role": "enveloppe à cachet de cire (planche 85 ; trouvailles d'Émile)"
+ },
+ "MET_Story_Letter": {
+  "tris": 35,
+  "parts": 3,
+  "size": [
+   1.3,
+   0.08,
+   1.75
+  ],
+  "kb": 23,
+  "role": "lettre manuscrite pliée (planche 85 ; lettre d'Émile)"
+ },
+ "MET_Story_Journal": {
+  "tris": 288,
+  "parts": 5,
+  "size": [
+   1.59,
+   0.5,
+   2.27
+  ],
+  "kb": 37,
+  "role": "journal en cuir à sangle (planche 85)"
+ },
+ "MET_Story_Map": {
+  "tris": 115,
+  "parts": 3,
+  "size": [
+   2.39,
+   0.08,
+   1.96
+  ],
+  "kb": 27,
+  "role": "carte ancienne déchirée (planche 85 ; morceaux de carte)"
+ },
+ "MET_Story_Photo": {
+  "tris": 24,
+  "parts": 3,
+  "size": [
+   1.5,
+   0.1,
+   1.05
+  ],
+  "kb": 23,
+  "role": "photo ancienne (planche 85)"
+ },
+ "MET_Story_LanternBrass": {
+  "tris": 1120,
+  "parts": 4,
+  "size": [
+   0.72,
+   1.47,
+   0.72
+  ],
+  "kb": 61,
+  "role": "lanterne-tempête en laiton (planche 85 ; lanterne de Marcel)"
+ },
+ "MET_Story_OldCabin_1": {
+  "tris": 2432,
+  "parts": 8,
+  "size": [
+   8.63,
+   13.55,
+   10.96
+  ],
+  "kb": 95,
+  "role": "vieille cabine n° 1 des années 1960 (planche 84 ; prologue, vestiges)"
+ },
+ "MET_Story_Pulley_Bent": {
+  "tris": 730,
+  "parts": 4,
+  "size": [
+   4.9,
+   4.86,
+   2.57
+  ],
+  "kb": 47,
+  "role": "grande poulie tordue du vieux télésiège (planche 52)"
+ },
+ "MET_Story_Motor_Rusty": {
+  "tris": 1712,
+  "parts": 6,
+  "size": [
+   5.41,
+   2.25,
+   3.8
+  ],
+  "kb": 82,
+  "role": "moteur rouillé d'origine de la gare (planche 52)"
+ },
+ "MET_Story_GlowBeacon": {
+  "tris": 555,
+  "parts": 6,
+  "size": [
+   4.18,
+   6.38,
+   3.8
+  ],
+  "kb": 50,
+  "role": "support de la Lueur au sommet (planche 86) + image du halo"
+ }
+}

@@ -1,0 +1,29 @@
+{
+ "name": "MET_Story_LanternBrass",
+ "triangles": 1120,
+ "parts": {
+  "MET_Story_LanternBrass_Anchor": 8,
+  "MET_Story_LanternBrass_Brass": 904,
+  "MET_Story_LanternBrass_Flame_Light": 48,
+  "MET_Story_LanternBrass_LampGlass": 160
+ },
+ "size_studio": [
+  0.72,
+  1.47,
+  0.72
+ ],
+ "markers": {
+  "Light": [
+   0.0,
+   0.5,
+   0.0
+  ],
+  "Handle": [
+   0.0,
+   1.45,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

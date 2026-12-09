@@ -27,7 +27,7 @@ Statut de chaque planche : **faite** (un modèle du dépôt reprend l'essentiel 
 | 29 | Téléphérique (cabine 40 places) | à faire | — | cabine, chariot, pylône en treillis |
 | 37 | Canon à neige | faite | `MET_Equip_SnowCannon_A` (P2), canon bois `MET_Tree_SnowCannon` | — |
 | 38 | Plan et état des pistes | à faire | — | panneau-plan (carte en SurfaceGui) |
-| 52 | Vieux télésiège d'Émile (3 morceaux) | partielle | siège `MET_Lift_ChairSeat_A`, moteur révisé `MET_Tree_LiftMotor` | poulie rouillée, moteur d'origine (avant réparation) |
+| 52 | Vieux télésiège d'Émile (3 morceaux) | faite | siège `MET_Lift_ChairSeat_A`, moteur révisé `MET_Tree_LiftMotor` ; lot J : `MET_Story_Pulley_Bent`, `MET_Story_Motor_Rusty` (générés, non importés) | — |
 | 66 | Téléski 3 paliers | partielle | gares P1 (≈ palier 2-3) | palier 1 blocs, palier 3 fidèle |
 | 66b, 114 | Tapis roulant 3 paliers | partielle | `MET_School_Carpet_A` (≈ palier 2) | paliers 1 et 3 |
 | 67 | Télésiège 3 paliers | faite | lot H : gares, pylônes et sièges des 3 paliers `MET_KitChair_*` (générés, non importés) | contrat du greybox à ajuster par le Lead (écart des câbles 10, câble des gares à 9,7) |
@@ -110,9 +110,9 @@ Statut de chaque planche : **faite** (un modèle du dépôt reprend l'essentiel 
 | Planche | Objet | Statut | Ce qui existe | Ce qui manque |
 |---|---|---|---|---|
 | 30 | Ruines de la station d'Émile | faite | `MET_Heritage_OldStation` | — |
-| 84 | Vieille cabine verte de 1960 | à faire | — | cabine n° 1 (vestiges) |
-| 85 | Objets de l'histoire | partielle | carnet `MET_Tree_EmileNotebook`, plans `MET_Tree_EmilePlans` | enveloppe à cachet, lettre, journal en cuir, carte et photo anciennes, lanterne en laiton (U4) |
-| 86 | Lueur bleue au sommet | à faire | — | balise de la Lueur (effet + support) |
+| 84 | Vieille cabine verte de 1960 | faite | lot J : `MET_Story_OldCabin_1` (vitres cachables pour les vestiges ; générée, non importée) | rivets et rouille (couleurs unies) |
+| 85 | Objets de l'histoire | faite | carnet `MET_Tree_EmileNotebook`, plans `MET_Tree_EmilePlans` ; lot J : `MET_Story_Envelope`, `_Letter`, `_Journal`, `_Map`, `_Photo`, `_LanternBrass` + 3 images (générés, non importés) | portrait détaillé de la photo (silhouettes seulement) |
+| 86 | Lueur bleue au sommet | partielle | lot J : support `MET_Story_GlowBeacon` + image du halo `MET_FX_GlowHalo.png` | effet (BillboardGui, lumière, pulsation) : code du Lead |
 | 91 | 3 coffres (bois, fer, doré) | faite | lot K : `MET_KitReward_Chest_Pine`, `_Alpine`, `_Summit` (planche) et `_Glow` (coffre de l'aurore, sans planche), ouverture animable (générés, non importés) | — ; **correction** : les 3 coffres de la planche ne sont pas des raretés. Le jeu a **4 genres de coffres** (Pine, Alpine, Summit, Glow = « coffre de l'aurore ») et **7 raretés** (DEC-091 : Commun, Rare, Épique, Légendaire, Mythique, Divin, Limited ; plus de rareté « Aurore »). La rareté tirée se voit à la couleur du lit lumineux du coffre et au cadre de la carte (Art Bible §47), pas par une variante de coffre |
 | 89 | Storyboard | hors modélisation | — | — |
 
@@ -141,7 +141,7 @@ Règles appliquées : DEC-084 (kits réutilisables, **priorité au village**), D
 | 7 | G. Bâtiments du village par le kit | 80 (mairie), 77 (chalets à boutiques), 81 (variantes de maisons) | assemblages du kit n° 1 + pièces nouvelles (clocheton, horloge vierge) | **fait** : 5 bâtiments (5 664 à 9 970 triangles) et 7 pièces nouvelles `MET_KitTown_*`, 43 388 triangles, FBX relus |
 | 8 | H. Télésiège | 67, 27, 05, 06 | U3 : télésièges animés (sièges, pinces, poulies) | **fait** : 12 objets `MET_KitChair_*` (sièges, pylônes, gares aval et amont, 3 paliers chacun), 13 090 triangles (68 à 3 210), FBX relus |
 | 9 | I. Forêt | 135 (tronc couché, buissons enneigés), 54 (rochers au style plat) | pistes plus belles (U3) | **fait** : 20 objets `MET_KitForest_*` (9 rochers, amas, 4 falaises, éperon, tronc, 3 buissons, souche), 4 935 triangles (76 à 948), FBX relus |
-| 10 | J. Objets de l'histoire | 85, 84, 52 (poulie), 86 | U4 (histoire plus présente) | à faire |
+| 10 | J. Objets de l'histoire | 85, 84, 52 (poulie), 86 | U4 (histoire plus présente) | **fait** : 10 objets `MET_Story_*`, 7 215 triangles (24 à 2 432) + 4 images, FBX relus |
 | 11 | K. Coffres, podium | 91, 42 | U5 (MàJ 1 et 2) ; avancé avant H à la demande du Studio Director | **fait** : 4 coffres et 7 objets de podium `MET_KitReward_*`, 12 005 triangles (148 à 2 774), FBX relus |
 | après le lancement | L et suivants | 02, 03, 72, 95 (véhicules), 23 (snowpark), 25 (parking), 26, 29, 113, 67b, 08, 07 (téléphérique, télécabine), 39, 41, 16, 83, 87, 88, 24, 127 (fêtes), 105, 106, 108, 110 (paliers des commerces) | MàJ 3 à 7 | à faire |
 
@@ -158,3 +158,4 @@ Règles appliquées : DEC-084 (kits réutilisables, **priorité au village**), D
 - 2026-12-09 : lots C, D, E faits (générés, exportés, FBX relus ; rien d'importé). Repère `StoreyBase` et toit « Roof » ajoutés à `MET_Village_Shop` et `MET_Village_Resto_1` (ré-import : `docs/reports/import-village-niveaux-reimport-2026-12-09.md`). Suivant : lot F (rue du village).
 - 2026-12-09 : lots F (rue du village, 19 objets) et G (mairie, 2 chalets à boutiques, 2 maisons, 7 pièces nouvelles) faits (générés, exportés, FBX relus ; rien d'importé). Fiches : `docs/reports/import-kit-street-2026-12-09.md`, `docs/reports/import-kit-town-2026-12-09.md`. ~~À retenir pour le lot K : planche 91 (3 coffres) à décliner sur les 8 raretés, dont la 8e « Aurore » (DEC-090).~~ Note périmée, remplacée par DEC-091 (voir ligne suivante). Suivant : lot H (télésiège).
 - 2026-12-09 : **correction (DEC-091)** : 7 raretés (Commun vert, Rare bleu, Épique violet, Légendaire or, Mythique rouge brillant, Divin arc-en-ciel doré, Limited noir caméléon brillant), plus de rareté « Aurore » ; « coffre de l'aurore » = nom du coffre le plus cher (id `Glow`). Lot K fait (4 coffres `Pine`, `Alpine`, `Summit`, `Glow` à ouverture animable, podium, trophées, chronomètre, barrière ; fiche `docs/reports/import-kit-reward-2026-12-09.md`) ; traitement visuel des 7 raretés proposé en Art Bible §47 ; proposition de catalogue des 54 objets de coffre et 4 Limited : `docs/reports/art-catalogue-cosmetiques-2026-12-09.md`.
+- 2026-12-09 : skis d'Émile `MET_Skis_Emile` et bâton (demande du Lead ; base `PlayerSkis`), lot J fait (`docs/reports/import-kit-story-2026-12-09.md`), premiers objets Commun du catalogue (`docs/reports/import-catalog-commun-2026-12-09.md` : 5 modèles, 3 drapeaux, 4 particules, 3 dessus de skis). Suivant : objets Rare du catalogue, puis lots L et suivants.

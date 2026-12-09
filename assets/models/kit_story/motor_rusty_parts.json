@@ -1,0 +1,28 @@
+{
+ "name": "MET_Story_Motor_Rusty",
+ "triangles": 1712,
+ "parts": {
+  "MET_Story_Motor_Rusty_Anchor": 8,
+  "MET_Story_Motor_Rusty_Iron": 640,
+  "MET_Story_Motor_Rusty_Rust": 968,
+  "MET_Story_Motor_Rusty_Snow": 40,
+  "MET_Story_Motor_Rusty_SnowShade": 20,
+  "MET_Story_Motor_Rusty_Steel": 36
+ },
+ "size_studio": [
+  5.41,
+  2.25,
+  3.8
+ ],
+ "markers": {
+  "Fix": [
+   0.0,
+   1.2,
+   1.0
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

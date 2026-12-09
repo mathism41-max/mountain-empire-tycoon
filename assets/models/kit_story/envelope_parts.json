@@ -1,0 +1,23 @@
+{
+ "name": "MET_Story_Envelope",
+ "triangles": 204,
+ "parts": {
+  "MET_Story_Envelope_Anchor": 8,
+  "MET_Story_Envelope_PaperOld": 76,
+  "MET_Story_Envelope_Wax": 120
+ },
+ "size_studio": [
+  1.5,
+  0.13,
+  1.0
+ ],
+ "markers": {
+  "Seal": [
+   0.0,
+   0.121,
+   0.1
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

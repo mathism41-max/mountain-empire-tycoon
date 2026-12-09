@@ -1,0 +1,23 @@
+{
+ "name": "MET_Decor_Snowman_Knit",
+ "triangles": 1538,
+ "parts": {
+  "MET_Decor_Snowman_Knit_Anchor": 8,
+  "MET_Decor_Snowman_Knit_Bark": 44,
+  "MET_Decor_Snowman_Knit_Fabric": 356,
+  "MET_Decor_Snowman_Knit_FabricCream": 336,
+  "MET_Decor_Snowman_Knit_Iron": 180,
+  "MET_Decor_Snowman_Knit_Orange": 14,
+  "MET_Decor_Snowman_Knit_Rope": 28,
+  "MET_Decor_Snowman_Knit_Snow": 536,
+  "MET_Decor_Snowman_Knit_Straw": 36
+ },
+ "size_studio": [
+  5.24,
+  6.37,
+  3.0
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

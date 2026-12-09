@@ -1,0 +1,16 @@
+{
+ "name": "MET_Decor_FlagCloth_A",
+ "triangles": 92,
+ "parts": {
+  "MET_Decor_FlagCloth_A_Anchor": 8,
+  "MET_Decor_FlagCloth_A_FlagCloth": 84
+ },
+ "size_studio": [
+  6.43,
+  22.57,
+  1.79
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}
