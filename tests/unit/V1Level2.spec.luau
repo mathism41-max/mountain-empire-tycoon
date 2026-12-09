@@ -240,13 +240,13 @@ return function(test: TestKit.TestFn)
 			Equal(before.studentsPerMinute, 18)
 			Equal(before.lessonCents, 650)
 			local one = V1Rules.SchoolEnv(withPlates(v1, { "SchoolL2_1" })) :: any
-			Equal(one.studentsPerMinute, 27)
+			Equal(one.studentsPerMinute, 20)
 			Near(one.share, 0.22, 1e-9)
 			Equal(one.lessonCents, 1_000)
 			local two = V1Rules.SchoolEnv(withPlates(v1, SCHOOL_L2)) :: any
-			Equal(two.studentsPerMinute, 36)
+			Equal(two.studentsPerMinute, 22)
 			Near(two.share, 0.25, 1e-9)
-			Equal(two.lessonCents, 1_200)
+			Equal(two.lessonCents, 1_250)
 			-- École pas finie : le niveau 2 (sauvegarde éditée) n'améliore rien.
 			local edited = V1Rules.SchoolEnv(withPlates(withPlates(0, { "School1" }), SCHOOL_L2)) :: any
 			Equal(edited.studentsPerMinute, EconomyAlpha.V1.School.Steps[1].StudentsPerMin)
