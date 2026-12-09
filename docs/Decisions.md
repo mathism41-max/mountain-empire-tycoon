@@ -874,10 +874,11 @@ Le créateur garde 8 objets. Aucun ne sert en course.
 ### DEC-100 : cadres de nom plus rares (créateur, 2026-12-09 17:03 UTC)
 - **Décision.** Les cadres de nom animés n'existent plus qu'en **Mythique, Divin et Limited**. Il n'y en a plus en Rare ni en Légendaire.
 - **Rappel DEC-091.** Un Limited ne sort jamais d'un coffre : le cadre Limited vient d'un événement.
-- **Répartition proposée par le Studio, à confirmer.**
-  - Givré : Mythique.
-  - Aurore : Divin.
-  - Doré : Limited, comme objet de l'événement de Noël.
+- **Répartition choisie par le créateur (17:05 UTC).**
+  - Mythique : couronne de braise et de glace (rouge brillant).
+  - Divin : aurore.
+  - Limited : éclipse noir caméléon. Elle se gagne pendant un événement et ne sort jamais d'un coffre.
+  - Les cadres givré et doré n'existent plus.
 - **Planches.**
   - La planche 197 (cadres de nom) montre les anciennes raretés : ne pas la suivre, elle sera refaite.
   - La planche 198 (canon à neige doré) est validée.
