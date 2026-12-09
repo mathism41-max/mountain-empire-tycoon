@@ -117,6 +117,7 @@ Légende : **h** = heures de travail des agents (toutes personnes confondues). L
 | Refonte de la carte et des emplacements dans `BuildMountain` et la Config | Lead | A |
 | **Pistes en 2 systèmes** (DEC-073) : tracé libre gardé en bas ; **pistes rouges et noires déjà dessinées** plus haut, avec un vrai level design, à débloquer et à améliorer | Economy (spec) puis Lead + Art | D, A, C |
 | **Pistes plus belles** : fin des bords moyens et de l'aspect cubique, bords damés, balises, panneaux, sapins, filets, lumières de nuit, traces, **portique de départ** ; **effets de neige autour des skieurs** | Art + Lead | C, A | Référence de largeur : la piste de la planche 101 (DEC-076).
+| **Portique de départ au bout d'une file d'attente réaliste** (poteaux rouges et cordons), **le client paie au portique** (DEC-078, planche 115) : file et passage des skieurs, encaissement, portique en 3 paliers, retour visuel du paiement | Lead + Art + ui-ux | A, C, B |
 | **Télésièges animés** (sièges qui tournent, pinces, poulies, skieurs assis) et téléski animé | Art (modèles) + Lead (mouvement) | C, A |
 | Niveaux et beauté du télésiège (planche 67) | Art + Lead | C, A |
 | **Éclairage de nuit** et **transition jour/nuit** soignée (coucher de soleil, lumières qui s'allument une à une, ciel) | Lead | A |

@@ -518,3 +518,7 @@ Référence : `assets/references/objets/101_interface-carnet-emile_CHOISIE.jpg` 
 
 ## DEC-077 — Palier 1 « blocs » en couleurs bois (2026-12-09, choix du créateur relayé par le coordinateur)
 Le palier 1 « blocs » des bâtiments et objets est fait de **blocs lisses couleur bois** : bruns unis, avec un peu de gris pierre et de blanc. **Jamais de couleurs vives** (bleu, rouge, jaune). Les planches qui montrent un palier 1 en couleurs vives (64, 68, 70, 71, 104 à 108…) ne servent que pour les formes. Les planches 104 à 108 arrivent avec le prochain lot de références. À reporter dans l'Art Bible par l'art-blender-artist.
+
+## DEC-078 — Portique de départ des pistes avec file d'attente (2026-12-09, choix du créateur relayé par le coordinateur)
+Le portique de départ des pistes (planche 115) se trouve **au bout d'une file d'attente réaliste**, délimitée par des **poteaux rouges reliés par des cordons**. **Le client paie au portique.** Étape pistes du plan (U3) : Art (portique 3 paliers, poteaux et cordons), Lead (file d'attente et passage des skieurs, encaissement au portique), ui-ux (retour visuel du paiement). Le partage entre le guichet d'accueil et le portique reste à préciser avec le créateur (voir le fil Plan Ultra).
+Références série 5 rangées dans `assets/references/objets/` (104 à 115) ; la 112 est le modèle du palier 1 (DEC-077).

@@ -109,3 +109,15 @@ Images faites par le créateur avec ChatGPT (01 à 26, prompt dans `PROMPT_CHATG
 | 93_point-photo.jpg | Point photo (cadre en bois sculpté à guirlande, banc, panneau, appareil sur trépied) | Petits commerces du carnet (point photo). Cadre : **pas de texte de marque en jeu** (DEC-050), montagne ou flocons à la place de « ALPIKA » |
 | 94_nuit-des-aurores.jpg | La nuit des aurores (place du village la nuit, aurores, feux d'artifice, feu de camp, stands, scène) | Fête / « grande nuit » du ch. 7. **Enseignes « SHOES » et « CUSS » à passer en français** |
 | 95_motoneiges-poursuite.jpg | Motoneiges de la poursuite (rouge du joueur, grise de Darmont) | Histoire. **Retirer le losange Darmont de la moto rouge du joueur** (garder seulement le sommet) ; le losange reste sur la grise de Darmont |
+| 101_interface-carnet-emile_CHOISIE.jpg | Interface « Carnet d'Émile » | **Style choisi pour toute l'interface (DEC-076)**. Ignorer les annotations et le nom écrit en haut |
+| 104_location-materiel-3-paliers.jpg | Location de matériel, 3 paliers | Palier 1 en couleurs vives : **formes seulement**, couleurs bois (DEC-077) |
+| 105_bar-apres-ski-3-paliers.jpg | Bar après-ski, 3 paliers | Idem : formes seulement pour le palier 1 |
+| 106_kiosque-crepes-3-paliers.jpg | Kiosque à crêpes, 3 paliers | Idem. **Palier 3 : remplacer les drapeaux français par des fanions de la station** (pas de nom de marque en jeu, DEC-050) |
+| 107_boutique-souvenirs-3-paliers.jpg | Boutique de souvenirs, 3 paliers | Palier 1 : formes seulement |
+| 108_spa-bains-nordiques-3-paliers.jpg | Spa et bains nordiques, 3 paliers | Palier 1 : formes seulement |
+| 110_depart-luge-3-paliers.jpg | Départ de luge, 3 paliers | Palier 1 : formes seulement |
+| 111_canon-a-neige-3-paliers.jpg | Canon à neige, 3 paliers | Palier 1 : formes seulement |
+| 112_telecabine-3-paliers_MODELE-PALIER1.jpg | Télécabine, 3 paliers | **Modèle de référence du palier 1** (blocs lisses, teintes bois, DEC-077) |
+| 113_telepherique-3-paliers.jpg | Téléphérique, 3 paliers | Palier 1 déjà en teintes bois |
+| 114_tapis-roulant-3-paliers.jpg | Tapis roulant débutants, 3 paliers | Palier 1 déjà en teintes bois |
+| 115_portique-depart-pistes-3-paliers.jpg | Portique de départ des pistes, 3 paliers | **Au bout d'une file d'attente réaliste (poteaux rouges et cordons), le client paie au portique (DEC-078)** |
