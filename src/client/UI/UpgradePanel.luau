@@ -22,6 +22,11 @@
 -- explique la ligne choisie à la manette (pièce, régulateur, enchaînement) et la porte « S'ouvre au niveau 16 ».
 -- Le niveau du JOUEUR (attribut Level) est passé à UpgradeRules.CheckStep (portes `playerLevels`). La nuit, l'invite
 -- du garage est retirée : Carré y fait sortir la dameuse (UI/GroomerScreen), le panneau s'ouvre le jour.
+-- Charte « Carnet d'Émile » (DEC-076, STYLE_CARNET_EMILE §7 lot 3, 2026-12-09) : fenêtre CarnetKit.DressWindow (cuir,
+-- page de papier, laiton), lignes en cartouches de papier bordées de cuir, pastilles StepBar palette "Carnet"
+-- (identiques au carrousel de prise en main), textes à l'encre, boutons CarnetKit.ButtonColors : Go = achat possible
+-- (vert clair), Off = pas assez d'argent / verrouillé / complet (papier ombré), Primary = niveau suivant prêt (laiton) ;
+-- le texte dit toujours le prix, « ✔ » ou « 🔒 » et la raison (jamais la couleur seule).
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -34,6 +39,8 @@ local SkillTreeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("Sk
 local StoryRules = require(Shared:WaitForChild("Utilities"):WaitForChild("StoryRules"))
 local UpgradeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("UpgradeRules"))
 
+local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local GroomerSheetRules = require(script.Parent:WaitForChild("GroomerSheetRules"))
@@ -44,9 +51,10 @@ local SpotPads = require(script.Parent:WaitForChild("SpotPads"))
 local StationView = require(script.Parent:WaitForChild("StationView"))
 local StepBar = require(script.Parent:WaitForChild("StepBar"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
-local Theme = require(script.Parent:WaitForChild("Theme"))
 
-local C = Theme.Colors
+local K = CarnetTheme.Colors
+local F = CarnetTheme.Fonts
+local B = CarnetKit.ButtonColors
 local U = Strings.Refonte.Upgrades
 local ATTR = ClientContract.PlayerAttributes
 local BATTR = ClientContract.BuildingAttributes
@@ -165,15 +173,15 @@ local function refreshRush()
 	rushIsReady = state == "Ready"
 	if state == "Active" then
 		rushState.Text = Strings.Fill(U.Rush.Active, { time = time })
-		rushButton.BackgroundColor3 = C.Pine
+		rushButton.BackgroundColor3 = B.Go
 		rushWaitText = U.Rush.Busy
 	elseif state == "Wait" then
 		rushState.Text = Strings.Fill(U.Rush.Wait, { time = time })
-		rushButton.BackgroundColor3 = C.Locked
+		rushButton.BackgroundColor3 = B.Off
 		rushWaitText = Strings.Fill(U.Rush.NotReady, { time = time })
 	else
 		rushState.Text = U.Rush.Ready
-		rushButton.BackgroundColor3 = C.Gold
+		rushButton.BackgroundColor3 = B.Primary
 		rushWaitText = ""
 	end
 	rushButton.AutoButtonColor = rushIsReady
@@ -438,17 +446,17 @@ local function render()
 			})
 			if refusal == "Cap" then
 				row.buy.Text = "✔"
-				row.buy.BackgroundColor3 = C.Locked
+				row.buy.BackgroundColor3 = B.Off
 			elseif refusal == "Locked" then
 				local gate = if view and view.gated then view.gate else nil
 				row.buy.Text = if gate
 					then GroomerSheetRules.GateButton(gate)
 					elseif line.stars and stars < line.stars then "🔒 " .. string.rep("★", line.stars)
 					else "🔒 " .. Strings.Fill(Strings.Refonte.Crew.Level, { level = line.minLevel or 2 })
-				row.buy.BackgroundColor3 = C.Locked
+				row.buy.BackgroundColor3 = B.Off
 			elseif ok and price then
 				row.buy.Text = RefonteView.MoneyShort(price)
-				row.buy.BackgroundColor3 = if cents >= price then C.Pine else C.Locked
+				row.buy.BackgroundColor3 = if cents >= price then B.Go else B.Off
 			end
 		end
 	end
@@ -480,11 +488,11 @@ local function render()
 		if full then
 			levelUp.Text =
 				`{Strings.Fill(U.LevelUp, { level = nextLevel.level })} · {RefonteView.MoneyShort(nextLevel.price)}`
-			levelUp.BackgroundColor3 = if cents >= nextLevel.price then C.Gold else C.Locked
+			levelUp.BackgroundColor3 = if cents >= nextLevel.price then B.Primary else B.Off
 		else
 			levelNeed = Strings.LevelNeed(nextLevel.stepsRequired - done, nextLevel.level)
 			levelUp.Text = `🔒 {levelNeed}`
-			levelUp.BackgroundColor3 = C.Locked
+			levelUp.BackgroundColor3 = B.Off
 		end
 	end
 	-- Le bouton choisi à la manette vient de se griser (niveau acheté) : retour à la 1re ligne.
@@ -546,17 +554,15 @@ local function build(playerGui: Instance)
 		end,
 	}, true)
 	window = win
+	CarnetKit.DressWindow(win)
 	for index = 1, MAX_LINES do
 		local frame = make("Frame", {
 			Name = `Line{index}`,
 			Position = UDim2.fromOffset(0, 16 + (index - 1) * ROW_H),
 			Size = UDim2.new(1, 0, 0, ROW_H - 8),
-			BackgroundColor3 = C.NightDeep,
-			BackgroundTransparency = 0.2,
-			BorderSizePixel = 0,
 			ZIndex = 22,
 		}, win.body) :: Frame
-		Components.corner(frame, 0.2)
+		CarnetKit.Cartouche(frame)
 		local icon = Icons.Make(
 			frame,
 			"Star",
@@ -566,7 +572,8 @@ local function build(playerGui: Instance)
 			Name = "Name",
 			Position = UDim2.fromOffset(56, 4),
 			Size = UDim2.fromOffset(200, 26),
-			FontFace = Theme.Fonts.Bold,
+			FontFace = F.BodyBold,
+			TextColor3 = K.Ink,
 			ZIndex = 23,
 		}, 22)
 		-- Ligne 1, à droite du nom : effet de la ligne (« + skieurs/min »), aligné à droite sur le compteur.
@@ -574,7 +581,7 @@ local function build(playerGui: Instance)
 			Name = "Effect",
 			Position = UDim2.fromOffset(BAR_X + 204, 4),
 			Size = UDim2.fromOffset(BAR_W - 204 + 76, 26),
-			TextColor3 = C.Pine,
+			TextColor3 = K.ForestInk,
 			TextXAlignment = Enum.TextXAlignment.Right,
 			ZIndex = 23,
 		}, 18)
@@ -583,8 +590,8 @@ local function build(playerGui: Instance)
 			Name = "Count",
 			Position = UDim2.fromOffset(BAR_X + BAR_W + 4, 30),
 			Size = UDim2.fromOffset(72, 24),
-			FontFace = Theme.Fonts.Bold,
-			TextColor3 = C.Gold,
+			FontFace = F.Numbers,
+			TextColor3 = K.GoldInk,
 			TextXAlignment = Enum.TextXAlignment.Right,
 			Visible = false,
 			ZIndex = 23,
@@ -595,25 +602,27 @@ local function build(playerGui: Instance)
 			width = BAR_W,
 			height = BAR_H,
 			zIndex = 23,
+			palette = "Carnet", -- mêmes pastilles que le carrousel de prise en main
 		}, counter)
 		-- DEC-085 : ligne 2, à droite des pastilles : « avant → après » de la dameuse (placé par render).
 		local detail = Components.label(frame, {
 			Name = "Detail",
 			Position = UDim2.fromOffset(BAR_X + 100, 28),
 			Size = UDim2.fromOffset(200, 26),
-			FontFace = Theme.Fonts.Bold,
-			TextColor3 = C.Snow,
+			FontFace = F.BodyBold,
+			TextColor3 = K.Ink,
 			Visible = false,
 			ZIndex = 23,
 		}, 18)
-		local buy = RefonteKit.Button(frame, "", C.Pine, {
+		local buy = RefonteKit.Button(frame, "", B.Go, {
 			Name = "Buy",
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -8, 0.5, 0),
 			Size = UDim2.fromOffset(BUY_W, 44),
-			TextColor3 = C.NightDeep,
 			ZIndex = 24,
 		})
+		CarnetKit.DressButton(buy, false)
+		buy.BackgroundColor3 = B.Go -- puis selon l'état (render)
 		local row: Row = {
 			frame = frame,
 			icon = icon,
@@ -646,38 +655,35 @@ local function build(playerGui: Instance)
 		Name = "GroomerHelp",
 		Position = UDim2.fromOffset(0, 16 + 3 * ROW_H),
 		Size = UDim2.new(1, 0, 0, 76),
-		BackgroundColor3 = C.NightDeep,
-		BackgroundTransparency = 0.45,
-		BorderSizePixel = 0,
 		Visible = false,
 		ZIndex = 22,
 	}, win.body) :: Frame
-	Components.corner(helpFrame, 0.15)
+	CarnetKit.Cartouche(helpFrame, K.PaperEdge, K.PaperLight)
 	helpText = Components.label(helpFrame, {
 		Name = "Text",
 		Position = UDim2.fromOffset(12, 6),
 		Size = UDim2.new(1, -24, 1, -12),
-		TextColor3 = C.Frost,
+		TextColor3 = K.InkSoft,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		ZIndex = 23,
 	}, 20)
 	-- DEC-068 : « Coup de feu au guichet » : nom à gauche, état à droite, mention dessous. Croix Bas depuis la dernière
 	-- ligne, Croix = lancer ; indisponible, il dit pourquoi (jamais muet).
-	rushButton = RefonteKit.Button(win.body, "", C.Gold, {
+	rushButton = RefonteKit.Button(win.body, "", B.Primary, {
 		Name = "Rush",
 		Position = UDim2.fromOffset(0, 16 + 2 * ROW_H),
 		Size = UDim2.new(1, 0, 0, 84),
-		TextColor3 = C.NightDeep,
 		Visible = false,
 		Selectable = false,
 		ZIndex = 24,
 	})
+	CarnetKit.DressButton(rushButton, true)
 	Components.label(rushButton, {
 		Name = "Title",
 		Position = UDim2.fromOffset(12, 6),
 		Size = UDim2.new(1, -190, 0, 30),
-		FontFace = Theme.Fonts.Bold,
-		TextColor3 = C.NightDeep,
+		FontFace = F.Hand,
+		TextColor3 = K.Ink,
 		Text = U.Rush.Title,
 		ZIndex = 25,
 	}, 24)
@@ -686,8 +692,8 @@ local function build(playerGui: Instance)
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -12, 0, 6),
 		Size = UDim2.fromOffset(170, 30),
-		FontFace = Theme.Fonts.Bold,
-		TextColor3 = C.NightDeep,
+		FontFace = F.BodyBold,
+		TextColor3 = K.Ink,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		ZIndex = 25,
 	}, 24)
@@ -695,7 +701,7 @@ local function build(playerGui: Instance)
 		Name = "Help",
 		Position = UDim2.fromOffset(12, 38),
 		Size = UDim2.new(1, -24, 0, 40),
-		TextColor3 = C.NightDeep,
+		TextColor3 = K.Ink,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		ZIndex = 25,
@@ -719,7 +725,6 @@ local function build(playerGui: Instance)
 		Name = "LevelBar",
 		Position = UDim2.fromOffset(0, 24 + MAX_LINES * ROW_H),
 		Size = UDim2.new(1, 0, 0, 24),
-		BackgroundColor3 = C.NightDeep,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 		ZIndex = 22,
@@ -728,26 +733,28 @@ local function build(playerGui: Instance)
 	local fill = make("Frame", {
 		Name = "Fill",
 		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = C.Gold,
 		BorderSizePixel = 0,
 		ZIndex = 22,
 	}, levelBar) :: Frame
 	Components.corner(fill, 0.5)
+	-- Rail de papier ombré cerclé de cuir, remplissage or (comme la petite barre de réputation du HUD).
+	CarnetKit.DressTrack(levelBar, fill, K.RepFill)
 	levelText = Components.label(levelBar, {
 		Name = "Text",
 		Size = UDim2.fromScale(1, 1),
-		FontFace = Theme.Fonts.Bold,
+		FontFace = F.BodyBold,
+		TextColor3 = K.Ink,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 23,
 	}, 18)
-	levelUp = RefonteKit.Button(win.body, "", C.Gold, {
+	levelUp = RefonteKit.Button(win.body, "", B.Primary, {
 		Name = "LevelUp",
 		Position = UDim2.fromOffset(0, 58 + MAX_LINES * ROW_H),
 		Size = UDim2.new(1, 0, 0, 56),
-		TextColor3 = C.NightDeep,
 		Visible = false,
 		ZIndex = 24,
 	})
+	CarnetKit.DressButton(levelUp, true)
 	levelUp.Activated:Connect(function()
 		if current == nil then
 			return
@@ -762,14 +769,14 @@ local function build(playerGui: Instance)
 		end
 		send("BuildUpgrade", (current :: Target).id)
 	end)
-	moveButton = RefonteKit.Button(win.body, Strings.Spots.Move, C.Glacier, {
+	moveButton = RefonteKit.Button(win.body, Strings.Spots.Move, B.Secondary, {
 		Name = "Move",
 		Position = UDim2.fromOffset(0, 120 + MAX_LINES * ROW_H),
 		Size = UDim2.new(1, 0, 0, 52),
-		TextColor3 = C.NightDeep,
 		Visible = false,
 		ZIndex = 24,
 	})
+	CarnetKit.DressButton(moveButton, false)
 	moveButton.Activated:Connect(function()
 		local target = current
 		if target then
@@ -777,14 +784,14 @@ local function build(playerGui: Instance)
 			SpotPads.OpenMove(target.id, target.kind)
 		end
 	end)
-	colorsButton = RefonteKit.Button(win.body, Strings.Refonte.Build.Colors, C.Lantern, {
+	colorsButton = RefonteKit.Button(win.body, Strings.Refonte.Build.Colors, B.Secondary, {
 		Name = "Colors",
 		Position = UDim2.fromOffset(0, 120 + MAX_LINES * ROW_H),
 		Size = UDim2.new(1, 0, 0, 52),
-		TextColor3 = C.NightDeep,
 		Visible = false,
 		ZIndex = 24,
 	})
+	CarnetKit.DressButton(colorsButton, false)
 	colorsButton.Activated:Connect(function()
 		local target = current
 		local open = deps.onColors

@@ -1,11 +1,16 @@
 --!strict
--- MessageCard : carte de message à l'écran (panneau Nuit arrondi, contour de la famille, pastille ronde avec l'icône, titre court facultatif, texte), hauteur automatique, entrée et sortie animées. Propriétaire : ui-ux.
+-- MessageCard : carte de message à l'écran (fiche de papier bordée de cuir, signet et anneau de la famille, pastille ronde avec l'icône, titre court manuscrit facultatif, texte à l'encre), hauteur automatique, entrée et sortie animées. Propriétaire : ui-ux.
 -- Spécification : docs/ui/PRISE_EN_MAIN_ULTRA.md §2.3 (phase U1, DEC-071). Vue des emplacements de la file unique
 -- UI/Notices : message du haut (UI/RefonteHud), répliques de Marcel en bas (UI/MarcelLine), bannière « Une lettre
 -- d'Émile » des cinématiques désactivées (UI/CinematicOverlay). Affichage seulement : rien n'est décidé ici.
 --
+-- Charte « Carnet d'Émile » (DEC-076, STYLE_CARNET_EMILE §7 lot 2 ; Play du 2026-12-09 : le message « carrousel
+-- passé » était resté en Nuit) : papier crème opaque (le papier translucide sur la neige ne se lit pas), bord de cuir
+-- 2 px (7,8:1 sur la neige), texte à l'encre (Ink 12,2:1 ; refus en RedInk 5,5:1), titre en Kalam à l'encre de la
+-- famille. La même carte sert au message du haut, aux répliques de Marcel et à la bannière des cinématiques.
+--
 -- Règles :
--- - Famille = couleur du contour + icône + mot (titre ou texte) : jamais la couleur seule (daltonisme).
+-- - Famille = couleur du signet et de l'anneau + icône + mot (titre ou texte) : jamais la couleur seule (daltonisme).
 -- - Largeur mesurée (TextService:GetTextBoundsAsync, 280 à 760 px de référence), hauteur calculée : le texte passe à
 --   la ligne, il n'est JAMAIS coupé (le défaut de l'ancienne ligne de Marcel : AutomaticSize XY + TextWrapped mesurait
 --   une seule ligne puis la contrainte de largeur coupait). 4 lignes visées (140 caractères au plus par message).
@@ -13,7 +18,7 @@
 --   fondu et remontée de 8 px en 0,18 s ; le message suivant entre 0,1 s après la fin de la sortie (jamais deux à la
 --   fois). Un message qui en remplace un autre sans sortie (réponse immédiate à une action) change sur place.
 -- - « Réduire les mouvements » (Roblox) : fondu seul, 0,12 s, aucun glissement, aucune échelle, aucun pop.
--- - Transparence des panneaux selon GuiService.PreferredTransparency (Components.panelTransparency).
+-- - Papier toujours opaque (au moins aussi lisible que ce que demande GuiService.PreferredTransparency).
 -- - Lisible à 2-3 m : texte 26 px, titre 22 px (pixels de référence 1280 x 720, UIScale de l'écran parent).
 --
 -- API :
@@ -23,16 +28,18 @@
 --   card.setPosition(position: UDim2)
 --   card.isShown(): boolean
 --   card.frame : Frame                        -- cadre de la carte (place sous la carte, obstacles du HUD)
---   MessageCard.Style(kind): (Color3, string, string?)  -- couleur, icône, titre par défaut d'une famille
+--   MessageCard.Style(kind): (Color3, string, string?)  -- couleur (signet, anneau), icône, titre par défaut d'une famille
+--   MessageCard.Ink(kind, tone?): (Color3, Color3)      -- encres du titre et du texte sur le papier (pures, testées)
 
 local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
-local Theme = require(script.Parent:WaitForChild("Theme"))
 
-local C = Theme.Colors
+local K = CarnetTheme.Colors
+local F = CarnetTheme.Fonts
 local make = Components.make
 
 local MessageCard = {}
@@ -72,7 +79,8 @@ local TEXT_SIZE = 26
 local TITLE_SIZE = 22
 local TITLE_H = 26
 local LINE_H = 32
-local CORNER = 16
+local CORNER = CarnetTheme.Corners.Plate
+local RIBBON = 4 -- signet de la famille, le long du bord gauche (px)
 local SLACK = 6 -- marge de mesure : la dernière lettre ne passe jamais à la ligne suivante par arrondi
 
 local ENTER = 0.2
@@ -83,19 +91,21 @@ local ENTER_DROP = 12
 local EXIT_RISE = 8
 local ICON_POP = 1.08
 
-type Style = { color: Color3, icon: string, title: string? }
+type Style = { color: Color3, ink: Color3, icon: string, title: string? }
 type Fade = { object: Instance, prop: string, base: number }
 
 -- Pas de titre par défaut : les textes portent déjà le mot de la famille (« Objectif réussi : … », « Trouvaille
 -- d'Émile ! … ») ; un titre s'ajoute seulement quand l'appelant le donne (« Marcel », Strings.Messages.Titles).
+-- `color` : signet et anneau de l'icône (décor, ≥ 3:1 sur le papier : l'or clair GoldDeep, 2,4:1, est écarté) ;
+-- `ink` : titre à l'encre sur le papier (≥ 4,5:1). Vérifiés par tests/unit/Carnet1.spec.
 local STYLES: { [string]: Style } = {
-	Success = { color = C.Pine, icon = "Check" },
-	Error = { color = C.SignalStroke, icon = "Warning" },
-	Story = { color = C.Gold, icon = "Lantern" },
-	Objective = { color = C.Glacier, icon = "FlagPole" },
-	Progress = { color = C.Gold, icon = "Star" },
-	Money = { color = C.Pine, icon = "Coin" },
-	Info = { color = C.Frost, icon = "Flake" },
+	Success = { color = K.LevelFill, ink = K.ForestInk, icon = "Check" },
+	Error = { color = K.RedInk, ink = K.RedInk, icon = "Warning" },
+	Story = { color = K.GoldInk, ink = K.GoldInk, icon = "Lantern" },
+	Objective = { color = K.BrassDark, ink = K.Ink, icon = "FlagPole" },
+	Progress = { color = K.GoldInk, ink = K.GoldInk, icon = "Star" },
+	Money = { color = K.LevelFill, ink = K.ForestInk, icon = "MoneyCoin" },
+	Info = { color = K.Leather, ink = K.InkSoft, icon = "Flake" },
 }
 
 -- Couleur, icône et titre par défaut d'une famille (famille inconnue : Info).
@@ -104,19 +114,27 @@ function MessageCard.Style(kind: string?): (Color3, string, string?)
 	return style.color, style.icon, style.title
 end
 
+-- Encres du titre et du texte d'une famille sur le papier (refus : texte en rouge d'encre, avec l'icône Attention).
+function MessageCard.Ink(kind: string?, tone: string?): (Color3, Color3)
+	local style = STYLES[kind or "Info"] or STYLES.Info
+	local refused = tone == "error" or kind == "Error"
+	return style.ink, if refused then K.RedInk else K.Ink
+end
+
 -- Mesures déjà faites (même texte, même largeur) : évite d'attendre TextService à chaque doublon.
 local measured: { [string]: Vector2 } = {}
 local measuredCount = 0
 
-local function measure(text: string, size: number, width: number): Vector2?
-	local cacheKey = `{size}|{width}|{text}`
+local function measure(text: string, size: number, width: number, font: Font?): Vector2?
+	local face = font or F.BodyBold
+	local cacheKey = `{face.Family}|{size}|{width}|{text}`
 	local cached = measured[cacheKey]
 	if cached then
 		return cached
 	end
 	local params = Instance.new("GetTextBoundsParams")
 	params.Text = text
-	params.Font = Theme.Fonts.Bold
+	params.Font = face
 	params.Size = size
 	params.Width = width
 	local ok, bounds = pcall(function()
@@ -151,27 +169,39 @@ function MessageCard.new(parent: Instance, props: Props): Card
 		AnchorPoint = props.anchor,
 		Position = basePosition,
 		Size = UDim2.fromOffset(MIN_W, ICON + PAD_Y * 2),
-		BackgroundColor3 = C.Night,
+		BackgroundColor3 = K.Paper,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Visible = false,
 		ZIndex = zIndex,
 	}, parent) :: Frame
 	make("UICorner", { CornerRadius = UDim.new(0, CORNER) }, frame)
-	local stroke = Components.stroke(frame, C.Frost, 2, "Family")
+	make("UIGradient", { Color = ColorSequence.new(K.PaperLight, K.Paper), Rotation = 90 }, frame)
+	local stroke = Components.stroke(frame, K.LeatherDark, CarnetTheme.Strokes.LeatherEdge, "Edge")
+	-- Signet de la famille (ruban vertical à gauche, comme un marque-page du carnet).
+	local ribbon = make("Frame", {
+		Name = "Family",
+		Position = UDim2.fromOffset(5, 6),
+		Size = UDim2.new(0, RIBBON, 1, -12),
+		BackgroundColor3 = K.Leather,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = zIndex + 1,
+	}, frame) :: Frame
+	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, ribbon)
 	local scale = make("UIScale", { Name = "EnterScale", Scale = 1 }, frame) :: UIScale
 
 	local disc = make("Frame", {
 		Name = "IconDisc",
 		Position = UDim2.fromOffset(PAD_X, PAD_Y),
 		Size = UDim2.fromOffset(ICON, ICON),
-		BackgroundColor3 = C.NightDeep,
+		BackgroundColor3 = K.PaperLight,
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		ZIndex = zIndex + 1,
 	}, frame) :: Frame
 	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, disc)
-	local discStroke = Components.stroke(disc, C.Frost, 2, "Ring")
+	local discStroke = Components.stroke(disc, K.Leather, 3, "Ring")
 	local iconScale = make("UIScale", { Name = "Pop", Scale = 1 }, disc) :: UIScale
 	local iconFrame: Frame? = nil
 
@@ -181,9 +211,9 @@ function MessageCard.new(parent: Instance, props: Props): Card
 		Position = UDim2.fromOffset(textLeft, PAD_Y),
 		Size = UDim2.fromOffset(0, TITLE_H),
 		BackgroundTransparency = 1,
-		FontFace = Theme.Fonts.Bold,
+		FontFace = F.Hand,
 		TextSize = TITLE_SIZE,
-		TextColor3 = C.Gold,
+		TextColor3 = K.GoldInk,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
 		Text = "",
@@ -195,9 +225,9 @@ function MessageCard.new(parent: Instance, props: Props): Card
 		Position = UDim2.fromOffset(textLeft, PAD_Y),
 		Size = UDim2.fromOffset(0, LINE_H),
 		BackgroundTransparency = 1,
-		FontFace = Theme.Fonts.Bold,
+		FontFace = F.BodyBold,
 		TextSize = TEXT_SIZE,
-		TextColor3 = C.Snow,
+		TextColor3 = K.Ink,
 		TextWrapped = true,
 		TextTruncate = Enum.TextTruncate.None,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -214,8 +244,9 @@ function MessageCard.new(parent: Instance, props: Props): Card
 	end
 	local function rebuildFades()
 		table.clear(fades)
-		track(frame, "BackgroundTransparency", Components.panelTransparency())
+		track(frame, "BackgroundTransparency", 0) -- papier opaque (Carnet)
 		track(stroke, "Transparency", 0)
+		track(ribbon, "BackgroundTransparency", 0)
 		track(disc, "BackgroundTransparency", 0)
 		track(discStroke, "Transparency", 0)
 		track(title, "TextTransparency", 0)
@@ -313,12 +344,13 @@ function MessageCard.new(parent: Instance, props: Props): Card
 	-- Contenu et taille (mesure : peut attendre TextService ; `mine` vérifie qu'aucun autre ordre n'est arrivé entre-temps).
 	local function layout(info: Info, mine: number): boolean
 		local color, iconKey, defaultTitle = MessageCard.Style(info.kind)
+		local titleInk, bodyInk = MessageCard.Ink(info.kind, info.tone)
 		local titleText = info.title or defaultTitle
 		local innerMax = maxWidth - textLeft - PAD_X
 		local text = info.text
 		local bounds = measure(text, TEXT_SIZE, innerMax - SLACK) or estimate(text, innerMax - SLACK)
 		local titleBounds = if titleText
-			then (measure(titleText, TITLE_SIZE, innerMax) or Vector2.new(innerMax, TITLE_H))
+			then (measure(titleText, TITLE_SIZE, innerMax, F.Hand) or Vector2.new(innerMax, TITLE_H))
 			else nil
 		if mine ~= seq then
 			return false
@@ -330,7 +362,7 @@ function MessageCard.new(parent: Instance, props: Props): Card
 		local top = PAD_Y
 		if titleText then
 			title.Text = titleText
-			title.TextColor3 = color
+			title.TextColor3 = titleInk
 			title.Size = UDim2.fromOffset(textW, TITLE_H)
 			title.Visible = true
 			top += TITLE_H
@@ -338,14 +370,14 @@ function MessageCard.new(parent: Instance, props: Props): Card
 			title.Visible = false
 		end
 		body.Text = text
-		body.TextColor3 = if info.tone == "error" or info.kind == "Error" then C.SignalText else C.Snow
+		body.TextColor3 = bodyInk
 		body.Position = UDim2.fromOffset(textLeft, top)
 		body.Size = UDim2.fromOffset(textW, textH)
 		local height = math.max(ICON + PAD_Y * 2, top + textH + PAD_Y)
 		frame.Size = UDim2.fromOffset(width, height)
 		-- Icône centrée verticalement sur une carte d'une ou deux lignes, en haut au-delà.
 		disc.Position = UDim2.fromOffset(PAD_X, math.min(math.floor((height - ICON) / 2), PAD_Y + 8))
-		stroke.Color = color
+		ribbon.BackgroundColor3 = color
 		discStroke.Color = color
 		local old = iconFrame
 		if old then

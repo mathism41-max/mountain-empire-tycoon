@@ -1,7 +1,10 @@
 --!strict
 -- OfflineCard : carte de retour « Pendant ton absence, tes skieurs ont rapporté X € » (lot V1-1, DEC-066 ; CONTENU_V1 §3.7). Propriétaire : ui-ux.
 -- Affichage seulement : le serveur a déjà versé l'argent (OfflineService) ; rien n'est envoyé, rien n'est calculé ici.
--- Même charte que le cadeau du jour (RefonteKit.Window : panneau Nuit, cadre bois, enseigne rouge, contour Lanterne).
+-- Charte « Carnet d'Émile » (DEC-076, docs/ui/STYLE_CARNET_EMILE.md ; Play du 2026-12-09 : la carte était restée en
+-- « Nuit de chalet », bandeau rouge et fond bleu nuit) : fenêtre RefonteKit.Window habillée par CarnetKit.DressWindow
+-- (cuir surpiqué, page de papier, coins de laiton, enseigne de cuir), billet vert de l'argent du HUD, montant à l'encre
+-- verte (gain), bouton « Super ! » vert clair à l'encre, sélection manette au contour Carnet.
 --
 -- Déclenchement :
 -- - Écouteur UNIQUE de la Remote « Notice » (Types/V1.OfflineIncomeNotice : { kind = "OfflineIncome", cents, minutes }),
@@ -24,14 +27,16 @@ local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
 
+local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
-local Theme = require(script.Parent:WaitForChild("Theme"))
 
-local C = Theme.Colors
+local K = CarnetTheme.Colors
+local F = CarnetTheme.Fonts
 local T = Strings.Refonte.Offline
 local ATTR = ClientContract.PlayerAttributes
 local make = Components.make
@@ -57,6 +62,7 @@ local window: RefonteKit.Window? = nil
 local amountLabel: TextLabel
 local awayLabel: TextLabel
 local closeButton: TextButton
+local keyBadge: RefonteKit.KeyBadge? = nil
 local pending: Pending? = nil
 local consumed = false -- carte déjà montrée (ou à l'écran) ; remis à faux seulement par une cinématique qui l'interrompt
 local interrupted = false
@@ -103,18 +109,38 @@ local function build(playerGui: Instance)
 	})
 	window = win
 	win.title.Text = T.Title
+	CarnetKit.DressWindow(win)
 	local body = win.body -- 600 x 324
 
-	Icons.Make(body, "Coin", {
+	-- Billet vert (l'argent du HUD, choix du créateur du 2026-12-09) dans un médaillon de cuir à cœur de papier.
+	local seal = make("Frame", {
+		Name = "Seal",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 0),
-		Size = UDim2.fromOffset(72, 72),
+		Size = UDim2.fromOffset(76, 76),
 		ZIndex = 23,
+	}, body) :: Frame
+	CarnetKit.Leather(seal, 38, nil, true)
+	local core = make("Frame", {
+		Name = "Core",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.78, 0.78),
+		ZIndex = 24,
+	}, seal) :: Frame
+	CarnetKit.Paper(core, 30, true)
+	Icons.Make(core, "MoneyCoin", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.74, 0.74),
+		ZIndex = 25,
 	})
 	Components.label(body, {
 		Name = "Lead",
 		Position = UDim2.fromOffset(0, 80),
 		Size = UDim2.new(1, 0, 0, 64),
+		FontFace = F.Hand,
+		TextColor3 = K.Ink,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Text = T.Lead,
 		ZIndex = 23,
@@ -123,27 +149,37 @@ local function build(playerGui: Instance)
 		Name = "Amount",
 		Position = UDim2.fromOffset(0, 146),
 		Size = UDim2.new(1, 0, 0, 72),
-		FontFace = Theme.Fonts.Bold,
-		TextColor3 = C.Gold,
+		FontFace = F.Numbers,
+		TextColor3 = K.ForestInk, -- gain : encre verte (5,1:1 sur le papier)
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 23,
-	}, 64)
+	}, 60)
 	awayLabel = Components.label(body, {
 		Name = "Away",
 		Position = UDim2.fromOffset(0, 222),
 		Size = UDim2.new(1, 0, 0, 32),
-		TextColor3 = C.Frost,
+		TextColor3 = K.InkSoft,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 23,
 	}, 24)
-	closeButton = RefonteKit.Button(body, T.Close, C.Pine, {
+	closeButton = RefonteKit.Button(body, T.Close, K.LevelFillLight, {
 		Name = "Close",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, 0),
 		Size = UDim2.fromOffset(240, 56),
-		TextColor3 = C.NightDeep,
 		ZIndex = 24,
 	})
+	CarnetKit.DressButton(closeButton, true)
+	closeButton.BackgroundColor3 = CarnetKit.ButtonColors.Go
+	-- Aide de touche (Croix à la manette ; rien au clavier ni en tactile : clic), en cuir comme dans le carrousel.
+	local key = RefonteKit.KeyBadge(closeButton, Enum.KeyCode.ButtonA, nil, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, 4, 0, 4),
+		Size = UDim2.fromOffset(28, 28),
+		ZIndex = 26,
+	})
+	CarnetKit.DressKeyBadge(key)
+	keyBadge = key
 	closeButton.Activated:Connect(function()
 		Feedback.Play("UiConfirm", { gui = closeButton })
 		win.close()
@@ -204,6 +240,10 @@ function OfflineCard.TryShow(allowed: boolean)
 	interrupted = false
 	amountLabel.Text = Format.Money(card.cents)
 	awayLabel.Text = Strings.Fill(T.Away, { duration = Strings.AbsenceDuration(card.minutes) })
+	local key = keyBadge
+	if key then
+		key.set(RefonteKit.Device(deps.input))
+	end
 	win.open(closeButton)
 	Feedback.Play("ObjectiveReward", { gui = amountLabel })
 end

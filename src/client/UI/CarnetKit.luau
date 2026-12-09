@@ -490,6 +490,101 @@ function CarnetKit.SetMedallionState(medallion: Medallion, state: CarnetRules.Me
 	end
 end
 
+-- ===== Fenêtres de la refonte habillées en carnet (lot 3 ; STYLE_CARNET_EMILE §7) =====
+-- Tirées du carrousel de prise en main (UI/Onboarding, 2026-12-09) pour que chaque fenêtre migrée soit identique :
+-- carte de retour (UI/OfflineCard), sous-améliorations (UI/UpgradePanel), puis les suivantes du lot 3.
+-- Un seul UIStroke par objet : le cadre « Wood » de RefonteKit est recoloré, jamais doublé.
+
+-- Fenêtre RefonteKit.Window : bord de cuir surpiqué, page de papier, coins de laiton, enseigne de cuir au titre
+-- manuscrit couleur fil ; voile adouci (35 %) : le jeu reste visible derrière (panneau à droite : aucun voile).
+function CarnetKit.DressWindow(win: RefonteKit.Window)
+	local frame = win.frame
+	CarnetKit.Leather(frame, nil, true)
+	local wood = frame:FindFirstChild("Wood") :: UIStroke?
+	if wood then
+		wood.Color = K.LeatherDark
+	end
+	local page = make("Frame", {
+		Name = "Page",
+		Position = UDim2.fromOffset(10, 10),
+		Size = UDim2.new(1, -20, 1, -20),
+		ZIndex = frame.ZIndex,
+	}, frame) :: Frame
+	CarnetKit.Paper(page)
+	CarnetKit.BrassCorners(frame)
+	local sign = frame:FindFirstChild("Sign") :: Frame?
+	if sign then
+		CarnetKit.Leather(sign, nil, true)
+		local edge = sign:FindFirstChild("Wood") :: UIStroke?
+		if edge then
+			edge.Color = K.BrassDark
+		end
+	end
+	win.title.FontFace = F.Hand
+	win.title.TextColor3 = K.Stitch
+	local veil = frame.Parent
+	if veil and veil:IsA("Frame") and (veil :: Frame).BackgroundTransparency < 1 then
+		(veil :: Frame).BackgroundTransparency = 0.65
+	end
+end
+
+-- Bouton RefonteKit.Button : secondaire = papier, bord de cuir, encre ; principal = laiton, bord de laiton foncé,
+-- encre. Sélection manette : contour Carnet (CarnetTheme.Selection) au lieu de la Lanterne de la Nuit.
+-- La couleur de fond peut ensuite changer selon l'état (CarnetKit.ButtonColors) : le texte reste à l'encre.
+function CarnetKit.DressButton(button: TextButton, primary: boolean?)
+	button.BackgroundColor3 = if primary then K.Brass else K.PaperLight
+	button.TextColor3 = K.Ink
+	button.FontFace = F.Hand
+	local edge = button:FindFirstChild("Wood") :: UIStroke?
+	if edge == nil then
+		edge = Components.stroke(button, K.Leather, 2, "Wood")
+	end
+	(edge :: UIStroke).Color = if primary then K.BrassDark else K.Leather
+	local selection = button.SelectionImageObject
+	local ring = if selection then selection:FindFirstChild("Lantern") else nil
+	if ring and ring:IsA("UIStroke") then
+		ring.Color = K.Selection
+	end
+end
+
+-- Fonds des boutons selon l'état, toujours avec du texte à l'encre (Ink : 5,3:1 sur le laiton, 6:1 sur le vert
+-- clair, ≥ 4,5:1 sur le papier ombré) : jamais la couleur seule (prix, « ✔ », « 🔒 » et raison dans le texte).
+CarnetKit.ButtonColors = table.freeze({
+	Primary = K.Brass, -- action principale prête (niveau suivant, « Suivant »)
+	Go = K.LevelFillLight, -- achat possible, « C'est parti », « Super ! »
+	Off = K.PaperShade, -- pas assez d'argent, verrouillé, ligne complète
+	Secondary = K.PaperLight, -- Déplacer, Couleurs, Passer
+})
+
+-- Aide de touche RefonteKit.KeyBadge en cuir (comme les pastilles des médaillons du HUD), lettre couleur fil.
+function CarnetKit.DressKeyBadge(badge: RefonteKit.KeyBadge)
+	badge.frame.BackgroundColor3 = K.LeatherDark
+	badge.frame.BackgroundTransparency = 0
+	local letter = badge.frame:FindFirstChild("Letter")
+	if letter and letter:IsA("TextLabel") then
+		letter.TextColor3 = K.Stitch
+	end
+end
+
+-- Cartouche de papier bordé de cuir (lignes d'amélioration, aide, bulle d'attente) : un seul UIStroke par objet.
+function CarnetKit.Cartouche(object: GuiObject, edge: Color3?, face: Color3?)
+	object.BackgroundColor3 = face or K.Paper
+	object.BackgroundTransparency = 0
+	object.BorderSizePixel = 0
+	cornerPx(object, CarnetTheme.Corners.Tab)
+	Components.stroke(object, edge or K.Leather, 2, "Edge")
+end
+
+-- Barre de progression sur le papier : rail papier ombré cerclé de cuir, remplissage `fill` (le cadre « Fill » existant).
+function CarnetKit.DressTrack(track: Frame, fill: Frame?, color: Color3?)
+	track.BackgroundColor3 = K.PaperShade
+	track.BackgroundTransparency = 0
+	Components.stroke(track, K.LeatherDark, CarnetTheme.Strokes.Track, "Edge")
+	if fill then
+		fill.BackgroundColor3 = color or K.RepFill
+	end
+end
+
 -- ===== Écran plein, sans marge (repère de GuiService.TopbarInset), mis à l'échelle =====
 
 export type Screen = { gui: ScreenGui, root: Frame, scale: UIScale, refresh: () -> () }
