@@ -1,0 +1,576 @@
+{
+ "images": {
+  "MET_UI_Carnet_Cover": {
+   "size": [
+    512,
+    512
+   ],
+   "mode": "Slice",
+   "slice_center": [
+    64,
+    64,
+    448,
+    448
+   ],
+   "use": "Quêtes, Carte, Cadeaux (A) : couverture de cuir sous les 2 pages",
+   "bytes": 174520
+  },
+  "MET_UI_Carnet_PageLeft": {
+   "size": [
+    512,
+    512
+   ],
+   "mode": "Slice",
+   "slice_center": [
+    32,
+    32,
+    480,
+    480
+   ],
+   "use": "A : page de gauche (pliure à droite, dans la bande de 32 px)",
+   "bytes": 154416
+  },
+  "MET_UI_Carnet_PageRight": {
+   "size": [
+    512,
+    512
+   ],
+   "mode": "Slice",
+   "slice_center": [
+    32,
+    32,
+    480,
+    480
+   ],
+   "use": "A : page de droite (pliure à gauche)",
+   "bytes": 154655
+  },
+  "MET_UI_Carnet_Lines": {
+   "size": [
+    256,
+    48
+   ],
+   "mode": "Tile 256 × 48",
+   "slice_center": null,
+   "use": "A : lignes bleues par-dessus les pages",
+   "bytes": 494
+  },
+  "MET_UI_Carnet_Margin": {
+   "size": [
+    16,
+    64
+   ],
+   "mode": "Tile 16 × 64",
+   "slice_center": null,
+   "use": "A : double marge rouge (bande verticale de 16 px)",
+   "bytes": 119
+  },
+  "MET_UI_Carnet_Stitch": {
+   "size": [
+    32,
+    12
+   ],
+   "mode": "Tile 32 × 12",
+   "slice_center": null,
+   "use": "A : point de couture du cuir, posé dans le sillon (4 bandes ; verticales : Rotation 90)",
+   "bytes": 194
+  },
+  "MET_UI_Wood_Planks": {
+   "size": [
+    512,
+    512
+   ],
+   "mode": "Tile 512 × 512 (ou 256 × 256)",
+   "slice_center": null,
+   "use": "Ma station, Construire, Paramètres (B) : fond de planches, raccord parfait",
+   "bytes": 116157
+  },
+  "MET_UI_Wood_Frame": {
+   "size": [
+    512,
+    512
+   ],
+   "mode": "Slice (centre vide)",
+   "slice_center": [
+    64,
+    64,
+    448,
+    448
+   ],
+   "use": "B : cadre de bois vissé par-dessus les planches",
+   "bytes": 66146
+  }
+ },
+ "atlases": {
+  "MET_UI_Paper_Atlas": {
+   "size": [
+    1024,
+    512
+   ],
+   "bytes": 150752,
+   "rects": {
+    "Note": {
+     "offset": [
+      0,
+      0
+     ],
+     "size": [
+      256,
+      256
+     ],
+     "slice_center": [
+      24,
+      22,
+      232,
+      232
+     ],
+     "use": "pense-bête (ImageColor3 jaune #FFE9A8), fiche bristol (blanc), feuille de la Lettre ; Slice"
+    },
+    "Ticket": {
+     "offset": [
+      260,
+      0
+     ],
+     "size": [
+      256,
+      128
+     ],
+     "slice_center": [
+      24,
+      36,
+      232,
+      104
+     ],
+     "use": "forfait, ticket scotché (prix, points ❄) ; Slice"
+    },
+    "PencilCircle": {
+     "offset": [
+      520,
+      0
+     ],
+     "size": [
+      256,
+      128
+     ],
+     "slice_center": null,
+     "use": "cercle au crayon autour d'un chiffre ; ImageColor3"
+    },
+    "Stamp": {
+     "offset": [
+      260,
+      132
+     ],
+     "size": [
+      256,
+      96
+     ],
+     "slice_center": [
+      24,
+      24,
+      232,
+      72
+     ],
+     "use": "cadre de tampon (EN COURS, RÉUSSIE, NOUVEAU, REÇU) ; ImageColor3 = encre ; Slice"
+    },
+    "Tab": {
+     "offset": [
+      780,
+      0
+     ],
+     "size": [
+      192,
+      96
+     ],
+     "slice_center": [
+      28,
+      30,
+      164,
+      80
+     ],
+     "use": "onglet intercalaire ; 3 teintes par ImageColor3 ; Slice"
+    },
+    "Selection": {
+     "offset": [
+      780,
+      100
+     ],
+     "size": [
+      128,
+      128
+     ],
+     "slice_center": [
+      32,
+      32,
+      96,
+      96
+     ],
+     "use": "image de sélection manette / survol (contour d'encre 4 px + halo or #FFD27A) ; Slice"
+    },
+    "DrawFlake": {
+     "offset": [
+      520,
+      132
+     ],
+     "size": [
+      128,
+      128
+     ],
+     "slice_center": null,
+     "use": "flocon (remplace ❄)"
+    },
+    "DrawEnvelope": {
+     "offset": [
+      260,
+      232
+     ],
+     "size": [
+      128,
+      128
+     ],
+     "slice_center": null,
+     "use": "enveloppe de Steve"
+    },
+    "DrawLock": {
+     "offset": [
+      652,
+      232
+     ],
+     "size": [
+      128,
+      128
+     ],
+     "slice_center": null,
+     "use": "cadenas (remplace 🔒)"
+    },
+    "DrawStarFull": {
+     "offset": [
+      784,
+      232
+     ],
+     "size": [
+      128,
+      128
+     ],
+     "slice_center": null,
+     "use": "étoile pleine (★)"
+    },
+    "DrawStarEmpty": {
+     "offset": [
+      0,
+      260
+     ],
+     "size": [
+      128,
+      128
+     ],
+     "slice_center": null,
+     "use": "étoile vide (☆)"
+    },
+    "DrawParcel": {
+     "offset": [
+      392,
+      264
+     ],
+     "size": [
+      128,
+      128
+     ],
+     "slice_center": null,
+     "use": "colis (remplace 🎁)"
+    },
+    "PencilArrow": {
+     "offset": [
+      132,
+      364
+     ],
+     "size": [
+      192,
+      64
+     ],
+     "slice_center": null,
+     "use": "flèche au crayon (« ← en cours »)"
+    },
+    "TapeA": {
+     "offset": [
+      524,
+      364
+     ],
+     "size": [
+      160,
+      64
+     ],
+     "slice_center": null,
+     "use": "ruban adhésif (forme 1), posé en biais"
+    },
+    "PencilCheck": {
+     "offset": [
+      916,
+      100
+     ],
+     "size": [
+      96,
+      96
+     ],
+     "slice_center": null,
+     "use": "coche (étape faite) ; vert ForestInk"
+    },
+    "BrassCorner": {
+     "offset": [
+      916,
+      200
+     ],
+     "size": [
+      96,
+      96
+     ],
+     "slice_center": null,
+     "use": "coin de laiton du carnet (Rotation 0 / 90 / 180 / 270)"
+    },
+    "PencilRail": {
+     "offset": [
+      688,
+      364
+     ],
+     "size": [
+      256,
+      32
+     ],
+     "slice_center": [
+      16,
+      10,
+      240,
+      22
+     ],
+     "use": "barre au crayon : rail ; Slice ; teinte ImageColor3"
+    },
+    "PencilUnderline": {
+     "offset": [
+      688,
+      400
+     ],
+     "size": [
+      256,
+      32
+     ],
+     "slice_center": null,
+     "use": "souligné au crayon"
+    },
+    "PencilWave": {
+     "offset": [
+      0,
+      432
+     ],
+     "size": [
+      256,
+      32
+     ],
+     "slice_center": null,
+     "use": "vague au crayon"
+    },
+    "TapeB": {
+     "offset": [
+      328,
+      396
+     ],
+     "size": [
+      128,
+      56
+     ],
+     "slice_center": null,
+     "use": "ruban adhésif (forme 2)"
+    },
+    "Paperclip": {
+     "offset": [
+      948,
+      300
+     ],
+     "size": [
+      48,
+      128
+     ],
+     "slice_center": null,
+     "use": "trombone (fiche bristol)"
+    },
+    "PencilBox": {
+     "offset": [
+      260,
+      432
+     ],
+     "size": [
+      64,
+      64
+     ],
+     "slice_center": null,
+     "use": "case à cocher"
+    },
+    "Pin": {
+     "offset": [
+      460,
+      396
+     ],
+     "size": [
+      48,
+      48
+     ],
+     "slice_center": null,
+     "use": "punaise rouge (A et B)"
+    },
+    "BrassArrow": {
+     "offset": [
+      512,
+      432
+     ],
+     "size": [
+      48,
+      48
+     ],
+     "slice_center": null,
+     "use": "petite flèche de laiton de la sélection (à gauche de l'élément)"
+    },
+    "Hatch": {
+     "offset": [
+      564,
+      432
+     ],
+     "size": [
+      32,
+      32
+     ],
+     "slice_center": null,
+     "use": "hachures de remplissage de la barre (ScaleType.Tile 32 × 32 : à poser en image séparée si Tile n'accepte pas l'atlas, voir la fiche)"
+    }
+   }
+  },
+  "MET_UI_Wood_Atlas": {
+   "size": [
+    1024,
+    512
+   ],
+   "bytes": 136695,
+   "rects": {
+    "Slate": {
+     "offset": [
+      0,
+      0
+     ],
+     "size": [
+      512,
+      256
+     ],
+     "slice_center": [
+      40,
+      40,
+      472,
+      212
+     ],
+     "use": "ardoise « Bulletin du jour » (texte craie par-dessus) ; Slice"
+    },
+    "Enamel": {
+     "offset": [
+      516,
+      0
+     ],
+     "size": [
+      256,
+      256
+     ],
+     "slice_center": [
+      44,
+      44,
+      212,
+      208
+     ],
+     "use": "plaque émaillée vissée (note de la station, Fermer) ; Slice"
+    },
+    "ArrowSign": {
+     "offset": [
+      0,
+      260
+     ],
+     "size": [
+      256,
+      96
+     ],
+     "slice_center": [
+      52,
+      32,
+      196,
+      64
+     ],
+     "use": "onglet en flèche de direction : ImageColor3 blanc = actif (émail crème), #8A5A3A = inactif (bois) ; Slice"
+    },
+    "LuggageTag": {
+     "offset": [
+      260,
+      260
+     ],
+     "size": [
+      256,
+      96
+     ],
+     "slice_center": [
+      64,
+      24,
+      232,
+      68
+     ],
+     "use": "étiquette de bagage (« 3 remontées en service ») ; Slice"
+    },
+    "BrassButton": {
+     "offset": [
+      520,
+      260
+     ],
+     "size": [
+      256,
+      96
+     ],
+     "slice_center": [
+      32,
+      28,
+      224,
+      64
+     ],
+     "use": "bouton de laiton (« Damer la piste », « Y aller », « Débloquer ») ; Slice"
+    },
+    "LampOn": {
+     "offset": [
+      780,
+      0
+     ],
+     "size": [
+      32,
+      48
+     ],
+     "slice_center": null,
+     "use": "voyant allumé : ImageColor3 vert / rouge / or"
+    },
+    "LampOff": {
+     "offset": [
+      816,
+      0
+     ],
+     "size": [
+      32,
+      48
+     ],
+     "slice_center": null,
+     "use": "voyant éteint"
+    },
+    "Screw": {
+     "offset": [
+      852,
+      0
+     ],
+     "size": [
+      32,
+      32
+     ],
+     "slice_center": null,
+     "use": "vis seule (plaques, ardoise)"
+    }
+   }
+  }
+ },
+ "total_images": 10
+}
