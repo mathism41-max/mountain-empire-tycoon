@@ -3,8 +3,12 @@
 -- Écrite le 2026-12-09, NON exécutée à la livraison (pas d'exécuteur Luau hors de Studio) : `stylua --check` et
 -- `rojo build` seulement. À lancer dans Studio : require(game.ServerStorage.UnitTests.RunAll)().
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local StarterPlayer = game:GetService("StarterPlayer")
+
+local EconomyRenown =
+	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("EconomyRenown"))
 
 local TestKit = require(script.Parent.TestKit)
 
@@ -70,6 +74,7 @@ return function(test: TestKit.TestFn)
 		Equal(cards[2].state, "Available")
 		Equal(cards[4].state, "Soon", "plan fermé")
 		Equal(cards[4].icon, "Lock")
+		Equal(cards[4].price, "Plus tard", "page « pour plus tard » d'Émile")
 		Equal(cards[4].sub, "le 1 000e client", "condition écrite")
 		True(cards[3].isNew and not cards[2].isNew, "OldStation jamais annoncé : Nouveau")
 		Equal(Rules.FirstModel(MODELS, state), 3, "le plan nouveau est choisi à l'ouverture")
@@ -98,6 +103,8 @@ return function(test: TestKit.TestFn)
 		Equal(Rules.RefusalText("Inconnu"), "Impossible pour le moment.")
 		local title = Rules.ModelSheet(street, state, 100)
 		Equal(title, "Plan n° 2 · La rue de la buvette")
+		Equal(Rules.PlanName("Heritage"), "Autour du guichet", "plan 1 renommé (narration)")
+		Equal(Rules.PlanName("OldStation"), "Côté vieille gare", "plan 3 renommé (narration)")
 	end)
 
 	test(
@@ -227,17 +234,29 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
-	test("quartiers : ligne d'ouverture, paliers 6 à 10 seulement", function()
+	test("quartiers : annonce de la narration, % lu dans Config/EconomyRenown, paliers 6 à 10 seulement", function()
 		local Rules = clientModule("BuildMenuRules")
 		if Rules == nil then
 			return
 		end
-		Equal(Rules.QuarterLine(7, 4), "Le Hameau du torrent ouvre : +4 % de visiteurs")
-		Equal(Rules.QuarterLine(10, 7), "Le Bourg d'Émile ouvre : +7 % de visiteurs")
-		Equal(Rules.QuarterLine(6, 3.5), "Les Sorbiers ouvre : +3,5 % de visiteurs")
+		local pcts: { [number]: number } = {}
+		for _, quarter in EconomyRenown.Quarters do
+			pcts[quarter.tier] = quarter.visitorsPct
+		end
+		for tier = 6, 10 do
+			Equal(Rules.QuarterPct(tier), pcts[tier], `% du palier {tier} = Config`)
+		end
+		Equal(Rules.QuarterLine(6), `Les Sorbiers s'éveillent : +{pcts[6]} % de visiteurs !`)
+		Equal(Rules.QuarterLine(7), `Les Balcons s'éveillent : +{pcts[7]} % de visiteurs !`)
+		Equal(Rules.QuarterLine(9), `Le Quartier du train s'éveille : +{pcts[9]} % de visiteurs !`, "singulier")
+		Equal(
+			Rules.QuarterLine(10, 99),
+			`Le Pré d'Émile s'éveille : +{pcts[10]} % de visiteurs !`,
+			"la Config prime"
+		)
+		Equal(Rules.QuarterSheet(8), `Quartier : Les Myrtilles (+{pcts[8]} % de visiteurs)`)
 		Nil(Rules.QuarterLine(5, 3), "pas de quartier au palier 5")
-		Nil(Rules.QuarterLine(8, 0))
-		Nil(Rules.QuarterLine("8", 5))
+		Nil(Rules.QuarterLine("8"))
 	end)
 
 	test("textes : longueurs (onglets 10, noms de plan 26, refus 60), 10 plans nommés", function()
@@ -250,17 +269,28 @@ return function(test: TestKit.TestFn)
 			True((utf8.len(label) :: number) <= 10, label)
 		end
 		local count = 0
-		for id, model in M.Models do
+		for id, plan in Strings.Models.Plan do
 			count += 1
-			True((utf8.len(model.name) :: number) <= 26, `nom du plan {id}`)
-			True((utf8.len(model.idea) :: number) <= 60, `idée du plan {id}`)
+			True((utf8.len(plan.Name) :: number) <= 26, `nom du plan {id}`)
+			True(plan.Note ~= "" and (utf8.len(plan.Note) :: number) <= 90, `note d'Émile du plan {id}`)
 		end
 		Equal(count, 10, "10 plans d'Émile")
+		Equal(Strings.Models.Locked.Later, "Plus tard")
+		local marcel = 0
+		for id, line in Strings.Story.Marcel.PlanUnlock do
+			marcel += 1
+			True(Strings.Models.Plan[id] ~= nil, `réplique de Marcel pour un plan connu ({id})`)
+			True(typeof(line) == "string" and line ~= "", `réplique {id}`)
+		end
+		Equal(marcel, 7, "plans 4 à 10")
 		for code, text in M.Refusals do
 			True((utf8.len(text) :: number) <= 60, `refus {code}`)
 		end
 		for tier = 6, 10 do
-			True(typeof(M.Quarters[tier]) == "string", `quartier du palier {tier}`)
+			local quarter = Strings.Quarter[tier]
+			True(typeof(quarter.Name) == "string", `nom du quartier {tier}`)
+			True(string.find(quarter.Opened, "{pct}", 1, true) ~= nil, `annonce {tier} : % non écrit`)
+			True(string.find(quarter.Opened, "%d") == nil, `annonce {tier} : aucun chiffre`)
 		end
 	end)
 end

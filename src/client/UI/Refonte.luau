@@ -529,8 +529,9 @@ local function onProgress(event: any)
 		BeautyUi.OnProgress(event) -- DEC-087 : bannière « ★★★ Superbe ! » au gain d'un palier de beauté
 		StationMenu.Refresh()
 	elseif kind == "QuarterOpened" then
-		-- DEC-098, MODELES_STATION §9 bis : « Le Hameau du torrent ouvre : +4 % de visiteurs » (événement proposé au Lead :
-		-- { kind = "QuarterOpened", tier = 6..10, pct }). Famille Étoile : après la sortie des 8 maisons (3 s).
+		-- DEC-098, MODELES_STATION §9 bis, CARNET_PLANS_EMILE §3.3 : « Les Balcons s'éveillent : +4 % de visiteurs ! »
+		-- (événement proposé au Lead : { kind = "QuarterOpened", tier = 6..10 } ; % lu dans Config/EconomyRenown.Quarters,
+		-- `pct` de l'événement en repli seulement). Famille Étoile : après la sortie des 8 maisons (3 s).
 		local text = BuildMenuRules.QuarterLine(event.tier, event.pct)
 		if text then
 			RefonteHud.Info(text, `Quarter:{event.tier}`, Notices.Priority.Star, 20)
