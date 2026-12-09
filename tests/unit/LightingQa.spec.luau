@@ -98,8 +98,12 @@ return function(test: TestKit.TestFn)
 		NightGlow.Step(registry, always(false), alive)
 		True(not NightGlow.IsAsleep(registry, glass), "réveillée au retour")
 		Equal(glass.Material, Enum.Material.Glass, "jour au retour : jamais de néon")
+		-- BasePart.Color est stocké en 8 bits par canal (Color3uint8) : un mélange est arrondi au 1/255 le plus proche
+		-- (écart ≤ 0,5/255 par canal, 1,5/255 au total). Si l'aspect d'origine avait été remplacé par la lueur proposée,
+		-- l'écart serait ≈ 0,96 (couleur = WarmColor) : la tolérance de 3/255 sépare nettement les deux cas.
 		local dayColor = GLASS_COLOR:Lerp(DayLighting.Glow.WarmColor, DayLighting.Glow.WindowDayMix)
-		True(colorGap(glass.Color, dayColor) < 1e-3, "jour au retour : mélange sur l'aspect d'origine")
+		True(colorGap(glass.Color, dayColor) < 3 / 255, "jour au retour : mélange sur l'aspect d'origine")
+		True(colorGap(glass.Color, DayLighting.Glow.WarmColor) > 0.3, "jour au retour : pas la lueur seule")
 		-- Nuit suivante : la vitre se rallume, la maison endormie reste éteinte (état logique conservé).
 		NightGlow.Step(registry, always(true), alive)
 		Equal(glass.Material, Enum.Material.Neon, "nuit suivante : vitre allumée")
