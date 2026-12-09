@@ -1,0 +1,63 @@
+{
+ "name": "MET_Collection_IglooLantern",
+ "triangles": 1365,
+ "parts": {
+  "MET_Collection_IglooLantern_Brass": 286,
+  "MET_Collection_IglooLantern_Fur": 80,
+  "MET_Collection_IglooLantern_Ice": 104,
+  "MET_Collection_IglooLantern_Iron": 12,
+  "MET_Collection_IglooLantern_Light": 48,
+  "MET_Collection_IglooLantern_Snow": 657,
+  "MET_Collection_IglooLantern_SnowShade": 178
+ },
+ "size_studio": [
+  9.0,
+  7.55,
+  10.02
+ ],
+ "markers": {
+  "Seat_1": [
+   -2.428,
+   1.7,
+   1.801
+  ],
+  "Seat_2": [
+   -0.986,
+   1.7,
+   3.077
+  ],
+  "Seat_3": [
+   0.986,
+   1.7,
+   3.077
+  ],
+  "Seat_4": [
+   2.428,
+   1.7,
+   1.801
+  ],
+  "Entrance": [
+   0.0,
+   0.0,
+   -5.94
+  ]
+ },
+ "colliders": [
+  "Wall_1",
+  "Wall_2",
+  "Wall_3",
+  "Wall_4",
+  "Wall_5",
+  "Wall_6",
+  "Wall_7",
+  "Wall_8",
+  "Wall_9",
+  "WallHigh_1",
+  "WallHigh_2",
+  "WallHigh_3",
+  "WallHigh_4",
+  "PorchL",
+  "PorchR"
+ ],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,65 @@
+{
+ "name": "MET_Collection_LtdNoelSleigh",
+ "triangles": 2180,
+ "parts": {
+  "MET_Collection_LtdNoelSleigh_Bells_Copper": 240,
+  "MET_Collection_LtdNoelSleigh_Bells_Velvet": 72,
+  "MET_Collection_LtdNoelSleigh_Copper": 320,
+  "MET_Collection_LtdNoelSleigh_Crystal": 264,
+  "MET_Collection_LtdNoelSleigh_GiftTeal": 24,
+  "MET_Collection_LtdNoelSleigh_GiftViolet": 36,
+  "MET_Collection_LtdNoelSleigh_Iris_Iris": 396,
+  "MET_Collection_LtdNoelSleigh_NightIron": 484,
+  "MET_Collection_LtdNoelSleigh_Snow": 104,
+  "MET_Collection_LtdNoelSleigh_Star_Crystal": 36,
+  "MET_Collection_LtdNoelSleigh_Star_Iris": 28,
+  "MET_Collection_LtdNoelSleigh_Velvet": 176
+ },
+ "size_studio": [
+  12.55,
+  10.0,
+  12.32
+ ],
+ "markers": {
+  "Seat_1": [
+   -1.25,
+   2.85,
+   -0.991
+  ],
+  "Seat_2": [
+   1.25,
+   2.85,
+   -0.991
+  ],
+  "Seat_3": [
+   -1.25,
+   2.85,
+   2.109
+  ],
+  "Seat_4": [
+   1.25,
+   2.85,
+   2.109
+  ],
+  "StarPivot": [
+   0.0,
+   8.95,
+   -4.291
+  ],
+  "Board": [
+   -3.95,
+   0.0,
+   0.109
+  ],
+  "Glint": [
+   0.0,
+   9.55,
+   -4.291
+  ]
+ },
+ "colliders": [
+  "Hull",
+  "Runners"
+ ],
+ "date": "2026-12-09"
+}

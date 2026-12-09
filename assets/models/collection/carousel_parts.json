@@ -1,0 +1,67 @@
+{
+ "name": "MET_Collection_Carousel",
+ "triangles": 3942,
+ "parts": {
+  "MET_Collection_Carousel_Rotor_Fabric": 380,
+  "MET_Collection_Carousel_Rotor_FabricCream": 344,
+  "MET_Collection_Carousel_Rotor_Gold": 2548,
+  "MET_Collection_Carousel_Rotor_GoldLight": 288,
+  "MET_Collection_Carousel_Rotor_Snow": 22,
+  "MET_Collection_Carousel_Rotor_WoodLight": 136,
+  "MET_Collection_Carousel_Snow": 40,
+  "MET_Collection_Carousel_Stone": 184
+ },
+ "size_studio": [
+  13.74,
+  19.2,
+  13.82
+ ],
+ "markers": {
+  "Seat_1": [
+   0.0,
+   4.836,
+   -5.0
+  ],
+  "Seat_2": [
+   -4.33,
+   5.336,
+   -2.5
+  ],
+  "Seat_3": [
+   -4.33,
+   4.836,
+   2.5
+  ],
+  "Seat_4": [
+   -0.0,
+   5.336,
+   5.0
+  ],
+  "Seat_5": [
+   4.33,
+   4.836,
+   2.5
+  ],
+  "Seat_6": [
+   4.33,
+   5.336,
+   -2.5
+  ],
+  "RotorPivot": [
+   0.0,
+   0.85,
+   0.0
+  ],
+  "Glint": [
+   0.0,
+   17.3,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Base",
+  "Base45",
+  "Column"
+ ],
+ "date": "2026-12-09"
+}
