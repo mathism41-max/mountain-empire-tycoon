@@ -23,6 +23,10 @@
 --   BagService.GetHeldItem(player): string?     -- objet tenu en main (session)
 --   BagService.Refresh(player)                  -- republie les attributs (après un changement d'équipement)
 --   BagService.GetRefusals(): { [string]: number }
+--   BagService.NoteRefusal(player, reason, seconds?) -- QA m2 : un handler qui refuse (false) donne la vraie raison
+--                                                    -- ("CupsFull", "AtMax", "NoCharge", "Recharging", "Active",
+--                                                    -- "SkyResting") et l'attente en s ; renvoyées dans ActionResult
+--                                                    -- (reason, waitSeconds), affichage par ui-ux.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -56,6 +60,13 @@ local PUBLIC_ERROR: { [string]: Station.ActionError } = {
 	Riding = "Busy",
 	TooSoon = "Busy",
 	Cooldown = "Busy",
+	-- QA m2 : refus des potions et de l'aurore (raison exacte dans ActionResult.reason).
+	NoCharge = "Invalid",
+	CupsFull = "Busy",
+	AtMax = "Busy",
+	Recharging = "Busy",
+	Active = "Busy",
+	SkyResting = "Busy",
 }
 
 local BagService = {}
@@ -69,20 +80,32 @@ local heldItem: { [Player]: string } = {}
 local lastUseAt: { [Player]: number } = {}
 local instantAt: { [Player]: { [string]: number } } = {}
 local refusals: { [string]: number } = {}
+-- QA m2 : raison exacte d'un refus d'effet, notée par le handler pendant son appel (BagService.NoteRefusal).
+type Refusal = { reason: string, seconds: number? }
+local pendingRefusal: { [Player]: Refusal } = {}
 
 local function count(reason: string)
 	refusals[reason] = (refusals[reason] or 0) + 1
 end
 
-local function reply(player: Player, action: ClientContract.ActionKind, err: string?)
+local function reply(player: Player, action: ClientContract.ActionKind, err: string?, waitSeconds: number?)
 	if player.Parent ~= Players then
 		return
 	end
 	local result: ClientContract.ActionResult = { action = action, ok = err == nil }
 	if err ~= nil then
 		result.error = PUBLIC_ERROR[err] or "Invalid"
+		result.reason = err
+		if waitSeconds ~= nil and waitSeconds == waitSeconds and waitSeconds > 0 then
+			result.waitSeconds = math.ceil(waitSeconds)
+		end
 	end
 	Net.FireClient(Network.Names.ActionResult, player, result)
+end
+
+-- QA m2 : à appeler par un handler juste avant de renvoyer false (raison exacte et attente en secondes).
+function BagService.NoteRefusal(player: Player, reason: string, seconds: number?)
+	pendingRefusal[player] = { reason = reason, seconds = seconds }
 end
 
 function BagService.RegisterUse(kind: string, handler: UseHandler)
@@ -210,14 +233,21 @@ local function onUse(player: Player, slot: unknown)
 		reply(player, "BagUse", "Cooldown")
 		return
 	end
+	pendingRefusal[player] = nil
 	local ok, done = pcall(handler, player, result.itemId)
+	local noted = pendingRefusal[player]
+	pendingRefusal[player] = nil
 	if not ok then
 		warn(`[Bag] Effet de {result.itemId} en erreur : {done}`)
 	end
 	if ok and done == true then
 		used[result.itemId] = now
+		reply(player, "BagUse", nil)
+	elseif ok and noted ~= nil and PUBLIC_ERROR[noted.reason] ~= nil then
+		reply(player, "BagUse", noted.reason, noted.seconds)
+	else
+		reply(player, "BagUse", "Empty")
 	end
-	reply(player, "BagUse", if ok and done == true then nil else "Empty")
 end
 
 -- Drapeau éteint : refus propre "Unavailable" (comme AlphaGateService).

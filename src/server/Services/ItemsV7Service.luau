@@ -161,6 +161,7 @@ local function drink(player: Player, itemId: string): boolean
 	local result, err = PotionRules.Drink(potions, endsOf(collection), itemId, os.time())
 	if result == nil then
 		count(err or "Refused")
+		BagService.NoteRefusal(player, err or "Empty") -- QA m2 : vraie raison jusqu'au client
 		return false
 	end
 	collection.potions = result.potions
@@ -183,9 +184,10 @@ local function startAurora(player: Player, _itemId: string): boolean
 	end
 	local now = os.time()
 	local ownerNext = if typeof(collection.auroraNext) == "number" then collection.auroraNext else 0
-	local ok, refusal = AuroraRules.CanStart(sky, ownerNext, now)
+	local ok, refusal, seconds = AuroraRules.CanStart(sky, ownerNext, now)
 	if not ok then
 		count(refusal or "Refused")
+		BagService.NoteRefusal(player, refusal or "Empty", seconds) -- QA m2 : « Le ciel se repose : encore X min »
 		return false
 	end
 	local nextSky, nextCharge = AuroraRules.Start(player.UserId, now)

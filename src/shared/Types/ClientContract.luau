@@ -623,7 +623,10 @@ export type ActionResult = {
 	objectId: number?, -- HeritageRepair accepté : identifiant de l'objet de station qui remplace le vestige (le café)
 	cleared: { string }?, -- BuildPlace accepté : vestiges dégagés à la même pression (GDD v1.4 §11.1, 0 €)
 	reason: string?, -- GroomerExit envoyé par le serveur : "Exit" (demande du joueur), "Completed", "GarageRemoved",
-	-- "SlopeChanged", "Character" (personnage perdu ou mort), "Maintenance" ; SnowmobileExit : Types/Ride.EndReason
+	-- "SlopeChanged", "Character" (personnage perdu ou mort), "Maintenance" ; SnowmobileExit : Types/Ride.EndReason ;
+	-- BagUse refusé (QA m2) : raison exacte ("CupsFull", "AtMax", "NoCharge", "Recharging", "Active", "SkyResting",
+	-- "Cooldown", "Empty"…)
+	waitSeconds: number?, -- BagUse refusé (QA m2) : secondes avant de réessayer (« Le ciel se repose : encore X min »)
 	-- Refonte (B2) : valeurs CALCULÉES PAR LE SERVEUR, affichage seulement.
 	xp: number?, -- XP gagnée par cette action (0 si record déjà atteint)
 	padId: string?, -- PadBuy : bouton acheté
