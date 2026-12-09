@@ -6,8 +6,8 @@
 -- - ÉTEINT tant que Config/Features.Bag est faux : BagUse et BagAssign répondent "Unavailable", l'attribut BagOn reste
 --   absent, rien n'est lu ni écrit.
 -- - Le client n'envoie que des intentions (place, identifiant). Le serveur vérifie la possession, la catégorie
---   (Gadget), la taille du sac (5e place : sac de guide équipé), la course (RaceService : rien en course) et la cadence
---   (seau à jetons de Net + BagRules.UseGap).
+--   (Gadget), la taille du sac (5e place : sac de guide équipé), la course (RaceService : rien en course), la motoneige
+--   (rien en balade) et la cadence (seau à jetons de Net + BagRules.UseGap).
 -- - Seul écrivain de profile.Data.collection.bag (mutation synchrone, puis MarkDirty). L'objet tenu en main est un
 --   état de SESSION (jamais sauvegardé) ; un lanceur tenu passe par SnowballService.SetEquipped.
 -- - Aucun effet sur l'argent, l'XP ni la réputation : ce service ne requiert aucun service d'économie ni d'XP.
@@ -36,6 +36,7 @@ local Station = require(Shared.Types.Station)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local RaceService = require(script.Parent.RaceService)
 local SnowballService = require(script.Parent.SnowballService)
+local SnowmobileService = require(script.Parent.SnowmobileService)
 
 type UseHandler = (player: Player, itemId: string) -> boolean
 
@@ -48,6 +49,7 @@ local PUBLIC_ERROR: { [string]: Station.ActionError } = {
 	Empty = "Invalid",
 	SlotLocked = "Locked",
 	Racing = "Locked",
+	Riding = "Busy",
 	TooSoon = "Busy",
 }
 
@@ -142,6 +144,12 @@ local function onUse(player: Player, slot: unknown)
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
 		count("NotLoaded")
+		return
+	end
+	-- En motoneige : L2 et R2 servent à conduire, le sac est inactif (DEC-097 point 27).
+	if SnowmobileService.IsRiding(player) then
+		count("Riding")
+		reply(player, "BagUse", "Riding")
 		return
 	end
 	local now = os.clock()

@@ -43,7 +43,9 @@ export type SnowmobileConfig = {
 	MinSendSeconds: number, -- écart minimal entre deux envois provoqués par un changement
 	MaxStepSeconds: number, -- un pas serveur n'avance jamais de plus que ce temps de conduite
 	-- Obstacles : rayons horizontaux à cette hauteur au-dessus du sol, à ± ObstacleHalfWidth du centre
+	-- (et au centre), plus une rangée basse à ObstacleLowHeight (bancs, barrières, murets : QA m4)
 	ObstacleHeight: number,
+	ObstacleLowHeight: number,
 	ObstacleHalfWidth: number,
 	HalfLength: number, -- studs : demi-longueur du modèle (attribut HalfLength de l'Art : 5,75)
 	-- Places (repère du pivot du modèle ; pivot au sol, avant vers -Z) : repère `Seat` de l'Art, plus la hauteur du
@@ -54,6 +56,9 @@ export type SnowmobileConfig = {
 	-- Monter, descendre, sortir
 	SummonAhead: number, -- studs devant le joueur où la motoneige apparaît (jamais ailleurs : pas de téléportation)
 	BoardDistance: number, -- studs : un passager monte s'il est à moins de cette distance de la motoneige
+	-- QA M5 : écart de hauteur maximal entre les pieds du personnage et le sol de la vallée sous lui (départ) ou sous la
+	-- motoneige (passager) ; au-delà (toit, rocher, saut), refus "Busy" : jamais de téléportation verticale.
+	SummonMaxDrop: number,
 	ExitSide: number, -- studs à gauche (conducteur) ou à droite (passager) où l'avatar est reposé
 	ExitLift: number, -- studs au-dessus du sol
 	MovedTolerance: number, -- studs : personnage déplacé d'au moins ça par un autre service = balade terminée ("Moved")
@@ -97,6 +102,7 @@ local Snowmobile: SnowmobileConfig = deepFreeze({
 	MinSendSeconds = 0.15,
 	MaxStepSeconds = 0.25,
 	ObstacleHeight = 2.5,
+	ObstacleLowHeight = 0.8,
 	ObstacleHalfWidth = 1.6,
 	HalfLength = 5.75,
 	DriverSeat = Vector3.new(0, 2.55, 0.8),
@@ -104,6 +110,7 @@ local Snowmobile: SnowmobileConfig = deepFreeze({
 	SeatRootLift = 1.6,
 	SummonAhead = 7,
 	BoardDistance = 14,
+	SummonMaxDrop = 6,
 	ExitSide = 4,
 	ExitLift = 3,
 	MovedTolerance = 12,

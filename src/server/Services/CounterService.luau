@@ -44,6 +44,7 @@ local LookRules = require(Shared.Utilities.LookRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
+local NoSnowZone = require(Shared.Utilities.NoSnowZone)
 local UpgradeRules = require(Shared.Utilities.UpgradeRules)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
@@ -341,6 +342,9 @@ local function makeModel(player: Player, index: number, name: string, spot: Vall
 	model:SetAttribute(BATTR.BuildingId, id)
 	model:SetAttribute(CATTR.OwnerUserId, player.UserId)
 	model:SetAttribute(BATTR.Steps, UpgradeRules.StepsAttribute(UpgradeService.GetLines(player, name)))
+	if name ~= SIGN_KEY then
+		NoSnowZone.Mark(model) -- guichet et sa file : sans boules de neige (QA M4, §16.5.6)
+	end
 	model.Parent = folder
 	return model
 end
@@ -382,6 +386,7 @@ local function makeStaff(index: number, post: string, path: string): Model?
 	end
 	-- Pivot au sol entre les pieds, LookVector = face (fiche npc_lea) : GetPivot / PivotTo seulement.
 	model:PivotTo(BuildGeometry.ObjectCFrame(origin, at, anchor.rot + place.rot, ground.Y))
+	NoSnowZone.MarkStoryCharacter(model) -- Léa : une boule fond avant de la toucher (§16.5.6)
 	model.Parent = folder
 	return model
 end

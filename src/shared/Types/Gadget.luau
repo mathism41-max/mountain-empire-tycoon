@@ -42,7 +42,7 @@ export type ZoneContext = {
 	busy: BusyFlags, -- états déclarés par le joueur lui-même (SnowballBusy)
 	interior: boolean, -- dans un volume étiqueté Config/Snowball.NoSnowTag (intérieurs, comptoirs, files des remontées)
 	groomer: boolean, -- à bord de la dameuse (attribut GroomerState du serveur)
-	raceRunning: boolean, -- une course chronométrée est en cours sur le serveur (tous les joueurs, courses équitables)
+	raceRunning: boolean, -- ce joueur court une course chronométrée (DEC-097 point 29, m9 : les coureurs seulement)
 }
 
 -- Raison d'une zone sans boules (premier motif trouvé, ordre de SnowballRules.ZoneBlock).
@@ -61,6 +61,8 @@ export type ThrowRefusal =
 	| "Minute" -- plus de MaxPerMinute boules sur 60 s
 	| "InFlight" -- MaxInFlightPerPlayer boules déjà en vol
 	| "ServerFull" -- MaxInFlightServer boules en vol sur le serveur
+	| "Riding" -- en motoneige (conducteur ou passager) : pas de boules (DEC-097 point 27)
+	| "Hidden" -- le lanceur est réglé sur « Personne » : il ne lance pas non plus (réciprocité, DEC-097 point 27)
 
 -- Ce qu'une boule a rencontré (décidé par le serveur) :
 -- "Player" : un joueur qui accepte d'être touché par ce lanceur (gerbe sur l'avatar, aucun autre effet) ;

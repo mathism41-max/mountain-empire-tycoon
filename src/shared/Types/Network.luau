@@ -103,6 +103,7 @@ export type RemoteName =
 	| "SnowmobileDrive"
 	| "SnowmobileExit"
 	| "SnowmobileBoard"
+	| "SnowmobileSeat"
 	| "BagUse"
 	| "BagAssign"
 	| "ServerAnnounce"
@@ -818,6 +819,15 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
 		description = "Client -> serveur : monter derrière un ami sur sa motoneige (capacité Passager)",
 	},
+	-- Client -> serveur : (open: boolean) le CONDUCTEUR ouvre ou ferme sa place passager (DEC-097 point 27 ; QA m7).
+	-- Le serveur vérifie qu'il conduit ; fermer fait descendre le passager. Aucune autre conséquence. Réponse :
+	-- ActionResult.
+	SnowmobileSeat = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 1 }),
+		description = "Client -> serveur : le conducteur ouvre ou ferme sa place passager",
+	},
 	-- ===== Sac et annonces (collection v6, point 6 ; Services/BagService, Utilities/BagRules ; ÉTEINT tant que
 	-- Config/Features.Bag = false : réponse ActionResult "Unavailable", rien d'autre) =====
 	-- Client -> serveur : (slot: entier 1..5) « j'utilise la place n » (schéma : BagRules.IsUseRequest). INTENTION
@@ -932,6 +942,7 @@ local NAMES = table.freeze({
 	SnowmobileDrive = "SnowmobileDrive" :: RemoteName,
 	SnowmobileExit = "SnowmobileExit" :: RemoteName,
 	SnowmobileBoard = "SnowmobileBoard" :: RemoteName,
+	SnowmobileSeat = "SnowmobileSeat" :: RemoteName,
 	BagUse = "BagUse" :: RemoteName,
 	BagAssign = "BagAssign" :: RemoteName,
 	ServerAnnounce = "ServerAnnounce" :: RemoteName,

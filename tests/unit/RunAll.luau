@@ -23,6 +23,7 @@ local EXPECTED_SPECS = {
 	"BuildTray.spec",
 	"CapabilityRules.spec", -- 2026-12-09 : voie B (plafonds +50 %, égalité en course, garde de vitesse, aucun effet sur l'argent)
 	"Carnet1.spec",
+	"CatalogOrder.spec", -- 2026-12-09 : instantané de l'ordre figé du catalogue, ajout à la fin seulement (QA v6 M3)
 	"Characters.spec",
 	"Cinematic.spec",
 	"CinematicLoading.spec",
@@ -55,6 +56,7 @@ local EXPECTED_SPECS = {
 	"LightingQa.spec",
 	"LiveContracts.spec",
 	"Look.spec",
+	"ModuleNames.spec", -- 2026-12-09 : aucun module nommé comme un membre d'Instance (Config/Capabilities -> ItemCapabilities)
 	"Motion.spec",
 	"Mountain.spec",
 	"Movement.spec",
@@ -70,6 +72,7 @@ local EXPECTED_SPECS = {
 	"Refonte.spec",
 	"RefonteB2.spec",
 	"Relief.spec",
+	"RenownQuarters.spec", -- 2026-12-09 : quartiers de renommée, option A (MODELES_STATION §8.1, tests (a) à (e))
 	"SaveV6.spec",
 	"SaveV7.spec",
 	"SaveV8.spec",

@@ -69,6 +69,8 @@ local CustomizeRules = require(Shared.Utilities.CustomizeRules)
 local Format = require(Shared.Utilities.Format)
 local Guard = require(Shared.Utilities.Guard)
 local LiftRules = require(Shared.Utilities.LiftRules)
+local NoSnowZone = require(Shared.Utilities.NoSnowZone)
+local Snowball = require(Shared.Config.Snowball)
 local Limits = require(Shared.Config.Limits)
 local Net = require(Shared.Net)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
@@ -212,6 +214,15 @@ local function spawnModel(player: Player, index: number, record: LiftRecord, met
 	)
 	BuildingModels.ApplyColors(model, record.colors)
 	applyLevel(model, index, record, metrics)
+	-- File d'attente au pied de la remontée : sans boules de neige (QA M4, §16.5.6). Boîte de LiftQueueSize centrée un
+	-- peu en aval de la gare de départ, dans l'axe de la ligne (aucune pièce ajoutée au modèle).
+	local queue = Snowball.LiftQueueSize
+	local alongUnit = if along.Magnitude > 1e-6 then along.Unit else Vector2.new(0, 1)
+	local center = record.bottom - alongUnit * (queue.Z / 2 - 8)
+	local flat = origin:PointToWorldSpace(Vector3.new(center.X, 0, center.Y))
+	local at = Vector3.new(flat.X, metrics.bottomHeight + queue.Y / 2 - 2, flat.Z)
+	local worldAlong = origin:VectorToWorldSpace(Vector3.new(alongUnit.X, 0, alongUnit.Y))
+	NoSnowZone.Mark(model, CFrame.lookAt(at, at + worldAlong), queue)
 	model.Parent = folder
 	return model
 end

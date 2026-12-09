@@ -8,7 +8,7 @@
 
 local AlphaSave = require(script.Parent.AlphaSave)
 local Alpha = require(script.Parent.Parent.Types.Alpha)
-local Capabilities = require(script.Parent.Parent.Config.Capabilities)
+local ItemCapabilities = require(script.Parent.Parent.Config.ItemCapabilities)
 local Catalog = require(script.Parent.Parent.Config.Catalog)
 local Chest = require(script.Parent.Parent.Types.Chest)
 local EconomyShop = require(script.Parent.Parent.Config.EconomyShop)
@@ -143,11 +143,11 @@ local function checkItem(entry: any, secret: boolean, problems: { string })
 	end
 	-- Glisse : l'échelle validée exacte (point 15), sans dépasser le plafond hors course.
 	if capability.kind == "RideSpeed" then
-		local want = Capabilities.RideSpeedPct[entry.rarity]
+		local want = ItemCapabilities.RideSpeedPct[entry.rarity]
 		if entry.category ~= "Ride" or rank < RIDE_RANK_MIN or rank > DIVINE_RANK or capability.speedPct ~= want then
 			table.insert(problems, `{label} : vitesse de glisse hors de l'échelle du point 15`)
 		end
-	elseif capability.speedPct ~= nil and capability.speedPct > Capabilities.RideCapPct then
+	elseif capability.speedPct ~= nil and capability.speedPct > ItemCapabilities.RideCapPct then
 		table.insert(problems, `{label} : bonus de vitesse au-dessus du plafond`)
 	end
 	if TELEPORT_KINDS[capability.kind] and (capability.cooldown or 0) < TELEPORT_COOLDOWN_MIN then

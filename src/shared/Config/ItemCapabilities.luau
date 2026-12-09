@@ -1,9 +1,9 @@
 --!strict
--- Capabilities (Config) : bornes de la voie B (DEC-097 points 14, 15 et 20 ; ECONOMIE_BOUTIQUE_V2 §17.5 et §17.8) : échelle de vitesse de la glisse, plafonds cumulés hors course, garde de vitesse du serveur. Propriétaire : lead-luau-developer (forme) ; valeurs : décision du créateur et game-economy-designer.
+-- ItemCapabilities (Config) : bornes de la voie B (DEC-097 points 14, 15 et 20 ; ECONOMIE_BOUTIQUE_V2 §17.5 et §17.8) : échelle de vitesse de la glisse, plafonds cumulés hors course, garde de vitesse du serveur. Propriétaire : lead-luau-developer (forme) ; valeurs : décision du créateur et game-economy-designer.
 -- Lu par Utilities/CapabilityRules (pur) et Utilities/LiveChecks. AUCUN effet sur l'argent, l'XP ni la réputation :
 -- ce module ne contient que des pourcentages de vitesse et des marges de contrôle.
 
-export type CapabilitiesConfig = {
+export type ItemCapabilitiesConfig = {
 	-- Échelle validée de la glisse (point 15) : bonus de vitesse HORS COURSE en % par rareté d'objet de glisse.
 	RideSpeedPct: { [string]: number },
 	-- §17.8 règle 3 : glisse + boule à neige + affûtage + élan, au plus +50 % au total (hors course).
@@ -17,7 +17,7 @@ export type CapabilitiesConfig = {
 	SpeedGuardStrikes: number,
 }
 
-local Capabilities: CapabilitiesConfig = table.freeze({
+local ItemCapabilities: ItemCapabilitiesConfig = table.freeze({
 	RideSpeedPct = table.freeze({
 		Rare = 5, -- luge
 		Epic = 10, -- snowboard
@@ -31,6 +31,9 @@ local Capabilities: CapabilitiesConfig = table.freeze({
 	SpeedGuardStrikes = 3,
 })
 
-assert(Capabilities.RideCapPct >= Capabilities.RideSpeedPct.Divine, "[Config.Capabilities] plafond sous la Divine")
+assert(
+	ItemCapabilities.RideCapPct >= ItemCapabilities.RideSpeedPct.Divine,
+	"[Config.ItemCapabilities] plafond sous la Divine"
+)
 
-return Capabilities
+return ItemCapabilities

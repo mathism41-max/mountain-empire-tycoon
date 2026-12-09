@@ -6,6 +6,8 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CapabilityRules = require(ReplicatedStorage.Shared.Utilities.CapabilityRules)
+local ClientContract = require(ReplicatedStorage.Shared.Types.ClientContract)
 local Features = require(ReplicatedStorage.Shared.Config.Features)
 local InputActions = require(ReplicatedStorage.Shared.Config.InputActions)
 local Network = require(ReplicatedStorage.Shared.Types.Network)
@@ -339,8 +341,8 @@ return function(test: TestKit.TestFn)
 
 	-- ===== Contrats =====
 
-	test("Remotes : quatre intentions client -> serveur, débit limité, assez pour le renvoi du client", function()
-		for _, name in { "SnowmobileStart", "SnowmobileDrive", "SnowmobileExit", "SnowmobileBoard" } do
+	test("Remotes : cinq intentions client -> serveur, débit limité, assez pour le renvoi du client", function()
+		for _, name in { "SnowmobileStart", "SnowmobileDrive", "SnowmobileExit", "SnowmobileBoard", "SnowmobileSeat" } do
 			local spec = (Network.Remotes :: any)[name]
 			assert(spec, `{name} au catalogue`)
 			Equal(spec.kind, "RemoteEvent", name)
@@ -388,8 +390,101 @@ return function(test: TestKit.TestFn)
 			for _, action in ride.actions do
 				names[action.name] = true
 			end
-			for _, name in { "SnowmobileThrottle", "SnowmobileBrake", "SnowmobileSteer", "SnowmobileExit" } do
+			for _, name in
+				{ "SnowmobileThrottle", "SnowmobileBrake", "SnowmobileSteer", "SnowmobileExit", "SnowmobileSeat" }
+			do
 				True(names[name] == true, name)
+			end
+		end
+	)
+	-- ===== Relecture QA du 2026-12-09 (DEC-097 point 27) =====
+
+	test("M5 : pas de départ ni de montée en l'air ou en hauteur (écart pieds-sol <= SummonMaxDrop)", function()
+		True(Snowmobile.SummonMaxDrop > 0 and Snowmobile.SummonMaxDrop <= 8)
+		Equal(SnowmobileRules.DropOk(5, 3, 2), true, "debout sur la neige")
+		Equal(SnowmobileRules.DropOk(5 + Snowmobile.SummonMaxDrop, 3, 2), true, "à la limite")
+		Equal(SnowmobileRules.DropOk(45, 3, 2), false, "toit ou rocher à 40 studs")
+		Equal(SnowmobileRules.DropOk(-20, 3, 2), false, "sous le sol")
+		Equal(SnowmobileRules.DropOk(0 / 0, 3, 2), false, "valeur illisible")
+	end)
+
+	test("m5 : un long pas ne franchit pas une marche trop raide au-delà de la mesure de pente", function()
+		local step: SnowmobileRules.Env = {
+			heightAt = function(p: Vector2): number?
+				return if p.Y < -(Snowmobile.ProbeStuds + 2) then 10 else 0
+			end,
+			inArea = function(_p: Vector2): boolean
+				return true
+			end,
+		}
+		local d = SnowmobileRules.NewDrive(Vector2.zero, Vector2.new(0, -1), 0)
+		d.speed = 60
+		SnowmobileRules.Intent(d, 0, 1, 0)
+		local stop = SnowmobileRules.Step(d, 0, Snowmobile.MaxStepSeconds, NONE, step)
+		Equal(stop, "Climb", "pas de 15 studs sur une marche de 10 : arrêt")
+		Equal(d.pos, Vector2.zero, "n'a pas sauté la marche")
+		local climb = SnowmobileRules.Effective({ speedBonus = 0, abilities = { "Climb" } }, false)
+		local c = SnowmobileRules.NewDrive(Vector2.zero, Vector2.new(0, -1), 0)
+		c.speed = 60
+		SnowmobileRules.Intent(c, 0, 1, 0)
+		Nil(SnowmobileRules.Step(c, 0, Snowmobile.MaxStepSeconds, climb, step), "Grimpe : passe")
+		True(Snowmobile.ObstacleLowHeight < Snowmobile.ObstacleHeight, "m4 : rangée basse sous la rangée haute")
+	end)
+
+	test("M3 : données de glisse de l'objet équipé ET possédé (Divine : +25 %, Passager, Grimpe)", function()
+		local aurora = { owned = { SnowmobileAurora = true }, equip = { Ride = "SnowmobileAurora" } }
+		local stats = SnowmobileRules.SanitizeStats(CapabilityRules.RideStatsOf(aurora))
+		assert(stats, "objet Divine équipé")
+		Near(stats.speedBonus, 0.25, 1e-9)
+		local effect = SnowmobileRules.Effective(stats, false)
+		Equal(effect.passenger, true)
+		Equal(effect.climb, true)
+		Near(SnowmobileRules.MaxSpeed(effect), Snowmobile.BaseSpeed * 1.25, 1e-9)
+		Equal(SnowmobileRules.Effective(stats, true).passenger, false, "en course : égalité")
+		Nil(CapabilityRules.RideStatsOf({ owned = {}, equip = { Ride = "SnowmobileAurora" } }), "pas possédé")
+		Nil(CapabilityRules.RideStatsOf({ owned = { SnowmobileAurora = true }, equip = {} }), "rien d'équipé")
+		Nil(CapabilityRules.RideStatsOf(nil), "profil absent")
+		local sled = CapabilityRules.RideStatsOf({ owned = { RideSledWood = true }, equip = { Ride = "RideSledWood" } })
+		assert(sled, "luge")
+		Near(sled.speedBonus, 0.05, 1e-9)
+		Equal(#sled.abilities, 0, "luge : aucune capacité")
+	end)
+
+	test("m7 : place passager fermable (Remote booléenne, attribut SeatOpen)", function()
+		local seat = (Network.Remotes :: any).SnowmobileSeat
+		assert(seat, "SnowmobileSeat au catalogue")
+		Equal(seat.direction, "ToServer")
+		True(seat.rateLimit ~= nil and seat.rateLimit.capacity <= 3, "débit bas")
+		Equal(ClientContract.SnowmobileAttributes.SeatOpen, "SeatOpen")
+	end)
+	test(
+		"m11 : en balade, L2 et R2 vont à la motoneige, jamais au sac (contexte Snowmobile au-dessus de BagHold et Bag)",
+		function()
+			local byName: { [string]: any } = {}
+			for _, context in InputActions.Contexts do
+				byName[context.name] = context
+			end
+			local ride, hold, bag = byName.Snowmobile, byName.BagHold, byName.Bag
+			assert(ride and hold and bag, "contextes Snowmobile, BagHold et Bag")
+			True(ride.sink == true, "Snowmobile absorbe ses touches")
+			True(ride.priority > hold.priority and ride.priority > bag.priority, "Snowmobile au-dessus du sac")
+			local rideKeys: { [string]: boolean } = {}
+			for _, action in ride.actions do
+				for _, binding in action.bindings do
+					local key = (binding :: any).key
+					if binding.device == "Gamepad" and key ~= nil then
+						rideKeys[key] = true
+					end
+				end
+			end
+			True(rideKeys.ButtonL2 == true and rideKeys.ButtonR2 == true, "gâchettes de conduite")
+			for _, action in hold.actions do
+				for _, binding in action.bindings do
+					local key = (binding :: any).key
+					if binding.device == "Gamepad" and (key == "ButtonL2" or key == "ButtonR2") then
+						True(rideKeys[key] == true, `{action.name} : {key} recouvert pendant une balade`)
+					end
+				end
 			end
 		end
 	)

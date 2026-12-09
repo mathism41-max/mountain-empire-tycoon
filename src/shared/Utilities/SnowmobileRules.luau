@@ -286,6 +286,16 @@ function SnowmobileRules.Step(
 		drive.edgeStops += 1
 		return "Edge"
 	end
+	-- QA m5 : un long pas (serveur ralenti) dépasse la mesure de pente (ProbeStuds) : on compare aussi le départ et
+	-- l'arrivée, et une marche trop raide au-delà de la mesure arrête la motoneige ("Climb").
+	if distance > c.ProbeStuds then
+		local here, there = env.heightAt(drive.pos), env.heightAt(nextPos)
+		if here ~= nil and there ~= nil and (there - here) / distance > limit then
+			drive.speed = 0
+			drive.climbStops += 1
+			return "Climb"
+		end
+	end
 	local blocked = env.isBlocked
 	if blocked and blocked(drive.pos, nextPos) then
 		drive.speed = 0
@@ -297,6 +307,14 @@ function SnowmobileRules.Step(
 	drive.traveled += distance
 	drive.maxStep = math.max(drive.maxStep, distance)
 	return nil
+end
+
+-- QA M5 : les pieds du personnage (`rootY` - `hipOffset`) sont-ils assez près du sol `groundY` (au plus SummonMaxDrop
+-- studs au-dessus ou au-dessous) pour prendre la motoneige ou monter derrière, sans téléportation verticale ?
+function SnowmobileRules.DropOk(rootY: number, hipOffset: number, groundY: number, config: Config?): boolean
+	local c = config or Snowmobile
+	local gap = rootY - hipOffset - groundY
+	return gap == gap and math.abs(gap) <= c.SummonMaxDrop
 end
 
 -- Plus grand déplacement possible en un pas (studs) : garde-fou « aucune téléportation » (tests, diagnostics).

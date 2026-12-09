@@ -16,8 +16,12 @@ local PlayerAttributes = table.freeze({
 	-- (ui-ux). Remis à false dès que le solde repasse sous le plafond.
 	ReserveFull = "ReserveFull",
 	RenownTier = "RenownTier", -- number : palier de renommée 0..10 (EconomyRenown.Tiers ; nom : Tiers[n + 1].name)
-	-- number : facteur de recette client (renommée × affluence × après-chalet), affichage « ×n clients par skieur »
+	-- number : facteur de recette client (renommée × (1 + Q / 100) × affluence × après-chalet, RenownTier.Compute ;
+	-- quartiers compris, DEC-098 option A), affichage « ×n clients par skieur »
 	RenownFactor = "RenownFactor",
+	-- number : Q, % de visiteurs des quartiers ouverts (0 avant le palier 6 ; EconomyRenown.Tiers[p].quarterVisitorsPct),
+	-- fiche du palier et annonce « s'éveillent » (ui-ux). Déjà compris dans RenownFactor : affichage seulement.
+	RenownQuarterPct = "RenownQuarterPct",
 	EarnedBoostStock = "EarnedBoostStock", -- string : réserve des boosts gagnés « n×3,n×4,n×5 » (BoostService)
 	EarnedBoostActive = "EarnedBoostActive", -- number : multiplicateur du boost gagné en cours (0 = aucun)
 	EarnedBoostEndsAt = "EarnedBoostEndsAt", -- number : os.time() serveur de fin du boost gagné en cours (0 = aucun)
@@ -454,6 +458,8 @@ local SnowmobileAttributes = table.freeze({
 	PassengerUserId = "PassengerUserId", -- number : passager, 0 si aucun
 	-- boolean : un ami peut monter derrière (capacité Passager de l'objet du conducteur, hors course, place libre)
 	PassengerOpen = "PassengerOpen",
+	-- boolean : le conducteur accepte un passager (DEC-097 point 27 ; SnowmobileSeat). Fausse : place fermée.
+	SeatOpen = "SeatOpen",
 })
 
 export type DataState = "Loading" | "Loaded"
@@ -529,6 +535,7 @@ export type ActionKind =
 	| "SnowmobileStart"
 	| "SnowmobileBoard"
 	| "SnowmobileExit"
+	| "SnowmobileSeat"
 	-- Sac (collection v6, BagService ; refusées "Unavailable" tant que Config/Features.Bag est éteint) :
 	| "BagUse"
 	| "BagAssign"

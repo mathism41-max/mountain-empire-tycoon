@@ -54,6 +54,8 @@ local AIM_LIFT = 0.12 -- relève un peu le regard de la caméra (une boule part 
 local HEAD_OFFSET = Vector3.new(0, 1.5, 0)
 local MAX_VISUALS = 40 -- sphères affichées à la fois au plus (au-delà : la boule n'est pas dessinée)
 local PUFF_SECONDS = 0.35
+-- QA m9 : marge locale sur la cadence (gigue du réseau) ; le serveur garde la cadence exacte.
+local CADENCE_MARGIN = 0.08
 local SNOW_COLOR = Color3.fromRGB(244, 247, 251)
 
 local player = Players.LocalPlayer
@@ -90,8 +92,14 @@ local function allBusy(): number
 	return bit32.bor(busy, polled)
 end
 
+-- En motoneige (conducteur ou passager), pas de boules (DEC-097 point 27 ; le serveur refuse aussi : "Riding").
+local function riding(): boolean
+	local value = player:GetAttribute(ATTR.SnowmobileState)
+	return typeof(value) == "string" and value ~= ""
+end
+
 function SnowballController.IsAvailable(): boolean
-	return isOn() and allBusy() == 0
+	return isOn() and allBusy() == 0 and not riding()
 end
 
 local function flushBusy()
@@ -152,7 +160,7 @@ function SnowballController.Throw(): boolean
 		return false
 	end
 	local now = os.clock()
-	if now - lastThrowAt < currentGadget().interval then
+	if now - lastThrowAt < currentGadget().interval + CADENCE_MARGIN then
 		return false
 	end
 	local character = player.Character

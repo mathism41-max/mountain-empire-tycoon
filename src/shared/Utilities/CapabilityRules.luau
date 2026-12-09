@@ -1,6 +1,6 @@
 --!strict
 -- CapabilityRules : règles PURES de la voie B (capacités des objets de la collection v6) : vitesse de la glisse par objet, cumul plafonné des bonus hors course (+50 %), vitesse à pied (+50 %, le x2 du début ne se cumule pas), égalité en course, garde de vitesse du serveur contre la triche. Propriétaire : lead-luau-developer.
--- Références : DEC-097 points 14, 15 et 20 ; ECONOMIE_BOUTIQUE_V2 §17.5 et §17.8 ; valeurs : Config/Capabilities.
+-- Références : DEC-097 points 14, 15 et 20 ; ECONOMIE_BOUTIQUE_V2 §17.5 et §17.8 ; valeurs : Config/ItemCapabilities.
 --
 -- Règles non négociables (§17.8) :
 -- - En course : AUCUN bonus, AUCUNE capacité (vitesse des skis offerts).
@@ -9,11 +9,11 @@
 --   requiert aucun module d'économie, de visiteurs ni d'XP (tests/unit/CapabilityRules.spec).
 -- - Une étoile ne renforce jamais une capacité : les étoiles ne sont pas lues ici.
 
-local Capabilities = require(script.Parent.Parent.Config.Capabilities)
+local ItemCapabilities = require(script.Parent.Parent.Config.ItemCapabilities)
 local Catalog = require(script.Parent.Parent.Config.Catalog)
 local Chest = require(script.Parent.Parent.Types.Chest)
 
-type CapabilitiesConfig = Capabilities.CapabilitiesConfig
+type ItemCapabilitiesConfig = ItemCapabilities.ItemCapabilitiesConfig
 
 -- Sources de vitesse hors course (en %), additionnées puis plafonnées.
 export type RideSources = {
@@ -55,12 +55,36 @@ function CapabilityRules.RideItemPct(itemId: string?): number
 	return pct(capability.speedPct)
 end
 
+-- Données de glisse (forme Types/Ride.RideStats) de l'objet ÉQUIPÉ à la place "Ride" de la collection, s'il est
+-- POSSÉDÉ et porte la capacité RideSpeed (QA M3) ; nil sinon. Lu par SnowmobileService au départ d'une balade.
+-- Bonus en fraction (speedPct / 100), capacités du catalogue (perks) ; SnowmobileRules.SanitizeStats borne le tout.
+function CapabilityRules.RideStatsOf(collection: { [string]: any }?): { speedBonus: number, abilities: { string } }?
+	if typeof(collection) ~= "table" then
+		return nil
+	end
+	local equip, owned = collection.equip, collection.owned
+	local id = if typeof(equip) == "table" then equip.Ride else nil
+	if typeof(id) ~= "string" or typeof(owned) ~= "table" or owned[id] ~= true then
+		return nil
+	end
+	local entry = Catalog.ById[id]
+	local capability = if entry and entry.category == "Ride" then entry.capability else nil
+	if capability == nil or capability.kind ~= "RideSpeed" then
+		return nil
+	end
+	local abilities: { string } = {}
+	for _, perk in capability.perks or {} do
+		table.insert(abilities, perk)
+	end
+	return { speedBonus = pct(capability.speedPct) / 100, abilities = abilities }
+end
+
 -- Bonus total (%) de la glisse hors course, plafonné à RideCapPct ; 0 en course.
-function CapabilityRules.RideBonusPct(sources: RideSources, racing: boolean, config: CapabilitiesConfig?): number
+function CapabilityRules.RideBonusPct(sources: RideSources, racing: boolean, config: ItemCapabilitiesConfig?): number
 	if racing then
 		return 0
 	end
-	local c = config or Capabilities
+	local c = config or ItemCapabilities
 	local total = CapabilityRules.RideItemPct(sources.rideItem)
 		+ pct(sources.globePct)
 		+ pct(sources.forgePct)
@@ -71,8 +95,8 @@ end
 -- Multiplicateur de vitesse à pied : 1 + bonus plafonné à WalkCapPct ; le x2 du début ne se cumule pas (le plus
 -- fort des deux). En course : 1 (le x2 du début n'est pas une capacité de collection : l'appelant le garde s'il
 -- s'applique en course, ce que décide MovementService).
-function CapabilityRules.WalkMultiplier(sources: WalkSources, racing: boolean, config: CapabilitiesConfig?): number
-	local c = config or Capabilities
+function CapabilityRules.WalkMultiplier(sources: WalkSources, racing: boolean, config: ItemCapabilitiesConfig?): number
+	local c = config or ItemCapabilities
 	local items = if racing then 0 else math.min(pct(sources.bootsPct) + pct(sources.snowshoesPct), c.WalkCapPct)
 	local early = sources.earlyMultiplier
 	local earlyValue = if typeof(early) == "number"
@@ -128,9 +152,9 @@ function CapabilityRules.GuardStep(
 	state: GuardState,
 	measured: number,
 	allowed: number,
-	config: CapabilitiesConfig?
+	config: ItemCapabilitiesConfig?
 ): (GuardState, GuardVerdict)
-	local c = config or Capabilities
+	local c = config or ItemCapabilities
 	if measured ~= measured or measured == math.huge or measured < 0 or allowed ~= allowed or allowed <= 0 then
 		return state, "Ok"
 	end
