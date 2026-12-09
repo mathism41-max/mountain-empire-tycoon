@@ -1151,5 +1151,5 @@ Choix du créateur parmi les 20 techniques de la 2e étude des grands débuts (t
 - Le créateur a désigné deux maquettes de `docs/ui/maquettes/menus-v2/` : **B-station.png** et **A-quetes.png** (« Je veux que ce menu-là soit mis »).
 - Lecture retenue par le Studio Director : **Ma station** suit la direction B (planches de bois, titre gravé, onglets en flèches de direction, plaque de note, forfait épinglé, barres à voyants, ardoise « Bulletin du jour ») ; **Quêtes** suit la direction A (carnet ouvert sur cuir, onglets intercalaires, tampon « EN COURS », enveloppe de Steve, cases à cocher au crayon).
 - Commun aux deux (DEC-112) : bouton **Fermer** visible en haut à droite, Retour arrière au clavier (Échap est réservé par Roblox), Rond à la manette ; survol PC : soulèvement de 0,08 s + petit son.
-- Carte, Construire et Cadeaux : style à confirmer par le créateur (question posée le 2026-12-09).
+- Complément du créateur (2026-12-09 23:16 heure de Mathis, « je suis toutes tes recommandations ») : **Construire** en bois (B), **Carte** et **Cadeaux** en carnet (A) ; **Paramètres** en bois (B).
 - Mise en œuvre : ui-ux (src/client/UI), images de matière par l'Art si nécessaire (MENUS_V2 §5.1), Construire avec le Lead (`BuildTray`).
