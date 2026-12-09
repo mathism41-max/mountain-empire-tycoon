@@ -26,6 +26,7 @@ local B = CarnetTheme.Board
 local F = CarnetTheme.Fonts
 local M = Strings.MenusV2
 local make = Components.make
+local TweenService = game:GetService("TweenService")
 
 local MenuKit = {}
 
@@ -581,7 +582,12 @@ function MenuKit.Segments(parent: Instance, count: number, props: { [string]: an
 		cells[index] = cell
 	end
 	local function set(lit: number, role: string)
-		local on = if role == "Weak" then B.SegRed elseif role == "Focus" or role == "Top" then B.SegGold else B.SegOn
+		-- "Quiet" (passe anti-IA, MENUS_V2 §9) : voyant crème, pour laisser l'accent au seul lieu mis en avant.
+		local on = if role == "Weak"
+			then B.SegRed
+			elseif role == "Focus" or role == "Top" then B.SegGold
+			elseif role == "Quiet" then B.Chalk
+			else B.SegOn
 		for index, cell in cells do
 			cell.BackgroundColor3 = if index <= lit then on else B.SegOff
 		end
@@ -1228,6 +1234,50 @@ function MenuKit.Checkbox(parent: Instance, state: string, props: { [string]: an
 		})
 	end
 	return box
+end
+
+-- ===== Mouvement des menus (skill motion-design, encadré « Adaptations Mountain Empire » ; MENUS_V2 §9) =====
+-- Un seul endroit pour tous les écrans : une courbe signature (Quint Out à l'entrée), une sortie In plus courte, trois
+-- durées, cascade totale < 0,5 s. « Réduire les mouvements » : aucun déplacement (tout apparaît en place).
+MenuKit.Motion = table.freeze({
+	Quick = 0.12, -- retour (survol, pression, changement de sélection)
+	Panel = 0.25, -- panneau, carte, entrée d'un élément
+	Reveal = 0.45, -- grande révélation (récompense)
+	In = Enum.EasingStyle.Quint, -- courbe signature, direction Out
+	Out = Enum.EasingStyle.Quad, -- sortie, direction In, 40 % plus courte
+	OutScale = 0.6,
+	Stagger = 0.035, -- écart entre deux éléments d'une cascade
+	CascadeMax = 0.45, -- durée totale d'une cascade (dernier élément arrivé)
+	Rise = 14, -- distance d'entrée (px de référence)
+})
+
+-- Position de repos de chaque élément animé (clé faible : rien ne retient un objet détruit).
+local cascadeBase: { [GuiObject]: UDim2 } = setmetatable({}, { __mode = "k" }) :: any
+
+-- Entrée en cascade : chaque élément monte de `rise` px à sa place (Motion.Panel, courbe signature), écart réduit pour
+-- que le tout tienne dans Motion.CascadeMax. Rien avec « Réduire les mouvements ». Pour des éléments à position FIXE
+-- (pas ceux qu'une mise en page déplace) ; `nil` dans la liste est ignoré.
+function MenuKit.Cascade(items: { GuiObject? }, rise: number?)
+	if Components.reducedMotion() then
+		return
+	end
+	local M = MenuKit.Motion
+	local count = #items
+	local gap = if count > 1 then math.min(M.Stagger, (M.CascadeMax - M.Panel) / (count - 1)) else 0
+	for index = 1, count do
+		local item = items[index]
+		if item == nil then
+			continue
+		end
+		local base = cascadeBase[item] or item.Position
+		cascadeBase[item] = base
+		item.Position = base + UDim2.fromOffset(0, rise or M.Rise)
+		TweenService:Create(
+			item,
+			TweenInfo.new(M.Panel, M.In, Enum.EasingDirection.Out, 0, false, (index - 1) * gap),
+			{ Position = base }
+		):Play()
+	end
 end
 
 return table.freeze(MenuKit)

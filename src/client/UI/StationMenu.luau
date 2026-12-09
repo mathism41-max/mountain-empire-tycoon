@@ -220,6 +220,9 @@ local function showTab(index: number, select: boolean)
 		board.sheet.Visible = name ~= "Board"
 	end
 	refreshPage(name)
+	if name == "Board" then
+		StationBoardView.Enter()
+	end
 	refreshHints()
 	if select and window then
 		local target = firstSelectable(name)

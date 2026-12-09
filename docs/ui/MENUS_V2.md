@@ -183,3 +183,13 @@ Un **atlas** `MET_UI_Carnet_Atlas.png` 1024 × 1024 (découpes par `ImageRectOff
 - Maquettes en HTML / CSS : les matières sont simulées (bruit SVG) ; en jeu, elles viendront des images de l'Art. Les valeurs affichées sont des exemples (note 82, 12 450 €…).
 - Polices : Kalam est rendue en graisse normale (le fichier gras n'est pas sur ce PC ; en jeu, Kalam Bold est disponible).
 - Rien n'est vérifié en jeu ; la lisibilité à 2-3 m reste à confirmer sur la télé du créateur.
+
+## 9. Règle anti-IA (retour du créateur, 2026-12-09) : pour tous les écrans
+1. Une seule chose importante par page, en très grand ; le reste en petit, ou caché derrière la sélection (on ne montre que le détail de la ligne choisie).
+2. Pas de cadre dans un cadre : on sépare par le vide, un trait de crayon ou une étiquette penchée, jamais par une boîte.
+3. Une ligne par élément, 6 mots au plus ; aucun paragraphe dans un menu (les explications vont une fois dans l'aide du projecteur).
+4. Un seul signe par donnée (étoiles, barre ou chiffre : un seul des trois) ; une icône plutôt qu'un mot quand c'est clair.
+5. Formes de la DA : papier découpé, ticket, post-it, tampon, légèrement penchés (1 à 4°), pas de grille de rectangles.
+6. Titre énorme et une seule couleur d'accent par écran : Ma station et Paramètres en laiton, Quêtes et Carte en rouge du tampon ou de la punaise, Cadeaux en vert ; le rouge d'alerte reste réservé aux alertes.
+7. Mouvement (skill motion-design) : constantes partagées `MenuKit.Motion` (courbe signature Quint Out, sortie Quad In 40 % plus courte, durées 0,12 / 0,25 / 0,45 s) ; entrée en cascade `MenuKit.Cascade` (< 0,5 s au total) ; un seul élément qui respire au plus ; rien avec « Réduire les mouvements ».
+8. Aucune fonction retirée : tout l'inventaire du §1 reste joignable (par la sélection, le survol ou le toucher).

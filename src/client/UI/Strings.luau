@@ -4900,6 +4900,7 @@ Strings.MenusV2 = deepFreeze({
 		BeautyEarn = "rapporte {earn}",
 		WeakValue = "{value} · à améliorer",
 		Bulletin = "Bulletin du jour",
+		Weak = "À AMÉLIORER",
 	},
 	Journal = {
 		Title = "Quêtes",
@@ -4965,6 +4966,7 @@ Strings.MenusV2 = deepFreeze({
 			BeautyEarn = "earns {earn}",
 			WeakValue = "{value} · needs work",
 			Bulletin = "Today's bulletin",
+			Weak = "NEEDS WORK",
 		},
 		Journal = {
 			Title = "Quests",
