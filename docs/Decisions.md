@@ -587,3 +587,12 @@ Validé dans le fil des achats d après-chalet (relayé le 2026-12-09 07:52 UTC)
 3. Boosts ×3/×4/×5 seulement gagnés en jeu (coffres, quêtes, pass saisonnier gratuit), le plus fort s applique, 30 min par jour au plus en plus de la Fête ; D11 inchangée (aucun multiplicateur vendu).
 4. Tous les prix sont recalés sur cette courbe (améliorations, village, chalets, coffres, vitrine, 61 achats d après-chalet). Toute conversion des sauvegardes du place publié reste soumise à l accord du créateur.
 5. Import dans le place de test des 74 objets des lots Art F, G, H, I, K (fiches import-kit-street, import-kit-town, import-kit-chair, import-kit-forest, import-kit-reward du 2026-12-09).
+
+## DEC-094 — Sensations du ski du joueur (2026-12-09, créateur)
+« Oui pour tout c est parfait » (2026-12-09 08:56 UTC), en réponse aux 4 propositions :
+1. Inclinaison du corps dans les virages et position de ski (genoux pliés).
+2. Croix pour sauter sur les skis, avec réception ; tremplins sur certaines pistes plus tard.
+3. Gerbe de neige au freinage et dans les virages serrés, traces dans la neige.
+4. Figures en l air (vrille, grab) plus tard, après les courses.
+Animations : prendre en priorité des animations gratuites du Creator Store quand la licence et les permissions Roblox le permettent (et qu elles ne viennent pas d un autre jeu) ; sinon les créer. Toute publication d animation sur le compte du créateur reste soumise à son accord.
+Rappel du même jour : la dameuse (PNJ traversés la nuit, sauts latéraux, pivot brutal) doit être corrigée et vérifiée en Play avant d être annoncée comme réglée.
