@@ -215,7 +215,7 @@ return function(test: TestKit.TestFn)
 		local B, K = Theme.Board, Theme.Colors
 		True(contrast(K.Stitch, B.Plank) >= 4.5, "fil sur la planche")
 		True(contrast(K.BrassLight, B.Plank) >= 4.5, "laiton clair sur la planche")
-		True(contrast(B.Engrave, B.HeaderPlank) >= 3, "titre gravé (gros texte)")
+		True(contrast(K.Stitch, B.HeaderPlank) >= 4.5, "titre crème sur la planche du haut")
 		True(contrast(B.Chalk, B.Slate) >= 4.5, "craie sur l'ardoise")
 		True(contrast(K.Stitch, B.Alert) >= 4.5, "cartouche « à améliorer »")
 		True(contrast(K.Ink, B.Enamel) >= 4.5, "encre sur l'émail")

@@ -75,8 +75,8 @@ CarnetTheme.FromNight = table.freeze({
 
 -- Menus v2, direction B « panneau de la cabane du gardien » (DEC-113, MENUS_V2 §3) : planches, plaque émaillée,
 -- vis, punaises, voyants, ardoise. Contrastes calculés (formule WCAG, non mesurés en jeu) : Fil (Stitch) sur Planche
--- 5,8:1 ; Laiton clair (Colors.BrassLight, « rapporte », lieu mis en avant) sur Planche 5,2:1 (l'Or seul : 4,45:1, refusé) ; titre gravé (Engrave) sur la planche du haut (HeaderPlank) 4,0:1 (gros texte,
--- ≥ 3:1) ; Craie sur Ardoise 11:1 ; Fil sur le cartouche rouge (Alert) 4,6:1 ; Encre sur Émail 13:1.
+-- 5,8:1 ; Laiton clair (Colors.BrassLight, « rapporte », lieu mis en avant) sur Planche 5,2:1 (l'Or seul : 4,45:1, refusé) ; titre crème cerné de sombre (Stitch + contour Engrave) sur la planche du haut (HeaderPlank) 5,1:1 (Play du 2026-12-09 ; l'ancien titre sombre gravé faisait 4,0:1 et paraissait flou) ;
+-- Craie sur Ardoise 11:1 ; Fil sur le cartouche rouge (Alert) 4,6:1 ; Encre sur Émail 13:1.
 -- Aucune valeur n'est égale à une couleur de UI/Theme (CarnetKit.DressLive ne les touche donc jamais).
 CarnetTheme.Board = table.freeze({
 	Plank = Color3.fromHex("6E4526"), -- planches du tableau (texte Fil, Or)
@@ -84,7 +84,7 @@ CarnetTheme.Board = table.freeze({
 	PlankLight = Color3.fromHex("8B5B35"), -- reflet haut des planches
 	PlankGap = Color3.fromHex("3A2312"), -- joints entre les planches
 	Frame = Color3.fromHex("3E2614"), -- cadre extérieur
-	HeaderPlank = Color3.fromHex("A0703F"), -- planche du titre (plus claire : titre gravé sombre lisible)
+	HeaderPlank = Color3.fromHex("7A4D2A"), -- planche du titre, un peu plus claire (titre crème cerné : 5,1:1)
 	Engrave = Color3.fromHex("2A170B"), -- lettres gravées
 	EngraveLight = Color3.fromHex("C89A63"), -- reflet sous les lettres gravées
 	TabWood = Color3.fromHex("5A3820"), -- flèche de direction inactive (texte Fil)

@@ -765,39 +765,27 @@ function MenuKit.Planks(frame: GuiObject, props: { [string]: any }?, zIndex: num
 	return planks
 end
 
--- Titre gravé dans le bois : lettres sombres (Oswald) + reflet clair décalé d'un pixel dessous, qui suit le texte et
--- sa taille. `maxSize` : texte ajusté au cadre (TextScaled) jusqu'à cette taille ; nil : la taille du label est gardée
--- (Paramètres : agrandie selon la taille de texte préférée du joueur).
+-- Titre du panneau de bois : lettres crème (Oswald) cernées d'un contour sombre, nettes (Play du 2026-12-09 : les
+-- lettres sombres « gravées » avec reflet décalé étaient floues et presque illisibles sur le bois). Contraste crème sur
+-- la planche du haut 5,1:1. `maxSize` : texte ajusté au cadre (TextScaled) jusqu'à cette taille ; nil : la taille du
+-- label est gardée (Paramètres : agrandie selon la taille de texte préférée du joueur).
 function MenuKit.Engrave(label: TextLabel, maxSize: number?)
 	label.FontFace = F.Engraved
-	label.TextColor3 = B.Engrave
+	label.TextColor3 = K.Stitch
+	label.TextStrokeTransparency = 1
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.BackgroundTransparency = 1
 	if maxSize then
 		label.TextScaled = true
 		make("UITextSizeConstraint", { MinTextSize = Components.MinText, MaxTextSize = maxSize }, label)
 	end
-	local shade = label:Clone()
-	for _, child in shade:GetChildren() do
-		if not child:IsA("UITextSizeConstraint") then
-			child:Destroy()
-		end
-	end
-	shade.Name = `{label.Name}Light`
-	shade.TextColor3 = B.EngraveLight
-	shade.TextTransparency = 0.25
-	shade.Position = label.Position + UDim2.fromOffset(1, 2)
-	shade.ZIndex = math.max(1, label.ZIndex - 1)
-	shade.Parent = label.Parent
-	label:GetPropertyChangedSignal("Text"):Connect(function()
-		shade.Text = label.Text
-	end)
-	label:GetPropertyChangedSignal("TextSize"):Connect(function()
-		shade.TextSize = label.TextSize
-	end)
-	label:GetPropertyChangedSignal("Position"):Connect(function()
-		shade.Position = label.Position + UDim2.fromOffset(1, 2)
-	end)
+	make("UIStroke", {
+		Name = "Outline",
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
+		Color = B.Engrave,
+		Thickness = 1.5,
+		Transparency = 0.1,
+	}, label)
 end
 
 -- Habille une fenêtre RefonteKit.Window en tableau de bois de la cabane du gardien : planches (titre sur une planche
