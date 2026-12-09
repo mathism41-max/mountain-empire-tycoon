@@ -1,0 +1,32 @@
+{
+ "name": "MET_KitStreet_Wall_Stone_8",
+ "triangles": 172,
+ "parts": {
+  "MET_KitStreet_Wall_Stone_8_Anchor": 8,
+  "MET_KitStreet_Wall_Stone_8_Concrete": 44,
+  "MET_KitStreet_Wall_Stone_8_Snow": 44,
+  "MET_KitStreet_Wall_Stone_8_SnowShade": 64,
+  "MET_KitStreet_Wall_Stone_8_Stone": 12
+ },
+ "size_studio": [
+  7.99,
+  2.6,
+  2.32
+ ],
+ "markers": {
+  "Snap_L": [
+   -4.0,
+   0.0,
+   0.0
+  ],
+  "Snap_R": [
+   4.0,
+   0.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

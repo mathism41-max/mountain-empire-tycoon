@@ -1,0 +1,134 @@
+{
+ "MET_KitTown_Belfry": {
+  "tris": 778,
+  "parts": 10,
+  "size": [
+   5.26,
+   10.02,
+   4.7
+  ],
+  "kb": 67,
+  "role": "clocheton à cloche (groupe `Bell`), à poser sur un faîtage"
+ },
+ "MET_KitTown_Clock_Face": {
+  "tris": 368,
+  "parts": 7,
+  "size": [
+   2.21,
+   2.3,
+   0.96
+  ],
+  "kb": 45,
+  "role": "horloge murale à cadran vierge (groupe `Hands`)"
+ },
+ "MET_KitTown_Notice_Board": {
+  "tris": 256,
+  "parts": 8,
+  "size": [
+   5.0,
+   6.42,
+   2.85
+  ],
+  "kb": 47,
+  "role": "panneau d'affichage à liège vierge"
+ },
+ "MET_KitTown_Flag_Wall": {
+  "tris": 82,
+  "parts": 4,
+  "size": [
+   0.6,
+   3.84,
+   6.97
+  ],
+  "kb": 28,
+  "role": "drapeau vierge sur hampe murale"
+ },
+ "MET_KitTown_Perron_8": {
+  "tris": 608,
+  "parts": 7,
+  "size": [
+   10.43,
+   5.7,
+   8.02
+  ],
+  "kb": 51,
+  "role": "perron de 8 à rampes de bois"
+ },
+ "MET_KitTown_Door_Double": {
+  "tris": 276,
+  "parts": 5,
+  "size": [
+   5.2,
+   8.25,
+   1.0
+  ],
+  "kb": 36,
+  "role": "double porte à panneaux"
+ },
+ "MET_KitTown_Wall_Stone_Shop": {
+  "tris": 100,
+  "parts": 3,
+  "size": [
+   7.99,
+   10.0,
+   2.0
+  ],
+  "kb": 24,
+  "role": "mur de pierre à vitrine 6 × 6,5 (complète le kit n° 1)"
+ },
+ "MET_KitTown_TownHall": {
+  "tris": 9970,
+  "parts": 30,
+  "size": [
+   30.97,
+   38.72,
+   26.85
+  ],
+  "kb": 337,
+  "role": "mairie (planche 80)"
+ },
+ "MET_KitTown_ShopChalet_A": {
+  "tris": 9860,
+  "parts": 24,
+  "size": [
+   27.9,
+   31.55,
+   24.48
+  ],
+  "kb": 304,
+  "role": "chalet à boutiques A, 24 × 16 (planche 77)"
+ },
+ "MET_KitTown_ShopChalet_B": {
+  "tris": 9152,
+  "parts": 26,
+  "size": [
+   23.5,
+   30.65,
+   24.48
+  ],
+  "kb": 306,
+  "role": "chalet à boutiques B, 20 × 16 (planche 77)"
+ },
+ "MET_KitTown_House_D": {
+  "tris": 5664,
+  "parts": 22,
+  "size": [
+   20.66,
+   20.65,
+   30.46
+  ],
+  "kb": 214,
+  "role": "maisonnette de pierre à porche (planche 81_v2)"
+ },
+ "MET_KitTown_House_E": {
+  "tris": 6274,
+  "parts": 22,
+  "size": [
+   27.5,
+   20.65,
+   22.0
+  ],
+  "kb": 226,
+  "role": "maison crépie à jardinet (planche 81_v2)"
+ }
+}

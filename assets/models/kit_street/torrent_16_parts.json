@@ -1,0 +1,42 @@
+{
+ "name": "MET_KitStreet_Torrent_16",
+ "triangles": 786,
+ "parts": {
+  "MET_KitStreet_Torrent_16_Anchor": 8,
+  "MET_KitStreet_Torrent_16_Ice": 324,
+  "MET_KitStreet_Torrent_16_Rock": 152,
+  "MET_KitStreet_Torrent_16_Snow": 130,
+  "MET_KitStreet_Torrent_16_SnowShade": 160,
+  "MET_KitStreet_Torrent_16_Water": 12
+ },
+ "size_studio": [
+  24.0,
+  5.0,
+  15.99
+ ],
+ "markers": {
+  "Flow": [
+   0.0,
+   0.5,
+   0.0
+  ],
+  "Snap_F": [
+   0.0,
+   0.0,
+   -8.0
+  ],
+  "Snap_B": [
+   0.0,
+   0.0,
+   8.0
+  ]
+ },
+ "colliders": [
+  "Bed",
+  "Ice_W",
+  "Bank_W",
+  "Ice_E",
+  "Bank_E"
+ ],
+ "date": "2026-12-09"
+}

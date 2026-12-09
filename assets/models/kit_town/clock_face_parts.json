@@ -1,0 +1,27 @@
+{
+ "name": "MET_KitTown_Clock_Face",
+ "triangles": 368,
+ "parts": {
+  "MET_KitTown_Clock_Face_Anchor": 8,
+  "MET_KitTown_Clock_Face_Hands_Brass": 28,
+  "MET_KitTown_Clock_Face_Hands_Iron": 24,
+  "MET_KitTown_Clock_Face_Iron": 144,
+  "MET_KitTown_Clock_Face_Paper": 60,
+  "MET_KitTown_Clock_Face_Snow": 44,
+  "MET_KitTown_Clock_Face_Timber": 60
+ },
+ "size_studio": [
+  2.21,
+  2.3,
+  0.96
+ ],
+ "markers": {
+  "Clock": [
+   0.0,
+   1.105,
+   -0.45
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

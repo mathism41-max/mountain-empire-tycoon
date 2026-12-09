@@ -1,0 +1,20 @@
+{
+ "name": "MET_KitStreet_Bin_Wood",
+ "triangles": 428,
+ "parts": {
+  "MET_KitStreet_Bin_Wood_Anchor": 8,
+  "MET_KitStreet_Bin_Wood_Iron": 228,
+  "MET_KitStreet_Bin_Wood_Snow": 48,
+  "MET_KitStreet_Bin_Wood_WoodLight": 144
+ },
+ "size_studio": [
+  2.08,
+  3.26,
+  2.08
+ ],
+ "markers": {},
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

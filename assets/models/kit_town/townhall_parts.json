@@ -1,0 +1,100 @@
+{
+ "name": "MET_KitTown_TownHall",
+ "triangles": 9970,
+ "parts": {
+  "MET_KitTown_TownHall_Anchor": 8,
+  "MET_KitTown_TownHall_Brass": 72,
+  "MET_KitTown_TownHall_Concrete": 1300,
+  "MET_KitTown_TownHall_Glass": 132,
+  "MET_KitTown_TownHall_Iron": 348,
+  "MET_KitTown_TownHall_Light": 24,
+  "MET_KitTown_TownHall_Paper": 36,
+  "MET_KitTown_TownHall_RoofBell_Brass": 168,
+  "MET_KitTown_TownHall_RoofBell_Iron": 20,
+  "MET_KitTown_TownHall_RoofHands_Brass": 28,
+  "MET_KitTown_TownHall_RoofHands_Iron": 24,
+  "MET_KitTown_TownHall_Roof_Brass": 36,
+  "MET_KitTown_TownHall_Roof_Concrete": 104,
+  "MET_KitTown_TownHall_Roof_Glass": 24,
+  "MET_KitTown_TownHall_Roof_Iron": 154,
+  "MET_KitTown_TownHall_Roof_Paper": 60,
+  "MET_KitTown_TownHall_Roof_Snow": 708,
+  "MET_KitTown_TownHall_Roof_SnowShade": 144,
+  "MET_KitTown_TownHall_Roof_Stone": 12,
+  "MET_KitTown_TownHall_Roof_Timber": 660,
+  "MET_KitTown_TownHall_Roof_WoodDark": 204,
+  "MET_KitTown_TownHall_Roof_WoodLight": 120,
+  "MET_KitTown_TownHall_Sign_BannerNavy": 24,
+  "MET_KitTown_TownHall_Sign_Cork": 12,
+  "MET_KitTown_TownHall_Snow": 1268,
+  "MET_KitTown_TownHall_SnowShade": 124,
+  "MET_KitTown_TownHall_Stone": 600,
+  "MET_KitTown_TownHall_Timber": 1656,
+  "MET_KitTown_TownHall_WoodDark": 348,
+  "MET_KitTown_TownHall_WoodLight": 1552
+ },
+ "size_studio": [
+  30.97,
+  38.72,
+  26.85
+ ],
+ "markers": {
+  "Door_1": [
+   0.0,
+   0.0,
+   -11.6
+  ],
+  "StoreyBase": [
+   0.0,
+   21.5,
+   0.0
+  ],
+  "Smoke_1": [
+   6.0,
+   29.9,
+   4.0
+  ],
+  "Clock": [
+   0.0,
+   27.45,
+   -8.45
+  ],
+  "Bell": [
+   0.0,
+   34.85,
+   -2.5
+  ],
+  "Notice": [
+   -8.5,
+   3.45,
+   -12.18
+  ],
+  "Balcony": [
+   0.0,
+   11.5,
+   -10.0
+  ],
+  "Lights_1": [
+   -3.3,
+   6.75,
+   -9.0
+  ],
+  "Lights_2": [
+   3.3,
+   6.75,
+   -9.0
+  ]
+ },
+ "colliders": [
+  "Body",
+  "Balcony",
+  "BalconyRail",
+  "Step_1",
+  "Step_2",
+  "Step_3",
+  "PerronRail_L",
+  "PerronRail_R",
+  "Notice"
+ ],
+ "date": "2026-12-09"
+}

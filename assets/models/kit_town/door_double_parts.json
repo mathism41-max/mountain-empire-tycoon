@@ -1,0 +1,25 @@
+{
+ "name": "MET_KitTown_Door_Double",
+ "triangles": 276,
+ "parts": {
+  "MET_KitTown_Door_Double_Anchor": 8,
+  "MET_KitTown_Door_Double_Iron": 72,
+  "MET_KitTown_Door_Double_Snow": 12,
+  "MET_KitTown_Door_Double_Timber": 36,
+  "MET_KitTown_Door_Double_WoodLight": 148
+ },
+ "size_studio": [
+  5.2,
+  8.25,
+  1.0
+ ],
+ "markers": {
+  "Door": [
+   0.0,
+   0.0,
+   -0.6
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

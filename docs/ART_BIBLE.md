@@ -640,7 +640,7 @@ D'après les planches 115 (portique et borne des 3 paliers), 133 (arche, banniè
 
 Règles propres au kit :
 - **Nom de la station** : les planches montrent un nom et un logo ; dans le jeu, bannières et enseignes sont **vierges** (`_Sign_*`, repères `Sign`, `Sign_B`, `Sign_Back`), le texte vient du SurfaceGui (DEC-050).
-- **Bleu nuit des bannières** `BannerNavy` #1E3A78 : couleur d'événement et de signalétique de course, jamais pour les bâtiments.
+- **Bleu nuit des bannières** `BannerNavy` #1E3A78 : couleur d'événement, de signalétique de course et des drapeaux de la mairie (§45) ; jamais comme couleur de façade, de toit ou de menuiserie.
 - **Palier 1** : clés `Block*` et `White` uniquement (DEC-077), bornes et portique.
 - **Nouvelles clés** : `BannerNavy` (Fabric), `Cord` #9E1F27 (Fabric), `Screen` #4FA3D9 (Neon), `Fire` #FF8A3A (Neon) ; `Brass` reprise.
 
@@ -654,3 +654,20 @@ Règle pour tout bâtiment du village qui peut recevoir un module d'étage (`MET
 - Repère `StoreyBase` (Attachment de `Markers`) au **milieu du haut des murs du rez**, LookVector = façade ; le module se pose 2 studs plus bas (son repère `Base`).
 - **Tout ce qui dépasse le haut des murs** (pans, neige, pignon, rives, glaçons, fenêtre de pignon, cheminée, guirlande de rive) est dans le groupe `Roof` (`<Modèle>_Roof_<Clé>`, guirlande `RoofGarland`) ; **aucune autre pièce** ne contient « Roof » dans son nom (ardoise hors toit : clé `Slate`, même couleur que `Roof`).
 - Appliqué à `MET_Village_Shop` et `MET_Village_Resto_1` (à ré-importer : `docs/reports/import-village-niveaux-reimport-2026-12-09.md`).
+- Appliqué aussi aux 5 bâtiments du lot G (§45) : repère `StoreyBase` au haut des murs du **dernier** étage ; horloge et clocheton dans `Roof` (`RoofHands`, `RoofBell`).
+
+## 44. Kit de la rue du village, lot F (planches 17, 18, 51, 82, 81 ; DEC-084, DEC-088, 2026-12-09)
+19 objets `MET_KitStreet_*` (16 714 triangles) : script `tools/blender/model_kit_street.py`, fiche `docs/reports/import-kit-street-2026-12-09.md`, planches `assets/models/kit_street/kit_street_sheet.png` et `kit_street_rue.png`. Statut : **généré, exporté, FBX relus** ; rien d'importé.
+- Lampadaires (planche 17) : `Lamp_Classic`, `Lamp_Double`, `Lamp_Alpine`, `Lamp_Low` ; lanternes hexagonales `_Light` (Neon, aucune PointLight), bannières vierges `_Sign_Fabric`.
+- Mobilier (planche 18) : `Planter_Long`, `Planter_Square` (houx `Berry`), `Bench_Cast`, `Bin_Wood`.
+- Sol (planche 51), grille de 8 : `Path_Straight_8`, `Path_Paved_8`, `Path_Curve_8`, `Path_Cross_8`, `Curb_Snow_8`, `Wall_Stone_8`, `Steps_Stone_5`.
+- Pont et torrent (planche 82) : `Bridge_Stone` (44 × 10, arche de 10, le plus lourd : 4 356), `Torrent_16` (glace et berges, se met bout à bout).
+- Maisons (planche 81) : `Mailbox_A`, `WoodShed_A` (bûcher ouvert, bouts de bûches `EndGrain`).
+- **Nouvelles clés** : `EndGrain` #C99A62 (Wood, bouts de bûches), `Berry` #9E1F27 (SmoothPlastic, baies de houx).
+
+## 45. Bâtiments du village par le kit, lot G (planches 80, 77, 81_v2 ; DEC-084, DEC-088, 2026-12-09)
+12 objets `MET_KitTown_*` (43 388 triangles) : script `tools/blender/model_kit_town.py`, fiche `docs/reports/import-kit-town-2026-12-09.md`, planches `assets/models/kit_town/kit_town_sheet.png` et `kit_town_place.png` (place de la mairie avec le kit de la rue), recettes `assets/models/kit_town/recipes.json`. Statut : **généré, exporté, FBX relus** ; rien d'importé.
+- **Méthode** : chaque bâtiment est assemblé avec les pièces du kit n° 1 (§35, chargées sans relancer son pipeline) et 7 pièces nouvelles, puis fusionné par matière. Les pièces nouvelles sont aussi exportées seules : `Belfry` (clocheton, cloche `Bell`), `Clock_Face` (cadran **sans chiffres**, aiguilles `Hands`), `Notice_Board` (liège vierge `_Sign_Cork`), `Flag_Wall` (toile vierge `_Sign_BannerNavy`), `Perron_8`, `Door_Double`, `Wall_Stone_Shop`.
+- **Bâtiments** : `TownHall` 24 × 16 (9 970), `ShopChalet_A` 24 × 16 (9 860), `ShopChalet_B` 20 × 16 (9 152), `House_D` 16 × 16 (5 664), `House_E` 24 × 16 (6 274). Tous sous le plafond de §23 (10 000).
+- **Économie de triangles** : volets côté rue et sur les côtés visibles seulement, fenêtres arrière sans volets ; palissade et portillon du jardinet de `House_E` posés à part (repère `Garden`).
+- **Nouvelles clés** : `Cork` #A8784A (Fabric) ; `Brass` et `BannerNavy` reprises.

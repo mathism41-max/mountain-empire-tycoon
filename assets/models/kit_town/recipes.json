@@ -1,0 +1,4033 @@
+{
+ "MET_KitTown_House_D": [
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    -4.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    4.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    4.0,
+    0.0,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    -4.0,
+    0.0,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    8.0,
+    0.0,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    8.0,
+    0.0,
+    4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    -8.0,
+    0.0,
+    4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    -8.0,
+    0.0,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_Corner",
+   "pos": [
+    8.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_Corner",
+   "pos": [
+    -8.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_Corner",
+   "pos": [
+    -8.0,
+    0.0,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_Corner",
+   "pos": [
+    8.0,
+    0.0,
+    8.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Window",
+   "pos": [
+    -4.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    -4.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    -4.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {
+    "Timber": "Oxblood"
+   },
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_FlowerBox",
+   "pos": [
+    -4.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Door",
+   "pos": [
+    4.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Door_Plank",
+   "pos": [
+    4.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Window",
+   "pos": [
+    4.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    4.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    4.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {
+    "Timber": "Oxblood"
+   },
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Plain8",
+   "pos": [
+    -4.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Window",
+   "pos": [
+    8.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    8.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    8.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {
+    "Timber": "Oxblood"
+   },
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Window",
+   "pos": [
+    8.0,
+    1.5,
+    4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    8.0,
+    1.5,
+    4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    8.0,
+    1.5,
+    4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {
+    "Timber": "Oxblood"
+   },
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Plain8",
+   "pos": [
+    -8.0,
+    1.5,
+    4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Window",
+   "pos": [
+    -8.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    -8.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    -8.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {
+    "Timber": "Oxblood"
+   },
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Stone",
+   "pos": [
+    8.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Stone",
+   "pos": [
+    -8.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Stone",
+   "pos": [
+    -8.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Stone",
+   "pos": [
+    8.0,
+    1.5,
+    8.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Gable_S16_Wood",
+   "pos": [
+    0.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Gable_S16_Wood",
+   "pos": [
+    0.0,
+    11.5,
+    8.0
+   ],
+   "rotY": 180,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S16_Mid8",
+   "pos": [
+    0.0,
+    9.45,
+    4.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S16_Mid8",
+   "pos": [
+    0.0,
+    9.45,
+    -4.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S16_End",
+   "pos": [
+    0.0,
+    9.45,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S16_End",
+   "pos": [
+    0.0,
+    9.45,
+    8.0
+   ],
+   "rotY": 180,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Chimney_Stone",
+   "pos": [
+    -3.5,
+    11.5,
+    3.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_LeanTo_8",
+   "pos": [
+    4.0,
+    7.509,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Post_Timber",
+   "pos": [
+    0.4,
+    0.0,
+    -14.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Post_Timber",
+   "pos": [
+    7.6,
+    0.0,
+    -14.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Steps_Stone",
+   "pos": [
+    4.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Lamp_Wall",
+   "pos": [
+    0.7,
+    6.4,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Woodpile_4",
+   "pos": [
+    -9.1,
+    0.0,
+    2.0
+   ],
+   "rotY": 90,
+   "recolor": {},
+   "group": ""
+  }
+ ],
+ "MET_KitTown_House_E": [
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    -8.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    0.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    8.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    8.0,
+    0.0,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    0.0,
+    0.0,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    -8.0,
+    0.0,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    12.0,
+    0.0,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    12.0,
+    0.0,
+    4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    -12.0,
+    0.0,
+    4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    -12.0,
+    0.0,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_Corner",
+   "pos": [
+    12.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_Corner",
+   "pos": [
+    -12.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_Corner",
+   "pos": [
+    -12.0,
+    0.0,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_Corner",
+   "pos": [
+    12.0,
+    0.0,
+    8.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Plaster_Window",
+   "pos": [
+    -8.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    -8.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    -8.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {
+    "Timber": "PaintFir"
+   },
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_FlowerBox",
+   "pos": [
+    -8.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Plaster_Door",
+   "pos": [
+    0.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Door_Plank",
+   "pos": [
+    0.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Plaster_Window",
+   "pos": [
+    8.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    8.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    8.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {
+    "Timber": "PaintFir"
+   },
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_FlowerBox",
+   "pos": [
+    8.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Plaster_Plain8",
+   "pos": [
+    8.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Plaster_Window",
+   "pos": [
+    0.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    0.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Plaster_Plain8",
+   "pos": [
+    -8.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Plaster_Window",
+   "pos": [
+    12.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    12.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    12.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {
+    "Timber": "PaintFir"
+   },
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Plaster_Plain8",
+   "pos": [
+    12.0,
+    1.5,
+    4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Plaster_Plain8",
+   "pos": [
+    -12.0,
+    1.5,
+    4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Plaster_Window",
+   "pos": [
+    -12.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    -12.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    -12.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {
+    "Timber": "PaintFir"
+   },
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Stone",
+   "pos": [
+    12.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Stone",
+   "pos": [
+    -12.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Stone",
+   "pos": [
+    -12.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Stone",
+   "pos": [
+    12.0,
+    1.5,
+    8.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Gable_S16_Plaster",
+   "pos": [
+    12.0,
+    11.5,
+    0.0
+   ],
+   "rotY": -90,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Gable_S16_Plaster",
+   "pos": [
+    -12.0,
+    11.5,
+    0.0
+   ],
+   "rotY": 90,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S16_Mid8",
+   "pos": [
+    -8.0,
+    9.45,
+    0.0
+   ],
+   "rotY": 90,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S16_Mid8",
+   "pos": [
+    0.0,
+    9.45,
+    0.0
+   ],
+   "rotY": 90,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S16_Mid8",
+   "pos": [
+    8.0,
+    9.45,
+    0.0
+   ],
+   "rotY": 90,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S16_End",
+   "pos": [
+    12.0,
+    9.45,
+    0.0
+   ],
+   "rotY": -90,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S16_End",
+   "pos": [
+    -12.0,
+    9.45,
+    0.0
+   ],
+   "rotY": 90,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Chimney_Stone",
+   "pos": [
+    6.0,
+    11.5,
+    2.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Steps_Stone",
+   "pos": [
+    0.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Lamp_Wall",
+   "pos": [
+    3.3,
+    6.4,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  }
+ ],
+ "MET_KitTown_ShopChalet_A": [
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    -8.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    0.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    8.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    8.0,
+    0.0,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    0.0,
+    0.0,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    -8.0,
+    0.0,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    12.0,
+    0.0,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    12.0,
+    0.0,
+    4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    -12.0,
+    0.0,
+    4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    -12.0,
+    0.0,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_Corner",
+   "pos": [
+    12.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_Corner",
+   "pos": [
+    -12.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_Corner",
+   "pos": [
+    -12.0,
+    0.0,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_Corner",
+   "pos": [
+    12.0,
+    0.0,
+    8.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitTown_Wall_Stone_Shop",
+   "pos": [
+    -8.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_Shop",
+   "pos": [
+    -8.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Door",
+   "pos": [
+    0.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Door_Glazed",
+   "pos": [
+    0.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitTown_Wall_Stone_Shop",
+   "pos": [
+    8.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_Shop",
+   "pos": [
+    8.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Plain8",
+   "pos": [
+    8.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Plain8",
+   "pos": [
+    0.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Plain8",
+   "pos": [
+    -8.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Window",
+   "pos": [
+    12.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    12.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Plain8",
+   "pos": [
+    12.0,
+    1.5,
+    4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Plain8",
+   "pos": [
+    -12.0,
+    1.5,
+    4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Window",
+   "pos": [
+    -12.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    -12.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Stone",
+   "pos": [
+    12.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Stone",
+   "pos": [
+    -12.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Stone",
+   "pos": [
+    -12.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Stone",
+   "pos": [
+    12.0,
+    1.5,
+    8.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Awning_8",
+   "pos": [
+    -8.0,
+    8.3,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Awning_8",
+   "pos": [
+    8.0,
+    8.3,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Sign_Board",
+   "pos": [
+    0.0,
+    9.45,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Lamp_Wall",
+   "pos": [
+    -3.3,
+    6.4,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Lamp_Wall",
+   "pos": [
+    3.3,
+    6.4,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    -8.0,
+    11.2,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    0.0,
+    11.2,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    8.0,
+    11.2,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    8.0,
+    11.2,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    0.0,
+    11.2,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    -8.0,
+    11.2,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    12.0,
+    11.2,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    12.0,
+    11.2,
+    4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    -12.0,
+    11.2,
+    4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    -12.0,
+    11.2,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Wood_Window",
+   "pos": [
+    -8.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    -8.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    -8.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_FlowerBox",
+   "pos": [
+    -8.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Wood_Door",
+   "pos": [
+    0.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Door_Glazed",
+   "pos": [
+    0.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Wood_Window",
+   "pos": [
+    8.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    8.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    8.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_FlowerBox",
+   "pos": [
+    8.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Wood_Plain8",
+   "pos": [
+    8.0,
+    11.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Wood_Plain8",
+   "pos": [
+    0.0,
+    11.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Wood_Plain8",
+   "pos": [
+    -8.0,
+    11.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Wood_Window",
+   "pos": [
+    12.0,
+    11.5,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    12.0,
+    11.5,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Wood_Plain8",
+   "pos": [
+    12.0,
+    11.5,
+    4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Wood_Plain8",
+   "pos": [
+    -12.0,
+    11.5,
+    4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Wood_Window",
+   "pos": [
+    -12.0,
+    11.5,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    -12.0,
+    11.5,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Timber",
+   "pos": [
+    12.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Timber",
+   "pos": [
+    -12.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Timber",
+   "pos": [
+    -12.0,
+    11.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Timber",
+   "pos": [
+    12.0,
+    11.5,
+    8.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Balcony_8",
+   "pos": [
+    -8.0,
+    9.5,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Railing_8",
+   "pos": [
+    -8.0,
+    11.5,
+    -11.75
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Balcony_8",
+   "pos": [
+    0.0,
+    9.5,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Railing_8",
+   "pos": [
+    0.0,
+    11.5,
+    -11.75
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Balcony_8",
+   "pos": [
+    8.0,
+    9.5,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Railing_8",
+   "pos": [
+    8.0,
+    11.5,
+    -11.75
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Railing_4",
+   "pos": [
+    -11.75,
+    11.5,
+    -10.0
+   ],
+   "rotY": 90,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Railing_4",
+   "pos": [
+    11.75,
+    11.5,
+    -10.0
+   ],
+   "rotY": 90,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Garland_8",
+   "pos": [
+    -8.0,
+    14.4,
+    -11.75
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Garland_8",
+   "pos": [
+    0.0,
+    14.4,
+    -11.75
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Garland_8",
+   "pos": [
+    8.0,
+    14.4,
+    -11.75
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Gable_S24_Wood",
+   "pos": [
+    0.0,
+    21.5,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Gable_S24_Wood",
+   "pos": [
+    0.0,
+    21.5,
+    8.0
+   ],
+   "rotY": 180,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S24_Mid8",
+   "pos": [
+    0.0,
+    19.45,
+    4.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S24_Mid8",
+   "pos": [
+    0.0,
+    19.45,
+    -4.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S24_End",
+   "pos": [
+    0.0,
+    19.45,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S24_End",
+   "pos": [
+    0.0,
+    19.45,
+    8.0
+   ],
+   "rotY": 180,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Chimney_Stone",
+   "pos": [
+    -5.0,
+    21.5,
+    3.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Steps_Stone",
+   "pos": [
+    0.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  }
+ ],
+ "MET_KitTown_ShopChalet_B": [
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    -6.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    2.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_4",
+   "pos": [
+    8.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    6.0,
+    0.0,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    -2.0,
+    0.0,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_4",
+   "pos": [
+    -8.0,
+    0.0,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    10.0,
+    0.0,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    10.0,
+    0.0,
+    4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    -10.0,
+    0.0,
+    4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    -10.0,
+    0.0,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_Corner",
+   "pos": [
+    10.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_Corner",
+   "pos": [
+    -10.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_Corner",
+   "pos": [
+    -10.0,
+    0.0,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_Corner",
+   "pos": [
+    10.0,
+    0.0,
+    8.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitTown_Wall_Stone_Shop",
+   "pos": [
+    -6.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_Shop",
+   "pos": [
+    -6.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Door",
+   "pos": [
+    2.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Door_Glazed",
+   "pos": [
+    2.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Plain4",
+   "pos": [
+    8.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Plain8",
+   "pos": [
+    6.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Window",
+   "pos": [
+    -2.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    -2.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Plain4",
+   "pos": [
+    -8.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Window",
+   "pos": [
+    10.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    10.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    10.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {
+    "Timber": "PaintFir"
+   },
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Plain8",
+   "pos": [
+    10.0,
+    1.5,
+    4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Plain8",
+   "pos": [
+    -10.0,
+    1.5,
+    4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Window",
+   "pos": [
+    -10.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    -10.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    -10.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {
+    "Timber": "PaintFir"
+   },
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Stone",
+   "pos": [
+    10.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Stone",
+   "pos": [
+    -10.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Stone",
+   "pos": [
+    -10.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Stone",
+   "pos": [
+    10.0,
+    1.5,
+    8.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Awning_8",
+   "pos": [
+    -6.0,
+    8.3,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Sign_Hanging",
+   "pos": [
+    7.2,
+    7.1,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Lamp_Wall",
+   "pos": [
+    5.3,
+    6.4,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    -6.0,
+    11.2,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    2.0,
+    11.2,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_4",
+   "pos": [
+    8.0,
+    11.2,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    6.0,
+    11.2,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    -2.0,
+    11.2,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_4",
+   "pos": [
+    -8.0,
+    11.2,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    10.0,
+    11.2,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    10.0,
+    11.2,
+    4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    -10.0,
+    11.2,
+    4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    -10.0,
+    11.2,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Plaster_Window",
+   "pos": [
+    -6.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    -6.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    -6.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {
+    "Timber": "PaintFir"
+   },
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_FlowerBox",
+   "pos": [
+    -6.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Plaster_Door",
+   "pos": [
+    2.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Door_Glazed",
+   "pos": [
+    2.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Plaster_Plain4",
+   "pos": [
+    8.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Plaster_Plain8",
+   "pos": [
+    6.0,
+    11.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Plaster_Window",
+   "pos": [
+    -2.0,
+    11.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    -2.0,
+    11.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Plaster_Plain4",
+   "pos": [
+    -8.0,
+    11.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Plaster_Window",
+   "pos": [
+    10.0,
+    11.5,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    10.0,
+    11.5,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    10.0,
+    11.5,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {
+    "Timber": "PaintFir"
+   },
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Plaster_Plain8",
+   "pos": [
+    10.0,
+    11.5,
+    4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Plaster_Plain8",
+   "pos": [
+    -10.0,
+    11.5,
+    4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Plaster_Window",
+   "pos": [
+    -10.0,
+    11.5,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    -10.0,
+    11.5,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    -10.0,
+    11.5,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {
+    "Timber": "PaintFir"
+   },
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Timber",
+   "pos": [
+    10.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Timber",
+   "pos": [
+    -10.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Timber",
+   "pos": [
+    -10.0,
+    11.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Timber",
+   "pos": [
+    10.0,
+    11.5,
+    8.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Balcony_8",
+   "pos": [
+    2.0,
+    9.5,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Railing_8",
+   "pos": [
+    2.0,
+    11.5,
+    -11.75
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Railing_4",
+   "pos": [
+    -1.75,
+    11.5,
+    -10.0
+   ],
+   "rotY": 90,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Railing_4",
+   "pos": [
+    5.75,
+    11.5,
+    -10.0
+   ],
+   "rotY": 90,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Garland_8",
+   "pos": [
+    2.0,
+    14.4,
+    -11.75
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Gable_S16_Plaster",
+   "pos": [
+    10.0,
+    21.5,
+    0.0
+   ],
+   "rotY": -90,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Gable_S16_Plaster",
+   "pos": [
+    -10.0,
+    21.5,
+    0.0
+   ],
+   "rotY": 90,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S16_Mid8",
+   "pos": [
+    -6.0,
+    19.45,
+    0.0
+   ],
+   "rotY": 90,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S16_Mid4",
+   "pos": [
+    0.0,
+    19.45,
+    0.0
+   ],
+   "rotY": 90,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S16_Mid8",
+   "pos": [
+    6.0,
+    19.45,
+    0.0
+   ],
+   "rotY": 90,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S16_End",
+   "pos": [
+    10.0,
+    19.45,
+    0.0
+   ],
+   "rotY": -90,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S16_End",
+   "pos": [
+    -10.0,
+    19.45,
+    0.0
+   ],
+   "rotY": 90,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Chimney_Stone",
+   "pos": [
+    -5.0,
+    21.5,
+    2.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Steps_Stone",
+   "pos": [
+    2.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  }
+ ],
+ "MET_KitTown_TownHall": [
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    -8.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    0.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    8.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    8.0,
+    0.0,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    0.0,
+    0.0,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    -8.0,
+    0.0,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    12.0,
+    0.0,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    12.0,
+    0.0,
+    4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    -12.0,
+    0.0,
+    4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_8",
+   "pos": [
+    -12.0,
+    0.0,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_Corner",
+   "pos": [
+    12.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_Corner",
+   "pos": [
+    -12.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_Corner",
+   "pos": [
+    -12.0,
+    0.0,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Plinth_Corner",
+   "pos": [
+    12.0,
+    0.0,
+    8.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Window",
+   "pos": [
+    -8.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    -8.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    -8.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Door",
+   "pos": [
+    0.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitTown_Door_Double",
+   "pos": [
+    0.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Window",
+   "pos": [
+    8.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    8.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    8.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Plain8",
+   "pos": [
+    8.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Window",
+   "pos": [
+    0.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    0.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Plain8",
+   "pos": [
+    -8.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Window",
+   "pos": [
+    12.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    12.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    12.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Plain8",
+   "pos": [
+    12.0,
+    1.5,
+    4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Plain8",
+   "pos": [
+    -12.0,
+    1.5,
+    4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Stone_Window",
+   "pos": [
+    -12.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    -12.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    -12.0,
+    1.5,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Stone",
+   "pos": [
+    12.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Stone",
+   "pos": [
+    -12.0,
+    1.5,
+    -8.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Stone",
+   "pos": [
+    -12.0,
+    1.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Stone",
+   "pos": [
+    12.0,
+    1.5,
+    8.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    -8.0,
+    11.2,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    0.0,
+    11.2,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    8.0,
+    11.2,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    8.0,
+    11.2,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    0.0,
+    11.2,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    -8.0,
+    11.2,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    12.0,
+    11.2,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    12.0,
+    11.2,
+    4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    -12.0,
+    11.2,
+    4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Band_8",
+   "pos": [
+    -12.0,
+    11.2,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Wood_Window",
+   "pos": [
+    -8.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    -8.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    -8.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Wood_Door",
+   "pos": [
+    0.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Door_Glazed",
+   "pos": [
+    0.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Wood_Window",
+   "pos": [
+    8.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    8.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Shutters_A",
+   "pos": [
+    8.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Wood_Plain8",
+   "pos": [
+    8.0,
+    11.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Wood_Window",
+   "pos": [
+    0.0,
+    11.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    0.0,
+    11.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Wood_Plain8",
+   "pos": [
+    -8.0,
+    11.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Wood_Window",
+   "pos": [
+    12.0,
+    11.5,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    12.0,
+    11.5,
+    -4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Wood_Plain8",
+   "pos": [
+    12.0,
+    11.5,
+    4.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Wood_Plain8",
+   "pos": [
+    -12.0,
+    11.5,
+    4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Wall_Wood_Window",
+   "pos": [
+    -12.0,
+    11.5,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Window_A",
+   "pos": [
+    -12.0,
+    11.5,
+    -4.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Timber",
+   "pos": [
+    12.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 0.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Timber",
+   "pos": [
+    -12.0,
+    11.5,
+    -8.0
+   ],
+   "rotY": 90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Timber",
+   "pos": [
+    -12.0,
+    11.5,
+    8.0
+   ],
+   "rotY": 180.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Corner_Timber",
+   "pos": [
+    12.0,
+    11.5,
+    8.0
+   ],
+   "rotY": -90.0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Gable_S24_Wood",
+   "pos": [
+    0.0,
+    21.5,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Gable_S24_Wood",
+   "pos": [
+    0.0,
+    21.5,
+    8.0
+   ],
+   "rotY": 180,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S24_Mid8",
+   "pos": [
+    0.0,
+    19.45,
+    4.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S24_Mid8",
+   "pos": [
+    0.0,
+    19.45,
+    -4.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S24_End",
+   "pos": [
+    0.0,
+    19.45,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Roof_S24_End",
+   "pos": [
+    0.0,
+    19.45,
+    8.0
+   ],
+   "rotY": 180,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Chimney_Stone",
+   "pos": [
+    6.0,
+    21.5,
+    4.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitTown_Clock_Face",
+   "pos": [
+    0.0,
+    26.35,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitTown_Belfry",
+   "pos": [
+    0.0,
+    28.7,
+    -2.5
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": "Roof"
+  },
+  {
+   "piece": "MET_KitV_Balcony_8",
+   "pos": [
+    0.0,
+    9.5,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Railing_8",
+   "pos": [
+    0.0,
+    11.5,
+    -11.75
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Railing_4",
+   "pos": [
+    -3.75,
+    11.5,
+    -10.0
+   ],
+   "rotY": 90,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Railing_4",
+   "pos": [
+    3.75,
+    11.5,
+    -10.0
+   ],
+   "rotY": 90,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitTown_Perron_8",
+   "pos": [
+    0.0,
+    0.0,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Lamp_Wall",
+   "pos": [
+    -3.3,
+    6.4,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitV_Lamp_Wall",
+   "pos": [
+    3.3,
+    6.4,
+    -8.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitTown_Flag_Wall",
+   "pos": [
+    12.0,
+    12.1,
+    -6.4
+   ],
+   "rotY": -90,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitTown_Flag_Wall",
+   "pos": [
+    -12.0,
+    12.1,
+    -6.4
+   ],
+   "rotY": 90,
+   "recolor": {},
+   "group": ""
+  },
+  {
+   "piece": "MET_KitTown_Notice_Board",
+   "pos": [
+    -8.5,
+    0.0,
+    -12.0
+   ],
+   "rotY": 0,
+   "recolor": {},
+   "group": ""
+  }
+ ]
+}

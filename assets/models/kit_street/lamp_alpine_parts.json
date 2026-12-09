@@ -1,0 +1,41 @@
+{
+ "name": "MET_KitStreet_Lamp_Alpine",
+ "triangles": 826,
+ "parts": {
+  "MET_KitStreet_Lamp_Alpine_Anchor": 8,
+  "MET_KitStreet_Lamp_Alpine_Concrete": 44,
+  "MET_KitStreet_Lamp_Alpine_Iron": 534,
+  "MET_KitStreet_Lamp_Alpine_Light": 20,
+  "MET_KitStreet_Lamp_Alpine_Sign_Fabric": 12,
+  "MET_KitStreet_Lamp_Alpine_Snow": 152,
+  "MET_KitStreet_Lamp_Alpine_Stone": 44,
+  "MET_KitStreet_Lamp_Alpine_Timber": 12
+ },
+ "size_studio": [
+  7.32,
+  11.3,
+  2.64
+ ],
+ "markers": {
+  "Sign": [
+   1.35,
+   5.55,
+   -0.05
+  ],
+  "Sign_Back": [
+   1.35,
+   5.55,
+   0.05
+  ],
+  "Light": [
+   2.9,
+   8.57,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Body_1",
+  "Body_2"
+ ],
+ "date": "2026-12-09"
+}

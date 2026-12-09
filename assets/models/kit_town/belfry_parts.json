@@ -1,0 +1,35 @@
+{
+ "name": "MET_KitTown_Belfry",
+ "triangles": 778,
+ "parts": {
+  "MET_KitTown_Belfry_Anchor": 8,
+  "MET_KitTown_Belfry_Bell_Brass": 168,
+  "MET_KitTown_Belfry_Bell_Iron": 20,
+  "MET_KitTown_Belfry_Brass": 36,
+  "MET_KitTown_Belfry_Iron": 10,
+  "MET_KitTown_Belfry_Snow": 116,
+  "MET_KitTown_Belfry_SnowShade": 48,
+  "MET_KitTown_Belfry_Timber": 216,
+  "MET_KitTown_Belfry_WoodDark": 108,
+  "MET_KitTown_Belfry_WoodLight": 48
+ },
+ "size_studio": [
+  5.26,
+  10.02,
+  4.7
+ ],
+ "markers": {
+  "Bell": [
+   0.0,
+   6.15,
+   0.0
+  ],
+  "Top": [
+   0.0,
+   9.624,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

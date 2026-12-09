@@ -1,0 +1,88 @@
+{
+ "name": "MET_KitTown_ShopChalet_B",
+ "triangles": 9152,
+ "parts": {
+  "MET_KitTown_ShopChalet_B_Anchor": 8,
+  "MET_KitTown_ShopChalet_B_Concrete": 1276,
+  "MET_KitTown_ShopChalet_B_FabricCream": 112,
+  "MET_KitTown_ShopChalet_B_Fir": 30,
+  "MET_KitTown_ShopChalet_B_Garland_Light": 96,
+  "MET_KitTown_ShopChalet_B_Glass": 120,
+  "MET_KitTown_ShopChalet_B_Iron": 434,
+  "MET_KitTown_ShopChalet_B_Light": 12,
+  "MET_KitTown_ShopChalet_B_PaintFir": 480,
+  "MET_KitTown_ShopChalet_B_Plaster": 288,
+  "MET_KitTown_ShopChalet_B_Roof_Concrete": 104,
+  "MET_KitTown_ShopChalet_B_Roof_Glass": 24,
+  "MET_KitTown_ShopChalet_B_Roof_Plaster": 16,
+  "MET_KitTown_ShopChalet_B_Roof_Snow": 652,
+  "MET_KitTown_ShopChalet_B_Roof_SnowShade": 112,
+  "MET_KitTown_ShopChalet_B_Roof_Stone": 12,
+  "MET_KitTown_ShopChalet_B_Roof_Timber": 480,
+  "MET_KitTown_ShopChalet_B_Roof_WoodDark": 100,
+  "MET_KitTown_ShopChalet_B_Roof_WoodLight": 72,
+  "MET_KitTown_ShopChalet_B_Sign_WoodLight": 44,
+  "MET_KitTown_ShopChalet_B_Snow": 1024,
+  "MET_KitTown_ShopChalet_B_SnowShade": 84,
+  "MET_KitTown_ShopChalet_B_Stone": 504,
+  "MET_KitTown_ShopChalet_B_Stripe": 112,
+  "MET_KitTown_ShopChalet_B_Timber": 1660,
+  "MET_KitTown_ShopChalet_B_WoodLight": 1296
+ },
+ "size_studio": [
+  23.5,
+  30.65,
+  24.48
+ ],
+ "markers": {
+  "Door_1": [
+   2.0,
+   0.0,
+   -11.4
+  ],
+  "StoreyBase": [
+   0.0,
+   21.5,
+   0.0
+  ],
+  "Sign": [
+   7.31,
+   8.1,
+   -9.8
+  ],
+  "Sign_B": [
+   7.09,
+   8.1,
+   -9.8
+  ],
+  "Display_1": [
+   -6.0,
+   3.35,
+   -7.2
+  ],
+  "Balcony": [
+   2.0,
+   11.5,
+   -10.0
+  ],
+  "Smoke_1": [
+   -5.0,
+   29.9,
+   2.0
+  ],
+  "Lights_1": [
+   5.3,
+   6.75,
+   -9.0
+  ]
+ },
+ "colliders": [
+  "Body",
+  "Balcony",
+  "BalconyRail",
+  "Step_1_52",
+  "Step_2_52",
+  "Step_3_52"
+ ],
+ "date": "2026-12-09"
+}

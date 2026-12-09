@@ -1,0 +1,33 @@
+{
+ "name": "MET_KitStreet_Path_Curve_8",
+ "triangles": 388,
+ "parts": {
+  "MET_KitStreet_Path_Curve_8_Anchor": 8,
+  "MET_KitStreet_Path_Curve_8_Snow": 84,
+  "MET_KitStreet_Path_Curve_8_Stone": 296
+ },
+ "size_studio": [
+  12.0,
+  0.45,
+  12.0
+ ],
+ "markers": {
+  "Snap_A": [
+   2.0,
+   0.0,
+   6.0
+  ],
+  "Snap_B": [
+   -6.0,
+   0.0,
+   -2.0
+  ]
+ },
+ "colliders": [
+  "Body_1",
+  "Body_2",
+  "Body_3",
+  "Body_4"
+ ],
+ "date": "2026-12-09"
+}

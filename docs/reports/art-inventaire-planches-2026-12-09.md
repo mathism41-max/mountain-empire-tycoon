@@ -78,17 +78,17 @@ Statut de chaque planche : **faite** (un modèle du dépôt reprend l'essentiel 
 | Planche | Objet | Statut | Ce qui existe | Ce qui manque |
 |---|---|---|---|---|
 | 43 | Kit modulaire de façade | faite | kit village n° 1 (86 FBX, §35) | — |
-| 77 | Place du village | partielle | café, kiosque, fontaine, lampadaire, sapin, boutique | chalets à boutiques supplémentaires (par le kit) |
+| 77 | Place du village | partielle | café, kiosque, fontaine, lampadaire, sapin, boutique ; chalets à boutiques A et B du kit (lot G) | grands pignons à fermes apparentes de la planche |
 | 46, 107 | Boutique de souvenirs (3 paliers) | partielle | `MET_Village_Shop` + vitrine souvenirs | **présentoir extérieur des 3 paliers, tourniquet à cartes postales** → lot A **fait** (généré, non importé) |
 | 47, 106 | Kiosque à crêpes (3 paliers) | partielle | comptoir à crêpes `MET_Tree_CrepeStand` (palier 2-3) | kiosque complet, fanions de la station (DEC-050) |
 | 78 | Boulangerie du col | partielle | murs, vitrine, auvent rayé, banc, enseigne du kit n° 1 | **étagère de vitrine garnie de pains, enseigne potence ouvragée** → lot A **fait** (généré, non importé) |
 | 79 | Fromagerie des alpages | partielle | vitrine fromages `MET_Village_ShopVitrine_Cheese`, boîtes à fromage, tonneau | **étagère aux meules, rangée de cloches, étal devant la porte, enseigne à meule** → lot A **fait** ; cave d'affinage → lot C **fait** (générés, non importés) |
-| 80 | Mairie du village | à faire | — | clocheton à horloge, balcon, perron, panneau d'affichage |
-| 81, 81_v2 | Maisons d'habitants | partielle | maisons A, B, C du kit (rondins, pierre, colombages) | boîte aux lettres, bûcher ouvert, variantes |
-| 82 | Pont de pierre et torrent gelé | à faire | — | pont, lanternes, glace |
-| 17 | Lampadaires (3 modèles) | partielle | `MET_Decor_Lamp_A`, `MET_Village_StreetLamp`, `MET_KitV_Lamp_Street` | reprise fidèle des 3 modèles de la planche |
-| 18 | Banc, poubelle, bac à fleurs | partielle | banc P1, poubelle P2, bancs du kit, bac à sapin | bac à fleurs de la planche |
-| 51 | Kit de chemins, clôtures, escaliers | partielle | clôtures, portillon, piliers, marches, escalier du kit n° 1 | dalles de chemin, bordures, escalier de pierre long |
+| 80 | Mairie du village | faite | `MET_KitTown_TownHall` + pièces `Belfry`, `Clock_Face`, `Perron_8`, `Notice_Board`, `Flag_Wall`, `Door_Double` (lot G, non importés) | balcon plus large et fenêtres groupées de la planche (grille de 8 du kit) |
+| 81, 81_v2 | Maisons d'habitants | faite | maisons A, B, C du kit ; `MET_KitTown_House_D`, `_House_E` (lot G) ; boîte aux lettres et bûcher ouvert (lot F) ; non importés | — |
+| 82 | Pont de pierre et torrent gelé | faite | `MET_KitStreet_Bridge_Stone`, `_Torrent_16` (lot F, non importés) | — |
+| 17 | Lampadaires (3 modèles) | faite | `MET_KitStreet_Lamp_Classic`, `_Double`, `_Alpine`, `_Low` (lot F, non importés) | — |
+| 18 | Banc, poubelle, bac à fleurs | faite | `MET_KitStreet_Planter_Long`, `_Planter_Square`, `_Bench_Cast`, `_Bin_Wood` (lot F, non importés) | — |
+| 51 | Kit de chemins, clôtures, escaliers | faite | kit n° 1 + `MET_KitStreet_Path_*`, `_Curb_Snow_8`, `_Wall_Stone_8`, `_Steps_Stone_5` (lot F, non importés) | — |
 | 53 | Arche d'entrée de la station | partielle | `MET_Landmark_WelcomeArch_A`, `MET_Village_Gate` | piliers de pierre à lanternes fidèles à la planche |
 | 48 | Gare du village, petit train | faite | `MET_Village_Station_1/2/3`, train | — |
 | 55 | Kit de mobilier de chalet | faite | lot B (salon, salle) et lot C (chambre, décor) | — (générés, non importés) |
@@ -113,7 +113,7 @@ Statut de chaque planche : **faite** (un modèle du dépôt reprend l'essentiel 
 | 84 | Vieille cabine verte de 1960 | à faire | — | cabine n° 1 (vestiges) |
 | 85 | Objets de l'histoire | partielle | carnet `MET_Tree_EmileNotebook`, plans `MET_Tree_EmilePlans` | enveloppe à cachet, lettre, journal en cuir, carte et photo anciennes, lanterne en laiton (U4) |
 | 86 | Lueur bleue au sommet | à faire | — | balise de la Lueur (effet + support) |
-| 91 | 3 coffres (bois, fer, doré) | à faire | — | coffres (MàJ 1, U5) |
+| 91 | 3 coffres (bois, fer, doré) | à faire | — | coffres (MàJ 1, U5, lot K) ; la planche montre 3 raretés, le jeu en a 8 : prévoir une variante par rareté, la 8e s'appelle « Aurore » (DEC-090) |
 | 89 | Storyboard | hors modélisation | — | — |
 
 ### Personnages (hors modélisation sauf personnages de l'histoire)
@@ -137,8 +137,8 @@ Règles appliquées : DEC-084 (kits réutilisables, **priorité au village**), D
 | 3 | C. Intérieurs, suite | 55 (lit, tables de nuit et lampes, armoire, skis, cadres, plante, peau de mouton, lanterne), 79 (cave d'affinage), 104 (établi de fartage), 76 (mezzanine à balustres découpés) | café niv. 3, sport niv. 3, fromages niv. 3 | **fait** : 17 objets, 7 764 triangles (44 à 1 208), FBX relus |
 | 4 | D. Kit des pistes | 115 (portique 3 paliers, poteaux rouges et cordons), 133 (arche de départ vierge, banderoles, projecteurs de piste de nuit), 134 (torche, projecteur) | étape U3 (pistes rouges et noires), DEC-078 | **fait** : 15 objets, 6 340 triangles (80 à 1 552), FBX relus |
 | 5 | E. Plaque d'achat unique | 116 | U3, toutes les plaques (DEC-079) | **fait** : 2 tailles, 1 440 triangles chacune, FBX relus |
-| 6 | F. Rue du village | 17 (3 lampadaires), 18 (bac à fleurs), 51 (dalles, bordures, escalier de pierre), 82 (pont), 81 (boîte aux lettres, bûcher) | agrandir le village (DEC-084) | à faire |
-| 7 | G. Bâtiments du village par le kit | 80 (mairie), 77 (chalets à boutiques), 81 (variantes de maisons) | assemblages du kit n° 1 + pièces nouvelles (clocheton, horloge vierge) | à faire |
+| 6 | F. Rue du village | 17 (3 lampadaires), 18 (bac à fleurs), 51 (dalles, bordures, escalier de pierre), 82 (pont), 81 (boîte aux lettres, bûcher) | agrandir le village (DEC-084) | **fait** : 19 objets `MET_KitStreet_*`, 16 714 triangles (120 à 4 356), FBX relus |
+| 7 | G. Bâtiments du village par le kit | 80 (mairie), 77 (chalets à boutiques), 81 (variantes de maisons) | assemblages du kit n° 1 + pièces nouvelles (clocheton, horloge vierge) | **fait** : 5 bâtiments (5 664 à 9 970 triangles) et 7 pièces nouvelles `MET_KitTown_*`, 43 388 triangles, FBX relus |
 | 8 | H. Télésiège | 67, 27, 05, 06 | U3 : télésièges animés (sièges, pinces, poulies) | à faire |
 | 9 | I. Forêt | 135 (tronc couché, buissons enneigés), 54 (rochers au style plat) | pistes plus belles (U3) | à faire |
 | 10 | J. Objets de l'histoire | 85, 84, 52 (poulie), 86 | U4 (histoire plus présente) | à faire |
@@ -156,3 +156,4 @@ Règles appliquées : DEC-084 (kits réutilisables, **priorité au village**), D
 ## 4. Suivi
 
 - 2026-12-09 : lots C, D, E faits (générés, exportés, FBX relus ; rien d'importé). Repère `StoreyBase` et toit « Roof » ajoutés à `MET_Village_Shop` et `MET_Village_Resto_1` (ré-import : `docs/reports/import-village-niveaux-reimport-2026-12-09.md`). Suivant : lot F (rue du village).
+- 2026-12-09 : lots F (rue du village, 19 objets) et G (mairie, 2 chalets à boutiques, 2 maisons, 7 pièces nouvelles) faits (générés, exportés, FBX relus ; rien d'importé). Fiches : `docs/reports/import-kit-street-2026-12-09.md`, `docs/reports/import-kit-town-2026-12-09.md`. À retenir pour le lot K : planche 91 (3 coffres) à décliner sur les 8 raretés, dont la 8e « Aurore » (DEC-090). Suivant : lot H (télésiège).
