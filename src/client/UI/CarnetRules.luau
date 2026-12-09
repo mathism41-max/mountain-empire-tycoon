@@ -274,7 +274,7 @@ function CarnetRules.TextRole(color: Color3, night: { [string]: Color3 }): InkRo
 		return "InkSoft"
 	elseif color == night.Lantern or color == night.Gold then
 		return "GoldInk"
-	elseif color == night.Pine then
+	elseif color == night.Pine or color == night.Money then -- Money : argent gagné (2026-12-09)
 		return "ForestInk"
 	elseif color == night.SignalText or color == night.SignalStroke or color == night.SignRed then
 		return "RedInk"
@@ -306,7 +306,7 @@ function CarnetRules.Background(color: Color3, night: { [string]: Color3 }): Col
 		return K.LeatherLight
 	elseif color == night.Lantern or color == night.Gold or color == night.Glow then
 		return K.Brass
-	elseif color == night.Pine then
+	elseif color == night.Pine or color == night.Money then
 		return K.LevelFillLight
 	elseif color == night.Locked then
 		return K.PaperShade

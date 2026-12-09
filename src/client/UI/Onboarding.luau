@@ -395,7 +395,8 @@ local function scenePips(parent: Frame): Scene
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
 	CarnetKit.Cartouche(bubble, K.GoldDeep)
-	local coins = text(frame, O.Scene.Coins, 26, K.GoldInk, {
+	-- Argent gagné : vert d'encre (2026-12-09, le jeu est passé aux billets ; À RELIRE par ui-ux).
+	local coins = text(frame, O.Scene.Coins, 26, K.ForestInk, {
 		FontFace = CarnetTheme.Fonts.Numbers,
 		Position = UDim2.fromOffset(430, 176),
 		Size = UDim2.fromOffset(180, 34),

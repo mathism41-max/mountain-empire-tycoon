@@ -308,7 +308,7 @@ local function findLine(missionId: string, state: string): (string, Color3)
 		return J.FindNone, K.InkSoft
 	end
 	if find.kind == "Money" then
-		return `{Strings.Story.Find.Title} +{Format.Money(find.cents or 0)}`, K.GoldInk
+		return `{Strings.Story.Find.Title} +{Format.Money(find.cents or 0)}`, K.ForestInk -- argent : vert (2026-12-09)
 	end
 	local id = Story.Souvenirs[find.souvenir or 0]
 	return `{Strings.Story.Find.Title} {if id then Strings.StorySouvenir(id) else ""}`, K.GoldInk
@@ -812,7 +812,7 @@ local function fillSouvenirs(frame: ScrollingFrame)
 			any = true
 			local texts = Strings.StoryMission(id) or {}
 			local title = if typeof(texts.Title) == "string" then texts.Title else id
-			text(box, `+{Format.Money(find.cents or 0)} · {title}`, 20, K.GoldInk)
+			text(box, `+{Format.Money(find.cents or 0)} · {title}`, 20, K.ForestInk) -- argent gagné : vert (2026-12-09)
 		end
 	end
 	if not any and count == 0 then

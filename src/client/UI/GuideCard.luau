@@ -320,7 +320,8 @@ local function fill(button: TextButton, visit: Visit)
 	end
 	if visit.cents > 0 then
 		local prime = Strings.Fill(T.Prime, { amount = Format.Money(visit.cents) })
-		textRow(button, nextOrder(), 26, C.Gold, true, prime).Name = "Prime"
+		-- Argent gagné : vert billet (2026-12-09, À RELIRE par ui-ux).
+		textRow(button, nextOrder(), 26, C.Money, true, prime).Name = "Prime"
 	end
 end
 

@@ -65,7 +65,7 @@ export type EventName =
 	| "UiTab" -- changement d'onglet (L1 / R1)
 	| "UiOpen" -- ouverture d'une fenêtre
 	| "UiClose" -- fermeture d'une fenêtre
-	| "CoinLand" -- pièce arrivée sur le solde (« +5,00 € » en Or, son Coin discret) : gain d'une action du joueur
+	| "CoinLand" -- pièce arrivée sur le solde (« +5,00 € » en vert billet, son Coin discret) : gain d'une action du joueur
 	| "CoinLandAuto" -- même pièce, SANS son : argent qui rentre tout seul (employés, petits endroits, cumul du solde)
 	| "XpFloat" -- « +14 XP » sous le badge de niveau (silencieux)
 	| "HudPop" -- petit rebond silencieux d'un élément du HUD (message, skieurs)
@@ -122,6 +122,10 @@ type Profile = {
 
 local GOLD = Color3.fromHex("FFC857")
 local GREEN = Color3.fromHex("6EE09A")
+-- Argent gagné (« +5,00 € » flottant, primes, encaissements, remboursements) : vert billet = Theme.Colors.Money
+-- (2026-12-09, demande du créateur : le jeu est passé aux billets ; le contour sombre des textes flottants le garde
+-- lisible sur la neige). L'or reste aux étoiles, niveaux, cadeaux et beauté. À RELIRE par ui-ux.
+local MONEY = Color3.fromHex("4CC765")
 local RED = Color3.fromHex("FF9A93") -- Signal (texte), STYLE_GUIDE §2
 local SNOW = Color3.fromHex("F4F7FB")
 local ICE = Color3.fromHex("8FD3FF")
@@ -188,7 +192,7 @@ local PROFILES: { [EventName]: Profile } = {
 	Remove = {
 		visual = "Pop",
 		pop = 0.08,
-		floatColor = GREEN,
+		floatColor = MONEY,
 		particles = 12,
 		particleColor = Color3.fromHex("C9D6EA"),
 		sound = "Remove",
@@ -217,9 +221,9 @@ local PROFILES: { [EventName]: Profile } = {
 	ObjectiveReward = {
 		visual = "Pop",
 		pop = 0.18,
-		floatColor = GOLD,
+		floatColor = MONEY,
 		particles = 20,
-		particleColor = GOLD,
+		particleColor = MONEY,
 		sound = "Reward",
 		group = "Effects",
 		volume = 0.85,
@@ -269,9 +273,9 @@ local PROFILES: { [EventName]: Profile } = {
 	VisitorIncome = {
 		visual = "None", -- la pièce flottante existe déjà (VisitorController) : ni son ni vibration
 		pop = 0,
-		floatColor = GREEN,
+		floatColor = MONEY,
 		particles = 0,
-		particleColor = GOLD,
+		particleColor = MONEY,
 		sound = "",
 		group = "Effects",
 		volume = 0.35,
@@ -384,9 +388,9 @@ local PROFILES: { [EventName]: Profile } = {
 	StoryFindMoney = {
 		visual = "Pop",
 		pop = 0.2,
-		floatColor = GOLD,
+		floatColor = MONEY,
 		particles = 0,
-		particleColor = GOLD,
+		particleColor = MONEY,
 		sound = "Reward", -- carillon + pièces
 		group = "Effects",
 		volume = 0.85,
@@ -460,7 +464,7 @@ PROFILES.LevelUp = simple("Pop", 0.25, GOLD, 30, "LevelUp", "Effects", 0.9, 0.5,
 	{ motor = "Small", intensity = 0.3, ms = 60, gapMs = 40 },
 	{ motor = "Large", intensity = 0.55, ms = 160 },
 })
-PROFILES.Serve = simple("Pop", 0.08, GOLD, 0, "Serve", "Effects", 0.75, 0.05, {
+PROFILES.Serve = simple("Pop", 0.08, MONEY, 0, "Serve", "Effects", 0.75, 0.05, {
 	{ motor = "Small", intensity = 0.22, ms = 40 },
 })
 PROFILES.PadAppear = simple("Pop", 0.1, SNOW, 16, "PadAppear", "Effects", 0.7, 0.3, {})
@@ -495,8 +499,8 @@ PROFILES.UiTab = simple("None", 0, SNOW, 0, "UiTab", "Interface", 0.5, 0.08, {
 })
 PROFILES.UiOpen = simple("None", 0, SNOW, 0, "UiOpen", "Interface", 0.5, 0.1, {})
 PROFILES.UiClose = simple("None", 0, SNOW, 0, "UiClose", "Interface", 0.45, 0.1, {})
-PROFILES.CoinLand = simple("Pop", 0.1, GOLD, 0, "Coin", "Effects", 0.35, 0.03, {})
-PROFILES.CoinLandAuto = simple("Pop", 0.1, GOLD, 0, "", "Effects", 0, 0.03, {}) -- 2026-12-08 : muet (gain automatique)
+PROFILES.CoinLand = simple("Pop", 0.1, MONEY, 0, "Coin", "Effects", 0.35, 0.03, {})
+PROFILES.CoinLandAuto = simple("Pop", 0.1, MONEY, 0, "", "Effects", 0, 0.03, {}) -- 2026-12-08 : muet (gain automatique)
 PROFILES.XpFloat = simple("Pop", 0.08, ICE, 0, "", "Interface", 0, 0.2, {})
 PROFILES.HudPop = simple("Pop", 0.08, SNOW, 0, "", "Interface", 0, 0.1, {})
 

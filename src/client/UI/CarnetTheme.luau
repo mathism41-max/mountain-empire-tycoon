@@ -62,6 +62,7 @@ CarnetTheme.FromNight = table.freeze({
 	Lantern = Colors.GoldInk,
 	Gold = Colors.GoldInk,
 	Pine = Colors.ForestInk,
+	Money = Colors.ForestInk, -- argent gagné : vert d'encre sur le papier (2026-12-09, À RELIRE par ui-ux)
 	SignalText = Colors.RedInk,
 	SignalStroke = Colors.RedInk,
 	Glacier = Colors.BlueInk,

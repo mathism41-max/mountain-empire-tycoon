@@ -710,8 +710,10 @@ local function newCoin(): Coin
 	label.Size = UDim2.fromScale(1, 1)
 	label.Font = Enum.Font.GothamBold
 	label.TextScaled = true
-	label.TextColor3 = Color3.fromHex("FFD34D")
-	label.TextStrokeTransparency = 0.3
+	-- Vert billet (Theme.Colors.Money, 2026-12-09) avec un contour bleu nuit : lisible sur la neige comme sur le ciel.
+	label.TextColor3 = Color3.fromHex("4CC765")
+	label.TextStrokeColor3 = Color3.fromHex("0E1830")
+	label.TextStrokeTransparency = 0.15
 	label.Parent = gui
 	gui.Parent = part
 	-- Rangée hors du Workspace tant qu'elle ne sert pas (critère 19c) : spawnCoin la sort.

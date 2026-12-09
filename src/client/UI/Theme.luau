@@ -12,7 +12,11 @@ Theme.Colors = table.freeze({
 	Frost = Color3.fromHex("C9D6EA"), -- texte secondaire, éléments inactifs
 	Lantern = Color3.fromHex("FFB65C"), -- sélection manette (contour), accent chaud
 	Gold = Color3.fromHex("FFC857"), -- récompenses
-	Pine = Color3.fromHex("6EE09A"), -- validation, gains
+	Pine = Color3.fromHex("6EE09A"), -- validation
+	-- Argent gagné (« +5,00 € », primes, encaissements, gains hors ligne) : vert billet (demande du créateur, 2026-12-09 :
+	-- le jeu est passé aux billets). 8,1:1 sur le contour sombre des textes flottants (NightDeep), 6,5:1 sur Night.
+	-- Sur le papier du carnet : CarnetTheme.FromNight.Money = ForestInk. À RELIRE par ui-ux.
+	Money = Color3.fromHex("4CC765"),
 	SignalText = Color3.fromHex("FF9A93"), -- texte de refus
 	SignalStroke = Color3.fromHex("FF6B6B"), -- contour de refus
 	Glacier = Color3.fromHex("8FD3FF"), -- informations
