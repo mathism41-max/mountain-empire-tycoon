@@ -79,12 +79,32 @@ def night_plan_two(lengths_q, m, tree_speed):
 ONE = G.night_plan
 
 
-def snow_two(t_min, slope_set, m, tr):
-    G.night_plan = night_plan_two
+def night_plan_one_plus_lina(lengths_q, m, tree_speed):
+    """Règle du créateur (2026-12-09 17:43 UTC) : le joueur dame UNE piste (la 1re de l'ordre du serveur), Lina
+    (80 %) toutes les autres. Arrêt des remontées = la plus longue des deux nuits."""
+    order = sorted(lengths_q, key=lambda x: (round(x[2], 2), -x[1]))
+    m2 = dict(m, speed=m["speed"] * AUTO_SPEED)
+    p1, c1, pr1 = ONE(order[:1], m, tree_speed)
+    p2, c2, pr2 = ONE(order[1:], m2, tree_speed) if len(order) > 1 else ([], 0.0, 0)
+    return p1 + p2, max(c1, c2), pr1
+
+
+def night_plan_lina_alone(lengths_q, m, tree_speed):
+    """Bouton « Lina dame tout » : Lina seule, à 80 %, toutes les pistes (enchaînement compris)."""
+    m2 = dict(m, speed=m["speed"] * AUTO_SPEED, feats=set(m["feats"]) | {"Chain"})
+    return ONE(lengths_q, m2, tree_speed)
+
+
+def snow_with(plan_fn, t_min, slope_set, m, tr, **kw):
+    G.night_plan = plan_fn
     try:
-        return G.snow_run(t_min, slope_set, m, tr)
+        return G.snow_run(t_min, slope_set, m, tr, **kw)
     finally:
         G.night_plan = ONE
+
+
+def snow_two(t_min, slope_set, m, tr):
+    return snow_with(night_plan_two, t_min, slope_set, m, tr)
 
 
 def fh(m):
@@ -144,6 +164,49 @@ def main():
     # Prix en minutes de recette (référence : sans prix Robux, on compte ce que le gain représente)
     per_h = gmax_c * 60
     print(f"  soit {per_h:.1f} min de recette en plus par heure de jeu au plus (central ; un soir violet : 0,6 min)")
+
+    print("\n=== D1d. Lina (décision du créateur 2026-12-09 17:43 UTC) : arrêt des remontées et gain, par rapport au "
+          "joueur qui dame tout seul ===")
+    modes = (("joueur seul (sans le pass)", None),
+             ("joueur 1 piste + Lina le reste (règle du créateur)", night_plan_one_plus_lina),
+             ("joueur + Lina, partage équilibré (§9.1 v1)", night_plan_two),
+             ("« Lina dame tout » (joueur absent)", night_plan_lina_alone),
+             ("personne ne dame", "none"))
+    lina = {}
+    print(f"  {'cas':<50} " + " | ".join(f"{lab[:22]:>22}" for lab, _ in modes))
+    for lab, tm, ss, m, tr in cases:
+        base = G.snow_run(tm, ss, m, tr)
+        cells = []
+        for mlab, fn in modes:
+            if fn is None:
+                st = base
+            elif fn == "none":
+                st = G.snow_run(tm, ss, m, tr, every=10 ** 9)
+                st = dict(st, cab=0.0)
+            else:
+                st = snow_with(fn, tm, ss, m, tr)
+            gain = G.LOSS_SHARE * (base["cab"] - st["cab"]) / CYCLE_S + (st["term"] - base["term"]) * G.SNOW_VALUE
+            lina[(lab, mlab)] = (st["cab"], gain, st["term"])
+            cells.append(f"{st['cab']:>4.0f} s {gain:+6.1%} N{st['term']:.1f}")
+        print(f"  {lab:<50} " + " | ".join(f"{c:>22}" for c in cells))
+    print("  (arrêt des remontées par nuit ; gain de recette par rapport au joueur seul, central ; N = terme Neige "
+          "moyen, 0 à 5)")
+    rule = [lina[(c[0], modes[1][0])][1] for c in cases]
+    alone = [lina[(c[0], modes[3][0])] for c in cases]
+    print(f"  règle du créateur (1 piste pour le joueur) : gain {min(rule):+.1%} à {max(rule):+.1%} ; avec 5 pistes, "
+          f"Lina fait 4 pistes à 80 % : sa nuit est aussi longue que celle du joueur seul")
+    print(f"  « Lina dame tout » : arrêt {min(a[0] for a in alone):.0f} à {max(a[0] for a in alone):.0f} s par nuit, "
+          f"gain {min(a[1] for a in alone):+.1%} à {max(a[1] for a in alone):+.1%} (le joueur qui dame lui-même gagne "
+          f"donc plus : l'action directe garde son avantage)")
+    none_gain = [lina[(c[0], modes[4][0])][1] for c in cases]
+    print(f"  personne ne dame : {min(none_gain):+.1%} à {max(none_gain):+.1%} (CONSTAT du modèle existant : les "
+          f"remontées ne s'arrêtent jamais, la neige baisse de 5 points au plus x 0,4 % ; damer « coûte » de la "
+          f"recette tant que la perte d'arrêt vaut 50 %. Hypothèse à mesurer, DAMEUSE_AMELIORABLE §8.1)")
+    check("D1d. « Lina dame tout » rapporte moins que damer soi-même (avec ou sans Lina) dans tous les cas",
+          all(lina[(c[0], modes[3][0])][1] < 0 <= lina[(c[0], modes[1][0])][1] + 1e-9 for c in cases))
+    check("D1e. le partage équilibré rapporte au moins autant que la règle « 1 piste pour le joueur » (le joueur qui "
+          "finit avant Lina prend la piste suivante)",
+          all(lina[(c[0], modes[2][0])][1] >= lina[(c[0], modes[1][0])][1] - 1e-9 for c in cases))
 
     g = gmax_c  # pire cas central, appliqué dès la minute 0 (pass acheté au début ; en vrai : garage à 2 étoiles)
     gh = gmax_h

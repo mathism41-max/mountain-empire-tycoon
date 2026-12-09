@@ -1,6 +1,6 @@
 # Coffres v7 : liste des objets, chances, aurore, potions, radio, pourboire, passes et ordre figé
 
-Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (Config, sauvegarde), qa-engineer (argent, sauvegarde) · Dernière mise à jour : 2026-12-09 · Statut : **proposition simulée**, `tools/validation/economy_chest_v7_sim.py` → « TOUS LES CONTRÔLES PASSENT (28/28) », exécuté localement le 2026-12-09 ; 2e dameuse (§9.1) : `tools/validation/economy_groomer2_sim.py` → « TOUS LES CONTRÔLES PASSENT (6/6) ». Réponses du créateur du 2026-12-09 17:31 UTC intégrées (radio validée, cadre « éclipse » au carnaval, 2e garage avec 2e dameuse). **Rien n'est écrit en Config** : les valeurs sont à reporter par le Lead (§13).
+Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (Config, sauvegarde), qa-engineer (argent, sauvegarde) · Dernière mise à jour : 2026-12-09 · Statut : **proposition simulée**, `tools/validation/economy_chest_v7_sim.py` → « TOUS LES CONTRÔLES PASSENT (28/28) », exécuté localement le 2026-12-09 ; 2e dameuse et Lina (§9.1) : `tools/validation/economy_groomer2_sim.py` → « TOUS LES CONTRÔLES PASSENT (8/8) » ; Limited de coffre, ciel étoilé, Noël (§3.7, §4.1, §3.8) : `tools/validation/economy_limited_sim.py` → « TOUS LES CONTRÔLES PASSENT (8/8) ». Réponses du créateur du 2026-12-09 17:31 UTC intégrées (radio validée, cadre « éclipse » au carnaval, 2e garage avec 2e dameuse), puis 17:43 (Lina), DEC-106 et ses réponses (17:48 et 17:50 UTC). **Rien n'est écrit en Config** : les valeurs sont à reporter par le Lead (§13).
 
 Cadre : DEC-100 (aucun vêtement ; 23 objets retirés ; 23 remplaçants ; impacts de boule de neige ; visiteur touché ; 2e liste de 8 objets ; impacts inversés ; cadres de nom : choix final), DEC-101 (D11 et DEC-091 levées ; radio en coffre ; boutique Robux U6 ; coffres jamais en Robux), DEC-097 (échelle de prestige, voie B, liste v6), DEC-091 (Limited jamais en coffre). Remplace la liste v6 de `ECONOMIE_BOUTIQUE_V2.md` §17 pour la composition du catalogue ; toutes les autres règles de §2, §3 et §17 restent valables sauf mention contraire ici.
 
@@ -8,7 +8,7 @@ Cadre : DEC-100 (aucun vêtement ; 23 objets retirés ; 23 remplaçants ; impact
 
 ## 0. En bref
 
-- **115 objets de coffre** (v6 : 106) : **Commun 28, Rare 18, Épique 25, Légendaire 21, Mythique 15, Divine 8**. Hors coffres : **4 Limited** et **3 objets secrets**. Ordre figé : **122 places** (v6 : 113).
+- **115 objets de coffre** (v6 : 106) : **Commun 28, Rare 18, Épique 25, Légendaire 21, Mythique 15, Divine 8**. Hors coffres : **4 Limited d'événement** et **3 objets secrets**. Dans tous les coffres, très rares : **5 Limited numérotés** (DEC-106, §3.7). Ordre figé : **127 places** (v6 : 113).
 - Retirés : les 19 « Outfit » (dont le masque du carnaval, Limited) et les 4 pin's. Ajoutés : les 23 remplaçants, la **radio** (Épique, proposée), les 8 objets de la 2e liste, les 2 cadres de nom de coffre (Mythique, Divine) ; le cadre « éclipse » est un Limited.
 - **Chances par rareté et pitié inchangées.** Seule la chance d'un objet précis change (tableau §3).
 - **Vitrine refaite** pour tenir les 28 jours : 2 Commun, 1 Rare, 1 Épique, **1 Légendaire à -25 % et 1 Mythique à -25 % chaque jour** (écart maximal 25 jours). Divine et Limited jamais en vitrine.
@@ -19,6 +19,9 @@ Cadre : DEC-100 (aucun vêtement ; 23 objets retirés ; 23 remplaçants ; impact
 - **Affiche publicitaire** : +20 % de clients pendant 15 min (recette « Customer ») ; effet moyen +0,35 % même pour le très actif.
 - **Pourboire du visiteur touché** : **4 s de R_ref** (≈ 6 s de recette réelle), 1 par visiteur toutes les 5 min, **12 par fenêtre de 60 min (sauvegardée)** et **6 par minute** ; un mitrailleur gagne au plus 2 % de sa recette.
 - **Pass « Plus de place »** : sac **+1 place** (5), décor **+20 emplacements**, **2e garage** de rangement et d'exposition (6 véhicules).
+- **Limited de coffre (DEC-106)** : 1 sur 50 000 (pin) à 1 sur 6 000 (aurore) **par objet** ; **1 000 exemplaires numérotés par objet, 500 pour le ciel étoilé**, avec un **robinet** de stock / 365 par jour ; stock épuisé : la ligne disparaît pour toujours.
+- **Ciel étoilé** (Limited, biome du serveur) : 10 min, givré et diamant comme l'aurore (même source, jamais les deux), objets secrets ×2, **3 étoiles filantes (3 coffres du sommet) par joueur et par ciel, 1 ciel à étoiles par semaine et par joueur** ; recharge **8 h** ; un seul biome à la fois par serveur.
+- **Noël** : 2 Légendaires et 1 coffre « Légendaire ou mieux » en plus : +3 % des Légendaires ou mieux de l'année du régulier.
 - **Pass « ×2 argent »** (simulé, aucun prix) : chaque palier arrive **2 fois plus tôt** après le Réveil ; le contenu du lancement prévu pour 29 h se finit en **≈ 14 h 40**.
 
 ---
@@ -36,7 +39,8 @@ Cadre : DEC-100 (aucun vêtement ; 23 objets retirés ; 23 remplaçants ; impact
 | Mythique | 12 | 2 (couronne, bottes) | 5 | **15** |
 | Divine | 6 | 1 (cape) | 3 | **8** |
 | **Objets de coffre** | **106** | **22** | **31** | **115** |
-| Limited (hors coffres) | 4 | 1 (masque) | 1 (cadre éclipse) | **4** |
+| Limited d'événement (hors coffres) | 4 | 1 (masque) | 1 (cadre éclipse) | **4** |
+| Limited de coffre, numérotés (DEC-106) | – | – | 5 | **5** |
 | Objets secrets | 3 | – | – | **3** |
 
 **Pyramide de DEC-096 non tenue** : Rare (18) a moins d'objets qu'Épique (25) et Légendaire (21). Cela vient des raretés choisies par le créateur (habillages, auras, impacts, 2e liste). Ce n'est pas un problème de prestige : la chance d'un objet précis baisse bien d'une rareté à l'autre, de Commun à Mythique (contrôle W1b ; pour le joueur régulier, par semaine : Commun 0,401, Rare 0,132, Épique 0,072, Légendaire 0,045, Mythique 0,029). Divine (0,028) est au niveau de Mythique, comme en v6 (0,026 contre 0,027) : le coffre de l'aurore donne 5 % de Divine et la pitié la garantit au 30e. C'est un constat ancien, signalé. Recommandation pour les prochains ajouts : viser Rare et Commun.
@@ -185,6 +189,47 @@ Pin : Épique 3,21 %, Légendaire 0,55 %, Mythique 0,07 %. Alpin : Épique 13,47
 
 ---
 
+### 3.7 Limited de coffre numérotés (DEC-106 ; DEC-091 levée par DEC-101)
+
+| Identifiant (proposé) | Objet | Catégorie | Stock |
+|---|---|---|---|
+| `LtdCometIce` | Comète de glace | aura | 1 000 |
+| `LtdGroomerCrystal` | Dameuse de cristal | habillage de dameuse | 1 000 |
+| `LtdChairRoyal` | Télésiège royal | habillage de télésiège | 1 000 |
+| `LtdBoardShootingStar` | Planche étoile filante (vole, mêmes limites que la planche de l'aurore) | gear | 1 000 |
+| `LtdSkyStars` | Ciel étoilé d'étoiles filantes (biome du serveur, §4.1) | ciel | **500** |
+
+**Chances (validées par le créateur), par objet et par ouverture** : pin 1 sur 50 000, alpin 1 sur 25 000, sommet 1 sur 12 000, aurore 1 sur 6 000 (lecture retenue : la chance d'un objet, la ligne affichée pour chacun ; question §15).
+
+**Tirage** (serveur) : avant la rareté, un tirage à part pour chaque Limited encore disponible pour ce joueur. S'il sort, le serveur réserve un numéro dans le compteur commun à tous les serveurs (même modèle que `SerialService`, `UpdateAsync` sur `MET_Serials`, clé par objet). Réservation réussie : le joueur reçoit l'objet **n° k / stock** à la place de l'objet normal (pitié inchangée : ni avancée ni remise à zéro). Réservation impossible (stock épuisé, robinet vide, DataStore en panne) : tirage normal, jamais « rien ».
+- **Affichage des chances** : une ligne par Limited disponible (« Dameuse de cristal n° ?/1 000 : 1 sur 25 000 »). La ligne **disparaît** quand le stock est épuisé (pour toujours), quand le robinet du jour est vide (jusqu'à 0 h UTC) ou quand le joueur possède déjà l'objet (pas de doublon numéroté). Le stock restant est relu toutes les 60 s ; pendant ce délai, une ligne affichée peut finir en tirage normal (écart affiché/réel < 0,002 %, à signaler).
+- **Pas de variante** : ni givré, ni diamant, ni étoile, ni éclats, ni atelier, ni vitrine, ni échange. Hors du compteur de collection (page « Limited » de l'album).
+- **Robinet** (proposé, à valider §15) : au plus **stock / 365 exemplaires par jour et par objet** (2,7 par jour pour 1 000, 1,4 pour 500), reportés d'un jour sur l'autre. Il garantit au moins un an de tirage, quelle que soit l'audience.
+- **Révélation** (DEC-106) : « 1 chance sur 25 000 », le numéro et le stock (« n° 37 / 1 000 »).
+
+**Simulation** (`economy_limited_sim.py`, 60 parties par profil) :
+
+| Profil (ouvertures par an) | Un Limited précis | L'un des 5 | Un Divin précis |
+|---|---|---|---|
+| Peu actif (309 pins, 62 alpins, 60 aurores) | 0,019 par an (1 tous les 53 ans) | 0,09 par an | 0,54 par an |
+| Régulier (682 pins, 158 aurores, 57 sommets) | 0,045 par an (1 tous les 22 ans) | 0,23 par an | 1,47 par an |
+| Très actif (3 434 aurores achetées) | 0,59 par an | 2,96 par an | 30,3 par an |
+
+Un Limited précis est 29 à 51 fois plus rare qu'un Divin précis. Population supposée : 60 % peu actifs, 30 % réguliers, 10 % très actifs ; 0,084 exemplaire d'un objet par joueur et par an.
+
+| Joueurs par mois | Stock 250 | **500** | **1 000** | 2 000 |
+|---|---|---|---|---|
+| 2 000 | 18 mois | 36 mois | 72 mois | 145 mois |
+| 20 000 | 1,8 mois | 3,6 mois | 7,2 mois | 14,5 mois |
+| 200 000 | 6 jours | 12 jours | 22 jours | 1,4 mois |
+
+Durée sans robinet ; avec le robinet, jamais moins de 12,2 mois. **Proposé : 1 000 par objet, 500 pour le ciel étoilé**, plus rare car il agit sur tout un serveur. Le Studio proposait 500 pour tous : à 20 000 joueurs par mois, 500 partent en 3,6 mois sans robinet. Écartés : 250, presque introuvable dès que le jeu marche, et 2 000, jamais épuisé si le jeu reste petit, donc le numéro ne compte plus.
+
+### 3.8 Cadeau de Noël (DEC-106, réponse 1)
+En plus du cadeau de l'événement : **2 Légendaires garantis** (tirés au hasard parmi les 21, doublon = éclats) et **1 coffre « Légendaire ou mieux »** (chances de la clé de glace : Légendaire 61,9 %, Mythique 26,2 %, Divine 11,9 % ; chances Limited de l'aurore). Une fois par an et par joueur.
+- Effet (60 parties) : régulier +3 % de Légendaires ou mieux sur l'année, collection finie semaine 47 → 46 ; peu actif +14 % ; très actif +0 %. Aucun effet d'argent.
+- **« 1 autre Limited garanti »** : c'est un Limited d'**événement**, non numéroté (le 2e objet de Noël : lance-boules ou traîneau). S'il venait d'un stock numéroté, 10 000 joueurs de Noël (moitié de 20 000) videraient un stock de 1 000 en un jour (contrôle L4b). Lecture à confirmer (§15).
+
 ## 4. Aurore boréale (`SkyAurora`, Divine)
 
 **Piliers** : social (tout le serveur en profite), exploration. **Objectif joueur** : faire un événement pour le serveur et ouvrir ses coffres sous l'aurore.
@@ -210,6 +255,31 @@ Pin : Épique 3,21 %, Légendaire 0,55 %, Mythique 0,07 %. Alpin : Épique 13,47
 | Très actif (sans aurore : 82,8 givrés, 1,46 diamant) | 112,6 givrés et 1,98 diamant par an | 168,0 givrés, **2,92 diamants par an** (contrôle ≤ 3,5) |
 
 Essais écartés : avec le diamant ×3, le très actif stratège aurait ≈ 4,4 diamants par an. Avec ×5, ≈ 7,3. Le diamant deviendrait alors une série, plus une histoire de serveur.
+
+### 4.1 Ciel étoilé d'étoiles filantes (`LtdSkyStars`, Limited, au-dessus de l'aurore)
+
+| Règle | Valeur |
+|---|---|
+| Durée | **10 min**, tout le serveur |
+| Chance de variantes | **comme l'aurore** : givré ×2, diamant ×2. **Même source que l'aurore** : max(aurore, ciel) + chocolat, plafond ×2,25 |
+| Objets secrets | **×2** pour tous les coffres ouverts sur le serveur pendant le ciel (seul bonus qui touche les secrets) |
+| Étoiles filantes | à attraper dans le ciel de sa vallée ; **1 coffre du sommet** chacune, **3 au plus par joueur et par ciel** |
+| Plafond des étoiles | **1 ciel à étoiles par semaine réelle et par joueur** (3 coffres du sommet), sauvegardé (semaine et compteur, ≈ 6 octets). Les ciels suivants de la semaine gardent leurs autres bonus. |
+| Recharge | **8 h** par propriétaire (aurore : 4 h), une charge au plus, sauvegardée |
+| Serveur | **un seul biome à la fois** (aurore OU ciel), puis **20 min de calme** pour les deux. Dans la file, le ciel passe avant l'aurore. Un propriétaire refusé garde sa charge. Au plus 33 % du temps sous un biome, comme avant. |
+
+**Simulation** (60 parties, coffres des étoiles ouverts sous le ciel, pire cas) :
+
+| Étoiles par semaine | Régulier : collection finie | Diamants par an | Secrets par an | Très actif : diamants par an |
+|---|---|---|---|---|
+| 0 (sans ciel) | semaine 47 | 0,05 | 0,08 | 1,52 |
+| **3 (1 ciel par semaine, proposé)** | **semaine 38** | 0,18 (1 tous les 5,5 ans) | 0,13 | 1,72 |
+| 6 (2 ciels par semaine) | semaine 30 | 0,17 | 0,25 | 1,90 |
+| 21 (1 ciel par jour) | semaine 16 | 0,52 (1 tous les 1,9 an) | 0,52 | 2,22 |
+
+- Avec 500 ciels distribués, un joueur en voit en moyenne 0,38 par jour à 20 000 joueurs par mois (3,75 à 2 000 ; 0,04 à 200 000) : **presque tous atteignent le plafond**. D'où 1 ciel à étoiles par semaine. 1 par jour ou 2 par semaine accélèrent la collection du régulier de plus de 25 % (contrôle L3b).
+- Sans plafond, un joueur qui change de serveur pour suivre les ciels aurait jusqu'à 84 coffres du sommet par semaine.
+- Diamant : très actif 1,72 par an, sous le pire cas de l'aurore et du chocolat (3,3) ; régulier 1 tous les 5,5 ans.
 
 ---
 
@@ -372,13 +442,28 @@ Essais écartés : avec le diamant ×3, le très actif stratège aurait ≈ 4,4 
 | Règle proposée | Valeur |
 |---|---|
 | Conductrice | Lina (cabine de DEC-102), dameuse garée dans le 2e garage |
-| Quand elle sort | **seulement avec la dameuse du joueur** (ou de Lina quand elle dame pour lui) : si personne ne dame, elle reste au garage. L'action directe reste nécessaire. |
+| Quand elle sort | avec la dameuse du joueur, ou seule avec le bouton « Lina dame tout » (choix du créateur, 17:43 UTC) |
 | Vitesse | **80 %** de la vitesse de la dameuse du joueur (« Lina conduit prudemment ») |
 | Améliorations | **les mêmes pastilles que la 1re** (vitesse, largeur, confort) : aucune 2e ligne à acheter |
 | Choix des pistes | pistes triées comme `GroomerRules.PickSlope`, chacune donnée à la dameuse qui finira le plus tôt ; une piste n'est jamais damée deux fois la même nuit |
 | Qualité du damage | la même (`Snow.Groomed`) |
 | Bonus fixe en % | **aucun** (`SecondGroomerFlatPct = 0`) |
 | Affichage | en fin de nuit : « Lina a damé 2 pistes : remontées rouvertes 1 min 10 plus tôt » (secondes gagnées, pas un montant inventé) |
+
+**Lina (créateur, 2026-12-09 17:43 UTC).** Sans le pass, le joueur dame lui-même toutes ses pistes. Avec Lina, il en dame une et elle dame les autres, à 80 % de sa vitesse. Bouton **« Lina dame tout »** : elle dame seule toutes les pistes ; le joueur peut reprendre la main à tout moment. Simulation (`economy_groomer2_sim.py`, D1d), par rapport au joueur qui dame tout seul :
+
+| Cas | Joueur seul | Joueur 1 piste + Lina le reste | Joueur + Lina, partage équilibré | « Lina dame tout » | Personne ne dame |
+|---|---|---|---|---|---|
+| 3 pistes, dameuse de base | 195 s, 0 | 149 s, **+1,9 %** | 130 s, +2,7 % | 218 s, **-0,9 %** | 0 s, +6,6 % |
+| 3 pistes, dameuse au maximum | 127 s, 0 | 99 s, +1,2 % | 86 s, +1,7 % | 155 s, -1,2 % | 0 s, +3,7 % |
+| 5 pistes, 3 h, dameuse de base | 340 s, 0 | 303 s, +1,6 % | 204 s, +5,7 % | 376 s, -1,5 % | 0 s, +13,8 % |
+| 5 pistes, dameuse et arbre au maximum | 213 s, 0 | 192 s, +0,9 % | 129 s, +3,5 % | 260 s, -2,0 % | 0 s, +8,4 % |
+| 5 pistes, dameuse au maximum, sans arbre | 251 s, 0 | 226 s, +1,0 % | 151 s, +4,1 % | 308 s, -2,4 % | 0 s, +9,1 % |
+
+(arrêt des remontées par nuit ; gain de recette, central)
+- **Règle du créateur (1 piste pour le joueur)** : +0,9 à +1,9 %. Avec 5 pistes, Lina en fait 4 à 80 % : sa nuit est presque aussi longue que celle du joueur seul. **Proposé** : si le joueur finit sa piste avant Lina, l'enchaînement lui donne la suivante (partage équilibré : +1,7 à +5,7 %). Question §15.
+- **« Lina dame tout »** : arrêt plus long (155 à 376 s), **-0,9 à -2,4 %** par rapport au joueur seul. C'est un confort payé en recette : damer soi-même rapporte toujours plus (contrôle D1d).
+- **Constat du modèle existant, à mesurer** : si personne ne dame, les remontées ne s'arrêtent jamais et la station gagne +3,7 à +13,8 % (la neige ne vaut que 0,4 % de recette par point). Damer « coûte » donc de l'argent tant que l'arrêt fait perdre 50 % de la recette. Ce n'est pas propre à Lina : à mesurer en Play (`GroomerRules.LossMeter`) avant de régler la neige ou l'arrêt (`DAMEUSE_AMELIORABLE` §8.1).
 
 **Gain (simulé, modèle de `economy_groomer_sim` : 50 % de la recette perdue pendant l'arrêt, bornes 0 et 100 %).**
 
@@ -432,9 +517,9 @@ Essais écartés : avec le diamant ×3, le très actif stratège aurait ≈ 4,4 
 
 **Pourquoi refaire l'ordre au lieu de l'allonger** : DEC-100 le demande (« L'ordre figé de la collection est refait avant le lancement »), et aucun joueur réel n'a de collection (`Features.Chests` éteint sur le jeu publié). L'instantané de `tests/unit/CatalogOrder.spec.luau` est remplacé **une seule fois**. Ensuite, la règle « ajout à la fin seulement » reprend.
 
-### 11.1 Nouvel ordre (122 places) et correspondance
+### 11.1 Nouvel ordre (127 places) et correspondance
 
-Ordre : Commun, Rare, Épique, Légendaire, Mythique, Divine. Dans chaque rareté, les objets gardés gardent leur ordre d'avant, puis viennent les nouveaux. Ensuite : les Limited, puis les objets secrets. « Anc. » = place dans l'ordre v6 (113 places).
+Ordre : Commun, Rare, Épique, Légendaire, Mythique, Divine. Dans chaque rareté, les objets gardés gardent leur ordre d'avant, puis viennent les nouveaux. Ensuite : les Limited d'événement, les 5 Limited de coffre (DEC-106), puis les objets secrets. « Anc. » = place dans l'ordre v6 (113 places).
 
 | Nouv. | Identifiant | Anc. | Nouv. | Identifiant | Anc. | Nouv. | Identifiant | Anc. |
 |---|---|---|---|---|---|---|---|---|
@@ -475,10 +560,14 @@ Ordre : Commun, Rare, Épique, Légendaire, Mythique, Divine. Dans chaque raret�
 | 35 | `TrailStars` | 46 | 76 | `ClockAutomaton` | 77 | 117 | `LtdNoelSleigh` | 108 |
 | 36 | `DanceChamois` | 47 | 77 | `FirGoldStar` | 78 | 118 | `LtdCarnivalFloat` | 110 |
 | 37 | `DanceWaltz` | 48 | 78 | `Carousel` | 79 | 119 | `LtdFrameEclipse` | nouveau |
-| 38 | `DanceJig` | 49 | 79 | `FireGolden` | 82 | 120 | `SecretLantern` | 111 |
-| 39 | `GadgetThermos` | 50 | 80 | `FireGoldComet` | 83 | 121 | `SecretSnowGlobe` | 112 |
-| 40 | `GadgetShovel` | 51 | 81 | `EmoteGoldRain` | 84 | 122 | `SecretIceKey` | 113 |
-| 41 | `SnowmanSkier` | 52 | 82 | `TitleKeeper` | 85 |  |  |  |
+| 38 | `DanceJig` | 49 | 79 | `FireGolden` | 82 | 120 | `LtdCometIce` | nouveau |
+| 39 | `GadgetThermos` | 50 | 80 | `FireGoldComet` | 83 | 121 | `LtdGroomerCrystal` | nouveau |
+| 40 | `GadgetShovel` | 51 | 81 | `EmoteGoldRain` | 84 | 122 | `LtdChairRoyal` | nouveau |
+| 41 | `SnowmanSkier` | 52 | 82 | `TitleKeeper` | 85 | 123 | `LtdBoardShootingStar` | nouveau |
+|  |  |  |  |  |  | 124 | `LtdSkyStars` | nouveau |
+|  |  |  |  |  |  | 125 | `SecretLantern` | 111 |
+|  |  |  |  |  |  | 126 | `SecretSnowGlobe` | 112 |
+|  |  |  |  |  |  | 127 | `SecretIceKey` | 113 |
 
 **Retirés (23)** : 17 `PinFlake`, 18 `PinChamois`, 19 `PinChairlift`, 20 `PinEdelweiss`, 35 `BeaniePompom`, 36 `BeanieNordic`, 37 `BeanieEarflap`, 38 `ScarfStripe`, 39 `ScarfTartan`, 40 `MittensKnit`, 41 `MittensLeather`, 42 `GogglesRetro`, 43 `GogglesAmber`, 59 `HatFur`, 60 `PackGuide`, 61 `PackSnowshoe`, 62 `PackIceAxe`, 80 `CoatLoden`, 81 `HatTyrol`, 95 `CrownRockCrystal`, 96 `BootsEmber`, 104 `CapeAurora`, 109 `LtdCarnivalMask`.
 
@@ -498,7 +587,7 @@ Une fonction pure `CatalogRemap.V6ToV7(oldIndex) -> newIndex?` (table générée
 - Masque du carnaval (Limited) : aucun profil ne peut l'avoir, car aucun carnaval n'a eu lieu. S'il est trouvé, il est retiré, sans éclats (Limited sans valeur en éclats), avec une anomalie `removedLimited`.
 - Chaque conversion est notée dans le journal d'anomalies (`catalogV7`), une fois par profil.
 
-**Version de schéma** : monter d'une version (v22 → v23, ou la suivante libre chez le Lead) et sauvegarder la longueur d'ordre 122. Comme au point M2 de DEC-097 point 29, on refuse de charger un profil dont l'ordre est plus long que celui du serveur. La migration ne s'applique qu'aux profils de version < v23.
+**Version de schéma** : monter d'une version (v22 → v23, ou la suivante libre chez le Lead) et sauvegarder la longueur d'ordre 127. Comme au point M2 de DEC-097 point 29, on refuse de charger un profil dont l'ordre est plus long que celui du serveur. La migration ne s'applique qu'aux profils de version < v23.
 
 ### 11.3 Specs et modules à mettre à jour (Lead, sauf mention)
 - `Config/Catalog.luau` : ITEMS, SECRETS, ORDER v7 (§11.1), retrait de la catégorie `Outfit`.
@@ -515,7 +604,7 @@ Une fonction pure `CatalogRemap.V6ToV7(oldIndex) -> newIndex?` (table générée
   - `BagSize` lit `BagSlot` aussi dans les `perks` (train) et le pass ; `BagSlotsMax` passe à 6 ;
   - le tirage du givré est sauté pour les potions ;
   - nouveaux champs `au`, `pc`, `pa`, `tp`.
-- Tests : `CatalogOrder.spec` (nouvel instantané de 122 places), `CollectionV6.spec` (devient v7 : 28/18/25/21/15/8, Limited 4), `CollectionSave.spec`, `CollectionNames.spec`, `SaveV8.spec` et `SaveV21.spec` (pire cas avec 122 places, sac de 6, `dk` +20 emplacements, nouveaux champs : ≈ +150 octets), `LiveChecks.Catalog`, `CapabilityRules.spec`.
+- Tests : `CatalogOrder.spec` (nouvel instantané de 127 places), `CollectionV6.spec` (devient v7 : 28/18/25/21/15/8, Limited 4), `CollectionSave.spec`, `CollectionNames.spec`, `SaveV8.spec` et `SaveV21.spec` (pire cas avec 122 places, sac de 6, `dk` +20 emplacements, nouveaux champs : ≈ +150 octets), `LiveChecks.Catalog`, `CapabilityRules.spec`.
 - `Config/EconomyShop` (valeurs de l'économie) : §13.
 - ui-ux : `UI/Strings` (noms, répliques des pourboires écrites par narrative-designer, textes de l'aurore et des potions), roue des cadres et des auras.
 - Art : planche 197 (cadres) à refaire (braise et glace, aurore, éclipse) ; planches 191 à 194 et 198 validées.
@@ -545,15 +634,19 @@ Une fonction pure `CatalogRemap.V6ToV7(oldIndex) -> newIndex?` (table générée
 | Canon | `SnowCannonWearPct = 40`, `WearCutMaxPct = 60` | `Economy.Snow` |
 | Sac | `BagSlotsMax = 6` (4 + pass + train) | `CollectionSave` |
 | Pass « Plus de place » | sac +1, décor +20 emplacements, 2 garages | `Config/Monetization` (U6, quand le créateur le commandera) |
-| 2e dameuse (§9.1) | `SecondGroomer = { FollowsPlayer = true, SpeedFactor = 0.80, SameUpgrades = true, FlatPct = 0, Driver = "Lina" }` ; arrêt des remontées = tant qu'**une** dameuse est dehors (règle actuelle) ; **R_ref inchangé** | `Economy.Groomer` (forme : Lead) ; `MaxPerValley` 1 → 2 seulement avec le pass |
-| Ordre figé | 122 places (§11.1), `SchemaMaxCosmetics` 256 inchangé | `Catalog` |
+| 2e dameuse (§9.1) | `SecondGroomer = { SpeedFactor = 0.80, SameUpgrades = true, FlatPct = 0, Driver = "Lina" }` ; arrêt des remontées = tant qu'**une** dameuse est dehors (règle actuelle) ; **R_ref inchangé** | `Economy.Groomer` (forme : Lead) ; `MaxPerValley` 1 → 2 seulement avec le pass |
+| Ordre figé | 127 places (§11.1), `SchemaMaxCosmetics` 256 inchangé | `Catalog` |
+| Limited de coffre (§3.7) | `ChestLimitedOneIn = { Pine = 50000, Alpine = 25000, Summit = 12000, Glow = 6000 }` (par objet) ; `ChestLimitedStock = { LtdCometIce = 1000, LtdGroomerCrystal = 1000, LtdChairRoyal = 1000, LtdBoardShootingStar = 1000, LtdSkyStars = 500 }` ; `ChestLimitedReleaseDays = 365` (robinet) ; `ChestLimitedStockRefreshSeconds = 60` ; compteur commun `MET_Serials` (clé par objet, comme `SerialService`) | `EconomyShop` ; `Deployment.SerialStoreName` |
+| Ciel étoilé (§4.1) | `SkyStarsMinutes = 10`, `SkyStarsRechargeMinutes = 480`, `SkyStarsFrostMult = 2`, `SkyStarsDiamondMult = 2` (même source que l'aurore), `SkyStarsSecretMult = 2`, `SkyStarsPerPlayer = 3` (1 coffre `Summit` chacune), `SkyStarsWeeklySkies = 1` (sauvegardé) ; biome unique par serveur, calme 20 min partagé avec l'aurore, ciel prioritaire | `EconomyShop.Surprises` |
+| Noël (§3.8) | `ChristmasGift = { Legendary = 2, LegPlusChest = 1, EventLimited = 1 }` (Limited d'événement, jamais du stock numéroté) | futur bloc `Events.Christmas` |
+| Lina (§9.1) | `SecondGroomer.SpeedFactor = 0.80`, `PlayerSlopes = 1` (règle du créateur ; proposé : enchaînement vers la piste suivante si le joueur finit avant Lina), `LinaAlone = true` (bouton « Lina dame tout ») | `Economy.Groomer` |
 
 Contrôle Config ↔ simulation : `py -3 -I -X utf8 tools/validation/economy_chest_v7_sim.py --config` exige que `Config/Catalog.Order` soit l'ordre v7. Aujourd'hui : « ÉCHEC K » attendu, l'ordre v6 est en place. Le contrôle K1 de `economy_shop_v2_sim.py` lit encore les valeurs v3 de 96 objets, alors que la Config est en v6. Il échoue déjà avant ce lot (4 écarts : `ItemsPerRarity`, pages d'album, quêtes de la semaine Moyenne et Difficile). Il passera dans le contrôle K du simulateur v7 quand la Config v7 sera écrite.
 
 ---
 
 ## 14. Critères d'acceptation (testables)
-- [ ] `Config/Catalog` compte 28/18/25/21/15/8 objets de coffre et 4 Limited. `Catalog.Order` est exactement l'ordre du §11.1, et `economy_chest_v7_sim.py --config` passe.
+- [ ] `Config/Catalog` compte 28/18/25/21/15/8 objets de coffre, 4 Limited d'événement et 5 Limited de coffre. `Catalog.Order` est exactement l'ordre du §11.1, et `economy_chest_v7_sim.py --config` passe.
 - [ ] Un profil v6 de test avec les 113 objets, des étoiles, des givrés, 2 diamants, un sac plein et des décors posés (`dk`) est migré. Chaque objet gardé conserve sa possession, ses étoiles, son givré, son diamant et son numéro. Chaque objet retiré donne les éclats du §11.2. Aucun `dk` ne pointe vers un objet retiré.
 - [ ] 100 000 ouvertures en Studio (graine fixe) :
   - sans bonus : givré 2 % ± 0,2 ;
@@ -572,7 +665,11 @@ Contrôle Config ↔ simulation : `py -3 -I -X utf8 tools/validation/economy_che
   - les visiteurs d'un autre joueur ne paient jamais.
 - [ ] Vitrine : sur 400 jours simulés en Studio, chaque objet Commun à Mythique revient en 25 jours au plus ; aucune Divine ni Limited n'y apparaît.
 - [ ] Gears, thermos, train de luges et planche volante sont refusés pendant une course. La vitesse hors course mesurée ne dépasse jamais +50 %. La planche ne monte jamais à plus de 150 studs au-dessus du sol.
-- [ ] Sauvegarde : le pire cas mesuré par `SaveV8.spec` et `SaveV21.spec`, avec 122 places, un sac de 6, 200 emplacements de décor et les champs `au`, `pc`, `pa` et `tp`, reste ≤ 24 576 octets.
+- [ ] Sauvegarde : le pire cas mesuré par `SaveV8.spec` et `SaveV21.spec`, avec 127 places, un sac de 6, 200 emplacements de décor et les champs `au`, `pc`, `pa` et `tp`, reste ≤ 24 576 octets.
+- [ ] Limited de coffre : en Studio (compteur `_DEV`, stock 3), 4 tirages forcés donnent les n° 1, 2, 3 puis un objet normal ; la ligne disparaît de l'écran des chances en 60 s au plus ; un joueur qui possède l'objet ne le voit plus dans la liste ; aucune variante, aucun éclat.
+- [ ] Robinet : avec un stock de 365 et un tirage forcé, le 2e exemplaire du même jour réel est refusé (tirage normal) et revient le lendemain.
+- [ ] Ciel étoilé : un ciel est refusé pendant une aurore et pendant les 20 min de calme (charge gardée) ; un joueur attrape 3 étoiles au plus par ciel, et le 2e ciel de la semaine ne lui donne aucune étoile (après reconnexion compris).
+- [ ] Lina : « Lina dame tout » dame toutes les pistes sans le joueur ; le joueur peut reprendre la main ; sans le pass, le bouton n'existe pas.
 
 ---
 
@@ -580,8 +677,15 @@ Contrôle Config ↔ simulation : `py -3 -I -X utf8 tools/validation/economy_che
 
 Réponses du 2026-12-09 17:31 UTC (`docs/Decisions.md`, « COFFRES_V7 : réponses du créateur ») : radio validée (Épique, +10 %) ; 2e garage = rangement **et** 2e dameuse qui rapporte (§9.1) ; cadre « éclipse » gagné au carnaval.
 
-Nouvelle question (2e dameuse, §9.1) :
-1. La 2e dameuse **ne sort qu'avec la tienne** et roule à 80 % de ta vitesse (gain de +1,7 à +5,7 % de recette) : on valide, ou elle doit pouvoir damer seule (plus confortable, mais elle remplacerait l'action directe) ?
+Réponse du 2026-12-09 17:43 UTC : Lina sort avec le joueur ou seule (« Lina dame tout »). Réponses DEC-106 (17:50 UTC) : Noël confirmé, Limited de coffre numérotés.
+
+Nouvelles questions :
+1. **Lina** : quand le joueur a fini sa piste avant elle, prend-il la suivante (partage équilibré : +1,7 à +5,7 % au lieu de +0,9 à +1,9 %) ? Recommandation : **oui**.
+2. **Chances des Limited** : « 1 sur 50 000 » s'entend **par objet** (une ligne affichée par Limited, lecture retenue) ou pour les 5 ensemble (5 fois plus rare) ?
+3. **Stock** : **1 000 par objet, 500 pour le ciel étoilé**, avec un **robinet** (au plus stock / 365 par jour) qui garantit un an de tirage même si le jeu a beaucoup de joueurs ? Sans robinet, à 200 000 joueurs par mois, un stock de 1 000 part en 3 semaines.
+4. **Ciel étoilé** : **1 ciel à étoiles par semaine** et par joueur (3 coffres du sommet) ; recharge 8 h ; un seul biome à la fois, le ciel avant l'aurore. On valide ?
+5. **Noël, « 1 autre Limited garanti »** : c'est le 2e objet de Noël (lance-boules ou traîneau), non numéroté ? Un Limited de coffre numéroté donné à tous viderait le stock en un jour.
+6. **Montre à gousset d'Émile** (objet secret, DEC-106) : si elle permet de garder le soir violet ou le ciel de son choix **avec ses bonus**, elle donnerait +75 % de chance de variantes en permanence. Proposition : la montre change le temps et la lumière, et les bonus ne s'appliquent que pendant la durée normale de ce moment (3 min pour un soir, une fois par cycle). À simuler quand elle sera commandée ; place 128 de l'ordre à réserver.
 
 À signaler en plus, sans question :
 - la pyramide de DEC-096 n'est plus tenue (Rare 18 < Épique 25), mais le prestige par objet tient ;
@@ -594,7 +698,8 @@ Nouvelle question (2e dameuse, §9.1) :
 ## 16. Simulation (exécutée localement le 2026-12-09)
 - `py -3 -I -X utf8 tools/validation/economy_chest_v7_sim.py` → **« Résultat : TOUS LES CONTRÔLES PASSENT (28/28) »** (≈ 60 s, graines fixes). Il réutilise `economy_shop_v2_sim`, `economy_chest_v6_sim` et `economy_accel_sim` sans les modifier, et lit `Config/Catalog.luau` en lecture seule.
   - Contrôles : W0 (Config v6 lue), W1 et W1b (nombres, prestige), W2 et W2b (ordre, bits), W3 (chances), W4 et W4b (vitrine), W5 (collection achetée), W6 à W6c (profils), W7 (surprises), W8 à W8d (aurore, chocolat), W9 et W9b (radio), W10 à W10e (pourboires, affiche, thermos), W11 à W11c (pass ×2), W12 (« Plus de place »).
-- `py -3 -I -X utf8 tools/validation/economy_groomer2_sim.py` → **« Résultat : TOUS LES CONTRÔLES PASSENT (6/6) »** (2e dameuse, §9.1 : D1 à D1c gain, D2 rythme, D3 2^53, D4 earnRate). Il réutilise `economy_groomer_sim`, `economy_chest_v7_sim` et `economy_accel_sim` sans les modifier. Hypothèse à mesurer en Play (`GroomerRules.LossMeter`) : 50 % de la recette perdue pendant l'arrêt des remontées.
+- `py -3 -I -X utf8 tools/validation/economy_groomer2_sim.py` → **« Résultat : TOUS LES CONTRÔLES PASSENT (8/8) »** (2e dameuse et Lina, §9.1 : D1 à D1e gain et cas de Lina, D2 rythme, D3 2^53, D4 earnRate).
+- `py -3 -I -X utf8 tools/validation/economy_limited_sim.py` → **« Résultat : TOUS LES CONTRÔLES PASSENT (8/8) »** (L1 rareté, L2 stock, L3 ciel étoilé, L4 Noël ; ≈ 15 s). Le simulateur v7 compte maintenant 127 places (W2). Il réutilise `economy_groomer_sim`, `economy_chest_v7_sim` et `economy_accel_sim` sans les modifier. Hypothèse à mesurer en Play (`GroomerRules.LossMeter`) : 50 % de la recette perdue pendant l'arrêt des remontées.
 - `py -3 -I -X utf8 tools/validation/economy_chest_v7_sim.py --config` → « ÉCHEC K » (attendu tant que la Config est en v6), 28/29.
 - Avant et après ce lot (Config inchangée) :
   - `economy_accel_sim.py` : « TOUS LES CONTRÔLES PASSENT » ;

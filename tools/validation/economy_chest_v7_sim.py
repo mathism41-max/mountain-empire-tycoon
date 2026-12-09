@@ -85,6 +85,16 @@ ITEMS_V7 = dict(Common=28, Rare=18, Epic=25, Legendary=21, Mythic=15, Divine=8) 
 # Limited ajouté (DEC-100, cadres de nom, choix final du créateur) : cadre « éclipse », gagné à un événement (proposé :
 # le carnaval, qui retrouve ainsi ses 2 Limited), jamais dans un coffre. Les cadres givré et doré n'existent plus.
 NEW_LIMITED = [("LtdFrameEclipse", "Limited", "Frame", "Frame", "GuideFollow (cadre de nom éclipse, noir caméléon)")]
+# DEC-106 (créateur, 2026-12-09 17:48 et 17:50 UTC) : 5 Limited DE COFFRE, numérotés, stock pour tout le jeu (DEC-091
+# levée par DEC-101). Chance PAR OBJET, dans tous les coffres (1 sur N ouvertures) ; stock : economy_limited_sim.py.
+CHEST_LIMITED = [
+    ("LtdCometIce", "Limited", "Aura", "Aura", "comète de glace"),
+    ("LtdGroomerCrystal", "Limited", "Skin", "GroomerSkin", "dameuse de cristal"),
+    ("LtdChairRoyal", "Limited", "Skin", "ChairSkin", "télésiège royal"),
+    ("LtdBoardShootingStar", "Limited", "Gear", "Gear", "planche étoile filante (vole)"),
+    ("LtdSkyStars", "Limited", "Sky", "Sky", "ciel étoilé d'étoiles filantes (biome du serveur)"),
+]
+CHEST_LIMITED_ONE_IN = dict(Pine=50_000, Alpine=25_000, Summit=12_000, Glow=6_000)
 
 # Répartition par catégorie (v7) : doit faire exactement ITEMS_V7 (contrôle W1)
 CATALOG_V7 = {
@@ -154,7 +164,7 @@ PASS_GARAGES = 1  # 2e garage : rangement et exposition de 6 véhicules (lecture
 # Pass « ×2 argent » : effet sur le rythme (aucun prix Robux)
 PASS_MULT = 2.0
 
-SAVE_V7_ORDER_LEN = 122  # 115 objets de coffre + 4 Limited + 3 objets secrets
+SAVE_V7_ORDER_LEN = 127  # 115 objets de coffre + 4 Limited d'événement + 5 Limited de coffre (DEC-106) + 3 secrets
 
 
 # =====================================================================================================================
@@ -182,6 +192,7 @@ def build_v7_order(old_items, old_order, removed):
         out += new_by_rar[r]
     out += [i for i in old_order if old_items.get(i, ("",))[0] == "Limited" and i not in removed]
     out += [x[0] for x in NEW_LIMITED]
+    out += [x[0] for x in CHEST_LIMITED]
     out += [i for i in old_order if i.startswith("Secret")]
     return out
 
@@ -440,7 +451,7 @@ def main():
               ", ".join(f"{k} {v}" for k, v in CATALOG_V7[r].items()))
     print(f"  total objets de coffre : {sum(ITEMS_V6.values())} -> {n7} (23 de DEC-100 + radio + 8 de la 2e liste ; cadres : braise et glace Mythique, aurore Divine) ; "
           f"Limited 4 -> {4 - removed_by_rar['Limited'] + len(NEW_LIMITED)} (masque retiré, cadre éclipse ajouté) ; "
-          "objets secrets 3")
+          "objets secrets 3 ; Limited de coffre (DEC-106) : 5, soit 9 Limited")
     check("W1. v7 = v6 - 22 objets de coffre retirés + 31 ajoutés (23 + radio + 8 de la 2e liste, moins le cadre doré "
           "remplacé par le cadre éclipse Limited) = 115 ; liste par catégorie cohérente ; Limited 4",
           calc == ITEMS_V7 and n7 == 115 and len(NEW_ITEMS) == 31 and cat_ok and
@@ -476,7 +487,8 @@ def main():
     # ----- W2. Ordre figé v7 et correspondance
     new_order = build_v7_order(old_items, old_order, removed)
     print("\n=== W2. Ordre figé v7 (reconstruit : aucun joueur réel n'a de collection) ===")
-    print(f"  {len(new_order)} places : 115 objets de coffre (par rareté), 4 Limited, 3 objets secrets")
+    print(f"  {len(new_order)} places : 115 objets de coffre (par rareté), 4 Limited d'événement, 5 Limited de coffre, "
+          f"3 objets secrets")
     mapping = {i: (old_order.index(i) + 1, new_order.index(i) + 1) for i in old_order if i in new_order}
     moved = sum(1 for o, n in mapping.values() if o != n)
     print(f"  objets gardés : {len(mapping)} (dont {moved} changent de place) ; retirés : {len(removed)} -> éclats")
@@ -484,9 +496,10 @@ def main():
         for i in old_order:
             o = old_order.index(i) + 1
             print(f"    {o:>3} -> {mapping[i][1] if i in mapping else '—':>3}  {i}")
-    check("W2. ordre v7 : 122 places uniques, chaque objet gardé et chaque nouvel objet y est une fois",
+    check("W2. ordre v7 : 127 places uniques, chaque objet gardé et chaque nouvel objet (dont les 5 Limited de coffre) "
+          "y est une fois",
           len(new_order) == SAVE_V7_ORDER_LEN and len(set(new_order)) == len(new_order) and
-          all(x[0] in new_order for x in NEW_ITEMS + NEW_LIMITED) and len(mapping) == len(old_order) - len(removed))
+          all(x[0] in new_order for x in NEW_ITEMS + NEW_LIMITED + CHEST_LIMITED) and len(mapping) == len(old_order) - len(removed))
     check("W2b. sauvegarde : tous les index v7 tiennent sur 12 bits (dm, bg, eq) et 15 bits (dk) ; bits « b » <= 256",
           len(new_order) < 2 ** 12 and len(new_order) <= 256)
     config_is_v7 = old_order == new_order
@@ -507,7 +520,8 @@ def main():
     for k in S.KINDS:
         print(f"    {S.CHESTS[k]['name']:<20} " + " ".join(f"{FR[r][:4]} {eff[k][r]:.2%}" for r in RAR))
     check("W3. chances par rareté et seuils de pitié inchangés (la pitié porte sur une rareté, pas sur un objet) ; "
-          "total 10 000 par coffre ; aucune chance Limited",
+          "total 10 000 par coffre ; les Limited de coffre (DEC-106) sont un tirage à part, avant la rareté "
+          "(economy_limited_sim)",
           all(sum(S.CHESTS[k]["odds"][r] for r in RAR) == 10_000 for k in S.KINDS))
 
     # ----- W4. Vitrine
