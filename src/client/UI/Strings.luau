@@ -1210,9 +1210,16 @@ function Strings.Orientation(degrees: number): string
 	return `{Strings.Catalog.Orientation} {math.floor(degrees + 0.5) % 360}°`
 end
 
--- ===== Histoire : chapitre 1 « L'héritage » (docs/narrative/CHAPITRE_01_HERITAGE.md v1.1, DEC-030 à DEC-032) =====
+-- ===== Histoire : chapitre 1 « L'héritage » (docs/narrative/CHAPITRE_01_HERITAGE.md v2.0, DEC-030 à DEC-032, DEC-098) =====
 -- Texte de référence du narrative-designer, recopié sans réécriture. « {player} » = nom affiché du joueur
--- (Strings.StoryText). Dialogues : listes de répliques de Marcel (2 à 3 lignes chacune), dans l'ordre.
+-- (Strings.StoryText). Dialogues : listes de répliques (2 lignes au plus chacune), dans l'ordre.
+-- v2.0 (ui-ux, 2026-12-09) : plus aucun texte de pose libre, de déplacement ni de démolition (narration §2 point 7,
+-- §11) ; longueurs vérifiées par tests/unit/StoryTexts.spec.
+local FIRMIN_ALREADY = {
+	"Firmin : Oh ! Tu y avais déjà pensé ? Émile aussi devinait tout.",
+	"Firmin : Et si tu croises la bête des neiges, dis-lui bonjour de la part de Firmin.",
+}
+
 Strings.Story = deepFreeze({
 	Speakers = {
 		Marcel = "Marcel",
@@ -1257,7 +1264,9 @@ Strings.Story = deepFreeze({
 		ChapterLocked = "{title}  —  À venir",
 		FindPending = "Une enveloppe d'Émile t'attend à la fin de cette mission.",
 		FindNone = "Réussie avant l'arrivée de l'histoire : pas d'enveloppe.",
-		SignsProgress = "Vieux panneaux dégagés : {count} / {total}",
+		SignsProgress = "Vieux panneaux restaurés : {count} / {total}",
+		-- « Y aller » d'une mission (texte Story.ChNN.Mxx.Goto) : touche ajoutée après le mot (« Y aller  ·  Carré »).
+		GotoKey = { Gamepad = "Carré", KeyboardMouse = "clic", Touch = "touche" },
 		SouvenirsTitle = "Souvenirs d'Émile",
 		SouvenirsIntro = "Chaque souvenir rejoint ta collection pour le futur musée de la station.",
 		SouvenirsEmpty = "Aucun souvenir pour l'instant : chaque mission réussie cache une enveloppe d'Émile.",
@@ -1289,7 +1298,7 @@ Strings.Story = deepFreeze({
 	JournalPages = {
 		Slope = {
 			Title = "La piste",
-			Text = "Une bonne piste descend toujours, sans jamais se presser. Commence simple : un départ, une arrivée. La montagne fait le reste.",
+			Text = "Une bonne piste descend toujours, sans jamais se presser. Soigne sa neige : la montagne fait le reste.",
 		},
 		Skiers = {
 			Title = "Les skieurs",
@@ -1366,17 +1375,29 @@ Strings.Story = deepFreeze({
 				"Marcel : Rentre te mettre au chaud, {player}. Moi, je vais faire ma ronde.",
 			},
 		},
-		-- Secrète : Firmin n'est pas encore dans le monde ; un banc posé suffit.
+		-- Secrète, v1.2 (CHAPITRE_02 §3, DEC-098 : plus de pose libre) : remplir un emplacement « Banc » du front de neige
+		-- autre que Bench1 (base achetée, banc de la Collection ou « Décorer pour moi »). Open : Firmin quand on lui
+		-- parle (pas encore dans le monde : la demande est dans Before). Goto : bouton du journal qui ouvre l'onglet
+		-- Décor sur l'emplacement de banc conseillé (UI/StoryJournal, deps.gotoMission). DoneAlready : réussite
+		-- quand l'emplacement était déjà rempli au moment de parler à Firmin (StoryEvent variant « Already »).
 		MS = {
 			Title = "Le banc des habitués",
-			Goal = "Pose un banc au soleil pour un vieil habitué",
-			Before = "Un vieux monsieur regarde les skieurs. Il lui manque un banc au soleil.",
-			After = "Firmin, le premier habitué, a retrouvé son banc au soleil. Ton grand-père lui a appris à skier.",
-			Done = {
-				"Firmin : J'ai skié ici à six ans ! Ton grand-père m'a appris le chasse-neige.",
-				"Firmin : Un banc au soleil, comme avant. Je reviendrai tous les jours, tu verras.",
+			Goal = "Remplis un emplacement de banc du front de neige pour Firmin",
+			Before = "Un vieux monsieur regarde les skieurs, près de la buvette. Il aimerait un banc face aux pistes.",
+			After = "Firmin, le premier habitué, a retrouvé son banc, face aux pistes. Ton grand-père lui a appris à skier.",
+			Goto = "Y aller",
+			Open = {
+				"Firmin : J'ai skié ici à six ans, mon petit. Ton grand-père m'a appris le chasse-neige !",
+				"Firmin : Il me faudrait un banc à moi, face aux pistes, pour regarder les skieurs. Comme avant.",
 			},
+			Done = {
+				"Firmin : Parfait ! Je reviendrai tous les jours, tu verras.",
+				"Firmin : Et si tu croises la bête des neiges, dis-lui bonjour de la part de Firmin.",
+			},
+			DoneAlready = FIRMIN_ALREADY,
 		},
+		-- Réplique « Déjà fait » de Firmin (v1.2) : même table que MS.DoneAlready.
+		FirminAlready = FIRMIN_ALREADY,
 	},
 	Ch03 = {
 		Title = "Chapitre 3 — La vieille remontée",
@@ -1726,13 +1747,23 @@ Strings.Story = deepFreeze({
 		-- prochain moment calme, dans les 4 cas (jouée, passée, courte, désactivée). « {player} » = nom affiché.
 		-- EN : "Émile could never make up his mind. So he drew his resort in several ways." /
 		-- "Choose your plan, {player}. Change whenever you like: nothing gets lost!"
+		-- Evening (v2.0) : 2e boîte, juste après la 1re (indice loyal : Marcel en dit trop, puis se rattrape).
 		Notebook = {
 			Marcel = {
 				"Émile n'arrivait jamais à choisir. Alors il a dessiné sa station de plusieurs façons.",
 				"Choisis ton plan, {player}. Et change quand tu veux : rien ne se perd !",
 			},
+			Evening = {
+				"Ce soir, si tu ne dors pas, regarde un peu la montagne.",
+				"Enfin… elle est jolie, la nuit. Hum.",
+			},
 		},
 		End = "Fin du chapitre 1 — L'héritage",
+		-- Carte de fin (DEC-052) : le chapitre 2 est toujours ouvert quand le 1 finit. Ligne affichée sous End
+		-- (« Fin du chapitre 1 — L'héritage. Le chapitre 2 a déjà commencé : Les premiers clients. », narration §5).
+		EndCh2Started = "Le chapitre 2 a déjà commencé : Les premiers clients.",
+		-- « La station rouvre » (narration §6.3) : moment dans le monde à OpenTBar, bannière de 2 s, sans caméra.
+		ResortReopens = "La station rouvre !",
 		MapReveal = "Le flocon de la carte… il est exactement là où la Lueur s'est allumée.",
 		QuestionTitle = "Et toi, qu'en penses-tu ?",
 		Question = "Qui a allumé la Lueur bleue ce soir ?",
@@ -1742,117 +1773,43 @@ Strings.Story = deepFreeze({
 			"Rien de magique : un reflet sur la glace",
 			"Je ne sais pas encore…",
 		},
-		-- Goal : le « But » de chaque mission (CHAPITRE_01_HERITAGE.md §5), en une ligne du HUD (≤ 70 caractères).
+		-- v2.0 (CHAPITRE_01_HERITAGE.md §5, DEC-043, DEC-098) : missions sur les plaques du Réveil. Goal : le « But » en
+		-- une ligne (≤ 70 caractères ; jamais montré pendant les plaques : journal seulement, narration §2 point 1).
 		M1 = {
 			Title = "Rouvrir la station d'Émile",
-			Goal = "Rouvre la station : plus aucun skieur ne doit repartir",
-			JournalBefore = "Grand-père Émile t'a laissé sa station, fermée depuis trente ans. Marcel, le gardien, t'attendait. Rouvre la station et accueille tes premiers skieurs.",
-			JournalAfter = "La cloche du téléski sonne à nouveau. Les skieurs louent leurs skis et ne repartent plus. Marcel a retourné le vieux panneau, et une enveloppe d'Émile t'attendait derrière le guichet.",
+			Goal = "Rouvre la piste et le téléski d'Émile, accueille tes premiers skieurs",
+			JournalBefore = "Grand-père Émile t'a laissé sa station, fermée depuis trente ans. Marcel, le gardien, t'attendait. Rouvre la piste et le téléski d'Émile, et accueille tes premiers skieurs.",
+			JournalAfter = "La cloche du téléski sonne à nouveau. Les skieurs louent leurs skis, et Léa tient le guichet comme sa grand-mère avant elle. Dans le vieux tiroir, une enveloppe d'Émile t'attendait.",
 		},
 		M2 = {
 			Title = "Une étoile au-dessus de la vallée",
-			Goal = "Réchauffe tes skieurs, gagne ta première étoile, fais fondre la file",
+			Goal = "Fais revivre la vieille buvette, puis ouvre le carnet d'Émile",
 			JournalBefore = "Les skieurs ont froid et la file s'allonge. La vieille buvette d'Émile pourrait reprendre du service.",
-			JournalAfter = "Ta station a gagné sa première étoile. Dans la vieille buvette, une page d'Émile parle d'un flocon qui « garde le chemin ». Marcel a l'air d'en savoir plus qu'il ne le dit.",
+			JournalAfter = "Ta station a gagné sa première étoile. Sous le comptoir de la vieille buvette, une page d'Émile parle d'un flocon qui « garde le chemin ». Marcel t'a confié le carnet de plans d'Émile : trois façons de dessiner ta station, et sept pages « Plus tard ». Il a l'air d'en savoir plus qu'il ne le dit.",
 		},
 		M3 = {
 			Title = "La première Lueur",
 			Goal = "Ce soir, regarde la montagne et fais-toi ta propre idée",
-			JournalBefore = "La nuit tombe sur ta station.",
+			JournalBefore = "Ce soir…",
 			JournalAfter = "Une lueur bleue a clignoté au sommet, puis s'est éteinte. Le flocon de ta carte montre le même endroit. Marcel, lui, est parti faire sa ronde… et une enveloppe t'attendait sur le quai.",
 		},
-		-- Mission secrète : titre et but du chapitre ; textes de journal à écrire par le narrative-designer.
+		-- Mission secrète (v2.0) : restaurer les 3 vieux panneaux (2 plaques du parcours, la rouge cachée, ≈ 6 m).
 		MS = {
 			Title = "Les vieux panneaux d'Émile",
-			Goal = "Trouve les 3 vieux panneaux de piste d'Émile sous la neige",
-			ClearSign = "Dégager le panneau",
+			Goal = "Restaure les 3 vieux panneaux de piste d'Émile",
 		},
-		-- Répliques par étape (Intro : à l'ouverture de l'étape ; Done : à sa réussite).
-		Welcome = {
-			Intro = {
-				"Te voilà enfin, {player} ! Je suis Marcel, le gardien de la station de ton grand-père.",
-				"Elle dort, mais elle n'est pas morte. Une piste, un téléski, et elle se réveille !",
-			},
-		},
-		TraceSlope = {
-			Done = {
-				"Belle trace ! Émile aurait dit : « Elle a du caractère, celle-là. »",
-				"Maintenant, il faut monter les skieurs là-haut.",
-			},
-		},
-		OpenStation = {
-			Done = {
-				"Tu entends ? La cloche du téléski… Trente ans que je n'avais pas entendu ça.",
-				"Hum. Bon ! Les skieurs arrivent. Va les accueillir.",
-			},
-		},
-		BuildRental = {
-			Intro = {
-				"Tu as vu ? Celui-là est reparti. Pas de skis, pas de ski !",
-				"Ton grand-père louait des skis juste à côté de la gare. Construis une location.",
-			},
-			Done = {
-				"Plus personne ne repart. Émile serait fier de toi.",
-				"Tiens, j'ai trouvé ça derrière le vieux guichet. C'est l'écriture d'Émile.",
-			},
-		},
-		BuildCafe = {
-			Intro = {
-				"Brr. Tes skieurs ont froid. Autrefois, la vieille buvette d'Émile servait le meilleur chocolat de la vallée.",
-				"Tu peux la remettre en état… ou construire un café tout neuf. C'est toi qui choisis.",
-			},
-		},
-		BuvetteRepaired = {
-			Done = { "La vieille buvette revit ! Attends… il y a quelque chose sous le comptoir." },
-		},
-		CafeNew = {
-			Done = { "Joli café ! Tiens, j'ai trouvé ça dans la vieille buvette. C'est l'écriture d'Émile." },
-		},
-		BuvetteCleared = {
-			Done = {
-				"Joli café ! Tiens, j'ai trouvé ça dans les planches de la vieille buvette. C'est l'écriture d'Émile.",
-			},
-		},
+		-- Boîtes de dialogue de Marcel (2 lignes, passables, au prochain moment calme ; narration §5, missions 1.2 et 1.3).
 		FlakePage = {
-			Intro = {
-				"Un flocon ? Hum. Ton grand-père dessinait partout.",
-				"Ne te casse pas la tête avec ça. Tes skieurs ont soif.",
-			},
-		},
-		Star1 = {
-			Intro = {
-				"Au village, on parle déjà de ta station. Continue comme ça, et tu auras ta première étoile !",
-			},
-			Done = {
-				"Une étoile ! La première depuis trente ans.",
-				"Pose ta décoration offerte où tu veux. Les jolis coins attirent du monde.",
-			},
-		},
-		UpgradeLift = {
-			Intro = {
-				"Regarde cette file… Tes skieurs s'impatientent.",
-				"Un téléski plus rapide ferait fondre tout ça.",
-			},
-			Done = {
-				"Voilà qui tourne rond ! Quelle journée…",
-				"Ce soir, si tu ne dors pas, regarde un peu la montagne. Enfin… elle est jolie, la nuit. Hum.",
-			},
+			"Un flocon ? Hum. Ton grand-père dessinait partout.",
+			"Ne te casse pas la tête avec ça. Tes skieurs ont soif.",
 		},
 		AfterGlow = {
-			Done = {
-				"Une lueur ? Là-haut ? Hum. Au village, certains disent que c'est la lune sur la glace.",
-				"Il est tard. Moi, je vais faire ma ronde.",
-			},
+			"Une lueur ? Là-haut ? Hum. Au village, certains disent que c'est la lune sur la glace.",
+			"Il est tard. Moi, je vais faire ma ronde.",
 		},
-	},
-	-- Répliques au hasard quand on parle à Marcel (conditions : CHAPITRE_01_HERITAGE.md §5.1).
-	MarcelIdle = {
-		"Ton grand-père parlait à sa montagne. Et parfois, j'avais l'impression qu'elle lui répondait.",
-		"Ma lanterne ? Elle est vieille comme moi. Mais elle éclaire encore, c'est l'essentiel.",
-		"Les vieux panneaux d'Émile traînent encore quelque part sous la neige…",
-		"J'ai promis de… de garder la station propre, voilà. Hum.",
-		"Le vieux télésiège d'Émile ? Il dort. On le réveillera un jour.",
-		"Tout là-haut, sous la neige, il y a le refuge d'Émile. Il y montait les nuits de tempête.",
+		-- Bulles d'une ligne de Marcel (« Marcel : » ajouté par Story.Marcel.Prefix) : 1re étoile, 1re « Trop d'attente ».
+		Star1 = "Une étoile ! La première depuis trente ans.",
+		Queue = "Regarde cette file… Un téléski plus rapide ferait fondre tout ça.",
 	},
 	-- Répliques de Marcel pendant les boutons du Réveil (CINEMATIQUE_OUVERTURE_V2 v2.2 §5 ; M9 retirée, DEC-046).
 	-- Tant que Marcel n'existe pas dans le monde (§8, E3) : ligne du bas « Marcel : … » (UI/MarcelLine, règles :
@@ -1883,6 +1840,36 @@ Strings.Story = deepFreeze({
 			Lights = "Ta station la nuit, toute en lumières… Émile en rêvait.",
 			WholeValley = "La plus grande page du carnet ! À toi de remplir toute la vallée.",
 		},
+		-- Bulles d'une ligne aux plaques du Réveil (CHAPITRE_01_HERITAGE v2.0 §5 ; CINEMATIQUE_OUVERTURE_V2 §4.2 et §6) :
+		-- une par plaque, au plus une bulle toutes les 20 s, jamais pendant une fenêtre ou une cinématique.
+		TBarOpen = "La cloche du téléski… Trente ans que je ne l'avais pas entendue !", -- OpenTBar, après « La station rouvre »
+		Rental = "La cabane d'Émile ! Personne ne repartira sans skis.", -- RentalCabin
+		LeaHired = "Léa ! Ta grand-mère serait fière. Hum.", -- HireTickets, après la boîte de Léa
+		CafeCrepes = "Brr ! La vieille buvette d'Émile servait le meilleur chocolat de la vallée.", -- plaque CafeCrepes visible
+		CafeCounter = "La vieille buvette revit ! Attends… il y a quelque chose sous le comptoir.", -- CafeCounter : page « Le flocon »
+		Flag = "Le drapeau d'Émile flotte de nouveau… Hum. Un flocon dans l'œil.", -- DecorFlagPole
+		Groomer = "La vieille dameuse d'Émile ronronne encore ! Elle va lisser ta piste.", -- GroomerRestart
+		Facade = "La vieille gare a retrouvé ses couleurs. Comme au premier jour !", -- StationFacade (v2.0)
+		-- Quand on parle à Marcel (chapitre 1, au hasard ; narration §5.1). Conditions par rang : 3 seulement si la
+		-- mission 1.S n'est pas finie ; 6 seulement après le carnet ; 7 seulement si la ruine du refuge se voit.
+		Idle = {
+			"Ton grand-père parlait à sa montagne. Et parfois, j'avais l'impression qu'elle lui répondait.",
+			"Ma lanterne ? Elle est vieille comme moi. Mais elle éclaire encore, c'est l'essentiel.",
+			"Les vieux panneaux d'Émile traînent encore quelque part sous la neige…",
+			"J'ai promis de… de garder la station propre, voilà. Hum.",
+			"Le vieux télésiège d'Émile ? Il dort. On le réveillera un jour.",
+			"Le carnet d'Émile ? Dix façons de dessiner une station. Il n'a jamais su choisir !",
+			"Tout là-haut, sous la neige, il y a le refuge d'Émile. Il y montait les nuits de tempête.",
+		},
+		-- Aide des pierres à flocon (CHAPITRE_05 v1.1 §5) : une bulle au plus toutes les 10 min, sans flèche. [1] : pierre
+		-- 1 pas trouvée en 10 min (mission 5.1) ; [2] à [5] : prochaine pierre de la mission 5.2 ([4] = Hint.Summit).
+		StoneHints = {
+			"Mon carnet parle d'une pierre à la lisière de la forêt, à gauche des pistes. Au-dessus du front de neige.",
+			"Les vieux sièges empilés, en bas du télésiège d'Émile… Il aimait s'y asseoir.",
+			"Près de la gare du haut, à côté du portillon du sentier.",
+			"Émile montait souvent au-dessus de la gare du haut. Il disait que la plus belle vue de la vallée était là-haut.",
+			"Au-dessus du replat, il y a un vieux jalon tout seul, sur la crête.",
+		},
 	},
 	-- Trouvailles d'Émile (GDD §11.3) : bannière non bloquante.
 	Find = {
@@ -1893,8 +1880,8 @@ Strings.Story = deepFreeze({
 		Help = "Trouvailles d'Émile : 1 chance sur 2 de contenir de l'argent ; jamais deux missions de suite sans argent.",
 		Place = {
 			Ch01 = {
-				M1 = "Marcel l'a trouvée derrière le vieux guichet.",
-				M2 = "Elle était coincée dans un vieux siège du télésiège d'Émile.",
+				M1 = "Léa l'a trouvée dans le vieux tiroir du guichet.",
+				M2 = "Elle était glissée entre deux pages du carnet.",
 				M3 = "Elle t'attendait sur le quai de la gare. Qui l'a posée là ?",
 				MS = "Elle était glissée sous le vieux panneau.",
 			},
@@ -2000,6 +1987,20 @@ function Strings.StoryValues(conditions: { any }?, gainSkiers: number?): { [stri
 	return values
 end
 
+-- Répliques de réussite d'une mission : variante du serveur (StoryEvent.variant, « Already » -> texts.DoneAlready)
+-- si elle existe, sinon texts.Done ; nil si la mission n'a pas de réplique.
+function Strings.StoryDoneLines(missionId: string, variant: string?): { string }?
+	local texts = Strings.StoryMission(missionId)
+	if texts == nil then
+		return nil
+	end
+	local lines = if typeof(variant) == "string" and variant ~= "" then texts["Done" .. variant] else nil
+	if typeof(lines) ~= "table" then
+		lines = texts.Done
+	end
+	return if typeof(lines) == "table" then lines else nil
+end
+
 -- Lieu de l'enveloppe (Config/Story findPlace « Ch01.M1 » -> Strings.Story.Find.Place.Ch01.M1), "" si inconnu.
 function Strings.StoryFindPlace(findPlace: string): string
 	local node: any = Strings.Story.Find.Place
@@ -2053,6 +2054,15 @@ function Strings.StorySouvenir(id: string): string
 	local value = (Strings.Story.Souvenirs :: any)[id]
 	return if typeof(value) == "string" then value else id
 end
+
+-- Quêtes (docs/narrative/QUETES_V2.md v1.2 §3, §3.1 et §5) : texte du tableau par identifiant, « {n} » rempli par
+-- l'interface (Strings.Fill). Pour l'instant, seules les quêtes relues pour DEC-098 (plans d'Émile : ni démolition ni
+-- pose libre ; « poser » = remplir un emplacement de décor) ; le reste arrive avec le panneau Quêtes.
+Strings.Quests = deepFreeze({
+	QJ04 = "Achète {n} améliorations",
+	QH04 = "Achète {n} améliorations",
+	QJ06 = "Pose {n} décorations",
+})
 
 -- Vestiges d'Émile (GDD v1.4 §11.1 ; plan DEC-030 ; CHAPITRE_01_HERITAGE.md §7). Clés proposées par le Lead Luau
 -- (rapport des vestiges) : Heritage.Name.<Id>, Repair, RepairCost, RepairBlocked.Cap, Clear, ClearConfirm.*,
