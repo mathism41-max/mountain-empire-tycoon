@@ -32,6 +32,12 @@ Ordre de priorité : Art Bible (`docs/ART_BIBLE.md`, surtout §20, §21, §23) >
 8. **Compléter la fiche** (section « Résultat de l'import ») : envois et Asset IDs, tailles mesurées et écarts, MeshParts, sortie de la finition, captures, ce qui n'a pas été fait. Statut : **importé dans Studio** ; « vérifié en jeu » seulement après un Play qui le montre.
 9. Commit des fiches et captures avec des chemins précis (jamais `git commit -a`).
 
+## 2 bis. Modèles animés (squelette), constaté le 2026-12-09 sur les 6 animaux
+- **Animations** : chaque `anim_<animal>_<action>.fbx` s'envoie directement par Open Cloud avec `assetType "Animation"` (pas besoin de l'éditeur d'animation). Vérifier avec `KeyframeSequenceProvider:GetKeyframeSequenceAsync` (noms des Poses = noms des os) puis `Animator:LoadAnimation` + `Animator:StepAnimations` en Édition (attendre `Length > 0`).
+- **Pas de `FinishImport`** : la `RootPart` invisible du squelette (≈ 7 studs) fausse la mesure. Finition à la main : `ScaleTo(1/0,28)`, mesure sur les MeshParts seulement, palette, ancrage, sans collision, `TextureID` de la peau, dossier `Animations`.
+- **Pas de demi-tour** : la tête arrive déjà côté −Z. Contrôle visuel obligatoire (la position des os ne suffit pas).
+- **Modèle sans pièce fixe** (ex. le renard sans socle) : les os arrivent sous la MeshPart, sans `RootPart`, et la MeshPart est couchée ; ne jamais le tourner autour de son pivot d'origine (il se renverse). Translation seule, puis rotation autour d'un point choisi.
+
 ## 3. Interdits et limites
 - Aucun objet existant supprimé, renommé ou remplacé sans accord ; aucune réécriture massive.
 - Pas de Play, de publication ni d'écriture DataStore pendant un import.
