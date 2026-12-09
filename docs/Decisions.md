@@ -782,3 +782,17 @@ Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **u
   3. les routines des visiteurs et les 30 animations validées le 8 décembre.
 
   Ensuite viennent le carrousel, les automates et le traîneau de Noël. Ces tâches avancent d'autant dans PLAN_ULTRA (U3 et U4). Le prochain test PS5 doit montrer un monde qui bouge.
+
+## DEC-100 — Aucun vêtement dans le jeu (2026-12-09, créateur)
+- **Décision.** Les vêtements et les objets portés sur le corps sortent de la liste des coffres v6.
+  - Les 19 objets « Outfit » : bonnets, chapeaux, couronne de cristal, écharpes, moufles, lunettes, manteau, bottes, cape aurore, masque du carnaval (Limited) et les 3 sacs à dos.
+  - Les 4 pin's (Trinket).
+  - En tout, 23 objets retirés.
+- **Raison (créateur).** On n'ouvre pas un coffre pour des moufles. Un objet de coffre doit se voir dans la station ou se sentir en jouant. Les objets rigides collent mal aux avatars non standards (Rthro).
+- **Pouvoirs des sacs.** La place de sac en plus, la marche rapide hors des pistes et l'escalade des rochers sont gardées, pour les reporter sur d'autres objets.
+- **Remplacement.** 23 nouveaux objets, à choisir par le créateur parmi les propositions du 2026-12-09.
+- **Conséquences.**
+  - Les cotes par rareté sont recalculées (game-economy-designer, simulateurs).
+  - L'ordre figé de la collection est refait avant le lancement (Lead, sauvegarde).
+  - Le lot 3 Art est réduit aux 3 lance-boules. Les sacs, les moufles et les pin's modélisés sont abandonnés et gardés dans `assets/`, sans import.
+  - Le lance-boules en pin reste en bois avec une pierre violette (le créateur a annulé la recoloration en violet).
