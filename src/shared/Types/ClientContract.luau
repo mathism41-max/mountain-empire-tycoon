@@ -241,6 +241,11 @@ local PlayerAttributes = table.freeze({
 	RaceTrack = "RaceTrack", -- string : piste de la descente en cours, "" sinon
 	RaceStartedAt = "RaceStartedAt", -- number : workspace:GetServerTimeNow() du départ (chrono affiché), 0 sinon
 	RaceBests = "RaceBests", -- string : « piste:meilleurMs:médaille » séparés par « , »
+	-- Motoneige du joueur (DEC-097 points 12 et 14 ; Services/SnowmobileService ; lecture : Controllers/
+	-- SnowmobileController, écran de conduite de l'ui-ux). Lecture seule côté client.
+	SnowmobileReady = "SnowmobileReady", -- boolean : « Prendre la motoneige » possible (drapeau allumé ET débloquée)
+	SnowmobileState = "SnowmobileState", -- string : "" (à pied) | "Driving" | "Passenger" (Types/Ride.RideState)
+	SnowmobileSpeed = "SnowmobileSpeed", -- number : vitesse du serveur (studs/s, entier, signée) pendant la conduite
 })
 
 -- Refonte : bouton au sol (Model Station/Pad_<PadId>, PadService, B2). Lecture seule côté client : l'état « trop cher /
@@ -437,6 +442,15 @@ local GroomerAttributes = table.freeze({
 -- (GroomerController), pour le conducteur comme pour les autres joueurs. Model en diffusion atomique (Atomic).
 local GROOMER_TAG = "MET_Groomer"
 
+-- Motoneige en route (Model Station/Rides/Snowmobile_<UserId>, SnowmobileService ; tag Types/Ride.Tag, diffusion
+-- atomique). Visuel seulement : chaque client en montre une copie lissée (SnowmobileController).
+local SnowmobileAttributes = table.freeze({
+	OwnerUserId = "OwnerUserId", -- number : conducteur
+	PassengerUserId = "PassengerUserId", -- number : passager, 0 si aucun
+	-- boolean : un ami peut monter derrière (capacité Passager de l'objet du conducteur, hors course, place libre)
+	PassengerOpen = "PassengerOpen",
+})
+
 export type DataState = "Loading" | "Loaded"
 export type ValleyState = "Free" | "Reserved" | "Occupied"
 
@@ -506,6 +520,10 @@ export type ActionKind =
 	| "AlbumCollect"
 	| "QuestCollect"
 	| "RaceCancel"
+	-- Motoneige du joueur (SnowmobileService ; refusées "Unavailable" tant que Config/Features.Snowmobile est éteint) :
+	| "SnowmobileStart"
+	| "SnowmobileBoard"
+	| "SnowmobileExit"
 
 -- Charge unique du Remote "ActionResult" (ToClient, RemoteEvent). Une réponse par intention admise.
 export type ActionResult = {
@@ -529,7 +547,7 @@ export type ActionResult = {
 	objectId: number?, -- HeritageRepair accepté : identifiant de l'objet de station qui remplace le vestige (le café)
 	cleared: { string }?, -- BuildPlace accepté : vestiges dégagés à la même pression (GDD v1.4 §11.1, 0 €)
 	reason: string?, -- GroomerExit envoyé par le serveur : "Exit" (demande du joueur), "Completed", "GarageRemoved",
-	-- "SlopeChanged", "Character" (personnage perdu ou mort), "Maintenance"
+	-- "SlopeChanged", "Character" (personnage perdu ou mort), "Maintenance" ; SnowmobileExit : Types/Ride.EndReason
 	-- Refonte (B2) : valeurs CALCULÉES PAR LE SERVEUR, affichage seulement.
 	xp: number?, -- XP gagnée par cette action (0 si record déjà atteint)
 	padId: string?, -- PadBuy : bouton acheté
@@ -633,6 +651,7 @@ return table.freeze({
 	SlopeAttributes = SlopeAttributes,
 	LiftAttributes = LiftAttributes,
 	GroomerAttributes = GroomerAttributes,
+	SnowmobileAttributes = SnowmobileAttributes,
 	HeritageAttributes = HeritageAttributes,
 	WorldAttributes = WorldAttributes,
 	PadAttributes = PadAttributes,

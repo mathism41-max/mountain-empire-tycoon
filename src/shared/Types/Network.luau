@@ -99,6 +99,10 @@ export type RemoteName =
 	| "SnowballThrow"
 	| "SnowballBusy"
 	| "SnowballFlight"
+	| "SnowmobileStart"
+	| "SnowmobileDrive"
+	| "SnowmobileExit"
+	| "SnowmobileBoard"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -771,6 +775,46 @@ local REMOTES: Catalog = {
 		direction = "ToClient",
 		description = "Serveur -> clients : trajet d'une boule de neige (Types/Gadget.SnowballFlight), affichage seulement",
 	},
+	-- ===== Motoneige du joueur (DEC-097 points 12 et 14 ; Services/SnowmobileService, Utilities/SnowmobileRules ; ÉTEINT
+	-- tant que Config/Features.Snowmobile = false : réponse ActionResult "Unavailable", rien d'autre) =====
+	-- Client -> serveur : () « je prends ma motoneige ». Le serveur vérifie : drapeau, profil chargé, déblocage
+	-- (Config/Snowmobile.Unlock, niveau lu par le serveur), vallée occupée par le joueur, personnage vivant DANS sa vallée,
+	-- pas déjà en route ni passager, pas en dameuse ni en course, point d'apparition dans la zone de conduite, sur le
+	-- terrain, sans obstacle. La motoneige apparaît DEVANT le personnage (jamais ailleurs). Réponse : ActionResult.
+	SnowmobileStart = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : sortir sa motoneige devant soi et monter dessus",
+	},
+	-- Client -> serveur : (throttle: nombre -1..1, steer: nombre -1..1), au changement et toutes les
+	-- Config/Snowmobile.ResendSeconds tant qu'une commande est tenue ; une intention ne tient que IntentHoldSeconds.
+	-- Vitesse, position, pente et virage sont calculés par le serveur (SnowmobileRules.Step, horloge serveur, plafond
+	-- HardMaxSpeed) : spammer ne fait pas aller plus vite, aucune position n'est lue du client. Pas de réponse.
+	SnowmobileDrive = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 12, refillPerSecond = 8 }),
+		description = "Client -> serveur : gâchettes et direction de la motoneige (intention seulement)",
+	},
+	-- Client -> serveur : () descendre (conducteur : la motoneige est rangée, le passager descend aussi ; passager : il
+	-- descend seul). Réponse : ActionResult (reason).
+	SnowmobileExit = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 1 }),
+		description = "Client -> serveur : descendre de la motoneige",
+	},
+	-- Client -> serveur : (driverUserId: entier) « je monte derrière ce conducteur ». Le serveur vérifie : drapeau,
+	-- conducteur en route sur ce serveur, capacité Passager de SON objet de glisse (hors course), place libre, ami du
+	-- conducteur (Player:IsFriendsWith sous pcall, mis en cache), passager à moins de BoardDistance studs, pas déjà en
+	-- route, pas en dameuse ni en course. Réponse : ActionResult.
+	SnowmobileBoard = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : monter derrière un ami sur sa motoneige (capacité Passager)",
+	},
 }
 
 local NAMES = table.freeze({
@@ -850,6 +894,10 @@ local NAMES = table.freeze({
 	SnowballThrow = "SnowballThrow" :: RemoteName,
 	SnowballBusy = "SnowballBusy" :: RemoteName,
 	SnowballFlight = "SnowballFlight" :: RemoteName,
+	SnowmobileStart = "SnowmobileStart" :: RemoteName,
+	SnowmobileDrive = "SnowmobileDrive" :: RemoteName,
+	SnowmobileExit = "SnowmobileExit" :: RemoteName,
+	SnowmobileBoard = "SnowmobileBoard" :: RemoteName,
 })
 
 for name in NAMES do

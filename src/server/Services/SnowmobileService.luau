@@ -1,0 +1,927 @@
+--!strict
+-- SnowmobileService : motoneige que le joueur conduit lui-même (sortie devant soi, conduite libre sur le terrain de sa vallée, passager ami, voie B), serveur autoritaire. ÉTEINT tant que Config/Features.Snowmobile = false. Propriétaire : lead-luau-developer.
+--
+-- Décisions : DEC-097 points 12 (au lancement), 14 (voie B), 15 (motoneige +25 %, Passager, Grimpe), 20. Contrats :
+-- Types/Ride, ClientContract (SnowmobileReady, SnowmobileState, SnowmobileSpeed ; SnowmobileAttributes ; tag Ride.Tag).
+-- Règles pures et testées : Utilities/SnowmobileRules (tests/unit/Snowmobile.spec). Valeurs : Config/Snowmobile.
+-- Reprend le modèle de la dameuse (GroomerService) : intentions seulement, horloge serveur, pose tenue ici, avatar
+-- ancré et assis sur son siège à chaque image, copie lissée côté client.
+--
+-- Garanties (skill roblox-security-review) :
+-- - Le client n'envoie que des INTENTIONS : SnowmobileStart(), SnowmobileDrive(gâchette -1..1, direction -1..1),
+--   SnowmobileExit(), SnowmobileBoard(UserId du conducteur). Net : seau de débit + schéma exact. Aucune position,
+--   vitesse ni résultat n'est lu du client : la conduite est simulée ici (SnowmobileRules.Step, pas borné à
+--   MaxStepSeconds, vitesse bornée à HardMaxSpeed : au plus HardMaxSpeed × MaxStepSeconds studs par pas, jamais de
+--   téléportation). Une intention ne tient que IntentHoldSeconds (client muet = arrêt).
+-- - Départ : drapeau, profil chargé, déblocage (niveau lu par le serveur, Config/Snowmobile.Unlock PROVISOIRE), vallée
+--   occupée par le joueur, personnage vivant DANS la zone de conduite de sa vallée, pas déjà en route ni passager, pas
+--   en dameuse ni en course ; la motoneige apparaît SummonAhead studs devant le personnage (terrain, zone, aucun
+--   obstacle entre les deux), jamais ailleurs.
+-- - Conduite : seulement dans la zone de conduite de SA vallée (Config/Snowmobile.Areas) et sur le terrain ; arrêt
+--   devant les objets qui ont une collision (rayons du serveur, terrain et avatars exclus : on traverse les joueurs,
+--   comme la dameuse) ; pente montante bornée (capacité Grimpe : plus raide).
+-- - Voie B : bonus de vitesse et capacités de l'objet de glisse équipé (SetRideStats : l'APPELANT vérifie la
+--   possession) en mode libre seulement ; course (SetRacing) : égalité, et la balade s'arrête ("Race").
+-- - AUCUN effet sur l'argent, la recette, la réputation ni l'XP : ce service ne requiert ni EconomyService ni aucun
+--   service d'argent ; il ne fait que LIRE le niveau (ProgressService.GetLevel) pour le déblocage. Rien n'est
+--   sauvegardé (aucun champ de profil : SaveV8.spec inchangé).
+-- - Passager : ami du conducteur (Player:IsFriendsWith sous pcall, mis en cache par paire ; dans Studio, les joueurs de
+--   test sont acceptés), à moins de BoardDistance studs, capacité Passager du conducteur, place libre.
+-- - Une seule boucle Heartbeat pour toutes les balades, rien quand personne ne roule ; chaque balade sous pcall.
+--
+-- API publique (serveur) :
+--   SnowmobileService.Enabled(player?): boolean                -- drapeau (ou dérogation Studio du joueur)
+--   SnowmobileService.StartRide(player): (boolean, ActionError?)
+--   SnowmobileService.Board(passenger, driverUserId): (boolean, ActionError?)
+--   SnowmobileService.Exit(player, reason?): boolean
+--   SnowmobileService.IsRiding(player): boolean               -- conducteur ou passager
+--   SnowmobileService.SetRideStats(player, stats?)            -- objet de glisse équipé (Types/Ride.RideStats), nil = aucun
+--   SnowmobileService.SetRacing(player, racing)               -- course chronométrée en cours pour ce joueur
+--   SnowmobileService.GetDebugState(player): { [string]: any } -- MET_Debug "Snowmobile"
+--   SnowmobileService.SetDebugOverride(player, on): boolean   -- Studio : drapeau et déblocage ignorés pour ce joueur
+--   SnowmobileService.DebugDrive(player, throttle, steer, seconds): boolean -- Studio : intentions par la VRAIE Remote
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage.Shared
+local BuildGeometry = require(Shared.Utilities.BuildGeometry)
+local ClientContract = require(Shared.Types.ClientContract)
+local Features = require(Shared.Config.Features)
+local Net = require(Shared.Net)
+local Network = require(Shared.Types.Network)
+local Ride = require(Shared.Types.Ride)
+local Snowmobile = require(Shared.Config.Snowmobile)
+local SnowmobileRules = require(Shared.Utilities.SnowmobileRules)
+local Station = require(Shared.Types.Station)
+local World = require(Shared.Config.World)
+
+local GroomerService = require(script.Parent.GroomerService)
+local MovementService = require(script.Parent.MovementService)
+local PlayerDataService = require(script.Parent.PlayerDataService)
+local ProgressService = require(script.Parent.ProgressService)
+local ValleyService = require(script.Parent.ValleyService)
+
+type ActionError = Station.ActionError
+type RideEffect = Ride.RideEffect
+type RideStats = Ride.RideStats
+type RideState = Ride.RideState
+
+type Rider = {
+	player: Player,
+	role: RideState,
+	character: Model,
+	root: BasePart,
+	humanoid: Humanoid?,
+	connections: { RBXScriptConnection },
+	placedAt: Vector3?, -- dernière position où le serveur a posé le HumanoidRootPart (détection "Moved")
+}
+
+type Session = {
+	driver: Player,
+	valley: number,
+	origin: CFrame,
+	drive: SnowmobileRules.Drive,
+	effect: RideEffect,
+	model: Model,
+	seat: Attachment?,
+	lift: number, -- studs : du pivot du modèle au bas de ses pièces visibles
+	groundY: number,
+	lastStep: number,
+	lastStop: string?,
+	speedAt: number,
+	publishedSpeed: number,
+	riders: { [Player]: Rider },
+	passenger: Player?,
+	env: SnowmobileRules.Env?, -- monde vu par un pas (créé une fois par balade)
+}
+
+local PATTR = ClientContract.PlayerAttributes
+local SATTR = ClientContract.SnowmobileAttributes
+local LEVEL_ATTR = ClientContract.PlayerAttributes.Level
+local IS_STUDIO = RunService:IsStudio()
+local RIDES_FOLDER = "Rides" -- Station/Rides : hors des modèles comptés de la station (dossier, pas Model)
+
+local SnowmobileService = {}
+
+local sessions: { [Player]: Session } = {} -- par conducteur
+local riders: { [Player]: Rider } = {} -- conducteur ou passager
+local stats: { [Player]: RideStats } = {}
+local racing: { [Player]: boolean } = {}
+local overrides: { [Player]: boolean } = {} -- Studio seulement
+local friends: { [string]: boolean } = {}
+local lastRides: { [Player]: { [string]: any } } = {}
+local rejected: { [string]: number } = {}
+local bottomCache: { [Model]: number } = {}
+
+local function count(reason: string)
+	rejected[reason] = (rejected[reason] or 0) + 1
+end
+
+local function sendResult(player: Player, result: ClientContract.ActionResult)
+	if player.Parent == Players then
+		Net.FireClient(Network.Names.ActionResult, player, result)
+	end
+end
+
+-- ===== Drapeau et déblocage =====
+
+function SnowmobileService.Enabled(player: Player?): boolean
+	return Features.Snowmobile or (IS_STUDIO and player ~= nil and overrides[player] == true)
+end
+
+local function unlocked(player: Player): boolean
+	if IS_STUDIO and overrides[player] == true then
+		return true
+	end
+	return SnowmobileRules.IsUnlocked(ProgressService.GetLevel(player))
+end
+
+local function publishReady(player: Player)
+	if player.Parent ~= Players then
+		return
+	end
+	local ready = SnowmobileService.Enabled(player) and PlayerDataService.GetProfile(player) ~= nil and unlocked(player)
+	player:SetAttribute(PATTR.SnowmobileReady, ready)
+end
+
+-- ===== Monde : terrain, zone, obstacles =====
+
+local function heightFn(index: number): (Vector2) -> number?
+	return function(p: Vector2): number?
+		local ground = ValleyService.ToWorld(index, p)
+		return if ground then ground.Y else nil
+	end
+end
+
+local function charactersFilter(extra: { Instance }): { Instance }
+	local list: { Instance } = { Workspace.Terrain }
+	for _, other in Players:GetPlayers() do
+		if other.Character then
+			table.insert(list, other.Character)
+		end
+	end
+	for _, instance in extra do
+		table.insert(list, instance)
+	end
+	return list
+end
+
+-- Obstacle (pièce AVEC collision, terrain et avatars exclus) entre deux positions locales, à ObstacleHeight au-dessus
+-- du sol, sur les deux flancs du véhicule, jusqu'à HalfLength au-delà de l'arrivée.
+local function blockedFn(index: number, origin: CFrame, exclude: { Instance }): (Vector2, Vector2) -> boolean
+	return function(from: Vector2, to: Vector2): boolean
+		local delta = to - from
+		local distance = delta.Magnitude
+		if distance < 1e-6 then
+			return false
+		end
+		local dir = delta / distance
+		local ground = ValleyService.ToWorld(index, from)
+		if ground == nil then
+			return true
+		end
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = charactersFilter(exclude)
+		params.RespectCanCollide = true
+		local right = Vector2.new(-dir.Y, dir.X)
+		local worldDir = origin:VectorToWorldSpace(Vector3.new(dir.X, 0, dir.Y))
+		for _, side in { -1, 1 } do
+			local p = from + right * (side * Snowmobile.ObstacleHalfWidth)
+			local flat = BuildGeometry.ToWorldFlat(origin, p)
+			local start = Vector3.new(flat.X, ground.Y + Snowmobile.ObstacleHeight, flat.Z)
+			if Workspace:Raycast(start, worldDir * (distance + Snowmobile.HalfLength), params) then
+				return true
+			end
+		end
+		return false
+	end
+end
+
+local function envOf(session: Session): SnowmobileRules.Env
+	local cached = session.env
+	if cached then
+		return cached
+	end
+	local index = session.valley
+	local env: SnowmobileRules.Env = {
+		heightAt = heightFn(index),
+		inArea = function(p: Vector2): boolean
+			return SnowmobileRules.InArea(p, World.StudsPerMeter)
+		end,
+		isBlocked = blockedFn(index, session.origin, { session.model }),
+	}
+	session.env = env
+	return env
+end
+
+-- ===== Modèle =====
+
+local function template(): Model?
+	local assets = ReplicatedStorage:FindFirstChild(Snowmobile.AssetsFolder)
+	local vehicles = if assets then assets:FindFirstChild(Snowmobile.VehiclesFolder) else nil
+	local model = if vehicles then vehicles:FindFirstChild(Snowmobile.ModelName) else nil
+	return if model and model:IsA("Model") then model else nil
+end
+
+-- Du pivot au bas des pièces visibles (studs, négatif si le bas est sous le pivot).
+local function bottomOffset(source: Model): number
+	local cached = bottomCache[source]
+	if cached then
+		return cached
+	end
+	local pivot = source:GetPivot()
+	local low = math.huge
+	for _, d in source:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 0.99 then
+			local cf = pivot:ToObjectSpace(d.CFrame)
+			local half = d.Size / 2
+			local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+			low = math.min(
+				low,
+				cf.Position.Y - (math.abs(r.Y) * half.X + math.abs(u.Y) * half.Y + math.abs(l.Y) * half.Z)
+			)
+		end
+	end
+	local value = if low == math.huge then 0 else low
+	bottomCache[source] = value
+	return value
+end
+
+local function makeModel(source: Model, owner: Player): Model
+	local model = source:Clone()
+	model.Name = `Snowmobile_{owner.UserId}`
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanTouch = false
+			d.CanQuery = false
+		elseif d:IsA("LuaSourceContainer") then
+			d:Destroy()
+		end
+	end
+	model:SetAttribute(SATTR.OwnerUserId, owner.UserId)
+	model:SetAttribute(SATTR.PassengerUserId, 0)
+	model:SetAttribute(SATTR.PassengerOpen, false)
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	CollectionService:AddTag(model, Ride.Tag)
+	return model
+end
+
+-- Pose du modèle (pivot) : position locale au sol, regard selon `heading`, incliné selon le terrain.
+local function poseOf(session: Session): CFrame
+	local drive = session.drive
+	local heightAt = heightFn(session.valley)
+	local ground = heightAt(drive.pos) or session.groundY
+	session.groundY = ground
+	local dir = drive.heading
+	local front = heightAt(drive.pos + dir * Snowmobile.ProbeStuds) or ground
+	local back = heightAt(drive.pos - dir * Snowmobile.ProbeStuds) or ground
+	local flat = BuildGeometry.ToWorldFlat(session.origin, drive.pos)
+	local position = Vector3.new(flat.X, ground, flat.Z)
+	local flatForward = session.origin:VectorToWorldSpace(Vector3.new(dir.X, 0, dir.Y))
+	local forward = flatForward * (2 * Snowmobile.ProbeStuds) + Vector3.new(0, front - back, 0)
+	if forward.Magnitude < 1e-3 then
+		forward = flatForward
+	end
+	local pose = CFrame.lookAt(position, position + forward)
+	return pose * CFrame.new(0, session.lift, 0)
+end
+
+-- Siège d'un rôle (repère `Seat` de l'Art s'il existe, sinon Config/Snowmobile.DriverSeat), avatar assis dessus.
+local function seatCFrame(session: Session, role: RideState): CFrame
+	local seat = session.seat
+	local pivot = session.model:GetPivot()
+	-- Position du repère, orientation du véhicule (un repère tourné à l'export ne couche pas l'avatar).
+	local driver = if seat and seat.Parent ~= nil
+		then CFrame.new(seat.WorldPosition) * pivot.Rotation
+		else pivot * CFrame.new(Snowmobile.DriverSeat)
+	local cframe = if role == "Passenger"
+		then driver * CFrame.new(Snowmobile.PassengerSeat - Snowmobile.DriverSeat)
+		else driver
+	return cframe * CFrame.new(0, Snowmobile.SeatRootLift, 0)
+end
+
+local function placeRider(session: Session, rider: Rider)
+	if rider.root.Parent == nil or rider.character.Parent == nil then
+		return
+	end
+	local target = seatCFrame(session, rider.role)
+	rider.character:PivotTo(target)
+	rider.placedAt = rider.root.Position
+end
+
+local function publishModel(session: Session)
+	local model = session.model
+	model:SetAttribute(SATTR.PassengerUserId, if session.passenger then session.passenger.UserId else 0)
+	model:SetAttribute(SATTR.PassengerOpen, session.effect.passenger and session.passenger == nil)
+end
+
+-- ===== Avatars =====
+
+local function setState(player: Player, state: RideState)
+	if player.Parent == Players then
+		player:SetAttribute(PATTR.SnowmobileState, state)
+		if state == "" then
+			player:SetAttribute(PATTR.SnowmobileSpeed, 0)
+		end
+	end
+end
+
+-- Personnage vivant du joueur : (personnage, HumanoidRootPart, Humanoid), ou nil.
+local function bodyOf(player: Player): (Model?, BasePart?, Humanoid?)
+	local character = player.Character
+	local found = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if character == nil or found == nil or not found:IsA("BasePart") or (humanoid and humanoid.Health <= 0) then
+		return nil, nil, nil
+	end
+	return character, found :: BasePart, humanoid
+end
+
+local function grabRider(player: Player, role: RideState): Rider?
+	local character, root, humanoid = bodyOf(player)
+	if character == nil or root == nil then
+		return nil
+	end
+	local rider: Rider = {
+		player = player,
+		role = role,
+		character = character,
+		root = root,
+		humanoid = humanoid,
+		connections = {},
+		placedAt = nil,
+	}
+	root.Anchored = true
+	if humanoid then
+		pcall(function()
+			humanoid.Sit = true
+		end)
+	end
+	return rider
+end
+
+-- Libère un avatar : désancré, debout ; reposé à côté de la motoneige (gauche : conducteur, droite : passager), sur un
+-- sol réel, sauf s'il a été déplacé par un autre service (`keepPlace`).
+local function releaseRider(session: Session, rider: Rider, keepPlace: boolean)
+	for _, connection in rider.connections do
+		connection:Disconnect()
+	end
+	table.clear(rider.connections)
+	riders[rider.player] = nil
+	local root = rider.root
+	if root.Parent == nil or rider.character.Parent == nil then
+		return
+	end
+	root.Anchored = false
+	local humanoid = rider.humanoid
+	if humanoid and humanoid.Parent ~= nil then
+		pcall(function()
+			humanoid.Sit = false
+		end)
+	end
+	if not keepPlace then
+		local pose = session.model:GetPivot()
+		local side = if rider.role == "Passenger" then Snowmobile.ExitSide else -Snowmobile.ExitSide
+		local local2 = BuildGeometry.ToLocal(session.origin, (pose * CFrame.new(side, 0, 0)).Position)
+		local ground = ValleyService.ToWorld(session.valley, local2)
+		if ground then
+			local position = ground + Vector3.new(0, Snowmobile.ExitLift, 0)
+			local look = Vector3.new(pose.LookVector.X, 0, pose.LookVector.Z)
+			rider.character:PivotTo(
+				if look.Magnitude > 1e-3 then CFrame.lookAt(position, position + look) else CFrame.new(position)
+			)
+		end
+	end
+	pcall(MovementService.NoteTeleport, rider.player)
+	pcall(MovementService.Refresh, rider.player)
+end
+
+-- ===== Fin d'une balade =====
+
+-- Le passager de `session` descend (motif `reason`) ; false s'il n'y en a pas.
+local function dropPassenger(session: Session, reason: Ride.EndReason, notify: boolean): boolean
+	local passenger = session.passenger
+	local rider = if passenger then session.riders[passenger] else nil
+	if passenger == nil or rider == nil then
+		session.passenger = nil
+		return false
+	end
+	session.riders[passenger] = nil
+	session.passenger = nil
+	pcall(releaseRider, session, rider, reason == "Moved")
+	riders[passenger] = nil
+	setState(passenger, "")
+	publishModel(session)
+	if notify then
+		sendResult(passenger, { action = "SnowmobileExit", ok = true, reason = reason })
+	end
+	return true
+end
+
+local function leavePassenger(passenger: Player, reason: Ride.EndReason, notify: boolean): boolean
+	local rider = riders[passenger]
+	if rider == nil or rider.role ~= "Passenger" then
+		return false
+	end
+	for _, session in sessions do
+		if session.passenger == passenger then
+			return dropPassenger(session, reason, notify)
+		end
+	end
+	riders[passenger] = nil -- sans balade (ne devrait pas arriver) : état remis à zéro
+	setState(passenger, "")
+	return false
+end
+
+local function finish(driver: Player, reason: Ride.EndReason, notify: boolean): boolean
+	local session = sessions[driver]
+	if session == nil then
+		return false
+	end
+	-- Le passager descend d'abord (la balade existe encore), puis le conducteur.
+	local passengerReason: Ride.EndReason = if reason == "Race" or reason == "Disabled" then reason else "Driver"
+	dropPassenger(session, passengerReason, true)
+	sessions[driver] = nil
+	local rider = session.riders[driver]
+	if rider then
+		session.riders[driver] = nil
+		pcall(releaseRider, session, rider, reason == "Moved")
+	end
+	riders[driver] = nil
+	local drive = session.drive
+	lastRides[driver] = {
+		reason = reason,
+		traveled = math.round(drive.traveled),
+		maxStep = math.round(drive.maxStep * 100) / 100,
+		maxStepAllowed = SnowmobileRules.MaxStepStuds(),
+		edgeStops = drive.edgeStops,
+		obstacleStops = drive.obstacleStops,
+		climbStops = drive.climbStops,
+	}
+	session.model:Destroy()
+	setState(driver, "")
+	if notify then
+		sendResult(driver, { action = "SnowmobileExit", ok = true, reason = reason })
+	end
+	print(
+		`[Snowmobile] Balade de {driver.UserId} terminée ({reason}) : {math.round(drive.traveled)} studs, pas max `
+			.. `{math.round(drive.maxStep * 100) / 100} studs (plafond {SnowmobileRules.MaxStepStuds()}), arrêts : `
+			.. `bord {drive.edgeStops}, obstacle {drive.obstacleStops}, pente {drive.climbStops}`
+	)
+	return true
+end
+
+local function watchRider(session: Session, rider: Rider)
+	local player = rider.player
+	local function lost()
+		if rider.role == "Driving" then
+			finish(session.driver, "Character", true)
+		else
+			leavePassenger(player, "Character", true)
+		end
+	end
+	if rider.humanoid then
+		table.insert(rider.connections, rider.humanoid.Died:Connect(lost))
+	end
+	table.insert(rider.connections, player.CharacterRemoving:Connect(lost))
+end
+
+-- ===== Pas de conduite =====
+
+-- Personnage déplacé par un autre service depuis la dernière pose ? (téléportation du jeu : on le laisse là-bas)
+local function wasMoved(rider: Rider): boolean
+	local placed = rider.placedAt
+	return placed ~= nil
+		and rider.root.Parent ~= nil
+		and (rider.root.Position - placed).Magnitude > Snowmobile.MovedTolerance
+end
+
+local function update(session: Session, now: number)
+	local driver = session.driver
+	local driverRider = session.riders[driver]
+	if driverRider == nil or wasMoved(driverRider) then
+		finish(driver, "Moved", true)
+		return
+	end
+	local passenger = session.passenger
+	local passengerRider = if passenger then session.riders[passenger] else nil
+	if passenger and passengerRider and wasMoved(passengerRider) then
+		leavePassenger(passenger, "Moved", true)
+	end
+	local dt = now - session.lastStep
+	session.lastStep = now
+	local stop = SnowmobileRules.Step(session.drive, now, dt, session.effect, envOf(session))
+	session.lastStop = stop or session.lastStop
+	session.model:PivotTo(poseOf(session))
+	for _, rider in session.riders do
+		placeRider(session, rider)
+	end
+	if now - session.speedAt >= Snowmobile.SpeedPublishSeconds then
+		session.speedAt = now
+		local speed = math.round(session.drive.speed)
+		if speed ~= session.publishedSpeed then
+			session.publishedSpeed = speed
+			driver:SetAttribute(PATTR.SnowmobileSpeed, speed)
+		end
+	end
+end
+
+local function onHeartbeat()
+	if next(sessions) == nil then
+		return
+	end
+	local now = os.clock()
+	for driver, session in sessions do
+		if not SnowmobileService.Enabled(driver) then
+			finish(driver, "Disabled", true)
+			continue
+		end
+		local ok, err = pcall(update, session, now)
+		if not ok then
+			warn(`[Snowmobile] Erreur pendant la balade de {driver.UserId} : {err}`)
+			finish(driver, "Error", true)
+		end
+	end
+end
+
+-- ===== Amitié (passager) =====
+
+local function areFriends(a: Player, b: Player): boolean
+	if IS_STUDIO then
+		return true -- joueurs de test de Studio (identifiants négatifs) : IsFriendsWith n'a pas de sens
+	end
+	local low, high = math.min(a.UserId, b.UserId), math.max(a.UserId, b.UserId)
+	local key = `{low}:{high}`
+	local cached = friends[key]
+	if cached ~= nil then
+		return cached
+	end
+	local ok, result = pcall(function(): boolean
+		return a:IsFriendsWith(b.UserId)
+	end)
+	local value = ok and result == true
+	if ok then
+		friends[key] = value -- une erreur réseau n'est pas mise en cache (nouvel essai à la demande suivante)
+	end
+	return value
+end
+
+-- ===== API publique =====
+
+function SnowmobileService.IsRiding(player: Player): boolean
+	return riders[player] ~= nil
+end
+
+function SnowmobileService.StartRide(player: Player): (boolean, ActionError?)
+	if not SnowmobileService.Enabled(player) then
+		return false, "Unavailable"
+	end
+	if PlayerDataService.GetProfile(player) == nil then
+		return false, "NotLoaded"
+	end
+	if not unlocked(player) then
+		return false, "Locked"
+	end
+	if riders[player] ~= nil or GroomerService.IsDriving(player) or racing[player] == true then
+		return false, "Busy"
+	end
+	local index = ValleyService.GetValleyIndex(player)
+	if index == nil or not ValleyService.IsOccupiedBy(player) then
+		return false, "NotOwner"
+	end
+	local origin = ValleyService.GetOriginCFrame(index)
+	local folder = ValleyService.GetStationFolder(index)
+	if origin == nil or folder == nil then
+		return false, "NotOwner"
+	end
+	local _, root = bodyOf(player)
+	if root == nil then
+		return false, "Invalid"
+	end
+	if root.Anchored then
+		return false, "Busy" -- avatar déjà tenu par un autre service (cinématique, siège...)
+	end
+	local rootLocal = BuildGeometry.ToLocal(origin, root.Position)
+	if not SnowmobileRules.InArea(rootLocal, World.StudsPerMeter) then
+		return false, "OutOfZone"
+	end
+	local look = origin:VectorToObjectSpace(root.CFrame.LookVector)
+	local point, heading = SnowmobileRules.SummonPoint(rootLocal, Vector2.new(look.X, look.Z))
+	local ground = ValleyService.ToWorld(index, point)
+	if ground == nil or not SnowmobileRules.InArea(point, World.StudsPerMeter) then
+		return false, "OutOfZone"
+	end
+	if blockedFn(index, origin, {})(rootLocal, point) then
+		return false, "Overlap"
+	end
+	local source = template()
+	if source == nil then
+		warn(`[Snowmobile] Modèle {Snowmobile.ModelName} introuvable sous MET_Assets.Vehicles`)
+		return false, "Unavailable"
+	end
+	local model = makeModel(source, player)
+	local seat = model:FindFirstChild("Seat", true)
+	local now = os.clock()
+	local session: Session = {
+		driver = player,
+		valley = index,
+		origin = origin,
+		drive = SnowmobileRules.NewDrive(point, heading, now),
+		effect = SnowmobileRules.Effective(stats[player], racing[player] == true),
+		model = model,
+		seat = if seat and seat:IsA("Attachment") then seat else nil,
+		lift = -bottomOffset(source),
+		groundY = ground.Y,
+		lastStep = now,
+		lastStop = nil,
+		speedAt = 0,
+		publishedSpeed = 0,
+		riders = {},
+		passenger = nil,
+		env = nil,
+	}
+	model:PivotTo(poseOf(session))
+	local rides = folder:FindFirstChild(RIDES_FOLDER)
+	if rides == nil then
+		local created = Instance.new("Folder")
+		created.Name = RIDES_FOLDER
+		created.Parent = folder
+		rides = created
+	end
+	model.Parent = rides
+	local rider = grabRider(player, "Driving")
+	if rider == nil then
+		model:Destroy()
+		return false, "Invalid"
+	end
+	sessions[player] = session
+	session.riders[player] = rider
+	riders[player] = rider
+	watchRider(session, rider)
+	placeRider(session, rider)
+	publishModel(session)
+	setState(player, "Driving")
+	player:SetAttribute(PATTR.SnowmobileSpeed, 0)
+	print(
+		`[Snowmobile] {player.UserId} prend sa motoneige : vitesse max {SnowmobileRules.MaxSpeed(session.effect)} `
+			.. `studs/s, Passager {session.effect.passenger}, Grimpe {session.effect.climb}`
+	)
+	return true, nil
+end
+
+function SnowmobileService.Board(passenger: Player, driverUserId: number): (boolean, ActionError?)
+	local driver = Players:GetPlayerByUserId(driverUserId)
+	local session = if driver then sessions[driver] else nil
+	if driver == nil or session == nil or driver == passenger then
+		return false, "Invalid"
+	end
+	if not SnowmobileService.Enabled(driver) then
+		return false, "Unavailable"
+	end
+	if PlayerDataService.GetProfile(passenger) == nil then
+		return false, "NotLoaded"
+	end
+	if riders[passenger] ~= nil or GroomerService.IsDriving(passenger) or racing[passenger] == true then
+		return false, "Busy"
+	end
+	if not session.effect.passenger then
+		return false, "Locked"
+	end
+	if session.passenger ~= nil then
+		return false, "Full"
+	end
+	local _, root = bodyOf(passenger)
+	if root == nil or root.Anchored then
+		return false, "Invalid"
+	end
+	if (root.Position - session.model:GetPivot().Position).Magnitude > Snowmobile.BoardDistance then
+		return false, "TooFar"
+	end
+	if not areFriends(passenger, driver) then
+		return false, "NotOwner"
+	end
+	-- IsFriendsWith a pu céder la main : tout revérifier.
+	if
+		sessions[driver] ~= session
+		or session.passenger ~= nil
+		or riders[passenger] ~= nil
+		or not session.effect.passenger
+		or GroomerService.IsDriving(passenger)
+	then
+		return false, "Busy"
+	end
+	local rider = grabRider(passenger, "Passenger")
+	if rider == nil then
+		return false, "Invalid"
+	end
+	session.passenger = passenger
+	session.riders[passenger] = rider
+	riders[passenger] = rider
+	watchRider(session, rider)
+	placeRider(session, rider)
+	publishModel(session)
+	setState(passenger, "Passenger")
+	return true, nil
+end
+
+function SnowmobileService.Exit(player: Player, reason: Ride.EndReason?): boolean
+	local rider = riders[player]
+	if rider == nil then
+		return false
+	end
+	if rider.role == "Driving" then
+		return finish(player, reason or "Exit", true)
+	end
+	return leavePassenger(player, reason or "Exit", true)
+end
+
+-- Objet de glisse équipé (Types/Ride.RideStats ; l'APPELANT vérifie que le joueur le possède). nil = aucun.
+function SnowmobileService.SetRideStats(player: Player, value: RideStats?)
+	stats[player] = if value ~= nil then SnowmobileRules.SanitizeStats(value) else nil
+	local session = sessions[player]
+	if session then
+		session.effect = SnowmobileRules.Effective(stats[player], racing[player] == true)
+		if not session.effect.passenger then
+			dropPassenger(session, "Driver", true)
+		end
+		publishModel(session)
+	end
+end
+
+-- Course chronométrée en cours pour ce joueur (futur RaceService) : égalité, et pas de motoneige pendant la course.
+function SnowmobileService.SetRacing(player: Player, value: boolean)
+	racing[player] = if value == true then true else nil
+	if value == true then
+		local rider = riders[player]
+		if rider and rider.role == "Driving" then
+			finish(player, "Race", true)
+		elseif rider then
+			leavePassenger(player, "Race", true)
+		end
+	end
+end
+
+local function roleOf(player: Player): RideState
+	local rider = riders[player]
+	return if rider then rider.role else ""
+end
+
+function SnowmobileService.GetDebugState(player: Player): { [string]: any }
+	local state: { [string]: any } = {
+		enabled = SnowmobileService.Enabled(player),
+		flag = Features.Snowmobile,
+		override = overrides[player] == true,
+		unlockLevel = Snowmobile.Unlock.Level,
+		unlockProvisional = Snowmobile.Unlock.Provisional,
+		level = ProgressService.GetLevel(player),
+		ready = player:GetAttribute(PATTR.SnowmobileReady) == true,
+		role = roleOf(player),
+		racing = racing[player] == true,
+		rideStats = stats[player],
+		lastRide = lastRides[player],
+		rejected = table.clone(rejected),
+	}
+	local session = sessions[player]
+	if session then
+		local drive = session.drive
+		state.speed = math.round(drive.speed * 10) / 10
+		state.maxSpeed = SnowmobileRules.MaxSpeed(session.effect)
+		state.effect = table.clone(session.effect)
+		state.position = drive.pos
+		state.traveled = math.round(drive.traveled)
+		state.maxStep = math.round(drive.maxStep * 100) / 100
+		state.maxStepAllowed = SnowmobileRules.MaxStepStuds()
+		state.lastStop = session.lastStop
+		state.passenger = if session.passenger then session.passenger.UserId else 0
+	end
+	return state
+end
+
+-- Studio seulement : drapeau et déblocage ignorés pour ce joueur (Play avant d'allumer Config/Features.Snowmobile).
+function SnowmobileService.SetDebugOverride(player: Player, on: boolean): boolean
+	if not IS_STUDIO then
+		return false
+	end
+	overrides[player] = if on == true then true else nil
+	publishReady(player)
+	return true
+end
+
+-- Studio seulement : envoie l'intention (gâchette, direction) par la VRAIE Remote toutes les ResendSeconds pendant
+-- `seconds` s, puis relâche.
+function SnowmobileService.DebugDrive(player: Player, throttle: unknown, steer: unknown, seconds: unknown): boolean
+	if not IS_STUDIO or typeof(seconds) ~= "number" or seconds ~= seconds or seconds <= 0 then
+		return false
+	end
+	if not SnowmobileRules.IsValidDrive(throttle, steer) then
+		return false
+	end
+	local stopAt = os.clock() + math.min(seconds, 120)
+	task.spawn(function()
+		while os.clock() < stopAt and sessions[player] ~= nil do
+			Net.DebugDispatch(Network.Names.SnowmobileDrive, player, throttle, steer)
+			task.wait(Snowmobile.ResendSeconds)
+		end
+		if sessions[player] ~= nil then
+			Net.DebugDispatch(Network.Names.SnowmobileDrive, player, 0, 0)
+		end
+	end)
+	return true
+end
+
+-- ===== Remotes =====
+
+local function validateNoArgs(...: unknown): boolean
+	return select("#", ...) == 0
+end
+
+local function onStart(player: Player)
+	local ok, refusal = SnowmobileService.StartRide(player)
+	if not ok then
+		count(refusal or "Invalid")
+	end
+	sendResult(player, { action = "SnowmobileStart", ok = ok, error = refusal })
+end
+
+local function onDrive(player: Player, throttle: unknown, steer: unknown)
+	local rider = riders[player]
+	local session = sessions[player]
+	if rider == nil or rider.role ~= "Driving" or session == nil then
+		count("DriveIgnored")
+		return
+	end
+	SnowmobileRules.Intent(session.drive, os.clock(), throttle :: number, steer :: number)
+end
+
+local function onExit(player: Player)
+	if not SnowmobileService.Exit(player, "Exit") then
+		sendResult(player, { action = "SnowmobileExit", ok = false, error = "Invalid" })
+	end
+end
+
+local function onBoard(player: Player, driverUserId: unknown)
+	local ok, refusal = SnowmobileService.Board(player, driverUserId :: number)
+	if not ok then
+		count(refusal or "Invalid")
+	end
+	sendResult(player, { action = "SnowmobileBoard", ok = ok, error = refusal })
+end
+
+-- ===== Cycle de vie =====
+
+local function watchPlayer(player: Player)
+	player:GetAttributeChangedSignal(LEVEL_ATTR):Connect(function()
+		publishReady(player)
+	end)
+	publishReady(player)
+end
+
+function SnowmobileService.Init()
+	GroomerService.SetStartGuard(function(player: Player): boolean
+		return riders[player] ~= nil
+	end)
+end
+
+function SnowmobileService.Start()
+	Net.OnServerEvent(Network.Names.SnowmobileStart, validateNoArgs, onStart)
+	Net.OnServerEvent(Network.Names.SnowmobileDrive, SnowmobileRules.IsValidDrive, onDrive)
+	Net.OnServerEvent(Network.Names.SnowmobileExit, validateNoArgs, onExit)
+	Net.OnServerEvent(Network.Names.SnowmobileBoard, SnowmobileRules.IsValidBoard, onBoard)
+	PlayerDataService.ProfileLoaded:Connect(function(player: Player)
+		publishReady(player)
+	end)
+	ValleyService.ValleyReleased:Connect(function(player: Player, _index: number)
+		if not finish(player, "Released", false) then
+			leavePassenger(player, "Released", false)
+		end
+	end)
+	Players.PlayerAdded:Connect(watchPlayer)
+	for _, player in Players:GetPlayers() do
+		watchPlayer(player)
+	end
+	Players.PlayerRemoving:Connect(function(player: Player)
+		if not finish(player, "Released", false) then
+			leavePassenger(player, "Released", false)
+		end
+		stats[player] = nil
+		racing[player] = nil
+		overrides[player] = nil
+		lastRides[player] = nil
+		for key in friends do
+			local low, high = string.match(key, "^(%-?%d+):(%-?%d+)$")
+			if low == tostring(player.UserId) or high == tostring(player.UserId) then
+				friends[key] = nil
+			end
+		end
+	end)
+	RunService.Heartbeat:Connect(onHeartbeat)
+end
+
+return SnowmobileService

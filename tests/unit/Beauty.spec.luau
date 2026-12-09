@@ -574,6 +574,12 @@ return function(test: TestKit.TestFn)
 				-- cadence et zones : serveur, aucun effet de jeu (Utilities/SnowballRules, Snowball.spec).
 				SnowballThrow = true,
 				SnowballBusy = true,
+				-- DEC-097 point 12 : motoneige du joueur (aucun argument, gâchette et direction -1..1, UserId du conducteur) ;
+				-- vitesse, position, pente : serveur, aucun effet sur l'argent ni l'XP (SnowmobileRules, Snowmobile.spec).
+				SnowmobileStart = true,
+				SnowmobileDrive = true,
+				SnowmobileExit = true,
+				SnowmobileBoard = true,
 			}
 			for name, spec in Network.Remotes do
 				if spec.direction ~= "ToClient" then

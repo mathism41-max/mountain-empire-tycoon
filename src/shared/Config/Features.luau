@@ -24,6 +24,15 @@
 --                  §16.5.6). Éteint : la Remote SnowballThrow est ignorée (refus "Disabled" compté), aucun trajet publié,
 --                  l'attribut Player SnowballsOn reste absent (le client ne propose pas le lancer). À allumer après :
 --                  textes et écran du réglage (ui-ux), relecture sécurité du QA, Play à 2 joueurs (critères §16.5.6).
+-- Lancement (2026-12-09, Studio Director) :
+--   Wildlife     : animaux sauvages animés de la planche 163 (Controllers/WildlifeController, client seulement, aucune
+--                  Remote ; emplacements Config/Wildlife). Éteint : aucun animal n'est posé. À allumer après un Play
+--                  (placement vu dans les 6 vallées, animations, coût nul loin des animaux).
+--   Snowmobile   : motoneige que le joueur conduit (DEC-097 points 12 et 14 ; Services/SnowmobileService,
+--                  Controllers/SnowmobileController). Éteint : les Remotes Snowmobile* répondent "Unavailable" et
+--                  l'attribut Player SnowmobileReady reste faux (le client ne propose rien). Déblocage PROVISOIRE
+--                  (Config/Snowmobile.Unlock). À allumer après : déblocage validé, textes et écran de conduite (ui-ux),
+--                  relecture sécurité du QA, Play à 2 joueurs (passager).
 
 export type FeaturesConfig = {
 	AlphaDomain: boolean,
@@ -34,6 +43,8 @@ export type FeaturesConfig = {
 	Leaderboards: boolean,
 	Races: boolean,
 	Snowballs: boolean,
+	Wildlife: boolean,
+	Snowmobile: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
@@ -45,6 +56,8 @@ local Features: FeaturesConfig = table.freeze({
 	Leaderboards = false,
 	Races = false,
 	Snowballs = false,
+	Wildlife = false,
+	Snowmobile = false,
 })
 
 return Features
