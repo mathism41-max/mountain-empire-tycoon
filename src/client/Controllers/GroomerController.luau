@@ -38,6 +38,14 @@
 --   GroomerController.SetThrottle(held: boolean)       -- bouton tactile « Avancer » maintenu (repli de BindUIButton)
 --   GroomerController.IsDriving(): boolean
 --   GroomerController.SetScreenAttached(attached)       -- UiController : UI/GroomerScreen chargé (il joue GroomDone)
+--   GroomerController.GetObstacles(): { Obstacle }       -- 2026-12-09 : emprises des dameuses vues (VisitorController)
+--   GroomerController.NoteNpc(yielded, inside)           -- 2026-12-09 : diagnostics des figurants (VisitorController)
+--
+-- - 2026-12-09 (mouvement continu, « téléportations », « pivote d'un seul coup », « on traverse les PNJ ») : la pose
+--   continue est décidée par le SERVEUR (GroomerService, GroomerRules « Mouvement continu ») ; ici, la direction tenue
+--   est renouvelée toutes les ResendSeconds (le serveur ne la garde que SteerHoldSeconds), la copie lissée mesure
+--   ses sauts (attributs LOCAUX GroomerClient* / GroomerNpc* du joueur, bilan « [Groomer] Bilan client » à la fin), et
+--   l'emprise de chaque dameuse est exposée pour que les figurants s'écartent (GroomerRules.YieldOffset).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -81,13 +89,16 @@ export type Status = {
 
 local ATTR = ClientContract.PlayerAttributes
 local BATTR = ClientContract.BuildingAttributes
+local GATTR = ClientContract.GroomerAttributes
 local VATTR = ClientContract.ValleyAttributes
 
 local GARAGE_KIND = "Groomer"
 local NEAR_GARAGE = 18 * World.StudsPerMeter -- studs : distance au devant du garage pour « Damer la piste »
 local NEAR_CHECK = 0.25 -- s entre deux mesures de proximité
 local LATERAL_STEP = 0.1 -- latéral arrondi (moins d'envois)
-local MIN_SEND = 0.1 -- s entre deux envois provoqués par un changement
+-- s entre deux envois provoqués par un changement (2026-12-09 : 0,15 au lieu de 0,1, pour rester sous le débit de la
+-- Remote, 8/s, même en bougeant le stick sans arrêt : une intention rejetée ne doit pas laisser une direction périmée).
+local MIN_SEND = 0.15
 local PENDING_TIMEOUT = 3
 local BLOCK_REASON = "Groomer"
 local HOLD_TO_DRIVE = 0.6 -- s (DEC-085) : R2 tenu au-delà puis relâché = conduite à la main, pas le régulateur
@@ -302,14 +313,17 @@ local function updateDrive()
 		local throttle, force = cruiseIntent(pressed, paused, now)
 		local changed = throttle ~= lastSent.throttle or math.abs(lateral - lastSent.lateral) > 1e-6
 		local stale = GroomerRules.CruiseNeedsResend(throttle, player:GetAttribute(ATTR.GroomerCruise) == true, elapsed)
-		if force or (changed and elapsed >= MIN_SEND) or stale then
+		-- 2026-12-09 : une direction tenue est renouvelée (le serveur ne la garde que SteerHoldSeconds).
+		local steering = lateral ~= 0 and elapsed >= GroomerRules.ResendSeconds
+		if force or (changed and elapsed >= MIN_SEND) or stale or steering then
 			sendDrive(throttle, lateral, now)
 		end
 		return
 	end
 	local throttle = pressed
 	local changed = throttle ~= lastSent.throttle or math.abs(lateral - lastSent.lateral) > 1e-6
-	if (changed and elapsed >= MIN_SEND) or (throttle and elapsed >= GroomerRules.ResendSeconds) then
+	local held = throttle or lateral ~= 0 -- 2026-12-09 : la direction tenue est renouvelée comme l'accélérateur
+	if (changed and elapsed >= MIN_SEND) or (held and elapsed >= GroomerRules.ResendSeconds) then
 		sendDrive(throttle, lateral, now)
 	end
 end
@@ -341,10 +355,34 @@ type Smoother = {
 	driver: Model?, -- personnage du conducteur caché
 	driverParts: { Instance }, -- ses pièces et décalques (re-cachés à chaque image)
 	driverConnection: RBXScriptConnection?,
+	-- 2026-12-09 : emprise de la machine dans le repère de son pivot (écart des figurants) et diagnostics de la copie.
+	halfWidth: number,
+	halfLength: number,
+	centerOffset: Vector3, -- centre de l'emprise dans le repère du pivot (Y ignoré)
+	diag: ClientDiag,
 }
+
+-- Diagnostics de la copie lissée (pour SA dameuse : attributs locaux du joueur et bilan de fin dans la sortie).
+type ClientDiag = { frames: number, snaps: number, jumpMax: number, yawMax: number }
+
+-- Obstacle exposé aux figurants (VisitorController) : repère à plat au centre de l'emprise (LookVector = avant).
+export type Obstacle = { cframe: CFrame, halfWidth: number, halfLength: number }
 
 local smoothers: { [Model]: Smoother } = {}
 local bound = false
+-- Figurants (VisitorController, NoteNpc) depuis le départ de SA dameuse : écartés, entrés dans une emprise (épisodes).
+local npcYields = 0
+local npcInside = 0
+local diagAt = 0
+local DIAG_SECONDS = 0.5
+-- Attributs LOCAUX du joueur (non répliqués, lisibles dans l'Explorer du client en Play).
+local CLIENT_DIAG = table.freeze({
+	Snaps = "GroomerClientSnaps", -- recalages de la copie lissée (au-delà de GroomerRules.SmoothSnap)
+	Jump = "GroomerClientJump", -- plus grand déplacement de côté de la copie en une image (studs)
+	Yaw = "GroomerClientYaw", -- plus grande vitesse de rotation de la copie (degrés/s)
+	Yields = "GroomerNpcYields", -- figurants écartés
+	Inside = "GroomerNpcInside", -- figurants entrés dans l'emprise de la dameuse (attendu : 0)
+})
 
 local function isHideable(instance: Instance): boolean
 	return instance:IsA("BasePart") or instance:IsA("Decal")
@@ -421,6 +459,33 @@ local function trackDriver(smoother: Smoother)
 	end)
 end
 
+-- Emprise des pièces de `model` dans le repère de son pivot : (demi-largeur X, demi-longueur Z, centre). Repli :
+-- greybox (GroomerRules.HalfWidth) si aucune pièce.
+local function measureExtent(model: Model): (number, number, Vector3)
+	local pivot = model:GetPivot()
+	local low = Vector3.one * math.huge
+	local high = -Vector3.one * math.huge
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			local cf = pivot:ToObjectSpace(d.CFrame)
+			local half = d.Size / 2
+			local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+			local extent = Vector3.new(
+				math.abs(r.X) * half.X + math.abs(u.X) * half.Y + math.abs(l.X) * half.Z,
+				math.abs(r.Y) * half.X + math.abs(u.Y) * half.Y + math.abs(l.Y) * half.Z,
+				math.abs(r.Z) * half.X + math.abs(u.Z) * half.Y + math.abs(l.Z) * half.Z
+			)
+			low = low:Min(cf.Position - extent)
+			high = high:Max(cf.Position + extent)
+		end
+	end
+	if low.X > high.X then
+		return GroomerRules.HalfWidth, 10, Vector3.zero
+	end
+	local center = (low + high) / 2
+	return (high.X - low.X) / 2, (high.Z - low.Z) / 2, Vector3.new(center.X, 0, center.Z)
+end
+
 -- Copie locale du modèle serveur (sans collision ni script), cache le modèle serveur. false si pas encore possible
 -- (modèle sans pièce : pas encore reçu).
 local function buildCopy(smoother: Smoother): boolean
@@ -435,6 +500,8 @@ local function buildCopy(smoother: Smoother): boolean
 	if not ok or copy == nil then
 		return false
 	end
+	-- Emprise de la machine seule (modèle serveur, avant les pièces du kit et la bande de stries posées sur la copie).
+	smoother.halfWidth, smoother.halfLength, smoother.centerOffset = measureExtent(source)
 	copy.Name = `Groomer_{smoother.ownerId}_Local`
 	for _, d in copy:GetDescendants() do
 		if d:IsA("BasePart") then
@@ -475,6 +542,79 @@ local function buildCopy(smoother: Smoother): boolean
 	return true
 end
 
+-- Avant à plat d'une pose (unitaire), nil si la dameuse regarde à la verticale.
+local function flatLook(pose: CFrame): Vector3?
+	local look = Vector3.new(pose.LookVector.X, 0, pose.LookVector.Z)
+	return if look.Magnitude > 1e-3 then look.Unit else nil
+end
+
+-- Une image de la copie lissée : déplacement de côté (studs), vitesse de rotation (°/s), recalage (au-delà de
+-- GroomerRules.SmoothSnap, la copie saute d'un coup sur la pose du serveur).
+local function measureCopy(diag: ClientDiag, previous: CFrame, pose: CFrame, target: CFrame, dt: number)
+	diag.frames += 1
+	if (previous.Position - target.Position).Magnitude > GroomerRules.SmoothSnap then
+		diag.snaps += 1
+	end
+	local before, after = flatLook(previous), flatLook(pose)
+	if before == nil or after == nil then
+		return
+	end
+	local right = Vector3.new(-after.Z, 0, after.X)
+	local delta = pose.Position - previous.Position
+	diag.jumpMax = math.max(diag.jumpMax, math.abs(delta:Dot(right)))
+	if dt > 0 then
+		local angle = math.acos(math.clamp(before:Dot(after), -1, 1))
+		diag.yawMax = math.max(diag.yawMax, math.deg(angle) / dt)
+	end
+end
+
+local function ownSmoother(): Smoother?
+	for _, smoother in smoothers do
+		if smoother.own then
+			return smoother
+		end
+	end
+	return nil
+end
+
+local function writeClientDiag(diag: ClientDiag)
+	player:SetAttribute(CLIENT_DIAG.Snaps, diag.snaps)
+	player:SetAttribute(CLIENT_DIAG.Jump, math.round(diag.jumpMax * 1000) / 1000)
+	player:SetAttribute(CLIENT_DIAG.Yaw, math.round(diag.yawMax * 10) / 10)
+	player:SetAttribute(CLIENT_DIAG.Yields, npcYields)
+	player:SetAttribute(CLIENT_DIAG.Inside, npcInside)
+end
+
+-- Attributs LOCAUX du joueur (toutes les DIAG_SECONDS pendant SON passage).
+local function publishClientDiag(now: number)
+	if now - diagAt < DIAG_SECONDS then
+		return
+	end
+	local own = ownSmoother()
+	if own == nil then
+		return
+	end
+	diagAt = now
+	writeClientDiag(own.diag)
+end
+
+-- Bilan de fin de SON passage dans la sortie du client (procédure de Play : 3 points du créateur).
+local function printOwnSummary(smoother: Smoother)
+	local diag = smoother.diag
+	local source = smoother.source
+	local function attr(name: string): string
+		local value = source:GetAttribute(name)
+		return if value == nil then "?" else tostring(value)
+	end
+	print(
+		`[Groomer] Bilan client : {diag.frames} images, {diag.snaps} recalage(s) de la copie, `
+			.. `saut de côté max {math.round(diag.jumpMax * 1000) / 1000} studs/image, `
+			.. `rotation max {math.round(diag.yawMax)}°/s ; figurants écartés {npcYields}, `
+			.. `figurants entrés dans la dameuse {npcInside} ; serveur : {attr(GATTR.DiagSnaps)} recalage(s), `
+			.. `saut max {attr(GATTR.DiagLateralJump)} studs/image, rotation max {attr(GATTR.DiagYawRate)}°/s`
+	)
+end
+
 local function poseStep(dt: number)
 	for source, smoother in smoothers do
 		local copy = smoother.copy
@@ -485,12 +625,18 @@ local function poseStep(dt: number)
 			copy = smoother.copy
 		end
 		if source.Parent ~= nil and copy then
-			local pose = GroomerRules.SmoothPose(smoother.pose, source:GetPivot(), dt)
+			local previous = smoother.pose
+			local target = source:GetPivot()
+			local pose = GroomerRules.SmoothPose(previous, target, dt)
 			smoother.pose = pose
 			copy:PivotTo(pose)
 			pcall(GroomerKitController.StepDriving, copy, source, dt)
+			if smoother.own and previous then
+				measureCopy(smoother.diag, previous, pose, target, dt)
+			end
 		end
 	end
+	publishClientDiag(os.clock())
 end
 
 local function hideStep()
@@ -525,6 +671,10 @@ local function removeSmoother(source: Model)
 		return
 	end
 	smoothers[source] = nil
+	if smoother.own and smoother.copy then
+		writeClientDiag(smoother.diag) -- dernières valeurs, gardées jusqu'au départ suivant
+		pcall(printOwnSummary, smoother)
+	end
 	releaseDriver(smoother)
 	for _, instance in smoother.hiddenSource do
 		setModifier(instance, 0)
@@ -560,9 +710,10 @@ local function addSmoother(instance: Instance)
 	if typeof(ownerId) ~= "number" then
 		return
 	end
+	local own = ownerId == player.UserId
 	smoothers[model] = {
 		source = model,
-		own = ownerId == player.UserId,
+		own = own,
 		ownerId = ownerId,
 		copy = nil,
 		focus = nil,
@@ -572,8 +723,50 @@ local function addSmoother(instance: Instance)
 		driver = nil,
 		driverParts = {},
 		driverConnection = nil,
+		halfWidth = GroomerRules.HalfWidth,
+		halfLength = 10,
+		centerOffset = Vector3.zero,
+		diag = { frames = 0, snaps = 0, jumpMax = 0, yawMax = 0 },
 	}
+	if own then
+		-- Diagnostics remis à zéro à chaque départ de SA dameuse.
+		npcYields, npcInside, diagAt = 0, 0, 0
+		writeClientDiag(smoothers[model].diag)
+	end
 	updateBindings()
+end
+
+-- ===== Figurants qui s'écartent (2026-12-09 ; VisitorController) =====
+
+-- Dameuses en route vues par ce client (la sienne et celles des autres) : repère à plat au centre de l'emprise,
+-- posé sur la copie lissée (ce que le joueur voit) ou, avant la copie, sur le modèle du serveur.
+function GroomerController.GetObstacles(): { Obstacle }
+	local list: { Obstacle } = {}
+	for source, smoother in smoothers do
+		if source.Parent ~= nil then
+			local pose = smoother.pose or source:GetPivot()
+			local look = flatLook(pose)
+			if look then
+				local center = pose:PointToWorldSpace(smoother.centerOffset)
+				table.insert(list, {
+					cframe = CFrame.lookAt(center, center + look),
+					halfWidth = smoother.halfWidth,
+					halfLength = smoother.halfLength,
+				})
+			end
+		end
+	end
+	return list
+end
+
+-- Un figurant commence à s'écarter (`yielded`) ou entre dans l'emprise d'une dameuse (`inside`) : diagnostics.
+function GroomerController.NoteNpc(yielded: boolean, inside: boolean)
+	if yielded then
+		npcYields += 1
+	end
+	if inside then
+		npcInside += 1
+	end
 end
 
 -- Fin de SON passage : sa copie disparaît même si le modèle serveur n'a pas encore quitté ce client.
