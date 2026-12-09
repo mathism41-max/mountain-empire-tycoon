@@ -215,12 +215,20 @@ return function(test: TestKit.TestFn)
 		imported["Signage/MET_Sign_Welcome_A_Look2"] = true
 		True(LookRules.ModelAvailable(sign, 2, has), "panneau d'accueil v2 (CounterService)")
 		True(not LookRules.ModelAvailable(sign, 3, has), "panneau v3 : lot à venir")
-		for _, id in { "Counter", "TBar", "Chair", "Bunting" } do
+		for _, id in { "Counter", "TBar", "Bunting" } do
 			True(
 				not LookRules.ModelAvailable(LookRules.Target(id) :: any, 2, everything :: any),
 				`{id} : pas encore branché`
 			)
 		end
+		-- DEC-099 : télésiège branché sur le kit du lot H (gare aval de chaque apparence).
+		local chair = LookRules.Target("Chair") :: any
+		True(not LookRules.ModelAvailable(chair, 2, has), "télésiège : kit absent")
+		imported["KitChair/MET_KitChair_StationBottom_A_Look2"] = true
+		True(LookRules.ModelAvailable(chair, 2, has), "télésiège v2 = _Look2")
+		True(not LookRules.ModelAvailable(chair, 3, has), "télésiège v3 absent")
+		imported["KitChair/MET_KitChair_StationBottom_A"] = true
+		True(LookRules.ModelAvailable(chair, 3, has), "télésiège v3 = kit réaliste")
 		-- Un genre à plusieurs genres d'objet : chacun doit avoir son modèle.
 		local deck = LookRules.Target("Deckchair") :: any
 		imported["Decor/MET_Decor_Deckchair_A"] = true

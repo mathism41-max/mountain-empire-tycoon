@@ -156,6 +156,18 @@ export type AppliedVariant = { objectId: number, variant: string }
 -- boussole et easter eggs (compass, eggs, notebook). Aucun n'écrit tant que Config/Features.Chests est éteint.
 export type KeyState = { week: number, summit: number, ice: number }
 export type CompassState = { week: number, bits: number }
+-- Schéma v19 : une ouverture de coffre gardée dans l'historique (docs/ui/OUVERTURE_COFFRE.md §12.9 ; recopié dans
+-- Types/Chest.HistoryEntry). Le nom affiché vient de l'identifiant côté client (UI/Strings) : rien de textuel n'est
+-- sauvegardé. serial : numéro du diamant (0 = en attente, mis à jour quand SerialService l'attribue).
+export type HistoryEntry = {
+	at: number, -- os.time() du serveur
+	kind: "Pine" | "Alpine" | "Summit" | "Glow",
+	item: string, -- identifiant du catalogue (objet gagné, ou objet secret si secret = true)
+	variant: "Normal" | "Frost" | "DiamondFrost",
+	serial: number,
+	duplicate: boolean,
+	secret: boolean,
+}
 export type CollectionData = {
 	owned: { [string]: boolean },
 	applied: { AppliedVariant },
@@ -174,6 +186,8 @@ export type CollectionData = {
 	compass: CompassState, -- boussole des sommets : semaine, 3 bits des coffres cachés pris
 	eggs: number, -- 5 easter eggs (bits)
 	notebook: number, -- carnet de nature : 6 animaux photographiés (bits)
+	-- Schéma v19 (DEC-097 point 28.2) : 20 dernières ouvertures de coffres, la plus ancienne d'abord (ChestService).
+	history: { HistoryEntry },
 }
 
 -- Découverte cachée (12 en alpha, positions fixes : Config du lot 6). Champ v8 `discoveries` : identifiant ->
@@ -348,6 +362,8 @@ export type EncodedCollection = {
 	bx: { number }?,
 	ee: number?,
 	cn: number?,
+	hi: string?, -- v19 : historique des coffres (CollectionSave.DecodeHistory)
+	n: number?, -- v19 : longueur de l'ordre figé du serveur qui a écrit (refus si plus long que le nôtre)
 }
 export type EncodedGuide = { f: number, b: number, v: number, l: number, p: number }
 export type EncodedSocial = { r: number, g: { [string]: number } }

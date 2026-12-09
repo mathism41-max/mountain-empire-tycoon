@@ -43,9 +43,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local DistantView = require(Shared:WaitForChild("Config"):WaitForChild("DistantView"))
 local DistantViewRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DistantViewRules"))
+local ImageGradeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("ImageGradeRules"))
 local SilhouetteRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SilhouetteRules"))
 local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
 
+local ImageGradeController = require(script.Parent:WaitForChild("ImageGradeController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 
 local MANUAL_ATTRIBUTE = "MET_ManualAtmosphere"
@@ -92,7 +94,8 @@ local function applyAtmosphere()
 	end
 	local quality = robloxQuality()
 	local level = DistantViewRules.AtmosphereLevel(SettingsController.Get(), quality)
-	local profile = DistantViewRules.Profile(level)
+	-- DEC-104 : filtre d'image choisi (moins de voile pour un rendu plus net ; « Actuel » : profil d'origine).
+	local profile = ImageGradeRules.GradeAtmosphere(DistantViewRules.Profile(level), ImageGradeController.Current())
 	atmosphere.Density = profile.Density
 	atmosphere.Offset = profile.Offset
 	atmosphere.Haze = profile.Haze
@@ -347,6 +350,9 @@ function DistantViewController.Init() end
 function DistantViewController.Start()
 	startMask()
 	SettingsController.Changed:Connect(function()
+		applyAtmosphere()
+	end)
+	ImageGradeController.Changed:Connect(function()
 		applyAtmosphere()
 	end)
 	pcall(function()

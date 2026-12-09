@@ -28,6 +28,8 @@
 --   Lina (ProgressEvent "GroomerLesson") : message, texte UI/Strings.Groomer.LinaChain (repli provisoire ici).
 -- - QA M2 (2026-12-09) : la copie lissée reçoit les pièces du kit de l'Art, la bande de stries et la gerbe
 --   (Controllers/GroomerKitController : AttachDriving à la création, StepDriving à chaque pose, Detach à la fin).
+-- - DEC-102 (2026-12-09) : dameuse réaliste (neige devant la lame, traces striées derrière la fraise, phares,
+--   gyrophares, moteur, bip de recul, Lina au volant) : Controllers/GroomerFxController, mêmes trois appels.
 --
 -- API (pour l'ui-ux : écran de conduite, bouton « Damer la piste », boutons tactiles) :
 --   GroomerController.StateChanged : Signal<()>       -- relire GetStatus() (état, avancement, accélérateur, proximité)
@@ -70,6 +72,7 @@ local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("F
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
 local DayCycleController = require(script.Parent:WaitForChild("DayCycleController"))
+local GroomerFxController = require(script.Parent:WaitForChild("GroomerFxController"))
 local GroomerKitController = require(script.Parent:WaitForChild("GroomerKitController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 
@@ -369,6 +372,7 @@ type ClientDiag = { frames: number, snaps: number, jumpMax: number, yawMax: numb
 export type Obstacle = { cframe: CFrame, halfWidth: number, halfLength: number }
 
 local smoothers: { [Model]: Smoother } = {}
+local fxWarned = false
 local bound = false
 -- Figurants (VisitorController, NoteNpc) depuis le départ de SA dameuse : écartés, entrés dans une emprise (épisodes).
 local npcYields = 0
@@ -533,6 +537,10 @@ local function buildCopy(smoother: Smoother): boolean
 	if not kitOk then
 		warn(`[Groomer] Kit de la dameuse : {kitErr}`)
 	end
+	local fxOk, fxErr = pcall(GroomerFxController.Attach, copy, source)
+	if not fxOk then
+		warn(`[Groomer] Effets de la dameuse : {fxErr}`)
+	end
 	if smoother.own then
 		local camera = Workspace.CurrentCamera
 		if camera and smoother.focus then
@@ -631,6 +639,11 @@ local function poseStep(dt: number)
 			smoother.pose = pose
 			copy:PivotTo(pose)
 			pcall(GroomerKitController.StepDriving, copy, source, dt)
+			local fxOk, fxErr = pcall(GroomerFxController.Step, copy, source, dt)
+			if not fxOk and not fxWarned then
+				fxWarned = true -- une seule fois par session de jeu (pas un avertissement par image)
+				warn(`[Groomer] Effets de la dameuse (image) : {fxErr}`)
+			end
 			if smoother.own and previous then
 				measureCopy(smoother.diag, previous, pose, target, dt)
 			end
@@ -686,6 +699,7 @@ local function removeSmoother(source: Model)
 	end
 	if smoother.copy then
 		pcall(GroomerKitController.Detach, smoother.copy)
+		pcall(GroomerFxController.Detach, smoother.copy)
 		smoother.copy:Destroy()
 	end
 	if smoother.own then
