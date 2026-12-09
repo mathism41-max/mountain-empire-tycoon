@@ -15,12 +15,15 @@
 --   Roblox). Tactile et souris : boutons.
 -- - Réglages : Réduire les mouvements (aucun défilement : chaque bande apparaît arrêtée sur son objet), Effets
 --   visuels, Confort, Cinématiques courtes et Ouverture rapide (plus court) ; sons et vibrations par UI/Feedback.
+-- - DEC-097 point 28 : « Ouvrir encore » sur le résumé (coffres déjà en réserve, jamais un achat) ; battement de cœur
+--   (deux coups) à l'ARRÊT de la bande du meilleur gain s'il est Épique ou mieux, coupé par le réglage Vibrations.
 --
 -- API :
 --   ChestStrips.Init(deps)
 --   ChestStrips.SetPool(pool)              -- { [rareté]: { "rbxassetid://…" } } : images des cartes de remplissage
 --   ChestStrips.Play(batch, callbacks?, options?)
 --   ChestStrips.Skip()                     -- va au résumé
+--   ChestStrips.Again()                    -- « Ouvrir encore » (résumé ; coffres en réserve seulement, DEC-097 pt 28)
 --   ChestStrips.Close()
 --   ChestStrips.IsOpen(): boolean
 
@@ -80,6 +83,10 @@ export type Callbacks = {
 	onEquip: ((index: number) -> ())?,
 	onBag: ((index: number, slot: number?) -> ())?,
 	onClosed: (() -> ())?,
+	-- DEC-097 point 28.1 : « Ouvrir encore » (même coffre, même nombre) si la réserve le permet. againCount() est relu
+	-- à l'affichage du résumé (réserve APRÈS cette ouverture) ; 0 ou absent : pas de bouton. Jamais un achat.
+	againCount: (() -> number)?,
+	onAgain: ((count: number) -> ())?,
 }
 
 export type Deps = {
@@ -149,6 +156,9 @@ local bestVariant: TextLabel
 local buttons: Frame
 local primaryButton: TextButton
 local laterButton: TextButton
+local againButton: TextButton
+local againN = 0 -- coffres que « Ouvrir encore » ouvrirait (0 : bouton caché)
+local heartIndex: number? = nil -- bande qui bat comme un cœur à son arrêt (DEC-097 point 28.3)
 
 local pool: { [string]: { string } } = {}
 local current: { batch: Batch, callbacks: Callbacks, options: ChestOpeningRules.Options }? = nil
@@ -454,6 +464,18 @@ local function buildSummary()
 	primaryButton.Activated:Connect(function()
 		ChestStrips.Primary()
 	end)
+	-- « Ouvrir encore » (DEC-097 point 28.1) : sous la grille, à gauche ; coffres déjà en réserve seulement.
+	againButton = RefonteKit.Button(summary, C.Again, CarnetKit.ButtonColors.Go, {
+		Name = "Again",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Size = UDim2.fromOffset(240, 50),
+		Visible = false,
+		ZIndex = 7,
+	})
+	CarnetKit.DressButton(againButton)
+	againButton.Activated:Connect(function()
+		ChestStrips.Again()
+	end)
 end
 
 local function build(playerGui: Instance)
@@ -740,7 +762,10 @@ local function stamp(index: number, quiet: boolean)
 		local plan = RarityRevealRules.Plan(item.rarity)
 		Feedback.PlayTone("ChestStop", 0.5, 1)
 		Feedback.PlayTone(plan.sound, plan.soundVolume * 0.55, plan.soundPitch)
-		if plan.rank >= 3 then
+		if index == heartIndex then
+			-- Battement de cœur à l'arrêt de la bande du meilleur gain (jamais pendant le défilement).
+			Feedback.PlayPulses(ChestOpeningRules.Heartbeat, 1)
+		elseif plan.rank >= 3 then
 			Feedback.PlayPulses({ plan.haptic[1] }, 0.6)
 		end
 	end
@@ -855,9 +880,25 @@ local function showSummary()
 	local rows = math.max(1, math.ceil(others / 3))
 	local gridH = rows * GRID_CELL.Y + (rows - 1) * 10
 	grid.Size = UDim2.fromOffset(3 * GRID_CELL.X + 20, gridH)
-	local height = math.max(64 + gridH + 40, 56 + BEST_SIZE.Y + 100)
+	-- « Ouvrir encore » : réserve relue maintenant (après cette ouverture), même nombre au plus.
+	local readStock = entry.callbacks.againCount
+	local stock = 0
+	if readStock and entry.callbacks.onAgain then
+		local ok, value = pcall(readStock)
+		stock = if ok and typeof(value) == "number" then value else 0
+	end
+	againN = ChestOpeningRules.AgainCount(#results, stock)
+	local againH = if againN > 0 then 62 else 0
+	local height = math.max(64 + gridH + 40 + againH, 56 + BEST_SIZE.Y + 100)
 	summary.Size = UDim2.fromOffset(3 * GRID_CELL.X + 20 + 40 + BEST_SIZE.X, height)
 	collectionNote.Position = UDim2.fromOffset(0, 64 + gridH + 8)
+	againButton.Visible = againN > 0
+	againButton.Position = UDim2.fromOffset((3 * GRID_CELL.X + 20) / 2, 64 + gridH + 48)
+	againButton.Text = if againN > 1 then Strings.Fill(C.AgainCount, { n = againN }) else C.Again
+	-- Manette : gauche depuis les boutons de la carte = « Ouvrir encore » ; droite = retour.
+	laterButton.NextSelectionLeft = if againN > 0 then againButton else nil
+	primaryButton.NextSelectionLeft = if againN > 0 then againButton else nil
+	againButton.NextSelectionRight = laterButton
 	summaryTitle.Text = `{C.SummaryTitle} · {Strings.Fill(C.SummaryCount, { n = #results })}`
 	-- Meilleur gain : carte en grand.
 	local plan = RarityRevealRules.Plan(best.rarity, {
@@ -1100,6 +1141,8 @@ function ChestStrips.Play(batch: Batch, callbacks: Callbacks?, options: ChestOpe
 	bestIndex = 0
 	primaryAction = nil
 	engraveText = nil
+	againN = 0
+	heartIndex = ChestOpeningRules.HeartbeatIndex(results :: any)
 	summary.Visible = false
 	veilGui.Enabled = true
 	gui.Enabled = true
@@ -1206,12 +1249,31 @@ function ChestStrips.Primary()
 	end
 end
 
+-- « Ouvrir encore » (DEC-097 point 28.1) : ferme le résumé, puis demande le même coffre et le même nombre (borné par
+-- la réserve). Le rappel du Lead repasse par les mêmes contrôles que le menu (UI/ChestPicker.Request).
+function ChestStrips.Again()
+	local entry = current
+	local n = againN
+	if entry == nil or not inSummary or n <= 0 or os.clock() - summaryShownAt < PRIMARY_GUARD then
+		return
+	end
+	local callback = entry.callbacks.onAgain
+	if callback == nil then
+		return
+	end
+	Feedback.Play("UiConfirm")
+	ChestStrips.Close()
+	task.spawn(callback, n)
+end
+
 function ChestStrips.Close()
 	local entry = current
 	if entry == nil then
 		return
 	end
 	current = nil
+	againN = 0
+	heartIndex = nil
 	timing = nil
 	inSummary = false
 	primaryAction = nil

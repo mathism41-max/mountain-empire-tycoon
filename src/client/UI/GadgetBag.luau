@@ -82,7 +82,7 @@ export type Deps = {
 	input: any?, -- InputController : GetDevice(), DeviceChanged
 	getUiScalePreference: (() -> number)?,
 	uiScaleChanged: any?,
-	isHidden: (() -> boolean)?, -- fenêtre, cinématique, construction, dameuse, HUD caché
+	isHidden: (() -> boolean)?, -- fenêtre, cinématique, construction, dameuse, motoneige, HUD caché
 	toast: ((text: string) -> ())?, -- ligne d'explication (UI/RefonteHud.Toast)
 	snowball: any?, -- Controllers/SnowballController : Throw(), IsAvailable()
 }
@@ -677,6 +677,11 @@ function GadgetBag.SetInHand(slot: number?)
 end
 
 function GadgetBag.SetModifierHeld(value: boolean)
+	-- Relecture QA m11 : sac caché (balade en motoneige, dameuse, fenêtre…) = touches inactives. L2 y sert à freiner :
+	-- il ne déplie pas le sac, et le relâcher remet l'état à zéro.
+	if value and hidden() then
+		value = false
+	end
 	if held == value then
 		return
 	end
@@ -1040,7 +1045,11 @@ function GadgetBag.Init(dependencies: Deps)
 	if s then
 		s.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(GadgetBag.Refresh)
 	end
-	GuiService:GetPropertyChangedSignal("ReducedMotionEnabled"):Connect(GadgetBag.Refresh)
+	-- Relecture QA m10 (2026-12-09) : propriété lue sous pcall partout ailleurs (API non vérifiée) ; sans elle, une
+	-- erreur ici arrêterait Refonte.Init au milieu.
+	pcall(function()
+		GuiService:GetPropertyChangedSignal("ReducedMotionEnabled"):Connect(GadgetBag.Refresh)
+	end)
 	-- Relecture légère (état « caché », recharges) seulement quand le sac ou le lancer est allumé.
 	task.spawn(function()
 		while true do

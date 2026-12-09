@@ -23,7 +23,7 @@ Sources : DEC-097 points 17 à 23, `RARITY_REVEAL.md`, `SAC_ET_REVELATION.md`, E
 - **Plaque** au-dessus du coffre (papier bordé de cuir, en studs, rétrécit avec la distance) : compteur de garantie (§7).
 - **Passer** : Croix, Rond, Espace, bouton « Passer » (tactile, souris) dès 0,35 s : le couvercle s'ouvre tout de suite.
 - **Caméra** : seulement si elle est libre (mode Custom) ; coupe franche si « Réduire les mouvements ».
-- **Jamais** pendant une course, une cinématique, la construction, la dameuse ou une fenêtre ouverte ; ni en l'air ou lancé à plus de 24 studs/s. Le lot attend, un message l'explique une fois (« Pas pendant une course : ton coffre t'attend. »), puis il s'ouvre dès que c'est libre.
+- **Jamais** pendant une course, une cinématique, la construction, la dameuse, une balade en motoneige ou une fenêtre ouverte ; ni en l'air ou lancé à plus de 24 studs/s. Le lot attend, un message l'explique une fois (« Pas pendant une course : ton coffre t'attend. »), puis il s'ouvre dès que c'est libre.
 
 ## 3. Montée de la lumière : exemple
 Coffre du sommet (Commun à Divine), résultat Mythique : la lumière peut partir de Mythique (30 %), Légendaire (40 %), Épique (20 %) ou Rare (10 %), puis monter d'un cran à chaque tranche de 30 à 90 % du tremblement. Un Commun d'un coffre en pin : une seule couleur.
@@ -100,9 +100,9 @@ Arrivée du coffre (toc feutré), montée de la lumière (ding), couvercle (bois
 ## 11. Veille (genre « coffres à ouvrir ») : ajouts proposés, classés (aucune copie)
 Observé dans les jeux à coffres et à cartes (Roblox et consoles) : suspense avant l'ouverture, bandes ou cartes qui défilent, bouton pour aller vite, résumé des gains, compteur de garantie visible, chances consultables.
 1. **Fait** : passer à tout moment, résumé trié, compteur de garantie, chances affichées, ouverture rapide.
-2. **Proposé, petit** : « Ouvrir encore » sur le résumé (même coffre, même nombre) si la réserve le permet (une pression au lieu de trois). À valider : ne doit pas pousser à acheter, donc seulement pour des coffres **déjà en réserve**.
-3. **Proposé, moyen** : historique des 20 dernières ouvertures dans la Collection (lecture seule), utile aussi pour la confiance dans les chances.
-4. **Proposé, moyen** : vibration « battement de cœur » sur la dernière bande quand elle porte le meilleur gain du lot (ressenti PS5 ; vérifier que ce n'est pas un faux « presque gagné » : elle ne joue qu'à l'arrêt).
+2. **Fait (DEC-097 point 28.1, généré)** : « Ouvrir encore » sur le résumé, sous la grille à gauche (« Ouvrir encore 5 »), même coffre, même nombre, borné par la réserve **relue au résumé** (`ChestPicker.Stock`) ; réserve vide : pas de bouton, jamais d'achat. Une pression (Croix sur le bouton ; manette : gauche depuis les boutons de la carte). Même chemin et mêmes blocages que « Ouvrir » du menu (`ChestPicker.Request`). Ouverture multiple seulement (le résumé n'existe qu'à partir de 2 coffres).
+3. **Fait (point 28.2, généré)** : historique des 20 dernières ouvertures (`UI/ChestHistory`), lecture seule : objet, rareté en mot + losanges, ❄ / ◆, coffre, « il y a 3 h ». Ouvert depuis « Mes coffres » (Triangle, clic, toucher), qu'il remplace à l'écran ; Rond revient au menu. La Collection l'ouvrira par `ChestHistory.Open()` quand elle existera. Données : §12 point 9.
+4. **Fait (point 28.3, généré)** : battement de cœur (deux coups, 0,55 puis 0,85) à **l'arrêt** de la bande qui porte le meilleur gain du lot, s'il est Épique ou mieux (ou secret) ; jamais pendant le défilement, rien si on passe ; coupé par le réglage Vibrations (`UI/Feedback`).
 5. **Plus tard** : vue 3D de l'objet gagné dans la carte (ViewportFrame), quand les modèles de l'Art seront prêts.
 
 ## 12. Branchements à faire par le Lead (rien n'est écrit hors de `src/client/UI`)
@@ -114,6 +114,11 @@ Observé dans les jeux à coffres et à cartes (Roblox et consoles) : suspense a
 6. **Réglage** : champ `chests.fastOpen` (booléen, défaut `false`) dans `Utilities/SettingsRules` (nouveau format), puis `ChestOpening.SetPreferences({ fast = …, short = cinematics == Courtes })` au chargement et à chaque changement.
 7. **Facultatif** : `lockControls(on)` dans les dépendances de `ChestOpening` (Refonte) pour geler les déplacements pendant la scène ; `ChestOpening.SetPool({ [rareté] = { "rbxassetid://…" } })` pour des images sur les cartes de remplissage.
 8. **Tests** : `ChestOpening.spec` ajouté à `EXPECTED_SPECS` (`tests/unit/RunAll.luau`).
+9. **Historique (DEC-097 point 28.2), contrat demandé au Lead** :
+   - profil : champ `chestHistory`, liste circulaire de **20** entrées au plus (la plus ancienne sort), écrite par le serveur à chaque ouverture, dans l'ordre des coffres du lot ; migration : liste vide ;
+   - entrée : `{ at: number (os.time() du serveur), kind: ChestKind, rarity: string, name: string, icon: string?, variant: "Frost" | "DiamondFrost"?, serial: number?, secret: boolean?, duplicate: boolean? }` (type `ChestOpeningRules.HistoryEntry` ; à recopier dans `Types/Chest` par le Lead) ; objet secret : le serveur envoie le nom que le joueur a le droit de voir ;
+   - client : `ChestHistory.SetData(liste)` au chargement et après chaque ouverture (même Remote que `ChestPicker.SetData`, ou un champ `history` dans ses données). Aucune intention envoyée par cet écran.
+10. **« Ouvrir encore »** : rien à brancher de plus que `ChestPicker.SetHandler` et `ChestPicker.SetData` (réserve à jour avant l'affichage du résumé : le serveur décompte la réserve avant d'envoyer les résultats).
 
 ## 13. Contrôles en Play (Studio Director)
 1. Barre de commande (client) : `local O = require(game.Players.LocalPlayer.PlayerScripts.Client.UI.ChestOpening) ; O.Play({ kind = "Summit", results = { { rarity = "Mythic", name = "Essai" } }, pityCounters = { 3, 18 } })` : coffre devant le personnage, caméra, lumière qui monte, plaque « Mythique ou mieux garanti dans 22 coffres », révélation.

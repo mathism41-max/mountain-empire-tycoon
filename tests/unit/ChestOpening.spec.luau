@@ -442,7 +442,9 @@ return function(test: TestKit.TestFn)
 		Equal(Rules.BlockReason({ noCharacter = true }), "NoCharacter")
 		Equal(Rules.BlockReason({ airborne = true }), "Moving")
 		Equal(Rules.BlockReason({ speed = Rules.MovingSpeed + 1 }), "Moving")
-		for _, reason in { "Race", "Cinematic", "Build", "Groomer", "Window", "NoCharacter", "Moving" } do
+		Equal(Rules.BlockReason({ snowmobile = true }), "Snowmobile", "pas en motoneige (DEC-097 point 27)")
+		Equal(Rules.BlockReason({ snowmobile = true, window = true }), "Snowmobile")
+		for _, reason in { "Race", "Cinematic", "Build", "Groomer", "Snowmobile", "Window", "NoCharacter", "Moving" } do
 			local text = Strings.Chest.Blocked[reason]
 			True(typeof(text) == "string" and (utf8.len(text) :: number) <= 60, `message {reason}`)
 		end
@@ -474,5 +476,85 @@ return function(test: TestKit.TestFn)
 			True(typeof(Sounds[key]) == "string" and Sounds[key] ~= "", `son {key} relié`)
 		end
 		True(typeof(Sounds[Rules.FrostPlan(2).breakSound]) == "string", "son de l'éclatement")
+	end)
+
+	-- DEC-097 point 28 (ui-ux, 2026-12-09).
+	test("Ouvrir encore : coffres déjà en réserve seulement, même nombre au plus", function()
+		local Rules = clientModule("ChestOpeningRules")
+		local Strings = clientModule("Strings")
+		if Rules == nil or Strings == nil then
+			return
+		end
+		Equal(Rules.AgainCount(5, 12), 5, "même nombre")
+		Equal(Rules.AgainCount(5, 3), 3, "borné par la réserve")
+		Equal(Rules.AgainCount(10, 40), 10)
+		Equal(Rules.AgainCount(25, 40), Rules.MaxBatch, "jamais plus de 10")
+		Equal(Rules.AgainCount(5, 0), 0, "réserve vide : pas de bouton (jamais d'achat)")
+		Equal(Rules.AgainCount(5, -2), 0)
+		Equal(Rules.AgainCount(0 / 0, 4), 0)
+		Equal(Rules.AgainCount(nil, 4), 0)
+		Equal(Rules.AgainCount(3, 0 / 0), 0)
+		True((utf8.len(Strings.Chest.Again) :: number) <= 18, "bouton Ouvrir encore")
+		True((utf8.len(Strings.Fill(Strings.Chest.AgainCount, { n = 10 })) :: number) <= 18, "Ouvrir encore 10")
+		True(typeof(Strings.Chest.Blocked.Snowmobile) == "string", "raison motoneige")
+	end)
+
+	test("battement de cœur : à l'arrêt de la bande du meilleur gain, Épique ou mieux", function()
+		local Rules = clientModule("ChestOpeningRules")
+		if Rules == nil then
+			return
+		end
+		Nil(Rules.HeartbeatIndex({ { rarity = "Epic" } }), "un seul coffre : la révélation, pas de bande")
+		Nil(Rules.HeartbeatIndex({ { rarity = "Common" }, { rarity = "Rare" } }), "meilleur gain Rare : rien")
+		Equal(Rules.HeartbeatIndex({ { rarity = "Common" }, { rarity = "Epic" }, { rarity = "Rare" } }), 2)
+		Equal(
+			Rules.HeartbeatIndex({ { rarity = "Legendary" }, { rarity = "Mythic" }, { rarity = "Legendary" } }),
+			2,
+			"le meilleur, pas le dernier"
+		)
+		Equal(Rules.HeartbeatIndex({ { rarity = "Common" }, { rarity = "Common", secret = true } }), 2, "objet secret")
+		True(#Rules.Heartbeat == 2, "deux coups")
+		for _, pulse in Rules.Heartbeat do
+			True(pulse.intensity > 0 and pulse.intensity <= 1 and pulse.ms > 0, "impulsion valide")
+		end
+	end)
+
+	test("historique : 20 dernières ouvertures, la plus récente d'abord, entrées invalides ignorées", function()
+		local Rules = clientModule("ChestOpeningRules")
+		local Strings = clientModule("Strings")
+		if Rules == nil or Strings == nil then
+			return
+		end
+		local raw = {}
+		for i = 1, 25 do
+			table.insert(raw, { at = 1000 + i, kind = "Pine", rarity = "Common", name = `Objet {i}` })
+		end
+		table.insert(raw, { at = 0 / 0, kind = "Pine", rarity = "Common", name = "NaN" })
+		table.insert(raw, { at = 5000, kind = "Pine", rarity = "Rare" }) -- sans nom
+		table.insert(raw, "pas une table")
+		local list = Rules.History(raw)
+		Equal(#list, Rules.HistoryMax, "20 au plus")
+		Equal(list[1].name, "Objet 25", "la plus récente d'abord")
+		Equal(list[20].name, "Objet 6")
+		Equal(#Rules.History(nil), 0)
+		local key, n = Rules.HistoryWhen(30)
+		Equal(key, "Now")
+		key, n = Rules.HistoryWhen(125)
+		Equal(key, "Minutes")
+		Equal(n, 2)
+		key, n = Rules.HistoryWhen(3 * 3600 + 5)
+		Equal(key, "Hours")
+		Equal(n, 3)
+		key, n = Rules.HistoryWhen(2 * 86400)
+		Equal(key, "Days")
+		Equal(n, 2)
+		key = Rules.HistoryWhen(-40) -- horloge du client en avance
+		Equal(key, "Now")
+		for _, k in { "Now", "Minutes", "Hours", "Days" } do
+			True(typeof(Strings.Chest.HistoryWhen[k]) == "string", `âge {k}`)
+		end
+		for _, device in { "Gamepad", "KeyboardMouse", "Touch" } do
+			True(typeof(Strings.Chest.HistoryHint[device]) == "string", `aide de l'historique ({device})`)
+		end
 	end)
 end

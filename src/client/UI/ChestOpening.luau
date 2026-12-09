@@ -71,6 +71,9 @@ export type Deps = {
 	isBuilding: (() -> boolean)?,
 	lockControls: ((on: boolean) -> ())?, -- Lead : geler les déplacements pendant la scène (facultatif)
 	toast: ((text: string) -> ())?,
+	-- DEC-097 point 28.1 (UI/Refonte -> UI/ChestPicker) : réserve d'un genre de coffre, et demande d'ouverture.
+	againCount: ((kind: string) -> number)?,
+	onAgain: ((kind: string, count: number) -> ())?,
 }
 
 type Entry = { batch: Batch, callbacks: Callbacks }
@@ -90,6 +93,7 @@ type Scene = {
 -- Attributs du joueur (Types/ClientContract) lus pour les blocages.
 local ATTR_RACE = "RaceTrack" -- string : piste de la descente en cours, "" sinon
 local ATTR_GROOMER = "GroomerState" -- string : "" à pied
+local ATTR_SNOWMOBILE = "SnowmobileState" -- string : "" à pied (ClientContract.PlayerAttributes.SnowmobileState)
 local SINK = 3.2 -- studs : le coffre sort de la neige
 local DISTANCE = 7 -- studs devant le personnage
 local LID_ANGLE = math.rad(105)
@@ -163,11 +167,13 @@ function ChestOpening.BlockReason(ignoreWindows: boolean?): string?
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	local race = if p then p:GetAttribute(ATTR_RACE) else nil
 	local groomer = if p then p:GetAttribute(ATTR_GROOMER) else nil
+	local ride = if p then p:GetAttribute(ATTR_SNOWMOBILE) else nil
 	return ChestOpeningRules.BlockReason({
 		cinematic = call(deps.isCinematic),
 		racing = typeof(race) == "string" and race ~= "",
 		building = call(deps.isBuilding),
 		groomer = typeof(groomer) == "string" and groomer ~= "",
+		snowmobile = typeof(ride) == "string" and ride ~= "",
 		window = ignoreWindows ~= true
 			and (call(deps.isBusy) or RarityReveal.IsOpen() or ChestStrips.IsOpen() or current ~= nil),
 		noCharacter = root == nil or not root:IsA("BasePart"),
@@ -625,6 +631,8 @@ local function handoff(entry: Entry, o: ChestOpeningRules.Options)
 		})
 	else
 		local spec = chestSpec(entry.batch.kind)
+		local kindOf = entry.batch.kind
+		local againCount, onAgain = deps.againCount, deps.onAgain
 		ChestStrips.Play({
 			kind = entry.batch.kind,
 			odds = if spec then spec.odds else nil,
@@ -636,6 +644,21 @@ local function handoff(entry: Entry, o: ChestOpeningRules.Options)
 			onClosed = function()
 				finish(entry)
 			end,
+			-- DEC-097 point 28.1 : « Ouvrir encore », même coffre (réserve relue au résumé, UI/ChestPicker).
+			againCount = if againCount and kindOf
+				then function(): number
+					local ok, value = pcall(againCount, kindOf)
+					return if ok and typeof(value) == "number" then value else 0
+				end
+				else nil,
+			onAgain = if onAgain and kindOf
+				then function(count: number)
+					local ok, err = pcall(onAgain, kindOf, count)
+					if not ok then
+						warn(`[ChestOpening] Ouvrir encore : {err}`)
+					end
+				end
+				else nil,
 		}, o)
 	end
 end

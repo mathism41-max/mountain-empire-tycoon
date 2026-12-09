@@ -16,6 +16,9 @@
 --                                    --   diamond = 0.001?, secretOneIn = { [genre]: n }? }
 --   ChestPicker.SetHandler(fn)       -- fn(kind, count) : envoie l'intention d'ouvrir (Lead)
 --   ChestPicker.Open() / Close() / IsOpen()
+--   ChestPicker.Stock(kind): number / Request(kind, count): boolean -- « Ouvrir encore » (DEC-097 point 28.1)
+-- DEC-097 point 28.2 : bouton « Dernières ouvertures » (Triangle, clic, toucher) -> UI/ChestHistory, qui remplace le
+-- menu à l'écran ; Rond dans l'historique revient au menu.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -29,6 +32,7 @@ local EconomyShop = require(Shared:WaitForChild("Config"):WaitForChild("EconomyS
 
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
+local ChestHistory = require(script.Parent:WaitForChild("ChestHistory"))
 local ChestOpening = require(script.Parent:WaitForChild("ChestOpening"))
 local ChestOpeningRules = require(script.Parent:WaitForChild("ChestOpeningRules"))
 local Components = require(script.Parent:WaitForChild("Components"))
@@ -81,6 +85,20 @@ local rows: { Row } = {}
 local counts: { [string]: number } = {}
 local focused: string? = nil
 local inputConnection: RBXScriptConnection? = nil
+local historyButton: TextButton
+local historyBadge: RefonteKit.KeyBadge
+
+-- Dernières ouvertures (DEC-097 point 28.2) : l'historique remplace le menu à l'écran (une fenêtre à la fois) ; Rond
+-- y revient au menu.
+local function openHistory()
+	if not built or not window.isOpen() then
+		return
+	end
+	window.close()
+	ChestHistory.Open(function()
+		ChestPicker.Open()
+	end)
+end
 
 local function stockOf(kind: string): number
 	local d = data
@@ -325,6 +343,7 @@ local function build(playerGui: Instance)
 				inputConnection = nil
 			end
 		end,
+		onAlt = openHistory, -- Triangle : dernières ouvertures
 	})
 	CarnetKit.DressWindow(window)
 	window.title.Text = C.PickerTitle
@@ -356,10 +375,31 @@ local function build(playerGui: Instance)
 		Name = "Odds",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, 0, 0, 16),
-		Size = UDim2.new(0, 280, 1, -64),
+		Size = UDim2.new(0, 280, 1, -124),
 		ZIndex = 23,
 	}, body) :: Frame
 	CarnetKit.Cartouche(odds, K.Leather, K.PaperLight)
+	-- DEC-097 point 28.2 : « Dernières ouvertures » (Triangle ; clic, toucher). Non sélectionnable : la croix reste
+	-- dans la liste des coffres.
+	historyButton = RefonteKit.Button(body, C.History, CarnetKit.ButtonColors.Go, {
+		Name = "History",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, 0, 1, -38),
+		Size = UDim2.fromOffset(280, 50),
+		Selectable = false,
+		ZIndex = 24,
+	})
+	CarnetKit.DressButton(historyButton)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 44) }, historyButton)
+	historyBadge = RefonteKit.KeyBadge(historyButton, Enum.KeyCode.ButtonY, nil, {
+		Name = "Key",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, -38, 0.5, 0),
+		Size = UDim2.fromOffset(32, 32),
+		ZIndex = 25,
+	})
+	CarnetKit.DressKeyBadge(historyBadge)
+	historyButton.Activated:Connect(openHistory)
 	oddsTitle = Components.label(odds, {
 		Name = "Title",
 		Position = UDim2.fromOffset(10, 6),
@@ -421,6 +461,11 @@ function ChestPicker.Init(dependencies: Deps)
 		return
 	end
 	build(player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui"))
+	ChestHistory.Init({
+		input = dependencies.input,
+		getUiScalePreference = dependencies.getUiScalePreference,
+		uiScaleChanged = dependencies.uiScaleChanged,
+	})
 end
 
 function ChestPicker.SetData(value: any)
@@ -435,6 +480,33 @@ end
 
 function ChestPicker.SetHandler(fn: (kind: string, count: number) -> ())
 	handler = fn
+end
+
+-- Réserve d'un genre de coffre (dernières données du serveur, SetData) ; 0 si inconnue.
+function ChestPicker.Stock(kind: string): number
+	return stockOf(kind)
+end
+
+-- « Ouvrir encore » (DEC-097 point 28.1, UI/ChestStrips) : même intention que le bouton « Ouvrir » du menu, sans
+-- ouvrir le menu. Coffres DÉJÀ en réserve seulement (borné par la réserve et par 10) ; mêmes blocages (course,
+-- cinématique, construction, dameuse, motoneige, en mouvement), la raison s'écrit sinon. true si l'intention part.
+function ChestPicker.Request(kind: string, count: number): boolean
+	local send = handler
+	local n = ChestOpeningRules.AgainCount(count, stockOf(kind))
+	if send == nil or n <= 0 then
+		return false
+	end
+	local reason = ChestOpening.BlockReason(true)
+	if reason then
+		Feedback.Play("UiBack")
+		local toast = deps.toast
+		if toast then
+			pcall(toast, ChestOpening.BlockText(reason))
+		end
+		return false
+	end
+	task.spawn(send, kind, n)
+	return true
 end
 
 -- Ouvre le menu (rien tant que le serveur n'a pas fourni les réserves : SetData).
@@ -473,6 +545,7 @@ function ChestPicker.Open()
 		row.button.NextSelectionDown = if rows[index + 1] then rows[index + 1].button else nil
 	end
 	hint.Text = (C.PickerHint :: any)[RefonteKit.Device(deps.input)] or ""
+	historyBadge.set(RefonteKit.Device(deps.input))
 	gui.Enabled = true
 	window.open(if rows[1] then rows[1].button else nil)
 	if inputConnection == nil then
