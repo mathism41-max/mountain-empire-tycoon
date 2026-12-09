@@ -1,6 +1,6 @@
 # Bible narrative — « L'héritage de la montagne »
 
-Propriétaire : narrative-designer · Dernière mise à jour : 2026-12-09 · Statut : **v1.4 (généré ; catalogues des quêtes et des visiteurs légendaires, §8 et §16)** · v1.3 (généré ; v1.2 + chapitres 2 à 7 écrits pour la V1, `docs/narrative/CHAPITRE_02_*` à `CHAPITRE_07_*` et `CHAPITRES_02_07_RESUME.md`)**
+Propriétaire : narrative-designer · Dernière mise à jour : 2026-12-09 · Statut : **v1.5 (généré ; skis d'Émile au chapitre 2, nom de la 8e rareté « Aurore », §8, §12 bis et §16)** · v1.4 (généré ; catalogues des quêtes et des visiteurs légendaires) · v1.3 (généré ; v1.2 + chapitres 2 à 7 écrits pour la V1, `docs/narrative/CHAPITRE_02_*` à `CHAPITRE_07_*` et `CHAPITRES_02_07_RESUME.md`)**
 **Ce qui prime (v1.2)** : pour l'ouverture (8 s, DEC-043 ; le prologue n'est plus joué au lancement, il est rangé au journal), le carnet d'Émile, Léa et le découpage du chapitre 1, `docs/narrative/CINEMATIQUE_OUVERTURE_V2.md` **v2.2** l'emporte sur les §6.3, §10.1 (ligne 1) et §10.2 ci-dessous.
 Cadre : décision **D13** (`docs/Audit_2026-12-06.md`, sections « Histoire et missions », « Cinématiques », « Décisions du créateur » ; `docs/Decisions.md` DEC-028), **D12** (DEC-015), **D11** (DEC-012, DEC-014), DEC-020 (satisfaction), DEC-027 (phase 3), **DEC-029** (alpha : télésiège dans le 2e couloir), **DEC-030** (vestiges), **DEC-031** (questions du chapitre 1), GDD **v1.4 §11** (vestiges, trouvailles d'Émile). **D13 prime sur DEC-016** : la vallée du joueur démarre avec les vestiges de la station d'Émile.
 Détail du chapitre 1 (tutoriel), des deux premières cinématiques, des demandes aux autres agents et des questions ouvertes : `docs/narrative/CHAPITRE_01_HERITAGE.md`.
@@ -87,7 +87,7 @@ Le journal de quêtes affiche ces questions en tête, cochées une à une quand 
 - *Ce qu'il sait* : tout, ou presque. Il allume la Lueur depuis trente ans et garde le secret par promesse [Audit]. **Il allume la Lueur pour guider l'héritier d'Émile**, comme il l'a promis à Émile [DEC-031] (vérité complète au §12).
 - *Ce qu'il cache* : qu'il allume la Lueur (révélé au chapitre 8) ; pourquoi Émile a fermé (chapitre 9). **Faux suspect** [Audit] : il a l'air de cacher quelque chose de mal, alors qu'il tient une promesse.
 - *Façon de parler* : phrases courtes, chaleureuses, un peu bourrues ; « Hum. » quand une question le gêne, puis il change de sujet. Il appelle le joueur par son nom. Il ne ment jamais : il esquive (« Au village, certains disent que c'est la lune sur la glace »).
-- *Tics et indices visuels* : une **vieille lanterne** qu'il a toujours avec lui ; il part « faire sa ronde » le soir ; il n'est jamais là quand la Lueur s'allume ; il **encourage** le joueur à regarder la montagne la nuit, puis se rattrape (jamais l'inverse : il veut que l'héritier voie la Lueur).
+- *Tics et indices visuels* : une **vieille lanterne** qu'il a toujours avec lui ; il a farté **les skis d'Émile** chaque hiver « au cas où » et les offre au joueur à la fin du chapitre 2 [v1.5] ; il part « faire sa ronde » le soir ; il n'est jamais là quand la Lueur s'allume ; il **encourage** le joueur à regarder la montagne la nuit, puis se rattrape (jamais l'inverse : il veut que l'héritier voie la Lueur).
 - *Apparence suggérée* : soixante-dix ans, moustache blanche, gros manteau de laine, bonnet, lanterne.
 - *Exclamations sonores* : « Hum ! », « Ho là ! », petit rire bref.
 
@@ -212,6 +212,7 @@ Le journal de quêtes affiche ces questions en tête, cochées une à une quand 
 - Secrets d'exploration qui complètent le musée de la station.
 
 **[v1.4]** Catalogues : quêtes quotidiennes et hebdomadaires dans `docs/narrative/QUETES_V2.md` ; visiteurs légendaires (« clients VIP ») dans `docs/narrative/CLIENTS_VIP_V2.md`.
+**[v1.5]** Objectifs et récompenses chiffrés par l'économie (`docs/design/ECONOMIE_BOUTIQUE_V2.md` §4 et §6) ; quêtes du jour sans argent **[DEC-090]**. Skis du joueur : scène « Les skis d'Émile » à la fin de la mission 2.3 (`docs/narrative/SCENE_CH02_SKIS_D_EMILE.md`) **[DEC-071 point 3, DEC-089 point 3, DEC-090]**.
 
 **[Ajout] Fiche type d'une mission** (format suivi dans `docs/narrative/`)
 - Identifiant (`Ch01.M1`…), titre, durée visée (5 à 15 min).
@@ -326,6 +327,17 @@ Tout texte, dialogue, image, nom d'objet, clé de texte visible ou description d
 | **Les traces de motoneige du chapitre 5 viennent de chez Darmont** [v1.3] | **6** (mission secrète 6.S) | Traces sans couleur ni logo ; bourdonnement lointain | Un logo, une couleur de marque, un nom de clé `Darmont…` au chapitre 5 |
 | **Pourquoi Marcel allume la Lueur : pour guider l'héritier d'Émile**, comme il l'a promis à Émile la nuit de la fermeture **[DEC-031 point 5]**. **[Interprétation]** Pendant trente ans, il l'a allumée certaines nuits d'hiver, fidèlement, « pour que le chemin reste allumé le jour où ton petit-enfant viendra » ; le premier soir de l'héritier, il l'allume pour lui. Revers (sert les chapitres 5 et 9) : une lumière qui guide l'héritier peut aussi guider d'autres chercheurs, d'où « Ne laisse personne l'atteindre avant toi » | **8** | La lettre « Suis la Lueur bleue » (Émile savait qu'elle brillerait encore) ; la Lueur brille le tout premier soir de l'héritier ; Émile (cinématique 2) : « Quand la Lueur brille, quelqu'un te montre le chemin » ; Marcel pousse le joueur à regarder la montagne | Dire que la Lueur est allumée **pour le joueur** par quelqu'un de nommé ; un nom d'objet ou de clé qui le dit |
 
+### 12 bis. Noms du jeu hors de l'histoire (boutique, coffres, visiteurs) [v1.5]
+
+Les noms visibles de la boutique et des coffres ne doivent ni dévoiler un secret ni se confondre avec un personnage.
+
+| Nom | Où | Statut | Règle |
+|---|---|---|---|
+| **Aurore** (8e rareté, la plus haute ; « coffre aurore ») | Coffres (`docs/design/ECONOMIE_BOUTIQUE_V2.md` §2.1, id `Aurora`) | **[DEC-090]** validé par le créateur | Remplace « Lueur bleue » (Gemini) : **jamais « Lueur » ni « Lueur bleue » pour une rareté, un coffre ou un objet** (secret des chapitres 8 à 10). Couleur de la rareté : **rose et or de l'aube**, jamais le bleu de la Lueur (#6FD0FF et voisins). Simple écho, sans lien d'histoire, avec le chapitre 8 « La nuit des aurores » [Audit] ; aucun objet « Aurore » ne montre le sommet ni une grotte |
+| Les 7 autres raretés (Basique, Commun, Rare, Épique, Légendaire, Mythique, Céleste) | Coffres | économie | Aucun mot de l'histoire |
+| Visiteuse V11 | `CLIENTS_VIP_V2.md` | [Ajout] | Renommée **Solène** Delaroche (et non plus « Aurore »), pour qu'un enfant ne confonde pas la championne et la rareté |
+| Skis | Catégorie « skis » des coffres | [Ajout] | « Les skis d'Émile » sont l'apparence de base, jamais vendue ; les apparences de coffre en sont des variantes, à la même vitesse |
+
 ---
 
 ## 13. Qui fait quoi
@@ -373,6 +385,7 @@ Q1 à Q6 tranchées par DEC-031 (intégrées en v1.1). Restent Q7 à Q10, plus Q
 **v1.3** : 5 nouvelles questions (Q-A à Q-E : chapitre 7 sans nouvelle vallée en V1 ; sommet et grand chalet avant les chapitres 9 et 10 ; règles du rival ; code des couleurs et « six pierres », qui ferme Q9 ; place des cinématiques, qui ferme Q7) et 14 contradictions signalées : `docs/narrative/CHAPITRES_02_07_RESUME.md` §5 et §6. Propositions pour Q10 (noms), Q11 (durées) et Q12 (titre) dans le même document, §6.
 
 ## 16. Journal des changements
+- **v1.5 (2026-12-09)** : quêtes v1.1 (palier P4, QJ24 et QH14 en Moyenne, QJ15 école ouverte, récompenses de l'économie, quêtes du jour sans argent [DEC-090]) ; visiteurs v1.1 (fréquence, récompenses, chiffres des demandes, souvenirs exclusifs, V11 renommée Solène) ; scène « Les skis d'Émile » (fin de 2.3, `SCENE_CH02_SKIS_D_EMILE.md`) ; §4.2 Marcel (skis fartés « au cas où ») ; §12 bis : noms hors histoire, 8e rareté « Aurore » [DEC-090].
 - **v1.4 (2026-12-09)** : §8 complété par deux catalogues (MàJ 2) : `docs/narrative/QUETES_V2.md` (27 quêtes quotidiennes données par Léa, 15 hebdomadaires données par Marcel, format QueteService) et `docs/narrative/CLIENTS_VIP_V2.md` (15 visiteurs légendaires, Album des légendes ; l'inspecteur « Marcel » de Gemini devient Odile Ferrand). Récompenses et mécanique à fixer par game-economy-designer / Lead.
 - **v1.3 (2026-12-08)** : chapitres 2 à 7 écrits, alignés sur le contenu de la V1 (`CHAPITRE_02_PREMIERS_CLIENTS.md`, `CHAPITRE_03_VIEILLE_REMONTEE.md`, `CHAPITRE_04_GUIDE_DES_NEIGES.md`, `CHAPITRE_05_LEGENDE_DU_SOMMET.md`, `CHAPITRE_06_RIVAL.md`, `CHAPITRE_07_NOUVELLE_VALLEE.md`, résumé `CHAPITRES_02_07_RESUME.md`). §6.2 : cinématiques des chapitres 4 à 6 et question du chapitre 4 revues ; §6.3 : ouverture du chapitre 3 précisée, ouverture en chaîne des chapitres 4 à 7 ; §7 : code des couleurs écrit, 2e morceau au vieux télésiège ; §4.2 : noms proposés (Q10), montre du père Darmont, Lina et Marmotte ; §10.1 : n° 5 au début du chapitre 6, n° 6 en V1, 3 scènes courtes sans voix ; §12 : traces de motoneige ; §15 : questions Q-A à Q-E.
 - **v1.0** : bible et chapitre 1 (D13).

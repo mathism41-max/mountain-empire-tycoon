@@ -1,6 +1,8 @@
 # Clients VIP : les visiteurs légendaires (V2)
 
-Propriétaire : narrative-designer · Relecteurs : game-economy-designer (fréquence, dépenses, récompenses), lead-luau-developer (arrivée, demandes, Album, sauvegarde), ui-ux (bulle, fiche, Album), art-blender-artist (tenues) · 2026-12-09 · Statut : **généré** (document seulement ; rien n'est codé ni vérifié en jeu)
+Propriétaire : narrative-designer · Relecteurs : game-economy-designer (fréquence, dépenses, récompenses), lead-luau-developer (arrivée, demandes, Album, sauvegarde), ui-ux (bulle, fiche, Album), art-blender-artist (tenues) · 2026-12-09 · Statut : **v1.1, généré** (document seulement ; rien n'est codé ni vérifié en jeu)
+
+**v1.1 (2026-12-09)** : fréquence, durée, dépense, récompenses et chiffres des demandes repris de `docs/design/ECONOMIE_BOUTIQUE_V2.md` §6 ; V08 attend l'école **ouverte** ; V11 renommée (Solène Delaroche) pour ne pas se confondre avec la rareté « Aurore » (DEC-090) ; souvenirs exclusifs proposés (§3 bis).
 
 Remplace `CLIENTS_VIP_V2.md` que Gemini devait livrer (« Encore manquants », `docs/gemini/RELECTURE_V2.md`). La liste d'origine de Gemini (15 VIP, dont « Inspecteur Marcel Sécurité ») n'est pas dans le dépôt : ce casting est **neuf**, écrit à partir de l'audit (idée n° 1 « Visiteurs légendaires » : quatre raretés, conditions, « Album des légendes » ; exemples : une championne de descente, un moniteur de légende, une famille princière fictive, un photographe de montagne) et des demandes de la relecture Gemini (renommer l'inspecteur « Marcel », relier les demandes « Fixations » et « Perche » aux vrais bâtiments).
 
@@ -12,11 +14,11 @@ Cadre : D11 (un VIP est **un client** : il dépense dans la station, rien ne tom
 
 **[Audit]** Des visiteurs rares, inventés pour le jeu, qui viennent seulement dans les stations qui leur plaisent ; quatre raretés (Remarquable, Rare, Épique, Légendaire) ; une fois venus, ils entrent dans l'**Album des légendes** ; ils dépensent plus que les autres et font monter la réputation.
 
-**[Ajout] Déroulé d'une visite** (narratif ; mécanique et valeurs à fixer par game-economy-designer / Lead) :
+**[Ajout] Déroulé d'une visite** (narratif ; mécanique et valeurs : économie §6, ci-dessous) :
 1. **Arrivée** : le visiteur descend du chemin du village (ou du petit train quand la gare existe), une petite **étoile dorée** flotte au-dessus de sa tête (bulle d'émotion de l'audit, idée n° 4). Une ligne s'affiche 4 s : « {Nom} est arrivé·e dans ta station ! » ; sa fiche entre dans l'Album (audit : « une fois venu »).
 2. **Demande** : quand le joueur s'approche ({interagir}), une boîte de dialogue de 2 lignes, puis la demande s'inscrit en une ligne dans la carte d'objectif (même place que l'objectif du moment, sans en ajouter une deuxième).
-3. **Pendant la visite** (durée à fixer) : le visiteur skie, boit un chocolat, se promène ; le serveur vérifie sa demande.
-4. **Départ** : demande exaucée → réplique de merci, **tampon doré** sur sa page de l'Album, quête `VipSatisfied` (QUETES_V2) ; demande pas exaucée → réplique gentille « une autre fois », il dépense comme un bon client et **reviendra**. Jamais de colère, jamais de perte d'argent, jamais de note qui baisse.
+3. **Pendant la visite** (**5 min**) : le visiteur skie, boit un chocolat, se promène ; le serveur vérifie sa demande. Il **dépense comme 5 clients** (recette `Customer`, revenu normal, pas une prime).
+4. **Départ** : demande exaucée → réplique de merci, **tampon doré** sur sa page de l'Album, quête `VipSatisfied` (QUETES_V2) ; **la 1re fois seulement**, prime + coffre + souvenir exclusif (§2 bis) ; les fois suivantes, le plaisir de le revoir et la quête, sans prime. Demande pas exaucée → réplique gentille « une autre fois », il a dépensé comme un bon client et **reviendra**. Jamais de colère, jamais de perte d'argent, jamais de note qui baisse.
 
 **Règles d'écriture** : un visiteur parle au joueur avec chaleur, jamais pour le juger ; une seule demande par visite ; demande toujours **réalisable pendant la visite** avec ce que le joueur possède déjà (le serveur ne fait venir un visiteur que si sa demande est possible) ; rien sur les secrets de l'histoire (pas de Lueur expliquée, pas de « grotte », pas de Darmont).
 
@@ -29,17 +31,28 @@ Cadre : D11 (un VIP est **un client** : il dépense dans la station, rien ne tom
 | Rareté | Première venue possible | Moment (joueur central) | Visiteurs |
 |---|---|---|---|
 | **Remarquable** | village ouvert (1 000e client) | ≈ 40 min | V01 à V06 |
-| **Rare** | 1re note du Guide des Neiges, ou école posée (V08) | ≈ 1 h à 1 h 30 | V07 à V10 |
+| **Rare** | 1re note du Guide des Neiges, ou école ouverte (V08) | ≈ 1 h 30 | V07 à V10 |
 | **Épique** | hôtel fini (3 flocons, 6 000e client) | ≈ 2 h 42 | V11 à V13 |
 | **Légendaire** | hôtel niv. 2 (V14) ; grand chalet fini (V15) | ≈ 5 h 40 à 7 h 30 ; ≈ 6 h 08 | V14, V15 |
 
-Souhaits narratifs pour la mécanique (à valider par Lead / économie) : un seul visiteur légendaire à la fois dans la vallée ; jamais pendant une cinématique ni pendant les 25 premières minutes ; un visiteur pas encore rencontré passe avant un visiteur déjà venu (l'Album se remplit) ; la **suite VIP du grand chalet** (GRAND_CHALET §5.1) accueille l'un des visiteurs déjà rencontrés, pour le plaisir de le revoir.
+**Fréquence (économie §6, reprise des souhaits narratifs)** : à partir du **1 000e client**, une visite toutes les **25 ± 5 min de station ouverte** ; **un seul** visiteur légendaire à la fois dans la vallée ; jamais pendant une cinématique ni pendant les 25 premières minutes ; un visiteur pas encore rencontré passe avant un visiteur déjà venu (l'Album se remplit). La **suite VIP du grand chalet** (GRAND_CHALET §5.1) accueille l'un des visiteurs déjà rencontrés, pour le plaisir de le revoir.
+
+### 2 bis. Récompenses (économie §6 ; 1re demande exaucée de chaque visiteur seulement)
+
+| Rareté | Prime (minutes du revenu de référence) | Coffre | Plus |
+|---|---|---|---|
+| Remarquable | 1 min | coffre en pin | souvenir exclusif (§3 bis) |
+| Rare | 1 min | coffre alpin | souvenir exclusif |
+| Épique | 1,5 min | coffre du sommet | souvenir exclusif |
+| Légendaire | 2 min | coffre aurore | souvenir exclusif |
+
+**Réputation** : **aucun effet chiffré au lancement** (choix de l'économie : la note du Guide ne doit pas dépendre d'un hasard de visite). L'audit dit pourtant qu'ils « font monter la réputation » : **écart signalé au créateur** (question 6).
 
 ---
 
 ## 3. Fiches
 
-Format : **Qui** · **Vient si** (condition d'arrivée) · **Demande** (ce que le serveur vérifie) · **Répliques** (2 lignes au plus par boîte) · **Album** (une ligne) · **Allure** (pour l'Art, sans marque) · **Exclamation** (texte, en attendant un son). Mécanique, durée de visite et récompense : **à fixer par game-economy-designer / Lead** pour toutes les fiches.
+Format : **Qui** · **Vient si** (condition d'arrivée) · **Demande** (ce que le serveur vérifie) · **Répliques** (2 lignes au plus par boîte) · **Album** (une ligne) · **Allure** (pour l'Art, sans marque) · **Exclamation** (texte, en attendant un son). Mécanique, durée et récompense : §1 et §2 bis. Chiffres {n} : économie §6 (faisables en moins de 60 % de la visite, profil le plus lent).
 
 ### Remarquables
 
@@ -68,7 +81,7 @@ Format : **Qui** · **Vient si** (condition d'arrivée) · **Demande** (ce que l
 **V03 — Odile Ferrand, contrôleuse des remontées** *(remplace l'« Inspecteur Marcel Sécurité » de Gemini : Marcel est le gardien de l'histoire)*
 - **Qui** : elle visite les remontées de toute la vallée, casque vissé sur la tête, toujours souriante.
 - **Vient si** : village ouvert (le téléski existe depuis le Réveil).
-- **Demande « Perche »** : « Pas plus de {n} skieurs dans la file du téléski » pendant 2 minutes de suite (longueur de file lue par le serveur ; {n} à fixer).
+- **Demande « Perche »** : « Pas plus de {n} skieurs dans la file du téléski » pendant 2 minutes de suite (longueur de file lue par le serveur) ; **{n} = 6** (temps attendu à mesurer en Play).
 - **Arrivée** : « Bonjour ! Odile, contrôleuse des remontées. » / « Ton téléski, je l'aime bien. Voyons s'il tient le rythme ! »
 - **Merci** : « Perches à l'heure, skieurs contents. » / « Je dirai partout que ta remontée tourne rond ! »
 - **Une autre fois** : « Un peu de monde aujourd'hui. Je repasserai ! »
@@ -79,7 +92,7 @@ Format : **Qui** · **Vient si** (condition d'arrivée) · **Demande** (ce que l
 **V04 — Marius Calès, ancien réparateur de fixations**
 - **Qui** : il a réparé des milliers de skis dans sa petite boutique de la ville ; il ne peut pas s'empêcher de vérifier les fixations des autres.
 - **Vient si** : village ouvert (la location existe depuis le Réveil).
-- **Demande « Fixations »** : « Loue {n} paires de skis pendant ma visite » (`RentalServed` pendant la visite ; {n} à fixer).
+- **Demande « Fixations »** : « Loue {n} paires de skis pendant ma visite » (`RentalServed` pendant la visite) ; **{n} = 35** (≈ 1,9 min).
 - **Arrivée** : « Clic, clac ! Tu entends ? Le bruit d'une bonne fixation. » / « Montre-moi ta location, je jette un œil. »
 - **Merci** : « Toutes bien réglées. Ta location, c'est du sérieux. » / « Je suis le plus heureux des réparateurs ! »
 - **Une autre fois** : « Pas assez de skis à vérifier aujourd'hui. Dommage ! »
@@ -90,7 +103,7 @@ Format : **Qui** · **Vient si** (condition d'arrivée) · **Demande** (ce que l
 **V05 — Bastien Roux, cuisinier de la ville**
 - **Qui** : un cuisinier gourmand qui fait le tour des villages de montagne pour goûter leurs spécialités.
 - **Vient si** : village ouvert et au moins un commerce de bouche au village (café ou restaurant).
-- **Demande** : « Fais vivre le village : {n} clients pendant ma visite » (`VillageSale` pendant la visite).
+- **Demande** : « Fais vivre le village : {n} clients pendant ma visite » (`VillageSale` pendant la visite) ; **{n} = 20** (≈ 2,1 min).
 - **Arrivée** : « Ça sent la crêpe et le feu de bois ici ! » / « Je goûte tout. Ton village est prêt ? »
 - **Merci** : « Un village qui vit, c'est le meilleur des plats. » / « Bravo, chef ! »
 - **Une autre fois** : « Le village dort encore un peu. Je reviendrai affamé ! »
@@ -101,7 +114,7 @@ Format : **Qui** · **Vient si** (condition d'arrivée) · **Demande** (ce que l
 **V06 — Rosalie Pelote, tricoteuse de bonnets**
 - **Qui** : une dame aux aiguilles toujours en mouvement, qui tricote un bonnet pour chaque station qu'elle aime.
 - **Vient si** : village ouvert.
-- **Demande** : « Pose {n} décorations pendant ma visite » (`DecorPlaced`, mêmes garde-fous que QUETES_V2 : gardées 2 min).
+- **Demande** : « Pose {n} décorations pendant ma visite » (`DecorPlaced`, mêmes garde-fous que QUETES_V2 : gardées 2 min) ; **{n} = 2**, à poser dans les 3 premières minutes de la visite (la carte d'objectif le dit : « Pose 2 décorations (vite, avant 3 min) »).
 - **Arrivée** : « Bonjour, mon petit ! Je tricote un bonnet pour chaque jolie station. » / « Il manque juste un peu de couleur… »
 - **Merci** : « Voilà, c'est douillet comme une maille. » / « Ton bonnet sera rouge et blanc, comme tes pistes ! »
 - **Une autre fois** : « Je garde mes aiguilles prêtes. À bientôt ! »
@@ -125,8 +138,8 @@ Format : **Qui** · **Vient si** (condition d'arrivée) · **Demande** (ce que l
 
 **V08 — Madame Sidonie Lamarre et sa classe de neige**
 - **Qui** : une maîtresse d'école qui amène toute sa classe pour une semaine au ski.
-- **Vient si** : école de ski, étape 1 posée.
-- **Demande** : « Accueille mes {n} élèves à l'école de ski » (`SchoolPupil` pendant la visite).
+- **Vient si** : école de ski **ouverte** (étape 3 posée), comme la quête QJ15.
+- **Demande** : « Accueille mes {n} élèves à l'école de ski » (`SchoolPupil` pendant la visite) ; **{n} = 12** (≈ 2,7 min).
 - **Arrivée** : « Bonjour ! Les enfants, on dit bonjour ! » / « Ils n'ont jamais skié. Ton école peut les accueillir ? »
 - **Merci** : « Ils ont tous fait leur premier chasse-neige ! » / « Ils parlent déjà de revenir. »
 - **Une autre fois** : « Le tapis est un peu plein aujourd'hui. On revient vite ! »
@@ -159,14 +172,14 @@ Format : **Qui** · **Vient si** (condition d'arrivée) · **Demande** (ce que l
 
 ### Épiques
 
-**V11 — Aurore Delaroche, championne de descente** *(exemple de l'audit)*
+**V11 — Solène Delaroche, championne de descente** *(exemple de l'audit ; s'appelait « Aurore » en v1.0, renommée pour ne pas se confondre avec la rareté « Aurore », DEC-090)*
 - **Qui** : une championne de descente qui s'entraîne dans les stations les mieux préparées.
 - **Vient si** : hôtel fini.
 - **Demande** : « Une piste du haut, damée au top » : une piste rouge ou noire du haut (étape pistes U3) avec la neige à 95 ou plus pendant la visite ; **avant U3** : la plus longue piste du joueur à 95 ou plus.
 - **Arrivée** : « Salut ! On m'a dit que ta neige était rapide. » / « Je vérifie ça tout de suite. »
 - **Merci** : « Une neige pareille, c'est rare. » / « Je reviendrai m'entraîner ici, c'est sûr ! »
 - **Une autre fois** : « La piste n'est pas encore prête. Je t'attends ! »
-- **Album** : « Aurore Delaroche : sa meilleure descente de l'hiver, sur ta piste. »
+- **Album** : « Solène Delaroche : sa meilleure descente de l'hiver, sur ta piste. »
 - **Allure** : combinaison de course unie bleu nuit, casque blanc, dossard sans nom de marque.
 - **Exclamation** : « C'est parti ! »
 
@@ -217,11 +230,35 @@ Format : **Qui** · **Vient si** (condition d'arrivée) · **Demande** (ce que l
 - **Exclamation** : le souffle du brûleur, « Bonjour d'en haut ! »
 - **Secret** : elle regarde la station depuis le belvédère, **jamais** vers la Lueur ni vers un lieu caché.
 
+## 3 bis. Souvenirs exclusifs [Ajout, proposition]
+
+Donnés une seule fois, à la 1re demande exaucée (économie §2.1 : hors coffres et hors boutique, hors des 55 objets). **Aucun effet de jeu** : ils s'exposent dans l'Album (et plus tard au musée de la station). S'ils se posent dans la station, ce sont des **variantes d'un objet gratuit** qui en gardent exactement la beauté (DEC-087). Forme et catégorie : Art et économie.
+
+| Visiteur | Souvenir | Forme proposée |
+|---|---|---|
+| V01 | Le dessin de Lou, Sacha et Noé : « la bête des neiges » (un très gros lapin) | cadre (Album) |
+| V02 | La page du carnet de Nina : ta station à l'aquarelle | cadre (Album) |
+| V03 | L'insigne d'Odile « Remontée qui tourne rond » (émail, sans logo) | Album |
+| V04 | Le petit tournevis de Marius | Album |
+| V05 | La recette de crêpe de Bastien, tachée de beurre | Album |
+| V06 | Le bonnet rouge et blanc tricoté pour ta station | tenue (variante d'un bonnet gratuit) |
+| V07 | La photo de ta station la nuit, par Capucine | cadre (Album) |
+| V08 | Le dessin de la classe : « Notre semaine au ski » | cadre (Album) |
+| V09 | La partition « La valse des Sapins-Blancs » | Album |
+| V10 | Le dossard n° 2 de Rémi (« Émile avait toujours le 1 ») | Album |
+| V11 | Le dossard signé de Solène | Album |
+| V12 | La bouillotte de la docteure Saugeais | Album |
+| V13 | La carte magique du Grand Gustave (elle change de couleur) | Album |
+| V14 | Le petit drapeau au bouquetin argenté de Hautebise | drapeau (variante d'un drapeau gratuit) |
+| V15 | La maquette de la montgolfière de Mira | Album |
+
+Aucun souvenir ne montre Émile (son visage est gardé pour les flash-backs, bible §4.2) ni un lieu secret. Le sifflet est déjà un souvenir d'Émile (liste des trouvailles, `CHAPITRES_02_07_RESUME.md` §3) : Odile donne donc un insigne.
+
 ---
 
 ## 4. Textes et clés (pour l'ui-ux)
 
-Par visiteur : `Strings.Vip.<Id>.Name`, `.Title` (ex. « contrôleuse des remontées »), `.Arrive` (liste de 2 lignes), `.Ask` (ligne de la carte d'objectif, `{n}` possible), `.Thanks` (2 lignes), `.NotToday` (1 ligne), `.Album` (1 ligne), `.Shout` (exclamation). Communs :
+Par visiteur : `Strings.Vip.<Id>.Name`, `.Title` (ex. « contrôleuse des remontées »), `.Arrive` (liste de 2 lignes), `.Ask` (ligne de la carte d'objectif, `{n}` possible), `.Thanks` (2 lignes), `.NotToday` (1 ligne), `.Album` (1 ligne), `.Souvenir` (nom du souvenir, §3 bis), `.Shout` (exclamation). Communs :
 
 | Clé | Texte |
 |---|---|
@@ -231,6 +268,8 @@ Par visiteur : `Strings.Vip.<Id>.Name`, `.Title` (ex. « contrôleuse des remont
 | `Vip.Album.Unknown` | ??? (pas encore venu) |
 | `Vip.Album.Stamp` | Demande exaucée |
 | `Vip.Leaving` | {nom} s'en va. |
+| `Vip.FirstReward` | Première visite exaucée : {prime}, {coffre} et un souvenir ! |
+| `Vip.Souvenir` | Souvenir de {nom} : {souvenir} |
 
 Identifiants neutres `V01` à `V15` (rien ne trahit l'histoire). Écriture inclusive limitée aux seuls textes qui visent le joueur (« venu·e »), comme la bible §1 ; l'ui-ux peut préférer une tournure neutre (« Merci d'être là ! »).
 
@@ -238,7 +277,7 @@ Identifiants neutres `V01` à `V15` (rien ne trahit l'histoire). Écriture inclu
 
 ## 5. Demandes aux autres agents
 
-- **game-economy-designer / lead-luau-developer** : mécanique (fréquence, durée de visite, dépense et réputation, plafond avec la Fête et les autres bonus), récompenses, **à fixer** ; **{n}** des demandes V03, V04, V05, V06, V08 ; vérifier que chaque demande est faisable dans la durée retenue.
+- **game-economy-designer** : fait (§6 de `ECONOMIE_BOUTIQUE_V2.md`, repris ici). Reste : mesurer en Play V03 ({n} = 6 pendant 2 min) et confirmer V06 (2 décorations dans les 3 premières minutes).
 - **lead-luau-developer** : condition d'arrivée et demande lues côté serveur (grandeurs existantes : `Lights`, `Night`, `Party`, `MaxSnow`, compteurs de QUETES_V2 ; à ajouter : longueur de file du téléski, départs fâchés de la file du guichet, zones « place du village », « hôtel », « belvédère ») ; Album des légendes dans la sauvegarde existante (15 bits « venu » + 15 bits « exaucé », DEC-065) ; un seul visiteur à la fois ; l'hôte de la suite VIP du grand chalet tiré parmi les visiteurs déjà venus.
 - **ui-ux** : étoile dorée au-dessus du visiteur, fiche de demande, page d'Album avec tampon doré, clés du §4.
 - **art-blender-artist** : 15 tenues d'après les « Allure », vêtements du catalogue Roblox gratuits de préférence (DEC-073, DEC-079), **aucun logo ni nom de marque** (DEC-050) ; accessoires : carnet, sifflet, tournevis, appareil photo, trépied, cape, montgolfière (V15, question 4).
@@ -252,3 +291,4 @@ Identifiants neutres `V01` à `V15` (rien ne trahit l'histoire). Écriture inclu
 3. **Rémi Godille a connu Émile jeune : d'accord ?** Recommandation : oui ; il parle seulement de ski et de souvenirs heureux, jamais des secrets, ce qui donne de la chaleur sans rien dévoiler.
 4. **La montgolfière de Mira (V15) ?** Recommandation : oui, mais après les autres modèles (gros objet, à mesurer sur PS5) ; en attendant, Mira arrive à pied par le sentier du sommet, avec les mêmes répliques sauf « Bonjour d'en haut ! ».
 5. **Garder la liste de 15 VIP de Gemini à la place ?** Elle n'est pas dans le dépôt. Recommandation : garder ce casting (cohérent avec la bible et les PNJ existants) et reprendre au cas par cas un nom ou une réplique de Gemini si tu y tiens : il suffit de déposer son texte dans `docs/gemini/`.
+6. **Réputation** : l'audit dit que les visiteurs légendaires « font monter la réputation » ; l'économie propose **aucun effet chiffré au lancement** (la note du Guide ne doit pas dépendre d'un hasard de visite). Recommandation : suivre l'économie au lancement (le tampon doré de l'Album suffit), et ajouter plus tard un petit effet visible qui ne touche pas la note du Guide.
