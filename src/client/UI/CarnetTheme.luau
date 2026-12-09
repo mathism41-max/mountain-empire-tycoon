@@ -5,7 +5,7 @@
 -- - Matières : papier crème, cuir brun surpiqué, laiton brossé, encre. Tant que les textures de l'Art ne sont pas là
 --   (`Assets` vides), UI/CarnetKit les imite avec des dégradés, des contours et des coins.
 -- - Contrastes (formule WCAG, calculés, non mesurés en jeu) : Encre sur Papier 12,2:1 ; Encre douce 7,0:1 ;
---   Or d'encre 4,5:1 ; Vert d'encre 5,1:1 ; Rouge d'encre 5,5:1 ; Gris verrou 4,8:1 ; Fil sur Cuir 5,9:1 ;
+--   Or d'encre 5,8:1 (assombri le 2026-12-09 : 4,48:1 refusé par Carnet1.spec) ; Vert d'encre 5,1:1 ; Rouge d'encre 5,5:1 ; Gris verrou 4,8:1 ; Fil sur Cuir 5,9:1 ;
 --   Or sur Cuir 4,6:1 ; Cuir sur la neige 7,8:1 (le papier seul sur la neige : 1,2:1, d'où le bord de cuir partout).
 -- - Jamais la couleur seule (STYLE_GUIDE §1) : verrou = gris + cadenas + raison ; barres = barre + mot du cartouche.
 
@@ -29,7 +29,7 @@ CarnetTheme.Colors = table.freeze({
 	-- Encres (texte sur le papier)
 	Ink = Color3.fromHex("2F2216"), -- chiffres et titres
 	InkSoft = Color3.fromHex("5C4632"), -- texte secondaire
-	GoldInk = Color3.fromHex("8A5F0E"), -- chiffres dorés sur le papier (primes, étoiles gagnées)
+	GoldInk = Color3.fromHex("74500C"), -- chiffres dorés sur le papier (texte : primes, étoiles) ; décor : Brass
 	ForestInk = Color3.fromHex("2F6B2A"), -- gains, validation (« +5,00 € »)
 	RedInk = Color3.fromHex("A3322A"), -- refus (toujours avec « Impossible : » et l'icône)
 	LockedInk = Color3.fromHex("6B6255"), -- éléments verrouillés (toujours avec cadenas + condition)
@@ -70,7 +70,7 @@ CarnetTheme.Strokes = table.freeze({
 	LeatherEdge = 2, -- bord extérieur du cuir (Cuir sombre)
 	Stitch = 1, -- surpiqûre provisoire (trait continu translucide en attendant la texture)
 	StitchTransparency = 0.35,
-	BrassRing = 3, -- anneau de laiton des médaillons
+	BrassRing = 0.08, -- anneau de laiton des médaillons : part du diamètre (disque de laiton sous le cuir, rien hors cadre)
 	Track = 1, -- contour des barres
 })
 
@@ -91,12 +91,15 @@ CarnetTheme.Sizes = table.freeze({
 	TabHeight = 22, -- cartouche sous une plaque (« RÉPUTATION », « 21 SKIEURS », « 120 / 300 XP »)
 	TabOverlap = 6, -- le cartouche passe sous le bas de la plaque
 	BarHeight = 6, -- petite barre qui se remplit (réputation, niveau)
-	Medallion = 54, -- diamètre d'un médaillon (colonne gauche, Paramètres sur console)
+	Medallion = 64, -- diamètre d'un médaillon (colonne gauche, Paramètres sur console) ; Play du 2026-12-09 : 54 trop petit
+	MedallionMin = 48, -- écran bas (chat ouvert, fenêtre courte) : la colonne rétrécit jusqu'à ce diamètre
 	MedallionLabelWidth = 150,
 	MedallionLabelHeight = 22,
-	MedallionLabelOverlap = 8,
-	ColumnStep = 84, -- écart vertical entre deux médaillons
-	ColumnStepMin = 70, -- écran bas : la colonne se resserre jusqu'à ce pas
+	MedallionLabelGap = 0.1, -- étiquette SOUS le médaillon, à 10 % du diamètre (plus de chevauchement)
+	ColumnSpacing = 10, -- écart entre le bas d'une étiquette et le médaillon suivant
+	ColumnSpacingMin = 4,
+	ColumnBottomFree = 24, -- bas gauche laissé libre sous la colonne (la ligne du Guide des Neiges est à droite)
+	ChatGap = 12, -- écart sous la fenêtre du chat de Roblox (PC, mobile)
 	SafeX = 64, -- zone sûre télé (5 % de 1280)
 	SafeY = 36, -- zone sûre télé (5 % de 720)
 	BandGap = 10, -- écart entre la bande du haut et ce qui se pose dessous (planche du Réveil, cartes)

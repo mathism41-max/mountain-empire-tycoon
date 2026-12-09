@@ -791,7 +791,7 @@ local function layoutCarnet()
 	levelPlate.frame.Position = UDim2.fromOffset(row.level.x, row.level.y)
 	local settings = medallions.Settings
 	if settings then
-		CarnetKit.SizeMedallion(settings, row.settings.w)
+		CarnetKit.SizeMedallion(settings, row.settings.w, row.settings.w / Z.Medallion)
 		settings.button.Position = UDim2.fromOffset(row.settings.x, row.settings.y)
 	end
 	local shown: { string } = {}
@@ -800,9 +800,13 @@ local function layoutCarnet()
 			table.insert(shown, key)
 		end
 	end
-	local x = CarnetRules.ColumnCenterX() - Z.Medallion / 2
-	for key, top in CarnetRules.Column(shown, row.bandBottom, size.Y / scale) do
-		medallions[key].button.Position = UDim2.fromOffset(x, top)
+	-- Sous la bande du haut et sous la fenêtre du chat de Roblox (PC, mobile) ; diamètre réduit si l'écran est bas.
+	local top = CarnetRules.ColumnTop(row, scale, CarnetKit.ChatBottomReal(size.Y))
+	local column = CarnetRules.Column(shown, top, size.Y / scale)
+	local x = CarnetRules.ColumnCenterX() - column.diameter / 2
+	for key, y in column.tops do
+		CarnetKit.SizeMedallion(medallions[key], column.diameter)
+		medallions[key].button.Position = UDim2.fromOffset(x, y)
 	end
 	-- Les positions absolues se recalculent au prochain rendu : la bande suit (signal AbsolutePosition + différé).
 	task.defer(layoutBand)
@@ -922,6 +926,7 @@ local function build(playerGui: Instance)
 	end
 	carnetReady = true
 	moneyPlate.frame:GetPropertyChangedSignal("AbsolutePosition"):Connect(layoutBand)
+	CarnetKit.OnChatChanged(layoutCarnet) -- la colonne suit la fenêtre du chat de Roblox
 	refreshBuildTile() -- états des médaillons, puis mise en page
 	layoutCarnet()
 
@@ -931,7 +936,8 @@ local function build(playerGui: Instance)
 	local guide = Components.panel(parent, {
 		Name = "GuideVisit",
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, MARGIN_X, 1, -MARGIN_Y), -- DEC-076 : le bas gauche est libre (solde en haut)
+		-- DEC-076 : à droite de la colonne de médaillons (64 + 150 + 16) et au-dessus de la ligne de l'invite du bas.
+		Position = UDim2.new(0, MARGIN_X + Z.MedallionLabelWidth + 16, 1, -(MARGIN_Y + 80)),
 		Size = UDim2.fromOffset(300, 56),
 		BackgroundTransparency = 0.25,
 		Visible = false,
@@ -1652,7 +1658,7 @@ function RefonteHud.FlyCoin(from: Vector2, cents: number, small: boolean?)
 	local target = toLocal(balanceFrame.AbsolutePosition + Vector2.new(26, balanceFrame.AbsoluteSize.Y / 2))
 	local start = toLocal(from)
 	local size = if small then 26 else 40
-	local coin = Icons.Make(parent, "MoneyCoin", { -- DEC-076 : même pièce que la plaque d'argent
+	local coin = Icons.Make(parent, "MoneyCoin", { -- DEC-076 : même billet vert que la plaque d'argent
 		Name = "FlyingCoin",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromOffset(start.X, start.Y),
