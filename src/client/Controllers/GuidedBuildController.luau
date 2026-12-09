@@ -30,6 +30,13 @@
 --   GuidedBuildController.Toggle()                       -- tuile « Construire » du HUD (tactile, souris)
 --   GuidedBuildController.IsOpen(): boolean
 --   GuidedBuildController.Opened : Signal<()>            -- 1re ouverture : la pastille « Nouveau » de la tuile s'éteint
+--   GuidedBuildController.OpenModelsAt(planId): boolean  -- ouvre Construire › Modèles sur ce plan (page « Nouveau plan »)
+--
+-- Page « Nouveau plan d'Émile » (point 6.7 ; UI/PlanUnlockPage, contrat du commit 15e16e3, docs/ui/CONSTRUIRE_MODELES.md
+-- §2.6 et §7.10) : Init au démarrage, porte SetGate (cinématique, menu Construire ouvert, fenêtre de la refonte,
+-- Paramètres), Show(id) sur le ProgressEvent { kind = "ModelUnlocked", id } du serveur (une fois par profil, champ `mu`),
+-- See() dans le gestionnaire de ToggleBuild (Triangle / B pendant la page : Modèles sur ce plan), Hide() au début d'une
+-- cinématique. Le module d'interface n'est pas modifié.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -60,6 +67,8 @@ local BuildTray = require(UI:WaitForChild("BuildTray"))
 local BuildWorld = require(UI:WaitForChild("BuildWorld"))
 local Components = require(UI:WaitForChild("Components"))
 local Feedback = require(UI:WaitForChild("Feedback"))
+local PlanUnlockPage = require(UI:WaitForChild("PlanUnlockPage"))
+local RefonteKit = require(UI:WaitForChild("RefonteKit"))
 local RefonteView = require(UI:WaitForChild("RefonteView"))
 local SnowCurtain = require(UI:WaitForChild("SnowCurtain"))
 local StationView = require(UI:WaitForChild("StationView"))
@@ -1641,7 +1650,43 @@ local function onHint(action: string)
 	end
 end
 
+-- ===== Page « Nouveau plan d'Émile » (point 6.7) =====
+
+-- Ouvre Construire sur l'onglet Modèles, carte du plan `planId` (2 pressions jusqu'à l'adoption : Triangle, Croix).
+local function openModelsAt(planId: string): boolean
+	if not modelsOn() then
+		return false
+	end
+	if st.state == "Closed" and not open() then
+		return false
+	end
+	if st.state ~= "Tray" then
+		return false
+	end
+	st.mmSlot, st.demolishArmed = nil, nil
+	st.mmTab = "Models"
+	st.mmCard = 1
+	for index, info in sortedInfos() do
+		if info.id == planId then
+			st.mmCard = index
+			break
+		end
+	end
+	renderTray()
+	return true
+end
+
+-- Écran occupé : la page attend (cinématique, menu Construire, fenêtre de la refonte, Paramètres).
+local function planPageBusy(): boolean
+	return CinematicController.IsPlaying()
+		or st.state ~= "Closed"
+		or RefonteKit.OpenCount() > 0
+		or MenuController.IsOpen()
+end
+
 -- ===== API =====
+
+GuidedBuildController.OpenModelsAt = openModelsAt
 
 function GuidedBuildController.Toggle()
 	if st.state == "Closed" then
@@ -1716,10 +1761,34 @@ function GuidedBuildController.Start()
 	})
 	-- Triangle / B en exploration : le plateau d'abord. Après le carnet, l'ancien mode de pose libre n'existe plus.
 	BuildController.SetOpenHandler(function(): boolean
+		-- Page « Nouveau plan d'Émile » à l'écran : Triangle = « Voir » (Modèles sur ce plan).
+		local planId = PlanUnlockPage.See()
+		if planId ~= nil and openModelsAt(planId) then
+			return true
+		end
 		if open() then
 			return true
 		end
 		return phase() == "FreeBuild"
+	end)
+	PlanUnlockPage.Init({
+		input = InputController,
+		getUiScalePreference = MenuController.GetUiScale,
+		uiScaleChanged = MenuController.UiScaleChanged,
+		onSee = function(planId: string)
+			openModelsAt(planId)
+		end,
+	})
+	PlanUnlockPage.SetGate(planPageBusy)
+	Net.OnClientEvent(Network.Names.ProgressEvent, function(payload: unknown)
+		if typeof(payload) ~= "table" then
+			return
+		end
+		local event = payload :: { [string]: unknown }
+		local planId = event.id
+		if event.kind == "ModelUnlocked" and typeof(planId) == "string" and StationModelsConfig.ById[planId] then
+			PlanUnlockPage.Show(planId)
+		end
 	end)
 	local function bind(name: any, callback: () -> ())
 		local action = InputController.GetAction(name)
@@ -1777,6 +1846,7 @@ function GuidedBuildController.Start()
 	end)
 	-- Cinématique, dameuse, retour au Réveil : tout se ferme sans animation.
 	CinematicController.Started:Connect(function()
+		PlanUnlockPage.Hide() -- la page revient au prochain moment calme
 		close(true)
 	end)
 	player:GetAttributeChangedSignal(ATTR.Phase):Connect(function()
