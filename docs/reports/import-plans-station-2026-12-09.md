@@ -133,6 +133,6 @@ Les contrôles faits pour chaque plan :
 ## 7. Limites
 
 - Les plans ne contiennent que des **positions**. Le rendu des emplacements dans le jeu (tas de neige, aperçu) est à coder par le Lead.
-- Le **modèle du tas de neige vide** n'est pas encore fait. Il est prévu avec le point 3 s'il reste du temps.
+- Le **modèle du tas de neige vide** est livré avec le point 3 : `MET_Decor_SlotPile_A`, 88 triangles (fiche `import-station-bases-2026-12-09.md`).
 - **Décor en montagne** : le placement est volontairement sobre (E3 et E5 autour du bar d'altitude, des cabanes et des bords des pistes du haut). Les zones de piste de la Config couvrent x −150..20 et −150..−100 sur toute la hauteur. Les plans ne mettent donc rien entre les pistes.
 - **Planches** : document de travail, 1,1 Mo chacune. Le texte est petit à pleine échelle (lisible en zoomant).
