@@ -18,6 +18,11 @@
 -- - Passer : Rond MAINTENU SpotlightRules.SkipHoldSeconds (contexte d'entrée « Spotlight », Sink, actif seulement
 --   pendant l'aide), Retour arrière, ou le bouton « Passer ». Une aide passée ne revient jamais.
 -- - Pendant une cinématique, une fenêtre (aide du monde) ou la réparation jouée : rien.
+-- - Paramètres > Aides (réglages format 4, section `assist`) : « Aides à l'écran » Non (assist.screenHints = false) =
+--   aucune aide montrée (l'aide en cours se ferme ; rien n'est marqué vu). « Revoir les aides » (branché sur
+--   UI/SettingsScreen.SetReplayHints) : Remote HintsReplay (sans argument), le serveur oublie le « déjà vu » des aides ;
+--   les aides reprennent ici quand l'attribut CinematicsSeen n'en contient plus aucune.
+-- - HintCapacity attend en plus la file pleine du téléski (attribut Player LiftQueueFull, VisitorRules.QueueFull).
 --
 -- API :
 --   SpotlightController.Request(id, target: GuiObject): boolean   -- écran : « ce bouton est là » (notion d'interface)
@@ -49,6 +54,7 @@ local CinematicController = require(script.Parent:WaitForChild("CinematicControl
 local HeritageBoltController = require(script.Parent:WaitForChild("HeritageBoltController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 local MenuController = require(script.Parent:WaitForChild("MenuController"))
+local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 
 local ATTR = ClientContract.PlayerAttributes
 local PADATTR = ClientContract.PadAttributes
@@ -58,7 +64,7 @@ local SEND_SPACING = 12 -- s entre deux « déjà vu » (seau de CinematicSeen :
 local HIRE_PAD = "HireTickets"
 -- Notions dont le geste fait SEUL est envoyé (il ne se relit pas dans l'état répliqué).
 local PERSIST_SELF: { [string]: boolean } =
-	{ HintServe = true, HintUpgrade = true, HintSkill = true, HintCapacity = true }
+	{ HintServe = true, HintUpgrade = true, HintSkill = true, HintSkillOpen = true, HintCapacity = true }
 
 type Target = { position: Vector3?, gui: GuiObject?, keyCode: Enum.KeyCode?, letter: string? }
 
@@ -78,6 +84,11 @@ local queued: { [string]: boolean } = {}
 local lastSent = -math.huge
 local shown: string? = nil
 local shownPhase: SpotlightRules.Phase? = nil
+local screenHints = true -- réglage assist.screenHints (lecture défensive : section absente = Oui)
+local replayPending = false -- « Revoir les aides » envoyé : on attend que le serveur ait oublié les aides
+local replayAt = -math.huge
+local REPLAY_SPACING = 31 -- s entre deux « Revoir les aides » (seau de HintsReplay : 1 jeton / 30 s)
+local REPLAY_TIMEOUT = 10 -- s : réponse perdue (refus du serveur) -> on cesse d'attendre
 
 for _, spec in SpotlightRules.Notions do
 	states[spec.id] = SpotlightRules.New()
@@ -199,6 +210,7 @@ local function evaluate(): ({ [string]: boolean }, { [string]: boolean }, { [str
 			local object = requests[spec.id]
 			done[spec.id] = requestDone[spec.id] == true
 			eligible[spec.id] = arrived
+				and (spec.id ~= "HintCapacity" or player:GetAttribute(ATTR.LiftQueueFull) == true)
 				and object ~= nil
 				and guiVisible(object)
 				and not CinematicController.IsPlaying()
@@ -316,8 +328,50 @@ local function onEvent(id: string, event: SpotlightRules.Event?, target: Target?
 	end
 end
 
+-- Remet toutes les aides à zéro pour la session (après « Revoir les aides »).
+local function resetLocal()
+	hide()
+	for _, spec in SpotlightRules.Notions do
+		states[spec.id] = SpotlightRules.New()
+		queued[spec.id] = nil
+	end
+	table.clear(queue)
+	table.clear(requestDone)
+	servedByHand = false
+end
+
+local function anyHintSeen(seen: { [string]: true }): boolean
+	for _, spec in SpotlightRules.Notions do
+		if seen[spec.id] ~= nil then
+			return true
+		end
+	end
+	return false
+end
+
 local function tick()
 	local seen = seenSet()
+	if replayPending then
+		if not anyHintSeen(seen) then
+			replayPending = false
+			resetLocal()
+		elseif os.clock() - replayAt > REPLAY_TIMEOUT then
+			replayPending = false
+		end
+	end
+	if not screenHints then
+		-- « Aides à l'écran » Non : rien n'est montré ni marqué vu ; les envois déjà en file partent quand même. Les
+		-- aides en cours repartent de zéro (sinon une aide « montrée » resterait invisible au retour du réglage).
+		hide()
+		for _, spec in SpotlightRules.Notions do
+			local phase = states[spec.id].phase
+			if phase ~= "Done" and phase ~= "Idle" then
+				states[spec.id] = SpotlightRules.New()
+			end
+		end
+		flush()
+		return
+	end
 	local eligible, done, targets = evaluate()
 	local now = os.clock()
 	local skip = false
@@ -401,11 +455,44 @@ function SpotlightController.IsShowing(): boolean
 	return shown ~= nil
 end
 
+-- Paramètres > Aides > « Revoir les aides » : vrai si la demande est partie (profil chargé, pas de demande en cours).
+function SpotlightController.ReplayHints(): boolean
+	if player:GetAttribute(ATTR.DataState) ~= "Loaded" or replayPending or os.clock() - replayAt < REPLAY_SPACING then
+		return false
+	end
+	local ok, err = pcall(Net.FireServer, Network.Names.HintsReplay)
+	if not ok then
+		warn(`[Spotlight] HintsReplay : {err}`)
+		return false
+	end
+	-- Les accusés encore en file ne doivent pas réécrire une aide que le serveur va oublier.
+	table.clear(queue)
+	replayPending = true
+	replayAt = os.clock()
+	return true
+end
+
 -- ===== Cycle de vie =====
 
 function SpotlightController.Init() end
 
 function SpotlightController.Start()
+	-- Lecture défensive des réglages (section `assist` absente d'un vieux client : aides montrées).
+	local function readAssist(settings: any)
+		local assist = if typeof(settings) == "table" then settings.assist else nil
+		screenHints = not (typeof(assist) == "table" and assist.screenHints == false)
+	end
+	readAssist(SettingsController.Get())
+	SettingsController.Changed:Connect(readAssist)
+	-- « Revoir les aides » : UI/SettingsScreen est chargé par MenuController (require protégé) ; même module ici.
+	local okScreen, screen = pcall(function()
+		return require(UI:WaitForChild("SettingsScreen")) :: any
+	end)
+	if okScreen and typeof(screen) == "table" and typeof(screen.SetReplayHints) == "function" then
+		screen.SetReplayHints(SpotlightController.ReplayHints)
+	else
+		warn("[Spotlight] SettingsScreen.SetReplayHints indisponible : « Revoir les aides » reste caché")
+	end
 	Spotlight.Init({})
 	Spotlight.SetDevice(InputController.GetDevice())
 	InputController.DeviceChanged:Connect(function(device)

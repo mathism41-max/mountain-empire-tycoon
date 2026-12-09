@@ -175,6 +175,7 @@ type Sim = {
 	groomLoss: GroomerRules.LossMeter, -- DEC-085 (§8.1) : recette perdue pendant un damage (MET_Debug seulement)
 	beautyEarn: BeautyRules.EarnWindow, -- DEC-087 : recette des paliers de beauté des 5 dernières minutes, par lieu
 	openingChecked: boolean?, -- U1 : clients de l'ouverture déjà examinés pour cette session (1re seconde ouverte)
+	queueLongSince: number?, -- U1 (aide « + capacité ») : os.clock() du début de la file longue du téléski
 }
 
 export type CounterView = {
@@ -614,6 +615,13 @@ local function publishAttributes(sim: Sim)
 	end
 	player:SetAttribute(PATTR.LiftWaitTBar, waitTBar)
 	player:SetAttribute(PATTR.LiftWaitChair, waitChair)
+	-- U1 (DEC-108) : « file pleine » au téléski (aide « + capacité » du projecteur ; affichage seulement).
+	local queueSince, queueFull =
+		VisitorRules.QueueFullStep(sim.queueLongSince, if sim.running then #state.liftQueue else 0, now)
+	sim.queueLongSince = queueSince
+	if player:GetAttribute(PATTR.LiftQueueFull) ~= queueFull then
+		player:SetAttribute(PATTR.LiftQueueFull, queueFull)
+	end
 	-- Correctif du 2026-12-09 : une hausse qui vient SEULEMENT de la nocturne (nuit qui tombe) n'est pas annoncée.
 	if VisitorRules.ShouldAnnounceArrivals(sim.arrivalsBaseShown, baseline) then
 		Net.FireClient(Network.Names.ProgressEvent, player, { kind = "Arrivals", perMinute = perMinute })

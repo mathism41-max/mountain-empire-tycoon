@@ -825,6 +825,19 @@ function VisitorRules.QueueWaits(state: SimState, env: StationEnv): (number, num
 	return tbar, chair
 end
 
+-- U1 (DEC-108, aide « + capacité ») : la file du téléski est « pleine » quand au moins QueueFull.Skiers skieurs y
+-- attendent SANS interruption depuis QueueFull.Seconds (ACCUEIL_10_MIN §10 point 2 : 3 skieurs, 10 s ; la file du
+-- début ne dépasse presque jamais 1 skieur). `since` = début de la file longue (nil = file courte). Affichage seulement.
+VisitorRules.QueueFull = table.freeze({ Skiers = 3, Seconds = 10 })
+
+function VisitorRules.QueueFullStep(since: number?, length: number, now: number): (number?, boolean)
+	if not (length >= VisitorRules.QueueFull.Skiers) or now ~= now then
+		return nil, false
+	end
+	local start = if since ~= nil and since <= now then since else now
+	return start, now - start >= VisitorRules.QueueFull.Seconds
+end
+
 -- Arbre v2 (Heure de pointe, Marcel) : longueur de la plus longue file de remontée.
 function VisitorRules.LongestLiftQueue(state: SimState): number
 	return math.max(#state.liftQueue, #state.chairQueue)

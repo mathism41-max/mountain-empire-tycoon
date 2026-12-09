@@ -188,6 +188,9 @@ local PlayerAttributes = table.freeze({
 	NightSkiing = "NightSkiing", -- boolean : nocturne en cours (PIS_SB acquise et nuit) : toast « Nocturne ! » au front montant
 	LiftWaitTBar = "LiftWaitTBar", -- number : attente estimée au téléski (s), panneau « Files partagées » (REM_SA)
 	LiftWaitChair = "LiftWaitChair", -- number : attente estimée au télésiège (s), 0 sans télésiège
+	-- U1 (DEC-108) : au moins 3 skieurs attendent au téléski depuis 10 s sans interruption (VisitorRules.QueueFull) ;
+	-- aide « + capacité » du projecteur (HintCapacity). Mis à jour au changement seulement ; affichage seulement.
+	LiftQueueFull = "LiftQueueFull", -- boolean
 	DailyNextDay = "DailyNextDay", -- number : prochain jour du cadeau (1..7)
 	DailyStreak = "DailyStreak", -- number : jours récupérés au total (« Série : 12 jours »)
 	DailyReadyAt = "DailyReadyAt", -- number : secondes UNIX serveur où le cadeau sera prêt (0 ou passé = prêt)

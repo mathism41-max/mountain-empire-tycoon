@@ -30,6 +30,8 @@
 --   CinematicRules.StationCenter(points): Vector2?                      -- moyenne des positions locales (studs)
 --   CinematicRules.IsSeenId(id): boolean ; EncodeSeen(set): string ; DecodeSeen(text): { [string]: true }
 --   CinematicRules.ValidSeenArgs(id, ending?): boolean                 -- Remote CinematicSeen (nombre exact)
+--   CinematicRules.ValidReplayArgs(...): boolean                        -- Remote HintsReplay (aucun argument)
+--   CinematicRules.Forget(set, ids): number                             -- retire `ids` de l'ensemble « déjà vu »
 
 local Cinematics = require(script.Parent.Parent.Config.Cinematics)
 local FunnelRules = require(script.Parent.FunnelRules)
@@ -375,6 +377,23 @@ function CinematicRules.ValidSeenArgs(id: unknown, ...: unknown): boolean
 		return false
 	end
 	return CinematicRules.IsSeenId(id)
+end
+
+-- Arguments de la Remote HintsReplay (DEC-108, « Revoir les aides ») : AUCUN (un `nil` explicite est refusé aussi).
+function CinematicRules.ValidReplayArgs(...: unknown): boolean
+	return select("#", ...) == 0
+end
+
+-- « Revoir les aides » : retire de `set` (modifié sur place) les seuls identifiants de `ids` ; rend le nombre retiré.
+function CinematicRules.Forget(set: { [string]: any }, ids: { string }): number
+	local removed = 0
+	for _, id in ids do
+		if set[id] ~= nil then
+			set[id] = nil
+			removed += 1
+		end
+	end
+	return removed
 end
 
 -- Attribut : identifiants triés, séparés par des virgules ("" si aucun).

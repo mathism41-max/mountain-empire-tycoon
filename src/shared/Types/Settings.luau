@@ -67,6 +67,13 @@ export type Chests = {
 	fastOpen: boolean,
 }
 
+-- Format 4 (nouveau début, DEC-108 ; Paramètres > Aides, docs/ui/ de l'ui-ux) : aides du début. Lu par le client
+-- seulement (SpotlightController, HeritageBoltController/RepairButton).
+export type Assist = {
+	screenHints: boolean, -- « Aides à l'écran » : le projecteur (Spotlight) montre les notions ; défaut Oui
+	simplePress: boolean, -- « Appui simple au lieu de maintenir » (réparation jouée, accessibilité) ; défaut Non
+}
+
 export type Settings = {
 	v: number, -- version du format des réglages (FORMAT_VERSION), indépendante du schemaVersion du profil
 	preset: number, -- Enums.Preset ; Proposed = pas encore choisi (le client propose d'après le niveau Roblox)
@@ -81,6 +88,7 @@ export type Settings = {
 	comfort: Comfort,
 	social: Social, -- format 2 ; un profil au format 1 reçoit les défauts (SettingsRules.Decode, sans correction)
 	chests: Chests, -- format 3 ; un profil au format 1 ou 2 reçoit les défauts (sans correction)
+	assist: Assist, -- format 4 ; un profil au format 1 à 3 reçoit les défauts (sans correction)
 }
 
 -- Énumérations (valeurs enregistrées ; ne jamais renuméroter : ajouter à la fin et migrer si besoin).
@@ -108,7 +116,9 @@ local DEVICE_FAMILIES: { string } = table.freeze({ "Gamepad", "KeyboardMouse", "
 return table.freeze({
 	-- 2 (2026-12-09) : section `social` ajoutée À LA FIN du codage compact ; le format 1 reste lu (SettingsRules.Decode).
 	-- 3 (2026-12-09, collection v6) : section `chests` (fastOpen) ajoutée À LA FIN ; les formats 1 et 2 restent lus.
-	FORMAT_VERSION = 3,
+	-- 4 (2026-12-09, nouveau début DEC-108) : section `assist` (screenHints, simplePress) ajoutée À LA FIN ; formats
+	-- 1 à 3 relus (défauts : aides à l'écran Oui, appui simple Non).
+	FORMAT_VERSION = 4,
 	Enums = Enums,
 	DeviceFamilies = DEVICE_FAMILIES,
 	VibrationIntensities = table.freeze({ 25, 50, 75, 100 }),

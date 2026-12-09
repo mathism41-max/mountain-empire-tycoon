@@ -12,6 +12,7 @@ local EXPECTED_SPECS = {
 	"AlphaSocle.spec",
 	"Analytics.spec", -- 2026-12-09 : DEC-107 G (entonnoir, départs, argent, budget, boutique), E (PolicyService), C (radio)
 	"Arrival.spec", -- 2026-12-09 : arrivée sans caméra volante (chargement de la station, fondu, titre, neige)
+	"Assist.spec", -- 2026-12-10 : Paramètres > Aides (Revoir les aides, HintsReplay), file pleine du téléski
 	"ArbreV2.spec",
 	"ArbreV2Qa.spec",
 	"ArbreV2Ui.spec",

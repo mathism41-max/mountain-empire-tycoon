@@ -8,12 +8,13 @@
 -- - LISIBLE (Types/Settings.Settings) : mémoire, charge de la Remote SettingsSave, API du client.
 -- - COMPACTE (tableau d'entiers) : disque (profile.data.settings) et attribut Player "Settings" (entiers séparés
 --   par des virgules). Ordre : FORMAT_VERSION, puis les champs de SCHEMA dans l'ordre ; booléen = 0 | 1 ;
---   DeviceValues = 3 entiers (Gamepad, KeyboardMouse, Touch). 38 entiers au format 2 (37 au format 1), environ
---   100 octets en JSON.
+--   DeviceValues = 3 entiers (Gamepad, KeyboardMouse, Touch). 41 entiers au format 4 (37, 38, 39 aux formats 1 à 3),
+--   environ 100 octets en JSON.
 -- Format 2 (2026-12-09, liste v5, DEC-097 point 10) : section `social` (snowballHits) ajoutée À LA FIN. Decode lit
 -- toujours le format 1 (37 entiers) : les sections plus récentes prennent leurs défauts SANS correction (conversion,
 -- pas une anomalie) ; l'écriture suivante enregistre le format 2. Validate (charge du client) n'accepte que le format
--- courant. Règle : ajouter un champ = l'ajouter À LA FIN (section avec `since` = nouvelle FORMAT_VERSION).
+-- courant. Format 3 : section `chests` ; format 4 : section `assist` (screenHints, simplePress), même conversion.
+-- Règle : ajouter un champ = l'ajouter À LA FIN (section avec `since` = nouvelle FORMAT_VERSION).
 --
 -- API :
 --   SettingsRules.Defaults(): Settings
@@ -169,6 +170,15 @@ local SCHEMA: { Section } = {
 			bool("fastOpen", false),
 		},
 	},
+	{
+		-- Format 4 (nouveau début, DEC-108) : Paramètres > Aides. Lu par le client seulement.
+		name = "assist",
+		since = 4,
+		fields = {
+			bool("screenHints", true),
+			bool("simplePress", false),
+		},
+	},
 }
 
 -- Clés connues du premier niveau : "v", champs scalaires, sections.
@@ -277,7 +287,7 @@ local SettingsRules = {}
 SettingsRules.FORMAT_VERSION = FORMAT_VERSION
 SettingsRules.MAX_ENCODED_BYTES = MAX_ENCODED_BYTES
 SettingsRules.ENCODED_LENGTH = ENCODED_LENGTH
-SettingsRules.LENGTH_BY_VERSION = table.freeze(LENGTH_BY_VERSION) -- 37 au format 1, 38 au format 2, 39 au format 3
+SettingsRules.LENGTH_BY_VERSION = table.freeze(LENGTH_BY_VERSION) -- 37 au format 1, 38 au format 2, 39 au format 3, 41 au format 4
 SettingsRules.Enums = Enums
 
 function SettingsRules.Defaults(): Settings

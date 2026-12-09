@@ -13,6 +13,9 @@
 --   StoryService ne termine la mission 1.3 sur « FirstGlow » que si elle est OUVERTE à cet instant
 --   (StoryRules.AckTarget) : un accusé forgé ou en avance n'a aucun effet. La trouvaille reste tirée par le serveur ;
 --   l'accusé n'accélère que la fin d'une mission déjà ouverte par les règles du serveur.
+-- - HintsReplay (DEC-108, Paramètres > Aides > « Revoir les aides ») : AUCUN argument, 1 jeton / 30 s. Oublie les
+--   SEULS identifiants des aides du projecteur (SpotlightRules.Notions) : arrivée, réparation, histoire, Onboarding
+--   gardés. Une aide revue n'est pas recomptée par TelemetryService.HintEnded (mesure « une fois par joueur »).
 -- - Lecture : attribut Player "CinematicsSeen" (CinematicRules.EncodeSeen), posé au chargement avant
 --   DataState = "Loaded" (ProfileLoaded) et après chaque ajout. Aucune Remote ToClient.
 --
@@ -34,6 +37,7 @@ local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local FunnelRules = require(Shared.Utilities.FunnelRules)
 local Signal = require(Shared.Utilities.Signal)
+local SpotlightRules = require(Shared.Utilities.SpotlightRules)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local TelemetryService = require(script.Parent.TelemetryService)
@@ -43,6 +47,14 @@ local ATTR = ClientContract.PlayerAttributes
 local CinematicService = {}
 
 CinematicService.SeenReceived = Signal.new() :: Signal.Signal<Player, string>
+
+-- Identifiants des aides du projecteur (les seuls que « Revoir les aides » oublie).
+local HINT_IDS: { string } = {}
+for _, spec in SpotlightRules.Notions do
+	table.insert(HINT_IDS, spec.id)
+end
+-- Joueurs qui ont demandé « Revoir les aides » pendant la session : leurs aides revues ne sont pas recomptées.
+local replayed: { [Player]: true } = {}
 
 local function publish(player: Player, set: { [string]: number })
 	player:SetAttribute(ATTR.CinematicsSeen, CinematicRules.EncodeSeen(set))
@@ -73,10 +85,25 @@ local function onSeen(player: Player, id: unknown, ending: unknown)
 	CinematicService.SeenReceived:Fire(player, key)
 	-- DEC-107 G : mesure seulement (entonnoir d'arrivée, part des joueurs qui passent la cinématique).
 	TelemetryService.CinematicEnded(player, key, FunnelRules.Ending(ending))
-	if fresh then
+	if fresh and not (replayed[player] and table.find(HINT_IDS, key) ~= nil) then
 		-- U1 (DEC-108, scénario §4) : aide du projecteur réussie ou passée, une fois par joueur et par notion.
 		TelemetryService.HintEnded(player, key, FunnelRules.Ending(ending))
 	end
+end
+
+local function onHintsReplay(player: Player)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return
+	end
+	replayed[player] = true
+	local set = profile.Data.cinematicsSeen
+	if CinematicRules.Forget(set, HINT_IDS) > 0 then
+		PlayerDataService.MarkDirty(player)
+	end
+	-- Republié (sans effet si rien n'a changé) : le client relit l'attribut à chaque tour et rejoue ses aides dès
+	-- qu'aucune aide n'y figure plus.
+	publish(player, set)
 end
 
 local function onProfileLoaded(player: Player, profile: PlayerDataService.Profile)
@@ -134,6 +161,10 @@ function CinematicService.Init() end
 function CinematicService.Start()
 	-- Validation : CinematicRules.ValidSeenArgs (identifiant déclaré, au plus une façon de finir ; Analytics.spec).
 	Net.OnServerEvent(Network.Names.CinematicSeen, CinematicRules.ValidSeenArgs, onSeen)
+	Net.OnServerEvent(Network.Names.HintsReplay, CinematicRules.ValidReplayArgs, onHintsReplay)
+	Players.PlayerRemoving:Connect(function(player)
+		replayed[player] = nil
+	end)
 	PlayerDataService.ProfileLoaded:Connect(onProfileLoaded)
 	for _, player in Players:GetPlayers() do
 		local profile = PlayerDataService.GetProfile(player)

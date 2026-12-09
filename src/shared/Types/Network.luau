@@ -34,6 +34,7 @@ export type RemoteName =
 	| "VisitorState"
 	| "SettingsSave"
 	| "CinematicSeen"
+	| "HintsReplay"
 	| "BuildPaint"
 	| "GroomerStart"
 	| "GroomerDrive"
@@ -250,6 +251,16 @@ local REMOTES: Catalog = {
 		direction = "ToServer",
 		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.1 }),
 		description = "Client -> serveur : cinématique vue (indicateur « déjà vu », sans effet de jeu)",
+	},
+	-- Client -> serveur : AUCUN argument. Paramètres > Aides > « Revoir les aides » (DEC-108) : CinematicService oublie
+	-- les seuls identifiants des aides du projecteur (Utilities/SpotlightRules.Notions) dans le « déjà vu » ; arrivée,
+	-- réparation, histoire et Onboarding gardés. Aucun effet sur la simulation, l'économie ni la construction.
+	-- 1 jeton rechargé de 1 / 30 s. Pas de réponse : l'attribut Player "CinematicsSeen" est republié.
+	HintsReplay = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 1 / 30 }),
+		description = "Client -> serveur : revoir les aides du projecteur (oublie leur « déjà vu », sans effet de jeu)",
 	},
 	-- Client -> serveur : (id: entier 1..Limits.MaxId, c1, c2, c3: entiers 0..#Config/Customization.Palette) d'un
 	-- objet recolorable de SA station (bâtiment ou téléski). Gratuit ; hors palette = rejet silencieux (Net,
@@ -1015,6 +1026,7 @@ local NAMES = table.freeze({
 	VisitorState = "VisitorState" :: RemoteName,
 	SettingsSave = "SettingsSave" :: RemoteName,
 	CinematicSeen = "CinematicSeen" :: RemoteName,
+	HintsReplay = "HintsReplay" :: RemoteName,
 	BuildPaint = "BuildPaint" :: RemoteName,
 	GroomerStart = "GroomerStart" :: RemoteName,
 	GroomerDrive = "GroomerDrive" :: RemoteName,

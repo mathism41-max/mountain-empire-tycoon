@@ -22,7 +22,8 @@
 -- - Pas de boucle par image : relecture de l'état libre à 5 Hz.
 -- - Relecture QA du 2026-12-09 (docs/reports/qa-lots-2026-12-09.md) :
 --   M1 : pas de changement d'objet en pleine glisse (EquipRules.CanSwitch, Config/Equipment.SwitchMaxSpeed) ; un
---   choix refusé donne un « non » doux (son Refuse bas, Interface, une fois par 0,6 s au plus), rien d'autre.
+--   choix refusé donne un « non » doux (son Refuse bas, Interface, une fois par 0,6 s au plus) et le signe visuel
+--   EquipBar.Refuse() au même moment (accessibilité : jamais le son seul).
 --   m1 : la barre est re-proposée à chaque relecture (EquipBar.SetVisible ne redessine qu'au changement) : elle
 --   revient d'elle-même quand le HUD réapparaît ; le contexte Equip n'est actif que si la barre est VRAIMENT montrée.
 --   m2 : skis retirés par autre chose que la barre (SetWanted(false)) -> mains libres affichées.
@@ -206,6 +207,7 @@ local function canSwitch(): boolean
 	if now - lastRefuse >= REFUSE_GAP then
 		lastRefuse = now
 		Feedback.PlayTone("Refuse", 0.3, 1.15, "Interface")
+		EquipBar.Refuse() -- signe visuel (place cerclée de rouge, légende) : jamais le son seul (ui-ux, b84febe)
 	end
 	return false
 end
