@@ -1,10 +1,12 @@
 # Économie de la boutique V2 : coffres, éclats, boutique du jour, album, quêtes, visiteurs légendaires, courses, skis
 
-Propriétaire : game-economy-designer · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-09 (**v4 proposée, §16.5 : hautes raretés = objets perso, décors spectaculaires et objets à utiliser, à valider par le créateur** ; v3 : catalogue de 96 objets de coffre, DEC-096, et échelle de prestige, DEC-097, §16** ; v2 : 7 raretés de DEC-091 ; §15 : prix par palier de la courbe B, DEC-093) · Statut : **simulée** (`tools/validation/economy_shop_v2_sim.py`, 57/57 contrôles) ; valeurs recopiées dans `Config/EconomyShop.luau` (contrôle K1 : recopie exacte). Drapeaux éteints, rien n'est branché.
+Propriétaire : game-economy-designer · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-09 (**v5 proposée, §16.6 : chaque rareté a ses objets propres, mobilier de rue en Commun seulement, motoneige Divine, DEC-097 point 10, à valider par le créateur** ; v4, §16.5 : hautes raretés = objets perso, décors spectaculaires et objets à utiliser, 3 points tranchés en DEC-097 point 10 ; v3 : catalogue de 96 objets de coffre, DEC-096, et échelle de prestige, DEC-097, §16** ; v2 : 7 raretés de DEC-091 ; §15 : prix par palier de la courbe B, DEC-093) · Statut : **simulée** (`tools/validation/economy_shop_v2_sim.py`, 57/57 contrôles) ; valeurs recopiées dans `Config/EconomyShop.luau` (contrôle K1 : recopie exacte). Drapeaux éteints, rien n'est branché.
 
 Remplace le document `ECONOMIE_BOUTIQUE_V2.md` que Gemini n'a pas livré (lot G0 de `docs/gemini/PLAN_INTEGRATION_V2.md`). Cadre : **DEC-089** (coffres en argent du jeu, jamais en Robux pour l'instant ; chances affichées ; doublons → éclats → objet choisi ; skis avant les courses), **DEC-090** (quêtes du jour sans argent, ×2 à pied gardé), **DEC-091** (7 raretés : Commun, Rare, Épique, Légendaire, Mythique, Divine, Limited ; Limited = objets d'événements seulement, sans compte à rebours ; coffre le plus cher = « coffre de l'aurore »), D11 (aucun bonus ni multiplicateur vendu, primes minoritaires, plafond 35 %), DEC-009 (cosmétique seulement), **DEC-087** (une variante garde exactement la beauté de l'objet gratuit), DEC-043 (rythme constant), DEC-065 (sauvegarde 24 Ko), Audit « Boutique et fidélisation » (règles des coffres). Sources narratives : `docs/narrative/QUETES_V2.md`, `docs/narrative/CLIENTS_VIP_V2.md`.
 
-**v4 (proposition, choix du créateur du 2026-12-09) en une ligne** : plus aucun mobilier de rue en Légendaire, Mythique, Divine ou Limited ; à la place, objets portés, décors spectaculaires (statue, montgolfière, aurore) et une 7e catégorie « Objets à utiliser » (lance-boules de neige d'Épique à Divine, cor des Alpes) ; mêmes nombres par rareté (96 + 4), donc chances, pitié, vitrine et Config inchangées ; 6 Légendaires déjà modélisés restent, 6 deviennent des achats de la station (§16.5).
+**v5 (proposition, DEC-097 point 10) en une ligne** : un objet n'existe qu'à une seule rareté (seul le lance-boules monte d'Épique à Limited) ; bancs, lampadaires, façades, enseignes et drapeaux sont Communs seulement (les 6 dorés et 11 autres objets y descendent) ; Rare = laine, cuir, neige ; Épique = artisan et lueur chaude ; skis seulement Légendaires ; motoneige seulement Divine ; mêmes nombres par rareté, Config inchangée (§16.6).
+
+**v4 (proposition, choix du créateur du 2026-12-09 ; points tranchés en DEC-097 point 10) en une ligne** : plus aucun mobilier de rue en Légendaire, Mythique, Divine ou Limited ; à la place, objets portés, décors spectaculaires (statue, montgolfière, aurore) et une 7e catégorie « Objets à utiliser » (lance-boules de neige d'Épique à Divine, cor des Alpes) ; mêmes nombres par rareté (96 + 4), donc chances, pitié, vitrine et Config inchangées ; 6 Légendaires déjà modélisés restent, 6 deviennent des achats de la station (§16.5).
 
 **v3 (DEC-096, DEC-097) en une ligne** : **96 objets de coffre** (16 par catégorie : Commun 30, Rare 24, Épique 18, Légendaire 12, Mythique 8, Divine 4) + 4 Limited ; chances par rareté, pitié, éclats et prix **inchangés** ; le cadeau du jour 7 donne un **coffre de l'aurore** (avant : sommet) ; offre Mythique le **mercredi et le dimanche** (avant : dimanche) ; collection complète ≈ 1,7 fois plus longue ; liste des 42 objets à ajouter pour l'Art au §16.
 
@@ -773,3 +775,157 @@ Règles de §2.9 inchangées (gagnés en jouant, jamais en coffre, en vitrine, �
 
 #### 16.5.10 Simulation
 Aucune valeur de `Config/Economy*` n'a changé (mêmes nombres par rareté). Simulateurs relancés le 2026-12-09 sur la Config actuelle : `economy_shop_v2_sim.py` « TOUS LES CONTRÔLES PASSENT (57/57) » ; tous les autres `economy_*` passent, sauf `economy_sim.py` (échec connu « ElementOrder introuvable dans Economy.luau », relevé le 2026-12-08, hors de ce lot). À l'intégration : page d'album n° 13 et `ALBUM_CATEGORIES = 7` à simuler (K1), prix et beauté des 6 Légendaires devenus achats de la station et des bases `SnowSculpture`, `Snowball`, `HandBell` à chiffrer et simuler.
+
+### 16.6 v5 (proposition, à valider par le créateur) : chaque rareté a ses objets propres (DEC-097 point 10)
+
+**Statut : proposition, à valider par le créateur.** Remplace la liste de §16.5 (v4) pour **toutes** les raretés, Commun compris. De la v4, restent validés (DEC-097 point 10) : la 7e catégorie « Objets à utiliser », le réglage « Les boules de neige peuvent me toucher » par défaut sur « Amis seulement », le lance-boules (§16.5.6, spécification et critères inchangés). Le passage des 6 Légendaires en achats de la station est **refusé** : ils deviennent Communs.
+
+#### 16.6.1 La règle appliquée
+- **Un objet = une seule rareté.** « Objet » veut dire ce que le joueur reconnaît (un banc, des skis, une montgolfière, un bonnet), pas la base technique. Il n'y a donc ni « banc Rare », ni « skis Commun », ni « lampadaire Légendaire ». Un objet peut avoir plusieurs variantes, **toutes dans la même rareté** (3 paires de skis, toutes Légendaires).
+- **Seule exception** : le lance-boules de neige, d'Épique à Limited (planche 182g, validé).
+- **Mobilier de rue = Commun seulement** : bancs, lampadaires, transats, guirlandes de rue, drapeaux, panneaux, arches, portiques, façades et enseignes. Les catégories `Facade` et `Sign` n'existent qu'en Commun.
+- **Palier Rare → Épique visible** (DEC-097 point 5) : Rare = **laine, cuir, toile, neige** (aucune lumière, aucun mouvement) ; Épique = **travail d'artisan** (fer forgé, laiton, bois sculpté, cuir travaillé) **et lueur chaude**, toujours sans mouvement. Légendaire = or, scintillement, mouvement doux ; Mythique = forme unique, braises ; Divine = aurore animée ; Limited = noir irisé (inchangé, §16.5.1).
+- **Mêmes nombres par rareté** : 30, 24, 18, 12, 8, 4 (96 objets de coffre) + 4 Limited. Chances, pitié, vitrine, éclats, `Config/EconomyShop` : **inchangés**.
+- **Objets déjà produits qui changent de rareté** : DEC-097 point 10 remplace ici la règle « les objets déjà produits gardent leur rareté » de DEC-096. L'Art les met au palier de leur nouvelle rareté (les descendre : retirer l'or, le scintillement, le mouvement ; les monter : un accessoire en plus).
+
+#### 16.6.2 Répartition par catégorie et album
+
+| Catégorie | Commun | Rare | Épique | Légendaire | Mythique | Divine | Total | Limited |
+|---|---|---|---|---|---|---|---|---|
+| `Decor` | 10 (mobilier) | 4 (bonshommes) | 3 (igloos) | 3 | 3 | 1 | 24 | 2 |
+| `Facade` | 11 | – | – | – | – | – | 11 | – |
+| `Sign` | 9 | – | – | – | – | – | 9 | – |
+| `Outfit` | – | 15 | 9 | 2 | 3 | 1 | 30 | 1 |
+| `Effect` | – | 5 (traînées) | 3 (gerbes) | 2 (feux) | 1 (réception) | – | 11 | – |
+| `Skis` → **`Ride` « Glisse »** | – | – | – | 3 (skis) | – | 1 (motoneige) | 4 | – |
+| `Gadget` « Objets à utiliser » | – | – | 3 | 2 | 1 | 1 | 7 | 1 |
+| **Total** | **30** | **24** | **18** | **12** | **8** | **4** | **96** | **4** |
+
+**Album** : toujours 13 pages (6 par rareté + 7 par catégorie, comme la v4 validée), mêmes récompenses. Ce qui change :
+- Les pages **Façades** (11) et **Enseignes** (9) ne contiennent que des Communs : ce sont les deux premières pages qu'un joueur finit (récompense : 1 coffre du sommet), un bon objectif pour un nouveau joueur.
+- La page **Glisse** n'a que 4 objets, dont la motoneige Divine : courte mais difficile. Les pages Décor (24), Tenues (30), Effets (11) et Objets à utiliser (7) demandent aussi une Divine ou une Mythique.
+- La catégorie `Skis` est renommée `Ride` (« Glisse ») pour accueillir la motoneige ; l'indice de la page reste le même (bit sauvegardé inchangé).
+- À simuler à l'intégration avec la v4 (K1 sur les 13 pages) ; le joueur qui n'achète rien ne compte pas l'album (prudent), donc A11 ne change pas.
+
+**Sauvegarde** : 100 objets en bits (inchangé), 13 bits d'album, objet à utiliser équipé (≈ 20 o), réglage (≈ 10 o), apparence de motoneige (≈ 20 o) : **≈ +50 octets**, pire cas ≈ 22 277 / 24 576 (DEC-065), à mesurer par `RunAll`.
+
+**Nouvelles bases gratuites** (DEC-087 : aucun objet de coffre sans équivalent gratuit ; à créer par le Lead, prix et beauté à simuler) : `SnowSculpture` « Sculpture de neige » (14 × 14, famille `Landmark`), `Igloo` « Igloo » (10 × 10, modèle `village/igloo` existant), `Snowball` (boule à la main), `HandBell` « Cloche à main », `PlayerSnowmobile` (la motoneige du joueur elle-même), `SkiSpray` et `JumpLand` (gerbe de virage et gerbe de réception gratuites de DEC-094 points 2 et 3).
+
+#### 16.6.3 Commun (30) : le mobilier et les façades de la station
+Recolorations et petits accessoires de la palette, rien qui brille ni ne bouge (palier 1 à 3).
+
+| Objet | Variantes (nom affiché · id) |
+|---|---|
+| Bancs | Banc de bouleau `BenchBirch` · Banc de fonte `BenchCastIron` (était Rare) |
+| Lampadaires | Lanterne basse `LampLantern` · Lampadaire double `LampDouble` (était Rare) · Lampadaire à couronne `LampCrown` (était Légendaire) |
+| Transats | Transat au plaid `DeckchairPlaid` (était Épique) · Transat rayé `DeckchairStripe` |
+| Guirlandes de rue | Guirlandes chaudes `LightsWarm` · Guirlandes de glaçons `LightsIcicle` (était Rare) · Guirlandes d'étoiles `LightsGolden` (était Légendaire) |
+| Façades (11) | Location aux volets rouges `RentalShutRed` · Café à l'auvent rayé `CafeAwnStripe` · Boutique bleu glacier `ShopShutBlue` · Auberge vert sapin `InnShutGreen` · Garage sang-de-bœuf `GroomerOxblood` · Location aux balcons découpés `RentalCarved` (était Rare) · Auberge fleurie d'hiver `InnFlowerBox` (était Rare) · Café à ferme apparente `CafeAlpine` (était Épique) · Garage en bois brûlé `GroomerHangar` (était Épique) · Restaurant à la fresque `RestoChalet` (était Légendaire) · Auberge à l'enseigne `InnGoldSign` (était Légendaire) |
+| Drapeaux | Drapeau sapin `FlagFir` · Drapeau flocon `FlagSnowflake` · Drapeau de la montagne `FlagMountain` · Drapeau brodé `FlagGold` (était Légendaire) |
+| Panneaux, arches, portique | Panneaux de bois gravé `PisteSignWood` · Panneaux à cadre de fer `PisteSignIron` (était Épique) · Arche enguirlandée `ArchGarland` (était Rare) · Arche aux lanternes `ArchLantern` (était Légendaire) · Portique à bannières `GateBanners` (était Rare) |
+
+Les 6 objets dorés sont ramenés à l'aspect Commun par l'Art (or remplacé par du bois, du laiton terne ou une couleur de la palette ; scintillement, étoile qui tourne et enseigne qui se balance retirés) ; leur nom affiché perd « d'or ».
+
+#### 16.6.4 Rare (24) : laine, cuir, toile et neige
+Un accessoire en matière textile ou naturelle, aucune lumière, aucun mouvement (palier 4 à 6).
+
+| Objet | Variantes (nom affiché · id) | Pourquoi on le veut |
+|---|---|---|
+| Bonnets (4) | Bonnet à pompon `BeaniePompom` (était Commun, relevé : revers jacquard) · Bonnet bleu glacier `BeanieGlacier` · Bonnet à flocons `BeanieNordic` · Bonnet à oreillettes `BeanieEarflap` | le premier vrai look de skieur |
+| Écharpes (3) | Écharpe rayée `ScarfStripe` (était Commun, relevée : franges) · Écharpe écossaise `ScarfTartan` · Grande écharpe tricotée `ScarfLongKnit` | flotte derrière soi en ski (mouvement physique de l'avatar, pas une animation de l'objet) |
+| Moufles (2) | Moufles à flocon `MittensKnit` · Moufles de cuir fourrées `MittensLeather` | se voient à chaque geste |
+| Cache-oreilles (2) | Cache-oreilles fourrés `EarmuffsFur` · Cache-oreilles tricotés `EarmuffsKnit` | silhouette ronde, reconnaissable |
+| Lunettes de glacier (3) | Lunettes de glacier `GogglesRetro` · Lunettes ambrées `GogglesAmber` · Lunettes à œillères de cuir `GogglesLeather` | style de pionnier |
+| Patins en bandoulière (1) | Patins en bandoulière `SkatesShoulder` | rappelle la patinoire du lac gelé |
+| Traînées de neige (5) | Poudreuse `TrailSnowPuff` (était Commun) · Paillettes de givre `TrailSparkle` (était Commun) · Traîne de flocons `TrailFlakes` · Brume bleutée `TrailBlueMist` · Traîne d'étoiles `TrailStars` | sa signature dans la neige ; mêmes taux de particules que la trace gratuite |
+| Bonshommes de neige (4) | Bonhomme tricoté `SnowmanScarf` (était Commun, relevé : moufles et luge) · Bonhomme skieur `SnowmanSkier` · Famille de bonshommes `SnowmanFamily` · Bonhomme pisteur `SnowmanPisteur` (gilet orange, sans croix) | le décor qui fait sourire ; même emprise que le bonhomme gratuit (5,5 × 3) |
+
+#### 16.6.5 Épique (18) : le travail d'artisan et la lueur chaude
+Fer forgé, laiton, bois sculpté, cuir travaillé, et une lueur ambre (lanterne, reflet de laiton) ; toujours sans mouvement (palier 8 à 10).
+
+| Objet | Variantes (nom affiché · id) | Pourquoi on le veut |
+|---|---|---|
+| Chapkas (2) | Chapka `HatFur` (gardée) · Chapka arctique `HatFurArctic` (fourrure blanche, plaque de laiton) | look de grand froid |
+| Sacs de montagne (3) | Sac de guide `PackGuide` (corde lovée, boucles de laiton) · Hotte d'osier `PackWicker` · Sac de cuir repoussé `PackLeather` | se voit de dos, toujours |
+| Piolets portés (2) | Piolet de bois `IceAxeWood` · Piolet gravé `IceAxeEngraved` | l'objet des alpinistes, sur le sac |
+| Raquettes portées (2) | Raquettes cintrées `SnowshoeBent` · Raquettes d'osier `SnowshoeWicker` | tradition de montagne |
+| Gerbes de virage (3) | Gerbe d'or `SprayGoldDust` (reprend l'image de l'ancien `TrailGoldDust`) · Gerbe de glace `SprayIce` · Gerbe d'étoiles `SprayStars` | chaque virage serré se voit ; mêmes taux que la gerbe gratuite |
+| Igloos (3) | Igloo aux lanternes `IglooLantern` · Igloo du trappeur `IglooTrapper` (peaux, lampe à pétrole) · Igloo à la porte forgée `IglooForged` | un vrai abri de neige avec une lueur chaude à l'intérieur ; même emprise que l'igloo gratuit (10 × 10) |
+| Clarines (2) | Clarine sculptée `BellCarved` (collier de cuir brodé) · Clarine de laiton `BellClarine` | **à utiliser** : on la fait sonner, les visiteurs proches tournent la tête |
+| Lance-boules (1) | Lance-boules en pin `LauncherPine` | **à utiliser** (§16.5.6) |
+
+#### 16.6.6 Légendaire (12) : l'or qui scintille et bouge doucement
+
+| Objet | Variantes (nom affiché · id) | Pourquoi on le veut |
+|---|---|---|
+| Skis (3) | Skis à la feuille d'or `SkisGoldLeaf` (modélisés) · Skis ivoire et or `SkisIvoryGold` (modélisés) · Skis au loup d'argent `SkisSilverWolf` | les seuls skis de la collection : traînée d'or au-dessus d'une vitesse, même vitesse que les skis offerts |
+| Grand sapin de fête (1) | Sapin à l'étoile d'or `FirGoldStar` (modélisé) | 31 studs, l'étoile tourne plus vite quand on approche |
+| Statue (1) | Statue d'or du chamois `StatueChamois` | le monument de la station ; `SnowSculpture` 14 × 14 |
+| Horloge (1) | Horloge aux automates `ClockAutomaton` | à chaque heure du jeu, de petits personnages de bois doré sortent et dansent ; `SnowSculpture` 14 × 14 |
+| Tenue de guide (1) | Manteau de guide 1960 `CoatLoden` (bâton modélisé) | la lanterne du bâton s'allume la nuit et à l'arrêt |
+| Chapeau tyrolien (1) | Chapeau tyrolien à l'edelweiss d'or `HatTyrol` (modélisé) | l'edelweiss scintille à chaque saut |
+| Feux de la Fête (2) | Feu d'artifice doré `FireGolden` (modélisé) · Feu des comètes d'or `FireGoldComet` (reprend l'idée de `FireComet`) | les seuls feux de la collection, vus de toute la station |
+| Cor des Alpes (1) | Cor des Alpes doré `HornGold` | **à utiliser** : l'écho revient de la montagne, les visiteurs applaudissent |
+| Lance-boules (1) | Lance-boules doré `LauncherGold` | rafale de 3 à traînée dorée |
+
+#### 16.6.7 Mythique (8) : formes uniques et braises
+
+| Objet | Nom affiché · id | Pourquoi on le veut |
+|---|---|---|
+| Montgolfière | Montgolfière captive `Montgolfiere` | 36 studs, monte et descend doucement, le brûleur rugit et crache des braises à l'approche ; `SnowSculpture` 14 × 14 |
+| Brasero | Grand brasero des cimes `BrazierSummit` | trépied de fer forgé géant, flammes et braises qui montent, crépitement ; `SnowSculpture` 14 × 14 |
+| Forge | Forge de braise `ForgeEmber` | enclume, soufflet et foyer rougeoyant ; le marteau frappe et fait jaillir des étincelles quand on approche ; `SnowSculpture` 14 × 14 |
+| Couronne | Couronne de cristal de roche `CrownRockCrystal` | rubis qui pulse, braises fines au saut |
+| Bottes | Bottes de braise `BootsEmber` | chaque pas laisse une braise qui s'éteint dans la neige |
+| Médaillon | Médaillon de braise `AmuletEmber` | pierre rouge qui bat au rythme de la course |
+| Réception de saut | Réception de braises `LandEmber` | à chaque réception de saut (DEC-094), un cercle de braises dans la neige ; mêmes taux que la gerbe gratuite |
+| Lance-boules | Lance-boules de braise `LauncherEmber` | étincelles et braises à l'impact |
+
+#### 16.6.8 Divine (4) : l'aurore
+
+| Objet | Nom affiché · id | Pourquoi on le veut |
+|---|---|---|
+| Motoneige | **Motoneige de l'aurore** `SnowmobileAurora` | l'apparence de la motoneige du joueur : carrosserie nuit et cristal, liseré `_Aurora` animé, phare qui s'irise à l'accélération, ruban d'aurore dans la trace. **Même vitesse, même accélération, même tenue de route que la motoneige normale** (D11, DEC-009 : aucune différence de déplacement) |
+| Flèche | Flèche de l'aurore `AuroraSpire` | une petite aurore se déroule au-dessus, carillon à l'approche, visible de toute la vallée la nuit ; `SnowSculpture` 14 × 14 |
+| Cape | Cape de l'aurore `CapeAurora` | cape rigide à liseré `_Aurora`, étincelles multicolores à la course et au saut |
+| Lance-boules | Lance-boules de l'aurore `LauncherAurora` | boules d'aurore qui tracent un arc lumineux |
+
+**Point à trancher (motoneige)** : la motoneige du joueur est prévue « dans les mises à jour » (`PLAN_ULTRA.md`, ligne 27) et §12 excluait les objets de coffre « liés à une activité absente du lancement (… motoneige du joueur) ». Un objet tiré d'un coffre doit être utilisable. Deux voies : (a) la motoneige du joueur arrive au lancement (Lead) ; (b) la Motoneige de l'aurore n'entre dans les coffres qu'avec la mise à jour de la motoneige, et la Divine compte 3 objets au lancement. **Essai simulé le 2026-12-09** (copie de `economy_shop_v2_sim.py` avec Divine = 3, Config non modifiée) : tous les contrôles passent sauf K1, qui échoue comme prévu tant que la Config dit 4 (56/57) ; A10 : 41 % en 4 semaines, 97 % en un an ; A11 : 197 parties sur 200 complètes en un an (179 avec 4 Divines). Si (b) est retenue : `ItemsPerRarity.Divine = 3` au lancement, puis 4 avec la mise à jour. **Recommandation : (b)**, sauf si la motoneige est déjà prévue pour le lancement.
+
+#### 16.6.9 Limited (4) : noir irisé, un objet que personne n'a ailleurs
+
+| Événement | Nom affiché · id | Catégorie | Pourquoi on le veut |
+|---|---|---|---|
+| Noël | Lance-boules de la nuit de Noël `LtdNoelLauncher` | `Gadget` | boules-flocons de cristal, pluie d'étoiles, grelots |
+| Noël | Traîneau de la nuit de Noël `LtdNoelSleigh` | `Decor` | grand traîneau de fer noirci irisé chargé de paquets, grelots à l'approche ; `SnowSculpture` 14 × 14 |
+| Carnaval | Masque du carnaval `LtdCarnivalMask` | `Outfit` | demi-masque noir irisé à plumes qui ondulent au saut |
+| Carnaval | Char du carnaval `LtdCarnivalFloat` | `Decor` | petit char de bois noir irisé, rubans et grosse tête de bonhomme de carnaval qui hoche à l'approche ; `SnowSculpture` 14 × 14 |
+
+`LtdCarnivalTrail` (v4) est remplacé par le char : les traînées sont Rares. `LtdNoelSkis` reste retiré (les skis sont Légendaires).
+
+#### 16.6.10 Ce que deviennent les objets déjà produits ou nommés
+
+| Objet | Avant | v5 |
+|---|---|---|
+| `RestoChalet`, `InnGoldSign`, `ArchLantern`, `LampCrown`, `LightsGolden`, `FlagGold` | Légendaire | **Commun** (ramenés à l'aspect Commun par l'Art) |
+| `BenchCastIron`, `LampDouble`, `RentalCarved`, `InnFlowerBox`, `ArchGarland`, `GateBanners`, `LightsIcicle` | Rare | **Commun** (mobilier, façade, enseigne) |
+| `DeckchairPlaid`, `CafeAlpine`, `GroomerHangar`, `PisteSignIron` | Épique | **Commun** |
+| `BeaniePompom`, `ScarfStripe`, `SnowmanScarf`, `TrailSnowPuff`, `TrailSparkle` | Commun | **Rare** (relevés d'un accessoire ou d'un second émetteur) |
+| `TrailGoldDust` (image) | Épique | réemployée pour `SprayGoldDust` (Épique) |
+| `FirGoldStar`, `CoatLoden`, `HatTyrol`, `SkisGoldLeaf`, `SkisIvoryGold`, `FireGolden`, `HatFur`, `TrailFlakes`, `LightsWarm`, drapeaux, `PisteSignWood`, façades recoloriées | — | **gardent leur rareté** |
+| `SkisOak`, `SkisRedStripe`, `SkisFir` (images), `SkisGlacier` (image), `SkisRetro1960` (petit kit), `SkisCarbon` (image) | Commun à Épique | **mis en réserve** (gardés dans le dépôt, hors catalogue) : les skis n'existent qu'en Légendaire. Pourront servir de récompenses hors coffre si le créateur le veut |
+| `FirRibbon` (petit sapin enrubanné) | Commun | **mis en réserve** : le sapin n'existe qu'en Légendaire (`FirGoldStar`) |
+| `PartyLanterns` (image) | Épique | **mis en réserve** : les feux de la Fête n'existent qu'en Légendaire |
+| `JacketRed`, `JacketNight`, `SweaterNordic`, `CoatPisteur` (vêtements jamais produits, gabarit manquant) | Commun à Épique | retirés |
+| v3 et v4 non produits et sans place : `BenchCarved`, `LampForged`, `DeckchairFur`, `ShopAwning`, `CafeSkiRack`, `InnCarvedBalc`, `FlagChamois`, `FlagFringed`, `PisteSignFir`, `ArchCarved`, `GateIron`, `LightsBaubles`, `FireRedGreen`, `FireComet`, `SkisBirch`, `SkisNavy`, `SkisNordic`, `SkisChamois`, `SkisMarquetry`, `SkisEngraved`, `SkisEmber`, `SkisAurora`, `TrailGoldComet`, `TrailEmber`, `FireEmberRain`, `ScarfEmber`, `SnowmanKing`, `StatueIceStag`, `LtdCarnivalTrail`, `LtdNoelSkis` | — | retirés de la liste (rien de modélisé, aucun travail perdu) |
+
+#### 16.6.11 Planches de référence (noms exacts)
+- **182h (Rare et Épique, nouvelle)** : Rare : Bonnet à pompon (`BeaniePompom`), Bonnet bleu glacier (`BeanieGlacier`), Bonnet à flocons (`BeanieNordic`), Bonnet à oreillettes (`BeanieEarflap`), Écharpe rayée (`ScarfStripe`), Écharpe écossaise (`ScarfTartan`), Grande écharpe tricotée (`ScarfLongKnit`), Moufles à flocon (`MittensKnit`), Moufles de cuir fourrées (`MittensLeather`), Cache-oreilles fourrés (`EarmuffsFur`), Cache-oreilles tricotés (`EarmuffsKnit`), Lunettes de glacier (`GogglesRetro`), Lunettes ambrées (`GogglesAmber`), Lunettes à œillères de cuir (`GogglesLeather`), Patins en bandoulière (`SkatesShoulder`), Bonhomme tricoté (`SnowmanScarf`), Bonhomme skieur (`SnowmanSkier`), Famille de bonshommes (`SnowmanFamily`), Bonhomme pisteur (`SnowmanPisteur`) ; Épique : Chapka (`HatFur`), Chapka arctique (`HatFurArctic`), Sac de guide (`PackGuide`), Hotte d'osier (`PackWicker`), Sac de cuir repoussé (`PackLeather`), Piolet de bois (`IceAxeWood`), Piolet gravé (`IceAxeEngraved`), Raquettes cintrées (`SnowshoeBent`), Raquettes d'osier (`SnowshoeWicker`), Igloo aux lanternes (`IglooLantern`), Igloo du trappeur (`IglooTrapper`), Igloo à la porte forgée (`IglooForged`), Clarine sculptée (`BellCarved`), Clarine de laiton (`BellClarine`). Les traînées et gerbes (`TrailBlueMist`, `TrailStars`, `SprayIce`, `SprayStars`) sont des images de particules, sans planche.
+- **182f (Légendaires nouveaux et bases gratuites)** : Statue d'or du chamois (`StatueChamois`), Horloge aux automates (`ClockAutomaton`), Skis au loup d'argent (`SkisSilverWolf`), Feu des comètes d'or (`FireGoldComet`), Cor des Alpes doré (`HornGold`) ; bases gratuites Sculpture de neige (`SnowSculpture`), Igloo (`Igloo`), Cloche à main (`HandBell`).
+- **182d (Mythiques et Divines)** : Montgolfière captive (`Montgolfiere`), Grand brasero des cimes (`BrazierSummit`), Forge de braise (`ForgeEmber`), Couronne de cristal de roche (`CrownRockCrystal`), Bottes de braise (`BootsEmber`), Médaillon de braise (`AmuletEmber`), Réception de braises (`LandEmber`), Lance-boules de braise (`LauncherEmber`) ; Motoneige de l'aurore (`SnowmobileAurora`), Flèche de l'aurore (`AuroraSpire`), Cape de l'aurore (`CapeAurora`), Lance-boules de l'aurore (`LauncherAurora`).
+- **182e (Limited)** : Lance-boules de la nuit de Noël (`LtdNoelLauncher`), Traîneau de la nuit de Noël (`LtdNoelSleigh`), Masque du carnaval (`LtdCarnivalMask`), Char du carnaval (`LtdCarnivalFloat`).
+- **182g (lance-boules)** : inchangée (§16.5.9).
+- **Retouches sans planche** (Art) : ramener à l'aspect Commun les 17 objets descendus en Commun ; relever les 5 objets montés en Rare.
+
+#### 16.6.12 Simulation
+Aucune valeur de `Config/Economy*` n'a changé (mêmes nombres par rareté). Simulateurs relancés le 2026-12-09 : voir le rapport du lot (même résultat que la v4). À l'intégration : 13 pages d'album et catégorie `Ride` (K1), prix et beauté des bases gratuites, et, si la voie (b) de la motoneige est retenue, Divine à 3 objets au lancement.
