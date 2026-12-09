@@ -1,11 +1,11 @@
 {
  "name": "MET_Landmark_WelcomeArch_Lantern",
- "triangles": 2876,
+ "triangles": 3012,
  "parts": {
   "MET_Landmark_WelcomeArch_Lantern_Anchor": 8,
   "MET_Landmark_WelcomeArch_Lantern_Concrete": 264,
   "MET_Landmark_WelcomeArch_Lantern_Garland_Light": 204,
-  "MET_Landmark_WelcomeArch_Lantern_Gold": 1188,
+  "MET_Landmark_WelcomeArch_Lantern_Gold": 1252,
   "MET_Landmark_WelcomeArch_Lantern_Iron": 780,
   "MET_Landmark_WelcomeArch_Lantern_Lanterns_Light": 24,
   "MET_Landmark_WelcomeArch_Lantern_Light": 48,
@@ -13,6 +13,8 @@
   "MET_Landmark_WelcomeArch_Lantern_Sign_WoodLight": 24,
   "MET_Landmark_WelcomeArch_Lantern_Snow": 132,
   "MET_Landmark_WelcomeArch_Lantern_SnowShade": 80,
+  "MET_Landmark_WelcomeArch_Lantern_Star_Gold": 36,
+  "MET_Landmark_WelcomeArch_Lantern_Star_GoldLight": 36,
   "MET_Landmark_WelcomeArch_Lantern_Stone": 24,
   "MET_Landmark_WelcomeArch_Lantern_WoodDark": 88
  },

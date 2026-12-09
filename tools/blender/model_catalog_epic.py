@@ -36,6 +36,7 @@ import tex_tools as T
 import chalet_kit as C
 import trim_kit as TK
 
+MAIN = __name__ == "__main__"   # lance par Blender (--python) ; False si importe comme bibliotheque
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 root = os.path.abspath(argv[0] if argv and not argv[0].startswith("--") else os.getcwd())
 DO_RENDER = "--no-render" not in argv
@@ -183,7 +184,7 @@ TEXS = {"SkisCarbon": (save(tex_carbon(), SKIDIR, "MET_SkiTop_Carbon.png"),
         "PartyLanterns": (save(fx_paper_lantern(), FXDIR, "MET_FX_PaperLantern.png"),
                           "lanterne de papier allumée (128 × 128, couleurs dans l'image) : `ParticleEmitter.Texture` de la Fête"),
         "TrailGoldDust": (save(fx_gold_dust(), FXDIR, "MET_FX_GoldDust.png"),
-                          "paillettes d'or (128 × 128, couleurs dans l'image) : `ParticleEmitter.Texture` de la trace")}
+                          "paillettes d'or (128 × 128, couleurs dans l'image) : `ParticleEmitter.Texture` de la trace")} if MAIN else {}
 
 
 # =========================================================================================================
@@ -719,13 +720,14 @@ LIMITS = ["Rien n'est importé ; pas de capture Studio en qualité haute et bass
           "Version 1 des bâtiments (blocs) : pas d'habillage (le style s'applique à partir de la version 2).",
           "`CoatPisteur` : non produit (voir « Vêtement »)."]
 
-models = V.run_pipeline(root, "model_catalog_epic.py", "catalog_epic", "Catalogue : objets Épiques", SPECS,
-                        render_fn=render, do_render=DO_RENDER, fiche=dict(intro=[], sections=[], limits=[]),
-                        finish_title="catalogue, objets Épiques", category=CAT, fiche_prefix="import", finish_prefix="finish")
-print(f"EPIC_DONE models={len(models)} tris={sum(m['rr']['triangles'] for m in models)}", flush=True)
-d = dict(title="Catalogue : objets Épiques", script="model_catalog_epic.py", blend=f"assets/blender/{CAT}/catalog_epic.blend",
-         models=models, renders=([f"assets/models/{CAT}/catalog_epic_sheet.png", f"assets/models/{CAT}/catalog_epic_contexte.png",
-                                  f"assets/models/{CAT}/catalog_epic_particules.png"] if DO_RENDER else []),
-         finish="finish_catalog_epic_studio.luau", intro=INTRO, sections=sections(models), limits=LIMITS)
-V.write_fiche(os.path.join(root, "docs", "reports", f"import-catalog-epic-{V.TODAY}.md"), d)
-print("FICHE_DONE", flush=True)
+if MAIN:  # importable sans effet (model_catalog_prestige_v2.py, model_catalog_mythic.py)
+    models = V.run_pipeline(root, "model_catalog_epic.py", "catalog_epic", "Catalogue : objets Épiques", SPECS,
+                            render_fn=render, do_render=DO_RENDER, fiche=dict(intro=[], sections=[], limits=[]),
+                            finish_title="catalogue, objets Épiques", category=CAT, fiche_prefix="import", finish_prefix="finish")
+    print(f"EPIC_DONE models={len(models)} tris={sum(m['rr']['triangles'] for m in models)}", flush=True)
+    d = dict(title="Catalogue : objets Épiques", script="model_catalog_epic.py", blend=f"assets/blender/{CAT}/catalog_epic.blend",
+             models=models, renders=([f"assets/models/{CAT}/catalog_epic_sheet.png", f"assets/models/{CAT}/catalog_epic_contexte.png",
+                                      f"assets/models/{CAT}/catalog_epic_particules.png"] if DO_RENDER else []),
+             finish="finish_catalog_epic_studio.luau", intro=INTRO, sections=sections(models), limits=LIMITS)
+    V.write_fiche(os.path.join(root, "docs", "reports", f"import-catalog-epic-{V.TODAY}.md"), d)
+    print("FICHE_DONE", flush=True)

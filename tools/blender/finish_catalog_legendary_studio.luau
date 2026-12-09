@@ -4,15 +4,15 @@
 -- catalogue, objets Légendaires
 -- Usage (Studio Director, MET_Sandbox, mode Édition) : après l'envoi Open Cloud, insert_asset et FinishImport :
 --   FinishImport { name = "MET_Decor_FirGoldStar", folder = "Catalog", x = 14.41, y = 31.17, z = 14.62, parts = 5 }
---   FinishImport { name = "MET_Decor_LampCrown", folder = "Catalog", x = 3.47, y = 13.05, z = 1.57, parts = 4 }
+--   FinishImport { name = "MET_Decor_LampCrown", folder = "Catalog", x = 3.47, y = 13.94, z = 1.57, parts = 6 }
 --   FinishImport { name = "MET_Facade_RestoChalet", folder = "Catalog", x = 40, y = 27, z = 32, parts = 9 }
 --   FinishImport { name = "MET_Facade_InnGoldSign", folder = "Catalog", x = 56, y = 32, z = 40, parts = 7 }
---   FinishImport { name = "MET_Acc_GuideStaff", folder = "Catalog", x = 2.79, y = 6.33, z = 0.96, parts = 8 }
---   FinishImport { name = "MET_Acc_HatTyrol", folder = "Catalog", x = 2.81, y = 1.56, z = 2.25, parts = 7 }
---   FinishImport { name = "MET_Skis_Gold_Kit", folder = "Catalog", x = 1.3, y = 0.87, z = 5.22, parts = 3 }
---   FinishImport { name = "MET_Decor_Garland_Star", folder = "Catalog", x = 8.24, y = 2.64, z = 0.24, parts = 3 }
---   FinishImport { name = "MET_Landmark_WelcomeArch_Lantern", folder = "Catalog", x = 30.8, y = 21.91, z = 5.95, parts = 13 }
---   FinishImport { name = "MET_Decor_FlagPole_GoldTop", folder = "Catalog", x = 6.67, y = 23.87, z = 1.9, parts = 4 }
+--   FinishImport { name = "MET_Acc_GuideStaff", folder = "Catalog", x = 2.79, y = 6.33, z = 0.96, parts = 10 }
+--   FinishImport { name = "MET_Acc_HatTyrol", folder = "Catalog", x = 2.81, y = 1.56, z = 2.3, parts = 9 }
+--   FinishImport { name = "MET_Skis_Gold_Kit", folder = "Catalog", x = 1.3, y = 0.87, z = 5.22, parts = 5 }
+--   FinishImport { name = "MET_Decor_Garland_Star", folder = "Catalog", x = 8.24, y = 2.64, z = 0.34, parts = 5 }
+--   FinishImport { name = "MET_Landmark_WelcomeArch_Lantern", folder = "Catalog", x = 30.8, y = 21.91, z = 5.95, parts = 15 }
+--   FinishImport { name = "MET_Decor_FlagPole_GoldTop", folder = "Catalog", x = 6.67, y = 25.07, z = 1.9, parts = 4 }
 -- puis sélectionner le ou les Models rangés dans ReplicatedStorage.MET_Assets et coller ce fichier dans la barre
 -- de commande. Pour chaque Model : 1. aucune MeshPart ne collisionne (collisions = Parts simples), ancrage ;
 -- 2. repère `_Anchor` invisible ; 3. SurfaceAppearance (images DÉJÀ envoyées, aucun nouvel envoi) sur `_WoodDark`,
@@ -46,14 +46,19 @@ local EXTRA: { [string]: { color: string, material: Enum.Material } } = {
 }
 
 type Box = { name: string, cf: CFrame, size: Vector3, truss: boolean? }
-type Spec = { colliders: { Box }, markers: { [string]: CFrame }, hidden: { string }, sleepGlass: boolean,
+type Spec = { colliders: { Box }, markers: { [string]: CFrame }, hosts: { [string]: { [string]: CFrame } },
+	hidden: { string }, sleepGlass: boolean,
 	attrs: { [string]: any }, transp: { [string]: number } }
 local SPECS: { [string]: Spec } = {
 	MET_Decor_FirGoldStar = {
 		colliders = {
 		},
 		markers = {
-			Glint = CFrame.new(0, 29.8214, 0),
+		},
+		hosts = {
+			Glint = {
+				Glint = CFrame.new(0, 29.8214, 0),
+			},
 		},
 		hidden = {  },
 		sleepGlass = false,
@@ -66,7 +71,11 @@ local SPECS: { [string]: Spec } = {
 		colliders = {
 		},
 		markers = {
-			Glint = CFrame.new(0, 11.1071, 0),
+		},
+		hosts = {
+			Glint = {
+				Glint = CFrame.new(0, 11.1071, 0),
+			},
 		},
 		hidden = {  },
 		sleepGlass = false,
@@ -79,10 +88,14 @@ local SPECS: { [string]: Spec } = {
 		colliders = {
 		},
 		markers = {
-			Glint = CFrame.new(0, 20, -2.3),
 			HangSign = CFrame.lookAt(Vector3.new(-10.6, 11.05, -4.68), Vector3.new(-9.6, 11.05, -4.68)),
 			Lights_G1 = CFrame.new(-10.35, 5.75, -3.05),
 			Lights_G2 = CFrame.new(10.35, 5.75, -3.05),
+		},
+		hosts = {
+			Glint = {
+				Glint = CFrame.new(0, 20, -2.3),
+			},
 		},
 		hidden = {  },
 		sleepGlass = false,
@@ -95,10 +108,14 @@ local SPECS: { [string]: Spec } = {
 		colliders = {
 		},
 		markers = {
-			Glint = CFrame.new(-20.8, 9, -8.8),
 			HangSign = CFrame.lookAt(Vector3.new(-20.8, 7.65, -8.8), Vector3.new(-19.8, 7.65, -8.8)),
 			Lights_G1 = CFrame.new(-21.1, 5.1, -7.17),
 			Lights_G2 = CFrame.new(21.1, 5.1, -7.17),
+		},
+		hosts = {
+			Glint = {
+				Glint = CFrame.new(-20.8, 9, -8.8),
+			},
 		},
 		hidden = {  },
 		sleepGlass = false,
@@ -112,7 +129,12 @@ local SPECS: { [string]: Spec } = {
 		},
 		markers = {
 			BodyBackAttachment = CFrame.lookAt(Vector3.new(0, 3.4, 0), Vector3.new(0, 3.4, -1)),
-			Glint = CFrame.new(-0.2888, 5.439, 0.35),
+			LanternHook = CFrame.new(-0.4494, 5.7834, 0.35),
+		},
+		hosts = {
+			Glint = {
+				Glint = CFrame.new(-0.2888, 5.439, 0.35),
+			},
 		},
 		hidden = {  },
 		sleepGlass = false,
@@ -125,7 +147,12 @@ local SPECS: { [string]: Spec } = {
 		},
 		markers = {
 			HatAttachment = CFrame.lookAt(Vector3.new(0, 0.55, 0), Vector3.new(0, 0.55, -1)),
-			Glint = CFrame.new(-0.74, 0.42, -0.18),
+			FeatherPivot = CFrame.new(-0.76, 0.36, 0.2),
+		},
+		hosts = {
+			Glint = {
+				Glint = CFrame.new(-0.74, 0.42, -0.18),
+			},
 		},
 		hidden = {  },
 		sleepGlass = false,
@@ -137,8 +164,14 @@ local SPECS: { [string]: Spec } = {
 		colliders = {
 		},
 		markers = {
-			Glint_L = CFrame.new(-0.45, 0.2, -1.25),
-			Glint_R = CFrame.new(0.45, 0.2, -1.25),
+			StarL = CFrame.lookAt(Vector3.new(-0.45, 0.74, -2.585), Vector3.new(-0.45, 0.74, -3.585)),
+			StarR = CFrame.lookAt(Vector3.new(0.45, 0.74, -2.585), Vector3.new(0.45, 0.74, -3.585)),
+		},
+		hosts = {
+			Glint = {
+				Glint_L = CFrame.new(-0.45, 0.2, -1.25),
+				Glint_R = CFrame.new(0.45, 0.2, -1.25),
+			},
 		},
 		hidden = {  },
 		sleepGlass = false,
@@ -152,7 +185,11 @@ local SPECS: { [string]: Spec } = {
 		markers = {
 			Hook_L = CFrame.new(-4, 2.6, 0),
 			Hook_R = CFrame.new(4, 2.6, 0),
-			Glint = CFrame.new(0, 1.55, 0),
+		},
+		hosts = {
+			Glint = {
+				Glint = CFrame.new(0, 0.7, 0),
+			},
 		},
 		hidden = {  },
 		sleepGlass = false,
@@ -167,11 +204,15 @@ local SPECS: { [string]: Spec } = {
 			{ name = "Beam", cf = CFrame.new(0, 14.6, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(30.800, 3.600, 3.400) },
 		},
 		markers = {
-			Glint_1 = CFrame.new(-13, 18.85, 0),
-			Glint_2 = CFrame.new(13, 18.85, 0),
 			Sign = CFrame.lookAt(Vector3.new(0, 14.6, -1.79), Vector3.new(0, 14.6, -2.79)),
 			SignBack = CFrame.lookAt(Vector3.new(0, 14.6, 1.79), Vector3.new(0, 14.6, 2.79)),
 			AltitudeSign = CFrame.lookAt(Vector3.new(13, 10.7, -1.82), Vector3.new(13, 10.7, -2.82)),
+		},
+		hosts = {
+			Glint = {
+				Glint_1 = CFrame.new(-13, 18.85, 0),
+				Glint_2 = CFrame.new(13, 18.85, 0),
+			},
 		},
 		hidden = {  },
 		sleepGlass = false,
@@ -183,7 +224,11 @@ local SPECS: { [string]: Spec } = {
 		colliders = {
 		},
 		markers = {
-			Glint = CFrame.new(0, 23.1714, 0),
+		},
+		hosts = {
+			Glint = {
+				Glint = CFrame.new(0, 23.3714, 0),
+			},
 		},
 		hidden = {  },
 		sleepGlass = false,
@@ -289,6 +334,28 @@ for _, root in Selection:Get() do
 		host.Size = Vector3.new(0.2, 0.2, 0.2)
 		host.CFrame = pivot
 		for nm, cf in spec.markers do
+			local att = Instance.new("Attachment")
+			att.Name = nm
+			att.CFrame = cf
+			att.Parent = host
+		end
+		host.Parent = model
+	end
+	for hostName, marks in spec.hosts do
+		if model:FindFirstChild(hostName) then
+			continue
+		end
+		local host = Instance.new("Part")
+		host.Name = hostName
+		host.Anchored = true
+		host.CanCollide = false
+		host.CanQuery = false
+		host.CanTouch = false
+		host.CastShadow = false
+		host.Transparency = 1
+		host.Size = Vector3.new(0.2, 0.2, 0.2)
+		host.CFrame = pivot
+		for nm, cf in marks do
 			local att = Instance.new("Attachment")
 			att.Name = nm
 			att.CFrame = cf

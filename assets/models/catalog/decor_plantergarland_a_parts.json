@@ -1,0 +1,18 @@
+{
+ "name": "MET_Decor_PlanterGarland_A",
+ "triangles": 404,
+ "parts": {
+  "MET_Decor_PlanterGarland_A_Anchor": 8,
+  "MET_Decor_PlanterGarland_A_Fir": 144,
+  "MET_Decor_PlanterGarland_A_Lights_Light": 72,
+  "MET_Decor_PlanterGarland_A_Red": 180
+ },
+ "size_studio": [
+  6.34,
+  3.72,
+  3.43
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

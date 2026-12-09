@@ -1,15 +1,17 @@
 {
  "name": "MET_Decor_LampCrown",
- "triangles": 754,
+ "triangles": 836,
  "parts": {
   "MET_Decor_LampCrown_Anchor": 8,
-  "MET_Decor_LampCrown_Gold": 518,
+  "MET_Decor_LampCrown_Gold": 528,
   "MET_Decor_LampCrown_Iron": 204,
-  "MET_Decor_LampCrown_Lights_Light": 24
+  "MET_Decor_LampCrown_Lights_Light": 24,
+  "MET_Decor_LampCrown_Star_Gold": 36,
+  "MET_Decor_LampCrown_Star_GoldLight": 36
  },
  "size_studio": [
   3.47,
-  13.05,
+  13.94,
   1.57
  ],
  "markers": {

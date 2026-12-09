@@ -4,9 +4,11 @@
  "parts": {
   "MET_Acc_GuideStaff_Anchor": 8,
   "MET_Acc_GuideStaff_Brass": 40,
-  "MET_Acc_GuideStaff_Gold": 142,
+  "MET_Acc_GuideStaff_Gold": 112,
   "MET_Acc_GuideStaff_Horn": 48,
-  "MET_Acc_GuideStaff_Iron": 116,
+  "MET_Acc_GuideStaff_Iron": 38,
+  "MET_Acc_GuideStaff_Lantern_Gold": 30,
+  "MET_Acc_GuideStaff_Lantern_Iron": 78,
   "MET_Acc_GuideStaff_Lantern_Light": 12,
   "MET_Acc_GuideStaff_LeatherDark": 36,
   "MET_Acc_GuideStaff_WoodLight": 28
@@ -21,6 +23,11 @@
    0.0,
    3.4,
    0.0
+  ],
+  "LanternHook": [
+   -0.449,
+   5.783,
+   0.35
   ],
   "Glint": [
    -0.289,

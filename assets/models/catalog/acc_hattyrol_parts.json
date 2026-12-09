@@ -1,25 +1,32 @@
 {
  "name": "MET_Acc_HatTyrol",
- "triangles": 680,
+ "triangles": 716,
  "parts": {
   "MET_Acc_HatTyrol_Anchor": 8,
-  "MET_Acc_HatTyrol_FabricCream": 44,
-  "MET_Acc_HatTyrol_Feather": 28,
-  "MET_Acc_HatTyrol_Gold": 140,
-  "MET_Acc_HatTyrol_GoldLight": 20,
+  "MET_Acc_HatTyrol_FabricCream": 32,
+  "MET_Acc_HatTyrol_Feather_FabricCream": 12,
+  "MET_Acc_HatTyrol_Feather_Feather": 28,
+  "MET_Acc_HatTyrol_Feather_Gold": 20,
+  "MET_Acc_HatTyrol_Gold": 120,
+  "MET_Acc_HatTyrol_GoldLight": 56,
   "MET_Acc_HatTyrol_Loden": 408,
   "MET_Acc_HatTyrol_Red": 32
  },
  "size_studio": [
   2.81,
   1.56,
-  2.25
+  2.3
  ],
  "markers": {
   "HatAttachment": [
    0.0,
    0.55,
    0.0
+  ],
+  "FeatherPivot": [
+   -0.76,
+   0.36,
+   0.2
   ],
   "Glint": [
    -0.74,

@@ -35,6 +35,7 @@ import kit_sheet as S
 import tex_tools as T
 import chalet_kit as C
 
+MAIN = __name__ == "__main__"   # lance par Blender (--python) ; False si importe comme bibliotheque
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 root = os.path.abspath(argv[0] if argv and not argv[0].startswith("--") else os.getcwd())
 DO_RENDER = "--no-render" not in argv
@@ -315,7 +316,7 @@ TEXS = {"SkisGoldLeaf": (save(tex_goldleaf(), SKIDIR, "MET_SkiTop_GoldLeaf.png")
         "FlagGold": (save(flag_gold(), CATDIR, "MET_Flag_GoldEmbroidered.png"),
                      "toile (600 × 400) : velours bordeaux brodé d'or, frange au bord libre ; `ColorMap` de `MET_Decor_FlagCloth_A_FlagCloth`"),
         "RestoChalet": (save(tex_fresco(), CATDIR, "MET_Facade_RestoFresco.png"),
-                        f"fresque du pignon ({FW} × {FH}) : `ColorMap` de `MET_Facade_RestoChalet_Roof_Fresco` (UV dédiées)")}
+                        f"fresque du pignon ({FW} × {FH}) : `ColorMap` de `MET_Facade_RestoChalet_Roof_Fresco` (UV dédiées)")} if MAIN else {}
 
 
 # =========================================================================================================
@@ -464,7 +465,7 @@ def b_fir_gold(a):
         f"Habillage de `MET_Tree_Fir_L` (même pivot : boîte `_Anchor` centrée sur le sapin) : **étoile d'or** à 5 branches au "
         f"sommet (cœur lumineux `Star_GoldLight`, Neon #FFD27A), ruban d'or en spirale, guirlande d'ampoules chaudes "
         f"(`Garland_Light`), {k} boules d'or au bord des étages. L'étoile dépasse le sapin de 2,6 studs (nouvelle silhouette).",
-        "Repère `Glint` : centre de l'étoile (scintillement d'or proposé, §55.3). Aucune PointLight, aucune collision."])
+        "Repère `Glint` : centre de l'étoile (scintillement d'or validé, DEC-097 point 8, §55.3). Aucune PointLight, aucune collision."])
 
 
 # =========================================================================================================
@@ -476,7 +477,14 @@ def b_lamp_crown(a):
         ang = k * math.pi / 4
         a.cone("Gold", 0.07, 0.38, (0.47 * math.cos(ang), 0.47 * math.sin(ang), zl + 0.06), seg=5)
     a.cyl("Gold", 0.06, 0.32, (0, 0, 3.4 * M), seg=6)
-    gold_cap(a, (0, 0, 3.4 * M + 0.28), r=0.17, spike=0.32)
+    a.ico("Gold", 0.17, (0, 0, 3.4 * M + 0.42), sub=1)
+    a.cyl("Gold", 0.04, 0.3, (0, 0, 3.4 * M + 0.55), seg=6)
+    # 2026-12-09 (prestige sans Glint) : etoile d'or a coeur lumineux qui tourne au sommet (groupe `Star`, M2)
+    zst = 3.4 * M + 1.3
+    a.group = "Star"
+    star(a, "Gold", (0, 0, zst), 0.5, 0.12)
+    star(a, "GoldLight", (0, 0, zst), 0.26, 0.2, inner=0.5)
+    a.group = None
     for z, r in ((0.13 * M, 0.66), (1.2 * M, 0.31), (2.86 * M, 0.32)):
         a.cyl("Gold", r, 0.14, (0, 0, z - 0.02), seg=12)
     # bras d'or et 2 lanternes laterales
@@ -491,7 +499,8 @@ def b_lamp_crown(a):
     return dict(cols=V.Cols(), markers={"Glint": ((0, 0, 3.11 * M), None)}, attrs={"OverlayOf": '"MET_Decor_Lamp_A"'}, groups_doc=[
         "Habillage de `MET_Decor_Lamp_A` (même pivot) : **couronne d'or** à 8 fleurons autour de la lanterne, épi doré, bagues "
         "d'or au pied, au milieu et sous la lanterne ; **2 bras d'or à volute** et 2 lanternes latérales (`Lights_Light`, Neon, "
-        "aucune PointLight) : la silhouette passe de 1 à 3 lanternes.", "Repère `Glint` : lanterne centrale."])
+        "aucune PointLight) : la silhouette passe de 1 à 3 lanternes. **Étoile d'or** à cœur lumineux au sommet (groupe `Star`, "
+        "tourne lentement sur l'axe vertical, 1 tour en 8 s).", "Repère `Glint` : lanterne centrale."])
 
 
 # =========================================================================================================
@@ -618,20 +627,26 @@ def b_guide_staff(a):
         a.prism("Gold", shield, 0.03, (0, -0.1, z))
     # petite lanterne de laiton pendue au crochet de la poignee
     a.beam("Brass", (0.6, 0, 2.7), (0.6, 0, 2.35), 0.04, 0.04)
+    a.group = "Lantern"     # 2026-12-09 : lanterne entiere (fer, lumiere, calotte) : se balance sous le crochet (M2)
     V.lantern(a, (0.6, 0, 1.8), s=0.34, light_group="Lantern", light_key="Light")
     gold_cap(a, (0.6, 0, 1.8 + 1.54 * 0.34 - 0.02), r=0.05, spike=0.06)
+    a.group = None
     # porte au dos : penche de 25 degres, 0,35 stud derriere le repere
     Mx = Matrix.Translation((0, -0.35, STAFF_Z)) @ S.about((0, 0, 0), ry=R(-25))
     for b in a.bms.values():
         S.xform(b.verts, Mx)
     S.center_box(a)
     lc = Mx @ Vector((0.6, 0, 1.8 + 0.5 * 0.34))
-    return dict(cols=V.Cols(), markers={"BodyBackAttachment": ((0, 0, STAFF_Z), (0, 1, 0)), "Glint": (tuple(lc), None)}, groups_doc=[
+    hook = Mx @ Vector((0.6, 0, 2.35))
+    return dict(cols=V.Cols(), markers={"BodyBackAttachment": ((0, 0, STAFF_Z), (0, 1, 0)), "LanternHook": (tuple(hook), None),
+                                        "Glint": (tuple(lc), None)}, groups_doc=[
         "Bâton de guide (pièce rigide de `CoatLoden`, vêtements classiques en attente du gabarit) : frêne, pointe de fer, "
         "virole de laiton, poignée de corne recourbée à bague d'or, dragonne de cuir, **4 écussons d'or cloués** "
         "(tradition des bâtons de randonnée) et **petite lanterne** pendue à la poignée (`Lantern_Light`, Neon).",
         "Accessoire au dos : Attachment `BodyBackAttachment` au repère du même nom (orientation neutre) ; bâton "
-        "penché de 25°, 0,35 stud derrière le repère. `Handle` = `MET_Acc_GuideStaff_WoodLight`, autres pièces soudées."])
+        "penché de 25°, 0,35 stud derrière le repère. `Handle` = `MET_Acc_GuideStaff_WoodLight`, autres pièces soudées.",
+        "Groupe `Lantern` (fer, lumière, calotte d'or) : **se balance** autour du repère `LanternHook` (± 8°, 1,6 s, plus fort "
+        "quand le joueur court) ; pièces soudées au `Handle` par une `Motor6D` ou animées par le script des objets."])
 
 
 # =========================================================================================================
@@ -664,16 +679,23 @@ def b_hat_tyrol(a):
         a.ico("Gold", 0.06, tuple(side + Vector((0, 0.11 * math.cos(ang), 0.11 * math.sin(ang)))), sub=0)
     a.ico("GoldLight", 0.05, tuple(side + Vector((-0.03, 0, 0))), sub=0)
     pl = [(0.0, 0.0), (0.09, 0.25), (0.08, 0.8), (0.03, 1.25), (0.0, 1.35), (-0.04, 1.1), (-0.07, 0.6), (-0.05, 0.2)]
+    a.group = "Feather"     # 2026-12-09 : la plume ondule autour de sa broche (repere `FeatherPivot`, M2)
     a.prism("Feather", pl, 0.03, (-0.76, -0.22, 0.36), rot=(R(-28), 0, R(90)))
     a.prism("FabricCream", [(-0.01, 0.3), (0.05, 0.4), (0.04, 1.1), (-0.02, 1.0)], 0.035, (-0.76, -0.22, 0.36),
             rot=(R(-28), 0, R(90)))
     a.ico("Gold", 0.07, (-0.76, -0.2, 0.36), sub=1)
+    a.group = None
+    # filet d'or lumineux au bord du rebord : la lumiere dessine la silhouette du chapeau (L3)
+    a.cyl("GoldLight", 1.15, 0.035, (0, 0, 0.36), seg=18, caps=False)
     S.center_box(a)
-    return dict(cols=V.Cols(), markers={"HatAttachment": ((0, 0, 0.55), (0, 1, 0)), "Glint": (tuple(side), None)},
+    return dict(cols=V.Cols(), markers={"HatAttachment": ((0, 0, 0.55), (0, 1, 0)), "FeatherPivot": ((-0.76, -0.2, 0.36), None),
+                                        "Glint": (tuple(side), None)},
                 groups_doc=["Chapeau tyrolien (`HatTyrol`) : feutre loden vert à calotte creusée, bord relevé, cordon rouge "
                             "et filet crème, **edelweiss d'or** à cœur lumineux (`GoldLight`) et broche d'or, **plume de faisan** "
                             "dressée vers l'arrière (silhouette). Accessoire rigide : `Handle` = `MET_Acc_HatTyrol_Loden` ; "
-                            "Attachment `HatAttachment` (rayon intérieur 0,70 stud, comme le bonnet et la chapka)."])
+                            "Attachment `HatAttachment` (rayon intérieur 0,70 stud, comme le bonnet et la chapka).",
+                            "**Filet d'or lumineux** (`GoldLight`) tout autour du rebord ; groupe `Feather` (plume, filet "
+                            "crème, broche) qui **ondule** autour du repère `FeatherPivot` (± 6°, 2 s ; plus fort au saut)."])
 
 
 # =========================================================================================================
@@ -724,14 +746,25 @@ def b_skis_gold(a):
         tl = top_at(1.25)
         a.cyl("Gold", 0.1, 0.02, (x, 1.25, tl), seg=10)                                    # medaillon et coeur lumineux
         a.cyl("GoldLight", 0.055, 0.03, (x, 1.25, tl), seg=8)
-        star(a, "Gold", (x, 2.585, 0.74), 0.13, 0.04)                                  # etoile d'or au bout de la spatule
+        a.group = "StarL" if x < 0 else "StarR"                                          # etoile d'or au bout de la spatule
+        star(a, "Gold", (x, 2.585, 0.74), 0.13, 0.04)                                  # (tourne autour de l'axe du ski, M2)
+        a.group = None
+        # filets d'or lumineux le long des deux carres (la lumiere dessine la silhouette du ski, L3)
+        for s_ in (-1, 1):
+            for (ya, hwa, ta), (yb, hwb, tb) in zip(FLAT[1:], FLAT[2:]):
+                a.beam("GoldLight", (x + s_ * (hwa + 0.012), ya, LIFT + ta * 0.5), (x + s_ * (hwb + 0.012), yb, LIFT + tb * 0.5),
+                       0.016, 0.022)
     V.anchor(a, *SKI_BOX)
-    return dict(cols=V.Cols(), markers={"Glint_L": ((-GAP / 2, 1.25, 0.2), None), "Glint_R": ((GAP / 2, 1.25, 0.2), None)},
+    return dict(cols=V.Cols(), markers={"Glint_L": ((-GAP / 2, 1.25, 0.2), None), "Glint_R": ((GAP / 2, 1.25, 0.2), None),
+                                        "StarL": ((-GAP / 2, 2.585, 0.74), (0, 1, 0)), "StarR": ((GAP / 2, 2.585, 0.74), (0, 1, 0))},
                 groups_doc=[
         "Se pose **au même CFrame** que `MET_Skis_Emile` (même boîte `_Anchor`, `FinishImport` avec `groundOffset = -0.05` "
         "comme les skis) : **spatules et talons gainés d'or**, joues et nez de butée dorés, talonnières dorées, médaillon d'or à "
         "cœur lumineux (`GoldLight`) devant la fixation, **petite étoile d'or au bout de chaque spatule** (silhouette). Même kit pour `SkisGoldLeaf` (image laque noire et feuille d'or) et "
         "`SkisIvoryGold` (image laque ivoire et étoiles d'or) ; bande `Stripe` cachée.",
+        "**Filets d'or lumineux** (`GoldLight`) le long des deux carres de chaque ski ; groupes `StarL`, `StarR` : étoiles de "
+        "spatule qui **tournent** autour de l'axe du ski (repères du même nom, LookVector = axe ; 1 tour en 3 s, plus vite "
+        "en descente).",
         "Même vitesse que les skis offerts (apparence seulement, DEC-087)."])
 
 
@@ -747,6 +780,14 @@ def b_garland_star(a):
         a.beam("Gold", tuple(p), tuple(q), 0.06, 0.06)
     for i in range(1, n):
         p = pts[i]
+        if i == n // 2:     # 2026-12-09 : grande etoile pendante du milieu, qui depasse sous le module (S3) et tourne
+            a.beam("Gold", tuple(p), tuple(p - Vector((0, 0, 0.62))), 0.03, 0.03)
+            c = (p.x, p.y, p.z - 1.2)
+            a.group = "Star"
+            star(a, "Gold", c, 0.6, 0.1)
+            a.ico("GoldLight", 0.2, c, sub=1)
+            a.group = None
+            continue
         drop = 0.55 if i % 2 else 0.35
         a.beam("Gold", tuple(p), tuple(p - Vector((0, 0, drop - 0.3))), 0.03, 0.03)
         c = (p.x, p.y, p.z - drop)
@@ -763,10 +804,11 @@ def b_garland_star(a):
         a.cyl("Gold", 0.12, 0.08, (s * SPAN / 2, 0.0, HOOK_Z - 0.04), seg=8)
     S.center_box(a)
     return dict(cols=V.Cols(), markers={"Hook_L": ((-SPAN / 2, 0, HOOK_Z), None), "Hook_R": ((SPAN / 2, 0, HOOK_Z), None),
-                                        "Glint": ((0, 0, HOOK_Z - SAG - 0.35), None)},
+                                        "Glint": ((0, 0, HOOK_Z - SAG - 1.2), None)},
                 groups_doc=[f"Module de {V.fr(SPAN)} studs entre `Hook_L` et `Hook_R` (posé bout à bout comme `LightsWarm` et "
-                            "`LightsIcicle`) : fil d'or, 7 **étoiles d'or** à cœur lumineux et 4 ampoules dorées (`Lights_GoldLight`, "
-                            "Neon #FFD27A), aucune PointLight."])
+                            "`LightsIcicle`) : fil d'or, 6 **étoiles d'or** à cœur lumineux et 4 ampoules dorées (`Lights_GoldLight`, "
+                            "Neon #FFD27A), aucune PointLight ; au milieu, **grande étoile pendante** (groupe `Star`, 1,2 stud, "
+                            "cœur `GoldLight`) qui dépasse sous le module et tourne lentement."])
 
 
 # =========================================================================================================
@@ -828,6 +870,13 @@ def b_arch_lantern(a):
             for z in (13.3, 15.9):
                 a.cyl("Gold", 0.17, 0.1, (x, y, z), rot=(R(-90) * face, 0, 0), seg=8)
     a.bx("Snow", (-11.4, -BY + 0.05, BZ1), (11.4, BY - 0.05, BZ1 + 0.3), bevel=0.1, smooth=True)
+    # 2026-12-09 (prestige sans Glint) : etoile d'or a coeur lumineux sur le linteau, qui tourne (groupe `Star`, M2)
+    a.cyl("Gold", 0.5, 0.25, (0, 0, BZ1 + 0.25), seg=10)
+    a.cyl("Gold", 0.1, 1.3, (0, 0, BZ1 + 0.5), seg=8)
+    a.group = "Star"
+    star(a, "Gold", (0, 0, BZ1 + 2.75), 1.15, 0.22)
+    star(a, "GoldLight", (0, 0, BZ1 + 2.75), 0.58, 0.36, inner=0.5)
+    a.group = None
     # lanternes murales des piliers (avant et arriere) et guirlande d'ampoules sous la poutre (passage libre >= 12 studs)
     for s in (-1, 1):
         V.wall_lantern(a, "F", 1.62, s * PX, 7.6, s_=0.8)
@@ -859,7 +908,8 @@ def b_arch_lantern(a):
         "(`Garland_Light`), plaque d'altitude vierge (`Plaque_WoodDark`, repère `AltitudeSign`).",
         "Textes du jeu (DEC-050) : panneaux vierges `Sign_WoodLight` des deux faces (repères `Sign`, `SignBack`).",
         "Passage libre : 21,6 × 12 studs (base : 21,4 × 11,8). Collisions : 2 piliers et la poutre (Parts simples).",
-        "Repères `Glint_1`, `Glint_2` : lanternes des piliers (scintillement d'or proposé, §55.3)."])
+        "Repères `Glint_1`, `Glint_2` : lanternes des piliers (scintillement d'or validé, DEC-097 point 8, §55.3).",
+        "**Étoile d'or** à cœur lumineux au milieu du linteau (groupe `Star`, 2,3 studs) : tourne lentement sur l'axe vertical."])
 
 
 # =========================================================================================================
@@ -873,9 +923,15 @@ POLE_BOX = (m2s(-0.25, -0.25, 0.0), m2s(1.55, 0.25, 6.32))
 
 def b_flag_goldtop(a):
     zt = 6.25 * M
-    a.group = "Star"
-    star(a, "Gold", (0, 0, zt + 0.85), 0.7, 0.14)
-    star(a, "GoldLight", (0, 0, zt + 0.85), 0.36, 0.24, inner=0.5)
+    a.group = "Star"        # 2026-12-09 : etoile agrandie (0,7 -> 0,85), couronne de 10 rayons et fleche (S3)
+    zc = zt + 1.05
+    star(a, "Gold", (0, 0, zc), 0.85, 0.14)
+    star(a, "GoldLight", (0, 0, zc), 0.44, 0.24, inner=0.5)
+    for k in range(10):
+        ang = math.pi / 2 + (k + 0.5) * math.pi / 5
+        a.beam("Gold", (0.5 * math.cos(ang), 0, zc + 0.5 * math.sin(ang)), (0.84 * math.cos(ang), 0, zc + 0.84 * math.sin(ang)),
+               0.05, 0.05)
+    a.cone("Gold", 0.07, 0.9, (0, 0, zc + 0.8), seg=6)
     a.group = None
     a.cyl("Gold", 0.07, 0.55, (0, 0, zt - 0.1), seg=6)
     a.ico("Gold", 0.26, (0, 0, zt), sub=1)
@@ -889,12 +945,13 @@ def b_flag_goldtop(a):
         a.cone("Gold", 0.13, 0.42, (fx + dx, 0.12, fz - 1.25), seg=6)
         a.ico("Gold", 0.09, (fx + dx, 0.12, fz - 0.82), sub=0)
     V.anchor(a, POLE_BOX[0], POLE_BOX[1])
-    return dict(cols=V.Cols(), markers={"Glint": ((0, 0, zt + 0.85), None)}, attrs={"OverlayOf": '"MET_Decor_FlagPole_A"'}, groups_doc=[
+    return dict(cols=V.Cols(), markers={"Glint": ((0, 0, zt + 1.05), None)}, attrs={"OverlayOf": '"MET_Decor_FlagPole_A"'}, groups_doc=[
         "Se pose au pivot du mât `MET_Decor_FlagPole_A` (même boîte `_Anchor` que la toile `MET_Decor_FlagCloth_A`) : "
         "**étoile d'or** à cœur lumineux (`Star_GoldLight`) au-dessus de la pomme du mât (cacher la pièce `_Yellow` du mât), "
         "pomme et bagues d'or, cordelette et **2 glands d'or** au coin libre. Avec la toile du lot Commun et l'image "
         "`MET_Flag_GoldEmbroidered.png` (cacher `_Fabric` et `_White` du mât, comme les drapeaux Commun).",
-        "Repère `Glint` : étoile du sommet."])
+        "Groupe `Star` (étoile de 1,7 stud, couronne de 10 rayons, flèche) : tourne lentement ; il reste dans l'emprise du mât "
+        "(rayon ≤ 0,88 stud) pour ne pas déplacer le pivot.", "Repère `Glint` : étoile du sommet."])
 
 
 # =========================================================================================================
@@ -902,22 +959,28 @@ SPECS, ROLE, PRESTIGE = [], {}, {}
 
 
 def add(name, fn, budget, role, prestige):
-    SPECS.append(dict(name=name, builder=fn, folder="Catalog", budget=budget, file=name.replace("MET_", "").lower(),
+    def wrapped(a, *args):
+        info = fn(a, *args)
+        # 2026-12-09 : scintillement Glint VALIDE par le createur (DEC-097 point 8) ; ses reperes restent sous une Part
+        # separee `Glint` (coupee en qualite basse et au-dela de 80 studs) et le palier est tenu meme sans lui.
+        info.setdefault("sep_hosts", {"Glint": "Glint"})
+        return info
+    SPECS.append(dict(name=name, builder=wrapped, folder="Catalog", budget=budget, file=name.replace("MET_", "").lower(),
                       short=name))
     ROLE[name] = role
     PRESTIGE[name] = prestige
 
 
-add("MET_Decor_FirGoldStar", b_fir_gold, 1400, "`FirGoldStar` (Légendaire, Decor) : étoile d'or du grand sapin", "3/4/3/2/2/0 = 14")
-add("MET_Decor_LampCrown", b_lamp_crown, 1000, "`LampCrown` (Légendaire, Decor) : lampadaire couronné à 3 lanternes", "3/4/3/2/1/0 = 13")
-add("MET_Facade_RestoChalet", b_resto_chalet, 2600, "`RestoChalet` (Légendaire, Facade) : restaurant à la fresque et à l'enseigne d'or", "3/4/3/2/2/0 = 14")
-add("MET_Facade_InnGoldSign", b_inn_gold, 1800, "`InnGoldSign` (Légendaire, Facade) : auberge à l'enseigne d'or", "3/4/3/2/2/0 = 14")
-add("MET_Acc_GuideStaff", b_guide_staff, 900, "`CoatLoden` (Légendaire, Outfit) : bâton de guide (pièce rigide)", "3/4/3/2/1/0 = 13")
-add("MET_Acc_HatTyrol", b_hat_tyrol, 900, "`HatTyrol` (Légendaire, Outfit) : chapeau tyrolien", "3/4/2/2/1/0 = 12")
-add("MET_Skis_Gold_Kit", b_skis_gold, 700, "`SkisGoldLeaf`, `SkisIvoryGold` (Légendaire, Skis) : kit doré", "3/4/2/2/1/0 = 12")
-add("MET_Decor_Garland_Star", b_garland_star, 800, "`LightsGolden` (Légendaire, Effect) : module de guirlande d'étoiles d'or", "2/4/3/2/2/0 = 13")
-add("MET_Landmark_WelcomeArch_Lantern", b_arch_lantern, 4500, "`ArchLantern` (Légendaire, Sign) : arche aux lanternes (planche 53)", "3/4/3/2/1/0 = 13")
-add("MET_Decor_FlagPole_GoldTop", b_flag_goldtop, 900, "`FlagGold` (Légendaire, Sign) : étoile et glands d'or du mât", "2/4/3/2/2/0 = 13")
+add("MET_Decor_FirGoldStar", b_fir_gold, 1400, "`FirGoldStar` (Légendaire, Decor) : étoile d'or du grand sapin", "3/4/3/0/2/0 = 12 (14 avec Glint)")
+add("MET_Decor_LampCrown", b_lamp_crown, 1000, "`LampCrown` (Légendaire, Decor) : lampadaire couronné à 3 lanternes", "3/4/3/0/2/0 = 12 (14 avec Glint)")
+add("MET_Facade_RestoChalet", b_resto_chalet, 2600, "`RestoChalet` (Légendaire, Facade) : restaurant à la fresque et à l'enseigne d'or", "3/4/3/0/2/0 = 12 (14 avec Glint)")
+add("MET_Facade_InnGoldSign", b_inn_gold, 1800, "`InnGoldSign` (Légendaire, Facade) : auberge à l'enseigne d'or", "3/4/3/0/2/0 = 12 (14 avec Glint)")
+add("MET_Acc_GuideStaff", b_guide_staff, 900, "`CoatLoden` (Légendaire, Outfit) : bâton de guide (pièce rigide)", "3/4/3/0/2/0 = 12 (14 avec Glint)")
+add("MET_Acc_HatTyrol", b_hat_tyrol, 900, "`HatTyrol` (Légendaire, Outfit) : chapeau tyrolien", "3/4/3/0/2/0 = 12 (14 avec Glint)")
+add("MET_Skis_Gold_Kit", b_skis_gold, 900, "`SkisGoldLeaf`, `SkisIvoryGold` (Légendaire, Skis) : kit doré", "3/4/3/0/2/0 = 12 (14 avec Glint)")
+add("MET_Decor_Garland_Star", b_garland_star, 900, "`LightsGolden` (Légendaire, Effect) : module de guirlande d'étoiles d'or", "3/4/3/0/2/0 = 12 (14 avec Glint)")
+add("MET_Landmark_WelcomeArch_Lantern", b_arch_lantern, 4500, "`ArchLantern` (Légendaire, Sign) : arche aux lanternes (planche 53)", "3/4/3/0/2/0 = 12 (14 avec Glint)")
+add("MET_Decor_FlagPole_GoldTop", b_flag_goldtop, 900, "`FlagGold` (Légendaire, Sign) : étoile et glands d'or du mât", "3/4/3/0/2/0 = 12 (14 avec Glint)")
 
 
 # UV dediees de la fresque (coordonnees en metres apres build_objects)
@@ -1109,13 +1172,17 @@ def sections(models):
           "blanc, `LightEmission` 1, `Size` 0,9 → 0,3, `Lifetime` 2,5 à 3,5 s, `Speed` 18 à 24, `Acceleration` (0 ; −9 ; 0), "
           "`Drag` 1,4 (retombée en saule) ; émetteur 2 = étincelle de base `MET_FX_FireworkSpark.png` teintée #FFD27A, "
           "`Rate` divisé par 2 pour garder le même total.",
-          "- **Scintillement `Glint`** (tous les Légendaires posés qui ont le repère) : 1 `ParticleEmitter` sur l'Attachment, "
+          "- **Scintillement `Glint`** (**validé par le créateur, DEC-097 point 8** ; Art Bible §55.3) : les repères `Glint*` "
+          "sont sous une Part invisible **séparée** `Glint` (pas dans `Markers`), que le client coupe en qualité basse et au-delà "
+          "de 80 studs ; le palier tient même sans lui (12 sans, 14 avec). 1 `ParticleEmitter` sur l'Attachment, "
           "`Texture` = `MET_FX_FrostSparkle.png` (lot Commun, aucune nouvelle image), `Color` #FFD27A, `LightEmission` 1, "
           "`Size` 0 → 0,7 → 0, `Lifetime` 0,6 à 1 s, `Rate` 1,5, `Speed` 0, `Rotation` aléatoire ; activé par le client "
           "seulement à moins de 80 studs de la caméra et en qualité graphique ≥ 4 ; 6 émetteurs actifs au plus (§55.3).",
           "- **Mouvement** (DEC-097 point 5 : à partir de Légendaire ; un seul script client pour tous les objets posés, "
           "10 mises à jour par seconde au plus, arrêt au-delà de 120 studs) : groupe `Star` (sapin, mât) qui **tourne** "
-          "lentement sur son axe vertical (1 tour en 8 s) ; groupe `HangSign` (restaurant, auberge) qui **se balance** "
+          "lentement sur son axe vertical (1 tour en 8 s ; sapin, lampadaire, guirlande, arche, mât) ; groupes `StarL`, `StarR` "
+          "(skis) qui tournent autour de l'axe du ski ; groupe `Lantern` (bâton, repère `LanternHook`) et groupe `Feather` "
+          "(chapeau, repère `FeatherPivot`) qui **se balancent** ; groupe `HangSign` (restaurant, auberge) qui **se balance** "
           "autour du bras (± 4°, 3 s) ; pièces `Light` et `GoldLight` des lanternes qui **vacillent** (Transparency 0 → 0,15, "
           "aléatoire) ; cœurs `GoldLight` de la guirlande, du chapeau et des skis qui **respirent** (0 → 0,35, 3 s).",
           "- `SkisGoldLeaf`, `SkisIvoryGold` : image du dessus sur `MET_Skis_Emile_SkiTop`, bande `Stripe` cachée, kit "
@@ -1130,8 +1197,12 @@ def sections(models):
 
 
 INTRO = ["Suite du catalogue (agent Art permanent, DEC-088), **12 Légendaires** (DEC-096 : 2 par catégorie), au-dessus du "
-         "palier Légendaire de la grille de prestige (Art Bible §55, DEC-097 : total 9 à 12, silhouette ≥ 2, or ≥ 4, lumière "
-         "ou particules ≥ 3). Légendaire = **or, lanterne, silhouette nouvelle, scintillement d'or au repère `Glint`**.",
+         "palier Légendaire de la grille de prestige (Art Bible §55, DEC-097 : total 12 à 14, silhouette ≥ 2, or (D = 4), lumière "
+         "ou particules ≥ 2, mouvement ≥ 1). Légendaire = **or, lanterne, silhouette nouvelle, mouvement doux**. Révision du "
+         "2026-12-09 : le scintillement `Glint` est **validé par le créateur (DEC-097 point 8)** ; il reste dans un groupe séparé "
+         "(coupé en qualité basse) et **chaque Légendaire tient son palier même sans lui** (12 sans Glint, 14 avec) : étoiles qui tournent (lampadaire, "
+         "guirlande, arche, skis), lanterne du bâton et plume du chapeau qui se balancent, filets d'or lumineux (chapeau, skis), "
+         "grande étoile pendante (guirlande), étoile du mât agrandie.",
          "10 modèles (6 habillages posés sur leur base, 1 arche complète, 2 accessoires, 1 module de guirlande), 5 images, "
          "1 vêtement en attente du gabarit.",
          "Planches : `catalog_legendary_sheet.png` (chaque pièce seule, silhouette d'avatar de 5 studs), "
@@ -1142,18 +1213,23 @@ LIMITS = ["Rien n'est importé ; pas de capture Studio en qualité haute et bass
           "Pose par le code (Lead) : chaque habillage au pivot de sa base (`PivotTo(base:GetPivot())`) ; `ArchLantern` remplace "
           "le modèle de l'arche (même emprise) ; la fresque est dans le groupe `Roof` (cachée avec le toit de la base sous un "
           "module d'étage, DEC-087).",
-          "Scintillement `Glint` : nuance de l'Art Bible §47.3 (« aucune particule permanente ») proposée en §55.3, **à valider** "
-          "par le créateur (budget PS5 : 1 émetteur par objet, 6 au plus, coupé en qualité basse).",
+          "Scintillement `Glint` : **validé** par le créateur (DEC-097 point 8, Art Bible §55.3 ; §47.3 y renvoie à partir de "
+          "Légendaire) ; budget PS5 : 1 émetteur par objet, 80 studs, qualité ≥ 4, 6 actifs au plus ; groupe séparé `Glint`.",
+          "Correspondance des noms (ECONOMIE_BOUTIQUE_V2 §16.3, tranchée plus tard par l'économie ; l'Art garde ses noms) : "
+          "`LampCrown` ↔ `SleighBench`, `InnGoldSign` ↔ `RentalMaster`, `HatTyrol` ↔ `LanternStaff` (le bâton à lanterne de "
+          "`CoatLoden` en est très proche), `SkisIvoryGold` ↔ `SkisSilverWolf`, `LightsGolden` ↔ `LightsGoldLamp`, "
+          "`FlagGold` ↔ `FlagGoldBanner`. Les 6 autres Légendaires viennent du catalogue v2 (mêmes noms).",
           "`CoatLoden` : manteau non produit (gabarit). Teintes et lumière Neon à vérifier en qualité basse dans Studio."]
 
-models = V.run_pipeline(root, "model_catalog_legendary.py", "catalog_legendary", "Catalogue : objets Légendaires", SPECS,
-                        render_fn=render, do_render=DO_RENDER, fiche=dict(intro=[], sections=[], limits=[]),
-                        finish_title="catalogue, objets Légendaires", category=CAT, fiche_prefix="import", finish_prefix="finish")
-print(f"LEGENDARY_DONE models={len(models)} tris={sum(m['rr']['triangles'] for m in models)}", flush=True)
-d = dict(title="Catalogue : objets Légendaires", script="model_catalog_legendary.py",
-         blend=f"assets/blender/{CAT}/catalog_legendary.blend", models=models,
-         renders=([f"assets/models/{CAT}/catalog_legendary_sheet.png", f"assets/models/{CAT}/catalog_legendary_contexte.png",
-                   f"assets/models/{CAT}/catalog_legendary_particules.png"] if DO_RENDER else []),
-         finish="finish_catalog_legendary_studio.luau", intro=INTRO, sections=sections(models), limits=LIMITS)
-V.write_fiche(os.path.join(root, "docs", "reports", f"import-catalog-legendary-{V.TODAY}.md"), d)
-print("FICHE_DONE", flush=True)
+if MAIN:  # importable sans effet (model_catalog_prestige_v2.py, model_catalog_mythic.py)
+    models = V.run_pipeline(root, "model_catalog_legendary.py", "catalog_legendary", "Catalogue : objets Légendaires", SPECS,
+                            render_fn=render, do_render=DO_RENDER, fiche=dict(intro=[], sections=[], limits=[]),
+                            finish_title="catalogue, objets Légendaires", category=CAT, fiche_prefix="import", finish_prefix="finish")
+    print(f"LEGENDARY_DONE models={len(models)} tris={sum(m['rr']['triangles'] for m in models)}", flush=True)
+    d = dict(title="Catalogue : objets Légendaires", script="model_catalog_legendary.py",
+             blend=f"assets/blender/{CAT}/catalog_legendary.blend", models=models,
+             renders=([f"assets/models/{CAT}/catalog_legendary_sheet.png", f"assets/models/{CAT}/catalog_legendary_contexte.png",
+                       f"assets/models/{CAT}/catalog_legendary_particules.png"] if DO_RENDER else []),
+             finish="finish_catalog_legendary_studio.luau", intro=INTRO, sections=sections(models), limits=LIMITS)
+    V.write_fiche(os.path.join(root, "docs", "reports", f"import-catalog-legendary-{V.TODAY}.md"), d)
+    print("FICHE_DONE", flush=True)

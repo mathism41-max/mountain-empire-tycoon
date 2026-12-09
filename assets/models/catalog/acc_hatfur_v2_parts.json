@@ -1,0 +1,26 @@
+{
+ "name": "MET_Acc_HatFur_V2",
+ "triangles": 938,
+ "parts": {
+  "MET_Acc_HatFur_V2_Anchor": 8,
+  "MET_Acc_HatFur_V2_Brass": 16,
+  "MET_Acc_HatFur_V2_FabricCream": 22,
+  "MET_Acc_HatFur_V2_FurHat": 548,
+  "MET_Acc_HatFur_V2_LeatherDark": 324,
+  "MET_Acc_HatFur_V2_Light": 20
+ },
+ "size_studio": [
+  1.72,
+  1.78,
+  2.35
+ ],
+ "markers": {
+  "HatAttachment": [
+   0.0,
+   1.1,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

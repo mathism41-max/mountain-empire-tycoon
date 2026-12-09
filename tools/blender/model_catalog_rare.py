@@ -29,6 +29,7 @@ import kit_sheet as S
 import tex_tools as T
 import chalet_kit as C
 
+MAIN = __name__ == "__main__"   # lance par Blender (--python) ; False si importe comme bibliotheque
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 root = os.path.abspath(argv[0] if argv and not argv[0].startswith("--") else os.getcwd())
 DO_RENDER = "--no-render" not in argv
@@ -130,7 +131,7 @@ TEXS = {"SkisGlacier": (save(tex_glacier(), SKIDIR, "MET_SkiTop_Glacier.png"), "
         "SkisRetro1960": (save(tex_retro(), SKIDIR, "MET_SkiTop_Retro1960.png"),
                           "dessus des skis (512 × 128), bande cachée, + `MET_Skis_Retro_Kit`"),
         "TrailFlakes": (save(fx_snowflake6(), FXDIR, "MET_FX_Snowflake6.png"),
-                        "flocon à 6 branches (128 × 128, blanc transparent) : `ParticleEmitter.Texture`")}
+                        "flocon à 6 branches (128 × 128, blanc transparent) : `ParticleEmitter.Texture`")} if MAIN else {}
 
 
 # =========================================================================================================
@@ -464,13 +465,14 @@ LIMITS = ["Rien n'est importé ; pas de capture Studio en qualité haute et bass
           "`JacketNight`, `SweaterNordic` : non produits (gabarit officiel à fournir, voir « Vêtements »).",
           "SkisRetro1960 : spatule haute non modélisée (voir la pièce)."]
 
-models = V.run_pipeline(root, "model_catalog_rare.py", "catalog_rare", "Catalogue : objets Rare", SPECS,
-                        render_fn=render, do_render=DO_RENDER, fiche=dict(intro=[], sections=[], limits=[]),
-                        finish_title="catalogue, objets Rare", category=CAT, fiche_prefix="import", finish_prefix="finish")
-print(f"RARE_DONE models={len(models)} tris={sum(m['rr']['triangles'] for m in models)}", flush=True)
-d = dict(title="Catalogue : objets Rare", script="model_catalog_rare.py", blend=f"assets/blender/{CAT}/catalog_rare.blend",
-         models=models, renders=([f"assets/models/{CAT}/catalog_rare_sheet.png", f"assets/models/{CAT}/catalog_rare_contexte.png"]
-                                 if DO_RENDER else []),
-         finish="finish_catalog_rare_studio.luau", intro=INTRO, sections=sections(models), limits=LIMITS)
-V.write_fiche(os.path.join(root, "docs", "reports", f"import-catalog-rare-{V.TODAY}.md"), d)
-print("FICHE_DONE", flush=True)
+if MAIN:  # importable sans effet (model_catalog_prestige_v2.py, model_catalog_mythic.py)
+    models = V.run_pipeline(root, "model_catalog_rare.py", "catalog_rare", "Catalogue : objets Rare", SPECS,
+                            render_fn=render, do_render=DO_RENDER, fiche=dict(intro=[], sections=[], limits=[]),
+                            finish_title="catalogue, objets Rare", category=CAT, fiche_prefix="import", finish_prefix="finish")
+    print(f"RARE_DONE models={len(models)} tris={sum(m['rr']['triangles'] for m in models)}", flush=True)
+    d = dict(title="Catalogue : objets Rare", script="model_catalog_rare.py", blend=f"assets/blender/{CAT}/catalog_rare.blend",
+             models=models, renders=([f"assets/models/{CAT}/catalog_rare_sheet.png", f"assets/models/{CAT}/catalog_rare_contexte.png"]
+                                     if DO_RENDER else []),
+             finish="finish_catalog_rare_studio.luau", intro=INTRO, sections=sections(models), limits=LIMITS)
+    V.write_fiche(os.path.join(root, "docs", "reports", f"import-catalog-rare-{V.TODAY}.md"), d)
+    print("FICHE_DONE", flush=True)

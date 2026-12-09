@@ -1,10 +1,12 @@
 {
  "name": "MET_Skis_Gold_Kit",
- "triangles": 440,
+ "triangles": 632,
  "parts": {
   "MET_Skis_Gold_Kit_Anchor": 8,
-  "MET_Skis_Gold_Kit_Gold": 376,
-  "MET_Skis_Gold_Kit_GoldLight": 56
+  "MET_Skis_Gold_Kit_Gold": 304,
+  "MET_Skis_Gold_Kit_GoldLight": 248,
+  "MET_Skis_Gold_Kit_StarL_Gold": 36,
+  "MET_Skis_Gold_Kit_StarR_Gold": 36
  },
  "size_studio": [
   1.3,
@@ -21,6 +23,16 @@
    0.45,
    0.2,
    -1.25
+  ],
+  "StarL": [
+   -0.45,
+   0.74,
+   -2.585
+  ],
+  "StarR": [
+   0.45,
+   0.74,
+   -2.585
   ]
  },
  "colliders": [],

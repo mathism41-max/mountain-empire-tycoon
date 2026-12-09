@@ -1,0 +1,17 @@
+{
+ "name": "MET_Skis_Glacier_Kit",
+ "triangles": 404,
+ "parts": {
+  "MET_Skis_Glacier_Kit_Anchor": 8,
+  "MET_Skis_Glacier_Kit_Ice": 336,
+  "MET_Skis_Glacier_Kit_IceLight": 60
+ },
+ "size_studio": [
+  1.34,
+  0.64,
+  5.22
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}
