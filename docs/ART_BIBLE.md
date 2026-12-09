@@ -529,3 +529,43 @@ Numéroté 36 parce que le §35 est pris par le kit du village n° 1 (travail pa
 - **Effets au sol** (neige tassée, traces du matin, bosses) : maillages plats très légers ; le code les aligne sur la normale du relief.
 - **Réutilisation (DEC-084)** : caisse, palette, tasse, pupitre, casque et cabine/roues de véhicule sont des fonctions communes du script ; le même pupitre porte le tampon et le carnet d'Émile.
 - Nouvelles clés (finition, table `EXTRA`) : `PaintGreen` #3C6B4E SmoothPlastic (moteur, camion), `Cocoa` #5C3A24 SmoothPlastic (boissons), `Crepe` #D9A55B SmoothPlastic (crêpes, fromages) ; reprises du lot 1 : `Screen`, `Brass`, `Fire`.
+
+## 37. Ressources CC0, accessoires de rue et dameuse améliorable (DEC-083, DEC-084, DEC-085, 2026-12-09)
+Générés, exportés et relus dans Blender ; **pas encore importés**. Deux scripts régénérables : `tools/blender/model_kit_village_props.py` (accessoires et textures du village) et `tools/blender/model_groomer_kit.py` (pièces de la dameuse et bandes damées). Fiches `docs/reports/import-kit-village-props-2026-12-09.md` et `docs/reports/import-groomer-kit-2026-12-09.md`, finitions `tools/blender/finish_kit_village_props_studio.luau` et `tools/blender/finish_groomer_kit_studio.luau`, planches `assets/models/kit_village_props/kit_village_props_sheet.png` et `assets/models/groomer_kit/groomer_kit_sheet.png` (avatar de 5 studs).
+
+### 37.1 Ressources tierces (règle permanente)
+- Sources officielles seulement (Poly Haven, Kenney ; Quaternius non téléchargé : parcours d'achat itch.io). Licence CC0 notée dans `assets/thirdparty/LICENSES.md`, index `assets/THIRD_PARTY.md`.
+- Fichiers bruts dans `assets/thirdparty/<source>/<pack>/`, **non versionnés** (`.gitignore`), retéléchargeables par `tools/blender/fetch_thirdparty_cc0.py` ; seules les conversions sont versionnées.
+- **Tout texte ou marquage d'un scan est effacé** (DEC-050) : monogramme de `wooden_crate_02`, tampons et nom de `CheeseBox_01`.
+- Recoloration : gain par canal vers la palette, luminosité du scan gardée. Décimation (Collapse) jusqu'au budget des petits objets.
+
+### 37.2 Accessoires de rue `MET_Prop_*` (9 modèles, 6 054 triangles)
+Tonneau, 2 caisses, seau, boîtes à fromage, pile de caisses (scans Poly Haven) ; luge (forme Kenney) ; charrette à bras à bidons de lait et chevalet à bûches avec billot (modélisés). **300 à 760 triangles** par objet (pile composée : 1 979), 1 à 5 MeshParts, pivot au centre au sol, neige sur les dessus.
+- **Atlas partagé** `assets/textures/met/kit_village_props/met_props_atlas_{color,normal,roughness,metalness}_1k.png` : une seule SurfaceAppearance (clé `Scan`, #8A5A34 Wood en repli) pour tous les scans, régions de 512 px, marges de 4 px. **30 % de l'occlusion du scan est multipliée dans la couleur** (Roblox n'a pas de carte AO).
+- Combinaisons et étals proposés : fiche §« Combinaisons proposées ».
+
+### 37.3 Textures du village (prêtes, pas encore branchées)
+| Texture | Clé | 1 image = | Teinte visée |
+|---|---|---|---|
+| `white_stucco_02` (Poly Haven) | `Plaster` | 1,80 m (6,4 studs) | #ECE6DA (crépi chaud) |
+| `dark_planks` (Poly Haven) | sous-faces et rives de toit | 2,00 m (7,1 studs) | #5A3B26 |
+Copies `*_1k_met.png` (8 bits, RVB, 1024 px) dans `assets/textures/polyhaven/<id>/`. Branchement dans le kit n° 1 : passe suivante.
+
+### 37.4 Dameuse améliorable : kit de 8 pièces (DAMEUSE_AMELIORABLE §10)
+- **Repère commun** : chaque pièce est un Model dont le pivot coïncide avec celui de `MET_Vehicle_Groomer_A` (`piece:PivotTo(groomer:GetPivot())`, rangée dans le Model de la dameuse). Aucune collision propre.
+- Pièces : `TrackCleats` (V1), `TillerFast` (V2, gerbe `Spray` cachée), `V8Exhaust` (V3, double échappement chromé), `BladeWide` (L1, 16 studs, vérins `Rams` pour L4), `TillerWings` (L2-L3, ailes repliables autour des repères `Hinge_L/R`, 22 studs dépliées), `FinisherWide` (L3-L4, peigne et rouleau larges), `CabHeated` (C3 : buée `Fog`, radio, voyant, dégivrage), `CabPanorama` (C4 : toit vitré, barre de LED blanches).
+- **Budget mesuré** : 208 à 872 triangles par pièce (plafond 1 500) ; dameuse complète **11 968** triangles (plafond 12 000).
+- Recoloration : `_Primary` (carrosserie, carters d'aile) et `_Accent` (lame graphite) suivent la couleur choisie par le joueur ; rouge #C8282E seule couleur vive.
+- Compatibilité contrôlée par le script (boîtes par îlot de maillage) : aucune intersection avec le treuil PIS-11 ni le gyrophare PIS-03 aux positions de pose indiquées dans la fiche ; la fumée du chauffe-moteur PIS-07 part des repères `Smoke_1/2`.
+- **Bandes damées** `MET_GroomerKit_Tracks_W16/W19/W22/W25` (74 triangles chacune, 16 studs de long) avec la texture procédurale **`groom_tracks`** (`assets/textures/met/groom_tracks/`, 1 image = 2,24 m = 8 studs, 32 stries, raccordable).
+
+### 37.5 Nouvelles clés de palette (finitions, table `EXTRA`)
+| Clé | Couleur | Matière | Usage |
+|---|---|---|---|
+| `Scan` | #8A5A34 | Wood | pièces des scans (atlas en SurfaceAppearance) |
+| `Chrome` | #D5D9DE | Metal | échappements V8 |
+| `LedWhite` | #EEF4FF | Neon | barre de LED et feux C4 |
+| `Fog` | #E8EEF3 | SmoothPlastic, transparence 0,55 | buée de cabine (cachée par défaut) |
+| `Brass` | #B08D57 | Metal | filaments de dégivrage (reprise du lot 1) |
+| `Groom` | #F4F7FB | Snow | bandes damées (texture `groom_tracks`) |
+Convention des normales du projet : **OpenGL** (`nor_gl`), jamais DirectX.

@@ -1,0 +1,279 @@
+{
+ "date": "2026-12-09",
+ "textures": [
+  {
+   "id": "white_stucco_02",
+   "key": "Plaster",
+   "tint": "ECE6DA",
+   "strength": 0.85,
+   "real": 1.8,
+   "use": "crépi des murs `Plaster` (kit village : murs crépis à colombages, pignons crépis)",
+   "src_mean": "AEADAA",
+   "gain": [
+    1.302,
+    1.28,
+    1.24
+   ],
+   "out_mean": "E3DDD3",
+   "files": [
+    "assets/textures/polyhaven/white_stucco_02/white_stucco_02_diff_1k_met.png",
+    "assets/textures/polyhaven/white_stucco_02/white_stucco_02_nor_gl_1k_met.png",
+    "assets/textures/polyhaven/white_stucco_02/white_stucco_02_rough_1k_met.png"
+   ]
+  },
+  {
+   "id": "dark_planks",
+   "key": "Roof",
+   "tint": "5A3B26",
+   "strength": 0.75,
+   "real": 2.0,
+   "use": "sous-faces et rives des toits (planches à recouvrement), pour les distinguer du bardage `wood_plank_wall`",
+   "src_mean": "625F54",
+   "gain": [
+    0.937,
+    0.718,
+    0.59
+   ],
+   "out_mean": "5C4431",
+   "files": [
+    "assets/textures/polyhaven/dark_planks/dark_planks_diff_1k_met.png",
+    "assets/textures/polyhaven/dark_planks/dark_planks_nor_gl_1k_met.png",
+    "assets/textures/polyhaven/dark_planks/dark_planks_rough_1k_met.png"
+   ]
+  }
+ ],
+ "atlas": {
+  "barrel": {
+   "src_mean": "563E2B",
+   "gain": [
+    1.044,
+    0.989,
+    0.901
+   ],
+   "px": [
+    512,
+    512
+   ],
+   "metal_max": 1.0,
+   "marks_px": 0
+  },
+  "crate1": {
+   "src_mean": "70492C",
+   "gain": [
+    0.999,
+    1.002,
+    0.979
+   ],
+   "px": [
+    512,
+    512
+   ],
+   "metal_max": 1.0,
+   "marks_px": 0
+  },
+  "crate2": {
+   "src_mean": "66442B",
+   "gain": [
+    1.008,
+    0.999,
+    0.962
+   ],
+   "px": [
+    512,
+    512
+   ],
+   "metal_max": 1.0,
+   "marks_px": 38500
+  },
+  "bucket": {
+   "src_mean": "604029",
+   "gain": [
+    1.01,
+    0.999,
+    0.951
+   ],
+   "px": [
+    512,
+    256
+   ],
+   "metal_max": 1.0,
+   "marks_px": 0
+  },
+  "cheese": {
+   "src_mean": "8B6B4B",
+   "gain": [
+    1.006,
+    0.999,
+    0.976
+   ],
+   "px": [
+    512,
+    256
+   ],
+   "metal_max": 1.0,
+   "marks_px": 102914
+  }
+ },
+ "scans": {
+  "barrel": {
+   "id": "wine_barrel_01",
+   "src_tris": 10596,
+   "dims_m": [
+    0.761,
+    0.769,
+    0.887
+   ]
+  },
+  "crate1": {
+   "id": "wooden_crate_01",
+   "src_tris": 6576,
+   "dims_m": [
+    0.819,
+    0.405,
+    0.346
+   ]
+  },
+  "crate2": {
+   "id": "wooden_crate_02",
+   "src_tris": 5176,
+   "dims_m": [
+    0.529,
+    1.161,
+    0.464
+   ]
+  },
+  "bucket": {
+   "id": "wooden_bucket_01",
+   "src_tris": 5116,
+   "dims_m": [
+    0.353,
+    0.34,
+    0.547
+   ]
+  },
+  "cheese": {
+   "id": "CheeseBox_01",
+   "src_tris": 884,
+   "dims_m": [
+    0.242,
+    0.106,
+    0.066
+   ]
+  }
+ },
+ "models": [
+  {
+   "name": "MET_Prop_Barrel_A",
+   "tris": 760,
+   "parts": 2,
+   "size_studio": [
+    2.72,
+    3.34,
+    2.75
+   ],
+   "fbx": "assets/models/kit_village_props/barrel_a.fbx",
+   "fbx_kb": 76
+  },
+  {
+   "name": "MET_Prop_Crate_A",
+   "tris": 500,
+   "parts": 2,
+   "size_studio": [
+    2.92,
+    1.38,
+    1.45
+   ],
+   "fbx": "assets/models/kit_village_props/crate_a.fbx",
+   "fbx_kb": 49
+  },
+  {
+   "name": "MET_Prop_Crate_B",
+   "tris": 499,
+   "parts": 2,
+   "size_studio": [
+    1.89,
+    1.8,
+    4.15
+   ],
+   "fbx": "assets/models/kit_village_props/crate_b.fbx",
+   "fbx_kb": 48
+  },
+  {
+   "name": "MET_Prop_Bucket_A",
+   "tris": 300,
+   "parts": 1,
+   "size_studio": [
+    1.26,
+    1.95,
+    1.21
+   ],
+   "fbx": "assets/models/kit_village_props/bucket_a.fbx",
+   "fbx_kb": 41
+  },
+  {
+   "name": "MET_Prop_CheeseBoxes_A",
+   "tris": 404,
+   "parts": 2,
+   "size_studio": [
+    1.21,
+    0.81,
+    0.73
+   ],
+   "fbx": "assets/models/kit_village_props/cheese_boxes_a.fbx",
+   "fbx_kb": 42
+  },
+  {
+   "name": "MET_Prop_Sled_A",
+   "tris": 316,
+   "parts": 4,
+   "size_studio": [
+    2.57,
+    1.54,
+    4.11
+   ],
+   "fbx": "assets/models/kit_village_props/sled_a.fbx",
+   "fbx_kb": 34
+  },
+  {
+   "name": "MET_Prop_HandCart_A",
+   "tris": 756,
+   "parts": 5,
+   "size_studio": [
+    4.65,
+    3.55,
+    7.12
+   ],
+   "fbx": "assets/models/kit_village_props/hand_cart_a.fbx",
+   "fbx_kb": 49
+  },
+  {
+   "name": "MET_Prop_LogHorse_A",
+   "tris": 540,
+   "parts": 5,
+   "size_studio": [
+    6.85,
+    3.54,
+    4.65
+   ],
+   "fbx": "assets/models/kit_village_props/log_horse_a.fbx",
+   "fbx_kb": 45
+  },
+  {
+   "name": "MET_Prop_CrateStack_A",
+   "tris": 1979,
+   "parts": 2,
+   "size_studio": [
+    6.93,
+    3.32,
+    4.1
+   ],
+   "fbx": "assets/models/kit_village_props/crate_stack_a.fbx",
+   "fbx_kb": 163
+  }
+ ],
+ "renders": [
+  "assets/models/kit_village_props/kit_village_props_sheet.png"
+ ],
+ "blend": "assets/blender/kit_village_props/kit_village_props.blend",
+ "finish": "finish_kit_village_props_studio.luau"
+}

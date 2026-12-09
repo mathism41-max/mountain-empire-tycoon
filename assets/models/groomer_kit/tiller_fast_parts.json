@@ -1,0 +1,35 @@
+{
+ "name": "MET_GroomerKit_TillerFast",
+ "triangles": 524,
+ "parts": {
+  "MET_GroomerKit_TillerFast_Anchor": 8,
+  "MET_GroomerKit_TillerFast_Iron": 48,
+  "MET_GroomerKit_TillerFast_Rubber": 40,
+  "MET_GroomerKit_TillerFast_Spray_Snow": 160,
+  "MET_GroomerKit_TillerFast_Steel": 268
+ },
+ "size_studio": [
+  13.6,
+  5.87,
+  31.83
+ ],
+ "markers": {
+  "Spray_1": [
+   -3.571,
+   1.964,
+   12.484
+  ],
+  "Spray_2": [
+   0.0,
+   1.964,
+   12.484
+  ],
+  "Spray_3": [
+   3.571,
+   1.964,
+   12.484
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

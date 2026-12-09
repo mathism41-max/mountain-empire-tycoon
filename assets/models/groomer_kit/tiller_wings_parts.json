@@ -1,0 +1,34 @@
+{
+ "name": "MET_GroomerKit_TillerWings",
+ "triangles": 872,
+ "parts": {
+  "MET_GroomerKit_TillerWings_Anchor": 8,
+  "MET_GroomerKit_TillerWings_WingL_Iron": 160,
+  "MET_GroomerKit_TillerWings_WingL_Primary": 136,
+  "MET_GroomerKit_TillerWings_WingL_Rubber": 56,
+  "MET_GroomerKit_TillerWings_WingL_Steel": 80,
+  "MET_GroomerKit_TillerWings_WingR_Iron": 160,
+  "MET_GroomerKit_TillerWings_WingR_Primary": 136,
+  "MET_GroomerKit_TillerWings_WingR_Rubber": 56,
+  "MET_GroomerKit_TillerWings_WingR_Steel": 80
+ },
+ "size_studio": [
+  22.0,
+  3.09,
+  25.54
+ ],
+ "markers": {
+  "Hinge_L": [
+   -5.714,
+   2.643,
+   10.519
+  ],
+  "Hinge_R": [
+   5.714,
+   2.643,
+   10.519
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

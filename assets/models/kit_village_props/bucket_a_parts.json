@@ -1,0 +1,16 @@
+{
+ "name": "MET_Prop_Bucket_A",
+ "triangles": 300,
+ "parts": {
+  "MET_Prop_Bucket_A_Scan": 300
+ },
+ "size_studio": [
+  1.26,
+  1.95,
+  1.21
+ ],
+ "colliders": [
+  "Bucket"
+ ],
+ "date": "2026-12-09"
+}

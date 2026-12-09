@@ -1,0 +1,17 @@
+{
+ "name": "MET_Prop_Barrel_A",
+ "triangles": 760,
+ "parts": {
+  "MET_Prop_Barrel_A_Scan": 680,
+  "MET_Prop_Barrel_A_Snow": 80
+ },
+ "size_studio": [
+  2.72,
+  3.34,
+  2.75
+ ],
+ "colliders": [
+  "Barrel"
+ ],
+ "date": "2026-12-09"
+}

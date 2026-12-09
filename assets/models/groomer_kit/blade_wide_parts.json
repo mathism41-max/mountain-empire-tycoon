@@ -1,0 +1,19 @@
+{
+ "name": "MET_GroomerKit_BladeWide",
+ "triangles": 664,
+ "parts": {
+  "MET_GroomerKit_BladeWide_Accent": 432,
+  "MET_GroomerKit_BladeWide_Anchor": 8,
+  "MET_GroomerKit_BladeWide_Rams_Iron": 100,
+  "MET_GroomerKit_BladeWide_Rams_Steel": 100,
+  "MET_GroomerKit_BladeWide_Steel": 24
+ },
+ "size_studio": [
+  16.17,
+  4.61,
+  26.91
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

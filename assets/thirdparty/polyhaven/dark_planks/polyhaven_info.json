@@ -1,0 +1,51 @@
+{
+ "type": 1,
+ "date_published": 1532476085,
+ "name": "Dark Planks",
+ "old_id": 150,
+ "categories": [
+  "wood",
+  "outdoor",
+  "wall",
+  "man made"
+ ],
+ "authors": {
+  "Rob Tuytel": "All"
+ },
+ "dimensions": [
+  2000,
+  2000
+ ],
+ "max_resolution": [
+  8192,
+  8192
+ ],
+ "tags": [
+  "planks",
+  "cabin",
+  "shed",
+  "overlapping planks ",
+  "nail holes",
+  "weathered",
+  "distressed",
+  "knots",
+  "plank",
+  "wooden planks"
+ ],
+ "files_hash": "ca20bf0a2ad911df1033d471491e1a3f1bf37e1d",
+ "description": "Free 8K texture of dark, weathered overlapping wooden planks with knots, nail holes, distressed grain, rough matte surface with subtle wear and sheen.",
+ "category_id": "30ac2613-5076-5364-b4da-130117ad592d",
+ "category": "Wood/Boards & Planks/Weathered Planks",
+ "attributes": {
+  "surface_use": "wall",
+  "condition": [
+   "weathered",
+   "worn"
+  ],
+  "origin": "man_made",
+  "setting": "outdoor"
+ },
+ "img_version": "3175e532",
+ "download_count": 34557,
+ "thumbnail_url": "https://cdn.polyhaven.com/asset_img/thumbs/dark_planks.png?width=256&height=256&format=webp&v=3175e532"
+}
