@@ -6,8 +6,8 @@
 -- sauts). Valeurs PROPOSÉES par le Lead (réglages de sensation, réversibles), à valider en Play. Unités : studs,
 -- secondes, radians (math.rad), studs/s.
 -- Animations : générées et publiées le 2026-12-09 (docs/reports/animations-ski-2026-12-09.md, accord du créateur).
--- Gerbe de neige : texture intégrée au moteur (`rbxasset://`) tant que `assets/textures/fx/MET_FX_Snowflake6.png`
--- (ou MET_FX_SnowSpray.png) n'est pas envoyée (DEC-025) : remplacer SprayTexture par son rbxassetid après l'envoi.
+-- Gerbe de neige : image du projet `assets/textures/fx/MET_FX_Snowflake6.png`, envoyée le 2026-12-09 (DEC-025, fiche
+-- docs/reports/import-catalog-rare-2026-12-09.md, asset 95975364325778) ; avant : texture du moteur smoke_main.dds.
 
 export type SkiFeelConfig = {
 	-- ===== Animations (Animator du Humanoid, AnimationTrack ; le script Animate n'est pas modifié) =====
@@ -96,7 +96,7 @@ local SkiFeel: SkiFeelConfig = table.freeze({
 	RiseSlackStuds = 6,
 	JumpMinRise = 1,
 	GroundedStuds = 0.8,
-	SprayTexture = "rbxasset://textures/particles/smoke_main.dds",
+	SprayTexture = "rbxassetid://95975364325778", -- MET_FX_Snowflake6 (flocon à 6 branches)
 	SprayColor = Color3.fromRGB(234, 246, 255), -- #EAF6FF (blanc bleuté, fiche TrailFlakes)
 	SprayMaxRate = 60,
 	SprayMinSpeed = 15,
