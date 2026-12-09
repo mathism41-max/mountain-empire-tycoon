@@ -312,7 +312,10 @@ class Cols(list):
     roty : autour de Y Blender (= -Z Roblox), ajoute pour les talus lateraux (lot V1-0).
     truss=True : TrussPart (grimpable par l'avatar ; tailles multiples de 2 studs), echelle de la cabane (lot V1-0)."""
     def add(self, name, mn, mx, rotz=0.0, rotx=0.0, roty=0.0, truss=False):
+        # coins remis dans l'ordre (2026-12-09) : un coin « min » plus grand que le « max » donnait une taille negative
+        # (Jetty, Rail_JL, Rail_JR du chalet du lac, -1,15 stud)
         mn, mx = Vector(mn), Vector(mx)
+        mn, mx = Vector([min(p, q) for p, q in zip(mn, mx)]), Vector([max(p, q) for p, q in zip(mn, mx)])
         self.append(dict(name=name, c=(mn + mx) / 2, size=mx - mn, rotz=rotz, rotx=rotx, roty=roty, truss=truss))
 
     def add_c(self, name, c, size, rotz=0.0, rotx=0.0, roty=0.0, truss=False):
