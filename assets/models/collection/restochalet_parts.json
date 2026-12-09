@@ -1,0 +1,18 @@
+{
+ "name": "MET_Collection_RestoChalet",
+ "triangles": 269,
+ "parts": {
+  "MET_Collection_RestoChalet_Anchor": 8,
+  "MET_Collection_RestoChalet_Roof_Fresco": 9,
+  "MET_Collection_RestoChalet_Roof_WoodLight": 52,
+  "MET_Collection_RestoChalet_Timber": 200
+ },
+ "size_studio": [
+  40.0,
+  27.0,
+  32.0
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

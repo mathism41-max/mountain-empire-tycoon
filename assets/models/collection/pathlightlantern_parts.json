@@ -1,0 +1,26 @@
+{
+ "name": "MET_Collection_PathLightLantern",
+ "triangles": 228,
+ "parts": {
+  "MET_Collection_PathLightLantern_Iron": 102,
+  "MET_Collection_PathLightLantern_Light": 12,
+  "MET_Collection_PathLightLantern_Snow": 26,
+  "MET_Collection_PathLightLantern_WoodLight": 88
+ },
+ "size_studio": [
+  1.06,
+  3.95,
+  0.94
+ ],
+ "markers": {
+  "Light": [
+   0.0,
+   3.01,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Post"
+ ],
+ "date": "2026-12-09"
+}

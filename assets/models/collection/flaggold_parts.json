@@ -1,0 +1,21 @@
+{
+ "name": "MET_Collection_FlagGold",
+ "triangles": 732,
+ "parts": {
+  "MET_Collection_FlagGold_Fabric": 284,
+  "MET_Collection_FlagGold_FabricCream": 256,
+  "MET_Collection_FlagGold_Iron": 144,
+  "MET_Collection_FlagGold_Snow": 20,
+  "MET_Collection_FlagGold_WoodLight": 28
+ },
+ "size_studio": [
+  6.78,
+  21.6,
+  1.62
+ ],
+ "markers": {},
+ "colliders": [
+  "Mast"
+ ],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,23 @@
+{
+ "name": "MET_Collection_SnowmanFamily",
+ "triangles": 1404,
+ "parts": {
+  "MET_Collection_SnowmanFamily_Fabric": 292,
+  "MET_Collection_SnowmanFamily_FabricCream": 68,
+  "MET_Collection_SnowmanFamily_Iron": 240,
+  "MET_Collection_SnowmanFamily_Orange": 24,
+  "MET_Collection_SnowmanFamily_Snow": 780
+ },
+ "size_studio": [
+  5.45,
+  5.14,
+  4.69
+ ],
+ "markers": {},
+ "colliders": [
+  "Father",
+  "Mother",
+  "Child"
+ ],
+ "date": "2026-12-09"
+}

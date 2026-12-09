@@ -1,0 +1,21 @@
+{
+ "name": "MET_Collection_SkiRackPainted",
+ "triangles": 847,
+ "parts": {
+  "MET_Collection_SkiRackPainted_Iron": 192,
+  "MET_Collection_SkiRackPainted_PaintFir": 60,
+  "MET_Collection_SkiRackPainted_Red": 116,
+  "MET_Collection_SkiRackPainted_Snow": 132,
+  "MET_Collection_SkiRackPainted_WoodLight": 347
+ },
+ "size_studio": [
+  7.32,
+  5.54,
+  2.91
+ ],
+ "markers": {},
+ "colliders": [
+  "Rack"
+ ],
+ "date": "2026-12-09"
+}

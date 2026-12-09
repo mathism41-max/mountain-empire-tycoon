@@ -1,0 +1,21 @@
+{
+ "name": "MET_Collection_SnowmanSkier",
+ "triangles": 818,
+ "parts": {
+  "MET_Collection_SnowmanSkier_Fabric": 144,
+  "MET_Collection_SnowmanSkier_Iron": 200,
+  "MET_Collection_SnowmanSkier_Orange": 8,
+  "MET_Collection_SnowmanSkier_Snow": 320,
+  "MET_Collection_SnowmanSkier_WoodLight": 146
+ },
+ "size_studio": [
+  5.12,
+  6.02,
+  5.23
+ ],
+ "markers": {},
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}
