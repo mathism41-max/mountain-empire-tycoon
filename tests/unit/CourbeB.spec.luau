@@ -317,10 +317,17 @@ return function(test: TestKit.TestFn)
 			Equal(EconomyRules.RefundFor("Cafe", 1, bound, true), 0, "objet offert")
 			-- Bascule à false : MaxPaid suit le plafond d'avant (aucun changement de comportement).
 			True(bound >= (EconomyRules.PaidCeiling("Cafe", 1) or 0))
-			-- Plafonds B calculés pour les genres améliorables (la migration en dépend).
-			for _, kind in { "Cafe", "Rental", "Counter", "TBar", "Chair" } do
+			-- Plafonds B calculés pour les objets de station améliorables (la migration en dépend).
+			for _, kind in { "Cafe", "Rental", "TBar", "Chair" } do
 				local renown = EconomyRules.RenownPaidCeiling(kind, 1)
 				True(renown ~= nil and renown > 0, `plafond B de {kind}`)
+			end
+			-- Installations fixes (guichet "Counter", panneau "WelcomeSign" : UpgradeRules, refonte B2) : pas des objets de
+			-- station, jamais de `paid` ni de remboursement, donc aucun plafond, en courbe actuelle comme en courbe B (leurs
+			-- prix B existent dans EconomyRenown.Upgrades, ils ne servent qu'à l'achat).
+			for _, kind in { "Counter", "WelcomeSign" } do
+				Nil(EconomyRules.PaidCeiling(kind, 1), `aucun plafond actuel pour {kind}`)
+				Nil(EconomyRules.RenownPaidCeiling(kind, 1), `aucun plafond B pour {kind}`)
 			end
 		end
 	)
