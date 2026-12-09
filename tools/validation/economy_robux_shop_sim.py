@@ -54,8 +54,8 @@ RADIO_TIER = 2  # « Station du village » (≈ 26,6 min, Config) : valeur PROVI
 # confirmée : au palier 3 (≈ 1 h), le contenu ne dure que 3 min de plus ; le palier 2 donne une satisfaction de plus dans
 # la 1re session (rythme des satisfactions dès la phase 2).
 RADIO_TIER_TRIALS = (2, 3, 4, 5, 7)
-CHEST_REPLACEMENT = ("SpyglassBrass", "Longue-vue en laiton", "Epic", "Decor", "SmallDecor",  # remplace EpicPlaceholdV7
-                     # (place 123 de l'ordre figé du Lead, même rareté, catégorie et emplacement)
+CHEST_REPLACEMENT = ("SpyglassBrass", "Longue-vue en laiton", "Epic", "Decor", "SmallDecor",  # Épique du rang 123 du
+                     # catalogue du Lead (ancien provisoire renommé SpyglassBrass, « Longue-vue en laiton »)
                      "Vigie : montre d'une étoile, pendant 60 s, le visiteur légendaire qui arrive dans ta vallée")
 
 # --- Chocolat chaud de chance et argent achetable en Robux (DEC-107 E) : jamais vendu contre des € (vitrine, atelier)
