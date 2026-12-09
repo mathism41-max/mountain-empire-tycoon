@@ -3423,4 +3423,29 @@ function Strings.SkillText(id: string): (string, string)
 	return id, ""
 end
 
+-- HUD « Carnet d'Émile » (DEC-076, docs/ui/STYLE_CARNET_EMILE.md §4) : étiquettes des médaillons (capitales écrites,
+-- la police manuscrite n'a pas de capitales accentuées automatiques) et cartouches des plaques du haut.
+-- Longueurs : étiquette 13 caractères au plus (150 px en 18 px), cartouche 16 caractères au plus.
+Strings.Carnet = deepFreeze({
+	Medallions = {
+		Shop = "BOUTIQUE", -- quand la Boutique existera (case 1 de la colonne)
+		Gift = "CADEAUX", -- case 1 tant que la Boutique n'existe pas : cadeau du jour et boosts
+		Build = "CONSTRUIRE",
+		Map = "CARTE",
+		Station = "AMÉLIORATIONS", -- ouvre « Ma station » (Arbre, Équipe, Station…)
+		Journal = "QUÊTES", -- ouvre le journal (missions de l'histoire)
+		Settings = "PARAMÈTRES",
+	},
+	Tabs = {
+		SkiersOne = "{n} SKIEUR",
+		SkiersMany = "{n} SKIEURS",
+		Reputation = "RÉPUTATION",
+		Xp = "{xp} / {needed} XP",
+		XpUnknown = "XP",
+	},
+	Level = "NIV. {level}",
+	-- Pression sur « Construire » verrouillé (avant le carnet d'Émile) : jamais bloquer sans dire quoi faire (DEC-018).
+	BuildLocked = "Construire s'ouvre avec le carnet d'Émile : achète d'abord les boutons au sol.",
+})
+
 return table.freeze(Strings)

@@ -1,0 +1,551 @@
+--!strict
+-- CarnetKit : briques d'interface de la charte « Carnet d'Émile » (DEC-076) : papier, cuir surpiqué, coins de laiton, plaque à cartouche, médaillon rond, petite barre, écran plein sans marge. Propriétaire : ui-ux.
+-- Spécification : docs/ui/STYLE_CARNET_EMILE.md §2 à §6 ; jetons : UI/CarnetTheme ; règles pures : UI/CarnetRules.
+-- - Matières PROVISOIRES faites en UI (dégradés UIGradient, contours UIStroke, coins UICorner) tant que les textures de
+--   l'Art ne sont pas arrivées ; dès qu'un id est renseigné dans CarnetTheme.Assets, l'image (9 parties) prend le
+--   relais sans toucher aux écrans.
+-- - Affichage seulement : aucune donnée de jeu, aucun réseau. Les médaillons ont la même forme de table que
+--   RefonteKit.IconTile (button, icon, dot, key, name) : RefonteHud.SetDot / TileGui / Covers marchent tels quels.
+-- - Aucun élément du HUD n'est sélectionnable (touches directes, glyphe au coin) ; tactile et souris : boutons.
+
+local GuiService = game:GetService("GuiService")
+
+local CarnetRules = require(script.Parent:WaitForChild("CarnetRules"))
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
+local Components = require(script.Parent:WaitForChild("Components"))
+local Icons = require(script.Parent:WaitForChild("Icons"))
+local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
+
+local K = CarnetTheme.Colors
+local F = CarnetTheme.Fonts
+local Z = CarnetTheme.Sizes
+local make = Components.make
+
+local CarnetKit = {}
+
+-- ===== Matières =====
+
+local function gradient(parent: Instance, top: Color3, bottom: Color3, rotation: number?): UIGradient
+	return make("UIGradient", {
+		Color = ColorSequence.new(top, bottom),
+		Rotation = rotation or 90,
+	}, parent) :: UIGradient
+end
+
+local function cornerPx(parent: Instance, pixels: number)
+	make("UICorner", { CornerRadius = UDim.new(0, pixels) }, parent)
+end
+
+-- Image en 9 parties posée sous le contenu (texture de l'Art), si l'id existe.
+local function texture(frame: GuiObject, asset: { image: string, slice: Rect? }): boolean
+	if asset.image == "" then
+		return false
+	end
+	local image = make("ImageLabel", {
+		Name = "Texture",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Image = asset.image,
+		ZIndex = frame.ZIndex,
+	}, frame) :: ImageLabel
+	if asset.slice then
+		image.ScaleType = Enum.ScaleType.Slice
+		image.SliceCenter = asset.slice :: Rect
+	end
+	frame.BackgroundTransparency = 1
+	return true
+end
+
+-- Papier crème (dégradé lumière -> ombre, liseré intérieur). `disc` : cœur rond d'un médaillon (pas de texture carrée).
+function CarnetKit.Paper(frame: GuiObject, radius: number?, disc: boolean?)
+	frame.BackgroundColor3 = K.Paper
+	frame.BackgroundTransparency = 0
+	frame.BorderSizePixel = 0
+	cornerPx(frame, radius or CarnetTheme.Corners.Paper)
+	if disc or not texture(frame, CarnetTheme.Assets.Paper) then
+		gradient(frame, K.PaperLight, K.PaperShade)
+		local edge = Components.stroke(frame, K.PaperEdge, 1, "PaperEdge")
+		edge.Transparency = 0.3
+	end
+end
+
+-- Surpiqûre provisoire : trait fin couleur fil, translucide, à 3 px du bord (la texture de l'Art aura les points).
+local function stitch(frame: GuiObject, radius: number, inset: number)
+	local line = make("Frame", {
+		Name = "Stitch",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(inset, inset),
+		Size = UDim2.new(1, -2 * inset, 1, -2 * inset),
+		ZIndex = frame.ZIndex,
+	}, frame) :: Frame
+	cornerPx(line, math.max(0, radius - inset))
+	local stroke = Components.stroke(line, K.Stitch, CarnetTheme.Strokes.Stitch, "Thread")
+	stroke.Transparency = CarnetTheme.Strokes.StitchTransparency
+end
+
+-- Cuir brun surpiqué (dégradé, bord sombre, surpiqûre). `noEdge` : pas de contour (l'objet porte déjà un UIStroke,
+-- un seul par objet : anneau de laiton des médaillons). `disc` : disque (médaillon) : jamais la texture carrée en
+-- 9 parties (un UICorner ne découpe pas une image), l'anneau de l'Art (Assets.MedallionRing) s'y pose par-dessus.
+function CarnetKit.Leather(frame: GuiObject, radius: number?, noEdge: boolean?, disc: boolean?)
+	local r = radius or CarnetTheme.Corners.Plate
+	frame.BackgroundColor3 = K.Leather
+	frame.BackgroundTransparency = 0
+	frame.BorderSizePixel = 0
+	cornerPx(frame, r)
+	if disc or not texture(frame, CarnetTheme.Assets.Leather) then
+		gradient(frame, K.LeatherLight, K.LeatherDark)
+		if not noEdge then
+			Components.stroke(frame, K.LeatherDark, CarnetTheme.Strokes.LeatherEdge, "Edge")
+		end
+		stitch(frame, r, 3)
+	end
+end
+
+-- Laiton brossé : dégradé en biais clair -> sombre.
+local function brass(frame: GuiObject)
+	frame.BackgroundColor3 = K.Brass
+	frame.BackgroundTransparency = 0
+	frame.BorderSizePixel = 0
+	gradient(frame, K.BrassLight, K.BrassDark, 45)
+end
+
+-- Quatre coins de laiton (petits carrés rivetés) posés sur les coins de `frame`.
+function CarnetKit.BrassCorners(frame: GuiObject)
+	local side = CarnetTheme.Corners.BrassCorner
+	local asset = CarnetTheme.Assets.BrassCorner
+	for index, anchor in { Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(1, 1) } do
+		local piece: GuiObject
+		if asset.image ~= "" then
+			piece = make("ImageLabel", {
+				Image = asset.image,
+				BackgroundTransparency = 1,
+				Rotation = (index - 1) * 90, -- l'image est le coin haut gauche
+			}) :: ImageLabel
+		else
+			piece = make("Frame", {}) :: Frame
+			brass(piece)
+			cornerPx(piece, 2)
+			local rivet = make("Frame", {
+				Name = "Rivet",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromOffset(3, 3),
+				BackgroundColor3 = K.BrassDark,
+				BorderSizePixel = 0,
+				ZIndex = frame.ZIndex + 3,
+			}, piece) :: Frame
+			Components.corner(rivet, 0.5)
+		end
+		piece.Name = "BrassCorner"
+		piece.AnchorPoint = anchor
+		piece.Position = UDim2.new(anchor.X, if anchor.X == 0 then -2 else 2, anchor.Y, if anchor.Y == 0 then -2 else 2)
+		piece.Size = UDim2.fromOffset(side, side)
+		piece.ZIndex = frame.ZIndex + 2
+		piece.Parent = frame
+	end
+end
+
+-- ===== Petite barre qui se remplit =====
+
+export type Bar = { track: Frame, fill: Frame }
+
+function CarnetKit.Bar(parent: Instance, props: { [string]: any }, fill: Color3, fillLight: Color3): Bar
+	local track = make("Frame", {
+		Name = "Track",
+		BackgroundColor3 = K.PaperShade,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+	}, parent) :: Frame
+	for key, value in props do
+		(track :: any)[key] = value
+	end
+	Components.corner(track, 0.5)
+	local edge = Components.stroke(track, K.Ink, CarnetTheme.Strokes.Track, "Edge")
+	edge.Transparency = 0.55
+	local bar = make("Frame", {
+		Name = "Fill",
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = fill,
+		BorderSizePixel = 0,
+		ZIndex = track.ZIndex,
+	}, track) :: Frame
+	Components.corner(bar, 0.5)
+	gradient(bar, fillLight, fill)
+	return { track = track, fill = bar }
+end
+
+function CarnetKit.SetBar(bar: Bar, share: number)
+	local value = if share == share then math.clamp(share, 0, 1) else 0
+	Components.tween(bar.fill, 0.3, { Size = UDim2.fromScale(value, 1) })
+end
+
+-- ===== Plaque (cuir + papier + coins de laiton) avec cartouche de cuir dessous =====
+
+export type Plate = {
+	frame: Frame, -- conteneur (plaque + cartouche) : sa taille couvre les deux (Covers, pop)
+	plate: Frame,
+	face: Frame,
+	icon: Frame?, -- nil : plaque sans icône (niveau)
+	value: TextLabel,
+	tab: Frame,
+	tabText: TextLabel,
+	bar: Bar?,
+}
+
+-- `withBar` : fond de la barre (réputation : or, niveau : vert sapin) ; nil : pas de barre (argent).
+function CarnetKit.Plate(
+	parent: Instance,
+	name: string,
+	width: number,
+	iconKey: string?,
+	withBar: { fill: Color3, light: Color3 }?
+): Plate
+	local h = Z.PlateHeight
+	local frame = make("Frame", {
+		Name = name,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(width, h + Z.TabHeight - Z.TabOverlap),
+	}, parent) :: Frame
+	frame:SetAttribute(Components.BlocksPointer, true)
+	-- Cartouche de cuir sous la plaque (ZIndex plus bas : son haut passe sous la plaque).
+	local tab = make("Frame", {
+		Name = "Tab",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 1),
+		Size = UDim2.fromOffset(math.floor(width * 0.74), Z.TabHeight),
+		ZIndex = 1,
+	}, frame) :: Frame
+	CarnetKit.Leather(tab, CarnetTheme.Corners.Tab)
+	local tabText = Components.label(tab, {
+		Name = "Text",
+		Position = UDim2.fromOffset(6, Z.TabOverlap - 2),
+		Size = UDim2.new(1, -12, 1, -(Z.TabOverlap - 1)),
+		FontFace = F.Hand,
+		TextColor3 = K.Stitch,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextWrapped = false,
+		ZIndex = 1,
+	}, CarnetTheme.TextSizes.Label)
+	-- Plaque : cuir, papier en retrait de 4 px, coins de laiton.
+	local plate = make("Frame", {
+		Name = "Plate",
+		Size = UDim2.fromOffset(width, h),
+		ZIndex = 2,
+	}, frame) :: Frame
+	CarnetKit.Leather(plate)
+	local face = make("Frame", {
+		Name = "Face",
+		Position = UDim2.fromOffset(4, 4),
+		Size = UDim2.new(1, -8, 1, -8),
+		ZIndex = 2,
+	}, plate) :: Frame
+	CarnetKit.Paper(face)
+	CarnetKit.BrassCorners(plate)
+	local iconSize = h - 16
+	local icon: Frame? = nil
+	if iconKey then
+		icon = Icons.Make(face, iconKey, {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 6, if withBar then 0.42 else 0.5, 0),
+			Size = UDim2.fromOffset(iconSize, iconSize),
+			ZIndex = 3,
+		})
+	end
+	local textX = if icon then 6 + iconSize + 6 else 8
+	local value = Components.label(face, {
+		Name = "Value",
+		Position = UDim2.fromOffset(textX, 1),
+		Size = UDim2.new(1, -(textX + 6), 1, if withBar then -(Z.BarHeight + 4) else -2),
+		FontFace = F.Numbers,
+		TextColor3 = K.Ink,
+		TextWrapped = false,
+		ZIndex = 3,
+	}, CarnetTheme.TextSizes.Number)
+	local bar: Bar? = nil
+	if withBar then
+		bar = CarnetKit.Bar(face, {
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, textX, 1, -3),
+			Size = UDim2.new(1, -(textX + 8), 0, Z.BarHeight),
+			ZIndex = 3,
+		}, withBar.fill, withBar.light)
+	end
+	return {
+		frame = frame,
+		plate = plate,
+		face = face,
+		icon = icon,
+		value = value,
+		tab = tab,
+		tabText = tabText,
+		bar = bar,
+	}
+end
+
+-- ===== Médaillon rond (cuir + anneau de laiton + cœur de papier) avec étiquette =====
+
+export type Medallion = {
+	button: ImageButton,
+	icon: Frame,
+	dot: TextLabel,
+	key: RefonteKit.KeyBadge,
+	name: TextLabel,
+	lock: Frame,
+	ring: UIStroke,
+	art: ImageLabel?, -- médaillon de l'Art (MET_Icon_Medallion), si son id est renseigné
+}
+
+local function setFaded(icon: Frame, faded: number)
+	for _, child in icon:GetDescendants() do
+		if child:IsA("TextLabel") then
+			child.TextTransparency = faded
+		elseif child:IsA("ImageLabel") then
+			child.ImageTransparency = faded
+		end
+	end
+end
+
+-- Taille du médaillon et de son étiquette (proportionnelle : un Paramètres à la taille des boutons de Roblox garde
+-- une étiquette à sa mesure). `diameter` : pixels de référence.
+function CarnetKit.SizeMedallion(medallion: Medallion, diameter: number)
+	local k = diameter / Z.Medallion
+	medallion.button.Size = UDim2.fromOffset(diameter, diameter)
+	local name = medallion.name
+	local base = name:GetAttribute("BaseWidth")
+	local width = if typeof(base) == "number" then base else Z.MedallionLabelWidth
+	name.Size = UDim2.fromOffset(math.floor(width * k + 0.5), math.floor(Z.MedallionLabelHeight * k + 0.5))
+	name.Position = UDim2.new(0.5, 0, 1, -math.floor(diameter * CarnetRules.LabelOverlapShare + 0.5))
+	local limit = name:FindFirstChildOfClass("UITextSizeConstraint")
+	if limit then
+		limit.MaxTextSize = math.max(Components.MinText, math.floor(CarnetTheme.TextSizes.Label * k + 0.5))
+	end
+end
+
+-- `labelText` : étiquette toujours affichée (planche 101) ; nil : aucune. Taille : CarnetKit.SizeMedallion.
+-- Médaillon de l'Art (CarnetTheme.Assets.Medallion renseigné) : image pleine taille, icône à 58 % du diamètre
+-- (fiche d'import de l'Art : 55 à 60 %) ; sinon matière provisoire (cuir, anneau de laiton, cœur de papier à 70 %).
+function CarnetKit.Medallion(
+	parent: Instance,
+	key: string,
+	iconKey: string,
+	padKey: Enum.KeyCode?,
+	letter: string?,
+	labelText: string?
+): Medallion
+	local size = Z.Medallion
+	local artId = CarnetTheme.Assets.Medallion.image
+	local button = make("ImageButton", {
+		Name = key,
+		AutoButtonColor = true,
+		Image = "",
+		Selectable = false,
+		Size = UDim2.fromOffset(size, size),
+		ZIndex = 2,
+	}, parent) :: ImageButton
+	button:SetAttribute(Components.BlocksPointer, true)
+	local ring: UIStroke
+	local art: ImageLabel? = nil
+	local heart = make("Frame", {
+		Name = "Heart",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.7, 0.7),
+		BackgroundTransparency = 1,
+		ZIndex = 2,
+	}, button) :: Frame
+	if artId ~= "" then
+		button.BackgroundTransparency = 1
+		Components.corner(button, 0.5)
+		ring = Components.stroke(button, K.Brass, 0, "Brass")
+		ring.Enabled = false
+		art = make("ImageLabel", {
+			Name = "Art",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			Image = artId,
+			ScaleType = Enum.ScaleType.Fit,
+			ZIndex = 2,
+		}, button) :: ImageLabel
+		heart.Size = UDim2.fromScale(0.58, 0.58)
+	else
+		CarnetKit.Leather(button, size, true, true) -- rayon ≥ moitié : disque ; l'anneau de laiton est son contour
+		ring = Components.stroke(button, K.Brass, CarnetTheme.Strokes.BrassRing, "Brass")
+		gradient(ring, K.BrassLight, K.BrassDark, 45)
+		CarnetKit.Paper(heart, size, true)
+	end
+	local icon = Icons.Make(heart, iconKey, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(if art then 1 else 0.74, if art then 1 else 0.74),
+		ZIndex = 3,
+	})
+	-- Pastille (sceau de cire rouge) en haut à droite : nouveauté, cadeau prêt.
+	local dot = Components.label(button, {
+		Name = "Dot",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.9, 0.1),
+		Size = UDim2.fromScale(0.36, 0.36),
+		BackgroundColor3 = K.RedInk,
+		BackgroundTransparency = 0,
+		FontFace = F.BodyBold,
+		TextColor3 = K.PaperLight,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Visible = false,
+		ZIndex = 5,
+	}, 18)
+	Components.corner(dot, 0.5)
+	Components.stroke(dot, K.PaperLight, 1, "Seal")
+	-- Glyphe de la touche (manette) ou lettre (clavier) en bas à droite ; rien en tactile.
+	local keyBadge = RefonteKit.KeyBadge(button, padKey, letter, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.92, 0.84),
+		Size = UDim2.fromScale(0.4, 0.4),
+		BackgroundColor3 = K.LeatherDark,
+		ZIndex = 5,
+	})
+	-- Cadenas (état verrouillé) en haut à gauche, sur un rond de papier.
+	local lock = Icons.Make(button, "Lock", {
+		Name = "LockBadge",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.1, 0.1),
+		Size = UDim2.fromScale(0.36, 0.36),
+		BackgroundColor3 = K.PaperLight,
+		BackgroundTransparency = 0,
+		Visible = false,
+		ZIndex = 5,
+	})
+	Components.corner(lock, 0.5)
+	Components.stroke(lock, K.LeatherDark, 1, "Edge")
+	-- Étiquette de papier : toujours visible, chevauche le bas du médaillon (planche 101).
+	local text = labelText or ""
+	local name = Components.label(button, {
+		Name = "Name",
+		AnchorPoint = Vector2.new(0.5, 0),
+		FontFace = F.Hand,
+		TextColor3 = K.Ink,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextWrapped = false,
+		Text = text,
+		Visible = text ~= "",
+		ZIndex = 4,
+	}, CarnetTheme.TextSizes.Label)
+	name:SetAttribute("BaseWidth", CarnetRules.LabelWidth(text))
+	CarnetKit.Paper(name, CarnetTheme.Corners.Tab)
+	local edge = name:FindFirstChild("PaperEdge") :: UIStroke?
+	if edge then
+		edge.Color = K.Leather
+		edge.Thickness = 1.5
+		edge.Transparency = 0
+	else
+		Components.stroke(name, K.Leather, 1.5, "PaperEdge")
+	end
+	local medallion: Medallion = {
+		button = button,
+		icon = icon,
+		dot = dot,
+		key = keyBadge,
+		name = name,
+		lock = lock,
+		ring = ring,
+		art = art,
+	}
+	CarnetKit.SizeMedallion(medallion, size)
+	return medallion
+end
+
+-- Apparence selon l'état (CarnetRules.MedallionState) : verrouillé = icône estompée, étiquette grise, cadenas.
+function CarnetKit.SetMedallionState(medallion: Medallion, state: CarnetRules.MedallionState)
+	medallion.button.Visible = state ~= "Hidden"
+	local locked = state == "Locked"
+	medallion.lock.Visible = locked
+	setFaded(medallion.icon, if locked then 0.55 else 0)
+	medallion.name.TextColor3 = if locked then K.LockedInk else K.Ink
+	medallion.ring.Color = if locked then K.LockedInk else K.Brass
+	local shine = medallion.ring:FindFirstChildOfClass("UIGradient")
+	if shine then
+		shine.Enabled = not locked
+	end
+	local art = medallion.art
+	if art then
+		art.ImageColor3 = if locked then Color3.fromRGB(170, 165, 155) else Color3.new(1, 1, 1)
+	end
+end
+
+-- ===== Écran plein, sans marge (repère de GuiService.TopbarInset), mis à l'échelle =====
+
+export type Screen = { gui: ScreenGui, root: Frame, scale: UIScale, refresh: () -> () }
+
+-- Haut de la zone réservée à Roblox (pixels réels) : GuiService:GetGuiInset(), 0 si illisible.
+function CarnetKit.TopInset(): number
+	local ok, topLeft = pcall(function(): Vector2
+		return (GuiService:GetGuiInset())
+	end)
+	return if ok and typeof(topLeft) == "Vector2" then topLeft.Y else 0
+end
+
+-- `onLayout` est rappelé après chaque changement d'échelle, de taille d'écran ou de la barre de Roblox.
+function CarnetKit.Screen(
+	playerGui: Instance,
+	name: string,
+	displayOrder: number,
+	preference: () -> number,
+	changed: any?,
+	onLayout: () -> ()
+): Screen
+	local gui = make("ScreenGui", {
+		Name = name,
+		ResetOnSpawn = false,
+		IgnoreGuiInset = true,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		DisplayOrder = displayOrder,
+		Enabled = false,
+	}) :: ScreenGui
+	pcall(function()
+		(gui :: any).ScreenInsets = Enum.ScreenInsets.None
+	end)
+	local root = make("Frame", {
+		Name = "Root",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+	}, gui) :: Frame
+	local scale = make("UIScale", { Scale = 1 }, root) :: UIScale
+	local function refresh()
+		local size = gui.AbsoluteSize
+		if size.X <= 0 or size.Y <= 0 then
+			return
+		end
+		local okPref, pref = pcall(preference)
+		local value = CarnetRules.Scale(size.X, size.Y, CarnetKit.TopInset(), if okPref then pref else nil)
+		scale.Scale = value
+		root.Size = UDim2.fromScale(1 / value, 1 / value)
+		onLayout()
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh)
+	gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+		if gui.Enabled then
+			refresh()
+		end
+	end)
+	pcall(function()
+		GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(refresh)
+	end)
+	Components.connect(changed, function()
+		refresh()
+	end)
+	gui.Parent = playerGui
+	refresh()
+	return { gui = gui, root = root, scale = scale, refresh = refresh }
+end
+
+-- GuiService.TopbarInset en table (pixels réels) ; nil si absent ou illisible.
+function CarnetKit.TopbarRect(): CarnetRules.TopbarRect?
+	local ok, rect = pcall(function(): any
+		return (GuiService :: any).TopbarInset
+	end)
+	if not ok or typeof(rect) ~= "Rect" then
+		return nil
+	end
+	return { x = rect.Min.X, y = rect.Min.Y, w = rect.Width, h = rect.Height }
+end
+
+return table.freeze(CarnetKit)
