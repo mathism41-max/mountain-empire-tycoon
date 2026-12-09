@@ -776,3 +776,9 @@ Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **u
     - la Pelle soulève une gerbe de neige devant le joueur.
     Ils restent utilisables depuis le sac.
   - **B7 et B9** : pas d'allumage global sur la place de test. On utilise des **dérogations Studio** de `MET_Debug` (`RenownOn`, `ChestsOn`, `BagOn`). Elles ne valent qu'en Studio et sur les profils `_DEV`, comme les dérogations existantes.
+- DEC-099 (2026-12-09, créateur, « Oui » à 15:32 UTC). **L'animation passe en priorité**, juste après le branchement des coffres et du menu Modèles (B1 à B9 du rapport QA). Ordre :
+  1. allumer les animaux sauvages, les compagnons, le chien du traîneau et la motoneige, après le test à 2 joueurs de ces systèmes ;
+  2. le nouveau télésiège 4 places (kit du lot H, 3 niveaux), animé : sièges qui défilent, poulie, skieurs assis ;
+  3. les routines des visiteurs et les 30 animations validées le 8 décembre.
+
+  Ensuite viennent le carrousel, les automates et le traîneau de Noël. Ces tâches avancent d'autant dans PLAN_ULTRA (U3 et U4). Le prochain test PS5 doit montrer un monde qui bouge.
