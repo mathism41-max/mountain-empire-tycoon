@@ -1,6 +1,6 @@
 # Chapitre 7 — La nouvelle vallée
 
-Propriétaire : narrative-designer · Relecteur : Studio Director · Dernière mise à jour : 2026-12-08 · Statut : **v1.0 (généré ; document seulement, rien n'est codé ni vu en jeu)**
+Propriétaire : narrative-designer · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 (v1.1 : leçon de l'enchaînement, mission 7.1, DEC-085) · Statut : **v1.1 (généré ; document seulement, rien n'est codé ni vu en jeu)**
 Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, D11, D1, `docs/design/PHASE4_ALPHA_SPEC.md` A2 (éclairage nocturne, cycle jour et nuit de 20 min dont 5 min de nuit), dameuse **de nuit seulement** (passation du 2026-12-08), `docs/design/ARBRE_COMPETENCES_XP.md` (Fête ×2, « retraite aux flambeaux » EVE-13), `docs/design/VILLAGE.md` (Grand-Rue, éclairage, kiosque). Règles communes : `CHAPITRES_02_07_RESUME.md` §2.
 
 ---
@@ -69,6 +69,17 @@ Cadre : `docs/NARRATIVE_BIBLE.md` v1.3, D13, D12, D11, D1, `docs/design/PHASE4_A
 >
 > **Lina** : C'est moi qui ai damé la dernière piste d'Émile. La nuit où il a tout fermé.
 > Depuis, Marmotte et moi, on n'avait plus jamais vu ces pistes éclairées.
+
+**La leçon de Lina : l'enchaînement** (DEC-085, `docs/design/DAMEUSE_AMELIORABLE.md` §8.2 ; **à la réussite de 7.1**, juste après le dialogue ci-dessus, en un seul message passable d'une touche)
+> **Lina** : Un secret de pilote : Marmotte et moi, on enchaîne les pistes sans rentrer au garage.
+> Toi aussi, tu peux : une seule pression, et ta dameuse damera toutes les pistes de la nuit.
+> Profite du ciel étoilé, je te laisse faire !
+
+- **Clé de texte** : `Groomer.LinaChain` (ProgressEvent `GroomerLesson`). Texte à reporter tel quel dans `UI/Strings.Groomer.LinaChain` (l'ui-ux garde, s'il le veut, le suffixe d'état « Enchaînement appris. » en ligne séparée).
+- **Manette** : aucune touche nommée ; le texte dit « une seule pression » et « ta dameuse ». Si l'écran de conduite affiche déjà l'action, l'ui-ux n'a rien à changer au texte.
+- **Anglais (référence, si un jour affiché dans une version anglaise)** : « Pilot's secret: Marmotte and I link the slopes without going back to the garage. You can too: one press, and your groomer will do every slope of the night. Enjoy the stars, I'll let you drive! »
+- **Jeu d'acteur / ton** : complice, de pilote à pilote ; elle tutoie, elle parle de Marmotte comme d'une personne ; aucune obligation, un conseil.
+- **Sens** : la fonction est offerte (la pastille d'achat n'est pas donnée) ; un joueur qui ignore l'histoire achète toujours l'enchaînement dans l'atelier. Aucune prime d'argent.
 
 **Journal** — *Avant* : « Une dameuse inconnue passe sur tes pistes, la nuit. » · *Après* : « Lina, l'ancienne pilote de dameuse d'Émile, est revenue avec sa vieille dameuse, Marmotte. C'est elle qui a damé la dernière piste d'Émile, la nuit de la fermeture. »
 
