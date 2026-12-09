@@ -1,33 +1,31 @@
 --!strict
--- HeritageCinematicRules : règles PURES de la cinématique « L'héritage d'Émile » (DEC-109) : horloge calée sur la musique avec repli, pistes et volumes, noirs, étalonnages et fondus enchaînés, champ de vision selon le format d'écran, correction du cadre, niveau de particules, indication « passer », maintien pour passer, options de débogage. Propriétaire : lead-luau-developer.
+-- HeritageCinematicRules : règles PURES de la cinématique « L'héritage d'Émile » v2 (DEC-109) : horloge calée sur la musique avec repli, pistes et volumes, transitions (noir ou voile), plans fixes et avancée lente, étalonnages, gestes (aller-retour, pose tenue), coup de clé et respiration, bandes noires et format simulé, sous-titres tapés à la machine, niveau de particules, indication « passer », maintien pour passer, options de débogage. Propriétaire : lead-luau-developer.
 --
--- Aucune Instance, aucun service : tout est testé par tests/unit/HeritageCinematic.spec. Données : Config/HeritageCinematic
--- et Config/CinematicShots.Heritage. Lecteur : client/Cinematic/HeritagePlayer (et ses modules client/Cinematic/Heritage).
+-- Aucune Instance, aucun service : tout est testé par tests/unit/HeritageCinematic.spec. Données : Config/HeritageCinematic.
+-- Lecteur : client/Cinematic/HeritagePlayer (et ses modules client/Cinematic/Heritage).
 --
 -- Horloge (risque 1) : la caméra suit la musique (TimePosition), jamais l'inverse.
 -- - Son prêt et qui avance : temps de la cinématique = temps de la piste active (jamais en arrière : une image tenue).
--- - Son en avance sur l'image (saccade du jeu) : l'image le rattrape (elle saute, le son ne s'arrête jamais).
--- - Son en retard de plus de ResyncSeconds sur l'image (piste lancée en retard, mauvais départ) : l'image continue sur
---   l'horloge interne et demande le recalage du son (`resync`) ; elle ne recule jamais.
+-- - Son en avance sur l'image (saccade du jeu) : l'image le rattrape.
+-- - Son en retard de plus de ResyncSeconds : l'image continue sur l'horloge interne et demande le recalage du son.
 -- - Son absent, pas prêt, fini, ou bloqué plus de StallSeconds : horloge interne (pas plafonné à MaxStep).
 --
 -- API :
---   Rules.ClockNew(now): ClockState ; Rules.ClockStep(state, now, audioT?, cfg): (t, source, resync)
---   Rules.TrackAt(tracks, t): (index?, position?)  -- piste qui doit jouer à t et sa position dans le morceau
---   Rules.TrackTime(track, timePosition): number   -- temps de la cinématique d'après la position du morceau
---   Rules.TrackEnvelope(track, t, joinedAt?): number -- 0..1 (entrée, sortie, abaissements M11)
---   Rules.DuckFactor(ducks, t): number ; Rules.FirstTrackFrom(tracks, t): number?
---   Rules.BlackAt(keys, t): number ; Rules.BlurAt(keys, t): number ; Rules.FocusAt(keys, t): Focus
---   Rules.GradeAt(keys, t): (from, to, alpha) ; Rules.LerpGrade(a, b, alpha): Grade ; Rules.LerpClock(a, b, alpha)
---   Rules.Ramp(t, a, b): number ; Rules.GesturePose(entries, animations, t): (index?, animTime) ; Rules.PlaysOf
---   Rules.ZoomFactor(zoom?, aspect, framing) ; Rules.Letterbox(aspect, framing) ; Rules.SafeTangents(fov, aspect, framing)
---   Rules.SimulatedFov(fov, screenAspect, targetAspect) ; Rules.TightenFov(fov, share, minShare, step, minFov)
---   Rules.Correction(tx, ty, inFront, allowX, allowY, maxDeg): (yawDeg, pitchDeg, outside)
---   Rules.Tier(preset?, perf, post?, quality?): TierName
---   Rules.HintAlpha(now, lastInput, seconds, fade): number ; Rules.TextAlpha(t, at, out, fade): number
---   Rules.HoldStep(heldSince?, down, now, hold): (heldSince?, fire)
---   Rules.PlanOf(shotName): number? ; Rules.ShotCode(shotName): string ; Rules.PlanStart(sequence, plan): number? ; Rules.ShotIndexAt(sequence, t)
---   Rules.ParseOptions(raw, aspects): Options
+--   Rules.ClockNew(now, t0?) ; Rules.ClockStep(state, now, audioT?, cfg): (t, source, resync)
+--   Rules.TrackAt(tracks, t) ; Rules.TrackTime(track, timePosition) ; Rules.TrackEnvelope(track, t, joinedAt?)
+--   Rules.DuckFactor(ducks, t) ; Rules.FirstTrackFrom(tracks, t)
+--   Rules.CoverAt(transitions, t): (alpha, index?)       -- noir ou voile 0..1 et la transition en cours
+--   Rules.ShotIndexAt(shots, t) ; Rules.ShotStart(shots, code) ; Rules.PushU(shot, t)
+--   Rules.GradeAt(keys, t) ; Rules.LerpGrade(a, b, alpha) ; Rules.LerpClock(a, b, alpha) ; Rules.Ramp(t, a, b)
+--   Rules.GesturePose(entries, animations, t): (index?, animTime) ; Rules.PlaysOf(plays, actor)
+--   Rules.StrokeAngle(stroke, t) ; Rules.BreathAngle(t, amplitude, period)
+--   Rules.Letterbox(aspect, framing) ; Rules.SimulatedFov(fov, screenAspect, targetAspect)
+--   Rules.AspectBars(screenAspect, targetAspect?): (side, top) -- part de la largeur / hauteur de chaque bande
+--   Rules.TypeSchedule(text, rate, pause): Schedule ; Rules.TypeVisible(schedule, elapsed): number
+--   Rules.TypeClicksBetween(schedule, a, b): number ; Rules.SubtitleAlpha(t, at, out, fade): (band, text)
+--   Rules.Tier(preset?, perf, post?, quality?) ; Rules.HintAlpha(now, lastInput, seconds, fade)
+--   Rules.TextAlpha(t, at, out, fade) ; Rules.HoldStep(heldSince?, down, now, hold)
+--   Rules.ParseOptions(raw, aspects, shotCount): Options
 
 local HeritageCinematic = require(script.Parent.Parent.Config.HeritageCinematic)
 
@@ -35,14 +33,12 @@ type Track = HeritageCinematic.Track
 type Duck = HeritageCinematic.Duck
 type Grade = HeritageCinematic.Grade
 type GradeKey = HeritageCinematic.GradeKey
-type BlackKey = HeritageCinematic.BlackKey
-type BlurKey = HeritageCinematic.BlurKey
-type Focus = HeritageCinematic.Focus
-type FocusKey = HeritageCinematic.FocusKey
+type Transition = HeritageCinematic.Transition
+type Shot = HeritageCinematic.Shot
 type FramingConfig = HeritageCinematic.FramingConfig
-type Zoom = HeritageCinematic.Zoom
 type Play = HeritageCinematic.Play
 type Animation = HeritageCinematic.Animation
+type Stroke = HeritageCinematic.Stroke
 type TierName = HeritageCinematic.TierName
 
 export type ClockSource = "Music" | "Internal"
@@ -55,16 +51,18 @@ export type ClockState = {
 export type ClockConfig = { ResyncSeconds: number, StallSeconds: number, MaxStep: number }
 
 export type Options = {
-	skipAt: number?, -- plan 1..8 : « passer » demandé au début de ce plan (+0,5 s)
+	skipAt: number?, -- plan 1..6 : « passer » demandé au début de ce plan (+0,5 s)
 	slowAudio: boolean, -- la musique n'est déclarée prête qu'après SlowAudioDelay s
 	aspect: number?, -- format simulé (bandes noires) : largeur / hauteur
 	aspectName: string?,
 	replay: boolean, -- revoir (journal d'Émile) : rien n'est envoyé au serveur
-	short: boolean, -- version courte (plans 6 à 8)
+	short: boolean, -- version courte (plans 5 et 6)
+	anims: boolean, -- débogage : animations publiées au lieu des poses tenues
 }
 
-type ShotLike = { name: string, start: number }
-type SequenceLike = { shots: { ShotLike }, duration: number }
+-- Lettres d'un sous-titre : times[i] = instant (depuis le début de la frappe) où la i-e lettre apparaît ;
+-- clicks[i] = vrai si elle fait un clic (pas les espaces ni la ponctuation).
+export type Schedule = { count: number, times: { number }, clicks: { boolean }, duration: number }
 
 local Rules = {}
 
@@ -82,8 +80,6 @@ function Rules.ClockNew(now: number, t0: number?): ClockState
 	return { t = t0 or 0, lastNow = now, lastAudio = nil, lastAudioChange = now }
 end
 
--- Un pas d'horloge. `audioT` = temps de la cinématique lu sur la piste active (nil : pas de son utilisable).
--- Renvoie le temps de l'image, la source suivie et `resync` = recaler le son sur l'image.
 function Rules.ClockStep(
 	state: ClockState,
 	now: number,
@@ -98,7 +94,6 @@ function Rules.ClockStep(
 		state.t = internal
 		return internal, "Internal", false
 	end
-	-- Son bloqué : TimePosition immobile alors que le temps passe.
 	if state.lastAudio == nil or math.abs(audioT - (state.lastAudio :: number)) > EPS then
 		state.lastAudio = audioT
 		state.lastAudioChange = now
@@ -107,17 +102,14 @@ function Rules.ClockStep(
 		return internal, "Internal", true
 	end
 	if audioT < internal - cfg.ResyncSeconds then
-		-- Son en retard : l'image ne recule jamais, le son est recalé.
 		state.t = internal
 		return internal, "Internal", true
 	end
-	-- Son en avance ou à l'heure : l'image le suit (tenue d'une image si le son recule à peine).
 	local t = math.max(audioT, state.t)
 	state.t = t
 	return t, "Music", false
 end
 
--- Piste qui doit jouer à l'instant t (bornes : [from, to[) et sa position dans le morceau.
 function Rules.TrackAt(tracks: { Track }, t: number): (number?, number?)
 	for index, track in tracks do
 		if t >= track.from - EPS and t < track.to then
@@ -131,7 +123,6 @@ function Rules.TrackTime(track: Track, timePosition: number): number
 	return track.from + (timePosition - track.startAt)
 end
 
--- Abaissement de volume (M11) : 1 hors des abaissements, `level` pendant, rampes douces de `down` / `up` secondes.
 function Rules.DuckFactor(ducks: { Duck }, t: number): number
 	local factor = 1
 	for _, duck in ducks do
@@ -145,14 +136,11 @@ function Rules.DuckFactor(ducks: { Duck }, t: number): number
 	return factor
 end
 
--- Enveloppe de volume 0..1 : fondu d'entrée depuis `from` (ou depuis l'arrivée tardive du son, `joinedAt`), fondu de
--- sortie de `fadeOutAt` à `to`, abaissements (ducks).
 function Rules.TrackEnvelope(track: Track, t: number, joinedAt: number?): number
 	if t < track.from - EPS or t >= track.to then
 		return 0
 	end
 	local start = math.max(track.from, joinedAt or track.from)
-	-- Arrivée tardive : toujours un fondu d'entrée (au moins LATE_FADE s), jamais un son qui claque au milieu.
 	local span = if start > track.from + EPS then math.max(track.fadeIn, LATE_FADE) else track.fadeIn
 	local fadeIn = if span > 0 then math.clamp((t - start) / span, 0, 1) else 1
 	local outSpan = track.to - track.fadeOutAt
@@ -160,7 +148,6 @@ function Rules.TrackEnvelope(track: Track, t: number, joinedAt: number?): number
 	return fadeIn * fadeOut * Rules.DuckFactor(track.ducks, t)
 end
 
--- Première piste qui joue à partir de t (départ de la version courte : la piste 2).
 function Rules.FirstTrackFrom(tracks: { Track }, t: number): number?
 	for index, track in tracks do
 		if t < track.to then
@@ -170,41 +157,64 @@ function Rules.FirstTrackFrom(tracks: { Track }, t: number): number?
 	return nil
 end
 
--- ===== Noirs, fondus flous, étalonnages, mise au point =====
+-- ===== Transitions et plans =====
 
-function Rules.BlackAt(keys: { BlackKey }, t: number): number
-	local count = #keys
-	if count == 0 then
-		return 0
-	end
-	if t <= keys[1].at then
-		return keys[1].value
-	end
-	for index = 2, count do
-		local a, b = keys[index - 1], keys[index]
-		if t <= b.at then
-			local span = math.max(b.at - a.at, EPS)
-			return a.value + (b.value - a.value) * smooth((t - a.at) / span)
+-- Opacité du noir ou du voile à l'instant t (0..1) et l'indice de la transition qui couvre. Plein pendant la tenue
+-- [at - hold/2, at + hold/2] : c'est là que la scène, la caméra et l'étalonnage changent.
+function Rules.CoverAt(transitions: { Transition }, t: number): (number, number?)
+	for index, tr in transitions do
+		local h = tr.hold / 2
+		local rise = tr.at - h - tr.out
+		local fall = tr.at + h + tr.inn
+		if t >= tr.at - h - EPS and t <= tr.at + h + EPS then
+			return 1, index
 		end
-	end
-	return keys[count].value
-end
-
--- Fondu flou : 0..1 (1 au milieu, là où tombe la coupe).
-function Rules.BlurAt(keys: { BlurKey }, t: number): number
-	for _, key in keys do
-		if t > key.from and t < key.to then
-			local mid = (key.from + key.to) / 2
-			if t <= mid then
-				return smooth((t - key.from) / math.max(mid - key.from, EPS))
+		if t < tr.at - h then
+			if tr.out <= 0 then
+				-- Ouverture : plein avant.
+				if t <= tr.at then
+					return 1, index
+				end
+			elseif t > rise then
+				return smooth((t - rise) / tr.out), index
 			end
-			return 1 - smooth((t - mid) / math.max(key.to - mid, EPS))
+		elseif t > tr.at + h then
+			if tr.inn <= 0 then
+				return 1, index -- fin : plein après
+			elseif t < fall then
+				return 1 - smooth((t - (tr.at + h)) / tr.inn), index
+			end
 		end
 	end
-	return 0
+	return 0, nil
 end
 
--- Étalonnages à mélanger à l'instant t : (départ, arrivée, part de l'arrivée 0..1).
+-- Plan à l'instant t : le dernier dont `from` est passé (bornes : la coupe tombe au milieu de la tenue).
+function Rules.ShotIndexAt(shots: { Shot }, t: number): number
+	local index = 1
+	for i, shot in shots do
+		if shot.from <= t + EPS then
+			index = i
+		end
+	end
+	return index
+end
+
+function Rules.ShotStart(shots: { Shot }, code: number): number?
+	for _, shot in shots do
+		if shot.code == code then
+			return shot.from
+		end
+	end
+	return nil
+end
+
+-- Avancée lente de la caméra : 0 au début du plan, 1 à sa fin (vitesse constante, sans à-coup).
+function Rules.PushU(shot: Shot, t: number): number
+	local span = math.max(shot.to - shot.from, EPS)
+	return math.clamp((t - shot.from) / span, 0, 1)
+end
+
 function Rules.GradeAt(keys: { GradeKey }, t: number): (string, string, number)
 	local current = keys[1].grade
 	for index, key in keys do
@@ -223,7 +233,6 @@ function Rules.GradeAt(keys: { GradeKey }, t: number): (string, string, number)
 	return current, current, 0
 end
 
--- Heure (ClockTime) interpolée par le plus court chemin autour de minuit.
 function Rules.LerpClock(a: number, b: number, alpha: number): number
 	local delta = ((b - a + 12) % 24) - 12
 	return (a + delta * alpha) % 24
@@ -264,29 +273,6 @@ function Rules.LerpGrade(a: Grade, b: Grade, alpha: number): Grade
 	}
 end
 
--- Mise au point à l'instant t (glissée pendant `blend` s avant chaque clé, sinon sautée à la coupe).
-function Rules.FocusAt(keys: { FocusKey }, t: number): Focus
-	local current = keys[1]
-	for index = 2, #keys do
-		local key = keys[index]
-		if t >= key.at then
-			current = key
-		elseif key.blend > 0 and t >= key.at - key.blend then
-			local u = smooth((t - (key.at - key.blend)) / key.blend)
-			return {
-				focus = lerp(current.focus, key.focus, u),
-				radius = lerp(current.radius, key.radius, u),
-				far = lerp(current.far, key.far, u),
-				near = lerp(current.near, key.near, u),
-			}
-		else
-			break
-		end
-	end
-	return { focus = current.focus, radius = current.radius, far = current.far, near = current.near }
-end
-
--- Rampe douce 0..1 entre a et b (fondus sur place des accessoires, lampes, poulie).
 function Rules.Ramp(t: number, a: number, b: number): number
 	if b <= a then
 		return if t >= a then 1 else 0
@@ -294,10 +280,11 @@ function Rules.Ramp(t: number, a: number, b: number): number
 	return smooth((t - a) / (b - a))
 end
 
--- ===== Gestes animés (risque 6) =====
+-- ===== Gestes =====
 
--- Pose d'un acteur à l'instant t : (indice de l'entrée, temps dans l'animation). `entries` = les entrées de CET acteur,
--- triées par `from` (Rules.PlaysOf). Avant la 1re : sa 1re pose ; entre deux : la dernière pose de la précédente.
+-- Pose d'un acteur à l'instant t : (indice de l'entrée, temps dans l'animation). Avant la 1re entrée : sa 1re pose ;
+-- entre deux : la dernière pose de la précédente. `hold` : pose tenue ; `pingpong` : aller-retour à vitesse naturelle ;
+-- `loop` : boucle ; sinon la fenêtre est étirée sur [from, to] (vitesse naturelle si to - from = sa longueur).
 function Rules.GesturePose(entries: { Play }, animations: { [string]: Animation }, t: number): (number?, number)
 	local chosen: number? = nil
 	for index, entry in entries do
@@ -309,17 +296,28 @@ function Rules.GesturePose(entries: { Play }, animations: { [string]: Animation 
 		if #entries == 0 then
 			return nil, 0
 		end
-		local first = animations[entries[1].gesture]
-		return 1, if first then first.from else 0
+		local first = entries[1]
+		if first.hold then
+			return 1, first.hold :: number
+		end
+		local animation = animations[first.gesture]
+		return 1, if animation then animation.from else 0
 	end
 	local index = chosen :: number
 	local entry = entries[index]
+	if entry.hold then
+		return index, entry.hold :: number
+	end
 	local animation = animations[entry.gesture]
 	if animation == nil then
 		return index, 0
 	end
 	local span = math.max(animation.to - animation.from, EPS)
 	local elapsed = t - entry.from
+	if entry.pingpong then
+		local phase = elapsed % (2 * span)
+		return index, animation.from + (if phase <= span then phase else 2 * span - phase)
+	end
 	if entry.loop then
 		return index, animation.from + (elapsed % span)
 	end
@@ -327,7 +325,6 @@ function Rules.GesturePose(entries: { Play }, animations: { [string]: Animation 
 	return index, animation.from + u * span
 end
 
--- Entrées du calendrier d'un acteur, triées.
 function Rules.PlaysOf(plays: { Play }, actor: string): { Play }
 	local out: { Play } = {}
 	for _, play in plays do
@@ -341,7 +338,23 @@ function Rules.PlaysOf(plays: { Play }, actor: string): { Play }
 	return out
 end
 
--- ===== Format d'écran (risque 7) =====
+-- Coup de clé (degrés) : A·cos(2π(t − origin)/period), monté de `from` à from + 0,4 s, éteint en 0,4 s après `to`.
+-- Continu : jamais de saut.
+function Rules.StrokeAngle(stroke: Stroke, t: number): number
+	if t <= stroke.from or t >= stroke.to + 0.4 then
+		return 0
+	end
+	local envelope = smooth((t - stroke.from) / 0.4) * (1 - smooth((t - stroke.to) / 0.4))
+	local phase = 2 * math.pi * (t - stroke.origin) / math.max(stroke.period, EPS)
+	return stroke.amplitude * math.cos(phase) * envelope
+end
+
+-- Respiration (degrés) : sinus lent du buste, continu.
+function Rules.BreathAngle(t: number, amplitude: number, period: number): number
+	return amplitude * math.sin(2 * math.pi * t / math.max(period, EPS))
+end
+
+-- ===== Format d'écran =====
 
 local function halfTan(degrees: number): number
 	return math.tan(math.rad(degrees) / 2)
@@ -351,83 +364,117 @@ local function fovOf(half: number): number
 	return math.deg(2 * math.atan(half))
 end
 
--- Pas d'élargissement en 4/3 (§1.4) : seuls deux plans ont un léger zoom selon le format.
-function Rules.ZoomFactor(zoom: Zoom?, aspect: number, framing: FramingConfig): number
-	if zoom == nil then
-		return 1
-	end
-	if aspect >= framing.WideAspect - EPS then
-		return zoom.wide or 1
-	elseif aspect <= framing.NarrowAspect + EPS then
-		return zoom.narrow or 1
-	end
-	return 1
-end
-
--- Bandes noires selon le format : 10 % en 16/9 et en 4/3, 3 % sur les écrans de 2:1 et plus.
+-- Bandes noires : 10 % en 16/9 et en 4/3, 3 % sur les écrans de 2:1 et plus.
 function Rules.Letterbox(aspect: number, framing: FramingConfig): number
 	return if aspect >= framing.WideAspect - EPS then framing.LetterboxWide else framing.Letterbox
 end
 
--- Simulation d'un format sur l'écran réel (débogage « aspect » : bandes noires). Écran plus large que le format voulu :
--- bandes sur les côtés, le champ vertical ne change pas. Plus étroit : bandes en haut et en bas, le champ réglé doit
--- être plus grand pour que la bande visible couvre `fov`.
+-- Format simulé plus large que l'écran : bandes en haut et en bas, le champ réglé est plus grand pour que la bande
+-- visible couvre `fov`. Plus étroit : bandes sur les côtés, champ vertical inchangé.
 function Rules.SimulatedFov(fov: number, screenAspect: number, targetAspect: number): number
 	if not (screenAspect > 0) or not (targetAspect > 0) or targetAspect <= screenAspect then
 		return fov
 	end
-	local visibleShare = screenAspect / targetAspect -- part de la hauteur visible
+	local visibleShare = screenAspect / targetAspect
 	return math.clamp(fovOf(halfTan(fov) / visibleShare), 1, 120)
 end
 
--- Zone sûre (tangentes) pour un angle de vue vertical `fov` : demi-largeur = SafeWidth de la largeur du 16/9 (bornée
--- par la largeur réelle de l'écran), demi-hauteur = SafeHeight de la hauteur visible.
-function Rules.SafeTangents(fov: number, aspect: number, framing: FramingConfig): (number, number)
-	local tanY = halfTan(fov)
-	local x = math.min(framing.SafeWidth * tanY * framing.DesignAspect, tanY * aspect)
-	return x, framing.SafeHeight * tanY
+-- Bandes du format simulé : (part de la largeur de CHAQUE bande latérale, part de la hauteur de CHAQUE bande haute).
+function Rules.AspectBars(screenAspect: number, targetAspect: number?): (number, number)
+	if targetAspect == nil or not (screenAspect > 0) or not (targetAspect > 0) then
+		return 0, 0
+	end
+	if targetAspect < screenAspect then
+		return (1 - targetAspect / screenAspect) / 2, 0
+	end
+	return 0, (1 - screenAspect / targetAspect) / 2
 end
 
--- Correction du cadre : position du sujet en tangentes (tx à droite, ty en haut) par rapport à l'axe de la caméra.
--- Hors de la zone sûre (allowX, allowY) : rotation minimale (degrés) qui ramène le sujet au bord de la zone, bornée à
--- maxDeg. Sujet derrière la caméra : rotation maximale vers lui. Renvoie (lacet à droite, tangage en haut, hors zone).
-function Rules.Correction(
-	tx: number,
-	ty: number,
-	inFront: boolean,
-	allowX: number,
-	allowY: number,
-	maxDeg: number
-): (number, number, boolean)
-	if not inFront then
-		return (if tx >= 0 then 1 else -1) * maxDeg, 0, true
+-- ===== Sous-titres (machine à écrire) =====
+
+local SILENT: { [string]: boolean } = {
+	[" "] = true,
+	[","] = true,
+	["."] = true,
+	["…"] = true,
+	["'"] = true,
+	["’"] = true,
+	["!"] = true,
+	["?"] = true,
+	[";"] = true,
+	[":"] = true,
+	["«"] = true,
+	["»"] = true,
+	["-"] = true,
+	["\u{00A0}"] = true,
+}
+local PAUSE_AFTER: { [string]: boolean } = { [","] = true, ["…"] = true }
+
+-- Une lettre (point de code UTF-8 ; les textes sont en NFC : une lettre accentuée = un point de code = un graphème,
+-- comme TextLabel.MaxVisibleGraphemes) toutes les 1/rate s, pause de `pause` s après « , » et « … ».
+function Rules.TypeSchedule(text: string, rate: number, pause: number): Schedule
+	local times: { number } = {}
+	local clicks: { boolean } = {}
+	local step = 1 / math.max(rate, EPS)
+	local clock = 0
+	local ok = pcall(function()
+		for _, code in utf8.codes(text) do
+			local char = utf8.char(code)
+			table.insert(times, clock)
+			table.insert(clicks, not SILENT[char])
+			clock += step
+			if PAUSE_AFTER[char] then
+				clock += pause
+			end
+		end
+	end)
+	if not ok then
+		-- Texte qui n'est pas de l'UTF-8 valide : affiché d'un coup, sans clic.
+		return { count = 0, times = {}, clicks = {}, duration = 0 }
 	end
-	local yaw, pitch = 0, 0
-	if math.abs(tx) > allowX then
-		yaw = (if tx > 0 then 1 else -1) * (math.deg(math.atan(math.abs(tx))) - math.deg(math.atan(allowX)))
-	end
-	if math.abs(ty) > allowY then
-		pitch = (if ty > 0 then 1 else -1) * (math.deg(math.atan(math.abs(ty))) - math.deg(math.atan(allowY)))
-	end
-	local outside = yaw ~= 0 or pitch ~= 0
-	return math.clamp(yaw, -maxDeg, maxDeg), math.clamp(pitch, -maxDeg, maxDeg), outside
+	return { count = #times, times = times, clicks = clicks, duration = if #times > 0 then times[#times] else 0 }
 end
 
--- Sujet trop petit (part de la hauteur visible < minShare) : angle de vue resserré par pas de `step` degrés, jusqu'à
--- `minFov` au plus serré. La part est inversement proportionnelle à tan(fov / 2).
-function Rules.TightenFov(fov: number, share: number, minShare: number, step: number, minFov: number): number
-	if share >= minShare or share <= 0 or fov <= minFov then
-		return fov
+-- Nombre de lettres visibles `elapsed` s après le début de la frappe.
+function Rules.TypeVisible(schedule: Schedule, elapsed: number): number
+	if elapsed < 0 then
+		return 0
 	end
-	local wanted = fovOf(halfTan(fov) * share / minShare)
-	local steps = math.ceil((fov - wanted) / step - EPS)
-	return math.max(fov - steps * step, minFov)
+	local visible = 0
+	for index, at in schedule.times do
+		if at <= elapsed + EPS then
+			visible = index
+		else
+			break
+		end
+	end
+	return visible
 end
 
--- ===== Particules (risque 10) =====
+-- Nombre de clics dus entre deux instants de frappe ]a, b].
+function Rules.TypeClicksBetween(schedule: Schedule, a: number, b: number): number
+	local count = 0
+	for index, at in schedule.times do
+		if at > a + EPS and at <= b + EPS and schedule.clicks[index] then
+			count += 1
+		end
+	end
+	return count
+end
 
--- Préréglage graphique du joueur (Types/Settings.Enums.Preset : 0 proposé, 1 bas, 2 moyen, 3 haut, 4 ultra,
--- 5 personnalisé), mode performance, post-traitement (0 = aucun), niveau de qualité de Roblox (1..10, nil inconnu).
+-- Sous-titre : (opacité de la bande 0..1 : fondu d'entrée à `at` et de sortie à `out` ; opacité du texte : pas de
+-- fondu d'entrée, il se tape, fondu de sortie avec la bande).
+function Rules.SubtitleAlpha(t: number, at: number, out: number, fade: number): (number, number)
+	if t < at or t > out + fade then
+		return 0, 0
+	end
+	local fadeIn = if fade > 0 then smooth((t - at) / fade) else 1
+	local fadeOut = if fade > 0 then 1 - smooth((t - out) / fade) else (if t <= out then 1 else 0)
+	return math.min(fadeIn, fadeOut), fadeOut
+end
+
+-- ===== Particules =====
+
 function Rules.Tier(preset: number?, perf: boolean, post: number?, quality: number?): TierName
 	if perf then
 		return "Low"
@@ -444,7 +491,6 @@ function Rules.Tier(preset: number?, perf: boolean, post: number?, quality: numb
 		end
 		return "Medium"
 	end
-	-- Proposé ou inconnu : d'après le niveau de qualité de Roblox.
 	if quality == nil then
 		return "Medium"
 	elseif quality <= 3 then
@@ -457,7 +503,6 @@ end
 
 -- ===== Interface =====
 
--- Indication « passer » : pleine pendant `seconds` après la dernière action, puis fondu de `fade` secondes.
 function Rules.HintAlpha(now: number, lastInput: number, seconds: number, fade: number): number
 	local since = now - lastInput
 	if since <= seconds then
@@ -469,7 +514,6 @@ function Rules.HintAlpha(now: number, lastInput: number, seconds: number, fade: 
 	return 1 - smooth((since - seconds) / fade)
 end
 
--- Texte doux (« Il y a 30 ans… ») : fondu d'entrée à `at`, de sortie à `out`.
 function Rules.TextAlpha(t: number, at: number, out: number, fade: number): number
 	if t < at or t > out + fade then
 		return 0
@@ -479,7 +523,6 @@ function Rules.TextAlpha(t: number, at: number, out: number, fade: number): numb
 	return math.min(fadeIn, fadeOut)
 end
 
--- Maintien pour passer : renvoie le nouvel instant de début d'appui et `fire` quand la durée est atteinte.
 function Rules.HoldStep(heldSince: number?, down: boolean, now: number, hold: number): (number?, boolean)
 	if not down then
 		return nil, false
@@ -488,55 +531,31 @@ function Rules.HoldStep(heldSince: number?, down: boolean, now: number, hold: nu
 	return since, now - since >= hold - EPS
 end
 
--- ===== Plans =====
-
--- Numéro du plan du découpage (1..8) d'après le nom du plan de la séquence (« 3b L'enfant » -> 3).
-function Rules.PlanOf(shotName: string): number?
-	local digits = string.match(shotName, "^(%d+)")
-	return if digits then tonumber(digits) else nil
-end
-
--- Code du plan ShotRules (« 3c L'enfant » -> "3c").
-function Rules.ShotCode(shotName: string): string
-	return string.match(shotName, "^(%S+)") or shotName
-end
-
-function Rules.PlanStart(sequence: SequenceLike, plan: number): number?
-	for _, shot in sequence.shots do
-		if Rules.PlanOf(shot.name) == plan then
-			return shot.start
-		end
-	end
-	return nil
-end
-
-function Rules.ShotIndexAt(sequence: SequenceLike, t: number): number
-	local index = 1
-	for i, shot in sequence.shots do
-		if shot.start <= t + EPS then
-			index = i
-		end
-	end
-	return index
-end
-
 -- ===== Débogage =====
 
 -- Options du lancement de débogage (MET_Debug « HeritageCinematic ») : tout ce qui est invalide est ignoré.
-function Rules.ParseOptions(raw: unknown, aspects: { [string]: number }): Options
-	local options: Options =
-		{ skipAt = nil, slowAudio = false, aspect = nil, aspectName = nil, replay = false, short = false }
+function Rules.ParseOptions(raw: unknown, aspects: { [string]: number }, shotCount: number): Options
+	local options: Options = {
+		skipAt = nil,
+		slowAudio = false,
+		aspect = nil,
+		aspectName = nil,
+		replay = false,
+		short = false,
+		anims = false,
+	}
 	if typeof(raw) ~= "table" then
 		return options
 	end
 	local source = raw :: { [any]: any }
 	local skipAt = source.skipAt
-	if typeof(skipAt) == "number" and skipAt == skipAt and skipAt >= 1 and skipAt <= 8 and skipAt % 1 == 0 then
+	if typeof(skipAt) == "number" and skipAt == skipAt and skipAt >= 1 and skipAt <= shotCount and skipAt % 1 == 0 then
 		options.skipAt = skipAt
 	end
 	options.slowAudio = source.slowAudio == true
 	options.replay = source.replay == true
 	options.short = source.short == true
+	options.anims = source.anims == true
 	local aspect = source.aspect
 	if typeof(aspect) == "string" and aspects[aspect] ~= nil then
 		options.aspect = aspects[aspect]

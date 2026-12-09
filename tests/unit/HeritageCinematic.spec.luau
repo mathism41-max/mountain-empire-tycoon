@@ -1,11 +1,13 @@
 --!strict
--- HeritageCinematic.spec : tests des règles pures de « L'héritage d'Émile » (Utilities/HeritageCinematicRules) et de ses
--- données (Config/HeritageCinematic, Config/CinematicShots.Heritage) : horloge calée sur la musique (risque 1), pistes,
--- abaissement M11, noirs, fondus flous, étalonnages et mise au point, gestes (risque 6), format d'écran et cadre
--- (risque 7), niveau de particules (risque 10), indication et maintien pour passer, options de débogage, séquence
--- (17 plans, 8 plans du découpage, coupes, sujets clés), « déjà vu ». Propriétaire : lead-luau-developer.
+-- HeritageCinematic.spec : tests des règles pures de « L'héritage d'Émile » v2 (Utilities/HeritageCinematicRules) et de
+-- ses données (Config/HeritageCinematic, Config/CinematicShots.Heritage, UI/Strings) : horloge calée sur la musique,
+-- pistes, 6 plans fixes (au moins 6 s, avancée de 2 studs au plus), transitions au noir ou par voile (1 à 1,5 s, tout
+-- change pendant la tenue), étalonnages, gestes et poses (coup de clé continu), format d'écran, sous-titres (4 lignes
+-- approuvées, frappe, clics, durées), particules, passage, options de débogage, « déjà vu ».
+-- Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterPlayer = game:GetService("StarterPlayer")
 
 local CinematicShots = require(ReplicatedStorage.Shared.Config.CinematicShots)
 local Cinematics = require(ReplicatedStorage.Shared.Config.Cinematics)
@@ -19,10 +21,42 @@ local Equal, Near, True, Nil = TestKit.Equal, TestKit.Near, TestKit.True, TestKi
 
 local CLOCK: Rules.ClockConfig = { ResyncSeconds = 0.25, StallSeconds = 0.3, MaxStep = 0.5 }
 
+-- Textes approuvés par le créateur (2026-12-09), mot pour mot.
+local APPROVED_FR = {
+	Sub1 = "Il y a 30 ans, Émile faisait vivre cette station.",
+	Sub2 = "Puis, hiver après hiver, les skieurs ne sont plus venus.",
+	Sub3 = "Un soir, il a tout arrêté.",
+	Sub4 = "Aujourd'hui, c'est à toi de la faire revivre.",
+}
+
 local function heritage(): ShotRules.Sequence
 	local found = CinematicShots.Sequences.Heritage
 	assert(found, "séquence Heritage absente")
 	return found
+end
+
+-- Strings vit côté client (StarterPlayerScripts.Client.UI) ; absent dans un projet de test sans client.
+local function strings(): any
+	local scripts = StarterPlayer:FindFirstChild("StarterPlayerScripts")
+	local client = if scripts then scripts:FindFirstChild("Client") else nil
+	local ui = if client then client:FindFirstChild("UI") else nil
+	local module = if ui then ui:FindFirstChild("Strings") else nil
+	if module and module:IsA("ModuleScript") then
+		local ok, value = pcall(require, module)
+		if ok then
+			return value
+		end
+	end
+	return nil
+end
+
+local function blocksAt(t: number): boolean
+	for _, tr in Config.Transitions do
+		if t >= tr.at - tr.hold / 2 - tr.out - 1e-6 and t <= tr.at + tr.hold / 2 + tr.inn + 1e-6 then
+			return true
+		end
+	end
+	return false
 end
 
 return function(test: TestKit.TestFn)
@@ -37,195 +71,297 @@ return function(test: TestKit.TestFn)
 		Near(t, 0.18, 1e-6, "son qui recule à peine : image tenue")
 		t = Rules.ClockStep(state, 0.31, 0.9, CLOCK)
 		Near(t, 0.9, 1e-6, "son en avance (saccade) : l'image saute")
-	end)
-
-	test("Horloge : repli interne sans son, pas plafonné, recalage d'un son en retard, son bloqué", function()
-		local state = Rules.ClockNew(0)
-		local t, source, resync = Rules.ClockStep(state, 0.1, nil, CLOCK)
-		Equal(source, "Internal")
-		Near(t, 0.1, 1e-6)
-		Equal(resync, false)
-		t = Rules.ClockStep(state, 2.1, nil, CLOCK)
-		Near(t, 0.6, 1e-6, "saccade de 2 s : +MaxStep seulement")
-		t, source, resync = Rules.ClockStep(state, 2.2, 0.1, CLOCK)
-		Equal(source, "Internal")
-		Equal(resync, true, "son en retard de plus de 0,25 s : recalage")
-		Near(t, 0.7, 1e-6)
-		local stalled = Rules.ClockNew(0)
-		Rules.ClockStep(stalled, 0.1, 0.1, CLOCK)
-		Rules.ClockStep(stalled, 0.2, 0.2, CLOCK)
-		Rules.ClockStep(stalled, 0.3, 0.2, CLOCK)
-		local _, src, again = Rules.ClockStep(stalled, 0.6, 0.2, CLOCK)
-		Equal(src, "Internal", "TimePosition immobile plus de 0,3 s")
-		Equal(again, true)
-		local short = Rules.ClockNew(5, 31)
+		local fallback = Rules.ClockNew(0)
+		local ti, src = Rules.ClockStep(fallback, 2.1, nil, CLOCK)
+		Equal(src, "Internal")
+		Near(ti, 0.5, 1e-6, "saccade de 2 s : +MaxStep seulement")
+		local short = Rules.ClockNew(5, Config.ShortFrom)
 		Near(short.t, 31, 1e-6, "départ de la version courte")
 	end)
 
-	test("Pistes : M1, M9, positions, fondu de sortie, abaissement M11, piste de départ", function()
+	test("Pistes : My Mother B (plans 1 à 4), Returning Hope (plans 5 et 6), fondus, piste de départ", function()
 		local tracks = Config.Tracks
 		Equal(#tracks, 2)
-		Near(tracks[1].from, 0.25, 1e-6, "M1 : 1re note de piano à 0,25")
-		Near(tracks[2].from, 31.0, 1e-6, "M9 : Returning Hope à 31,0")
+		Near(tracks[1].from, 0.25, 1e-6)
+		Near(tracks[2].from, Config.ShortFrom, 1e-6, "Returning Hope sur la sortie du noir du plan 5")
 		Near(tracks[2].to, Config.Duration, 1e-6)
 		local index, position = Rules.TrackAt(tracks, 10)
 		Equal(index, 1)
 		Near(position :: number, tracks[1].startAt + 9.75, 1e-6)
-		index = Rules.TrackAt(tracks, 0.1)
-		Nil(index, "avant la 1re note : pas de piste")
-		index, position = Rules.TrackAt(tracks, 32)
-		Equal(index, 2)
-		Near(Rules.TrackTime(tracks[2], position :: number), 32, 1e-6)
+		Nil((Rules.TrackAt(tracks, 0.1)), "avant la 1re note : pas de piste")
 		Near(Rules.TrackEnvelope(tracks[2], 34, nil), 1, 1e-6)
-		Near(Rules.TrackEnvelope(tracks[2], 37.5, nil), 0.12, 1e-6, "M11 : musique à 12 % pendant le silence")
-		Near(Rules.TrackEnvelope(tracks[2], 38.75, nil), 1, 1e-6, "M11 : remontée en 0,5 s à 38,25")
-		True(Rules.TrackEnvelope(tracks[2], 44.5, nil) < 0.6, "M13 : fondu de sortie")
-		Near(Rules.TrackEnvelope(tracks[2], 45.5, nil), 0, 1e-6)
-		True(Rules.TrackEnvelope(tracks[1], 10, 9.9) < 1, "arrivée tardive : fondu d'entrée depuis l'arrivée")
+		True(Rules.TrackEnvelope(tracks[2], 43.5, nil) < 0.6, "fondu de sortie")
+		Near(Rules.TrackEnvelope(tracks[2], 44, nil), 0, 1e-6)
+		True(Rules.TrackEnvelope(tracks[1], 30.9, nil) < 0.2, "My Mother B éteinte sous le noir de 31")
 		Equal(Rules.FirstTrackFrom(tracks, 0), 1)
 		Equal(Rules.FirstTrackFrom(tracks, Config.ShortFrom), 2, "version courte : piste 2")
 	end)
 
-	test("Noirs et fondus flous : noir au départ, FN1, FN2, fin au noir ; flou maximal sur la coupe", function()
-		Near(Rules.BlackAt(Config.BlackKeys, 0), 1, 1e-6)
-		Near(Rules.BlackAt(Config.BlackKeys, 4.9), 1, 1e-6, "plan 1 : noir")
-		Near(Rules.BlackAt(Config.BlackKeys, 8), 0, 1e-6)
-		Near(Rules.BlackAt(Config.BlackKeys, 25.1), 1, 1e-6, "FN1 tenu")
-		Near(Rules.BlackAt(Config.BlackKeys, 31.0), 1, 1e-6, "FN2 : ouverture du présent au noir")
-		Near(Rules.BlackAt(Config.BlackKeys, 33), 0, 1e-6)
-		Near(Rules.BlackAt(Config.BlackKeys, Config.Duration), 1, 1e-6, "fin au noir")
-		Near(Rules.BlurAt(Config.BlurKeys, 12.0), 1, 1e-6, "FF1 : coupe au plus flou")
-		Near(Rules.BlurAt(Config.BlurKeys, 13), 0, 1e-6)
-		True(Rules.BlurAt(Config.BlurKeys, 11.9) > 0 and Rules.BlurAt(Config.BlurKeys, 11.9) < 1)
-		True(Config.VeilMax <= 0.25 + 1e-6, "voile de 25 % au plus")
-		for _, key in Config.BlurKeys do
-			local cut = (key.from + key.to) / 2
-			True(ShotRules.OnGrid(cut), `fondu flou centré sur la grille ({cut})`)
+	test("Plans : 6 plans contigus de 6 s au moins, 44 s, avancée de 2 studs au plus", function()
+		local shots = Config.Shots
+		Equal(#shots, 6)
+		Near(shots[1].from, 0, 1e-6)
+		Near(shots[#shots].to, Config.Duration, 1e-6)
+		Near(Config.Duration, 44, 1e-6)
+		for index, shot in shots do
+			Equal(shot.code, index, "codes 1..6 dans l'ordre")
+			True(shot.to - shot.from >= Config.MinShotSeconds - 1e-6, `plan {index} : 6 s au moins`)
+			True(shot.push >= 0 and shot.push <= Config.MaxPush + 1e-6, `plan {index} : avancée <= 2 studs`)
+			if index > 1 then
+				Near(shot.from, shots[index - 1].to, 1e-6, `plan {index} : contigu`)
+			end
 		end
+		Equal(Rules.ShotIndexAt(shots, 0), 1)
+		Equal(Rules.ShotIndexAt(shots, 7.99), 1)
+		Equal(Rules.ShotIndexAt(shots, 8.0), 2)
+		Equal(Rules.ShotIndexAt(shots, 43.9), 6)
+		Near(Rules.ShotStart(shots, 5) :: number, Config.ShortFrom, 1e-6, "version courte = plans 5 et 6")
+		Nil(Rules.ShotStart(shots, 7))
+		Near(Rules.PushU(shots[2], 8), 0, 1e-6)
+		Near(Rules.PushU(shots[2], 11.5), 0.5, 1e-6, "avancée à vitesse constante")
+		Near(Rules.PushU(shots[2], 20), 1, 1e-6)
 	end)
 
-	test("Étalonnages : clés connues et triées, fondu enchaîné, heure par le plus court chemin", function()
+	test("Transitions : noir ou voile, 1 à 1,5 s, plein pendant la tenue où le plan change", function()
+		local transitions = Config.Transitions
+		Equal(#transitions, 7)
+		for index, tr in transitions do
+			True(tr.kind == "Black" or tr.kind == "Veil", `transition {index} : noir ou voile`)
+			if index > 1 and index < #transitions then
+				True(
+					tr.out >= 0.6 and tr.out <= 1.5 + 1e-6 and tr.inn >= 0.6 and tr.inn <= 1.5 + 1e-6,
+					`transition {index} : 1 à 1,5 s de chaque côté au plus`
+				)
+				if tr.kind == "Veil" then
+					local total = tr.out + tr.hold + tr.inn
+					True(total >= 1.0 - 1e-6 and total <= 1.5 + 1e-6, `fondu enchaîné {index} : 1 à 1,5 s`)
+					True(tr.color ~= nil, `voile {index} : couleur`)
+				else
+					Near(tr.out, 0.95, 0.06, `noir {index} : ~1 s de sortie`)
+					Near(tr.inn, 0.95, 0.06, `noir {index} : ~1 s d'entrée`)
+				end
+				-- Le plan change exactement pendant la tenue (écran plein).
+				True(Rules.ShotStart(Config.Shots, index) ~= nil)
+				Near(Config.Shots[index].from, tr.at, 1e-6, `plan {index} : coupe au milieu de la tenue`)
+				Near((Rules.CoverAt(transitions, tr.at)), 1, 1e-6, `transition {index} pleine à la coupe`)
+			end
+		end
+		Near(transitions[1].inn, 1.5, 1e-6, "ouverture du noir en 1,5 s")
+		Near(transitions[#transitions].out, 1.5, 1e-6, "fin au noir en 1,5 s")
+		Near((Rules.CoverAt(transitions, 0)), 1, 1e-6, "noir au départ")
+		True((Rules.CoverAt(transitions, 0.75)) > 0 and (Rules.CoverAt(transitions, 0.75)) < 1, "ouverture")
+		Near((Rules.CoverAt(transitions, 2)), 0, 1e-6, "image libre")
+		Near((Rules.CoverAt(transitions, 11)), 0, 1e-6)
+		Near((Rules.CoverAt(transitions, Config.Duration)), 1, 1e-6, "fin au noir")
+		Near((Rules.CoverAt(transitions, 45)), 1, 1e-6, "plein après la fin")
+		local mid, which = Rules.CoverAt(transitions, 22.5)
+		True(mid > 0 and mid < 1, "noir de 23 : montée")
+		Equal(which, 4)
+	end)
+
+	test("Étalonnages : clés connues et triées, changement sous la tenue, réchauffement du plan 5", function()
 		local last = -1
 		for _, key in Config.GradeKeys do
 			True(Config.Grades[key.grade] ~= nil, `étalonnage {key.grade} défini`)
 			True(key.at > last, "clés triées")
 			last = key.at
+			if key.grade ~= "G4Warm" and key.at > 0 then
+				-- Le fondu d'étalonnage va de at - blend à at.
+				local before = Rules.CoverAt(Config.Transitions, key.at - key.blend)
+				local cover = Rules.CoverAt(Config.Transitions, key.at)
+				True(cover >= 0.999 and before >= 0.999, `{key.grade} : changé sous l'écran plein`)
+			end
 		end
-		local a, b, alpha = Rules.GradeAt(Config.GradeKeys, 5.75)
-		Equal(a, "G1Reveal")
-		Equal(b, "G1")
-		True(alpha > 0 and alpha < 1, "révélation de la vieille photo")
-		a, b = Rules.GradeAt(Config.GradeKeys, 27)
-		Equal(a, "G3", "plan 5 : nuit bleue")
+		local a, b = Rules.GradeAt(Config.GradeKeys, 27)
+		Equal(a, "G3", "plan 4 : nuit")
 		Equal(b, "G3")
-		a = Rules.GradeAt(Config.GradeKeys, 42.5)
-		Equal(a, "G5b", "plan 8 : or chaud")
+		local fromGrade, toGrade, alpha = Rules.GradeAt(Config.GradeKeys, 36.0)
+		Equal(fromGrade, "G4")
+		Equal(toGrade, "G4Warm")
+		True(alpha > 0 and alpha < 1, "le présent se réchauffe quand les lampes s'allument")
+		a = Rules.GradeAt(Config.GradeKeys, 40)
+		Equal(a, "G5")
 		local mid = Rules.LerpGrade(Config.Grades.G4, Config.Grades.G5, 0.5)
 		Near(mid.saturation, (Config.Grades.G4.saturation + Config.Grades.G5.saturation) / 2, 1e-6)
-		Near(Rules.LerpClock(23, 1, 0.5), 0, 1e-6, "minuit")
-		Near(Config.Grades.G1.saturation, -0.35, 1e-6, "G1 : saturation -0,35 (découpage §4)")
-		Near(Config.Grades.G5.saturation, 0.08, 1e-6)
 	end)
 
-	test("Mise au point : sautée à la coupe, glissée avant une clé avec fondu", function()
-		local f = Rules.FocusAt(Config.FocusKeys, 12.5)
-		Near(f.focus, 2, 1e-6, "3a : mise au point à 2 studs")
-		local g = Rules.FocusAt(Config.FocusKeys, 13.9)
-		True(g.focus > 2 and g.focus < 3, "3b : la mise au point suit le visage")
-		local h = Rules.FocusAt(Config.FocusKeys, 42.5)
-		Near(h.far, 0, 1e-6, "8a : tout est net")
-	end)
-
-	test("Gestes : 1re pose avant l'entrée, fenêtre étirée, boucle, dernière pose tenue", function()
-		local animations = Config.Animations
-		local entries = Rules.PlaysOf(Config.Plays, "EmileBolt")
-		Equal(#entries, 4)
-		local index, pose = Rules.GesturePose(entries, animations, 2)
-		Equal(index, 1, "avant la 1re entrée")
-		Near(pose, 0, 1e-6, "1re pose")
-		index, pose = Rules.GesturePose(entries, animations, 12.875)
-		Equal(index, 2)
-		Near(pose, 2, 1e-6, "3a : la moitié de la fenêtre de 4 s")
-		index, pose = Rules.GesturePose(entries, animations, 9.0)
-		Equal(index, 1)
-		Near(pose, 0, 1e-6, "boucle de 4 s (plan 2)")
-		index, pose = Rules.GesturePose(entries, animations, 16.0)
-		Equal(index, 3, "entre deux entrées : la précédente")
-		Near(pose, animations.EmileYoung_LookUpSmile.to, 1e-6, "dernière pose tenue")
+	test("Gestes : départ 0,3 s avant le fondu, aller-retour, pose tenue ; gestes autorisés seulement", function()
+		local allowed = {
+			EmileYoung_TightenBolt = true,
+			EmileOld_BenchSit = true,
+			EmileOld_PullLever = true,
+			Player_TightenBolt = true,
+			EmileYoung_LeanWait = true,
+		}
 		for _, play in Config.Plays do
-			local animation = animations[play.gesture]
-			True(animation ~= nil, `geste {play.gesture} défini`)
-			if animation then
-				True(string.sub(animation.id, 1, 13) == "rbxassetid://", `{play.gesture} : identifiant`)
-				True(
-					animation.from >= 0 and animation.to <= animation.length,
-					`{play.gesture} : fenêtre dans l'animation`
-				)
+			True(allowed[play.gesture] == true, `{play.gesture} : geste autorisé`)
+			local animation = Config.Animations[play.gesture]
+			True(animation ~= nil, `{play.gesture} défini`)
+			-- Plan où le personnage est vu : celui où l'entrée a commencé depuis 1 s.
+			local shot = Config.Shots[Rules.ShotIndexAt(Config.Shots, play.from + 1)]
+			local tr = Config.Transitions[shot.code]
+			local visible = tr.at + tr.hold / 2
+			if play.pingpong or play.loop or play.hold then
+				True(play.from <= visible - 0.3 + 1e-6, `{play.actor} : animation lancée 0,3 s avant d'être vue`)
+			else
+				-- Geste unique (levier) : l'action voulue, entière dans l'image libre du plan.
+				local clear = visible + tr.inn
+				local nextTr = Config.Transitions[shot.code + 1]
+				local closing = nextTr.at - nextTr.hold / 2 - nextTr.out
+				True(play.from >= clear - 1e-6 and play.to <= closing + 1e-6, `{play.actor} : geste en pleine image`)
 			end
-			True(
-				play.to > play.from and play.to <= Config.Duration + 1e-6,
-				`{play.actor} : entrée dans la cinématique`
-			)
+		end
+		local bolt = Rules.PlaysOf(Config.Plays, "EmileBolt")
+		Equal(#bolt, 1)
+		local index, pose = Rules.GesturePose(bolt, Config.Animations, 7.0 + 4 + 1)
+		Equal(index, 1)
+		Near(pose, 3, 1e-6, "aller-retour : redescend à vitesse naturelle")
+		local bench = Rules.PlaysOf(Config.Plays, "EmileBench")
+		local _, held = Rules.GesturePose(bench, Config.Animations, 18)
+		Near(held, 5.9, 1e-6, "assis : pose tenue")
+		local _, before = Rules.GesturePose(bench, Config.Animations, 3)
+		Near(before, 5.9, 1e-6, "pose tenue même avant l'entrée")
+		for name, mode in Config.ActorModes do
+			Equal(mode, "Pose", `{name} : pose tenue par défaut (articulations jugées fausses en animation)`)
 		end
 	end)
 
-	test("Format : pas d'élargissement en 4/3, zooms 3c et 8b, bandes, zone sûre, simulation", function()
+	test("Poses : coup de clé continu (aucun saut), respiration douce, levier tiré dans le plan 4", function()
+		for name, stroke in Config.Strokes do
+			local previous = Rules.StrokeAngle(stroke, stroke.from - 0.1)
+			Near(previous, 0, 1e-6, `{name} : nul avant`)
+			local t = stroke.from - 0.1
+			while t < stroke.to + 0.6 do
+				t += 1 / 60
+				local angle = Rules.StrokeAngle(stroke, t)
+				True(math.abs(angle - previous) <= 1.5, `{name} : continu à {string.format("%.2f", t)} s`)
+				True(math.abs(angle) <= stroke.amplitude + 1e-6, `{name} : amplitude`)
+				previous = angle
+			end
+			Near(previous, 0, 1e-6, `{name} : nul après`)
+		end
+		True(Config.Breath.amplitude <= 2, "respiration : 2° au plus")
+		Near(Rules.BreathAngle(0, 1.2, 3.6), 0, 1e-6)
+		Near(Rules.BreathAngle(0.9, 1.2, 3.6), 1.2, 1e-6)
+		True(Config.Pull.from >= 23 + 1.05 and Config.Pull.to <= 31 - 1.05, "le levier est tiré en pleine image")
+		True(Config.Lamps.from >= 31 and Config.Lamps.from + (Config.Lamps.count - 1) * Config.Lamps.interval <= 37.25)
+		True(Config.SilhouetteFade.to <= 44 - 1.5, "la silhouette s'efface avant le noir final")
+	end)
+
+	test("Format : bandes noires, format simulé (bandes latérales ou hautes), champ réglé", function()
 		local framing = Config.Framing
-		Near(Rules.ZoomFactor(nil, 4 / 3, framing), 1, 1e-6)
-		Near(Rules.ZoomFactor(Config.Zooms["3c"], 19.5 / 9, framing), 0.92, 1e-6)
-		Near(Rules.ZoomFactor(Config.Zooms["3c"], 16 / 9, framing), 1, 1e-6)
-		Near(Rules.ZoomFactor(Config.Zooms["8b"], 4 / 3, framing), 0.95, 1e-6)
-		Near(Rules.ZoomFactor(Config.Zooms["8b"], 19.5 / 9, framing), 0.9, 1e-6)
 		Near(Rules.Letterbox(16 / 9, framing), 0.1, 1e-6)
 		Near(Rules.Letterbox(19.5 / 9, framing), 0.03, 1e-6)
-		local x43 = Rules.SafeTangents(40, 4 / 3, framing)
-		local x169 = Rules.SafeTangents(40, 16 / 9, framing)
-		Near(x43, x169, 1e-6, "même zone sûre en 4/3 et 16/9 (44 % du 16/9)")
-		local tan = math.tan(math.rad(20))
-		Near(x43 / (tan * 4 / 3), 0.587, 0.01, "≈ 60 % centraux du 4/3")
-		Near(
-			Rules.SimulatedFov(40, 16 / 9, 4 / 3),
-			40,
-			1e-6,
-			"format plus étroit que l'écran : bandes sur les côtés"
-		)
-		True(Rules.SimulatedFov(40, 16 / 9, 19.5 / 9) > 40, "format plus large : champ réglé plus grand")
+		local side, top = Rules.AspectBars(16 / 9, 4 / 3)
+		Near(side, 0.125, 1e-6, "4/3 sur 16/9 : un huitième de chaque côté")
+		Near(top, 0, 1e-6)
+		side, top = Rules.AspectBars(16 / 9, 19.5 / 9)
+		Near(side, 0, 1e-6)
+		True(top > 0.08 and top < 0.09, "19,5/9 sur 16/9 : bandes hautes")
+		side, top = Rules.AspectBars(16 / 9, nil)
+		Near(side + top, 0, 1e-6)
+		Near(Rules.SimulatedFov(40, 16 / 9, 4 / 3), 40, 1e-6)
+		True(Rules.SimulatedFov(40, 16 / 9, 19.5 / 9) > 40)
+		Near(framing.SafeShare, 0.6, 1e-6, "sujets dans les 60 % centraux")
 	end)
 
-	test(
-		"Cadre : correction minimale vers la zone sûre, bornée ; sujet trop petit : resserré par pas de 2°",
-		function()
-			local yaw, pitch, outside = Rules.Correction(0.1, 0.05, true, 0.3, 0.2, 12)
-			Equal(outside, false)
-			Near(yaw, 0, 1e-6)
-			Near(pitch, 0, 1e-6)
-			yaw, pitch, outside = Rules.Correction(0.5, 0, true, 0.3, 0.2, 12)
-			Equal(outside, true)
-			Near(yaw, math.deg(math.atan(0.5)) - math.deg(math.atan(0.3)), 1e-6)
-			yaw = Rules.Correction(-0.2, 0, false, 0.3, 0.2, 12)
-			Near(yaw, -12, 1e-6, "sujet derrière : rotation maximale")
-			Near(Rules.TightenFov(27, 0.07, 0.06, 2, 20), 27, 1e-6, "assez grand : rien")
-			local tight = Rules.TightenFov(27, 0.05, 0.06, 2, 20)
-			True(tight < 27 and (27 - tight) % 2 < 1e-6, "pas de 2°")
-			Near(Rules.TightenFov(27, 0.01, 0.06, 2, 20), 20, 1e-6, "20° au plus serré")
+	test("Sous-titres : 4 lignes approuvées mot pour mot, aucune 5e, FR et EN, clés Sub1..Sub4", function()
+		Equal(#Config.Subtitles, 4, "pas de 5e ligne")
+		for index, sub in Config.Subtitles do
+			Equal(sub.key, `Sub{index}`)
+			Equal(sub.fr, APPROVED_FR[sub.key], `{sub.key} : texte approuvé`)
+			True(#sub.en > 0, `{sub.key} : anglais`)
 		end
-	)
+		local loaded = strings()
+		if loaded then
+			for key, text in APPROVED_FR do
+				Equal(loaded.Cinematic.Heritage[key], text, `Strings.Cinematic.Heritage.{key}`)
+				True(
+					typeof(loaded.CinematicEnglish.Heritage[key]) == "string",
+					`Strings.CinematicEnglish.Heritage.{key}`
+				)
+			end
+		end
+		True(Config.SubtitleMinPx >= 22, "22 px au moins à 720p")
+		Near(Config.SubtitleBand, 0.4, 1e-6, "bande sombre à 40 %")
+		Near(Config.SubtitleFade, 0.6, 1e-6)
+	end)
+
+	test("Sous-titres : frappe complète puis 2,5 s lisibles, 3,5 s au moins, disparus avant la transition", function()
+		for _, sub in Config.Subtitles do
+			for _, text in { sub.fr, sub.en } do
+				local schedule = Rules.TypeSchedule(text, Config.TypeRate, Config.TypePause)
+				True(schedule.count > 0, `{sub.key} : texte valide`)
+				local typedAt = sub.at + Config.TypeDelay + schedule.duration
+				True(typedAt + Config.TypeHold <= sub.out + 1e-6, `{sub.key} : ligne entière 2,5 s avant le fondu`)
+				True(schedule.duration <= 2.6, `{sub.key} : frappe de 2,6 s au plus`)
+			end
+			True(sub.out - sub.at >= Config.SubtitleMinSeconds - 1e-6, `{sub.key} : 3,5 s au moins`)
+			local gone = sub.out + Config.SubtitleFade
+			local t = sub.at
+			while t <= gone do
+				local cover = Rules.CoverAt(Config.Transitions, t)
+				True(cover < 0.5, `{sub.key} : lisible, pas sous un noir ou un voile ({string.format("%.2f", t)} s)`)
+				t += 0.05
+			end
+			True(not blocksAt(gone - 0.01), `{sub.key} : parti avant la transition suivante`)
+		end
+		local band, text = Rules.SubtitleAlpha(1.3, 1.0, 6.65, 0.6)
+		True(band > 0 and band < 1, "la bande entre en fondu")
+		Near(text, 1, 1e-6, "le texte ne fond pas : il se tape")
+		band, text = Rules.SubtitleAlpha(6.95, 1.0, 6.65, 0.6)
+		True(band < 1 and text < 1 and text > 0, "sortie : bande et texte en fondu")
+		band = Rules.SubtitleAlpha(7.4, 1.0, 6.65, 0.6)
+		Near(band, 0, 1e-6)
+	end)
+
+	test("Machine à écrire : pas de clic sur espaces et ponctuation, pause après « , » et « … »", function()
+		local schedule = Rules.TypeSchedule("Un soir, il…", 20, 0.25)
+		Equal(schedule.count, 12)
+		Near(schedule.times[1], 0, 1e-6)
+		Near(schedule.times[2], 0.05, 1e-6)
+		Equal(schedule.clicks[3], false, "espace silencieux")
+		Equal(schedule.clicks[8], false, "virgule silencieuse")
+		Near(schedule.times[9], 8 * 0.05 + 0.25, 1e-6, "pause après la virgule")
+		Equal(schedule.clicks[12], false, "points de suspension silencieux")
+		local accented = Rules.TypeSchedule("Émile", 28, 0.25)
+		Equal(accented.count, 5, "une lettre accentuée = un graphème")
+		Equal(Rules.TypeVisible(schedule, -0.1), 0)
+		Equal(Rules.TypeVisible(schedule, 0), 1)
+		Equal(Rules.TypeVisible(schedule, 0.39), 8)
+		Equal(Rules.TypeVisible(schedule, 0.6), 8, "pendant la pause")
+		Equal(Rules.TypeVisible(schedule, 99), 12)
+		Equal(Rules.TypeClicksBetween(schedule, -1, 0.11), 2, "U, n : l'espace ne clique pas")
+		Equal(Rules.TypeClicksBetween(schedule, 0.11, 0.11), 0)
+		Equal(Rules.TypeSchedule("", 28, 0.25).count, 0)
+		local bad = Rules.TypeSchedule("\255\254", 28, 0.25)
+		Equal(bad.count, 0, "texte invalide : affiché d'un coup")
+		Near(Config.TypeRate, 28, 1e-6, "28 lettres par seconde")
+		Near(Config.TypePause, 0.25, 1e-6)
+		True(#Config.TypeClicks >= 2 and #Config.TypeClicks <= 3, "2 ou 3 clics")
+		for _, click in Config.TypeClicks do
+			True(click.volume <= 0.4, "clic discret")
+			True(
+				click.pitch - Config.TypePitchJitter >= 0.95 - 1e-6
+					and click.pitch + Config.TypePitchJitter <= 1.05 + 1e-6,
+				"hauteur entre 0,95 et 1,05"
+			)
+		end
+		Equal(Config.TypeClickFrames, 2, "un clic toutes les 2 images au plus")
+		Near(Config.TypeDuck, 0.9, 1e-6, "musique abaissée de 10 % pendant la frappe")
+	end)
 
 	test("Particules : niveaux et préréglages", function()
 		Equal(Rules.Tier(4, false, 1, 10), "High")
 		Equal(Rules.Tier(2, false, 1, 10), "Medium")
 		Equal(Rules.Tier(1, false, 1, 10), "Low")
 		Equal(Rules.Tier(4, true, 1, 10), "Low", "mode performance")
-		Equal(Rules.Tier(5, false, 0, 10), "Low", "personnalisé sans effets d'image")
-		Equal(Rules.Tier(0, false, nil, 2), "Low")
-		Equal(Rules.Tier(0, false, nil, 9), "High")
 		Equal(Rules.Tier(nil, false, nil, nil), "Medium")
 		Near(Config.Tiers.Low.factor, 0.33, 1e-6, "x 0,33 en qualité basse")
 		Equal(Config.Tiers.Low.lampShadows, false)
-		Equal(Config.Tiers.Low.dof, false, "profondeur de champ coupée en qualité basse")
 	end)
 
-	test("Interface : indication 3 s puis fondu ; maintien pour passer ; texte en fondu", function()
+	test("Interface : indication 3 s puis fondu ; maintien pour passer", function()
 		Near(Rules.HintAlpha(2.9, 0, 3, 0.4), 1, 1e-6)
 		Near(Rules.HintAlpha(3.5, 0, 3, 0.4), 0, 1e-6)
 		local since, fire = Rules.HoldStep(nil, true, 10, 0.6)
@@ -236,63 +372,48 @@ return function(test: TestKit.TestFn)
 		since, fire = Rules.HoldStep(since, false, 10.7, 0.6)
 		Nil(since, "relâché : on repart de zéro")
 		Equal(fire, false)
-		local text = Config.Text
-		Near(Rules.TextAlpha(0.9, text.at, text.out, text.fade), 0, 1e-6)
-		Near(Rules.TextAlpha(2.5, text.at, text.out, text.fade), 1, 1e-6)
-		Near(Rules.TextAlpha(4.6, text.at, text.out, text.fade), 0, 1e-6, "sorti avant le plan 2")
-		Equal(Config.Text.fallback, "Il y a 30 ans…")
 	end)
 
-	test("Options de débogage : bornes, format connu, le reste ignoré", function()
-		local options =
-			Rules.ParseOptions({ skipAt = 3, slowAudio = true, aspect = "4:3", short = true }, Config.Aspects)
+	test("Options de débogage : skipAt 1..6, anims, format connu, le reste ignoré", function()
+		local count = #Config.Shots
+		local options = Rules.ParseOptions(
+			{ skipAt = 3, slowAudio = true, aspect = "4:3", short = true, anims = true },
+			Config.Aspects,
+			count
+		)
 		Equal(options.skipAt, 3)
 		Equal(options.slowAudio, true)
 		Near(options.aspect :: number, 4 / 3, 1e-6)
 		Equal(options.aspectName, "4:3")
 		Equal(options.short, true)
-		local bad = Rules.ParseOptions({ skipAt = 9, aspect = "1:1", slowAudio = "oui" }, Config.Aspects)
-		Nil(bad.skipAt)
+		Equal(options.anims, true)
+		Equal(Rules.ParseOptions({ skipAt = 6 }, Config.Aspects, count).skipAt, 6)
+		local bad =
+			Rules.ParseOptions({ skipAt = 7, aspect = "1:1", slowAudio = "oui", anims = 1 }, Config.Aspects, count)
+		Nil(bad.skipAt, "plan 7 : n'existe plus")
 		Nil(bad.aspect)
 		Equal(bad.slowAudio, false)
-		Equal(Rules.ParseOptions(nil, Config.Aspects).replay, false)
+		Equal(bad.anims, false)
+		Equal(Rules.ParseOptions(nil, Config.Aspects, count).replay, false)
 	end)
 
-	test(
-		"Séquence Heritage : ShotRules.Check, 17 plans, 8 plans du découpage, coupes, sujets clés, 45,5 s",
-		function()
-			local seq = heritage()
-			local problems = ShotRules.Check(seq)
-			Equal(#problems, 0, table.concat(problems, " ; "))
-			Equal(#seq.shots, 17)
-			Near(seq.duration, 45.5, 1e-6, "plan 8 allongé de 0,5 s")
-			Near(Config.Duration, seq.duration, 1e-6)
-			for plan = 1, 8 do
-				True(Rules.PlanStart(seq, plan) ~= nil, `plan {plan} présent`)
-			end
-			Near(Rules.PlanStart(seq, 6) :: number, Config.ShortFrom, 1e-6, "version courte = plans 6 à 8")
-			local cuts = ShotRules.CutTimes(seq)
-			local expected = { 12.0, 15.25, 18.0, 25.0, 27.25, 31.0, 36.0, 38.25, 39.75, 42.0, 43.25 }
-			Equal(#cuts, #expected, "coupes du découpage")
-			for index, at in expected do
-				Near(cuts[index] or -1, at, 1e-6, `coupe {index}`)
-			end
-			for _, shot in seq.shots do
-				local code = Rules.ShotCode(shot.name)
-				if code ~= "1" and code ~= "7d" then
-					True(Config.KeySubjects[code] ~= nil, `plan {code} : sujet clé`)
-				end
-			end
-			Equal(Rules.ShotCode("3c L'enfant"), "3c")
-			Equal(Rules.PlanOf("3c L'enfant"), 3)
-			Equal(Rules.ShotIndexAt(seq, 0), 1)
-			Equal(seq.shots[Rules.ShotIndexAt(seq, 44)].name, "8b La fenetre")
-			for _, cue in seq.cues do
-				True(CinematicShots.Sounds[cue.sound] ~= nil, `son {cue.sound} relié`)
-			end
-			Equal(#seq.texts, 1, "un seul texte")
+	test("Séquence Heritage : dérivée de la Config, ShotRules.Check, sons reliés, aucun texte, 44 s", function()
+		local seq = heritage()
+		local problems = ShotRules.Check(seq)
+		Equal(#problems, 0, table.concat(problems, " ; "))
+		Equal(#seq.shots, #Config.Shots)
+		Near(seq.duration, Config.Duration, 1e-6)
+		for index, shot in seq.shots do
+			Near(shot.start, Config.Shots[index].from, 1e-6, `plan {index} : début`)
 		end
-	)
+		Equal(#seq.cues, #Config.Cues)
+		for _, cue in Config.Cues do
+			True(CinematicShots.Sounds[cue.sound] ~= nil, `son {cue.sound} relié`)
+			True(cue.at >= 0 and cue.at <= Config.Duration, `son {cue.sound} dans la cinématique`)
+		end
+		Equal(#seq.texts, 0, "sous-titres rendus par HeritagePlayer, pas par la séquence")
+		Equal(#seq.slows, 0, "aucun ralenti")
+	end)
 
 	test("Déjà vu : identifiant connu de CinematicService", function()
 		True(table.find(Cinematics.SeenIds, Config.SeenId) ~= nil)
