@@ -113,6 +113,10 @@
 --                                                    téléski restauré, lanternes, cinématique (plaque TBar6 requise)
 --   D:Invoke("HeritageBoltReset", cible?)          -> U1 : oublie « Heritage » vu (le bouton revient si TBar6 est payée ;
 --                                                    le téléski repasse non restauré au prochain rafraîchissement)
+--   D:Invoke("NextAction", cible?)                 -> U1 : calcule et pose l'action conseillée de la carte « Bon retour »
+--                                                    (même sans absence) ; renvoie « genre|identifiant|prix »
+--   D:Invoke("HintsReset", cible?)                 -> U1 : oublie les aides du projecteur vues (Hint*) ; effet au
+--                                                    prochain rejoin (le client garde l'état de la session)
 --   D:Invoke("HeritageProbe", cible?)              -> mesure RMS des 2 morceaux (sortie du client, ≈ 65 s)
 --   D:Invoke("Heritage", cible?)                   -> état de chaque vestige (Ruin / Repaired + objet / Cleared),
 --                                                    attribut Heritage, modèles présents, position du personnage
@@ -271,6 +275,7 @@ local StationRules = require(ReplicatedStorage.Shared.Utilities.StationRules)
 local BeautyRules = require(ReplicatedStorage.Shared.Utilities.BeautyRules)
 local SnowRules = require(ReplicatedStorage.Shared.Utilities.SnowRules)
 local PadRules = require(ReplicatedStorage.Shared.Utilities.PadRules)
+local SpotlightRules = require(ReplicatedStorage.Shared.Utilities.SpotlightRules)
 local Network = require(ReplicatedStorage.Shared.Types.Network)
 local EconomyAlpha = require(ReplicatedStorage.Shared.Config.EconomyAlpha)
 local OfflineRules = require(ReplicatedStorage.Shared.Utilities.OfflineRules)
@@ -283,6 +288,7 @@ local AlphaGateService = require(script.Parent.AlphaGateService)
 local BeautyService = require(script.Parent.BeautyService)
 local CinematicService = require(script.Parent.CinematicService)
 local HeritageCinematic = require(script.Parent.HeritageCinematic)
+local NextActionService = require(script.Parent.NextActionService)
 local ConstructionService = require(script.Parent.ConstructionService)
 local DayCycleService = require(script.Parent.DayCycleService)
 local EconomyService = require(script.Parent.EconomyService)
@@ -435,6 +441,8 @@ COMMANDS.Help = function(): Reply
 			"HeritagePrepare [cible]",
 			"HeritageBolt [cible]  (VRAIE Remote : réparation jouée, U1)",
 			"HeritageBoltReset [cible]  (Studio : oublie « Heritage » vu)",
+			"NextAction [cible]  (U1 : action conseillée de la carte Bon retour)",
+			"HintsReset [cible]  (U1 : oublie les aides du projecteur, effet au rejoin)",
 			"HeritageProbe [cible]",
 			"Heritage [cible]",
 			"HeritageRepair <id> [cible]",
@@ -1704,6 +1712,32 @@ COMMANDS.HeritageBoltReset = function(target: unknown): Reply
 	HeritageCinematic.OnRepairPadBought(player)
 	LiftService.RefreshHeritage(player)
 	return { ok = ok, pending = player:GetAttribute(ATTR.HeritageBoltPending) }
+end
+
+-- U1 lot 3 (DEC-111 point 18) : action conseillée, calculée même sans absence (la carte de la session est déjà passée :
+-- la voir avec SimulateAbsence puis rejoin, ou lire `next`).
+COMMANDS.NextAction = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local text = NextActionService.Publish(player, true)
+	return { ok = text ~= nil, next = text or "(rien à conseiller)" }
+end
+
+-- U1 lot 2 (DEC-108) : oublie les aides du projecteur déjà vues (Config/Cinematics.SeenIds « Hint* »).
+COMMANDS.HintsReset = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local cleared = {}
+	for _, spec in SpotlightRules.Notions do
+		if CinematicService.ResetProfileForDebug(player, spec.id) then
+			table.insert(cleared, spec.id)
+		end
+	end
+	return { ok = true, cleared = cleared, note = "effet au prochain rejoin" }
 end
 
 COMMANDS.HeritagePrepare = function(target: unknown): Reply

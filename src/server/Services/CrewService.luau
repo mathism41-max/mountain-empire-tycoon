@@ -15,6 +15,7 @@
 --   CrewService.Hire(player, post, padPrice?): (ok, error?, price?, xp?)
 --   CrewService.Train(player, post, trait, padPrice?): (ok, error?, price?, steps?, xp?)
 --   CrewService.GetCrew(player): CrewData?
+--   CrewService.HireOptions(player): { { post, price } }   -- postes ouverts non embauchés, prix remisé (carte « Bon retour »)
 --   CrewService.CrewChanged : Signal<(Player)>
 -- Remotes : PostHire, PostTrain. Attribut Player : Crew.
 
@@ -77,6 +78,27 @@ end
 function CrewService.GetCrew(player: Player): CrewData?
 	local profile = PlayerDataService.GetProfile(player)
 	return if profile then profile.Data.crew else nil
+end
+
+-- Postes qu'on peut embaucher maintenant par le panneau (ouverts, pas encore tenus), au prix remisé. Lecture seule.
+function CrewService.HireOptions(player: Player): { { post: string, price: number } }
+	local options: { { post: string, price: number } } = {}
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return options
+	end
+	local data = profile.Data
+	local context = openContext(player, data)
+	local totals = ProgressService.GetTreeTotals(player)
+	for _, post in CrewRules.PostOrder do
+		if not CrewRules.IsHired(data.crew[post]) and CrewRules.IsOpen(post, context) then
+			local price = CrewRules.HirePrice(post, totals)
+			if price ~= nil then
+				table.insert(options, { post = post, price = price })
+			end
+		end
+	end
+	return options
 end
 
 function CrewService.Hire(player: Player, post: string, padPrice: number?): (boolean, any, number?, number?)

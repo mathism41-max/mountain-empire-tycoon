@@ -38,6 +38,7 @@
 --   UpgradeService.BuyLook(player, key, objectId?, expected, price): (ok, error?, xp?)   -- LookService seulement
 --   UpgradeService.BuyLevel(player, objectId): (ok, error?, price?, kind?, level?)  -- ConstructionService.UpgradeAny
 --   UpgradeService.GetFixtureLevel(player, kind): number  -- niveau d'une installation fixe (1 sans achat)
+--   UpgradeService.StepOptions(player): { { kind, line, price } }  -- pastilles achetables (carte « Bon retour »)
 --   UpgradeService.GetTotals(player): { [string]: number }   -- effets cumulés (UpgradeRules.Effect pour lire)
 --   UpgradeService.GetLines(player, key): { [string]: number }?
 --   UpgradeService.FirstOfKind(player, kind): number?        -- identifiant de l'objet le plus ancien de ce genre
@@ -284,6 +285,51 @@ function UpgradeService.BuyStep(
 	PlayEvents.UpgradeBought(player, fixture == "Groomer") -- lot G1 : pastille payée (QUETES_V2 QJ04, QJ09)
 	local xp = ProgressService.Refresh(player)
 	return true, nil, cost, nextSteps, xp
+end
+
+-- Pastilles achetables maintenant sur les bâtiments et remontées POSÉS (pas les installations fixes, réglées depuis leur
+-- panneau), au prix remisé : { kind, line, price }. Mêmes règles que BuyStep (sauf l'argent). Lecture seule (carte
+-- « Bon retour », Utilities/NextActionRules).
+function UpgradeService.StepOptions(player: Player): { { kind: string, line: string, price: number } }
+	local options: { { kind: string, line: string, price: number } } = {}
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return options
+	end
+	local data = profile.Data
+	local treeTotals = ProgressService.GetTreeTotals(player)
+	local playerLevel = ProgressService.GetLevel(player)
+	for _, list in { data.station.buildings, data.station.lifts } :: { { any } } do
+		for _, record in list do
+			local kind = record.kind
+			local target = if typeof(kind) == "string" and UpgradeRules.ObjectStepRefusal(kind) == nil
+				then UpgradeRules.Target(kind)
+				else nil
+			if target == nil then
+				continue
+			end
+			local lines = data.upgrades[UpgradeRules.KeyFor(record.id)] or {}
+			local discount = UpgradeRules.Discount(target.family, treeTotals)
+			for _, line in target.lines do
+				local ok, _, price = UpgradeRules.CheckStep({
+					kind = kind,
+					line = line.id,
+					current = lines[line.id] or 0,
+					level = record.level,
+					stars = data.stars,
+					discount = discount,
+					playerLevel = playerLevel,
+				})
+				if ok and kind == "Chair" and line.id == "Seats" and (lines.Sections or 0) < 3 then
+					ok = false
+				end
+				if ok and price ~= nil then
+					table.insert(options, { kind = kind, line = line.id, price = price })
+				end
+			end
+		end
+	end
+	return options
 end
 
 -- DEC-068 : niveau d'une installation fixe ("Counter") : 1 + niveaux achetés (ligne "Level"), 1 si genre sans niveaux.

@@ -17,6 +17,10 @@
 -- Touches : Croix (A) = « Super ! » (bouton déjà choisi), Rond (B) / Retour arrière = fermer. Jamais bloquante : un bouton,
 -- aucun délai, aucune obligation de la fermer pour jouer ailleurs que dans la fenêtre.
 -- Son : « ObjectiveReward » (carillon + pièces), le son d'encaissement existant du cadeau du jour ; respecte les Paramètres.
+-- U1 lot 3 (DEC-111 point 18 corrigé ; lead-luau-developer, À RELIRE par ui-ux) : ligne « Une amélioration à faire : … »
+-- sous l'absence (UI/NextActionLine, attribut NextAction posé par Services/NextActionService pour un joueur qui
+-- revient). Sans gains mais avec une action conseillée, la carte s'ouvre quand même (« Bon retour ! » + la ligne, sans
+-- montant). La ligne suit l'attribut s'il arrive après l'ouverture. Aucun pas au sol.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -32,6 +36,7 @@ local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
+local NextActionLine = require(script.Parent:WaitForChild("NextActionLine"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 
@@ -50,7 +55,7 @@ export type Deps = {
 	uiScaleChanged: any?,
 }
 
-type Pending = { cents: number, minutes: number }
+type Pending = { cents: number, minutes: number } -- cents = 0 : pas de gains, carte ouverte pour la ligne seule
 
 local player = Players.LocalPlayer
 
@@ -61,6 +66,8 @@ local screen: Components.ScaledScreen? = nil
 local window: RefonteKit.Window? = nil
 local amountLabel: TextLabel
 local awayLabel: TextLabel
+local leadLabel: TextLabel
+local nextLabel: TextLabel
 local closeButton: TextButton
 local keyBadge: RefonteKit.KeyBadge? = nil
 local pending: Pending? = nil
@@ -100,7 +107,7 @@ local function build(playerGui: Instance)
 	)
 	created.gui.Enabled = true
 	screen = created
-	local win = RefonteKit.Window(created.root, "Offline", Vector2.new(640, 380), {
+	local win = RefonteKit.Window(created.root, "Offline", Vector2.new(640, 436), {
 		onClose = function()
 			if not interrupted then
 				pending = nil -- vue par le joueur : plus rien en attente (consumed reste vrai toute la session)
@@ -110,7 +117,7 @@ local function build(playerGui: Instance)
 	window = win
 	win.title.Text = T.Title
 	CarnetKit.DressWindow(win)
-	local body = win.body -- 600 x 324
+	local body = win.body -- 600 x 380
 
 	-- Billet vert (l'argent du HUD, choix du créateur du 2026-12-09) dans un médaillon de cuir à cœur de papier.
 	local seal = make("Frame", {
@@ -135,7 +142,7 @@ local function build(playerGui: Instance)
 		Size = UDim2.fromScale(0.74, 0.74),
 		ZIndex = 25,
 	})
-	Components.label(body, {
+	leadLabel = Components.label(body, {
 		Name = "Lead",
 		Position = UDim2.fromOffset(0, 80),
 		Size = UDim2.new(1, 0, 0, 64),
@@ -162,6 +169,17 @@ local function build(playerGui: Instance)
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 23,
 	}, 24)
+	nextLabel = Components.label(body, {
+		Name = "NextAction",
+		Position = UDim2.fromOffset(0, 258),
+		Size = UDim2.new(1, 0, 0, 52),
+		FontFace = F.Hand,
+		TextColor3 = K.Ink,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextWrapped = true,
+		Visible = false,
+		ZIndex = 23,
+	}, 24)
 	closeButton = RefonteKit.Button(body, T.Close, K.LevelFillLight, {
 		Name = "Close",
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -186,6 +204,21 @@ local function build(playerGui: Instance)
 	end)
 end
 
+-- Ligne « Une amélioration à faire » (U1 lot 3) : texte, ou nil.
+local function nextLine(): string?
+	local ok, line = pcall(NextActionLine.Read, player)
+	return if ok then line else nil
+end
+
+-- Remplit la ligne (et resserre la carte sans gains : la ligne prend la place du montant).
+local function refreshNext(card: Pending)
+	local line = nextLine()
+	nextLabel.Text = line or ""
+	nextLabel.Visible = line ~= nil
+	local gains = card.cents > 0
+	nextLabel.Position = UDim2.fromOffset(0, if gains then 258 else 150)
+end
+
 -- ===== API =====
 
 function OfflineCard.Init(dependencies: Deps)
@@ -201,6 +234,13 @@ function OfflineCard.Init(dependencies: Deps)
 		if not ok then
 			warn(`[OfflineCard] Remote Notice non suivie (repli : attributs) : {err}`)
 		end
+		-- U1 lot 3 : l'action conseillée arrive parfois après l'ouverture (règlement de l'absence) : la ligne suit.
+		player:GetAttributeChangedSignal(ATTR.NextAction):Connect(function()
+			local card = pending
+			if card and OfflineCard.IsOpen() then
+				refreshNext(card)
+			end
+		end)
 	end
 end
 
@@ -214,8 +254,11 @@ function OfflineCard.IsPending(): boolean
 	end
 	-- Repli : attributs posés avant « Loaded », sans que l'événement soit encore arrivé.
 	return player:GetAttribute(ATTR.DataState) == "Loaded"
-		and sanitize(player:GetAttribute(ATTR.OfflineIncomeCents), player:GetAttribute(ATTR.OfflineIncomeMinutes))
-			~= nil
+		and (
+			sanitize(player:GetAttribute(ATTR.OfflineIncomeCents), player:GetAttribute(ATTR.OfflineIncomeMinutes))
+				~= nil
+			or nextLine() ~= nil
+		)
 end
 
 function OfflineCard.IsOpen(): boolean
@@ -232,20 +275,28 @@ function OfflineCard.TryShow(allowed: boolean)
 	if card == nil then
 		card = sanitize(player:GetAttribute(ATTR.OfflineIncomeCents), player:GetAttribute(ATTR.OfflineIncomeMinutes))
 	end
+	if card == nil and nextLine() ~= nil then
+		card = { cents = 0, minutes = 0 } -- U1 lot 3 : pas de gains, mais une action conseillée
+	end
 	if card == nil then
 		return
 	end
 	pending = card
 	consumed = true
 	interrupted = false
-	amountLabel.Text = Format.Money(card.cents)
-	awayLabel.Text = Strings.Fill(T.Away, { duration = Strings.AbsenceDuration(card.minutes) })
+	local gains = card.cents > 0
+	leadLabel.Visible = gains
+	amountLabel.Visible = gains
+	awayLabel.Visible = gains
+	amountLabel.Text = if gains then Format.Money(card.cents) else ""
+	awayLabel.Text = if gains then Strings.Fill(T.Away, { duration = Strings.AbsenceDuration(card.minutes) }) else ""
+	refreshNext(card)
 	local key = keyBadge
 	if key then
 		key.set(RefonteKit.Device(deps.input))
 	end
 	win.open(closeButton)
-	Feedback.Play("ObjectiveReward", { gui = amountLabel })
+	Feedback.Play(if gains then "ObjectiveReward" else "UiConfirm", { gui = if gains then amountLabel else nextLabel })
 end
 
 -- Cinématique qui démarre : la carte se ferme et reviendra à la fin (rien n'est perdu).
