@@ -7,12 +7,16 @@
 --   l'écart de luminosité suffit sans la couleur (daltonisme), et le compteur donne le chiffre exact.
 -- Tailles en pixels de RÉFÉRENCE (écran 1280 × 720) : l'UIScale du ScreenGui (Components.scaledScreen) agrandit tout.
 -- Aucune animation : rien à couper pour « Réduire les mouvements ». Affichage seul, aucune décision.
+-- - Palette (2026-12-09) : "Night" (défaut, fenêtres encore en « Nuit de chalet ») ou "Carnet" (DEC-076, carrousel
+--   de prise en main) : pleins Or foncé, vides papier ombré cerclés de cuir. Mêmes formes, même écart de luminosité.
 
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local C = Theme.Colors
+local K = CarnetTheme.Colors
 local make = Components.make
 
 local StepBar = {}
@@ -29,6 +33,10 @@ local EMPTY_SEG_TRANSPARENCY = 0.72
 
 export type Slot = { x: number, width: number }
 
+export type Palette = "Night" | "Carnet"
+
+export type CellStyle = { color: Color3, transparency: number, stroke: Color3, strokeOn: boolean }
+
 export type Bar = {
 	frame: Frame,
 	counter: TextLabel?,
@@ -36,7 +44,30 @@ export type Bar = {
 	height: number,
 	cells: { Frame },
 	strokes: { UIStroke },
+	palette: Palette,
 }
+
+-- Fonction pure (testable hors Studio) : couleur, transparence et contour d'une pastille (`pips` : ronds, sinon segment).
+function StepBar.CellStyle(filled: boolean, pips: boolean, palette: Palette?): CellStyle
+	local carnet = palette == "Carnet"
+	local full = if carnet then K.GoldDeep else C.Gold
+	local empty = if carnet then (if pips then K.PaperShade else K.Leather) else (if pips then C.NightDeep else C.Frost)
+	return {
+		color = if filled then full else empty,
+		transparency = if filled then 0 elseif pips then (if carnet then 0 else 0.2) else EMPTY_SEG_TRANSPARENCY,
+		stroke = if carnet then K.Leather else C.Frost,
+		-- Contour seulement sur les ronds vides (un contour de 2 px écraserait un segment de 6 px).
+		strokeOn = pips and not filled,
+	}
+end
+
+-- Couleur du compteur « 12 / 20 » : vert quand la ligne est pleine, or sinon (encres sur le papier en Carnet).
+function StepBar.CounterColor(full: boolean, palette: Palette?): Color3
+	if palette == "Carnet" then
+		return if full then K.ForestInk else K.GoldInk
+	end
+	return if full then C.Pine else C.Gold
+end
 
 -- Fonction pure (testable hors Studio) : position et largeur de chaque pastille dans une barre de `width` pixels.
 -- Ronds (total <= PipMax) : diamètre commun, alignés à gauche. Segments : largeur répartie, groupes de 5 espacés.
@@ -78,10 +109,18 @@ function StepBar.CounterText(count: number, total: number): string
 	return Strings.Fill(Strings.Refonte.Upgrades.StepCount, { count = count, total = total })
 end
 
--- `props` : Name, Position (UDim2), width / height (pixels de référence), ZIndex ; `counter` : compteur optionnel.
+-- `props` : Name, Position (UDim2), width / height (pixels de référence), ZIndex, palette (défaut "Night") ;
+-- `counter` : compteur optionnel.
 function StepBar.new(
 	parent: Instance,
-	props: { name: string, position: UDim2, width: number, height: number, zIndex: number },
+	props: {
+		name: string,
+		position: UDim2,
+		width: number,
+		height: number,
+		zIndex: number,
+		palette: Palette?,
+	},
 	counter: TextLabel?
 ): Bar
 	local frame = make("Frame", {
@@ -99,6 +138,7 @@ function StepBar.new(
 		height = props.height,
 		cells = {},
 		strokes = {},
+		palette = props.palette or "Night",
 	}
 end
 
@@ -135,10 +175,11 @@ function StepBar.Set(bar: Bar, count: number, total: number)
 		if corner then
 			corner.CornerRadius = UDim.new(if pips then 0.5 else 0.25, 0)
 		end
-		frame.BackgroundColor3 = if filled then C.Gold elseif pips then C.NightDeep else C.Frost
-		frame.BackgroundTransparency = if filled then 0 elseif pips then 0.2 else EMPTY_SEG_TRANSPARENCY
-		-- Contour seulement sur les ronds vides (un contour de 2 px écraserait un segment de 6 px).
-		stroke.Enabled = pips and not filled
+		local style = StepBar.CellStyle(filled, pips, bar.palette)
+		frame.BackgroundColor3 = style.color
+		frame.BackgroundTransparency = style.transparency
+		stroke.Color = style.stroke
+		stroke.Enabled = style.strokeOn
 	end
 	for index = #slots + 1, #bar.cells do
 		bar.cells[index].Visible = false
@@ -147,7 +188,7 @@ function StepBar.Set(bar: Bar, count: number, total: number)
 	if counter then
 		counter.Text = StepBar.CounterText(c, t)
 		counter.Visible = counter.Text ~= ""
-		counter.TextColor3 = if c >= t then C.Pine else C.Gold
+		counter.TextColor3 = StepBar.CounterColor(c >= t, bar.palette)
 	end
 end
 

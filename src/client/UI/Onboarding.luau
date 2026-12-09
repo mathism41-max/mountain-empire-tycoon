@@ -20,7 +20,9 @@
 --   suivante. Revoir depuis les Paramètres ou le journal : rien n'est renvoyé.
 -- - Chaque boucle de mini-scène joue 3 fois au plus, puis l'état final reste. Aucun son dans les mini-scènes.
 -- - « Réduire les mouvements » (Roblox) : pas de glissement ni de rétrécissement, mini-scènes dans leur état final.
--- - Captures en jeu facultatives (CAPTURES) : fond de la zone visuelle, assombri ; identifiant vide = fond Nuit uni.
+-- - Captures en jeu facultatives (CAPTURES) : fond de la zone visuelle, éclairci ; identifiant vide = papier uni.
+-- - Charte « Carnet d'Émile » (DEC-076) jusque dans les mini-scènes (Play du 2026-12-09 : la tuile du café et les
+--   scènes étaient restées en Nuit) : zone visuelle = page de papier bordée de cuir, tuiles cuir + papier, encres.
 --
 -- API (branchement par UI/Refonte ; Paramètres : UI/SettingsScreen ; journal : UI/StoryJournal) :
 --   Onboarding.Init(deps)
@@ -74,7 +76,7 @@ local IDLE_BOUNCE = 4 -- s sans rien faire : « Suivant » rebondit une fois
 local LOOPS = 3 -- boucles d'une mini-scène au plus
 local CARD_COUNT = 4
 local SPEED_ATTRIBUTE = "EarlySpeedAvailable" -- vitesse ×2 du début (lot suivant, SpeedController) : texte de la carte 4
--- Captures en jeu (cartes 1 à 3), à importer par le créateur : "rbxassetid://…" ; vide = fond Nuit uni.
+-- Captures en jeu (cartes 1 à 3), à importer par le créateur : "rbxassetid://…" ; vide = papier uni.
 local CAPTURES: { string } = { "", "", "" }
 
 export type Deps = {
@@ -157,7 +159,7 @@ end
 local function text(parent: Instance, value: string, size: number, color: Color3, props: { [string]: any }): TextLabel
 	local label = make("TextLabel", {
 		BackgroundTransparency = 1,
-		FontFace = Theme.Fonts.Bold,
+		FontFace = CarnetTheme.Fonts.BodyBold,
 		TextSize = size,
 		TextColor3 = color,
 		TextWrapped = true,
@@ -171,23 +173,55 @@ local function text(parent: Instance, value: string, size: number, color: Color3
 	return label
 end
 
+-- Tuile d'objet (café, téléski) à la charte Carnet (DEC-076, Play du 2026-12-09 : l'ancienne tuile Nuit + bois
+-- restait noire) : bord de cuir surpiqué, face de papier crème, même dessin d'icône (Icons) posé sur le papier.
+local TILE_LEATHER = 6 -- px de cuir visibles autour du papier
 local function tile(parent: Instance, iconKey: string, position: UDim2, size: number): (Frame, Frame)
 	local frame = make("Frame", {
+		Name = "Tile",
 		Position = position,
 		Size = UDim2.fromOffset(size, size),
-		BackgroundColor3 = C.Night,
-		BackgroundTransparency = 0,
-		BorderSizePixel = 0,
 		ZIndex = 24,
 	}, parent) :: Frame
-	RefonteKit.Wood(frame)
-	local icon = Icons.Make(frame, iconKey, {
+	CarnetKit.Leather(frame)
+	local face = make("Frame", {
+		Name = "Face",
+		Position = UDim2.fromOffset(TILE_LEATHER, TILE_LEATHER),
+		Size = UDim2.new(1, -2 * TILE_LEATHER, 1, -2 * TILE_LEATHER),
+		ZIndex = 25,
+	}, frame) :: Frame
+	CarnetKit.Paper(face)
+	local icon = Icons.Make(face, iconKey, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.7, 0.7),
-		ZIndex = 25,
+		Size = UDim2.fromScale(0.76, 0.76),
+		ZIndex = 26,
 	})
 	return frame, icon
+end
+
+-- Cartouche de papier bordé de cuir (lignes d'amélioration, bulle d'attente) : un seul UIStroke par objet.
+local function cartouche(object: GuiObject, edge: Color3?)
+	object.BackgroundColor3 = K.Paper
+	object.BackgroundTransparency = 0
+	object.BorderSizePixel = 0
+	make("UICorner", { CornerRadius = UDim.new(0, CarnetTheme.Corners.Tab) }, object)
+	Components.stroke(object, edge or K.Leather, 2, "Edge")
+end
+
+-- Jauge « Beauté » (Components.gauge, faite pour la Nuit) repeinte à l'encre sur le papier : rail papier ombré cerclé
+-- de cuir (le contour « Focus » existant sert de bord : un seul UIStroke), remplissage vert sapin (setGauge).
+local function carnetGauge(gauge: Components.Gauge)
+	gauge.name.TextColor3 = K.Ink
+	gauge.name.FontFace = CarnetTheme.Fonts.Hand
+	gauge.value.TextColor3 = K.Ink
+	gauge.value.FontFace = CarnetTheme.Fonts.Numbers
+	gauge.track.BackgroundColor3 = K.PaperShade
+	gauge.track.BackgroundTransparency = 0
+	gauge.focus.Color = K.LeatherDark
+	gauge.focus.Thickness = CarnetTheme.Strokes.Track
+	gauge.focus.Enabled = true
+	gauge.ghost.BackgroundColor3 = K.LevelFillLight
 end
 
 local function icon(parent: Instance, key: string, position: UDim2, size: number): Frame
@@ -250,12 +284,14 @@ local function sceneBeauty(parent: Frame): Scene
 		ZIndex = 25,
 	}, frame) :: Frame
 	Components.corner(snow, 0.5)
-	local level = text(frame, O.Scene.LevelTwo, 26, C.Gold, {
+	Components.stroke(snow, K.PaperEdge, 1, "Edge") -- neige blanche sur le papier crème : liseré pour la voir
+	local level = text(frame, O.Scene.LevelTwo, 26, K.GoldInk, {
+		FontFace = CarnetTheme.Fonts.Hand,
 		Position = UDim2.fromOffset(78, 6),
 		Size = UDim2.fromOffset(120, 30),
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
-	local sparkle = text(frame, "✨", 30, C.Gold, {
+	local sparkle = text(frame, "✨", 30, K.GoldDeep, {
 		Position = UDim2.fromOffset(196, 30),
 		Size = UDim2.fromOffset(40, 40),
 	})
@@ -268,7 +304,8 @@ local function sceneBeauty(parent: Frame): Scene
 		ZIndex = 24,
 	}, frame) :: Frame
 	local gauge = Components.gauge(gaugeHolder, Strings.Beauty.Title, 1, 0.3)
-	local gain = text(frame, O.Scene.BeautyGain, 22, C.Pine, {
+	carnetGauge(gauge)
+	local gain = text(frame, O.Scene.BeautyGain, 22, K.ForestInk, {
 		Position = UDim2.fromOffset(362, 100),
 		Size = UDim2.fromOffset(200, 28),
 	})
@@ -282,7 +319,7 @@ local function sceneBeauty(parent: Frame): Scene
 		sparkle.Visible = false
 		gain.Visible = false
 		gauge.current = -1
-		Components.setGauge(gauge, 40)
+		Components.setGauge(gauge, 40, nil, nil, K.LevelFill)
 		for _, skier in skiers do
 			skier.Position = UDim2.fromOffset(640, 150)
 			skier.Visible = false
@@ -294,7 +331,7 @@ local function sceneBeauty(parent: Frame): Scene
 		sparkle.Visible = true
 		gain.Visible = true
 		gauge.current = -1
-		Components.setGauge(gauge, 70)
+		Components.setGauge(gauge, 70, nil, nil, K.LevelFill)
 		for i, skier in skiers do
 			skier.Visible = true
 			skier.Position = UDim2.fromOffset(330 + (i - 1) * 70, 150)
@@ -310,7 +347,7 @@ local function sceneBeauty(parent: Frame): Scene
 		if not waitFor(0.4, alive) then
 			return
 		end
-		Components.setGauge(gauge, 70)
+		Components.setGauge(gauge, 70, nil, nil, K.LevelFill)
 		pop(gain)
 		for i, skier in skiers do
 			if not waitFor(0.4, alive) then
@@ -339,20 +376,21 @@ local function scenePips(parent: Frame): Scene
 		local back = make("Frame", {
 			Position = UDim2.fromOffset(24, y),
 			Size = UDim2.fromOffset(592, 38),
-			BackgroundColor3 = C.NightDeep,
-			BackgroundTransparency = 0.2,
-			BorderSizePixel = 0,
 			ZIndex = 24,
 		}, frame) :: Frame
-		Components.corner(back, 0.3)
-		text(back, label, 22, C.Snow, {
+		cartouche(back)
+		text(back, label, 22, K.Ink, {
 			Position = UDim2.fromOffset(14, 0),
 			Size = UDim2.fromOffset(320, 38),
 		})
-		local bar = StepBar.new(
-			back,
-			{ name = "Steps", position = UDim2.fromOffset(360, 10), width = 210, height = 18, zIndex = 25 }
-		)
+		local bar = StepBar.new(back, {
+			name = "Steps",
+			position = UDim2.fromOffset(360, 10),
+			width = 210,
+			height = 18,
+			zIndex = 25,
+			palette = "Carnet",
+		})
 		rows[row] = bar
 	end
 	tile(frame, "TBar", UDim2.fromOffset(40, 120), 80)
@@ -360,16 +398,14 @@ local function scenePips(parent: Frame): Scene
 	for i = 1, QUEUE_MAX do
 		queue[i] = icon(frame, "Skier", UDim2.fromOffset(130 + (i - 1) * 46, 150), 44)
 	end
-	local bubble = text(frame, `⏳ {O.Scene.Waiting}`, 22, C.Lantern, {
+	local bubble = text(frame, `⏳ {O.Scene.Waiting}`, 22, K.Ink, {
 		Position = UDim2.fromOffset(380, 112),
 		Size = UDim2.fromOffset(230, 34),
-		BackgroundColor3 = C.NightDeep,
-		BackgroundTransparency = 0.1,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
-	Components.corner(bubble, 0.4)
-	Components.stroke(bubble, C.Lantern, 2)
-	local coins = text(frame, O.Scene.Coins, 26, C.Gold, {
+	cartouche(bubble, K.GoldDeep)
+	local coins = text(frame, O.Scene.Coins, 26, K.GoldInk, {
+		FontFace = CarnetTheme.Fonts.Numbers,
 		Position = UDim2.fromOffset(430, 176),
 		Size = UDim2.fromOffset(180, 34),
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -432,29 +468,33 @@ local function sceneTree(parent: Frame): Scene
 	local track = make("Frame", {
 		Position = UDim2.fromOffset(40, 34),
 		Size = UDim2.fromOffset(300, 16),
-		BackgroundColor3 = C.NightDeep,
-		BackgroundTransparency = 0.1,
+		BackgroundColor3 = K.PaperShade,
+		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 		ZIndex = 24,
 	}, frame) :: Frame
 	Components.corner(track, 0.5)
+	Components.stroke(track, K.LeatherDark, CarnetTheme.Strokes.Track, "Edge")
 	local fill = make("Frame", {
 		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = C.Glacier,
+		BackgroundColor3 = K.LevelFill, -- barre de niveau : vert sapin (CarnetTheme)
 		BorderSizePixel = 0,
 		ZIndex = 25,
 	}, track) :: Frame
 	Components.corner(fill, 0.5)
-	local badge = text(frame, O.Scene.Badge, 24, C.NightDeep, {
+	-- Badge de niveau : petite plaque de cuir, chiffres couleur fil (comme la plaque de niveau du HUD).
+	local badge = text(frame, O.Scene.Badge, 24, K.Stitch, {
+		FontFace = CarnetTheme.Fonts.Numbers,
 		Position = UDim2.fromOffset(356, 22),
 		Size = UDim2.fromOffset(96, 40),
-		BackgroundColor3 = C.Gold,
+		BackgroundColor3 = K.Leather,
 		BackgroundTransparency = 0,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
-	Components.corner(badge, 0.3)
-	local levelUp = text(frame, O.Scene.LevelThree, 24, C.Gold, {
+	make("UICorner", { CornerRadius = UDim.new(0, CarnetTheme.Corners.Plate) }, badge)
+	Components.stroke(badge, K.LeatherDark, CarnetTheme.Strokes.LeatherEdge, "Edge")
+	local levelUp = text(frame, O.Scene.LevelThree, 24, K.GoldInk, {
 		Position = UDim2.fromOffset(40, 58),
 		Size = UDim2.fromOffset(300, 30),
 	})
@@ -467,7 +507,7 @@ local function sceneTree(parent: Frame): Scene
 			links[i - 1] = make("Frame", {
 				Position = UDim2.fromOffset(x - 150 + 50, 138),
 				Size = UDim2.fromOffset(100, 4),
-				BackgroundColor3 = C.Locked,
+				BackgroundColor3 = K.LockedInk,
 				BorderSizePixel = 0,
 				ZIndex = 24,
 			}, frame) :: Frame
@@ -475,12 +515,12 @@ local function sceneTree(parent: Frame): Scene
 		local node = make("Frame", {
 			Position = UDim2.fromOffset(x, 116),
 			Size = UDim2.fromOffset(48, 48),
-			BackgroundColor3 = C.NightDeep,
+			BackgroundColor3 = K.PaperLight, -- nœud : rond de papier, anneau gris verrou puis laiton
 			BorderSizePixel = 0,
 			ZIndex = 25,
 		}, frame) :: Frame
 		Components.corner(node, 0.5)
-		Components.stroke(node, C.Locked, 3, "Ring")
+		Components.stroke(node, K.LockedInk, 3, "Ring")
 		Icons.Make(node, if i == 1 then "ACC" else "Lock", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
@@ -489,12 +529,12 @@ local function sceneTree(parent: Frame): Scene
 		})
 		nodes[i] = node
 	end
-	local flake = text(frame, "❄", 30, C.Glacier, {
+	local flake = text(frame, "❄", 30, K.GoldDeep, {
 		Size = UDim2.fromOffset(40, 40),
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
 	local name, effect = Strings.SkillText("ACC_01")
-	local effectLabel = text(frame, `{name} · {effect}`, 22, C.Pine, {
+	local effectLabel = text(frame, `{name} · {effect}`, 22, K.ForestInk, {
 		Position = UDim2.fromOffset(40, 190),
 		Size = UDim2.fromOffset(560, 30),
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -502,9 +542,9 @@ local function sceneTree(parent: Frame): Scene
 	local function light(on: boolean)
 		local ring = nodes[1]:FindFirstChild("Ring") :: UIStroke?
 		if ring then
-			ring.Color = if on then C.Gold else C.Locked
+			ring.Color = if on then K.GoldDeep else K.LockedInk
 		end
-		links[1].BackgroundColor3 = if on then C.Glacier else C.Locked
+		links[1].BackgroundColor3 = if on then K.LevelFill else K.LockedInk
 	end
 	local function reset()
 		fill.Size = UDim2.fromScale(0, 1)
@@ -878,6 +918,12 @@ local function carnetButton(button: TextButton, primary: boolean)
 		edge = Components.stroke(button, K.Leather, 2, "Wood")
 	end
 	(edge :: UIStroke).Color = if primary then K.BrassDark else K.Leather
+	-- Sélection manette : contour Carnet (CarnetTheme.Selection) au lieu de la Lanterne de la Nuit.
+	local selection = button.SelectionImageObject
+	local ring = if selection then selection:FindFirstChild("Lantern") else nil
+	if ring and ring:IsA("UIStroke") then
+		ring.Color = K.Selection
+	end
 end
 
 local function build(playerGui: Instance)
@@ -915,19 +961,20 @@ local function build(playerGui: Instance)
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = VISUAL_POSITION,
 		Size = UDim2.fromOffset(VISUAL.X, VISUAL.Y),
-		BackgroundColor3 = K.LeatherDark, -- Carnet : écrin de cuir foncé (les mini-scènes gardent leurs teintes claires)
+		BackgroundColor3 = K.PaperLight, -- Carnet : page claire collée dans le carnet (plus d'écrin sombre)
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 		ZIndex = 22,
 	}, body) :: Frame
 	Components.corner(visualFrame, 0.06)
-	Components.stroke(visualFrame, K.Brass, 2, "Brass")
+	make("UIGradient", { Color = ColorSequence.new(K.PaperLight, K.Paper), Rotation = 90 }, visualFrame)
+	Components.stroke(visualFrame, K.Leather, 2, "Edge")
 	local capture = make("ImageLabel", {
 		Name = "Capture",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-		ImageTransparency = 0.4,
+		ImageTransparency = 0.55, -- capture pâlie : les encres des mini-scènes restent lisibles
 		ScaleType = Enum.ScaleType.Crop,
 		Image = "",
 		ZIndex = 22,
@@ -968,29 +1015,28 @@ local function build(playerGui: Instance)
 		Size = UDim2.new(1, 0, 0, 52),
 		ZIndex = 23,
 	}, body) :: Frame
-	prevButton = RefonteKit.Button(footer, O.Previous, C.Night, {
+	prevButton = RefonteKit.Button(footer, O.Previous, K.PaperLight, {
 		Name = "Previous",
 		Position = UDim2.fromOffset(0, 0),
 		Size = UDim2.fromOffset(170, 52),
 		ZIndex = 24,
 	})
-	skipButton = RefonteKit.Button(footer, O.Skip, C.Night, {
+	skipButton = RefonteKit.Button(footer, O.Skip, K.PaperLight, {
 		Name = "Skip",
 		Position = UDim2.fromOffset(180, 0),
 		Size = UDim2.fromOffset(150, 52),
 		ZIndex = 24,
 	})
-	nextButton = RefonteKit.Button(footer, O.Next, C.Lantern, {
+	nextButton = RefonteKit.Button(footer, O.Next, K.Brass, {
 		Name = "Next",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, 0, 0, 0),
 		Size = UDim2.fromOffset(220, 52),
-		TextColor3 = C.NightDeep,
+		TextColor3 = K.Ink,
 		ZIndex = 24,
 	})
 	for _, button in { prevButton, skipButton } do
-		RefonteKit.Wood(button, 2)
-		carnetButton(button, false)
+		carnetButton(button, false) -- bord de cuir posé par carnetButton (plus de cadre bois ni de 2e UICorner)
 	end
 	carnetButton(nextButton, true)
 	-- Aides de touches (glyphe de manette, lettre au clavier, rien en tactile) au coin de chaque bouton.
@@ -999,6 +1045,7 @@ local function build(playerGui: Instance)
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.new(0, 4, 0, 4),
 			Size = UDim2.fromOffset(28, 28),
+			BackgroundColor3 = K.LeatherDark, -- pastille de touche en cuir (comme les médaillons du HUD)
 			ZIndex = 26,
 		})
 	end
