@@ -809,3 +809,13 @@ Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **u
   - Les raquettes, le piolet et le bobsleigh.
 - **Reporté.** Les monuments (fontaine gelée, sculpture de glace, cabine de téléphérique, kiosque, cheminée) vont dans la liste des idées pour plus tard.
 - **Demandé.** D'autres idées dans le style de Roblox, d'après une recherche sur les jeux à succès. Le contenu des coffres doit être parfait.
+
+### DEC-100 : les 15 nouveaux objets de coffre sont validés (créateur, 2026-12-09 16:26 UTC)
+- **Gardés tels quels.**
+  - 5 auras : Givre (Rare), Tourbillon de flocons (Épique), Braise de chalet (Épique), Étoile polaire (Légendaire), Blizzard (Mythique).
+  - 3 habillages de glisse : Motoneige à flammes (Épique), Motoneige chromée (Légendaire), Skis peints aurore (Épique).
+  - 3 cadres de nom animés : givré (Rare), doré (Légendaire), aurore (Mythique).
+  - L'aurore boréale (Divin) fonctionne comme un « biome » : pendant 10 min, pour tout le serveur, plus de chances de variantes rares dans les coffres. Elle ne donne aucun argent.
+  - Les 6 habillages d'installations, avec les raretés proposées par le Studio : panneaux gravés (Rare), sièges en bois rétro (Épique), sièges rouges (Épique), cabine à fresque (Épique), dameuse années 70 (Légendaire), dameuse dorée (Mythique).
+- **À revoir.** Les 4 impacts de boule de neige.
+- **Total.** 6 + 1 + 1 (train de luges) + 15 = 23 objets, autant que les 23 retirés.
