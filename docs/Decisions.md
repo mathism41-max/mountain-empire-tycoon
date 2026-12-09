@@ -1068,3 +1068,7 @@ Après l'audit du 2e consultant (`docs/reports/point-tuto-ftue-2026-12-09.md`), 
 - **Consignes du créateur** : transitions en fondus soignés, rendu cinématographique, musique calée sur chaque plan, belle lumière (filtres de DEC-104). Le seul texte à l'écran est « Il y a 30 ans… ». Elle reste passable.
 - **Outils** : on garde notre système de plans (`CinematicShots`, `ShotRules`, `SequencePlayer`), avec ses fondus, ses repères et sa musique calée à 0,25 s. **Aucun logiciel à acheter ni à installer.** Les animations R15 sont faites avec l'outil d'animation de Studio, et la musique vient de la bibliothèque sous licence de Roblox.
 - **Repli au gel** : si elle n'est pas prête et belle sur PS5 le 14/12 au soir, on lance la bêta avec la cinématique de 21 s actuelle à ce moment-là, et « L'héritage d'Émile » arrive dans la 1re mise à jour.
+- **Accord permanent du créateur, 2026-12-09 à 20:17 heure de Mathis** : « Oui pour animation et l'import dorénavant ».
+  - Il couvre la génération et la publication d'animations sur son compte, ainsi que l'import des lots de modèles dans MET_Sandbox.
+  - Le Studio n'a plus à demander un « oui » par lot (cela assouplit DEC-025).
+  - Restent obligatoires : la fiche d'import, le compte rendu de chaque lot au créateur et le place de test seulement.
