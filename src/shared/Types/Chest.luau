@@ -235,6 +235,7 @@ export type BeamEvent = {
 	rarity: CosmeticRarity,
 	diamond: boolean,
 	delay: number,
+	at: Vector3?, -- diamant : point au pied du grand rayon (origine de la vallée du joueur) ; absent sinon
 }
 
 -- Refus (ActionResult.error) : "NotLoaded", "Unavailable" (drapeau éteint ou Config incomplète), "Invalid" (genre

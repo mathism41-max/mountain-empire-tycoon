@@ -13,6 +13,8 @@
 -- - Diamant givré : inscrit « n° en attente » (0), puis SerialService.Request ; quand le numéro est écrit
 --   (SerialService.Assigned, même à une session suivante), l'historique le reçoit et AnnounceService l'annonce à tout
 --   le serveur (« n° X ») : une seule fois, car le passage 0 -> numéro n'a lieu qu'une fois.
+-- - Rayon de lumière (B5, Remote RarityBeam) : un par lot, meilleure rareté si Légendaire ou mieux, envoyé aux AUTRES
+--   joueurs (le client limite la portée) ; diamant givré : à TOUS, joueur compris, au-dessus de sa vallée.
 -- - Plafond des éclats : le lot s'arrête avant le coffre en trop (il reste en réserve) ; aucun coffre perdu.
 -- - Neige de la boule à neige : pas encore de service (globe = false : givré à sa chance normale).
 --
@@ -39,6 +41,8 @@ local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 
 local AnnounceService = require(script.Parent.AnnounceService)
+local SettingsService = require(script.Parent.SettingsService)
+local ValleyService = require(script.Parent.ValleyService)
 local BagService = require(script.Parent.BagService)
 local FeatureGate = require(script.Parent.FeatureGate)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -47,6 +51,8 @@ local SerialService = require(script.Parent.SerialService)
 type BatchResult = ChestOpenRules.BatchResult
 
 local IS_STUDIO = RunService:IsStudio()
+local BEAM_MIN_RARITY = "Legendary"
+local BEAM_SCENE_DELAY = 2.5 -- s : durée approchée de la scène du coffre (0 en ouverture rapide)
 
 local ChestService = {}
 
@@ -90,6 +96,39 @@ function ChestService.SendState(player: Player)
 	local state = pickerState(player)
 	if state ~= nil then
 		Net.FireClient(Network.Names.ChestState, player, state)
+	end
+end
+
+-- Rayon du lot (B5) : autres joueurs, ou tous pour un diamant givré.
+local function sendBeam(player: Player, batch: BatchResult)
+	local best = batch.best
+	if best == nil then
+		return
+	end
+	local diamond = batch.bestDiamond
+	if not diamond and ChestRules.Rank(best) < ChestRules.Rank(BEAM_MIN_RARITY) then
+		return
+	end
+	local settings = SettingsService.Get(player)
+	local fast = settings ~= nil and settings.chests.fastOpen
+	local event: Chest.BeamEvent = {
+		userId = player.UserId,
+		rarity = best :: any,
+		diamond = diamond,
+		delay = if fast then 0 else BEAM_SCENE_DELAY,
+	}
+	if diamond then
+		local index = ValleyService.GetValleyIndex(player)
+		local origin = if index then ValleyService.GetOriginCFrame(index) else nil
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		event.at = if origin then origin.Position elseif root and root:IsA("BasePart") then root.Position else nil
+		Net.FireAllClients(Network.Names.RarityBeam, event)
+		return
+	end
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			Net.FireClient(Network.Names.RarityBeam, other, event)
+		end
 	end
 end
 
@@ -157,6 +196,7 @@ function ChestService.Open(
 	for _, itemId in batch.newDiamonds do
 		SerialService.Request(player, itemId)
 	end
+	sendBeam(player, batch)
 	return batch, nil
 end
 

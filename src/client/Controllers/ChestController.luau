@@ -12,11 +12,14 @@
 --   nom par UI/Strings.ItemName, rareté par Config/Catalog. Un objet secret gagné EN PLUS d'un objet est ajouté à la
 --   fin de la liste (`secret = true`) ; au-delà de 10 cartes, l'interface ne le montre pas (il est bien gagné et
 --   figure dans l'historique).
+-- - Rayons des AUTRES joueurs (Remote RarityBeam) -> UI/RarityBeam.Show (joueur, ou point au-dessus de sa station
+--   pour un diamant givré) ; le client limite la portée et le nombre (UI/RarityBeam).
 -- - Init des modules d'interface : UI/Refonte (ui-ux) initialise ChestOpening ; ChestPicker s'initialise à sa première
 --   ouverture. L'ouverture du menu (bouton, carnet) appartient à l'ui-ux.
 --
 -- API publique : aucune.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -29,6 +32,7 @@ local UI = script.Parent.Parent:WaitForChild("UI")
 local ChestHistory = require(UI:WaitForChild("ChestHistory"))
 local ChestOpening = require(UI:WaitForChild("ChestOpening"))
 local ChestPicker = require(UI:WaitForChild("ChestPicker"))
+local RarityBeam = require(UI:WaitForChild("RarityBeam"))
 local Strings = require(UI:WaitForChild("Strings"))
 
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
@@ -139,6 +143,30 @@ local function onResult(payload: unknown)
 	})
 end
 
+local function onBeam(raw: unknown)
+	if typeof(raw) ~= "table" then
+		return
+	end
+	local event = raw :: any
+	if typeof(event.rarity) ~= "string" or typeof(event.userId) ~= "number" then
+		return
+	end
+	local delay = if typeof(event.delay) == "number" and event.delay == event.delay
+		then math.clamp(event.delay, 0, 10)
+		else 0
+	if event.diamond == true then
+		local target: any = if typeof(event.at) == "Vector3" then event.at else Players:GetPlayerByUserId(event.userId)
+		if target ~= nil then
+			call("RarityBeam.Show", RarityBeam.Show, target, event.rarity, true, delay)
+		end
+		return
+	end
+	local opener = Players:GetPlayerByUserId(event.userId)
+	if opener ~= nil and opener ~= Players.LocalPlayer then
+		call("RarityBeam.Show", RarityBeam.Show, opener, event.rarity, false, delay)
+	end
+end
+
 local function send(kind: string, count: number)
 	if not active or not CHEST_KINDS[kind] then
 		return
@@ -153,6 +181,7 @@ function ChestController.Start()
 	call("ChestPicker.SetHandler", ChestPicker.SetHandler, send)
 	Net.OnClientEvent(Network.Names.ChestState, onState)
 	Net.OnClientEvent(Network.Names.ChestResult, onResult)
+	Net.OnClientEvent(Network.Names.RarityBeam, onBeam)
 	applySettings(SettingsController.Get())
 	SettingsController.Changed:Connect(applySettings)
 end

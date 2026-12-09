@@ -109,6 +109,7 @@ export type RemoteName =
 	| "ServerAnnounce"
 	| "ChestResult"
 	| "ChestState"
+	| "RarityBeam"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -877,6 +878,14 @@ local REMOTES: Catalog = {
 		direction = "ToClient",
 		description = "Serveur -> client : réserve de coffres, garanties, chances et historique, affichage seulement",
 	},
+	-- Serveur -> clients : Types/Chest.BeamEvent { userId, rarity, diamond, delay, at? } (docs/ui/OUVERTURE_COFFRE.md §6,
+	-- §12.4). Légendaire ou mieux : aux AUTRES joueurs (le joueur voit le sien par ChestOpening) ; diamant givré : à tous,
+	-- joueur compris, rayon au-dessus de sa station (`at`). Un par lot ouvert (cadence de ChestOpenKind). Affichage seul.
+	RarityBeam = {
+		kind = "RemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> clients : rayon de lumière d'un objet Légendaire ou mieux, affichage seulement",
+	},
 }
 
 local NAMES = table.freeze({
@@ -966,6 +975,7 @@ local NAMES = table.freeze({
 	ServerAnnounce = "ServerAnnounce" :: RemoteName,
 	ChestResult = "ChestResult" :: RemoteName,
 	ChestState = "ChestState" :: RemoteName,
+	RarityBeam = "RarityBeam" :: RemoteName,
 })
 
 for name in NAMES do
