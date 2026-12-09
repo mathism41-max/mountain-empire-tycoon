@@ -184,6 +184,26 @@ Ordre fixé par la relecture Gemini : **rien n'est collé tel quel**, tout passe
 
 Chaque MàJ suit le même cycle : spec, 4 couloirs, Play, relecture, ton test PS5, publication.
 
+### Objectif « 100 % fidèle aux planches » (consigne de Mathis, 2026-12-09)
+Pour la version à 100 %, presque tous les petits objets et petits détails des planches de `assets/references/objets/` sont modélisés en jeu (lampadaires, guirlandes, panneaux, filets, souches, rochers, tasses, plateaux, outils, décorations d'événements, etc.).
+
+**Estimation honnête**
+- Volume : environ 130 planches. En retirant ce qui existe déjà (kit phase 3, village, grand chalet, lot 1 de l'arbre), il reste **≈ 350 à 450 petits objets** à faire.
+- Rythme mesuré : un lot de 14 objets de l'Art prend ≈ 20 min de modélisation, mais ≈ 1 h 30 en tout avec l'import, la pose en jeu, les captures et la relecture.
+- Total : **≈ 30 lots, soit 45 à 60 h d'Art** + **≈ 20 h de Lead** (poses, lumières jour/nuit, effets) + **≈ 10 h de QA** (mesures PS5 et mobile) → **≈ 75 à 90 h d'agents, ≈ 2 à 3 semaines** en parallèle des MàJ.
+- Calendrier : **avant le lancement**, seulement les objets des 10 premières minutes, du front de neige et des pistes (≈ 100 à 120 objets, dans U3 et U4). **Le reste après le lancement**, en lots réguliers avec les MàJ 3 à 7.
+
+**Limites de performance PS5 (et mobile)**
+- Roblox ne publie aucun budget officiel pour la PS5 : il faut mesurer (mémoire, images par seconde) à chaque gros lot.
+- Budget actuel : ≤ 2 000 instances par station et ≤ 24 lumières par vallée (TechnicalArchitecture §6). Des centaines de petits objets par vallée feraient exploser ce budget si chacun était une pièce à part.
+- Règles qui rendent l'objectif possible :
+  1. **Réutiliser les mêmes maillages** : un même objet posé 50 fois coûte presque comme un seul.
+  2. **Petits objets légers** : 100 à 800 triangles, sans collision, sans requête, sans ombre portée.
+  3. **Grouper les détails** d'un même coin en un seul maillage, par exemple une table, sa nappe et ses tasses.
+  4. **Masquer côté client les détails lointains** (au-delà de ≈ 150 à 300 studs) et garder le streaming.
+  5. **Lumières** : la plupart en matière Neon, sans vraie lumière ; les vraies lumières restent sous le quota.
+- Risque assumé : si la mesure PS5 est mauvaise, certains détails n'apparaissent qu'en qualité graphique haute, et les plus petits restent dans les cinématiques seulement.
+
 ---
 
 ## 4. Estimation globale
