@@ -1,0 +1,32 @@
+{
+ "name": "MET_Tree_PaintedPoles",
+ "triangles": 584,
+ "parts": {
+  "MET_Tree_PaintedPoles_Anchor": 8,
+  "MET_Tree_PaintedPoles_Concrete": 88,
+  "MET_Tree_PaintedPoles_Iron": 84,
+  "MET_Tree_PaintedPoles_Poles_Cream": 108,
+  "MET_Tree_PaintedPoles_Poles_Red": 60,
+  "MET_Tree_PaintedPoles_Red": 36,
+  "MET_Tree_PaintedPoles_Snow": 44,
+  "MET_Tree_PaintedPoles_Steel": 84,
+  "MET_Tree_PaintedPoles_Timber": 60,
+  "MET_Tree_PaintedPoles_WoodLight": 12
+ },
+ "size_studio": [
+  3.6,
+  8.58,
+  2.18
+ ],
+ "markers": {
+  "Shine_1": [
+   0.0,
+   4.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Rack"
+ ],
+ "date": "2026-12-09"
+}

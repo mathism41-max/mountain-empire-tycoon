@@ -1,0 +1,17 @@
+{
+ "name": "MET_Tree_GroomTracks",
+ "triangles": 156,
+ "parts": {
+  "MET_Tree_GroomTracks_Anchor": 8,
+  "MET_Tree_GroomTracks_Snow": 136,
+  "MET_Tree_GroomTracks_SnowShade": 12
+ },
+ "size_studio": [
+  10.0,
+  0.32,
+  16.0
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

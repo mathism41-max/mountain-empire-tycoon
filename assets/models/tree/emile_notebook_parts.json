@@ -1,0 +1,30 @@
+{
+ "name": "MET_Tree_EmileNotebook",
+ "triangles": 390,
+ "parts": {
+  "MET_Tree_EmileNotebook_Anchor": 8,
+  "MET_Tree_EmileNotebook_Iron": 78,
+  "MET_Tree_EmileNotebook_Leather": 36,
+  "MET_Tree_EmileNotebook_Light": 12,
+  "MET_Tree_EmileNotebook_Paper": 24,
+  "MET_Tree_EmileNotebook_Pencil": 108,
+  "MET_Tree_EmileNotebook_Timber": 60,
+  "MET_Tree_EmileNotebook_WoodLight": 64
+ },
+ "size_studio": [
+  3.29,
+  4.16,
+  1.83
+ ],
+ "markers": {
+  "Notebook": [
+   0.0,
+   3.551,
+   -0.034
+  ]
+ },
+ "colliders": [
+  "Desk"
+ ],
+ "date": "2026-12-09"
+}

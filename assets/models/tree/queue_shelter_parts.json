@@ -1,0 +1,36 @@
+{
+ "name": "MET_Tree_QueueShelter",
+ "triangles": 786,
+ "parts": {
+  "MET_Tree_QueueShelter_Anchor": 8,
+  "MET_Tree_QueueShelter_Iron": 90,
+  "MET_Tree_QueueShelter_Light": 12,
+  "MET_Tree_QueueShelter_Roof": 88,
+  "MET_Tree_QueueShelter_Snow": 116,
+  "MET_Tree_QueueShelter_SnowShade": 96,
+  "MET_Tree_QueueShelter_Stone": 176,
+  "MET_Tree_QueueShelter_Timber": 168,
+  "MET_Tree_QueueShelter_WoodDark": 8,
+  "MET_Tree_QueueShelter_WoodLight": 24
+ },
+ "size_studio": [
+  14.99,
+  13.32,
+  10.6
+ ],
+ "markers": {
+  "Light_1": [
+   0.0,
+   8.15,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Post1",
+  "Post2",
+  "Post3",
+  "Post4",
+  "Roof"
+ ],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,34 @@
+{
+ "name": "MET_Tree_GroomerWinch",
+ "triangles": 400,
+ "parts": {
+  "MET_Tree_GroomerWinch_Anchor": 8,
+  "MET_Tree_GroomerWinch_Drum_Iron": 132,
+  "MET_Tree_GroomerWinch_Drum_Steel": 44,
+  "MET_Tree_GroomerWinch_Iron": 88,
+  "MET_Tree_GroomerWinch_SnowShade": 40,
+  "MET_Tree_GroomerWinch_Steel": 52,
+  "MET_Tree_GroomerWinch_Yellow": 36
+ },
+ "size_studio": [
+  4.13,
+  4.29,
+  5.7
+ ],
+ "markers": {
+  "DrumAxis": [
+   0.0,
+   2.2,
+   0.0
+  ],
+  "Hook": [
+   0.0,
+   0.6,
+   -2.6
+  ]
+ },
+ "colliders": [
+  "Winch"
+ ],
+ "date": "2026-12-09"
+}

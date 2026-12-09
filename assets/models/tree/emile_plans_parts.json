@@ -1,0 +1,30 @@
+{
+ "name": "MET_Tree_EmilePlans",
+ "triangles": 588,
+ "parts": {
+  "MET_Tree_EmilePlans_Anchor": 8,
+  "MET_Tree_EmilePlans_Paper": 36,
+  "MET_Tree_EmilePlans_Pencil": 288,
+  "MET_Tree_EmilePlans_Red": 36,
+  "MET_Tree_EmilePlans_Snow": 8,
+  "MET_Tree_EmilePlans_Timber": 160,
+  "MET_Tree_EmilePlans_WoodDark": 8,
+  "MET_Tree_EmilePlans_WoodLight": 44
+ },
+ "size_studio": [
+  4.9,
+  7.2,
+  1.8
+ ],
+ "markers": {
+  "Board": [
+   0.0,
+   3.65,
+   -0.2
+  ]
+ },
+ "colliders": [
+  "Board"
+ ],
+ "date": "2026-12-09"
+}

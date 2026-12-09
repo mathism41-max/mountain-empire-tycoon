@@ -1,0 +1,30 @@
+{
+ "name": "MET_Tree_OilDrum",
+ "triangles": 420,
+ "parts": {
+  "MET_Tree_OilDrum_Anchor": 8,
+  "MET_Tree_OilDrum_Brass": 12,
+  "MET_Tree_OilDrum_FabricCream": 12,
+  "MET_Tree_OilDrum_Iron": 120,
+  "MET_Tree_OilDrum_Red": 52,
+  "MET_Tree_OilDrum_Steel": 120,
+  "MET_Tree_OilDrum_Timber": 36,
+  "MET_Tree_OilDrum_WoodLight": 60
+ },
+ "size_studio": [
+  3.6,
+  4.03,
+  3.2
+ ],
+ "markers": {
+  "Shine_1": [
+   -0.35,
+   3.65,
+   0.2
+  ]
+ },
+ "colliders": [
+  "Drum"
+ ],
+ "date": "2026-12-09"
+}

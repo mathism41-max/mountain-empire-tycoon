@@ -1,0 +1,37 @@
+{
+ "name": "MET_Tree_LiftMotor",
+ "triangles": 620,
+ "parts": {
+  "MET_Tree_LiftMotor_Anchor": 8,
+  "MET_Tree_LiftMotor_Brass": 12,
+  "MET_Tree_LiftMotor_Iron": 188,
+  "MET_Tree_LiftMotor_PaintGreen": 108,
+  "MET_Tree_LiftMotor_Red": 44,
+  "MET_Tree_LiftMotor_SnowShade": 40,
+  "MET_Tree_LiftMotor_Steel": 76,
+  "MET_Tree_LiftMotor_Timber": 24,
+  "MET_Tree_LiftMotor_Wheel_Iron": 68,
+  "MET_Tree_LiftMotor_Wheel_Steel": 52
+ },
+ "size_studio": [
+  5.9,
+  2.97,
+  4.13
+ ],
+ "markers": {
+  "Sound": [
+   -0.9,
+   1.85,
+   0.0
+  ],
+  "WheelAxis": [
+   2.2,
+   1.85,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Motor"
+ ],
+ "date": "2026-12-09"
+}

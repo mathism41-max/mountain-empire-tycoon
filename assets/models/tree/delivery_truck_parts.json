@@ -1,0 +1,49 @@
+{
+ "name": "MET_Tree_DeliveryTruck",
+ "triangles": 1922,
+ "parts": {
+  "MET_Tree_DeliveryTruck_Anchor": 8,
+  "MET_Tree_DeliveryTruck_Crepe": 122,
+  "MET_Tree_DeliveryTruck_GlassDark": 48,
+  "MET_Tree_DeliveryTruck_Iron": 544,
+  "MET_Tree_DeliveryTruck_Light": 88,
+  "MET_Tree_DeliveryTruck_PaintGreen": 144,
+  "MET_Tree_DeliveryTruck_Red": 24,
+  "MET_Tree_DeliveryTruck_Rubber": 176,
+  "MET_Tree_DeliveryTruck_Steel": 312,
+  "MET_Tree_DeliveryTruck_Timber": 324,
+  "MET_Tree_DeliveryTruck_White": 12,
+  "MET_Tree_DeliveryTruck_WoodLight": 120
+ },
+ "size_studio": [
+  7.92,
+  7.4,
+  17.24
+ ],
+ "markers": {
+  "Lights_FL": [
+   -2.35,
+   3.4,
+   -8.45
+  ],
+  "Lights_FR": [
+   2.35,
+   3.4,
+   -8.45
+  ],
+  "Exhaust": [
+   -2.5,
+   1.2,
+   -2.35
+  ],
+  "Unload": [
+   0.0,
+   0.0,
+   10.6
+  ]
+ },
+ "colliders": [
+  "Hull"
+ ],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,36 @@
+{
+ "name": "MET_Tree_StoveChimney",
+ "triangles": 424,
+ "parts": {
+  "MET_Tree_StoveChimney_Anchor": 8,
+  "MET_Tree_StoveChimney_Bark": 60,
+  "MET_Tree_StoveChimney_Fire_Fire": 12,
+  "MET_Tree_StoveChimney_Iron": 218,
+  "MET_Tree_StoveChimney_Snow": 58,
+  "MET_Tree_StoveChimney_Steel": 12,
+  "MET_Tree_StoveChimney_Stone": 44,
+  "MET_Tree_StoveChimney_Timber": 12
+ },
+ "size_studio": [
+  5.42,
+  13.04,
+  2.1
+ ],
+ "markers": {
+  "Smoke_1": [
+   0.3,
+   13.0,
+   0.15
+  ],
+  "Fire_1": [
+   0.0,
+   1.6,
+   -0.75
+  ]
+ },
+ "colliders": [
+  "Stove",
+  "Pipe"
+ ],
+ "date": "2026-12-09"
+}

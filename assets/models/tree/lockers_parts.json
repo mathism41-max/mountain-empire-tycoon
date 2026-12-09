@@ -1,0 +1,70 @@
+{
+ "name": "MET_Tree_Lockers",
+ "triangles": 476,
+ "parts": {
+  "MET_Tree_Lockers_Anchor": 8,
+  "MET_Tree_Lockers_Iron": 108,
+  "MET_Tree_Lockers_PaintBlue": 108,
+  "MET_Tree_Lockers_Plates_White": 108,
+  "MET_Tree_Lockers_Snow": 44,
+  "MET_Tree_Lockers_SnowShade": 40,
+  "MET_Tree_Lockers_Timber": 36,
+  "MET_Tree_Lockers_WoodDark": 24
+ },
+ "size_studio": [
+  5.9,
+  6.93,
+  2.55
+ ],
+ "markers": {
+  "Number_1": [
+   -1.75,
+   5.92,
+   -0.96
+  ],
+  "Number_2": [
+   0.0,
+   5.92,
+   -0.96
+  ],
+  "Number_3": [
+   1.75,
+   5.92,
+   -0.96
+  ],
+  "Number_4": [
+   -1.75,
+   3.92,
+   -0.96
+  ],
+  "Number_5": [
+   0.0,
+   3.92,
+   -0.96
+  ],
+  "Number_6": [
+   1.75,
+   3.92,
+   -0.96
+  ],
+  "Number_7": [
+   -1.75,
+   1.92,
+   -0.96
+  ],
+  "Number_8": [
+   0.0,
+   1.92,
+   -0.96
+  ],
+  "Number_9": [
+   1.75,
+   1.92,
+   -0.96
+  ]
+ },
+ "colliders": [
+  "Lockers"
+ ],
+ "date": "2026-12-09"
+}

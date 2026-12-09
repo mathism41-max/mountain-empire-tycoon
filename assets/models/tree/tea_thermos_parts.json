@@ -1,0 +1,40 @@
+{
+ "name": "MET_Tree_TeaThermos",
+ "triangles": 572,
+ "parts": {
+  "MET_Tree_TeaThermos_Anchor": 8,
+  "MET_Tree_TeaThermos_Cocoa": 40,
+  "MET_Tree_TeaThermos_Iron": 36,
+  "MET_Tree_TeaThermos_Red": 84,
+  "MET_Tree_TeaThermos_Steel": 172,
+  "MET_Tree_TeaThermos_Timber": 36,
+  "MET_Tree_TeaThermos_White": 124,
+  "MET_Tree_TeaThermos_WoodLight": 72
+ },
+ "size_studio": [
+  2.0,
+  4.98,
+  2.0
+ ],
+ "markers": {
+  "Steam_1": [
+   -0.25,
+   4.6,
+   -0.5
+  ],
+  "Steam_2": [
+   0.45,
+   3.46,
+   -0.4
+  ],
+  "Steam_3": [
+   -0.15,
+   3.46,
+   -0.6
+  ]
+ },
+ "colliders": [
+  "Table"
+ ],
+ "date": "2026-12-09"
+}
