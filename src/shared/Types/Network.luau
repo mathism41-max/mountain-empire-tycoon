@@ -104,9 +104,21 @@ export type RemoteName =
 	| "SnowmobileExit"
 	| "SnowmobileBoard"
 	| "SnowmobileSeat"
+	| "ChairRide"
 	| "BagUse"
 	| "BagAssign"
 	| "ServerAnnounce"
+	| "ChestResult"
+	| "ChestState"
+	| "RarityBeam"
+	-- Modèles de station (DEC-098, StationModelService ; "Unavailable" tant que Features.StationModels est éteint) :
+	| "BuildKind"
+	| "ModelAdopt"
+	| "DecorSet"
+	| "DecorClear"
+	| "DecorAuto"
+	| "DecorAutoPreview"
+	| "ModelsState"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -691,9 +703,10 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
 		description = "Client -> serveur : acheter et ouvrir un coffre (genre)",
 	},
-	-- Client -> serveur : (kind: Types/Chest.ChestKind) ouvrir un coffre GAGNÉ de ce genre (stock : collection.chests
-	-- pour le pin, champ v16 chestStock pour les autres ; ChestService, G3). Même tirage, même pitié qu'un coffre acheté.
-	-- ChestOpen() (alpha, sans argument) reste l'ouverture d'un coffre en pin.
+	-- Client -> serveur : (kind: Types/Chest.ChestKind, count: entier 1..10 facultatif, 1 par défaut) ouvrir des coffres
+	-- GAGNÉS de ce genre (stock : collection.chests pour le pin, champ v16 chestStock pour les autres ; Services/
+	-- ChestService, collection v6). Nombre borné par la réserve ; même tirage, même pitié qu'un coffre acheté. Réponse :
+	-- ActionResult (refus) ou ChestResult (résultats) puis ChestState. ChestOpen() (alpha, sans argument) est inchangée.
 	ChestOpenKind = {
 		kind = "RemoteEvent",
 		direction = "ToServer",
@@ -828,6 +841,17 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 1 }),
 		description = "Client -> serveur : le conducteur ouvre ou ferme sa place passager",
 	},
+	-- DEC-099 (télésiège animé, Services/ChairRideService) : (board: boolean) « je monte » (true, le personnage attend au
+	-- point d'embarquement d'un télésiège) ou « je descends / je renonce » (false). INTENTION seulement : le serveur
+	-- vérifie personnage vivant, ni dameuse ni motoneige, point d'embarquement à moins de Config/ChairLift.BoardReach
+	-- studs (position vue par le serveur), puis choisit LUI-MÊME le siège et la place (Utilities/ChairCycle, heure du
+	-- serveur) et publie l'attribut Player ChairRide. Aucun argent, aucune XP, aucune sauvegarde. Pas de réponse.
+	ChairRide = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : monter sur le télésiège (siège choisi par le serveur) ou en descendre",
+	},
 	-- ===== Sac et annonces (collection v6, point 6 ; Services/BagService, Utilities/BagRules ; ÉTEINT tant que
 	-- Config/Features.Bag = false : réponse ActionResult "Unavailable", rien d'autre) =====
 	-- Client -> serveur : (slot: entier 1..5) « j'utilise la place n » (schéma : BagRules.IsUseRequest). INTENTION
@@ -858,6 +882,87 @@ local REMOTES: Catalog = {
 		kind = "RemoteEvent",
 		direction = "ToClient",
 		description = "Serveur -> clients : annonce sur le serveur (diamant givré, neige dorée), affichage seulement",
+	},
+	-- Serveur -> client qui a ouvert : Types/Chest.OpenPayload { kind, results = { OpenResult }, pityCounters } (résultats
+	-- DÉJÀ tirés et écrits ; UI/ChestOpening.Play les montre). Affichage seulement.
+	ChestResult = {
+		kind = "RemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> client : résultats d'une ouverture de coffres (déjà tirés), affichage seulement",
+	},
+	-- Serveur -> client propriétaire : Types/Chest.PickerState { stock, pity, frost, diamond, secretOneIn, history }
+	-- (UI/ChestPicker.SetData, UI/ChestHistory.SetData) au chargement, après chaque ouverture et quand un numéro de série
+	-- arrive. Affichage seulement.
+	ChestState = {
+		kind = "RemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> client : réserve de coffres, garanties, chances et historique, affichage seulement",
+	},
+	-- Serveur -> clients : Types/Chest.BeamEvent { userId, rarity, diamond, delay, at? } (docs/ui/OUVERTURE_COFFRE.md §6,
+	-- §12.4). Légendaire ou mieux : aux AUTRES joueurs (le joueur voit le sien par ChestOpening) ; diamant givré : à tous,
+	-- joueur compris, rayon au-dessus de sa station (`at`). Un par lot ouvert (cadence de ChestOpenKind). Affichage seul.
+	RarityBeam = {
+		kind = "RemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> clients : rayon de lumière d'un objet Légendaire ou mieux, affichage seulement",
+	},
+	-- ===== Modèles de station (DEC-098, docs/design/MODELES_STATION.md, docs/ui/CONSTRUIRE_MODELES.md §6.3) =====
+	-- Services/StationModelService ; arguments : Utilities/StationModelRequests. "Unavailable" tant que
+	-- FeatureGate.IsOn("StationModels", joueur) est faux. INTENTIONS seulement : le serveur revérifie modèle débloqué,
+	-- emplacement du modèle adopté et ouvert (étape), objet possédé dans la Collection et du bon type, prix et solde.
+	-- Client -> serveur : (kind: genre de Types/StationModels.KindToBuilding) poser ce bâtiment sur la place que le
+	-- modèle adopté lui donne (ConstructionService.PlaceAtSpot ; prix du serveur), ou "Chair" : rouvrir le télésiège
+	-- d'Émile sur sa ligne fixe EmileChair (LiftService.PlaceOnLine ; un seul). Réponse : ActionResult "BuildKind".
+	BuildKind = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 1 }),
+		description = "Client -> serveur : poser un bâtiment à la place du modèle adopté (genre)",
+	},
+	-- Client -> serveur : (id: StationModelSpec.id) adopter un modèle débloqué : bâtiments déplacés, décors reposés
+	-- selon les listes ordonnées (§4.2). 1 changement / 20 s (cooldown du serveur, attribut ModelCooldownEnds).
+	ModelAdopt = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 0.05 }),
+		description = "Client -> serveur : adopter un modèle de station débloqué (id)",
+	},
+	-- Client -> serveur : (slotId, objectIndex 0..256, baseKey?) poser un objet de la Collection (index de l'ordre figé,
+	-- possédé) ou une base (objectIndex 0 + baseKey : réserve d'abord, sinon achetée au prix du décor).
+	DecorSet = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 6, refillPerSecond = 3 }),
+		description = "Client -> serveur : poser un objet ou une base sur un emplacement de décor",
+	},
+	-- Client -> serveur : (slotId) vider un emplacement (objet de coffre gardé, base rangée en réserve, rien remboursé).
+	DecorClear = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 6, refillPerSecond = 3 }),
+		description = "Client -> serveur : vider un emplacement de décor",
+	},
+	-- Client -> serveur : (scope "Fill" | "Redo") « Décorer pour moi » (§5.1). Réponse : ActionResult "DecorAuto"
+	-- (placed, empty, cost).
+	DecorAuto = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : décorer automatiquement (portée)",
+	},
+	-- Client -> serveur, RemoteFunction : (scope) -> { cost, slots, empty } ou nil (calcul pur, rien n'est écrit).
+	DecorAutoPreview = {
+		kind = "RemoteFunction",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 4, refillPerSecond = 2 }),
+		description = "Client -> serveur : aperçu de « Décorer pour moi » (portée), lecture seule",
+	},
+	-- Serveur -> client : Types/StationModels.ModelsSnapshot (modèle, débloqués, annoncés, attente, étape,
+	-- emplacements du modèle adopté, objets par type). Au chargement et après chaque changement. Affichage seulement.
+	ModelsState = {
+		kind = "RemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> client : état des modèles de station et des décors (affichage)",
 	},
 }
 
@@ -943,9 +1048,20 @@ local NAMES = table.freeze({
 	SnowmobileExit = "SnowmobileExit" :: RemoteName,
 	SnowmobileBoard = "SnowmobileBoard" :: RemoteName,
 	SnowmobileSeat = "SnowmobileSeat" :: RemoteName,
+	ChairRide = "ChairRide" :: RemoteName,
 	BagUse = "BagUse" :: RemoteName,
 	BagAssign = "BagAssign" :: RemoteName,
 	ServerAnnounce = "ServerAnnounce" :: RemoteName,
+	ChestResult = "ChestResult" :: RemoteName,
+	ChestState = "ChestState" :: RemoteName,
+	RarityBeam = "RarityBeam" :: RemoteName,
+	BuildKind = "BuildKind" :: RemoteName,
+	ModelAdopt = "ModelAdopt" :: RemoteName,
+	DecorSet = "DecorSet" :: RemoteName,
+	DecorClear = "DecorClear" :: RemoteName,
+	DecorAuto = "DecorAuto" :: RemoteName,
+	DecorAutoPreview = "DecorAutoPreview" :: RemoteName,
+	ModelsState = "ModelsState" :: RemoteName,
 })
 
 for name in NAMES do

@@ -99,6 +99,15 @@ LookRules.FixtureAssets = table.freeze({
 	}),
 }) :: { [string]: { [number]: { string } } }
 
+-- DEC-099 : modèles des remontées par version (kit du télésiège du lot H : gare aval de l'apparence ; LiftService
+-- refait gares, pylônes et sièges ensemble, Config/ChairLift). Version 1 = « _Look1 » (blocs, DEC-077).
+LookRules.LiftAssets = table.freeze({
+	Chair = table.freeze({
+		[2] = table.freeze({ "KitChair/MET_KitChair_StationBottom_A_Look2" }),
+		[3] = table.freeze({ "KitChair/MET_KitChair_StationBottom_A" }),
+	}),
+}) :: { [string]: { [number]: { string } } }
+
 local function looksOf(config: ProgressionConfig?): Refonte.LookConfig
 	return (config or DEFAULT).Looks
 end
@@ -259,7 +268,20 @@ function LookRules.ModelAvailable(target: LookTargetSpec, version: number, hasAs
 	local any = false
 	for _, kind in target.kinds or {} do
 		local spec = Buildings.Specs[kind]
-		if spec ~= nil then
+		local liftPaths = LookRules.LiftAssets[kind]
+		if spec == nil and liftPaths ~= nil then
+			local found = false
+			for _, path in liftPaths[version] or {} do
+				if hasAsset(path) then
+					found = true
+					break
+				end
+			end
+			if not found then
+				return false
+			end
+			any = true
+		elseif spec ~= nil then
 			local byVersion = spec.lookAssets
 			local paths = if byVersion then byVersion[version] else nil
 			if paths == nil then

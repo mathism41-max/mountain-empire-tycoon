@@ -52,6 +52,7 @@ export type MissionId =
 --   Party         : une Fête est en cours                               Skiers : skieurs accueillis à vie
 --   MinSnow / MaxSnow : qualité moyenne de neige (0..100) de la pire / meilleure piste (0 sans piste)
 --   Garage        : garage de la dameuse acheté (bouton « Garage »)
+--   ChairBuilt    : télésiège d'Émile posé sur sa ligne EmileChair (0 / 1 ; mission 2.1, étape 1, Utilities/ChairLine)
 export type FactId =
 	"ChairSections"
 	| "GuideBest"
@@ -68,6 +69,7 @@ export type FactId =
 	| "MinSnow"
 	| "MaxSnow"
 	| "Garage"
+	| "ChairBuilt"
 export type Facts = { [string]: number }
 
 -- Condition sur une grandeur : facts[fact] >= atLeast.
@@ -152,6 +154,7 @@ local FACT_IDS: { string } = table.freeze({
 	"MinSnow",
 	"MaxSnow",
 	"Garage",
+	"ChairBuilt", -- point 6.8 (2026-12-09) : ajouté à la fin
 })
 
 return table.freeze({

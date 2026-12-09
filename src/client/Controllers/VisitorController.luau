@@ -35,6 +35,12 @@
 --   figurants visibles prend l'allure de l'inspecteur : modèle Characters/MET_NPC_Inspector_A recoloré (manteau
 --   #2B3A55, chapeau #1B2A4E, écharpe) s'il est importé ; sinon REPLI : son corps habituel (Art ou blocs) aux couleurs
 --   de l'inspecteur, avec un carnet rouge à la main gauche (couleurs rendues après la visite).
+-- - DEC-099 (routines animées, Utilities/VisitorMotion) : file du télésiège par rangées de 4 sous les places, tournée
+--   vers la ligne ; montée ASSISE sur un siège du télésiège animé (ChairLiftController : siège le plus proche de
+--   l'avancement du visiteur, gardé ensuite, place libre ni joueur ni autre figurant ; jambes à l'équerre), attente à
+--   la ligne avant le passage du siège et à côté de la gare amont après l'arrivée ; descente en virages en S avec
+--   inclinaison ; piétinement dans les files et en terrasse ; gorgée au café. Détail par distance : gestes à moins de
+--   VisitorMotion.GestureStuds de la caméra, figurant rangé au-delà de HideStuds. Sans ligne animée : ancien trajet.
 -- - 2026-12-09 (« la nuit, on traverse encore les PNJ ») : les figurants au sol s'écartent devant chaque dameuse en
 --   route (GroomerController.GetObstacles, GroomerRules.YieldOffset), puis reprennent leur place ; diagnostics
 --   GroomerController.NoteNpc (écartés, entrés dans l'emprise).
@@ -50,6 +56,8 @@ local Types = Shared:WaitForChild("Types")
 local Utilities = Shared:WaitForChild("Utilities")
 local BuildGeometry = require(Utilities:WaitForChild("BuildGeometry"))
 local BuildingModels = require(Utilities:WaitForChild("BuildingModels"))
+local ChairCycle = require(Utilities:WaitForChild("ChairCycle"))
+local ChairLift = require(Config:WaitForChild("ChairLift"))
 local Buildings = require(Config:WaitForChild("Buildings"))
 local Characters = require(Config:WaitForChild("Characters"))
 local CharacterLooks = require(Utilities:WaitForChild("CharacterLooks"))
@@ -60,6 +68,7 @@ local Format = require(Utilities:WaitForChild("Format"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Types:WaitForChild("Network"))
 local VisitorCodec = require(Utilities:WaitForChild("VisitorCodec"))
+local VisitorMotion = require(Utilities:WaitForChild("VisitorMotion"))
 local VisitorRules = require(Utilities:WaitForChild("VisitorRules"))
 local VisitorTypes = require(Types:WaitForChild("Visitor"))
 local AlphaTypes = require(Types:WaitForChild("Alpha"))
@@ -70,6 +79,7 @@ local GroomerRules = require(Utilities:WaitForChild("GroomerRules"))
 
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
+local ChairLiftController = require(script.Parent:WaitForChild("ChairLiftController"))
 local GroomerController = require(script.Parent:WaitForChild("GroomerController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 
@@ -101,6 +111,8 @@ type Geometry = {
 	-- de l'inspecteur utilisable (importé, visiteurs modélisés).
 	guideVisit: boolean,
 	inspectorModel: boolean,
+	-- DEC-099 : propriétaire de la vallée (télésiège animé de SA station, ChairLiftController.FindLine).
+	ownerUserId: number,
 }
 
 -- Jambe d'un modèle de l'Art : soudure à la racine, balancée autour de la hanche (haut de la boîte de la jambe).
@@ -118,6 +130,7 @@ type Body = {
 	gearShown: boolean,
 	legs: { Leg },
 	legAngle: number,
+	legSit: number, -- DEC-099 : jambes tournées vers l'avant (assis sur le télésiège), rad
 	jacket: BasePart?, -- recolorés par visiteur (modèles de l'Art)
 	hat: BasePart?,
 	skis: BasePart?,
@@ -140,6 +153,11 @@ type Figure = {
 	-- 2026-12-09 : écart devant une dameuse (côté gardé tant qu'il s'écarte) ; dans son emprise (diagnostic).
 	yieldSide: number?,
 	inside: boolean,
+	-- DEC-099 : siège k et place 1..4 du télésiège animé tenus par ce figurant pendant la montée du visiteur chairFor.
+	chairSeat: number?,
+	chairPlace: number?,
+	chairFor: number?,
+	hiddenFar: boolean, -- rangé parce que trop loin de la caméra (VisitorMotion.HideStuds)
 }
 
 type Coin = { part: Part, gui: BillboardGui, label: TextLabel, startedAt: number, base: Vector3, active: boolean }
@@ -292,6 +310,7 @@ local function newBlockBody(index: number): Body
 		gearShown = true,
 		legs = {},
 		legAngle = 0,
+		legSit = 0,
 		jacket = nil,
 		hat = nil,
 		skis = nil,
@@ -394,6 +413,7 @@ local function newArtBody(path: string): Body?
 		gearShown = true,
 		legs = legs,
 		legAngle = 0,
+		legSit = 0,
 		jacket = if jacket and jacket:IsA("BasePart") then jacket :: BasePart else nil,
 		hat = if hat and hat:IsA("BasePart") then hat :: BasePart else nil,
 		skis = if skis and skis:IsA("BasePart") then skis :: BasePart else nil,
@@ -439,6 +459,10 @@ local function newFigure(index: number): Figure
 		stride = 0,
 		yieldSide = nil,
 		inside = false,
+		chairSeat = nil,
+		chairPlace = nil,
+		chairFor = nil,
+		hiddenFar = false,
 	}
 end
 
@@ -570,7 +594,7 @@ local function paintFor(body: Body, id: number)
 end
 
 -- Pose le corps : pivot au sol (abaissé de la semelle à pied), skis et bâtons masqués à pied, jambes balancées.
-local function poseBody(body: Body, pivot: CFrame, onSkis: boolean, legAngle: number)
+local function poseBody(body: Body, pivot: CFrame, onSkis: boolean, legAngle: number, sit: number?)
 	local ground = if onSkis then pivot else pivot * CFrame.new(0, -body.sole, 0)
 	body.root.CFrame = ground * body.rootOffset
 	if body.gearShown ~= onSkis then
@@ -579,10 +603,12 @@ local function poseBody(body: Body, pivot: CFrame, onSkis: boolean, legAngle: nu
 			part.Transparency = if onSkis then 0 else 1
 		end
 	end
-	if math.abs(body.legAngle - legAngle) > 0.002 then
+	local sitAngle = sit or 0
+	if math.abs(body.legAngle - legAngle) > 0.002 or math.abs(body.legSit - sitAngle) > 0.002 then
 		body.legAngle = legAngle
+		body.legSit = sitAngle
 		for _, leg in body.legs do
-			leg.weld.C0 = leg.before * CFrame.Angles(legAngle * leg.sign, 0, 0) * leg.after
+			leg.weld.C0 = leg.before * CFrame.Angles(legAngle * leg.sign + sitAngle, 0, 0) * leg.after
 		end
 	end
 end
@@ -704,10 +730,12 @@ local function readGeometry(index: number): Geometry?
 		visitorModels = false,
 		guideVisit = false,
 		inspectorModel = false,
+		ownerUserId = 0,
 	}
 	-- Lot 2 : forfait domaine du propriétaire (attribut répliqué du Player ; affichage seulement).
 	local ownerId = model:GetAttribute(VATTR.OwnerUserId)
 	local owner = if typeof(ownerId) == "number" and ownerId > 0 then Players:GetPlayerByUserId(ownerId) else nil
+	geo.ownerUserId = if typeof(ownerId) == "number" then ownerId else 0
 	local pass = if owner then owner:GetAttribute(ClientContract.PlayerAttributes.LiftPassPrice) else nil
 	if typeof(pass) == "number" and pass >= 0 then
 		geo.passPrice = pass
@@ -1087,6 +1115,112 @@ local function noteInside(figure: Figure, geo: Geometry, position: Vector3, foot
 	figure.inside = inside
 end
 
+-- ===== DEC-099 : routines animées (VisitorMotion ; télésiège animé, ChairLiftController) =====
+
+local PLACE_X = {
+	ChairLift.SeatPlaces[1].X,
+	ChairLift.SeatPlaces[2].X,
+	ChairLift.SeatPlaces[3].X,
+	ChairLift.SeatPlaces[4].X,
+}
+-- Étapes où le visiteur attend debout (piétinement).
+local QUEUE_STAGES: { [number]: boolean } = {
+	[S.LiftQueue] = true,
+	[S.ChairQueue] = true,
+	[S.TicketQueue] = true,
+	[S.RentalQueue] = true,
+	[S.CafeQueue] = true,
+	[S.Renting] = true,
+}
+
+local pathLengths: { [{ Vector2 }]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+local function pathLength(points: { Vector2 }): number
+	local cached = pathLengths[points]
+	if cached then
+		return cached
+	end
+	local total = 0
+	for index = 2, #points do
+		total += (points[index] - points[index - 1]).Magnitude
+	end
+	pathLengths[points] = total
+	return total
+end
+
+local function toLocal(geo: Geometry, world: Vector3): Vector2
+	local relative = geo.origin:PointToObjectSpace(world)
+	return Vector2.new(relative.X, relative.Z)
+end
+
+-- File du télésiège : rangées de 4 derrière la ligne d'embarquement, chaque colonne sous une place du siège.
+local function chairQueueLocal(geo: Geometry, line: ChairLiftController.Line, rank: number, _now: number): Vector2
+	local loop = line.loop
+	local board = ChairCycle.SeatCFrame(loop, loop.boardS, ChairLift.GripDrop)
+	return toLocal(geo, (board * CFrame.new(VisitorMotion.ChairQueueOffset(rank, PLACE_X))).Position)
+end
+
+-- Visiteur en montée : siège k (le plus proche de son avancement, gardé ensuite) et place libre (ni un joueur, ni un
+-- autre figurant). Renvoie le pivot assis, ou le point (plan local) où il attend debout : à sa place sur la ligne
+-- d'embarquement avant le passage du siège, à côté de la gare amont une fois arrivé.
+local function chairPlacement(
+	figure: Figure,
+	visitor: SnapshotVisitor,
+	geo: Geometry,
+	line: ChairLiftController.Line,
+	t: number,
+	serverNow: number
+): (CFrame?, Vector2?)
+	local loop = line.loop
+	if figure.chairFor ~= visitor.id or figure.chairSeat == nil or figure.chairPlace == nil then
+		local seat = ChairCycle.NearestSeat(loop, VisitorMotion.ChairProgressDistance(loop, t), serverNow)
+		local used = ChairLiftController.TakenPlaces(line, seat)
+		for _, other in figures do
+			if other ~= figure and other.chairSeat == seat and other.chairPlace ~= nil then
+				used[other.chairPlace :: number] = true
+			end
+		end
+		local place = VisitorMotion.FreePlace(used)
+		figure.chairSeat = seat
+		figure.chairPlace = if place > 0 then place else 1 + visitor.id % 4
+		figure.chairFor = visitor.id
+	end
+	local seat, place = figure.chairSeat :: number, figure.chairPlace :: number
+	local offset = ChairLift.SeatPlaces[place]
+	local s = ChairCycle.SeatDistance(loop, seat, serverNow)
+	local phase = VisitorMotion.ChairPhase(loop, s)
+	if phase == "Seated" then
+		local seatCFrame = ChairCycle.SeatCFrame(loop, s, ChairLift.GripDrop)
+		return seatCFrame * CFrame.new(offset) * CFrame.new(0, -VisitorMotion.SeatHipDrop, 0), nil
+	end
+	local at = if phase == "Waiting" then loop.boardS else loop.unloadS
+	local stand = ChairCycle.SeatCFrame(loop, at, ChairLift.GripDrop) * CFrame.new(offset)
+	local point = stand.Position
+	if phase == "Arrived" then
+		point += loop.right * ChairLift.UnloadStep
+	end
+	return nil, toLocal(geo, point)
+end
+
+-- Ski : virage en S autour de l'axe de la piste. Renvoie (point, décalage, inclinaison).
+local function carvePoint(geo: Geometry, visitor: SnapshotVisitor, t: number, p: Vector2): (Vector2, number, number)
+	local path = if visitor.stage == S.ChairDescent and #geo.chairSlope >= 2 then geo.chairSlope else geo.slope
+	if #path < 2 then
+		return p, 0, 0
+	end
+	local progress = math.clamp(t, 0, 1)
+	local before = alongPath(path, math.max(0, progress - 0.01))
+	local after = alongPath(path, math.min(1, progress + 0.01))
+	local direction = after - before
+	if direction.Magnitude < 1e-3 then
+		return p, 0, 0
+	end
+	local unit = direction.Unit
+	local total = pathLength(path)
+	local offset, roll = VisitorMotion.Carve(progress * total, total, visitor.id)
+	return p + Vector2.new(-unit.Y, unit.X) * offset, offset, roll
+end
+
 local function update(dt: number)
 	local now = os.clock()
 	updateCoins(now)
@@ -1132,6 +1266,11 @@ local function update(dt: number)
 	local elapsed = now - receivedAt
 	local follow = 1 - math.exp(-FOLLOW_RATE * dt)
 	local footprints = groomerFootprints(geo)
+	-- DEC-099 : télésiège animé de la vallée (nil : pas de télésiège, ou ligne pas encore reçue) et caméra (détail).
+	local chairLine = if geo.chairBottom ~= nil then ChairLiftController.FindLine(geo.ownerUserId) else nil
+	local serverNow = Workspace:GetServerTimeNow()
+	local camera = Workspace.CurrentCamera
+	local cameraPosition = if camera then camera.CFrame.Position else nil
 	for _, visitor in selected do
 		local figure: Figure? = byId[visitor.id] or table.remove(free, 1)
 		if figure == nil then
@@ -1166,8 +1305,58 @@ local function update(dt: number)
 		if visitor.duration > 0 then
 			t = visitor.progress / 255 + elapsed * current.timeScale / visitor.duration
 		end
+		-- DEC-099 : télésiège animé de la vallée (siège du cycle déterministe) : file par rangées de 4 alignées sur les
+		-- places, puis assis sur un siège qui défile ; sans ligne animée, ancien trajet (montée en ligne droite).
+		local seatedPivot: CFrame? = nil
+		local standLocal: Vector2? = nil
+		if visitor.stage == S.Chair and chairLine ~= nil then
+			seatedPivot, standLocal = chairPlacement(figure, visitor, geo, chairLine, t, serverNow)
+		elseif figure.chairFor ~= nil then
+			figure.chairSeat, figure.chairPlace, figure.chairFor = nil, nil, nil
+		end
 		local p, onSkis = localPosition(geo, visitor, t)
-		local seated = visitor.stage == S.Chair and geo.chairBottom ~= nil
+		if standLocal then
+			p = standLocal
+		elseif visitor.stage == S.ChairQueue and chairLine ~= nil then
+			p = chairQueueLocal(geo, chairLine, visitor.progress, serverNow)
+		end
+		-- Détail par distance (VisitorMotion) : gestes en deçà de GestureStuds ; figurant rangé au-delà de HideStuds.
+		-- Distance à plat (aucun rayon de plus) : la hauteur de la caméra compte peu à ces paliers.
+		local flatAt = BuildGeometry.ToWorldFlat(geo.origin, p)
+		local distance = if cameraPosition
+			then Vector2.new(flatAt.X - cameraPosition.X, flatAt.Z - cameraPosition.Z).Magnitude
+			else 0
+		if distance > VisitorMotion.HideStuds then
+			if not figure.hiddenFar then
+				figure.hiddenFar = true
+				body.bubble.Enabled = false
+				body.model.Parent = nil
+			end
+			figure.position = nil
+			continue
+		end
+		figure.hiddenFar = false
+		local gestures = distance <= VisitorMotion.GestureStuds
+		if seatedPivot then
+			-- Assis : le corps suit exactement son siège (aucun lissage, aucun écart devant les dameuses).
+			figure.yieldSide = nil
+			figure.facing = seatedPivot.Rotation
+			showFigure(figure)
+			poseBody(body, seatedPivot, true, 0, if gestures then VisitorMotion.SitAngle else 0)
+			figure.position = seatedPivot.Position
+			figure.inside = false
+			body.bubble.Enabled = false
+			continue
+		end
+		local roll = 0
+		if gestures and (visitor.stage == S.Descent or visitor.stage == S.ChairDescent) then
+			local offset
+			p, offset, roll = carvePoint(geo, visitor, t, p)
+			if offset == 0 then
+				roll = 0
+			end
+		end
+		local seated = visitor.stage == S.Chair and geo.chairBottom ~= nil and chairLine == nil
 		if #footprints > 0 and not seated then
 			p = yieldFrom(figure, p, footprints) -- 2026-12-09 : s'écarte devant une dameuse
 		else
@@ -1191,8 +1380,28 @@ local function update(dt: number)
 		if walking then
 			figure.stride += flatHeading.Magnitude
 		end
+		if visitor.stage == S.ChairQueue and chairLine ~= nil and not walking then
+			figure.facing = CFrame.lookAt(Vector3.zero, chairLine.loop.direction) -- file tournée vers la ligne
+		end
+		-- Gestes (VisitorMotion) : piétinement dans les files et en terrasse, inclinaison dans les virages, gorgée au café.
+		local posed = CFrame.new(position) * figure.facing
+		if gestures and not walking then
+			local stage = visitor.stage
+			if QUEUE_STAGES[stage] or stage == S.Terrace then
+				local yaw, step = VisitorMotion.Sway(os.clock(), visitor.id)
+				posed = CFrame.new(position + figure.facing.RightVector * step)
+					* figure.facing
+					* CFrame.Angles(0, yaw, 0)
+			end
+			if stage == S.Cafe or stage == S.Terrace then
+				posed *= CFrame.Angles(VisitorMotion.Sip(os.clock(), visitor.id), 0, 0)
+			end
+		end
+		if roll ~= 0 then
+			posed *= CFrame.Angles(0, 0, roll)
+		end
 		showFigure(figure)
-		poseBody(body, CFrame.new(position) * figure.facing, onSkis, CharacterLooks.LegAngle(walking, figure.stride))
+		poseBody(body, posed, onSkis, CharacterLooks.LegAngle(walking, figure.stride))
 		figure.position = position
 		noteInside(figure, geo, position, if seated then NO_FOOTPRINTS else footprints)
 		local bubbleText = if visitor.bubble ~= 0 then (Strings.Bubbles :: any)[visitor.bubble] else nil

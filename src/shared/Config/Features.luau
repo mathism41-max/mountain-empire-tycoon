@@ -40,6 +40,20 @@
 --                  barre ne s'affiche pas, aucune touche du sac ne fait rien). À allumer après : Features.Chests (les
 --                  objets du sac viennent des coffres), noms des objets (ui-ux), relecture sécurité du QA, Play.
 
+-- Modèles de station (DEC-098, point 6 du Studio Director ; docs/design/MODELES_STATION.md) :
+--   StationModels : 10 modèles, décors par emplacements (objets de la Collection et bases), « Décorer pour moi »,
+--                  quartiers de renommée (Services/StationModelService ; Remotes BuildKind, ModelAdopt, Decor*).
+--                  Éteint : Remotes refusées "Unavailable", aucun état envoyé, aucun décor ni quartier posé ; les
+--                  champs v21 (md, mu, dk, dr) restent à leurs valeurs. À allumer après : relecture QA (sauvegarde,
+--                  argent), onglets de l'interface (ui-ux), Play (adoption, décor, quartiers, 2 joueurs).
+
+-- Animation (DEC-099, 2026-12-09) :
+--   Companions   : compagnons qui suivent leur joueur (Services/CompanionService : attribut Player Companion ;
+--                  Controllers/CompanionController : copie locale, Idle / Walk / Run selon la vitesse, détail par
+--                  distance). Éteint : aucun attribut, aucun compagnon. Dérogation Studio par joueur : MET_Debug
+--                  « CompanionsOn » (FeatureGate, store _DEV). À allumer après : l'équipement d'un compagnon par le menu
+--                  de la collection (ui-ux), relecture QA, Play à 2 joueurs (compagnon de l'autre joueur visible).
+
 export type FeaturesConfig = {
 	AlphaDomain: boolean,
 	Chests: boolean,
@@ -52,6 +66,8 @@ export type FeaturesConfig = {
 	Wildlife: boolean,
 	Snowmobile: boolean,
 	Bag: boolean,
+	StationModels: boolean,
+	Companions: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
@@ -66,6 +82,8 @@ local Features: FeaturesConfig = table.freeze({
 	Wildlife = true,
 	Snowmobile = false,
 	Bag = false,
+	StationModels = false,
+	Companions = false,
 })
 
 return Features
