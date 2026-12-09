@@ -120,7 +120,7 @@ local Enums = SettingsRules.Enums
 -- ===== Constantes de mise en page (pixels de référence 1280 x 720) =====
 local REF_W, REF_H = 1280, 720
 local PANEL_MAX_W, PANEL_MAX_H = 1120, 660
-local HEADER_H, TABS_H, FOOTER_H, GAP = 52, 54, 60, 10
+local HEADER_H, TABS_H, FOOTER_H, GAP = 66, 48, 60, 10 -- en-tête haut : titre énorme (MENUS_V2 §9)
 local ROW_H = 64
 local ARROW_W = 60
 -- Facteur de « Taille de l'interface » ; Auto dépend de l'appareil actif (télé à 2-3 m, pouce sur mobile).
@@ -1364,11 +1364,10 @@ end
 local function refreshTabs()
 	for index, button in tabButtons do
 		local active = index == currentTab
-		-- Bois (B) : onglet actif en émail à l'encre, les autres en bois foncé au fil crème.
-		button.TextColor3 = if active then K.Ink else K.Stitch
+		-- Onglets en mots sur le bois (Play du 2026-12-10) : pas de boîte ; l'onglet choisi en laiton clair, souligné.
+		button.TextColor3 = if active then K.BrassLight else K.Stitch
 		button.FontFace = CarnetTheme.Fonts.Hand
-		button.BackgroundColor3 = if active then B.Enamel else B.TabWood
-		button.BackgroundTransparency = 0
+		button.BackgroundTransparency = 1
 		local underline = button:FindFirstChild("Underline") :: Frame?
 		if underline then
 			underline.Visible = active
@@ -1722,7 +1721,7 @@ local function build(playerGui: PlayerGui)
 		Text = S.Title,
 		Size = UDim2.new(1, -190, 0, HEADER_H),
 		ZIndex = 2,
-	}, 44) -- titre énorme (MENUS_V2 §9)
+	}, 60) -- titre énorme (MENUS_V2 §9, Play du 2026-12-10)
 	MenuKit.Engrave(title) -- titre crème cerné sur la planche du haut (taille de texte préférée gardée)
 	topClose = MenuKit.CloseButton(
 		box,
@@ -1769,14 +1768,14 @@ local function build(playerGui: PlayerGui)
 			FontFace = Theme.Fonts.Medium,
 			TextColor3 = C.Frost,
 			BackgroundColor3 = C.NightDeep,
-			BackgroundTransparency = 0.6,
-			AutoButtonColor = true,
+			BackgroundTransparency = 1,
+			AutoButtonColor = false,
 			Selectable = false, -- manette : L1 / R1
 			LayoutOrder = index,
 			Size = UDim2.new(1 / tabCount, -6, 1, 0),
 		}, tabsRow) :: TextButton
 		corner(tabButton, 10)
-		make("UITextSizeConstraint", { MaxTextSize = 22, MinTextSize = 14 }, tabButton)
+		make("UITextSizeConstraint", { MaxTextSize = 24, MinTextSize = 14 }, tabButton)
 		make("UIPadding", {
 			PaddingLeft = UDim.new(0, 6),
 			PaddingRight = UDim.new(0, 6),
@@ -1785,11 +1784,11 @@ local function build(playerGui: PlayerGui)
 		}, tabButton)
 		make("Frame", {
 			Name = "Underline",
-			BackgroundColor3 = C.Lantern,
+			BackgroundColor3 = K.BrassLight,
 			BorderSizePixel = 0,
 			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, 10),
-			Size = UDim2.new(1, 0, 0, 4),
+			Position = UDim2.new(0.5, 0, 1, 8),
+			Size = UDim2.new(0.8, 0, 0, 3),
 			Visible = false,
 		}, tabButton)
 		tabButton.Activated:Connect(function()
