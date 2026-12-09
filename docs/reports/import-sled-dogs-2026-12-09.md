@@ -1,6 +1,6 @@
 # Import — Chiens de traîneau du Refuge de la forêt — 2026-12-09
 
-Statut : **généré, exporté, FBX relu dans Blender** (exécuté localement). **Rien n'est importé dans Studio**, pas vérifié en jeu.
+Statut : **importé dans Studio** le 2026-12-09 (MET_Sandbox, version 358, voir « Résultat de l'import » en fin de fiche) ; pas vérifié en jeu. Préparation : généré, exporté, FBX relu dans Blender.
 
 Chiens de traîneau du **Refuge de la forêt** (morceau 6, chenil : repères `Dog_1` à `Dog_8`). Modélisés par l'Art (aucune ressource extérieure) : un chien nordique stylisé (façon husky, aucune race ni marque copiée), 3 poses statiques. Niches, gamelles, ligne d'attache, botte de paille, tonneau et traîneau sont **déjà dans le chenil** (`MET_Refuge_06_Kennel`) : rien à ajouter.
 Méthode : corps fondu (metaball) réduit par un Decimate symétrique, robe en 2 MeshParts recolorables, collier et harnais en coques qui épousent le corps (`tools/blender/dog_kit.py`).
@@ -168,3 +168,26 @@ Les 3 poses sont **statiques** (aucun os). Pour le chenil, c'est suffisant (chie
 - Pas d'animation (voir « Animation »).
 - Ombrage continu entre `DogCoat` et `DogLight` grâce aux normales personnalisées (présentes dans les FBX relus par Blender) ; leur prise en compte par l'importeur de Roblox n'est **pas vérifiée** : sinon, fine arête d'ombrage à la frontière des couleurs (à regarder sur les captures d'import).
 - 8 chiens × ≈ 800 triangles ≈ 6 400 triangles pour le chenil complet : le code peut n'en poser que 4 hors de la vue proche.
+
+## Résultat de l'import (Studio Director, 2026-12-09, après accord du créateur du 2026-12-09 09:51 UTC, « 1. Oui », pour les chiens et les objets Épiques)
+
+### Envoi Open Cloud
+Statut : **3 envoyés, 3 approuvés par la modération** (Open Cloud `POST /assets/v1/assets`, type Model, créateur 12118595570, un seul envoi par FBX). Aucune image pour ce lot. Aucun refus, aucun renvoi. Aucune clé API dans un fichier ni dans un log (jeton temporaire de Studio).
+
+| Modèle | Asset ID |
+|---|---|
+| `MET_Animal_SledDog_Lying` | 110402011520511 |
+| `MET_Animal_SledDog_Sitting` | 72465777080853 |
+| `MET_Animal_SledDog_Standing` | 126451627395739 |
+
+`tools/blender/finish_sled_dogs_studio.luau` non modifié (aucun ID à coller).
+
+### Dans Studio
+Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en version 358). **Pas vérifié en jeu** (pas de Play) : pose aux repères et robes = code (Lead).
+- Dossier `ReplicatedStorage.MET_Assets.Animals` **créé** (il n'existait pas) ; les 3 modèles y sont rangés. `FinishImport` : **3 tailles exactes au centième** (1,65 × 1,88 × 3,34 ; 1,74 × 2,87 × 2,46 ; 0,89 × 2,59 × 3,59), facteur 3,5663 à 3,5748, **MeshParts conformes pour les 3** (5, 5, 7), aucun quart de tour, aucune MeshPart sans clé, rotation d'insertion 0. Lien de package : aucun.
+- Finition (`finish_sled_dogs_studio.luau`, sur les 3) : sortie `[MET] chiens de traîneau du Refuge : 3 modèle(s) finis`, une ligne `[MET] <nom>` par modèle ; total **0 SurfaceAppearance** (aucune clé texturée), **3 Parts de collision** (`Body`), **4 repères** (`Head` × 3, `Tug`), **2 pièces cachées** (harnais du chien debout). Aucun avertissement. Aucune MeshPart ne collisionne. Couleurs et matières relues par clé : conformes à la fiche (`DogCoat` Fabric #5A6068, `DogLight` Fabric #EEE9E0, `DogNose` SmoothPlastic #1E1B1A, `Fabric` #C8282E, `Harness_Brass` Metal #B08D57).
+- Contrôle visuel : `docs/reports/import-sled-dogs-studio-2026-12-09.jpg` (copie du chenil `MET_Refuge_06_Kennel` sur un sol de neige temporaire, 8 chiens posés **aux positions du tableau « Disposition au chenil » de cette fiche**, pas aux repères du chenil dans Studio, voir ci-dessous). Chiens debout sur leurs pattes, tête vers −Z ou vers les portes, rien à l'envers ; chien debout avec harnais affiché sur une autre copie : harnais bien posé. Pas d'arête d'ombrage visible à la frontière robe / masque à cette distance. Copies et sol supprimés après. Une seule série de captures (qualité d'édition par défaut, pas de paire haute/basse).
+- Mode d'insertion et de finition : comme les chalets 2 et 3 (`InsertService:LoadAsset` dans `MET_ImportStaging`, `FinishImport` tel quel, script de finition exécuté sur la sélection des 3 modèles, mêmes tables et même boucle que le fichier).
+- Aucun objet existant supprimé, renommé ni remplacé ; `MET_ImportStaging` vide ; pas de Play, pas de publication, aucun DataStore touché.
+- **Écart signalé, non corrigé (hors accord)** : dans Studio, `MET_Refuge_06_Kennel.Markers` a encore les **anciens** repères `Dog_1` à `Dog_8` (import de la version 355 : `Dog_1` (31 ; 0 ; 23) … `Dog_8` (30,5 ; 0 ; −3), tous tournés vers −X), pas ceux de la fiche du refuge régénérée (`Dog_5` à `Dog_8` tournés vers −Z, positions décalées). Le chenil n'a pas à être renvoyé (les repères sont posés par la finition, pas par le FBX) : il suffit de déplacer ces 8 Attachments dans Studio (valeurs de `finish_refuge_foret_studio.luau`), petite modification à faire sur accord du créateur.
+- Pas fait : déplacement des repères `Dog_*` du chenil (ci-dessus), code de pose et robes (Lead), animation de course (décision du Studio Director).

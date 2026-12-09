@@ -1,6 +1,6 @@
 # Import — Catalogue : objets Épiques — 2026-12-09
 
-Statut : **généré, exporté, FBX relu dans Blender** (exécuté localement). **Rien n'est importé dans Studio**, pas vérifié en jeu.
+Statut : **importé dans Studio** le 2026-12-09 (MET_Sandbox, version 358, voir « Résultat de l'import » en fin de fiche) ; pas vérifié en jeu. Préparation : généré, exporté, FBX relu dans Blender.
 
 Suite du catalogue (agent Art permanent, DEC-088) : les **9 objets Épiques** de la proposition `docs/reports/art-catalogue-cosmetiques-2026-12-09.md` (ids non gelés). Épique = **fer forgé et sculpture** (§47.3) : 6 nouveaux modèles (1 objet complet, 4 habillages posés sur leur base, 1 accessoire), 3 images, 1 vêtement en attente du gabarit officiel.
 Planches : `catalog_epic_sheet.png` (chaque pièce seule, silhouette d'avatar de 5 studs), `catalog_epic_contexte.png` (transat de base et Épique côte à côte, habillages posés sur les cafés L1 et L2, le garage v3 en bois brûlé, les 4 panneaux de piste, la chapka sur une tête R15, les skis carbone) et `catalog_epic_particules.png` (les 2 images de particules sur fond de nuit).
@@ -228,3 +228,35 @@ Réglages proposés (Lead ; **mêmes taux et durées que l'effet gratuit**, budg
 - Garage : la teinte « bois brûlé » #4A3B33 n'est qu'un rendu Blender (multiplication) : à vérifier dans Studio sur la `SurfaceAppearance` `wood_plank_wall`.
 - Version 1 des bâtiments (blocs) : pas d'habillage (le style s'applique à partir de la version 2).
 - `CoatPisteur` : non produit (voir « Vêtement »).
+
+## Résultat de l'import (Studio Director, 2026-12-09, après accord du créateur du 2026-12-09 09:51 UTC, « 1. Oui », pour les chiens et les objets Épiques)
+
+### Envoi Open Cloud
+Statut : **9 envoyés, 9 approuvés par la modération** (Open Cloud `POST /assets/v1/assets`, créateur 12118595570, un seul envoi par fichier) : 6 modèles (type Model) et 3 images (type **Image**). Aucun refus, aucun renvoi. Aucune clé API dans un fichier ni dans un log (jeton temporaire de Studio).
+
+| Modèle | Asset ID |
+|---|---|
+| `MET_Decor_Deckchair_Plaid` | 84281754207611 |
+| `MET_Facade_CafeAlpine_L1` | 106736220752877 |
+| `MET_Facade_CafeAlpine_L2` | 110271631287198 |
+| `MET_Facade_GroomerHangar` | 87085613638947 |
+| `MET_Acc_HatFur` | 133163495781639 |
+| `MET_Sign_PisteIron_Frame` | 137740854243304 |
+
+| Image | Asset ID |
+|---|---|
+| `assets/textures/skis/MET_SkiTop_Carbon.png` | 78605661098550 |
+| `assets/textures/fx/MET_FX_PaperLantern.png` | 117078165528225 |
+| `assets/textures/fx/MET_FX_GoldDust.png` | 100869698261852 |
+
+- `MET_Facade_GroomerHangar` : modèle **approuvé**, mais le filtre de texte de Roblox a remplacé son nom affiché et sa description par des « ### » (texte anglais « … groomer garage overlay »). Sans effet sur le modèle ni sur son ID ; le nom peut être corrigé par le créateur dans le Creator Dashboard s'il le souhaite. Aucun renvoi.
+- Les 3 IDs d'image ne sont posés nulle part (la finition n'en utilise aucun) : à reporter par le Lead dans la config des apparences de skis (`SkisCarbon`) et des effets `PartyLanterns`, `TrailGoldDust`. `tools/blender/finish_catalog_epic_studio.luau` non modifié.
+
+### Dans Studio
+Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en version 358). **Pas vérifié en jeu** (pas de Play) : pose par le code (Lead).
+- Les 6 modèles sont rangés dans `ReplicatedStorage.MET_Assets.Catalog` (dossier existant, 4 → 10). `FinishImport` : tailles mesurées 2,32 × 2,88 × 4,24 ; 21,71 × 16,51 × 14,32 ; 24,71 × 15,85 × 15,94 ; 20,00 × 20,00 × 28,01 ; 1,73 × 1,23 × 1,70 ; 2,93 × 6,88 × 0,88 (écart maximal 0,01 stud, soit 0,6 % sur la chapka ; tous dans les ± 2 %), facteur 3,5691 à 3,5834, **MeshParts conformes pour les 6** (24 au total), aucun quart de tour, aucune MeshPart sans clé, rotation d'insertion 0. Lien de package : aucun.
+- Finition (`finish_catalog_epic_studio.luau`, sur les 6) : sortie `[MET] catalogue, objets Épiques : 6 modèle(s) finis` ; total **4 SurfaceAppearance** (`WoodLight` du transat et des 2 cafés, `WoodDark` du garage), **2 Parts de collision** (`DoorL`, `DoorR` du garage), **1 repère** (`HatAttachment`), 0 pièce cachée ; attributs `OverlayOf` (4 habillages) et `WoodTint` = "4A3B33" (garage) posés. Aucun avertissement. Aucune MeshPart ne collisionne. Couleurs et matières relues par clé : conformes à la fiche.
+- Contrôle visuel : `docs/reports/import-catalog-epic-studio-2026-12-09.jpg` (copies sur un sol de neige temporaire, caméra côté −Z ; de droite à gauche à l'écran : garage `GroomerGarage_A` + habillage (portes à chevrons ouvertes contre les côtés, lanternes), panneau vert + cadre de fer, cadre seul, transat de base, transat au plaid (dossier vers +Z comme la base), chapka, 2 chiens debout) et `docs/reports/import-catalog-epic-studio-cafe-2026-12-09.jpg` (pignon latéral du café L2 avec son habillage : enduit, ferme apparente, rives découpées, épi). Habillages bien calés sur leur base (même pivot), rien à l'envers. Copies et sol supprimés après. Une seule série de captures (qualité d'édition par défaut, pas de paire haute/basse). Teinte « bois brûlé » (`WoodTint`) non testée : aucun code de style ne l'applique encore.
+- Mode d'insertion et de finition : comme les chalets 2 et 3 (`InsertService:LoadAsset` dans `MET_ImportStaging`, `FinishImport` tel quel, script de finition exécuté sur la sélection des 6 modèles, mêmes tables et même boucle que le fichier).
+- Aucun objet existant supprimé, renommé ni remplacé ; `MET_ImportStaging` vide ; pas de Play, pas de publication, aucun DataStore touché.
+- Pas fait : `CoatPisteur` (gabarit officiel à fournir) ; `Handle` et soudures de la chapka en Accessory (code ou Studio Director plus tard) ; IDs du catalogue dans `Config/EconomyShop` et des images dans la config (Lead).
