@@ -59,8 +59,10 @@ TREE_OPEN_LEVEL = 3           # l'arbre s'ouvre au niveau 3 (≈ 4 min), une bra
 #    Chaîne de 14 nœuds (étages I : 1-6, II : 7-11, III : 12-14) + 2 signatures (SA après le 6e, SB après le 14e).
 # ---------------------------------------------------------------------------
 BRANCHES = ["ACC", "REM", "PIS", "SER", "EQU", "EVE", "REP"]
-SIG_A_LEVEL = {"ACC": 15, "REM": 20, "PIS": 25, "SER": 30, "EQU": 35, "EVE": 40, "REP": 45, "VIL": 50}
-SIG_B_LEVEL = {"ACC": 60, "REM": 70, "PIS": 80, "SER": 90, "EQU": 100, "EVE": 110, "REP": 120, "VIL": 130}
+# Arbre v2 (DEC-074, validé DEC-080, ARBRE_COMPETENCES_XP.md §3.7), 2026-12-09.
+# v1 (DEC-046) : A 15/20/25/30/35/40/45/50 ; B 60/70/80/90/100/110/120/130.
+SIG_A_LEVEL = {"ACC": 10, "REM": 14, "PIS": 16, "SER": 14, "EQU": 18, "EVE": 22, "REP": 26, "VIL": 50}
+SIG_B_LEVEL = {"ACC": 40, "REM": 50, "PIS": 50, "SER": 70, "EQU": 60, "EVE": 60, "REP": 70, "VIL": 130}
 STAGE_LEVEL = {1: 1, 2: 10, 3: 30}
 # Ouverture des branches : Accueil au niveau 3, puis une nouvelle branche par palier de niveau (3 visibles vers 10 min, comme la maquette).
 BRANCH_OPEN = {"ACC": 3, "REM": 5, "SER": 7, "PIS": 10, "EQU": 13, "EVE": 16, "REP": 20, "VIL": 1}
@@ -493,7 +495,8 @@ def daily_checks():
 
 
 EMPLOYEES = {  # poste : embauche €, base/min, Rapidité (base €, ×), Amabilité (base €, ×), Renfort (prix)
-    "Guichet des forfaits": dict(hire=30, base=7.5, rap=(80, 1.4), ama=(40, 1.5), ren=[60, 150, 240]),
+    # Guichet : base 7,5 -> 15 clients/min le 2026-12-08 (test PS5, commit a3084b0 ; Rapidité +25 %/pastille en Config).
+    "Guichet des forfaits": dict(hire=30, base=15.0, rap=(80, 1.4), ama=(40, 1.5), ren=[60, 150, 240]),
     "Location": dict(hire=60, base=6.0, rap=(90, 1.4), ama=(50, 1.5), ren=[120, 240, 400]),
     "Buvette": dict(hire=45, base=6.0, rap=(70, 1.4), ama=(40, 1.5), ren=[100, 200, 350]),
 }
