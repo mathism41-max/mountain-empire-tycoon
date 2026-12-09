@@ -52,6 +52,7 @@ local V1Save = require(Shared.Utilities.V1Save)
 
 local BoostService = require(script.Parent.BoostService)
 local ConstructionService = require(script.Parent.ConstructionService)
+local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local V1Service = require(script.Parent.V1Service)
 
@@ -246,6 +247,7 @@ local function giveChocolate(player: Player): (boolean, number?)
 	if not V1Service.ClaimChocolate(player, today) then
 		return false, nil
 	end
+	PlayEvents.Emit(player, "CabinChocolate") -- lot G1 : chocolat d'Émile du jour (QUETES_V2 QJ08, QH05)
 	local seconds = EconomyAlpha.V1.Treehouse.ChocolateBoostSeconds or 300
 	local endsAt = BoostService.GrantFree(player, "Speed", seconds)
 	if endsAt == nil then

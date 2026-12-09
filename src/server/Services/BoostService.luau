@@ -40,6 +40,7 @@ local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 local RushRules = require(Shared.Utilities.RushRules)
 
 local MovementService = require(script.Parent.MovementService)
+local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 local ValleyService = require(script.Parent.ValleyService)
@@ -206,6 +207,7 @@ local function onRushActivate(player: Player)
 	if ok and state then
 		rushStates[player] = state
 		publishRush(player)
+		PlayEvents.Emit(player, "RushStarted") -- lot G1 (QUETES_V2 QJ07)
 	end
 	reply(ok, refusal, endsAt)
 end
@@ -228,6 +230,9 @@ local function onBoostActivate(player: Player, kindArg: unknown)
 	local ok, refusal, out, endsAt = BoostRules.Activate(boosts, kind, os.time(), ProgressService.GetTreeTotals(player))
 	if ok and out then
 		store(player, data, out)
+		if kind == "Party" then
+			PlayEvents.Emit(player, "PartyStarted") -- lot G1 (QUETES_V2 QH06)
+		end
 	end
 	Net.FireClient(
 		Network.Names.ActionResult,

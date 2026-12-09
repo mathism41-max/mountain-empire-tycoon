@@ -303,7 +303,7 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test("sauvegarde v15 : vn = 0 par migration, garde, assainissement, aller-retour, pire cas", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 15)
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 16)
 		Equal(PlayerData.Default(NOW).vn, 0)
 		local original = PlayerData.Default(NOW - 100)
 		original.vg = FULL
@@ -311,11 +311,12 @@ return function(test: TestKit.TestFn)
 		local record = PlayerData.Encode(original) :: any
 		record.schemaVersion = 14
 		record.vn = nil
+		record.chestPity, record.shop, record.quests, record.races, record.legends = nil, nil, nil, nil, nil -- champs v16 (lot G1, DEC-089)
 		local data, err, _, corrections, from = PlayerData.Migrate(PlayerData.DeepCopy(record), NOW)
 		Nil(err)
 		assert(data, "profil attendu")
 		Equal(from, 14)
-		Equal(data.schemaVersion, 15)
+		Equal(data.schemaVersion, 16)
 		Equal(data.vn, 0, "aucun niveau rétroactif")
 		Equal(data.vg, FULL)
 		Equal(data.vl, 63)

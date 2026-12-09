@@ -84,6 +84,7 @@ local World = require(Shared.Config.World)
 local BeautyService = require(script.Parent.BeautyService)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
+local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 local ValleyService = require(script.Parent.ValleyService)
@@ -1061,6 +1062,9 @@ local function buy(
 		lockedUntil[player] = os.clock() + Village.CinematicLockSeconds
 	end
 	fireProgress(player, { kind = "VillagePlate", count = count, plate = spec.id })
+	-- Lot G1 : plaque du village et étape d'un grand bâtiment (QUETES_V2 QJ22, QH13).
+	PlayEvents.Emit(player, "VillagePadBought")
+	PlayEvents.Emit(player, "BigStepBought")
 	fireProgress(player, { kind = "PadsChanged" })
 	print(
 		`[Village] {player.UserId} : plaque {plateIndex} {spec.id} ({price} c), {count} / {VillageRules.PlateCount}, site {site}`
@@ -1130,6 +1134,7 @@ local function buyLot(player: Player, n: number, skipReach: boolean?): (boolean,
 	end
 	local count = VillageRules.LotsOwned(data.vl)
 	fireProgress(player, { kind = "VillageLot", count = count, plate = lotSpec.id })
+	PlayEvents.Emit(player, "VillagePadBought") -- lot G1 : lotissement = plaque du village (QUETES_V2 QJ22)
 	fireProgress(player, { kind = "PadsChanged" })
 	print(`[Village] {player.UserId} : lotissement {lotSpec.id} ({price} c), {count} / {VillageRules.LotCount}`)
 	return true, nil, price, xp
@@ -1213,6 +1218,9 @@ local function buyLevel(player: Player, index: number, skipReach: boolean?): (bo
 	})
 	fireProgress(player, { kind = "PadsChanged" })
 	print(`[Village] {player.UserId} : niveau {spec.id} ({price} c), {count} / {VillageLevelRules.Count}`)
+	-- Lot G1 : plaque de niveau d'un commerce du village (QUETES_V2 QJ22, QH13).
+	PlayEvents.Emit(player, "VillagePadBought")
+	PlayEvents.Emit(player, "BigStepBought")
 	return true, nil, price, xp
 end
 

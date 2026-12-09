@@ -273,6 +273,10 @@ export type XpSource =
 	| "Star" -- étoile (meilleur palier) : 50 %
 	| "Mission" -- mission de l'histoire : 30 %
 	| "Chapter" -- fin de chapitre : 50 % (+1 ❄ en plus, PointsBonus)
+	-- Lot G1 (DEC-089, ECONOMIE_BOUTIQUE_V2 §4.1) : quête récupérée. Part VARIABLE selon la cadence et la difficulté
+	-- (Config/EconomyShop.Quests.Rewards[...].xpShare : 0,10 à 0,80) : QuestService appelle XpRules.PercentXp ; aucune
+	-- entrée dans Xp.Pct (SourceXp("Quest") = 0).
+	| "Quest"
 
 -- Records anti-abus (« construire puis démolir ne rapporte rien », ARBRE §1.3). Un compteur ne paie que quand il
 -- dépasse son plus haut historique ; démolir ne retire rien, reconstruire ne redonne rien. Clés :
@@ -560,6 +564,13 @@ export type ProgressEventKind =
 	-- DEC-087 (Types/Beauty, Types/VillageLevels ; affichage seulement, l'état durable est dans les attributs) :
 	| "BeautyTier" -- place, count = nouveau palier 1..4, points = clients en plus sur 100 : bannière « Buvette Superbe ! »
 	| "VillageLevel" -- plate = identifiant (EconomyVillage.Levels), count = plaques de niveau 1..12, level = niveau fini ou nil
+	-- Lot G1 (DEC-089 ; contrats : envoyés par les services des lots G3 à G7 seulement quand leur drapeau s'allume) :
+	| "QuestDone" -- quest = identifiant, count = 1..6 (indice) : « Quête finie : … » (bulle de Léa ou Marcel, son)
+	| "QuestsDrawn" -- nouvelles quêtes tirées (jour ou semaine) : le détail est dans l'attribut Quests
+	| "LegendArrived" -- legend = "V01".."V15" : « {Nom} est arrivé·e dans ta station ! » (étoile dorée)
+	| "LegendLeft" -- legend, count = 1 si la demande est exaucée (tampon doré), 0 sinon (« une autre fois »)
+	| "RaceStarted" -- track : départ détecté par le serveur au portique (chrono : attribut RaceStartedAt)
+	| "RaceGate" -- track, count = portes passées, points = portes manquées jusqu'ici
 
 export type ProgressEvent = {
 	kind: ProgressEventKind,
@@ -577,6 +588,9 @@ export type ProgressEvent = {
 	vehicle: GroupVehicle?, -- "Group" (v2) : véhicule qui amène le groupe (toast « Un car arrive ! », objet visible)
 	key: string?, -- "GroomerLesson" : clé de texte de la réplique (UI/Strings, ui-ux)
 	place: string?, -- "BeautyTier" (DEC-087) : lieu ("Base", "Rental", "Cafe", "Village")
+	quest: string?, -- "QuestDone" (lot G1) : identifiant de quête (Config/Quests)
+	legend: string?, -- "LegendArrived" / "LegendLeft" (lot G1) : identifiant du visiteur (Config/Legends)
+	track: string?, -- "RaceStarted" / "RaceGate" (lot G1) : identifiant de la piste (Config/Races)
 }
 
 local STAFF_POSTS: { [string]: boolean } = table.freeze({ Tickets = true, Rental = true, Bar = true })

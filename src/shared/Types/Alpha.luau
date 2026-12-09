@@ -11,6 +11,8 @@
 -- - Lot 1 : ces champs existent dans la sauvegarde avec leurs valeurs par défaut ; AUCUN service ne les modifie
 --   encore (propriétaires prévus indiqués pour chaque champ, à confirmer lot par lot).
 
+local Rarities = require(script.Parent.Parent.Config.Rarities)
+
 -- ===== Domaine agrandi (bloc A1, A2 ; lots 2 et 3) =====
 
 -- Remontée de l'alpha : télésiège 4 places (1 par vallée). Le téléski reste "TBar" (Types/Station.LiftKind).
@@ -133,8 +135,11 @@ export type ChaletData = {
 
 -- ===== Collection : coffres, éclats, variantes (bloc B4 ; lot 6) =====
 
--- Rareté d'un objet de collection (chances 70 / 22 / 7 / 1 %, Config/EconomyAlpha.Chests).
-export type CosmeticRarity = "Common" | "Rare" | "Epic" | "Legendary"
+-- Rareté d'un objet de collection : IDENTIFIANT d'une entrée de Config/Rarities.List (seule source de la liste, de
+-- l'ordre de rang, du nom affiché et du style ; DEC-089, DEC-090). Aucun type ne fige leur nombre : passer de 8 à 7
+-- raretés ne touche ni aux types ni au codec (la sauvegarde ne contient jamais une rareté). Alpha (DEC-029) : 4 raretés
+-- de Config/EconomyAlpha.Chests (remplacé par Config/EconomyShop).
+export type CosmeticRarity = string
 
 -- Variante appliquée à un objet de la station (identifiant d'objet de Station ; une variante a exactement l'effet et
 -- le plafond de l'objet gratuit). Liste et non table indexée par nombre (le DataStore refuse les clés numériques
@@ -237,6 +242,12 @@ export type NoticeKind =
 	| "CollabRequest" -- un propriétaire propose de collaborer (fromUserId)
 	| "CollabChanged" -- accord accepté, refusé ou terminé (fromUserId, accepted)
 	| "Teleport" -- « Jouer seul » / retour public : étape ou échec (reason)
+	-- Lot G1 (DEC-089, contrats ; aucun service ne les envoie tant que leur drapeau Config/Features est éteint) :
+	| "ChestBought" -- coffre acheté en euros du jeu et ouvert dans le même pas (chest, item, rarity, duplicate, shards,
+	--               cents = prix débité, pity = vrai si la garantie a joué)
+	| "AlbumPage" -- page d'album récupérée (page, chests = coffres en stock donnés, shards ; jamais d'argent)
+	| "QuestsCollected" -- quêtes finies récupérées automatiquement au changement de jour / semaine (count, cents, chests)
+	| "RaceResult" -- fin de descente chronométrée (Types/Race.RaceResult : track, ms, medal, best, cents, reason)
 
 export type Notice = {
 	kind: NoticeKind,
@@ -260,6 +271,13 @@ export type Notice = {
 	fromUserId: number?,
 	accepted: boolean?,
 	reason: string?,
+	-- Lot G1 (DEC-089) : coffres achetés, album, quêtes, courses.
+	chest: string?, -- "ChestBought" : Types/Chest.ChestKind
+	pity: boolean?, -- "ChestBought" / "ChestOpened" : la garantie (pity) a choisi la rareté
+	page: number?, -- "AlbumPage" : indice de page (Config/EconomyShop.Album)
+	track: string?, -- "RaceResult" : identifiant de la piste (Config/Races)
+	ms: number?, -- "RaceResult" : temps final en millisecondes (pénalités comprises)
+	medal: number?, -- "RaceResult" : médaille 0..3 (Types/Race.MedalList)
 }
 
 -- ===== Données v8 regroupées (forme en mémoire, champs de PlayerData) =====
@@ -319,8 +337,15 @@ local STAFF_ROLES: { [string]: boolean } = table.freeze({ SnowGroomer = true, Wa
 local STAFF_ROLE_LIST: { StaffRole } = table.freeze({ "SnowGroomer", "Waiter", "Cashier" } :: { StaffRole })
 local DOMAIN_ITEMS: { [string]: boolean } = table.freeze({ NightLights = true })
 local SPAWN_CHOICES: { [string]: boolean } = table.freeze({ Base = true, Chalet = true, Summit = true })
-local RARITIES: { [string]: boolean } = table.freeze({ Common = true, Rare = true, Epic = true, Legendary = true })
-local RARITY_LIST: { CosmeticRarity } = table.freeze({ "Common", "Rare", "Epic", "Legendary" } :: { CosmeticRarity })
+-- Raretés dérivées de Config/Rarities (ordre de RANG : index 1 = la plus courante).
+local RARITY_LIST: { CosmeticRarity } = {}
+local RARITIES: { [string]: boolean } = {}
+for _, spec in Rarities.List do
+	table.insert(RARITY_LIST, spec.id)
+	RARITIES[spec.id] = true
+end
+table.freeze(RARITY_LIST)
+table.freeze(RARITIES)
 local ALPHA_LIFT_KINDS: { [string]: boolean } = table.freeze({ Chair = true })
 local ALPHA_BUILDING_KINDS: { [string]: boolean } = table.freeze({ School = true, AltitudeBar = true, Hotel = true })
 -- Champs ajoutés par le schéma v8 (garde contre la re-migration : PlayerData.migrateV7ToV8).

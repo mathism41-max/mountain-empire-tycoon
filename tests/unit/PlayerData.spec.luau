@@ -41,8 +41,8 @@ return function(test: TestKit.TestFn)
 		"profil par défaut v8 (centimes, aucun objectif, solde de départ à verser, réputation de départ)",
 		function()
 			local data = PlayerData.Default(NOW)
-			Equal(PlayerData.CURRENT_SCHEMA_VERSION, 15)
-			Equal(data.schemaVersion, 15)
+			Equal(PlayerData.CURRENT_SCHEMA_VERSION, 16)
+			Equal(data.schemaVersion, 16)
 			Nil(next(data.cinematicsSeen), "aucune cinématique vue : arrivée longue au premier lancement")
 			Equal(data.reputation, Economy.Reputation.Start)
 			Equal(data.stars, 0)
@@ -83,7 +83,7 @@ return function(test: TestKit.TestFn)
 		Equal(
 			data.schemaVersion,
 			15,
-			"v1 -> v2 -> v3 -> v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v10 -> v11 -> v12 -> v13 -> v14 -> v15"
+			"v1 -> v2 -> v3 -> v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v10 -> v11 -> v12 -> v13 -> v14 -> v15 -> v16"
 		)
 		Equal(data.reputation, Economy.Reputation.Start)
 		Equal(data.stars, 0)
@@ -437,7 +437,7 @@ return function(test: TestKit.TestFn)
 		Equal(
 			data.schemaVersion,
 			15,
-			"v2 -> v3 -> v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v10 -> v11 -> v12 -> v13 -> v14 -> v15"
+			"v2 -> v3 -> v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v10 -> v11 -> v12 -> v13 -> v14 -> v15 -> v16"
 		)
 		Equal(data.reputation, Economy.Reputation.Start)
 		Equal(data.stars, 0)

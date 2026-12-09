@@ -36,6 +36,12 @@
 --   EconomyService.IssueDailyGiftPayer(): (Player, number) -> boolean  -- une seule fois (DailyGiftService, refonte B2)
 --   EconomyService.IssueOfflinePayer(): (Player, number) -> boolean    -- une seule fois (OfflineService, lot V1-1)
 --   EconomyService.IssueGuidePayer(): (Player, number) -> boolean      -- une seule fois (GuideService, lot V1-G)
+--   Lot G1 (DEC-089 ; contrats seulement : aucun service ne les demande tant que leur drapeau est éteint) :
+--   EconomyService.IssueQuestPayer(): (Player, number) -> boolean      -- une seule fois (QuestService, lot G5)
+--   EconomyService.IssueVipPayer(): (Player, number) -> boolean        -- une seule fois (LegendService)
+--   EconomyService.IssueRacePayer(): (Player, number) -> boolean       -- une seule fois (RaceService, lot G7)
+--   EconomyService.IssuePurchaseRefundPayer(owner: "Chest" | "Shop"): (Player, number) -> boolean
+--                                                                      -- une seule fois PAR propriétaire (G3, G4)
 --   EconomyService.TryDebit(player, cents, reason: DebitReason): boolean
 --   EconomyService.GetAnomalies(): { [string]: number }
 --   EconomyService.SetEarnRateThreshold(player, cents)   -- VisitorService : seuil earnRate du joueur (§4 ter)
@@ -180,6 +186,9 @@ local function credit(player: Player, cents: number, reason: CreditReason, expec
 		and reason ~= "Offline"
 		and reason ~= "Objective"
 		and reason ~= "Guide"
+		and reason ~= "Quest"
+		and reason ~= "Vip"
+		and reason ~= "Race"
 	then
 		recordAnomaly(
 			profile.UserId,
@@ -192,7 +201,8 @@ local function credit(player: Player, cents: number, reason: CreditReason, expec
 		data.stats.totalEarned += cents
 		-- V1-G : la prime du Guide (bornée par la Config, une fois par niveau) n'alimente pas la garde « gains par
 		-- minute » : 4 500 € d'un coup n'est pas un signe d'abus.
-		if reason ~= "Guide" and expected ~= true then
+		-- Lot G1 : primes de quête, de visiteur légendaire et de médaille aussi (montants bornés par la Config).
+		if reason ~= "Guide" and reason ~= "Quest" and reason ~= "Vip" and reason ~= "Race" and expected ~= true then
 			trackEarnRate(player, cents)
 		end
 	end
@@ -289,6 +299,63 @@ function EconomyService.IssueHotelPayer(): (Player, number) -> boolean
 	hotelPayerIssued = true
 	return function(player: Player, cents: number): boolean
 		return credit(player, cents, "Customer", true)
+	end
+end
+
+-- ===== Lot G1 (DEC-089, PLAN_INTEGRATION_V2 §3 à §7) : payeurs réservés des primes et du remboursement technique =====
+-- Même modèle que le cadeau du jour : la fonction est remise UNE SEULE FOIS au service propriétaire (un second appel
+-- lève une erreur), qui porte la règle « une fois » (quête / page marquée récupérée, médaille relevée AVANT le crédit ;
+-- marque défaite si le crédit est refusé). Montants : Config (Quests, Races, Shop), jamais un nombre du client.
+
+-- Quêtes de la semaine (QuestService, lot G5) : raison "Quest", prime (bonusEarned).
+local questPayerIssued = false
+function EconomyService.IssueQuestPayer(): (Player, number) -> boolean
+	assert(not questPayerIssued, "[Economy] IssueQuestPayer déjà appelé : réservé à QuestService")
+	questPayerIssued = true
+	return function(player: Player, cents: number): boolean
+		return credit(player, cents, "Quest")
+	end
+end
+
+-- Courses (RaceService, lot G7) : raison "Race", prime (bonusEarned) ; seulement la 1re médaille de chaque niveau.
+local racePayerIssued = false
+function EconomyService.IssueRacePayer(): (Player, number) -> boolean
+	assert(not racePayerIssued, "[Economy] IssueRacePayer déjà appelé : réservé à RaceService")
+	racePayerIssued = true
+	return function(player: Player, cents: number): boolean
+		return credit(player, cents, "Race")
+	end
+end
+
+-- Visiteurs légendaires (LegendService) : raison "Vip", prime (bonusEarned) ; 1re demande exaucée de chaque visiteur.
+local vipPayerIssued = false
+function EconomyService.IssueVipPayer(): (Player, number) -> boolean
+	assert(not vipPayerIssued, "[Economy] IssueVipPayer déjà appelé : réservé à LegendService")
+	vipPayerIssued = true
+	return function(player: Player, cents: number): boolean
+		return credit(player, cents, "Vip")
+	end
+end
+
+-- Remboursement TECHNIQUE d'un achat de coffre ("Chest") ou de boutique ("Shop") dont l'écriture a échoué APRÈS le
+-- débit (filet de sécurité de PLAN_INTEGRATION_V2 §3 point 1 : l'ordre « calculer sur une copie -> débiter -> écrire »
+-- ne laisse en principe aucune erreur possible après le débit). Raison "Refund" (ni recette ni prime) ; le montant est
+-- aussi retiré de stats.totalSpent (l'achat n'a pas eu lieu). Une fonction par propriétaire, remise une seule fois.
+local refundPayersIssued: { [string]: boolean } = {}
+function EconomyService.IssuePurchaseRefundPayer(owner: "Chest" | "Shop"): (Player, number) -> boolean
+	assert(owner == "Chest" or owner == "Shop", "[Economy] IssuePurchaseRefundPayer : propriétaire Chest ou Shop")
+	assert(not refundPayersIssued[owner], `[Economy] IssuePurchaseRefundPayer({owner}) déjà appelé`)
+	refundPayersIssued[owner] = true
+	return function(player: Player, cents: number): boolean
+		if not credit(player, cents, "Refund", true) then
+			return false
+		end
+		local profile = PlayerDataService.GetProfile(player)
+		if profile then
+			local stats = profile.Data.stats
+			stats.totalSpent = math.max(0, stats.totalSpent - cents)
+		end
+		return true
 	end
 end
 

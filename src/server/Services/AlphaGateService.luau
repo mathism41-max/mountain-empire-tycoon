@@ -7,6 +7,8 @@
 --   rejet silencieux compté.
 -- - Une intention valide reçoit ActionResult { action, ok = false, error = "Unavailable" } : rien n'est lu ni écrit
 --   dans le profil, aucun argent ne bouge, aucune Instance n'est créée.
+-- - Lot G1 (DEC-089) : les 5 intentions des coffres achetés, de la boutique, de l'album, des quêtes et des courses
+--   (Utilities/LiveRequests) sont refusées ici aussi, tant que les lots G3 à G7 ne les ont pas branchées.
 -- - Quand un lot branche sa fonctionnalité, il RETIRE le nom de GATED ci-dessous et enregistre son propre gestionnaire
 --   (Net n'en garde qu'un par Remote : un second gestionnaire est signalé par un warn).
 --
@@ -18,6 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local AlphaRequests = require(Shared.Utilities.AlphaRequests)
+local LiveRequests = require(Shared.Utilities.LiveRequests)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
@@ -27,6 +30,10 @@ local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 local VALIDATORS: { [string]: (...unknown) -> boolean } = {}
 for _, name in AlphaRequests.Names do
 	VALIDATORS[name] = AlphaRequests.Validators[name]
+end
+-- Lot G1 : ChestBuy, ChestOpenKind, ShopBuy, AlbumCollect, QuestCollect, RaceCancel (aucun service avant G3 à G7).
+for _, name in LiveRequests.Names do
+	VALIDATORS[name] = LiveRequests.Validators[name]
 end
 -- Refonte (étape B2) : les 10 intentions sont branchées (PadService, UpgradeService, CrewService, CounterService,
 -- ProgressService, BoostService, DailyGiftService) : plus aucune n'est refusée ici. Garde : une Remote de la refonte

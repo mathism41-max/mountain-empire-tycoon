@@ -1,0 +1,253 @@
+--!strict
+-- EconomyShop (Config) : valeurs de la boutique V2 : raretés, coffres (prix, mise en vente, chances, pitié), éclats, coffres gagnés, boutique du jour, album, récompenses des quêtes, primes des visiteurs légendaires et des courses (DEC-089, DEC-090, lot G1). Propriétaire : lead-luau-developer (forme) ; valeurs : game-economy-designer.
+--
+-- Source : docs/design/ECONOMIE_BOUTIQUE_V2.md §10 (valeurs simulées par tools/validation/economy_shop_v2_sim.py,
+-- 48/48) ; décisions du créateur DEC-090 (quêtes du jour SANS argent) et DEC-091 (7 raretés de Config/Rarities ;
+-- coffre de l'aurore = "Glow").
+-- Remplace Config/EconomyAlpha.Chests (4 raretés de l'alpha, jamais branché ; retiré au lot G3 avec AlphaSocle.spec).
+-- CONTRAT : aucun service ne lit ce module tant que les drapeaux Config/Features sont éteints. Utilities/LiveChecks
+-- refuse de les allumer tant que le catalogue `Items` (55 objets, fourni par l'Art) est vide ou incohérent.
+-- Montants en CENTIMES entiers ; minutes de revenu de référence en nombres (0,5 autorisé). Gelée.
+
+local Alpha = require(script.Parent.Parent.Types.Alpha)
+local Chest = require(script.Parent.Parent.Types.Chest)
+local Legend = require(script.Parent.Parent.Types.Legend)
+local Quest = require(script.Parent.Parent.Types.Quest)
+local Shop = require(script.Parent.Parent.Types.Shop)
+
+type CosmeticRarity = Alpha.CosmeticRarity
+type ChestKind = Chest.ChestKind
+
+export type RewardSpec = { refMinutes: number, chest: ChestKind? }
+
+export type EconomyShopConfig = {
+	Provisional: boolean,
+	ItemsPerRarity: { [CosmeticRarity]: number }, -- catalogue visé (§2.1 : 55 objets)
+	Items: { Chest.CatalogItem }, -- catalogue réel (Art) ; vide : coffres et boutique refusés par LiveChecks
+	Chests: { Chest.ChestSpec }, -- ordre Types/Chest.ChestKindList
+	DuplicateShards: { [CosmeticRarity]: number }, -- éclats par doublon (§2.5)
+	CraftShards: { [CosmeticRarity]: number }, -- coût de l'objet choisi à l'atelier (§2.5)
+	DailyChests: { ChestKind }, -- coffre du cadeau du jour, jours 1 à 7 (§2.6) ; appliqué au lot G3 seulement
+	ChestSources: { [string]: ChestKind }, -- autres coffres gagnés (§2.6)
+	Shop: {
+		SlotCount: number,
+		Slots: { Shop.SlotSpec },
+		Prices: { [CosmeticRarity]: number }, -- CENTIMES ; absent = jamais en vitrine
+		OfferDiscountPercent: number,
+		OfferRarity: CosmeticRarity,
+		SundayOfferRarity: CosmeticRarity,
+		RotationMaxDays: number,
+		OpensWith: ChestKind, -- la boutique s'ouvre avec ce coffre (1 000e client)
+	},
+	Album: { Shop.AlbumPage }, -- l'indice est SAUVEGARDÉ (bit) : ajouter à la fin seulement (<= 30 pages)
+	Quests: {
+		Rewards: { [Quest.QuestCadence]: { [Quest.QuestDifficulty]: Quest.QuestReward } },
+		RefFloorCents: number, -- revenu de référence borné : au moins 20 €/min…
+		RefCapPerLevelCents: number, -- …au plus 60 € × niveau par minute
+		RoundDownCents: number, -- montant arrondi en dessous à 10 €
+	},
+	Vip: {
+		Rewards: { [Legend.LegendRarity]: RewardSpec }, -- 1re demande exaucée de chaque visiteur (§6)
+		SpendAsCustomers: number, -- le visiteur dépense comme N clients (recette "Customer", pas une prime)
+	},
+	Races: {
+		MedalMinutes: { number }, -- bronze, argent, or : prime de la 1re médaille de chaque niveau par piste (§7)
+		MedalFactors: { number }, -- bronze, argent, or : temps de référence × facteur
+		GoldChest: ChestKind, -- 1re médaille d'or d'une piste (+ trophée exclusif)
+	},
+}
+
+local function chest(
+	kind: ChestKind,
+	price: number,
+	skiers: number,
+	hotelDone: boolean,
+	odds: Chest.ChestOdds,
+	pity: { Chest.PityRule }
+): Chest.ChestSpec
+	for _, rule in pity do
+		table.freeze(rule)
+	end
+	return table.freeze({
+		kind = kind,
+		price = price,
+		unlock = table.freeze({ skiers = skiers, hotelDone = hotelDone }),
+		odds = table.freeze(odds),
+		pity = table.freeze(pity),
+	})
+end
+
+local function page(
+	rarity: CosmeticRarity?,
+	category: Chest.CatalogCategory?,
+	chests: { [ChestKind]: number },
+	shards: number,
+	frame: boolean
+): Shop.AlbumPage
+	return table.freeze({
+		rarity = rarity,
+		category = category,
+		chests = table.freeze(chests),
+		shards = shards,
+		frame = frame,
+	})
+end
+
+local function reward(refMinutes: number, xpShare: number, shards: number, chestKind: ChestKind?): Quest.QuestReward
+	return table.freeze({ refMinutes = refMinutes, xpShare = xpShare, shards = shards, chest = chestKind })
+end
+
+local EconomyShop: EconomyShopConfig = {
+	-- PROVISOIRE (DEC-091) : le §10 est écrit pour 8 raretés ; la conversion à 7 ci-dessous est MÉCANIQUE (Basique ajouté
+	-- à Commun, Céleste -> Divine, chances de l'Aurore ajoutées à Divine car Limited ne sort jamais d'un coffre ; prix,
+	-- éclats et pages de Commun et Divine repris tels quels). À RECALCULER par le game-economy-designer
+	-- (economy_shop_v2_sim.py), puis passer Provisional à false.
+	Provisional = true,
+	ItemsPerRarity = table.freeze({
+		Common = 24, -- 12 Basique + 12 Commun (§2.1), fusion DEC-091
+		Rare = 10,
+		Epic = 8,
+		Legendary = 6,
+		Mythic = 4,
+		Divine = 2,
+		Limited = 1, -- objets d'événements seulement (hors coffres et hors vitrine)
+	}),
+	Items = table.freeze({}), -- à remplir avec l'Art (lot G2/G3) : chaque objet est l'apparence d'un objet gratuit
+	-- §2.2 à §2.4 : prix, mise en vente, chances sur 10 000, pitié (« garanti au plus tard au N-ième coffre »).
+	Chests = table.freeze({
+		chest(
+			"Pine",
+			50_000,
+			1_000,
+			false,
+			{ Common = 8_600, Rare = 1_100, Epic = 250, Legendary = 45, Mythic = 5 },
+			{ { floor = "Epic", nth = 50 } }
+		),
+		chest(
+			"Alpine",
+			150_000,
+			4_000,
+			false,
+			{ Common = 5_500, Rare = 3_000, Epic = 1_100, Legendary = 330, Mythic = 60, Divine = 10 },
+			{ { floor = "Epic", nth = 10 }, { floor = "Legendary", nth = 40 } }
+		),
+		chest(
+			"Summit",
+			450_000,
+			0,
+			true,
+			{ Common = 1_500, Rare = 4_000, Epic = 3_000, Legendary = 1_100, Mythic = 320, Divine = 80 },
+			{ { floor = "Legendary", nth = 10 }, { floor = "Mythic", nth = 40 } }
+		),
+		chest(
+			"Glow",
+			1_200_000,
+			30_000,
+			false,
+			{ Rare = 2_000, Epic = 3_800, Legendary = 2_600, Mythic = 1_100, Divine = 500 },
+			{ { floor = "Mythic", nth = 10 }, { floor = "Divine", nth = 30 } }
+		),
+	}),
+	-- §2.5 : « 4 doublons d'une rareté = l'objet de ton choix dans cette rareté » ; éclats communs à toutes les raretés.
+	-- L'atelier ne propose que les raretés des coffres (Config/Rarities.inChests) : Limited n'y est jamais.
+	DuplicateShards = table.freeze({
+		Common = 10,
+		Rare = 25,
+		Epic = 60,
+		Legendary = 150,
+		Mythic = 400,
+		Divine = 1_000,
+	}),
+	CraftShards = table.freeze({
+		Common = 40,
+		Rare = 100,
+		Epic = 240,
+		Legendary = 600,
+		Mythic = 1_600,
+		Divine = 4_000,
+	}),
+	-- §2.6 : pin les jours 1 à 4 et 6, alpin le jour 5, sommet le jour 7 (remplaceront les « decor » des jours 5 et 7
+	-- de Config/EconomyProgression.Daily au lot G3, quand les coffres s'ouvriront : rien n'est retiré avant).
+	DailyChests = table.freeze({ "Pine", "Pine", "Pine", "Pine", "Alpine", "Pine", "Summit" } :: { ChestKind }),
+	ChestSources = table.freeze({
+		ChapterEnd = "Alpine", -- fin des chapitres 2 à 7 (+ objet exclusif du chapitre)
+		GuideFirstNote = "Alpine", -- Guide des Neiges, 2 à 5 flocons, 1re fois
+	} :: { [string]: ChestKind }),
+	-- §3.1 : 6 vitrines (2 Commun, 2 Rare, 1 Épique, 1 offre à -25 %), aucun compte à rebours.
+	Shop = table.freeze({
+		SlotCount = 6,
+		Slots = table.freeze({
+			table.freeze({ rarities = table.freeze({ "Common" }), offer = false }),
+			table.freeze({ rarities = table.freeze({ "Common" }), offer = false }),
+			table.freeze({ rarities = table.freeze({ "Rare" }), offer = false }),
+			table.freeze({ rarities = table.freeze({ "Rare" }), offer = false }),
+			table.freeze({ rarities = table.freeze({ "Epic" }), offer = false }),
+			table.freeze({ rarities = table.freeze({}), offer = true }),
+		} :: { Shop.SlotSpec }),
+		Prices = table.freeze({
+			Common = 80_000,
+			Rare = 250_000,
+			Epic = 750_000,
+			Legendary = 2_000_000,
+			Mythic = 5_000_000,
+		}),
+		OfferDiscountPercent = 25, -- Légendaire 15 000 € ; Mythique 37 500 € le dimanche
+		OfferRarity = "Legendary",
+		SundayOfferRarity = "Mythic",
+		RotationMaxDays = 28,
+		OpensWith = "Pine",
+	}),
+	-- §3.3 : une page par rareté (ordre de Config/Rarities) puis 6 pages de catégorie ; JAMAIS d'argent. Indice
+	-- SAUVEGARDÉ (bit) : liste figée au lancement.
+	Album = table.freeze({
+		page("Common", nil, { Summit = 1 }, 0, false),
+		page("Rare", nil, { Summit = 2 }, 0, false),
+		page("Epic", nil, { Glow = 1 }, 0, false),
+		page("Legendary", nil, { Glow = 2 }, 0, false),
+		page("Mythic", nil, { Glow = 3 }, 0, false),
+		page("Divine", nil, {}, 2_500, false),
+		page("Limited", nil, {}, 0, true), -- cadre doré de l'album
+		page(nil, "Decor", { Summit = 1 }, 0, false),
+		page(nil, "Facade", { Summit = 1 }, 0, false),
+		page(nil, "Outfit", { Summit = 1 }, 0, false),
+		page(nil, "Skis", { Summit = 1 }, 0, false),
+		page(nil, "Effect", { Summit = 1 }, 0, false),
+		page(nil, "Sign", { Summit = 1 }, 0, false),
+	}),
+	-- §4.1 : quêtes du jour SANS argent (DEC-090) ; quêtes de la semaine 2 / 3 / 5 min de revenu de référence.
+	Quests = table.freeze({
+		Rewards = table.freeze({
+			Daily = table.freeze({
+				Easy = reward(0, 0.10, 10, nil),
+				Medium = reward(0, 0.20, 25, nil),
+				Hard = reward(0, 0.30, 0, "Pine"),
+			}),
+			Weekly = table.freeze({
+				Easy = reward(2, 0.30, 0, "Pine"),
+				Medium = reward(3, 0.50, 0, "Alpine"),
+				Hard = reward(5, 0.80, 0, "Summit"),
+			}),
+		}),
+		RefFloorCents = 2_000,
+		RefCapPerLevelCents = 6_000,
+		RoundDownCents = 1_000,
+	}),
+	-- §6 : prime et coffre à la 1re demande exaucée seulement.
+	Vip = table.freeze({
+		Rewards = table.freeze({
+			Remarkable = table.freeze({ refMinutes = 1, chest = "Pine" }),
+			Rare = table.freeze({ refMinutes = 1, chest = "Alpine" }),
+			Epic = table.freeze({ refMinutes = 1.5, chest = "Summit" }),
+			Legendary = table.freeze({ refMinutes = 2, chest = "Glow" }),
+		} :: { [Legend.LegendRarity]: RewardSpec }),
+		SpendAsCustomers = 5,
+	}),
+	-- §7 : seulement la 1re médaille de chaque niveau par piste ; aucune prime de participation.
+	Races = table.freeze({
+		MedalMinutes = table.freeze({ 0.5, 1, 2 }),
+		MedalFactors = table.freeze({ 1.45, 1.25, 1.10 }),
+		GoldChest = "Summit",
+	}),
+}
+
+return table.freeze(EconomyShop)

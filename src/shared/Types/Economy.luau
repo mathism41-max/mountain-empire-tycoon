@@ -18,6 +18,16 @@
 --   Guide     : prime du Guide des Neiges (lot V1-G, DEC-067), une fois par niveau atteint — GuideService uniquement,
 --               par un payeur RÉSERVÉ ; comptée comme prime (bonusEarned), jamais comme recette client (hors revenu
 --               de référence du hors ligne, qui ne lit que "Customer")
+-- Lot G1 (DEC-089, ECONOMIE_BOUTIQUE_V2 §9) : trois primes, chacune par un payeur RÉSERVÉ, comptées comme primes
+-- (stats.bonusEarned, plafond D11), jamais comme recette client, exclues des gardes largeCredit / earnRate comme la
+-- prime du Guide (montants lus dans Config/EconomyShop) :
+--   Quest     : quête de la SEMAINE récupérée (QuestService uniquement, IssueQuestPayer), quête marquée AVANT ; les
+--               quêtes du jour ne versent pas d'argent (ECONOMIE_BOUTIQUE_V2 §4.1, en attente du créateur)
+--   Vip       : 1re demande exaucée d'un visiteur légendaire (LegendService uniquement, IssueVipPayer), tampon AVANT
+--   Race      : prime de la 1re médaille d'un niveau sur une piste (RaceService uniquement, IssueRacePayer)
+-- L'album ne verse JAMAIS d'argent (coffres et éclats seulement, ECONOMIE_BOUTIQUE_V2 §3.3) : aucune raison "Album".
+-- "Refund" sert aussi au remboursement technique d'un achat de coffre ou de boutique dont l'écriture a échoué APRÈS le
+-- débit (payeur réservé IssuePurchaseRefundPayer : il retire aussi le montant de stats.totalSpent).
 export type CreditReason =
 	"Starting"
 	| "Customer"
@@ -28,13 +38,17 @@ export type CreditReason =
 	| "DailyGift"
 	| "Offline"
 	| "Guide"
+	| "Quest"
+	| "Vip"
+	| "Race"
 
 -- Raison d'un débit (EconomyService.TryDebit). Toutes sauf "Debug" comptent dans stats.totalSpent.
 -- Refonte B2 : "Pad" (bouton au sol sans objet propre : carnet, petits plus), "Step" (pastille d'amélioration ou de
 -- qualité d'employé), "Hire" (embauche d'un employé).
 -- Grand chalet (DEC-059) : "Summit" (bloc du grand chalet, jamais remboursé). Village (DEC-062) : "Village" (plaque du
 -- village, jamais remboursée). Contenu V1 (lot V1-2, DEC-066) : "V1" (plaque d'un bâtiment par étapes de la V1,
--- jamais remboursée).
+-- jamais remboursée). Lot G1 (DEC-089) : "Chest" (coffre acheté en euros du jeu, ChestService), "Shop" (objet de la
+-- boutique du jour, ShopService) ; jamais remboursés, sauf échec technique après le débit (IssuePurchaseRefundPayer).
 export type DebitReason =
 	"Slope"
 	| "Lift"
@@ -48,6 +62,8 @@ export type DebitReason =
 	| "Summit"
 	| "Village"
 	| "V1"
+	| "Chest"
+	| "Shop"
 
 export type MoneyReason = CreditReason | DebitReason
 
@@ -127,6 +143,9 @@ local CREDIT_REASONS: { [string]: boolean } = table.freeze({
 	DailyGift = true,
 	Offline = true,
 	Guide = true,
+	Quest = true,
+	Vip = true,
+	Race = true,
 })
 local DEBIT_REASONS: { [string]: boolean } = table.freeze({
 	Slope = true,
@@ -141,6 +160,8 @@ local DEBIT_REASONS: { [string]: boolean } = table.freeze({
 	Summit = true,
 	Village = true,
 	V1 = true,
+	Chest = true,
+	Shop = true,
 })
 
 return table.freeze({

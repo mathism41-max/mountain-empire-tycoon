@@ -223,6 +223,7 @@ local GroomerService = require(script.Parent.GroomerService)
 local HeritageService = require(script.Parent.HeritageService)
 local LiftService = require(script.Parent.LiftService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
+local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local SettingsService = require(script.Parent.SettingsService)
 local SlopeService = require(script.Parent.SlopeService)
@@ -295,6 +296,7 @@ COMMANDS.Help = function(): Reply
 			"Save [cible]",
 			"Rejections",
 			"Anomalies",
+			"PlayEvents",
 			"SkillVisuals [cible]",
 			"SignatureReset [cible]",
 			"StoreName",
@@ -534,6 +536,12 @@ COMMANDS.Anomalies = function(): Reply
 		signatureCarried = SignatureService.CarriedCount(),
 		signatureArrivalGuards = SignatureService.ArrivalGuardCount(), -- QA M4 : arrivées avec recharges posées
 	}
+end
+
+-- Lot G1 (DEC-089) : événements de jeu comptés depuis le démarrage (Services/PlayEvents) et état actif (faux tant que
+-- les drapeaux Quests et Legends sont éteints ou leur Config provisoire). Vérifie en Play que chaque service émet.
+COMMANDS.PlayEvents = function(): Reply
+	return { ok = true, active = PlayEvents.IsActive(), counts = PlayEvents.GetCounts() }
 end
 
 -- Arbre v2 (2026-12-09) : objets visibles de l'arbre d'un joueur (posés, modèles de l'Art, provisoires, reconstructions).

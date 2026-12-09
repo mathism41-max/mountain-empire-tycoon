@@ -241,7 +241,7 @@ return function(test: TestKit.TestFn)
 	test(
 		"sauvegarde v14 : vl = 0 par migration (aucun gain rétroactif), vg inchangé, garde, aller-retour, taille",
 		function()
-			Equal(PlayerData.CURRENT_SCHEMA_VERSION, 15)
+			Equal(PlayerData.CURRENT_SCHEMA_VERSION, 16)
 			Equal(PlayerData.Default(NOW).vl, 0)
 			local original = PlayerData.Default(NOW - 100)
 			original.vg = FULL
@@ -249,11 +249,12 @@ return function(test: TestKit.TestFn)
 			record.schemaVersion = 13
 			record.vl = nil
 			record.vn = nil
+			record.chestPity, record.shop, record.quests, record.races, record.legends = nil, nil, nil, nil, nil -- champs v16 (lot G1, DEC-089)
 			local data, err, _, corrections, from = PlayerData.Migrate(PlayerData.DeepCopy(record), NOW)
 			Nil(err)
 			assert(data, "profil attendu")
 			Equal(from, 13)
-			Equal(data.schemaVersion, 15)
+			Equal(data.schemaVersion, 16)
 			Equal(data.vl, 0, "aucun lotissement rétroactif")
 			Equal(data.vg, FULL, "vg ne bouge pas : aucune sauvegarde du village ne casse")
 			Nil(corrected(corrections, "vl"), "champ ajouté : pas une correction")

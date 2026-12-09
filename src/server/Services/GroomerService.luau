@@ -70,6 +70,7 @@ local UpgradeRules = require(Shared.Utilities.UpgradeRules)
 
 local ConstructionService = require(script.Parent.ConstructionService)
 local DayCycleService = require(script.Parent.DayCycleService)
+local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 local SlopeService = require(script.Parent.SlopeService)
@@ -90,6 +91,7 @@ type Session = {
 	leg: number,
 	legs: number,
 	slopesDone: number,
+	legGroomed: number, -- lot G1 : tronçons dont la neige a monté pendant le passage en cours (PlayEvents.GroomPass)
 	legCounted: boolean,
 	chainEnded: boolean,
 	startedAt: number,
@@ -269,13 +271,18 @@ local function update(player: Player, session: Session, now: number): boolean
 	local drive = session.drive
 	local groomed = GroomerRules.Step(drive, now)
 	if #groomed > 0 then
-		SlopeService.GroomSections(player, session.slopeId, groomed)
+		session.legGroomed += SlopeService.GroomSections(player, session.slopeId, groomed)
 	end
 	if drive.phase == "Done" then
 		session.completed = true
 		if not session.legCounted then
 			session.legCounted = true
 			session.slopesDone += 1
+			-- Lot G1 : passage terminé qui a fait monter la neige (QUETES_V2 QJ05 : piste pas déjà « Damée »).
+			if session.legGroomed > 0 then
+				PlayEvents.GroomPass(player, session.slopeId)
+			end
+			session.legGroomed = 0
 		end
 		-- DEC-085 : enchaînement, piste suivante sans pause ni retour au garage.
 		if startNextLeg(player, session, now) then
@@ -536,6 +543,7 @@ function GroomerService.StartDrive(player: Player): (boolean, ActionError?)
 		leg = 1,
 		legs = 1,
 		slopesDone = 0,
+		legGroomed = 0,
 		legCounted = false,
 		chainEnded = false,
 		startedAt = now,

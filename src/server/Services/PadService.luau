@@ -84,6 +84,7 @@ local EconomyService = require(script.Parent.EconomyService)
 local HeritageService = require(script.Parent.HeritageService)
 local LiftService = require(script.Parent.LiftService)
 local LookService = require(script.Parent.LookService)
+local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 local SlopeService = require(script.Parent.SlopeService)
@@ -614,6 +615,7 @@ local function onPadBuy(player: Player, padIdArg: unknown)
 	local ok, refusal, cost, xp = buy(player, padId)
 	if ok then
 		lastBuyAt[player] = now
+		PlayEvents.PadBought(player, cost) -- lot G1 : plaque payante, quelle qu'elle soit (QUETES_V2 QJ13)
 	end
 	Net.FireClient(
 		Network.Names.ActionResult,

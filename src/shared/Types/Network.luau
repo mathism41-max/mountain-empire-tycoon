@@ -85,6 +85,14 @@ export type RemoteName =
 	| "SummitMove"
 	| "SummitParty"
 	| "VillageMove"
+	| "ChestBuy"
+	| "ChestOpenKind"
+	| "ShopBuy"
+	| "AlbumCollect"
+	| "QuestCollect"
+	| "RaceCancel"
+	| "ShopShowcase"
+	| "LeaderboardUpdate"
 
 -- Limite par défaut appliquée si une Remote ToServer/Both n'en déclare pas (ne devrait pas arriver).
 local DEFAULT_RATE_LIMIT: RateLimit = table.freeze({ capacity = 10, refillPerSecond = 5 })
@@ -617,6 +625,76 @@ local REMOTES: Catalog = {
 		direction = "ToClient",
 		description = "Serveur -> client : événement de progression (Types/Refonte.ProgressEvent), affichage seulement",
 	},
+	-- ===== Lot G1 (DEC-089, docs/gemini/PLAN_INTEGRATION_V2.md) : coffres, boutique, album, quêtes, courses =====
+	-- INTENTIONS seulement (Utilities/LiveRequests : nombre exact d'arguments, Guard). Refusées "Unavailable" par
+	-- AlphaGateService tant que leur service n'est pas branché (drapeaux Config/Features éteints). Aucun prix, montant,
+	-- résultat de tirage, temps ni progression n'est accepté du client. Noms sans les mots interdits de la règle R3
+	-- (AlphaRequests.ForbiddenWords : « Claim », « Reward »…) : la récupération d'une quête ou d'une page passe par
+	-- « Collect », vérifiée et payée par le serveur seulement (comme DailyGiftOpen).
+	-- Client -> serveur : (kind: Types/Chest.ChestKind) acheter un coffre en euros du jeu et l'ouvrir dans le même pas
+	-- (ChestService, G3) : prix lu dans Config/EconomyShop, tirage serveur AVANT l'animation, résultat par Notice
+	-- "ChestBought".
+	ChestBuy = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : acheter et ouvrir un coffre (genre)",
+	},
+	-- Client -> serveur : (kind: Types/Chest.ChestKind) ouvrir un coffre GAGNÉ de ce genre (stock : collection.chests
+	-- pour le pin, champ v16 chestStock pour les autres ; ChestService, G3). Même tirage, même pitié qu'un coffre acheté.
+	-- ChestOpen() (alpha, sans argument) reste l'ouverture d'un coffre en pin.
+	ChestOpenKind = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : ouvrir un coffre gagné (genre)",
+	},
+	-- Client -> serveur : (slot: entier 1..Config/EconomyShop.Shop.SlotCount) acheter l'objet d'un emplacement de la vitrine du jour
+	-- (ShopService, G4) : prix relu dans la vitrine du serveur. Réponse : ActionResult.
+	ShopBuy = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 1 }),
+		description = "Client -> serveur : acheter un emplacement de la vitrine du jour",
+	},
+	-- Client -> serveur : (page: entier 1..#Config/EconomyShop.Album) récupérer la récompense d'une page d'album
+	-- complète (ShopService, G4) : page complète vérifiée par le serveur ; coffres et éclats, JAMAIS d'argent.
+	AlbumCollect = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : récupérer une page d'album complète (indice)",
+	},
+	-- Client -> serveur : (index: entier 1..6 ; 1-3 quotidiennes, 4-6 hebdomadaires) récupérer une quête finie
+	-- (QuestService, G5) : progression comptée par le serveur seulement, payeur réservé "Quest". Réponse : ActionResult.
+	QuestCollect = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 1 }),
+		description = "Client -> serveur : récupérer une quête finie (indice)",
+	},
+	-- Client -> serveur : () abandonner la descente chronométrée en cours (RaceService, G7). Le départ, les portes et
+	-- l'arrivée sont détectés par le serveur : aucune autre Remote de course.
+	RaceCancel = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 0.2 }),
+		description = "Client -> serveur : abandonner la descente chronométrée",
+	},
+	-- Serveur -> client : Types/Shop.Showcase (vitrine du jour, identique sur tous les serveurs), à l'arrivée et au
+	-- changement de jour UTC. Affichage seulement (ShopService, G4).
+	ShopShowcase = {
+		kind = "RemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> client : vitrine du jour (Types/Shop.Showcase), affichage seulement",
+	},
+	-- Serveur -> client : Types/Leaderboard.LeaderboardUpdate (top d'une catégorie), au plus 1 par catégorie toutes les
+	-- Config/Leaderboards.ReadIntervalSeconds (LeaderboardService, G6). Aucune Remote client -> serveur de classement.
+	LeaderboardUpdate = {
+		kind = "RemoteEvent",
+		direction = "ToClient",
+		description = "Serveur -> client : top d'un classement (Types/Leaderboard.LeaderboardUpdate), affichage seulement",
+	},
 }
 
 local NAMES = table.freeze({
@@ -682,6 +760,14 @@ local NAMES = table.freeze({
 	SummitMove = "SummitMove" :: RemoteName,
 	SummitParty = "SummitParty" :: RemoteName,
 	VillageMove = "VillageMove" :: RemoteName,
+	ChestBuy = "ChestBuy" :: RemoteName,
+	ChestOpenKind = "ChestOpenKind" :: RemoteName,
+	ShopBuy = "ShopBuy" :: RemoteName,
+	AlbumCollect = "AlbumCollect" :: RemoteName,
+	QuestCollect = "QuestCollect" :: RemoteName,
+	RaceCancel = "RaceCancel" :: RemoteName,
+	ShopShowcase = "ShopShowcase" :: RemoteName,
+	LeaderboardUpdate = "LeaderboardUpdate" :: RemoteName,
 })
 
 for name in NAMES do

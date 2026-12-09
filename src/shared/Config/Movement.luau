@@ -27,6 +27,21 @@ export type MovementConfig = {
 	-- DEC-071 : vitesse ×2 du début.
 	EarlySpeedUntil: string?, -- outil de déplacement qui retire le ×2 du début (nil : toujours disponible ; "Skis" plus tard)
 	EarlySpeedSendInterval: number, -- écart minimal entre deux demandes EarlySpeedSet du client (seau serveur 4, 2 / s)
+	-- Lot G1 (DEC-089 point 3, ECONOMIE_BOUTIQUE_V2 §8) : skis du joueur, offerts par Marcel à la fin du chapitre 2.
+	-- CONTRAT seulement : aucun code ne lit ce bloc avant le lot des skis (MovementRules, MovementService).
+	Skis: SkisConfig,
+}
+
+export type SkisConfig = {
+	FlatSpeed: number, -- sur le plat, sans pas de patineur (36)
+	CruiseSpeed: number, -- croisière en descente (55)
+	MaxSpeedGentle: number, -- maximum sur piste verte ou bleue (70)
+	MaxSpeedSteep: number, -- maximum sur piste rouge ou noire (80)
+	CarryWalkSpeed: number, -- montée raide : skis à l'épaule, marche (20)
+	CarryRunSpeed: number, -- montée raide : skis à l'épaule, course (32)
+	-- En attente du créateur (ECONOMIE_BOUTIQUE_V2 §14 point 2) : vrai = la vitesse ×2 du début reste à pied hors des
+	-- pistes (rues du village, intérieurs) après les skis ; faux = les skis retirent le ×2 partout (DEC-071).
+	KeepEarlySpeedOnFoot: boolean,
 }
 
 local Movement: MovementConfig = table.freeze({
@@ -41,6 +56,15 @@ local Movement: MovementConfig = table.freeze({
 	SpeedRampStep = 0.05,
 	EarlySpeedUntil = nil,
 	EarlySpeedSendInterval = 0.5,
+	Skis = table.freeze({
+		FlatSpeed = 36,
+		CruiseSpeed = 55,
+		MaxSpeedGentle = 70,
+		MaxSpeedSteep = 80,
+		CarryWalkSpeed = 20,
+		CarryRunSpeed = 32,
+		KeepEarlySpeedOnFoot = true, -- recommandation de l'économie (§14 point 2), à confirmer par le créateur
+	}),
 })
 
 assert(Movement.BaseWalkSpeed > 0, "[Config.Movement] BaseWalkSpeed > 0")
@@ -55,5 +79,12 @@ assert(
 assert(Movement.KeyboardRunDelay >= 0, "[Config.Movement] KeyboardRunDelay >= 0")
 assert(Movement.SpeedRampPerSecond > 0 and Movement.SpeedRampStep > 0, "[Config.Movement] rampe > 0")
 assert(Movement.EarlySpeedSendInterval > 0, "[Config.Movement] EarlySpeedSendInterval > 0")
+assert(
+	Movement.Skis.FlatSpeed > 0
+		and Movement.Skis.CruiseSpeed >= Movement.Skis.FlatSpeed
+		and Movement.Skis.MaxSpeedGentle >= Movement.Skis.CruiseSpeed
+		and Movement.Skis.MaxSpeedSteep >= Movement.Skis.MaxSpeedGentle,
+	"[Config.Movement] skis : plat <= croisière <= maximum vert/bleu <= maximum rouge/noir"
+)
 
 return Movement
