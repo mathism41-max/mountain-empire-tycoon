@@ -900,3 +900,4 @@ Le créateur garde 8 objets. Aucun ne sert en course.
 - **Règle.** Utiliser toutes les astuces du jeu vidéo d'aujourd'hui pour que le monde paraisse réaliste et accueillant, et que le joueur s'y sente bien, tout en restant arcade : particules, lumières, traces, sons, petites animations.
 - **Portée.** Elle vaut pour tout le projet et pour tous les agents (Art, programmeur, interface). Elle s'applique à chaque livrable.
 - **Limites.** Elle se fait toujours dans le budget PS5 et mobile (Art Bible §55.3) et avec l'option « réduire les mouvements ».
+- **Pourquoi (complément du créateur, 17:15 UTC).** À concept égal, ce qui sépare un bon jeu Roblox d'un mauvais, ce sont les petits détails : des objets qui bougent, des animations, des effets, du son. Une grande partie est déjà prévue, mais il tient à le rappeler : chaque livrable doit être relu sous cet angle.
