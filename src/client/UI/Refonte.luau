@@ -310,6 +310,12 @@ local function syncWindows()
 	local open = RefonteKit.OpenCount() > 0
 	if open ~= windowOpen then
 		windowOpen = open
+		if open then
+			-- Une seule chose modale à la fois : le message ou la réplique à l'écran ne reste pas derrière la fenêtre ;
+			-- il revient avec son temps restant à la fermeture (UI/Notices.Hold).
+			Notices.Hold("Toast")
+			Notices.Hold("Voice")
+		end
 		Refonte.WindowChanged:Fire(open)
 	end
 end
@@ -475,6 +481,26 @@ local function arrivalDone(): boolean
 	return value ~= false -- contrôleur sans cette fonction : pas d'attente
 end
 
+-- ===== Une seule chose modale à la fois (2e test PS5 : « chevauchements ») =====
+-- Play du 2026-12-09 : le message « Tu peux revoir ces conseils… » (carrousel passé) restait à l'écran derrière la carte
+-- « Bon retour ! » et dépassait au-dessus d'elle. Règle (docs/ui/HUD.md §Une seule chose modale) :
+-- - une fenêtre modale qui s'ouvre seule (carrousel, carte de retour, cadeau du jour) attend que le message du haut et
+--   la réplique du bas aient fini leur temps (`messagesShown`) ;
+-- - tant qu'elle va s'ouvrir (`modalPending` : joueur libre, carrousel ou carte de retour en attente) ou qu'une fenêtre
+--   est ouverte, aucun message ni aucune réplique NOUVEAU ne commence : ils attendent dans la file (UI/Notices) et
+--   passent après la fermeture. Les retours immédiats d'une action du joueur passent toujours.
+local function messagesShown(): boolean
+	return Notices.Showing("Toast") or Notices.Showing("Voice")
+end
+
+local function modalPending(): boolean
+	return not playing
+		and not blockedCache
+		and player:GetAttribute(ATTR.DataState) == "Loaded"
+		and arrivalDone()
+		and (OfflineCard.IsPending() or Onboarding.IsPending())
+end
+
 local function tryAutoDaily()
 	if dailyShown then
 		return
@@ -488,7 +514,12 @@ local function tryAutoDaily()
 		playing = playing,
 		-- Sur un bouton ou au guichet : on n'interrompt pas l'action en cours ; carte à l'écran ou en attente
 		-- (trouvaille, chapitre) : le cadeau attend qu'elle soit passée (file unique, UI/Notices).
-		busy = blockedCache or target ~= nil or Notices.CardBusy() or OfflineCard.IsPending() or Onboarding.IsPending(),
+		busy = blockedCache
+			or target ~= nil
+			or Notices.CardBusy()
+			or messagesShown()
+			or OfflineCard.IsPending()
+			or Onboarding.IsPending(),
 		awakening = RefonteView.Phase() == "Awakening",
 		padsBought = RefonteView.Number(ATTR.PadsBought),
 		sinceLastPurchase = if lastPurchaseAt then os.clock() - lastPurchaseAt else nil,
@@ -508,6 +539,7 @@ local function tryOfflineCard()
 			and not playing
 			and not blockedCache
 			and not Notices.CardBusy()
+			and not messagesShown()
 			and not Onboarding.IsPending()
 	)
 end
@@ -521,6 +553,7 @@ local function tryOnboarding()
 			and not playing
 			and not blockedCache
 			and not Notices.CardBusy()
+			and not messagesShown()
 	)
 end
 
@@ -850,16 +883,18 @@ function Refonte.Init(dependencies: Deps)
 	})
 	-- Réplique demandée pendant une cinématique, une fenêtre ou un gel (indice du sommet) : dite dès que c'est libre.
 	MarcelLine.SetGate(function(): boolean
-		return playing or blockedCache
+		return playing or blockedCache or modalPending()
 	end)
 
-	-- File unique des messages (UI/Notices) : rien de nouveau pendant une cinématique ; aucune carte pendant une
-	-- fenêtre de la refonte (cadeau, Ma station, amélioration…). Les retours d'action passent toujours.
+	-- File unique des messages (UI/Notices) : rien de nouveau pendant une cinématique, une fenêtre de la refonte
+	-- (cadeau, carte de retour, carrousel, Ma station, amélioration…) ou juste avant qu'une fenêtre modale s'ouvre seule
+	-- (`modalPending`). Les retours d'action passent toujours. Fenêtres relues directement (RefonteKit.OpenCount) : la
+	-- copie `windowOpen` n'est rafraîchie qu'à 5 Hz.
 	Notices.AddGate("Toast", function(): boolean
-		return playing or Onboarding.IsOpen()
+		return playing or RefonteKit.OpenCount() > 0 or Onboarding.IsOpen() or modalPending()
 	end)
 	Notices.AddGate("Card", function(): boolean
-		return playing or windowOpen
+		return playing or RefonteKit.OpenCount() > 0
 	end)
 
 	Components.connect(deps.results, onResult)

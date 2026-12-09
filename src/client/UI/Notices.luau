@@ -23,6 +23,9 @@
 --   Notices.SetToastView(view)                 -- vue du message : show(text, tone?), hide(), place(cardBottom?)
 --   Notices.AddGate(slot, fn)                  -- fn() -> true : l'emplacement attend
 --   Notices.CardBusy(): boolean                -- une carte à l'écran ou en attente (cadeau du jour : attendre)
+--   Notices.Showing(slot): boolean             -- un message (ou une carte) de cet emplacement est à l'écran
+--   Notices.Hold(slot)                         -- une fenêtre modale s'ouvre : le message ordinaire à l'écran
+--                                              --   s'efface et repart en file avec son temps restant (jamais perdu)
 --   Notices.PlaceToast()                       -- replacer le message sous la carte (carte à hauteur automatique)
 --   Notices.Priority                           -- repères de priorité (Info 10, Money 15, Progress 20, Star 25, Level 30,
 --                                              --   Objective 35, Story 40, Action 100 ; NoticeRules.Priority)
@@ -320,6 +323,42 @@ end
 
 function Notices.CardBusy(): boolean
 	return NoticeRules.Busy(queue, "Card")
+end
+
+-- Un message (ou une carte) de cet emplacement est à l'écran (les attentes ne comptent pas) : une fenêtre modale de
+-- démarrage attend qu'il ait fini son temps (UI/Refonte, une seule chose modale à la fois).
+function Notices.Showing(slot: Slot): boolean
+	return NoticeRules.Current(queue, slot) ~= nil
+end
+
+-- Une fenêtre modale vient de s'ouvrir (Toast, Voice) : le message ordinaire à l'écran ne reste pas derrière elle
+-- (Play du 2026-12-09 : il dépassait au-dessus de la carte « Bon retour ! ») ; il s'efface et repart en file avec son
+-- temps restant (MinResume au moins) ; il revient quand la garde de l'emplacement s'ouvre. Un retour immédiat (réponse
+-- à une action du joueur) reste à l'écran. Les cartes ne sont pas concernées (elles ont leur propre garde).
+function Notices.Hold(slot: Slot)
+	if slot == "Card" then
+		return
+	end
+	local current = NoticeRules.Current(queue, slot)
+	if current == nil or current.immediate then
+		return
+	end
+	local now = os.clock()
+	local remaining = math.max((current.endsAt or now) - now, queue.config.MinResume)
+	apply(NoticeRules.Dismiss(queue, slot, now, current.key))
+	local _, changes = NoticeRules.Push(queue, {
+		slot = slot,
+		key = current.key,
+		text = current.text,
+		priority = current.priority,
+		duration = remaining,
+		maxWait = current.maxWait,
+		kind = current.kind,
+		data = current.data,
+		merge = current.merge,
+	}, now)
+	apply(changes)
+	ensureLoop()
 end
 
 -- Bas de la carte visible (pixels écran) : sert aux vues qui doivent se décaler dessous.

@@ -76,3 +76,12 @@ Exploration : Triangle ouvre la construction. Construction : L1 / R1 ou croix ga
 
 ## 7. Vérification
 Non vérifié en jeu par l'UI/UX. À faire par le Studio Director : simulateur d'appareils (téléphone paysage, tablette, console 1080p), puis PS5 à 2-3 m (lisibilité de chaque ligne), puis « Réduire les mouvements ».
+
+## 8. Une seule chose modale (2026-12-09, 2e test PS5 « chevauchements »)
+Constat (Play du 2026-12-09, capture `docs/reports/play-bon-retour-carnet-2026-12-09.jpg`) : le message « Tu peux revoir ces conseils… » (carrousel passé) restait derrière la carte « Bon retour ! » et dépassait au-dessus d'elle.
+Règle appliquée (`UI/Refonte`, `UI/Notices`) :
+1. Une fenêtre modale qui s'ouvre seule (carrousel, carte de retour, cadeau du jour) **attend** que le message du haut et la réplique de Marcel aient fini leur temps (`Notices.Showing`).
+2. Pendant qu'elle va s'ouvrir (joueur libre et carrousel ou carte de retour en attente) ou qu'une fenêtre est ouverte, **aucun message ni réplique nouveau ne commence** : ils attendent dans la file et passent après la fermeture (cartes : déjà bloquées pendant une fenêtre).
+3. Une fenêtre ouverte par le joueur pendant un message : le message s'efface et **repart en file avec son temps restant** (`Notices.Hold`), il revient à la fermeture.
+4. Ordre au démarrage : cinématique (bannière en carte si désactivée) → carrousel → message « carrousel passé » mis en attente → carte « Bon retour ! » → message → cadeau du jour → répliques de Marcel.
+Limites connues : un **retour immédiat** d'une action faite dans une fenêtre (boost activé, refus dans le cadeau du jour) s'affiche encore en haut, derrière le voile ; une carte de la file (trouvaille, Guide) déjà à l'écran quand le joueur ouvre lui-même une fenêtre finit son temps derrière elle. Proposition : couche de messages au-dessus des fenêtres (DisplayOrder 16) réservée aux retours immédiats.
