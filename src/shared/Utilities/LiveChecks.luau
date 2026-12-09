@@ -203,6 +203,22 @@ function LiveChecks.Catalog(config: any?, catalog: any?): { string }
 	if #k.Order > Limits.SchemaMaxCatalog then
 		table.insert(problems, `Order : {#k.Order} places, format limité à {Limits.SchemaMaxCatalog}`)
 	end
+	-- Relecture QA m7 : chaque objet qui peut devenir diamant givré doit tenir dans le format (SchemaMaxDiamonds).
+	local diamondRank = RANK[c.Surprises and c.Surprises.DiamondMinRarity or ""]
+	if diamondRank ~= nil then
+		local eligible = 0
+		for _, entry in c.Items do
+			if (RANK[entry.rarity] or 0) >= diamondRank then
+				eligible += 1
+			end
+		end
+		if eligible > Limits.SchemaMaxDiamonds then
+			table.insert(
+				problems,
+				`Diamants : {eligible} objets peuvent devenir diamant, format limité à {Limits.SchemaMaxDiamonds}`
+			)
+		end
+	end
 	return problems
 end
 

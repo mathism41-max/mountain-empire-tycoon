@@ -31,6 +31,7 @@ local EXPECTED_SPECS = {
 	"Collision.spec",
 	"ChestOpening.spec", -- 2026-12-09 : ouverture des coffres (DEC-097 point 23, ui-ux) : lumière, bandes, résumé, garantie
 	"ChestDraw.spec", -- 2026-12-09 : tirage v6 (givré, diamant, secrets, étoiles, pitié, coffre de glace, offre Mythique)
+	"ChestOpen.spec", -- 2026-12-09 : ouverture de 1 à 10 coffres gagnés (réserve, plafond des éclats, sac, historique, ChestOpenKind)
 	"CollectionSave.spec", -- 2026-12-09 : format compact de la collection v6 (bits, migration, décodage défensif)
 	"CollectionV6.spec", -- 2026-12-09 : catalogue v6 (106 + 4 + 3 objets), capacités, album à 17 pages, tirage, sauvegarde compacte
 	"Construction.spec",
@@ -78,6 +79,7 @@ local EXPECTED_SPECS = {
 	"SaveV8.spec",
 	"SerialRules.spec", -- 2026-12-09 : numéros de série des diamants givrés (collection v6, point 4)
 	"SaveV9.spec",
+	"SaveV19.spec", -- 2026-12-09 : schéma v19 (versions par paires, refus d'un serveur plus ancien, longueur de l'ordre figé, historique)
 	"Settings.spec",
 	"SkillVisuals.spec",
 	"Skis.spec", -- DEC-089 point 3, DEC-090 : skis du joueur
@@ -113,6 +115,17 @@ local EXPECTED_SPECS = {
 	"VillageLots.spec",
 	"Visitor.spec",
 	"Wildlife.spec", -- 2026-12-09 : animaux sauvages animés du décor, éteints
+	-- Point 6 du Studio Director (2026-12-09) : specs de l'interface ui-ux (modèles, plans, noms, motoneige, histoire) et
+	-- des modèles de station (types et plans, sauvegarde v21 / v22, Remotes).
+	"BuildMenu.spec",
+	"CollectionNames.spec",
+	"PlanThumbs.spec",
+	"PlanUnlockPage.spec",
+	"SaveV21.spec",
+	"SnowmobileUi.spec",
+	"StationModelRequests.spec",
+	"StationModels.spec",
+	"StoryTexts.spec",
 }
 
 return function(): boolean

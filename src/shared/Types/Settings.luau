@@ -61,6 +61,12 @@ export type Social = {
 	snowballHits: number, -- Enums.SnowballHits : « Les boules de neige peuvent me toucher » (défaut : Amis seulement)
 }
 
+-- Format 3 (collection v6, docs/ui/OUVERTURE_COFFRE.md §8) : « Ouverture rapide » des coffres (Paramètres >
+-- Cinématiques, défaut Non). Lu par le client seulement (UI/ChestOpening.SetPreferences).
+export type Chests = {
+	fastOpen: boolean,
+}
+
 export type Settings = {
 	v: number, -- version du format des réglages (FORMAT_VERSION), indépendante du schemaVersion du profil
 	preset: number, -- Enums.Preset ; Proposed = pas encore choisi (le client propose d'après le niveau Roblox)
@@ -74,6 +80,7 @@ export type Settings = {
 	audio: Audio,
 	comfort: Comfort,
 	social: Social, -- format 2 ; un profil au format 1 reçoit les défauts (SettingsRules.Decode, sans correction)
+	chests: Chests, -- format 3 ; un profil au format 1 ou 2 reçoit les défauts (sans correction)
 }
 
 -- Énumérations (valeurs enregistrées ; ne jamais renuméroter : ajouter à la fin et migrer si besoin).
@@ -100,7 +107,8 @@ local DEVICE_FAMILIES: { string } = table.freeze({ "Gamepad", "KeyboardMouse", "
 
 return table.freeze({
 	-- 2 (2026-12-09) : section `social` ajoutée À LA FIN du codage compact ; le format 1 reste lu (SettingsRules.Decode).
-	FORMAT_VERSION = 2,
+	-- 3 (2026-12-09, collection v6) : section `chests` (fastOpen) ajoutée À LA FIN ; les formats 1 et 2 restent lus.
+	FORMAT_VERSION = 3,
 	Enums = Enums,
 	DeviceFamilies = DEVICE_FAMILIES,
 	VibrationIntensities = table.freeze({ 25, 50, 75, 100 }),

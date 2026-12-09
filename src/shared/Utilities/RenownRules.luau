@@ -70,9 +70,10 @@ function RenownRules.AddCapped(a: number, b: number, cap: number): number
 	return if sum >= cap then cap else sum
 end
 
--- Plafond du solde (centimes) pour un profil de ce schéma : v18 -> Guards.MaxCents (9e15) ; avant -> 1e14.
+-- Plafond du solde (centimes) pour un profil de ce schéma : courbe B (v18, v20) -> Guards.MaxCents (9e15) ;
+-- sinon (v17, v19 et avant) -> 1e14.
 function RenownRules.MaxCentsFor(schemaVersion: number): number
-	return if schemaVersion >= RenownRules.SchemaVersion then G.MaxCents else RenownRules.LegacyMaxCents
+	return if Renown.IsCurveB(schemaVersion) then G.MaxCents else RenownRules.LegacyMaxCents
 end
 
 -- ===== MA1 : crédit écrêté (jamais refusé) =====
@@ -294,7 +295,7 @@ function RenownRules.Decode(raw: unknown): (RenownData, number)
 			totalEarned = int(b[2], 0, MAX_SAFE, 0),
 			customerEarned = int(b[3], 0, MAX_SAFE, 0),
 			bonusEarned = int(b[4], 0, MAX_SAFE, 0),
-			version = int(b[5], 1, RenownRules.SchemaFrom, RenownRules.SchemaFrom),
+			version = int(b[5], 1, Renown.CurrentSchemaFrom, RenownRules.SchemaFrom),
 			factor = if isFinite(b[6]) and b[6] >= 1 then b[6] else 1,
 		}
 	end
@@ -312,12 +313,18 @@ function RenownRules.Decode(raw: unknown): (RenownData, number)
 end
 
 -- Restauration d'un profil migré (relecture QA MA4, TC-CB-09) à partir de SA copie `rn.b` : forme disque v18 -> forme
--- disque v17 (solde, 3 cumuls en centimes, version), `rn` retiré, prix payés de la station ramenés par RestorePaid
--- (jamais au-dessus de l'original). Renvoie nil si le profil n'a pas de copie (créé en v18 ou déjà restauré).
+-- disque v17, ou v20 -> v19 depuis le schéma v19 (la copie garde la version d'avant) : solde, 3 cumuls en centimes,
+-- version, `rn` retiré, prix payés de la station ramenés par RestorePaid (jamais au-dessus de l'original). Renvoie nil si le profil n'a pas de copie (créé en v18 ou déjà restauré).
 -- Procédure complète (copie OU version du DataStore) : docs/TechnicalArchitecture.md, section « Courbe B : branchement serveur ».
 function RenownRules.Restore(encoded: { [string]: any }): { [string]: any }?
 	local rn = encoded.rn
-	if typeof(rn) ~= "table" or typeof(rn.b) ~= "table" or encoded.schemaVersion ~= RenownRules.SchemaVersion then
+	local version = encoded.schemaVersion
+	if
+		typeof(rn) ~= "table"
+		or typeof(rn.b) ~= "table"
+		or typeof(version) ~= "number"
+		or not Renown.IsCurveB(version)
+	then
 		return nil
 	end
 	local decoded = RenownRules.Decode(rn)
@@ -327,7 +334,9 @@ function RenownRules.Restore(encoded: { [string]: any }): { [string]: any }?
 	end
 	local out = table.clone(encoded)
 	out.rn = nil
-	out.schemaVersion = backup.version
+	-- QA security-chests-v19 m11 : version de la PAIRE sans courbe B (18 -> 17, 20 -> 19, 22 -> 21), jamais plus
+	-- ancienne : un v20 issu d'un v18 revient en v19 (collection protégée), pas en v17.
+	out.schemaVersion = version - 1
 	out.cents = backup.cents
 	local stats = if typeof(encoded.stats) == "table" then table.clone(encoded.stats) else {}
 	stats.totalEarned = backup.totalEarned

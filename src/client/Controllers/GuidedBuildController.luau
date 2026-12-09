@@ -49,15 +49,19 @@ local Network = require(Types:WaitForChild("Network"))
 local Signal = require(Utilities:WaitForChild("Signal"))
 local SlopeRules = require(Utilities:WaitForChild("SlopeRules"))
 local SpotRules = require(Utilities:WaitForChild("SpotRules"))
+local StationModels = require(Types:WaitForChild("StationModels"))
+local StationModelsConfig = require(Config:WaitForChild("StationModels"))
 local ValleyTemplate = require(Config:WaitForChild("ValleyTemplate"))
 local World = require(Config:WaitForChild("World"))
 
 local UI = script.Parent.Parent:WaitForChild("UI")
+local BuildMenuRules = require(UI:WaitForChild("BuildMenuRules"))
 local BuildTray = require(UI:WaitForChild("BuildTray"))
 local BuildWorld = require(UI:WaitForChild("BuildWorld"))
 local Components = require(UI:WaitForChild("Components"))
 local Feedback = require(UI:WaitForChild("Feedback"))
 local RefonteView = require(UI:WaitForChild("RefonteView"))
+local SnowCurtain = require(UI:WaitForChild("SnowCurtain"))
 local StationView = require(UI:WaitForChild("StationView"))
 local Strings = require(UI:WaitForChild("Strings"))
 
@@ -98,6 +102,13 @@ GuidedBuildController.Opened = Signal.new() :: Signal.Signal<()>
 
 -- État mutable regroupé (limite de locales de premier niveau, tools/code/check_top_locals.py).
 local st = {
+	-- Modèles de station (DEC-098) : onglet du menu à 3 onglets (Bâtir · Décor · Modèles), carte, emplacement du choix
+	-- d'objet (nil : liste des emplacements), dernier état du serveur (Remote ModelsState), « Décorer pour moi » armé.
+	mmTab = "Build" :: BuildMenuRules.Tab,
+	mmCard = 1,
+	mmSlot = nil :: string?,
+	models = nil :: StationModels.ModelsSnapshot?,
+	autoArmedUntil = 0,
 	demolishArmed = nil :: string?, -- 2026-12-08 : carte « Démolir » pressée une fois (2e pression = démolir)
 	state = "Closed" :: State,
 	tray = nil :: BuildTrayRules.Tray?,
@@ -222,6 +233,14 @@ local function currentCards(): { Card }
 	local tray = st.tray
 	if tray == nil then
 		return {}
+	end
+	if typeof(player:GetAttribute(ATTR.StationModel)) == "string" then
+		-- DEC-098 : onglet Bâtir des modèles = bâtiments puis pistes et remontées (l'onglet Pistes n'existe plus).
+		local list = table.clone(tray.tabs.Build or {})
+		for _, card in tray.tabs.Slopes or {} do
+			table.insert(list, card)
+		end
+		return list
 	end
 	return tray.tabs[BuildTrayRules.Tabs[st.tab]] or {}
 end
@@ -415,7 +434,135 @@ local function cardView(card: Card): BuildTray.CardView
 	}
 end
 
+-- ===== Modèles de station (DEC-098 ; docs/ui/CONSTRUIRE_MODELES.md §7) =====
+-- Allumé quand le serveur publie l'attribut StationModel (Features.StationModels ou dérogation MET_Debug ModelsOn).
+-- Onglets BuildMenuRules.Tabs() : Bâtir (plateau d'avant, onglet 1 ; les genres placés par le modèle -> BuildKind,
+-- sans choix de place), Décor (emplacements du modèle -> choix d'objet -> DecorSet ; Carré : retirer), Modèles
+-- (plans -> ModelAdopt). Éteint : rien ne change (3 onglets d'avant).
+local function modelsOn(): boolean
+	return typeof(player:GetAttribute(ATTR.StationModel)) == "string"
+end
+
+local MODEL_INFOS: { BuildMenuRules.ModelInfo } = {}
+for _, spec in StationModelsConfig.List do
+	table.insert(MODEL_INFOS, { id = spec.id, order = spec.order, style = spec.style, condition = spec.unlock })
+end
+
+local function modelsState(): BuildMenuRules.ModelsState
+	local snap = st.models
+	local unlocked: { [string]: boolean } = {}
+	local seen: { [string]: boolean } = {}
+	for _, id in if snap then snap.unlocked else {} do
+		unlocked[id] = true
+	end
+	for _, id in if snap then snap.seen else {} do
+		seen[id] = true
+	end
+	return {
+		current = if snap then snap.current else StationModelsConfig.FirstModel,
+		unlocked = unlocked,
+		seen = seen,
+		cooldownEnds = if snap and snap.cooldownEnds > 0 then snap.cooldownEnds else nil,
+		blocked = if snap then snap.blocked else nil,
+	}
+end
+
+local function decorSlots(): { BuildMenuRules.DecorSlot }
+	local snap = st.models
+	return if snap then snap.slots :: any else {}
+end
+
+local function pickerSlot(): BuildMenuRules.DecorSlot?
+	for _, slot in decorSlots() do
+		if slot.id == st.mmSlot then
+			return slot
+		end
+	end
+	return nil
+end
+
+local function pickerRows(): { BuildMenuRules.ObjectRow }
+	local slot, snap = pickerSlot(), st.models
+	if slot == nil or snap == nil then
+		return {}
+	end
+	return BuildMenuRules.ObjectRows(slot, (snap.objects[slot.type] or {}) :: any, number(ATTR.Cents), nil)
+end
+
+local function sortedInfos(): { BuildMenuRules.ModelInfo }
+	local list = table.clone(MODEL_INFOS)
+	table.sort(list, function(a, b)
+		return a.order < b.order
+	end)
+	return list
+end
+
+-- Cartes de l'onglet Décor (emplacements ou objets) ou Modèles, avec fiche et invites.
+local function modelsView(): ({ any }, string, { string }, { Hint })
+	if st.mmTab == "Models" then
+		local state = modelsState()
+		local cards = BuildMenuRules.ModelCards(MODEL_INFOS, state)
+		local info = sortedInfos()[st.mmCard]
+		local title, lines = BuildMenuRules.ModelSheet(info, state, Workspace:GetServerTimeNow())
+		local adoptable = BuildMenuRules.AdoptRefusal(info, state, Workspace:GetServerTimeNow()) == nil
+		return cards, title, lines, BuildMenuRules.Hints("Models", { adoptable = adoptable }) :: any
+	end
+	if st.mmSlot ~= nil then
+		local rows = pickerRows()
+		local cards = BuildMenuRules.ObjectCards(rows, nil)
+		local title, lines = BuildMenuRules.ObjectSheet(rows[st.mmCard])
+		local slot = pickerSlot()
+		return cards,
+			title,
+			lines,
+			BuildMenuRules.Hints("Picker", { filled = slot ~= nil and slot.filled ~= nil }) :: any
+	end
+	local cards = BuildMenuRules.DecorSlotCards(decorSlots())
+	local _, order = BuildMenuRules.DecorSlotCards(decorSlots())
+	local slot = decorSlots()[order[st.mmCard] or 0]
+	local lines: { string } = {}
+	local pill = pillText()
+	if pill then
+		table.insert(lines, pill)
+	end
+	return cards,
+		if slot then BuildMenuRules.TypeName(slot.type) else "",
+		lines,
+		BuildMenuRules.Hints("Decor", { filled = slot ~= nil and slot.filled ~= nil }) :: any
+end
+
+local function modelsTabs(): { BuildTray.TabView }
+	-- Pastille sur Modèles : un plan débloqué pas encore annoncé (« Nouveau »).
+	local state = modelsState()
+	local fresh = false
+	for id in state.unlocked do
+		if not (state.seen or {})[id] then
+			fresh = true
+		end
+	end
+	return BuildMenuRules.Tabs({ Models = fresh }) :: any
+end
+
+local function renderModelsTray()
+	local cards, title, lines, hints = modelsView()
+	st.mmCard = math.clamp(st.mmCard, 1, math.max(1, #cards))
+	BuildTray.ShowTray({
+		title = B.Title,
+		tabs = if st.mmSlot ~= nil then {} else modelsTabs(),
+		activeTab = BuildMenuRules.TabIndex(st.mmTab),
+		cards = cards :: any,
+		selected = st.mmCard,
+		sheetTitle = title,
+		sheetLines = lines,
+		hints = hints,
+	})
+end
+
 local function renderTray()
+	if modelsOn() and st.mmTab ~= "Build" then
+		renderModelsTray()
+		return
+	end
 	local tray = st.tray
 	if tray == nil then
 		return
@@ -433,6 +580,9 @@ local function renderTray()
 			icon = TAB_ICONS[index],
 			dot = BuildTrayRules.HasRecommended(tray.tabs[tab]),
 		}
+	end
+	if modelsOn() then
+		tabs = modelsTabs() -- DEC-098 : Bâtir · Décor · Modèles (Bâtir = onglet 1 d'avant)
 	end
 	local views: { BuildTray.CardView } = {}
 	for index, card in cards do
@@ -471,7 +621,7 @@ local function renderTray()
 	BuildTray.ShowTray({
 		title = B.Title,
 		tabs = tabs,
-		activeTab = st.tab,
+		activeTab = if modelsOn() then 1 else st.tab,
 		cards = views,
 		selected = st.card,
 		sheetTitle = if chosen then cardName(chosen) else "",
@@ -701,6 +851,11 @@ local function openTray(tab: BuildTrayRules.Tab?, cardId: string?)
 	local tray = st.tray :: BuildTrayRules.Tray
 	st.tab = table.find(BuildTrayRules.Tabs, tab or tray.openTab) or 1
 	st.card = 1
+	st.mmSlot, st.mmCard = nil, 1
+	if modelsOn() then
+		st.tab = 1
+		st.mmTab = if tab == "Decor" and cardId == nil then "Decor" else "Build"
+	end
 	if cardId then
 		refreshTray(cardId)
 	end
@@ -1083,6 +1238,12 @@ local function activateCard()
 	st.demolishArmed = nil
 	st.lastTab = BuildTrayRules.Tabs[st.tab]
 	Feedback.Play("UiConfirm")
+	if modelsOn() and card.action == "Spot" and card.kind and StationModels.KindToBuilding[card.kind] ~= nil then
+		-- DEC-098 : le modèle adopté donne la place ; le serveur la relit (aucune position envoyée).
+		st.chosen = card
+		sendPending("BuildKind", card.kind)
+		return
+	end
 	if card.action == "Spot" or card.action == "Move" then
 		enterSpots(card)
 	elseif card.action == "Slope" then
@@ -1111,8 +1272,99 @@ local function backToTray()
 	renderTray()
 end
 
+-- ===== Modèles de station : actions =====
+
+local function modelsCount(): number
+	local cards = modelsView()
+	return #cards
+end
+
+local function modelsConfirm()
+	if st.mmTab == "Models" then
+		local info = sortedInfos()[st.mmCard]
+		local refusal = BuildMenuRules.AdoptRefusal(info, modelsState(), Workspace:GetServerTimeNow())
+		if info == nil or refusal ~= nil then
+			Feedback.Play("Refuse")
+			BuildTray.Shake()
+			setPill(BuildMenuRules.RefusalText(refusal), "error")
+			renderModelsTray()
+			return
+		end
+		Feedback.Play("UiConfirm")
+		Net.FireServer(Network.Names.ModelAdopt, info.id)
+		return
+	end
+	if st.mmSlot == nil then
+		local _, order = BuildMenuRules.DecorSlotCards(decorSlots())
+		local slot = decorSlots()[order[st.mmCard] or 0]
+		if slot == nil then
+			Feedback.Play("Refuse")
+			return
+		end
+		st.mmSlot, st.mmCard = slot.id, 1
+		Feedback.Play("UiConfirm")
+		renderModelsTray()
+		return
+	end
+	local row = pickerRows()[st.mmCard]
+	if row == nil or row.state ~= "Available" then
+		Feedback.Play("Refuse")
+		BuildTray.Shake()
+		return
+	end
+	Feedback.Play("UiConfirm")
+	local object = row.object
+	if object.index == 0 then
+		Net.FireServer(Network.Names.DecorSet, st.mmSlot, 0, object.baseKey)
+	else
+		Net.FireServer(Network.Names.DecorSet, st.mmSlot, object.index)
+	end
+	st.mmSlot, st.mmCard = nil, 1
+end
+
+-- Carré : choix d'objet -> retirer l'objet de l'emplacement ; liste des emplacements -> « Décorer pour moi »
+-- (1re pression : aperçu du serveur dans la fiche ; 2e pression dans les 4 s : action).
+local function modelsModify()
+	if st.mmTab ~= "Decor" then
+		return
+	end
+	if st.mmSlot ~= nil then
+		local slot = pickerSlot()
+		if slot == nil or slot.filled == nil then
+			Feedback.Play("Refuse")
+			return
+		end
+		Feedback.Play("UiBack")
+		Net.FireServer(Network.Names.DecorClear, slot.id)
+		st.mmSlot, st.mmCard = nil, 1
+		return
+	end
+	if os.clock() < st.autoArmedUntil then
+		st.autoArmedUntil = 0
+		Feedback.Play("UiConfirm")
+		Net.FireServer(Network.Names.DecorAuto, "Fill")
+		return
+	end
+	task.spawn(function()
+		local ok, preview = pcall(Net.InvokeServer, Network.Names.DecorAutoPreview, "Fill")
+		if ok and typeof(preview) == "table" then
+			st.autoArmedUntil = os.clock() + 4
+			setPill(BuildMenuRules.AutoLabel(preview :: any), "info")
+			if st.state == "Tray" and st.mmTab == "Decor" then
+				renderModelsTray()
+			end
+		end
+	end)
+end
+
 local function step(delta: number)
 	local state = st.state
+	if state == "Tray" and modelsOn() and st.mmTab ~= "Build" then
+		st.mmCard = BuildTrayRules.Wrap(st.mmCard, delta, modelsCount())
+		Feedback.Play("UiMove")
+		renderModelsTray()
+		return
+	end
 	if state == "Tray" then
 		st.demolishArmed = nil
 		st.card = BuildTrayRules.Wrap(st.card, delta, #currentCards())
@@ -1143,6 +1395,18 @@ end
 
 local function tabStep(delta: number)
 	local state = st.state
+	if state == "Tray" and modelsOn() then
+		if st.mmSlot ~= nil then
+			return -- choix d'objet : plateau sans onglets
+		end
+		st.demolishArmed = nil
+		local tabs: { BuildMenuRules.Tab } = { "Build", "Decor", "Models" }
+		local index = BuildTrayRules.Wrap(table.find(tabs, st.mmTab) or 1, delta, #tabs)
+		st.mmTab, st.mmCard, st.card, st.tab = tabs[index], 1, 1, 1
+		Feedback.Play("UiTab")
+		renderTray()
+		return
+	end
 	if state == "Tray" then
 		st.demolishArmed = nil -- U0-B (P6) : changer d'onglet désarme la carte « Démolir »
 		st.tab = BuildTrayRules.Wrap(st.tab, delta, #BuildTrayRules.Tabs)
@@ -1181,7 +1445,9 @@ end
 
 local function confirm()
 	local state = st.state
-	if state == "Tray" then
+	if state == "Tray" and modelsOn() and st.mmTab ~= "Build" then
+		modelsConfirm()
+	elseif state == "Tray" then
 		activateCard()
 	elseif state == "SpotPicker" then
 		confirmSpot()
@@ -1201,7 +1467,11 @@ end
 
 local function back()
 	local state = st.state
-	if state == "Tray" then
+	if state == "Tray" and modelsOn() and st.mmSlot ~= nil then
+		st.mmSlot, st.mmCard = nil, 1
+		Feedback.Play("UiBack")
+		renderModelsTray()
+	elseif state == "Tray" then
 		close(false)
 	elseif state == "SpotPicker" or state == "RoutePicker" then
 		backToTray()
@@ -1216,6 +1486,8 @@ end
 local function modify()
 	if st.state == "RoutePicker" then
 		enterEdit()
+	elseif st.state == "Tray" and modelsOn() then
+		modelsModify()
 	end
 end
 
@@ -1278,6 +1550,21 @@ local function onResult(payload: unknown)
 	end
 	local result = payload :: ClientContract.ActionResult
 	local action = result.action
+	if action == "ModelAdopt" or action == "DecorSet" or action == "DecorClear" or action == "DecorAuto" then
+		-- DEC-098 : le plateau reste ouvert ; l'état arrive par ModelsState. Refus : message du serveur.
+		if not result.ok then
+			Feedback.Play("Refuse")
+			setPill(BuildMenuRules.RefusalText(result.error), "error")
+		elseif action == "DecorAuto" then
+			setPill(BuildMenuRules.AutoResult(result :: any), "good")
+		elseif action == "ModelAdopt" then
+			SnowCurtain.Play(nil, nil) -- rideau de neige : la station change derrière
+		end
+		if st.state == "Tray" then
+			renderTray()
+		end
+		return
+	end
 	if action == "SlopeRemove" and st.state == "Tray" then
 		-- U0-B (P5) : plateau rafraîchi sur la réponse du serveur (carte retirée ou gardée), plus seulement après 0,8 s.
 		st.demolishArmed = nil
@@ -1465,6 +1752,17 @@ function GuidedBuildController.Start()
 	end)
 	bind("TrayModify", modify)
 	Net.OnClientEvent(Network.Names.ActionResult, onResult)
+	SnowCurtain.Init()
+	-- DEC-098 : état des modèles et des décors (affichage) ; plateau redessiné s'il montre Décor ou Modèles.
+	Net.OnClientEvent(Network.Names.ModelsState, function(payload: unknown)
+		if typeof(payload) ~= "table" then
+			return
+		end
+		st.models = payload :: any
+		if st.state == "Tray" and modelsOn() and st.mmTab ~= "Build" then
+			renderModelsTray()
+		end
+	end)
 	-- Pose de décor : le bandeau suit l'aperçu de BuildController (validité, « Posés : n »).
 	-- Construction bloquée (dameuse) : tout se ferme.
 	BuildController.StateChanged:Connect(function()
