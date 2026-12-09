@@ -568,6 +568,20 @@ Strings.Settings = table.freeze({
 			label = "Revoir l'arrivée dans la vallée",
 			help = "Rejoue la cinématique d'arrivée. Passable d'une touche ; rien n'est redonné ni changé.",
 		},
+		-- Nouveau début (DEC-108, ui-ux 2026-12-09) : aides du projecteur et réparation jouée. Lignes visibles seulement
+		-- quand le réglage existe (section « assist » proposée au Lead) ou que l'action est branchée.
+		screenHints = {
+			label = "Aides à l'écran",
+			help = "Montre où agir au début : écran grisé autour du bon bouton, bulle courte.",
+		},
+		replayHints = {
+			label = "Revoir les aides",
+			help = "Les aides du début reviendront au bon moment. Rien n'est perdu ni redonné.",
+		},
+		simplePress = {
+			label = "Appui simple au lieu de maintenir",
+			help = "Pour les gestes à maintenir (réparer) : un appui suffit, sans garder la touche enfoncée.",
+		},
 		-- Prise en main Ultra (ui-ux, 2026-12-09) : ligne d'action de l'onglet Interface (UI/Onboarding).
 		replayOnboarding = {
 			label = "Revoir la prise en main",
@@ -2394,8 +2408,8 @@ Strings.Refonte = table.freeze({
 			CafeCounter = "Comptoir de la buvette",
 			CashRegister = "Caisse enregistreuse",
 			Welcome7 = "Car des écoles",
-			TBar6 = "Départ automatique",
-			TBar7 = "Archets biplaces",
+			TBar6 = "Restaurer la gare", -- grande réparation 3/3 (ACCUEIL_10_MIN §5 et §12)
+			TBar7 = "Réparer le pylône", -- grande réparation 1/3
 			CafeStove = "Poêle de la buvette",
 			SecondCounter = "2e guichet",
 			RentalLevel2 = "Agrandir la location",
@@ -2404,7 +2418,7 @@ Strings.Refonte = table.freeze({
 			Welcome9 = "Navette de la gare",
 			PayTerminal = "Terminal de paiement",
 			GroomerRestart = "Dameuse en route",
-			TBar8 = "Deuxième voie",
+			TBar8 = "Remplacer le câble", -- grande réparation 2/3
 			Welcome10 = "Hôtels partenaires",
 			Notebook = "Carnet de Steve",
 			DecorFir = "Sapin",
@@ -2505,6 +2519,27 @@ Strings.Refonte = table.freeze({
 		Hours = "{n} h",
 		HoursMinutes = "{h} h {m} min",
 		Moments = "quelques instants",
+		-- « Une amélioration à faire » (U1 lot 3, DEC-111 point 18 ; UI/NextActionLine, relu par ui-ux le 2026-12-09).
+		Next = table.freeze({
+			Lead = "Une amélioration à faire :",
+			Repair = "serrer le dernier boulon du téléski de Steve",
+			Pad = "{name} ({price})",
+			PadFree = "{name} (offert)",
+			Hire = "embaucher {name}, {post} ({price})",
+			Step = "{object} : {line} ({price})",
+			Mission = "{title}",
+			Generic = "une amélioration ({price})",
+		}),
+		NextEnglish = table.freeze({ -- traduction future (non affichée)
+			Lead = "Something to improve:",
+			Repair = "tighten the last bolt of Steve's T-bar",
+			Pad = "{name} ({price})",
+			PadFree = "{name} (free)",
+			Hire = "hire {name}, {post} ({price})",
+			Step = "{object}: {line} ({price})",
+			Mission = "{title}",
+			Generic = "an upgrade ({price})",
+		}),
 	}),
 	Crew = table.freeze({
 		Title = "Équipe",
@@ -4766,6 +4801,44 @@ Strings.Equip = deepFreeze({
 		},
 		Worn = "Skis on",
 		Removed = "Skis off: you're walking",
+	},
+})
+
+-- Projecteur du nouveau début (DEC-108, UI/Spotlight ; scénario docs/reports/point-tuto-scenario-2026-12-09.md §2) :
+-- bulles de 8 mots au plus, jamais d'ordre sec. Relu par ui-ux (2026-12-09).
+Strings.Spotlight = deepFreeze({
+	HintPad = "Marche sur la plaque",
+	HintServe = "Encaisse les clients",
+	HintHire = "Embauche Léa",
+	HintUpgrade = "Plus beau = plus de clients",
+	HintSkill = "Choisis ta 1re compétence",
+	HintCapacity = "File pleine : ajoute de la capacité",
+	Skip = "Passer",
+	SkipKeyboard = "Passer",
+	English = { -- traduction future (non affichée)
+		HintPad = "Step on the plate",
+		HintServe = "Serve the customers",
+		HintHire = "Hire Léa",
+		HintUpgrade = "Prettier = more customers",
+		HintSkill = "Pick your first skill",
+		HintCapacity = "Queue full: add capacity",
+		Skip = "Skip",
+		SkipKeyboard = "Skip",
+	},
+})
+
+-- Réparation jouée du téléski de Steve (DEC-110 technique 1, UI/RepairButton). « Tap » : réglage « Appui simple au
+-- lieu de maintenir » (accessibilité). Relu par ui-ux (2026-12-09).
+Strings.HeritageBolt = deepFreeze({
+	Hold = "Maintiens pour réparer",
+	Tap = "Appuie pour réparer",
+	Done = "Serré !",
+	Marker = "Le dernier boulon",
+	English = { -- traduction future (non affichée)
+		Hold = "Hold to repair",
+		Tap = "Press to repair",
+		Done = "Tight!",
+		Marker = "The last bolt",
 	},
 })
 
