@@ -565,3 +565,9 @@ En plus des 4 agents du mode Ultra (DEC-071), un agent art-blender-artist tourne
 1. Coffres achetés avec l argent du jeu (jamais en Robux pour l instant), chances affichées ; remplace « aucun achat » de DEC-029 / Audit. 8 raretés du plan Ultra conservées.
 2. Doublons transformés en éclats, échangés contre l objet voulu.
 3. Les skis du joueur sont avancés (avant les courses) pour que les courses soient au lancement.
+
+## DEC-090 — Quêtes du jour sans argent, ×2 à pied gardé, rareté « Aurore » (2026-12-09, créateur)
+« Oui pour toutes tes recommandations » (2026-12-09 07:11 UTC), docs/design/ECONOMIE_BOUTIQUE_V2.md §14 :
+1. Les quêtes du jour ne donnent pas d argent (XP, éclats, coffre).
+2. Avec les skis du joueur, la vitesse ×2 à pied hors des pistes est gardée jusqu à la motoneige (complète DEC-071).
+3. La 8e rareté des coffres s appelle « Aurore » (pas « Lueur bleue », pour garder le secret des chapitres 8 à 10).
