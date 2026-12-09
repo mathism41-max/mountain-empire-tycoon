@@ -1,0 +1,73 @@
+{
+ "name": "MET_Wake_StationSign",
+ "triangles": 792,
+ "parts": {
+  "MET_Wake_StationSign_Anchor": 8,
+  "MET_Wake_StationSign_Glass": 324,
+  "MET_Wake_StationSign_Sign_Night": 12,
+  "MET_Wake_StationSign_Snow": 92,
+  "MET_Wake_StationSign_Timber": 356
+ },
+ "size_studio": [
+  19.0,
+  11.81,
+  2.6
+ ],
+ "markers": {
+  "SignFace": [
+   0.0,
+   9.15,
+   -0.24
+  ],
+  "Bulb_1": [
+   -7.0,
+   10.98,
+   -0.72
+  ],
+  "Bulb_2": [
+   -5.25,
+   10.98,
+   -0.72
+  ],
+  "Bulb_3": [
+   -3.5,
+   10.98,
+   -0.72
+  ],
+  "Bulb_4": [
+   -1.75,
+   10.98,
+   -0.72
+  ],
+  "Bulb_5": [
+   0.0,
+   10.98,
+   -0.72
+  ],
+  "Bulb_6": [
+   1.75,
+   10.98,
+   -0.72
+  ],
+  "Bulb_7": [
+   3.5,
+   10.98,
+   -0.72
+  ],
+  "Bulb_8": [
+   5.25,
+   10.98,
+   -0.72
+  ],
+  "Bulb_9": [
+   7.0,
+   10.98,
+   -0.72
+  ]
+ },
+ "colliders": [
+  "PostL",
+  "PostR"
+ ],
+ "date": "2026-12-09"
+}

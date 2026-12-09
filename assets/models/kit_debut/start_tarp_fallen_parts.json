@@ -1,0 +1,17 @@
+{
+ "name": "MET_Wake_StartTarp_Fallen",
+ "triangles": 234,
+ "parts": {
+  "MET_Wake_StartTarp_Fallen_Canvas": 178,
+  "MET_Wake_StartTarp_Fallen_Rope": 32,
+  "MET_Wake_StartTarp_Fallen_SnowShade": 24
+ },
+ "size_studio": [
+  3.37,
+  0.63,
+  2.19
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

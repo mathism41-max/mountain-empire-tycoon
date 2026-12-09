@@ -1,0 +1,45 @@
+{
+ "name": "MET_Wake_SnowySteps",
+ "triangles": 672,
+ "parts": {
+  "MET_Wake_SnowySteps_SnowA_Snow": 92,
+  "MET_Wake_SnowySteps_SnowB_Snow": 92,
+  "MET_Wake_SnowySteps_SnowC_Snow": 92,
+  "MET_Wake_SnowySteps_SnowD_Snow": 92,
+  "MET_Wake_SnowySteps_Timber": 304
+ },
+ "size_studio": [
+  6.6,
+  4.17,
+  6.2
+ ],
+ "markers": {
+  "Step_1": [
+   0.0,
+   0.9,
+   -2.25
+  ],
+  "Step_2": [
+   0.0,
+   1.8,
+   -0.75
+  ],
+  "Step_3": [
+   0.0,
+   2.7,
+   0.75
+  ],
+  "Step_4": [
+   0.0,
+   3.6,
+   2.25
+  ]
+ },
+ "colliders": [
+  "Step1",
+  "Step2",
+  "Step3",
+  "Step4"
+ ],
+ "date": "2026-12-09"
+}

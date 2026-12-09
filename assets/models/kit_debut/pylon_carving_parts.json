@@ -1,0 +1,29 @@
+{
+ "name": "MET_Secret_PylonCarving",
+ "triangles": 348,
+ "parts": {
+  "MET_Secret_PylonCarving_Anchor": 8,
+  "MET_Secret_PylonCarving_CutWood": 216,
+  "MET_Secret_PylonCarving_Iron": 80,
+  "MET_Secret_PylonCarving_Timber": 44
+ },
+ "size_studio": [
+  1.8,
+  2.8,
+  0.4
+ ],
+ "markers": {
+  "Inspect": [
+   0.0,
+   1.4,
+   -0.2
+  ],
+  "Sparkle": [
+   0.0,
+   2.3,
+   -0.25
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

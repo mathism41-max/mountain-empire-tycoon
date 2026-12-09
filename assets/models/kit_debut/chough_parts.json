@@ -1,0 +1,42 @@
+{
+ "name": "MET_Animal_Chough",
+ "triangles": 374,
+ "parts": {
+  "MET_Animal_Chough_Anchor": 8,
+  "MET_Animal_Chough_Plumage": 180,
+  "MET_Animal_Chough_Red": 48,
+  "MET_Animal_Chough_White": 40,
+  "MET_Animal_Chough_WingL_Plumage": 44,
+  "MET_Animal_Chough_WingR_Plumage": 44,
+  "MET_Animal_Chough_Yellow": 10
+ },
+ "size_studio": [
+  5.79,
+  1.79,
+  2.99
+ ],
+ "markers": {
+  "WingL": [
+   -0.3,
+   1.25,
+   -0.06
+  ],
+  "WingR": [
+   0.3,
+   1.25,
+   -0.06
+  ],
+  "Head": [
+   0.0,
+   1.45,
+   -0.85
+  ],
+  "Feet": [
+   0.0,
+   0.0,
+   -0.1
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,24 @@
+{
+ "name": "MET_Wake_StartTarp",
+ "triangles": 268,
+ "parts": {
+  "MET_Wake_StartTarp_Anchor": 8,
+  "MET_Wake_StartTarp_Canvas": 148,
+  "MET_Wake_StartTarp_Rope": 52,
+  "MET_Wake_StartTarp_Snow": 60
+ },
+ "size_studio": [
+  3.0,
+  7.15,
+  1.23
+ ],
+ "markers": {
+  "Knot": [
+   0.95,
+   4.55,
+   -0.25
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

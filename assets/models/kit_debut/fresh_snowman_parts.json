@@ -1,0 +1,34 @@
+{
+ "name": "MET_Secret_FreshSnowman",
+ "triangles": 718,
+ "parts": {
+  "MET_Secret_FreshSnowman_Anchor": 8,
+  "MET_Secret_FreshSnowman_Bark": 48,
+  "MET_Secret_FreshSnowman_Fabric": 132,
+  "MET_Secret_FreshSnowman_Iron": 100,
+  "MET_Secret_FreshSnowman_Orange": 10,
+  "MET_Secret_FreshSnowman_Snow": 300,
+  "MET_Secret_FreshSnowman_SnowShade": 120
+ },
+ "size_studio": [
+  4.06,
+  4.91,
+  3.58
+ ],
+ "markers": {
+  "Inspect": [
+   0.0,
+   4.25,
+   -0.7
+  ],
+  "Sparkle": [
+   0.0,
+   4.9,
+   -0.4
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}
