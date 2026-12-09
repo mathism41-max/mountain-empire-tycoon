@@ -47,6 +47,13 @@
 --                  champs v21 (md, mu, dk, dr) restent à leurs valeurs. À allumer après : relecture QA (sauvegarde,
 --                  argent), onglets de l'interface (ui-ux), Play (adoption, décor, quartiers, 2 joueurs).
 
+-- Animation (DEC-099, 2026-12-09) :
+--   Companions   : compagnons qui suivent leur joueur (Services/CompanionService : attribut Player Companion ;
+--                  Controllers/CompanionController : copie locale, Idle / Walk / Run selon la vitesse, détail par
+--                  distance). Éteint : aucun attribut, aucun compagnon. Dérogation Studio par joueur : MET_Debug
+--                  « CompanionsOn » (FeatureGate, store _DEV). À allumer après : l'équipement d'un compagnon par le menu
+--                  de la collection (ui-ux), relecture QA, Play à 2 joueurs (compagnon de l'autre joueur visible).
+
 export type FeaturesConfig = {
 	AlphaDomain: boolean,
 	Chests: boolean,
@@ -60,6 +67,7 @@ export type FeaturesConfig = {
 	Snowmobile: boolean,
 	Bag: boolean,
 	StationModels: boolean,
+	Companions: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
@@ -75,6 +83,7 @@ local Features: FeaturesConfig = table.freeze({
 	Snowmobile = false,
 	Bag = false,
 	StationModels = false,
+	Companions = false,
 })
 
 return Features

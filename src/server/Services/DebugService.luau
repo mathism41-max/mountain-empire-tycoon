@@ -97,6 +97,8 @@
 --   ChestPity, ChestRig, ChestOpen, Serials, SerialsOffline, SerialRetry : voir Services/CollectionDebug.
 --   Modèles de station (DEC-098) : ModelsOn, Models, ModelAdopt, DecorSet, DecorClear, DecorAuto : voir
 --   Services/StationModelDebug.
+-- DEC-099 (animation) : ChairRide, ChairBoard (Services/ChairRideService) ; CompanionsOn, Companion
+--   (Services/CompanionService).
 --   D:Invoke("RaceSim", on?, cible?)               -> QA M2 : course simulée (RaceService.DebugSetRacing, Studio) :
 --                                                    motoneige rangée, boules bloquées pour ce coureur seulement (m9)
 --   Passage complet (critère 3) : SetSnow 0 ; GroomerStart ; GroomerHold 70 ; attendre ~65 s ; Groomer
@@ -304,6 +306,8 @@ local SnowmobileService = require(script.Parent.SnowmobileService)
 local SnowballService = require(script.Parent.SnowballService)
 local CollectionDebug = require(script.Parent.CollectionDebug)
 local StationModelDebug = require(script.Parent.StationModelDebug)
+local ChairRideService = require(script.Parent.ChairRideService)
+local CompanionService = require(script.Parent.CompanionService)
 local RaceService = require(script.Parent.RaceService)
 local LookRules = require(ReplicatedStorage.Shared.Utilities.LookRules)
 local EconomyRenown = require(ReplicatedStorage.Shared.Config.EconomyRenown)
@@ -3225,6 +3229,9 @@ end
 CollectionDebug.Register(COMMANDS, resolvePlayer, noPlayer)
 -- Modèles de station (DEC-098) : commandes de Services/StationModelDebug.
 StationModelDebug.Register(COMMANDS, resolvePlayer, noPlayer)
+-- DEC-099 (animation) : télésiège animé (ChairRide, ChairBoard) et compagnons (CompanionsOn, Companion).
+ChairRideService.Register(COMMANDS, resolvePlayer, noPlayer)
+CompanionService.Register(COMMANDS, resolvePlayer, noPlayer)
 do
 	local help = COMMANDS.Help
 	COMMANDS.Help = function(...: unknown): Reply
@@ -3234,6 +3241,12 @@ do
 				table.insert(reply.commands, line)
 			end
 			for _, line in StationModelDebug.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in ChairRideService.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in CompanionService.Help do
 				table.insert(reply.commands, line)
 			end
 		end
