@@ -63,6 +63,7 @@ Ne lui fais pas répéter une décision déjà notée dans `docs/Decisions.md`. 
 - Importées puis adaptées : roblox-data, roblox-ui, roblox-input, roblox-text, roblox-tooling, roblox-debugging, roblox-audio (roblox-brain, MIT ; gamedev-skills, Apache 2.0). Chaque dossier garde sa licence ; l'encadré « Adaptations Mountain Empire » prime sur le texte d'origine, et les décisions priment sur tout.
 - Relecture du code écrit par une IA : relecture-code-ia (agent QA, à chaque relecture de lot et script Gemini).
 - Import de modèles : import-blender-roblox ; le « oui » du créateur est obligatoire avant chaque lot (DEC-025).
+- Animation d'interface et de mouvement : motion-design (LottieFiles, MIT, adaptée à Roblox le 2026-12-09, demande du créateur) ; à charger par ui-ux et le Lead pour toute animation.
 - Économie : tycoon-economy-balancing ; simulateurs `tools/validation/economy*.py` obligatoires avant tout changement de prix.
 
 ## Outils de l'environnement (audit du 2026-12-06, voir `docs/INSTALLATION_REPORT.md`)
