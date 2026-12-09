@@ -23,14 +23,13 @@
 --   ChestService.SendState(player)                    -- ChestState (menu, historique)
 --   ChestService.GiveChests(player, kind, n): number?  -- MET_Debug « GiveChests » (Studio, store de test) : réserve
 --   ChestService.SetPity(player, kind, counters): boolean -- MET_Debug « ChestPity » (Studio, store de test)
---   ChestService.SetRig(player, rig?): boolean         -- MET_Debug « ChestRig » (Studio) : prochaine ouverture forcée
+--   ChestService.SetRig(player, rig?): boolean         -- MET_Debug « ChestRig » (Studio ET store de test, CH-1) : prochaine ouverture forcée
 --   ChestService.DebugGrant(player, itemId): boolean   -- MET_Debug « GiveItem » (Studio, store de test)
 --   ChestService.DebugSetShards(player, n): number?    -- MET_Debug « Shards » (Studio, store de test)
 --   ChestService.GetDebugState(player): { [string]: any }
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local Catalog = require(Shared.Config.Catalog)
@@ -53,7 +52,6 @@ local SerialService = require(script.Parent.SerialService)
 
 type BatchResult = ChestOpenRules.BatchResult
 
-local IS_STUDIO = RunService:IsStudio()
 local BEAM_MIN_RARITY = "Legendary"
 local BEAM_SCENE_DELAY = 2.5 -- s : durée approchée de la scène du coffre (0 en ouverture rapide)
 
@@ -170,7 +168,8 @@ function ChestService.Open(
 		equip = collection.equip,
 		now = os.time(),
 		globe = false,
-		rig = if IS_STUDIO then rig else nil,
+		-- CH-1 (QA security-chests-v19) : forçage seulement en Studio ET sur un store de test (DEC-097 point 30).
+		rig = if FeatureGate.OverridesAllowed() then rig else nil,
 	}, rng)
 	if batch.opened <= 0 then
 		-- Réserve vide ou genre inconnu : "Invalid" ; plafond des éclats : "Cap" (rien n'est écrit).
@@ -286,7 +285,7 @@ function ChestService.DebugSetShards(player: Player, shards: number): number?
 end
 
 function ChestService.SetRig(player: Player, rig: ChestOpenRules.Rig?): boolean
-	if not IS_STUDIO then
+	if not FeatureGate.OverridesAllowed() then
 		return false
 	end
 	rigs[player] = rig

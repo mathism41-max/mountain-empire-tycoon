@@ -207,7 +207,7 @@ function CollectionDebug.Register(commands: Commands, resolvePlayer: (unknown) -
 			return { ok = false, error = "ChestRig <Frost|DiamondFrost|Off>" }
 		end
 		local done = ChestService.SetRig(player, rig)
-		return { ok = done, rig = rig, error = if done then nil else "Studio seulement" }
+		return { ok = done, rig = rig, error = if done then nil else "Studio et store de test seulement" }
 	end
 
 	commands.ChestOpen = function(kind: unknown, n: unknown, target: unknown): Reply
