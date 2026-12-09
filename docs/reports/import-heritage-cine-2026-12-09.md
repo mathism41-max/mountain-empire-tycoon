@@ -244,3 +244,44 @@ Attributs : `MET_State` = "New"
 - La finition des rigs suppose qu'une MeshPart importée est centrée sur sa boîte (règle Roblox) et que FinishImport a fait le demi-tour habituel : elle le CONTRÔLE (écart d'articulation) et refuse de construire sinon.
 - `MET_Heritage_OldStation` a une poulie horizontale à 2,55 m, hors de portée des mains : la poulie de gros plan est un objet à part, à hauteur de main (1,05 m), même diamètre (2,40 m).
 
+
+## Résultat de l'import (2026-12-09, Studio Director, accord permanent du créateur du 09/12)
+
+**Statut : importé dans Studio** (MET_Sandbox, version 401 du place). Pas encore vérifié en jeu.
+
+**Envois Open Cloud** : 10 envois, tous approuvés par la modération.
+
+| Modèle | Asset ID | Taille mesurée (studs) |
+|---|---|---|
+| MET_Char_EmileOld_R15 | 83937127958699 | 1,81 × 5,60 × 1,23 |
+| MET_Char_EmileYoung_R15 | 84645117023205 | 1,81 × 5,51 × 1,15 |
+| MET_Char_ChildPerche_R15 | 124198717364996 | 1,25 × 4,21 × 3,31 |
+| MET_Cine_Pulley_New | 88948182438914 | 9,20 × 5,20 × 17,20 |
+| MET_Cine_Pulley_Rusty | 117077682095861 | 9,20 × 5,20 × 17,20 |
+| MET_Cine_Lever_New | 106248363309918 | 6,80 × 8,00 × 7,20 |
+| MET_Cine_Lever_Rusty | 130367354065288 | 6,80 × 8,00 × 7,20 |
+| MET_Cine_ChaletWindow_Lit | 75143698441466 | 8,00 × 8,00 × 3,60 |
+| MET_Cine_Perche_New | 128848171788596 | 0,80 × 18,21 × 0,90 |
+| Image MET_Cine_Characters_Color | 115343121218772 | 512 × 512 (`ATLAS` rempli dans la finition des rigs) |
+
+**Contrôles faits**
+- Nombre de MeshParts conforme pour les 9 modèles (15, 15, 15, 7, 10, 9, 10, 8, 4). Liens de paquet retirés.
+- Tailles mesurées : toutes à moins de 0,3 % de la fiche.
+- Rangement : `ReplicatedStorage.MET_Assets.Characters`, et `MET_Assets.Cinematic`, dossier créé pour ce lot. `MET_ImportStaging` est vide.
+- Finition des rigs : « rig R15 construit, 15 Motor6D », écart max 0 / 0 / 0,001 stud, texture posée, pour les 3 personnages.
+- Finition des accessoires : 6 modèles finis.
+
+  | Accessoire | SurfaceAppearance | Repères |
+  |---|---|---|
+  | Poulies | 0 | 8 |
+  | Leviers | 2 | 7 |
+  | Fenêtre | 2 | 4 |
+  | Perche | 0 | 3 |
+
+- Capture : `docs/reports/img/import-heritage-cine-studio-2026-12-09.jpg`. Les trois personnages sont de face vers −Z, les couleurs de l'atlas sont visibles, la fenêtre est éclairée avec la silhouette.
+
+**Pas encore fait**
+- Lecture d'une animation sur les rigs : en mode Édition, les Motor6D ne bougent pas, donc à vérifier en Play.
+- Captures en qualité basse.
+
+Le mannequin de l'outil d'animation (`Workspace.Rig`) a été rangé dans `ServerStorage.RBX_ASSISTANT_ANIMGEN.Rig`.

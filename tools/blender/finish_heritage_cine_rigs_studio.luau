@@ -18,7 +18,7 @@
 local Selection = game:GetService("Selection")
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
 
-local ATLAS = "" -- rbxassetid://<id> de MET_Cine_Characters_Color.png (à remplir après l'envoi ; vide = couleurs de la palette)
+local ATLAS = "rbxassetid://115343121218772" -- rbxassetid://<id> de MET_Cine_Characters_Color.png (à remplir après l'envoi ; vide = couleurs de la palette)
 
 type Joint = { name: string, p0: string, p1: string, off0: Vector3, off1: Vector3 }
 type Rig = { parts: { [string]: Enum.Material }, joints: { Joint }, hrpSize: Vector3, hrpOff: Vector3,
