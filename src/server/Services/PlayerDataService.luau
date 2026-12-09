@@ -32,6 +32,7 @@
 --   PlayerDataService.ProfileLoaded : Signal<(Player, Profile)>  -- écouteurs exécutés AVANT DataState = "Loaded"
 --                                                                 -- (s'ils ne yield pas : Signal = task.spawn)
 --   PlayerDataService.GetProfile(player): Profile?       -- nil si non chargé ou en cours de départ
+--   PlayerDataService.GetPlayTime(player): number?       -- temps de jeu cumulé EN DIRECT (s), nil si non chargé
 --   PlayerDataService.MarkDirty(player)                   -- sauvegarde regroupée sous DIRTY_SAVE_DELAY s
 --   PlayerDataService.SaveAsync(player): boolean          -- yield ; sauvegarde sans libérer le verrou
 --   PlayerDataService.GetStoreName(): string             -- diagnostic ("AUCUN …" si données désactivées)
@@ -809,6 +810,16 @@ function PlayerDataService.GetProfile(player: Player): Profile?
 		return nil
 	end
 	return state.profile
+end
+
+-- U1 (accueil, Utilities/WelcomeRules) : temps de jeu cumulé + la part de la session pas encore comptée. Lecture seule.
+function PlayerDataService.GetPlayTime(player: Player): number?
+	local state = sessions[player]
+	if state == nil or state.removing or state.released or state.lockLost then
+		return nil
+	end
+	local stored = state.profile.Data.stats.playTimeSeconds
+	return stored + math.max(0, math.floor(os.clock() - state.playMark))
 end
 
 -- Demande une sauvegarde regroupée : au plus une écriture par joueur toutes les DIRTY_SAVE_DELAY secondes

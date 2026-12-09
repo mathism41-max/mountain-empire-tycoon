@@ -1322,6 +1322,34 @@ function VisitorRules.AddGroup(state: SimState, count: number, vehicle: string, 
 	return accepted
 end
 
+-- U1 (ACCUEIL_10_MIN §3.5 point 2) : clients de l'ouverture : skieurs SIMULÉS déjà en route, ÉQUIPÉS (sans
+-- location), à `seconds[i]` secondes du guichet. Hors du motif « 1 sur 2 sans matériel » (state.arrivals inchangé) ;
+-- comptés dans report.arrivals par l'appelant s'il le souhaite. Renvoie le nombre ajouté (au plus 8, durées 1..120 s).
+function VisitorRules.AddOpeningSkiers(state: SimState, seconds: { number }): number
+	local added = 0
+	for _, value in seconds do
+		if added >= 8 then
+			break
+		end
+		if typeof(value) == "number" and value == value and value >= 1 and value <= 120 then
+			table.insert(state.visitors, {
+				id = state.nextVisitorId,
+				stage = S.WalkIn,
+				timer = value,
+				duration = value,
+				needsRental = false,
+				lapsLeft = V.Descents,
+				wait = 0,
+				satExtra = 0,
+				noCafe = false,
+			})
+			state.nextVisitorId = state.nextVisitorId % MAX_VISITOR_ID + 1
+			added += 1
+		end
+	end
+	return added
+end
+
 -- Skieurs du car d'Émile pas encore repris sur les arrivées (0 = la cloche peut resservir, SignatureRules.RingBell).
 function VisitorRules.ArrivalDebt(state: SimState): number
 	return state.arrivalDebt or 0

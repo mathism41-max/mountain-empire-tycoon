@@ -225,6 +225,12 @@ local PlayerAttributes = table.freeze({
 	-- U1 (DEC-110 technique 1, Services/HeritageCinematic) : true tant que la grande réparation est payée (plaque TBar6)
 	-- et que le dernier boulon n'est pas serré (grand bouton « Maintiens pour réparer ») ; absent sinon.
 	HeritageBoltPending = "HeritageBoltPending",
+	-- U1 (ACCUEIL_10_MIN §3.5, DEC-110 C ; Services/WelcomeService, Utilities/WelcomeRules) : true quand l'accueil est fini
+	-- (cinématique de la grande réparation finie, ou 10:00 de jeu) ; absent pendant l'accueil. Lecture seule.
+	WelcomeOver = "WelcomeOver",
+	-- U1 (DEC-110 C) : true quand le niveau du joueur peut s'afficher au HUD (3:30 de jeu, ou accueil fini) ; absent
+	-- avant. Affichage seulement (ui-ux : masquer la jauge de niveau tant qu'il est absent).
+	LevelVisible = "LevelVisible",
 	-- Contenu V1, lot V1-2 (V1Service, VisitorService ; contrat : Types/V1). Lecture seule côté client.
 	V1State = "V1State", -- number : entier `v1` du profil (Utilities/V1Save.Decode : plaques V1, sites)
 	SchoolStudents = "SchoolStudents", -- number : élèves passés au tapis de l'école sur les 60 dernières secondes

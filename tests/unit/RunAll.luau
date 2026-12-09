@@ -154,6 +154,7 @@ local EXPECTED_SPECS = {
 	"HeritageBolt.spec",
 	"Spotlight.spec",
 	"NextAction.spec",
+	"Welcome.spec",
 }
 
 return function(): boolean

@@ -8,7 +8,10 @@
 -- - CounterServe(post) : seul le poste "Tickets" a un comptoir au prototype ; vallée OCCUPÉE par le joueur ;
 --   personnage sur le tapis de service (distance SERVEUR <= MAT_REACH) ; un client dans la file (sinon AUCUNE
 --   réponse, aucun son) ; prix calculé par le serveur (VisitorService.ServeTicket, × Fête), crédit "Customer" ;
---   XP ClientManual ; compteur onboarding.servedByHand (PadService). Cadence : seau de Net (≈ 0,25 s).
+--   XP ClientManual ; compteur onboarding.servedByHand (PadService). Cadence (U1, ACCUEIL_10_MIN §3.5 point 3, DEC-110
+--   B) : un client toutes les 2,5 s (WelcomeRules.HandServe, horloge SERVEUR) ; un appui trop tôt est GARDÉ (un seul)
+--   et servi dès que l'anneau est plein : jamais perdu, jamais doublé. Le joueur s'AJOUTE à Léa (point 4) : les
+--   encaissements des employés continuent dans la simulation, le sien prend le client suivant de la file.
 -- - Attributs du comptoir (ClientContract.CounterAttributes) écrits seulement s'ils changent (1 fois par seconde).
 -- - DEC-056, lot V1 : le panneau d'accueil suit sa version d'apparence (ligne "Look" de la clé "WelcomeSign", achetée
 --   sur une plaque, LookService) : version 1 = greybox, version 2 ou 3 = modèle de l'Art (LookRules.FixtureAssets,
@@ -46,6 +49,7 @@ local Network = require(Shared.Types.Network)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 local NoSnowZone = require(Shared.Utilities.NoSnowZone)
 local UpgradeRules = require(Shared.Utilities.UpgradeRules)
+local WelcomeRules = require(Shared.Utilities.WelcomeRules)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
 
@@ -478,10 +482,12 @@ local function refresh()
 	end
 end
 
-local function onCounterServe(player: Player, postArg: unknown)
-	local post = postArg :: string -- schéma déjà vérifié par Net (RefonteRequests)
+local lastServeAt: { [Player]: number } = {} -- os.clock() du dernier encaissement à la main accepté
+local heldServe: { [Player]: boolean } = {} -- un appui trop tôt, servi à la fin de l'anneau
+
+local function serveByHand(player: Player)
 	local state = built[player]
-	if post ~= "Tickets" or state == nil or not ValleyService.IsOccupiedBy(player) then
+	if state == nil or not ValleyService.IsOccupiedBy(player) then
 		return
 	end
 	local here = ValleyService.GetCharacterLocal(player)
@@ -492,6 +498,7 @@ local function onCounterServe(player: Player, postArg: unknown)
 	if paid == nil then
 		return -- personne au comptoir : aucune réponse (REFONTE §6 bis)
 	end
+	lastServeAt[player] = os.clock()
 	local xp = ProgressService.AwardFixed(player, "ClientManual")
 	PadService.CountServedByHand(player)
 	PlayEvents.Emit(player, "TicketServedByHand") -- lot G1 : forfait encaissé à la main (QUETES_V2 QJ03)
@@ -509,6 +516,25 @@ local function onCounterServe(player: Player, postArg: unknown)
 	refresh()
 end
 
+local function onCounterServe(player: Player, postArg: unknown)
+	local post = postArg :: string -- schéma déjà vérifié par Net (RefonteRequests)
+	if post ~= "Tickets" then
+		return
+	end
+	local allowed, wait = WelcomeRules.HandServe(lastServeAt[player], os.clock())
+	if allowed then
+		serveByHand(player)
+	elseif not heldServe[player] then
+		heldServe[player] = true
+		task.delay(wait, function()
+			heldServe[player] = nil
+			if player.Parent ~= nil then
+				serveByHand(player)
+			end
+		end)
+	end
+end
+
 function CounterService.Init() end
 
 function CounterService.Start()
@@ -518,6 +544,10 @@ function CounterService.Start()
 		destroy(player)
 	end)
 	Players.PlayerRemoving:Connect(destroy)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		lastServeAt[player] = nil
+		heldServe[player] = nil
+	end)
 	UpgradeService.StepsChanged:Connect(function(player: Player, key: string)
 		local state = built[player]
 		local model = if state == nil

@@ -16,6 +16,9 @@
 -- - DEC-058 : aucune plaque pour les PNJ (visiteurs, employés : réalistes dès le départ, Config/Characters) ; plus
 --   d'attribut VisitorLook.
 --
+-- - U1 (ACCUEIL_10_MIN §3.5 point 6, Utilities/WelcomeRules.LookAllowed) : pendant le Réveil, UNE seule apparence
+--   proposée, celle du guichet, dès l'embauche de Léa ; les autres gardent leur ouverture (carnet, LookRules.IsOpen).
+--
 -- API publique (serveur) :
 --   LookService.Shown(player): { ShownLook }                 -- plaques à poser (offre + place), vide avant le carnet
 --   LookService.Buy(player, padId, skipReach?): (ok, refus?, prix?, xp?)   -- PadService seulement
@@ -28,7 +31,10 @@ local Shared = ReplicatedStorage.Shared
 local BuildingModels = require(Shared.Utilities.BuildingModels)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
 local LookRules = require(Shared.Utilities.LookRules)
+local CrewRules = require(Shared.Utilities.CrewRules)
 local PadPlaces = require(Shared.Utilities.PadPlaces)
+local PadRules = require(Shared.Utilities.PadRules)
+local WelcomeRules = require(Shared.Utilities.WelcomeRules)
 local World = require(Shared.Config.World)
 
 local BeautyService = require(script.Parent.BeautyService)
@@ -52,10 +58,33 @@ local function available(target: any, version: number): boolean
 	return LookRules.ModelAvailable(target, version, BuildingModels.HasAsset)
 end
 
+-- U1 : (pendant le Réveil, Léa embauchée) -- voir WelcomeRules.LookAllowed.
+local function welcomeState(data: any): (boolean, boolean)
+	local awakening = PadRules.IsActive(data.onboarding)
+	local crew = data.crew
+	return awakening, crew ~= nil and CrewRules.IsHired(crew.Tickets)
+end
+
+-- Offres permises pendant l'accueil (toutes après le Réveil).
+local function allowedOffers(data: any, offers: { LookRules.LookOffer }): { LookRules.LookOffer }
+	local awakening, leaHired = welcomeState(data)
+	if not awakening then
+		return offers
+	end
+	local kept: { LookRules.LookOffer } = {}
+	for _, offer in offers do
+		if WelcomeRules.LookAllowed(offer.target.id, awakening, leaHired) then
+			table.insert(kept, offer)
+		end
+	end
+	return kept
+end
+
 -- Contexte des règles : valeurs du SERVEUR seulement.
 local function contextOf(player: Player, data: any): LookRules.OfferContext
+	local awakening, leaHired = welcomeState(data)
 	return {
-		open = LookRules.IsOpen(data.onboarding, os.time()),
+		open = LookRules.IsOpen(data.onboarding, os.time()) or (awakening and leaHired),
 		upgrades = data.upgrades,
 		objects = LookRules.ObjectsOf(data.station, ConstructionService.IsInMaintenance(player)),
 		available = available,
@@ -65,7 +94,7 @@ end
 local function shownFor(player: Player, data: any): ({ ShownLook }, LookRules.OfferContext)
 	local context = contextOf(player, data)
 	local list: { ShownLook } = {}
-	local offers = LookRules.Offers(context)
+	local offers = allowedOffers(data, LookRules.Offers(context))
 	if #offers == 0 then
 		return list, context
 	end
@@ -104,7 +133,7 @@ function LookService.Pin(player: Player, key: string?): boolean
 	if profile == nil then
 		return false
 	end
-	for _, offer in LookRules.Offers(contextOf(player, profile.Data)) do
+	for _, offer in allowedOffers(profile.Data, LookRules.Offers(contextOf(player, profile.Data))) do
 		if offer.key == key then
 			pinned[player] = key
 			return true

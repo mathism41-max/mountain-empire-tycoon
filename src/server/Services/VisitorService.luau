@@ -114,6 +114,7 @@ local PlayerDataTypes = require(Shared.Types.PlayerData)
 local SnowRules = require(Shared.Utilities.SnowRules)
 local VisitorCodec = require(Shared.Utilities.VisitorCodec)
 local VisitorRules = require(Shared.Utilities.VisitorRules)
+local WelcomeRules = require(Shared.Utilities.WelcomeRules)
 local VisitorTypes = require(Shared.Types.Visitor)
 local Signal = require(Shared.Utilities.Signal)
 
@@ -145,6 +146,7 @@ local StationService = require(script.Parent.StationService)
 local TelemetryService = require(script.Parent.TelemetryService)
 local ValleyService = require(script.Parent.ValleyService)
 local VillageService = require(script.Parent.VillageService)
+local WelcomeService = require(script.Parent.WelcomeService)
 
 type SimState = VisitorTypes.SimState
 type StationEnv = VisitorTypes.StationEnv
@@ -172,6 +174,7 @@ type Sim = {
 	leftAt: number, -- refonte : dernier événement « Trop d'attente ! » (au plus 1 par 5 s)
 	groomLoss: GroomerRules.LossMeter, -- DEC-085 (§8.1) : recette perdue pendant un damage (MET_Debug seulement)
 	beautyEarn: BeautyRules.EarnWindow, -- DEC-087 : recette des paliers de beauté des 5 dernières minutes, par lieu
+	openingChecked: boolean?, -- U1 : clients de l'ouverture déjà examinés pour cette session (1re seconde ouverte)
 }
 
 export type CounterView = {
@@ -251,7 +254,10 @@ local function counterEnv(player: Player, env: StationEnv, smallKinds: { [string
 	local tree = ProgressService.GetTreeTotals(player)
 	local crew = CrewService.GetCrew(player) or {}
 	local tickets = crew.Tickets
-	local everHired = CrewRules.EverHired(crew)
+	-- U1 (ACCUEIL_10_MIN §3.5 point 5) : jusqu'à la fin de l'accueil, règles d'avant Léa (patience infinie, arrivées en
+	-- pause à 12), même Léa embauchée ; le minuteur démarre à la fin de la cinématique de la grande réparation (10:00 au
+	-- plus tard, Services/WelcomeService).
+	local everHired = CrewRules.EverHired(crew) and WelcomeService.IsOver(player)
 	local partyActive = BoostService.IsActive(player, "Party")
 	local neverLeaves = ProgressService.HasRule(player, "NeverLeaves")
 	-- Arbre v2 (DEC-074) : la part « Shuttle » des arrivées vient par groupes (navette), le reste au fil de l'eau.
@@ -755,6 +761,16 @@ local function tickSim(sim: Sim, steps: number, realSecond: boolean?): StepRepor
 	sim.running = true
 	local state = sim.state
 	local report: StepReport = VisitorRules.NewReport()
+	-- U1 (ACCUEIL_10_MIN §3.5 point 2) : à l'ouverture (plaque OpenTBar achetée il y a moins d'une minute), 3 skieurs
+	-- équipés déjà en route vers le guichet (6, 14 et 22 s). Une fois par session, à la 1re seconde ouverte.
+	if not sim.openingChecked then
+		sim.openingChecked = true
+		local onboarding = (data :: any).onboarding
+		local boughtAt = if onboarding then onboarding.pads.OpenTBar else nil
+		if WelcomeRules.OpeningFresh(if typeof(boughtAt) == "number" then boughtAt else nil, os.time()) then
+			report.arrivals += VisitorRules.AddOpeningSkiers(state, WelcomeRules.OpeningSkiers)
+		end
+	end
 	-- ACC_SB : le car d'Émile arrive (30 skieurs REGROUPÉS : repris sur les arrivées suivantes, 0 en moyenne).
 	if sig.busSkiers > 0 then
 		local accepted = VisitorRules.AddGroup(state, sig.busSkiers, "EmileBus", true)

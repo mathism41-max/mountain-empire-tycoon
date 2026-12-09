@@ -14,6 +14,12 @@
 -- - Décoration offerte : ConstructionService.GrantGift (décoration gratuite en attente, mécanisme du jalon 5) ;
 --   `decorsOwed` (liste des décors du calendrier) reste vide tant que l'économie n'a pas fixé la liste.
 --
+-- - U1 (ACCUEIL_10_MIN §6, DEC-110 A) : le TOUT 1er cadeau (cagnotte de Steve, 20 €) attend la fin de l'accueil
+--   (WelcomeService) ou la 2e session (WelcomeRules.FirstGiftAllowed). En attendant, DailyReadyAt annonce au plus tard
+--   la fin de l'accueil (10:00 de jeu) ; il passe à 0 (prêt, l'icône pulse) dès WelcomeService.Ended. Refus
+--   « NotReady » si le client l'ouvre avant. Le bonnet de Steve n'est PAS encore donné (contradiction DEC-100 à
+--   trancher : rapport U1 du Lead).
+--
 -- Remote : DailyGiftOpen. Attributs Player : DailyNextDay, DailyStreak, DailyReadyAt, DecorsOwed.
 
 local Players = game:GetService("Players")
@@ -27,12 +33,14 @@ local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local Refonte = require(Shared.Types.Refonte)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
+local WelcomeRules = require(Shared.Utilities.WelcomeRules)
 
 local BoostService = require(script.Parent.BoostService)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local StationService = require(script.Parent.StationService)
+local WelcomeService = require(script.Parent.WelcomeService)
 
 type DailyData = Refonte.DailyData
 
@@ -47,10 +55,26 @@ local DailyGiftService = {}
 local payDailyGift: ((Player, number) -> boolean)? = nil
 local windows: { [Player]: Window } = {}
 
+-- U1 : le tout 1er cadeau est-il retenu par l'accueil ?
+local function heldByWelcome(player: Player, daily: DailyData): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	local firstEver = daily.lastAt <= 0 and daily.streak <= 0
+	local sessions = if profile then profile.Data.stats.sessionCount else 1
+	return not WelcomeRules.FirstGiftAllowed(firstEver, WelcomeService.IsOver(player), sessions)
+end
+
+local function readyAtFor(player: Player, daily: DailyData): number
+	if heldByWelcome(player, daily) then
+		local played = PlayerDataService.GetPlayTime(player) or 0
+		return os.time() + math.max(1, WelcomeRules.MaxPlaySeconds - played)
+	end
+	return DailyRules.ReadyAt(daily)
+end
+
 local function publish(player: Player, daily: DailyData)
 	player:SetAttribute(PATTR.DailyNextDay, daily.nextDay)
 	player:SetAttribute(PATTR.DailyStreak, daily.streak)
-	player:SetAttribute(PATTR.DailyReadyAt, DailyRules.ReadyAt(daily))
+	player:SetAttribute(PATTR.DailyReadyAt, readyAtFor(player, daily))
 	player:SetAttribute(PATTR.DecorsOwed, table.concat(daily.decorsOwed, ","))
 end
 
@@ -73,6 +97,10 @@ local function onDailyGiftOpen(player: Player)
 	end
 	local data = profile.Data
 	local before: DailyData = data.daily
+	if heldByWelcome(player, before) then
+		reply(player, { action = "DailyGiftOpen", ok = false, error = "NotReady" })
+		return
+	end
 	local ok, refusal, out, gift = DailyRules.Open(before, os.time())
 	if not ok or out == nil or gift == nil then
 		reply(player, { action = "DailyGiftOpen", ok = false, error = (refusal or "NotReady") :: any })
@@ -155,6 +183,13 @@ function DailyGiftService.Start()
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		windows[player] = nil
+	end)
+	-- U1 : fin de l'accueil : le 1er cadeau devient prêt (l'icône pulse).
+	WelcomeService.Ended:Connect(function(player: Player)
+		local profile = PlayerDataService.GetProfile(player)
+		if profile then
+			publish(player, profile.Data.daily)
+		end
 	end)
 	task.spawn(function()
 		local count = 0
