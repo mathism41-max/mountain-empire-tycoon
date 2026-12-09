@@ -592,3 +592,31 @@ Total : **14814 triangles** pour 14 modèles. Y = hauteur ; Z = profondeur (avan
 - Le canon à neige suit la planche 111 palier 2 pour les formes (tour de bois, tonneau cerclé, hélice) ; le nuage de neige est un effet du jeu (ParticleEmitter sur `Nozzle`), pas un maillage.
 - Textures PBR des pièces `_WoodDark`, `_WoodLight`, `_Stone` : images Poly Haven CC0 déjà envoyées (IDs de `rental_l1_v2_FICHE.md`), posées par la finition ; aucun nouvel envoi d'image.
 - Personnages des compétences (saisonnier, pisteur, photographe, mécaniciens, serveur) : hors de ce lot (PNJ habillés en vêtements du catalogue, DEC-073), comme décidé pour le moniteur.
+
+## Envoi Open Cloud (Studio Director, 2026-12-09, après accord du créateur)
+Statut : **envoyés et approuvés par la modération** (Open Cloud `POST /assets/v1/assets`).
+
+| Modèle | Asset ID |
+|---|---|
+| `MET_Tree_EmileBus` | 107036845330127 |
+| `MET_Tree_Coach` | 71689208050801 |
+| `MET_Tree_ShuttleBus` | 123468861326359 |
+| `MET_Tree_Minibus` | 90122841854893 |
+| `MET_Tree_RushLever` | 117227820399600 |
+| `MET_Tree_Beacon` | 71392785481156 |
+| `MET_Tree_PisteLamp` | 109774546458287 |
+| `MET_Tree_CounterBell` | 89993645833496 |
+| `MET_Tree_TouristKiosk` | 104452506556833 |
+| `MET_Tree_TicketKiosks` | 78512146400630 |
+| `MET_Tree_DishBoard` | 119031082434659 |
+| `MET_Tree_MulledCauldron` | 138340350383301 |
+| `MET_Tree_SnowCannon` | 100886193907339 |
+| `MET_Tree_ViewTable` | 82447204121200 |
+| Icône `MET_Icon_Banknote` (Image) | 108817597489004 |
+
+## Dans Studio (Studio Director, 2026-12-09)
+Statut : **importé dans Studio** (MET_Sandbox). Pas encore vérifié en jeu (les emplacements du Lead attendent ces modèles).
+- `insert_asset` des 14 modèles dans `MET_ImportStaging`, puis `FinishImport` (dossier `MET_Assets.Tree` créé) : les 14 tailles mesurées sont exactement celles attendues, nombre de MeshParts conforme, aucune clé de palette inconnue, demi-tour de 180° retiré à l'import, liens de package coupés.
+- Finition (contenu de `finish_tree_lot1_studio.luau`, collé avec la sélection posée sur les 14 modèles) : 16 SurfaceAppearance, 20 Parts de collision invisibles, 42 repères (Attachments sous `Markers`), attribut `HalfLength` sur les 4 véhicules.
+- Contrôle visuel : `docs/reports/import-arbre-lot1-studio-2026-12-09.jpg` (les 14 modèles en ligne, avant tourné vers la caméra : la convention « avant = −Z » est confirmée). Aperçu supprimé après la capture.
+- Icône `MET_Icon_Banknote` : image 108817597489004, à brancher par ui-ux sur la clé MoneyCoin d'`Icons.luau`.
