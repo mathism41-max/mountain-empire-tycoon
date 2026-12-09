@@ -138,6 +138,23 @@ function SkillTreeRules.PointsSpent(owned: { [string]: number }, config: Progres
 	return spent
 end
 
+-- Part (0..1) de l'arbre JOUABLE acquise (Village compté seulement s'il est ouvert, VillageAvailable) : facteur A de
+-- la garde « earnRate » (EconomyRules.EarnRateThresholdCents, 2026-12-09). Compétences inconnues ignorées.
+function SkillTreeRules.PlayableShare(owned: { [string]: number }, config: ProgressionConfig?): number
+	local c = config or DEFAULT
+	local tree = c.Tree
+	local total, have = 0, 0
+	for _, node in tree.Nodes do
+		if node.branch ~= "VIL" or tree.VillageAvailable then
+			total += 1
+			if (owned[node.id] or 0) > 0 then
+				have += 1
+			end
+		end
+	end
+	return if total > 0 then have / total else 0
+end
+
 -- ❄ dépensés en maîtrise (cosmétique, jamais rendus).
 function SkillTreeRules.MasterySpent(mastery: { [string]: number }, config: ProgressionConfig?): number
 	local c = config or DEFAULT

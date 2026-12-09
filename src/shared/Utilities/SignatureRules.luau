@@ -146,11 +146,46 @@ end
 
 -- Le car en route arrive-t-il (instant dépassé) ? Renvoie (skieurs à livrer, nouvel état) ; (0, état) sinon. Le car
 -- déjà en route arrive même après une réattribution des ❄ (ARBRE §2.3 bis) : l'appelant ne vérifie pas la compétence.
-function SignatureRules.BellArrival(state: BellState?, now: number, config: SignatureRulesConfig?): (number, BellState?)
+-- QA m4 (2026-12-09) : `room` = places libres dans la file des groupes (VisitorRules.GroupRoom) ; s'il en manque, le car
+-- attend une seconde de plus (état inchangé) : la recharge n'est jamais consommée pour un car perdu.
+function SignatureRules.BellArrival(
+	state: BellState?,
+	now: number,
+	config: SignatureRulesConfig?,
+	room: number?
+): (number, BellState?)
 	if state == nil or state.arrivesAt <= 0 or state.arrivesAt > now then
 		return 0, state
 	end
-	return cfg(config).EmileBus.Skiers, { readyAt = state.readyAt, arrivesAt = 0 }
+	local skiers = cfg(config).EmileBus.Skiers
+	if room ~= nil and not (room >= skiers) then
+		return 0, state
+	end
+	return skiers, { readyAt = state.readyAt, arrivesAt = 0 }
+end
+
+-- Skieurs du car d'Émile (Config) : refus « Busy » de la cloche quand la file des groupes ne peut pas les recevoir.
+function SignatureRules.BusSkiers(config: SignatureRulesConfig?): number
+	return cfg(config).EmileBus.Skiers
+end
+
+-- ===== Compétence rendue, départ et retour (relecture QA du 2026-12-09) =====
+
+-- QA m1 : compétence REM_SB rendue : l'Heure de pointe en cours s'arrête, mais le repos reste (racheter la branche ne
+-- relance pas le levier avant son readyAt). Nouvel état (l'entrée n'est pas modifiée).
+function SignatureRules.StopLever(state: LeverState?, now: number): LeverState
+	if state == nil then
+		return SignatureRules.NewLever()
+	end
+	return { endsAt = math.min(state.endsAt, now), readyAt = state.readyAt, by = state.by }
+end
+
+-- QA M1 : instant (os.time) jusqu'auquel l'état d'un joueur parti est gardé en mémoire du serveur : fin du repos du
+-- levier, de la recharge de la cloche, arrivée d'un car en route, et au moins `keepSeconds` après le départ (skieurs
+-- du car à reprendre). Rien n'est sauvegardé (DEC-065).
+function SignatureRules.CarryUntil(lever: LeverState, bell: BellState, leftAt: number, keepSeconds: number): number
+	local keep = if keepSeconds == keepSeconds and keepSeconds > 0 then keepSeconds else 0
+	return math.max(lever.readyAt, lever.endsAt, bell.readyAt, bell.arrivesAt, leftAt + keep)
 end
 
 function SignatureRules.BellReadyAtAttribute(state: BellState?, now: number): number

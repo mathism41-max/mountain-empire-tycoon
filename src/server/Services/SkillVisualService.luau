@@ -1,20 +1,29 @@
 --!strict
--- SkillVisualService : objets visibles des compétences acquises du lot 1 de l'arbre v2 (DEC-074 « que chaque achat se voie », §7.1 point 5) : un objet par compétence à son emplacement fixe, modèle de l'Art ou forme provisoire couleur bois (DEC-077). Propriétaire : lead-luau-developer.
+-- SkillVisualService : objets visibles des compétences acquises du lot 1 de l'arbre v2 (DEC-074 « que chaque achat se voie », §7.1 point 5) : modèle de l'Art ou décor réutilisé à sa place, forme provisoire couleur bois sinon (DEC-077). Propriétaire : lead-luau-developer.
 --
 -- Garanties :
 -- - Décor SEULEMENT : aucun effet de jeu, aucun argent, aucune Remote. Les effets sont dans VisitorService et
 --   SignatureService ; ce service ne fait que montrer ce qui est acquis.
 -- - Pose dans Station/Skills de la vallée du joueur (ValleyService.GetStationFolder) ; retiré au départ.
--- - Emplacements et formes : Config/SkillVisuals. Modèle de l'Art « MET_Assets/Skills/<model> » s'il est importé
---   (BuildingModels.CreateFromAsset), sinon Parts provisoires (bois, pierre grise, blanc), sans collision ni requête.
--- - Reconstruit (regroupé par task.defer) sur : compétences changées (ProgressService.SkillsChanged), vallée
---   occupée, remontées ou pistes changées. Lumières : la nuit (lit "Night") et pendant l'Heure de pointe ("Lever").
--- Attributs des Models (ClientContract.SkillObjectAttributes) : SkillId, SkillModel, SkillPlaceholder, SkillLit,
--- SkillAppearAt (lecture seule côté client : repère clignotant, vue de 2 s des paliers, interface de l'ui-ux).
+-- - Emplacements, orientations, modèles : Config/SkillVisuals ; places calculées par Utilities/SkillVisualRules (mêmes
+--   règles que tests/unit/SkillVisuals.spec). Modèle « MET_Assets/<asset> » s'il est importé
+--   (BuildingModels.CreateFromAsset), sinon Parts provisoires sans collision ni requête.
+-- - Relecture QA M2 : AUCUNE lumière ajoutée, et toute Light d'un modèle réutilisé est RETIRÉE (Neon seulement) : le
+--   quota partagé de 24 PointLight par vallée (village) n'est pas entamé. L'allumage (Neon / matière éteinte) est
+--   fait par le client (Controllers/SkillVisualController) d'après l'attribut SkillLit, posé ici au changement.
+-- - Relecture QA M3 : reconstruction PARTIELLE (seuls les objets ajoutés, retirés ou dont la place a changé sont
+--   recréés ; clé SkillVisualRules.Key, signature PlaceSignature), au plus 1 fois par seconde et par joueur
+--   (Limits.RebuildSeconds ; demandes groupées). Déclencheurs : compétences changées (ProgressService.SkillsChanged),
+--   vallée occupée, remontées ou pistes changées.
+-- - Mouvements : côté client seulement (PivotTo local, aucun coût serveur). Le serveur ne pose que des attributs
+--   (ClientContract.SkillObjectAttributes) : SkillMotion, SkillVehicle, SkillSlot, SkillYaw ; SkillArriveAt (véhicule :
+--   groupe arrivé, VisitorService.GroupArrived ; car d'Émile : BellArrivesAt du joueur) ; SkillPulseAt (cloche sonnée).
+--   Tag CollectionService Config/SkillVisuals.Tag sur chaque objet.
 --
 -- API publique (serveur) :
 --   SkillVisualService.Refresh(player)   -- reconstruit tout de suite (diagnostic, MET_Debug)
 --   SkillVisualService.Count(player): number   -- objets posés (diagnostic)
+--   SkillVisualService.GetDebug(player): { [string]: any }?   -- MET_Debug "SkillVisuals" : objets, trous, reconstructions
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,7 +32,9 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local BuildingModels = require(Shared.Utilities.BuildingModels)
 local ClientContract = require(Shared.Types.ClientContract)
+local SkillVisualRules = require(Shared.Utilities.SkillVisualRules)
 local SkillVisuals = require(Shared.Config.SkillVisuals)
+local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
 
 local DayCycleService = require(script.Parent.DayCycleService)
@@ -32,11 +43,15 @@ local ProgressService = require(script.Parent.ProgressService)
 local SignatureService = require(script.Parent.SignatureService)
 local SlopeService = require(script.Parent.SlopeService)
 local ValleyService = require(script.Parent.ValleyService)
+local VisitorService = require(script.Parent.VisitorService)
 
 type Visual = SkillVisuals.Visual
-type Piece = { size: Vector3, at: Vector3, tone: string, light: boolean? }
+type Place = SkillVisualRules.Place
 
 local SATTR = ClientContract.SkillObjectAttributes
+local PATTR = ClientContract.PlayerAttributes
+local S = World.StudsPerMeter
+local VEHICLE_REST_SECONDS = 20 -- s : un véhicule garé ne repart pas avant (skieurs qui descendent)
 
 -- Teintes provisoires (DEC-077 : bois, pierre, neige ; aucune couleur vive).
 local TONES: { [string]: Color3 } = table.freeze({
@@ -51,114 +66,84 @@ local MATERIALS: { [string]: Enum.Material } = table.freeze({
 	Stone = Enum.Material.Slate,
 	Snow = Enum.Material.Snow,
 })
-local LIGHT_WARM = Color3.fromRGB(255, 205, 150)
-local LIGHT_BEACON = Color3.fromRGB(255, 160, 70)
+local GLOW_COLOR = Color3.fromRGB(255, 182, 92)
+local POLE_COLOR = Color3.fromRGB(74, 48, 32)
 
-local function p(w: number, h: number, d: number, x: number, y: number, z: number, tone: string, light: boolean?): Piece
-	return { size = Vector3.new(w, h, d), at = Vector3.new(x, y, z), tone = tone, light = light }
-end
-
--- Formes provisoires (mètres ; `at` = centre de la pièce, pied au sol en y = 0).
-local SHAPES: { [string]: { Piece } } = {
-	Bench = { p(2, 0.5, 0.6, 0, 0.45, 0, "Wood"), p(2, 0.6, 0.15, 0, 0.9, 0.3, "Dark") },
-	Sign = { p(0.2, 2, 0.2, 0, 1, 0, "Dark"), p(1.6, 1, 0.15, 0, 2, 0, "Wood") },
-	Vehicle = { p(2.2, 2, 5, 0, 1.2, 0, "Wood"), p(2.2, 0.8, 1.6, 0, 2.6, -1.6, "Dark") },
-	Bus = { p(2.6, 3, 8, 0, 1.7, 0, "Wood"), p(2.6, 0.3, 8, 0, 3.35, 0, "Snow") },
-	Crate = { p(1, 0.8, 1, 0, 0.4, 0, "Wood") },
-	Post = { p(0.3, 1.6, 0.3, 0, 0.8, 0, "Dark"), p(0.5, 0.3, 0.5, 0, 1.75, 0, "Stone", true) },
-	Person = { p(0.6, 1.2, 0.4, 0, 0.9, 0, "Dark"), p(0.45, 0.45, 0.45, 0, 1.75, 0, "Stone") },
-	Kiosk = { p(3, 2.6, 3, 0, 1.3, 0, "Wood"), p(3.6, 0.4, 3.6, 0, 2.8, 0, "Dark") },
-	Shelter = {
-		p(0.3, 2.5, 0.3, -1.8, 1.25, 0, "Dark"),
-		p(0.3, 2.5, 0.3, 1.8, 1.25, 0, "Dark"),
-		p(4, 0.3, 3, 0, 2.6, 0, "Wood"),
-	},
-	Fence = { p(3, 1, 0.15, 0, 0.5, 0, "Wood") },
-	Table = { p(0.2, 0.8, 0.2, 0, 0.4, 0, "Dark"), p(1.4, 0.1, 1.4, 0, 0.85, 0, "Wood") },
-	Cannon = { p(0.8, 1, 0.8, 0, 0.5, 0, "Stone"), p(0.6, 0.6, 1.8, 0, 1.3, 0, "Snow") },
-	Lamp = { p(0.2, 3.5, 0.2, 0, 1.75, 0, "Dark"), p(0.5, 0.3, 0.5, 0, 3.65, 0, "Stone", true) },
-	Lever = { p(0.6, 0.8, 0.6, 0, 0.4, 0, "Stone"), p(0.15, 1, 0.15, 0, 1.3, 0, "Dark") },
-	Beacon = { p(0.3, 2, 0.3, 0, 1, 0, "Dark"), p(0.5, 0.4, 0.5, 0, 2.2, 0, "Stone", true) },
-	Mound = { p(3, 0.8, 2.5, 0, 0.4, 0, "Snow") },
+type Entry = {
+	model: Model,
+	skillId: string,
+	visual: Visual,
+	signature: string,
+	place: Place,
+	path: SkillVisualRules.ParkingPath?,
 }
 
-type Built = { folder: Folder, owned: { [string]: boolean }, pending: boolean }
+type Built = {
+	folder: Folder,
+	entries: { [string]: Entry },
+	owned: { [string]: boolean }?, -- nil avant la 1re pose (rien n'« apparaît » au chargement)
+	scheduled: boolean,
+	lastAt: number, -- os.clock() de la dernière reconstruction
+	rebuilds: number,
+	created: number,
+	removed: number,
+}
 
 local SkillVisualService = {}
 
 local built: { [Player]: Built } = {}
+local bellConnections: { [Player]: { RBXScriptConnection } } = {}
 
-local function placeholder(shape: string, lit: boolean): Model
+-- ===== Modèles =====
+
+local function placeholder(shape: string): Model
 	local model = Instance.new("Model")
-	local s = World.StudsPerMeter
-	for index, piece in SHAPES[shape] or SHAPES.Crate do
+	for index, piece in SkillVisuals.Shapes[shape] or SkillVisuals.Shapes.Crate do
 		local part = Instance.new("Part")
-		part.Name = `Piece{index}`
+		part.Name = if piece.glow then "Glow" else `Piece{index}`
 		part.Anchored = true
 		part.CanCollide = false
 		part.CanQuery = false
 		part.CanTouch = false
-		part.Size = piece.size * s
-		part.CFrame = CFrame.new(piece.at * s)
-		part.Color = TONES[piece.tone] or TONES.Wood
+		part.Size = piece.size * S
+		part.CFrame = CFrame.new(piece.at * S)
+		part.Color = if piece.glow then GLOW_COLOR else TONES[piece.tone] or TONES.Wood
 		part.Material = MATERIALS[piece.tone] or Enum.Material.WoodPlanks
 		part.Parent = model
-		if piece.light and lit then
-			local light = Instance.new("PointLight")
-			light.Name = "SkillLight"
-			light.Brightness = 1.5
-			light.Range = 14
-			light.Color = if shape == "Beacon" then LIGHT_BEACON else LIGHT_WARM
-			light.Enabled = false
-			light.Parent = part
-		end
 	end
 	model.WorldPivot = CFrame.new()
 	return model
 end
 
--- Points (studs locaux) et cap (radians autour de Y) où poser `visual`.
-local function placesOf(player: Player, visual: Visual, budget: { n: number }): { { at: Vector2, yaw: number } }
-	local s = World.StudsPerMeter
-	local out: { { at: Vector2, yaw: number } } = {}
-	if visual.anchor == "Fixed" then
-		table.insert(out, { at = Vector2.new(visual.x * s, visual.z * s), yaw = 0 })
-	elseif visual.anchor == "LiftBottom" then
-		for _, lift in LiftService.Describe(player) or {} do
-			local along = lift.top - lift.bottom
-			if along.Magnitude > 1e-3 then
-				local dir = along.Unit
-				local side = Vector2.new(-dir.Y, dir.X)
-				local at = lift.bottom + side * (visual.x * s) + dir * (visual.z * s)
-				table.insert(out, { at = at, yaw = math.atan2(-dir.X, -dir.Y) })
-			end
-		end
-	elseif visual.anchor == "SlopeLine" then
-		local spacing = math.max(10, visual.spacing or 40) * s
-		for _, slope in SlopeService.GetValidSlopes(player) do
-			local carry = spacing / 2
-			for index = 1, #slope.points - 1 do
-				local a, b = slope.points[index], slope.points[index + 1]
-				local segment = b - a
-				local length = segment.Magnitude
-				if length > 1e-3 then
-					local dir = segment.Unit
-					local side = Vector2.new(-dir.Y, dir.X)
-					local t = carry
-					while t <= length do
-						if budget.n <= 0 then
-							return out
-						end
-						budget.n -= 1
-						table.insert(out, { at = a + dir * t + side * (visual.x * s), yaw = 0 })
-						t += spacing
-					end
-					carry = t - length
-				end
+-- Relecture QA M2 : ni PointLight ni SpotLight sur les objets de l'arbre ; repères et collisions invisibles.
+local function sanitize(model: Model)
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("Light") then
+			descendant:Destroy()
+		elseif descendant:IsA("BasePart") then
+			descendant.CanTouch = false
+			if descendant.Name == "Markers" then
+				descendant.CanCollide = false
+				descendant.CanQuery = false
+				descendant.Transparency = 1
 			end
 		end
 	end
-	return out
+end
+
+-- Poteau de bois sous l'objet (gyrophare de la dameuse) : de y = -pole à 0 dans le repère du modèle.
+local function addPole(model: Model, pole: number)
+	local part = Instance.new("Part")
+	part.Name = "Pole"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Size = Vector3.new(0.5, pole, 0.5)
+	part.CFrame = CFrame.new(0, -pole / 2, 0)
+	part.Color = POLE_COLOR
+	part.Material = Enum.Material.Wood
+	part.Parent = model
 end
 
 local function isLit(visual: Visual, player: Player, night: boolean): boolean
@@ -170,16 +155,115 @@ local function isLit(visual: Visual, player: Player, night: boolean): boolean
 	return false
 end
 
-local function setLit(model: Model, lit: boolean)
-	if model:GetAttribute(SATTR.Lit) == lit then
-		return
+local function setLit(entry: Entry, lit: boolean)
+	if entry.visual.lit ~= nil and entry.model:GetAttribute(SATTR.Lit) ~= lit then
+		entry.model:SetAttribute(SATTR.Lit, lit)
 	end
-	model:SetAttribute(SATTR.Lit, lit)
-	for _, descendant in model:GetDescendants() do
-		if descendant:IsA("Light") then
-			descendant.Enabled = lit
+end
+
+-- ===== Places =====
+
+local function contextOf(player: Player): SkillVisualRules.Context
+	local lifts: { SkillVisualRules.LiftInfo } = {}
+	for _, lift in LiftService.Describe(player) or {} do
+		table.insert(lifts, { bottom = lift.bottom / S, top = lift.top / S, kind = lift.kind })
+	end
+	local slopes: { SkillVisualRules.SlopeInfo } = {}
+	for _, slope in SlopeService.GetValidSlopes(player) do
+		local points: { Vector2 } = {}
+		for _, point in slope.points do
+			table.insert(points, point / S)
+		end
+		table.insert(slopes, { points = points })
+	end
+	return { lifts = lifts, slopes = slopes, guide = ValleyTemplate.GuideSlope }
+end
+
+type Wanted = { skillId: string, visual: Visual, place: Place, signature: string }
+
+local function wanted(player: Player): ({ [string]: Wanted }, { [string]: boolean })
+	local skills = ProgressService.GetSkills(player)
+	local ids: { string } = {}
+	for skillId in SkillVisuals.Visuals do
+		if (skills[skillId] or 0) > 0 then
+			table.insert(ids, skillId)
 		end
 	end
+	table.sort(ids) -- ordre stable : le budget des lampadaires tombe toujours sur les mêmes
+	local context = contextOf(player)
+	local budget = { n = SkillVisuals.Limits.SlopeLineMax }
+	local out: { [string]: Wanted } = {}
+	local owned: { [string]: boolean } = {}
+	for _, skillId in ids do
+		owned[skillId] = true
+		for number, visual in SkillVisuals.Visuals[skillId] do
+			for placeIndex, place in SkillVisualRules.Places(visual, context, budget) do
+				out[SkillVisualRules.Key(skillId, number, placeIndex)] = {
+					skillId = skillId,
+					visual = visual,
+					place = place,
+					signature = SkillVisualRules.PlaceSignature(place),
+				}
+			end
+		end
+	end
+	return out, owned
+end
+
+local function create(
+	key: string,
+	want: Wanted,
+	index: number,
+	origin: CFrame,
+	appearAt: number,
+	player: Player,
+	night: boolean
+): Entry?
+	local ground = ValleyService.ToWorld(index, want.place.at * S)
+	if ground == nil then
+		return nil
+	end
+	local visual = want.visual
+	local asset = visual.asset
+	local art = if asset then BuildingModels.CreateFromAsset(key, { asset }) else nil
+	local model = art or placeholder(visual.shape)
+	model.Name = key
+	sanitize(model)
+	local pole = visual.pole
+	if pole and pole > 0 then
+		addPole(model, pole)
+	end
+	model:SetAttribute(SATTR.Skill, want.skillId)
+	model:SetAttribute(SATTR.Model, visual.model)
+	model:SetAttribute(SATTR.Placeholder, art == nil)
+	model:SetAttribute(SATTR.AppearAt, appearAt)
+	local path: SkillVisualRules.ParkingPath? = nil
+	if visual.motion then
+		model:SetAttribute(SATTR.Motion, visual.motion)
+	end
+	if visual.motion == "Vehicle" and visual.vehicle then
+		model:SetAttribute(SATTR.Vehicle, visual.vehicle)
+		model:SetAttribute(SATTR.Slot, Vector3.new(want.place.at.X, 0, want.place.at.Y))
+		model:SetAttribute(SATTR.Yaw, want.place.yaw)
+		model:SetAttribute(SATTR.ArriveAt, 0)
+		path = SkillVisualRules.ParkingPath(want.place.at, want.place.yaw)
+	elseif visual.motion == "Bell" then
+		model:SetAttribute(SATTR.PulseAt, 0)
+	end
+	model:PivotTo(
+		CFrame.new(ground + Vector3.new(0, want.place.y, 0)) * origin.Rotation * CFrame.Angles(0, want.place.yaw, 0)
+	)
+	model:AddTag(SkillVisuals.Tag)
+	local entry: Entry = {
+		model = model,
+		skillId = want.skillId,
+		visual = visual,
+		signature = want.signature,
+		place = want.place,
+		path = path,
+	}
+	setLit(entry, isLit(visual, player, night))
+	return entry
 end
 
 local function clear(player: Player)
@@ -190,6 +274,7 @@ local function clear(player: Player)
 	end
 end
 
+-- Reconstruction PARTIELLE (relecture QA M3).
 local function rebuild(player: Player)
 	local index = ValleyService.GetValleyIndex(player)
 	local station = if index then ValleyService.GetStationFolder(index) else nil
@@ -198,70 +283,71 @@ local function rebuild(player: Player)
 		clear(player)
 		return
 	end
-	local entry = built[player]
-	local previous = if entry then entry.owned else nil
-	if entry == nil or entry.folder.Parent ~= station then
-		if entry then
-			entry.folder:Destroy()
+	local current = built[player]
+	if current == nil or current.folder.Parent ~= station then
+		if current then
+			current.folder:Destroy()
 		end
 		local folder = Instance.new("Folder")
 		folder.Name = SkillVisuals.Folder
 		folder.Parent = station
-		entry = { folder = folder, owned = {}, pending = false }
-		built[player] = entry
+		current = {
+			folder = folder,
+			entries = {},
+			owned = nil,
+			scheduled = false,
+			lastAt = 0,
+			rebuilds = 0,
+			created = 0,
+			removed = 0,
+		}
+		built[player] = current
 	end
-	local current = entry :: Built
-	current.folder:ClearAllChildren()
-	local skills = ProgressService.GetSkills(player)
-	local owned: { [string]: boolean } = {}
-	local now = Workspace:GetServerTimeNow()
-	local night = DayCycleService.IsNight()
-	local budget = { n = SkillVisuals.Limits.SlopeLineMax }
-	local ids: { string } = {}
-	for skillId in SkillVisuals.Visuals do
-		if (skills[skillId] or 0) > 0 then
-			table.insert(ids, skillId)
+	local state = current :: Built
+	state.lastAt = os.clock()
+	state.rebuilds += 1
+	local wants, owned = wanted(player)
+	-- Retirés ou déplacés.
+	for key, entry in state.entries do
+		local want = wants[key]
+		if want == nil or want.signature ~= entry.signature or entry.model.Parent ~= state.folder then
+			entry.model:Destroy()
+			state.entries[key] = nil
+			state.removed += 1
 		end
 	end
-	table.sort(ids)
-	for _, skillId in ids do
-		owned[skillId] = true
-		local appearAt = if previous ~= nil and not previous[skillId] then now else 0
-		for number, visual in SkillVisuals.Visuals[skillId] do
-			for placeIndex, place in placesOf(player, visual, budget) do
-				local ground = ValleyService.ToWorld(index, place.at)
-				if ground ~= nil then
-					local art =
-						BuildingModels.CreateFromAsset(visual.model, { `{SkillVisuals.AssetFolder}/{visual.model}` })
-					local model = art or placeholder(visual.shape, visual.lit ~= nil)
-					model.Name = `{skillId}_{number}_{placeIndex}`
-					model:SetAttribute(SATTR.Skill, skillId)
-					model:SetAttribute(SATTR.Model, visual.model)
-					model:SetAttribute(SATTR.Placeholder, art == nil)
-					model:SetAttribute(SATTR.AppearAt, appearAt)
-					model:PivotTo(CFrame.new(ground) * origin.Rotation * CFrame.Angles(0, place.yaw, 0))
-					model.Parent = current.folder
-					setLit(model, isLit(visual, player, night))
-				end
+	-- Ajoutés (ou déplacés).
+	local previous = state.owned
+	local now = Workspace:GetServerTimeNow()
+	local night = DayCycleService.IsNight()
+	for key, want in wants do
+		if state.entries[key] == nil then
+			local fresh = previous ~= nil and not previous[want.skillId]
+			local entry = create(key, want, index, origin, if fresh then now else 0, player, night)
+			if entry then
+				entry.model.Parent = state.folder
+				state.entries[key] = entry
+				state.created += 1
 			end
 		end
 	end
-	current.owned = owned
+	state.owned = owned
 end
 
--- Regroupe les demandes de la même image (achat + changement de remontée, etc.).
+-- Demandes groupées, au plus une reconstruction par Limits.RebuildSeconds (relecture QA M3).
 local function schedule(player: Player)
-	local entry = built[player]
-	if entry and entry.pending then
+	local state = built[player]
+	if state and state.scheduled then
 		return
 	end
-	if entry then
-		entry.pending = true
+	if state then
+		state.scheduled = true
 	end
-	task.defer(function()
+	local wait = if state then math.max(0, SkillVisuals.Limits.RebuildSeconds - (os.clock() - state.lastAt)) else 0
+	task.delay(wait, function()
 		local current = built[player]
 		if current then
-			current.pending = false
+			current.scheduled = false
 		end
 		if player.Parent ~= nil then
 			local ok, err = pcall(rebuild, player)
@@ -273,30 +359,124 @@ local function schedule(player: Player)
 end
 
 local function refreshLights(player: Player, night: boolean)
-	local entry = built[player]
-	if entry == nil then
+	local state = built[player]
+	if state == nil then
 		return
 	end
-	for _, model in entry.folder:GetChildren() do
-		if model:IsA("Model") then
-			local skillId = model:GetAttribute(SATTR.Skill)
-			local list = if typeof(skillId) == "string" then SkillVisuals.Visuals[skillId] else nil
-			local number = tonumber(string.match(model.Name, "^[%w]+_[%w]+_(%d+)_"))
-			local visual = if list and number then list[number] else nil
-			if visual and visual.lit then
-				setLit(model, isLit(visual, player, night))
+	for _, entry in state.entries do
+		if entry.visual.lit then
+			setLit(entry, isLit(entry.visual, player, night))
+		end
+	end
+end
+
+-- ===== Véhicules et cloche (attributs seulement ; le mouvement est côté client) =====
+
+local function dispatch(player: Player, vehicle: string, arriveAt: number?)
+	local state = built[player]
+	if state == nil then
+		return
+	end
+	local now = Workspace:GetServerTimeNow()
+	for _, entry in state.entries do
+		local path = entry.path
+		if path and entry.visual.vehicle == vehicle then
+			local current = entry.model:GetAttribute(SATTR.ArriveAt)
+			local busy = typeof(current) == "number" and now < current + VEHICLE_REST_SECONDS
+			if not busy then
+				local soonest = now + SkillVisualRules.ParkingSeconds(path)
+				entry.model:SetAttribute(SATTR.ArriveAt, math.max(soonest, arriveAt or 0))
 			end
 		end
 	end
 end
+
+local function pulseBell(player: Player)
+	local state = built[player]
+	if state == nil then
+		return
+	end
+	local now = Workspace:GetServerTimeNow()
+	for _, entry in state.entries do
+		if entry.visual.motion == "Bell" then
+			entry.model:SetAttribute(SATTR.PulseAt, now)
+		end
+	end
+end
+
+local function watchBell(player: Player)
+	if bellConnections[player] then
+		return
+	end
+	bellConnections[player] = {
+		player:GetAttributeChangedSignal(PATTR.BellArrivesAt):Connect(function()
+			local value = player:GetAttribute(PATTR.BellArrivesAt)
+			if typeof(value) == "number" and value > Workspace:GetServerTimeNow() then
+				pulseBell(player)
+				dispatch(player, "EmileBus", value)
+			end
+		end),
+	}
+end
+
+local function unwatch(player: Player)
+	for _, connection in bellConnections[player] or {} do
+		connection:Disconnect()
+	end
+	bellConnections[player] = nil
+end
+
+-- ===== API =====
 
 function SkillVisualService.Refresh(player: Player)
 	rebuild(player)
 end
 
 function SkillVisualService.Count(player: Player): number
-	local entry = built[player]
-	return if entry then #entry.folder:GetChildren() else 0
+	local state = built[player]
+	local n = 0
+	if state then
+		for _ in state.entries do
+			n += 1
+		end
+	end
+	return n
+end
+
+function SkillVisualService.GetDebug(player: Player): { [string]: any }?
+	local state = built[player]
+	if state == nil then
+		return nil
+	end
+	local placeholders: { string } = {}
+	local models = 0
+	local vehicles: { [string]: number } = {}
+	for key, entry in state.entries do
+		models += 1
+		if entry.model:GetAttribute(SATTR.Placeholder) == true then
+			table.insert(placeholders, `{key} ({entry.visual.model})`)
+		end
+		if entry.visual.vehicle then
+			local at = entry.model:GetAttribute(SATTR.ArriveAt)
+			vehicles[key] = if typeof(at) == "number" then at else 0
+		end
+	end
+	table.sort(placeholders)
+	local lights = 0
+	for _, descendant in state.folder:GetDescendants() do
+		if descendant:IsA("Light") then
+			lights += 1
+		end
+	end
+	return {
+		objects = models,
+		placeholders = placeholders,
+		vehicles = vehicles,
+		lights = lights, -- doit rester 0 (relecture QA M2)
+		rebuilds = state.rebuilds,
+		created = state.created,
+		removed = state.removed,
+	}
 end
 
 function SkillVisualService.Init() end
@@ -306,19 +486,29 @@ function SkillVisualService.Start()
 	LiftService.LiftsChanged:Connect(schedule)
 	SlopeService.SlopesChanged:Connect(schedule)
 	ValleyService.ValleyOccupied:Connect(function(player: Player)
+		watchBell(player)
 		schedule(player)
 	end)
 	ValleyService.ValleyReleased:Connect(function(player: Player)
 		clear(player)
 	end)
-	Players.PlayerRemoving:Connect(clear)
+	VisitorService.GroupArrived:Connect(function(player: Player, vehicle: string)
+		-- Le car d'Émile suit la cloche (BellArrivesAt) : déjà parti quand le groupe arrive.
+		if vehicle ~= "EmileBus" then
+			dispatch(player, vehicle, nil)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		unwatch(player)
+		clear(player)
+	end)
 	DayCycleService.PhaseChanged:Connect(function()
 		local night = DayCycleService.IsNight()
 		for player in built do
 			refreshLights(player, night)
 		end
 	end)
-	-- Gyrophares de l'Heure de pointe : état relu chaque seconde (quelques objets par station).
+	-- Gyrophares de l'Heure de pointe : état relu chaque seconde (attribut posé seulement au changement).
 	task.spawn(function()
 		while true do
 			task.wait(1)

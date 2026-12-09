@@ -15,8 +15,9 @@
 --   (startingBalanceGranted), y compris pour un profil migré depuis v1.
 -- - Raison "Debug" refusée hors Studio.
 -- - Anomalies (journalisées, un warn par joueur et par type, crédit NON bloqué) : "largeCredit" (crédit unique
---   > Guards.LargeCreditCents), "earnRate" (Customer + Objective > Guards.EarnedPerMinuteWarnCents sur une
---   fenêtre de 60 s ; StoryFind compte aussi, GDD v1.4 §11.3), "balanceCap" (crédit refusé : plafond), "debugOutsideStudio" (refusé),
+--   > Guards.LargeCreditCents), "earnRate" (Customer + Objective > seuil du joueur sur une fenêtre de 60 s :
+--   EconomyRules.EarnRateThresholdCents, proportionnel au niveau depuis le 2026-12-09, jamais sous
+--   Guards.EarnedPerMinuteWarnCents ; StoryFind compte aussi, GDD v1.4 §11.3), "balanceCap" (crédit refusé : plafond), "debugOutsideStudio" (refusé),
 --   "reservedReason" (Credit public appelé avec "Starting" ou "Objective" : refusé, E2-04).
 -- - E2-04 : Credit PUBLIC n'accepte que "Customer", "Refund" et "Debug" (EconomyRules.IsPublicCreditReason).
 --   "Starting" n'est versé que par onProfileLoaded (drapeau startingBalanceGranted) ; "Objective" que par la
@@ -37,6 +38,7 @@
 --   EconomyService.IssueGuidePayer(): (Player, number) -> boolean      -- une seule fois (GuideService, lot V1-G)
 --   EconomyService.TryDebit(player, cents, reason: DebitReason): boolean
 --   EconomyService.GetAnomalies(): { [string]: number }
+--   EconomyService.SetEarnRateThreshold(player, cents)   -- VisitorService : seuil earnRate du joueur (§4 ter)
 --   EconomyService.ResetProfileForDebug(player): boolean  -- MET_Debug "ResetProfile" (Studio, store _DEV)
 
 local Players = game:GetService("Players")
@@ -69,7 +71,9 @@ EconomyService.BalanceChanged = Signal.new() :: Signal.Signal<Player, number, nu
 local anomalies: { [string]: number } = {}
 local warnedAnomalies: { [number]: { [string]: boolean } } = {}
 -- Fenêtre de gains par joueur (détection "earnRate").
-local earnWindows: { [Player]: { startedAt: number, earned: number } } = {}
+local earnWindows: { [Player]: { startedAt: number, earned: number, limit: number } } = {}
+-- Seuil « earnRate » du joueur (EconomyRules.EarnRateThresholdCents, VisitorService chaque seconde ; 2026-12-09).
+local thresholds: { [Player]: number } = {}
 
 local function recordAnomaly(userId: number, kind: string, message: string)
 	anomalies[kind] = (anomalies[kind] or 0) + 1
@@ -88,16 +92,19 @@ local function trackEarnRate(player: Player, cents: number)
 	local now = os.clock()
 	local window = earnWindows[player]
 	if window == nil or now - window.startedAt >= EARN_WINDOW_SECONDS then
-		window = { startedAt = now, earned = 0 }
+		window = { startedAt = now, earned = 0, limit = 0 }
 		earnWindows[player] = window
 	end
 	window.earned += cents
-	if window.earned > Economy.Guards.EarnedPerMinuteWarnCents then
+	-- Plus grand seuil vu pendant la fenêtre (une Fête ou une Heure de pointe qui finit en cours de minute ne déclenche rien).
+	window.limit = math.max(window.limit, thresholds[player] or 0, Economy.Guards.EarnedPerMinuteWarnCents)
+	local limit = window.limit
+	if window.earned > limit then
 		recordAnomaly(
 			player.UserId,
 			"earnRate",
 			`{Format.Money(window.earned)} gagnés en moins de {EARN_WINDOW_SECONDS} s `
-				.. `(seuil {Format.Money(Economy.Guards.EarnedPerMinuteWarnCents)})`
+				.. `(seuil {Format.Money(limit)}, dont {Format.Money(Economy.Guards.EarnedPerMinuteWarnCents)} fixes)`
 		)
 	end
 end
@@ -114,6 +121,22 @@ local function publish(player: Player, newBalance: number, delta: number, reason
 end
 
 -- ===== API publique =====
+
+-- Correctif du 2026-12-09 : seuil de la garde « earnRate » de CE joueur pour une fenêtre de 60 s
+-- (EconomyRules.EarnRateThresholdCents : niveau, arbre, Fête, nocturne, Heure de pointe, car d'Émile ; §4 ter), posé
+-- chaque seconde par VisitorService. Serveur seulement (aucune Remote) ; valeur invalide -> seuil fixe de la Config.
+-- Jamais sous Economy.Guards.EarnedPerMinuteWarnCents (trackEarnRate).
+function EconomyService.SetEarnRateThreshold(player: Player, cents: number)
+	if cents ~= cents or cents <= 0 or cents == math.huge then
+		thresholds[player] = nil
+		return
+	end
+	thresholds[player] = cents
+	local window = earnWindows[player]
+	if window then
+		window.limit = math.max(window.limit, cents)
+	end
+end
 
 function EconomyService.GetBalance(player: Player): number?
 	local profile = PlayerDataService.GetProfile(player)
@@ -347,6 +370,7 @@ function EconomyService.Start()
 	PlayerDataService.ProfileLoaded:Connect(onProfileLoaded)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		earnWindows[player] = nil
+		thresholds[player] = nil
 		warnedAnomalies[player.UserId] = nil
 	end)
 	-- Rattrapage : profils déjà chargés avant cette connexion (ordre des Start non garanti).

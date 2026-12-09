@@ -10,6 +10,7 @@ local TestKit = require(script.Parent.TestKit)
 local EXPECTED_SPECS = {
 	"AlphaSocle.spec",
 	"ArbreV2.spec",
+	"ArbreV2Qa.spec",
 	"ArbreV2Ui.spec",
 	"B6Fixes.spec",
 	"Beauty.spec",
@@ -52,6 +53,7 @@ local EXPECTED_SPECS = {
 	"SaveV8.spec",
 	"SaveV9.spec",
 	"Settings.spec",
+	"SkillVisuals.spec",
 	"Snow.spec",
 	"Spots.spec",
 	"StationCodec.spec",

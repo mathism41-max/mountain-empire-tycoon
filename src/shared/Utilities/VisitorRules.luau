@@ -656,6 +656,42 @@ function VisitorRules.TicketPrice(env: StationEnv, needsRental: boolean): number
 	return math.floor((pass + rental) * multiplier + 0.5)
 end
 
+-- Débit d'arrivées affiché (skieurs/min, au dixième) : flux + navette (moyenne) × village × étoiles, et × nocturne
+-- (counter.arrivalFactor) si `withNight`. 0 sans guichet. Lu par VisitorService (attribut ArrivalsPerMinute).
+function VisitorRules.ArrivalsShown(env: StationEnv, stars: number, withNight: boolean): number
+	local counter = env.counter
+	if counter == nil then
+		return 0
+	end
+	local night = if withNight then factorOf(counter.arrivalFactor) else 1
+	local raw = (VisitorRules.Positive(counter.arrivalsPerMinute) + VisitorRules.Positive(counter.shuttlePerMinute))
+		* night
+		* VisitorRules.VillageArrivalFactor(env)
+		* VisitorRules.StarArrivalFactor(stars)
+	if raw ~= raw or raw == math.huge then
+		return 0
+	end
+	return math.round(raw * 10) / 10
+end
+
+-- Message « Nouveau : x skieurs/min » (correctif du 2026-12-09) : seulement si le débit SANS la nocturne monte (la nuit
+-- qui tombe avec PIS_SB n'est pas une nouveauté ; le toast « Nocturne ! » s'en charge) et jamais au premier calcul.
+function VisitorRules.ShouldAnnounceArrivals(previousBaseline: number, baseline: number): boolean
+	return previousBaseline > 0 and baseline > previousBaseline + 1e-6
+end
+
+-- SER_SB « Service en terrasse » (2026-12-09, ARBRE §2.3 bis, « même chance qu'à la buvette ») : chance de commander
+-- dans une file = part de base (Config TerraceService.BaseSharePoints : comptoir 40 + poêle 5) + pastilles de la SEULE
+-- ligne Cafe/Terrace achetées (`steps` premières valeurs de `perStep`) + arbre BarShare, bornée à [0, 100].
+function VisitorRules.TerraceSharePoints(base: number, steps: number, perStep: { number }, barShare: number): number
+	local total = VisitorRules.Positive(base) + VisitorRules.Positive(barShare)
+	local bought = math.clamp(math.floor(VisitorRules.Positive(steps)), 0, #perStep)
+	for index = 1, bought do
+		total += VisitorRules.Positive(perStep[index])
+	end
+	return math.clamp(total, 0, 100)
+end
+
 -- B6 (§5.5) : recette d'UN achat au petit endroit `kind` (prix × Fête, arrondi au centime) ; 0 s'il n'est pas construit.
 function VisitorRules.SmallSaleCents(env: StationEnv, kind: string): number
 	local counter = env.counter
@@ -1176,6 +1212,21 @@ function VisitorRules.ArrivalDebt(state: SimState): number
 	return state.arrivalDebt or 0
 end
 
+-- QA M1 (2026-12-09) : reprise d'une dette de car gardée par le serveur (départ et retour, simulation recréée). Valeur
+-- assainie : entier >= 0, au plus GROUP_PENDING_MAX (un car d'avance au plus).
+function VisitorRules.SetArrivalDebt(state: SimState, debt: number)
+	if debt ~= debt or debt <= 0 then
+		state.arrivalDebt = 0
+		return
+	end
+	state.arrivalDebt = math.min(math.floor(debt), GROUP_PENDING_MAX)
+end
+
+-- QA m4 : places libres pour un nouveau groupe (borne d'AddGroup) : le car d'Émile n'arrive que s'il tient en entier.
+function VisitorRules.GroupRoom(state: SimState): number
+	return math.min(GROUP_MAX, math.max(0, GROUP_PENDING_MAX - (state.groupPending or 0)))
+end
+
 -- Horloges de la navette et du car du week-end (secondes de station OUVERTE : un pas = une seconde). La navette accumule
 -- la part « Shuttle » des arrivées (× nuit, village, étoiles comme le flux) et passe au plus une fois par
 -- Shuttle.IntervalSeconds, avec au moins Shuttle.MinGroup skieurs. Arrivées en pause : rien ne s'accumule.
@@ -1203,7 +1254,8 @@ local function stepGroups(state: SimState, env: StationEnv, report: StepReport, 
 			local turn = state.shuttleCount or 0
 			local vehicle = if vehicles and #vehicles > 0 then vehicles[turn % #vehicles + 1] else "ClubShuttle"
 			local accepted = VisitorRules.AddGroup(state, count, vehicle, false)
-			state.shuttleAcc = math.max(0, acc - accepted)
+			-- QA m3 : accumulateur plafonné (au-delà d'un groupe plein, les arrivées en trop ne s'empilent pas sans fin).
+			state.shuttleAcc = math.min(math.max(0, acc - accepted), GROUP_MAX)
 			state.shuttleClock = 0
 			state.shuttleCount = turn + 1
 			if accepted > 0 then

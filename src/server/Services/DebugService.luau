@@ -237,6 +237,8 @@ local OfflineService = require(script.Parent.OfflineService)
 local SoloService = require(script.Parent.SoloService)
 local TreehouseService = require(script.Parent.TreehouseService)
 local GuideService = require(script.Parent.GuideService)
+local SignatureService = require(script.Parent.SignatureService)
+local SkillVisualService = require(script.Parent.SkillVisualService)
 local LookRules = require(ReplicatedStorage.Shared.Utilities.LookRules)
 
 local BINDABLE_NAME = "MET_Debug"
@@ -290,6 +292,7 @@ COMMANDS.Help = function(): Reply
 			"Save [cible]",
 			"Rejections",
 			"Anomalies",
+			"SkillVisuals [cible]",
 			"StoreName",
 			"Valley [cible]",
 			"Valleys",
@@ -522,7 +525,19 @@ COMMANDS.Anomalies = function(): Reply
 		slope = SlopeService.GetAnomalies(),
 		lift = LiftService.GetAnomalies(),
 		visitor = VisitorService.GetAnomalies(),
+		-- QA m8 (2026-12-09) : refus de la Remote SignatureUse ("<geste>:<refus>") et états gardés au départ (M1).
+		signature = SignatureService.GetRefusals(),
+		signatureCarried = SignatureService.CarriedCount(),
 	}
+end
+
+-- Arbre v2 (2026-12-09) : objets visibles de l'arbre d'un joueur (posés, modèles de l'Art, provisoires, reconstructions).
+COMMANDS.SkillVisuals = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return { ok = true, skillVisuals = SkillVisualService.GetDebug(player) }
 end
 
 -- ===== Jalon 3 : vallées et construction =====
