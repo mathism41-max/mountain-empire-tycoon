@@ -1,0 +1,30 @@
+{
+ "name": "MET_KitTown_Notice_Board",
+ "triangles": 256,
+ "parts": {
+  "MET_KitTown_Notice_Board_Anchor": 8,
+  "MET_KitTown_Notice_Board_Paper": 36,
+  "MET_KitTown_Notice_Board_Sign_Cork": 12,
+  "MET_KitTown_Notice_Board_Snow": 88,
+  "MET_KitTown_Notice_Board_SnowShade": 40,
+  "MET_KitTown_Notice_Board_Timber": 24,
+  "MET_KitTown_Notice_Board_WoodDark": 24,
+  "MET_KitTown_Notice_Board_WoodLight": 24
+ },
+ "size_studio": [
+  5.0,
+  6.42,
+  2.85
+ ],
+ "markers": {
+  "Sign": [
+   0.0,
+   3.45,
+   -0.18
+  ]
+ },
+ "colliders": [
+  "Board"
+ ],
+ "date": "2026-12-09"
+}

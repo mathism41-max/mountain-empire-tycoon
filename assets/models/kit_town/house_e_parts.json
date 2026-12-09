@@ -1,0 +1,67 @@
+{
+ "name": "MET_KitTown_House_E",
+ "triangles": 6274,
+ "parts": {
+  "MET_KitTown_House_E_Anchor": 8,
+  "MET_KitTown_House_E_Concrete": 1240,
+  "MET_KitTown_House_E_Fir": 60,
+  "MET_KitTown_House_E_Glass": 72,
+  "MET_KitTown_House_E_Iron": 210,
+  "MET_KitTown_House_E_Light": 12,
+  "MET_KitTown_House_E_PaintFir": 384,
+  "MET_KitTown_House_E_Plaster": 324,
+  "MET_KitTown_House_E_Roof_Concrete": 104,
+  "MET_KitTown_House_E_Roof_Glass": 24,
+  "MET_KitTown_House_E_Roof_Plaster": 16,
+  "MET_KitTown_House_E_Roof_Snow": 652,
+  "MET_KitTown_House_E_Roof_SnowShade": 128,
+  "MET_KitTown_House_E_Roof_Stone": 12,
+  "MET_KitTown_House_E_Roof_Timber": 528,
+  "MET_KitTown_House_E_Roof_WoodDark": 100,
+  "MET_KitTown_House_E_Roof_WoodLight": 72,
+  "MET_KitTown_House_E_Snow": 596,
+  "MET_KitTown_House_E_SnowShade": 40,
+  "MET_KitTown_House_E_Stone": 216,
+  "MET_KitTown_House_E_Timber": 1116,
+  "MET_KitTown_House_E_WoodLight": 360
+ },
+ "size_studio": [
+  27.5,
+  20.65,
+  22.0
+ ],
+ "markers": {
+  "Door_1": [
+   0.0,
+   0.0,
+   -11.4
+  ],
+  "StoreyBase": [
+   0.0,
+   11.5,
+   0.0
+  ],
+  "Garden": [
+   0.0,
+   0.0,
+   -15.0
+  ],
+  "Smoke_1": [
+   6.0,
+   19.9,
+   2.0
+  ],
+  "Lights_1": [
+   3.3,
+   6.75,
+   -9.0
+  ]
+ },
+ "colliders": [
+  "Body",
+  "Step_1_50",
+  "Step_2_50",
+  "Step_3_50"
+ ],
+ "date": "2026-12-09"
+}

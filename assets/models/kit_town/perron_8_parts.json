@@ -1,0 +1,38 @@
+{
+ "name": "MET_KitTown_Perron_8",
+ "triangles": 608,
+ "parts": {
+  "MET_KitTown_Perron_8_Anchor": 8,
+  "MET_KitTown_Perron_8_Concrete": 132,
+  "MET_KitTown_Perron_8_Snow": 200,
+  "MET_KitTown_Perron_8_SnowShade": 40,
+  "MET_KitTown_Perron_8_Stone": 60,
+  "MET_KitTown_Perron_8_Timber": 48,
+  "MET_KitTown_Perron_8_WoodLight": 120
+ },
+ "size_studio": [
+  10.43,
+  5.7,
+  8.02
+ ],
+ "markers": {
+  "Top": [
+   0.0,
+   1.5,
+   -0.5
+  ],
+  "Bottom": [
+   0.0,
+   0.0,
+   -3.6
+  ]
+ },
+ "colliders": [
+  "Step_1",
+  "Step_2",
+  "Step_3",
+  "Rail_L",
+  "Rail_R"
+ ],
+ "date": "2026-12-09"
+}

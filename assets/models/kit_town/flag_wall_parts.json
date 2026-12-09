@@ -1,0 +1,29 @@
+{
+ "name": "MET_KitTown_Flag_Wall",
+ "triangles": 82,
+ "parts": {
+  "MET_KitTown_Flag_Wall_Anchor": 8,
+  "MET_KitTown_Flag_Wall_Brass": 36,
+  "MET_KitTown_Flag_Wall_Iron": 24,
+  "MET_KitTown_Flag_Wall_Sign_BannerNavy": 14
+ },
+ "size_studio": [
+  0.6,
+  3.84,
+  6.97
+ ],
+ "markers": {
+  "Sign": [
+   0.05,
+   0.588,
+   -2.038
+  ],
+  "Sign_Back": [
+   -0.05,
+   0.588,
+   -2.038
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}
