@@ -78,6 +78,7 @@ local EXPECTED_SPECS = {
 	"SaveV8.spec",
 	"SerialRules.spec", -- 2026-12-09 : numéros de série des diamants givrés (collection v6, point 4)
 	"SaveV9.spec",
+	"SaveV19.spec", -- 2026-12-09 : schéma v19 (versions par paires, refus d'un serveur plus ancien, longueur de l'ordre figé, historique)
 	"Settings.spec",
 	"SkillVisuals.spec",
 	"Skis.spec", -- DEC-089 point 3, DEC-090 : skis du joueur

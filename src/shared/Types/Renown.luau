@@ -2,7 +2,8 @@
 -- Renown : contrats de la courbe B « paliers de renommée » (DEC-093, DEC-095, DEC-096 ; docs/design/ARGENT_QUI_ACCELERE.md
 -- v2.1 §17 à §26) : champ `rn` du profil au schéma v18, boosts gagnés, résultat de la migration. Propriétaire :
 -- lead-luau-developer.
--- Le schéma v17 est pris par le champ `ac` (chalets 2 et 3, DEC-092) : la courbe B est le schéma v18.
+-- Le schéma v17 est pris par le champ `ac` (chalets 2 et 3, DEC-092) : la courbe B est le schéma v18, puis v20 depuis
+-- le schéma v19 (collection v6 protégée : versions par paires, voir Renown.IsCurveB).
 -- Le champ `rn` n'existe QUE dans un profil v18, et un profil n'est v18 QUE si Config/EconomyRenown.Enabled = true au
 -- chargement (migration v17 -> v18 dans le même UpdateAsync). Avec Enabled = false, `rn` est nil et rien ne change.
 -- Règles pures : Utilities/RenownRules (argent, migration, codage) et Utilities/RenownTier (palier, affluence).
@@ -71,8 +72,18 @@ export type TierInfo = {
 
 local Renown = {}
 
--- Version du schéma qui porte la courbe B.
+-- Version du schéma qui a introduit la courbe B (profils migrés avant le schéma v19).
 Renown.SchemaVersion = 18
 Renown.SchemaFrom = 17
+-- Schéma v19 (collection v6 protégée, DEC-097 point 29) : les versions vont désormais PAR PAIRES. Impaire = économie
+-- d'avant la courbe B (17, 19), paire >= 18 = courbe B (18, 20). Version courante : 19 si EconomyRenown.Enabled est
+-- faux, 20 sinon. Un prochain changement de forme ajoute une nouvelle paire (21 et 22).
+Renown.CurrentSchemaVersion = 20
+Renown.CurrentSchemaFrom = 19
+
+-- La version porte-t-elle la courbe B (`rn`, cumuls en euros, plafond Guards.MaxCents) ? 18, 20, 22…
+function Renown.IsCurveB(version: number): boolean
+	return version >= Renown.SchemaVersion and version % 2 == 0
+end
 
 return table.freeze(Renown)

@@ -303,6 +303,7 @@ local LookRules = require(ReplicatedStorage.Shared.Utilities.LookRules)
 local EconomyRenown = require(ReplicatedStorage.Shared.Config.EconomyRenown)
 local RenownRules = require(ReplicatedStorage.Shared.Utilities.RenownRules)
 local RenownTier = require(ReplicatedStorage.Shared.Utilities.RenownTier)
+local Renown = require(ReplicatedStorage.Shared.Types.Renown)
 
 local BINDABLE_NAME = "MET_Debug"
 
@@ -3098,22 +3099,23 @@ COMMANDS.RenownDryRun = function(target: unknown): Reply
 	local now = os.time()
 	-- Copie de la forme disque ACTUELLE : le profil vivant n'est jamais touché.
 	local original = PlayerData.DeepCopy((PlayerData.Encode(profile.Data)))
-	if original.schemaVersion >= RenownRules.SchemaVersion then
+	if Renown.IsCurveB(original.schemaVersion) then
 		local restored = RenownRules.Restore(PlayerData.DeepCopy(original) :: any)
 		return {
 			ok = true,
-			note = "profil déjà en v18 (courbe B active) : seule la restauration est simulée",
+			note = "profil déjà dans la courbe B (v18 ou v20) : seule la restauration est simulée",
 			restoredVersion = if restored then restored.schemaVersion else nil,
 			restoredCents = if restored then restored.cents else nil,
 		}
 	end
-	local migrated, err, dropped, corrections = PlayerData.MigrateTo(PlayerData.DeepCopy(original), now, 18)
+	local migrated, err, dropped, corrections =
+		PlayerData.MigrateTo(PlayerData.DeepCopy(original), now, PlayerData.CURVE_B_SCHEMA_VERSION)
 	if migrated == nil then
 		return { ok = false, error = `migration refusée : {tostring(err)}` }
 	end
 	local encoded18 = PlayerData.Encode(migrated)
 	-- Idempotence (TC-CB-02) : relire le profil migré ne change rien.
-	local again = PlayerData.MigrateTo(PlayerData.DeepCopy(encoded18), now, 18)
+	local again = PlayerData.MigrateTo(PlayerData.DeepCopy(encoded18), now, PlayerData.CURVE_B_SCHEMA_VERSION)
 	local againDiff = if again then firstDiff(PlayerData.Encode(again), encoded18, "v18") else "relecture refusée"
 	-- Restauration (TC-CB-09) : copie rn.b -> forme v17 ; argent identique à l'original, prix payés jamais au-dessus.
 	local restored = RenownRules.Restore(PlayerData.DeepCopy(encoded18) :: any)
