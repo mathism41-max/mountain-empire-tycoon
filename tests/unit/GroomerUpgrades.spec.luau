@@ -5,12 +5,19 @@
 -- Critères §9 de la spec : sans pastille rien ne change ; V1-V3 6,8 / 7,6 / 8,4 m/s, avec l'arbre +20 % 8,16 / 9,12 /
 -- 10,08, jamais plus de 10,5 ; usure 1/16 × 0,925 / 0,85 / 0,775 / 0,70, jamais sous 1/16 × 0,5 ; sortie 8 / 6 / 5 /
 -- 4 s ; prix et portes exacts ; régulateur ; enchaînement ; aucune XP.
+-- QA 2026-12-09 (docs/reports/qa-dameuse-amelioree-2026-12-09.md) : M1 achat forgé sur l'identifiant du garage
+-- (UpgradeRules.ObjectStepRefusal, plafond PaidCeiling("Groomer")), m2 régulateur basculé depuis l'état du serveur
+-- (GroomerRules.CruiseToggle / CruiseNeedsResend), M2 apparence (GroomerKitRules, ApplyColors du kit rangé).
 
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BuildingModels = require(ReplicatedStorage.Shared.Utilities.BuildingModels)
+local CustomizeRules = require(ReplicatedStorage.Shared.Utilities.CustomizeRules)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local EconomyProgression = require(ReplicatedStorage.Shared.Config.EconomyProgression)
+local EconomyRules = require(ReplicatedStorage.Shared.Utilities.EconomyRules)
+local GroomerKitRules = require(ReplicatedStorage.Shared.Utilities.GroomerKitRules)
 local GroomerRules = require(ReplicatedStorage.Shared.Utilities.GroomerRules)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
 local RefonteSave = require(ReplicatedStorage.Shared.Utilities.RefonteSave)
@@ -438,5 +445,197 @@ return function(test: TestKit.TestFn)
 		local speed = reread.upgrades.Groomer and reread.upgrades.Groomer.Speed or 0
 		True(speed <= RefonteSave.Schema.MaxStepsPerLine, "pastilles bornées par le schéma")
 		Equal(GroomerRules.Machine(reread.upgrades.Groomer, false).speedMps, 8.4)
+	end)
+
+	-- ===== QA M1 : achat forgé sur l'identifiant du GARAGE =====
+
+	test(
+		"M1 : StepBuy(<id du garage>) refusé « Invalid » avant tout état ; le chemin réservé reste ouvert",
+		function()
+			Equal(UpgradeRules.ObjectStepRefusal("Groomer"), "Invalid", "garage : pastilles de la dameuse")
+			for kind in EconomyProgression.SmallSpots :: any do
+				Equal(UpgradeRules.ObjectStepRefusal(kind), "Invalid", `{kind} : ligne commune des petits endroits`)
+			end
+			for _, kind in { "TBar", "Rental", "Cafe", "Chair" } do
+				Nil(UpgradeRules.ObjectStepRefusal(kind), `{kind} : pastilles de l'objet, chemin inchangé`)
+			end
+			-- Le chemin réservé (Limits.MaxId − 3) passe toujours : installation fixe, clé "Groomer", aucune XP.
+			Equal(UpgradeRules.FixtureKind(Limits.MaxId - 3), "Groomer")
+			True((check("Comfort", 0, 8)), "identifiant réservé : C1 achetable au niveau 8")
+			Equal((EconomyProgression.Upgrades :: any).Groomer.xp, false, "aucune XP par la cible")
+		end
+	)
+
+	test("M1 : plafond du prix payé du garage = pose + apparence, sans les 11 pastilles de la dameuse", function()
+		local look = 0
+		for _, target in EconomyProgression.Looks.Targets do
+			if target.id == "Groomer" then
+				for _, price in target.steps do
+					look += price
+				end
+			end
+		end
+		local steps = 0
+		for _, line in (EconomyProgression.Upgrades :: any).Groomer.lines do
+			for _, price in line.steps do
+				steps += price
+			end
+		end
+		Equal(steps, 512000, "11 pastilles : 5 120 €")
+		local expected = Economy.Groomer.Cost + look
+		Equal(Economy.Groomer.Cost, 12000, "pose du garage : 120 €")
+		Equal(EconomyRules.PaidCeiling("Groomer"), expected, "pose 120 € + apparence (DEC-056), pastilles exclues")
+		Equal(EconomyRules.PaidCeiling("Groomer", 1), expected)
+		Equal(EconomyRules.PaidCeiling("Groomer", 5), expected, "aucun niveau de bâtiment")
+		True((EconomyRules.PaidCeiling("Groomer") :: number) < Economy.Groomer.Cost + steps, "pastilles hors plafond")
+		Equal(EconomyRules.MaxPaid("Groomer", 1), math.max((Economy.RefundCeilings :: any).Groomer or 0, expected))
+		print(
+			`[GroomerUpgrades] PaidCeiling("Groomer") = {expected} c (pose {Economy.Groomer.Cost} + apparence {look})`
+		)
+	end)
+
+	-- ===== QA m2 : régulateur basculé depuis l'état du serveur =====
+
+	test("m2 : bascule depuis GroomerCruise ; « relâcher » rejeté renvoyé toutes les 0,5 s", function()
+		Equal(GroomerRules.CruiseResendSeconds, 0.5)
+		Equal(GroomerRules.CruiseToggle(false, false, 10), true, "1re pression : avancer")
+		Equal(GroomerRules.CruiseToggle(true, true, 10), false, "régulateur engagé : la pression l'arrête")
+		Equal(GroomerRules.CruiseToggle(true, false, 0.1), false, "double pression rapide : demande en vol inversée")
+		-- Scénario QA : « relâcher » envoyé puis rejeté (limite de débit) : le serveur roule encore.
+		local wanted = GroomerRules.CruiseToggle(true, true, 3)
+		Equal(wanted, false)
+		True(not GroomerRules.CruiseNeedsResend(wanted, true, 0.2), "pas de renvoi avant 0,5 s")
+		True(GroomerRules.CruiseNeedsResend(wanted, true, 0.5), "renvoi de « relâcher » à 0,5 s")
+		-- Avant le correctif, la pression suivante renvoyait « avancer » ; maintenant elle redemande l'arrêt.
+		Equal(GroomerRules.CruiseToggle(wanted, true, 0.8), false, "nouvelle pression : toujours l'arrêt")
+		True(not GroomerRules.CruiseNeedsResend(false, false, 9), "serveur d'accord : aucun renvoi")
+		True(not GroomerRules.CruiseNeedsResend(true, true, 9))
+		True(GroomerRules.CruiseNeedsResend(true, false, 0 / 0), "durée NaN : renvoi (jamais bloqué)")
+	end)
+
+	-- ===== QA M2 : pièces du kit de l'Art, bande de stries =====
+
+	test("M2 : pastilles -> pièces de la fiche, groupes cachés, ailes repliées au garage", function()
+		Equal(#GroomerKitRules.PieceNames(GroomerKitRules.ParseKit("")), 0, "sans pastille : aucune pièce")
+		Equal(#GroomerKitRules.PieceNames(GroomerKitRules.ParseKit(nil)), 0)
+		local full = GroomerKitRules.ParseKit(UpgradeRules.StepsAttribute({ Speed = 3, Width = 4, Comfort = 4 }))
+		Equal(full.Speed, 3)
+		Equal(full.Width, 4)
+		Equal(full.Comfort, 4)
+		Equal(#GroomerKitRules.PieceNames(full), 8, "tout : 8 pièces")
+		local forged = GroomerKitRules.ParseKit("Speed=99,Width=-3,Comfort=abc,Look=2")
+		Equal(forged.Speed, 3, "borné à V3")
+		Equal(forged.Width, 0)
+		Equal(forged.Comfort, 0)
+		local cases: { { kit: string, pieces: string } } = {
+			{ kit = "Speed=1", pieces = "TrackCleats" },
+			{ kit = "Speed=2", pieces = "TrackCleats,TillerFast" },
+			{ kit = "Speed=3", pieces = "TrackCleats,TillerFast,V8Exhaust" },
+			{ kit = "Width=1", pieces = "BladeWide" },
+			{ kit = "Width=2", pieces = "BladeWide,TillerWings" },
+			{ kit = "Width=3", pieces = "BladeWide,TillerWings,FinisherWide" },
+			{ kit = "Comfort=2", pieces = "" },
+			{ kit = "Comfort=3", pieces = "CabHeated" },
+			{ kit = "Comfort=4", pieces = "CabHeated,CabPanorama" },
+		}
+		for _, case in cases do
+			local names = GroomerKitRules.PieceNames(GroomerKitRules.ParseKit(case.kit))
+			Equal(table.concat(names, ","), case.pieces, case.kit)
+		end
+		local paths = GroomerKitRules.AssetPaths("BladeWide")
+		Equal(paths[1], "GroomerKit/MET_GroomerKit_BladeWide", "ReplicatedStorage.MET_Assets.GroomerKit.<nom>")
+		Equal(paths[3], "Vehicles/MET_GroomerKit_BladeWide", "rangement de la fiche")
+		-- Groupes d'après les noms de la fiche.
+		local rams = GroomerKitRules.GroupsOf({ "MET_GroomerKit_BladeWide_Rams_Iron" })
+		True(rams.Rams)
+		True(GroomerKitRules.StaticHidden(rams, GroomerKitRules.ParseKit("Width=3")), "vérins cachés en L3")
+		True(not GroomerKitRules.StaticHidden(rams, GroomerKitRules.ParseKit("Width=4")), "vérins visibles en L4")
+		local roller = GroomerKitRules.GroupsOf({ "MET_GroomerKit_FinisherWide_RollerWingL_Iron" })
+		True(roller.Roller and roller.WingL, "rouleau de l'aile gauche")
+		True(GroomerKitRules.StaticHidden(roller, GroomerKitRules.ParseKit("Width=3")), "rouleau caché en L3")
+		True(GroomerKitRules.GroupsOf({ "MET_GroomerKit_TillerFast_Spray_Snow" }).Spray)
+		True(GroomerKitRules.GroupsOf({ "MET_GroomerKit_CabHeated_Fog_Fog" }).Fog)
+		True(GroomerKitRules.GroupsOf({ "Part", "Spray" }).Spray, "groupe rangé dans un dossier")
+		True(GroomerKitRules.GroupsOf({ "MET_GroomerKit_TillerWings_WingR_Primary" }).WingR)
+		local plain = GroomerKitRules.GroupsOf({ "MET_GroomerKit_TrackCleats_Steel" })
+		True(not (plain.Spray or plain.Fog or plain.Rams or plain.Roller or plain.WingL or plain.WingR))
+		-- Ailes : L2 toujours repliées ; L3 et L4 dépliées pendant le damage seulement.
+		True(GroomerKitRules.WingsFolded(GroomerKitRules.ParseKit("Width=2"), true), "L2 : repliées même en damage")
+		True(GroomerKitRules.WingsFolded(GroomerKitRules.ParseKit("Width=3"), false), "garage : repliées")
+		True(not GroomerKitRules.WingsFolded(GroomerKitRules.ParseKit("Width=4"), true), "L4 en damage : dépliées")
+	end)
+
+	test("M2 : repli des ailes autour de Hinge_L / Hinge_R (formule de la fiche)", function()
+		local hingeR = CFrame.new(5.71, 2.64, 10.52)
+		local hingeL = CFrame.new(-5.71, 2.64, 10.52)
+		local right = GroomerKitRules.GroupsOf({ "MET_GroomerKit_TillerWings_WingR_Iron" })
+		local left = GroomerKitRules.GroupsOf({ "MET_GroomerKit_TillerWings_WingL_Iron" })
+		Equal(GroomerKitRules.FoldAngle(right, true), 90)
+		Equal(GroomerKitRules.FoldAngle(left, true), -90)
+		Equal(GroomerKitRules.FoldAngle(left, false), 0)
+		-- Bout d'aile à 5 studs dehors : replié, il monte à 5 studs au-dessus de la charnière.
+		local tipR = GroomerKitRules.FoldedOffset(hingeR, hingeR * CFrame.new(5, 0, 0), 90).Position
+		Near((tipR - (hingeR.Position + Vector3.new(0, 5, 0))).Magnitude, 0, 1e-4, "aile droite relevée")
+		local tipL = GroomerKitRules.FoldedOffset(hingeL, hingeL * CFrame.new(-5, 0, 0), -90).Position
+		Near((tipL - (hingeL.Position + Vector3.new(0, 5, 0))).Magnitude, 0, 1e-4, "aile gauche relevée")
+		local same = CFrame.new(1, 2, 3)
+		Equal(GroomerKitRules.FoldedOffset(hingeR, same, 0), same, "dépliée : inchangée")
+	end)
+
+	test("M2 : bande de stries à la largeur BandStuds (L0 inchangé), réglages", function()
+		Nil(GroomerKitRules.BandWidth(GroomerRules.BaseBandStuds), "L0 : effet actuel gardé")
+		Nil(GroomerKitRules.BandWidth(0 / 0))
+		Nil(GroomerKitRules.BandWidth("25"))
+		for index, width in { 16, 19, 22, 25 } do
+			local band = GroomerKitRules.BandWidth(GroomerRules.Machine({ Width = index }, false).bandStuds)
+			Equal(band, width, `L{index}`)
+			Equal(GroomerKitRules.BandModel(band), `Tracks_W{width}`)
+		end
+		Equal(GroomerKitRules.BandWidth(400), 25, "largeur forgée plafonnée")
+		Equal(GroomerKitRules.BandModel(17), "Tracks_W19", "la plus petite qui couvre")
+		Nil(GroomerKitRules.BandModel(nil))
+		Equal(GroomerKitRules.SegmentLength, 16, "longueur des modèles Tracks_W*")
+		Equal(GroomerKitRules.SegmentsFor(0), 4, "traces coupées : bande courte gardée (pastille payée)")
+		Equal(GroomerKitRules.SegmentsFor(3), 48)
+		Equal(GroomerKitRules.SegmentsFor("x"), GroomerKitRules.SegmentsFor(1))
+		Equal(GroomerKitRules.SprayStyle(0, false), "Particles")
+		Equal(GroomerKitRules.SprayStyle(0, true), "Mesh", "mode performance : gerbe en maillage")
+		Equal(GroomerKitRules.SprayStyle(1, false), "Mesh")
+		Equal(GroomerKitRules.SprayStyle(2, false), "None")
+		True(GroomerKitRules.SprayOn("Driving", 10))
+		True(not GroomerKitRules.SprayOn("Driving", 0.5), "à l'arrêt : pas de gerbe")
+		True(not GroomerKitRules.SprayOn("Boarding", 10), "sortie du garage : pas de gerbe")
+		True(not GroomerKitRules.SprayOn("Driving", 0 / 0))
+	end)
+
+	test("M2 : ApplyColors recolore les _Primary / _Accent du kit rangé dans le Model de la dameuse", function()
+		local host = Instance.new("Model")
+		host.Name = "Groomer"
+		local container = Instance.new("Model")
+		container.Name = GroomerKitRules.ContainerName
+		container.Parent = host
+		local piece = Instance.new("Model")
+		piece.Name = "MET_GroomerKit_TillerWings"
+		piece.Parent = container
+		local function part(name: string, color: Color3): Part
+			local p = Instance.new("Part")
+			p.Name = name
+			p.Color = color
+			p.Parent = piece
+			return p
+		end
+		local primary = part("MET_GroomerKit_TillerWings_WingL_Primary", Color3.fromHex("C8282E"))
+		local accent = part("MET_GroomerKit_BladeWide_Accent", Color3.fromHex("3A3E44"))
+		local iron = part("MET_GroomerKit_TillerWings_WingL_Iron", Color3.fromHex("2A2D33"))
+		local c1 = math.min(2, CustomizeRules.PaletteSize)
+		local c3 = math.min(1, CustomizeRules.PaletteSize)
+		local count = BuildingModels.ApplyColors(host, { c1, 0, c3 })
+		Equal(count, 2, "deux pièces recolorables trouvées dans les descendants")
+		Equal(primary.Color, CustomizeRules.ColorOf(c1), "_Primary : couleur de la carrosserie")
+		Equal(accent.Color, CustomizeRules.ColorOf(c3), "_Accent : couleur de la lame (emplacement 3)")
+		Equal(iron.Color, Color3.fromHex("2A2D33"), "fer : inchangé")
+		BuildingModels.ApplyColors(host, { 0, 0, 0 })
+		Equal(primary.Color, Color3.fromHex("C8282E"), "couleur d'origine retrouvée")
+		host:Destroy()
 	end)
 end

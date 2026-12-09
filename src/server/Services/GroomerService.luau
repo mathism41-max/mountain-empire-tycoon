@@ -46,7 +46,8 @@
 -- Remotes : GroomerStart, GroomerDrive, GroomerExit (Net : débit, validation) -> ActionResult (GroomerStart,
 -- GroomerExit). Attributs Player : GroomerState, GroomerProgress, GroomerThrottle, GroomerSlope, GroomerColor
 -- (ClientContract ; les deux derniers depuis U0-B : piste du passage en cours, 0 / "" à pied) ; DEC-085 :
--- GroomerCruiseReady, GroomerCruise, GroomerLeg, GroomerLegs. Attributs du Model en route : BandStuds, Kit.
+-- GroomerCruiseReady, GroomerCruise, GroomerLeg, GroomerLegs. Attributs du Model en route : BandStuds, Kit ; QA M2 :
+-- Colors (couleurs du garage, pour les pièces du kit posées par le client).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -511,6 +512,7 @@ function GroomerService.StartDrive(player: Player): (boolean, ActionError?)
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	CollectionService:AddTag(model, ClientContract.GroomerTag)
 	BuildingModels.ApplyColors(model, garage.colors)
+	model:SetAttribute(GATTR.Colors, CustomizeRules.ColorsText(garage.colors))
 	local parked = garageModel:FindFirstChild("Groomer")
 	if parked then
 		parked.Parent = nil
@@ -697,6 +699,7 @@ local function onBuildingsChanged(player: Player)
 	end
 	-- Garage recoloré pendant le passage : la dameuse en route suit.
 	BuildingModels.ApplyColors(session.model, garage.colors)
+	session.model:SetAttribute(GATTR.Colors, CustomizeRules.ColorsText(garage.colors))
 end
 
 local function onSlopesChanged(player: Player)

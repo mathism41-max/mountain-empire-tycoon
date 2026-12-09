@@ -9,6 +9,7 @@ local EconomyAlpha = require(script.Parent.Parent.Config.EconomyAlpha)
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
 local EconomyTypes = require(script.Parent.Parent.Types.Economy)
 local Limits = require(script.Parent.Parent.Config.Limits)
+local UpgradeRules = require(script.Parent.UpgradeRules)
 
 type ObjectiveId = EconomyTypes.ObjectiveId
 type ObjectiveSpec = EconomyTypes.ObjectiveSpec
@@ -118,11 +119,22 @@ end
 for _, kind in Buildings.SpotOrder do
 	LEVEL_COSTS[kind] = table.freeze({ Buildings.Specs[kind].cost })
 end
+-- Panneau d'amélioration PROPRE aux objets de ce genre (lignes et niveaux payés sur l'objet, dans `paid`), nil sinon.
+-- QA M1 (2026-12-09) : une cible qui est une installation fixe (UpgradeRules.FixtureIds : la dameuse "Groomer" porte
+-- le même nom que son garage) n'appartient PAS à l'objet : ses pastilles ne sont jamais dans `paid` (jamais
+-- remboursées), donc jamais dans le plafond du garage (PaidCeiling("Groomer") reste pose + apparence).
+local function objectTarget(kind: string): any
+	if UpgradeRules.FixtureIds[kind] ~= nil then
+		return nil
+	end
+	return (EconomyProgression.Upgrades :: any)[kind]
+end
+
 -- DEC-064 : niveaux du panneau d'amélioration (EconomyProgression.Upgrades[genre].levels) AU-DELÀ du catalogue
 -- Economy (téléski niv. 3 et 4) : ajoutés à la suite, dans l'ordre, au prix du panneau. Les niveaux déjà au catalogue
 -- (niv. 2 de la location, de la buvette et du téléski) gardent leur prix Economy (rien ne change avant 25 min).
 for kind, costs in LEVEL_COSTS do
-	local target = (EconomyProgression.Upgrades :: any)[kind]
+	local target = objectTarget(kind)
 	if target then
 		local extended = table.clone(costs)
 		local added = false
@@ -206,7 +218,7 @@ end
 -- genre -> plafond par niveau (indice 1..niveau le plus haut défini).
 local PAID_CEILINGS: { [string]: { number } } = {}
 for kind, costs in LEVEL_COSTS do
-	local target = (EconomyProgression.Upgrades :: any)[kind]
+	local target = objectTarget(kind)
 	-- Pose.
 	local build = costs[1]
 	-- Niveaux 2..n : prix le plus haut des chemins.
