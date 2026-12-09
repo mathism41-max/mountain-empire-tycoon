@@ -8,6 +8,10 @@
 -- Carnet d'Émile (ui-ux, 2026-12-09, DEC-076, STYLE_CARNET_EMILE §7.1 n° 10) : plateau et bandeau en papier opaque bordé
 -- de cuir (CarnetKit.DressLive), onglet actif en cuir au fil crème, prix en pastille d'encre (vert = possible, bleu =
 -- construit, gris = bientôt, papier = trop cher : toujours avec le mot) ; palette CarnetTheme.FromNight.
+-- DEC-098 (ui-ux, 2026-12-09, docs/ui/CONSTRUIRE_MODELES.md) : onglets Bâtir · Décor · Modèles (l'onglet Pistes
+-- disparaît : les onglets viennent de la vue, BuildMenuRules.Tabs) ; carte « plan d'Émile » (CardView.plan : n° de page en
+-- cartouche de cuir, papier clair, nom manuscrit) ; carte d'objet de coffre (CardView.rarity : liseré de la couleur de
+-- rareté, toujours avec le mot et les losanges) ; plateau sans onglets (choix d'objet du Décor) : glyphes L1 / R1 cachés.
 
 local Players = game:GetService("Players")
 
@@ -16,6 +20,7 @@ local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
+local RarityRevealRules = require(script.Parent:WaitForChild("RarityRevealRules"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -46,6 +51,7 @@ export type CardView = {
 	recommended: boolean,
 	isNew: boolean,
 	plan: number?, -- DEC-098 : carte « plan d'Émile » (onglet Modèles) : n° de page en cartouche de cuir, papier clair
+	rarity: string?, -- DEC-098 : objet de coffre (choix d'objet du Décor) : liseré de la couleur de rareté en haut
 }
 
 export type TabView = { label: string, icon: string, dot: boolean }
@@ -91,6 +97,7 @@ type CardRefs = {
 	ribbon: TextLabel,
 	newDot: TextLabel,
 	planTag: TextLabel,
+	rarityBand: Frame,
 	stroke: UIStroke,
 	scale: UIScale,
 	index: number,
@@ -115,6 +122,7 @@ local bannerHints: Frame
 local pill: TextLabel
 local tabs: { TabRefs } = {}
 local cards: { CardRefs } = {}
+local tabBadges: { RefonteKit.KeyBadge } = {}
 local windowStart = 1
 local lastTray: TrayView? = nil
 local lastBanner: BannerView? = nil
@@ -426,6 +434,16 @@ local function buildCard(parent: Frame, index: number): CardRefs
 		ZIndex = 6,
 	}, 18)
 	Components.corner(planTag, 0.3)
+	local rarityBand = make("Frame", {
+		Name = "RarityBand",
+		Position = UDim2.fromOffset(6, 4),
+		Size = UDim2.new(1, -12, 0, 6),
+		BackgroundColor3 = K.Ink,
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 5,
+	}, button) :: Frame
+	Components.corner(rarityBand, 0.5)
 	local refs: CardRefs = {
 		button = button,
 		icon = icon,
@@ -435,6 +453,7 @@ local function buildCard(parent: Frame, index: number): CardRefs
 		ribbon = ribbon,
 		newDot = newDot,
 		planTag = planTag,
+		rarityBand = rarityBand,
 		stroke = stroke,
 		scale = scale,
 		index = 0,
@@ -535,6 +554,7 @@ local function build(playerGui: Instance)
 		Size = UDim2.fromOffset(44, 38),
 		ZIndex = 4,
 	})
+	tabBadges = { l1, r1 }
 	for index = 1, 3 do
 		tabs[index] = buildTab(tray, index)
 	end
@@ -650,6 +670,11 @@ local function paintCard(refs: CardRefs, view: CardView?, index: number, selecte
 	local plan = view.plan
 	refs.planTag.Visible = plan ~= nil and not view.recommended
 	refs.planTag.Text = if plan then Strings.Fill(Strings.BuildMenu.PlanNumber, { n = plan }) else ""
+	local rarity = view.rarity
+	refs.rarityBand.Visible = rarity ~= nil
+	if rarity then
+		refs.rarityBand.BackgroundColor3 = RarityRevealRules.Color(rarity)
+	end
 	local state = view.state
 	refs.price.BackgroundColor3 = if state == "Available"
 		then C.Pine
@@ -691,6 +716,13 @@ function BuildTray.ShowTray(view: TrayView)
 			refs.button.BackgroundColor3 = if active then K.Leather else K.PaperLight
 			refs.label.TextColor3 = if active then K.Stitch else K.Ink
 			refs.label.FontFace = CarnetTheme.Fonts.Hand
+		end
+	end
+	-- Plateau sans onglets (choix d'objet du Décor, DEC-098) : glyphes L1 / R1 cachés ; sinon selon l'appareil.
+	for _, badge in tabBadges do
+		badge.set(RefonteKit.Device(deps.input))
+		if #view.tabs == 0 then
+			badge.frame.Visible = false
 		end
 	end
 	local count = #view.cards

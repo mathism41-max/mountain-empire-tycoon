@@ -4451,6 +4451,7 @@ Strings.BuildMenu = deepFreeze({
 	Remove = "Retirer",
 	PickerTitle = "{type} : tes objets",
 	PickerEmpty = "Aucun objet de ce type : la base est en dessous.",
+	BaseWord = "Base",
 	BaseFree = "Base · en réserve",
 	BasePrice = "Base · {price}",
 	PlacedHere = "Posé ici",
@@ -4464,7 +4465,6 @@ Strings.BuildMenu = deepFreeze({
 	AutoLines = {
 		Keep = "Tes choix à la main ne bougent pas.",
 		Best = "Les plus beaux objets vont aux plus beaux endroits.",
-		Short = "Pas assez d'argent : le reste restera vide.",
 	},
 	AutoConfirm = "Décorer",
 	AutoRedo = "Tout refaire",

@@ -83,6 +83,7 @@ local StoryRules = require(Shared:WaitForChild("Utilities"):WaitForChild("StoryR
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 
 local BeautyUi = require(script.Parent:WaitForChild("BeautyUi"))
+local BuildMenuRules = require(script.Parent:WaitForChild("BuildMenuRules"))
 local PurchaseJoy = require(script.Parent:WaitForChild("PurchaseJoy"))
 local RarityReveal = require(script.Parent:WaitForChild("RarityReveal"))
 local ChestOpening = require(script.Parent:WaitForChild("ChestOpening"))
@@ -527,6 +528,14 @@ local function onProgress(event: any)
 	elseif kind == "BeautyTier" then
 		BeautyUi.OnProgress(event) -- DEC-087 : bannière « ★★★ Superbe ! » au gain d'un palier de beauté
 		StationMenu.Refresh()
+	elseif kind == "QuarterOpened" then
+		-- DEC-098, MODELES_STATION §9 bis : « Le Hameau du torrent ouvre : +4 % de visiteurs » (événement proposé au Lead :
+		-- { kind = "QuarterOpened", tier = 6..10, pct }). Famille Étoile : après la sortie des 8 maisons (3 s).
+		local text = BuildMenuRules.QuarterLine(event.tier, event.pct)
+		if text then
+			RefonteHud.Info(text, `Quarter:{event.tier}`, Notices.Priority.Star, 20)
+			StationMenu.Refresh()
+		end
 	elseif kind == "V1Plate" then
 		V1Ui.OnProgress(event) -- contenu V1 (école, bar, cabane, hôtel) : message d'une ligne
 	elseif kind == "HotelNight" then

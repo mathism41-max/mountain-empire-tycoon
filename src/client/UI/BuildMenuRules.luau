@@ -6,16 +6,20 @@
 -- DecorClear, DecorAuto). Ces règles ne décident de rien : le serveur revalide tout ; l'affichage est indicatif.
 --
 -- API :
---   BuildMenuRules.Tabs(): { TabView }                         -- Bâtir · Décor · Modèles (l'onglet Pistes disparaît)
---   BuildMenuRules.TabIndex(tab): number
+--   BuildMenuRules.Tabs(dots?): { TabView }                    -- Bâtir · Décor · Modèles (l'onglet Pistes disparaît)
+--   BuildMenuRules.TabIndex(tab): number / BuildMenuRules.TabList
 --   BuildMenuRules.ModelCards(models, state): { Card }         -- cartes « plan d'Émile » (vues de UI/BuildTray)
 --   BuildMenuRules.FirstModel(models, state): number           -- carte choisie à l'ouverture de l'onglet
 --   BuildMenuRules.ModelSheet(model, state, now): (string, { string })
 --   BuildMenuRules.AdoptRefusal(model, state, now): string?    -- "Locked" | "Current" | "Cooldown" | refus du serveur
---   BuildMenuRules.SortObjects(objects, style?): { DecorObject } -- rareté décroissante, étoiles, style, collection ; bases à la fin
---   BuildMenuRules.ObjectRows(slot, objects, cents, style?): { ObjectRow } -- lignes du choix d'objet (UI/DecorPicker)
+--   BuildMenuRules.SortObjects(objects, style?): { DecorObject } -- rareté, étoiles, style, collection ; bases à la fin
+--   BuildMenuRules.ObjectRows(slot, objects, cents, style?): { ObjectRow } -- lignes du choix d'objet
+--   BuildMenuRules.ObjectCards(rows, preferIndex?): ({ Card }, selected) / ObjectSheet(row): (title, lines)
 --   BuildMenuRules.SlotOrder(slots): { number }                -- importance, puis vide d'abord (← → du Décor)
 --   BuildMenuRules.SuggestedSlot(slots): number?               -- emplacement conseillé (le plus important encore vide)
+--   BuildMenuRules.DecorSlotCards(slots): ({ Card }, order, selected) -- plateau de l'onglet Décor
+--   BuildMenuRules.BestSlotFor(slots, slotType): number?       -- « Poser » depuis la carte de révélation
+--   BuildMenuRules.Hints(screen, ctx?): { Hint }               -- aides de touches (actions du contexte Tray)
 --   BuildMenuRules.AutoLabel(preview): string                  -- « Décorer pour moi · 46 € »
 --   BuildMenuRules.AutoResult(result): string                  -- « 23 objets posés » (+ « 12 restent vides »)
 --   BuildMenuRules.RefusalText(code): string
@@ -149,10 +153,11 @@ end
 
 function BuildMenuRules.ModelCards(models: { ModelInfo }, state: ModelsState): { Card }
 	local cards: { Card } = {}
+	local seenMap = state.seen
 	for _, model in sortedModels(models) do
 		local unlocked = state.unlocked[model.id] == true
 		local current = state.current == model.id
-		local seen = state.seen == nil or state.seen[model.id] == true
+		local seen = seenMap == nil or seenMap[model.id] == true
 		table.insert(cards, {
 			icon = if unlocked then "Map" else "Lock",
 			name = modelName(model),
@@ -170,13 +175,12 @@ end
 -- Carte choisie à l'ouverture de l'onglet : un plan nouveau d'abord (il vient d'être annoncé), sinon le plan actuel.
 function BuildMenuRules.FirstModel(models: { ModelInfo }, state: ModelsState): number
 	local list = sortedModels(models)
-	for index, model in list do
-		local isNew = state.unlocked[model.id] == true
-			and state.current ~= model.id
-			and state.seen ~= nil
-			and state.seen[model.id] ~= true
-		if isNew then
-			return index
+	local seenMap = state.seen
+	if seenMap ~= nil then
+		for index, model in list do
+			if state.unlocked[model.id] == true and state.current ~= model.id and seenMap[model.id] ~= true then
+				return index
+			end
 		end
 	end
 	for index, model in list do
@@ -457,6 +461,38 @@ function BuildMenuRules.AutoResult(result: AutoResult): string
 	return text
 end
 
+-- Carte de confirmation de « Décorer pour moi » (UI/DecorAutoCard). `stage` : "Confirm" (1re carte : Croix décore,
+-- Triangle « Tout refaire », Rond annule) ou "Redo" (2e carte, retire aussi les épingles : Croix confirme).
+export type AutoButton = { action: "TrayConfirm" | "TrayBack" | "TrayClose", text: string, primary: boolean }
+export type AutoCardView = { title: string, cost: string, lines: { string }, buttons: { AutoButton } }
+
+function BuildMenuRules.AutoCardView(preview: AutoPreview?, stage: "Confirm" | "Redo"): AutoCardView
+	local hasWork = preview ~= nil and preview.slots > 0
+	if stage == "Redo" then
+		return {
+			title = M.AutoRedo,
+			cost = BuildMenuRules.AutoLabel(preview),
+			lines = { M.AutoRedoConfirm },
+			buttons = {
+				{ action = "TrayConfirm", text = M.AutoRedoYes, primary = true },
+				{ action = "TrayBack", text = M.Cancel, primary = false },
+			},
+		}
+	end
+	local lines = { M.AutoLines.Keep, M.AutoLines.Best }
+	local empty = if preview then preview.empty or 0 else 0
+	if empty > 0 then
+		table.insert(lines, if empty == 1 then M.AutoEmptyOne else Strings.Fill(M.AutoEmpty, { n = empty }))
+	end
+	local buttons: { AutoButton } = {}
+	if hasWork then
+		table.insert(buttons, { action = "TrayConfirm", text = M.AutoConfirm, primary = true })
+	end
+	table.insert(buttons, { action = "TrayClose", text = M.AutoRedo, primary = false })
+	table.insert(buttons, { action = "TrayBack", text = M.Cancel, primary = false })
+	return { title = M.AutoTitle, cost = BuildMenuRules.AutoLabel(preview), lines = lines, buttons = buttons }
+end
+
 -- ===== Refus et quartiers =====
 
 function BuildMenuRules.RefusalText(code: string?): string
@@ -473,9 +509,7 @@ function BuildMenuRules.QuarterLine(tier: any, pct: any): string?
 	if typeof(name) ~= "string" then
 		return nil
 	end
-	local shown = if pct == math.floor(pct)
-		then tostring(pct)
-		else (string.gsub(string.format("%.1f", pct), "%.", ","))
+	local shown = if pct == math.floor(pct) then tostring(pct) else (string.gsub(string.format("%.1f", pct), "%.", ","))
 	return Strings.Fill(M.QuarterOpens, { name = name, pct = shown })
 end
 
@@ -513,7 +547,7 @@ function BuildMenuRules.ObjectCards(rows: { ObjectRow }, preferIndex: number?): 
 				then "Built"
 				elseif row.state == "TooExpensive" then "TooExpensive"
 				else "Available",
-			sub = if isBase then M.BaseFree:match("^[^·]+") :: string? else pips(object.rarity or "Common"),
+			sub = if isBase then M.BaseWord else pips(object.rarity or "Common"),
 			recommended = false,
 			isNew = false,
 			rarity = if isBase then nil else object.rarity or "Common",
@@ -590,9 +624,39 @@ BuildMenuRules.Presses = table.freeze({
 	Build = 2, -- Triangle (carte conseillée choisie) -> Croix (construit à la place du modèle, caméra 1 s)
 	PlaceObject = 3, -- Triangle (Décor, emplacement conseillé) -> Croix (objets, le plus rare choisi) -> Croix (poser)
 	DecorateForMe = 3, -- Triangle -> Carré (depuis n'importe quel onglet, coût affiché) -> Croix (confirmer)
-	ChangeModel = 6, -- Triangle -> L1 (Modèles) -> [→ au plus 1 fois : un plan nouveau est choisi] -> Croix -> Croix
-	ChangeModelWorst = 5,
+	-- Triangle -> L1 (Modèles) -> au plus 2 sauts (← → : 1 carte ; L2 / R2 : 4 cartes, à ajouter au contexte Tray)
+	-- -> Croix (aperçu) -> Croix (adopter). Plan nouveau présélectionné : 4.
+	ChangeModel = 6,
 })
+
+BuildMenuRules.PageJump = 4 -- L2 / R2 : saut de 4 cartes (une fenêtre du plateau)
+
+-- Nombre minimal de pressions de navigation pour aller de la carte `from` à la carte `to` sur une liste de `count`
+-- cartes qui BOUCLE, avec des pas de 1 (croix ← →) et de `page` (L2 / R2). Recherche en largeur (count ≤ 64).
+function BuildMenuRules.NavPresses(from: number, to: number, count: number, page: number?): number
+	if count <= 1 or from == to then
+		return 0
+	end
+	local jump = page or BuildMenuRules.PageJump
+	local seen: { [number]: number } = { [from] = 0 }
+	local queue = { from }
+	local head = 1
+	while head <= #queue do
+		local at = queue[head]
+		head += 1
+		for _, step in { 1, -1, jump, -jump } do
+			local nextAt = ((at - 1 + step) % count) + 1
+			if seen[nextAt] == nil then
+				seen[nextAt] = seen[at] + 1
+				if nextAt == to then
+					return seen[nextAt]
+				end
+				table.insert(queue, nextAt)
+			end
+		end
+	end
+	return 0
+end
 
 BuildMenuRules.CooldownSeconds = COOLDOWN_SECONDS
 
