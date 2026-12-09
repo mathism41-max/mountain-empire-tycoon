@@ -215,6 +215,12 @@ Pour la version à 100 %, presque tous les petits objets et petits détails des 
 - Accords : chaque série de téléchargements est listée (fichier, source, taille) et validée par Mathis. L'insertion dans le place passe par MET_Sandbox avec son accord, comme pour nos imports.
 - Effet sur l'estimation : si ≈ la moitié des objets vient de packs gratuits, l'Art passe de 45-60 h à ≈ 30-40 h (recoloration, nettoyage et allègement restent à faire).
 
+**Méthode des kits pour tout le jeu (DEC-084, Mathis, 2026-12-09)** : on crée beaucoup de **kits d'assets réutilisables** (murs, toits, balcons, fenêtres, portes, cheminées, escaliers, clôtures, enseignes vierges, lampadaires, mobilier de terrasse, décor de forêt, éléments de piste), puis on les réutilise et on les remodèle (proportions, couleurs, combinaisons) pour créer encore et encore.
+- **Priorité : agrandir et améliorer le village** (nouvelles maisons, rues, places, boutiques) à partir des kits plutôt que de modèles uniques.
+- Chaque kit : pièces sur une grille commune (même échelle, même pivot au sol, mêmes points d'accroche), palette de l'ART_BIBLE, variantes par palier (palier 1 bois, DEC-077), une planche de présentation et une fiche d'import.
+- Réutiliser les mêmes maillages est aussi la meilleure économie pour la PS5 (voir les limites ci-dessus).
+- Les ressources gratuites (DEC-083) peuvent entrer dans un kit, après nettoyage et recoloration.
+
 ---
 
 ## 4. Estimation globale

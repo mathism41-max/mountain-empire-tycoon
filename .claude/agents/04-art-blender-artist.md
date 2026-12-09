@@ -109,3 +109,10 @@ Pour le kit de petits objets (objectif « 100 % fidèle aux planches », `docs/P
 4. Surveiller les polygones (100 à 800 triangles pour un petit objet) ; simplifier dans Blender si besoin.
 5. Jamais de modèle copié d'un autre jeu, ni de ressource d'origine douteuse.
 6. Ne rien télécharger toi-même : propose une liste (fichier, source, taille, licence) dans ton rapport ; le Studio Director la fait valider par le créateur avant tout téléchargement ou insertion dans le place.
+
+## Méthode des kits pour tout le jeu (DEC-084, 2026-12-09)
+Les kits d'assets réutilisables sont la méthode par défaut. Avant de modéliser un objet unique, se demander s'il peut sortir d'un kit existant ou devenir un kit.
+- Créer beaucoup de kits (murs, toits, balcons, fenêtres, portes, cheminées, escaliers, clôtures, enseignes vierges, lampadaires, mobilier de terrasse, décor de forêt, éléments de piste), puis les réutiliser et les remodeler (proportions, couleurs, combinaisons) pour créer encore et encore.
+- **Priorité : agrandir et améliorer le village.**
+- Règles d'un kit : grille commune (même échelle, pivot au sol, points d'accroche alignés), palette de l'ART_BIBLE, variantes par palier (palier 1 en bois, DEC-077), une planche de présentation, une fiche d'import, et la liste des combinaisons possibles.
+- Réutiliser les mêmes maillages est la meilleure économie pour la PS5 : préférer 20 pièces combinées à 200 objets uniques.
