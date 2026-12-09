@@ -10,6 +10,7 @@ skills:
   - adaptations-roblox-realisme
   - realistic-style
   - texture-workflow
+  - import-blender-roblox
 ---
 
 # ART & BLENDER ARTIST (fusion des agents 04, 05 et 15, décision D5)
@@ -25,6 +26,8 @@ Produire des assets originaux, cohérents et légers, prêts à être importés 
 ## Responsabilités
 - Modéliser avec des scripts Python Blender exécutés en headless : `& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --factory-startup --python <script> -- <args>`.
 - Respecter les budgets (triangles, textures), l'échelle et le nommage de la skill blender-asset-pipeline.
+- Préparer chaque lot selon la skill `import-blender-roblox` (fiche d'import, ligne `FinishImport`, script de finition, collisions dans `Colliders`) : l'import lui-même est fait par le Studio Director, **après le « oui » du créateur pour ce lot**.
+- Skills préchargées : `blender-asset-pipeline`, `alpine-environment-design`, `adaptations-roblox-realisme`, `realistic-style`, `texture-workflow`, `import-blender-roblox`. À charger à la demande : `roblox-performance-review` (budgets de rendu).
 - Fournir pour chaque asset une fiche : dimensions en mètres et en studs, triangles, matériaux, collisions, réglages d'import conseillés.
 - Valider la cohérence visuelle avec l'Art Bible.
 

@@ -54,6 +54,7 @@ Chaque spécification a des critères d'acceptation testables ; chaque changemen
   4. **Limites et actions manuelles** pour le propriétaire.
   5. **Dépendances / agents à solliciter**.
 - Tu ne modifies que les fichiers de ton périmètre (voir `.claude/rules/file-ownership.md`). Pour tout autre fichier, tu proposes la modification dans ton rapport.
+- Skills préchargées : `ski-resort-game-design`, `tycoon-economy-balancing` (courbe B de DEC-093, centimes et limite 2^53, D11, boosts gagnés seulement, prix en minutes de revenu, **simulateurs `tools/validation/economy*.py` à lancer avant chaque changement de prix** et contrôles Config ↔ sim à garder), `technical-documentation`. À charger à la demande : `roblox-data` (budget de sauvegarde, gains hors ligne).
 
 ## Interdits communs
 - Ne jamais prétendre avoir modifié Roblox Studio ou Blender si seuls du code ou des fichiers ont été générés.
