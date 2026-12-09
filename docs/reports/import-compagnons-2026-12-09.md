@@ -159,3 +159,10 @@ Constats :
 - Sortie de la finition : `[MET] <nom> : n os, n animations, texture=true` pour les 7, `compagnons finis : 7`.
 - Loup en `Glass` 0,35 : reste lisible en qualité basse (capture `import-compagnons-studio-basse-2026-12-09.jpg`), pas de repli.
 - Rangement : `ReplicatedStorage.MET_Assets.Companions`. `MET_ImportStaging` vide. Captures : `import-compagnons-studio-2026-12-09.jpg` (haute), `import-compagnons-studio-basse-2026-12-09.jpg` (basse).
+
+### Corrections des générateurs (Art, 2026-12-09, après l'import ; rien n'a été réexporté)
+
+- Cause étudiée sur les FBX du dépôt (dump des nœuds par `io_scene_fbx.parse_fbx`) : réglages d'axes **identiques** pour les animaux de décor, les compagnons et le chien (GlobalSettings Y haut, nœuds racines à −90° en X, mêmes poses de liaison). Deux différences seulement : (a) le **premier nœud racine** du fichier (ordre alphabétique) est `_Rig` chez les animaux à socle (`Rig` < `Skin` < `Socle`), mais une **pièce fixe `_Anchor`** chez les compagnons et le chien, comme chez les bâtiments, qui arrivent tous avec un demi-tour ; (b) l'os `Root` est décalé en hauteur chez les animaux à socle. Hypothèse la plus probable : (a). **Non prouvée** (aucun banc d'import fait par l'Art).
+- Correction qui ne dépend pas de cette hypothèse : `finish_companions_studio.luau` (régénéré par `model_companions.py`, fonctions communes dans `tools/blender/rig_finish.py`) **mesure** le sens sur un os de repère (table `FRONT` : l'os le plus loin du centre, souvent la queue, avec son Z attendu) et fait le demi-tour seulement s'il est inversé ; puis pivot au sol au milieu du corps (`LookVector` = avant), `MET_FacadeFix = "180"`, repères posés sur ce pivot. Sortie : `[MET] <nom> : … sens : <sens juste | demi-tour fait | demi-tour déjà fait>`.
+- L'`Animator` est ajouté même quand l'`AnimationController` existe déjà.
+- Relancer ce script sur les 7 compagnons déjà finis est sans risque pour le sens (`MET_FacadeFix` déjà posé) ; il replace seulement le pivot au sol, au milieu du corps.

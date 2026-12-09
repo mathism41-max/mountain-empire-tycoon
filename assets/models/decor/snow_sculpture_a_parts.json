@@ -1,0 +1,21 @@
+{
+ "name": "MET_Landmark_SnowSculpture_A",
+ "triangles": 1840,
+ "parts": {
+  "MET_Landmark_SnowSculpture_A_Anchor": 8,
+  "MET_Landmark_SnowSculpture_A_Ice": 104,
+  "MET_Landmark_SnowSculpture_A_Snow": 1564,
+  "MET_Landmark_SnowSculpture_A_SnowShade": 164
+ },
+ "size_studio": [
+  14.0,
+  32.7,
+  14.0
+ ],
+ "markers": {},
+ "colliders": [
+  "Socle",
+  "Corps"
+ ],
+ "date": "2026-12-09"
+}

@@ -10,8 +10,9 @@
 # Les fonctions de model_animals.py sont importees (son bloc principal est garde par __main__ : rien n'est relance ni
 # reecrit). Chouette et chamois reprennent sa geometrie (mise a la taille compagnon) ; marmotte et renard en reprennent
 # les couleurs, mais sont remodeles A QUATRE PATTES pour marcher et courir (la marmotte de decor est dressee, le renard assis).
-# Lecons de la skill import-blender-roblox §2 bis appliquees : tete vers -Z Roblox (+Y Blender), pas de demi-tour a l'import,
-# et une VRAIE piece fixe (`_Anchor`, boite invisible au sol, non skinnee) dans chaque FBX, pour que le 3D Importer cree la
+# Lecons de la skill import-blender-roblox §2 bis appliquees : tete vers +Y Blender ; a l'import du 2026-12-09 les 7
+# compagnons sont arrives tete vers +Z (et non -Z comme les animaux de decor) : le script de finition MESURE le sens sur un
+# os de repere et fait le demi-tour lui-meme si besoin (rig_finish.py, cause probable notee la-bas) ; une VRAIE piece fixe (`_Anchor`, boite invisible au sol, non skinnee) dans chaque FBX, pour que le 3D Importer cree la
 # RootPart du squelette meme sans socle (le renard de decor, seul sans socle, etait arrive sans RootPart et couche).
 # Taille compagnon : a cote d'un avatar de 5 studs, sans le gener (1,2 a 2,8 studs de haut), sans socle.
 # Budgets (PS5) : <= 2 500 triangles et <= 6 MeshParts par compagnon.
@@ -30,6 +31,7 @@ import village_kit as V
 import kit_sheet as S
 import tex_tools as T
 import chalet_kit as C
+import rig_finish as RF
 import model_animals as A
 from model_animals import Part, tube, loft_rings, eye_part, fur, mix, smooth, side_elev, spots, fbm3, hexf
 
@@ -1080,11 +1082,13 @@ def write_finish(res):
     L = ["--!strict",
          "-- finish_companions_studio.luau : GÉNÉRÉ par tools/blender/model_companions.py (ne pas éditer à la main).",
          "-- Propriétaire : art-blender-artist. Outil d'import, pas du code de jeu. Compagnons (lot B, DEC-097 points 15 et 20).",
-         "-- Skill import-blender-roblox §2 bis : PAS de FinishImport, PAS de demi-tour (tête déjà vers −Z). Avant ce script :",
-         "-- `Model:ScaleTo(1 / 0.28)` si le modèle arrive à 1 m = 1 stud ; contrôle de la taille sur les MeshParts SANS `_Anchor`.",
-         "-- Puis sélectionner les Models et coller ce fichier : TextureID de la peau, couleurs et matières des pièces, `_Anchor`",
-         "-- invisible (pièce fixe), tout ancré et sans collision, AnimationController + Animator, dossier `Animations` (IDs de",
-         "-- la table ANIMS à remplir après l'envoi), repères (Attachments sous `Markers`), attributs Rarity / Ability / EffectBone.",
+         "-- Skill import-blender-roblox §2 bis : PAS de FinishImport. Avant ce script : `Model:ScaleTo(1 / 0.28)` si le modèle",
+         "-- arrive à 1 m = 1 stud ; contrôle de la taille sur les MeshParts SANS `_Anchor`. Puis sélectionner les Models et coller",
+         "-- ce fichier : demi-tour AUTOMATIQUE si la tête arrive vers +Z (mesuré sur l'os de la table FRONT ; constaté le",
+         "-- 2026-12-09 sur les 7 compagnons), pivot au sol au milieu du corps (LookVector = avant), TextureID de la peau, couleurs",
+         "-- et matières des pièces, `_Anchor` invisible (pièce fixe), tout ancré et sans collision, AnimationController + Animator",
+         "-- (l'Animator est ajouté même si l'AnimationController existe déjà), dossier `Animations` (IDs de la table ANIMS à",
+         "-- remplir après l'envoi), repères (Attachments sous `Markers`), attributs Rarity / Ability / EffectBone.",
          "local Selection = game:GetService(\"Selection\")",
          "local TEXTURES: { [string]: string } = {"]
     for r in res:
@@ -1114,18 +1118,20 @@ def write_finish(res):
         eff = ", ".join(f"{n}Bone = \"{bn}\"" for n, bn in bm.items())
         L.append(f"\t{b['model']} = {{ Rarity = \"{b['rarity']}\", Ability = \"{b['cap']}\"" + (", " + eff if eff else "") + " },")
     L += ["}",
+          "-- os de repère du sens (tête de l'os le plus loin du centre, en avant ou en arrière) et son Z attendu (studs, tête vers −Z)",
+          "local FRONT: { [string]: { bone: string, z: number } } = {"]
+    for r in res:
+        fb, fz = RF.front_bone(r["b"]["spec"]["bones"])
+        L.append(f"\t{r['b']['model']} = {{ bone = \"{fb}\", z = {num(fz)} }},")
+    L += ["}"] + RF.luau_orient_fn() + [
           "local n = 0",
           "for _, model in Selection:Get() do",
           "\tif not (model:IsA(\"Model\") and MARKERS[model.Name]) then",
           "\t\tcontinue",
           "\tend",
-          "\tlocal name = model.Name",
-          "\tlocal pivot = model:GetPivot()",
-          "\tfor _, p in model:GetDescendants() do",
-          "\t\tif p:IsA(\"BasePart\") and string.sub(p.Name, -7) == \"_Anchor\" then",
-          "\t\t\tpivot = p.CFrame * CFrame.new(0, -p.Size.Y / 2, 0) -- repères : origine au sol, au milieu du corps",
-          "\t\tend",
-          "\tend",
+          "\tlocal name = model.Name"] + RF.luau_anchor_origin() + [
+          "\tlocal orient = orientHead(model, FRONT[name].bone, FRONT[name].z, origin)",
+          "\tlocal pivot = model:GetPivot() -- repères : origine au sol, au milieu du corps, −Z = avant",
           "\tfor _, p in model:GetDescendants() do",
           "\t\tif p:IsA(\"BasePart\") then",
           "\t\t\tp.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false",
@@ -1154,11 +1160,7 @@ def write_finish(res):
           "\t\t\tend",
           "\t\tend",
           "\tend",
-          "\tif not model:FindFirstChildOfClass(\"AnimationController\") then",
-          "\t\tlocal ac = Instance.new(\"AnimationController\")",
-          "\t\tac.Parent = model",
-          "\t\tInstance.new(\"Animator\").Parent = ac",
-          "\tend",
+          ] + RF.luau_animator() + [
           "\tlocal folder = model:FindFirstChild(\"Animations\") or Instance.new(\"Folder\")",
           "\tfolder.Name = \"Animations\"",
           "\tfolder.Parent = model",
@@ -1195,7 +1197,7 @@ def write_finish(res):
           "\t\tend",
           "\tend",
           "\tn += 1",
-          "\tprint(`[MET] {name} : {bones} os, {#folder:GetChildren()} animations, texture={TEXTURES[name] ~= \"\"}`)",
+          "\tprint(`[MET] {name} : {bones} os, {#folder:GetChildren()} animations, texture={TEXTURES[name] ~= \"\"}, sens : {orient}`)",
           "end",
           "print(\"[MET] compagnons finis :\", n)"]
     p = os.path.join(root, "tools", "blender", "finish_companions_studio.luau")
@@ -1217,7 +1219,9 @@ def write_fiche(res, renders, blend):
            "Chouette et chamois reprennent la géométrie de `model_animals.py` à la taille compagnon ; marmotte et renard en "
            "reprennent les couleurs mais sont **remodelés à quatre pattes** pour marcher et courir (la marmotte de décor est "
            "dressée, le renard assis). Aucune ressource extérieure.", "",
-           "**Leçons du §2 bis appliquées** : tête vers −Z Roblox (+Y Blender), **pas de demi-tour** ; une **pièce fixe "
+           "**Leçons du §2 bis appliquées** : tête vers +Y Blender ; **le sens à l'arrivée est mesuré par la finition** (os de "
+           "repère de la table `FRONT`), qui fait le demi-tour seulement s'il le faut (import du 2026-12-09 : les 7 compagnons "
+           "sont arrivés tête vers +Z) ; une **pièce fixe "
            "`_Anchor`** (boîte invisible au sol, non skinnée) dans chaque FBX pour que le 3D Importer crée la **RootPart** du "
            "squelette même sans socle (le renard de décor, seul sans socle, était arrivé sans RootPart et couché) ; pas de "
            "`FinishImport` (mesure sur les MeshParts sans `_Anchor`).", "",
@@ -1288,8 +1292,9 @@ def write_fiche(res, renders, blend):
             "la table `TEXTURES` de `finish_companions_studio.luau`.",
             f"2. Envoyer les {len(res)} modèles `assets/models/companions/<clé>.fbx` (type Model, un envoi chacun), insérer dans "
             "`MET_ImportStaging`. **Pas de `FinishImport`** : `ScaleTo(1 / 0,28)` si le modèle arrive à 1 m = 1 stud, contrôle de la "
-            "taille sur les MeshParts **sans** `_Anchor` (tableau ci-dessus, ± 2 %). **Pas de demi-tour** : contrôle visuel, tête "
-            "vers −Z. Vérifier qu'une RootPart existe ; sinon, translation seule puis rotation autour d'un point choisi (§2 bis).",
+            "taille sur les MeshParts **sans** `_Anchor` (tableau ci-dessus, ± 2 %). **Pas de demi-tour à la main** : la finition "
+            "le fait si l'os de repère est du mauvais côté (sortie « sens : … ») ; contrôle visuel quand même, tête vers −Z. "
+            "Vérifier qu'une RootPart existe ; sinon, translation seule puis rotation autour d'un point choisi (§2 bis).",
             f"3. Envoyer les {sum(len(r['anims']) for r in res)} animations `anim_<clé>_<action>.fbx` (type **Animation**, directement par "
             "Open Cloud), coller les IDs dans la table `ANIMS`, puis sélectionner les modèles et coller le script : sortie "
             "`[MET] <nom> : n os, n animations, texture=true` par modèle.",

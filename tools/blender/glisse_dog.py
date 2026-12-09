@@ -19,6 +19,7 @@ import chalet_kit as C
 import tex_tools as T
 import dog_kit as D
 import model_animals as A
+import rig_finish as RF
 from dog_kit import COAT, LIGHT
 
 U = V.U
@@ -373,10 +374,12 @@ def write_finish(root, b, anims_):
           "-- finish_glisse_dog_studio.luau : GÉNÉRÉ par tools/blender/model_glisse.py (glisse_dog.py), ne pas éditer à la main.",
           "-- Propriétaire : art-blender-artist. Outil d'import, pas du code de jeu.",
           "-- MET_Animal_SledDog_Run (chien de l'attelage, squelette de 17 os). Skill import-blender-roblox §2 bis : PAS de",
-          "-- FinishImport (la RootPart du squelette fausse la mesure), PAS de demi-tour (tête déjà vers −Z). Avant ce script :",
-          "-- Model:ScaleTo(1 / 0.28) si le modèle arrive à 1 m = 1 stud, puis le sélectionner et coller ce fichier.",
-          "-- Pose : couleurs et matières par clé, tout ancré et sans collision, `_Anchor` invisible, harnais VISIBLE,",
-          "-- AnimationController + Animator, dossier `Animations` (IDs à remplir après l'envoi), repères `Head` et `Tug`.",
+          "-- FinishImport (la RootPart du squelette fausse la mesure). Avant ce script : Model:ScaleTo(1 / 0.28) si le modèle",
+          "-- arrive à 1 m = 1 stud, puis le sélectionner et coller ce fichier. Pose : demi-tour AUTOMATIQUE si la tête arrive",
+          "-- vers +Z (mesuré sur l'os FRONT ; constaté le 2026-12-09), pivot au sol au milieu du corps (LookVector = avant),",
+          "-- couleurs et matières par clé, tout ancré et sans collision, `_Anchor` invisible, harnais VISIBLE,",
+          "-- AnimationController + Animator (ajouté même si l'AnimationController existe déjà), dossier `Animations` (IDs à",
+          "-- remplir après l'envoi), repères `Head` et `Tug`.",
           "local Selection = game:GetService(\"Selection\")",
           "local COLORS: { [string]: { color: string, material: Enum.Material } } = {"]
     for k, v in DOG_KEYS.items():
@@ -391,12 +394,17 @@ def write_finish(root, b, anims_):
         d = rb(look)
         L_.append(f"\t{n} = CFrame.lookAt(Vector3.new({num(q[0])}, {num(q[1])}, {num(q[2])}), "
                   f"Vector3.new({num(q[0] + d[0])}, {num(q[1] + d[1])}, {num(q[2] + d[2])})),")
+    fb, fz = RF.front_bone(BONES_M)
     L_ += ["}",
+           f"local FRONT = {{ bone = \"{fb}\", z = {num(fz)} }} -- os de repère du sens et son Z attendu (studs, tête vers −Z)"]
+    L_ += RF.luau_orient_fn() + [
            "for _, model in Selection:Get() do",
            f"\tif not (model:IsA(\"Model\") and model.Name == \"{NAME}\") then",
            "\t\tcontinue",
            "\tend",
-           "\tlocal pivot = model:GetPivot()",
+           ] + RF.luau_anchor_origin() + [
+           "\tlocal orient = orientHead(model, FRONT.bone, FRONT.z, origin)",
+           "\tlocal pivot = model:GetPivot() -- repères : origine au sol, au milieu du corps, −Z = avant",
            "\tfor _, p in model:GetDescendants() do",
            "\t\tif p:IsA(\"BasePart\") then",
            "\t\t\tp.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false",
@@ -412,11 +420,7 @@ def write_finish(root, b, anims_):
            "\t\t\tend",
            "\t\tend",
            "\tend",
-           "\tif not model:FindFirstChildOfClass(\"AnimationController\") then",
-           "\t\tlocal ac = Instance.new(\"AnimationController\")",
-           "\t\tac.Parent = model",
-           "\t\tInstance.new(\"Animator\").Parent = ac",
-           "\tend",
+           ] + RF.luau_animator() + [
            "\tlocal folder = model:FindFirstChild(\"Animations\") or Instance.new(\"Folder\")",
            "\tfolder.Name = \"Animations\"",
            "\tfolder.Parent = model",
@@ -449,7 +453,7 @@ def write_finish(root, b, anims_):
            "\t\t\tbones += 1",
            "\t\tend",
            "\tend",
-           "\tprint(`[MET] {model.Name} : {bones} os, {#folder:GetChildren()} animations`)",
+           "\tprint(`[MET] {model.Name} : {bones} os, {#folder:GetChildren()} animations, sens : {orient}`)",
            "end"]
     p = os.path.join(root, "tools", "blender", "finish_glisse_dog_studio.luau")
     with open(p, "w", encoding="utf-8", newline="\n") as f:
@@ -508,10 +512,11 @@ def write_fiche(root, models, dog, role):
         f"1. Envoyer `{dog['fbx']}` (type Model) et les 3 `anim_sled_dog_*.fbx` (type **Animation**, directement par Open Cloud).",
         "2. **Pas de `FinishImport`** (la RootPart du squelette fausse la mesure) : `ScaleTo(1 / 0,28)` si le modèle arrive à "
         f"1 m = 1 stud, mesure sur les MeshParts seules : **{fr(x)} × {fr(y)} × {fr(z)} studs** attendus.",
-        "3. **Pas de demi-tour** : la tête arrive côté −Z (contrôle visuel obligatoire). Le modèle a une pièce fixe "
+        "3. **Pas de demi-tour à la main** : la finition mesure le sens sur l'os de repère et fait le demi-tour si la tête "
+        "arrive côté +Z (cas constaté le 2026-12-09) ; contrôle visuel obligatoire. Le modèle a une pièce fixe "
         "(`_Anchor`) : la RootPart du squelette doit exister ; sinon, translation seule puis rotation autour d'un point choisi.",
         "4. Coller les IDs d'animation dans `tools/blender/finish_glisse_dog_studio.luau` (table `ANIMS`), sélectionner le "
-        "modèle, coller le script : sortie `[MET] MET_Animal_SledDog_Run : 17 os, 3 animations`.",
+        "modèle, coller le script : sortie `[MET] MET_Animal_SledDog_Run : 17 os, 3 animations, sens : …`.",
         "5. Contrôle : `KeyframeSequenceProvider:GetKeyframeSequenceAsync` (noms des Poses = noms des os), puis "
         "`Animator:LoadAnimation` + `Animator:StepAnimations` en Édition (`Length > 0`), et capture de l'attelage."]
     sections = [("Synthèse (mesurée sur les FBX relus)", L.summary_rows(models, role)),

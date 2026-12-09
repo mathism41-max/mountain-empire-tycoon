@@ -39,6 +39,9 @@ TEX = {
     "WoodLight": ("rough_wood", 1.0, ("74725062607424", "137362725913208", "76947827820908")),
     "Stone": ("rustic_stone_wall_02", 1.5, ("130650596302026", "133584089845373", "82038028687924")),
 }
+# 2026-12-09 : images DEJA envoyees posees en `TextureID` par la finition (cle -> (asset id, commentaire)), couleur blanche
+# pour ne pas teinter l'image. Vide par defaut (les autres lots ne changent pas) ; un lot l'enregistre avant run_pipeline.
+TEXTURE_IDS = {}
 GRAIN_U = {"WoodDark"}   # planches de wood_plank_wall le long de U ; fil de rough_wood le long de V
 WARM = "FFB65C"
 SLEEP_GLASS = ("2B3A4F", "Glass")   # vitres eteintes (etat endormi), = cle GlassDark
@@ -362,8 +365,13 @@ def write_finish(path, title, models, script_name):
           "-- Clés absentes de la copie Studio d'ApplyPalette (ajoutées à met_kit.PALETTE pour le village)",
           "local EXTRA: { [string]: { color: string, material: Enum.Material } } = {",
           ] + [f"\t{k} = {{ color = \"{v[0]}\", material = Enum.Material.{v[1]} }}," for k, v in VILLAGE_KEYS.items()] + [
-          "}",
-          "",
+          "}"]
+    if TEXTURE_IDS:
+        L += ["-- Images DÉJÀ envoyées, posées en TextureID (couleur blanche pour ne pas teinter l'image)",
+              "local TEXIDS: { [string]: string } = {"]
+        L += [f"\t{k} = \"rbxassetid://{v[0]}\", -- {v[1]}" for k, v in TEXTURE_IDS.items()]
+        L += ["}"]
+    L += ["",
           "type Box = { name: string, cf: CFrame, size: Vector3, truss: boolean? }",
           "type Spec = { colliders: { Box }, markers: { [string]: CFrame }, hosts: { [string]: { [string]: CFrame } },",
           "\thidden: { string }, sleepGlass: boolean,",
@@ -447,6 +455,13 @@ def write_finish(path, title, models, script_name):
           "\t\t\t\tpart.Transparency = tr",
           "\t\t\t\tpart.CastShadow = false",
           "\t\t\tend",
+          ] + ([
+          "\t\t\tlocal tex = TEXIDS[key]",
+          "\t\t\tif tex then",
+          "\t\t\t\tpart.TextureID = tex",
+          "\t\t\t\tpart.Color = Color3.new(1, 1, 1)",
+          "\t\t\tend",
+          ] if TEXTURE_IDS else []) + [
           "\t\t\tlocal ids = MAPS[key]",
           "\t\t\tif ids and not part:FindFirstChildOfClass(\"SurfaceAppearance\") then",
           "\t\t\t\tlocal ok, err = pcall(function()",

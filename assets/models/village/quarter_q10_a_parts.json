@@ -1,0 +1,39 @@
+{
+ "name": "MET_Village_Quarter10_A",
+ "triangles": 536,
+ "parts": {
+  "MET_Village_Quarter10_A_Anchor": 8,
+  "MET_Village_Quarter10_A_Concrete": 12,
+  "MET_Village_Quarter10_A_Glass": 36,
+  "MET_Village_Quarter10_A_Iron": 12,
+  "MET_Village_Quarter10_A_Roof": 88,
+  "MET_Village_Quarter10_A_Shutters_PaintMeadow": 48,
+  "MET_Village_Quarter10_A_Snow": 152,
+  "MET_Village_Quarter10_A_SnowShade": 40,
+  "MET_Village_Quarter10_A_Stone": 24,
+  "MET_Village_Quarter10_A_Timber": 36,
+  "MET_Village_Quarter10_A_WoodDark": 20,
+  "MET_Village_Quarter10_A_WoodLight": 60
+ },
+ "size_studio": [
+  24.0,
+  20.0,
+  24.0
+ ],
+ "markers": {
+  "Smoke_1": [
+   4.05,
+   14.969,
+   2.1
+  ],
+  "Door": [
+   -6.0,
+   0.0,
+   -8.2
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}
