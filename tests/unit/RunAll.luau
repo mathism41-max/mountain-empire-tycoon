@@ -37,6 +37,7 @@ local EXPECTED_SPECS = {
 	"Economy.spec",
 	"Footings.spec",
 	"Forest.spec",
+	"GadgetBag.spec", -- 2026-12-09 : sac, carte de révélation v2, annonces, réglage des boules (DEC-097, ui-ux)
 	"Groomer.spec",
 	"GroomerUpgrades.spec", -- DEC-085 : dameuse améliorable
 	"GroomerUi.spec", -- DEC-085 : interface de la dameuse améliorable (ui-ux)

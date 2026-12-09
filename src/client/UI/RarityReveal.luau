@@ -20,10 +20,19 @@
 -- - Une seule instance : rien n'est construit hors du client ; un 2e exemplaire du module (barre de commande de
 --   Studio) transmet ses déblocages à celui du jeu par l'événement « PlayRequest » au lieu de construire ses écrans.
 -- - Jamais la couleur seule : nom de la rareté, losanges de rang (◆◆◆◇◇◇) et titre crié dès Légendaire.
+-- - Carte v2 (ui-ux, 2026-12-09, DEC-097 points 13 à 17, docs/ui/SAC_ET_REVELATION.md §2) : bouton principal selon le
+--   genre de l'objet (Poser maintenant / Équiper / Mettre dans le sac) SEULEMENT si l'appelant fournit le rappel
+--   (onPlace / onEquip / onBag) ; sinon « Super ! » comme avant (rien d'allumé tant que le serveur n'est pas branché).
+--   « Plus tard » toujours présent (Rond aussi). Bouton principal choisi d'office à la manette, actif après 0,4 s.
+--   Doublon : étoiles (★★☆, 3 au plus) et éclats, aucun bouton principal. Givré / diamant givré : cartouche, cristaux,
+--   givre sur la carte, son, durée en plus ; diamant : numéro de série, scintillement. Objet secret : « ??? » jusqu'à
+--   0,6 s après l'éclatement. Sac plein : « Mettre dans le sac » ouvre UI/GadgetBag.PickSlot (échange, rien de perdu).
 --
 -- API :
 --   RarityReveal.Init(deps)
---   RarityReveal.Play(item, callbacks?)   -- item : { rarity, name, icon?, image?, duplicate?, shards?, pity?, canPlace? }
+--   RarityReveal.Play(item, callbacks?)   -- item : { rarity, name, icon?, image?, duplicate?, shards?, pity?, canPlace?,
+--                                         --   category?, action?, stars?, starAdded?, variant?, serial?, secret?,
+--                                         --   bagFull?, id? } ; callbacks : { onPlace?, onEquip?, onBag?(slot?), onClosed? }
 --   RarityReveal.Skip()                   -- saute à la carte finale (si passable)
 --   RarityReveal.Close()                  -- ferme (et vide la file)
 --   RarityReveal.IsOpen(): boolean
@@ -38,6 +47,7 @@ local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local GadgetBag = require(script.Parent:WaitForChild("GadgetBag"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local RarityRevealRules = require(script.Parent:WaitForChild("RarityRevealRules"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
@@ -56,11 +66,23 @@ export type Item = {
 	duplicate: boolean?, -- déjà possédé : converti en éclats
 	shards: number?,
 	pity: boolean?, -- rareté choisie par la garantie
-	canPlace: boolean?, -- objet de décor : bouton « Poser maintenant » (U10)
+	canPlace: boolean?, -- objet de décor : bouton « Poser maintenant » (U10) ; = action "Place"
+	-- Carte v2 (DEC-097 points 13 à 17) : tout est facultatif, l'absence garde la carte d'avant.
+	id: string?, -- identifiant de l'objet (fenêtre « Ranger dans le sac »)
+	category: string?, -- Types/Chest.CatalogCategory ou catégorie de la liste v6 (Companion, Monument, Emote, Title…)
+	action: string?, -- "Place" | "Equip" | "Bag" : force le bouton principal
+	stars: number?, -- doublon : étoiles APRÈS ce tirage (0..3)
+	starAdded: boolean?, -- doublon : ce tirage a donné une étoile
+	variant: string?, -- "Frost" (givré) | "DiamondFrost" (diamant givré, dès Légendaire)
+	serial: number?, -- diamant givré : numéro de série (donné par le serveur)
+	secret: boolean?, -- objet secret : « ??? » jusqu'à l'éclatement
+	bagFull: boolean?, -- objet à utiliser et sac plein : « Mettre dans le sac » ouvre le choix de la place
 }
 
 export type Callbacks = {
 	onPlace: (() -> ())?,
+	onEquip: (() -> ())?,
+	onBag: ((slot: number?) -> ())?, -- slot nil : 1re place libre (décidée par le serveur)
 	onClosed: (() -> ())?,
 }
 
@@ -80,6 +102,10 @@ local BUTTONS_W, BUTTONS_H, BUTTONS_GAP = 560, 56, 28
 local WAIT_STEP = 0.3 -- relecture des fenêtres ouvertes pendant l'attente (s)
 local RELAY = "PlayRequest"
 local GOLD = Color3.fromHex("F0C85A")
+local FROST = Color3.fromHex("BFE6FF") -- bleu glacier (givre)
+local DIAMOND = Color3.fromHex("F4FBFF") -- blanc diamant
+local PRIMARY_GUARD = 0.4 -- s : le bouton principal ne répond pas tout de suite (l'appui qui passe ne pose rien)
+local TWINKLE_STEP = 0.14 -- s entre deux scintillements de la carte (diamant givré)
 
 local RarityReveal = {}
 
@@ -115,7 +141,15 @@ local shout: TextLabel
 local skipButton: TextButton
 local buttons: Frame
 local continueButton: TextButton
-local placeButton: TextButton
+local placeButton: TextButton -- bouton principal : Poser maintenant / Équiper / Mettre dans le sac
+local variantBadge: TextLabel -- « ❄ Givré » / « ◆ Diamant givré · N° 12 »
+local starsLabel: TextLabel -- « ★★☆ » (doublons)
+local frostSheen: Frame -- givre sur la carte
+local secretMark: TextLabel -- « ? » à la place de l'objet (objet secret)
+local primaryAction: RarityRevealRules.Action? = nil
+local cardShownAt = 0
+local nameShown = true
+local twinkleClock = 0
 
 local queue: { Entry } = {}
 local current: Entry? = nil
@@ -341,6 +375,60 @@ local function build(playerGui: Instance)
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 9,
 	}, 22)
+	-- Carte v2 : givre (dégradé blanc-bleu), cartouche de la version, étoiles des doublons, « ? » de l'objet secret.
+	frostSheen = make("Frame", {
+		Name = "Frost",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = FROST,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ZIndex = 8, -- sous l'objet, le nom et le ruban (qui restent lisibles)
+		Visible = false,
+	}, card) :: Frame
+	make("UICorner", { CornerRadius = UDim.new(0, 10) }, frostSheen)
+	make("UIGradient", {
+		Rotation = 135,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.55),
+			NumberSequenceKeypoint.new(0.35, 0.92),
+			NumberSequenceKeypoint.new(0.7, 0.85),
+			NumberSequenceKeypoint.new(1, 0.6),
+		}),
+	}, frostSheen)
+	variantBadge = Components.label(card, {
+		Name = "Variant",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromOffset(-10, 6),
+		Size = UDim2.fromOffset(230, 34),
+		BackgroundTransparency = 0,
+		FontFace = F.Hand,
+		TextColor3 = K.Stitch,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Visible = false,
+		ZIndex = 12,
+	}, 22)
+	CarnetKit.Cartouche(variantBadge, K.Brass, K.LeatherDark)
+	starsLabel = Components.label(card, {
+		Name = "Stars",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 10),
+		Size = UDim2.fromOffset(110, 32),
+		FontFace = F.BodyBold,
+		TextColor3 = K.GoldInk,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Visible = false,
+		ZIndex = 12,
+	}, 28)
+	secretMark = Components.label(itemHolder, {
+		Name = "Secret",
+		Size = UDim2.fromScale(1, 1),
+		FontFace = F.Hand,
+		TextColor3 = K.LeatherDark,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = "?",
+		Visible = false,
+		ZIndex = 11,
+	}, 160)
 	shout = Components.label(center, {
 		Name = "Shout",
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -401,13 +489,7 @@ local function build(playerGui: Instance)
 	})
 	CarnetKit.DressButton(placeButton, true)
 	placeButton.Activated:Connect(function()
-		local entry = current
-		Feedback.Play("UiConfirm")
-		RarityReveal.Close(true)
-		local callback = if entry and entry.callbacks then entry.callbacks.onPlace else nil
-		if callback then
-			task.spawn(callback)
-		end
+		RarityReveal.Primary()
 	end)
 	fxGui.Enabled = false
 	-- Relais : un autre exemplaire du module (barre de commande) passe par ici au lieu de construire ses écrans.
@@ -492,6 +574,30 @@ local function spark(color: Color3, from: Vector2, to: Vector2, seconds: number,
 	end)
 end
 
+-- Cristaux de givre (bleu glacier) ou éclats de diamant (blanc) en plus de l'éclatement (versions givrées).
+local function frostBurst(p: RarityRevealRules.Plan)
+	if p.frostParticles <= 0 then
+		return
+	end
+	local center = Vector2.new(450, 450)
+	local random = Random.new()
+	for index = 1, p.frostParticles do
+		local angle = random:NextNumber(0, math.pi * 2)
+		local distance = random:NextNumber(120, 300)
+		local target = center + Vector2.new(math.cos(angle), math.sin(angle)) * distance
+		local color = if p.frost >= 2 and index % 2 == 0 then DIAMOND else FROST
+		spark(color, center, target, random:NextNumber(0.8, 1.3), random:NextNumber(5, 9))
+	end
+end
+
+-- Scintillement de la carte (diamant givré) : petits losanges blancs qui naissent et s'éteignent sur la carte.
+local function twinkle()
+	local random = Random.new()
+	local x = 450 + random:NextNumber(-170, 170)
+	local y = 450 + random:NextNumber(-190, 190)
+	spark(DIAMOND, Vector2.new(x, y), Vector2.new(x, y - 10), 0.5, random:NextNumber(4, 8))
+end
+
 local function burstSparks(p: RarityRevealRules.Plan)
 	local center = Vector2.new(450, 450)
 	local random = Random.new()
@@ -553,7 +659,9 @@ end
 
 local function setItem(item: Item)
 	for _, child in itemHolder:GetChildren() do
-		child:Destroy()
+		if child ~= secretMark then
+			child:Destroy()
+		end
 	end
 	if typeof(item.image) == "string" and item.image ~= "" then
 		make("ImageLabel", {
@@ -571,8 +679,10 @@ end
 local function note(item: Item): string
 	local parts: { string } = {}
 	if item.duplicate then
-		local shards = if typeof(item.shards) == "number" and item.shards == item.shards then item.shards else 0
-		table.insert(parts, Strings.Fill(R.Duplicate, { shards = math.max(0, math.floor(shards)) }))
+		table.insert(
+			parts,
+			RarityRevealRules.DuplicateNote({ stars = item.stars, starAdded = item.starAdded, shards = item.shards }, R)
+		)
 	else
 		table.insert(parts, R.New)
 	end
@@ -606,6 +716,15 @@ local function doBurst(p: RarityRevealRules.Plan)
 			end
 		end)
 	end
+	local variantSound = p.variantSound
+	if variantSound then
+		task.delay(0.15, function()
+			if plan == p then
+				Feedback.PlayTone(variantSound, p.soundVolume, 1)
+			end
+		end)
+	end
+	frostBurst(p)
 	Feedback.PlayPulses(p.haptic, 1)
 	card.Visible = true
 	cardScale.Scale = if p.raySpeed > 0 then 0.6 else p.itemScale
@@ -621,20 +740,62 @@ local function doBurst(p: RarityRevealRules.Plan)
 	end
 end
 
+-- Objet secret : le nom et l'image remplacent « ??? » (petit pop, sauf mouvements réduits).
+local function revealName()
+	if nameShown then
+		return
+	end
+	nameShown = true
+	local entry = current
+	if entry == nil then
+		return
+	end
+	secretMark.Visible = false
+	setItem(entry.item)
+	nameLabel.Text = entry.item.name
+	if not Components.reducedMotion() then
+		nameLabel.TextTransparency = 1
+		tween(nameLabel, 0.3, { TextTransparency = 0 })
+	end
+end
+
+local PRIMARY_TEXT: { [string]: string } = {
+	Place = R.PlaceNow,
+	Equip = R.Equip,
+	Bag = R.ToBag,
+}
+
 local function showCard()
 	if cardShown then
 		return
 	end
 	cardShown = true
+	cardShownAt = os.clock()
+	revealName()
 	skipButton.Visible = false
 	buttons.Visible = true
 	local entry = current
-	placeButton.Visible = entry ~= nil
-		and entry.item.canPlace == true
-		and entry.callbacks ~= nil
-		and entry.callbacks.onPlace ~= nil
+	local callbacks: Callbacks = if entry and entry.callbacks then entry.callbacks else {}
+	local choice = RarityRevealRules.Buttons(if entry then entry.item :: any else {}, {
+		Place = callbacks.onPlace ~= nil,
+		Equip = callbacks.onEquip ~= nil,
+		Bag = callbacks.onBag ~= nil,
+	})
+	primaryAction = choice.primary
+	placeButton.Visible = choice.primary ~= nil
+	placeButton.Text = if choice.primary then PRIMARY_TEXT[choice.primary] or "" else ""
+	continueButton.Text = if choice.secondary == "Later" then R.Later else R.Continue
+	if entry and entry.item.duplicate and entry.item.starAdded and (entry.item.stars or 0) >= 3 then
+		-- 3e étoile : petit saut des étoiles et fanfare (l'effet en plus est débloqué).
+		Feedback.PlayTone("JoyFanfare", 0.7, 1.05)
+		if not Components.reducedMotion() then
+			local scale = starsLabel:FindFirstChildOfClass("UIScale") or make("UIScale", { Scale = 1 }, starsLabel)
+			scale.Scale = 1.6
+			tween(scale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+		end
+	end
 	if gamepad() then
-		GuiService.SelectedObject = continueButton
+		GuiService.SelectedObject = if choice.primary then placeButton else continueButton
 	end
 end
 
@@ -690,13 +851,20 @@ local function step()
 				7
 			)
 		end
+		if not nameShown and RarityRevealRules.NameVisible(p, t) then
+			revealName()
+		end
+		if p.twinkle and os.clock() - twinkleClock > TWINKLE_STEP then
+			twinkleClock = os.clock()
+			twinkle()
+		end
 		if phase == "Card" then
 			showCard()
 		end
 	end
 	tint.BackgroundColor3 = color
 	beam.BackgroundColor3 = color
-	cardStroke.Color = color
+	cardStroke.Color = if p.frost > 0 then color:Lerp(FROST, 0.45) else color
 	ribbonStroke.Color = color
 	shout.TextColor3 = if p.limited then K.Stitch else color
 	for _, bar in rays:GetChildren() do
@@ -745,7 +913,7 @@ local function start(entry: Entry)
 		reduceFlashes = options.reduceFlashes,
 		reduceShake = options.reduceShake,
 		short = short,
-	})
+	}, { variant = entry.item.variant, secret = entry.item.secret })
 	plan = p
 	burstDone, cardShown = false, false
 	rainLeft, rainClock = 0, 0
@@ -760,16 +928,52 @@ local function start(entry: Entry)
 	chest.Rotation = 0
 	card.Visible = false
 	shout.Visible = false
-	shout.Text = (R.Shout :: any)[p.rarity] or ""
+	local variant = RarityRevealRules.Variant(p.rarity, entry.item.variant)
+	shout.Text = if p.secret
+		then R.Secret.Shout
+		elseif variant then (R.VariantShout :: any)[variant]
+		else (R.Shout :: any)[p.rarity] or ""
 	shout.TextSize = p.titleSize + 8
 	layout()
 	itemHolder.Rotation = 0
 	itemHolder.Position = UDim2.new(0.5, 0, 0, 24)
-	setItem(entry.item)
-	nameLabel.Text = entry.item.name
+	primaryAction = nil
+	nameShown = not p.secret
+	twinkleClock = 0
+	secretMark.Visible = p.secret
+	nameLabel.TextTransparency = 0
+	if p.secret then
+		setItem({ rarity = p.rarity, name = "" } :: any)
+		for _, child in itemHolder:GetChildren() do
+			if child ~= secretMark and child:IsA("GuiObject") then
+				child.Visible = false
+			end
+		end
+		nameLabel.Text = R.Secret.Hidden
+	else
+		setItem(entry.item)
+		nameLabel.Text = entry.item.name
+	end
+	if variant then
+		local text = (R.Variant :: any)[variant] or ""
+		local serial = entry.item.serial
+		if variant == "DiamondFrost" and typeof(serial) == "number" and serial == serial and serial >= 1 then
+			text = `{text} · {Strings.Fill(R.Serial, { serial = math.floor(serial) })}`
+		end
+		variantBadge.Text = text
+		variantBadge.Visible = true
+		frostSheen.Visible = true
+		frostSheen.BackgroundTransparency = if variant == "DiamondFrost" then 0.35 else 0.5
+	else
+		variantBadge.Visible = false
+		frostSheen.Visible = false
+	end
+	local stars = entry.item.stars
+	starsLabel.Visible = entry.item.duplicate == true and typeof(stars) == "number"
+	starsLabel.Text = RarityRevealRules.StarsText(stars)
 	ribbonLabel.Text = `{RarityRevealRules.Name(p.rarity, R)}  {RarityRevealRules.Pips(p.rarity)}`
 	noteLabel.Text = note(entry.item)
-	cardStroke.Thickness = 2 + p.rank
+	cardStroke.Thickness = 2 + p.rank + p.frost
 	skipButton.Visible = true
 	buttons.Visible = false
 	veilGui.Enabled = true
@@ -883,6 +1087,12 @@ function RarityReveal.Play(item: Item, callbacks: Callbacks?)
 			duplicate = item.duplicate,
 			shards = item.shards,
 			pity = item.pity,
+			category = item.category,
+			stars = item.stars,
+			starAdded = item.starAdded,
+			variant = item.variant,
+			serial = item.serial,
+			secret = item.secret,
 		})
 		return
 	end
@@ -905,10 +1115,55 @@ function RarityReveal.Skip()
 	end
 	startClock = os.clock() - p.duration
 	doBurst(p)
+	revealName()
 	rainLeft = 0
 	cardScale.Scale = p.itemScale
 	shout.TextTransparency = 0
 	step()
+end
+
+-- Bouton principal de la carte : Poser maintenant (onPlace), Équiper (onEquip), Mettre dans le sac (onBag ; sac plein :
+-- choix de la place par UI/GadgetBag.PickSlot, l'ancien objet retourne dans la Collection). Ignoré dans les 0,4 s qui
+-- suivent l'apparition de la carte (l'appui qui a passé l'animation ne pose rien par erreur).
+function RarityReveal.Primary()
+	local entry = current
+	local action = primaryAction
+	if entry == nil or action == nil or not cardShown or os.clock() - cardShownAt < PRIMARY_GUARD then
+		return
+	end
+	local callbacks: Callbacks = entry.callbacks or {}
+	Feedback.Play("UiConfirm")
+	if action == "Bag" then
+		local maybeBag = callbacks.onBag
+		if maybeBag == nil then
+			return
+		end
+		local onBag: (slot: number?) -> () = maybeBag
+		local item = entry.item
+		if item.bagFull == true and GadgetBag.IsEnabled() then
+			-- La fenêtre s'ouvre AVANT la fermeture : le déblocage suivant de la file attend qu'elle soit fermée.
+			GuiService.SelectedObject = nil
+			GadgetBag.PickSlot({
+				id = item.id or item.name,
+				name = item.name,
+				icon = item.icon,
+				image = item.image,
+				rarity = item.rarity,
+			}, function(slot: number)
+				onBag(slot)
+			end)
+			RarityReveal.Close(true)
+		else
+			RarityReveal.Close(true)
+			task.spawn(onBag, nil)
+		end
+		return
+	end
+	RarityReveal.Close(true)
+	local callback = if action == "Place" then callbacks.onPlace elseif action == "Equip" then callbacks.onEquip else nil
+	if callback then
+		task.spawn(callback)
+	end
 end
 
 -- `advance` : passe au déblocage suivant de la file (sinon la file est vidée).
@@ -919,6 +1174,7 @@ function RarityReveal.Close(advance: boolean?)
 	end
 	current = nil
 	plan = nil
+	primaryAction = nil
 	clearFx()
 	if advance == true and #queue > 0 and not busy() then
 		start(table.remove(queue, 1) :: Entry)

@@ -582,6 +582,11 @@ Strings.Settings = table.freeze({
 			label = "Rejoindre un serveur public",
 			help = "Retrouve les autres joueurs. Ta station est sauvegardée avant de partir.",
 		},
+		-- DEC-097 point 10 (ui-ux, 2026-12-09) : onglet « Partie », visible quand le serveur propose les boules de neige.
+		snowballHits = {
+			label = "Les boules de neige peuvent me toucher", -- libellé de DEC-097 point 10
+			help = "Ne change que ce qui peut te toucher : tu peux toujours lancer les tiennes.",
+		},
 		geek = { label = "Infos techniques", help = "Pour les curieux : fluidité, réseau, mémoire." },
 		fps = { label = "Images par seconde", help = "Moyenne sur la dernière seconde." },
 		ping = { label = "Ping", help = "Délai du réseau vers le serveur." },
@@ -600,6 +605,7 @@ Strings.Settings = table.freeze({
 		VisualEffects = { [0] = "Complets", [1] = "Réduits", [2] = "Désactivés" },
 		Cinematics = { [0] = "Complètes", [1] = "Courtes", [2] = "Désactivées" },
 		Geek = { [0] = "Désactivé", [1] = "Compact (coin)", [2] = "Détaillé (panneau)" },
+		SnowballHits = { [0] = "Tout le monde", [1] = "Amis seulement", [2] = "Personne" },
 	}),
 	-- Paires Oui / Non accordées au libellé.
 	Toggles = table.freeze({
@@ -3945,6 +3951,114 @@ Strings.Rarity = deepFreeze({
 	Continue = "Super !",
 	PlaceNow = "Poser maintenant", -- U10 (ACHATS_SATISFAISANTS §8) : objet de décor obtenu
 	Opening = "Ouverture…",
+	-- Carte de révélation v2 (DEC-097 point 17, docs/ui/SAC_ET_REVELATION.md §2). Boutons : 20 caractères au plus.
+	Later = "Plus tard", -- toujours présent : l'objet reste dans la Collection
+	Equip = "Équiper", -- tenue, glisse, compagnon, effet, émote, titre
+	ToBag = "Mettre dans le sac", -- objet à utiliser
+	Equipped = "Équipé !",
+	StoredInBag = "Rangé dans ton sac !",
+	-- Doublons (point 13 : étoiles, 3 au plus ; éclats).
+	StarGained = "+1 étoile",
+	StarsFull = "3 étoiles : effet en plus !",
+	StarsMax = "Déjà 3 étoiles",
+	Shards = "+{shards} éclats",
+	-- Versions givrées (point 13) : cartouche de la carte et titre crié.
+	Variant = {
+		Frost = "❄ Givré",
+		DiamondFrost = "◆ Diamant givré",
+	},
+	VariantShout = {
+		Frost = "VERSION GIVRÉE !",
+		DiamondFrost = "DIAMANT GIVRÉ !",
+	},
+	Serial = "N° {serial}",
+	-- Objet secret (point 16) : nom caché jusqu'à l'éclatement.
+	Secret = {
+		Hidden = "???",
+		Ribbon = "Objet secret",
+		Shout = "OBJET SECRET !",
+	},
+})
+
+-- Sac de 4 places (DEC-097 point 18 ; 5e place, point 20) : docs/ui/SAC_ET_REVELATION.md §1. Un jouet de neige :
+-- aucun mot de combat (test de tests/unit/GadgetBag.spec sur tout Strings). Messages : 70 caractères au plus.
+Strings.Bag = deepFreeze({
+	Title = "Sac",
+	Empty = "Vide",
+	EmptyHint = "Place vide : range un objet à utiliser depuis ta Collection.",
+	Hold = "maintenir", -- sous le glyphe L2 (mode Maintien)
+	Cooldown = "{seconds} s",
+	CooldownHint = "Encore {seconds} s avant de le réutiliser.",
+	InHand = "En main",
+	-- Raisons de blocage (clés envoyées par le serveur ; inconnue : Other).
+	Blocked = {
+		Race = "Pas pendant une course.",
+		Interior = "Pas à l'intérieur.",
+		Groomer = "Pas en conduisant la dameuse.",
+		Build = "Pas pendant la construction.",
+		Other = "Pas ici.",
+	},
+	-- Fenêtre « Ranger dans le sac » (GadgetBag.PickSlot).
+	PickTitle = "Ranger dans le sac",
+	PickFull = "Le sac est plein : choisis la place à échanger.",
+	PickFree = "Choisis une place.",
+	SwapWith = "Échange avec : {name}",
+	BackToCollection = "{name} retourne dans ta Collection.",
+	Stored = "{name} est dans ton sac.",
+	PickHint = {
+		Gamepad = "Croix dir. : place · Croix : ranger · Rond : annuler",
+		KeyboardMouse = "1 à {count} : ranger · Retour arrière : annuler",
+		Touch = "Touche une place.",
+	},
+	Cancel = "Annuler",
+	-- Bouton tactile de lancer de boule de neige (à gauche du saut).
+	Throw = "Lancer",
+	PreviewName = "Objet d'essai {n}", -- GadgetBag.Preview (essai en Play seulement)
+})
+
+-- Collection : catégories et pages d'album (Types/Chest.CatalogCategory, Types/Shop.AlbumOrder). « Glisse » (Ride)
+-- remplace « Skis » ; « Objets à utiliser » (Gadget) est la 13e page. Catégories de la liste v6 prévues d'avance.
+Strings.Collection = deepFreeze({
+	Title = "Collection",
+	Categories = {
+		Decor = "Décor",
+		Facade = "Façades",
+		Outfit = "Tenues",
+		Ride = "Glisse",
+		Effect = "Effets",
+		Sign = "Enseignes",
+		Gadget = "Objets à utiliser",
+		Companion = "Compagnons",
+		Monument = "Monuments",
+		Emote = "Émotes et titres",
+		Secret = "Objets secrets",
+	},
+	RarityPage = "Page {rarity}", -- « Page Légendaire »
+})
+
+-- Nom d'une page d'album depuis sa clé ("r:<rareté>" ou "c:<catégorie>", Types/Shop.AlbumPageKey) ; la clé si inconnue.
+function Strings.AlbumPageName(key: string): string
+	local kind, id = string.match(key, "^(%a):(%a+)$")
+	if kind == "r" and id then
+		local name = (Strings.Rarity.Names :: any)[id]
+		if name then
+			return Strings.Fill(Strings.Collection.RarityPage, { rarity = name })
+		end
+	elseif kind == "c" and id then
+		local name = (Strings.Collection.Categories :: any)[id]
+		if name then
+			return name
+		end
+	end
+	return key
+end
+
+-- Annonces sur le serveur (DEC-097 points 14 à 16) : docs/ui/SAC_ET_REVELATION.md §4. 2 lignes au plus.
+Strings.Banner = deepFreeze({
+	DiamondFrost = "{player} a trouvé {item} en diamant givré, n° {serial} !",
+	DiamondFrostNoSerial = "{player} a trouvé {item} en diamant givré !",
+	DiamondFrostNoItem = "{player} a trouvé un objet en diamant givré !",
+	GoldenSnow = "{player} a secoué la boule à neige : neige dorée sur la vallée !",
 })
 
 -- Achats satisfaisants (DEC-095, docs/design/ACHATS_SATISFAISANTS.md §8, docs/ui/ACHATS_SATISFAISANTS_UI.md).

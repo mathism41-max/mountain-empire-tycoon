@@ -58,6 +58,7 @@ Onglets dans cet ordre (L1 / R1), version du prototype : **Graphismes** (préré
 | Confort | Effets visuels d'action | **Complets**, Réduits, Désactivés | « Particules et textes qui s'affichent quand tu agis. » | Faisable (`Feedback`) |
 | Confort | Réduire les secousses | Oui / **Non** | « Moins de secousses de caméra et d'interface. » | Faisable |
 | Confort | Réduire les flashs | Oui / **Non** | « Adoucit feux d'artifice, aurores et étincelles. » | Faisable |
+| Partie | Les boules de neige peuvent me toucher (DEC-097 point 10, 2026-12-09) | Tout le monde, **Amis seulement**, Personne | « Ne change que ce qui peut te toucher : tu peux toujours lancer les tiennes. » | Faisable (lu par le serveur, `social.snowballHits` ; ligne visible si `SnowballsOn`) |
 | Infos techniques | Afficher les infos techniques | **Désactivé**, Compact (coin), Détaillé (panneau) | « Pour les curieux : fluidité, réseau, mémoire. » | Faisable |
 | Infos techniques | Images par seconde | moyenne sur 1 s (`RunService.RenderStepped`) | — | Faisable |
 | Infos techniques | Ping | `Player:GetNetworkPing()` en ms (à vérifier : aller simple ou aller-retour) | — | Faisable |

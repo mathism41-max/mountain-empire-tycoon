@@ -82,6 +82,7 @@ RarityReveal.Play({
 	canPlace = estUnDecor,
 }, { onPlace = function() --[[ intention « poser maintenant » (U10) ]] end, onClosed = function() end })
 ```
+**Carte v2 (2026-12-09)** : boutons Poser maintenant / Équiper / Mettre dans le sac + Plus tard, doublons à étoiles, givré, diamant givré, objet secret : champs et rappels en plus décrits dans `docs/ui/SAC_ET_REVELATION.md` §2 (`category`, `stars`, `starAdded`, `variant`, `serial`, `secret`, `bagFull`, `id` ; `onEquip`, `onBag(slot?)`). Sans ces rappels, la carte reste celle d'avant.
 Déjà initialisé par `UI/Refonte` ; plusieurs déblocages d'affilée passent en file. `Refonte.IsWindowOpen()` et le blocage du HUD comptent le déblocage comme une fenêtre ; les messages attendent qu'il soit fermé.
 
 ## 7. Cas à vérifier en Play (Studio Director)
