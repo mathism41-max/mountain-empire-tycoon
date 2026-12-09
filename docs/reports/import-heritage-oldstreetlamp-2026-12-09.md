@@ -56,3 +56,11 @@ Collisions : dossier `Colliders`, 1 Parts invisibles (Post) ; aucune MeshPart ne
 - Rien n'est importé ; pas de capture Studio (qualités haute et basse à faire à l'import).
 - Pas de PointLight dans le modèle : `TrackModels.heritageLamp` en pose une sur la pièce `_Light`. En revanche `Props.StreetLamp` / `Props.SetLight` (cinématique) cherchent une pièce nommée « Head » et n'ajoutent pas de lumière au modèle de l'Art : à adapter par le Lead (voir le rapport) avant de compter sur l'allumage des lanternes dans la cinématique.
 - Le poteau est en `Timber` (bois sombre, matière Wood, sans texture) : la clé `WoodLight` (texture rough_wood) est évitée car son nom contient « Light » et tromperait la recherche de la tête dans TrackModels.
+
+## Résultat de l'import (Studio Director, 2026-12-09 23:50 heure de Mathis)
+Statut : **importé dans Studio** (MET_Sandbox, place version 428). Pas encore vérifié en jeu. Accord : « Oui pour animation et l'import dorénavant » (créateur).
+- Open Cloud : 1 envoi (Model), asset **119465324844030**, modération Approved.
+- `insert_asset` dans `MET_ImportStaging`, puis `FinishImport` : facteur 3,5714 ; taille mesurée 1,77 × 17,80 × 1,77 studs (écart 0 %) ; 4 MeshParts ; aucun demi-tour retiré. Le dossier `MET_Assets.Props` n'existait pas : créé (vide jusque-là, rien remplacé).
+- Finition (équivalent de `finish_heritage_oldstreetlamp_studio.luau`) : MeshParts sans collision et ancrées, vitres à 0,5 de transparence sans ombre, ampoule sans ombre, dossier `Colliders` (Post), `Markers` avec `LampBulb`. Matières vérifiées : Timber Wood #4A3020, Iron Metal #2A2D33, GlassDark Glass #2B3A4F, Light Neon #FFB65C.
+- Capture : `import-heritage-oldstreetlamp-studio-2026-12-09.jpg` (à côté d'un repère de 5 studs). Aperçu supprimé, `MET_ImportStaging` vide.
+- Reste : `Props.StreetLamp` / `Props.SetLight` de la cinématique doivent traiter la pièce `_Light` (transmis au Lead).
