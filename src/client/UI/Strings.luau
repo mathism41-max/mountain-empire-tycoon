@@ -818,10 +818,13 @@ Strings.Cinematic = deepFreeze({
 		DisabledBanner = "Une lettre d'Émile : « Suis la Lueur bleue. »",
 		SkipGlyph = "◯", -- indice « ◯ Passer » (manette)
 	},
+	-- Carnet d'Émile v2.3 (DEC-098, docs/narrative/CINEMATIQUE_OUVERTURE_V2.md §2.2 et §2.3) : le carnet débloque le
+	-- choix du plan de la station. Banner : version « Désactivée » (pas de prise de caméra) ; versions courte et
+	-- « Réduire les mouvements » : mêmes textes (seuls la durée et le mouvement changent).
 	Notebook = {
-		Page = "Chaque bâtiment a plusieurs emplacements. À toi de choisir !", -- écrit sur la page (texte du monde)
-		Title = "Nouveaux emplacements !", -- ≤ 30 caractères (spec B6 §6.2, relecture ui-ux constat 16)
-		Banner = "Le carnet d'Émile : nouveaux emplacements débloqués !",
+		Page = "Trois plans pour ma station. Lequel sera le tien ?", -- de la main d'Émile, sur la page (K2, texte du monde)
+		Title = "Choisis ton plan !", -- K4, ≤ 30 caractères (spec B6 §6.2, relecture ui-ux constat 16)
+		Banner = "Le carnet d'Émile : choisis ton plan !",
 		BuildHint = "Construire",
 		BuildKeyGamepad = "△",
 		BuildKeyKeyboard = "B",
@@ -856,9 +859,9 @@ Strings.CinematicEnglish = deepFreeze({
 		SkipGlyph = "◯",
 	},
 	Notebook = {
-		Page = "Every building has several spots. You choose!",
-		Title = "New building spots!",
-		Banner = "Émile's notebook: new building spots unlocked!",
+		Page = "Three plans for my resort. Which one will be yours?",
+		Title = "Choose your plan!",
+		Banner = "Émile's notebook: choose your plan!",
 		BuildHint = "Build",
 		BuildKeyGamepad = "△",
 		BuildKeyKeyboard = "B",
@@ -1719,6 +1722,16 @@ Strings.Story = deepFreeze({
 	},
 	Ch01 = {
 		Title = "Chapitre 1 — L'héritage",
+		-- Après le carnet d'Émile (CINEMATIQUE_OUVERTURE_V2 §2.3, v2.3) : boîte de dialogue de 2 lignes, passable, au
+		-- prochain moment calme, dans les 4 cas (jouée, passée, courte, désactivée). « {player} » = nom affiché.
+		-- EN : "Émile could never make up his mind. So he drew his resort in several ways." /
+		-- "Choose your plan, {player}. Change whenever you like: nothing gets lost!"
+		Notebook = {
+			Marcel = {
+				"Émile n'arrivait jamais à choisir. Alors il a dessiné sa station de plusieurs façons.",
+				"Choisis ton plan, {player}. Et change quand tu veux : rien ne se perd !",
+			},
+		},
 		End = "Fin du chapitre 1 — L'héritage",
 		MapReveal = "Le flocon de la carte… il est exactement là où la Lueur s'est allumée.",
 		QuestionTitle = "Et toi, qu'en penses-tu ?",
