@@ -1,0 +1,28 @@
+{
+ "name": "MET_Char_EmileOld_R15",
+ "triangles": 3856,
+ "parts": {
+  "MET_Char_EmileOld_R15_Head_Skin": 872,
+  "MET_Char_EmileOld_R15_LeftFoot_Leather": 136,
+  "MET_Char_EmileOld_R15_LeftHand_Leather": 256,
+  "MET_Char_EmileOld_R15_LeftLowerArm_WoolCharcoal": 116,
+  "MET_Char_EmileOld_R15_LeftLowerLeg_WoolNavy": 176,
+  "MET_Char_EmileOld_R15_LeftUpperArm_WoolCharcoal": 136,
+  "MET_Char_EmileOld_R15_LeftUpperLeg_WoolCharcoal": 272,
+  "MET_Char_EmileOld_R15_LowerTorso_WoolCharcoal": 248,
+  "MET_Char_EmileOld_R15_RightFoot_Leather": 136,
+  "MET_Char_EmileOld_R15_RightHand_Leather": 256,
+  "MET_Char_EmileOld_R15_RightLowerArm_WoolCharcoal": 116,
+  "MET_Char_EmileOld_R15_RightLowerLeg_WoolNavy": 176,
+  "MET_Char_EmileOld_R15_RightUpperArm_WoolCharcoal": 136,
+  "MET_Char_EmileOld_R15_RightUpperLeg_WoolCharcoal": 272,
+  "MET_Char_EmileOld_R15_UpperTorso_WoolCharcoal": 552
+ },
+ "size_studio": [
+  1.81,
+  5.6,
+  1.23
+ ],
+ "markers": {},
+ "date": "2026-12-09"
+}

@@ -1,0 +1,42 @@
+{
+ "name": "MET_Cine_ChaletWindow_Lit",
+ "triangles": 752,
+ "parts": {
+  "MET_Cine_ChaletWindow_Lit_Anchor": 8,
+  "MET_Cine_ChaletWindow_Lit_Room_FabricCream": 136,
+  "MET_Cine_ChaletWindow_Lit_Room_Light": 12,
+  "MET_Cine_ChaletWindow_Lit_Silhouette_WoolCharcoal": 92,
+  "MET_Cine_ChaletWindow_Lit_Wall_Glass": 12,
+  "MET_Cine_ChaletWindow_Lit_Wall_Snow": 216,
+  "MET_Cine_ChaletWindow_Lit_Wall_WoodDark": 60,
+  "MET_Cine_ChaletWindow_Lit_Wall_WoodLight": 216
+ },
+ "size_studio": [
+  8.0,
+  8.0,
+  3.6
+ ],
+ "markers": {
+  "RoomLight": [
+   0.0,
+   4.3,
+   1.3
+  ],
+  "WindowCenter": [
+   0.0,
+   4.2,
+   0.0
+  ],
+  "SilhouetteHead": [
+   -0.1,
+   4.6,
+   1.12
+  ],
+  "CamWindow": [
+   0.6,
+   3.6,
+   -9.0
+  ]
+ },
+ "date": "2026-12-09"
+}
