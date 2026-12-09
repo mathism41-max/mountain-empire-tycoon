@@ -56,6 +56,8 @@ local EXPECTED_SPECS = {
 	"PlayFixes1208.spec",
 	"PlayerData.spec",
 	"PriseEnMain.spec",
+	"PurchaseJoy.spec", -- 2026-12-09 : retours d'achat (DEC-095, ui-ux)
+	"RarityReveal.spec", -- 2026-12-09 : déblocage par rareté (DEC-097, ui-ux)
 	"Reequilibrage.spec",
 	"Refonte.spec",
 	"RefonteB2.spec",
