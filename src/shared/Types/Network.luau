@@ -104,6 +104,7 @@ export type RemoteName =
 	| "SnowmobileExit"
 	| "SnowmobileBoard"
 	| "SnowmobileSeat"
+	| "ChairRide"
 	| "BagUse"
 	| "BagAssign"
 	| "ServerAnnounce"
@@ -840,6 +841,17 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 1 }),
 		description = "Client -> serveur : le conducteur ouvre ou ferme sa place passager",
 	},
+	-- DEC-099 (télésiège animé, Services/ChairRideService) : (board: boolean) « je monte » (true, le personnage attend au
+	-- point d'embarquement d'un télésiège) ou « je descends / je renonce » (false). INTENTION seulement : le serveur
+	-- vérifie personnage vivant, ni dameuse ni motoneige, point d'embarquement à moins de Config/ChairLift.BoardReach
+	-- studs (position vue par le serveur), puis choisit LUI-MÊME le siège et la place (Utilities/ChairCycle, heure du
+	-- serveur) et publie l'attribut Player ChairRide. Aucun argent, aucune XP, aucune sauvegarde. Pas de réponse.
+	ChairRide = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : monter sur le télésiège (siège choisi par le serveur) ou en descendre",
+	},
 	-- ===== Sac et annonces (collection v6, point 6 ; Services/BagService, Utilities/BagRules ; ÉTEINT tant que
 	-- Config/Features.Bag = false : réponse ActionResult "Unavailable", rien d'autre) =====
 	-- Client -> serveur : (slot: entier 1..5) « j'utilise la place n » (schéma : BagRules.IsUseRequest). INTENTION
@@ -1036,6 +1048,7 @@ local NAMES = table.freeze({
 	SnowmobileExit = "SnowmobileExit" :: RemoteName,
 	SnowmobileBoard = "SnowmobileBoard" :: RemoteName,
 	SnowmobileSeat = "SnowmobileSeat" :: RemoteName,
+	ChairRide = "ChairRide" :: RemoteName,
 	BagUse = "BagUse" :: RemoteName,
 	BagAssign = "BagAssign" :: RemoteName,
 	ServerAnnounce = "ServerAnnounce" :: RemoteName,
