@@ -18,6 +18,14 @@
 --   de vitesse réelle de MovementService ramène un client modifié.
 -- - Skis visibles par tous (SkiModels.Attach, pièces sans collision ni masse ni rayon) : sous les pieds en mode "Skis",
 --   à l'épaule sinon (si possédés) ; reposés à chaque personnage.
+-- - Saut sur skis (DEC-094) : la physique du personnage reste au client (propriétaire réseau), le serveur CONTRÔLE.
+--   Vitesse horizontale : inchangée (contrôle de MovementService : le saut n'ajoute rien à l'horizontale, la glisse
+--   reste bornée à la WalkSpeed du serveur, en l'air le plafond précédent est gardé). Hauteur : à chaque relecture
+--   (ServerSampleSeconds), hauteur des pieds au-dessus du dernier point d'appui lu par le serveur ; au-delà de
+--   SkiFeelRules.RiseLimit (JumpHeight × RiseTolerance + RiseSlackStuds) : anomalie « skiRiseHigh » comptée une fois
+--   par envol, avertissement au plus une fois par minute et par joueur. Pas de sanction : la hauteur ne rapporte ni
+--   argent ni XP et une remise au sol se tromperait après une téléportation du jeu ; sauts vus par le serveur comptés
+--   (MET_Debug "SkisFeel"). Ignoré : assis, PlatformStand, racine ancrée, hors mode "Skis".
 -- - Aucun argent, aucune XP, aucune économie.
 --
 -- API publique (serveur) :
@@ -26,6 +34,9 @@
 --   SkiService.GrantForDebug(player, on): boolean   -- MET_Debug "Skis" (Studio seulement ; on = false retire le don ;
 --                                                      on = true renvoie SkisGift à chaque appel : scène rejouée)
 --   SkiService.GetDebug(player): { [string]: any }?  -- MET_Debug "SkisState" (dont wearRequests : intentions reçues)
+--   SkiService.GetFeelDebug(player, reset?): { [string]: any }? -- MET_Debug "SkisFeel" : sauts vus par le serveur,
+--                                                      plus grande hauteur, envols trop hauts (reset : remis à zéro)
+--   SkiService.GetAnomalies(): { [string]: number }  -- "skiRiseHigh"
 -- Remotes : SkisWear (ToServer), SkisGift (ToClient). Attributs Player : SkisOwned, SkisMode.
 
 local Players = game:GetService("Players")
@@ -37,6 +48,8 @@ local ClientContract = require(Shared.Types.ClientContract)
 local Movement = require(Shared.Config.Movement)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
+local SkiFeel = require(Shared.Config.SkiFeel)
+local SkiFeelRules = require(Shared.Utilities.SkiFeelRules)
 local SkiModels = require(Shared.Utilities.SkiModels)
 local SkiProbe = require(Shared.Utilities.SkiProbe)
 local SkiRules = require(Shared.Utilities.SkiRules)
@@ -50,6 +63,20 @@ type SkiMode = SkiRules.SkiMode
 local ATTR = ClientContract.PlayerAttributes
 local SKIS = Movement.Skis
 local IS_STUDIO = RunService:IsStudio()
+local RISE_WARN_INTERVAL = 60 -- s : au plus un avertissement « envol trop haut » par joueur
+local RISE_TELEPORT_STUDS = Movement.SpeedCheck.TeleportStuds -- déplacement horizontal entre deux relectures = téléportation
+
+-- Hauteur des sauts (DEC-094) : dernier point d'appui et envol en cours, par joueur sur skis.
+type Air = {
+	groundY: number?, -- hauteur des pieds au dernier appui (nil : inconnue, après téléportation ou hors skis)
+	lastPosition: Vector3?,
+	airborne: boolean, -- envol en cours (hauteur > JumpMinRise)
+	flagged: boolean, -- envol déjà compté comme trop haut
+	jumps: number, -- envols vus par le serveur
+	peakRise: number, -- plus grande hauteur vue (studs)
+	highCount: number, -- envols trop hauts
+	warnedAt: number,
+}
 
 local SkiService = {}
 
@@ -60,6 +87,8 @@ local surfaces: { [Player]: string } = {} -- dernier sol lu (MET_Debug)
 local debugGrants: { [Player]: boolean } = {}
 -- Diagnostic (MET_Debug "SkisState") : intentions SkisWear reçues (nombre, dernière, horodatage), refus sans skis.
 local requests: { [Player]: { count: number, last: SkiMode, at: number, refusedWarned: boolean } } = {}
+local airs: { [Player]: Air } = {}
+local anomalies: { [string]: number } = { skiRiseHigh = 0 }
 
 local function computeOwned(player: Player): boolean
 	local profile = PlayerDataService.GetProfile(player)
@@ -106,8 +135,76 @@ local function others(): { Instance }
 	return list
 end
 
--- Plafond du sol sous le personnage (lu par le serveur). Sans personnage : le plat.
-local function sampleCap(player: Player, exclude: { Instance }): number
+local function newAir(): Air
+	return {
+		groundY = nil,
+		lastPosition = nil,
+		airborne = false,
+		flagged = false,
+		jumps = 0,
+		peakRise = 0,
+		highCount = 0,
+		warnedAt = -math.huge,
+	}
+end
+
+-- Hauteur des pieds au-dessus du dernier appui (DEC-094) : sauts comptés, envols trop hauts signalés (pas de sanction).
+local function trackRise(player: Player, root: BasePart, humanoid: Humanoid, probe: SkiProbe.Probe)
+	local air = airs[player]
+	if air == nil then
+		air = newAir()
+		airs[player] = air
+	end
+	local record = air :: Air
+	local position = root.Position
+	local last = record.lastPosition
+	record.lastPosition = position
+	if humanoid.Sit or humanoid.PlatformStand or root.Anchored then
+		record.groundY, record.airborne, record.flagged = nil, false, false
+		return
+	end
+	if last and Vector3.new(position.X - last.X, 0, position.Z - last.Z).Magnitude > RISE_TELEPORT_STUDS then
+		record.groundY, record.airborne, record.flagged = nil, false, false -- téléportation du jeu
+	end
+	local feetY = position.Y - SkiProbe.GroundOffset(root, humanoid)
+	local hit = probe.position
+	if hit and feetY - hit.Y <= SkiFeel.GroundedStuds then
+		record.groundY = feetY
+		record.airborne, record.flagged = false, false
+		return
+	end
+	local groundY = record.groundY
+	if groundY == nil then
+		return
+	end
+	local rise = feetY - groundY
+	if rise > SkiFeel.JumpMinRise and not record.airborne then
+		record.airborne = true
+		record.jumps += 1
+	end
+	record.peakRise = math.max(record.peakRise, rise)
+	if not record.flagged and SkiFeelRules.RiseVerdict(rise) == "High" then
+		record.flagged = true
+		record.highCount += 1
+		anomalies.skiRiseHigh += 1
+		local now = os.clock()
+		if now - record.warnedAt >= RISE_WARN_INTERVAL then
+			record.warnedAt = now
+			warn(
+				string.format(
+					"[Skis] %s s'envole à %.1f studs au-dessus de son dernier appui (limite %.1f) : compté, sans sanction",
+					player.Name,
+					rise,
+					SkiFeelRules.RiseLimit()
+				)
+			)
+		end
+	end
+end
+
+-- Plafond du sol sous le personnage (lu par le serveur). Sans personnage : le plat. `withRise` : contrôle de la
+-- hauteur des sauts sur la même lecture (relecture périodique des joueurs sur skis seulement).
+local function sampleCap(player: Player, exclude: { Instance }, withRise: boolean?): number
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
@@ -115,6 +212,9 @@ local function sampleCap(player: Player, exclude: { Instance }): number
 		return SKIS.FlatSpeed
 	end
 	local probe = SkiProbe.Read(root, humanoid, exclude)
+	if withRise then
+		trackRise(player, root, humanoid, probe)
+	end
 	if probe.normal == nil then
 		-- En l'air (bosse, saut) : on garde le plafond précédent.
 		return caps[player] or SKIS.FlatSpeed
@@ -130,6 +230,10 @@ local function setMode(player: Player, mode: SkiMode)
 	end
 	local changed = modes[player] ~= mode
 	modes[player] = mode
+	local air = airs[player]
+	if changed and air then
+		air.groundY, air.airborne, air.flagged = nil, false, false -- nouveau mode : appui relu
+	end
 	if mode == "Skis" then
 		caps[player] = sampleCap(player, others())
 	end
@@ -183,7 +287,7 @@ local function sampleAll()
 			continue
 		end
 		exclude = exclude or others()
-		local cap = sampleCap(player, exclude :: { Instance })
+		local cap = sampleCap(player, exclude :: { Instance }, true)
 		if caps[player] ~= cap then
 			caps[player] = cap
 			MovementService.SetSkis(player, "Skis", cap)
@@ -243,6 +347,32 @@ function SkiService.GetDebug(player: Player): { [string]: any }?
 	}
 end
 
+-- MET_Debug "SkisFeel" : sauts vus par le serveur, plus grande hauteur, envols trop hauts. `reset` : remis à zéro.
+function SkiService.GetFeelDebug(player: Player, reset: boolean?): { [string]: any }?
+	if player.Parent ~= Players then
+		return nil
+	end
+	local air = airs[player]
+	local reply = {
+		mode = modes[player] or "Foot",
+		jumpsSeen = if air then air.jumps else 0,
+		peakRise = if air then math.round(air.peakRise * 100) / 100 else 0,
+		riseHigh = if air then air.highCount else 0,
+		riseLimit = SkiFeelRules.RiseLimit(),
+		airborne = if air then air.airborne else false,
+		groundY = if air then air.groundY else nil,
+		jumpHeight = SkiFeel.JumpHeight,
+	}
+	if reset and air then
+		air.jumps, air.peakRise, air.highCount = 0, 0, 0
+	end
+	return reply
+end
+
+function SkiService.GetAnomalies(): { [string]: number }
+	return table.clone(anomalies)
+end
+
 function SkiService.Init() end
 
 function SkiService.Start()
@@ -284,6 +414,7 @@ function SkiService.Start()
 		surfaces[player] = nil
 		debugGrants[player] = nil
 		requests[player] = nil
+		airs[player] = nil
 	end)
 	task.spawn(function()
 		local sinceOwnership = 0

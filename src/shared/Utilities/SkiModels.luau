@@ -9,7 +9,7 @@
 -- - Toutes les pièces : sans collision, sans masse, ni rayon ni contact (CanQuery / CanTouch faux) : les skis ne
 --   gênent ni le personnage, ni la visée de construction, ni les rayons du sol (SkiController, SkiService).
 -- - Portés (Attach) : soudés à la HumanoidRootPart (pas aux pieds : les skis restent à plat et parallèles pendant
---   l'animation de marche ; une animation de glisse demandera une publication manuelle). "Skis" : sous les pieds ;
+--   les animations et la pose des skis, SkiFeelController, DEC-094). "Skis" : sous les pieds ;
 --   "Carry" ou "Foot" : en travers du dos, spatules vers le haut. Modèle nommé SkiModels.WornName dans le personnage.
 -- - Plantés (Planted) : debout dans la neige, ancrés ; nom `Ch02_Skis` (SCENE_CH02 §9 : objet local, nom neutre).
 
