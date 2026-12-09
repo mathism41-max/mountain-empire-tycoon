@@ -15,11 +15,16 @@ local Equal, True, Near = TestKit.Equal, TestKit.True, TestKit.Near
 local FORBIDDEN =
 	{ "money", "cash", "coin", "cent", "euro", "income", "revenue", "xp", "reputation", "reward", "price" }
 
+-- Compare segment par segment (camelCase, chiffres, « _ ») : un segment qui COMMENCE par un mot interdit est refusé
+-- (« CentsBonus », « XpGain »), mais un mot qui le contient au milieu ne l'est pas (« SecretScent » ≠ « cent »).
 local function forbidden(name: string): string?
-	local lower = string.lower(name)
-	for _, word in FORBIDDEN do
-		if string.find(lower, word, 1, true) then
-			return word
+	local spaced = string.gsub(name, "(%l)(%u)", "%1 %2")
+	spaced = string.gsub(spaced, "(%u)(%u%l)", "%1 %2")
+	for token in string.gmatch(string.lower(spaced), "%a+") do
+		for _, word in FORBIDDEN do
+			if string.sub(token, 1, #word) == word then
+				return word
+			end
 		end
 	end
 	return nil
