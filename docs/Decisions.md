@@ -741,3 +741,9 @@ Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **u
     - Le **conducteur peut fermer sa place passager** (m7).
     - **Pendant une balade, le sac est caché** et ses touches sont inactives, car L2 et R2 servent à conduire (m11).
     - **Les drapeaux Snowballs et Snowmobile restent éteints** tant que les 5 constats majeurs (M1 à M5) ne sont pas corrigés et relus.
+28. Propositions de l'ui-ux après l'ouverture des coffres (`docs/ui/OUVERTURE_COFFRE.md` §11). Choix du Studio Director, réversibles :
+    - retenus :
+      1. un bouton « Ouvrir encore » sur le résumé, seulement pour les coffres déjà en réserve (jamais d'achat) ;
+      2. l'historique des 20 dernières ouvertures dans la Collection ;
+      3. une vibration « battement de cœur » à l'arrêt de la bande du meilleur gain, coupée par le réglage des vibrations ;
+    - reporté : la vue 3D de l'objet gagné.
