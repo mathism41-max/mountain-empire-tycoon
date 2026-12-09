@@ -122,6 +122,69 @@ return function(test: TestKit.TestFn)
 		True(CharacterRigs.MaxAnimated >= 1 and CharacterRigs.MaxAnimated <= 15, "≤ figurants visibles (D3)")
 	end)
 
+	test("CharacterRigs : les plus proches de la caméra sont animés (Play du 2026-12-10)", function()
+		local max = CharacterRigs.MaxAnimated
+		local few: { number } = {}
+		for index = 1, max do
+			table.insert(few, index * 5)
+		end
+		Equal(R15Rules.Cutoff(few), CharacterRigs.AnimateStuds, "assez de place : limite de distance seule")
+		local many: { number } = {}
+		for index = max + 6, 1, -1 do
+			table.insert(many, index * 5) -- ordre décroissant : le tri compte
+		end
+		local cutoff = R15Rules.Cutoff(many)
+		Equal(cutoff, max * 5, "les MaxAnimated plus proches")
+		Equal(R15Rules.Animated(7, 0, cutoff), true, "à 7 studs : animé même s'il vient en dernier")
+		Equal(R15Rules.Animated(cutoff + 1, 0, cutoff), false, "plus loin que les MaxAnimated plus proches : figé")
+		Equal(R15Rules.Cutoff({ 0 / 0, -1, CharacterRigs.AnimateStuds + 5 }), CharacterRigs.AnimateStuds)
+	end)
+
+	test("CharacterRigs : animations par défaut fixes (plus de lecture du script Animate)", function()
+		local defaults = CharacterRigs.DefaultClips :: { [string]: string }
+		for _, clip in { "Idle", "Walk", "Sit", "Wave" } do
+			True(string.match(defaults[clip] or "", "^rbxassetid://%d+$") ~= nil, `{clip} : identifiant publié`)
+		end
+		local available: { [string]: boolean } = {}
+		for clip in defaults do
+			available[clip] = true
+		end
+		for _, clip in { "Idle", "Walk", "Sit", "Ski", "Wave", "Queue" } do
+			True(R15Rules.Resolve(clip :: any, available) ~= nil, `{clip} joue quelque chose sans Blender`)
+		end
+	end)
+
+	test("CharacterRigs : assis sur le coussin, pas au-dessus", function()
+		Near(R15Rules.SeatHeight(1, 1), 1.5, 1e-9)
+		True(R15Rules.SeatHeight(1, 1) < 3, "bien plus bas que la racine debout")
+		Equal(R15Rules.SeatHeight(0 / 0, 1), 1.3, "repli")
+		Equal(R15Rules.SeatHeight(10, 1), 1.3, "valeur absurde : repli")
+	end)
+
+	test("CharacterRigs : visiteurs lointains simplifiés (DEC-117)", function()
+		local d = CharacterRigs.DetailStuds
+		Equal(R15Rules.Detail(d - 1, true), true)
+		Equal(R15Rules.Detail(d + 1, true), false, "au loin : skis et accessoires cachés")
+		Equal(R15Rules.Detail(d - 1, false), false, "hystérésis : pas de clignotement")
+		Equal(R15Rules.Detail(d * CharacterRigs.DetailHysteresis - 1, false), true)
+		True(CharacterRigs.AnimateStuds <= d and d <= CharacterRigs.HideStuds, "ordre des seuils")
+	end)
+
+	test("CharacterRigs : plus de visiteurs montrés quand la station grandit (DEC-117)", function()
+		local previous = 0
+		for skiers = 0, 60 do
+			local visible = R15Rules.VisibleFor(skiers)
+			True(visible >= previous, `jamais moins dans une station plus grande ({skiers})`)
+			True(visible <= skiers and visible <= CharacterRigs.VisibleMax, `plafonds ({skiers})`)
+			previous = visible
+		end
+		True(R15Rules.VisibleFor(40) >= 30, "objectif 30 à 40 visibles dans une grande station")
+		True(R15Rules.VisibleFor(10) == 10, "petite station : tout le monde est montré")
+		Equal(R15Rules.VisibleFor(0 / 0), 0)
+		Equal(R15Rules.VisibleBudget(false, 15, 40), 15, "ancien système : budget D3 inchangé")
+		Equal(R15Rules.VisibleCeiling(15), math.max(15, CharacterRigs.VisibleMax))
+	end)
+
 	test("CharacterRigs : vitesse du clip de marche bornée", function()
 		Near(R15Rules.WalkSpeed(CharacterRigs.WalkClipSpeed), 1, 1e-9)
 		Equal(R15Rules.WalkSpeed(0.1), 0.5)

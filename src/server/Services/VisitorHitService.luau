@@ -7,7 +7,7 @@
 --   si le drapeau ItemsV7 (ou la dérogation Studio « ItemsV7On ») est allumé pour le lanceur.
 -- - Positions : Utilities/VisitorPlaces (même lecture des attributs et même formule que Controllers/VisitorController),
 --   à partir de l'état simulé (VisitorService.GetLiveVisitors), extrapolé à l'heure du segment de vol. Seuls les
---   visiteurs qu'un client montre (VisitorRules.SelectVisible, Economy.Visitors.MaxVisible) et dans une étape permise
+--   visiteurs qu'un client montre (VisitorRules.SelectVisible, plafond R15Rules.VisibleCeiling : DEC-117) et dans une étape permise
 --   (VisitorHitRules.HitStages : ni files des remontées ni guichet, zones sans boules ; ni assis sur un siège) comptent.
 --   Hauteur : un rayon vertical sur le Terrain, seulement pour un visiteur déjà proche à l'horizontale.
 -- - Argent : TipService.OnVisitorHit seul (payeur réservé "Tip", plafonds, fenêtre sauvegardée). Une rafale qui touche
@@ -32,6 +32,7 @@ local Gadget = require(Shared.Types.Gadget)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local Snowball = require(Shared.Config.Snowball)
+local R15Rules = require(Shared.Utilities.R15Rules)
 local VisitorHitRules = require(Shared.Utilities.VisitorHitRules)
 local VisitorPlaces = require(Shared.Utilities.VisitorPlaces)
 local VisitorRules = require(Shared.Utilities.VisitorRules)
@@ -160,7 +161,7 @@ local function makeProbe(thrower: Player, origin: Vector3): SnowballService.Visi
 		return nil
 	end
 	local candidates: { SnapshotVisitor } = {}
-	for _, visitor in VisitorRules.SelectVisible(visitors, Economy.Visitors.MaxVisible, nil) do
+	for _, visitor in VisitorRules.SelectVisible(visitors, R15Rules.VisibleCeiling(Economy.Visitors.MaxVisible), nil) do
 		if VisitorHitRules.Eligible(visitor.stage) then
 			table.insert(candidates, visitor)
 		end

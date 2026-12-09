@@ -32,23 +32,36 @@ export type Appearance = {
 }
 
 -- Clips des personnages (clé -> identifiant d'animation publiée). "" = pas encore d'animation Blender : repli sur
--- l'animation par défaut de Roblox lue dans le script Animate du personnage du joueur (même clé), puis sur Idle.
+-- l'animation R15 par défaut de Roblox (DefaultClips, mêmes pour tous les joueurs), puis sur ClipFallback / Idle.
 export type ClipKey = "Idle" | "Walk" | "Sit" | "Ski" | "Wave" | "Queue"
+
+-- Point de la courbe DEC-117 : `visible` figurants montrés quand la station a `skiers` skieurs (linéaire entre deux
+-- points, constant après le dernier ; jamais plus que les skieurs ni que VisibleMax).
+export type VisiblePoint = { skiers: number, visible: number }
 
 export type CharacterRigsConfig = {
 	VisitorRigs: RigMode,
 	TemplateFolder: string, -- ReplicatedStorage.<TemplateFolder>.R15_<i>
 	Appearances: { Appearance },
 	Clips: { [string]: string },
+	-- Animations R15 par défaut publiées par Roblox (créateur Roblox, type Animation), vérifiées le 2026-12-10.
+	DefaultClips: { [string]: string },
 	-- Repli de chaque clip quand il n'a ni animation Blender ni animation par défaut.
 	ClipFallback: { [string]: string },
 	FaceTexture: string, -- visage par défaut du moteur, posé si le gabarit n'en a pas
-	AnimateStuds: number, -- au-delà : plus d'animation (pose figée), figurant toujours montré
-	MaxAnimated: number, -- figurants animés en même temps au plus (les plus prioritaires : ordre de VisitorRules)
+	-- Budget des visiteurs R15 (réglable sans toucher au code ; à confirmer par la mesure PS5, MicroProfiler) :
+	VisibleMax: number, -- plafond de figurants montrés (DEC-117 : objectif 30 à 40, plus si la PS5 tient)
+	VisibleCurve: { VisiblePoint }, -- DEC-117 : figurants montrés selon le nombre de skieurs (la station grandit)
+	AnimateStuds: number, -- au-delà : plus d'animation (pose figée, aucune piste), figurant toujours montré
+	MaxAnimated: number, -- figurants animés en même temps au plus (les plus proches de la caméra)
+	DetailStuds: number, -- au-delà : skis et accessoires cachés (figurant lointain simplifié)
+	DetailHysteresis: number, -- détail remontré en deçà de DetailStuds * DetailHysteresis
+	HideStuds: number, -- au-delà : figurant rangé (hors du Workspace)
 	WalkClipSpeed: number, -- studs/s pour lesquels le clip Walk joue à vitesse 1
 	SkiThickness: number, -- studs : hauteur des skis sous les pieds
 	SkiSize: Vector3,
 	SkiColors: { Color3 },
+	LogSeconds: number, -- Studio seulement : bilan « [R15Rig] n animés / n visibles » toutes les LogSeconds secondes
 }
 
 local Config: CharacterRigsConfig = {
@@ -179,7 +192,7 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 		},
 	},
-	-- Animations Blender publiées (DEC-115) : à remplir par l'Art ("rbxassetid://..."). Vides : défauts de Roblox.
+	-- Animations Blender publiées (DEC-115) : à remplir par l'Art ("rbxassetid://..."). Vides : DefaultClips.
 	Clips = {
 		Idle = "",
 		Walk = "",
@@ -188,18 +201,40 @@ local Config: CharacterRigsConfig = {
 		Wave = "",
 		Queue = "", -- piétinement dans la file (Idle en attendant)
 	},
+	-- Vérifiés le 2026-12-10 (economy.roblox.com/v2/assets/<id>/details, mêmes données que
+	-- MarketplaceService:GetProductInfo) : créateur Roblox (id 1), AssetTypeId 24 (Animation). Ne dépend plus du script
+	-- Animate du joueur (ni de son pack d'animations, ni de son personnage pas encore chargé).
+	DefaultClips = {
+		Idle = "rbxassetid://507766666", -- R15IdleLookAround
+		Walk = "rbxassetid://913402848", -- Mocap Walk (marche par défaut actuelle)
+		Sit = "rbxassetid://2506281703", -- SitV2
+		Wave = "rbxassetid://507770239", -- R15Wave
+	},
 	ClipFallback = {
 		Ski = "Idle",
 		Queue = "Idle",
 		Wave = "Idle",
 	},
 	FaceTexture = "rbxasset://textures/face.png",
+	-- PROVISOIRE (DEC-117) : 30 montrés au plus en attendant la mesure PS5 (stepAnimation < 1 ms, aucun
+	-- updateInvalidatedFastClusters > 1 ms) ; monter à 40 (Economy.Visitors.MaxSimulated) si elle le permet.
+	VisibleMax = 30,
+	VisibleCurve = {
+		{ skiers = 0, visible = 0 },
+		{ skiers = 15, visible = 15 }, -- petite station : tout le monde est montré
+		{ skiers = 25, visible = 22 },
+		{ skiers = 40, visible = 30 },
+	},
 	AnimateStuds = 140,
 	MaxAnimated = 12,
+	DetailStuds = 160,
+	DetailHysteresis = 0.9,
+	HideStuds = 650,
 	WalkClipSpeed = 8,
 	SkiThickness = 0.15,
 	SkiSize = Vector3.new(0.35, 0.12, 5.2),
 	SkiColors = { Color3.fromHex("1B2A4E"), Color3.fromHex("C8282E"), Color3.fromHex("F2F2EE") },
+	LogSeconds = 10,
 }
 
 -- `any` : parcours générique d'une table de configuration imbriquée.
@@ -212,5 +247,23 @@ local function deepFreeze(value: any)
 	end
 end
 deepFreeze(Config)
+
+do
+	local curve = Config.VisibleCurve
+	assert(#curve >= 1, "[Config.CharacterRigs] VisibleCurve vide")
+	for index = 2, #curve do
+		assert(
+			curve[index].skiers > curve[index - 1].skiers,
+			"[Config.CharacterRigs] VisibleCurve : skieurs croissants"
+		)
+		assert(
+			curve[index].visible >= curve[index - 1].visible,
+			"[Config.CharacterRigs] VisibleCurve : jamais moins de figurants dans une station plus grande"
+		)
+	end
+	assert(Config.MaxAnimated <= Config.VisibleMax, "[Config.CharacterRigs] MaxAnimated <= VisibleMax")
+	assert(Config.AnimateStuds <= Config.DetailStuds, "[Config.CharacterRigs] AnimateStuds <= DetailStuds")
+	assert(Config.DetailStuds <= Config.HideStuds, "[Config.CharacterRigs] DetailStuds <= HideStuds")
+end
 
 return Config

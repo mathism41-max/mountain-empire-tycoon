@@ -7,7 +7,13 @@
 --   R15Rules.Key(appearance): string ; R15Rules.ParseKey(key): number?
 --   R15Rules.Clip(state): ClipKey                           -- Sit > Ski > Walk > geste > Queue > Idle
 --   R15Rules.Resolve(clip, available): ClipKey?             -- clip lui-même, sinon son repli, sinon Idle, sinon nil
---   R15Rules.Animated(distance, animatedSoFar): boolean     -- animer ce figurant ? (distance et plafond)
+--   R15Rules.Cutoff(distances): number                      -- distance d'animation de l'image : les MaxAnimated plus proches
+--   R15Rules.Animated(distance, animatedSoFar, cutoff?): boolean -- animer ce figurant ? (distance, plus proches, plafond)
+--   R15Rules.SeatHeight(rootToHip, thighThickness): number  -- assis : centre de la racine au-dessus du coussin
+--   R15Rules.Detail(distance, wasDetailed): boolean        -- skis (et accessoires) montrés ? hystérésis DetailStuds
+--   R15Rules.VisibleFor(skiers): number                     -- DEC-117 : figurants montrés selon la taille de la station
+--   R15Rules.VisibleBudget(r15, economyMax, skiers): number -- R15 : VisibleFor ; ancien système : economyMax
+--   R15Rules.VisibleCeiling(economyMax): number             -- plus grand nombre possible (pool, contrôle serveur)
 --   R15Rules.WalkSpeed(studsPerSecond): number              -- vitesse de lecture du clip Walk (0,5..1,6)
 
 local CharacterRigs = require(script.Parent.Parent.Config.CharacterRigs)
@@ -101,11 +107,90 @@ function R15Rules.Resolve(clip: ClipKey, available: { [string]: boolean }): Clip
 	return nil
 end
 
-function R15Rules.Animated(distance: number, animatedSoFar: number): boolean
+-- Distance limite d'animation pour cette image : les MaxAnimated figurants les plus PROCHES de la caméra (distances de
+-- l'image précédente), jamais au-delà d'AnimateStuds. Moins de MaxAnimated figurants près : AnimateStuds.
+function R15Rules.Cutoff(distances: { number }): number
+	local near: { number } = {}
+	for _, distance in distances do
+		if finite(distance) and distance >= 0 and distance <= CharacterRigs.AnimateStuds then
+			table.insert(near, distance)
+		end
+	end
+	if #near <= CharacterRigs.MaxAnimated then
+		return CharacterRigs.AnimateStuds
+	end
+	table.sort(near)
+	return near[CharacterRigs.MaxAnimated]
+end
+
+function R15Rules.Animated(distance: number, animatedSoFar: number, cutoff: number?): boolean
 	if not finite(distance) or distance < 0 then
 		return false
 	end
-	return distance <= CharacterRigs.AnimateStuds and animatedSoFar < CharacterRigs.MaxAnimated
+	local limit = CharacterRigs.AnimateStuds
+	if cutoff ~= nil and finite(cutoff) and cutoff >= 0 then
+		limit = math.min(limit, cutoff)
+	end
+	return distance <= limit and animatedSoFar < CharacterRigs.MaxAnimated
+end
+
+-- Assis (clip Sit : cuisses à l'horizontale, buste droit) : la racine est au-dessus du coussin de la distance racine ->
+-- hanche plus une demi-épaisseur de cuisse. Valeurs absurdes : 1,3 stud (R15 par défaut).
+function R15Rules.SeatHeight(rootToHip: number, thighThickness: number): number
+	if not finite(rootToHip) or not finite(thighThickness) or thighThickness < 0 then
+		return 1.3
+	end
+	local height = rootToHip + thighThickness / 2
+	if height < 0.3 or height > 3 then
+		return 1.3
+	end
+	return height
+end
+
+-- Détail d'un figurant lointain (skis, accessoires) : caché au-delà de DetailStuds, remontré en deçà de
+-- DetailStuds * DetailHysteresis (pas de clignotement à la limite).
+function R15Rules.Detail(distance: number, wasDetailed: boolean): boolean
+	if not finite(distance) or distance < 0 then
+		return wasDetailed
+	end
+	if wasDetailed then
+		return distance <= CharacterRigs.DetailStuds
+	end
+	return distance <= CharacterRigs.DetailStuds * CharacterRigs.DetailHysteresis
+end
+
+-- DEC-117 : figurants montrés selon le nombre de skieurs de la station (courbe CharacterRigs.VisibleCurve, linéaire
+-- entre les points, constante après le dernier), jamais plus que les skieurs ni que VisibleMax (plafond PS5).
+function R15Rules.VisibleFor(skiers: number): number
+	if not finite(skiers) or skiers <= 0 then
+		return 0
+	end
+	local curve = CharacterRigs.VisibleCurve
+	local value = curve[#curve].visible
+	for index, point in curve do
+		if skiers <= point.skiers then
+			if index == 1 then
+				value = point.visible
+			else
+				local before = curve[index - 1]
+				local k = (skiers - before.skiers) / (point.skiers - before.skiers)
+				value = before.visible + (point.visible - before.visible) * k
+			end
+			break
+		end
+	end
+	return math.max(0, math.min(math.floor(value + 1e-9), math.floor(skiers), CharacterRigs.VisibleMax))
+end
+
+function R15Rules.VisibleBudget(r15: boolean, economyMax: number, skiers: number): number
+	if r15 then
+		return R15Rules.VisibleFor(skiers)
+	end
+	return economyMax
+end
+
+function R15Rules.VisibleCeiling(economyMax: number): number
+	return math.max(economyMax, CharacterRigs.VisibleMax)
 end
 
 function R15Rules.WalkSpeed(studsPerSecond: number): number

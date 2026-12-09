@@ -49,9 +49,15 @@
 --   locale, AnimationController + Animator, apparence R15Rules.AppearanceOf déterministe, couleurs cuites dans le
 --   gabarit, pool par apparence comme les modèles P9). Clips (R15Rules.Clip) : Sit sur le télésiège, Ski sur les skis,
 --   Walk à pied (vitesse suivant la marche), Wave pour le salut, Queue dans les files, Idle sinon ; animés seulement à
---   moins de CharacterRigs.AnimateStuds de la caméra et au plus MaxAnimated à la fois (les premiers de
---   VisitorRules.SelectVisible) ; au-delà, pose figée. Les petits gestes du corps entier (VisitorMotion) restent.
---   Sinon (réglage "Legacy" ou aucun gabarit) : ancien système ci-dessus, inchangé.
+--   moins de CharacterRigs.AnimateStuds de la caméra et au plus MaxAnimated à la fois (les PLUS PROCHES de la
+--   caméra, distances de l'image précédente, R15Rules.Cutoff) ; au-delà, pose figée (aucune piste jouée). Au-delà de
+--   CharacterRigs.DetailStuds : skis cachés (R15Rules.Detail, hystérésis) ; rangé au-delà de CharacterRigs.HideStuds.
+--   Nombre de figurants (DEC-117) : en R15, croît avec les skieurs de la station (CharacterRigs.VisibleCurve, plafond
+--   VisibleMax) ; ancien système : Economy.Visitors.MaxVisible. Assis : racine posée
+--   au-dessus du coussin (R15Rig.PlaceSeated). Qualité basse avec Characters.LowQualityBlocks : blocs, comme avant.
+--   Studio : bilan « [R15Rig] n animés / n visibles » toutes les CharacterRigs.LogSeconds secondes.
+--   Les petits gestes du corps entier (VisitorMotion) restent. Sinon (réglage "Legacy" ou aucun gabarit) : ancien
+--   système ci-dessus, inchangé.
 -- - Coffres v7 (COFFRES_V7 §8, Features.ItemsV7) : réplique d'un visiteur touché par une boule (Remote ToClient
 --   VisitorReply, décidée par Services/VisitorHitService) : bulle prioritaire ReplySeconds s, petit sursaut du corps
 --   (coupé avec « réduire les mouvements ») et pièce « +0,40 € » pour le lanceur seulement. Textes : Strings.TipReplies
@@ -84,6 +90,7 @@ local VisitorPlaces = require(Utilities:WaitForChild("VisitorPlaces"))
 local VisitorRules = require(Utilities:WaitForChild("VisitorRules"))
 local VisitorTypes = require(Types:WaitForChild("Visitor"))
 local R15Rules = require(Utilities:WaitForChild("R15Rules"))
+local CharacterRigs = require(Config:WaitForChild("CharacterRigs"))
 local World = require(Config:WaitForChild("World"))
 
 local GroomerRules = require(Utilities:WaitForChild("GroomerRules"))
@@ -180,6 +187,7 @@ type Figure = {
 	chairPlace: number?,
 	chairFor: number?,
 	hiddenFar: boolean, -- rangé parce que trop loin de la caméra (VisitorMotion.HideStuds)
+	distance: number?, -- DEC-115 : distance à la caméra à l'image précédente (choix des figurants R15 animés)
 }
 
 type Coin = { part: Part, gui: BillboardGui, label: TextLabel, startedAt: number, base: Vector3, active: boolean }
@@ -588,6 +596,7 @@ local function newFigure(index: number): Figure
 		chairPlace = nil,
 		chairFor = nil,
 		hiddenFar = false,
+		distance = nil,
 	}
 end
 
@@ -793,11 +802,14 @@ local function isLowQuality(): boolean
 	return level.Value >= 1 and level.Value <= LOW_QUALITY_LEVEL
 end
 
-local function visibleMax(): number
+-- DEC-115 : en R15, CharacterRigs.VisibleMax (réglable sans toucher au code ; objectif 30-40 si la mesure PS5 le permet).
+-- DEC-117 : en R15, le nombre croît avec la station (CharacterRigs.VisibleCurve selon les skieurs, R15Rules.VisibleFor).
+local function visibleMax(r15: boolean, skiers: number): number
+	local budget = R15Rules.VisibleBudget(r15, Economy.Visitors.MaxVisible, skiers)
 	if InputController.GetDevice() == "Touch" and isLowQuality() then
-		return math.min(LOW_QUALITY_MAX_VISIBLE, Economy.Visitors.MaxVisible)
+		return math.min(LOW_QUALITY_MAX_VISIBLE, budget)
 	end
-	return Economy.Visitors.MaxVisible
+	return budget
 end
 
 -- ===== Géométrie de la station =====
@@ -945,6 +957,7 @@ end
 
 local function hideAll()
 	for _, figure in figures do
+		figure.distance = nil
 		if figure.id ~= nil then
 			figure.id = nil
 			figure.position = nil
@@ -1134,20 +1147,46 @@ end
 -- DEC-103 : « réduire les mouvements » relu au plus une fois par seconde (gestes de la file coupés).
 local reducedMotion = false
 local reducedAt = 0
+local lowQuality = false -- relu avec reducedMotion (une fois par seconde)
 local animatedCount = 0 -- DEC-115 : figurants R15 animés pendant cette image (plafond CharacterRigs.MaxAnimated)
+local visibleR15 = 0 -- DEC-115 : figurants R15 montrés pendant cette image (bilan Studio)
+local animateCutoff = CharacterRigs.AnimateStuds -- DEC-115 : distance d'animation de l'image (R15Rules.Cutoff)
+local cutoffDistances: { number } = {}
+local logAt = 0
+local IS_STUDIO = RunService:IsStudio()
 
 -- DEC-115 : clip du corps R15 (aucun effet sur un autre corps) ; au-delà de la distance ou du plafond : pose figée.
+-- Au-delà de CharacterRigs.DetailStuds : skis cachés.
 local function animateR15(body: Body, clip: R15Rules.ClipKey, speed: number, distance: number)
 	local rig = body.r15
 	if rig == nil then
 		return
 	end
-	if R15Rules.Animated(distance, animatedCount) then
+	visibleR15 += 1
+	R15Rig.SetDetail(rig, R15Rules.Detail(distance, rig.detailed))
+	if R15Rules.Animated(distance, animatedCount, animateCutoff) then
 		animatedCount += 1
 		R15Rig.Play(rig, clip, speed)
 	else
 		R15Rig.Freeze(rig)
 	end
+end
+
+-- DEC-115 : bilan Studio (demande du Studio Director, Play du 2026-12-10), toutes les CharacterRigs.LogSeconds s.
+local function logR15(now: number)
+	if not IS_STUDIO or now < logAt then
+		return
+	end
+	logAt = now + CharacterRigs.LogSeconds
+	if visibleR15 == 0 and animatedCount == 0 then
+		return
+	end
+	local d = R15Rig.Diagnose()
+	print(
+		`[R15Rig] {animatedCount} animés / {visibleR15} visibles ; pistes jouées {d.playing} sur {d.rigs} rigs ;`
+			.. ` clips {table.concat(d.clips, ",")} ; non chargés [{table.concat(d.unloaded, ",")}] ;`
+			.. ` échecs [{table.concat(d.failed, ",")}] ; distance d'animation {math.floor(animateCutoff)}`
+	)
 end
 
 local function update(dt: number)
@@ -1156,6 +1195,7 @@ local function update(dt: number)
 		reducedAt = clockNow + 1
 		local ok, value = pcall(CinematicController.IsReducedMotion)
 		reducedMotion = ok and value == true
+		lowQuality = isLowQuality()
 	end
 	local now = os.clock()
 	updateCoins(now)
@@ -1164,11 +1204,27 @@ local function update(dt: number)
 		hideAll()
 		return
 	end
-	local selected = VisitorRules.SelectVisible(current.visitors, math.min(visibleMax(), #figures), shown)
-	animatedCount = 0
 	-- DEC-115 : vrais personnages R15 dès que les gabarits du serveur sont prêts (réglage CharacterRigs.VisitorRigs) ;
-	-- sinon ancien système (modèles P9, blocs en secours).
-	local r15Count = if R15Rig.Ready() then R15Rig.Count() else 0
+	-- sinon ancien système (modèles P9, blocs en secours ; qualité basse : blocs, DEC-058).
+	local r15Allowed = CharacterLooks.ShowVisitorModels(lowQuality, function()
+		return true
+	end)
+	local r15Count = if r15Allowed and R15Rig.Ready() then R15Rig.Count() else 0
+	local selected = VisitorRules.SelectVisible(
+		current.visitors,
+		math.min(visibleMax(r15Count > 0, #current.visitors), #figures),
+		shown
+	)
+	-- Figurants animés : les MaxAnimated plus proches de la caméra (distances de l'image précédente).
+	table.clear(cutoffDistances)
+	for _, figure in figures do
+		if figure.distance ~= nil then
+			table.insert(cutoffDistances, figure.distance)
+		end
+	end
+	animateCutoff = R15Rules.Cutoff(cutoffDistances)
+	animatedCount = 0
+	visibleR15 = 0
 	local wanted: { [number]: SnapshotVisitor } = {}
 	for _, visitor in selected do
 		wanted[visitor.id] = visitor
@@ -1266,7 +1322,9 @@ local function update(dt: number)
 		local distance = if cameraPosition
 			then Vector2.new(flatAt.X - cameraPosition.X, flatAt.Z - cameraPosition.Z).Magnitude
 			else 0
-		if distance > VisitorMotion.HideStuds then
+		local hideStuds = if body.r15 then CharacterRigs.HideStuds else VisitorMotion.HideStuds
+		if distance > hideStuds then
+			figure.distance = nil
 			if not figure.hiddenFar then
 				figure.hiddenFar = true
 				body.bubble.Enabled = false
@@ -1276,13 +1334,20 @@ local function update(dt: number)
 			continue
 		end
 		figure.hiddenFar = false
+		figure.distance = distance
 		local gestures = distance <= VisitorMotion.GestureStuds
 		if seatedPivot then
 			-- Assis : le corps suit exactement son siège (aucun lissage, aucun écart devant les dameuses).
 			figure.yieldSide = nil
 			figure.facing = seatedPivot.Rotation
 			showFigure(figure)
-			poseBody(body, seatedPivot, true, 0, if gestures then VisitorMotion.SitAngle else 0)
+			local seatedRig = body.r15
+			if seatedRig then
+				-- coussin de la place = pivot assis remonté de SeatHipDrop (chairPlacement)
+				R15Rig.PlaceSeated(seatedRig, seatedPivot * CFrame.new(0, VisitorMotion.SeatHipDrop, 0))
+			else
+				poseBody(body, seatedPivot, true, 0, if gestures then VisitorMotion.SitAngle else 0)
+			end
 			animateR15(body, "Sit", 1, distance)
 			setWave(body, false, 0)
 			figure.position = seatedPivot.Position
@@ -1402,11 +1467,13 @@ local function update(dt: number)
 		end
 	end
 	for _, figure in free do
+		figure.distance = nil
 		if figure.position ~= nil then
 			figure.position = nil
 			parkFigure(figure)
 		end
 	end
+	logR15(now)
 end
 
 -- ===== Coffres v7 : visiteur touché par une boule =====
@@ -1470,7 +1537,8 @@ function VisitorController.Start()
 	container.Parent = Workspace
 	folder = container
 	rayParams.FilterDescendantsInstances = { Workspace.Terrain }
-	for index = 1, Economy.Visitors.MaxVisible do
+	-- DEC-115/117 : assez de figurants pour le plafond R15 (CharacterRigs.VisibleMax) comme pour l'ancien système.
+	for index = 1, R15Rules.VisibleCeiling(Economy.Visitors.MaxVisible) do
 		table.insert(figures, newFigure(index))
 	end
 	for _ = 1, COIN_POOL do
