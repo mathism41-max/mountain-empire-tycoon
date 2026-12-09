@@ -347,4 +347,15 @@ return table.freeze({
 	MaxEntriesPerType = 64, -- borne du codage (plus grand nombre d'emplacements d'un type : 32, + réserve)
 	MaxReservePerBase = 99, -- bases rangées gardées par base (au-delà : refus de ranger, rien n'est perdu)
 	StudsPerMeter = 2.5,
+	-- Décors visibles (point 6.5, Services/StationDecorService) : instances au plus dans le dossier des décors d'UNE
+	-- station (Model compris). Au-delà : les emplacements les moins importants restent vides à l'écran (beauté inchangée).
+	DecorInstanceBudget = 2000,
+	-- Emplacement fixe du Réveil déjà occupé par le décor de son bouton (ancien système, station.buildings) : même
+	-- position à cette distance près (studs). Le décor du bouton reste ; l'emplacement est « pris ».
+	ReveilToleranceStuds = 1.5,
+	-- Quartiers de renommée (point 6.6, Controllers/QuarterController) : bascule proche / lointaine vers 60 m, avec 5 m
+	-- d'hystérésis ; sortie des 8 maisons en 3 s ; ligne « s'éveillent » envoyée après la sortie.
+	QuarterLodMeters = 60,
+	QuarterLodHysteresisMeters = 5,
+	QuarterRiseSeconds = 3,
 })

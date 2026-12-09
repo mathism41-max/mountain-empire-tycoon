@@ -40,6 +40,9 @@ export type DecorInput = {
 	stars: { [string]: number }?, -- collection.stars
 	cents: number, -- solde disponible
 	priceOf: (kind: string) -> number?, -- prix d'une base (centimes) ; nil : pas vendue
+	-- Emplacements du Réveil déjà occupés par le décor de leur bouton (StationDecorRules.TakenReveil) : ni pose, ni
+	-- « Décorer pour moi » (point 6.5). nil : aucun.
+	taken: { [string]: string }?,
 }
 
 export type SetDecision = {
@@ -219,6 +222,10 @@ function StationModelRules.CheckSet(
 	refused.slotType, refused.rank = slot.type, rank
 	if not StationModelRules.IsOpen(slot, input.stage) then
 		refused.refusal = "Locked"
+		return refused
+	end
+	if input.taken and input.taken[slot.id] ~= nil then
+		refused.refusal = "Busy" -- le décor du bouton du Réveil occupe déjà cette place
 		return refused
 	end
 	if typeof(objectIndex) ~= "number" or objectIndex ~= objectIndex or objectIndex % 1 ~= 0 then
@@ -429,7 +436,7 @@ function StationModelRules.AutoPlan(input: DecorInput, scope: string): AutoPlan
 		-- Rangs concernés : ouverts, et non épinglés (Fill).
 		local targets: { number } = {}
 		for rank, slot in slots do
-			if StationModelRules.IsOpen(slot, stage) then
+			if StationModelRules.IsOpen(slot, stage) and not (input.taken and input.taken[slot.id] ~= nil) then
 				local entry = list[rank]
 				if redo or entry == nil or not entry.pinned then
 					table.insert(targets, rank)

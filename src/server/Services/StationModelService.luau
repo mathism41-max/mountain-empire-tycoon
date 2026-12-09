@@ -11,6 +11,10 @@
 -- - Écritures sans yield entre la décision et l'écriture ; débit AVANT l'écriture d'une base achetée (refus : rien
 --   n'est écrit). Débits limités par les Remotes (Types/Network) ; ModelAdopt a en plus 20 s d'attente du serveur.
 -- - Rien n'est jamais perdu : un objet retiré reste dans la Collection, une base retirée va en réserve (gratuite).
+-- - Point 6.5 : un emplacement du Réveil déjà occupé par le décor de son bouton est « pris » (StationDecorRules.
+--   TakenReveil) : DecorSet "Busy", sauté par « Décorer pour moi » et par la beauté. Décors visibles :
+--   Services/StationDecorService. Point 6.7 : ProgressEvent { kind = "ModelUnlocked", id } une fois par plan et par
+--   profil (champ `mu`, plans 4 à 10). Point 6.8 : BuildKind("Chair") -> LiftService.PlaceOnLine (ligne EmileChair).
 --
 -- API publique :
 --   StationModelService.ModelsChanged : Signal<(Player)>
@@ -39,6 +43,7 @@ local Network = require(Shared.Types.Network)
 local RenownTier = require(Shared.Utilities.RenownTier)
 local Signal = require(Shared.Utilities.Signal)
 local SpotRules = require(Shared.Utilities.SpotRules)
+local StationDecorRules = require(Shared.Utilities.StationDecorRules)
 local StationModelRequests = require(Shared.Utilities.StationModelRequests)
 local StationModelRules = require(Shared.Utilities.StationModelRules)
 local StationModels = require(Shared.Types.StationModels)
@@ -51,6 +56,7 @@ local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
 local FeatureGate = require(script.Parent.FeatureGate)
 local GroomerService = require(script.Parent.GroomerService)
+local LiftService = require(script.Parent.LiftService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local RaceService = require(script.Parent.RaceService)
 
@@ -70,8 +76,20 @@ local StationModelService = {}
 StationModelService.ModelsChanged = Signal.new() :: Signal.Signal<Player>
 
 local cooldownEnds: { [Player]: number } = {}
-local stats =
-	{ adopted = 0, decorSet = 0, decorCleared = 0, auto = 0, converted = 0, refused = {} :: { [string]: number } }
+-- Dernier état vu par la boucle des déblocages (plans débloqués, étape) : un changement -> Refresh (point 6.7).
+local lastFacts: { [Player]: { unlocked: string, stage: number } } = {}
+local UNLOCK_POLL_SECONDS = 2
+-- Plan débloqué par un palier : la page attend la fin du moment du palier (CARNET_PLANS_EMILE §2.2, plans 5, 8, 10).
+local TIER_PAGE_DELAY = 6
+local stats = {
+	adopted = 0,
+	decorSet = 0,
+	decorCleared = 0,
+	auto = 0,
+	converted = 0,
+	announced = 0,
+	refused = {} :: { [string]: number },
+}
 
 local function enabled(player: Player): boolean
 	return FeatureGate.IsOn("StationModels", player)
@@ -134,17 +152,36 @@ local function priceOf(kind: string): number?
 	return if spec and spec.category == "Decor" then spec.cost else nil
 end
 
+-- Décors de l'ancien système posés dans la station (genres qui sont des bases), en studs.
+local function legacyDecor(data: any): { StationDecorRules.LegacyDecor }
+	local list: { StationDecorRules.LegacyDecor } = {}
+	for _, record in data.station.buildings do
+		if StationDecorRules.TypeOfKind[record.kind] ~= nil then
+			table.insert(list, { kind = record.kind, x = record.x, z = record.z })
+		end
+	end
+	return list
+end
+
+-- Emplacements du Réveil pris par le décor de leur bouton (point 6.5) : rien n'y est posé par le modèle.
+local function takenOf(data: any, spec: StationModelSpec, stage: number): { [string]: string }
+	return StationDecorRules.TakenReveil(spec, stage, legacyDecor(data))
+end
+
 local function decorInput(player: Player, data: any): StationModelRules.DecorInput
 	local facts = factsOf(player, data)
 	local models: ModelsData = data.models
+	local spec = StationModelRules.Spec(models.model)
+	local stage = StationModelRules.StageOf(facts)
 	return {
 		data = models,
-		spec = StationModelRules.Spec(models.model),
-		stage = StationModelRules.StageOf(facts),
+		spec = spec,
+		stage = stage,
 		owned = data.collection.owned,
 		stars = data.collection.stars,
 		cents = data.cents,
 		priceOf = priceOf,
+		taken = takenOf(data, spec, stage),
 	}
 end
 
@@ -215,19 +252,27 @@ function StationModelService.Snapshot(player: Player): ModelsSnapshot?
 			placedAt[pair.entry.object] = pair.slot.id
 		end
 	end
+	local taken = takenOf(data, spec, stage)
 	for _, slot in spec.slots do
 		if StationModelRules.IsOpen(slot, stage) then
 			local _, rank = StationModelRules.RankOf(spec, slot.id)
 			local list = models.decor[slot.type]
 			local entry = if list and rank then list[rank] else nil
 			local filled = if entry and entry.base > 0 then objectView(slot.type, entry, stars) else nil
+			local pinned = if entry and entry.base > 0 then entry.pinned else nil
+			local takenKind = taken[slot.id]
+			if takenKind ~= nil then
+				-- Décor du bouton du Réveil (ancien système) : montré posé et épinglé ; DecorSet y répond "Busy".
+				filled = { index = 0, name = takenKind, base = true, baseKey = takenKind }
+				pinned = true
+			end
 			table.insert(slots, {
 				id = slot.id,
 				type = slot.type,
 				importance = total + 1 - slot.importance,
 				place = if slot.place ~= "" then slot.place else nil,
 				filled = filled,
-				pinned = if entry and entry.base > 0 then entry.pinned else nil,
+				pinned = pinned,
 			})
 		end
 	end
@@ -275,6 +320,58 @@ function StationModelService.Snapshot(player: Player): ModelsSnapshot?
 	}
 end
 
+-- ===== Déblocages annoncés (point 6.7, ProgressEvent ModelUnlocked) =====
+
+-- Marque dans `mu` chaque plan débloqué pas encore annoncé et envoie au plus une page par plan et par PROFIL :
+-- - plans du Réveil et du carnet (conditions Start, Notebook) : marqués sans page (la cinématique du carnet les montre) ;
+-- - 1er passage d'un profil (`mu` = 0 : profil neuf ou migré) : tout ce qui est déjà débloqué est marqué sans page
+--   (CARNET_PLANS_EMILE §2.2 : « profil migré : rien n'est rejoué ») ;
+-- - sinon : ProgressEvent { kind = "ModelUnlocked", id }, après TIER_PAGE_DELAY s pour un déblocage par palier.
+-- Écriture synchrone (aucun yield), MarkDirty. Renvoie vrai si les plans débloqués ou l'étape ont changé.
+local function checkUnlocks(player: Player): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or not enabled(player) then
+		return false
+	end
+	local data = profile.Data :: any
+	local models: ModelsData = data.models
+	if models.model == 0 then
+		return false -- premier chargement drapeau allumé pas encore fait (firstLoad)
+	end
+	local facts = factsOf(player, data)
+	local ids = StationModelRules.UnlockedIds(facts)
+	local stage = StationModelRules.StageOf(facts)
+	local seen = models.seen
+	local baseline = seen == 0
+	local pages: { StationModelSpec } = {}
+	for _, id in ids do
+		local spec = StationModelsConfig.ById[id]
+		if spec and not StationModelRules.IsSeen(seen, spec.order) then
+			seen = StationModelRules.WithSeen(seen, spec.order)
+			if not baseline and spec.unlock ~= "Start" and spec.unlock ~= "Notebook" then
+				table.insert(pages, spec)
+			end
+		end
+	end
+	if seen ~= models.seen then
+		models.seen = seen
+		PlayerDataService.MarkDirty(player)
+	end
+	for _, spec in pages do
+		local delay = if string.match(spec.unlock, "^Tier") then TIER_PAGE_DELAY else 0
+		task.delay(delay, function()
+			if player.Parent == Players and enabled(player) then
+				Net.FireClient(Network.Names.ProgressEvent, player, { kind = "ModelUnlocked", id = spec.id })
+			end
+		end)
+		stats.announced += 1
+	end
+	local key = table.concat(ids, ",")
+	local last = lastFacts[player]
+	lastFacts[player] = { unlocked = key, stage = stage }
+	return last == nil or last.unlocked ~= key or last.stage ~= stage
+end
+
 local function clearAttributes(player: Player)
 	player:SetAttribute(PATTR.StationModel, nil)
 	player:SetAttribute(PATTR.ModelsUnlocked, nil)
@@ -289,8 +386,10 @@ function StationModelService.Refresh(player: Player)
 	end
 	if not enabled(player) then
 		clearAttributes(player)
+		lastFacts[player] = nil
 		return
 	end
+	checkUnlocks(player)
 	local snapshot = StationModelService.Snapshot(player)
 	if snapshot == nil then
 		return
@@ -474,6 +573,15 @@ function StationModelService.BuildKind(player: Player, kind: unknown): (boolean,
 	if profile == nil then
 		return false, "NotLoaded", nil
 	end
+	if kind == "Chair" then
+		-- Mission 2.1 (point 6.8) : le vieux télésiège d'Émile, sur sa ligne EmileChair, la même dans les 10 plans.
+		local ok, err, _, cost = LiftService.PlaceOnLine(player, "Chair")
+		if not ok then
+			return false, if err == "Phase" or err == "Cap" then "Locked" else err, cost
+		end
+		StationModelService.Refresh(player)
+		return true, nil, cost
+	end
 	local family = if typeof(kind) == "string" then StationModels.KindToBuilding[kind] else nil
 	if family == nil then
 		return false, "Invalid", nil
@@ -600,8 +708,12 @@ local function beautyDecor(player: Player): { { kind: string, x: number, z: numb
 	local spec = StationModelRules.Spec(models.model)
 	local stage = StationModelRules.StageOf(factsOf(player, data))
 	local list = {}
+	local taken = takenOf(data, spec, stage)
 	for _, pair in StationModelRules.Placed(models, spec, stage) do
-		local kind = StationModelRules.BeautyKind(pair.slot.type, pair.entry)
+		-- Emplacement du Réveil pris : le décor du bouton compte déjà (station.buildings), jamais deux fois.
+		local kind = if taken[pair.slot.id] == nil
+			then StationModelRules.BeautyKind(pair.slot.type, pair.entry)
+			else nil
 		if kind ~= nil then
 			table.insert(list, { kind = kind, x = pair.slot.x * S, z = pair.slot.z * S })
 		end
@@ -708,6 +820,24 @@ function StationModelService.Start()
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		cooldownEnds[player] = nil
+		lastFacts[player] = nil
+	end)
+	-- Déblocages et étape (palier, village, carnet, chapitre) : relus toutes les 2 s, Refresh seulement si changés
+	-- (nouveaux emplacements ouverts -> décors visibles, page « Nouveau plan d'Émile »).
+	task.spawn(function()
+		while true do
+			task.wait(UNLOCK_POLL_SECONDS)
+			for _, player in Players:GetPlayers() do
+				if enabled(player) then
+					local ok, changed = pcall(checkUnlocks, player)
+					if not ok then
+						warn(`[StationModels] déblocages non relus pour {player.UserId} : {changed}`)
+					elseif changed then
+						StationModelService.Refresh(player)
+					end
+				end
+			end
+		end
 	end)
 	for _, player in Players:GetPlayers() do
 		if PlayerDataService.GetProfile(player) then
