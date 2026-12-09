@@ -60,10 +60,13 @@ export type MoneyAfter = {
 -- Résultat d'une remontée du palier (RenownTier.Compute) : palier, renommée, affluence, après-chalet, facteur total.
 export type TierInfo = {
 	tier: number, -- 0..10 (ouvreurs consécutifs acquis)
-	renown: number, -- Tiers[tier].affluence (multiplicateur de clients par skieur visible)
+	renown: number, -- Tiers[tier].affluence (multiplicateur de clients par skieur visible ; renommée SEULE, DEC-098 A)
+	quarterPct: number, -- Q : % de visiteurs des quartiers ouverts (Tiers[tier].quarterVisitorsPct), 0 avant le palier 6
 	points: number, -- points d'affluence possédés (niveaux sans fin + achats d'après-chalet qui rapportent)
 	afterChaletPct: number, -- + % de recette de l'après-chalet possédé
-	factor: number, -- renommée × (1 + points) × (1 + afterChaletPct / 100) (multiplicateur de toute recette client)
+	-- renommée × (1 + Q / 100) × (1 + points) × (1 + afterChaletPct / 100) : multiplicateur de TOUTE recette client
+	-- (jamais du taux d'arrivée) ; entre dans R_ref de la garde earnRate (EconomyRules.RenownReferenceCents)
+	factor: number,
 }
 
 local Renown = {}

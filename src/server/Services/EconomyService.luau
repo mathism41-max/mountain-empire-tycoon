@@ -504,10 +504,11 @@ function EconomyService.RefreshRenown(player: Player)
 	renownFactors[player] = info.factor
 	player:SetAttribute(ATTR.RenownTier, info.tier)
 	player:SetAttribute(ATTR.RenownFactor, info.factor)
+	player:SetAttribute(ATTR.RenownQuarterPct, info.quarterPct)
 	player:SetAttribute(ATTR.ReserveFull, profile.Data.cents >= Limits.MaxCents)
 end
 
--- Courbe B : facteur de recette client du joueur (renommée × affluence × après-chalet) ; nil pour un profil v17 (aucun
+-- Courbe B : facteur de recette client du joueur (renommée × quartiers × affluence × après-chalet) ; nil pour un profil v17 (aucun
 -- changement de recette). Lu par VisitorService à chaque encaissement et pour la garde.
 function EconomyService.GetRenownFactor(player: Player): number?
 	local profile = PlayerDataService.GetProfile(player)

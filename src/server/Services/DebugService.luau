@@ -3069,6 +3069,7 @@ COMMANDS.RenownDryRun = function(target: unknown): Reply
 		tier = info.tier,
 		tierName = (EconomyRenown.Tiers[info.tier + 1] or {}).name,
 		renown = info.renown,
+		quarterPct = info.quarterPct,
 		revenueFactor = info.factor,
 		paidChanged = paidLines,
 		paidRestoredAboveOriginal = paidAbove,

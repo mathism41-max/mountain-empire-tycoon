@@ -71,6 +71,7 @@ local EXPECTED_SPECS = {
 	"Refonte.spec",
 	"RefonteB2.spec",
 	"Relief.spec",
+	"RenownQuarters.spec", -- 2026-12-09 : quartiers de renommée, option A (MODELES_STATION §8.1, tests (a) à (e))
 	"SaveV6.spec",
 	"SaveV7.spec",
 	"SaveV8.spec",

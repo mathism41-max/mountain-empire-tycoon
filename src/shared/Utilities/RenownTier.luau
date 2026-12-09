@@ -1,5 +1,5 @@
 --!strict
--- RenownTier : palier de renommée d'un profil, déduit des OUVREURS acquis (jamais du temps), et facteur de recette de la courbe B (renommée × affluence × après-chalet). Propriétaire : lead-luau-developer.
+-- RenownTier : palier de renommée d'un profil, déduit des OUVREURS acquis (jamais du temps), et facteur de recette de la courbe B (renommée × quartiers × affluence × après-chalet). Propriétaire : lead-luau-developer.
 -- Module PUR (aucun service ni Instance) : lit le profil (PlayerData, `any` pour éviter un cycle de types) et les Config.
 -- Relecture QA m4 : le palier est RECALCULÉ au chargement et après chaque achat ; la valeur sauvegardée (rn.tier) ne
 -- sert qu'à l'affichage. Paliers consécutifs : un ouvreur n'ouvre son palier que si les paliers d'avant sont ouverts.
@@ -11,6 +11,10 @@
 --   "AC:n"             achat n° n de la liste v3 de l'après-chalet : seuls les morceaux de chalet (genres Chalet2 et
 --                      Chalet3) sont branchés : k-ième morceau du genre = morceau k du chalet 1 (Refuge) ou 2 (Lac),
 --                      AfterChaletRules. Un autre genre (Revenue, Style, Exception…) n'existe pas encore en jeu : faux.
+-- Quartiers de renommée (DEC-098 option A, docs/design/MODELES_STATION.md §8.1) : Tiers[p].affluence est la renommée
+-- SEULE (déjà divisée par 1 + Q / 100 aux paliers 6 à 10) ; le facteur multiplie par (1 + Q / 100), Q =
+-- Tiers[p].quarterVisitorsPct. Ainsi renommée × (1 + Q / 100) = renommée totale de la courbe B, et R_ref (garde
+-- earnRate, EconomyRules.RenownReferenceCents) qui lit ce facteur compte les quartiers. Jamais sur le taux d'arrivée.
 -- Tant que EconomyRenown.Enabled = false, aucun service ne lit ce module pour l'économie (profil v17 : Compute n'est
 -- appelé que pour un profil v18 ; le MET_Debug « RenownDryRun » l'appelle en lecture seule).
 
@@ -120,16 +124,38 @@ local function afterChaletEffects(data: any): (number, number)
 	return points, pct
 end
 
--- Palier, renommée, affluence, après-chalet et facteur total de recette du profil (v18 : `rn` présent ; sinon le
--- palier est calculé mais les niveaux sans fin valent 0).
+-- % de visiteurs des quartiers ouverts au palier `tier` (Q, 0 si absent ou invalide).
+function RenownTier.QuarterPct(tier: number): number
+	local spec = EconomyRenown.Tiers[tier + 1]
+	local q = if spec then spec.quarterVisitorsPct else nil
+	return if typeof(q) == "number" and q == q and q > 0 and q < math.huge then q else 0
+end
+
+-- Facteur de recette client d'un palier (pur, testé palier par palier) : renommée × (1 + Q / 100) × (1 + points) ×
+-- (1 + afterChaletPct / 100). Renvoie aussi la renommée seule et Q.
+function RenownTier.FactorFor(tier: number, points: number, afterChaletPct: number): (number, number, number)
+	local spec = EconomyRenown.Tiers[tier + 1] or EconomyRenown.Tiers[1]
+	local renown = spec.affluence
+	local quarterPct = RenownTier.QuarterPct(spec.id)
+	return renown * (1 + quarterPct / 100) * (1 + points) * (1 + afterChaletPct / 100), renown, quarterPct
+end
+
+-- Palier, renommée, quartiers, affluence, après-chalet et facteur total de recette du profil (v18 : `rn` présent ;
+-- sinon le palier est calculé mais les niveaux sans fin valent 0).
 function RenownTier.Compute(data: any): TierInfo
 	local tier = RenownTier.TierOf(data)
 	local endless = if data.rn then data.rn.endless else {}
 	local acPoints, acPct = afterChaletEffects(data)
 	local points = RenownRules.EndlessPoints(endless) + acPoints
-	local renown = EconomyRenown.Tiers[tier + 1].affluence
-	local factor = renown * (1 + points) * (1 + acPct / 100)
-	return { tier = tier, renown = renown, points = points, afterChaletPct = acPct, factor = factor }
+	local factor, renown, quarterPct = RenownTier.FactorFor(tier, points, acPct)
+	return {
+		tier = tier,
+		renown = renown,
+		quarterPct = quarterPct,
+		points = points,
+		afterChaletPct = acPct,
+		factor = factor,
+	}
 end
 
 -- Facteur de recette client d'un profil : 1 pour un profil v17 (aucun changement), Compute(data).factor en v18.
