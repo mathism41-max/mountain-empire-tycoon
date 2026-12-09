@@ -131,4 +131,4 @@ Statut : **importé dans Studio** (MET_Sandbox, version **384** du place). Pas e
   - sculpture : 0 SurfaceAppearance, 2 collisions ;
   - tas : rien.
 - **À corriger par l'Art** : la fiche dit « la boîte du dôme suffit », mais aucune collision n'est posée sur l'igloo. Les joueurs le traversent tant qu'aucune boîte n'est ajoutée.
-- Capture : `import-bases-studio-2026-12-09.jpg`. La sculpture se lit comme un ours ; le créateur a validé l'import tel quel.
+- Capture : `import-bases-studio-2026-12-09.jpg`. La sculpture se lit comme un ours : le créateur la garde ainsi (« C’est bon pour l’ours », 2026-12-09 14:19 UTC).
