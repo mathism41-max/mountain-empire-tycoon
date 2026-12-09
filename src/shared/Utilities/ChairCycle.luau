@@ -24,6 +24,8 @@
 --   ChairCycle.RideDistance(loop, boardAt, t): number     -- abscisse d'un siège embarqué à boardAt (bornée à la montée)
 --   ChairCycle.BarOpen(loop, s, stationStuds, rampStuds): number -- 0 (fermé) .. 1 (ouvert, en gare)
 --   ChairCycle.WheelAngle(loop, wheel, t): number         -- angle (rad, autour de +Y) d'une poulie à l'heure t
+--   ChairCycle.PassIndex(loop, s, t): number              -- numéro du dernier passage d'un siège à l'abscisse s
+--   ChairCycle.WheelTurnS(loop, wheel): number            -- abscisse du milieu du demi-tour d'une poulie
 --   ChairCycle.EncodePath(points): string / ChairCycle.DecodePath(text): { Vector3 }?
 
 export type Segment = {
@@ -309,6 +311,24 @@ end
 -- même sens sur les deux poulies (balayage négatif du paramètre = rotation positive autour de +Y).
 function ChairCycle.WheelAngle(loop: Loop, wheel: Wheel, t: number): number
 	return ((t * loop.speed) / wheel.radius) % (2 * math.pi)
+end
+
+-- DEC-103 (petits détails) : numéro du dernier passage d'un siège à l'abscisse s à l'heure t (les sièges sont
+-- régulièrement espacés : un passage toutes les spacing / speed secondes). Change d'une unité à chaque passage : le
+-- client y accroche un effet (bouffée de neige à l'embarquement, grincement sur la poulie) sans aucune donnée réseau.
+function ChairCycle.PassIndex(loop: Loop, s: number, t: number): number
+	if not (isFinite(s) and isFinite(t)) or loop.spacing <= 0 then
+		return 0
+	end
+	return math.floor((t * loop.speed - s) / loop.spacing)
+end
+
+-- Abscisse du milieu du demi-tour d'une poulie (1 = aval, 2 = amont) : là où un siège « tourne ».
+function ChairCycle.WheelTurnS(loop: Loop, wheel: number): number
+	if wheel == 2 then
+		return (loop.upLength + loop.topArcEnd) / 2
+	end
+	return (loop.downEnd + loop.length) / 2
 end
 
 -- ===== Forme publiée (attribut ChairPath du Model de la remontée) =====

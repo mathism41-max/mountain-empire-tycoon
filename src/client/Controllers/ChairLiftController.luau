@@ -23,11 +23,17 @@
 --   ChairLiftController.PlaceCFrame(line, seat, place, t): CFrame -- place 1..4 du siège k à l'heure t
 --   ChairLiftController.TakenPlaces(line, seat): { [number]: boolean } -- places données aux joueurs (attribut ChairRide)
 --   ChairLiftController.GetDebug(): { [string]: any }
+--
+-- DEC-103 (petits détails, 2026-12-09) : bouffée de neige au sol de l'embarquement quand un siège passe, grincement
+-- discret quand un siège tourne sur une poulie (ChairCycle.PassIndex : aucune donnée réseau). Seulement à moins de
+-- FX_STUDS de la caméra ; coupés par « réduire les mouvements » (CinematicController.IsReducedMotion) ; la bouffée est
+-- aussi coupée quand les effets d'action sont coupés (Paramètres). Repères posés à la première image proche.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -37,6 +43,9 @@ local Utilities = Shared:WaitForChild("Utilities")
 local ChairCycle = require(Utilities:WaitForChild("ChairCycle"))
 local ChairLift = require(Config:WaitForChild("ChairLift"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
+
+local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
+local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 
 type Loop = ChairCycle.Loop
 
@@ -63,6 +72,15 @@ export type Line = {
 	hinge: CFrame?, -- charnière du garde-corps (repère du pivot du siège), siège réaliste seulement
 	midAt: number, -- prochaine mise à jour des sièges du palier moyen
 	culled: boolean,
+	fx: LineFx?, -- DEC-103 : bouffée et grincements (créés à la première image proche)
+}
+
+type LineFx = {
+	anchors: { BasePart },
+	puff: ParticleEmitter,
+	creaks: { Sound },
+	boardPass: number?,
+	wheelPass: { [number]: number },
 }
 
 local LATTR = ClientContract.LiftAttributes
@@ -192,6 +210,13 @@ local function attributesKey(model: Model): string
 end
 
 local function destroyLine(line: Line)
+	local fx = line.fx
+	if fx then
+		for _, anchor in fx.anchors do
+			anchor:Destroy()
+		end
+		line.fx = nil
+	end
 	for _, seat in line.seats do
 		seat.model:Destroy()
 	end
@@ -240,6 +265,7 @@ local function buildLine(model: Model): Line?
 		hinge = hingeOf(template),
 		midAt = 0,
 		culled = true,
+		fx = nil,
 	}
 	for k = 0, loop.seatCount - 1 do
 		line.seats[k + 1] = newSeat(template, k)
@@ -461,6 +487,134 @@ local function updateLine(line: Line, t: number, camera: Vector3, now: number)
 	end
 end
 
+-- ===== DEC-103 : bouffée de neige à l'embarquement, grincement sur les poulies =====
+
+local FX_STUDS = 140 -- studs de la caméra
+local PUFF_COUNT = 8
+-- Repli provisoire (aucun grincement dans le projet) : « bois qui se pose » de UI/FeedbackSounds.UiClose (bibliothèque
+-- Roblox), plus grave et discret. À remplacer par un vrai grincement métallique choisi par le créateur.
+local CREAK_SOUND = "rbxassetid://9118835420"
+local CREAK_VOLUME = 0.22
+local CREAK_PITCH = 0.62
+local SNOW_COLOR = Color3.fromHex("F4F7FB")
+local fxCalm = false -- réduire les mouvements
+local fxNoPuff = false -- effets d'action coupés
+local fxReadAt = 0
+
+local function fxAnchor(at: Vector3): Part
+	local part = Instance.new("Part")
+	part.Name = "MET_ChairFx"
+	part.Size = Vector3.new(0.2, 0.2, 0.2)
+	part.Transparency = 1
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.CFrame = CFrame.new(at)
+	part.Parent = folder
+	return part
+end
+
+local function lineFx(line: Line): LineFx
+	local existing = line.fx
+	if existing then
+		return existing
+	end
+	local loop = line.loop
+	local board = ChairCycle.SeatCFrame(loop, loop.boardS, ChairLift.GripDrop).Position - Vector3.new(0, 1, 0)
+	local puffAnchor = fxAnchor(board)
+	local puff = Instance.new("ParticleEmitter")
+	puff.Name = "MET_BoardPuff"
+	puff.Texture = "rbxasset://textures/particles/smoke_main.dds" -- texture intégrée au moteur Roblox
+	puff.Color = ColorSequence.new(SNOW_COLOR)
+	puff.LightInfluence = 1
+	puff.Enabled = false
+	puff.Rate = 0
+	puff.EmissionDirection = Enum.NormalId.Top
+	puff.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1.8) })
+	puff.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
+	puff.Lifetime = NumberRange.new(0.6, 1.1)
+	puff.Speed = NumberRange.new(2, 5)
+	puff.SpreadAngle = Vector2.new(75, 75)
+	puff.Acceleration = Vector3.new(0, -6, 0)
+	puff.Drag = 2
+	puff.Parent = puffAnchor
+	local anchors: { BasePart } = { puffAnchor }
+	local creaks: { Sound } = {}
+	for index, wheel in loop.wheels do
+		local anchor = fxAnchor(wheel.center + Vector3.new(0, 0.5, 0))
+		table.insert(anchors, anchor)
+		local sound = Instance.new("Sound")
+		sound.Name = "MET_WheelCreak"
+		sound.SoundId = CREAK_SOUND
+		sound.Volume = CREAK_VOLUME
+		sound.PlaybackSpeed = CREAK_PITCH
+		sound.RollOffMode = Enum.RollOffMode.InverseTapered
+		sound.RollOffMinDistance = 10
+		sound.RollOffMaxDistance = FX_STUDS
+		local group = SoundService:FindFirstChild("MET_Effects")
+		if group and group:IsA("SoundGroup") then
+			sound.SoundGroup = group
+		end
+		sound.Parent = anchor
+		creaks[index] = sound
+	end
+	local fx: LineFx = { anchors = anchors, puff = puff, creaks = creaks, boardPass = nil, wheelPass = {} }
+	line.fx = fx
+	return fx
+end
+
+local function readFxSettings(now: number)
+	if now < fxReadAt then
+		return
+	end
+	fxReadAt = now + 1
+	local okMotion, calm = pcall(CinematicController.IsReducedMotion)
+	fxCalm = okMotion and calm == true
+	local okSettings, settings = pcall(SettingsController.Get)
+	fxNoPuff = okSettings and typeof(settings) == "table" and (settings :: any).comfort.visualEffects == 2
+end
+
+local function stepFx(line: Line, t: number, camera: Vector3)
+	local loop = line.loop
+	local boardAt = ChairCycle.SeatCFrame(loop, loop.boardS, ChairLift.GripDrop).Position
+	local nearBoard = (boardAt - camera).Magnitude <= FX_STUDS
+	local nearWheel = false
+	for _, wheel in loop.wheels do
+		if (wheel.center - camera).Magnitude <= FX_STUDS then
+			nearWheel = true
+		end
+	end
+	if not nearBoard and not nearWheel then
+		return
+	end
+	local fx = lineFx(line)
+	-- Les compteurs suivent toujours (aucune salve au retour) ; l'effet ne joue que s'il est permis.
+	local pass = ChairCycle.PassIndex(loop, loop.boardS, t)
+	if fx.boardPass ~= nil and pass ~= fx.boardPass and nearBoard and not fxCalm and not fxNoPuff then
+		fx.puff:Emit(PUFF_COUNT)
+	end
+	fx.boardPass = pass
+	for index, wheel in loop.wheels do
+		local wheelPass = ChairCycle.PassIndex(loop, ChairCycle.WheelTurnS(loop, index), t)
+		local previous = fx.wheelPass[index]
+		local sound = fx.creaks[index]
+		if
+			previous ~= nil
+			and wheelPass ~= previous
+			and sound
+			and not fxCalm
+			and (wheel.center - camera).Magnitude <= FX_STUDS
+		then
+			-- Petite variation de hauteur d'un siège à l'autre (skill roblox-audio : pas deux sons identiques).
+			sound.PlaybackSpeed = CREAK_PITCH * (if wheelPass % 2 == 0 then 1 else 1.06)
+			sound:Play()
+		end
+		fx.wheelPass[index] = wheelPass
+	end
+end
+
 local function step()
 	local started = os.clock()
 	local camera = Workspace.CurrentCamera
@@ -485,6 +639,10 @@ local function step()
 		end
 		stats.lines += 1
 		updateLine(line, t, cameraPosition, now)
+		if not line.culled then
+			readFxSettings(now)
+			stepFx(line, t, cameraPosition)
+		end
 	end
 	-- Ligne, vitesse ou apparence changée : sièges refaits (hors du parcours de la table).
 	for _, model in changed or {} do

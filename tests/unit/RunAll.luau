@@ -137,6 +137,8 @@ local EXPECTED_SPECS = {
 	"GroomerFx.spec",
 	-- DEC-104 (2026-12-09) : filtres d'image à choisir au test PS5.
 	"ImageGrade.spec",
+	-- DEC-103 (2026-12-09) : petits détails du télésiège (bouffée, grincement, gestes de la file).
+	"LiftLife.spec",
 }
 
 return function(): boolean
