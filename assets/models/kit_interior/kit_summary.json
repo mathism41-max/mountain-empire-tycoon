@@ -1,0 +1,134 @@
+{
+ "MET_KitIn_Fireplace_Stone": {
+  "tris": 798,
+  "parts": 10,
+  "size": [
+   10.6,
+   12.0,
+   4.4
+  ],
+  "kb": 69,
+  "role": "grande cheminée de pierre (planche 55)"
+ },
+ "MET_KitIn_Stove_Iron": {
+  "tris": 508,
+  "parts": 7,
+  "size": [
+   4.85,
+   10.25,
+   2.44
+  ],
+  "kb": 51,
+  "role": "poêle en fonte (planche 76)"
+ },
+ "MET_KitIn_Armchair_Club": {
+  "tris": 380,
+  "parts": 3,
+  "size": [
+   3.32,
+   3.35,
+   2.97
+  ],
+  "kb": 32,
+  "role": "fauteuil club en cuir (planche 55)"
+ },
+ "MET_KitIn_Sofa_Plaid": {
+  "tris": 652,
+  "parts": 6,
+  "size": [
+   7.42,
+   3.6,
+   3.0
+  ],
+  "kb": 51,
+  "role": "canapé 3 places à plaid (planche 55)"
+ },
+ "MET_KitIn_CoffeeTable": {
+  "tris": 184,
+  "parts": 7,
+  "size": [
+   4.2,
+   2.2,
+   2.6
+  ],
+  "kb": 41,
+  "role": "table basse (planche 55)"
+ },
+ "MET_KitIn_Rug_8": {
+  "tris": 392,
+  "parts": 3,
+  "size": [
+   8.0,
+   0.09,
+   6.3
+  ],
+  "kb": 29,
+  "role": "tapis 8 × 5,6 (planche 55)"
+ },
+ "MET_KitIn_Bookcase": {
+  "tris": 720,
+  "parts": 8,
+  "size": [
+   5.5,
+   8.4,
+   1.82
+  ],
+  "kb": 56,
+  "role": "bibliothèque (planches 55, 76)"
+ },
+ "MET_KitIn_TableLong": {
+  "tris": 356,
+  "parts": 7,
+  "size": [
+   10.0,
+   3.72,
+   3.5
+  ],
+  "kb": 45,
+  "role": "table du chef 10 × 3,5 (planche 76)"
+ },
+ "MET_KitIn_BenchLong": {
+  "tris": 116,
+  "parts": 4,
+  "size": [
+   9.2,
+   1.95,
+   1.3
+  ],
+  "kb": 28,
+  "role": "banquette longue 4 places (planche 76)"
+ },
+ "MET_KitIn_Chair_Inn": {
+  "tris": 244,
+  "parts": 3,
+  "size": [
+   1.7,
+   4.58,
+   1.7
+  ],
+  "kb": 27,
+  "role": "chaise d'auberge (planche 76)"
+ },
+ "MET_KitIn_Buffet": {
+  "tris": 552,
+  "parts": 8,
+  "size": [
+   6.6,
+   4.55,
+   2.36
+  ],
+  "kb": 55,
+  "role": "buffet bas (planche 76)"
+ },
+ "MET_KitIn_Chandelier_Antler": {
+  "tris": 928,
+  "parts": 6,
+  "size": [
+   4.9,
+   4.37,
+   5.12
+  ],
+  "kb": 68,
+  "role": "lustre en bois de cerf (planche 55)"
+ }
+}

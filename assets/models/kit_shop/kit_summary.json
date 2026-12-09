@@ -1,0 +1,134 @@
+{
+ "MET_KitShop_SkiRack_A": {
+  "tris": 1260,
+  "parts": 12,
+  "size": [
+   6.57,
+   5.82,
+   2.7
+  ],
+  "kb": 91,
+  "role": "râtelier à skis, palier 3 (planche 104)"
+ },
+ "MET_KitShop_SkiRack_A_Look2": {
+  "tris": 345,
+  "parts": 7,
+  "size": [
+   4.7,
+   4.93,
+   2.15
+  ],
+  "kb": 45,
+  "role": "râtelier à skis, palier 2"
+ },
+ "MET_KitShop_SkiRack_A_Look1": {
+  "tris": 200,
+  "parts": 6,
+  "size": [
+   4.9,
+   4.4,
+   1.4
+  ],
+  "kb": 36,
+  "role": "râtelier à skis, palier 1 blocs (DEC-077)"
+ },
+ "MET_KitShop_SouvenirRack_A": {
+  "tris": 1772,
+  "parts": 11,
+  "size": [
+   5.48,
+   5.3,
+   1.8
+  ],
+  "kb": 97,
+  "role": "présentoir de souvenirs, palier 3 (planche 107)"
+ },
+ "MET_KitShop_SouvenirRack_A_Look2": {
+  "tris": 1272,
+  "parts": 9,
+  "size": [
+   4.72,
+   4.31,
+   2.02
+  ],
+  "kb": 76,
+  "role": "présentoir de souvenirs, palier 2"
+ },
+ "MET_KitShop_SouvenirRack_A_Look1": {
+  "tris": 272,
+  "parts": 6,
+  "size": [
+   3.4,
+   2.82,
+   1.6
+  ],
+  "kb": 40,
+  "role": "présentoir de souvenirs, palier 1 blocs"
+ },
+ "MET_KitShop_PostcardSpinner_A": {
+  "tris": 856,
+  "parts": 8,
+  "size": [
+   1.67,
+   5.7,
+   1.67
+  ],
+  "kb": 61,
+  "role": "tourniquet à cartes postales (planche 107)"
+ },
+ "MET_KitShop_CheeseShelf_A": {
+  "tris": 716,
+  "parts": 7,
+  "size": [
+   6.14,
+   6.7,
+   5.2
+  ],
+  "kb": 55,
+  "role": "étagère de vitrine aux meules (planche 79)"
+ },
+ "MET_KitShop_BreadShelf_A": {
+  "tris": 1280,
+  "parts": 7,
+  "size": [
+   6.14,
+   6.7,
+   5.2
+  ],
+  "kb": 68,
+  "role": "étagère de vitrine aux pains (planche 78)"
+ },
+ "MET_KitShop_CowBells_8": {
+  "tris": 632,
+  "parts": 5,
+  "size": [
+   7.98,
+   1.7,
+   1.6
+  ],
+  "kb": 45,
+  "role": "rangée de 9 cloches de laiton, module 8 (planche 79)"
+ },
+ "MET_KitShop_CheeseStall_A": {
+  "tris": 884,
+  "parts": 11,
+  "size": [
+   8.66,
+   3.97,
+   2.3
+  ],
+  "kb": 74,
+  "role": "étal de meules et de bocaux, ardoise (VILLAGE_NIVEAUX plaque 4)"
+ },
+ "MET_KitShop_SignOrnate_A": {
+  "tris": 902,
+  "parts": 7,
+  "size": [
+   0.64,
+   4.05,
+   8.5
+  ],
+  "kb": 62,
+  "role": "enseigne potence ouvragée, emblème meule ou pain (planches 78, 79)"
+ }
+}

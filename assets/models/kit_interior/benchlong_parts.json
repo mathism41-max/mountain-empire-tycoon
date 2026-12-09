@@ -1,0 +1,41 @@
+{
+ "name": "MET_KitIn_BenchLong",
+ "triangles": 116,
+ "parts": {
+  "MET_KitIn_BenchLong_Anchor": 8,
+  "MET_KitIn_BenchLong_Cushion": 12,
+  "MET_KitIn_BenchLong_Timber": 52,
+  "MET_KitIn_BenchLong_WoodLight": 44
+ },
+ "size_studio": [
+  9.2,
+  1.95,
+  1.3
+ ],
+ "markers": {
+  "Seat_1": [
+   -3.0,
+   1.95,
+   0.0
+  ],
+  "Seat_2": [
+   -1.0,
+   1.95,
+   0.0
+  ],
+  "Seat_3": [
+   1.0,
+   1.95,
+   0.0
+  ],
+  "Seat_4": [
+   3.0,
+   1.95,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,154 @@
+# Inventaire des planches de référence et ordre de modélisation — 2026-12-09
+
+Agent : art-blender-artist (agent Art permanent, DEC-088). Sources relues : `assets/references/objets/` (162 fichiers : 156 images, `README.md`, 2 prompts, 4 vues du chalet), `assets/models/` (FBX par dossier), `assets/models/CATALOGUE.md`, fiches `docs/reports/import-*.md`, `docs/ART_BIBLE.md` §25 à §37, `docs/PLAN_ULTRA.md` §2 et §3, `docs/design/VILLAGE_NIVEAUX.md` §5 (validé, DEC-087), `assets/thirdparty/LICENSES.md`.
+
+Statut de chaque planche : **faite** (un modèle du dépôt reprend l'essentiel de la planche), **partielle** (une partie seulement, ou un modèle plus ancien que la planche, ou un écart connu), **à faire** (rien dans le dépôt), **hors modélisation** (personnages habillés avec le catalogue Roblox, DEC-073 et DEC-079 ; scènes d'ambiance ; interface ; storyboard). « Fait » veut dire *généré et exporté* : l'état d'import dans Studio est donné par chaque fiche.
+
+## 1. Inventaire
+
+### Véhicules, remontées, pistes
+
+| Planche | Objet | Statut | Ce qui existe (modèle) | Ce qui manque |
+|---|---|---|---|---|
+| 01 | Dameuse | faite | `MET_Vehicle_Groomer_A` (7 662 tri.), kit de 8 pièces + bandes damées (`groomer_kit/`) | — |
+| 02 | Motoneige de service | à faire | — | motoneige + traîneau (§26 lot B) |
+| 03 | Quad de service | à faire | — | quad |
+| 04 | Gare de téléski | partielle | `MET_Lift_StationBottom_A` / `_Top_A` (P1, antérieurs à la planche) | reprise fidèle à la planche (cabine du perchman, enrouleurs) |
+| 05 | Pylône de télésiège | à faire | `MET_Lift_Pylon_A` est un pylône de téléski | pylône tubulaire à balanciers |
+| 06 | Siège de télésiège 4 places | à faire | `MET_Lift_ChairSeat_A` = vieux siège 2 places d'Émile | siège 4 places, pince, garde-corps |
+| 07 | Cabine de télécabine 8 places | à faire | — | cabine, suspente, pince |
+| 08 | Gare de télécabine | à faire | — | gare (après l'alpha) |
+| 20 | Panneaux et balises de piste | faite | `MET_Sign_Piste_*`, `MET_Sign_Marker_A`, `MET_Sign_Pennant_A`, `MET_Sign_Directions_A` | — |
+| 21 | Portique de départ de piste | faite | `MET_Sign_StartGate_A` (P4) | — (version 3 paliers : planche 115) |
+| 22 | Filets et matelas | faite | `MET_Decor_SafetyNet_A`, `MET_Lift_PylonPad_A`, filet à neige, ganivelle | — |
+| 23 | Modules de snowpark | à faire | — | kicker, box, rail, table (§26 lot B) |
+| 27 | Gare de départ de télésiège | à faire | — | abri, poulie, portillons, cabine du perchman |
+| 28 | Gare d'arrivée au sommet | partielle | table d'orientation `MET_Tree_ViewTable`, station météo P4 | gare, éperon, terrasse, longue-vue |
+| 29 | Téléphérique (cabine 40 places) | à faire | — | cabine, chariot, pylône en treillis |
+| 37 | Canon à neige | faite | `MET_Equip_SnowCannon_A` (P2), canon bois `MET_Tree_SnowCannon` | — |
+| 38 | Plan et état des pistes | à faire | — | panneau-plan (carte en SurfaceGui) |
+| 52 | Vieux télésiège d'Émile (3 morceaux) | partielle | siège `MET_Lift_ChairSeat_A`, moteur révisé `MET_Tree_LiftMotor` | poulie rouillée, moteur d'origine (avant réparation) |
+| 66 | Téléski 3 paliers | partielle | gares P1 (≈ palier 2-3) | palier 1 blocs, palier 3 fidèle |
+| 66b, 114 | Tapis roulant 3 paliers | partielle | `MET_School_Carpet_A` (≈ palier 2) | paliers 1 et 3 |
+| 67 | Télésiège 3 paliers | à faire | — | gares et sièges des 3 paliers (U3 : télésièges animés) |
+| 67b (+ v2, v3, v4), 112 | Télécabine 3 paliers | à faire | — | après l'alpha ; 112 = modèle de référence du palier 1 (DEC-077) |
+| 72 | Dameuse et motoneige 3 paliers | partielle | dameuse réaliste (décision : réaliste dès le départ) | motoneige des 3 paliers |
+| 111 | Canon à neige 3 paliers | partielle | P2 (≈ palier 3), bois `MET_Tree_SnowCannon` (≈ palier 2) | palier 1 blocs bois |
+| 113 | Téléphérique 3 paliers | à faire | — | après l'alpha |
+| 115 | Portique de départ 3 paliers + file (DEC-078) | à faire | `MET_Sign_StartGate_A`, barrières à sangle P4 | portique 3 paliers, **poteaux rouges et cordons** (U3) |
+| 133, 133_v2 | Pistes plus belles | partielle | jalons, fanions, filets, panneaux, arche d'arrivée | arche de départ à banderoles vierges, banderoles, éclairage de piste de nuit (U3) |
+| 95 | Motoneiges de la poursuite | à faire | — | motoneige rouge (sans losange) et grise de Darmont |
+
+### Bâtiments de la station et services
+
+| Planche | Objet | Statut | Ce qui existe | Ce qui manque |
+|---|---|---|---|---|
+| 09, chalet_01 à 04 | Location de skis | faite | `MET_Building_Rental_L1_V2` / `_V3`, `_L2_V2` | — |
+| 31, 64b, 64c, 104 | Location 3 niveaux / 3 paliers | partielle | location niv. 1 à 3 (réaliste) | **râtelier de skis des 3 paliers (104, zone détails)** → lot A ; palier 1 blocs |
+| 10, 68 | Restaurant d'altitude (3 paliers) | partielle | bar d'altitude `MET_AltBar_1/2`, restaurant du village | restaurant d'altitude à 3 paliers |
+| 11 | Hôtel lodge de luxe | partielle | terrasse reprise dans `MET_Hotel_3` | lodge de luxe |
+| 12, 70 | Poste de secours (3 paliers) | faite | `MET_Village_Rescue`, `_2`, `_3`, `MET_Building_PatrolHut_A` | — |
+| 13, 69, 69b | École de ski | faite | `MET_School_Building_1/2/3`, annexes | — |
+| 14, 14b | Cabane secrète | partielle | usure et échelle reprises dans `MET_Treehouse_1/2` | la cabane secrète elle-même |
+| 15 | Tour d'observation | faite | `MET_Landmark_Watchtower_A` | — |
+| 16, 83 | Musée / gare historique d'Émile | à faire | `MET_Heritage_OldStation` (ruines) | gare abandonnée puis rénovée en musée |
+| 32, 64 | Guichet des forfaits (3 paliers) | partielle | `MET_Building_TicketBooth_A`, `MET_Building_Counter_Trim`, bornes `MET_Tree_TicketKiosks` | guichet ouvert fidèle à 32 / 64 palier 3 |
+| 33, 105 | Bar d'après-ski (3 paliers) | partielle | `MET_AltBar_1/2` | palier 3 (tabourets, braseros, guirlandes) |
+| 34, 108 | Spa et bains nordiques | partielle | bains nordiques de `MET_Hotel_Annex_2` | sauna tonneau, spa 3 paliers |
+| 35 | Patinoire | faite | `MET_Village_Rink_1/2`, patineurs | — |
+| 36, 110 | Départ de luge (3 paliers) | partielle | `MET_Bld_SledRun_A` + `_Look2` | cabane de départ, luges en bois du palier 3 |
+| 39 | Hélicoptère de secours | à faire | — | après l'alpha |
+| 40 | Village d'igloos | faite | `MET_Village_Igloo`, `MET_Village_IceBar` | — |
+| 41 | Chiens de traîneau | à faire | — | après l'alpha |
+| 42 | Podium de compétition | à faire | `MET_Sign_FinishArch_A` | podium, chronomètre, trophées (MàJ 2, courses) |
+| 49 | Jardin des neiges | partielle | jardin de `MET_School_Annex_1` | arches et tapis dédiés |
+| 65, 65b | Garage d'Émile / atelier de réparation | partielle | garage v2 et v3 | atelier de réparation (65b) |
+| 71, 45 | Hôtel (3 paliers) / hôtel standard | faite | `MET_Hotel_1/2/3`, `MET_Village_Inn_1/2/3`, `MET_Village_Lodge` | — |
+| 74, 75 | Grand chalet (final, étapes) | partielle | blocs 1 à 3, tas, échafaudage en FBX | blocs 4 à 9 cités par `Config/Summit.luau` **sans FBX dans le dépôt** (à vérifier avec le Studio Director) |
+| 87 | Station rivale Darmont | à faire | — | décor d'horizon (ch. 6, DEC-066) |
+| 88 | Caverne de glace du sommet | à faire | — | secret du sommet (MàJ 4) |
+| 26 | Cabine photo en forme de télécabine | à faire | point photo `MET_Bld_PhotoSpot_A` | la cabine photo |
+| 93 | Point photo | faite | `MET_Bld_PhotoSpot_A` + `_Look2`, chambre photo `MET_Tree_PhotoTripod` | — |
+| 25 | Parking (borne, barrière, guérite) | à faire | — | MàJ 3 |
+| 116 | Plaque d'achat unique (DEC-079) | partielle | `MET_Pad_Small/Work/Spot` (style P5) | **version palier 3 sculptée, laiton, lanternes** pour toutes les plaques (U3) |
+| 50 | Plaques d'achat, empreintes | faite | P5 (empreintes intouchables, DEC-079) | remplacée par 116 pour la plaque |
+
+### Village (priorité du créateur, DEC-084 ; niveaux validés, DEC-087)
+
+| Planche | Objet | Statut | Ce qui existe | Ce qui manque |
+|---|---|---|---|---|
+| 43 | Kit modulaire de façade | faite | kit village n° 1 (86 FBX, §35) | — |
+| 77 | Place du village | partielle | café, kiosque, fontaine, lampadaire, sapin, boutique | chalets à boutiques supplémentaires (par le kit) |
+| 46, 107 | Boutique de souvenirs (3 paliers) | partielle | `MET_Village_Shop` + vitrine souvenirs | **présentoir extérieur des 3 paliers, tourniquet à cartes postales** → lot A **fait** (généré, non importé) |
+| 47, 106 | Kiosque à crêpes (3 paliers) | partielle | comptoir à crêpes `MET_Tree_CrepeStand` (palier 2-3) | kiosque complet, fanions de la station (DEC-050) |
+| 78 | Boulangerie du col | partielle | murs, vitrine, auvent rayé, banc, enseigne du kit n° 1 | **étagère de vitrine garnie de pains, enseigne potence ouvragée** → lot A **fait** (généré, non importé) |
+| 79 | Fromagerie des alpages | partielle | vitrine fromages `MET_Village_ShopVitrine_Cheese`, boîtes à fromage, tonneau | **étagère aux meules, rangée de cloches, étal devant la porte, enseigne à meule** → lot A **fait** (généré, non importé) |
+| 80 | Mairie du village | à faire | — | clocheton à horloge, balcon, perron, panneau d'affichage |
+| 81, 81_v2 | Maisons d'habitants | partielle | maisons A, B, C du kit (rondins, pierre, colombages) | boîte aux lettres, bûcher ouvert, variantes |
+| 82 | Pont de pierre et torrent gelé | à faire | — | pont, lanternes, glace |
+| 17 | Lampadaires (3 modèles) | partielle | `MET_Decor_Lamp_A`, `MET_Village_StreetLamp`, `MET_KitV_Lamp_Street` | reprise fidèle des 3 modèles de la planche |
+| 18 | Banc, poubelle, bac à fleurs | partielle | banc P1, poubelle P2, bancs du kit, bac à sapin | bac à fleurs de la planche |
+| 51 | Kit de chemins, clôtures, escaliers | partielle | clôtures, portillon, piliers, marches, escalier du kit n° 1 | dalles de chemin, bordures, escalier de pierre long |
+| 53 | Arche d'entrée de la station | partielle | `MET_Landmark_WelcomeArch_A`, `MET_Village_Gate` | piliers de pierre à lanternes fidèles à la planche |
+| 48 | Gare du village, petit train | faite | `MET_Village_Station_1/2/3`, train | — |
+| 55 | Kit de mobilier de chalet | à faire | — | **cheminée, poêle, fauteuil, canapé, tables, bibliothèque, buffet…** → lot B **fait** (généré, non importé ; le reste : lot C) |
+| 76 | Intérieur du grand chalet | à faire | — | **lustre en bois de cerf**, cheminée → lot B **fait** ; mezzanine à balustres découpés : lot C |
+| 134, 134_v2 | Kit d'éclairage jour / nuit | partielle | lanternes, guirlandes, braseros, lampadaires, lampadaire de piste | torche, projecteur de piste, bannière vierge de lampadaire |
+| 24, 127 | Décors de fête d'hiver / Noël | partielle | bonhomme de neige, grand sapin, guirlandes | arche lumineuse, cadeaux, couronnes (Kenney Holiday Kit : en réserve) |
+
+### Nature et décor
+
+| Planche | Objet | Statut | Ce qui existe | Ce qui manque |
+|---|---|---|---|---|
+| 19 | Sapins 3, 6, 10 m | faite | `MET_Tree_Fir_S/M/L`, sapins enneigés | — |
+| 135 | Forêt de sapins | partielle | sapins, souches, rochers | tronc couché, buissons enneigés |
+| 54 | Kit de rochers et falaises | partielle | 5 rochers, 2 falaises | reprise au style de la planche (« plus plat », texturé) |
+| 136, 137b, 131c, 131d | Panorama, cascade gelée, sommets, Vallée Blanche | hors modélisation (repères de carte) | silhouette du massif, sommets lointains | cascade gelée (décor de la MàJ 3) |
+
+### Histoire
+
+| Planche | Objet | Statut | Ce qui existe | Ce qui manque |
+|---|---|---|---|---|
+| 30 | Ruines de la station d'Émile | faite | `MET_Heritage_OldStation` | — |
+| 84 | Vieille cabine verte de 1960 | à faire | — | cabine n° 1 (vestiges) |
+| 85 | Objets de l'histoire | partielle | carnet `MET_Tree_EmileNotebook`, plans `MET_Tree_EmilePlans` | enveloppe à cachet, lettre, journal en cuir, carte et photo anciennes, lanterne en laiton (U4) |
+| 86 | Lueur bleue au sommet | à faire | — | balise de la Lueur (effet + support) |
+| 91 | 3 coffres (bois, fer, doré) | à faire | — | coffres (MàJ 1, U5) |
+| 89 | Storyboard | hors modélisation | — | — |
+
+### Personnages (hors modélisation sauf personnages de l'histoire)
+
+| Planche | Statut | Note |
+|---|---|---|
+| 44, 61, 117, 118, 119, 120, 121, 122, 123, 124b, 125b, 126b, 127b, 128b, 129b, 130b, 59, 60, 73 | hors modélisation | PNJ = avatars R15 habillés avec le catalogue Roblox (DEC-073, DEC-079) ; couvre-chefs P5 et figurants P9 déjà faits |
+| 56 Émile, 57 Marcel, 58 Léa, 62 Darmont, 63 inspecteur | partielle (56, 58, 63), faite (57), à faire (62) | personnages de l'histoire au look unique (PLAN_ULTRA point 8) ; Léa : écart connu (gilet rouge de la planche contre doudoune P9) |
+
+### Ambiances, interface (hors modélisation)
+124, 125, 126, 128, 129, 130, 131, 131b, 132 (v1 à v3), 92, 94, 101, 90, 90_v1 : scènes de référence pour l'éclairage, les événements, les pannes et l'interface. Les petits objets visibles dans ces scènes (pannes : canon bouché, lampe du guichet ; fêtes : stands, scène, feu de camp) sont repris dans les lots de la §2 quand leur système est spécifié.
+
+## 2. Ordre de priorité proposé
+
+Règles appliquées : DEC-084 (kits réutilisables, **priorité au village**), DEC-087 (niveaux du café, du restaurant et des 3 boutiques validés : leurs pièces de kit d'abord), PLAN_ULTRA §3 (avant le lancement : objets des 10 premières minutes, du front de neige et des pistes ; le reste après), DEC-083 (ressources gratuites d'abord).
+
+| Ordre | Lot | Planches | Pourquoi maintenant | Statut |
+|---|---|---|---|---|
+| 1 | **A. Kit étals et vitrines** (12 objets) | 104 (râtelier 3 paliers), 107 et 46 (présentoir 3 paliers, tourniquet), 79 (meules, cloches, étal, enseigne), 78 (pains, enseigne) | pièces manquantes de `VILLAGE_NIVEAUX` §5 (râtelier, étal, présentoir) pour les 3 boutiques niv. 2 (DEC-087) | **fait ce jour** : 12 objets, 10 391 triangles (200 à 1 772), FBX relus |
+| 2 | **B. Kit intérieurs du chalet** (12 objets) | 55, 76 | intérieurs visibles des niveaux 3 (poêle, cheminée, table du chef, banquettes) ; réutilisables pour le grand chalet, la cabane, les refuges | **fait ce jour** : 12 objets, 5 830 triangles (116 à 928), FBX relus |
+| 3 | C. Intérieurs, suite | 55 (lit, tables de nuit et lampes, armoire, skis, cadres, plante, peau de mouton, lanterne), 79 (cave d'affinage), 104 (établi de fartage), 76 (mezzanine à balustres découpés) | café niv. 3, sport niv. 3, fromages niv. 3 | à faire |
+| 4 | D. Kit des pistes | 115 (portique 3 paliers, poteaux rouges et cordons), 133 (arche de départ vierge, banderoles, projecteurs de piste de nuit), 134 (torche, projecteur) | étape U3 (pistes rouges et noires), DEC-078 | à faire |
+| 5 | E. Plaque d'achat unique | 116 | U3, toutes les plaques (DEC-079) | à faire |
+| 6 | F. Rue du village | 17 (3 lampadaires), 18 (bac à fleurs), 51 (dalles, bordures, escalier de pierre), 82 (pont), 81 (boîte aux lettres, bûcher) | agrandir le village (DEC-084) | à faire |
+| 7 | G. Bâtiments du village par le kit | 80 (mairie), 77 (chalets à boutiques), 81 (variantes de maisons) | assemblages du kit n° 1 + pièces nouvelles (clocheton, horloge vierge) | à faire |
+| 8 | H. Télésiège | 67, 27, 05, 06 | U3 : télésièges animés (sièges, pinces, poulies) | à faire |
+| 9 | I. Forêt | 135 (tronc couché, buissons enneigés), 54 (rochers au style plat) | pistes plus belles (U3) | à faire |
+| 10 | J. Objets de l'histoire | 85, 84, 52 (poulie), 86 | U4 (histoire plus présente) | à faire |
+| 11 | K. Coffres, podium | 91, 42 | U5 (MàJ 1 et 2) | à faire |
+| après le lancement | L et suivants | 02, 03, 72, 95 (véhicules), 23 (snowpark), 25 (parking), 26, 29, 113, 67b, 08, 07 (téléphérique, télécabine), 39, 41, 16, 83, 87, 88, 24, 127 (fêtes), 105, 106, 108, 110 (paliers des commerces) | MàJ 3 à 7 | à faire |
+
+## 3. Ressources gratuites (DEC-083)
+
+- **Déjà téléchargées** (licence CC0 notée dans `assets/thirdparty/LICENSES.md`) : textures Poly Haven (enduit, planches de toit), 5 scans Poly Haven (tonneau, 2 caisses, seau, boîtes à fromage), Kenney Holiday Kit et Furniture Kit. Les fichiers bruts ne sont pas versionnés (`.gitignore`) : **ils ne sont pas présents dans ce worktree** ; `tools/blender/fetch_thirdparty_cc0.py` les retélécharge (à lancer par le Studio Director, téléchargement déjà validé par DEC-085).
+- **Utilisées dans les lots A et B** : tonneau scanné `MET_Prop_Barrel_A` (réemploi conseillé à côté de l'étal, aucun nouveau maillage) ; textures Poly Haven déjà envoyées (`wood_plank_wall`, `rough_wood`, `rustic_stone_wall_02`) sur les pièces `_WoodDark`, `_WoodLight`, `_Stone`.
+- **Kenney Furniture Kit** : non utilisé pour le lot B. Raisons : formes très simples (cubes chanfreinés, peu de détails) qui ne suivent pas la planche 55 (fauteuil club à accoudoirs roulés, canapé à plaid écossais, bibliothèque garnie), fichiers bruts absents de ce worktree. Il reste une base possible pour des intérieurs lointains.
+- **Quaternius** : non disponible (parcours de paiement itch.io, `LICENSES.md`).
+- **Proposition pour les lots suivants** (rien n'est téléchargé ; à faire valider par le créateur, tailles et licences à vérifier sur la page le jour du téléchargement) : Poly Haven, catégorie *Models* (mobilier, lanternes, ustensiles) pour le lot C et le lot J (objets de l'histoire), licence CC0 ; Kenney Holiday Kit (déjà téléchargé) pour les décors de Noël (planche 127), après recoloration et allègement.

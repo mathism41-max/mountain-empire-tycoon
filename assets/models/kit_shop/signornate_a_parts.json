@@ -1,0 +1,37 @@
+{
+ "name": "MET_KitShop_SignOrnate_A",
+ "triangles": 902,
+ "parts": {
+  "MET_KitShop_SignOrnate_A_Anchor": 8,
+  "MET_KitShop_SignOrnate_A_CrestBread_Bread": 64,
+  "MET_KitShop_SignOrnate_A_CrestCheese_Cheese": 44,
+  "MET_KitShop_SignOrnate_A_Iron": 514,
+  "MET_KitShop_SignOrnate_A_Sign_WoodLight": 152,
+  "MET_KitShop_SignOrnate_A_Snow": 44,
+  "MET_KitShop_SignOrnate_A_Timber": 76
+ },
+ "size_studio": [
+  0.64,
+  4.05,
+  8.5
+ ],
+ "markers": {
+  "Sign": [
+   0.17,
+   1.15,
+   -2.05
+  ],
+  "Sign_B": [
+   -0.17,
+   1.15,
+   -2.05
+  ],
+  "Mount": [
+   0.0,
+   2.8,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

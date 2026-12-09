@@ -1,0 +1,37 @@
+{
+ "name": "MET_KitIn_Fireplace_Stone",
+ "triangles": 798,
+ "parts": {
+  "MET_KitIn_Fireplace_Stone_Anchor": 8,
+  "MET_KitIn_Fireplace_Stone_Bark": 312,
+  "MET_KitIn_Fireplace_Stone_Brass": 168,
+  "MET_KitIn_Fireplace_Stone_Cream": 40,
+  "MET_KitIn_Fireplace_Stone_Fire": 42,
+  "MET_KitIn_Fireplace_Stone_Iron": 84,
+  "MET_KitIn_Fireplace_Stone_Light": 16,
+  "MET_KitIn_Fireplace_Stone_Stone": 80,
+  "MET_KitIn_Fireplace_Stone_Timber": 12,
+  "MET_KitIn_Fireplace_Stone_WoodDark": 36
+ },
+ "size_studio": [
+  10.6,
+  12.0,
+  4.4
+ ],
+ "markers": {
+  "Fire": [
+   0.0,
+   1.2,
+   0.1
+  ],
+  "Hearth": [
+   0.0,
+   0.4,
+   -2.0
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

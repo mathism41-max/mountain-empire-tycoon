@@ -1,0 +1,37 @@
+{
+ "name": "MET_KitShop_CheeseShelf_A",
+ "triangles": 716,
+ "parts": {
+  "MET_KitShop_CheeseShelf_A_Anchor": 8,
+  "MET_KitShop_CheeseShelf_A_Cheese": 528,
+  "MET_KitShop_CheeseShelf_A_Light": 36,
+  "MET_KitShop_CheeseShelf_A_Paper": 12,
+  "MET_KitShop_CheeseShelf_A_Timber": 60,
+  "MET_KitShop_CheeseShelf_A_WoodDark": 12,
+  "MET_KitShop_CheeseShelf_A_WoodLight": 60
+ },
+ "size_studio": [
+  6.14,
+  6.7,
+  5.2
+ ],
+ "markers": {
+  "Shelf_1": [
+   0.0,
+   1.85,
+   1.8
+  ],
+  "Shelf_2": [
+   0.0,
+   3.45,
+   1.8
+  ],
+  "Shelf_3": [
+   0.0,
+   5.05,
+   1.8
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

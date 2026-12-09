@@ -1,0 +1,25 @@
+{
+ "name": "MET_KitIn_Armchair_Club",
+ "triangles": 380,
+ "parts": {
+  "MET_KitIn_Armchair_Club_Anchor": 8,
+  "MET_KitIn_Armchair_Club_LeatherTan": 292,
+  "MET_KitIn_Armchair_Club_WoodDark": 80
+ },
+ "size_studio": [
+  3.32,
+  3.35,
+  2.97
+ ],
+ "markers": {
+  "Seat": [
+   0.0,
+   1.8,
+   -0.3
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

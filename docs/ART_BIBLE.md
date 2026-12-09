@@ -1,6 +1,6 @@
 # Art Bible — Mountain Empire Tycoon
 
-Propriétaire : art-blender-artist (D5) · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 (§35 kit village n° 1, grille commune des kits, DEC-084 ; §15 interface « Carnet d'Émile », DEC-076 ; §32 palier 1 « blocs » en couleurs bois, DEC-077, références série 5 ; §28.3 file d'attente du portique, DEC-078) · Précédente : 2026-12-07 (§32 trois versions par objet, lot V1, DEC-056 ; §29 plaques d'achat, guidage et tenues, proposition ; §27.5 rendu lointain ; `RockFar` #4E596B validé, DEC-046) · Statut : **v0.3 — phase 3 : horizon, montagne, lumière et pistes** (v0.2 : charte du kit, direction artistique validée par le propriétaire, DEC-021 ; v0.1 : exigences tirées des planches). Les sections 20 à 28 complètent les sections 1 à 19 sans les remplacer. Les 15 idées du §26 sont toutes retenues (DEC-022) ; leur ordre de production est au §26 bis. Les valeurs de lumière et de terrain du §27 sont des **valeurs de départ, non testées en jeu**.
+Propriétaire : art-blender-artist (D5) · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 (§38 kit étals et vitrines, §39 kit intérieurs, DEC-088 ; §35 kit village n° 1, grille commune des kits, DEC-084 ; §15 interface « Carnet d'Émile », DEC-076 ; §32 palier 1 « blocs » en couleurs bois, DEC-077, références série 5 ; §28.3 file d'attente du portique, DEC-078) · Précédente : 2026-12-07 (§32 trois versions par objet, lot V1, DEC-056 ; §29 plaques d'achat, guidage et tenues, proposition ; §27.5 rendu lointain ; `RockFar` #4E596B validé, DEC-046) · Statut : **v0.3 — phase 3 : horizon, montagne, lumière et pistes** (v0.2 : charte du kit, direction artistique validée par le propriétaire, DEC-021 ; v0.1 : exigences tirées des planches). Les sections 20 à 28 complètent les sections 1 à 19 sans les remplacer. Les 15 idées du §26 sont toutes retenues (DEC-022) ; leur ordre de production est au §26 bis. Les valeurs de lumière et de terrain du §27 sont des **valeurs de départ, non testées en jeu**.
 
 > Les planches de `assets/references/moodboard-2026-12-06/` sont une **référence de direction artistique**, pas une spécification technique. On n'en reproduit aucune image : on en tire des règles, puis on crée des assets 3D originaux (Blender + Roblox Studio) optimisés pour Roblox. Aucune planche n'est intégrée dans le jeu.
 
@@ -569,3 +569,42 @@ Copies `*_1k_met.png` (8 bits, RVB, 1024 px) dans `assets/textures/polyhaven/<id
 | `Brass` | #B08D57 | Metal | filaments de dégivrage (reprise du lot 1) |
 | `Groom` | #F4F7FB | Snow | bandes damées (texture `groom_tracks`) |
 Convention des normales du projet : **OpenGL** (`nor_gl`), jamais DirectX.
+
+## 38. Kit étals et vitrines du village, lot A (DEC-084, DEC-087, DEC-088, 2026-12-09)
+Pièces manquantes de `docs/design/VILLAGE_NIVEAUX.md` §5 pour les 3 boutiques niv. 2, d'après les planches 104, 107, 46, 79 et 78. Script `tools/blender/model_kit_shop.py` (module commun `tools/blender/kit_sheet.py`), fiche `docs/reports/import-kit-shop-2026-12-09.md`, planches `assets/models/kit_shop/kit_shop_sheet.png` et `kit_shop_vitrines.png`. Statut : **généré, exporté, FBX relus** ; rien d'importé.
+
+| Objet `MET_KitShop_…` | Triangles | Rôle |
+|---|---|---|
+| `SkiRack_A` / `_Look2` / `_Look1` | 1 260 / 345 / 200 | râtelier à skis des 3 paliers (planche 104) |
+| `SouvenirRack_A` / `_Look2` / `_Look1` | 1 772 / 1 272 / 272 | présentoir de souvenirs des 3 paliers (planche 107) |
+| `PostcardSpinner_A` | 856 | tourniquet à cartes, tête tournante (groupe `Spin`) |
+| `CheeseShelf_A`, `BreadShelf_A` | 716, 1 280 | étagères de vitrine garnies (meules, pains) |
+| `CowBells_8` | 632 | 9 cloches de laiton, module de 8 |
+| `CheeseStall_A` | 884 | étal de meules et de bocaux, ardoise vierge |
+| `SignOrnate_A` | 902 | enseigne potence à volutes, emblème meule (défaut) ou pain |
+
+Règles propres au kit :
+- **Pose** : objets au sol, pivot au centre au sol, avant vers −Z Roblox. Étagères de vitrine **au même CFrame que le mur à vitrine** du kit n° 1 (§35) : leur niveau bas prolonge la tablette de `MET_KitV_Window_Shop`. Cloches et enseigne : plan de la face extérieure du mur.
+- **Enseignes et ardoises vierges** (DEC-050) : le texte vient d'un SurfaceGui posé par le jeu (repères `Sign`, `Sign_B`). L'emblème sculpté est un groupe à montrer ou cacher (`CrestCheese`, `CrestBread`).
+- **Palier 1** (`_Look1`) : uniquement les clés `Block*`, `White` et `BlockStone` (DEC-077) ; les couleurs vives des planches 104 et 107 ne sont reprises que pour les paliers 2 et 3.
+- **Objets souples** (oursons, bonnets, pains) : normales lissées par le script, aucune facette.
+- **Nouvelles clés** (table EXTRA de la finition) : `Cheese` #E0A23E, `Bread` #DDA35C, `BreadDark` #B8742F, `Brass` #B08D57 Metal, `KnitRed` #C8282E, `KnitBlue` #2F6FD6, `KnitYellow` #E0B33A, `KnitGreen` #2F8A6A (Fabric), `Plush` #9A6A3E, `PlushCream` #EDE3CF (Fabric), `CardSky` #6E9BDA, `Jam` #7E2430 et `Honey` #D9952B (Glass), `Chalk` #2E3833.
+
+## 39. Kit intérieurs du chalet et de l'auberge, lot B (DEC-084, DEC-087, DEC-088, 2026-12-09)
+Intérieurs de `VILLAGE_NIVEAUX` §5 (poêle en fonte, banquettes, grande cheminée de pierre, table du chef), d'après les planches 55 (salon) et 76 (salle d'auberge). Script `tools/blender/model_kit_interior.py`, fiche `docs/reports/import-kit-interior-2026-12-09.md`, planches `assets/models/kit_interior/kit_interior_sheet.png` et `kit_interior_salon.png`. Statut : **généré, exporté, FBX relus** ; rien d'importé.
+
+| Objet `MET_KitIn_…` | Triangles | Rôle |
+|---|---|---|
+| `Fireplace_Stone` | 798 | grande cheminée de pierre texturée, hotte jusqu'à 12 studs, feu en Neon |
+| `Stove_Iron` | 508 | poêle en fonte à porte vitrée, conduit de 10,25 studs |
+| `Armchair_Club`, `Sofa_Plaid` | 380, 652 | fauteuil club et canapé 3 places en cuir fauve, plaid rouge |
+| `CoffeeTable`, `Rug_8` | 184, 392 | table basse, tapis 8 × 5,6 à franges |
+| `Bookcase`, `Buffet` | 720, 552 | bibliothèque (dos de livres vierges), buffet bas |
+| `TableLong`, `BenchLong`, `Chair_Inn` | 356, 116, 244 | table du chef 10 × 3,5, banquette 4 places, chaise à barreaux |
+| `Chandelier_Antler` | 928 | lustre de 5 bois de cerf, 5 bougies, repère `Mount` au plafond |
+
+Règles propres au kit :
+- **Pose** : pivot au centre au sol, façade vers −Z Roblox ; les meubles adossés ont le dos à +Z Roblox. Lustre : pivot au bas, accroche au repère `Mount`.
+- **Feu et lumière** : braises et flammes en Neon (`Fire` #FF8A3A), bougies `Light` ; aucune PointLight dans les modèles (repère `Fire` pour le code).
+- **Pierre et bois** réutilisent les scans Poly Haven déjà envoyés (§37) : aucune nouvelle image.
+- **Nouvelles clés** : `LeatherTan` #8A4A2A (Leather), `Plaid` #A3322B, `PlaidDark` #3B4A3A, `Cushion` #E6DCC6, `RugRed` #7E2E28 (Fabric), `BookRed` #7B3328, `BookGreen` #3C6B4E, `BookNavy` #2E3B5C, `Bone` #D8CBB0, `Brass` #B08D57, `Fire` #FF8A3A (Neon).

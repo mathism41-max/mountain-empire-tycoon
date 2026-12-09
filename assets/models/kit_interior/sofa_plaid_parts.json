@@ -1,0 +1,38 @@
+{
+ "name": "MET_KitIn_Sofa_Plaid",
+ "triangles": 652,
+ "parts": {
+  "MET_KitIn_Sofa_Plaid_Anchor": 8,
+  "MET_KitIn_Sofa_Plaid_Cushion": 88,
+  "MET_KitIn_Sofa_Plaid_LeatherTan": 380,
+  "MET_KitIn_Sofa_Plaid_Plaid": 24,
+  "MET_KitIn_Sofa_Plaid_PlaidDark": 72,
+  "MET_KitIn_Sofa_Plaid_WoodDark": 80
+ },
+ "size_studio": [
+  7.42,
+  3.6,
+  3.0
+ ],
+ "markers": {
+  "Seat_1": [
+   -2.1,
+   1.8,
+   -0.3
+  ],
+  "Seat_2": [
+   0.0,
+   1.8,
+   -0.3
+  ],
+  "Seat_3": [
+   2.1,
+   1.8,
+   -0.3
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}
