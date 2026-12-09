@@ -239,3 +239,7 @@ Total : 8896 triangles. Y = hauteur ; Z = longueur (avant vers −Z).
 - Rien n'est importé ; pas de capture Studio en qualité haute et basse (à faire à l'import, DEC-025).
 - Chaînes à neige, traîneau de la motoneige (planche 02) et bagages détaillés : non faits (à demander si utiles).
 - Transparence du pare-brise de la motoneige (`Glass`, 0,45) posée par la finition ; gyrophares `Amber` en Neon (à animer par le code si besoin).
+
+## Résultat de l'import (Studio Director, 2026-12-09, « oui » du créateur à 11:27 UTC)
+
+Statut : **importé dans Studio** (MET_Sandbox, v370). Envois (tous « Approved ») : Snowmobile 123224757918721, TrackQuad 116633386783394, ShuttleVan 89312626786748, TowTruck 84610964595439, SnowPlow 97306595124495. `FinishImport` : tailles conformes (écart max 0,01 stud), MeshParts 7, 7, 10, 9, 10 comme prévu, rangement `ReplicatedStorage.MET_Assets.Vehicles`. Finition : 1 Part de collision par véhicule (2 pour le chasse-neige), 3 à 4 repères. Capture (façades vers −Z) : `docs/reports/import-vehicles-station-studio-2026-12-09.jpg`.

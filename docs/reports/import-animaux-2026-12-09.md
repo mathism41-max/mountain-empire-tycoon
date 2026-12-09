@@ -91,3 +91,30 @@ Collisions : **aucune** (décor traversable ; pas de dossier `Colliders`).
 - Rien d'importé, aucune capture Studio ; animations vérifiées seulement dans Blender (poses clés sur la planche `animals_poses.png`).
 - Pelage peint (image 512² par animal, bruit de poil et motifs) : pas de poils en géométrie, pas de carte de normales (budget PS5 ; TextureID seule).
 - Aucun son (à proposer : cris discrets, battements d'ailes, à la charge du son et de ui-ux).
+
+## Résultat de l'import (Studio Director, 2026-12-09, « oui » du créateur à 11:27 UTC)
+
+Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en v369 puis v370). Animations vérifiées en Édition (lecture par `Animator:StepAnimations`), pas encore en Play ni en jeu.
+
+Envois Open Cloud (compte du créateur, un envoi par fichier, tous « Approved » sauf le pelage du chamois, « Reviewing » à l'envoi puis affiché) :
+
+| Modèle | Model | Pelage (Image) | Idle | 2e animation | 3e animation |
+|---|---|---|---|---|---|
+| Chamois | 72977871536977 | 76173809128817 | 127750905565593 | Look 76112063239537 | Ears 81852150641964 |
+| Bouquetin | 83339043706312 | 133258700622196 | 79176901852319 | Look 107459231297733 | Ears 86509414885157 |
+| Renard | 103394910661120 | 126832106947699 | 129635190426312 | Look 101314594500999 | Tail 127164310714180 |
+| Marmotte | 140543942743731 | 92872035367494 | 117020891415924 | Look 103370754798631 | Tail 129329559354873 |
+| Oiseaux | 91323981267872 | 79955027106429 | 120628303314350 | Peck 90421368739211 | Flutter 106730411732160 |
+| Chouette | 131869899892991 | 125775185758494 | 129241046578110 | Look 107478730806386 | Blink 77326919330768 |
+
+Total : 6 modèles, 6 images, 18 animations. Rangement : `ReplicatedStorage.MET_Assets.Animals.<Modèle>`, avec un dossier `Animations` (objets `Animation` nommés Idle, Look, Ears, Tail, Peck, Flutter, Blink) et `AnimationController.Animator`.
+
+Constats et corrections :
+- **Les animations FBX s'envoient directement par Open Cloud** (`assetType "Animation"`, fichier `.fbx`) : pas besoin de l'éditeur d'animation. Les 18 se chargent (KeyframeSequence en boucle, os appariés par nom) et font bouger 5 à 15 os chacune.
+- Échelle : arrivée à 1 m = 1 stud ; `ScaleTo(1/0,28)` donne exactement les tailles de la fiche (écart < 0,01 stud) pour les 6.
+- **Pas de demi-tour pour les modèles animés** : contrairement aux bâtiments, la tête arrive déjà côté −Z ; le demi-tour de `FinishImport` les retournait (corrigé, contrôle visuel : les 6 regardent vers −Z).
+- **Renard** (sans socle) : le 3D Importer met les os directement sous la MeshPart, sans `RootPart` ; tourner le modèle autour de son pivot d'origine le renversait. Corrigé en le réinsérant (sans nouvel envoi), translation seule, puis demi-tour autour de la verticale ; pivot posé à partir de la tête.
+- `FinishImport` n'est pas utilisé pour les animaux (la `RootPart` de 7 studs du squelette fausse la mesure) : finition faite à la main (palette, ancrage, sans collision, TextureID, repères).
+- Captures : `docs/reports/import-animaux-studio-2026-12-09.jpg` (tête du chamois et de la chouette tournées, oiseau du milieu en envol).
+
+Reste à faire : le code qui joue `Idle` en boucle et les autres au hasard à moins de 80 studs (Lead), et le contrôle en Play.

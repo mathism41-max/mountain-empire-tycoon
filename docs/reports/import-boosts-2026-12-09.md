@@ -100,3 +100,7 @@ Collisions : dossier `Colliders`, 0 Parts invisibles () ; aucune MeshPart ne col
 - Rien n'est importé ; pas de capture Studio en qualité haute et basse (à faire à l'import, DEC-025).
 - 1 image à envoyer (`MET_Boost_Banknote.png`, type Image), puis ColorMap de `MET_Boost_CashStack_BillFace` (SurfaceAppearance) : la finition générée ne connaît pas encore l'ID.
 - Transparence du verre (0,6) posée par la finition ; Neon `GoldLight` à vérifier en qualité basse (reste lisible sans le flou lumineux).
+
+## Résultat de l'import (Studio Director, 2026-12-09, « oui » du créateur à 11:27 UTC)
+
+Statut : **importé dans Studio** (MET_Sandbox, v370). Envois : `MET_Boost_Hourglass` 82189438590555, `MET_Boost_CashStack` 123274429834485, image `MET_Boost_Banknote` 88373105594571 (tous « Approved »). `FinishImport` : tailles exactes (1,84 × 2,65 × 1,84 et 2,30 × 0,42 × 1,13), 5 et 4 MeshParts. Nouveau dossier `ReplicatedStorage.MET_Assets.Boosts`. Finition : `[MET] MET_Boost_Hourglass : … 2 repères` ; `[MET] MET_Boost_CashStack : … 1 repères` ; `ColorMap` du billet posée sur `MET_Boost_CashStack_BillFace`. Capture : `docs/reports/import-boosts-studio-2026-12-09.jpg`.
