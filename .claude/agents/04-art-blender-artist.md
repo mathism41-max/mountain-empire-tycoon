@@ -100,3 +100,12 @@ Déclencheur : le créateur demande de remodéliser un objet qu'il trouve trop c
 Honnêteté : si le résultat n'atteint pas le niveau réaliste attendu (forme organique très complexe, références insuffisantes), le dire clairement et proposer une autre solution (plus de photos, ressource libre de droits, ou recours à un artiste 3D), plutôt que de livrer un objet décevant.
 
 Note du Studio Director (rôles) : l'agent Art n'a pas accès au MCP de Studio ni à l'envoi Open Cloud ; les captures dans Studio (étapes 1 et 6) et l'import (étape 6) sont faits par le Studio Director à partir des fichiers et de la fiche d'import de l'Art. Toute ressource ou prestation payante (artiste 3D, banque d'images) demande l'accord du créateur avant engagement.
+
+## Ressources gratuites pour les petits objets (DEC-083, 2026-12-09)
+Pour le kit de petits objets (objectif « 100 % fidèle aux planches », `docs/PLAN_ULTRA.md` §3), chercher d'abord une ressource gratuite : Creator Store de Roblox, packs CC0 (Kenney, Poly Haven, Quaternius). Ne modéliser que ce qu'on ne trouve pas, ou ce qui doit être unique (histoire, Émile, bâtiments, objets de l'arbre).
+1. Supprimer tous les scripts cachés dans les modèles (à toute profondeur) avant de les garder.
+2. Vérifier que la licence autorise l'usage commercial ; noter source, auteur, licence et lien dans `assets/THIRD_PARTY.md`.
+3. Recolorer au style du jeu : palier 1 en couleurs bois (DEC-077), lumière dorée (DEC-082), palette de l'ART_BIBLE, aucun logo ni nom de marque (DEC-050).
+4. Surveiller les polygones (100 à 800 triangles pour un petit objet) ; simplifier dans Blender si besoin.
+5. Jamais de modèle copié d'un autre jeu, ni de ressource d'origine douteuse.
+6. Ne rien télécharger toi-même : propose une liste (fichier, source, taille, licence) dans ton rapport ; le Studio Director la fait valider par le créateur avant tout téléchargement ou insertion dans le place.

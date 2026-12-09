@@ -537,3 +537,6 @@ Le créateur remplace la pièce au sapin du style Carnet (DEC-076) par un **bill
 
 ## DEC-082 — Éclairage du cycle jour/nuit (2026-12-09, créateur)
 Journée : lumière chaude et dorée de l'ART_BIBLE. Soir : lumière orangée de coucher de soleil. Nuit : lumière bleutée, avec des lanternes et des fenêtres ambre. Références : planches 132 (v1 à v3) dans `assets/references/objets/`. Le ciel rose-violet des planches n'est pas repris.
+
+## DEC-083 — Petits objets : ressources gratuites d'abord (2026-12-09, créateur)
+Pour le kit de petits objets (objectif « 100 % fidèle aux planches », PLAN_ULTRA §3), on part de ressources gratuites : Creator Store de Roblox et packs CC0 (Kenney, Poly Haven, Quaternius). On ne modélise que ce qu'on ne trouve pas ou ce qui doit être unique. Règles : supprimer les scripts cachés, vérifier que la licence autorise l'usage commercial (`assets/THIRD_PARTY.md`), recolorer au style du jeu (palier 1 bois, lumière dorée, sans marque), surveiller les polygones pour la PS5. Jamais rien de copié d'un autre jeu. Chaque série de téléchargements est validée par le créateur.

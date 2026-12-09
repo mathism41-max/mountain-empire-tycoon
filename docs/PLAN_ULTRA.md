@@ -204,6 +204,17 @@ Pour la version à 100 %, presque tous les petits objets et petits détails des 
   5. **Lumières** : la plupart en matière Neon, sans vraie lumière ; les vraies lumières restent sous le quota.
 - Risque assumé : si la mesure PS5 est mauvaise, certains détails n'apparaissent qu'en qualité graphique haute, et les plus petits restent dans les cinématiques seulement.
 
+**Ressources gratuites d'abord (DEC-083, Mathis, 2026-12-09)** : pour le kit de petits objets, on part de ressources gratuites et on ne modélise nous-mêmes que ce qu'on ne trouve pas, ou ce qui doit être unique (personnages de l'histoire, objets d'Émile, bâtiments, objets de l'arbre).
+- Sources : Creator Store de Roblox (modèles gratuits), packs CC0 (Kenney, Poly Haven, Quaternius).
+- Règles :
+  1. **Supprimer tous les scripts** cachés dans les modèles (Script, LocalScript, ModuleScript, à toute profondeur) avant de les garder.
+  2. **Vérifier la licence** : usage commercial autorisé (CC0 ou équivalent), noté pour chaque objet dans `assets/THIRD_PARTY.md` (source, auteur, licence, lien).
+  3. **Recolorer au style du jeu** : palier 1 en couleurs bois (DEC-077), lumière dorée (DEC-082), palette de l'ART_BIBLE ; aucun logo ni nom de marque (DEC-050).
+  4. **Surveiller les polygones** pour la PS5 : mêmes budgets que nos modèles (100 à 800 triangles pour un petit objet), sinon simplifier dans Blender.
+  5. Jamais de modèle copié d'un autre jeu, ni de ressource dont l'origine est douteuse.
+- Accords : chaque série de téléchargements est listée (fichier, source, taille) et validée par Mathis. L'insertion dans le place passe par MET_Sandbox avec son accord, comme pour nos imports.
+- Effet sur l'estimation : si ≈ la moitié des objets vient de packs gratuits, l'Art passe de 45-60 h à ≈ 30-40 h (recoloration, nettoyage et allègement restent à faire).
+
 ---
 
 ## 4. Estimation globale
