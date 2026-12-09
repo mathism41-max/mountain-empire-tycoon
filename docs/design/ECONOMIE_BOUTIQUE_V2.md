@@ -1,8 +1,10 @@
 # Économie de la boutique V2 : coffres, éclats, boutique du jour, album, quêtes, visiteurs légendaires, courses, skis
 
-Propriétaire : game-economy-designer · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-09 (**v3 : catalogue de 96 objets de coffre, DEC-096, et échelle de prestige, DEC-097, §16** ; v2 : 7 raretés de DEC-091 ; §15 : prix par palier de la courbe B, DEC-093) · Statut : **simulée** (`tools/validation/economy_shop_v2_sim.py`, 57/57 contrôles) ; valeurs recopiées dans `Config/EconomyShop.luau` (contrôle K1 : recopie exacte). Drapeaux éteints, rien n'est branché.
+Propriétaire : game-economy-designer · Relecteur : lead-luau-developer · Dernière mise à jour : 2026-12-09 (**v4 proposée, §16.5 : hautes raretés = objets perso, décors spectaculaires et objets à utiliser, à valider par le créateur** ; v3 : catalogue de 96 objets de coffre, DEC-096, et échelle de prestige, DEC-097, §16** ; v2 : 7 raretés de DEC-091 ; §15 : prix par palier de la courbe B, DEC-093) · Statut : **simulée** (`tools/validation/economy_shop_v2_sim.py`, 57/57 contrôles) ; valeurs recopiées dans `Config/EconomyShop.luau` (contrôle K1 : recopie exacte). Drapeaux éteints, rien n'est branché.
 
 Remplace le document `ECONOMIE_BOUTIQUE_V2.md` que Gemini n'a pas livré (lot G0 de `docs/gemini/PLAN_INTEGRATION_V2.md`). Cadre : **DEC-089** (coffres en argent du jeu, jamais en Robux pour l'instant ; chances affichées ; doublons → éclats → objet choisi ; skis avant les courses), **DEC-090** (quêtes du jour sans argent, ×2 à pied gardé), **DEC-091** (7 raretés : Commun, Rare, Épique, Légendaire, Mythique, Divine, Limited ; Limited = objets d'événements seulement, sans compte à rebours ; coffre le plus cher = « coffre de l'aurore »), D11 (aucun bonus ni multiplicateur vendu, primes minoritaires, plafond 35 %), DEC-009 (cosmétique seulement), **DEC-087** (une variante garde exactement la beauté de l'objet gratuit), DEC-043 (rythme constant), DEC-065 (sauvegarde 24 Ko), Audit « Boutique et fidélisation » (règles des coffres). Sources narratives : `docs/narrative/QUETES_V2.md`, `docs/narrative/CLIENTS_VIP_V2.md`.
+
+**v4 (proposition, choix du créateur du 2026-12-09) en une ligne** : plus aucun mobilier de rue en Légendaire, Mythique, Divine ou Limited ; à la place, objets portés, décors spectaculaires (statue, montgolfière, aurore) et une 7e catégorie « Objets à utiliser » (lance-boules de neige d'Épique à Divine, cor des Alpes) ; mêmes nombres par rareté (96 + 4), donc chances, pitié, vitrine et Config inchangées ; 6 Légendaires déjà modélisés restent, 6 deviennent des achats de la station (§16.5).
 
 **v3 (DEC-096, DEC-097) en une ligne** : **96 objets de coffre** (16 par catégorie : Commun 30, Rare 24, Épique 18, Légendaire 12, Mythique 8, Divine 4) + 4 Limited ; chances par rareté, pitié, éclats et prix **inchangés** ; le cadeau du jour 7 donne un **coffre de l'aurore** (avant : sommet) ; offre Mythique le **mercredi et le dimanche** (avant : dimanche) ; collection complète ≈ 1,7 fois plus longue ; liste des 42 objets à ajouter pour l'Art au §16.
 
@@ -482,6 +484,7 @@ Points 1 à 3 de la v1 : **tranchés** (DEC-090 : quêtes du jour sans argent, �
 1. **Limited** : 2 objets par événement (Noël, carnaval), gagnés en jouant (45 et 150 minutes de revenu pendant 14 jours au moins), jamais réédités, sans page d'album ; la date de fin peut être écrite une fois dans le journal, sans décompte. **Recommandation : oui.**
 2. **Commun à 500 €** (fusion de Basique 300 € et Commun 800 €), 54 objets de coffre (9 par catégorie). **Recommandation : oui.** (v3 : 96 objets, DEC-096.)
 4. **v3 (DEC-096)**, à faire valider par le Studio Director : cadeau du jour 7 = **coffre de l'aurore** (au lieu du sommet) pour que le joueur qui n'achète rien finisse toujours la collection en un an (médiane) ; offre Mythique **2 jours par semaine** pour tenir la règle des 28 jours. **Recommandation : oui** pour les deux ; aucun des deux ne touche D11 (aucun argent).
+5. **v4 (§16.5), à valider par le créateur** : nouvelle liste des hautes raretés (objets perso, décors spectaculaires, objets à utiliser), 7e catégorie « Objets à utiliser » (13e page d'album), réglage « Les boules de neige peuvent me toucher » par défaut « Amis seulement », 6 Légendaires modélisés déplacés vers les achats de la station. **Recommandation : oui.**
 3. **Refonte de l'économie à l'étude** (multiplicateur global, boosts) : les prix de ce document sont en minutes de revenu, donc un multiplicateur global se reporte en relançant la simulation. Les boosts payants n'y sont pas simulés (D11 en vigueur).
 
 ## 15. Courbe B (DEC-093, étape 2) : prix par palier de renommée
@@ -611,3 +614,162 @@ Le 4e Divin va aux **effets** (un feu d'artifice de la Fête se voit de toute la
 - **Habillages nouveaux** : 9 Épiques. **Modèles vraiment nouveaux** : 6 Légendaires, 4 Mythiques, 1 Divin (effet).
 - Ordre conseillé : d'abord les Communs et les Rares (ils sortent le plus souvent des coffres), puis un objet Légendaire et un Mythique par catégorie pour la planche comparative de DEC-097.
 - Les doutes de prestige sont à trancher **par l'Art** sur la planche comparative par catégorie : un objet sous le palier de sa rareté est refait ou changé de rareté. **Changer de rareté change la répartition** : me le signaler pour relancer la simulation (les contrôles A et B dépendent du nombre d'objets par rareté, pas des objets eux-mêmes).
+
+### 16.5 v4 (proposition, à valider par le créateur) : hautes raretés = objets perso + décors spectaculaires + objets à utiliser
+
+**Statut : proposition, à valider par le créateur.** Rien n'est figé ; les identifiants restent des noms de travail (≤ 16 caractères, `IsCatalogId`). Remplace, **pour les seules raretés Légendaire, Mythique, Divine et Limited**, les lignes correspondantes de §16.2, §16.3, du catalogue de l'Art (`docs/reports/art-catalogue-cosmetiques-2026-12-09.md` §3 et §4) et de §2.9 ; Commun, Rare et Épique ne changent pas (sauf `CoatPisteur`, ci-dessous).
+
+**Choix du créateur (2026-12-09, carte de décision)** : hautes raretés = « objets perso + décors spectaculaires ». Ce qu'on porte (tenue, skis, traînée, effet), ce qu'on utilise, et quelques pièces de décor uniques qu'on a envie de montrer (statue, aurore, montgolfière). **Plus aucun mobilier de rue banal ou utilitaire** (lampadaire, lanterne de rue, enseigne, façade, banc, poubelle, barrière, drapeau) en Légendaire, Mythique, Divine ou Limited. Ajout du créateur relayé le même jour : un **lance-boules de neige** à partir d'Épique, une capacité de plus à chaque rareté, habillé à la couleur de sa rareté ; « 1 ou 2 autres objets à utiliser du même esprit » si c'est pertinent.
+
+#### 16.5.1 Ce qui ne change pas (aucune valeur de Config touchée)
+- **Mêmes nombres par rareté** : Commun 30, Rare 24, Épique 18, Légendaire 12, Mythique 8, Divine 4 (**96 objets de coffre**), Limited 4. `Config/EconomyShop.ItemsPerRarity` reste juste ; chances par objet, pitié, éclats, vitrine (Mythique toujours à 28 jours), collection en un an : **inchangés**, car les contrôles A et B ne dépendent que du nombre d'objets par rareté (§16.4).
+- **Sauvegarde** : toujours 100 objets en bits. Seuls ajouts possibles, si la proposition est validée : 1 bit d'album (13e page), l'objet à utiliser équipé (≈ 20 octets) et le réglage « peut être visé » (≈ 10 octets) : **≈ +30 octets**, pire cas ≈ 22 257 / 24 576 (DEC-065), à mesurer par `RunAll`.
+- **D11 et DEC-009** : tout est cosmétique. Aucun objet ne change l'argent, les clients, la beauté ou la vitesse (des skis de coffre vont à la vitesse des skis offerts). Les « capacités » du lance-boules sont des **effets visuels et sonores sans conséquence** (§16.5.6).
+- **DEC-087** : chaque objet est une apparence d'un objet gratuit ; un décor garde **l'emprise** et la beauté de sa base. **DEC-050** : aucune marque, aucun texte modélisé. Aucune activité absente du lancement (ni snowboard, ni parapente, ni pêche, ni luge à conduire). Rien n'est copié d'un autre jeu.
+- **Signature de rareté** (DEC-097 points 5, 6 et 8 ; Art Bible §55.2, §55.3, §55.6) : Légendaire = **or + scintillement doré `Glint` + mouvement doux**, réagit à l'approche ou à l'usage (I ≥ 1) ; Mythique = **forme unique + liseré rouge braise + braises** (20 au plus) + crépitement, I ≥ 1 ; Divine = **pièce `_Aurora` arc-en-ciel doré animée + étincelles multicolores** + carillon, I = 2 ; Limited = **noir caméléon irisé + étoile de cristal**, I ≥ 1. Alignement de §16.1 demandé par DEC-097 point 8 : la ligne « aucune particule permanente pour un objet posé » de §16.1 ne vaut plus que pour Commun, Rare et Épique. **Objets portés** : leurs émetteurs comptent dans le plafond de §55.3 (6 objets scintillants au plus dans la vue, les objets du joueur lui-même en priorité ; à régler par le Lead et l'Art).
+
+#### 16.5.2 Nouvelle répartition (7 catégories)
+
+Les façades et les enseignes gardent leurs 12 objets Commun, Rare et Épique et n'ont plus de haute rareté. Une 7e catégorie, **`Gadget` (« Objets à utiliser »)**, reçoit le lance-boules et le cor des Alpes. `CoatPisteur` (Épique, vêtement jamais produit faute du gabarit officiel de Roblox) sort du catalogue pour libérer la place de l'Épique du lance-boules.
+
+| Catégorie | Commun | Rare | Épique | Légendaire | Mythique | Divine | Total | Limited |
+|---|---|---|---|---|---|---|---|---|
+| `Decor` (décors spectaculaires) | 5 | 4 | 3 | 3 | 2 | 1 | 18 | 1 |
+| `Facade` | 5 | 4 | 3 | 0 | 0 | 0 | 12 | 0 |
+| `Outfit` (tenues) | 5 | 4 | 2 (−1) | 2 | 2 | 1 | 16 | 1 |
+| `Skis` | 5 | 4 | 3 | 3 | 1 | 1 | 17 | 0 |
+| `Effect` (traînées et feux) | 5 | 4 | 3 | 2 | 2 | 0 | 16 | 1 |
+| `Sign` | 5 | 4 | 3 | 0 | 0 | 0 | 12 | 0 |
+| `Gadget` (objets à utiliser, **nouvelle**) | 0 | 0 | 1 | 2 | 1 | 1 | 5 | 1 |
+| **Total** | **30** | **24** | **18** | **12** | **8** | **4** | **96** | **4** |
+
+- **Album** : une 13e page « Objets à utiliser » (5 objets, 1 coffre du sommet), ajoutée **à la fin** de la liste (l'ordre des bits ne bouge pas ; `Config/EconomyShop` accepte jusqu'à 30 pages). Les pages de catégorie ne font plus toutes 16 objets (12 à 18) : sans effet sur les chances. **À simuler à l'intégration** (`ALBUM_CATEGORIES` = 7 dans `economy_shop_v2_sim.py`, contrôle K1 sur la page ajoutée), avec le type `CatalogCategory` élargi par le Lead.
+- **Nouvelles bases gratuites** (DEC-087 : pas d'objet de coffre sans équivalent gratuit), à créer par le Lead, prix et beauté à simuler par l'économie avant le code : `SnowSculpture` « Sculpture de neige » (décor gratuit, famille de beauté `Landmark`, **emprise 14 × 14 studs** comme le grand sapin, hauteur de repli 36 studs) ; `Snowball` « Boule de neige » (lancer à la main, action gratuite) ; `HandBell` « Cloche à main » (on la fait sonner, les visiteurs proches tournent la tête).
+
+#### 16.5.3 Légendaire (12) : or, scintillement doré, mouvement doux
+
+| Catégorie | Nom affiché | id | Ce qui le rend désirable et montre sa rareté | Base · emprise | Production |
+|---|---|---|---|---|---|
+| Décor | Sapin à l'étoile d'or | `FirGoldStar` | le plus grand sapin de la station (31 studs), étoile d'or qui tourne et accélère quand on approche, boules d'or, scintillement | `FirLarge` · 14 × 14 | **modélisé** (gardé) |
+| Décor | Roi des neiges | `SnowmanKing` | bonhomme de neige couronné d'or, cape de velours, sceptre de glace qu'il lève quand on passe : drôle et unique | `Snowman` · 5,5 × 3 | à modéliser (était Mythique) |
+| Décor | Statue d'or du chamois | `StatueChamois` | chamois de bronze doré sur un rocher, 4 lanternes de laiton dont les flammes vacillent ; le « monument » de la station | `SnowSculpture` · 14 × 14 | à modéliser |
+| Tenue | Manteau de guide 1960 | `CoatLoden` | bâton de guide à lanterne qui s'allume la nuit et à l'arrêt, écussons d'or ; le manteau suit quand le gabarit existera | `PlayerOutfit` | **modélisé** (bâton, gardé) |
+| Tenue | Chapeau tyrolien à l'edelweiss d'or | `HatTyrol` | feutre loden, plume de faisan, edelweiss d'or qui scintille à chaque saut | `PlayerOutfit` | **modélisé** (gardé) |
+| Skis | Skis à la feuille d'or | `SkisGoldLeaf` | spatules gainées d'or, gravure dorée, fine traînée d'or au-dessus d'une vitesse | `PlayerSkis` | **modélisé** (gardé) |
+| Skis | Skis ivoire et or | `SkisIvoryGold` | dessus ivoire, médaillons d'or, même traînée d'or | `PlayerSkis` | **modélisé** (gardé) |
+| Skis | Skis au loup d'argent | `SkisSilverWolf` | spatule sculptée en tête de loup, incrustations d'argent, fixations ciselées d'or ; les yeux du loup brillent en descente | `PlayerSkis` | à modéliser |
+| Effet | Feu d'artifice doré | `FireGolden` | pluie d'or en saule au-dessus de la station quand le joueur lance la Fête : tout le monde le voit | `PartyFire` | **modélisé** (image, gardé) |
+| Effet | Traîne de comète dorée | `TrailGoldComet` | ruban d'or derrière les skis qui retombe en paillettes dans les virages | `SkiTrail` | à faire (image + Trail) |
+| Objet à utiliser | Lance-boules doré | `LauncherGold` | **rafale de 3** boules à traînée dorée, laiton et bois verni, scintillement (§16.5.6) | `Snowball` | à modéliser |
+| Objet à utiliser | Cor des Alpes doré | `HornGold` | on en joue (3 notes) : **l'écho revient de la montagne** une seconde après et les visiteurs proches applaudissent ; bagues d'or, pavillon peint | `HandBell` | à modéliser |
+
+#### 16.5.4 Mythique (8) : forme unique, liseré et braises rouges
+
+| Catégorie | Nom affiché | id | Ce qui le rend désirable et montre sa rareté | Base · emprise |
+|---|---|---|---|---|
+| Décor | Montgolfière captive | `Montgolfiere` | ballon rouge et crème amarré au sol (36 studs) qui monte et descend doucement ; le brûleur **rugit et crache des braises** quand on approche | `SnowSculpture` · 14 × 14 (rien ne dépasse l'emprise) |
+| Décor | Cerf de glace au cœur de braise | `StatueIceStag` | grand cerf de glace taillée aux bois de cristal, **cœur rouge qui bat** et braises qui montent, crépitement | `SnowSculpture` · 14 × 14 |
+| Tenue | Couronne de cristal de roche | `CrownRockCrystal` | cristaux taillés sur cercle d'argent, rubis central qui pulse, braises fines au saut | `PlayerOutfit` |
+| Tenue | Écharpe de braise | `ScarfEmber` | laine rouge sombre dont les franges rougeoient ; braises au vent quand on court ou qu'on skie | `PlayerOutfit` |
+| Skis | Skis braise | `SkisEmber` | laque rouge brillant à veines de braise, liseré lumineux sous la semelle, gerbe de braises dans les virages serrés | `PlayerSkis` |
+| Effet | Sillage de braises | `TrailEmber` | traînée de braises rouges qui crépitent puis s'éteignent dans la neige | `SkiTrail` |
+| Effet | Feu des braises | `FireEmberRain` | feu de la Fête en pluie de braises rouges et or qui crépite en retombant | `PartyFire` |
+| Objet à utiliser | Lance-boules de braise | `LauncherEmber` | rafale de 3, **étincelles et braises à l'impact**, crépitement (§16.5.6) | `Snowball` |
+
+#### 16.5.5 Divine (4) : aurore animée, étincelles multicolores
+
+| Catégorie | Nom affiché | id | Ce qui le rend désirable et montre sa rareté | Base · emprise |
+|---|---|---|---|---|
+| Décor | Flèche de l'aurore | `AuroraSpire` | flèche de cristal de glace d'où **se déroule une petite aurore** (pièce `_Aurora` arc-en-ciel doré) ; elle s'intensifie et sonne un carillon quand un joueur s'approche ; la nuit, elle se voit de toute la vallée | `SnowSculpture` · 14 × 14 |
+| Tenue | Cape de l'aurore | `CapeAurora` | cape rigide de velours nuit à liseré `_Aurora` animé ; étincelles multicolores quand on court ou qu'on saute | `PlayerOutfit` |
+| Skis | Skis de l'aurore | `SkisAurora` | liseré `_Aurora` animé ; au-dessus d'une vitesse, **un ruban d'aurore** se déroule derrière les skis (reprend l'idée de l'ancien `TrailAurora`) | `PlayerSkis` |
+| Objet à utiliser | Lance-boules de l'aurore | `LauncherAurora` | rafale de 3 **boules d'aurore qui tracent un arc lumineux** arc-en-ciel doré (1 s), impact en étincelles multicolores, carillon (§16.5.6) | `Snowball` |
+
+#### 16.5.6 Le lance-boules de neige et les objets à utiliser (spécification)
+
+**Piliers** : activités directes, social (jamais obligatoire, D1). **Objectif joueur** : un objet qu'on a plaisir à utiliser et à montrer, qui gagne une capacité visible à chaque rareté. **Déblocage** : la boule à la main (gratuite) avec les skis du joueur (fin du chapitre 2, ≈ 25 min) ; les lance-boules et le cor par les coffres, la vitrine et l'atelier comme les autres objets (à partir de 40 min).
+
+| Version | id | Habillage (couleur de la rareté) | Tir | Impact |
+|---|---|---|---|---|
+| Main (gratuit) | `Snowball` | moufle | 1 boule, portée 40 studs | petite gerbe de neige |
+| Épique | `LauncherPine` « Lance-boules en pin » | bois de pin, ressort et volutes de fer forgé, pierre violette | 1 boule plus tendue, portée 70 studs | gerbe plus grosse, « poc » de bois |
+| Légendaire | `LauncherGold` | laiton doré, scintillement | **rafale de 3**, traînée dorée | gerbe + paillettes d'or |
+| Mythique | `LauncherEmber` | laque rouge brillant, liseré rouge | rafale de 3, traînée de braises | **étincelles et braises**, crépitement |
+| Divine | `LauncherAurora` | cristal et or, pièce `_Aurora` | rafale de 3, **arc lumineux** arc-en-ciel doré | étincelles multicolores, carillon |
+| Limited (Noël) | `LtdNoelLauncher` « Lance-boules de la nuit de Noël » | fer noirci irisé, étoile de cristal | rafale de 3, boules-flocons de cristal | pluie de petites étoiles, grelots |
+
+Règles :
+- **Aucune conséquence pour la cible** : ni dégât, ni recul, ni ralentissement, ni chute, ni perte d'argent ou d'objet, ni écran masqué. Seul effet : une petite gerbe de neige sur l'avatar, visible de tous, et un son.
+- **Ne pas être visé** : réglage dans les Paramètres « Les boules de neige peuvent me toucher » : Tout le monde / Amis seulement / Personne, **par défaut « Amis seulement »** (à confirmer par ui-ux). Une boule qui ne peut pas toucher un joueur le traverse.
+- **Zones sans boules** (le lancer y est grisé) : intérieurs et comptoirs, files des remontées, mode construction, cinématiques et dialogues, **course en cours** (du départ à l'arrivée, pour tous les joueurs : courses équitables), personnages de l'histoire (Émile, Marcel, Léa : la boule fond avant de les toucher).
+- **Seul aussi, c'est amusant** (D1) : les grands sapins lâchent la neige de leurs branches, le chapeau des bonshommes de neige saute puis revient, les visiteurs touchés se secouent en riant (au plus une réaction par visiteur toutes les 10 s, **aucun effet sur leur satisfaction** ni sur la recette). Rien n'est sauvegardé.
+- **Cadence fixée par le serveur** : main 1 boule par seconde ; lanceurs 1 tir (ou 1 rafale) toutes les 1,5 s ; au plus 40 boules par minute et 6 boules en vol par joueur, 60 par serveur ; au-delà, refus silencieux. Le client envoie une intention (origine, direction), jamais un joueur touché : le serveur vérifie la cadence, l'origine (près du joueur) et la zone, et décide des touches.
+- **Règles Roblox** : un jouet de neige, pas une arme (forme de jouet en bois et laiton, aucun canon, aucun viseur, aucun mot comme « fusil » ou « tuer »), aucun gain, aucun classement de touches.
+- **Cor des Alpes** (`HornGold`, base `HandBell`) : on en joue une fois toutes les 5 s au plus ; 3 notes, **écho de la montagne** une seconde après, applaudissements des visiteurs à moins de 20 studs (3 au plus, aucun effet de jeu). Désactivé dans les mêmes zones (le son des cinématiques et des dialogues reste prioritaire).
+- **Idée en réserve, non comptée** : une torche de la descente aux flambeaux (tradition alpine) comme futur objet Limited ou de saison.
+
+Critères d'acceptation (testables) :
+- [ ] Un joueur touché par chaque version (main à Divine et Limited) ne perd ni argent, ni objet, ni vitesse, ni position ; son écran n'est pas masqué (test en Play à 2 joueurs, `MET_Debug`).
+- [ ] Avec le réglage « Personne », aucune boule ne touche ce joueur ; avec « Amis seulement », seuls ses amis le touchent.
+- [ ] Le lancer est refusé dans chaque zone sans boules (liste ci-dessus), y compris pendant une course pour tous les joueurs du serveur.
+- [ ] 100 demandes de tir en 10 s par un client modifié : le serveur accepte au plus 11 boules à la main (1 par seconde) ou 7 tirs au lance-boules (1 toutes les 1,5 s), jamais plus de 6 boules en vol.
+- [ ] Une rafale du Légendaire, du Mythique et du Divin compte pour un seul tir dans la cadence.
+- [ ] Toucher un visiteur ne change ni sa satisfaction ni la recette (comparaison de `stats` avant / après 50 touches).
+- [ ] Le cor joue au plus une fois toutes les 5 s ; les applaudissements ne déclenchent ni prime ni XP.
+- [ ] Aucun texte de l'objet ne contient « arme », « fusil », « tuer » (relecture des `Strings` par le QA).
+
+#### 16.5.7 Limited (4) : noir caméléon irisé, 2 par événement (un perso, un décor ou un effet)
+
+| Événement | Nom affiché | id | Catégorie | Ce qui le rend désirable | Base · emprise |
+|---|---|---|---|---|---|
+| Noël | Lance-boules de la nuit de Noël | `LtdNoelLauncher` | `Gadget` | rafale de 3 boules-flocons de cristal, pluie d'étoiles à l'impact, grelots | `Snowball` |
+| Noël | Traîneau de la nuit de Noël | `LtdNoelSleigh` | `Decor` | grand traîneau de fer noirci irisé chargé de paquets, patins de cristal, étoile qui tourne et grelots quand on approche | `SnowSculpture` · 14 × 14 |
+| Carnaval | Masque du carnaval | `LtdCarnivalMask` | `Outfit` | demi-masque noir irisé à plumes, les plumes ondulent au saut | `PlayerOutfit` |
+| Carnaval | Serpentins du carnaval | `LtdCarnivalTrail` | `Effect` | traînée de serpentins noirs irisés et de confettis derrière les skis | `SkiTrail` |
+
+Règles de §2.9 inchangées (gagnés en jouant, jamais en coffre, en vitrine, à l'atelier ni contre des Robux, aucun compte à rebours). `LtdNoelSkis` (skis noirs irisés à flocons d'argent) est **gardé pour le Noël de la 2e année** (jamais modélisé ; un Limited n'est jamais réédité, mais chaque événement en ajoute 2 nouveaux). `LtdNoelLantern` (un lampadaire) et `LtdCarnivalFlag` (un drapeau) sont retirés, conformément au choix du créateur.
+
+#### 16.5.8 Ce que deviennent les objets retirés des hautes raretés
+
+**Les 12 Légendaires déjà modélisés** (Art Bible §56, rien d'importé) :
+
+| Objet | Décision | Pourquoi |
+|---|---|---|
+| `FirGoldStar`, `CoatLoden`, `HatTyrol`, `SkisGoldLeaf`, `SkisIvoryGold`, `FireGolden` | **restent Légendaires** | objets portés ou décor spectaculaire (grand sapin de 31 studs, feu d'artifice vu de toute la station) |
+| `RestoChalet` | **achat de la station** : style extérieur acheté du restaurant, « Restaurant à la fresque » | c'est une façade ; elle devient un achat d'étape du village, comme les styles des chalets 2 et 3 (DEC-092) |
+| `InnGoldSign` | **achat de la station** : style extérieur acheté de l'auberge, « Auberge à l'enseigne d'or » | idem (une enseigne) |
+| `ArchLantern` (cas limite) | **achat de la station** : « Grande arche d'accueil », remplace l'arche offerte (une par vallée) | l'entrée de la station appartient à toute la station, pas à une collection ; elle fait un très bel achat d'étape |
+| `LampCrown` | **achat de la station** : « Lampadaires à couronne de la place » | lampadaire : exclu des hautes raretés par le créateur |
+| `LightsGolden` | **achat de la station** : niveau 2 de l'« Éclairage de la Grand-Rue » (`StreetLights`), « Guirlandes d'étoiles d'or » | guirlande d'éclairage |
+| `FlagGold` | **achat de la station** : « Mât d'honneur de la place » | drapeau |
+
+- **Pourquoi pas Épique** : notés 13 à 14 sur la grille de l'Art, ils dépassent le palier Épique (8 à 10) ; les descendre obligerait à retirer leur or, donc à refaire le travail. En achats de la station, ils restent tels quels.
+- **Une seule retouche** pour ces 6 : **retirer l'émetteur `Glint`** (le scintillement est la signature des objets de collection à partir de Légendaire ; un achat de station n'a pas de rareté). L'or et le mouvement doux restent.
+- **Prix et beauté** : non fixés ici. Ce sont des achats d'étape (1,1 à 4 min de revenu au moment visé, `ARGENT_QUI_ACCELERE` §4), à chiffrer et simuler (`economy_village_levels_sim.py`, `economy_beauty_sim.py`, `economy_satisfying_buys_sim.py`) quand le Studio Director confirme la destination. Aucun prix n'est changé dans ce lot.
+
+**Objets nommés mais jamais modélisés** (aucun travail perdu) :
+
+| Objet | Ancienne rareté | Devenir |
+|---|---|---|
+| `SnowmanKing` | Mythique | **Légendaire** (décor) |
+| `CrownRockCrystal`, `SkisEmber` | Mythique | **restent Mythiques** |
+| `SkisAurora` | Divine | **reste Divine** (prend le ruban d'aurore) |
+| `SkisSilverWolf` | Légendaire | **reste Légendaire** |
+| `TrailAurora` | Mythique | fondu dans `SkisAurora` (le nom « aurore » est réservé à Divine, pour la lisibilité des raretés) ; remplacé par `TrailEmber` |
+| `SuitAurora` | Mythique | retiré (vêtement : gabarit officiel manquant ; « aurore » réservé à Divine) ; remplacé par `ScarfEmber` |
+| `LanternStaff` | Légendaire | déjà couvert par le bâton de `CoatLoden` (doublon relevé par l'Art) |
+| `LightsGoldLamp`, `FlagGoldBanner` | Légendaire | retirés (doublons de `LightsGolden` et `FlagGold`, mobilier de rue) |
+| `SleighBench`, `RentalMaster`, `LampIceCrystal`, `CafeClockTower`, `ArchIce`, `StationAurora`, `GateAurora` | Légendaire à Divine | retirés du catalogue (banc, façade, lampadaire, arche, portique) ; `CafeClockTower` et `StationAurora` sont gardés comme **idées d'achats de la station** (café et gare du village) |
+| `FireAurora` | Divine | retiré (la catégorie Effets n'a plus de Divine ; l'aurore Divine passe au décor) |
+| `CoatPisteur` | Épique | retiré (jamais produit, gabarit manquant) : sa place va au `LauncherPine` |
+
+**Mobilier de rue utile en Commun, Rare et Épique** : il reste où il est (`BenchBirch`, `LampLantern`, `BenchCastIron`, `LampDouble`, `BenchCarved`, `LampForged`, drapeaux, panneaux de piste, portiques, façades). C'est le « bas de collection » attendu, et chaque palier y reste visible (DEC-097).
+
+#### 16.5.9 Pour l'Art : planches de référence à refaire
+- **182d (Mythiques et Divines, 12)** : Montgolfière captive (`Montgolfiere`), Cerf de glace au cœur de braise (`StatueIceStag`), Couronne de cristal de roche (`CrownRockCrystal`), Écharpe de braise (`ScarfEmber`), Skis braise (`SkisEmber`), Sillage de braises (`TrailEmber`), Feu des braises (`FireEmberRain`), Lance-boules de braise (`LauncherEmber`) ; Flèche de l'aurore (`AuroraSpire`), Cape de l'aurore (`CapeAurora`), Skis de l'aurore (`SkisAurora`), Lance-boules de l'aurore (`LauncherAurora`).
+- **182e (Limited, 4)** : Lance-boules de la nuit de Noël (`LtdNoelLauncher`), Traîneau de la nuit de Noël (`LtdNoelSleigh`), Masque du carnaval (`LtdCarnivalMask`), Serpentins du carnaval (`LtdCarnivalTrail`).
+- **182f (Légendaires nouveaux et bases gratuites)** : Roi des neiges (`SnowmanKing`), Statue d'or du chamois (`StatueChamois`), Skis au loup d'argent (`SkisSilverWolf`), Traîne de comète dorée (`TrailGoldComet`), Cor des Alpes doré (`HornGold`) ; bases gratuites Sculpture de neige (`SnowSculpture`, 14 × 14) et Cloche à main (`HandBell`).
+- **182g (lance-boules, une ligne de la même famille)** : Boule de neige à la main (`Snowball`, gratuit), Lance-boules en pin (`LauncherPine`, Épique), Lance-boules doré (`LauncherGold`, Légendaire), Lance-boules de braise (`LauncherEmber`, Mythique), Lance-boules de l'aurore (`LauncherAurora`, Divine), Lance-boules de la nuit de Noël (`LtdNoelLauncher`, Limited).
+
+#### 16.5.10 Simulation
+Aucune valeur de `Config/Economy*` n'a changé (mêmes nombres par rareté). Simulateurs relancés le 2026-12-09 sur la Config actuelle : `economy_shop_v2_sim.py` « TOUS LES CONTRÔLES PASSENT (57/57) » ; tous les autres `economy_*` passent, sauf `economy_sim.py` (échec connu « ElementOrder introuvable dans Economy.luau », relevé le 2026-12-08, hors de ce lot). À l'intégration : page d'album n° 13 et `ALBUM_CATEGORIES = 7` à simuler (K1), prix et beauté des 6 Légendaires devenus achats de la station et des bases `SnowSculpture`, `Snowball`, `HandBell` à chiffrer et simuler.
