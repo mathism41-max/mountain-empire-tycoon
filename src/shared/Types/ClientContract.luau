@@ -345,6 +345,9 @@ local GroomerAttributes = table.freeze({
 	-- DEC-085 : machine de la session (visuel : bande de stries, pièces de l'Art).
 	BandStuds = "BandStuds", -- number : largeur de la bande de stries derrière la dameuse (13,6 / 16 / 19 / 22 / 25)
 	Kit = "Kit", -- string : pastilles de la dameuse « Comfort=n,Speed=n,Width=n » (UpgradeRules.StepsAttribute)
+	-- QA M2 (2026-12-09) : couleurs du garage « c1,c2,c3 » (CustomizeRules.ColorsText) : le client recolore les pièces
+	-- du kit de l'Art qu'il pose sur sa copie lissée (Controllers/GroomerKitController).
+	Colors = "Colors",
 })
 -- U0-B (P2) : tag CollectionService de ce Model (posé par GroomerService) ; chaque client en montre une copie lissée
 -- (GroomerController), pour le conducteur comme pour les autres joueurs. Model en diffusion atomique (Atomic).

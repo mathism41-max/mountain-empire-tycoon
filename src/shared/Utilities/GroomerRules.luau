@@ -407,6 +407,24 @@ function GroomerRules.IsCruising(drive: Drive): boolean
 	return drive.cruise == true and drive.throttleUntil == math.huge
 end
 
+-- QA m2 (2026-12-09) : côté client, le régulateur bascule depuis l'état du SERVEUR (attribut GroomerCruise), pas
+-- depuis un état local qui a pu diverger (intention « relâcher » rejetée par la limite de débit). Tant que l'état voulu
+-- diffère de celui du serveur, l'intention est renvoyée toutes les CruiseResendSeconds.
+GroomerRules.CruiseResendSeconds = 0.5
+
+-- Nouvel état voulu après une PRESSION brève. `wanted` : dernier état envoyé ; `serverCruise` : attribut serveur ;
+-- `sinceSend` : secondes depuis cet envoi. Une demande encore « en vol » (différente du serveur, envoyée il y a moins
+-- de CruiseResendSeconds) sert de base, pour qu'une double pression rapide ne renvoie pas deux fois la même chose.
+function GroomerRules.CruiseToggle(wanted: boolean, serverCruise: boolean, sinceSend: number): boolean
+	local inFlight = wanted ~= serverCruise and sinceSend == sinceSend and sinceSend < GroomerRules.CruiseResendSeconds
+	return not (if inFlight then wanted else serverCruise)
+end
+
+-- Renvoyer l'état voulu ? (il diffère de celui du serveur depuis au moins CruiseResendSeconds).
+function GroomerRules.CruiseNeedsResend(wanted: boolean, serverCruise: boolean, sinceSend: number): boolean
+	return wanted ~= serverCruise and not (sinceSend < GroomerRules.CruiseResendSeconds)
+end
+
 -- Tronçons entièrement traversés depuis le bas quand la dameuse est à `progress` m du bas.
 function GroomerRules.PassedCount(sectionCount: number, total: number, progress: number): number
 	local fromTop = math.max(0, total - progress)

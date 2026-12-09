@@ -30,6 +30,8 @@
 --   joueur (ProgressService.GetLevel, "Locked" sinon) ; garage construit exigé ("Locked") ; prix Config sans remise
 --   (famille None) ; aucun `paid` (jamais remboursée), jamais purgée à la démolition du garage (clé d'installation
 --   fixe) ; aucune XP (cible `xp = false`, ProgressService). Attribut Steps recopié sur le garage (refreshSharedSteps).
+--   QA M1 (2026-12-09) : StepBuy(<id d'un garage ou d'un petit endroit>, …) refusé "Invalid"
+--   (UpgradeRules.ObjectStepRefusal) : ces pastilles ne passent que par l'identifiant réservé de l'installation.
 --
 -- API publique (serveur) :
 --   UpgradeService.BuyStep(player, objectId, line, padPrice?): (ok, error?, price?, steps?, xp?)  -- PadService : prix du bouton
@@ -202,6 +204,12 @@ function UpgradeService.BuyStep(
 		record, kind = findObject(data, objectId)
 		if record == nil or kind == nil then
 			return false, "NotOwner", nil, nil, nil
+		end
+		-- QA M1 : pastilles d'une installation fixe (garage -> dameuse, petits endroits -> ligne commune) refusées par
+		-- l'identifiant de l'objet, AVANT tout état ou débit (aucun argent, aucune XP, rien dans `paid`).
+		local objectRefusal = UpgradeRules.ObjectStepRefusal(kind)
+		if objectRefusal ~= nil then
+			return false, objectRefusal, nil, nil, nil
 		end
 		if ConstructionService.IsInMaintenance(player) then
 			return false, "Maintenance", nil, nil, nil

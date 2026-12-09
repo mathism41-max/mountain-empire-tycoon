@@ -21,8 +21,13 @@
 --   PRESSION brève sur R2 (GroomerThrottle) engage le régulateur : une seule intention « avancer », le serveur tient
 --   l'accélérateur ; une nouvelle pression l'arrête (intention « relâcher ») ; R2 TENU plus de HOLD_TO_DRIVE s puis
 --   relâché = conduite à la main (relâcher arrête). Rond quitte toujours (GroomerExit). Sans régulateur : inchangé.
+--   QA m2 (2026-12-09) : la pression bascule depuis l'état du SERVEUR (attribut GroomerCruise,
+--   GroomerRules.CruiseToggle) et l'état voulu est renvoyé toutes les GroomerRules.CruiseResendSeconds tant que le
+--   serveur ne l'a pas pris (CruiseNeedsResend) : un « relâcher » rejeté par la limite de débit n'empêche plus l'arrêt.
 --   Enchaînement : rien à envoyer (le serveur passe seul à la piste suivante ; GroomerLeg / GroomerLegs). Réplique de
 --   Lina (ProgressEvent "GroomerLesson") : message, texte UI/Strings.Groomer.LinaChain (repli provisoire ici).
+-- - QA M2 (2026-12-09) : la copie lissée reçoit les pièces du kit de l'Art, la bande de stries et la gerbe
+--   (Controllers/GroomerKitController : AttachDriving à la création, StepDriving à chaque pose, Detach à la fin).
 --
 -- API (pour l'ui-ux : écran de conduite, bouton « Damer la piste », boutons tactiles) :
 --   GroomerController.StateChanged : Signal<()>       -- relire GetStatus() (état, avancement, accélérateur, proximité)
@@ -57,6 +62,7 @@ local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("F
 local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
 local DayCycleController = require(script.Parent:WaitForChild("DayCycleController"))
+local GroomerKitController = require(script.Parent:WaitForChild("GroomerKitController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
 
 export type Status = {
@@ -117,7 +123,8 @@ local hasGarage = false
 local nextNearCheck = 0
 local lastSignature = ""
 local screenAttached = false
--- DEC-085 : régulateur (état local de l'intention ; le serveur décide, attribut GroomerCruise).
+-- DEC-085 : régulateur (état VOULU de l'intention ; le serveur décide, attribut GroomerCruise ; QA m2 : la bascule
+-- part de l'état du serveur, l'état voulu est renvoyé tant qu'il diffère).
 local cruiseOn = false
 local wasPressed = false
 local pressedAt: number? = nil
@@ -263,7 +270,11 @@ local function cruiseIntent(pressed: boolean, paused: boolean, now: number): (bo
 	end
 	local force = false
 	if pressed and not wasPressed then
-		cruiseOn = not cruiseOn
+		cruiseOn = GroomerRules.CruiseToggle(
+			lastSent.throttle,
+			player:GetAttribute(ATTR.GroomerCruise) == true,
+			now - lastSent.at
+		)
 		pressedAt = if cruiseOn then now else nil
 		force = true
 	elseif not pressed and wasPressed then
@@ -286,10 +297,12 @@ local function updateDrive()
 	local lateral = math.clamp(math.round(rawLateral / LATERAL_STEP) * LATERAL_STEP, -1, 1)
 	local elapsed = now - lastSent.at
 	if player:GetAttribute(ATTR.GroomerCruiseReady) == true then
-		-- Le serveur tient l'accélérateur jusqu'à « relâcher » : aucun renvoi périodique nécessaire.
+		-- Le serveur tient l'accélérateur jusqu'à « relâcher » : renvoi seulement si son état diffère de l'état voulu
+		-- (QA m2 : intention perdue ou rejetée par la limite de débit).
 		local throttle, force = cruiseIntent(pressed, paused, now)
 		local changed = throttle ~= lastSent.throttle or math.abs(lateral - lastSent.lateral) > 1e-6
-		if force or (changed and elapsed >= MIN_SEND) then
+		local stale = GroomerRules.CruiseNeedsResend(throttle, player:GetAttribute(ATTR.GroomerCruise) == true, elapsed)
+		if force or (changed and elapsed >= MIN_SEND) or stale then
 			sendDrive(throttle, lateral, now)
 		end
 		return
@@ -448,6 +461,11 @@ local function buildCopy(smoother: Smoother): boolean
 	end
 	smoother.pose = source:GetPivot()
 	copy:PivotTo(smoother.pose)
+	-- QA M2 : pièces du kit de l'Art, bande de stries, gerbe (attributs Kit, BandStuds, Colors ; affichage seulement).
+	local kitOk, kitErr = pcall(GroomerKitController.AttachDriving, copy, source)
+	if not kitOk then
+		warn(`[Groomer] Kit de la dameuse : {kitErr}`)
+	end
 	if smoother.own then
 		local camera = Workspace.CurrentCamera
 		if camera and smoother.focus then
@@ -470,6 +488,7 @@ local function poseStep(dt: number)
 			local pose = GroomerRules.SmoothPose(smoother.pose, source:GetPivot(), dt)
 			smoother.pose = pose
 			copy:PivotTo(pose)
+			pcall(GroomerKitController.StepDriving, copy, source, dt)
 		end
 	end
 end
@@ -516,6 +535,7 @@ local function removeSmoother(source: Model)
 		end
 	end
 	if smoother.copy then
+		pcall(GroomerKitController.Detach, smoother.copy)
 		smoother.copy:Destroy()
 	end
 	if smoother.own then

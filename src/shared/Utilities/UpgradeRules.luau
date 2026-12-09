@@ -72,6 +72,15 @@ function UpgradeRules.SharedFixture(kind: string, config: ProgressionConfig?): s
 	return nil
 end
 
+-- QA M1 (2026-12-09) : refus du chemin « objet » de StepBuy (identifiant d'un bâtiment ou d'une remontée de la
+-- station) pour un genre dont les pastilles appartiennent à une installation fixe (SharedFixture : garage de la
+-- dameuse -> "Groomer", petits endroits -> "SmallSpots"). Ces pastilles ne s'achètent QUE par l'identifiant réservé de
+-- l'installation ; sinon un client forgé (StepBuy(<id du garage>, …)) les écrivait sous "o<id>", avec `paid` (rendu à
+-- la démolition) et XP. Renvoie "Invalid" ou nil (chemin objet permis).
+function UpgradeRules.ObjectStepRefusal(kind: string, config: ProgressionConfig?): string?
+	return if UpgradeRules.SharedFixture(kind, config) ~= nil then "Invalid" else nil
+end
+
 -- DEC-085 : niveau du joueur requis pour la pastille SUIVANTE d'une ligne (`current` déjà achetées), nil sans porte
 -- ou ligne pleine. Pour l'interface (« s'ouvre au niveau 16 ») ; CheckStep applique la même règle.
 function UpgradeRules.PlayerGate(line: UpgradeLineSpec, current: number): number?
