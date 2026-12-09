@@ -1,0 +1,42 @@
+{
+ "name": "MET_KitSlope_Floodlight_A",
+ "triangles": 1036,
+ "parts": {
+  "MET_KitSlope_Floodlight_A_Anchor": 8,
+  "MET_KitSlope_Floodlight_A_Iron": 912,
+  "MET_KitSlope_Floodlight_A_Light": 48,
+  "MET_KitSlope_Floodlight_A_Snow": 44,
+  "MET_KitSlope_Floodlight_A_Timber": 24
+ },
+ "size_studio": [
+  4.8,
+  15.69,
+  5.6
+ ],
+ "markers": {
+  "Light_1": [
+   -0.85,
+   13.3,
+   -0.9
+  ],
+  "Light_2": [
+   0.85,
+   13.3,
+   -0.9
+  ],
+  "Light_3": [
+   -0.85,
+   14.95,
+   -0.9
+  ],
+  "Light_4": [
+   0.85,
+   14.95,
+   -0.9
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

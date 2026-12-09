@@ -1,0 +1,18 @@
+{
+ "name": "MET_KitIn_Mezzanine_Post",
+ "triangles": 44,
+ "parts": {
+  "MET_KitIn_Mezzanine_Post_Anchor": 8,
+  "MET_KitIn_Mezzanine_Post_Timber": 36
+ },
+ "size_studio": [
+  4.77,
+  10.23,
+  1.1
+ ],
+ "markers": {},
+ "colliders": [
+  "Post"
+ ],
+ "date": "2026-12-09"
+}

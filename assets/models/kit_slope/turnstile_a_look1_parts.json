@@ -1,0 +1,31 @@
+{
+ "name": "MET_KitSlope_Turnstile_A_Look1",
+ "triangles": 80,
+ "parts": {
+  "MET_KitSlope_Turnstile_A_Look1_Anchor": 8,
+  "MET_KitSlope_Turnstile_A_Look1_Arms_BlockStone": 48,
+  "MET_KitSlope_Turnstile_A_Look1_BlockLight": 12,
+  "MET_KitSlope_Turnstile_A_Look1_BlockStone": 12
+ },
+ "size_studio": [
+  5.0,
+  3.4,
+  3.0
+ ],
+ "markers": {
+  "Pass": [
+   2.3,
+   0.0,
+   0.0
+  ],
+  "Scan": [
+   0.0,
+   3.4,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

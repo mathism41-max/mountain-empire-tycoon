@@ -1,0 +1,25 @@
+{
+ "name": "MET_KitIn_HelmetShelf",
+ "triangles": 1208,
+ "parts": {
+  "MET_KitIn_HelmetShelf_Anchor": 8,
+  "MET_KitIn_HelmetShelf_Gear": 308,
+  "MET_KitIn_HelmetShelf_Lens": 108,
+  "MET_KitIn_HelmetShelf_Orange": 100,
+  "MET_KitIn_HelmetShelf_PisteBlue": 200,
+  "MET_KitIn_HelmetShelf_Red": 200,
+  "MET_KitIn_HelmetShelf_White": 200,
+  "MET_KitIn_HelmetShelf_WoodDark": 12,
+  "MET_KitIn_HelmetShelf_WoodLight": 72
+ },
+ "size_studio": [
+  5.04,
+  6.6,
+  1.5
+ ],
+ "markers": {},
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

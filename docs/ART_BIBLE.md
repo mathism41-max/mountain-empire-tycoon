@@ -608,3 +608,49 @@ Règles propres au kit :
 - **Feu et lumière** : braises et flammes en Neon (`Fire` #FF8A3A), bougies `Light` ; aucune PointLight dans les modèles (repère `Fire` pour le code).
 - **Pierre et bois** réutilisent les scans Poly Haven déjà envoyés (§37) : aucune nouvelle image.
 - **Nouvelles clés** : `LeatherTan` #8A4A2A (Leather), `Plaid` #A3322B, `PlaidDark` #3B4A3A, `Cushion` #E6DCC6, `RugRed` #7E2E28 (Fabric), `BookRed` #7B3328, `BookGreen` #3C6B4E, `BookNavy` #2E3B5C, `Bone` #D8CBB0, `Brass` #B08D57, `Fire` #FF8A3A (Neon).
+
+## 40. Kit intérieurs, suite, lot C (DEC-084, DEC-087, DEC-088, 2026-12-09)
+D'après les planches 55 (chambre, décor), 76 (mezzanine à balustres découpés), 79 (cave d'affinage) et 104 (coin du loueur). Script `tools/blender/model_kit_interior_c.py`, fiche `docs/reports/import-kit-interior-c-2026-12-09.md`, planches `assets/models/kit_interior/kit_interior_c_sheet.png` et `kit_interior_c_rooms.png`. Statut : **généré, exporté, FBX relus** ; rien d'importé. 17 objets, 7 764 triangles (44 à 1 208).
+
+| Objet `MET_KitIn_…` | Triangles | Rôle |
+|---|---|---|
+| `Bed_Double`, `Nightstand_Lamp`, `Wardrobe` | 504, 408, 216 | lit à colonnes, table de nuit et lampe, armoire (planche 55) |
+| `Skis_Wall`, `Frame_L`, `Frame_S` | 164, 120, 120 | skis anciens, cadres à photo VIERGE (`_Picture_Sepia`) |
+| `Plant_Pot`, `Sheepskin`, `Lantern_Storm`, `FloorLamp` | 680, 356, 476, 179 | plante, peau de mouton, lanterne tempête, lampadaire |
+| `Railing_Carved_8`, `Mezzanine_8`, `Mezzanine_Post` | 940, 200, 44 | mezzanine de la planche 76 : garde-corps à balustres découpés (module 8), plancher 8 × 8 à 12 studs, poteau de fin |
+| `CheeseCellar_Rack` | 916 | rayonnage de cave d'affinage, 18 meules (planche 79) |
+| `WaxBench`, `HelmetShelf`, `BootRack` | 389, 1 208, 844 | établi de fartage, étagère à casques, râtelier à chaussures (planche 104) |
+
+Règles propres au kit :
+- **Balustres découpés** (règle pour tous les balcons à venir) : planches de 1 stud jointives au profil festonné ; les jours en forme de vase naissent entre deux planches voisines (aucun trou percé : polygones simples, peu de triangles).
+- **Abat-jour et globes** en `Glass` ambre : ils s'allument la nuit comme les vitres (code des vitres `*_Glass`) ; aucune PointLight.
+- **Photos** : aplat sépia vierge, image posée par le jeu (aucun visage ni photo réelle modélisés).
+- **Nouvelles clés** : `Duvet` #E8DEC9, `Fleece` #F1EADB (Fabric), `Leaf` #4E7A3A (Grass), `Terracotta` #B0643C, `Sepia` #8A7A62 (SmoothPlastic) ; `Cushion`, `Brass`, `Cheese` reprises des lots A et B.
+
+## 41. Kit des pistes, lot D (DEC-078, DEC-084, DEC-088, 2026-12-09)
+D'après les planches 115 (portique et borne des 3 paliers), 133 (arche, bannières, portes de slalom) et 134 (torche, projecteur, lampadaire à bannière). Script `tools/blender/model_kit_slope.py`, fiche `docs/reports/import-kit-slope-2026-12-09.md`, planches `assets/models/kit_slope/kit_slope_sheet.png` et `kit_slope_depart.png`. Statut : **généré, exporté, FBX relus** ; rien d'importé. 15 objets, 6 340 triangles (80 à 1 552).
+
+| Objet `MET_KitSlope_…` | Triangles | Rôle |
+|---|---|---|
+| `StartGate_A` / `_Look2` / `_Look1` | 1 552 / 640 / 92 | portique de départ des 3 paliers (même emprise, 3 couloirs `Gate_1` à `Gate_3`) |
+| `Turnstile_A` / `_Look2` / `_Look1` | 384 / 168 / 80 | borne de forfait à tourniquet tripode (groupe `Arms`) |
+| `QueuePost_Red`, `QueueRope_8`, `QueueRope_4` | 280, 272, 272 | file d'attente de DEC-078 : poteau rouge à pommeau de laiton, cordons rouges (entraxe 8 ou 4) |
+| `BannerArch_A`, `BannerPole_A`, `SlalomGate_A` | 344, 248, 260 | arche à banderole vierge, bannière sur mât, porte de slalom (`Accent`) |
+| `Floodlight_A`, `Torch_A`, `LampBanner_A` | 1 036, 324, 388 | projecteur sur pylône, torche (groupe `Flame`), lampadaire à bannière |
+
+Règles propres au kit :
+- **Nom de la station** : les planches montrent un nom et un logo ; dans le jeu, bannières et enseignes sont **vierges** (`_Sign_*`, repères `Sign`, `Sign_B`, `Sign_Back`), le texte vient du SurfaceGui (DEC-050).
+- **Bleu nuit des bannières** `BannerNavy` #1E3A78 : couleur d'événement et de signalétique de course, jamais pour les bâtiments.
+- **Palier 1** : clés `Block*` et `White` uniquement (DEC-077), bornes et portique.
+- **Nouvelles clés** : `BannerNavy` (Fabric), `Cord` #9E1F27 (Fabric), `Screen` #4FA3D9 (Neon), `Fire` #FF8A3A (Neon) ; `Brass` reprise.
+
+## 42. Plaque d'achat sculptée, lot E (planche 116, DEC-079, 2026-12-09)
+Version unique (palier 3 de la planche) pour toutes les plaques dès le début : `MET_Pad_Ornate_Small` (dalle 6) et `MET_Pad_Ornate_Work` (dalle 8), 1 440 triangles chacune. Script `tools/blender/model_pad_ornate.py`, fiche `docs/reports/import-pad-ornate-2026-12-09.md`, planche `assets/models/pads/pad_ornate_sheet.png`. Statut : **généré, exporté, FBX relus** ; rien d'importé ni branché.
+- Bordure de pierre texturée, liseré d'état `_Ring` (Neon) dans la gorge, cadre de laiton, dalle `_WoodLight` centrée (couleur d'état et prix posés par le client), volutes et étoiles de laiton aux coins (le centre reste libre pour le prix), fronton à étoile à l'arrière, 4 piliers à lanternes (`_Light`).
+- Contrat identique aux plaques P5 (§29) : mêmes clés, même pivot, même enfoncement de 0,25 stud. Les pas au sol et la flèche ne changent pas ; la ligne lumineuse de la planche n'est pas faite (DEC-079).
+
+## 43. Bâtiments à niveaux : repère `StoreyBase` et toit « Roof » (DEC-087, 2026-12-09)
+Règle pour tout bâtiment du village qui peut recevoir un module d'étage (`MET_KitV_Storey_W20` / `_W24`) :
+- Repère `StoreyBase` (Attachment de `Markers`) au **milieu du haut des murs du rez**, LookVector = façade ; le module se pose 2 studs plus bas (son repère `Base`).
+- **Tout ce qui dépasse le haut des murs** (pans, neige, pignon, rives, glaçons, fenêtre de pignon, cheminée, guirlande de rive) est dans le groupe `Roof` (`<Modèle>_Roof_<Clé>`, guirlande `RoofGarland`) ; **aucune autre pièce** ne contient « Roof » dans son nom (ardoise hors toit : clé `Slate`, même couleur que `Roof`).
+- Appliqué à `MET_Village_Shop` et `MET_Village_Resto_1` (à ré-importer : `docs/reports/import-village-niveaux-reimport-2026-12-09.md`).

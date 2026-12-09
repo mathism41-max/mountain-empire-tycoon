@@ -3,14 +3,14 @@
 -- Propriétaire : art-blender-artist. Outil d'import, pas du code de jeu : rien ici n'est chargé par le jeu.
 -- boutiques du village
 -- Usage (Studio Director, MET_Sandbox, mode Édition) : après l'envoi Open Cloud, insert_asset et FinishImport :
---   FinishImport { name = "MET_Village_Shop", folder = "Village", x = 24, y = 23, z = 20, parts = 14 }
+--   FinishImport { name = "MET_Village_Shop", folder = "Village", x = 24, y = 23, z = 20, parts = 21 }
 --   FinishImport { name = "MET_Village_ShopVitrine_Souvenirs", folder = "Village", x = 24, y = 23, z = 20, parts = 12 }
 --   FinishImport { name = "MET_Village_ShopVitrine_Ski", folder = "Village", x = 24, y = 23, z = 20, parts = 11 }
 --   FinishImport { name = "MET_Village_ShopVitrine_Cheese", folder = "Village", x = 24, y = 23, z = 20, parts = 10 }
 -- puis sélectionner le ou les Models rangés dans ReplicatedStorage.MET_Assets et coller ce fichier dans la barre
 -- de commande. Pour chaque Model : 1. aucune MeshPart ne collisionne (collisions = Parts simples), ancrage ;
 -- 2. repère `_Anchor` invisible ; 3. SurfaceAppearance (images DÉJÀ envoyées, aucun nouvel envoi) sur `_WoodDark`,
--- `_WoodLight`, `_Stone` ; 4. couleurs hors palette (`_Cream`) ; 5. dossier `Colliders` ; 6. Part invisible `Markers`
+-- `_WoodLight`, `_Stone` ; 4. couleurs hors palette (table EXTRA) ; 5. dossier `Colliders` ; 6. Part invisible `Markers`
 -- au pivot avec les Attachments nommés pour le code ; 7. état par défaut (groupes cachés, vitres éteintes), attributs.
 -- Ne refait rien de ce qui existe déjà. Annulable (Ctrl+Z). Statut : généré, NON exécuté dans Studio à ce jour.
 local Selection = game:GetService("Selection")
@@ -25,11 +25,15 @@ local MAPS: { [string]: { string } } = {
 -- Clés absentes de la copie Studio d'ApplyPalette (ajoutées à met_kit.PALETTE pour le village)
 local EXTRA: { [string]: { color: string, material: Enum.Material } } = {
 	Cream = { color = "E6DCC3", material = Enum.Material.SmoothPlastic },
+	Ice = { color = "B4D7EC", material = Enum.Material.Ice },
+	Rope = { color = "9C8560", material = Enum.Material.Fabric },
+	PaintBlue = { color = "2F6FD6", material = Enum.Material.Wood },
+	Water = { color = "3E8DAE", material = Enum.Material.Glass },
 }
 
-type Box = { name: string, cf: CFrame, size: Vector3 }
+type Box = { name: string, cf: CFrame, size: Vector3, truss: boolean? }
 type Spec = { colliders: { Box }, markers: { [string]: CFrame }, hidden: { string }, sleepGlass: boolean,
-	attrs: { [string]: any } }
+	attrs: { [string]: any }, transp: { [string]: number } }
 local SPECS: { [string]: Spec } = {
 	MET_Village_Shop = {
 		colliders = {
@@ -40,11 +44,13 @@ local SPECS: { [string]: Spec } = {
 			Lights_2 = CFrame.new(-2.7, 4.5, -5.6),
 			Door = CFrame.lookAt(Vector3.new(5, 0, -8.5), Vector3.new(5, 0, -9.5)),
 			Sign = CFrame.lookAt(Vector3.new(-0.5, 9.55, -6.765), Vector3.new(-0.5, 9.55, -7.765)),
+			StoreyBase = CFrame.lookAt(Vector3.new(0, 11, 1), Vector3.new(0, 11, 0)),
 			Smoke_1 = CFrame.new(-5, 21.4, 4.5),
 			Lights_1 = CFrame.new(7.55, 5.6, -7.55),
 		},
 		hidden = {  },
 		sleepGlass = false,
+		transp = {  },
 		attrs = {
 		},
 	},
@@ -57,6 +63,7 @@ local SPECS: { [string]: Spec } = {
 		},
 		hidden = {  },
 		sleepGlass = false,
+		transp = {  },
 		attrs = {
 		},
 	},
@@ -68,6 +75,7 @@ local SPECS: { [string]: Spec } = {
 		},
 		hidden = {  },
 		sleepGlass = false,
+		transp = {  },
 		attrs = {
 		},
 	},
@@ -79,6 +87,7 @@ local SPECS: { [string]: Spec } = {
 		},
 		hidden = {  },
 		sleepGlass = false,
+		transp = {  },
 		attrs = {
 		},
 	},
@@ -112,6 +121,11 @@ for _, root in Selection:Get() do
 			if extra then
 				part.Color = Color3.fromHex(extra.color)
 				part.Material = extra.material
+			end
+			local tr = spec.transp[key]
+			if tr then
+				part.Transparency = tr
+				part.CastShadow = false
 			end
 			local ids = MAPS[key]
 			if ids and not part:FindFirstChildOfClass("SurfaceAppearance") then
@@ -148,7 +162,7 @@ for _, root in Selection:Get() do
 		local folder = Instance.new("Folder")
 		folder.Name = "Colliders"
 		for _, b in spec.colliders do
-			local p = Instance.new("Part")
+			local p: BasePart = if b.truss then Instance.new("TrussPart") else Instance.new("Part")
 			p.Name = b.name
 			p.Anchored = true
 			p.CanCollide = true

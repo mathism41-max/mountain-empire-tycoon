@@ -1,0 +1,20 @@
+{
+ "name": "MET_KitIn_Plant_Pot",
+ "triangles": 680,
+ "parts": {
+  "MET_KitIn_Plant_Pot_Anchor": 8,
+  "MET_KitIn_Plant_Pot_Bark": 44,
+  "MET_KitIn_Plant_Pot_Leaf": 540,
+  "MET_KitIn_Plant_Pot_Terracotta": 88
+ },
+ "size_studio": [
+  4.25,
+  3.18,
+  4.23
+ ],
+ "markers": {},
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

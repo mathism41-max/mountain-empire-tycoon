@@ -1,0 +1,41 @@
+{
+ "name": "MET_KitSlope_QueuePost_Red",
+ "triangles": 280,
+ "parts": {
+  "MET_KitSlope_QueuePost_Red_Anchor": 8,
+  "MET_KitSlope_QueuePost_Red_Brass": 148,
+  "MET_KitSlope_QueuePost_Red_Iron": 88,
+  "MET_KitSlope_QueuePost_Red_Red": 36
+ },
+ "size_studio": [
+  1.2,
+  3.6,
+  1.2
+ ],
+ "markers": {
+  "Hook_E": [
+   0.2,
+   3.0,
+   0.0
+  ],
+  "Hook_W": [
+   -0.2,
+   3.0,
+   0.0
+  ],
+  "Hook_N": [
+   0.0,
+   3.0,
+   0.2
+  ],
+  "Hook_S": [
+   0.0,
+   3.0,
+   -0.2
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

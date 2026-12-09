@@ -1,0 +1,18 @@
+{
+ "name": "MET_KitIn_Skis_Wall",
+ "triangles": 164,
+ "parts": {
+  "MET_KitIn_Skis_Wall_Anchor": 8,
+  "MET_KitIn_Skis_Wall_Iron": 24,
+  "MET_KitIn_Skis_Wall_Leather": 60,
+  "MET_KitIn_Skis_Wall_WoodLight": 72
+ },
+ "size_studio": [
+  1.2,
+  7.24,
+  1.76
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

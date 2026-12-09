@@ -1,0 +1,35 @@
+{
+ "name": "MET_KitSlope_BannerPole_A",
+ "triangles": 248,
+ "parts": {
+  "MET_KitSlope_BannerPole_A_Anchor": 8,
+  "MET_KitSlope_BannerPole_A_Brass": 64,
+  "MET_KitSlope_BannerPole_A_Concrete": 44,
+  "MET_KitSlope_BannerPole_A_Iron": 52,
+  "MET_KitSlope_BannerPole_A_Sign_BannerNavy": 12,
+  "MET_KitSlope_BannerPole_A_Snow": 44,
+  "MET_KitSlope_BannerPole_A_White": 24
+ },
+ "size_studio": [
+  5.4,
+  12.92,
+  1.6
+ ],
+ "markers": {
+  "Sign": [
+   1.47,
+   9.1,
+   -0.05
+  ],
+  "Sign_Back": [
+   1.47,
+   9.1,
+   0.05
+  ]
+ },
+ "colliders": [
+  "Body_1",
+  "Body_2"
+ ],
+ "date": "2026-12-09"
+}

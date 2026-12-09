@@ -1,0 +1,54 @@
+{
+ "name": "MET_Pad_Ornate_Work",
+ "triangles": 1440,
+ "parts": {
+  "MET_Pad_Ornate_Work_Anchor": 8,
+  "MET_Pad_Ornate_Work_Brass": 908,
+  "MET_Pad_Ornate_Work_Iron": 312,
+  "MET_Pad_Ornate_Work_Light": 48,
+  "MET_Pad_Ornate_Work_Ring": 48,
+  "MET_Pad_Ornate_Work_Stone": 48,
+  "MET_Pad_Ornate_Work_WoodDark": 56,
+  "MET_Pad_Ornate_Work_WoodLight": 12
+ },
+ "size_studio": [
+  9.04,
+  3.0,
+  9.04
+ ],
+ "markers": {
+  "Light_1": [
+   -4.0,
+   1.81,
+   4.0
+  ],
+  "Light_2": [
+   -4.0,
+   1.81,
+   -4.0
+  ],
+  "Light_3": [
+   4.0,
+   1.81,
+   4.0
+  ],
+  "Light_4": [
+   4.0,
+   1.81,
+   -4.0
+  ],
+  "Price": [
+   0.0,
+   0.6,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Plate",
+  "Pillar_BL",
+  "Pillar_FL",
+  "Pillar_BR",
+  "Pillar_FR"
+ ],
+ "date": "2026-12-09"
+}

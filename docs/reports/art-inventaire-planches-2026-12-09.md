@@ -35,8 +35,8 @@ Statut de chaque planche : **faite** (un modèle du dépôt reprend l'essentiel 
 | 72 | Dameuse et motoneige 3 paliers | partielle | dameuse réaliste (décision : réaliste dès le départ) | motoneige des 3 paliers |
 | 111 | Canon à neige 3 paliers | partielle | P2 (≈ palier 3), bois `MET_Tree_SnowCannon` (≈ palier 2) | palier 1 blocs bois |
 | 113 | Téléphérique 3 paliers | à faire | — | après l'alpha |
-| 115 | Portique de départ 3 paliers + file (DEC-078) | à faire | `MET_Sign_StartGate_A`, barrières à sangle P4 | portique 3 paliers, **poteaux rouges et cordons** (U3) |
-| 133, 133_v2 | Pistes plus belles | partielle | jalons, fanions, filets, panneaux, arche d'arrivée | arche de départ à banderoles vierges, banderoles, éclairage de piste de nuit (U3) |
+| 115 | Portique de départ 3 paliers + file (DEC-078) | faite | `MET_KitSlope_StartGate_A` (+ `_Look2`, `_Look1`), bornes `MET_KitSlope_Turnstile_A*`, `QueuePost_Red`, `QueueRope_8/4` → lot D **fait** (généré, non importé) | — |
+| 133, 133_v2 | Pistes plus belles | faite | jalons, fanions, filets, panneaux ; lot D **fait** : `BannerArch_A`, `BannerPole_A`, `SlalomGate_A`, `Floodlight_A` | pont de bois sur torrent (avec la planche 82) |
 | 95 | Motoneiges de la poursuite | à faire | — | motoneige rouge (sans losange) et grise de Darmont |
 
 ### Bâtiments de la station et services
@@ -70,7 +70,7 @@ Statut de chaque planche : **faite** (un modèle du dépôt reprend l'essentiel 
 | 26 | Cabine photo en forme de télécabine | à faire | point photo `MET_Bld_PhotoSpot_A` | la cabine photo |
 | 93 | Point photo | faite | `MET_Bld_PhotoSpot_A` + `_Look2`, chambre photo `MET_Tree_PhotoTripod` | — |
 | 25 | Parking (borne, barrière, guérite) | à faire | — | MàJ 3 |
-| 116 | Plaque d'achat unique (DEC-079) | partielle | `MET_Pad_Small/Work/Spot` (style P5) | **version palier 3 sculptée, laiton, lanternes** pour toutes les plaques (U3) |
+| 116 | Plaque d'achat unique (DEC-079) | faite | `MET_Pad_Ornate_Small` / `_Work` → lot E **fait** (généré, non importé ni branché) | branchement par le Lead (`PadModels.PAD_ASSETS`) |
 | 50 | Plaques d'achat, empreintes | faite | P5 (empreintes intouchables, DEC-079) | remplacée par 116 pour la plaque |
 
 ### Village (priorité du créateur, DEC-084 ; niveaux validés, DEC-087)
@@ -82,7 +82,7 @@ Statut de chaque planche : **faite** (un modèle du dépôt reprend l'essentiel 
 | 46, 107 | Boutique de souvenirs (3 paliers) | partielle | `MET_Village_Shop` + vitrine souvenirs | **présentoir extérieur des 3 paliers, tourniquet à cartes postales** → lot A **fait** (généré, non importé) |
 | 47, 106 | Kiosque à crêpes (3 paliers) | partielle | comptoir à crêpes `MET_Tree_CrepeStand` (palier 2-3) | kiosque complet, fanions de la station (DEC-050) |
 | 78 | Boulangerie du col | partielle | murs, vitrine, auvent rayé, banc, enseigne du kit n° 1 | **étagère de vitrine garnie de pains, enseigne potence ouvragée** → lot A **fait** (généré, non importé) |
-| 79 | Fromagerie des alpages | partielle | vitrine fromages `MET_Village_ShopVitrine_Cheese`, boîtes à fromage, tonneau | **étagère aux meules, rangée de cloches, étal devant la porte, enseigne à meule** → lot A **fait** (généré, non importé) |
+| 79 | Fromagerie des alpages | partielle | vitrine fromages `MET_Village_ShopVitrine_Cheese`, boîtes à fromage, tonneau | **étagère aux meules, rangée de cloches, étal devant la porte, enseigne à meule** → lot A **fait** ; cave d'affinage → lot C **fait** (générés, non importés) |
 | 80 | Mairie du village | à faire | — | clocheton à horloge, balcon, perron, panneau d'affichage |
 | 81, 81_v2 | Maisons d'habitants | partielle | maisons A, B, C du kit (rondins, pierre, colombages) | boîte aux lettres, bûcher ouvert, variantes |
 | 82 | Pont de pierre et torrent gelé | à faire | — | pont, lanternes, glace |
@@ -91,9 +91,9 @@ Statut de chaque planche : **faite** (un modèle du dépôt reprend l'essentiel 
 | 51 | Kit de chemins, clôtures, escaliers | partielle | clôtures, portillon, piliers, marches, escalier du kit n° 1 | dalles de chemin, bordures, escalier de pierre long |
 | 53 | Arche d'entrée de la station | partielle | `MET_Landmark_WelcomeArch_A`, `MET_Village_Gate` | piliers de pierre à lanternes fidèles à la planche |
 | 48 | Gare du village, petit train | faite | `MET_Village_Station_1/2/3`, train | — |
-| 55 | Kit de mobilier de chalet | à faire | — | **cheminée, poêle, fauteuil, canapé, tables, bibliothèque, buffet…** → lot B **fait** (généré, non importé ; le reste : lot C) |
-| 76 | Intérieur du grand chalet | à faire | — | **lustre en bois de cerf**, cheminée → lot B **fait** ; mezzanine à balustres découpés : lot C |
-| 134, 134_v2 | Kit d'éclairage jour / nuit | partielle | lanternes, guirlandes, braseros, lampadaires, lampadaire de piste | torche, projecteur de piste, bannière vierge de lampadaire |
+| 55 | Kit de mobilier de chalet | faite | lot B (salon, salle) et lot C (chambre, décor) | — (générés, non importés) |
+| 76 | Intérieur du grand chalet | faite | lustre, cheminée (lot B) ; mezzanine à balustres découpés `MET_KitIn_Mezzanine_8`, `Railing_Carved_8` (lot C) | grande baie vitrée (avec le kit village) |
+| 134, 134_v2 | Kit d'éclairage jour / nuit | faite | lanternes, guirlandes, braseros, lampadaires ; lot D **fait** : `Torch_A`, `Floodlight_A`, `LampBanner_A` | — |
 | 24, 127 | Décors de fête d'hiver / Noël | partielle | bonhomme de neige, grand sapin, guirlandes | arche lumineuse, cadeaux, couronnes (Kenney Holiday Kit : en réserve) |
 
 ### Nature et décor
@@ -134,9 +134,9 @@ Règles appliquées : DEC-084 (kits réutilisables, **priorité au village**), D
 |---|---|---|---|---|
 | 1 | **A. Kit étals et vitrines** (12 objets) | 104 (râtelier 3 paliers), 107 et 46 (présentoir 3 paliers, tourniquet), 79 (meules, cloches, étal, enseigne), 78 (pains, enseigne) | pièces manquantes de `VILLAGE_NIVEAUX` §5 (râtelier, étal, présentoir) pour les 3 boutiques niv. 2 (DEC-087) | **fait ce jour** : 12 objets, 10 391 triangles (200 à 1 772), FBX relus |
 | 2 | **B. Kit intérieurs du chalet** (12 objets) | 55, 76 | intérieurs visibles des niveaux 3 (poêle, cheminée, table du chef, banquettes) ; réutilisables pour le grand chalet, la cabane, les refuges | **fait ce jour** : 12 objets, 5 830 triangles (116 à 928), FBX relus |
-| 3 | C. Intérieurs, suite | 55 (lit, tables de nuit et lampes, armoire, skis, cadres, plante, peau de mouton, lanterne), 79 (cave d'affinage), 104 (établi de fartage), 76 (mezzanine à balustres découpés) | café niv. 3, sport niv. 3, fromages niv. 3 | à faire |
-| 4 | D. Kit des pistes | 115 (portique 3 paliers, poteaux rouges et cordons), 133 (arche de départ vierge, banderoles, projecteurs de piste de nuit), 134 (torche, projecteur) | étape U3 (pistes rouges et noires), DEC-078 | à faire |
-| 5 | E. Plaque d'achat unique | 116 | U3, toutes les plaques (DEC-079) | à faire |
+| 3 | C. Intérieurs, suite | 55 (lit, tables de nuit et lampes, armoire, skis, cadres, plante, peau de mouton, lanterne), 79 (cave d'affinage), 104 (établi de fartage), 76 (mezzanine à balustres découpés) | café niv. 3, sport niv. 3, fromages niv. 3 | **fait** : 17 objets, 7 764 triangles (44 à 1 208), FBX relus |
+| 4 | D. Kit des pistes | 115 (portique 3 paliers, poteaux rouges et cordons), 133 (arche de départ vierge, banderoles, projecteurs de piste de nuit), 134 (torche, projecteur) | étape U3 (pistes rouges et noires), DEC-078 | **fait** : 15 objets, 6 340 triangles (80 à 1 552), FBX relus |
+| 5 | E. Plaque d'achat unique | 116 | U3, toutes les plaques (DEC-079) | **fait** : 2 tailles, 1 440 triangles chacune, FBX relus |
 | 6 | F. Rue du village | 17 (3 lampadaires), 18 (bac à fleurs), 51 (dalles, bordures, escalier de pierre), 82 (pont), 81 (boîte aux lettres, bûcher) | agrandir le village (DEC-084) | à faire |
 | 7 | G. Bâtiments du village par le kit | 80 (mairie), 77 (chalets à boutiques), 81 (variantes de maisons) | assemblages du kit n° 1 + pièces nouvelles (clocheton, horloge vierge) | à faire |
 | 8 | H. Télésiège | 67, 27, 05, 06 | U3 : télésièges animés (sièges, pinces, poulies) | à faire |
@@ -152,3 +152,7 @@ Règles appliquées : DEC-084 (kits réutilisables, **priorité au village**), D
 - **Kenney Furniture Kit** : non utilisé pour le lot B. Raisons : formes très simples (cubes chanfreinés, peu de détails) qui ne suivent pas la planche 55 (fauteuil club à accoudoirs roulés, canapé à plaid écossais, bibliothèque garnie), fichiers bruts absents de ce worktree. Il reste une base possible pour des intérieurs lointains.
 - **Quaternius** : non disponible (parcours de paiement itch.io, `LICENSES.md`).
 - **Proposition pour les lots suivants** (rien n'est téléchargé ; à faire valider par le créateur, tailles et licences à vérifier sur la page le jour du téléchargement) : Poly Haven, catégorie *Models* (mobilier, lanternes, ustensiles) pour le lot C et le lot J (objets de l'histoire), licence CC0 ; Kenney Holiday Kit (déjà téléchargé) pour les décors de Noël (planche 127), après recoloration et allègement.
+
+## 4. Suivi
+
+- 2026-12-09 : lots C, D, E faits (générés, exportés, FBX relus ; rien d'importé). Repère `StoreyBase` et toit « Roof » ajoutés à `MET_Village_Shop` et `MET_Village_Resto_1` (ré-import : `docs/reports/import-village-niveaux-reimport-2026-12-09.md`). Suivant : lot F (rue du village).

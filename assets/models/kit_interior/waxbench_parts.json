@@ -1,0 +1,29 @@
+{
+ "name": "MET_KitIn_WaxBench",
+ "triangles": 389,
+ "parts": {
+  "MET_KitIn_WaxBench_Anchor": 8,
+  "MET_KitIn_WaxBench_Iron": 156,
+  "MET_KitIn_WaxBench_PisteBlue": 12,
+  "MET_KitIn_WaxBench_Red": 72,
+  "MET_KitIn_WaxBench_Timber": 105,
+  "MET_KitIn_WaxBench_White": 24,
+  "MET_KitIn_WaxBench_WoodDark": 12
+ },
+ "size_studio": [
+  7.2,
+  3.9,
+  2.72
+ ],
+ "markers": {
+  "Work": [
+   0.0,
+   0.0,
+   -1.6
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

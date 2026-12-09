@@ -1,0 +1,17 @@
+{
+ "name": "MET_KitSlope_QueueRope_4",
+ "triangles": 272,
+ "parts": {
+  "MET_KitSlope_QueueRope_4_Anchor": 8,
+  "MET_KitSlope_QueueRope_4_Brass": 24,
+  "MET_KitSlope_QueueRope_4_Cord": 240
+ },
+ "size_studio": [
+  3.84,
+  3.12,
+  0.16
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

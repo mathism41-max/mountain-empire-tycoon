@@ -1,0 +1,167 @@
+{
+ "MET_KitSlope_StartGate_A": {
+  "tris": 1552,
+  "parts": 11,
+  "size": [
+   22.75,
+   19.11,
+   8.54
+  ],
+  "kb": 89,
+  "role": "portique de départ des pistes, palier 3 (planche 115)"
+ },
+ "MET_KitSlope_StartGate_A_Look2": {
+  "tris": 640,
+  "parts": 5,
+  "size": [
+   23.8,
+   18.31,
+   7.2
+  ],
+  "kb": 46,
+  "role": "portique de départ, palier 2"
+ },
+ "MET_KitSlope_StartGate_A_Look1": {
+  "tris": 92,
+  "parts": 5,
+  "size": [
+   19.6,
+   13.3,
+   3.6
+  ],
+  "kb": 31,
+  "role": "portique de départ, palier 1 blocs (DEC-077)"
+ },
+ "MET_KitSlope_Turnstile_A": {
+  "tris": 384,
+  "parts": 9,
+  "size": [
+   5.28,
+   5.6,
+   3.2
+  ],
+  "kb": 53,
+  "role": "borne de forfait à tourniquet, palier 3 (planche 115)"
+ },
+ "MET_KitSlope_Turnstile_A_Look2": {
+  "tris": 168,
+  "parts": 7,
+  "size": [
+   5.28,
+   3.56,
+   3.2
+  ],
+  "kb": 41,
+  "role": "borne de forfait, palier 2"
+ },
+ "MET_KitSlope_Turnstile_A_Look1": {
+  "tris": 80,
+  "parts": 4,
+  "size": [
+   5.0,
+   3.4,
+   3.0
+  ],
+  "kb": 26,
+  "role": "borne de forfait, palier 1 blocs"
+ },
+ "MET_KitSlope_QueuePost_Red": {
+  "tris": 280,
+  "parts": 4,
+  "size": [
+   1.2,
+   3.6,
+   1.2
+  ],
+  "kb": 32,
+  "role": "poteau rouge de file d'attente (DEC-078)"
+ },
+ "MET_KitSlope_QueueRope_8": {
+  "tris": 272,
+  "parts": 3,
+  "size": [
+   7.84,
+   3.12,
+   0.16
+  ],
+  "kb": 33,
+  "role": "cordon rouge, entraxe 8 studs (DEC-078)"
+ },
+ "MET_KitSlope_QueueRope_4": {
+  "tris": 272,
+  "parts": 3,
+  "size": [
+   3.84,
+   3.12,
+   0.16
+  ],
+  "kb": 33,
+  "role": "cordon rouge, entraxe 4 studs (DEC-078)"
+ },
+ "MET_KitSlope_BannerArch_A": {
+  "tris": 344,
+  "parts": 7,
+  "size": [
+   22.86,
+   13.05,
+   3.16
+  ],
+  "kb": 43,
+  "role": "arche à banderole vierge (planche 133)"
+ },
+ "MET_KitSlope_BannerPole_A": {
+  "tris": 248,
+  "parts": 7,
+  "size": [
+   5.4,
+   12.92,
+   1.6
+  ],
+  "kb": 42,
+  "role": "bannière sur mât (planche 133)"
+ },
+ "MET_KitSlope_SlalomGate_A": {
+  "tris": 260,
+  "parts": 4,
+  "size": [
+   3.28,
+   6.58,
+   0.28
+  ],
+  "kb": 31,
+  "role": "porte de slalom, couleur posée par le code (planche 133)"
+ },
+ "MET_KitSlope_Floodlight_A": {
+  "tris": 1036,
+  "parts": 5,
+  "size": [
+   4.8,
+   15.69,
+   5.6
+  ],
+  "kb": 60,
+  "role": "projecteur de piste sur pylône (planches 133, 134)"
+ },
+ "MET_KitSlope_Torch_A": {
+  "tris": 324,
+  "parts": 7,
+  "size": [
+   1.84,
+   7.3,
+   1.84
+  ],
+  "kb": 45,
+  "role": "torche à panier (planche 134)"
+ },
+ "MET_KitSlope_LampBanner_A": {
+  "tris": 388,
+  "parts": 8,
+  "size": [
+   5.6,
+   10.55,
+   1.8
+  ],
+  "kb": 49,
+  "role": "lampadaire à lanterne et bannière vierge (planche 134)"
+ }
+}

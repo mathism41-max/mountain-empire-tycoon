@@ -1,0 +1,29 @@
+{
+ "name": "MET_KitIn_Lantern_Storm",
+ "triangles": 476,
+ "parts": {
+  "MET_KitIn_Lantern_Storm_Anchor": 8,
+  "MET_KitIn_Lantern_Storm_Brass": 44,
+  "MET_KitIn_Lantern_Storm_Glass": 100,
+  "MET_KitIn_Lantern_Storm_Iron": 324
+ },
+ "size_studio": [
+  1.16,
+  2.38,
+  1.0
+ ],
+ "markers": {
+  "Light": [
+   0.0,
+   0.95,
+   0.0
+  ],
+  "Handle": [
+   0.0,
+   2.35,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

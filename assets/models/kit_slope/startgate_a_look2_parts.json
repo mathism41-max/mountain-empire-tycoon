@@ -1,0 +1,43 @@
+{
+ "name": "MET_KitSlope_StartGate_A_Look2",
+ "triangles": 640,
+ "parts": {
+  "MET_KitSlope_StartGate_A_Look2_Anchor": 8,
+  "MET_KitSlope_StartGate_A_Look2_Sign_WoodLight": 44,
+  "MET_KitSlope_StartGate_A_Look2_Snow": 116,
+  "MET_KitSlope_StartGate_A_Look2_Timber": 48,
+  "MET_KitSlope_StartGate_A_Look2_WoodLight": 424
+ },
+ "size_studio": [
+  23.8,
+  18.31,
+  7.2
+ ],
+ "markers": {
+  "Gate_1": [
+   -4.6,
+   0.0,
+   0.0
+  ],
+  "Gate_2": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Gate_3": [
+   4.6,
+   0.0,
+   0.0
+  ],
+  "Sign": [
+   0.0,
+   9.5,
+   -2.7
+  ]
+ },
+ "colliders": [
+  "Body_1",
+  "Body_2"
+ ],
+ "date": "2026-12-09"
+}

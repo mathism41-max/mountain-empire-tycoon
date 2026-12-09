@@ -1,0 +1,41 @@
+{
+ "name": "MET_KitSlope_LampBanner_A",
+ "triangles": 388,
+ "parts": {
+  "MET_KitSlope_LampBanner_A_Anchor": 8,
+  "MET_KitSlope_LampBanner_A_Concrete": 44,
+  "MET_KitSlope_LampBanner_A_Iron": 114,
+  "MET_KitSlope_LampBanner_A_Light": 12,
+  "MET_KitSlope_LampBanner_A_Sign_BannerNavy": 12,
+  "MET_KitSlope_LampBanner_A_Snow": 138,
+  "MET_KitSlope_LampBanner_A_Stone": 12,
+  "MET_KitSlope_LampBanner_A_Timber": 48
+ },
+ "size_studio": [
+  5.6,
+  10.55,
+  1.8
+ ],
+ "markers": {
+  "Light": [
+   2.4,
+   7.45,
+   0.0
+  ],
+  "Sign": [
+   -1.22,
+   6.7,
+   -0.05
+  ],
+  "Sign_Back": [
+   -1.22,
+   6.7,
+   0.05
+  ]
+ },
+ "colliders": [
+  "Body_1",
+  "Body_2"
+ ],
+ "date": "2026-12-09"
+}

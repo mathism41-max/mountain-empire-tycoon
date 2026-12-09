@@ -1,0 +1,30 @@
+{
+ "name": "MET_KitIn_Railing_Carved_8",
+ "triangles": 940,
+ "parts": {
+  "MET_KitIn_Railing_Carved_8_Anchor": 8,
+  "MET_KitIn_Railing_Carved_8_WoodDark": 68,
+  "MET_KitIn_Railing_Carved_8_WoodLight": 864
+ },
+ "size_studio": [
+  8.0,
+  3.55,
+  0.64
+ ],
+ "markers": {
+  "Snap_L": [
+   -4.0,
+   0.0,
+   0.0
+  ],
+  "Snap_R": [
+   4.0,
+   0.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Rail"
+ ],
+ "date": "2026-12-09"
+}

@@ -3,7 +3,7 @@
 -- Propriétaire : art-blender-artist. Outil d'import, pas du code de jeu : rien ici n'est chargé par le jeu.
 -- restaurant du village
 -- Usage (Studio Director, MET_Sandbox, mode Édition) : après l'envoi Open Cloud, insert_asset et FinishImport :
---   FinishImport { name = "MET_Village_Resto_1", folder = "Village", x = 40, y = 27, z = 32, parts = 16 }
+--   FinishImport { name = "MET_Village_Resto_1", folder = "Village", x = 40, y = 27, z = 32, parts = 24 }
 --   FinishImport { name = "MET_Village_Resto_2", folder = "Village", x = 40, y = 27, z = 32, parts = 12 }
 -- puis sélectionner le ou les Models rangés dans ReplicatedStorage.MET_Assets et coller ce fichier dans la barre
 -- de commande. Pour chaque Model : 1. aucune MeshPart ne collisionne (collisions = Parts simples), ancrage ;
@@ -24,9 +24,13 @@ local MAPS: { [string]: { string } } = {
 local EXTRA: { [string]: { color: string, material: Enum.Material } } = {
 	Cream = { color = "E6DCC3", material = Enum.Material.SmoothPlastic },
 	Ice = { color = "B4D7EC", material = Enum.Material.Ice },
+	Rope = { color = "9C8560", material = Enum.Material.Fabric },
+	PaintBlue = { color = "2F6FD6", material = Enum.Material.Wood },
+	Water = { color = "3E8DAE", material = Enum.Material.Glass },
+	Slate = { color = "3B3F46", material = Enum.Material.Slate },
 }
 
-type Box = { name: string, cf: CFrame, size: Vector3 }
+type Box = { name: string, cf: CFrame, size: Vector3, truss: boolean? }
 type Spec = { colliders: { Box }, markers: { [string]: CFrame }, hidden: { string }, sleepGlass: boolean,
 	attrs: { [string]: any }, transp: { [string]: number } }
 local SPECS: { [string]: Spec } = {
@@ -39,12 +43,13 @@ local SPECS: { [string]: Spec } = {
 			{ name = "MenuBoard", cf = CFrame.new(17.2, 1.95, -3.05, 1, 0, 0, 0, 1, 0, 0, 0, 1), size = Vector3.new(2.000, 3.900, 1.300) },
 		},
 		markers = {
+			StoreyBase = CFrame.lookAt(Vector3.new(0, 14, 6), Vector3.new(0, 14, 5)),
+			Smoke_1 = CFrame.new(-6, 24.2, 9.5),
 			Sign = CFrame.lookAt(Vector3.new(0, 8.9, -2.465), Vector3.new(0, 8.9, -3.465)),
 			Lights_1 = CFrame.new(-2.9, 4.5, -3.05),
 			Lights_2 = CFrame.new(2.9, 4.5, -3.05),
 			Steam = CFrame.new(15, 11, 9.5),
 			Lights_3 = CFrame.new(15.3, 3.6, 2),
-			Smoke_1 = CFrame.new(-6, 24.2, 9.5),
 			Door = CFrame.lookAt(Vector3.new(0, 0, -4.2), Vector3.new(0, 0, -5.2)),
 			Pile_1 = CFrame.lookAt(Vector3.new(9, 0, -9.5), Vector3.new(9, 0, -10.5)),
 		},
@@ -173,7 +178,7 @@ for _, root in Selection:Get() do
 		local folder = Instance.new("Folder")
 		folder.Name = "Colliders"
 		for _, b in spec.colliders do
-			local p = Instance.new("Part")
+			local p: BasePart = if b.truss then Instance.new("TrussPart") else Instance.new("Part")
 			p.Name = b.name
 			p.Anchored = true
 			p.CanCollide = true

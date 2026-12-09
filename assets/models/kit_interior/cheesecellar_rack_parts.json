@@ -1,0 +1,47 @@
+{
+ "name": "MET_KitIn_CheeseCellar_Rack",
+ "triangles": 916,
+ "parts": {
+  "MET_KitIn_CheeseCellar_Rack_Anchor": 8,
+  "MET_KitIn_CheeseCellar_Rack_Cheese": 704,
+  "MET_KitIn_CheeseCellar_Rack_Iron": 12,
+  "MET_KitIn_CheeseCellar_Rack_Timber": 72,
+  "MET_KitIn_CheeseCellar_Rack_WoodLight": 120
+ },
+ "size_studio": [
+  6.76,
+  8.6,
+  2.76
+ ],
+ "markers": {
+  "Shelf_1": [
+   0.0,
+   0.5,
+   0.0
+  ],
+  "Shelf_2": [
+   0.0,
+   2.1,
+   0.0
+  ],
+  "Shelf_3": [
+   0.0,
+   3.7,
+   0.0
+  ],
+  "Shelf_4": [
+   0.0,
+   5.3,
+   0.0
+  ],
+  "Shelf_5": [
+   0.0,
+   6.9,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

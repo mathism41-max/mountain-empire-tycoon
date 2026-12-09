@@ -1,0 +1,25 @@
+{
+ "name": "MET_KitIn_BootRack",
+ "triangles": 844,
+ "parts": {
+  "MET_KitIn_BootRack_Anchor": 8,
+  "MET_KitIn_BootRack_Gear": 240,
+  "MET_KitIn_BootRack_Iron": 192,
+  "MET_KitIn_BootRack_PisteBlue": 48,
+  "MET_KitIn_BootRack_Red": 48,
+  "MET_KitIn_BootRack_Rubber": 192,
+  "MET_KitIn_BootRack_White": 48,
+  "MET_KitIn_BootRack_WoodDark": 12,
+  "MET_KitIn_BootRack_WoodLight": 56
+ },
+ "size_studio": [
+  5.44,
+  3.23,
+  2.2
+ ],
+ "markers": {},
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}
