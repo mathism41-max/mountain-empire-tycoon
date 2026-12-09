@@ -1,5 +1,5 @@
 --!strict
--- CharacterRigs.spec : personnages Roblox R15 (DEC-115 ; Config/CharacterRigs, Utilities/R15Rules) : réglage et repli, apparences variées et stables, bornes de la HumanoidDescription, aucun vêtement (DEC-100), clips et replis, budget d'animation (distance, plafond), vitesse de marche, clés de pool. Propriétaire : lead-luau-developer.
+-- CharacterRigs.spec : personnages Roblox R15 (DEC-115 ; Config/CharacterRigs, Utilities/R15Rules) : réglage et repli, apparences variées et stables, bornes de la HumanoidDescription, tenues de foule simples (DEC-117), clips et replis, budget d'animation (distance, plafond), vitesse de marche, clés de pool. Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -20,7 +20,7 @@ return function(test: TestKit.TestFn)
 		Equal(R15Rules.Enabled(nil, 8), false)
 	end)
 
-	test("CharacterRigs : apparences dans les bornes de Roblox, sans vêtement", function()
+	test("CharacterRigs : apparences dans les bornes de Roblox, tenues de foule simples", function()
 		True(#CharacterRigs.Appearances >= 4, "assez d'apparences pour une foule variée")
 		for index, look in CharacterRigs.Appearances do
 			True(look.height >= 0.9 and look.height <= 1.05, `{index} : hauteur`)
@@ -30,12 +30,14 @@ return function(test: TestKit.TestFn)
 			for _, id in { look.head, look.torso, look.leftArm, look.rightArm, look.leftLeg, look.rightLeg } do
 				True(id >= 0 and id % 1 == 0, `{index} : identifiant de pièce entier`)
 			end
-			-- DEC-100 : aucun champ de vêtement dans une apparence.
-			local fields = look :: any
-			True(
-				fields.shirt == nil and fields.pants3d == nil and fields.accessories == nil,
-				`{index} : aucun vêtement`
-			)
+			-- DEC-117 : tenue de foule simple (Shirt/Pants classiques, 0 à 1 accessoire rigide, jamais « layered »).
+			True(look.shirtId >= 0 and look.shirtId % 1 == 0, `{index} : Shirt entier`)
+			True(look.pantsId >= 0 and look.pantsId % 1 == 0, `{index} : Pants entier`)
+			True(#look.accessories <= CharacterRigs.MaxAccessories, `{index} : 0 à 1 accessoire`)
+			for _, item in look.accessories do
+				True(item.id > 0 and item.id % 1 == 0, `{index} : accessoire {item.name}`)
+				True(item.kind == "Hat" or item.kind == "Face" or item.kind == "Neck", `{index} : rigide`)
+			end
 		end
 		-- deux apparences voisines ne portent pas la même veste
 		local jackets: { [string]: boolean } = {}

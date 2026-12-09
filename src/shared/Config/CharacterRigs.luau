@@ -1,5 +1,5 @@
 --!strict
--- CharacterRigs (Config) : personnages Roblox R15 (DEC-115) : réglage des visiteurs (R15 ou ancien système), apparences des gabarits (couleurs du corps et proportions, pièces de corps gratuites de Roblox, aucun vêtement : DEC-100), animations (Blender plus tard, sinon celles par défaut de Roblox), budget d'animation par distance. Propriétaire : lead-luau-developer.
+-- CharacterRigs (Config) : personnages Roblox R15 (DEC-115) : réglage des visiteurs (R15 ou ancien système), apparences des gabarits (couleurs du corps et proportions, pièces de corps gratuites de Roblox, tenues de foule simples : DEC-117), animations (Blender plus tard, sinon celles par défaut de Roblox), budget d'animation par distance. Propriétaire : lead-luau-developer.
 --
 -- Gabarits : construits par le SERVEUR au démarrage (Services/CharacterRigService, Players:
 -- CreateHumanoidModelFromDescriptionAsync, rig R15) dans ReplicatedStorage.<TemplateFolder>, répliqués UNE fois ; chaque
@@ -14,7 +14,17 @@ export type RigMode = "R15" | "Legacy"
 -- un avatar déjà créé : reconstruction des FastClusters).
 -- Proportions : échelles de la HumanoidDescription (bornes de Roblox : Height 0,9..1,05 ; Width 0,7..1 ; Head 0,95..1 ;
 -- BodyType 0..1 ; Proportion 0..1). Pièces de corps : identifiants de pièces GRATUITES du catalogue (0 = pièce par défaut
--- de Roblox) ; AUCUN vêtement (Shirt, Pants, accessoires de vêtement) sans accord du créateur (DEC-100).
+-- de Roblox).
+-- Tenues de foule (décision du créateur du 2026-12-10, DEC-117 : remplace DEC-100 pour les visiteurs) : Shirt et Pants
+-- CLASSIQUES et 0 à 1 accessoire RIGIDE (Hat, Face, Neck ; jamais de vêtement « layered », coût PS5), articles publiés
+-- par Roblox d'abord, cohérents avec une station de ski ; 0 = pas d'article (corps coloré). Ce qui manque (vraies
+-- combinaisons de ski classiques) est à fabriquer par l'Art. Article qui ne se charge pas : visiteur sans cet article
+-- (Services/CharacterRigService, journal en Studio). Identifiants vérifiés le 2026-12-10 (economy.roblox.com/v2/assets/
+-- <id>/details, mêmes données que MarketplaceService:GetProductInfo ; contrôle répété en Studio au démarrage) :
+-- créateur Roblox (id 1), type 11 Shirt, 12 Pants, 8 Hat, 43 Neck. Belles tenues des PNJ essentiels : plus tard.
+export type OutfitKind = "Hat" | "Face" | "Neck"
+export type OutfitItem = { id: number, kind: OutfitKind, name: string }
+
 export type Appearance = {
 	skin: Color3, -- tête
 	jacket: Color3, -- torse et bras
@@ -29,6 +39,9 @@ export type Appearance = {
 	rightArm: number,
 	leftLeg: number,
 	rightLeg: number,
+	shirtId: number, -- Shirt classique (0 : aucun)
+	pantsId: number, -- Pants classique (0 : aucun)
+	accessories: { OutfitItem }, -- 0 à MaxAccessories accessoires rigides
 }
 
 -- Clips des personnages (clé -> identifiant d'animation publiée). "" = pas encore d'animation Blender : repli sur
@@ -61,6 +74,7 @@ export type CharacterRigsConfig = {
 	SkiThickness: number, -- studs : hauteur des skis sous les pieds
 	SkiSize: Vector3,
 	SkiColors: { Color3 },
+	MaxAccessories: number, -- DEC-117 : tenues de foule simples (0 à 1 accessoire)
 	LogSeconds: number, -- Studio seulement : bilan « [R15Rig] n animés / n visibles » toutes les LogSeconds secondes
 }
 
@@ -85,6 +99,10 @@ local Config: CharacterRigsConfig = {
 			rightArm = 0,
 			leftLeg = 0,
 			rightLeg = 0,
+			-- combinaison de ski couleur du corps (à fabriquer)
+			shirtId = 0,
+			pantsId = 0,
+			accessories = { { id = 113326416, kind = "Hat", name = "White Helmet with Goggles" } },
 		},
 		{
 			skin = Color3.fromHex("C68E64"),
@@ -100,6 +118,9 @@ local Config: CharacterRigsConfig = {
 			rightArm = 0,
 			leftLeg = 0,
 			rightLeg = 0,
+			shirtId = 144076358, -- Blue and Black Motorcycle Shirt
+			pantsId = 382537569, -- Black Jeans
+			accessories = { { id = 99855766, kind = "Hat", name = "Snow Patrol Beanie" } },
 		},
 		{
 			skin = Color3.fromHex("F3D2B7"),
@@ -115,6 +136,10 @@ local Config: CharacterRigsConfig = {
 			rightArm = 0,
 			leftLeg = 0,
 			rightLeg = 0,
+			-- combinaison de ski couleur du corps (à fabriquer)
+			shirtId = 0,
+			pantsId = 0,
+			accessories = { { id = 151313133, kind = "Hat", name = "Super Ski Goggles" } },
 		},
 		{
 			skin = Color3.fromHex("8D5A3B"),
@@ -130,6 +155,9 @@ local Config: CharacterRigsConfig = {
 			rightArm = 0,
 			leftLeg = 0,
 			rightLeg = 0,
+			shirtId = 144076436, -- Grey Striped Shirt with Denim Jacket
+			pantsId = 144076760, -- Dark Green Jeans
+			accessories = { { id = 99860652, kind = "Neck", name = "Crimson Winter Scarf" } },
 		},
 		{
 			skin = Color3.fromHex("E0B08C"),
@@ -145,6 +173,10 @@ local Config: CharacterRigsConfig = {
 			rightArm = 0,
 			leftLeg = 0,
 			rightLeg = 0,
+			-- combinaison de ski couleur du corps (à fabriquer)
+			shirtId = 0,
+			pantsId = 0,
+			accessories = { { id = 323420663, kind = "Neck", name = "Purple Winter Scarf" } },
 		},
 		{
 			skin = Color3.fromHex("5E3A26"),
@@ -160,6 +192,9 @@ local Config: CharacterRigsConfig = {
 			rightArm = 0,
 			leftLeg = 0,
 			rightLeg = 0,
+			shirtId = 398633584, -- Denim Jacket with White Hoodie
+			pantsId = 382538503, -- Black Jeans with Sneakers
+			accessories = { { id = 100930416, kind = "Hat", name = "Snowboarding Beanie" } },
 		},
 		{
 			skin = Color3.fromHex("F1C9A5"),
@@ -175,6 +210,10 @@ local Config: CharacterRigsConfig = {
 			rightArm = 0,
 			leftLeg = 0,
 			rightLeg = 0,
+			-- combinaison de ski couleur du corps (à fabriquer)
+			shirtId = 0,
+			pantsId = 0,
+			accessories = { { id = 17614431, kind = "Hat", name = "Winter Ski Cap" } },
 		},
 		{
 			skin = Color3.fromHex("B97A56"),
@@ -190,6 +229,9 @@ local Config: CharacterRigsConfig = {
 			rightArm = 0,
 			leftLeg = 0,
 			rightLeg = 0,
+			shirtId = 398635081, -- Blue Plaid Shirt
+			pantsId = 129459077, -- Black Slacks
+			accessories = {},
 		},
 	},
 	-- Animations Blender publiées (DEC-115) : à remplir par l'Art ("rbxassetid://..."). Vides : DefaultClips.
@@ -234,6 +276,7 @@ local Config: CharacterRigsConfig = {
 	SkiThickness = 0.15,
 	SkiSize = Vector3.new(0.35, 0.12, 5.2),
 	SkiColors = { Color3.fromHex("1B2A4E"), Color3.fromHex("C8282E"), Color3.fromHex("F2F2EE") },
+	MaxAccessories = 1,
 	LogSeconds = 10,
 }
 
@@ -264,6 +307,18 @@ do
 	assert(Config.MaxAnimated <= Config.VisibleMax, "[Config.CharacterRigs] MaxAnimated <= VisibleMax")
 	assert(Config.AnimateStuds <= Config.DetailStuds, "[Config.CharacterRigs] AnimateStuds <= DetailStuds")
 	assert(Config.DetailStuds <= Config.HideStuds, "[Config.CharacterRigs] DetailStuds <= HideStuds")
+	for index, look in Config.Appearances do
+		assert(
+			#look.accessories <= Config.MaxAccessories,
+			`[Config.CharacterRigs] apparence {index} : trop d'accessoires`
+		)
+		for _, item in look.accessories do
+			assert(
+				item.kind == "Hat" or item.kind == "Face" or item.kind == "Neck",
+				`[Config.CharacterRigs] apparence {index} : accessoire rigide seulement`
+			)
+		end
+	end
 end
 
 return Config
