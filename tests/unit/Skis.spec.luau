@@ -1,8 +1,8 @@
 --!strict
 -- Skis.spec : skis du joueur (DEC-089 point 3, DEC-090, ECONOMIE_BOUTIQUE_V2 §8, SCENE_CH02_SKIS_D_EMILE §4) : Config/Movement.Skis, Utilities/SkiRules (possession, sol, plafonds, pente, glisse jamais au-delà du plafond, freinage, virage borné, mode chaussé / à l'épaule / à pied, schéma de SkisWear, contrôle de la vitesse réelle), Remotes SkisWear / SkisGift, attributs du Player. Propriétaire : lead-luau-developer.
 -- Règles PURES : aucun service. SkiService (plafond lu sous les pieds, modèle porté), SkiController (Humanoid:Move,
--- scène du don) et le contrôle de vitesse de MovementService se vérifient en Play. Écrite le 2026-12-09, NON exécutée à
--- la livraison.
+-- contrainte de glisse LinearVelocity, scène du don) et le contrôle de vitesse de MovementService se vérifient en
+-- Play. Écrite le 2026-12-09, NON exécutée à la livraison.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -206,6 +206,56 @@ return function(test: TestKit.TestFn)
 		Equal(SkiRules.MoveScale(30, 0), 0, "personnage figé")
 		Equal(SkiRules.MoveScale(0 / 0, 70), 0)
 		Equal(SkiRules.MoveScale(-5, 70), 0)
+	end)
+
+	test("contrainte de glisse : consigne dans la direction de glisse, bornée à la WalkSpeed", function()
+		local vx, vz = SkiRules.DriveVelocity(35, 0, -1, 70)
+		Near(vx, 0, 1e-12)
+		Near(vz, -35, 1e-9, "vitesse de glisse sous la WalkSpeed : tenue telle quelle")
+		local hx, hz = SkiRules.DriveVelocity(90, 3, 4, 80)
+		Near(math.sqrt(hx * hx + hz * hz), 80, 1e-9, "bornée à la WalkSpeed du serveur")
+		Near(hx / hz, 3 / 4, 1e-9, "direction normalisée gardée")
+		local sx, sz = SkiRules.DriveVelocity(30, 1, 0, 0)
+		Equal(sx, 0, "personnage figé (WalkSpeed 0) : consigne nulle")
+		Equal(sz, 0)
+		local nx, nz = SkiRules.DriveVelocity(0 / 0, 1, 0, 70)
+		Equal(nx, 0, "NaN -> arrêt")
+		Equal(nz, 0)
+		local ax, az = SkiRules.DriveVelocity(30, 0, 0, 70)
+		Equal(ax, 0, "sans direction : arrêt")
+		Equal(az, 0)
+		local bx, bz = SkiRules.DriveVelocity(-5, 1, 0, 70)
+		Equal(bx, 0, "vitesse négative : arrêt")
+		Equal(bz, 0)
+		for _, walk in { SKIS.FlatSpeed, SKIS.MaxSpeedOffPiste, SKIS.MaxSpeedGentle, SKIS.MaxSpeedSteep } do
+			local x, z = SkiRules.DriveVelocity(1e9, 1, 1, walk)
+			True(math.sqrt(x * x + z * z) <= walk + 1e-9, "contrôle serveur : consigne <= WalkSpeed")
+		end
+	end)
+
+	test("contrainte de glisse : force bornée proportionnelle à la masse", function()
+		Near(SkiRules.DriveForce(12), 12 * SKIS.DriveAccel, 1e-9)
+		Equal(SkiRules.DriveForce(0), 0, "masse nulle : contrainte inerte")
+		Equal(SkiRules.DriveForce(-3), 0)
+		Equal(SkiRules.DriveForce(0 / 0), 0)
+		Equal(SkiRules.DriveForce(math.huge), 0, "jamais de force infinie")
+		True(SKIS.DriveAccel > SKIS.BrakeDecel, "la contrainte suit le freinage le plus franc")
+	end)
+
+	test("contrainte de glisse : glisse ramenée à la vitesse réelle contre un obstacle", function()
+		Equal(SkiRules.Reconcile(70, 0), SKIS.DriveSlack, "mur : la consigne repart de la vitesse réelle + marge")
+		Equal(SkiRules.Reconcile(40, 38), 40, "vitesse réelle proche : glisse inchangée")
+		Equal(SkiRules.Reconcile(40, 75), 40, "jamais accélérée par la mesure")
+		Equal(SkiRules.Reconcile(40, 0 / 0), 40, "mesure invalide : glisse inchangée")
+		Equal(SkiRules.Reconcile(0 / 0, 20), 0)
+		Equal(SkiRules.Reconcile(-4, 20), 0, "jamais négative")
+	end)
+
+	test("contrainte de glisse : diagnostic de fuite seulement sous la WalkSpeed", function()
+		True(SkiRules.DriveLeaks(30, 70, 70), "consigne 30, réelle 70 : le Humanoid l'emporte")
+		True(not SkiRules.DriveLeaks(30, 35, 70), "réelle proche de la consigne")
+		True(not SkiRules.DriveLeaks(65, 70, 70), "consigne au plafond : indiscernable, pas d'alerte")
+		True(not SkiRules.DriveLeaks(0 / 0, 70, 70))
 	end)
 
 	test("intention : MoveDirection lue telle quelle, bornée à 1, NaN ignoré", function()
