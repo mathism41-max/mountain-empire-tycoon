@@ -81,6 +81,8 @@ export type ParkingConfig = {
 	SpeedMetersPerSecond: number, -- vitesse sur la voie
 	FadeSeconds: number, -- fondu d'apparition au départ
 	SkiersShown: number, -- skieurs montrés qui descendent à Door_1 (DEC-073 : environ 10, figurants courts)
+	SkierWalkStuds: number, -- distance parcourue par un figurant depuis Door_1, droit devant (vers l'extérieur)
+	DoorClearStuds: number, -- espace libre exigé au-delà de cette marche (tests : aucun véhicule dans le couloir)
 }
 
 local function v(
@@ -189,7 +191,10 @@ local VISUALS: { [string]: { Visual } } = {
 	},
 	ACC_07 = { v("MET_Skill_ACC07_PanneauxRoute", SIGN_BLUE, F, 1.6, -96.1, 10, "Sign") },
 	ACC_08 = { v("MET_Skill_ACC08_PresentoirForfaits", nil, F, 16.2, -58.0, 0, "Crate") },
-	ACC_09 = { v("MET_Skill_ACC09_KiosqueTourisme", tree("MET_Skill_ACC09_KiosqueTourisme"), F, -69, -104, 0, "Kiosk") },
+	-- 2026-12-09 : (-69 ; -104) -> (-60 ; -89). L'ancienne place était DANS l'annexe de l'hôtel niv. 2 sur Hotel_A
+	-- (V1Look.HotelL2 : x -84,8 à -65,6, z -107,2 à -92,8) ; ici, devant le parking (façade vers les cars), hors des
+	-- annexes de l'école et de l'hôtel.
+	ACC_09 = { v("MET_Skill_ACC09_KiosqueTourisme", tree("MET_Skill_ACC09_KiosqueTourisme"), F, -60, -89, 0, "Kiosk") },
 	ACC_10 = {
 		v("MET_Skill_ACC10_BornesForfaits", tree("MET_Skill_ACC10_BornesForfaits"), F, 13.5, -60.5, 0, "Post", {
 			lit = "Night",
@@ -205,7 +210,10 @@ local VISUALS: { [string]: { Visual } } = {
 	ACC_13 = { v("MET_Skill_ACC13_DeuxiemeFile", QUEUE_BARRIER, F, 22.3, -70, 6, "Fence") },
 	ACC_14 = { v("MET_Skill_ACC14_BancChauffe", BENCH, F, 17.2, -74, 18, "Bench") },
 	ACC_SB = {
-		v("MET_Skill_ACCSB_CarRougeEmile", tree("MET_Skill_ACCSB_CarRougeEmile"), F, -38, -103.6, 12, "Bus", {
+		-- Play du 2026-12-09 : x -38 -> -35,5. Porte (Door_1) côté -X, vers le bus jaune : le couloir des skieurs
+		-- (SkierWalkStuds + DoorClearStuds = 13 studs depuis la porte) reste libre (tests/unit/SkillVisuals.spec) ; à
+		-- 1,9 m de l'allée A1 (aucun chevauchement).
+		v("MET_Skill_ACCSB_CarRougeEmile", tree("MET_Skill_ACCSB_CarRougeEmile"), F, -35.5, -103.6, 12, "Bus", {
 			motion = "Vehicle",
 			vehicle = "EmileBus",
 		}),
@@ -404,6 +412,8 @@ local PARKING: ParkingConfig = table.freeze({
 	SpeedMetersPerSecond = 9, -- ≈ 32 km/h : le car d'Émile (15 s, EmileBus.DelaySeconds) arrive avec son groupe
 	FadeSeconds = 1,
 	SkiersShown = 8,
+	SkierWalkStuds = 9,
+	DoorClearStuds = 4, -- Play du 2026-12-09 : au moins 4 studs libres pour les skieurs du car d'Émile
 })
 
 return table.freeze({

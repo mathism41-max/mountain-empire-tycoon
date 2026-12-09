@@ -437,7 +437,9 @@ export type ActionResult = {
 	boost: (Refonte.BoostKind | "Rush")?, -- BoostActivate ("Rush" : Coup de feu au guichet, DEC-068 ; refus "Busy" | "NotReady")
 	endsAt: number?, -- BoostActivate : nouvelle fin du boost ; SignatureUse "Lever" : fin de l'Heure de pointe ; "Bell" :
 	-- arrivée du car d'Émile (secondes UNIX serveur)
-	use: Refonte.SignatureUseKind?, -- SignatureUse : geste demandé ("Bell" | "Lever"), refus "Locked" | "Busy" | "NotReady" | "Unavailable"
+	use: Refonte.SignatureUseKind?, -- SignatureUse : geste demandé ("Bell" | "Lever"), refus "NotLoaded" | "NotOwner" |
+	-- "Invalid" | "Locked" | "Unavailable" | "Busy" (car en route / Heure de pointe en cours) | "NotReady" (recharge) |
+	-- "Full" (cloche seulement, QA m9 : file des groupes pleine ; texte Strings…Signatures.Refusals.Full, ui-ux)
 	gift: Refonte.DailyGiftResult?, -- DailyGiftOpen : contenu de la carte qui s'ouvre
 	refusal: Refonte.SkillRefusal?, -- SkillUnlock refusé : raison précise (error = "Locked" | "Points")
 	spot: string?, -- BuildAtSpot / BuildMove : emplacement visé (accepté ou refusé)

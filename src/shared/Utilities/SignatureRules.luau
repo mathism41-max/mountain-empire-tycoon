@@ -13,7 +13,9 @@
 -- Cloche (car d'Émile) : sonnée -> le car arrive `DelaySeconds` (15 s) plus tard avec `Skiers` (30) skieurs REGROUPÉS
 --   (VisitorRules.AddGroup : pris sur les arrivées suivantes) ; recharge `CooldownSeconds` (480 s) depuis la pression.
 --   Refus : "Unavailable" (station fermée), "Busy" (un car déjà en route), "NotReady" (recharge, ou arrivées du car
---   précédent pas encore toutes « rendues » : au plus un car d'avance, critère « ± 1 car »).
+--   précédent pas encore toutes « rendues » : au plus un car d'avance, critère « ± 1 car »), "Full" (cloche prête mais
+--   la file des groupes ne peut pas recevoir le car : QA m9).
+-- Arrivée sur un autre serveur (QA M4, 2026-12-09) : ArrivalGuard suppose, au pire, cloche et levier utilisés au départ.
 
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
 local Refonte = require(script.Parent.Parent.Types.Refonte)
@@ -121,12 +123,16 @@ end
 
 -- Sonner la cloche : (accepté, refus, nouvel état). `open` : station ouverte ; `debt` : skieurs du car précédent pas
 -- encore « rendus » par les arrivées suivantes (VisitorRules, state.arrivalDebt).
+-- QA m9 (2026-12-09) : `room` = places libres dans la file des groupes (VisitorRules.GroupRoom ; nil = sans limite).
+-- Testée EN DERNIER, seulement si la cloche est prête : refus distinct "Full" (aucune recharge consommée), jamais
+-- confondu avec "Busy" (car en route) ni "NotReady" (recharge).
 function SignatureRules.RingBell(
 	state: BellState?,
 	now: number,
 	open: boolean,
 	debt: number,
-	config: SignatureRulesConfig?
+	config: SignatureRulesConfig?,
+	room: number?
 ): (boolean, string?, BellState?)
 	if not validNow(now) then
 		return false, "Invalid", nil
@@ -141,6 +147,9 @@ function SignatureRules.RingBell(
 		return false, "NotReady", nil
 	end
 	local bus = cfg(config).EmileBus
+	if room ~= nil and not (room >= bus.Skiers) then
+		return false, "Full", nil -- NaN compris : jamais de car qui ne tiendrait pas dans la file
+	end
 	return true, nil, { readyAt = now + bus.CooldownSeconds, arrivesAt = now + bus.DelaySeconds }
 end
 
@@ -164,7 +173,7 @@ function SignatureRules.BellArrival(
 	return skiers, { readyAt = state.readyAt, arrivesAt = 0 }
 end
 
--- Skieurs du car d'Émile (Config) : refus « Busy » de la cloche quand la file des groupes ne peut pas les recevoir.
+-- Skieurs du car d'Émile (Config) : refus « Full » de la cloche quand la file des groupes ne peut pas les recevoir.
 function SignatureRules.BusSkiers(config: SignatureRulesConfig?): number
 	return cfg(config).EmileBus.Skiers
 end
@@ -186,6 +195,41 @@ end
 function SignatureRules.CarryUntil(lever: LeverState, bell: BellState, leftAt: number, keepSeconds: number): number
 	local keep = if keepSeconds == keepSeconds and keepSeconds > 0 then keepSeconds else 0
 	return math.max(lever.readyAt, lever.endsAt, bell.readyAt, bell.arrivesAt, leftAt + keep)
+end
+
+-- QA M4 (décision du Studio Director, 2026-12-09, correctif (a), RIEN de plus sauvegardé) : arrivée d'un joueur SANS
+-- état gardé en mémoire de CE serveur (« Jouer seul » / « Retour public », ou retour sur un autre serveur). `departedAt`
+-- = `away.departedAt` LU AU CHARGEMENT du profil (dernier instant de présence sur l'ancien serveur, horloge serveur ;
+-- 0 = inconnu). S'il date de moins de `EmileBus.CooldownSeconds` (480 s), on suppose le pire : cloche sonnée et levier
+-- tiré à cet instant. Cloche prête au plus tôt à departedAt + CooldownSeconds ; levier à departedAt + DurationSeconds +
+-- RestSeconds (300 s). Ne fait qu'AVANCER les recharges (max avec l'état reçu) ; aucune Heure de pointe ni aucun car
+-- n'est créé. Un `departedAt` dans le futur (horloges de deux serveurs) compte comme « maintenant ». Nouveaux états.
+function SignatureRules.ArrivalGuard(
+	lever: LeverState,
+	bell: BellState,
+	departedAt: number?,
+	now: number,
+	config: SignatureRulesConfig?
+): (LeverState, BellState)
+	local leverOut: LeverState = { endsAt = lever.endsAt, readyAt = lever.readyAt, by = lever.by }
+	local bellOut: BellState = { readyAt = bell.readyAt, arrivesAt = bell.arrivesAt }
+	if not validNow(now) or not validNow(departedAt) or (departedAt :: number) <= 0 then
+		return leverOut, bellOut
+	end
+	local c = cfg(config)
+	local at = math.min(departedAt :: number, now)
+	if now - at >= c.EmileBus.CooldownSeconds then
+		return leverOut, bellOut
+	end
+	local bellReady = at + c.EmileBus.CooldownSeconds
+	local leverReady = at + c.RushHour.DurationSeconds + c.RushHour.RestSeconds
+	if bellReady > now then
+		bellOut.readyAt = math.max(bellOut.readyAt, bellReady)
+	end
+	if leverReady > now then
+		leverOut.readyAt = math.max(leverOut.readyAt, leverReady)
+	end
+	return leverOut, bellOut
 end
 
 function SignatureRules.BellReadyAtAttribute(state: BellState?, now: number): number

@@ -3,10 +3,13 @@
 -- Références : Utilities/EconomyRules.EarnRateThresholdCents (ARBRE_COMPETENCES_XP §4 ter), SignatureRules, VisitorRules,
 -- SkillTreeRules, RefonteRequests.Validators.SignatureUse.
 
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local EconomyProgression = require(ReplicatedStorage.Shared.Config.EconomyProgression)
 local EconomyRules = require(ReplicatedStorage.Shared.Utilities.EconomyRules)
+local PlayerData = require(ReplicatedStorage.Shared.Types.PlayerData)
 local RefonteRequests = require(ReplicatedStorage.Shared.Utilities.RefonteRequests)
 local SignatureRules = require(ReplicatedStorage.Shared.Utilities.SignatureRules)
 local SkillTreeRules = require(ReplicatedStorage.Shared.Utilities.SkillTreeRules)
@@ -15,7 +18,7 @@ local VisitorRules = require(ReplicatedStorage.Shared.Utilities.VisitorRules)
 local VisitorTypes = require(ReplicatedStorage.Shared.Types.Visitor)
 local XpRules = require(ReplicatedStorage.Shared.Utilities.XpRules)
 
-local Equal, Near, True = TestKit.Equal, TestKit.Near, TestKit.True
+local Equal, Near, Nil, True = TestKit.Equal, TestKit.Near, TestKit.Nil, TestKit.True
 
 local function counterEnv(overrides: { [string]: any }?): VisitorTypes.CounterEnv
 	local value: { [string]: any } = {
@@ -81,8 +84,22 @@ return function(test: TestKit.TestFn)
 	)
 
 	test("earnRate : jamais sous 700 €, croissant avec le niveau, un abus reste signalé", function()
-		local floor = EconomyRules.EarnRateGuard.FloorCents
+		-- QA m10 : valeurs dans Config/Economy.Guards (plancher = EarnedPerMinuteWarnCents), plus de copie dans EconomyRules.
+		local floor = Economy.Guards.EarnedPerMinuteWarnCents
 		Equal(floor, 70_000)
+		True((EconomyRules :: any).EarnRateGuard == nil, "plus de copie des valeurs dans EconomyRules")
+		local G = Economy.Guards.EarnRate
+		Equal(G.PerLevelCents, 6_000)
+		Equal(G.SpendBaseCents, 1_500)
+		Equal(G.SpendPerLevelCents, 20)
+		Near(G.TreeMaxGain, 0.45, 1e-12)
+		Equal(G.SpendMax, 2)
+		Near(G.NightFactor, 1.20, 1e-12)
+		Near(G.RushFactor, 1.20, 1e-12)
+		Equal(G.BusSkiers, 30)
+		Equal(G.PrimesCents, 58_000)
+		Near(G.Margin, 1.25, 1e-12)
+		True(table.isfrozen(G), "Config gelée")
 		Equal(EconomyRules.EarnRateThresholdCents(none(1)), floor, "niveau 1 : seuil d'avant")
 		local previous = 0
 		for level = 1, 300 do
@@ -212,6 +229,103 @@ return function(test: TestKit.TestFn)
 		True(VisitorRules.GroupRoom(state) < skiers, "la cloche répond « Busy »")
 	end)
 
+	test(
+		"m9 : file des groupes pleine -> refus « Full » seulement si la cloche est prête (recharge gardée)",
+		function()
+			local skiers = SignatureRules.BusSkiers()
+			-- Cloche prête, file pleine : "Full" (et non plus "Busy"), aucun nouvel état.
+			local ok, refusal, state = SignatureRules.RingBell(nil, 1000, true, 0, nil, skiers - 1)
+			True(not ok)
+			Equal(refusal, "Full")
+			Nil(state, "rien de consommé")
+			Equal(select(2, SignatureRules.RingBell(nil, 1000, true, 0, nil, 0 / 0)), "Full", "place NaN : refus")
+			-- Les autres raisons passent AVANT : la recharge reste "NotReady", le car en route "Busy", fermé "Unavailable".
+			local recharging = { readyAt = 1400, arrivesAt = 0 }
+			Equal(select(2, SignatureRules.RingBell(recharging, 1000, true, 0, nil, 0)), "NotReady", "recharge d'abord")
+			local enRoute = { readyAt = 1400, arrivesAt = 1010 }
+			Equal(select(2, SignatureRules.RingBell(enRoute, 1000, true, 0, nil, 0)), "Busy", "car en route")
+			Equal(select(2, SignatureRules.RingBell(nil, 1000, false, 0, nil, 0)), "Unavailable", "station fermée")
+			Equal(
+				select(2, SignatureRules.RingBell(nil, 1000, true, 5, nil, 0)),
+				"NotReady",
+				"car précédent qui regroupe"
+			)
+			-- Juste assez de place, ou sans limite (nil) : sonnée.
+			True((SignatureRules.RingBell(nil, 1000, true, 0, nil, skiers)), "place exacte")
+			True((SignatureRules.RingBell(nil, 1000, true, 0)), "sans limite")
+		end
+	)
+
+	test("M4 : arrivée < 480 s après un départ sans état gardé -> cloche et levier supposés utilisés", function()
+		local config = EconomyProgression.Tree.SignatureRules
+		local cooldown = config.EmileBus.CooldownSeconds
+		local leverWait = config.RushHour.DurationSeconds + config.RushHour.RestSeconds
+		Equal(cooldown, 480)
+		Equal(leverWait, 300)
+		local fresh = function()
+			return SignatureRules.NewLever(), SignatureRules.NewBell()
+		end
+		-- Changement de serveur 40 s après le dernier instant de présence : cloche à departedAt + 480.
+		local l0, b0 = fresh()
+		local lever, bell = SignatureRules.ArrivalGuard(l0, b0, 10_000, 10_040)
+		Equal(bell.readyAt, 10_000 + cooldown, "cloche : départ + 480 s")
+		Equal(bell.arrivesAt, 0, "aucun car créé")
+		Equal(lever.readyAt, 10_000 + leverWait, "levier : départ + 60 + 240 s")
+		Equal(lever.endsAt, 0, "aucune Heure de pointe créée")
+		Equal(l0.readyAt, 0, "entrée non modifiée")
+		Equal(b0.readyAt, 0, "entrée non modifiée")
+		True(not (SignatureRules.RingBell(bell, 10_040, true, 0)), "cloche refusée à l'arrivée")
+		Equal(select(2, SignatureRules.PullLever(lever, 10_040, "Player")), "NotReady", "levier au repos")
+		True((SignatureRules.RingBell(bell, 10_000 + cooldown, true, 0)), "prête à departedAt + 480")
+		-- 350 s : le levier est déjà libre, la cloche pas encore.
+		local l1, b1 = fresh()
+		local lever2, bell2 = SignatureRules.ArrivalGuard(l1, b1, 10_000, 10_350)
+		Equal(lever2.readyAt, 0, "levier : 300 s déjà passées")
+		Equal(bell2.readyAt, 10_480)
+		-- 480 s ou plus, profil neuf (0), valeur absente, NaN, négative : rien.
+		for _, case in { { 10_000, 10_480 }, { 0, 10_000 }, { 0 / 0, 10_000 }, { -5, 10_000 } } do
+			local l2, b2 = fresh()
+			local lever3, bell3 = SignatureRules.ArrivalGuard(l2, b2, case[1], case[2])
+			Equal(bell3.readyAt, 0, `cloche libre ({case[1]}, {case[2]})`)
+			Equal(lever3.readyAt, 0, `levier libre ({case[1]}, {case[2]})`)
+		end
+		local l4, b4 = fresh()
+		local lever5, bell5 = SignatureRules.ArrivalGuard(l4, b4, nil, 10_000)
+		Equal(bell5.readyAt + lever5.readyAt, 0, "nil : rien")
+		-- Horloge de l'ancien serveur en avance : compte comme « maintenant » (jamais plus de 480 s d'attente).
+		local l6, b6 = fresh()
+		local lever7, bell7 = SignatureRules.ArrivalGuard(l6, b6, 99_999, 10_000)
+		Equal(bell7.readyAt, 10_000 + cooldown, "futur borné à maintenant")
+		Equal(lever7.readyAt, 10_000 + leverWait)
+		-- Ne fait qu'avancer : une recharge plus tardive déjà connue est gardée.
+		local lever8, bell8 = SignatureRules.ArrivalGuard(
+			{ endsAt = 0, readyAt = 20_000, by = "Player" },
+			{ readyAt = 20_000, arrivesAt = 0 },
+			10_000,
+			10_040
+		)
+		Equal(bell8.readyAt, 20_000)
+		Equal(lever8.readyAt, 20_000)
+		Equal(lever8.by, "Player")
+		-- Pire boucle « Jouer seul » / « Retour public » : au plus un car par 480 s (la garantie « 0 en moyenne »).
+		local t, rings = 0, 0
+		local bellState = SignatureRules.NewBell()
+		for _ = 1, 40 do
+			local ok, _, rung = SignatureRules.RingBell(bellState, t, true, 0)
+			if ok and rung then
+				rings += 1
+				bellState = rung
+			end
+			-- Changement de serveur 20 s plus tard (état perdu), arrivée 40 s après.
+			local departedAt = t + 20
+			t = departedAt + 40
+			local _, guarded =
+				SignatureRules.ArrivalGuard(SignatureRules.NewLever(), SignatureRules.NewBell(), departedAt, t)
+			bellState = guarded
+		end
+		True(rings <= math.floor(t / cooldown) + 1, `cars : {rings} en {t} s`)
+	end)
+
 	test("M1 : dette du car reprise après un départ (assainie, bornée)", function()
 		local state = VisitorRules.NewState(50, 0)
 		VisitorRules.SetArrivalDebt(state, 30)
@@ -244,6 +358,58 @@ return function(test: TestKit.TestFn)
 	end)
 
 	-- ===== m6 =====
+
+	test("m11 : un VRAI profil de l'arbre v1 (codé, JSON, v9 migré) se charge avec l'arbre v2", function()
+		-- Profil sauvegardé à l'époque de l'arbre v1 (schéma v9, avant le grand chalet) : construit par le VRAI codec
+		-- (PlayerData.Encode), passé par JSON comme dans un DataStore, réétiqueté v9 sans les champs v11 à v14, puis
+		-- décodé et migré (PlayerData.Migrate) jusqu'au schéma courant.
+		local NOW = 1_800_000_000
+		local original = PlayerData.Default(NOW - 3600)
+		original.progress.level = 30
+		original.progress.pointsBonus = 1
+		original.progress.skills = {
+			ACC_01 = 1,
+			ACC_02 = 1,
+			ACC_03 = 1,
+			ACC_SA = 1,
+			REM_01 = 1,
+			PIS_SB = 1, -- v1 : repli +3 % d'arrivées ; v2 : nocturne (même identifiant, effet changé)
+			OLD_15 = 1, -- compétence absente de la Config v2
+		}
+		local encoded = PlayerData.Encode(original) :: any
+		local onDisk = HttpService:JSONDecode(HttpService:JSONEncode(encoded))
+		onDisk.schemaVersion = 9
+		onDisk.gc, onDisk.vg, onDisk.v1, onDisk.vl = nil, nil, nil, nil
+		True(typeof(onDisk.progress) == "table" and typeof(onDisk.progress.sk) == "table", "compétences sur disque")
+		local data, err, _, _, migratedFrom = PlayerData.Migrate(onDisk, NOW)
+		Nil(err)
+		assert(data, "profil attendu")
+		Equal(migratedFrom, 9, "migré depuis v9")
+		Equal(data.schemaVersion, PlayerData.CURRENT_SCHEMA_VERSION)
+		Equal(data.progress.level, 30)
+		local skills = data.progress.skills
+		for _, id in { "ACC_01", "ACC_02", "ACC_03", "ACC_SA", "REM_01", "PIS_SB", "OLD_15" } do
+			Equal(skills[id], 1, `{id} relue (rien de perdu sur disque)`)
+		end
+		local known: { [string]: number } = { ACC_01 = 1, ACC_02 = 1, ACC_03 = 1, ACC_SA = 1, REM_01 = 1, PIS_SB = 1 }
+		local expected = XpRules.PointsEarned(30, EconomyProgression.Points) + 1 - SkillTreeRules.PointsSpent(known)
+		local available = SkillTreeRules.AvailablePoints(30, 1, skills, data.progress.mastery)
+		Equal(available, expected, "points : l'inconnue ne coûte rien, aucun remboursement ni perte")
+		True(available >= 0, "jamais négatif")
+		True(SkillTreeRules.HasRule(skills, "NightSkiing"), "PIS_SB v1 : nocturne v2")
+		True(not SkillTreeRules.HasRule(skills, "EmileBus"), "ACC_SB non acquise")
+		local ok = pcall(function()
+			SkillTreeRules.Totals(skills)
+			SkillTreeRules.PlayableShare(skills)
+		end)
+		True(ok, "Totals / PlayableShare sans erreur")
+		-- Un nouvel aller-retour ne change rien (l'inconnue reste, sans effet).
+		local reencoded = PlayerData.Encode(data)
+		local again = PlayerData.Migrate(PlayerData.DeepCopy(reencoded), NOW)
+		assert(again, "profil relu")
+		Equal(again.progress.skills.OLD_15, 1)
+		Equal(SkillTreeRules.AvailablePoints(30, 1, again.progress.skills, again.progress.mastery), expected)
+	end)
 
 	test("m6 : profil v1 chargé avec l'arbre v2 (points identiques, compétences inconnues ignorées)", function()
 		local v1Skills: { [string]: number } = {

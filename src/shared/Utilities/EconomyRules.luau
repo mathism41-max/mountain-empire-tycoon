@@ -478,21 +478,9 @@ end
 -- Chaque facteur ne compte que s'il est vrai pour CE joueur À CET INSTANT (variante conseillée) : A = 1 + 0,45 × part
 -- de l'arbre jouable acquise, F = multiplicateur de dépense en cours (Fête, Coup de feu ; au plus 2), Nu = 1,20 si la
 -- nocturne joue, H = 1,20 pendant l'Heure de pointe, terme du car seulement avec la signature. Calculé par le SERVEUR
--- (VisitorService, chaque seconde) : le client n'y a aucun accès. Valeurs de l'économie (game-economy-designer)
--- recopiées ici ; à déplacer dans Config/Economy (Guards) par leur propriétaire si elles doivent changer.
-EconomyRules.EarnRateGuard = table.freeze({
-	FloorCents = 70_000, -- = Economy.Guards.EarnedPerMinuteWarnCents (jamais plus strict qu'avant)
-	PerLevelCents = 6_000, -- R(N) = 60 € × N
-	SpendBaseCents = 1_500, -- D(N) = 15 € + 0,20 € × N
-	SpendPerLevelCents = 20,
-	TreeMaxGain = 0.45, -- A au plus 1,45
-	SpendMax = 2, -- F : Fête, jamais × 3
-	NightFactor = 1.20, -- Nu
-	RushFactor = 1.20, -- H
-	BusSkiers = 30, -- car d'Émile
-	PrimesCents = 58_000, -- toutes les primes en argent dans la même minute
-	Margin = 1.25,
-})
+-- (VisitorService, chaque seconde) : le client n'y a aucun accès. Valeurs de l'économie (game-economy-designer) :
+-- Config/Economy.Guards.EarnRate ; plancher = Guards.EarnedPerMinuteWarnCents (relecture QA m10 du 2026-12-09 : plus
+-- aucune copie ici).
 
 export type EarnRateInput = {
 	level: number, -- niveau du joueur (N)
@@ -510,9 +498,10 @@ local function finiteOr(value: number, fallback: number): number
 	return value
 end
 
--- Seuil de la garde (centimes) pour une fenêtre de 60 s ; jamais sous FloorCents, entrées invalides bornées.
+-- Seuil de la garde (centimes) pour une fenêtre de 60 s ; jamais sous le plancher (Guards.EarnedPerMinuteWarnCents),
+-- entrées invalides bornées.
 function EconomyRules.EarnRateThresholdCents(input: EarnRateInput): number
-	local G = EconomyRules.EarnRateGuard
+	local G = Economy.Guards.EarnRate
 	local level = math.clamp(math.floor(finiteOr(input.level, 1)), 1, 10_000)
 	local a = 1 + G.TreeMaxGain * math.clamp(finiteOr(input.treeShare, 0), 0, 1)
 	local f = math.clamp(finiteOr(input.spendMultiplier, 1), 1, G.SpendMax)
@@ -521,7 +510,7 @@ function EconomyRules.EarnRateThresholdCents(input: EarnRateInput): number
 	local reference = G.PerLevelCents * level
 	local spend = G.SpendBaseCents + G.SpendPerLevelCents * level
 	local peak = reference * a * f * nu * h + (if input.bus == true then G.BusSkiers * spend * a * f else 0)
-	return math.max(G.FloorCents, math.floor(G.Margin * peak + G.PrimesCents + 0.5))
+	return math.max(Economy.Guards.EarnedPerMinuteWarnCents, math.floor(G.Margin * peak + G.PrimesCents + 0.5))
 end
 
 return table.freeze(EconomyRules)

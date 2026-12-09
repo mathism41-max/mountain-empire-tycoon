@@ -15,6 +15,7 @@ local LiftRules = require(Shared.Utilities.LiftRules)
 local PadPlaces = require(Shared.Utilities.PadPlaces)
 local SkillVisualRules = require(Shared.Utilities.SkillVisualRules)
 local SkillVisuals = require(Shared.Config.SkillVisuals)
+local V1Look = require(Shared.Config.V1Look)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
 local TestKit = require(script.Parent.TestKit)
@@ -40,6 +41,34 @@ end
 
 local function overlaps(a: Rect, b: Rect): boolean
 	return BuildGeometry.RectsOverlap(a.center, a.size, a.yaw, b.center, b.size, b.yaw)
+end
+
+-- Écart entre deux angles ramené dans [-pi, pi] : pi et -pi sont le même cap (Play du 2026-12-09, ACC_03).
+local function angleGap(a: number, b: number): number
+	local d = (a - b) % (2 * math.pi)
+	return if d > math.pi then d - 2 * math.pi else d
+end
+
+-- Annexes des agrandissements V1-6 (V1Look : école niv. 2, hôtel niv. 2) sur chaque site, en mètres : décalage dans le
+-- repère du bâtiment de base (studs), même cran.
+local function annexRects(): { Rect }
+	local list: { Rect } = {}
+	for name, building in V1Look.Buildings do
+		local annex = building.annex
+		if annex then
+			for index, siteId in building.sites do
+				local spot = ValleyTemplate.Emplacements[siteId]
+				local offset = annex.offsets[index]
+				if spot and offset then
+					local yaw = BuildGeometry.YawOf(spot.rot)
+					local center = Vector2.new(spot.x, spot.z)
+						+ BuildGeometry.Rotate(Vector2.new(offset.X, offset.Z) / S, yaw)
+					table.insert(list, rect(`Annex:{name}:{index}`, center, annex.size / S, yaw))
+				end
+			end
+		end
+	end
+	return list
 end
 
 -- Téléski conseillé du gabarit (mètres), comme le bouton OpenTBar (PadService) et PadPlaces.TemplateLiftBottom.
@@ -82,6 +111,10 @@ local function obstacles(ctx: SkillVisualRules.Context): { Rect }
 	local list: { Rect } = {}
 	for _, spot in ValleyTemplate.EmplacementList do
 		table.insert(list, rect(spot.id, Vector2.new(spot.x, spot.z), spot.size / S, BuildGeometry.YawOf(spot.rot)))
+	end
+	-- 2026-12-09 : annexes de l'école et de l'hôtel niv. 2 (le kiosque ACC_09 était dans celle de Hotel_A).
+	for _, annex in annexRects() do
+		table.insert(list, annex)
 	end
 	local school = ValleyTemplate.SchoolGround
 	table.insert(list, rect("SchoolGround", Vector2.new(school.x, school.z), Vector2.new(40, 60), 0))
@@ -329,9 +362,13 @@ return function(test: TestKit.TestFn)
 						local pose = SkillVisualRules.ParkingPose(path, distance)
 						local body = rect(skillId, pose.at, size, pose.yaw)
 						for _, obstacle in list do
-							-- La voie passe sous l'entrée des visiteurs (allée A1) : seuls les emplacements, l'école et
-							-- l'héritage bloquent.
-							if ValleyTemplate.Emplacements[obstacle.name] or Heritage.Specs[obstacle.name] then
+							-- La voie passe sous l'entrée des visiteurs (allée A1) : seuls les emplacements, l'école,
+							-- l'héritage et les annexes de l'hôtel niv. 2 (Play du 2026-12-09 : « le car passe-t-il
+							-- dans l'hôtel ? ») bloquent. Annexe de l'école niv. 2 sur School_B (x -138 à -122, z -122,6
+							-- à -111,4) : sur la voie (z -118), écart CONNU signalé au Studio Director, pas encore testé.
+							local name = obstacle.name
+							local annexBlocks = string.sub(name, 1, 13) == "Annex:HotelL2" or name == "Annex:SchoolL2:1"
+							if ValleyTemplate.Emplacements[name] or Heritage.Specs[name] or annexBlocks then
 								True(not overlaps(body, obstacle), `{skillId} à {distance} m touche {obstacle.name}`)
 							end
 						end
@@ -339,8 +376,35 @@ return function(test: TestKit.TestFn)
 					end
 					local last = SkillVisualRules.ParkingPose(path, path.length)
 					Near((last.at - place.at).Magnitude, 0, 1e-3, `{skillId} : finit à sa place`)
-					Near(last.yaw, place.yaw, 1e-3, `{skillId} : finit dans l'axe`)
+					-- Angles comparés modulo 2 pi (YawToward(0, 1) peut valoir -pi, la place +pi : même cap).
+					Near(angleGap(last.yaw, place.yaw), 0, 1e-3, `{skillId} : finit dans l'axe`)
 				end
+			end
+		end
+	end)
+
+	test("objets visibles : skieurs du car d'Émile, couloir libre devant Door_1 (Play du 2026-12-09)", function()
+		local ctx = context()
+		local parking = SkillVisuals.Parking
+		local emile = SkillVisuals.Visuals.ACC_SB[1]
+		Equal(emile.model, "MET_Skill_ACCSB_CarRougeEmile")
+		local place = SkillVisualRules.Places(emile, ctx, { n = 0 })[1]
+		-- Door_1 (fiche de l'Art, docs/reports/import-arbre-lot1-2026-12-09.md) : (5,5 ; 0 ; -6,3) studs, tourné vers +X
+		-- du modèle ; les figurants marchent droit devant SkierWalkStuds, décalés de ±1,6 stud le long du car.
+		local door = place.at + BuildGeometry.Rotate(Vector2.new(5.5, -6.3) / S, place.yaw)
+		local out = BuildGeometry.Rotate(Vector2.new(1, 0), place.yaw)
+		True(out.X < -0.99, "porte côté -X (vers le bus jaune)")
+		Equal(parking.DoorClearStuds, 4)
+		local reach = (parking.SkierWalkStuds + parking.DoorClearStuds) / S
+		local corridor = band("Door_1", door, door + out * reach, (2 * 1.6 + 2) / S)
+		for _, item in placeAll(ctx) do
+			if item.visual ~= emile and (item.visual.motion == "Vehicle" or item.visual.shape == "Kiosk") then
+				True(not overlaps(corridor, item.rect), `couloir des skieurs du car d'Émile : touche {item.id}`)
+			end
+		end
+		for _, obstacle in obstacles(ctx) do
+			if ValleyTemplate.Emplacements[obstacle.name] or string.sub(obstacle.name, 1, 6) == "Annex:" then
+				True(not overlaps(corridor, obstacle), `couloir des skieurs du car d'Émile : touche {obstacle.name}`)
 			end
 		end
 	end)

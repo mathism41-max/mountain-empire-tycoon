@@ -52,7 +52,6 @@ local HEAD_AMPLITUDE = math.rad(35)
 local HEAD_SPEED = 0.25 -- rad/s de la phase
 local FAN_TURNS_PER_SECOND = 1.5
 local SKIER_STAGGER = 0.35
-local SKIER_WALK_STUDS = 9
 local SKIER_SECONDS = 4
 local SKIER_FADE = 1
 local GLOW_OFF = Enum.Material.SmoothPlastic
@@ -402,7 +401,7 @@ local function stepSkiers()
 			for _, part in skier.parts do
 				part.LocalTransparencyModifier = fade
 			end
-			skier.model:PivotTo(skier.from * CFrame.new(0, 0, -SKIER_WALK_STUDS * age / SKIER_SECONDS))
+			skier.model:PivotTo(skier.from * CFrame.new(0, 0, -PARKING.SkierWalkStuds * age / SKIER_SECONDS))
 		end
 	end
 end

@@ -25,6 +25,7 @@
 --   OfflineService.MarkTeleport(player): boolean        -- lot V1-5 : la prochaine arrivée n'est pas une absence
 --   OfflineService.ClearTeleport(player): boolean       -- lot V1-5 : téléportation échouée, le joueur reste
 --   OfflineService.GetLastSettlement(player): OfflineSettlement?  -- règlement du chargement de cette session
+--   OfflineService.GetArrivalDepartedAt(player): number? -- QA M4 : `away.departedAt` lu au chargement (0 = inconnu)
 --   OfflineService.GetReference(player): number?        -- référence courante de la fenêtre (diagnostic)
 --   OfflineService.SimulateAbsenceForDebug(player, seconds): OfflineSettlement?  -- Studio : règlement réel simulé
 -- Attributs Player : OfflineIncomeCents, OfflineIncomeMinutes. Remote : Notice (serveur -> client).
@@ -58,7 +59,8 @@ local REFERENCE_EVERY = 10
 local IS_STUDIO = RunService:IsStudio()
 
 -- Suivi d'une session réglée : fenêtre de référence et recettes de la seconde en cours (déjà sans boost).
-type Tracked = { window: OfflineRules.Window, pending: number, settlement: OfflineSettlement }
+-- `departedAt` : valeur de `away.departedAt` LUE AU CHARGEMENT, avant le règlement (QA M4 : SignatureService).
+type Tracked = { window: OfflineRules.Window, pending: number, settlement: OfflineSettlement, departedAt: number }
 
 local OfflineService = {}
 
@@ -112,8 +114,11 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 	if tracked[player] ~= nil or PlayerDataService.GetProfile(player) ~= profile then
 		return -- déjà réglé dans cette session (rattrapage du Start) ou profil remplacé
 	end
+	local departed = profile.Data.away.departedAt
+	local departedAt = if typeof(departed) == "number" and departed == departed and departed > 0 then departed else 0
 	local settlement = settle(player, profile.Data, os.time())
-	tracked[player] = { window = OfflineRules.NewWindow(), pending = 0, settlement = settlement }
+	tracked[player] =
+		{ window = OfflineRules.NewWindow(), pending = 0, settlement = settlement, departedAt = departedAt }
 end
 
 -- Recette client : comptée sans l'effet de la Fête (multiplicateur lu à l'encaissement).
@@ -174,6 +179,23 @@ end
 function OfflineService.GetLastSettlement(player: Player): OfflineSettlement?
 	local entry = tracked[player]
 	return if entry then table.clone(entry.settlement) else nil
+end
+
+-- QA M4 (2026-12-09) : dernier instant de présence sur le serveur PRÉCÉDENT (`away.departedAt` tel qu'il a été LU au
+-- chargement de ce profil ; 0 = inconnu ou profil neuf). Avant le règlement (ordre des écouteurs de ProfileLoaded non
+-- garanti), la valeur du profil n'a encore été ni consommée ni réécrite par `tick` : elle est renvoyée telle quelle.
+-- nil = profil pas encore chargé. Horloge serveur seulement : rien ne vient du client (jamais de TeleportData).
+function OfflineService.GetArrivalDepartedAt(player: Player): number?
+	local entry = tracked[player]
+	if entry then
+		return entry.departedAt
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return nil
+	end
+	local departed = profile.Data.away.departedAt
+	return if typeof(departed) == "number" and departed == departed and departed > 0 then departed else 0
 end
 
 function OfflineService.GetReference(player: Player): number?
