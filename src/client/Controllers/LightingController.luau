@@ -26,6 +26,8 @@
 --   `LightsOver_<vallée>`, GetDebug `over`) au lieu de passer inaperçu.
 -- - Streaming (M1, même revue) : une vitre ou une ampoule sortie du monde reste au registre « en sommeil » (aspect
 --   d'origine remis) jusqu'à sa destruction ; à son retour, elle reprend son état logique et son aspect d'origine.
+-- - DEC-104 (2026-12-09) : le filtre d'image choisi (Controllers/ImageGradeController, Config/ImageGrade) est posé
+--   par-dessus le rendu de chaque pas (exposition, Bloom, SunRays, Decay : ImageGradeRules.Grade), même cadence.
 -- - Studio seulement : attribut Lighting.MET_ManualLighting = true -> plus aucune écriture dans Lighting (calibrage à
 --   la main) ; attribut numérique Lighting.MET_LightingClock (0..24) -> aperçu de cette heure (captures jour, coucher,
 --   nuit) ; absent ou négatif : heure du cycle.
@@ -48,11 +50,13 @@ local BuildingModels = require(Shared:WaitForChild("Utilities"):WaitForChild("Bu
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local DayLighting = require(Shared:WaitForChild("Config"):WaitForChild("DayLighting"))
 local DayLightingRules = require(Shared:WaitForChild("Utilities"):WaitForChild("DayLightingRules"))
+local ImageGradeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("ImageGradeRules"))
 local NightGlow = require(Shared:WaitForChild("Utilities"):WaitForChild("NightGlow"))
 local SkillVisuals = require(Shared:WaitForChild("Config"):WaitForChild("SkillVisuals"))
 local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 local DayCycleController = require(script.Parent:WaitForChild("DayCycleController"))
+local ImageGradeController = require(script.Parent:WaitForChild("ImageGradeController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 
 type LightingLook = DayLighting.LightingLook
@@ -244,7 +248,9 @@ local function lightingStep()
 			look = DayLightingRules.LerpLook(from, target, DayLightingRules.Smooth(alpha))
 		end
 	end
-	applyLook(look)
+	-- DEC-104 : filtre d'image choisi posé par-dessus l'éclairage (« Actuel » : rendu d'origine). `shown` reste
+	-- l'éclairage sans filtre : les fondus du cycle ne dépendent pas du filtre.
+	applyLook(ImageGradeRules.Grade(look, ImageGradeController.Current()))
 	shown = look
 end
 

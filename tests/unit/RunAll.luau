@@ -135,6 +135,8 @@ local EXPECTED_SPECS = {
 	"VisitorMotion.spec",
 	-- DEC-102 (2026-12-09) : dameuse réaliste (neige devant la lame, traces, phares, gyrophares, son).
 	"GroomerFx.spec",
+	-- DEC-104 (2026-12-09) : filtres d'image à choisir au test PS5.
+	"ImageGrade.spec",
 }
 
 return function(): boolean
