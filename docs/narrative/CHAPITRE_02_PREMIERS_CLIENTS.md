@@ -1,6 +1,6 @@
 # Chapitre 2 — Les premiers clients
 
-Propriétaire : narrative-designer · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 · Statut : **v1.2 (généré ; document seulement, rien n'est codé ni vu en jeu)** · v1.2 : mission 2.S adaptée aux emplacements de décor des plans d'Émile (DEC-098, `docs/design/MODELES_STATION.md`) · v1.1 : scène « Les skis d'Émile » à la fin de 2.3 (DEC-071, DEC-089, DEC-090), détail dans `docs/narrative/SCENE_CH02_SKIS_D_EMILE.md`
+Propriétaire : narrative-designer · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 · Statut : **v1.3 (généré ; document seulement, rien n'est codé ni vu en jeu)** · v1.3 : mission 2.1 sans « télésiège neuf » ni onglet Pistes : le télésiège d'Émile se rouvre dans l'onglet Bâtir, sur sa ligne fixe (DEC-098), table de clés pour l'ui-ux au §9 · v1.2 : mission 2.S adaptée aux emplacements de décor des plans d'Émile (DEC-098, `docs/design/MODELES_STATION.md`) · v1.1 : scène « Les skis d'Émile » à la fin de 2.3 (DEC-071, DEC-089, DEC-090), détail dans `docs/narrative/SCENE_CH02_SKIS_D_EMILE.md`
 Cadre : `docs/NARRATIVE_BIBLE.md` v1.3 (même légende **[Audit]** / **[Ajout]** / **[Interprétation]** / **[DEC-0xx]**), D13 (DEC-028), D12 (DEC-015), D11, DEC-031, **DEC-049** (sections 1 et 2 du télésiège d'Émile au chapitre 2), **DEC-052** et **DEC-053** (chapitre 2 ouvert à la fin du carnet, ≈ 12:41, chevauchement avec la fin du chapitre 1), DEC-056 (message d'une ligne de 4 s pour les trouvailles et les ouvertures de chapitre), GDD §10.7 et §11.3 (aucune prime nouvelle avant 25 min ; trouvailles plafonnées à 5 €). Règles communes aux chapitres 2 à 7 : `docs/narrative/CHAPITRES_02_07_RESUME.md` §2.
 Modèle de format : `docs/narrative/CHAPITRE_01_HERITAGE.md`.
 
@@ -41,16 +41,23 @@ Repères du joueur central (`docs/design/VILLAGE.md` §1.2, `GRAND_CHALET.md` §
 
 ### Mission 2.1 — « Les sièges d'Émile »
 - **Durée visée** : ≈ 6 à 10 min (le temps de payer les deux sections).
-- **But** : remettre en état le bas et le milieu de la ligne du vieux télésiège.
+- **But** : rouvrir le chantier du vieux télésiège d'Émile **sur sa vieille ligne**, puis remettre en état le bas et le milieu de la ligne.
 - **Déclencheur d'ouverture** : ouverture du chapitre 2 (fin du carnet, jouée, passée, courte ou désactivée).
-- **Condition de réussite** : sections 1 et 2 de la ligne `EmileChair` achetées (plaques existantes, état lu par le serveur).
+- **Ce que fait le joueur** (v1.3, DEC-098 : la station suit les plans d'Émile, plus de pose libre ni d'onglet Pistes) :
+  1. **Rouvrir le chantier** : menu Construire, onglet **Bâtir**, carte « Télésiège d'Émile » ; la construction guidée le pose **sur sa ligne `EmileChair`** (2e couloir, gares (−125 ; 10) et (−125 ; 330)), la même dans les 10 plans (`MODELES_STATION.md` §2.2). Le joueur ne choisit ni l'endroit ni le tracé. Dans l'histoire, ce n'est pas un télésiège neuf : c'est **le vieux télésiège d'Émile remis en chantier** (le vestige en ruine laisse place au chantier, mêmes pylônes).
+  2. **Section 1**, puis **section 2** : dans les améliorations du télésiège (ligne « Sections », prix de l'économie inchangés).
+- **Guidage** : « Y aller » dans le journal ouvre Construire › Bâtir sur la carte du télésiège (étape 1), puis ses améliorations (étapes 2 et 3). Aucun nom de touche dans les répliques.
+- **Condition de réussite** : sections 1 et 2 achetées sur le télésiège posé sur la ligne `EmileChair` (état lu par le serveur, voir §9).
 - **Prime** : aucune prime nouvelle (avant 25 min). Prix des sections : ceux de l'économie, inchangés. **Trouvaille d'Émile** à la réussite (règle d'économie).
 - **Récompense sans argent** : page de journal « Le télésiège ».
 - **Si le joueur ignore la mission** : le télésiège reste en ruine ; rien d'autre n'est bloqué. La mission 2.3 ne s'ouvre pas, donc le chapitre ne finit pas (l'histoire attend le joueur, sans rappel insistant : au plus une réplique de Marcel toutes les 10 min, dans ses répliques au hasard).
 
 **Ouverture** (au premier moment calme après « La première Lueur », ou 60 s après le carnet si la Lueur est déjà passée)
 > **Marcel** : Le vieux télésiège d'Émile… Trente ans qu'il dort, mais ses pylônes tiennent encore debout.
-> Trois tronçons à remettre en état. On commence par le bas ?
+> On rouvre son chantier, sur sa vieille ligne ? Puis trois tronçons à remettre en état.
+
+**Chantier rouvert** (bulle d'une ligne)
+> **Marcel** : Le chantier est ouvert ! On commence par le bas de la ligne.
 
 **Section 1 achetée**
 > **Marcel** : Les poulies tournent ! Bon, aucun siège ne bouge encore. Patience.
@@ -66,7 +73,8 @@ Puis la trouvaille (§6).
 > « Mon télésiège porte quatre skieurs à la fois. Je l'ai monté avec Marcel, pylône par pylône. Quand il chante, c'est que tout va bien. »
 
 **Journal de quêtes**
-- *Avant* : « Le vieux télésiège d'Émile dort dans le deuxième couloir. Ses pylônes tiennent encore. Marcel propose de le remettre en état, tronçon par tronçon. »
+- *Avant* : « Le vieux télésiège d'Émile dort dans le deuxième couloir. Ses pylônes tiennent encore. Marcel propose de rouvrir son chantier sur sa vieille ligne, puis de le remettre en état, tronçon par tronçon. »
+- *Étapes* (cases) : « Rouvre le chantier du télésiège d'Émile » · « Répare la section 1 » · « Répare la section 2 ».
 - *Après* : « Le bas et le milieu de la ligne sont réparés. Les poulies tournent, mais aucun siège ne repart encore. Il reste le haut de la ligne. »
 
 ---
@@ -261,12 +269,31 @@ Souvenirs : on continue la liste ordonnée (`CHAPITRES_02_07_RESUME.md` §3).
 
 **Lead Luau**
 - `Config/Story` : missions `Ch02.M1`, `M2`, `M3`, `MS`, déclencheurs du §3 (sections de `EmileChair` ; 3 prochains encaissements ; proximité de 10 m des empreintes ; proximité de Firmin ; banc posé), repli « section 3 achetée ».
+- **2.1 (v1.3, DEC-098)** : ce que le serveur compte. **Étape 1** : un objet de genre `Chair` (`EconomySummit.GateLiftKind`) existe dans `station.buildings` ou `station.lifts` **sur la ligne `EmileChair`** (construit par `BuildKind`, onglet Bâtir ; jamais ailleurs, un seul). **Réussite** : grandeur `ChairSections >= 2`, déjà calculée par `StoryFacts` (pastilles de la ligne `EconomySummit.GateLine` de ce télésiège) ; `Ch02M1` ne change pas (`facts = { ChairSections >= 2 }`). Proposé pour les cases du journal : une grandeur `ChairBuilt` (0 ou 1). Changer de plan ne déplace pas le télésiège (ligne fixe) et garde ses sections. Un profil qui avait posé un télésiège ailleurs (onglet Pistes) : la migration le met sur `EmileChair` avec ses sections (`MODELES_STATION.md` §7), rien à refaire.
 - **2.S (v1.2, DEC-098)** : aujourd'hui `Ch02MS` se réussit avec `facts = { Benches >= 1 }`, déjà vrai pour presque tous les joueurs (le banc `Bench1` s'achète au Réveil). Proposé : une grandeur `FrontBenches` = nombre d'emplacements de type `Bench` remplis dans le front de neige, **sans compter `Bench1`**, et `facts = { FrontBenches >= 1 }`. Repli si la zone n'est pas connue du serveur : `Benches >= 2`. Le choix de Firmin (banc rempli le plus important) se lit dans l'ordre d'importance des emplacements du plan (`StationModelSpec`).
 - Rumeurs : émises par le serveur aux encaissements, au plus une par minute ; puis la liste au hasard (une toutes les 5 min au plus).
 - Accessoires locaux : `Ch02_Prints` (≈ 25 empreintes, effacées à l'aube suivante), `Ch02_Shadow` (ombre floue, plan E5), neige locale.
 - Cinématique `Footprints` (genre `Story`) : plans E1 à E6, courte, mouvements réduits, désactivée ; lumière locale restaurée à la fin.
 - Figurant Firmin (visiteur réaliste existant, bonnet rouge), une fois par jour de jeu au plus.
 - Skis du joueur donnés à la réussite de `Ch02M3` ; figurant local Marcel et skis plantés `Ch02_Skis` ; invite « Chausser » : `SCENE_CH02_SKIS_D_EMILE.md` §9.
+
+**UI/UX, mission 2.1** (v1.3 ; remplace les textes « Pose un télésiège neuf (Triangle, onglet Pistes) ») :
+
+| Clé | Texte FR |
+|---|---|
+| `Story.Ch02.M1.Title` | Les sièges d'Émile *(inchangé)* |
+| `Story.Ch02.M1.Goal` | Rouvre le chantier du télésiège d'Émile, puis répare les sections 1 et 2 |
+| `Story.Ch02.M1.Before` | Le vieux télésiège d'Émile dort dans le deuxième couloir. Ses pylônes tiennent encore. Marcel propose de rouvrir son chantier sur sa vieille ligne, puis de le remettre en état, tronçon par tronçon. |
+| `Story.Ch02.M1.After` | Le bas et le milieu de la ligne sont réparés. Les poulies tournent, mais aucun siège ne repart encore. Il reste le haut de la ligne. *(inchangé)* |
+| `Story.Ch02.M1.Steps[1..3]` | Rouvre le chantier du télésiège d'Émile · Répare la section 1 · Répare la section 2 |
+| `Story.Ch02.M1.Open[1]` | Marcel : Le vieux télésiège d'Émile… Trente ans qu'il dort, mais ses pylônes tiennent encore debout. *(inchangé)* |
+| `Story.Ch02.M1.Open[2]` | Marcel : On rouvre son chantier, sur sa vieille ligne ? Puis trois tronçons à remettre en état. |
+| `Story.Ch02.M1.Built` | Marcel : Le chantier est ouvert ! On commence par le bas de la ligne. |
+| `Story.Ch02.M1.Section1[1..2]` | réplique « Section 1 achetée » du §3 *(inchangée)* |
+| `Story.Ch02.M1.Done[1..2]` | réplique « Section 2 achetée » du §3 *(inchangée)* |
+| `Story.Ch02.M1.Goto` | Y aller (ouvre Construire › Bâtir sur la carte « Télésiège d'Émile », puis ses améliorations) |
+| `Heritage.Locked.OldChairlift` (avant le carnet) | Il dort sous la rouille. Son tour viendra après le carnet d'Émile. |
+| `Heritage.Ready.OldChairlift` (après le carnet, chantier pas encore rouvert) | Le vieux télésiège d'Émile t'attend : rouvre son chantier dans Construire › Bâtir. |
 
 **UI/UX** (`Strings.luau`) : `Story.Ch02.M1/M2/M3/MS.Title/JournalBefore/JournalAfter` ; dialogues `Story.Ch02.<Étape>.<Moment>` (`ChairOpen`, `Section1`, `Section2`, `RumorsDone`, `PrintsOpen`, `PrintsNudge`, `AfterPrints`, `FirminIntro`, `FirminDone`, `FirminAlready` [v1.2]) ; `Story.Ch02.MS.Goto` (« Y aller » : ouvre l'onglet Décor sur l'emplacement de banc conseillé, v1.2) ; `Story.Ch02.Rumors[1..3]`, `Story.Rumors.Idle[1..4]` ; `Story.Lea.Ch02Rumor` ; `Story.JournalPages.Chairlift` ; `Story.Ch02.Skis.*` (`SCENE_CH02_SKIS_D_EMILE.md` §8) ; `Story.Ch02.Question`, `Story.Ch02.Answers[1..4]`, `Story.Ch02.End`, `Story.Ch02.EndCh3Started` ; `Story.Find.Place.Ch02.M1/M2/M3/MS` ; `Cinematic.Footprints.*` et `Strings.CinematicEnglish.Footprints.*`.
 
