@@ -78,6 +78,7 @@ local PlayEvents = require(script.Parent.PlayEvents)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 local StationService = require(script.Parent.StationService)
+local TelemetryService = require(script.Parent.TelemetryService)
 local UpgradeService = require(script.Parent.UpgradeService)
 local V1Service = require(script.Parent.V1Service)
 local ValleyService = require(script.Parent.ValleyService)
@@ -798,6 +799,7 @@ local function payVip(player: Player, session: Session, data: any): number
 	if cents > 0 and not EconomyService.Credit(player, cents, "Customer") then
 		cents = 0
 	end
+	TelemetryService.CustomerIncomeSku(player, "Customer:SummitVip", cents) -- DEC-107 G (mesure seulement)
 	placeVipGuest(session, data.gc)
 	player:SetAttribute(PATTR.SummitVipAt, Workspace:GetServerTimeNow())
 	fireProgress(player, { kind = "SummitVip", cents = cents })

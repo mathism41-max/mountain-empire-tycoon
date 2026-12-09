@@ -54,6 +54,7 @@ local SCHEMA = table.freeze({
 	MaxRevenueRank = 200,
 	MaxBoostStock = 99,
 	MaxDecorsOwed = 32,
+	MaxFunnel = 2 ^ 14 - 1, -- DEC-107 G : Utilities/FunnelRules.MaxEncoded (même valeur, vérifiée par Analytics.spec)
 	-- Relecture QA MA6 : plus de copie en dur (1e14) : suit Limits.MaxCents (9e15 quand la courbe B est active).
 	MaxCents = Limits.MaxCents,
 })
@@ -160,6 +161,8 @@ function RefonteSave.Encode(fields: RefonteFields): EncodedRefonteFields
 			ph = if onboarding.phase == "FreeBuild" then 1 else 0,
 			pads = cloneCounts(onboarding.pads),
 			sh = onboarding.servedByHand,
+			-- DEC-107 G : drapeau de l'entonnoir, écrit seulement s'il est posé (profils d'avant : clé absente).
+			af = if onboarding.funnel and onboarding.funnel > 0 then onboarding.funnel else nil,
 		},
 		crew = crew,
 		upgrades = upgrades,
@@ -277,6 +280,8 @@ local function decodeOnboarding(raw: unknown, tally: Tally): Refonte.OnboardingD
 		phase = if phaseCode == 1 then "FreeBuild" else "Awakening",
 		pads = decodeCounts(r.pads, padKey, 0, INT_MAX, SCHEMA.MaxPads, tally),
 		servedByHand = clampInt(r.sh, 0, COUNTER_MAX, 0, tally),
+		-- DEC-107 G : absent = nil (pas encore évalué) ; hors bornes = borné (compté).
+		funnel = if r.af == nil then nil else clampInt(r.af, 0, SCHEMA.MaxFunnel, 0, tally),
 	}
 end
 

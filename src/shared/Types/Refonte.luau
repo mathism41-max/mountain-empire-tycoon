@@ -65,6 +65,11 @@ export type OnboardingData = {
 	phase: Phase,
 	pads: { [PadId]: number }, -- boutons achetés : id -> os.time() d'achat (ensemble ; jamais rendu à la démolition)
 	servedByHand: number, -- clients encaissés par le joueur lui-même (compteur, entonnoir « 1er client servi »)
+	-- DEC-107 G : drapeau de l'entonnoir d'arrivée (Utilities/FunnelRules, entier 0..FunnelRules.MaxEncoded ; clé disque
+	-- `af`, écrite seulement si > 0). Champ de TelemetryService ; aucun effet de jeu. nil / 0 = pas encore évalué.
+	-- Champ FACULTATIF ajouté sans changer de schéma (aucun effet de jeu) : un serveur plus ancien l'ignore et le perd à
+	-- sa sauvegarde, et l'entonnoir le réévalue alors comme profil « ancien » (rien n'est renvoyé).
+	funnel: number?,
 }
 
 -- ===== 2. Guichet tenu par le joueur, puis par les employés (DEC-042, ARBRE §3.5, §3.6) =====

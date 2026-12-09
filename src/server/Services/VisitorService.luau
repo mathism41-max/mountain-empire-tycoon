@@ -100,6 +100,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
 local AlphaTypes = require(Shared.Types.Alpha)
+local AnalyticsRules = require(Shared.Utilities.AnalyticsRules)
 local BeautyRules = require(Shared.Utilities.BeautyRules)
 local DomainRules = require(Shared.Utilities.DomainRules)
 local Economy = require(Shared.Config.Economy)
@@ -141,6 +142,7 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 local SignatureService = require(script.Parent.SignatureService)
 local SlopeService = require(script.Parent.SlopeService)
 local StationService = require(script.Parent.StationService)
+local TelemetryService = require(script.Parent.TelemetryService)
 local ValleyService = require(script.Parent.ValleyService)
 local VillageService = require(script.Parent.VillageService)
 
@@ -793,6 +795,9 @@ local function tickSim(sim: Sim, steps: number, realSecond: boolean?): StepRepor
 	local earned = renownRevenue(player, report.earned)
 	if earned > 0 and not EconomyService.Credit(player, earned, "Customer") then
 		countAnomaly("creditRefused", player, `recette de {Format.Money(earned)} refusée (plafond ?)`)
+	elseif earned > 0 then
+		-- DEC-107 G : recettes par type de bâtiment (mesure seulement, regroupée par minute).
+		TelemetryService.CustomerIncome(player, AnalyticsRules.ReportParts(report :: any), earned)
 	end
 	-- DEC-085 (spec §8.1, « mesurer d'abord ») : recette perdue pendant un damage (remontées arrêtées), mesure seule.
 	if realSecond == true then
@@ -1200,6 +1205,8 @@ function VisitorService.ServeTicket(player: Player): number?
 	local cashed = renownRevenue(player, paid)
 	if cashed > 0 and not EconomyService.Credit(player, cashed, "Customer") then
 		countAnomaly("creditRefused", player, `encaissement de {Format.Money(cashed)} refusé (plafond ?)`)
+	elseif cashed > 0 then
+		TelemetryService.CustomerIncomeSku(player, "Customer:ServedByHand", cashed) -- DEC-107 G (mesure seulement)
 	end
 	announceSmallSales(sim, report)
 	publishAttributes(sim)

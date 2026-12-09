@@ -94,6 +94,7 @@ export type RemoteName =
 	| "AlbumCollect"
 	| "QuestCollect"
 	| "RaceCancel"
+	| "ShopFunnel"
 	| "ShopShowcase"
 	| "LeaderboardUpdate"
 	| "SnowballThrow"
@@ -241,6 +242,8 @@ local REMOTES: Catalog = {
 	},
 	-- Client -> serveur : (id: string) d'une cinématique jouée, passée ou désactivée (Config/Cinematics.SeenIds, ex.
 	-- "Arrival"). Rare : seau de 2 jetons rechargé de 0,1 / s. Déjà vue : rien n'est écrit. Pas de réponse.
+	-- DEC-107 G / K : 2e argument FACULTATIF, façon de finir : "Finished" | "Skipped" | "Off" (Utilities/FunnelRules.Ending).
+	-- Mesure seulement (TelemetryService : part des joueurs qui passent l'arrivée) ; aucun autre effet.
 	CinematicSeen = {
 		kind = "RemoteEvent",
 		direction = "ToServer",
@@ -746,6 +749,16 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 1, refillPerSecond = 0.2 }),
 		description = "Client -> serveur : abandonner la descente chronométrée",
 	},
+	-- DEC-107 G : Client -> serveur : ("Open") la boutique Robux s'ouvre, ou ("View", produit) un produit est regardé
+	-- (produit de la liste FERMÉE Config/Analytics.ShopProducts ; Utilities/FunnelRules.ValidShopIntent, nombre exact
+	-- d'arguments). Mesure SEULEMENT (Services/TelemetryService, entonnoir boutique) : aucun achat, aucun prix, aucun
+	-- effet de jeu ; l'identifiant de visite est tiré par le serveur. Pas de réponse.
+	ShopFunnel = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 6, refillPerSecond = 1 }),
+		description = "Client -> serveur : boutique ouverte / produit regardé (mesure seulement)",
+	},
 	-- Serveur -> client : Types/Shop.Showcase (vitrine du jour, identique sur tous les serveurs), à l'arrivée et au
 	-- changement de jour UTC. Affichage seulement (ShopService, G4).
 	ShopShowcase = {
@@ -1048,6 +1061,7 @@ local NAMES = table.freeze({
 	AlbumCollect = "AlbumCollect" :: RemoteName,
 	QuestCollect = "QuestCollect" :: RemoteName,
 	RaceCancel = "RaceCancel" :: RemoteName,
+	ShopFunnel = "ShopFunnel" :: RemoteName,
 	ShopShowcase = "ShopShowcase" :: RemoteName,
 	LeaderboardUpdate = "LeaderboardUpdate" :: RemoteName,
 	SnowballThrow = "SnowballThrow" :: RemoteName,

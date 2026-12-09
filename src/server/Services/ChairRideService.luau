@@ -36,6 +36,7 @@ local TrackModels = require(Shared.Utilities.TrackModels)
 
 local GroomerService = require(script.Parent.GroomerService)
 local SnowmobileService = require(script.Parent.SnowmobileService)
+local TelemetryService = require(script.Parent.TelemetryService)
 
 type Loop = ChairCycle.Loop
 type Reply = { [string]: any }
@@ -187,6 +188,7 @@ function ChairRideService.Board(player: Player): (boolean, string?)
 	}
 	riders[player] = rider
 	boarded += 1
+	TelemetryService.Milestone(player, "FirstLift") -- DEC-107 G : entonnoir d'arrivée, étape « 1re remontée »
 	player:SetAttribute(
 		PATTR.ChairRide,
 		`{owner}|{liftId}|{assignment.seat}|{assignment.place}|{string.format("%.3f", assignment.boardAt)}|{string.format(
