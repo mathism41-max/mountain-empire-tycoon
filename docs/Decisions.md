@@ -1169,3 +1169,10 @@ Choix du créateur parmi les 20 techniques de la 2e étude des grands débuts (t
 - **Animations** : faites dans Blender sur le rig R15, exportées puis publiées comme animations Roblox (accord permanent « Oui pour animation et l'import dorénavant »). DEC-114 est précisé : on ne fait plus de caméra Blender, mais on fait les animations des personnages dans Blender.
 - Contraintes : performance PS5 mesurée (visiteurs : rigs partagés, Animator sans physique, distance d'animation, `MaxVisible`), aucun vêtement ajouté contre DEC-100 sans accord, rien copié d'autres jeux, apparence choisie parmi les pièces gratuites de Roblox ou créées par nous.
 - À reparler plus tard (créateur) : rendu « hologramme bleu » de la 2e vidéo jointe, pour le déblocage d'objets en jeu.
+
+## DEC-116 — Séquences animées « type animé » pour les objets Mythic, Divine et Limited (créateur, 2026-12-10 00:40 heure de Mathis)
+- Citation : « On oublie le katana, c'est pas grave. Mais il faudrait que pour certains objets mythiques ou divins et limited, il puisse se jouer ce genre d'animation Blender que l'on va scripter ensemble. » Référence : vidéo jointe au fil (aura, éclats, flash plein écran, coup final), à refaire à notre façon, rien de copié.
+- Pas de katana.
+- Règle : à l'obtention (coffre, cadeau, récompense) d'un objet de rareté **Mythic, Divine ou Limited**, une courte séquence se joue : le personnage R15 du joueur (DEC-115) fait un geste animé dans Blender, avec des effets de jeu (aura et particules en planches dessinées, traînées, flash de couleur, secousse de caméra, arrêt sur image), dans la couleur de la rareté. Elle se passe (bouton), respecte « Réduire les mouvements » et les effets photosensibles (pas de flash rapide).
+- Chaque séquence est scénarisée avec le créateur avant d'être faite (« que l'on va scripter ensemble »). Le rendu « hologramme bleu » (DEC-115) suit le même principe pour les bâtiments débloqués.
+- Dépend de : la chaîne d'animation R15 (Art), la skill d'effets « type animé » à écrire, l'écran RarityReveal existant (ui-ux).
