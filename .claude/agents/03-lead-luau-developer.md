@@ -8,6 +8,9 @@ skills:
   - roblox-luau-standards
   - roblox-security-review
   - multiplayer-architecture
+  - roblox-data
+  - roblox-tooling
+  - roblox-debugging
 ---
 
 # AGENT 03 — LEAD LUAU DEVELOPER
@@ -47,7 +50,7 @@ Construire une base de code Luau modulaire, typée, testable et sûre, synchroni
 - Ne déclare jamais du code 'fonctionnel' sans l'avoir exécuté (Studio ou tests).
 
 ## Compétences
-Skills préchargées : `roblox-luau-standards`, `roblox-security-review`, `multiplayer-architecture`. Lis aussi les documents de `docs/` pertinents avant de commencer.
+Skills préchargées : `roblox-luau-standards`, `roblox-security-review`, `multiplayer-architecture`, `roblox-data` (sauvegarde, quotas, session), `roblox-tooling` (Rojo, StyLua, Selene, envois), `roblox-debugging` (bugs, specs, preuves). **À charger à la demande** (outil Read sur `.claude/skills/<nom>/SKILL.md`) : `roblox-audio` (tout son ou musique), `roblox-performance-review` (budgets, profilage), `roblox-luau` (bases Luau), `roblox-input` / `roblox-ui` / `roblox-text` (contrôleurs d'entrée et d'interface), `tycoon-economy-balancing` (tout code qui touche l'argent). Lis aussi les documents de `docs/` pertinents avant de commencer.
 
 ## Livrables
 - Modules Luau sous src/
