@@ -36,7 +36,7 @@ export type Showcase = {
 }
 
 -- Composition d'un emplacement (Config/EconomyShop.Shop.Slots) : raretés possibles ; offer = offre du jour (rareté
--- OfferRarity, ou SundayOfferRarity le dimanche UTC).
+-- OfferRarity, ou SundayOfferRarity les jours UTC de MythicOfferWeekdays : dimanche et mercredi, DEC-096).
 export type SlotSpec = { rarities: { CosmeticRarity }, offer: boolean }
 
 -- Page d'album (Config/EconomyShop.Album ; l'indice dans la liste est l'identifiant SAUVEGARDÉ : bit index - 1 du

@@ -16,6 +16,7 @@
 local Economy = require(script.Parent.Parent.Config.Economy)
 local HeritageTypes = require(script.Parent.Parent.Types.Heritage)
 local Limits = require(script.Parent.Parent.Config.Limits)
+local RenownRules = require(script.Parent.RenownRules)
 local Story = require(script.Parent.Parent.Config.Story)
 local StoryTypes = require(script.Parent.Parent.Types.Story)
 
@@ -408,13 +409,14 @@ end
 
 -- Plafond D11 (centimes) : plus grand montant a tel que (bonus + a) / (clients + bonus + a) <= MaxBonusShare.
 -- Arithmétique entière (part ramenée à 1/10 000) : aucun arrondi flottant ne fait dépasser le plafond.
+-- m1 (courbe B, relecture QA) : share × (c + b) - S × b = share × c - (S - share) × b, donc
+-- floor(numérateur / (S - share)) = floor(share × c / (S - share)) - b (b entier) : même résultat, calculé par
+-- RenownRules.MulDivFloor sans le produit 3 500 × (c + b) qui dépassait 2^53 avec les montants de la courbe B.
 function StoryRules.BonusCap(customerEarned: number, bonusEarned: number): number
 	local share = math.round(FINDS.MaxBonusShare * SHARE_SCALE)
-	local numerator = share * (customerEarned + bonusEarned) - SHARE_SCALE * bonusEarned
-	if numerator <= 0 then
-		return 0
-	end
-	return math.floor(numerator / (SHARE_SCALE - share))
+	local customer = math.max(0, math.floor(customerEarned))
+	local bonus = math.max(0, math.floor(bonusEarned))
+	return math.max(0, RenownRules.MulDivFloor(customer, share, SHARE_SCALE - share) - bonus)
 end
 
 local function roundDown(cents: number): number

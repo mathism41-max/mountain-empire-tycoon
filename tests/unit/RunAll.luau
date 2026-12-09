@@ -27,6 +27,7 @@ local EXPECTED_SPECS = {
 	"CinematicV2.spec",
 	"Collision.spec",
 	"Construction.spec",
+	"CourbeB.spec", -- 2026-12-09 : branchement de la courbe B (DEC-093), TC-CB-01 à 10, règles pures
 	"Customize.spec",
 	"DayCycle.spec",
 	"DayLighting.spec",

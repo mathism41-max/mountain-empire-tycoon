@@ -91,7 +91,13 @@ export type LimitsConfig = {
 	MaxBuildReach: number, -- studs (300 m de jeu x World.StudsPerMeter)
 }
 
+local EconomyRenown = require(script.Parent.EconomyRenown)
 local World = require(script.Parent.World)
+
+-- Courbe B (DEC-093 ; ARGENT_QUI_ACCELERE §22 et §23.7) : les plafonds d'argent suivent EconomyRenown.Enabled. Avec
+-- Enabled = false (aujourd'hui), ils restent EXACTEMENT ceux d'avant ; avec Enabled = true, ils passent aux valeurs de
+-- EconomyRenown.Guards dans la MÊME version de schéma que la migration (v18) : un solde migré n'est jamais tronqué.
+local RENOWN_ON = EconomyRenown.Enabled == true
 
 local Limits: LimitsConfig = table.freeze({
 	MaxBuildings = 60, -- à confirmer par Game & Economy (location, café et décorations)
@@ -137,7 +143,9 @@ local Limits: LimitsConfig = table.freeze({
 	SchemaMaxPityRules = 8,
 	SchemaMaxChestPity = 1_000,
 	SchemaMaxDay = 999_999, -- an 4707 : 6 chiffres
-	SchemaMaxQuestCount = 9_999_999_999, -- 10 chiffres : couvre 180 min x Limits.MaxOfflineRefCents (2,7e8 centimes)
+	-- 10 chiffres : couvre 180 min x Limits.MaxOfflineRefCents (2,7e8 centimes). Courbe B : 2^53 - 1 (QH11 au palier 10 :
+	-- 10,8 Bn€).
+	SchemaMaxQuestCount = if RENOWN_ON then EconomyRenown.Guards.SchemaMaxQuestCount else 9_999_999_999,
 	SchemaMaxRaceTracks = 8,
 	SchemaMaxRaceMs = 3_600_000, -- 1 h
 	SchemaMaxRaceFinished = 999_999_999,
@@ -163,7 +171,9 @@ local Limits: LimitsConfig = table.freeze({
 	SlopeWidthMin = 1,
 	SlopeWidthMax = 128,
 	MaxId = 2 ^ 31 - 1,
-	MaxCents = 1e14, -- = l'ancien MaxEuros (1e12) x 100 : une valeur v1 bornée reste bornée à l'identique
+	-- = l'ancien MaxEuros (1e12) x 100 : une valeur v1 bornée reste bornée à l'identique. Courbe B : 9e15 (90 Bn€, juste
+	-- sous 2^53) ; un crédit qui ferait dépasser est ÉCRÊTÉ (RenownRules.ClipCredit), jamais refusé.
+	MaxCents = if RENOWN_ON then EconomyRenown.Guards.MaxCents else 1e14,
 	MaxEncodedBytes = 32 * 1024,
 	-- 300 m de jeu (750 studs à l'échelle 2,5 ; suit World.StudsPerMeter comme le gabarit) : généreux. Le front de
 	-- neige mesure 300 m de large et la caméra de construction se déplace sans le personnage : depuis n'importe quel

@@ -11,11 +11,15 @@
 -- Référence : moyenne par minute des secondes de station OUVERTE de la fenêtre (Offline.RefWindowSeconds = 10 min),
 -- chaque recette client divisée par le multiplicateur de dépense actif à son encaissement (Fête x2) : partir pendant
 -- un boost ne double rien. Au moins 60 s ouvertes pour une nouvelle référence (sinon la précédente est gardée).
--- Bornée par Limits.MaxOfflineRefCents (garde-fou, 15 000 €/min, DEC-066).
+-- Bornée par Limits.MaxOfflineRefCents (garde-fou, 15 000 €/min, DEC-066). Courbe B (profil v18, relecture QA MA6) :
+-- l'appelant passe le plafond du palier (RenownTier.OfflineRefCap : Tiers[p].offlineRefCapCents) en `refCap` ; sans
+-- `refCap`, le garde-fou d'avant (aucun changement pour un profil v17). m1 : calculs ENTIERS sans produit intermédiaire
+-- au-delà de 2^53 (RenownRules.MulDivFloor), mêmes valeurs qu'avant partout où l'ancien calcul était exact.
 
 local Alpha = require(script.Parent.Parent.Types.Alpha)
 local EconomyAlpha = require(script.Parent.Parent.Config.EconomyAlpha)
 local Limits = require(script.Parent.Parent.Config.Limits)
+local RenownRules = require(script.Parent.RenownRules)
 local V1 = require(script.Parent.Parent.Types.V1)
 
 type AwayData = Alpha.AwayData
@@ -50,15 +54,18 @@ function OfflineRules.RatePct(posts: number, c: OfflineConfig?): number
 	return math.min(base + per * count, max)
 end
 
--- Gain brut (centimes entiers, arrondi en dessous) pour une référence, un taux et des secondes comptées.
-function OfflineRules.Payout(refCents: number, ratePct: number, seconds: number): number
+-- Gain brut (centimes entiers, arrondi en dessous) pour une référence, un taux et des secondes comptées. `refCap` :
+-- plafond de la référence (défaut : Limits.MaxOfflineRefCents).
+function OfflineRules.Payout(refCents: number, ratePct: number, seconds: number, refCap: number?): number
 	if not (isFinite(refCents) and isFinite(ratePct) and isFinite(seconds)) then
 		return 0
 	end
-	local ref = math.clamp(math.floor(refCents), 0, Limits.MaxOfflineRefCents)
+	local cap = if refCap ~= nil and isFinite(refCap) then math.max(0, refCap) else Limits.MaxOfflineRefCents
+	local ref = math.clamp(math.floor(refCents), 0, cap)
 	local pct = math.max(0, math.floor(ratePct))
 	local counted = math.max(0, math.floor(seconds))
-	return (ref * pct * counted) // 6000
+	-- m1 : floor(ref × pct × secondes / 6 000) sans produit > 2^53 (ref jusqu'à 5,4e12 au palier 10).
+	return RenownRules.MulDivFloor(ref, pct * counted, 6000)
 end
 
 -- Règlement au chargement : (résultat, nouvel `away` CONSOMMÉ). Le nouvel `away` a departedAt = 0 et teleport = false
@@ -68,7 +75,8 @@ function OfflineRules.Settle(
 	away: AwayData,
 	now: number,
 	maxSeconds: number,
-	c: OfflineConfig?
+	c: OfflineConfig?,
+	refCap: number?
 ): (OfflineSettlement, AwayData)
 	local cfg = config(c)
 	local consumed: AwayData = table.clone(away)
@@ -105,7 +113,7 @@ function OfflineRules.Settle(
 	local cap = if isFinite(maxSeconds) then math.max(0, math.floor(maxSeconds)) else cfg.MaxSeconds
 	local seconds = math.min(result.absenceSeconds, cap)
 	result.seconds = seconds
-	result.cents = OfflineRules.Payout(away.refCents, ratePct, seconds)
+	result.cents = OfflineRules.Payout(away.refCents, ratePct, seconds, refCap)
 	result.outcome = if result.cents > 0 then "Paid" else "NoReference"
 	return result, consumed
 end
@@ -134,8 +142,9 @@ function OfflineRules.Push(window: Window, cents: number)
 	window.count = math.min(window.count + 1, window.size)
 end
 
--- Référence (centimes par minute, entier) ; nil si moins de 60 s ouvertes (garder la référence précédente).
-function OfflineRules.Reference(window: Window): number?
+-- Référence (centimes par minute, entier) ; nil si moins de 60 s ouvertes (garder la référence précédente). `refCap` :
+-- plafond (défaut : Limits.MaxOfflineRefCents ; courbe B : plafond du palier).
+function OfflineRules.Reference(window: Window, refCap: number?): number?
 	if window.count < MIN_REF_SECONDS then
 		return nil
 	end
@@ -143,7 +152,13 @@ function OfflineRules.Reference(window: Window): number?
 	for index = 1, window.count do
 		total += window.values[index]
 	end
-	return math.clamp(math.floor(total * 60 / window.count), 0, Limits.MaxOfflineRefCents)
+	local cap = if refCap ~= nil and isFinite(refCap) then math.max(0, refCap) else Limits.MaxOfflineRefCents
+	-- m1 : floor(total × 60 / n) sans produit > 2^53. total = q × n + reste (reste < n, fraction des recettes sans boost
+	-- comprise) : 60 × q + floor(60 × reste / n).
+	local n = window.count
+	local q = math.floor(total) // n
+	local perMinute = q * 60 + math.floor((total - q * n) * 60 / n)
+	return math.clamp(perMinute, 0, cap)
 end
 
 return table.freeze(OfflineRules)

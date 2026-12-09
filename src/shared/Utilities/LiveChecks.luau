@@ -204,6 +204,15 @@ function LiveChecks.Shop(config: any?): { string }
 	if not isInt(s.RotationMaxDays, 1, 366) then
 		table.insert(problems, "RotationMaxDays invalide")
 	end
+	-- DEC-096 : jours de l'offre Mythique (0..6, sans doublon).
+	local weekdaySeen: { [number]: boolean } = {}
+	for _, weekday in s.MythicOfferWeekdays do
+		if not isInt(weekday, 0, 6) or weekdaySeen[weekday] then
+			table.insert(problems, "MythicOfferWeekdays : jours 0..6 sans doublon")
+		else
+			weekdaySeen[weekday] = true
+		end
+	end
 	if not Chest.ChestKinds[s.OpensWith] then
 		table.insert(problems, "OpensWith : genre de coffre inconnu")
 	end

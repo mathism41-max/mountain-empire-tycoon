@@ -102,6 +102,7 @@ local DomainRules = require(Shared.Utilities.DomainRules)
 local Economy = require(Shared.Config.Economy)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
 local Format = require(Shared.Utilities.Format)
+local Limits = require(Shared.Config.Limits)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
 local NoteRules = require(Shared.Utilities.NoteRules)
@@ -508,6 +509,17 @@ end
 
 -- ===== Profil : réputation, étoiles, objectifs =====
 
+-- Courbe B (DEC-093, ARGENT §17 ; D11 : l'argent vient toujours des clients servis) : recette client × facteur de
+-- recette du profil (renommée du palier × affluence × après-chalet : chaque skieur visible représente un groupe de
+-- clients). Profil v17 : montant inchangé. Entier, arrondi en dessous, borné au plafond du solde.
+local function renownRevenue(player: Player, cents: number): number
+	local factor = EconomyService.GetRenownFactor(player)
+	if factor == nil or cents <= 0 then
+		return cents
+	end
+	return math.floor(math.min(cents * factor, Limits.MaxCents))
+end
+
 local function publishAttributes(sim: Sim)
 	local player = sim.player
 	local state = sim.state
@@ -548,16 +560,22 @@ local function publishAttributes(sim: Sim)
 	-- Garde « earnRate » d'EconomyService (§4 ter) : seuil du joueur à cette seconde, chaque facteur seulement s'il est
 	-- vrai maintenant (Fête en cours, nocturne qui joue, Heure de pointe, car d'Émile acquis).
 	local counter = env.counter
+	-- Courbe B (profil v18 seulement) : seuil multiplié par le facteur de recette, boost jusqu'à ×5, R_ref transmis
+	-- (largeCredit, borne MA5) ; nil pour un profil v17 : formule d'avant.
+	local renownFactor = EconomyService.GetRenownFactor(player)
+	local playerLevel = ProgressService.GetLevel(player) or 1
 	EconomyService.SetEarnRateThreshold(
 		player,
 		EconomyRules.EarnRateThresholdCents({
-			level = ProgressService.GetLevel(player) or 1,
+			level = playerLevel,
 			treeShare = SkillTreeRules.PlayableShare(ProgressService.GetSkills(player)),
 			spendMultiplier = BoostService.GetSpendMultiplier(player),
 			night = counter ~= nil and (counter.arrivalFactor or 1) > 1,
 			rush = SignatureService.IsLeverActive(player),
 			bus = ProgressService.HasRule(player, "EmileBus"),
-		})
+			renownFactor = renownFactor,
+		}),
+		if renownFactor then EconomyRules.RenownReferenceCents(playerLevel, renownFactor) else nil
 	)
 	player:SetAttribute(PATTR.SkiersPresent, if sim.running then VisitorRules.Present(state) else 0)
 	-- DEC-087 : recette des paliers de beauté par lieu, centimes par minute (5 dernières minutes ; affichage seulement).
@@ -760,9 +778,10 @@ local function tickSim(sim: Sim, steps: number, realSecond: boolean?): StepRepor
 	sim.cocoas += report.cocoas
 	-- DEC-087 : recette des paliers de beauté (affichage « ≈ +x €/min », déjà comprise dans report.earned).
 	BeautyRules.EarnAdd(sim.beautyEarn, report.beautyCents, os.clock())
-	-- 2. Recettes des clients : un seul crédit pour la seconde.
-	if report.earned > 0 and not EconomyService.Credit(player, report.earned, "Customer") then
-		countAnomaly("creditRefused", player, `recette de {Format.Money(report.earned)} refusée (plafond ?)`)
+	-- 2. Recettes des clients : un seul crédit pour la seconde (courbe B : × facteur de recette, renownRevenue).
+	local earned = renownRevenue(player, report.earned)
+	if earned > 0 and not EconomyService.Credit(player, earned, "Customer") then
+		countAnomaly("creditRefused", player, `recette de {Format.Money(earned)} refusée (plafond ?)`)
 	end
 	-- DEC-085 (spec §8.1, « mesurer d'abord ») : recette perdue pendant un damage (remontées arrêtées), mesure seule.
 	if realSecond == true then
@@ -1166,8 +1185,9 @@ function VisitorService.ServeTicket(player: Player): number?
 	sim.passes += report.passes
 	sim.rentals += report.rentals
 	BeautyRules.EarnAdd(sim.beautyEarn, report.beautyCents, os.clock()) -- DEC-087 (affichage)
-	if paid > 0 and not EconomyService.Credit(player, paid, "Customer") then
-		countAnomaly("creditRefused", player, `encaissement de {Format.Money(paid)} refusé (plafond ?)`)
+	local cashed = renownRevenue(player, paid)
+	if cashed > 0 and not EconomyService.Credit(player, cashed, "Customer") then
+		countAnomaly("creditRefused", player, `encaissement de {Format.Money(cashed)} refusé (plafond ?)`)
 	end
 	announceSmallSales(sim, report)
 	publishAttributes(sim)

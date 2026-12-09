@@ -36,7 +36,10 @@ export type EconomyShopConfig = {
 		Prices: { [CosmeticRarity]: number }, -- CENTIMES ; absent = jamais en vitrine
 		OfferDiscountPercent: number,
 		OfferRarity: CosmeticRarity,
-		SundayOfferRarity: CosmeticRarity,
+		SundayOfferRarity: CosmeticRarity, -- rareté de l'offre les jours de MythicOfferWeekdays
+		-- DEC-096 (boutique v3 §3.1) : jours UTC (0 = dimanche ... 6 = samedi, os.date("!*t").wday - 1) où l'offre du jour
+		-- prend la rareté SundayOfferRarity ; lu par la rotation (lot G3).
+		MythicOfferWeekdays: { number },
 		RotationMaxDays: number,
 		OpensWith: ChestKind, -- la boutique s'ouvre avec ce coffre (1 000e client)
 	},
@@ -194,9 +197,10 @@ local EconomyShop: EconomyShopConfig = {
 			Legendary = 2_000_000,
 			Mythic = 5_000_000,
 		}),
-		OfferDiscountPercent = 25, -- Légendaire 15 000 € ; Mythique 37 500 € le dimanche (et le mercredi : DEC-096, champ à créer par le Lead, §3.1)
+		OfferDiscountPercent = 25, -- Légendaire 15 000 € ; Mythique 37 500 € le dimanche et le mercredi (DEC-096, §3.1)
 		OfferRarity = "Legendary",
 		SundayOfferRarity = "Mythic",
+		MythicOfferWeekdays = table.freeze({ 0, 3 }), -- dimanche et mercredi (UTC), DEC-096
 		RotationMaxDays = 28,
 		OpensWith = "Pine",
 	}),

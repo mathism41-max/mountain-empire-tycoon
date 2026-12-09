@@ -10,6 +10,17 @@ local Station = require(script.Parent.Station)
 local PlayerAttributes = table.freeze({
 	DataState = "DataState", -- string : "Loading" | "Loaded" (PlayerDataService)
 	Cents = "Cents", -- number : solde en CENTIMES entiers (EconomyService, au chargement et à chaque mouvement)
+	-- Courbe B (DEC-093 ; posés SEULEMENT pour un profil v18, EconomyRenown.Enabled = true ; absents sinon : l'interface
+	-- tolère nil). Lecture seule côté client, aucune autorité.
+	-- boolean : solde au plafond (Limits.MaxCents, 90 Bn€) : un crédit a été ÉCRÊTÉ (MA1) ; message « Réserve pleine »
+	-- (ui-ux). Remis à false dès que le solde repasse sous le plafond.
+	ReserveFull = "ReserveFull",
+	RenownTier = "RenownTier", -- number : palier de renommée 0..10 (EconomyRenown.Tiers ; nom : Tiers[n + 1].name)
+	-- number : facteur de recette client (renommée × affluence × après-chalet), affichage « ×n clients par skieur »
+	RenownFactor = "RenownFactor",
+	EarnedBoostStock = "EarnedBoostStock", -- string : réserve des boosts gagnés « n×3,n×4,n×5 » (BoostService)
+	EarnedBoostActive = "EarnedBoostActive", -- number : multiplicateur du boost gagné en cours (0 = aucun)
+	EarnedBoostEndsAt = "EarnedBoostEndsAt", -- number : os.time() serveur de fin du boost gagné en cours (0 = aucun)
 	CurrentObjective = "CurrentObjective", -- string : ObjectiveId affiché, "" si tous réussis (ObjectiveService)
 	ObjectivesCompleted = "ObjectivesCompleted", -- number : objectifs de la Config réussis (ObjectiveService)
 	-- string : identifiants des objectifs de la Config réussis, ordre de la Config, « a,b » ; "" si aucun

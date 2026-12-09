@@ -7,8 +7,10 @@ local Buildings = require(script.Parent.Parent.Config.Buildings)
 local Economy = require(script.Parent.Parent.Config.Economy)
 local EconomyAlpha = require(script.Parent.Parent.Config.EconomyAlpha)
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
+local EconomyRenown = require(script.Parent.Parent.Config.EconomyRenown)
 local EconomyTypes = require(script.Parent.Parent.Types.Economy)
 local Limits = require(script.Parent.Parent.Config.Limits)
+local RenownRules = require(script.Parent.RenownRules)
 local UpgradeRules = require(script.Parent.UpgradeRules)
 
 type ObjectiveId = EconomyTypes.ObjectiveId
@@ -218,97 +220,155 @@ local function padKind(target: string?): string?
 	return if target then PAD_KIND_ALIAS[target] or target else nil
 end
 
--- genre -> plafond par niveau (indice 1..niveau le plus haut défini).
-local PAID_CEILINGS: { [string]: { number } } = {}
-for kind, costs in LEVEL_COSTS do
-	local target = objectTarget(kind)
-	-- Pose.
-	local build = costs[1]
-	-- Niveaux 2..n : prix le plus haut des chemins.
-	local levelPrices: { [number]: number } = {}
-	local topLevel = #costs
-	for level = 2, #costs do
-		levelPrices[level] = costs[level]
-	end
-	if target then
-		for _, spec in target.levels do
-			levelPrices[spec.level] = math.max(levelPrices[spec.level] or 0, spec.price)
-			topLevel = math.max(topLevel, spec.level)
+-- Courbe B (MA5, Refunds.CeilingIsRenownPrice) : même calcul avec les prix de Config/EconomyRenown (« Genre/LevelN »,
+-- « Genre/Ligne » index de pastille, Looks[cible] { version 2, version 3 }) ; prix absent = prix actuel (achat du Réveil,
+-- palier 0). La pastille d'un OUVREUR de palier n'entre jamais dans `paid` (Refunds.TierOpeners = false) : 0 ici.
+type PriceOf = {
+	level: (kind: string, level: number, current: number) -> number,
+	step: (kind: string, line: string, index: number, current: number) -> number,
+	look: (lookId: string, index: number, current: number) -> number,
+}
+
+local CURRENT_PRICES: PriceOf = {
+	level = function(_kind: string, _level: number, current: number): number
+		return current
+	end,
+	step = function(_kind: string, _line: string, _index: number, current: number): number
+		return current
+	end,
+	look = function(_lookId: string, _index: number, current: number): number
+		return current
+	end,
+}
+
+local RENOWN_UPGRADES = EconomyRenown.Upgrades :: { [string]: { [number]: number } }
+local RENOWN_LOOKS = EconomyRenown.Looks :: { [string]: { number } }
+local RENOWN_PRICES: PriceOf = {
+	level = function(kind: string, level: number, current: number): number
+		local entry = RENOWN_UPGRADES[`{kind}/Level{level}`]
+		return if entry and entry[1] then entry[1] else current
+	end,
+	step = function(kind: string, line: string, index: number, current: number): number
+		if RenownRules.IsOpenerStep(kind, line, index) then
+			return 0
 		end
-	end
-	local firstPanelLevel = if target and target.levels[1] then target.levels[1].level else 2
-	-- Boutons au sol de ce genre.
-	local padLines: { [string]: number } = {}
-	local orphanSteps = 0
-	for _, pad in EconomyProgression.Pads do
-		if padKind(pad.target) == kind then
-			if PAD_BUILD_EFFECTS[pad.effect] then
-				build = math.max(build, pad.price)
-			elseif pad.effect == "LevelUp" then
-				levelPrices[firstPanelLevel] = math.max(levelPrices[firstPanelLevel] or 0, pad.price)
-				topLevel = math.max(topLevel, firstPanelLevel)
-			elseif pad.effect == "Step" then
-				local line = (pad :: any).line
-				if typeof(line) == "string" then
-					padLines[line] = (padLines[line] or 0) + pad.price
-				else
-					orphanSteps += pad.price
+		local entry = RENOWN_UPGRADES[`{kind}/{line}`]
+		return if entry and entry[index] then entry[index] else current
+	end,
+	look = function(lookId: string, index: number, current: number): number
+		local entry = RENOWN_LOOKS[lookId]
+		return if entry and entry[index] then entry[index] else current
+	end,
+}
+
+-- genre -> plafond par niveau (indice 1..niveau le plus haut défini), avec les prix `price`.
+local function buildCeilings(price: PriceOf): { [string]: { number } }
+	local ceilings: { [string]: { number } } = {}
+	for kind, costs in LEVEL_COSTS do
+		local target = objectTarget(kind)
+		-- Pose.
+		local build = costs[1]
+		-- Niveaux 2..n : prix le plus haut des chemins.
+		local levelPrices: { [number]: number } = {}
+		local topLevel = #costs
+		for level = 2, #costs do
+			levelPrices[level] = price.level(kind, level, costs[level])
+		end
+		if target then
+			for _, spec in target.levels do
+				levelPrices[spec.level] =
+					math.max(levelPrices[spec.level] or 0, price.level(kind, spec.level, spec.price))
+				topLevel = math.max(topLevel, spec.level)
+			end
+		end
+		local firstPanelLevel = if target and target.levels[1] then target.levels[1].level else 2
+		-- Boutons au sol de ce genre.
+		local padLines: { [string]: number } = {}
+		local orphanSteps = 0
+		for _, pad in EconomyProgression.Pads do
+			if padKind(pad.target) == kind then
+				if PAD_BUILD_EFFECTS[pad.effect] then
+					build = math.max(build, pad.price)
+				elseif pad.effect == "LevelUp" then
+					levelPrices[firstPanelLevel] = math.max(levelPrices[firstPanelLevel] or 0, pad.price)
+					topLevel = math.max(topLevel, firstPanelLevel)
+				elseif pad.effect == "Step" then
+					local line = (pad :: any).line
+					if typeof(line) == "string" then
+						padLines[line] = (padLines[line] or 0) + pad.price
+					else
+						orphanSteps += pad.price
+					end
 				end
 			end
 		end
-	end
-	-- Pastilles par niveau d'ouverture.
-	local stepsAt: { [number]: number } = {}
-	local known: { [string]: boolean } = {}
-	if target then
-		for _, line in target.lines do
-			local total = 0
-			for _, price in line.steps do
-				total += price
+		-- Pastilles par niveau d'ouverture.
+		local stepsAt: { [number]: number } = {}
+		local known: { [string]: boolean } = {}
+		if target then
+			for _, line in target.lines do
+				local total = 0
+				for index, stepPrice in line.steps do
+					total += price.step(kind, line.id, index, stepPrice)
+				end
+				total = math.max(total, padLines[line.id] or 0)
+				known[line.id] = true
+				local opensAt = math.max(1, line.minLevel or 1)
+				stepsAt[opensAt] = (stepsAt[opensAt] or 0) + total
+				topLevel = math.max(topLevel, math.min(opensAt, Limits.MaxLevel))
 			end
-			total = math.max(total, padLines[line.id] or 0)
-			known[line.id] = true
-			local opensAt = math.max(1, line.minLevel or 1)
-			stepsAt[opensAt] = (stepsAt[opensAt] or 0) + total
-			topLevel = math.max(topLevel, math.min(opensAt, Limits.MaxLevel))
 		end
-	end
-	for line, total in padLines do
-		if not known[line] then
-			orphanSteps += total
-		end
-	end
-	-- DEC-056 : ligne « Look » d'un objet (cible de portée Object, Config Looks) : ses pastilles s'ajoutent à `paid`
-	-- (remboursées à la démolition, DEC-055), ouvertes dès le niveau 1. Les apparences partagées (genre, employé,
-	-- visiteurs, installation fixe) ne sont jamais dans `paid`.
-	for _, look in EconomyProgression.Looks.Targets do
-		if look.scope == "Object" and table.find(look.kinds or {}, kind) ~= nil then
-			local total = 0
-			for _, price in look.steps do
-				total += price
+		for line, total in padLines do
+			if not known[line] then
+				orphanSteps += total
 			end
-			stepsAt[1] = (stepsAt[1] or 0) + total
 		end
+		-- DEC-056 : ligne « Look » d'un objet (cible de portée Object, Config Looks) : ses pastilles s'ajoutent à `paid`
+		-- (remboursées à la démolition, DEC-055), ouvertes dès le niveau 1. Les apparences partagées (genre, employé,
+		-- visiteurs, installation fixe) ne sont jamais dans `paid`.
+		for _, look in EconomyProgression.Looks.Targets do
+			if look.scope == "Object" and table.find(look.kinds or {}, kind) ~= nil then
+				local total = 0
+				for index, stepPrice in look.steps do
+					total += price.look(look.id, index, stepPrice)
+				end
+				stepsAt[1] = (stepsAt[1] or 0) + total
+			end
+		end
+		local byLevel: { number } = {}
+		local running = build + orphanSteps
+		for level = 1, math.max(1, topLevel) do
+			running += (if level >= 2 then levelPrices[level] or 0 else 0) + (stepsAt[level] or 0)
+			byLevel[level] = running
+		end
+		ceilings[kind] = table.freeze(byLevel)
 	end
-	local byLevel: { number } = {}
-	local running = build + orphanSteps
-	for level = 1, math.max(1, topLevel) do
-		running += (if level >= 2 then levelPrices[level] or 0 else 0) + (stepsAt[level] or 0)
-		byLevel[level] = running
-	end
-	PAID_CEILINGS[kind] = table.freeze(byLevel)
+	return ceilings
 end
+
+local PAID_CEILINGS = buildCeilings(CURRENT_PRICES)
+local RENOWN_PAID_CEILINGS = table.freeze(buildCeilings(RENOWN_PRICES))
 table.freeze(PAID_CEILINGS)
 
 -- S6-01 / DEC-054 : plafond calculé du prix payé au niveau `level` (voir PAID_CEILINGS) ; `level` absent : niveau le
 -- plus haut défini ; niveau au-delà : dernier niveau défini ; nil si genre inconnu.
-function EconomyRules.PaidCeiling(kind: unknown, level: number?): number?
-	local byLevel = if typeof(kind) == "string" then PAID_CEILINGS[kind] else nil
+local function ceilingIn(ceilings: { [string]: { number } }, kind: unknown, level: number?): number?
+	local byLevel = if typeof(kind) == "string" then ceilings[kind] else nil
 	if byLevel == nil then
 		return nil
 	end
 	local wanted = if typeof(level) == "number" and level == level then math.floor(level) else #byLevel
 	return byLevel[math.clamp(wanted, 1, #byLevel)]
+end
+
+function EconomyRules.PaidCeiling(kind: unknown, level: number?): number?
+	return ceilingIn(PAID_CEILINGS, kind, level)
+end
+
+-- Courbe B (MA5) : même plafond calculé avec les prix de Config/EconomyRenown (pastille d'ouvreur exclue). Sert à la
+-- migration v17 -> v18 (prix payé = min(floor(paid × F), ce plafond)) et à MaxPaid quand la courbe B est active.
+function EconomyRules.RenownPaidCeiling(kind: unknown, level: number?): number?
+	return ceilingIn(RENOWN_PAID_CEILINGS, kind, level)
 end
 
 -- Règle E4-03 (GDD v1.2 §5) : borne appliquée à `paid` = max(plafond historique du genre, prix actuel). Pure.
@@ -321,11 +381,18 @@ end
 -- historique Economy.RefundCeilings, max(prix catalogue actuel, PaidCeiling(genre, niveau))). Le plafond historique
 -- reste un plancher (E4-03 : il ne peut que monter). nil si genre inconnu. Sert à borner `paid` relu d'une sauvegarde
 -- (corrompue ou éditée à la main).
+-- Courbe B (MA5, Refunds.CeilingIsRenownPrice, EconomyRenown.Enabled = true) : le plafond calculé est celui des prix B
+-- (RenownPaidCeiling). Il ne fait jamais baisser la borne d'avant (E4-03 : max des deux) : un `paid` relu de la
+-- sauvegarde n'est donc jamais ramené à l'ancien plafond (relecture QA MA5).
 function EconomyRules.MaxPaid(kind: unknown, level: unknown): number?
 	local current = EconomyRules.FullPrice(kind, level)
-	local computed = EconomyRules.PaidCeiling(kind, if typeof(level) == "number" then level else 1)
+	local levelNumber = if typeof(level) == "number" then level else 1
+	local computed = EconomyRules.PaidCeiling(kind, levelNumber)
 	if current == nil or computed == nil then
 		return nil
+	end
+	if RenownRules.Enabled and EconomyRenown.Refunds.CeilingIsRenownPrice then
+		computed = math.max(computed, EconomyRules.RenownPaidCeiling(kind, levelNumber) or 0)
 	end
 	local key = CEILING_KEYS[kind :: string]
 	local ceiling = if key then (Economy.RefundCeilings :: any)[key] :: number? else nil
@@ -370,7 +437,8 @@ end
 function EconomyRules.RefundFor(kind: unknown, level: unknown, paid: unknown, gifted: boolean): number
 	local base = EconomyRules.ClampPaid(kind, level, paid)
 	local percent = if gifted then Economy.GiftedRefundPercent else Economy.DemolishRefundPercent
-	return math.max(0, math.floor(base * percent / 100))
+	-- m1 (courbe B) : floor(base × percent / 100) sans produit intermédiaire au-delà de 2^53 (exact, mêmes valeurs).
+	return math.max(0, RenownRules.MulDivFloor(base, math.max(0, math.floor(percent)), 100))
 end
 
 -- ===== Objectifs =====
@@ -504,6 +572,9 @@ export type EarnRateInput = {
 	night: boolean, -- nocturne en cours (signature acquise ET nuit)
 	rush: boolean, -- Heure de pointe en cours
 	bus: boolean, -- signature du car d'Émile acquise
+	-- Courbe B (profil v18 seulement ; nil pour un profil v17 : formule d'avant, inchangée) : facteur de recette du profil
+	-- (RenownTier.RevenueFactor : renommée × affluence × après-chalet).
+	renownFactor: number?,
 }
 
 local function finiteOr(value: number, fallback: number): number
@@ -516,6 +587,9 @@ end
 -- Seuil de la garde (centimes) pour une fenêtre de 60 s ; jamais sous le plancher (Guards.EarnedPerMinuteWarnCents),
 -- entrées invalides bornées.
 function EconomyRules.EarnRateThresholdCents(input: EarnRateInput): number
+	if input.renownFactor ~= nil then
+		return EconomyRules.RenownEarnRateThresholdCents(input)
+	end
 	local G = Economy.Guards.EarnRate
 	local level = math.clamp(math.floor(finiteOr(input.level, 1)), 1, 10_000)
 	local a = 1 + G.TreeMaxGain * math.clamp(finiteOr(input.treeShare, 0), 0, 1)
@@ -526,6 +600,36 @@ function EconomyRules.EarnRateThresholdCents(input: EarnRateInput): number
 	local spend = G.SpendBaseCents + G.SpendPerLevelCents * level
 	local peak = reference * a * f * nu * h + (if input.bus == true then G.BusSkiers * spend * a * f else 0)
 	return math.max(Economy.Guards.EarnedPerMinuteWarnCents, math.floor(G.Margin * peak + G.PrimesCents + 0.5))
+end
+
+-- Référence R_ref (centimes / min) de la garde en courbe B : R(N) de la formule d'avant × facteur de recette du profil.
+-- R(N) = PerLevelCents × N est la recette théorique de la couche de base (déjà avec sa marge, ARBRE §4 ter) ; la couche B
+-- la multiplie comme elle multiplie toute recette client (ARGENT §17). Hypothèse à confirmer par l'économie (§22 :
+-- « 1,5 × recette théorique ») : RefMargin n'est PAS appliqué une seconde fois.
+function EconomyRules.RenownReferenceCents(level: number, renownFactor: number): number
+	local G = Economy.Guards.EarnRate
+	local n = math.clamp(math.floor(finiteOr(level, 1)), 1, 10_000)
+	local factor = math.clamp(finiteOr(renownFactor, 1), 1, 1e12)
+	return math.min(G.PerLevelCents * n * factor, RenownRules.MaxSafe)
+end
+
+-- Garde « earnRate » en courbe B (ARGENT §8 et §22) : seuil = max(700 €, 1,25 × (R_ref × A × boost × Nu × H + terme du
+-- car) + PrimesMinutes × R_ref). Le boost est borné à Boosts.MaxMultiplier (×5, remplace SpendMax = 2) ; le terme du
+-- car d'Émile est GARDÉ (relecture QA m10), multiplié par le même facteur de recette. Entrées invalides bornées.
+function EconomyRules.RenownEarnRateThresholdCents(input: EarnRateInput): number
+	local G = Economy.Guards.EarnRate
+	local R = EconomyRenown.Guards
+	local level = math.clamp(math.floor(finiteOr(input.level, 1)), 1, 10_000)
+	local factor = math.clamp(finiteOr(input.renownFactor or 1, 1), 1, 1e12)
+	local a = 1 + G.TreeMaxGain * math.clamp(finiteOr(input.treeShare, 0), 0, 1)
+	local f = math.clamp(finiteOr(input.spendMultiplier, 1), 1, EconomyRenown.Boosts.MaxMultiplier)
+	local nu = if input.night == true then G.NightFactor else 1
+	local h = if input.rush == true then G.RushFactor else 1
+	local reference = EconomyRules.RenownReferenceCents(level, factor)
+	local spend = (G.SpendBaseCents + G.SpendPerLevelCents * level) * factor
+	local peak = reference * a * f * nu * h + (if input.bus == true then G.BusSkiers * spend * a * f else 0)
+	local threshold = R.EarnRateMargin * peak + R.PrimesMinutes * reference
+	return math.max(R.EarnRateFloorCents, math.floor(math.min(threshold, RenownRules.MaxSafe) + 0.5))
 end
 
 return table.freeze(EconomyRules)

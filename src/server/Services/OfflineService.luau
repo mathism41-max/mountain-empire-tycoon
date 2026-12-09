@@ -46,6 +46,7 @@ local Network = require(Shared.Types.Network)
 local OfflineRules = require(Shared.Utilities.OfflineRules)
 local PlayerData = require(Shared.Types.PlayerData)
 local Refonte = require(Shared.Types.Refonte)
+local RenownTier = require(Shared.Utilities.RenownTier)
 local SummitRules = require(Shared.Utilities.SummitRules)
 local V1 = require(Shared.Types.V1)
 
@@ -92,7 +93,8 @@ end
 local function settle(player: Player, data: PlayerData.PlayerData, now: number): OfflineSettlement
 	local maxSeconds = SummitRules.OfflineMaxSeconds(data.gc, EconomyAlpha.Offline.MaxSeconds)
 		+ AfterChaletRules.OfflineExtraSeconds(data.ac)
-	local result, consumed = OfflineRules.Settle(data.away, now, maxSeconds)
+	-- Relecture QA MA6 : plafond de la référence = garde-fou actuel (profil v17) ou plafond du palier (profil v18).
+	local result, consumed = OfflineRules.Settle(data.away, now, maxSeconds, nil, RenownTier.OfflineRefCap(data))
 	data.away = consumed
 	local cents = math.min(result.cents, math.max(0, Limits.MaxCents - data.cents))
 	local pay = payOffline
@@ -149,7 +151,7 @@ local function tick(count: number)
 		away.wasOpen = open
 		away.roles = hiredPosts(profile.Data.crew)
 		if count % REFERENCE_EVERY == 0 then
-			local ref = OfflineRules.Reference(entry.window)
+			local ref = OfflineRules.Reference(entry.window, RenownTier.OfflineRefCap(profile.Data))
 			if ref ~= nil then
 				away.refCents = ref
 			end
@@ -203,7 +205,11 @@ end
 
 function OfflineService.GetReference(player: Player): number?
 	local entry = tracked[player]
-	return if entry then OfflineRules.Reference(entry.window) else nil
+	local profile = PlayerDataService.GetProfile(player)
+	if entry == nil then
+		return nil
+	end
+	return OfflineRules.Reference(entry.window, if profile then RenownTier.OfflineRefCap(profile.Data) else nil)
 end
 
 -- MET_Debug "OfflineSimulate" (Studio seulement) : règle une absence simulée de `seconds` avec la référence et les
@@ -221,7 +227,7 @@ function OfflineService.SimulateAbsenceForDebug(player: Player, seconds: number)
 	away.wasOpen = true
 	away.teleport = false
 	away.roles = hiredPosts(profile.Data.crew)
-	local ref = OfflineRules.Reference(entry.window)
+	local ref = OfflineRules.Reference(entry.window, RenownTier.OfflineRefCap(profile.Data))
 	if ref ~= nil then
 		away.refCents = ref
 	end

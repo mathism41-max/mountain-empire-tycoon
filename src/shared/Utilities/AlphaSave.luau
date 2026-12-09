@@ -15,6 +15,7 @@
 
 local Alpha = require(script.Parent.Parent.Types.Alpha)
 local Limits = require(script.Parent.Parent.Config.Limits)
+local RenownRules = require(script.Parent.RenownRules)
 local Station = require(script.Parent.Parent.Types.Station)
 
 type AlphaFields = Alpha.AlphaFields
@@ -149,7 +150,9 @@ local function decodeAway(raw: unknown, tally: Tally): Alpha.AwayData
 	local r = asTable(raw, tally)
 	return {
 		departedAt = clampInt(r.t, 0, INT_MAX, 0, tally),
-		refCents = clampInt(r.r, 0, Limits.MaxOfflineRefCents, 0, tally),
+		-- Relecture QA MA6 : borne de DÉCODAGE = garde-fou actuel, ou plus grand plafond des paliers quand la courbe B est
+		-- active (le plafond du palier du joueur s'applique au calcul : OfflineRules, RenownTier.OfflineRefCap).
+		refCents = clampInt(r.r, 0, RenownRules.OfflineRefDecodeCap(), 0, tally),
 		roles = clampInt(r.n, 0, #Alpha.StaffRoleList, 0, tally),
 		wasOpen = flag(r.o, tally),
 		teleport = flag(r.p, tally),
