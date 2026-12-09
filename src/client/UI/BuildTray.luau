@@ -45,6 +45,7 @@ export type CardView = {
 	sub: string?, -- 2e ligne (« Déplacer · gratuit », condition, « encore 1 min »)
 	recommended: boolean,
 	isNew: boolean,
+	plan: number?, -- DEC-098 : carte « plan d'Émile » (onglet Modèles) : n° de page en cartouche de cuir, papier clair
 }
 
 export type TabView = { label: string, icon: string, dot: boolean }
@@ -89,6 +90,7 @@ type CardRefs = {
 	sub: TextLabel,
 	ribbon: TextLabel,
 	newDot: TextLabel,
+	planTag: TextLabel,
 	stroke: UIStroke,
 	scale: UIScale,
 	index: number,
@@ -409,6 +411,21 @@ local function buildCard(parent: Frame, index: number): CardRefs
 		ZIndex = 6,
 	}, 18)
 	Components.corner(newDot, 0.4)
+	-- DEC-098 : n° du plan d'Émile, cartouche de cuir au fil crème en écriture manuscrite (même place que « Conseillé » :
+	-- une carte de plan n'est jamais conseillée).
+	local planTag = Components.label(button, {
+		Name = "PlanTag",
+		Position = UDim2.fromOffset(-4, -14),
+		Size = UDim2.fromOffset(104, 26),
+		BackgroundColor3 = K.Leather,
+		BackgroundTransparency = 0,
+		FontFace = CarnetTheme.Fonts.Hand,
+		TextColor3 = K.Stitch,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Visible = false,
+		ZIndex = 6,
+	}, 18)
+	Components.corner(planTag, 0.3)
 	local refs: CardRefs = {
 		button = button,
 		icon = icon,
@@ -417,6 +434,7 @@ local function buildCard(parent: Frame, index: number): CardRefs
 		sub = sub,
 		ribbon = ribbon,
 		newDot = newDot,
+		planTag = planTag,
 		stroke = stroke,
 		scale = scale,
 		index = 0,
@@ -629,6 +647,9 @@ local function paintCard(refs: CardRefs, view: CardView?, index: number, selecte
 	refs.ribbon.Visible = view.recommended
 	refs.newDot.Text = Strings.Refonte.Build.New
 	refs.newDot.Visible = view.isNew and not view.recommended
+	local plan = view.plan
+	refs.planTag.Visible = plan ~= nil and not view.recommended
+	refs.planTag.Text = if plan then Strings.Fill(Strings.BuildMenu.PlanNumber, { n = plan }) else ""
 	local state = view.state
 	refs.price.BackgroundColor3 = if state == "Available"
 		then C.Pine
@@ -636,7 +657,11 @@ local function paintCard(refs: CardRefs, view: CardView?, index: number, selecte
 		elseif state == "TooExpensive" then C.NightDeep
 		else C.Locked
 	refs.price.TextColor3 = if state == "TooExpensive" then C.Frost else C.NightDeep
-	refs.button.BackgroundColor3 = if state == "Soon" then C.NightDeep else C.Night
+	refs.button.BackgroundColor3 = if plan ~= nil and state ~= "Soon"
+		then K.PaperLight
+		elseif state == "Soon" then C.NightDeep
+		else C.Night
+	refs.name.FontFace = if plan ~= nil then CarnetTheme.Fonts.Hand else Theme.Fonts.Bold
 	refs.stroke.Enabled = selected
 	refs.scale.Scale = if selected then 1.05 else 1
 	local x = 20 + (refs.button.LayoutOrder - 1) * (CARD + CARD_GAP)
