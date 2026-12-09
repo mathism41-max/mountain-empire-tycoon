@@ -1,7 +1,8 @@
-"""Boutique V2 : coffres (8 raretés, éclats, pitié), boutique du jour, album, quêtes, visiteurs légendaires, courses et
-skis du joueur. Simulation calée sur la VRAIE courbe de revenu du joueur central (mêmes fonctions que les autres sims).
+"""Boutique V2 : coffres (7 raretés de DEC-091, éclats, pitié), objets Limited d'événements, boutique du jour, album,
+quêtes, visiteurs légendaires, courses et skis du joueur. Simulation calée sur la VRAIE courbe de revenu du joueur central
+(mêmes fonctions que les autres sims).
 
-Propriétaire : game-economy-designer. Référence : docs/design/ECONOMIE_BOUTIQUE_V2.md (DEC-089).
+Propriétaire : game-economy-designer. Référence : docs/design/ECONOMIE_BOUTIQUE_V2.md (DEC-089 à DEC-091).
 Usage : py -3 -I -X utf8 tools/validation/economy_shop_v2_sim.py [-v]
 Python 3 standard, sans dépendance, DÉTERMINISTE (hasard à graine fixe). Lecture seule de la Config (par
 economy_upgrades_sim) ; aucun autre script n'est modifié.
@@ -21,7 +22,10 @@ Ce que le script vérifie (section « Contrôles » en fin de sortie) :
  F. cosmétiques : 10 % des recettes dépensés en coffres ne retardent pas la station au-delà des tolérances (DEC-043,
     DEC-064) ;
  G. garde « earnRate » et « largeCredit » : quelles nouvelles primes doivent en être exclues (comme la prime du Guide) ;
- H. sauvegarde : estimation du pire cas sous 24 576 octets (DEC-065).
+ H. sauvegarde : estimation du pire cas sous 24 576 octets (DEC-065) ;
+ D2. Fêtes de la semaine : QH06 / QH12 jamais tirées si le joueur ne peut pas les finir ;
+ L. Limited : hors coffres, hors vitrine, sans éclats, gagnables en jouant 15 min par jour pendant l'événement ;
+ K. Config/EconomyShop.luau = valeurs de ce script (recopie vérifiée, lecture seule).
 """
 
 from __future__ import annotations
@@ -29,6 +33,7 @@ from __future__ import annotations
 import math
 import os
 import random
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -63,37 +68,55 @@ def e(x):
 # =====================================================================================================================
 # 1. VALEURS PROPOSÉES (miroir de docs/design/ECONOMIE_BOUTIQUE_V2.md ; montants en €, chances sur 10 000)
 # =====================================================================================================================
-RAR = ["Basic", "Common", "Rare", "Epic", "Legendary", "Mythic", "Celestial", "Aurora"]
-RAR_FR = dict(Basic="Basique", Common="Commun", Rare="Rare", Epic="Épique", Legendary="Légendaire",
-              Mythic="Mythique", Celestial="Céleste", Aurora="Aurore")
-ITEMS = dict(Basic=12, Common=12, Rare=10, Epic=8, Legendary=6, Mythic=4, Celestial=2, Aurora=1)  # 55 objets
-SHOP_PRICE = dict(Basic=300, Common=800, Rare=2_500, Epic=7_500, Legendary=20_000, Mythic=50_000)  # pas Céleste/Aurore
-REF_VALUE = dict(SHOP_PRICE, Celestial=120_000, Aurora=300_000)  # valeur de référence (calcul de valeur attendue)
-DUP_SHARDS = dict(Basic=5, Common=10, Rare=25, Epic=60, Legendary=150, Mythic=400, Celestial=1_000, Aurora=2_500)
+# 7 raretés (DEC-091) : Commun, Rare, Épique, Légendaire, Mythique, Divine, Limited. Basique fusionnée dans Commun,
+# Divine remplace Céleste (et reprend les chances de l'ancienne Aurore), Limited = objets d'ÉVÉNEMENTS seulement (jamais
+# en coffre, jamais en vitrine, jamais à l'atelier, aucun éclat). RAR = raretés des COFFRES, dans l'ordre de
+# Config/Rarities (Limited, dernière, à part : voir LIMITED).
+RAR = ["Common", "Rare", "Epic", "Legendary", "Mythic", "Divine"]
+RAR_FR = dict(Common="Commun", Rare="Rare", Epic="Épique", Legendary="Légendaire", Mythic="Mythique", Divine="Divine",
+              Limited="Limitée")
+ITEMS = dict(Common=20, Rare=12, Epic=9, Legendary=6, Mythic=4, Divine=3)  # 54 objets de coffre = 9 par catégorie (x6)
+
+# PRIX EN MINUTES DE REVENU (2026-12-09, demande du Studio Director : une refonte de l'économie avec un multiplicateur
+# global sur prix et revenus est à l'étude ; exprimer les prix en minutes permet de l'appliquer sans tout refaire).
+# Euros = minutes x revenu clients du joueur central au moment d'ANCRAGE, arrondi à 2 chiffres significatifs
+# (derive_prices). Ancrage : coffres = leur mise en vente ; vitrine et valeur de référence = ouverture de la boutique
+# (1 000e client). Les euros ainsi obtenus sont ceux de Config/EconomyShop (contrôle K1).
+SHOP_PRICE_MIN = dict(Common=0.83, Rare=4.13, Epic=12.4, Legendary=33.0, Mythic=82.5)  # Divine et Limited : jamais
+REF_VALUE_MIN = dict(SHOP_PRICE_MIN, Divine=248.0)  # valeur de référence (valeur attendue ; Divine jamais vendue)
+CHEST_PRICE_MIN = dict(Pine=0.83, Alpine=1.16, Summit=2.12, Glow=3.0)
+SHOP_PRICE, REF_VALUE = {}, {}  # en € : remplis par derive_prices(timeline) au début de main()
+DUP_SHARDS = dict(Common=5, Rare=25, Epic=60, Legendary=150, Mythic=400, Divine=1_000)
 CRAFT_SHARDS = {r: 4 * DUP_SHARDS[r] for r in RAR}  # atelier : 4 doublons de la même rareté = l'objet voulu
 
+# Limited (DEC-091) : objets d'événements seulement, gagnés EN JOUANT pendant l'événement (aucun achat, aucun coffre,
+# aucune vitrine, aucun compte à rebours). 2 événements la 1re année, 2 objets chacun. Objectif d'un objet = k minutes
+# du revenu de référence gagnées auprès des clients pendant l'événement (même calcul que QJ20 / QH08, donc même effort
+# à tout stade de la partie). Comptage ouvert avec les quêtes (QUESTS_OPEN_MIN) : rien pendant les 25 premières minutes.
+LIMITED = dict(events={"Christmas": "Noël", "Carnival": "Carnaval"}, items_per_event=2, goal_ref_minutes=(45, 150),
+               min_days=14, shards=0)
+LIMITED_COUNT = len(LIMITED["events"]) * LIMITED["items_per_event"]  # 4 la 1re année
+
 # Coffres : prix (€), ouverture à l'achat (moment), chances (sur 10 000), pitié [(rareté plancher, Nième coffre)]
-CHESTS = {
-    "Pine": dict(name="Coffre en pin", price=500, unlock=("clients", 1_000),
-                 odds=dict(Basic=5600, Common=3000, Rare=1100, Epic=250, Legendary=45, Mythic=5, Celestial=0, Aurora=0),
+# (pitié écrite ici du plus haut au plus bas ; la Config l'écrit du plus bas au plus haut)
+CHESTS = {  # price (€) : dérivé de CHEST_PRICE_MIN par derive_prices
+    "Pine": dict(name="Coffre en pin", price=None, unlock=("clients", 1_000),
+                 odds=dict(Common=8600, Rare=1100, Epic=250, Legendary=45, Mythic=5, Divine=0),
                  pity=[("Epic", 50)]),
-    "Alpine": dict(name="Coffre alpin", price=1_500, unlock=("clients", 4_000),
-                   odds=dict(Basic=1500, Common=4000, Rare=3000, Epic=1100, Legendary=330, Mythic=60, Celestial=10,
-                             Aurora=0),
+    "Alpine": dict(name="Coffre alpin", price=None, unlock=("clients", 4_000),
+                   odds=dict(Common=5500, Rare=3000, Epic=1100, Legendary=330, Mythic=60, Divine=10),
                    pity=[("Legendary", 40), ("Epic", 10)]),
-    "Summit": dict(name="Coffre du sommet", price=4_500, unlock=("plate", "Hotel3"),
-                   odds=dict(Basic=0, Common=1500, Rare=4000, Epic=3000, Legendary=1100, Mythic=320, Celestial=70,
-                             Aurora=10),
+    "Summit": dict(name="Coffre du sommet", price=None, unlock=("plate", "Hotel3"),
+                   odds=dict(Common=1500, Rare=4000, Epic=3000, Legendary=1100, Mythic=320, Divine=80),
                    pity=[("Mythic", 40), ("Legendary", 10)]),
-    "Glow": dict(name="Coffre de l'aurore", price=12_000, unlock=("clients", 30_000),
-                 odds=dict(Basic=0, Common=0, Rare=2000, Epic=3800, Legendary=2600, Mythic=1100, Celestial=400,
-                           Aurora=100),
-                 pity=[("Celestial", 30), ("Mythic", 10)]),
+    "Glow": dict(name="Coffre de l'aurore", price=None, unlock=("clients", 30_000),
+                 odds=dict(Common=0, Rare=2000, Epic=3800, Legendary=2600, Mythic=1100, Divine=500),
+                 pity=[("Divine", 30), ("Mythic", 10)]),
 }
 KINDS = list(CHESTS)
 
 # Boutique du jour : 6 vitrines, la 6e en offre -25 % (Légendaire ; Mythique le dimanche)
-SHOP_SLOTS = [("BasicOrCommon", 2), ("Rare", 2), ("Epic", 1), ("Offer", 1)]
+SHOP_SLOTS = [("Common", 2), ("Rare", 2), ("Epic", 1), ("Offer", 1)]
 OFFER_DISCOUNT = 0.25
 ROTATION_MAX_DAYS = 28
 
@@ -103,8 +126,12 @@ GIFT_CHEST = {1: "Pine", 2: "Pine", 3: "Pine", 4: "Pine", 5: "Alpine", 6: "Pine"
 GIFT_MONEY_MIN = {1: 3, 3: 5, 6: 5, 7: 10}  # minutes de revenu (Config/EconomyProgression.Daily, inchangé)
 
 # Album : pages par rareté et par catégorie -> coffres ou éclats, JAMAIS d'argent (pas de boucle « acheter pour gagner »)
-ALBUM_RARITY = dict(Basic=("Alpine", 1), Common=("Summit", 1), Rare=("Summit", 2), Epic=("Glow", 1),
-                    Legendary=("Glow", 2), Mythic=("Glow", 3), Celestial=("shards", 2_500), Aurora=None)
+# Pages de rareté (6, raretés des coffres) ; la page Divine donne aussi le cadre doré (cosmétique). AUCUNE page Limited :
+# un joueur arrivé après un événement ne pourrait jamais la finir (les Limited sont montrés dans l'album, sans page).
+# Pages de catégorie : seuls les objets de coffre comptent (un Limited ne bloque jamais une page).
+ALBUM_RARITY = dict(Common=("Summit", 1), Rare=("Summit", 2), Epic=("Glow", 1), Legendary=("Glow", 2),
+                    Mythic=("Glow", 3), Divine=("shards", 2_500))
+ALBUM_FRAME = "Divine"
 ALBUM_CATEGORIES = 6  # décor, façades, tenues, skis, effets, enseignes et drapeaux : 1 coffre du sommet chacune
 
 # Quêtes : récompense en minutes du revenu de référence (k), XP en part du niveau, coffre
@@ -143,7 +170,14 @@ RACE_OPEN = ("plate", "Tree2")  # chapitre 5 (cabane achevée) = pistes du haut 
 RACE_MEDAL_DELAY = dict(Bronze=10, Silver=40, Gold=150)  # min de jeu après l'ouverture (hypothèse joueur central)
 
 # Skis du joueur : offerts par Marcel à la fin du chapitre 2 (Ch02M3) ; vitesses (studs/s), proposition au Lead
-SKIS_AT_MIN = {"prudent": 41.0, "central": 38.0, "rapide": 36.0}  # fin du chapitre 2 (STORY_CH2_7 ; hypothèse)
+# Fin du chapitre 2 (Ch02M3) : TRANCHÉ le 2026-12-09 en faveur de la narration (CHAPITRE_02 §1, SCENE_CH02_SKIS §1) :
+# ≈ 25 min pour le joueur central. Contrôle : sections 1 et 2 du télésiège achetées à 14:04 et 16:05
+# (economy_upgrades_sim, central), Ch02M2 = 180 s après le carnet (12:41), puis empreintes + cinématique + scène
+# (≈ 2 min) -> 18 min au plus tôt (parcours direct) ; au plus tard, Ch02M3 s'ouvre de toute façon avec la section 3
+# (26:27) -> ≈ 30 min. L'ancienne hypothèse (36 à 41 min) datait d'avant DEC-049 / DEC-052.
+SKIS_AT_MIN = {"prudent": 30.0, "central": 25.0, "rapide": 18.0}
+SKIS_NARRATIVE_CENTRAL = 25.0  # CHAPITRE_02_PREMIERS_CLIENTS §1 : « ≈ 12:41 -> ≈ 25 min »
+CHAIR_S2_CENTRAL, CARNET_MIN, RUMORS_MIN = 16 + 5 / 60, 12 + 41 / 60, 3.0  # repères du parcours central
 SKI_SPEED = dict(flat=36, cruise=55, max_green_blue=70, max_red_black=80, uphill_walk=20)
 WALK, SPRINT, EARLY_X2 = 20, 32, 40  # Config/Movement (codé) : marche, course, vitesse x2 du début
 
@@ -159,6 +193,91 @@ SHARE_CAP, SHARE_TARGET = 0.35, 0.33  # D11 et cible avec 2 points de marge (pri
 
 # Sauvegarde (octets, codage JSON compact estimé ; base : dernier pire cas mesuré + lot village en cours)
 SAVE_BASE, SAVE_BUDGET = 20_100 + 400, 24_576
+SAVE_LEAD_V16 = 22_400  # pire cas estimé par le Lead au lot G1 (champs v16 au plafond du format + 96 objets)
+
+# Fêtes de la semaine (QH06, QH12) : le cadeau du jour donne une Fête les jours 2 et 6 du cycle de 7 cadeaux
+# (Config/EconomyProgression.Daily), soit 2 Fêtes par semaine pour un joueur qui vient chaque jour ; l'arbre en donne
+# d'autres, mais pas à tous (choix du joueur). Fêtes nécessaires (durée de base 180 s) : QH06 = son objectif (2 / 2 /
+# 3 / 3) ; QH12 = 3 Fêtes à tous les paliers (225 / 270 / 450 / 700 skieurs = 1,5 x QJ27, qui en demande 2).
+PARTY_GIFT_DAYS = (2, 6)
+PARTY_STOCK_MAX = 5  # Config/EconomyProgression.Boosts.Party.StockMax
+PARTY_NEED = {"QH06": (2, 2, 3, 3), "QH12": (3, 3, 3, 3)}
+# Condition de tirage proposée (remplace « Base ») : au moins 3 Fêtes en stock au tirage, pour les deux quêtes
+# (QH06 aux paliers P1 / P2 n'en demande que 2 : la condition est plus stricte que nécessaire, jamais trop lâche).
+PARTY_REQUIRE = {"QH06": 3, "QH12": 3}
+
+
+# =====================================================================================================================
+# 1 bis. Lecture de Config/EconomyShop.luau (valeurs recopiées) et des parts d'XP de Config/EconomyProgression
+# =====================================================================================================================
+CONFIG_DIR = os.path.normpath(os.path.join(HERE, "..", "..", "src", "shared", "Config"))
+
+
+def _num(x):
+    x = x.replace("_", "")
+    return float(x) if "." in x else int(x)
+
+
+def _flat(block):
+    return {k: _num(v) for k, v in re.findall(r"(\w+)\s*=\s*([\d_.]+)", block)}
+
+
+def read_shop_config():
+    """Valeurs de Config/EconomyShop.luau (lecture seule, regex sur la forme écrite par le Lead)."""
+    with open(os.path.join(CONFIG_DIR, "EconomyShop.luau"), encoding="utf-8") as f:
+        src = f.read()
+    body = re.sub(r"--[^\n]*", "", src[src.index("local EconomyShop: EconomyShopConfig"):])  # sans commentaires
+
+    def block(name):
+        m = re.search(name + r"\s*=\s*table\.freeze\(\{(.*?)\}\)", body, re.S)
+        return m.group(1) if m else ""
+    cfg = dict(provisional=re.search(r"Provisional\s*=\s*(true|false)", body).group(1) == "true",
+               items=_flat(block("ItemsPerRarity")), dup=_flat(block("DuplicateShards")),
+               craft=_flat(block("CraftShards")), prices=_flat(block("Prices")), chests={}, album=[], rewards={})
+    for m in re.finditer(r'chest\(\s*"(\w+)",\s*([\d_]+),\s*([\d_]+),\s*(true|false),\s*\{([^}]*)\},\s*\{(.*?)\}\s*\)\s*,',
+                         body, re.S):
+        cfg["chests"][m.group(1)] = dict(price=_num(m.group(2)), skiers=_num(m.group(3)), hotel=m.group(4) == "true",
+                                         odds=_flat(m.group(5)),
+                                         pity=[(f, int(n)) for f, n in re.findall(r'floor = "(\w+)", nth = (\d+)',
+                                                                                  m.group(6))])
+    for m in re.finditer(r'page\((nil|"\w+"), (nil|"\w+"), \{([^}]*)\}, ([\d_]+), (true|false)\)', body):
+        cfg["album"].append(dict(rarity=m.group(1).strip('"') if m.group(1) != "nil" else None,
+                                 category=m.group(2).strip('"') if m.group(2) != "nil" else None,
+                                 chests=_flat(m.group(3)), shards=_num(m.group(4)), frame=m.group(5) == "true"))
+    for cad in ("Daily", "Weekly"):
+        blk = re.search(cad + r"\s*=\s*table\.freeze\(\{(.*?)\}\)\s*,\s*\n", body, re.S).group(1)
+        for diff, k, xp, sh, ch in re.findall(r'(Easy|Medium|Hard) = reward\(([\d.]+), ([\d.]+), ([\d_]+), (nil|"\w+")\)',
+                                              blk):
+            cfg["rewards"][(cad, diff)] = (_num(k), _num(xp), None if ch == "nil" else ch.strip('"'), _num(sh))
+    return cfg
+
+
+def read_xp_pct():
+    with open(os.path.join(CONFIG_DIR, "EconomyProgression.luau"), encoding="utf-8") as f:
+        src = f.read()
+    pct = re.sub(r"--[^\n]*", "", src[src.index("Pct = {"):])
+    return {k: _num(re.search(k + r"\s*=\s*([\d.]+)", pct).group(1)) for k in ("Mission", "Chapter", "Star")}
+
+
+def read_quest_catalog():
+    """Config/Quests.luau : (id, cadence, difficulté, événement, objectif P1 ou None si dynamique, condition)."""
+    with open(os.path.join(CONFIG_DIR, "Quests.luau"), encoding="utf-8") as f:
+        src = re.sub(r"--[^\n]*", "", f.read())
+    out = []
+    for m in re.finditer(r'q\("(\w+)", "(\w+)", "(\w+)", "(\w+)", (nil|\{([^}]*)\}), (nil|[\d_]+), "(\w+)"\)', src):
+        p1 = _num(m.group(6).split(",")[0].strip()) if m.group(6) else None
+        out.append(dict(id=m.group(1), cadence=m.group(2), diff=m.group(3), event=m.group(4), p1=p1,
+                        requires=m.group(8)))
+    return out
+
+
+# Corrections proposées au catalogue des quêtes (Config/Quests, Lead ; QUETES_V2, narrative-designer) : QH06 et QH12
+# tirées seulement avec 3 Fêtes en stock ; pour garder 2 quêtes « socle » de la semaine en Difficile au palier P1
+# (règle de Utilities/LiveChecks.Quests), QH02 « Chocolats de la semaine » passe de Facile à Difficile (objectifs
+# x3,5 : 1 200 / 1 400 / 2 450 / 3 850, contrôlés en D1). Facile garde QH01 et QH03 en socle.
+QUEST_CHANGES = {"QH06": dict(requires="PartyStock3"), "QH12": dict(requires="PartyStock3"),
+                 "QH02": dict(diff="Hard", p1=1_200)}
+UNSOURCED_EVENTS = {"BreakdownFixed", "RaceFinished", "VipSatisfied"}  # Config/Quests (déclarés, jamais émis)
 
 
 # =====================================================================================================================
@@ -184,6 +303,26 @@ def gate_min(gate, tl):
     if kind == "plate":
         return tl["owned"][val]
     return float(val)
+
+
+def nice(x):
+    """Arrondi à 2 chiffres significatifs (500, 1 500, 12 000, 50 000…)."""
+    if x <= 0:
+        return 0
+    digits = int(math.floor(math.log10(x))) + 1
+    return int(round(x, -(digits - 2))) if digits > 2 else int(round(x))
+
+
+def derive_prices(tl):
+    """Prix en € à partir des minutes de revenu (joueur central, moment d'ancrage). À appeler avant tout calcul."""
+    c = tl["central"]
+    shop_open = c["clients"][1_000]
+    for k, ch in CHESTS.items():
+        ch["price"] = nice(CHEST_PRICE_MIN[k] * inc(gate_min(ch["unlock"], c)))
+    SHOP_PRICE.clear()
+    SHOP_PRICE.update({r: nice(m * inc(shop_open)) for r, m in SHOP_PRICE_MIN.items()})
+    REF_VALUE.clear()
+    REF_VALUE.update({r: nice(m * inc(shop_open)) for r, m in REF_VALUE_MIN.items()})
 
 
 # =====================================================================================================================
@@ -267,7 +406,7 @@ def vitrine(day):
     l'ordre d'une permutation fixe ; une vitrine prend les objets suivants (cycle), sans hasard au jour le jour."""
     sunday = (day + 4) % 7 == 0
     out = []
-    bc = [("Basic", i) for i in range(ITEMS["Basic"])] + [("Common", i) for i in range(ITEMS["Common"])]
+    bc = [("Common", i) for i in range(ITEMS["Common"])]
     random.Random(1).shuffle(bc)
     for k in range(2):
         r, i = bc[(day * 2 + k) % len(bc)]
@@ -338,7 +477,8 @@ QUESTS = [
     ("QJ20", "Hard", "Daily", "CustomerCents", ("k", 25), ("k", 30), 35),
     ("QJ27", "Hard", "Daily", "PartySkierWelcomed", (250, 600, 1500), (150, 180, 300, 460), 6),
     ("QH01", "Easy", "Weekly", "SkierWelcomed", (2000, 6000, 20000), (1_800, 2_000, 3_500, 5_500), 60),
-    ("QH02", "Easy", "Weekly", "ChocolateServed", (150, 400, 1000), (350, 400, 700, 1_100), 60),
+    # QH02 : Facile -> Difficile (2026-12-09, voir QUEST_CHANGES) ; ancien objectif Facile 350 / 400 / 700 / 1 100
+    ("QH02", "Hard", "Weekly", "ChocolateServed", (150, 400, 1000), (1_200, 1_400, 2_450, 3_850), 210),
     ("QH07", "Medium", "Weekly", "NightSkierWelcomed", (400, 1200, 3000), (450, 500, 850, 1_300), 120),
     ("QH08", "Medium", "Weekly", "CustomerCents", ("k", 90), ("k", 100), 120),
     ("QH11", "Hard", "Weekly", "CustomerCents", ("k", 180), ("k", 200), 210),
@@ -489,13 +629,23 @@ def main():
 
     tl = timeline()
     c = tl["central"]
-    print("Boutique V2 : coffres, boutique du jour, album, quêtes, visiteurs légendaires, courses, skis (DEC-089)\n")
+    derive_prices(tl)
+    print("Boutique V2 : coffres (7 raretés), Limited, boutique du jour, album, quêtes, visiteurs légendaires, courses, "
+          "skis (DEC-089 à DEC-091)\n")
     print("Courbe de revenu (central, €/min) : " + " ; ".join(f"{mmss(m * 60)} {inc(m):,.0f}".replace(",", " ")
                                                               for m in STAGES))
     print("Moments (central) : 1 000e client " + mmss(c["clients"][1_000] * 60) + ", 4 000e " +
           mmss(c["clients"][4_000] * 60) + ", école " + mmss(c["owned"]["School3"] * 60) + ", cabane (chapitre 5) " +
           mmss(c["owned"]["Tree2"] * 60) + ", hôtel " + mmss(c["owned"]["Hotel3"] * 60) + ", 30 000e client " +
           mmss(c["clients"][30_000] * 60) + ", hôtel niv. 2 " + mmss(c["owned"]["Hotel5"] * 60))
+
+    print("\nPrix de référence en MINUTES de revenu (central ; euros = minutes x revenu au moment d'ancrage, arrondis à 2 "
+          "chiffres) :")
+    print("  coffres (ancrage = mise en vente) : " + ", ".join(
+        f"{CHESTS[k]['name']} {CHEST_PRICE_MIN[k]:g} min -> {e(CHESTS[k]['price'])}" for k in KINDS))
+    print(f"  vitrine et valeur de référence (ancrage = ouverture de la boutique, {mmss(c['clients'][1_000] * 60)}, "
+          f"{inc(c['clients'][1_000]):.0f} €/min) : " + ", ".join(
+              f"{RAR_FR[r]} {m:g} min -> {e(REF_VALUE[r])}" for r, m in REF_VALUE_MIN.items()))
 
     # ----- A. Coffres
     print("\n=== A. Coffres : prix en minutes de revenu (central ; « - » = pas encore en vente) ===")
@@ -558,7 +708,8 @@ def main():
     check("A7. atelier : fabriquer un Mythique avec des doublons du coffre en pin coûte plus que son prix en boutique",
           CRAFT_SHARDS["Mythic"] / sh_pine * CHESTS["Pine"]["price"] >= SHOP_PRICE["Mythic"])
 
-    print("\n  Collection complète (55 objets ; 400 parties simulées, atelier compris) :")
+    print(f"\n  Collection complète ({sum(ITEMS.values())} objets de coffre, Limited à part ; 400 parties simulées, "
+          "atelier compris) :")
     coll = {}
     for label, kinds in (("pin seul", ["Pine"]), ("alpin seul", ["Alpine"]), ("sommet seul", ["Summit"]),
                          ("aurore seul", ["Glow"]), ("sommet + aurore", ["Summit", "Glow"])):
@@ -622,11 +773,12 @@ def main():
     print(f"  rotation : plus long écart entre deux passages d'un même objet {gap} jours ; jamais vus : {len(never)}")
     check("B1. rotation : chaque objet de la boutique revient en 28 jours au plus (rien ne punit un jour manqué)",
           gap <= ROTATION_MAX_DAYS and not never, f"{gap} j")
-    check("B2. prix croissants avec la rareté ; Céleste et Aurore jamais en vitrine",
+    check("B2. prix croissants avec la rareté ; Divine et Limited jamais en vitrine",
           all(SHOP_PRICE[a] < SHOP_PRICE[b] for a, b in zip(list(SHOP_PRICE), list(SHOP_PRICE)[1:]))
-          and "Celestial" not in SHOP_PRICE and "Aurora" not in SHOP_PRICE)
+          and "Divine" not in SHOP_PRICE and "Limited" not in SHOP_PRICE)
     check("B3. la vitrine la moins chère vaut au plus 1 min de revenu à l'ouverture de la boutique (40 min)",
-          SHOP_PRICE["Basic"] / inc(c["clients"][1_000]) <= 1.0, f"{SHOP_PRICE['Basic'] / inc(c['clients'][1_000]):.2f}")
+          SHOP_PRICE["Common"] / inc(c["clients"][1_000]) <= 1.0,
+          f"{SHOP_PRICE['Common'] / inc(c['clients'][1_000]):.2f}")
 
     # ----- C. Primes : quêtes, visiteurs, courses ; part D11
     print("\n=== C. Récompenses en argent (minutes du revenu de référence) ===")
@@ -685,6 +837,17 @@ def main():
     print(f"\n  XP des quêtes : {q_xp_day:.2f} niveau par jour + {q_xp_week:.2f} par semaine -> pour 30 min par jour, "
           f"{xp30:.0%} des niveaux gagnés (1 h par jour : {xp30 / 2:.0%})")
     check("C6. XP des quêtes <= 12 % des niveaux gagnés (30 min par jour)", xp30 <= 0.12, f"{xp30:.1%}")
+    pct = read_xp_pct()
+    shares = {key: v[1] for key, v in Q_REWARD.items()}
+    print(f"  parts d'XP (source \"Quest\", part du niveau en cours, XpRules.PercentXp) : " + ", ".join(
+        f"{t[:1]}{d[:1]} {x:.2f}" for (t, d), x in shares.items()) + f" ; repères de la Config : mission "
+        f"{pct['Mission']:.2f}, fin de chapitre {pct['Chapter']:.2f}, étoile {pct['Star']:.2f}")
+    check("C8. parts d'XP « Quest » cohérentes avec Config/EconomyProgression.Xp.Pct : quête du jour <= mission, "
+          "quête de la semaine >= quête du jour de même difficulté, aucune quête >= 1 niveau",
+          all(shares[("Daily", d)] <= pct["Mission"] for d in ("Easy", "Medium", "Hard"))
+          and all(shares[("Weekly", d)] >= shares[("Daily", d)] for d in ("Easy", "Medium", "Hard"))
+          and max(shares.values()) < 1.0,
+          f"jour max {max(shares[('Daily', d)] for d in ('Easy', 'Medium', 'Hard')):.2f} <= {pct['Mission']:.2f}")
 
     # Visiteurs : {n} des demandes, faisables pendant la visite
     print(f"\n  Visiteurs légendaires : demandes chiffrées (visite de {VIP_VISIT_MIN:.0f} min ; temps attendu à l'arrivée "
@@ -748,6 +911,98 @@ def main():
           f"plat {SKI_SPEED['flat']} >= {0.9 * EARLY_X2:.0f}, croisière {SKI_SPEED['cruise']} > {EARLY_X2}")
     race_total = RACE_TRACKS * sum(RACE_K.values())
     check("E3. courses : au plus 12 min de revenu à vie, rien de répétable", race_total <= 12, f"{race_total:.0f} min")
+    earliest = max(CHAIR_S2_CENTRAL, CARNET_MIN + RUMORS_MIN) + 2.0  # empreintes + cinématique + scène des skis
+    print(f"  fin du chapitre 2 (central) : au plus tôt {mmss(earliest * 60)} (sections 1-2 à 14:04 / 16:05, rumeurs "
+          f"180 s après le carnet, ≈ 2 min de scène) ; narration ≈ {SKIS_NARRATIVE_CENTRAL:.0f} min ; retenu "
+          f"{SKIS_AT_MIN['central']:.0f} min (rapide {SKIS_AT_MIN['rapide']:.0f}, prudent {SKIS_AT_MIN['prudent']:.0f})")
+    check("E4. skis : moment retenu = repère de la narration (≈ 25 min, central), jamais avant le parcours le plus direct "
+          "possible", SKIS_AT_MIN["central"] == SKIS_NARRATIVE_CENTRAL and SKIS_AT_MIN["rapide"] >= earliest - 1.0,
+          f"au plus tôt {earliest:.1f} min, rapide {SKIS_AT_MIN['rapide']:.0f}, central {SKIS_AT_MIN['central']:.0f}")
+
+    # ----- D2. Fêtes de la semaine (QH06, QH12) : condition de tirage
+    print("\n=== D2. Fêtes de la semaine : QH06 (lance n Fêtes) et QH12 (skieurs pendant les Fêtes) ===")
+    print(f"  source garantie : le cadeau du jour, jours {PARTY_GIFT_DAYS} du cycle -> {len(PARTY_GIFT_DAYS)} Fêtes par "
+          f"semaine au plus pour un joueur qui ne prend rien dans l'arbre")
+
+    def party_weeks(require, behaviour, weeks=52):
+        """Tirages hebdomadaires de QH06 / QH12 pour un joueur qui ne reçoit QUE les Fêtes du cadeau du jour (1 cadeau
+        par jour). behaviour : "spend" (lance chaque Fête le jour même) ou "save" (garde ses Fêtes, stock plein = 5,
+        ne les lance que pour une quête). Renvoie (tirages, tirages impossibles à finir) par quête et palier."""
+        stock, out = 0, {q: [0, 0] for q in PARTY_NEED}
+        for w in range(weeks):
+            palier = min(3, w // 2)  # P1 la 1re quinzaine, puis P2, P3, P4 (ordre seulement ; le pire cas est P3 / P4)
+            drawn = [q for q in PARTY_NEED if require is None or stock >= require[q]]
+            incoming = len(PARTY_GIFT_DAYS) if w > 0 else 1  # la 1re semaine, la quête s'ouvre après le jour 1
+            for q in drawn:
+                out[q][0] += 1
+                if stock + incoming < PARTY_NEED[q][palier]:
+                    out[q][1] += 1
+            if drawn:  # les Fêtes lancées pendant la semaine comptent pour les DEUX quêtes (mêmes événements)
+                need = max(PARTY_NEED[q][palier] for q in drawn)
+                used = min(stock + incoming, need)
+                stock = min(PARTY_STOCK_MAX, stock + incoming - used)
+            elif behaviour == "save":
+                stock = min(PARTY_STOCK_MAX, stock + incoming)
+            else:
+                stock = 0
+        return out
+    party_ok = True
+    for label, req in (("socle (avant)", None), ("au moins 3 Fêtes en stock (proposé)", PARTY_REQUIRE)):
+        for behaviour in ("spend", "save"):
+            res = party_weeks(req, behaviour)
+            txt = ", ".join(f"{q} tirée {d} semaines sur 52, impossible {imp}" for q, (d, imp) in res.items())
+            print(f"  {label:<36} joueur qui {'lance tout de suite' if behaviour == 'spend' else 'garde ses Fêtes':<20}"
+                  f": {txt}")
+            if req is not None:
+                party_ok = party_ok and all(imp == 0 for _, imp in res.values())
+    check("D2. QH06 et QH12 ne sont jamais tirées quand le joueur ne peut pas les finir avec les seules Fêtes du cadeau "
+          "du jour (condition « au moins 3 Fêtes en stock au tirage »)", party_ok)
+
+    # Règle de Utilities/LiveChecks.Quests : au moins 2 quêtes « socle » (Base, objectif P1 > 0, événement émis) par
+    # cadence et difficulté. Vérifiée sur Config/Quests AVANT et APRÈS les corrections proposées.
+    cat = read_quest_catalog()
+
+    def socle(catalog):
+        cnt = {}
+        for q in catalog:
+            if q["requires"] == "Base" and (q["p1"] is None or q["p1"] > 0) and q["event"] not in UNSOURCED_EVENTS:
+                cnt[(q["cadence"], q["diff"])] = cnt.get((q["cadence"], q["diff"]), 0) + 1
+        return cnt
+    after_cat = [dict(q, **QUEST_CHANGES.get(q["id"], {})) for q in cat]
+    s_before, s_after = socle(cat), socle(after_cat)
+    keys = [(cd, d) for cd in ("Daily", "Weekly") for d in ("Easy", "Medium", "Hard")]
+    print(f"  quêtes socle au palier P1 ({len(cat)} quêtes lues dans Config/Quests) : " + " ; ".join(
+        f"{cd[:1]}{d[:1]} {s_before.get((cd, d), 0)} -> {s_after.get((cd, d), 0)}" for cd, d in keys))
+    print("  corrections proposées : " + ", ".join(f"{k} {v}" for k, v in QUEST_CHANGES.items()))
+    check("D3. avec les corrections (QH06 / QH12 sous condition, QH02 en Difficile), chaque cadence et difficulté garde "
+          "au moins 2 quêtes socle au palier P1 (règle LiveChecks.Quests)",
+          len(cat) == 42 and all(s_after.get(k, 0) >= 2 for k in keys),
+          ", ".join(f"{cd[:1]}{d[:1]} {s_after.get((cd, d), 0)}" for cd, d in keys))
+
+    # ----- L. Limited (objets d'événements, DEC-091)
+    print("\n=== L. Limited : objets d'événements (Noël, carnaval) ===")
+    g1, g2 = LIMITED["goal_ref_minutes"]
+    print(f"  {LIMITED_COUNT} objets la 1re année ({LIMITED['items_per_event']} par événement : "
+          f"{', '.join(LIMITED['events'].values())}) ; événement de {LIMITED['min_days']} jours au moins ; objectifs : "
+          f"{g1} puis {g2} minutes de revenu de référence gagnées auprès des clients pendant l'événement ; "
+          f"aucun coffre, aucune vitrine, aucun éclat, aucun achat, aucun compte à rebours")
+    l_ok = True
+    for label, mpd in PROFILES:
+        playable = LIMITED["min_days"] * min(mpd, 600)
+        days_1 = math.ceil(g1 / min(mpd, 600))
+        days_2 = math.ceil(g2 / min(mpd, 600))
+        l_ok = l_ok and g2 <= 0.75 * playable
+        print(f"  {label:<17}: 1er objet au jour {days_1:>2}, 2e au jour {days_2:>2} (sur {LIMITED['min_days']})")
+    new_player = QUESTS_OPEN_MIN + g1
+    print(f"  joueur tout nouveau pendant l'événement : 1er objet vers {mmss(new_player * 60)} de jeu (comptage ouvert "
+          f"avec les quêtes, {QUESTS_OPEN_MIN:.0f} min)")
+    check("L1. Limited : jamais dans un coffre, jamais en vitrine, aucun éclat ni atelier",
+          all("Limited" not in ch["odds"] for ch in CHESTS.values()) and "Limited" not in SHOP_PRICE
+          and "Limited" not in DUP_SHARDS and LIMITED["shards"] == 0)
+    check("L2. Limited : les 2 objets d'un événement s'obtiennent en jouant 15 min par jour (objectif <= 75 % du temps "
+          "de jeu de l'événement, pour chaque rythme)", l_ok, f"{g2} min / {LIMITED['min_days'] * 15} min")
+    check("L3. aucune page d'album Limited et aucune page de catégorie qui compte un Limited (un événement manqué ne "
+          "bloque jamais une récompense)", "Limited" not in ALBUM_RARITY)
 
     # ----- F. Cosmétiques et rythme de construction
     print("\n=== F. Joueur qui met une part de ses recettes en coffres dès l'ouverture de la boutique (central) ===")
@@ -809,12 +1064,15 @@ def main():
 
     # ----- H. Sauvegarde
     print("\n=== H. Sauvegarde (estimation, JSON compact) ===")
-    n_items = sum(ITEMS.values())
+    n_items = sum(ITEMS.values()) + LIMITED_COUNT
+    n_pages = len(ALBUM_RARITY) + ALBUM_CATEGORIES
     parts = {
-        "collection : objets possédés (bits, 55)": len('"o":"') + math.ceil(n_items / 6) + 1,
+        f"collection : objets possédés (bits, {n_items} dont {LIMITED_COUNT} Limited)":
+            len('"o":"') + math.ceil(n_items / 6) + 1,
         "collection : objet posé par emplacement (ids courts)": 220,
         "coffres en stock (4), éclats, pitié (7 compteurs)": len('"cs":[999,999,999,999],"sh":99999,"pi":[49,39,9,39,9,29,9]'),
-        "boutique : jour, 6 bits achetés, pages d'album (14 bits)": len('"shop":{"d":20500,"b":63,"al":16383}'),
+        f"boutique : jour, 6 bits achetés, pages d'album ({n_pages} bits)": len('"shop":{"d":20500,"b":63,"al":4095}'),
+        "événements : progression de l'événement en cours (2 objectifs)": len('"ev":[1,99999999,3]'),
         "quêtes : jour, semaine, 6 ids, 6 progressions, objectifs, bits": 140,
         "visiteurs : 15 bits venus, 15 bits exaucés, prochain passage": len('"vip":{"s":32767,"x":32767,"n":99999}'),
         "courses : 2 pistes x (temps ms, médaille), compteur": len('"rc":[[999999,3],[999999,3]],"rn":9999'),
@@ -824,8 +1082,57 @@ def main():
         print(f"  + {v:4d} octets  {k}")
     total = SAVE_BASE + sum(parts.values())
     print(f"  pire cas estimé : {SAVE_BASE} + {sum(parts.values())} = {total} / {SAVE_BUDGET} octets")
-    check("H1. sauvegarde : pire cas estimé <= 24 576 octets avec 1 Ko de marge", total <= SAVE_BUDGET - 1_024,
-          f"{total}")
+    ev_field = len('"ev":[1,99999999,3]')
+    lead_total = SAVE_LEAD_V16 + ev_field
+    print(f"  estimation du Lead au lot G1 (champs v16 au plafond du format, 96 objets) : {SAVE_LEAD_V16} octets "
+          f"+ {ev_field} (événements, champ à créer) = {lead_total}")
+    check("H1. sauvegarde : pire cas estimé <= 24 576 octets avec 1 Ko de marge (notre estimation et celle du Lead, "
+          "champ des événements compris)",
+          total <= SAVE_BUDGET - 1_024 and lead_total <= SAVE_BUDGET - 1_024, f"{total} ; Lead {lead_total}")
+
+    # ----- K. Config/EconomyShop.luau = valeurs de ce script (recopie vérifiée)
+    print("\n=== K. Config/EconomyShop.luau (lecture seule) ===")
+    cfg = read_shop_config()
+    diffs = []
+    want_items = dict(ITEMS, Limited=LIMITED_COUNT)
+    if cfg["items"] != want_items:
+        diffs.append(f"ItemsPerRarity {cfg['items']} != {want_items}")
+    unlock_want = dict(Pine=(1_000, False), Alpine=(4_000, False), Summit=(0, True), Glow=(30_000, False))
+    for k, ch in CHESTS.items():
+        cc = cfg["chests"].get(k)
+        if cc is None:
+            diffs.append(f"coffre {k} absent")
+            continue
+        if cc["price"] != ch["price"] * 100 or (cc["skiers"], cc["hotel"]) != unlock_want[k]:
+            diffs.append(f"{k} prix ou mise en vente")
+        if {r: v for r, v in cc["odds"].items() if v} != {r: v for r, v in ch["odds"].items() if v}:
+            diffs.append(f"{k} chances {cc['odds']}")
+        if cc["pity"] != list(reversed(ch["pity"])):
+            diffs.append(f"{k} pitié {cc['pity']}")
+    if cfg["dup"] != DUP_SHARDS or cfg["craft"] != CRAFT_SHARDS:
+        diffs.append(f"éclats {cfg['dup']} / {cfg['craft']}")
+    if cfg["prices"] != {r: p * 100 for r, p in SHOP_PRICE.items()}:
+        diffs.append(f"prix de vitrine {cfg['prices']}")
+    rar_pages = [p for p in cfg["album"] if p["rarity"]]
+    cat_pages = [p for p in cfg["album"] if p["category"]]
+    for p in rar_pages:
+        want = ALBUM_RARITY.get(p["rarity"])
+        got = ("shards", p["shards"]) if p["shards"] else next(iter(p["chests"].items()), None)
+        if want is None or got != want or p["frame"] != (p["rarity"] == ALBUM_FRAME):
+            diffs.append(f"page {p['rarity']} {got} cadre {p['frame']}")
+    if [p["rarity"] for p in rar_pages] != list(ALBUM_RARITY) or len(cat_pages) != ALBUM_CATEGORIES or any(
+            p["chests"] != {"Summit": 1} or p["shards"] or p["frame"] for p in cat_pages):
+        diffs.append("pages d'album (ordre, nombre ou récompense des catégories)")
+    for key, (k, xp, chest, shards_q, _dur) in Q_REWARD.items():
+        if cfg["rewards"].get(key) != (k, xp, chest, shards_q):
+            diffs.append(f"quête {key} {cfg['rewards'].get(key)}")
+    print(f"  Provisional = {str(cfg['provisional']).lower()} ; {len(cfg['chests'])} coffres, {len(cfg['album'])} pages "
+          f"d'album, {len(cfg['rewards'])} récompenses de quête lues ; écarts : {len(diffs)}")
+    for dline in diffs:
+        print(f"    écart : {dline}")
+    check("K1. Config/EconomyShop.luau contient exactement les valeurs simulées (objets, coffres, pitié, éclats, vitrine, "
+          "album, récompenses des quêtes)", not diffs and len(cfg["chests"]) == 4 and len(cfg["rewards"]) == 6,
+          f"{len(diffs)} écart(s)")
 
     if VERBOSE:
         print("\nQuêtes : objectifs narration -> retenus")
