@@ -1,6 +1,8 @@
 --!strict
 -- SettingsScreen : écran Paramètres (D10, docs/ui/SETTINGS_SPEC.md) et infos techniques du mode geek. Propriétaire : ui-ux.
--- Charte « Nuit de chalet » (docs/ui/STYLE_GUIDE.md), textes dans UI/Strings (Strings.Settings).
+-- Charte « Carnet d'Émile » (DEC-076, STYLE_CARNET_EMILE §7.1 n° 10, ui-ux 2026-12-09) : panneau de papier opaque bordé
+-- de cuir, titre manuscrit, onglet actif en cuir au fil crème, ligne choisie en papier clair cerclée d'or d'encre, aides
+-- de touches en cuir ; palette CarnetTheme.FromNight (mêmes clés que l'ancienne charte) ; textes dans UI/Strings.
 --
 -- Règles :
 -- - Affichage et saisie seulement : chaque changement passe par SettingsController.Set(patch) (validation locale,
@@ -44,6 +46,8 @@ local Utilities = Shared:WaitForChild("Utilities")
 local SettingsRules = require(Utilities:WaitForChild("SettingsRules"))
 local Signal = require(Utilities:WaitForChild("Signal"))
 
+local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Onboarding = require(script.Parent:WaitForChild("Onboarding"))
 local SoloUi = require(script.Parent:WaitForChild("SoloUi"))
@@ -98,7 +102,8 @@ local S = Strings.Settings
 local ROWS = S.Rows :: { [string]: { label: string, help: string } }
 local VALUES = S.Values :: any
 local TOGGLES = S.Toggles :: any
-local C = Theme.Colors
+local C = CarnetTheme.FromNight -- carnet d'Émile (DEC-076) : mêmes clés que Theme.Colors, valeurs du carnet
+local K = CarnetTheme.Colors
 local SIZES = Theme.TextSizes
 local Enums = SettingsRules.Enums
 
@@ -751,7 +756,7 @@ local function applyLayout(settings: Settings)
 	local margin = if device == "Gamepad" then 0.05 else 0.03 -- zone sûre TV (STYLE_GUIDE §5)
 	box.Size =
 		UDim2.fromOffset(math.min(refW * (1 - 2 * margin), PANEL_MAX_W), math.min(refH * (1 - 2 * margin), PANEL_MAX_H))
-	box.BackgroundTransparency = readPanelTransparency()
+	box.BackgroundTransparency = 0 -- carnet : papier opaque (le papier translucide sur la neige ne se lit pas)
 	local gRoot, gScale = geekRoot, geekScale
 	if gRoot and gScale then
 		gScale.Scale = scale
@@ -823,8 +828,9 @@ local function keyBadge(parent: Instance, keyCode: Enum.KeyCode, fallback: strin
 		AutomaticSize = Enum.AutomaticSize.X,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextTruncate = Enum.TextTruncate.None,
-		BackgroundTransparency = 0.2,
-		BackgroundColor3 = C.NightDeep,
+		BackgroundTransparency = 0,
+		BackgroundColor3 = K.LeatherDark,
+		TextColor3 = K.Stitch,
 		Visible = false,
 	}, SIZES.Small)
 	corner(text, 8)
@@ -894,7 +900,7 @@ local function setFocus(widget: RowWidget?)
 	end
 	if previous and previous.button.Parent ~= nil then
 		previous.stroke.Enabled = false
-		previous.button.BackgroundColor3 = C.NightDeep
+		previous.button.BackgroundColor3 = K.PaperShade
 		previous.button.BackgroundTransparency = 0.45
 		if previous.spec.kind ~= "info" then
 			previous.help.Visible = false
@@ -903,7 +909,7 @@ local function setFocus(widget: RowWidget?)
 	focused = widget
 	if widget then
 		widget.stroke.Enabled = true
-		widget.button.BackgroundColor3 = C.Night
+		widget.button.BackgroundColor3 = K.PaperLight
 		widget.button.BackgroundTransparency = 0
 		widget.help.Visible = true
 	end
@@ -1040,7 +1046,7 @@ local function createRow(spec: RowSpec, order: number, parent: ScrollingFrame): 
 		LayoutOrder = order,
 		Text = "",
 		AutoButtonColor = false,
-		BackgroundColor3 = C.NightDeep,
+		BackgroundColor3 = K.PaperShade,
 		BackgroundTransparency = 0.45,
 		Size = UDim2.new(1, -8, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
@@ -1268,9 +1274,10 @@ end
 local function refreshTabs()
 	for index, button in tabButtons do
 		local active = index == currentTab
-		button.TextColor3 = if active then C.Snow else C.Frost
-		button.FontFace = if active then Theme.Fonts.Bold else Theme.Fonts.Medium
-		button.BackgroundTransparency = if active then 0 else 0.6
+		button.TextColor3 = if active then K.Stitch else K.Ink
+		button.FontFace = CarnetTheme.Fonts.Hand
+		button.BackgroundColor3 = if active then K.Leather else K.PaperLight
+		button.BackgroundTransparency = 0
 		local underline = button:FindFirstChild("Underline") :: Frame?
 		if underline then
 			underline.Visible = active
@@ -1556,8 +1563,8 @@ local function build(playerGui: PlayerGui)
 	-- Voile derrière le panneau (le décor reste visible).
 	make("Frame", {
 		Name = "Backdrop",
-		BackgroundColor3 = C.NightDeep,
-		BackgroundTransparency = 0.45,
+		BackgroundColor3 = K.LeatherDark,
+		BackgroundTransparency = 0.55,
 		BorderSizePixel = 0,
 		Size = UDim2.fromScale(1, 1),
 		Active = true, -- les clics ne traversent pas vers le monde
@@ -1579,6 +1586,7 @@ local function build(playerGui: PlayerGui)
 	panel = box
 	corner(box, 16)
 	make("UIStroke", { Color = C.Frost, Thickness = 1, Transparency = 0.6 }, box)
+	CarnetKit.DressPanel(box, K.Leather, 4) -- papier opaque bordé de cuir (le contour existant est recoloré)
 	make("UIPadding", {
 		PaddingLeft = UDim.new(0, 20),
 		PaddingRight = UDim.new(0, 20),
@@ -1590,7 +1598,7 @@ local function build(playerGui: PlayerGui)
 	textLabel(box, {
 		Name = "Title",
 		Text = S.Title,
-		FontFace = Theme.Fonts.Bold,
+		FontFace = CarnetTheme.Fonts.Hand,
 		Size = UDim2.new(1, 0, 0, HEADER_H),
 	}, SIZES.Title)
 

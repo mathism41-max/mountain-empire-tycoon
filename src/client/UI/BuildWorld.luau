@@ -7,6 +7,9 @@
 -- - Pièces Neon sans collision ni requête ni contact ni ombre ; pastilles en BillboardGui à taille fixe à l'écran
 --   (Components.worldScale, constat 12 de la relecture) parentées au PlayerGui (clic et toucher possibles).
 -- - Aucune boucle par image : la respiration du contour choisi est UN Tween en boucle.
+-- - Carnet d'Émile (ui-ux, 2026-12-09, DEC-076, STYLE_CARNET_EMILE §7.1 n° 10) : pastilles et étiquettes (BillboardGui)
+--   en papier OPAQUE bordé de cuir, encre ; choisie : laiton (pastille) ou papier clair cerclé d'or. Les pièces Neon au sol
+--   (contours, rubans, pointillés, fantôme) gardent leurs couleurs lumineuses : les repères au sol ne changent pas.
 -- - Le repère local (studs) et la hauteur du sol sont fournis par l'appelant (`Frame`), comme BuildController.
 
 local Players = game:GetService("Players")
@@ -18,10 +21,12 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BuildGeometry = require(Shared:WaitForChild("Utilities"):WaitForChild("BuildGeometry"))
 local BuildingModels = require(Shared:WaitForChild("Utilities"):WaitForChild("BuildingModels"))
 
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
-local C = Theme.Colors
+local C = Theme.Colors -- pièces Neon au sol (inchangées)
+local K = CarnetTheme.Colors -- pastilles et étiquettes (carnet)
 local make = Components.make
 
 local FOLDER_NAME = "MET_GuidedBuild"
@@ -209,7 +214,7 @@ local function badge(
 		Selectable = false,
 	}, board) :: TextButton
 	Components.corner(button, 0.5)
-	Components.stroke(button, C.Snow, 2)
+	Components.stroke(button, K.Leather, 2)
 	make("UIPadding", {
 		PaddingTop = UDim.new(0.18, 0),
 		PaddingBottom = UDim.new(0.18, 0),
@@ -317,8 +322,8 @@ function BuildWorld.ShowSpots(
 				at,
 				tostring(mark.number),
 				if chosen then BADGE_SELECTED else BADGE,
-				if chosen then C.Lantern else C.Night,
-				if chosen then C.NightDeep else C.Snow,
+				if chosen then K.Brass else K.Paper,
+				K.Ink,
 				if onClick
 					then function()
 						onClick(index)
@@ -331,7 +336,7 @@ function BuildWorld.ShowSpots(
 		local holder = make("Model", { Name = "Here" }, parent) :: Model
 		contour(holder, frame, here, CONTOUR, GREY, true)
 		local at = anchor(holder, ground(frame, here.center) + Vector3.new(0, LIFT, 0))
-		badge("Spots", at, hereText or "", BADGE, GREY, C.Snow, nil)
+		badge("Spots", at, hereText or "", BADGE, K.PaperShade, K.InkSoft, nil)
 	end
 	-- Fantôme (bleu glacier) dans l'emplacement choisi, orienté comme lui.
 	local target = marks[selected]
@@ -401,7 +406,7 @@ local function difficultyIcon(parent: Instance, difficulty: string)
 			BorderSizePixel = 0,
 			Rotation = if difficulty == "Red" or difficulty == "Black" then 45 else 0,
 		}, holder) :: Frame
-		Components.stroke(shape, C.Snow, 2)
+		Components.stroke(shape, K.LeatherDark, 2)
 		if difficulty == "Green" then
 			Components.corner(shape, 0.5)
 		end
@@ -429,14 +434,14 @@ local function routeLabel(groupName: string, adornee: BasePart, mark: RouteMark,
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(0, 46),
 		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundColor3 = if chosen then C.NightDeep else C.Night,
-		BackgroundTransparency = if chosen then 0.05 else 0.3,
+		BackgroundColor3 = if chosen then K.PaperLight else K.Paper,
+		BackgroundTransparency = 0, -- papier opaque sur la neige
 		BorderSizePixel = 0,
 		Text = "",
 		Selectable = false,
 	}, board) :: TextButton
 	Components.corner(button, 0.3)
-	Components.stroke(button, if chosen then C.Lantern else C.Wood, if chosen then 3 else 2)
+	Components.stroke(button, if chosen then K.GoldDeep else K.Leather, if chosen then 3 else 2)
 	make("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 12) }, button)
 	make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
@@ -453,7 +458,7 @@ local function routeLabel(groupName: string, adornee: BasePart, mark: RouteMark,
 		Size = UDim2.fromOffset(0, 40),
 		FontFace = Theme.Fonts.Bold,
 		TextSize = 24,
-		TextColor3 = if chosen then C.Snow else C.Frost,
+		TextColor3 = if chosen then K.Ink else K.InkSoft,
 		Text = mark.label,
 		LayoutOrder = 2,
 	}, button)
@@ -540,8 +545,8 @@ function BuildWorld.ShowBends(frame: Frame, points: { Vector2 }, selected: numbe
 			at,
 			tostring(number),
 			BEND_BADGE,
-			if chosen then C.Lantern else C.Night,
-			if chosen then C.NightDeep else C.Snow,
+			if chosen then K.Brass else K.Paper,
+			K.Ink,
 			if onClick
 				then function()
 					onClick(number)
