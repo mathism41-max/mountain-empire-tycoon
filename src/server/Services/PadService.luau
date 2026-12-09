@@ -113,6 +113,7 @@ local PAD_REACH = World.MetersToStuds(6) -- personnage -> centre de la plaque (s
 -- de MIN_BUY_INTERVAL s après le précédent est ignoré sans réponse. Ce n'est pas une triche (aucun compteur).
 local MIN_BUY_INTERVAL = 0.4
 local lastBuyAt: { [Player]: number } = {}
+local buying: { [Player]: boolean } = {} -- effet d'une plaque en cours (QA O1 : aucune désinscription pendant ce temps)
 -- Genre du catalogue Config/Buildings posé pour un genre de bouton (noms de la Config économique) : table unique
 -- d'EconomyRules (aussi lue par le plafond calculé du prix payé, DEC-054).
 local KIND_ALIAS: { [string]: string } = EconomyRules.PadKindAlias
@@ -200,6 +201,7 @@ local function makePlaque(
 	local kind = PadRules.ModelKind(spec)
 	local cframe = BuildGeometry.ObjectCFrame(origin, at, place.rot, ground.Y)
 	if preview then
+		-- QA m2 : 0 € -> « Offert » (PadModels.PriceText, miroir de Strings.Refonte.Prompt.Offered, PadPlaces.spec).
 		local model = PadModels.CreatePreviewPad(kind, cframe, PadModels.PriceText(spec.price))
 		model.Name = `PadPreview_{spec.id}`
 		model:SetAttribute(PREVIEWATTR.PreviewId, spec.id)
@@ -340,13 +342,33 @@ end
 
 -- Attributs du joueur et plaques montrées (PadRules.Shown : la courante + les suivantes, 3 au plus). Une plaque n'est
 -- recréée que si son bouton, son rôle (courante / aperçu) ou sa place change.
+-- QA O1 : pendant le Réveil, une plaque « Offert » dont l'objet a disparu est désinscrite (PadRules.LostGifts) ; jamais
+-- pendant un achat en cours (l'inscription précède l'effet).
+local function dropLostGifts(player: Player, data: any): boolean
+	if buying[player] or not PadRules.IsActive(data.onboarding) then
+		return false
+	end
+	local lost = PadRules.LostGifts(data.onboarding.pads, #data.station.slopes, #data.station.lifts)
+	if #lost == 0 then
+		return false
+	end
+	local pads = table.clone(data.onboarding.pads)
+	for _, id in lost do
+		pads[id] = nil
+	end
+	setOnboarding(data, { pads = pads })
+	warn(`[Pad] {player.UserId} : plaque(s) offerte(s) sans objet, à reprendre : {table.concat(lost, ", ")}`)
+	return true
+end
+
 local function publish(player: Player)
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
 		return
 	end
 	local data = profile.Data
-	local hiredChanged = syncHiredPads(data)
+	local lostChanged = dropLostGifts(player, data)
+	local hiredChanged = syncHiredPads(data) or lostChanged
 	if syncDonePads(player, data) or hiredChanged then
 		PlayerDataService.MarkDirty(player)
 		ProgressService.Refresh(player)
@@ -622,7 +644,13 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 	local pads = table.clone(data.onboarding.pads)
 	pads[padId] = os.time()
 	local marked = setOnboarding(data, { pads = pads })
-	local applied, failure = applyEffect(player, data, spec)
+	buying[player] = true
+	local okEffect, applied, failure = pcall(applyEffect, player, data, spec)
+	buying[player] = nil
+	if not okEffect then
+		warn(`[Pad] effet de {padId} en erreur : {applied}`)
+		applied, failure = false, "Invalid"
+	end
 	if not applied then
 		if data.onboarding == marked then
 			local restored = table.clone(pads)
@@ -748,6 +776,7 @@ function PadService.Start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		clearPlaques(player)
 		lastBuyAt[player] = nil
+		buying[player] = nil
 	end)
 	for _, player in Players:GetPlayers() do
 		local profile = PlayerDataService.GetProfile(player)

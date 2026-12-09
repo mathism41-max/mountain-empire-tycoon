@@ -969,6 +969,29 @@ function PlayerDataService.ResetRefonteForDebug(player: Player): boolean
 	return true
 end
 
+-- MET_Debug "ResetProfile" (2026-12-10, avant les tests PS5 ; mêmes conditions : Studio ET store _DEV ou en mémoire,
+-- JAMAIS la production) : TOUT le profil remplacé par un profil NEUF (PlayerData.Default : temps de jeu, sessions,
+-- réglages, « déjà vu », accueil compris), modifié sur place (les services gardent la même table) ; le temps de jeu de
+-- la session repart de zéro. Les services remettent ensuite leur état en mémoire (DebugService) ; relancer Play.
+function PlayerDataService.ResetAllForDebug(player: Player): boolean
+	if not PlayerDataService.CanResetProfile() then
+		return false
+	end
+	local state = sessions[player]
+	if state == nil or state.removing or state.released or state.lockLost then
+		return false
+	end
+	local fresh = PlayerData.Default(os.time()) :: any
+	local data = state.profile.Data :: any
+	table.clear(data)
+	for key, value in fresh do
+		data[key] = value
+	end
+	state.playMark = os.clock()
+	PlayerDataService.MarkDirty(player)
+	return true
+end
+
 -- ===== Cycle de vie =====
 
 function PlayerDataService.Init()

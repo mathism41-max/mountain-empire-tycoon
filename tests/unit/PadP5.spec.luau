@@ -246,6 +246,21 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
+	test("PadModels.PriceText (QA m2) : 0 € -> « Offert », miroir de Strings.Refonte.Prompt.Offered", function()
+		Equal(PadModels.PriceText(0), "Offert")
+		Equal(PadModels.PriceText(0), PadModels.OfferedText)
+		True(PadModels.PriceText(800) ~= PadModels.OfferedText, "prix payant : le montant")
+		-- Textes du client : vérifiés seulement si l'interface est présente (absente du place de tests).
+		local starter = game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts")
+		local client = starter and starter:FindFirstChild("Client")
+		local ui = client and client:FindFirstChild("UI")
+		local stringsModule = ui and ui:FindFirstChild("Strings")
+		if stringsModule and stringsModule:IsA("ModuleScript") then
+			local Strings = require(stringsModule) :: any
+			Equal(PadModels.OfferedText, Strings.Refonte.Prompt.Offered, "même texte que l'invite du client")
+		end
+	end)
+
 	test("StaffOutfits : repères de la fiche cohérents (HatAttachment + décalage = haut de la tête R15)", function()
 		for name, piece in StaffOutfits.Pieces do
 			local top = piece.hatAttachment + piece.headOffset

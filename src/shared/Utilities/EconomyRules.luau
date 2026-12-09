@@ -47,6 +47,19 @@ function EconomyRules.IsValidPrice(cents: unknown): boolean
 		and math.floor(cents) == cents
 end
 
+-- Décision d'un paiement au prix du serveur (EconomyService.TryPay) : "Free" = rien à débiter, "Debit" = TryDebit,
+-- "Refuse". QA m1 (qa-argent-accueil-2026-12-09) : le prix 0 n'est accepté QUE pour la raison "Pad" (plaques
+-- « Offert », Config/EconomyProgression.FreePads) ; toute autre raison à 0 est refusée. Prix invalide : refusé.
+function EconomyRules.PayDecision(cents: unknown, reason: unknown): "Free" | "Debit" | "Refuse"
+	if not EconomyRules.IsValidPrice(cents) then
+		return "Refuse"
+	end
+	if cents == 0 then
+		return if reason == "Pad" then "Free" else "Refuse"
+	end
+	return "Debit"
+end
+
 -- Crédit : renvoie (accepté, nouveau solde, refus). Refus si montant invalide ou si le solde dépasserait
 -- Limits.MaxCents (le solde reste inchangé).
 function EconomyRules.ApplyCredit(balance: number, cents: unknown): (boolean, number, MoneyRefusal?)

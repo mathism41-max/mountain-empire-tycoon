@@ -9,6 +9,8 @@ local EconomyProgression = require(ReplicatedStorage.Shared.Config.EconomyProgre
 local EconomyRules = require(ReplicatedStorage.Shared.Utilities.EconomyRules)
 local Format = require(ReplicatedStorage.Shared.Utilities.Format)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
+local PadRules = require(ReplicatedStorage.Shared.Utilities.PadRules)
+local Refonte = require(ReplicatedStorage.Shared.Types.Refonte)
 local StationLedger = require(ReplicatedStorage.Shared.Utilities.StationLedger)
 local TestKit = require(script.Parent.TestKit)
 
@@ -119,8 +121,64 @@ return function(test: TestKit.TestFn)
 				end
 			end
 			Equal(free, 2, "OpenSlope et OpenTBar trouvées")
+			-- QA m1 : liste fermée des plaques à 0 € (assert au chargement de la Config).
+			local freePads: { string } = {}
+			for id, isFree in EconomyProgression.FreePads do
+				if isFree then
+					table.insert(freePads, id)
+				end
+			end
+			table.sort(freePads)
+			Equal(table.concat(freePads, ","), "Notebook,OpenSlope,OpenTBar")
+			-- QA m4 : le départ paie la 1re plaque PAYANTE de la voie Work (aujourd'hui RentalCabin, 8 €).
+			local firstPaid: Refonte.PadSpec? = nil
+			for _, pad in EconomyProgression.Pads do
+				if pad.lane == "Work" and pad.price > 0 then
+					firstPaid = pad
+					break
+				end
+			end
+			assert(firstPaid, "une plaque payante dans la voie Work")
+			True(
+				Economy.StartingBalance >= firstPaid.price,
+				`départ {Economy.StartingBalance} >= 1re plaque payante {firstPaid.id} ({firstPaid.price})`
+			)
 		end
 	)
+
+	test("QA O1 : plaque « Offert » sans objet pendant le Réveil -> à reprendre (aucun blocage NoSlope)", function()
+		Equal(#PadRules.LostGifts({}, 0, 0), 0, "rien d'acheté")
+		Equal(#PadRules.LostGifts({ OpenSlope = 1, OpenTBar = 2 }, 1, 1), 0, "piste et téléski présents")
+		Equal(table.concat(PadRules.LostGifts({ OpenSlope = 1 }, 0, 0), ","), "OpenSlope", "piste disparue")
+		Equal(table.concat(PadRules.LostGifts({ OpenSlope = 1, OpenTBar = 2 }, 0, 1), ","), "OpenSlope")
+		Equal(table.concat(PadRules.LostGifts({ OpenSlope = 1, OpenTBar = 2 }, 0, 0), ","), "OpenSlope,OpenTBar")
+		Equal(table.concat(PadRules.LostGifts({ OpenSlope = 1, OpenTBar = 2 }, 1, 0), ","), "OpenTBar")
+		-- Les deux plaques restent offertes : les reprendre ne coûte rien.
+		for _, pad in EconomyProgression.Pads do
+			if pad.id == "OpenSlope" or pad.id == "OpenTBar" then
+				Equal(pad.price, 0)
+			end
+		end
+	end)
+
+	test("QA m1 / m3 : EconomyRules.PayDecision (0 seulement pour une plaque, prix invalides refusés)", function()
+		Equal(EconomyRules.PayDecision(0, "Pad"), "Free", "plaque « Offert »")
+		Equal(EconomyRules.PayDecision(0, "Slope"), "Refuse", "0 hors plaque : refusé")
+		Equal(EconomyRules.PayDecision(0, "Lift"), "Refuse")
+		Equal(EconomyRules.PayDecision(0, "Debug"), "Refuse")
+		Equal(EconomyRules.PayDecision(0, nil), "Refuse")
+		Equal(EconomyRules.PayDecision(800, "Pad"), "Debit")
+		Equal(EconomyRules.PayDecision(1, "Slope"), "Debit")
+		Equal(EconomyRules.PayDecision(-1, "Pad"), "Refuse", "négatif")
+		Equal(EconomyRules.PayDecision(0 / 0, "Pad"), "Refuse", "NaN")
+		Equal(EconomyRules.PayDecision(math.huge, "Pad"), "Refuse", "infini")
+		Equal(EconomyRules.PayDecision(1.5, "Pad"), "Refuse", "décimal")
+		Equal(EconomyRules.PayDecision("800", "Pad"), "Refuse", "chaîne")
+		Equal(EconomyRules.PayDecision(Limits.MaxCents + 1, "Pad"), "Refuse", "au-delà du plafond")
+		True(EconomyRules.IsValidPrice(0))
+		True(EconomyRules.IsValidPrice(Limits.MaxCents))
+		True(not EconomyRules.IsValidPrice(-0.5))
+	end)
 
 	test(
 		"Config : 19 objectifs (GDD v1.3 §10.5 + V1-2 + V1-3 + V1-4 + DEC-068), primes, identifiants uniques et sauvegardables",

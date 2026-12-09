@@ -95,6 +95,7 @@ export type ProgressionConfig = {
 	Staff: { [string]: Refonte.StaffPostConfig }, -- StaffPost -> poste
 	StaffLevelMax: number, -- niveau affiché maximal d'un employé (14 depuis DEC-064)
 	Pads: { Refonte.PadSpec }, -- 43 boutons du Réveil (game-economy-designer)
+	FreePads: { [string]: boolean }, -- QA m1 : seules plaques permises à 0 € (assert au chargement)
 	Upgrades: { [string]: Refonte.UpgradeTargetSpec }, -- UpgradeTargetKind -> lignes (game-economy-designer)
 	SmallSpots: { [string]: SmallSpotSpec }, -- B6 : genre (BuildingKind) -> construction et effets
 	SmallSpotShareMax: number, -- part maximale d'un petit endroit, points (base + Common + arbre, bornée)
@@ -585,6 +586,9 @@ local EconomyProgression: ProgressionConfig = {
 	-- OpenTBar « Offert » (0 €, jamais remboursés à la démolition) ; Léa (HireTickets) en 7e ; grande réparation du
 	-- téléski de Steve = TBar7 (pylône, 35 €), TBar8 (câble, 50 €), TBar6 (gare, 75 €), TBar6 EN DERNIER
 	-- (HeritageLiftRules.RepairPad) ; les 10 petits plus attendent la gare (requires TBar6).
+	-- QA m1 (qa-argent-accueil-2026-12-09, accord du Studio Director) : seules ces plaques peuvent valoir 0 € (« Offert »
+	-- et le carnet, qui ne pose rien) ; toute autre plaque à 0 fait échouer le chargement de la Config.
+	FreePads = { OpenSlope = true, OpenTBar = true, Notebook = true },
 	Pads = {
 		{
 			id = "OpenSlope",
@@ -1788,6 +1792,13 @@ do
 		assert(
 			mirror == nil or (mirror.steps[1] == spot.Cost and #mirror.steps == 1 and (mirror.minLevel or 0) >= 99),
 			`[Config.EconomyProgression] Upgrades.SmallSpots.{spot.Line} : miroir de prix faux ou achetable`
+		)
+	end
+	-- QA m1 : prix des plaques en centimes entiers ; 0 seulement pour FreePads (jamais une plaque gratuite par erreur).
+	for _, pad in p.Pads do
+		assert(
+			isPositiveInteger(pad.price) or (pad.price == 0 and p.FreePads[pad.id] == true),
+			`[Config.EconomyProgression] Pads.{pad.id} : prix > 0 attendu (0 réservé à FreePads)`
 		)
 	end
 	-- DEC-056 : cibles d'apparence. Identifiant alphanumérique sans « _ » (identifiant de plaque) et unique ; 2 prix

@@ -443,15 +443,16 @@ function EconomyService.IssuePurchaseRefundPayer(owner: "Chest" | "Shop"): (Play
 end
 
 -- Paiement d'un achat au prix FIXÉ PAR LE SERVEUR (Config, jamais un nombre du client) : 0 = offert (ACCUEIL_10_MIN
--- §12 : plaques OpenSlope / OpenTBar) -> accepté sans débit ni signal (profil chargé, raison connue, "Debug" jamais
--- offert) ; sinon TryDebit (un prix négatif, NaN ou décimal y est refusé). Synchrone.
+-- §12 : plaques OpenSlope / OpenTBar) -> accepté sans débit ni signal, profil chargé, raison "Pad" SEULEMENT (QA m1) ;
+-- sinon TryDebit (un prix négatif, NaN ou décimal est refusé). Règle pure : EconomyRules.PayDecision. Synchrone.
 function EconomyService.TryPay(player: Player, cents: number, reason: DebitReason): boolean
-	if cents == 0 then
+	local decision = EconomyRules.PayDecision(cents, reason)
+	if decision == "Free" then
 		return PlayerDataService.GetProfile(player) ~= nil
-			and EconomyTypes.DebitReasons[reason] == true
-			and reason ~= "Debug"
+	elseif decision == "Debit" then
+		return EconomyService.TryDebit(player, cents, reason)
 	end
-	return EconomyService.TryDebit(player, cents, reason)
+	return false
 end
 
 -- Débite `cents` (entier > 0) si le solde suffit. Synchrone (vérification et débit sans yield). false si profil

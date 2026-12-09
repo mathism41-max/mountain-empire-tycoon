@@ -11,7 +11,7 @@
 --   D:Invoke("Help")                              -> liste des commandes
 --   D:Invoke("Players")                           -> { { name, userId, dataState, cents, currentObjective, ... } }
 --   D:Invoke("GetProfile", cible?)                -> { ok, storeName, sessionId, data = profil codé (forme disque) }
---   D:Invoke("Cents", cible?)                     -> { ok, cents, text = "180,00 €", attribute }
+--   D:Invoke("Cents", cible?)                     -> { ok, cents, text = "10,00 €", attribute }
 --   D:Invoke("Credit", centimes, cible?)          -> EconomyService.Credit(..., "Debug") ; { ok, before, after }
 --   D:Invoke("Debit", centimes, cible?)           -> EconomyService.TryDebit(..., "Debug") ; { ok, before, after }
 --   D:Invoke("CompleteObjective", id, cible?)     -> ObjectiveService.Complete ; { ok, refusal, before, after }
@@ -237,7 +237,9 @@
 --                                                    piste, du téléski, du télésiège et condition manquante), lignes
 --                                                    de ski, attractivité, forfait, plafond de visiteurs, files
 -- Avant le premier test du propriétaire :
---   D:Invoke("ResetProfile", cible?)              -> profil NEUF (180 € versés une fois, station vide, objectifs
+--   D:Invoke("ResetProfile", cible?)              -> profil NEUF (PlayerDataService.ResetAllForDebug : tout le profil,
+--                                                    temps de jeu, sessions, réglages et accueil compris ; 10 € versés
+--                                                    une fois (Economy.StartingBalance), station vide, objectifs
 --                                                    vides, réputation 40, 0 étoile, 0 cadeau, visiteurs vidés,
 --                                                    vestiges en ruine, histoire vide),
 --                                                    modèles détruits, sauvegarde ; refusé si le store n'est ni
@@ -1554,7 +1556,11 @@ COMMANDS.ResetProfile = function(target: unknown): Reply
 		return { ok = false, error = "profil non chargé" }
 	end
 	local before = balanceOf(player)
+	-- 2026-12-10 : profil entièrement NEUF d'abord (temps de jeu, sessions, réglages, accueil : sinon l'accueil était
+	-- déjà fini après 10 min de jeu cumulé), puis chaque service remet son état en mémoire et ses champs.
+	local fresh = PlayerDataService.ResetAllForDebug(player)
 	local steps: { [string]: boolean } = {
+		profile = fresh,
 		slopes = SlopeService.ResetProfileForDebug(player),
 		lifts = LiftService.ResetProfileForDebug(player),
 		buildings = ConstructionService.ResetProfileForDebug(player),

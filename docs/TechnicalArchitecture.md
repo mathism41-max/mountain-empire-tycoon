@@ -1343,3 +1343,13 @@ Statut : **généré** (StyLua sur les fichiers modifiés, Rojo default et test,
 - **m7** : `SettingsRules.Decode` lit un format plus récent (jusqu'à +8) : nos sections sans correction, queue inconnue gardée et réécrite par `Encode` tant que les réglages ne sont pas modifiés (table de queues à clés faibles).
 - **m8** : « Revoir les aides » passe l'entrée à 0 au lieu de la retirer (`CinematicRules.Forget`, `IsSeenValue`) : non publiée, jamais remesurée par `HintEnded`, même après une reconnexion.
 - Statut : **généré** (stylua, rojo build des deux projets ; specs non exécutées ; aucun Play).
+
+## Correctifs QA de l'argent de l'accueil (docs/reports/qa-argent-accueil-2026-12-09.md, 2026-12-10)
+
+- **m1** : `Config/EconomyProgression.FreePads = { OpenSlope, OpenTBar, Notebook }` ; assert au chargement : toute autre plaque doit valoir un entier > 0 (accord du Studio Director, Config de l'économiste). `EconomyService.TryPay` suit `EconomyRules.PayDecision` : 0 accepté pour la raison « Pad » SEULEMENT.
+- **m2** : `PadModels.PriceText(0)` = « Offert » (`PadModels.OfferedText`, miroir de `Strings.Refonte.Prompt.Offered`, vérifié par PadP5.spec quand l'interface est présente).
+- **m3 / m4** (Economy.spec) : `PayDecision` testé (0 hors plaque, négatif, NaN, infini, décimal, chaîne, plafond) ; le départ paie la 1re plaque payante de la voie Work.
+- **m6** : commentaires de DebugService à 10 €.
+- **O1** : pendant le Réveil, `PadService.publish` désinscrit une plaque « Offert » dont l'objet a disparu (`PadRules.LostGifts`), jamais pendant un achat (`buying`) ; l'effet d'une plaque est sous `pcall` (une erreur désinscrit la plaque au lieu de la laisser achetée sans objet).
+- **MET_Debug `ResetProfile`** (Studio + store `_DEV` ou en mémoire seulement, jamais la production) : remplace d'abord TOUT le profil par `PlayerData.Default` (`PlayerDataService.ResetAllForDebug` : temps de jeu, sessions, réglages, « déjà vu », accueil), puis les services remettent leur état ; relancer Play. Le place de test publié (MET_Sandbox) partage le store `MET_PlayerData_DEV` avec Studio (accès aux API activé) : la remise à neuf faite dans Studio vaut pour le test PS5.
+- Statut : **généré** (stylua, rojo build ; `economy_progression_check` 49/49 ; specs non exécutées).

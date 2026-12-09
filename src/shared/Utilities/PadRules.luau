@@ -377,4 +377,19 @@ function PadRules.MarkDonePads(
 	return pads
 end
 
+-- QA O1 (qa-argent-accueil-2026-12-09) : plaques « Offert » dont l'objet a disparu pendant le Réveil (piste retirée au
+-- chargement après un changement du gabarit, par exemple) : à désinscrire pour que le joueur les reprenne (toujours à
+-- 0 €, primes déjà versées une seule fois). Sinon OpenTBar répond « NoSlope » sans fin et la construction par menu est
+-- fermée (« Phase ») : partie bloquée. Liste vide hors de ce cas.
+function PadRules.LostGifts(pads: { [string]: number }, slopeCount: number, liftCount: number): { string }
+	local lost: { string } = {}
+	if pads.OpenSlope ~= nil and slopeCount <= 0 then
+		table.insert(lost, "OpenSlope")
+	end
+	if pads.OpenTBar ~= nil and liftCount <= 0 then
+		table.insert(lost, "OpenTBar")
+	end
+	return lost
+end
+
 return table.freeze(PadRules)

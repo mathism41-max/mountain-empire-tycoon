@@ -162,7 +162,14 @@ local TAG_FONT = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.Fon
 local LANTERN_OFF = Color3.fromHex("2B3A4F")
 
 -- Prix court : « 7 € » pour un prix rond, sinon « 71,60 € » (comme RefonteView.MoneyShort).
+-- QA m2 (qa-argent-accueil-2026-12-09) : texte d'un prix 0 sur l'aperçu d'une plaque (construit par le SERVEUR, qui ne
+-- lit pas les Strings du client) : miroir EXACT de Strings.Refonte.Prompt.Offered (ui-ux, 6edc576), vérifié par test.
+PadModels.OfferedText = "Offert"
+
 function PadModels.PriceText(cents: number): string
+	if cents == 0 then
+		return PadModels.OfferedText
+	end
 	local full = Format.Money(cents)
 	if cents % 100 == 0 then
 		return (string.gsub(full, ",00 €$", " €"))
