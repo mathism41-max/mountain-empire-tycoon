@@ -942,3 +942,26 @@ La proposition de `docs/design/SOIREES.md` (commit 9ac01c1) est validée en enti
 - **Avec Lina** : elle sort avec le joueur, à 80 % de sa vitesse, et dame les autres pistes. Le joueur n'en fait plus qu'une.
 - **Bouton « Lina dame tout »** : quand le joueur ne veut plus damer, Lina dame toute seule toutes les pistes. Le joueur peut toujours reprendre la main et damer lui-même.
 - **À faire** : l'économie re-simule le cas « Lina seule » (à 80 % de la vitesse, l'arrêt des remontées dure plus longtemps), puis le Lead le branche après la v7.
+
+## DEC-106 — Limited de coffre, Noël, révélation des grosses prises, montre d'Émile (créateur, 2026-12-09 17:48 UTC)
+- **5 Limited de coffre validés.** Ils sont plus rares que le Divin et peuvent sortir de tous les coffres :
+  - Comète de glace (aura) ;
+  - Dameuse de cristal (habillage) ;
+  - Télésiège royal (habillage) ;
+  - Planche étoile filante (gear, elle vole) ;
+  - Ciel étoilé d'étoiles filantes (biome du serveur, comme l'aurore). Le bonus est proposé par le Studio, puis simulé par l'économie.
+- **Chances d'un Limited de coffre, validées** : pin 1 sur 50 000, alpin 1 sur 25 000, sommet 1 sur 12 000, aurore 1 sur 6 000.
+- **Noël.** Le cadeau de l'événement donne en plus :
+  - 1 autre objet Limited garanti ;
+  - 2 Légendaires garantis ;
+  - 1 coffre légendaire de plus.
+
+  Lecture du Studio, à confirmer.
+- **Gardés pour plus tard** : Nouvel An (aura feu d'artifice), Saint-Valentin (train de luges en cœur), motoneige du carnaval, cadre « 1 an » d'anniversaire.
+- **Révélation des grosses prises.** Quand on obtient un Légendaire, un Divin ou un Limited, il s'affiche en grand à l'écran :
+  - une animation à la couleur de la rareté, avec ses effets ;
+  - la chance qu'on avait de l'obtenir, en grand (« 1 chance sur 100 000 »).
+
+  L'effet « waouh » est voulu, comme dans les jeux Roblox à succès. Cela relève de ui-ux et du son, dans l'échelle de DEC-097 point 3.
+- **Nouvel objet secret : la montre à gousset d'Émile.** Elle permet de choisir un seul temps parmi ceux du jeu (moment de la journée, soir orangé ou violet, météo), avec les bonus qui vont avec, pour sa vallée.
+- **Nombre d'exemplaires limité** (proposition du Studio) : pas encore tranché.
