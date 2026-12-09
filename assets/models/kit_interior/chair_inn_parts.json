@@ -1,0 +1,25 @@
+{
+ "name": "MET_KitIn_Chair_Inn",
+ "triangles": 244,
+ "parts": {
+  "MET_KitIn_Chair_Inn_Anchor": 8,
+  "MET_KitIn_Chair_Inn_WoodDark": 156,
+  "MET_KitIn_Chair_Inn_WoodLight": 80
+ },
+ "size_studio": [
+  1.7,
+  4.58,
+  1.7
+ ],
+ "markers": {
+  "Seat": [
+   0.0,
+   1.82,
+   -0.1
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

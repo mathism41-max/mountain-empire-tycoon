@@ -1,0 +1,29 @@
+{
+ "name": "MET_KitShop_SkiRack_A_Look2",
+ "triangles": 345,
+ "parts": {
+  "MET_KitShop_SkiRack_A_Look2_Anchor": 8,
+  "MET_KitShop_SkiRack_A_Look2_Iron": 48,
+  "MET_KitShop_SkiRack_A_Look2_Orange": 28,
+  "MET_KitShop_SkiRack_A_Look2_PisteBlue": 28,
+  "MET_KitShop_SkiRack_A_Look2_Red": 28,
+  "MET_KitShop_SkiRack_A_Look2_Timber": 60,
+  "MET_KitShop_SkiRack_A_Look2_WoodLight": 145
+ },
+ "size_studio": [
+  4.7,
+  4.93,
+  2.15
+ ],
+ "markers": {
+  "Front": [
+   0.0,
+   0.0,
+   -1.1
+  ]
+ },
+ "colliders": [
+  "Rack"
+ ],
+ "date": "2026-12-09"
+}

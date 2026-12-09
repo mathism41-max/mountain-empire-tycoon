@@ -1,0 +1,22 @@
+{
+ "name": "MET_KitShop_SouvenirRack_A_Look1",
+ "triangles": 272,
+ "parts": {
+  "MET_KitShop_SouvenirRack_A_Look1_Anchor": 8,
+  "MET_KitShop_SouvenirRack_A_Look1_BlockDark": 68,
+  "MET_KitShop_SouvenirRack_A_Look1_BlockLight": 24,
+  "MET_KitShop_SouvenirRack_A_Look1_BlockStone": 24,
+  "MET_KitShop_SouvenirRack_A_Look1_BlockTimber": 56,
+  "MET_KitShop_SouvenirRack_A_Look1_White": 92
+ },
+ "size_studio": [
+  3.4,
+  2.82,
+  1.6
+ ],
+ "markers": {},
+ "colliders": [
+  "Rack"
+ ],
+ "date": "2026-12-09"
+}

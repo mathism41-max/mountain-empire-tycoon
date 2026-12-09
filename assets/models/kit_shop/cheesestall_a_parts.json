@@ -1,0 +1,44 @@
+{
+ "name": "MET_KitShop_CheeseStall_A",
+ "triangles": 884,
+ "parts": {
+  "MET_KitShop_CheeseStall_A_Anchor": 8,
+  "MET_KitShop_CheeseStall_A_Cheese": 132,
+  "MET_KitShop_CheeseStall_A_Fabric": 192,
+  "MET_KitShop_CheeseStall_A_FabricCream": 12,
+  "MET_KitShop_CheeseStall_A_Honey": 84,
+  "MET_KitShop_CheeseStall_A_Jam": 84,
+  "MET_KitShop_CheeseStall_A_Sign_Chalk": 12,
+  "MET_KitShop_CheeseStall_A_Snow": 44,
+  "MET_KitShop_CheeseStall_A_Timber": 208,
+  "MET_KitShop_CheeseStall_A_WoodDark": 12,
+  "MET_KitShop_CheeseStall_A_WoodLight": 96
+ },
+ "size_studio": [
+  8.66,
+  3.97,
+  2.3
+ ],
+ "markers": {
+  "Seller": [
+   0.0,
+   0.0,
+   2.1
+  ],
+  "Customer": [
+   0.0,
+   0.0,
+   -2.4
+  ],
+  "Sign": [
+   -3.6,
+   2.25,
+   -0.25
+  ]
+ },
+ "colliders": [
+  "Table",
+  "Slate"
+ ],
+ "date": "2026-12-09"
+}

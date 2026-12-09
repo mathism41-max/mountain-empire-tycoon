@@ -1,0 +1,40 @@
+{
+ "name": "MET_KitShop_PostcardSpinner_A",
+ "triangles": 856,
+ "parts": {
+  "MET_KitShop_PostcardSpinner_A_Anchor": 8,
+  "MET_KitShop_PostcardSpinner_A_Iron": 116,
+  "MET_KitShop_PostcardSpinner_A_Rubber": 112,
+  "MET_KitShop_PostcardSpinner_A_Sign_WoodLight": 44,
+  "MET_KitShop_PostcardSpinner_A_Spin_CardSky": 32,
+  "MET_KitShop_PostcardSpinner_A_Spin_Iron": 336,
+  "MET_KitShop_PostcardSpinner_A_Spin_Paper": 192,
+  "MET_KitShop_PostcardSpinner_A_Spin_White": 16
+ },
+ "size_studio": [
+  1.67,
+  5.7,
+  1.67
+ ],
+ "markers": {
+  "Spin": [
+   0.0,
+   0.3,
+   0.0
+  ],
+  "Sign": [
+   0.0,
+   5.45,
+   -0.04
+  ],
+  "Sign_B": [
+   0.0,
+   5.45,
+   0.04
+  ]
+ },
+ "colliders": [
+  "Stand"
+ ],
+ "date": "2026-12-09"
+}

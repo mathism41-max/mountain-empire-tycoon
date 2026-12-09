@@ -1,0 +1,23 @@
+{
+ "name": "MET_KitIn_CoffeeTable",
+ "triangles": 184,
+ "parts": {
+  "MET_KitIn_CoffeeTable_Anchor": 8,
+  "MET_KitIn_CoffeeTable_BookGreen": 12,
+  "MET_KitIn_CoffeeTable_BookNavy": 12,
+  "MET_KitIn_CoffeeTable_BookRed": 12,
+  "MET_KitIn_CoffeeTable_Brass": 36,
+  "MET_KitIn_CoffeeTable_WoodDark": 92,
+  "MET_KitIn_CoffeeTable_WoodLight": 12
+ },
+ "size_studio": [
+  4.2,
+  2.2,
+  2.6
+ ],
+ "markers": {},
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

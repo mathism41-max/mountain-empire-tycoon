@@ -1,0 +1,24 @@
+{
+ "name": "MET_KitIn_Bookcase",
+ "triangles": 720,
+ "parts": {
+  "MET_KitIn_Bookcase_Anchor": 8,
+  "MET_KitIn_Bookcase_BookGreen": 120,
+  "MET_KitIn_Bookcase_BookNavy": 120,
+  "MET_KitIn_Bookcase_BookRed": 132,
+  "MET_KitIn_Bookcase_Brass": 136,
+  "MET_KitIn_Bookcase_Timber": 24,
+  "MET_KitIn_Bookcase_WoodDark": 60,
+  "MET_KitIn_Bookcase_WoodLight": 120
+ },
+ "size_studio": [
+  5.5,
+  8.4,
+  1.82
+ ],
+ "markers": {},
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,24 @@
+{
+ "name": "MET_KitIn_Buffet",
+ "triangles": 552,
+ "parts": {
+  "MET_KitIn_Buffet_Anchor": 8,
+  "MET_KitIn_Buffet_BookGreen": 28,
+  "MET_KitIn_Buffet_Brass": 172,
+  "MET_KitIn_Buffet_Cream": 20,
+  "MET_KitIn_Buffet_Cushion": 72,
+  "MET_KitIn_Buffet_Light": 8,
+  "MET_KitIn_Buffet_WoodDark": 128,
+  "MET_KitIn_Buffet_WoodLight": 116
+ },
+ "size_studio": [
+  6.6,
+  4.55,
+  2.36
+ ],
+ "markers": {},
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

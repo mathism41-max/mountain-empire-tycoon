@@ -1,0 +1,17 @@
+{
+ "name": "MET_KitIn_Rug_8",
+ "triangles": 392,
+ "parts": {
+  "MET_KitIn_Rug_8_Anchor": 8,
+  "MET_KitIn_Rug_8_Cushion": 372,
+  "MET_KitIn_Rug_8_RugRed": 12
+ },
+ "size_studio": [
+  8.0,
+  0.09,
+  6.3
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

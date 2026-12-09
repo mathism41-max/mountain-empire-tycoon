@@ -1,0 +1,35 @@
+{
+ "name": "MET_KitShop_CowBells_8",
+ "triangles": 632,
+ "parts": {
+  "MET_KitShop_CowBells_8_Anchor": 8,
+  "MET_KitShop_CowBells_8_Brass": 372,
+  "MET_KitShop_CowBells_8_Iron": 132,
+  "MET_KitShop_CowBells_8_Leather": 108,
+  "MET_KitShop_CowBells_8_Timber": 12
+ },
+ "size_studio": [
+  7.98,
+  1.7,
+  1.6
+ ],
+ "markers": {
+  "Snap_L": [
+   -4.0,
+   0.0,
+   0.0
+  ],
+  "Snap_R": [
+   4.0,
+   0.0,
+   0.0
+  ],
+  "Mount": [
+   0.0,
+   1.46,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

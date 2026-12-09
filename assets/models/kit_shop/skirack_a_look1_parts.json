@@ -1,0 +1,22 @@
+{
+ "name": "MET_KitShop_SkiRack_A_Look1",
+ "triangles": 200,
+ "parts": {
+  "MET_KitShop_SkiRack_A_Look1_Anchor": 8,
+  "MET_KitShop_SkiRack_A_Look1_BlockDark": 48,
+  "MET_KitShop_SkiRack_A_Look1_BlockLight": 48,
+  "MET_KitShop_SkiRack_A_Look1_BlockStone": 24,
+  "MET_KitShop_SkiRack_A_Look1_BlockTimber": 48,
+  "MET_KitShop_SkiRack_A_Look1_White": 24
+ },
+ "size_studio": [
+  4.9,
+  4.4,
+  1.4
+ ],
+ "markers": {},
+ "colliders": [
+  "Rack"
+ ],
+ "date": "2026-12-09"
+}

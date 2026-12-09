@@ -1,0 +1,25 @@
+{
+ "name": "MET_KitShop_SouvenirRack_A_Look2",
+ "triangles": 1272,
+ "parts": {
+  "MET_KitShop_SouvenirRack_A_Look2_Anchor": 8,
+  "MET_KitShop_SouvenirRack_A_Look2_KnitBlue": 48,
+  "MET_KitShop_SouvenirRack_A_Look2_KnitGreen": 48,
+  "MET_KitShop_SouvenirRack_A_Look2_KnitRed": 48,
+  "MET_KitShop_SouvenirRack_A_Look2_KnitYellow": 48,
+  "MET_KitShop_SouvenirRack_A_Look2_Plush": 392,
+  "MET_KitShop_SouvenirRack_A_Look2_PlushCream": 472,
+  "MET_KitShop_SouvenirRack_A_Look2_Timber": 92,
+  "MET_KitShop_SouvenirRack_A_Look2_WoodLight": 116
+ },
+ "size_studio": [
+  4.72,
+  4.31,
+  2.02
+ ],
+ "markers": {},
+ "colliders": [
+  "Rack"
+ ],
+ "date": "2026-12-09"
+}

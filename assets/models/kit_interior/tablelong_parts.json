@@ -1,0 +1,29 @@
+{
+ "name": "MET_KitIn_TableLong",
+ "triangles": 356,
+ "parts": {
+  "MET_KitIn_TableLong_Anchor": 8,
+  "MET_KitIn_TableLong_Brass": 84,
+  "MET_KitIn_TableLong_Cream": 60,
+  "MET_KitIn_TableLong_FabricCream": 12,
+  "MET_KitIn_TableLong_Light": 24,
+  "MET_KitIn_TableLong_Timber": 124,
+  "MET_KitIn_TableLong_WoodDark": 44
+ },
+ "size_studio": [
+  10.0,
+  3.72,
+  3.5
+ ],
+ "markers": {
+  "Head": [
+   6.5,
+   0.0,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

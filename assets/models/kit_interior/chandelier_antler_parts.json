@@ -1,0 +1,31 @@
+{
+ "name": "MET_KitIn_Chandelier_Antler",
+ "triangles": 928,
+ "parts": {
+  "MET_KitIn_Chandelier_Antler_Anchor": 8,
+  "MET_KitIn_Chandelier_Antler_Bone": 440,
+  "MET_KitIn_Chandelier_Antler_Brass": 140,
+  "MET_KitIn_Chandelier_Antler_Cream": 100,
+  "MET_KitIn_Chandelier_Antler_Iron": 200,
+  "MET_KitIn_Chandelier_Antler_Light": 40
+ },
+ "size_studio": [
+  4.9,
+  4.37,
+  5.12
+ ],
+ "markers": {
+  "Mount": [
+   0.0,
+   4.37,
+   0.0
+  ],
+  "Light": [
+   0.0,
+   2.2,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

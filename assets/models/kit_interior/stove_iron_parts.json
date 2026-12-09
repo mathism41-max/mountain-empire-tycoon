@@ -1,0 +1,29 @@
+{
+ "name": "MET_KitIn_Stove_Iron",
+ "triangles": 508,
+ "parts": {
+  "MET_KitIn_Stove_Iron_Anchor": 8,
+  "MET_KitIn_Stove_Iron_Bark": 80,
+  "MET_KitIn_Stove_Iron_Brass": 12,
+  "MET_KitIn_Stove_Iron_Fire": 32,
+  "MET_KitIn_Stove_Iron_Glass": 12,
+  "MET_KitIn_Stove_Iron_Iron": 328,
+  "MET_KitIn_Stove_Iron_WoodDark": 36
+ },
+ "size_studio": [
+  4.85,
+  10.25,
+  2.44
+ ],
+ "markers": {
+  "Fire": [
+   0.0,
+   1.6,
+   -0.6
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}
