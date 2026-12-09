@@ -118,6 +118,7 @@ export type ActionName =
 	| "AdminNight"
 	| "AdminClose"
 	| "AdminParty"
+	| "AdminMission"
 	| "ToggleBuild"
 	| "Confirm"
 	| "Cancel"
@@ -761,6 +762,14 @@ local InputActions: InputActionsConfig = deepFreeze({
 					bindings = {
 						{ device = "Gamepad", key = "ButtonA" },
 						{ device = "KeyboardMouse", key = "Three" },
+					},
+				},
+				{
+					name = "AdminMission",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonL1" },
+						{ device = "KeyboardMouse", key = "Four" },
 					},
 				},
 				{

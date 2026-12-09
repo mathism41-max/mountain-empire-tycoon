@@ -49,7 +49,7 @@ local function ensureGui(): ScreenGui
 	local box = Instance.new("TextLabel")
 	box.AnchorPoint = Vector2.new(0, 0.5)
 	box.Position = UDim2.new(0, 24, 0.5, 0)
-	box.Size = UDim2.fromOffset(320, 200)
+	box.Size = UDim2.fromOffset(380, 240)
 	box.BackgroundColor3 = Color3.fromRGB(16, 24, 40)
 	box.BackgroundTransparency = 0.15
 	box.TextColor3 = Color3.fromRGB(240, 244, 250)
@@ -103,6 +103,11 @@ function AdminController.Start()
 	onPressed("AdminParty", function()
 		if open then
 			Net.FireServer(Network.Names.AdminCommand, "Party")
+		end
+	end)
+	onPressed("AdminMission", function()
+		if open then
+			Net.FireServer(Network.Names.AdminCommand, "Mission")
 		end
 	end)
 	onPressed("AdminNight", function()

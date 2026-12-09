@@ -17,6 +17,7 @@ local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
 local BoostService = require(script.Parent.BoostService)
 local DayCycleService = require(script.Parent.DayCycleService)
 local MovementService = require(script.Parent.MovementService)
+local StoryService = require(script.Parent.StoryService)
 
 local ADMIN_USER_IDS: { [number]: boolean } = {
 	[12118595570] = true, -- créateur du jeu
@@ -33,7 +34,7 @@ end
 
 local function validate(...: unknown): boolean
 	local command = ...
-	return select("#", ...) == 1 and (command == "Speed" or command == "Night" or command == "Party")
+	return select("#", ...) == 1 and (command == "Speed" or command == "Night" or command == "Party" or command == "Mission")
 end
 
 local function onCommand(player: Player, command: unknown)
@@ -46,6 +47,8 @@ local function onCommand(player: Player, command: unknown)
 	elseif command == "Party" then
 		-- Fête lancée tout de suite (sans réserve ni plafond quotidien : BoostService.StartPartyForAdmin).
 		print(`[Admin] {player.UserId} : Fête jusqu'à {tostring(BoostService.StartPartyForAdmin(player))}`)
+	elseif command == "Mission" then
+		print(`[Admin] {player.UserId} : mission validée {tostring(StoryService.CompleteOpenForAdmin(player))}`)
 	elseif command == "Night" then
 		local state = DayCycleService.SkipPhaseForAdmin()
 		print(`[Admin] {player.UserId} : passage à la phase {state.phase}`)

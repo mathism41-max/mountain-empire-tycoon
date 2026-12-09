@@ -418,6 +418,23 @@ function StoryService.CompleteForDebug(player: Player, missionId: unknown): (boo
 	return true, nil
 end
 
+-- 2026-12-08 (menu admin du créateur, AdminService seulement) : réussit la première mission ouverte (trouvaille versée).
+function StoryService.CompleteOpenForAdmin(player: Player): string?
+	local profile = PlayerDataService.GetProfile(player)
+	local session = sessions[player]
+	if profile == nil or session == nil then
+		return nil
+	end
+	for _, id in Story.Order do
+		if session.states[id] == "Open" and profile.Data.story.done[id] == nil then
+			complete(player, profile, session, id)
+			evaluate(player)
+			return id
+		end
+	end
+	return nil
+end
+
 -- MET_Debug "ResetProfile" (Studio, store _DEV ou en mémoire) : histoire vide, secondes ouvertes et fenêtre à zéro.
 function StoryService.ResetProfileForDebug(player: Player): boolean
 	local profile = PlayerDataService.GetProfile(player)
