@@ -469,7 +469,9 @@ local EconomyProgression: ProgressionConfig = {
 				AutoAfterSeconds = 30,
 				AutoDurationSeconds = 40,
 			},
-			TerraceService = { ServeAtOnce = 2, QueueWaitSeconds = 20, QueueSalesPerMinute = 12, BaseSharePoints = 30 },
+			-- BaseSharePoints : part de base de la buvette (comptoir 40 + poêle 5) ; la chance de commander dans une file
+			-- = 45 + pastilles Terrasse + arbre BarShare, bornée à 100 (ARBRE §2.3 bis, « même chance qu'à la buvette »).
+			TerraceService = { ServeAtOnce = 2, QueueWaitSeconds = 20, QueueSalesPerMinute = 12, BaseSharePoints = 45 },
 			NightSkiing = { NightArrivals = 0.20 },
 		},
 		Nodes = NODES,
