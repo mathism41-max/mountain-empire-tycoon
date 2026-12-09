@@ -386,6 +386,29 @@ local function artOf(view: PadView): PadArt?
 	return fresh
 end
 
+-- Revue QA éclairage du 2026-12-09 (M2, branchement du Lead) : la PointLight de la lanterne passe par le quota « Pads »
+-- de Controllers/VillageLifeController.PadLight (≤ 24 lumières par vallée, nuit seulement, néon seul en mode bas), qui la
+-- tient ensuite à jour. Contrôleur retrouvé à la demande (déjà chargé par Lifecycle ; il ne requiert pas PadGuide).
+-- Sans contrôleur : aucune lumière (le néon de la lanterne reste). Aspect de la plaque inchangé.
+local padLightController: any? = nil
+local function padLightAllowed(point: PointLight, lit: boolean): boolean
+	if padLightController == nil then
+		local client = script.Parent.Parent
+		local controllers = if client then client:FindFirstChild("Controllers") else nil
+		local module = if controllers then controllers:FindFirstChild("VillageLifeController") else nil
+		if module and module:IsA("ModuleScript") then
+			local ok, result = pcall(require, module)
+			padLightController = if ok then result else nil
+		end
+	end
+	local controller = padLightController
+	if controller == nil or typeof(controller.PadLight) ~= "function" then
+		return false
+	end
+	local ok, allowed = pcall(controller.PadLight, point, lit)
+	return ok and allowed == true
+end
+
 local function applyArt(view: PadView, state: string)
 	local art = artOf(view)
 	if art == nil or art.look == state then
@@ -430,7 +453,7 @@ local function applyArt(view: PadView, state: string)
 			art.pointLight = point
 		end
 		if point then
-			point.Enabled = look.lit
+			point.Enabled = padLightAllowed(point, look.lit)
 		end
 	end
 end

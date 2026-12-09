@@ -15,6 +15,9 @@
 --   (SignatureRules.CarriedStateExact : départ lu au chargement <= départ d'ici + 2 s) ; sinon la garde s'y applique aussi.
 --   QA m13 (décision du Studio Director) : quand la garde s'applique, dette de pire cas = taille du car
 --   (SignatureRules.ArrivalGuardDebt, joueur qui a la cloche), rendue à VisitorService par TickResult.arrivalDebt.
+--   m10 (revue QA du 2026-12-09) : la dette reste EN ATTENTE jusqu'à départ + CooldownSeconds et se pose dès que le
+--   joueur a la cloche dans cette fenêtre (SignatureRules.GuardDebtWindow / ResolveGuardDebt, contrôlé à chaque Tick) :
+--   « Rendre mes ❄ » avant de changer de serveur puis racheter la cloche ne l'efface plus. Une seule fois par session.
 -- - AUCUN argent ni XP (D11) : la cloche REGROUPE des arrivées (le car est repris sur les arrivées suivantes,
 --   VisitorRules.AddGroup « emprunté »), le levier donne +20 % de capacité aux remontées 60 s (Marcel : 40 s), la
 --   nocturne × 1,20 les arrivées la nuit. Tout passe par des skieurs qui paient.
@@ -87,6 +90,9 @@ type Session = {
 	arrivalChecked: boolean, -- QA M4 : garde d'arrivée examinée (profil chargé)
 	carriedLeftAt: number?, -- QA m12 : état repris de la mémoire de ce serveur, gardé au départ à cet instant
 	pendingDebt: number, -- QA m13 : dette de pire cas à rendre au prochain Tick (0 = rien)
+	-- m10 (revue QA du 2026-12-09) : dette de pire cas en attente de la cloche (posée dès que le joueur a EmileBus avant
+	-- `untilAt` = départ + CooldownSeconds ; une seule fois par session).
+	guardDebt: SignatureRules.GuardDebt?,
 }
 
 -- QA M1 : état d'un joueur parti, gardé en mémoire du SERVEUR (par UserId, jamais sauvegardé) jusqu'à `untilAt`.
@@ -117,7 +123,21 @@ local function newSession(): Session
 		arrivalChecked = false,
 		carriedLeftAt = nil,
 		pendingDebt = 0,
+		guardDebt = nil,
 	}
+end
+
+-- m10 : pose la dette de pire cas en attente si le joueur a (ou vient d'obtenir) la cloche dans la fenêtre.
+local function resolveGuardDebt(player: Player, session: Session, now: number)
+	local pending = session.guardDebt
+	if pending == nil then
+		return
+	end
+	local debt, rest = SignatureRules.ResolveGuardDebt(pending, ProgressService.HasRule(player, "EmileBus"), now)
+	session.guardDebt = rest
+	if debt > 0 then
+		session.pendingDebt = math.max(session.pendingDebt, debt)
+	end
 end
 
 -- QA M4 : arrivée SANS état gardé en mémoire de ce serveur (changement de serveur, « Jouer seul » / « Retour public ») :
@@ -149,9 +169,10 @@ local function applyArrivalGuard(player: Player, session: Session)
 	end
 	session.lever = lever
 	session.bell = bell
-	if ProgressService.HasRule(player, "EmileBus") then
-		session.pendingDebt = math.max(session.pendingDebt, SignatureRules.ArrivalGuardDebt(departedAt, now))
-	end
+	-- m10 : dette en attente jusqu'à départ + CooldownSeconds, posée dès que le joueur a la cloche (tout de suite s'il
+	-- l'a déjà ; sinon à chaque Tick : rachat après « Rendre mes ❄ » sur l'ancien serveur).
+	session.guardDebt = SignatureRules.GuardDebtWindow(departedAt, now)
+	resolveGuardDebt(player, session, now)
 end
 
 -- QA m5 : jamais de session pour un joueur déjà parti (Tick ou ProfileLoaded tardifs) : l'appelant vérifie
@@ -236,6 +257,7 @@ function SignatureService.Tick(player: Player, info: TickInfo): TickResult
 	local now = os.time()
 	purgeCarried(now)
 	local session = sessionOf(player)
+	resolveGuardDebt(player, session, now) -- m10 : cloche obtenue après l'arrivée, dans la fenêtre
 	-- QA m13 : dette de pire cas de la garde d'arrivée, rendue une seule fois (VisitorService la pose).
 	result.arrivalDebt = session.pendingDebt
 	session.pendingDebt = 0
@@ -320,6 +342,7 @@ function SignatureService.ResetForDebug(player: Player): boolean
 	session.lever = SignatureRules.NewLever()
 	session.bell = SignatureRules.NewBell()
 	session.overSince = nil
+	session.guardDebt = nil -- m10 : plus de dette en attente après une remise à zéro de debug
 	publish(player, session, os.time())
 	return true
 end

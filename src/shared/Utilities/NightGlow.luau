@@ -5,15 +5,24 @@
 -- Correctif du Play du 2026-12-09 : le registre était une table à clés FAIBLES. Sous Roblox, une Instance gardée
 -- seulement comme clé faible peut en être retirée par le ramasse-miettes (l'objet Lua qui la représente est libéré
 -- même si l'Instance existe toujours) : les vitres enregistrées de jour disparaissaient du registre et n'étaient
--- jamais repeintes la nuit (0 vitre en Neon). Le registre garde donc des références FORTES ; les pièces sorties du
--- monde sont retirées par Step (fonction `alive`).
+-- jamais repeintes la nuit (0 vitre en Neon). Le registre garde donc des références FORTES.
+--
+-- Revue QA du 2026-12-09 (M1, docs/reports/perf-eclairage-arbre-lot2-2026-12-09.md) : une pièce qui sort du streaming
+-- est reparentée à nil, PAS détruite, et la même Instance revient. Une pièce hors du monde (`alive` faux) n'est donc
+-- plus retirée : son entrée passe « en sommeil » (aspect d'origine remis une fois, plus aucune peinture) et se réveille
+-- à son retour avec son état logique (maison endormie comprise) et son aspect d'origine intacts. L'entrée n'est retirée
+-- que sur `Destroying` (connexion posée à l'inscription) ou par Forget. Une vitre peinte en néon ne peut donc jamais
+-- être reprise comme aspect « éteint » (l'aspect d'origine est celui du PREMIER appel, et la pièce repart éteinte).
 --
 -- API :
 --   NightGlow.new(): Registry
 --   NightGlow.Set(registry, part, on, spec, seed, lit): GlowState  -- enregistre / met à jour, peint tout de suite
 --   NightGlow.Step(registry, litOf, alive?): number                  -- repeint ce qui change ; renvoie le nombre
+--                                                                     (hors du monde : en sommeil, aspect d'origine)
+--   NightGlow.Forget(registry, part)                                 -- retire l'entrée (aspect d'origine remis)
 --   NightGlow.Has(registry, part): boolean
---   NightGlow.Counts(registry): { total: number, night: number, on: number }
+--   NightGlow.IsAsleep(registry, part): boolean                      -- entrée en sommeil (pièce hors du monde)
+--   NightGlow.Counts(registry): { total, night, on, asleep: number }
 --   NightGlow.IsStrong(registry): boolean                            -- vrai : aucune clé faible (garde-fou testé)
 
 local DayLightingRules = require(script.Parent.DayLightingRules)
@@ -39,6 +48,8 @@ export type Entry = {
 	dayMix: number,
 	seed: number,
 	shown: GlowState?,
+	asleep: boolean, -- M1 : pièce hors du monde (streaming) : plus aucune peinture jusqu'à son retour
+	destroying: RBXScriptConnection?, -- retrait de l'entrée à la destruction de la pièce
 }
 
 export type Registry = { entries: { [BasePart]: Entry } }
@@ -63,6 +74,20 @@ local function paint(part: BasePart, entry: Entry, state: GlowState)
 	end
 end
 
+function NightGlow.Forget(registry: Registry, part: BasePart)
+	local entry = registry.entries[part]
+	if entry == nil then
+		return
+	end
+	registry.entries[part] = nil
+	local connection = entry.destroying
+	entry.destroying = nil
+	if connection then
+		connection:Disconnect()
+	end
+	pcall(paint, part, entry, "Off") -- pièce détruite : sans effet ; sinon elle repart avec son aspect d'origine
+end
+
 function NightGlow.Set(
 	registry: Registry,
 	part: BasePart,
@@ -82,11 +107,23 @@ function NightGlow.Set(
 			dayMix = spec.dayMix,
 			seed = seed,
 			shown = nil,
+			asleep = false,
+			destroying = nil,
 		}
 		registry.entries[part] = created
 		entry = created
+		-- M1 : seule la destruction retire l'entrée (un aller-retour de streaming la garde, en sommeil).
+		local ok, connection = pcall(function(): RBXScriptConnection
+			return part.Destroying:Connect(function()
+				if registry.entries[part] == created then
+					NightGlow.Forget(registry, part)
+				end
+			end)
+		end)
+		created.destroying = if ok then connection else nil
 	end
 	local e = entry :: Entry
+	e.asleep = false -- Step la rendormira si la pièce est encore hors du monde
 	e.on = on
 	e.onColor = spec.onColor
 	if spec.onMaterial then
@@ -102,8 +139,14 @@ function NightGlow.Step(registry: Registry, litOf: (seed: number) -> boolean, al
 	local changed = 0
 	for part, entry in registry.entries do
 		if alive and not alive(part) then
-			registry.entries[part] = nil
+			-- M1 : hors du monde (streaming) : en sommeil, aspect d'origine remis une seule fois, entrée GARDÉE.
+			if not entry.asleep then
+				entry.asleep = true
+				pcall(paint, part, entry, "Off")
+				entry.shown = nil -- repeinte à son retour
+			end
 		else
+			entry.asleep = false
 			local state = DayLightingRules.GlowState(entry.on, litOf(entry.seed))
 			if state ~= entry.shown then
 				paint(part, entry, state)
@@ -118,10 +161,18 @@ function NightGlow.Has(registry: Registry, part: BasePart): boolean
 	return registry.entries[part] ~= nil
 end
 
-function NightGlow.Counts(registry: Registry): { total: number, night: number, on: number }
-	local total, night, on = 0, 0, 0
+function NightGlow.IsAsleep(registry: Registry, part: BasePart): boolean
+	local entry = registry.entries[part]
+	return entry ~= nil and entry.asleep
+end
+
+function NightGlow.Counts(registry: Registry): { total: number, night: number, on: number, asleep: number }
+	local total, night, on, asleep = 0, 0, 0, 0
 	for _, entry in registry.entries do
 		total += 1
+		if entry.asleep then
+			asleep += 1
+		end
 		if entry.on then
 			on += 1
 		end
@@ -129,7 +180,7 @@ function NightGlow.Counts(registry: Registry): { total: number, night: number, o
 			night += 1
 		end
 	end
-	return { total = total, night = night, on = on }
+	return { total = total, night = night, on = on, asleep = asleep }
 end
 
 function NightGlow.IsStrong(registry: Registry): boolean

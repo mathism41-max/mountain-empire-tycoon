@@ -245,6 +245,41 @@ function SignatureRules.ArrivalGuardDebt(departedAt: number?, now: number, confi
 	return if now - at < c.EmileBus.CooldownSeconds then c.EmileBus.Skiers else 0
 end
 
+-- Revue QA éclairage / arbre lot 2 du 2026-12-09 (m10) : la dette de pire cas ne dépend plus de la cloche possédée AU
+-- CHARGEMENT (contournable : « Rendre mes ❄ » sur l'ancien serveur, changement de serveur, rachat de la cloche). Elle
+-- reste EN ATTENTE jusqu'à `departedAt + CooldownSeconds` (`untilAt`) et se pose dès que le joueur a la cloche dans
+-- cette fenêtre (à l'arrivée ou plus tard), une seule fois. nil : aucune dette (garde non applicable).
+export type GuardDebt = { amount: number, untilAt: number }
+
+function SignatureRules.GuardDebtWindow(departedAt: number?, now: number, config: SignatureRulesConfig?): GuardDebt?
+	local amount = SignatureRules.ArrivalGuardDebt(departedAt, now, config)
+	if amount <= 0 then
+		return nil
+	end
+	local at = math.min(departedAt :: number, now)
+	return { amount = amount, untilAt = at + cfg(config).EmileBus.CooldownSeconds }
+end
+
+-- Dette à poser maintenant (0 sinon) et attente restante (nil : réglée ou expirée). `hasBell` : le joueur a la règle
+-- EmileBus à cet instant (lu par l'appelant, serveur). Expirée à `untilAt` (le car supposé sonné au départ est
+-- rechargé : plus rien à reprendre). Horloge invalide : rien ne change.
+function SignatureRules.ResolveGuardDebt(pending: GuardDebt?, hasBell: boolean, now: number): (number, GuardDebt?)
+	if pending == nil then
+		return 0, nil
+	end
+	if not validNow(now) then
+		return 0, pending
+	end
+	if now >= pending.untilAt then
+		return 0, nil
+	end
+	if hasBell then
+		local amount = pending.amount
+		return if amount == amount and amount > 0 then amount else 0, nil
+	end
+	return 0, pending
+end
+
 -- QA m12 : état gardé en mémoire de CE serveur (départ à `leftAt`) repris au retour. Il est EXACT si le joueur n'a joué
 -- nulle part entre-temps : le dernier instant de présence lu au chargement (`departedAt`, sauvegardé par le serveur
 -- quitté en dernier) ne dépasse pas `leftAt` de plus de 2 s (OfflineService s'arrête au départ). Sinon (« Jouer seul »

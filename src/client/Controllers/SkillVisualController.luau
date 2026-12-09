@@ -109,6 +109,7 @@ type Tracked = {
 	effects: { Effect },
 	distance: number, -- studs de la caméra (dernier contrôle)
 	flashOn: boolean?, -- dernier état du flash appliqué
+	connections: { RBXScriptConnection }, -- m8 (revue QA) : coupées par untrack / refreshNear
 }
 -- Figurant descendu d'un véhicule : `from` (Door_1 décalé), pas de côté `out` puis marche vers l'avant `fwd` (plats).
 type Skier = { model: Model, parts: { BasePart }, from: CFrame, out: Vector3, fwd: Vector3, born: number }
@@ -116,6 +117,7 @@ type Skier = { model: Model, parts: { BasePart }, from: CFrame, out: Vector3, fw
 local SkillVisualController = {}
 
 local tracked: { [Model]: Tracked } = {}
+local calmCached = false -- m9 (revue QA) : « Mouvements réduits » relu une fois par seconde (refreshNear), pas par image
 local skiers: { Skier } = {}
 local folder: Folder? = nil
 local rayParams = RaycastParams.new()
@@ -215,6 +217,7 @@ local function track(model: Instance)
 		effects = {},
 		distance = math.huge,
 		flashOn = nil,
+		connections = {},
 	}
 	local restAt = item.rest.Position
 	item.phase = (restAt.X * 0.37 + restAt.Z * 0.61) % 11
@@ -228,17 +231,24 @@ local function track(model: Instance)
 	tracked[model] = item
 	scan(item)
 	applyLit(item)
-	model:GetAttributeChangedSignal(SATTR.Lit):Connect(function()
-		applyLit(item)
-	end)
-	model.DescendantAdded:Connect(function()
-		task.defer(function()
-			if tracked[model] == item then
-				scan(item)
-				applyLit(item)
-			end
+	-- m8 (revue QA) : connexions gardées et coupées au retrait (un aller-retour de streaming ne les cumule plus).
+	table.insert(
+		item.connections,
+		model:GetAttributeChangedSignal(SATTR.Lit):Connect(function()
+			applyLit(item)
 		end)
-	end)
+	)
+	table.insert(
+		item.connections,
+		model.DescendantAdded:Connect(function()
+			task.defer(function()
+				if tracked[model] == item then
+					scan(item)
+					applyLit(item)
+				end
+			end)
+		end)
+	)
 end
 
 local function dropEffects(item: Tracked)
@@ -251,12 +261,21 @@ local function dropEffects(item: Tracked)
 	table.clear(item.effects)
 end
 
+-- m8 : objet retiré (tag retiré, ou modèle sorti du monde) : connexions coupées et effets détruits.
+local function release(item: Tracked)
+	for _, connection in item.connections do
+		connection:Disconnect()
+	end
+	table.clear(item.connections)
+	dropEffects(item)
+end
+
 local function untrack(model: Instance)
 	if model:IsA("Model") then
 		local item = tracked[model]
 		tracked[model] = nil
 		if item then
-			dropEffects(item)
+			release(item)
 		end
 	end
 end
@@ -471,16 +490,16 @@ local function newNotes(holder: Attachment): { TextLabel }
 	return labels
 end
 
--- Allume ou éteint un repère d'effet ; créé à la première demande (Attachment locale aux axes du monde).
-local function setEffect(effect: Effect, on: boolean)
+-- Allume ou éteint un repère d'effet ; créé à la première demande (Attachment locale aux axes du monde). Renvoie
+-- l'état réel : m7 (revue QA), un repère sans BasePart porteuse reste éteint et ne prend pas de place du budget.
+local function setEffect(effect: Effect, on: boolean): boolean
 	if effect.on == on then
-		return
+		return on
 	end
-	effect.on = on
 	if on and effect.holder == nil then
 		local parent = effect.marker.Parent
 		if parent == nil or not parent:IsA("BasePart") then
-			return
+			return false -- sans support : jamais marqué allumé
 		end
 		local holder = Instance.new("Attachment")
 		holder.Name = "MET_Effect"
@@ -495,6 +514,7 @@ local function setEffect(effect: Effect, on: boolean)
 			effect.emitter = emitter
 		end
 	end
+	effect.on = on
 	local emitter = effect.emitter
 	if emitter then
 		emitter.Enabled = on
@@ -502,6 +522,7 @@ local function setEffect(effect: Effect, on: boolean)
 	for _, label in effect.notes or {} do
 		label.TextTransparency = 1
 	end
+	return on
 end
 
 -- Notes qui montent et s'effacent (chaque note décalée d'une demi-période).
@@ -532,10 +553,10 @@ local function refreshEffects(calm: boolean)
 	for _, item in candidates do
 		for _, effect in item.effects do
 			local wanted = item.distance <= EFFECT_STUDS and left > 0 and not (calm and effect.kind == "Notes")
-			if wanted then
+			-- m7 : seule une place réellement allumée est décomptée (repère sans support : la place reste libre).
+			if setEffect(effect, wanted) then
 				left -= 1
 			end
-			setEffect(effect, wanted)
 		end
 	end
 end
@@ -716,7 +737,7 @@ local function refreshNear()
 	for model, item in tracked do
 		if model.Parent == nil then
 			tracked[model] = nil
-			dropEffects(item)
+			release(item)
 		else
 			-- Véhicules : distance à la voie aussi (ils roulent loin de leur place).
 			local reach = if item.motion == "Vehicle" then CULL_STUDS + 300 else CULL_STUDS
@@ -724,12 +745,13 @@ local function refreshNear()
 			item.near = item.distance <= reach
 		end
 	end
-	refreshEffects(reducedMotion())
+	calmCached = reducedMotion()
+	refreshEffects(calmCached)
 end
 
 local function step(dt: number)
 	local t = now()
-	local calm = reducedMotion()
+	local calm = calmCached -- m9 : lu 1 fois / s (refreshNear)
 	for _, item in tracked do
 		local motion = item.motion
 		if motion == "Vehicle" then

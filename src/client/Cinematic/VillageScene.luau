@@ -133,7 +133,10 @@ local function partsOf(root: Instance): { BasePart }
 end
 
 -- Masque localement ; rendre remet le modificateur d'AVANT (volets fermés cachés par VillageLifeController, etc.).
-local savedModifier: { [BasePart]: number } = setmetatable({}, { __mode = "k" }) :: any
+-- m3 (revue QA éclairage du 2026-12-09) : référence FORTE (une clé faible pouvait disparaître pendant qu'une pièce est
+-- masquée : pièce jamais rendue). Purge explicite : rendre vide l'entrée ; au début de chaque scène, les pièces sorties
+-- du jeu (détruites, ou hors du monde) sont rendues et oubliées (purgeSaved).
+local savedModifier: { [BasePart]: number } = {}
 local pendingGuis: { SurfaceGui } = {} -- enseignes coupées par la scène en cours (A3 : rendues si Build échoue)
 
 local function setHidden(parts: { BasePart }, hidden: boolean)
@@ -150,10 +153,20 @@ local function setHidden(parts: { BasePart }, hidden: boolean)
 			local before = savedModifier[part]
 			if before ~= nil then
 				savedModifier[part] = nil
-				if part.Parent then
-					part.LocalTransparencyModifier = before
-				end
+				-- m3 : rendue même hors du monde (streaming : la même pièce revient, jamais invisible).
+				part.LocalTransparencyModifier = before
 			end
+		end
+	end
+end
+
+-- m3 : pièces masquées par une scène précédente et sorties du jeu entre-temps : rendues (sans effet si détruites) et
+-- oubliées. Appelée au début de chaque scène (une seule scène à la fois).
+local function purgeSaved()
+	for part, before in savedModifier do
+		if not part:IsDescendantOf(game) then
+			savedModifier[part] = nil
+			part.LocalTransparencyModifier = before
 		end
 	end
 end
@@ -687,6 +700,7 @@ function VillageScene.Build(ctx: SceneContext): Scene
 	end
 	-- A3 (revue QA) : une erreur en cours de construction défait ce qui a déjà été masqué (plaques, dernier bâtiment,
 	-- enseignes, vrai train) avant d'être relancée ; le contrôleur joue alors la version désactivée.
+	purgeSaved()
 	table.clear(pendingGuis)
 	local ok, result = pcall(if isOpen(ctx) then buildOpen else buildComplete, ctx)
 	if ok then

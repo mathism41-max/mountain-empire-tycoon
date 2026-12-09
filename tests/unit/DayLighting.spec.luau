@@ -333,13 +333,16 @@ return function(test: TestKit.TestFn)
 		-- Maison endormie (état logique éteint) : jamais en néon, aspect d'origine.
 		NightGlow.Set(registry, parts[1], false, specOf(), seeds[1], true)
 		Equal(parts[1].Material, Enum.Material.Glass, "éteinte logiquement")
-		-- Pièce sortie du monde : retirée du registre.
+		-- Pièce sortie du monde (streaming) : gardée EN SOMMEIL avec son aspect d'origine (revue QA M1 du 2026-12-09 ;
+		-- aller-retour complet dans LightingQa.spec).
 		NightGlow.Step(registry, function(): boolean
 			return true
 		end, function(part: BasePart): boolean
 			return part ~= parts[2]
 		end)
-		True(not NightGlow.Has(registry, parts[2]), "pièce sortie retirée")
+		True(NightGlow.Has(registry, parts[2]), "pièce sortie gardée (en sommeil)")
+		True(NightGlow.IsAsleep(registry, parts[2]), "pièce sortie en sommeil")
+		Equal(parts[2].Material, Enum.Material.Glass, "pièce sortie : aspect d'origine")
 		True(NightGlow.Has(registry, parts[3]), "les autres restent")
 		for _, part in parts do
 			part:Destroy()
