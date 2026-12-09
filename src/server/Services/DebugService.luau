@@ -313,6 +313,8 @@ local WornV7Service = require(script.Parent.WornV7Service)
 local ChairRideService = require(script.Parent.ChairRideService)
 local CompanionService = require(script.Parent.CompanionService)
 local RaceService = require(script.Parent.RaceService)
+local RegionPolicyService = require(script.Parent.RegionPolicyService)
+local TelemetryService = require(script.Parent.TelemetryService)
 local LookRules = require(ReplicatedStorage.Shared.Utilities.LookRules)
 local EconomyRenown = require(ReplicatedStorage.Shared.Config.EconomyRenown)
 local RenownRules = require(ReplicatedStorage.Shared.Utilities.RenownRules)
@@ -3242,6 +3244,9 @@ EveningService.Register(COMMANDS, resolvePlayer, noPlayer)
 -- Coffres v7, suite : visiteurs touchés (VisitorHits), auras et impacts portés (Aura, Impact).
 VisitorHitService.Register(COMMANDS, resolvePlayer, noPlayer)
 WornV7Service.Register(COMMANDS, resolvePlayer, noPlayer)
+-- DEC-107 G et E : journal des événements d'analyse (Analytics…) et PolicyService des coffres payants (Policy…).
+TelemetryService.Register(COMMANDS, resolvePlayer, noPlayer)
+RegionPolicyService.Register(COMMANDS, resolvePlayer, noPlayer)
 do
 	local help = COMMANDS.Help
 	COMMANDS.Help = function(...: unknown): Reply
@@ -3269,6 +3274,12 @@ do
 				table.insert(reply.commands, line)
 			end
 			for _, line in WornV7Service.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in TelemetryService.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in RegionPolicyService.Help do
 				table.insert(reply.commands, line)
 			end
 		end

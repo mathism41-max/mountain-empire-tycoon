@@ -279,6 +279,16 @@ local PlayerAttributes = table.freeze({
 	PotionCharges = "PotionCharges", -- string : « <chocolat>|<thermos>|<affiche> » charges restantes
 	AuroraNext = "AuroraNext", -- number : os.time() du retour de la charge d'aurore (0 = prête ; propriétaire seulement)
 	RadioOwned = "RadioOwned", -- boolean : radio possédée (clients +10 %)
+	-- DEC-107 C : number : os.time() serveur du DON de la radio par la progression (palier EconomyShop.Radio.GrantTier),
+	-- posé UNE fois, pendant la session du don (absent sinon). Le client peut fêter le don (« La radio de la station est
+	-- à toi : les clients paient +10 % ») ; affichage seulement.
+	RadioGiftAt = "RadioGiftAt",
+	-- DEC-107 E (Services/RegionPolicyService) : boolean : true = coffres PAYANTS interdits pour ce joueur
+	-- (PolicyService ArePaidRandomItemsRestricted, ou réponse inconnue / en échec : prudence). Posé dès l'arrivée (true
+	-- tant que la réponse n'est pas arrivée). Le client grise l'achat de coffre en € (« Indisponible dans ta région ») ;
+	-- le serveur refuse de toute façon (ActionResult error = "RegionRestricted"). Les coffres GAGNÉS (cadeau du jour,
+	-- quêtes, récompenses) restent ouvrables.
+	PaidRandomRestricted = "PaidRandomRestricted",
 	SpendFactor = "SpendFactor", -- number : facteur de la recette « Customer » (radio × affiche × soir), affichage
 	PurpleSeen = "PurpleSeen", -- number : soirs violets vus (souvenir d'album à Config/Evenings.PurpleSeenGoal)
 	-- Coffres v7, objets portés (Services/WornV7Service ; lecture : Controllers/WornFxController). string : id du

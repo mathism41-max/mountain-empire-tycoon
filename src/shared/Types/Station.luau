@@ -144,6 +144,7 @@ export type ActionError =
 	| "Busy"
 	| "Daytime" -- dameuse : elle ne sort que la nuit (GroomerRules.CanStartIn, 2026-12-08)
 	| "Unavailable"
+	| "RegionRestricted" -- DEC-107 E : achat de coffre en € refusé (PolicyService, Services/RegionPolicyService)
 	-- Refonte (Types/Refonte, B2) :
 	| "Phase" -- action d'une autre phase (bouton au sol après le carnet d'Émile, arbre pendant le Réveil)
 	| "Owned" -- déjà acheté (bouton, embauche, compétence)
