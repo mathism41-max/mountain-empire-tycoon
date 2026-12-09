@@ -12,6 +12,10 @@ local HeritageLiftRules = require(Shared.Utilities.HeritageLiftRules)
 local LiftRules = require(Shared.Utilities.LiftRules)
 local PadPlaces = require(Shared.Utilities.PadPlaces)
 local PadRules = require(Shared.Utilities.PadRules)
+local SkillVisualRules = require(Shared.Utilities.SkillVisualRules)
+local SkillVisuals = require(Shared.Config.SkillVisuals)
+local StationModels = require(Shared.Config.StationModels)
+local StationModelsTypes = require(Shared.Types.StationModels)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
 local TestKit = require(script.Parent.TestKit)
@@ -49,6 +53,17 @@ end
 local function overlaps(a: Box, b: Box): boolean
 	return BuildGeometry.RectsOverlap(a.center, a.size, a.yaw, b.center, b.size, b.yaw)
 end
+
+-- Décor restauré sur la ligne du gabarit (poulie, cabane, lanternes, pylônes), en studs.
+local function templateBoxes(): { Box }
+	local bottom, top = templateLine()
+	local frame = HeritageLiftRules.FrameOf(bottom, top)
+	local pylons = LiftRules.PylonPositions(bottom, top, World.StudsToMeters(frame.length))
+	return HeritageLiftRules.Boxes(frame, pylons)
+end
+
+-- Maison de quartier : emprise de 24 × 24 studs (tools/blender/check_station_plans.py, HOUSE_STUDS).
+local HOUSE_STUDS = 24
 
 return function(test: TestKit.TestFn)
 	test("HeritageLift : restauré après la réparation jouée (TBar6 + boulon)", function()
@@ -234,4 +249,106 @@ return function(test: TestKit.TestFn)
 			end
 		end
 	end)
+
+	-- QA M2 (2026-12-09) : le chevauchement vu en Play (cabane sur REM_09 et REM_06, corrigé par cd78fd9) n'était
+	-- couvert par aucun test. Objets de l'arbre posés comme SkillVisualService (SkillVisualRules.Places, même contexte
+	-- que le téléski du gabarit + tracé conseillé) : "LiftBottom" (décors REM_* au pied de CHAQUE remontée), "Fixed",
+	-- "SlopeAt", "SlopeLine". "LiftRoof" (gyrophare sur le toit de la gare) n'a pas d'emprise au sol : écarté.
+	test(
+		"HeritageLift : aucun chevauchement avec les objets de l'arbre (décors REM_* au pied du téléski)",
+		function()
+			local bottom, top = templateLine()
+			local boxes = templateBoxes()
+			local context: SkillVisualRules.Context = {
+				lifts = { { bottom = bottom / S, top = top / S, kind = "TBar" } },
+				slopes = { { points = ValleyTemplate.GuideSlope } },
+				guide = ValleyTemplate.GuideSlope,
+			}
+			local budget = { n = SkillVisuals.Limits.SlopeLineMax }
+			local checked, rem = 0, 0
+			for skillId, list in SkillVisuals.Visuals do
+				for number, visual in list do
+					if visual.anchor ~= "LiftRoof" then
+						local size = SkillVisualRules.Footprint(visual) * S
+						for index, place in SkillVisualRules.Places(visual, context, budget) do
+							checked += 1
+							if visual.anchor == "LiftBottom" then
+								rem += 1
+							end
+							local key = SkillVisualRules.Key(skillId, number, index)
+							for _, box in boxes do
+								True(
+									not BuildGeometry.RectsOverlap(
+										box.center,
+										box.size,
+										box.yaw,
+										place.at * S,
+										size,
+										place.yaw
+									),
+									`{box.name} / {key} ({visual.model})`
+								)
+							end
+						end
+					end
+				end
+			end
+			True(rem >= 15, `décors au pied du téléski contrôlés ({rem})`)
+			True(checked > rem, `objets de l'arbre contrôlés ({checked})`)
+			-- La cabane reste du côté gauche de la ligne, à l'opposé des lanternes (cd78fd9 : le côté droit est pris par les
+			-- décors REM_06, REM_09, REM_03 au pied de chaque remontée).
+			True(HeritageLiftRules.CabinOffset.X < 0 and LAMPS.side > 0, "cabane à gauche, lanternes à droite")
+		end
+	)
+
+	-- QA M2 : les 10 plans de station (Config/StationModels) posent décors et maisons de quartier à des places fixes de
+	-- la vallée ; aucun ne doit tomber sur le téléski restauré du gabarit.
+	test(
+		"HeritageLift : aucun chevauchement avec les emplacements des 10 plans de station (décors, maisons)",
+		function()
+			local boxes = templateBoxes()
+			local spm = StationModelsTypes.StudsPerMeter
+			local slots, houses = 0, 0
+			for _, spec in StationModels.List do
+				for _, slot in spec.slots do
+					-- Guirlande : tendue en l'air entre deux porteurs (aucune emprise au sol, comme StationModels.spec).
+					if slot.type ~= "Garland" then
+						slots += 1
+						local fp = StationModelsTypes.Footprints[slot.type]
+						local center = Vector2.new(slot.x, slot.z) * spm
+						local size = Vector2.new(fp.w, fp.d)
+						local yaw = BuildGeometry.YawOf(slot.rot)
+						for _, box in boxes do
+							True(
+								not BuildGeometry.RectsOverlap(box.center, box.size, box.yaw, center, size, yaw),
+								`{spec.id} : {box.name} / {slot.id}`
+							)
+						end
+					end
+				end
+				for _, quarter in spec.quarters do
+					for _, house in quarter.houses do
+						houses += 1
+						local center = Vector2.new(house.x, house.z) * spm
+						local size = Vector2.new(HOUSE_STUDS, HOUSE_STUDS)
+						for _, box in boxes do
+							True(
+								not BuildGeometry.RectsOverlap(
+									box.center,
+									box.size,
+									box.yaw,
+									center,
+									size,
+									BuildGeometry.YawOf(house.rot)
+								),
+								`{spec.id} : {box.name} / maison {house.id}`
+							)
+						end
+					end
+				end
+			end
+			True(slots > 1000, `emplacements contrôlés ({slots})`)
+			Equal(houses, 10 * 5 * 8, "maisons des quartiers contrôlées")
+		end
+	)
 end
