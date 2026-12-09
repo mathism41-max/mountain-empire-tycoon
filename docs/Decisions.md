@@ -913,3 +913,12 @@ Le créateur garde 8 objets. Aucun ne sert en course.
   - le mécanicien est un avatar R15 animé ;
   - particules et sons ;
   - le tableau passe du rouge au vert, puis les visiteurs applaudissent.
+
+## DEC-105 — Soirs orangés et soirs violets (créateur, 2026-12-09 17:24 UTC)
+- **Planche 175, transition jour-nuit.** Le matin, l'après-midi et la nuit sont validés. Le soir de la planche est trop rose.
+- **Chaque soir est un vrai soir orangé**, avec des bonus.
+- **Un soir violet, plus rare**, de temps en temps, avec d'autres bonus. Son ciel rose-violet ressemble à celui des planches 124 à 132.
+- **Transitions entre les moments de la journée** : très fondues, au point de ne pas se remarquer.
+- **À faire.**
+  - L'économie propose les bonus des deux soirs et la fréquence du soir violet, à faire valider par le créateur. DEC-101 permet maintenant des bonus d'argent.
+  - Le Lead règle l'éclairage dans le code jour/nuit existant, en accord avec les filtres d'image de DEC-104.
