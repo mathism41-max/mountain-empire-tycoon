@@ -22,6 +22,9 @@ ALLOWED = {
         # V1 (security-v1-2026-12-08) : result.cents = table de decompte du hors ligne, pas le solde
         "server/Services/OfflineService.luau",
         "shared/Utilities/OfflineRules.luau",
+        # Courbe B (QA, 2026-12-09) : RenownRules.Restore est PUR, ecrit out.cents / stats.* dans une COPIE
+        # (table.clone de l'enregistrement) ; seul appelant : MET_Debug "RenownDryRun" (lecture seule, _DEV).
+        "shared/Utilities/RenownRules.luau",
     ],
     # Station : station, nextId, listes buildings/slopes/lifts, champs paid/gifted/level des objets.
     "station": [
@@ -34,6 +37,10 @@ ALLOWED = {
         "server/Services/LiftService.luau",
         "shared/Utilities/StationLedger.luau",  # InsertThenPay / RemoveThenRefund (E3-01, E3-02)
         "client/Controllers/BuildController.luau",  # copie locale pour l'apercu, aucun effet serveur
+        # Faux positifs releves par le QA le 2026-12-09 : listes LOCALES nommees slopes / lifts, jamais le profil.
+        "client/UI/UpgradePanel.luau",  # fiche de la dameuse : pistes lues dans les attributs du monde
+        "server/Services/SkillVisualService.luau",  # contexte d'affichage (LiftService.Describe, GetValidSlopes)
+        "shared/Utilities/RenownRules.luau",  # Restore : out.station = MapStationPaid(...) sur une copie
         # A decommenter seulement quand le service ecrit reellement la station :
         # "server/Services/StationService.luau",
     ],
