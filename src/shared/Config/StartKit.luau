@@ -39,6 +39,16 @@ return table.freeze({
 	Steps = table.freeze({ from = "WelcomeSign", x = 15, z = 18, yaw = 0 }) :: Place,
 	-- Bâche tombée : décalage depuis le pied du panneau de départ (repère du panneau), côté aval.
 	TarpFallenOffset = Vector3.new(1.6, 0, 2.2),
+	-- Bâche qui glisse (StartKitController.playTarp) : attente puis glissade (s), comptées depuis l'achat vu.
+	TarpHoldSeconds = 0.9,
+	TarpSlideSeconds = 0.6,
+	-- Coup d'œil caméra au haut de la piste à l'achat d'OpenSlope (décision du Studio Director, 2026-12-10 : le panneau
+	-- reste en haut, pas de panneau au pied). Minutage : StartKitRules.GlanceTimeline (tests/unit/StartKit.spec).
+	-- Caméra : à GlanceDistance studs du panneau côté aval, GlanceHeight au-dessus, visée GlanceAim au-dessus du pied.
+	GlanceDistance = 18,
+	GlanceHeight = 7,
+	GlanceAim = 3.5,
+	GlanceWindowSeconds = 4, -- coup d'œil seulement si le panneau est là dans ce délai après l'achat (sinon : rien)
 	-- Secrets à moins de 60 studs du départ (§5).
 	Snowman = table.freeze({ from = "Spawn", x = -34, z = 16, yaw = 160 }) :: Place,
 	CalendarHeight = 4, -- studs au-dessus du sol, sur le flanc du guichet
@@ -60,6 +70,7 @@ return table.freeze({
 		SecretSnowman = "Il est tout frais…",
 		SecretCalendar = "Ce soir.",
 		SecretCarving = "Gravé au couteau. Vers le haut.",
+		TarpGlance = "La piste se réveille !", -- coup d'œil au haut de la piste (OpenSlope)
 	}),
 	CalendarNote = "Ce soir.",
 	PromptText = "Inspecter",

@@ -19,6 +19,7 @@
 --   StartKitRules.LetterTimes(text) ; BulbTimes(count)      -- instants du réveil de l'enseigne
 --   StartKitRules.FlightSeconds(distance, reduced): number
 --   StartKitRules.NearestIndex(points, target): number?      -- point le plus proche (bâche : panneau près de la plaque)
+--   StartKitRules.GlanceTimeline(reduced): Glance            -- coup d'œil caméra sur la bâche (≈ 2,5 s)
 --   StartKitRules.PivotNeedsFix(pivot, center, size): boolean -- pivot d'un modèle loin de ses pièces (WorldPivot non posé)
 
 local EconomyProgression = require(script.Parent.Parent.Config.EconomyProgression)
@@ -217,6 +218,57 @@ function StartKitRules.NearestIndex(points: { Vector3 }, target: Vector3): numbe
 		end
 	end
 	return best
+end
+
+-- Coup d'œil caméra au haut de la piste à l'achat d'OpenSlope (décision du Studio Director, 2026-12-10), compté depuis
+-- l'achat vu (même instant que le départ de la bâche) :
+-- - normal : aller en fondu de caméra `goIn` s, tenue jusqu'à `backAt`, retour `back` s ; la glissade de la bâche
+--   (TarpHoldSeconds .. + TarpSlideSeconds) tombe dans la tenue, avec `afterFall` s pour voir la bâche au sol ;
+-- - Réduire les mouvements : plan FIXE, coupes sous un fondu au noir de `fade` s (aller et retour), aucun mouvement.
+-- `total` ≈ 2,5 s. Passable à tout moment (Carré / E, toucher la ligne).
+export type Glance = {
+	reduced: boolean,
+	goIn: number, -- normal : durée de l'aller (caméra) ; réduit : 0 (coupe)
+	fade: number, -- réduit : fondu au noir avant chaque coupe ; normal : 0
+	arriveAt: number, -- caméra posée sur le panneau
+	backAt: number, -- début du retour
+	back: number, -- durée du retour (normal) ; réduit : 0 (coupe)
+	total: number,
+	afterFall: number, -- s de tenue après la chute de la bâche
+}
+
+StartKitRules.GlanceGoIn = 0.6
+StartKitRules.GlanceBack = 0.4
+StartKitRules.GlanceFade = 0.25
+StartKitRules.GlanceAfterFall = 0.6
+
+function StartKitRules.GlanceTimeline(reduced: boolean, tarpHold: number?, tarpSlide: number?): Glance
+	local fallAt = (tarpHold or 0.9) + (tarpSlide or 0.6)
+	if reduced then
+		local fade = StartKitRules.GlanceFade
+		local backAt = fallAt + StartKitRules.GlanceAfterFall
+		return {
+			reduced = true,
+			goIn = 0,
+			fade = fade,
+			arriveAt = fade,
+			backAt = backAt,
+			back = 0,
+			total = backAt + 2 * fade,
+			afterFall = StartKitRules.GlanceAfterFall,
+		}
+	end
+	local backAt = fallAt + StartKitRules.GlanceAfterFall
+	return {
+		reduced = false,
+		goIn = StartKitRules.GlanceGoIn,
+		fade = 0,
+		arriveAt = StartKitRules.GlanceGoIn,
+		backAt = backAt,
+		back = StartKitRules.GlanceBack,
+		total = backAt + StartKitRules.GlanceBack,
+		afterFall = StartKitRules.GlanceAfterFall,
+	}
 end
 
 -- Même Play : le chocard (GuideBird) avait son pivot à l'origine du monde (WorldPivot jamais posé sur l'oiseau). Vrai

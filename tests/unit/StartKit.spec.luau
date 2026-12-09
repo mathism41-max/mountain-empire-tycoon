@@ -214,4 +214,30 @@ return function(test: TestKit.TestFn)
 		Equal(StartKitRules.PivotNeedsFix(center - Vector3.new(0, 0.75, 0), center, size), false, "pied de l'oiseau")
 		Equal(StartKitRules.PivotNeedsFix(center, center, size), false, "centre")
 	end)
+
+	test("Coup d'œil sur la bâche (OpenSlope, 2026-12-10) : ≈ 2,5 s, la glissade tombe dans la tenue", function()
+		local fallAt = StartKit.TarpHoldSeconds + StartKit.TarpSlideSeconds
+		for _, reduced in { false, true } do
+			local plan = StartKitRules.GlanceTimeline(reduced, StartKit.TarpHoldSeconds, StartKit.TarpSlideSeconds)
+			local label = if reduced then "réduit" else "normal"
+			Equal(plan.reduced, reduced)
+			True(plan.total >= 2.2 and plan.total <= 2.8, `{label} : total {plan.total} s ≈ 2,5 s`)
+			True(plan.arriveAt <= StartKit.TarpHoldSeconds, `{label} : caméra posée avant que la bâche bouge`)
+			True(plan.backAt >= fallAt + 0.5, `{label} : bâche au sol vue au moins 0,5 s`)
+			Near(plan.backAt - fallAt, plan.afterFall, 1e-6)
+			True(plan.backAt <= plan.total, label)
+		end
+		local normal = StartKitRules.GlanceTimeline(false, StartKit.TarpHoldSeconds, StartKit.TarpSlideSeconds)
+		Near(normal.total, 2.5, 1e-6, "0,9 attente + 0,6 glissade + 0,6 tenue + 0,4 retour")
+		Equal(normal.fade, 0, "normal : aucun fondu au noir")
+		True(normal.goIn > 0 and normal.back > 0, "normal : aller et retour de caméra")
+		local reduced = StartKitRules.GlanceTimeline(true, StartKit.TarpHoldSeconds, StartKit.TarpSlideSeconds)
+		Equal(reduced.goIn, 0, "Réduire les mouvements : coupe, pas de déplacement")
+		Equal(reduced.back, 0)
+		True(reduced.fade > 0 and reduced.fade <= 0.3, "fondu au noir court")
+		local line = (StartKit.Lines :: { [string]: string }).TarpGlance
+		assert(line, "ligne du coup d'œil")
+		True(StartKitRules.LineAllowed(line), `« {line} »`)
+		True(StartKit.GlanceWindowSeconds > fallAt, "fenêtre de déclenchement")
+	end)
 end

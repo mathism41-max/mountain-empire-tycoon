@@ -109,6 +109,7 @@ type WakeKit = {
 	fallen: Model?,
 	tarpBusy: boolean,
 	tarpPending: boolean,
+	tarpPendingAt: number, -- os.clock() de l'achat vu (coup d'œil seulement s'il est récent)
 }
 
 type Find = {
@@ -160,6 +161,9 @@ local promptFor: Find? = nil
 local lineGui: ScreenGui? = nil
 local lineLabel: TextButton? = nil
 local closeup: { id: string, skip: boolean }? = nil
+-- Coup d'œil caméra sur la bâche (défini plus bas, après la ligne d'inspection) : appelé par playTarp.
+local tarpGlance: ((sign: Model) -> ())? = nil
+local glanceFade: Frame? = nil
 local lastPending = false
 local lastShine = 0
 local rayParams = RaycastParams.new()
@@ -730,8 +734,12 @@ local function placeFallen(kit: WakeKit, sign: Model): Model?
 	return model
 end
 
-local function playTarp(kit: WakeKit, sign: Model, own: boolean)
+local function playTarp(kit: WakeKit, sign: Model, own: boolean, glance: boolean?)
 	kit.tarpBusy = true
+	local startGlance = tarpGlance
+	if glance and startGlance then
+		startGlance(sign)
+	end
 	local tarp = cloneAsset(CFG.Assets.Tarp)
 	local pivot = sign:GetPivot()
 	if tarp then
@@ -740,15 +748,15 @@ local function playTarp(kit: WakeKit, sign: Model, own: boolean)
 		tarp.Parent = kit.folder
 	end
 	task.spawn(function()
-		task.wait(0.9) -- le panneau vient d'apparaître : la bâche tient un instant
+		task.wait(CFG.TarpHoldSeconds) -- le panneau vient d'apparaître : la bâche tient un instant
 		local knot = marker(tarp, "Knot")
 		puff(if knot then knot.WorldPosition else pivot.Position + Vector3.new(0, 4.5, 0), 8)
 		tone(own, "Remove", 0.6, 0.85)
 		pulse(own, "Small", 0.3, 60)
 		if tarp and not reducedMotion() then
 			local start = os.clock()
-			while os.clock() - start < 0.6 and tarp.Parent do
-				local a = (os.clock() - start) / 0.6
+			while os.clock() - start < CFG.TarpSlideSeconds and tarp.Parent do
+				local a = (os.clock() - start) / CFG.TarpSlideSeconds
 				tarp:PivotTo(pivot * CFrame.new(0.9 * a, -1.6 * a * a, 1.5 * a) * CFrame.Angles(0.9 * a, 0, 0.35 * a))
 				RunService.Heartbeat:Wait()
 			end
@@ -792,6 +800,7 @@ local function newWake(index: number, owner: Player): WakeKit
 		fallen = nil,
 		tarpBusy = false,
 		tarpPending = false,
+		tarpPendingAt = 0,
 	}
 end
 
@@ -837,6 +846,7 @@ local function updateWake(kit: WakeKit, valley: Valley)
 		end
 		if state.tarpFallen and not before.tarpFallen then
 			kit.tarpPending = true
+			kit.tarpPendingAt = os.clock()
 		end
 	end
 	-- Bâche : le panneau n'existe qu'une fois la piste ouverte ; elle tombe au passage observé, sinon déjà tombée.
@@ -847,7 +857,9 @@ local function updateWake(kit: WakeKit, valley: Valley)
 			if sign then
 				if kit.tarpPending then
 					kit.tarpPending = false
-					playTarp(kit, sign, own)
+					-- Coup d'œil : achat du joueur lui-même, vu à l'instant (panneau chargé dans le délai).
+					local glance = own and os.clock() - kit.tarpPendingAt <= CFG.GlanceWindowSeconds
+					playTarp(kit, sign, own, glance)
 				else
 					placeFallen(kit, sign)
 				end
@@ -1434,6 +1446,126 @@ function StartKitController._Inspect(item: Find)
 		if item.kind == "Key" then
 			pocketKey(item)
 			Feedback.PlayTone("Tick", 0.4, 1.3)
+		end
+		closeup = nil
+		InputController.SetContext("Inspect", false)
+	end)
+end
+
+-- Fondu au noir plein écran du coup d'œil en Réduire les mouvements (créé à la 1re demande).
+local function fadeFrame(): Frame?
+	local frame = glanceFade
+	if frame and frame.Parent then
+		return frame
+	end
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	if playerGui == nil then
+		return nil
+	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "MET_GlanceFade"
+	gui.DisplayOrder = 11 -- sous la ligne d'inspection (12) : le texte reste lisible
+	gui.IgnoreGuiInset = true
+	gui.ResetOnSpawn = false
+	local made = Instance.new("Frame")
+	made.Name = "Fade"
+	made.Size = UDim2.fromScale(1, 1)
+	made.BackgroundColor3 = Color3.new(0, 0, 0)
+	made.BackgroundTransparency = 1
+	made.BorderSizePixel = 0
+	made.Parent = gui
+	gui.Parent = playerGui
+	glanceFade = made
+	return made
+end
+
+local function fadeTo(transparency: number, seconds: number)
+	local frame = fadeFrame()
+	if frame == nil then
+		return
+	end
+	local tween = TweenService:Create(frame, TweenInfo.new(seconds), { BackgroundTransparency = transparency })
+	tween:Play()
+	tween.Completed:Wait()
+end
+
+-- Coup d'œil caméra au haut de la piste pendant que la bâche glisse (décision du Studio Director, 2026-12-10) : le
+-- même mécanisme que le gros plan d'inspection (créneau `closeup`, contexte Inspect : Carré / E ou toucher la ligne le
+-- passe), caméra seule (le personnage reste jouable), minutage StartKitRules.GlanceTimeline. Réduire les mouvements :
+-- plan fixe, coupes sous un fondu au noir. Rien pendant une cinématique, un autre gros plan ou un geste du boulon.
+tarpGlance = function(sign: Model)
+	local camera = Workspace.CurrentCamera
+	if
+		camera == nil
+		or closeup ~= nil
+		or CinematicController.IsPlaying()
+		or not CinematicController.IsArrivalDone()
+		or not HeritageBoltController.IsFree()
+	then
+		return
+	end
+	local pivot = sign:GetPivot()
+	local downhill = flat(-pivot.LookVector) -- le panneau regarde l'amont : la caméra se pose côté aval
+	downhill = if downhill.Magnitude > 1e-3 then downhill.Unit else Vector3.new(0, 0, 1)
+	local aim = pivot.Position + Vector3.new(0, CFG.GlanceAim, 0)
+	local from = pivot.Position + downhill * CFG.GlanceDistance + Vector3.new(0, CFG.GlanceHeight, 0)
+	local target = CFrame.lookAt(from, aim)
+	local reduced = reducedMotion()
+	local plan = StartKitRules.GlanceTimeline(reduced, CFG.TarpHoldSeconds, CFG.TarpSlideSeconds)
+	local current = { id = "TarpGlance", skip = false }
+	closeup = current
+	setPrompt(nil)
+	InputController.SetContext("Inspect", true)
+	local savedType = camera.CameraType
+	local savedFrame = camera.CFrame
+	task.spawn(function()
+		local t0 = os.clock()
+		local function waitUntil(at: number)
+			while os.clock() - t0 < at and not current.skip and not CinematicController.IsPlaying() do
+				RunService.Heartbeat:Wait()
+			end
+		end
+		if plan.reduced then
+			fadeTo(0, plan.fade)
+		end
+		camera.CameraType = Enum.CameraType.Scriptable
+		local goIn: Tween? = nil
+		if plan.reduced then
+			camera.CFrame = target
+			fadeTo(1, plan.fade)
+		else
+			goIn = TweenService:Create(
+				camera,
+				TweenInfo.new(plan.goIn, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
+				{ CFrame = target }
+			);
+			(goIn :: Tween):Play()
+		end
+		showLine((CFG.Lines :: { [string]: string }).TarpGlance)
+		waitUntil(plan.backAt)
+		if goIn then
+			goIn:Cancel() -- passé pendant l'aller : la caméra ne continue pas vers le panneau
+		end
+		showLine(nil)
+		if camera.CameraType == Enum.CameraType.Scriptable and not CinematicController.IsPlaying() then
+			if plan.reduced then
+				fadeTo(0, plan.fade)
+				camera.CFrame = savedFrame
+			elseif not current.skip then
+				local back = TweenService:Create(camera, TweenInfo.new(plan.back, Enum.EasingStyle.Sine), {
+					CFrame = savedFrame,
+				})
+				back:Play()
+				back.Completed:Wait()
+			end
+			camera.CameraType = if savedType == Enum.CameraType.Scriptable then Enum.CameraType.Custom else savedType
+			if plan.reduced then
+				fadeTo(1, plan.fade)
+			end
+		end
+		local frame = glanceFade
+		if frame then
+			frame.BackgroundTransparency = 1
 		end
 		closeup = nil
 		InputController.SetContext("Inspect", false)
