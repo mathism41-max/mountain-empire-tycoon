@@ -4,6 +4,11 @@
 -- de cuir, titre manuscrit, onglet actif en cuir au fil crème, ligne choisie en papier clair cerclée d'or d'encre, aides
 -- de touches en cuir ; palette CarnetTheme.FromNight (mêmes clés que l'ancienne charte) ; textes dans UI/Strings.
 --
+-- Menus v2 (DEC-113 mis à jour, 2026-12-09) : « panneau de la cabane du gardien » (B). Planches de bois, titre gravé,
+-- bouton Fermer vissé en haut à droite (glyphe selon l'entrée), onglets en bois (actif en émail), réglages et pied de
+-- page sur une feuille de papier épinglée ; Retour arrière ferme au clavier ; survol et pression du socle MenuKit sur
+-- les onglets et les boutons du pied (les lignes gardent leur propre sélection).
+--
 -- Règles :
 -- - Affichage et saisie seulement : chaque changement passe par SettingsController.Set(patch) (validation locale,
 --   envoi groupé au serveur, retours d'action déjà appliqués à UI/Feedback par le contrôleur). Aucun effet de jeu.
@@ -49,6 +54,7 @@ local Signal = require(Utilities:WaitForChild("Signal"))
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
+local MenuKit = require(script.Parent:WaitForChild("MenuKit"))
 local Onboarding = require(script.Parent:WaitForChild("Onboarding"))
 local SoloUi = require(script.Parent:WaitForChild("SoloUi"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
@@ -104,6 +110,8 @@ local VALUES = S.Values :: any
 local TOGGLES = S.Toggles :: any
 local C = CarnetTheme.FromNight -- carnet d'Émile (DEC-076) : mêmes clés que Theme.Colors, valeurs du carnet
 local K = CarnetTheme.Colors
+local B = CarnetTheme.Board
+local topClose: MenuKit.CloseButton? = nil
 local SIZES = Theme.TextSizes
 local Enums = SettingsRules.Enums
 
@@ -896,6 +904,9 @@ local function refreshBadges()
 	for _, label in gamepadHints do
 		label.Visible = gamepad
 	end
+	if topClose then
+		topClose.set(device)
+	end
 	local hint = hintText
 	if hint then
 		hint.Visible = not gamepad
@@ -1312,9 +1323,10 @@ end
 local function refreshTabs()
 	for index, button in tabButtons do
 		local active = index == currentTab
-		button.TextColor3 = if active then K.Stitch else K.Ink
+		-- Bois (B) : onglet actif en émail à l'encre, les autres en bois foncé au fil crème.
+		button.TextColor3 = if active then K.Ink else K.Stitch
 		button.FontFace = CarnetTheme.Fonts.Hand
-		button.BackgroundColor3 = if active then K.Leather else K.PaperLight
+		button.BackgroundColor3 = if active then B.Enamel else B.TabWood
 		button.BackgroundTransparency = 0
 		local underline = button:FindFirstChild("Underline") :: Frame?
 		if underline then
@@ -1507,7 +1519,7 @@ local function startRepeat(widget: RowWidget, delta: number, key: Enum.KeyCode)
 	end)
 end
 
-local function onInputBegan(input: InputObject)
+local function onInputBegan(input: InputObject, processed: boolean?)
 	if not isOpen then
 		return
 	end
@@ -1518,6 +1530,8 @@ local function onInputBegan(input: InputObject)
 		switchTab(currentTab - 1)
 	elseif key == Enum.KeyCode.ButtonB then
 		SettingsScreen.Close()
+	elseif key == Enum.KeyCode.Backspace and not processed then
+		SettingsScreen.Close() -- clavier : Échap est réservé par Roblox (MENUS_V2 §5.4)
 	elseif key == Enum.KeyCode.ButtonX then
 		requestReset()
 	elseif key == Enum.KeyCode.DPadLeft or key == Enum.KeyCode.DPadRight then
@@ -1624,7 +1638,36 @@ local function build(playerGui: PlayerGui)
 	panel = box
 	corner(box, 16)
 	make("UIStroke", { Color = C.Frost, Thickness = 1, Transparency = 0.6 }, box)
-	CarnetKit.DressPanel(box, K.Leather, 4) -- papier opaque bordé de cuir (le contour existant est recoloré)
+	CarnetKit.DressPanel(box, B.PlankGap, 3) -- contour existant recoloré (joint sombre)
+	local shade = box:FindFirstChild("PaperShade")
+	if shade then
+		shade:Destroy() -- le dégradé du papier assombrirait le bois
+	end
+	-- Planches sous tout le reste (le cadre a une UIPadding de 20 / 14 : les planches la compensent).
+	local planks = MenuKit.Planks(box, {
+		Position = UDim2.fromOffset(-13, -7),
+		Size = UDim2.new(1, 26, 1, 14),
+	}, 0)
+	-- Feuille de papier épinglée sous la liste et le pied de page (encre foncée lisible, comme avant).
+	local sheetTop = 7 + HEADER_H + GAP + TABS_H + GAP - 6
+	local sheet = make("Frame", {
+		Name = "Sheet",
+		Position = UDim2.fromOffset(13, sheetTop),
+		Size = UDim2.new(1, -26, 1, -(sheetTop + 7)),
+		BackgroundColor3 = K.Paper,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, planks) :: Frame
+	corner(sheet, 3)
+	make("UIGradient", {
+		Color = ColorSequence.new(K.PaperLight, K.Paper),
+		Rotation = 90,
+	}, sheet)
+	make("UIStroke", { Color = K.PaperEdge, Thickness = 1.5 }, sheet)
+	for _, x in { 0, 1 } do
+		MenuKit.Pin(sheet, UDim2.new(x, if x == 0 then 10 else -10, 0, 8), 3)
+	end
+	box.BackgroundColor3 = B.Frame
 	make("UIPadding", {
 		PaddingLeft = UDim.new(0, 20),
 		PaddingRight = UDim.new(0, 20),
@@ -1633,12 +1676,25 @@ local function build(playerGui: PlayerGui)
 	}, box)
 
 	-- En-tête.
-	textLabel(box, {
+	local title = textLabel(box, {
 		Name = "Title",
 		Text = S.Title,
-		FontFace = CarnetTheme.Fonts.Hand,
-		Size = UDim2.new(1, 0, 0, HEADER_H),
+		Size = UDim2.new(1, -190, 0, HEADER_H),
+		ZIndex = 2,
 	}, SIZES.Title)
+	MenuKit.Engrave(title) -- titre gravé dans la planche du haut (taille de texte préférée gardée)
+	topClose = MenuKit.CloseButton(
+		box,
+		{
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, 0, 0, HEADER_H / 2),
+			ZIndex = 3,
+		},
+		B.Frame,
+		function()
+			SettingsScreen.Close()
+		end
+	)
 
 	-- Onglets : [L1] onglets [R1].
 	local tabsBar = make("Frame", {
@@ -1806,6 +1862,12 @@ local function build(playerGui: PlayerGui)
 	closeButton.Activated:Connect(function()
 		SettingsScreen.Close()
 	end)
+	-- Survol (0,08 s + tic plus doux) et pression du socle sur les onglets et les boutons du pied.
+	for _, button in tabButtons do
+		MenuKit.Interactive(button)
+	end
+	MenuKit.Interactive(resetButton)
+	MenuKit.Interactive(closeButton)
 
 	gui.Parent = playerGui
 

@@ -689,6 +689,107 @@ export type Board = {
 local HEADER_H = 56
 local TITLE_W = 236
 
+-- Planches du panneau B (jointes par des joints sombres), la 1re plus claire (66 px) pour le titre gravé, et 4 vis.
+-- En Scale : sert aussi aux panneaux dont la taille change (Paramètres). `props` : position et taille si le cadre a
+-- une UIPadding (par défaut : 7 px de bord) ; `zIndex` des planches (1).
+function MenuKit.Planks(frame: GuiObject, props: { [string]: any }?, zIndex: number?): Frame
+	local z = zIndex or 1
+	frame.BackgroundColor3 = B.Frame
+	frame.BackgroundTransparency = 0
+	local planks = make("Frame", {
+		Name = "Planks",
+		Position = UDim2.fromOffset(7, 7),
+		Size = UDim2.new(1, -14, 1, -14),
+		BackgroundColor3 = B.PlankGap,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = z,
+	}, nil) :: Frame
+	for key, value in props or {} do
+		(planks :: any)[key] = value
+	end
+	planks.Parent = frame
+	cornerPx(planks, 8)
+	local headerH = 66
+	local count = 5
+	for index = 1, count + 1 do
+		local color = if index == 1 then B.HeaderPlank elseif index % 2 == 0 then B.Plank else B.PlankAlt
+		local position, size
+		if index == 1 then
+			position, size = UDim2.new(), UDim2.new(1, 0, 0, headerH - 2)
+		else
+			local share = (index - 2) / count
+			position = UDim2.new(0, 0, share, math.floor(headerH * (1 - share)))
+			size = UDim2.new(1, 0, 1 / count, -math.floor(headerH / count) - 2)
+		end
+		local plank = make("Frame", {
+			Name = `Plank{index}`,
+			Position = position,
+			Size = size,
+			BackgroundColor3 = color,
+			BorderSizePixel = 0,
+			ZIndex = z,
+		}, planks) :: Frame
+		gradient(plank, color:Lerp(B.PlankLight, if index == 1 then 0.25 else 0.18), color, 90)
+		-- Deux fils du bois, très discrets.
+		for grain = 1, 2 do
+			make("Frame", {
+				Name = "Grain",
+				Position = UDim2.new(0.05 + 0.3 * grain, 0, grain * 0.3, 0),
+				Size = UDim2.new(0.4, 0, 0, 1),
+				BackgroundColor3 = B.PlankGap,
+				BackgroundTransparency = 0.8,
+				BorderSizePixel = 0,
+				ZIndex = z,
+			}, plank)
+		end
+	end
+	for _, anchor in { Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(1, 1) } do
+		MenuKit.Screw(
+			planks,
+			UDim2.new(anchor.X, if anchor.X == 0 then 11 else -11, anchor.Y, if anchor.Y == 0 then 11 else -11),
+			10,
+			z + 1
+		)
+	end
+	return planks
+end
+
+-- Titre gravé dans le bois : lettres sombres (Oswald) + reflet clair décalé d'un pixel dessous, qui suit le texte et
+-- sa taille. `maxSize` : texte ajusté au cadre (TextScaled) jusqu'à cette taille ; nil : la taille du label est gardée
+-- (Paramètres : agrandie selon la taille de texte préférée du joueur).
+function MenuKit.Engrave(label: TextLabel, maxSize: number?)
+	label.FontFace = F.Engraved
+	label.TextColor3 = B.Engrave
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.BackgroundTransparency = 1
+	if maxSize then
+		label.TextScaled = true
+		make("UITextSizeConstraint", { MinTextSize = Components.MinText, MaxTextSize = maxSize }, label)
+	end
+	local shade = label:Clone()
+	for _, child in shade:GetChildren() do
+		if not child:IsA("UITextSizeConstraint") then
+			child:Destroy()
+		end
+	end
+	shade.Name = `{label.Name}Light`
+	shade.TextColor3 = B.EngraveLight
+	shade.TextTransparency = 0.25
+	shade.Position = label.Position + UDim2.fromOffset(1, 2)
+	shade.ZIndex = math.max(1, label.ZIndex - 1)
+	shade.Parent = label.Parent
+	label:GetPropertyChangedSignal("Text"):Connect(function()
+		shade.Text = label.Text
+	end)
+	label:GetPropertyChangedSignal("TextSize"):Connect(function()
+		shade.TextSize = label.TextSize
+	end)
+	label:GetPropertyChangedSignal("Position"):Connect(function()
+		shade.Position = label.Position + UDim2.fromOffset(1, 2)
+	end)
+end
+
 -- Habille une fenêtre RefonteKit.Window en tableau de bois de la cabane du gardien : planches (titre sur une planche
 -- plus claire), cadre, vis, titre gravé, bouton Fermer, barre d'aides en bas, feuille épinglée (masquée) pour les
 -- onglets dont le contenu est sur papier. Le corps (win.body) passe sous l'en-tête : en-tête 56, contenu, aides 44.
@@ -706,59 +807,7 @@ function MenuKit.DressBoard(win: RefonteKit.Window, titleText: string, onClose: 
 			child.Visible = false
 		end
 	end
-	local height = frame.Size.Y.Offset
-	-- Planches (jointes par des joints sombres), la 1re plus claire pour le titre gravé.
-	local planks = make("Frame", {
-		Name = "Planks",
-		Position = UDim2.fromOffset(7, 7),
-		Size = UDim2.new(1, -14, 1, -14),
-		BackgroundColor3 = B.PlankGap,
-		BorderSizePixel = 0,
-		ClipsDescendants = true,
-		ZIndex = 1,
-	}, frame) :: Frame
-	cornerPx(planks, 8)
-	local inner = height - 14
-	local rows = { 66 }
-	local rest = inner - 66
-	local count = math.max(3, math.floor(rest / 96))
-	for _ = 1, count do
-		table.insert(rows, rest / count)
-	end
-	local y = 0
-	for index, rowH in rows do
-		local color = if index == 1 then B.HeaderPlank elseif index % 2 == 0 then B.Plank else B.PlankAlt
-		local plank = make("Frame", {
-			Name = `Plank{index}`,
-			Position = UDim2.fromOffset(0, math.floor(y)),
-			Size = UDim2.new(1, 0, 0, math.floor(rowH) - 2),
-			BackgroundColor3 = color,
-			BorderSizePixel = 0,
-			ZIndex = 1,
-		}, planks) :: Frame
-		gradient(plank, color:Lerp(B.PlankLight, if index == 1 then 0.25 else 0.18), color, 90)
-		-- Deux fils du bois, très discrets.
-		for grain = 1, 2 do
-			make("Frame", {
-				Name = "Grain",
-				Position = UDim2.new(0.05 + 0.3 * grain, 0, grain * 0.3, 0),
-				Size = UDim2.new(0.4, 0, 0, 1),
-				BackgroundColor3 = B.PlankGap,
-				BackgroundTransparency = 0.8,
-				BorderSizePixel = 0,
-				ZIndex = 1,
-			}, plank)
-		end
-		y += rowH
-	end
-	for _, anchor in { Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(1, 1) } do
-		MenuKit.Screw(
-			frame,
-			UDim2.new(anchor.X, if anchor.X == 0 then 18 else -18, anchor.Y, if anchor.Y == 0 then 18 else -18),
-			10,
-			2
-		)
-	end
+	MenuKit.Planks(frame)
 	-- Corps : sous l'en-tête, au-dessus de la barre d'aides.
 	win.body.Position = UDim2.fromOffset(20, 12)
 	win.body.Size = UDim2.new(1, -40, 1, -(12 + 44 + 12))
@@ -769,35 +818,14 @@ function MenuKit.DressBoard(win: RefonteKit.Window, titleText: string, onClose: 
 		Size = UDim2.new(1, -40, 0, HEADER_H),
 		ZIndex = 24,
 	}, frame) :: Frame
-	-- Titre gravé : lettres sombres + reflet clair décalé d'un pixel dessous.
-	local engraveShade = textLabel(header, {
-		Name = "TitleLight",
-		Position = UDim2.fromOffset(12, 7),
-		Size = UDim2.fromOffset(TITLE_W, HEADER_H - 12),
-		FontFace = F.Engraved,
-		TextScaled = true,
-		TextColor3 = B.EngraveLight,
-		TextTransparency = 0.25,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Text = titleText,
-		ZIndex = 24,
-	})
-	make("UITextSizeConstraint", { MinTextSize = Components.MinText, MaxTextSize = 42 }, engraveShade)
 	local title = textLabel(header, {
 		Name = "Title",
 		Position = UDim2.fromOffset(11, 5),
 		Size = UDim2.fromOffset(TITLE_W, HEADER_H - 12),
-		FontFace = F.Engraved,
-		TextScaled = true,
-		TextColor3 = B.Engrave,
-		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = titleText,
 		ZIndex = 25,
 	})
-	make("UITextSizeConstraint", { MinTextSize = Components.MinText, MaxTextSize = 42 }, title)
-	title:GetPropertyChangedSignal("Text"):Connect(function()
-		engraveShade.Text = title.Text
-	end)
+	MenuKit.Engrave(title, 42)
 	local close = MenuKit.CloseButton(header, {
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
