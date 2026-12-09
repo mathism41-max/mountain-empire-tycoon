@@ -796,3 +796,16 @@ Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **u
   - L'ordre figé de la collection est refait avant le lancement (Lead, sauvegarde).
   - Le lot 3 Art est réduit aux 3 lance-boules. Les sacs, les moufles et les pin's modélisés sont abandonnés et gardés dans `assets/`, sans import.
   - Le lance-boules en pin reste en bois avec une pierre violette (le créateur a annulé la recoloration en violet).
+
+### DEC-100 : choix du créateur pour le remplacement (2026-12-09 16:23 UTC)
+- **Gardé.**
+  - Tous les habillages d'installations proposés : sièges de télésiège en bois rétro, sièges rouges, dameuse années 70, dameuse dorée, cabine de téléski à fresque, panneaux de piste en bois gravé. Les raretés sont choisies par le Studio.
+  - L'**aurore boréale** (Divin), avec un bonus à la hauteur de sa rareté. Ce bonus ne doit donner ni argent, ni revenu, ni renommée, ni XP (D11).
+  - Le **train de luges**.
+- **Refusé.**
+  - Les autres spectacles.
+  - Les personnages décoratifs (« inutile »).
+  - Les ambiances sonores.
+  - Les raquettes, le piolet et le bobsleigh.
+- **Reporté.** Les monuments (fontaine gelée, sculpture de glace, cabine de téléphérique, kiosque, cheminée) vont dans la liste des idées pour plus tard.
+- **Demandé.** D'autres idées dans le style de Roblox, d'après une recherche sur les jeux à succès. Le contenu des coffres doit être parfait.
