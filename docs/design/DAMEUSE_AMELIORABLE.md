@@ -1,23 +1,23 @@
 # Dameuse améliorable : vitesse, largeur damée, confort de conduite
 
-Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (faisabilité, Config, Remotes), ui-ux (panneau du garage, écran de conduite), art-blender-artist (variantes de la dameuse) · Dernière mise à jour : 2026-12-09 · Statut : **v0.1, PROPOSITION** (rien n'est branché dans `src/`). Les points marqués **[à valider par Mathis]** changent le jeu et attendent son accord.
+Propriétaire : game-economy-designer · Relecteurs : lead-luau-developer (faisabilité, Config, Remotes), ui-ux (panneau du garage, écran de conduite), art-blender-artist (variantes de la dameuse) · Dernière mise à jour : 2026-12-09 · Statut : **v0.2, VALIDÉE (DEC-085) ET CODÉE** par le Lead (`Config/EconomyProgression.Upgrades.Groomer`, `GroomerRules`, `GroomerService`, `UpgradeService` ; statut du code : *généré*, tests Luau et Play non exécutés, voir `docs/TechnicalArchitecture.md` « Dameuse améliorable »). Valeurs de la Config confirmées par le game-economy-designer (contrôle 12). Choix du créateur (DEC-085, §11) : 1, 2, 3 et 5 retenus ; 4 (remontées arrêtées pendant le damage) : mesurer en Play d'abord.
 
 Cadre : `docs/PLAN_ULTRA.md` phase U2 (« Dameuse améliorable (vitesse, largeur damée, confort) », couloir D puis A), D11 (l'argent vient des clients ; aucun multiplicateur vendu), DEC-013 (la dameuse est un bonus, jamais un malus), DEC-043 (rythme rapide et constant), DEC-064 (améliorations rallongées), DEC-074 et DEC-080 (arbre v2 : branche Pistes), DEC-084 (kits d'assets réutilisables), retour PS5 du 2026-12-08 (on dame **la nuit**, remontées arrêtées pendant le passage).
-Simulation : `py -I -X utf8 tools/validation/economy_groomer_sim.py` → **« TOUS LES CONTRÔLES PASSENT » (11 contrôles), exécutée localement le 2026-12-09.** 4 essais de mutation (vitesse bradée, vitesse hors de prix, largeur trop forte, confort sans effet) font tous échouer au moins un contrôle (§9).
+Simulation : `py -I -X utf8 tools/validation/economy_groomer_sim.py` → **« TOUS LES CONTRÔLES PASSENT » (12 contrôles, dont le 12 « Config = proposition »), exécutée localement le 2026-12-09 sur la Config codée.** Chiffres identiques à la v0.1 (mêmes valeurs). Essais de mutation : §12.
 
 ---
 
 ## 0. En bref
 1. **3 axes, 11 pastilles** sur le panneau du garage (comme les lignes du téléski) : **Vitesse** (3 niveaux), **Largeur damée** (4), **Confort de conduite** (4). Payées en euros du jeu, jamais en Robux. Aucune nouvelle monnaie.
 2. **Vitesse** : 6,0 → 6,8 → 7,6 → 8,4 m/s. La piste de référence (316 m) passe de **65 s à 50 s** (44 s avec l'arbre). Chaque niveau : +10 % au moins et 4 s de moins par piste.
-3. **Largeur damée** : la bande de stries passe de 13,6 à **25 studs** ; la neige damée s'use **jusqu'à 30 % moins vite** (« les skieurs s'étalent sur toute la largeur damée »). À 1 h de jeu, une piste reste « Damée » **26 min au lieu de 18** : elle tient d'une nuit à l'autre. **[à valider par Mathis : sens de la largeur, voir §2.3]**
-4. **Confort** : **régulateur** (plus besoin de tenir R2), **enchaînement des pistes** (une seule pression pour toutes les pistes de la nuit), cabine chauffée avec radio, cabine panoramique. Sortie du garage 10 → 4 s. **[à valider par Mathis : régulateur et enchaînement sont des mécaniques de conduite nouvelles]**
+3. **Largeur damée** : la bande de stries passe de 13,6 à **25 studs** ; la neige damée s'use **jusqu'à 30 % moins vite** (« les skieurs s'étalent sur toute la largeur damée »). À 1 h de jeu, une piste reste « Damée » **26 min au lieu de 18** : elle tient d'une nuit à l'autre. (Sens de la largeur : validé, DEC-085 choix 1.)
+4. **Confort** : **régulateur** (plus besoin de tenir R2), **enchaînement des pistes** (une seule pression pour toutes les pistes de la nuit), cabine chauffée avec radio, cabine panoramique. Sortie du garage 10 → 4 s. (Régulateur et enchaînement : validés, DEC-085 choix 2 ; Lina apprend l'enchaînement à la fin de la mission 7.1 : choix 5.)
 5. **Ni inutile ni dominant (simulé)** : prix de **60 € à 1 500 €** (0,15 à 0,6 min de recette quand la pastille s'ouvre), une pastille de dameuse achetée toutes les 7 à 36 min de 18 min à 3 h 37 (joueur central) ; la vitesse se rembourse en **28 à 52 min** (argent des remontées qui tournent plus longtemps) ; la largeur coûte le même prix par point de satisfaction que le téléski niv. 3-4 ; aucune pastille ne rapporte plus qu'une pastille de Publicité tardive ; le rythme général des achats ne ralentit pas.
 6. **À signaler** (non corrigé par moi) : damer arrête toutes les remontées ; avec 5 pistes, c'est jusqu'à **28 % de la recette** d'un cycle si les skieurs en file sont perdus (borne haute, à mesurer en Play, §8.1). Et la mission 7.2 avec les 5 pistes de U3 n'est possible sans arbre (Neige de culture) que si la dameuse est améliorée (§8.2).
 
 ---
 
-## 1. Ce qui existe aujourd'hui (relevé du code, 2026-12-09)
+## 1. Ce qui existait avant DEC-085 (relevé du code, 2026-12-09, avant la fusion du Lead)
 
 | Élément | Valeur | Où |
 |---|---|---|
@@ -40,7 +40,7 @@ Simulation : `py -I -X utf8 tools/validation/economy_groomer_sim.py` → **« TO
 
 **Piliers** : Construction et gestion (améliorer un équipement, gérer la neige et les nuits) ; Activités directes (conduire).
 **Objectif joueur** : damer toutes ses pistes chaque nuit, plus vite et plus confortablement, et garder des pistes « Damées » plus longtemps.
-**Déblocage** : le panneau d'améliorations du garage (Carré devant le garage, comme les autres bâtiments) dès le carnet d'Émile (12:41) ; chaque pastille s'ouvre à un **niveau du joueur** (porte), puis s'achète en euros du jeu. **[à valider par Mathis : portes par niveau du joueur]** (sans porte, tout serait acheté avant 30 min : retour du créateur « on finit vite les améliorations »).
+**Déblocage** : le panneau d'améliorations du garage (Carré devant le garage, comme les autres bâtiments) dès le carnet d'Émile (12:41) ; chaque pastille s'ouvre à un **niveau du joueur** (porte), puis s'achète en euros du jeu (portes par niveau du joueur : validées, DEC-085 choix 3 ; codé : `playerLevels`, refus `"Locked"` ; garage construit exigé) (sans porte, tout serait acheté avant 30 min : retour du créateur « on finit vite les améliorations »).
 
 ### 2.1 Vitesse (3 niveaux)
 
@@ -65,7 +65,7 @@ Durées : sortie du garage + longueur ÷ vitesse + 2,5 s de fin, accélérateur 
 
 **Ce que le joueur ressent** : derrière la dameuse, la bande de velours fraîchement damée s'élargit (visible sur le ruban et depuis le télésiège) ; dès L2, sa piste damée la nuit est **encore « Damée » à la nuit suivante** (cycle de 20 min) au trafic d'1 h : le panneau de la station reste au vert. Plafond : la largeur seule retire au plus 30 % d'usure ; **avec l'arbre, l'usure ne descend jamais sous la moitié** (plancher 0,5).
 
-### 2.3 Pourquoi la largeur agit sur l'usure **[à valider par Mathis]**
+### 2.3 Pourquoi la largeur agit sur l'usure (validé, DEC-085 choix 1)
 Aujourd'hui, un passage dame **toute** la piste, quelle que soit sa largeur (32 à 48 studs). Donner à la largeur son sens « réel » (une lame étroite oblige à faire plusieurs passages côte à côte) **ralentirait** le jeu d'aujourd'hui et ajouterait des allers-retours (corvée, contraire à DEC-043). Je propose donc : **la largeur damée décide de la tenue de la neige** (les skieurs se répartissent sur une surface damée plus large, la neige se creuse moins vite). C'est simple à coder (un facteur de plus dans l'usure, déjà multipliée par l'arbre), visible (bande de stries, minutes « Damée »), et ne pénalise personne.
 *Autre choix possible* : passages côte à côte sur les pistes larges de U3 (DEC-076), une lame plus large en supprimant. Plus réaliste, mais plus long à chaque nuit et plus coûteux à coder ; à reconsidérer avec la spec des pistes U3.
 
@@ -74,8 +74,8 @@ Aujourd'hui, un passage dame **toute** la piste, quelle que soit sa largeur (32 
 | Niveau | Porte (central) | Prix | Sortie du garage | Fonction | Par nuit, 3 pistes (1 h) | Ce que le joueur ressent et voit |
 |---|---|---|---|---|---|---|
 | C0 | — | — | 10 s | — | 3 appuis, **R2 tenu 188 s**, 195 s en cabine | (aujourd'hui) |
-| C1 | niv. 8 (12:45) | **60 €** | 8 s | **Régulateur** : une pression sur R2 lance la dameuse, elle avance seule ; R2 ou Rond l'arrêtent **[à valider par Mathis]** | 3 appuis, R2 tenu 0 s | la main se repose ; voyant vert « Régulateur » dans l'écran de conduite |
-| C2 | niv. 18 (39 min) | **250 €** | 6 s | **Enchaînement** : à la fin d'une piste, la dameuse passe seule à la suivante (fondu de 4 s), jusqu'à la dernière piste à damer **[à valider par Mathis]** | **1 appui**, 174 s en cabine | « Piste 2 / 3 » ; une seule pause « Pistes damées ! » à la fin |
+| C1 | niv. 8 (12:45) | **60 €** | 8 s | **Régulateur** : une pression sur R2 lance la dameuse, elle avance seule ; R2 ou Rond l'arrêtent (DEC-085) | 3 appuis, R2 tenu 0 s | la main se repose ; voyant vert « Régulateur » dans l'écran de conduite |
+| C2 | niv. 18 (39 min) | **250 €** | 6 s | **Enchaînement** : à la fin d'une piste, la dameuse passe seule à la suivante (fondu de 4 s), jusqu'à la dernière piste à damer (DEC-085 ; aussi appris par Lina à la fin de la 7.1, §8.2) | **1 appui**, 174 s en cabine | « Piste 2 / 3 » ; une seule pause « Pistes damées ! » à la fin |
 | C3 | niv. 32 (1 h 25) | **600 €** | 5 s | **Cabine chauffée et radio** : la musique du jeu passe en « radio de cabine », vibration adoucie | 173 s | buée sur les vitres puis vitres claires, voyant de chauffage, poste de radio dans la cabine |
 | C4 | niv. 65 (3 h 18) | **1 500 €** | 4 s | **Cabine panoramique** : choix de la caméra (cabine, arrière, vue haute) | 172 s | toit vitré, barre de phares LED blancs ; c'est aussi le **palier visuel** de la dameuse |
 
@@ -88,7 +88,8 @@ Le confort se paie surtout en **temps et en gestes** (aucun argent en plus) : C3
 - **Régulateur (C1)** : le serveur considère l'accélérateur tenu jusqu'à une intention « relâcher » ou Rond, **seulement si C1 est acheté** (contrôle serveur) ; le débit des intentions reste limité ; un client muet ne fait pas avancer plus vite (la vitesse reste celle du serveur). Le joueur peut toujours conduire à la main (R2 maintenu).
 - **Enchaînement (C2)** : une session commencée **la nuit** continue après la fin de la nuit tant qu'il reste une piste valide non damée **dans cette session** (chaque piste au plus une fois par session) ; ordre = `PickSlope` ; entre deux pistes, fondu de 4 s (`TRANSFER`) sans retour au garage ; pause de fin (2,5 s) une seule fois, à la fin. Rond quitte à tout moment (tronçons déjà damés gardés). Les remontées restent arrêtées pendant toute la session (règle actuelle).
 - **Achat** : `Config/EconomyProgression.Upgrades.Groomer` = 3 lignes `Speed`, `Width`, `Comfort` (prix et effets du §2.1 à §2.4), champ nouveau de porte par pastille (niveau du joueur), `countsForLevel = false`, aucun niveau de bâtiment. Sauvegarde : un compteur par ligne, comme les autres (3 petits entiers).
-- **Vente / démolition du garage** : les pastilles sont remboursées comme les autres sous-améliorations (règle commune E4-03 et plafonds de remboursement) ; **[point à trancher par le Lead]** le plus simple est de les garder attachées au joueur (la dameuse se déplace avec le garage, DEC-048).
+- **Vente / démolition du garage** (tranché par le Lead, v0.2) : les pastilles sont **attachées au joueur** (installation fixe, clé `"Groomer"` du champ `upgrades`) : la démolition du garage ne les retire pas et **ne les rembourse pas** (c'est sa machine, DEC-048). Sans risque économique : rien à revendre, donc aucune boucle achat / revente.
+- **Code (v0.2)** : `GroomerBoardSeconds` est une valeur **absolue** (dernière pastille achetée, `UpgradeRules.Absolute`) ; vitesse et sortie figées au départ de la session (un achat compte à la session suivante, §7) ; aucune XP (`xp = false`).
 
 ---
 
@@ -141,10 +142,12 @@ Vitesse machine ≤ 8,4 m/s, avec l'arbre ≤ 10,5 m/s ; largeur ≤ −30 % d'u
 ## 8. À signaler au Studio Director (non corrigé par moi)
 
 ### 8.1 Le damage coûte cher en clients
-Depuis le 2026-12-08, aucune remontée n'embarque pendant un passage. Sans amélioration, à 3 h avec 5 pistes : **340 s de remontées arrêtées par cycle de 20 min**. Si les skieurs en file sont perdus (file pleine, `MaxSimulated`), c'est jusqu'à **28 % de la recette du cycle** ; s'ils attendent puis montent, presque rien. Un joueur qui calcule pourrait ne plus damer, ce qui contredirait DEC-013 (« bonus, jamais malus »). **Proposition** : mesurer en Play (QA : recette d'un cycle avec et sans damage, 3 pistes, 1 h) ; si la perte dépasse 5 %, arrêter seulement la remontée qui dessert la piste damée, ou laisser la file attendre sans malus d'attente. Décision de jeu : **[à valider par Mathis]**.
+Depuis le 2026-12-08, aucune remontée n'embarque pendant un passage. Sans amélioration, à 3 h avec 5 pistes : **340 s de remontées arrêtées par cycle de 20 min**. Si les skieurs en file sont perdus (file pleine, `MaxSimulated`), c'est jusqu'à **28 % de la recette du cycle** ; s'ils attendent puis montent, presque rien. Un joueur qui calcule pourrait ne plus damer, ce qui contredirait DEC-013 (« bonus, jamais malus »). **Proposition** : mesurer en Play (QA : recette d'un cycle avec et sans damage, 3 pistes, 1 h) ; si la perte dépasse 5 %, arrêter seulement la remontée qui dessert la piste damée, ou laisser la file attendre sans malus d'attente.
+**v0.2** : DEC-085 choix 4 = **mesurer d'abord**. Le Lead a codé la mesure seulement (`GroomerRules.LossMeter`, tenue par `VisitorService` : référence = recette moyenne des 120 s sans damage, fenêtre fermée 60 s après la reprise ; journal `[Groomer] Mesure §8.1`, MET_Debug `Groomer` et `Visitors`). Rien n'est changé dans le jeu tant que la mesure n'est pas faite en Play (QA) ; seuil de décision proposé : 5 % de la recette d'un cycle.
 
 ### 8.2 Mission 7.2 avec les 5 pistes de U3
-Règle actuelle : « de nuit, toutes les pistes ≥ 60 ». Avec 3 pistes, elle reste toujours possible sans amélioration ni arbre (simulé de 1 h à 8 h). Avec 5 pistes à fort trafic et **sans** la Neige de culture (PIS-SA), une piste damée la veille est déjà sous 60 quand la dernière est finie : la 7.2 ne devient possible qu'avec V3 + enchaînement. Les améliorations ne doivent pas être obligatoires. **Proposition** (pour la spec des pistes U3) : (a) règle de la 7.2 « toutes les pistes damées pendant une même session commencée de nuit » ; et (b) dans la mission 7.1, **Lina apprend l'enchaînement au joueur** (C2 offert s'il ne l'a pas : « Marmotte et moi, on enchaîne les pistes sans rentrer au garage »). **[à valider par Mathis ; texte : narrative-designer]**
+Règle actuelle : « de nuit, toutes les pistes ≥ 60 ». Avec 3 pistes, elle reste toujours possible sans amélioration ni arbre (simulé de 1 h à 8 h). Avec 5 pistes à fort trafic et **sans** la Neige de culture (PIS-SA), une piste damée la veille est déjà sous 60 quand la dernière est finie : la 7.2 ne devient possible qu'avec V3 + enchaînement. Les améliorations ne doivent pas être obligatoires. **Proposition** (pour la spec des pistes U3) : (a) règle de la 7.2 « toutes les pistes damées pendant une même session commencée de nuit » ; et (b) dans la mission 7.1, **Lina apprend l'enchaînement au joueur** (C2 offert s'il ne l'a pas : « Marmotte et moi, on enchaîne les pistes sans rentrer au garage »). *(v0.1 : à valider ; texte : narrative-designer)*
+**v0.2** : DEC-085 choix 5 = (b) retenu ; (a) non retenu (règle de la 7.2 inchangée). Codé : à la réussite de `Ch07M1`, la **fonction** Enchaînement est apprise (sans la pastille C2 : la sortie du garage reste celle du confort acheté) ; ProgressEvent `GroomerLesson`, texte définitif à écrire (narrative-designer, clé provisoire `Groomer.LinaChain`). Conséquence économique : pour un joueur qui a fini la 7.1, la pastille C2 ne vaut plus que −2 s de sortie (8 → 6 s) et l'accès à C3 et C4 ; à 250 € (0,33 min de recette), elle reste un petit achat de passage, sans regret : aucun changement de prix.
 
 ### 8.3 Plus tard dans la partie
 Après la Neige de culture (≈ 2 h à 3 h, arbre réparti), la neige ne descend plus sous 60 : la largeur ne joue plus que sur 60 → 100 (terme Neige 3 → 5). C'est voulu (le plancher est la récompense de l'arbre) et chiffré dans les prix.
@@ -159,7 +162,9 @@ Après la Neige de culture (≈ 2 h à 3 h, arbre réparti), la neige ne descend
 - [ ] Sortie du garage : 8 / 6 / 5 / 4 s selon le confort acheté.
 - [ ] Chaque pastille ne s'achète qu'au niveau du joueur indiqué et au prix exact (§2.1 à §2.4) ; le serveur refuse sinon sans rien changer ; les pastilles sont relues identiques après reconnexion.
 - [ ] Aucune pastille ne crédite d'argent ni ne change un prix, une dépense ou l'XP (revue de code QA) ; aucune n'est liée à un produit Robux.
-- [ ] Simulation : `py -I -X utf8 tools/validation/economy_groomer_sim.py` → « TOUS LES CONTRÔLES PASSENT », et contrôle 12 « Config = proposition » vert une fois la Config branchée.
+- [x] Simulation : `py -I -X utf8 tools/validation/economy_groomer_sim.py` → « TOUS LES CONTRÔLES PASSENT », et contrôle 12 « Config = proposition » vert une fois la Config branchée (**exécuté localement le 2026-12-09**, 12/12, Config codée par le Lead).
+- [ ] Après la mission 7.1 réussie, sans la pastille C2 : l'enchaînement fonctionne ; la sortie du garage reste celle du confort acheté (10 / 8 s).
+- [ ] Démolir puis reconstruire le garage : les pastilles restent, aucun euro n'est rendu.
 
 ## 10. Ce que ça demande aux autres
 
@@ -182,7 +187,9 @@ Budget : ≤ 1 500 triangles par pièce, dameuse complète ≤ 12 000 (budget pr
 **QA** : critères du §9, mesure du §8.1 en Play, essai manette du régulateur et de l'enchaînement.
 **Narrative** (si §8.2 b validé) : réplique de Lina dans la 7.1.
 
-## 11. Questions pour Mathis
+## 11. Questions pour Mathis (réponses : DEC-085, 2026-12-09)
+**Réponses** : 1 oui, 2 oui, 3 oui, 5 oui ; 4 : mesurer en Play d'abord (mesure codée, décision après le Play). Questions d'origine, pour mémoire :
+
 1. **Largeur** : d'accord pour qu'une lame plus large fasse **tenir la neige plus longtemps** (bande de stries plus large, piste « Damée » plus longtemps), plutôt que des passages côte à côte ? *Recommandé : oui.*
 2. **Régulateur et enchaînement** : d'accord pour ces deux façons de conduire nouvelles (plus besoin de tenir R2 ; une pression pour toutes les pistes de la nuit) ? Tu peux toujours conduire à la main. *Recommandé : oui.*
 3. **Portes par niveau** : les pastilles de la dameuse s'ouvrent au fil des niveaux (de 12 min à 3 h 40), pour qu'il y ait toujours une amélioration de dameuse à venir. *Recommandé : oui.*
@@ -191,10 +198,12 @@ Budget : ≤ 1 500 triangles par pièce, dameuse complète ≤ 12 000 (budget pr
 
 ## 12. Simulation
 Commande : `py -I -X utf8 tools/validation/economy_groomer_sim.py` (déterministe, environ 6 s). Lecture seule : Config (`Economy`, `EconomyAlpha`, `EconomyProgression`), `GroomerRules.FinishSeconds` ; réutilise `skilltree_xp_sim`, `economy_upgrades_sim`, `economy_skilltree_feel_sim`.
-Contrôles : 1 base = Config ; 2 plafonds ; 3 chaque pastille se sent ; 4 jamais bloquant ; 5 utile ; 6 vitesse remboursée en ≤ 60 min ; 7 largeur au prix du marché ; 8 jamais dominant ; 9 rythme DEC-043 ; 10 prix abordables ; 11 D11 ; (12 Config = proposition, quand la Config existe).
-Essais de mutation (2026-12-09) : vitesse à 10 € → échecs 8 et 10 ; vitesse à 1 000 / 3 000 / 9 000 € → échecs 6 et 10 ; largeur −20 % par niveau → échecs 2, 3 et 7 ; confort sans gain de sortie → échec 3.
+Contrôles : 1 base = Config ; 2 plafonds ; 3 chaque pastille se sent ; 4 jamais bloquant ; 5 utile ; 6 vitesse remboursée en ≤ 60 min ; 7 largeur au prix du marché ; 8 jamais dominant ; 9 rythme DEC-043 ; 10 prix abordables ; 11 D11 ; 12 Config = proposition (v0.2 : **toutes** les valeurs de `Upgrades.Groomer`, lues par le lecteur de Config commun `economy_progression_check.load_config` : prix, portes `playerLevels`, effet et montant par pastille, `bandStuds`, `features`, famille `None`, `xp = false`, `countsForLevel = false`, aucun niveau ; en v0.1 il ne comparait que les prix).
+Essais de mutation (2026-12-09) : vitesse à 10 € → échecs 8 et 10 ; vitesse à 1 000 / 3 000 / 9 000 € → échecs 6 et 10 ; largeur −20 % par niveau → échecs 2, 3 et 7 ; confort sans gain de sortie → échec 3. Contrôle 12 (v0.2, sur une copie en mémoire de la Config) : porte Vitesse 16 → 15, usure L3 0,075 → 0,08, bande L4 25 → 24, sortie C1 8 → 7 s, prix C4 1 500 → 1 400 €, `xp = true` : chacun détecté et nommé.
+Catalogue commun : `economy_upgrades_sim.catalog_before` **ignore** `Upgrades.Groomer` (catalogue « avant dameuse », lu par 8 simulations) ; les 11 pastilles y sont ajoutées par `economy_groomer_sim.groomer_lines` avec leurs heures d'ouverture (portes de niveau du joueur, que `economy_upgrades_sim` ne connaît pas). `economy_progression_check` compte 8 genres (`Groomer`, famille `None`).
 
 ## Journal
 | Version | Date | Changement |
 |---|---|---|
 | 0.1 | 2026-12-09 | Première proposition (Plan Ultra U2) : 3 axes, 11 pastilles, simulation `economy_groomer_sim.py` (11 contrôles verts), points 8.1 et 8.2 signalés. |
+| 0.2 | 2026-12-09 | **Validée (DEC-085, choix 1, 2, 3, 5 ; 4 = mesurer d'abord) et codée** par le Lead. Valeurs de `Config/EconomyProgression.Upgrades.Groomer` confirmées identiques à la spec (contrôle 12 renforcé : toutes les valeurs, plus seulement les prix) ; mention « à confirmer » retirée de la Config. Aucune valeur changée : simulation avant / après identique (12/12). Ajouts : vente du garage (pastilles attachées au joueur, jamais remboursées), Lina et l'enchaînement (choix 5 b, règle 7.2 inchangée), mesure §8.1 codée, 2 critères d'acceptation. Outils : `economy_upgrades_sim.catalog_before` ignore `Groomer` (8 simulations plantaient : KeyError) ; `economy_progression_check` : 8 genres, `Groomer` en famille `None` (2 échecs corrigés). |

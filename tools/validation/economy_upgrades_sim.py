@@ -135,6 +135,10 @@ def catalog_before(cfg):
     lines = []
     up = cfg["Upgrades"]
     for kind, spec in up.items():
+        if kind == "Groomer":
+            # DEC-085 : pastilles de la dameuse, portes au niveau du JOUEUR (playerLevels) ; ajoutées avec leurs heures
+            # d'ouverture par tools/validation/economy_groomer_sim.py (groomer_lines). Ici : catalogue « avant dameuse ».
+            continue
         for ln in spec["lines"]:
             key = f"{kind}/{ln['id']}"
             if ln["effect"] == "Opens":  # comptoir de la buvette : acheté par un bouton

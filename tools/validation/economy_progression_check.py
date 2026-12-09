@@ -296,11 +296,11 @@ def main():
 
     # 5. Sous-améliorations -------------------------------------------------------------------------------------
     print("\n=== 5. Sous-améliorations (Upgrades, ARBRE §3.4) ===")
-    kinds = {"WelcomeSign", "TBar", "Counter", "Rental", "Cafe", "SmallSpots", "Chair"}
-    chk("7 genres (UpgradeTargetKind)", set(ups) == kinds and all(ups[k]["kind"] == k for k in ups))
+    kinds = {"WelcomeSign", "TBar", "Counter", "Rental", "Cafe", "SmallSpots", "Chair", "Groomer"}  # Groomer : DEC-085
+    chk("8 genres (UpgradeTargetKind)", set(ups) == kinds and all(ups[k]["kind"] == k for k in ups))
     chk("familles de remise", {k: ups[k]["family"] for k in ups} == {
         "WelcomeSign": "None", "TBar": "Lifts", "Counter": "None", "Rental": "Services", "Cafe": "Services",
-        "SmallSpots": "Services", "Chair": "Lifts"})
+        "SmallSpots": "Services", "Chair": "Lifts", "Groomer": "None"})
     all_lines = [(k, ln) for k in ups for ln in ups[k]["lines"]]
     chk("steps et perStep de même longueur, centimes entiers multiples de 10, croissants", all(
         len(ln["steps"]) == len(ln["perStep"]) and all(isinstance(s, int) and s > 0 and s % 10 == 0 for s in ln["steps"])
