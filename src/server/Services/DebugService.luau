@@ -80,6 +80,11 @@
 --   D:Invoke("GroomerNight", s?, remontées?, cible?) -> 2026-12-09 : nuit forcée (>= 150 s devant soi), remontées
 --                                                    laissées en marche (défaut, Studio), départ par la VRAIE Remote,
 --                                                    accélérateur maintenu s secondes si s > 0 ; mesures dans `motion`
+--   D:Invoke("Snowmobile", cible?)                 -> motoneige (DEC-097 point 12) : drapeau, dérogation, niveau,
+--                                                    balade en cours (vitesse, effet, pas max), dernière balade
+--   D:Invoke("SnowmobileOn", on?, cible?)          -> Studio : dérogation du joueur (drapeau et déblocage ignorés)
+--   D:Invoke("SnowmobileStart" | "SnowmobileExit", cible?) -> par les VRAIES Remotes
+--   D:Invoke("SnowmobileDrive", gâchette, direction, s, cible?) -> intentions par la VRAIE Remote pendant s secondes
 --   Passage complet (critère 3) : SetSnow 0 ; GroomerStart ; GroomerHold 70 ; attendre ~65 s ; Groomer
 --   (lastRun.completedAfter ≈ 62,7 s pour 316 m ; Snow : tous les tronçons à 100). Garage : 2 étoiles
 --   (Reputation 80 si besoin), Place Groomer x z rot.
@@ -281,6 +286,7 @@ local SignatureService = require(script.Parent.SignatureService)
 local SkillVisualService = require(script.Parent.SkillVisualService)
 local MovementService = require(script.Parent.MovementService)
 local SkiService = require(script.Parent.SkiService)
+local SnowmobileService = require(script.Parent.SnowmobileService)
 local LookRules = require(ReplicatedStorage.Shared.Utilities.LookRules)
 local EconomyRenown = require(ReplicatedStorage.Shared.Config.EconomyRenown)
 local RenownRules = require(ReplicatedStorage.Shared.Utilities.RenownRules)
@@ -375,6 +381,11 @@ COMMANDS.Help = function(): Reply
 			"GroomerHold <secondes> [cible]",
 			"GroomerExit [cible]",
 			"GroomerNight [secondesAccélérateur] [remontéesEnMarche=true] [cible]",
+			"Snowmobile [cible]",
+			"SnowmobileOn [true|false] [cible]  (Studio : drapeau et déblocage ignorés pour ce joueur)",
+			"SnowmobileStart [cible]  (VRAIE Remote)",
+			"SnowmobileDrive <gâchette -1..1> <direction -1..1> <secondes> [cible]  (VRAIE Remote)",
+			"SnowmobileExit [cible]  (VRAIE Remote)",
 			"Heritage [cible]",
 			"HeritageRepair <id> [cible]",
 			"HeritageClear <id> [cible]",
@@ -1790,6 +1801,62 @@ COMMANDS.GroomerNight = function(holdSeconds: unknown, keepLifts: unknown, targe
 	reply.note = "mesures : Groomer (motion), attributs Diag* du modèle Groomer_<id>, attributs locaux GroomerClient* "
 		.. "/ GroomerNpc* du joueur (client), ligne « [Groomer] Bilan client » à la fin"
 	return reply
+end
+
+-- ===== Motoneige du joueur (DEC-097 point 12 ; SnowmobileService, éteinte tant que Features.Snowmobile = false) =====
+-- Studio : « SnowmobileOn » pose la dérogation du joueur (drapeau et déblocage ignorés pour LUI seulement), puis les
+-- autres commandes passent par les VRAIES Remotes (Net.DebugDispatch : débit, validation, handler).
+
+local function snowmobileReply(player: Player, dispatched: boolean?, why: string?): Reply
+	local reply: Reply = SnowmobileService.GetDebugState(player)
+	reply.ok = if dispatched == nil then true else dispatched
+	reply.error = why
+	reply.state = player:GetAttribute(ATTR.SnowmobileState)
+	return reply
+end
+
+COMMANDS.Snowmobile = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return snowmobileReply(player, nil, nil)
+end
+
+COMMANDS.SnowmobileOn = function(on: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local done = SnowmobileService.SetDebugOverride(player, on ~= false)
+	return snowmobileReply(player, done, if done then nil else "Studio seulement")
+end
+
+COMMANDS.SnowmobileStart = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local dispatched, why = Net.DebugDispatch(Network.Names.SnowmobileStart, player)
+	return snowmobileReply(player, dispatched, why)
+end
+
+COMMANDS.SnowmobileDrive = function(throttle: unknown, steer: unknown, seconds: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local started = SnowmobileService.DebugDrive(player, throttle, steer, seconds)
+	return snowmobileReply(player, started, if started then nil else "gâchette et direction -1..1, secondes > 0")
+end
+
+COMMANDS.SnowmobileExit = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local dispatched, why = Net.DebugDispatch(Network.Names.SnowmobileExit, player)
+	return snowmobileReply(player, dispatched, why)
 end
 
 -- ===== Vestiges d'Émile et histoire =====

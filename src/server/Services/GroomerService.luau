@@ -48,6 +48,7 @@
 --   GroomerService.Drive(player, throttle, lateral): boolean          -- intention déjà validée (GroomerDrive)
 --   GroomerService.Exit(player, reason?): boolean
 --   GroomerService.IsDriving(player): boolean
+--   GroomerService.SetStartGuard(guard?)                              -- 2026-12-09 : avatar tenu ailleurs (motoneige)
 --   GroomerService.GetDebugState(player): { [string]: any }           -- MET_Debug "Groomer"
 --   GroomerService.DebugHold(player, seconds): boolean                -- Studio : maintient l'accélérateur par la vraie Remote
 --   GroomerService.PausesLifts(player): boolean                       -- remontées à l'arrêt (VisitorService)
@@ -154,6 +155,9 @@ local lastRuns: { [Player]: { [string]: any } } = {}
 -- Studio (MET_Debug "GroomerNight") : remontées laissées en marche pendant le damage, pour voir des skieurs croiser
 -- la dameuse. Jamais hors Studio (SetDebugKeepLifts refuse).
 local keepLifts: { [Player]: boolean } = {}
+-- 2026-12-09 (motoneige du joueur) : un autre service qui tient déjà l'avatar (SnowmobileService : conducteur ou
+-- passager) refuse le départ "Busy" (SetStartGuard ; pas de require croisé).
+local startGuard: ((Player) -> boolean)? = nil
 
 local function sendResult(player: Player, result: ClientContract.ActionResult)
 	if player.Parent == Players then
@@ -548,7 +552,7 @@ function GroomerService.StartDrive(player: Player): (boolean, ActionError?)
 	if index == nil or not ValleyService.IsOccupiedBy(player) then
 		return false, "NotOwner"
 	end
-	if sessions[player] ~= nil then
+	if sessions[player] ~= nil or (startGuard ~= nil and startGuard(player)) then
 		return false, "Busy"
 	end
 	if ConstructionService.IsInMaintenance(player) then
@@ -715,6 +719,11 @@ end
 
 function GroomerService.IsDriving(player: Player): boolean
 	return sessions[player] ~= nil
+end
+
+-- `guard(player)` vrai = l'avatar est déjà tenu par un autre service : « Damer la piste » est refusé "Busy".
+function GroomerService.SetStartGuard(guard: ((Player) -> boolean)?)
+	startGuard = guard
 end
 
 function GroomerService.GetDebugState(player: Player): { [string]: any }

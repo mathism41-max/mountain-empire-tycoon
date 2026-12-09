@@ -79,6 +79,15 @@
 -- DEC-097 point 10 (liste v5, ECONOMIE_BOUTIQUE_V2 §16.5.6) : ThrowSnowball (contexte Explore) : lancer une boule de
 -- neige (Client/Controllers/SnowballController), manette R1, clavier T ; tactile : bouton de l'ui-ux
 -- (InputController.BindUIButton, repli SnowballController.Throw). Inactif tant que Config/Features.Snowballs est éteint.
+-- DEC-097 point 12 (motoneige du joueur, Client/Controllers/SnowmobileController ; inactif tant que
+-- Config/Features.Snowmobile est éteint : l'attribut SnowmobileReady reste faux) :
+-- - SnowmobileSummon (contexte Explore) : prendre sa motoneige, ou monter derrière un ami tout proche dont la motoneige
+--   a une place (capacité Passager) ; manette L2 (libre en exploration), clavier H (même place en AZERTY et QWERTY).
+--   Touches PROVISOIRES (l'ui-ux peut les déplacer : la croix est réservée au sac de 4 places, DEC-097 point 18).
+-- - Contexte Snowmobile (priorité 2 200 comme Groomer, Sink ; jamais actif en même temps que la dameuse), activé par
+--   SnowmobileController seulement pendant une balade : SnowmobileThrottle (R2 ; Z / flèche haut), SnowmobileBrake
+--   (L2 ; S / flèche bas : freine puis recule), SnowmobileSteer (stick gauche ; Q / D, flèches gauche / droite),
+--   SnowmobileExit (Rond ; X ou Retour arrière). Tactile : boutons de l'ui-ux (repli SnowmobileController.SetTouch*).
 
 export type ContextName =
 	"Explore"
@@ -88,6 +97,7 @@ export type ContextName =
 	| "Tray"
 	| "Cinematic"
 	| "Groomer"
+	| "Snowmobile"
 	| "Debug"
 	| "Admin"
 export type ActionName =
@@ -131,6 +141,11 @@ export type ActionName =
 	| "TrayStick"
 	| "SpeedToggle"
 	| "ThrowSnowball"
+	| "SnowmobileSummon"
+	| "SnowmobileThrottle"
+	| "SnowmobileBrake"
+	| "SnowmobileSteer"
+	| "SnowmobileExit"
 	| "DebugShowEconomy"
 -- Noms des valeurs de Enum.InputActionType.
 export type ActionType = "Bool" | "Direction1D" | "Direction2D" | "Direction3D" | "ViewportPosition"
@@ -260,6 +275,14 @@ local InputActions: InputActionsConfig = deepFreeze({
 					bindings = {
 						{ device = "Gamepad", key = "ButtonR1" },
 						{ device = "KeyboardMouse", key = "T" },
+					},
+				},
+				{
+					name = "SnowmobileSummon",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonL2" }, -- provisoire (DEC-097 point 12)
+						{ device = "KeyboardMouse", key = "H" }, -- même place en AZERTY et QWERTY
 					},
 				},
 				{
@@ -556,6 +579,53 @@ local InputActions: InputActionsConfig = deepFreeze({
 				},
 				{
 					name = "GroomerExit",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonB" }, -- Rond
+						{ device = "KeyboardMouse", key = "X" },
+						{ device = "KeyboardMouse", key = "Backspace" },
+					},
+				},
+			},
+		},
+		{
+			-- DEC-097 point 12 : pendant une balade en motoneige seulement (SnowmobileController). Sink : gâchettes, stick
+			-- et sortie ne vont ni au personnage (assis et ancré par le serveur) ni à la construction.
+			name = "Snowmobile",
+			priority = 2200,
+			sink = true,
+			enabledAtStart = false,
+			studioOnly = false,
+			actions = {
+				{
+					name = "SnowmobileThrottle",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonR2" },
+						{ device = "KeyboardMouse", key = "W" }, -- Z en AZERTY
+						{ device = "KeyboardMouse", key = "Up" },
+					},
+				},
+				{
+					name = "SnowmobileBrake",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonL2" },
+						{ device = "KeyboardMouse", key = "S" },
+						{ device = "KeyboardMouse", key = "Down" },
+					},
+				},
+				{
+					name = "SnowmobileSteer",
+					type = "Direction2D",
+					bindings = {
+						{ device = "Gamepad", key = "Thumbstick1" },
+						{ device = "KeyboardMouse", left = "A", right = "D" }, -- Q / D en AZERTY
+						{ device = "KeyboardMouse", left = "Left", right = "Right" },
+					},
+				},
+				{
+					name = "SnowmobileExit",
 					type = "Bool",
 					bindings = {
 						{ device = "Gamepad", key = "ButtonB" }, -- Rond

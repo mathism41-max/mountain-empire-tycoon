@@ -75,6 +75,7 @@ local EXPECTED_SPECS = {
 	"SkiFeel.spec", -- DEC-094 : sensations du ski (rotation, inclinaison, saut, gerbe)
 	"Snow.spec",
 	"Snowball.spec", -- 2026-12-09 : boules de neige (§16.5.6), service prêt mais éteint
+	"Snowmobile.spec", -- 2026-12-09 : motoneige du joueur (DEC-097 point 12), service prêt mais éteint
 	"Spots.spec",
 	"StationCodec.spec",
 	"Story.spec",
@@ -102,6 +103,7 @@ local EXPECTED_SPECS = {
 	"VillageLevels.spec",
 	"VillageLots.spec",
 	"Visitor.spec",
+	"Wildlife.spec", -- 2026-12-09 : animaux sauvages animés du décor, éteints
 }
 
 return function(): boolean

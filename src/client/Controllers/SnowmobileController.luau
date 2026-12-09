@@ -1,0 +1,479 @@
+--!strict
+-- SnowmobileController : côté client de la motoneige du joueur (prendre sa motoneige ou monter derrière un ami, gâchettes et direction, descendre, copie lissée des motoneiges en route) ; n'envoie que des intentions. Propriétaire : lead-luau-developer.
+--
+-- Principes (DEC-097 points 12 et 14 ; Services/SnowmobileService ; reprend GroomerController) :
+-- - Intentions seulement : SnowmobileStart(), SnowmobileDrive(gâchette -1..1, direction -1..1) au changement (au plus
+--   toutes les Config/Snowmobile.MinSendSeconds) et toutes les ResendSeconds tant qu'une commande est tenue,
+--   SnowmobileExit(), SnowmobileBoard(UserId du conducteur). Le serveur décide de tout (vitesse, pente, virage,
+--   bords, obstacles) sur SON horloge.
+-- - Inerte tant que l'attribut Player SnowmobileReady est faux (drapeau Config/Features.Snowmobile éteint, ou motoneige
+--   pas encore débloquée) : SnowmobileSummon ne fait rien, sauf monter derrière un ami dont la motoneige a une place.
+-- - Entrées (D6) : SnowmobileSummon (contexte Explore : L2 / H, provisoire) ; pendant une balade, contexte Snowmobile
+--   (SnowmobileThrottle R2, SnowmobileBrake L2, SnowmobileSteer stick gauche, SnowmobileExit Rond). Construction
+--   bloquée pendant la balade (BuildController.SetBlocked("Snowmobile")).
+-- - Copie lissée (comme la dameuse, U0-B) : pour CHAQUE motoneige en route (tag Types/Ride.Tag), le modèle du serveur
+--   est caché localement et une copie rejoint sa pose en douceur (GroomerRules.SmoothPose) ; les avatars du conducteur
+--   et du passager sont reposés LOCALEMENT sur les sièges de la copie à chaque image, juste avant la caméra
+--   (affichage seulement : le serveur garde la vraie position, rien n'est envoyé).
+-- - Textes : UI/Strings.Snowmobile (ui-ux) s'il existe, repli local sinon. Écran de conduite (vitesse, boutons
+--   tactiles) : à faire par l'ui-ux à partir de GetStatus / StateChanged.
+--
+-- API (pour l'ui-ux) :
+--   SnowmobileController.StateChanged : Signal<()>    -- relire GetStatus()
+--   SnowmobileController.GetStatus(): Status
+--   SnowmobileController.RequestSummon(): boolean       -- prendre sa motoneige, ou monter derrière un ami tout proche
+--   SnowmobileController.RequestExit(): boolean
+--   SnowmobileController.SetTouchThrottle(held) / SetTouchBrake(held) -- boutons tactiles maintenus
+--   SnowmobileController.IsRiding(): boolean
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local Types = Shared:WaitForChild("Types")
+local Utilities = Shared:WaitForChild("Utilities")
+local ClientContract = require(Types:WaitForChild("ClientContract"))
+local GroomerRules = require(Utilities:WaitForChild("GroomerRules"))
+local Net = require(Shared:WaitForChild("Net"))
+local Network = require(Types:WaitForChild("Network"))
+local Ride = require(Types:WaitForChild("Ride"))
+local Signal = require(Utilities:WaitForChild("Signal"))
+local Snowmobile = require(Config:WaitForChild("Snowmobile"))
+
+local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
+local BuildController = require(script.Parent:WaitForChild("BuildController"))
+local GroomerController = require(script.Parent:WaitForChild("GroomerController"))
+local InputController = require(script.Parent:WaitForChild("InputController"))
+
+export type Status = {
+	ready: boolean, -- « Prendre la motoneige » possible (attribut serveur)
+	state: string, -- "" | "Driving" | "Passenger"
+	speed: number, -- studs/s (attribut serveur, conducteur seulement)
+	pending: boolean, -- une demande attend sa réponse
+	boardTarget: number, -- UserId d'un ami tout proche dont la motoneige a une place, 0 sinon
+}
+
+local ATTR = ClientContract.PlayerAttributes
+local SATTR = ClientContract.SnowmobileAttributes
+local BLOCK_REASON = "Snowmobile"
+local PENDING_TIMEOUT = 3
+local STEER_STEP = 0.1
+local BOARD_CHECK = 0.25 -- s entre deux recherches d'une place libre à proximité
+local POSE_BIND = "MET_SnowmobileSmoothPose"
+local RIDE_ACTIONS: { any } = { "SnowmobileThrottle", "SnowmobileBrake", "SnowmobileSteer", "SnowmobileExit" }
+
+-- Textes de REPLI (définitifs : UI/Strings.Snowmobile de l'ui-ux, mêmes clés).
+local FALLBACK: { [string]: string } = table.freeze({
+	Refused = "Impossible de prendre la motoneige ici.",
+	Locked = "La motoneige se débloque plus tard dans l'aventure.",
+	Busy = "Tu es déjà occupé.",
+	OutOfZone = "Pas de place pour la motoneige ici.",
+	Overlap = "Quelque chose gêne devant toi.",
+	Full = "Il n'y a plus de place derrière.",
+	TooFar = "Approche-toi de la motoneige.",
+	NotOwner = "Seuls les amis du conducteur peuvent monter derrière.",
+	Unavailable = "La motoneige n'est pas disponible.",
+	Driver = "Le conducteur s'est arrêté : tu descends.",
+	Race = "Course en cours : la motoneige attendra.",
+})
+
+local SnowmobileController = {}
+
+SnowmobileController.StateChanged = Signal.new() :: Signal.Signal<()>
+
+local player = Players.LocalPlayer
+local riding = false
+local pendingUntil = 0
+local touchThrottle = false
+local touchBrake = false
+local lastSent = { throttle = 0, steer = 0, at = 0 }
+local boardTarget = 0
+local nextBoardCheck = 0
+local lastSignature = ""
+
+local function text(key: string): string
+	local source = (Strings :: any).Snowmobile
+	local value = if typeof(source) == "table" then source[key] else nil
+	return if typeof(value) == "string" then value else (FALLBACK[key] or FALLBACK.Refused)
+end
+
+local function state(): string
+	local value = player:GetAttribute(ATTR.SnowmobileState)
+	return if typeof(value) == "string" then value else ""
+end
+
+function SnowmobileController.GetStatus(): Status
+	local speed = player:GetAttribute(ATTR.SnowmobileSpeed)
+	return {
+		ready = player:GetAttribute(ATTR.SnowmobileReady) == true,
+		state = state(),
+		speed = if typeof(speed) == "number" then speed else 0,
+		pending = os.clock() < pendingUntil,
+		boardTarget = boardTarget,
+	}
+end
+
+function SnowmobileController.IsRiding(): boolean
+	return riding
+end
+
+local function publishIfChanged()
+	local s = SnowmobileController.GetStatus()
+	local signature = `{s.ready}|{s.state}|{s.speed}|{s.pending}|{s.boardTarget}`
+	if signature ~= lastSignature then
+		lastSignature = signature
+		SnowmobileController.StateChanged:Fire()
+	end
+end
+
+local function message(value: string, tone: BuildController.Tone)
+	BuildController.Message:Fire(value, tone)
+end
+
+-- ===== Motoneiges en route (copies lissées) =====
+
+type Smoother = {
+	source: Model,
+	copy: Model?,
+	seat: Attachment?,
+	pose: CFrame?,
+	hidden: { Instance },
+}
+
+local smoothers: { [Model]: Smoother } = {}
+local bound = false
+
+local function setModifier(instance: Instance, value: number)
+	if instance:IsA("BasePart") then
+		instance.LocalTransparencyModifier = value
+	elseif instance:IsA("Decal") then
+		instance.LocalTransparencyModifier = value
+	end
+end
+
+local function rootOf(userId: number): BasePart?
+	if userId <= 0 then
+		return nil
+	end
+	local owner = Players:GetPlayerByUserId(userId)
+	local character = if owner then owner.Character else nil
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	return if root and root:IsA("BasePart") then root else nil
+end
+
+local function buildCopy(smoother: Smoother): boolean
+	local source = smoother.source
+	if source.Parent == nil or source:FindFirstChildWhichIsA("BasePart", true) == nil then
+		return false
+	end
+	local ok, copy = pcall(function(): Model
+		source.Archivable = true
+		return source:Clone()
+	end)
+	if not ok or copy == nil then
+		return false
+	end
+	copy.Name = `{source.Name}_Local`
+	for _, d in copy:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+		elseif d:IsA("LuaSourceContainer") then
+			d:Destroy()
+		end
+	end
+	CollectionService:RemoveTag(copy, Ride.Tag)
+	copy.Parent = Workspace.CurrentCamera
+	smoother.copy = copy
+	local seat = copy:FindFirstChild("Seat", true)
+	smoother.seat = if seat and seat:IsA("Attachment") then seat else nil
+	for _, d in source:GetDescendants() do
+		if d:IsA("BasePart") or d:IsA("Decal") then
+			setModifier(d, 1)
+			table.insert(smoother.hidden, d)
+		end
+	end
+	smoother.pose = source:GetPivot()
+	copy:PivotTo(smoother.pose :: CFrame)
+	return true
+end
+
+-- Siège d'un rôle sur la copie (mêmes règles que SnowmobileService : repère `Seat`, décalage du passager, hauteur du
+-- HumanoidRootPart d'un avatar assis).
+local function seatOnCopy(smoother: Smoother, passenger: boolean): CFrame?
+	local copy = smoother.copy
+	if copy == nil then
+		return nil
+	end
+	local seat = smoother.seat
+	local pivot = copy:GetPivot()
+	local driver = if seat and seat.Parent ~= nil
+		then CFrame.new(seat.WorldPosition) * pivot.Rotation
+		else pivot * CFrame.new(Snowmobile.DriverSeat)
+	local cframe = if passenger then driver * CFrame.new(Snowmobile.PassengerSeat - Snowmobile.DriverSeat) else driver
+	return cframe * CFrame.new(0, Snowmobile.SeatRootLift, 0)
+end
+
+local function placeLocalRider(smoother: Smoother, userId: unknown, passenger: boolean)
+	if typeof(userId) ~= "number" then
+		return
+	end
+	local root = rootOf(userId)
+	local target = seatOnCopy(smoother, passenger)
+	if root and target and root.Anchored then
+		local character = root.Parent
+		if character and character:IsA("Model") then
+			character:PivotTo(target)
+		end
+	end
+end
+
+local function poseStep(dt: number)
+	for source, smoother in smoothers do
+		if smoother.copy == nil and not buildCopy(smoother) then
+			continue
+		end
+		local copy = smoother.copy
+		if copy and source.Parent ~= nil then
+			local pose = GroomerRules.SmoothPose(smoother.pose, source:GetPivot(), dt)
+			smoother.pose = pose
+			copy:PivotTo(pose)
+			placeLocalRider(smoother, source:GetAttribute(SATTR.OwnerUserId), false)
+			placeLocalRider(smoother, source:GetAttribute(SATTR.PassengerUserId), true)
+		end
+	end
+end
+
+local function updateBinding()
+	local wanted = next(smoothers) ~= nil
+	if wanted == bound then
+		return
+	end
+	bound = wanted
+	if wanted then
+		RunService:BindToRenderStep(POSE_BIND, Enum.RenderPriority.Camera.Value - 1, poseStep)
+	else
+		RunService:UnbindFromRenderStep(POSE_BIND)
+	end
+end
+
+local function removeSmoother(source: Model)
+	local smoother = smoothers[source]
+	if smoother == nil then
+		return
+	end
+	smoothers[source] = nil
+	for _, instance in smoother.hidden do
+		setModifier(instance, 0)
+	end
+	if smoother.copy then
+		smoother.copy:Destroy()
+	end
+	updateBinding()
+end
+
+local function addSmoother(instance: Instance)
+	if not instance:IsA("Model") or smoothers[instance :: Model] ~= nil or not instance:IsDescendantOf(Workspace) then
+		return
+	end
+	smoothers[instance :: Model] = { source = instance :: Model, copy = nil, seat = nil, pose = nil, hidden = {} }
+	updateBinding()
+end
+
+-- ===== Monter derrière un ami =====
+
+-- Motoneige d'un autre joueur tout proche avec une place libre (attribut PassengerOpen du serveur) : UserId, 0 sinon.
+local function findBoardTarget(): number
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if root == nil or not root:IsA("BasePart") or riding then
+		return 0
+	end
+	local best, bestDistance = 0, Snowmobile.BoardDistance
+	for _, model in CollectionService:GetTagged(Ride.Tag) do
+		if model:IsA("Model") and model:GetAttribute(SATTR.PassengerOpen) == true then
+			local owner = model:GetAttribute(SATTR.OwnerUserId)
+			if typeof(owner) == "number" and owner ~= player.UserId then
+				local distance = (model:GetPivot().Position - root.Position).Magnitude
+				if distance <= bestDistance then
+					best, bestDistance = owner, distance
+				end
+			end
+		end
+	end
+	return best
+end
+
+-- ===== Intentions =====
+
+function SnowmobileController.RequestSummon(): boolean
+	if riding or os.clock() < pendingUntil or BuildController.IsPaused() or GroomerController.IsDriving() then
+		return false
+	end
+	local target = findBoardTarget()
+	if target ~= 0 then
+		pendingUntil = os.clock() + PENDING_TIMEOUT
+		Net.FireServer(Network.Names.SnowmobileBoard, target)
+		publishIfChanged()
+		return true
+	end
+	if player:GetAttribute(ATTR.SnowmobileReady) ~= true then
+		return false
+	end
+	pendingUntil = os.clock() + PENDING_TIMEOUT
+	Net.FireServer(Network.Names.SnowmobileStart)
+	publishIfChanged()
+	return true
+end
+
+function SnowmobileController.RequestExit(): boolean
+	if not riding then
+		return false
+	end
+	Net.FireServer(Network.Names.SnowmobileExit)
+	return true
+end
+
+function SnowmobileController.SetTouchThrottle(held: boolean)
+	touchThrottle = held == true
+end
+
+function SnowmobileController.SetTouchBrake(held: boolean)
+	touchBrake = held == true
+end
+
+local function sendDrive(throttle: number, steer: number, now: number)
+	lastSent.throttle, lastSent.steer, lastSent.at = throttle, steer, now
+	Net.FireServer(Network.Names.SnowmobileDrive, throttle, steer)
+end
+
+-- Chaque image en conduite : intention au changement (au plus toutes les MinSendSeconds), renvoyée toutes les
+-- ResendSeconds tant qu'une commande est tenue (le serveur ne la garde que IntentHoldSeconds).
+local function updateDrive()
+	local now = os.clock()
+	local paused = BuildController.IsPaused()
+	local forward = not paused and (InputController.GetState("SnowmobileThrottle") == true or touchThrottle)
+	local back = not paused and (InputController.GetState("SnowmobileBrake") == true or touchBrake)
+	local throttle = (if forward then 1 else 0) - (if back then 1 else 0)
+	local stick = InputController.GetState("SnowmobileSteer")
+	local raw = if typeof(stick) == "Vector2" and not paused then stick.X else 0
+	local steer = math.clamp(math.round(raw / STEER_STEP) * STEER_STEP, -1, 1)
+	local elapsed = now - lastSent.at
+	local changed = throttle ~= lastSent.throttle or math.abs(steer - lastSent.steer) > 1e-6
+	local held = throttle ~= 0 or steer ~= 0
+	if (changed and elapsed >= Snowmobile.MinSendSeconds) or (held and elapsed >= Snowmobile.ResendSeconds) then
+		sendDrive(throttle, steer, now)
+	end
+end
+
+-- Un saut (Croix) lève l'avatar de son siège côté client : on le rassoit (le serveur le tient ancré de toute façon).
+local function keepSeated()
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if humanoid and not humanoid.Sit and humanoid.Health > 0 then
+		humanoid.Sit = true
+	end
+end
+
+-- ===== État de la balade =====
+
+local function setRiding(active: boolean)
+	if active == riding then
+		return
+	end
+	riding = active
+	touchThrottle, touchBrake = false, false
+	InputController.SetContext("Snowmobile", active)
+	InputController.ResetStates(RIDE_ACTIONS)
+	BuildController.SetBlocked(BLOCK_REASON, active)
+	lastSent.throttle, lastSent.steer, lastSent.at = 0, 0, 0
+	boardTarget = 0
+end
+
+local function onStateChanged()
+	setRiding(state() ~= "")
+	publishIfChanged()
+end
+
+local function onActionResult(payload: unknown)
+	if typeof(payload) ~= "table" then
+		return
+	end
+	local result = payload :: ClientContract.ActionResult
+	local action = result.action
+	if action == "SnowmobileStart" or action == "SnowmobileBoard" then
+		pendingUntil = 0
+		if not result.ok then
+			message(text(result.error or "Refused"), "error")
+		end
+		publishIfChanged()
+	elseif action == "SnowmobileExit" and result.ok then
+		local reason = result.reason
+		if reason == "Driver" or reason == "Race" then
+			message(text(reason), "info")
+		end
+		publishIfChanged()
+	end
+end
+
+-- ===== Cycle de vie =====
+
+function SnowmobileController.Init() end
+
+function SnowmobileController.Start()
+	local summon = InputController.GetAction("SnowmobileSummon")
+	if summon then
+		summon.Pressed:Connect(function()
+			SnowmobileController.RequestSummon()
+		end)
+	end
+	local exitAction = InputController.GetAction("SnowmobileExit")
+	if exitAction then
+		exitAction.Pressed:Connect(function()
+			SnowmobileController.RequestExit()
+		end)
+	end
+	Net.OnClientEvent(Network.Names.ActionResult, onActionResult)
+	player:GetAttributeChangedSignal(ATTR.SnowmobileState):Connect(onStateChanged)
+	player:GetAttributeChangedSignal(ATTR.SnowmobileReady):Connect(publishIfChanged)
+	player:GetAttributeChangedSignal(ATTR.SnowmobileSpeed):Connect(publishIfChanged)
+	CollectionService:GetInstanceAddedSignal(Ride.Tag):Connect(addSmoother)
+	CollectionService:GetInstanceRemovedSignal(Ride.Tag):Connect(function(instance: Instance)
+		if instance:IsA("Model") then
+			removeSmoother(instance :: Model)
+		end
+	end)
+	for _, instance in CollectionService:GetTagged(Ride.Tag) do
+		addSmoother(instance)
+	end
+	RunService.Heartbeat:Connect(function()
+		if riding then
+			if state() == "Driving" then
+				updateDrive()
+			end
+			keepSeated()
+			return
+		end
+		local now = os.clock()
+		if now >= nextBoardCheck and next(smoothers) ~= nil then
+			nextBoardCheck = now + BOARD_CHECK
+			local target = findBoardTarget()
+			if target ~= boardTarget then
+				boardTarget = target
+				publishIfChanged()
+			end
+		elseif boardTarget ~= 0 and next(smoothers) == nil then
+			boardTarget = 0
+			publishIfChanged()
+		end
+	end)
+	onStateChanged()
+end
+
+return SnowmobileController

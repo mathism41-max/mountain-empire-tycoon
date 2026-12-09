@@ -1,0 +1,308 @@
+--!strict
+-- SnowmobileRules : règles PURES de la motoneige du joueur (intention du client, bonus de glisse en mode libre et égalité en course, conduite pas à pas : vitesse, pente, Grimpe, virage, bords et obstacles ; déblocage ; zone de conduite). Propriétaire : lead-luau-developer.
+-- Module PUR (aucun service ni Instance ; Vector2 seulement), testé par tests/unit/Snowmobile.spec.
+-- Valeurs : Config/Snowmobile. Contrats : Types/Ride. Appliqué par Services/SnowmobileService (serveur, AUTORITÉ).
+--
+-- Comme la dameuse (GroomerRules) : le client n'envoie que des INTENTIONS (gâchette -1..1, direction -1..1). Une
+-- intention ne tient que IntentHoldSeconds (un client muet s'arrête seul) ; un pas ne simule jamais plus de
+-- MaxStepSeconds (une saccade du serveur ne fait pas « sauter » la motoneige) ; la vitesse ne dépasse jamais
+-- HardMaxSpeed : un pas avance d'au plus HardMaxSpeed × MaxStepSeconds studs. Aucune position ni vitesse du client.
+--
+-- Repère : plan local de la vallée en studs, `heading` unitaire ; « à droite » de (x, z) = (-z, x) (même sens que la
+-- caméra de Roblox : regard -Z, droite +X). Hauteurs : n'importe quel repère vertical, du moment qu'il est le même.
+
+local Ride = require(script.Parent.Parent.Types.Ride)
+local Snowmobile = require(script.Parent.Parent.Config.Snowmobile)
+
+type RideStats = Ride.RideStats
+type RideEffect = Ride.RideEffect
+type Config = Snowmobile.SnowmobileConfig
+
+-- État de conduite tenu par le serveur seulement.
+export type Drive = {
+	pos: Vector2, -- studs, plan local
+	heading: Vector2, -- unitaire
+	speed: number, -- studs/s, négatif en marche arrière
+	throttle: number, -- dernière intention (-1..1)
+	steer: number,
+	intentAt: number, -- horloge serveur de la dernière intention
+	-- Diagnostics (MET_Debug)
+	traveled: number, -- studs parcourus
+	edgeStops: number, -- arrêts au bord de la zone de conduite ou du terrain
+	obstacleStops: number, -- arrêts devant un obstacle
+	climbStops: number, -- arrêts devant une pente trop raide
+	maxStep: number, -- plus grand déplacement en un pas (studs)
+}
+
+-- Monde vu par un pas, fourni par le service (rayons sur le terrain, obstacles, zone de conduite).
+export type Env = {
+	heightAt: (p: Vector2) -> number?, -- hauteur du sol, nil hors terrain
+	inArea: (p: Vector2) -> boolean, -- zone de conduite
+	isBlocked: ((from: Vector2, to: Vector2) -> boolean)?, -- obstacle entre deux positions
+}
+
+-- Résultat d'un pas : "Edge" (bord, terrain absent), "Obstacle", "Climb" (pente trop raide) ou nil.
+export type StepStop = "Edge" | "Obstacle" | "Climb"
+
+local SnowmobileRules = {}
+
+local function finite(value: unknown): boolean
+	return typeof(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
+end
+
+local function unitOr(v: Vector2, fallback: Vector2): Vector2
+	if v.X ~= v.X or v.Y ~= v.Y or v.Magnitude < 1e-6 then
+		return fallback
+	end
+	return v.Unit
+end
+
+-- ===== Intention du client =====
+
+-- Arguments de la Remote SnowmobileDrive : (throttle, steer), deux nombres finis dans -1..1. Rien d'autre.
+function SnowmobileRules.IsValidDrive(throttle: unknown, steer: unknown, ...: unknown): boolean
+	return select("#", ...) == 0
+		and finite(throttle)
+		and finite(steer)
+		and (throttle :: number) >= -1
+		and (throttle :: number) <= 1
+		and (steer :: number) >= -1
+		and (steer :: number) <= 1
+end
+
+-- Argument de la Remote SnowmobileBoard : (driverUserId), entier positif (UserId du conducteur visé).
+function SnowmobileRules.IsValidBoard(driverUserId: unknown, ...: unknown): boolean
+	return select("#", ...) == 0
+		and finite(driverUserId)
+		and (driverUserId :: number) >= 1
+		and (driverUserId :: number) < 2 ^ 53
+		and math.floor(driverUserId :: number) == driverUserId
+end
+
+function SnowmobileRules.Intent(drive: Drive, now: number, throttle: number, steer: number)
+	drive.throttle = math.clamp(throttle, -1, 1)
+	drive.steer = math.clamp(steer, -1, 1)
+	drive.intentAt = now
+end
+
+-- Intention en vigueur : (gâchette, direction), (0, 0) si la dernière a plus de IntentHoldSeconds.
+function SnowmobileRules.ActiveInput(drive: Drive, now: number, config: Config?): (number, number)
+	local c = config or Snowmobile
+	if now - drive.intentAt > c.IntentHoldSeconds then
+		return 0, 0
+	end
+	return drive.throttle, drive.steer
+end
+
+-- ===== Glisse : données d'un objet, voie B =====
+
+-- Données de glisse d'un objet (forme de Types/Ride.RideStats) relues prudemment : bonus fini borné à
+-- [0, MaxSpeedBonus], capacités connues seulement (les autres sont ignorées). nil si la forme est fausse.
+function SnowmobileRules.SanitizeStats(value: unknown, config: Config?): RideStats?
+	local c = config or Snowmobile
+	if typeof(value) ~= "table" then
+		return nil
+	end
+	local raw = value :: any
+	if not finite(raw.speedBonus) or typeof(raw.abilities) ~= "table" then
+		return nil
+	end
+	local abilities: { string } = {}
+	local seen: { [string]: boolean } = {}
+	for index, ability in raw.abilities do
+		if typeof(index) ~= "number" or index > 16 then
+			return nil
+		end
+		if typeof(ability) == "string" and Ride.Abilities[ability] and not seen[ability] then
+			seen[ability] = true
+			table.insert(abilities, ability)
+		end
+	end
+	return { speedBonus = math.clamp(raw.speedBonus, 0, c.MaxSpeedBonus), abilities = abilities }
+end
+
+-- Effet réel (voie B, DEC-097 point 14) : en course, égalité (vitesse de base, aucune capacité) ; en mode libre, bonus
+-- et capacités de l'objet équipé. Sans objet : vitesse de base, aucune capacité.
+function SnowmobileRules.Effective(stats: RideStats?, racing: boolean, config: Config?): RideEffect
+	local c = config or Snowmobile
+	if racing or stats == nil then
+		return { speedMultiplier = 1, passenger = false, climb = false }
+	end
+	local clean = SnowmobileRules.SanitizeStats(stats, c)
+	if clean == nil then
+		return { speedMultiplier = 1, passenger = false, climb = false }
+	end
+	local has: { [string]: boolean } = {}
+	for _, ability in clean.abilities do
+		has[ability] = true
+	end
+	return {
+		speedMultiplier = 1 + clean.speedBonus,
+		passenger = has.Passenger == true,
+		climb = has.Climb == true,
+	}
+end
+
+-- Vitesse maximale en avant (studs/s) pour cet effet, jamais au-delà de HardMaxSpeed.
+function SnowmobileRules.MaxSpeed(effect: RideEffect, config: Config?): number
+	local c = config or Snowmobile
+	local multiplier = math.clamp(effect.speedMultiplier, 1, 1 + c.MaxSpeedBonus)
+	return math.min(c.BaseSpeed * multiplier, c.HardMaxSpeed)
+end
+
+-- Pente montante maximale (dénivelé / distance) : ClimbGrade avec Grimpe, MaxClimbGrade sinon.
+function SnowmobileRules.ClimbLimit(effect: RideEffect, config: Config?): number
+	local c = config or Snowmobile
+	return if effect.climb then c.ClimbGrade else c.MaxClimbGrade
+end
+
+-- ===== Déblocage =====
+
+-- Motoneige disponible pour ce niveau du joueur (Unlock.Level, PROVISOIRE).
+function SnowmobileRules.IsUnlocked(level: unknown, config: Config?): boolean
+	local c = config or Snowmobile
+	return finite(level) and (level :: number) >= c.Unlock.Level
+end
+
+-- ===== Zone de conduite =====
+
+-- Point local (studs) dans la zone de conduite (union de rectangles en mètres) ?
+function SnowmobileRules.InArea(p: Vector2, studsPerMeter: number, config: Config?): boolean
+	local c = config or Snowmobile
+	if p.X ~= p.X or p.Y ~= p.Y or studsPerMeter <= 0 then
+		return false
+	end
+	local m = p / studsPerMeter
+	for _, rect in c.Areas do
+		if m.X >= rect.min.X and m.X <= rect.max.X and m.Y >= rect.min.Y and m.Y <= rect.max.Y then
+			return true
+		end
+	end
+	return false
+end
+
+-- Point d'apparition : SummonAhead studs devant le joueur (regard à plat, local), jamais ailleurs.
+function SnowmobileRules.SummonPoint(rootLocal: Vector2, lookLocal: Vector2, config: Config?): (Vector2, Vector2)
+	local c = config or Snowmobile
+	local heading = unitOr(lookLocal, Vector2.new(0, -1))
+	return rootLocal + heading * c.SummonAhead, heading
+end
+
+-- ===== Conduite =====
+
+function SnowmobileRules.NewDrive(pos: Vector2, heading: Vector2, now: number): Drive
+	return {
+		pos = pos,
+		heading = unitOr(heading, Vector2.new(0, -1)),
+		speed = 0,
+		throttle = 0,
+		steer = 0,
+		intentAt = now - math.huge,
+		traveled = 0,
+		edgeStops = 0,
+		obstacleStops = 0,
+		climbStops = 0,
+		maxStep = 0,
+	}
+end
+
+-- Tourne `heading` de `angle` radians vers la droite (angle négatif : vers la gauche).
+function SnowmobileRules.TurnRight(heading: Vector2, angle: number): Vector2
+	local c, s = math.cos(angle), math.sin(angle)
+	return unitOr(Vector2.new(heading.X * c - heading.Y * s, heading.Y * c + heading.X * s), heading)
+end
+
+-- Pente (dénivelé / distance à plat) dans la direction `dir` depuis `pos`, mesurée sur ProbeStuds ; 0 si le terrain
+-- manque d'un côté.
+function SnowmobileRules.Grade(heightAt: (Vector2) -> number?, pos: Vector2, dir: Vector2, config: Config?): number
+	local c = config or Snowmobile
+	local here = heightAt(pos)
+	local ahead = heightAt(pos + dir * c.ProbeStuds)
+	if here == nil or ahead == nil or here ~= here or ahead ~= ahead then
+		return 0
+	end
+	return (ahead - here) / c.ProbeStuds
+end
+
+-- Avance la conduite de `dt` secondes (borné à MaxStepSeconds) sur l'horloge SERVEUR. Renvoie le motif d'arrêt de ce
+-- pas, nil s'il a roulé librement (ou s'il était à l'arrêt).
+function SnowmobileRules.Step(
+	drive: Drive,
+	now: number,
+	dt: number,
+	effect: RideEffect,
+	env: Env,
+	config: Config?
+): StepStop?
+	local c = config or Snowmobile
+	if dt ~= dt or dt <= 0 then
+		return nil
+	end
+	dt = math.min(dt, c.MaxStepSeconds)
+	local throttle, steer = SnowmobileRules.ActiveInput(drive, now, c)
+	local maxForward = SnowmobileRules.MaxSpeed(effect, c)
+	local v = drive.speed
+	if v ~= v then
+		v = 0
+	end
+	-- Gâchettes : avant (accélère, ou freine en marche arrière), arrière (freine, puis recule), aucune (ralentit).
+	if throttle > 0 then
+		v = if v < 0 then math.min(0, v + c.Brake * dt) else v + c.Accel * throttle * dt
+	elseif throttle < 0 then
+		v = if v > 0 then math.max(0, v + c.Brake * throttle * dt) else v + c.Accel * 0.5 * throttle * dt
+	elseif v > 0 then
+		v = math.max(0, v - c.Coast * dt)
+	elseif v < 0 then
+		v = math.min(0, v + c.Coast * dt)
+	end
+	-- Pente : seulement en roulant ou gâchette tenue (à l'arrêt sans gâchette, la motoneige reste garée).
+	local grade = SnowmobileRules.Grade(env.heightAt, drive.pos, drive.heading, c)
+	if throttle ~= 0 or math.abs(v) > 0.5 then
+		local sine = grade / math.sqrt(1 + grade * grade)
+		v -= c.Gravity * sine * dt
+	end
+	v = math.clamp(v, -c.ReverseSpeed, maxForward)
+	-- Grimpe : en avant dans une montée plus raide que la limite, ou en arrière dans une descente aussi raide : arrêt.
+	local limit = SnowmobileRules.ClimbLimit(effect, c)
+	if (v > 0 and grade > limit) or (v < 0 and -grade > limit) then
+		drive.climbStops += 1
+		drive.speed = 0
+		return "Climb"
+	end
+	-- Virage : proportionnel à la vitesse jusqu'à TurnFullSpeed (inversé en marche arrière, comme un vrai véhicule).
+	local turn = math.clamp(math.abs(v) / c.TurnFullSpeed, 0, 1) * (if v < 0 then -1 else 1)
+	if steer ~= 0 and turn ~= 0 then
+		drive.heading = SnowmobileRules.TurnRight(drive.heading, math.rad(c.TurnRateDegrees) * steer * turn * dt)
+	end
+	local delta = drive.heading * v * dt
+	local distance = delta.Magnitude
+	if distance < 1e-6 then
+		drive.speed = v
+		return nil
+	end
+	local nextPos = drive.pos + delta
+	if not env.inArea(nextPos) or env.heightAt(nextPos) == nil then
+		drive.speed = 0
+		drive.edgeStops += 1
+		return "Edge"
+	end
+	local blocked = env.isBlocked
+	if blocked and blocked(drive.pos, nextPos) then
+		drive.speed = 0
+		drive.obstacleStops += 1
+		return "Obstacle"
+	end
+	drive.pos = nextPos
+	drive.speed = v
+	drive.traveled += distance
+	drive.maxStep = math.max(drive.maxStep, distance)
+	return nil
+end
+
+-- Plus grand déplacement possible en un pas (studs) : garde-fou « aucune téléportation » (tests, diagnostics).
+function SnowmobileRules.MaxStepStuds(config: Config?): number
+	local c = config or Snowmobile
+	return c.HardMaxSpeed * c.MaxStepSeconds
+end
+
+return table.freeze(SnowmobileRules)
