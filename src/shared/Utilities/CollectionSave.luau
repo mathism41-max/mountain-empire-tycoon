@@ -1,0 +1,485 @@
+--!strict
+-- CollectionSave : codage COMPACT de la collection v6 dans le champ `collection` de la sauvegarde (objets possédés en bits sur l'ordre figé du catalogue, étoiles, givré, diamants et numéros de série, sac, équipement, lanterne, clé de glace, boule à neige, boussole, easter eggs, carnet de nature) et décodage défensif. Propriétaire : lead-luau-developer.
+-- Module PUR. Appelé par Utilities/AlphaSave (decodeCollection, Encode). Référence : ECONOMIE_BOUTIQUE_V2 §17.12,
+-- DEC-065 (budget 24 576 octets au pire cas, mesuré par tests/unit/SaveV8.spec), DEC-097 point 22.
+--
+-- Format disque (sous-clés de `collection`, à côté de a / c / s / k du schéma v8) :
+--   b  : objets possédés, 1 bit par place de Config/Catalog.Order (256 places : 43 caractères au plus)
+--   o  : identifiants possédés HORS de l'ordre figé (liste triée, Limits.SchemaMaxCollectionOverflow au plus). C'est
+--        l'ancienne liste `o` du schéma v8 : un profil d'avant la v6 est MIGRÉ à la lecture (ses identifiants de l'ordre
+--        figé passent en bits à la sauvegarde suivante), sans changer la version du schéma.
+--   st : étoiles, 2 bits par place ; fr : givré, 1 bit par place
+--   dm : diamants, 6 caractères chacun (place sur 12 bits, numéro de série sur 24 bits ; 0 = « n° en attente »)
+--   bg : sac, 2 caractères par place (place du catalogue sur 12 bits, 0 = vide), 5 places
+--   eq : équipement, 2 caractères par emplacement de Types/Chest.EquipSlotList (0 = rien)
+--   ln : lanterne d'Émile (étape 0..3 sur 2 bits, 4 gravures sur 4 bits)
+--   ky : clé de glace { semaine du dernier remplissage, coffres du sommet restants 0..4, coffre de glace restant 0..1 }
+--   kf : semaine du dernier coffre d'ami reçu ; gb : prochaine charge de la boule à neige (os.time() du serveur)
+--   bx : boussole { semaine, 3 bits des coffres cachés pris } ; ee : 5 easter eggs (bits) ; cn : carnet de nature (6 bits)
+-- Chaînes de bits : alphabet base 64 sûr pour JSON (A-Z a-z 0-9 - _), 6 bits par caractère, bit de poids faible
+-- d'abord, caractères nuls de fin retirés (un profil sans étoile écrit "").
+-- Décodage (mêmes principes que AlphaSave) : champ absent = défaut sans correction ; caractère hors alphabet = champ
+-- écarté et compté ; incohérences écartées prudemment (étoile, givré, diamant, sac ou équipement d'un objet non
+-- possédé ; objet du sac qui n'est pas un objet à utiliser ; équipement dans le mauvais emplacement).
+-- Un ordre figé plus court que les bits lus (retour à une version plus ancienne du jeu) : les places inconnues sont
+-- écartées et comptées. Avant d'allumer Config/Features.Chests, une version de schéma protégera ce cas (voir
+-- docs/TechnicalArchitecture.md, collection v6).
+
+local Catalog = require(script.Parent.Parent.Config.Catalog)
+local Chest = require(script.Parent.Parent.Types.Chest)
+local Limits = require(script.Parent.Parent.Config.Limits)
+
+export type KeyState = { week: number, summit: number, ice: number }
+export type CompassState = { week: number, bits: number }
+
+-- Champs v6 de la collection (en mémoire), à côté de owned / applied / chests / shards / coopDay.
+export type V6Fields = {
+	stars: { [string]: number },
+	frost: { [string]: boolean },
+	diamonds: { [string]: number },
+	bag: { string }, -- BagSlotsMax places, "" = vide
+	equip: { [string]: string }, -- Types/Chest.EquipSlotList -> identifiant
+	lantern: number,
+	key: KeyState,
+	friendWeek: number,
+	globeNext: number,
+	compass: CompassState,
+	eggs: number,
+	notebook: number,
+}
+
+type Tally = { count: number }
+
+local ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+local CHAR_VALUE: { [number]: number } = {}
+for index = 1, #ALPHABET do
+	CHAR_VALUE[string.byte(ALPHABET, index)] = index - 1
+end
+local INDEX_BITS = 12 -- place du catalogue (1..4095)
+local SERIAL_BITS = 24
+local DIAMOND_CHARS = (INDEX_BITS + SERIAL_BITS) // 6
+local STAR_BITS = 2
+local LANTERN_MAX = 63 -- 6 bits
+local EGGS_MAX = 31 -- 5 bits
+local NOTEBOOK_MAX = 63 -- 6 bits
+local COMPASS_BITS_MAX = 7 -- 3 coffres cachés
+local KEY_SUMMIT_MAX = 4
+local KEY_ICE_MAX = 1
+local TIME_MAX = 2 ^ 31 - 1
+
+local CollectionSave = {}
+
+CollectionSave.BagSlotsMax = 5
+CollectionSave.SerialMax = 2 ^ SERIAL_BITS - 1
+
+-- ===== Chaînes de bits =====
+
+export type BitWriter = { chars: { string }, acc: number, count: number }
+
+local function newWriter(): BitWriter
+	return { chars = {}, acc = 0, count = 0 }
+end
+
+-- Écrit `value` (entier 0..2^width - 1) sur `width` bits, poids faible d'abord.
+local function write(w: BitWriter, value: number, width: number)
+	local v = value
+	for _ = 1, width do
+		if v % 2 == 1 then
+			w.acc += 2 ^ w.count
+		end
+		v = v // 2
+		w.count += 1
+		if w.count == 6 then
+			table.insert(w.chars, string.sub(ALPHABET, w.acc + 1, w.acc + 1))
+			w.acc, w.count = 0, 0
+		end
+	end
+end
+
+-- Chaîne finale, caractères nuls ("A") de fin retirés.
+local function finish(w: BitWriter): string
+	if w.count > 0 then
+		table.insert(w.chars, string.sub(ALPHABET, w.acc + 1, w.acc + 1))
+	end
+	local last = #w.chars
+	while last > 0 and w.chars[last] == "A" do
+		last -= 1
+	end
+	return table.concat(w.chars, "", 1, last)
+end
+
+export type BitReader = { values: { number }, pos: number }
+
+-- Lecteur ; nil si la valeur n'est pas une chaîne de l'alphabet.
+local function newReader(value: unknown): BitReader?
+	if typeof(value) ~= "string" then
+		return nil
+	end
+	local values: { number } = {}
+	for index = 1, #value do
+		local v = CHAR_VALUE[string.byte(value, index)]
+		if v == nil then
+			return nil
+		end
+		values[index] = v
+	end
+	return { values = values, pos = 0 }
+end
+
+-- Lit `width` bits (au-delà de la fin : 0).
+local function read(r: BitReader, width: number): number
+	local result = 0
+	for bit = 0, width - 1 do
+		local char = r.values[r.pos // 6 + 1]
+		if char ~= nil and (char // 2 ^ (r.pos % 6)) % 2 == 1 then
+			result += 2 ^ bit
+		end
+		r.pos += 1
+	end
+	return result
+end
+
+local function bitsLeft(r: BitReader): number
+	return #r.values * 6 - r.pos
+end
+
+-- Exposé pour les tests (aller-retour du codage).
+function CollectionSave.PackInts(values: { number }, width: number): string
+	local w = newWriter()
+	for _, value in values do
+		write(w, value, width)
+	end
+	return finish(w)
+end
+
+function CollectionSave.UnpackInts(value: unknown, width: number, count: number): { number }?
+	local r = newReader(value)
+	if r == nil then
+		return nil
+	end
+	local out: { number } = {}
+	for index = 1, count do
+		out[index] = read(r, width)
+	end
+	return out
+end
+
+-- ===== Défauts =====
+
+function CollectionSave.Defaults(): V6Fields
+	return {
+		stars = {},
+		frost = {},
+		diamonds = {},
+		bag = table.create(CollectionSave.BagSlotsMax, ""),
+		equip = {},
+		lantern = 0,
+		key = { week = 0, summit = 0, ice = 0 },
+		friendWeek = 0,
+		globeNext = 0,
+		compass = { week = 0, bits = 0 },
+		eggs = 0,
+		notebook = 0,
+	}
+end
+
+-- ===== Codage =====
+
+-- Encodage des sous-clés v6 (forme disque). `owned` et les champs v6 peuvent manquer (profil construit par un test
+-- d'avant la v6) : valeurs par défaut.
+function CollectionSave.Encode(collection: { [string]: any }): { [string]: any }
+	local defaults = CollectionSave.Defaults()
+	local owned: { [string]: boolean } = collection.owned or {}
+	local stars: { [string]: number } = collection.stars or defaults.stars
+	local frost: { [string]: boolean } = collection.frost or defaults.frost
+	local diamonds: { [string]: number } = collection.diamonds or defaults.diamonds
+	local bag: { string } = collection.bag or defaults.bag
+	local equip: { [string]: string } = collection.equip or defaults.equip
+	local key: KeyState = collection.key or defaults.key
+	local compass: CompassState = collection.compass or defaults.compass
+	local order = Catalog.Order
+	local ownedBits, starBits, frostBits = newWriter(), newWriter(), newWriter()
+	for _, id in order do
+		write(ownedBits, if owned[id] then 1 else 0, 1)
+		write(starBits, math.clamp(stars[id] or 0, 0, 3), STAR_BITS)
+		write(frostBits, if frost[id] then 1 else 0, 1)
+	end
+	local overflow: { string } = {}
+	for id in owned do
+		if Catalog.Index[id] == nil then
+			table.insert(overflow, id)
+		end
+	end
+	table.sort(overflow)
+	-- Diamants dans l'ordre du catalogue (sauvegardes comparables).
+	local diamondWriter = newWriter()
+	for position, id in order do
+		local serial = diamonds[id]
+		if serial ~= nil then
+			write(diamondWriter, position, INDEX_BITS)
+			write(diamondWriter, math.clamp(serial, 0, CollectionSave.SerialMax), SERIAL_BITS)
+		end
+	end
+	local bagWriter = newWriter()
+	for slot = 1, CollectionSave.BagSlotsMax do
+		write(bagWriter, Catalog.Index[bag[slot] or ""] or 0, INDEX_BITS)
+	end
+	local equipWriter = newWriter()
+	for _, slot in Chest.EquipSlotList do
+		write(equipWriter, Catalog.Index[equip[slot] or ""] or 0, INDEX_BITS)
+	end
+	return {
+		b = finish(ownedBits),
+		o = overflow,
+		st = finish(starBits),
+		fr = finish(frostBits),
+		dm = finish(diamondWriter),
+		bg = finish(bagWriter),
+		eq = finish(equipWriter),
+		ln = collection.lantern or 0,
+		ky = { key.week, key.summit, key.ice },
+		kf = collection.friendWeek or 0,
+		gb = collection.globeNext or 0,
+		bx = { compass.week, compass.bits },
+		ee = collection.eggs or 0,
+		cn = collection.notebook or 0,
+	}
+end
+
+-- ===== Décodage =====
+
+local function clampInt(value: unknown, min: number, max: number, tally: Tally): number
+	if value == nil then
+		return min
+	end
+	if typeof(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge then
+		local result = math.clamp(math.floor(value), min, max)
+		if result ~= value then
+			tally.count += 1
+		end
+		return result
+	end
+	tally.count += 1
+	return min
+end
+
+local function isCatalogId(value: unknown): boolean
+	return typeof(value) == "string"
+		and #value >= 1
+		and #value <= Limits.CatalogIdMaxLength
+		and string.match(value, "^%a[%w_]*$") ~= nil
+end
+
+-- Lecteur d'une sous-clé de bits ; valeur présente invalide : comptée, nil.
+local function reader(value: unknown, tally: Tally): BitReader?
+	if value == nil then
+		return nil
+	end
+	local r = newReader(value)
+	if r == nil then
+		tally.count += 1
+	end
+	return r
+end
+
+-- Bits au-delà de l'ordre figé (profil écrit par une version plus récente) : comptés s'ils portent une valeur.
+local function countTail(r: BitReader, width: number, tally: Tally)
+	while bitsLeft(r) >= width do
+		if read(r, width) ~= 0 then
+			tally.count += 1
+		end
+	end
+end
+
+-- Objets possédés : bits `b` (ordre figé) + liste `o` (hors ordre, ou profil d'avant la v6 : migration).
+function CollectionSave.DecodeOwned(raw: { [any]: any }, tally: Tally): { [string]: boolean }
+	local owned: { [string]: boolean } = {}
+	local count = 0
+	local r = reader(raw.b, tally)
+	if r then
+		for _, id in Catalog.Order do
+			if read(r, 1) == 1 then
+				if count < Limits.SchemaMaxCosmetics then
+					owned[id] = true
+					count += 1
+				else
+					tally.count += 1
+				end
+			end
+		end
+		countTail(r, 1, tally)
+	end
+	local list = raw.o
+	if list ~= nil and typeof(list) ~= "table" then
+		tally.count += 1
+		list = nil
+	end
+	local overflow = 0
+	for _, id in ipairs(list or {}) do
+		local inOrder = Catalog.Index[id] ~= nil
+		if not isCatalogId(id) or owned[id] or count >= Limits.SchemaMaxCosmetics then
+			tally.count += 1
+		elseif inOrder then
+			owned[id] = true -- migration : identifiant de l'ordre figé lu dans l'ancienne liste
+			count += 1
+		elseif overflow < Limits.SchemaMaxCollectionOverflow then
+			owned[id] = true
+			count += 1
+			overflow += 1
+		else
+			tally.count += 1
+		end
+	end
+	return owned
+end
+
+-- Champs v6 (étoiles, givré, diamants, sac, équipement, lanterne, clé, boule, boussole, easter eggs, carnet).
+function CollectionSave.DecodeExtras(raw: { [any]: any }, owned: { [string]: boolean }, tally: Tally): V6Fields
+	local fields = CollectionSave.Defaults()
+	local order = Catalog.Order
+	local stars = reader(raw.st, tally)
+	if stars then
+		for _, id in order do
+			local value = read(stars, STAR_BITS)
+			if value > 0 then
+				if owned[id] then
+					fields.stars[id] = value
+				else
+					tally.count += 1
+				end
+			end
+		end
+		countTail(stars, STAR_BITS, tally)
+	end
+	local frost = reader(raw.fr, tally)
+	if frost then
+		for _, id in order do
+			if read(frost, 1) == 1 then
+				if owned[id] then
+					fields.frost[id] = true
+				else
+					tally.count += 1
+				end
+			end
+		end
+		countTail(frost, 1, tally)
+	end
+	local diamonds = reader(raw.dm, tally)
+	if diamonds then
+		local kept = 0
+		while bitsLeft(diamonds) > 0 do
+			local position = read(diamonds, INDEX_BITS)
+			local serial = read(diamonds, SERIAL_BITS)
+			local id = order[position]
+			if position == 0 and serial == 0 then
+				break -- fin (caractères nuls retirés au codage)
+			elseif id == nil or not owned[id] or fields.diamonds[id] ~= nil or kept >= Limits.SchemaMaxDiamonds then
+				tally.count += 1
+			else
+				fields.diamonds[id] = serial
+				kept += 1
+			end
+		end
+	end
+	local function itemAt(position: number): string?
+		local id = order[position]
+		if id ~= nil and owned[id] then
+			return id
+		end
+		return nil
+	end
+	local bag = reader(raw.bg, tally)
+	if bag then
+		local seen: { [string]: boolean } = {}
+		for slot = 1, CollectionSave.BagSlotsMax do
+			local position = read(bag, INDEX_BITS)
+			if position ~= 0 then
+				local id = itemAt(position)
+				local entry = if id then Catalog.ById[id] else nil
+				if id == nil or entry == nil or entry.category ~= "Gadget" or seen[id] then
+					tally.count += 1
+				else
+					fields.bag[slot] = id
+					seen[id] = true
+				end
+			end
+		end
+		countTail(bag, INDEX_BITS, tally)
+	end
+	local equip = reader(raw.eq, tally)
+	if equip then
+		for _, slot in Chest.EquipSlotList do
+			local position = read(equip, INDEX_BITS)
+			if position ~= 0 then
+				local id = itemAt(position)
+				local entry = if id then Catalog.ById[id] else nil
+				if id ~= nil and entry ~= nil and CollectionSave.Fits(entry, slot) then
+					fields.equip[slot] = id
+				else
+					tally.count += 1
+				end
+			end
+		end
+		countTail(equip, INDEX_BITS, tally)
+	end
+	fields.lantern = clampInt(raw.ln, 0, LANTERN_MAX, tally)
+	local key = raw.ky
+	if typeof(key) == "table" then
+		fields.key = {
+			week = clampInt(key[1], 0, Limits.SchemaMaxDay, tally),
+			summit = clampInt(key[2], 0, KEY_SUMMIT_MAX, tally),
+			ice = clampInt(key[3], 0, KEY_ICE_MAX, tally),
+		}
+	elseif key ~= nil then
+		tally.count += 1
+	end
+	fields.friendWeek = clampInt(raw.kf, 0, Limits.SchemaMaxDay, tally)
+	fields.globeNext = clampInt(raw.gb, 0, TIME_MAX, tally)
+	local compass = raw.bx
+	if typeof(compass) == "table" then
+		fields.compass = {
+			week = clampInt(compass[1], 0, Limits.SchemaMaxDay, tally),
+			bits = clampInt(compass[2], 0, COMPASS_BITS_MAX, tally),
+		}
+	elseif compass ~= nil then
+		tally.count += 1
+	end
+	fields.eggs = clampInt(raw.ee, 0, EGGS_MAX, tally)
+	fields.notebook = clampInt(raw.cn, 0, NOTEBOOK_MAX, tally)
+	return fields
+end
+
+-- Un objet va-t-il dans cet emplacement d'équipement ? "Held" : objet à utiliser ; "Emote1".."Emote4" : émote ;
+-- autres : même nom que la famille d'équipement de l'objet.
+function CollectionSave.Fits(entry: Chest.CatalogItem, slot: string): boolean
+	if slot == "Held" then
+		return entry.category == "Gadget"
+	end
+	if string.match(slot, "^Emote%d$") ~= nil then
+		return entry.equip == "Emote"
+	end
+	return entry.equip == slot
+end
+
+-- Nombre de places du sac : 4, 5 avec un objet BagSlot équipé (sac de guide ; deux sacs ne se cumulent pas).
+function CollectionSave.BagSize(equip: { [string]: string }): number
+	for _, id in equip do
+		local entry = Catalog.ById[id]
+		if entry and entry.capability and entry.capability.kind == "BagSlot" then
+			return CollectionSave.BagSlotsMax
+		end
+	end
+	return CollectionSave.BagSlotsMax - 1
+end
+
+CollectionSave.Limits = table.freeze({
+	LanternMax = LANTERN_MAX,
+	EggsMax = EGGS_MAX,
+	NotebookMax = NOTEBOOK_MAX,
+	CompassBitsMax = COMPASS_BITS_MAX,
+	KeySummitMax = KEY_SUMMIT_MAX,
+	KeyIceMax = KEY_ICE_MAX,
+	DiamondChars = DIAMOND_CHARS,
+})
+
+return table.freeze(CollectionSave)
