@@ -41,7 +41,8 @@ local PANEL = Vector2.new(1120, 600)
 local PAGES_TOP, PAGES_BOTTOM = 72, 60
 local MARGIN_X = 52
 local SKETCH_W, SKETCH_H = 440, 290
-local ROW_H = 66
+local ROW_H = 66 -- ligne choisie (nom + détail)
+local ROW_SHORT = 42 -- autre ligne : le nom seul (passe anti-IA, MENUS_V2 §9)
 local METERS_PER_STUD = 0.4 -- comme GuideView (3 m = 7,5 studs)
 -- Image du croquis (Art, 1024 × 768, MENUS_V2 §5.1) : à renseigner à la livraison ; vide = croquis provisoire en traits.
 local SKETCH_IMAGE = ""
@@ -63,6 +64,8 @@ type Row = {
 	action: TextLabel,
 	distance: TextLabel,
 	stroke: UIStroke,
+	open: boolean, -- ligne choisie ou survolée
+	pinned: boolean, -- repère posé sur cette ligne (détail toujours affiché)
 }
 
 local player = Players.LocalPlayer
@@ -75,6 +78,7 @@ local window: RefonteKit.Window? = nil
 local list: Frame? = nil
 local pinNote: TextButton? = nil
 local helpText: TextLabel? = nil
+local entering: { GuiObject } = {} -- croquis puis liste : entrée en cascade à l'ouverture (MENUS_V2 §9)
 local emptyText: TextLabel? = nil
 local hintBar: MenuKit.HintBar? = nil
 local closeButton: MenuKit.CloseButton? = nil
@@ -221,27 +225,45 @@ local function onGo(id: string)
 	MapBook.Close()
 end
 
+-- Ligne ouverte (choisie, survolée, ou repère posé) : nom + détail ; sinon le nom seul, sur une ligne.
+local function applyOpen(row: Row)
+	local shown = row.open or row.pinned
+	row.status.Visible = shown
+	row.distance.Visible = shown
+	row.action.Visible = shown
+	row.button.Size = UDim2.new(1, 0, 0, if shown then ROW_H else ROW_SHORT)
+end
+
 local function newRow(parent: Instance): Row
 	local button = make("TextButton", {
 		Name = "Row",
 		AutoButtonColor = false,
-		BackgroundColor3 = BRISTOL,
+		BackgroundTransparency = 1, -- passe anti-IA : pas de fiche ; un trait de crayon sépare les lignes
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, ROW_H),
+		Size = UDim2.new(1, 0, 0, ROW_SHORT),
 		Text = "",
 		ZIndex = 5,
 	}, parent) :: TextButton
-	make("UICorner", { CornerRadius = UDim.new(0, 4) }, button)
 	local stroke = Components.stroke(button, K.PaperEdge, 1.5, "Edge")
+	stroke.Enabled = false
+	make("Frame", {
+		Name = "Pencil",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 8, 1, 0),
+		Size = UDim2.new(1, -16, 0, 1),
+		BackgroundColor3 = K.InkSoft,
+		BackgroundTransparency = 0.7,
+		BorderSizePixel = 0,
+		ZIndex = 6,
+	}, button)
 	local box = make("Frame", {
 		Name = "IconBox",
-		Position = UDim2.fromOffset(8, 9),
-		Size = UDim2.fromOffset(48, 48),
-		BackgroundColor3 = K.PaperShade,
+		Position = UDim2.fromOffset(8, 4),
+		Size = UDim2.fromOffset(34, 34),
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = 6,
 	}, button) :: Frame
-	make("UICorner", { CornerRadius = UDim.new(0, 8) }, box)
 	local icon = Icons.Make(box, "Star", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
@@ -250,8 +272,8 @@ local function newRow(parent: Instance): Row
 	})
 	local name = label(button, {
 		Name = "Name",
-		Position = UDim2.fromOffset(66, 4),
-		Size = UDim2.new(1, -66 - 132, 0, 30),
+		Position = UDim2.fromOffset(52, 6),
+		Size = UDim2.new(1, -52 - 132, 0, 30),
 		FontFace = F.Hand,
 		TextSize = 22,
 		TextWrapped = false,
@@ -260,8 +282,8 @@ local function newRow(parent: Instance): Row
 	})
 	local status = label(button, {
 		Name = "Status",
-		Position = UDim2.fromOffset(66, 34),
-		Size = UDim2.new(1, -66 - 132, 0, 26),
+		Position = UDim2.fromOffset(52, 36),
+		Size = UDim2.new(1, -52 - 132, 0, 26),
 		TextSize = 18,
 		TextColor3 = K.InkSoft,
 		TextWrapped = false,
@@ -291,7 +313,7 @@ local function newRow(parent: Instance): Row
 		TextXAlignment = Enum.TextXAlignment.Right,
 		ZIndex = 6,
 	})
-	return {
+	local row: Row = {
 		button = button,
 		icon = icon,
 		name = name,
@@ -299,7 +321,28 @@ local function newRow(parent: Instance): Row
 		action = action,
 		distance = distance,
 		stroke = stroke,
+		open = false,
+		pinned = false,
 	}
+	-- Détail (prix, état, distance, action) seulement pour la ligne choisie ou survolée.
+	local function setOpen(open: boolean)
+		row.open = open
+		applyOpen(row)
+	end
+	button.SelectionGained:Connect(function()
+		setOpen(true)
+	end)
+	button.SelectionLost:Connect(function()
+		setOpen(false)
+	end)
+	button.MouseEnter:Connect(function()
+		setOpen(true)
+	end)
+	button.MouseLeave:Connect(function()
+		setOpen(false)
+	end)
+	applyOpen(row)
+	return row
 end
 
 local function byPrice(a: PadGuide.GuideEntry, b: PadGuide.GuideEntry): boolean
@@ -369,8 +412,9 @@ function MapBook.Refresh()
 		local active = pin == entry.id
 		row.action.Text = if active then G.Remove else G.Go
 		row.action.TextColor3 = if active then K.RedInk else K.GoldInk
-		row.stroke.Color = if active then K.GoldInk else K.PaperEdge
-		row.stroke.Thickness = if active then 3 else 1.5
+		row.name.TextColor3 = if active then K.RedInk else K.Ink -- la punaise rouge : l'accent de la carte
+		row.pinned = active
+		applyOpen(row)
 	end
 	for id, row in rows do
 		if not seen[id] then
@@ -395,9 +439,7 @@ function MapBook.Refresh()
 			note.Text = `{G.Active} : {Strings.PadName(pin)}{far} — {G.Remove}`
 		end
 	end
-	if helpText then
-		helpText.Visible = pin == nil
-	end
+
 	refreshHints()
 end
 
@@ -506,7 +548,7 @@ local function build(playerGui: Instance)
 		Position = UDim2.fromOffset(MARGIN_X + 16, 8),
 		Size = UDim2.new(1, -(MARGIN_X + 32), 0, 44),
 		FontFace = F.Hand,
-		TextSize = 34,
+		TextSize = 44,
 		Text = M.SketchTitle,
 	})
 	local sketch = make("Frame", {
@@ -519,6 +561,7 @@ local function build(playerGui: Instance)
 	}, left.frame) :: Frame
 	Components.stroke(sketch, K.PaperEdge, 1.5, "Edge")
 	drawSketch(sketch)
+	table.insert(entering, sketch)
 	for _, x in { 0, 1 } do
 		make("Frame", {
 			Name = "Tape",
@@ -539,7 +582,7 @@ local function build(playerGui: Instance)
 		AutomaticSize = Enum.AutomaticSize.Y,
 		TextSize = 18,
 		TextColor3 = K.InkSoft,
-		Text = `{M.SketchNote} {M.SketchHelp}`,
+		Text = M.SketchNote, -- une ligne (l'aide des pas lumineux va dans l'aide du projecteur)
 	})
 
 	-- Page de droite : titre, pense-bête du repère actif (ou l'aide), liste qui défile.
@@ -548,7 +591,7 @@ local function build(playerGui: Instance)
 		Position = UDim2.fromOffset(28, 8),
 		Size = UDim2.new(1, -56, 0, 44),
 		FontFace = F.Hand,
-		TextSize = 34,
+		TextSize = 44,
 		Text = G.Title,
 	})
 	local note = make("TextButton", {
@@ -582,6 +625,7 @@ local function build(playerGui: Instance)
 		TextSize = 18,
 		TextColor3 = K.InkSoft,
 		Text = G.Help,
+		Visible = false, -- passe anti-IA : pas de paragraphe d'aide dans le menu (MENUS_V2 §9)
 	})
 	local scroll = make("ScrollingFrame", {
 		Name = "List",
@@ -598,6 +642,7 @@ local function build(playerGui: Instance)
 		Selectable = false,
 		ZIndex = 5,
 	}, right.frame) :: ScrollingFrame
+	table.insert(entering, scroll)
 	local column = make("Frame", {
 		Name = "Column",
 		BackgroundTransparency = 1,
@@ -660,6 +705,7 @@ function MapBook.Open()
 	hintKey = ""
 	MapBook.Refresh()
 	win.open(firstSelectable())
+	MenuKit.Cascade(entering)
 end
 
 function MapBook.Close()
