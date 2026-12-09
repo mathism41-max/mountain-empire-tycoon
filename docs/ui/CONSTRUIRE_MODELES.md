@@ -2,7 +2,8 @@
 
 Statut : **généré** le 2026-12-09 (ui-ux). Rien n'est branché ni vu en Play : le serveur des modèles n'existe pas encore. L'interface est codée contre le **contrat provisoire du §6**, que le Lead remplace par ses types (`src/shared/Types`) avant de brancher.
 Source : `docs/design/MODELES_STATION.md` (validé) §3 à §5, §8 (ligne ui-ux), §9 bis, §10 (critères 2 et 13) ; noms, notes d'Émile, répliques de Marcel et annonces des quartiers : `docs/narrative/CARNET_PLANS_EMILE.md` (accepté, clés `Models.*`, `Quarter.<n>.*`, `Story.Marcel.PlanUnlock.<Id>`). Remplace l'onglet Pistes et le choix de l'emplacement de `REFONTE_UI.md` §9.2 à §9.6 (le modèle donne la place).
-Code : `src/client/UI/BuildMenuRules.luau` (règles pures), `BuildTray.luau` (plateau, cartes de plan et d'objet), `DecorAutoCard.luau` (confirmation de « Décorer pour moi »), `SnowCurtain.luau` (rideau de 2 s), `Strings.BuildMenu`, ligne des quartiers dans `Refonte.luau`. Tests : `tests/unit/BuildMenu.spec.luau` (écrits, **non exécutés**).
+Mise à jour du 2026-12-09 (ui-ux) : vignettes des 10 plans sur les cartes (§2.3) et page « Nouveau plan d'Émile » (§2.6), **générées**, non vues en Play.
+Code : `src/client/UI/BuildMenuRules.luau` (règles pures), `BuildTray.luau` (plateau, cartes de plan et d'objet), `PlanPageRules.luau`, `PlanImages.luau` et `PlanUnlockPage.luau` (vignettes, page de déblocage), `DecorAutoCard.luau` (confirmation de « Décorer pour moi »), `SnowCurtain.luau` (rideau de 2 s), `Strings.BuildMenu`, ligne des quartiers dans `Refonte.luau`. Tests : `tests/unit/BuildMenu.spec.luau` (écrits, **non exécutés**).
 
 ## 1. Principes
 - **Manette PS5 d'abord**, mêmes touches qu'aujourd'hui (contexte d'entrée `Tray`) : Triangle ouvre, L1 / R1 changent d'onglet (les onglets **bouclent**), croix ← → change de carte, Croix agit, Carré = « Décorer pour moi », Rond revient ou ferme. Rien n'est sélectionnable par GuiService : la manette ne peut pas rester coincée.
@@ -42,7 +43,17 @@ Code : `src/client/UI/BuildMenuRules.luau` (règles pures), `BuildTray.luau` (pl
 - Fiche : « Plan n° 4 · Les deux rives », la note d'Émile entre guillemets (`Models.Plan.<Id>.Note`), puis selon l'état : « Rien ne se perd : tout se déplace avec toi. » / « Marcel l'ouvrira avec : le 1 000e client » / « C'est le plan de ta station. » / « La vallée se redessine : encore 12 s » / refus du serveur.
 - **Croix = Aperçu** (2e écran) : vue en hauteur de la vallée, bâtiments du modèle en fantômes, bandeau « Aperçu · Les deux rives » + `✕ Adopter · ◯ Retour`. L'aperçu dure 3 s et **se passe** : Croix adopte tout de suite.
 - **Croix = Adopter** : rideau de neige de 2 s (`SnowCurtain` : 0,5 s d'arrivée, 1 s couvert, 0,5 s de départ ; fondu simple si « Réduire les mouvements »), la station se redessine derrière, son d'achat, ligne « Nouveau plan : Les deux rives ». Aucune autre confirmation (rien n'est définitif, aucun coût).
-- **Déblocage d'un plan** (narration §1 et §2.2) : la page glisse à l'écran en 3 s, non bloquante (« Nouveau plan d'Émile : Les deux rives », `Models.Unlocked`, note d'Émile, son de page), bouton « Voir » qui ouvre Modèles sur l'aperçu de ce plan ; puis, au prochain moment calme, la bulle de Marcel (`Story.Marcel.PlanUnlock.<Id>`, plans 4 à 10). Une fois par profil (champ `mu`). Vue à coder au branchement (textes prêts).
+- **Vignettes** (2026-12-09, 10 images approuvées, ids dans `UI/PlanPageRules.Images`, fiche `docs/reports/import-plans-station-2026-12-09.md`) : chaque carte montre la page du carnet en 4:3 (144 × 108) sur le papier de la carte. Texte dans les bandes laissées libres par l'Art : en haut, « Mon plan » / « Gratuit » en pastille, ou « Plus tard » manuscrit (sans pastille) ; en bas, le nom. Page fermée : dessin pâli par l'UI (`ImageTransparency` 0,6 sur le papier, `PlanPageRules.LockedPale`), cadenas et condition posés sur le dessin pâle. **Repli** : image inconnue ou en échec de chargement (`UI/PlanImages`, `ContentProvider:PreloadAsync` à la 1re demande) : la carte reprend la mise en page à icône (carte pliée ou cadenas).
+```
+┌[Plan n° 4]─────────┐  page débloquée      ┌[Plan n° 6]─────────┐  page fermée
+│    ( Gratuit )     │                      │     Plus tard      │  (manuscrit)
+│ ░ dessin du plan ░ │                      │ ·  cadenas (26)  · │  dessin pâli
+│ ░                ░ │                      │ · le palier 4 de · │  condition
+│ ░                ░ │                      │ ·   renommée     · │
+│   Les deux rives   │                      │ La station perchée │
+└────────────────────┘                      └────────────────────┘
+```
+- **Déblocage d'un plan** (narration §1 et §2.2) : page « Nouveau plan d'Émile », voir §2.6.
 - Refusé : secousse + phrase (`Strings.BuildMenu.Refusals`) : « Termine le damage d'abord. », « Après la course. », « Seul le propriétaire de la station peut faire ça. » (collaborateur, D8), attente de 20 s.
 
 ### 2.4 « Décorer pour moi » (3 pressions, depuis n'importe quel onglet)
@@ -64,6 +75,30 @@ Code : `src/client/UI/BuildMenuRules.luau` (règles pures), `BuildTray.luau` (pl
 ### 2.5 Quartiers de renommée (§9 bis)
 - À l'achat de l'ouvreur des paliers 6 à 10, après la sortie des 8 maisons (3 s) : ligne de la narration, une par quartier (accord du verbe) : « Les Sorbiers s'éveillent : +3 % de visiteurs ! », « Les Balcons s'éveillent », « Les Myrtilles s'éveillent », « Le Quartier du train s'éveille », « Le Pré d'Émile s'éveille » (`Strings.Quarter[n].Opened`, famille Étoile de la file des messages, `Refonte` : événement `QuarterOpened`). Le % vient **toujours** de `Config/EconomyRenown.Quarters` (`BuildMenuRules.QuarterPct`) : aucun nombre dans les textes.
 - Fiche du palier : ligne « Quartier : Les Sorbiers (+3 % de visiteurs) » (`BuildMenuRules.QuarterSheet`) ; le compteur de clients par minute compte déjà les visiteurs (valeur du serveur).
+
+### 2.6 Page « Nouveau plan d'Émile » (déblocage d'un plan, 0 pression obligatoire)
+Code : `UI/PlanUnlockPage` (vue, pilotée par `Show(planId)`), `UI/PlanPageRules` (règles pures), `UI/PlanImages` (repli). Narration : `CARNET_PLANS_EMILE.md` §1 et §2.2.
+```
+                                          ┌cuir─────────────────────────────────────┐
+                                          │ Nouveau plan d'Émile        [△ Voir]    │
+                                          │┌───────────────────────────────────────┐│
+                                          ││          Les deux rives               ││ bande du haut
+                                          ││   ░░░ page du carnet (416 × 312) ░░░  ││
+                                          ││   ░░░                            ░░░  ││
+                                          ││ « Une grande rue, des maisons des     ││ bande du bas
+                                          ││   deux côtés : deux rives… signe. »   ││
+                                          │└───────────────────────────────────────┘│
+                                          └─────────────────────────────────────────┘
+```
+- **Place** : à droite, bord droit sur la marge de 64 px, haut à 160 px (sous les étoiles et le niveau ; recouvre les boosts pendant 3 s). DisplayOrder 9 : au-dessus du HUD et de la ligne de Marcel, sous « Construire » et les fenêtres.
+- **Temps** : glisse depuis la droite en 0,4 s, reste 3 s, repart en 0,4 s (3,8 s, sous les 8 s de DEC-043) ; son de page (`UiTab`). Une page à la fois, file sans doublon, jamais deux fois dans la session ; écran occupé (porte `SetGate` : cinématique, fenêtre, menu) : elle attend, sans limite (le plan reste « Nouveau » dans le menu).
+- **Non bloquante** : aucune sélection prise (GuiService), aucune entrée retenue ; le jeu continue dessous.
+- **« Voir »** : manette = Triangle (action `ToggleBuild`, qui ouvre déjà « Construire », glyphe sur le bouton) ; clavier B ; souris et tactile : le bouton (44 px de haut). Ouvre Modèles sur l'aperçu de ce plan : **2 pressions jusqu'à l'adoption** (Triangle, Croix).
+- **Marcel** : à la fin de la page (ou après « Voir »), la réplique `Story.Marcel.PlanUnlock.<Id>` (plans 4 à 10) part dans la file « Voice » : elle passe au prochain moment calme (gardes de `MarcelLine.SetGate`) ou est abandonnée après 2 min (`maxWait` 120).
+- **Réduire les mouvements** (Roblox) ou Confort : la page apparaît et disparaît sur place, 3 s, sans glissade.
+- **Cinématique qui démarre** : `Hide()` efface la page sans réplique ; elle repasse en tête de file au prochain moment calme.
+- **Repli** : image en échec ou absente : papier + carte pliée dessinée, nom et note gardés.
+- Textes : `Models.PageTitle` (« Nouveau plan d'Émile », 22 caractères au plus), `Models.See` (« Voir »), nom 30 px max, note 20 px max (Kalam, encre 12,2:1 sur le papier), titre 26 px au fil crème sur le cuir (5,9:1).
 
 ## 3. Objectifs de pressions (comptés depuis le jeu, Triangle compris)
 | Action | Pressions | Détail |
@@ -118,6 +153,13 @@ Sans L2 / R2, atteindre un plan au hasard parmi 10 demande jusqu'à 5 ← → (p
 6. Contexte Tray : ajouter `TrayPagePrev` / `TrayPageNext` (L2 / R2 ; clavier Page précédente / suivante) pour sauter de 4 cartes.
 7. Invite du monde « Décorer ici » (Carré) et « Poser » de la carte de révélation : ouvrir le 2e écran du Décor (`BestSlotFor`).
 8. `SnowCurtain.Init()` et `DecorAutoCard.Init(deps)` au démarrage ; ajouter `BuildMenu.spec` à `EXPECTED_SPECS`.
+9. Vignettes (§2.3) : rien à brancher, `BuildMenuRules.ModelCards` porte `planId` et `BuildTray` lit l'image.
+10. Page « Nouveau plan d'Émile » (§2.6) :
+   - au démarrage : `PlanUnlockPage.Init({ input = InputController, getUiScalePreference, uiScaleChanged, onSee = function(id) <ouvrir Modèles sur l'aperçu de id> end })` et `PlanUnlockPage.SetGate(<même porte que MarcelLine.SetGate, + menu Construire ouvert>)` ;
+   - sur `{ kind = "ModelUnlocked", id }` : `PlanUnlockPage.Show(id)` (le serveur n'envoie l'événement qu'une fois par profil, champ `mu` ; plans 5, 8, 10 et replis : après le moment du palier) ;
+   - dans le gestionnaire de `ToggleBuild` : `local id = PlanUnlockPage.See()` ; si `id`, ouvrir Modèles sur l'aperçu de `id` au lieu du menu ordinaire ;
+   - au début d'une cinématique : `PlanUnlockPage.Hide()` ;
+   - ajouter `PlanThumbs.spec` et `PlanUnlockPage.spec` à `EXPECTED_SPECS`.
 
 ## 8. Vérifications en Play (Studio Director)
 1. Bâtir : Triangle puis Croix construit l'école à sa place, caméra 1 s, aucun écran de choix.
@@ -125,3 +167,5 @@ Sans L2 / R2, atteindre un plan au hasard parmi 10 demande jusqu'à 5 ← → (p
 3. Carré depuis Bâtir ouvre la carte, coût visible avant l'appui ; Triangle demande la confirmation de « Tout refaire ».
 4. Modèles : 3 plans ouverts et 7 fermés avec leur condition au carnet (critère 2) ; un plan nouveau est choisi à l'ouverture ; rideau de 2 s ; fondu simple avec « Réduire les mouvements ».
 5. Pressions du §3 comptées à la manette.
+6. Vignettes : 10 pages visibles sur les cartes ; pages fermées pâlies avec « Plus tard », cadenas et condition lisibles à 2-3 m ; texte jamais sur un trait du dessin (bandes) ; page 9 (sombre) lisible.
+7. Page « Nouveau plan d'Émile » (commande de test : `PlanUnlockPage.Show("TwoBanks")`) : glisse, 3 s, repart ; le personnage bouge pendant ; Triangle pendant la page ouvre Modèles sur l'aperçu ; Marcel parle après la fermeture du menu ; fondu sur place avec « Réduire les mouvements » ; deux `Show` de suite : deux pages l'une après l'autre.
