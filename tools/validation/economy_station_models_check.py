@@ -40,9 +40,16 @@ Contrôles :
      en trop vont en réserve.
  Q1. Quartiers de renommée (§9 bis, précision du créateur du 2026-12-09 12:59 UTC) : un quartier de 8 maisons à chaque
      palier de 6 à 10 (40 maisons) ; % de visiteurs strictement croissant, chacun entre +2 et +10 %, total <= +30 % ;
-     valeurs IDENTIQUES à celles simulées par economy_renown_quarters_sim.py (QUARTER_PCT, lu dans le fichier).
+     valeurs IDENTIQUES à QUARTER_PCT de economy_curve_b_sim.py (option A, DEC-098 ; lu dans le fichier) ET à
+     EconomyRenown.Quarters (Config générée, lecture seule).
  Q2. Quartiers : gratuits (aucun prix), aucun champ de sauvegarde (déduits du palier) ; les maisons d'un quartier
      se partagent son % à parts égales (q / 8 par maison).
+ F1. Points fixes de l'histoire (CARNET_PLANS_EMILE §4, accepté par le Studio Director le 2026-12-09) : la ligne des
+     empreintes géantes du chapitre 2, les 6 pierres du flocon du chapitre 5 et le vieux garage des dameuses du
+     chapitre 7 sont dans la liste des points fixes (8 entrées) ; aucun emplacement de bâtiment de la Config
+     (ValleyTemplate, emprise tournée) à moins de FIXED_MARGIN_M d'un point dont la position est connue. Les points
+     sans position (pierres 1, 2, 5, 6, garage) sont affichés « à poser » (Lead et Art) ; les emplacements de décor
+     et les pistes seront contrôlés par le Lead quand Config/StationModels les aura.
  S1. Sauvegarde : pire cas du nouveau champ (modèle, déblocages annoncés, décor par type) + pire cas actuel estimé
      <= 24 576 octets (DEC-065).
 """
@@ -105,6 +112,9 @@ for k, x, z, h in re.findall(
 
 VT = read("ValleyTemplate.luau")
 EMPLACEMENTS = dict(re.findall(r'spot\("(\w+)", "(\w+)"', VT))  # id -> famille
+SPOT_GEOM = {i: (float(x), float(z), int(r), float(sx), float(sz)) for i, x, z, r, sx, sz in re.findall(
+    r'spot\("(\w+)", "\w+", (-?[\d.]+), (-?[\d.]+), (\d+), ([\d.]+), ([\d.]+), "\w+"\)', VT)}
+SPOT_SPM = float(re.search(r"SpotStudsPerMeter = ([\d.]+)", VT).group(1))  # positions en mètres, tailles en studs
 REVEIL_PLACES = set(re.findall(r"(\w+1) = table\.freeze\(\{ x =", block(VT, "ValleyTemplate.Spots = table.freeze({")))
 
 PROG = read("EconomyProgression.luau")
@@ -195,12 +205,12 @@ FAMILY_OF = dict(Rental="Rental", Groomer="Groomer", Photo="Shop", Lockers="Shop
 # Pistes : piste 1 (téléski d'Émile), 2 (télésiège d'Émile), 3 (2e départ du télésiège) : C(ourt), K (conseillé), L(ong).
 MODELS = [
     # id, nom, déblocage, repli sans histoire (palier), bâtiments (ordre FAMILY_ORDER), village, pistes, deltas
-    ("Heritage", "Le plan d'Émile", "Réveil", 0,
+    ("Heritage", "Autour du guichet", "Réveil", 0,
      "Rental_A Groomer_A Shop_3 Shop_1 Shop_4 Sled_A School_A Hotel_A AltBar_B Treehouse_A", "AAAAA", "KKK", {}),
     ("BuvetteStreet", "La rue de la buvette", "Carnet", 1,
      "Rental_C Groomer_C Shop_2 Shop_1 Shop_3 Sled_B School_B Hotel_B AltBar_C Treehouse_C", "BBBBB", "LKK",
      {"E2": dict(Lamp=2, Garland=1, Fir=-2, Igloo=-1), "E6": dict(Lamp=1, Garland=1, Fir=-2)}),
-    ("OldStation", "Côté gare d'Émile", "Carnet", 1,
+    ("OldStation", "Côté vieille gare", "Carnet", 1,
      "Rental_B Groomer_B Shop_4 Shop_3 Shop_1 Sled_A School_A Hotel_A AltBar_A Treehouse_B", "ABAAA", "KLK",
      {"E1": dict(SmallDecor=1, Flag=1, Garland=-1, Fir=-1), "E3": dict(Flag=1, Snowman=-1)}),
     ("TwoBanks", "Les deux rives", "1 000e client (village)", 2,
@@ -375,7 +385,45 @@ def choose(lists: dict, model_slots: dict, slot_id: str, obj) -> None:
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Quartiers de renommée (§9 bis) : proposition, contrôlée contre economy_renown_quarters_sim.QUARTER_PCT (Q1).
+# Points fixes de l'histoire (§2.3 ; CARNET_PLANS_EMILE §4). (nom, forme, points en mètres ou None si la position
+# reste à poser par le Lead et l'Art). Forme : "segment" (a, b) ou "point" (a,).
+FIXED_MARGIN_M = 5.0
+STORY_FIXED = [
+    ("Empreintes géantes (chapitre 2)", "segment", ((-170.0, 150.0), (-150.0, 230.0))),
+    ("Pierre du flocon 1 (lisière, ≈ 30 m de la cabane)", "point", None),
+    ("Pierre du flocon 2 (gare du bas du télésiège d'Émile, x ≈ −125)", "point", None),
+    ("Pierre du flocon 3 (gare du haut)", "point", ((-125.0, 330.0),)),
+    ("Pierre du flocon 4 (pierre d'Émile, replat du sommet)", "point", ((0.0, 505.0),)),
+    ("Pierre du flocon 5 (crête du cirque)", "point", None),
+    ("Pierre du flocon 6 (rocher fendu, bord du massif commun)", "point", None),
+    ("Vieux garage des dameuses (chapitre 7, forêt du 2e couloir)", "point", None),
+]
+
+
+def rect_of(spot_id):
+    x, z, rot, sx, sz = SPOT_GEOM[spot_id]
+    hx, hz = sx / 2 / SPOT_SPM, sz / 2 / SPOT_SPM
+    if rot in (6, 18):
+        hx, hz = hz, hx
+    return x - hx, x + hx, z - hz, z + hz
+
+
+def dist_point_rect(px, pz, r):
+    x0, x1, z0, z1 = r
+    dx = max(x0 - px, 0.0, px - x1)
+    dz = max(z0 - pz, 0.0, pz - z1)
+    return (dx * dx + dz * dz) ** 0.5
+
+
+def dist_fixed_rect(shape, pts, r):
+    if shape == "point":
+        return dist_point_rect(pts[0][0], pts[0][1], r)
+    (ax, az), (bx, bz) = pts
+    n = max(1, int(((bx - ax) ** 2 + (bz - az) ** 2) ** 0.5 / 0.25))
+    return min(dist_point_rect(ax + (bx - ax) * k / n, az + (bz - az) * k / n, r) for k in range(n + 1))
+
+
+# Quartiers de renommée (§9 bis) : contrôlés contre economy_curve_b_sim.QUARTER_PCT et EconomyRenown.Quarters (Q1).
 QUARTERS = {
     6: {"pct": 3, "houses": 8, "price": 0, "save": False},
     7: {"pct": 4, "houses": 8, "price": 0, "save": False},
@@ -599,20 +647,43 @@ def main() -> int:
         and len(pb) + sum(len(v) for v in rb.values()) == total_before)
 
     # Q1, Q2 quartiers de renommée (§9 bis)
-    sim_src = open(os.path.join(HERE, "economy_renown_quarters_sim.py"), encoding="utf-8").read()
+    sim_src = open(os.path.join(HERE, "economy_curve_b_sim.py"), encoding="utf-8").read()
     m = re.search(r"^QUARTER_PCT = (\{[^}]*\})", sim_src, re.M)
     sim_pct = ast.literal_eval(m.group(1)) if m else None
+    renown = read("EconomyRenown.luau")
+    cfg_pct = {int(a): int(b) for a, b in re.findall(r"\{ tier = (\d+), visitorsPct = (\d+) \}", renown)}
     vals = [QUARTERS[p]["pct"] for p in sorted(QUARTERS)]
     chk(f"Q1 : quartiers aux paliers {sorted(QUARTERS)} ({sum(q['houses'] for q in QUARTERS.values())} maisons), "
         f"visiteurs " + " / ".join(f"+{v} %" for v in vals) + f" (total +{sum(vals)} %) = simulation",
         sorted(QUARTERS) == [6, 7, 8, 9, 10] and all(q["houses"] == 8 for q in QUARTERS.values())
         and all(b > a for a, b in zip(vals, vals[1:])) and all(2 <= v <= 10 for v in vals) and sum(vals) <= 30
-        and sim_pct == {p: q["pct"] for p, q in QUARTERS.items()})
+        and sim_pct == {p: q["pct"] for p, q in QUARTERS.items()} and cfg_pct == sim_pct,
+        f"simulation {sim_pct} ; Config EconomyRenown.Quarters {cfg_pct}")
     per_house = {p: q["pct"] / q["houses"] for p, q in QUARTERS.items()}
     chk("Q2 : quartiers gratuits, sans champ de sauvegarde ; par maison " + ", ".join(
         f"p{p} +{v:.3f} %" for p, v in per_house.items()),
         all(q["price"] == 0 and not q["save"] for q in QUARTERS.values())
         and abs(sum(per_house[p] * QUARTERS[p]["houses"] for p in QUARTERS) - sum(vals)) < 1e-9)
+
+    # F1 points fixes de l'histoire
+    known = [(n, sh, pts) for n, sh, pts in STORY_FIXED if pts]
+    near = []
+    closest = (1e9, "", "")
+    for sid in sorted(SPOT_GEOM):
+        r = rect_of(sid)
+        for n, sh, pts in known:
+            d = dist_fixed_rect(sh, pts, r)
+            closest = min(closest, (d, sid, n))
+            if d < FIXED_MARGIN_M:
+                near.append(f"{sid} à {d:.1f} m de « {n} »")
+    names = " ".join(n for n, *_ in STORY_FIXED)
+    chk(f"F1 : points fixes de l'histoire : {len(STORY_FIXED)} entrées (empreintes, 6 pierres, garage) ; aucun "
+        f"emplacement de bâtiment à moins de {FIXED_MARGIN_M:g} m des {len(known)} positions connues "
+        f"(le plus proche : {closest[1]} à {closest[0]:.1f} m de « {closest[2]} »)",
+        len(STORY_FIXED) == 8 and names.count("Pierre du flocon") == 6 and "Empreintes" in names
+        and "garage" in names and len(SPOT_GEOM) == len(EMPLACEMENTS) and not near, "; ".join(near))
+    print("       à poser par le Lead et l'Art (puis à ajouter à F1) : "
+          + ", ".join(n for n, _sh, pts in STORY_FIXED if not pts))
 
     # S1 sauvegarde
     max_per_type = {t: max(cumulative(cs, 8).get(t, 0) for cs in all_counts.values()) for t in TYPES}

@@ -12,7 +12,9 @@ PRINCIPE (deux couches, aucune des simulations validées n'est modifiée) :
    l'heure d'achat du joueur central de CHAQUE objet unique (t_sched) ; ils prouvent déjà que ce contenu porte ACT
    (0,9 à 1,15). Ces simulateurs restent valides tels quels : ils raisonnent en « euros de base ».
 2. COUCHE B = ce que le joueur voit avec la courbe B :
-   recette = efficacité × Base(contenu possédé) × Renommée[palier] × Affluence × Après-chalet(+%)
+   recette = efficacité × Base(contenu possédé) × Renommée[palier] × (1 + Q[palier] / 100) × Affluence × Après-chalet(+%)
+   - Quartiers (DEC-098, option A) : Q[palier] = % de visiteurs des quartiers ouverts (QUARTER_PCT, cumulés) ; la
+     renommée est divisée d'autant : Renommée × (1 + Q / 100) = renommée totale de B (recette inchangée).
    - Renommée : multiplicateur de clients par skieur visible, fixé par le palier, qui change à l'achat d'un objet
      « ouvreur » (jamais avec le temps). Un ouvreur coûte au plus OPENER_MINUTES de recette d'avant le saut.
    - Affluence = 1 + somme des points d'affluence possédés (ADDITIVE, pas de produit qui s'emballe). Rapportent des
@@ -96,6 +98,12 @@ SCHEMA_FROM, SCHEMA_TO = 16, 17                 # MA4 : la migration est la mont
 CALIB_ITERS = 80                                # calage des points d'affluence : itérations au plus (m9 : convergence contrôlée)
 CALIB_TOL = 0.01                                # écart log max visé entre heures réelles et B' des paliers
 OPENER_MINUTES = 1.5                            # prix maximal d'un ouvreur de palier, en minutes de recette d'avant le saut
+# DEC-098, option A (réponse du créateur du 2026-12-09 13:34 UTC ; docs/design/MODELES_STATION.md §9 bis) : à
+# l'achat de l'ouvreur des paliers 6 à 10, un quartier de 8 maisons sort de la neige et amène q_p % de visiteurs en
+# plus. Les % s'ADDITIONNENT (Q_p = somme des quartiers ouverts, paliers 6..p). Ces visiteurs sont PRIS DANS le saut
+# de renommée : renommée écrite dans la Config (Tiers[p].affluence) = renommée totale de B / (1 + Q_p / 100), et la
+# recette client est multipliée par (1 + Q_p / 100) : la recette, les prix et les heures des paliers sont ceux de B.
+QUARTER_PCT = {6: 3, 7: 4, 8: 5, 9: 6, 10: 7}
 T_HORIZON = 35 * 60                             # calcul jusqu'à 35 h (29 h + 6 h de marge)
 DT_S = 2                                        # pas de simulation (s)
 ENDLESS_LINES = ["WelcomeSign", "TBar", "Chair", "Counter", "Rental", "Cafe"]
@@ -391,6 +399,11 @@ def look_beauty_each(cat):
     return (1 + BEAUTY_TOTAL) ** (1.0 / n) - 1
 
 
+def quarter_cum(shape, p):
+    """Q_p : somme des % de visiteurs des quartiers ouverts au palier p (les % s'additionnent)."""
+    return sum(v for q, v in shape.items() if q <= p)
+
+
 def productive(d):
     """Achat qui rapporte des points d'affluence : objets uniques de base, niveaux sans fin, revenus et morceaux de
     chalets de l'après-chalet. Les cosmétiques, styles et exceptions n'ont aucun effet de recette (liste v3)."""
@@ -405,9 +418,12 @@ class Model:
     y_p × prix / (Base × Renommée × Après-chalet) à l'heure prévue du joueur central : au moment prévu, tous les
     achats productifs d'un palier se remboursent dans le même temps (1 / y_p min, hors effet propre de la base)."""
 
-    def __init__(self, cat):
+    def __init__(self, cat, quarter_pct=None):
         self.cat = cat
         self.curve = cat["curve"]
+        self.quarter_pct = dict(QUARTER_PCT if quarter_pct is None else quarter_pct)
+        self.renown = {}   # Tiers[p].affluence de la Config : renommée SEULE (sans les quartiers)
+        self.quarter = {}  # 1 + Q_p / 100 : facteur des visiteurs des quartiers ouverts au palier p
         self.station = [d for d in cat["base"] if d["queue"] == "station" and d["t"] >= CARNET_MIN]
         self.village = [d for d in cat["base"] if d["queue"] == "village"]
         self.ac = cat["ac"]
@@ -474,6 +490,13 @@ class Model:
             p = max(1, d["tier"])
             d["aff"] = (self.y[p] * d["price"] / 100 / (self.central_base(d["t"]) * self.mult[p]
                                                           * self.ac_mult_at(d["t"]))) if productive(d) else 0.0
+        self.split_quarters()
+
+    def split_quarters(self):
+        """DEC-098, option A : la renommée totale du palier (mult) = renommée seule × (1 + Q_p / 100). Nouveaux
+        dictionnaires à chaque appel (un modèle copié peut changer de quartiers sans toucher l'original)."""
+        self.quarter = {p: 1 + quarter_cum(self.quarter_pct, p) / 100.0 for p in self.mult}
+        self.renown = {p: self.mult[p] / self.quarter[p] for p in self.mult}
 
 
 # ---------------------------------------------------------------------------
@@ -547,8 +570,9 @@ class Player:
 
     def income(self):
         if self._inc_cache is None:
-            self._inc_cache = (self.m.base(self.n_station, self.owned_v) * self.m.mult[self.tier] * self.aff
-                               * self.ac_mult)
+            # Règle du Lead (MODELES_STATION §8) : renommée × (1 + Q / 100) sur toute recette client.
+            self._inc_cache = (self.m.base(self.n_station, self.owned_v) * self.m.renown[self.tier]
+                               * self.m.quarter[self.tier] * self.aff * self.ac_mult)
         return self._inc_cache * self.eff
 
     @staticmethod
@@ -737,20 +761,30 @@ def write_config(cat, model, path):
     w("-- Avec Enabled = false, aucun service ne lit ce module : les prix actuels (Config/Economy*) restent en vigueur.")
     w("-- Avec Enabled = true : chaque prix d'un objet unique se lit ici (même clé, même ordre que la Config d'origine) ;")
     w("-- les prix répétables et les primes fixes sont multipliés par TierScale[palier du joueur].")
-    w("-- Recette = base actuelle × Tiers[palier].affluence (renommée) × (1 + points d'affluence possédés) × après-chalet.")
+    w("-- Recette = base actuelle × Tiers[palier].affluence (renommée) × (1 + Tiers[palier].quarterVisitorsPct / 100)")
+    w("-- × (1 + points d'affluence possédés) × après-chalet. Quartiers (DEC-098, option A) : le facteur (1 + Q / 100)")
+    w("-- s'applique à TOUTE recette client, jamais au taux d'arrivée, et entre dans R_ref (MODELES_STATION §8).")
     w("")
     w("export type Tier = {")
     w("\tid: number, -- 0..10 : RECALCULÉ au chargement d'après les ouvreurs acquis (jamais du temps) ; la valeur")
     w("\t-- sauvegardée ne sert qu'à l'affichage, sans autorité (relecture QA m4)")
     w("\tname: string,")
     w("\topener: string?, -- objet qui ouvre le palier (\"Source:Clé\") ; nil = départ ; \"CARNET\" = fin du Réveil")
-    w("\taffluence: number, -- RENOMMÉE : multiplicateur de clients par skieur visible, appliqué à toute recette client")
+    w("\taffluence: number, -- RENOMMÉE seule : multiplicateur de clients par skieur visible, appliqué à toute recette")
+    w("\t-- client ; DEC-098 option A : déjà divisée par (1 + quarterVisitorsPct / 100) (paliers 6 à 10)")
+    w("\tquarterVisitorsPct: number, -- Q : % de visiteurs des quartiers ouverts à ce palier (somme de Quarters, tier <= id) ;")
+    w("\t-- facteur (1 + Q / 100) sur toute recette client, jamais sur le taux d'arrivée ; compris dans R_ref")
     w("\tcentralStartMin: number, -- heure du joueur central (information, jamais lue par le serveur)")
     w("\trefStartCents: number, -- revenu par minute visé au début du palier (prix des coffres, vitrine)")
     w("\trefEndCents: number, -- revenu par minute visé à la fin du palier")
     w("\tscale: number, -- TierScale : prix répétables et primes fixes = valeur d'aujourd'hui × scale")
     w("\tofflineRefCapCents: number, -- remplace Limits.MaxOfflineRefCents (par minute)")
     w("\tquestRefCapCents: number, -- remplace EconomyShop.Quests.RefCapPerLevelCents × niveau (par minute)")
+    w("}")
+    w("")
+    w("export type Quarter = {")
+    w("\ttier: number, -- palier dont l'ouvreur fait sortir le quartier (8 maisons, gratuit, aucun champ de sauvegarde)")
+    w("\tvisitorsPct: number, -- % de visiteurs en plus de ce quartier (les % des quartiers ouverts s'additionnent)")
     w("}")
     w("")
     w("export type EndlessBand = {")
@@ -789,10 +823,17 @@ def write_config(cat, model, path):
         re_ = 20_000 if p == 0 else int(TIER_DEFS[p][3] * 100)
         cap = int(1.5 * re_)
         op = "nil" if opener is None else f'"{opener}"'
-        w(f'\t\t{{ id = {p}, name = "{name}", opener = {op}, affluence = {model.mult[p]:.6f}, '
+        w(f'\t\t{{ id = {p}, name = "{name}", opener = {op}, affluence = {model.renown[p]:.6f}, '
+          f"quarterVisitorsPct = {quarter_cum(model.quarter_pct, p)}, "
           f"centralStartMin = {start:.1f}, refStartCents = {lua_int(rs)}, refEndCents = {lua_int(re_)}, "
           f"scale = {tier_scale(cv, p):.6f}, offlineRefCapCents = {lua_int(cap)}, questRefCapCents = {lua_int(cap)} }},")
     w("\t} :: { Tier },")
+    w("\t-- Quartiers de renommée (DEC-098, option A ; MODELES_STATION §9 bis) : visiteurs PRIS dans le saut de renommée.")
+    w("\t-- Noms et annonce (« {nom} s'éveillent : +{pct} % de visiteurs ! ») : textes de l'interface, pas ici.")
+    w("\tQuarters = {")
+    for p in sorted(model.quarter_pct):
+        w(f"\t\t{{ tier = {p}, visitorsPct = {model.quarter_pct[p]} }},")
+    w("\t} :: { Quarter },")
     w(f"\tEndlessLines = {{ {', '.join(chr(34) + x + chr(34) for x in ENDLESS_LINES)} }},")
     w("\tEndless = {")
     for p in range(1, 11):
@@ -862,7 +903,8 @@ def write_config(cat, model, path):
     w("\t\tDailyCapSeconds = 30 * 60,")
     w("\t\tMaxMultiplier = 5, -- remplace l'assert « Fête ×2, jamais ×3 » et Guards.EarnRate.SpendMax (2 -> 5)")
     w("\t},")
-    w("\t-- Gardes (ARGENT §8) : R_ref = recette théorique (capacité × dépense max × affluence × sans-fin × après-chalet).")
+    w("\t-- Gardes (ARGENT §8) : R_ref = recette théorique (capacité × dépense max × renommée × (1 + Q / 100) × sans-fin")
+    w("\t-- × après-chalet), Q = Tiers[palier].quarterVisitorsPct (DEC-098).")
     w("\tGuards = {")
     w(f"\t\tMaxCents = {lua_int(MAX_CENTS_NEW)}, -- remplace Limits.MaxCents (1e14)")
     w("\t\tRefMargin = 1.5, -- R_ref = 1,5 × recette théorique")
@@ -942,7 +984,7 @@ def main():
     print("Courbe B, étape 2 : prix recalés et contenu réel (couche de base validée × renommée × sans-fin × après-chalet)\n")
     print("=== Paliers (B' : B de l'étape 1, débuts calés sur les ouvreurs du contenu) ===")
     print("  p  palier                    ouvreur                 début (central)  B début      B fin   affluence  "
-          "TierScale   sans-fin : niveaux/ligne · effet · part")
+          "TierScale   sans-fin : niveaux/ligne · effet · part   [renommée seule × quartiers]")
     for p in range(0, 11):
         nm, op = TIER_DEFS[p][0], TIER_DEFS[p][1] or "départ"
         st = cv.starts.get(p, 0.0)
@@ -953,8 +995,9 @@ def main():
                      f"(base {e['base_share'] * 100:4.1f} %, après-chalet {e['ac_share'] * 100:4.1f} %)")
         bs = eur(TIER_DEFS[p][2] * 100) if p else "v4"
         be = eur(TIER_DEFS[p][3] * 100) if p else "v4"
+        qx = (f"   [×{model.renown[p]:.2f} × {model.quarter[p]:.2f}]" if quarter_cum(model.quarter_pct, p) else "")
         print(f"  {p:<2} {nm:<25} {op:<23} {fmt_t(st):>10}  {bs:>10} {be:>10} {model.mult[p]:>10.2f}  "
-              f"{tier_scale(cv, p):8.2f}   {extra}")
+              f"{tier_scale(cv, p):8.2f}   {extra}{qx}")
     print()
 
     # Simulations.
@@ -1276,6 +1319,23 @@ def main():
           " | ".join(fr) + " ; bornes : " + " | ".join(f"{got[k]}" for k in bounds))
     check(f"12. m9 : calage des points d'affluence convergé (écart log < {CALIB_TOL} en {CALIB_ITERS} itérations au plus)",
           cal[-1][0] < CALIB_TOL, f"{cal[-1][0]} en {len(cal)} itérations")
+
+    # 13. DEC-098, option A : quartiers de renommée lus dans la Config générée (ce que le Lead lira).
+    qcfg = {int(a): int(b) for a, b in re.findall(r"\{ tier = (\d+), visitorsPct = (\d+) \}", text)}
+    tcfg = {int(a): (float(b), int(c)) for a, b, c in re.findall(
+        r"\{ id = (\d+), name = \"[^\"]*\", opener = [^,]+, affluence = ([\d.]+), quarterVisitorsPct = (\d+),", text)}
+    qv = [QUARTER_PCT[p] for p in sorted(QUARTER_PCT)]
+    cum_ok = len(tcfg) == 11 and all(tcfg[p][1] == quarter_cum(qcfg, p) for p in tcfg)
+    prod_dev = max(abs(tcfg[p][0] * (1 + tcfg[p][1] / 100) / model.mult[p] - 1) for p in tcfg) if tcfg else 1.0
+    rjump = [tcfg[p][0] / tcfg[p - 1][0] for p in range(2, 11)] if len(tcfg) == 11 else [0.0]
+    check("13. DEC-098 option A : Config Quarters = QUARTER_PCT (paliers 6 à 10, % strictement croissants de +2 à +10, total"
+          " <= +30) ; quarterVisitorsPct = cumul ; affluence × (1 + Q / 100) = renommée totale de B (écart < 1e-6) ; "
+          "renommée seule : sauts >= ×1,4",
+          qcfg == QUARTER_PCT and sorted(qcfg) == [6, 7, 8, 9, 10] and all(b > a for a, b in zip(qv, qv[1:]))
+          and all(2 <= v <= 10 for v in qv) and sum(qv) <= 30 and cum_ok and prod_dev < 1e-6
+          and all(j >= 1.4 for j in rjump),
+          "Q " + ", ".join(f"p{p} +{quarter_cum(qcfg, p)} %" for p in sorted(qcfg)) + f" ; écart max {prod_dev:.1e} ; "
+          "renommée seule p6-p10 " + ", ".join(f"×{j:.3f}" for j in rjump[4:]))
 
     print("Contrôles :")
     for ok, name, detail in results:

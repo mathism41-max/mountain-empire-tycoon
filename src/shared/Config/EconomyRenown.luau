@@ -10,20 +10,30 @@
 -- Avec Enabled = false, aucun service ne lit ce module : les prix actuels (Config/Economy*) restent en vigueur.
 -- Avec Enabled = true : chaque prix d'un objet unique se lit ici (même clé, même ordre que la Config d'origine) ;
 -- les prix répétables et les primes fixes sont multipliés par TierScale[palier du joueur].
--- Recette = base actuelle × Tiers[palier].affluence (renommée) × (1 + points d'affluence possédés) × après-chalet.
+-- Recette = base actuelle × Tiers[palier].affluence (renommée) × (1 + Tiers[palier].quarterVisitorsPct / 100)
+-- × (1 + points d'affluence possédés) × après-chalet. Quartiers (DEC-098, option A) : le facteur (1 + Q / 100)
+-- s'applique à TOUTE recette client, jamais au taux d'arrivée, et entre dans R_ref (MODELES_STATION §8).
 
 export type Tier = {
 	id: number, -- 0..10 : RECALCULÉ au chargement d'après les ouvreurs acquis (jamais du temps) ; la valeur
 	-- sauvegardée ne sert qu'à l'affichage, sans autorité (relecture QA m4)
 	name: string,
 	opener: string?, -- objet qui ouvre le palier ("Source:Clé") ; nil = départ ; "CARNET" = fin du Réveil
-	affluence: number, -- RENOMMÉE : multiplicateur de clients par skieur visible, appliqué à toute recette client
+	affluence: number, -- RENOMMÉE seule : multiplicateur de clients par skieur visible, appliqué à toute recette
+	-- client ; DEC-098 option A : déjà divisée par (1 + quarterVisitorsPct / 100) (paliers 6 à 10)
+	quarterVisitorsPct: number, -- Q : % de visiteurs des quartiers ouverts à ce palier (somme de Quarters, tier <= id) ;
+	-- facteur (1 + Q / 100) sur toute recette client, jamais sur le taux d'arrivée ; compris dans R_ref
 	centralStartMin: number, -- heure du joueur central (information, jamais lue par le serveur)
 	refStartCents: number, -- revenu par minute visé au début du palier (prix des coffres, vitrine)
 	refEndCents: number, -- revenu par minute visé à la fin du palier
 	scale: number, -- TierScale : prix répétables et primes fixes = valeur d'aujourd'hui × scale
 	offlineRefCapCents: number, -- remplace Limits.MaxOfflineRefCents (par minute)
 	questRefCapCents: number, -- remplace EconomyShop.Quests.RefCapPerLevelCents × niveau (par minute)
+}
+
+export type Quarter = {
+	tier: number, -- palier dont l'ouvreur fait sortir le quartier (8 maisons, gratuit, aucun champ de sauvegarde)
+	visitorsPct: number, -- % de visiteurs en plus de ce quartier (les % des quartiers ouverts s'additionnent)
 }
 
 export type EndlessBand = {
@@ -60,6 +70,7 @@ local EconomyRenown = {
 			name = "Vestiges d'Émile",
 			opener = nil,
 			affluence = 1.000000,
+			quarterVisitorsPct = 0,
 			centralStartMin = 0.0,
 			refStartCents = 650,
 			refEndCents = 20_000,
@@ -72,6 +83,7 @@ local EconomyRenown = {
 			name = "Station réparée",
 			opener = "CARNET",
 			affluence = 2.309113,
+			quarterVisitorsPct = 0,
 			centralStartMin = 12.7,
 			refStartCents = 30_000,
 			refEndCents = 200_000,
@@ -84,6 +96,7 @@ local EconomyRenown = {
 			name = "Station du village",
 			opener = "UP:Chair/Sections#3",
 			affluence = 3.463670,
+			quarterVisitorsPct = 0,
 			centralStartMin = 26.6,
 			refStartCents = 300_000,
 			refEndCents = 1_500_000,
@@ -96,6 +109,7 @@ local EconomyRenown = {
 			name = "Station locale",
 			opener = "V1:School1",
 			affluence = 5.772783,
+			quarterVisitorsPct = 0,
 			centralStartMin = 60.8,
 			refStartCents = 2_500_000,
 			refEndCents = 12_000_000,
@@ -108,6 +122,7 @@ local EconomyRenown = {
 			name = "Station régionale",
 			opener = "V1:Hotel1",
 			affluence = 9.621305,
+			quarterVisitorsPct = 0,
 			centralStartMin = 131.4,
 			refStartCents = 20_000_000,
 			refEndCents = 100_000_000,
@@ -120,6 +135,7 @@ local EconomyRenown = {
 			name = "Station réputée",
 			opener = "GC:Roof",
 			affluence = 14.431958,
+			quarterVisitorsPct = 0,
 			centralStartMin = 207.9,
 			refStartCents = 150_000_000,
 			refEndCents = 600_000_000,
@@ -131,7 +147,8 @@ local EconomyRenown = {
 			id = 6,
 			name = "Station nationale",
 			opener = "GC:Lounge",
-			affluence = 24.053264,
+			affluence = 23.352683,
+			quarterVisitorsPct = 3,
 			centralStartMin = 303.2,
 			refStartCents = 1_000_000_000,
 			refEndCents = 4_000_000_000,
@@ -143,7 +160,8 @@ local EconomyRenown = {
 			id = 7,
 			name = "Grande station",
 			opener = "V1:Hotel4",
-			affluence = 36.079895,
+			affluence = 33.719528,
+			quarterVisitorsPct = 7,
 			centralStartMin = 419.5,
 			refStartCents = 6_000_000_000,
 			refEndCents = 30_000_000_000,
@@ -155,7 +173,8 @@ local EconomyRenown = {
 			id = 8,
 			name = "Station internationale",
 			opener = "AC:21",
-			affluence = 60.133159,
+			affluence = 53.690320,
+			quarterVisitorsPct = 12,
 			centralStartMin = 600.0,
 			refStartCents = 50_000_000_000,
 			refEndCents = 300_000_000_000,
@@ -167,7 +186,8 @@ local EconomyRenown = {
 			id = 9,
 			name = "Station de légende",
 			opener = "AC:38",
-			affluence = 90.199738,
+			affluence = 76.440456,
+			quarterVisitorsPct = 18,
 			centralStartMin = 960.0,
 			refStartCents = 450_000_000_000,
 			refEndCents = 1_200_000_000_000,
@@ -179,7 +199,8 @@ local EconomyRenown = {
 			id = 10,
 			name = "Maître de la vallée",
 			opener = "AC:42",
-			affluence = 135.299607,
+			affluence = 108.239686,
+			quarterVisitorsPct = 25,
 			centralStartMin = 1260.0,
 			refStartCents = 1_800_000_000_000,
 			refEndCents = 3_600_000_000_000,
@@ -188,6 +209,15 @@ local EconomyRenown = {
 			questRefCapCents = 5_400_000_000_000,
 		},
 	} :: { Tier },
+	-- Quartiers de renommée (DEC-098, option A ; MODELES_STATION §9 bis) : visiteurs PRIS dans le saut de renommée.
+	-- Noms et annonce (« {nom} s'éveillent : +{pct} % de visiteurs ! ») : textes de l'interface, pas ici.
+	Quarters = {
+		{ tier = 6, visitorsPct = 3 },
+		{ tier = 7, visitorsPct = 4 },
+		{ tier = 8, visitorsPct = 5 },
+		{ tier = 9, visitorsPct = 6 },
+		{ tier = 10, visitorsPct = 7 },
+	} :: { Quarter },
 	EndlessLines = { "WelcomeSign", "TBar", "Chair", "Counter", "Rental", "Cafe" },
 	Endless = {
 		{
@@ -1387,7 +1417,8 @@ local EconomyRenown = {
 		DailyCapSeconds = 30 * 60,
 		MaxMultiplier = 5, -- remplace l'assert « Fête ×2, jamais ×3 » et Guards.EarnRate.SpendMax (2 -> 5)
 	},
-	-- Gardes (ARGENT §8) : R_ref = recette théorique (capacité × dépense max × affluence × sans-fin × après-chalet).
+	-- Gardes (ARGENT §8) : R_ref = recette théorique (capacité × dépense max × renommée × (1 + Q / 100) × sans-fin
+	-- × après-chalet), Q = Tiers[palier].quarterVisitorsPct (DEC-098).
 	Guards = {
 		MaxCents = 9_000_000_000_000_000, -- remplace Limits.MaxCents (1e14)
 		RefMargin = 1.5, -- R_ref = 1,5 × recette théorique

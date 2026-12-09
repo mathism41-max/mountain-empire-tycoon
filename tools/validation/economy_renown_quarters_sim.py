@@ -1,4 +1,7 @@
 """Quartiers de renommée (DEC-098, précision du créateur du 2026-12-09 12:59 UTC) : variante de la courbe B.
+Option A retenue par le créateur (2026-12-09 13:34 UTC) : INTEGRE. Depuis, QUARTER_PCT vit dans economy_curve_b_sim
+(qui écrit la Config EconomyRenown : renommée divisée et quarterVisitorsPct) ; ce script le relit et compare AVANT
+(courbe B sans quartier) à la Config.
 
 Propriétaire : game-economy-designer. Référence : docs/design/MODELES_STATION.md §9 bis.
 Usage : py -3 -I -X utf8 tools/validation/economy_renown_quarters_sim.py [-v]
@@ -10,17 +13,17 @@ plus, de plus en plus à chaque palier. D11 : l'argent vient toujours des client
 le nombre de clients (comme les lotissements, `EconomyVillage.Lots.arrivalsPct`), jamais par un multiplicateur
 d'argent.
 
-Modèle : recette du joueur = recette de la courbe B (economy_curve_b_sim, calée et identique à la Config
-EconomyRenown) × (1 + somme des % de visiteurs des quartiers ouverts / 100). Les % s'ADDITIONNENT entre quartiers
-(règle des lotissements), sans produit qui s'emballe.
+Modèle : AVANT = courbe B sans quartier (renommée totale, aucun facteur de quartier). Les autres variantes partent
+d'AVANT. Les % s'ADDITIONNENT entre quartiers (règle des lotissements), sans produit qui s'emballe.
 
 Variantes simulées (joueurs prudent, central, rapide, et rapide + boosts de la courbe B) :
-  AVANT       : courbe B actuelle (Config EconomyRenown inchangée).
+  AVANT       : courbe B sans quartier (renommée totale de B, comme la Config d'avant DEC-098).
   EN-PLUS-x   : le quartier du palier p sort de la neige à l'achat de l'ouvreur du palier p, gratuit, et ajoute
                 q_p % de visiteurs EN PLUS de la courbe B (renommée, prix, niveaux sans fin de la Config actuelle).
-  INTEGRE     : (RECOMMANDÉE) même quartier gratuit, mêmes q_p % de visiteurs, mais ces visiteurs sont PRIS dans le
-                saut de renommée du palier : Tiers[p].affluence est divisée par (1 + Q_p / 100), Q_p = somme des q des
+  INTEGRE     : (RETENUE, option A) même quartier gratuit, mêmes q_p % de visiteurs, mais ces visiteurs sont PRIS dans
+                le saut de renommée du palier : Tiers[p].affluence est divisée par (1 + Q_p / 100), Q_p = somme des q des
                 quartiers ouverts. Le joueur voit le quartier et ses visiteurs ; la recette totale reste celle de B.
+                C'est le modèle de economy_curve_b_sim, donc la Config EconomyRenown (contrôle K2).
   MAISONS     : (information) au palier p, le quartier sort de la neige ; la 1re maison est offerte, les 7 autres
                 s'ouvrent par un achat chacune (q_p / 8 % par maison ; prix = rentabilité d'un niveau sans fin du
                 palier) ; points des niveaux sans fin RECALÉS (comme economy_curve_b_sim) pour garder les paliers.
@@ -39,6 +42,8 @@ Contrôles (sur la variante recommandée, RECOMMANDEE ci-dessous ; les autres so
  R8. Sauts de palier 6 à 10 : renommée × quartier entre ×1,4 et ×2 (contrôle 7 de economy_curve_b_sim) ; la renommée
      seule reste >= ×1,4 (le quartier n'est jamais l'essentiel du saut).
  R9. INTEGRE = AVANT en argent : recette identique à chaque échantillon (écart relatif < 1e-9) pour les 4 profils.
+ K2. INTEGRE = Config : Tiers[p].affluence et quarterVisitorsPct de Config/EconomyRenown.luau (lecture seule) égaux à
+     la renommée divisée et au cumul des quartiers de ce script (6 décimales).
 """
 from __future__ import annotations
 
@@ -46,6 +51,7 @@ import copy
 import io
 import math
 import os
+import re
 import sys
 from contextlib import redirect_stdout
 
@@ -70,7 +76,7 @@ INT_EXACT, MAX_CENTS = CB.INT_EXACT, CB.MAX_CENTS_NEW
 QUARTER_TIERS = (6, 7, 8, 9, 10)
 HOUSES_PER_QUARTER = 8
 # Formes essayées (% de visiteurs en plus par quartier, paliers 6 à 10).
-QUARTER_PCT = {6: 3, 7: 4, 8: 5, 9: 6, 10: 7}       # PROPOSÉ : +25 % de visiteurs en tout (+0,375 à +0,875 % par maison)
+QUARTER_PCT = dict(CB.QUARTER_PCT)  # RETENU (option A) : +3/+4/+5/+6/+7 %, +25 % en tout ; source : economy_curve_b_sim
 SHAPES = {
     "EN-PLUS-A": {6: 4, 7: 5, 8: 6, 9: 7, 10: 8},   # +30 % en tout
     "EN-PLUS-B": dict(QUARTER_PCT),                 # +25 %
@@ -80,8 +86,9 @@ RECOMMANDEE = "INTEGRE"
 EARLY_MAX = 0.10            # R2 : au plus 10 % plus tôt (borne basse du garde-fou 10 à 15 %)
 FID_HIGH, CUM_HIGH = CB.FID_TOL_TIER3, 1.15
 HOUSE_PAYBACK_FACTOR = 1.0  # MAISONS : prix d'une maison = ce facteur × rentabilité d'un niveau sans fin du palier
-NAMES = {6: "Les Sorbiers", 7: "Le Hameau du torrent", 8: "Les Balcons de la vallée",
-         9: "Le Quartier de la gare", 10: "Le Bourg d'Émile"}  # noms de travail (narration à relire)
+NAMES = {6: "Les Sorbiers", 7: "Les Balcons", 8: "Les Myrtilles",
+         9: "Le Quartier du train", 10: "Le Pré d'Émile"}  # noms de la narration (CARNET_PLANS_EMILE §3.2, acceptés)
+CONFIG = os.path.join(CB.ROOT, "src", "shared", "Config", "EconomyRenown.luau")
 
 
 # ---------------------------------------------------------------------------
@@ -246,13 +253,15 @@ def revenue_table(variants, base_key="AVANT"):
 # 3. Variante INTEGRE : la renommée des paliers 6 à 10 cède la place aux visiteurs des quartiers.
 # ---------------------------------------------------------------------------
 def cum_pct(shape, p):
-    return sum(v for q, v in shape.items() if q <= p)
+    return CB.quarter_cum(shape, p)
 
 
-def integrated_model(model, shape):
-    """Copie du modèle dont la renommée des paliers >= 6 est divisée par (1 + Q_p / 100) : la Config proposée."""
+def with_quarters(model, shape):
+    """Copie du modèle calé avec d'autres quartiers : même renommée totale (mult), renommée seule et facteur des
+    quartiers recalculés (Model.split_quarters). shape = {} : courbe B sans quartier (AVANT)."""
     m2 = copy.copy(model)
-    m2.mult = {p: (v / (1 + cum_pct(shape, p) / 100.0)) for p, v in model.mult.items()}
+    m2.quarter_pct = dict(shape)
+    m2.split_quarters()
     return m2
 
 
@@ -305,12 +314,13 @@ def main():
     def check(name, ok, detail=""):
         results.append((bool(ok), name, detail))
 
-    print("Quartiers de renommée (paliers 6 à 10) : variante de la courbe B (economy_curve_b_sim, Config inchangée)\n")
+    print("Quartiers de renommée (paliers 6 à 10) : option A (DEC-098), comparée à la courbe B sans quartier\n")
     cat = CB.build_catalogue()
-    model = CB.Model(cat)
-    cal = CB.calibrate_lambda(model)
+    model_i = CB.Model(cat)  # = economy_curve_b_sim = Config EconomyRenown (quartiers pris dans la renommée)
+    cal = CB.calibrate_lambda(model_i)
+    model = with_quarters(model_i, {})  # AVANT : même calage, sans quartier
     cv = cat["curve"]
-    print(f"Courbe B actuelle recalée comme la Config : écart log {cal[-1][0]} en {len(cal)} itérations\n")
+    print(f"Courbe B recalée comme la Config : écart log {cal[-1][0]} en {len(cal)} itérations\n")
 
     variants = {"AVANT": run_variant(model)}
     sums = {"AVANT": summary("AVANT (courbe B actuelle, sans quartier)", variants["AVANT"], None, cv)}
@@ -321,28 +331,27 @@ def main():
         sums[key] = summary(f"{key} (gratuit, au palier, en plus de la courbe B)", variants[key], variants["AVANT"], cv)
         print_variant(sums[key], shape)
 
-    model_i = integrated_model(model, QUARTER_PCT)
-    variants["INTEGRE"] = run_variant(model_i, mode="free", shape=QUARTER_PCT)
-    sums["INTEGRE"] = summary("INTEGRE (gratuit, visiteurs pris dans le saut de renommée) — RECOMMANDÉE",
+    variants["INTEGRE"] = run_variant(model_i)  # le facteur des quartiers est dans le modèle (Player.income de B)
+    sums["INTEGRE"] = summary("INTEGRE (gratuit, visiteurs pris dans le saut de renommée) — RETENUE (option A)",
                               variants["INTEGRE"], variants["AVANT"], cv)
     print_variant(sums["INTEGRE"], QUARTER_PCT)
-    print("  INTEGRE : valeurs proposées (Config EconomyRenown, à régénérer par economy_curve_b_sim --write au moment du code)")
-    print("    palier  quartier                       visiteurs  cumul   renommée actuelle -> proposée   saut renommée"
+    print("  INTEGRE : valeurs de la Config EconomyRenown (écrites par economy_curve_b_sim --write)")
+    print("    palier  quartier                       visiteurs  cumul   renommée sans quartier -> Config   saut renommée"
           " · saut total   part du quartier dans la recette au début du palier")
     for p in QUARTER_TIERS:
-        jr = model_i.mult[p] / model_i.mult[p - 1]
+        jr = model_i.renown[p] / model_i.renown[p - 1]
         jt = model.mult[p] / model.mult[p - 1]
         r0 = CB.TIER_DEFS[p][2]
         share = QUARTER_PCT[p] / (100 + cum_pct(QUARTER_PCT, p))
         print(f"    {p:>5}   {NAMES[p]:<28} {QUARTER_PCT[p]:>+6} %  {cum_pct(QUARTER_PCT, p):>+4} %   "
-              f"×{model.mult[p]:9.6f} -> ×{model_i.mult[p]:9.6f}     ×{jr:.3f} · ×{jt:.3f}     "
+              f"×{model.renown[p]:9.6f} -> ×{model_i.renown[p]:9.6f}     ×{jr:.3f} · ×{jt:.3f}     "
               f"{share * 100:.1f} % ≈ {eur(share * r0 * 100)}/min sur {eur(r0 * 100)}/min")
     print()
 
     # Variante MAISONS (information ; même forme, la 1re maison offerte, les 7 autres achetées ; recalage).
     shape_h = QUARTER_PCT
     cat_h = CB.build_catalogue()
-    model_h = CB.Model(cat_h)
+    model_h = CB.Model(cat_h, quarter_pct={})  # information : maisons EN PLUS de la courbe B sans quartier
     houses = build_houses(cat_h, model, shape_h)
     reprice_endless(cat_h, houses)
     cal_h = calibrate_with_houses(model_h, houses)
@@ -409,8 +418,8 @@ def main():
     check("R7. aucun achat ajouté, aucun champ de sauvegarde (le quartier se déduit du palier)",
           RECOMMANDEE in ("INTEGRE",) or RECOMMANDEE.startswith("EN-PLUS"),
           "le palier est recalculé au chargement (EconomyRenown.Tiers, relecture QA m4)")
-    jr = [model_i.mult[p] / model_i.mult[p - 1] for p in QUARTER_TIERS]
-    jt = [model_i.mult[p] * (1 + cum_pct(QUARTER_PCT, p) / 100) / (model_i.mult[p - 1] * (1 + cum_pct(QUARTER_PCT, p - 1) / 100))
+    jr = [model_i.renown[p] / model_i.renown[p - 1] for p in QUARTER_TIERS]
+    jt = [model_i.renown[p] * model_i.quarter[p] / (model_i.renown[p - 1] * model_i.quarter[p - 1])
           for p in QUARTER_TIERS]
     check("R8. sauts des paliers 6 à 10 : renommée × quartier entre ×1,4 et ×2 ; renommée seule >= ×1,4",
           all(1.4 <= j <= 2.0 for j in jt) and all(j >= 1.4 for j in jr),
@@ -422,12 +431,20 @@ def main():
             worst_dev = max(worst_dev, abs(b[m][0] / a[m][0] - 1), abs(b[m][1] / max(1.0, a[m][1]) - 1) if a[m][1] else 0)
     check("R9. INTEGRE = AVANT en argent : recette et cumul identiques à chaque échantillon (4 profils)",
           worst_dev < 1e-9, f"écart relatif max {worst_dev:.1e}")
+    src = open(CONFIG, encoding="utf-8").read()
+    tiers = {int(a): (float(b), int(c)) for a, b, c in re.findall(
+        r"id = (\d+),\s*name = \"[^\"]*\",\s*opener = [^,]+,\s*affluence = ([\d.]+),\s*quarterVisitorsPct = (\d+),", src)}
+    k2 = len(tiers) == 11 and all(abs(tiers[p][0] - round(model_i.renown[p], 6)) < 5e-7
+                                  and tiers[p][1] == cum_pct(QUARTER_PCT, p) for p in range(11))
+    check("K2. INTEGRE = Config EconomyRenown (affluence = renommée divisée, quarterVisitorsPct = cumul des quartiers)",
+          k2, ", ".join(f"p{p} ×{tiers[p][0]:.2f} +{tiers[p][1]} %" for p in QUARTER_TIERS if p in tiers)
+          if tiers else "champs absents de la Config : lancer economy_curve_b_sim.py --write")
     base_c = variants["AVANT"]["central"].tier_at
     check("K. AVANT = courbe B de economy_curve_b_sim (mêmes heures de palier que le §18 d'ARGENT, ±5 min)",
           all(abs(base_c[p] - ref) <= 5 for p, ref in ((6, 299), (7, 418), (8, 597), (9, 957), (10, 1255))),
           ", ".join(f"p{p} {fmt_t(base_c[p])}" for p in QUARTER_TIERS))
 
-    print("Contrôles (variante recommandée : " + RECOMMANDEE + ") :")
+    print("Contrôles (variante retenue, option A : " + RECOMMANDEE + ") :")
     for ok, name, detail in results:
         print(f"  {'OK' if ok else 'ÉCHEC'} {name}" + (f" ({detail})" if detail else ""))
     if all(ok for ok, *_ in results):
