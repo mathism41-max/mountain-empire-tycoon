@@ -82,7 +82,7 @@ return function(test: TestKit.TestFn)
 		Equal(#corrections, 0, "aucune anomalie 'sanitized' pour un profil v1 sain")
 		Equal(
 			data.schemaVersion,
-			15,
+			16,
 			"v1 -> v2 -> v3 -> v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v10 -> v11 -> v12 -> v13 -> v14 -> v15 -> v16"
 		)
 		Equal(data.reputation, Economy.Reputation.Start)
@@ -436,7 +436,7 @@ return function(test: TestKit.TestFn)
 		Equal(#corrections, 0)
 		Equal(
 			data.schemaVersion,
-			15,
+			16,
 			"v2 -> v3 -> v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v10 -> v11 -> v12 -> v13 -> v14 -> v15 -> v16"
 		)
 		Equal(data.reputation, Economy.Reputation.Start)
