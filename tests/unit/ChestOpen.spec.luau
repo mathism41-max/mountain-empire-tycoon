@@ -153,11 +153,12 @@ return function(test: TestKit.TestFn)
 		Equal(updated[1].serial, 42)
 		Equal(batch.history[1].serial, 0, "copie")
 		Nil(ChestOpenRules.WithSerial(updated, result.id, 43), "déjà numéroté : rien à changer")
+		-- QA security-chests-v19 m1 : seul le 1er coffre du lot est forcé (le serveur de Studio ne fige jamais).
 		local frost = ChestOpenRules.Batch(input({ count = 3, rig = "Frost" }), Random.new(SEED))
-		for _, r in frost.results do
-			Equal(r.variant, "Frost")
-			Nil(r.serial)
-		end
+		Equal(frost.opened, 3)
+		Equal(frost.results[1].variant, "Frost", "1er coffre forcé")
+		Nil(frost.results[1].serial)
+		True(ChestOpenRules.RigMaxTries <= 20_000, "plafond de tirages par coffre forcé")
 	end)
 
 	test("historique : 20 entrées au plus, la plus ancienne d'abord", function()

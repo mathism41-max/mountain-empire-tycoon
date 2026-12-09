@@ -11,7 +11,7 @@
 -- - Plafond des éclats atteint ("Cap") : le lot s'arrête AVANT ce coffre, qui reste dans la réserve (rien perdu).
 -- - Aucun effet sur l'argent, l'XP ni la réputation (D11) : ce module ne connaît que la collection.
 -- - `rig` (MET_Debug « ChestRig », Studio seulement, vérifié par l'appelant) : tirages refaits (même table, même
---   hasard) jusqu'à la version demandée, RIG_MAX_TRIES au plus ; jamais utilisé par la Remote.
+--   hasard) jusqu'à la version demandée, RigMaxTries au plus, pour le 1er coffre du lot seulement ; jamais utilisé par la Remote.
 --
 -- API :
 --   ChestOpenRules.MaxBatch                                   -- 10
@@ -65,8 +65,9 @@ export type BatchResult = {
 
 local ChestOpenRules = {}
 
-ChestOpenRules.MaxBatch = 10
-ChestOpenRules.RigMaxTries = 200_000
+ChestOpenRules.MaxBatch = Chest.MaxOpenBatch
+-- QA m1 : tirages refaits au plus pour UN coffre (le 1er du lot), pour ne jamais figer le serveur de Studio.
+ChestOpenRules.RigMaxTries = 20_000
 
 local function stockIndex(kind: string): number?
 	for index, stockKind in Chest.StockKinds do
@@ -141,10 +142,16 @@ local function autoBag(bag: { string }, equip: { [string]: string }, itemId: str
 	return out, false
 end
 
-local function draw(input: BatchInput, state: Chest.DrawState, pity: { number }, rng: Random): Chest.ChestDraw?
+local function draw(
+	input: BatchInput,
+	state: Chest.DrawState,
+	pity: { number },
+	rng: Random,
+	rigged: boolean
+): Chest.ChestDraw?
 	local context: ChestRules.OddsContext = { pity = pity, globe = input.globe, secretsOwned = state.owned }
 	local result = ChestRules.Draw(input.kind, state, context, rng)
-	local rig = input.rig
+	local rig = if rigged then input.rig else nil
 	if rig == nil or result == nil then
 		return result
 	end
@@ -197,8 +204,9 @@ function ChestOpenRules.Batch(input: BatchInput, rng: Random): BatchResult
 		out.stopped = "Empty"
 		return out
 	end
-	for _ = 1, count do
-		local drawn = draw(input, state, pity, rng)
+	for position = 1, count do
+		-- QA m1 : le forçage ne vaut que pour le 1er coffre du lot.
+		local drawn = draw(input, state, pity, rng, position == 1)
 		if drawn == nil then
 			out.stopped = "Invalid"
 			break
