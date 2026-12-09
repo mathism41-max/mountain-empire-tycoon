@@ -42,11 +42,13 @@ local function scripted(values: { number }): Random
 	return fake :: any
 end
 
+-- v7 (COFFRES_V7 §5.4) : une potion ne prend jamais d'étoile ; la fixture n'en donne donc pas aux potions (un état
+-- « potion à 2 étoiles » est impossible en jeu).
 local function allOwned(stars: number): any
 	local state = emptyState()
 	for _, entry in EconomyShop.Items do
 		state.owned[entry.id] = true
-		if stars > 0 then
+		if stars > 0 and not ChestRules.IsPotion(entry.id) then
 			state.stars[entry.id] = stars
 		end
 	end
@@ -198,29 +200,43 @@ return function(test: TestKit.TestFn)
 		Equal(draw.secret, Catalog.Secrets[1].id, "objet + objet secret")
 	end)
 
-	test("doublons : une étoile (3 au plus) ET les éclats ; au-delà, les éclats seulement", function()
-		local rng = Random.new(SEED + 4)
-		for _ = 1, 200 do
-			local draw = ChestRules.Draw("Summit", allOwned(2), context(), rng)
-			assert(draw)
-			True(draw.duplicate)
-			Equal(draw.stars, 3)
-			True(draw.starAdded, "3e étoile")
-			True(draw.shards >= EconomyShop.DuplicateShards[draw.rarity], "éclats du doublon")
+	test(
+		"doublons : une étoile (3 au plus) ET les éclats ; au-delà, les éclats seulement ; potion : jamais d'étoile",
+		function()
+			local rng = Random.new(SEED + 4)
+			for _ = 1, 200 do
+				local draw = ChestRules.Draw("Summit", allOwned(2), context(), rng)
+				assert(draw)
+				True(draw.duplicate)
+				if ChestRules.IsPotion(draw.item) then
+					-- v7 : doublon de potion = +1 charge (aucune en réserve ici), ni étoile ni éclat.
+					Equal(draw.starAdded, false, "potion : jamais d'étoile")
+					Equal(draw.stars, 0)
+					True(draw.chargeAdded, "potion : une charge")
+					continue
+				end
+				Equal(draw.stars, 3)
+				True(draw.starAdded, "3e étoile")
+				True(draw.shards >= EconomyShop.DuplicateShards[draw.rarity], "éclats du doublon")
+			end
+			for _ = 1, 200 do
+				local draw = ChestRules.Draw("Summit", allOwned(3), context(), rng)
+				assert(draw)
+				if ChestRules.IsPotion(draw.item) then
+					Equal(draw.starAdded, false, "potion : jamais d'étoile")
+					continue
+				end
+				Equal(draw.stars, 3, "jamais plus de 3 étoiles")
+				Equal(draw.starAdded, false)
+				True(draw.shards >= EconomyShop.DuplicateShards[draw.rarity], "éclats seulement")
+			end
+			local fresh = ChestRules.Draw("Summit", emptyState(), context(), rng)
+			assert(fresh)
+			Equal(fresh.duplicate, false)
+			Equal(fresh.stars, 0)
+			Equal(fresh.shards, 0, "nouvel objet : aucun éclat")
 		end
-		for _ = 1, 200 do
-			local draw = ChestRules.Draw("Summit", allOwned(3), context(), rng)
-			assert(draw)
-			Equal(draw.stars, 3, "jamais plus de 3 étoiles")
-			Equal(draw.starAdded, false)
-			True(draw.shards >= EconomyShop.DuplicateShards[draw.rarity], "éclats seulement")
-		end
-		local fresh = ChestRules.Draw("Summit", emptyState(), context(), rng)
-		assert(fresh)
-		Equal(fresh.duplicate, false)
-		Equal(fresh.stars, 0)
-		Equal(fresh.shards, 0, "nouvel objet : aucun éclat")
-	end)
+	)
 
 	test("diamant givré : n° en attente à l'application ; déjà possédé sur cet objet = 1 000 éclats", function()
 		-- Glow sans pitié : Rare 2 000, Épique 3 800, puis Légendaire : 5 801 tombe sur Légendaire ; objet 1 ;

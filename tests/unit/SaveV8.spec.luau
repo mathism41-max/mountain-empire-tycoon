@@ -809,7 +809,7 @@ return function(test: TestKit.TestFn)
 		data.vn = VillageLevelRules.VnMax
 		-- Lot G1 (v16, DEC-089) : coffres, boutique, album, quêtes, courses, visiteurs légendaires au plafond du FORMAT
 		-- (LiveSave). Collection v6 (Utilities/CollectionSave, ECONOMIE_BOUTIQUE_V2 §17.12) au plafond : tout l'ordre figé
-		-- possédé, 3 étoiles et givré partout, 40 diamants au numéro de série maximal, sac de 6 objets (v7), chaque emplacement
+		-- possédé, 3 étoiles et givré partout, 64 diamants (SchemaMaxDiamonds) au numéro de série maximal, sac de 6 objets (v7), chaque emplacement
 		-- d'équipement rempli, lanterne, clé, boule, boussole, easter eggs et carnet au maximum. Les places 114 à 256 de
 		-- l'ordre figé (pas encore attribuées) sont ajoutées à la mesure (catalogSlack).
 		local diamondCount = 0
@@ -822,7 +822,7 @@ return function(test: TestKit.TestFn)
 				diamondCount += 1
 			end
 		end
-		Equal(diamondCount, Limits.SchemaMaxDiamonds, "40 diamants")
+		Equal(diamondCount, Limits.SchemaMaxDiamonds, `{Limits.SchemaMaxDiamonds} diamants (plafond du format)`)
 		local bagged = 0
 		for _, orderId in Catalog.Order do
 			local entry = Catalog.ById[orderId]

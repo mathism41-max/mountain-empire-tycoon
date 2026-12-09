@@ -32,7 +32,7 @@ local function clientModule(name: string): any
 end
 
 return function(test: TestKit.TestFn)
-	test("chaque objet du catalogue v6 a un nom affiché (40 caractères au plus), aucun nom en trop", function()
+	test("chaque objet du catalogue v7 a un nom affiché (40 caractères au plus), aucun nom en trop", function()
 		local Strings = clientModule("Strings")
 		if Strings == nil then
 			return
@@ -50,7 +50,7 @@ return function(test: TestKit.TestFn)
 		for id in items do
 			True(known[id] == true, `{id} : nom sans objet dans Config/Catalog`)
 		end
-		Equal(#Catalog.Order, 113, "106 + 4 + 3 objets")
+		Equal(#Catalog.Order, 123, "catalogue v7 (COFFRES_V7 §1) : 123 objets")
 	end)
 
 	test("noms changés aux points 25 et 26, pages Titres et Petits plaisirs", function()

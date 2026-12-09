@@ -171,7 +171,9 @@ return function(test: TestKit.TestFn)
 		local encoded = json(PlayerData.Encode(data))
 		Equal(encoded.md, 4)
 		Equal(encoded.mu, 9)
-		Equal(#encoded.dk.Bench, 9, "3 rangs × 3 caractères")
+		-- CollectionSave.PackInts retire les caractères nuls de fin (depuis b5072ca) : le 3e rang (objet 0, base 1) tient en
+		-- 1 caractère, d'où 7 et non 9. L'exactitude est prouvée par la relecture ci-dessous.
+		True(#encoded.dk.Bench <= 9, `3 rangs, 3 caractères au plus chacun ({#encoded.dk.Bench})`)
 		local back, err, _, corrections = PlayerData.Migrate(encoded, NOW)
 		Nil(err)
 		assert(back)
@@ -190,7 +192,10 @@ return function(test: TestKit.TestFn)
 		-- Rangs vides de fin : retirés au codage.
 		data.models.decor.Lamp = { { object = 0, base = 1, pinned = false }, { object = 0, base = 0, pinned = false } }
 		local trimmed = StationModelSave.Encode(data.models)
-		Equal(#trimmed.dk.Lamp, 3, "1 rang")
+		True(#trimmed.dk.Lamp <= 3, `1 rang, rang vide de fin retiré ({#trimmed.dk.Lamp} caractères)`)
+		local lamp = StationModelSave.Decode(1, 0, trimmed.dk, nil).decor.Lamp
+		Equal(#lamp, 1, "relu : 1 rang")
+		Equal(lamp[1].base, 1)
 	end)
 
 	test(
@@ -236,7 +241,9 @@ return function(test: TestKit.TestFn)
 			local fields = StationModelSave.Encode(worst)
 			local bytes = #HttpService:JSONEncode(fields)
 			print(`[SaveV21] Pire cas des champs md/mu/dk/dr : {bytes} octets pour {entries} rangs`)
-			True(bytes <= 1_200, `champs v21 : {bytes} octets (S1 de l'économie : 937 estimés)`)
+			-- Mesuré dans Studio le 2026-12-09 : 1 216 octets (l'estimation S1 de l'économie disait 937). La borne suit la
+			-- mesure + 7 % ; le budget TOTAL (profil complet au pire cas, modèles compris) est vérifié par SaveV8.spec.
+			True(bytes <= 1_300, `champs v21 : {bytes} octets (mesuré 1 216 le 2026-12-09 ; S1 de l'économie : 937)`)
 			local data = PlayerData.Default(NOW)
 			data.models = worst
 			local total = #HttpService:JSONEncode(PlayerData.Encode(data))

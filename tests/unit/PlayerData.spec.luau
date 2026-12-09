@@ -82,8 +82,8 @@ return function(test: TestKit.TestFn)
 		Equal(#corrections, 0, "aucune anomalie 'sanitized' pour un profil v1 sain")
 		Equal(
 			data.schemaVersion,
-			19,
-			"v1 -> v2 -> v3 -> v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v10 -> v11 -> v12 -> v13 -> v14 -> v15 -> v16 -> v17 -> v19"
+			PlayerData.CURRENT_SCHEMA_VERSION,
+			"v1 -> v2 -> v3 -> v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v10 -> v11 -> v12 -> v13 -> v14 -> v15 -> v16 -> v17 -> v19 -> v21 -> v23"
 		)
 		Equal(data.reputation, Economy.Reputation.Start)
 		Equal(data.stars, 0)
@@ -436,8 +436,8 @@ return function(test: TestKit.TestFn)
 		Equal(#corrections, 0)
 		Equal(
 			data.schemaVersion,
-			19,
-			"v2 -> v3 -> v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v10 -> v11 -> v12 -> v13 -> v14 -> v15 -> v16 -> v17 -> v19"
+			PlayerData.CURRENT_SCHEMA_VERSION,
+			"v2 -> v3 -> v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v10 -> v11 -> v12 -> v13 -> v14 -> v15 -> v16 -> v17 -> v19 -> v21 -> v23"
 		)
 		Equal(data.reputation, Economy.Reputation.Start)
 		Equal(data.stars, 0)

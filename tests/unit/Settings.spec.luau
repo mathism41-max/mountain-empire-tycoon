@@ -404,8 +404,8 @@ return function(test: TestKit.TestFn)
 		Equal(#corrections, 0)
 		Equal(
 			data.schemaVersion,
-			19,
-			"v3 -> v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v10 -> v11 -> v12 -> v13 -> v14 -> v15 -> v16 -> v17 -> v19"
+			PlayerData.CURRENT_SCHEMA_VERSION,
+			"v3 -> v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v10 -> v11 -> v12 -> v13 -> v14 -> v15 -> v16 -> v17 -> v19 -> v21 -> v23"
 		)
 		True(SettingsRules.Equal(data.settings, SettingsRules.Defaults()))
 		Equal(data.cents, 12_345)

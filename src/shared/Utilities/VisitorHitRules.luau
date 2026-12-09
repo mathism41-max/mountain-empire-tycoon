@@ -45,39 +45,47 @@ function VisitorHitRules.Key(ownerUserId: number, visitorId: number): string
 end
 
 -- Fraction 0..1 du segment [from, to] où une boule de rayon `ballRadius` entre dans le cylindre du visiteur posé au
--- point au sol `base` ; nil si elle le manque. Entrée horizontale analytique, puis contrôle de la hauteur à l'entrée et
--- au point le plus proche.
+-- point au sol `base` ; nil si elle le manque. Calcul analytique en deux temps :
+-- 1. horizontal : intervalle [entry, exit] du segment dans le cercle (droite entière coupée par le cercle, puis bornée à
+--    [0, 1]) ; segment vertical (ou presque) : tout le segment si son pied est dans le cercle ;
+-- 2. vertical : intervalle où la hauteur y(t) est entre `low` et `high`, croisé avec [entry, exit].
+-- Touché à la première fraction commune. Corrige (QA 2026-12-09, groupe J2) l'ancien contrôle « hauteur à l'entrée et au
+-- point le plus proche », qui laissait une boule tombant à pic TRAVERSER le visiteur.
 function VisitorHitRules.SegmentHit(from: Vector3, to: Vector3, base: Vector3, ballRadius: number): number?
 	local radius = VisitorHitRules.Radius + VisitorHitRules.Slack + math.max(0, ballRadius)
 	local dx, dz = to.X - from.X, to.Z - from.Z
 	local fx, fz = from.X - base.X, from.Z - base.Z
 	local a = dx * dx + dz * dz
-	local closest = 0
+	local entry, exit = 0, 1
 	if a > 1e-9 then
-		closest = math.clamp(-(fx * dx + fz * dz) / a, 0, 1)
-	end
-	local cx, cz = fx + dx * closest, fz + dz * closest
-	local d2 = cx * cx + cz * cz
-	if d2 > radius * radius then
-		return nil
-	end
-	-- Entrée dans le cercle : recule depuis le point le plus proche (jamais avant le début du segment).
-	local entry = closest
-	if a > 1e-9 then
-		entry = math.max(0, closest - math.sqrt(radius * radius - d2) / math.sqrt(a))
+		-- Point de la droite le plus proche du centre (non borné), demi-corde dans le cercle.
+		local t0 = -(fx * dx + fz * dz) / a
+		local cx, cz = fx + dx * t0, fz + dz * t0
+		local d2 = cx * cx + cz * cz
+		if d2 > radius * radius then
+			return nil
+		end
+		local half = math.sqrt(radius * radius - d2) / math.sqrt(a)
+		entry, exit = math.max(0, t0 - half), math.min(1, t0 + half)
+		if entry > exit then
+			return nil -- le cercle est avant le début ou après la fin du segment
+		end
+	elseif fx * fx + fz * fz > radius * radius then
+		return nil -- segment vertical à côté du visiteur
 	end
 	local low, high = base.Y - VisitorHitRules.Foot - ballRadius, base.Y + VisitorHitRules.Height + ballRadius
-	for _, fraction in { entry, closest } do
-		local y = from.Y + (to.Y - from.Y) * fraction
-		if y >= low and y <= high then
-			return fraction
+	local dy = to.Y - from.Y
+	if math.abs(dy) < 1e-9 then
+		if from.Y >= low and from.Y <= high then
+			return entry
 		end
+		return nil
 	end
-	-- Traverse le cylindre de haut en bas entre l'entrée et le point le plus proche.
-	local yEntry = from.Y + (to.Y - from.Y) * entry
-	local yClosest = from.Y + (to.Y - from.Y) * closest
-	if (yEntry > high and yClosest < low) or (yEntry < low and yClosest > high) then
-		return closest
+	local t1, t2 = (low - from.Y) / dy, (high - from.Y) / dy
+	local first = math.max(entry, math.min(t1, t2))
+	local last = math.min(exit, math.max(t1, t2))
+	if first <= last then
+		return first
 	end
 	return nil
 end

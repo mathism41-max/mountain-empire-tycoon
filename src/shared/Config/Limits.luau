@@ -137,7 +137,10 @@ local Limits: LimitsConfig = table.freeze({
 	SchemaMaxCosmetics = 256,
 	SchemaMaxCatalog = 256, -- 256 places de l'ordre figé = 43 caractères en bits
 	SchemaMaxCollectionOverflow = 16, -- identifiants possédés hors de l'ordre figé (liste `o`), au plus
-	SchemaMaxDiamonds = 40, -- objets en diamant givré sauvegardés (place + numéro de série), au plus
+	-- Objets en diamant givré sauvegardés (place + numéro de série, 36 bits = 6 caractères chacun), au plus. 40 -> 64 le
+	-- 2026-12-09 (QA groupe B) : le catalogue v7 compte 48 objets Légendaires ou mieux (DiamondMinRarity) ; +24 diamants
+	-- = +144 octets au pire cas, mesuré par SaveV8.spec (23 547 octets avant, budget DEC-065 de 24 576).
+	SchemaMaxDiamonds = 64,
 	SchemaMaxApplied = 60, -- = SchemaMaxBuildings
 	SchemaMaxDiscoveries = 32,
 	SchemaMaxChests = 99,

@@ -45,12 +45,14 @@ return function(test: TestKit.TestFn)
 		True(onSkis, "à ski sur la piste")
 		Near(start.Y, 100, 1e-9)
 		local queue = VisitorPlaces.LocalPosition(p, S.LiftQueue, 2, 0, 1)
-		Near(queue.Y, -(4 + 2 * VisitorPlaces.QueueSpacing), 1e-9, "file au-delà de la gare aval")
+		-- Vector2 stocke des flottants 32 bits : -8.8 est relu -8.800000190734863 ; 1e-5 stud reste bien plus fin que
+		-- tout écart visible (les autres composantes comparées à 1e-9 ici sont des entiers, exacts en 32 bits).
+		Near(queue.Y, -(4 + 2 * VisitorPlaces.QueueSpacing), 1e-5, "file au-delà de la gare aval")
 		local cafe, cafeSkis = VisitorPlaces.LocalPosition(p, S.Cafe, 0, 0, 1)
 		Equal(cafeSkis, false)
 		Near((cafe - Vector2.new(40, 0)).Magnitude, 0, 1e-9)
 		local walk = VisitorPlaces.LocalPosition(p, S.WalkOut, 0, 1, 1)
-		Near((walk - World.VisitorExit).Magnitude, 0, 1e-9, "sortie au bout de la marche")
+		Near((walk - World.VisitorExit).Magnitude, 0, 1e-5, "sortie au bout de la marche (Vector2 = float32)")
 		-- Virage : nul aux deux bouts, borné par l'amplitude au milieu.
 		local _, offsetStart = VisitorPlaces.CarvePoint(p, S.Descent, 3, 0, start, nil)
 		Near(offsetStart, 0, 1e-9)
@@ -84,6 +86,45 @@ return function(test: TestKit.TestFn)
 		True(fall ~= nil, "chute sur le visiteur")
 		-- Départ dans le cylindre : fraction 0.
 		Equal(VisitorHitRules.SegmentHit(Vector3.new(0, 12, 0), Vector3.new(10, 12, 0), base, 0.6), 0)
+	end)
+
+	test("VisitorHitRules.SegmentHit : chutes verticales et presque verticales (QA J2), sortie du cercle", function()
+		local base = Vector3.new(0, 10, 0)
+		-- Rayon 1,4 + 1,2 + 0,6 = 3,2 ; hauteur de 8,9 (pieds) à 16,6 (tête), boule comprise.
+		local fall = VisitorHitRules.SegmentHit(Vector3.new(0.5, 30, 0), Vector3.new(0.5, 0, 0), base, 0.6)
+		assert(fall, "chute à pic : touché")
+		Near(fall, (30 - 16.6) / 30, 1e-9, "touché au sommet du casque")
+		Nil(
+			VisitorHitRules.SegmentHit(Vector3.new(5, 30, 0), Vector3.new(5, 0, 0), base, 0.6),
+			"chute à pic à côté"
+		)
+		Nil(
+			VisitorHitRules.SegmentHit(Vector3.new(0, 30, 0), Vector3.new(0, 20, 0), base, 0.6),
+			"chute arrêtée au-dessus de la tête"
+		)
+		Nil(
+			VisitorHitRules.SegmentHit(Vector3.new(0, 5, 0), Vector3.new(0, 0, 0), base, 0.6),
+			"sous les pieds (dans la neige)"
+		)
+		-- Presque verticale, qui s'éloigne du centre (point le plus proche borné au départ, à 30 de haut) : l'ancien
+		-- contrôle la laissait passer ; elle traverse la tête à x ≈ 1,6, dans le cercle.
+		local drift = VisitorHitRules.SegmentHit(Vector3.new(0.5, 30, 0), Vector3.new(3, 0, 0), base, 0.6)
+		assert(drift, "presque verticale qui s'éloigne : touché")
+		Near(drift, (30 - 16.6) / 30, 1e-9, `entrée par le haut ({drift})`)
+		-- Diagonale qui traverse le cercle au-dessus puis ressort avant d'atteindre la hauteur du visiteur.
+		Nil(
+			VisitorHitRules.SegmentHit(Vector3.new(-4, 40, 0), Vector3.new(30, 0, 0), base, 0.6),
+			"traverse le cercle trop haut, retombe plus loin"
+		)
+		-- Le cercle est au-delà de la fin du segment : jamais touché (pas d'extrapolation).
+		Nil(
+			VisitorHitRules.SegmentHit(Vector3.new(-20, 12, 0), Vector3.new(-10, 12, 0), base, 0.6),
+			"s'arrête avant le visiteur"
+		)
+		-- Ballon horizontal en face : fraction d'ENTRÉE, pas du point le plus proche.
+		local front = VisitorHitRules.SegmentHit(Vector3.new(-10, 12, 0), Vector3.new(10, 12, 0), base, 0.6)
+		assert(front)
+		Near(front, 0.5 - 3.2 / 20, 1e-9, "entrée analytique")
 	end)
 
 	test("résultat Visitor : identifiant gardé, clés permises, Remote VisitorReply ToClient seulement", function()

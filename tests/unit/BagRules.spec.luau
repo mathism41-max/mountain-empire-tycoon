@@ -21,11 +21,23 @@ local function collectionWith(owned: { string }): any
 	return collection
 end
 
+-- Attendu « places séparées par des virgules », complété jusqu'à MaxSlots champs (6 depuis COFFRES_V7 §9) : le
+-- prochain changement du nombre de places ne casse pas ces tests, qui vérifient l'ordre et le contenu.
+local function slots(...: string): string
+	local parts = table.create(BagRules.MaxSlots, "")
+	for index, id in { ... } do
+		parts[index] = id
+	end
+	return table.concat(parts, ",")
+end
+
 return function(test: TestKit.TestFn)
-	test("schéma des intentions : place 1..5 ; identifiant du catalogue ou vide", function()
+	test("schéma des intentions : place 1..MaxSlots (6, COFFRES_V7 §9) ; identifiant du catalogue ou vide", function()
+		Equal(BagRules.MaxSlots, 6, "4 de base + pass + train de luges (COFFRES_V7 §9)")
 		True(BagRules.IsUseRequest(1))
 		True(BagRules.IsUseRequest(5))
-		for _, bad in { 0, 6, 1.5, 0 / 0, "1", true } do
+		True(BagRules.IsUseRequest(BagRules.MaxSlots))
+		for _, bad in { 0, BagRules.MaxSlots + 1, 1.5, 0 / 0, "1", true } do
 			Equal(BagRules.IsUseRequest(bad), false, `BagUse({bad})`)
 		end
 		Equal(BagRules.IsUseRequest(1, 2), false, "argument en trop")
@@ -60,7 +72,7 @@ return function(test: TestKit.TestFn)
 		assert(swapped)
 		Equal(
 			table.concat(swapped, ","),
-			"LauncherPine,GadgetThermos,,,",
+			slots("LauncherPine", "GadgetThermos"),
 			"échange : l'objet déplacé prend l'autre place"
 		)
 		local cleared = BagRules.Assign(c, 1, "")
@@ -91,12 +103,14 @@ return function(test: TestKit.TestFn)
 		Nil(BagRules.SnowballGadget("GadgetThermos"))
 	end)
 
-	test("attribut BagSlots : 5 champs, objets inconnus écartés à la lecture", function()
-		Equal(BagRules.EncodeSlots({ "GadgetThermos", "", "LauncherPine" }), "GadgetThermos,,LauncherPine,,")
-		local back = BagRules.DecodeSlots("GadgetThermos,,LauncherPine,,")
-		Equal(table.concat(back, ","), "GadgetThermos,,LauncherPine,,")
+	test("attribut BagSlots : MaxSlots champs, objets inconnus écartés à la lecture", function()
+		local encoded = slots("GadgetThermos", "", "LauncherPine")
+		Equal(BagRules.EncodeSlots({ "GadgetThermos", "", "LauncherPine" }), encoded)
+		Equal(#string.split(encoded, ","), BagRules.MaxSlots, "toujours MaxSlots champs")
+		local back = BagRules.DecodeSlots(encoded)
+		Equal(table.concat(back, ","), encoded)
 		local junk = BagRules.DecodeSlots("Inconnu,1bad,GadgetThermos,,,,,,")
-		Equal(table.concat(junk, ","), ",,GadgetThermos,,")
+		Equal(table.concat(junk, ","), slots("", "", "GadgetThermos"), "champs en trop écartés")
 		Equal(#BagRules.DecodeSlots(nil), BagRules.MaxSlots)
 	end)
 

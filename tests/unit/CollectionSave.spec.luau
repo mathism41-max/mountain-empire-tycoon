@@ -63,7 +63,9 @@ return function(test: TestKit.TestFn)
 		Equal(#reread.collection.bag, CollectionSave.BagSlotsMax)
 		Equal(reread.collection.bag[1], "")
 		local bytes = #HttpService:JSONEncode((PlayerData.Encode(data) :: any).collection)
-		True(bytes < 160, `collection vide : {bytes} octets`)
+		-- v7 : les champs au, pc, pa, tp, vp sont écrits même vides (CollectionSave.Encode), d'où 208 octets mesurés le
+		-- 2026-12-09 (160 avant). Ce test garde un ordre de grandeur ; le vrai budget est contrôlé par SaveV8 et SaveV21.
+		True(bytes < 240, `collection vide : {bytes} octets`)
 	end)
 
 	test(
@@ -103,7 +105,12 @@ return function(test: TestKit.TestFn)
 			True(r.frost.SkisGoldLeaf == true)
 			Equal(r.diamonds.SkisGoldLeaf, 12)
 			Equal(r.diamonds.GadgetCompass, 0, "n° en attente gardé")
-			Equal(table.concat(r.bag, ","), "LauncherPine,,GadgetCompass,,SecretSnowGlobe")
+			Equal(#r.bag, CollectionSave.BagSlotsMax)
+			Equal(
+				table.concat(r.bag, ","),
+				"LauncherPine,,GadgetCompass,,SecretSnowGlobe" .. string.rep(",", CollectionSave.BagSlotsMax - 5),
+				"5 places écrites, les suivantes (6e depuis COFFRES_V7 §9) vides"
+			)
 			Equal(r.equip.Companion, "PalStoat")
 			Equal(r.equip.Ride, "SkisGoldLeaf")
 			Equal(r.equip.Emote2, "EmoteWave")
@@ -205,7 +212,7 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
-	test("plafonds : 16 identifiants hors ordre, 40 diamants, 256 possédés au plus", function()
+	test("plafonds : 16 identifiants hors ordre, SchemaMaxDiamonds diamants, 256 possédés au plus", function()
 		local record = PlayerData.Encode(PlayerData.Default(NOW)) :: any
 		local list = {}
 		for i = 1, Limits.SchemaMaxCollectionOverflow + 5 do
@@ -223,7 +230,8 @@ return function(test: TestKit.TestFn)
 		local data = PlayerData.Migrate(record, NOW)
 		assert(data)
 		Equal(count(data.collection.owned), #Catalog.Order + Limits.SchemaMaxCollectionOverflow)
-		Equal(count(data.collection.diamonds), Limits.SchemaMaxDiamonds, "40 diamants au plus")
+		Equal(count(data.collection.diamonds), Limits.SchemaMaxDiamonds, "SchemaMaxDiamonds diamants au plus")
+		True(Limits.SchemaMaxDiamonds + 5 <= #Catalog.Order, "le surplus de 5 diamants est bien construit")
 		Equal(Limits.SchemaMaxCosmetics, 256)
 		True(#Catalog.Order + Limits.SchemaMaxCollectionOverflow <= Limits.SchemaMaxCosmetics)
 	end)
