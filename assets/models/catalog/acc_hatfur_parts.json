@@ -1,0 +1,23 @@
+{
+ "name": "MET_Acc_HatFur",
+ "triangles": 736,
+ "parts": {
+  "MET_Acc_HatFur_Anchor": 8,
+  "MET_Acc_HatFur_FurHat": 404,
+  "MET_Acc_HatFur_LeatherDark": 324
+ },
+ "size_studio": [
+  1.72,
+  1.23,
+  1.69
+ ],
+ "markers": {
+  "HatAttachment": [
+   0.0,
+   0.55,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

@@ -45,6 +45,10 @@ KEYS = {
     "Rope": ("9C8560", "Fabric", 0.95, 0.0, False, "embrasses des rideaux (reprise V1-0)"),
 }
 S.register_keys(KEYS)
+# `Leather` existe deja dans met_kit.PALETTE (#3B2A20, cuir sombre des tenues P7) : register_keys ne l'ecrase pas, donc la
+# fiche affichait #3B2A20 alors que la finition (EXTRA) pose #6B4226. Choix de l'Art (2026-12-09) : cuir fauve #6B4226 pour
+# les lanieres des skis de 1960 (couleur deja dans Studio) ; on aligne la palette de CE script sur la finition.
+K.PALETTE["Leather"] = KEYS["Leather"]
 
 
 # =========================================================================================================

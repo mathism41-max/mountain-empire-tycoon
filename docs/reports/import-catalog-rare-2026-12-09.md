@@ -106,7 +106,7 @@ Collisions : dossier `Colliders`, 0 Parts invisibles () ; aucune MeshPart ne col
 |---|---|---|---|---|
 | `MET_Skis_Retro_Kit_Anchor` | 8 | SmoothPlastic | #F4F7FB | — |
 | `MET_Skis_Retro_Kit_Brass` | 48 | Metal | #B08D57 | — |
-| `MET_Skis_Retro_Kit_Leather` | 288 | Leather | #3B2A20 | — |
+| `MET_Skis_Retro_Kit_Leather` | 288 | Leather | #6B4226 | — |
 
 Pièces nommées pour le code :
 - Se pose **au même CFrame** que `MET_Skis_Emile` (même boîte `_Anchor`, `FinishImport` avec `groundOffset = -0.05` comme les skis) : longues lanières de cuir croisées, boucles et butées de laiton. Avec l'image `MET_SkiTop_Retro1960.png` et la bande `Stripe` cachée.
@@ -195,7 +195,7 @@ Les 3 IDs d'image ne sont posés nulle part (la finition n'en utilise aucun) : �
 Statut : **importé dans Studio** (MET_Sandbox, place sauvegardé en version 355). **Pas vérifié en jeu** (pas de Play) : pose par le code (Lead).
 - Dossier `ReplicatedStorage.MET_Assets.Catalog` **créé** (il n'existait pas) ; les 4 modèles y sont rangés. `FinishImport` : **4 tailles exactes au centième** (4,75 × 4,97 × 1,24 ; 8,24 × 2,64 × 0,24 ; 27,28 × 14,30 × 3,61 ; 1,30 × 0,64 × 5,22), facteur 3,5714 à 3,5719, **MeshParts conformes pour les 4** (13 au total), aucun quart de tour, aucune MeshPart sans clé. `MET_Skis_Retro_Kit` avec `groundOffset = -0.05` (comme `MET_Skis_Emile`, d'après la fiche). Lien de package : aucun.
 - Finition (`finish_catalog_rare_studio.luau`, sur les 4) : sortie `[MET] catalogue, objets Rare : 4 modèle(s) finis` ; total **0 SurfaceAppearance** (aucune clé texturée), **0 Part de collision** (prévu), **3 repères** (`WindowBottom`, `Hook_L`, `Hook_R`). Aucun avertissement. Aucune MeshPart ne collisionne.
-- **Écart de couleur** : la fiche annonce `MET_Skis_Retro_Kit_Leather` en **#3B2A20**, mais la table `EXTRA` du script pose `Leather` = **#6B4226** (cuir plus clair) : c'est #6B4226 qui est dans Studio. Non corrigé (à trancher par l'Art).
+- **Écart de couleur** : la fiche annonce `MET_Skis_Retro_Kit_Leather` en **#3B2A20**, mais la table `EXTRA` du script pose `Leather` = **#6B4226** (cuir plus clair) : c'est #6B4226 qui est dans Studio. **Tranché par l'Art (2026-12-09) : #6B4226** (cuir fauve, déjà dans Studio) ; fiche et script alignés (`model_catalog_rare.py` force `Leather` = #6B4226 dans sa palette ; `met_kit.PALETTE.Leather` reste #3B2A20 pour les tenues P7). Rien à changer dans Studio.
 - Contrôle visuel : `docs/reports/import-catalog-rare-studio-2026-12-09.jpg` (copies sur un sol temporaire, caméra côté −Z : guirlande posée au même CFrame qu'une copie de `MET_Landmark_WelcomeArch_A` (festons sous la poutre, nœuds rouges, spirales sur les poteaux, passage libre), 3 modules de glaçons bout à bout (glaçons vers le bas), rideaux, lanières des skis seules (`MET_Skis_Emile` n'est pas dans le place, donc pas de contrôle de pose sur les skis). Copies et sol supprimés après. Une seule capture (qualité d'édition par défaut, pas de paire haute/basse).
 - Mode d'insertion et de finition : comme les chalets 2 et 3.
 - Aucun objet existant supprimé, renommé ni remplacé ; `MET_ImportStaging` vide ; pas de Play, pas de publication, aucun DataStore touché.

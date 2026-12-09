@@ -1,0 +1,20 @@
+{
+ "name": "MET_Decor_Deckchair_Plaid",
+ "triangles": 1128,
+ "parts": {
+  "MET_Decor_Deckchair_Plaid_Anchor": 8,
+  "MET_Decor_Deckchair_Plaid_FabricCream": 80,
+  "MET_Decor_Deckchair_Plaid_PlaidGreen": 112,
+  "MET_Decor_Deckchair_Plaid_PlaidRed": 80,
+  "MET_Decor_Deckchair_Plaid_Timber": 136,
+  "MET_Decor_Deckchair_Plaid_WoodLight": 712
+ },
+ "size_studio": [
+  2.32,
+  2.88,
+  4.24
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

@@ -1,0 +1,16 @@
+{
+ "name": "MET_Sign_PisteIron_Frame",
+ "triangles": 672,
+ "parts": {
+  "MET_Sign_PisteIron_Frame_Anchor": 8,
+  "MET_Sign_PisteIron_Frame_Iron": 664
+ },
+ "size_studio": [
+  2.93,
+  6.88,
+  0.88
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

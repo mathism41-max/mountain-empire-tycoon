@@ -1,0 +1,27 @@
+{
+ "name": "MET_Animal_SledDog_Lying",
+ "triangles": 790,
+ "parts": {
+  "MET_Animal_SledDog_Lying_Anchor": 8,
+  "MET_Animal_SledDog_Lying_DogCoat": 226,
+  "MET_Animal_SledDog_Lying_DogLight": 367,
+  "MET_Animal_SledDog_Lying_DogNose": 120,
+  "MET_Animal_SledDog_Lying_Fabric": 69
+ },
+ "size_studio": [
+  1.65,
+  1.88,
+  3.34
+ ],
+ "markers": {
+  "Head": [
+   0.0,
+   1.38,
+   -1.04
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}
