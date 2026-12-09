@@ -27,6 +27,7 @@ local StoryRules = require(ReplicatedStorage.Shared.Utilities.StoryRules)
 local SummitRules = require(ReplicatedStorage.Shared.Utilities.SummitRules)
 local TestKit = require(script.Parent.TestKit)
 local UpgradeRules = require(ReplicatedStorage.Shared.Utilities.UpgradeRules)
+local StationModelRules = require(ReplicatedStorage.Shared.Utilities.StationModelRules)
 local V1Save = require(ReplicatedStorage.Shared.Utilities.V1Save)
 local VillageLevelRules = require(ReplicatedStorage.Shared.Utilities.VillageLevelRules)
 local VillageRules = require(ReplicatedStorage.Shared.Utilities.VillageRules)
@@ -379,9 +380,9 @@ end
 
 return function(test: TestKit.TestFn)
 	test("schéma v8 : version 8, profil neuf avec les champs de l'alpha à leurs défauts", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 19)
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 21)
 		local data = PlayerData.Default(NOW)
-		Equal(data.schemaVersion, 19)
+		Equal(data.schemaVersion, 21)
 		assertAlphaDefaults(data)
 		Equal(#Alpha.V8Fields, 9)
 	end)
@@ -394,7 +395,7 @@ return function(test: TestKit.TestFn)
 		Equal(migratedFrom, 7)
 		Equal(dropped, 0, "aucun objet de station écarté")
 		Equal(#corrections, 0, "aucune correction")
-		Equal(data.schemaVersion, 19)
+		Equal(data.schemaVersion, 21)
 		-- Tout ce que le v7 contenait repart identique sur disque.
 		local encoded = PlayerData.Encode(data) :: any
 		for key, value in record do
@@ -416,7 +417,7 @@ return function(test: TestKit.TestFn)
 		local fresh, freshErr = PlayerData.Migrate(nil, NOW)
 		Nil(freshErr)
 		assert(fresh, "profil neuf attendu")
-		Equal(fresh.schemaVersion, 19)
+		Equal(fresh.schemaVersion, 21)
 		assertAlphaDefaults(fresh)
 		local minimal, err, dropped, _, migratedFrom = PlayerData.Migrate({ schemaVersion = 7 }, NOW)
 		Nil(err)
@@ -429,7 +430,7 @@ return function(test: TestKit.TestFn)
 		local fromV1, errV1 = PlayerData.Migrate({ schemaVersion = 1, euros = 0 }, NOW)
 		Nil(errV1)
 		assert(fromV1, "profil attendu")
-		Equal(fromV1.schemaVersion, 19)
+		Equal(fromV1.schemaVersion, 21)
 		assertAlphaDefaults(fromV1)
 	end)
 
@@ -1004,6 +1005,8 @@ return function(test: TestKit.TestFn)
 		-- 16 Ko est comparé et imprimé (dépassement signalé, aucune compression inventée ici) ; seuil dur : rien n'est
 		-- écarté ni corrigé à la relecture et le profil reste sous Limits.MaxEncodedBytes (seuil d'anomalie, 32 Ko).
 		fillRefonteWorst(data)
+		-- DEC-098 (schéma v21) : modèles de station au pire cas (271 rangs de décor, toutes les réserves à 99).
+		data.models = StationModelRules.WorstCase()
 		local fullEncoded, fullDropped = PlayerData.Encode(data)
 		Equal(fullDropped, 0)
 		local fullBytes = #HttpService:JSONEncode({ data = fullEncoded, session = record.session })
@@ -1049,11 +1052,11 @@ return function(test: TestKit.TestFn)
 		-- plein (restes 99, palier 10, niveaux sans fin au maximum, réserve 99 de chaque boost, copie de sauvegarde aux
 		-- plus longs entiers et facteur décimal). Budget inchangé (24 576 octets).
 		local data18, err18 =
-			PlayerData.MigrateTo(PlayerData.DeepCopy(fullEncoded), NOW, PlayerData.CURVE_B_SCHEMA_VERSION)
+			PlayerData.MigrateTo(PlayerData.DeepCopy(fullEncoded), NOW, PlayerData.MODELS_CURVE_B_SCHEMA_VERSION)
 		Nil(err18)
 		assert(data18, "profil v18 attendu")
 		local encoded18 = PlayerData.Encode(data18) :: any
-		Equal(encoded18.schemaVersion, PlayerData.CURVE_B_SCHEMA_VERSION)
+		Equal(encoded18.schemaVersion, PlayerData.MODELS_CURVE_B_SCHEMA_VERSION)
 		encoded18.cents = 8_999_999_999_999_999
 		for field, value in encoded18.stats do
 			if typeof(value) == "number" then

@@ -529,6 +529,35 @@ function StationModelRules.ClosestModel(spots: { [string]: string }, unlocked: {
 	return best
 end
 
+-- Pire cas de sauvegarde (contrôle S1, MODELES_STATION §7) : pour chaque type, le plus grand nombre d'emplacements
+-- des 10 modèles, plus `reserveEntries` rangs de réserve (60 par défaut, répartis sur les types), chaque rang rempli
+-- d'un objet épinglé distinct (rangs 193 à 256 de l'ordre figé) ; toutes les bases en réserve à 99 ; 10 plans annoncés, modèle 10.
+function StationModelRules.WorstCase(reserveEntries: number?): ModelsData
+	local extra = reserveEntries or 60
+	local data: ModelsData =
+		{ model = StationModels.ModelCount, seen = 2 ^ StationModels.ModelCount - 1, decor = {}, reserve = {} }
+	local types = StationModels.DecorSlotTypeList
+	for index, slotType in types do
+		local most = 0
+		for _, spec in StationModelsConfig.List do
+			most = math.max(most, #(spec.slotsByType[slotType] or {}))
+		end
+		local share = extra // #types + (if index <= extra % #types then 1 else 0)
+		local count = math.min(most + share, StationModels.MaxEntriesPerType)
+		local list: { DecorEntry } = {}
+		for rank = 1, count do
+			list[rank] = { object = 192 + rank, base = #StationModels.Bases[slotType], pinned = true } -- distincts
+		end
+		data.decor[slotType] = list
+		local counts: { number } = {}
+		for baseIndex = 1, #StationModels.Bases[slotType] do
+			counts[baseIndex] = StationModels.MaxReservePerBase
+		end
+		data.reserve[slotType] = counts
+	end
+	return data
+end
+
 -- Bits `mu` : plan annoncé ?
 function StationModelRules.IsSeen(seen: number, order: number): boolean
 	return (seen // 2 ^ (order - 1)) % 2 == 1

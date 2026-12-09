@@ -67,7 +67,7 @@ return function(test: TestKit.TestFn)
 		Equal(PlayerData.LEGACY_SCHEMA_VERSION, 17)
 		Equal(
 			PlayerData.CURRENT_SCHEMA_VERSION,
-			if RenownRules.Enabled then 20 else 19,
+			if RenownRules.Enabled then 22 else 21,
 			"version courante selon la bascule de la courbe B"
 		)
 		True(Renown.IsCurveB(18) and Renown.IsCurveB(20), "18 et 20 portent la courbe B")

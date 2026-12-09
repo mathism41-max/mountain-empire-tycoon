@@ -414,7 +414,7 @@ return function(test: TestKit.TestFn)
 	-- ===== Sauvegarde =====
 
 	test("migration v10 -> v11 : gc = 0 (aucun gain), garde contre la re-migration", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 19) -- v12 : village (Village.spec)
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 21) -- v12 : village (Village.spec)
 		Equal(PlayerData.Default(NOW).gc, 0)
 		local record = PlayerData.Encode(PlayerData.Default(NOW - 100)) :: any
 		record.schemaVersion = 10

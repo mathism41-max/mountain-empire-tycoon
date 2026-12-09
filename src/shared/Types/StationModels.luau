@@ -133,7 +133,7 @@ export type DecorEntry = { object: number, base: number, pinned: boolean }
 
 -- Champs de sauvegarde v21 / v22 (en mémoire). Propriétaire : StationModelService.
 export type ModelsData = {
-	model: number, -- `md` : StationModelSpec.order adopté, 1..10 (1 = « Autour du guichet », le Réveil)
+	model: number, -- `md` : StationModelSpec.order adopté, 1..10 (1 = le Réveil) ; 0 = à choisir (profil migré, §7)
 	seen: number, -- `mu` : bits des plans déjà annoncés (bit order - 1) ; le déblocage se DÉDUIT du profil
 	decor: { [string]: { DecorEntry } }, -- `dk` : type -> liste ordonnée (rang = importance dans le type)
 	reserve: { [string]: { number } }, -- `dr` : type -> nombre de bases en réserve, par base (1..3), gratuites

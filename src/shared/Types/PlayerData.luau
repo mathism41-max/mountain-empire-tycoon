@@ -1,5 +1,5 @@
 --!strict
--- PlayerData : schéma v17 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7 ; champs de l'alpha en v8 ; refonte des 10 premières minutes en v9 ; emplacement des bâtiments en v10, construction encadrée ; grand chalet du sommet en v11 ; village de montagne en v12 ; contenu de la V1 en v13 ; lotissements du village en v14 ; niveaux des commerces du village en v15 ; coffres, boutique, quêtes, courses et Album des légendes en v16 ; chalets 2 et 3 de l'après-chalet en v17 ; courbe B « paliers de renommée » en v18, SEULEMENT si Config/EconomyRenown.Enabled = true ; collection v6 protégée en v19 / v20, versions par paires), défauts, codage et migrations. Propriétaire : lead-luau-developer.
+-- PlayerData : schéma v17 des données joueur (prototype D3, économie D11 en centimes ; réputation, étoiles et cadeaux au jalon 5 ; réglages du joueur en phase 2 ; cinématiques déjà vues, puis neige, couleurs, rotation au degré et repères offerts en phase 3 ; vestiges d'Émile, histoire et trouvailles en v7 ; champs de l'alpha en v8 ; refonte des 10 premières minutes en v9 ; emplacement des bâtiments en v10, construction encadrée ; grand chalet du sommet en v11 ; village de montagne en v12 ; contenu de la V1 en v13 ; lotissements du village en v14 ; niveaux des commerces du village en v15 ; coffres, boutique, quêtes, courses et Album des légendes en v16 ; chalets 2 et 3 de l'après-chalet en v17 ; courbe B « paliers de renommée » en v18, SEULEMENT si Config/EconomyRenown.Enabled = true ; collection v6 protégée en v19 / v20, versions par paires ; modèles de station en v21 / v22), défauts, codage et migrations. Propriétaire : lead-luau-developer.
 -- Module PUR (aucun service ni Instance ; Vector2 seulement via StationCodec).
 -- Le solde de départ n'est PAS dans Default : EconomyService le verse une seule fois (startingBalanceGranted),
 -- ce qui couvre aussi les profils migrés depuis v1 (qui ne l'ont jamais reçu).
@@ -27,6 +27,8 @@ local Shop = require(script.Parent.Shop)
 local Station = require(script.Parent.Station)
 local StationCodec = require(script.Parent.Parent.Utilities.StationCodec)
 local Story = require(script.Parent.Story)
+local StationModelSave = require(script.Parent.Parent.Utilities.StationModelSave)
+local StationModels = require(script.Parent.StationModels)
 local StoryRules = require(script.Parent.Parent.Utilities.StoryRules)
 local SummitRules = require(script.Parent.Parent.Utilities.SummitRules)
 local V1Save = require(script.Parent.Parent.Utilities.V1Save)
@@ -46,10 +48,20 @@ local VisitorRules = require(script.Parent.Parent.Utilities.VisitorRules)
 -- serveur dont l'ordre figé est plus court que `n` refuse aussi (NewerVersion). Comme la courbe B dépend d'une bascule,
 -- les versions vont PAR PAIRES (Renown.IsCurveB) : 19 = économie d'avant la courbe B, 20 = courbe B. Chaînes :
 -- 17 -> 19 ; 17 -> 19 -> 20 ; 18 -> 20 ; 19 -> 20 (conversion de l'argent). Un serveur réglé sur 19 refuse un profil 18.
+--
+-- Schéma v21 / v22 (modèles de station, DEC-098, docs/design/MODELES_STATION.md §7 ; spec de migration :
+-- docs/TechnicalArchitecture.md, « Modèles de station : sauvegarde v21 / v22 ») : champs `md` (modèle adopté, 0 = à
+-- choisir au premier chargement avec le drapeau StationModels), `mu` (plans annoncés), `dk` (décors par type), `dr`
+-- (bases en réserve) ; codage Utilities/StationModelSave. Nouvelle PAIRE : 21 = sans la courbe B, 22 = courbe B.
+-- Chaînes : 19 -> 21 ; 20 -> 22 ; 21 -> 22 (conversion de l'argent) ; donc 17 -> 19 -> 21 (-> 22) et 18 -> 20 -> 22.
+-- La migration n'ajoute que des champs vides (aucun décor déplacé, aucun argent) : la conversion des décors posés
+-- se fait au chargement par StationModelService, seulement drapeau allumé.
 local LEGACY_SCHEMA_VERSION = 17 -- économie d'avant la courbe B, collection non protégée (profils d'avant la v19)
 local COLLECTION_SCHEMA_VERSION = 19 -- économie d'avant la courbe B, collection v6 protégée
-local CURVE_B_SCHEMA_VERSION = Renown.CurrentSchemaVersion -- 20 : courbe B, collection v6 protégée
-local CURRENT_SCHEMA_VERSION = if RenownRules.Enabled then CURVE_B_SCHEMA_VERSION else COLLECTION_SCHEMA_VERSION
+local CURVE_B_SCHEMA_VERSION = 20 -- courbe B, collection v6 protégée
+local MODELS_SCHEMA_VERSION = 21 -- économie d'avant la courbe B, modèles de station
+local MODELS_CURVE_B_SCHEMA_VERSION = Renown.CurrentSchemaVersion -- 22 : courbe B, modèles de station
+local CURRENT_SCHEMA_VERSION = if RenownRules.Enabled then MODELS_CURVE_B_SCHEMA_VERSION else MODELS_SCHEMA_VERSION
 
 -- Courbe B (schéma v18, MA1) : totalEarned, customerEarned et bonusEarned sont en EUROS entiers (reste en centimes dans
 -- rn.rest), addition plafonnée à 2^53 - 1 ; lecture en centimes : RenownRules.EarnedCents(data, champ).
@@ -83,7 +95,7 @@ export type GiftSet = { [string]: number }
 
 -- Forme en mémoire (serveur).
 export type PlayerData = {
-	schemaVersion: number, -- CURRENT_SCHEMA_VERSION (19, ou 20 avec la courbe B)
+	schemaVersion: number, -- CURRENT_SCHEMA_VERSION (21, ou 22 avec la courbe B)
 	cents: number, -- solde en CENTIMES, entier 0..Limits.MaxCents (champ d'EconomyService)
 	startingBalanceGranted: boolean, -- solde de départ déjà versé (EconomyService)
 	station: Station.StationData,
@@ -160,6 +172,9 @@ export type PlayerData = {
 	quests: Quest.QuestData, -- quêtes tirées (identifiant, objectif, progression, récupérée), jamais de texte
 	races: Race.RaceData, -- records et médailles par piste, descentes valides
 	legends: number, -- Album des légendes : 15 bits « venu » + 15 bits « exaucé »
+	-- Schéma v21 / v22 (DEC-098 ; Types/StationModels.ModelsData, codage Utilities/StationModelSave) : modèle adopté,
+	-- plans annoncés, décors par type, bases en réserve. Champ de StationModelService.
+	models: StationModels.ModelsData,
 	createdAt: number, -- os.time() serveur
 	lastSavedAt: number, -- os.time() de la dernière sauvegarde réussie
 	lastLogoutAt: number, -- os.time() de la dernière déconnexion propre, 0 si jamais
@@ -213,6 +228,11 @@ export type EncodedPlayerData = {
 	quests: { [string]: any },
 	races: { [string]: any },
 	legends: number,
+	-- v21 (Utilities/StationModelSave) : écrits seulement à partir du schéma v21 (absents avant = défauts).
+	md: number?,
+	mu: number?,
+	dk: { [string]: string }?,
+	dr: { [string]: { number } }?,
 	createdAt: number,
 	lastSavedAt: number,
 	lastLogoutAt: number,
@@ -249,9 +269,18 @@ PlayerData.CURRENT_SCHEMA_VERSION = CURRENT_SCHEMA_VERSION
 PlayerData.LEGACY_SCHEMA_VERSION = LEGACY_SCHEMA_VERSION
 PlayerData.COLLECTION_SCHEMA_VERSION = COLLECTION_SCHEMA_VERSION
 PlayerData.CURVE_B_SCHEMA_VERSION = CURVE_B_SCHEMA_VERSION
+PlayerData.MODELS_SCHEMA_VERSION = MODELS_SCHEMA_VERSION
+PlayerData.MODELS_CURVE_B_SCHEMA_VERSION = MODELS_CURVE_B_SCHEMA_VERSION
 -- Versions qu'une conversion peut viser (MigrateTo) : 19 / 20 en jeu ; 17 / 18 pour simuler un serveur d'avant la v19
 -- (tests M1 et MET_Debug « SchemaProbe ») ou la bascule d'un profil v17 (tests de la courbe B).
-PlayerData.TARGET_VERSIONS = table.freeze({ 17, 18, COLLECTION_SCHEMA_VERSION, CURVE_B_SCHEMA_VERSION })
+PlayerData.TARGET_VERSIONS = table.freeze({
+	17,
+	18,
+	COLLECTION_SCHEMA_VERSION,
+	CURVE_B_SCHEMA_VERSION,
+	MODELS_SCHEMA_VERSION,
+	MODELS_CURVE_B_SCHEMA_VERSION,
+})
 
 local INT_MAX = 2 ^ 53
 
@@ -734,6 +763,38 @@ local function migrateV18ToV20(d: { [string]: any }): { [string]: any }
 	return out
 end
 
+-- ===== Migrations v19 -> v21 et v20 -> v22 (modèles de station, DEC-098 ; MODELES_STATION §7) =====
+-- Ajoutent `md` = 0 (« à choisir » : le modèle le plus proche est choisi au premier chargement avec le drapeau
+-- StationModels, par StationModelService, d'après les bâtiments et les modèles débloqués), `mu` = 0, `dk` et `dr`
+-- vides. Aucun décor déplacé, aucun argent, aucune perte : les champs existants ne changent pas. Idempotentes : un
+-- enregistrement mal étiqueté qui porte déjà ces champs les GARDE (rien n'est remis à zéro). Un serveur d'avant la
+-- v21 (19 / 20) refuse un profil v21 / v22 (NewerVersion), donc ne réécrit jamais un profil sans ses champs.
+local function addModelsFields(d: { [string]: any }, toVersion: number): { [string]: any }
+	local out = table.clone(d)
+	out.schemaVersion = toVersion
+	if out.md == nil then
+		out.md = 0
+	end
+	if out.mu == nil then
+		out.mu = 0
+	end
+	if out.dk == nil then
+		out.dk = {}
+	end
+	if out.dr == nil then
+		out.dr = {}
+	end
+	return out
+end
+
+local function migrateV19ToV21(d: { [string]: any }): { [string]: any }
+	return addModelsFields(d, MODELS_SCHEMA_VERSION)
+end
+
+local function migrateV20ToV22(d: { [string]: any }): { [string]: any }
+	return addModelsFields(d, MODELS_CURVE_B_SCHEMA_VERSION)
+end
+
 -- MIGRATIONS[v] : version v -> v + 1. (Le schéma brouillon de la phase 1 vivait dans un autre store : aucune
 -- migration depuis lui.) La migration v17 -> v18 dépend de l'horloge : ajoutée par migrationsAt(now).
 local MIGRATIONS: { [number]: Migration } = {
@@ -771,6 +832,20 @@ local function migrationsFor(now: number, targetVersion: number): { [number]: Mi
 		list[Renown.SchemaVersion] = migrateV18ToV20
 		list[COLLECTION_SCHEMA_VERSION] = function(d: { [string]: any }): { [string]: any }
 			return migrateToCurveB(d, now, CURVE_B_SCHEMA_VERSION)
+		end
+	elseif targetVersion == MODELS_SCHEMA_VERSION then
+		-- 17 -> 19 -> 21 (un profil 18 / 20 de la courbe B est refusé avant, par MigrateTo).
+		list[LEGACY_SCHEMA_VERSION] = migrateV17ToV19
+		list[COLLECTION_SCHEMA_VERSION] = migrateV19ToV21
+	elseif targetVersion == MODELS_CURVE_B_SCHEMA_VERSION then
+		-- 17 -> 19 -> 21 -> 22 ; 18 -> 20 -> 22 ; 19 -> 21 -> 22 ; 20 -> 22 ; 21 -> 22 (argent converti une seule fois,
+		-- copie `rn.b` avec la version d'avant : 21 ou 17).
+		list[LEGACY_SCHEMA_VERSION] = migrateV17ToV19
+		list[Renown.SchemaVersion] = migrateV18ToV20
+		list[COLLECTION_SCHEMA_VERSION] = migrateV19ToV21
+		list[CURVE_B_SCHEMA_VERSION] = migrateV20ToV22
+		list[MODELS_SCHEMA_VERSION] = function(d: { [string]: any }): { [string]: any }
+			return migrateToCurveB(d, now, MODELS_CURVE_B_SCHEMA_VERSION)
 		end
 	end
 	return list
@@ -891,6 +966,8 @@ function PlayerData.Default(now: number): PlayerData
 		quests = live.quests,
 		races = live.races,
 		legends = live.legends,
+		-- v21 : profil neuf = modèle 1 (le Réveil), rien d'annoncé, aucun décor.
+		models = StationModelSave.Defaults(),
 		createdAt = now,
 		lastSavedAt = now,
 		lastLogoutAt = 0,
@@ -1116,6 +1193,15 @@ local function reconcile(
 			corrected = "écartées",
 		})
 	end
+	-- v21 : modèles de station (StationModelSave.Decode : absents -> défauts sans correction ; invalides bornés).
+	local models, modelsFixed = StationModelSave.Decode(raw.md, raw.mu, raw.dk, raw.dr)
+	if modelsFixed > 0 then
+		table.insert(corrections, {
+			field = "models",
+			original = `{modelsFixed} valeur(s) invalide(s)`,
+			corrected = "défauts ou bornées",
+		})
+	end
 	local story, storyDropped = StoryRules.Sanitize(raw.story)
 	if storyDropped > 0 then
 		table.insert(corrections, {
@@ -1299,6 +1385,7 @@ local function reconcile(
 		quests = live.quests,
 		races = live.races,
 		legends = live.legends,
+		models = models,
 		createdAt = createdAt,
 		-- Sans lastSavedAt fiable : createdAt.
 		lastSavedAt = sanitizeInteger(raw.lastSavedAt, 0, INT_MAX, createdAt, "lastSavedAt", corrections),
@@ -1332,10 +1419,7 @@ function PlayerData.MigrateTo(
 	now: number,
 	targetVersion: number
 ): (PlayerData?, MigrationError?, number, { Correction }, number?)
-	assert(
-		table.find(PlayerData.TARGET_VERSIONS, targetVersion) ~= nil,
-		"[PlayerData] version visée : 17, 18, 19 ou 20"
-	)
+	assert(table.find(PlayerData.TARGET_VERSIONS, targetVersion) ~= nil, "[PlayerData] version visée : 17 à 22")
 	if raw == nil then
 		local fresh = PlayerData.Default(now)
 		fresh.schemaVersion = targetVersion
@@ -1378,6 +1462,7 @@ end
 -- au codage (0 en fonctionnement normal ; > 0 = anomalie à journaliser).
 function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
 	local station, dropped = StationCodec.Encode(data.station)
+	local models = StationModelSave.Encode(data.models)
 	local alpha = AlphaSave.Encode(data)
 	local refonte = RefonteSave.Encode(data)
 	local live = LiveSave.Encode({
@@ -1431,6 +1516,10 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number)
 		quests = live.quests :: any,
 		races = live.races :: any,
 		legends = live.legends,
+		md = models.md,
+		mu = models.mu,
+		dk = models.dk,
+		dr = models.dr,
 		createdAt = data.createdAt,
 		lastSavedAt = data.lastSavedAt,
 		lastLogoutAt = data.lastLogoutAt,

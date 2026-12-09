@@ -2,7 +2,8 @@
 -- StationModelSave : codage des champs de sauvegarde des modèles de station (schéma v21 / v22, DEC-098, MODELES_STATION §7) : `md` (modèle adopté), `mu` (plans annoncés), `dk` (liste ordonnée des décors par type), `dr` (bases en réserve). Pur, sans service. Propriétaire : lead-luau-developer.
 --
 -- Forme sur disque (JSON du DataStore) :
---   md : entier 1..255 (StationModelSpec.order ; inconnu -> 1, « Autour du guichet »)
+--   md : entier 0..255 (StationModelSpec.order ; 0 = à choisir au 1er chargement drapeau allumé, migration §7 ;
+--        inconnu -> modèle 1, « Autour du guichet »)
 --   mu : entier 0..1023 (bit order - 1 : plan déjà annoncé, ModelUnlocked envoyé une fois par profil)
 --   dk : { [type]: chaîne } : 3 caractères (18 bits, alphabet de CollectionSave) par rang ; valeur = épingle (bit 0)
 --        + base × 2 (bits 1-2 : 0 = rang vide, 1..3) + objet × 8 (bits 3-17 : rang dans Config/Catalog.Order, 0 =
@@ -111,7 +112,7 @@ function StationModelSave.Decode(md: unknown, mu: unknown, dk: unknown, dr: unkn
 	local fixes = 0
 	local data = StationModelSave.Defaults()
 	if md ~= nil then
-		if isInt(md, 1, StationModels.MaxModels) then
+		if isInt(md, 0, StationModels.MaxModels) then
 			data.model = md :: number
 		else
 			fixes += 1
