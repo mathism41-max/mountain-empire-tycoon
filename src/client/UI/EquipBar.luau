@@ -393,4 +393,36 @@ function EquipBar.Pop(index: number)
 	Components.tween(ui.scale, 0.2, { Scale = 1 })
 end
 
+-- Refus (changement d'objet impossible en pleine descente, EquipController.canSwitch) : le son « non » ne suffit pas
+-- (jamais le son seul) : la place choisie se cercle de rouge 0,6 s avec une petite secousse de côté (aucune si
+-- « Réduire les mouvements ») et la légende dit pourquoi, puis tout revient. À appeler par le contrôleur (Lead) au
+-- même moment que le son, au plus une fois par 0,6 s (même garde que le son).
+local refuseToken = 0
+function EquipBar.Refuse()
+	local ui = slotUis[selected]
+	if ui == nil or not shown then
+		return
+	end
+	refuseToken += 1
+	local token = refuseToken
+	ui.stroke.Color = CarnetTheme.Board.SegRed
+	ui.stroke.Thickness = 4
+	caption.Text = Strings.Equip.Busy
+	if not Components.reducedMotion() then
+		local base = ui.button.Position
+		ui.button.Position = base + UDim2.fromOffset(5, 0)
+		task.delay(0.06, function()
+			ui.button.Position = base - UDim2.fromOffset(4, 0)
+			task.delay(0.06, function()
+				ui.button.Position = base
+			end)
+		end)
+	end
+	task.delay(0.6, function()
+		if token == refuseToken then
+			draw() -- couleurs et légende normales
+		end
+	end)
+end
+
 return EquipBar

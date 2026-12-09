@@ -4795,6 +4795,7 @@ Strings.Equip = deepFreeze({
 	},
 	Worn = "Skis chaussés",
 	Removed = "Skis déchaussés : tu marches",
+	Busy = "Pas en pleine descente", -- refus de changer d'objet (EquipBar.Refuse)
 	English = { -- traduction future (non affichée)
 		Items = {
 			Hand = { Name = "Free hands", Equip = "Free hands", Unequip = "Free hands" },
@@ -4802,6 +4803,7 @@ Strings.Equip = deepFreeze({
 		},
 		Worn = "Skis on",
 		Removed = "Skis off: you're walking",
+		Busy = "Not mid-run",
 	},
 })
 
