@@ -1140,3 +1140,9 @@ Choix du créateur parmi les 20 techniques de la 2e étude des grands débuts (t
   - Au retour, la carte « Bon retour » (déjà existante) affiche seulement les gains faits pendant l'absence.
   - Elle affiche en plus **une amélioration à faire** : la prochaine action conseillée (plaque, embauche, amélioration, étape de quête). Le joueur sait ainsi tout de suite quoi faire en revenant. Pas de pas au sol ni de guidage.
   - Le rappel « Demain : … » (19) reste.
+
+## DEC-112 — Émile s'appelle Steve ; cinématique entièrement modélisée et bruitée ; gains en vert (2026-12-09, décisions du créateur)
+- **Nom** : le personnage d'Émile (ancien exploitant de la station, D13) s'appelle désormais **Steve**, partout où le joueur le voit (textes FR/EN, sous-titres, quêtes, objets comme le bonnet ou les skis, carnet). Les identifiants internes (noms d'assets `MET_Char_Emile*`, clés de sauvegarde, IDs de quêtes, clés de textes) gardent l'ancien nom pour ne casser ni les sauvegardes ni les assets. Les documents actifs (GDD, bible narrative, docs/narrative, docs/design, docs/ui) sont mis à jour ; les anciens rapports restent tels quels (historique).
+- **Cinématique « L'héritage »** : tout doit être bien modélisé (pas de décor cubique) : vraie cabane du levier, guichet en bois, banc bois et fonte, têtes des deux Steve refaites. Aucun personnage ne traverse un objet. Des bruitages accompagnent chaque action (clé à cliquet, banc, vent, levier, lampes, machinerie qui redémarre), sons gratuits de la bibliothèque Roblox.
+- **Gains d'argent** : affichés en **vert** (billets) au lieu de jaune.
+- **Interface** : le créateur trouve qu'elle « fait très IA » (couleurs approuvées). Une approche de refonte lui est proposée avant tout travail ; rien n'est refait sans son accord.
