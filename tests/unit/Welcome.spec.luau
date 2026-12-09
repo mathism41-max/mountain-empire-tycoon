@@ -204,4 +204,15 @@ return function(test: TestKit.TestFn)
 		end
 		Equal(VisitorRules.AddOpeningSkiers(state, { 0, 0 / 0, 500 }), 0, "durées invalides refusées")
 	end)
+
+	test("Play du 2026-12-10 : carrousel et boosts à réserve 0 attendent la fin de l'accueil", function()
+		Equal(WelcomeRules.CarouselAllowed(nil), false, "accueil en cours (attribut absent)")
+		Equal(WelcomeRules.CarouselAllowed(false), false)
+		Equal(WelcomeRules.CarouselAllowed("true"), false, "seulement le booléen")
+		Equal(WelcomeRules.CarouselAllowed(true), true, "accueil fini")
+		Equal(WelcomeRules.ShowBoostTile(false, nil), false, "réserve 0 pendant l'accueil : cachée")
+		Equal(WelcomeRules.ShowBoostTile(true, nil), true, "réserve ou effet en cours : montrée")
+		Equal(WelcomeRules.ShowBoostTile(false, true), true, "après l'accueil : « quand il revient »")
+		Equal(ClientContract.PlayerAttributes.WelcomeOver, "WelcomeOver")
+	end)
 end

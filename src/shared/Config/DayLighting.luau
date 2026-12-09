@@ -74,6 +74,9 @@ export type DayLightingConfig = {
 	Keyframes: { Keyframe },
 	JumpHours: number, -- écart d'heure entre deux pas au-delà duquel on parle de saut (et non d'écoulement normal)
 	TransitionSeconds: number, -- fondu d'un saut (ancien rendu -> nouveau)
+	-- Accueil (Play du 2026-12-10) : heure montrée gardée dans [From, To] tant que WelcomeOver n'est pas posé
+	-- (DayLightingRules.WelcomeClock) : ni coucher, ni nuit pour la première impression.
+	WelcomeDay: { From: number, To: number },
 	Schedule: ScheduleConfig,
 	Glow: GlowConfig,
 	Budget: BudgetConfig,
@@ -285,6 +288,7 @@ local DayLighting: DayLightingConfig = table.freeze({
 	}),
 	JumpHours = 0.5, -- l'écoulement normal fait au plus 0,04 h par seconde (nuit) : 0,5 h = un saut
 	TransitionSeconds = 4, -- comme l'ancien fondu de la nuit (DayCycleController, 2026-12-08)
+	WelcomeDay = table.freeze({ From = 9, To = 15.6 }), -- après le Matin (7,6), avant le Coucher (17,4)
 	Schedule = table.freeze({
 		OnFrom = 18.2, -- ≈ 70 s avant la nuit du jeu (19 h) : allumage étalé sur ≈ 1 min
 		OnTo = 19.3,

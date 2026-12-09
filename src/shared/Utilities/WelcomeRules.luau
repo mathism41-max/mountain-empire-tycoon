@@ -24,6 +24,8 @@
 --   WelcomeRules.HandServeSlot(lastAt, now): number    -- créneau à retenir comme `lastAt` après un encaissement
 --   WelcomeRules.OpeningSkiers : { number }   -- secondes de marche jusqu'au guichet des 3 clients de l'ouverture
 --   WelcomeRules.OpeningFresh(boughtAt, now, sessionStartedAt?): boolean
+--   WelcomeRules.CarouselAllowed(welcomeOver): boolean   -- carrousel « Bienvenue dans ta station » (Play du 2026-12-10)
+--   WelcomeRules.ShowBoostTile(available, welcomeOver): boolean  -- tuile de boost du HUD (réserve 0 cachée à l'accueil)
 
 export type OverInput = {
 	awakening: boolean, -- phase « Réveil » (PadRules.IsActive)
@@ -133,6 +135,19 @@ function WelcomeRules.OpeningFresh(boughtAt: number?, now: number, sessionStarte
 		and now >= boughtAt
 		and now - boughtAt <= WelcomeRules.OpeningFreshSeconds
 		and (sessionStartedAt == nil or (finite(sessionStartedAt) and boughtAt >= sessionStartedAt))
+end
+
+-- Play du 2026-12-10 (partie neuve) : le carrousel de prise en main parle d'améliorer un bâtiment, de pastilles, de
+-- l'arbre : hors sujet avant toute construction (DEC-110). Il attend la fin de l'accueil (attribut WelcomeOver posé
+-- par WelcomeService ; absent = accueil en cours ou pas encore lu).
+function WelcomeRules.CarouselAllowed(welcomeOver: unknown): boolean
+	return welcomeOver == true
+end
+
+-- Même Play : « Vitesse ×2 » à réserve 0 et « Jour 2 » dès la 1re minute. Pendant l'accueil, une tuile de boost ne
+-- se montre que si le boost est utilisable (réserve > 0 ou effet en cours) ; après, toujours (avec « quand il revient »).
+function WelcomeRules.ShowBoostTile(available: boolean, welcomeOver: unknown): boolean
+	return available == true or welcomeOver == true
 end
 
 return table.freeze(WelcomeRules)

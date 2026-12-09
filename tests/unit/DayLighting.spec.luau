@@ -435,4 +435,25 @@ return function(test: TestKit.TestFn)
 			True(low.StarFactor <= full.StarFactor, "mode bas : moins d'étoiles")
 		end
 	)
+
+	test("Play du 2026-12-10 : journée montrée pendant l'accueil (WelcomeClock)", function()
+		local window = DayLighting.WelcomeDay
+		True(window.From < window.To, "fenêtre croissante")
+		True(window.From >= DayLighting.Schedule.OffTo, "après l'extinction du matin")
+		True(window.To < DayLighting.Schedule.OnFrom, "avant le premier allumage du soir")
+		Equal(DayLightingRules.WelcomeClock(12, nil), 12, "journée : l'heure vraie")
+		Equal(DayLightingRules.WelcomeClock(window.From, nil), window.From)
+		Equal(DayLightingRules.WelcomeClock(18, nil), window.To, "soir : bord de l'après-midi")
+		Equal(DayLightingRules.WelcomeClock(22, nil), window.To, "nuit avant minuit")
+		Equal(DayLightingRules.WelcomeClock(2, nil), window.From, "nuit après minuit : matin")
+		Equal(DayLightingRules.WelcomeClock(25, nil), window.From, "bouclée sur 24 h")
+		Equal(DayLightingRules.WelcomeClock(0 / 0, nil), window.From, "NaN")
+		Equal(DayLightingRules.WelcomeClock(22, true), 22, "accueil fini : l'heure vraie")
+		for clock = 0, 23.5, 0.5 do
+			local shown = DayLightingRules.WelcomeClock(clock, nil)
+			True(shown >= window.From and shown <= window.To, `{clock} h -> {shown} h dans la fenêtre`)
+			local stage = DayLightingRules.Stage(shown)
+			True(stage == "Matin" or stage == "Jour", `{clock} h -> étape {stage} (ni coucher ni nuit)`)
+		end
+	end)
 end

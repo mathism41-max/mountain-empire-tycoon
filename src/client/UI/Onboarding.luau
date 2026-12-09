@@ -31,6 +31,7 @@
 --   Onboarding.IsOpen(): boolean
 --   Onboarding.IsBanner(): boolean         -- carte 4 en bandeau : le guidage au sol peut se montrer
 --   Onboarding.Replay(): boolean           -- revoir (Paramètres, journal) ; s'ouvre dès que le joueur est libre
+--   Onboarding.IsReplayRequested(): boolean -- revoir demandé, pas encore ouvert
 --   Onboarding.Interrupt()                 -- cinématique qui démarre : fermé sans « déjà vu », il reviendra
 --   Onboarding.IsReady(): boolean          -- Init fait (ligne « Revoir la prise en main » visible)
 
@@ -1101,6 +1102,11 @@ function Onboarding.TryShow(allowed: boolean)
 	elseif Onboarding.IsPending() then
 		open(false)
 	end
+end
+
+-- Revoir demandé par le joueur (Paramètres, journal) : permis même pendant l'accueil (Refonte, Play du 2026-12-10).
+function Onboarding.IsReplayRequested(): boolean
+	return replayRequested
 end
 
 function Onboarding.Replay(): boolean

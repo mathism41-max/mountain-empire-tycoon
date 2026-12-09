@@ -41,6 +41,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -81,6 +82,7 @@ local CONFIG = DayLighting
 local GLOW = CONFIG.Glow
 local BUDGET = CONFIG.Budget
 local BATTR = ClientContract.BuildingAttributes
+local PATTR = ClientContract.PlayerAttributes
 local MANUAL_ATTRIBUTE = "MET_ManualLighting"
 local CLOCK_ATTRIBUTE = "MET_LightingClock"
 local TINT_NAME = "MET_ColorCorrection" -- teinte de l'Art (tools/studio/BuildMountain) ; jamais celles des cinématiques
@@ -130,7 +132,15 @@ local function readClock(): number?
 		return preview
 	end
 	local state = DayCycleController.GetState()
-	return if state then state.clockTime else nil
+	if state == nil then
+		return nil
+	end
+	-- Accueil pas fini : journée montrée (DayLightingRules.WelcomeClock, Play du 2026-12-10). Profil pas encore chargé :
+	-- l'heure vraie (WelcomeOver est posé AVANT DataState = "Loaded" : un joueur qui revient ne voit aucun faux jour).
+	local player = Players.LocalPlayer
+	local loaded = player:GetAttribute(PATTR.DataState) == "Loaded"
+	local over = if loaded then player:GetAttribute(PATTR.WelcomeOver) else true
+	return DayLightingRules.WelcomeClock(state.clockTime, over)
 end
 
 local function sinceJump(): number?

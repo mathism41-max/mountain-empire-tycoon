@@ -66,6 +66,7 @@ local Economy = require(Shared:WaitForChild("Config"):WaitForChild("Economy"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local HudLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("HudLayout"))
 local NoticeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("NoticeRules"))
+local WelcomeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("WelcomeRules"))
 
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetRules = require(script.Parent:WaitForChild("CarnetRules"))
@@ -535,7 +536,9 @@ local function refreshBoosts()
 		else
 			label.Text, dayText = emptyBoostText(kind) -- jamais « Gratuit ×0 »
 		end
-		local replaced = kind == "Speed" and earlyShown()
+		-- Play du 2026-12-10 : pendant l'accueil, réserve 0 = tuile cachée (WelcomeRules.ShowBoostTile).
+		local replaced = (kind == "Speed" and earlyShown())
+			or not WelcomeRules.ShowBoostTile(available, player:GetAttribute(ATTR.WelcomeOver))
 		tiles[kind].button.Visible = not replaced
 		label.Visible = label.Text ~= "" and not replaced
 		label.TextColor3 = if left > 0 and left <= BOOST_WARN_SECONDS

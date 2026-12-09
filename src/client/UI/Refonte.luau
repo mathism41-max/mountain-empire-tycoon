@@ -81,6 +81,7 @@ local MarcelRules = require(Shared:WaitForChild("Utilities"):WaitForChild("Marce
 local Movement = require(Shared:WaitForChild("Config"):WaitForChild("Movement"))
 local StoryRules = require(Shared:WaitForChild("Utilities"):WaitForChild("StoryRules"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
+local WelcomeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("WelcomeRules"))
 
 local BeautyUi = require(script.Parent:WaitForChild("BeautyUi"))
 local BuildMenuRules = require(script.Parent:WaitForChild("BuildMenuRules"))
@@ -580,12 +581,21 @@ local function messagesShown(): boolean
 	return Notices.Showing("Toast") or Notices.Showing("Voice")
 end
 
+-- Carrousel ouvert, ou à montrer ET permis : pendant l'accueil il attend (WelcomeRules.CarouselAllowed, Play du
+-- 2026-12-10 : « Améliore un bâtiment » à la minute 0) sans retenir le cadeau du jour, la carte de retour ni les
+-- messages.
+local function onboardingDue(): boolean
+	return Onboarding.IsOpen()
+		or Onboarding.IsReplayRequested()
+		or (Onboarding.IsPending() and WelcomeRules.CarouselAllowed(player:GetAttribute(ATTR.WelcomeOver)))
+end
+
 local function modalPending(): boolean
 	return not playing
 		and not blockedCache
 		and player:GetAttribute(ATTR.DataState) == "Loaded"
 		and arrivalDone()
-		and (OfflineCard.IsPending() or Onboarding.IsPending())
+		and (OfflineCard.IsPending() or onboardingDue())
 end
 
 local function tryAutoDaily()
@@ -609,7 +619,7 @@ local function tryAutoDaily()
 			or Notices.CardBusy()
 			or messagesShown()
 			or OfflineCard.IsPending()
-			or Onboarding.IsPending(),
+			or onboardingDue(),
 		awakening = RefonteView.Phase() == "Awakening",
 		padsBought = RefonteView.Number(ATTR.PadsBought),
 		sinceLastPurchase = if lastPurchaseAt then os.clock() - lastPurchaseAt else nil,
@@ -630,7 +640,7 @@ local function tryOfflineCard()
 			and not blockedCache
 			and not Notices.CardBusy()
 			and not messagesShown()
-			and not Onboarding.IsPending()
+			and not onboardingDue()
 	)
 end
 
@@ -644,6 +654,7 @@ local function tryOnboarding()
 			and not blockedCache
 			and not Notices.CardBusy()
 			and not messagesShown()
+			and (WelcomeRules.CarouselAllowed(player:GetAttribute(ATTR.WelcomeOver)) or Onboarding.IsReplayRequested())
 	)
 end
 

@@ -19,6 +19,7 @@
 --   DayLightingRules.Allowance(budget, othersOn): number           -- lumières encore permises dans une vallée
 --   DayLightingRules.PickLights(candidates, allowance): { boolean } -- les plus proches parmi celles qui le veulent
 --   DayLightingRules.Level(settings, quality?): "Full" | "Low"     -- mode bas d'après les Paramètres
+--   DayLightingRules.WelcomeClock(clock, welcomeOver, config?): number -- heure montrée : journée pendant l'accueil
 
 local DayLighting = require(script.Parent.Parent.Config.DayLighting)
 local DistantViewRules = require(script.Parent.DistantViewRules)
@@ -276,6 +277,26 @@ function DayLightingRules.Level(settings: Settings, quality: number?): LevelName
 		return "Low"
 	end
 	return "Full"
+end
+
+-- Play du 2026-12-10 : nuit vers 2 min de jeu sur une partie neuve (horloge commune du serveur, 15 min de jour). Tant
+-- que l'accueil n'est pas fini (WelcomeOver), la lumière MONTRÉE reste dans la journée (première impression) :
+-- l'heure du cycle si elle est dans [From, To], sinon le bord le plus proche dans le sens du temps (après To et
+-- jusqu'à minuit : To ; après minuit et avant From : From). Le serveur garde son horloge (rien n'est décidé ici) ; à la
+-- fin de l'accueil, l'écart est un saut fondu (IsJump, TransitionSeconds). NaN : From.
+function DayLightingRules.WelcomeClock(clock: number, welcomeOver: unknown, config: Config?): number
+	if welcomeOver == true then
+		return clock
+	end
+	local window = (config or DayLighting).WelcomeDay
+	if clock ~= clock then
+		return window.From
+	end
+	local c = clock % 24
+	if c >= window.From and c <= window.To then
+		return c
+	end
+	return if c > window.To then window.To else window.From
 end
 
 return table.freeze(DayLightingRules)
