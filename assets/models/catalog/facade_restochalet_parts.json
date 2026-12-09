@@ -1,0 +1,44 @@
+{
+ "name": "MET_Facade_RestoChalet",
+ "triangles": 1649,
+ "parts": {
+  "MET_Facade_RestoChalet_Anchor": 8,
+  "MET_Facade_RestoChalet_Gold": 760,
+  "MET_Facade_RestoChalet_HangSign_Gold": 306,
+  "MET_Facade_RestoChalet_HangSign_Iron": 24,
+  "MET_Facade_RestoChalet_HangSign_WoodLight": 12,
+  "MET_Facade_RestoChalet_Iron": 240,
+  "MET_Facade_RestoChalet_Light": 24,
+  "MET_Facade_RestoChalet_Roof_Fresco": 9,
+  "MET_Facade_RestoChalet_Roof_Gold": 266
+ },
+ "size_studio": [
+  40.0,
+  27.0,
+  32.0
+ ],
+ "markers": {
+  "Glint": [
+   0.0,
+   20.0,
+   -2.3
+  ],
+  "HangSign": [
+   -10.6,
+   11.05,
+   -4.68
+  ],
+  "Lights_G1": [
+   -10.35,
+   5.75,
+   -3.05
+  ],
+  "Lights_G2": [
+   10.35,
+   5.75,
+   -3.05
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

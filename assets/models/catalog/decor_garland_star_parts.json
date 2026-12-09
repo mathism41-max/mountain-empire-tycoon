@@ -1,0 +1,33 @@
+{
+ "name": "MET_Decor_Garland_Star",
+ "triangles": 716,
+ "parts": {
+  "MET_Decor_Garland_Star_Anchor": 8,
+  "MET_Decor_Garland_Star_Gold": 488,
+  "MET_Decor_Garland_Star_Lights_GoldLight": 220
+ },
+ "size_studio": [
+  8.24,
+  2.64,
+  0.24
+ ],
+ "markers": {
+  "Hook_L": [
+   -4.0,
+   2.6,
+   0.0
+  ],
+  "Hook_R": [
+   4.0,
+   2.6,
+   0.0
+  ],
+  "Glint": [
+   0.0,
+   1.55,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}

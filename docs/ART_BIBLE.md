@@ -1,6 +1,6 @@
 # Art Bible — Mountain Empire Tycoon
 
-Propriétaire : art-blender-artist (D5) · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 (§54 objets Épiques du catalogue ; §53 chiens de traîneau du refuge ; §50 à §52 skis d'Émile, chalets 2 et 3, objets Rare ; §49 kit de la forêt et des rochers, lot I ; §48 kit du télésiège, lot H ; §46 kit des récompenses, lot K ; §47 traitement visuel des 7 raretés, proposition, DEC-091 ; §38 kit étals et vitrines, §39 kit intérieurs, DEC-088 ; §35 kit village n° 1, grille commune des kits, DEC-084 ; §15 interface « Carnet d'Émile », DEC-076 ; §32 palier 1 « blocs » en couleurs bois, DEC-077, références série 5 ; §28.3 file d'attente du portique, DEC-078) · Précédente : 2026-12-07 (§32 trois versions par objet, lot V1, DEC-056 ; §29 plaques d'achat, guidage et tenues, proposition ; §27.5 rendu lointain ; `RockFar` #4E596B validé, DEC-046) · Statut : **v0.3 — phase 3 : horizon, montagne, lumière et pistes** (v0.2 : charte du kit, direction artistique validée par le propriétaire, DEC-021 ; v0.1 : exigences tirées des planches). Les sections 20 à 28 complètent les sections 1 à 19 sans les remplacer. Les 15 idées du §26 sont toutes retenues (DEC-022) ; leur ordre de production est au §26 bis. Les valeurs de lumière et de terrain du §27 sont des **valeurs de départ, non testées en jeu**.
+Propriétaire : art-blender-artist (D5) · Relecteur : Studio Director · Dernière mise à jour : 2026-12-09 (§55 échelle de prestige des raretés, DEC-097 ; §56 objets Légendaires ; §54 objets Épiques du catalogue ; §53 chiens de traîneau du refuge ; §50 à §52 skis d'Émile, chalets 2 et 3, objets Rare ; §49 kit de la forêt et des rochers, lot I ; §48 kit du télésiège, lot H ; §46 kit des récompenses, lot K ; §47 traitement visuel des 7 raretés, proposition, DEC-091 ; §38 kit étals et vitrines, §39 kit intérieurs, DEC-088 ; §35 kit village n° 1, grille commune des kits, DEC-084 ; §15 interface « Carnet d'Émile », DEC-076 ; §32 palier 1 « blocs » en couleurs bois, DEC-077, références série 5 ; §28.3 file d'attente du portique, DEC-078) · Précédente : 2026-12-07 (§32 trois versions par objet, lot V1, DEC-056 ; §29 plaques d'achat, guidage et tenues, proposition ; §27.5 rendu lointain ; `RockFar` #4E596B validé, DEC-046) · Statut : **v0.3 — phase 3 : horizon, montagne, lumière et pistes** (v0.2 : charte du kit, direction artistique validée par le propriétaire, DEC-021 ; v0.1 : exigences tirées des planches). Les sections 20 à 28 complètent les sections 1 à 19 sans les remplacer. Les 15 idées du §26 sont toutes retenues (DEC-022) ; leur ordre de production est au §26 bis. Les valeurs de lumière et de terrain du §27 sont des **valeurs de départ, non testées en jeu**.
 
 > Les planches de `assets/references/moodboard-2026-12-06/` sont une **référence de direction artistique**, pas une spécification technique. On n'en reproduit aucune image : on en tire des règles, puis on crée des assets 3D originaux (Blender + Roblox Studio) optimisés pour Roblox. Aucune planche n'est intégrée dans le jeu.
 
@@ -865,3 +865,175 @@ Statut : **généré, exporté, FBX relus** ; rien d'importé. Script `tools/ble
 - **Images** dessinées par le script (aucune ressource extérieure) : `MET_SkiTop_Carbon.png` (512 × 128, dessus des skis d'Émile, bande `Stripe` cachée), `MET_FX_PaperLantern.png` et `MET_FX_GoldDust.png` (128 × 128, particules `PartyLanterns` et `TrailGoldDust`, mêmes taux que l'effet gratuit).
 - **Nouvelles clés** (finition, table `EXTRA`) : `PlaidRed` #9E2B2B, `PlaidGreen` #2F4F3A, `FurHat` #8A6A4E, `LeatherDark` #3E2C22 ; `Brass`, `Iron` reprises.
 - `CoatPisteur` (vêtement) : **non produit**, gabarit officiel de vêtement toujours manquant.
+
+## 55. Échelle de prestige des raretés : grille notée, paliers, signature dans le monde (DEC-096, DEC-097, 2026-12-09)
+Règle du créateur (DEC-097, obligatoire) : chaque rareté est **nettement au-dessus** de la précédente dans chaque catégorie ; la rareté se voit **dans l'objet lui-même** (travail, matières, lumière), pas seulement par une couleur ou un cadre ; **mouvement seulement à partir de Légendaire** ; un **vrai palier visible entre Rare et Épique** ; « waouh » croissant sur toutes les sensations ; l'objet posé est en partie reconnaissable à sa rareté. Ce paragraphe complète §47 (interface) et **nuance §47.3** (voir 55.3). Outil : `tools/blender/make_prestige_sheets.py` (planches `assets/models/catalog/prestige_<catégorie>.png`, notes `assets/models/catalog/prestige_scores.json`, contrôle automatique des paliers et de l'ordre).
+
+### 55.1 Grille (6 axes, total sur 22)
+| Axe | 0 | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|
+| **S** Silhouette et taille | identique à l'objet gratuit | petit détail ajouté | élément visible à 20 studs, proportions changées | silhouette nouvelle : un élément dépasse (étoile, couronne, enseigne en potence, lanternes sur piliers) | forme unique qui domine la scène |
+| **D** Détail et matières | recoloration | 1 matière ou couleur nouvelle | accessoire en plus (ruban, coussin, bannière) | travail artisanal : fer forgé, sculpture, ≥ 3 matières | **matières nobles** (or, cristal, laque) + ornement sur toutes les faces |
+| **L** Lumière (Neon seulement, aucune PointLight, DEC-082) | aucune | lumière de la base gardée ou recolorée | nouvelles ampoules ou lanterne | la lumière dessine la silhouette (étoile, couronne de lanternes) | lumière animée en couleur (aurore) |
+| **P** Particules | aucune | effet de base recoloré | image propre, ou scintillement `Glint` discret (proche seulement) | effet riche (2 émetteurs, retombée, braises proches) | effet permanent animé (aurore, poussière de cristal) |
+| **M** Mouvement | statique | flamme qui vacille, cœur qui respire | pièce qui bouge (étoile qui tourne, enseigne qui se balance) | couleur qui parcourt une pièce (`_Aurora`) | forme et couleur animées ensemble |
+| **Son** (ui-ux et son ; l'Art propose) | aucun | son propre à la pose ou à l'ouverture | son d'ambiance propre (carillon, crépitement) | — | — |
+
+Pour les **Effets**, D note la richesse de l'image (aucune matière) et n'a pas de minimum ; pour les **Tenues**, lumière et particules ne sont pas exigées à Épique.
+
+### 55.2 Paliers par rareté (total et minimums ; les plages ne se touchent pas)
+| Rareté | Total | Minimums | Signature visible **dans le monde** (proposée au créateur) |
+|---|---|---|---|
+| Commun | 1 à 3 | M = 0, L ≤ 1, P ≤ 1 | autre bois, autre couleur de la palette ; rien qui brille |
+| Rare | 4 à 6 | D ≥ 2, M = 0 | **un accessoire textile ou végétal** (ruban rouge, coussin, plaid, guirlande de sapin) |
+| *(7 : écart obligatoire Rare → Épique)* | | | |
+| Épique | 8 à 10 | D ≥ 3 (fer forgé, sculpture), **lumière ou particules ≥ 2**, M = 0 | **le fer forgé et une lueur chaude** : volutes noires + lanterne ou ampoules ambre #FFB65C |
+| *(11 : écart)* | | | |
+| Légendaire | 12 à 14 | S ≥ 2, D = 4 (or), lumière ou particules ≥ 2, **M ≥ 1** | **l'or qui scintille** : dorures #E2B03C, une étoile, couronne ou enseigne qui dépasse, cœur `GoldLight` #FFD27A, scintillement `Glint` et un mouvement doux (étoile qui tourne, enseigne qui se balance, flamme) |
+| Mythique | 15 à 17 | S ≥ 3 (forme unique), L ≥ 3, P ≥ 3, M ≥ 2, son ≥ 1 | **la braise rouge** : liseré Neon rouge brillant #E8343F, braises proches (20 particules au plus), forme unique, crépitement |
+| Divine | 18 à 22 | L = 4, P ≥ 3, M ≥ 3 (pièce `_Aurora`), son 2 | **l'aurore** : pièce `_Aurora` arc-en-ciel doré qui parcourt les 7 clés (§47.2), poussière de cristal, carillon |
+| Limited | ≥ 12 | D = 4 (noir caméléon irisé), M ≥ 3 | **le noir irisé** : matière sombre brillante + liseré Neon qui glisse entre violet, sarcelle, vert et cuivre ; étoile de cristal |
+
+Règle d'ordre (contrôlée par le script) : dans une catégorie, le total le plus haut d'une rareté reste **strictement sous** le plus bas de la rareté suivante.
+
+### 55.3 Budget PS5 des signatures (nuance de §47.3, à valider par le créateur)
+- **Aucune PointLight** ajoutée par un objet de collection (inchangé) : la lumière est en Neon (`Light`, `GoldLight`, `_Aurora`).
+- **Scintillement `Glint`** (Légendaire et plus) : un seul `ParticleEmitter` par objet, sur l'Attachment `Glint` (`Glint_1`, `Glint_2`, `Glint_L`, `Glint_R` pour les objets doubles), image `MET_FX_FrostSparkle.png` du lot Commun teintée #FFD27A (aucune nouvelle image), `Rate` 1,5, durée 0,6 à 1 s ; activé par le client seulement à moins de 80 studs et en qualité graphique ≥ 4 ; **6 émetteurs actifs au plus** dans la vue. Remplace, pour Légendaire et au-dessus, « aucune particule permanente » de §47.3.
+- **Mouvement** : un seul script client pour tous les objets posés (10 mises à jour par seconde au plus, arrêt au-delà de 120 studs) : groupes `Star` (rotation lente, 1 tour en 8 s), `HangSign` (balancement ± 4°, 3 s), cœurs `GoldLight` et flammes `Light` (Transparency), pièces `_Aurora` (couleur).
+- Mythique : braises 20 particules au plus par objet, 4 objets actifs au plus. Divine : 1 pièce animée par objet.
+
+### 55.4 Notes de tous les objets déjà produits (planches comparatives, 2026-12-09)
+Planches : `assets/models/catalog/prestige_{decor,facade,outfit,skis,effect,sign}.png` (chaque objet sous le même angle à côté d'un avatar de 5 studs, trié par rareté, note et « SOUS LE PALIER » sur l'image). Les recolorations non modélisées montrent leur base ; les effets, leur image de particule. Non produits (gabarit de vêtement manquant) : `JacketRed`, `JacketNight`, `SweaterNordic`, `CoatPisteur`, manteau de `CoatLoden`.
+
+| Catégorie | Rareté | Objet | S | D | L | P | M | Son | Total | Palier | Verdict |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Decor | Commun | `BenchBirch` | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 1–3 | ok |
+| Decor | Commun | `FirRibbon` | 0 | 2 | 0 | 0 | 0 | 0 | 2 | 1–3 | ok |
+| Decor | Commun | `LampLantern` | 1 | 1 | 1 | 0 | 0 | 0 | 3 | 1–3 | ok |
+| Decor | Commun | `SnowmanScarf` | 1 | 2 | 0 | 0 | 0 | 0 | 3 | 1–3 | ok |
+| Decor | Rare | `BenchCastIron` | 1 | 3 | 0 | 0 | 0 | 0 | 4 | 4–6 | ok |
+| Decor | Rare | `LampDouble` | 2 | 2 | 2 | 0 | 0 | 0 | 6 | 4–6 | ok |
+| Decor | Épique | `DeckchairPlaid` | 2 | 3 | 0 | 0 | 0 | 0 | 5 | 8–10 | **sous le palier**, et sous `LampDouble` (ordre cassé) |
+| Decor | Légendaire | `LampCrown` | 3 | 4 | 3 | 2 | 1 | 0 | 13 | 12–14 | ok |
+| Decor | Légendaire | `FirGoldStar` | 3 | 4 | 3 | 2 | 2 | 0 | 14 | 12–14 | ok |
+| Facade | Commun | `RentalShutRed` | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 1–3 | ok |
+| Facade | Commun | `ShopShutBlue` | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 1–3 | ok |
+| Facade | Commun | `CafeAwnStripe` | 1 | 1 | 0 | 0 | 0 | 0 | 2 | 1–3 | ok |
+| Facade | Rare | `InnFlowerBox` | 1 | 2 | 0 | 0 | 0 | 0 | 3 | 4–6 | **sous le palier** |
+| Facade | Rare | `RentalCarved` | 1 | 3 | 0 | 0 | 0 | 0 | 4 | 4–6 | ok |
+| Facade | Épique | `CafeAlpine` | 2 | 3 | 0 | 0 | 0 | 0 | 5 | 8–10 | **sous le palier** |
+| Facade | Épique | `GroomerHangar` | 2 | 3 | 2 | 0 | 0 | 0 | 7 | 8–10 | **sous le palier** |
+| Facade | Légendaire | `RestoChalet` | 3 | 4 | 3 | 2 | 2 | 0 | 14 | 12–14 | ok |
+| Facade | Légendaire | `InnGoldSign` | 3 | 4 | 3 | 2 | 2 | 0 | 14 | 12–14 | ok |
+| Outfit | Commun | `BeaniePompom` | 1 | 1 | 0 | 0 | 0 | 0 | 2 | 1–3 | ok |
+| Outfit | Commun | `ScarfStripe` | 1 | 1 | 0 | 0 | 0 | 0 | 2 | 1–3 | ok |
+| Outfit | Épique | `HatFur` | 2 | 3 | 0 | 0 | 0 | 0 | 5 | 8–10 | **sous le palier** |
+| Outfit | Légendaire | `HatTyrol` | 3 | 4 | 2 | 2 | 1 | 0 | 12 | 12–14 | ok |
+| Outfit | Légendaire | `CoatLoden` (bâton) | 3 | 4 | 3 | 2 | 1 | 0 | 13 | 12–14 | ok (manteau à venir) |
+| Skis | Commun | `SkisOak`, `SkisRedStripe`, `SkisFir` | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 1–3 | ok |
+| Skis | Rare | `SkisGlacier` | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 4–6 | **sous le palier**, égal aux Communs (ordre cassé) |
+| Skis | Rare | `SkisRetro1960` | 1 | 3 | 0 | 0 | 0 | 0 | 4 | 4–6 | ok |
+| Skis | Épique | `SkisCarbon` | 0 | 2 | 0 | 0 | 0 | 0 | 2 | 8–10 | **sous le palier**, et sous `SkisRetro1960` (ordre cassé) |
+| Skis | Légendaire | `SkisGoldLeaf`, `SkisIvoryGold` | 3 | 4 | 2 | 2 | 1 | 0 | 12 | 12–14 | ok |
+| Effect | Commun | `TrailSnowPuff`, `TrailSparkle` | 0 | 0 | 0 | 1 | 0 | 0 | 1 | 1–3 | ok |
+| Effect | Commun | `LightsWarm` | 0 | 0 | 1 | 0 | 0 | 0 | 1 | 1–3 | ok |
+| Effect | Rare | `TrailFlakes` | 0 | 1 | 0 | 2 | 0 | 0 | 3 | 4–6 | **sous le palier** |
+| Effect | Rare | `LightsIcicle` | 1 | 1 | 2 | 0 | 0 | 0 | 4 | 4–6 | ok |
+| Effect | Épique | `TrailGoldDust` | 0 | 2 | 1 | 2 | 0 | 0 | 5 | 8–10 | **sous le palier** |
+| Effect | Épique | `PartyLanterns` | 1 | 2 | 1 | 2 | 0 | 0 | 6 | 8–10 | **sous le palier** |
+| Effect | Légendaire | `FireGolden` | 3 | 2 | 3 | 3 | 2 | 0 | 13 | 12–14 | ok |
+| Effect | Légendaire | `LightsGolden` | 2 | 4 | 3 | 2 | 2 | 0 | 13 | 12–14 | ok |
+| Sign | Commun | `FlagFir`, `FlagSnowflake`, `FlagMountain`, `PisteSignWood` | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 1–3 | ok |
+| Sign | Rare | `ArchGarland` | 1 | 2 | 0 | 0 | 0 | 0 | 3 | 4–6 | **sous le palier** |
+| Sign | Rare | `GateBanners` | 2 | 1 | 0 | 0 | 0 | 0 | 3 | 4–6 | **sous le palier** |
+| Sign | Épique | `PisteSignIron` | 1 | 3 | 0 | 0 | 0 | 0 | 4 | 8–10 | **sous le palier** |
+| Sign | Légendaire | `ArchLantern` | 3 | 4 | 3 | 2 | 1 | 0 | 13 | 12–14 | ok |
+| Sign | Légendaire | `FlagGold` | 2 | 4 | 3 | 2 | 2 | 0 | 13 | 12–14 | ok |
+
+Bilan : 49 objets notés, **13 sous le palier** (8 Épiques sur 8 produits, 5 Rares), **3 ordres cassés** (Decor : Épique 5 ≤ Rare 6 ; Skis : Rare 1 = Commun 1, Épique 2 < Rare 4). Les 12 Légendaires et tous les Communs sont dans leur palier.
+
+### 55.5 Corrections proposées (DEC-096 garde la rareté des objets produits : on **relève l'objet**, sauf avis contraire du créateur)
+| Objet | Correction proposée (pièces de kit d'abord) | Note visée |
+|---|---|---|
+| `DeckchairPlaid` (É) | capote de toile rayée au-dessus du dossier (S3) + lanterne de fer posée sur un tabouret (L2) | 3/3/2/0 = 8 |
+| `CafeAlpine` (É) | 2 lanternes de fer forgé aux pignons + ampoules ambre sous les rives (L3) | 2/3/3/0 = 8 |
+| `GroomerHangar` (É) | rampe d'ampoules ambre sous l'avant-toit (L3) | 2/3/3/0 = 8 |
+| `HatFur` (É) | queue de fourrure qui dépasse (S3) + plaque de laiton (D3) + givre scintillant à l'arrêt (P2) | 3/3/0/2 = 8 |
+| `SkisCarbon` (É) | kit carbone : spatule en pointe (S2), plaques et fixations noir et laiton (D3), filet Neon ambre (L2), gerbe noire (P1) | 2/3/2/1 = 8 |
+| `TrailGoldDust` (É) | 2 émetteurs (poussière + éclats), `LightEmission` 1 (L2), gerbe plus large (S1) | 1/2/2/3 = 8 |
+| `PartyLanterns` (É) | 2 émetteurs (lanternes + étincelles), halo plus fort (L2), lanternes plus grandes (S2) | 2/2/2/3 = 9 |
+| `PisteSignIron` (É) | couronne de volutes au sommet du poteau (S3) + petite lanterne de fer (L2) | 3/3/2/0 = 8 |
+| `InnFlowerBox` (R) | guirlande de sapin à petites ampoules dans les jardinières (L2) | 1/2/2/0 = 5 |
+| `ArchGarland` (R) | ampoules chaudes dans les festons (L2) | 1/2/2/0 = 5 |
+| `GateBanners` (R) | fanions et franges sur les bannières (D2) | 2/2/0/0 = 4 |
+| `SkisGlacier` (R) | carres de glace translucides (pièce `Ice`, S1, D2) + givre bleu à l'arrêt (P1) | 1/2/0/1 = 4 |
+| `TrailFlakes` (R) | second émetteur de poudre (P3) | 0/1/0/3 = 4 |
+
+### 55.6 Interaction, son et regard des visiteurs (DEC-097 point 6, réponses du créateur, 2026-12-09)
+Le créateur a validé : une **signature visuelle par rareté sur l'objet posé** (§55.2), des **visiteurs qui voient la rareté, de façon légère**, un **son propre par rareté**, et « plus c'est rare, plus d'effets, de sons et d'interactions » (objet qui réagit à l'approche ou à l'usage ; mouvement dès Légendaire). On s'inspire des conventions du genre (couleur de rareté constante, son qui monte d'un cran à chaque rareté, réaction du public). Rien n'est copié.
+
+**Septième axe, I (Interaction)**, noté à part : il ne compte pas dans le total (les notes de 55.4 restent valables), mais il a un **minimum par rareté**.
+
+| I | Définition |
+|---|---|
+| 0 | aucune réaction (seul l'usage de base : s'asseoir, éclairer, skier) |
+| 1 | **réagit à l'approche** d'un joueur, à moins de 12 studs : la lanterne s'avive, l'étoile accélère, l'enseigne se balance plus fort, un petit jet de `Glint` |
+| 2 | **réagit à l'usage** : s'asseoir, passer dessous, poser, skier vite ; la réaction est propre à l'objet (la flamme monte, les lanternes s'allument une à une, une traînée apparaît) |
+
+**Minimums de I** : Commun, Rare, Épique = 0 (aucune réaction, pour garder le palier Légendaire). Légendaire ≥ 1. Mythique ≥ 1 (réaction à l'approche et son). Divine = 2. Limited ≥ 1.
+
+**Son de rareté** (proposé à ui-ux et au son ; joué par le code, aucun fichier son de l'Art) : un **son de pose par rareté**, joué une fois quand le joueur pose ou équipe l'objet, qui monte d'un cran à chaque rareté sur la même famille d'instruments (bois et cloches de montagne, pas de son électronique) :
+
+| Rareté | Son de pose proposé | Son d'ambiance (rayon 20 studs) |
+|---|---|---|
+| Commun | tapotement de bois | — |
+| Rare | bois + une clochette | — |
+| Épique | petite cloche de fer forgé | — |
+| Légendaire | carillon doré, 3 notes montantes | léger tintement à l'approche (I ≥ 1) |
+| Mythique | carillon grave + crépitement de braise | crépitement doux |
+| Divine | arpège de harpe et de cloches, comme l'aurore | souffle d'aurore très bas |
+| Limited | cloche de cristal à l'envers | — |
+
+**Regard des visiteurs** (léger, proposé au Lead et à ui-ux ; aucun modèle) :
+- Commun à Épique : rien. Les visiteurs passent, et la signature de l'objet suffit.
+- Légendaire : un visiteur sur cinq qui passe à moins de 15 studs **tourne la tête** 1 à 2 s.
+- Mythique : en plus, il s'arrête 2 s, et parfois un **petit pictogramme d'étoile** dorée apparaît au-dessus de lui (style carnet, 1 s).
+- Divine et Limited : un visiteur sur trois **prend une photo** (pose existante de `tree/photo_tripod`, sans appareil de marque), et le pictogramme prend la couleur de la rareté.
+- Budget PS5 : au plus 3 réactions de visiteurs à la fois dans la vue, et aucune au-delà de 40 studs.
+
+**Interactions proposées pour les 12 Légendaires livrés** (§56, toutes I = 1 ou 2, groupes déjà nommés dans les FBX) :
+
+| Objet | Approche (I 1) | Usage (I 2) |
+|---|---|---|
+| `FirGoldStar` | l'étoile (`Star`) accélère, `Glint` en gerbe | — |
+| `LampCrown` | les 3 lanternes s'avivent (Transparency de `Light`) | — |
+| `RestoChalet`, `InnGoldSign` | l'enseigne (`HangSign`) se balance plus fort | les lanternes dorées s'allument quand on entre |
+| `CoatLoden` (bâton) | — | la lanterne du bâton s'allume la nuit et quand le joueur s'arrête |
+| `HatTyrol` | — | l'edelweiss scintille au saut |
+| `SkisGoldLeaf`, `SkisIvoryGold` | — | traînée d'or fine au-dessus d'une vitesse (mêmes taux que l'effet gratuit) |
+| `LightsGolden` | les étoiles scintillent en vague | — |
+| `ArchLantern` | — | les lanternes des piliers s'allument quand un joueur passe sous l'arche |
+| `FlagGold` | l'étoile (`Star`) tourne plus vite | — |
+| `FireGolden` | — | effet lancé par l'usage (bouquet) |
+
+**Signatures dans le monde** (complète la dernière colonne de 55.2) : la signature visuelle reste sur l'objet. La rareté se lit aussi par **le son**, par **l'interaction** à partir de Légendaire et par **le regard des visiteurs** à partir de Légendaire, toujours de façon légère. Il n'y a ni halo coloré au sol, ni faisceau, ni contour permanent dans le monde : le contour de couleur de rareté reste réservé au mode construction et au survol (§47).
+
+## 56. Objets Légendaires du catalogue, 12 (DEC-096, DEC-097, 2026-12-09)
+Statut : **généré, exporté, FBX relus** ; rien d'importé. Script `tools/blender/model_catalog_legendary.py`, fiche `docs/reports/import-catalog-legendary-2026-12-09.md`, finition `tools/blender/finish_catalog_legendary_studio.luau`, planches `assets/models/catalog/catalog_legendary_{sheet,contexte,particules}.png`. Légendaire = **or, lanterne, silhouette nouvelle, scintillement `Glint`, mouvement doux** (§55.2) ; les 12 sont dans le palier (12 à 14). 10 modèles (10 403 triangles), 5 images dessinées par le script (aucune ressource extérieure).
+
+| Objet (catégorie) | Réalisation | Triangles | Prestige |
+|---|---|---|---|
+| `FirGoldStar` (Decor) | habillage de `MET_Tree_Fir_L` : étoile d'or à cœur lumineux (groupe `Star`, tourne), ruban d'or, guirlande, 20 boules d'or | 1 032 | 14 |
+| `LampCrown` (Decor) | habillage de `MET_Decor_Lamp_A` : couronne à 8 fleurons, bagues d'or, 2 bras à volute et 2 lanternes (1 → 3 lanternes) | 754 | 13 |
+| `RestoChalet` (Facade) | habillage de `MET_Village_Resto_1` : **fresque peinte** du pignon (`MET_Facade_RestoFresco.png`, groupe `Roof`), soleil et épi d'or, cadre et cimier dorés de l'enseigne, **enseigne en potence** (groupe `HangSign`, se balance), 2 lanternes dorées | 1 649 | 14 |
+| `InnGoldSign` (Facade) | habillage de `MET_Village_Inn_1` : enseigne en potence dorée, fronton doré à étoile, couronnes des lanternes, 2 lanternes dorées | 1 502 | 14 |
+| `CoatLoden` (Outfit) | `MET_Acc_GuideStaff` : bâton de guide au dos (`BodyBackAttachment`), corne, écussons d'or, lanterne ; manteau en attente du gabarit | 430 | 13 |
+| `HatTyrol` (Outfit) | `MET_Acc_HatTyrol` : feutre loden, cordon, edelweiss d'or lumineux, plume de faisan | 680 | 12 |
+| `SkisGoldLeaf`, `SkisIvoryGold` (Skis) | `MET_Skis_Gold_Kit` (spatules et talons gainés d'or, étoiles de spatule, fixations dorées, médaillons) + `MET_SkiTop_GoldLeaf.png` / `MET_SkiTop_IvoryGold.png` | 440 | 12 |
+| `FireGolden` (Effect) | `MET_FX_GoldWillow.png` (saule d'or, VelocityParallel) + étincelle de base teintée or | image | 13 |
+| `LightsGolden` (Effect) | `MET_Decor_Garland_Star` : module de 8 studs, 7 étoiles d'or, cœurs et ampoules `GoldLight` | 716 | 13 |
+| `ArchLantern` (Sign) | `MET_Landmark_WelcomeArch_Lantern` (planche 53) : remplace l'arche, piliers de pierre, linteau doré, grandes lanternes sur les piliers, panneaux vierges `Sign` / `SignBack`, plaque d'altitude vierge | 2 876 | 13 |
+| `FlagGold` (Sign) | `MET_Flag_GoldEmbroidered.png` sur la toile du lot Commun + `MET_Decor_FlagPole_GoldTop` (étoile d'or qui tourne, glands d'or) | 324 | 13 |
+
+- **Nouvelles clés** (finition, table `EXTRA`) : `GoldLight` #FFD27A Neon, `Fresco` (blanc, Plaster, ColorMap de la fresque), `Loden` #3F4A3A, `Feather` #8C6A44, `Horn` #D8CBB0 ; `Gold`, `Brass`, `LeatherDark` reprises.
+- Groupes animables (§55.3) : `Star`, `HangSign`, `Lights`, `Lanterns`, `Garland`. Repères `Glint` (ou `Glint_1`, `Glint_2`, `Glint_L`, `Glint_R`).

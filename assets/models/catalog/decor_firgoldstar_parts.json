@@ -1,0 +1,25 @@
+{
+ "name": "MET_Decor_FirGoldStar",
+ "triangles": 1032,
+ "parts": {
+  "MET_Decor_FirGoldStar_Anchor": 8,
+  "MET_Decor_FirGoldStar_Garland_Light": 300,
+  "MET_Decor_FirGoldStar_Gold": 652,
+  "MET_Decor_FirGoldStar_Star_Gold": 36,
+  "MET_Decor_FirGoldStar_Star_GoldLight": 36
+ },
+ "size_studio": [
+  14.41,
+  31.17,
+  14.62
+ ],
+ "markers": {
+  "Glint": [
+   0.0,
+   29.821,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-09"
+}
