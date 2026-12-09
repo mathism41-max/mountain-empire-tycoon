@@ -236,6 +236,21 @@ return function(test: TestKit.TestFn)
 		Equal(histPlace, Catalog.Index.BenchCastIron)
 	end)
 
+	test("QA m7 : objet retiré dans la liste `o` converti une seule fois, entrée retirée de `o`", function()
+		local _, baseReport = CatalogRemap.Collection(v6Collection())
+		local raw = v6Collection()
+		-- PinChamois : seulement dans `o` (converti) ; PinFlake : aussi possédé par son bit (pas deux fois) ; un id
+		-- inconnu et un id gardé restent dans `o`.
+		raw.o = { "PinChamois", "PinFlake", "PinChamois", "SomethingElse", "BenchCastIron" }
+		local out, report = CatalogRemap.Collection(raw)
+		Equal(report.shards, baseReport.shards + EconomyShop.CraftShards.Common, "PinChamois converti une fois")
+		Equal(report.removed, baseReport.removed + 1)
+		Equal(#out.o, 2)
+		Equal(out.o[1], "SomethingElse")
+		Equal(out.o[2], "BenchCastIron")
+		Equal(#raw.o, 5, "entrée jamais modifiée")
+	end)
+
 	test("décors posés (`dk`) : objet gardé déplacé, objet retiré -> 0, la base et l'épingle restent", function()
 		local dk, cleared = CatalogRemap.Decor(record21().dk)
 		assert(dk, "dk converti")

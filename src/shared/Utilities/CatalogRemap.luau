@@ -247,6 +247,34 @@ function CatalogRemap.Collection(raw: { [string]: any }): ({ [string]: any }, Re
 			end
 		end
 	end
+	-- QA m7 : objet retiré présent dans la liste `o` (très vieux profil, hors ordre) : converti comme un objet retiré
+	-- possédé (éclats de l'atelier, Limited sans éclats), une seule fois même s'il est aussi possédé par son bit ; retiré
+	-- de `o`. Les autres entrées de `o` restent telles quelles (§11.2).
+	if typeof(raw.o) == "table" then
+		local kept: { any } = {}
+		local seen: { [string]: boolean } = {}
+		for _, id in ipairs(raw.o) do
+			local rarity = if typeof(id) == "string" then REMOVED_RARITY[id] else nil
+			if rarity == nil then
+				table.insert(kept, id)
+				continue
+			end
+			report.dropped += 1
+			local oldIndex = table.find(V6_ORDER, id)
+			local viaBit = oldIndex ~= nil and owned ~= nil and owned[oldIndex] == 1
+			if viaBit or seen[id] then
+				continue
+			end
+			seen[id] = true
+			report.removed += 1
+			if rarity == "Limited" then
+				report.removedLimited = true
+			else
+				shards += (EconomyShop.CraftShards :: any)[rarity] or 0
+			end
+		end
+		out.o = kept
+	end
 	if owned ~= nil then
 		out.b = pack(newOwned)
 	end
