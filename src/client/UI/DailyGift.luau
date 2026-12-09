@@ -8,6 +8,10 @@
 -- Touches : Croix = Récupérer / Utiliser (bouton choisi), croix = changer de bouton, Rond = Plus tard (fermer).
 -- Après un cadeau qui donne un boost, la sélection passe sur « Utiliser » de ce boost : l'utiliser tout de suite
 -- (Croix) ou le garder (Rond) — même choix que la maquette, sans fenêtre de plus.
+-- Charte « Carnet d'Émile » (DEC-076, STYLE_CARNET_EMILE §7.1 n° 7, 2026-12-09) : fenêtre de cuir et page de papier
+-- (CarnetKit.DressWindow), jours en cartouches de papier bordées de cuir (jour 7 : laiton ; jour du jour : or foncé
+-- épais et carte soulevée ; jours pris : papier ombré + coche verte), textes à l'encre, boutons Carnet. Règle pure du
+-- style d'un jour : CarnetRules.DayCard (testée par Carnet1.spec).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,15 +20,18 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local EconomyProgression = require(Shared:WaitForChild("Config"):WaitForChild("EconomyProgression"))
 
+local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
+local CarnetRules = require(script.Parent:WaitForChild("CarnetRules"))
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
-local Theme = require(script.Parent:WaitForChild("Theme"))
 
-local C = Theme.Colors
+local K = CarnetTheme.Colors
+local F = CarnetTheme.Fonts
 local D = Strings.Refonte.Daily
 local ATTR = ClientContract.PlayerAttributes
 local make = Components.make
@@ -100,11 +107,12 @@ local function refresh()
 	for index, card in cards do
 		local taken = known and index < today
 		local current = index == today
+		local style = CarnetRules.DayCard(taken, current, ready, index == 7)
 		card.check.Visible = taken
-		card.frame.BackgroundTransparency = if taken then 0.45 else Components.panelTransparency()
-		card.stroke.Color = if current then C.Lantern elseif index == 7 then C.Gold else C.Wood
-		card.stroke.Thickness = if current then 4 else 3
-		card.scale.Scale = if current and ready then 1.08 else 1
+		card.frame.BackgroundColor3 = style.face
+		card.stroke.Color = style.edge
+		card.stroke.Thickness = style.thickness
+		card.scale.Scale = style.scale
 	end
 	streak.Text = Strings.Fill(D.Streak, { n = math.floor(RefonteView.Number(ATTR.DailyStreak)) })
 	if ready then
@@ -128,8 +136,9 @@ local function refresh()
 		end
 		row.state.Text = table.concat(parts, " · ")
 		row.use.Active = count > 0
-		row.use.BackgroundColor3 = if count > 0 then C.Pine else C.Locked
-		row.use.TextColor3 = if count > 0 then C.NightDeep else C.Frost
+		-- Stock vide : papier ombré, texte toujours à l'encre (l'état est écrit : « Stock : 0 »).
+		row.use.BackgroundColor3 = if count > 0 then CarnetKit.ButtonColors.Go else CarnetKit.ButtonColors.Off
+		row.use.TextColor3 = K.Ink
 	end
 	local leftToday = player:GetAttribute(ATTR.PartyLeftToday)
 	partyLeft.Visible = typeof(leftToday) == "number"
@@ -153,6 +162,7 @@ local function build(playerGui: Instance)
 	local win = RefonteKit.Window(created.root, "Daily", Vector2.new(1040, 560), {})
 	window = win
 	win.title.Text = D.Title
+	CarnetKit.DressWindow(win)
 	local body = win.body
 
 	-- 7 cartes : jour du jour soulevé (contour Lanterne), jours pris cochés et assombris, jour 7 en grande carte dorée.
@@ -162,24 +172,23 @@ local function build(playerGui: Instance)
 		local spec: any = days[index] or {}
 		local big = index == 7
 		local width = if big then 170 else 122
+		local style = CarnetRules.DayCard(false, false, false, big)
 		local card = make("Frame", {
 			Name = `Day{index}`,
 			Position = UDim2.fromOffset(x, 24),
 			Size = UDim2.fromOffset(width, 200),
-			BackgroundColor3 = if big then C.Wood else C.NightDeep,
-			BackgroundTransparency = Components.panelTransparency(),
-			BorderSizePixel = 0,
 			ZIndex = 22,
 		}, body) :: Frame
 		x += width + 12
-		Components.corner(card, 0.12)
-		local stroke = Components.stroke(card, C.Wood, 3, "Frame")
+		CarnetKit.Cartouche(card, style.edge, style.face)
+		local stroke = card:FindFirstChild("Edge") :: UIStroke
 		local scale = make("UIScale", { Scale = 1 }, card) :: UIScale
 		local day = Components.label(card, {
 			Name = "Day",
 			Position = UDim2.fromOffset(0, 8),
 			Size = UDim2.new(1, 0, 0, 30),
-			FontFace = Theme.Fonts.Bold,
+			FontFace = F.Hand,
+			TextColor3 = style.titleInk,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Text = if big then D.Big else Strings.Fill(D.Day, { day = index }),
 			ZIndex = 23,
@@ -196,6 +205,7 @@ local function build(playerGui: Instance)
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = UDim2.new(0.5, 0, 1, -10),
 			Size = UDim2.new(1, -12, 0, 48),
+			TextColor3 = K.Ink,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Text = text,
 			ZIndex = 23,
@@ -205,16 +215,17 @@ local function build(playerGui: Instance)
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.45),
 			Size = UDim2.fromOffset(70, 70),
-			BackgroundColor3 = C.Pine,
+			BackgroundColor3 = K.LevelFillLight, -- coche à l'encre sur le vert clair (6:1)
 			BackgroundTransparency = 0,
-			FontFace = Theme.Fonts.Bold,
-			TextColor3 = C.NightDeep,
+			FontFace = F.BodyBold,
+			TextColor3 = K.Ink,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Text = "✔",
 			Visible = false,
 			ZIndex = 25,
 		}, 48)
 		Components.corner(check, 0.5)
+		Components.stroke(check, K.ForestInk, 2, "Edge")
 		cards[index] = { frame = card, check = check, label = label, day = day, stroke = stroke, scale = scale }
 	end
 
@@ -224,8 +235,8 @@ local function build(playerGui: Instance)
 		Name = "Streak",
 		Position = UDim2.fromOffset(44, 240),
 		Size = UDim2.fromOffset(300, 36),
-		FontFace = Theme.Fonts.Bold,
-		TextColor3 = C.Gold,
+		FontFace = F.Hand,
+		TextColor3 = K.GoldInk,
 		ZIndex = 23,
 	}, 24)
 	countdown = Components.label(body, {
@@ -233,25 +244,27 @@ local function build(playerGui: Instance)
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, 0, 0, 240),
 		Size = UDim2.fromOffset(460, 36),
-		TextColor3 = C.Frost,
+		TextColor3 = K.InkSoft,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		ZIndex = 23,
 	}, 22)
-	claim = RefonteKit.Button(body, D.Claim, C.Pine, {
+	claim = RefonteKit.Button(body, D.Claim, CarnetKit.ButtonColors.Go, {
 		Name = "Claim",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, -110, 0, 288),
 		Size = UDim2.fromOffset(220, 56),
-		TextColor3 = C.NightDeep,
 		ZIndex = 24,
 	})
-	later = RefonteKit.Button(body, D.Later, C.NightDeep, {
+	CarnetKit.DressButton(claim, true)
+	claim.BackgroundColor3 = CarnetKit.ButtonColors.Go
+	later = RefonteKit.Button(body, D.Later, CarnetKit.ButtonColors.Secondary, {
 		Name = "Later",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 120, 0, 288),
 		Size = UDim2.fromOffset(180, 56),
 		ZIndex = 24,
 	})
+	CarnetKit.DressButton(later)
 	claim.Activated:Connect(function()
 		if pending or not isReady() then
 			return
@@ -276,28 +289,26 @@ local function build(playerGui: Instance)
 		Name = "BoostsTitle",
 		Position = UDim2.fromOffset(0, 360),
 		Size = UDim2.fromOffset(500, 30),
-		FontFace = Theme.Fonts.Bold,
+		FontFace = F.Hand,
 		Text = D.Boosts,
 		ZIndex = 23,
 	}, 24)
-	boostsTitle.TextColor3 = C.Snow
+	boostsTitle.TextColor3 = K.Ink
 	for index, kind in { "Party", "Speed" } do
 		local row = make("Frame", {
 			Name = kind,
 			Position = UDim2.fromOffset((index - 1) * 504, 398),
 			Size = UDim2.fromOffset(492, 96),
-			BackgroundColor3 = C.NightDeep,
-			BackgroundTransparency = 0.2,
-			BorderSizePixel = 0,
 			ZIndex = 22,
 		}, body) :: Frame
-		Components.corner(row, 0.15)
+		CarnetKit.Cartouche(row)
 		Icons.Make(row, kind, { Position = UDim2.fromOffset(12, 14), Size = UDim2.fromOffset(68, 68), ZIndex = 23 })
 		Components.label(row, {
 			Name = "Name",
 			Position = UDim2.fromOffset(92, 8),
 			Size = UDim2.fromOffset(220, 30),
-			FontFace = Theme.Fonts.Bold,
+			FontFace = F.Hand,
+			TextColor3 = K.Ink,
 			Text = (Strings.Refonte.Hud :: any)[kind],
 			ZIndex = 23,
 		}, 24)
@@ -305,7 +316,7 @@ local function build(playerGui: Instance)
 			Name = "Help",
 			Position = UDim2.fromOffset(92, 38),
 			Size = UDim2.fromOffset(240, 24),
-			TextColor3 = C.Frost,
+			TextColor3 = K.InkSoft,
 			Text = if kind == "Party" then D.PartyHelp else D.SpeedHelp,
 			ZIndex = 23,
 		}, 20)
@@ -313,18 +324,18 @@ local function build(playerGui: Instance)
 			Name = "State",
 			Position = UDim2.fromOffset(92, 64),
 			Size = UDim2.fromOffset(240, 24),
-			FontFace = Theme.Fonts.Bold,
-			TextColor3 = C.Gold,
+			FontFace = F.BodyBold,
+			TextColor3 = K.GoldInk,
 			ZIndex = 23,
 		}, 20)
-		local use = RefonteKit.Button(row, D.Use, C.Pine, {
+		local use = RefonteKit.Button(row, D.Use, CarnetKit.ButtonColors.Go, {
 			Name = "Use",
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -14, 0.5, 0),
 			Size = UDim2.fromOffset(140, 56),
-			TextColor3 = C.NightDeep,
 			ZIndex = 24,
 		})
+		CarnetKit.DressButton(use, true)
 		use.Activated:Connect(function()
 			if (RefonteView.BoostStock()[kind] or 0) <= 0 then
 				Feedback.Play("Refuse", { gui = use })
@@ -342,7 +353,7 @@ local function build(playerGui: Instance)
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, 0, 0, 360),
 		Size = UDim2.fromOffset(480, 30),
-		TextColor3 = C.Frost,
+		TextColor3 = K.InkSoft,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Visible = false,
 		ZIndex = 23,

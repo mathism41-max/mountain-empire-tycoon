@@ -14,6 +14,9 @@
 --   leur montant est cumulé au solde, un « +x € » au plus toutes les 3 s, RefonteHud) ; l'encaissement du joueur garde
 --   son « +5,00 € » immédiat.
 -- - Bulle mise à l'échelle de l'écran (constat 12, Components.worldScale) : lisible sur une télé 1080p.
+-- - Carnet d'Émile (ui-ux, 2026-12-09, DEC-076, STYLE_CARNET_EMILE §7.1 n° 5) : bulle en papier bordé de cuir, prix en
+--   chiffres d'imprimerie à l'encre, file « +4 » en pastille de cuir couleur fil, patience sur rail de papier (vert
+--   sapin infinie, or qui se vide sinon). L'invite « [Carré] Encaisser » est celle du HUD (UI/RefonteHud, lot 2).
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,14 +26,15 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
-local Theme = require(script.Parent:WaitForChild("Theme"))
 
-local C = Theme.Colors
+local K = CarnetTheme.Colors
+local F = CarnetTheme.Fonts
 local S = Strings.Refonte
 local make = Components.make
 
@@ -118,18 +122,18 @@ local function createBubble(post: string, position: Vector3): BubbleView
 	local panel = make("Frame", {
 		Name = "Panel",
 		Size = UDim2.new(1, 0, 0, 70),
-		BackgroundColor3 = C.Snow,
+		BackgroundColor3 = K.Paper,
 		BorderSizePixel = 0,
 	}, content) :: Frame
 	Components.corner(panel, 0.3)
-	Components.stroke(panel, C.NightDeep, 2, "Outline")
+	Components.stroke(panel, K.LeatherDark, 2, "Outline")
 	local icon = Icons.Make(panel, "Pass", { Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(46, 46) })
 	local price = Components.label(panel, {
 		Name = "Price",
 		Position = UDim2.fromOffset(62, 6),
 		Size = UDim2.fromOffset(100, 50),
-		FontFace = Theme.Fonts.Bold,
-		TextColor3 = C.NightDeep,
+		FontFace = F.Numbers,
+		TextColor3 = K.Ink,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, 32)
 	local queue = Components.label(panel, {
@@ -137,9 +141,10 @@ local function createBubble(post: string, position: Vector3): BubbleView
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -4, 0, 4),
 		Size = UDim2.fromOffset(38, 24),
-		BackgroundColor3 = C.Night,
+		BackgroundColor3 = K.LeatherDark,
 		BackgroundTransparency = 0,
-		FontFace = Theme.Fonts.Bold,
+		FontFace = F.BodyBold,
+		TextColor3 = K.Stitch,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, 18)
 	Components.corner(queue, 0.4)
@@ -148,15 +153,16 @@ local function createBubble(post: string, position: Vector3): BubbleView
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -6),
 		Size = UDim2.new(0.84, 0, 0, 7),
-		BackgroundColor3 = C.Frost,
+		BackgroundColor3 = K.PaperShade,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, panel) :: Frame
 	Components.corner(track, 0.5)
+	Components.stroke(track, K.LeatherDark, CarnetTheme.Strokes.Track, "Edge")
 	local fill = make("Frame", {
 		Name = "Fill",
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = C.Pine,
+		BackgroundColor3 = K.LevelFill,
 		BorderSizePixel = 0,
 	}, track) :: Frame
 	Components.corner(fill, 0.5)
@@ -167,7 +173,7 @@ local function createBubble(post: string, position: Vector3): BubbleView
 		Position = UDim2.new(0.5, 0, 0, 70),
 		Size = UDim2.fromOffset(16, 16),
 		Rotation = 45,
-		BackgroundColor3 = C.Snow,
+		BackgroundColor3 = K.Paper,
 		BorderSizePixel = 0,
 		ZIndex = 0,
 	}, content)
@@ -194,12 +200,12 @@ local function animatePatience(view: BubbleView, counter: RefonteView.CounterInf
 	view.patienceKey = key
 	if counter.patience <= 0 or counter.frontAt <= 0 then
 		view.fill.Size = UDim2.fromScale(1, 1)
-		view.fill.BackgroundColor3 = C.Pine
+		view.fill.BackgroundColor3 = K.LevelFill
 		return
 	end
 	local left = math.max(0, counter.patience - (RefonteView.ServerNow() - counter.frontAt))
 	view.fill.Size = UDim2.fromScale(left / counter.patience, 1)
-	view.fill.BackgroundColor3 = C.Gold
+	view.fill.BackgroundColor3 = K.RepFill
 	if left > 0 and not Components.reducedMotion() then
 		TweenService:Create(view.fill, TweenInfo.new(left, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(0, 1) })
 			:Play()

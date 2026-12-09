@@ -31,6 +31,12 @@
 --   StoryJournal.IsOpen(): boolean
 --   StoryJournal.Opened : Signal<()>   -- le Lead gèle la construction et ignore OpenSettings (croix bas) pendant ce temps
 --   StoryJournal.Closed : Signal<()>
+--
+-- Carnet d'Émile (ui-ux, 2026-12-09, DEC-076, STYLE_CARNET_EMILE §7.1 n° 9) : le journal devient une page du carnet :
+-- papier opaque bordé de cuir et coins de laiton, cartes de papier clair au liseré de papier (accent : or d'encre),
+-- titres manuscrits (Kalam), encres : texte Ink, aide InkSoft, en cours / chapitre / trouvailles en or d'encre, fait en
+-- vert d'encre, titres d'aide en cuir ; étapes : case pleine verte + « (fait) », case or + « (en cours) » ; onglet
+-- actif en cuir couleur fil ; boutons Carnet. Voile adouci (le jeu reste visible).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -47,14 +53,16 @@ local SummitRules = require(Shared:WaitForChild("Utilities"):WaitForChild("Summi
 local V1Rules = require(Shared:WaitForChild("Utilities"):WaitForChild("V1Rules"))
 local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("VillageRules"))
 
+local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Onboarding = require(script.Parent:WaitForChild("Onboarding"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
-local Theme = require(script.Parent:WaitForChild("Theme"))
 local VillageText = require(script.Parent:WaitForChild("VillageText"))
 
-local C = Theme.Colors
+local K = CarnetTheme.Colors
+local F = CarnetTheme.Fonts
 local J = Strings.Story.Journal
 local ATTR = ClientContract.PlayerAttributes
 local DISPLAY_ORDER = 18 -- au-dessus du HUD et de la dameuse, sous les Paramètres (20)
@@ -125,7 +133,7 @@ local function text(parent: Instance, value: string, size: number, color: Color3
 		LayoutOrder = nextOrder(),
 		Size = UDim2.new(1, -insetOf(parent), 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		FontFace = if bold then Theme.Fonts.Bold else Theme.Fonts.Medium,
+		FontFace = if bold then F.Hand else F.Body,
 		TextSize = size,
 		TextColor3 = color,
 		TextWrapped = true,
@@ -137,8 +145,8 @@ end
 
 local function card(parent: Instance, background: Color3?): Frame
 	local frame = Components.make("Frame", {
-		BackgroundColor3 = background or C.NightDeep,
-		BackgroundTransparency = if background then 0 else 0.25,
+		BackgroundColor3 = background or K.PaperLight,
+		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		LayoutOrder = nextOrder(),
 		Size = UDim2.new(1, -insetOf(parent), 0, 0),
@@ -146,6 +154,8 @@ local function card(parent: Instance, background: Color3?): Frame
 	}, parent) :: Frame
 	frame:SetAttribute(INSET_ATTR, 2 * CARD_PAD)
 	Components.make("UICorner", { CornerRadius = UDim.new(0, 12) }, frame)
+	-- Liseré de papier (un seul UIStroke par carte : accent() le recolore).
+	Components.stroke(frame, K.PaperEdge, 1.5, "Edge")
 	-- Marges haut / bas seulement ; gauche / droite : largeur des textes (insetOf) + liste centrée.
 	Components.make("UIPadding", {
 		PaddingTop = UDim.new(0, 12),
@@ -160,6 +170,15 @@ local function card(parent: Instance, background: Color3?): Frame
 	return frame
 end
 
+-- Carte mise en avant (fin de chapitre, souvenir) : son liseré passe en `color`, plus épais.
+local function accent(frame: Frame, color: Color3)
+	local edge = frame:FindFirstChild("Edge")
+	if edge and edge:IsA("UIStroke") then
+		edge.Color = color
+		edge.Thickness = 2
+	end
+end
+
 -- Étape : case dessinée (pleine = faite) + texte + mot (« fait », « en cours ») : jamais la couleur seule.
 -- Texte long : il passe à la ligne (la rangée grandit), jamais coupé.
 local function step(parent: Instance, label: string, state: "Done" | "Current" | "Todo")
@@ -172,21 +191,25 @@ local function step(parent: Instance, label: string, state: "Done" | "Current" |
 	local box = Components.make("Frame", {
 		Position = UDim2.fromOffset(4, 6),
 		Size = UDim2.fromOffset(16, 16),
-		BackgroundColor3 = if state == "Done" then C.Pine else C.NightDeep,
+		BackgroundColor3 = K.LevelFill,
 		BackgroundTransparency = if state == "Done" then 0 else 1,
 		BorderSizePixel = 0,
 	}, row) :: Frame
 	Components.make("UICorner", { CornerRadius = UDim.new(0, 4) }, box)
-	Components.stroke(box, if state == "Current" then C.Lantern elseif state == "Done" then C.Pine else C.Frost, 2)
+	Components.stroke(
+		box,
+		if state == "Current" then K.GoldInk elseif state == "Done" then K.ForestInk else K.InkSoft,
+		2
+	)
 	local suffix = if state == "Done" then ` ({J.StepDone})` elseif state == "Current" then ` ({J.StepCurrent})` else ""
 	Components.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(30, 0),
 		Size = UDim2.new(1, -30, 0, 28),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		FontFace = Theme.Fonts.Medium,
+		FontFace = F.Body,
 		TextSize = 20,
-		TextColor3 = if state == "Current" then C.Lantern elseif state == "Done" then C.Frost else C.Snow,
+		TextColor3 = if state == "Current" then K.GoldInk elseif state == "Done" then K.InkSoft else K.Ink,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
 		Text = label .. suffix,
@@ -269,16 +292,16 @@ end
 local function findLine(missionId: string, state: string): (string, Color3)
 	local find = finds()[missionId]
 	if state ~= "Done" then
-		return J.FindPending, C.Frost
+		return J.FindPending, K.InkSoft
 	end
 	if typeof(find) ~= "table" then
-		return J.FindNone, C.Frost
+		return J.FindNone, K.InkSoft
 	end
 	if find.kind == "Money" then
-		return `{Strings.Story.Find.Title} +{Format.Money(find.cents or 0)}`, C.Gold
+		return `{Strings.Story.Find.Title} +{Format.Money(find.cents or 0)}`, K.GoldInk
 	end
 	local id = Story.Souvenirs[find.souvenir or 0]
-	return `{Strings.Story.Find.Title} {if id then Strings.StorySouvenir(id) else ""}`, C.Gold
+	return `{Strings.Story.Find.Title} {if id then Strings.StorySouvenir(id) else ""}`, K.GoldInk
 end
 
 local function signsCleared(): (number, number)
@@ -312,11 +335,11 @@ local function fillSummit(frame: ScrollingFrame)
 		box,
 		Strings.Fill(T.Journal, { count = count, total = SummitRules.BlockCount }),
 		24,
-		if complete then C.Pine else C.Lantern,
+		if complete then K.ForestInk else K.GoldInk,
 		true
 	)
 	if complete then
-		text(box, T.Done, 20, C.Pine)
+		text(box, T.Done, 20, K.ForestInk)
 		return
 	end
 	local upcoming = SummitRules.Cheapest(gc)
@@ -329,10 +352,10 @@ local function fillSummit(frame: ScrollingFrame)
 				price = Format.Money(upcoming.block.price),
 			}),
 			20,
-			C.Snow
+			K.Ink
 		)
 	end
-	text(box, T.JournalHelp, 18, C.Frost)
+	text(box, T.JournalHelp, 18, K.InkSoft)
 end
 
 -- Village (DEC-062) : une carte APRÈS l'ouverture (1 000e client) : « Village : 7 / 25 », prochain achat (le moins
@@ -351,11 +374,11 @@ local function fillVillage(frame: ScrollingFrame)
 		box,
 		Strings.Fill(V.Journal, { count = count, total = total }),
 		24,
-		if complete then C.Pine else C.Lantern,
+		if complete then K.ForestInk else K.GoldInk,
 		true
 	)
 	if complete then
-		text(box, V.Done, 20, C.Pine)
+		text(box, V.Done, 20, K.ForestInk)
 		-- DEC-068 : lotissements (6 au plus, un à la fois) : « Lotissements : 2 / 6 » puis le prochain et son prix.
 		local vl = VillageText.Vl()
 		local lotsTotal = VillageText.LotsTotal()
@@ -364,7 +387,7 @@ local function fillVillage(frame: ScrollingFrame)
 			box,
 			Strings.Fill(V.LotsCount, { n = owned, total = lotsTotal }),
 			22,
-			if owned >= lotsTotal then C.Pine else C.Lantern,
+			if owned >= lotsTotal then K.ForestInk else K.GoldInk,
 			true
 		)
 		local nextLot = VillageRules.NextLot(vg, vl)
@@ -377,9 +400,9 @@ local function fillVillage(frame: ScrollingFrame)
 					{ name = VillageText.LotName(nextLot, true), price = Format.Money(lot.price) }
 				),
 				20,
-				C.Snow
+				K.Ink
 			)
-			text(box, V.JournalHelp, 18, C.Frost)
+			text(box, V.JournalHelp, 18, K.InkSoft)
 		end
 		return
 	end
@@ -392,10 +415,10 @@ local function fillVillage(frame: ScrollingFrame)
 				price = Format.Money(upcoming.spec.price),
 			}),
 			20,
-			C.Snow
+			K.Ink
 		)
 	end
-	text(box, V.JournalHelp, 18, C.Frost)
+	text(box, V.JournalHelp, 18, K.InkSoft)
 end
 
 -- Contenu V1, lot V1-2 (CONTENU_V1 §3.1 et §3.2) : carte « Objectifs de la station » : « Trace une 3e piste » (dès que le
@@ -447,11 +470,11 @@ local function fillExtraBuilding(box: Frame, v1: number, building: string, objec
 		box,
 		Strings.Fill((T.Progress :: any)[building], { count = owned, total = total }),
 		20,
-		if finished then C.Pine else C.Snow
+		if finished then K.ForestInk else K.Ink
 	)
 	local upcoming = config.Steps[owned + 1]
 	if finished or upcoming == nil then
-		text(box, (T.Finished :: any)[building], 18, C.Frost)
+		text(box, (T.Finished :: any)[building], 18, K.InkSoft)
 		return
 	end
 	text(
@@ -461,12 +484,12 @@ local function fillExtraBuilding(box: Frame, v1: number, building: string, objec
 			price = Format.Money(upcoming.Price),
 		}),
 		20,
-		C.Snow
+		K.Ink
 	)
 	if objective then
-		text(box, Strings.Fill(T.Prime, { amount = Format.Money(objective.reward) }), 18, C.Frost)
+		text(box, Strings.Fill(T.Prime, { amount = Format.Money(objective.reward) }), 18, K.InkSoft)
 	end
-	text(box, (T.Help :: any)[building], 18, C.Frost)
+	text(box, (T.Help :: any)[building], 18, K.InkSoft)
 end
 
 local function fillV1(frame: ScrollingFrame)
@@ -493,13 +516,13 @@ local function fillV1(frame: ScrollingFrame)
 		return
 	end
 	local box = card(frame)
-	text(box, T.Title, 24, C.Lantern, true)
+	text(box, T.Title, 24, K.GoldInk, true)
 	if slope then
 		local slopeDone = goal == "Done"
 		step(box, slope.text, if slopeDone then "Done" else "Current")
 		if not slopeDone then
-			text(box, Strings.Fill(T.Prime, { amount = Format.Money(slope.reward) }), 18, C.Frost)
-			text(box, T.ThirdSlopeHelp, 18, C.Frost)
+			text(box, Strings.Fill(T.Prime, { amount = Format.Money(slope.reward) }), 18, K.InkSoft)
+			text(box, T.ThirdSlopeHelp, 18, K.InkSoft)
 		end
 	end
 	local config = V1Rules.Config("School")
@@ -511,11 +534,11 @@ local function fillV1(frame: ScrollingFrame)
 			box,
 			Strings.Fill(T.SchoolProgress, { count = owned, total = total }),
 			20,
-			if schoolDone then C.Pine else C.Snow
+			if schoolDone then K.ForestInk else K.Ink
 		)
 		local upcoming = config.Steps[owned + 1]
 		if schoolDone or upcoming == nil then
-			text(box, T.SchoolDone, 18, C.Frost)
+			text(box, T.SchoolDone, 18, K.InkSoft)
 		else
 			text(
 				box,
@@ -524,10 +547,10 @@ local function fillV1(frame: ScrollingFrame)
 					price = Format.Money(upcoming.Price),
 				}),
 				20,
-				C.Snow
+				K.Ink
 			)
-			text(box, Strings.Fill(T.Prime, { amount = Format.Money(school.reward) }), 18, C.Frost)
-			text(box, T.SchoolHelp, 18, C.Frost)
+			text(box, Strings.Fill(T.Prime, { amount = Format.Money(school.reward) }), 18, K.InkSoft)
+			text(box, T.SchoolHelp, 18, K.InkSoft)
 		end
 	end
 	if typeof(v1) == "number" then
@@ -537,8 +560,8 @@ local function fillV1(frame: ScrollingFrame)
 	end
 	if best > 0 then
 		-- Meilleur niveau atteint (jamais la note du moment) : le chiffre dit tout, la couleur n'est qu'un renfort.
-		text(box, Strings.Fill(T.GuideBest, { n = best }), 20, if best >= 5 then C.Pine else C.Glacier)
-		text(box, T.GuideHelp, 18, C.Frost)
+		text(box, Strings.Fill(T.GuideBest, { n = best }), 20, if best >= 5 then K.ForestInk else K.Leather)
+		text(box, T.GuideHelp, 18, K.InkSoft)
 	end
 end
 
@@ -588,18 +611,18 @@ local function missionCard(frame: ScrollingFrame, id: string, spec: any, state: 
 	local stateWord = (J.States :: any)[state] or state
 	local prefix = if spec.secret then `{J.Secret} · ` elseif spec.optional then `{J.Side} · ` else ""
 	local title = if typeof(texts.Title) == "string" then texts.Title else J.Secret
-	text(box, `{prefix}{title}  —  {stateWord}`, 24, if state == "Done" then C.Pine else C.Lantern, true)
+	text(box, `{prefix}{title}  —  {stateWord}`, 24, if state == "Done" then K.ForestInk else K.GoldInk, true)
 	if typeof(texts.Goal) == "string" then
-		text(box, Strings.Fill(texts.Goal, Strings.StoryValues(spec.facts, spec.gainSkiers)), 20, C.Snow)
+		text(box, Strings.Fill(texts.Goal, Strings.StoryValues(spec.facts, spec.gainSkiers)), 20, K.Ink)
 	end
 	local journalText = if state == "Done"
 		then texts.After or texts.JournalAfter
 		else texts.Before or texts.JournalBefore
 	if typeof(journalText) == "string" then
-		text(box, journalText, 18, C.Frost)
+		text(box, journalText, 18, K.InkSoft)
 	end
 	if spec.secret or spec.optional then
-		text(box, J.Optional, 18, C.Frost)
+		text(box, J.Optional, 18, K.InkSoft)
 	end
 	-- Scène en cours (attente du serveur) : le dialogue reste lisible ici, avec les rumeurs ou indices déjà montrés.
 	if state == "Open" and spec.waitSeconds ~= nil then
@@ -613,16 +636,16 @@ local function missionCard(frame: ScrollingFrame, id: string, spec: any, state: 
 			table.insert(heard, value)
 		end
 		if #heard > 0 then
-			text(box, J.Heard, 18, C.Frost, true)
+			text(box, J.Heard, 18, K.InkSoft, true)
 			for _, value in heard do
 				if typeof(value) == "string" then
-					text(box, Strings.StoryText(value, player.DisplayName), 18, C.Snow)
+					text(box, Strings.StoryText(value, player.DisplayName), 18, K.Ink)
 				end
 			end
 		end
 	end
 	if spec.objectives then
-		text(box, J.Steps, 18, C.Frost, true)
+		text(box, J.Steps, 18, K.InkSoft, true)
 		for _, objective in spec.objectives do
 			step(box, objectiveText(objective), stepState(objective, state == "Done"))
 		end
@@ -632,7 +655,7 @@ local function missionCard(frame: ScrollingFrame, id: string, spec: any, state: 
 			box,
 			Strings.Fill(J.SignsProgress, { count = count, total = total }),
 			20,
-			if count >= total then C.Pine else C.Snow
+			if count >= total then K.ForestInk else K.Ink
 		)
 	end
 	local line, color = findLine(id, state)
@@ -652,21 +675,21 @@ local function fillStory(frame: ScrollingFrame)
 	local top = if typeof(chapterValue) == "number" and chapterValue >= 1
 		then math.clamp(math.floor(chapterValue), 1, Story.CurrentChapter)
 		else 1
-	text(frame, J.NeverRequired, 18, C.Frost)
+	text(frame, J.NeverRequired, 18, K.InkSoft)
 	local nextTexts = Strings.StoryChapter(top + 1)
 	if top < Story.CurrentChapter and chapterDone(states, top) and nextTexts then
 		local box = card(frame)
 		local nextTitle = if typeof(nextTexts.Title) == "string" then nextTexts.Title else ""
-		text(box, Strings.Fill(J.ChapterLocked, { title = nextTitle }), 24, C.Frost, true)
+		text(box, Strings.Fill(J.ChapterLocked, { title = nextTitle }), 24, K.InkSoft, true)
 		local spec = Story.Chapters[top + 1]
 		if typeof(nextTexts.Unlock) == "string" then
-			text(box, Strings.Fill(nextTexts.Unlock, Strings.StoryValues(spec and spec.opensWhen)), 20, C.Snow)
+			text(box, Strings.Fill(nextTexts.Unlock, Strings.StoryValues(spec and spec.opensWhen)), 20, K.Ink)
 		end
 	end
 	for chapter = top, 1, -1 do
 		local chapterTexts = Strings.StoryChapter(chapter) or {}
 		if typeof(chapterTexts.Title) == "string" then
-			text(frame, chapterTexts.Title, 28, C.Gold, true)
+			text(frame, chapterTexts.Title, 28, K.GoldInk, true)
 		end
 		local shownLocked = false
 		for _, id in Story.Order do
@@ -678,20 +701,20 @@ local function fillStory(frame: ScrollingFrame)
 				elseif isMain(spec) and not shownLocked then
 					shownLocked = true
 					local box = card(frame)
-					text(box, J.States.Locked, 22, C.Frost, true)
-					text(box, J.NextMission, 18, C.Frost)
+					text(box, J.States.Locked, 22, K.InkSoft, true)
+					text(box, J.NextMission, 18, K.InkSoft)
 				end
 			end
 		end
 		if chapterDone(states, chapter) and typeof(chapterTexts.End) == "string" then
 			local box = card(frame)
-			Components.stroke(box, C.Gold, 2)
-			text(box, chapterTexts.End, 22, C.Gold, true)
+			accent(box, K.GoldInk)
+			text(box, chapterTexts.End, 22, K.GoldInk, true)
 		end
 	end
 	local help = card(frame)
-	text(help, J.HelpTitle, 20, C.Glacier, true)
-	text(help, Strings.Story.Find.Help, 18, C.Snow)
+	text(help, J.HelpTitle, 20, K.Leather, true)
+	text(help, Strings.Story.Find.Help, 18, K.Ink)
 	if Onboarding.IsReady() then
 		local O = Strings.Onboarding
 		local key = (O.JournalKey :: any)[device()] or ""
@@ -700,42 +723,39 @@ local function fillStory(frame: ScrollingFrame)
 			LayoutOrder = nextOrder(),
 			Size = UDim2.fromOffset(420, 44),
 			AutoButtonColor = true,
-			BackgroundColor3 = C.Night,
 			BorderSizePixel = 0,
-			FontFace = Theme.Fonts.Bold,
 			TextSize = 20,
-			TextColor3 = C.Snow,
 			Text = if key ~= "" then `{O.JournalLine}  ·  {key}` else O.JournalLine,
 		}, help) :: TextButton
 		Components.corner(button, 0.3)
-		Components.stroke(button, C.Lantern, 2)
+		CarnetKit.DressButton(button)
 		button.Activated:Connect(replayOnboarding)
 	end
 end
 
 local function fillSouvenirs(frame: ScrollingFrame)
-	text(frame, J.SouvenirsTitle, 28, C.Gold, true)
-	text(frame, J.SouvenirsIntro, 18, C.Frost)
+	text(frame, J.SouvenirsTitle, 28, K.GoldInk, true)
+	text(frame, J.SouvenirsIntro, 18, K.InkSoft)
 	local count = souvenirCount()
 	if count == 0 then
 		local box = card(frame)
-		text(box, J.SouvenirsEmpty, 20, C.Snow)
+		text(box, J.SouvenirsEmpty, 20, K.Ink)
 	else
 		for rank = 1, count do
 			local id = Story.Souvenirs[rank]
 			if id then
 				local box = card(frame)
-				Components.stroke(box, C.Gold, 2)
-				text(box, Strings.StorySouvenir(id), 22, C.Snow, true)
+				accent(box, K.Brass)
+				text(box, Strings.StorySouvenir(id), 22, K.Ink, true)
 			end
 		end
 	end
 	if count < #Story.Souvenirs then
-		text(frame, J.SouvenirsMore, 18, C.Frost)
+		text(frame, J.SouvenirsMore, 18, K.InkSoft)
 	end
 	-- Trouvailles d'argent (montants du serveur) : la règle et ce qui a été trouvé.
 	local box = card(frame)
-	text(box, J.FindsTitle, 20, C.Glacier, true)
+	text(box, J.FindsTitle, 20, K.Leather, true)
 	local any = false
 	for _, id in Story.Order do
 		local find = finds()[id]
@@ -743,25 +763,26 @@ local function fillSouvenirs(frame: ScrollingFrame)
 			any = true
 			local texts = Strings.StoryMission(id) or {}
 			local title = if typeof(texts.Title) == "string" then texts.Title else id
-			text(box, `+{Format.Money(find.cents or 0)} · {title}`, 20, C.Gold)
+			text(box, `+{Format.Money(find.cents or 0)} · {title}`, 20, K.GoldInk)
 		end
 	end
 	if not any and count == 0 then
-		text(box, J.FindPending, 18, C.Frost)
+		text(box, J.FindPending, 18, K.InkSoft)
 	end
-	text(box, Strings.Story.Find.Help, 18, C.Snow)
+	text(box, Strings.Story.Find.Help, 18, K.Ink)
 end
 
 local function fillLetter(frame: ScrollingFrame)
 	local letter = Strings.Story.Letter
 	local paper = card(frame, PAPER)
+	accent(paper, K.Leather) -- la lettre d'Émile : feuille bordée de cuir sur la page
 	for _, line in { letter.Greeting, letter.Body1, letter.Body2 } do
 		text(paper, line, 22, INK)
 	end
 	-- Signature alignée à droite DANS la marge de la feuille (largeur = feuille moins ses marges, voir text()).
 	local signature = text(paper, letter.Signature, 22, INK, true)
 	signature.TextXAlignment = Enum.TextXAlignment.Right
-	text(frame, J.PrologueSummary, 18, C.Frost)
+	text(frame, J.PrologueSummary, 18, K.InkSoft)
 end
 
 local function refreshHints()
@@ -781,8 +802,9 @@ local function refreshTabs()
 		local button = tabButtons[id]
 		if button then
 			local active = index == currentTab
-			button.BackgroundColor3 = if active then C.NightDeep else C.Night
-			button.TextColor3 = if active then C.Snow else C.Frost
+			-- Onglet actif : cuir, texte couleur fil (9,4:1) ; inactif : papier ombré, encre douce.
+			button.BackgroundColor3 = if active then K.Leather else K.PaperShade
+			button.TextColor3 = if active then K.Stitch else K.InkSoft
 			local stroke = button:FindFirstChild("Selection")
 			if stroke and stroke:IsA("UIStroke") then
 				stroke.Enabled = active
@@ -881,8 +903,8 @@ local function build(playerGui: Instance, current: Deps)
 	-- Voile léger : le jeu reste visible derrière (rien n'est en pause).
 	Components.make("Frame", {
 		Name = "Veil",
-		BackgroundColor3 = C.NightDeep,
-		BackgroundTransparency = 0.5,
+		BackgroundColor3 = K.LeatherDark,
+		BackgroundTransparency = 0.65,
 		BorderSizePixel = 0,
 		Position = UDim2.fromScale(-0.5, -0.5),
 		Size = UDim2.fromScale(2, 2),
@@ -892,11 +914,11 @@ local function build(playerGui: Instance, current: Deps)
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(PANEL_W, PANEL_H),
-		BackgroundColor3 = C.Night,
-		BackgroundTransparency = Components.panelTransparency(),
 		BorderSizePixel = 0,
 	}, root) :: Frame
 	Components.make("UICorner", { CornerRadius = UDim.new(0, 16) }, box)
+	CarnetKit.DressPanel(box, K.LeatherDark, 4) -- page du carnet bordée de cuir
+	CarnetKit.BrassCorners(box)
 	box:SetAttribute(Components.BlocksPointer, true)
 	panel = box
 	-- Le panneau ne dépasse jamais l'écran (taille Télévision ou Mobile : 940 x 600 peut être plus grand que la place).
@@ -921,9 +943,9 @@ local function build(playerGui: Instance, current: Deps)
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(24, 14),
 		Size = UDim2.new(0.4, 0, 0, 40),
-		FontFace = Theme.Fonts.Bold,
+		FontFace = F.Hand,
 		TextSize = 32,
-		TextColor3 = C.Snow,
+		TextColor3 = K.Ink,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = J.Title,
 	}, box)
@@ -959,9 +981,9 @@ local function build(playerGui: Instance, current: Deps)
 			Size = UDim2.fromScale(1, 1),
 			Image = image,
 			Text = if image then nil else fallback,
-			FontFace = if image then nil else Theme.Fonts.Bold,
+			FontFace = if image then nil else F.BodyBold,
 			TextSize = if image then nil else 20,
-			TextColor3 = if image then nil else C.Frost,
+			TextColor3 = if image then nil else K.InkSoft,
 		}, holder)
 		return holder
 	end
@@ -973,15 +995,15 @@ local function build(playerGui: Instance, current: Deps)
 			Text = tabNames[id],
 			AutoButtonColor = true,
 			Selectable = false,
-			FontFace = Theme.Fonts.Bold,
+			FontFace = F.Hand,
 			TextSize = 22,
-			TextColor3 = C.Frost,
-			BackgroundColor3 = C.Night,
-			BackgroundTransparency = 0.1,
+			TextColor3 = K.InkSoft,
+			BackgroundColor3 = K.PaperShade,
+			BackgroundTransparency = 0,
 			Size = UDim2.fromOffset(140, 40),
 		}, tabsBar) :: TextButton
 		Components.make("UICorner", { CornerRadius = UDim.new(0, 10) }, button)
-		local stroke = Components.stroke(button, C.Lantern, 2, "Selection")
+		local stroke = Components.stroke(button, K.Brass, 2, "Selection")
 		stroke.Enabled = false
 		button.Activated:Connect(function()
 			switchTab(index)
@@ -1002,7 +1024,7 @@ local function build(playerGui: Instance, current: Deps)
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar, -- la barre ne recouvre jamais le texte
 		ScrollBarThickness = 6,
-		ScrollBarImageColor3 = C.Frost,
+		ScrollBarImageColor3 = K.Leather,
 		ElasticBehavior = Enum.ElasticBehavior.Never,
 		Selectable = false,
 	}, box) :: ScrollingFrame
@@ -1022,9 +1044,9 @@ local function build(playerGui: Instance, current: Deps)
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 24, 1, -14),
 		Size = UDim2.new(1, -220, 0, 44),
-		FontFace = Theme.Fonts.Medium,
+		FontFace = F.Body,
 		TextSize = 18,
-		TextColor3 = C.Frost,
+		TextColor3 = K.InkSoft,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true, -- 2 lignes au plus ; coupure en dernier recours seulement
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -1038,14 +1060,10 @@ local function build(playerGui: Instance, current: Deps)
 		Text = J.Close,
 		AutoButtonColor = true,
 		Selectable = false,
-		FontFace = Theme.Fonts.Bold,
 		TextSize = 22,
-		TextColor3 = C.Snow,
-		BackgroundColor3 = C.NightDeep,
-		BackgroundTransparency = 0.1,
 	}, box) :: TextButton
 	Components.make("UICorner", { CornerRadius = UDim.new(0, 10) }, close)
-	Components.stroke(close, C.Lantern, 2)
+	CarnetKit.DressButton(close)
 	close.Activated:Connect(function()
 		StoryJournal.Close()
 	end)

@@ -51,6 +51,11 @@
 -- dans la ligne d'état ; icône des chalets d'hôtes ; listée par l'onglet « Guide » comme toute plaque répliquée.
 -- Niveaux des commerces (DEC-087) : « Village_N<n> » = nom court (« Café : terrasse »), prix, « 30 sur 100 · 2,50 € »
 -- (UI/VillageLevelText) ; grise : « 15 000 clients » ; icône du commerce ; refus « Locked » : le N-ième client à atteindre.
+-- Carnet d'Émile (ui-ux, 2026-12-09, DEC-076, STYLE_CARNET_EMILE §7.1 n° 3) : panneau de prix en papier opaque, contour
+-- d'état (vert sapin = prête, or foncé = maintien, laiton = trop chère, gris verrou = verrouillée : toujours avec le
+-- mot de la ligne d'état et le cadenas), prix à l'encre (prête : sur vert clair), barre sur rail de papier ; flèche de
+-- bord en médaillon de cuir cerclé de laiton à cœur de papier, flèche or foncé ; chevron or cerclé de cuir. Les pas au
+-- sol ne changent pas.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -70,6 +75,7 @@ local PadRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PadRules
 local SummitRules = require(Shared:WaitForChild("Utilities"):WaitForChild("SummitRules"))
 
 local BeautyTierRules = require(script.Parent:WaitForChild("BeautyTierRules"))
+local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -80,7 +86,7 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 local VillageLevelText = require(script.Parent:WaitForChild("VillageLevelText"))
 local VillageText = require(script.Parent:WaitForChild("VillageText"))
 
-local C = Theme.Colors
+local K = CarnetTheme.Colors
 local S = Strings.Refonte
 local ATTR = ClientContract.PlayerAttributes
 local PADATTR = ClientContract.PadAttributes
@@ -282,21 +288,23 @@ local function createView(info: RefonteView.PadInfo): PadView
 	local panel = make("Frame", {
 		Name = "Panel",
 		Size = UDim2.fromOffset(CARD_SIZE.X, CARD_SIZE.Y), -- pixels de référence ; UIScale WorldScale
-		BackgroundColor3 = C.Night,
-		BackgroundTransparency = Components.panelTransparency(),
+		BackgroundColor3 = K.Paper, -- papier opaque (Carnet) : lisible sur la neige comme sur la roche
+		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 	}, card) :: Frame
 	Components.corner(panel, 0.16)
-	local stroke = Components.stroke(panel, C.Pine, 3, "State")
+	make("UIGradient", { Color = ColorSequence.new(K.PaperLight, K.PaperShade), Rotation = 90 }, panel)
+	local stroke = Components.stroke(panel, K.LevelFill, 3, "State")
 	Components.scaleBillboard(card, panel, CARD_SIZE, cardScale)
 	local iconBox = make("Frame", {
 		Name = "IconBox",
 		Position = UDim2.fromOffset(8, 8),
 		Size = UDim2.fromOffset(64, 64),
-		BackgroundColor3 = C.NightDeep,
+		BackgroundColor3 = K.PaperLight,
 		BorderSizePixel = 0,
 	}, panel) :: Frame
 	Components.corner(iconBox, 0.2)
+	Components.stroke(iconBox, K.Leather, 1.5, "Edge")
 	local icon = Icons.Make(iconBox, iconFor(info), {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
@@ -306,8 +314,9 @@ local function createView(info: RefonteView.PadInfo): PadView
 		Name = "Price",
 		Position = UDim2.fromOffset(80, 6),
 		Size = UDim2.fromOffset(150, 42),
-		FontFace = Theme.Fonts.Bold,
-		BackgroundColor3 = C.Pine,
+		FontFace = CarnetTheme.Fonts.Numbers,
+		TextColor3 = K.Ink,
+		BackgroundColor3 = K.LevelFillLight, -- prête : prix à l'encre sur vert clair (6:1)
 		BackgroundTransparency = 1,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, 36)
@@ -316,15 +325,16 @@ local function createView(info: RefonteView.PadInfo): PadView
 		Name = "Name",
 		Position = UDim2.fromOffset(80, 50),
 		Size = UDim2.fromOffset(150, 20),
-		TextColor3 = C.Snow,
+		FontFace = CarnetTheme.Fonts.Hand,
+		TextColor3 = K.Ink,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, 18)
 	local status = Components.label(panel, {
 		Name = "Status",
 		Position = UDim2.fromOffset(80, 70),
 		Size = UDim2.fromOffset(150, 20),
-		FontFace = Theme.Fonts.Bold,
-		TextColor3 = C.Gold,
+		FontFace = CarnetTheme.Fonts.BodyBold,
+		TextColor3 = K.GoldInk,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, 18)
 	local track = make("Frame", {
@@ -332,14 +342,15 @@ local function createView(info: RefonteView.PadInfo): PadView
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 8, 1, -4),
 		Size = UDim2.new(0, 64, 0, 6),
-		BackgroundColor3 = C.NightDeep,
+		BackgroundColor3 = K.PaperShade,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, panel) :: Frame
+	Components.stroke(track, K.LeatherDark, CarnetTheme.Strokes.Track, "Edge")
 	local fill = make("Frame", {
 		Name = "Bar",
 		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = C.Gold,
+		BackgroundColor3 = K.RepFill,
 		BorderSizePixel = 0,
 	}, track) :: Frame
 	name.Text = Strings.PadName(info.id)
@@ -528,17 +539,20 @@ local function renderView(view: PadView, cents: number, income: number, holding:
 	view.price.Text = priceText
 	view.status.Text = status
 	view.price.BackgroundTransparency = if state == "Ready" or state == "Holding" then 0 else 1
-	view.price.TextColor3 = if state == "Locked" or state == "TooExpensive" then C.Frost else C.Snow
-	view.name.TextColor3 = if state == "Locked" then C.Frost else C.Snow
+	view.price.TextColor3 = if state == "Locked"
+		then K.LockedInk
+		elseif state == "TooExpensive" then K.InkSoft
+		else K.Ink
+	view.name.TextColor3 = if state == "Locked" then K.LockedInk else K.Ink
 	view.stroke.Color = if state == "Ready"
-		then C.Pine
-		elseif state == "Holding" then C.Lantern
-		elseif state == "TooExpensive" then C.Gold
-		else C.Locked
+		then K.LevelFill
+		elseif state == "Holding" then K.GoldDeep
+		elseif state == "TooExpensive" then K.Brass
+		else K.LockedInk
 	view.status.TextColor3 = if state == "Ready" and not rearm
-		then C.Pine
-		elseif state == "Locked" then C.Frost
-		else C.Gold
+		then K.ForestInk
+		elseif state == "Locked" then K.LockedInk
+		else K.GoldInk
 	if state == "Locked" then
 		Icons.Set(view.icon, "Lock")
 	else
@@ -549,7 +563,10 @@ local function renderView(view: PadView, cents: number, income: number, holding:
 		elseif info.price > 0 then math.clamp(cents / info.price, 0, 1)
 		else 1
 	view.fill.Size = UDim2.fromScale(share, 1)
-	view.fill.BackgroundColor3 = if state == "Holding" then C.Lantern elseif state == "Ready" then C.Pine else C.Gold
+	view.fill.BackgroundColor3 = if state == "Holding"
+		then K.GoldDeep
+		elseif state == "Ready" then K.LevelFill
+		else K.RepFill
 	return state
 end
 
@@ -718,10 +735,10 @@ local function ensureChevron(): BillboardGui
 		Size = UDim2.fromScale(1, 1),
 		FontFace = Theme.Fonts.Bold,
 		Text = "⌄",
-		TextColor3 = C.Glow,
+		TextColor3 = K.Gold,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, 60)
-	Components.stroke(label, C.NightDeep, 2, "Outline").ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	Components.stroke(label, K.LeatherDark, 2.5, "Outline").ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 	if not Components.reducedMotion() then
 		TweenService:Create(gui, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
 			StudsOffsetWorldSpace = Vector3.new(0, 5, 0),
@@ -747,13 +764,22 @@ local function ensureEdge(): (Frame, Frame)
 		Name = "Edge",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Size = UDim2.fromOffset(84, 84),
-		BackgroundColor3 = C.Night,
-		BackgroundTransparency = 0.15,
+		BackgroundColor3 = K.Leather, -- médaillon de cuir cerclé de laiton, cœur de papier (Carnet)
+		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		Visible = false,
 	}, gui) :: Frame
 	Components.corner(holder, 0.5)
-	Components.stroke(holder, C.Glow, 3, "Glow")
+	Components.stroke(holder, K.Brass, 3, "Glow")
+	local core = make("Frame", {
+		Name = "Paper",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.76, 0.76),
+		BackgroundColor3 = K.Paper,
+		BorderSizePixel = 0,
+	}, holder) :: Frame
+	Components.corner(core, 0.5)
 	local arrowHolder = make("Frame", {
 		Name = "ArrowHolder",
 		BackgroundTransparency = 1,
@@ -766,11 +792,12 @@ local function ensureEdge(): (Frame, Frame)
 		Position = UDim2.fromScale(1.02, 0.5),
 		Size = UDim2.fromScale(0.3, 0.3),
 	})
-	Components.setArrow(arrow, "Flat", C.Glow)
+	Components.setArrow(arrow, "Flat", K.GoldDeep)
 	local icon = Icons.Make(holder, "Star", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromScale(0.6, 0.6),
+		ZIndex = 2, -- au-dessus du cœur de papier
 	})
 	edgeGui = gui
 	edgeArrow = holder

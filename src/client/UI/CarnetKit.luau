@@ -575,6 +575,26 @@ function CarnetKit.Cartouche(object: GuiObject, edge: Color3?, face: Color3?)
 	Components.stroke(object, edge or K.Leather, 2, "Edge")
 end
 
+-- Panneau existant (Components.panel Nuit, plaque bois RefonteKit.Wood, pastille « Glow ») habillé en papier bordé de
+-- cuir : un seul UIStroke par objet (celui qui existe est recoloré, sinon un « Edge » est créé), dégradé de papier,
+-- opaque (le papier translucide sur la neige ne se lit pas). `edge` : Cuir par défaut ; Laiton pour ce qui invite à agir.
+function CarnetKit.DressPanel(frame: GuiObject, edge: Color3?, thickness: number?)
+	frame.BackgroundColor3 = K.Paper
+	frame.BackgroundTransparency = 0
+	frame.BorderSizePixel = 0
+	local stroke = frame:FindFirstChildOfClass("UIStroke")
+	if stroke == nil then
+		stroke = Components.stroke(frame, edge or K.Leather, thickness or 2, "Edge")
+	end
+	local line = stroke :: UIStroke
+	line.Color = edge or K.Leather
+	line.Thickness = thickness or 2
+	line.Transparency = 0
+	if frame:FindFirstChild("PaperShade") == nil then
+		gradient(frame, K.PaperLight, K.PaperShade).Name = "PaperShade"
+	end
+end
+
 -- Barre de progression sur le papier : rail papier ombré cerclé de cuir, remplissage `fill` (le cadre « Fill » existant).
 function CarnetKit.DressTrack(track: Frame, fill: Frame?, color: Color3?)
 	track.BackgroundColor3 = K.PaperShade

@@ -48,6 +48,11 @@
 --   Guide de Ma station en attendant la carte), Améliorations (Ma station), Quêtes (journal). Mêmes touches qu'avant.
 --   La planche du Réveil, le prochain achat, l'objectif et le message descendent sous la bande du haut. Règles pures :
 --   UI/CarnetRules ; briques : UI/CarnetKit ; jetons : UI/CarnetTheme. Boosts, invite et message : lot 2.
+-- - Carnet d'Émile, lot 2 (ui-ux, 2026-12-09, STYLE_CARNET_EMILE §7.1 n° 2) : planche du Réveil, prochain achat, ligne
+--   d'objectif long, ligne du Guide des Neiges et invite « [Carré] Acheter · 20 € » en papier bordé de cuir
+--   (CarnetKit.DressPanel ; prochain achat et invite : bord de laiton, ils invitent à agir), titres manuscrits à
+--   l'encre, barres sur rail de papier (CarnetKit.DressTrack), prêt = encre verte, pas prêt = encre douce (le prix et le
+--   verbe sont toujours écrits : jamais la couleur seule), pastille de touche en cuir, remplissage de l'appui long en or.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -984,7 +989,7 @@ local function build(playerGui: Instance)
 		BackgroundTransparency = 0.25,
 		Visible = false,
 	})
-	Components.stroke(guide, C.Glacier, 2, "Glacier")
+	CarnetKit.DressPanel(guide)
 	Icons.Make(guide, "Flake", {
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 10, 0.5, 0),
@@ -994,8 +999,8 @@ local function build(playerGui: Instance)
 		Name = "Text",
 		Position = UDim2.fromOffset(56, 4),
 		Size = UDim2.new(1, -66, 1, -8),
-		FontFace = Theme.Fonts.Bold,
-		TextColor3 = C.Frost,
+		FontFace = CarnetTheme.Fonts.BodyBold,
+		TextColor3 = K.Ink,
 		Text = Strings.SnowGuide.Visit,
 	}, 20)
 	guideChip = guide
@@ -1113,7 +1118,7 @@ local function build(playerGui: Instance)
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.fromScale(1, (index - 1) * 0.4 + 0.1),
 				Size = UDim2.new(width, 0, 0, 3),
-				BackgroundColor3 = C.Pine,
+				BackgroundColor3 = K.LevelFillLight,
 				BackgroundTransparency = 0.15,
 				BorderSizePixel = 0,
 				ZIndex = 2,
@@ -1187,12 +1192,14 @@ local function build(playerGui: Instance)
 		Visible = false,
 	})
 	RefonteKit.Wood(board)
+	CarnetKit.DressPanel(board, K.LeatherDark, CarnetTheme.Strokes.LeatherEdge)
 	Icons.Make(board, "Lantern", { Position = UDim2.fromOffset(12, 10), Size = UDim2.fromOffset(36, 36) })
 	boardTitle = Components.label(board, {
 		Name = "Title",
 		Position = UDim2.fromOffset(54, 10),
 		Size = UDim2.fromOffset(220, 36),
-		FontFace = Theme.Fonts.Bold,
+		FontFace = CarnetTheme.Fonts.Hand,
+		TextColor3 = K.Ink,
 		Text = S.Hud.Awakening,
 	}, 24)
 	boardTrack = make("Frame", {
@@ -1211,25 +1218,27 @@ local function build(playerGui: Instance)
 		BorderSizePixel = 0,
 	}, boardTrack) :: Frame
 	Components.corner(boardFill, 0.5)
+	CarnetKit.DressTrack(boardTrack, boardFill, K.RepFill)
 	boardCount = Components.label(board, {
 		Name = "Count",
 		Position = UDim2.fromOffset(462, 10),
 		Size = UDim2.fromOffset(80, 36),
-		FontFace = Theme.Fonts.Bold,
+		FontFace = CarnetTheme.Fonts.Numbers,
+		TextColor3 = K.Ink,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, 24)
 	boardGoal = Icons.Make(board, "Notebook", { Position = UDim2.fromOffset(548, 8), Size = UDim2.fromOffset(40, 40) })
-	-- Cadenas DANS le cadre du carnet, sur un rond Nuit cerclé (constat 13) : il dit « le carnet est le but ».
+	-- Cadenas DANS le cadre du carnet, sur un rond de cuir cerclé de laiton (constat 13) : « le carnet est le but ».
 	local lock = Icons.Make(boardGoal, "Lock", {
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.fromScale(0.95, 0.95),
 		Size = UDim2.fromScale(0.5, 0.5),
-		BackgroundColor3 = C.NightDeep,
+		BackgroundColor3 = K.LeatherDark,
 		BackgroundTransparency = 0,
 		ZIndex = 2,
 	})
 	Components.corner(lock, 0.5)
-	Components.stroke(lock, C.Night, 2, "Outline")
+	Components.stroke(lock, K.Brass, 2, "Outline")
 
 	nextChip = Components.panel(parent, {
 		Name = "Next",
@@ -1239,12 +1248,14 @@ local function build(playerGui: Instance)
 		Visible = false,
 	})
 	Components.stroke(nextChip, C.Glow, 2, "Glow")
+	CarnetKit.DressPanel(nextChip, K.Brass, 2) -- laiton : il invite à agir
 	nextIcon = Icons.Make(nextChip, "Star", { Position = UDim2.fromOffset(10, 5), Size = UDim2.fromOffset(30, 30) })
 	nextText = Components.label(nextChip, {
 		Name = "Text",
 		Position = UDim2.fromOffset(48, 4),
 		Size = UDim2.new(1, -58, 1, -8),
-		FontFace = Theme.Fonts.Bold,
+		FontFace = CarnetTheme.Fonts.BodyBold,
+		TextColor3 = K.Ink,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, 22)
 
@@ -1257,19 +1268,21 @@ local function build(playerGui: Instance)
 		Visible = false,
 	})
 	RefonteKit.Wood(goalChip)
+	CarnetKit.DressPanel(goalChip, K.LeatherDark, CarnetTheme.Strokes.LeatherEdge)
 	goalIcon = Icons.Make(goalChip, "Chalet", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(44, 44) })
 	goalTitle = Components.label(goalChip, {
 		Name = "Title",
 		Position = UDim2.fromOffset(64, 4),
 		Size = UDim2.new(1, -76, 0, 28),
-		FontFace = Theme.Fonts.Bold,
-		TextColor3 = C.Gold,
+		FontFace = CarnetTheme.Fonts.Hand,
+		TextColor3 = K.GoldInk,
 	}, 24)
 	goalDetail = Components.label(goalChip, {
 		Name = "Detail",
 		Position = UDim2.fromOffset(64, 31),
 		Size = UDim2.new(1, -76, 0, 22),
-		FontFace = Theme.Fonts.Bold,
+		FontFace = CarnetTheme.Fonts.BodyBold,
+		TextColor3 = K.Ink,
 	}, 20)
 	local goalTrack = make("Frame", {
 		Name = "Track",
@@ -1287,6 +1300,7 @@ local function build(playerGui: Instance)
 		BorderSizePixel = 0,
 	}, goalTrack) :: Frame
 	Components.corner(goalFill, 0.5)
+	CarnetKit.DressTrack(goalTrack, goalFill, K.RepFill)
 
 	-- Message (sous le prochain achat) : carte à largeur et hauteur automatiques (MessageCard), 4 lignes au plus.
 	toast = MessageCard.new(parent, {
@@ -1313,22 +1327,28 @@ local function build(playerGui: Instance)
 	}, parent) :: TextButton
 	Components.corner(promptButton, 0.3)
 	Components.stroke(promptButton, C.Lantern, 3, "Lantern")
+	-- Carnet (lot 2) : papier, bord de laiton épais (l'invite appelle une touche), plus de fond Nuit.
+	promptButton.AutoButtonColor = false
+	CarnetKit.DressPanel(promptButton, K.Brass, 3)
 	promptButton:SetAttribute(Components.BlocksPointer, true)
 	promptKey = RefonteKit.KeyBadge(promptButton, Enum.KeyCode.ButtonX, "E", {
 		Position = UDim2.fromOffset(12, 10),
 		Size = UDim2.fromOffset(48, 48),
 	})
+	CarnetKit.DressKeyBadge(promptKey)
 	promptVerb = Components.label(promptButton, {
 		Name = "Verb",
 		Position = UDim2.fromOffset(70, 8),
 		Size = UDim2.fromOffset(180, 52),
-		FontFace = Theme.Fonts.Bold,
+		FontFace = CarnetTheme.Fonts.Hand,
+		TextColor3 = K.Ink,
 	}, 32)
 	promptPrice = Components.label(promptButton, {
 		Name = "Price",
 		Position = UDim2.fromOffset(250, 8),
 		Size = UDim2.fromOffset(140, 52),
-		FontFace = Theme.Fonts.Bold,
+		FontFace = CarnetTheme.Fonts.Numbers,
+		TextColor3 = K.Ink,
 		TextXAlignment = Enum.TextXAlignment.Right,
 	}, 30)
 	local holdTrack = make("Frame", {
@@ -1342,7 +1362,7 @@ local function build(playerGui: Instance)
 	promptHold = make("Frame", {
 		Name = "Fill",
 		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = C.Lantern,
+		BackgroundColor3 = K.GoldDeep,
 		BorderSizePixel = 0,
 	}, holdTrack) :: Frame
 	promptButton.Activated:Connect(function()
@@ -1485,8 +1505,8 @@ function RefonteHud.SetPrompt(prompt: Prompt?)
 	local wide = promptPrice.Text == ""
 	promptVerb.Size = UDim2.fromOffset(if wide then PROMPT_VERB_WIDE else PROMPT_VERB_W, 52)
 	promptPrice.Visible = not wide
-	promptPrice.TextColor3 = if prompt.ready then C.Pine else C.Frost
-	promptVerb.TextColor3 = if prompt.ready then C.Snow else C.Frost
+	promptPrice.TextColor3 = if prompt.ready then K.ForestInk else K.InkSoft
+	promptVerb.TextColor3 = if prompt.ready then K.Ink else K.InkSoft
 	promptHold.Size = UDim2.fromScale(math.clamp(prompt.hold or 0, 0, 1), 1)
 	promptKey.set(device())
 end
@@ -1542,7 +1562,7 @@ function RefonteHud.SetNext(info: NextInfo?)
 		local price = if cents <= 0 then S.Prompt.Free else RefonteView.MoneyShort(cents)
 		nextText.Text = `{info.name} · {price}`
 	end
-	nextText.TextColor3 = if info.ready then C.Pine else C.Snow
+	nextText.TextColor3 = if info.ready then K.ForestInk else K.Ink
 	nextChip.Visible = visible
 end
 
@@ -1560,8 +1580,8 @@ local function applyGoal()
 		Icons.Set(goalIcon, info.icon)
 		goalTitle.Text = info.title
 		goalDetail.Text = info.detail
-		goalDetail.TextColor3 = if info.ready then C.Pine else C.Snow
-		goalFill.BackgroundColor3 = if info.ready then C.Pine else C.Gold
+		goalDetail.TextColor3 = if info.ready then K.ForestInk else K.Ink
+		goalFill.BackgroundColor3 = if info.ready then K.LevelFill else K.RepFill
 		goalFill.Size = UDim2.fromScale(math.clamp(info.share, 0, 1), 1)
 	end
 	goalChip.Visible = info ~= nil and visible and not board.Visible
