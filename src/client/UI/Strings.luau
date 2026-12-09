@@ -839,6 +839,15 @@ Strings.Cinematic = deepFreeze({
 		CompleteMarcel = "Marcel : Tout le village est réveillé… comme au temps d'Émile !",
 		CompleteTitle = "Le village renaît !",
 	},
+	-- « L'héritage d'Émile » v2 (DEC-109) : les 4 sous-titres approuvés par le créateur le 2026-12-09, mot pour mot,
+	-- aucune 5e ligne. Lus par client/Cinematic/HeritagePlayer (repli : Config/HeritageCinematic.Subtitles). Écrit par
+	-- le Lead (exception accordée par le Studio Director) : À RELIRE par ui-ux.
+	Heritage = {
+		Sub1 = "Il y a 30 ans, Émile faisait vivre cette station.",
+		Sub2 = "Puis, hiver après hiver, les skieurs ne sont plus venus.",
+		Sub3 = "Un soir, il a tout arrêté.",
+		Sub4 = "Aujourd'hui, c'est à toi de la faire revivre.",
+	},
 })
 
 -- Textes anglais des cinématiques v2 (mêmes clés que Strings.Cinematic.Opening / Notebook). Choisis par
@@ -872,6 +881,12 @@ Strings.CinematicEnglish = deepFreeze({
 		OpenTitle = "The village is waking up!",
 		CompleteMarcel = "Marcel: The whole village is awake… just like in Émile's day!",
 		CompleteTitle = "The village is alive again!",
+	},
+	Heritage = {
+		Sub1 = "Thirty years ago, Émile kept this resort alive.",
+		Sub2 = "Then, winter after winter, the skiers stopped coming.",
+		Sub3 = "One evening, he shut it all down.",
+		Sub4 = "Today, it's your turn to bring it back to life.",
 	},
 })
 

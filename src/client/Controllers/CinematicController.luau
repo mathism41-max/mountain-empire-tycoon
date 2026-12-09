@@ -1129,7 +1129,7 @@ function CinematicController.PlayHeritage(options: HeritageOptions?): boolean
 			warn("[Heritage] non jouée : monde pas prêt ou autre cinématique en cours après 10 s")
 			return
 		end
-		local parsed = HeritageRules.ParseOptions(raw, HeritageConfig.Aspects)
+		local parsed = HeritageRules.ParseOptions(raw, HeritageConfig.Aspects, #HeritageConfig.Shots)
 		parsed.short = parsed.short or (setting == 1 and not debug and not replay)
 		local playback: HeritagePlayback = {
 			info = { id = "Heritage", short = parsed.short, reduced = ctx.reduced, first = false, skipped = false },

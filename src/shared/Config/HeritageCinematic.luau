@@ -1,18 +1,21 @@
 --!strict
--- HeritageCinematic (Config) : réglages de la cinématique « L'héritage d'Émile » (DEC-109, 45,5 s, 8 plans, 17 plans ShotRules) jouée à la grande réparation du téléski (DEC-108) : deux pistes de musique et leur horloge, noirs, fondus flous, étalonnages G1 à G5 avec fondus enchaînés, mise au point par plan, cadrage selon le format, particules à 3 niveaux, gestes animés R15 et leur calendrier, options de débogage. Propriétaire : lead-luau-developer.
+-- HeritageCinematic (Config) : réglages de la cinématique « L'héritage d'Émile » v2 (DEC-109, 44 s, 6 plans FIXES) jouée à la grande réparation du téléski (DEC-108) : deux pistes de musique et leur horloge, transitions (noir ou fondu par voile), étalonnage par plan, sous-titres tapés à la machine, poses tenues des personnages (ou animations publiées), sons, particules à 3 niveaux, options de débogage. Propriétaire : lead-luau-developer.
 --
--- Découpage suivi : docs/narrative/CINEMATIQUE_HERITAGE.md (narrative-designer, commit fb5d220), points du §10 tranchés
--- par le Studio Director le 2026-12-09 (déclin sur plusieurs hivers ; vieux chalet = gare historique, fenêtre est ;
--- silhouette ambiguë, sans effet de fantôme, un peu de rouge à l'écharpe ; mêmes gants et même clé ; « son guichet »
--- = guichet d'accueil du joueur ; plan 8 allongé de 0,5 s : 45,5 s au total).
--- Caméra, sons, repères : Config/CinematicShots.Heritage. Règles pures : Utilities/HeritageCinematicRules (testées par
--- tests/unit/HeritageCinematic.spec). Lecteur : client/Cinematic/HeritagePlayer ; scène : client/Cinematic/HeritageScene.
--- Temps en SECONDES de la cinématique (0 = début du noir du plan 1, 45,5 = fin). Version courte (réglage
--- « Cinématiques : courtes », §5.5) : la même cinématique, lue à partir de ShortFrom (plans 6 à 8).
--- À caler en Play : Tracks[*].from / startAt (D1, D2 : outil client/Cinematic/Heritage/MusicProbe), les étalonnages et
--- les fenêtres des gestes (Animations[*].from / to).
+-- v2 (2026-12-09, refus de la v1 par le créateur : trop de coupes, objets qui sautent, on ne comprend rien) : plan en
+-- 6 plans fixes du Studio Director, « BEAUCOUP PLUS SIMPLE, avec ce qu'on a », sous-titres courts en bas de l'écran.
+-- Règles : transitions = noir ou fondu de 1,0 à 1,5 s ; chaque plan dure 6 s au moins ; caméra fixe, au plus une
+-- avancée très lente de 2 studs ; au plus 2 personnages à l'écran ; tout est posé et ancré SOUS le noir ou le voile
+-- plein, rien n'apparaît ni ne disparaît pendant qu'un plan est visible (sauf l'action voulue, les lampes, les
+-- particules). Ni ralenti, ni flou, ni recadrage automatique.
+-- Fondu enchaîné : Roblox ne sait pas mêler deux images de caméra ; le « fondu » (kind = "Veil") passe par un voile
+-- plein de la couleur du plan (montée, tenue de 0,1 s pendant laquelle tout change, descente).
+-- Temps en SECONDES de la cinématique (0 = noir du début, 44 = fin au noir). Version courte (réglage « Cinématiques :
+-- courtes ») : la même, lue à partir de ShortFrom (plans 5 et 6).
+-- Règles pures : Utilities/HeritageCinematicRules (tests/unit/HeritageCinematic.spec). Lecteur : client/Cinematic/
+-- HeritagePlayer ; scène : client/Cinematic/HeritageScene ; poses : client/Cinematic/Heritage/PoseRig.
+-- À caler en Play : Tracks[*].from / startAt (outil MusicProbe), Poses (angles), Pull (instant du levier).
 
--- Abaissement de volume (M11) : de `from` (en `down` s) jusqu'à `level`, tenu, puis remonté à `to` (en `up` s).
+-- Abaissement de volume : de `from` (en `down` s) jusqu'à `level`, tenu, puis remonté à `to` (en `up` s).
 export type Duck = { from: number, down: number, level: number, to: number, up: number }
 
 export type Track = {
@@ -20,7 +23,7 @@ export type Track = {
 	asset: string, -- "rbxassetid://…" (bibliothèque sous licence de Roblox, APMOfficial)
 	from: number, -- début dans la cinématique
 	to: number, -- fin dans la cinématique
-	startAt: number, -- position dans le morceau jouée à `from` (D1 / D2, calage : MusicProbe)
+	startAt: number, -- position dans le morceau jouée à `from` (calage : MusicProbe)
 	volume: number, -- 0..1 avant le réglage « Musique » du joueur
 	fadeIn: number, -- secondes (depuis `from`, ou depuis l'arrivée tardive du son)
 	fadeOutAt: number, -- début du fondu de sortie (cinématique)
@@ -30,10 +33,10 @@ export type Track = {
 -- Étalonnage : Lighting, ColorCorrection, Bloom, SunRays, Atmosphere, vignette (effets propres à la cinématique).
 export type Grade = {
 	clock: number, -- Lighting.ClockTime (heures)
-	brightness: number, -- Lighting.Brightness (soleil ; baissé = « nuage »)
-	exposure: number, -- Lighting.ExposureCompensation
+	brightness: number,
+	exposure: number,
 	ambient: Color3,
-	outdoor: Color3, -- OutdoorAmbient
+	outdoor: Color3,
 	ccBrightness: number,
 	contrast: number,
 	saturation: number,
@@ -52,80 +55,113 @@ export type Grade = {
 	vignette: number, -- 0..1 : opacité des bords (dégradés, sans image)
 }
 
--- Étalonnage atteint à `at`, fondu enchaîné depuis le précédent pendant les `blend` secondes avant.
+-- Étalonnage atteint à `at`, glissé depuis le précédent pendant les `blend` secondes avant.
 export type GradeKey = { at: number, grade: string, blend: number }
-export type BlackKey = { at: number, value: number } -- noir plein écran 0..1, interpolé en douceur entre deux clés
-export type BlurKey = { from: number, to: number } -- fondu flou : flou maximal (et coupe) au milieu
--- Mise au point (DepthOfField) atteinte à `at`, glissée pendant `blend` s avant.
-export type Focus = { focus: number, radius: number, far: number, near: number }
-export type FocusKey = { at: number, blend: number, focus: number, radius: number, far: number, near: number }
+
+export type ShotCode = number
+-- Plan fixe : de `from` à `to` ; `fov` = angle de vue vertical (nil : calculé par la scène, plan 6) ; `push` = avancée
+-- lente de la caméra (studs, 2 au plus, coupée par « réduire les mouvements »).
+export type Shot = { code: ShotCode, from: number, to: number, title: string, fov: number?, push: number }
+
+-- Transition centrée sur `at` : montée de `out` s, tenue de `hold` s (tout change ici), descente de `inn` s.
+-- "Black" : noir ; "Veil" : voile plein de couleur `color` (fondu enchaîné simulé).
+export type TransitionKind = "Black" | "Veil"
+export type Transition = { at: number, kind: TransitionKind, color: Color3?, out: number, hold: number, inn: number }
+
+-- Sous-titre : la bande entre en fondu à `at`, le texte se tape à partir de `at + TypeDelay`, tout sort en fondu à
+-- `out`. Texte : Strings.Cinematic.Heritage[key] (anglais : Strings.CinematicEnglish.Heritage), sinon fr / en ici.
+export type Subtitle = { key: string, at: number, out: number, fr: string, en: string }
+
+export type TypeClick = { sound: string, volume: number, pitch: number } -- clé de UI/FeedbackSounds
 
 export type FramingConfig = {
-	DesignAspect: number, -- cadrages pensés en 16/9
-	SafeWidth: number, -- zone sûre : part de la largeur du 16/9 (44 % = les 60 % centraux du 4/3)
-	SafeHeight: number, -- zone sûre : part de la hauteur visible
-	NarrowAspect: number, -- au plus : écran « 4/3 »
-	WideAspect: number, -- au moins : écran « téléphone » (2:1 et plus)
 	Letterbox: number, -- bandes noires (part de la hauteur) en 16/9 et 4/3
 	LetterboxWide: number, -- sur les écrans de 2:1 et plus
-	MaxCorrectionDeg: number,
-	CorrectionRate: number, -- 1/s : approche douce de la correction pendant un plan
-	FovStep: number, -- sujet trop petit : resserrement par pas de FovStep degrés…
-	MinFov: number, -- … jusqu'à MinFov au plus serré
+	WideAspect: number,
+	SafeShare: number, -- les sujets restent dans les 60 % centraux de la largeur (sûr en 4/3)
 }
-
--- Sujet clé d'un plan (risque 7) : point de la scène contrôlé dans la zone sûre ; `height` (studs) et `minShare` :
--- taille minimale à l'écran (part de la hauteur visible), sinon l'angle de vue se resserre.
-export type KeySubject = { point: string, height: number?, minShare: number? }
--- Léger zoom par format (§1.4) : facteur de l'angle de vue sur écran étroit (4/3) ou large (téléphone).
-export type Zoom = { narrow: number?, wide: number? }
 
 export type TierName = "High" | "Medium" | "Low"
 export type Tier = { factor: number, lampShadows: boolean, lampRange: number, dof: boolean }
 
--- Geste animé : identifiant publié et fenêtre jouée dans l'animation (secondes de l'animation ; recalage par
+-- Geste animé publié (mode « Anim ») : identifiant et fenêtre jouée (secondes de l'animation ; recalage par
 -- TimePosition, jamais en régénérant l'animation).
 export type Animation = { id: string, length: number, from: number, to: number }
--- Calendrier : l'acteur joue le geste de `from` à `to` (temps de la cinématique) ; boucle = vitesse 1, sinon la
--- fenêtre du geste est étirée sur [from, to]. Avant sa 1re entrée, l'acteur tient la 1re pose ; après la fin d'une
--- entrée, la dernière pose jusqu'à l'entrée suivante.
-export type Play = { actor: string, gesture: string, from: number, to: number, loop: boolean? }
+-- Calendrier du mode « Anim » : l'acteur joue le geste de `from` à `to` à vitesse naturelle (to - from = longueur de la
+-- fenêtre) ; `pingpong` : aller-retour ; `hold` : pose tenue (temps de l'animation). Avant sa 1re entrée, 1re pose.
+export type Play = {
+	actor: string,
+	gesture: string,
+	from: number,
+	to: number,
+	loop: boolean?,
+	pingpong: boolean?,
+	hold: number?,
+}
+
+-- Pose tenue (mode « Pose », par défaut) : rotations des Motor6D en DEGRÉS (x, y, z) dans le repère de l'articulation
+-- (R15 : x positif = membre vers l'avant, buste et tête vers l'arrière). Articulations absentes : pose droite.
+export type PoseDef = { [string]: { number } }
+export type ActorMode = "Pose" | "Anim"
+
+-- Geste de serrage (clé à cliquet) : balayage horizontal du bras droit, A·cos(2π(t − origin)/period), monté en douceur
+-- de `from` à from + 0,4 et éteint en 0,4 s après `to` ; un clic de clé à chaque retour au maximum.
+export type Stroke = { from: number, to: number, origin: number, period: number, amplitude: number }
 
 export type HeritageCinematicConfig = {
 	SequenceId: string,
 	SeenId: string, -- indicateur « déjà vu » (Config/Cinematics.SeenIds), écrit par le SERVEUR à la réparation
 	Duration: number,
-	ShortFrom: number, -- version courte : lecture à partir de cet instant (plans 6 à 8)
+	ShortFrom: number, -- version courte : lecture à partir de cet instant (plans 5 et 6)
 	Tracks: { Track },
-	LoadWaitSeconds: number, -- attente au plus du chargement de la musique avant de partir (risque 1)
-	SlowAudioDelay: number, -- débogage « slowAudio » : la musique n'est déclarée prête qu'après ce délai
-	ResyncSeconds: number, -- écart image/son au-delà duquel le son est recalé sur l'image (jamais l'inverse en arrière)
-	StallSeconds: number, -- son « bloqué » (TimePosition immobile) : repli sur l'horloge interne
-	MaxStep: number, -- pas maximal de l'horloge interne par image
-	DriftTolerance: number, -- écart image/son jugé bon (journal, preuve du risque 1)
-	SkipHoldSeconds: number, -- « passer » : maintenir Croix / Rond / Espace / Entrée (tactile : un appui)
-	SkipGrace: number, -- aucun passage pendant les premières secondes (appui hérité de l'action précédente)
-	ExitFade: number, -- fondu au noir de la sortie (fin normale et passage : un seul chemin)
-	ExitReveal: number, -- relève du noir une fois tout rendu
-	HintSeconds: number, -- indication « passer » visible au départ et après chaque action
+	LoadWaitSeconds: number,
+	SlowAudioDelay: number,
+	ResyncSeconds: number,
+	StallSeconds: number,
+	MaxStep: number,
+	DriftTolerance: number,
+	SkipHoldSeconds: number,
+	SkipGrace: number,
+	ExitFade: number,
+	ExitReveal: number,
+	HintSeconds: number,
 	HintFade: number,
-	LightResumeSeconds: number, -- reprise du cycle jour / nuit en fondu (risque 4)
-	Text: { key: string, fallback: string, at: number, out: number, fade: number }, -- « Il y a 30 ans… » (style Fondu)
+	LightResumeSeconds: number,
+	Shots: { Shot },
+	MinShotSeconds: number,
+	MaxPush: number,
+	Transitions: { Transition },
 	Grades: { [string]: Grade },
 	GradeKeys: { GradeKey },
-	BlackKeys: { BlackKey },
-	BlurKeys: { BlurKey },
-	BlurMax: number, -- BlurEffect.Size au plus flou
-	VeilMax: number, -- voile de la couleur de l'étalonnage au plus flou (25 % au plus)
-	FocusKeys: { FocusKey },
+	Subtitles: { Subtitle },
+	SubtitleFade: number, -- fondu de la bande (entrée) et de la ligne (sortie)
+	SubtitleBand: number, -- opacité de la bande sombre (0,4 = 40 %)
+	SubtitleMinPx: number, -- taille de police minimale (px) à 720p et sur téléphone
+	SubtitlePx720: number, -- taille de police à 720p (mise à l'échelle de l'écran)
+	SubtitleMinSeconds: number, -- chaque ligne reste au moins ce temps
+	TypeDelay: number, -- le texte commence à se taper après l'entrée de la bande
+	TypeRate: number, -- caractères par seconde
+	TypePause: number, -- pause après « , » et « … »
+	TypeHold: number, -- la ligne complète reste au moins ce temps avant de sortir
+	TypeClicks: { TypeClick },
+	TypePitchJitter: number, -- hauteur au hasard de 1 ± jitter
+	TypeClickFrames: number, -- au plus un clic toutes les N images
+	TypeDuck: number, -- part du volume de la musique gardée pendant que la ligne se tape
+	Cues: { { at: number, sound: string } }, -- sons (clés de Config/CinematicShots.Sounds)
 	Framing: FramingConfig,
-	Zooms: { [string]: Zoom }, -- code du plan ("3c") -> zoom selon le format
-	KeySubjects: { [string]: KeySubject }, -- code du plan -> sujet clé
-	Aspects: { [string]: number }, -- débogage « aspect » : formats simulés (bandes noires)
+	Aspects: { [string]: number },
 	Tiers: { [TierName]: Tier },
-	Animations: { [string]: Animation }, -- NOM DU GESTE -> animation publiée
+	Animations: { [string]: Animation },
 	Plays: { Play },
-	StreamAnchors: { string }, -- points de la scène dont le décor est demandé au moteur (risque 3)
+	ActorModes: { [string]: ActorMode },
+	Poses: { [string]: PoseDef },
+	Breath: { amplitude: number, period: number }, -- léger balancement du buste (degrés, secondes)
+	Strokes: { [string]: Stroke },
+	Pull: { from: number, to: number }, -- le levier passe de « Marche » à « Arrêt » ; la lampe s'éteint à `to`
+	Lamps: { count: number, side: number, first: number, step: number, from: number, interval: number },
+	Gold: { from: number, to: number },
+	SilhouetteFade: { from: number, to: number },
+	StreamAnchors: { string },
 }
 
 local function deepFreeze<T>(value: T): T
@@ -179,99 +215,34 @@ local function grade(patch: { [string]: any }): Grade
 	return out :: Grade
 end
 
--- Gris des hivers (G2b à G2d) : pas de soleil, brume, vignette coupée.
-local function winter(patch: { [string]: any }): Grade
-	local base: { [string]: any } = { sunRays = 0, atmGlare = 0, vignette = 0, exposure = 0 }
-	for key, value in patch do
-		base[key] = value
-	end
-	return grade(base)
-end
-
--- §4 du découpage. Valeurs de départ, à juger en Play et sur PS5.
-local G5: { [string]: any } = {
-	clock = 16.5,
-	brightness = 2.6,
-	ccBrightness = 0.03,
-	contrast = 0.14,
-	saturation = 0.08,
-	tint = hex("FFE6C2"),
-	bloomIntensity = 0.9,
-	bloomSize = 30,
-	bloomThreshold = 0.85,
-	sunRays = 0.22,
-	sunSpread = 0.8,
-	atmHaze = 1.5,
-	atmGlare = 0.6,
-	atmColor = hex("F5D9AE"),
-	vignette = 0,
-}
-local G5B = table.clone(G5)
-G5B.tint = hex("FFEBD0")
-
 local GRADES: { [string]: Grade } = {
-	-- Plan 2 : la vieille photo, surexposée et chaude, qui se pose en G1 (5,0 -> 6,5).
-	G1Reveal = grade({ ccBrightness = 0.35, saturation = -0.6, exposure = 0.3 }),
+	-- Plans 1 et 2 : le passé, photo dorée.
 	G1 = grade({}),
-	G2a = grade({
-		clock = 15.5,
-		ccBrightness = 0.02,
-		contrast = 0.08,
-		saturation = -0.45,
-		tint = hex("F3E6CF"),
-		bloomIntensity = 0.5,
-		sunRays = 0.06,
-		vignette = 0,
-	}),
-	G2b = winter({
-		clock = 15.0,
-		brightness = 1.2,
-		ccBrightness = 0,
-		contrast = 0.05,
-		saturation = -0.6,
-		tint = hex("E2E2E0"),
-		bloomIntensity = 0.35,
-		atmDensity = 0.45,
-		atmHaze = 2.6,
-		atmColor = hex("D8DADC"),
-		atmDecay = hex("9EA4AA"),
-		ambient = rgb(128, 132, 138),
-		outdoor = rgb(140, 144, 150),
-	}),
-	G2c = winter({
+	-- Plan 3 : les hivers vides, gris désaturé, sans soleil.
+	G2 = grade({
 		clock = 15.0,
 		brightness = 1.0,
+		exposure = 0,
 		ccBrightness = -0.02,
 		contrast = 0.05,
 		saturation = -0.7,
 		tint = hex("DCE2EA"),
 		bloomIntensity = 0.3,
+		sunRays = 0,
 		atmDensity = 0.5,
 		atmHaze = 2.8,
+		atmGlare = 0,
 		atmColor = hex("CDD6E0"),
 		atmDecay = hex("8E99A6"),
 		ambient = rgb(118, 126, 138),
 		outdoor = rgb(130, 138, 150),
+		vignette = 0,
 	}),
-	G2d = winter({
-		clock = 17.25,
-		brightness = 0.9,
-		ccBrightness = -0.05,
-		contrast = 0.05,
-		saturation = -0.75,
-		tint = hex("D2DAE6"),
-		bloomIntensity = 0.3,
-		atmDensity = 0.48,
-		atmHaze = 2.4,
-		atmGlare = 0.1,
-		atmColor = hex("B7C3D6"),
-		atmDecay = hex("6E7C94"),
-		ambient = rgb(98, 108, 128),
-		outdoor = rgb(110, 120, 142),
-	}),
-	G3 = winter({
+	-- Plan 4 : la dernière nuit, bleue ; la lampe de la cabane est la seule source chaude.
+	G3 = grade({
 		clock = 21.5,
 		brightness = 1.0,
+		exposure = 0,
 		ccBrightness = -0.04,
 		contrast = 0.18,
 		saturation = -0.3,
@@ -281,19 +252,25 @@ local GRADES: { [string]: Grade } = {
 		bloomIntensity = 0.9,
 		bloomSize = 30,
 		bloomThreshold = 0.85,
+		sunRays = 0,
 		atmDensity = 0.36,
 		atmHaze = 1.2,
+		atmGlare = 0,
 		atmColor = hex("2C3A5C"),
 		atmDecay = hex("1A2236"),
+		vignette = 0,
 	}),
-	G4 = winter({
+	-- Plan 5 : le présent, lumière de jour froide…
+	G4 = grade({
 		clock = 16.5,
 		brightness = 1.4,
+		exposure = 0,
 		ccBrightness = -0.02,
 		contrast = 0.1,
 		saturation = -0.25,
 		tint = hex("D3E3F7"),
 		bloomIntensity = 0.4,
+		sunRays = 0,
 		atmDensity = 0.38,
 		atmHaze = 1.6,
 		atmGlare = 0.1,
@@ -301,41 +278,62 @@ local GRADES: { [string]: Grade } = {
 		atmDecay = hex("8C9AB0"),
 		ambient = rgb(132, 140, 156),
 		outdoor = rgb(146, 156, 174),
+		vignette = 0,
 	}),
-	-- À partir de 35,5 s : premier réchauffement très léger.
-	G4Warm = winter({
+	-- … qui se réchauffe quand les lampes s'allument.
+	G4Warm = grade({
 		clock = 16.5,
-		brightness = 1.6,
-		ccBrightness = -0.01,
-		contrast = 0.1,
-		saturation = -0.2,
-		tint = hex("E2E4EC"),
-		bloomIntensity = 0.45,
-		sunRays = 0.03,
-		atmDensity = 0.37,
+		brightness = 1.9,
+		ccBrightness = 0.01,
+		contrast = 0.12,
+		saturation = -0.05,
+		tint = hex("F2E6D6"),
+		bloomIntensity = 0.6,
+		sunRays = 0.08,
+		atmDensity = 0.36,
 		atmHaze = 1.6,
-		atmGlare = 0.15,
-		atmColor = hex("D3D8E2"),
-		atmDecay = hex("96A0B2"),
-		ambient = rgb(138, 142, 154),
-		outdoor = rgb(152, 158, 172),
+		atmGlare = 0.3,
+		atmColor = hex("E6DCCB"),
+		atmDecay = hex("A89880"),
+		ambient = rgb(146, 138, 130),
+		outdoor = rgb(166, 158, 148),
+		vignette = 0,
 	}),
-	G5 = grade(G5),
-	G5b = grade(G5B),
+	-- Plan 6 : la station revit, or chaud.
+	G5 = grade({
+		clock = 16.5,
+		brightness = 2.6,
+		ccBrightness = 0.03,
+		contrast = 0.14,
+		saturation = 0.08,
+		tint = hex("FFE6C2"),
+		bloomIntensity = 0.9,
+		bloomSize = 30,
+		bloomThreshold = 0.85,
+		sunRays = 0.22,
+		sunSpread = 0.8,
+		atmHaze = 1.5,
+		atmGlare = 0.6,
+		atmColor = hex("F5D9AE"),
+		vignette = 0.15,
+	}),
 }
 
-local function focus(at: number, blend: number, distance: number, radius: number, far: number, near: number): FocusKey
-	return { at = at, blend = blend, focus = distance, radius = radius, far = far, near = near }
+-- Transition de plan : noir (1 s de chaque côté) ou voile (0,7 s de chaque côté), tenue de 0,1 s au milieu.
+local function black(at: number): Transition
+	return { at = at, kind = "Black", out = 0.95, hold = 0.1, inn = 0.95 }
+end
+
+local function veil(at: number, color: string): Transition
+	return { at = at, kind = "Veil", color = hex(color), out = 0.7, hold = 0.1, inn = 0.7 }
 end
 
 local HeritageCinematic: HeritageCinematicConfig = deepFreeze({
 	SequenceId = "Heritage",
 	SeenId = "Heritage",
-	Duration = 45.5,
+	Duration = 44,
 	ShortFrom = 31,
-	-- §3 : « My Mother B » (plans 1 à 5, 1re note à 0,25 = M1, accord final voulu à 29,25 = M7), « Returning Hope »
-	-- (plans 6 à 8, 1re note à 31,0 = M9, silence M11 de 36,75 à 38,25, fondu de sortie M13 jusqu'à 45,5).
-	-- D1 = `from` de MyMotherB (0,25 par défaut), D2 = `startAt` de ReturningHope (0 par défaut) : à mesurer.
+	-- « My Mother B » (plans 1 à 4, 1re note à 0,25), « Returning Hope » (plans 5 et 6, sur la sortie du noir à 31).
 	Tracks = {
 		{
 			id = "MyMotherB",
@@ -345,19 +343,19 @@ local HeritageCinematic: HeritageCinematicConfig = deepFreeze({
 			startAt = 0,
 			volume = 0.5,
 			fadeIn = 0,
-			fadeOutAt = 30.6,
+			fadeOutAt = 30.0,
 			ducks = {},
 		},
 		{
 			id = "ReturningHope",
 			asset = "rbxassetid://9045879466",
 			from = 31.0,
-			to = 45.5,
+			to = 44.0,
 			startAt = 0,
 			volume = 0.5,
 			fadeIn = 0.05,
-			fadeOutAt = 43.5,
-			ducks = { { from = 36.75, down = 0.25, level = 0.12, to = 38.25, up = 0.5 } },
+			fadeOutAt = 42.5,
+			ducks = {},
 		},
 	},
 	LoadWaitSeconds = 2,
@@ -373,105 +371,114 @@ local HeritageCinematic: HeritageCinematicConfig = deepFreeze({
 	HintSeconds = 3,
 	HintFade = 0.4,
 	LightResumeSeconds = 1,
-	Text = { key = "Years", fallback = "Il y a 30 ans…", at = 1.0, out = 3.75, fade = 0.75 },
+	Shots = {
+		{ code = 1, from = 0, to = 8, title = "La station d'Emile", fov = 50, push = 1.5 },
+		{ code = 2, from = 8, to = 15, title = "Emile au boulon", fov = 45, push = 1.0 },
+		{ code = 3, from = 15, to = 23, title = "Le banc", fov = 45, push = 1.0 },
+		{ code = 4, from = 23, to = 31, title = "Le levier", fov = 55, push = 0.8 },
+		{ code = 5, from = 31, to = 38, title = "A toi", fov = 50, push = 1.0 },
+		{ code = 6, from = 38, to = 44, title = "La station revit", fov = nil, push = 1.5 },
+	},
+	MinShotSeconds = 6,
+	MaxPush = 2,
+	Transitions = {
+		{ at = 0, kind = "Black", out = 0, hold = 0, inn = 1.5 }, -- ouverture du noir
+		veil(8, "EFE2C6"), -- or, vers Émile au boulon
+		veil(15, "C9C6BF"), -- de l'or au gris
+		black(23), -- vers la nuit
+		black(31), -- vers le présent
+		veil(38, "F1E3CB"), -- vers la station qui revit
+		{ at = 44, kind = "Black", out = 1.5, hold = 0, inn = 0 }, -- fin au noir
+	},
 	Grades = GRADES,
+	-- Chaque étalonnage change sous la tenue de la transition (0,1 s), sauf le réchauffement voulu du plan 5.
 	GradeKeys = {
-		{ at = 0, grade = "G1Reveal", blend = 0 },
-		{ at = 6.5, grade = "G1", blend = 1.5 }, -- révélation de la vieille photo
-		{ at = 18.0, grade = "G2a", blend = 0.25 }, -- FF2 : le gris arrive pendant le flou
-		{ at = 19.75, grade = "G2b", blend = 0.5 }, -- hivers : fondus sur place
-		{ at = 21.25, grade = "G2c", blend = 0.5 },
-		{ at = 22.75, grade = "G2d", blend = 0.5 },
-		{ at = 25.0, grade = "G3", blend = 0.1 }, -- sous le noir FN1
-		{ at = 31.0, grade = "G4", blend = 0.1 }, -- sous le noir FN2
-		{ at = 36.0, grade = "G4Warm", blend = 0.5 },
-		{ at = 39.75, grade = "G5", blend = 1.5 }, -- le soleil perce (38,25 -> 39,75)
-		{ at = 42.0, grade = "G5b", blend = 0.15 },
+		{ at = 0, grade = "G1", blend = 0 },
+		{ at = 15.05, grade = "G2", blend = 0.1 },
+		{ at = 23.05, grade = "G3", blend = 0.1 },
+		{ at = 31.05, grade = "G4", blend = 0.1 },
+		{ at = 37.0, grade = "G4Warm", blend = 1.8 }, -- les lampes s'allument (35,2 -> 37,0)
+		{ at = 38.05, grade = "G5", blend = 0.1 },
 	},
-	BlackKeys = {
-		{ at = 0, value = 1 },
-		{ at = 5.0, value = 1 },
-		{ at = 6.5, value = 0 }, -- fondu depuis le noir du plan 2
-		{ at = 24.75, value = 0 },
-		{ at = 25.0, value = 1 }, -- FN1
-		{ at = 25.25, value = 1 },
-		{ at = 25.75, value = 0 },
-		{ at = 30.5, value = 0 },
-		{ at = 31.0, value = 1 }, -- FN2, sur la note tenue
-		{ at = 31.75, value = 0 }, -- ouverture au noir du présent
-		{ at = 45.1, value = 0 },
-		{ at = 45.5, value = 1 }, -- fin au noir
+	-- Textes validés par le créateur (2026-12-09), 4 lignes, pas de 5e.
+	Subtitles = {
+		{
+			key = "Sub1",
+			at = 1.0,
+			out = 6.65,
+			fr = "Il y a 30 ans, Émile faisait vivre cette station.",
+			en = "Thirty years ago, Émile kept this resort alive.",
+		},
+		{
+			key = "Sub2",
+			at = 15.75,
+			out = 21.4,
+			fr = "Puis, hiver après hiver, les skieurs ne sont plus venus.",
+			en = "Then, winter after winter, the skiers stopped coming.",
+		},
+		{
+			key = "Sub3",
+			at = 24.05,
+			out = 29.4,
+			fr = "Un soir, il a tout arrêté.",
+			en = "One evening, he shut it all down.",
+		},
+		{
+			key = "Sub4",
+			at = 32.0,
+			out = 36.65,
+			fr = "Aujourd'hui, c'est à toi de la faire revivre.",
+			en = "Today, it's your turn to bring it back to life.",
+		},
 	},
-	BlurKeys = {
-		{ from = 11.75, to = 12.25 }, -- FF1
-		{ from = 17.75, to = 18.25 }, -- FF2
-		{ from = 35.85, to = 36.15 }, -- FF3
-		{ from = 41.85, to = 42.15 }, -- FF4
-		{ from = 43.1, to = 43.4 }, -- FF5
+	SubtitleFade = 0.6,
+	SubtitleBand = 0.4,
+	SubtitleMinPx = 22,
+	SubtitlePx720 = 26,
+	SubtitleMinSeconds = 3.5,
+	TypeDelay = 0.2,
+	TypeRate = 28,
+	TypePause = 0.25,
+	TypeHold = 2.5,
+	-- Clic de machine à écrire : sons DÉJÀ relevés dans UI/FeedbackSounds (tic très léger, coup de bois aigu), aucun
+	-- son d'un autre jeu. À remplacer par un clic de la bibliothèque gratuite de Roblox si le créateur en choisit un.
+	TypeClicks = {
+		{ sound = "UiMove", volume = 0.35, pitch = 1.0 },
+		{ sound = "UiMove", volume = 0.3, pitch = 0.97 },
+		{ sound = "UiMove", volume = 0.3, pitch = 1.03 },
 	},
-	BlurMax = 20,
-	VeilMax = 0.25,
-	FocusKeys = {
-		focus(0, 0, 40, 30, 0, 0),
-		focus(10.0, 1.0, 40, 30, 0.15, 0), -- plan 2 : léger flou au loin, net sur la gare
-		focus(12.0, 0, 2, 0.8, 0.6, 0.3), -- 3a
-		focus(14.5, 0.75, 3, 1, 0.6, 0.3), -- 3b : suit le visage
-		focus(15.25, 0, 10, 4, 0.4, 0.7), -- 3c : sur l'enfant, épaule et main floues devant
-		focus(18.0, 0, 26, 20, 0.1, 0), -- 4 : presque net
-		focus(25.0, 0, 11, 4, 0.5, 0.1), -- 5a
-		focus(27.25, 0, 6, 3, 0.4, 0.2), -- 5b
-		focus(30.0, 0.5, 2.5, 1, 0.6, 0.2), -- 5c : bascule de la poulie à la main
-		focus(31.0, 0, 3, 1.2, 0.6, 0.1), -- 6a
-		focus(34.25, 1.25, 1.8, 1, 0.6, 0.1), -- 6b : suit le boulon
-		focus(35.9, 1.6, 3.5, 1.2, 0.6, 0.1),
-		focus(36.0, 0, 4.5, 1.5, 0.5, 0), -- 7a
-		focus(38.25, 0, 6, 3, 0.3, 0), -- 7b
-		focus(39.75, 0, 40, 30, 0.15, 0), -- 7c, 7d
-		focus(42.0, 0, 80, 60, 0, 0), -- 8a : tout est net
-		focus(43.25, 0, 85, 15, 0.2, 0.4), -- 8b : sur la vitre
+	TypePitchJitter = 0.02, -- hauteur finale toujours entre 0,95 et 1,05 (demande du créateur)
+	TypeClickFrames = 2,
+	TypeDuck = 0.9,
+	Cues = {
+		{ at = 2.0, sound = "HeritageBell" }, -- cloche de remontée de la station vivante
+		{ at = 9.2, sound = "HeritageBolt" }, -- cliquet de la clé (Strokes.EmileBolt)
+		{ at = 10.8, sound = "HeritageBolt" },
+		{ at = 12.4, sound = "HeritageBolt" },
+		{ at = 14.0, sound = "HeritageBolt" },
+		{ at = 27.45, sound = "HeritageLever" }, -- clac du levier, la lampe s'éteint
+		{ at = 27.9, sound = "HeritageCreak" },
+		{ at = 33.6, sound = "HeritageBolt" }, -- Strokes.Player
+		{ at = 35.2, sound = "HeritageBolt" },
+		{ at = 35.2, sound = "HeritageShimmer" }, -- poudre dorée
+		{ at = 35.2, sound = "HeritageLamp" },
+		{ at = 35.65, sound = "HeritageLamp" },
+		{ at = 36.1, sound = "HeritageLamp" },
+		{ at = 36.55, sound = "HeritageLamp" },
+		{ at = 37.0, sound = "HeritageLamp" },
+		{ at = 38.6, sound = "HeritageMotor" }, -- le téléski tourne
+		{ at = 40.0, sound = "HeritageCheer" },
 	},
-	Framing = {
-		DesignAspect = 16 / 9,
-		SafeWidth = 0.44,
-		SafeHeight = 0.6,
-		NarrowAspect = 1.5,
-		WideAspect = 2.0,
-		Letterbox = 0.1,
-		LetterboxWide = 0.03,
-		MaxCorrectionDeg = 12,
-		CorrectionRate = 5,
-		FovStep = 2,
-		MinFov = 20,
-	},
-	Zooms = {
-		["3c"] = { wide = 0.92 },
-		["8b"] = { narrow = 0.95, wide = 0.9 },
-	},
-	KeySubjects = {
-		["2"] = { point = "TBarFoot" },
-		["3a"] = { point = "Bolt" },
-		["3b"] = { point = "EmileFace" },
-		["3c"] = { point = "Child" },
-		["4"] = { point = "Bench" },
-		["5a"] = { point = "Lever" },
-		["5b"] = { point = "Pulley" },
-		["5c"] = { point = "PylonHand" },
-		["6a"] = { point = "Bolt" },
-		["6b"] = { point = "Bolt" },
-		["7a"] = { point = "LeverHandle" },
-		["7b"] = { point = "Pulley" },
-		["7c"] = { point = "LineMid" },
-		["8a"] = { point = "TBarFoot" },
-		["8b"] = { point = "OldWindow", height = 2.6, minShare = 0.06 },
-	},
+	Framing = { Letterbox = 0.1, LetterboxWide = 0.03, WideAspect = 2.0, SafeShare = 0.6 },
 	Aspects = { ["4:3"] = 4 / 3, ["16:9"] = 16 / 9, ["19.5:9"] = 19.5 / 9 },
 	Tiers = {
 		High = { factor = 1, lampShadows = true, lampRange = 1, dof = true },
 		Medium = { factor = 0.5, lampShadows = false, lampRange = 1, dof = true },
 		Low = { factor = 0.33, lampShadows = false, lampRange = 0.75, dof = false },
 	},
-	-- Animations R15 générées et publiées par le Studio Director (2026-12-09, MET_Sandbox). Si l'une ne se charge pas en
-	-- Play (compte de publication), la sortie l'écrit et la scène garde ses poses simples (Props.PoseArm).
+	-- Animations R15 générées et publiées par le Studio Director (2026-12-09). Faites sur le mannequin standard de
+	-- Studio : sur nos rigs rigides, des articulations ont paru fausses au créateur. Mode « Anim » seulement (option de
+	-- débogage `anims = true`, ou ActorModes) ; par défaut, poses tenues (Poses).
 	Animations = {
 		EmileYoung_TightenBolt = { id = "rbxassetid://88079814400421", length = 4, from = 0, to = 4 },
 		EmileYoung_WaveBack = { id = "rbxassetid://120055611428383", length = 3, from = 0, to = 3 },
@@ -488,26 +495,58 @@ local HeritageCinematic: HeritageCinematicConfig = deepFreeze({
 		Player_TightenBolt = { id = "rbxassetid://111343616831276", length = 4, from = 0, to = 4 },
 		Player_PullLever = { id = "rbxassetid://139522143083205", length = 4, from = 0, to = 4 },
 	},
-	-- §2 et §7 : qui joue quoi, quand (acteurs de client/Cinematic/HeritageScene).
+	-- Mode « Anim » : chaque piste démarre AVANT le fondu de son plan (0,3 s au moins), à vitesse naturelle.
 	Plays = {
-		{ actor = "EmileBolt", gesture = "EmileYoung_TightenBolt", from = 5.0, to = 12.0, loop = true }, -- plan 2
-		{ actor = "EmileBolt", gesture = "EmileYoung_TightenBolt", from = 12.0, to = 13.75 }, -- 3a
-		{ actor = "EmileBolt", gesture = "EmileYoung_LookUpSmile", from = 13.75, to = 15.25 }, -- 3b
-		{ actor = "EmileBolt", gesture = "EmileYoung_WaveBack", from = 16.25, to = 17.75 }, -- 3c
-		{ actor = "Child", gesture = "Child_TBarRide_Wave", from = 15.25, to = 18.0 },
-		{ actor = "Skier", gesture = "Skier_TBarRide", from = 0, to = 45.5, loop = true },
-		{ actor = "EmileCounter", gesture = "EmileYoung_GiveTicket", from = 18.0, to = 19.5 }, -- H1
-		{ actor = "EmileCounter", gesture = "EmileYoung_LeanWait", from = 19.5, to = 21.25, loop = true }, -- H2
-		{ actor = "EmileBench", gesture = "EmileOld_BenchSit", from = 22.5, to = 25.0 }, -- H4
-		{ actor = "EmileNight", gesture = "EmileOld_Walk", from = 25.25, to = 26.25, loop = true }, -- 5a
-		{ actor = "EmileNight", gesture = "EmileOld_PullLever", from = 26.25, to = 27.25 }, -- clac à 27,0
-		{ actor = "EmileNight", gesture = "EmileOld_Walk", from = 27.75, to = 29.5, loop = true }, -- vers le mât
-		{ actor = "EmileNight", gesture = "EmileOld_StepToPylon_HandOn", from = 29.5, to = 31.0 }, -- 5c
-		{ actor = "PlayerArms", gesture = "Player_TightenBolt", from = 33.25, to = 36.0 }, -- 6b
-		{ actor = "PlayerArms", gesture = "Player_PullLever", from = 36.0, to = 37.0 }, -- 7a, clac à 36,75
-		{ actor = "Silhouette", gesture = "EmileOld_WindowWatch", from = 43.25, to = 45.5 }, -- 8b
+		{ actor = "EmileBolt", gesture = "EmileYoung_TightenBolt", from = 7.0, to = 15.5, pingpong = true },
+		{ actor = "EmileBench", gesture = "EmileOld_BenchSit", from = 14.0, to = 23.0, hold = 5.9 },
+		{ actor = "EmileLever", gesture = "EmileOld_PullLever", from = 25.4, to = 29.4 },
+		{ actor = "Player", gesture = "Player_TightenBolt", from = 30.7, to = 38.0, pingpong = true },
 	},
-	StreamAnchors = { "TBarFoot", "Counter", "OldWindow", "LineTop", "ValleyHigh" },
+	ActorModes = { EmileBolt = "Pose", EmileBench = "Pose", EmileLever = "Pose", Player = "Pose", Silhouette = "Pose" },
+	-- Poses tenues. Le bras droit qui atteint le boulon ou la poignée, et les jambes assises, sont CALCULÉS par
+	-- PoseRig (cinématique directe : la main tombe sur le repère, les hanches sur l'assise, les pieds au sol).
+	Poses = {
+		Stand = { LeftShoulder = { 3, 0, -3 }, RightShoulder = { 3, 0, 3 } },
+		BoltReach = {
+			Waist = { -12, 0, 0 },
+			Neck = { -18, 0, 0 },
+			LeftShoulder = { 50, 0, -6 },
+			LeftElbow = { 35, 0, 0 },
+			RightElbow = { 20, 0, 0 },
+			LeftHip = { 6, 0, 0 },
+			RightHip = { 6, 0, 0 },
+			LeftKnee = { -10, 0, 0 },
+			RightKnee = { -10, 0, 0 },
+			LeftAnkle = { 4, 0, 0 },
+			RightAnkle = { 4, 0, 0 },
+		},
+		Sit = {
+			Waist = { -8, 0, 0 },
+			Neck = { -14, 0, 0 },
+			LeftShoulder = { 28, 0, -4 },
+			RightShoulder = { 28, 0, 4 },
+			LeftElbow = { 55, 0, 0 },
+			RightElbow = { 55, 0, 0 },
+		},
+		LeverReach = {
+			Waist = { -6, 0, 0 },
+			Neck = { -6, 0, 0 },
+			LeftShoulder = { 8, 0, -4 },
+			LeftElbow = { 10, 0, 0 },
+			RightElbow = { 12, 0, 0 },
+		},
+		Silhouette = { Neck = { -4, 0, 0 }, LeftShoulder = { 6, 0, -3 }, RightShoulder = { 6, 0, 3 } },
+	},
+	Breath = { amplitude = 1.2, period = 3.6 },
+	Strokes = {
+		EmileBolt = { from = 7.6, to = 15.6, origin = 7.6, period = 1.6, amplitude = 10 },
+		Player = { from = 32.0, to = 35.2, origin = 32.0, period = 1.6, amplitude = 10 },
+	},
+	Pull = { from = 27.0, to = 27.45 },
+	Lamps = { count = 5, side = 7, first = 8, step = 12, from = 35.2, interval = 0.45 },
+	Gold = { from = 35.0, to = 37.0 },
+	SilhouetteFade = { from = 41.6, to = 42.2 },
+	StreamAnchors = { "Kit", "Bench", "Window" },
 })
 
 return HeritageCinematic

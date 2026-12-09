@@ -105,7 +105,7 @@
 --   (lastRun.completedAfter ≈ 62,7 s pour 316 m ; Snow : tous les tronçons à 100). Garage : 2 étoiles
 --   (Reputation 80 si besoin), Place Groomer x z rot.
 -- Vestiges d'Émile et histoire (GDD v1.4 §11, schéma v7) :
---   D:Invoke("HeritageCinematic", { skipAt = 3, slowAudio = true, aspect = "4:3", short = false }, cible?)
+--   D:Invoke("HeritageCinematic", { skipAt = 3, slowAudio = true, aspect = "4:3", short = false, anims = false }, cible?)
 --                                                  -> joue « L'héritage d'Émile » sans la quête (rien n'est écrit) ;
 --                                                    { real = true } : chemin réel (déjà vu + sauvegarde, puis ordre)
 --   D:Invoke("HeritagePrepare", cible?)            -> préchargement (étape 2 de la quête)
@@ -427,7 +427,7 @@ COMMANDS.Help = function(): Reply
 			"Snowballs [cible]",
 			"SnowballsOn [true|false] [cible]  (Studio : drapeau Snowballs ignoré pour ce joueur)",
 			"RaceSim [true|false] [cible]  (Studio : course simulée, égalité et boules bloquées)",
-			'HeritageCinematic { skipAt = 1..8, slowAudio = true, aspect = "4:3" | "16:9" | "19.5:9", short = true, real = true } [cible]',
+			'HeritageCinematic { skipAt = 1..6, slowAudio = true, aspect = "4:3" | "16:9" | "19.5:9", short = true, anims = true, real = true } [cible]',
 			"HeritagePrepare [cible]",
 			"HeritageProbe [cible]",
 			"Heritage [cible]",

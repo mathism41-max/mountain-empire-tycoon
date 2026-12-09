@@ -612,11 +612,12 @@ export type ProgressEvent = {
 
 -- Options du lancement de « L'héritage d'Émile » (validées par Utilities/HeritageCinematicRules.ParseOptions).
 export type HeritageOptions = {
-	skipAt: number?, -- plan 1..8 : « passer » au début de ce plan
+	skipAt: number?, -- plan 1..6 : « passer » au début de ce plan (+0,5 s)
 	slowAudio: boolean?, -- simule une musique lente à charger
 	aspect: string?, -- "4:3" | "16:9" | "19.5:9" (bandes noires)
 	replay: boolean?, -- revoir (journal) : aucun accusé envoyé
-	short: boolean?, -- version courte (plans 6 à 8)
+	short: boolean?, -- version courte (plans 5 et 6)
+	anims: boolean?, -- débogage : animations publiées au lieu des poses tenues (comparaison)
 	debug: boolean?, -- lancement de débogage (Studio, MET_Debug) : aucun accusé, réglage « désactivées » ignoré
 }
 

@@ -1,21 +1,27 @@
 --!strict
--- HeritageScene : scène de « L'héritage d'Émile » (DEC-109, 45,5 s) : sujets de la caméra, personnages R15 animés, kit « gros plan » du téléski (poulie, levier, neuf puis rouillé), guichet et banc d'Émile, hivers en fondus sur place, nuit et lanterne, mains du joueur, poudre dorée, lampes de la ligne, fenêtre de la gare historique ; tout ce qui est caché est rendu à la fin. Propriétaire : lead-luau-developer.
+-- HeritageScene : scène de « L'héritage d'Émile » v2 (DEC-109, 6 plans FIXES, 44 s) : caméras posées une fois pour toutes, personnages R15 tenus dans une pose calculée (main sur le boulon ou la poignée, assis sur le banc), kit du téléski d'Émile (poulie neuve puis rouillée, câble, cabane du levier), lampes de la ligne, fenêtre de la gare historique ; tout ce qui est caché est rendu à la fin. Propriétaire : lead-luau-developer.
 --
--- Découpage : docs/narrative/CINEMATIQUE_HERITAGE.md (§1.1 sujets, §2 planche, §5 règles de tournage). Tout est LOCAL
--- (vu par ce joueur seul) ; le serveur ne bouge rien, la station continue de tourner.
--- Modèles de l'Art (import du 2026-12-09, Props.ASSETS) : rigs R15 EmileYoung / EmileOld / ChildPerche, kit Cinematic
--- (MET_Cine_Pulley_New / _Rusty, _Lever_New / _Rusty, _ChaletWindow_Lit, _Perche_New ; repères dans la Part `Markers`).
--- Absent : repli en volumes simples (la cinématique se joue toujours, sans erreur).
--- Placement : le kit est posé À CÔTÉ de la gare aval du vrai téléski (KIT_SIDE studs à sa gauche, vu de l'aval), pour ne
--- jamais la traverser ; TBarFoot = pied du mât du kit. Le vrai téléski : premier téléski du joueur (LiftAttributes),
--- sinon la ligne conseillée par défaut.
--- Caché (§5.1) : plans 2 à 5 (t < 31) : la station construite et les clients (LocalTransparencyModifier) ; plans 6 à 7b
--- (31 <= t < 39,75) : le vrai téléski (la gare rouillée locale est à sa place). Les personnages des joueurs : PlayerHider.
--- Gestes : calendrier Config/HeritageCinematic.Plays (AnimationBank : position imposée, 1re pose avant le fondu).
+-- Plan du Studio Director (2026-12-09), après le refus de la v1 par le créateur :
+--   1 (0-8)   large : la station vivante (vrai téléski, skieurs immobiles à la gare, neige qui tombe) ;
+--   2 (8-15)  moyen, 3/4 face : Émile jeune serre le boulon de la poulie neuve (clé à cliquet) ;
+--   3 (15-23) moyen-large : Émile âgé seul sur le banc, le guichet fermé derrière, neige légère ;
+--   4 (23-31) moyen : la cabane du levier, de nuit ; Émile âgé tire le levier, la lampe s'éteint ;
+--   5 (31-38) moyen, de côté : l'avatar du joueur serre le boulon de la poulie rouillée ; vers 35 s les lampes de la
+--             ligne s'allument une à une et la poudre dorée tombe ;
+--   6 (38-44) large : le vrai téléski qui tourne, la gare historique au fond, fenêtre éclairée et silhouette.
+-- Règles tenues ici : caméra fixe (avancée lente de Shot.push au plus), au plus 2 personnages par plan, TOUT change
+-- sous le noir ou le voile plein (Scene.update ne change la visibilité qu'au changement de plan, que le lecteur fait
+-- tomber dans la tenue de la transition), toutes les pièces sont ANCRÉES sauf les membres des personnages (reliés à la
+-- racine ancrée par Motor6D, sans masse), aucune collision. Télésièges et télécabines (cabines en cubes du décor bas
+-- détail) cachés pendant toute la cinématique.
+-- Placement : le kit d'Émile est posé À LA PLACE de la gare aval du vrai téléski (premier téléski du joueur), le vrai
+-- téléski étant caché pendant les plans 2 à 5 ; plans 1 et 6 : le vrai téléski, le kit caché. Sans téléski : le kit
+-- partout, sur la ligne conseillée.
+-- Tout est LOCAL (vu par ce joueur seul) ; le serveur ne bouge rien.
 --
--- API : HeritageScene.Build(ctx, tier): Scene ; HeritageScene.StreamPoints(ctx): { Vector3 }
---   Scene.subjects (sujets ShotRules) ; Scene.keyPoint(name): Vector3? (sujet clé, risque 7) ; Scene.update(t, propT)
---   Scene.gameCamera / gameFocus (caméra de fin, face au téléski réparé) ; Scene.cleanup()
+-- API : HeritageScene.Build(ctx, tier, anims): Scene ; HeritageScene.StreamPoints(ctx): { Vector3 }
+--   Scene.cameraAt(t): (CFrame, number)   -- caméra et angle de vue vertical (16/9) du plan à t
+--   Scene.update(t) ; Scene.report(): { string } ; Scene.gameCamera / gameFocus ; Scene.cleanup()
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,35 +37,50 @@ local ValleyTemplate = require(Config:WaitForChild("ValleyTemplate"))
 
 local Props = require(script.Parent:WaitForChild("Props"))
 local SequencePlayer = require(script.Parent:WaitForChild("SequencePlayer"))
-local AnimationBank = require(script.Parent:WaitForChild("Heritage"):WaitForChild("AnimationBank"))
-local ParticleBudget = require(script.Parent:WaitForChild("Heritage"):WaitForChild("ParticleBudget"))
+local HeritageFolder = script.Parent:WaitForChild("Heritage")
+local AnimationBank = require(HeritageFolder:WaitForChild("AnimationBank"))
+local ParticleBudget = require(HeritageFolder:WaitForChild("ParticleBudget"))
+local PoseRig = require(HeritageFolder:WaitForChild("PoseRig"))
 
 type SceneContext = SequencePlayer.SceneContext
 type Tier = HeritageCinematic.Tier
+type Pose = PoseRig.Pose
+type Rig = PoseRig.Rig
+
+type Actor = {
+	name: string,
+	model: Model,
+	rig: Rig?,
+	pivot: CFrame,
+	pose: Pose,
+	mode: HeritageCinematic.ActorMode,
+	entries: { HeritageCinematic.Play },
+	tracks: { [number]: AnimationTrack? },
+	current: number?,
+}
+type Cam = { cf: CFrame, fov: number }
 
 export type Scene = {
-	subjects: { [string]: CFrame },
+	cameraAt: (t: number) -> (CFrame, number),
 	gameCamera: CFrame,
 	gameFocus: Vector3,
-	keyPoint: (name: string) -> Vector3?,
-	update: (t: number, propT: number) -> (),
+	update: (t: number) -> (),
+	report: () -> { string },
 	cleanup: () -> (),
 }
 
+local CFG = HeritageCinematic
 local LATTR = ClientContract.LiftAttributes
 local COLORS = Props.Colors
 local WARM = Color3.fromHex("FFB65C")
 local GOLD = Color3.fromHex("FFD27A")
 
-local KIT_SIDE = -12 -- studs : le kit à gauche de la vraie gare aval (vu de l'aval)
-local LEVER_OFFSET = CFrame.new(-7.5, 0, -4) -- levier : à gauche du mât, un peu en aval
-local WHEEL_SPEED = 1.6 -- rad/s : poulie en marche
-local PERCH_SPEED = 5 -- studs/s : montée des perches
-local CABLE_HEIGHT = 21 -- studs au-dessus du sol (pince des perches à 19,5 + 1,5)
-local CABLE_LENGTH = 150 -- studs : longueur du câble local
 local DEFAULT_BOTTOM = Vector2.new(32, 12) -- mètres : ligne conseillée si le joueur n'a pas de téléski
 local DEFAULT_TOP = Vector2.new(34, 285)
-local LAMP_COUNT = 6
+local CABIN_OFFSET = CFrame.new(10, 0, -6) -- cabane du levier : à droite de la poulie (vue de l'aval), un peu en aval
+local CABLE_LENGTH = 200 -- studs : câble local du kit (sort du cadre)
+local CABLE_HEIGHT = 9 -- studs au-dessus du sol, après la montée depuis la poulie
+local ALWAYS_HIDDEN_NAMES = { "chairlift", "gondola", "telecabine", "télécabine", "telesiege", "télésiège" }
 
 local player = Players.LocalPlayer
 
@@ -70,7 +91,7 @@ local function flat(v: Vector3): Vector3
 	return if f.Magnitude > 1e-3 then f.Unit else Vector3.new(0, 0, -1)
 end
 
--- Premier téléski du joueur : (gare aval, gare amont, modèle) en mètres du repère de la vallée.
+-- Premier téléski (perche) du joueur : (gare aval, gare amont, modèle) en mètres du repère de la vallée.
 local function findLift(ctx: SceneContext): (Vector2, Vector2, Model?)
 	local station = ctx.world.station
 	if station then
@@ -115,11 +136,9 @@ local function partsOf(root: Instance): { BasePart }
 	return list
 end
 
--- ===== Visibilité locale (LocalTransparencyModifier : rendu à 0 au nettoyage) =====
+-- ===== Visibilité des accessoires (LocalTransparencyModifier ; détruits à la fin par Props.ClearAll) =====
 
 type Fadeable = { parts: { BasePart }, decals: { Decal }, lights: { Light }, alpha: number }
-type Group = { parts: { BasePart }, rel: { CFrame }, axis: CFrame }
-type ActorState = { entries: { HeritageCinematic.Play }, tracks: { [number]: AnimationTrack? }, current: number? }
 
 local function fadeable(model: Instance): Fadeable
 	local decals: { Decal } = {}
@@ -134,7 +153,7 @@ local function fadeable(model: Instance): Fadeable
 	return { parts = partsOf(model), decals = decals, lights = lights, alpha = -1 }
 end
 
--- alpha 1 = visible, 0 = caché (fondu sur place si entre les deux).
+-- alpha 1 = visible, 0 = caché (fondu sur place si entre les deux : silhouette, neige du câble).
 local function setAlpha(item: Fadeable, alpha: number)
 	alpha = math.clamp(alpha, 0, 1)
 	if math.abs(item.alpha - alpha) < 1e-3 then
@@ -151,23 +170,80 @@ local function setAlpha(item: Fadeable, alpha: number)
 		decal.LocalTransparencyModifier = modifier
 	end
 	for _, light in item.lights do
-		light.Enabled = alpha > 0.5
+		light.Enabled = alpha > 0.5 and light:GetAttribute("MET_HeritageOff") ~= true
 	end
 end
 
--- ===== Personnages =====
+-- ===== Monde caché (station construite, vrai téléski, visiteurs, télésièges) : rendu tel quel à la fin =====
 
-local function rig(assetName: string, fallback: string, style: Props.MannequinStyle): Model
-	local model = Props.FromAsset(assetName)
-	if model then
-		model.Parent = Props.Folder()
-		return model
+type HideGroup = {
+	active: boolean,
+	saved: { [Instance]: any },
+	conns: { RBXScriptConnection },
+	roots: () -> { Instance },
+	keep: (Instance) -> boolean, -- vrai : cette instance n'est PAS cachée par ce groupe
+}
+
+local function hideOne(group: HideGroup, item: Instance)
+	if group.saved[item] ~= nil or group.keep(item) then
+		return
 	end
-	return Props.Mannequin(fallback, style).model
+	if item:IsA("BasePart") or item:IsA("Decal") then
+		group.saved[item] = (item :: any).LocalTransparencyModifier;
+		(item :: any).LocalTransparencyModifier = 1
+	elseif
+		item:IsA("Light")
+		or item:IsA("ParticleEmitter")
+		or item:IsA("Beam")
+		or item:IsA("Trail")
+		or item:IsA("BillboardGui")
+		or item:IsA("SurfaceGui")
+	then
+		group.saved[item] = (item :: any).Enabled;
+		(item :: any).Enabled = false
+	end
 end
 
-local function placeRig(model: Model, at: Vector3, facing: Vector3)
-	model:PivotTo(CFrame.lookAt(at, at + flat(facing)))
+local function newGroup(roots: () -> { Instance }, keep: (Instance) -> boolean): HideGroup
+	return { active = false, saved = {}, conns = {}, roots = roots, keep = keep }
+end
+
+local function setHidden(group: HideGroup, hidden: boolean)
+	if hidden == group.active then
+		return
+	end
+	group.active = hidden
+	if hidden then
+		for _, root in group.roots() do
+			hideOne(group, root)
+			for _, item in root:GetDescendants() do
+				hideOne(group, item)
+			end
+			table.insert(
+				group.conns,
+				root.DescendantAdded:Connect(function(item)
+					if group.active then
+						hideOne(group, item)
+					end
+				end)
+			)
+		end
+	else
+		for _, conn in group.conns do
+			conn:Disconnect()
+		end
+		table.clear(group.conns)
+		for item, value in group.saved do
+			pcall(function()
+				if item:IsA("BasePart") or item:IsA("Decal") then
+					(item :: any).LocalTransparencyModifier = value
+				else
+					(item :: any).Enabled = value
+				end
+			end)
+		end
+		table.clear(group.saved)
+	end
 end
 
 -- ===== Effets =====
@@ -184,8 +260,34 @@ local function emitter(at: CFrame, props: { [string]: any }): (Part, ParticleEmi
 	return holder, fx
 end
 
+-- Lampe de la ligne allumée ou éteinte, notée pour que setAlpha ne rallume pas une lampe éteinte.
+local function setLamp(model: Instance, lit: boolean)
+	Props.SetLight(model, lit)
+	for _, light in model:GetDescendants() do
+		if light:IsA("Light") then
+			light:SetAttribute("MET_HeritageOff", not lit)
+			if not lit then
+				light.Enabled = false
+			end
+		end
+	end
+end
+
 local function sequenceOf(a: number, b: number): NumberSequence
 	return NumberSequence.new({ NumberSequenceKeypoint.new(0, a), NumberSequenceKeypoint.new(1, b) })
+end
+
+local function oldStationModel(ctx: SceneContext): Model?
+	for _, root in { ctx.world.station, ctx.world.valley } :: { Instance? } do
+		if root then
+			for _, item in (root :: Instance):GetDescendants() do
+				if item:IsA("Model") and string.find(item.Name, "OldStation", 1, true) then
+					return item
+				end
+			end
+		end
+	end
+	return nil
 end
 
 function HeritageScene.StreamPoints(ctx: SceneContext): { Vector3 }
@@ -197,160 +299,152 @@ function HeritageScene.StreamPoints(ctx: SceneContext): { Vector3 }
 		ctx.toWorld((bottom.X + top.X) / 2, (bottom.Y + top.Y) / 2),
 		ctx.toWorld(counter.x, counter.z),
 		ctx.toWorld(old.x, old.z),
-		ctx.toWorld(-5, -125),
 	}
 end
 
-function HeritageScene.Build(ctx: SceneContext, tier: Tier): Scene
+-- ===== Construction =====
+
+function HeritageScene.Build(ctx: SceneContext, tier: Tier, anims: boolean): Scene
 	local world = ctx.world
-	local function ground(p: Vector3): Vector3
+	local notes: { string } = {}
+	local function note(line: string)
+		table.insert(notes, line)
+	end
+	local function groundY(p: Vector3): number
 		local y = world.groundAt(p.X, p.Z)
-		return Vector3.new(p.X, if typeof(y) == "number" then y else p.Y, p.Z)
+		return if typeof(y) == "number" then y else p.Y
+	end
+	local function ground(p: Vector3): Vector3
+		return Vector3.new(p.X, groundY(p), p.Z)
 	end
 
 	-- ----- Repères -----
 	local bottomM, topM, liftModel = findLift(ctx)
-	local liftBottom = ctx.toWorld(bottomM.X, bottomM.Y)
+	local realLift = liftModel ~= nil
+	local liftBottom = ground(ctx.toWorld(bottomM.X, bottomM.Y))
 	local liftTop = ctx.toWorld(topM.X, topM.Y)
-	local up = flat(liftTop - liftBottom) -- +Z du pied du mât : la ligne qui monte
-	local liftFoot = CFrame.lookAt(liftBottom, liftBottom - up)
-	local kitFoot = CFrame.new(ground((liftFoot * CFrame.new(KIT_SIDE, 0, 0)).Position)) * liftFoot.Rotation
-	local leverFoot = CFrame.new(ground((kitFoot * LEVER_OFFSET).Position)) * kitFoot.Rotation
+	local up = flat(liftTop - liftBottom) -- la ligne qui monte
+	-- Repère du kit : LookVector vers l'aval (face −Z des modèles de l'Art), +Z = la ligne qui monte.
+	local kitFoot = CFrame.lookAt(liftBottom, liftBottom - up)
+	local cabinFoot = CFrame.new(ground((kitFoot * CABIN_OFFSET).Position)) * kitFoot.Rotation
 	local counterSpot = ValleyTemplate.Spots.Counter
-	local counterPos = ctx.toWorld(counterSpot.x, counterSpot.z)
-	-- Vers le parking : z de la vallée décroissant (la ligne monte vers +z).
+	local counterPos = ground(ctx.toWorld(counterSpot.x, counterSpot.z))
 	local downhill = flat((world.origin * CFrame.new(0, 0, -10)).Position - world.origin.Position)
 	local counterFoot = CFrame.lookAt(counterPos, counterPos + downhill)
 	local benchFoot = CFrame.new(ground((counterFoot * CFrame.new(4, 0, -4)).Position)) * counterFoot.Rotation
+	local limbs: { [BasePart]: boolean } = {}
 
-	-- ----- Kit « gros plan » du téléski (neuf : passé ; rouillé : présent) -----
+	-- ----- Kit du téléski d'Émile (poulie neuve : passé ; rouillée : présent ; cabane du levier neuve) -----
 	local function kit(name: string, at: CFrame): Model?
 		local model = Props.FromAsset(name)
 		if model then
 			model:PivotTo(at)
 			model.Parent = Props.Folder()
+		else
+			note(`modèle {name} absent : repli en volumes simples`)
 		end
 		return model
 	end
 	local pulleyNew = kit("PulleyNew", kitFoot)
 	local pulleyRusty = kit("PulleyRusty", kitFoot)
-	local leverNew = kit("LeverNew", leverFoot)
-	local leverRusty = kit("LeverRusty", leverFoot)
-	local fallbackKit: Model? = nil
-	if pulleyNew == nil then
-		-- Repli : mât, poulie et palier en volumes simples.
-		local model = Instance.new("Model")
-		model.Name = "Prop_HeritageKitFallback"
+	local cabin = kit("LeverNew", cabinFoot)
+	local pulleyRef = pulleyNew or pulleyRusty
+	local fallbackKit = Instance.new("Model")
+	fallbackKit.Name = "Prop_HeritageKitFallback"
+	if pulleyRef == nil then
 		Props.Part(
-			model,
+			fallbackKit,
 			"Mast",
-			Vector3.new(1.2, 4, 1.2),
-			kitFoot * CFrame.new(0, 2, 0),
+			Vector3.new(1.2, 3.4, 1.2),
+			kitFoot * CFrame.new(0, 1.7, 0),
 			COLORS.Iron,
 			Enum.Material.Metal
 		)
 		Props.Part(
-			model,
-			"_Wheel_",
-			Vector3.new(0.6, 8, 8),
-			kitFoot * CFrame.new(0, 3.9, 0) * CFrame.Angles(0, 0, math.rad(90)),
-			COLORS.Iron,
-			Enum.Material.Metal,
+			fallbackKit,
+			"Wheel",
+			Vector3.new(0.6, 8.6, 8.6),
+			kitFoot * CFrame.new(0, 3.75, 0) * CFrame.Angles(0, 0, math.rad(90)),
+			COLORS.Red,
+			Enum.Material.SmoothPlastic,
 			Enum.PartType.Cylinder
 		)
+	end
+	if cabin == nil then
 		Props.Part(
-			model,
-			"Bearing",
-			Vector3.new(1, 0.8, 1.4),
-			kitFoot * CFrame.new(0, 3.8, -0.7),
-			COLORS.Rust,
-			Enum.Material.Metal
-		)
-		Props.Part(
-			model,
+			fallbackKit,
 			"LeverBox",
 			Vector3.new(2.5, 4, 1.5),
-			leverFoot * CFrame.new(0, 2, 0),
+			cabinFoot * CFrame.new(0, 2, 0),
 			COLORS.Wood,
 			Enum.Material.WoodPlanks
 		)
-		model.Parent = Props.Folder()
-		fallbackKit = model
 	end
-	local bolt = marker(pulleyNew or pulleyRusty, "BoltTop") or kitFoot * CFrame.new(0, 3.8, -0.7)
-	local boltCF = CFrame.new(bolt.Position) * kitFoot.Rotation
-	local hub = (marker(pulleyNew or pulleyRusty, "HubAxis") or kitFoot * CFrame.new(0, 3.75, 0)).Position
-	local stand = marker(pulleyNew or pulleyRusty, "Stand") or kitFoot * CFrame.new(0, 0, -5.51)
-	local leverStand = marker(leverNew or leverRusty, "Stand") or leverFoot * CFrame.new(1.07, 0, -2.5)
-	local leverGrip = (marker(leverNew or leverRusty, "LeverGrip") or leverFoot * CFrame.new(0.3, 4.4, -1.9)).Position
-	local lampBulb = (marker(leverNew or leverRusty, "LampBulb") or leverFoot * CFrame.new(1.7, 7.1, -0.75)).Position
-	local pylonStand = kitFoot * CFrame.new(0.3, 0, -3.6)
-
-	-- Groupes mobiles : roue (axe Y de HubAxis), levier (axe X de LeverAxis), neige du câble.
-	local function group(model: Model?, tags: { string }, axisName: string): Group?
-		if model == nil then
-			return nil
-		end
-		local axis = marker(model, axisName)
-		if axis == nil then
-			return nil
-		end
-		local out: Group = { parts = {}, rel = {}, axis = axis }
-		for _, part in partsOf(model) do
-			for _, tag in tags do
-				if string.find(part.Name, tag, 1, true) then
-					table.insert(out.parts, part)
-					table.insert(out.rel, axis:ToObjectSpace(part.CFrame))
-					break
-				end
-			end
-		end
-		return if #out.parts > 0 then out else nil
-	end
-	local function turn(g: Group?, rotation: CFrame)
-		if g == nil then
-			return
-		end
-		local frame = g.axis * rotation
-		for index, part in g.parts do
-			part.CFrame = frame * g.rel[index]
-		end
-	end
-	local wheelNew = group(pulleyNew, { "_Wheel_", "_Bolt_" }, "HubAxis")
-	local wheelRusty = group(pulleyRusty, { "_Wheel_", "_Bolt_" }, "HubAxis")
-	local handleNew = group(leverNew, { "_Lever_" }, "LeverAxis")
-	local handleRusty = group(leverRusty, { "_Lever_" }, "LeverAxis")
-	local cableSnow: { BasePart } = {}
-	if pulleyRusty then
-		for _, part in partsOf(pulleyRusty) do
-			if string.find(part.Name, "_CableSnow_", 1, true) then
-				table.insert(cableSnow, part)
-			end
-		end
-	end
-	local onToOff = if leverNew and typeof(leverNew:GetAttribute("MET_LeverOnToOffDeg")) == "number"
-		then leverNew:GetAttribute("MET_LeverOnToOffDeg") :: number
+	fallbackKit.Parent = Props.Folder()
+	local bolt = (marker(pulleyRef, "BoltTop") or kitFoot * CFrame.new(0, 4.37, -3.55)).Position
+	local stand = (marker(pulleyRef, "Stand") or kitFoot * CFrame.new(0, 0, -5.51)).Position
+	local leverAxis = marker(cabin, "LeverAxis") or cabinFoot * CFrame.new(0.32, 3.6, -0.62)
+	local gripOn = (marker(cabin, "LeverGrip") or cabinFoot * CFrame.new(0.32, 5.12, -0.3)).Position
+	local lampBulb = (marker(cabin, "LampBulb") or cabinFoot * CFrame.new(1.7, 7.1, -0.75)).Position
+	local cabinStand = (marker(cabin, "Stand") or cabinFoot * CFrame.new(1.07, 0.18, -2.5)).Position
+	local onToOff = if cabin and typeof(cabin:GetAttribute("MET_LeverOnToOffDeg")) == "number"
+		then cabin:GetAttribute("MET_LeverOnToOffDeg") :: number
 		else -70
 
-	-- Câble local (deux brins) des gares d'Émile vers le haut de la ligne.
+	-- Poignée du levier (groupe « _Lever_ » autour de l'axe X de LeverAxis) et lampe de la cabane (« _Lamp_ »).
+	local handleParts: { BasePart } = {}
+	local handleRel: { CFrame } = {}
+	local lampParts: { BasePart } = {}
+	if cabin then
+		for _, part in partsOf(cabin) do
+			if string.find(part.Name, "_Lever_", 1, true) then
+				table.insert(handleParts, part)
+				table.insert(handleRel, leverAxis:ToObjectSpace(part.CFrame))
+			elseif string.find(part.Name, "_Lamp_", 1, true) then
+				table.insert(lampParts, part)
+			end
+		end
+	end
+	local function leverAt(u: number): CFrame
+		return leverAxis * CFrame.Angles(math.rad(onToOff * u), 0, 0)
+	end
+	local function gripAt(u: number): Vector3
+		return leverAt(u) * leverAxis:PointToObjectSpace(gripOn)
+	end
+	local cabinLight = Instance.new("PointLight")
+	cabinLight.Color = WARM
+	cabinLight.Brightness = 2.2
+	ParticleBudget.Light(tier, cabinLight, 14)
+	local cabinHolder =
+		Props.Part(Props.Folder(), "Prop_HeritageCabinLight", Vector3.new(0.3, 0.3, 0.3), CFrame.new(lampBulb), WARM)
+	cabinHolder.Transparency = 1
+	cabinLight.Parent = cabinHolder
+
+	-- Câble local (deux brins) : des poulies d'Émile vers le haut de la ligne, en suivant le sol (sort du cadre).
 	local cableModel = Instance.new("Model")
 	cableModel.Name = "Prop_HeritageCable"
-	local function cablePoint(side: number, d: number): Vector3
-		local base = (kitFoot * CFrame.new(side * 4.13, 0, d)).Position
-		local start = (kitFoot * CFrame.new(side * 4.13, 3.95, 4.5)).Position
-		local high = ground(base) + Vector3.new(0, CABLE_HEIGHT, 0)
-		local u = math.clamp((d - 4.5) / 20, 0, 1)
-		return start:Lerp(high, u * u * (3 - 2 * u))
-	end
-	for _, side in { -1, 1 } do
-		local last = cablePoint(side, 4.5)
-		for d = 10, CABLE_LENGTH, 10 do
-			local p = cablePoint(side, d)
+	local dropLeft = (marker(pulleyRef, "CableDropLeft") or kitFoot * CFrame.new(-4.13, 3.95, 4.5)).Position
+	local dropRight = (marker(pulleyRef, "CableDropRight") or kitFoot * CFrame.new(4.13, 3.95, 4.5)).Position
+	for _, drop in { dropLeft, dropRight } do
+		local side = kitFoot:PointToObjectSpace(drop).X
+		local function point(d: number): Vector3
+			if d <= 4.5 then
+				return drop
+			end
+			local base = (kitFoot * CFrame.new(side, 0, d)).Position
+			local u = math.clamp((d - 4.5) / 40, 0, 1)
+			local height = drop.Y - groundY(base)
+			local wanted = height + (CABLE_HEIGHT - height) * (u * u * (3 - 2 * u))
+			return Vector3.new(base.X, groundY(base) + wanted, base.Z)
+		end
+		local last = point(4.5)
+		for d = 12.5, CABLE_LENGTH, 8 do
+			local p = point(d)
 			local length = (p - last).Magnitude
 			Props.Part(
 				cableModel,
 				"Cable",
-				Vector3.new(length, 0.18, 0.18),
+				Vector3.new(length + 0.05, 0.16, 0.16),
 				CFrame.lookAt((p + last) / 2, p) * CFrame.Angles(0, math.rad(90), 0),
 				COLORS.Iron,
 				Enum.Material.Metal,
@@ -361,102 +455,168 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier): Scene
 	end
 	cableModel.Parent = Props.Folder()
 
+	-- Lampes de la ligne (plans 5 et 6), allumées une à une. Locales : l'Art doit les ajouter au vrai téléski
+	-- restauré, sinon elles disparaissent à la fin (sous le noir).
+	local lamps: { { model: Model, lit: boolean, at: number } } = {}
+	local lampModel = Instance.new("Model")
+	lampModel.Name = "Prop_HeritageLamps"
+	lampModel.Parent = Props.Folder()
+	for index = 1, CFG.Lamps.count do
+		local base =
+			ground((kitFoot * CFrame.new(CFG.Lamps.side, 0, CFG.Lamps.first + (index - 1) * CFG.Lamps.step)).Position)
+		local lamp = Props.StreetLamp(CFrame.lookAt(base, base - kitFoot.RightVector))
+		lamp:ScaleTo(0.6)
+		lamp.Parent = lampModel
+		for _, light in lamp:GetDescendants() do
+			if light:IsA("PointLight") then
+				ParticleBudget.Light(tier, light, 20)
+			end
+		end
+		setLamp(lamp, false)
+		table.insert(lamps, { model = lamp, lit = false, at = CFG.Lamps.from + (index - 1) * CFG.Lamps.interval })
+	end
+
 	-- ----- Personnages (rigs R15 de l'Art, sinon mannequins) -----
 	local youngStyle: Props.MannequinStyle = { coat = COLORS.Charcoal, hat = COLORS.Navy, scarf = COLORS.Red }
 	local oldStyle: Props.MannequinStyle = { coat = COLORS.Charcoal, scarf = COLORS.Red, skin = COLORS.SkinOld }
-	local emileBolt = rig("EmileYoung", "Emile", youngStyle)
-	placeRig(emileBolt, stand.Position, kitFoot.LookVector * -1)
-	local emileCounter = rig("EmileYoung", "Emile", youngStyle)
-	placeRig(emileCounter, (counterFoot * CFrame.new(0, 0, 2.5)).Position, counterFoot.LookVector)
-	local emileBench = rig("EmileOld", "Emile", oldStyle)
-	placeRig(emileBench, benchFoot.Position, benchFoot.LookVector)
-	local emileNight = rig("EmileOld", "Emile", oldStyle)
-	local child = rig("ChildPerche", "Skier", { coat = COLORS.Red })
-	local childPerch = Props.FromAsset("Perche")
-	if childPerch then
-		childPerch.Parent = Props.Folder()
+	local function character(assetName: string, fallback: string, style: Props.MannequinStyle): Model
+		local model = Props.FromAsset(assetName)
+		if model then
+			model.Parent = Props.Folder()
+			return model
+		end
+		note(`personnage {assetName} absent : mannequin (pose droite)`)
+		return Props.Mannequin(fallback, style).model
+	end
+	local function prepare(model: Model, label: string): Rig?
+		local rig = PoseRig.Prepare(model)
+		if rig then
+			for part in PoseRig.Limbs(rig) do
+				limbs[part] = true
+			end
+		else
+			note(`{label} : pas un rig R15, pose droite`)
+		end
+		return rig
+	end
+	local function facing(at: Vector3, toward: Vector3): CFrame
+		return CFrame.lookAt(at, at + flat(toward))
+	end
+	local poses: { [string]: Pose } = {}
+	for name, def in CFG.Poses do
+		poses[name] = PoseRig.FromDegrees(def)
 	end
 
-	-- Copie de l'avatar : seuls avant-bras et mains restent visibles (§5.2) ; repli : bras d'Émile jeune.
-	local arms: Model? = nil
-	local armsHeight = 0
-	local okCopy, copy, height = pcall(Props.AvatarCopy, world.character)
-	if okCopy and copy and copy:FindFirstChild("RightLowerArm") then
-		arms, armsHeight = copy, height
-	else
-		if okCopy and copy then
-			copy:Destroy()
+	local actors: { Actor } = {}
+	local function actor(name: string, model: Model, rig: Rig?, pivot: CFrame, pose: Pose): Actor
+		local mode: HeritageCinematic.ActorMode = if anims then "Anim" else (CFG.ActorModes[name] or "Pose")
+		local entries = Rules.PlaysOf(CFG.Plays, name)
+		if #entries == 0 then
+			mode = "Pose"
 		end
-		arms = rig("EmileYoung", "Emile", youngStyle)
-	end
-	local armsModel = arms :: Model
-	local KEEP = { LeftLowerArm = true, LeftHand = true, RightLowerArm = true, RightHand = true }
-	local armsParts: { BasePart } = {}
-	for _, part in partsOf(armsModel) do
-		local keep = KEEP[part.Name] == true
-		part.LocalTransparencyModifier = if keep then 0 else 1
-		if keep then
-			table.insert(armsParts, part)
-		end
-	end
-	for _, item in armsModel:GetDescendants() do
-		if item:IsA("Decal") then
-			item.LocalTransparencyModifier = 1
-		end
-	end
-	local function placeArms(at: CFrame)
-		armsModel:PivotTo(at * CFrame.new(0, armsHeight, 0))
-	end
-
-	-- Silhouette de la fenêtre (§2 plan 8b) : gare historique, fenêtre est.
-	local oldSpec = Heritage.Specs.OldStation
-	local oldModel: Instance? = nil
-	for _, item in world.valley:GetDescendants() do
-		if item:IsA("Model") and string.find(item.Name, "OldStation", 1, true) then
-			oldModel = item
-			break
-		end
-	end
-	local east = flat((world.origin * CFrame.new(10, 0, 0)).Position - world.origin.Position)
-	local windowBase: Vector3
-	if oldModel and oldModel:IsA("Model") then
-		local box, size = oldModel:GetBoundingBox()
-		local reach = math.abs(box.RightVector:Dot(east)) * size.X / 2 + math.abs(box.LookVector:Dot(east)) * size.Z / 2
-		windowBase = ground(box.Position + east * (reach + 0.4))
-	else
-		windowBase = ground(ctx.toWorld(oldSpec.x + oldSpec.size.X / 2 + 0.2, oldSpec.z))
-	end
-	local windowFoot = CFrame.lookAt(windowBase + Vector3.new(0, 3, 0), windowBase + Vector3.new(0, 3, 0) + east)
-	local window = kit("ChaletWindow", windowFoot)
-	local windowCenter = marker(window, "WindowCenter") or windowFoot * CFrame.new(0, 4.2, 0)
-	local silhouette = rig("EmileOld", "Emile", oldStyle)
-	local headMarker = marker(window, "SilhouetteHead") or windowFoot * CFrame.new(-0.1, 4.6, 1.12)
-	local silhouetteFoot = headMarker * CFrame.new(0, -5.1, 0.6)
-	placeRig(silhouette, silhouetteFoot.Position, east)
-	local silhouetteRig = silhouette:FindFirstChildOfClass("Humanoid") ~= nil
-	local kitSilhouette: BasePart? = nil
-	if window then
-		for _, part in partsOf(window) do
-			if string.find(part.Name, "_Silhouette_", 1, true) then
-				kitSilhouette = part
-				part.LocalTransparencyModifier = 1 -- montrée au plan 8b seulement si le rig R15 manque
+		local tracks: { [number]: AnimationTrack? } = {}
+		if mode == "Anim" then
+			for index, entry in entries do
+				tracks[index] = AnimationBank.Load(model, entry.gesture)
 			end
 		end
-		local roomLight = Instance.new("PointLight")
-		roomLight.Color = WARM
-		roomLight.Brightness = 2.5
-		roomLight.Range = 10
-		roomLight.Shadows = tier.lampShadows
-		roomLight.Parent = Props.Part(
-			Props.Folder(),
-			"Prop_HeritageRoomLight",
-			Vector3.new(0.4, 0.4, 0.4),
-			(marker(window, "RoomLight") or windowFoot * CFrame.new(0, 4.3, 1.3)) * CFrame.new(0, 0, 0.8),
-			WARM
-		)
+		local item: Actor = {
+			name = name,
+			model = model,
+			rig = rig,
+			pivot = pivot,
+			pose = pose,
+			mode = mode,
+			entries = entries,
+			tracks = tracks,
+			current = nil,
+		}
+		if rig then
+			PoseRig.Place(rig, pivot)
+			if mode == "Pose" then
+				PoseRig.Apply(rig, pose)
+			end
+		else
+			model:PivotTo(pivot)
+		end
+		table.insert(actors, item)
+		return item
 	end
 
-	-- ----- Guichet et banc d'Émile, clients, skieurs -----
+	-- Émile jeune au boulon (plan 2) : bras droit tendu jusqu'au boulon, il glisse d'au plus 1,2 stud.
+	local youngModel = character("EmileYoung", "Emile", youngStyle)
+	local youngRig = prepare(youngModel, "Émile jeune")
+	local youngPivot = facing(stand, -kitFoot.LookVector)
+	local youngPose = poses.BoltReach
+	if youngRig then
+		local err
+		youngPose, youngPivot, err =
+			PoseRig.SolveReach(youngRig, youngPose, youngPivot, bolt + Vector3.new(0, 0.2, 0), 1.2)
+		note(`Émile jeune : paume à {string.format("%.2f", err)} stud du boulon`)
+	end
+	local young = actor("EmileBolt", youngModel, youngRig, youngPivot, youngPose)
+
+	-- Émile âgé sur le banc (plan 3).
+	local bench: Instance
+	local assets = ReplicatedStorage:FindFirstChild("MET_Assets")
+	local benchAsset = if assets then assets:FindFirstChild("MET_KitV_Bench_Wood", true) else nil
+	local seat: Vector3
+	if benchAsset and (benchAsset:IsA("Model") or benchAsset:IsA("BasePart")) then
+		local clone = benchAsset:Clone()
+		if clone:IsA("Model") then
+			clone:PivotTo(benchFoot)
+		else
+			(clone :: BasePart).CFrame = benchFoot * CFrame.new(0, (clone :: BasePart).Size.Y / 2, 0)
+		end
+		clone.Parent = Props.Folder()
+		bench = clone
+		local seatMarker: Attachment? = nil
+		for _, item in clone:GetDescendants() do
+			if item:IsA("Attachment") and item.Name == "Seat_1" then
+				seatMarker = item
+				break
+			end
+		end
+		seat = if seatMarker then seatMarker.WorldPosition else (benchFoot * CFrame.new(0, 1.75, 0)).Position
+		note(`banc : assise {if seatMarker then "repère Seat_1" else "1,75 stud (sans repère)"}`)
+	else
+		local model = Instance.new("Model")
+		model.Name = "Prop_HeritageBench"
+		Props.Part(
+			model,
+			"Seat",
+			Vector3.new(5, 0.4, 1.6),
+			benchFoot * CFrame.new(0, 1.55, 0),
+			COLORS.Wood,
+			Enum.Material.Wood
+		)
+		Props.Part(
+			model,
+			"Back",
+			Vector3.new(5, 1.4, 0.3),
+			benchFoot * CFrame.new(0, 2.6, 0.7),
+			COLORS.Wood,
+			Enum.Material.Wood
+		)
+		model.Parent = Props.Folder()
+		bench = model
+		seat = (benchFoot * CFrame.new(0, 1.75, 0)).Position
+		note("banc : MET_KitV_Bench_Wood absent, banc simple")
+	end
+	local benchModel = character("EmileOld", "Emile", oldStyle)
+	local benchRig = prepare(benchModel, "Émile âgé (banc)")
+	local benchPivot = facing(Vector3.new(seat.X, groundY(seat), seat.Z), benchFoot.LookVector)
+	local benchPose = poses.Sit
+	if benchRig then
+		benchPose, benchPivot = PoseRig.SolveSit(benchRig, benchPose, benchPivot, seat, groundY(seat))
+		local hips = PoseRig.JointPosition(benchRig, "LeftHip", benchPose, benchPivot)
+		note(
+			`Émile âgé assis : hanche à {if hips then string.format("%.2f", hips.Y - seat.Y) else "?"} stud au-dessus de l'assise`
+		)
+	end
+	local seated = actor("EmileBench", benchModel, benchRig, benchPivot, benchPose)
+
+	-- Guichet fermé derrière le banc (plan 3).
 	local booth = Instance.new("Model")
 	booth.Name = "Prop_HeritageBooth"
 	Props.Part(
@@ -483,136 +643,141 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier): Scene
 		COLORS.Brown,
 		Enum.Material.Wood
 	)
-	booth.Parent = Props.Folder()
-	local shutter = Props.Part(
-		Props.Folder(),
-		"Prop_HeritageShutter",
-		Vector3.new(7.6, 2.4, 0.2),
-		counterFoot * CFrame.new(0, 5.6, 0.2),
+	Props.Part(
+		booth,
+		"Shutter",
+		Vector3.new(7.6, 3.6, 0.2),
+		counterFoot * CFrame.new(0, 5.0, 0.2),
 		COLORS.Shutter,
 		Enum.Material.Metal
 	)
-	local bench = nil :: Instance?
-	local assets = ReplicatedStorage:FindFirstChild("MET_Assets")
-	local benchAsset = if assets then assets:FindFirstChild("MET_KitV_Bench_Wood", true) else nil
-	if benchAsset and (benchAsset:IsA("Model") or benchAsset:IsA("BasePart")) then
-		local clone = benchAsset:Clone()
-		for _, part in partsOf(clone) do
-			part.Anchored = true
-			part.CanCollide = false
-			part.CanQuery = false
-			part.CanTouch = false
+	booth.Parent = Props.Folder()
+
+	-- Émile âgé au levier (plan 4) : main droite sur la poignée ; le bras suit la poignée pendant qu'il tire.
+	local leverModel = character("EmileOld", "Emile", oldStyle)
+	local leverRig = prepare(leverModel, "Émile âgé (levier)")
+	local leverPivot = facing(cabinStand, -cabinFoot.LookVector)
+	local pullPoses: { Pose } = {}
+	local PULL_STEPS = 6
+	if leverRig then
+		local first, moved, err = PoseRig.SolveReach(leverRig, poses.LeverReach, leverPivot, gripAt(0), 1.2)
+		leverPivot = moved
+		pullPoses[1] = first
+		for step = 1, PULL_STEPS - 1 do
+			pullPoses[step + 1] = (
+				PoseRig.SolveReach(leverRig, poses.LeverReach, leverPivot, gripAt(step / (PULL_STEPS - 1)), 0)
+			)
 		end
-		if clone:IsA("Model") then
-			clone:PivotTo(benchFoot)
-		else
-			(clone :: BasePart).CFrame = benchFoot * CFrame.new(0, (clone :: BasePart).Size.Y / 2, 0)
-		end
-		clone.Parent = Props.Folder()
-		bench = clone
+		note(`Émile âgé au levier : paume à {string.format("%.2f", err)} stud de la poignée`)
+	end
+	local leverActor = actor("EmileLever", leverModel, leverRig, leverPivot, pullPoses[1] or poses.Stand)
+
+	-- Avatar du joueur à la poulie rouillée (plan 5), vu en entier, de côté.
+	local playerModel: Model
+	local playerHeight = 0
+	local okCopy, copy, height = pcall(Props.AvatarCopy, world.character)
+	if okCopy and copy then
+		playerModel, playerHeight = copy, height
 	else
-		local model = Instance.new("Model")
-		model.Name = "Prop_HeritageBench"
-		Props.Part(
-			model,
-			"Seat",
-			Vector3.new(5, 0.4, 1.6),
-			benchFoot * CFrame.new(0, 1.6, 0),
-			COLORS.Wood,
-			Enum.Material.Wood
-		)
-		Props.Part(
-			model,
-			"Back",
-			Vector3.new(5, 1.4, 0.3),
-			benchFoot * CFrame.new(0, 2.6, 0.7),
-			COLORS.Wood,
-			Enum.Material.Wood
-		)
-		model.Parent = Props.Folder()
-		bench = model
+		note("copie de l'avatar impossible : mannequin")
+		playerModel = Props.Mannequin("Skier", { coat = COLORS.Red }).model
 	end
-	local benchSnow = Props.Part(
+	local playerRig = prepare(playerModel, "avatar du joueur")
+	local playerPivot = facing(stand + Vector3.new(0, playerHeight, 0), -kitFoot.LookVector)
+	local playerPose = poses.BoltReach
+	if playerRig then
+		local err
+		playerPose, playerPivot, err =
+			PoseRig.SolveReach(playerRig, playerPose, playerPivot, bolt + Vector3.new(0, 0.2, 0), 1.5)
+		note(`avatar : paume à {string.format("%.2f", err)} stud du boulon`)
+	end
+	local playerActor = actor("Player", playerModel, playerRig, playerPivot, playerPose)
+
+	-- Clés à cliquet : de la paume au boulon, recalculées chaque image par cinématique directe (aucun retard).
+	local function wrench(): (Part, Part)
+		local handle = Props.Part(
+			Props.Folder(),
+			"Prop_HeritageWrench",
+			Vector3.new(0.14, 0.14, 1),
+			CFrame.identity,
+			COLORS.Iron,
+			Enum.Material.Metal
+		)
+		local head = Props.Part(
+			Props.Folder(),
+			"Prop_HeritageWrenchHead",
+			Vector3.new(0.36, 0.14, 0.36),
+			CFrame.identity,
+			COLORS.Iron,
+			Enum.Material.Metal
+		)
+		handle.CastShadow = false
+		head.CastShadow = false
+		return handle, head
+	end
+	local youngWrench, youngWrenchHead = wrench()
+	local playerWrench, playerWrenchHead = wrench()
+
+	-- Silhouette à la fenêtre de la gare historique (plan 6) : fenêtre est.
+	local oldModel = oldStationModel(ctx)
+	local oldSpec = Heritage.Specs.OldStation
+	local east = flat((world.origin * CFrame.new(10, 0, 0)).Position - world.origin.Position)
+	local windowBase: Vector3
+	if oldModel then
+		local box, size = oldModel:GetBoundingBox()
+		local reach = math.abs(box.RightVector:Dot(east)) * size.X / 2 + math.abs(box.LookVector:Dot(east)) * size.Z / 2
+		windowBase = ground(box.Position + east * (reach + 0.4))
+	else
+		windowBase = ground(ctx.toWorld(oldSpec.x + oldSpec.size.X / 2 + 0.2, oldSpec.z))
+		note("gare historique introuvable : fenêtre posée d'après la Config")
+	end
+	local windowFoot = CFrame.lookAt(windowBase + Vector3.new(0, 3, 0), windowBase + Vector3.new(0, 3, 0) + east)
+	local window = kit("ChaletWindow", windowFoot)
+	local windowCenter = (marker(window, "WindowCenter") or windowFoot * CFrame.new(0, 4.2, 0)).Position
+	local roomLight = Instance.new("PointLight")
+	roomLight.Color = WARM
+	roomLight.Brightness = 2.5
+	roomLight.Range = 10
+	roomLight.Shadows = tier.lampShadows
+	local roomHolder = Props.Part(
 		Props.Folder(),
-		"Prop_HeritageBenchSnow",
-		Vector3.new(4.8, 0.25, 1.5),
-		benchFoot * CFrame.new(0, 1.95, 0),
-		COLORS.White,
-		Enum.Material.Snow
+		"Prop_HeritageRoomLight",
+		Vector3.new(0.3, 0.3, 0.3),
+		(marker(window, "RoomLight") or windowFoot * CFrame.new(0, 4.3, 1.3)) * CFrame.new(0, 0, 0.8),
+		WARM
 	)
-	local snowSheets = Instance.new("Model")
-	snowSheets.Name = "Prop_HeritageSnowSheets"
-	for index = -1, 1 do
-		local at = ground((counterFoot * CFrame.new(index * 30, 0, 45 + math.abs(index) * 10)).Position)
-		Props.Part(
-			snowSheets,
-			"Sheet",
-			Vector3.new(34, 0.5, 50),
-			CFrame.new(at + Vector3.new(0, 0.15, 0)) * counterFoot.Rotation,
-			COLORS.White,
-			Enum.Material.Snow
-		)
-	end
-	snowSheets.Parent = Props.Folder()
-
-	local queue: { Model } = {}
-	for index = 1, 4 do
-		local customer = Props.Mannequin("Skier", { coat = if index % 2 == 0 then COLORS.Navy else COLORS.Red }).model
-		placeRig(customer, (counterFoot * CFrame.new(-1 + index * 0.4, 0, -3 - (index - 1) * 2.2)).Position, -downhill)
-		table.insert(queue, customer)
-	end
-	local skiers: { { model: Model, x: number, phase: number, fade: Fadeable } } = {}
-	for index = 1, 8 do
-		local skier = Props.Mannequin("Skier", { coat = if index % 3 == 0 then COLORS.Red else COLORS.Navy }).model
-		table.insert(skiers, { model = skier, x = -36 + index * 9, phase = index * 1.37, fade = fadeable(skier) })
-	end
-	local riders: { { model: Model, fade: Fadeable, track: AnimationTrack? } } = {}
-	for _ = 1, 4 do
-		local rider = Props.Mannequin("Skier", { coat = COLORS.Navy }).model
-		table.insert(
-			riders,
-			{ model = rider, fade = fadeable(rider), track = AnimationBank.Load(rider, "Skier_TBarRide") }
-		)
-	end
-	local liftRiders: { { model: Model, fade: Fadeable } } = {}
-	for index = 1, 3 do
-		local rider = Props.Mannequin("Skier", { coat = if index == 2 then COLORS.Red else COLORS.Navy }).model
-		table.insert(liftRiders, { model = rider, fade = fadeable(rider) })
-	end
-
-	-- Lampes de la ligne (plan 7c) : à côté du vrai téléski, allumées du bas vers le haut. Locales à la cinématique :
-	-- l'Art doit les ajouter au vrai modèle du téléski restauré (n° 13 du §6), sinon le joueur les voit disparaître.
-	local lamps: { { model: Model, fade: Fadeable, lit: boolean } } = {}
-	for index = 1, LAMP_COUNT do
-		local base = ground(liftBottom + up * (16 * index) + liftFoot.RightVector * -5)
-		local lamp = Props.StreetLamp(CFrame.lookAt(base, base + liftFoot.LookVector))
-		lamp:ScaleTo(0.6)
-		for _, light in lamp:GetDescendants() do
-			if light:IsA("PointLight") then
-				ParticleBudget.Light(tier, light, 20)
+	roomHolder.Transparency = 1
+	roomLight.Parent = roomHolder
+	local kitSilhouette: BasePart? = nil
+	if window then
+		for _, part in partsOf(window) do
+			if string.find(part.Name, "_Silhouette_", 1, true) then
+				kitSilhouette = part
 			end
 		end
-		Props.SetLight(lamp, false)
-		table.insert(lamps, { model = lamp, fade = fadeable(lamp), lit = false })
+	end
+	local silhouetteModel = character("EmileOld", "Emile", oldStyle)
+	local silhouetteRig = prepare(silhouetteModel, "silhouette")
+	local headMarker = marker(window, "SilhouetteHead") or windowFoot * CFrame.new(-0.1, 4.6, 1.12)
+	local silhouetteFoot = (headMarker * CFrame.new(0, -5.1, 0.6)).Position
+	actor("Silhouette", silhouetteModel, silhouetteRig, facing(silhouetteFoot, east), poses.Silhouette)
+	if kitSilhouette and silhouetteRig then
+		kitSilhouette.LocalTransparencyModifier = 1 -- le rig R15 la remplace
+		kitSilhouette = nil
 	end
 
-	-- Lanterne d'Émile (plan 5) : seule source chaude.
-	local lanternPart = Props.Part(
-		Props.Folder(),
-		"Prop_HeritageLantern",
-		Vector3.new(0.5, 0.7, 0.5),
-		CFrame.new(lampBulb),
-		WARM,
-		Enum.Material.Neon
-	)
-	local lantern = Instance.new("PointLight")
-	lantern.Color = WARM
-	lantern.Brightness = 3
-	ParticleBudget.Light(tier, lantern, 16)
-	lantern.Parent = lanternPart
+	-- Skieurs immobiles à la gare (plan 1) : quatre, en file, tournés vers la gare.
+	local skiers = Instance.new("Model")
+	skiers.Name = "Prop_HeritageSkiers"
+	skiers.Parent = Props.Folder()
+	for index = 1, 4 do
+		local mannequin = Props.Mannequin("Skier", { coat = if index % 2 == 0 then COLORS.Navy else COLORS.Red }).model
+		local at = ground((kitFoot * CFrame.new(2.5 + (index % 2) * 0.6, 0, -8 - (index - 1) * 2.4)).Position)
+		mannequin:PivotTo(facing(at, -kitFoot.LookVector))
+		mannequin.Parent = skiers
+	end
 
-	-- ----- Particules (x1 / x0,5 / x0,33 selon le niveau, risque 10) -----
-	local factor = tier.factor
+	-- ----- Particules (x1 / x0,5 / x0,33 selon le niveau) -----
 	local snowHolder, snowFx = emitter(CFrame.identity, {
 		Texture = "rbxasset://textures/particles/sparkles_main.dds",
 		Color = ColorSequence.new(COLORS.White),
@@ -621,10 +786,10 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier): Scene
 		Lifetime = NumberRange.new(3, 4.5),
 		Speed = NumberRange.new(2, 4),
 		EmissionDirection = Enum.NormalId.Bottom,
-		SpreadAngle = Vector2.new(30, 30),
-		Acceleration = Vector3.new(0.8, -2.2, 0),
+		SpreadAngle = Vector2.new(25, 25),
+		Acceleration = Vector3.new(0.5, -1.8, 0),
 	})
-	snowHolder.Size = Vector3.new(70, 2, 50)
+	snowHolder.Size = Vector3.new(60, 2, 50)
 	local dustHolder, dustFx = emitter(CFrame.identity, {
 		Texture = "rbxasset://textures/particles/sparkles_main.dds",
 		Color = ColorSequence.new(GOLD),
@@ -638,10 +803,8 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier): Scene
 	})
 	dustHolder.Size = Vector3.new(14, 8, 10)
 	local goldFx: { ParticleEmitter } = {}
-	for _, name in { "CableDropLeft", "CableDropRight" } do
-		local at = marker(pulleyRusty, name)
-			or kitFoot * CFrame.new(if name == "CableDropLeft" then -4.13 else 4.13, 3.95, 4.5)
-		local _, fx = emitter(at, {
+	for _, at in { dropLeft, dropRight, bolt + Vector3.new(0, 1.5, 0) } do
+		local _, fx = emitter(CFrame.new(at), {
 			Texture = "rbxasset://textures/particles/sparkles_main.dds",
 			Color = ColorSequence.new(GOLD),
 			LightEmission = 0.7,
@@ -654,473 +817,515 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier): Scene
 		})
 		table.insert(goldFx, fx)
 	end
-	local _, rustFx = emitter(CFrame.new(bolt.Position), {
-		Texture = "rbxasset://textures/particles/smoke_main.dds",
-		Color = ColorSequence.new(COLORS.Rust),
-		Size = sequenceOf(0.08, 0.04),
-		Lifetime = NumberRange.new(0.5, 0.9),
-		Speed = NumberRange.new(1, 3),
-		SpreadAngle = Vector2.new(50, 50),
-		Acceleration = Vector3.new(0, -12, 0),
-	})
-	local _, smokeFx = emitter(leverFoot * CFrame.new(-2.5, 7.5, 1), {
-		Texture = "rbxasset://textures/particles/smoke_main.dds",
-		Color = ColorSequence.new(Color3.fromRGB(60, 60, 64)),
-		Size = sequenceOf(0.8, 3),
-		Transparency = sequenceOf(0.3, 1),
-		Lifetime = NumberRange.new(1.2, 2),
-		Speed = NumberRange.new(2, 4),
-		EmissionDirection = Enum.NormalId.Top,
-		SpreadAngle = Vector2.new(20, 20),
-	})
-	local _, leverSnowFx = emitter(CFrame.new(leverGrip), {
+	local puffHolder, puffFx = emitter(CFrame.new((dropLeft + dropRight) / 2 + Vector3.new(0, 0.5, 0)), {
 		Texture = "rbxasset://textures/particles/smoke_main.dds",
 		Color = ColorSequence.new(COLORS.White),
-		Size = sequenceOf(0.3, 0.9),
-		Transparency = sequenceOf(0.2, 1),
-		Lifetime = NumberRange.new(0.5, 0.9),
+		Size = sequenceOf(0.4, 1.4),
+		Transparency = sequenceOf(0.3, 1),
+		Lifetime = NumberRange.new(0.6, 1.1),
 		Speed = NumberRange.new(1, 3),
-		SpreadAngle = Vector2.new(60, 60),
-		Acceleration = Vector3.new(0, -14, 0),
+		SpreadAngle = Vector2.new(80, 80),
+		Acceleration = Vector3.new(0, -8, 0),
 	})
-	local _, chimneyFx = emitter(counterFoot * CFrame.new(3, 8, 3.5), {
-		Texture = "rbxasset://textures/particles/smoke_main.dds",
-		Color = ColorSequence.new(Color3.fromRGB(205, 205, 210)),
-		Size = sequenceOf(0.6, 2.5),
-		Transparency = sequenceOf(0.5, 1),
-		Lifetime = NumberRange.new(2.5, 3.5),
-		Speed = NumberRange.new(1.5, 2.5),
-		EmissionDirection = Enum.NormalId.Top,
-		SpreadAngle = Vector2.new(10, 10),
-		Acceleration = Vector3.new(0.6, 0.2, 0),
-	})
+	puffHolder.Size = Vector3.new(9, 1, 2)
+	local cableSnow: { BasePart } = {}
+	if pulleyRusty then
+		for _, part in partsOf(pulleyRusty) do
+			if string.find(part.Name, "_CableSnow_", 1, true) then
+				table.insert(cableSnow, part)
+			end
+		end
+	end
 
-	-- ----- Ce que la scène cache (rendu au nettoyage) -----
-	local hiddenBuilt: { [BasePart]: boolean } = {}
-	local liftParts: { BasePart } = if liftModel then partsOf(liftModel) else {}
+	-- ----- Monde caché -----
 	local station = world.station
-	local function scanBuilt(): { BasePart }
-		local list: { BasePart } = {}
-		if station then
-			for _, child in station:GetChildren() do
-				local isLift = liftModel ~= nil and (child == liftModel or liftModel:IsDescendantOf(child))
-				if not isLift and child.Name ~= "Heritage" then
-					for _, part in partsOf(child) do
-						table.insert(list, part)
-					end
-				end
+	local liftContainer: Instance? = nil
+	if station and liftModel then
+		liftContainer = liftModel
+		while liftContainer and liftContainer.Parent ~= station do
+			liftContainer = liftContainer.Parent
+		end
+	end
+	local function topUnder(root: Instance, item: Instance): Instance?
+		local current: Instance? = item
+		while current and current.Parent ~= root do
+			current = current.Parent
+		end
+		return current
+	end
+	local function nameHidden(name: string): boolean
+		local lower = string.lower(name)
+		for _, pattern in ALWAYS_HIDDEN_NAMES do
+			if string.find(lower, pattern, 1, true) then
+				return true
 			end
 		end
+		return false
+	end
+	-- Toujours caché : télésièges (genre Chair), sièges animés, vieux télésiège des vestiges, télécabines du décor.
+	local alwaysRoots: { Instance } = {}
+	if station then
+		for _, item in station:GetDescendants() do
+			if
+				item:IsA("Model")
+				and (item:GetAttribute(LATTR.LiftKind) == "Chair" or string.find(item.Name, "OldChairlift", 1, true))
+			then
+				table.insert(alwaysRoots, item)
+			end
+		end
+	end
+	for _, item in world.valley:GetDescendants() do
+		if item:IsA("Model") and nameHidden(item.Name) then
+			table.insert(alwaysRoots, item)
+		end
+	end
+	local alwaysGroup = newGroup(function(): { Instance }
+		local roots = table.clone(alwaysRoots)
+		local seats = Workspace:FindFirstChild("MET_ChairSeats")
+		if seats then
+			table.insert(roots, seats)
+		end
+		return roots
+	end, function()
+		return false
+	end)
+	-- Passé (plans 1 à 4) : la station construite (sauf le téléski) et les vestiges (sauf la gare historique).
+	local builtGroup = newGroup(function(): { Instance }
+		return if station then { station } else {}
+	end, function(item: Instance): boolean
+		if station == nil or item == station then
+			return true
+		end
+		local top = topUnder(station, item)
+		if top == nil or top == liftContainer then
+			return true
+		end
+		if top.Name == "Heritage" then
+			local vestige = topUnder(top, item)
+			return vestige == nil or string.find(vestige.Name, "OldStation", 1, true) ~= nil
+		end
+		return false
+	end)
+	local liftGroup = newGroup(function(): { Instance }
+		return if liftModel then { liftModel } else {}
+	end, function()
+		return false
+	end)
+	local visitorsGroup = newGroup(function(): { Instance }
 		local visitors = Workspace:FindFirstChild("MET_Visitors")
-		if visitors then
-			for _, part in partsOf(visitors) do
-				table.insert(list, part)
-			end
-		end
-		return list
-	end
-	local builtHidden = false
-	local liftHidden = false
-	local lastScan = -math.huge
-	local function setBuiltHidden(hidden: boolean, t: number)
-		if hidden and (not builtHidden or t - lastScan > 0.5) then
-			lastScan = t
-			for _, part in scanBuilt() do
-				if not hiddenBuilt[part] then
-					hiddenBuilt[part] = true
-					part.LocalTransparencyModifier = 1
-				end
-			end
-		elseif not hidden and builtHidden then
-			for part in hiddenBuilt do
-				part.LocalTransparencyModifier = 0
-			end
-			table.clear(hiddenBuilt)
-		end
-		builtHidden = hidden
-	end
-	local function setLiftHidden(hidden: boolean)
-		if hidden == liftHidden then
-			return
-		end
-		liftHidden = hidden
-		for _, part in liftParts do
-			if part.Parent then
-				part.LocalTransparencyModifier = if hidden then 1 else 0
-			end
-		end
-	end
+		return if visitors then { visitors } else {}
+	end, function()
+		return false
+	end)
+	setHidden(alwaysGroup, true)
 
-	-- ----- Gestes (calendrier) -----
-	local actors: { [string]: Model } = {
-		EmileBolt = emileBolt,
-		Child = child,
-		EmileCounter = emileCounter,
-		EmileBench = emileBench,
-		EmileNight = emileNight,
-		PlayerArms = armsModel,
-		Silhouette = silhouette,
-	}
-	local states: { [string]: ActorState } = {}
-	for name, model in actors do
-		local entries = Rules.PlaysOf(HeritageCinematic.Plays, name)
-		local tracks: { [number]: AnimationTrack? } = {}
-		local byGesture: { [string]: AnimationTrack? } = {}
-		for index, entry in entries do
-			if byGesture[entry.gesture] == nil then
-				byGesture[entry.gesture] = AnimationBank.Load(model, entry.gesture)
+	-- ----- Ancrage : tout ce qui n'est pas un membre de personnage est ancré, rien ne touche ni ne collisionne -----
+	local function anchorAll()
+		for _, part in partsOf(Props.Folder()) do
+			if not limbs[part] and not part.Anchored then
+				part.Anchored = true
 			end
-			tracks[index] = byGesture[entry.gesture]
-		end
-		states[name] = { entries = entries, tracks = tracks, current = nil }
-	end
-	-- La copie de l'avatar reste figée par Props.AvatarCopy (inerte) : AnimationBank.Load l'a rendue animable ; ses
-	-- pièces cachées gardent leur LocalTransparencyModifier.
-	local loadCheckedAt = os.clock() + 4
-	local loadChecked = false
-	local function driveActors(t: number)
-		for name, state in states do
-			local index, animTime = Rules.GesturePose(state.entries, HeritageCinematic.Animations, t)
-			if index then
-				local track = state.tracks[index]
-				if state.current ~= index then
-					local previous = if state.current then state.tracks[state.current :: number] else nil
-					if previous and previous ~= track and previous.IsPlaying then
-						previous:Stop(0)
-					end
-					state.current = index
-				end
-				AnimationBank.Drive(track, animTime)
+			if part.CanCollide then
+				part.CanCollide = false
 			end
-		end
-		for _, rider in riders do
-			AnimationBank.Drive(rider.track, (t % 2))
-		end
-		if not loadChecked and os.clock() >= loadCheckedAt then
-			loadChecked = true
-			for name, state in states do
-				for index, entry in state.entries do
-					local track = state.tracks[index]
-					if track == nil or track.Length <= 0 then
-						warn(`[Heritage] geste {entry.gesture} ({name}) non chargé : pose fixe à la place`)
-					end
-				end
+			if part.CanTouch then
+				part.CanTouch = false
+			end
+			if part.CanQuery then
+				part.CanQuery = false
 			end
 		end
 	end
+	anchorAll()
 
-	-- ----- Fondus sur place -----
-	local fades: { [string]: Fadeable } = {}
-	local function fadeOf(key: string, model: Instance): Fadeable
-		local existing = fades[key]
-		if existing then
-			return existing
-		end
-		local created = fadeable(model)
-		fades[key] = created
-		return created
-	end
-	local f = {
-		pulleyNew = if pulleyNew then fadeOf("pulleyNew", pulleyNew) else nil,
-		pulleyRusty = if pulleyRusty then fadeOf("pulleyRusty", pulleyRusty) else nil,
-		leverNew = if leverNew then fadeOf("leverNew", leverNew) else nil,
-		leverRusty = if leverRusty then fadeOf("leverRusty", leverRusty) else nil,
-		fallbackKit = if fallbackKit then fadeOf("fallbackKit", fallbackKit) else nil,
-		cable = fadeOf("cable", cableModel),
-		emileBolt = fadeOf("emileBolt", emileBolt),
-		emileCounter = fadeOf("emileCounter", emileCounter),
-		emileBench = fadeOf("emileBench", emileBench),
-		emileNight = fadeOf("emileNight", emileNight),
-		child = fadeOf("child", child),
-		perch = if childPerch then fadeOf("perch", childPerch) else nil,
-		silhouette = fadeOf("silhouette", silhouette),
-		booth = fadeOf("booth", booth),
-		bench = fadeOf("bench", bench :: Instance),
-		sheets = fadeOf("sheets", snowSheets),
-	}
-	local armsVisible = true
-	local function setArms(visible: boolean)
-		if visible == armsVisible then
-			return
-		end
-		armsVisible = visible
-		for _, part in armsParts do
-			part.LocalTransparencyModifier = if visible then 0 else 1
+	-- ----- Caméras (posées une fois ; contrôle de la vue par rayons) -----
+	local excludeBase: { Instance } = { Props.Folder() }
+	for _, other in Players:GetPlayers() do
+		if other.Character then
+			table.insert(excludeBase, other.Character)
 		end
 	end
-	local function show(item: Fadeable?, alpha: number)
-		if item then
-			setAlpha(item, alpha)
+	for _, name in { "MET_Visitors", "MET_ChairSeats" } do
+		local found = Workspace:FindFirstChild(name)
+		if found then
+			table.insert(excludeBase, found)
 		end
 	end
-	local function partAlpha(part: BasePart, alpha: number)
-		part.LocalTransparencyModifier = 1 - math.clamp(alpha, 0, 1)
+	local function clearLine(from: Vector3, to: Vector3, stopShort: number, withStation: boolean): boolean
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		local exclude = table.clone(excludeBase)
+		if not withStation and station then
+			table.insert(exclude, station)
+		end
+		params.FilterDescendantsInstances = exclude
+		params.IgnoreWater = true
+		local delta = to - from
+		local length = delta.Magnitude
+		if length <= stopShort + 0.1 then
+			return true
+		end
+		return Workspace:Raycast(from, delta.Unit * (length - stopShort), params) == nil
 	end
-
-	-- ----- Mise à jour -----
-	local wheelAngle = 0
-	local lastPropT: number? = nil
-	local armsCalibrated = false
-	local burst: { [string]: boolean } = {}
-	local function once(key: string, t: number, at: number, fn: () -> ())
-		if t >= at and not burst[key] then
-			burst[key] = true
-			fn()
-		end
+	local function lifted(p: Vector3, minAbove: number): Vector3
+		local floor = groundY(p) + minAbove
+		return if p.Y < floor then Vector3.new(p.X, floor, p.Z) else p
 	end
-	local camera = Workspace.CurrentCamera
-
-	local function update(t: number, propT: number)
-		local dp = if lastPropT then math.max(propT - (lastPropT :: number), 0) else 0
-		lastPropT = propT
-		local past = t < 31
-		local rusty = t >= 31 and t < 39.75
-		setBuiltHidden(past, t)
-		setLiftHidden(rusty)
-
-		-- Kit : neuf dans le passé, rouillé de 31 à 39,75, puis le vrai téléski.
-		show(f.pulleyNew, if past then 1 else 0)
-		show(f.leverNew, if past then 1 else 0)
-		show(f.fallbackKit, if t < 39.75 then 1 else 0)
-		show(f.pulleyRusty, if rusty then 1 else 0)
-		show(f.leverRusty, if rusty then 1 else 0)
-		show(f.cable, if t < 39.75 then 1 else 0)
-		local speed: number
-		if t < 27.25 then
-			speed = WHEEL_SPEED
-		elseif t < 29.25 then
-			speed = WHEEL_SPEED * (1 - Rules.Ramp(t, 27.25, 29.25))
-		elseif t < 38.25 then
-			speed = 0
-		else
-			speed = WHEEL_SPEED * Rules.Ramp(t, 38.25, 39.5)
-		end
-		wheelAngle = (wheelAngle + speed * dp) % (2 * math.pi)
-		turn(if past then wheelNew else wheelRusty, CFrame.Angles(0, wheelAngle, 0))
-		turn(handleNew, CFrame.Angles(math.rad(onToOff * Rules.Ramp(t, 26.75, 27.0)), 0, 0))
-		turn(handleRusty, CFrame.Angles(math.rad(-onToOff * Rules.Ramp(t, 36.5, 36.75)), 0, 0))
-		for _, part in cableSnow do
-			partAlpha(part, 1 - Rules.Ramp(t, 38.25, 38.75))
-		end
-
-		-- Plan 2 et 3 : Émile au boulon, l'enfant, les perches.
-		show(f.emileBolt, if t >= 5 and t < 18 then 1 else 0)
-		local childD = 6 + math.max(t - 15.25, 0) * PERCH_SPEED
-		local childOn = t >= 15.25 and t < 18
-		show(f.child, if childOn then 1 else 0)
-		show(f.perch, if childOn then 1 else 0)
-		if childOn then
-			local clamp = cablePoint(1, childD)
-			local foot = Vector3.new(clamp.X, clamp.Y - 19.54, clamp.Z)
-			local facing = kitFoot.LookVector * -1
-			if childPerch then
-				childPerch:PivotTo(CFrame.lookAt(foot, foot + facing))
-			end
-			placeRig(child, foot, facing)
-		end
-		local ridersOn = t >= 5 and t < 18
-		for index, rider in riders do
-			setAlpha(rider.fade, if ridersOn then 1 else 0)
-			if ridersOn then
-				local d = 20 + ((t * PERCH_SPEED + index * 28) % (CABLE_LENGTH - 30))
-				local clamp = cablePoint(1, d)
-				placeRig(rider.model, Vector3.new(clamp.X, clamp.Y - 19.54, clamp.Z), kitFoot.LookVector * -1)
+	local function fixed(frame: CFrame, from: Vector3, look: Vector3, fov: number): Cam
+		local position = lifted((frame * CFrame.new(from)).Position, 1.5)
+		return { cf = CFrame.lookAt(position, (frame * CFrame.new(look)).Position), fov = fov }
+	end
+	-- Large (plan 1) : autour de la gare aval, le premier point de vue qui voit la gare et la ligne.
+	local function wideOnLift(fov: number, withStation: boolean): (Cam, number)
+		local target = liftBottom + up * 16 + Vector3.new(0, 4, 0)
+		local station0 = liftBottom + Vector3.new(0, 4, 0)
+		local candidates = {
+			Vector3.new(-26, 13, -40),
+			Vector3.new(26, 13, -40),
+			Vector3.new(0, 15, -46),
+			Vector3.new(-38, 11, -26),
+			Vector3.new(38, 11, -26),
+			Vector3.new(-20, 24, -62),
+		}
+		for index, offset in candidates do
+			local base = (kitFoot * CFrame.new(offset.X, 0, offset.Z)).Position
+			local position = Vector3.new(base.X, groundY(base) + offset.Y, base.Z)
+			if clearLine(position, target, 2, withStation) and clearLine(position, station0, 2, withStation) then
+				return { cf = CFrame.lookAt(position, target), fov = fov }, index
 			end
 		end
-		-- Skieurs de la piste : 8 (plan 2, hiver 1), puis 3 (hiver 2), puis personne.
-		local skierCount = if t < 19.5 then 8 elseif t < 21 then 3 else 0
-		for index, skier in skiers do
-			local alpha = 0
-			if t >= 5 and index <= 8 then
-				if index <= 3 then
-					alpha = 1 - Rules.Ramp(t, 20.75, 21.25)
-				else
-					alpha = 1 - Rules.Ramp(t, 19.25, 19.75)
-				end
-				alpha = if index <= skierCount or t < 21.25 then alpha else 0
-			end
-			setAlpha(skier.fade, alpha)
-			if alpha > 0 then
-				local cycle = ((t + skier.phase) % 9) / 9
-				local z = 150 - cycle * 120
-				local at = ground((counterFoot * CFrame.new(skier.x + math.sin(cycle * 6 + index) * 6, 0, z)).Position)
-				placeRig(skier.model, at, downhill)
-			end
-		end
-		-- Plan 4 : les hivers (fondus sur place).
-		local inFour = t >= 18 and t < 25
-		show(f.booth, if t >= 5 and t < 25 then 1 else 0)
-		show(f.bench, if t >= 5 and t < 25 then 1 else 0)
-		show(f.emileCounter, if inFour then 1 - Rules.Ramp(t, 20.75, 21.25) else 0)
-		for index, customer in queue do
-			local alpha = 0
-			if t >= 5 and t < 25 then
-				alpha = if index == 1 then 1 - Rules.Ramp(t, 20.75, 21.25) else 1 - Rules.Ramp(t, 19.25, 19.75)
-				if t < 18 then
-					alpha = if index <= 3 then 1 else 0 -- plan 2 : le guichet ouvert avec 3 clients
-				end
-			end
-			setAlpha(fadeOf(`queue{index}`, customer), alpha)
-		end
-		partAlpha(shutter, if inFour then Rules.Ramp(t, 20.75, 21.25) else 0)
-		show(f.sheets, if inFour then Rules.Ramp(t, 20.75, 21.25) else 0)
-		partAlpha(benchSnow, if inFour then Rules.Ramp(t, 22.25, 22.75) else 0)
-		show(f.emileBench, if inFour then Rules.Ramp(t, 22.25, 22.75) else 0)
-
-		-- Plan 5 : la dernière nuit.
-		local night = t >= 25 and t < 31
-		show(f.emileNight, if night then 1 else 0)
-		lantern.Enabled = night
-		partAlpha(lanternPart, if night then 1 else 0)
-		if night then
-			local from = leverStand * CFrame.new(2.5, 0, -4)
-			local nightFoot: CFrame
-			if t < 26.25 then
-				local u = Rules.Ramp(t, 25.25, 26.25)
-				nightFoot = from:Lerp(leverStand, u)
-				placeRig(emileNight, nightFoot.Position, leverStand.Position - from.Position)
-			elseif t < 27.75 then
-				placeRig(emileNight, leverStand.Position, kitFoot.LookVector * -1)
-			elseif t < 29.5 then
-				local u = Rules.Ramp(t, 27.75, 29.5)
-				local target = pylonStand * CFrame.new(0, 0, -1)
-				nightFoot = leverStand:Lerp(target, u)
-				placeRig(emileNight, nightFoot.Position, target.Position - leverStand.Position)
-			else
-				placeRig(emileNight, (pylonStand * CFrame.new(0, 0, -1)).Position, kitFoot.LookVector * -1)
-			end
-		end
-
-		-- Plans 6 et 7a : les mains du joueur.
-		local armsOn = t >= 33 and t < 38.25
-		setArms(armsOn)
-		if armsOn then
-			if t < 36 then
-				placeArms(CFrame.lookAt(stand.Position, stand.Position - kitFoot.LookVector))
-				-- Calage du boulon sur la main (§5.2) : à la prise, la copie glisse pour que la main droite tombe sur le
-				-- repère HandRight (au plus 1,5 stud).
-				if t >= 33.5 and not armsCalibrated then
-					armsCalibrated = true
-					local hand = armsModel:FindFirstChild("RightHand")
-					local wanted = marker(pulleyRusty, "HandRight")
-					if hand and hand:IsA("BasePart") and wanted then
-						local delta = wanted.Position - hand.Position
-						if delta.Magnitude <= 1.5 then
-							stand = stand + delta
+		local base = (kitFoot * CFrame.new(candidates[1].X, 0, candidates[1].Z)).Position
+		return { cf = CFrame.lookAt(Vector3.new(base.X, groundY(base) + candidates[1].Y, base.Z), target), fov = fov },
+			0
+	end
+	local shots = CFG.Shots
+	local cams: { Cam } = {}
+	local cam1, pick1 = wideOnLift(shots[1].fov or 50, false)
+	cams[1] = cam1
+	note(`plan 1 : point de vue {if pick1 > 0 then tostring(pick1) else "1 (aucun dégagé)"}`)
+	cams[2] = fixed(kitFoot, Vector3.new(-6.4, 5.0, 0.9), Vector3.new(0, 4.2, -4.8), shots[2].fov or 45)
+	cams[3] = fixed(benchFoot, Vector3.new(3, 3.4, -12), Vector3.new(-1.5, 2.8, 2.5), shots[3].fov or 45)
+	cams[4] = fixed(cabinFoot, Vector3.new(6.5, 5.0, -9.5), Vector3.new(0.3, 4.0, -1.2), shots[4].fov or 55)
+	cams[5] = fixed(kitFoot, Vector3.new(-8.5, 4.0, -10), Vector3.new(0, 3.2, -3.8), shots[5].fov or 50)
+	-- Plan 6 : le téléski au premier plan, la fenêtre de la gare historique au fond, tous deux dans les 60 % centraux.
+	do
+		local lift = liftBottom + up * 10 + Vector3.new(0, 5, 0)
+		local away = flat(lift - windowCenter)
+		local side = Vector3.new(-away.Z, 0, away.X)
+		local chosen: Cam? = nil
+		local pick = 0
+		local tries = 0
+		for _, distance in { 150, 210, 110 } do
+			for _, offset in { 40, -40, 70, -70 } do
+				for _, height in { 14, 28 } do
+					tries += 1
+					if chosen == nil then
+						local base = lift + away * distance + side * offset
+						local position = Vector3.new(base.X, groundY(base) + height, base.Z)
+						if clearLine(position, windowCenter, 2, true) and clearLine(position, lift, 8, true) then
+							local look = ((lift - position).Unit + (windowCenter - position).Unit).Unit
+							local frame = CFrame.lookAt(position, position + look)
+							local safe = CFG.Framing.SafeShare
+							local need = 0
+							for _, point in { lift, windowCenter } do
+								local p = frame:PointToObjectSpace(point)
+								local depth = math.max(-p.Z, 1)
+								local tx = math.abs(p.X) / depth / safe -- tan(hfov/2) au moins
+								local ty = math.abs(p.Y) / depth / safe -- tan(vfov/2) au moins
+								need = math.max(need, tx / (16 / 9), ty)
+							end
+							local fov = math.clamp(math.deg(2 * math.atan(need * 1.1)), 8, 40)
+							chosen = { cf = frame, fov = fov }
+							pick = tries
 						end
 					end
 				end
-			else
-				placeArms(CFrame.lookAt(leverStand.Position, leverStand.Position - kitFoot.LookVector))
 			end
 		end
-		once("rust1", t, 34.25, function()
-			rustFx:Emit(ParticleBudget.Count(tier, 18))
-		end)
-		once("rust2", t, 35.0, function()
-			rustFx:Emit(ParticleBudget.Count(tier, 18))
-		end)
-		once("leverSnow", t, 36.75, function()
-			leverSnowFx:Emit(ParticleBudget.Count(tier, 24))
-		end)
-		once("cough1", t, 37.5, function()
-			smokeFx:Emit(ParticleBudget.Count(tier, 10))
-		end)
-		once("cough2", t, 37.9, function()
-			smokeFx:Emit(ParticleBudget.Count(tier, 8))
-		end)
-		smokeFx.Rate = if t >= 38.2 and t < 39.75 then ParticleBudget.Rate(tier, 6) else 0
+		if chosen then
+			cams[6] = chosen
+			note(`plan 6 : point de vue {pick}, angle {string.format("%.1f", chosen.fov)}°`)
+		else
+			local fallback = wideOnLift(shots[1].fov or 50, true)
+			cams[6] = fallback
+			note("plan 6 : la fenêtre n'est visible d'aucun point de vue essayé, plan large du téléski seul")
+		end
+	end
+	local function cameraAt(t: number): (CFrame, number)
+		local index = Rules.ShotIndexAt(shots, t)
+		local shot = shots[index]
+		local cam = cams[index]
+		local push = if ctx.reduced then 0 else math.min(shot.push, CFG.MaxPush)
+		local cf = cam.cf + cam.cf.LookVector * (push * Rules.PushU(shot, t))
+		return cf, cam.fov
+	end
 
-		-- Plan 7b : poudre dorée (au ralenti avec les accessoires).
-		local gold = t >= 38.25 and t < 39.75
-		local timeScale = if t >= 38.5 and t < 39.25 then 0.5 else 1
-		for _, fx in goldFx do
-			fx.Rate = if gold then ParticleBudget.Rate(tier, 45) else 0
-			fx.TimeScale = timeScale
+	-- ----- Visibilité par plan (changée seulement au changement de plan, sous le noir ou le voile plein) -----
+	local function inShots(list: { number }, index: number): boolean
+		return table.find(list, index) ~= nil
+	end
+	local kitShots = if realLift then { 2, 4 } else { 1, 2, 4, 6 }
+	local fades: { [string]: Fadeable } = {
+		pulleyNew = fadeable(pulleyNew or Instance.new("Model")),
+		pulleyRusty = fadeable(pulleyRusty or Instance.new("Model")),
+		cabin = fadeable(cabin or Instance.new("Model")),
+		fallback = fadeable(fallbackKit),
+		cable = fadeable(cableModel),
+		lamps = fadeable(lampModel),
+		young = fadeable(young.model),
+		youngWrench = fadeable(youngWrench),
+		youngWrenchHead = fadeable(youngWrenchHead),
+		bench = fadeable(bench),
+		booth = fadeable(booth),
+		seated = fadeable(seated.model),
+		lever = fadeable(leverActor.model),
+		player = fadeable(playerActor.model),
+		playerWrench = fadeable(playerWrench),
+		playerWrenchHead = fadeable(playerWrenchHead),
+		skiers = fadeable(skiers),
+		window = fadeable(window or Instance.new("Model")),
+		silhouette = fadeable(silhouetteModel),
+		room = fadeable(roomHolder),
+	}
+	local cabinFade = fadeable(cabinHolder)
+	local VIS: { [string]: { number } } = {
+		pulleyNew = kitShots,
+		pulleyRusty = if realLift then { 5 } else { 5 },
+		cabin = if realLift then { 2, 4 } else { 1, 2, 4 },
+		fallback = if realLift then { 2, 4, 5 } else { 1, 2, 4, 5, 6 },
+		cable = if realLift then { 2, 4, 5 } else { 1, 2, 4, 5, 6 },
+		lamps = { 5, 6 },
+		young = { 2 },
+		youngWrench = { 2 },
+		youngWrenchHead = { 2 },
+		bench = { 3 },
+		booth = { 3 },
+		seated = { 3 },
+		lever = { 4 },
+		player = { 5 },
+		playerWrench = { 5 },
+		playerWrenchHead = { 5 },
+		skiers = { 1 },
+		window = { 6 },
+		silhouette = { 6 },
+		room = { 6 },
+	}
+	-- Membres masqués de la copie de l'avatar (HumanoidRootPart) : setAlpha ne touche que les pièces visibles.
+	local SNOW_RATE = { 25, 0, 45, 60, 0, 0 }
+	local DUST_RATE = { 6, 6, 0, 0, 0, 0 }
+	local currentShot = 0
+	local function applyShot(index: number)
+		currentShot = index
+		for key, item in fades do
+			setAlpha(item, if inShots(VIS[key], index) then 1 else 0)
+		end
+		setAlpha(cabinFade, if inShots(VIS.cabin, index) then 1 else 0)
+		setHidden(builtGroup, index <= 4)
+		setHidden(liftGroup, realLift and index >= 2 and index <= 5)
+		setHidden(visitorsGroup, index <= 5)
+		-- Particules de l'ambiance : posées autour de la nouvelle caméra et pré-remplies (aucune neige qui « arrive »).
+		local cf = cams[index].cf
+		snowHolder.CFrame = cf * CFrame.new(0, 14, -22)
+		dustHolder.CFrame = cf * CFrame.new(0, 0, -7)
+		snowFx.Rate = ParticleBudget.Rate(tier, SNOW_RATE[index])
+		dustFx.Rate = ParticleBudget.Rate(tier, DUST_RATE[index])
+		snowFx:Clear()
+		dustFx:Clear()
+		if SNOW_RATE[index] > 0 then
+			snowFx:Emit(ParticleBudget.Count(tier, math.floor(SNOW_RATE[index] * 3.5)))
+		end
+		if DUST_RATE[index] > 0 then
+			dustFx:Emit(ParticleBudget.Count(tier, DUST_RATE[index] * 4))
+		end
+	end
+
+	-- ----- Mise à jour (chaque image) -----
+	local burst: { [string]: boolean } = {}
+	local lastAnchor = os.clock()
+	local animChecked = false
+	local benchCalibrations = 0
+	local function poseWithBreath(base: Pose, t: number, phase: number): Pose
+		local pose = table.clone(base)
+		local breath = Rules.BreathAngle(t + phase, CFG.Breath.amplitude, CFG.Breath.period)
+		pose.Waist = (base.Waist or CFrame.identity) * CFrame.Angles(math.rad(breath), 0, 0)
+		pose.Neck = (base.Neck or CFrame.identity) * CFrame.Angles(math.rad(-breath * 0.5), 0, 0)
+		return pose
+	end
+	local function withStroke(base: Pose, angle: number): Pose
+		if angle == 0 then
+			return base
+		end
+		local pose = table.clone(base)
+		pose.RightShoulder = CFrame.Angles(0, math.rad(angle), 0) * (base.RightShoulder or CFrame.identity)
+		return pose
+	end
+	-- pose nil (mode « Anim ») : Transform réels posés par l'animation.
+	local function placeWrench(item: Actor, pose: Pose?, handle: BasePart, head: BasePart)
+		local rig = item.rig
+		local palm = if rig then PoseRig.PalmPosition(rig, "Right", pose, item.pivot) else nil
+		if palm == nil then
+			handle.CFrame = CFrame.new(bolt + Vector3.new(0, 0.4, 0))
+			head.CFrame = CFrame.new(bolt + Vector3.new(0, 0.1, 0))
+			return
+		end
+		local tip = bolt + Vector3.new(0, 0.12, 0)
+		local length = math.clamp((tip - palm).Magnitude, 0.3, 2)
+		handle.Size = Vector3.new(0.14, 0.14, length)
+		handle.CFrame = CFrame.lookAt((palm + tip) / 2, tip)
+		head.CFrame = CFrame.lookAt(tip, tip + (tip - palm))
+	end
+	local function driveAnim(item: Actor, t: number)
+		local index, animTime = Rules.GesturePose(item.entries, CFG.Animations, t)
+		if index == nil then
+			return
+		end
+		local track = item.tracks[index]
+		if item.current ~= index then
+			local previous = if item.current then item.tracks[item.current :: number] else nil
+			if previous and previous ~= track and previous.IsPlaying then
+				previous:Stop(0)
+			end
+			item.current = index
+		end
+		AnimationBank.Drive(track, animTime)
+	end
+
+	local function update(t: number)
+		local index = Rules.ShotIndexAt(shots, t)
+		if index ~= currentShot then
+			applyShot(index)
 		end
 
-		-- Plan 7c : lampes de la ligne et premiers skieurs ; plan 8 : la fenêtre.
-		local present = t >= 39.75
-		for index, lamp in lamps do
-			setAlpha(lamp.fade, if present then 1 else 0)
-			local lit = present and t >= 40.0 + (index - 1) * 0.25
+		-- Personnages : pose tenue + respiration (mode « Pose »), ou animation calée sur l'horloge (mode « Anim »).
+		for _, item in actors do
+			if item.mode == "Anim" then
+				driveAnim(item, t)
+			end
+		end
+		if young.mode == "Pose" and young.rig and index <= 3 then
+			local pose = withStroke(poseWithBreath(young.pose, t, 0), Rules.StrokeAngle(CFG.Strokes.EmileBolt, t))
+			PoseRig.Apply(young.rig :: Rig, pose)
+			placeWrench(young, pose, youngWrench, youngWrenchHead)
+		elseif young.mode == "Anim" then
+			placeWrench(young, nil, youngWrench, youngWrenchHead)
+		end
+		if seated.mode == "Pose" and seated.rig and index >= 2 and index <= 4 then
+			PoseRig.Apply(seated.rig :: Rig, poseWithBreath(seated.pose, t, 1.1))
+		elseif seated.mode == "Anim" and seated.rig and benchCalibrations < 2 and index <= 2 then
+			-- Mode « Anim » : les hanches de la pose animée posées sur l'assise (Transform réels), sous d'autres plans.
+			local due = if benchCalibrations == 0 then 1.0 else 10.0
+			if t >= due then
+				benchCalibrations += 1
+				local rig = seated.rig :: Rig
+				local left = PoseRig.JointPosition(rig, "LeftHip", nil, seated.pivot)
+				local right = PoseRig.JointPosition(rig, "RightHip", nil, seated.pivot)
+				if left and right then
+					local thigh = rig.parts.LeftUpperLeg
+					local lift = if thigh then math.min(thigh.Size.Z, thigh.Size.X) * 0.45 else 0.45
+					local target = seat + Vector3.new(0, lift, 0) - seated.pivot.LookVector * 0.15
+					seated.pivot = seated.pivot + (target - (left + right) / 2)
+					PoseRig.Place(rig, seated.pivot)
+				end
+			end
+		end
+		local pullU = Rules.Ramp(t, CFG.Pull.from, CFG.Pull.to)
+		if leverActor.mode == "Pose" and leverActor.rig and index >= 3 and index <= 5 and #pullPoses > 0 then
+			local scaled = pullU * (#pullPoses - 1)
+			local lower = math.clamp(math.floor(scaled) + 1, 1, #pullPoses)
+			local upper = math.min(lower + 1, #pullPoses)
+			local frac = scaled - (lower - 1)
+			local pose = table.clone(pullPoses[lower])
+			local a = pullPoses[lower].RightShoulder or CFrame.identity
+			local b = pullPoses[upper].RightShoulder or CFrame.identity
+			pose.RightShoulder = a:Lerp(b, frac)
+			PoseRig.Apply(leverActor.rig :: Rig, poseWithBreath(pose, t, 2.3))
+		end
+		if playerActor.mode == "Pose" and playerActor.rig and index >= 4 then
+			local pose = withStroke(poseWithBreath(playerActor.pose, t, 0.6), Rules.StrokeAngle(CFG.Strokes.Player, t))
+			PoseRig.Apply(playerActor.rig :: Rig, pose)
+			placeWrench(playerActor, pose, playerWrench, playerWrenchHead)
+		elseif playerActor.mode == "Anim" then
+			placeWrench(playerActor, nil, playerWrench, playerWrenchHead)
+		end
+
+		-- Levier (action voulue du plan 4) et lampe de la cabane qui s'éteint au clac.
+		local frame = leverAt(pullU)
+		for i, part in handleParts do
+			part.CFrame = frame * handleRel[i]
+		end
+		local lampOn = t < CFG.Pull.to
+		if cabinLight.Enabled ~= (lampOn and inShots(VIS.cabin, index)) then
+			cabinLight.Enabled = lampOn and inShots(VIS.cabin, index)
+		end
+		cabinLight:SetAttribute("MET_HeritageOff", not lampOn)
+		if not lampOn and not burst.lampOff then
+			burst.lampOff = true
+			for _, part in lampParts do
+				part.Material = Enum.Material.SmoothPlastic
+				part.Color = Color3.fromRGB(70, 62, 50)
+				for _, light in part:GetDescendants() do
+					if light:IsA("Light") then
+						light.Enabled = false
+						light:SetAttribute("MET_HeritageOff", true)
+					end
+				end
+			end
+		end
+
+		-- Plan 5 : neige du câble secouée, poudre dorée, lampes de la ligne une à une ; plan 6 : toutes allumées.
+		if index == 5 then
+			local fall = Rules.Ramp(t, CFG.Gold.from, CFG.Gold.from + 0.5)
+			for _, part in cableSnow do
+				part.LocalTransparencyModifier = fall
+			end
+			if t >= CFG.Gold.from and not burst.puff then
+				burst.puff = true
+				puffFx:Emit(ParticleBudget.Count(tier, 30))
+			end
+		end
+		local gold = index == 5 and t >= CFG.Gold.from and t < CFG.Gold.to
+		for _, fx in goldFx do
+			fx.Rate = if gold then ParticleBudget.Rate(tier, 40) else 0
+		end
+		for _, lamp in lamps do
+			local lit = (index == 5 and t >= lamp.at) or index == 6
 			if lit ~= lamp.lit then
 				lamp.lit = lit
-				Props.SetLight(lamp.model, lit)
+				setLamp(lamp.model, lit)
 			end
 		end
-		for index, rider in liftRiders do
-			local d = 6 + (t - 39.75) * PERCH_SPEED - (index - 1) * 12
-			local on = present and d >= 0
-			setAlpha(rider.fade, if on then 1 else 0)
-			if on then
-				local at = ground(liftBottom + up * d + liftFoot.RightVector * 1.5) + Vector3.new(0, 0.2, 0)
-				placeRig(rider.model, at, up)
-			end
-		end
-		-- Silhouette : le rig R15 d'Émile âgé (geste WindowWatch, il recule) ; sans rig, la silhouette du kit recule.
-		local silhouetteOn = t >= 43.25
-		if silhouetteRig then
-			show(f.silhouette, if silhouetteOn then 1 else 0)
-			if t >= 45.0 and states.Silhouette.tracks[1] == nil then
-				local u = Rules.Ramp(t, 45.0, 45.25)
-				placeRig(silhouette, (silhouetteFoot * CFrame.new(0, 0, 1.2 * u)).Position, east)
-			end
-		else
-			show(f.silhouette, 0)
+		-- Plan 6 : la silhouette s'efface (fondu voulu).
+		if index == 6 then
+			local alpha = 1 - Rules.Ramp(t, CFG.SilhouetteFade.from, CFG.SilhouetteFade.to)
+			setAlpha(fades.silhouette, alpha)
 			if kitSilhouette then
-				partAlpha(kitSilhouette, if silhouetteOn then 1 - Rules.Ramp(t, 45.0, 45.25) else 0)
+				kitSilhouette.LocalTransparencyModifier = 1 - alpha
+			end
+		elseif kitSilhouette then
+			kitSilhouette.LocalTransparencyModifier = 1
+		end
+
+		-- Garde-fous (1 fois par seconde) : tout reste ancré ; gestes non chargés signalés une fois.
+		local now = os.clock()
+		if now - lastAnchor >= 1 then
+			lastAnchor = now
+			anchorAll()
+			if not animChecked then
+				animChecked = true
+				for _, item in actors do
+					if item.mode == "Anim" then
+						for i, entry in item.entries do
+							local track = item.tracks[i]
+							if track == nil or track.Length <= 0 then
+								warn(
+									`[Heritage] geste {entry.gesture} ({item.name}) non chargé : pose fixe à la place`
+								)
+							end
+						end
+					end
+				end
 			end
 		end
-
-		-- Neige qui tombe (hivers 3 et 4, nuit), poussière dorée du souvenir (plans 2 et 3), fumée de la cheminée.
-		local cam = camera or Workspace.CurrentCamera
-		if cam then
-			snowHolder.CFrame = cam.CFrame * CFrame.new(0, 14, -22)
-			dustHolder.CFrame = cam.CFrame * CFrame.new(0, 0, -7)
-		end
-		local snowRate = 0
-		if t >= 21 and t < 25 then
-			snowRate = 90 * Rules.Ramp(t, 20.75, 22.5)
-		elseif night then
-			snowRate = 40 + 80 * Rules.Ramp(t, 28, 31)
-		end
-		snowFx.Rate = ParticleBudget.Rate(tier, snowRate)
-		dustFx.Rate = if t >= 5 and t < 18 then ParticleBudget.Rate(tier, 8) else 0
-		chimneyFx.Rate = if t >= 5 and t < 21 then ParticleBudget.Rate(tier, 3) else 0
-
-		driveActors(t)
-	end
-
-	-- ----- Points clés (risque 7) -----
-	local function headOf(model: Model): Vector3?
-		local head = model:FindFirstChild("Head")
-		return if head and head:IsA("BasePart") then head.Position else nil
-	end
-	local function keyPoint(name: string): Vector3?
-		if name == "TBarFoot" then
-			return (kitFoot * CFrame.new(0, 4, 0)).Position
-		elseif name == "Bolt" then
-			return bolt.Position
-		elseif name == "EmileFace" then
-			return headOf(emileBolt) or (boltCF * CFrame.new(0.2, 1.3, -1.7)).Position
-		elseif name == "Child" then
-			local root = child:FindFirstChild("HumanoidRootPart")
-			return if root and root:IsA("BasePart") then root.Position else child:GetPivot().Position
-		elseif name == "Bench" then
-			return (benchFoot * CFrame.new(0, 3, 0)).Position
-		elseif name == "Lever" or name == "LeverHandle" then
-			return leverGrip
-		elseif name == "Pulley" then
-			return hub
-		elseif name == "PylonHand" then
-			return (kitFoot * CFrame.new(0, 4.4, -0.5)).Position
-		elseif name == "LineMid" then
-			return ground(liftBottom + up * 50) + Vector3.new(0, 6, 0)
-		elseif name == "OldWindow" then
-			return windowCenter.Position
-		end
-		return nil
 	end
 
 	-- ----- Caméra de fin : derrière le personnage, face au téléski réparé -----
@@ -1134,27 +1339,25 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier): Scene
 	local look = toLift * math.cos(pitch) + Vector3.yAxis * math.sin(pitch)
 	local gameCamera = CFrame.lookAt(focus - look * zoom, focus)
 
-	update(0, 0)
+	update(0)
 
 	local function cleanup()
-		setBuiltHidden(false, math.huge)
-		setLiftHidden(false)
+		setHidden(builtGroup, false)
+		setHidden(liftGroup, false)
+		setHidden(visitorsGroup, false)
+		setHidden(alwaysGroup, false)
 		AnimationBank.StopAll()
 		-- Les accessoires (dossier Props) sont détruits par Props.ClearAll (HeritagePlayer).
 	end
 
 	return {
-		subjects = {
-			TBarFoot = kitFoot,
-			Bolt = boltCF,
-			Lever = leverFoot,
-			Counter = counterFoot,
-			OldWindow = CFrame.new(windowCenter.Position) * windowFoot.Rotation,
-		},
+		cameraAt = cameraAt,
 		gameCamera = gameCamera,
 		gameFocus = focus,
-		keyPoint = keyPoint,
 		update = update,
+		report = function(): { string }
+			return notes
+		end,
 		cleanup = cleanup,
 	}
 end

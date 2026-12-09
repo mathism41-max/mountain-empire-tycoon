@@ -64,8 +64,8 @@ function HeritageCinematic.Play(player: Player, force: boolean?): boolean
 	return true
 end
 
--- Studio seulement : lance la cinématique sans la quête et sans rien écrire (options : skipAt 1..8, slowAudio,
--- aspect "4:3" | "16:9" | "19.5:9", short). Le client ne lit ces options qu'en Studio.
+-- Studio seulement : lance la cinématique sans la quête et sans rien écrire (options : skipAt 1..6, slowAudio,
+-- aspect "4:3" | "16:9" | "19.5:9", short, anims). Le client ne lit ces options qu'en Studio.
 function HeritageCinematic.DebugPlay(player: Player, options: { [string]: any }?): boolean
 	if not RunService:IsStudio() then
 		return false
@@ -78,6 +78,7 @@ function HeritageCinematic.DebugPlay(player: Player, options: { [string]: any }?
 			slowAudio = raw.slowAudio == true,
 			aspect = if typeof(raw.aspect) == "string" then raw.aspect else nil,
 			short = raw.short == true,
+			anims = raw.anims == true,
 			debug = true,
 		},
 	})

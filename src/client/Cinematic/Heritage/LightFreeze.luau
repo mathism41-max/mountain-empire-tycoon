@@ -181,8 +181,8 @@ function LightFreeze.Apply(freeze: Freeze, grade: Grade)
 	end
 end
 
--- Mise au point du plan (Config/HeritageCinematic.FocusKeys, déjà interpolée).
-function LightFreeze.ApplyFocus(freeze: Freeze, focus: HeritageCinematic.Focus)
+-- Mise au point (inutilisée depuis la v2 : profondeur de champ coupée ; gardée pour une autre cinématique).
+function LightFreeze.ApplyFocus(freeze: Freeze, focus: { far: number, near: number, focus: number, radius: number })
 	if not freeze.active then
 		return
 	end
