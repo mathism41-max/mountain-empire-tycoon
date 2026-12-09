@@ -490,7 +490,7 @@ function HeritageScene.Build(ctx: SceneContext, tier: Tier): Scene
 		Vector3.new(7.6, 2.4, 0.2),
 		counterFoot * CFrame.new(0, 5.6, 0.2),
 		COLORS.Shutter,
-		Enum.Material.CorrugatedPlate
+		Enum.Material.Metal
 	)
 	local bench = nil :: Instance?
 	local assets = ReplicatedStorage:FindFirstChild("MET_Assets")
