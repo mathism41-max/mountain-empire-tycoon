@@ -1,0 +1,18 @@
+{
+ "name": "MET_KitVeg_Larch_S",
+ "triangles": 486,
+ "parts": {
+  "MET_KitVeg_Larch_S_Bark": 44,
+  "MET_KitVeg_Larch_S_Larch": 442
+ },
+ "size_studio": [
+  8.54,
+  17.82,
+  8.16
+ ],
+ "markers": {},
+ "colliders": [
+  "Trunk"
+ ],
+ "date": "2026-12-09"
+}

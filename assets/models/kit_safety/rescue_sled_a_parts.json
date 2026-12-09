@@ -1,0 +1,32 @@
+{
+ "name": "MET_KitSafety_RescueSled_A",
+ "triangles": 764,
+ "parts": {
+  "MET_KitSafety_RescueSled_A_Anchor": 8,
+  "MET_KitSafety_RescueSled_A_Orange": 192,
+  "MET_KitSafety_RescueSled_A_Rubber": 180,
+  "MET_KitSafety_RescueSled_A_Steel": 336,
+  "MET_KitSafety_RescueSled_A_White": 48
+ },
+ "size_studio": [
+  3.33,
+  3.0,
+  15.04
+ ],
+ "markers": {
+  "Patient": [
+   0.0,
+   1.0,
+   0.5
+  ],
+  "Pull": [
+   0.0,
+   0.0,
+   -7.6
+  ]
+ },
+ "colliders": [
+  "Hull"
+ ],
+ "date": "2026-12-09"
+}

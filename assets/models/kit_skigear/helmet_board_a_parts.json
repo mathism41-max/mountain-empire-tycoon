@@ -1,0 +1,31 @@
+{
+ "name": "MET_KitSki_HelmetBoard_A",
+ "triangles": 1768,
+ "parts": {
+  "MET_KitSki_HelmetBoard_A_Anchor": 8,
+  "MET_KitSki_HelmetBoard_A_Lens": 156,
+  "MET_KitSki_HelmetBoard_A_Orange": 320,
+  "MET_KitSki_HelmetBoard_A_PisteBlue": 188,
+  "MET_KitSki_HelmetBoard_A_Rubber": 600,
+  "MET_KitSki_HelmetBoard_A_Snow": 44,
+  "MET_KitSki_HelmetBoard_A_Timber": 180,
+  "MET_KitSki_HelmetBoard_A_White": 188,
+  "MET_KitSki_HelmetBoard_A_WoodDark": 84
+ },
+ "size_studio": [
+  6.34,
+  7.7,
+  3.21
+ ],
+ "markers": {
+  "Front": [
+   0.0,
+   0.0,
+   -1.9
+  ]
+ },
+ "colliders": [
+  "Board"
+ ],
+ "date": "2026-12-09"
+}

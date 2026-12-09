@@ -1,0 +1,16 @@
+{
+ "name": "MET_KitVeg_FirSnow_XS",
+ "triangles": 192,
+ "parts": {
+  "MET_KitVeg_FirSnow_XS_Fir": 82,
+  "MET_KitVeg_FirSnow_XS_Snow": 110
+ },
+ "size_studio": [
+  3.0,
+  5.61,
+  3.42
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

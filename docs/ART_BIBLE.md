@@ -1046,3 +1046,29 @@ Statut : **généré, exporté, FBX relus** ; rien d'importé (envoi des modèle
 - Squelettes simples (7 à 16 os, 3 influences au plus par sommet) et **3 animations en boucle par animal**, nommées `MET_Anim_<Animal>_<Action>` : `Idle` (respiration), `Look` (tête), `Ears` ou `Tail` ; oiseaux `Idle`, `Peck`, `Flutter` (petit envol) ; chouette `Idle`, `Look`, `Blink` (paupières). Seulement des rotations d'os (plus la hauteur du corps pour l'envol) : pas d'échelle animée.
 - Lecture par le code : `Idle` en boucle, les autres au hasard toutes les 6 à 15 s, à moins de 80 studs. Aucun son fourni par l'Art.
 - À vérifier au premier import : échelle et sens des os d'un modèle skinné (premier du projet), import des animations FBX dans l'éditeur d'animation.
+
+## 58. Kit équipement de ski, planche 151b (DEC-084, DEC-088, 2026-12-09)
+4 objets `MET_KitSki_*` (4 342 triangles) : script `tools/blender/model_kit_skigear.py`, fiche `docs/reports/import-kit-skigear-2026-12-09.md`, planche `assets/models/kit_skigear/kit_skigear_sheet.png`. Statut : **généré, exporté, FBX relus** ; rien d'importé.
+- Faits (ce qui manquait) : `SkisPlanted_A` (paire dépareillée bleue et orange, bâtons croisés), `SkisPlanted_B` (paire rouge assortie, bâtons appuyés), `BootBench_A` (banc et 8 chaussures), `HelmetBoard_A` (panneau à lattes, 6 casques dont 3 avec masque, 6 masques sur 3 tablettes).
+- Réutilisés, non refaits : râteliers à skis (`MET_KitShop_SkiRack*`, `decor/ski_rack`), `WaxBench`, `HelmetShelf`, `BootRack`, `Skis_Wall`. Pas de râtelier à snowboards ni de snowboard (rien au lancement).
+- Skis unis à 3 chevrons blancs **génériques**, casques et masques unis : aucun logo ni motif de marque (DEC-050). Chaque couleur de ski est une MeshPart : recolorer dans Studio donne d'autres paires sans nouveau maillage.
+
+## 59. Kit végétation d'hiver, compléments, planche 161 v2 (DEC-084, DEC-088, 2026-12-09)
+7 objets `MET_KitVeg_*` (3 051 triangles) : script `tools/blender/model_kit_vegetation.py`, fiche `docs/reports/import-kit-vegetation-2026-12-09.md`, planche `assets/models/kit_vegetation/kit_vegetation_sheet.png`. Statut : **généré, exporté, FBX relus** ; rien d'importé.
+- **5 tailles de sapins enneigés** : `FirSnow_XS` (1,5 m, 192 tris, 2 MeshParts) · `MET_Tree_Fir_S` (3 m) · `_M` (5 m) · `_L` (8 m) · `FirSnow_XL` (12 m, 636 tris, 3 MeshParts). XS et XL sortent du même générateur que S, M, L (`assets_p1.fir`).
+- **Mélèzes d'hiver dorés** `Larch_S/M/L` (5, 7,8 et 10,8 m ; 486 à 828 tris ; 2 MeshParts) : tronc fin jusqu'à la pointe, verticilles de touffes tombantes, nouvelle clé `Larch` #C8963E (Grass).
+- **Herbes sèches** `DryGrass_A` (basse, 134 tris) et `_B` (haute à épis, 187 tris) : clé `DryGrass` #C9A96B (Grass) et petit tas de neige ; 2 MeshParts, sans collision.
+- Pièces semées en grand nombre : pas de `_Anchor`, 2 MeshParts (le sapin géant en a 3 : son tronc brun se voit) ; collisions limitées au tronc des grands arbres.
+
+## 60. Cabine de télécabine moderne, planche 153b (et 07) (DEC-084, DEC-088, 2026-12-09)
+`MET_KitGondola_Cabin_A` (1 238 triangles, 7 MeshParts) : script `tools/blender/model_kit_gondola.py`, fiche `docs/reports/import-kit-gondola-2026-12-09.md`, planche `assets/models/kit_gondola/kit_gondola_sheet.png`. Statut : **généré, exporté, FBX relu** ; rien d'importé.
+- Vérification préalable : la **poulie de renvoi** est déjà visible (gares `MET_KitChair_Station*`, repère `Bullwheel` ; gares de `lift/`) et la **cabine d'opérateur** existe (groupe `Cabin` de `MET_KitChair_StationBottom_A`, cabane du perchman de `lift/`) : non refaites. `MET_Story_OldCabin_1` (vestige) n'est pas touchée.
+- Cabine 8 places rouge, vitrage panoramique `GlassDark` (transparence 0,35, faces doublées), 2 vantaux côté +X (extérieur de la boucle), banquettes de bois visibles, porte-skis aux deux bouts, suspente cintrée vers +X, pince à 2 galets. **Repère `Grip`** à 14,6 studs (attribut `GripDrop`), même contrat que les sièges du télésiège. Sans collision (objet mobile).
+- Manque encore pour une vraie ligne : la **gare de télécabine** (planche 08, après l'alpha), car le câble des gares du télésiège (9,7 studs) est trop bas pour cette cabine.
+
+## 61. Kit sécurité et balisage, compléments, planche 158b (DEC-050, DEC-084, DEC-088, 2026-12-09)
+3 objets `MET_KitSafety_*` (1 282 triangles) : script `tools/blender/model_kit_safety.py`, fiche `docs/reports/import-kit-safety-2026-12-09.md`, planche `assets/models/kit_safety/kit_safety_sheet.png`. Statut : **généré, exporté, FBX relus** ; rien d'importé.
+- `RescueSled_A` (764 tris) : traîneau de secours (akja) à coque orange fermée, main courante, sangles, brancards. **Croix blanche sur fond orange** : jamais de croix rouge sur fond blanc (emblème protégé), règle valable pour tout le secours du jeu.
+- `SOSPost_A` (356 tris) : borne d'appel à abri enneigé et armoire rouge ; **porte vierge** `_Sign_Red` : « SOS » et pictogramme en SurfaceGui posés par le jeu.
+- `DangerPole_A` (162 tris, 2 MeshParts) : jalon à bandes jaunes et noires ; `MET_Sign_Marker_A` ne peut pas l'obtenir par recoloration (une seule pièce `_Accent`, une seule bague blanche).
+- Réutilisés, non refaits : filets, matelas de pylône, barrières de file, jalon de piste.

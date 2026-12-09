@@ -1,0 +1,16 @@
+{
+ "name": "MET_KitSafety_DangerPole_A",
+ "triangles": 162,
+ "parts": {
+  "MET_KitSafety_DangerPole_A_PisteBlack": 90,
+  "MET_KitSafety_DangerPole_A_Yellow": 72
+ },
+ "size_studio": [
+  0.22,
+  6.32,
+  0.22
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}

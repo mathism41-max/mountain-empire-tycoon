@@ -1,0 +1,34 @@
+{
+ "name": "MET_KitSafety_SOSPost_A",
+ "triangles": 356,
+ "parts": {
+  "MET_KitSafety_SOSPost_A_Anchor": 8,
+  "MET_KitSafety_SOSPost_A_Iron": 36,
+  "MET_KitSafety_SOSPost_A_Red": 44,
+  "MET_KitSafety_SOSPost_A_Sign_Red": 12,
+  "MET_KitSafety_SOSPost_A_Snow": 132,
+  "MET_KitSafety_SOSPost_A_Timber": 124
+ },
+ "size_studio": [
+  3.12,
+  8.37,
+  2.4
+ ],
+ "markers": {
+  "Use": [
+   0.0,
+   0.0,
+   -2.2
+  ],
+  "Sign": [
+   0.0,
+   5.82,
+   -0.79
+  ]
+ },
+ "colliders": [
+  "Post",
+  "Box"
+ ],
+ "date": "2026-12-09"
+}
