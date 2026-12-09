@@ -870,6 +870,37 @@ function MenuKit.DressBoard(win: RefonteKit.Window, titleText: string, onClose: 
 	}
 end
 
+-- ===== Construire (B, cadre seulement : BuildTray appartient au Lead Luau, MENUS_V2 §4.4) =====
+
+export type Tray = { planks: Frame, header: Frame, close: CloseButton, hints: HintBar }
+
+-- Habille le plateau de construction en bande de planches : planche du haut (66 px) pour les onglets Bâtir · Décor ·
+-- Modèles (à poser par le Lead dans `header`), bouton Fermer vissé à droite, barre d'aides de touches en bas (au fil
+-- crème). Ne touche ni à la logique ni à la sélection du plateau ; le Lead branche `close.set(device)` et
+-- `hints.set(...)` sur ses changements d'appareil et d'onglet.
+function MenuKit.DressTray(frame: Frame, onClose: () -> ()): Tray
+	local planks = MenuKit.Planks(frame, nil, math.max(0, frame.ZIndex - 1))
+	local header = make("Frame", {
+		Name = "TrayHeader",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(20, 10),
+		Size = UDim2.new(1, -(20 + 176), 0, HEADER_H),
+		ZIndex = frame.ZIndex + 2,
+	}, frame) :: Frame
+	local close = MenuKit.CloseButton(frame, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -20, 0, 15),
+		ZIndex = frame.ZIndex + 3,
+	}, B.Frame, onClose)
+	local hints = MenuKit.HintBar(frame, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -10),
+		Size = UDim2.new(1, -60, 0, 36),
+		ZIndex = frame.ZIndex + 2,
+	}, K.Stitch)
+	return { planks = planks, header = header, close = close, hints = hints }
+end
+
 -- Plaque émaillée vissée (note de la station, numéros, Paramètres) : bord sombre, émail crème, 4 vis.
 function MenuKit.EnamelPlate(parent: Instance, props: { [string]: any }): Frame
 	local plate = make("Frame", {

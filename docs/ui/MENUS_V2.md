@@ -1,7 +1,7 @@
 # Menus v2 : refonte des 5 menus (Ma station, Quêtes, Carte, Construire, Cadeaux)
 
 Propriétaire : ui-ux · Relecteurs : art-blender-artist (images), lead-luau-developer (code) · Version 0.1 · 2026-12-09
-Statut : **conception seulement** (DEC-112). Maquettes **générées** et rendues en PNG (Chrome sans écran) ; rien n'est codé, rien n'est vu en jeu. Aucun fichier de `src/` n'a été modifié.
+Statut (2026-12-09, DEC-113) : **codé, exécuté localement** (`rojo build` des 2 projets, `stylua --check` des fichiers touchés), **pas encore vu en jeu**. Ma station = bois (B) ; Quêtes = carnet (A) ; Cadeaux = carnet (A, socle ajouté) ; Paramètres = bois (B) ; Construire = cadre `MenuKit.DressTray` prêt, à brancher par le Lead (BuildTray) ; Carte = ouvre toujours Ma station sur l'onglet Guide (désormais dans le cadre B), la double page « Carte » attend le croquis de l'Art et l'accord du créateur (§4.3). Socle : `UI/MenuKit` (pièces), `UI/MenuRules` (règles pures, `tests/unit/MenusV2.spec`). Les maquettes HTML restent la référence visuelle ; les matières sont en dégradés et contours en attendant les images du §5.1.
 
 ## 0. Demande du créateur
 - « Quand je parlais de l'interface, je parlais pas de l'interface qu'on voit à l'écran. Elle me plaît celle-ci. Mais celle que l'on voit dans les menus lorsqu'on navigue dedans. » Le HUD (plaques du haut, colonne de médaillons) **ne change pas**.
