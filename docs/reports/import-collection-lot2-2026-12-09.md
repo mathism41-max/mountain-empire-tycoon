@@ -473,3 +473,29 @@ Les Épiques (igloos, grand sapin aux lanternes) ne bougent pas (§55.2 : M = 0)
 - **Limited** : le noir irisé repose sur `Foil` + Reflectance et sur le script de teinte du liseré (Lead) ; le rendu de `Foil` sombre en qualité basse est à vérifier (§47.4). Sans le script, le liseré reste violet #4B2A7A.
 - Les mouvements (étoile, grelots, automates, aiguilles, cloche, carrousel, flammes) ne sont que des **groupes nommés** : aucun code ne les anime encore (Lead). Les capacités (abri, rendez-vous, apparition, montée à bord) sont décrites dans ECONOMIE_BOUTIQUE_V2 §17.4 et restent à coder.
 - L'ancien transat Épique `MET_Decor_Deckchair_Plaid` (et sa V2) ne correspond plus à la v6 (Commun) : ne pas l'envoyer.
+
+## Résultat de l'import (2026-12-09, 15:34 à 15:45 UTC, Studio Director, accord du créateur à 15:33 UTC)
+
+Statut : **importé dans Studio** (MET_Sandbox, version **395** du place). Pas vérifié en jeu.
+
+| Objet | Asset ID | Size après FinishImport |
+|---|---|---|
+| `MET_Collection_DeckchairPlaid` | 79291577505091 | 2,13 × 2,70 × 4,09 |
+| `MET_Collection_RentalShutRed_L1` | 125903173174458 | 16,48 × 14,66 × 12,46 |
+| `MET_Collection_RentalShutRed_L2` | 108018078354301 | 19,69 × 17,83 × 13,91 |
+| `MET_Collection_IglooLantern` | 96710174836563 | 9,00 × 7,55 × 10,02 |
+| `MET_Collection_IglooForged` | 113773478166709 | 9,00 × 7,60 × 10,60 |
+| `MET_Collection_BigFirLantern` | 126813784920833 | 12,90 × 29,16 × 13,32 |
+| `MET_Collection_LtdNoelSleigh` | 119445008002742 | 12,55 × 10,00 × 12,32 |
+| `MET_Collection_StatueChamois` | 80799097381672 | 12,40 × 15,98 × 12,40 |
+| `MET_Collection_ClockAutomaton` | 117447173022975 | 10,60 × 28,25 × 11,35 |
+| `MET_Collection_Carousel` | 84973080815502 | 13,74 × 19,20 × 13,82 |
+
+- Les 10 envois sont « Approved ». Écart de taille : 0,01 stud au plus. Le nombre de MeshParts est conforme pour les 10 modèles.
+- La finition a donné « 10 modèle(s) finis », avec les collisions et les repères de la table `SPECS` : les igloos ont 15 collisions et 5 repères, le carrousel en a 7. `MET_Assets.Collection` compte maintenant 22 modèles.
+- Captures : `import-collection-lot2-studio-2026-12-09.jpg` (qualité haute) et `import-collection-lot2-studio-bas-2026-12-09.jpg` (qualité basse).
+  - Les 8 décors autonomes sont posés à côté du repère d'avatar.
+  - Le rendu est conforme à la planche.
+  - Le noir irisé du traîneau reste lisible en qualité basse, avec le liseré violet fixe tant qu'aucun script de teinte n'existe.
+  - Les habillages `RentalShutRed` n'ont pas été posés sur la location.
+- Pas fait : l'essai des habillages sur leur bâtiment, ni aucune animation (rotor, automates, grelots, étoile). Ces animations sont du code du Lead, prévu par DEC-099.
