@@ -105,6 +105,11 @@
 --   (lastRun.completedAfter ≈ 62,7 s pour 316 m ; Snow : tous les tronçons à 100). Garage : 2 étoiles
 --   (Reputation 80 si besoin), Place Groomer x z rot.
 -- Vestiges d'Émile et histoire (GDD v1.4 §11, schéma v7) :
+--   D:Invoke("HeritageCinematic", { skipAt = 3, slowAudio = true, aspect = "4:3", short = false }, cible?)
+--                                                  -> joue « L'héritage d'Émile » sans la quête (rien n'est écrit) ;
+--                                                    { real = true } : chemin réel (déjà vu + sauvegarde, puis ordre)
+--   D:Invoke("HeritagePrepare", cible?)            -> préchargement (étape 2 de la quête)
+--   D:Invoke("HeritageProbe", cible?)              -> mesure RMS des 2 morceaux (sortie du client, ≈ 65 s)
 --   D:Invoke("Heritage", cible?)                   -> état de chaque vestige (Ruin / Repaired + objet / Cleared),
 --                                                    attribut Heritage, modèles présents, position du personnage
 --   D:Invoke("HeritageRepair", id, cible?)         -> « Réparer » par la VRAIE Remote HeritageRepair (Net.DebugDispatch)
@@ -273,6 +278,7 @@ local AfterChaletService = require(script.Parent.AfterChaletService)
 local AlphaGateService = require(script.Parent.AlphaGateService)
 local BeautyService = require(script.Parent.BeautyService)
 local CinematicService = require(script.Parent.CinematicService)
+local HeritageCinematic = require(script.Parent.HeritageCinematic)
 local ConstructionService = require(script.Parent.ConstructionService)
 local DayCycleService = require(script.Parent.DayCycleService)
 local EconomyService = require(script.Parent.EconomyService)
@@ -421,6 +427,9 @@ COMMANDS.Help = function(): Reply
 			"Snowballs [cible]",
 			"SnowballsOn [true|false] [cible]  (Studio : drapeau Snowballs ignoré pour ce joueur)",
 			"RaceSim [true|false] [cible]  (Studio : course simulée, égalité et boules bloquées)",
+			'HeritageCinematic { skipAt = 1..8, slowAudio = true, aspect = "4:3" | "16:9" | "19.5:9", short = true, real = true } [cible]',
+			"HeritagePrepare [cible]",
+			"HeritageProbe [cible]",
 			"Heritage [cible]",
 			"HeritageRepair <id> [cible]",
 			"HeritageClear <id> [cible]",
@@ -1640,6 +1649,47 @@ COMMANDS.CinematicsForget = function(target: unknown, id: unknown): Reply
 		error = if done then nil else "profil non chargé ou hors Studio",
 		attribute = player:GetAttribute(ATTR.CinematicsSeen),
 		note = "rejoindre la partie (ou relancer le test) pour revoir l'arrivée du premier lancement",
+	}
+end
+
+-- « L'héritage d'Émile » (DEC-109) sans la quête : rien n'est écrit (ni « déjà vu », ni sauvegarde). Le nom
+-- « Heritage » est déjà pris par l'état des vestiges : d'où « HeritageCinematic ».
+COMMANDS.HeritageCinematic = function(options: unknown, target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	local raw = if typeof(options) == "table" then options :: { [string]: any } else {}
+	if raw.real == true then
+		-- Chemin réel (après la réparation) : « déjà vu » écrit et sauvegardé AVANT l'ordre (force : même déjà vue).
+		local played = HeritageCinematic.Play(player, true)
+		return { ok = played, note = "chemin réel : « déjà vu » écrit et sauvegardé avant l'ordre" }
+	end
+	local sent = HeritageCinematic.DebugPlay(player, raw)
+	return {
+		ok = sent,
+		options = raw,
+		note = "voir la sortie : lignes « [Heritage] » (départ, plans, écart image/son, cadre, fin)",
+	}
+end
+
+COMMANDS.HeritagePrepare = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	HeritageCinematic.Prepare(player)
+	return { ok = true }
+end
+
+COMMANDS.HeritageProbe = function(target: unknown): Reply
+	local player = resolvePlayer(target)
+	if player == nil then
+		return noPlayer(target)
+	end
+	return {
+		ok = HeritageCinematic.DebugProbe(player),
+		note = "≈ 65 s : lignes « [HeritageProbe] » dans la sortie (RMS toutes les 0,05 s, attaques, par seconde)",
 	}
 end
 

@@ -99,6 +99,7 @@ local shown: LightingLook? = nil -- dernier rendu appliqué
 local lastClock: number? = nil
 local blendFrom: LightingLook? = nil
 local blendAt = 0
+local blendSeconds = CONFIG.TransitionSeconds -- ou la reprise de « L'héritage d'Émile » (1 s)
 local jumpBefore: number? = nil -- heure juste avant le dernier saut
 local jumpAt: number? = nil -- os.clock() du dernier saut
 local paused = false
@@ -225,6 +226,7 @@ local function lightingStep()
 		jumpAt = now
 		blendFrom = shown
 		blendAt = now
+		blendSeconds = CONFIG.TransitionSeconds
 	end
 	lastClock = clock
 	if CinematicController.IsPlaying() or manualInStudio() then
@@ -236,12 +238,14 @@ local function lightingStep()
 		paused = false
 		blendFrom = shown
 		blendAt = now
+		-- « L'héritage d'Émile » : reprise en 1 s (risque 4) ; les autres cinématiques : TransitionSeconds.
+		blendSeconds = CinematicController.TakeResumeBlend() or CONFIG.TransitionSeconds
 	end
 	local target = DayLightingRules.Sample(clock)
 	local look = target
 	local from = blendFrom
 	if from then
-		local alpha = (now - blendAt) / math.max(0.01, CONFIG.TransitionSeconds)
+		local alpha = (now - blendAt) / math.max(0.01, blendSeconds)
 		if alpha >= 1 then
 			blendFrom = nil
 		else

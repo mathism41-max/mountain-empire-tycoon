@@ -19,6 +19,7 @@
 -- API publique (serveur) :
 --   CinematicService.SeenReceived : Signal<(Player, string)>  -- accusé valide reçu (identifiant de Config SeenIds)
 --   CinematicService.HasSeen(player, id): boolean
+--   CinematicService.MarkSeen(player, id): boolean          -- écriture serveur (HeritageCinematic, à la réparation)
 --   CinematicService.ResetProfileForDebug(player): boolean   -- Studio seulement (MET_Debug) : oublie tout
 
 local Players = game:GetService("Players")
@@ -77,6 +78,24 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 		return
 	end
 	publish(player, profile.Data.cinematicsSeen)
+end
+
+-- Écrit « déjà vu » par le SERVEUR (sans accusé du client) : « L'héritage d'Émile » est marqué vu au moment de la
+-- grande réparation, avant l'ordre de lancement (risque 9 : une déconnexion pendant la cinématique ne la relance
+-- jamais). Vrai si l'entrée vient d'être ajoutée. L'appelant sauvegarde (PlayerDataService.SaveAsync).
+function CinematicService.MarkSeen(player: Player, id: string): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or not CinematicRules.IsSeenId(id) then
+		return false
+	end
+	local set = profile.Data.cinematicsSeen
+	if set[id] ~= nil or countOf(set) >= Limits.SchemaMaxCinematics then
+		return false
+	end
+	set[id] = os.time()
+	publish(player, set)
+	PlayerDataService.MarkDirty(player)
+	return true
 end
 
 function CinematicService.HasSeen(player: Player, id: string): boolean

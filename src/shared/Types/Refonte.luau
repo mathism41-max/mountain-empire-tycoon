@@ -579,6 +579,11 @@ export type ProgressEventKind =
 	-- Modèles de station (DEC-098, StationModelService ; contrat docs/ui/CONSTRUIRE_MODELES.md §6.3) :
 	| "QuarterOpened" -- tier = palier 6..10 : quartier de maisons ouvert (le % est lu dans la Config)
 	| "ModelUnlocked" -- id = StationModelSpec.id : « Nouveau plan d'Émile » (une fois par profil, champ `mu`)
+	-- DEC-109, « L'héritage d'Émile » (Services/HeritageCinematic ; affichage seulement, le téléski est DÉJÀ réparé et
+	-- sauvegardé, le drapeau « déjà vue » aussi, avant l'envoi) :
+	| "HeritagePrepare" -- étape 2 de la grande réparation : précharger musique, gestes et décor (aucune image)
+	| "HeritageCinematic" -- jouer la cinématique (heritage = options de débogage en Studio seulement)
+	| "HeritageProbe" -- Studio seulement : mesure de l'enveloppe des 2 morceaux (calage musical)
 
 export type ProgressEvent = {
 	kind: ProgressEventKind,
@@ -601,6 +606,18 @@ export type ProgressEvent = {
 	track: string?, -- "RaceStarted" / "RaceGate" (lot G1) : identifiant de la piste (Config/Races)
 	tier: number?, -- "QuarterOpened" : palier 6..10
 	id: string?, -- "ModelUnlocked" : identifiant du modèle (Config/StationModels)
+	-- "HeritageCinematic" (DEC-109) : options de débogage (MET_Debug, Studio) ; ignorées par le client hors Studio.
+	heritage: HeritageOptions?,
+}
+
+-- Options du lancement de « L'héritage d'Émile » (validées par Utilities/HeritageCinematicRules.ParseOptions).
+export type HeritageOptions = {
+	skipAt: number?, -- plan 1..8 : « passer » au début de ce plan
+	slowAudio: boolean?, -- simule une musique lente à charger
+	aspect: string?, -- "4:3" | "16:9" | "19.5:9" (bandes noires)
+	replay: boolean?, -- revoir (journal) : aucun accusé envoyé
+	short: boolean?, -- version courte (plans 6 à 8)
+	debug: boolean?, -- lancement de débogage (Studio, MET_Debug) : aucun accusé, réglage « désactivées » ignoré
 }
 
 local STAFF_POSTS: { [string]: boolean } = table.freeze({ Tickets = true, Rental = true, Bar = true })

@@ -1022,6 +1022,353 @@ local VILLAGE_COMPLETE_SHORT: Sequence = {
 	beats = { LastBuilt = 0.4, LastBuiltTo = 0.7, ScaffoldOff = 1.0, SignOn = 1.25 },
 }
 
+-- ===== « L'héritage d'Émile » (DEC-109, 45,5 s, 8 plans) : grande réparation du téléski (DEC-108) =====
+-- Découpage : docs/narrative/CINEMATIQUE_HERITAGE.md (17 plans ShotRules H1 à H8b ; plan 8 allongé de 0,5 s, décision du
+-- Studio Director du 2026-12-09). Lecteur : client/Cinematic/HeritagePlayer (horloge calée sur la musique) ; scène :
+-- client/Cinematic/HeritageScene. Noirs, fondus flous, étalonnages G1 à G5, mise au point et gestes animés :
+-- Config/HeritageCinematic ; ici : caméra, sons, repères des accessoires.
+-- Sujets (studs ; x à droite, y en haut, z DERRIÈRE le sujet) fournis par HeritageScene (§1.1) :
+--   TBarFoot (pied du mât de la poulie motrice du téléski d'Émile, face à l'aval ; +Z = la ligne qui monte), Bolt (tête
+--   du boulon du palier), Lever (pied du levier, flanc de la cabane moteur), Counter (guichet d'accueil, face au
+--   parking), OldWindow (centre de la vitre de la fenêtre est de la gare historique, face au téléski).
+-- Le code du plan (« 3c ») est le 1er mot du nom ; le numéro du plan du découpage est son chiffre (MET_Debug skipAt).
+local HERITAGE_GLIDE: Curve = { name = "Glisse", soft = 0.35 }
+
+local function heritageShots(): { ShotRules.Shot }
+	return {
+		{
+			-- H1 : noir et texte ; derrière le noir, la caméra est déjà au départ du plan 2 (décor chargé, risque 3).
+			name = "1 Il y a 30 ans",
+			start = 0,
+			cut = false,
+			restAt = 0,
+			moves = { line(0, 5.0, FIXE, { valley(-5, -125, 90) }, { valley(25, 10, 5) }, { fov = ramp(55) }) },
+		},
+		{
+			name = "2 La station d'Emile",
+			start = 5.0,
+			cut = false,
+			restAt = 8.5,
+			reducedFade = 1.5,
+			moves = {
+				line(
+					5.0,
+					12.0,
+					HERITAGE_GLIDE,
+					{ valley(-5, -125, 90), valley(10, -70, 40), at("TBarFoot", 12, 8, -24) },
+					{ valley(25, 10, 5), at("TBarFoot", 0, 4, 0) },
+					{ fov = ramp(55, 45) }
+				),
+			},
+		},
+		{
+			name = "3a Les mains",
+			start = 12.0,
+			cut = true,
+			restAt = 12.75,
+			moves = {
+				line(12.0, 13.75, DERIVE, { at("Bolt", 1.3, 0.3, -1.9), at("Bolt", 1.2, 0.25, -1.7) }, {
+					at("Bolt", -0.1, -0.05, -0.2),
+				}, { fov = ramp(32) }),
+			},
+		},
+		{
+			name = "3b Le sourire",
+			start = 13.75,
+			cut = false,
+			restAt = 14.75,
+			moves = {
+				line(13.75, 15.25, GLISSE, { at("Bolt", 1.2, 0.25, -1.7), at("Bolt", 2.3, 1.5, -0.3) }, {
+					at("Bolt", -0.1, -0.05, -0.2),
+					at("Bolt", 0.2, 1.3, -1.7),
+				}, { fov = ramp(32, 36) }),
+			},
+		},
+		{
+			name = "3c L'enfant",
+			start = 15.25,
+			cut = true,
+			restAt = 16.75,
+			moves = {
+				line(15.25, 18.0, DERIVE, { at("Bolt", -0.9, 1.7, -3.3), at("Bolt", -0.8, 1.8, -3.0) }, {
+					at("TBarFoot", 1.5, 3.5, 14),
+					at("TBarFoot", 2, 4.5, 20),
+				}, { fov = ramp(40) }),
+			},
+		},
+		{
+			name = "4 Les hivers",
+			start = 18.0,
+			cut = true,
+			restAt = 23.75,
+			moves = {
+				line(18.0, 25.0, DERIVE, { at("Counter", -9, 5, -30), at("Counter", -7.5, 4.6, -26.5) }, {
+					at("Counter", 1, 6, 8),
+					at("Counter", 2, 4, 0),
+				}, { fov = ramp(50, 46) }),
+			},
+		},
+		{
+			name = "5a Le levier",
+			start = 25.0,
+			cut = true,
+			restAt = 26.5,
+			reducedFade = 0.5,
+			moves = {
+				line(25.0, 27.25, DERIVE, { at("Lever", 7, 4.5, -11), at("Lever", 6, 4.2, -9.5) }, {
+					at("Lever", -0.5, 3.2, 0),
+				}, { fov = ramp(45) }),
+			},
+		},
+		{
+			name = "5b La poulie s'arrete",
+			start = 27.25,
+			cut = true,
+			restAt = 28.5,
+			moves = {
+				line(
+					27.25,
+					29.5,
+					FIXE,
+					{ at("TBarFoot", 3, 1.2, -6) },
+					{ at("TBarFoot", 0, 7.5, 0) },
+					{ fov = ramp(42) }
+				),
+			},
+		},
+		{
+			name = "5c Au revoir",
+			start = 29.5,
+			cut = false,
+			restAt = 30.25,
+			moves = {
+				line(29.5, 31.0, GLISSE, { at("TBarFoot", 3, 1.2, -6), at("TBarFoot", 2.2, 3.6, -3.0) }, {
+					at("TBarFoot", 0, 7.5, 0),
+					at("TBarFoot", 0, 4.4, -0.5),
+				}, { fov = ramp(42) }),
+			},
+		},
+		{
+			name = "6a Le pylone rouille",
+			start = 31.0,
+			cut = true,
+			restAt = 32.0,
+			reducedFade = 0.75,
+			moves = {
+				line(31.0, 33.0, DERIVE, { at("Bolt", 0.9, 3.6, -2.2), at("Bolt", 0.9, 0.5, -1.4) }, {
+					at("Bolt", 0, 3.4, 0),
+					at("Bolt", 0, 0, 0),
+				}, { fov = ramp(34) }),
+			},
+		},
+		{
+			-- Raccord : à 34,25 s, le cadre exact du plan 3a (couleurs du présent).
+			name = "6b Les mains du joueur",
+			start = 33.0,
+			cut = false,
+			restAt = 34.5,
+			moves = {
+				line(33.0, 34.25, GLISSE, { at("Bolt", 0.9, 0.5, -1.4), at("Bolt", 1.3, 0.3, -1.9) }, {
+					at("Bolt", 0, 0, 0),
+					at("Bolt", -0.1, -0.05, -0.2),
+				}, { fov = ramp(34) }),
+				line(34.25, 36.0, DERIVE, { at("Bolt", 1.3, 0.3, -1.9), at("Bolt", 1.8, 0.8, -3.4) }, {
+					at("Bolt", -0.1, -0.05, -0.2),
+					at("Bolt", -0.1, -0.2, -0.7),
+				}, { fov = ramp(34, 40) }),
+			},
+		},
+		{
+			-- Raccord avec 5a : même levier, plus près, de jour. Deux toux du moteur (secousses, retirées en mouvements réduits).
+			name = "7a La main sur le levier",
+			start = 36.0,
+			cut = true,
+			restAt = 36.5,
+			moves = {
+				line(
+					36.0,
+					38.25,
+					FIXE,
+					{ at("Lever", 2.4, 3.8, -4.4) },
+					{ at("Lever", 0, 3.0, 0) },
+					{ fov = ramp(38) }
+				),
+			},
+			shakes = {
+				{ at = 37.5, duration = 0.15, amplitude = 0.1 },
+				{ at = 37.9, duration = 0.12, amplitude = 0.08 },
+			},
+		},
+		{
+			name = "7b La poulie repart",
+			start = 38.25,
+			cut = true,
+			restAt = 39.0,
+			moves = {
+				{
+					from = 38.25,
+					to = 39.75,
+					curve = DERIVE,
+					kind = "Orbit",
+					center = at("TBarFoot", 0, 7.5, 0),
+					startPoint = at("TBarFoot", 2.5, 3.0, -5),
+					sweep = 8,
+					fov = ramp(40),
+				},
+			},
+		},
+		{
+			name = "7c Les perches et les lampes",
+			start = 39.75,
+			cut = true,
+			restAt = 41.0,
+			moves = {
+				line(39.75, 41.0, DERIVE, { at("TBarFoot", -5, 3, 6), at("TBarFoot", -6, 4, 4) }, {
+					at("TBarFoot", 0, 8, 70),
+				}, { fov = ramp(50) }),
+			},
+		},
+		{
+			name = "7d La montee",
+			start = 41.0,
+			cut = false,
+			restAt = 41.75,
+			moves = {
+				line(41.0, 42.0, GLISSE, { at("TBarFoot", -6, 4, 4), at("TBarFoot", -12, 26, -14) }, {
+					at("TBarFoot", 0, 8, 70),
+					at("TBarFoot", 0, 6, 60),
+				}, { fov = ramp(50, 55) }),
+			},
+		},
+		{
+			name = "8a La vallee",
+			start = 42.0,
+			cut = true,
+			restAt = 42.5,
+			moves = {
+				line(42.0, 43.25, DERIVE, { at("TBarFoot", 14, 42, 70), at("TBarFoot", 12, 40, 64) }, {
+					at("TBarFoot", -10, 0, -110),
+				}, { fov = ramp(55) }),
+			},
+		},
+		{
+			-- Téléobjectif sur la fenêtre (silhouette visible de 43,4 à 45,0 : plan allongé de 0,5 s).
+			name = "8b La fenetre",
+			start = 43.25,
+			cut = true,
+			restAt = 43.75,
+			moves = {
+				line(43.25, 45.5, DERIVE, { at("OldWindow", 10, 5, -86), at("OldWindow", 9.5, 4.8, -84) }, {
+					at("OldWindow", 0, -0.3, 0),
+				}, { fov = ramp(27) }),
+			},
+		},
+	}
+end
+
+local function lampCues(from: number, count: number): { ShotRules.Cue }
+	local cues: { ShotRules.Cue } = {}
+	for index = 0, count - 1 do
+		table.insert(cues, { at = from + index * 0.25, sound = "HeritageLamp" })
+	end
+	return cues
+end
+
+local HERITAGE_CUES: { ShotRules.Cue } = {
+	{ at = 9.0, sound = "HeritageBell" }, -- petite cloche du guichet
+	{ at = 12.5, sound = "HeritageBolt" }, -- « cronk »
+	{ at = 13.25, sound = "HeritageBolt" },
+	{ at = 15.5, sound = "HeritageLaugh" }, -- rire d'enfant lointain
+	{ at = 18.6, sound = "HeritageStamp" }, -- tampon du forfait
+	{ at = 27.0, sound = "HeritageLever" }, -- clac
+	{ at = 27.5, sound = "HeritageCreak" }, -- le câble grince jusqu'à l'arrêt
+	{ at = 28.5, sound = "HeritageCreak" },
+	{ at = 30.0, sound = "HeritageTap" }, -- le gant sur le métal
+	{ at = 34.25, sound = "HeritageBolt" },
+	{ at = 35.0, sound = "HeritageBolt" },
+	{ at = 35.5, sound = "HeritageTap" },
+	{ at = 36.75, sound = "HeritageLever" }, -- puis le silence (M11)
+	{ at = 37.5, sound = "HeritageCough" },
+	{ at = 37.9, sound = "HeritageCough" },
+	{ at = 38.2, sound = "HeritageMotor" }, -- démarrage
+	{ at = 38.5, sound = "HeritageShimmer" }, -- poudre dorée, pendant le ralenti
+	{ at = 41.0, sound = "HeritageCheer" }, -- joie lointaine des premiers skieurs
+}
+for _, cue in lampCues(40.0, 6) do
+	table.insert(HERITAGE_CUES, cue)
+end
+table.sort(HERITAGE_CUES, function(a, b)
+	return a.at < b.at
+end)
+
+local HERITAGE: Sequence = {
+	id = "Heritage",
+	seenId = "Heritage",
+	duration = 45.5,
+	shots = heritageShots(),
+	slows = { { from = 38.5, to = 39.25, rate = 0.5 } }, -- la poulie repart : poudre dorée au ralenti
+	flashes = {},
+	gusts = {},
+	-- Le seul texte (DEC-109) : style « Fondu », centré, rendu par HeritagePlayer (Config/HeritageCinematic.Text).
+	texts = { { id = "Years", key = "Years", style = "Words", slot = "High", at = 1.0, out = 3.75 } },
+	letterbox = { { at = 0, value = 0.1 } }, -- 3 % sur les écrans de 2:1 et plus (HeritagePlayer)
+	cues = HERITAGE_CUES,
+	beats = {
+		EmileVisible = 10.0, -- plan 2 : Émile jeune lisible au pied du mât
+		Turn1 = 12.5,
+		Turn2 = 13.25,
+		Smile = 14.25, -- changement de visage
+		ChildFrom = 15.25, -- la perche de l'enfant monte (6 studs du mât à 15,25)
+		ChildTo = 18.0,
+		Winter1To = 19.75, -- hivers : fondus sur place
+		Winter2From = 20.75,
+		Winter2To = 21.25,
+		Winter3From = 22.25,
+		Winter3To = 22.75,
+		Winter1From = 19.25,
+		LookUp = 24.0,
+		LeverGrip = 26.5,
+		LeverClick = 27.0,
+		PulleyStopFrom = 27.25,
+		PulleyStopTo = 29.25, -- arrêt sur l'accord final (M7)
+		PylonTouch = 30.0,
+		PlayerGrip = 33.5,
+		PlayerTurn1 = 34.25,
+		PlayerTurn2 = 35.0,
+		PlayerLeverClick = 36.75,
+		Cough1 = 37.5,
+		Cough2 = 37.9,
+		MotorStart = 38.2,
+		PulleyStartFrom = 38.25,
+		PulleyStartTo = 39.5,
+		GoldFrom = 38.25,
+		GoldTo = 39.75,
+		Swap = 39.75, -- gare rouillée -> vrai téléski réparé
+		LampsFrom = 40.0, -- une lampe par quart de seconde
+		SilhouetteFrom = 43.25,
+		StepBack = 45.0, -- la silhouette recule, le rideau retombe
+		CurtainTo = 45.25,
+	},
+}
+
+-- Sons propres à « L'héritage d'Émile » : identifiants vides tant que l'Art ou le Studio n'en ont pas choisi dans la
+-- bibliothèque sous licence de Roblox (clé, levier, grincement, moteur qui toussote, lampe, rire, joie lointaine) ;
+-- repli = sons déjà relevés dans UI/FeedbackSounds (aucun son copié), ou silence.
+local HERITAGE_SOUND_IDS = {
+	Bell = "",
+	Bolt = "",
+	Laugh = "",
+	Stamp = "",
+	Lever = "",
+	Creak = "",
+	Tap = "",
+	Cough = "",
+	Motor = "",
+	Shimmer = "",
+	Lamp = "",
+	Cheer = "",
+}
+
 -- Sons propres au village : AUCUN son de train n'existe encore dans le jeu (ni dans UI/FeedbackSounds ni ailleurs,
 -- relevé du 2026-12-08). Identifiants vides = repli (clé suivante de la liste) ou silence, sans erreur. À chercher dans
 -- la bibliothèque gratuite (ProSoundEffects) : sifflet de petit train à vapeur (< 1,5 s), roulement de train sur rails
@@ -1070,6 +1417,7 @@ local CinematicShots: CinematicShotsConfig = deepFreeze({
 		VillageOpenShort = VILLAGE_OPEN_SHORT,
 		VillageComplete = VILLAGE_COMPLETE,
 		VillageCompleteShort = VILLAGE_COMPLETE_SHORT,
+		Heritage = HERITAGE,
 	},
 	Sounds = {
 		Clang = { "Remove" },
@@ -1086,6 +1434,19 @@ local CinematicShots: CinematicShotsConfig = deepFreeze({
 		TrainRun = { VILLAGE_SOUND_IDS.TrainRun },
 		Brakes = { VILLAGE_SOUND_IDS.Brakes },
 		ClockBell = { VILLAGE_SOUND_IDS.ClockBell, "StationOpen", "PadAppear" },
+		-- « L'héritage d'Émile » : identifiant propre (vide pour l'instant), puis repli sur un son existant.
+		HeritageBell = { HERITAGE_SOUND_IDS.Bell, "StationOpen" },
+		HeritageBolt = { HERITAGE_SOUND_IDS.Bolt, "Tick" },
+		HeritageLaugh = { HERITAGE_SOUND_IDS.Laugh },
+		HeritageStamp = { HERITAGE_SOUND_IDS.Stamp, "Place" },
+		HeritageLever = { HERITAGE_SOUND_IDS.Lever, "ChestThud" },
+		HeritageCreak = { HERITAGE_SOUND_IDS.Creak, "UiClose" },
+		HeritageTap = { HERITAGE_SOUND_IDS.Tap, "BagUse" },
+		HeritageCough = { HERITAGE_SOUND_IDS.Cough, "BoostOff" },
+		HeritageMotor = { HERITAGE_SOUND_IDS.Motor, "BoostOn" },
+		HeritageShimmer = { HERITAGE_SOUND_IDS.Shimmer, "BoostGet" },
+		HeritageLamp = { HERITAGE_SOUND_IDS.Lamp, "PadReady" },
+		HeritageCheer = { HERITAGE_SOUND_IDS.Cheer, "Gift" },
 	},
 	NotebookSpotsSeconds = 60,
 	MinGapSeconds = 60,

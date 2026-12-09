@@ -58,6 +58,7 @@ local EXPECTED_SPECS = {
 	"Guichet1208.spec",
 	"Guide.spec",
 	"Heritage.spec",
+	"HeritageCinematic.spec", -- 2026-12-09 : « L'héritage d'Émile » (DEC-109), règles pures et données
 	"LightingQa.spec",
 	"LiveContracts.spec",
 	"Look.spec",
