@@ -673,3 +673,10 @@ Rappel du même jour : la dameuse (PNJ traversés la nuit, sauts latéraux, pivo
     - un sac de 4 places (une par direction de la croix de la manette) reçoit les objets à utiliser tant qu'il a de la place ;
     - la carte de révélation propose Poser, Équiper ou Mettre dans le sac, plus « Plus tard » ;
     - un doublon donne une étoile et des éclats, sans prendre de place.
+18. Sac validé à **4 places** (créateur, 2026-12-09 12:25 UTC).
+
+## DEC-098 — Construction par modèles de station (presets), plus de placement libre du décor (2026-12-09, créateur)
+Idée du créateur (12:25 UTC) : « on soit libre, mais pas trop ». Il veut **une dizaine de modèles** (presets) qui fixent les emplacements des bâtiments. Au fil du jeu, on ajoute sur ces modèles les objets de décor gagnés. Un joueur détendu peut ainsi modeler son village en quelques clics. **La construction libre est retirée** ; il reste la liberté de choisir entre des modules déjà faits.
+- Va plus loin que DEC-048 et DEC-051 : on ne choisit plus un emplacement par bâtiment, mais un modèle d'ensemble ; le décor n'est plus libre dans une zone, il se pose sur les emplacements prévus par le modèle.
+- Précisions demandées au créateur le 2026-12-09 : ce que couvrent les modèles (village seul ou station entière, avec remontées et pistes) ; changement de modèle en cours de partie ; emplacements de décor typés ; déblocage des modèles.
+- Suite prévue : un document de conception (game-economy-designer et ui-ux), puis le Lead pour les contrats et la migration des profils (objets posés rattachés au modèle le plus proche), et l'Art pour les modèles de village. Ce chantier est séparé de la liste des objets de coffre, mais lié à elle : chaque objet de décor de coffre visera un type d'emplacement.
