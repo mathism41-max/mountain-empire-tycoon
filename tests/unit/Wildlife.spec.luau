@@ -44,8 +44,8 @@ end
 return function(test: TestKit.TestFn)
 	-- ===== Drapeau et Config =====
 
-	test("drapeau Wildlife éteint au livrage", function()
-		Equal(Features.Wildlife, false, "Features.Wildlife")
+	test("drapeau Wildlife allumé (DEC-099, après le Play du 2026-12-09)", function()
+		Equal(Features.Wildlife, true, "Features.Wildlife")
 	end)
 
 	test("hystérésis : réveil plus près que le sommeil, apparition plus près que le retrait", function()

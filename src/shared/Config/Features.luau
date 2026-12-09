@@ -63,7 +63,7 @@ local Features: FeaturesConfig = table.freeze({
 	Leaderboards = false,
 	Races = false,
 	Snowballs = false,
-	Wildlife = false,
+	Wildlife = true,
 	Snowmobile = false,
 	Bag = false,
 })
