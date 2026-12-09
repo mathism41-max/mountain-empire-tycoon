@@ -76,6 +76,9 @@
 -- maximum ou au déplacement maintenu : Client/Controllers/MovementController). SpeedToggle (contexte Explore) : entrée
 -- TEMPORAIRE de test de la vitesse ×2 du début (Client/Controllers/SpeedController), manette L1 (libre en exploration),
 -- clavier G (même place en AZERTY et QWERTY), en attendant le bouton du HUD de l'ui-ux.
+-- DEC-097 point 10 (liste v5, ECONOMIE_BOUTIQUE_V2 §16.5.6) : ThrowSnowball (contexte Explore) : lancer une boule de
+-- neige (Client/Controllers/SnowballController), manette R1, clavier T ; tactile : bouton de l'ui-ux
+-- (InputController.BindUIButton, repli SnowballController.Throw). Inactif tant que Config/Features.Snowballs est éteint.
 
 export type ContextName =
 	"Explore"
@@ -127,6 +130,7 @@ export type ActionName =
 	| "TrayModify"
 	| "TrayStick"
 	| "SpeedToggle"
+	| "ThrowSnowball"
 	| "DebugShowEconomy"
 -- Noms des valeurs de Enum.InputActionType.
 export type ActionType = "Bool" | "Direction1D" | "Direction2D" | "Direction3D" | "ViewportPosition"
@@ -244,6 +248,18 @@ local InputActions: InputActionsConfig = deepFreeze({
 					bindings = {
 						{ device = "Gamepad", key = "ButtonL1" },
 						{ device = "KeyboardMouse", key = "G" }, -- même place en AZERTY et QWERTY
+					},
+				},
+				{
+					-- DEC-097 point 10 (liste v5) : lancer une boule de neige (Controllers/SnowballController -> SnowballThrow).
+					-- Sans effet tant que le serveur ne publie pas SnowballsOn (Config/Features.Snowballs éteint). R1 est
+					-- libre en exploration ; en construction, le contexte Build (Sink) le garde pour RotateRight, donc
+					-- aucun lancer en construction. T : même place en AZERTY et QWERTY.
+					name = "ThrowSnowball",
+					type = "Bool",
+					bindings = {
+						{ device = "Gamepad", key = "ButtonR1" },
+						{ device = "KeyboardMouse", key = "T" },
 					},
 				},
 				{

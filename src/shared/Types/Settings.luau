@@ -54,6 +54,13 @@ export type Comfort = {
 	reduceFlashes: boolean,
 }
 
+-- Format 2 (liste v5, DEC-097 point 10 ; ECONOMIE_BOUTIQUE_V2 §16.5.6) : réglages sociaux. Exception à la règle « aucun
+-- réglage lu par le serveur » : snowballHits est LU par Services/SnowballService pour décider si une boule peut toucher
+-- ce joueur (protection du joueur lui-même ; aucun effet sur la simulation, l'économie ou la construction).
+export type Social = {
+	snowballHits: number, -- Enums.SnowballHits : « Les boules de neige peuvent me toucher » (défaut : Amis seulement)
+}
+
 export type Settings = {
 	v: number, -- version du format des réglages (FORMAT_VERSION), indépendante du schemaVersion du profil
 	preset: number, -- Enums.Preset ; Proposed = pas encore choisi (le client propose d'après le niveau Roblox)
@@ -66,6 +73,7 @@ export type Settings = {
 	controls: Controls,
 	audio: Audio,
 	comfort: Comfort,
+	social: Social, -- format 2 ; un profil au format 1 reçoit les défauts (SettingsRules.Decode, sans correction)
 }
 
 -- Énumérations (valeurs enregistrées ; ne jamais renuméroter : ajouter à la fin et migrer si besoin).
@@ -83,13 +91,16 @@ local Enums = table.freeze({
 	Notifications = table.freeze({ Top = 0, Bottom = 1 }),
 	Colorblind = table.freeze({ None = 0, Protanopia = 1, Deuteranopia = 2, Tritanopia = 3 }),
 	VisualEffects = table.freeze({ Full = 0, Reduced = 1, Off = 2 }),
+	-- Format 2 : « Les boules de neige peuvent me toucher » : Tout le monde / Amis seulement / Personne.
+	SnowballHits = table.freeze({ Everyone = 0, Friends = 1, Nobody = 2 }),
 })
 
 -- Familles d'appareils (clés de DeviceValues), dans l'ordre du codage compact.
 local DEVICE_FAMILIES: { string } = table.freeze({ "Gamepad", "KeyboardMouse", "Touch" })
 
 return table.freeze({
-	FORMAT_VERSION = 1,
+	-- 2 (2026-12-09) : section `social` ajoutée À LA FIN du codage compact ; le format 1 reste lu (SettingsRules.Decode).
+	FORMAT_VERSION = 2,
 	Enums = Enums,
 	DeviceFamilies = DEVICE_FAMILIES,
 	VibrationIntensities = table.freeze({ 25, 50, 75, 100 }),

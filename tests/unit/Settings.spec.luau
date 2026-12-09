@@ -44,6 +44,7 @@ local function widest(): Settings
 	s.controls.invertY = true
 	s.audio.music = 100
 	s.audio.ambience = 100
+	s.social.snowballHits = E.SnowballHits.Nobody
 	return s
 end
 
@@ -126,8 +127,14 @@ return function(test: TestKit.TestFn)
 		sectionScalar.audio = 5
 		Equal(refusal(sectionScalar), "Invalid:audio")
 		local version = defaultsAny()
-		version.v = 2
+		version.v = SettingsRules.FORMAT_VERSION + 1
 		Equal(refusal(version), "Version")
+		local oldFormat = defaultsAny()
+		oldFormat.v = 1
+		Equal(refusal(oldFormat), "Version", "la charge du client est toujours au format courant")
+		local noSocial = defaultsAny()
+		noSocial.social = nil
+		Equal(refusal(noSocial), "Missing:social")
 		local noDevice = defaultsAny()
 		noDevice.controls.buildSensitivity.Touch = nil
 		Equal(refusal(noDevice), "Invalid:controls.buildSensitivity.Touch")
@@ -171,6 +178,10 @@ return function(test: TestKit.TestFn)
 			Equal(with({ "ui", "colorblind" }, 4), "Invalid:ui.colorblind")
 			Equal(with({ "ui", "scale", "Touch" }, 4), "Invalid:ui.scale.Touch")
 			Equal(with({ "comfort", "visualEffects" }, "Off"), "Invalid:comfort.visualEffects")
+			Nil(with({ "social", "snowballHits" }, E.SnowballHits.Everyone))
+			Nil(with({ "social", "snowballHits" }, E.SnowballHits.Nobody))
+			Equal(with({ "social", "snowballHits" }, 3), "Invalid:social.snowballHits")
+			Equal(with({ "social", "snowballHits" }, true), "Invalid:social.snowballHits")
 		end
 	)
 
@@ -202,8 +213,10 @@ return function(test: TestKit.TestFn)
 		Equal(okNotTable, false)
 	end)
 
-	test("codage compact : aller-retour, 37 entiers, moins de 300 octets", function()
-		Equal(SettingsRules.ENCODED_LENGTH, 37)
+	test("codage compact : aller-retour, 38 entiers (format 2), moins de 300 octets", function()
+		Equal(SettingsRules.FORMAT_VERSION, 2)
+		Equal(SettingsRules.ENCODED_LENGTH, 38)
+		Equal(SettingsRules.LENGTH_BY_VERSION[1], 37, "format 1 inchangé")
 		local defaults = SettingsRules.Defaults()
 		local encoded = SettingsRules.Encode(defaults)
 		Equal(#encoded, SettingsRules.ENCODED_LENGTH)
@@ -259,12 +272,58 @@ return function(test: TestKit.TestFn)
 			local _, truncatedFixed = SettingsRules.Decode(truncated)
 			True(truncatedFixed >= 1, "entrée manquante comptée")
 			local intensity = SettingsRules.Encode(SettingsRules.Defaults())
-			-- Index de vibrationIntensity, en partant de la fin : comfort (3), audio (6), invertY (1), buildSensitivity (3).
-			local intensityIndex = SettingsRules.ENCODED_LENGTH - 3 - 6 - 1 - 3
+			-- Index de vibrationIntensity, en partant de la fin : social (1, format 2), comfort (3), audio (6), invertY (1),
+			-- buildSensitivity (3).
+			local intensityIndex = SettingsRules.ENCODED_LENGTH - 1 - 3 - 6 - 1 - 3
 			Equal(intensity[intensityIndex], 100, "index de vibrationIntensity")
 			intensity[intensityIndex] = 40
 			local intensityFixed = SettingsRules.Decode(intensity)
 			Equal(intensityFixed.controls.vibrationIntensity, 100, "hors de l'ensemble 25/50/75/100 : défaut")
+			local badHits = SettingsRules.Encode(SettingsRules.Defaults())
+			badHits[SettingsRules.ENCODED_LENGTH] = 7
+			local hitsFixed, hitsCount = SettingsRules.Decode(badHits)
+			Equal(hitsCount, 1)
+			Equal(hitsFixed.social.snowballHits, E.SnowballHits.Nobody, "hors bornes : borné à la dernière valeur")
+		end
+	)
+
+	test(
+		"format 1 -> 2 (DEC-097 point 10) : un profil au format 1 est relu sans correction, réglage des boules par défaut",
+		function()
+			-- Un vrai format 1 : 37 entiers, version 1 en tête, valeurs choisies (pas les défauts).
+			local wide = widest()
+			local encoded = SettingsRules.Encode(wide)
+			local formatOne = table.clone(encoded)
+			formatOne[1] = 1
+			table.remove(formatOne) -- retire la section social (dernier entier)
+			Equal(#formatOne, 37)
+			local decoded, corrections = SettingsRules.Decode(formatOne)
+			Equal(corrections, 0, "conversion, pas une anomalie")
+			Equal(decoded.v, 2)
+			Equal(decoded.graphics.brightness, -20, "réglages du format 1 gardés")
+			Equal(decoded.controls.invertY, true)
+			Equal(decoded.audio.music, 100)
+			Equal(decoded.social.snowballHits, E.SnowballHits.Friends, "défaut : Amis seulement")
+			-- Réécrit au format 2.
+			local rewritten = SettingsRules.Encode(decoded)
+			Equal(#rewritten, 38)
+			Equal(rewritten[1], 2)
+			-- Format 1 trop long ou trop court : compté comme anomalie, rien de perdu.
+			local longOne = table.clone(formatOne)
+			table.insert(longOne, 1)
+			local _, longFixed = SettingsRules.Decode(longOne)
+			Equal(longFixed, 1)
+			-- Attribut au format 1 (client qui relit avant la réécriture) : relu aussi.
+			local parts: { string } = {}
+			for index, value in formatOne do
+				parts[index] = string.format("%d", value)
+			end
+			local text = table.concat(parts, ",")
+			local fromAttr, attrFixed = SettingsRules.FromAttribute(text)
+			Equal(attrFixed, 0)
+			Equal(fromAttr.social.snowballHits, E.SnowballHits.Friends)
+			-- Défaut du réglage (§16.5.6, choix du créateur) : Amis seulement.
+			Equal(SettingsRules.Defaults().social.snowballHits, E.SnowballHits.Friends)
 		end
 	)
 

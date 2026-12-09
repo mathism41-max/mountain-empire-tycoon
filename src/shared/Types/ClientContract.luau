@@ -165,6 +165,10 @@ local PlayerAttributes = table.freeze({
 	-- Skis du joueur (DEC-089 point 3, DEC-090 ; Services/SkiService ; lecture : Controllers/SkiController, ui-ux) :
 	SkisOwned = "SkisOwned", -- boolean : skis d'Émile possédés (mission 2.3 réussie)
 	SkisMode = "SkisMode", -- string : "Foot" | "Skis" | "Carry" (état accepté par le serveur)
+	-- Boules de neige (DEC-097 point 10, ECONOMIE_BOUTIQUE_V2 §16.5.6 ; Services/SnowballService ; lecture :
+	-- Controllers/SnowballController, ui-ux). ABSENTS tant que Config/Features.Snowballs = false.
+	SnowballsOn = "SnowballsOn", -- boolean : le lancer est proposé (drapeau allumé ET skis du joueur possédés)
+	SnowballGadget = "SnowballGadget", -- string : lanceur tenu (Config/Snowball.Gadgets ; "Snowball" = à la main)
 	PartyLeftToday = "PartyLeftToday", -- number : secondes de Fête encore activables ce jour réel
 	-- DEC-068 « Coup de feu au guichet » (BoostService ; horloge du serveur, comparer à workspace:GetServerTimeNow()) :
 	RushEndsAt = "RushEndsAt", -- number : fin du Coup de feu (secondes UNIX serveur), 0 = inactif

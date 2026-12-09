@@ -50,8 +50,16 @@ export type ChestPity = { number }
 -- ordre. Entiers 0..Limits.SchemaMaxChests. Les coffres en pin restent dans `collection.chests`.
 export type ChestStock = { number }
 
--- Catégorie d'un objet (pages d'album par catégorie, ECONOMIE_BOUTIQUE_V2 §2.1, §3.3). Identifiants publiés.
-export type CatalogCategory = "Decor" | "Facade" | "Outfit" | "Skis" | "Effect" | "Sign"
+-- Catégorie d'un objet (pages d'album par catégorie, ECONOMIE_BOUTIQUE_V2 §2.1, §3.3, §16.6.2). Identifiants publiés.
+-- Contrats génériques (2026-12-09 ; la liste v5 des objets a été refusée par le créateur, seules les catégories restent) :
+-- - "Ride" (« Glisse ») remplace "Skis" : apparences des skis et de la motoneige du joueur (présente au lancement,
+--   décision du créateur du 2026-12-09), quelle que soit leur rareté. Renommage SANS risque pour la sauvegarde : le nom de catégorie n'est jamais sauvegardé (l'album garde
+--   l'INDICE de sa page, bit index - 1 de `shop.album` ; la page « Glisse » reste la 10e, à la place de « Skis » ;
+--   collection.owned garde des identifiants d'objets). Vérifié le 2026-12-09 : aucun profil, aucun attribut, aucune
+--   Remote ne porte "Skis" comme catégorie (Config/EconomyShop.Items est vide, drapeaux Chests et Shop éteints).
+-- - "Gadget" (« Objets à utiliser », nouvelle) : objets qu'on utilise (ex. lance-boules de neige, §16.5.6).
+--   Page d'album n° 13, ajoutée À LA FIN (Types/Shop.AlbumOrder).
+export type CatalogCategory = "Decor" | "Facade" | "Outfit" | "Ride" | "Effect" | "Sign" | "Gadget"
 
 -- Objet du catalogue de collection (Config/EconomyShop.Items, fourni par l'Art). id : Utilities/AlphaSave.IsCatalogId
 -- (<= 16 caractères, SAUVEGARDÉ dans collection.owned : ne jamais renommer). base : identifiant de l'objet GRATUIT
@@ -61,6 +69,24 @@ export type CatalogItem = {
 	rarity: CosmeticRarity,
 	category: CatalogCategory,
 	base: string,
+}
+
+-- Base GRATUITE d'un objet de collection (DEC-087 : aucun objet de coffre sans équivalent gratuit). CONTRAT seulement :
+-- aucune donnée tant que la liste des objets n'est pas refaite (liste v5 refusée le 2026-12-09). Le prix et les points de beauté d'une base de décor
+-- sont des valeurs de l'économie (Config/Economy*, à simuler) : absents ici tant qu'ils ne sont pas fixés.
+-- kind : "Decor" (posé dans la station, emprise et famille de beauté), "Action" (objet à utiliser : boule à la main,
+-- cloche), "Effect" (effet du joueur : gerbe, réception), "Vehicle" (véhicule du joueur).
+-- available = false : base pas encore jouable (un objet de coffre ne devrait pas reposer dessus).
+export type BaseKind = "Decor" | "Action" | "Effect" | "Vehicle"
+export type CollectionBase = {
+	id: string, -- <= 16 caractères (Utilities/AlphaSave.IsCatalogId) ; une base posée peut devenir un genre sauvegardé
+	kind: BaseKind,
+	available: boolean,
+	family: string?, -- "Decor" : famille de beauté (Config/Economy.Beauty.FamilyNames)
+	footprint: Vector2?, -- "Decor" : emprise en studs (X, Z) ; un objet de coffre garde l'emprise de sa base (DEC-087)
+	fallbackHeight: number?, -- "Decor" : hauteur de la boîte de repli (studs)
+	model: string?, -- "<Dossier>/<Nom>" sous ReplicatedStorage.MET_Assets, si un modèle de l'Art existe déjà
+	source: string, -- référence du document qui la décrit
 }
 
 -- Résultat d'un tirage (ChestRules.Draw, lot G3) : calculé sur une COPIE de la pitié ; appliqué seulement après le
@@ -89,8 +115,9 @@ local CHEST_KINDS: { [string]: boolean } = table.freeze({ Pine = true, Alpine = 
 local CHEST_KIND_LIST: { ChestKind } = table.freeze({ "Pine", "Alpine", "Summit", "Glow" } :: { ChestKind })
 -- Genres rangés dans `chestStock` (le pin reste dans collection.chests).
 local STOCK_KINDS: { ChestKind } = table.freeze({ "Alpine", "Summit", "Glow" } :: { ChestKind })
+-- Ordre des pages de catégorie de l'album (Types/Shop.AlbumOrder) : ne jamais réordonner, ajouter à la fin.
 local CATEGORY_LIST: { CatalogCategory } =
-	table.freeze({ "Decor", "Facade", "Outfit", "Skis", "Effect", "Sign" } :: { CatalogCategory })
+	table.freeze({ "Decor", "Facade", "Outfit", "Ride", "Effect", "Sign", "Gadget" } :: { CatalogCategory })
 local CATEGORIES: { [string]: boolean } = {}
 for _, category in CATEGORY_LIST do
 	CATEGORIES[category] = true

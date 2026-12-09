@@ -26,6 +26,7 @@ local EXPECTED_SPECS = {
 	"CinematicLoading.spec",
 	"CinematicV2.spec",
 	"Collision.spec",
+	"CollectionV5.spec", -- 2026-12-09 : contrats génériques de la collection : catégories Ride et Gadget, album à N pages
 	"Construction.spec",
 	"CourbeB.spec", -- 2026-12-09 : branchement de la courbe B (DEC-093), TC-CB-01 à 10, règles pures
 	"Customize.spec",
@@ -72,6 +73,7 @@ local EXPECTED_SPECS = {
 	"Skis.spec", -- DEC-089 point 3, DEC-090 : skis du joueur
 	"SkiFeel.spec", -- DEC-094 : sensations du ski (rotation, inclinaison, saut, gerbe)
 	"Snow.spec",
+	"Snowball.spec", -- 2026-12-09 : boules de neige (§16.5.6), service prêt mais éteint
 	"Spots.spec",
 	"StationCodec.spec",
 	"Story.spec",
