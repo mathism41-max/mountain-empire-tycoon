@@ -199,7 +199,9 @@ function CatalogRemap.Collection(raw: { [string]: any }): ({ [string]: any }, Re
 	local dm = bitsOf(raw.dm)
 	if dm ~= nil then
 		local pos = 1
-		while pos + INDEX_BITS + SERIAL_BITS - 1 <= #dm do
+		-- QA CV7-01 : CollectionSave retire les caractères nuls de fin ; une entrée de fin plus courte se lit avec des 0
+		-- (field lit 0 au-delà de la fin), comme le décodeur. L'entrée toute nulle de fin arrête la boucle.
+		while pos <= #dm do
 			local place = field(dm, pos, INDEX_BITS)
 			local serial = field(dm, pos + INDEX_BITS, SERIAL_BITS)
 			pos += INDEX_BITS + SERIAL_BITS
@@ -315,7 +317,8 @@ function CatalogRemap.Collection(raw: { [string]: any }): ({ [string]: any }, Re
 	if history ~= nil then
 		local bits: { number } = {}
 		local pos = 1
-		while pos + HISTORY_BITS - 1 <= #history do
+		-- QA CV7-01 : même règle que pour les diamants (dernière entrée raccourcie par CollectionSave).
+		while pos <= #history do
 			local at = field(history, pos, 32)
 			local kind = field(history, pos + 32, 2)
 			local place = field(history, pos + 34, INDEX_BITS)

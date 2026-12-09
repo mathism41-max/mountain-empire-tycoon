@@ -194,6 +194,48 @@ return function(test: TestKit.TestFn)
 		True(report.dropped >= 3, "sac, emplacement Head, diamant et historique d'objets retirés écartés")
 	end)
 
+	test("QA CV7-01 : un seul diamant à petit numéro et une seule entrée d'historique sont relus", function()
+		local function bitsOf(values: { { number } }): { number }
+			local bits: { number } = {}
+			for _, pair in values do
+				for bit = 0, pair[2] - 1 do
+					table.insert(bits, (pair[1] // 2 ^ bit) % 2)
+				end
+			end
+			return bits
+		end
+		local bench = oldIndex("BenchCastIron")
+		local raw = v6Collection()
+		raw.dm = CollectionSave.PackInts(bitsOf({ { bench, 12 }, { 1, 24 } }), 1)
+		raw.hi = CollectionSave.PackInts(
+			bitsOf({ { NOW - 50, 32 }, { 0, 2 }, { bench, 12 }, { 0, 2 }, { 0, 24 }, { 0, 1 }, { 0, 1 } }),
+			1
+		)
+		True(#raw.dm * 6 < 36, "chaîne raccourcie par l'encodeur (cas du bogue)")
+		local out = CatalogRemap.Collection(raw)
+		local dm = CollectionSave.UnpackInts(out.dm, 1, 36) :: { number }
+		local place, serial = 0, 0
+		for bit = 0, 11 do
+			place += dm[1 + bit] * 2 ^ bit
+		end
+		for bit = 0, 23 do
+			serial += dm[13 + bit] * 2 ^ bit
+		end
+		Equal(place, Catalog.Index.BenchCastIron, "diamant gardé à sa nouvelle place")
+		Equal(serial, 1, "numéro gardé")
+		True(typeof(out.hi) == "string", "historique réécrit")
+		local hi = CollectionSave.UnpackInts(out.hi, 1, 74) :: { number }
+		local at, histPlace = 0, 0
+		for bit = 0, 31 do
+			at += hi[1 + bit] * 2 ^ bit
+		end
+		for bit = 0, 11 do
+			histPlace += hi[35 + bit] * 2 ^ bit
+		end
+		Equal(at, NOW - 50, "entrée d'historique gardée")
+		Equal(histPlace, Catalog.Index.BenchCastIron)
+	end)
+
 	test("décors posés (`dk`) : objet gardé déplacé, objet retiré -> 0, la base et l'épingle restent", function()
 		local dk, cleared = CatalogRemap.Decor(record21().dk)
 		assert(dk, "dk converti")
