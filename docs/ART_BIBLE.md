@@ -969,6 +969,55 @@ Bilan : 49 objets notés, **13 sous le palier** (8 Épiques sur 8 produits, 5 Ra
 | `SkisGlacier` (R) | carres de glace translucides (pièce `Ice`, S1, D2) + givre bleu à l'arrêt (P1) | 1/2/0/1 = 4 |
 | `TrailFlakes` (R) | second émetteur de poudre (P3) | 0/1/0/3 = 4 |
 
+### 55.6 Interaction, son et regard des visiteurs (DEC-097 point 6, réponses du créateur, 2026-12-09)
+Le créateur a validé : une **signature visuelle par rareté sur l'objet posé** (§55.2), des **visiteurs qui voient la rareté, de façon légère**, un **son propre par rareté**, et « plus c'est rare, plus d'effets, de sons et d'interactions » (objet qui réagit à l'approche ou à l'usage ; mouvement dès Légendaire). On s'inspire des conventions du genre (couleur de rareté constante, son qui monte d'un cran à chaque rareté, réaction du public). Rien n'est copié.
+
+**Septième axe, I (Interaction)**, noté à part : il ne compte pas dans le total (les notes de 55.4 restent valables), mais il a un **minimum par rareté**.
+
+| I | Définition |
+|---|---|
+| 0 | aucune réaction (seul l'usage de base : s'asseoir, éclairer, skier) |
+| 1 | **réagit à l'approche** d'un joueur, à moins de 12 studs : la lanterne s'avive, l'étoile accélère, l'enseigne se balance plus fort, un petit jet de `Glint` |
+| 2 | **réagit à l'usage** : s'asseoir, passer dessous, poser, skier vite ; la réaction est propre à l'objet (la flamme monte, les lanternes s'allument une à une, une traînée apparaît) |
+
+**Minimums de I** : Commun, Rare, Épique = 0 (aucune réaction, pour garder le palier Légendaire). Légendaire ≥ 1. Mythique ≥ 1 (réaction à l'approche et son). Divine = 2. Limited ≥ 1.
+
+**Son de rareté** (proposé à ui-ux et au son ; joué par le code, aucun fichier son de l'Art) : un **son de pose par rareté**, joué une fois quand le joueur pose ou équipe l'objet, qui monte d'un cran à chaque rareté sur la même famille d'instruments (bois et cloches de montagne, pas de son électronique) :
+
+| Rareté | Son de pose proposé | Son d'ambiance (rayon 20 studs) |
+|---|---|---|
+| Commun | tapotement de bois | — |
+| Rare | bois + une clochette | — |
+| Épique | petite cloche de fer forgé | — |
+| Légendaire | carillon doré, 3 notes montantes | léger tintement à l'approche (I ≥ 1) |
+| Mythique | carillon grave + crépitement de braise | crépitement doux |
+| Divine | arpège de harpe et de cloches, comme l'aurore | souffle d'aurore très bas |
+| Limited | cloche de cristal à l'envers | — |
+
+**Regard des visiteurs** (léger, proposé au Lead et à ui-ux ; aucun modèle) :
+- Commun à Épique : rien. Les visiteurs passent, et la signature de l'objet suffit.
+- Légendaire : un visiteur sur cinq qui passe à moins de 15 studs **tourne la tête** 1 à 2 s.
+- Mythique : en plus, il s'arrête 2 s, et parfois un **petit pictogramme d'étoile** dorée apparaît au-dessus de lui (style carnet, 1 s).
+- Divine et Limited : un visiteur sur trois **prend une photo** (pose existante de `tree/photo_tripod`, sans appareil de marque), et le pictogramme prend la couleur de la rareté.
+- Budget PS5 : au plus 3 réactions de visiteurs à la fois dans la vue, et aucune au-delà de 40 studs.
+
+**Interactions proposées pour les 12 Légendaires livrés** (§56, toutes I = 1 ou 2, groupes déjà nommés dans les FBX) :
+
+| Objet | Approche (I 1) | Usage (I 2) |
+|---|---|---|
+| `FirGoldStar` | l'étoile (`Star`) accélère, `Glint` en gerbe | — |
+| `LampCrown` | les 3 lanternes s'avivent (Transparency de `Light`) | — |
+| `RestoChalet`, `InnGoldSign` | l'enseigne (`HangSign`) se balance plus fort | les lanternes dorées s'allument quand on entre |
+| `CoatLoden` (bâton) | — | la lanterne du bâton s'allume la nuit et quand le joueur s'arrête |
+| `HatTyrol` | — | l'edelweiss scintille au saut |
+| `SkisGoldLeaf`, `SkisIvoryGold` | — | traînée d'or fine au-dessus d'une vitesse (mêmes taux que l'effet gratuit) |
+| `LightsGolden` | les étoiles scintillent en vague | — |
+| `ArchLantern` | — | les lanternes des piliers s'allument quand un joueur passe sous l'arche |
+| `FlagGold` | l'étoile (`Star`) tourne plus vite | — |
+| `FireGolden` | — | effet lancé par l'usage (bouquet) |
+
+**Signatures dans le monde** (complète la dernière colonne de 55.2) : la signature visuelle reste sur l'objet. La rareté se lit aussi par **le son**, par **l'interaction** à partir de Légendaire et par **le regard des visiteurs** à partir de Légendaire, toujours de façon légère. Il n'y a ni halo coloré au sol, ni faisceau, ni contour permanent dans le monde : le contour de couleur de rareté reste réservé au mode construction et au survol (§47).
+
 ## 56. Objets Légendaires du catalogue, 12 (DEC-096, DEC-097, 2026-12-09)
 Statut : **généré, exporté, FBX relus** ; rien d'importé. Script `tools/blender/model_catalog_legendary.py`, fiche `docs/reports/import-catalog-legendary-2026-12-09.md`, finition `tools/blender/finish_catalog_legendary_studio.luau`, planches `assets/models/catalog/catalog_legendary_{sheet,contexte,particules}.png`. Légendaire = **or, lanterne, silhouette nouvelle, scintillement `Glint`, mouvement doux** (§55.2) ; les 12 sont dans le palier (12 à 14). 10 modèles (10 403 triangles), 5 images dessinées par le script (aucune ressource extérieure).
 

@@ -136,6 +136,12 @@ ITEMS = [
 ]
 
 
+# Axe I (interaction, §55.6, DEC-097 point 6) : hors total, minimum par rareté ; 1 = approche, 2 = usage.
+I_MIN = {"Common": 0, "Rare": 0, "Epic": 0, "Legendary": 1, "Mythic": 1, "Divine": 2}
+INTER = {"FirGoldStar": 1, "LampCrown": 1, "RestoChalet": 2, "InnGoldSign": 2, "CoatLoden": 2, "HatTyrol": 2,
+         "SkisGoldLeaf": 2, "SkisIvoryGold": 2, "LightsGolden": 1, "ArchLantern": 2, "FlagGold": 1, "FireGolden": 2}
+
+
 # --- rendu ---------------------------------------------------------------------------------------------------------
 def visible(objs):
     return [o for o in objs if not o.name.split(".")[0].endswith("_Anchor") and not o.hide_render]
@@ -240,6 +246,11 @@ def tile(sc, coll, cat, rar, iid, sc_, spec, i):
     ref = V.person(coll, mx.x + 2.0, (mn.y + mx.y) / 2)
     mx2 = Vector((mx.x + 3.0, mx.y, max(mx.z, 5.2)))
     why = check(rar, sc_, cat)
+    inter = INTER.get(iid, 0)
+    if inter < I_MIN[rar]:
+        why.append(f"interaction {inter} < {I_MIN[rar]}")
+    if rar in ("Common", "Rare", "Epic") and inter > 0:
+        why.append("interaction réservée à Légendaire+")
     flag = "  SOUS LE PALIER" if why else ""
     lab = f"{FR[rar]} · {iid} · {sum(sc_)}{flag}"
     direction = (0.0, 1.0, 0.12) if spec[0] == "img" else ((0.55, -0.6, 0.9) if spec[0] == "skis" else (0.9, 1.0, 0.5))
@@ -268,7 +279,7 @@ def main():
         for i, (c, rar, iid, sc_, spec) in enumerate(items):
             p, why, note = tile(sc, coll, c, rar, iid, sc_, spec, i)
             tiles.append(p)
-            rows.append(dict(category=c, rarity=rar, id=iid, scores=dict(zip(AX, sc_)), total=sum(sc_), under=why, note=note))
+            rows.append(dict(category=c, rarity=rar, id=iid, scores=dict(zip(AX, sc_)), total=sum(sc_), interaction=INTER.get(iid, 0), under=why, note=note))
             print(f"TILE {c} {rar} {iid} total={sum(sc_)} under={why}", flush=True)
         S.save_grid(tiles, 5, os.path.join(OUT, f"prestige_{cat.lower()}.png"))
         print(f"SHEET prestige_{cat.lower()}.png", flush=True)

@@ -20,9 +20,6 @@ Planches : `catalog_legendary_sheet.png` (chaque pièce seule, silhouette d'avat
 - Export : `assets/models/catalog/decor_garland_star.fbx` (41 Ko) → `MET_Decor_Garland_Star`
 - Export : `assets/models/catalog/landmark_welcomearch_lantern.fbx` (122 Ko) → `MET_Landmark_WelcomeArch_Lantern`
 - Export : `assets/models/catalog/decor_flagpole_goldtop.fbx` (34 Ko) → `MET_Decor_FlagPole_GoldTop`
-- Image de contrôle : `assets/models/catalog/catalog_legendary_sheet.png`
-- Image de contrôle : `assets/models/catalog/catalog_legendary_contexte.png`
-- Image de contrôle : `assets/models/catalog/catalog_legendary_particules.png`
 - Finition Studio : `tools/blender/finish_catalog_legendary_studio.luau` (généré, non exécuté)
 
 ## `MET_Decor_FirGoldStar`
@@ -53,6 +50,7 @@ Repères (Attachments sous la Part invisible `Markers`, repère Roblox du pivot,
 | `Glint` | (0,00 ; 29,82 ; 0,00) | — |
 
 Collisions : dossier `Colliders`, 0 Parts invisibles () ; aucune MeshPart ne collisionne.
+Attributs posés sur le Model : `OverlayOf` = "MET_Tree_Fir_L".
 
 ## `MET_Decor_LampCrown`
 
@@ -81,6 +79,7 @@ Repères (Attachments sous la Part invisible `Markers`, repère Roblox du pivot,
 | `Glint` | (0,00 ; 11,11 ; 0,00) | — |
 
 Collisions : dossier `Colliders`, 0 Parts invisibles () ; aucune MeshPart ne collisionne.
+Attributs posés sur le Model : `OverlayOf` = "MET_Decor_Lamp_A".
 
 ## `MET_Facade_RestoChalet`
 
@@ -345,6 +344,7 @@ Repères (Attachments sous la Part invisible `Markers`, repère Roblox du pivot,
 | `Glint` | (0,00 ; 23,17 ; 0,00) | — |
 
 Collisions : dossier `Colliders`, 0 Parts invisibles () ; aucune MeshPart ne collisionne.
+Attributs posés sur le Model : `OverlayOf` = "MET_Decor_FlagPole_A".
 
 ## Synthèse (mesurée sur les FBX relus)
 

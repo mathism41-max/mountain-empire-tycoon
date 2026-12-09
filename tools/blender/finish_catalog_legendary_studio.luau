@@ -59,6 +59,7 @@ local SPECS: { [string]: Spec } = {
 		sleepGlass = false,
 		transp = {  },
 		attrs = {
+			OverlayOf = "MET_Tree_Fir_L",
 		},
 	},
 	MET_Decor_LampCrown = {
@@ -71,6 +72,7 @@ local SPECS: { [string]: Spec } = {
 		sleepGlass = false,
 		transp = {  },
 		attrs = {
+			OverlayOf = "MET_Decor_Lamp_A",
 		},
 	},
 	MET_Facade_RestoChalet = {
@@ -187,6 +189,7 @@ local SPECS: { [string]: Spec } = {
 		sleepGlass = false,
 		transp = {  },
 		attrs = {
+			OverlayOf = "MET_Decor_FlagPole_A",
 		},
 	},
 }

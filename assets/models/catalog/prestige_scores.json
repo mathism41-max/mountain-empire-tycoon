@@ -39,6 +39,7 @@
     "Son": 0
    },
    "total": 1,
+   "interaction": 0,
    "under": [],
    "note": ""
   },
@@ -55,6 +56,7 @@
     "Son": 0
    },
    "total": 2,
+   "interaction": 0,
    "under": [],
    "note": ""
   },
@@ -71,6 +73,7 @@
     "Son": 0
    },
    "total": 3,
+   "interaction": 0,
    "under": [],
    "note": ""
   },
@@ -87,6 +90,7 @@
     "Son": 0
    },
    "total": 3,
+   "interaction": 0,
    "under": [],
    "note": ""
   },
@@ -103,6 +107,7 @@
     "Son": 0
    },
    "total": 4,
+   "interaction": 0,
    "under": [],
    "note": ""
   },
@@ -119,6 +124,7 @@
     "Son": 0
    },
    "total": 6,
+   "interaction": 0,
    "under": [],
    "note": ""
   },
@@ -135,6 +141,7 @@
     "Son": 0
    },
    "total": 5,
+   "interaction": 0,
    "under": [
     "total 5 < 8",
     "ni lumière ni particules ≥ 2"
@@ -154,6 +161,7 @@
     "Son": 0
    },
    "total": 13,
+   "interaction": 1,
    "under": [],
    "note": ""
   },
@@ -170,6 +178,7 @@
     "Son": 0
    },
    "total": 14,
+   "interaction": 1,
    "under": [],
    "note": ""
   },
@@ -186,6 +195,7 @@
     "Son": 0
    },
    "total": 1,
+   "interaction": 0,
    "under": [],
    "note": "base (recoloration)"
   },
@@ -202,6 +212,7 @@
     "Son": 0
    },
    "total": 1,
+   "interaction": 0,
    "under": [],
    "note": "base (recoloration)"
   },
@@ -218,6 +229,7 @@
     "Son": 0
    },
    "total": 2,
+   "interaction": 0,
    "under": [],
    "note": "base (réemploi d'auvent)"
   },
@@ -234,6 +246,7 @@
     "Son": 0
    },
    "total": 3,
+   "interaction": 0,
    "under": [
     "total 3 < 4"
    ],
@@ -252,6 +265,7 @@
     "Son": 0
    },
    "total": 4,
+   "interaction": 0,
    "under": [],
    "note": "pièce du kit"
   },
@@ -268,6 +282,7 @@
     "Son": 0
    },
    "total": 5,
+   "interaction": 0,
    "under": [
     "total 5 < 8",
     "ni lumière ni particules ≥ 2"
@@ -287,6 +302,7 @@
     "Son": 0
    },
    "total": 7,
+   "interaction": 0,
    "under": [
     "total 7 < 8"
    ],
@@ -305,6 +321,7 @@
     "Son": 0
    },
    "total": 14,
+   "interaction": 2,
    "under": [],
    "note": ""
   },
@@ -321,6 +338,7 @@
     "Son": 0
    },
    "total": 14,
+   "interaction": 2,
    "under": [],
    "note": ""
   },
@@ -337,6 +355,7 @@
     "Son": 0
    },
    "total": 2,
+   "interaction": 0,
    "under": [],
    "note": ""
   },
@@ -353,6 +372,7 @@
     "Son": 0
    },
    "total": 2,
+   "interaction": 0,
    "under": [],
    "note": ""
   },
@@ -369,6 +389,7 @@
     "Son": 0
    },
    "total": 5,
+   "interaction": 0,
    "under": [
     "total 5 < 8"
    ],
@@ -387,6 +408,7 @@
     "Son": 0
    },
    "total": 12,
+   "interaction": 2,
    "under": [],
    "note": ""
   },
@@ -403,6 +425,7 @@
     "Son": 0
    },
    "total": 13,
+   "interaction": 2,
    "under": [],
    "note": "bâton (manteau en attente)"
   },
@@ -419,6 +442,7 @@
     "Son": 0
    },
    "total": 1,
+   "interaction": 0,
    "under": [],
    "note": ""
   },
@@ -435,6 +459,7 @@
     "Son": 0
    },
    "total": 1,
+   "interaction": 0,
    "under": [],
    "note": ""
   },
@@ -451,6 +476,7 @@
     "Son": 0
    },
    "total": 1,
+   "interaction": 0,
    "under": [],
    "note": ""
   },
@@ -467,6 +493,7 @@
     "Son": 0
    },
    "total": 1,
+   "interaction": 0,
    "under": [
     "total 1 < 4",
     "D < 2"
@@ -486,6 +513,7 @@
     "Son": 0
    },
    "total": 4,
+   "interaction": 0,
    "under": [],
    "note": ""
   },
@@ -502,6 +530,7 @@
     "Son": 0
    },
    "total": 2,
+   "interaction": 0,
    "under": [
     "total 2 < 8",
     "D < 3",
@@ -522,6 +551,7 @@
     "Son": 0
    },
    "total": 12,
+   "interaction": 2,
    "under": [],
    "note": ""
   },
@@ -538,6 +568,7 @@
     "Son": 0
    },
    "total": 12,
+   "interaction": 2,
    "under": [],
    "note": ""
   },
@@ -554,6 +585,7 @@
     "Son": 0
    },
    "total": 1,
+   "interaction": 0,
    "under": [],
    "note": "image de particule"
   },
@@ -570,6 +602,7 @@
     "Son": 0
    },
    "total": 1,
+   "interaction": 0,
    "under": [],
    "note": "image de particule"
   },
@@ -586,6 +619,7 @@
     "Son": 0
    },
    "total": 1,
+   "interaction": 0,
    "under": [],
    "note": "guirlande du village (village_kit)"
   },
@@ -602,6 +636,7 @@
     "Son": 0
    },
    "total": 3,
+   "interaction": 0,
    "under": [
     "total 3 < 4"
    ],
@@ -620,6 +655,7 @@
     "Son": 0
    },
    "total": 4,
+   "interaction": 0,
    "under": [],
    "note": ""
   },
@@ -636,6 +672,7 @@
     "Son": 0
    },
    "total": 5,
+   "interaction": 0,
    "under": [
     "total 5 < 8"
    ],
@@ -654,6 +691,7 @@
     "Son": 0
    },
    "total": 6,
+   "interaction": 0,
    "under": [
     "total 6 < 8"
    ],
@@ -672,6 +710,7 @@
     "Son": 0
    },
    "total": 13,
+   "interaction": 2,
    "under": [],
    "note": "image de particule"
   },
@@ -688,6 +727,7 @@
     "Son": 0
    },
    "total": 13,
+   "interaction": 1,
    "under": [],
    "note": ""
   },
@@ -704,6 +744,7 @@
     "Son": 0
    },
    "total": 1,
+   "interaction": 0,
    "under": [],
    "note": ""
   },
@@ -720,6 +761,7 @@
     "Son": 0
    },
    "total": 1,
+   "interaction": 0,
    "under": [],
    "note": ""
   },
@@ -736,6 +778,7 @@
     "Son": 0
    },
    "total": 1,
+   "interaction": 0,
    "under": [],
    "note": ""
   },
@@ -752,6 +795,7 @@
     "Son": 0
    },
    "total": 1,
+   "interaction": 0,
    "under": [],
    "note": "base (recoloration)"
   },
@@ -768,6 +812,7 @@
     "Son": 0
    },
    "total": 3,
+   "interaction": 0,
    "under": [
     "total 3 < 4"
    ],
@@ -786,6 +831,7 @@
     "Son": 0
    },
    "total": 3,
+   "interaction": 0,
    "under": [
     "total 3 < 4",
     "D < 2"
@@ -805,6 +851,7 @@
     "Son": 0
    },
    "total": 4,
+   "interaction": 0,
    "under": [
     "total 4 < 8",
     "ni lumière ni particules ≥ 2"
@@ -824,6 +871,7 @@
     "Son": 0
    },
    "total": 13,
+   "interaction": 2,
    "under": [],
    "note": ""
   },
@@ -840,6 +888,7 @@
     "Son": 0
    },
    "total": 13,
+   "interaction": 1,
    "under": [],
    "note": ""
   }

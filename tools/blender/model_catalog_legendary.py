@@ -460,7 +460,7 @@ def b_fir_gold(a):
             a.ico("Gold", 0.36 - 0.03 * i, (rr * math.cos(yaw), rr * math.sin(yaw), z - 0.3), sub=1)
             k += 1
     anchor_about(a, BOX["fir"])
-    return dict(cols=V.Cols(), markers={"Glint": ((0, 0, zs), None)}, groups_doc=[
+    return dict(cols=V.Cols(), markers={"Glint": ((0, 0, zs), None)}, attrs={"OverlayOf": '"MET_Tree_Fir_L"'}, groups_doc=[
         f"Habillage de `MET_Tree_Fir_L` (même pivot : boîte `_Anchor` centrée sur le sapin) : **étoile d'or** à 5 branches au "
         f"sommet (cœur lumineux `Star_GoldLight`, Neon #FFD27A), ruban d'or en spirale, guirlande d'ampoules chaudes "
         f"(`Garland_Light`), {k} boules d'or au bord des étages. L'étoile dépasse le sapin de 2,6 studs (nouvelle silhouette).",
@@ -488,7 +488,7 @@ def b_lamp_crown(a):
         V.lantern(a, (s * 1.5, 0, za - 1.18), s=0.62, light_group="Lights")
         gold_cap(a, (s * 1.5, 0, za - 1.18 + 1.54 * 0.62 - 0.02), r=0.09, spike=0.12)
     anchor_about(a, BOX["lamp"])
-    return dict(cols=V.Cols(), markers={"Glint": ((0, 0, 3.11 * M), None)}, groups_doc=[
+    return dict(cols=V.Cols(), markers={"Glint": ((0, 0, 3.11 * M), None)}, attrs={"OverlayOf": '"MET_Decor_Lamp_A"'}, groups_doc=[
         "Habillage de `MET_Decor_Lamp_A` (même pivot) : **couronne d'or** à 8 fleurons autour de la lanterne, épi doré, bagues "
         "d'or au pied, au milieu et sous la lanterne ; **2 bras d'or à volute** et 2 lanternes latérales (`Lights_Light`, Neon, "
         "aucune PointLight) : la silhouette passe de 1 à 3 lanternes.", "Repère `Glint` : lanterne centrale."])
@@ -889,7 +889,7 @@ def b_flag_goldtop(a):
         a.cone("Gold", 0.13, 0.42, (fx + dx, 0.12, fz - 1.25), seg=6)
         a.ico("Gold", 0.09, (fx + dx, 0.12, fz - 0.82), sub=0)
     V.anchor(a, POLE_BOX[0], POLE_BOX[1])
-    return dict(cols=V.Cols(), markers={"Glint": ((0, 0, zt + 0.85), None)}, groups_doc=[
+    return dict(cols=V.Cols(), markers={"Glint": ((0, 0, zt + 0.85), None)}, attrs={"OverlayOf": '"MET_Decor_FlagPole_A"'}, groups_doc=[
         "Se pose au pivot du mât `MET_Decor_FlagPole_A` (même boîte `_Anchor` que la toile `MET_Decor_FlagCloth_A`) : "
         "**étoile d'or** à cœur lumineux (`Star_GoldLight`) au-dessus de la pomme du mât (cacher la pièce `_Yellow` du mât), "
         "pomme et bagues d'or, cordelette et **2 glands d'or** au coin libre. Avec la toile du lot Commun et l'image "
