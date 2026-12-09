@@ -38,12 +38,18 @@ Contrôles :
      lieu ne baisse, argent insuffisant -> remplit dans l'ordre d'importance sans jamais passer sous 0.
  C1. Changement de modèle A -> B -> A : placement identique au retour, aucun objet ni aucune base perdus, les objets
      en trop vont en réserve.
+ Q1. Quartiers de renommée (§9 bis, précision du créateur du 2026-12-09 12:59 UTC) : un quartier de 8 maisons à chaque
+     palier de 6 à 10 (40 maisons) ; % de visiteurs strictement croissant, chacun entre +2 et +10 %, total <= +30 % ;
+     valeurs IDENTIQUES à celles simulées par economy_renown_quarters_sim.py (QUARTER_PCT, lu dans le fichier).
+ Q2. Quartiers : gratuits (aucun prix), aucun champ de sauvegarde (déduits du palier) ; les maisons d'un quartier
+     se partagent son % à parts égales (q / 8 par maison).
  S1. Sauvegarde : pire cas du nouveau champ (modèle, déblocages annoncés, décor par type) + pire cas actuel estimé
      <= 24 576 octets (DEC-065).
 """
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import random
@@ -369,6 +375,16 @@ def choose(lists: dict, model_slots: dict, slot_id: str, obj) -> None:
 
 
 # ---------------------------------------------------------------------------------------------------------------
+# Quartiers de renommée (§9 bis) : proposition, contrôlée contre economy_renown_quarters_sim.QUARTER_PCT (Q1).
+QUARTERS = {
+    6: {"pct": 3, "houses": 8, "price": 0, "save": False},
+    7: {"pct": 4, "houses": 8, "price": 0, "save": False},
+    8: {"pct": 5, "houses": 8, "price": 0, "save": False},
+    9: {"pct": 6, "houses": 8, "price": 0, "save": False},
+    10: {"pct": 7, "houses": 8, "price": 0, "save": False},
+}
+
+
 def main() -> int:
     results = []
 
@@ -581,6 +597,22 @@ def main() -> int:
     chk(f"C1 : aucun objet perdu ({total_before} avant, {total_after} après ; réserve dans B : "
         f"{sum(len(v) for v in rb.values())})", total_before == total_after
         and len(pb) + sum(len(v) for v in rb.values()) == total_before)
+
+    # Q1, Q2 quartiers de renommée (§9 bis)
+    sim_src = open(os.path.join(HERE, "economy_renown_quarters_sim.py"), encoding="utf-8").read()
+    m = re.search(r"^QUARTER_PCT = (\{[^}]*\})", sim_src, re.M)
+    sim_pct = ast.literal_eval(m.group(1)) if m else None
+    vals = [QUARTERS[p]["pct"] for p in sorted(QUARTERS)]
+    chk(f"Q1 : quartiers aux paliers {sorted(QUARTERS)} ({sum(q['houses'] for q in QUARTERS.values())} maisons), "
+        f"visiteurs " + " / ".join(f"+{v} %" for v in vals) + f" (total +{sum(vals)} %) = simulation",
+        sorted(QUARTERS) == [6, 7, 8, 9, 10] and all(q["houses"] == 8 for q in QUARTERS.values())
+        and all(b > a for a, b in zip(vals, vals[1:])) and all(2 <= v <= 10 for v in vals) and sum(vals) <= 30
+        and sim_pct == {p: q["pct"] for p, q in QUARTERS.items()})
+    per_house = {p: q["pct"] / q["houses"] for p, q in QUARTERS.items()}
+    chk("Q2 : quartiers gratuits, sans champ de sauvegarde ; par maison " + ", ".join(
+        f"p{p} +{v:.3f} %" for p, v in per_house.items()),
+        all(q["price"] == 0 and not q["save"] for q in QUARTERS.values())
+        and abs(sum(per_house[p] * QUARTERS[p]["houses"] for p in QUARTERS) - sum(vals)) < 1e-9)
 
     # S1 sauvegarde
     max_per_type = {t: max(cumulative(cs, 8).get(t, 0) for cs in all_counts.values()) for t in TYPES}
