@@ -37,7 +37,9 @@ local Strings = require(UI:WaitForChild("Strings"))
 
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 
-local CHEST_KINDS: { [string]: boolean } = { Pine = true, Alpine = true, Summit = true, Glow = true }
+local Chest = require(Shared:WaitForChild("Types"):WaitForChild("Chest"))
+
+local CHEST_KINDS: { [string]: boolean } = Chest.ChestKinds -- QA m5 : liste unique
 
 local ChestController = {}
 
@@ -171,7 +173,7 @@ local function send(kind: string, count: number)
 	if not active or not CHEST_KINDS[kind] then
 		return
 	end
-	local n = math.clamp(math.floor(count), 1, 10)
+	local n = math.clamp(math.floor(count), 1, Chest.MaxOpenBatch)
 	Net.FireServer(Network.Names.ChestOpenKind, kind, n)
 end
 

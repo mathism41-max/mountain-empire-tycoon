@@ -15,7 +15,7 @@ export type Validator = (...unknown) -> boolean
 
 local MAX_SLOTS = 8 -- bits du champ shop.bought (LiveSave)
 local MAX_PAGES = 30 -- bits du champ shop.album (LiveSave)
-local MAX_BATCH = 10 -- coffres ouverts d'un coup au plus (Utilities/ChestOpenRules.MaxBatch)
+local MAX_BATCH = Chest.MaxOpenBatch -- coffres ouverts d'un coup au plus (constante unique, QA m5)
 
 local function count(...: unknown): number
 	return select("#", ...)

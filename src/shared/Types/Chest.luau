@@ -407,5 +407,6 @@ return table.freeze({
 	Tier0Kinds = TIER0_KINDS,
 	UseKinds = table.freeze({ Instant = true, Hold = true } :: { [string]: boolean }),
 	OddsTotal = ODDS_TOTAL,
+	MaxOpenBatch = 10, -- coffres ouverts d'un coup au plus (ChestOpenKind ; QA security-chests-v19 m5 : constante unique)
 	MaxPityRulesPerChest = MAX_PITY_RULES_PER_CHEST,
 })

@@ -222,7 +222,7 @@ function CollectionDebug.Register(commands: Commands, resolvePlayer: (unknown) -
 		if not isKind(kind) then
 			return { ok = false, error = "ChestOpen <Pine|Alpine|Summit|Glow> [n 1..10]" }
 		end
-		local amount = if typeof(n) == "number" and n == n then math.clamp(math.floor(n), 1, 10) else 1
+		local amount = if typeof(n) == "number" and n == n then math.clamp(math.floor(n), 1, Chest.MaxOpenBatch) else 1
 		local state = ChestService.GetDebugState(player)
 		local rig = state.rig
 		ChestService.SetRig(player, nil)
