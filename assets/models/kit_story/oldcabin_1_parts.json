@@ -1,0 +1,51 @@
+{
+ "name": "MET_Story_OldCabin_1",
+ "triangles": 2432,
+ "parts": {
+  "MET_Story_OldCabin_1_Anchor": 8,
+  "MET_Story_OldCabin_1_Cream": 840,
+  "MET_Story_OldCabin_1_Glass_GlassDark": 480,
+  "MET_Story_OldCabin_1_Iron": 168,
+  "MET_Story_OldCabin_1_PaintGreen": 236,
+  "MET_Story_OldCabin_1_Steel": 628,
+  "MET_Story_OldCabin_1_Timber": 24,
+  "MET_Story_OldCabin_1_WoodLight": 48
+ },
+ "size_studio": [
+  8.63,
+  13.55,
+  10.96
+ ],
+ "markers": {
+  "TrackCable": [
+   0.0,
+   12.45,
+   0.0
+  ],
+  "HaulCable": [
+   0.0,
+   12.1,
+   0.0
+  ],
+  "Door": [
+   4.8,
+   0.55,
+   0.0
+  ],
+  "Seat_L": [
+   -3.4,
+   1.95,
+   0.0
+  ],
+  "Seat_R": [
+   3.4,
+   1.95,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Body_1",
+  "Body_2"
+ ],
+ "date": "2026-12-09"
+}

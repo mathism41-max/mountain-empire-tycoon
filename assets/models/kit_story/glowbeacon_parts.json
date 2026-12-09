@@ -1,0 +1,33 @@
+{
+ "name": "MET_Story_GlowBeacon",
+ "triangles": 555,
+ "parts": {
+  "MET_Story_GlowBeacon_Anchor": 8,
+  "MET_Story_GlowBeacon_Brass": 48,
+  "MET_Story_GlowBeacon_Iron": 208,
+  "MET_Story_GlowBeacon_Lens_Glow": 44,
+  "MET_Story_GlowBeacon_Snow": 132,
+  "MET_Story_GlowBeacon_Stone": 115
+ },
+ "size_studio": [
+  4.18,
+  6.38,
+  3.8
+ ],
+ "markers": {
+  "Light": [
+   0.0,
+   5.55,
+   0.0
+  ],
+  "Halo": [
+   0.0,
+   5.55,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

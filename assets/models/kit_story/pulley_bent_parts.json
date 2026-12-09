@@ -1,0 +1,26 @@
+{
+ "name": "MET_Story_Pulley_Bent",
+ "triangles": 730,
+ "parts": {
+  "MET_Story_Pulley_Bent_Anchor": 8,
+  "MET_Story_Pulley_Bent_Iron": 52,
+  "MET_Story_Pulley_Bent_Rust": 630,
+  "MET_Story_Pulley_Bent_Snow": 40
+ },
+ "size_studio": [
+  4.9,
+  4.86,
+  2.57
+ ],
+ "markers": {
+  "Fix": [
+   0.0,
+   2.3,
+   0.4
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-09"
+}

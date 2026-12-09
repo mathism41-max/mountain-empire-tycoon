@@ -1,0 +1,17 @@
+{
+ "name": "MET_Story_Photo",
+ "triangles": 24,
+ "parts": {
+  "MET_Story_Photo_Anchor": 8,
+  "MET_Story_Photo_PaperOld": 8,
+  "MET_Story_Photo_PhotoPrint": 8
+ },
+ "size_studio": [
+  1.5,
+  0.1,
+  1.05
+ ],
+ "markers": {},
+ "colliders": [],
+ "date": "2026-12-09"
+}
