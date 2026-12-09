@@ -655,7 +655,7 @@ function SkillTreeView.Build(parent: Frame, dependencies: Deps)
 	layoutTrees(false)
 	-- Aide du projecteur « Choisis ta 1re compétence » (DEC-108, scénario §2, 2e temps) : aucune compétence encore, au
 	-- moins un point ; le nœud achetable du sapin du milieu, sinon d'un voisin visible. L'onglet Arbre doit être affiché
-	-- (SpotlightBridge vérifie la visibilité réelle). Le 1er temps (icône « Ma station » du HUD) est au Lead.
+	-- (SpotlightBridge vérifie la visibilité réelle). 1er temps : HintSkillOpen ci-dessous.
 	SpotlightBridge.Track("HintSkill", function(): GuiObject?
 		local current = state()
 		if next(current.owned) ~= nil or current.points < 1 or current.level < TREE.OpenLevel then
@@ -674,6 +674,24 @@ function SkillTreeView.Build(parent: Frame, dependencies: Deps)
 			end
 		end
 		return nil
+	end)
+	-- 1er temps (« Ouvre Ma station ») : même condition, aucune fenêtre ouverte (Ma station ouverte : le 2e temps prend
+	-- le relais) ; cible : l'icône « Ma station » du HUD (RefonteHud lu à l'appel : aucun cycle au chargement).
+	SpotlightBridge.Track("HintSkillOpen", function(): GuiObject?
+		local current = state()
+		if next(current.owned) ~= nil or current.points < 1 or current.level < TREE.OpenLevel then
+			return nil
+		end
+		if RefonteKit.OpenCount() > 0 then
+			return nil
+		end
+		local module = script.Parent:FindFirstChild("RefonteHud")
+		if module == nil or not module:IsA("ModuleScript") then
+			return nil
+		end
+		local ok, hud = pcall(require, module)
+		local tile = if ok and typeof(hud) == "table" then Components.call(hud, "TileGui", "Station") else nil
+		return if typeof(tile) == "Instance" and tile:IsA("GuiObject") then tile else nil
 	end)
 end
 
