@@ -26,9 +26,18 @@
 --   BeautyService.GetStation(player): number               -- beauté de la station 0..100
 --   BeautyService.GetPlace(player, place): number          -- beauté d'un lieu 0..100
 --   BeautyService.Recompute(player): BeautyRules.BeautyResult?
---   BeautyService.SetVillageBeauty(player, points)          -- VillageService (lot 2) : beauté du village
+--   BeautyService.SetVillageBeauty(player, points, level?)  -- VillageService : beauté et meilleur niveau du village
+--   BeautyService.GetTiers(player): { [lieu]: PlaceTier }?  -- DEC-087 : paliers (Types/Beauty)
+--   BeautyService.GetTierPoints(player): { [lieu]: number }? -- DEC-087 : clients en plus sur 100 (VisitorService)
 -- Attributs Player : StationBeauty, BeautyBase, BeautyRental, BeautyCafe, BeautyVillage (ClientContract.PlayerAttributes).
 -- Village de montagne (VILLAGE.md §5.3) : BeautyRules.WithVillage ajoute la beauté du village à celle de la station.
+-- DEC-087 (paliers de beauté, BEAUTE_QUI_RAPPORTE §2, contrat Types/Beauty) : après chaque recalcul, palier de chaque lieu
+--   (Base, Rental, Cafe, Village) : seuils Beauty.Tiers ; Superbe / Carte postale demandent un « bâtiment du lieu » en
+--   version 2 / 3 (objet ou installation fixe, LookRules.BeautyItems, rattaché comme une décoration : BeautyRules.
+--   PlaceVersions) ; village : un commerce au niveau 2 / 3 (niveau poussé par VillageService.SetVillageBeauty). Rien de
+--   sauvegardé (tout se recalcule au chargement). Attributs BeautyTier<Lieu> et BeautyNeed<Lieu> ; ProgressEvent
+--   « BeautyTier » (place, count = palier, points) au GAIN d'un palier en jeu seulement (jamais au premier calcul).
+--   BeautyService.GetTierPoints(player) : clients en plus sur 100 par lieu, lus par VisitorService chaque seconde.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -40,6 +49,8 @@ local ClientContract = require(Shared.Types.ClientContract)
 local CustomizeRules = require(Shared.Utilities.CustomizeRules)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
 local LookRules = require(Shared.Utilities.LookRules)
+local Net = require(Shared.Net)
+local Network = require(Shared.Types.Network)
 local Signal = require(Shared.Utilities.Signal)
 
 local ConstructionService = require(script.Parent.ConstructionService)
@@ -49,12 +60,26 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 local ValleyService = require(script.Parent.ValleyService)
 
 type BeautyResult = BeautyRules.BeautyResult
+type PlaceTier = BeautyRules.PlaceTier
 
 local PATTR = ClientContract.PlayerAttributes
 local PLACE_ATTRIBUTES: { [string]: string } = table.freeze({
 	Base = PATTR.BeautyBase,
 	Rental = PATTR.BeautyRental,
 	Cafe = PATTR.BeautyCafe,
+})
+-- DEC-087 : palier et version manquante de chaque lieu à palier.
+local TIER_ATTRIBUTES: { [string]: string } = table.freeze({
+	Base = PATTR.BeautyTierBase,
+	Rental = PATTR.BeautyTierRental,
+	Cafe = PATTR.BeautyTierCafe,
+	Village = PATTR.BeautyTierVillage,
+})
+local NEED_ATTRIBUTES: { [string]: string } = table.freeze({
+	Base = PATTR.BeautyNeedBase,
+	Rental = PATTR.BeautyNeedRental,
+	Cafe = PATTR.BeautyNeedCafe,
+	Village = PATTR.BeautyNeedVillage,
 })
 
 local BeautyService = {}
@@ -63,6 +88,9 @@ BeautyService.BeautyChanged = Signal.new() :: Signal.Signal<Player, number>
 
 local results: { [Player]: BeautyResult } = {}
 local villagePoints: { [Player]: number } = {} -- village de montagne (VillageService.SetVillageBeauty), lot 2
+local villageLevels: { [Player]: number } = {} -- DEC-087 : niveau du meilleur commerce du village (0..3)
+local tiersOf: { [Player]: { [string]: PlaceTier } } = {} -- DEC-087 : paliers de la dernière valeur calculée
+local tierEnvs: { [Player]: { [string]: number } } = {} -- DEC-087 : points par lieu (nil : aucun palier)
 
 local function emptyResult(): BeautyResult
 	local places: { [string]: number } = {}
@@ -133,6 +161,44 @@ local function checkObjectives(player: Player, station: number)
 	end
 end
 
+-- DEC-087 : paliers des lieux, attributs (posés seulement s'ils changent), bannière au GAIN d'un palier (jamais au 1er
+-- calcul de la session : un chargement ne rejoue pas les bannières).
+local function publishTiers(
+	player: Player,
+	result: BeautyResult,
+	anchors: { BeautyRules.PlaceAnchor },
+	looks: { BeautyRules.LookInput }
+)
+	local versions = BeautyRules.PlaceVersions(looks, anchors)
+	local tiers = BeautyRules.PlaceTiers(result, versions, villageLevels[player] or 0)
+	local before = tiersOf[player]
+	tiersOf[player] = tiers
+	local env = BeautyRules.TierPointsEnv(tiers)
+	local any = false
+	for _, points in env do
+		any = any or points > 0
+	end
+	tierEnvs[player] = if any then env else nil
+	for place, info in tiers do
+		local tierAttribute = TIER_ATTRIBUTES[place]
+		if tierAttribute and player:GetAttribute(tierAttribute) ~= info.tier then
+			player:SetAttribute(tierAttribute, info.tier)
+		end
+		local needAttribute = NEED_ATTRIBUTES[place]
+		if needAttribute and player:GetAttribute(needAttribute) ~= info.needVersion then
+			player:SetAttribute(needAttribute, info.needVersion)
+		end
+		local old = if before then before[place] else nil
+		if old and info.tier > old.tier then
+			Net.FireClient(
+				Network.Names.ProgressEvent,
+				player,
+				{ kind = "BeautyTier", place = place, count = info.tier, points = info.points }
+			)
+		end
+	end
+end
+
 -- Recalcule la beauté de la station du joueur (profil chargé), publie les attributs, valide l'objectif.
 function BeautyService.Recompute(player: Player): BeautyResult?
 	if PlayerDataService.GetProfile(player) == nil or player.Parent ~= Players then
@@ -150,11 +216,23 @@ function BeautyService.Recompute(player: Player): BeautyResult?
 	local previous = results[player]
 	results[player] = result
 	publish(player, result)
+	publishTiers(player, result, anchors, looks or {})
 	if previous == nil or previous.station ~= result.station then
 		BeautyService.BeautyChanged:Fire(player, result.station)
 	end
 	checkObjectives(player, result.station)
 	return result
+end
+
+-- DEC-087 : paliers de chaque lieu (dernière valeur calculée ; nil avant le 1er calcul).
+function BeautyService.GetTiers(player: Player): { [string]: PlaceTier }?
+	return tiersOf[player]
+end
+
+-- DEC-087 : clients en plus sur 100 par lieu (StationEnv.beautyTiers) ; nil sans calcul ou sans aucun palier. Table
+-- refaite à chaque recalcul (lecture seule pour VisitorService).
+function BeautyService.GetTierPoints(player: Player): { [string]: number }?
+	return tierEnvs[player]
 end
 
 function BeautyService.Get(player: Player): BeautyResult
@@ -183,12 +261,16 @@ end
 -- Village de montagne (lot 2) : points de beauté du village (VillageRules.Effects(vg).beauty), poussés par
 -- VillageService au chargement et à chaque achat (inversion de dépendance : BeautyService ne requiert pas
 -- VillageService, qui requiert ProgressService, qui requiert BeautyService). Recalcul seulement si la valeur change.
-function BeautyService.SetVillageBeauty(player: Player, points: number)
+-- DEC-087 : `level` = niveau du meilleur commerce du village (VillageLevelRules.MaxLevel, 0..3) ; `points` comprend les
+-- +5 des plaques de niveau (VillageLevelRules.BeautyPoints).
+function BeautyService.SetVillageBeauty(player: Player, points: number, level: number?)
 	local value = if typeof(points) == "number" and points == points then math.max(0, points) else 0
-	if villagePoints[player] == value then
+	local best = if typeof(level) == "number" and level == level then math.clamp(math.floor(level), 0, 3) else 0
+	if villagePoints[player] == value and (villageLevels[player] or 0) == best then
 		return
 	end
 	villagePoints[player] = value
+	villageLevels[player] = best
 	safeRecompute(player)
 end
 
@@ -203,6 +285,9 @@ function BeautyService.Start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		results[player] = nil
 		villagePoints[player] = nil
+		villageLevels[player] = nil
+		tiersOf[player] = nil
+		tierEnvs[player] = nil
 	end)
 	for _, player in Players:GetPlayers() do
 		if PlayerDataService.GetProfile(player) then

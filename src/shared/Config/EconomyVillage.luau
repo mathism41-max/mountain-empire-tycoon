@@ -1,5 +1,5 @@
 --!strict
--- EconomyVillage (Config) : village de montagne construit plaque par plaque (DEC-043, DEC-048, DEC-060, DEC-062, DEC-063 ; docs/design/VILLAGE.md v1.1 §3.1, §5, §8) : les 25 plaques (ordre, bâtiment, étape, prix, effet), déblocage, offres, portée, XP, patience du poste de secours. Propriétaire : lead-luau-developer (structure) ; valeurs : game-economy-designer.
+-- EconomyVillage (Config) : village de montagne construit plaque par plaque (DEC-043, DEC-048, DEC-060, DEC-062, DEC-063 ; docs/design/VILLAGE.md v1.1 §3.1, §5, §8) : les 25 plaques (ordre, bâtiment, étape, prix, effet), déblocage, offres, portée, XP, patience du poste de secours ; lotissements (DEC-068) ; niveaux 2 et 3 des commerces (DEC-087, `Levels`). Propriétaire : lead-luau-developer (structure) ; valeurs : game-economy-designer.
 --
 -- Unités : CENTIMES entiers, secondes, studs, points de pourcentage. Source unique des valeurs : table PLATES de
 -- tools/validation/economy_village_sim.py (28 contrôles) : la relancer après TOUT changement de prix, d'effet ou
@@ -41,8 +41,27 @@ export type VillageLotSpec = {
 	arrivalsPct: number, -- clients en plus, % du flux de la station (peut être fractionnaire : 0,5)
 }
 
+-- DEC-087 (docs/design/VILLAGE_NIVEAUX.md §1-§2 ; valeurs : game-economy-designer, recopiées de la spec et de PLAQUES de
+-- tools/validation/economy_village_levels_sim.py) : niveaux 2 et 3 d'un commerce du village. Une plaque par niveau ; le
+-- niveau 3 du café et du restaurant en 2 étapes. Ordre de `Levels` = index SAUVEGARDÉ (bit n − 1 du champ `vn`, schéma
+-- v15) : ne jamais réordonner ni retirer.
+export type VillageLevelSpec = {
+	id: string, -- identifiant stable ; la plaque au sol est « Village_N<n> » (n = rang dans Levels)
+	building: string, -- commerce (ValleyTemplate.Village.Buildings) : "Cafe" | "Shop1" | "Shop2" | "Shop3" | "Resto"
+	level: number, -- 2 ou 3
+	step: number, -- étape 1..steps du niveau (DEC-060)
+	steps: number, -- 1 ou 2
+	price: number, -- CENTIMES
+	unlockClients: number, -- stats.skiersWelcomed à atteindre (en plus du niveau d'avant du même commerce)
+	-- Part × prix À LA FIN du niveau (remplace ceux du niveau d'avant). La 1re étape d'un niveau en 2 étapes donne la
+	-- MOITIÉ du gain (VILLAGE_NIVEAUX §1 règle 2) : calculée par Utilities/VillageLevelRules, pas écrite ici.
+	shop: VillageShop,
+	beauty: number, -- beauté du lieu « Village » ajoutée par la plaque (+5)
+}
+
 export type EconomyVillageConfig = {
 	Plates: { VillagePlateSpec },
+	Levels: { VillageLevelSpec }, -- DEC-087 : 12 plaques de niveau, ordre = bits du champ `vn` (jamais réordonner)
 	Lots: { VillageLotSpec }, -- DEC-068 : 6 lotissements, ordre = bits du champ `vl` (jamais réordonner)
 	LotHouses: number, -- maisons par lotissement
 	LotHouseStaggerSeconds: number, -- écart entre deux maisons qui sortent de la neige à l'achat
@@ -138,8 +157,50 @@ local LOTS: { VillageLotSpec } = {
 	lot("Lot6", "La Combe", 3_450_000, 1.5), -- 34 500 €
 }
 
+-- DEC-087 (VILLAGE_NIVEAUX §2 = PLAQUES de economy_village_levels_sim.py, 2026-12-09) : 12 plaques, 53 500 €, +5 de
+-- beauté chacune. Relancer le script après tout changement de prix, d'ouverture ou d'effet.
+local function level(
+	id: string,
+	building: string,
+	levelNumber: number,
+	step: number,
+	steps: number,
+	price: number,
+	unlockClients: number,
+	sharePoints: number,
+	priceCents: number
+): VillageLevelSpec
+	return {
+		id = id,
+		building = building,
+		level = levelNumber,
+		step = step,
+		steps = steps,
+		price = price,
+		unlockClients = unlockClients,
+		shop = shop(sharePoints, priceCents),
+		beauty = 5,
+	}
+end
+
+local LEVELS: { VillageLevelSpec } = {
+	level("CafeL2", "Cafe", 2, 1, 1, 150_000, 15_000, 30, 250), -- 1 Café : terrasse chauffée
+	level("Shop1L2", "Shop1", 2, 1, 1, 400_000, 45_000, 30, 300), -- 2 Souvenirs : vitrine et auvent
+	level("Shop2L2", "Shop2", 2, 1, 1, 350_000, 45_000, 25, 350), -- 3 Sport : vitrine et auvent
+	level("Shop3L2", "Shop3", 2, 1, 1, 350_000, 45_000, 25, 350), -- 4 Fromages : vitrine et auvent
+	level("RestoL2", "Resto", 2, 1, 1, 600_000, 50_000, 25, 600), -- 5 Restaurant : salle à l'étage
+	level("CafeL3a", "Cafe", 3, 1, 2, 350_000, 55_000, 40, 350), -- 6 Café : véranda vitrée (moitié du gain)
+	level("CafeL3b", "Cafe", 3, 2, 2, 500_000, 55_000, 40, 350), -- 7 Café : salon de thé et poêle
+	level("Shop1L3", "Shop1", 3, 1, 1, 550_000, 60_000, 35, 350), -- 8 Souvenirs : étage et enseigne lumineuse
+	level("Shop2L3", "Shop2", 3, 1, 1, 550_000, 60_000, 30, 400), -- 9 Sport : étage et atelier de fartage
+	level("Shop3L3", "Shop3", 3, 1, 1, 550_000, 60_000, 30, 400), -- 10 Fromages : étage et cave d'affinage
+	level("RestoL3a", "Resto", 3, 1, 2, 400_000, 65_000, 30, 700), -- 11 Restaurant : terrasse panoramique (moitié)
+	level("RestoL3b", "Resto", 3, 2, 2, 600_000, 65_000, 30, 700), -- 12 Restaurant : cheminée et table du chef
+}
+
 local EconomyVillage: EconomyVillageConfig = {
 	Plates = PLATES,
+	Levels = LEVELS,
 	Lots = LOTS,
 	LotHouses = 6,
 	LotHouseStaggerSeconds = 0.35,
@@ -239,7 +300,71 @@ for index, spec in LOTS do
 	table.freeze(spec)
 end
 
+-- DEC-087 : niveaux des commerces (12 bits de `vn`) : commerces du village qui vendent (plaque `shop`), niveaux 2 puis
+-- 3, étapes dans l'ordre (un niveau en 2 étapes : 2 plaques qui se suivent), prix entiers multiples de 50 €, part 1..100.
+local MAX_LEVELS = 12 -- bits 0 à 11 de `vn`
+assert(#LEVELS >= 1 and #LEVELS <= MAX_LEVELS, "[Config.EconomyVillage] 1 à 12 plaques de niveau (12 bits de vn)")
+local shopBuildings: { [string]: boolean } = {}
+for _, spec in PLATES do
+	if spec.shop then
+		shopBuildings[spec.building] = true
+	end
+end
+local levelSeen: { [string]: boolean } = {}
+local levelLast: { [string]: { level: number, step: number, steps: number } } = {}
+for index, spec in LEVELS do
+	assert(string.match(spec.id, "^%a%w*$") ~= nil and #spec.id <= 16, `[Config.EconomyVillage] niveau #{index}`)
+	assert(
+		not levelSeen[spec.id] and not seen[spec.id],
+		`[Config.EconomyVillage] identifiant de niveau en double : {spec.id}`
+	)
+	levelSeen[spec.id] = true
+	assert(shopBuildings[spec.building] == true, `[Config.EconomyVillage] {spec.id} : commerce du village inconnu`)
+	assert(
+		spec.price > 0 and spec.price == math.floor(spec.price) and spec.price % 5_000 == 0,
+		`[Config.EconomyVillage] prix entier > 0, multiple de 50 € : {spec.id}`
+	)
+	assert(
+		spec.unlockClients >= 1 and spec.unlockClients == math.floor(spec.unlockClients),
+		`[EconomyVillage] {spec.id}`
+	)
+	assert(spec.steps == 1 or spec.steps == 2, `[Config.EconomyVillage] 1 ou 2 étapes par niveau : {spec.id}`)
+	local previous = levelLast[spec.building]
+	if spec.step == 1 then
+		local expected = if previous then previous.level + 1 else 2
+		assert(
+			spec.level == expected and (previous == nil or previous.step == previous.steps),
+			`[Config.EconomyVillage] niveaux dans l'ordre (2 puis 3, niveau d'avant fini) : {spec.id}`
+		)
+	else
+		assert(
+			previous ~= nil
+				and previous.level == spec.level
+				and previous.step == spec.step - 1
+				and previous.steps == spec.steps
+				and LEVELS[index - 1].building == spec.building,
+			`[Config.EconomyVillage] étape 2 juste après l'étape 1 du même niveau : {spec.id}`
+		)
+	end
+	assert(spec.level == 2 or spec.level == 3, `[Config.EconomyVillage] niveau 2 ou 3 : {spec.id}`)
+	levelLast[spec.building] = { level = spec.level, step = spec.step, steps = spec.steps }
+	assert(
+		spec.shop.sharePoints > 0 and spec.shop.sharePoints <= EconomyVillage.ShopShareMax,
+		`[Config.EconomyVillage] part 1..100 : {spec.id}`
+	)
+	assert(
+		spec.shop.priceCents > 0 and spec.shop.priceCents == math.floor(spec.shop.priceCents),
+		`[Config.EconomyVillage] prix de vente entier : {spec.id}`
+	)
+	assert(spec.beauty >= 0, `[Config.EconomyVillage] beauté : {spec.id}`)
+	table.freeze(spec)
+end
+for building, last in levelLast do
+	assert(last.step == last.steps, `[Config.EconomyVillage] {building} : toutes les étapes de son dernier niveau`)
+end
+
 table.freeze(PLATES)
+table.freeze(LEVELS)
 table.freeze(LOTS)
 table.freeze(EconomyVillage.TwoSiteBuildings)
 return table.freeze(EconomyVillage)

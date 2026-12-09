@@ -65,7 +65,9 @@ export type LookOffer = {
 export type PlaceLike = { at: Vector2, half: number }
 
 -- Élément de beauté (BeautyRules.Compute) : position en studs, points ; `key` compté une fois par lieu.
-export type BeautyItem = { key: string, position: Vector2, points: number }
+-- DEC-087 : `version` (2 ou 3) et `building` (vrai pour un objet ou une installation fixe, faux pour un genre de décor) :
+-- « bâtiment du lieu » en version 2 / 3 demandé par les paliers Superbe et Carte postale (BeautyRules.PlaceVersions).
+export type BeautyItem = { key: string, position: Vector2, points: number, version: number?, building: boolean? }
 
 local LookRules = {}
 
@@ -598,10 +600,13 @@ function LookRules.BeautyItems(
 			local key = LookRules.SaveKey(target, object.id) :: string
 			local count = LookRules.Count(upgrades, key)
 			if count > 0 then
-				table.insert(
-					items,
-					{ key = key, position = Vector2.new(object.x, object.z), points = count * perVersion }
-				)
+				table.insert(items, {
+					key = key,
+					position = Vector2.new(object.x, object.z),
+					points = count * perVersion,
+					version = 1 + count,
+					building = target.scope == "Object",
+				})
 			end
 		end
 	end
@@ -614,6 +619,8 @@ function LookRules.BeautyItems(
 					key = target.id,
 					position = Vector2.new(spot.x, spot.z) * S,
 					points = count * perVersion,
+					version = 1 + count,
+					building = true, -- installation fixe (guichet, panneau d'accueil) : bâtiment du lieu (DEC-087)
 				})
 			end
 		end

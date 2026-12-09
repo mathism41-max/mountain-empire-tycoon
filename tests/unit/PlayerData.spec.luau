@@ -41,8 +41,8 @@ return function(test: TestKit.TestFn)
 		"profil par défaut v8 (centimes, aucun objectif, solde de départ à verser, réputation de départ)",
 		function()
 			local data = PlayerData.Default(NOW)
-			Equal(PlayerData.CURRENT_SCHEMA_VERSION, 14)
-			Equal(data.schemaVersion, 14)
+			Equal(PlayerData.CURRENT_SCHEMA_VERSION, 15)
+			Equal(data.schemaVersion, 15)
 			Nil(next(data.cinematicsSeen), "aucune cinématique vue : arrivée longue au premier lancement")
 			Equal(data.reputation, Economy.Reputation.Start)
 			Equal(data.stars, 0)
@@ -82,8 +82,8 @@ return function(test: TestKit.TestFn)
 		Equal(#corrections, 0, "aucune anomalie 'sanitized' pour un profil v1 sain")
 		Equal(
 			data.schemaVersion,
-			14,
-			"v1 -> v2 -> v3 -> v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v10 -> v11 -> v12 -> v13 -> v14"
+			15,
+			"v1 -> v2 -> v3 -> v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v10 -> v11 -> v12 -> v13 -> v14 -> v15"
 		)
 		Equal(data.reputation, Economy.Reputation.Start)
 		Equal(data.stars, 0)
@@ -434,7 +434,11 @@ return function(test: TestKit.TestFn)
 		Equal(migratedFrom, 2)
 		Equal(dropped, 0)
 		Equal(#corrections, 0)
-		Equal(data.schemaVersion, 14, "v2 -> v3 -> v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v10 -> v11 -> v12 -> v13 -> v14")
+		Equal(
+			data.schemaVersion,
+			15,
+			"v2 -> v3 -> v4 -> v5 -> v6 -> v7 -> v8 -> v9 -> v10 -> v11 -> v12 -> v13 -> v14 -> v15"
+		)
 		Equal(data.reputation, Economy.Reputation.Start)
 		Equal(data.stars, 0)
 		Equal(data.giftsPending, 0)

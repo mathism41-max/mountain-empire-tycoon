@@ -156,9 +156,123 @@ local PLATES: { [string]: VillageLook } = {
 	}, true),
 }
 
+-- ===== Niveaux 2 et 3 des commerces (DEC-087, docs/design/VILLAGE_NIVEAUX.md §2, §5) =====
+-- Pièces du kit village (ReplicatedStorage.MET_Assets.KitVillage, fiche docs/reports/import-kit-village-2026-12-09.md,
+-- pivot au sol au centre) et des accessoires (MET_Assets.KitVillageProps, s'ils sont importés), posées sur le bâtiment
+-- existant, dans son repère (façade vers -Z local, studs). Chaque pièce a un bloc gris de secours (sans collision).
+-- Toutes les pièces d'un niveau sont SANS collision et SANS lumière (les Light éventuels sont retirés : quotas de
+-- Village.Life.LightQuota inchangés). `storey` : module d'étage posé SEULEMENT si le modèle de la 1re étape du
+-- bâtiment porte le repère `LevelStoreyMarker` (le toit d'origine, pièces dont le nom contient `LevelRoofPattern`,
+-- est alors caché) ; sinon il est omis (repli : pièces de façade seules). Positions à régler en Play (non vérifiées).
+export type VillageLevelLook = {
+	appear: VillageAppear,
+	pieces: { VillagePiece },
+	storey: VillagePiece?,
+}
+
+local function kit(name: string, at: Vector3, boxes: { VillageBox }, yaw: number?): VillagePiece
+	return table.freeze({ asset = `KitVillage/MET_KitV_{name}`, at = at, yaw = yaw, boxes = table.freeze(boxes) })
+end
+
+local function prop(name: string, at: Vector3, boxes: { VillageBox }, yaw: number?): VillagePiece
+	return table.freeze({ asset = `KitVillageProps/MET_Prop_{name}`, at = at, yaw = yaw, boxes = table.freeze(boxes) })
+end
+
+local function levelLook(appear: VillageAppear, pieces: { VillagePiece }, storey: VillagePiece?): VillageLevelLook
+	return table.freeze({ appear = appear, pieces = table.freeze(pieces), storey = storey })
+end
+
+local STRIPE = Color3.fromRGB(160, 60, 50)
+local BRASERO = box(0, 1.56, 0, 2.4, 3.12, 2.4, STONE)
+local AWNING = box(0, 1.33, 0, 8, 2.67, 8.12, STRIPE)
+local SIGN_LIT = box(0, 1.5, 0, 7.32, 3, 1, WARM)
+local CRATE = box(0, 1, 0, 2, 2, 2, WOOD)
+local BARREL = box(0, 1.2, 0, 2, 2.4, 2, WOOD)
+-- Boutique (MET_Village_Shop) : façade réelle vers z = -8,5 (porte en x = +5) ; auvent et étals côté vitrine (x < 0),
+-- jamais devant la porte ni sur la plaque (x -4..4, z -19..-11).
+local SHOP_AWNING = kit("Awning_8", Vector3.new(-5, 8, -12.5), { AWNING })
+local SHOP_SIGN = kit("Sign_Lit", Vector3.new(-5, 11, -9.6), { SIGN_LIT })
+local SHOP_STOREY = kit("Storey_W20", Vector3.zero, { box(0, 12, 0, 23.5, 20, 24.5, WOOD) })
+
+local LEVEL_LOOKS: { [string]: VillageLevelLook } = {
+	-- Café (MET_Village_Cafe) : terrasse en bois de z = -11 à -3 (dessus à y = 1), façade à z = -4.
+	CafeL2 = levelLook("Rise", {
+		kit("Brasero", Vector3.new(-12, 1, -9.5), { BRASERO }),
+		kit("Brasero", Vector3.new(12, 1, -9.5), { BRASERO }),
+		kit("Garland_8", Vector3.new(-6, 9, -4.6), { box(0, 0.9, 0, 8.16, 1.75, 0.4, WARM) }),
+		kit("Garland_8", Vector3.new(6, 9, -4.6), { box(0, 0.9, 0, 8.16, 1.75, 0.4, WARM) }),
+	}),
+	CafeL3a = levelLook("Rise", {
+		kit("Veranda_Post", Vector3.new(-12.5, 1, -10.4), { box(0, 5, 0, 1.2, 10, 1.2, WOOD) }),
+		kit("Veranda_Post", Vector3.new(12.5, 1, -10.4), { box(0, 5, 0, 1.2, 10, 1.2, WOOD) }),
+		kit("Veranda_Panel_4", Vector3.new(-10.3, 1, -10.4), { box(0, 5, 0, 3.2, 10, 0.6, ICE) }),
+		kit("Veranda_Panel_4", Vector3.new(-7.1, 1, -10.4), { box(0, 5, 0, 3.2, 10, 0.6, ICE) }),
+		kit("Veranda_Panel_4", Vector3.new(7.1, 1, -10.4), { box(0, 5, 0, 3.2, 10, 0.6, ICE) }),
+		kit("Veranda_Panel_4", Vector3.new(10.3, 1, -10.4), { box(0, 5, 0, 3.2, 10, 0.6, ICE) }),
+		kit("Veranda_Roof_4", Vector3.new(0, 11, -7.5), { box(0, 1.5, 0, 4.1, 3.14, 17.36, ICE) }, 90),
+	}),
+	CafeL3b = levelLook("Rise", {
+		kit("Bench_Wood", Vector3.new(-8.5, 1, -6.5), { box(0, 1.7, 0, 5.6, 3.42, 2.26, WOOD) }),
+		kit("Bench_Wood", Vector3.new(8.5, 1, -6.5), { box(0, 1.7, 0, 5.6, 3.42, 2.26, WOOD) }),
+		kit("Sign_Board", Vector3.new(0, 12.5, -4.6), { box(0, 1.2, 0, 6, 2.4, 0.4, WOOD) }),
+	}),
+	-- Boutiques : niveau 2 = auvent + étal propre à chaque boutique ; niveau 3 = étage (si repère) + enseigne lumineuse.
+	Shop1L2 = levelLook("Rise", {
+		SHOP_AWNING,
+		prop("Crate_B", Vector3.new(-9.5, 0, -10), { CRATE }),
+		prop("Bucket_A", Vector3.new(-7, 0, -10), { box(0, 0.6, 0, 1.2, 1.2, 1.2, WOOD) }),
+	}),
+	Shop2L2 = levelLook("Rise", {
+		SHOP_AWNING,
+		prop("Sled_A", Vector3.new(-9.5, 0, -10), { box(0, 0.6, 0, 1.6, 1.2, 3, WOOD) }),
+		prop("Crate_A", Vector3.new(-6.5, 0, -10), { CRATE }),
+	}),
+	Shop3L2 = levelLook("Rise", {
+		SHOP_AWNING,
+		prop("CheeseBoxes_A", Vector3.new(-9.5, 0, -10), { box(0, 0.8, 0, 2, 1.6, 2, WOOD) }),
+		prop("Barrel_A", Vector3.new(-6.5, 0, -10), { BARREL }),
+	}),
+	Shop1L3 = levelLook("Drop", { SHOP_SIGN, kit("FlowerBox", Vector3.new(-5, 4, -9.4), { CRATE }) }, SHOP_STOREY),
+	Shop2L3 = levelLook("Drop", {
+		SHOP_SIGN,
+		prop("LogHorse_A", Vector3.new(-9.5, 0, -10.5), { box(0, 1, 0, 3, 2, 1.6, WOOD) }),
+	}, SHOP_STOREY),
+	Shop3L3 = levelLook("Drop", {
+		SHOP_SIGN,
+		prop("CrateStack_A", Vector3.new(-9.5, 0, -10), { box(0, 1.5, 0, 2.4, 3, 2.4, WOOD) }),
+	}, SHOP_STOREY),
+	-- Restaurant (MET_Village_Resto_1 / _2) : salle de z = -11 à 15, terrasse de l'étape 2 de z = -16 à -10 (y = 1).
+	RestoL2 = levelLook("Drop", {
+		kit("Sign_Hanging", Vector3.new(-12, 8, -11.6), { box(0, 1.5, 0, 4, 3, 0.4, WOOD) }),
+		kit("FlowerBox", Vector3.new(-6, 4, -11.4), { CRATE }),
+		kit("FlowerBox", Vector3.new(6, 4, -11.4), { CRATE }),
+	}, kit("Storey_W24", Vector3.zero, { box(0, 12, 0, 27.5, 20, 24.5, WOOD) })),
+	RestoL3a = levelLook("Rise", {
+		kit("Brasero", Vector3.new(-17, 1, -14.5), { BRASERO }),
+		kit("Brasero", Vector3.new(17, 1, -14.5), { BRASERO }),
+		kit("Garland_8", Vector3.new(-6, 8, -15.6), { box(0, 0.9, 0, 8.16, 1.75, 0.4, WARM) }),
+		kit("Garland_8", Vector3.new(6, 8, -15.6), { box(0, 0.9, 0, 8.16, 1.75, 0.4, WARM) }),
+	}),
+	RestoL3b = levelLook("Rise", {
+		kit("Chimney_Stone", Vector3.new(17, 0, 13), { box(0, 4.6, 0, 2.8, 9.15, 2.8, STONE) }),
+		kit("Table_Terrace", Vector3.new(0, 1, -13), { box(0, 1.3, 0, 4.2, 2.65, 2.36, WOOD) }),
+		kit("Chair_Terrace", Vector3.new(-3.2, 1, -13), { box(0, 1.7, 0, 1.7, 3.4, 1.6, WOOD) }, 90),
+		kit("Chair_Terrace", Vector3.new(3.2, 1, -13), { box(0, 1.7, 0, 1.7, 3.4, 1.6, WOOD) }, -90),
+	}),
+}
+
 local Village = {
 	FolderName = "Village", -- Station/Village (bâtiments du joueur) et Valley_<i>/Village (décor fixe de la vallée)
 	Plates = table.freeze(PLATES),
+	-- DEC-087 : aspect des 12 plaques de niveau (même identifiant que Config/EconomyVillage.Levels ; VillageLevels.spec).
+	Levels = table.freeze(LEVEL_LOOKS),
+	LevelStoreyMarker = "StoreyBase", -- repère du modèle de la 1re étape : bas du module d'étage (fiche du kit)
+	LevelStoreyDrop = 2, -- studs : pivot du module d'étage 2 studs sous son repère `Base` (fiche du kit)
+	LevelRoofPattern = "Roof", -- pièces du toit d'origine cachées quand le module d'étage est posé
+	-- Plaque de niveau : devant la façade du commerce, à LevelPadGapStuds de son emprise ; LevelPadNudge (mètres,
+	-- repère de la vallée) l'écarte d'un lampadaire (restaurant, site B : lampadaire en (6,8 ; -250)).
+	LevelPadGapStuds = 1,
+	LevelPadNudge = table.freeze({ Resto = Vector2.new(0, 4) }) :: { [string]: Vector2 },
 	AppearSeconds = 0.4, -- « sortie de neige » (effet joué par les clients, Controllers/VillageController)
 	AppearDropStuds = 8,
 	AppearWindowSeconds = 2.5, -- un client ne joue l'effet que si l'achat date de moins de 2,5 s

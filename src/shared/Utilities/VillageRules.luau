@@ -636,16 +636,26 @@ end
 -- Environnement lu par la simulation : % d'arrivées × (1 + arbre « arrivées du village », déjà plafonné) + lotissements
 -- (`vl`, DEC-068), part des
 -- commerces + arbre « part des boutiques du village » bornée à ShopShareMax, patience du poste de secours.
-function VillageRules.Env(vg: number, treeArrivals: number?, treeShopShare: number?, vl: number?): VillageEnv
+-- DEC-087 : `overrides` (VillageLevelRules.ShopOverrides : niveaux 2 et 3 des commerces) REMPLACE la part et le prix d'un
+-- commerce construit AVANT l'arbre (la part de l'arbre s'ajoute ensuite, même plafond).
+function VillageRules.Env(
+	vg: number,
+	treeArrivals: number?,
+	treeShopShare: number?,
+	vl: number?,
+	overrides: { [string]: ShopEffect }?
+): VillageEnv
 	local effects = VillageRules.Effects(vg)
 	local arrivalsBonus = math.max(0, if treeArrivals == treeArrivals then treeArrivals or 0 else 0)
 	local shareBonus = math.max(0, if treeShopShare == treeShopShare then treeShopShare or 0 else 0)
 	local shops: { ShopEffect } = {}
 	for _, shop in effects.shops do
+		local level = if overrides then overrides[shop.kind] else nil
+		local base = level or shop
 		table.insert(shops, {
 			kind = shop.kind,
-			sharePoints = math.clamp(shop.sharePoints + shareBonus, 0, EconomyVillage.ShopShareMax),
-			priceCents = shop.priceCents,
+			sharePoints = math.clamp(base.sharePoints + shareBonus, 0, EconomyVillage.ShopShareMax),
+			priceCents = base.priceCents,
 		})
 	end
 	return {

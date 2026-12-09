@@ -22,6 +22,7 @@ local SummitRules = require(ReplicatedStorage.Shared.Utilities.SummitRules)
 local TestKit = require(script.Parent.TestKit)
 local UpgradeRules = require(ReplicatedStorage.Shared.Utilities.UpgradeRules)
 local V1Save = require(ReplicatedStorage.Shared.Utilities.V1Save)
+local VillageLevelRules = require(ReplicatedStorage.Shared.Utilities.VillageLevelRules)
 local VillageRules = require(ReplicatedStorage.Shared.Utilities.VillageRules)
 local ValleyTemplate = require(ReplicatedStorage.Shared.Config.ValleyTemplate)
 
@@ -372,9 +373,9 @@ end
 
 return function(test: TestKit.TestFn)
 	test("schéma v8 : version 8, profil neuf avec les champs de l'alpha à leurs défauts", function()
-		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 14)
+		Equal(PlayerData.CURRENT_SCHEMA_VERSION, 15)
 		local data = PlayerData.Default(NOW)
-		Equal(data.schemaVersion, 14)
+		Equal(data.schemaVersion, 15)
 		assertAlphaDefaults(data)
 		Equal(#Alpha.V8Fields, 9)
 	end)
@@ -387,7 +388,7 @@ return function(test: TestKit.TestFn)
 		Equal(migratedFrom, 7)
 		Equal(dropped, 0, "aucun objet de station écarté")
 		Equal(#corrections, 0, "aucune correction")
-		Equal(data.schemaVersion, 14)
+		Equal(data.schemaVersion, 15)
 		-- Tout ce que le v7 contenait repart identique sur disque.
 		local encoded = PlayerData.Encode(data) :: any
 		for key, value in record do
@@ -409,7 +410,7 @@ return function(test: TestKit.TestFn)
 		local fresh, freshErr = PlayerData.Migrate(nil, NOW)
 		Nil(freshErr)
 		assert(fresh, "profil neuf attendu")
-		Equal(fresh.schemaVersion, 14)
+		Equal(fresh.schemaVersion, 15)
 		assertAlphaDefaults(fresh)
 		local minimal, err, dropped, _, migratedFrom = PlayerData.Migrate({ schemaVersion = 7 }, NOW)
 		Nil(err)
@@ -422,7 +423,7 @@ return function(test: TestKit.TestFn)
 		local fromV1, errV1 = PlayerData.Migrate({ schemaVersion = 1, euros = 0 }, NOW)
 		Nil(errV1)
 		assert(fromV1, "profil attendu")
-		Equal(fromV1.schemaVersion, 14)
+		Equal(fromV1.schemaVersion, 15)
 		assertAlphaDefaults(fromV1)
 	end)
 
@@ -779,6 +780,9 @@ return function(test: TestKit.TestFn)
 		-- Lotissements du village (v14, DEC-068) : 6 bits = plafond du FORMAT et pire cas de jeu (`,"vl":63`, 8 octets) ; les 25
 		-- plaques sont possédées (vg = VgMax) : aucun lotissement orphelin, aucune correction.
 		data.vl = VillageRules.VlMax
+		-- Niveaux des commerces du village (v15, DEC-087) : 12 bits = plafond du FORMAT et pire cas de jeu (`,"vn":4095`,
+		-- 10 octets) ; village complet : aucune plaque de niveau orpheline, aucune correction.
+		data.vn = VillageLevelRules.VnMax
 		local encoded, droppedOnEncode = PlayerData.Encode(data)
 		Equal(droppedOnEncode, 0)
 		local record = {
@@ -814,6 +818,8 @@ return function(test: TestKit.TestFn)
 		Equal(reread.v1, v1GameMax, "V1 relue à l'identique")
 		Nil(fixed.vl, "aucune correction vl au pire cas de jeu")
 		Equal(reread.vl, VillageRules.VlMax, "lotissements relus à l'identique")
+		Nil(fixed.vn, "aucune correction vn au pire cas de jeu")
+		Equal(reread.vn, VillageLevelRules.VnMax, "niveaux du village relus à l'identique")
 		Equal(
 			reread.away.refCents,
 			Limits.MaxOfflineRefCents,

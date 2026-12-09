@@ -14,6 +14,7 @@ local EXPECTED_SPECS = {
 	"ArbreV2Ui.spec",
 	"B6Fixes.spec",
 	"Beauty.spec",
+	"BeautyTiers.spec",
 	"BuildGeometry.spec",
 	"BuildTray.spec",
 	"Carnet1.spec",
@@ -83,6 +84,7 @@ local EXPECTED_SPECS = {
 	"V1Solo.spec",
 	"Village.spec",
 	"VillageArt.spec",
+	"VillageLevels.spec",
 	"VillageLots.spec",
 	"Visitor.spec",
 }

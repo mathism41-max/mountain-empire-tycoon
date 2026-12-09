@@ -95,6 +95,16 @@ export type BeautyConfig = {
 	-- GDD v1.4 §10.3 : point d'où se mesure le pied des pistes. "BuildingZoneNearest" = point de la zone des
 	-- bâtiments le plus proche de la gare aval (BeautyRules.BaseAnchorPoint) ; "LiftBottom" = la gare elle-même (v1.3).
 	BaseAnchor: "BuildingZoneNearest" | "LiftBottom",
+	-- DEC-087 (docs/design/BEAUTE_QUI_RAPPORTE.md §2.1, §2.4 ; valeurs : game-economy-designer, recopiées de la spec et de
+	-- tools/validation/economy_beauty_sim.py) : paliers de beauté par lieu (Coquet, Charmant, Superbe, Carte postale).
+	-- Chaque palier fait acheter plus dans le lieu (clients en plus sur 100, même règle déterministe que les petits
+	-- endroits : Utilities/VisitorRules.BeautyExtras) ; aucun argent direct, aucun multiplicateur (D11).
+	TierPlaces: { string }, -- lieux à paliers : les 3 lieux de Places, puis "Village" (ordre d'affichage)
+	Tiers: { number }, -- seuils de beauté du lieu, croissants (palier n atteint dès Tiers[n])
+	TierPoints: { number }, -- clients en plus sur 100 gagnés à chaque palier (cumulés : 1, 2, 4, 6)
+	-- Version d'un bâtiment du lieu demandée par chaque palier (0 = aucune) ; lieu « Village » : niveau d'un commerce.
+	TierVersion: { number },
+	TierCap: number, -- clients en plus sur 100 au plus par lieu
 }
 
 -- Phase 3 (GDD v1.3 §10.2) : neige de la piste, par tronçons.
@@ -386,6 +396,12 @@ local Economy: EconomyConfig = deepFreeze({
 		CustomColorPoints = 10,
 		PlaceCap = 100,
 		BaseAnchor = "BuildingZoneNearest", -- GDD v1.4 §10.3 (écart d de la tranche A)
+		-- DEC-087 (BEAUTE_QUI_RAPPORTE §2.1, §2.4 = THRESHOLDS, POINTS, GATE_VERSION, POINTS_CAP de economy_beauty_sim.py).
+		TierPlaces = { "Base", "Rental", "Cafe", "Village" },
+		Tiers = { 25, 50, 75, 100 }, -- Coquet, Charmant, Superbe, Carte postale
+		TierPoints = { 1, 1, 2, 2 }, -- +1, +1, +2, +2 clients sur 100 (total 6 à Carte postale)
+		TierVersion = { 0, 0, 2, 3 }, -- Superbe : un bâtiment du lieu en version 2 ; Carte postale : en version 3
+		TierCap = 6,
 	},
 
 	-- Phase 3 (GDD v1.3 §10.2) : neige par tronçons de 20 m.
@@ -736,6 +752,31 @@ do
 		"[Config.Economy] Beauty.BaseAnchor"
 	)
 	assert(beauty.FamilyPoints >= 0 and beauty.CustomColorPoints >= 0, "[Config.Economy] Beauty.FamilyPoints")
+	-- DEC-087 : paliers (seuils croissants dans 1..PlaceCap, autant de points et de versions que de seuils, cumul <= cap).
+	assert(
+		#beauty.Tiers >= 1 and #beauty.TierPoints == #beauty.Tiers and #beauty.TierVersion == #beauty.Tiers,
+		"[Config.Economy] Beauty.Tiers / TierPoints / TierVersion : même longueur"
+	)
+	local tierSum, lastTier = 0, 0
+	for index, threshold in beauty.Tiers do
+		assert(
+			isPositiveInteger(threshold) and threshold > lastTier and threshold <= beauty.PlaceCap,
+			`[Config.Economy] Beauty.Tiers[{index}] croissant dans 1..PlaceCap`
+		)
+		lastTier = threshold
+		assert(isPositiveInteger(beauty.TierPoints[index]), `[Config.Economy] Beauty.TierPoints[{index}]`)
+		local version = beauty.TierVersion[index]
+		assert(version == 0 or version == 2 or version == 3, `[Config.Economy] Beauty.TierVersion[{index}] : 0, 2 ou 3`)
+		tierSum += beauty.TierPoints[index]
+	end
+	assert(tierSum <= beauty.TierCap and beauty.TierCap <= 100, "[Config.Economy] Beauty.TierCap")
+	for index, place in beauty.Places do
+		assert(beauty.TierPlaces[index] == place, "[Config.Economy] Beauty.TierPlaces commence par Beauty.Places")
+	end
+	assert(
+		#beauty.TierPlaces == #beauty.Places + 1 and beauty.TierPlaces[#beauty.TierPlaces] == "Village",
+		"[Config.Economy] Beauty.TierPlaces : les 3 lieux puis Village"
+	)
 	local families: { [string]: boolean } = {}
 	for _, name in beauty.FamilyNames do
 		families[name] = true

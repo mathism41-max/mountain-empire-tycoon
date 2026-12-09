@@ -17,7 +17,12 @@
 -- DEC-056 (paliers visuels, PALIERS_VISUELS §2.3) : `looks` (Utilities/LookRules.BeautyItems) = points des versions
 -- achetées, ajoutés au lieu de l'objet (même rattachement que les décorations), une fois par lieu et par clé (un genre
 -- de décor compte une fois par lieu où il a au moins un exemplaire), AVANT le plafond PlaceCap (inchangé).
+-- DEC-087 (BEAUTE_QUI_RAPPORTE §2, contrat Types/Beauty) : 4 paliers par lieu (Base, Rental, Cafe, Village) : seuils
+-- Beauty.Tiers, les 2 derniers demandent un bâtiment du lieu en version 2 / 3 (village : un commerce au niveau 2 / 3) ;
+-- clients en plus sur 100 (TierPointsOf) appliqués par VisitorRules.BeautyExtras ; fenêtre de recette (EarnAdd /
+-- EarnPerMinute) pour l'affichage. Rien n'est sauvegardé : tout se recalcule à partir de la station.
 
+local BeautyTypes = require(script.Parent.Parent.Types.Beauty)
 local Economy = require(script.Parent.Parent.Config.Economy)
 local World = require(script.Parent.Parent.Config.World)
 local BuildGeometry = require(script.Parent.BuildGeometry)
@@ -45,8 +50,12 @@ export type PlacedInput = { kind: string, x: number, z: number, colors: { number
 -- Pied des pistes : gare aval du premier téléski mesuré et ses couleurs.
 export type BaseInput = { position: Vector2, colors: { number }? }
 
--- DEC-056 : points d'apparence (position en studs ; `key` compté une fois par lieu).
-export type LookInput = { key: string, position: Vector2, points: number }
+-- DEC-056 : points d'apparence (position en studs ; `key` compté une fois par lieu). DEC-087 : `version` (2 ou 3) et
+-- `building` (objet ou installation fixe, pas un genre de décor) pour les paliers Superbe / Carte postale.
+export type LookInput = { key: string, position: Vector2, points: number, version: number?, building: boolean? }
+
+export type PlaceTier = BeautyTypes.PlaceTier
+export type EarnWindow = BeautyTypes.EarnWindow
 
 export type BeautyResult = {
 	places: { [PlaceName]: number }, -- beauté de chaque lieu de Economy.Beauty.Places (0 si absent)
@@ -177,6 +186,157 @@ function BeautyRules.LookBonus(looks: { LookInput }, anchors: { PlaceAnchor }, r
 		end
 	end
 	return bonus
+end
+
+-- ===== Paliers de beauté par lieu (DEC-087, docs/design/BEAUTE_QUI_RAPPORTE.md §2) =====
+
+BeautyRules.TierPlaces = BEAUTY.TierPlaces
+
+-- Meilleure version d'un « bâtiment du lieu » (objet ou installation fixe en version 2 / 3, rattaché au lieu le plus
+-- proche à au plus `radius`, comme une décoration) ; un lieu sans bâtiment amélioré est absent (= 1).
+function BeautyRules.PlaceVersions(
+	looks: { LookInput },
+	anchors: { PlaceAnchor },
+	radius: number?
+): { [PlaceName]: number }
+	local versions: { [PlaceName]: number } = {}
+	for _, item in looks do
+		local version = item.version
+		if item.building == true and version ~= nil and version == version and version >= 2 then
+			local place = BeautyRules.PlaceOf(item.position, anchors, radius)
+			if place then
+				versions[place] = math.max(versions[place] or 1, math.floor(version))
+			end
+		end
+	end
+	return versions
+end
+
+-- Palier d'un lieu : seuils de Beauty.Tiers atteints dans l'ordre, chacun seulement si la version demandée
+-- (Beauty.TierVersion) est là. Renvoie (palier 0..#Tiers, version qui manque pour le palier suivant alors que la beauté
+-- suffit : 0 sinon). `version` : meilleure version d'un bâtiment du lieu (village : niveau d'un commerce).
+function BeautyRules.TierOf(beauty: number, version: number?): (number, number)
+	local value = if beauty == beauty then beauty else 0
+	local have = if version ~= nil and version == version then version else 1
+	local tier = 0
+	for index, threshold in BEAUTY.Tiers do
+		if value + 1e-9 < threshold then
+			break
+		end
+		local need = BEAUTY.TierVersion[index] or 0
+		if need > 0 and have < need then
+			return tier, need
+		end
+		tier = index
+	end
+	return tier, 0
+end
+
+-- Clients en plus sur 100 d'un palier (cumul de Beauty.TierPoints, borné à TierCap) : 0, 1, 2, 4, 6.
+function BeautyRules.TierPointsOf(tier: number): number
+	local count = if tier == tier then math.clamp(math.floor(tier), 0, #BEAUTY.Tiers) else 0
+	local total = 0
+	for index = 1, count do
+		total += BEAUTY.TierPoints[index]
+	end
+	return math.min(total, BEAUTY.TierCap)
+end
+
+-- Seuil de beauté du palier suivant (0 au palier maximal).
+function BeautyRules.NextTierAt(tier: number): number
+	return BEAUTY.Tiers[math.floor(tier) + 1] or 0
+end
+
+-- État de chaque lieu à palier (Beauty.TierPlaces) : beauté (`result.places`, village = `result.village`), version du
+-- meilleur bâtiment (`versions`, BeautyRules.PlaceVersions) et niveau du meilleur commerce du village (`villageLevel`).
+function BeautyRules.PlaceTiers(
+	result: BeautyResult,
+	versions: { [PlaceName]: number }?,
+	villageLevel: number?
+): { [PlaceName]: PlaceTier }
+	local out: { [PlaceName]: PlaceTier } = {}
+	for _, place in BEAUTY.TierPlaces do
+		local beauty = if place == "Village" then result.village or 0 else result.places[place] or 0
+		local version = if place == "Village" then villageLevel or 0 else (versions and versions[place]) or 1
+		local tier, need = BeautyRules.TierOf(beauty, version)
+		out[place] = {
+			place = place,
+			beauty = beauty,
+			tier = tier,
+			points = BeautyRules.TierPointsOf(tier),
+			version = version,
+			needVersion = need,
+			nextAt = if need > 0 then 0 else BeautyRules.NextTierAt(tier),
+		}
+	end
+	return out
+end
+
+-- Points par lieu pour la simulation (StationEnv.beautyTiers).
+function BeautyRules.TierPointsEnv(tiers: { [PlaceName]: PlaceTier }): { [PlaceName]: number }
+	local env: { [PlaceName]: number } = {}
+	for place, info in tiers do
+		env[place] = info.points
+	end
+	return env
+end
+
+-- Fenêtre glissante de la recette des paliers (affichage « ≈ +x €/min ») : `count` seaux de `bucketSeconds`.
+function BeautyRules.NewEarnWindow(count: number?, bucketSeconds: number?): EarnWindow
+	local n = math.max(1, math.floor(count or 5))
+	local buckets: { [PlaceName]: { number } } = {}
+	for _, place in BEAUTY.TierPlaces do
+		buckets[place] = table.create(n, 0)
+	end
+	return {
+		bucketSeconds = math.max(1, bucketSeconds or 60),
+		buckets = buckets,
+		stamps = table.create(n, -1),
+		count = n,
+	}
+end
+
+-- Seau de l'instant `now` (secondes) : vidé s'il appartient à un tour précédent de l'anneau.
+local function earnSlot(window: EarnWindow, now: number): number
+	local stamp = math.floor(now / window.bucketSeconds)
+	local slot = stamp % window.count + 1
+	if window.stamps[slot] ~= stamp then
+		window.stamps[slot] = stamp
+		for _, list in window.buckets do
+			list[slot] = 0
+		end
+	end
+	return slot
+end
+
+-- Ajoute la recette des paliers d'une seconde (`cents` par lieu) à l'instant `now`.
+function BeautyRules.EarnAdd(window: EarnWindow, cents: { [PlaceName]: number }?, now: number)
+	local slot = earnSlot(window, now)
+	for place, value in cents or {} do
+		local list = window.buckets[place]
+		if list and value == value and value > 0 then
+			list[slot] += value
+		end
+	end
+end
+
+-- Centimes par minute d'un lieu, moyenne sur la fenêtre (seaux du tour en cours seulement), arrondie au centime.
+function BeautyRules.EarnPerMinute(window: EarnWindow, place: PlaceName, now: number): number
+	earnSlot(window, now)
+	local stamp = math.floor(now / window.bucketSeconds)
+	local list = window.buckets[place]
+	if list == nil then
+		return 0
+	end
+	local total = 0
+	for slot = 1, window.count do
+		local age = stamp - window.stamps[slot]
+		if window.stamps[slot] >= 0 and age >= 0 and age < window.count then
+			total += list[slot]
+		end
+	end
+	local minutes = window.count * window.bucketSeconds / 60
+	return math.floor(total / minutes + 0.5)
 end
 
 -- Calcul complet : rattache chaque décoration à un lieu existant, puis beauté de chaque lieu et de la station.

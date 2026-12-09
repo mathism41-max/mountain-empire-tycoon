@@ -557,6 +557,9 @@ export type ProgressEventKind =
 	-- DEC-085 (spec §8.2, point 5) : Lina apprend l'enchaînement des pistes au joueur (mission 7.1 réussie sans la
 	-- pastille Confort 2). `key` = clé de texte de la réplique (PROVISOIRE, texte : narrative-designer). Une fois.
 	| "GroomerLesson"
+	-- DEC-087 (Types/Beauty, Types/VillageLevels ; affichage seulement, l'état durable est dans les attributs) :
+	| "BeautyTier" -- place, count = nouveau palier 1..4, points = clients en plus sur 100 : bannière « Buvette Superbe ! »
+	| "VillageLevel" -- plate = identifiant (EconomyVillage.Levels), count = plaques de niveau 1..12, level = niveau fini ou nil
 
 export type ProgressEvent = {
 	kind: ProgressEventKind,
@@ -573,6 +576,7 @@ export type ProgressEvent = {
 	plate: string?, -- "VillagePlate" : identifiant de la plaque posée (Config/EconomyVillage)
 	vehicle: GroupVehicle?, -- "Group" (v2) : véhicule qui amène le groupe (toast « Un car arrive ! », objet visible)
 	key: string?, -- "GroomerLesson" : clé de texte de la réplique (UI/Strings, ui-ux)
+	place: string?, -- "BeautyTier" (DEC-087) : lieu ("Base", "Rental", "Cafe", "Village")
 }
 
 local STAFF_POSTS: { [string]: boolean } = table.freeze({ Tickets = true, Rental = true, Bar = true })
