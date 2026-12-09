@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
 local Movement = require(Shared.Config.Movement)
 local Network = require(Shared.Types.Network)
+local SkiModels = require(Shared.Utilities.SkiModels)
 local SkiRules = require(Shared.Utilities.SkiRules)
 local Story = require(Shared.Config.Story)
 local TestKit = require(script.Parent.TestKit)
@@ -393,4 +394,141 @@ return function(test: TestKit.TestFn)
 		True(check.TeleportStuds > SKIS.MaxSpeedSteep * window * check.Tolerance + check.SlackStuds)
 		True(check.Strikes >= 2, "une téléportation courte du jeu ne ramène personne")
 	end)
+
+	-- Scène du don (correctif du Play du 2026-12-09 : mode resté « Foot », rien de planté) : jamais d'état bloqué.
+	local function giftFor(
+		seconds: number,
+		state: SkiRules.GiftState,
+		input: { onFoot: boolean, onSnow: boolean, cinematic: boolean }
+	): ({ [string]: number }, SkiRules.GiftState)
+		local counts: { [string]: number } = {}
+		for _ = 1, math.floor(seconds / DT + 0.5) do
+			local action: SkiRules.GiftAction
+			action, state = SkiRules.GiftStep(
+				state,
+				{ onFoot = input.onFoot, onSnow = input.onSnow, cinematic = input.cinematic, dt = DT }
+			)
+			counts[action] = (counts[action] or 0) + 1
+		end
+		return counts, state
+	end
+
+	test("don : prêt sur la neige -> plantation tout de suite ; sans don -> rien", function()
+		local action, state =
+			SkiRules.GiftStep(SkiRules.NewGift(true), { onFoot = true, onSnow = true, cinematic = false, dt = DT })
+		Equal(action, "Plant", "1re image prête : on plante")
+		True(state.pending, "en attente tant que le contrôleur n'a pas réussi")
+		local none, same =
+			SkiRules.GiftStep(SkiRules.NewGift(false), { onFoot = true, onSnow = true, cinematic = false, dt = DT })
+		Equal(none, "None")
+		Equal(same.pending, false)
+		local nan =
+			SkiRules.GiftStep(SkiRules.NewGift(true), { onFoot = true, onSnow = true, cinematic = false, dt = 0 / 0 })
+		Equal(nan, "Plant", "dt absurde : aucune erreur")
+	end)
+
+	test("don : plantation impossible -> chaussage direct après GiftWearAfterSeconds de temps prêt", function()
+		local counts, state = giftFor(
+			SKIS.GiftWearAfterSeconds + 0.5,
+			SkiRules.NewGift(true),
+			{ onFoot = true, onSnow = true, cinematic = false }
+		)
+		Equal(counts.WearNow, 1, "chaussage direct une seule fois")
+		Equal(state.pending, false, "don clos : plus de « held »")
+		True((counts.Plant or 0) >= math.floor(SKIS.GiftWearAfterSeconds / DT) - 1, "essais à chaque image avant")
+		-- Temps prêt CUMULÉ : une alternance prêt / pas prêt finit aussi par chausser.
+		local flicker = SkiRules.NewGift(true)
+		local worn = false
+		for index = 1, math.floor(4 * SKIS.GiftWearAfterSeconds / DT) do
+			local action: SkiRules.GiftAction
+			action, flicker =
+				SkiRules.GiftStep(flicker, { onFoot = true, onSnow = index % 2 == 0, cinematic = false, dt = DT })
+			worn = worn or action == "WearNow"
+		end
+		True(worn, "sol qui clignote : jamais bloqué")
+	end)
+
+	test("don : hors de la neige -> GiftWaiting une fois, rien de chaussé ; cinématique -> on attend", function()
+		local counts, state = giftFor(
+			SKIS.GiftWaitingSeconds * 3,
+			SkiRules.NewGift(true),
+			{ onFoot = true, onSnow = false, cinematic = false }
+		)
+		Equal(counts.Waiting, 1, "un seul signal d'attente")
+		Equal(counts.Plant, nil, "pas de plantation hors neige")
+		True(state.pending, "le don attend la neige")
+		local cinematic = giftFor(
+			SKIS.GiftWearAfterSeconds * 2,
+			SkiRules.NewGift(true),
+			{ onFoot = true, onSnow = true, cinematic = true }
+		)
+		Equal(cinematic.Plant, nil, "rien pendant une cinématique")
+		Equal(cinematic.WearNow, nil)
+		local menu = giftFor(
+			SKIS.GiftWearAfterSeconds * 2,
+			SkiRules.NewGift(true),
+			{ onFoot = false, onSnow = true, cinematic = false }
+		)
+		Equal(menu.Plant, nil, "menu ou construction : on attend")
+	end)
+
+	test("skis plantés : invite à portée, abandon au délai, à la distance ou si le modèle a disparu", function()
+		local function planted(overrides: { [string]: any }): SkiRules.PlantedVerdict
+			local input: { [string]: any } = {
+				valid = true,
+				ageSeconds = 1,
+				distance = 3,
+				reach = 10,
+				leave = 50,
+				onFoot = true,
+				cinematic = false,
+			}
+			for key, value in overrides do
+				input[key] = value
+			end
+			return SkiRules.PlantedStep(input :: any)
+		end
+		Equal(planted({}), "Prompt")
+		Equal(planted({ distance = 20 }), "Wait", "hors de portée")
+		Equal(planted({ onFoot = false }), "Wait", "menu ouvert : pas d'invite")
+		Equal(planted({ cinematic = true }), "Wait", "cinématique : pas d'invite")
+		Equal(planted({ ageSeconds = SKIS.PromptSeconds }), "Expire", "ignorée trop longtemps")
+		Equal(planted({ distance = 50 }), "Expire", "parti trop loin")
+		Equal(planted({ valid = false }), "Expire", "modèle disparu : jamais bloqué")
+		Equal(planted({ distance = 0 / 0 }), "Expire", "distance absurde")
+		Equal(planted({ ageSeconds = 0 / 0 }), "Expire", "âge absurde")
+		True(SKIS.GiftWearAfterSeconds < SKIS.PromptSeconds)
+		-- Le mode reste « à pied » pendant la scène, puis repasse aux skis dès qu'elle est close.
+		Equal(SkiRules.NextMode("Foot", modeInput({ held = true })), "Foot")
+		Equal(SkiRules.NextMode("Foot", modeInput({ held = false, snowSeconds = SKIS.SnowEnterSeconds })), "Skis")
+	end)
+
+	test(
+		"skis plantés : talon enfoncé de 0,6 stud (greybox centrée, modèle de l'Art au pivot décentré)",
+		function()
+			Near(SkiModels.PlantLift(2.2, nil), 1.6, 1e-6, "greybox : talon à 2,2 du pivot")
+			Near(SkiModels.PlantLift(2.35, 4.96), 1.75, 1e-6, "Art : pivot au centre de la chaussure (fiche)")
+			Near(SkiModels.PlantLift(nil, 4.96), 4.96 / 2 - 0.6, 1e-6, "talon inconnu : moitié de SkiLength")
+			Near(SkiModels.PlantLift(nil, nil), 4.4 / 2 - 0.6, 1e-6, "repli : greybox")
+			Near(SkiModels.PlantLift(0 / 0, 0 / 0), 4.4 / 2 - 0.6, 1e-6, "NaN : repli")
+			Near(SkiModels.PlantLift(50, 4.96), 4.96 / 2 - 0.6, 1e-6, "boîte absurde : moitié de la longueur")
+			-- Le vrai Planted (greybox, sans MET_Assets) : objet hors du monde, talon bien sous le sol.
+			local model = SkiModels.Planted(Vector3.new(0, 10, 0), Vector3.new(0, 0, -1), nil)
+			local low, high = math.huge, -math.huge
+			for _, part in model:GetDescendants() do
+				if part:IsA("BasePart") then
+					local cf, half = part.CFrame, part.Size / 2
+					local reach = math.abs(cf.RightVector.Y) * half.X
+						+ math.abs(cf.UpVector.Y) * half.Y
+						+ math.abs(cf.LookVector.Y) * half.Z
+					low = math.min(low, cf.Position.Y - reach)
+					high = math.max(high, cf.Position.Y + reach)
+				end
+			end
+			Near(low, 10 - 0.6, 0.05, "talon 0,6 stud sous le sol")
+			True(high > 10 + 3, "spatules en haut")
+			Equal(model.Parent, nil)
+			model:Destroy()
+		end
+	)
 end

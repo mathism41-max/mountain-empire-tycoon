@@ -2,8 +2,9 @@
 -- SkiProbe : lit le sol sous un personnage (rayon vers le bas) pour les skis : matériau, couleur de la piste, normale. Partagé par le client (SkiController : glisse, mode) et le serveur (SkiService : plafond de vitesse). Propriétaire : lead-luau-developer.
 --
 -- - Un rayon vertical depuis la HumanoidRootPart jusqu'à (demi-hauteur + hanches + Config/Movement.Skis.ProbeDepth)
---   sous elle. Le ruban de piste (TrackModels : Part "Strip_<n>" d'un Model "Ribbon" dans un Model "Slope", sans
---   collision mais visable) donne la couleur (attribut ClientContract.SlopeAttributes.Difficulty du Model "Slope").
+--   sous elle. Le ruban de piste (TrackModels : Part "Strip_<n>" d'un Model "Ribbon" dans le Model de la piste, nommé
+--   "Slope_<id>" par SlopeService ; sans collision mais visable) donne la couleur (attribut
+--   ClientContract.SlopeAttributes.Difficulty du Model parent du ruban, quel que soit son nom).
 --   Toute autre pièce SANS collision est traversée (au plus MAX_PASSES rayons) : feuillage, effets, décor.
 -- - Exclus : les personnages de `exclude` (le sien et ceux des autres joueurs).
 -- - Renvoie SkiRules.GroundHit (+ normale, nil en l'air) : forme simple, jugée par SkiRules.Surface.

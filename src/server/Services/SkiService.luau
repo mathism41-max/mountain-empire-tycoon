@@ -23,8 +23,9 @@
 -- API publique (serveur) :
 --   SkiService.Owns(player): boolean
 --   SkiService.GetMode(player): SkiMode
---   SkiService.GrantForDebug(player, on): boolean   -- MET_Debug "Skis" (Studio seulement ; on = false retire le don)
---   SkiService.GetDebug(player): { [string]: any }?  -- MET_Debug "SkisState"
+--   SkiService.GrantForDebug(player, on): boolean   -- MET_Debug "Skis" (Studio seulement ; on = false retire le don ;
+--                                                      on = true renvoie SkisGift à chaque appel : scène rejouée)
+--   SkiService.GetDebug(player): { [string]: any }?  -- MET_Debug "SkisState" (dont wearRequests : intentions reçues)
 -- Remotes : SkisWear (ToServer), SkisGift (ToClient). Attributs Player : SkisOwned, SkisMode.
 
 local Players = game:GetService("Players")
@@ -57,6 +58,8 @@ local modes: { [Player]: SkiMode } = {}
 local caps: { [Player]: number } = {}
 local surfaces: { [Player]: string } = {} -- dernier sol lu (MET_Debug)
 local debugGrants: { [Player]: boolean } = {}
+-- Diagnostic (MET_Debug "SkisState") : intentions SkisWear reçues (nombre, dernière, horodatage), refus sans skis.
+local requests: { [Player]: { count: number, last: SkiMode, at: number, refusedWarned: boolean } } = {}
 
 local function computeOwned(player: Player): boolean
 	local profile = PlayerDataService.GetProfile(player)
@@ -160,6 +163,15 @@ end
 local function onWear(player: Player, modeArg: unknown)
 	-- Schéma déjà vérifié par Net (SkiRules.IsValidWearRequest) ; relu ici sans conversion de type.
 	local mode: SkiMode = if modeArg == "Skis" then "Skis" elseif modeArg == "Carry" then "Carry" else "Foot"
+	local record = requests[player] or { count = 0, last = mode, at = 0, refusedWarned = false }
+	record.count += 1
+	record.last = mode
+	record.at = os.clock()
+	requests[player] = record
+	if mode ~= "Foot" and not owned[player] and not record.refusedWarned then
+		record.refusedWarned = true
+		warn(`[Skis] {player.Name} demande "{mode}" sans posséder les skis : refusé (à pied)`)
+	end
 	setMode(player, mode)
 end
 
@@ -202,10 +214,11 @@ function SkiService.GrantForDebug(player: Player, on: boolean): boolean
 		return false
 	end
 	debugGrants[player] = if on then true else nil
-	local before = owned[player] == true
 	setOwned(player, computeOwned(player))
-	if on and not before and owned[player] then
-		Net.FireClient(Network.Names.SkisGift, player) -- rejoue la scène du chapitre 2
+	if on and owned[player] then
+		-- Rejoue la scène du chapitre 2 à chaque appel (même si les skis étaient déjà à lui : tests répétés).
+		Net.FireClient(Network.Names.SkisGift, player)
+		print(`[Skis] don de debug à {player.Name} : SkisGift envoyé`)
 	end
 	return true
 end
@@ -214,9 +227,13 @@ function SkiService.GetDebug(player: Player): { [string]: any }?
 	if player.Parent ~= Players then
 		return nil
 	end
+	local record = requests[player]
 	return {
 		owned = owned[player] == true,
 		debugGrant = debugGrants[player] == true,
+		wearRequests = if record then record.count else 0, -- 0 : le client n'a jamais rien envoyé
+		lastWearRequest = if record then record.last else nil,
+		lastWearAgo = if record then os.clock() - record.at else nil,
 		mode = modes[player] or "Foot",
 		cap = caps[player],
 		surface = surfaces[player],
@@ -266,6 +283,7 @@ function SkiService.Start()
 		caps[player] = nil
 		surfaces[player] = nil
 		debugGrants[player] = nil
+		requests[player] = nil
 	end)
 	task.spawn(function()
 		local sinceOwnership = 0
