@@ -1,0 +1,28 @@
+{
+ "name": "MET_KitSki_SkisPlanted_B",
+ "triangles": 430,
+ "parts": {
+  "MET_KitSki_SkisPlanted_B_Anchor": 8,
+  "MET_KitSki_SkisPlanted_B_Red": 62,
+  "MET_KitSki_SkisPlanted_B_Rubber": 232,
+  "MET_KitSki_SkisPlanted_B_Snow": 60,
+  "MET_KitSki_SkisPlanted_B_Steel": 44,
+  "MET_KitSki_SkisPlanted_B_White": 24
+ },
+ "size_studio": [
+  1.94,
+  5.01,
+  2.01
+ ],
+ "markers": {
+  "Front": [
+   0.0,
+   0.0,
+   -1.2
+  ]
+ },
+ "colliders": [
+  "Skis"
+ ],
+ "date": "2026-12-09"
+}

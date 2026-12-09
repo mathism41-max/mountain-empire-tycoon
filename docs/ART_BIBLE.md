@@ -1046,3 +1046,9 @@ Statut : **généré, exporté, FBX relus** ; rien d'importé (envoi des modèle
 - Squelettes simples (7 à 16 os, 3 influences au plus par sommet) et **3 animations en boucle par animal**, nommées `MET_Anim_<Animal>_<Action>` : `Idle` (respiration), `Look` (tête), `Ears` ou `Tail` ; oiseaux `Idle`, `Peck`, `Flutter` (petit envol) ; chouette `Idle`, `Look`, `Blink` (paupières). Seulement des rotations d'os (plus la hauteur du corps pour l'envol) : pas d'échelle animée.
 - Lecture par le code : `Idle` en boucle, les autres au hasard toutes les 6 à 15 s, à moins de 80 studs. Aucun son fourni par l'Art.
 - À vérifier au premier import : échelle et sens des os d'un modèle skinné (premier du projet), import des animations FBX dans l'éditeur d'animation.
+
+## 58. Kit équipement de ski, planche 151b (DEC-084, DEC-088, 2026-12-09)
+4 objets `MET_KitSki_*` (4 342 triangles) : script `tools/blender/model_kit_skigear.py`, fiche `docs/reports/import-kit-skigear-2026-12-09.md`, planche `assets/models/kit_skigear/kit_skigear_sheet.png`. Statut : **généré, exporté, FBX relus** ; rien d'importé.
+- Faits (ce qui manquait) : `SkisPlanted_A` (paire dépareillée bleue et orange, bâtons croisés), `SkisPlanted_B` (paire rouge assortie, bâtons appuyés), `BootBench_A` (banc et 8 chaussures), `HelmetBoard_A` (panneau à lattes, 6 casques dont 3 avec masque, 6 masques sur 3 tablettes).
+- Réutilisés, non refaits : râteliers à skis (`MET_KitShop_SkiRack*`, `decor/ski_rack`), `WaxBench`, `HelmetShelf`, `BootRack`, `Skis_Wall`. Pas de râtelier à snowboards ni de snowboard (rien au lancement).
+- Skis unis à 3 chevrons blancs **génériques**, casques et masques unis : aucun logo ni motif de marque (DEC-050). Chaque couleur de ski est une MeshPart : recolorer dans Studio donne d'autres paires sans nouveau maillage.

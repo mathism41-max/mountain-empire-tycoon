@@ -1,0 +1,35 @@
+{
+ "name": "MET_KitSki_BootBench_A",
+ "triangles": 1714,
+ "parts": {
+  "MET_KitSki_BootBench_A_Anchor": 8,
+  "MET_KitSki_BootBench_A_Iron": 408,
+  "MET_KitSki_BootBench_A_Orange": 168,
+  "MET_KitSki_BootBench_A_PisteBlue": 336,
+  "MET_KitSki_BootBench_A_Rubber": 528,
+  "MET_KitSki_BootBench_A_Snow": 72,
+  "MET_KitSki_BootBench_A_Timber": 106,
+  "MET_KitSki_BootBench_A_WoodLight": 88
+ },
+ "size_studio": [
+  8.0,
+  3.09,
+  2.21
+ ],
+ "markers": {
+  "Seat_1": [
+   2.4,
+   1.65,
+   0.0
+  ],
+  "Seat_2": [
+   0.9,
+   1.65,
+   0.0
+  ]
+ },
+ "colliders": [
+  "Bench"
+ ],
+ "date": "2026-12-09"
+}
