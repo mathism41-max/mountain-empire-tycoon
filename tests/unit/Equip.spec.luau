@@ -193,6 +193,28 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
+	test(
+		"CanSwitch (QA M1) : pas de changement d'objet en pleine glisse ; à pied, à l'épaule ou au pas : permis",
+		function()
+			local limit = Equipment.SwitchMaxSpeed
+			True(
+				limit > Movement.BaseWalkSpeed / 2 and limit <= Movement.BaseWalkSpeed,
+				`seuil proche de la marche ({limit})`
+			)
+			True(EquipRules.CanSwitch("Skis", 0), "skis chaussés, à l'arrêt")
+			True(EquipRules.CanSwitch("Skis", limit), "au seuil : permis")
+			Equal(EquipRules.CanSwitch("Skis", limit + 0.01), false, "au-dessus du seuil : refusé")
+			Equal(EquipRules.CanSwitch("Skis", 60), false, "pleine descente : R2 ne déchausse pas")
+			Equal(EquipRules.CanSwitch("Skis", math.huge), false, "vitesse infinie : refusé")
+			True(EquipRules.CanSwitch("Skis", 0 / 0), "vitesse illisible : la barre n'est jamais bloquée")
+			True(EquipRules.CanSwitch("Foot", 60), "à pied (ou poussé) : permis")
+			True(EquipRules.CanSwitch("Carry", 60), "skis à l'épaule : permis")
+			True(EquipRules.CanSwitch(nil, 60), "mode inconnu : permis")
+			True(EquipRules.CanSwitch("Skis", 30, 40), "seuil donné")
+			Equal(EquipRules.CanSwitch("Skis", -30, 20), false, "vitesse négative : sa valeur absolue")
+		end
+	)
+
 	test("BarVisible : au moins 2 places et joueur libre dehors", function()
 		True(EquipRules.BarVisible({ "Hand", "Skis" }, true))
 		True(not EquipRules.BarVisible({ "Hand", "Skis" }, false), "menu, construction, cinématique…")

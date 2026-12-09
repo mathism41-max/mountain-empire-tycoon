@@ -131,6 +131,21 @@ function EquipRules.Hint(current: string?, slots: Slots, default: string?): (str
 	return nextId, "Equip"
 end
 
+-- Garde de la glisse (QA M1, 2026-12-09) : le joueur peut-il changer d'objet maintenant ? Non seulement s'il glisse
+-- skis chaussés (`mode` = "Skis", SkiController.GetMode) plus vite que `maxSpeed` (Config/Equipment.SwitchMaxSpeed) :
+-- un R2 réflexe en pleine descente ne déchausse plus. À pied, skis à l'épaule ou au pas : toujours permis. Vitesse
+-- illisible (NaN) : permis (la garde est un confort, elle ne bloque jamais la barre) ; vitesse infinie : refusé.
+function EquipRules.CanSwitch(mode: string?, speed: number, maxSpeed: number?): boolean
+	if mode ~= "Skis" then
+		return true
+	end
+	if typeof(speed) ~= "number" or speed ~= speed then
+		return true
+	end
+	local limit = maxSpeed or Equipment.SwitchMaxSpeed
+	return math.abs(speed) <= limit
+end
+
 -- Skis voulus par le joueur (SkiRules.NextMode, champ `wanted`) : vrai seulement si les skis sont l'objet choisi.
 function EquipRules.WantsSkis(selected: string?): boolean
 	return selected == "Skis"

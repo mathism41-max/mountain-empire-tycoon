@@ -20,6 +20,14 @@
 --   doux. Rebond de la place choisie. Bouffée : réglage « Effets visuels » (Off : rien, Reduced : moitié) ; rebond :
 --   rien si « Réduire les mouvements ». Pas de son pendant une cinématique (Feedback).
 -- - Pas de boucle par image : relecture de l'état libre à 5 Hz.
+-- - Relecture QA du 2026-12-09 (docs/reports/qa-lots-2026-12-09.md) :
+--   M1 : pas de changement d'objet en pleine glisse (EquipRules.CanSwitch, Config/Equipment.SwitchMaxSpeed) ; un
+--   choix refusé donne un « non » doux (son Refuse bas, Interface, une fois par 0,6 s au plus), rien d'autre.
+--   m1 : la barre est re-proposée à chaque relecture (EquipBar.SetVisible ne redessine qu'au changement) : elle
+--   revient d'elle-même quand le HUD réapparaît ; le contexte Equip n'est actif que si la barre est VRAIMENT montrée.
+--   m2 : skis retirés par autre chose que la barre (SetWanted(false)) -> mains libres affichées.
+--   m3 : touches ignorées pendant la saisie de texte (chat : TextChatService.ChatInputBarConfiguration.IsFocused,
+--   ou une TextBox du jeu qui a le focus).
 --
 -- API :
 --   EquipController.GetSelected(): string            -- objet choisi ("Hand" | "Skis" | …)
@@ -29,6 +37,8 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextChatService = game:GetService("TextChatService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
@@ -65,6 +75,7 @@ type Effect = {
 
 local ATTR = ClientContract.PlayerAttributes
 local FREE_INTERVAL = 0.2
+local REFUSE_GAP = 0.6 -- secondes entre deux « non » sonores (R2 maintenu ou répété en descente)
 local PUFF_NAME = "MET_EquipPuff"
 local PUFF_FULL, PUFF_REDUCED = 14, 6
 local SLOT_ACTIONS: { InputActions.ActionName } =
@@ -89,6 +100,8 @@ local slots: EquipRules.Slots = { Equipment.Default }
 local selected: string = Equipment.Default
 local free = false
 local padKey: Enum.KeyCode? = nil
+local contextOn = false
+local lastRefuse = -math.huge
 
 -- Touche de la manette de l'action EquipNext (Config/InputActions), pour l'aide de la barre.
 local function readPadKey(): Enum.KeyCode?
@@ -160,10 +173,41 @@ local function redraw()
 	end
 end
 
+-- Barre proposée (EquipBar ne redessine qu'au changement : appel bon marché à chaque relecture) ; contexte Equip actif
+-- seulement si la barre est réellement montrée (HUD caché par un réglage : ni barre, ni R2 / 1-6 actifs).
 local function refreshVisible()
 	local visible = EquipRules.BarVisible(slots, free)
 	EquipBar.SetVisible(visible)
-	InputController.SetContext("Equip", visible)
+	local active = visible and EquipBar.IsVisible()
+	if active ~= contextOn then
+		contextOn = active
+		InputController.SetContext("Equip", active)
+	end
+end
+
+-- Saisie de texte en cours (chat, champ du jeu) : les chiffres tapés ne changent pas d'objet (QA m3).
+local function typing(): boolean
+	if UserInputService:GetFocusedTextBox() ~= nil then
+		return true
+	end
+	local ok, focused = pcall(function(): boolean
+		local bar = TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration")
+		return bar ~= nil and bar.IsFocused
+	end)
+	return ok and focused == true
+end
+
+-- Garde de la glisse (QA M1) : vrai si le joueur peut changer d'objet ; sinon « non » doux et faux.
+local function canSwitch(): boolean
+	if EquipRules.CanSwitch(SkiController.GetMode(), SkiController.GetSpeed()) then
+		return true
+	end
+	local now = os.clock()
+	if now - lastRefuse >= REFUSE_GAP then
+		lastRefuse = now
+		Feedback.PlayTone("Refuse", 0.3, 1.15, "Interface")
+	end
+	return false
 end
 
 -- ===== Retour visuel et sonore =====
@@ -309,16 +353,22 @@ local function readFree(): boolean
 	return context == "OnFoot"
 end
 
--- Relit l'état libre (et met la barre à jour au changement) ; renvoie l'état. Appelé à 5 Hz ET à chaque appui : une
+-- Relit l'état libre et re-propose la barre (QA m1 : elle revient avec le HUD) ; renvoie l'état. Appelé à 5 Hz ET à chaque appui : une
 -- fenêtre qui vient de s'ouvrir (R2 y change d'onglet) n'attend pas la relecture suivante.
 local function pollFree(): boolean
 	local ok, value = pcall(readFree)
 	local now = ok and value == true
-	if now ~= free then
-		free = now
-		refreshVisible()
-	end
+	free = now
+	refreshVisible()
 	return now
+end
+
+-- Choix du joueur par une touche ou un toucher : libre dehors, pas en train d'écrire, pas en pleine glisse.
+local function playerMayChoose(fromKey: boolean): boolean
+	if fromKey and typing() then
+		return false
+	end
+	return pollFree() and canSwitch()
 end
 
 -- ===== API =====
@@ -348,7 +398,7 @@ function EquipController.Start()
 		getUiScalePreference = MenuController.GetUiScale,
 		uiScaleChanged = MenuController.UiScaleChanged,
 		pick = function(index: number)
-			if pollFree() then
+			if EquipRules.AtIndex(slots, index) ~= selected and playerMayChoose(false) then
 				EquipController.Select(index, true)
 			end
 		end,
@@ -360,7 +410,7 @@ function EquipController.Start()
 	local nextAction = InputController.GetAction("EquipNext")
 	if nextAction then
 		nextAction.Pressed:Connect(function()
-			if pollFree() then
+			if #slots >= 2 and playerMayChoose(true) then
 				choose(EquipRules.Next(selected, slots, 1), true)
 			end
 		end)
@@ -369,7 +419,9 @@ function EquipController.Start()
 		local action = InputController.GetAction(name)
 		if action then
 			action.Pressed:Connect(function()
-				if pollFree() then
+				-- Place déjà choisie (ou vide) : rien à refuser, aucun son.
+				local id = EquipRules.AtIndex(slots, index)
+				if id ~= nil and id ~= selected and playerMayChoose(true) then
 					EquipController.Select(index, true)
 				end
 			end)
@@ -386,6 +438,11 @@ function EquipController.Start()
 	SkiController.WantedChanged:Connect(function(on: boolean)
 		if on and selected ~= "Skis" and table.find(slots, "Skis") then
 			selected = "Skis"
+			redraw()
+			EquipController.Changed:Fire(selected)
+		elseif not on and selected == "Skis" then
+			-- QA m2 : skis retirés par autre chose que la barre : mains libres affichées (aucun effet rejoué).
+			selected = Equipment.Default
 			redraw()
 			EquipController.Changed:Fire(selected)
 		end

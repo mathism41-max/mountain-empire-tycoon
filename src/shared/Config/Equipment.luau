@@ -23,12 +23,18 @@ export type ItemSpec = {
 export type EquipmentConfig = {
 	Default: string, -- objet toujours présent en place 1 (mains libres)
 	MaxSlots: number, -- places de la barre (touches 1 à 6 au clavier)
+	-- QA M1 (2026-12-09) : au-dessus de cette vitesse de glisse (studs/s, skis chaussés), le joueur ne change pas
+	-- d'objet (R2 est aussi « accélérer » de la dameuse et de la motoneige : un appui réflexe en pleine descente ne
+	-- doit pas déchausser). Proche de la marche (Config/Movement.BaseWalkSpeed = 20) : 16 = 80 % ; à l'arrêt ou en
+	-- glissant au pas, le choix passe. Règle : EquipRules.CanSwitch.
+	SwitchMaxSpeed: number,
 	Items: { ItemSpec },
 }
 
 local Equipment: EquipmentConfig = {
 	Default = "Hand",
 	MaxSlots = 6,
+	SwitchMaxSpeed = 16,
 	Items = {
 		table.freeze({
 			id = "Hand",
@@ -52,5 +58,6 @@ table.freeze(Equipment)
 
 assert(Equipment.Items[1].id == Equipment.Default, "[Config.Equipment] place 1 = objet par défaut (mains libres)")
 assert(#Equipment.Items <= Equipment.MaxSlots, "[Config.Equipment] plus d'objets que de places")
+assert(Equipment.SwitchMaxSpeed > 0, "[Config.Equipment] vitesse de changement d'objet positive")
 
 return Equipment
